@@ -1,0 +1,1360 @@
+# Microsoft Developer Studio Generated NMAKE File, Based on wlt_3d.dsp
+!IF "$(CFG)" == ""
+CFG=wlt_3d - Win32 Debug
+!MESSAGE No configuration specified. Defaulting to wlt_3d - Win32 Debug.
+!ENDIF 
+
+!IF "$(CFG)" != "wlt_3d - Win32 Release" && "$(CFG)" != "wlt_3d - Win32 Debug"
+!MESSAGE Invalid configuration "$(CFG)" specified.
+!MESSAGE You can specify a configuration when running NMAKE
+!MESSAGE by defining the macro CFG on the command line. For example:
+!MESSAGE 
+!MESSAGE NMAKE /f "wlt_3d.mak" CFG="wlt_3d - Win32 Debug"
+!MESSAGE 
+!MESSAGE Possible choices for configuration are:
+!MESSAGE 
+!MESSAGE "wlt_3d - Win32 Release" (based on "Win32 (x86) Console Application")
+!MESSAGE "wlt_3d - Win32 Debug" (based on "Win32 (x86) Console Application")
+!MESSAGE 
+!ERROR An invalid configuration is specified.
+!ENDIF 
+
+!IF "$(OS)" == "Windows_NT"
+NULL=
+!ELSE 
+NULL=nul
+!ENDIF 
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+OUTDIR=.\Release
+INTDIR=.\Release
+# Begin Custom Macros
+OutDir=.\Release
+# End Custom Macros
+
+ALL : "$(OUTDIR)\wlt_3d.exe" "$(OUTDIR)\fft_util.mod"
+
+
+CLEAN :
+	-@erase "$(INTDIR)\case_isoturb.obj"
+	-@erase "$(INTDIR)\ch_resolution.mod"
+	-@erase "$(INTDIR)\ch_resolution_fs.obj"
+	-@erase "$(INTDIR)\d1mach.obj"
+	-@erase "$(INTDIR)\default_mod.mod"
+	-@erase "$(INTDIR)\default_util.obj"
+	-@erase "$(INTDIR)\derf.obj"
+	-@erase "$(INTDIR)\derfc.obj"
+	-@erase "$(INTDIR)\dgamma.obj"
+	-@erase "$(INTDIR)\dgeev.obj"
+	-@erase "$(INTDIR)\dgels.obj"
+	-@erase "$(INTDIR)\dqag.obj"
+	-@erase "$(INTDIR)\dqage.obj"
+	-@erase "$(INTDIR)\dtrsm.obj"
+	-@erase "$(INTDIR)\elliptic_mod.mod"
+	-@erase "$(INTDIR)\elliptic_solve_3d.obj"
+	-@erase "$(INTDIR)\endianness_mod.mod"
+	-@erase "$(INTDIR)\endienness_small.obj"
+	-@erase "$(INTDIR)\fft.interface.temperton.obj"
+	-@erase "$(INTDIR)\fft.obj"
+	-@erase "$(INTDIR)\fft_interface_module.mod"
+	-@erase "$(INTDIR)\fft_module.mod"
+	-@erase "$(INTDIR)\fft_util.mod"
+	-@erase "$(INTDIR)\fft_util.obj"
+	-@erase "$(INTDIR)\fftpacktvms.obj"
+	-@erase "$(INTDIR)\field.mod"
+	-@erase "$(INTDIR)\gaussq.obj"
+	-@erase "$(INTDIR)\input_file_reader.mod"
+	-@erase "$(INTDIR)\input_files_reader.obj"
+	-@erase "$(INTDIR)\io_3D.mod"
+	-@erase "$(INTDIR)\io_3d.obj"
+	-@erase "$(INTDIR)\kry_mod.mod"
+	-@erase "$(INTDIR)\needblas.obj"
+	-@erase "$(INTDIR)\pde.mod"
+	-@erase "$(INTDIR)\precision.mod"
+	-@erase "$(INTDIR)\r1mach.obj"
+	-@erase "$(INTDIR)\read_data_wray.obj"
+	-@erase "$(INTDIR)\read_data_wry.mod"
+	-@erase "$(INTDIR)\read_init.obj"
+	-@erase "$(INTDIR)\read_init_mod.mod"
+	-@erase "$(INTDIR)\read_netcdf_mod.mod"
+	-@erase "$(INTDIR)\read_netcdf_no_netcdf_lib.obj"
+	-@erase "$(INTDIR)\sgs_models.mod"
+	-@erase "$(INTDIR)\sgs_models.obj"
+	-@erase "$(INTDIR)\share_consts.mod"
+	-@erase "$(INTDIR)\share_kry.mod"
+	-@erase "$(INTDIR)\share_vars.mod"
+	-@erase "$(INTDIR)\shared_modules.obj"
+	-@erase "$(INTDIR)\sizes.mod"
+	-@erase "$(INTDIR)\spectra.obj"
+	-@erase "$(INTDIR)\spectra_module.mod"
+	-@erase "$(INTDIR)\time_int_krylov_3d.obj"
+	-@erase "$(INTDIR)\time_int_meth2_aux_mod.mod"
+	-@erase "$(INTDIR)\time_int_meth2_mod.mod"
+	-@erase "$(INTDIR)\time_integration_meth2.obj"
+	-@erase "$(INTDIR)\time_integration_meth2_aux.obj"
+	-@erase "$(INTDIR)\user_case.mod"
+	-@erase "$(INTDIR)\user_elliptic_IC.obj"
+	-@erase "$(INTDIR)\user_elliptic_IC_mod.mod"
+	-@erase "$(INTDIR)\util_3d.obj"
+	-@erase "$(INTDIR)\util_mod.mod"
+	-@erase "$(INTDIR)\vector_util.obj"
+	-@erase "$(INTDIR)\vector_util_mod.mod"
+	-@erase "$(INTDIR)\wavelet_3d.obj"
+	-@erase "$(INTDIR)\wavelet_3d_wrk.obj"
+	-@erase "$(INTDIR)\wlt_3d_main.obj"
+	-@erase "$(INTDIR)\wlt_trns_mod.mod"
+	-@erase "$(INTDIR)\wlt_trns_util_mod.mod"
+	-@erase "$(INTDIR)\zgetrf.obj"
+	-@erase "$(INTDIR)\zgetri.obj"
+	-@erase "$(OUTDIR)\wlt_3d.exe"
+
+"$(OUTDIR)" :
+    if not exist "$(OUTDIR)/$(NULL)" mkdir "$(OUTDIR)"
+
+F90=df.exe
+F90_PROJ=/compile_only /include:"$(INTDIR)\\" /nologo /warn:nofileopt /module:"Release/" /object:"Release/" 
+F90_OBJS=.\Release/
+
+.SUFFIXES: .fpp
+
+.for{$(F90_OBJS)}.obj:
+   $(F90) $(F90_PROJ) $<  
+
+.f{$(F90_OBJS)}.obj:
+   $(F90) $(F90_PROJ) $<  
+
+.f90{$(F90_OBJS)}.obj:
+   $(F90) $(F90_PROJ) $<  
+
+.fpp{$(F90_OBJS)}.obj:
+   $(F90) $(F90_PROJ) $<  
+
+CPP=cl.exe
+CPP_PROJ=/nologo /ML /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_CONSOLE" /D "_MBCS" /Fp"$(INTDIR)\wlt_3d.pch" /YX /Fo"$(INTDIR)\\" /Fd"$(INTDIR)\\" /FD /c 
+
+.c{$(INTDIR)}.obj::
+   $(CPP) @<<
+   $(CPP_PROJ) $< 
+<<
+
+.cpp{$(INTDIR)}.obj::
+   $(CPP) @<<
+   $(CPP_PROJ) $< 
+<<
+
+.cxx{$(INTDIR)}.obj::
+   $(CPP) @<<
+   $(CPP_PROJ) $< 
+<<
+
+.c{$(INTDIR)}.sbr::
+   $(CPP) @<<
+   $(CPP_PROJ) $< 
+<<
+
+.cpp{$(INTDIR)}.sbr::
+   $(CPP) @<<
+   $(CPP_PROJ) $< 
+<<
+
+.cxx{$(INTDIR)}.sbr::
+   $(CPP) @<<
+   $(CPP_PROJ) $< 
+<<
+
+RSC=rc.exe
+BSC32=bscmake.exe
+BSC32_FLAGS=/nologo /o"$(OUTDIR)\wlt_3d.bsc" 
+BSC32_SBRS= \
+	
+LINK32=link.exe
+LINK32_FLAGS=kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /subsystem:console /incremental:no /pdb:"$(OUTDIR)\wlt_3d.pdb" /machine:I386 /out:"$(OUTDIR)\wlt_3d.exe" 
+LINK32_OBJS= \
+	"$(INTDIR)\case_isoturb.obj" \
+	"$(INTDIR)\ch_resolution_fs.obj" \
+	"$(INTDIR)\d1mach.obj" \
+	"$(INTDIR)\default_util.obj" \
+	"$(INTDIR)\derf.obj" \
+	"$(INTDIR)\derfc.obj" \
+	"$(INTDIR)\dgamma.obj" \
+	"$(INTDIR)\dgeev.obj" \
+	"$(INTDIR)\dgels.obj" \
+	"$(INTDIR)\dqag.obj" \
+	"$(INTDIR)\dqage.obj" \
+	"$(INTDIR)\dtrsm.obj" \
+	"$(INTDIR)\elliptic_solve_3d.obj" \
+	"$(INTDIR)\endienness_small.obj" \
+	"$(INTDIR)\fft.obj" \
+	"$(INTDIR)\fft.interface.temperton.obj" \
+	"$(INTDIR)\fft_util.obj" \
+	"$(INTDIR)\fftpacktvms.obj" \
+	"$(INTDIR)\gaussq.obj" \
+	"$(INTDIR)\input_files_reader.obj" \
+	"$(INTDIR)\io_3d.obj" \
+	"$(INTDIR)\needblas.obj" \
+	"$(INTDIR)\r1mach.obj" \
+	"$(INTDIR)\read_data_wray.obj" \
+	"$(INTDIR)\read_init.obj" \
+	"$(INTDIR)\read_netcdf_no_netcdf_lib.obj" \
+	"$(INTDIR)\sgs_models.obj" \
+	"$(INTDIR)\shared_modules.obj" \
+	"$(INTDIR)\spectra.obj" \
+	"$(INTDIR)\time_int_krylov_3d.obj" \
+	"$(INTDIR)\time_integration_meth2.obj" \
+	"$(INTDIR)\time_integration_meth2_aux.obj" \
+	"$(INTDIR)\user_elliptic_IC.obj" \
+	"$(INTDIR)\util_3d.obj" \
+	"$(INTDIR)\vector_util.obj" \
+	"$(INTDIR)\wavelet_3d.obj" \
+	"$(INTDIR)\wavelet_3d_wrk.obj" \
+	"$(INTDIR)\wlt_3d_main.obj" \
+	"$(INTDIR)\zgetrf.obj" \
+	"$(INTDIR)\zgetri.obj"
+
+"$(OUTDIR)\wlt_3d.exe" : "$(OUTDIR)" $(DEF_FILE) $(LINK32_OBJS)
+    $(LINK32) @<<
+  $(LINK32_FLAGS) $(LINK32_OBJS)
+<<
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+OUTDIR=.\Debug
+INTDIR=.\Debug
+# Begin Custom Macros
+OutDir=.\Debug
+# End Custom Macros
+
+ALL : "$(OUTDIR)\wlt_3d.exe" "$(OUTDIR)\fft_util.mod" "$(OUTDIR)\wlt_3d.bsc"
+
+
+CLEAN :
+	-@erase "$(INTDIR)\case_isoturb.obj"
+	-@erase "$(INTDIR)\case_isoturb.sbr"
+	-@erase "$(INTDIR)\ch_resolution.mod"
+	-@erase "$(INTDIR)\ch_resolution_fs.obj"
+	-@erase "$(INTDIR)\ch_resolution_fs.sbr"
+	-@erase "$(INTDIR)\d1mach.obj"
+	-@erase "$(INTDIR)\d1mach.sbr"
+	-@erase "$(INTDIR)\default_mod.mod"
+	-@erase "$(INTDIR)\default_util.obj"
+	-@erase "$(INTDIR)\default_util.sbr"
+	-@erase "$(INTDIR)\derf.obj"
+	-@erase "$(INTDIR)\derf.sbr"
+	-@erase "$(INTDIR)\derfc.obj"
+	-@erase "$(INTDIR)\derfc.sbr"
+	-@erase "$(INTDIR)\dgamma.obj"
+	-@erase "$(INTDIR)\dgamma.sbr"
+	-@erase "$(INTDIR)\dgeev.obj"
+	-@erase "$(INTDIR)\dgeev.sbr"
+	-@erase "$(INTDIR)\dgels.obj"
+	-@erase "$(INTDIR)\dgels.sbr"
+	-@erase "$(INTDIR)\dqag.obj"
+	-@erase "$(INTDIR)\dqag.sbr"
+	-@erase "$(INTDIR)\dqage.obj"
+	-@erase "$(INTDIR)\dqage.sbr"
+	-@erase "$(INTDIR)\dtrsm.obj"
+	-@erase "$(INTDIR)\dtrsm.sbr"
+	-@erase "$(INTDIR)\elliptic_mod.mod"
+	-@erase "$(INTDIR)\elliptic_solve_3d.obj"
+	-@erase "$(INTDIR)\elliptic_solve_3d.sbr"
+	-@erase "$(INTDIR)\endianness_mod.mod"
+	-@erase "$(INTDIR)\endienness_small.obj"
+	-@erase "$(INTDIR)\endienness_small.sbr"
+	-@erase "$(INTDIR)\fft.interface.temperton.obj"
+	-@erase "$(INTDIR)\fft.interface.temperton.sbr"
+	-@erase "$(INTDIR)\fft.obj"
+	-@erase "$(INTDIR)\fft.sbr"
+	-@erase "$(INTDIR)\fft_interface_module.mod"
+	-@erase "$(INTDIR)\fft_module.mod"
+	-@erase "$(INTDIR)\fft_util.mod"
+	-@erase "$(INTDIR)\fft_util.obj"
+	-@erase "$(INTDIR)\fft_util.sbr"
+	-@erase "$(INTDIR)\fftpacktvms.obj"
+	-@erase "$(INTDIR)\fftpacktvms.sbr"
+	-@erase "$(INTDIR)\field.mod"
+	-@erase "$(INTDIR)\gaussq.obj"
+	-@erase "$(INTDIR)\gaussq.sbr"
+	-@erase "$(INTDIR)\input_file_reader.mod"
+	-@erase "$(INTDIR)\input_files_reader.obj"
+	-@erase "$(INTDIR)\input_files_reader.sbr"
+	-@erase "$(INTDIR)\io_3D.mod"
+	-@erase "$(INTDIR)\io_3d.obj"
+	-@erase "$(INTDIR)\io_3d.sbr"
+	-@erase "$(INTDIR)\kry_mod.mod"
+	-@erase "$(INTDIR)\needblas.obj"
+	-@erase "$(INTDIR)\needblas.sbr"
+	-@erase "$(INTDIR)\pde.mod"
+	-@erase "$(INTDIR)\PRECISION.mod"
+	-@erase "$(INTDIR)\r1mach.obj"
+	-@erase "$(INTDIR)\r1mach.sbr"
+	-@erase "$(INTDIR)\read_data_wray.obj"
+	-@erase "$(INTDIR)\read_data_wray.sbr"
+	-@erase "$(INTDIR)\read_data_wry.mod"
+	-@erase "$(INTDIR)\read_init.obj"
+	-@erase "$(INTDIR)\read_init.sbr"
+	-@erase "$(INTDIR)\read_init_mod.mod"
+	-@erase "$(INTDIR)\read_netcdf_mod.mod"
+	-@erase "$(INTDIR)\read_netcdf_no_netcdf_lib.obj"
+	-@erase "$(INTDIR)\read_netcdf_no_netcdf_lib.sbr"
+	-@erase "$(INTDIR)\sgs_models.mod"
+	-@erase "$(INTDIR)\sgs_models.obj"
+	-@erase "$(INTDIR)\sgs_models.sbr"
+	-@erase "$(INTDIR)\share_consts.mod"
+	-@erase "$(INTDIR)\share_kry.mod"
+	-@erase "$(INTDIR)\share_vars.mod"
+	-@erase "$(INTDIR)\shared_modules.obj"
+	-@erase "$(INTDIR)\shared_modules.sbr"
+	-@erase "$(INTDIR)\sizes.mod"
+	-@erase "$(INTDIR)\spectra.obj"
+	-@erase "$(INTDIR)\spectra.sbr"
+	-@erase "$(INTDIR)\spectra_module.mod"
+	-@erase "$(INTDIR)\time_int_krylov_3d.obj"
+	-@erase "$(INTDIR)\time_int_krylov_3d.sbr"
+	-@erase "$(INTDIR)\time_int_meth2_aux_mod.mod"
+	-@erase "$(INTDIR)\time_int_meth2_mod.mod"
+	-@erase "$(INTDIR)\time_integration_meth2.obj"
+	-@erase "$(INTDIR)\time_integration_meth2.sbr"
+	-@erase "$(INTDIR)\time_integration_meth2_aux.obj"
+	-@erase "$(INTDIR)\time_integration_meth2_aux.sbr"
+	-@erase "$(INTDIR)\user_case.mod"
+	-@erase "$(INTDIR)\user_elliptic_IC.obj"
+	-@erase "$(INTDIR)\user_elliptic_IC.sbr"
+	-@erase "$(INTDIR)\user_elliptic_IC_mod.mod"
+	-@erase "$(INTDIR)\util_3d.obj"
+	-@erase "$(INTDIR)\util_3d.sbr"
+	-@erase "$(INTDIR)\util_mod.mod"
+	-@erase "$(INTDIR)\vector_util.obj"
+	-@erase "$(INTDIR)\vector_util.sbr"
+	-@erase "$(INTDIR)\vector_util_mod.mod"
+	-@erase "$(INTDIR)\wavelet_3d.obj"
+	-@erase "$(INTDIR)\wavelet_3d.sbr"
+	-@erase "$(INTDIR)\wavelet_3d_wrk.obj"
+	-@erase "$(INTDIR)\wavelet_3d_wrk.sbr"
+	-@erase "$(INTDIR)\wlt_3d_main.obj"
+	-@erase "$(INTDIR)\wlt_3d_main.sbr"
+	-@erase "$(INTDIR)\wlt_trns_mod.mod"
+	-@erase "$(INTDIR)\wlt_trns_util_mod.mod"
+	-@erase "$(INTDIR)\zgetrf.obj"
+	-@erase "$(INTDIR)\zgetrf.sbr"
+	-@erase "$(INTDIR)\zgetri.obj"
+	-@erase "$(INTDIR)\zgetri.sbr"
+	-@erase "$(OUTDIR)\wlt_3d.bsc"
+	-@erase "$(OUTDIR)\wlt_3d.exe"
+	-@erase "$(OUTDIR)\wlt_3d.map"
+
+"$(OUTDIR)" :
+    if not exist "$(OUTDIR)/$(NULL)" mkdir "$(OUTDIR)"
+
+F90=df.exe
+F90_PROJ=/browser:"Debug/" /check:bounds /compile_only /debug:full /include:"$(INTDIR)\\" /nologo /optimize:3 /traceback /warn:argument_checking /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
+F90_OBJS=.\Debug/
+
+.SUFFIXES: .fpp
+
+.for{$(F90_OBJS)}.obj:
+   $(F90) $(F90_PROJ) $<  
+
+.f{$(F90_OBJS)}.obj:
+   $(F90) $(F90_PROJ) $<  
+
+.f90{$(F90_OBJS)}.obj:
+   $(F90) $(F90_PROJ) $<  
+
+.fpp{$(F90_OBJS)}.obj:
+   $(F90) $(F90_PROJ) $<  
+
+CPP=cl.exe
+CPP_PROJ=/nologo /MLd /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /FR"$(INTDIR)\\" /Fp"$(INTDIR)\wlt_3d.pch" /YX /Fo"$(INTDIR)\\" /Fd"$(INTDIR)\\" /FD /GZ /c 
+
+.c{$(INTDIR)}.obj::
+   $(CPP) @<<
+   $(CPP_PROJ) $< 
+<<
+
+.cpp{$(INTDIR)}.obj::
+   $(CPP) @<<
+   $(CPP_PROJ) $< 
+<<
+
+.cxx{$(INTDIR)}.obj::
+   $(CPP) @<<
+   $(CPP_PROJ) $< 
+<<
+
+.c{$(INTDIR)}.sbr::
+   $(CPP) @<<
+   $(CPP_PROJ) $< 
+<<
+
+.cpp{$(INTDIR)}.sbr::
+   $(CPP) @<<
+   $(CPP_PROJ) $< 
+<<
+
+.cxx{$(INTDIR)}.sbr::
+   $(CPP) @<<
+   $(CPP_PROJ) $< 
+<<
+
+RSC=rc.exe
+BSC32=bscmake.exe
+BSC32_FLAGS=/nologo /o"$(OUTDIR)\wlt_3d.bsc" 
+BSC32_SBRS= \
+	"$(INTDIR)\case_isoturb.sbr" \
+	"$(INTDIR)\ch_resolution_fs.sbr" \
+	"$(INTDIR)\d1mach.sbr" \
+	"$(INTDIR)\default_util.sbr" \
+	"$(INTDIR)\derf.sbr" \
+	"$(INTDIR)\derfc.sbr" \
+	"$(INTDIR)\dgamma.sbr" \
+	"$(INTDIR)\dgeev.sbr" \
+	"$(INTDIR)\dgels.sbr" \
+	"$(INTDIR)\dqag.sbr" \
+	"$(INTDIR)\dqage.sbr" \
+	"$(INTDIR)\dtrsm.sbr" \
+	"$(INTDIR)\elliptic_solve_3d.sbr" \
+	"$(INTDIR)\endienness_small.sbr" \
+	"$(INTDIR)\fft.sbr" \
+	"$(INTDIR)\fft.interface.temperton.sbr" \
+	"$(INTDIR)\fft_util.sbr" \
+	"$(INTDIR)\fftpacktvms.sbr" \
+	"$(INTDIR)\gaussq.sbr" \
+	"$(INTDIR)\input_files_reader.sbr" \
+	"$(INTDIR)\io_3d.sbr" \
+	"$(INTDIR)\needblas.sbr" \
+	"$(INTDIR)\r1mach.sbr" \
+	"$(INTDIR)\read_data_wray.sbr" \
+	"$(INTDIR)\read_init.sbr" \
+	"$(INTDIR)\read_netcdf_no_netcdf_lib.sbr" \
+	"$(INTDIR)\sgs_models.sbr" \
+	"$(INTDIR)\shared_modules.sbr" \
+	"$(INTDIR)\spectra.sbr" \
+	"$(INTDIR)\time_int_krylov_3d.sbr" \
+	"$(INTDIR)\time_integration_meth2.sbr" \
+	"$(INTDIR)\time_integration_meth2_aux.sbr" \
+	"$(INTDIR)\user_elliptic_IC.sbr" \
+	"$(INTDIR)\util_3d.sbr" \
+	"$(INTDIR)\vector_util.sbr" \
+	"$(INTDIR)\wavelet_3d.sbr" \
+	"$(INTDIR)\wavelet_3d_wrk.sbr" \
+	"$(INTDIR)\wlt_3d_main.sbr" \
+	"$(INTDIR)\zgetrf.sbr" \
+	"$(INTDIR)\zgetri.sbr"
+
+"$(OUTDIR)\wlt_3d.bsc" : "$(OUTDIR)" $(BSC32_SBRS)
+    $(BSC32) @<<
+  $(BSC32_FLAGS) $(BSC32_SBRS)
+<<
+
+LINK32=link.exe
+LINK32_FLAGS=kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x5f5e100,0x5f5e100 /subsystem:console /profile /map:"$(INTDIR)\wlt_3d.map" /debug /machine:I386 /out:"$(OUTDIR)\wlt_3d.exe" 
+LINK32_OBJS= \
+	"$(INTDIR)\case_isoturb.obj" \
+	"$(INTDIR)\ch_resolution_fs.obj" \
+	"$(INTDIR)\d1mach.obj" \
+	"$(INTDIR)\default_util.obj" \
+	"$(INTDIR)\derf.obj" \
+	"$(INTDIR)\derfc.obj" \
+	"$(INTDIR)\dgamma.obj" \
+	"$(INTDIR)\dgeev.obj" \
+	"$(INTDIR)\dgels.obj" \
+	"$(INTDIR)\dqag.obj" \
+	"$(INTDIR)\dqage.obj" \
+	"$(INTDIR)\dtrsm.obj" \
+	"$(INTDIR)\elliptic_solve_3d.obj" \
+	"$(INTDIR)\endienness_small.obj" \
+	"$(INTDIR)\fft.obj" \
+	"$(INTDIR)\fft.interface.temperton.obj" \
+	"$(INTDIR)\fft_util.obj" \
+	"$(INTDIR)\fftpacktvms.obj" \
+	"$(INTDIR)\gaussq.obj" \
+	"$(INTDIR)\input_files_reader.obj" \
+	"$(INTDIR)\io_3d.obj" \
+	"$(INTDIR)\needblas.obj" \
+	"$(INTDIR)\r1mach.obj" \
+	"$(INTDIR)\read_data_wray.obj" \
+	"$(INTDIR)\read_init.obj" \
+	"$(INTDIR)\read_netcdf_no_netcdf_lib.obj" \
+	"$(INTDIR)\sgs_models.obj" \
+	"$(INTDIR)\shared_modules.obj" \
+	"$(INTDIR)\spectra.obj" \
+	"$(INTDIR)\time_int_krylov_3d.obj" \
+	"$(INTDIR)\time_integration_meth2.obj" \
+	"$(INTDIR)\time_integration_meth2_aux.obj" \
+	"$(INTDIR)\user_elliptic_IC.obj" \
+	"$(INTDIR)\util_3d.obj" \
+	"$(INTDIR)\vector_util.obj" \
+	"$(INTDIR)\wavelet_3d.obj" \
+	"$(INTDIR)\wavelet_3d_wrk.obj" \
+	"$(INTDIR)\wlt_3d_main.obj" \
+	"$(INTDIR)\zgetrf.obj" \
+	"$(INTDIR)\zgetri.obj"
+
+"$(OUTDIR)\wlt_3d.exe" : "$(OUTDIR)" $(DEF_FILE) $(LINK32_OBJS)
+    $(LINK32) @<<
+  $(LINK32_FLAGS) $(LINK32_OBJS)
+<<
+
+!ENDIF 
+
+
+!IF "$(NO_EXTERNAL_DEPS)" != "1"
+!IF EXISTS("wlt_3d.dep")
+!INCLUDE "wlt_3d.dep"
+!ELSE 
+!MESSAGE Warning: cannot find "wlt_3d.dep"
+!ENDIF 
+!ENDIF 
+
+
+!IF "$(CFG)" == "wlt_3d - Win32 Release" || "$(CFG)" == "wlt_3d - Win32 Debug"
+SOURCE=.\case_isoturb.f90
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+F90_MODOUT=\
+	"user_case"
+
+
+"$(INTDIR)\case_isoturb.obj"	"$(INTDIR)\user_case.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\util_mod.mod" "$(INTDIR)\fft_module.mod" "$(INTDIR)\spectra_module.mod" "$(INTDIR)\wlt_trns_mod.mod" "$(INTDIR)\vector_util_mod.mod" "$(INTDIR)\precision.mod" "$(INTDIR)\sizes.mod" "$(INTDIR)\share_vars.mod" "$(INTDIR)\field.mod" "$(INTDIR)\pde.mod" "$(INTDIR)\share_consts.mod" "$(INTDIR)\share_kry.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+F90_MODOUT=\
+	"user_case"
+
+
+"$(INTDIR)\case_isoturb.obj"	"$(INTDIR)\case_isoturb.sbr"	"$(INTDIR)\user_case.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\fft_module.mod" "$(INTDIR)\PRECISION.mod" "$(INTDIR)\sizes.mod" "$(INTDIR)\share_vars.mod" "$(INTDIR)\field.mod" "$(INTDIR)\pde.mod" "$(INTDIR)\share_consts.mod" "$(INTDIR)\share_kry.mod" "$(INTDIR)\spectra_module.mod" "$(INTDIR)\util_mod.mod" "$(INTDIR)\vector_util_mod.mod" "$(INTDIR)\wlt_trns_mod.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ENDIF 
+
+SOURCE=.\fft\ch_resolution_fs.f90
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+F90_MODOUT=\
+	"ch_resolution"
+
+
+"$(INTDIR)\ch_resolution_fs.obj"	"$(INTDIR)\ch_resolution.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\precision.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+F90_MODOUT=\
+	"ch_resolution"
+
+
+"$(INTDIR)\ch_resolution_fs.obj"	"$(INTDIR)\ch_resolution_fs.sbr"	"$(INTDIR)\ch_resolution.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\PRECISION.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ENDIF 
+
+SOURCE=.\d1mach.f
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+
+"$(INTDIR)\d1mach.obj" : $(SOURCE) "$(INTDIR)"
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+
+"$(INTDIR)\d1mach.obj"	"$(INTDIR)\d1mach.sbr" : $(SOURCE) "$(INTDIR)"
+
+
+!ENDIF 
+
+SOURCE=.\default_util.f90
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+F90_MODOUT=\
+	"default_mod"
+
+
+"$(INTDIR)\default_util.obj"	"$(INTDIR)\default_mod.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\user_case.mod" "$(INTDIR)\precision.mod" "$(INTDIR)\sizes.mod" "$(INTDIR)\share_vars.mod" "$(INTDIR)\pde.mod" "$(INTDIR)\share_consts.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+F90_MODOUT=\
+	"default_mod"
+
+
+"$(INTDIR)\default_util.obj"	"$(INTDIR)\default_util.sbr"	"$(INTDIR)\default_mod.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\user_case.mod" "$(INTDIR)\PRECISION.mod" "$(INTDIR)\sizes.mod" "$(INTDIR)\share_vars.mod" "$(INTDIR)\pde.mod" "$(INTDIR)\share_consts.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ENDIF 
+
+SOURCE=.\derf.f
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+
+"$(INTDIR)\derf.obj" : $(SOURCE) "$(INTDIR)"
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+
+"$(INTDIR)\derf.obj"	"$(INTDIR)\derf.sbr" : $(SOURCE) "$(INTDIR)"
+
+
+!ENDIF 
+
+SOURCE=.\derfc.f
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+
+"$(INTDIR)\derfc.obj" : $(SOURCE) "$(INTDIR)"
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+
+"$(INTDIR)\derfc.obj"	"$(INTDIR)\derfc.sbr" : $(SOURCE) "$(INTDIR)"
+
+
+!ENDIF 
+
+SOURCE=.\dgamma.f
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+
+"$(INTDIR)\dgamma.obj" : $(SOURCE) "$(INTDIR)"
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+
+"$(INTDIR)\dgamma.obj"	"$(INTDIR)\dgamma.sbr" : $(SOURCE) "$(INTDIR)"
+
+
+!ENDIF 
+
+SOURCE=.\dgeev.f
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+
+"$(INTDIR)\dgeev.obj" : $(SOURCE) "$(INTDIR)"
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+
+"$(INTDIR)\dgeev.obj"	"$(INTDIR)\dgeev.sbr" : $(SOURCE) "$(INTDIR)"
+
+
+!ENDIF 
+
+SOURCE=.\dgels.f
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+
+"$(INTDIR)\dgels.obj" : $(SOURCE) "$(INTDIR)"
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+
+"$(INTDIR)\dgels.obj"	"$(INTDIR)\dgels.sbr" : $(SOURCE) "$(INTDIR)"
+
+
+!ENDIF 
+
+SOURCE=.\dqag.f
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+
+"$(INTDIR)\dqag.obj" : $(SOURCE) "$(INTDIR)"
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+
+"$(INTDIR)\dqag.obj"	"$(INTDIR)\dqag.sbr" : $(SOURCE) "$(INTDIR)"
+
+
+!ENDIF 
+
+SOURCE=.\dqage.f
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+
+"$(INTDIR)\dqage.obj" : $(SOURCE) "$(INTDIR)"
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+
+"$(INTDIR)\dqage.obj"	"$(INTDIR)\dqage.sbr" : $(SOURCE) "$(INTDIR)"
+
+
+!ENDIF 
+
+SOURCE=.\dtrsm.f
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+
+"$(INTDIR)\dtrsm.obj" : $(SOURCE) "$(INTDIR)"
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+
+"$(INTDIR)\dtrsm.obj"	"$(INTDIR)\dtrsm.sbr" : $(SOURCE) "$(INTDIR)"
+
+
+!ENDIF 
+
+SOURCE=.\elliptic_solve_3d.f90
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+F90_MODOUT=\
+	"elliptic_mod"
+
+
+"$(INTDIR)\elliptic_solve_3d.obj"	"$(INTDIR)\elliptic_mod.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\wlt_trns_mod.mod" "$(INTDIR)\precision.mod" "$(INTDIR)\sizes.mod" "$(INTDIR)\share_vars.mod" "$(INTDIR)\pde.mod" "$(INTDIR)\share_consts.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+F90_MODOUT=\
+	"elliptic_mod"
+
+
+"$(INTDIR)\elliptic_solve_3d.obj"	"$(INTDIR)\elliptic_solve_3d.sbr"	"$(INTDIR)\elliptic_mod.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\PRECISION.mod" "$(INTDIR)\sizes.mod" "$(INTDIR)\share_vars.mod" "$(INTDIR)\pde.mod" "$(INTDIR)\share_consts.mod" "$(INTDIR)\wlt_trns_mod.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ENDIF 
+
+SOURCE=.\endienness_small.f90
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+F90_MODOUT=\
+	"endianness_mod"
+
+
+"$(INTDIR)\endienness_small.obj"	"$(INTDIR)\endianness_mod.mod" : $(SOURCE) "$(INTDIR)"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+F90_MODOUT=\
+	"endianness_mod"
+
+
+"$(INTDIR)\endienness_small.obj"	"$(INTDIR)\endienness_small.sbr"	"$(INTDIR)\endianness_mod.mod" : $(SOURCE) "$(INTDIR)"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ENDIF 
+
+SOURCE=.\fft\fft.f90
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+F90_MODOUT=\
+	"fft_module"
+
+
+"$(INTDIR)\fft.obj"	"$(INTDIR)\fft_module.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\fft_interface_module.mod" "$(INTDIR)\precision.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+F90_MODOUT=\
+	"fft_module"
+
+
+"$(INTDIR)\fft.obj"	"$(INTDIR)\fft.sbr"	"$(INTDIR)\fft_module.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\fft_interface_module.mod" "$(INTDIR)\PRECISION.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ENDIF 
+
+SOURCE=.\fft\fft.interface.temperton.f90
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+F90_MODOUT=\
+	"fft_interface_module"
+
+
+"$(INTDIR)\fft.interface.temperton.obj"	"$(INTDIR)\fft_interface_module.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\precision.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+F90_MODOUT=\
+	"fft_interface_module"
+
+
+"$(INTDIR)\fft.interface.temperton.obj"	"$(INTDIR)\fft.interface.temperton.sbr"	"$(INTDIR)\fft_interface_module.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\PRECISION.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ENDIF 
+
+SOURCE=.\fft\fft_util.f90
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+F90_MODOUT=\
+	"fft_util"
+
+
+"$(INTDIR)\fft_util.obj"	"$(INTDIR)\fft_util.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\fft_module.mod" "$(INTDIR)\precision.mod" "$(INTDIR)\share_vars.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+F90_MODOUT=\
+	"fft_util"
+
+
+"$(INTDIR)\fft_util.obj"	"$(INTDIR)\fft_util.sbr"	"$(INTDIR)\fft_util.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\fft_module.mod" "$(INTDIR)\PRECISION.mod" "$(INTDIR)\share_vars.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ENDIF 
+
+SOURCE=.\fft\fftpacktvms.f
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+
+"$(INTDIR)\fftpacktvms.obj" : $(SOURCE) "$(INTDIR)"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+
+"$(INTDIR)\fftpacktvms.obj"	"$(INTDIR)\fftpacktvms.sbr" : $(SOURCE) "$(INTDIR)"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ENDIF 
+
+SOURCE=.\gaussq.f
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+
+"$(INTDIR)\gaussq.obj" : $(SOURCE) "$(INTDIR)"
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+
+"$(INTDIR)\gaussq.obj"	"$(INTDIR)\gaussq.sbr" : $(SOURCE) "$(INTDIR)"
+
+
+!ENDIF 
+
+SOURCE=.\input_files_reader.f90
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+F90_MODOUT=\
+	"input_file_reader"
+
+
+"$(INTDIR)\input_files_reader.obj"	"$(INTDIR)\input_file_reader.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\precision.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+F90_MODOUT=\
+	"input_file_reader"
+
+
+"$(INTDIR)\input_files_reader.obj"	"$(INTDIR)\input_files_reader.sbr"	"$(INTDIR)\input_file_reader.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\PRECISION.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ENDIF 
+
+SOURCE=.\io_3d.f90
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+F90_MODOUT=\
+	"io_3D"
+
+
+"$(INTDIR)\io_3d.obj"	"$(INTDIR)\io_3D.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\wlt_trns_mod.mod" "$(INTDIR)\endianness_mod.mod" "$(INTDIR)\input_file_reader.mod" "$(INTDIR)\precision.mod" "$(INTDIR)\sizes.mod" "$(INTDIR)\share_vars.mod" "$(INTDIR)\field.mod" "$(INTDIR)\pde.mod" "$(INTDIR)\share_consts.mod" "$(INTDIR)\share_kry.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+F90_MODOUT=\
+	"io_3D"
+
+
+"$(INTDIR)\io_3d.obj"	"$(INTDIR)\io_3d.sbr"	"$(INTDIR)\io_3D.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\endianness_mod.mod" "$(INTDIR)\input_file_reader.mod" "$(INTDIR)\PRECISION.mod" "$(INTDIR)\sizes.mod" "$(INTDIR)\share_vars.mod" "$(INTDIR)\field.mod" "$(INTDIR)\pde.mod" "$(INTDIR)\share_consts.mod" "$(INTDIR)\share_kry.mod" "$(INTDIR)\wlt_trns_mod.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ENDIF 
+
+SOURCE=.\needblas.f
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+
+"$(INTDIR)\needblas.obj" : $(SOURCE) "$(INTDIR)"
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+
+"$(INTDIR)\needblas.obj"	"$(INTDIR)\needblas.sbr" : $(SOURCE) "$(INTDIR)"
+
+
+!ENDIF 
+
+SOURCE=.\r1mach.f
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+
+"$(INTDIR)\r1mach.obj" : $(SOURCE) "$(INTDIR)"
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+
+"$(INTDIR)\r1mach.obj"	"$(INTDIR)\r1mach.sbr" : $(SOURCE) "$(INTDIR)"
+
+
+!ENDIF 
+
+SOURCE=.\read_data_wray.f90
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+F90_MODOUT=\
+	"read_data_wry"
+
+
+"$(INTDIR)\read_data_wray.obj"	"$(INTDIR)\read_data_wry.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\fft_module.mod" "$(INTDIR)\precision.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+F90_MODOUT=\
+	"read_data_wry"
+
+
+"$(INTDIR)\read_data_wray.obj"	"$(INTDIR)\read_data_wray.sbr"	"$(INTDIR)\read_data_wry.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\fft_module.mod" "$(INTDIR)\PRECISION.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ENDIF 
+
+SOURCE=.\read_init.f90
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+F90_MODOUT=\
+	"read_init_mod"
+
+
+"$(INTDIR)\read_init.obj"	"$(INTDIR)\read_init_mod.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\read_data_wry.mod" "$(INTDIR)\fft_module.mod" "$(INTDIR)\ch_resolution.mod" "$(INTDIR)\spectra_module.mod" "$(INTDIR)\read_netcdf_mod.mod" "$(INTDIR)\precision.mod" "$(INTDIR)\share_vars.mod" "$(INTDIR)\pde.mod" "$(INTDIR)\share_consts.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+F90_MODOUT=\
+	"read_init_mod"
+
+
+"$(INTDIR)\read_init.obj"	"$(INTDIR)\read_init.sbr"	"$(INTDIR)\read_init_mod.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\ch_resolution.mod" "$(INTDIR)\fft_module.mod" "$(INTDIR)\read_data_wry.mod" "$(INTDIR)\read_netcdf_mod.mod" "$(INTDIR)\PRECISION.mod" "$(INTDIR)\share_vars.mod" "$(INTDIR)\pde.mod" "$(INTDIR)\share_consts.mod" "$(INTDIR)\spectra_module.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ENDIF 
+
+SOURCE=.\read_netcdf_no_netcdf_lib.f90
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+F90_MODOUT=\
+	"read_netcdf_mod"
+
+
+"$(INTDIR)\read_netcdf_no_netcdf_lib.obj"	"$(INTDIR)\read_netcdf_mod.mod" : $(SOURCE) "$(INTDIR)"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+F90_MODOUT=\
+	"read_netcdf_mod"
+
+
+"$(INTDIR)\read_netcdf_no_netcdf_lib.obj"	"$(INTDIR)\read_netcdf_no_netcdf_lib.sbr"	"$(INTDIR)\read_netcdf_mod.mod" : $(SOURCE) "$(INTDIR)"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ENDIF 
+
+SOURCE=.\sgs_models.f90
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+F90_MODOUT=\
+	"sgs_models"
+
+
+"$(INTDIR)\sgs_models.obj"	"$(INTDIR)\sgs_models.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\wlt_trns_util_mod.mod" "$(INTDIR)\wlt_trns_mod.mod" "$(INTDIR)\precision.mod" "$(INTDIR)\sizes.mod" "$(INTDIR)\share_vars.mod" "$(INTDIR)\pde.mod" "$(INTDIR)\share_consts.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+F90_MODOUT=\
+	"sgs_models"
+
+
+"$(INTDIR)\sgs_models.obj"	"$(INTDIR)\sgs_models.sbr"	"$(INTDIR)\sgs_models.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\PRECISION.mod" "$(INTDIR)\sizes.mod" "$(INTDIR)\share_vars.mod" "$(INTDIR)\pde.mod" "$(INTDIR)\share_consts.mod" "$(INTDIR)\wlt_trns_util_mod.mod" "$(INTDIR)\wlt_trns_mod.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ENDIF 
+
+SOURCE=.\shared_modules.f90
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+F90_MODOUT=\
+	"precision" \
+	"sizes" \
+	"share_vars" \
+	"field" \
+	"pde" \
+	"share_consts" \
+	"share_kry"
+
+
+"$(INTDIR)\shared_modules.obj"	"$(INTDIR)\precision.mod"	"$(INTDIR)\sizes.mod"	"$(INTDIR)\share_vars.mod"	"$(INTDIR)\field.mod"	"$(INTDIR)\pde.mod"	"$(INTDIR)\share_consts.mod"	"$(INTDIR)\share_kry.mod" : $(SOURCE) "$(INTDIR)"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+F90_MODOUT=\
+	"precision" \
+	"sizes" \
+	"share_vars" \
+	"field" \
+	"pde" \
+	"share_consts" \
+	"share_kry"
+
+
+"$(INTDIR)\shared_modules.obj"	"$(INTDIR)\shared_modules.sbr"	"$(INTDIR)\PRECISION.mod"	"$(INTDIR)\sizes.mod"	"$(INTDIR)\share_vars.mod"	"$(INTDIR)\field.mod"	"$(INTDIR)\pde.mod"	"$(INTDIR)\share_consts.mod"	"$(INTDIR)\share_kry.mod" : $(SOURCE) "$(INTDIR)"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ENDIF 
+
+SOURCE=.\fft\spectra.f90
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+F90_MODOUT=\
+	"spectra_module"
+
+
+"$(INTDIR)\spectra.obj"	"$(INTDIR)\spectra_module.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\fft_module.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+F90_MODOUT=\
+	"spectra_module"
+
+
+"$(INTDIR)\spectra.obj"	"$(INTDIR)\spectra.sbr"	"$(INTDIR)\spectra_module.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\fft_module.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ENDIF 
+
+SOURCE=.\time_int_krylov_3d.f90
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+F90_MODOUT=\
+	"kry_mod"
+
+
+"$(INTDIR)\time_int_krylov_3d.obj"	"$(INTDIR)\kry_mod.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\share_kry.mod" "$(INTDIR)\precision.mod" "$(INTDIR)\pde.mod" "$(INTDIR)\share_consts.mod" "$(INTDIR)\sizes.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+F90_MODOUT=\
+	"kry_mod"
+
+
+"$(INTDIR)\time_int_krylov_3d.obj"	"$(INTDIR)\time_int_krylov_3d.sbr"	"$(INTDIR)\kry_mod.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\pde.mod" "$(INTDIR)\PRECISION.mod" "$(INTDIR)\share_consts.mod" "$(INTDIR)\share_kry.mod" "$(INTDIR)\sizes.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ENDIF 
+
+SOURCE=.\time_integration_meth2.f90
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+F90_MODOUT=\
+	"time_int_meth2_mod"
+
+
+"$(INTDIR)\time_integration_meth2.obj"	"$(INTDIR)\time_int_meth2_mod.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\wlt_trns_mod.mod" "$(INTDIR)\vector_util_mod.mod" "$(INTDIR)\time_int_meth2_aux_mod.mod" "$(INTDIR)\elliptic_mod.mod" "$(INTDIR)\precision.mod" "$(INTDIR)\pde.mod" "$(INTDIR)\default_mod.mod" "$(INTDIR)\share_vars.mod" "$(INTDIR)\user_case.mod" "$(INTDIR)\util_mod.mod" "$(INTDIR)\share_consts.mod" "$(INTDIR)\sgs_models.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+F90_MODOUT=\
+	"time_int_meth2_mod"
+
+
+"$(INTDIR)\time_integration_meth2.obj"	"$(INTDIR)\time_integration_meth2.sbr"	"$(INTDIR)\time_int_meth2_mod.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\default_mod.mod" "$(INTDIR)\elliptic_mod.mod" "$(INTDIR)\pde.mod" "$(INTDIR)\PRECISION.mod" "$(INTDIR)\sgs_models.mod" "$(INTDIR)\share_consts.mod" "$(INTDIR)\share_vars.mod" "$(INTDIR)\user_case.mod" "$(INTDIR)\time_int_meth2_aux_mod.mod" "$(INTDIR)\util_mod.mod" "$(INTDIR)\vector_util_mod.mod" "$(INTDIR)\wlt_trns_mod.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ENDIF 
+
+SOURCE=.\time_integration_meth2_aux.f90
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+F90_MODOUT=\
+	"time_int_meth2_aux_mod"
+
+
+"$(INTDIR)\time_integration_meth2_aux.obj"	"$(INTDIR)\time_int_meth2_aux_mod.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\wlt_trns_mod.mod" "$(INTDIR)\wlt_trns_util_mod.mod" "$(INTDIR)\vector_util_mod.mod" "$(INTDIR)\elliptic_mod.mod" "$(INTDIR)\precision.mod" "$(INTDIR)\share_vars.mod" "$(INTDIR)\pde.mod" "$(INTDIR)\sgs_models.mod" "$(INTDIR)\sizes.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+F90_MODOUT=\
+	"time_int_meth2_aux_mod"
+
+
+"$(INTDIR)\time_integration_meth2_aux.obj"	"$(INTDIR)\time_integration_meth2_aux.sbr"	"$(INTDIR)\time_int_meth2_aux_mod.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\elliptic_mod.mod" "$(INTDIR)\pde.mod" "$(INTDIR)\PRECISION.mod" "$(INTDIR)\sgs_models.mod" "$(INTDIR)\share_vars.mod" "$(INTDIR)\sizes.mod" "$(INTDIR)\vector_util_mod.mod" "$(INTDIR)\wlt_trns_util_mod.mod" "$(INTDIR)\wlt_trns_mod.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ENDIF 
+
+SOURCE=.\user_elliptic_IC.f90
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+F90_MODOUT=\
+	"user_elliptic_IC_mod"
+
+
+"$(INTDIR)\user_elliptic_IC.obj"	"$(INTDIR)\user_elliptic_IC_mod.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\wlt_trns_mod.mod" "$(INTDIR)\precision.mod" "$(INTDIR)\share_vars.mod" "$(INTDIR)\sizes.mod" "$(INTDIR)\pde.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+F90_MODOUT=\
+	"user_elliptic_IC_mod"
+
+
+"$(INTDIR)\user_elliptic_IC.obj"	"$(INTDIR)\user_elliptic_IC.sbr"	"$(INTDIR)\user_elliptic_IC_mod.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\pde.mod" "$(INTDIR)\PRECISION.mod" "$(INTDIR)\share_vars.mod" "$(INTDIR)\sizes.mod" "$(INTDIR)\wlt_trns_mod.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ENDIF 
+
+SOURCE=.\util_3d.f90
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+F90_MODOUT=\
+	"util_mod"
+
+
+"$(INTDIR)\util_3d.obj"	"$(INTDIR)\util_mod.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\precision.mod" "$(INTDIR)\share_vars.mod" "$(INTDIR)\share_consts.mod" "$(INTDIR)\pde.mod" "$(INTDIR)\sizes.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+F90_MODOUT=\
+	"util_mod"
+
+
+"$(INTDIR)\util_3d.obj"	"$(INTDIR)\util_3d.sbr"	"$(INTDIR)\util_mod.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\pde.mod" "$(INTDIR)\PRECISION.mod" "$(INTDIR)\share_consts.mod" "$(INTDIR)\share_vars.mod" "$(INTDIR)\sizes.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ENDIF 
+
+SOURCE=.\vector_util.f90
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+F90_MODOUT=\
+	"vector_util_mod"
+
+
+"$(INTDIR)\vector_util.obj"	"$(INTDIR)\vector_util_mod.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\wlt_trns_mod.mod" "$(INTDIR)\precision.mod" "$(INTDIR)\pde.mod" "$(INTDIR)\share_vars.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+F90_MODOUT=\
+	"vector_util_mod"
+
+
+"$(INTDIR)\vector_util.obj"	"$(INTDIR)\vector_util.sbr"	"$(INTDIR)\vector_util_mod.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\pde.mod" "$(INTDIR)\PRECISION.mod" "$(INTDIR)\share_vars.mod" "$(INTDIR)\wlt_trns_mod.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ENDIF 
+
+SOURCE=.\wavelet_3d.f90
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+F90_MODOUT=\
+	"wlt_trns_util_mod"
+
+
+"$(INTDIR)\wavelet_3d.obj"	"$(INTDIR)\wlt_trns_util_mod.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\precision.mod" "$(INTDIR)\share_vars.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+F90_MODOUT=\
+	"wlt_trns_util_mod"
+
+
+"$(INTDIR)\wavelet_3d.obj"	"$(INTDIR)\wavelet_3d.sbr"	"$(INTDIR)\wlt_trns_util_mod.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\PRECISION.mod" "$(INTDIR)\share_vars.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ENDIF 
+
+SOURCE=.\wavelet_3d_wrk.f90
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+F90_MODOUT=\
+	"wlt_trns_mod"
+
+
+"$(INTDIR)\wavelet_3d_wrk.obj"	"$(INTDIR)\wlt_trns_mod.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\wlt_trns_util_mod.mod" "$(INTDIR)\precision.mod" "$(INTDIR)\share_vars.mod" "$(INTDIR)\sizes.mod" "$(INTDIR)\pde.mod" "$(INTDIR)\share_consts.mod" "$(INTDIR)\field.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+F90_MODOUT=\
+	"wlt_trns_mod"
+
+
+"$(INTDIR)\wavelet_3d_wrk.obj"	"$(INTDIR)\wavelet_3d_wrk.sbr"	"$(INTDIR)\wlt_trns_mod.mod" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\field.mod" "$(INTDIR)\pde.mod" "$(INTDIR)\PRECISION.mod" "$(INTDIR)\share_consts.mod" "$(INTDIR)\share_vars.mod" "$(INTDIR)\sizes.mod" "$(INTDIR)\wlt_trns_util_mod.mod"
+	$(F90) $(F90_PROJ) $(SOURCE)
+
+
+!ENDIF 
+
+SOURCE=.\wlt_3d_main.f90
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+
+"$(INTDIR)\wlt_3d_main.obj" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\precision.mod" "$(INTDIR)\share_vars.mod" "$(INTDIR)\share_kry.mod" "$(INTDIR)\pde.mod" "$(INTDIR)\share_consts.mod" "$(INTDIR)\sizes.mod" "$(INTDIR)\user_case.mod" "$(INTDIR)\sgs_models.mod" "$(INTDIR)\io_3D.mod" "$(INTDIR)\wlt_trns_mod.mod" "$(INTDIR)\wlt_trns_util_mod.mod" "$(INTDIR)\kry_mod.mod" "$(INTDIR)\read_init_mod.mod" "$(INTDIR)\util_mod.mod" "$(INTDIR)\elliptic_mod.mod" "$(INTDIR)\time_int_meth2_mod.mod" "$(INTDIR)\time_int_meth2_aux_mod.mod" "$(INTDIR)\read_netcdf_mod.mod" "$(INTDIR)\user_elliptic_IC_mod.mod" "$(INTDIR)\field.mod" "$(INTDIR)\default_mod.mod"
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+
+"$(INTDIR)\wlt_3d_main.obj"	"$(INTDIR)\wlt_3d_main.sbr" : $(SOURCE) "$(INTDIR)" "$(INTDIR)\default_mod.mod" "$(INTDIR)\elliptic_mod.mod" "$(INTDIR)\field.mod" "$(INTDIR)\io_3D.mod" "$(INTDIR)\kry_mod.mod" "$(INTDIR)\pde.mod" "$(INTDIR)\PRECISION.mod" "$(INTDIR)\read_init_mod.mod" "$(INTDIR)\read_netcdf_mod.mod" "$(INTDIR)\sgs_models.mod" "$(INTDIR)\share_consts.mod" "$(INTDIR)\share_kry.mod" "$(INTDIR)\share_vars.mod" "$(INTDIR)\sizes.mod" "$(INTDIR)\time_int_meth2_aux_mod.mod" "$(INTDIR)\time_int_meth2_mod.mod" "$(INTDIR)\user_case.mod" "$(INTDIR)\user_elliptic_IC_mod.mod" "$(INTDIR)\util_mod.mod" "$(INTDIR)\wlt_trns_mod.mod" "$(INTDIR)\wlt_trns_util_mod.mod"
+
+
+!ENDIF 
+
+SOURCE=.\zgetrf.f
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+
+"$(INTDIR)\zgetrf.obj" : $(SOURCE) "$(INTDIR)"
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+
+"$(INTDIR)\zgetrf.obj"	"$(INTDIR)\zgetrf.sbr" : $(SOURCE) "$(INTDIR)"
+
+
+!ENDIF 
+
+SOURCE=.\zgetri.f
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+
+"$(INTDIR)\zgetri.obj" : $(SOURCE) "$(INTDIR)"
+
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+
+"$(INTDIR)\zgetri.obj"	"$(INTDIR)\zgetri.sbr" : $(SOURCE) "$(INTDIR)"
+
+
+!ENDIF 
+
+
+!ENDIF 
+

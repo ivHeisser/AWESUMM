@@ -1,0 +1,477 @@
+MODULE local_share_vars
+
+  INTEGER ,  PARAMETER  ::  vtk_format = 1
+  INTEGER ,  PARAMETER  ::  amira_format = 2
+  CHARACTER (LEN=256)   ::  file_name2           !input command file name
+END MODULE local_share_vars
+
+PROGRAM convert_output_format
+  USE precision
+  USE local_share_vars
+  USE share_consts
+  USE pde
+  USE sizes
+!  USE FFT_MODULE
+!  USE fft_util
+
+  USE write_amira_psi
+!  USE write_amira_am
+  USE write_field_mod
+  USE write_vtk_mod
+  USE io_3D
+!  USE wlt_trns_mod
+!  USE wlt_trns_util_mod
+!  USE vector_util_mod
+  USE field
+  IMPLICIT NONE
+
+  !--Wavelet transform variables
+  REAL (pr), DIMENSION (:,:,:,:), ALLOCATABLE, SAVE :: u_out
+!  REAL (pr), SAVE,DIMENSION (:,:), POINTER :: c
+  REAL (pr), DIMENSION (:), POINTER , SAVE :: scl
+  REAL (pr), SAVE ::  eps_post, eps_sim, dx, dy
+  INTEGER   ::  j_out, j_out_in!,frm 
+  INTEGER   ::  nxyz_out(1:3) !, nxyz(1:3)
+  INTEGER   :: i, j, k,  ie ,llc
+  INTEGER   :: n_vars_read
+  REAL (pr), DIMENSION (:,:), ALLOCATABLE, SAVE ::  xx_out, w
+  INTEGER  , DIMENSION (:)  , ALLOCATABLE, SAVE ::  active_pts
+  INTEGER   :: n_active_pts
+  INTEGER   :: ix,jx,ix_l,ix_h,ixp,ixpm,ix_even,ix_odd,iz
+  INTEGER   :: iy,jy,iy_l,iy_h,iyp,iypm,iy_even,iy_odd
+!  CHARACTER (LEN=64) :: file_gen, file_cwlt
+  CHARACTER (LEN=4)    :: name
+  CHARACTER (LEN=10)   :: epsname  
+  CHARACTER (LEN=256)  :: outputfile, outputfile2, output_dir
+  CHARACTER (LEN=64)   :: output_format
+  INTEGER   :: idim!, dim
+  LOGICAL   :: make_non_adaptive_binary, make_non_adaptive_ascii, make_real_space
+  INTEGER   :: begin_station_num, end_station_num
+  INTEGER   :: station_num !station # in saved solution file name
+  !ie. test_iso_0001.res is station_num = 1
+  INTEGER :: n_var_saved ! number of vars saved
+  INTEGER :: saved_vort  ! 1 if we saved vorticity in this file
+  INTEGER , DIMENSION(6)::  ibounds
+  INTEGER :: len_write
+  !supported formats
+  INTEGER               :: format_num
+
+
+
+  REAL (pr), DIMENSION (6) :: bounds
+  REAL(pr)       :: pi2
+  REAL(pr)       :: the_tke,the_tdiss
+  REAL(pr)       :: viscosity
+
+
+! Declare the interface for the C routine we'll call
+!
+!!INTERFACE
+!!FUNCTION write_real_3( u,n, filename , len_filename )
+!!  integer n, len_filename
+ !! REAL*8 , DIMENSION(:,:,:,:) :: u 
+!!  CHARACTER*(*)  filename
+  
+!
+! Tell Fortran that this is a C routine we are
+! calling. This establishes default naming and
+! argument passing conventions
+
+!XX!   !DEC$ ATTRIBUTES C :: c_routine
+
+
+!
+! Specify that the CHARACTER arguments are by reference
+! with no hidden length
+
+!XX!   !DEC$ ATTRIBUTES REFERENCE  :: filename
+
+!!END FUNCTION write_real_3
+!!END INTERFACE
+
+!
+!  Get command line arguments.  
+!  Uses string file_name2 defined in module share_vars_local
+!
+	CALL  read_command_line_input_local
+
+  ! READ ARGUMENTS
+  !----------- inputs
+  OPEN(1,FILE=TRIM(file_name2),STATUS='OLD')
+  READ (1,'(A64)')    file_gen
+  READ (1,'(A256)')   output_dir
+  READ (1,*)   begin_station_num
+  READ (1,*)   end_station_num
+  READ (1,*)    eps_post
+  READ (1,*)    eps_sim
+  READ (1,*)    viscosity
+  READ (1,*)    j_out_in
+  READ (1,'(L1)') make_real_space
+  READ (1,'(L1)') make_non_adaptive_binary
+  READ (1,'(L1)') make_non_adaptive_ascii
+  READ (1,'(A64)')    output_format
+  CLOSE(1)
+
+  PRINT *, 'file_gen: ',file_gen
+  PRINT *, 'output_dir :', output_dir
+  PRINT *, 'eps_sim',eps_sim 
+  PRINT *, 'eps_post',eps_post 
+  PRINT *, 'j_out ', j_out_in
+  PRINT *, 'output_format ', output_format
+
+
+  CALL check_format(output_format, format_num)
+
+  
+
+  !
+  !-- First open the first data file and find out if it is 3D or 2D
+  CALL read_solution_dim(  TRIM(file_gen)//' ', begin_station_num)
+  PRINT *,'after  read_solution_dim , dim = ', dim
+  !
+  ! -- setup u_variable_names array to tell read_solution which variables to read
+  !
+  IF( dim == 3 ) THEN
+      n_vars_read = 6
+  ELSE
+      n_vars_read = 3 
+  END IF
+  ALLOCATE (u_variable_names(1:n_vars_read) )
+  u_variable_names(:) = ' '
+  
+  ! make format for reading u_variable_names_fmt
+  WRITE(u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
+
+  ! In integrated variables (3D)
+  WRITE (u_variable_names(1), u_variable_names_fmt) 'Velocity_u_@t  '
+  WRITE (u_variable_names(2), u_variable_names_fmt) 'Velocity_v_@t  '
+  IF( dim == 3 ) WRITE (u_variable_names(3), u_variable_names_fmt) 'Velocity_w_@t  '
+
+  WRITE (u_variable_names(dim+1), u_variable_names_fmt) 'Vorticity_u  '
+  IF( dim == 3) THEN
+	WRITE (u_variable_names(dim+2), u_variable_names_fmt) 'Vorticity_v  '
+	WRITE (u_variable_names(dim+3), u_variable_names_fmt) 'Vorticity_w  '
+  END IF
+
+  !
+  !-- Loop through each data file 
+  !
+  DO station_num = begin_station_num, end_station_num
+     PRINT *, 'Process station_num ',station_num
+     WRITE (name, '(i4.4)') station_num
+    !--------------------
+
+     n_var = 7
+	 !
+	 ! Read the solution file. The wlt coeff's are read into the global u(1:nwlt,1:n_var)
+     CALL read_solution( scl , station_num , .FALSE. )
+     ! set j_out (the max level in the inverse transform) to j_lev 
+     ! (the max level of the simulation) if the j_out given is < 0
+     ! else use j_out from input file   
+     IF( j_out_in <= 0 ) THEN
+		j_out = j_lev
+     ELSE
+	    j_out = j_out_in
+	 END IF
+
+	 IF( j_out > j_lev ) THEN
+		PRINT *,'Set j_out <= j_lev '
+		!stop
+	 END IF
+
+	IF( make_real_space ) THEN
+
+		nxyz_out(1)=mxyz(1)*2**(j_out-1)
+		nxyz_out(2)=mxyz(2)*2**(j_out-1)
+		IF( dim == 3 ) THEN
+			nxyz_out(3)=mxyz(3)*2**(j_out-1)
+		ELSE
+			nxyz_out(3) = 0
+		END IF
+
+		ALLOCATE( xx_out(0:MAXVAL(nxyz_out),1:dim) )
+		ALLOCATE(wrk(0:nxyz_out(1),0:nxyz_out(2),0:nxyz_out(3)))
+
+
+
+	    ALLOCATE( u_out(3,0:nxyz_out(1)+1,0:nxyz_out(2),0:nxyz_out(3)) )     
+
+     	!
+     	!-- set the real space coordinates for the interpolated field
+    	!
+     	DO idim = 1,dim
+            DO i=0,nxyz_out(idim)-prd(idim)
+           	xx_out(i,idim)=xx(i*2**(j_lev-j_out),idim)
+       	    END DO
+        END DO
+
+		    	!
+     	!-------- defining bounds for the regions to be plotted 
+     	!
+     	DO idim = 1,dim
+        	ibounds(2*idim-1) = 0
+        	DO WHILE (xx_out(ibounds(2*idim-1),dim) < bounds(2*idim-1) .AND. ibounds(2*idim-1) < nxyz_out(idim))
+           		ibounds(2*idim-1) = ibounds(2*idim-1)+1
+        	END DO
+        	ibounds(2*idim) = nxyz_out(idim)
+        	DO WHILE (xx_out(ibounds(2*idim),dim) > bounds(2*idim) .AND. ibounds(2*idim) > 0)
+           		ibounds(2*idim) = ibounds(2*idim)-1
+        	END DO
+     	END DO
+
+	END IF !( make_real_space )
+
+    ALLOCATE( active_pts(nwlt) )
+
+ 
+!     END IF !make_non_adaptive
+
+PRINT *,' MAXVAL(ABS(u(1:nwlt,1))) = ', MAXVAL(ABS(u(1:nwlt,1)))
+PRINT *,' MAXVAL(ABS(u(1:nwlt,2))) = ', MAXVAL(ABS(u(1:nwlt,2)))
+PRINT *,' MAXVAL(ABS(u(1:nwlt,3))) = ', MAXVAL(ABS(u(1:nwlt,3)))
+PRINT *,' MAXVAL(ABS(u(1:nwlt,4))) = ', MAXVAL(ABS(u(1:nwlt,4)))
+PRINT *,' MAXVAL(ABS(u(1:nwlt,5))) = ', MAXVAL(ABS(u(1:nwlt,5)))
+PRINT *,' MAXVAL(ABS(u(1:nwlt,6))) = ', MAXVAL(ABS(u(1:nwlt,6)))
+
+     !
+     !-- Set output file name. If the results were wavelet filtered above (eps_post > eps_sim(ulation) )
+     ! this filter eps_post is added to the file name.
+     !
+	 llc = LEN(TRIM(output_dir))
+	 IF( output_dir(llc:llc) /= '/' ) output_dir = TRIM(output_dir)//'/'
+     IF( eps_post == 0.0 ) THEN
+        outputfile = TRIM(output_dir)//TRIM(file_gen)
+     ELSE
+        WRITE (epsname, '(f10.6)') eps_post
+        ! WRITE leaves initial blanks if the non-decimal part is not big
+        !enough. So we first use INDEX to find where the real number begins
+        llc = INDEX(epsname,' ',BACK=.TRUE.)+1; 
+        outputfile = TRIM(output_dir)//TRIM(file_gen)//'filt.eps'//epsname(llc:LEN(epsname))//'_st'
+     END IF
+
+     !write psi coefficient  file for Amira
+     !CALL write_amira_psi_format( u(1:nwlt,1:dim), &
+     !     outputfile(1:INDEX(outputfile,' ')-1)//name//'.veloc.maxabswltcoeff.psi',&
+     !    j_out , j_lev)
+ 
+
+    ! *********************************************************************************
+	! VELOVICITY
+	! *********************************************************************************
+
+
+    ! Find active points
+	IF( eps_post > 0.0_pr ) THEN
+	    n_active_pts = 0
+		DO i=1,nwlt
+			IF( u(i,1) > scl(1)*eps_post .OR. &
+			    u(i,2) > scl(2)*eps_post .OR. &
+				u(i,3) > scl(3)*eps_post ) THEN
+
+				n_active_pts = n_active_pts +1
+				active_pts(n_active_pts) = i !save index into original flat array
+			END IF
+		END DO
+	ELSE !all points are considered active
+		DO i=1,nwlt			
+				active_pts(i) = i			
+		END DO
+		n_active_pts = nwlt
+	END IF
+
+
+	IF( make_real_space ) THEN
+
+		!
+		!-------- setting weights for wavelet transform 
+		!
+		CALL c_wlt_trns_interp_setup(j_out, nxyz_out, maxval(nxyz_out), xx_out )
+
+
+		!
+		!-- Interpolate to full grid based on epsilon. If epsilon is greater then the
+		! epsilon used in the simulation then a filtered version of the results
+		! will be interpolated to the full grid.
+		!
+		PRINT *,'before c_wlt_trns_interp  j_lev , j_out ',j_lev , j_out
+		CALL c_wlt_trns_interp (u_out(1,:,:,:), u(1:nwlt,1), nxyz_out, nwlt, j_lev, j_out, scl(1)*eps_post)
+		CALL c_wlt_trns_interp (u_out(2,:,:,:), u(1:nwlt,2), nxyz_out, nwlt, j_lev, j_out, scl(2)*eps_post)
+		CALL c_wlt_trns_interp (u_out(3,:,:,:), u(1:nwlt,3), nxyz_out, nwlt, j_lev, j_out, scl(3)*eps_post)
+
+	END IF !( make_real_space ) 
+
+    !
+	! write velocity unstructured wlt coefficients based on j_lev 
+	! Threshold and only write values > scl()*eps_post
+	!
+
+
+	IF( format_num == vtk_format ) THEN
+		CALL write_unstructured_vtk(active_pts, n_active_pts, nwlt, nxyz, MAXVAL(nxyz),  u(:,1:3), indx, xx ,it,&
+			dim ,j_out, TRIM(outputfile)//'.'//name,'velocity_wltcoeffs')
+	ELSE IF( format_num == amira_format ) THEN
+	
+		CALL write_amira_psi_format( u(:,1:3),  TRIM(outputfile)//'.'//name//'.velocity_wltcoeffs.psi', j_out , j_lev)
+
+	END IF
+
+	!
+	! write real space points on full grid (ascii)
+	!
+	IF( make_real_space .AND. make_non_adaptive_ascii ) THEN
+
+		IF( format_num == vtk_format ) THEN
+			CALL write_structured_vtk(u_out(1:3,0:nxyz_out(1),0:nxyz_out(2),0:nxyz_out(3)), nwlt,nxyz_out,  MAXVAL(nxyz_out),  xx_out ,it,&
+				j_out, TRIM(outputfile)//'.'//name,'velocity')
+
+		ELSE IF( format_num == amira_format ) THEN
+	
+		ENDIF
+
+	END IF
+
+
+	!
+	! write real space points on full grid (binary)
+	!
+	IF( make_real_space .AND. make_non_adaptive_binary ) THEN
+
+		CALL write_field(u_out(1:3,0:nxyz_out(1)-prd(1),0:nxyz_out(2)-prd(2),0:nxyz_out(3)-prd(3)) , &
+			nxyz_out(1)-prd(1)+1, nxyz_out(2)-prd(2)+1, nxyz_out(3)-prd(3)+1,&
+			TRIM(outputfile)//'.'//name//'_velocity' )
+		                  
+     END IF
+
+     !
+	 ! Save only real space points on adapted grid 
+	 !
+	 ! First extract data at adapted grid points
+	 IF( make_real_space .AND. j_lev == j_out) THEN
+		DO i=1,nwlt
+			u(i,1:3) = u_out(1:3,indx(i,1),indx(i,2),indx(i,3))
+		END DO
+
+		IF( format_num == vtk_format ) THEN
+			CALL write_unstructured_vtk(active_pts, n_active_pts, nwlt, nxyz, MAXVAL(nxyz),  u(:,1:3), indx, xx ,it,&
+				dim ,j_out, TRIM(outputfile)//'.'//name,'velocity_OnAdaptedGrid')
+
+		ELSE IF( format_num == amira_format ) THEN
+
+		END IF
+     END IF
+
+    ! *********************************************************************************
+	!VORTICITY
+    ! *********************************************************************************
+
+	 
+     !
+     !-- Interpolate to full grid based on epsilon. If epsilon is greater then the
+     ! epsilon used in the simulation then a filtered version of the results
+     ! will be interpolated to the full grid.
+     !
+	 IF( make_real_space ) THEN
+		 CALL c_wlt_trns_interp (u_out(1,:,:,:), u(1:nwlt,4), nxyz_out, nwlt, j_lev, j_out, 0.0_pr)
+		 CALL c_wlt_trns_interp (u_out(2,:,:,:), u(1:nwlt,5), nxyz_out, nwlt, j_lev, j_out, 0.0_pr)
+		 CALL c_wlt_trns_interp (u_out(3,:,:,:), u(1:nwlt,6), nxyz_out, nwlt, j_lev, j_out, 0.0_pr)
+     END IF !( make_real_space ) 
+
+
+    !
+	! write vorticity unstructured wlt coefficients based on j_lev
+	!
+	IF( format_num == vtk_format ) THEN
+		CALL write_unstructured_vtk(active_pts, n_active_pts, nwlt, nxyz, MAXVAL(nxyz),  u(:,4:6), indx, xx ,it,&
+			dim ,j_out, TRIM(outputfile)//'.'//name,'vorticity_wltcoeffs')
+	ELSE IF( format_num == amira_format ) THEN
+		
+		CALL write_amira_psi_format( u(:,4:6),  TRIM(outputfile)//'.'//name//'.vortcity_wltcoeffs.psi', j_out , j_lev)
+
+
+	END IF
+
+ 
+     IF( make_real_space  .AND. make_non_adaptive_ascii ) THEN
+		IF( format_num == vtk_format ) THEN
+			CALL write_structured_vtk(u_out(1:3,0:nxyz_out(1),0:nxyz_out(2),0:nxyz_out(3)), nwlt,nxyz_out,  &
+				MAXVAL(nxyz_out), xx_out ,it,&
+				j_out, TRIM(outputfile)//'.'//name,'vorticity')
+		ELSE IF( format_num == amira_format ) THEN
+	
+		END IF
+
+     END IF
+
+	 IF( make_non_adaptive_binary ) THEN
+
+     END IF
+     !
+	 ! Save only real space points on adapted grid 
+	 !
+	 ! First extract data at adapted grid points
+	 IF( make_real_space  .AND. j_lev == j_out) THEN
+
+		DO i=1,nwlt
+			u(i,1:3) = u_out(1:3,indx(i,1),indx(i,2),indx(i,3))
+		END DO
+
+		IF( format_num == vtk_format ) THEN
+			CALL write_unstructured_vtk(active_pts, n_active_pts, nwlt, nxyz, MAXVAL(nxyz),  u(:,1:3), indx, xx ,it,&
+				dim ,j_out, TRIM(outputfile)//'.'//name,'vorticity_OnAdaptedGrid')
+
+		ELSE IF( format_num == amira_format ) THEN
+	
+		END IF
+
+     END IF
+
+     IF( make_real_space ) CALL  c_wlt_trns_interp_free() !
+
+
+     IF( make_real_space ) DEALLOCATE ( u_out, xx_out , wrk)
+     DEALLOCATE (u, xx, lv_intrnl, lv_bnd, indx,active_pts)
+
+  END DO !loop through stations
+  
+END PROGRAM  convert_output_format
+
+SUBROUTINE check_format(output_format, format_num)
+	USE local_share_vars
+	IMPLICIT NONE
+    CHARACTER (LEN=*)        :: output_format
+	INTEGER , INTENT(INOUT)  :: format_num 
+
+
+    IF( output_format(1:3) == 'vtk' .OR. output_format(1:3) == 'VTK' ) THEN
+		format_num = vtk_format
+	ELSE IF( output_format(1:5) == 'amira' .OR. output_format(1:5) == 'AMIRA' ) THEN
+	    format_num = amira_format
+	ELSE
+		PRINT *,' UNknown output format type:', output_format
+		PRINT *,' Exiting...'
+		STOP
+	END IF
+
+END SUBROUTINE check_format
+
+!
+!  Get command line arguments.  
+!  Uses string file_name2 defined in module share_vars_local
+!
+SUBROUTINE read_command_line_input_local
+  USE PRECISION
+  USE local_share_vars
+  IMPLICIT NONE
+  INTEGER :: iargc
+
+  ! Use the first argument as the input file name if is exists
+  IF( iargc() >= 1 ) THEN
+
+     CALL getarg( 1, file_name2 )
+  ELSE
+     PRINT *,' Error,  input file name must be specified as first argument.'
+	 PRINT *,' Exiting...'
+	 STOP
+  END IF
+
+END	SUBROUTINE read_command_line_input_local
