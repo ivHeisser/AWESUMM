@@ -1,0 +1,363 @@
+!
+!This module contains procedures that have a user_case version
+!
+MODULE default_mod
+
+  USE wlt_vars
+  USE user_case_db
+
+CONTAINS
+
+!
+!************ Calculating Scales ***************************
+!
+! Note the order of the components in the scl array
+! correspond to u_tn, v_tn, w_tn, u_tn-1, v_tn-1, w_tn-1, u_tn-2, v_tn-2, w_tn-2
+! 
+SUBROUTINE scales(u, nwlt_loc, ieq, l_n_var_adapt , l_n_var_adapt_index, &
+     scl, scl_fltwt) !add
+  USE precision
+  USE pde
+  USE user_case
+  IMPLICIT NONE
+  INTEGER, INTENT (IN) :: nwlt_loc, ieq
+  REAL (pr), DIMENSION (1:nwlt_loc,1:ieq), INTENT (IN) :: u
+  LOGICAL , INTENT (IN) :: l_n_var_adapt(ieq)
+  INTEGER , INTENT (IN) :: l_n_var_adapt_index(1:ieq)
+  REAL (pr), DIMENSION (1:ieq), INTENT (INOUT) :: scl
+  REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
+  REAL (pr) :: floor, tmp
+  INTEGER :: ie, ie_index
+  REAL (pr) ,save, ALLOCATABLE, DIMENSION (:) :: scl_old
+  LOGICAL  ,save :: startup_init = .TRUE.
+  LOGICAL :: use_default = .TRUE.
+
+  CALL user_scales( use_default, u, nwlt_loc, ieq, l_n_var_adapt , l_n_var_adapt_index, &
+     scl, scl_fltwt)
+
+  !
+  ! ALLOCATE scl_old if it was not done previously in user_scales
+  !
+  IF( startup_init .AND. .NOT. ALLOCATED(scl_old) ) THEN
+		 ALLOCATE( scl_old(1:ieq) )
+		 scl_old = 0.0_pr
+  END IF 
+
+  IF( use_default ) THEN
+
+	  floor = 1.e-12_pr
+	  scl   =1.0_pr
+	  DO ie=1,ieq
+		 IF(l_n_var_adapt(ie)) THEN
+			ie_index = l_n_var_adapt_index(ie)
+			IF( Scale_Meth == 1 ) THEN ! Use Linf scale
+			   scl(ie)= MAXVAL ( ABS( u(1:nwlt_loc,ie_index) ) )
+			ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
+			   scl(ie)= SQRT ( SUM( (u(1:nwlt_loc,ie_index)**2) )/nwlt_loc  )
+			ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
+			   scl(ie)= SQRT ( SUM( (u(1:nwlt_loc,ie_index)**2)*dA )/ sumdA  )
+			ELSE
+			   PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
+			   PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
+			   PRINT *, 'Exiting ...'
+			   stop
+			END IF
+			IF(scl(ie) .le. floor) scl(ie)=1.0_pr !Shouldn't this just set it to floor????
+			tmp = scl(ie)
+			! temporally filter scl
+			IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
+
+            ! multiply scale coefficient read in from input file
+			scl = scaleCoeff * scl
+
+			WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )" )') &
+				ie, scl(ie), scaleCoeff(ie)
+			WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+		 END IF
+	  END DO
+	  scl_old = scl !save scl for this time step
+	  startup_init = .FALSE.
+	  !PRINT *,'TEST scl_old ', scl_old
+
+  END IF ! IF( use_default ) 
+
+END SUBROUTINE scales
+
+!--************************************************************************
+!--Set MAXIMUM CFL
+!--************************************************************************
+
+SUBROUTINE cal_cfl (u, cfl_out)
+  USE precision
+  USE sizes
+  USE pde
+  USE user_case
+  IMPLICIT NONE
+  REAL (pr),                                INTENT (INOUT) :: cfl_out
+  REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u
+
+  INTEGER                    :: i
+  REAL (pr)                  :: floor
+  REAL (pr), DIMENSION (dim) :: cfl
+  REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+  LOGICAL :: use_default = .TRUE.
+
+  CALL user_cal_cfl ( use_default, u, cfl_out)
+
+  IF( use_default ) THEN
+     floor = 1e-12_pr
+     cfl_out = floor
+     
+     CALL get_all_local_h (h_arr)
+     
+     DO i = 1, nwlt
+        cfl(1:dim) = ABS (u(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
+        cfl_out = MAX (cfl_out, MAXVAL(cfl))
+     END DO
+  END IF ! IF( use_default )
+
+END SUBROUTINE cal_cfl
+
+
+! 
+! Check exact solution at this time step if there is an exact solution for this case
+!
+SUBROUTINE Check_Exact_Soln(u,  u_ex,  t_local, scl, l_n_var_exact_soln )
+  USE precision
+  USE pde
+  USE sizes
+  USE user_case
+  USE io_3D
+  IMPLICIT NONE
+  REAL (pr), INTENT (IN) ::  t_local
+  REAL (pr), DIMENSION (nwlt,n_var), INTENT (IN) :: u
+  REAL (pr), DIMENSION (nwlt,n_var_exact), INTENT (INOUT) :: u_ex
+  REAL (pr), INTENT (IN) ::scl(1:n_var)
+  REAL (pr)              :: L2err, Linferr
+  REAL (pr)              :: utmp(1:nwlt)
+  LOGICAL , INTENT (IN) :: l_n_var_exact_soln(1:n_var)
+  LOGICAL , SAVE :: start = .TRUE.
+  INTEGER :: i_exact, ie, i
+
+  IF( n_var_exact > 0 ) THEN 
+
+     !
+	 ! Call the case specific exact solution routine
+	 !
+     call user_exact_soln(u_ex, nwlt, t_local, l_n_var_exact_soln )
+
+
+     !
+	 ! Log error results
+	 CALL open_file('results/'//TRIM(file_gen)//'.err.exact.soln', it, 13, 1, .TRUE., .TRUE.)
+
+	 IF( start ) THEN
+		WRITE(13,'("% time iteration ")',ADVANCE='NO')
+		i_exact = 0
+		DO ie = 1,n_var
+			i_exact = i_exact + 1
+			IF( l_n_var_exact_soln(ie)  ) THEN
+				WRITE(13,'(" L2err_ie",i2.2, " Linferr_ie",i2.2,"  ")',ADVANCE='NO') i_exact, i_exact
+			END IF
+	    END DO
+        WRITE(13,'(" ")') !finish line
+	 END IF
+	 
+     WRITE(13,'(E12.5,1x,I10,1x,3(E12.5,1x) )',ADVANCE='NO') t,it
+     !
+	 ! Print out the results of comparing to the exact solution
+	 !
+
+     PRINT *,'== Compare Result to User Provided Exact Solution =='
+	 PRINT *,'===================================================='
+
+     i_exact = 0
+     DO ie = 1,n_var
+        i_exact = i_exact + 1
+        IF( l_n_var_exact_soln(ie)  ) THEN
+
+ 		   L2err = SQRT (DOT_PRODUCT ( &
+                 u(1:nwlt,n_var_index(ie))-u_ex(1:nwlt,i_exact), &
+                 u(1:nwlt,n_var_index(ie))-u_ex(1:nwlt,i_exact)))
+ 		   Linferr = MAXVAL (ABS (u(1:nwlt,n_var_index(ie))- &
+                 u_ex(1:nwlt,i_exact)))
+
+
+           WRITE (6, '("ie=",i2," L2 error   = ", es25.16," scl = ",es25.16)') &
+                n_var_index(ie) &
+                , L2err , scl(ie)
+           WRITE (6, '(6x,"Linf error = ", es25.16/)') Linferr
+                
+
+		   WRITE(13,'(2(E12.5,1x) )',ADVANCE='NO') L2err , Linferr !write to log file
+
+        END IF
+     END DO
+
+
+	 i_exact = 0
+     DO ie = 1,n_var
+        i_exact = i_exact + 1
+        IF( l_n_var_exact_soln(ie)  ) THEN
+
+           ! now find relative error
+		   DO i=1,nwlt
+		     IF( u_ex(i,n_var_index(ie)) /= 0.0 ) THEN
+		        utmp(i) = (u(i,n_var_index(ie))-u_ex(i,i_exact)) / u_ex(i,n_var_index(ie))
+			 ELSE
+			    utmp(i) = u(i,n_var_index(ie)) ! Correct way to do this??
+			 END IF
+		   END DO
+		   L2err = SQRT (DOT_PRODUCT ( utmp, utmp))
+		   Linferr = MAXVAL (ABS (utmp))
+
+           WRITE (6, '("ie=",i2," Rel. L2  error   = ", es25.16," scl = ",es25.16)') &
+                n_var_index(ie) &
+                , L2err , scl(ie)
+           WRITE (6, '(6x,"Rel. Linf error = ", es25.16/)') Linferr
+
+        END IF
+     END DO
+	 WRITE(13,'(" ")') !finish line
+     PRINT *,'===================================================='
+
+     CLOSE (13) !close log file
+     start = .FALSE.
+
+
+  END IF
+
+END SUBROUTINE Check_Exact_Soln
+
+
+!
+! check that the pde defined by the user can be solved by this code
+!
+SUBROUTINE check_setup_pde
+  USE precision
+  USE share_consts
+  USE pde
+  USE user_case
+  IMPLICIT NONE
+  INTEGER chk_n_var_db, i
+
+
+  !
+  ! CHeck that the user case module set n_var_db =
+  !  Count( Union (n_var_adapt, n_var_interpolate))
+  !
+  chk_n_var_db = 0
+  DO i = 1,n_var
+     IF( COUNT( n_var_adapt(i,0:1) ) + COUNT( n_var_interpolate(i,0:1) ) > 0 ) THEN
+		chk_n_var_db = chk_n_var_db +1 
+     END IF
+  END DO
+   
+IF( .false.)then 
+  IF( chk_n_var_db /= n_var_db ) THEN
+     PRINT *, ''
+     PRINT *, '*******************************************************************************'
+     PRINT *, ' Error n_var_db  /= COUNT( Union( n_var_adapt, n_var_interpolate))'
+	 PRINT *, ' This is set  as a parameter in user_case_db_defs.f90 so that'
+     PRINT *, ' the u array in the db node can be statically allocated to the right length.'
+     PRINT *, ' Edit user_case_db_defs.f90 and make n_var_db == ', chk_n_var_db
+     PRINT *, ' according to the values set for n_var_adapt, n_var_interpolate in the current'
+     PRINT *, ' case in subroutine user_setup_pde (). Exiting now...'
+     PRINT *, '*******************************************************************************'
+     PRINT *, ''
+	 Stop
+  END IF
+END IF
+
+  !
+  ! Here we must check that n_var <= n_var_db
+  ! n_var_db is set as a parameter in user_case_db_defs.f90
+  ! so that the u array in the db node can be statically allocated to the right length
+  !
+  IF( n_var > n_var_db ) THEN
+     PRINT *, ''
+     PRINT *, '*******************************************************************************'
+     PRINT *, 'Error n_var > n_var_db'
+     PRINT *, 'n_var_db is set as a parameter in user_case_db_defs.f90 so that'
+     PRINT *, 'the u array in the db node can be statically allocated to the right length.'
+     PRINT *, 'Edit user_case_db_defs.f90 so n_var_db matches the value setup in the current'
+     PRINT *, 'case in subroutine user_setup_pde (). Currently n_var = ', n_var
+     PRINT *, 'n_var_db = ', n_var_db
+     PRINT *, 'We will Exit now...'
+     PRINT *, '*******************************************************************************'
+     PRINT *, ''
+	 STOP
+  END IF
+
+  !
+  ! Warn user if n_var < n_var_db .
+  ! There is a reason this can happen because the derivatives can use more data_base slots then the
+  ! total number of variables. But if this is not the case then memory is just being wasted'
+  !
+  IF( n_var < n_var_db ) THEN
+     PRINT *, ''
+     PRINT *, '*******************************************************************************'
+     PRINT *, 'Warning, Possible error, n_var < n_var_db'
+     PRINT *, 'There is a reason this can happen because the derivatives can use more data_base slots than the'
+	 PRINT *, 'total number of variables. But if this is not the case then memory is just being wasted'
+     PRINT *, ''
+	 PRINT *, ''
+     PRINT *, 'n_var_db is set as a parameter in user_case_db_defs.f90 so that'
+     PRINT *, 'the u array in the db node can be statically allocated to the right length.'
+     PRINT *, 'To change this edit user_case_db_defs.f90 so n_var_db matches the value setup in the current'
+     PRINT *, 'case in subroutine user_setup_pde (). Currently n_var = ', n_var
+     PRINT *, 'n_var_db = ', n_var_db
+     PRINT *, ''
+     PRINT *, '*******************************************************************************'
+     PRINT *, ''
+  END IF
+
+END SUBROUTINE check_setup_pde
+
+!
+! Debugging function used to place a single point in wlt space. See call from Main()
+!
+SUBROUTINE place_pt_wlt_space(j_mx)
+  USE precision
+  USE pde
+  USE sizes
+  USE field
+  USE wlt_trns_mod
+  IMPLICIT NONE
+  INTEGER , INTENT(IN) :: j_mx
+  INTEGER coord(1:dim), i
+
+  PRINT *,'Debugging, Place point =1 in wlt space'
+  PRINT *,'coordinates relative to j_lev = ', j_lev
+  PRINT *,'Input coordinate:'
+  READ  *, coord
+
+  PRINT *,'Placing Coordinate:', coord ,' = 1.0'
+ 
+   CALL get_indices_by_coordinate(1,coord(:),i, 1) !setting inverse mapping
+   CALL get_indices_by_coordinate(1,coord(:),i, 0) !extracting inverse mapping
+   CALL get_indices_by_coordinate(1,coord(:),i,-1) !clearning inverse mapping
+
+  IF( i == 0 ) THEN
+     PRINT *,'NOT FOUND '
+     STOP
+  ELSE
+     PRINT *,'ADDING ', coord(:)
+  END IF
+
+  u = 0.0_pr
+  u(i,:) = 100000000.0_pr
+
+  CALL update_db_from_u(  u , nwlt , n_var, 1, 3 , 1)
+
+  !IF ( TYPE_DB == DB_TYPE_WRK ) THEN
+!	u(i,:) = 1.0
+!  ELSE IF( TYPE_DB == DB_TYPE_LINES ) THEN
+!	db(coord(1) * 2**(j_mx-j_lev), coord(2) * 2**(j_mx-j_lev), coord(3) * 2**(j_mx-j_lev) )%u(:) = 1.0_pr
+!    db(coord(1) * 2**(j_mx-j_lev), coord(2) * 2**(j_mx-j_lev), coord(3) * 2**(j_mx-j_lev) )%flags = &
+!		IBSET( INT(0) , ACTIVE )
+!  END IF
+
+END SUBROUTINE place_pt_wlt_space
+
+END MODULE default_mod

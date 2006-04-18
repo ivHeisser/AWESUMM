@@ -1,0 +1,66 @@
+  FUNCTION Laplace (jlev, u, nlocal, ne, meth, clip)
+    USE precision
+    USE share_vars
+    USE sizes
+    USE pde
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: jlev, nlocal, ne, meth, clip
+    REAL (pr), DIMENSION (nlocal*ne), INTENT (INOUT) :: u
+    REAL (pr), DIMENSION (nlocal*ne) :: Laplace
+
+    INTEGER :: i, iclip, ii, ie, shift, meth1, meth2, idim
+    REAL (pr), DIMENSION (1:dim,nlocal,dim) :: du, d2u, dum
+
+    REAL (pr) :: u_loc(nlocal,ne)
+
+    DO ie = 1, ne
+	   u_loc(1:nlocal,ie) = u(1+ (ie-1)*nlocal:(ie)*nlocal)
+	END DO
+	 
+    meth1 = meth + 2
+    meth2 = meth + 4
+    IF (SUM(nbnd) == 0) THEN
+       iclip = 1
+    ELSE 
+!!$ iclip = (mxyz(1)-1+prd(1))*(mxyz(2)/2-1+prd(2)) + mxyz(1)/2+prd(1)
+       iclip = lv_intrnl(jlev) + 1 + mxyz(2)/2
+    END IF
+
+	CALL c_diff_fast (u_loc(1:nlocal,1:ne), du, d2u, jlev, nlocal, meth1, 10, ie, 1, ie)
+
+    DO ie = 1, ne
+       shift=(ie-1)*nlocal
+       !--- Internal points
+       !--- div(grad)
+       !CALL c_diff_fast (u_loc(1:nlocal,ie), du, d2u, jlev, nlocal, meth1, 10, 1, 1, 1)
+       CALL c_diff_fast (du(ie,1:nlocal,1), d2u, dum, jlev, nlocal, meth2, 10, 1, 1, 1)
+       Laplace(shift+1:shift+lv_intrnl(jlev)) = d2u(1,1:lv_intrnl(jlev),1)
+       DO idim = 2,dim
+          CALL c_diff_fast (du(ie,1:nlocal,idim), d2u, dum, jlev, nlocal, meth2, 10, 1, 1, 1)        
+          Laplace(shift+1:shift+lv_intrnl(jlev)) = Laplace(shift+1:shift+lv_intrnl(jlev)) + d2u(1,1:lv_intrnl(jlev),idim)
+       END DO
+
+       !--Boundary points (incorporate compatible boundary conditions as part of operator)
+       IF(SUM(nbnd) /= 0) THEN
+          DO ii = 1, 2*dim
+             IF(ibnd(ii) == 1 .AND. ibc(1)==1) THEN !--Left boundary
+                Laplace(shift+lv_bnd(2,ii,jlev):shift+lv_bnd(3,ii,jlev)) = u_loc(lv_bnd(2,ii,jlev):lv_bnd(3,ii,jlev),ie)
+             ELSE IF(ibnd(ii) == 2 .AND. ibc(2)==1) THEN !--Right boundary
+                Laplace(shift+lv_bnd(2,ii,jlev):shift+lv_bnd(3,ii,jlev)) = du(ie,lv_bnd(2,ii,jlev):lv_bnd(3,ii,jlev),1)
+             ELSE IF(ibnd(ii) == 3 .AND. ibc(3)==1) THEN !--Bottom boundary
+                Laplace(shift+lv_bnd(2,ii,jlev):shift+lv_bnd(3,ii,jlev)) = du(ie,lv_bnd(2,ii,jlev):lv_bnd(3,ii,jlev),2)
+             ELSE IF(ibnd(ii) == 4 .AND. ibc(4)==1) THEN !--Top boundary
+                Laplace(shift+lv_bnd(2,ii,jlev):shift+lv_bnd(3,ii,jlev)) = du(ie,lv_bnd(2,ii,jlev):lv_bnd(3,ii,jlev),2)
+             ELSE IF(ibnd(ii) == 5 .AND. ibc(5)==1 .AND. dim==3) THEN
+                !--Front boundary
+                Laplace(shift+lv_bnd(2,ii,jlev):shift+lv_bnd(3,ii,jlev)) = du(ie,lv_bnd(2,ii,jlev):lv_bnd(3,ii,jlev),3)
+             ELSE IF(ibnd(ii) == 6 .AND. ibc(6)==1.AND. dim==3) THEN
+                !--Behind boundary
+                Laplace(shift+lv_bnd(2,ii,jlev):shift+lv_bnd(3,ii,jlev)) = du(ie,lv_bnd(2,ii,jlev):lv_bnd(3,ii,jlev),3)
+             END IF
+          END DO
+       END IF
+       !-- Clipping one point
+       IF (clip == 1) Laplace(shift+iclip)= u_loc(iclip,1)
+    END DO
+  END FUNCTION Laplace

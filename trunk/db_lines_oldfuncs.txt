@@ -1,0 +1,183 @@
+!
+! Get next point in db.
+! 
+! arg.
+! flag   - INIT to start with first point.
+!          NEXT to get next point after last call
+!   
+! Return
+!        pointer to a db collocation point or a null pointer if we are at last point
+!
+FUNCTION get_all_pt(flag)
+  IMPLICIT NONE
+  INTEGER , INTENT(IN)  :: flag
+  INTEGER , SAVE :: ix,iy,iz,i 
+  TYPE (grid_pt) ,POINTER  :: get_all_pt
+
+  IF( flag == INIT ) THEN
+     ix = 0; iy = 0; iz = 0
+  END IF
+ 
+  ! This code steps through the 3D array 1 pt at each call of this routine.
+  ! this is done to mimic the link list 
+  IF( flag /= INIT ) ix = ix +1
+  IF( ix > dbmax(1)-prd(1) ) THEN
+     ix = 0
+     IF( flag /= INIT ) iy= iy+1
+     IF( iy > dbmax(2)-prd(2) )THEN
+        iy = 0
+        IF( flag /= INIT ) iz = iz+1
+        IF( iz > dbmax(3)-prd(3) ) THEN
+           NULLIFY( get_all_pt )
+           RETURN
+        END IF
+     END IF
+  END IF
+!PRINT *, 'in get_all_pt  ',ix,iy,iz
+  get_all_pt =>  db(ix,iy,iz)
+
+
+END  FUNCTION  get_all_pt
+
+!
+! Get next point in db.
+! 
+! arg.
+! flag   - INIT to start with first point.
+!          NEXT to get next point after last call
+! boundary   - the boundary we are getting
+!           XMINBD,XMAXBD,YMINBD,YMAXBD,ZMINBD,ZMAXBD
+!  
+! Return
+!        pointer to a db collocation point or a null pointer if we are at last point
+!
+FUNCTION get_bnd_pt(flag, boundary)
+  IMPLICIT NONE
+  INTEGER , INTENT(IN)  :: flag, boundary
+  INTEGER , SAVE :: ix,iy,iz,i
+  TYPE (grid_pt) ,POINTER  :: get_bnd_pt
+
+  IF( flag == INIT ) THEN
+     SELECT CASE ( boundary )
+        CASE (XMINBD)
+           ix = 0; iy = -1; iz = 0
+        CASE (XMAXBD)
+          ix = dbmax(1)-prd(1); iy = -1; iz = 0 
+        CASE (YMINBD)
+           ix = 0; iy = 0; iz = 0
+        CASE (YMAXBD)
+           ix = 0; iy = dbmax(2)-prd(2); iz = 0
+        CASE (ZMINBD)
+           ix = 0; iy = 1; iz = 0
+        CASE (ZMAXBD)
+           ix = 0; iy = 1; iz = dbmax(3)-prd(3)
+        CASE DEFAULT
+           PRINT *, 'Error in get_bnd_pt(), Illegal boundary value:', boundary
+           PRINT *, 'Exiting..'
+           STOP
+     END SELECT
+  END IF
+
+  ! This code steps through the 3D array boundary 1 pt at each call of this routine.
+  ! this is done to mimic the link list
+
+  SELECT CASE (boundary )
+  CASE (XMINBD:XMAXBD)
+ 
+    ! This code steps through the 3D array boundary  1 pt at each call of this routine.
+    ! this is done to mimic the link list
+     iy= iy+1
+     IF( iy > dbmax(2)-prd(2) )THEN
+        iy = 0; iz = iz+1
+        IF( iz > dbmax(3)-prd(3) ) THEN
+           NULLIFY( get_bnd_pt )
+           RETURN
+        END IF
+     END IF
+
+  CASE (YMINBD:YMAXBD)
+    ! This code steps through the 3D array boundary  1 pt at each call of this routine.
+    ! this is done to mimic the link list
+     ix= ix+1
+     IF( ix >= dbmax(1)-prd(1)  )THEN
+        ix = 1; iz = iz+1
+        IF( iz > dbmax(3)-prd(3) ) THEN
+           NULLIFY( get_bnd_pt )
+           RETURN
+        END IF
+     END IF
+
+  CASE (ZMINBD:ZMAXBD)
+    ! This code steps through the 3D array boundary  1 pt at each call of this routine.
+    ! this is done to mimic the link list
+     ix= ix+1
+     IF( ix >= dbmax(1)-prd(1) )THEN
+        ix = 1; iy = iy+1
+        IF( iy >= dbmax(2)-prd(2) ) THEN
+           NULLIFY( get_bnd_pt )
+           RETURN
+        END IF
+     END IF
+
+  CASE DEFAULT
+     PRINT *, 'ERROR in get_bnd_pt(), elegal value of boundary passed: ', boundary
+     PRINT *, 'Exiting ...'
+     STOP
+  END SELECT 
+
+  get_bnd_pt => db(ix,iy,iz)
+
+
+END  FUNCTION  get_bnd_pt
+
+
+!
+! Add new points to the db. 
+! 
+!
+!!$SUBROUTINE add_pts_on_line( idim, line_indx, &
+!!$     new_pts, n_new_pts) 
+!!$  IMPLICIT NONE
+!!$  INTEGER, INTENT(IN) :: idim, line_indx(1:3)
+!!$  INTEGER , INTENT(INOUT):: new_pts(MAXVAL(nxyz)), n_new_pts
+!!$  INTEGER :: ix,iy,iz
+!!$  INTEGER :: ixyz(1:3), ii, i, lvl
+!!$
+!!$  ixyz = db(line_indx(1),line_indx(2),line_indx(3))%reg_grid_index !save location of bnd element for this line
+!!$
+!!$  DO ii=1,n_new_pts
+!!$
+!!$     ! index in the direction of idim
+!!$     ixyz(idim) = new_pts(ii) *(2**(j_mx_db-j_lev_out))
+!!$
+!!$     db(ixyz(1),ixyz(2),ixyz(3))%flags = &
+!!$          IBSET( 0 , ACTIVE )
+!!$     db(ixyz(1),ixyz(2),ixyz(3))%u = 0.0_pr
+!!$     IF( new_pts(ii) == 0 .OR. &
+!!$          (new_pts(ii) == dbmax(1) .AND. prd(idim) /= 1)) THEN 
+!!$        db(ixyz(1),ixyz(2),ixyz(3))%flags = &
+!!$             IBSET( db(ixyz(1),ixyz(2),ixyz(3))%flags, BND )
+!!$     END IF
+!!$
+!!$     ! In real DB version we will have to update links from other faces
+!!$     ! after adding the point on the current line.
+!!$  END DO
+!!$END SUBROUTINE 
+
+!!$SUBROUTINE  set_db_flags( flag, zone, flag_val )
+!!$  IMPLICIT NONE
+!!$  INTEGER, INTENT(IN) :: flag     &! flag to set
+!!$                         zone      ! zone to cover (BND, INTERIOR, ALL )
+!!$  LOGICAL, INTENT(IN) :: flag_val  ! what we want to set the flag to
+!!$
+!!$  SELECT CASE ( zone )
+!!$     CASE (DOMAIN_BND )
+!!$        
+!!$     CASE (DOMAIN_INT )
+!!$     CASE (DOMAIN_ALL )
+!!$     CASE DEFAULT
+!!$        PRINT *, 'ERROR.. in set_db_flags(), Illegal zone parameter: ', zone
+!!$        PRINT *, 'Exiting ...'
+!!$        STOP
+!!$  END SELECT 
+!!$END SUBROUTINE set_db_flags(

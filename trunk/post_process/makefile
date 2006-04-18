@@ -1,0 +1,53 @@
+#set the compiler name
+FC	=	ifc 
+
+# Set compiler flags FFLAGS
+#
+#optimized with debugging
+#FFLAGS   =        -w95  -extend_source  -cm -tpp7 -xW -O3  -g   
+#
+#extra run time checks
+FFLAGS   =      -w95  -extend_source  -cm  -xW -O0  -g -CB -CA -CS -CV    
+#
+#just debugging
+#FFLAGS   =      -w95  -extend_source  -cm  -xW -O0  -g     
+# GNU Makefile for for c_wlt_turbstats program
+# (Must use gnu make)
+#
+
+# First, include the master makefile.  
+# This low-level makefile assumes that make.globals  
+# is two directories above the current directory.  
+TOP = ../
+include $(TOP)makefile.globals
+
+
+# Define rule to make f90 files
+%.o :: ../%.f90
+	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@ 
+
+
+# Define list of all object files to be made
+#
+ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
+   EOBJ    =  endienness_small.o
+else
+   EOBJ    =  endienness_big.o 
+endif
+OBJ  	=     	shared_modules.o io_3d.o wavelet_3d.o ${EOBJ}
+
+c_wlt_inter.out : $(OBJ) c_wlt_inter.f90
+	$(FC) $(FFLAGS) $(OBJ)  c_wlt_inter.f90 -o c_wlt_inter.out
+
+
+#testing program to make vtk file format from output data file
+#mk_vtk.out : c_wlt_mk_vtk.f90
+#	$(FC) $(FFLAGS)  c_wlt_mk_vtk.f90 -o mk_vtk.out
+
+
+
+$(OBJ): makefile
+
+clean:
+	@\rm $(CLEANFLS)
+
