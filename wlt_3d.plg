@@ -1,0 +1,1508 @@
+<html>
+<body>
+<pre>
+<h1>Build Log</h1>
+<h3>
+--------------------Configuration: wlt_3d - Win32 Debug--------------------
+</h3>
+<h3>Command Lines</h3>
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSPD8.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /compile_only /dbglibs /debug:full /fpp /include:"Debug/" /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\shared_modules.f90"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fft.interface.temperton.f90"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fft.f90"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fft_util.f90"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\spectra.f90"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\wavelet_3d.f90"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\wavelet_3d_wrk.f90"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\vector_util.f90"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\elliptic_solve_3d.f90"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\input_files_reader.f90"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\util_3d.f90"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSPD9.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /compile_only /dbglibs /debug:full /fpp /include:"Debug/" /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\case_elliptic_poisson.f90"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSPDA.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /compile_only /dbglibs /debug:full /fpp /include:"Debug/" /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\zgetri.f"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\zgetrf.f"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\endienness_small.f90"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\io_3d.f90"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\user_case_db_defs.f90"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\default_util.f90"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\ch_resolution_fs.f90"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\read_data_wray.f90"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\read_netcdf.f90"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\read_init.f90"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\time_int_cn.f90"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\time_int_krylov_3d.f90"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\user_elliptic_IC.f90"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\wlt_3d_main.f90"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\reverse_endian.f"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\needblas.f"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\gaussq.f"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dtrsm.f"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dqage.f"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dqag.f"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgels.f"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgeev.f"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\derfc.f"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\derf.f"
+"D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\d1mach.f"
+]
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSPDB.tmp" with contents
+[
+netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x1dcd6500 /subsystem:console /incremental:yes /pdb:"Debug/wlt_3d.pdb" /debug /machine:I386 /out:"Debug/wlt_3d.exe" 
+".\Debug\ch_resolution_fs.obj"
+".\Debug\d1mach.obj"
+".\Debug\default_util.obj"
+".\Debug\derf.obj"
+".\Debug\derfc.obj"
+".\Debug\dgamma.obj"
+".\Debug\dgeev.obj"
+".\Debug\dgels.obj"
+".\Debug\dqag.obj"
+".\Debug\dqage.obj"
+".\Debug\dtrsm.obj"
+".\Debug\elliptic_solve_3d.obj"
+".\Debug\endienness_small.obj"
+".\Debug\fft.obj"
+".\Debug\fft.interface.temperton.obj"
+".\Debug\fft_util.obj"
+".\Debug\fftpacktvms.obj"
+".\Debug\gaussq.obj"
+".\Debug\input_files_reader.obj"
+".\Debug\io_3d.obj"
+".\Debug\needblas.obj"
+".\Debug\r1mach.obj"
+".\Debug\read_data_wray.obj"
+".\Debug\read_init.obj"
+".\Debug\read_netcdf.obj"
+".\Debug\reverse_endian.obj"
+".\Debug\shared_modules.obj"
+".\Debug\spectra.obj"
+".\Debug\time_int_cn.obj"
+".\Debug\time_int_krylov_3d.obj"
+".\Debug\user_case_db_defs.obj"
+".\Debug\user_elliptic_IC.obj"
+".\Debug\util_3d.obj"
+".\Debug\vector_util.obj"
+".\Debug\wavelet_3d.obj"
+".\Debug\wavelet_3d_wrk.obj"
+".\Debug\wlt_3d_main.obj"
+".\Debug\zgetrf.obj"
+".\Debug\zgetri.obj"
+".\Debug\case_elliptic_poisson.obj"
+]
+Creating command line "link.exe @C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSPDB.tmp"
+<h3>Output Window</h3>
+Compiling Fortran...
+shared_modules.i90
+fft.interface.temperton.i90
+fft.i90
+fft_util.i90
+spectra.i90
+wavelet_3d.i90
+wavelet_3d_wrk.i90
+vector_util.i90
+elliptic_solve_3d.i90
+input_files_reader.i90
+util_3d.i90
+Compiling Fortran...
+case_elliptic_poisson.i90
+Compiling Fortran...
+zgetri.i
+zgetrf.i
+endienness_small.i90
+io_3d.i90
+user_case_db_defs.i90
+default_util.i90
+ch_resolution_fs.i90
+read_data_wray.i90
+read_netcdf.i90
+read_init.i90
+time_int_cn.i90
+time_int_krylov_3d.i90
+user_elliptic_IC.i90
+wlt_3d_main.i90
+reverse_endian.i
+r1mach.i
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(384) : Warning: This name has not been given an explicit type.   [I]
+      IF (I .LT. 1  .OR.  I .GT. 5)
+----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(439) : Warning: This name has not been given an explicit type.   [NMESSG]
+      CALL XERRWV(MESSG,NMESSG,NERR,LEVEL,0,0,0,0,0.,0.)
+------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(439) : Warning: This name has not been given an explicit type.   [NERR]
+      CALL XERRWV(MESSG,NMESSG,NERR,LEVEL,0,0,0,0,0.,0.)
+-------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(439) : Warning: This name has not been given an explicit type.   [LEVEL]
+      CALL XERRWV(MESSG,NMESSG,NERR,LEVEL,0,0,0,0,0.,0.)
+------------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(501) : Warning: This name has not been given an explicit type.   [LKNTRL]
+      LKNTRL = J4SAVE(2,0,.FALSE.)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(501) : Warning: This name has not been given an explicit type.   [J4SAVE]
+      LKNTRL = J4SAVE(2,0,.FALSE.)
+---------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(502) : Warning: This name has not been given an explicit type.   [MAXMES]
+      MAXMES = J4SAVE(4,0,.FALSE.)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(504) : Warning: This name has not been given an explicit type.   [NMESSG]
+      IF ((NMESSG.GT.0).AND.(NERR.NE.0).AND.
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(504) : Warning: This name has not been given an explicit type.   [NERR]
+      IF ((NMESSG.GT.0).AND.(NERR.NE.0).AND.
+-----------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(505) : Warning: This name has not been given an explicit type.   [LEVEL]
+     1    (LEVEL.GE.(-1)).AND.(LEVEL.LE.2)) GO TO 10
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(511) : Warning: This name has not been given an explicit type.   [KDUMMY]
+         IF (LKNTRL.GT.0) CALL XERSAV(' ',0,0,0,KDUMMY)
+------------------------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(516) : Warning: This name has not been given an explicit type.   [JUNK]
+      JUNK = J4SAVE(1,NERR,.TRUE.)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(517) : Warning: This name has not been given an explicit type.   [KOUNT]
+      CALL XERSAV(MESSG,NMESSG,NERR,LEVEL,KOUNT)
+------------------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(520) : Warning: This name has not been given an explicit type.   [LMESSG]
+      LMESSG = NMESSG
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(521) : Warning: This name has not been given an explicit type.   [LERR]
+      LERR = NERR
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(522) : Warning: This name has not been given an explicit type.   [LLEVEL]
+      LLEVEL = LEVEL
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(529) : Warning: This name has not been given an explicit type.   [MKNTRL]
+      MKNTRL = IABS(LKNTRL)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(548) : Warning: This name has not been given an explicit type.   [LUN]
+         CALL XGETUA(LUN,NUNIT)
+---------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(548) : Warning: This name has not been given an explicit type.   [NUNIT]
+         CALL XGETUA(LUN,NUNIT)
+-------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(549) : Warning: This name has not been given an explicit type.   [ISIZEI]
+         ISIZEI = LOG10(FLOAT(I1MACH(9))) + 1.0
+---------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(549) : Warning: This name has not been given an explicit type.   [I1MACH]
+         ISIZEI = LOG10(FLOAT(I1MACH(9))) + 1.0
+------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(550) : Warning: This name has not been given an explicit type.   [ISIZEF]
+         ISIZEF = LOG10(FLOAT(I1MACH(10))**I1MACH(11)) + 1.0
+---------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(551) : Warning: This name has not been given an explicit type.   [KUNIT]
+         DO 50 KUNIT=1,NUNIT
+---------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(552) : Warning: This name has not been given an explicit type.   [IUNIT]
+            IUNIT = LUN(KUNIT)
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(554) : Warning: This name has not been given an explicit type.   [I]
+            DO 22 I=1,MIN(NI,2)
+------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(554) : Warning: This name has not been given an explicit type.   [NI]
+            DO 22 I=1,MIN(NI,2)
+--------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(557) : Warning: This name has not been given an explicit type.   [I1]
+               IF (I.EQ.1) WRITE (IUNIT,FORM) I1
+----------------------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(558) : Warning: This name has not been given an explicit type.   [I2]
+               IF (I.EQ.2) WRITE (IUNIT,FORM) I2
+----------------------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(560) : Warning: This name has not been given an explicit type.   [NR]
+            DO 24 I=1,MIN(NR,2)
+--------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(564) : Warning: This name has not been given an explicit type.   [R1]
+               IF (I.EQ.1) WRITE (IUNIT,FORM) R1
+----------------------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(565) : Warning: This name has not been given an explicit type.   [R2]
+               IF (I.EQ.2) WRITE (IUNIT,FORM) R2
+----------------------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(576) : Warning: This name has not been given an explicit type.   [IFATAL]
+      IFATAL = 0
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(619) : Warning: This name has not been given an explicit type.   [J4SAVE]
+      FUNCTION J4SAVE(IWHICH,IVALUE,ISET)
+---------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(666) : Warning: This name has not been given an explicit type.   [IWHICH]
+      J4SAVE = IPARAM(IWHICH)
+----------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(667) : Warning: This name has not been given an explicit type.   [IVALUE]
+      IF (ISET) IPARAM(IWHICH) = IVALUE
+---------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(708) : Warning: This name has not been given an explicit type.   [KOUNT]
+      DATA KOUNT(1),KOUNT(2),KOUNT(3),KOUNT(4),KOUNT(5),
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(711) : Warning: This name has not been given an explicit type.   [KOUNTX]
+      DATA KOUNTX/0/
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(713) : Warning: This name has not been given an explicit type.   [NMESSG]
+      IF (NMESSG.GT.0) GO TO 80
+----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(717) : Warning: This name has not been given an explicit type.   [NUNIT]
+         CALL XGETUA(LUN,NUNIT)
+-------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(718) : Warning: This name has not been given an explicit type.   [KUNIT]
+         DO 60 KUNIT=1,NUNIT
+---------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(719) : Warning: This name has not been given an explicit type.   [IUNIT]
+            IUNIT = LUN(KUNIT)
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(720) : Warning: This name has not been given an explicit type.   [I1MACH]
+            IF (IUNIT.EQ.0) IUNIT = I1MACH(4)
+------------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(726) : Warning: This name has not been given an explicit type.   [I]
+            DO 20 I=1,10
+------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(728) : Warning: This name has not been given an explicit type.   [NERTAB]
+               WRITE (IUNIT,15) MESTAB(I),NERTAB(I),LEVTAB(I),KOUNT(I)
+------------------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(728) : Warning: This name has not been given an explicit type.   [LEVTAB]
+               WRITE (IUNIT,15) MESTAB(I),NERTAB(I),LEVTAB(I),KOUNT(I)
+----------------------------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(750) : Warning: This name has not been given an explicit type.   [II]
+         II = I
+---------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(753) : Warning: This name has not been given an explicit type.   [NERR]
+         IF (NERR.NE.NERTAB(I)) GO TO 90
+-------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(754) : Warning: This name has not been given an explicit type.   [LEVEL]
+         IF (LEVEL.NE.LEVTAB(I)) GO TO 90
+-------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(760) : Warning: This name has not been given an explicit type.   [ICOUNT]
+         ICOUNT = 1
+---------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(1514) : Warning: This name has not been given an explicit type.   [I]
+      IF (I .LT. 1  .OR.  I .GT. 16)
+----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(1543) : Warning: This name has not been given an explicit type.   [NUNIT]
+      CALL XGETUA(LUN,NUNIT)
+----------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(1544) : Warning: This name has not been given an explicit type.   [LENMES]
+      LENMES = LEN(MESSG)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(1545) : Warning: This name has not been given an explicit type.   [KUNIT]
+      DO 20 KUNIT=1,NUNIT
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(1546) : Warning: This name has not been given an explicit type.   [IUNIT]
+         IUNIT = LUN(KUNIT)
+---------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(1547) : Warning: This name has not been given an explicit type.   [I1MACH]
+         IF (IUNIT.EQ.0) IUNIT = I1MACH(4)
+---------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(1548) : Warning: This name has not been given an explicit type.   [ICHAR]
+         DO 10 ICHAR=1,LENMES,72
+---------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(1549) : Warning: This name has not been given an explicit type.   [LAST]
+            LAST = MIN0(ICHAR+71 , LENMES)
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(1521) : Warning: This name has not been given an explicit type.   [NMESSG]
+      SUBROUTINE XERPRT(MESSG,NMESSG)
+------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(1555) : Warning: This name has not been given an explicit type.   [NMESSG]
+      SUBROUTINE XERABT(MESSG,NMESSG)
+------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(1624) : Warning: This name has not been given an explicit type.   [N]
+      N = J4SAVE(5,0,.FALSE.)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(1624) : Warning: This name has not been given an explicit type.   [J4SAVE]
+      N = J4SAVE(5,0,.FALSE.)
+----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(1625) : Warning: This name has not been given an explicit type.   [I]
+      DO 30 I=1,N
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(1626) : Warning: This name has not been given an explicit type.   [INDEX]
+         INDEX = I+4
+---------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(1628) : Warning: This name has not been given an explicit type.   [IUNITA]
+         IUNITA(I) = J4SAVE(INDEX,0,.FALSE.)
+---------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(1632) : Warning: This name has not been given an explicit type.   [NMESSG]
+      SUBROUTINE XERCTL(MESSG1,NMESSG,NERR,LEVEL,KONTRL)
+-------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(1632) : Warning: This name has not been given an explicit type.   [NERR]
+      SUBROUTINE XERCTL(MESSG1,NMESSG,NERR,LEVEL,KONTRL)
+--------------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(1632) : Warning: This name has not been given an explicit type.   [LEVEL]
+      SUBROUTINE XERCTL(MESSG1,NMESSG,NERR,LEVEL,KONTRL)
+-------------------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\r1mach.f(1632) : Warning: This name has not been given an explicit type.   [KONTRL]
+      SUBROUTINE XERCTL(MESSG1,NMESSG,NERR,LEVEL,KONTRL)
+-------------------------------------------------^
+needblas.i
+gaussq.i
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\gaussq.f(89) : Warning: This name has not been given an explicit type.   [N]
+      double precision b(n), t(n), w(n), endpts(2), muzero, t1,
+-------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\gaussq.f(92) : Warning: This name has not been given an explicit type.   [KIND]
+      call class (kind, n, alpha, beta, b, t, muzero)
+------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\gaussq.f(100) : Warning: This name has not been given an explicit type.   [KPTS]
+      if (kpts.eq.0)  go to 100
+----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\gaussq.f(122) : Warning: This name has not been given an explicit type.   [I]
+      do 105 i = 2, n
+-------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\gaussq.f(125) : Warning: This name has not been given an explicit type.   [IERR]
+      call gausq2 (n, t, b, w, ierr)
+-------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\gaussq.f(150) : Warning: This name has not been given an explicit type.   [N]
+      double precision shift, a(n), b(n), alpha
+--------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\gaussq.f(153) : Warning: This name has not been given an explicit type.   [NM1]
+      nm1 = n - 1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\gaussq.f(154) : Warning: This name has not been given an explicit type.   [I]
+      do 10 i = 2, nm1
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\gaussq.f(184) : Warning: This name has not been given an explicit type.   [N]
+      double precision a(n), b(n), muzero, alpha, beta
+-------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\gaussq.f(188) : Warning: This name has not been given an explicit type.   [NM1]
+      nm1 = n - 1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\gaussq.f(189) : Warning: This name has not been given an explicit type.   [KIND]
+      go to (10, 20, 30, 40, 50, 60), kind
+--------------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\gaussq.f(195) : Warning: This name has not been given an explicit type.   [I]
+      do 11 i = 1, nm1
+------------^
+fftpacktvms.i
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(232) : Warning: This name has not been given an explicit type.   [N]
+      DIMENSION A(N),WORK(N),TRIGS(N),IFAX(1)
+------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(275) : Warning: This name has not been given an explicit type.   [NFAX]
+      NFAX=IFAX(1)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(275) : Warning: This name has not been given an explicit type.   [IFAX]
+      NFAX=IFAX(1)
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(276) : Warning: This name has not been given an explicit type.   [NX]
+      NX=N+1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(277) : Warning: This name has not been given an explicit type.   [NH]
+      NH=N/2
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(278) : Warning: This name has not been given an explicit type.   [INK]
+      INK=INC+INC
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(278) : Warning: This name has not been given an explicit type.   [INC]
+      INK=INC+INC
+----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(279) : Warning: This name has not been given an explicit type.   [ISIGN]
+      IF (ISIGN.EQ.+1) GO TO 30
+----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(282) : Warning: This name has not been given an explicit type.   [IGO]
+      IGO=50
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(284) : Warning: This name has not been given an explicit type.   [IBASE]
+      IBASE=INC+1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(285) : Warning: This name has not been given an explicit type.   [JBASE]
+      JBASE=1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(286) : Warning: This name has not been given an explicit type.   [L]
+      DO 20 L=1,LOT
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(286) : Warning: This name has not been given an explicit type.   [LOT]
+      DO 20 L=1,LOT
+----------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(287) : Warning: This name has not been given an explicit type.   [I]
+      I=IBASE
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(288) : Warning: This name has not been given an explicit type.   [J]
+      J=JBASE
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(290) : Warning: This name has not been given an explicit type.   [M]
+      DO 10 M=1,N
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(291) : Warning: This name has not been given an explicit type.   [WORK]
+      WORK(J)=A(I)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(291) : Warning: This name has not been given an explicit type.   [A]
+      WORK(J)=A(I)
+--------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(295) : Warning: This name has not been given an explicit type.   [JUMP]
+      IBASE=IBASE+JUMP
+------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(306) : Warning: This name has not been given an explicit type.   [TRIGS]
+      CALL FFT99A(A,WORK,TRIGS,INC,JUMP,N,LOT)
+-------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(313) : Warning: This name has not been given an explicit type.   [IA]
+      IA=INC+1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(314) : Warning: This name has not been given an explicit type.   [LA]
+      LA=1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(315) : Warning: This name has not been given an explicit type.   [K]
+      DO 80 K=1,NFAX
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(352) : Warning: This name has not been given an explicit type.   [IB]
+      IB=N*INC+1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(372) : Warning: This name has not been given an explicit type.   [N]
+      DIMENSION A(N),WORK(N),TRIGS(N)
+------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(377) : Warning: This name has not been given an explicit type.   [NH]
+      NH=N/2
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(378) : Warning: This name has not been given an explicit type.   [NX]
+      NX=N+1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(379) : Warning: This name has not been given an explicit type.   [INK]
+      INK=INC+INC
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(379) : Warning: This name has not been given an explicit type.   [INC]
+      INK=INC+INC
+----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(382) : Warning: This name has not been given an explicit type.   [IA]
+      IA=1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(383) : Warning: This name has not been given an explicit type.   [IB]
+      IB=N*INC+1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(384) : Warning: This name has not been given an explicit type.   [JA]
+      JA=1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(385) : Warning: This name has not been given an explicit type.   [JB]
+      JB=2
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(387) : Warning: This name has not been given an explicit type.   [L]
+      DO 10 L=1,LOT
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(387) : Warning: This name has not been given an explicit type.   [LOT]
+      DO 10 L=1,LOT
+----------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(388) : Warning: This name has not been given an explicit type.   [WORK]
+      WORK(JA)=A(IA)+A(IB)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(388) : Warning: This name has not been given an explicit type.   [A]
+      WORK(JA)=A(IA)+A(IB)
+---------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(390) : Warning: This name has not been given an explicit type.   [JUMP]
+      IA=IA+JUMP
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(397) : Warning: This name has not been given an explicit type.   [IABASE]
+      IABASE=2*INC+1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(398) : Warning: This name has not been given an explicit type.   [IBBASE]
+      IBBASE=(N-2)*INC+1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(399) : Warning: This name has not been given an explicit type.   [JABASE]
+      JABASE=3
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(400) : Warning: This name has not been given an explicit type.   [JBBASE]
+      JBBASE=N-1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(402) : Warning: This name has not been given an explicit type.   [K]
+      DO 30 K=3,NH,2
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(407) : Warning: This name has not been given an explicit type.   [C]
+      C=TRIGS(N+K)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(407) : Warning: This name has not been given an explicit type.   [TRIGS]
+      C=TRIGS(N+K)
+--------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(408) : Warning: This name has not been given an explicit type.   [S]
+      S=TRIGS(N+K+1)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(446) : Warning: This name has not been given an explicit type.   [N]
+      DIMENSION WORK(N),A(N),TRIGS(N)
+---------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(451) : Warning: This name has not been given an explicit type.   [NH]
+      NH=N/2
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(452) : Warning: This name has not been given an explicit type.   [NX]
+      NX=N+1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(453) : Warning: This name has not been given an explicit type.   [INK]
+      INK=INC+INC
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(453) : Warning: This name has not been given an explicit type.   [INC]
+      INK=INC+INC
+----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(456) : Warning: This name has not been given an explicit type.   [SCALE]
+      SCALE=1.0/FLOAT(N)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(457) : Warning: This name has not been given an explicit type.   [IA]
+      IA=1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(458) : Warning: This name has not been given an explicit type.   [IB]
+      IB=2
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(459) : Warning: This name has not been given an explicit type.   [JA]
+      JA=1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(460) : Warning: This name has not been given an explicit type.   [JB]
+      JB=N*INC+1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(462) : Warning: This name has not been given an explicit type.   [L]
+      DO 10 L=1,LOT
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(462) : Warning: This name has not been given an explicit type.   [LOT]
+      DO 10 L=1,LOT
+----------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(463) : Warning: This name has not been given an explicit type.   [A]
+      A(JA)=SCALE*(WORK(IA)+WORK(IB))
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(463) : Warning: This name has not been given an explicit type.   [WORK]
+      A(JA)=SCALE*(WORK(IA)+WORK(IB))
+-------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(469) : Warning: This name has not been given an explicit type.   [JUMP]
+      JA=JA+JUMP
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(475) : Warning: This name has not been given an explicit type.   [IABASE]
+      IABASE=3
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(476) : Warning: This name has not been given an explicit type.   [IBBASE]
+      IBBASE=N-1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(477) : Warning: This name has not been given an explicit type.   [JABASE]
+      JABASE=2*INC+1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(478) : Warning: This name has not been given an explicit type.   [JBBASE]
+      JBBASE=(N-2)*INC+1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(480) : Warning: This name has not been given an explicit type.   [K]
+      DO 30 K=3,NH,2
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(485) : Warning: This name has not been given an explicit type.   [C]
+      C=TRIGS(N+K)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(485) : Warning: This name has not been given an explicit type.   [TRIGS]
+      C=TRIGS(N+K)
+--------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(486) : Warning: This name has not been given an explicit type.   [S]
+      S=TRIGS(N+K+1)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(525) : Warning: This name has not been given an explicit type.   [N]
+      DIMENSION A(N),WORK(N),TRIGS(N),IFAX(1)
+------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(570) : Warning: This name has not been given an explicit type.   [NFAX]
+      NFAX=IFAX(1)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(570) : Warning: This name has not been given an explicit type.   [IFAX]
+      NFAX=IFAX(1)
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(571) : Warning: This name has not been given an explicit type.   [NX]
+      NX=N+1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(572) : Warning: This name has not been given an explicit type.   [NH]
+      NH=N/2
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(573) : Warning: This name has not been given an explicit type.   [INK]
+      INK=INC+INC
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(573) : Warning: This name has not been given an explicit type.   [INC]
+      INK=INC+INC
+----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(574) : Warning: This name has not been given an explicit type.   [ISIGN]
+      IF (ISIGN.EQ.+1) GO TO 30
+----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(577) : Warning: This name has not been given an explicit type.   [IGO]
+      IGO=50
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(579) : Warning: This name has not been given an explicit type.   [IBASE]
+      IBASE=1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(580) : Warning: This name has not been given an explicit type.   [JBASE]
+      JBASE=1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(581) : Warning: This name has not been given an explicit type.   [L]
+      DO 20 L=1,LOT
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(581) : Warning: This name has not been given an explicit type.   [LOT]
+      DO 20 L=1,LOT
+----------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(582) : Warning: This name has not been given an explicit type.   [I]
+      I=IBASE
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(583) : Warning: This name has not been given an explicit type.   [J]
+      J=JBASE
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(585) : Warning: This name has not been given an explicit type.   [M]
+      DO 10 M=1,N
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(586) : Warning: This name has not been given an explicit type.   [WORK]
+      WORK(J)=A(I)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(586) : Warning: This name has not been given an explicit type.   [A]
+      WORK(J)=A(I)
+--------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(590) : Warning: This name has not been given an explicit type.   [JUMP]
+      IBASE=IBASE+JUMP
+------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(601) : Warning: This name has not been given an explicit type.   [TRIGS]
+      CALL FFT99A(A,WORK,TRIGS,INC,JUMP,N,LOT)
+-------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(608) : Warning: This name has not been given an explicit type.   [IA]
+      IA=1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(609) : Warning: This name has not been given an explicit type.   [LA]
+      LA=1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(610) : Warning: This name has not been given an explicit type.   [K]
+      DO 80 K=1,NFAX
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(646) : Warning: This name has not been given an explicit type.   [IB]
+      IB=N*INC+1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(672) : Warning: This name has not been given an explicit type.   [MODE]
+      DATA MODE /3/
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(673) : Warning: This name has not been given an explicit type.   [IFAX]
+      CALL FAX (IFAX, N, MODE)
+----------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(673) : Warning: This name has not been given an explicit type.   [N]
+      CALL FAX (IFAX, N, MODE)
+----------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(674) : Warning: This name has not been given an explicit type.   [I]
+      I = IFAX(1)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(681) : Warning: This name has not been given an explicit type.   [TRIGS]
+      CALL FFTRIG (TRIGS, N, MODE)
+-------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(686) : Warning: This name has not been given an explicit type.   [NN]
+      NN=N
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(686) : Warning: This name has not been given an explicit type.   [N]
+      NN=N
+---------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(687) : Warning: This name has not been given an explicit type.   [MODE]
+      IF (IABS(MODE).EQ.1) GO TO 10
+---------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(691) : Warning: This name has not been given an explicit type.   [IFAX]
+      IFAX(1)=-99
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(693) : Warning: This name has not been given an explicit type.   [K]
+   10 K=1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(715) : Warning: This name has not been given an explicit type.   [L]
+   50 L=5
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(716) : Warning: This name has not been given an explicit type.   [INC]
+      INC=2
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(729) : Warning: This name has not been given an explicit type.   [NFAX]
+      NFAX=IFAX(1)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(732) : Warning: This name has not been given an explicit type.   [II]
+      DO 100 II=2,NFAX
+-------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(733) : Warning: This name has not been given an explicit type.   [ISTOP]
+      ISTOP=NFAX+2-II
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(734) : Warning: This name has not been given an explicit type.   [I]
+      DO 90 I=2,ISTOP
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(736) : Warning: This name has not been given an explicit type.   [ITEM]
+      ITEM=IFAX(I)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(746) : Warning: This name has not been given an explicit type.   [PI]
+      PI=2.0*ASIN(1.0)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(747) : Warning: This name has not been given an explicit type.   [IMODE]
+      IMODE=IABS(MODE)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(747) : Warning: This name has not been given an explicit type.   [MODE]
+      IMODE=IABS(MODE)
+-----------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(748) : Warning: This name has not been given an explicit type.   [NN]
+      NN=N
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(748) : Warning: This name has not been given an explicit type.   [N]
+      NN=N
+---------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(750) : Warning: This name has not been given an explicit type.   [DEL]
+      DEL=(PI+PI)/FLOAT(NN)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(751) : Warning: This name has not been given an explicit type.   [L]
+      L=NN+NN
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(752) : Warning: This name has not been given an explicit type.   [I]
+      DO 10 I=1,L,2
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(753) : Warning: This name has not been given an explicit type.   [ANGLE]
+      ANGLE=0.5*FLOAT(I-1)*DEL
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(754) : Warning: This name has not been given an explicit type.   [TRIGS]
+      TRIGS(I)=COS(ANGLE)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(760) : Warning: This name has not been given an explicit type.   [NH]
+      NH=(NN+1)/2
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(762) : Warning: This name has not been given an explicit type.   [LA]
+      LA=NN+NN
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(786) : Warning: This name has not been given an explicit type.   [N]
+      DIMENSION A(N),B(N),C(N),D(N),TRIGS(N)
+------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(805) : Warning: This name has not been given an explicit type.   [SIN36]
+      DATA SIN36/0.587785252292473/,COS36/0.809016994374947/,
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(805) : Warning: This name has not been given an explicit type.   [COS36]
+      DATA SIN36/0.587785252292473/,COS36/0.809016994374947/,
+------------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(806) : Warning: This name has not been given an explicit type.   [SIN72]
+     *     SIN72/0.951056516295154/,COS72/0.309016994374947/,
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(806) : Warning: This name has not been given an explicit type.   [COS72]
+     *     SIN72/0.951056516295154/,COS72/0.309016994374947/,
+------------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(807) : Warning: This name has not been given an explicit type.   [SIN60]
+     *     SIN60/0.866025403784437/
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(809) : Warning: This name has not been given an explicit type.   [M]
+      M=N/IFAC
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(809) : Warning: This name has not been given an explicit type.   [IFAC]
+      M=N/IFAC
+----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(810) : Warning: This name has not been given an explicit type.   [IINK]
+      IINK=M*INC1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(810) : Warning: This name has not been given an explicit type.   [INC1]
+      IINK=M*INC1
+-------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(811) : Warning: This name has not been given an explicit type.   [JINK]
+      JINK=LA*INC2
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(811) : Warning: This name has not been given an explicit type.   [LA]
+      JINK=LA*INC2
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(811) : Warning: This name has not been given an explicit type.   [INC2]
+      JINK=LA*INC2
+--------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(812) : Warning: This name has not been given an explicit type.   [JUMP]
+      JUMP=(IFAC-1)*JINK
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(813) : Warning: This name has not been given an explicit type.   [IBASE]
+      IBASE=0
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(814) : Warning: This name has not been given an explicit type.   [JBASE]
+      JBASE=0
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(815) : Warning: This name has not been given an explicit type.   [IGO]
+      IGO=IFAC-1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(821) : Warning: This name has not been given an explicit type.   [IA]
+   10 IA=1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(822) : Warning: This name has not been given an explicit type.   [JA]
+      JA=1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(823) : Warning: This name has not been given an explicit type.   [IB]
+      IB=IA+IINK
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(824) : Warning: This name has not been given an explicit type.   [JB]
+      JB=JA+JINK
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(825) : Warning: This name has not been given an explicit type.   [L]
+      DO 20 L=1,LA
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(826) : Warning: This name has not been given an explicit type.   [I]
+      I=IBASE
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(827) : Warning: This name has not been given an explicit type.   [J]
+      J=JBASE
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(829) : Warning: This name has not been given an explicit type.   [IJK]
+      DO 15 IJK=1,LOT
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(829) : Warning: This name has not been given an explicit type.   [LOT]
+      DO 15 IJK=1,LOT
+------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(830) : Warning: This name has not been given an explicit type.   [C]
+      C(JA+J)=A(IA+I)+A(IB+I)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(830) : Warning: This name has not been given an explicit type.   [A]
+      C(JA+J)=A(IA+I)+A(IB+I)
+--------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(831) : Warning: This name has not been given an explicit type.   [D]
+      D(JA+J)=B(IA+I)+B(IB+I)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(831) : Warning: This name has not been given an explicit type.   [B]
+      D(JA+J)=B(IA+I)+B(IB+I)
+--------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(834) : Warning: This name has not been given an explicit type.   [INC3]
+      I=I+INC3
+----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(835) : Warning: This name has not been given an explicit type.   [INC4]
+      J=J+INC4
+----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(841) : Warning: This name has not been given an explicit type.   [LA1]
+      LA1=LA+1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(843) : Warning: This name has not been given an explicit type.   [K]
+      DO 40 K=LA1,M,LA
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(844) : Warning: This name has not been given an explicit type.   [KB]
+      KB=K+K-2
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(845) : Warning: This name has not been given an explicit type.   [C1]
+      C1=TRIGS(KB+1)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(845) : Warning: This name has not been given an explicit type.   [TRIGS]
+      C1=TRIGS(KB+1)
+---------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(846) : Warning: This name has not been given an explicit type.   [S1]
+      S1=TRIGS(KB+2)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(872) : Warning: This name has not been given an explicit type.   [IC]
+      IC=IB+IINK
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(873) : Warning: This name has not been given an explicit type.   [JC]
+      JC=JB+JINK
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(896) : Warning: This name has not been given an explicit type.   [KC]
+      KC=KB+KB
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(899) : Warning: This name has not been given an explicit type.   [C2]
+      C2=TRIGS(KC+1)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(900) : Warning: This name has not been given an explicit type.   [S2]
+      S2=TRIGS(KC+2)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(938) : Warning: This name has not been given an explicit type.   [ID]
+      ID=IC+IINK
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(939) : Warning: This name has not been given an explicit type.   [JD]
+      JD=JC+JINK
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(965) : Warning: This name has not been given an explicit type.   [KD]
+      KD=KC+KB
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(970) : Warning: This name has not been given an explicit type.   [C3]
+      C3=TRIGS(KD+1)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(971) : Warning: This name has not been given an explicit type.   [S3]
+      S3=TRIGS(KD+2)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1017) : Warning: This name has not been given an explicit type.   [IE]
+      IE=ID+IINK
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1018) : Warning: This name has not been given an explicit type.   [JE]
+      JE=JD+JINK
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1055) : Warning: This name has not been given an explicit type.   [KE]
+      KE=KD+KB
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1062) : Warning: This name has not been given an explicit type.   [C4]
+      C4=TRIGS(KE+1)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1063) : Warning: This name has not been given an explicit type.   [S4]
+      S4=TRIGS(KE+2)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1416) : Warning: This name has not been given an explicit type.   [NN]
+      NN = N+N
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1416) : Warning: This name has not been given an explicit type.   [N]
+      NN = N+N
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1417) : Warning: This name has not been given an explicit type.   [INK]
+      INK=INC+INC
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1417) : Warning: This name has not been given an explicit type.   [INC]
+      INK=INC+INC
+----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1418) : Warning: This name has not been given an explicit type.   [JUM]
+      JUM = JUMP+JUMP
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1418) : Warning: This name has not been given an explicit type.   [JUMP]
+      JUM = JUMP+JUMP
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1419) : Warning: This name has not been given an explicit type.   [NFAX]
+      NFAX=IFAX(1)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1419) : Warning: This name has not been given an explicit type.   [IFAX]
+      NFAX=IFAX(1)
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1420) : Warning: This name has not been given an explicit type.   [JNK]
+      JNK = 2
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1421) : Warning: This name has not been given an explicit type.   [JST]
+      JST = 2
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1422) : Warning: This name has not been given an explicit type.   [ISIGN]
+      IF (ISIGN.GE.0) GO TO 30
+----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1451) : Warning: This name has not been given an explicit type.   [IBASE]
+      IBASE = 1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1452) : Warning: This name has not been given an explicit type.   [ILAST]
+      ILAST = (N-1)*INK
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1453) : Warning: This name has not been given an explicit type.   [NH]
+      NH = N/2
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1454) : Warning: This name has not been given an explicit type.   [L]
+      DO 20 L=1,LOT
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1454) : Warning: This name has not been given an explicit type.   [LOT]
+      DO 20 L=1,LOT
+----------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1455) : Warning: This name has not been given an explicit type.   [I1]
+      I1 = IBASE+INK
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1456) : Warning: This name has not been given an explicit type.   [I2]
+      I2 = IBASE+ILAST
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1458) : Warning: This name has not been given an explicit type.   [M]
+      DO 10 M=1,NH
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1460) : Warning: This name has not been given an explicit type.   [HREAL]
+      HREAL = A(I1)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1460) : Warning: This name has not been given an explicit type.   [A]
+      HREAL = A(I1)
+--------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1461) : Warning: This name has not been given an explicit type.   [HIMAG]
+      HIMAG = A(I1+1)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1484) : Warning: This name has not been given an explicit type.   [JBASE]
+      JBASE=1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1487) : Warning: This name has not been given an explicit type.   [WORK]
+      WORK(JBASE) = A(IBASE)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1489) : Warning: This name has not been given an explicit type.   [I]
+      I=IBASE+INK
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1490) : Warning: This name has not been given an explicit type.   [J]
+      J=JBASE+JST
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1510) : Warning: This name has not been given an explicit type.   [IGO]
+      IGO = 110
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1513) : Warning: This name has not been given an explicit type.   [LA]
+      LA=1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1514) : Warning: This name has not been given an explicit type.   [K]
+      DO 140 K=1,NFAX
+-------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1517) : Warning: This name has not been given an explicit type.   [TRIGS]
+      CALL VPASSM(A(1),A(2),WORK(1),WORK(2),TRIGS,
+--------------------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1558) : Warning: This name has not been given an explicit type.   [N]
+      CALL FACT(N,IFAX)
+----------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1558) : Warning: This name has not been given an explicit type.   [IFAX]
+      CALL FACT(N,IFAX)
+------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1559) : Warning: This name has not been given an explicit type.   [K]
+      K = IFAX(1)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1566) : Warning: This name has not been given an explicit type.   [TRIGS]
+      CALL CFTRIG (N, TRIGS)
+----------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1572) : Warning: This name has not been given an explicit type.   [N]
+      IF (N.GT.1) GO TO 10
+----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1573) : Warning: This name has not been given an explicit type.   [IFAX]
+      IFAX(1) = 0
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1576) : Warning: This name has not been given an explicit type.   [NN]
+   10 NN=N
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1577) : Warning: This name has not been given an explicit type.   [K]
+      K=1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1599) : Warning: This name has not been given an explicit type.   [L]
+   50 L=5
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1600) : Warning: This name has not been given an explicit type.   [MAX]
+      MAX = SQRT(FLOAT(NN))
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1601) : Warning: This name has not been given an explicit type.   [INC]
+      INC=2
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1621) : Warning: This name has not been given an explicit type.   [PI]
+      PI=2.0*ASIN(1.0)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1622) : Warning: This name has not been given an explicit type.   [DEL]
+      DEL=(PI+PI)/FLOAT(N)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1622) : Warning: This name has not been given an explicit type.   [N]
+      DEL=(PI+PI)/FLOAT(N)
+------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1623) : Warning: This name has not been given an explicit type.   [L]
+      L=N+N
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1624) : Warning: This name has not been given an explicit type.   [I]
+      DO 10 I=1,L,2
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1625) : Warning: This name has not been given an explicit type.   [ANGLE]
+      ANGLE=0.5*FLOAT(I-1)*DEL
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\fft\fftpacktvms.f(1626) : Warning: This name has not been given an explicit type.   [TRIGS]
+      TRIGS(I)=COS(ANGLE)
+------^
+dtrsm.i
+dqage.i
+dqag.i
+dgels.i
+dgeev.i
+dgamma.i
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(67) : Warning: This name has not been given an explicit type.   [NGAM]
+      data ngam, xmin, xmax, xsml, dxrel / 0, 4*0.d0 /
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(70) : Warning: This name has not been given an explicit type.   [INITDS]
+      ngam = initds (gamcs, 42, 0.1*sngl(d1mach(3)) )
+-------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(82) : Warning: This name has not been given an explicit type.   [N]
+      n = x
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(104) : Warning: This name has not been given an explicit type.   [I]
+      do 20 i=1,n
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(141) : Warning: This name has not been given an explicit type.   [ALOG]
+      function alog (x)
+---------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(152) : Warning: This name has not been given an explicit type.   [ALNCS]
+      data aln cs( 1) /   1.3347199877 973882e0 /
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(159) : Warning: This name has not been given an explicit type.   [CENTER]
+      data center(1) / 1.0 /
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(164) : Warning: This name has not been given an explicit type.   [ALNCEN]
+      data alncen(  1) / 0.0e0                                         /
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(171) : Warning: This name has not been given an explicit type.   [ALN2]
+      data aln2 / 0.0681471805 59945309e0 /
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(172) : Warning: This name has not been given an explicit type.   [NTERMS]
+      data nterms / 0 /
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(174) : Warning: This name has not been given an explicit type.   [INITS]
+      if (nterms.eq.0) nterms = inits (alncs, 6, 28.9*r1mach(3))
+--------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(174) : Warning: This name has not been given an explicit type.   [R1MACH]
+      if (nterms.eq.0) nterms = inits (alncs, 6, 28.9*r1mach(3))
+------------------------------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(176) : Warning: This name has not been given an explicit type.   [X]
+      if (x.le.0.) call seteru (
+----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(179) : Warning: This name has not been given an explicit type.   [Y]
+      call r9upak (x, y, n)
+----------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(179) : Warning: This name has not been given an explicit type.   [N]
+      call r9upak (x, y, n)
+-------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(181) : Warning: This name has not been given an explicit type.   [XN]
+      xn = n - 1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(183) : Warning: This name has not been given an explicit type.   [NTRVAL]
+      ntrval = 4.0*y - 2.5
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(184) : Warning: This name has not been given an explicit type.   [T]
+      if (ntrval.eq.5) t = ((y-1.0)-1.0) / (y+2.0)
+-----------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(186) : Warning: This name has not been given an explicit type.   [T2]
+      t2 = t*t
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(189) : Warning: This name has not been given an explicit type.   [CSEVL]
+     1  t*t2*csevl(578.0*t2-1.0, alncs, nterms) )
+-------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(193) : Warning: This name has not been given an explicit type.   [CSEVL]
+      function csevl (x, cs, n)
+---------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(208) : Warning: This name has not been given an explicit type.   [N]
+      if (n.lt.1) call seteru (28hcsevl   number of terms le 0, 28, 2,2)
+----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(211) : Warning: This name has not been given an explicit type.   [X]
+      if (x.lt.(-1.1) .or. x.gt.1.1) call seteru (
+----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(214) : Warning: This name has not been given an explicit type.   [B1]
+      b1 = 0.
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(215) : Warning: This name has not been given an explicit type.   [B0]
+      b0 = 0.
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(216) : Warning: This name has not been given an explicit type.   [TWOX]
+      twox = 2.*x
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(217) : Warning: This name has not been given an explicit type.   [I]
+      do 10 i=1,n
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(218) : Warning: This name has not been given an explicit type.   [B2]
+        b2 = b1
+--------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(220) : Warning: This name has not been given an explicit type.   [NI]
+        ni = n + 1 - i
+--------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(221) : Warning: This name has not been given an explicit type.   [CS]
+        b0 = twox*b1 - b2 + cs(ni)
+----------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(247) : Warning: This name has not been given an explicit type.   [I]
+      do 10 i=1,10
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(306) : Warning: This name has not been given an explicit type.   [NALGM]
+      data nalgm, xbig, xmax / 0, 2*0.d0 /
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(309) : Warning: This name has not been given an explicit type.   [INITDS]
+      nalgm = initds (algmcs, 15, sngl(d1mach(3)) )
+--------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(337) : Warning: This name has not been given an explicit type.   [NMIN]
+      data nmin, nmax / 2*0 /
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(337) : Warning: This name has not been given an explicit type.   [NMAX]
+      data nmin, nmax / 2*0 /
+-----------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(342) : Warning: This name has not been given an explicit type.   [I1MACH]
+      if (i1mach(10).ne.2) aln2b = d1mach(5)*aln210
+----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(346) : Warning: This name has not been given an explicit type.   [NY]
+ 10   call d9upak (y, d9pak, ny)
+-----------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(348) : Warning: This name has not been given an explicit type.   [NSUM]
+      nsum = n + ny
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(348) : Warning: This name has not been given an explicit type.   [N]
+      nsum = n + ny
+-------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(380) : Warning: This name has not been given an explicit type.   [N]
+      n = 0
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(409) : Warning: This name has not been given an explicit type.   [N]
+      double precision a(n), x, twox, b0, b1, b2
+-------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(420) : Warning: This name has not been given an explicit type.   [I]
+      do 10 i=1,n
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(423) : Warning: This name has not been given an explicit type.   [NI]
+        ni = n - i + 1
+--------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(479) : Warning: This name has not been given an explicit type.   [NTERMS]
+      data nterms, xmin, xmax /0, 2*0.d0 /
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(482) : Warning: This name has not been given an explicit type.   [INITDS]
+      nterms = initds (expcs, 14, 0.1*sngl(d1mach(3)))
+---------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(494) : Warning: This name has not been given an explicit type.   [N]
+      n = y
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(497) : Warning: This name has not been given an explicit type.   [N16]
+      n16 = n/16
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(499) : Warning: This name has not been given an explicit type.   [NDX]
+      ndx = n - 16*n16 + 1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(522) : Warning: This name has not been given an explicit type.   [NPART]
+      data npart, scale, xbig, xmax / 0, 3*0.0d0 /
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(525) : Warning: This name has not been given an explicit type.   [IBASE]
+      ibase = i1mach(10)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(525) : Warning: This name has not been given an explicit type.   [I1MACH]
+      ibase = i1mach(10)
+--------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(527) : Warning: This name has not been given an explicit type.   [R1MACH]
+      xbig = amin1 (float (i1mach(9)), 1.0/r1mach(4))
+-------------------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(539) : Warning: This name has not been given an explicit type.   [I]
+      do 30 i=1,npart
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(546) : Warning: This name has not been given an explicit type.   [IPART]
+        ipart = xscl
+--------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(598) : Warning: This name has not been given an explicit type.   [NTERMS]
+      data nterms / 0 /
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(600) : Warning: This name has not been given an explicit type.   [INITDS]
+      if (nterms.eq.0) nterms = initds (alncs, 11, 28.9*sngl(d1mach(3)))
+--------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(605) : Warning: This name has not been given an explicit type.   [N]
+      call d9upak (x, y, n)
+-------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(609) : Warning: This name has not been given an explicit type.   [NTRVAL]
+      ntrval = 4.0d0*y - 2.5d0
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(659) : Warning: This name has not been given an explicit type.   [NTSN]
+      data ntsn, xsml, xwarn, xmax / 0, 3*0.0d0 /
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(662) : Warning: This name has not been given an explicit type.   [INITDS]
+      ntsn = initds (sincs, 15, 0.1*sngl(d1mach(3)))
+-------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(679) : Warning: This name has not been given an explicit type.   [N2]
+      n2 = dmod (xn, 2.0d0) + 0.5d0
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(698) : Warning: This name has not been given an explicit type.   [NITER]
+      data niter / 0 /
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(700) : Warning: This name has not been given an explicit type.   [ALOG]
+      if (niter.eq.0) niter = 1.443*alog(-0.104*alog(0.1*sngl(d1mach(3))
+------------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(705) : Warning: This name has not been given an explicit type.   [N]
+      call d9upak (x, y, n)
+-------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(706) : Warning: This name has not been given an explicit type.   [IXPNT]
+      ixpnt = n/2
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(707) : Warning: This name has not been given an explicit type.   [IREM]
+      irem = n - 2*ixpnt + 2
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(710) : Warning: This name has not been given an explicit type.   [Z]
+      z = y
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(713) : Warning: This name has not been given an explicit type.   [ITER]
+      do 10 iter=1,niter
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(730) : Warning: This name has not been given an explicit type.   [NW]
+      integer messg(nw)
+--------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(743) : Warning: This name has not been given an explicit type.   [NWP]
+      data messgp(1)/1h1/, nwp/0/, nerrp/0/
+---------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(743) : Warning: This name has not been given an explicit type.   [NERRP]
+      data messgp(1)/1h1/, nwp/0/, nerrp/0/
+-----------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(771) : Warning: This name has not been given an explicit type.   [NERR]
+        nerrp=nerr
+--------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(772) : Warning: This name has not been given an explicit type.   [I]
+        do 10 i=1,nw
+--------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(777) : Warning: This name has not been given an explicit type.   [I8SAVE]
+ 20   if (i8save(1,0,.false.).eq.0) go to 30
+----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(781) : Warning: This name has not been given an explicit type.   [IWUNIT]
+        iwunit=i1mach(4)
+--------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(781) : Warning: This name has not been given an explicit type.   [I1MACH]
+        iwunit=i1mach(4)
+---------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(818) : Warning: This name has not been given an explicit type.   [ISW]
+      i8save=iparam(isw)
+--------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(819) : Warning: This name has not been given an explicit type.   [IVALUE]
+      if (set) iparam(isw)=ivalue
+---------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(836) : Warning: This name has not been given an explicit type.   [NOS]
+      double precision dos(nos)
+---------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(824) : Warning: This name has not been given an explicit type.   [INITDS]
+      function initds (dos, nos, eta)
+---------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(841) : Warning: This name has not been given an explicit type.   [ERR]
+      err = 0.
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(842) : Warning: This name has not been given an explicit type.   [II]
+      do 10 ii=1,nos
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(843) : Warning: This name has not been given an explicit type.   [I]
+        i = nos + 1 - ii
+--------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(845) : Warning: This name has not been given an explicit type.   [ETA]
+        if (err.gt.eta) go to 20
+-------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(866) : Warning: This name has not been given an explicit type.   [NOS]
+      dimension os(nos)
+-------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(854) : Warning: This name has not been given an explicit type.   [INITS]
+      function inits (os, nos, eta)
+---------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(871) : Warning: This name has not been given an explicit type.   [ERR]
+      err = 0.
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(872) : Warning: This name has not been given an explicit type.   [II]
+      do 10 ii=1,nos
+------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(873) : Warning: This name has not been given an explicit type.   [I]
+        i = nos + 1 - ii
+--------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(874) : Warning: This name has not been given an explicit type.   [OS]
+        err = err + abs(os(i))
+------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(875) : Warning: This name has not been given an explicit type.   [ETA]
+        if (err.gt.eta) go to 20
+-------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(890) : Warning: This name has not been given an explicit type.   [ABSX]
+      absx = abs(x)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(890) : Warning: This name has not been given an explicit type.   [X]
+      absx = abs(x)
+-----------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(891) : Warning: This name has not been given an explicit type.   [N]
+      n = 0
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(892) : Warning: This name has not been given an explicit type.   [Y]
+      y = 0.0
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(934) : Warning: This name has not been given an explicit type.   [IDIGIT]
+        idigit = mod( wt, 10 )
+--------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(978) : Warning: This name has not been given an explicit type.   [IWUNIT]
+      iwunit=i1mach(4)
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(978) : Warning: This name has not been given an explicit type.   [I1MACH]
+      iwunit=i1mach(4)
+-------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(980) : Warning: This name has not been given an explicit type.   [NMESSG]
+      if (nmessg.ge.1) go to 10
+----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(990) : Warning: This name has not been given an explicit type.   [NW]
+ 10   nw=(min0(nmessg,72)-1)/i1mach(6)+1
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(992) : Warning: This name has not been given an explicit type.   [NERR]
+      if (nerr.ne.0) go to 20
+----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(1000) : Warning: This name has not been given an explicit type.   [ITEMP]
+        itemp=i8save(1,1,.true.)
+--------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(1000) : Warning: This name has not been given an explicit type.   [I8SAVE]
+        itemp=i8save(1,1,.true.)
+--------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(1019) : Warning: This name has not been given an explicit type.   [IOPT]
+      if (iopt.eq.1 .or. iopt.eq.2) go to 40
+----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(1046) : Warning: This name has not been given an explicit type.   [IUNFLO]
+      iunflo=0
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(1048) : Warning: This name has not been given an explicit type.   [IOPT]
+      if (iopt.ne.0) call seterr (messg, nmessg, nerr, iopt)
+----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(1048) : Warning: This name has not been given an explicit type.   [NMESSG]
+      if (iopt.ne.0) call seterr (messg, nmessg, nerr, iopt)
+-----------------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(1048) : Warning: This name has not been given an explicit type.   [NERR]
+      if (iopt.ne.0) call seterr (messg, nmessg, nerr, iopt)
+-------------------------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(94) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+      if (x.eq.0.d0) call seteru (14hdgamma  x is 0, 14, 4, 2)
+----------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(96) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  31hdgamma  x is a negative integer, 31, 4, 2)
+--------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(98) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  seteru (68hdgamma  answer lt half precision because x too near n
+----------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(101) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  54hdgamma  x is so close to 0.0 that the result overflows,
+--------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(118) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+ 50   if (x.gt.xmax) call seteru (32hdgamma  x so big gamma overflows,
+----------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(122) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+      if (x.lt.xmin) call seteru (35hdgamma  x so small gamma underflows
+----------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(130) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  61hdgamma  answer lt half precision, x too near negative integer
+--------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(135) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  31hdgamma  x is a negative integer, 31, 4, 2)
+--------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(177) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  29halog    x is zero or negative, 29, 1, 2)
+--------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(208) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+      if (n.lt.1) call seteru (28hcsevl   number of terms le 0, 28, 2,2)
+-------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(209) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+      if (n.gt.1000) call seteru (31hcsevl   number of terms gt 1000,
+----------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(212) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  25hcsevl   x outside (-1,+1), 25, 1, 1)
+--------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(254) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+      call seteru (27hd9gaml  unable to find xmin, 27, 1, 2)
+-------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(267) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+      call seteru (27hd9gaml  unable to find xmax, 27, 2, 2)
+-------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(313) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+ 10   if (x.lt.10.d0) call seteru (23hd9lgmc  x must be ge 10, 23, 1, 2)
+-----------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(322) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+      call seteru (34hd9lgmc  x so big d9lgmc underflows, 34, 2, 0)
+-------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(351) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  31hd9pak   packed number overflows, 31, 1, 2)
+--------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(366) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+ 40   call seteru (32hd9pak   packed number underflows, 32, 1, 0)
+-------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(411) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+      if (n.lt.1) call seteru (28hdcsevl  number of terms le 0, 28, 2,2)
+-------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(412) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+      if (n.gt.1000) call seteru (31hdcsevl  number of terms gt 1000,
+----------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(415) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  25hdcsevl  x outside (-1,+1), 25, 1, 1)
+--------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(488) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  31hdexp    x so big dexp overflows, 31, 2, 2)
+--------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(507) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+ 20   call seteru (34hdexp    x so small dexp underflows, 34, 1, 0)
+-------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(555) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+ 50   call seteru (68hdint    dabs(x) may be too big to be represented a
+-------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(603) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  29hdlog    x is zero or negative, 29, 1, 2)
+--------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(670) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  42hdsin    no precision because abs(x) is big, 42, 2, 2)
+--------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(672) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  54hdsin    answer lt half precision because abs(x) is big,
+--------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(720) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+ 20   if (x.lt.0.d0) call seteru (21hdsqrt   x is negative, 21, 1, 1)
+----------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(839) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  35hinitds  number of coefficients lt 1, 35, 2, 2)
+--------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(848) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+ 20   if (i.eq.nos) call seteru (28hinitds  eta may be too small, 28,
+---------------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(869) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  35hinits   number of coefficients lt 1, 35, 2, 2)
+--------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\dgamma.f(878) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+ 20   if (i.eq.nos) call seteru (28hinits   eta may be too small, 28,
+---------------------------------^
+derfc.i
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\derfc.f(172) : Warning: This name has not been given an explicit type.   [NTERF]
+      DATA NTERF, NTERFC, NTERC2, XSML, XMAX, SQEPS / 3*0, 3*0.D0 /
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\derfc.f(172) : Warning: This name has not been given an explicit type.   [NTERFC]
+      DATA NTERF, NTERFC, NTERC2, XSML, XMAX, SQEPS / 3*0, 3*0.D0 /
+------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\derfc.f(172) : Warning: This name has not been given an explicit type.   [NTERC2]
+      DATA NTERF, NTERFC, NTERC2, XSML, XMAX, SQEPS / 3*0, 3*0.D0 /
+--------------------------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\derfc.f(175) : Warning: This name has not been given an explicit type.   [ETA]
+      ETA = 0.1*SNGL(D1MACH(3))
+------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\derfc.f(176) : Warning: This name has not been given an explicit type.   [INITDS]
+      NTERF = INITDS (ERFCS, 21, ETA)
+--------------^
+derf.i
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\derf.f(51) : Warning: This name has not been given an explicit type.   [NTERF]
+      DATA NTERF, XBIG, SQEPS / 0, 2*0.D0 /
+-----------^
+D:\Oleg Vasilyev\Research\FORTRAN\wlt_3d_DBs\derf.f(54) : Warning: This name has not been given an explicit type.   [INITDS]
+      NTERF = INITDS (ERFCS, 21, 0.1*SNGL(D1MACH(3)))
+--------------^
+d1mach.i
+Linking...
+
+
+
+<h3>Results</h3>
+wlt_3d.exe - 0 error(s), 450 warning(s)
+</pre>
+</body>
+</html>

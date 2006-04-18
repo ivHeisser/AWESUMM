@@ -1,0 +1,4 @@
+MODULE precision
+  IMPLICIT NONE
+  INTEGER, PARAMETER :: pr = KIND (1.0d0)
+END MODULE precision 

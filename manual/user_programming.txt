@@ -1,0 +1,63 @@
+
+
+Finding spatial derivatives using c_diff_fast()
+
+!
+!
+!**************************************************************************
+!
+! Find spacial derivatives, vector version
+!
+!  CALL c_diff_fast(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var )
+!
+! Arguments
+!  u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var
+!
+!  u      - input vector u(1:nlocal,1:ie)
+!           The spatial derivative is found for each variable from mn_var to mx_var in the second column of u
+!
+!  du     - output vector, du(mx_var-mn_var+1, 1:nlocal,dim)
+!           First derivative for each variable mn_var to mx_var, in first column of du
+!           in dim directions. For example for the nth variable (second column of u)
+!           du/dx is in  du(n,:,1)
+!           du/dy is in  du(n,:,2)
+!           du/dz is in  du(n,:,3)
+!
+!  d2u    - output vector, d2u(mx_var-mn_var+1, 1:nlocal,dim)
+!           Second derivative for each variable mn_var to mx_var, in first column of du
+!           Ordering of output is the same as for du
+!
+!  j_in   - current maximum level (j_lev)
+!
+!  nlocal - number fo current active points up this j_in level
+!
+!  meth   - Controls method of derivative used.
+!           0 - low  order central   
+!           1 - high order central    
+!           2 - low  order upwind
+!           3 - high order upwind
+!           4 - low  order downwind
+!           5 - high order downwind
+!
+!           The order refered to with the meth argument is:
+!           high - the order determined by the input argument N_diff
+!			low  - forced to second order
+!			 
+!  id     - Sets which derivative is done
+!           10 - do first derivative
+!           11 - do first and second derivative
+!           01 - do second derivative
+!           if ID > 0 then the second derivative is central difference D_central
+!           if ID < 0 then the second derivative is D_upwind followed by D_downwind
+!
+!  ie     - number of variables in u
+!
+!  mn_var -  minumim of the variables in u to for which  derivative is calculated
+!
+!  mx_var -  maximum of the variables in u to for which  derivative is calculated
+!
+!
+!  The order of the derivative is determined by the runtime input variable N_diff
+!   in the input file (run name)_wlt.inp. The order of the derivative is
+!   2*N_diff -1. 
+!

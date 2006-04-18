@@ -1,0 +1,134 @@
+decay.g128.dns.tst340dan.
+ 3              ||  dim (2,3), # of dimensions
+F               ||  ICRestart
+ 1              ||  It_restart
+F               ||  T-formatted data file, F- unformatted data file
+0e+00           ||  XMIN
+ 6.283185       ||  XMAX
+0e+00           ||  YMIN
+ 6.283185       ||  YMAX
+0e+00           ||  ZMIN
+ 6.283185       ||  ZMAX
+-3.5e+00        ||  XMINzone
+-10e+00        ||  XMAXzone
+-3.5e+00        ||  YMINzone
+-10e+00        ||  YMAXzone
+-3.5e+00        ||  ZMINzone
+-10e+00        ||  ZMAXzone
+ 0.5           ||  EPS init 
+ 0.5            ||  EPS run  
+  0            || eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
+ 2              || Scale_Meth !1- Linf, 2-L2
+ 0.00           ||  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
+ 4              ||  J_mn_init force J_mn == J_INIT while adapting to IC
+ 5              ||  J_ICdatafile 
+ 3              ||  J_MN
+ 6              ||  J_MX
+ 20             ||  J_FILT
+ 8              ||  Mx
+ 8              ||  My
+ 8              ||  Mz
+ 1              ||  x: prd(1) (0/1) 0: non-periodic; 1: periodic 
+ 1              ||  y: prd(2) (0/1) 0: non-periodic; 1: periodic 
+ 1              ||  z: prd(3) (0/1) 0: non-periodic; 1: periodic 
+ 0              ||  x: grid(1) (0/1) 0: uniform; 1: non-uniform
+ 0              ||  y: grid(2) (0/1) 0: uniform; 1: non-uniform
+ 0              ||  z: grid(3) (0/1) 0: uniform; 1: non-uniform
+ 123456         ||  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax) 
+ 111111         ||  algebraic/evolution (1/0) BC order: (lrbt)
+ 3              ||  N_predict
+ 3              ||  N_update
+ 3              ||  N_diff
+ 11             ||  N_assym_prdct for regualr wavelet transform       %
+ 1              ||  N_assym_prdct_bnd for regualr wavelet transform   %
+ 11             ||  N_assym_updt for regualr wavelet transform        %
+ 1              ||  N_assym_updt_bnd for regualr wavelet transform    %
+ 11             ||  N_assym_prdct for internal wavelet transform      %
+ 1              ||  N_assym_prdct_bnd for internal wavelet transform  %
+ 11             ||  N_assym_updt for internal wavelet transform       %
+ 1              ||  N_assym_updt_bnd for internal wavelet transform   %
+ 11             ||  Nd_assym_high                                     %
+ 1              ||  Nd_assym_bnd_high                                 %
+ 2              ||  Nd2_assym_high                                    %
+ 2              ||  Nd2_assym_bnd_high                                %
+ 1              ||  Nd_assym_low                                      %
+ 1              ||  Nd_assym_bnd_low                                  %
+ 2              ||  Nd2_assym_low                                     %
+ 2              ||  Nd2_assym_bnd_low                                 %
+ 1              ||  IJ_ADJ(-1) (coarser level)
+ 1              ||  IJ_ADJ( 0) (same level)
+ 1              ||  IJ_ADJ( 1) (finer level)
+ 1              ||  ADJ_type(-1) (coarser level) (0 - less conservative, 1 - more conservative)
+ 1              ||  ADJ_type( 0) (same level)    (0 - less conservative, 1 - more conservative)
+ 1              ||  ADJ_type( 1) (finer level)   (0 - less conservative, 1 - more conservative)
+F               ||  BNDzone
+ 0              ||  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
+ 2              ||  ICtype (0 - analytical IC, 1 - solve linear system to get IC,2 IC from a data file)
+ 3              || IC file format (1-netcdf, 2-A.Wray in fourier space, 3-simple binary) next line is IC filename 
+/homes/r40/golds/data/giuliano.isoturb.decay/nc.0.bin
+ 999             ||  ifn 
+ 0.0000e+00     ||  tbeg 0.2500000e+00
+ 0.6000         ||  tend  0.2600000e+00
+ 1.0000000e-04  ||  dt
+ 1.0000000e-02  ||  dtmax
+ 1.0e-8         ||  dtmin, exit if dt < dtmin
+ 1.0000000e-03  ||  dtwrite 1.0000000e-02 
+ 1.0000000e-00  ||  cfl
+ 0.090          ||  nu 1.0000000e-03, viscosity 
+ 0.0000000e+00  ||  u0
+ 1.0000000e-04  ||  eta, alpha
+ 0.0000000e+01  ||  theta (in degrees) (angle of 2D Burger's equation, ifn=3=> theta is angular velocity)
+ 1.0000000e-02  ||  nu1 5.0000000e-02
+-0.0000000e+01  ||  theta1 (in degrees) (angle of 2D Burger's equation)
+T               ||  GMRESflag
+F               ||  BiCGSTABflag 
+ 6              ||  kry_p
+ 100            ||  kry_p_coarse
+ 6              ||  len_bicgstab
+ 100            ||  len_bicgstab_coarse
+ 3              ||  len_iter
+ 1.0000000e+00  ||  W0 underrelaxation factor for inner V-cycle
+ 1.0000000e+00  ||  W1 underrelaxation factor on the finest level
+ 0.6000000e+00  ||  W2 underrelaxation factor for weighted Jacoby (inner points)
+ 1.0000000e-00  ||  W3 underrelaxation factor for weighted Jacoby (boundary points)
+ 1.0000000e-00  ||  W4 underrelaxation factor for weighted Jacoby (boundary points)
+F               || imask !TRUE  - there is an obstacle defined
+3               || itime ! 0- Euler first-order, 1- Rotational first-order, 2- Second-order, 3-Semi-implicit second-order
+ 0.0000000e+00  ||  Xo(1)! Location of obstacle
+ 0.0000000e+00  ||  Xo(2)! Location of obstacle
+ 0.0000000e+00  ||  Xo(3)! Location of obstacle
+ 0.0000000e+00  ||  Uo(1)! Velocity of obstacle
+ 0.0000000e+00  ||  Uo(2)! Velocity of obstacle
+ 0.0000000e+00  ||  Uo(3)! Velocity of obstacle
+ 0              ||  1- Obstacle allowed to move in x direction, else == 0
+ 0              ||  1- Obstacle allowed to move in y direction, else == 0
+ 0              ||  1- Obstacle allowed to move in z direction, else == 0
+ 1.0000000e+00  ||  d diameter of cylinder as an obstacle
+ 8.7400000e+00  ||  k_star
+ 5.0000000e+00  ||  m_star
+ 0.0000000e-03  ||  b_star
+ 1.0e-4           ||  tol1 used to set tolerence for non-solenoidal half-step 
+ 1.0e-2           ||  tol2 used to set tolerence for solenoidal half-step 
+T               ||  wlog
+ 0.0            ||  dtforce ! time interval for calculating the lift force
+ 0.0            ||  Pressure forcing term in x-dr
+ 0.0            ||  Pressure forcing term in y-dr
+ 0.0            ||  Pressure forcing term in z-dr
+ 2              ||  SGS model, 0=none, 1- fixed parameter Smagorinski 2- dyn mdl
+ 0.0                 ||   sgsmodel_coef1 ! first model coefficient for model set by sgsmodel (see above)
+ 1              || dyn mdl grid filter, 0 none,1 >eps, 2 >2eps, 3 level <= j_lev-1
+ 2              || dyn mdl test filter, 0 none,1 >eps, 2 >2eps, 3 level <= j_lev-1
+ 4.0              || Mcoeff ! Mij = Mcoeff * |S>2eps| Sij>2eps - (|S|Sij )>2eps
+F               ||clip_nu_nut ! clip nu+ nu_t if true
+F               || clip_Cs ! clip Cs if true
+T               || Lijtraceless ! make Lij traceless in dyn sgs model
+T               ||Mijtraceless ! make Mij traceless in dyn sgs model
+F               || ExplicitFilter ,apply grid filter as an explicit filter each time step
+F               || ExplicitFilterNL !apply grid filter as an explicit filter to the non-linear term
+T               || DynSmodGridFilt !if true |S| is based on grid filt in nu_t=Cd yn|S|
+T               || DynSmodGridFiltS !if true S is based on grid filt in tauij = -2 nu_t Sij
+F               || DynMdlFiltLijLast ! if true Lij=(ugrid ugrid - u_test u_test )_test ! else  Lij=(ugrid ugrid)_test - u_test u_test 
+
+
+
+
