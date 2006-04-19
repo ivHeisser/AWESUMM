@@ -12,5 +12,5 @@ rsync -e ssh -vrzC --stats --exclude "*.o"  --exclude "*.mod"  \
    --exclude "*.tar.gz"  --exclude "Debug/" --exclude "*.exe" \
    --exclude "*dsw" --exclude "*dsp" --exclude "*.obj" --exclude "*.sbr"  --exclude "tmp.*/" --exclude "*.out" \
    --exclude "results/*" --backup --links --times\
-   /cygdrive/c/dan/research/wavelet_code/wlt_3d_V2  golds@regatta.msi.umn.edu:~/research/scales
+   /cygdrive/c/dan/research/wavelet_code/wlt_3d_DBs golds@regatta.msi.umn.edu:~/research/scales
 

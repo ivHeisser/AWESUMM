@@ -21,7 +21,7 @@ function [cout,H,CS] = mycontourf(varargin)
 
 %   Author: R. Pawlowicz (IOS)  rich@ios.bc.ca   12/14/94
 %   Copyright (c) 1984-98 by The MathWorks, Inc.
-%   $Revision: 1.2 $  $Date: 2005/02/02 18:27:07 $
+%   $Revision: 1.1 $  $Date: 2005/10/26 16:54:40 $
 
 error(nargchk(1,5,nargin));
 

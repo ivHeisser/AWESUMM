@@ -1,193 +1,41 @@
 MODULE util_mod
  USE wlt_vars
- USE wlt_filt_mask
+ USE wavelet_filters_vars
  USE misc_vars
  USE wlt_trns_mod
  IMPLICIT NONE
 
 CONTAINS
 
-!  
-! do some basic checks on input values 
-!
-SUBROUTINE check_inputs(scl_fltwt, leps,j_mn, j_mx,j_mn_init)
-  USE precision
-  USE share_consts
-  USE pde
-  IMPLICIT NONE
-  REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
-  REAL (pr) , INTENT (IN) :: leps
-  INTEGER   , INTENT (IN) ::j_mn, j_mx,j_mn_init
-  INTEGER :: idim
-  LOGICAL :: badinp
-  REAL (pr) :: ZERO
-
-  ZERO = 1.0e-10
- badinp = .FALSE.
-!PRINT  *,' TEST in check_inputs, dim = ', dim
- DO idim =1,dim
-    IF( (xyzlimits(2,idim) - xyzlimits(1,idim) ) <= ZERO ) THEN
-       WRITE(*,'( ''Error: xyzlimits(2,'', I4 , '') - xyzlimits(1,'',I4,'') ) <= ZERO'')') &
-            xyzlimits(2,idim) , xyzlimits(1,idim) 
-       badinp = .TRUE.
-    END IF
-  END DO
-
- IF( badinp ) THEN
-    PRINT*, 'Exiting due to bad input values '
-    stop
- END IF
-
- !check that j_mn <= j_mn_init  <= j_mx  
- IF( j_mn > j_mx) THEN
-     PRINT*, 'Error: j_mn > j_mx '
-     PRINT*, 'Exiting...'
-     stop
-  END IF
-  IF( j_mn > j_mn_init) THEN
-     PRINT*, 'Error: j_mn > j_mn_init '
-     PRINT*, 'Exiting...'
-     stop
-  END IF
-  IF( j_mn_init > j_mx) THEN
-     PRINT*, 'Error: j_mn_init > j_mx '
-     PRINT*, 'Exiting...'
-     stop
-  END IF
-
- !check temporal filter weight for scl
- IF( scl_fltwt > 1.0 .OR. scl_fltwt < 0.0 ) THEN
-     PRINT*, 'Error: temporal filter weight for scl, scl_fltwt = ', scl_fltwt
-     PRINT*, 'But scl_fltwt needs to be between 0.0 and 1.0 '
-     PRINT*, 'If scl_fltwt = 0.0 no temporal filtering of scl will be done '
-     PRINT*, 'Exiting...'
-    stop
-  END IF
- 
- !check tolerances for time integration meth 2
-  IF( tol1 < 0.0 ) THEN
-     IF( Scale_Meth == 1 ) THEN !Linf
-        PRINT * ,'**************************************************'
-        PRINT * ,'*Autosetting tol1,  tol1 in inputfile is < 0:  ', tol1 
-        PRINT * ,'* Scales method is Linf'
-        tol1 = MAX(leps* 0.01_pr, 0.0001_pr);
-        PRINT * ,'*Use tol1 = MAX(leps* 0.01_pr, 1e-4) = ', tol1
-        PRINT * ,'**************************************************'
-     ELSE IF(Scale_Meth == 2 ) THEN !L2
-        PRINT * ,'**************************************************'
-        PRINT * ,'*Autosetting tol1,  tol1 in inputfile is < 0:  ', tol1 
-        PRINT * ,'* Scales method is L2'
-        tol1 = MAX(leps* 0.001_pr, 0.0001_pr);
-        PRINT * ,'*Use tol1 = MAX(leps* 0.001_pr, 1e-4) = ', tol1
-        PRINT * ,'**************************************************'
-
-     ELSE
-        PRINT *, 'Error in check_inputs(), Unknown Scale_Meth type: ', Scale_Meth
-        PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
-        PRINT *, 'Exiting ...'
-        stop
-     END IF
-  END IF
-  IF( tol2 < 0.0 ) THEN
-     IF( Scale_Meth == 1 ) THEN !Linf
-        PRINT * ,'**************************************************'
-        PRINT * ,'*Autosetting tol2,  tol2 in inputfile is < 0:  ', tol2 
-        PRINT * ,'* Scales method is Linf'
-        tol2 = MAX(leps , 0.0001_pr);
-        PRINT * ,'*Use tol2 = MAX(leps, 1e-4) = ', tol2
-        PRINT * ,'**************************************************'
-     ELSE IF(Scale_Meth == 2 ) THEN !L2
-        PRINT * ,'**************************************************'
-        PRINT * ,'*Autosetting tol2,  tol2 in inputfile is < 0:  ', tol2 
-        PRINT * ,'* Scales method is L2'
-        tol2 = MAX(leps*0.1_pr , 0.0001_pr);
-        PRINT * ,'*Use tol2 = MAX(leps*0.1_pr, 1e-4) = ', tol2
-        PRINT * ,'**************************************************'
-
-     ELSE
-        PRINT *, 'Error in check_inputs(), Unknown Scale_Meth type: ', Scale_Meth
-        PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
-        PRINT *, 'Exiting ...'
-        stop
-     END IF
-  END IF
-
-  !
-  ! Make minumum number of scaling functions = 2
-  !
-  mxyz(1:3)=MAX(mxyz(1:3),2)
-
-  !
-  !
-  !
-  IF(n_updt == 0) THEN
-     n_assym_updt = 0
-     n_assym_updt_bnd = 0
-  END IF
-
-  !
-  ! check dimensions
-  !
-  IF( dim == 1 .OR. dim > 3 ) THEN
-     PRINT *, ' ERROR Dimensionality other then 2 or 3. Dimension input as : ', dim
-     PRINT *, ' Exiting ... '
-     STOP
-  ENDIF
-
-  !
-  !set up some things for doing 2D
-  !
-  jd = 1
-  IF(dim==2) THEN
-     mxyz(3) = 1
-     prd(3) = 1
-     jd = 0 
-  END IF
-
-  !
-  ! Set time scale to 1.0. This might get reset in case specific user_pde()
-  !
-  timescl=1.0_pr
-
-  !
-  ! Set default Mean flow
-  !
-  Umn = 0.0_pr
-
-  !*********** Shared constants *********************************
-  pi = 2.0_pr * ASIN (1.0_pr) 
-
-
-END SUBROUTINE check_inputs
 
 
 
-SUBROUTINE echo_inputs(file_input)
-  IMPLICIT NONE
-  CHARACTER (LEN=256) :: file_input
-  CHARACTER (LEN=256) :: buf
-  INTEGER :: io_stat
+!OLD! SUBROUTINE echo_inputs(file_input)
+!OLD!  IMPLICIT NONE
+!OLD!  CHARACTER (LEN=256) :: file_input
+ !OLD! CHARACTER (LEN=256) :: buf
+!OLD! INTEGER :: io_stat
 
-  OPEN (1, FILE=file_input, STATUS='OLD')
+!OLD!  OPEN (1, FILE=file_input, STATUS='OLD')
 
-  PRINT *, 'Input file used for this run '
-  PRINT *, '######################################################################'
-  DO 
-     READ (UNIT=1,FMT='(A256)',IOSTAT=io_stat) buf
-     IF( io_stat < 0 ) THEN !eof has been reached
-        WRITE(*,*) TRIM(buf)
-        exit !exit loop
-     ELSE IF( io_stat > 0 ) THEN ! error condition other then eof
-        PRINT *, 'Error in echo_inputs, io_stat = ', io_stat
-        stop
-     END IF
-     WRITE(*,*) TRIM(buf)
-  END DO
-
-  PRINT *, 'End of Input File'
-  PRINT *, '######################################################################'
-  PRINT *, ''
-END SUBROUTINE
+!OLD!  PRINT *, 'Input file used for this run '
+!OLD!  PRINT *, '######################################################################'
+!OLD!  DO 
+!OLD!     READ (UNIT=1,FMT='(A256)',IOSTAT=io_stat) buf
+ !OLD!    IF( io_stat < 0 ) THEN !eof has been reached
+ !OLD!       WRITE(*,*) TRIM(buf)
+!OLD!        exit !exit loop
+!OLD!     ELSE IF( io_stat > 0 ) THEN ! error condition other then eof
+!OLD!        PRINT *, 'Error in echo_inputs, io_stat = ', io_stat
+!OLD!        stop
+ !OLD!    END IF
+!OLD!     WRITE(*,*) TRIM(buf)
+!OLD!  END DO
+!OLD!
+!OLD!  PRINT *, 'End of Input File'
+!OLD!  PRINT *, '######################################################################'
+!OLD!  PRINT *, ''
+!OLD!END SUBROUTINE
 
 !
 ! Calculate the current wlt compression
@@ -332,188 +180,20 @@ END SUBROUTINE alloc_variable_mappings
 !in progress! END SUBROUTINE reverse_endian_int
 
 
-!
-! wlt filter u with the mask
-! u is passed in real space
-!
-SUBROUTINE wlt_filt_wmask(u,ie,mask)
-  USE pde
-  USE sizes
-  USE wlt_trns_mod
-  IMPLICIT NONE
-  INTEGER,    INTENT (IN) :: ie
-  REAL (pr), DIMENSION (1:nwlt,1:ie) , INTENT (INOUT) :: u
-  REAL (PR), DIMENSION (1:nwlt)      ,INTENT (IN) :: mask
-
-  INTEGER i
-
-PRINT *,'wlt_filt_wmask(), nwlt = ',  nwlt
-PRINT *,'wlt_filt_wmask(), ie = ',  ie
-PRINT *,'wlt_filt_wmask(), sum(mask) = ',  sum(mask)
-
-  CALL c_wlt_trns (u, ie, 1, ie, 1)
-
-  DO i = 1, ie
-     u(:,i) = u(:,i)*mask
-  END DO
-     
-  CALL c_wlt_trns (u,  ie, 1, ie, -1)
-
-END SUBROUTINE wlt_filt_wmask
-!
-! setup the model filter masks. (only called if we are using a sgs model)
-! u - filed components in wlt space
-! nwlt number of active wlts
-!
-! u
-! scl
-! type_grid   - type of grid filter
-! type_test   _ type of test filter
-!   - defined types: 
-!         MDL_FILT_NONE - 0: no filter (mask all 1.0_pr)
-!         MDL_FILT_EPS  - 1:  u > eps filter
-!         MDL_FILT_2EPS - 2:  u > 2eps filter
-!         MDL_FILT_jm1  - 3:  retain all collocation pts up to level j-1 (LES)
-!
-! 
-SUBROUTINE  make_mdl_filts( u , scl , type_grid, type_test) 
-  USE precision
-  USE pde
-  USE sizes
-  USE wlt_trns_mod
-  IMPLICIT NONE
-  REAL (pr), DIMENSION (1:nwlt,1:dim) , INTENT (IN) :: u
-  REAL (pr), DIMENSION (1:n_var), INTENT (IN) :: scl
-  INTEGER  , INTENT(IN) :: type_grid, type_test
-
-  INTEGER ie,i
-  REAL (pr), DIMENSION (1:nwlt,1)  :: utmp
-  INTEGER ,SAVE :: nwlt_saved = -1 ! set to -1 so masks get allocated on first call
-
-PRINT *,' top make_mdl_filts nwlt =' , nwlt
-
-  !
-  ! Allocate masks if necessary
-  !
-  IF( nwlt /= nwlt_saved ) THEN
-     IF( ALLOCATED(u_g_mdl_gridfilt_mask)) DEALLOCATE(u_g_mdl_gridfilt_mask)
-     IF( ALLOCATED(u_g_mdl_testfilt_mask)) DEALLOCATE(u_g_mdl_testfilt_mask)
-     ALLOCATE(u_g_mdl_gridfilt_mask(1:nwlt))
-     ALLOCATE(u_g_mdl_testfilt_mask(1:nwlt))
-     nwlt_saved = nwlt
-  END IF
-
-
-u_g_mdl_gridfilt_mask = 0.0_pr
-u_g_mdl_testfilt_mask = 0.0_pr
-
-!
-! NOTE this should be changed so one call to c_wlt_trns does 1:dim transform. Much faster
-!
-
-PRINT *,'make_mdl_filts 2'
-  DO ie = 1, dim
-PRINT *,'make_mdl_filts 3'
-     utmp(:,1) = u(:,ie) !save a tmp copy of u
-PRINT *,'make_mdl_filts 4'
-     CALL c_wlt_trns (utmp(1:nwlt,1), 1, 1, 1, 1)
-
- PRINT *,'make_mdl_filts 5'
-    ! grid filter
-      
-      CALL mdl_filt( u_g_mdl_gridfilt_mask, utmp(1:nwlt,1) , scl(ie) , type_grid )
-
-PRINT *,'make_mdl_filts 6'
-      ! test filter
-       
-      CALL mdl_filt( u_g_mdl_testfilt_mask, utmp(1:nwlt,1) , scl(ie) , type_test )
-
-  END DO
-PRINT *,'make_mdl_filts 7'
- 
-PRINT *, 'in make_mdl_filts, SUM(u_g_mdl_gridfilt_mask) = ', SUM(u_g_mdl_gridfilt_mask(1:nwlt))
-PRINT *, 'in make_mdl_filts, SUM(u_g_mdl_testfilt_mask) = ', SUM(u_g_mdl_testfilt_mask(1:nwlt))
-PRINT *, 'nwlt, nwlt_saved',nwlt, nwlt_saved
-
-END SUBROUTINE  
-
-!
-! set the mdl filt mask
-! u - in wlt space
-! scl
-! type - type of filter
-!
-SUBROUTINE mdl_filt( filt_mask, u , scl , type) 
-  USE precision
-  USE pde
-  USE sizes
-  USE wlt_trns_mod
-  USE wlt_trns_util_mod
-
-  IMPLICIT NONE
-  REAL (pr), DIMENSION (1:nwlt,1) , INTENT (IN) :: u
-  REAL (pr), INTENT (IN) :: scl
-  REAL (pr), DIMENSION (1:nwlt) , INTENT (INOUT) :: filt_mask
-  INTEGER  , INTENT(IN) :: type
-
-  REAL (pr) m
-  INTEGER ie,i, j_out 
-
-
-
-  ! no filter
-  IF( type == 0 ) THEN
-     filt_mask(:) = 1.0_pr 
-  ! eps or 2eps filter
-  ELSE IF( type == 1 .or. type == 2 ) THEN
-     IF( type == 1 ) THEN 
-        m = eps*scl
-        PRINT *,'m = eps*scl = ', m
-     ELSE IF( type == 2 )  THEN 
-        m = 2.0_pr * eps*scl
-        PRINT *,'m = 2.0_pr * eps*scl = ', m
-     END IF
-     DO i= 1,nwlt
-        ! I am not sure why I had this in IF:   .AND. filt_mask(i) /= 1.0_pr 
-        IF( ABS(u(i,1)) >= m ) filt_mask(i) = 1.0_pr !added ABS to fix bug 7/12/04
-     END DO
-  ELSE IF( type == 3 ) THEN
-  ! LES level filter at j-1
-     DO i= 1,nwlt
-        j_out = MAX (ij2j(indx(i,1),j_lev), ij2j(indx(i,2),j_lev))
-        IF( dim == 3 ) j_out = MAX (j_out, ij2j(indx(i,3),j_lev) )
-        IF( j_out <= j_lev -1 ) filt_mask(i) = 1.0_pr
- 
-!WRITE(*,'("XLES levfilt i=",I5," J_lev=",I1," J_out=",I5," ij2j = ",I1,",",I1,",",I1,"filt_mask(i) = ",f12.5)')  i, j_lev,j_out, ij2j(indx(i,1),j_lev), ij2j(indx(i,2),j_lev),ij2j(indx(i,3),j_lev), filt_mask(i)
-     END DO
-  ELSE IF( type == 4 ) THEN
-  ! LES level filter at j-2
-     DO i= 1,nwlt
-        j_out = MAX (ij2j(indx(i,1),j_lev), ij2j(indx(i,2),j_lev))
-        IF( dim == 3 ) j_out = MAX (j_out, ij2j(indx(i,3),j_lev) )
-        IF( j_out <= j_lev -2 ) filt_mask(i) = 1.0_pr
-      END DO
-  ELSE
-  ! ERROR
-     PRINT *,' Error in mdl_filt(), unknown filt type :', type
-     PRINT *,' Exiting....'
-     stop
-   END IF
- 
-END SUBROUTINE mdl_filt
 
 
 SUBROUTINE set_weights()
   USE precision
   USE pde
   USE sizes
+  USE util_vars
   USE wlt_trns_mod
   IMPLICIT NONE
 
     !--Set weights for area/volume associated with each wlt collocation point
     IF(ALLOCATED(dA)) DEALLOCATE (dA)
     ALLOCATE (dA(1:nwlt))
-    CALL weights(nwlt)
+    CALL weights
 
     PRINT *,'TEST sum dA = ', sum(dA)
     PRINT *,'TEST area = ', PRODUCT(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))

@@ -19,7 +19,10 @@ SUBROUTINE read_initial_data( u, nlocal , ieq,  &
   USE ch_resolution
   USE spectra_module
   USE endianness_mod
+  USE wlt_trns_mod
+  USE wlt_trns_util_mod
   USE util_mod
+  USE sizes
   IMPLICIT NONE
   INTEGER, INTENT (IN) :: nlocal, ieq,file_fmt, j_init
   INTEGER  , SAVE :: nxyz_init(3)
@@ -30,10 +33,16 @@ SUBROUTINE read_initial_data( u, nlocal , ieq,  &
   REAL (pr) , SAVE, DIMENSION(:,:,:,:),ALLOCATABLE :: field_file_res
   !REAL (pr) :: field(nxyz_init(1)+2,nxyz_init(2)+1,nxyz_init(3)+1,3)
   REAL (pr) :: the_viscosity(1), pi2
-  INTEGER   :: i !,nx2,ny2,nz2
+  INTEGER   :: i, k
   !INTEGER   , SAVE :: nx,ny,nz
   INTEGER   :: offset(1:dim)
   REAL(pr)  :: sumUU(1:dim)
+  INTEGER :: nloc
+  INTEGER, DIMENSION(dim) :: ixyz
+  INTEGER, DIMENSION(nwlt) ::  i_arr,deriv_lev_loc
+  INTEGER, DIMENSION(nwlt,1:dim) ::  indx_loc
+  INTEGER, DIMENSION(0:dim) :: i_p
+  REAL(pr) :: the_tke,the_tdiss
 
 !  INTERFACE 
 !     SUBROUTINE reverse_endian_real( buff, n_bytes_item, n_item )
@@ -131,6 +140,7 @@ PRINT *,'nxyz_init ' , nxyz_init
 !!$        CALL init_fft(nx,nxyz_init(2),nxyz_init(3),xyzlimits(2,1) - xyzlimits(1,1), &
 !!$             xyzlimits(2,2) - xyzlimits(1,2), &
 !!$             xyzlimits(2,3) - xyzlimits(1,3), .true. )
+ 
      END IF
 
 
@@ -160,6 +170,23 @@ PRINT *,'nxyz_init ' , nxyz_init
         CALL read_data_wray(TRIM(filename)//' ',&
              field_file_res(:,:,:,1),field_file_res(:,:,:,2),field_file_res(:,:,:,3),&
              nxyz_init(1),nxyz_init(2),nxyz_init(3),the_viscosity(1))
+
+        ! Print Espectra of the initial.data
+		CALL print_spectra2( field_file_res(:,:,:,1),field_file_res(:,:,:,2),field_file_res(:,:,:,3),&
+		  TRIM(filename)//'.initial.spectra ',nxyz_init(1),nxyz_init(2),nxyz_init(3),&
+		  the_tke,the_tdiss)
+
+		Print*,' '
+		Print*,'Initial Data: TKE        = ', the_tke
+		PRINT*,'              Total Diss = ', the_tdiss
+		Print*,' '
+
+        ! Data read in Fourier space, We transform to real space here
+		CALL ftort(field_file_res(:,:,:,1))
+		CALL ftort(field_file_res(:,:,:,2))
+		CALL ftort(field_file_res(:,:,:,3))
+
+
      CASE( 3 ) ! simple binary file format
         !filename = '/home/dan/data/rn10e.nc.029.bin'
         OPEN(FILE=TRIM(filename),STATUS='old',UNIT=1,FORM='UNFORMATTED')
@@ -205,16 +232,15 @@ PRINT *,'nxyz_init ' , nxyz_init
 
      ! Save the field into the flat u array that will be used in the rest 
      ! of the code
-     DO i=1,nlocal
-        u(i,1) = field_file_res(offset(1)*indx(i,1)+1,offset(2)*indx(i,2)+1,offset(3)*indx(i,3)+1,1) 
-     END DO
-     DO i=1,nlocal
-        u(i,2) = field_file_res(offset(1)*indx(i,1)+1,offset(2)*indx(i,2)+1,offset(3)*indx(i,3)+1,2) 
-     END DO
-     DO i=1,nlocal
-        u(i,3) = field_file_res(offset(1)*indx(i,1)+1,offset(2)*indx(i,2)+1,offset(3)*indx(i,3)+1,3) 
-     END DO
 
+     !Assumes 3-D inital data field
+     CALL get_indices_and_cooridnates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), (/1,j_lev/), &
+	    j_lev, nloc, i_arr, indx_loc,deriv_lev_loc)
+     DO k = 1, nloc
+        u(i_arr(k),1) = field_file_res(offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1,1) 
+        u(i_arr(k),2) = field_file_res(offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1,2) 
+        u(i_arr(k),3) = field_file_res(offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1,3) 
+     END DO
   END IF
   
   DO i=1,dim

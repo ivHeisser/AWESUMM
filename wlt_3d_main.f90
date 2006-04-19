@@ -14,7 +14,7 @@
 !*            DAN GOLDSTEIN     (University of Colorado-Boulder )      *
 !*            Daniel.E.Goldstein@colorado.edu                          *
 !*                                                                     *
-!*  $Revision: 1.38 $  $Date: 2005/07/08 02:05:35 $ 
+!*  $Revision: 1.11 $  $Date: 2006/04/18 22:23:30 $ 
 !*  $Author: dan $ 
 !***********************************************************************
 
@@ -22,7 +22,9 @@
 PROGRAM wavelet_transform
   USE precision
   USE wlt_vars
-  USE wlt_filt_mask
+  USE util_vars
+  USE wavelet_filters_mod
+  USE wavelet_filters_vars
   USE elliptic_vars
   USE misc_vars
   USE wlt_trns_mod
@@ -35,6 +37,7 @@ PROGRAM wavelet_transform
 
 
   USE io_3D
+  USe io_3D_vars
   USE wlt_trns_mod
   USE wlt_trns_util_mod
   USE kry_mod
@@ -47,10 +50,9 @@ PROGRAM wavelet_transform
 !!$  USE time_int_meth2_aux_mod
   USE time_int_cn_mod
   USE read_netcdf_mod
-  USE user_elliptic_IC_mod
   USE field
   USE default_mod
-
+  !USE db_mod !TEST ONLY
   !the following directive is necessary on unpatched absoft compiler so it will release memory.
 ! See also call release_cache() at end of main loop
 
@@ -61,15 +63,14 @@ PROGRAM wavelet_transform
 
   !--Wavelet transform variables
 
-  REAL (pr), DIMENSION (:), POINTER , SAVE :: scl
+  REAL (pr), DIMENSION (:), POINTER :: scl
   REAL (pr) ::  scl_fltwt !weight for temporal filter on scl
-  REAL (pr), DIMENSION (:,:),  ALLOCATABLE, SAVE :: du, d2u, dm1,dm2
+  REAL (pr), DIMENSION (:,:),  ALLOCATABLE:: du, d2u, dm1,dm2
   REAL (pr) ::  error, area, eps_init, eps_run
   INTEGER   :: eps_adapt_steps 
-  INTEGER   :: j_mn, j_mx, j_lev_a,  j_lev_new, j_lev_old, j_filt
+  INTEGER   :: j_lev_a,  j_lev_new, j_lev_old, j_filt
   INTEGER   :: j_mn_init ! initial number of levels when setting up IC 
-  INTEGER   :: j_ICdatafile ! if the data used as a IC does nor have its resolution embeded 
-                            ! in it then nxyz_init = mxyz(:) * 2^(j_ICdatafile-1) is used
+
   INTEGER, DIMENSION(3) :: nxyz_a
   INTEGER   :: i, j, k,  ix, iy, idim ! dummy variables
   INTEGER   :: ie, ih, ixh, iyh, type
@@ -79,23 +80,22 @@ PROGRAM wavelet_transform
   INTEGER, DIMENSION(-1:1) :: ij_adj, adj_type
   LOGICAL :: new_grid
   LOGICAL :: first_time_integration_iter ! flag to track when we are in first iteration of main time iteration loop
+  LOGICAL :: test_forcewrite
 
-  CHARACTER (LEN=256) :: IC_filename
-  INTEGER   :: IC_file_fmt !format of IC file
 
   !--Time integration variables
   INTEGER   :: i_exact, ii
   REAL (pr) :: tend
-  REAL (4)  :: t0, t1, t2, t3, t4
+  REAL (4)  :: t0, t1, t2, t3, t4, t5, t6
   REAL (pr) :: dl,dl1, cfl, cflmax, cflmin,  ddt, dtwrite
   REAL (pr) :: diameter !diameter of an obstacle
   REAL (pr) :: drag, lift
-  REAL (pr), DIMENSION (:), ALLOCATABLE, SAVE :: force
+  REAL (pr), DIMENSION (:), ALLOCATABLE :: force
 
   REAL, PARAMETER :: marge=1e-3_pr
   REAL (pr) :: sumUU(1:3) !debugging only
 
-!  REAL  (pr) :: tmp ! TEST ONLY
+  REAL  (pr) :: tmp ! TEST ONLY
   CHARACTER (LEN=64) :: Nom_fichier
   CHARACTER (10)             :: name
 
@@ -130,7 +130,7 @@ PROGRAM wavelet_transform
   CALL read_input(eps_init,eps_run,eps_adapt_steps, &
      scl_fltwt, &
      tend,cflmax,cflmin,dtwrite,  &
-     j_mn, j_mx,j_mn_init,j_ICdatafile, IC_file_fmt,IC_filename, &
+     j_mn, j_mx,j_mn_init, &
      j_filt,ij_adj, adj_type  )
 
 
@@ -139,7 +139,6 @@ PROGRAM wavelet_transform
   !check inputs
   ! 
   CALL check_inputs(scl_fltwt, eps_run,j_mn, j_mx,j_mn_init )
-
 
   iwrite = 0 ! initially set iwrite to 0, will be reset is needed below
 
@@ -168,71 +167,41 @@ PROGRAM wavelet_transform
      scaleCoeff = 1.0_pr
   END IF
 
-! CHANGE: if ICrestart  read from restart file
-! otherwise have 3 cases based on ICtype:
-! 1 - initial_conditions_analytical (function)
-! 2 - initial_conditions_file (existing data file)
-! 3 - initial_conditions_solve
-! they should have analogous call, the rest of the code should be the same, e.g.:
-!     IF(ICtype == 0) THEN !--- Initial Conditions from Analytical Solution
-!        CALL initial_conditions_analytical  (u(1:nwlt,1:neq), t, nwlt, neq)
-!     ELSE !--- Initial Conditions from Solving System of Equations
-!        CALL initial_conditions_solve  (u(1:nwlt,1:neq),f(1:nwlt,1:neq), tolp, t, nwlt, neq)
-!     END IF
+  !--Timing
+  CALL CPU_TIME (t1)
 
-  IF (ICrestart) THEN !--Restart with 
-     WRITE (name, '(i4.4)') it_start
-     PRINT *, '********************** RESTART ************************'
-     PRINT *, 'Restarting from file:','results/c'//TRIM(file_gen)//TRIM(name)//'.res'
-
+  !
+  ! We either restart, take restart file as initial condition or do a clean fresh start.
+  !
+  IF ((IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) ) THEN !--Restart with
+     IF( IC_restart ) THEN 
+        PRINT *, '********************** RESTART ************************'
+        PRINT *, 'Restarting from file:', TRIM(IC_filename)
+        PRINT *, 'Next station number after restart will be: ', IC_restart_station
+	 END IF
 	 !
 	 ! Read in restart data
 	 ! data is read in field u(,)
 	 ! in wlt space.
-     call read_solution( scl,  it_start  , .TRUE. )
+     call read_solution( scl, .TRUE., IC_filename , DO_READ_ALL_VARS_FALSE)
 
      !j_lev_old = j_lev ! added DG I think this is correct
 
-     PRINT *,' *******************************************************'
-     PRINT *,' '
+     IF( IC_restart ) THEN 
+        PRINT *,' *******************************************************'
+        PRINT *,' '
+     END IF
 
-
-	!
-	! Initialize the field database
-	!
-	CALL init_DB( nwlt_old, nwlt, nwltMbc, nwltj_old, nwltj, new_grid,&
-          & j_lev_old, j_lev, j_mn_init, j_mn, j_mx , MAXVAL(nxyz) , nxyz)
+     !
+     ! Initialize the field database
+     !
+     CALL init_DB( nwlt_old, nwlt, nwltMbc, nwltj_old, nwltj, new_grid,&
+                 & j_lev_old, j_lev, j_mn_init, j_mn, j_mx , MAXVAL(nxyz) , nxyz, &
+				 (IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) )
 
      !***********************************************************
      !* Start grid adaptation criteria
      !***********************************************************
-
-	!
-	! re-allocate u_old array  (for wrk version)
-	!
-	IF ( TYPE_DB == DB_TYPE_WRK ) THEN
-		IF( nwlt /= nwlt_old ) THEN
-			!DEALLOCATE (u_old)
-			ALLOCATE   (u_old(1:nwlt,1:n_var))
-			!u_old = 0.0_pr
-		END IF
-		u_old = u
-	END IF
-              
-
-     !
-	 ! WE call user_initial_conditions here, In user_initial_conditions we can see if we are doign a retart
-	 ! by looking at the logical flag ICrestart
-	 !
-	 CALL user_initial_conditions( u_old , nwlt, n_var, t, scl,scl_fltwt)
-
-
-     j_lev_a = j_lev ! j_lev taken from restart file
-     CALL adapt_grid( 1  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
-          adj_type, scl ,new_grid)
-
-
- IF( sgsmodel==4) PRINT *,'MINMAX u(:,4) after first adapt grid', MINVAL(u(:,4)),MAXVAL(u(:,4))
 
      ! make sure that any log files exist, and if not create them.
      IF(imask_obstacle) THEN
@@ -248,6 +217,7 @@ PROGRAM wavelet_transform
         CLOSE (11)
      END IF
 
+     !********* Open _log file*******************
      file_name = 'results/'//TRIM(file_gen)//'_log'
      OPEN  (12, FILE = file_name,  &
           FORM='formatted', STATUS='old', IOSTAT=io_status) 
@@ -259,264 +229,300 @@ PROGRAM wavelet_transform
      ENDIF
      CLOSE (12)
 
-     !
 
-  ELSE !--Fresh start
+     IF( IC_restart ) THEN !we are doing a real restart 
+		!
+		! WE call user_initial_conditions here, In user_initial_conditions we can see if we are doing a retart
+		! by looking at the logical flag IC_restart
+		! We use u_old (set to u in init_DB on restart) because below adapt_grid starts with u_old and puts new adapted data in u.
+		CALL user_initial_conditions( u_old , nwlt, n_var, t, scl,scl_fltwt)
 
+        !debug
+        PRINT *,'Field var stats, After user_initial_conditions'
+        DO i=1,n_var
+           WRITE(*,'(" MINMAX(u_i) ", A, 2(es15.8,1X) )' ) u_variable_names(i), MINVAL(u(:,i)),MAXVAL(u(:,i))
+	       WRITE(*,'(" ")' )
+        END DO
+        !end debug 
+
+    END IF
+
+	j_lev_a = j_lev ! j_lev taken from restart file
+	CALL adapt_grid( 1  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
+		adj_type, scl ,new_grid)
+
+	!--Set weights for area/volume associated with each wlt collocation point
+	CALL set_weights()
+
+	!
+	! This call to scales is only necessary to set the internal var scl_old to the
+	! current scales
+	!
+	CALL scales(0,u(1:nwlt,1:n_var) , nwlt, n_var, n_var_adapt(:,1),  &
+		n_var_index(:),scl, scl_fltwt)
+
+ 
+ 
+  ELSE
      ALLOCATE ( scl(1:n_var) )
      scl =1.0_pr
+  END IF
+
+  !********* Write header for stats _log file*******************
+  OPEN  (12, FILE = 'results/'//TRIM(file_gen)//'_log',  FORM='formatted', &
+      STATUS='replace')  
+  WRITE (UNIT=12,ADVANCE='NO', &
+	 FMT='("% t, dt, loop_cpu_time , j_lev, nwlt, nxyz(1), nxyz(2), nxyz(3), eps ")')
+  DO i = 1,j_mx
+	WRITE(name ,FMT='( i3.3 )' ) i
+    WRITE (UNIT=12,ADVANCE='NO', FMT='(", active_pts_3dlvl_", A, " ")') TRIM(name)
+  END DO
+  CLOSE (12)
+
+  IF( .NOT. IC_restart ) THEN !--Fresh start (possibly with a restart file as the IC )
+
+
      IF(imask_obstacle) THEN
         OPEN  (11, FILE = 'results/'//TRIM(file_gen)//'_drag', &
              FORM='formatted', STATUS='replace') 
         CLOSE (11)
      ENDIF
-     OPEN  (12, FILE = 'results/'//TRIM(file_gen)//'_log',  FORM='formatted', &
-          STATUS='replace')  
-     !Write the LogFileHeader
-     WRITE(12,'("% t, dt, loop_cpu_time , j_lev, nwlt, Xo(1), Xo(2), Xo(3), Uo(1), Uo(2), Uo(3), nxyz(1), nxyz(2), nxyz(3),  ")')
-     CLOSE (12)
+
+
      !     OPEN  (13, FILE = 'results/'//TRIM(file_gen)//'_comp_rate', FORM='formatted', STATUS='replace') ; CLOSE (13)
 
-!OLD INIT_GRID     !-------------------------------------------------------------
-PRINT *,'at indices'
-PRINT *,'nwlt_old', nwlt_old
-PRINT *,'nwlt', nwlt
-PRINT *,' nwltMbc', nwltMbc
-PRINT *,' nwltj_old', nwltj_old
-PRINT *,' nwltj', nwltj
-PRINT *,' new_grid', new_grid
-PRINT *,' j_lev_old',  j_lev_old
-PRINT *,'j_lev_a ,',j_lev_a
-PRINT *,' j_mn_init', j_mn_init
-PRINT *,' j_mx', j_mx
-
-	!
-	! Initialize the field database
-	!
-	CALL init_DB( nwlt_old, nwlt, nwltMbc, nwltj_old, nwltj, new_grid,&
-          & j_lev_old, j_lev_a, j_mn_init, j_mn, j_mx , MAXVAL(nxyz) , nxyz_a)
-
-  END IF  ! ELSE !--Fresh start
-
-
-
-
-
-  !--Timing
-  CALL CPU_TIME (t1)
-  !*****************************************************************
-  !*        Adapt wavelet grid to initial conditions               *
-  !*****************************************************************
-
-
-  IF (ICrestart) THEN  !-- doing restart from a previous solution file
-     !--- Data from restart file, inverse transform to get solution in physical space
- 
-     ! 
-	 ! do inverse wavelet transform on n_var_interpolate variables. We do this inverse transform on the
-	 ! time integration loop n_var_interpolate variables (last arg is 1) because we are restarting from 
-	 ! previous integration step.
-	 !
-    ! CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,1), n_var_interpolate(:,1), .FALSE.,&
-	!	  .TRUE., nwlt_old, nwlt, &
-    !      j_lev_old, j_lev, -1, DO_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)
-
-
-     !--Set weights for area/volume associated with each wlt collocation point
-     CALL set_weights()
-
+     !OLD INIT_GRID     !-------------------------------------------------------------
+     PRINT *,'at indices'
+     PRINT *,'nwlt_old', nwlt_old
+     PRINT *,'nwlt', nwlt
+     PRINT *,' nwltMbc', nwltMbc
+     PRINT *,' nwltj_old', nwltj_old
+     PRINT *,' nwltj', nwltj
+     PRINT *,' new_grid', new_grid
+     PRINT *,' j_lev_old',  j_lev_old
+     PRINT *,'j_lev_a ,',j_lev_a
+     PRINT *,' j_mn_init', j_mn_init
+     PRINT *,' j_mx', j_mx
      !
-	 ! This call to scales is only necessary to set the internal var scl_old to the
-	 ! current scales
-	 !
-	 CALL scales(u(1:nwlt,1:n_var) , nwlt, n_var, n_var_adapt(:,1),  &
-          n_var_index(:),scl, scl_fltwt)
+     ! Initialize the field database if we are not using a native restart file for the IC
+     !
+	 IF( .NOT. (IC_from_file .AND. IC_file_fmt == 0)  ) THEN
+		CALL init_DB( nwlt_old, nwlt, nwltMbc, nwltj_old, nwltj, new_grid,&
+			& j_lev_old, j_lev_a, j_mn_init, j_mn, j_mx , MAXVAL(nxyz) , nxyz_a,&
+			(IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)))
+     ENDIF
+	!*****************************************************************
+	!*        Adapt wavelet grid to initial conditions               *
+	!*****************************************************************
 
-
-  ELSE !--Initial conditions 
+ 
 	iter = 0 ; iter_max = 100 ; new_grid = .TRUE. ; it = 0 ; t = t_begin 
 	!--- Analytical Initial Conditions or IC from a data file
+	       
+	!--Set weights for area/volume associated with each wlt collocation point
+    CALL set_weights()
+
 	DO WHILE (new_grid .AND. iter <= j_lev+2 .AND. iter /= -1)
 		iter = iter+1
 
 
 
-       !--Set weights for area/volume associated with each wlt collocation point
-        CALL set_weights()
 
-		IF( ICtype == 2 )THEN !IC from data file
-
-			!
-			! read in initial data to a buffer on the first call (iter==1)
-			! then read_initial_data() is called with iter==-1 below to deallocate and
-			! clear buffer once the intitial adapted grid is formed.
-			!
-			CALL read_initial_data( u, nwlt , n_var, &
-			   IC_filename, IC_file_fmt, iter,j_ICdatafile)
-
-		ELSE IF( ICtype /= 1 ) THEN
-			PRINT *, 'ERROR, Unknown ICtype:', ICtype
-			PRINT *, 'Exiting ..'
-			STOP
-
-		END IF
+        IF( IC_from_file .AND. IC_file_fmt /= 0 )THEN !IC from data file other then native restart format
+           
+           !
+           ! read in initial data to a buffer on the first call (iter==1)
+           ! then read_initial_data() is called with iter==-1 below to deallocate and
+           ! clear buffer once the intitial adapted grid is formed.
+           !
+           CALL read_initial_data( u, nwlt , n_var, &
+                IC_filename, IC_file_fmt, iter,j_ICdatafile)
+                     
+        END IF
 
         !
-	    ! we always need to call user_initial_conditions so even when adapting to  intital data the other variables
+        ! we always need to call user_initial_conditions so even when adapting to  intital data the other variables
         !   get filled in DG
-		!
-	    CALL user_initial_conditions( u , nwlt, n_var, t, scl,scl_fltwt)
+        !
+        CALL user_initial_conditions( u , nwlt, n_var, t, scl,scl_fltwt)
 
-		!
-		! CAll case specific statistics routine
-		! Last arg 0 for adapting to IC then 1 for main integration loop
-		!
-		CALL user_stats(u, j_mn, 0)
-
-		!
-		! Check Exact Solution if it exists before adapting grid. This will always show zero in the case  
-		! where the IC is defined by the same analytical equations as the exact solution
-		!
-		! We only compare the actual variable that are being adapted to (those being interpolated to new grid each time though 
-		! this loop)
-		!
-		IF(n_var_exact > 0) THEN
-			PRINT *,''
-		    PRINT *,'===================================================='
-			PRINT *,'== Before adapting grid                           =='
-			CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,0) .AND. n_var_interpolate(:,0)) )
+        !
+        ! CAll case specific statistics routine
+        ! Last arg 0 for adapting to IC then 1 for main integration loop
+        !
+        CALL user_stats(u, j_mn, 0)
+        
+        !
+        ! Check Exact Solution if it exists before adapting grid. This will always show zero in the case  
+        ! where the IC is defined by the same analytical equations as the exact solution
+        !
+        ! We only compare the actual variable that are being adapted to (those being interpolated to new grid each time though 
+        ! this loop)
+        !
+        IF(n_var_exact > 0) THEN
+           PRINT *,''
+           PRINT *,'===================================================='
+           PRINT *,'== Before adapting grid                           =='
+           CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,0) .AND. n_var_interpolate(:,0)) )
         END IF
-
-		!
-		!============ Additional variables to base grid adaptation
-		! 
-		!
-
-		IF( n_var_additional > 0 ) CALL user_additional_vars( 0 ) 
-
-		CALL user_scalar_vars( 0 ) !update any user defined scalar variables
-
-		CALL scales(u, nwlt, n_var, n_var_adapt(:,0),&
-			n_var_index(:), scl, scl_fltwt)
-
-
-   
-		!
-		!************ Forward Wavelet Transform ****************
-		! we do fwd transform on interpolate and adapt variables
-		!
-!debugging
-!u = 0.0_pr
-!TEST
-!!DO i = 1,3
-!!tmp = SUM(u(:,i)*u(:,i))
-!!IF( tmp > 0.0_pr) WRITE(*,'( "before trns u(:,",i1,") ",es30.20 )') i, SQRT(tmp)
-!!END DO
-!END TEST
-
-		CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
-			& nwlt, nwlt, j_lev, j_lev, 1, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
-
-!TEST
-!! CALL update_u_from_db(  u , nwlt ,3  , 1, 3 , 1, j_lev, j_lev, MAXVAL(nxyz) )
-!!DO i = 1,3
-!!tmp = SUM(u(:,i)*u(:,i))
-!!IF( tmp > 0.0_pr) WRITE(*,'( "after trns u(:,",i1,") ",es30.20 )') i, SQRT(tmp)
-!!END DO
-!END TEST
-
-!
-! DEBUGGING, Place a single point in wlt space
-! 
-!        CALL place_pt_wlt_space(j_mx)
-
-		!
-		! re-allocate u_old array  (for wrk version)
-		!
-		IF ( TYPE_DB == DB_TYPE_WRK ) THEN
-			IF( nwlt /= nwlt_old ) THEN
-				DEALLOCATE (u_old)
-				ALLOCATE   (u_old(1:nwlt,1:n_var))
-				u_old = 0.0_pr
-			END IF
-			u_old = u
-		END IF
-              
- 
-
-		!--Save the solution at the most recent time step
-		CALL save_solution(nwlt, n_var ,  scl,0)
-
-
-		!************ Analyzing wavelet coefficients ***************
-		!*        Start grid adaptation criteria                   *
-		!*    Coefficients below EPS threshold are set to zero     *
-		!*                                                         *
-		!***********************************************************
-
-
-		j_lev_old = j_lev ! Save j_lev to see if we need to update grid indices
-
-		!
-		! adapt to new grid with values of u still in db from above
-		! inverse trans at end of adapt grid and get values back into u
-		!
-		
+        
+        !
+        !============ Additional variables to base grid adaptation
+        ! 
+        !
+        
+        IF( n_var_additional > 0 ) CALL user_additional_vars(t, 0 ) 
+        
+        CALL user_scalar_vars( 0 ) !update any user defined scalar variables
+        
+        CALL scales(0,u, nwlt, n_var, n_var_adapt(:,0),&
+             n_var_index(:), scl, scl_fltwt)
+        
+        
+        
+        !
+        !************ Forward Wavelet Transform ****************
+        ! we do fwd transform on interpolate and adapt variables
+        !
+        !debugging
+        !u = 0.0_pr
+        !TEST
+        !DO i = 1,3
+        !tmp = SUM(u(:,i)*u(:,i))
+        !IF( tmp > 0.0_pr) WRITE(*,'( "before trns u(:,",i1,") ",es30.20 )') i, SQRT(tmp)
+        !END DO
+        !END TEST
+        
+        CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
+             & nwlt, nwlt, j_lev, j_lev, 1, DO_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)
+        
+        !TEST
+        ! CALL update_u_from_db(  u , nwlt ,3  , 1, 3 , 1, j_lev, j_lev, MAXVAL(nxyz) )
+        !DO i = 1,3
+        !tmp = SUM(u(:,i)*u(:,i))
+        !IF( tmp > 0.0_pr) WRITE(*,'( "after trns u(:,",i1,") ",es30.20 )') i, SQRT(tmp)
+        !END DO
+		!STOP
+        !END TEST
+        
+        !
+        ! DEBUGGING, Place a single point in wlt space
+        ! 
+        !        CALL place_pt_wlt_space(j_mx)
+        
+        !
+        ! re-allocate u_old array  (for wrk version)
+        !
+        IF ( TYPE_DB == DB_TYPE_WRK ) THEN
+           IF( nwlt /= nwlt_old ) THEN
+              DEALLOCATE (u_old)
+              ALLOCATE   (u_old(1:nwlt,1:n_var))
+              u_old = 0.0_pr
+           END IF
+           u_old = u
+        END IF
+        
+        
+        
+        !--Save the solution at the most recent time step
+        CALL save_solution(nwlt, n_var, scl, 0)
+        
+        
+        !************ Analyzing wavelet coefficients ***************
+        !*        Start grid adaptation criteria                   *
+        !*    Coefficients below EPS threshold are set to zero     *
+        !*                                                         *
+        !***********************************************************
+        
+        
+        j_lev_old = j_lev ! Save j_lev to see if we need to update grid indices
+        
+        !
+        ! adapt to new grid with values of u still in db from above
+        ! inverse trans at end of adapt grid and get values back into u
+        !
+        
         IF( iter == 1 ) THEN
-		   CALL adapt_grid( 0  ,eps , j_lev_old, j_lev_a, j_mn_init, j_mx, nxyz_a, ij_adj,&
-			adj_type, scl ,new_grid)
-	    ELSE
-		   CALL adapt_grid( 0  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
-			adj_type, scl ,new_grid)
+           CALL adapt_grid( 0  ,eps , j_lev_old, j_lev_a, j_mn_init, j_mx, nxyz_a, ij_adj,&
+                adj_type, scl ,new_grid)
+        ELSE
+           CALL adapt_grid( 0  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
+                adj_type, scl ,new_grid)
         END IF
-
-        PRINT *,''
+        
+        WRITE (6, '(" ")')
         WRITE (6, '("********************************************************************************")')
-		WRITE (6, &
-			'("* j_lev = ", i3, " nwlt  = ", i10,"(% = ", f10.4, ") nxyz = (",i6,",",i6,",",i6,")")') &
-			j_lev, nwlt, wlt_comp(nwlt), nxyz(1:3)
-		WRITE (6, &
-			'("*    nwlt + nghost  = ", i10,"(% = ", f10.4, ")" )') &
-			 nwlt_p_ghost, wlt_comp(nwlt_p_ghost)
+        WRITE (6, &
+             '("* j_lev = ", i3, " nwlt  = ", i10,"(% = ", f10.4, ") nxyz = (",i6,",",i6,",",i6,")")') &
+             j_lev, nwlt, wlt_comp(nwlt), nxyz(1:3)
+        WRITE (6, &
+             '("*    nwlt + nghost  = ", i10,"(% = ", f10.4, ")" )') &
+             nwlt_p_ghost, wlt_comp(nwlt_p_ghost)
         WRITE (6, '("********************************************************************************")')
-        PRINT *,''
-	     
+        WRITE (6, '(" ")')
+        
+        !-- Update weights for area/volume associated with each wlt collocation point
+        CALL set_weights()
 
-
-!DO i=1,n_var
-!   WRITE(*,'("before Check_Exact_Soln MAXVAL(ABS(u(1:",i6,",",i2,")) = ", f15.7 )' ) nwlt, i, MAXVAL(ABS(u(1:nwlt,i)))
-!END DO
-!PRINT *,'before Check_Exact_Soln MAXVAL(ABS(u)) ',MAXVAL(ABS(u)) 
-IF(n_var_exact > 0) PRINT *,'before Check_Exact_Soln MAXVAL(ABS(u_ex)) ',MAXVAL(ABS(u_ex)) 
-
-		!
-		!Check Exact Solution if it exists
-		!
-		! We only compare the actual variable that are being adapted to (those being interpolated to new grid each time though 
-		! this loop)
-		!
-		IF(n_var_exact > 0) THEN
-			PRINT *,''
-			PRINT *,'===================================================='
-			PRINT *,'== After adapting grid                            =='
-			CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,0) .AND. n_var_interpolate(:,0)) )
+        
+        !DO i=1,n_var
+        !   WRITE(*,'("before Check_Exact_Soln MAXVAL(ABS(u(1:",i6,",",i2,")) = ", f15.7 )' ) nwlt, i, MAXVAL(ABS(u(1:nwlt,i)))
+        !END DO
+        !PRINT *,'before Check_Exact_Soln MAXVAL(ABS(u)) ',MAXVAL(ABS(u)) 
+        IF(n_var_exact > 0) PRINT *,'before Check_Exact_Soln MAXVAL(ABS(u_ex)) ',MAXVAL(ABS(u_ex)) 
+        
+        !
+        !Check Exact Solution if it exists
+        !
+        ! We only compare the actual variable that are being adapted to (those being interpolated to new grid each time though 
+        ! this loop)
+        !
+        IF(n_var_exact > 0) THEN
+           PRINT *,''
+           PRINT *,'===================================================='
+           PRINT *,'== After adapting grid                            =='
+           CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,0) .AND. n_var_interpolate(:,0)) )
         END IF
+        
+		!
+        ! Write to log file during initial adaptation
+		!
+        OPEN  (UNIT=12, FILE = 'results/'//TRIM(file_gen)//'_log',  FORM='formatted', STATUS='UNKNOWN',POSITION='append')
+        ! IF you change what is written to the log file MAKE SURE you change the log file 
+        ! header above. (Search up for LogFileHeader)
+        WRITE (UNIT=12,ADVANCE='NO', &
+	      FMT='(i3,1x,  2(es10.4,1x),i2,1x,i7,1x,3(i8,1x),es10.4 )') &
+		    -iter, 0.0, 0.0 , j_lev, nwlt, nxyz(1), nxyz(2), nxyz(3),eps
+		 
+       !
+       ! save # of active pts on each level
+       !
+       WRITE (UNIT=12,ADVANCE='NO', FMT='( 1x,i15,1x)') Nwlt_lev(1,1)
+       DO i = 2,j_lev
+          WRITE (UNIT=12,ADVANCE='NO', FMT='( 1x,i15,1x)') Nwlt_lev(i,1)- Nwlt_lev(i-1,1)
+       END DO
+       DO i = j_lev+1,j_mx
+          WRITE (UNIT=12,ADVANCE='NO', FMT='( 1x,i15,1x)') 0
+       END DO
+       WRITE (UNIT=12,ADVANCE='YES', FMT='( 1x)')
 
+       CLOSE(12)
 
-	END DO
+     END DO
+     
+     !
+     ! release memory of initial data buffer if it hasn't already been done
+     ! If iter=-1 then it was set this way in read_initial_data() to tell us that the buffer is already deallocated.
+	 !
+     IF( IC_from_file .AND. IC_file_fmt /= 0 .AND. iter /= -1) THEN
+        iter = -1
+        CALL read_initial_data( u, nwlt , dim, &
+             IC_filename, IC_file_fmt, iter ,j_ICdatafile)
+     END IF
 
-	!
-	! release memory of initial data buffer if it hasn't already been done
-	!
-	IF( ICtype == 2 .AND. iter /= -1) THEN
-		iter = -1
-		CALL read_initial_data( u, nwlt , dim, &
-		IC_filename, IC_file_fmt, iter ,j_ICdatafile)
-	END IF
-
-
+     
   END IF ! from IC or restart
-
+  
   PRINT *,'End of Initial Conditions'
   CALL CPU_TIME (t2)
   WRITE (6,'("CPU TIME (USING CPU_TIME) = ", es12.5)') t2 - t1
@@ -530,15 +536,32 @@ IF(n_var_exact > 0) PRINT *,'before Check_Exact_Soln MAXVAL(ABS(u_ex)) ',MAXVAL(
   ! or in the case of restart we will zero out vars that will not be adapted to in main time integration loop
   !
   DO ie = 1,n_var
-    IF( ICrestart) THEN
+    IF( IC_restart) THEN
 		IF( .NOT. (n_var_interpolate(ie,1) .OR. n_var_adapt(ie,1)) ) u(:,ie) = 0.0_pr
 	ELSE
 		IF( .NOT. (n_var_interpolate(ie,0) .OR. n_var_adapt(ie,0)) ) u(:,ie) = 0.0_pr
 	END IF
   END DO
 
-
-            
+  !********* Save stats to _log file after last adapt, before first time integration loop *******************
+  OPEN  (UNIT=12, FILE = 'results/'//TRIM(file_gen)//'_log',  FORM='formatted', STATUS='UNKNOWN',POSITION='append')
+  ! IF you change what is written to the log file MAKE SURE you change the log file 
+  ! header above. (Search up for LogFileHeader)
+  WRITE (UNIT=12,ADVANCE='NO', &
+	     FMT='(3(es10.4,1x),i2,1x,i7,1x,3(i8,1x),es10.4  )') &
+		  t, dt, 0 , j_lev, nwlt, nxyz(1), nxyz(2), nxyz(3), eps
+  !
+  ! save # of active pts on each level
+  !
+  WRITE (UNIT=12,ADVANCE='NO', FMT='( 1x,i15,1x)') Nwlt_lev(1,1)
+  DO i = 2,j_lev
+       WRITE (UNIT=12,ADVANCE='NO', FMT='( 1x,i15,1x)') Nwlt_lev(i,1)- Nwlt_lev(i-1,1)
+  END DO
+  DO i = j_lev+1,j_mx
+       WRITE (UNIT=12,ADVANCE='NO', FMT='( 1x,i15,1x)') 0
+  END DO
+  WRITE (UNIT=12,ADVANCE='YES', FMT='( 1x)')      
+  CLOSE(12)
 
   !*************************************************************
   !  BEGIN TIME INTEGRATION LOOP
@@ -548,9 +571,9 @@ IF(n_var_exact > 0) PRINT *,'before Check_Exact_Soln MAXVAL(ABS(u_ex)) ',MAXVAL(
 
   !PAUSE 
   !*********** Initial Conditions ************
-  IF(ICrestart) THEN
-     iwrite = it_start + 1 !write next file # as one plus the restart file #
-     twrite = t + dtwrite
+  IF(IC_restart) THEN
+     iwrite = IC_restart_station !write next file # as one plus the restart file #
+     twrite = t 
 	 first_loop_after_restart = .TRUE.
   ELSE
      iwrite = 1
@@ -565,6 +588,10 @@ IF(n_var_exact > 0) PRINT *,'before Check_Exact_Soln MAXVAL(ABS(u_ex)) ',MAXVAL(
   CALL CPU_TIME (t1)
 
 
+  !--Set weights for area/volume associated with each wlt collocation point
+  CALL set_weights()
+
+  CALL CPU_TIME (t6) ! for timing written to _log file
 
   DO WHILE (t < tend)
      CALL CPU_TIME (t3)
@@ -592,8 +619,6 @@ IF(n_var_exact > 0) PRINT *,'before Check_Exact_Soln MAXVAL(ABS(u_ex)) ',MAXVAL(
      END IF
      PRINT *,'eps = ', eps
 
-     !--Set weights for area/volume associated with each wlt collocation point
-     CALL set_weights()
  
 
      !
@@ -684,8 +709,15 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
      CALL cal_cfl (u(:,1:n_integrated), cfl) 
 	 PRINT *,'CFL = ', cfl
      IF (cfl>cflmax) THEN !--Limit time step
+	    PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , dt * cflmax/cfl
         dt = dt * cflmax/cfl
-        cfl = 1.0_pr
+!OLEG. I have commented this out because I want to dump every time step, without limiting dt by dt_write..
+! we will come up with an input flag for this as soona s I can. D.G.
+		!IF( dt > dtwrite ) THEN
+		!   dt = dtwrite !limit dt based on dtwrite
+		!   PRINT *,'WARNING: dt being limited by dtwrite, setting dt = dtwrite '
+		!END IF
+        cfl = cflmax
      END IF
 
 
@@ -693,11 +725,11 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
      !============ Additional variables to base grid adaptation put here, e.g. u(1:nwlt,ie+1)
      !
 
-	 IF( n_var_additional > 0 ) CALL user_additional_vars( 1 ) 
+	 IF( n_var_additional > 0 ) CALL user_additional_vars( t, 1 ) 
 
      CALL user_scalar_vars( 1) !update any user defined scalar variables
 
-     CALL scales(u(1:nwlt,1:n_var) , nwlt, n_var, n_var_adapt(:,1),  &
+     CALL scales(1,u(1:nwlt,1:n_var) , nwlt, n_var, n_var_adapt(:,1),  &
           n_var_index(:),scl, scl_fltwt)
 
 
@@ -705,15 +737,7 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
      !WRITE(6,'("It = ",i6," t = ",e12.5," nwlt = ",i8, " (% = ", f10.4 ,")" )') &
      !     it,timescl*t,nwlt , wlt_comp()  !to stdout
 
-     !
-     !--Calculate error
-	 !
-     ! Check Exact Solution if it exists
-     IF(n_var_exact > 0) THEN
-	    PRINT *,''
-	 	PRINT *,'===================================================='
-		CALL Check_Exact_Soln(u,  u_ex,  t, scl,n_var_exact_soln(:,1))
-     END IF
+
 
      !
      IF (t > twrite) THEN      
@@ -751,11 +775,18 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
 			u_old = u
            END IF
 
-     IF (t  > twrite ) THEN  
+     !
+     !check control file <run name>.forcewrite in working directory,
+	 !
+	 PRINT *,'Checking for forcewrite file:',TRIM(file_gen)//'forcewrite' 
+     INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
+     IF( test_forcewrite ) PRINT *,'Forcing write of data'
+
+     IF (t  > twrite .OR. test_forcewrite ) THEN  
 	 
 	     
         !--Save the solution
-        CALL save_solution(nwlt, n_var  ,scl ,iwrite)
+        CALL save_solution(nwlt, n_var, scl, iwrite)
 
         !--Save the solution in wavelet space
         !        IF (INT (t/dtwrite) > 0 .AND. ABS (t - INT (t/dtwrite)*dtwrite) < dt) THEN  
@@ -763,6 +794,33 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
         twrite = twrite + dtwrite
         iwrite = iwrite + 1 !uncommented DanG. 6/16/2003
      END IF
+
+     !********* Save stats to _log file*******************
+	 OPEN  (UNIT=12, FILE = 'results/'//TRIM(file_gen)//'_log',  FORM='formatted', STATUS='UNKNOWN',POSITION='append')
+     ! IF you change what is written to the log file MAKE SURE you change the log file 
+     ! header above. (Search up for LogFileHeader)
+	 ! time is since top of main loop for first iteration,
+	 ! then for iter>1 it is the real loop time from this point.
+	 !
+	 CALL CPU_TIME (t5)  
+     WRITE (UNIT=12,ADVANCE='NO', &
+	     FMT='(3(es10.4,1x),i2,1x,i7,1x,3(i8,1x),es10.4 )') &
+		   t, dt, t5-t3, j_lev, nwlt, nxyz(1), nxyz(2), nxyz(3),eps
+	 CALL CPU_TIME (t6)
+	 !
+	 ! save # of active pts on each level
+	 !
+     WRITE (UNIT=12,ADVANCE='NO', FMT='( 1x,i15,1x)') Nwlt_lev(1,1)
+	 DO i = 2,j_lev
+       WRITE (UNIT=12,ADVANCE='NO', FMT='( 1x,i15,1x)') Nwlt_lev(i,1)- Nwlt_lev(i-1,1)
+     END DO
+     DO i = j_lev+1,j_mx
+       WRITE (UNIT=12,ADVANCE='NO', FMT='( 1x,i15,1x)') 0
+     END DO
+     WRITE (UNIT=12,ADVANCE='YES', FMT='( 1x)')
+     CLOSE (12)
+
+
      !************ Analyzing wavelet coefficients ***************
      !*        Start grid adaptation criteria                   *
      !*    Coefficients below EPS threshold are set to zero     *
@@ -788,9 +846,8 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
 
      CALL CPU_TIME (t4)
 
-     IF (wlog) WRITE (6, '("t= ", es8.2, " dt= ", es8.2, " cpu= ", es8.2, " j_lev= ", i2, " nwlt= ", i10, &
-          & " Xo(1)= ", es9.2, 1x, " Xo(2)= ", es9.2, 1x, " Uo(1)= ", es9.2,1x, " Uo(2)= ", es9.2/)') &
-          t, dt, t4-t3, j_lev, nwlt, Xo(1), Xo(2), Uo(1), Uo(2)
+     IF (wlog) WRITE (6, '("t= ", es8.2, " dt= ", es8.2, " cpu= ", es8.2, " j_lev= ", i2, " nwlt= ", i10/)') &
+			t, dt, t4-t3, j_lev, nwlt
 
      PRINT *,''
      WRITE (6, '("********************************************************************************")')
@@ -804,19 +861,26 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
 			 nwlt_p_ghost, wlt_comp(nwlt_p_ghost)
      WRITE (6, '("* nxyz        = (", i4,",",i4,",",i4,")")') nxyz(1:3)
      WRITE (6, '("* cpu         = ", es8.2 )') t4-t3
-     WRITE (6, '("* Xo(1)= ", es9.2, 1x, " Xo(2)= ", es9.2, 1x, " Uo(1)= ", es9.2,1x, " Uo(2)= ", es9.2)') &
-             Xo(1), Xo(2), Uo(1), Uo(2)
+     WRITE (6, '("* cpu/nwlt    = ", es8.2 )') (t4-t3) / real(nwlt)
+     WRITE (6, '("* cpu/nwlt+nghost = ", es8.2 )') (t4-t3) / real(nwlt_p_ghost)
      WRITE (6, '("********************************************************************************")')
      PRINT *,''
 
 
-     OPEN  (12, FILE = 'results/'//TRIM(file_gen)//'_log',  FORM='formatted', STATUS='UNKNOWN',POSITION='append')
-     ! IF you change what is written to the log file MAKE SURE you change the log file 
-     ! header above. (Search up for LogFileHeader)
-     WRITE (12, '(3(es10.4,1x),i2,1x,i7,1x,6(es11.4,1x),3(i8,1x) )') t, dt, t4-t3, j_lev, nwlt, Xo(1), Xo(2), Xo(3), &
-	    Uo(1), Uo(2), Uo(3), nxyz(1), nxyz(2), nxyz(3)
-     CLOSE (12)
 
+
+     !--Update weights for area/volume associated with each wlt collocation point
+     CALL set_weights()
+
+     !
+     !--Calculate error
+	 !
+     ! Check Exact Solution if it exists
+     IF(n_var_exact > 0) THEN
+	    PRINT *,''
+	 	PRINT *,'===================================================='
+		CALL Check_Exact_Soln(u,  u_ex,  t, scl,n_var_exact_soln(:,1))
+     END IF
 
      !
 	 ! Check is either dt < dtmin or
@@ -853,14 +917,50 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
   WRITE (6,'("CPU TIME (USING CPU_TIME) = ", es12.5)') t2 - t1
 
   IF(n_var_exact > 0) DEALLOCATE (u_ex)
-  DEALLOCATE (u, x, xx, indx)
-  !OLEG: this needs to be moved to be DB neutral
-  IF ( TYPE_DB == DB_TYPE_WRK ) DEALLOCATE (u_old, wrk, indx_old, i_c,  i_d)
+  DEALLOCATE (u, x)
+
+  CALL release_memory_DB
+
 END PROGRAM wavelet_transform
 
 
 !* CVS Log
 !* $Log: wlt_3d_main.f90,v $
+!* Revision 1.11  2006/04/18 22:23:30  dan
+!* fixed writing of _log file
+!*
+!* Revision 1.10  2006/04/12 23:55:57  dan
+!* Added new program compare_results for testing
+!*
+!* Revision 1.9  2006/04/11 23:40:56  dan
+!* Dan G.
+!*
+!* Revision 1.8  2006/03/20 20:20:18  dan
+!* Fixed some write statements with a comma before the first argument, (IBM compiler didn't like this)
+!*
+!* Revision 1.7  2006/02/21 22:25:32  dan
+!* Add writing file that track number of wavelets per level
+!* Change some PRINT to WRITE to facilitate debugging
+!*
+!* Revision 1.6  2006/01/04 20:36:56  dan
+!* Added argument t (time ) to calls to
+!* user_additional_vars(t, 0 )
+!*
+!* Revision 1.5  2005/12/20 16:06:39  dan
+!* *** empty log message ***
+!*
+!* Revision 1.4  2005/11/15 23:35:09  dan
+!* working on optimizinf db_lines This version works so far..
+!*
+!* Revision 1.3  2005/11/05 21:11:32  dan
+!* working on optimizinf db_lines This version works so far..
+!*
+!* Revision 1.2  2005/10/29 22:52:34  dan
+!* *** empty log message ***
+!*
+!* Revision 1.1  2005/10/26 16:54:35  dan
+!* New head for wavelet code with both tree and lines dbs
+!*
 !* Revision 1.38  2005/07/08 02:05:35  dan
 !* -- inputs,
 !*    I now read inputs from read_input() in io.f90 and then from this read call user_read_input() in case file.

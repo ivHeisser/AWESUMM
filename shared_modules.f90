@@ -18,88 +18,7 @@ MODULE sizes
   INTEGER   :: nwlt_old, nwltj_old
   REAL (pr) :: told
 END MODULE sizes
-!************** Variables defining wavelet transfrom and derivative calculations
-! n_prdct - order for predict stage
-! n_updt - order of update stage 
-! n_diff - order of derivative operator
-! j_mx maxe wavelet level
-! j_mn min wavelet level
-! j_init min wavelet level during reading any initial data and intial grid adaptation
-! j_lev - maximum level of resolution 
-! J_full - level below which all grid points are present (not uses defined), for faster derivative calculation              
-! dim - dimensionality of the problem, 2 or 3
-! nbhd - parameter for finding nearest points, used for derivative calculations
-! n_df - the code has n_df+1 families of derivateives (upwind, downwind, central) * (low and high order) 
-!        low order is used for V-cycle in elliptic solver
-! mxyz(3) - # of points on the coarsest level in corresponding directions
-! nxyz(3) - # of points at the finest level at coresponding directions
-! prd(3) - 0 - non-periodic, 1 -periodic - in corresponding directions
-! grid(3) - 0 -uniform grid, 1 - non-uniform grid in correspondign directions
-! n_assym_**** - maximum assymetry allowed in the interpolation stencil for inner points 
-!               ( used to reduce order of near boundary wlts)
-! n_assym_****_bnd - maximum assymetry allowed in the interpolation stencil for boundary points
-!                   ( used to reduce order of boundary wlts)
-! nd_assym_*** - the same for derivative calcualtion
-! upwind, downwind - vectors of dimension n_df+1 that define derivative operators, i.e. upwind and downwind biased 
-! ibnd - defines the order of the boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax), e.g. 132465
-! nbnd - # of points on each boundary
-! ibc - denotes wheter boundary algebraic or evolution type (not in use curently)
-! xyzlimits(2,3)  - x,y,z domain min-max limits
-! xyzzone(2,3)  - x, y, z, min-max limits where grid refinement is allowed, 
-!                 outside of this zone the gird is uniform set to j_mn level.
-! j_mx maxe wavelet level
-! j_mn min wavelet level
-! j_init min wavelet level during reading any initial data and intial grid adaptation
-!*********************************************************
-MODULE wlt_vars
-  USE precision
-  PUBLIC
-  INTEGER ::  n_prdct, n_updt, n_diff
-  INTEGER ::  j_lev, j_full
-  INTEGER ::  dim
-  INTEGER, PARAMETER ::  nbhd = 1, n_df = 5
-  INTEGER, DIMENSION(3) :: mxyz, prd, grid
-  INTEGER, DIMENSION(0:1) ::  n_assym_prdct, n_assym_updt,n_assym_prdct_bnd,n_assym_updt_bnd
-  INTEGER, DIMENSION(0:n_df) ::  nd_assym, nd_assym_bnd, nd2_assym, nd2_assym_bnd
-  INTEGER, DIMENSION(0:n_df) ::  upwind = (/0,0,1,1,0,0/), downwind = (/0,0,0,0,1,1/) !Note if upwind=1, downwind=0 or vise versa
-  LOGICAL :: BNDzone
-  ! OLEG: need to make flexible dimension and not hardwired
-  INTEGER , DIMENSION(6)::  ibnd, nbnd, ibc 
-  REAL (pr)  :: eps ! threshold epsilon   !made global for sgs_model access DG 2/2004
-  REAL (pr), DIMENSION (:), ALLOCATABLE, SAVE :: scaleCoeff
-  REAL (pr), DIMENSION (2,3) :: xyzlimits,xyzzone
-  !--------------------------------------------------------
-  INTEGER ,PARAMETER :: WLT_TRNS_FWD = 1         ! FLAG forward wlt transform
-  INTEGER ,PARAMETER :: WLT_TRNS_INV = -1        ! FLAG inverse wlt transform
-  INTEGER ,PARAMETER :: WLT_TRNS_INV_wGHOST = -2 ! FLAG inverse wlt transform using ghost points
-  !-------------------------------------------------------- 
-  INTEGER ,PARAMETER :: DB_TYPE_LINES = 1,         & ! define DB type lines
-                        DB_TYPE_WRK = 2,           & ! define DB type wrk
-                        DB_TYPE_TREE_C = 3,        & ! define DB type tree based on C
-                        DB_TYPE_TREE_F = 4,        & ! define DB type tree basedon FORTRAN
-                        DB_TYPE_TREE_F_VIRTUAL = 5   ! define DB type virtual tree based on FORTRAN
-  !------------------- need to be moved out to wavelet_3d_wrk, but fft does not work
-  INTEGER, PUBLIC ::  jd
-  INTEGER, DIMENSION(3), PUBLIC :: nxyz
-END MODULE wlt_vars
-MODULE wlt_filt_mask
-  USE precision
-  PUBLIC
-  INTEGER :: mdl_filt_type_grid, mdl_filt_type_test !type of mdl filters (input )
-  REAL (pr), DIMENSION (:), ALLOCATABLE, SAVE :: u_g_mdl_gridfilt_mask, u_g_mdl_testfilt_mask
-  LOGICAL :: ExplicitFilter   !apply grid filter as an explicit filter each time step
-  LOGICAL :: ExplicitFilterNL !apply grid filter as an explicit filter to the non-linear term
-END MODULE wlt_filt_mask
-!****************** variables used for elliptic solver
-MODULE elliptic_vars
-  USE precision
-  PUBLIC
-  REAL (pr), SAVE :: w0, w1, w2, w3, w4, alph  
-  INTEGER, SAVE :: kry_p, len_bicgstab, len_iter
-  INTEGER, SAVE :: kry_p_coarse, len_bicgstab_coarse
-  LOGICAL :: GMRESflag, BiCGSTABflag, IterMeth
-  LOGICAL :: zero_mean ! T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
-END MODULE elliptic_vars
+
 !************* miscelaneous shaed variables, like filenames
 MODULE misc_vars
   PUBLIC
@@ -112,6 +31,14 @@ MODULE misc_vars
   CHARACTER (LEN=4)   ::  it_string !string version of current iteration
   LOGICAL :: datafile_formatted ! set formated vs unformattred writes..
 END MODULE misc_vars
+MODULE util_vars
+  USE precision
+  PUBLIC
+  REAL (pr), DIMENSION (:), ALLOCATABLE :: dA
+  Real (pr) :: sumdA ! sumdA = sum(dA) calculated in weigths routine
+  REAL (pr), DIMENSION (:,:), ALLOCATABLE :: x ! NOTE: this should be replaced with a routine that returns x(1:nwlt,1:dim) if needed locally to a routine
+END MODULE util_vars
+
 !--------------- this module is face out and all variables have been moved to other modules
 !!$MODULE share_vars
 !!$  USE precision
@@ -121,45 +48,33 @@ END MODULE misc_vars
 MODULE field
   USE precision
   PUBLIC
-  REAL (pr), DIMENSION (:,:), ALLOCATABLE, SAVE ::  u, u_ex,f
+  REAL (pr), DIMENSION (:,:), ALLOCATABLE ::  u, u_ex, f
 END MODULE field
+
+!Oleg: this moduleneeds to be broken and uncommon parts ned to be moved to casefile
+!no reason to declare nu, nu1 here
 MODULE pde
   USE precision
   PUBLIC
   !--Time integration variables
-  INTEGER   :: BCtype,ICtype,ifn
+  
   INTEGER   :: iwrite ! file number for saved soln file
   INTEGER   :: time_integration_method ! time integgration method to use (defined below)
   ! Supported time integration methods
   INTEGER   , PARAMETER :: TIME_INT_Meth2          = 0, & ! 
                            TIME_INT_Krylov         = 1, & !
-						   TIME_INT_Crank_Nicholson = 2    !
-  REAL (pr) :: eta, nu, theta, u0, nu1, theta1, nub
-  REAL (pr), PARAMETER :: r0 = 10.0_pr
-  REAL (pr) :: x0, y0,z0, x1, y1, z1
-  REAL (pr) ::  omega,phi,A,S,t00
-
-
+                           TIME_INT_Crank_Nicholson = 2    !
   !--Time integration variables added for nicholas's code time_int_meth2()
-  INTEGER, PARAMETER :: inl = 0, ivis = 1 !--Nonlinear and viscous term forms
+  !Oleg: once integration meth2 is removed with array mapping, these can be removed as well
   INTEGER   :: n0 = 1, n1 , n2               !--Time level counters for NS integration
-  INTEGER   :: p0 = 1, p1 = 2             !--Time level counters for obstacle integration 
-  REAL (pr) :: dt, rho, Uinf, t
+  REAL (pr) :: dt, t
   REAL (pr) :: t_begin ! intital time of simulation
   REAL (pr) :: twrite
   REAL (pr) :: xmax, xmin, ymax, ymin, xlen, ylen
-  REAL (pr), DIMENSION (1:3) :: Umn, Uo, Xo
-  REAL (pr), DIMENSION (:), ALLOCATABLE, SAVE :: dA, beta, penal
-  Real (pr) :: sumdA ! sumdA = sum(dA) calculated in weigths routine
-  REAL (pr), DIMENSION (:,:), ALLOCATABLE, SAVE :: sol_rhs, u_star
-  REAL (pr) :: Cs ! smagorinski model coefficient
   LOGICAL   :: wlog
-  LOGICAL   :: ICrestart
   LOGICAL   :: imask_obstacle ! TRUE - there is an obstacle defined
   INTEGER   :: itime ! Order of time integration used in meth2 routines
-  INTEGER   :: it_start, lch, nb,   it
-  REAL (pr) :: b, b_star,  k0, k_star, mass, m_star
-  REAL (pr) :: dtcfl, dtforce, energy
+  INTEGER   :: it
   REAL (pr) :: tol1, tol2
   REAL (pr) :: tol3 ! used to set tolerance for time step
   REAL (pr) :: tol_gmres ! tol used in gmres iterations
@@ -171,17 +86,12 @@ MODULE pde
   INTEGER :: n_var !-- total number of component variables
   INTEGER :: n_var_time_levels !--number of integrated variables for all time levels
   INTEGER :: n_var_exact !--number of variables with exact solution available
-  INTEGER, DIMENSION (1:3) :: imv ! flag to determine if an object is movable in a given dimension,
-  INTEGER,  PARAMETER :: Base_case_meth2  = 10
-  INTEGER :: sgsmodel ! 0=no model, 1=fixed parameter smagorinski
-  REAL (pr) :: LDMtheta !time constant for Langrangian model
   REAL (pr) :: tolp
-  REAL (pr), DIMENSION (1:3,2) :: Uo_rhs, Xo_rhs
-  REAL (pr) :: Pforce(1:3)  ! pressure forcing term
   REAL (pr) :: dtmax !maximum time step
   REAL (pr) :: dtmin !minimum time step
-  REAL (PR) :: sgsmodel_coef1 ! first model coefficient for model set by sgsmodel (see above)
-  REAL (pr), DIMENSION (:,:), POINTER , SAVE :: u_old 
+  REAL (pr), DIMENSION (:), ALLOCATABLE :: Umn !mean quantities, used in scales or equation
+
+  REAL (pr), DIMENSION (:,:), POINTER :: u_old 
 
   LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_adapt       ! Logical map into Variables in u(,) used in 
                                                             ! wavelet adaptation
@@ -209,7 +119,15 @@ MODULE pde
   CHARACTER (LEN=u_variable_name_len) ::  tmp_name_str
   CHARACTER (LEN=10)  u_variable_names_fmt 
 
+  INTEGER :: sgsmodel ! 0=no model, 1=fixed parameter smagorinski
+
 END MODULE pde
+MODULE penalization
+  USE precision
+  PUBLIC
+  REAL (pr) :: eta !penalization parameter
+  REAL (pr), DIMENSION (:), ALLOCATABLE :: penal !penalization function
+END MODULE penalization
 MODULE share_consts
   USE precision
   PUBLIC
@@ -226,6 +144,68 @@ MODULE share_kry
   REAL (pr), DIMENSION (:), ALLOCATABLE :: u_prev_timestep ! velocity at previous time step
   REAL (pr) :: t_adapt  ! up to this time the delta t is non-adaptive
 END MODULE share_kry
+
+!*********************************************************************************
+!                       unused variables (eventually need to be deleted)
+!*********************************************************************************
+MODULE pde_unused
+  USE precision
+  PUBLIC
+  !--Time integration variables
+  REAL (pr) :: theta, u0, nu1, theta1, nub
+  REAL (pr), PARAMETER :: r0 = 10.0_pr
+  REAL (pr) :: x0, y0,z0, x1, y1, z1
+  REAL (pr) ::  omega,phi,A,S,t00
+
+  !--Time integration variables added for nicholas's code time_int_meth2()
+  INTEGER, PARAMETER :: inl = 0, ivis = 1 !--Nonlinear and viscous term forms
+  INTEGER   :: p0 = 1, p1 = 2             !--Time level counters for obstacle integration 
+  REAL (pr) :: rho, Uinf
+  REAL (pr), DIMENSION (1:3) :: Uo, Xo
+  REAL (pr), DIMENSION (:), ALLOCATABLE :: beta
+  REAL (pr), DIMENSION (:,:), ALLOCATABLE :: sol_rhs, u_star
+  LOGICAL   :: wlog
+  LOGICAL   :: ICrestart
+  LOGICAL   :: imask_obstacle ! TRUE - there is an obstacle defined
+  INTEGER   :: itime ! Order of time integration used in meth2 routines
+  INTEGER   :: lch, nb
+  REAL (pr) :: b, b_star,  k0, k_star, mass, m_star
+  REAL (pr) :: dtcfl, dtforce, energy
+  INTEGER, DIMENSION (1:3) :: imv ! flag to determine if an object is movable in a given dimension,
+  INTEGER,  PARAMETER :: Base_case_meth2  = 10
+  REAL (pr), DIMENSION (1:3,2) :: Uo_rhs, Xo_rhs
+  REAL (pr) :: Pforce(1:3)  ! pressure forcing term
+  REAL (pr) :: dtmax !maximum time step
+  REAL (pr) :: dtmin !minimum time step
+  LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_adapt       ! Logical map into Variables in u(,) used in 
+                                                            ! wavelet adaptation
+                                                            ! thresholding to determine new adaptive grid
+
+  LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_interpolate ! Logical map into Variables in u(,)
+                                                            ! that must be interpolated to
+                                                            ! the new grid each time step.
+
+  LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_exact_soln  ! Logical map into Variables in u(,)
+                                                            ! that should be checked against an exact solution
+
+  LOGICAL, DIMENSION(:), ALLOCATABLE ::  n_var_save         ! Logical map into Variables in u(,)
+                                                            ! that are saved to restart/result file
+
+  LOGICAL, DIMENSION(:), ALLOCATABLE ::  n_var_req_restart  ! Logical map into Variables in u(,)
+                                                            ! that are required for a restart from a result file
+														  
+  ! These are indices that map the locations of variables at each time step 
+  INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_index
+
+  INTEGER ,PARAMETER :: u_variable_name_len = 32
+  INTEGER   ::  Scale_Meth !1- Linf, 2-L2
+  CHARACTER (LEN=u_variable_name_len) , DIMENSION(:), ALLOCATABLE :: u_variable_names
+  CHARACTER (LEN=u_variable_name_len) ::  tmp_name_str
+  CHARACTER (LEN=10)  u_variable_names_fmt 
+
+END MODULE pde_unused
+
+
 !**************************************************************
 ! End shared modules
 !**************************************************************
