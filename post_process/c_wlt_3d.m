@@ -128,7 +128,7 @@ if ifig ~= 3     % ~= not equal to
         tmp = fread(fid,hdr_len+4,'char');
         clear tmp;
         dummyInteger = fread(fid,1,'int32');
-        arr = fread(fid,28,'int32');
+        arr = fread(fid,29,'int32');
         dim = arr(1);        
         n_prdct = arr(2);
         n_updt  = arr(3);
@@ -150,24 +150,23 @@ if ifig ~= 3     % ~= not equal to
         ix_grid  = arr(19);
         iy_grid  = arr(20);
         iz_grid  = arr(21);
-        j_lev   = arr(22);
-        nwlt    = arr(23);
-        station_num      = arr(24);
-	    iwrite  = arr(25); 
-        n_var   = arr(26);
-        n_integrated  = arr(27);
-        n_time_levels = arr(28);
+        j_mx    = arr(22);
+        j_lev   = arr(23);
+        nwlt    = arr(24);
+        station_num      = arr(25);
+	    iwrite  = arr(26); 
+        n_var   = arr(27);
+        n_integrated  = arr(28);
+        n_time_levels = arr(29);
 
         dummyInteger = fread(fid,2,'int32');
         arr = fread(fid,2,'double');
         t = arr(1);
         dt = arr(2);
-       dummyInteger = fread(fid,1,'int32');
-       
     else  %-------------------- reading formated file
         ffl= ['results' slsh 'c' file sprintf('%04.0f',station_num) '.res']
         fid = fopen(ffl);
-        arr = fscanf(fid,'%f %f',[23,1]);
+        arr = fscanf(fid,'%f %f',[24,1]);
         dim = arr(1);
         n_prdct = arr(2);
         n_updt  = arr(3);
@@ -189,8 +188,9 @@ if ifig ~= 3     % ~= not equal to
         ix_grid  = arr(19);
         iy_grid  = arr(20);
         iz_grid  = arr(21);
-        j_lev   = arr(22);
-        nwlt    = arr(23);
+        j_mx     = arr(22);
+        j_lev    = arr(23);
+        nwlt     = arr(24);
     end
     %
     %check some things
@@ -220,13 +220,6 @@ if ifig ~= 3     % ~= not equal to
     %
     
     if form == 0  %------------------- reading unformated file
-        dummyInteger = fread(fid,1,'int32'); % read fortran record end/beginning 
-        lv_intrnl = fread(fid,j_lev+1,'int32');
-%        iarr = fread(fid,4*dim*(j_lev+1),'int32');% Original line
-        iarr = fread(fid,4*dim*(j_lev),'int32');
-        for j = 1:j_lev
-            lv_bnd(1:2,1:2*dim,j)=reshape(iarr(4*dim*(j-1)+1:4*dim*(j)),2,2*dim);
-        end
         dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
         xx=fread(fid,nx+1,'double');
         dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
@@ -234,18 +227,44 @@ if ifig ~= 3     % ~= not equal to
         if(dim == 3 )
             dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
             zz=fread(fid,nz+1,'double');
+        end 
+        nwlt_lev(1:j_lev+1) = 0;
+        nread = 0;
+        for j = 1:j_lev
+            for wlt_type = min([j-1,1]):2^dim-1
+            for face_type = 0:3^dim-1
+            for j_df = j:j_lev
+                dummyInteger = fread(fid,2,'int32'); % read fortran record end/beginning
+                len = fread(fid,1,'int32');
+                dummyInteger = fread(fid,2,'int32'); % read fortran record end/beginning
+                arri = fread(fid,len,'int32');
+                dummyInteger = fread(fid,2,'int32'); % read fortran record end/beginning
+                arrixyz = fread(fid,len,'int32');
+                if len > 0   
+                    indx_i(nread+1:nread+len) = arri;
+                    indx_ixyz(nread+1:nread+len) = arrixyz;
+                    nread = nread + len;
+                end
+             end
+             end 
+             end
+             nwlt_lev(j+1) = nread;
         end
-        
-        dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
-        indx_x = fread(fid,nwlt,'int32');
-        dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
-        indx_y = fread(fid,nwlt,'int32');
-        if(dim == 3 )
-            dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
-            indx_z = fread(fid,nwlt,'int32');
+        nxyz = [nx, ny, nz];
+        i_p(1:dim+1) = 1;
+        for idim = 1:dim
+            i_p(idim+1) = i_p(idim)*(1+nxyz(idim));
+        end
+        for i = 1:nwlt
+            ixyz = fix(mod(indx_ixyz(i)-1,i_p(2:dim+1))./i_p(1:dim));
+            indx_x(i) = ixyz(1);
+            indx_y(i) = ixyz(2);
+            if dim ==3
+                indx_z(i) = ixyz(3);
+            end
         end
         dummyReal=fread(fid,2,'int32');
-        scl = fread(fid,n_var,'double');
+        scl = fread(fid,n_var,'double')
         dummyReal=fread(fid,1,'int32');
         
         % read in the ie''th saved variable (skiping past anything before it)
@@ -266,7 +285,7 @@ if ifig ~= 3     % ~= not equal to
         
         
     else  %-------------------- reading formated file
-        
+        %---------------------- not set up yet, need to be modified analogously to unformatted one
         lv_intrnl = fscanf(fid,'%i %i %i %i',[j_lev+1,1]);
         iarr = fscanf(fid,'%i %i %i %i',[4*dim*(j_lev),1]);
         for j = 1:j_lev
@@ -346,31 +365,17 @@ fprintf('min(indx_x) %d\n',min(indx_x))
     % Make arrays of the points that are >= eps 
     istm=0;
     for j=j_min:j_max
-        [ii] = find( abs(c( lv_intrnl(j)+1:lv_intrnl(j+1) )) >= eps ); %find internal points >= eps
+        [ii] = find( abs(c( indx_i(nwlt_lev(j)+1:nwlt_lev(j+1)) )) >= eps ); %find internal points >= eps
         if ~isempty( ii )
             len = length(ii);
-            xstm(istm+1:istm+len)=xx(indx_x(ii+lv_intrnl(j))+1); %save the physical x location of the point
-            ystm(istm+1:istm+len)=yy(indx_y(ii+lv_intrnl(j))+1); %save the physical y location of the point
+            xstm(istm+1:istm+len)=xx(indx_x(ii+nwlt_lev(j))+1); %save the physical x location of the point
+            ystm(istm+1:istm+len)=yy(indx_y(ii+nwlt_lev(j))+1); %save the physical y location of the point
             if( dim == 3) 
-                stm_indx(istm+1:istm+len,1:3) = [indx_x(ii+lv_intrnl(j))+1, indx_y(ii+lv_intrnl(j))+1,indx_z(ii+lv_intrnl(j))+1 ];
-                zstm(istm+1:istm+len)=zz(indx_z(ii+lv_intrnl(j))+1); %save the physical z location of the point
+                stm_indx(istm+1:istm+len,1:3) = [indx_x(ii+nwlt_lev(j))'+1, indx_y(ii+nwlt_lev(j))'+1, indx_z(ii+nwlt_lev(j))'+1 ];
+                zstm(istm+1:istm+len)=zz(indx_z(ii+nwlt_lev(j))+1); %save the physical z location of the point
             end
-            cstm(istm+1:istm+len)=c(ii+lv_intrnl(j)); %save the wlt coiffient at the point
+            cstm(istm+1:istm+len)=c(indx_i(ii+nwlt_lev(j))); %save the wlt coiffient at the point
             istm=istm+len;
-        end
-        for ibnd =1:2*dim
-            [ii] = find( abs(c(  lv_bnd(1,ibnd,j):lv_bnd(2,ibnd,j))) >= eps ); %Now find the boundary points >= eps
-            len = length(ii);
-            if( ~isempty(ii) ) 
-                xstm(istm+1:istm+len)=xx(indx_x(ii+lv_bnd(1,ibnd,j)-1)+1);%save the physical x location of the point
-                ystm(istm+1:istm+len)=yy(indx_y(ii+lv_bnd(1,ibnd,j)-1)+1);%save the physical y location of the point
-                if( dim == 3) 
-                    stm_indx(istm+1:istm+len,1:3) = [indx_x(ii+lv_intrnl(j))+1, indx_y(ii+lv_intrnl(j))+1,indx_z(ii+lv_intrnl(j))+1 ];
-                    zstm(istm+1:istm+len)=zz(indx_z(ii+lv_bnd(1,ibnd,j)-1)+1);%save the physical z location of the point
-                end
-                cstm(istm+1:istm+len)=c(ii+lv_bnd(1,ibnd,j)-1);%save the wlt coiffient at the point
-                istm=istm+len;
-            end
         end
     end
     
@@ -437,7 +442,6 @@ end
 %
 if( ifig == 2 )
     %clf  
-
     if(strcmp(plot_type , 'isosurface'))
       if( dim == 3 )
         plot3(xstm,ystm,zstm,'o','MarkerEdgeColor',mrkcl,'MarkerFaceColor',mrkcl,'Markersize',mrksz)
@@ -449,7 +453,7 @@ if( ifig == 2 )
         %ylabel('y');
         %zlabel('z');
       else
-        plot(xstm,ystm,'.');
+        plot(xstm,ystm,'o','MarkerEdgeColor',mrkcl,'MarkerFaceColor',mrkcl,'Markersize',mrksz);
         set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
         %xlabel('x');
         %ylabel('y');
@@ -466,7 +470,7 @@ if( ifig == 2 )
         %zlabel('z');
          grid on
       else
-        plot(xstm,ystm,'.');
+        plot(xstm,ystm,'o','MarkerEdgeColor',mrkcl,'MarkerFaceColor',mrkcl,'Markersize',mrksz);
         set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
         %xlabel('x');
         %ylabel('y');
@@ -503,6 +507,11 @@ if( ifig == 2 )
                 pause;
               end
            end
+       else
+           plot(xstm,ystm,'o','MarkerEdgeColor',mrkcl,'MarkerFaceColor',mrkcl,'Markersize',mrksz);
+           set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
+           %xlabel('x');
+           %ylabel('y');
        end
      end
 

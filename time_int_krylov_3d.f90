@@ -1,38 +1,39 @@
 MODULE kry_mod
   USE user_case
+  USE elliptic_mod
   IMPLICIT NONE
 CONTAINS
 
 !--************************************************************************ 
 !--Begin Krylov time step subroutines
 !--************************************************************************
-SUBROUTINE kry_time_step (u, nttl, ddt, t_local)
+SUBROUTINE kry_time_step (u, p,  nwlt_in, ddt, t_local)
   USE share_kry
   USE precision
   USE pde
   USE share_consts
   IMPLICIT NONE
   
-  INTEGER, INTENT (IN) :: nttl
+  INTEGER, INTENT (IN) :: nwlt_in
   REAL (pr) :: ddt, t_local
-  REAL (pr), DIMENSION (nttl) :: u  !1D flat version of integrated variables without BC
+  REAL (pr), DIMENSION (nwlt_in*n_integrated), INTENT(INOUT) :: u  !1D flat version of integrated variables without BC
+  REAL (pr), DIMENSION (nwlt_in), INTENT (INOUT) :: p   
 
-  INTEGER                                      :: j, j_p, m
+  INTEGER                                      :: j, j_p, m, nttl
   REAL (pr)                                    :: err, mod_cj, mod_rhs_U, mod_Ub
-  REAL (pr), DIMENSION (nttl)                  :: rhs_U, u_aux1, u_aux2, zsum, zsum_err
+  REAL (pr), DIMENSION (nwlt_in*n_integrated)                  :: rhs_U, u_aux1, u_aux2, zsum, zsum_err
   REAL (pr), DIMENSION (n_grid)                :: tau_p
-  REAL (pr), DIMENSION (nttl, n_grid)          :: R_taup, u_err, u_tau
-  REAL (pr), DIMENSION (nttl, kry_l)           :: v
-  REAL (pr), DIMENSION (nttl, j_it)            :: c_j
+  REAL (pr), DIMENSION (nwlt_in*n_integrated, n_grid)          :: R_taup, u_err, u_tau
+  REAL (pr), DIMENSION (nwlt_in*n_integrated, kry_l)           :: v
+  REAL (pr), DIMENSION (nwlt_in*n_integrated, j_it)            :: c_j
   REAL (pr), DIMENSION (kry_l, kry_l)          :: hess 
-  REAL (pr), DIMENSION (nttl, kry_m, j_it)     :: v_m
+  REAL (pr), DIMENSION (nwlt_in*n_integrated, kry_m, j_it)     :: v_m
   REAL (pr), DIMENSION (kry_m, kry_m, j_it)    :: h_m 
-  REAL (pr)                                    :: p(1) ! empty pressrue array for compatibility calling user_rhs()
-
+  INTEGER, PARAMETER :: meth = 1
   LOGICAL                                      :: ireturn
   LOGICAL, PARAMETER                           :: l2=.TRUE.
 
-
+  nttl = nwlt_in*n_integrated
 
   IF (ALLOCATED(u_prev_timestep)) DEALLOCATE(u_prev_timestep) ; ALLOCATE (u_prev_timestep(1:nttl)) ; u_prev_timestep = u
 
@@ -42,7 +43,8 @@ SUBROUTINE kry_time_step (u, nttl, ddt, t_local)
   mod_Ub = SQRT (DOT_PRODUCT (u_prev_timestep, u_prev_timestep))
 
   !--Generate orthonormal basis for Krylov subspace v and approximate operator h
-  rhs_U = user_rhs (u_prev_timestep,p) !rhs of the equation
+  rhs_U = Kry_rhs (u_prev_timestep,p)
+ !rhs of the equation
   mod_rhs_U = SQRT (DOT_PRODUCT (rhs_U, rhs_U)) 
 
  !routine arnoldi calls Drhs()
@@ -95,26 +97,33 @@ SUBROUTINE kry_time_step (u, nttl, ddt, t_local)
 
      !--Estimate l2 or linf error
      IF (l2) THEN
-        err = tau_p(n_grid) * SQRT(SUM((zsum_err - user_rhs(u_prev_timestep+u_tau(:,n_grid),p))**2)/REAL(n,pr)) !--L2 error
+        err = tau_p(n_grid) * SQRT(SUM((zsum_err - RESHAPE( Kry_rhs(u_prev_timestep+u_tau(:,n_grid),p), (/nttl/) ) )**2)/REAL(n,pr)) !--L2 error
      ELSE
-        err = tau_p(n_grid) * MAXVAL(ABS(zsum_err - user_rhs(u_prev_timestep+u_tau(:,n_grid),p))) !--Linf error
+        err = tau_p(n_grid) * MAXVAL(ABS(zsum_err - RESHAPE( Kry_rhs(u_prev_timestep+u_tau(:,n_grid),p), (/nttl/) ) )) !--Linf error
      END IF
 
-     IF (err<tol) THEN
+     IF (err<tol .OR. t_local-t_begin < t_adapt) THEN
         u = u_prev_timestep + u_tau(:,n_grid)
         t_local = t_local + tau_p(n_grid)
-        IF (err<tol/4.0_pr) THEN !--Assume third-order error (verified)
+        IF (err<tol/4.0_pr .AND. t_local-t_begin >= t_adapt) THEN !--Assume third-order error (verified)
            ddt = tau_p(n_grid) * 1.5_pr 
         ELSE
            ddt = tau_p(n_grid)
         END IF
         ireturn = .FALSE.
-     ELSE
+     ELSE IF(err>=tol .AND. t_local-t_begin >= t_adapt) THEN
         ddt = ddt * 0.75_pr !--Decrease error by 1/2 assuming third-order error
         ireturn = .TRUE.
         m = m+1
      END IF
+	 PRINT *, '***********************************************'
+	 PRINT *, '*            t_local =',t_local
+	 PRINT *, '***********************************************'
   END DO
+
+  !setting right boundary conditions
+  CALL project_BC (u, meth, .FALSE.)
+
 END SUBROUTINE kry_time_step
 
 FUNCTION exp_mat (hess, ddt, flag)
@@ -183,7 +192,7 @@ SUBROUTINE arnoldi (kry, u, mod_u, v, hess)
   v    = 0.0_pr
   v(:,1) = u / mod_u 
   DO j = 1, kry
-     Av_j = user_Drhs(v(:,j), u_prev_timestep, 1)
+     Av_j = RESHAPE( Kry_Drhs(v(:,j), u_prev_timestep, 1), (/n/) ) 
      w = Av_j
      DO i = 1, j
         hess (i,j) = DOT_PRODUCT (v(:,i), Av_j) 
@@ -301,10 +310,10 @@ FUNCTION rmd_t (u)
   IMPLICIT NONE
   REAL (pr), DIMENSION (n), INTENT (IN) :: u
   REAL (pr), DIMENSION (n)              :: rmd_t
-  REAL (pr)                             :: p(1) ! empty pressrue array for compatibility calling user_rhs()
+  REAL (pr)                             :: p(1) ! empty pressrue array for compatibility calling Kry_rhs()
 
   
-  rmd_t = user_rhs(u + u_prev_timestep,p) - (user_rhs(u_prev_timestep,p) + user_Drhs(u, u_prev_timestep, 1))
+  rmd_t =  Kry_rhs(u + u_prev_timestep,p) - (Kry_rhs(u_prev_timestep,p) + Kry_Drhs(u, u_prev_timestep, 1))
 END FUNCTION rmd_t
 
 FUNCTION diag_mat (m, val)
@@ -323,8 +332,8 @@ FUNCTION diag_mat (m, val)
 END FUNCTION diag_mat
 
 FUNCTION u_vec (m, val)
-  USE share_kry
   USE precision
+  USE share_kry
   IMPLICIT NONE
   INTEGER :: i
   INTEGER, INTENT (IN) :: m
@@ -334,6 +343,155 @@ FUNCTION u_vec (m, val)
   u_vec (1) = val
   u_vec (2:m) = 0.0_pr
 END FUNCTION u_vec
+
+FUNCTION Kry_rhs (Uvec,scalar)
+  USE precision
+  USE share_kry
+  USE pde
+  IMPLICIT NONE
+  REAL (pr), DIMENSION (n), INTENT(IN) :: Uvec 
+  REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
+  REAL (pr), DIMENSION (n) :: Kry_rhs
+  REAL (pr), DIMENSION (n) :: Uvec_aux
+  INTEGER, PARAMETER :: meth=1
+  
+  !create Uvec_aux that satisfy boundary conditions
+  Uvec_aux = Uvec
+  IF(MINVAL(ABS(prd(1:dim))) == 0) THEN
+     CALL project_BC (Uvec_aux, meth, .FALSE.)
+  END IF
+  Kry_rhs = user_rhs (Uvec_aux,scalar)
+
+  !setting Kry_rhs=0 at locations of user_algebraic_BC
+  Uvec_aux = 0.0_pr
+  CALL user_algebraic_BC_diag (Uvec_aux, nwlt, ne, j_lev, meth)
+  WHERE ( Uvec_aux /= 0.0_pr ) Kry_rhs = 0.0_pr
+
+END FUNCTION Kry_rhs
+
+FUNCTION Kry_Drhs (Uvec, Uvec_prev, meth)
+  USE precision
+  USE share_kry
+  USE pde
+  IMPLICIT NONE
+  REAL (pr), DIMENSION (n), INTENT(IN) :: Uvec, Uvec_prev 
+  REAL (pr), DIMENSION (n) :: Uvec_aux, Uvec_prev_aux 
+  INTEGER, INTENT(IN) :: meth
+  REAL (pr), DIMENSION (n) :: Kry_Drhs
+  
+  !create Uvec_aux & Uvec_prev_aux that satisfy boundary conditions
+  Uvec_prev_aux = Uvec_prev
+  Uvec_aux = Uvec
+  IF(MINVAL(ABS(prd(1:dim))) == 0) THEN
+     CALL project_BC (Uvec_Prev_aux, meth, .FALSE.) 
+     CALL project_BC (Uvec_aux, meth, .TRUE.)  !perturbation, thus homogeneous
+  END IF
+  Kry_Drhs = user_Drhs (Uvec_aux, Uvec_prev_aux, meth)
+
+  !setting Kry_Drhs=0 at locations of user_algebraic_BC
+  Uvec_aux = 0.0_pr
+  CALL user_algebraic_BC_diag (Uvec_aux, nwlt, ne, j_lev, meth)
+  WHERE ( Uvec_aux /= 0.0_pr ) Kry_Drhs = 0.0_pr
+
+  
+END FUNCTION Kry_drhs
+
+SUBROUTINE project_BC (Uvec, meth, homogeneous)
+  USE precision
+  USE share_kry
+  USE sizes
+  USE pde
+  IMPLICIT NONE
+  REAL (pr), DIMENSION (ng,ne), INTENT(INOUT) :: Uvec
+  INTEGER, INTENT(IN) :: meth
+  LOGICAL, INTENT(IN) :: homogeneous
+  REAL (pr), DIMENSION (n) :: rhs, rhs_aux
+  REAL (pr), DIMENSION (nwlt_bnd*ne):: Uvec_bnd, Lkry_bnd_rhs 
+  INTEGER :: ie, shift, shift_bnd
+  INTEGER, PARAMETER :: project_BC_iter_meth = 0
+  INTEGER, DIMENSION (n_integrated) :: clip
+
+  clip = 0
+  rhs = 0.0_pr  
+  IF(.NOT.homogeneous) CALL user_algebraic_BC_rhs (rhs, ne, ng, j_lev)
+  rhs_aux = 0.0_pr
+  CALL user_algebraic_BC (rhs_aux, Uvec, ng, ne, j_lev, meth)
+  DO ie = 1, ne
+     shift_bnd = nwlt_bnd*(ie-1)
+     shift = nwlt*(ie-1)
+     Lkry_bnd_rhs(shift_bnd+1:shift_bnd+nwlt_bnd) = rhs(shift+nwlt_intrnl+1:shift+nwlt) - rhs_aux(shift+nwlt_intrnl+1:shift+nwlt)
+  END DO
+  Uvec_bnd = 0.0_pr
+  IF(project_BC_iter_meth == 0) THEN !assumes that diagonal term is correct and there is no coupling
+     Uvec_bnd = Lkry_bnd_rhs/Lkry_bnd_diag(j_lev, nwlt_bnd, ne, meth)
+  ELSE
+     CALL BiCGSTAB (j_lev, nwlt_bnd, ne, 1000, meth, clip, tol1, Uvec_bnd, Lkry_bnd_rhs, Lkry_bnd, Lkry_bnd_diag, SCL=scl_global(1:ne)) 
+  END IF
+  DO ie = 1, ne
+     shift_bnd = nwlt_bnd*(ie-1)
+     shift = nwlt*(ie-1)
+     Uvec(nwlt_intrnl+1:nwlt,ie)  = Uvec(nwlt_intrnl+1:nwlt,ie) + Uvec_bnd(shift_bnd+1:shift_bnd+nwlt_bnd) !add incriment
+  END DO
+  
+END SUBROUTINE project_BC
+
+FUNCTION Lkry_bnd (jlev, Uvec, nlocal_bnd, ne_local, meth)
+  USE precision
+  USE sizes
+  USE pde
+  USE share_kry
+  IMPLICIT NONE
+  INTEGER, INTENT (IN) :: jlev, nlocal_bnd, ne_local, meth
+  REAL (pr), DIMENSION (nlocal_bnd*ne_local), INTENT(INOUT) :: Uvec
+  REAL (pr), DIMENSION (nlocal_bnd*ne_local) :: Lkry_bnd
+  REAL (pr), DIMENSION (nwlt*ne_local) :: Uvec_aux, Lkry_aux
+  INTEGER :: nlocal_intrnl, ie, shift, shift_bnd
+
+  ! jlev is assumed to be j_lev
+  Uvec_aux = 0.0_pr
+  DO ie = 1, ne_local
+     shift_bnd = nlocal_bnd*(ie-1)
+     shift = nwlt*(ie-1)
+     Uvec_aux(shift+nwlt_intrnl+1:shift+nwlt) = Uvec(shift_bnd+1:shift_bnd+nlocal_bnd)
+     Lkry_aux(shift+nwlt_intrnl+1:shift+nwlt) = Uvec_aux(shift+nwlt_intrnl+1:shift+nwlt) 
+  END DO
+  !--Set operator on boundaries
+  CALL user_algebraic_BC (Lkry_aux, Uvec_aux, nwlt, ne_local, j_lev, meth)
+  DO ie = 1, ne_local
+     shift_bnd = nlocal_bnd*(ie-1)
+     shift = nwlt*(ie-1)
+     Lkry_bnd(shift_bnd+1:shift_bnd+nlocal_bnd) = Lkry_aux(shift+nwlt_intrnl+1:shift+nwlt)
+  END DO
+  
+END FUNCTION Lkry_bnd
+
+FUNCTION Lkry_bnd_diag (jlev, nlocal_bnd, ne_local, meth)
+  USE precision
+  USE sizes
+  USE pde
+  USE share_kry
+  IMPLICIT NONE
+  INTEGER, INTENT (IN) :: jlev, nlocal_bnd, ne_local, meth
+  REAL (pr), DIMENSION (nlocal_bnd*ne_local) :: Lkry_bnd_diag
+  REAL (pr), DIMENSION (nwlt*ne_local) :: Lkry_diag_aux
+  INTEGER :: nlocal_intrnl, ie, shift, shift_bnd
+  
+  ! jlev is assumed to be j_lev
+  DO ie = 1, ne_local
+     shift = nwlt*(ie-1)
+     Lkry_diag_aux(shift+nwlt_intrnl+1:shift+nwlt) = 1.0_pr
+  END DO
+  !--Set operator on boundaries
+  CALL user_algebraic_BC_diag (Lkry_diag_aux, nwlt, ne_local, j_lev, meth)
+  DO ie = 1, ne_local
+     shift_bnd = nlocal_bnd*(ie-1)
+     shift = nwlt*(ie-1)
+     Lkry_bnd_diag(shift_bnd+1:shift_bnd+nlocal_bnd) = Lkry_diag_aux(shift+nwlt_intrnl+1:shift+nwlt)
+  END DO
+  
+END FUNCTION Lkry_bnd_diag
+
+
 !--********************************
 !--End Krylov time step subroutines
 !--********************************

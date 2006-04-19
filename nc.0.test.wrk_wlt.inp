@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'nc.0.test.'
+file_gen = 'nc.0.test.danjmx4.'
 dimension = 3		#  dim (2,3), # of dimensions
 ICrestart = F          	#  ICrestart
 it_start = 1            #  it_start, restart file number to use (NOT iteration!)
@@ -28,13 +28,13 @@ eps_init = 0.50  	#  (1.5 they match first adapt) EPS used to adapt initial grid
 eps_run =  0.50  	#  EPS used in run  
 eps_adapt_steps =  2            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
-Scale_Meth = 3             	# Scale_Meth !1- Linf, 2-L2
+Scale_Meth = 2             	# Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
 scaleCoeff = 1 1 1 1 1 1 1 1
 j_mn_init = 3             	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_ICdatafile = 5             	#  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 2             	#  J_MN
-J_MX = 5             	#  J_MX
+J_MX = 4             	#  J_MX
 J_FILT = 20            	#  J_FILT
 
 M_vector = 8,8,8	#  Mx, My, Mz 

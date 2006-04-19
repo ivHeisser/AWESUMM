@@ -14,9 +14,9 @@ MODULE tree_structure
   INTEGER, DIMENSION(:), ALLOCATABLE :: i_l, i_h, i_p
   INTEGER, DIMENSION(:), ALLOCATABLE, PUBLIC :: ivec
   INTEGER, DIMENSION(:,:), ALLOCATABLE :: wlt_type_DB
-  INTEGER, ALLOCATABLE, SAVE :: lh_diff(:,:,:,:,:,:), lh_wlt(:,:,:,:,:,:)
-  REAL (pr), DIMENSION (:,:), ALLOCATABLE, SAVE :: xx_DB, h_DB
-  REAL(pr), ALLOCATABLE, SAVE :: wgh_DB(:,:,:,:,:), wgh_df_DB(:,:,:,:,:,:)
+  INTEGER, ALLOCATABLE :: lh_diff(:,:,:,:,:,:), lh_wlt(:,:,:,:,:,:,:)
+  REAL (pr), DIMENSION (:,:), ALLOCATABLE :: xx_DB, h_DB
+  REAL(pr), ALLOCATABLE :: wgh_DB(:,:,:,:,:,:), wgh_df_DB(:,:,:,:,:,:)
   
   INTEGER, DIMENSION(0:14) :: idp
   INTEGER, PARAMETER, PUBLIC ::   pos_sig  = 0,  & !   /* 0 0001 */
@@ -125,7 +125,7 @@ CONTAINS
   IMPLICIT NONE
   INTEGER  :: i, i1, j, jj, ipm 
   INTEGER  :: meth, order
-  INTEGER :: idim, trnsf_type, step, step2, step_j, step_jj
+  INTEGER :: idim, wlt_fmly, trnsf_type, step, step2, step_j, step_jj
   INTEGER, DIMENSION(2*dim_DB)::  ibch
   INTEGER, DIMENSION(0:n_df) :: nDD ,ii_l, ii_h, ZERO, ONE
   REAL (pr) :: dxyz(1:dim_DB)
@@ -149,7 +149,7 @@ CONTAINS
   END INTERFACE
 
   !----------------- setup grid --------------------
-  !  lh_wlt(low/high,predict/update,type(internal/external),j,i,idim_DB)
+  !  lh_wlt(low/high,predict/update,wlt_type(internal/external),j,i,idim_DB)
   IF(.NOT.ALLOCATED(xx_DB)) ALLOCATE(xx_DB(0:MAXVAL(nxyz_DB(1:dim_DB)),1:dim_DB))
   IF(.NOT.ALLOCATED(h_DB))  ALLOCATE(h_DB(1:j_mx_DB,dim_DB))
     ! calculate dx and xx for each dim
@@ -179,9 +179,11 @@ CONTAINS
   !----------------- setup left and right limits for update and predict stage
 
   IF(.NOT.ALLOCATED(lh_wlt) ) THEN
-     ALLOCATE(lh_wlt(0:1,0:1,0:1,1:j_mx_DB,0:MAXVAL(nxyz_DB(1:dim_DB)-prd_DB(1:dim_DB)),1:dim_DB))
+     ALLOCATE(lh_wlt(0:1,0:1,0:n_wlt_fmly,0:n_trnsf_type,1:j_mx_DB,0:MAXVAL(nxyz_DB(1:dim_DB)-prd_DB(1:dim_DB)),1:dim_DB))
      lh_wlt = 0
-     DO trnsf_type = 0,1 
+
+     DO wlt_fmly = 0, n_wlt_fmly
+     DO trnsf_type = 0,n_trnsf_type 
         ibch(1:2*dim_DB) = 0
         IF(trnsf_type == 1) ibch(1:2*dim_DB) = ibc(1:2*dim_DB)
         DO idim = 1,dim_DB ! transform along idim direction
@@ -190,30 +192,31 @@ CONTAINS
               step2 = 2*step
               ! PREDICT STAGE
               DO i = step,nxyz_DB(idim)-prd_DB(idim),step2
-                 i_l(idim) = MAX(i-(2*n_prdct-1)*step,ibch(2*idim-1)*step2)
-                 i_h(idim) = MIN(i_l(idim)+(2*n_prdct-1)*step2,nxyz_DB(idim)-ibch(2*idim)*step2) 
-                 i_l(idim) = MAX(i_h(idim)-(2*n_prdct-1)*step2,ibch(2*idim-1)*step2)
-                 i_l(idim) = (1-prd_DB(idim))*i_l(idim) + prd_DB(idim)*( i - (2*n_prdct - 1)*step )
-                 i_h(idim) = (1-prd_DB(idim))*i_h(idim) + prd_DB(idim)*( i + (2*n_prdct - 1)*step )
+                 i_l(idim) = MAX(i-(2*n_prdct(wlt_fmly)-1)*step,ibch(2*idim-1)*step2)
+                 i_h(idim) = MIN(i_l(idim)+(2*n_prdct(wlt_fmly)-1)*step2,nxyz_DB(idim)-ibch(2*idim)*step2) 
+                 i_l(idim) = MAX(i_h(idim)-(2*n_prdct(wlt_fmly)-1)*step2,ibch(2*idim-1)*step2)
+                 i_l(idim) = (1-prd_DB(idim))*i_l(idim) + prd_DB(idim)*( i - (2*n_prdct(wlt_fmly) - 1)*step )
+                 i_h(idim) = (1-prd_DB(idim))*i_h(idim) + prd_DB(idim)*( i + (2*n_prdct(wlt_fmly) - 1)*step )
                  i_l(idim) = (i_l(idim) - i - step)/step2
                  i_h(idim) = (i_h(idim) - i - step)/step2
-                 lh_wlt(low_limit, predict_stage,trnsf_type,j,i,idim) = i_l(idim)
-                 lh_wlt(high_limit,predict_stage,trnsf_type,j,i,idim) = i_h(idim)
+                 lh_wlt(low_limit, predict_stage,wlt_fmly,trnsf_type,j,i,idim) = i_l(idim)
+                 lh_wlt(high_limit,predict_stage,wlt_fmly,trnsf_type,j,i,idim) = i_h(idim)
               END DO
               ! UPDATE STAGE
               DO i = 0,nxyz_DB(idim)-prd_DB(idim),step2
-                 i_l(idim) = MAX(i-(2*n_updt-1)*step,step)
-                 i_h(idim) = MIN(i_l(idim)+(2*n_updt-1)*step2,nxyz_DB(idim)-step) 
-                 i_l(idim) = MAX(i_h(idim)-(2*n_updt-1)*step2,step)
-                 i_l(idim) = (1-prd_DB(idim))*i_l(idim) + prd_DB(idim)*( i - (2*n_updt - 1)*step )
-                 i_h(idim) = (1-prd_DB(idim))*i_h(idim) + prd_DB(idim)*( i + (2*n_updt - 1)*step )
+                 i_l(idim) = MAX(i-(2*n_updt(wlt_fmly)-1)*step,step)
+                 i_h(idim) = MIN(i_l(idim)+(2*n_updt(wlt_fmly)-1)*step2,nxyz_DB(idim)-step) 
+                 i_l(idim) = MAX(i_h(idim)-(2*n_updt(wlt_fmly)-1)*step2,step)
+                 i_l(idim) = (1-prd_DB(idim))*i_l(idim) + prd_DB(idim)*( i - (2*n_updt(wlt_fmly) - 1)*step )
+                 i_h(idim) = (1-prd_DB(idim))*i_h(idim) + prd_DB(idim)*( i + (2*n_updt(wlt_fmly) - 1)*step )
                  i_l(idim) = (i_l(idim) - i - step)/step2
                  i_h(idim) = (i_h(idim) - i - step)/step2
-                 lh_wlt(low_limit, update_stage,trnsf_type,j,i,idim) = i_l(idim)
-                 lh_wlt(high_limit,update_stage,trnsf_type,j,i,idim) = i_h(idim)
+                 lh_wlt(low_limit, update_stage,wlt_fmly,trnsf_type,j,i,idim) = i_l(idim)
+                 lh_wlt(high_limit,update_stage,wlt_fmly,trnsf_type,j,i,idim) = i_h(idim)
               END DO
            END DO
         END DO
+     END DO
      END DO
   END IF
 
@@ -251,6 +254,7 @@ CONTAINS
                  ii_l = ii_h-2*nDD
                  ii_l = (1-prd_DB(idim))*MAX(MIN(ii_l,ZERO),-ONE*i/step_jj) + prd_DB(idim)*(-nDD)
                  ii_h = (1-prd_DB(idim))*MIN(MAX(ii_h,ZERO),ONE*(nxyz_DB(idim)-i)/step_jj) + prd_DB(idim)*(nDD)
+!!!!!!!!!!!!!!!!!!! OLEG: 03/29/2006, need toupdate analogous to working version
                  WHERE ( ii_l+ii_h == 0)                                           ! the middle of the domain
                     ii_l = ii_l+downwind
                     ii_h = ii_h-upwind
@@ -295,33 +299,35 @@ CONTAINS
     !----------------- setup weights for wavelet transform
   !    lh_diff(meth,diff(1/2),low_limit/high_limit(0/1),j,ix_idim,idim)
   IF(.NOT.ALLOCATED(wgh_DB) ) THEN
-    ALLOCATE(wgh_DB(-2*MAX(n_prdct,n_updt):2*MAX(n_prdct,n_updt),0:MAXVAL(nxyz_DB),2:j_mx_DB,0:1,1:dim_DB)) 
+    ALLOCATE(wgh_DB(-2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt)):2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt)),0:MAXVAL(nxyz_DB),2:j_mx_DB,1:wlt_fmly,0:n_trnsf_type,1:dim_DB)) 
                                                                              !no WT on level 1, internal/normal transform
-    DO trnsf_type = 0,1
+    DO trnsf_type = 0,n_trnsf_type
+    DO wlt_fmly = 0,n_wlt_fmly
        DO idim = 1,dim_DB ! transform along idim direction
           DO j = 2,j_mx_DB
              step = 2**(j_mx_DB-j)
              step2 = 2*step
              !****** PREDICT STAGE ****** 
              DO i = step,nxyz_DB(idim)-prd_DB(idim),step2
-                i_l(idim) = lh_wlt(low_limit, predict_stage,trnsf_type,j,i,idim)
-                i_h(idim) = lh_wlt(high_limit,predict_stage,trnsf_type,j,i,idim)
+                i_l(idim) = lh_wlt(low_limit, predict_stage,wlt_fmly,trnsf_type,j,i,idim)
+                i_h(idim) = lh_wlt(high_limit,predict_stage,wlt_fmly,trnsf_type,j,i,idim)
                 DO ipm = i_l(idim),i_h(idim)
-                   wgh_DB(ipm,i,j,trnsf_type,idim) =  &
+                   wgh_DB(ipm,i,j,wlt_fmly,trnsf_type,idim) =  &
                        wgh (ipm, i, i_l(idim), i_h(idim), step, prd_DB(idim), nxyz_DB(idim), xx_DB(0:nxyz_DB(idim),idim))
                 END DO
              END DO
              !****** UPDATE STAGE ****** 
              DO i = 0,nxyz_DB(idim)-prd_DB(idim),step2
-                i_l(idim) = lh_wlt(low_limit, update_stage,trnsf_type,j,i,idim)
-                i_h(idim) = lh_wlt(high_limit,update_stage,trnsf_type,j,i,idim)
+                i_l(idim) = lh_wlt(low_limit, update_stage,wlt_fmly,trnsf_type,j,i,idim)
+                i_h(idim) = lh_wlt(high_limit,update_stage,wlt_fmly,trnsf_type,j,i,idim)
                 DO ipm = i_l(idim),i_h(idim)
-                   wgh_DB(ipm,i,j,trnsf_type,idim) =  &
+                   wgh_DB(ipm,i,j,wlt_fmly,trnsf_type,idim) =  &
                        wgh (ipm, i, i_l(idim), i_h(idim), step, prd_DB(idim), nxyz_DB(idim), xx_DB(0:nxyz_DB(idim),idim))
                 END DO
              END DO
           END DO 
        END DO
+    END DO
     END DO
  END IF
     !----------------- setup weights for derivatives
@@ -801,11 +807,11 @@ SUBROUTINE zone_wlt_DB (j_zone)
 
 END SUBROUTINE zone_wlt_DB
 
-SUBROUTINE reconstr_check_DB (trnsf_type, pos_l, pos_h)
+SUBROUTINE reconstr_check_DB (wlt_fmly, trnsf_type, pos_l, pos_h)
   USE precision
   USE share_vars
   IMPLICIT NONE
-  INTEGER, INTENT (IN) :: trnsf_type, pos_l, pos_h
+  INTEGER, INTENT (IN) :: wlt_fmly, trnsf_type, pos_l, pos_h
   INTEGER(pointer_pr) :: c_pointer, c_pointer1
   INTEGER :: j
   INTEGER :: wlt_type, face_type, list 
@@ -814,6 +820,8 @@ SUBROUTINE reconstr_check_DB (trnsf_type, pos_l, pos_h)
   INTEGER, DIMENSION(2*dim_DB)::  ibch
   INTEGER  :: ierr, id 
 
+
+  !Oleg: 04/06/2006 need to fix to accomodate wlt_fmly like it was done in wrk database
   PRINT *, 'starting reconstruction_check_DB'
   IF(pos_h <= pos_adj) THEN
      list = list_sig
@@ -850,9 +858,9 @@ SUBROUTINE reconstr_check_DB (trnsf_type, pos_l, pos_h)
                     DO idim = 1,dim_DB
                        ixyz1_DB = ixyz_DB
                        i_l(idim) = ixyz_DB(idim) &
-                                 + ( lh_wlt(low_limit, predict_stage,trnsf_type,j,ixyz_DB(idim),idim) * step2 + step ) * ixyz_wlt_DB(idim)
+                                 + ( lh_wlt(low_limit, predict_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim) * step2 + step ) * ixyz_wlt_DB(idim)
                        i_h(idim) = ixyz_DB(idim) &
-                                 + ( lh_wlt(high_limit,predict_stage,trnsf_type,j,ixyz_DB(idim),idim) * step2 + step ) * ixyz_wlt_DB(idim)
+                                 + ( lh_wlt(high_limit,predict_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim) * step2 + step ) * ixyz_wlt_DB(idim)
                        DO i = i_l(idim),i_h(idim),step2
                           ixyz1_DB(idim) = i
                           ixyz1_DB(:) = (1-prd_DB(:))*ixyz1_DB(:) + prd_DB(:)*MOD(ixyz1_DB(:)+9*nxyz_DB(:),nxyz_DB(:))
@@ -1135,11 +1143,11 @@ END SUBROUTINE COMPARE_DB
 !*          SUBROUTINES for wavelet transform                      *
 !*******************************************************************
 
-SUBROUTINE wlt_trns_DB (u, nlocal, ilow, ihigh, j_in, flag)
+SUBROUTINE wlt_trns_DB (u, nlocal, ilow, ihigh, j_in, wlt_fmly, flag)
   USE precision
   USE share_vars
   IMPLICIT NONE
-  INTEGER, INTENT (IN) :: nlocal, ilow, ihigh, j_in, flag
+  INTEGER, INTENT (IN) :: nlocal, ilow, ihigh, j_in, wlt_fmly, flag
   REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1), INTENT (INOUT) :: u
   INTEGER  :: j
   INTEGER  :: trnsf_type, list
@@ -1156,11 +1164,11 @@ SUBROUTINE wlt_trns_DB (u, nlocal, ilow, ihigh, j_in, flag)
 
   IF (flag > 0) THEN       ! forward transform
      DO j = j_in,2,-1
-        CALL wlt_trns_aux_DB (j, ilow, ihigh, trnsf_type, list, flag)
+        CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list, flag)
      END DO
   ELSE IF (flag < 0) THEN  ! inverse transform
      DO j = 2,j_in
-        CALL wlt_trns_aux_DB (j, ilow, ihigh, trnsf_type, list, flag)
+        CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list, flag)
      END DO
   END IF
 
@@ -1168,11 +1176,11 @@ SUBROUTINE wlt_trns_DB (u, nlocal, ilow, ihigh, j_in, flag)
 
 END SUBROUTINE wlt_trns_DB
 
-SUBROUTINE wlt_trns_aux_DB (j, ilow, ihigh, trnsf_type, list, flag)
+SUBROUTINE wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list, flag)
   USE precision
   USE share_vars
   IMPLICIT NONE
-  INTEGER, INTENT (IN) :: j, ilow, ihigh, trnsf_type, list, flag
+  INTEGER, INTENT (IN) :: j, ilow, ihigh, wlt_fmly, trnsf_type, list, flag
   REAL (pr), DIMENSION (ihigh-ilow+1) :: c_predict, dc_predict
   INTEGER(pointer_pr) :: c_pointer, c_pointer1
   INTEGER  :: ii, jj, ierr, ixpm
@@ -1201,15 +1209,15 @@ SUBROUTINE wlt_trns_aux_DB (j, ilow, ihigh, trnsf_type, list, flag)
                        CALL DB_get_coordinates_by_pointer (c_pointer,ixyz_DB,ierr)
                        ixyz1_DB = ixyz_DB
                        CALL DB_get_function_by_pointer(c_pointer,ilow,ihigh,c_predict,ierr)
-                       i_l(idim) = lh_wlt(low_limit, predict_stage,trnsf_type,j,ixyz_DB(idim),idim)
-                       i_h(idim) = lh_wlt(high_limit,predict_stage,trnsf_type,j,ixyz_DB(idim),idim)
+                       i_l(idim) = lh_wlt(low_limit, predict_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
+                       i_h(idim) = lh_wlt(high_limit,predict_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
                        DO ixpm = i_l(idim),i_h(idim)
                           ixyz1_DB(idim) = ixpm * step2 + ixyz_DB(idim) + step
                           ixyz1_DB(idim) = (1-prd_DB(idim))*ixyz1_DB(idim) + prd_DB(idim)*MOD(ixyz1_DB(idim)+9*nxyz_DB(idim),nxyz_DB(idim))
                           CALL DB_test_node(ixyz1_DB,j_mx_DB,c_pointer1)
                           CALL DB_get_function_by_pointer(c_pointer1,ilow,ihigh,dc_predict,ierr)
                           c_predict(:) = c_predict(:) &
-                                       - wgh_DB(ixpm,ixyz_DB(idim),j,trnsf_type,idim) * dc_predict(:) 
+                                       - wgh_DB(ixpm,ixyz_DB(idim),j,wlt_fmly,trnsf_type,idim) * dc_predict(:) 
                        END DO
                        c_predict(:) = 0.5_pr*c_predict(:)
                        CALL DB_set_function_by_pointer(c_pointer,ilow,ihigh,c_predict,ierr)
@@ -1232,15 +1240,15 @@ SUBROUTINE wlt_trns_aux_DB (j, ilow, ihigh, trnsf_type, list, flag)
                        CALL DB_get_coordinates_by_pointer (c_pointer,ixyz_DB,ierr)
                        ixyz1_DB = ixyz_DB
                        CALL DB_get_function_by_pointer(c_pointer,ilow,ihigh,c_predict,ierr)
-                       i_l(idim) = lh_wlt(low_limit, update_stage,trnsf_type,j,ixyz_DB(idim),idim)
-                       i_h(idim) = lh_wlt(high_limit,update_stage,trnsf_type,j,ixyz_DB(idim),idim)
+                       i_l(idim) = lh_wlt(low_limit, update_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
+                       i_h(idim) = lh_wlt(high_limit,update_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
                        DO ixpm = i_l(idim),i_h(idim)
                           ixyz1_DB(idim) = ixpm * step2 + ixyz_DB(idim) + step
                           ixyz1_DB(idim) = (1-prd_DB(idim))*ixyz1_DB(idim) + prd_DB(idim)*MOD(ixyz1_DB(idim)+9*nxyz_DB(idim),nxyz_DB(idim))
                           CALL DB_test_node(ixyz1_DB,j_mx_DB,c_pointer1)                          
                           CALL DB_get_function_by_pointer(c_pointer1,ilow,ihigh,dc_predict,ierr)
                           c_predict(:) = c_predict(:) &
-                                       + wgh_DB(ixpm,ixyz_DB(idim),j,trnsf_type,idim) * dc_predict(:) 
+                                       + wgh_DB(ixpm,ixyz_DB(idim),j,wlt_fmly,trnsf_type,idim) * dc_predict(:) 
                        END DO
                        CALL DB_set_function_by_pointer(c_pointer,ilow,ihigh,c_predict,ierr)
                        CALL DB_get_next_type_level_node (wlt_type,jj,face_type,c_pointer,c_pointer1,list)
@@ -1267,15 +1275,15 @@ SUBROUTINE wlt_trns_aux_DB (j, ilow, ihigh, trnsf_type, list, flag)
                        ixyz1_DB = ixyz_DB
                        ! Find previous (i_l) and next (i_h) point in each direction
                        CALL DB_get_function_by_pointer(c_pointer,ilow,ihigh,c_predict,ierr)
-                       i_l(idim) = lh_wlt(low_limit, update_stage,trnsf_type,j,ixyz_DB(idim),idim)
-                       i_h(idim) = lh_wlt(high_limit,update_stage,trnsf_type,j,ixyz_DB(idim),idim)
+                       i_l(idim) = lh_wlt(low_limit, update_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
+                       i_h(idim) = lh_wlt(high_limit,update_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
                        DO ixpm = i_l(idim),i_h(idim)
                           ixyz1_DB(idim) = ixpm * step2 + ixyz_DB(idim) + step
                           ixyz1_DB(idim) = (1-prd_DB(idim))*ixyz1_DB(idim) + prd_DB(idim)*MOD(ixyz1_DB(idim)+9*nxyz_DB(idim),nxyz_DB(idim))
                           CALL DB_test_node(ixyz1_DB,j_mx_DB,c_pointer1)                          
                           CALL DB_get_function_by_pointer(c_pointer1,ilow,ihigh,dc_predict,ierr)
                           c_predict(:) = c_predict(:) &
-                                       - wgh_DB(ixpm,ixyz_DB(idim),j,trnsf_type,idim) * dc_predict(:) 
+                                       - wgh_DB(ixpm,ixyz_DB(idim),j,wlt_fmly,trnsf_type,idim) * dc_predict(:) 
                        END DO
                        CALL DB_set_function_by_pointer(c_pointer,ilow,ihigh,c_predict,ierr)
                        CALL DB_get_next_type_level_node (wlt_type,jj,face_type,c_pointer,c_pointer1,list)
@@ -1298,15 +1306,15 @@ SUBROUTINE wlt_trns_aux_DB (j, ilow, ihigh, trnsf_type, list, flag)
                        ixyz1_DB = ixyz_DB
                        CALL DB_get_function_by_pointer(c_pointer,ilow,ihigh,c_predict,ierr)
                        c_predict(:) = 2.0_pr*c_predict(:)
-                       i_l(idim) = lh_wlt(low_limit, predict_stage,trnsf_type,j,ixyz_DB(idim),idim)
-                       i_h(idim) = lh_wlt(high_limit,predict_stage,trnsf_type,j,ixyz_DB(idim),idim)
+                       i_l(idim) = lh_wlt(low_limit, predict_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
+                       i_h(idim) = lh_wlt(high_limit,predict_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
                        DO ixpm = i_l(idim),i_h(idim)
                           ixyz1_DB(idim) = ixpm * step2 + ixyz_DB(idim) + step
                           ixyz1_DB(idim) = (1-prd_DB(idim))*ixyz1_DB(idim) + prd_DB(idim)*MOD(ixyz1_DB(idim)+9*nxyz_DB(idim),nxyz_DB(idim))
                           CALL DB_test_node(ixyz1_DB,j_mx_DB,c_pointer1)
                           CALL DB_get_function_by_pointer(c_pointer1,ilow,ihigh,dc_predict,ierr)
                           c_predict(:) = c_predict(:) &
-                                       + wgh_DB(ixpm,ixyz_DB(idim),j,trnsf_type,idim) * dc_predict(:) 
+                                       + wgh_DB(ixpm,ixyz_DB(idim),j,wlt_fmly,trnsf_type,idim) * dc_predict(:) 
                        END DO
                        CALL DB_set_function_by_pointer(c_pointer,ilow,ihigh,c_predict,ierr)
                        CALL DB_get_next_type_level_node (wlt_type,jj,face_type,c_pointer,c_pointer1,list)
@@ -1331,15 +1339,16 @@ SUBROUTINE wlt_diff_DB (u, du, d2u, j_in, nlocal, ilow, ihigh, meth, id)
   INTEGER :: trnsf_type
 
   trnsf_type = 0
+  wlt_fmly = 1 ! Oleg: need to be updated as a parameter
   
   CALL  write_DB (u(1:nlocal,1:ihigh-ilow+1), nlocal, ilow, ihigh, j_in)
 
   DO j = j_in,2,-1
-     CALL wlt_trns_aux_DB (j, ilow, ihigh, trnsf_type, list_sig, 1)
+     CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, 1)
   END DO
 
   DO j = 1,MIN(j_in,j_lev_DB)
-     IF( j >= 2  ) CALL wlt_trns_aux_DB (j, ilow, ihigh, trnsf_type, list_all, -1)
+     IF( j >= 2  ) CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_all, -1)
      IF(INT(ID/10) == 1 ) CALL wlt_diff_aux_DB (du , j, j_in, nlocal, ilow, ihigh, meth, 1) ! 1-st order derivative
      IF(MOD(ID,10) == 1 ) CALL wlt_diff_aux_DB (d2u, j, j_in, nlocal, ilow, ihigh, meth, 2) ! 2-nd order derivative
   END DO

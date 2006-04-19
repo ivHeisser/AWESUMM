@@ -556,13 +556,13 @@ PRINT *,'wlt_filt_wmask(), nwlt = ',  nwlt
 PRINT *,'wlt_filt_wmask(), ie = ',  ie
 PRINT *,'wlt_filt_wmask(), sum(mask) = ',  sum(mask)
 
-  CALL c_wlt_trns (u, ie, 1, ie, 1)
+  CALL c_wlt_trns (u, ie, 1, ie, HIGH_ORDER, WLT_TRNS_FWD)
 
   DO i = 1, ie
      u(:,i) = u(:,i)*mask
   END DO
      
-  CALL c_wlt_trns (u,  ie, 1, ie, -1)
+  CALL c_wlt_trns (u,  ie, 1, ie, HIGH_ORDER, WLT_TRNS_INV)
 
 END SUBROUTINE wlt_filt_wmask
 
@@ -622,7 +622,7 @@ PRINT *,'make_mdl_filts 2'
 PRINT *,'make_mdl_filts 3'
      utmp(:,1) = u(:,ie) !save a tmp copy of u
 PRINT *,'make_mdl_filts 4'
-     CALL c_wlt_trns (utmp(1:nwlt,1), 1, 1, 1, 1)
+     CALL c_wlt_trns (utmp(1:nwlt,1), 1, 1, 1, HIGH_ORDER, WLT_TRNS_FWD)
 
  PRINT *,'make_mdl_filts 5'
     ! grid filter

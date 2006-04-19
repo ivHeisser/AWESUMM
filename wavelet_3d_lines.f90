@@ -1,15 +1,40 @@
 
 MODULE wlt_trns_mod
 
-  USE  PRECISION
-  USE  share_vars
-  USE  sizes
+  USE precision
+  USE wlt_vars
+  USE wlt_trns_util_mod
+  USE wlt_trns_vars
   USE  db_mod
-  USE  wlt_trns_util_mod
+  USE pde
+  USE sizes
+  USE io_3D_vars
+  USE db_lines_vars
   IMPLICIT NONE
-  
+  PRIVATE
+!!  INTEGER :: j_mn_DB, j_mx_DB
+  INTEGER :: maxval_nxyz ! defined when nxyz is calculated, Needed because some complier do not support intrinsics in declarations
+!!  INTEGER, DIMENSION (:,:), ALLOCATABLE:: indx, indx_old
+  INTEGER, DIMENSION (:,:,:), ALLOCATABLE :: lvxyz_odd,lvxyz_even
+  INTEGER, DIMENSION (:,:,:,:), ALLOCATABLE :: nlvxyz_odd,nlvxyz_even
+  INTEGER, DIMENSION (:,:,:), ALLOCATABLE :: nlvD,nlvjD
+  INTEGER, DIMENSION (:,:), ALLOCATABLE :: lvdxyz_odd,lvdxyz_even
+  INTEGER, DIMENSION (:,:,:), ALLOCATABLE :: nlvdxyz_odd,nlvdxyz_even
+!!  REAL (pr), DIMENSION (:,:,:,:,:), ALLOCATABLE :: wgh_updt, wgh_prdct !wlt transform weights
+  REAL (pr), DIMENSION (:,:,:,:,:), ALLOCATABLE :: wgh_updt_interp, wgh_prdct_interp !wlt transform weights for c_wlt_trns_interp()
+  REAL (pr), DIMENSION (:,:,:,:,:), ALLOCATABLE :: wgh_df, wgh_d2f
 
-  INTEGER ,PARAMETER :: TYPE_DB = DB_TYPE_LINES ! so main knows which db module is being used.
+
+!==========================================================================================================================
+
+!===================================================================!
+!               PUBLIC FUNCTIONS AND SUBROUTINES                    !  
+!===================================================================!
+
+  PUBLIC :: adapt_grid, c_diff_fast, c_diff_fast_db, c_diff_diag, c_diff_diag_bnd, c_wlt_trns, c_wlt_trns_mask, &
+            init_DB,  update_db_from_u, update_u_from_db_noidices,  weights,  wlt_interpolate, local_lowpass_filt, &
+			release_memory_db 
+
 
 CONTAINS
 
@@ -55,14 +80,14 @@ CONTAINS
 	USE share_consts
     IMPLICIT NONE
     INTEGER, INTENT (IN) ::  n_prdct,n_updt,  max_nxyz
-    INTEGER, INTENT (IN) ::  n_assym_prdct(0:1),n_assym_updt(0:1)
-    INTEGER, INTENT (IN) ::  n_assym_prdct_bnd(0:1),n_assym_updt_bnd(0:1)
+    INTEGER, INTENT (IN) ::  n_assym_prdct(0:n_trnsf_type),n_assym_updt(0:n_trnsf_type)
+    INTEGER, INTENT (IN) ::  n_assym_prdct_bnd(0:n_trnsf_type),n_assym_updt_bnd(0:n_trnsf_type)
     INTEGER , DIMENSION(3), INTENT (IN) ::  mxyz,prd
     INTEGER , DIMENSION(6), INTENT (IN) ::  ibc
     TYPE(TRNS_ACCEL) , DIMENSION (0:max_nxyz,1:3,j_mx_db,0:1), INTENT (INOUT) :: ix_lh_db
     INTEGER, INTENT (IN) :: jd,dim
     INTEGER :: i,j, ix_j
-    INTEGER :: ix,ix_l,ix_h,ixp,ixpm,ix_even,ix_odd, type
+    INTEGER :: ix,ix_l,ix_h,ixp,ixpm,ix_even,ix_odd, trnsf_type
 
     INTEGER , DIMENSION(6) ::  ibch
     INTEGER :: idim
@@ -109,10 +134,10 @@ CONTAINS
     !
     !----  Setting the points for wavelet transform at different levels
     !
-    DO type = 0,1
+    DO trnsf_type = 0,1
 
     ibch = 0
-    IF(type == 1) ibch = ibc
+    IF(trnsf_type == 1) ibch = ibc
 
     DO j = 1,j_mx_db-1
 
@@ -132,17 +157,17 @@ CONTAINS
              ix_l = (1-prd(idim))*MAX(ix_l,-ix_j+ibch(idim)) + prd(idim)*(-n_prdct)
              ix_h = (1-prd(idim))*MIN(ix_h,mxyz(idim)*2**(j-1)-ix_j-ibch(2*idim)) + prd(idim)*(n_prdct - 1)
              IF  (ix_l+ix_h+1 < 0 .AND. ix_h >= 0 .AND. prd(idim) ==0 ) THEN      ! the right boundary
-                ix_l = MAX(ix_l,-(ix_h+1)-n_assym_prdct(type),-ix_j+ibch(1))
+                ix_l = MAX(ix_l,-(ix_h+1)-n_assym_prdct(trnsf_type),-ix_j+ibch(1))
              ELSE IF  (ix_l+ix_h+1 < 0 .AND. ix_h == -1 .AND. prd(idim) ==0 ) THEN!right on the right bndry
-                ix_l = MAX(ix_l,-1-n_assym_prdct_bnd(type),-ix_j+ibch(idim))
+                ix_l = MAX(ix_l,-1-n_assym_prdct_bnd(trnsf_type),-ix_j+ibch(idim))
              ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l < 0 .AND. prd(1) ==0 ) THEN  !  the left boundary
-                ix_h = MIN(ix_h,-ix_l-1+n_assym_prdct(type),mxyz(idim)*2**(j-1)-ix_j-ibch(2*idim) )
+                ix_h = MIN(ix_h,-ix_l-1+n_assym_prdct(trnsf_type),mxyz(idim)*2**(j-1)-ix_j-ibch(2*idim) )
              ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l == 0 .AND. prd(idim) ==0 ) THEN !right on the left bndry
-                ix_h = MIN(ix_h,n_assym_prdct_bnd(type),mxyz(idim)*2**(j-1)-ix_j-ibch(2*idim))   
+                ix_h = MIN(ix_h,n_assym_prdct_bnd(trnsf_type),mxyz(idim)*2**(j-1)-ix_j-ibch(2*idim))   
              END IF
-             ix_lh_db(ix_odd,idim,j,type)%ix_l =ix_l
-             ix_lh_db(ix_odd,idim,j,type)%ix_h =ix_h
-             ix_lh_db(ix_odd,idim,j,type)%ix_j =ix_j
+             ix_lh_db(ix_odd,idim,j,trnsf_type)%ix_l =ix_l
+             ix_lh_db(ix_odd,idim,j,trnsf_type)%ix_h =ix_h
+             ix_lh_db(ix_odd,idim,j,trnsf_type)%ix_j =ix_j
 
           END DO
           DO ix_j = ibch(idim), mxyz(idim)*2**(j-1)-prd(idim) - ibch(2*idim)
@@ -154,17 +179,17 @@ CONTAINS
              ix_l = (1-prd(idim))*MAX(ix_l,-ix_j) + prd(idim)*(-n_updt)
              ix_h = (1-prd(idim))*MIN(ix_h,mxyz(idim)*2**(j-1)-ix_j-1) + prd(idim)*(n_updt - 1)
              IF  (ix_l+ix_h+1 < 0 .AND. ix_h >= 0 .AND. prd(idim) ==0 ) THEN      ! the right boundary
-                ix_l = MAX(ix_l,-(ix_h+1)-n_assym_updt(type),-ix_j)
+                ix_l = MAX(ix_l,-(ix_h+1)-n_assym_updt(trnsf_type),-ix_j)
              ELSE IF  (ix_l+ix_h+1 < 0 .AND. ix_h == -1 .AND. prd(idim) ==0 ) THEN!right on the right bndry
-                ix_l = MAX(ix_l,-1-n_assym_updt_bnd(type),-ix_j)
+                ix_l = MAX(ix_l,-1-n_assym_updt_bnd(trnsf_type),-ix_j)
              ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l < 0 .AND. prd(idim) ==0 ) THEN  !  the left boundary
-                ix_h = MIN(ix_h,-ix_l-1+n_assym_updt(type),mxyz(idim)*2**(j-1)-ix_j-1)
+                ix_h = MIN(ix_h,-ix_l-1+n_assym_updt(trnsf_type),mxyz(idim)*2**(j-1)-ix_j-1)
              ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l == 0 .AND. prd(idim) ==0 ) THEN ! right on the left bndry
-                ix_h = MIN(ix_h,n_assym_updt_bnd(type),mxyz(idim)*2**(j-1)-ix_j-1)   
+                ix_h = MIN(ix_h,n_assym_updt_bnd(trnsf_type),mxyz(idim)*2**(j-1)-ix_j-1)   
              END IF
-             ix_lh_db(ix_even,idim,j,type)%ix_l =ix_l
-             ix_lh_db(ix_even,idim,j,type)%ix_h =ix_h
-             ix_lh_db(ix_even,idim,j,type)%ix_j =ix_j
+             ix_lh_db(ix_even,idim,j,trnsf_type)%ix_l =ix_l
+             ix_lh_db(ix_even,idim,j,trnsf_type)%ix_h =ix_h
+             ix_lh_db(ix_even,idim,j,trnsf_type)%ix_j =ix_j
 
           END DO
        END DO
@@ -176,8 +201,8 @@ CONTAINS
     !
     !-------- setting weights for wavelet transform
     !
-    DO type = 0,1
-       IF(type == 1) THEN
+    DO trnsf_type = 0,1
+       IF(trnsf_type == 1) THEN
           ibch = ibc
        ELSE
           ibch = 0
@@ -193,16 +218,16 @@ CONTAINS
                 ix_l = (1-prd(idim))*MAX(ix_l,-ix+ibch(2*idim-1)) + prd(idim)*(-n_prdct)
                 ix_h = (1-prd(idim))*MIN(ix_h,mxyz(idim)*2**(j-1)-ix-ibch(2*idim)) + prd(idim)*(n_prdct - 1)
                 IF  (ix_l+ix_h+1 < 0 .AND. ix_h >= 0 .AND. prd(idim) ==0 ) THEN        ! the right boundary
-                   ix_l = MAX(ix_l,-(ix_h+1)-n_assym_prdct(type),-ix+ibch(2*idim-1))
+                   ix_l = MAX(ix_l,-(ix_h+1)-n_assym_prdct(trnsf_type),-ix+ibch(2*idim-1))
                 ELSE IF  (ix_l+ix_h+1 < 0 .AND. ix_h == -1 .AND. prd(idim) ==0 ) THEN  ! right on the right boundary
-                   ix_l = MAX(ix_l,-1-n_assym_prdct_bnd(type),-ix+ibch(2*idim-1) )
+                   ix_l = MAX(ix_l,-1-n_assym_prdct_bnd(trnsf_type),-ix+ibch(2*idim-1) )
                 ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l < 0 .AND. prd(idim) ==0 ) THEN    !  the left boundary
-                   ix_h = MIN(ix_h,-ix_l-1+n_assym_prdct(type),mxyz(idim)*2**(j-1)-ix-ibch(2*idim) )
+                   ix_h = MIN(ix_h,-ix_l-1+n_assym_prdct(trnsf_type),mxyz(idim)*2**(j-1)-ix-ibch(2*idim) )
                 ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l == 0 .AND. prd(idim) ==0 ) THEN   ! right on the left boundary
-                   ix_h = MIN(ix_h,n_assym_prdct_bnd(type),mxyz(idim)*2**(j-1)-ix-ibch(2*idim))   
+                   ix_h = MIN(ix_h,n_assym_prdct_bnd(trnsf_type),mxyz(idim)*2**(j-1)-ix-ibch(2*idim))   
                 END IF
                 DO ixpm = ix_l, ix_h
-                   wgh_prdct_db(ixpm,ix_odd,j,type,idim)= &
+                   wgh_prdct_db(ixpm,ix_odd,j,trnsf_type,idim)= &
                         wgh (ixpm, ix_odd, ix_l, ix_h, 2**(j_mx_db-1-j), prd(idim), &
                            nxyz_out(idim), xx_db(0:nxyz_out(idim),idim))
                 END DO
@@ -216,16 +241,16 @@ CONTAINS
                 ix_l = (1-prd(idim))*MAX(ix_l,-ix) + prd(idim)*(-n_updt)
                 ix_h = (1-prd(idim))*MIN(ix_h,mxyz(idim)*2**(j-1)-ix-1) + prd(idim)*(n_updt - 1)
                 IF  (ix_l+ix_h+1 < 0 .AND. ix_h >= 0 .AND. prd(idim) == 0) THEN                               ! the right boundary
-                   ix_l = MAX(ix_l,-(ix_h+1)-n_assym_updt(type),-ix)
+                   ix_l = MAX(ix_l,-(ix_h+1)-n_assym_updt(trnsf_type),-ix)
                 ELSE IF  (ix_l+ix_h+1 < 0 .AND. ix_h == -1 .AND. prd(idim) == 0) THEN                        ! right on the right boundary
-                   ix_l = MAX(ix_l,-1-n_assym_updt_bnd(type),-ix)
+                   ix_l = MAX(ix_l,-1-n_assym_updt_bnd(trnsf_type),-ix)
                 ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l < 0 .AND. prd(idim) == 0) THEN                          !  the left boundary
-                   ix_h = MIN(ix_h,-ix_l-1+n_assym_updt(type),mxyz(idim)*2**(j-1)-ix-1)
+                   ix_h = MIN(ix_h,-ix_l-1+n_assym_updt(trnsf_type),mxyz(idim)*2**(j-1)-ix-1)
                 ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l == 0 .AND. prd(idim) == 0) THEN                         ! right on the left boundary
-                   ix_h = MIN(ix_h,n_assym_updt_bnd(type),mxyz(idim)*2**(j-1)-ix-1)   
+                   ix_h = MIN(ix_h,n_assym_updt_bnd(trnsf_type),mxyz(idim)*2**(j-1)-ix-1)   
                 END IF
                 DO ixpm = ix_l, ix_h
-                   wgh_updt_db(ixpm,ix_even,j,type,idim) = &
+                   wgh_updt_db(ixpm,ix_even,j,trnsf_type,idim) = &
                         wgh (ixpm, ix_even, ix_l, ix_h, 2**(j_mx_db-1-j), prd(idim), &
                            nxyz_out(idim), xx_db(0:nxyz_out(idim),idim))
                 END DO
@@ -325,8 +350,7 @@ END SUBROUTINE accel_indices_db
 
 
 SUBROUTINE set_ghost_pts_db( j_out,j_mn, nxyz_out, max_nxyz)
-  USE precision
-  USE share_vars  
+  USE precision  
   USE pde
   USE share_consts
   IMPLICIT NONE
@@ -592,17 +616,16 @@ END SUBROUTINE set_ghost_pts_db
 SUBROUTINE c_wlt_trns_db(   npts, ie,  mn_var,mx_var, max_nxyz,&
       j_out, j_mx,  i_coef )
   USE precision
-  USE share_vars
   USE sizes
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: npts,ie, mn_var,mx_var, max_nxyz
   INTEGER, INTENT(INOUT) :: j_out
   INTEGER, INTENT(IN) :: j_mx, i_coef
   INTEGER :: j
-  INTEGER :: type
+  INTEGER :: trnsf_type
 
 
-  type = 0 !order of method, used in wgh_ arrays
+  trnsf_type = 0 !order of method, used in wgh_ arrays
  
   IF (i_coef == WLT_TRNS_FWD) THEN       ! forward transform
 
@@ -615,7 +638,7 @@ SUBROUTINE c_wlt_trns_db(   npts, ie,  mn_var,mx_var, max_nxyz,&
         !
         call c_wlt_trns_aux_db(npts,  mn_var, mx_var, max_nxyz, &
               j, j_out, &
-             n_prdct, n_updt ,type, jd, prd,i_coef )
+             n_prdct, n_updt ,trnsf_type, jd, prd,i_coef )
 
      END DO
 
@@ -629,7 +652,7 @@ SUBROUTINE c_wlt_trns_db(   npts, ie,  mn_var,mx_var, max_nxyz,&
         !
         call c_wlt_trns_aux_db(npts, mn_var, mx_var, max_nxyz,&
              j, j_out, &
-             n_prdct, n_updt, type, jd, prd,i_coef )
+             n_prdct, n_updt, trnsf_type, jd, prd,i_coef )
 
      END DO
    END IF
@@ -639,42 +662,29 @@ END SUBROUTINE c_wlt_trns_db
 ! Top level call to do a forward or inverse wlt transform on
 ! components mn_var,mx_var of u_in and put the result in u_out
 !
-SUBROUTINE c_wlt_trns(u_in, u_out, ie, mn_var,mx_var, indx_in, indx_out, nwlt_in, nwlt_out, j_in,&
-   j_out, j_lev_in, j_lev_out, i_coef)
+SUBROUTINE c_wlt_trns(u_in, ie, mn_var,mx_var, i_coef)
   USE precision
-  USE share_vars
   IMPLICIT NONE
-  INTEGER, INTENT(IN) :: nwlt_in, nwlt_out, j_in, j_out,  j_lev_out, i_coef
-  INTEGER, INTENT(INOUT) :: j_lev_in
-  INTEGER, INTENT(IN) :: mn_var,mx_var, ie
-  REAL (pr), DIMENSION (1:nwlt_in), INTENT (INOUT) :: u_in(1:nwlt_in,ie)
-  REAL (pr), DIMENSION (1:nwlt_out), INTENT (INOUT) :: u_out(1:nwlt_out,ie)
-  INTEGER, DIMENSION (1:nwlt_in,1:3), INTENT(IN) :: indx_in
-  INTEGER, DIMENSION (1:nwlt_out,1:3), INTENT(IN) :: indx_out
+  INTEGER  , INTENT (IN)    :: mn_var,mx_var, ie, i_coef
+  REAL (pr), INTENT (INOUT) :: u_in(1:nwlt,ie)
 
   INTEGER :: i
 
-  !
-  ! Check that nwlt_in == nwlt_out because the resolution cannot be changed in this routine
-  !
-  IF( nwlt_in /= nwlt_out ) THEN
-	PRINT *,'Error in c_wlt_trns() (wavelet_3d_lines.f90), nwlt_in == nwlt_out, Exiting...'
-	STOP
-  END IF
+
 
   ! update the db from u
   ! u(:, mn_var:mx_var) -> db%u(db_offset:mx_var-mn_var+1)
   ! db_offset = 1 
-  CALL update_db_from_u(  u_in , nwlt_in ,ie  , mn_var, mx_var, 1  )
+  CALL update_db_from_u(  u_in , nwlt ,ie  , mn_var, mx_var, 1  )
 
 
-  call c_wlt_trns_db(nwlt_in, ie ,mn_var,mx_var , MAXVAL(nxyz),&
-                     j_lev_in, j_mx_db,  i_coef )
+  call c_wlt_trns_db(nwlt, ie ,mn_var,mx_var , MAXVAL(nxyz),&
+                     j_lev, j_mx_db,  i_coef )
 
   !
   ! Put transformed values back into u
   !
-  CALL update_u_from_db_noidices(  u_out , nwlt_out , ie, mn_var, mx_var , 1)
+  CALL update_u_from_db_noidices(  u_in , nwlt , ie, mn_var, mx_var , 1)
 
 
 END SUBROUTINE c_wlt_trns
@@ -688,29 +698,32 @@ END SUBROUTINE c_wlt_trns
 ! in  mask 2 are added. This is done so that the c_wlt_trns_db() call in adapt_grid() can do the
 ! inverse transofrm on only the n_var_interpolate variables.
 !
-SUBROUTINE c_wlt_trns_mask(u_in, u_out, ie, mask, mask2, use_second_mask, indx_in, indx_out, &
-     nwlt_in, nwlt_out, j_in, j_out, j_lev_in, j_lev_out, i_coef, do_update_db_from_u_mask, do_update_u_from_db_mask)
+SUBROUTINE c_wlt_trns_mask(u_in, u_out, ie, mask, mask2, use_second_mask, old2new, &
+     nwlt_in, nwlt_out, j_lev_in, j_lev_out, i_coef, do_update_db_from_u_mask, do_update_u_from_db_mask)
   USE precision
-  USE share_vars
   USE sizes
   USE pde
   USE db_mod
   USE field
   IMPLICIT NONE
-  INTEGER, INTENT(IN) :: nwlt_in, nwlt_out, j_in, j_out,  j_lev_out, i_coef
+  INTEGER, INTENT(IN) :: nwlt_in, nwlt_out, j_lev_out, i_coef
   INTEGER, INTENT(INOUT) :: j_lev_in
   INTEGER, INTENT(IN) ::  ie
   LOGICAL, INTENT(IN) :: mask(1:ie), mask2(1:ie) ! transform elements in u whose position in mask is .TRUE.
   LOGICAL, INTENT(IN) :: do_update_db_from_u_mask, do_update_u_from_db_mask
-  LOGICAL,   INTENT(IN) :: use_second_mask
-  REAL (pr), DIMENSION (1:nwlt_in,ie), INTENT (INOUT) :: u_in
+  LOGICAL,   INTENT(IN) :: use_second_mask, old2new
+  REAL (pr), DIMENSION (1:nwlt_in,ie) , INTENT (INOUT) :: u_in
   REAL (pr), DIMENSION (1:nwlt_out,ie), INTENT (INOUT) :: u_out
-  INTEGER, DIMENSION (1:nwlt_in,1:3), INTENT(IN) :: indx_in
-  INTEGER, DIMENSION (1:nwlt_out,1:3), INTENT(IN) :: indx_out
 
   INTEGER :: i
 
 
+
+  IF( old2new ) THEN 
+     PRINT *,'In c_wlt_trns_mask() old2new== TRUE.. Not sure what this does...'
+	 PRINT *,'EXITING...'
+	 STOP
+  END IF
 
   !
   ! Put value of u into db if required
@@ -751,18 +764,18 @@ END SUBROUTINE c_wlt_trns_mask
 ! nn_updt,   
 ! wgh_prdct,  
 ! wgh_updt,  
-! type,   
+! trnsf_type,   
 ! jd,  
 ! prd,   
 ! i_coef
 ! 
 SUBROUTINE c_wlt_trns_aux_db(npts, mn_var,mx_var, max_nxyz, &
       j, j_out, &
-     nn_prdct, nn_updt,  type, jd, prd,  i_coef )
+     nn_prdct, nn_updt,  trnsf_type, jd, prd,  i_coef )
   USE precision
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: npts, mn_var,mx_var, max_nxyz
-  INTEGER, INTENT(IN) :: j , type,i_coef , jd
+  INTEGER, INTENT(IN) :: j , trnsf_type,i_coef , jd
   INTEGER, INTENT(INOUT) :: j_out
 
   INTEGER, DIMENSION(3) , INTENT (IN) ::  prd
@@ -857,9 +870,9 @@ SUBROUTINE c_wlt_trns_aux_db(npts, mn_var,mx_var, max_nxyz, &
            DO i=1,n_active_pts_odd
               indx_line = active_pts_odd(i)
 
-              ix_l=ix_lh_db(indx_line*dbscale, idim,j,type)%ix_l ! # support points lower
-              ix_h=ix_lh_db(indx_line*dbscale, idim,j,type)%ix_h ! # support points higher 
-              ix_j=ix_lh_db(indx_line*dbscale, idim,j,type)%ix_j ! indx consecutive from 1 to max pts on this level 
+              ix_l=ix_lh_db(indx_line*dbscale, idim,j,trnsf_type)%ix_l ! # support points lower
+              ix_h=ix_lh_db(indx_line*dbscale, idim,j,trnsf_type)%ix_h ! # support points higher 
+              ix_j=ix_lh_db(indx_line*dbscale, idim,j,trnsf_type)%ix_j ! indx consecutive from 1 to max pts on this level 
 
               c_predict(mn_var:mx_var) = 0.0_pr
               !fUTURE, this can be optimized by calculating all points that support each predicted point in the c_wlt_trns_aux _db() routine.
@@ -869,7 +882,7 @@ SUBROUTINE c_wlt_trns_aux_db(npts, mn_var,mx_var, max_nxyz, &
                  !ii = indx_line+(1+2*ixpm)*2**(j_out-j-1)
                  ii = (1-prd(idim))*ii+prd(idim)*MOD(ii+9*nxyz_out(idim),nxyz_out(idim))
                  c_predict(mn_var:mx_var) = c_predict(mn_var:mx_var) + &
-                      wgh_prdct_db(ixpm,indx_line*dbscale,j,type,idim) * line_u(mn_var:mx_var,ii)
+                      wgh_prdct_db(ixpm,indx_line*dbscale,j,trnsf_type,idim) * line_u(mn_var:mx_var,ii)
 
               END DO
               line_u(mn_var:mx_var,indx_line) = 0.5_pr*&
@@ -883,16 +896,16 @@ SUBROUTINE c_wlt_trns_aux_db(npts, mn_var,mx_var, max_nxyz, &
 
            DO i=1,n_active_pts_even
               indx_line = active_pts_even(i)
-              ix_l=ix_lh_db(indx_line*dbscale, idim,j,type)%ix_l ! # support points lower
-              ix_h=ix_lh_db(indx_line*dbscale, idim,j,type)%ix_h ! # support points higher 
-              ix_j=ix_lh_db(indx_line*dbscale, idim,j,type)%ix_j ! indx consecutive from 1 to max pts on this lev
+              ix_l=ix_lh_db(indx_line*dbscale, idim,j,trnsf_type)%ix_l ! # support points lower
+              ix_h=ix_lh_db(indx_line*dbscale, idim,j,trnsf_type)%ix_h ! # support points higher 
+              ix_j=ix_lh_db(indx_line*dbscale, idim,j,trnsf_type)%ix_j ! indx consecutive from 1 to max pts on this lev
               c_predict(mn_var:mx_var) = 0.0_pr
 
               DO ixpm = ix_l, ix_h
                  ii = (2*( ix_j+ixpm)+1)*2**(j_out-1-j)
                  ii = (1-prd(idim))*ii+prd(idim)*MOD(ii+9*nxyz_out(idim),nxyz_out(idim))
                  c_predict(mn_var:mx_var) = c_predict(mn_var:mx_var) + &
-                      wgh_updt_db(ixpm,indx_line*dbscale,j,type,idim) * line_u(mn_var:mx_var,ii)
+                      wgh_updt_db(ixpm,indx_line*dbscale,j,trnsf_type,idim) * line_u(mn_var:mx_var,ii)
 
               END DO
               line_u(mn_var:mx_var,indx_line) = line_u(mn_var:mx_var,indx_line) + &
@@ -999,16 +1012,16 @@ SUBROUTINE c_wlt_trns_aux_db(npts, mn_var,mx_var, max_nxyz, &
            DO i=1,n_active_pts_even
               indx_line = active_pts_even(i)
  
-              ix_l=ix_lh_db(indx_line*dbscale, idim,j,type)%ix_l ! # support points lower
-              ix_h=ix_lh_db(indx_line*dbscale, idim,j,type)%ix_h ! # support points higher 
-              ix_j=ix_lh_db(indx_line*dbscale, idim,j,type)%ix_j ! indx consecutive from 1 to max pts on this lev
+              ix_l=ix_lh_db(indx_line*dbscale, idim,j,trnsf_type)%ix_l ! # support points lower
+              ix_h=ix_lh_db(indx_line*dbscale, idim,j,trnsf_type)%ix_h ! # support points higher 
+              ix_j=ix_lh_db(indx_line*dbscale, idim,j,trnsf_type)%ix_j ! indx consecutive from 1 to max pts on this lev
               c_predict(mn_var:mx_var) = 0.0_pr
 
              DO ixpm = ix_l, ix_h
                  ii = (2*(ix_j+ixpm)+1)*2**(j_out-1-j)
                  ii = (1-prd(idim))*ii+prd(idim)*MOD(ii+9*nxyz_out(idim),nxyz_out(idim))
                  c_predict(mn_var:mx_var) = c_predict(mn_var:mx_var) + &
-                      wgh_updt_db(ixpm,indx_line*dbscale,j,type,idim) * line_u(mn_var:mx_var,ii)
+                      wgh_updt_db(ixpm,indx_line*dbscale,j,trnsf_type,idim) * line_u(mn_var:mx_var,ii)
 
               END DO
 
@@ -1022,9 +1035,9 @@ SUBROUTINE c_wlt_trns_aux_db(npts, mn_var,mx_var, max_nxyz, &
            DO i=1,n_active_pts_odd
               indx_line = active_pts_odd(i)
  
-              ix_l=ix_lh_db(indx_line*dbscale, idim,j,type)%ix_l ! # support points lower
-              ix_h=ix_lh_db(indx_line*dbscale, idim,j,type)%ix_h ! # support points higher 
-              ix_j=ix_lh_db(indx_line*dbscale, idim,j,type)%ix_j ! indx consecutive from 1 to max pts on this level 
+              ix_l=ix_lh_db(indx_line*dbscale, idim,j,trnsf_type)%ix_l ! # support points lower
+              ix_h=ix_lh_db(indx_line*dbscale, idim,j,trnsf_type)%ix_h ! # support points higher 
+              ix_j=ix_lh_db(indx_line*dbscale, idim,j,trnsf_type)%ix_j ! indx consecutive from 1 to max pts on this level 
               c_predict(mn_var:mx_var) = 0.0_pr
               !fUTURE, this can be optimized by calculating all points that support each predicted point in the c_wlt_trns_aux _db() routine.
 
@@ -1032,7 +1045,7 @@ SUBROUTINE c_wlt_trns_aux_db(npts, mn_var,mx_var, max_nxyz, &
                  ii = (ix_j+ixpm)*2**(j_out-j)
                  ii = (1-prd(idim))*ii+prd(idim)*MOD(ii+9*nxyz_out(idim),nxyz_out(idim))
                  c_predict(mn_var:mx_var) = c_predict(mn_var:mx_var) + &
-                      wgh_prdct_db(ixpm,indx_line*dbscale,j,type,idim) * line_u(mn_var:mx_var,ii)
+                      wgh_prdct_db(ixpm,indx_line*dbscale,j,trnsf_type,idim) * line_u(mn_var:mx_var,ii)
 
               END DO
 
@@ -1088,7 +1101,6 @@ SUBROUTINE db_adjacent_wlt ( leps, scl, &
      l_n_var_adapt, l_n_var_adapt_index,  ij_adj, adj_type, &
      j_out, j_mn, j_mx,nxyz_out)
   USE precision
-  USE share_vars
   IMPLICIT NONE
   INTEGER, INTENT (IN) ::  j_mn, j_mx
 
@@ -1668,7 +1680,6 @@ SUBROUTINE db_adjacent_wlt_OLD ( leps, scl, &
      l_n_var_adapt, l_n_var_adapt_index,  ij_adj, adj_type, &
      j_out, j_mn, j_mx,nxyz_out)
   USE precision
-  USE share_vars
   IMPLICIT NONE
   INTEGER, INTENT (IN) ::  j_mn, j_mx
 
@@ -2325,11 +2336,11 @@ END SUBROUTINE db_adjacent_wlt_OLD
 
 
 
-SUBROUTINE  db_reconstr_check( max_nxyz, j_out,type, new_pt_type )
+SUBROUTINE  db_reconstr_check( max_nxyz, j_out,trnsf_type, new_pt_type )
   USE precision
   IMPLICIT NONE
   INTEGER, INTENT(IN) ::  max_nxyz
-  INTEGER, INTENT(IN) :: type
+  INTEGER, INTENT(IN) :: trnsf_type
   INTEGER, INTENT(IN) :: new_pt_type !GHOST_PT or ACTIVE_PT
   INTEGER, INTENT(IN) :: j_out
 
@@ -2365,11 +2376,11 @@ SUBROUTINE  db_reconstr_check( max_nxyz, j_out,type, new_pt_type )
 
   IF( new_pt_type == GHOST ) THEN
      WRITE(6,'("Reconstruction check on Ghost points")')
-     WRITE(6,'("Entering db_reconstr_check() db_ghost = ", I10.10, " j_out = ", I3.3 ," type = ", I1.1 )') &
-		 db_ghost,j_out,type
+     WRITE(6,'("Entering db_reconstr_check() db_ghost = ", I10.10, " j_out = ", I3.3 ," trnsf_type = ", I1.1 )') &
+		 db_ghost,j_out,trnsf_type
   ELSE !called on ACTIVE points
-     WRITE(6,'("Entering db_reconstr_check() db_nwlt = ", I10.10, " j_out = ", I3.3 ," type = ", I1.1 )') &
-		 db_nwlt,j_out,type
+     WRITE(6,'("Entering db_reconstr_check() db_nwlt = ", I10.10, " j_out = ", I3.3 ," trnsf_type = ", I1.1 )') &
+		 db_nwlt,j_out,trnsf_type
   END IF
   ! check that we were passed a legal value for new_pt_type
   IF( .NOT. (new_pt_type == ACTIVE .OR. new_pt_type == GHOST ) ) THEN
@@ -2442,9 +2453,9 @@ SUBROUTINE  db_reconstr_check( max_nxyz, j_out,type, new_pt_type )
 					!ixyz_db(idim)  = ixyz_loc(idim) * dbscale !TEST
  
 
-					ix_l=ix_lh_db(indx_line*dbscale, idim,j,type)%ix_l ! # support points lower
-					ix_h=ix_lh_db(indx_line*dbscale, idim,j,type)%ix_h ! # support points higher 
-					ix_j=ix_lh_db(indx_line*dbscale, idim,j,type)%ix_j ! indx consecutive from 1 to max pts on this level 
+					ix_l=ix_lh_db(indx_line*dbscale, idim,j,trnsf_type)%ix_l ! # support points lower
+					ix_h=ix_lh_db(indx_line*dbscale, idim,j,trnsf_type)%ix_h ! # support points higher 
+					ix_j=ix_lh_db(indx_line*dbscale, idim,j,trnsf_type)%ix_j ! indx consecutive from 1 to max pts on this level 
 
 					DO ixpm = ix_l, ix_h
 
@@ -2543,7 +2554,6 @@ END SUBROUTINE  db_reconstr_check
 SUBROUTINE adapt_grid( flag , leps , j_lev_old, j_out, j_mn, j_mx, nxyz_out, ij_adj,&
      adj_type, scl,new_grid )
   USE precision
-  USE share_vars
   USE share_consts
   USE pde
   USE sizes
@@ -2556,7 +2566,7 @@ SUBROUTINE adapt_grid( flag , leps , j_lev_old, j_out, j_mn, j_mx, nxyz_out, ij_
   INTEGER, DIMENSION(-1:1) , INTENT (IN) :: ij_adj, adj_type
   REAL (pr) , INTENT (IN)   :: leps 
   REAL (pr) , INTENT (IN)   :: scl(1:n_var)
-  INTEGER :: ie, type, lflag
+  INTEGER :: ie, trnsf_type, lflag
 
   INTEGER :: j_tmp, nxyz_tmp(3)
 
@@ -2603,8 +2613,8 @@ SUBROUTINE adapt_grid( flag , leps , j_lev_old, j_out, j_mn, j_mx, nxyz_out, ij_
   !
   !------------- Performing a reconstruction check  ----------
   !
-  DO type =0,1
-    CALL db_reconstr_check(   MAXVAL(mxyz)*2**(j_tmp-1) , j_tmp,type , ACTIVE )
+  DO trnsf_type =0,1
+    CALL db_reconstr_check(   MAXVAL(mxyz)*2**(j_tmp-1) , j_tmp,trnsf_type , ACTIVE )
     !IF (wlog) WRITE (6,'("After db_reconstr_check , ", I12," active wlts" )') 
 	 
   END DO
@@ -2617,9 +2627,9 @@ SUBROUTINE adapt_grid( flag , leps , j_lev_old, j_out, j_mn, j_mx, nxyz_out, ij_
   !
   !------------- Performing a recontruction check for ghost points ----------
   !
-  !DO type =0,1
-  type = 0 !only do type 0 reconstruction check on ghost points
-  CALL db_reconstr_check(   MAXVAL(mxyz)*2**(j_tmp-1) , j_tmp,type , GHOST )
+  !DO trnsf_type =0,1
+  trnsf_type = 0 !only do trnsf_type 0 reconstruction check on ghost points
+  CALL db_reconstr_check(   MAXVAL(mxyz)*2**(j_tmp-1) , j_tmp,trnsf_type , GHOST )
   !END DO
 
 
@@ -2669,7 +2679,7 @@ SUBROUTINE adapt_grid( flag , leps , j_lev_old, j_out, j_mn, j_mx, nxyz_out, ij_
  !
  ! Update indices
  !
- CALL indices_db (nwlt_old, nwlt, nwltMbc, nwltj_old, nwltj, new_grid, j_lev_old, j_lev, j_mn, j_mx, 1)
+ CALL indices_db (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev, j_mn, j_mx, 1)
 
 
  ! 
@@ -2703,7 +2713,6 @@ END SUBROUTINE adapt_grid
 SUBROUTINE c_diff_fast(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var )
   USE precision
   USE sizes
-  USE share_vars
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: j_in, nlocal, meth, id
   INTEGER, INTENT(IN) :: ie ! number of dimensions of u(:,1:ie)  we are doing derivative for (forced to 1 for now)
@@ -2745,7 +2754,6 @@ END SUBROUTINE c_diff_fast
 SUBROUTINE c_diff_fast_db(du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, mn_varD, mx_varD , mn_varD2, mx_varD2)
   USE precision
   USE sizes
-  USE share_vars
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: j_in, nlocal, meth, id
   INTEGER, INTENT(IN) :: ie ! number of dimensions of u(:,1:ie)  we are doing derivative for (forced to 1 for now)
@@ -2761,7 +2769,7 @@ SUBROUTINE c_diff_fast_db(du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, m
   INTEGER :: i,j,k,idim
   INTEGER :: ixyz(3),ixyzp(3), ixyz2
 
-  INTEGER :: ibndr, istep, ishift, type
+  INTEGER :: ibndr, istep, ishift, trnsf_type
 !  REAL (pr) tmp
   !
   ! sanity check
@@ -2773,7 +2781,7 @@ SUBROUTINE c_diff_fast_db(du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, m
    
   
 
-  type = 0
+  trnsf_type = 0
 !duh = 0.0_pr  ! is this necessary?
 !d2uh = 0.0_pr ! is this necessary?
 
@@ -2795,7 +2803,7 @@ SUBROUTINE c_diff_fast_db(du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, m
  
      call c_wlt_trns_aux_db(nlocal,  mn_var, mx_var, MAXVAL(nxyz), &
               j, j_lev, &
-             n_prdct, n_updt ,type, jd, prd, WLT_TRNS_FWD )
+             n_prdct, n_updt ,trnsf_type, jd, prd, WLT_TRNS_FWD )
   END DO
 
 !TEST
@@ -2897,7 +2905,7 @@ SUBROUTINE c_diff_fast_db(du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, m
 
 		call c_wlt_trns_aux_db(nlocal,  mn_var, mx_var, MAXVAL(nxyz), &
               j, j_lev, &
-             n_prdct, n_updt ,type, jd, prd,  WLT_TRNS_INV_wGHOST )
+             n_prdct, n_updt ,trnsf_type, jd, prd,  WLT_TRNS_INV_wGHOST )
 
      END IF
 	 
@@ -2968,7 +2976,6 @@ END SUBROUTINE c_diff_fast_db
 SUBROUTINE c_diff_diag( du, d2u, j_in, nlocal, meth, meth1, ID)
   USE precision
   USE sizes
-  USE share_vars
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: j_in, nlocal, meth, meth1, id
   REAL (pr), DIMENSION (1:nlocal,dim), INTENT (INOUT) :: du,d2u
@@ -2977,11 +2984,11 @@ SUBROUTINE c_diff_diag( du, d2u, j_in, nlocal, meth, meth1, ID)
   INTEGER :: i,j,k
   INTEGER :: ix,nx_l,nx_h,ix_even,ix_odd,ixp,ixpm,ix_l,ix_h
   INTEGER :: iy,ny_l,ny_h,iy_even,iy_odd,iyp,iypm,iy_l,iy_h
-  INTEGER :: ibndr, istep, ishift, type
+  INTEGER :: ibndr, istep, ishift, trnsf_type
 
 
 
-  type = 0
+  trnsf_type = 0
 
 !
 !----------------  inverse transform ----------------------
@@ -3053,23 +3060,21 @@ END SUBROUTINE c_diff_diag
 !
 !**************************************************************************
 !
-SUBROUTINE c_diff_diag_bnd(u, du, d2u, j_in, nlocal, meth)
+SUBROUTINE c_diff_diag_bnd(du, d2u, j_in, nlocal, meth)
   USE precision
   USE sizes
-  USE share_vars
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: j_in, nlocal, meth
-  REAL (pr), DIMENSION (1:nlocal), INTENT (IN) :: u
   REAL (pr), DIMENSION (1:nlocal,dim), INTENT (INOUT) :: du,d2u
   REAL (pr), DIMENSION (1:nwlt,dim) :: duh,d2uh
   REAL (pr) :: c_predict
   INTEGER :: i,j,k
   INTEGER :: ix,nx_l,nx_h,ix_even,ix_odd,ixp,ixpm,ix_l,ix_h
   INTEGER :: iy,ny_l,ny_h,iy_even,iy_odd,iyp,iypm,iy_l,iy_h
-  INTEGER :: ibndr, istep, ishift, type
+  INTEGER :: ibndr, istep, ishift, trnsf_type
 
 
-  type = 0
+  trnsf_type = 0
 
 
   DO j = MIN(j_in,j_full),MIN(j_in,j_lev)
@@ -3099,7 +3104,6 @@ SUBROUTINE diff_aux_db (max_nxyz,du, wghd_in, j_in, meth, order, mn_var, mx_var)
 
   USE precision
   USE sizes
-  USE share_vars
   IMPLICIT NONE
   INTEGER, INTENT(IN) ::  j_in, meth, order,max_nxyz, mn_var, mx_var
   REAL (pr), DIMENSION (mn_var:mx_var ,1:nwlt,dim),   INTENT (INOUT) :: du
@@ -3192,7 +3196,6 @@ END SUBROUTINE diff_aux_db
 SUBROUTINE diff_aux_finest_lev_db (max_nxyz,du, wghd_in, j_in, meth, order, mn_var, mx_var)
   USE precision
   USE sizes
-  USE share_vars
   IMPLICIT NONE
   INTEGER, INTENT(IN) ::  j_in, meth, order,max_nxyz, mn_var, mx_var
   REAL (pr), DIMENSION (mx_var-mn_var+1,1:nwlt,dim),   INTENT (INOUT) :: du
@@ -3290,7 +3293,6 @@ SUBROUTINE diff_aux_D1andD2_db (max_nxyz,du, d2u, wghd_in, wghd2_in, j_in, meth,
 
   USE precision
   USE sizes
-  USE share_vars
   IMPLICIT NONE
   INTEGER, INTENT(IN) ::  j_in, meth, orderD1, orderD2,max_nxyz, mn_var, mx_var, mn_varD, mx_varD , mn_varD2, mx_varD2
   REAL (pr), DIMENSION (mn_varD :mx_varD , 1:nwlt,dim), INTENT (INOUT) :: du
@@ -3400,7 +3402,6 @@ SUBROUTINE diff_aux_D1andD2_finest_lev_db (max_nxyz,du, d2u, wghd_in, wghd2_in, 
 
   USE precision
   USE sizes
-  USE share_vars
   IMPLICIT NONE
   INTEGER, INTENT(IN) ::  j_in, meth, orderD1, orderD2,max_nxyz, mn_var, mx_var, mn_varD, mx_varD , mn_varD2, mx_varD2
   REAL (pr), DIMENSION (mn_varD :mx_varD , 1:nwlt,dim), INTENT (INOUT) :: du
@@ -3529,7 +3530,6 @@ SUBROUTINE diff_diag_aux (max_nxyz, du, wghd_in, lv_in, nlv_in,  len_nlv, j_in, 
 
   USE precision
   USE sizes
-  USE share_vars
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: len_nlv, j_in, meth, meth1, order, max_nxyz
   INTEGER, DIMENSION (0:j_lev), INTENT (IN) :: lv_in
@@ -3593,7 +3593,6 @@ SUBROUTINE diff_diag_bnd_aux (max_nxyz, du, wghd_in, wghd2_in, lv_in, nlv_in,  l
 
   USE precision
   USE sizes
-  USE share_vars
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: len_nlv, j_in, meth,max_nxyz
   INTEGER, DIMENSION (0:j_lev), INTENT (IN) :: lv_in
@@ -3633,13 +3632,12 @@ END SUBROUTINE diff_diag_bnd_aux
 ! type = 0 - regular transform
 ! type = 1 - internal transform and along boundaries  
 !
-SUBROUTINE wlt_interpolate(u, ie,  mn_var,mx_var, j_in, j_out, nlocal, type)
+SUBROUTINE wlt_interpolate(u, ie,  mn_var,mx_var, j_in, j_out, nlocal, trnsf_type)
   USE precision
   USE sizes
-  USE share_vars
   USE share_consts
   IMPLICIT NONE
-  INTEGER, INTENT(IN) :: nlocal, j_in, j_out, type,ie, mn_var,mx_var
+  INTEGER, INTENT(IN) :: nlocal, j_in, j_out, trnsf_type,ie, mn_var,mx_var
   REAL (pr), DIMENSION (1:nlocal,ie), INTENT (INOUT) :: u
   REAL (pr) :: c_predict
   INTEGER , DIMENSION(6)::  ibch
@@ -3657,7 +3655,7 @@ SUBROUTINE wlt_interpolate(u, ie,  mn_var,mx_var, j_in, j_out, nlocal, type)
   ! some entries by level
   !  
   ibch = 0
-  IF(type == 1) ibch = ibc
+  IF(trnsf_type == 1) ibch = ibc
 
 
   !
@@ -3674,7 +3672,7 @@ SUBROUTINE wlt_interpolate(u, ie,  mn_var,mx_var, j_in, j_out, nlocal, type)
 			         
 		call c_wlt_trns_aux_db(nlocal,  mn_var, mx_var, MAXVAL(nxyz), &
               j, j_lev, &
-             n_prdct, n_updt ,type, jd, prd, WLT_TRNS_FWD )
+             n_prdct, n_updt ,trnsf_type, jd, prd, WLT_TRNS_FWD )
   END DO
 
 !
@@ -3684,7 +3682,7 @@ SUBROUTINE wlt_interpolate(u, ie,  mn_var,mx_var, j_in, j_out, nlocal, type)
 
 		call c_wlt_trns_aux_db(nlocal,  mn_var, mx_var, MAXVAL(nxyz), &
               j, j_lev, &
-             n_prdct, n_updt ,type, jd, prd, WLT_TRNS_INV )
+             n_prdct, n_updt ,trnsf_type, jd, prd, WLT_TRNS_INV )
 
   END DO
 
@@ -3700,17 +3698,16 @@ SUBROUTINE wlt_interpolate(u, ie,  mn_var,mx_var, j_in, j_out, nlocal, type)
 END SUBROUTINE wlt_interpolate
 
 
-SUBROUTINE indices_db (nwlt_old, nwlt, nwltMbc, nwltj_old, nwltj, new_grid, j_lev_old, j_lev_new, j_mn, j_mx, ireg)
+SUBROUTINE indices_db (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev_new, j_mn, j_mx, ireg)
   USE precision
-  USE share_vars  
   USE pde
   USE share_consts
   IMPLICIT NONE
   INTEGER, INTENT (IN) :: j_mn, j_mx, ireg
-  INTEGER, INTENT (INOUT) :: j_lev_new, j_lev_old, nwlt, nwltMbc, nwlt_old, nwltj, nwltj_old
+  INTEGER, INTENT (INOUT) :: j_lev_new, j_lev_old, nwlt, nwlt_old, nwltj, nwltj_old
   LOGICAL, INTENT (INOUT) :: new_grid
   LOGICAL :: lchk,check1,check2
-  INTEGER :: i,ii,ih,j,k,l,meth,nD,type,iup,idwn
+  INTEGER :: i,ii,ih,j,k,l,meth,nD,trnsf_type,iup,idwn
   INTEGER :: ix,ix_l,ix_h,ixpm,ix_even,ix_odd
   INTEGER :: iy,iy_l,iy_h
   INTEGER :: iz,iz_l,iz_h
@@ -3719,9 +3716,22 @@ SUBROUTINE indices_db (nwlt_old, nwlt, nwltMbc, nwltj_old, nwltj, new_grid, j_le
   INTEGER :: iuph, idwnh
   INTEGER :: idim
   REAL (pr) :: dxyz(dim)
+  LOGICAL , SAVE :: start_up = .TRUE.
 
+
+ ! 
+ ! Things that get done once at startup that do not depend on if we are doing a restart
+ !
+ IF( start_up ) THEN
+    start_up = .FALSE.
+	ALLOCATE(face_type_map(0:3**dim-1) ) 
+ END IF
+ 
+   
  IF (ireg == -1 ) THEN !Restart version
     nwltj=2*nwlt
+	ALLOCATE(Nwlt_lev(1:j_mx,0:1)) ! allocates only once for all levels up to j_mx
+
     ALLOCATE(x(1:nwlt,1:dim))
     ALLOCATE(h(1:j_lev,1:dim))
     ALLOCATE(wgh_df(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3))
@@ -3741,12 +3751,13 @@ SUBROUTINE indices_db (nwlt_old, nwlt, nwltMbc, nwltj_old, nwltj, new_grid, j_le
  
     nwltj_old =0
  ELSE IF (ireg == 0) THEN !first initialization call
-    j_lev = j_mn + 1 ! set current wavelet transform level to atleast minimum level
+    j_lev = j_lev_init ! set current wavelet transform level to atleast minimum level
     j_lev = MIN( j_lev, j_mx ) ! set current wavelet transform level to below the max level
     nwltj=2*nwlt 
     nxyz(1:2)=mxyz(1:2)*2**(j_lev-1) !calculate non-adaptive resolution from levels and M
     nxyz(3)=mxyz(3)*2**(jd*(j_lev-1)) !calculate non-adaptive resolution from levels and M
 	maxval_nxyz = MAXVAL(nxyz)
+	ALLOCATE(Nwlt_lev(1:j_mx,0:1)) ! allocates only once for all levels up to j_mx
     ALLOCATE(nlv(1:4,1:nwlt) )
 	ALLOCATE(lv(0:j_mx_db))
     ALLOCATE(lvj(0:j_mx_db)) 
@@ -3795,7 +3806,7 @@ SUBROUTINE indices_db (nwlt_old, nwlt, nwltMbc, nwltj_old, nwltj, new_grid, j_le
     ALLOCATE(wgh_df(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3))
     ALLOCATE(wgh_d2f(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3) )
     wgh_df = 0.0_pr; wgh_d2f = 0.0_pr
-    xx=0.0_pr; wrk=0.0_pr; h = 0.0_pr; lv =0
+    xx=0.0_pr;  h = 0.0_pr; lv =0
 
     ! calculate dx and xx for each dim
     ! dx is delta x and xx(i,1), xx(i,2), xx(i,3) is the real space coordinates of point i
@@ -3901,35 +3912,43 @@ SUBROUTINE indices_db (nwlt_old, nwlt, nwltMbc, nwltj_old, nwltj, new_grid, j_le
 
   IF(nwlt == nwlt_old ) then
 	new_grid = .FALSE.
+  ELSE
+     IF( ALLOCATED(indx_list_DB_array) )  DEALLOCATE(indx_list_DB_array)
+	 ALLOCATE(indx_list_DB_array(1:nwlt))
+
   END IF
   nwlt_old = nwlt
+
+
+
+
 END SUBROUTINE indices_db
 
 !
 ! Initialize new Field data base
 !
-SUBROUTINE init_DB (nwlt_old, nwlt, nwltMbc, nwltj_old, nwltj, new_grid,&
-          & j_lev_old, j_lev_a, j_mn_init, j_mn, j_mx, max_nxyz, nxyz_a)
+SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
+          & j_lev_old, j_lev_a, j_mn_init, j_mn, j_mx, max_nxyz, nxyz_a, IC_from_restart_file)
   USE precision
-  USE share_vars  
   USE pde
   USE share_consts
   USE field
   IMPLICIT NONE
   INTEGER, INTENT (IN) :: j_mn, j_mx, j_mn_init, max_nxyz, nxyz_a(1:3) 
-  INTEGER, INTENT (INOUT) :: j_lev_old, nwlt, nwltMbc, nwlt_old, nwltj, nwltj_old, j_lev_a
+  INTEGER, INTENT (INOUT) :: j_lev_old, nwlt, nwlt_old, nwltj, nwltj_old, j_lev_a
   LOGICAL, INTENT (INOUT) :: new_grid
-  INTEGER :: type, ireg, j_mn_tmp
+  LOGICAL, INTENT (IN)    ::  IC_from_restart_file ! true if restart or IC from restart file
+  INTEGER :: trnsf_type, ireg, j_mn_tmp
 
   REAL(pr) :: u_tmp(1:nwlt,1) !used with restart call to update_u_from_db
 
 	ireg=0
-	IF(ICrestart ) ireg=-1
+	IF(IC_from_restart_file ) ireg=-1
 
     !
 	! If we are restarting we use j_mn as the lowest level instead of j_mn_init.
 	!
-	IF(ICrestart ) THEN
+	IF((IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) ) THEN
 		j_mn_tmp = j_mn
 	ELSE
 		j_mn_tmp = j_mn_init
@@ -3941,12 +3960,12 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltMbc, nwltj_old, nwltj, new_grid,&
 	!
     ! Initialize the field data base
     !
-    CALL init_lines_db(j_mn , j_mx, ICrestart  ) ! SHOULD BE J_MN_TMP??
+    CALL init_lines_db(j_mn_tmp , j_mx, IC_from_restart_file  ) ! 
 
 
-    IF(.NOT. ICrestart ) THEN
+    IF(.NOT. IC_from_restart_file ) THEN
 		nwlt = db_nwlt
-		j_lev = j_mn + 1 ! set current wavelet transform level to atleast minimum level ! SHOULD BE J_MN_TMP??
+		j_lev = j_mn_tmp + 1 ! set current wavelet transform level to atleast minimum level ! 
 		j_lev = MIN( j_lev, j_mx ) ! set current wavelet transform level to below the max level
 	END IF
 
@@ -3958,7 +3977,7 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltMbc, nwltj_old, nwltj, new_grid,&
 
 	ALLOCATE( ix_lh_db(0:MAXVAL(mxyz)*2**(j_mx-1),1:3,j_mx,0:1) )
 
-	CALL indices_db (nwlt_old, nwlt, nwltMbc, nwltj_old, nwltj, new_grid,&
+	CALL indices_db (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
 		& j_lev_old, j_lev_a, j_mn_tmp, j_mx, ireg)
 
 	CALL accel_indices_db( ix_lh_db(:,:,:,:) , & 
@@ -3970,7 +3989,7 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltMbc, nwltj_old, nwltj, new_grid,&
 	!
 	! If not restarting
 	!
-	not_ICrestart: IF( .NOT. ICrestart )  THEN
+	not_IC_restart: IF( .NOT. IC_from_restart_file )  THEN
 
 		!
 		!Allocate field variables
@@ -4005,21 +4024,21 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltMbc, nwltj_old, nwltj, new_grid,&
 		!
 		CALL update_db_from_u(  u , nwlt ,n_var  , 1, n_var, 1  )
 		
-	END IF not_ICrestart 
+	END IF not_IC_restart 
 
 END SUBROUTINE init_DB
 
 
 
-SUBROUTINE weights (n_wlt )
+SUBROUTINE weights ( )
   !--Calculates weights for volume integration based on the Trapezoid
   !--integration rule (second-order accurate).
   USE precision
-  USE share_vars
+  USE sizes
   USE pde
   IMPLICIT NONE
  
-  INTEGER , INTENT(IN) ::n_wlt
+
 
   INTEGER :: idim, iidim  ,  indx_line, indx_flat, i, ii, iii, iiwrap, ii2, iiwrap2, j, j_curr_3d
   INTEGER :: ixyz_loc(3), ixyz_db(3)
@@ -4047,6 +4066,11 @@ SUBROUTINE weights (n_wlt )
   REAL (pr)            :: lxyz(1:dim), shft(1:2)
 
  
+ !COMMENTED OUT TO TEST
+!PRINT  *,' NO weights for testing.. !!!!'
+!  dA = 1.0_pr/nwlt
+!IF( .FALSE. ) THEN
+
     dir(0) = -1.0_pr  !used in looking at points positive or negative from a point
 	dir(1) = 1.0_pr 
 
@@ -4172,6 +4196,9 @@ SUBROUTINE weights (n_wlt )
 
 													!find location of point to the right/left on this level in previous dimensions
 													ii2 = indx_line+perm(iidim, prev)*2**(j_lev-j) !offset in positive or negative direction
+													ii2 = (1-prd(iidim)) * MIN(MAX(0,ii2),nxyz(iidim)) + prd(iidim)*ii2
+													!IF( ii2 < 0 ) ii2 = 0
+													!IF(  ii2>nxyz(iidim) ) ii2 = nxyz(iidim) 
 													iiwrap2 = (1-prd(iidim))*ii2+prd(iidim)*MOD(ii2+9*nxyz(iidim),nxyz(iidim)) !wrap around if periodic
 													
 													shft = 0.0_pr
@@ -4208,10 +4235,40 @@ SUBROUTINE weights (n_wlt )
 		END DO ! ln = 1, nlines		
 
 	END DO ! idim = 1,dim 
-
+!END IF !TEST
  sumdA = sum(dA) ! calculate here to use in varies places
 
 END SUBROUTINE weights
+
+SUBROUTINE release_memory_DB
+  USE precision
+  IMPLICIT NONE
+			  
+   DEALLOCATE (	xx, Nwlt_lev, indx_DB)
+
+END SUBROUTINE release_memory_DB
+
+SUBROUTINE local_lowpass_filt(u, fu, j_in, nlocal, ie, mn_var, mx_var )
+  USE precision
+  USE sizes
+  IMPLICIT NONE
+  INTEGER, INTENT(IN) :: j_in, nlocal
+  INTEGER, INTENT(IN) :: ie ! number of dimensions of u(:,1:ie)  we are doing derivative for (forced to 1 for now)
+  INTEGER, INTENT(IN) ::  mn_var, mx_var   ! min and max of second index of u that we are doing the 1st derivatives for.
+  INTEGER :: i
+  REAL (pr), DIMENSION (1:nlocal, ie), INTENT (IN) :: u
+  REAL (pr), DIMENSION (ie, 1:nlocal), INTENT (INOUT) :: fu
+
+
+  PRINT *,'ERROR local_lowpass_filt(), not defined for lined db version of code..yet'
+  Print *,'Exiting..'
+  STOP
+
+  !DO i = mn_var, mx_var
+!	CALL local_lowpass_filt_wrk(i, u, fu , j_in, nlocal, ie)
+  !END DO
+
+END SUBROUTINE local_lowpass_filt
 
 
 !

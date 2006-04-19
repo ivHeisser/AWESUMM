@@ -372,7 +372,7 @@ SUBROUTINE user_initial_conditions (u, nwlt, ieq, t_local)
 			   !--Set weights for area/volume associated with each wlt collocation point
 			   IF(ALLOCATED(dA)) DEALLOCATE (dA)
 			   ALLOCATE (dA(1:nwlt))
-			   CALL weights(nwlt)
+			   CALL weights
 
 			   CALL Linsolve (u(1:nwlt,1:n_integrated), f(1:nwlt,1:n_integrated), tol, nwlt, &
 					n_integrated, Lu, Lu_diag)

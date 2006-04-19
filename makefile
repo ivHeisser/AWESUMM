@@ -10,6 +10,11 @@
 # gmake DB=db_wrk CASE=case_isoturb_Lagrangian_Mdl wlt_3d
 # gmake DB=db_lines CASE=case_isoturb_timeint_cn wlt_3d
 #
+# Running Test Cases:
+# gmake DB=db_wrk TEST_CASE_elliptic_tst1
+# gmake DB=db_wrk TEST_CASE_small_vortex_array_tst1
+#
+#
 # First, include the master makefile.  
 # This low-level makefile assumes that master.Makefile  
 # is two directories above the current directory.  
@@ -60,6 +65,7 @@ else
 # Pseudo Lines DB
 ifeq ($(DB),pseudo_db_lines)
 DATA_STRUCT_SPECIFIC_WLT = db_lines.o wavelet_3d_lines.o
+DATA_STRUCT_SPECIFIC_WLT_VARS = wavelet_3d_lines_vars.o
 DBNAME = pseudo_dblines
 theDB: 
 	@echo 'DB is defined: ' $(DB)
@@ -68,9 +74,17 @@ else
 # working array version
 ifeq ($(DB),db_wrk)
 DATA_STRUCT_SPECIFIC_WLT = wavelet_3d_wrk.o
+DATA_STRUCT_SPECIFIC_WLT_VARS = wavelet_3d_wrk_vars.o
 DBNAME = wrk
 theDB: 
 	@echo 'DB is defined: ' $(DB)
+	@echo 'OBJ =  ' $(OBJ)
+	@echo 'TEST_CASE_NAM =  ' $(TEST_CASE_NAME)
+	@echo 'TEST_INP  =  ' $(TEST_INP)
+	@echo 'TEST_OUT  =  ' $(TEST_OUT)
+	@echo 'EXEC  =  ' $(EXEC)
+	@echo 'CASE  =  ' $(CASE)
+
 else
 theDB:
 	$(error 'DB is not correctly defined. Db types: db_lines, db_wrk')
@@ -82,23 +96,40 @@ endif
 #
 # set executable name based on DB and CASE
 #
-EXEC = wlt_3d_${DBNAME}_${CASE}.out
+EXEC = $(dir ${CASE})/wlt_3d_${DBNAME}_$(basename $(notdir ${CASE})).out
 
 #ifeq "$(VERSION)" "PROFILE"
 
 SHARED_OBJ =    shared_modules.o
 #reverse_endian.o (place after ${EOBJ})
-OBJ  	=       ${EOBJ}  fft/fftpacktvms.o fft/fft.interface.temperton.o \
+#OLD OBJ  	=       ${EOBJ}  fft/fftpacktvms.o fft/fft.interface.temperton.o \
+#OLD		fft/fft.o  \
+#OLD		fft/fft_util.o fft/spectra.o fft/ch_resolution_fs.o \
+#OLD		wavelet_3d.o  user_case_db_defs.o  $(DATA_STRUCT_SPECIFIC_WLT)\
+#OLD		elliptic_solve_3d.o vector_util.o util_3d.o  input_files_reader.o  $(CASE).o \
+#OLD		time_int_cn.o read_data_wray.o read_init.o   \
+#OLD		 io_3d.o  default_util.o user_elliptic_IC.o \
+#OLD		time_integration_meth2_aux.o time_integration_meth2.o   \
+#OLD		time_int_krylov_3d.o  \
+#OLD		gaussq.o dgamma.o r1mach.o d1mach.o \
+#OLD		wlt_3d_main.o 
+
+
+
+OBJ  	=       shared_modules.o ${EOBJ}  fft/fftpacktvms.o fft/fft.interface.temperton.o \
 		fft/fft.o  \
-		fft/fft_util.o fft/spectra.o fft/ch_resolution_fs.o \
-		wavelet_3d.o  user_case_db_defs.o  $(DATA_STRUCT_SPECIFIC_WLT)\
-		elliptic_solve_3d.o vector_util.o util_3d.o  input_files_reader.o  $(CASE).o \
-		time_int_cn.o read_data_wray.o read_init.o   \
-		 io_3d.o  default_util.o user_elliptic_IC.o \
-		time_integration_meth2_aux.o time_integration_meth2.o   \
-		time_int_krylov_3d.o  \
-		gaussq.o dgamma.o r1mach.o d1mach.o \
+		wavelet_3d_vars.o  additional_nodes.o fft/fft_util.o fft/spectra.o fft/ch_resolution_fs.o \
+		zgetri.o zgetrf.o  elliptic_solve_3d_vars.o io_3d_vars.o \
+		$(DATA_STRUCT_SPECIFIC_WLT_VARS) wavelet_3d.o  $(DATA_STRUCT_SPECIFIC_WLT)   \
+		elliptic_solve_3d.o vector_util.o input_files_reader.o wavelet_filters_vars.o \
+		util_3d.o wavelet_filters.o  $(CASE).o \
+		io_3d.o default_util.o  read_data_wray.o \
+		read_init.o time_int_cn.o time_int_krylov_3d.o \
+		wlt_3d_main.o reverse_endian.o \
+		r1mach.o needblas.o gaussq.o dtrsm.o dqage.o dqag.o dgels.o dgeev.o \
+		dgamma.o derfc.o derf.o d1mach.o \
 		wlt_3d_main.o 
+
 
 ifndef LIB_LAPACK
 LAPACK_OBJ = dgels.o zgetri.o zgetrf.o dgeev.o  dqag.o \
@@ -118,12 +149,11 @@ endif
 
 
 
-wlt_3d : theDB theCase $(SHARED_OBJ) $(READNETCDF) $(OBJ)     $(LAPACK_OBJ)
+wlt_3d : theDB theCase  $(READNETCDF) $(OBJ)     $(LAPACK_OBJ)
 	@echo 'endienness = ' $(ENDIENNESS)
 	@echo 'Compiling on ' $(COMPILE_MACHINE)
-	$(FC) $(FFLAGS) $(SHARED_OBJ)  $(OBJ)  \
-	  $(NETCDFLINK) \
-		$(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC)
+	@echo 'OBJ =  ' $(OBJ)
+	$(FC) $(FFLAGS) $(SHARED_OBJ)  $(OBJ) $(NETCDFLINK) $(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC)
 
 
 
@@ -134,11 +164,10 @@ all: wlt_3d.out  isopost inter
 #
 # Get case we are compiling for from command line arg
 #
+theCase:
 ifdef CASE
-theCase: 
 	@echo 'CASE is defined: ' $(CASE)
 else
-theCase:
 	$(error 'ERROR: CASE is not defined. The correct syntax is: gmake CASE=casename')
 endif
 
@@ -189,11 +218,70 @@ convert: theDB
 	gmake ENDIENNESS=$(ENDIENNESS) DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT) )
 
 
+
+#########################################################################################################
+# BEGIN TEST CASES
+#########################################################################################################
+
+
+
+#
+# Elliptic case, 3D with non-periodic BC's
+# For any case we must define two things:
+# 1) TEST_CASE_NAME
+# 2) TEST_CASE_DIR
+#
+TEST_CASE_elliptic_tst1:	TEST_CASE_NAME = case_elliptic_poisson
+TEST_CASE_elliptic_tst1:	TEST_CASE_DIR  = TestCases/EllipticTest1
+TEST_CASE_elliptic_tst1:	TEST_CASE
+
+
+#
+# Time evolution of decaying isotropic turbulence case, 3D with periodic BC's
+# For any case we must define two things:
+# 1) TEST_CASE_NAME
+# 2) TEST_CASE_DIR
+#
+TEST_CASE_isoturb_tst1:	TEST_CASE_NAME = case_isoturb_Lagrangian_Mdl.DeltaMij
+TEST_CASE_isoturb_tst1:	TEST_CASE_DIR  = TestCases/IsoturbTest1
+TEST_CASE_isoturb_tst1:	TEST_CASE
+
+
+#
+# Time evolution of decaying isotropic turbulence case, 3D with periodic BC's
+# For any case we must define two things:
+# 1) TEST_CASE_NAME
+# 2) TEST_CASE_DIR
+#
+TEST_CASE_small_vortex_array_tst1:	TEST_CASE_NAME = case_small_vortex_array
+TEST_CASE_small_vortex_array_tst1:	TEST_CASE_DIR  = TestCases/SmallVortexArrayTest1
+TEST_CASE_small_vortex_array_tst1:	TEST_CASE
+
+
+#
+# Run Generic TEST CASE
+#
+TEST_CASE:	TEST_INP = ./${TEST_CASE_NAME}.inp
+TEST_CASE:	TEST_OUT = ./${TEST_CASE_NAME}.testing.output
+TEST_CASE:	EXEC = $(dir ${CASE})/wlt_3d_${DBNAME}_${TEST_CASE_NAME}.out
+TEST_CASE:  CASE = ${TEST_CASE_DIR}/${TEST_CASE_NAME}
+TEST_CASE: clean
+	(gmake DB=$(DB) CASE=$(CASE) wlt_3d );
+	(cd $(dir ${EXEC}) ; rm -f results/*.res results/*.exact.soln results/*._log ; ./$(notdir ${EXEC}) ${TEST_INP} >  ${TEST_OUT} );
+
+
+#########################################################################################################
+# END BEGIN TEST CASES
+#########################################################################################################
+
+#OLD: @\rm   $(CLEANFLS); \
+
 clean:
 	@\rm   $(CLEANFLS); \
-	(cd post_process ; gmake clean) ;\
-	(cd post_process/view_spectra ; gmake clean) ;\
-	(cd post_process/convert_output_format ; gmake clean)
+	(cd post_process ; gmake --ignore-errors clean) ;\
+	(cd post_process/view_spectra ; gmake --ignore-errors clean) ;\
+	(cd post_process/convert_output_format ; gmake --ignore-errors clean) ;\
+	(find .   \(  -name '*.o' \)  -exec rm -f  {} \; ) ;
 
 tartest:
 	echo $(FTAR)

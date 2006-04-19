@@ -100,7 +100,6 @@ NODEP_F90_C_WLT=\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\share_consts.mod"\
-	".\Debug\share_vars.mod"\
 	".\Debug\sizes.mod"\
 	".\Debug\SPECTRA_MODULE.mod"\
 	".\Debug\turbulence_statistics.mod"\
@@ -168,7 +167,7 @@ SOURCE=..\..\fft\fft_util.f90
 NODEP_F90_FFT_U=\
 	".\Debug\fft_module.mod"\
 	".\Debug\precision.mod"\
-	".\Debug\share_vars.mod"\
+	".\Debug\wlt_vars.mod"\
 	
 
 !IF  "$(CFG)" == "stats_isoturb - Win32 Release"
@@ -214,16 +213,20 @@ NODEP_F90_INPUT=\
 
 SOURCE=..\..\io_3d.f90
 NODEP_F90_IO_3D=\
+	".\Debug\elliptic_vars.mod"\
 	".\Debug\endianness_mod.mod"\
 	".\Debug\field.mod"\
 	".\Debug\input_file_reader.mod"\
+	".\Debug\misc_vars.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
-	".\Debug\share_consts.mod"\
 	".\Debug\share_kry.mod"\
-	".\Debug\share_vars.mod"\
 	".\Debug\sizes.mod"\
+	".\Debug\user_case.mod"\
+	".\Debug\wlt_filt_mask.mod"\
 	".\Debug\wlt_trns_mod.mod"\
+	".\Debug\wlt_trns_util_mod.mod"\
+	".\Debug\wlt_vars.mod"\
 	
 
 !IF  "$(CFG)" == "stats_isoturb - Win32 Release"
@@ -283,10 +286,13 @@ NODEP_F90_TURB_=\
 # End Source File
 # Begin Source File
 
+SOURCE=..\user_case_stubs.f90
+# End Source File
+# Begin Source File
+
 SOURCE=..\..\wavelet_3d.f90
 NODEP_F90_WAVEL=\
 	".\Debug\precision.mod"\
-	".\Debug\share_vars.mod"\
 	
 
 !IF  "$(CFG)" == "stats_isoturb - Win32 Release"
@@ -302,13 +308,15 @@ NODEP_F90_WAVEL=\
 
 SOURCE=..\..\wavelet_3d_wrk.f90
 NODEP_F90_WAVELE=\
+	".\Debug\elliptic_vars.mod"\
 	".\Debug\field.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\share_consts.mod"\
-	".\Debug\share_vars.mod"\
 	".\Debug\sizes.mod"\
+	".\Debug\util_vars.mod"\
 	".\Debug\wlt_trns_util_mod.mod"\
+	".\Debug\wlt_vars.mod"\
 	
 
 !IF  "$(CFG)" == "stats_isoturb - Win32 Release"

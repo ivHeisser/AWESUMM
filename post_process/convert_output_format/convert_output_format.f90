@@ -55,7 +55,7 @@ PROGRAM convert_output_format
   INTEGER :: len_write
   !supported formats
   INTEGER               :: format_num
-
+  INTEGER :: wlt_fmly
 
 
   REAL (pr), DIMENSION (6) :: bounds
@@ -89,6 +89,7 @@ PROGRAM convert_output_format
 !!END FUNCTION write_real_3
 !!END INTERFACE
 
+
 !
 !  Get command line arguments.  
 !  Uses string file_name2 defined in module share_vars_local
@@ -119,6 +120,11 @@ PROGRAM convert_output_format
   PRINT *, 'j_out ', j_out_in
   PRINT *, 'output_format ', output_format
 
+
+  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+  !Oleg: need to deal with wlt_fmly from input
+   wlt_fmly = 1 ! temporiry fix, need to be read from the file
+  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
   CALL check_format(output_format, format_num)
 
@@ -294,9 +300,9 @@ PRINT *,' MAXVAL(ABS(u(1:nwlt,6))) = ', MAXVAL(ABS(u(1:nwlt,6)))
 		! will be interpolated to the full grid.
 		!
 		PRINT *,'before c_wlt_trns_interp  j_lev , j_out ',j_lev , j_out
-		CALL c_wlt_trns_interp (u_out(1,:,:,:), u(1:nwlt,1), nxyz_out, nwlt, j_lev, j_out, scl(1)*eps_post)
-		CALL c_wlt_trns_interp (u_out(2,:,:,:), u(1:nwlt,2), nxyz_out, nwlt, j_lev, j_out, scl(2)*eps_post)
-		CALL c_wlt_trns_interp (u_out(3,:,:,:), u(1:nwlt,3), nxyz_out, nwlt, j_lev, j_out, scl(3)*eps_post)
+		CALL c_wlt_trns_interp (u_out(1,:,:,:), u(1:nwlt,1), nxyz_out, nwlt, j_lev, j_out, wlt_fmly, scl(1)*eps_post)
+		CALL c_wlt_trns_interp (u_out(2,:,:,:), u(1:nwlt,2), nxyz_out, nwlt, j_lev, j_out, wlt_fmly, scl(2)*eps_post)
+		CALL c_wlt_trns_interp (u_out(3,:,:,:), u(1:nwlt,3), nxyz_out, nwlt, j_lev, j_out, wlt_fmly, scl(3)*eps_post)
 
 	END IF !( make_real_space ) 
 
@@ -371,9 +377,9 @@ PRINT *,' MAXVAL(ABS(u(1:nwlt,6))) = ', MAXVAL(ABS(u(1:nwlt,6)))
      ! will be interpolated to the full grid.
      !
 	 IF( make_real_space ) THEN
-		 CALL c_wlt_trns_interp (u_out(1,:,:,:), u(1:nwlt,4), nxyz_out, nwlt, j_lev, j_out, 0.0_pr)
-		 CALL c_wlt_trns_interp (u_out(2,:,:,:), u(1:nwlt,5), nxyz_out, nwlt, j_lev, j_out, 0.0_pr)
-		 CALL c_wlt_trns_interp (u_out(3,:,:,:), u(1:nwlt,6), nxyz_out, nwlt, j_lev, j_out, 0.0_pr)
+		 CALL c_wlt_trns_interp (u_out(1,:,:,:), u(1:nwlt,4), nxyz_out, nwlt, j_lev, j_out, wlt_fmly, 0.0_pr)
+		 CALL c_wlt_trns_interp (u_out(2,:,:,:), u(1:nwlt,5), nxyz_out, nwlt, j_lev, j_out, wlt_fmly, 0.0_pr)
+		 CALL c_wlt_trns_interp (u_out(3,:,:,:), u(1:nwlt,6), nxyz_out, nwlt, j_lev, j_out, wlt_fmly, 0.0_pr)
      END IF !( make_real_space ) 
 
 

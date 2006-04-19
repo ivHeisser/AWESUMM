@@ -95,8 +95,10 @@ c
       if (x.lt.0.0d0 .and. x+dble(float(n-2)).eq.0.d0) call seteru (
      1  31hdgamma  x is a negative integer, 31, 4, 2)
       if (x.lt.(-0.5d0) .and. dabs((x-dint(x-0.5d0))/x).lt.dxrel) call
-     1  seteru (68hdgamma  answer lt half precision because x too near n
-     2egative integer, 68, 1, 1)
+     1 seteru ( 51hdgamma answ lt half precsn bcs x ~ negative integer, 
+     2 51, 1, 1)
+c dgamma  answer lt half precision because x too near negative integer
+
       if (y.lt.xsml) call seteru (
      1  54hdgamma  x is so close to 0.0 that the result overflows,
      2  54, 5, 2)

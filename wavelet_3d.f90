@@ -4,6 +4,8 @@
 !
 
 MODULE wlt_trns_util_mod
+  USE wlt_trns_vars
+  USE sizes
   IMPLICIT NONE
 
   !TEST
@@ -31,6 +33,25 @@ PURE FUNCTION ij2j (ij, j)
   END DO
   ij2j = j-k
 END FUNCTION ij2j
+
+PURE FUNCTION ixyz2j (ixyz, Jmx) RESULT(j)
+  USE precision
+  USE wlt_vars
+  IMPLICIT NONE 
+  INTEGER, INTENT (IN):: Jmx
+  INTEGER, DIMENSION(dim), INTENT (IN):: ixyz
+  INTEGER :: i, j, k
+  j = 1
+  DO i = 1,dim
+     k = 0
+     DO WHILE (MOD(ixyz(i)+2**k, 2**(k+1)) /= 0 .AND. k < Jmx-1)
+        k = k + 1
+     END DO
+     j = MAX(j,Jmx-k)
+  END DO  
+
+END FUNCTION ixyz2j
+
 
 !
 !*************************************************************
@@ -232,6 +253,124 @@ PURE FUNCTION imp6(i) RESULT(iarray)
 
 END FUNCTION imp6
 
+!------------- auxiliary routines for exctracting arrays or data from indx_DB
+
+SUBROUTINE get_all_local_h (h_arr)
+  USE precision
+  USE sizes
+  USE wlt_vars
+  USE wlt_trns_vars
+
+  IMPLICIT NONE
+  REAL (pr), DIMENSION (nwlt,dim), INTENT (INOUT)    :: h_arr(dim,nwlt)
+
+  INTEGER, DIMENSION (dim)   :: ixyz
+  INTEGER :: i, k, ii, j, j_df, wlt_type, face_type, idim
+  INTEGER, DIMENSION(0:dim) :: i_p
+
+  i_p(0) = 1
+  DO i=1,dim
+     i_p(i) = i_p(i-1)*(1+nxyz(i))
+  END DO
+  DO j = 1, j_lev
+     DO wlt_type = MIN(j-1,1),2**dim-1
+        DO face_type = 0, 3**dim - 1
+           DO j_df = j, j_lev
+              DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                 ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+                 ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
+                 i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                 DO idim = 1, dim
+                    h_arr(idim,i) = MAX ( xx(MIN(ixyz(idim)+2**(j_lev-j_df),nxyz(idim)),idim) - xx(ixyz(idim),idim), &
+                         xx(ixyz(idim),idim) - xx(MAX(ixyz(idim)-2**(j_lev-j_df),0),idim) )
+                 END DO
+              END DO
+           END DO
+        END DO
+     END DO
+  END DO
+
+END SUBROUTINE get_all_local_h
+
+!  returns iloc with shifted indices of all points of given face_type and j <= jlev
+SUBROUTINE get_all_indices_by_face (face_type, jlev, nloc, iloc)
+  USE precision
+  USE sizes
+  USE wlt_vars
+  USE wlt_trns_vars
+
+  IMPLICIT NONE
+  INTEGER, INTENT (IN) :: face_type, jlev
+  INTEGER, INTENT (OUT) :: nloc
+  INTEGER, DIMENSION(nwlt), INTENT (OUT) :: iloc
+
+  INTEGER :: dnloc
+  INTEGER :: j, j_df, wlt_type
+  
+  nloc  = 0
+  dnloc = 0
+  DO j = 1, jlev
+     DO wlt_type = MIN(j-1,1),2**dim-1
+        DO j_df = j, j_lev
+           dnloc = indx_DB(j_df,wlt_type,face_type,j)%length
+           IF(dnloc > 0) THEN
+              iloc(nloc+1:nloc+dnloc) = indx_DB(j_df,wlt_type,face_type,j)%p(1:dnloc)%i + indx_DB(jlev,wlt_type,face_type,j)%shift
+              
+			  ! error check REMOVE
+			  IF( MINVAL(iloc(nloc+1:nloc+dnloc)) <= 0 ) THEN
+			     PRINT *,'ERROR in get_all_indices_by_face '
+				 STOP
+			  END IF
+			  nloc = nloc + dnloc
+           END IF
+        END DO
+     END DO
+  END DO
+
+END SUBROUTINE get_all_indices_by_face
+
+!  returns iloc with shifted indices of all points of given types
+!  asssumes that data are provided on jlev <= j_lev
+SUBROUTINE get_indices_and_cooridnates_by_types (wlt_types, face_types, js, jlev, nloc, iloc, indx)
+  USE precision
+  USE sizes
+  USE wlt_vars
+  USE wlt_trns_vars
+  IMPLICIT NONE
+  INTEGER, DIMENSION(0:1), INTENT (IN) :: wlt_types, face_types, js
+  INTEGER, INTENT(IN) :: jlev
+  INTEGER, INTENT (OUT) :: nloc
+  INTEGER, DIMENSION(nwlt), INTENT (OUT) :: iloc
+  INTEGER, DIMENSION(nwlt,1:dim), INTENT (OUT) :: indx
+  INTEGER :: wlt_type, face_type, k, j, j_df
+  INTEGER, DIMENSION(0:dim) :: i_p
+  INTEGER :: dnloc, ixyz
+  
+  nloc  = 0
+  dnloc = 0
+  i_p(0) = 1
+  DO k=1,dim
+     i_p(k) = i_p(k-1)*(1+nxyz(k))
+  END DO
+  DO j = MAX(1,js(0)), MIN(jlev,js(1))
+     DO face_type = MAX(0,face_types(0)),MIN(3**dim-1,face_types(1))
+        DO wlt_type = MAX(0,wlt_types(0)),MIN(2**dim-1,wlt_types(1))
+           DO j_df = j, j_lev
+              dnloc = indx_DB(j_df,wlt_type,face_type,j)%length
+              IF(dnloc > 0) THEN
+                 DO k = 1,dnloc
+                    iloc(nloc+k) = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i + indx_DB(jlev,wlt_type,face_type,j)%shift
+                    ixyz = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+                    indx(nloc+k,1:dim) = INT(MOD(ixyz-1,i_p(1:dim))/i_p(0:dim-1))
+                 END DO
+                 nloc = nloc + dnloc
+              END IF
+           END DO
+        END DO
+     END DO
+  END DO
+
+END SUBROUTINE get_indices_and_cooridnates_by_types
 
 
 END MODULE wlt_trns_util_mod

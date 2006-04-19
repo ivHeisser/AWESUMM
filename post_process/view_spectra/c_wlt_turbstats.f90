@@ -39,7 +39,7 @@ PROGRAM wavelet_interpolation
   REAL(pr)       :: pi2
   REAL(pr)       :: the_tke,the_tdiss
   REAL(pr)       :: viscosity
-
+  INTEGER :: wlt_fmly
 
 
 
@@ -72,6 +72,13 @@ PRINT *,'after  read_solution_dim , dim = ', dim
   WRITE (u_variable_names(2), u_variable_names_fmt) 'Velocity_v_@t  '
   IF( dim == 3 ) WRITE (u_variable_names(3), u_variable_names_fmt) 'Velocity_w_@t  '
 
+ 
+  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+  !Oleg: need to update this to deal with wlt_fmly
+  wlt_fmly = 1 !temporarily fix, need to be read form the input variables
+  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+ 
+ 
   !
   !-- Loop through each data file 
   !
@@ -131,9 +138,9 @@ PRINT *,' MAXVAL(ABS(u(1:nwlt,3))) = ', MAXVAL(ABS(u(1:nwlt,3)))
      ! epsilon used in the simulation then a filtered version of the results
      ! will be interpolated to the full grid.
      !
-     CALL c_wlt_trns_interp (u_out(:,:,:,1), u(1:nwlt,1), nxyz_out, nwlt, j_lev, j_out, scl(1)*eps_post)
-     CALL c_wlt_trns_interp (u_out(:,:,:,2), u(1:nwlt,2), nxyz_out, nwlt, j_lev, j_out, scl(2)*eps_post)
-     CALL c_wlt_trns_interp (u_out(:,:,:,3), u(1:nwlt,3), nxyz_out, nwlt, j_lev, j_out, scl(3)*eps_post)
+     CALL c_wlt_trns_interp (u_out(:,:,:,1), u(1:nwlt,1), nxyz_out, nwlt, j_lev, j_out, wlt_fmly, scl(1)*eps_post)
+     CALL c_wlt_trns_interp (u_out(:,:,:,2), u(1:nwlt,2), nxyz_out, nwlt, j_lev, j_out, wlt_fmly, scl(2)*eps_post)
+     CALL c_wlt_trns_interp (u_out(:,:,:,3), u(1:nwlt,3), nxyz_out, nwlt, j_lev, j_out, wlt_fmly, scl(3)*eps_post)
 
 PRINT *,' MAXVAL(ABS(u_out(:,:,:,1))) = ', MAXVAL(ABS(u_out(:,:,:,1)))
 PRINT *,' MAXVAL(ABS(u_out(:,:,:,2))) = ', MAXVAL(ABS(u_out(:,:,:,2)))
@@ -192,7 +199,7 @@ PRINT *,' MAXVAL(ABS(u_out(:,:,:,3))) = ', MAXVAL(ABS(u_out(:,:,:,3)))
           u_out(:,:,:,1),u_out(:,:,:,2),u_out(:,:,:,3), t, viscosity, &
           scl, eps_post, eps_sim,nwlt, &
           outputfile(1:INDEX(outputfile,' ')-1)//'.turbstats', .TRUE.)
-     DEALLOCATE (u, xx, u_out, xx_out ,lv_intrnl, lv_bnd, indx)
+     DEALLOCATE (u, xx, u_out, xx_out)
      CALL  c_wlt_trns_interp_free() !
 
   END DO !loop through stations
