@@ -1,3 +1,4 @@
+
 MODULE user_case
   !
   ! Case isotropic decaying turbulence
@@ -5,10 +6,12 @@ MODULE user_case
   ! Updated for use with Crank Nicholson time integration format 3/10/2005, Dan Goldstein
   USE precision
   USE wlt_vars
-  USE wlt_filt_mask
+  USE wavelet_filters_mod
   USE elliptic_vars
   USE wlt_trns_mod
+  USE wlt_trns_vars
   USE wlt_trns_util_mod
+  USE io_3d_vars
   !
   ! case specific variables
   !
@@ -19,6 +22,7 @@ MODULE user_case
   INTEGER n_var_Imm       ! location of Imm  in u array
   INTEGER n_var_modvort   ! location of modulus of vorticity
   INTEGER n_var_modSij    ! location of modulus of Sij
+  INTEGER n_var_moduu     ! location of modulus of Sij
 
   !
   ! Model formulation
@@ -27,8 +31,12 @@ MODULE user_case
   ! 2 - implicit (except for 1/T, LijMij and MijMij which are calculated once explicitly)
   ! 3 - implicit (except for LijMij and MijMij which are calculated once explicitly)
   !
-  INTEGER , PARAMETER :: mdl_form = 2
 
+  REAL (pr) :: nu ! kinematic viscosity (1/Re)
+  REAL (pr) :: Cs ! smagorinski model coefficient
+  INTEGER , PARAMETER :: mdl_form = 2
+  REAL (PR) :: sgsmodel_coef1 ! first model coefficient for model set by sgsmodel (see above)
+  REAL (pr) :: LDMtheta !time constant for Langrangian model
   REAL (pr), DIMENSION (:,:) , ALLOCATABLE :: sgs_mdl_force
   REAL (pr), DIMENSION (:) , ALLOCATABLE :: delta, nuI
   REAL (pr) :: CI !CI, langrangian model diffusion scale coefficient
@@ -46,6 +54,15 @@ MODULE user_case
                              ! else  Lij=(ugrid ugrid)_test - u_test u_test 
 !------------------------------------------------------------------------------------------------
 
+! Adaptive eps
+  LOGICAL :: do_const_diss   ! implement constant SGS dissipation
+  REAL(pr):: Psgs_diss       ! Percent SGS dissipation
+  REAL(pr):: Psgs_diss_goal  ! Goal for percent SGS dissipation read from input file
+  REAL(PR):: q_eps           ! temporal filtering factor for eps change
+  REAL(PR):: eps_min,eps_max !Allowable range for eps to change 
+  REAL(PR):: nu_t_gain       ! gain for modifying nu_t
+  REAL(PR):: Ilm_gain        ! gain for modifying Ilm
+  REAL(PR):: max_eps_scale   ! max change in (eps/eps_old)**2 -1.0
 CONTAINS
 
   !
@@ -76,7 +93,11 @@ CONTAINS
     PRINT * ,'CASE ISOTURB '
     PRINT *, '*****************************************************'
 
-    n_integrated = dim + 2 ! uvw , two scalars Ilm, Imm
+   
+
+    n_integrated = dim ! uvw
+ 
+    IF(  sgsmodel == 4 )     n_integrated = n_integrated + 2 ! two scalars Ilm, Imm
     n_time_levels = 1  !--# time levels
 
     n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
@@ -89,10 +110,13 @@ CONTAINS
 
     
 
-    n_var_Ilm       = dim +1
-    n_var_Imm       = dim +2
-    n_var_pressure  = dim + 3 !pressure
-
+    IF(  sgsmodel == 4 )   THEN
+       n_var_Ilm       = dim +1
+       n_var_Imm       = dim +2
+       n_var_pressure  = dim + 3 !pressure
+    ELSE
+       n_var_pressure  = dim + 1 !pressure
+    END IF
     IF( adaptMagVort ) THEN
 	   n_var_additional = n_var_additional +1
 	   n_var_modvort   = n_integrated + n_var_additional ! (wi.wi)^0.5vorticity magnitude
@@ -124,9 +148,13 @@ CONTAINS
        WRITE (u_variable_names(1), u_variable_names_fmt) 'Velocity_u_@t  '
        WRITE (u_variable_names(2), u_variable_names_fmt) 'Velocity_v_@t  '
        WRITE (u_variable_names(3), u_variable_names_fmt) 'Velocity_w_@t  '
-       WRITE (u_variable_names(4), u_variable_names_fmt) 'Ilm            '
-       WRITE (u_variable_names(5), u_variable_names_fmt) 'Imm            '
-       WRITE (u_variable_names(6), u_variable_names_fmt) 'Pressure  '
+       IF(  sgsmodel == 4 )   THEN
+          WRITE (u_variable_names(4), u_variable_names_fmt) 'Ilm            '
+          WRITE (u_variable_names(5), u_variable_names_fmt) 'Imm            '
+          WRITE (u_variable_names(6), u_variable_names_fmt) 'Pressure  '
+       ELSE
+          WRITE (u_variable_names(4), u_variable_names_fmt) 'Pressure  '
+       END IF
        !WRITE (u_variable_names(5), u_variable_names_fmt) 'Vorticity_u  '
        !WRITE (u_variable_names(6), u_variable_names_fmt) 'Vorticity_v  '
        !WRITE (u_variable_names(7), u_variable_names_fmt) 'Vorticity_w  '
@@ -154,7 +182,7 @@ CONTAINS
     !eventually adapt to mdl variables    n_var_adapt(1:dim+2,1) = .TRUE. !--After first time step adapt on  velocity and Ilm and Imm
 
     n_var_adapt(1:dim,1) = .TRUE. !--After first time step adapt on  velocity
-	IF( adaptIlm  ) n_var_adapt(n_var_Ilm ,1)  = .TRUE. !adapt in Ilm
+    IF( adaptIlm  ) n_var_adapt(n_var_Ilm ,1)  = .TRUE. !adapt in Ilm
     IF( adaptImm  ) n_var_adapt(n_var_Imm ,1)  = .TRUE. !adapt in Imm
 	 
     IF( adaptMagVort ) n_var_adapt(n_var_modvort,1)  = .TRUE.
@@ -175,8 +203,18 @@ CONTAINS
     ! variables required for restart
     !
     n_var_req_restart = .FALSE.
-    n_var_req_restart(1:dim)	= .TRUE.
-    n_var_req_restart(n_var_pressure ) = .TRUE.
+    n_var_req_restart(1:dim)	        = .TRUE. !restart with velocities and pressure to begin with!
+    n_var_req_restart(n_var_pressure)	= .TRUE. !
+	! if e are doign the lagrangian model then we want to restart with the Ilm and Imm scalars,
+	! but if we are starting  from an IC file we do nto want to require Ilm Imm from that file
+	IF( sgsmodel == 4 .AND. IC_restart ) THEN
+       n_var_req_restart(n_var_Ilm)	= .TRUE. !
+       n_var_req_restart(n_var_Imm)	= .TRUE. !
+    END IF
+
+
+    ! no pressure for restart from initial file
+    !n_var_req_restart(n_var_pressure ) = .TRUE.
 
     !
     ! setup which variables we will save the solution
@@ -203,12 +241,14 @@ CONTAINS
 	! Setup a scaleCoeff array of we want to tweak the scaling of a variable
 	! ( if scaleCoeff < 1.0 then more points will be added to grid 
 	!
-    ALLOCATE ( scaleCoeff(1:n_var) )
+    ALLOCATE ( scaleCoeff(1:n_var), Umn(1:n_var) )
     scaleCoeff = 1.0_pr
-    scaleCoeff(n_var_Ilm)  = 0.1_pr
-    scaleCoeff(n_var_Imm)  = 0.1_pr
+    IF(  sgsmodel == 4 )   THEN
+       scaleCoeff(n_var_Ilm)  = 0.1_pr
+       scaleCoeff(n_var_Imm)  = 0.1_pr
+    END IF
 
-
+    Umn = 0.0_pr !set up here if mean quantities anre not zero and used in scales or equation
 
     PRINT *, 'n_integrated = ',n_integrated 
     PRINT *, 'n_time_levels = ',n_time_levels
@@ -221,6 +261,9 @@ CONTAINS
     END DO
     PRINT *, '****************************************************'
 
+	!uncomment to do cheapest initial adaption to the adapted grid
+    !n_var_db =  3 !
+	!n_var = 3
   END SUBROUTINE  user_setup_pde
 
 
@@ -237,6 +280,9 @@ CONTAINS
     USE util_mod
 	USE input_file_reader
     IMPLICIT NONE
+
+  call input_real ('nu',nu,'stop', &
+       ' nu: viscosity')
 
    call input_integer ('SGS_model',sgsmodel,'stop', &
        ' sgsmodel  !0=no model, >0 chooses a sgs model')
@@ -304,6 +350,38 @@ CONTAINS
    call input_logical ('deltaMij',deltaMij,'stop', &
        '  deltaMij, Mij definition including delta^2')
 
+   do_const_diss = .FALSE. !default
+   call input_logical ('do_const_diss',do_const_diss,'default', &
+       ' Adjust eps for constant dissipation')
+
+   Psgs_diss_goal = 0.0 !default
+   call input_real ('Psgs_diss_goal', Psgs_diss_goal, 'default', &
+       ' Psgs_diss_goal')
+
+   q_eps = 1.0 !default
+   call input_real ('q_eps', q_eps, 'default', &
+       ' Temporal filtering factor for eps change ')
+ 
+   eps_min = 0.0 !default
+   call input_real ('eps_min', eps_min, 'default', &
+       ' Allowable lower range for eps to change ')
+
+   eps_max = 1.0 !default
+   call input_real ('eps_max', eps_max, 'default', &
+       ' Allowable upper range for eps to change ')
+
+   nu_t_gain = 1.0 !default
+   call input_real ('nu_t_gain', nu_t_gain, 'default', &
+       ' Gain factor for modifying nu_t ')
+  
+   Ilm_gain = 1.0 !default
+   call input_real ('Ilm_gain', Ilm_gain, 'default', &
+       ' Gain factor for modifying Ilm and Ilm forcing ')
+
+   max_eps_scale = 1.0 !default
+   call input_real ('max_eps_scale', max_eps_scale, 'default', &
+       ' max chang in (eps/eps_old)**2 -1.0 ')
+
   END SUBROUTINE  user_read_input
 
 
@@ -346,25 +424,20 @@ CONTAINS
 
     INTEGER :: i !TEST
 
+
     !
     ! Initial conditions read from DNS data file whos name is supplied in the input file
     ! 
     !u = 0.0_pr !TESTING
     ! u(1,:) = 1
 
-    !
-    ! Set Mean flow
-    !
-    Umn = 0.0_pr
-
-
     ! 
-    ! Initialize scalars
+    ! Initialize scalars if we are starting from a file, but this is not a restart from a restart file.
     !
-    u(:,n_var_Ilm) = 1.0_pr
-    u(:,n_var_Imm) = 2.0_pr
-
-
+    IF( sgsmodel == 4 .AND. .NOT. IC_restart .AND. IC_from_file) THEN
+       u(:,n_var_Ilm) = 0.0_pr
+       u(:,n_var_Imm) = 0.0_pr
+    END IF
   END SUBROUTINE user_initial_conditions
 
 
@@ -377,12 +450,6 @@ CONTAINS
 !    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
 !   REAL (pr)  :: scl(1:n_var)
 !    REAL (pr), INTENT (IN) :: t_local
-
-
-    !
-    ! Set Mean flow
-    !
-!    Umn = 0.0_pr
 
 
 ! END SUBROUTINE user_initial_conditions
@@ -401,7 +468,7 @@ CONTAINS
   ! xO
   ! y0
   !--******************************** 
-  SUBROUTINE user_BC (Lu, u, nlocal, ne_local, jlev, meth)
+  SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth)
     !--Defines boundary condition type
     USE precision
     USE share_consts
@@ -420,9 +487,9 @@ CONTAINS
     !
 
 
-  END SUBROUTINE user_BC
+  END SUBROUTINE user_algebraic_BC
 
-  SUBROUTINE user_BC_diag (Lu, u, nlocal, ne_local, jlev, meth)
+  SUBROUTINE user_algebraic_BC_diag (Lu, u, nlocal, ne_local, jlev, meth)
     !--Defines boundary condition type
     USE precision
     USE share_consts
@@ -439,17 +506,17 @@ CONTAINS
     ! There are periodic BC conditions
     !
 
-  END SUBROUTINE user_BC_diag
+  END SUBROUTINE user_algebraic_BC_diag
 
 
 
-  SUBROUTINE user_rhs_BC (rhs, ne_local, nlocal)
+  SUBROUTINE user_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
     !--Sets rhs for boundary conditions
     USE precision
     USE share_consts
     USE pde
     IMPLICIT NONE
-    INTEGER , INTENT (IN) :: ne_local, nlocal
+    INTEGER , INTENT (IN) :: ne_local, nlocal, jlev
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: rhs
 
     INTEGER :: ie, ii, shift
@@ -457,7 +524,7 @@ CONTAINS
     ! There are periodic BC conditions
     !
 
-  END SUBROUTINE user_rhs_BC
+  END SUBROUTINE user_algebraic_BC_rhs
 
 
   FUNCTION Laplace (jlev, u, nlocal, ne_local, meth, clip)
@@ -667,8 +734,7 @@ CONTAINS
 
 
     !PRINT *,'user_rhs MINMAX(p) ', MINVAL( p), MAXVAL(dp)
-    !    dp = grad (u(1:nwltMbc,n_var_pressure), ng, j_lev, meth+2)
-    dp(1:ng,1:dim) = grad (p, ng, j_lev, meth+2)
+     dp(1:ng,1:dim) = grad (p, ng, j_lev, meth+2)
 
     !PRINT *,'user_rhs MINMAX(dp) ', MINVAL( dp), MAXVAL(dp)
     !PRINT *,'user_rhs MINMAX(u_integrated) ', MINVAL( u_integrated), MAXVAL(u_integrated)
@@ -813,25 +879,25 @@ CONTAINS
     END IF
 
     !--Set operator on boundaries
-    IF(SUM(nbnd) /= 0) CALL user_rhs_BC (user_rhs, ne, ng)
+    IF(SUM(nbnd) /= 0) CALL user_algebraic_BC_rhs (user_rhs, ne, ng, j_lev)
   END FUNCTION user_rhs
 
 
   ! find Jacobian of Right Hand Side of the problem
   ! u_prev == u_prev_timestep_loc
 
-  FUNCTION user_Drhs (u, u_prev, meth)
+  FUNCTION user_Drhs (u, u_prev, nlocal, ne_local, meth)
     USE share_kry
     USE precision
     USE pde
     IMPLICIT NONE
-    INTEGER, INTENT(IN) :: meth
+    INTEGER, INTENT(IN) :: nlocal, ne_local, meth
     !u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
     REAL (pr), DIMENSION (ng,ne) :: u, u_prev
     REAL (pr), DIMENSION (n) :: user_Drhs
 
     INTEGER :: ie, shift
-    REAL (pr), DIMENSION (2*ne,ng,dim) :: du  ! 1st derivatives for u (in du(1:ne,:,:)) and u_prev_timestep (in du(ne+1:2*ne,:,:))
+    REAL (pr), DIMENSION (2*ne_local,ng,dim) :: du  ! 1st derivatives for u (in du(1:ne,:,:)) and u_prev_timestep (in du(ne+1:2*ne,:,:))
     REAL (pr), DIMENSION (ne  ,ng,dim) :: d2u ! 2nd derivatives for u 
     REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
     !Find batter way to do this!! du_dummy with no storage..
@@ -1195,6 +1261,7 @@ CONTAINS
 	USE misc_vars
     USE pde
     USE sizes
+	USE util_vars
     USE fft_module
     USE spectra_module
     IMPLICIT NONE
@@ -1207,6 +1274,7 @@ CONTAINS
     REAL (pr) :: area !area of domain to normalize dA
     REAL (pr) :: ttke
     INTEGER count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask
+    LOGICAL , SAVE :: start = .TRUE.
 
     filename = 'results/'//TRIM(file_gen)//'case_isoturb.log'
     PRINT *,' user_stats, logging to :', filename
@@ -1250,9 +1318,14 @@ CONTAINS
        outputfileUNIT = 157
        OPEN (UNIT = outputfileUNIT, FILE =filename, STATUS='unknown',&
             POSITION='APPEND')
-!       write(UNIT=outputfileUNIT,ADVANCE='YES', &
-!            FMT='( ''% Time tke Cs total_resolved_diss total_sgs_diss count_u_g_mdl_gridfilt_mask count_u_g_mdl_testfilt_mask '')' )
-       write(UNIT=outputfileUNIT,ADVANCE='YES' , &
+PRINT *,'user_stats(), start = ', start 
+	   IF( start ) THEN
+       write(UNIT=outputfileUNIT,ADVANCE='YES', FMT='( a )' ) &
+            '% Time tke Cs total_resolved_diss total_sgs_diss count_u_g_mdl_gridfilt_mask count_u_g_mdl_testfilt_mask '
+            
+	   END IF
+	   start = .FALSE.
+	   write(UNIT=outputfileUNIT,ADVANCE='YES' , &
             FMT='(  5(e15.7 , '' '') , 2(i15 , '' ''))' ) &
             t, ttke, Cs  , total_resolved_diss , total_sgs_diss ,&
             count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask
@@ -1377,7 +1450,7 @@ CONTAINS
   !
   ! These additiona variables are calculated and left in real space.
   !
-  SUBROUTINE user_additional_vars( flag )
+  SUBROUTINE user_additional_vars( t_local, flag )
     USE PRECISION
     USE share_consts
     USE pde
@@ -1387,6 +1460,7 @@ CONTAINS
     USE wlt_trns_mod
     USE vector_util_mod
     IMPLICIT NONE
+    REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     REAL(pr) tmp(nwlt,6) !tmp for vorticity
 
@@ -1442,14 +1516,16 @@ CONTAINS
   ! Note the order of the components in the scl array
   ! correspond to u_tn, v_tn, w_tn, u_tn-1, v_tn-1, w_tn-1, u_tn-2, v_tn-2, w_tn-2
   ! 
-  SUBROUTINE user_scales(use_default, u, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
+  SUBROUTINE user_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
        scl, scl_fltwt) !add
     USE precision
     USE pde
+	USE util_vars
     IMPLICIT NONE
+	INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
     LOGICAL , INTENT(INOUT) :: use_default
     INTEGER, INTENT (IN) :: nlocal, ne_local
-    REAL (pr), DIMENSION (1:nlocal,1:ne_local), INTENT (IN) :: u
+    REAL (pr), DIMENSION (1:nlocal,1:ne_local), INTENT (IN) :: u_loc
     LOGICAL , INTENT (IN) :: l_n_var_adapt(ne_local)
     INTEGER , INTENT (IN) :: l_n_var_adapt_index(1:ne_local)
     REAL (pr), DIMENSION (1:ne_local), INTENT (INOUT) :: scl
@@ -1462,10 +1538,159 @@ CONTAINS
     !
     ! Ignore the output of this routine and use default scales routine
     !
-    use_default = .TRUE. 
+    use_default = .FALSE. 
 
+    !
+    ! ALLOCATE scl_old if it was not done previously in user_scales
+    !
+    IF( startup_init .AND. .NOT. ALLOCATED(scl_old) ) THEN
+		ALLOCATE( scl_old(1:ne_local) )
+		scl_old = 0.0_pr
+    END IF 
+
+    floor = 1.e-12_pr
+    scl   =1.0_pr
+	!
+	! Calculate scl per component
+	!
+    DO ie=1,ne_local
+       IF(l_n_var_adapt(ie)) THEN
+          ie_index = l_n_var_adapt_index(ie)
+          IF( Scale_Meth == 1 ) THEN ! Use Linf scale
+             scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie_index) ) )
+          ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
+             scl(ie)= SQRT ( SUM( (u_loc(1:nlocal,ie_index)**2) )/nlocal  )
+          ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
+             scl(ie)= SQRT ( SUM( (u_loc(1:nlocal,ie_index)**2)*dA )/ sumdA  )
+          ELSE
+             PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
+             PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
+             PRINT *, 'Exiting ...'
+             stop
+          END IF
+
+          WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
+          WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+               ie, scl(ie), scaleCoeff(ie)
+
+       END IF
+    END DO
+
+
+    !
+	! take appropriate vector norm over scl(1:dim)
+	IF( Scale_Meth == 1 ) THEN ! Use Linf scale
+	 tmp = MAXVAL(scl(1:dim))
+	 scl(1:dim) = tmp
+	ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
+	 tmp = SQRT(SUM( scl(1:dim)**2 )/REAL(dim,pr) )
+	 scl(1:dim) = tmp
+	ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
+	 tmp = SQRT(SUM( scl(1:dim)**2 )/REAL(dim,pr) )
+	 scl(1:dim) = tmp
+	END IF
+
+    !
+	! Print out new scl
+	!
+    DO ie=1,ne_local
+       IF(l_n_var_adapt(ie)) THEN
+          IF(scl(ie) .le. floor) scl(ie)=1.0_pr !Shouldn't this just set it to floor????
+         tmp = scl(ie)
+         ! temporally filter scl
+         IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
+         scl = scaleCoeff * scl
+          WRITE (6,'("Scaling on vector(1:dim) magnitude")')
+          WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+               ie, scl(ie), scaleCoeff(ie)
+          WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+       END IF
+    END DO
+
+    scl_old = scl !save scl for this time step
+    startup_init = .FALSE.
+    !PRINT *,'TEST scl_old ', scl_old
 
   END SUBROUTINE user_scales
+
+  !
+  !************ Calculating Scales ***************************
+  !
+  ! Note the order of the components in the scl array
+  ! correspond to u_tn, v_tn, w_tn, u_tn-1, v_tn-1, w_tn-1, u_tn-2, v_tn-2, w_tn-2
+  ! 
+  SUBROUTINE user_scales_OLEGS(use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
+       scl, scl_fltwt) !add
+    USE precision
+    USE pde
+	USE util_vars
+    IMPLICIT NONE
+    LOGICAL , INTENT(INOUT) :: use_default
+    INTEGER, INTENT (IN) :: nlocal, ne_local
+    REAL (pr), DIMENSION (1:nlocal,1:ne_local), INTENT (IN) :: u_loc
+    LOGICAL , INTENT (IN) :: l_n_var_adapt(ne_local)
+    INTEGER , INTENT (IN) :: l_n_var_adapt_index(1:ne_local)
+    REAL (pr), DIMENSION (1:ne_local), INTENT (INOUT) :: scl
+    REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
+    REAL (pr) :: floor, tmp
+    INTEGER :: ie, ie_index
+    REAL (pr) ,save, ALLOCATABLE, DIMENSION (:) :: scl_old
+    LOGICAL  ,save :: startup_init = .TRUE.
+
+    !
+    ! Ignore the output of this routine and use default scales routine
+    !
+    use_default = .FALSE. 
+
+    !
+    ! ALLOCATE scl_old if it was not done previously in user_scales
+    !
+    IF( startup_init .AND. .NOT. ALLOCATED(scl_old) ) THEN
+		ALLOCATE( scl_old(1:ne_local) )
+		scl_old = 0.0_pr
+    END IF 
+
+    floor = 1.e-12_pr
+    scl   =1.0_pr
+    DO ie=1,ne_local
+       IF(l_n_var_adapt(ie)) THEN
+          ie_index = l_n_var_adapt_index(ie)
+          IF( Scale_Meth == 1 ) THEN ! Use Linf scale
+             scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie_index) ) )
+             tmp = MAXVAL(scl(1:dim))
+             scl(1:dim) = tmp
+          ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
+             scl(ie)= SQRT ( SUM( (u_loc(1:nlocal,ie_index)**2) )/nlocal  )
+             tmp = SQRT(SUM( scl(1:dim)**2 )/REAL(dim,pr) )
+             scl(1:dim) = tmp
+          ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
+             scl(ie)= SQRT ( SUM( (u_loc(1:nlocal,ie_index)**2)*dA )/ sumdA  )
+             tmp = SQRT(SUM( scl(1:dim)**2 )/REAL(dim,pr) )
+             scl(1:dim) = tmp
+          ELSE
+             PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
+             PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
+             PRINT *, 'Exiting ...'
+             stop
+          END IF
+          IF(scl(ie) .le. floor) scl(ie)=1.0_pr !Shouldn't this just set it to floor????
+          tmp = scl(ie)
+          ! temporally filter scl
+          IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
+          
+          ! multiply scale coefficient read in from input file
+          scl = scaleCoeff * scl
+          WRITE (6,'("Scaling on vector(1:dim) magnitude")')
+          WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+               ie, scl(ie), scaleCoeff(ie)
+          WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+       END IF
+    END DO
+    scl_old = scl !save scl for this time step
+    startup_init = .FALSE.
+    !PRINT *,'TEST scl_old ', scl_old
+
+  END SUBROUTINE user_scales_OLEGS
 
 SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   USE precision
@@ -1537,6 +1762,7 @@ END SUBROUTINE user_cal_cfl
   !
   SUBROUTINE  user_sgs_force ( u, nlocal)
     USE precision
+    USE util_vars
     USE pde
     USE vector_util_mod
     USE util_mod
@@ -1557,21 +1783,36 @@ END SUBROUTINE user_cal_cfl
     REAL (pr), DIMENSION (:,:) ,ALLOCATABLE :: s_ij 
     REAL (pr), DIMENSION (:)   ,ALLOCATABLE :: nu_t !turbulent eddy viscosity 
     REAL (pr), DIMENSION (:)   ,ALLOCATABLE :: twoSijSij
+    REAL (pr) :: eps_scale,eps_old, rescale_nu_t, rescale_Ilm
 
     LOGICAL,   SAVE :: init_flag = .TRUE. !true if we are initializing the model
 
-    PRINT * ,'entering, user_sgs_force u(1:5,4:5) ', u(1:5,4:5)		        
+    IF(  IC_restart ) init_flag = .FALSE.
 
     deriv_meth_sgs = 1  ! define deriviative method to use (see c_diff_fast )
 
 
-    !This is commented out to restart from non LDM case...  IF( ICrestart )  init_flag = .FALSE. ! use save Ilm Imm if we restarted..
+    !This is commented out to restart from non LDM case...  IF( IC_restart )  init_flag = .FALSE. ! use save Ilm Imm if we restarted..
 
     IF( nlocal /= nlocal_last) THEN
        IF( ALLOCATED(sgs_mdl_force) ) DEALLOCATE(sgs_mdl_force)
        ALLOCATE(sgs_mdl_force(1:nlocal, n_integrated))
        PRINT *,' Reallocating sgs_mdl_force(1:nlocal, n_integrated) ', nlocal,n_integrated
     END IF
+
+    !
+    ! Find total resolved diss even if we are not using a model
+    !
+    ALLOCATE(s_ij(1:nlocal,6))
+    ALLOCATE(twoSijSij(1:nlocal))
+    CALL Sij( u(1:nlocal,1:dim) ,nlocal, s_ij(:,1:6) )
+
+    DO i=1,nlocal
+       twoSijSij(i) =  2.0_pr *(  s_ij(i,1)*s_ij(i,1) + s_ij(i,2)*s_ij(i,2) + s_ij(i,3)*s_ij(i,3) ) + &
+            4.0_pr *( s_ij(i,4)*s_ij(i,4) + s_ij(i,5)*s_ij(i,5) + s_ij(i,6)*s_ij(i,6) )
+    END DO
+
+    total_resolved_diss = SUM( dA*nu * twoSijSij)
 
     !
     ! 
@@ -1582,18 +1823,10 @@ END SUBROUTINE user_cal_cfl
 
 
        !--Conservative form 
-       ALLOCATE(s_ij(1:nlocal,6))
        ALLOCATE(nu_t(1:nlocal))
-       ALLOCATE(twoSijSij(1:nlocal))
 
 
 
-       CALL Sij( u(1:nlocal,1:dim) ,nlocal, s_ij(:,1:6) )
-
-       DO i=1,nlocal
-          twoSijSij(i) =  2.0_pr *(  s_ij(i,1)*s_ij(i,1) + s_ij(i,2)*s_ij(i,2) + s_ij(i,3)*s_ij(i,3) ) + &
-               4.0_pr *( s_ij(i,4)*s_ij(i,4) + s_ij(i,5)*s_ij(i,5) + s_ij(i,6)*s_ij(i,6) )
-       END DO
 
        !find nu_t turbulent eddy viscosity
        SELECT CASE (sgsmodel)
@@ -1612,8 +1845,8 @@ END SUBROUTINE user_cal_cfl
              !
              ! Zero RHS forcing for evolution of model scalars Ilm Imm (they are not used for mdl 2:3)
              !
-             sgs_mdl_force(:,n_var_Ilm) = 0.0_pr
-             sgs_mdl_force(:,n_var_Imm) = 0.0_pr
+             !sgs_mdl_force(:,n_var_Ilm) = 0.0_pr
+             !sgs_mdl_force(:,n_var_Imm) = 0.0_pr
           END IF
        CASE(2:3) !dynamic coefficient smagorinski
           CALL smag_dyn ( nu_t,  nlocal, u(1:nlocal,1:dim) ) 
@@ -1621,8 +1854,8 @@ END SUBROUTINE user_cal_cfl
           !
           ! Zero RHS forcing for evolution of model scalars Ilm Imm (they are not used for mdl 2:3)
           !
-          sgs_mdl_force(:,n_var_Ilm) = 0.0_pr
-          sgs_mdl_force(:,n_var_Imm) = 0.0_pr
+          !sgs_mdl_force(:,n_var_Ilm) = 0.0_pr
+          !sgs_mdl_force(:,n_var_Imm) = 0.0_pr
        CASE (4) !Lagrangian dynamic coefficient Smagorinski (LDM)
           CALL smag_dyn_Meneveau ( u, nu_t,  nlocal, init_flag ) 
 
@@ -1635,11 +1868,80 @@ END SUBROUTINE user_cal_cfl
        PRINT *, 'sgs_mdl_force() MINMAXVAL (nu_t(:) ) ',  &
             MINVAL (nu_t(:) ), MAXVAL (nu_t(:) )
 
-       ! this needs to be changed to use dA/volume because sum(dA) is the
-       ! volume of the domain I am not changign it now to stay consistent
-       ! with phd runs DG 
-       total_resolved_diss = SUM( dA*nu * twoSijSij)
+       ! calculate total SGS diss
        total_sgs_diss = SUM(dA* nu_t * twoSijSij)
+       WRITE(*,'(A, e15.5 )') 'Calculate total_sgs_diss:', total_sgs_diss
+
+
+		!
+		! try const SGS dissipation, after initial adaptation
+		!
+		! 
+		IF( do_const_diss ) THEN
+		   Psgs_diss = total_sgs_diss/(total_resolved_diss+total_sgs_diss)
+		   WRITE(*,'(A)') 'Adapting epsilon for constant SGS diss '
+		   WRITE(*,'(A, e15.5 )') 'total_resolved_diss:', total_resolved_diss
+		   WRITE(*,'(A, e15.5 )') 'total_sgs_diss     :', total_sgs_diss
+		   WRITE(*,'(A, e15.5 )') '% SGS diss         :', Psgs_diss
+		   WRITE(*,'(A, e15.5 )') '% SGS diss (Goal)  :', Psgs_diss_goal
+			  
+		   WRITE(*,'(A, e15.5 )') 'Current Epsilon    :', eps
+		   eps_old = eps !save eps old
+           eps = SQRT(eps_old**2 * (Psgs_diss_goal/(1-Psgs_diss_goal)) * &
+		              (total_resolved_diss/total_sgs_diss) )
+		   eps =  eps_old + q_eps * ( eps-eps_old)
+
+		   WRITE(*,'(A, e15.5 )') 'New Epsilon        :', eps
+
+
+		   WRITE(*,'(A, 2(e15.5,1x) )') 'Clip eps between eps min/max', eps_min, eps_max
+		   eps = MAX( eps_min, MIN(eps_max, eps) )
+
+		   WRITE(*,'(A, e15.5 )') 'New Epsilon (Clipped):', eps
+
+		   eps_scale = (eps / eps_old)**2
+		   WRITE(*,'(A, e15.5 )') 'eps**2/eps_old**2 :', eps_scale
+
+           ! limit eps_scale
+           eps_scale =  1.0_pr + SIGN( MIN( ABS(eps_scale - 1.0_pr ), max_eps_scale),eps_scale - 1.0_pr)
+		   WRITE(*,'(A, e15.5 )') 'limited eps_scale :', eps_scale
+
+
+           rescale_nu_t = nu_t_gain*(eps_scale -1.0_pr ) + 1.0_pr
+		   PRINT*,'nu_t_gain = ',nu_t_gain
+		   PRINT*,'rescale_nu_t = nu_t_gain(eps_scale -1.0_pr ) + 1.0_pr ',rescale_nu_t
+		   !rescale nu_t
+		   WRITE(*,'(A)') 'Rescaling nu_t'
+		   nu_t(:) = rescale_nu_t * nu_t(:)
+   
+           IF( sgsmodel == 4 ) THEN
+
+		      rescale_Ilm = Ilm_gain*(eps_scale -1.0_pr ) + 1.0_pr
+		      PRINT*,'Ilm_gain = ',Ilm_gain
+		      PRINT*,'rescale_Ilm = Ilm_gain(eps_scale -1.0_pr ) + 1.0_pr ',rescale_Ilm
+
+
+		      ! rescale Ilm
+		      WRITE(*,'(A)') 'Rescaling u(:,n_var_Ilm)'
+		      u(:,n_var_Ilm) = rescale_Ilm * u(:,n_var_Ilm)
+
+		      ! rescale Ilm forcing
+		      WRITE(*,'(A)') 'Rescaling sgs_mdl_force(:,n_var_Ilm)'
+		      sgs_mdl_force(:,n_var_Ilm) = rescale_Ilm * sgs_mdl_force(:,n_var_Ilm)
+
+
+           END IF
+		   ! re-calculate total SGS diss based on new scaled nu_t
+
+		   total_sgs_diss = SUM(dA* nu_t * twoSijSij)
+		   WRITE(*,'(A, e15.5 )') 'Re-Calculate total_sgs_diss:', total_sgs_diss
+
+		   WRITE(*,'(A, e15.5 )') '% SGS diss (new nu_t)     :', &
+              total_sgs_diss/(total_resolved_diss+total_sgs_diss)
+		END IF
+
+
+
 
        !
        ! Here nu_t(:) = Cs eps^2 * |S| 
@@ -1680,10 +1982,8 @@ END SUBROUTINE user_cal_cfl
        sgs_mdl_force(:,3) =  sgs_mdl_force(:,3) + du(1,:,2) ! d s_33/dx_3 + d s_31/dx_1 + d s_32/dx_2
        PRINT *,'test4'
 
-       DEALLOCATE(s_ij)
-       DEALLOCATE(nu_t)
-       DEALLOCATE(twoSijSij)
 
+       DEALLOCATE(nu_t)
 
 
 
@@ -1694,20 +1994,22 @@ END SUBROUTINE user_cal_cfl
             MAXVAL(sgs_mdl_force(:,2))
        print *,'MinMaxVal sgs_mdl_force(:,3) ',  MINVAL(sgs_mdl_force(:,3)), &
             MAXVAL(sgs_mdl_force(:,3))
-       print *,'MinMaxVal sgs_mdl_force(:,4) ',  MINVAL(sgs_mdl_force(:,4)), &
-            MAXVAL(sgs_mdl_force(:,4))
-       print *,'MinMaxVal sgs_mdl_force(:,5) ',  MINVAL(sgs_mdl_force(:,5)), &
-            MAXVAL(sgs_mdl_force(:,5))
-
+       IF( sgsmodel == 4 ) THEN
+          print *,'MinMaxVal sgs_mdl_force(:,4) ',  MINVAL(sgs_mdl_force(:,4)), &
+               MAXVAL(sgs_mdl_force(:,4))
+          print *,'MinMaxVal sgs_mdl_force(:,5) ',  MINVAL(sgs_mdl_force(:,5)), &
+               MAXVAL(sgs_mdl_force(:,5))
+       END IF
     ELSE
        sgs_mdl_force = 0.0_pr
     END IF
 
 
+    DEALLOCATE(twoSijSij)
+    DEALLOCATE(s_ij)
 
     nlocal_last = nlocal
     init_flag = .FALSE.
-    PRINT * ,'leaving, user_sgs_force u(1:5,4:5) ', u(1:5,4:5)		        
 
   END  SUBROUTINE user_sgs_force
 
@@ -1789,6 +2091,7 @@ END SUBROUTINE user_cal_cfl
   !
   SUBROUTINE smag_dyn( nu_t,  nwlt_local, u_in ) 
     USE pde
+	USE util_vars
     USE vector_util_mod
     USE util_mod
     IMPLICIT NONE
@@ -1820,7 +2123,12 @@ END SUBROUTINE user_cal_cfl
     PRINT *,'SUM(u_g_mdl_gridfilt_mask) ', SUM(u_g_mdl_gridfilt_mask)
     PRINT *,'SUM(u_g_mdl_testfilt_mask) ', SUM(u_g_mdl_testfilt_mask)
     PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)
-    !
+    
+	PRINT *,'MinMaxval u_in(:,1) ', MINVAL(u_in(:,1)),MAXVAL(u_in(:,1))!debug
+    PRINT *,'MinMaxval u_in(:,2) ', MINVAL(u_in(:,2)),MAXVAL(u_in(:,2))!debug
+    PRINT *,'MinMaxval u_in(:,3) ', MINVAL(u_in(:,3)),MAXVAL(u_in(:,3))!debug
+
+	!
     ! grid filter u_in, Save it in L(:,4:6)
     !
     L(:,4:6) = u_in(:,1:3)  
@@ -1894,14 +2202,16 @@ END SUBROUTINE user_cal_cfl
     ! only makes sense in dim=3 case
     !
     trace(:) = (SM(:,1) + SM(:,2) + SM(:,3)) 
-    !  PRINT *,'Mij(), MINMAXVAL(trace(Mij)) =', MINVAL(trace),MAXVAL(trace)
+    !TEST
+    PRINT *,'Mij(), MINMAXVAL(trace(Mij)) =', MINVAL(trace),MAXVAL(trace)
     IF( Mijtraceless ) THEN
        DO i=1,nwlt_local
           trace(i) =  trace(i)/3.0_pr
           SM(i,1:3) = SM(i,1:3) - trace(i)
        END DO
        trace(:) = (SM(:,1) + SM(:,2) + SM(:,3)) 
-       !     PRINT *,'Mij()_traceless, MINMAXVAL(trace(Mij)) =', MINVAL(trace),MAXVAL(trace)
+       !TEST
+	   PRINT *,'Mij()_traceless, MINMAXVAL(trace(Mij)) =', MINVAL(trace),MAXVAL(trace)
     END IF
 
 
@@ -1951,14 +2261,16 @@ END SUBROUTINE user_cal_cfl
     ! only makes sense in dim=3 case
     !
     trace(:) = (L(:,1) + L(:,2) + L(:,3)) 
-    !PRINT *,'Lij(), MINMAXVAL(trace(Lij)) =', MINVAL(trace),MAXVAL(trace)
+    !TEST
+	PRINT *,'Lij(), MINMAXVAL(trace(Lij)) =', MINVAL(trace),MAXVAL(trace)
     IF( Lijtraceless ) THEN
        DO i=1,nwlt_local
           trace(i) =  trace(i)/3.0_pr
           L(i,1:3) = L(i,1:3) - trace(i)
        END DO
        trace(:) = (L(:,1) + L(:,2) + L(:,3)) 
-       !PRINT *,'Lij()_traceless, MINMAXVAL(trace(Lij)) =', MINVAL(trace),MAXVAL(trace)
+       !TEST
+	   PRINT *,'Lij()_traceless, MINMAXVAL(trace(Lij)) =', MINVAL(trace),MAXVAL(trace)
     END IF
 
 
@@ -2074,6 +2386,8 @@ END SUBROUTINE user_cal_cfl
   !
   SUBROUTINE smag_dyn_Meneveau(u,  nu_t,  nwlt_local, init_flag ) 
     USE pde
+	USE wlt_trns_vars
+	USE util_vars
     USE vector_util_mod
     USE util_mod
     !USE field
@@ -2186,14 +2500,14 @@ END SUBROUTINE user_cal_cfl
     ! only makes sense in dim=3 case
     !
     trace(:) = (SM(:,1) + SM(:,2) + SM(:,3)) 
-    !  PRINT *,'Mij(), MINMAXVAL(trace(Mij)) =', MINVAL(trace),MAXVAL(trace)
+    !PRINT *,'Mij(), MINMAXVAL(trace(Mij)) =', MINVAL(trace),MAXVAL(trace)
     IF( Mijtraceless ) THEN
        DO i=1,nwlt_local
           trace(i) =  trace(i)/3.0_pr
           SM(i,1:3) = SM(i,1:3) - trace(i)
        END DO
        trace(:) = (SM(:,1) + SM(:,2) + SM(:,3)) 
-       !     PRINT *,'Mij()_traceless, MINMAXVAL(trace(Mij)) =', MINVAL(trace),MAXVAL(trace)
+       !PRINT *,'Mij()_traceless, MINMAXVAL(trace(Mij)) =', MINVAL(trace),MAXVAL(trace)
     END IF
 
 
@@ -2460,7 +2774,11 @@ END SUBROUTINE user_cal_cfl
 
           ! 1/(delta^(1/4) *theta) * (Ilm Imm )^1/8
           delta(:) = delta(:) * MAX(0.0_pr,u(:,n_var_Ilm)*u(:,n_var_Imm))**(0.125_pr)
-          sgs_mdl_force(:,n_var_Ilm) = SSijgeps(:,1) ! LijMij
+          
+		  WRITE(*,'("(atg set RHS forcing) minmaxval delta ",2(e15.7 , 1X))' ) &
+		      MINVAL( delta(:) ), MAXVAL( delta(:) )
+		  
+		  sgs_mdl_force(:,n_var_Ilm) = SSijgeps(:,1) ! LijMij
           sgs_mdl_force(:,n_var_Imm) = SSijgeps(:,2) ! MijMij
           WHERE( u(:,n_var_Ilm) <= 0.0_pr ) sgs_mdl_force(:,n_var_Ilm) = MAX(0.0_pr,sgs_mdl_force(:,n_var_Ilm))
 
@@ -2471,9 +2789,9 @@ END SUBROUTINE user_cal_cfl
              PRINT *,'MINMAX sgs_mdl_force(:,n_var_Imm): ', &
 			 MINVAL( sgs_mdl_force(:,n_var_Imm) ), MAXVAL( sgs_mdl_force(:,n_var_Imm) )
              PRINT *,'------------------------------------------------------------------------------'; PRINT *,''
-             CALL local_lowpass_filt(sgs_mdl_force(:,n_var_Ilm:n_var_Imm), fu, j_lev, nwlt_local, 2, 1, 2 )
-             sgs_mdl_force(:,n_var_Ilm) = fu(1,:)
-             sgs_mdl_force(:,n_var_Imm) = fu(2,:)
+             CALL local_lowpass_filt(sgs_mdl_force(:,n_var_Ilm:n_var_Imm), j_lev, nwlt_local, 2, 1, 2 )
+             !sgs_mdl_force(:,n_var_Ilm) = fu(1,:)
+             !sgs_mdl_force(:,n_var_Imm) = fu(2,:)
              PRINT *,'------------------------- After  Filtering -----------------------------------'
              PRINT *,'MINMAX sgs_mdl_force(:,n_var_Ilm): ', &
 			 MINVAL( sgs_mdl_force(:,n_var_Ilm) ), MAXVAL( sgs_mdl_force(:,n_var_Ilm) )
@@ -2496,9 +2814,9 @@ END SUBROUTINE user_cal_cfl
              PRINT *,'MINMAX sgs_mdl_force(:,n_var_Imm): ', &
 			 MINVAL( sgs_mdl_force(:,n_var_Imm) ), MAXVAL( sgs_mdl_force(:,n_var_Imm) )
              PRINT *,'------------------------------------------------------------------------------'; PRINT *,''
-             CALL local_lowpass_filt(sgs_mdl_force(:,n_var_Ilm:n_var_Imm), fu, j_lev, nwlt_local, 2, 1, 2 )
-             sgs_mdl_force(:,n_var_Ilm) = fu(1,:)
-             sgs_mdl_force(:,n_var_Imm) = fu(2,:)
+             CALL local_lowpass_filt(sgs_mdl_force(:,n_var_Ilm:n_var_Imm), j_lev, nwlt_local, 2, 1, 2 )
+             !sgs_mdl_force(:,n_var_Ilm) = fu(1,:)
+             !sgs_mdl_force(:,n_var_Imm) = fu(2,:)
              PRINT *,'------------------------- After  Filtering -----------------------------------'
              PRINT *,'MINMAX sgs_mdl_force(:,n_var_Ilm): ', &
 			 MINVAL( sgs_mdl_force(:,n_var_Ilm) ), MAXVAL( sgs_mdl_force(:,n_var_Ilm) )

@@ -127,10 +127,10 @@ CONTAINS
     USE fft_module
     IMPLICIT NONE
 
-    INTEGER :: n1,n2,n3
-    REAL (pr) u(n1+2,n2+1,n3+1),v(n1+2,n2+1,n3+1),w(n1+2,n2+1,n3+1)
-    CHARACTER (LEN=*) afilename
-    REAL (pr) , INTENT(INOUT) :: the_tke,the_tdiss
+    INTEGER           , INTENT(IN)    :: n1,n2,n3
+    REAL (pr)         , INTENT(IN)    :: u(n1+2,n2+1,n3+1),v(n1+2,n2+1,n3+1),w(n1+2,n2+1,n3+1)
+    CHARACTER (LEN=*) , INTENT(IN)    :: afilename
+    REAL (pr)         , INTENT(INOUT) :: the_tke,the_tdiss
 
     REAL (pr)  ::  enrg(n1+2), diss(n1+2)
     INTEGER :: spectrafile, max_waven,j

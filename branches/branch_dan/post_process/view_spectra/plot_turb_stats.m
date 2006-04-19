@@ -392,3 +392,4 @@ function setup_fig(num)
 figure(num)
 set(gca,'FontSize',24); %24 good for including in 2 col tex output
 set(gca,'FontName','Times')
+set(gcf,'Position',[177 96 969 812] )

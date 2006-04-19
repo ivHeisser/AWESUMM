@@ -1,15 +1,7 @@
--- inputs,
-   I now read inputs from read_input() in io.f90 and then from this read call user_read_input() in case file.
-   The input file name is now opened exactly as it is given on the command line (no _wlt.inp added )
-   I deleted the unused routine user_read_geometry()
+init_lines_db_backend() added flag to control if new points are actually added
 
--- added global scaleCoeff that is set in user_setup_pde (or by default it is setup as scaleCoeff = 1.0 in main)
-   so scl = scaleCoeff * scl
-   If scaleCoeff < 1 then more points are added in adapting for a particular variable
+add_node() modified it so node_itself is passed in and returned with address
+of new node. This was done because SAVE for ptr didn't seem to work consistantly
+on pgif90 on dual operon linux machine. This fixed it.
 
--- fixed logical error that caused scales to not be called for the first initial adaptation step
---   needed to call weights  before scales on restart
--- I made a subroutine set_weights in util_3d.f90 to call weights and print diagnostics.
--- added code in read_solution to resart with n_var > n_var in the restart file (WITH A WARNING MESSAGE)
-    This is usefull int he case of adding an additonal variable
 

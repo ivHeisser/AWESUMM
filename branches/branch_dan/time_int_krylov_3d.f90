@@ -183,7 +183,7 @@ SUBROUTINE arnoldi (kry, u, mod_u, v, hess)
   v    = 0.0_pr
   v(:,1) = u / mod_u 
   DO j = 1, kry
-     Av_j = user_Drhs(v(:,j), u_prev_timestep, 1)
+     Av_j = user_Drhs(v(:,j), u_prev_timestep, n,ne, 1)
      w = Av_j
      DO i = 1, j
         hess (i,j) = DOT_PRODUCT (v(:,i), Av_j) 
@@ -304,7 +304,7 @@ FUNCTION rmd_t (u)
   REAL (pr)                             :: p(1) ! empty pressrue array for compatibility calling user_rhs()
 
   
-  rmd_t = user_rhs(u + u_prev_timestep,p) - (user_rhs(u_prev_timestep,p) + user_Drhs(u, u_prev_timestep, 1))
+  rmd_t = user_rhs(u + u_prev_timestep,p) - (user_rhs(u_prev_timestep,p) + user_Drhs(u, u_prev_timestep, n,ne, 1))
 END FUNCTION rmd_t
 
 FUNCTION diag_mat (m, val)

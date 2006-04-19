@@ -1,12 +1,16 @@
 MODULE user_case
-!
-! Case isotropic decaying turbulence
-! Dan Goldstein 11/30/2004
-! Updated for use with Crank Nicholson time integration format 3/10/2005, Dan Goldstein
-
+  !
+  ! Case isotropic decaying turbulence
+  ! Dan Goldstein 11/30/2004
+  ! Updated for use with Crank Nicholson time integration format 3/10/2005, Dan Goldstein
+  USE precision
+  USE wlt_vars
+  USE wavelet_filters_mod
+  USE elliptic_vars
   USE wlt_trns_mod
+  USE wlt_trns_vars
   USE wlt_trns_util_mod
-
+  USE io_3d_vars
   !
   ! case specific variables
   !
@@ -44,6 +48,7 @@ CONTAINS
     PRINT *, '**********************Setting up PDE*****************'
     PRINT * ,'CASE ISOTURB '
     PRINT *, '*****************************************************'
+    n_var_db =  10
 
     n_integrated = dim
     n_time_levels = 1  !--# time levels
@@ -115,6 +120,11 @@ CONTAINS
     n_var_exact_soln(:,0:1) = .FALSE.
  
 
+    ! variables required for restart
+    !
+    n_var_req_restart = .FALSE.
+    n_var_req_restart(1:n_var_pressure)	= .TRUE.
+    !n_var_req_restart(n_var_pressure ) = .TRUE.
 
     !
     ! setup which variables we will save the solution
@@ -137,6 +147,18 @@ CONTAINS
     n_var_exact = MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
 
 
+    !
+	! Setup a scaleCoeff array of we want to tweak the scaling of a variable
+	! ( if scaleCoeff < 1.0 then more points will be added to grid 
+	!
+    ALLOCATE ( scaleCoeff(1:n_var), Umn(1:n_var) )
+    scaleCoeff = 1.0_pr
+    scaleCoeff(n_var_Ilm)  = 0.1_pr
+    scaleCoeff(n_var_Imm)  = 0.1_pr
+
+
+    Umn = 0.0_pr !set up here if mean quantities anre not zero and used in scales or equation
+
     PRINT *, 'n_integrated = ',n_integrated 
     PRINT *, 'n_time_levels = ',n_time_levels
     PRINT *, 'n_var_time_levels = ',n_var_time_levels 
@@ -149,6 +171,92 @@ CONTAINS
     PRINT *, '****************************************************'
 
   END SUBROUTINE  user_setup_pde
+
+
+
+
+  !
+  ! read variables from input file for this user case 
+  !
+  SUBROUTINE  user_read_input()
+    USE precision
+
+    USE share_consts
+    USE pde
+    USE util_mod
+	USE input_file_reader
+    IMPLICIT NONE
+
+  call input_real ('nu',nu,'stop', &
+       ' nu: viscosity')
+
+   call input_integer ('SGS_model',sgsmodel,'stop', &
+       ' sgsmodel  !0=no model, >0 chooses a sgs model')
+
+   call input_real ('SGS_model_coef1',sgsmodel_coef1,'stop', &
+       ' sgsmodel_coef1 ! first model coefficient for model set by sgsmodel (see above)')
+
+   call input_integer ('mdl_filt_type_grid', mdl_filt_type_grid, 'stop', &
+       ' mdl_filt_type_grid ! dyn mdl grid filter (defined in make_mdl_filts() )')
+
+   call input_integer ('mdl_filt_type_test', mdl_filt_type_test, 'stop', &
+       ' mdl_filt_type_test ! dyn mdl test filter(defined in make_mdl_filts() )')
+
+   call input_real ('Mcoeff', Mcoeff, 'stop', &
+       ' Mcoeff ! Mij = Mcoeff * |S>2eps| Sij>2eps - (|S|Sij )>2eps')
+
+   call input_logical ('clip_nu_nut', clip_nu_nut, 'stop', &
+       ' clip_nu_nut ! clip nu+ nu_t if true')
+
+   call input_logical ('clip_Cs', clip_Cs, 'stop', &
+       ' clip_Cs ! clip Cs if true')
+
+   call input_logical ('Lijtraceless', Lijtraceless, 'stop', &
+       ' Lijtraceless ! make Lij traceless in dyn sgs model')
+
+   call input_logical ('Mijtraceless', Mijtraceless, 'stop', &
+       ' Mijtraceless ! make Mij traceless in dyn sgs model')
+
+   call input_logical ('ExplicitFilter', ExplicitFilter, 'stop', &
+       ' ExplicitFilter !apply grid filter as an explicit filter each time step')
+
+   call input_logical ('ExplicitFilterNL', ExplicitFilterNL, 'stop', &
+       ' ExplicitFilterNL !apply grid filter as an explicit filter to the non-linear term')
+
+   call input_logical ('DynSmodGridFilt', DynSmodGridFilt, 'stop', &
+       ' DynSmodGridFilt !if true |S| is based on grid filt in nu_t=Cdyn|S|')
+
+   call input_logical ('DynSmodGridFiltS', DynSmodGridFiltS, 'stop', &
+       ' DynSmodGridFiltS !if true S is based on grid filt in tauij = -2 nu_t Sij')
+
+   call input_logical ('DynMdlFiltLijLast', DynMdlFiltLijLast, 'stop', &
+       ' ! if true Lij=(ugrid ugrid - u_test u_test )_test ! else  Lij=(ugrid ugrid)_test - u_test u_test')
+
+   call input_real ('LDMtheta', LDMtheta, 'stop', &
+       ' LDMtheta, langrangian model time scale coefficient')
+
+   call input_real ('CI', CI, 'stop', &
+       ' CI, langrangian model diffusion scale coefficient')
+
+   call input_logical ('adaptIlm',adaptIlm,'stop', &
+       '  adaptIlm, Adapt on the Ilm')
+
+   call input_logical ('adaptImm',adaptImm,'stop', &
+       '  adaptImm, Adapt on the Imm')
+
+   call input_logical ('adaptMagVort',adaptMagVort,'stop', &
+       '  adaptMagVort, Adapt on the magnitude of vorticity')
+
+   call input_logical ('adaptNormS',adaptNormS,'stop', &
+       '  adaptNormS, Adapt on the L2 of Sij')
+
+   call input_logical ('SpaceTimeAvg',SpaceTimeAvg,'stop', &
+       '  SpaceTimeAvg, Lagrangian spatial filter')
+
+   call input_logical ('deltaMij',deltaMij,'stop', &
+       '  deltaMij, Mij definition including delta^2')
+
+  END SUBROUTINE  user_read_input
 
 
   !
@@ -178,13 +286,14 @@ CONTAINS
 
   END SUBROUTINE  user_exact_soln
 
-  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local)
+  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt)
     USE precision
     USE pde
     USE share_consts
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
+    REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
 
     INTEGER :: i !TEST
@@ -198,7 +307,7 @@ CONTAINS
     !
     ! Set Mean flow
     !
-    Umn = 0.0_pr
+    !Umn = 0.0_pr
 
   END SUBROUTINE user_initial_conditions
 
@@ -288,89 +397,101 @@ CONTAINS
     REAL (pr), DIMENSION (ne_local ,nlocal,dim) :: du
     REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: d2u
     REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: du_dummy ! passed when only calculating 1st derivative.
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
 
     meth1 = meth + 2
     meth2 = meth + 4
     IF (SUM(nbnd) == 0) THEN
        iclip = 1
     ELSE 
-!!$ iclip = (mxyz(1)-1+prd(1))*(mxyz(2)/2-1+prd(2)) + mxyz(1)/2+prd(1)
-       iclip = lv_intrnl(jlev) + 1 + mxyz(2)/2
+       iclip = Nwlt_lev(jlev,0) + 1 + mxyz(2)/2
     END IF
 
 
     !
     ! Find 1st deriviative of u. 
     !
-	CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth1, 10, ne_local, 1, ne_local)
+    CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth1, 10, ne_local, 1, ne_local)
 
 
     !
     ! Find 2nd deriviative of u.  d( du ) 
     !
-	IF ( TYPE_DB == DB_TYPE_WRK ) THEN 
-		CALL c_diff_fast(du, d2u, du_dummy, jlev, nlocal, meth2, 10, ne_local*dim, 1, ne_local*dim )
-	ELSE !db
+    IF ( TYPE_DB == DB_TYPE_WRK ) THEN 
+       CALL c_diff_fast(du, d2u, du_dummy, jlev, nlocal, meth2, 10, ne_local*dim, 1, ne_local*dim )
+    ELSE !db
 
-		! Load du  into db
-		DO ie=1,ne_local		
-			CALL update_db_from_u(  du(ie,1:nlocal,1:dim)  , nlocal ,dim  , 1, dim, 1+(ne_local-1)*dim  ) !Load du	    
-		END DO
+       ! Load du  into db
+       DO ie=1,ne_local		
+          CALL update_db_from_u(  du(ie,1:nlocal,1:dim)  , nlocal ,dim  , 1, dim, 1+(ne_local-1)*dim  ) !Load du	    
+       END DO
 
-		! find  2nd deriviative of u (so we first derivative of du/dx)
-		CALL c_diff_fast_db(d2u, du_dummy, jlev, nlocal, meth2, 10, ne_local*dim,&
-			 1,         &  ! MIN(mn_varD,mn_varD2)
-			 ne_local*dim,    &  ! MAX(mx_varD,mx_varD2)
-			 1,         &  ! mn_varD  :   min variable in db that we are doing the 1st derivatives for.
-			 ne_local*dim,    &  ! mn_varD  :   max variable in db that we are doing the 1st derivatives for.
-			 0 ,        &  ! mn_varD2 :   min variable in db that we are doing the 2nd derivatives for.
-			 0     )  ! mn_varD2 :   max variable in db that we are doing the 2nd derivatives for.
+       ! find  2nd deriviative of u (so we first derivative of du/dx)
+       CALL c_diff_fast_db(d2u, du_dummy, jlev, nlocal, meth2, 10, ne_local*dim,&
+            1,         &  ! MIN(mn_varD,mn_varD2)
+            ne_local*dim,    &  ! MAX(mx_varD,mx_varD2)
+            1,         &  ! mn_varD  :   min variable in db that we are doing the 1st derivatives for.
+            ne_local*dim,    &  ! mn_varD  :   max variable in db that we are doing the 1st derivatives for.
+            0 ,        &  ! mn_varD2 :   min variable in db that we are doing the 2nd derivatives for.
+            0     )  ! mn_varD2 :   max variable in db that we are doing the 2nd derivatives for.
 
-	END IF
+    END IF
     ! Now:
-	! d2u(1,:,1) = d^2 U/ d^2 x
-	! d2u(1,:,2) = d^2 U/ d^2 y
-	! d2u(1,:,3) = d^2 U/ d^2 z
-	! d2u(2,:,1) = d^2 V/ d^2 x
-	! d2u(2,:,2) = d^2 V/ d^2 y
-	! d2u(2,:,3) = d^2 V/ d^2 z
-	! d2u(3,:,1) = d^2 W/ d^2 x
-	! d2u(3,:,2) = d^2 W/ d^2 y
-	! d2u(3,:,3) = d^2 W/ d^2 z
+    ! d2u(1,:,1) = d^2 U/ d^2 x
+    ! d2u(1,:,2) = d^2 U/ d^2 y
+    ! d2u(1,:,3) = d^2 U/ d^2 z
+    ! d2u(2,:,1) = d^2 V/ d^2 x
+    ! d2u(2,:,2) = d^2 V/ d^2 y
+    ! d2u(2,:,3) = d^2 V/ d^2 z
+    ! d2u(3,:,1) = d^2 W/ d^2 x
+    ! d2u(3,:,2) = d^2 W/ d^2 y
+    ! d2u(3,:,3) = d^2 W/ d^2 z
 
     DO ie = 1, ne_local
        shift=(ie-1)*nlocal
        !--- Internal points
        !--- div(grad)
-	   idim = 1
-       Laplace(shift+1:shift+lv_intrnl(jlev)) = d2u( (ie-1)*dim+idim ,1:lv_intrnl(jlev),1)
+       idim = 1
+       Laplace(shift+1:shift+Nwlt_lev(jlev,0)) = d2u( (ie-1)*dim+idim ,1:Nwlt_lev(jlev,0),1)
        DO idim = 2,dim
-          Laplace(shift+1:shift+lv_intrnl(jlev)) = Laplace(shift+1:shift+lv_intrnl(jlev)) + &
-		     d2u((ie-1)*dim+idim ,1:lv_intrnl(jlev),idim)
+          Laplace(shift+1:shift+Nwlt_lev(jlev,0)) = Laplace(shift+1:shift+Nwlt_lev(jlev,0)) + &
+               d2u((ie-1)*dim+idim ,1:Nwlt_lev(jlev,0),idim)
        END DO
-
-       !--Boundary points (incorporate compatible boundary conditions as part of operator)
-       IF(SUM(nbnd) /= 0) THEN
-          DO ii = 1, 2*dim
-             IF(ibnd(ii) == 1 .AND. ibc(1)==1) THEN !--Left boundary
-                Laplace(shift+lv_bnd(2,ii,jlev):shift+lv_bnd(3,ii,jlev)) = u(shift+lv_bnd(2,ii,jlev):shift+lv_bnd(3,ii,jlev))
-             ELSE IF(ibnd(ii) == 2 .AND. ibc(2)==1) THEN !--Right boundary
-                Laplace(shift+lv_bnd(2,ii,jlev):shift+lv_bnd(3,ii,jlev)) = du(ie,lv_bnd(2,ii,jlev):lv_bnd(3,ii,jlev),1)
-             ELSE IF(ibnd(ii) == 3 .AND. ibc(3)==1) THEN !--Bottom boundary
-                Laplace(shift+lv_bnd(2,ii,jlev):shift+lv_bnd(3,ii,jlev)) = du(ie,lv_bnd(2,ii,jlev):lv_bnd(3,ii,jlev),2)
-             ELSE IF(ibnd(ii) == 4 .AND. ibc(4)==1) THEN !--Top boundary
-                Laplace(shift+lv_bnd(2,ii,jlev):shift+lv_bnd(3,ii,jlev)) = du(ie,lv_bnd(2,ii,jlev):lv_bnd(3,ii,jlev),2)
-             ELSE IF(ibnd(ii) == 5 .AND. ibc(5)==1 .AND. dim==3) THEN
-                !--Front boundary
-                Laplace(shift+lv_bnd(2,ii,jlev):shift+lv_bnd(3,ii,jlev)) = du(ie,lv_bnd(2,ii,jlev):lv_bnd(3,ii,jlev),3)
-             ELSE IF(ibnd(ii) == 6 .AND. ibc(6)==1.AND. dim==3) THEN
-                !--Behind boundary
-                Laplace(shift+lv_bnd(2,ii,jlev):shift+lv_bnd(3,ii,jlev)) = du(ie,lv_bnd(2,ii,jlev):lv_bnd(3,ii,jlev),3)
+       !--Boundary points
+       i_p_face(0) = 1
+       DO i=1,dim
+          i_p_face(i) = i_p_face(i-1)*3
+       END DO
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+             IF(nloc > 0 .AND. dim == 3) THEN ! 3-D case only
+                IF( ALL( face == (/-1,0,0/) ) ) THEN  ! Xmin face, no edges or corners
+                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                ELSE IF( ALL( face == (/1,0,0/) ) ) THEN  ! Xmax face, no edges or corners
+                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+!!$                Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
+                ELSE IF( ALL( face(2:dim) == (/-1,0/) ) ) THEN  ! Ymin face, edges || to Z, no corners
+                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+!!$                Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
+                ELSE IF( ALL( face(2:dim) == (/1,0/) ) ) THEN  ! Ymax face, edges || to Z, no corners
+                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+!!$                Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
+                ELSE IF( face(3) == -1 ) THEN  ! entire Zmin face
+                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+!!$                Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),3)  !Neuman conditions
+                ELSE IF( face(3) == 1 ) THEN  ! entire Zmax face
+                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+!!$                Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),3)  !Neuman conditions
+                END IF
              END IF
-          END DO
-       END IF
-       !-- Clipping one point
-       IF (clip == 1) Laplace(shift+iclip)= u(iclip)
+          END IF
+       END DO
+       IF (clip == 1) Laplace(shift+iclip)= u(shift+iclip)
     END DO
   END FUNCTION Laplace
 
@@ -384,6 +505,10 @@ CONTAINS
 
     INTEGER :: i, iclip, ii, ie, shift, meth1, meth2
     REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
 
     meth1 = meth + 2
     meth2 = meth + 4
@@ -391,8 +516,7 @@ CONTAINS
     IF (SUM(nbnd) == 0) THEN
        iclip = 1
     ELSE 
-!!$ iclip = (mxyz(1)-1+prd(1))*(mxyz(2)/2-1+prd(2)) + mxyz(1)/2 +prd(1)
-       iclip = lv_intrnl(jlev) + 1 + mxyz(2)/2
+       iclip = Nwlt_lev(jlev,0) + 1 + mxyz(2)/2
     END IF
 
 !PRINT *,'IN Laplace_diag, ne_local = ', ne_local
@@ -405,30 +529,40 @@ CONTAINS
 
        CALL c_diff_diag ( du, d2u, jlev, nlocal, meth1, meth2, -11)
 
-       Laplace_diag(shift+1:shift+lv_intrnl(jlev)) = d2u(1:lv_intrnl(jlev),1) + d2u(1:lv_intrnl(jlev),2)
-       IF (dim==3) Laplace_diag(shift+1:shift+lv_intrnl(jlev)) = &
-            Laplace_diag(shift+1:shift+lv_intrnl(jlev))+d2u(1:lv_intrnl(jlev),3)
-
+       Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = d2u(1:Nwlt_lev(jlev,0),1) + d2u(1:Nwlt_lev(jlev,0),2)
+       IF (dim==3) Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = &
+            Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0))+d2u(1:Nwlt_lev(jlev,0),3)
        !--Boundary points
-       IF(SUM(nbnd) /= 0) THEN
-          DO ii = 1, 2*dim
-             IF (ibnd(ii) == 1 .AND. ibc(1)==1) THEN !--Left boundary
-                Laplace_diag(shift+lv_bnd(2,ii,jlev):shift+lv_bnd(3,ii,jlev)) = 1.0_pr
-             ELSE IF(ibnd(ii) == 2 .AND. ibc(2)==1) THEN !--Right boundary
-                Laplace_diag(shift+lv_bnd(2,ii,jlev):shift+lv_bnd(3,ii,jlev)) = du(lv_bnd(2,ii,jlev):lv_bnd(3,ii,jlev),1)
-             ELSE IF(ibnd(ii) == 3 .AND. ibc(3)==1) THEN !--Bottom boundary
-                Laplace_diag(shift+lv_bnd(2,ii,jlev):shift+lv_bnd(3,ii,jlev)) = du(lv_bnd(2,ii,jlev):lv_bnd(3,ii,jlev),2)
-             ELSE IF(ibnd(ii) == 4 .AND. ibc(4)==1) THEN !--Top boundary
-                Laplace_diag(shift+lv_bnd(2,ii,jlev):shift+lv_bnd(3,ii,jlev)) = du(lv_bnd(2,ii,jlev):lv_bnd(3,ii,jlev),2)
-             ELSE IF(ibnd(ii) == 5 .AND. ibc(5)==1 .AND. dim==3) THEN
-                !--Front boundary
-                Laplace_diag(shift+lv_bnd(2,ii,jlev):shift+lv_bnd(3,ii,jlev)) = du(lv_bnd(2,ii,jlev):lv_bnd(3,ii,jlev),3)
-             ELSE IF(ibnd(ii) == 6 .AND. ibc(6)==1 .AND. dim==3) THEN
-                !--Behind boundary
-                Laplace_diag(shift+lv_bnd(2,ii,jlev):shift+lv_bnd(3,ii,jlev)) = du(lv_bnd(2,ii,jlev):lv_bnd(3,ii,jlev),3)
+       i_p_face(0) = 1
+       DO i=1,dim
+          i_p_face(i) = i_p_face(i-1)*3
+       END DO
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+             IF(nloc > 0 .AND. dim == 3) THEN ! 3-D case only
+                IF( ALL( face == (/-1,0,0/) ) ) THEN                         ! Xmin face, no edges or corners
+                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+                ELSE IF( ALL( face == (/1,0,0/) ) ) THEN                     ! Xmax face, no edges or corners
+                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!$                Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)     !Neuman conditions
+                ELSE IF( ALL( face(2:dim) == (/-1,0/) ) ) THEN               ! Ymin face, edges || to Z, no corners
+                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!$                Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)     !Neuman conditions
+                ELSE IF( ALL( face(2:dim) == (/1,0/) ) ) THEN                ! Ymax face, edges || to Z, no corners
+                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!$                Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)     !Neuman conditions
+                ELSE IF( face(3) == -1 ) THEN                                ! entire Zmin face
+                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!$                Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),3)     !Neuman conditions
+                ELSE IF( face(3) == 1 ) THEN                                 ! entire Zmax face
+                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!$                Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),3)     !Neuman conditions
+                END IF
              END IF
-          END DO
-       END IF
+          END IF
+       END DO
        !-- Clipping one point
        IF (clip == 1) Laplace_diag(shift+iclip) = 1.0_pr
     END DO
@@ -448,7 +582,7 @@ CONTAINS
     REAL (pr), DIMENSION (ng), INTENT(IN) :: p
     REAL (pr), DIMENSION (n) :: user_rhs
 
-    INTEGER :: ie, shift
+    INTEGER :: ie, shift, i
     INTEGER, PARAMETER :: meth=1
     REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ng,dim)     :: dp
@@ -457,11 +591,18 @@ CONTAINS
 !    dp = grad (u(1:nwltMbc,n_var_pressure), ng, j_lev, meth+2)
     dp(1:ng,1:dim) = grad (p, ng, j_lev, meth+2)
 
-	CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, 1, 11, ne, 1, ne)
+    !PRINT *,'user_rhs MINMAX(dp) ', MINVAL( dp), MAXVAL(dp)
+    !PRINT *,'user_rhs MINMAX(u_integrated) ', MINVAL( u_integrated), MAXVAL(u_integrated)
 
-   PRINT *,'user_rhs() nu = ', nu
+    CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, 1, 11, ne, 1, ne)
+
+    !PRINT *,'user_rhs MINMAX(du) ', MINVAL( du), MAXVAL(du)
+
+
     !--Form right hand side of Navier-Stokes equations
     IF (dim==2) THEN
+       PRINT *,'Dim=2 not yet supported in this case...Exiting...'
+       STOP
        DO ie = 1, 2
           shift=(ie-1)*ng
           !CALL c_diff_fast(u_integrated(shift+1:shift+ng), du, d2u, j_lev, ng, 1, 11, 1, 1, 1)
@@ -475,6 +616,10 @@ CONTAINS
           user_rhs(shift+1:shift+ng) = - (u_integrated(:,1)+Umn(1))*du(ie,:,1) - (u_integrated(:,2)+Umn(2))*du(ie,:,2) - &
 			  (u_integrated(:,3)+Umn(3))*du(ie,:,3) &
                + nu*SUM(d2u(ie,:,:),2) + sgs_mdl_force(:,ie) - dp(:,ie)
+
+          !PRINT *,'user_rhs ie MINMAX(user_rhs(shift+1:shift+ng))', ie, &
+          !  MINVAL( user_rhs(shift+1:shift+ng)), MAXVAL(user_rhs(shift+1:shift+ng))
+
        END DO
     END IF
 

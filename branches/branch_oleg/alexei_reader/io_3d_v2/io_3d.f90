@@ -70,6 +70,7 @@ SUBROUTINE  save_solution(nwlt,ieq, u, save_vort,w,scl , it_local)
   REAL (pr), DIMENSION (1:n_var) , INTENT (IN) :: scl
   INTEGER , INTENT (IN) :: it_local !current iteration
 
+  INTEGER :: wlt_fmly
   INTEGER :: idim, ie, ii
 
   REAL, PARAMETER :: marge = 1e-3_pr
@@ -77,9 +78,10 @@ SUBROUTINE  save_solution(nwlt,ieq, u, save_vort,w,scl , it_local)
   CHARACTER (LEN=hdr_buf_len) :: header !file header with ascii info
 
 
+  wlt_fmly = 1 ! fopr testing purposes only, need to be passed as parameter
+
   IF( datafile_formatted ) THEN!formatted
-     CALL clean_write (dim*(MAXVAL(nxyz)+1), xx(0:MAXVAL(nxyz)&
-       &,1:dim), 1.0e-12_pr)
+     CALL clean_write (dim*(MAXVAL(nxyz)+1), xx(0:MAXVAL(nxyz),1:dim), 1.0e-12_pr)
 
 
      CALL clean_write (nwlt*ieq, u(1:nwlt,1:ieq), 1.0e-12_pr)
@@ -104,12 +106,11 @@ IF(datafile_formatted) THEN !save as formatted file
   header = header(1:INDEX(header,' '))//' FORMAT=FORMATTED @'
   WRITE (1,'(1(A))') header(1:INDEX(header,'@')+2)
   WRITE (1,'(1(I8,1X))') dim
-  WRITE (1,'(2(I8,1X))') n_prdct, n_updt, n_assym_prdct(0),&
-       & n_assym_updt(0),n_assym_prdct_bnd(0)&
-       &,n_assym_updt_bnd(0), COUNT(n_var_save), save_vort
+  WRITE (1,'(2(I8,1X))') n_prdct(wlt_fmly), n_updt(wlt_fmly), n_assym_prdct(wlt_fmly,0),&
+         n_assym_updt(wlt_fmly,0),n_assym_prdct_bnd(wlt_fmly,0),&
+         n_assym_updt_bnd(wlt_fmly,0), COUNT(n_var_save), save_vort
 
-  WRITE (1,'(3(I8,1X))') nxyz(1:3), mxyz(1:3),&
-       & prd(1:3), grid(1:3)
+  WRITE (1,'(3(I8,1X))') nxyz(1:3), mxyz(1:3), prd(1:3), grid(1:3)
   
   WRITE (1,'(2(I8,1X))') j_lev, nwlt, it, iwrite,n_var, n_integrated, n_time_levels
   WRITE (1,'(2(I8,1X))') t, dt
@@ -158,9 +159,9 @@ ELSE !save unformated file
 PRINT *,'WRITING HEADER: ', header(1:INDEX(header,'@'))
   WRITE (1) header(1:INDEX(header,'@'))
   WRITE (1) dim, &
-          n_prdct, n_updt, n_assym_prdct(0),&
-          n_assym_updt(0),n_assym_prdct_bnd(0),&
-          n_assym_updt_bnd(0), COUNT(n_var_save), save_vort, &
+          n_prdct(wlt_fmly), n_updt(wlt_fmly), n_assym_prdct(wlt_fmly,0),&
+          n_assym_updt(wlt_fmly,0),n_assym_prdct_bnd(wlt_fmly,0),&
+          n_assym_updt_bnd(wlt_fmly,0), COUNT(n_var_save), save_vort, &
           nxyz(1:3), mxyz(1:3),&
           prd(1:3), grid(1:3),&
           j_lev, nwlt, it, iwrite,&
@@ -270,9 +271,9 @@ SUBROUTINE  read_solution(u, scl, filename_base, station_num  , do_restart )
      !PRINT *, header2
 
      READ (10) dim, &
-          n_prdct, n_updt, n_assym_prdct(0),&
-          n_assym_updt(0),n_assym_prdct_bnd(0),&
-          n_assym_updt_bnd(0), card_n_var_save, save_vort, &
+          n_prdct(wlt_fmly), n_updt(wlt_fmly), n_assym_prdct(wlt_fmly,0),&
+          n_assym_updt(wlt_fmly,0),n_assym_prdct_bnd(wlt_fmly,0),&
+          n_assym_updt_bnd(wlt_fmly,0), card_n_var_save, save_vort, &
           nxyz(1:3), mxyz_tmp(1:3),&
           prd(1:3), grid(1:3),&
           j_lev, nwlt, it, iwrite,&
@@ -661,9 +662,6 @@ SUBROUTINE read_input(file_input,eps_init,eps_run,eps_adapt_steps, &
   call input_logical ('BNDzone',BNDzone,'stop', &
        ' BNDzone')
 
-  call input_integer ('BCtype',BCtype,'stop', &
-       ' BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)')
-
   call input_integer ('ICtype',ICtype,'stop', &
        ' ICtype (0 - analytical IC, 1 - solve linear system to get IC,2 IC from a data file)')
 
@@ -672,9 +670,6 @@ SUBROUTINE read_input(file_input,eps_init,eps_run,eps_adapt_steps, &
 
   call input_string ('IC_filename',IC_filename,'stop', &
        ' IC filename')
-
-  call input_integer ('ifn',ifn,'stop', &
-       " ifn #(-1=Poisson, 0=Burger's, 1=linear advection, 2-2-Burgers eqs, 3 angular convection, 3D linear convection, 4 linear convection on x-y planes, 5 3D angular convection)")
 
   call input_real ('tbeg',tbeg,'stop', &
        ' tbeg')

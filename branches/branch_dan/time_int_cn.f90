@@ -19,7 +19,9 @@ CONTAINS
 SUBROUTINE time_adv_cn (u, p, nwlt_in, t_local)
   USE share_kry
   USE precision
+  USE util_vars
   USE pde
+  USE penalization
   USE share_consts
   IMPLICIT NONE
   
@@ -27,7 +29,7 @@ SUBROUTINE time_adv_cn (u, p, nwlt_in, t_local)
   REAL (pr),                       INTENT (INOUT) :: t_local
   REAL (pr), DIMENSION (nwlt_in),     INTENT (INOUT) :: p   
   REAL (pr), DIMENSION (nwlt_in,n_integrated), INTENT (INOUT) :: u
-
+ 
   INTEGER                         :: k
   REAL (pr)                       :: err
   REAL (pr)                       :: drag, lift
@@ -130,7 +132,7 @@ CALL user_sgs_force(u, nwlt_in )
            
 		   DO ierr =1,n_integrated
                err3(ierr) = &
-                  SQRT(SUM( (u_big(:,ierr)-u_small_2(:,ierr))**2.0_pr*dA*err_mask)/SUM(u_small_2(:,ierr)**2.0_pr*dA*err_mask)) !--L2 error 
+                  SQRT(SUM( (u_big(:,ierr)-u_small_2(:,ierr))**2.0_pr*dA*err_mask)/MAX(tol3,SUM(u_small_2(:,ierr)**2.0_pr*dA*err_mask))) !--L2 error 
                PRINT *,'Relative error ', ierr ,  err3(ierr)
            END DO
 		   err = MAXVAL( err3 )
@@ -186,6 +188,7 @@ END SUBROUTINE time_adv_cn
 SUBROUTINE time_step_cn (u_in, u_out, du, p, u_force, nwlt_in)
   USE share_kry
   USE precision
+  USE util_vars
   USE pde
   USE share_consts
   USE user_case
@@ -216,10 +219,10 @@ SUBROUTINE time_step_cn (u_in, u_out, du, p, u_force, nwlt_in)
 	 user_rhs(u_in,p), Lcn, Lcn_diag)
 
 !TEST
-DO ie = 1, ne
-    PRINT *, 'time_step_cn ie  MINMAX u_in ', ie, MINVAL( u_in(:,ie) ), MAXVAL( u_in(:,ie) )
-    PRINT *, 'time_step_cn ie  MINMAX u_out ', ie, MINVAL( u_in(:,ie) + du(:,ie) ), MAXVAL( u_in(:,ie) + du(:,ie) )
-END DO
+!DO ie = 1, ne
+!   PRINT *, 'time_step_cn ie  MINMAX u_in ', ie, MINVAL( u_in(:,ie) ), MAXVAL( u_in(:,ie) )
+!    PRINT *, 'time_step_cn ie  MINMAX u_out ', ie, MINVAL( u_in(:,ie) + du(:,ie) ), MAXVAL( u_in(:,ie) + du(:,ie) )
+!END DO
 
   !--Save velocity for force calculation
   u_force(:,1:dim) = u_in(:,1:dim) + du(:,1:dim)
@@ -254,14 +257,14 @@ END SUBROUTINE time_step_cn
     REAL (pr), DIMENSION (nlocal*ne_local) :: Lcn
     REAL (pr), DIMENSION (nlocal*ne_local) :: Jac
 
-    Jac = user_Drhs(u, u_prev_timestep, meth)
+    Jac = user_Drhs(u, u_prev_timestep, nlocal, ne_local, meth)
     DO ie = 1, ne_local
        shift = (ie-1) * nlocal
        Lcn(shift+1:shift+Nwlt_lev(jlev,0)) = u(shift+1:shift+Nwlt_lev(jlev,0))/dt - Jac(shift+1:shift+Nwlt_lev(jlev,0))/2.0_pr
     END DO
 
     !--Set operator on boundaries
-    IF(SUM(nbnd) /= 0) CALL user_BC (Lcn, u, nlocal, ne_local, jlev, meth)
+    IF(SUM(nbnd) /= 0) CALL user_algebraic_BC (Lcn, u, nlocal, ne_local, jlev, meth)
   END FUNCTION Lcn
 
   FUNCTION Lcn_diag (jlev, u, nlocal, ne_local, meth, clip)
@@ -282,13 +285,23 @@ END SUBROUTINE time_step_cn
     END DO
 
     !--Set operator on boundaries
-    IF(SUM(nbnd) /= 0) CALL user_BC (Lcn_diag, u, nlocal, ne_local, jlev, meth)
+    IF(SUM(nbnd) /= 0) CALL user_algebraic_BC (Lcn_diag, u, nlocal, ne_local, jlev, meth)
   END FUNCTION Lcn_diag
 
 END MODULE time_int_cn_mod
 
 !* CVS Log
 !* $Log: time_int_cn.f90,v $
+!* Revision 1.2  2006/01/04 20:42:26  dan
+!* Updated arguments to  user_Drhs(u, u_prev_timestep, nlocal, ne_local, meth)
+!* to match Olegs case file
+!*
+!*    Rename user_BC to
+!*     user_algebraic_BC
+!*
+!* Revision 1.1  2005/10/26 16:54:34  dan
+!* New head for wavelet code with both tree and lines dbs
+!*
 !* Revision 1.17  2005/06/29 16:51:45  dan
 !* -- still working LDM model
 !*    I implemented a relative error for time tolerance in time_int_cn.f90

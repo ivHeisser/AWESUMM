@@ -64,8 +64,8 @@ CONTAINS
 	USE share_consts
     IMPLICIT NONE
     INTEGER, INTENT (IN) ::  n_prdct,n_updt,  max_nxyz
-    INTEGER, INTENT (IN) ::  n_assym_prdct(0:1),n_assym_updt(0:1)
-    INTEGER, INTENT (IN) ::  n_assym_prdct_bnd(0:1),n_assym_updt_bnd(0:1)
+    INTEGER, INTENT (IN) ::  n_assym_prdct(0:n_trnsf_type),n_assym_updt(0:n_trnsf_type)
+    INTEGER, INTENT (IN) ::  n_assym_prdct_bnd(0:n_trnsf_type),n_assym_updt_bnd(0:n_trnsf_type)
     INTEGER , DIMENSION(3), INTENT (IN) ::  mxyz,prd
     INTEGER , DIMENSION(6), INTENT (IN) ::  ibc
     TYPE(TRNS_ACCEL) , DIMENSION (0:max_nxyz,1:3,j_mx_db,0:1), INTENT (INOUT) :: ix_lh_db
@@ -2726,7 +2726,7 @@ PRINT *,'after c_wlt_trns_db(-1) j_tmp, j_mn, nxyz_tmp',j_tmp, j_mn, nxyz_tmp
  !
  ! Update indices
  !
-  CALL indices_db (nwlt_old, nwlt, nwltMbc, nwltj_old, nwltj, new_grid, j_lev_old, j_lev, j_mn, j_mx, 1)
+  CALL indices_db (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev, j_mn, j_mx, 1)
 
 
  ! 
@@ -3063,13 +3063,12 @@ END SUBROUTINE c_diff_diag
 !
 !**************************************************************************
 !
-SUBROUTINE c_diff_diag_bnd(u, du, d2u, j_in, nlocal, meth)
+SUBROUTINE c_diff_diag_bnd(du, d2u, j_in, nlocal, meth)
   USE precision
   USE sizes
   USE share_vars
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: j_in, nlocal, meth
-  REAL (pr), DIMENSION (1:nlocal), INTENT (IN) :: u
   REAL (pr), DIMENSION (1:nlocal,dim), INTENT (INOUT) :: du,d2u
   REAL (pr), DIMENSION (1:nwlt,dim) :: duh,d2uh
   REAL (pr) :: c_predict
@@ -3109,13 +3108,12 @@ END SUBROUTINE c_diff_diag_bnd
 !    if ID > 0 then the second derivative is central difference D_central
 !    if ID < 0 then the second derivative is D_upwind followed by D_downwind
 !
-SUBROUTINE c_diff_diag_OLD(u, du, d2u, j_in, nlocal, meth, meth1, ID)
+SUBROUTINE c_diff_diag_OLD(du, d2u, j_in, nlocal, meth, meth1, ID)
   USE precision
   USE sizes
   USE share_vars
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: j_in, nlocal, meth, meth1, id
-  REAL (pr), DIMENSION (1:nlocal), INTENT (IN) :: u
   REAL (pr), DIMENSION (1:nlocal,dim), INTENT (INOUT) :: du,d2u
   REAL (pr), DIMENSION (1:nwlt,dim) :: duh,d2uh
   REAL (pr) :: c_predict
@@ -3205,13 +3203,12 @@ END SUBROUTINE c_diff_diag_OLD
 !
 !**************************************************************************
 !
-SUBROUTINE c_diff_diag_bnd_OLD(u, du, d2u, j_in, nlocal, meth)
+SUBROUTINE c_diff_diag_bnd_OLD(du, d2u, j_in, nlocal, meth)
   USE precision
   USE sizes
   USE share_vars
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: j_in, nlocal, meth
-  REAL (pr), DIMENSION (1:nlocal), INTENT (IN) :: u
   REAL (pr), DIMENSION (1:nlocal,dim), INTENT (INOUT) :: du,d2u
   REAL (pr), DIMENSION (1:nwlt,dim) :: duh,d2uh
   REAL (pr) :: c_predict
@@ -4125,14 +4122,14 @@ SUBROUTINE wlt_interpolate(u, ie,  mn_var,mx_var, j_in, j_out, nlocal, type)
 END SUBROUTINE wlt_interpolate
 
 
-SUBROUTINE indices_db (nwlt_old, nwlt, nwltMbc, nwltj_old, nwltj, new_grid, j_lev_old, j_lev_new, j_mn, j_mx, ireg)
+SUBROUTINE indices_db (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev_new, j_mn, j_mx, ireg)
   USE precision
   USE share_vars  
   USE pde
   USE share_consts
   IMPLICIT NONE
   INTEGER, INTENT (IN) :: j_mn, j_mx, ireg
-  INTEGER, INTENT (INOUT) :: j_lev_new, j_lev_old, nwlt, nwltMbc, nwlt_old, nwltj, nwltj_old
+  INTEGER, INTENT (INOUT) :: j_lev_new, j_lev_old, nwlt, nwlt_old, nwltj, nwltj_old
   LOGICAL, INTENT (INOUT) :: new_grid
   LOGICAL :: lchk,check1,check2
   INTEGER :: i,ii,ih,j,k,l,meth,nD,type,iup,idwn
@@ -4151,8 +4148,8 @@ SUBROUTINE indices_db (nwlt_old, nwlt, nwltMbc, nwltj_old, nwltj, new_grid, j_le
 !NDB!    ALLOCATE(indx_old(1:nwlt,1:3))
 
 !NDB!    ALLOCATE(nlvj(1:4,1:nwltj), lvj(0:j_lev))
-!NDB!    ALLOCATE(lvxyz_odd(0:j_lev,1:3,0:1),       lvxyz_even(0:j_lev,1:3,0:1))
-!NDB!    ALLOCATE(nlvxyz_odd(1:5,1:3,1:2*nwlt,0:1),nlvxyz_even(1:5,1:3,1:2*nwlt,0:1))
+!NDB!    ALLOCATE(lvxyz_odd(0:j_lev,1:3,0:n_trnsf_type),       lvxyz_even(0:j_lev,1:3,0:n_trnsf_type))
+!NDB!    ALLOCATE(nlvxyz_odd(1:5,1:3,1:2*nwlt,0:n_trnsf_type),nlvxyz_even(1:5,1:3,1:2*nwlt,0:n_trnsf_type))
 !NDB!    ALLOCATE(lvdxyz_odd(0:j_lev,1:3),       lvdxyz_even(0:j_lev,1:3))
 !NDB!    ALLOCATE(nlvdxyz_odd(1:6,1:3,1:4*nwlt),nlvdxyz_even(1:6,1:3,1:4*nwlt))
     ALLOCATE(x(1:nwlt,1:dim))
@@ -4203,8 +4200,8 @@ SUBROUTINE indices_db (nwlt_old, nwlt, nwltMbc, nwltj_old, nwltj, new_grid, j_le
     !DG not needed during intial grid adaptation.   ALLOCATE(nlvjD(1:4*dim,1:nwltj,0:n_df)
     ALLOCATE(lvj(0:j_mx_db)) !WWWWWWW
     ALLOCATE(lv_intrnl(0:j_lev),lv_bnd(0:3,1:2*dim,0:j_lev)) !changed
-!NDB!    ALLOCATE(lvxyz_odd(0:j_lev,1:3,0:1),       lvxyz_even(0:j_lev,1:3,0:1) )
-!NDB!    ALLOCATE(nlvxyz_odd(1:5,1:3,1:2*nwlt,0:1),nlvxyz_even(1:5,1:3,1:2*nwlt,0:1))
+!NDB!    ALLOCATE(lvxyz_odd(0:j_lev,1:3,0:n_trnsf_type),       lvxyz_even(0:j_lev,1:3,0:n_trnsf_type) )
+!NDB!    ALLOCATE(nlvxyz_odd(1:5,1:3,1:2*nwlt,0:n_trnsf_type),nlvxyz_even(1:5,1:3,1:2*nwlt,0:n_trnsf_type))
 !NDB!    ALLOCATE(lvdxyz_odd(0:j_lev,1:3),       lvdxyz_even(0:j_lev,1:3))
     !DG not needed during intial grid adaptation.  ALLOCATE(nlvdxyz_odd(1:6,1:3,1:4*nwlt),nlvdxyz_even(1:6,1:3,1:4*nwlt))
 !TEST!    ALLOCATE(x(1:nwlt,1:dim))
@@ -4307,7 +4304,7 @@ PRINT *,'TEST 1.5 nwlt, nwlt_old ', nwlt, nwlt_old ,&
 !NDB!    ALLOCATE(wgh_prdct(-2*n_prdct:2*n_prdct,0:MAXVAL(nxyz),j_lev-1,0:1,1:3) )
     ALLOCATE(wgh_df(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3))
     ALLOCATE(wgh_d2f(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3) )
-!NDB!     ALLOCATE(lvxyz_odd(0:j_lev,1:3,0:1), lvxyz_even(0:j_lev,1:3,0:1))
+!NDB!     ALLOCATE(lvxyz_odd(0:j_lev,1:3,0:n_trnsf_type), lvxyz_even(0:j_lev,1:3,0:n_trnsf_type))
 !NDB!     ALLOCATE(lvdxyz_odd(0:j_lev,1:3), lvdxyz_even(0:j_lev,1:3))
     wgh_df = 0.0_pr; wgh_d2f = 0.0_pr
 !NDB!     lvxyz_odd = 0; lvxyz_even = 0; 
@@ -4426,7 +4423,7 @@ END SUBROUTINE indices_db
 !
 ! Initialize new Field data base
 !
-SUBROUTINE init_DB (nwlt_old, nwlt, nwltMbc, nwltj_old, nwltj, new_grid,&
+SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
           & j_lev_old, j_lev_a, j_mn_init, j_mn, j_mx, max_nxyz, nxyz_a)
   USE precision
   USE share_vars  
@@ -4435,7 +4432,7 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltMbc, nwltj_old, nwltj, new_grid,&
   USE field
   IMPLICIT NONE
   INTEGER, INTENT (IN) :: j_mn, j_mx, j_mn_init, max_nxyz, nxyz_a(1:3) 
-  INTEGER, INTENT (INOUT) :: j_lev_old, nwlt, nwltMbc, nwlt_old, nwltj, nwltj_old, j_lev_a
+  INTEGER, INTENT (INOUT) :: j_lev_old, nwlt, nwlt_old, nwltj, nwltj_old, j_lev_a
   LOGICAL, INTENT (INOUT) :: new_grid
   INTEGER :: type
 
@@ -4451,7 +4448,7 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltMbc, nwltj_old, nwltj, new_grid,&
 
 		ALLOCATE( ix_lh_db(0:MAXVAL(mxyz)*2**(j_mx-1),1:3,j_mx,0:1) )
        
-		CALL indices_db (nwlt_old, nwlt, nwltMbc, nwltj_old, nwltj, new_grid,&
+		CALL indices_db (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
 			& j_lev_old, j_lev_a, j_mn_init, j_mx, 0)
 
 		CALL accel_indices_db( ix_lh_db(:,:,:,:) , & 

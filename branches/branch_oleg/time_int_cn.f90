@@ -19,7 +19,9 @@ CONTAINS
 SUBROUTINE time_adv_cn (u, p, nwlt_in, t_local)
   USE share_kry
   USE precision
+  USE util_vars
   USE pde
+  USE penalization
   USE share_consts
   IMPLICIT NONE
   
@@ -27,7 +29,7 @@ SUBROUTINE time_adv_cn (u, p, nwlt_in, t_local)
   REAL (pr),                       INTENT (INOUT) :: t_local
   REAL (pr), DIMENSION (nwlt_in),     INTENT (INOUT) :: p   
   REAL (pr), DIMENSION (nwlt_in,n_integrated), INTENT (INOUT) :: u
-
+ 
   INTEGER                         :: k
   REAL (pr)                       :: err
   REAL (pr)                       :: drag, lift
@@ -40,47 +42,15 @@ SUBROUTINE time_adv_cn (u, p, nwlt_in, t_local)
   LOGICAL                         :: dt_fix
 
 
-  REAL (pr) :: err2(1:n_integrated),err3(1:n_integrated) !TEST
+  REAL (pr) :: err2(1:n_integrated),err3(1:n_integrated),err4(1:n_integrated)  !TEST
   INTEGER :: ierr !TEST
-  !
-  ! Calculate any SGS model forcing
-  ! 
-!PRINT * ,'in time_adv_cn before user_sgs_force, u(1:5,4:5) ', u(1:5,4:5)
-!PRINT * ,'MINMAX val u(:,4) ', MINVAL(u(:,4)), MAXVAL(u(:,4))
-!PRINT * ,'MINMAX val u(:,5) ', MINVAL(u(:,5)), MAXVAL(u(:,5))
-
-
- 
-CALL user_sgs_force(u, nwlt_in )
-!begin test convection of scalars (make sure sgsmodel == 0)
-!!PRINT *,'TEST convection t_local = ', t_local
-!!IF( t_local == 0.0_pr ) THEN
-!! u(:,1) = 1.0_pr
-!! u(:,2) = 2.0_pr
-!! u(:,3) = 3.0_pr
-
-!! u(:,4) =  SIN(x(:,1) - u(1,1)*t_local) + SIN(x(:,2) - u(1,2)*t_local) + SIN(x(:,3) - u(1,3)*t_local)
-!! u(:,5) =  SIN(x(:,1) - u(1,1)*t_local) + SIN(x(:,2) - u(1,2)*t_local) + SIN(x(:,3) - u(1,3)*t_local)
-!!END IF
-!End test convection of scalars
-!PRINT * ,'after user_sgs_force, u(1:5,4:5) ', u(1:5,4:5)
-!PRINT * ,' set u(:,4) = 1.0, u(:,5) = 2.0 '
-!u(:,4) = 1.0_pr
-!u(:,5) = 2.0_pr
-!PRINT * ,'MINMAX val u(:,4) ', MINVAL(u(:,4)), MAXVAL(u(:,4))
-!PRINT * ,'MINMAX val u(:,5) ', MINVAL(u(:,5)), MAXVAL(u(:,5))
-!PRINT * ,'MINMAX val sgs_mdl_force(:,n_var_Ilm) ', MINVAL(sgs_mdl_force(:,n_var_Ilm)) ,MAXVAL(sgs_mdl_force(:,n_var_Ilm))
-!PRINT * ,'MINMAX val sgs_mdl_force(:,n_var_Imm) ', MINVAL(sgs_mdl_force(:,n_var_Imm)) ,MAXVAL(sgs_mdl_force(:,n_var_Imm))
-!end tst
-
-
 
   n = nwlt_in * n_integrated
   ne = n_integrated
   ng = nwlt_in
  
   IF(ALLOCATED(err_mask)) DEALLOCATE (err_mask); ALLOCATE (err_mask(1:nwlt_in));err_mask = 1.0_pr
-  IF (imask_obstacle) THEN
+  IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
      !--Set up mask
      IF(ALLOCATED(penal)) DEALLOCATE (penal); ALLOCATE (penal(1:nwlt_in)); penal = user_chi(nwlt_in,t_local)
      !--Set up mask for error calculation (exclude obstacle)
@@ -110,7 +80,9 @@ CALL user_sgs_force(u, nwlt_in )
         END IF
      
         !--Calculate solution with time step dt
-        p = p_b
+        !p = p_b
+        p = 0.5_pr*(p+p_b)
+
 		PRINT *,'-- Calculate solution with time step dt -- '
         CALL time_step_cn (u, u_small_1, du, p, u_force, nwlt_in)
         p_b = p
@@ -129,8 +101,9 @@ CALL user_sgs_force(u, nwlt_in )
            !err = SQRT(SUM(SUM((u_big-u_small_2/MAX(ABS(u_big),tol3))**2,2)*dA*err_mask))/(SUM(dA*err_mask)*6.0_pr) !--L2 error
            
 		   DO ierr =1,n_integrated
+		       err4(ierr) = MAX(SUM(dA*err_mask)*scl_global(ierr)**2,SUM(u_small_2(:,ierr)**2.0_pr*dA*err_mask))
                err3(ierr) = &
-                  SQRT(SUM( (u_big(:,ierr)-u_small_2(:,ierr))**2.0_pr*dA*err_mask)/SUM(u_small_2(:,ierr)**2.0_pr*dA*err_mask)) !--L2 error 
+                  SQRT(SUM( (u_big(:,ierr)-u_small_2(:,ierr))**2.0_pr*dA*err_mask)/MAX(SUM(dA*err_mask)*scl_global(ierr)**2,SUM(u_small_2(:,ierr)**2.0_pr*dA*err_mask))) !--L2 error 
                PRINT *,'Relative error ', ierr ,  err3(ierr)
            END DO
 		   err = MAXVAL( err3 )
@@ -186,6 +159,7 @@ END SUBROUTINE time_adv_cn
 SUBROUTINE time_step_cn (u_in, u_out, du, p, u_force, nwlt_in)
   USE share_kry
   USE precision
+  USE util_vars
   USE pde
   USE share_consts
   USE user_case
@@ -197,40 +171,57 @@ SUBROUTINE time_step_cn (u_in, u_out, du, p, u_force, nwlt_in)
   REAL (pr), DIMENSION (nwlt_in,n_integrated), INTENT(OUT)   :: u_out
   REAL (pr), DIMENSION (nwlt_in,n_integrated), INTENT(INOUT) :: du
   REAL (pr), DIMENSION (nwlt,dim), INTENT(INOUT) :: u_force
-
+  REAL (pr), DIMENSION (n)    :: rhs_local, rhs_BC_local
+  INTEGER, DIMENSION (n_integrated) :: clip
   INTEGER                         :: ie, shift
   INTEGER, PARAMETER              :: meth=1
 
 
+  clip = 0
   !--Save old velocity in shared variable
   DO ie = 1, ne
      shift = (ie-1)*ng
      u_prev_timestep(shift+1:shift+ng) = u_in(:,ie)
   END DO
-!PRINT *,'sgs_mdl_force(1:10,n_var_Ilm) ',sgs_mdl_force(1:10,n_var_Ilm)
-!PRINT *,'sgs_mdl_force(1:10,n_var_Imm) ',sgs_mdl_force(1:10,n_var_Imm)
+!!$  u_prev_timestep(1:ng*ne) = RESHAPE( u_in(1:ng,1:ne), (/ng*ne/) )
 
   !--Non-solenoidal step
   PRINT *,'---------------Non-solenoidal step---------------------'
-  CALL BiCGSTAB (j_lev, nwlt_in, n_integrated, 1000, meth, 0, tol1, du, &
-	 user_rhs(u_in,p), Lcn, Lcn_diag)
+  rhs_local =  user_rhs(u_in,p)
+  !--Set operator on boundaries
+  IF(SUM(nbnd) /= 0) THEN
+     CALL user_algebraic_BC_rhs (rhs_local, ne, ng, j_lev)
+     rhs_BC_local = 0.0_pr
+     CALL user_algebraic_BC (rhs_BC_local, u_in, nwlt_in, n_integrated, j_lev, meth)
+     rhs_local = rhs_local - rhs_BC_local 
+!!$     WHERE ( rhs_BC_local /= 0.0_pr ) rhs_local = rhs_local - rhs_BC_local 
+  END IF
 
-!TEST
+    PRINT *, 'BEFORE BiCGSTAB'
 DO ie = 1, ne
     PRINT *, 'time_step_cn ie  MINMAX u_in ', ie, MINVAL( u_in(:,ie) ), MAXVAL( u_in(:,ie) )
     PRINT *, 'time_step_cn ie  MINMAX u_out ', ie, MINVAL( u_in(:,ie) + du(:,ie) ), MAXVAL( u_in(:,ie) + du(:,ie) )
 END DO
 
+  CALL BiCGSTAB (j_lev, nwlt_in, n_integrated, 1000, meth, clip, tol1, du, &
+	 rhs_local, Lcn, Lcn_diag, SCL=scl_global(1:n_integrated) )
+
+!TEST
+
+    PRINT *, 'AFTER BiCGSTAB'
+DO ie = 1, ne
+    PRINT *, 'time_step_cn ie  MINMAX u_in ', ie, MINVAL( u_in(:,ie) ), MAXVAL( u_in(:,ie) )
+    PRINT *, 'time_step_cn ie  MINMAX u_out ', ie, MINVAL( u_in(:,ie) + du(:,ie) ), MAXVAL( u_in(:,ie) + du(:,ie) )
+END DO
+!PAUSE
   !--Save velocity for force calculation
-  u_force(:,1:dim) = u_in(:,1:dim) + du(:,1:dim)
+  !Oleg: need to take out this functionality out of integration step
+  IF(n_integrated >= dim) u_force(:,1:dim) = u_in(:,1:dim) + du(:,1:dim)
 
   !--Projection step
   PRINT *,'---------------Projection step---------------------'
   CALL user_project (du, p, nwlt_in, meth)
   u_out = u_in + du
-
-
-
 
   !
   !--Ensure u has zero mean
@@ -242,47 +233,49 @@ END DO
   END IF
 END SUBROUTINE time_step_cn
 
-  FUNCTION Lcn (jlev, u, nlocal, ne_local, meth, clip)
+  FUNCTION Lcn (jlev, u, nlocal, ne_local, meth)
     USE precision
     USE sizes
     USE pde
-	USE share_kry
+    USE share_kry
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth, clip
+    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
     INTEGER :: i, ii, ie, shift
-    REAL (pr), DIMENSION (nlocal*ne_local) :: u
+    REAL (pr), DIMENSION (nlocal*ne_local), INTENT(INOUT) :: u
     REAL (pr), DIMENSION (nlocal*ne_local) :: Lcn
     REAL (pr), DIMENSION (nlocal*ne_local) :: Jac
 
     Jac = user_Drhs(u, u_prev_timestep, meth)
+
     DO ie = 1, ne_local
-       shift = (ie-1) * nlocal
-       Lcn(shift+1:shift+Nwlt_lev(jlev,0)) = u(shift+1:shift+Nwlt_lev(jlev,0))/dt - Jac(shift+1:shift+Nwlt_lev(jlev,0))/2.0_pr
+       shift = nlocal*(ie-1)
+       Lcn(shift+1:shift+nlocal) = u(shift+1:shift+nlocal)/dt - Jac(shift+1:shift+nlocal)/2.0_pr
     END DO
 
     !--Set operator on boundaries
-    IF(SUM(nbnd) /= 0) CALL user_BC (Lcn, u, nlocal, ne_local, jlev, meth)
+    IF(MINVAL(ABS(prd)) == 0) CALL user_algebraic_BC (Lcn, u, nlocal, ne_local, jlev, meth)
+
   END FUNCTION Lcn
 
-  FUNCTION Lcn_diag (jlev, u, nlocal, ne_local, meth, clip)
+  FUNCTION Lcn_diag (jlev, nlocal, ne_local, meth)
     USE precision
     USE sizes
     USE pde
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth, clip
+    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
     INTEGER :: ie, shift
-    REAL (pr), DIMENSION (nlocal*ne_local) :: u
     REAL (pr), DIMENSION (nlocal*ne_local) :: Lcn_diag
     REAL (pr), DIMENSION (nlocal*ne_local) :: Jac_diag
 
-    Jac_diag = user_Drhs_diag (u, meth)
+    Jac_diag = user_Drhs_diag (meth)
     DO ie = 1, ne_local
-       shift = nlocal * (ie-1)
-       Lcn_diag(shift+1:shift+Nwlt_lev(jlev,0)) = 1.0_pr/dt - Jac_diag(shift+1:shift+Nwlt_lev(jlev,0))/2.0_pr
+       shift = nlocal*(ie-1)
+       Lcn_diag(shift+1:shift+nlocal) = 1.0_pr/dt - Jac_diag(shift+1:shift+nlocal)/2.0_pr
     END DO
 
     !--Set operator on boundaries
-    IF(SUM(nbnd) /= 0) CALL user_BC (Lcn_diag, u, nlocal, ne_local, jlev, meth)
+    IF(MINVAL(ABS(prd)) == 0) CALL user_algebraic_BC_diag (Lcn_diag, nlocal, ne_local, jlev, meth)
+
   END FUNCTION Lcn_diag
 
 END MODULE time_int_cn_mod
@@ -291,7 +284,7 @@ END MODULE time_int_cn_mod
 !* $Log: time_int_cn.f90,v $
 !* Revision 1.17  2005/06/29 16:51:45  dan
 !* -- still working LDM model
-!*    I implemented a relative error for time tolerance in time_int_cn.f90
+!*    I implemented a relativ error for time tolerance in time_int_cn.f90
 !*   and in BICGSTAB in elliptic_solve_3d.f90
 !*
 !* Revision 1.16  2005/06/15 22:33:58  dan

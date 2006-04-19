@@ -6,250 +6,255 @@
 ! Daniel Goldstein January 2004
 !
 
+!
+! Uncomment define below to force points to be sorted to match wrk version
+!
+!     #define SORT_TO_MATCH_WRK
 MODULE db_mod
   USE  PRECISION
-  USE  share_vars
   USE  sizes
-  USE pde
+  USE  pde
   USE user_case_db !defines n_var_db
   USE wlt_trns_util_mod
+  USE wlt_vars
+  USE wlt_trns_vars
   USE lines_database ! backend for liens db that does actual data base management
+  USE util_vars
+  USE db_lines_vars
+
   IMPLICIT NONE
 
 
 
-  !
-  ! This array is pointers from u indexing (1,nwlt) directly into the
-  ! database. This array is created/updated in update_u_from_db
-  ! and then used in update_db_from_u to return the pts to the db
-  TYPE (grid_pt_ptr)   , DIMENSION(:) , ALLOCATABLE :: u_ptrs_to_db
-  INTEGER  ,PRIVATE            ::  len_u_ptrs_to_db !length of current u_ptrs_to_db
-  INTEGER  ,PRIVATE, PARAMETER :: u_ptrs_to_db_buf = 500 ! length to grow u_ptrs_to_db over db_nwlt when necessary
 
-  !
-  ! This array is pointers from u indexing (1,nwlt) directly into the
-  ! database. This array is created/updated in update_u_from_db
-  ! to keep track of bnd points int he first db sweep.
-  TYPE (grid_pt_ptr)   , DIMENSION(:) , ALLOCATABLE :: u_ptrs_to_db_bnd
-  INTEGER  :: len_u_ptrs_to_db_bnd !length of current u_ptrs_to_db
-  INTEGER  ,PARAMETER :: u_ptrs_to_db_buf_bnd = 50 ! length to grow u_ptrs_to_db over db_nwlt when necessary
-
-
-  ! flag bit position in grid_pt%flags
-  INTEGER ,PARAMETER :: ACTIVE = 0    
-  INTEGER ,PARAMETER :: ADJACENT_X = 1  
-  INTEGER ,PARAMETER :: ADJACENT_Y = 2  
-  INTEGER ,PARAMETER :: ADJACENT_Z = 3  
-  INTEGER ,PARAMETER :: SIG_FLAG = 4
-  INTEGER ,PARAMETER :: GHOST = 5     
-  INTEGER ,PARAMETER :: BND = 6       ! boundary pt (DO WE NEED THIS?..)
-    ! INSTEAD just enforce rule that in any line of active points the first two
-    ! or less points are BDN points. This way the maximum search for BND points
-    ! is checking two points. ANd interior starts after 2nd point
-    ! or last point that is a BND point.
-  INTEGER ,PARAMETER :: DELETE = 7       ! marked to be deleted 
-  INTEGER ,PARAMETER :: MAX_FLAG =  8    ! maximum number fo flag bits
-  
-
-  
-
-  ! acceleration indices for use with line by line transform
-  TYPE TRNS_ACCEL
-     INTEGER :: ix_l
-     INTEGER :: ix_h
-     INTEGER :: ix_j !ix_j is consecutive from 1 to max pts on this level j
-  END TYPE TRNS_ACCEL
-  TYPE (TRNS_ACCEL) , DIMENSION(:,:,:,:) , ALLOCATABLE, SAVE :: ix_lh_db! (ix_even,idim,j,type) 
-
-  ! 
-  ! Acceleration indeces for finding derivative
-  !  ix_lh_diff_db( indx, first/second deriv, deriv_lev, dim, meth) 
-  !  indx - index into line in idim dir
-  !  first/second deriv - 1:first, 2: second
-  !  deriv_lev - 1:j_lev
-  !  dim - direction of transform
-  !  method 
-  ! nlvD_in( 1:2, :, : )  - first derivative in x-dir
-  ! nlvD_in( 3:4, :, : )  - first derivative in y-dir
-  ! nlvD_in( 5:6, :, : )   - second derivative in x-dir
-  ! nlvD_in( 7:8, :, : )  - second derivative in y-dir
-  ! nlvD_in( 9:10, :, : )  - first derivative in z-dir
-  ! nlvD_in( 11:12, :, : ) - second derivative in z-dir
-TYPE DERIV_ACCEL
-     INTEGER :: ix_l
-     INTEGER :: ix_h
-END TYPE DERIV_ACCEL
-TYPE (DERIV_ACCEL) , DIMENSION(:,:,:,:,:)   , ALLOCATABLE, SAVE :: ix_lh_diff_db ! 
-   
-  REAL (pr), DIMENSION ( :,:,:,:,: ) , ALLOCATABLE, SAVE :: wgh_updt_db
-  REAL (pr), DIMENSION ( :,:,:,:,: ) , ALLOCATABLE, SAVE  :: wgh_prdct_db
-
-
-!  INTEGER :: N_bnd_db(1:3)  ! number of current boundary pts, This is updated
-!                         ! when a bnd pt is added. 
-
-
-  TYPE (element_of_face_ptr) , DIMENSION(:), POINTER :: lines_indx_backend !  list of active line faces
-  INTEGER ::  numlines_indx_backend ! number of active lines indexed in lines_indx_backend
-  INTEGER ::  lines_indx_current    ! current active line to be returned 
-
-  !LOGICAL ::  start_dim_sweep       !Reset start_dim_sweep so the next call to get_active_lines will get the first active line
-
-  INTEGER , DIMENSION(:) , ALLOCATABLE, SAVE :: lvl_db !lvl(1:dim,1:MAXVAL(nxyz))
-                                                   !map between location and level
-  INTEGER :: db_nwlt ! number of active(+adjacent) points in data base
-                     ! This is internal to db_mod and wavelet_3d_lines.
-                     ! The external count nwlt
-                     ! is updated in the call to update_u_from_db()
-  INTEGER :: db_nwlt_new ! number of active(+adjacent) points in data base
-                     ! that is updated while points are added and deleted in
-                     ! db_adjacent_wlt and db_reconstr_check. It is
-                     ! set to db_nwlt at the beginning of adapt_grid_lines.
-                     ! This is internal to db_mod. The external count nwlt
-                     ! is updated in the call to update_u_from_db()
-  INTEGER :: db_ghost !number of ghost points
-  INTEGER :: db_n_bnd_total ! number of active bnd points
-  INTEGER ::  dbmax(1:3) ! maximum dimensions of database
-  INTEGER :: j_mx_db  ! highest level represented in db
-  INTEGER :: j_mn_db  ! lowest  level represented in db
-
-  ! Flag defined here are used in MODULES db_mod and  db_backend_mod
-  ! They need to be defined exactly like this for any version of
-  ! db_backend_mod.
-  !
-  ! Flags to show if we want first intitial point or the next
-  ! point when  calling a link list traverse function
-  ! 
-  INTEGER ,PARAMETER ::  INIT =1, NEXT=2 
-  ! Flags to define what boundary we are working on
-  INTEGER ,PARAMETER ::  XMINBD=1,XMAXBD=2,YMINBD=3,YMAXBD=4,ZMINBD=5,ZMAXBD=6
-
-  ! Flags to define whether to get DELETE points in get_active_line()
-  INTEGER ,PARAMETER ::  NO_DELETE=0, GET_DEL_PTS=1, GET_DEL_INLST=2 
-  ! Flags to define whether to get points on level above in get_active_line()
-  INTEGER ,PARAMETER ::  NO_GET_J_ABOVE=0, GET_ABOVE_PTS=1
-  ! Flags to define whether to get points and return them in even/odd lists in get_active_line()
-  INTEGER ,PARAMETER ::  LINE_ONE=0, LINE_EVEN_ODD=1
-  ! Flags to define whether to get ghost points  get_active_line()
-  INTEGER ,PARAMETER ::    GET_GHOST_PTS = 0, NO_GHOST_PTS=1
-  ! Flags for put_active_line
-  INTEGER ,PARAMETER ::  IGNORE_U=0, UPDATE_U=1
-  INTEGER ,PARAMETER ::  DELETE_FROM_DB=0, DELETE_ZERO_ONLY=1, DELETE_UPDATE=2 
-
-  INTEGER , DIMENSION(6)::   db_nbnd, db_ibc
 CONTAINS
 
 
 !
 ! Initialize a new grid data base
-! This is a version that uses a flat array of possible
-! collocation points the size of the maximum field.
+! 
 ! Points at j_mn and below are markes active to begin with
-SUBROUTINE init_lines_db(j_mn , j_mx, restart)
-  USE  share_vars
-  IMPLICIT NONE
-  INTEGER ,INTENT(IN) :: j_mn, j_mx
-  LOGICAL ,INTENT(IN) :: restart !true if restarting
-  INTEGER i,ix,iy,iz , ixyz_db(1:dim), j
-
-
-  ! 
-  ! check the number of variables in db match n_var
-  ! This is temporary until I figure a better way DG
-  !
-  !IF( n_var_db /= n_var ) THEN
-  !   PRINT *, 'Error n_var_db /= n_var ,Exiting ...'
-  !   PRINT *, 'n_var_db = ', n_var_db ,' n_var = ', n_var
-  !   PRINT *, 'Exiting ...'
-  !   stop
-  !END IF
-
-  dbmax(1) = mxyz(1)*2**(j_mx-1)
-  dbmax(2) = mxyz(2)*2**(j_mx-1)
-  dbmax(3) = mxyz(3)*2**( jd*(j_mx-1) ) !jd==0 for dim=2
-  j_mx_db = j_mx ! save the highest level represented in db
-  j_mn_db = j_mn ! save the lowest  level represented in db
-
-
-
-  !
-  ! Intitalize DB backend
-  !
-  db_nwlt =  init_lines_db_backend( &
-    mxyz ,&           ! grid at the level 1
-    prd  ,&           ! periodic (1), non-periodic (0)
-    j_mn+1 ,&           ! minimum level of initialization
-    j_mx ,&           ! maximum level
-    n_var_db, 0 ,&    ! number of double and integer values inside a node
-	dim ,&            ! dimension     
-    IBSET( INT(0), ACTIVE ) ,&    ! flag to set initially for internal points
-    2**ACTIVE + 2**BND    )       ! flag to set initially for boundary points
+  SUBROUTINE init_lines_db(nwlt, j_mn , j_mx, restart)
+    IMPLICIT NONE
+    INTEGER ,INTENT(INOUT):: nwlt
+    INTEGER ,INTENT(IN) :: j_mn, j_mx
+    LOGICAL ,INTENT(IN) :: restart !true if restarting
+    INTEGER i,ix,iy,iz , ixyz_db(1:dim), j,k
+    INTEGER (KIND_INT_J)           :: tmp_j
+    INTEGER (KIND_INT_FLAGS)       :: tmp_j_flag 
+    INTEGER (KIND_INT_J_LEV_FLAGS) :: tmp_j_lev_flag
+    INTEGER (KIND_INT_BND)         :: tmp_BND
+    INTEGER :: tmp_int
+    INTEGER, DIMENSION(nwlt,1:dim) :: indx_loc
+    INTEGER, DIMENSION(nwlt)       ::  i_arr,deriv_lev_loc
  
+    !
+    ! A quick check to be sure that the KIND used for representing levels in DB is big enough
+    !
+    PRINT *,'10**RANGE(tmp_j)-1 :', 10**RANGE(tmp_j)-1
+    if( 10**RANGE(tmp_j)-1 < j_mx) THEN
+       PRINT *,'ERROR, db_lines, KIND_INT_J too small to represent j_mx requested...'
+       STOP
+    END IF
+    PRINT *,'BIT_SIZE(tmp_j_flag) :', BIT_SIZE(tmp_j_flag)
+    IF( BIT_SIZE(tmp_j_flag) < MAX_FLAG ) THEN
+       PRINT *,'ERROR, db_lines, KIND_INT_FLAGS too small to represent flags requested... MAX_FLAG=',MAX_FLAG
+       STOP     
+    END IF
+    PRINT *,'BIT_SIZE(tmp_j_lev_flag) :', BIT_SIZE(tmp_j_lev_flag)
+    IF( BIT_SIZE(tmp_j_lev_flag) < j_mx ) THEN
+       PRINT *,'ERROR, db_lines, KIND_INT_LEV_FLAGS too small to represent flags requested...'
+       STOP     
+    END IF
+
+    !
+    ! Shift must be able to represent an int as big ass all the boundary pts. This is the worst case that all
+    ! the possible boundary pts are used.
+    !
+    !badidea  tmp_int = 0.0_pr
+    !badidea  DO i=1,dim-1
+    !badidea     tmp_int = tmp_int + mxyz(i)*2**(j_mx-1)  * mxyz(i+1)*2**(j_mx-1) !one face
+    !badidea  END DO
+    !badidea  IF( 10**RANGE(tmp_j_lev_bnd_shift)-1 < tmp_int ) THEN
+    !badidea     PRINT *,'ERROR, db_lines, KIND_INT_LEV_BND_SHIFT too small to represent worst case total boundary resolution...'
+    !badidea	 STOP     
+    !badidea  END IF
+    !
+    ! Print a banner showing limits of representation
+    !
+    PRINT *,'******************************************************************************'
+    PRINT *,'*                                                                            *'
+    PRINT *,'*  KIND types (KIND_INT_J,KIND_INT_LEV_FLAGS) defined in db_lines_var.f90    *'
+    PRINT *,'*  limit j_mx <= ', MIN( INT(BIT_SIZE(tmp_j_lev_flag),4), 10**RANGE(tmp_j)-1 ) 
+    PRINT *,'*                                                                            *'
+    PRINT *,'******************************************************************************'
 
 
-    
-
-  ! 
-  ! setup map between location and level for the idim dimensions
-  ! based on internal max db level j_mx_db
-  ALLOCATE( lvl_db(0:MAXVAL(dbmax) ))
-  DO i=0,MAXVAL(dbmax)
-     lvl_db(i) = ij2j(i, j_mx)     
-  END DO
-
-!  N_bnd_db = 0
-
-  db_ghost = 0
-  db_n_bnd_total = 0
-  len_u_ptrs_to_db_bnd = 0
 
 
-  !
-  ! Setup parameters for u_ptrs_to_db array
-  len_u_ptrs_to_db = 0 !so it gets allocated in first call to update_u_from_db
- 
 
-  
-  ! initalize the lines index array 
-  ! This is initialized to the maximum possible number of active lines on any face.
-  ! This can be done  less brute force later
-  ALLOCATE( lines_indx_backend( (MAXVAL(dbmax-prd)+1 )**2) )
+    dbmax(1) = mxyz(1)*2**(j_mx-1)
+    dbmax(2) = mxyz(2)*2**(j_mx-1)
+    dbmax(3) = mxyz(3)*2**( jd*(j_mx-1) ) !jd==0 for dim=2
+    j_mx_db = j_mx ! save the highest level represented in db
+    j_mn_db = j_mn ! save the lowest  level represented in db
 
- 
-  !
-  ! IF we are restarting we need to add points to DB that are in u on levels jmn+1 to j_lev
-  ! 
-  IF( restart ) THEN
-	DO i = 1,nwlt
-		ixyz_db = indx(i,:)*2**(j_mx-j_lev)
-		
-		IF( MAXVAL(lvl_db(ixyz_db(1:dim)))   > j_mn_db +1 ) THEN
-			
+
+#ifdef SORT_TO_MATCH_WRK
+    PRINT *,'******************************************************************************'
+    PRINT *,'*                                                                            *'
+    PRINT *,'*  TESTING, points sorted in lines db access routines to match wrk version   *'
+    PRINT *,'*                                                                            *'
+    PRINT *,'*****************************************************************************'
+#endif
+
+
+    ! 
+    ! setup map between location and level for the idim dimensions
+    ! based on internal max db level j_mx_db
+    ALLOCATE( lvl_db(0:MAXVAL(dbmax) ))
+    DO i=0,MAXVAL(dbmax)
+       lvl_db(i) = ij2j(i, j_mx)     
+    END DO
+
+    !
+    ! IF we are restarting we need to add points to DB that are in u on levels jmn+1 to j_lev
+    ! 
+    IF( restart ) THEN
+
+       !
+       ! Intitalize DB backend
+       ! Here we initialize just level 1
+	   !
+	   ! Use tmp variable of type INTEGER(KIND_INT_FLAGS) set with
+	   ! proper flags to get correct
+	   ! type when passing flag argument to init_lines_db_backend()
+	   ! First call to init_lines_db_backend only sets up DB but doesn't
+	   ! add points (controlled by first arg)
+       tmp_j_flag = IBSET( INT(0,KIND_INT_FLAGS), ACTIVE )
+       db_nwlt =  init_lines_db_backend( INIT_DONT_ADD_PTS, &
+            mxyz(1:dim),&           ! grid at the level 1
+            prd     ,&           ! periodic (1), non-periodic (0)
+            j_mn    ,&           ! minimum level of initialization
+            j_mx    ,&           ! maximum level
+            n_var_db,&           ! number of  real values inside a node
+            0       ,&           ! number of integer values inside a node
+            dim     ,&           ! dimension     
+            tmp_j_flag ,&        ! flag to set initially for internal points
+            BND     ,&           ! flag to set  for boundary points
+            j_lev )! ,&         ! j_deriv_lev_int set to  initial j_lev
+       !face_type_internal ) ! face # that marks internal pts
+
+       !
+       ! Get indx that maps flat indices (1:nwlt) to coordinates from indxDB 
+       ! NOTE: at thsi point the shift var in indxDB is NOT initialized!!!
+	   ! because of this i_arr is garbage. We ignore it and go through
+	   ! indx_loc directly because the order doesn't matter here.
+	   ! get levels 1 through j_lev
+       CALL get_indices_and_cooridnates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), &
+            (/1,j_lev/), j_lev, nwlt, i_arr, indx_loc, deriv_lev_loc)
+
+
+       DO i = 1,nwlt
+
+          ixyz_db = indx_loc(i,:)*2**(j_mx-j_lev)
+
+          !IF( MAXVAL(lvl_db(ixyz_db(1:dim)))   > j_mn  ) THEN
+
+             !
+             ! Add the node to the DB
+             !
+             !  SUBROUTINE add_node_lines_db_backend (3Dlevel, coord, 
+             !  flags, deriv_lev, truncated_deriv_lev, indx)
 			 !
-			 ! Add the node to the DB
-			 !
-			 !  SUBROUTINE add_node_lines_db_backend (3Dlevel, coord, 
-			 !  flags, deriv_lev, truncated_deriv_lev, indx)
-			 CALL add_node_lines_db_backend ( &
-				lvl_db(ixyz_db(1:dim)), &
-				ixyz_db, &
-				IBSET( INT(0), ACTIVE) ,  &
-				0, &
-				0, &
-				0)
-			 db_nwlt = db_nwlt+1
-        END IF
-     END DO
-  END IF
+			 ! Use tmp variable of type INTEGER(KIND_INT_FLAGS) set with
+			 ! proper flags to get correct
+			 ! type when passing flag argument to add_node_lines_db_backend()
+			 ! 
+			 tmp_j_flag = IBSET( INT(0,KIND_INT_FLAGS), ACTIVE)
+             CALL add_node_lines_db_backend ( &
+                  lvl_db(ixyz_db(1:dim)), &
+                  ixyz_db, &
+                  tmp_j_flag,  & ! flags
+                  deriv_lev_loc(i), &         ! deriv_lev 
+                  j_lev, &                    ! truncated_deriv_lev
+                  0)                          ! indx
+             db_nwlt = db_nwlt+1
+          !END IF
+       END DO
+    ELSE
+       !
+       ! Intitalize DB backend
+       !
+	   !
+	   ! Use tmp variable of type INTEGER(KIND_INT_FLAGS) set with
+	   ! proper flags to get correct
+	   ! type when passing flag argument to init_lines_db_backend()
+	   ! 
+       j_lev = MIN(j_mx,j_mn+1)
+	   tmp_j_flag = IBSET( INT(0,KIND_INT_FLAGS), ACTIVE)
+       db_nwlt =  init_lines_db_backend(INIT_ADD_PTS, &
+            mxyz    ,&           ! grid at the level 1
+            prd     ,&           ! periodic (1), non-periodic (0)
+            j_lev   ,&           ! minimum level of initialization
+            j_mx    ,&           ! maximum level
+            n_var_db,&           ! number of  real values inside a node
+            0       ,&           ! number of integer values inside a node
+            dim     ,&           ! dimension     
+            tmp_j_flag ,&    ! flag to set initially for internal points
+            BND     ,&           ! flag to set  for boundary points
+            j_lev  )! ,&           ! j_deriv_lev_int set to  initial j_lev
+       !face_type_internal ) ! face # that marks internal pts
+    END IF
 
-END SUBROUTINE init_lines_db
+    !
+    ! call delete_some_backend to sweep through new DB and set line_flags for each line
+    !
+   	!
+	! Use tmp variable of type INTEGER(KIND_INT_FLAGS) set with
+	! proper flags to get correct
+	! type when passing flag argument to delete_some_backend()
+    ! 
+    tmp_j_flag = IBSET( INT(0,KIND_INT_FLAGS), DELETE )
+    CALL delete_some_backend( tmp_j_flag  , j_lev)
+
+
+
+
+    !  N_bnd_db = 0
+
+    db_ghost = 0
+    db_n_bnd_total = 0
+    !len_u_ptrs_to_db_bnd = 0
+
+
+    !
+    ! Setup parameters for u_ptrs_to_db array
+    len_u_ptrs_to_db = 0 !so it gets allocated in first call to update_u_from_db
+
+
+
+    ! initalize the lines index array 
+    ! This is initialized to the maximum possible number of active lines on any face.
+    ! This can be done  less brute force later
+    ALLOCATE( lines_indx_backend( (MAXVAL(dbmax-prd)+1 )**2) )
+
+    nwlt = db_nwlt ! pass back the number of collocation points created
+
+
+
+  END SUBROUTINE init_lines_db
 
 
 !
 ! This routine updates the u array from the db.
 !
+! NOTE make nlv local to this routine (eventually it goes away)
+!  nlvj can go away now
+! lv and lvj need to stay accessible for now. Thet are used in diff_aux routines
+!
 SUBROUTINE update_u_from_db(  u , nwlt , ie, n_var_min, n_var_max, db_offset, j_mx, j_out, max_nxyz)
-  USE  share_vars
+
   IMPLICIT NONE
   INTEGER,   INTENT(IN) :: nwlt , ie
   REAL (pr), DIMENSION (1:nwlt,1:ie) , INTENT (INOUT) :: u
@@ -263,7 +268,7 @@ SUBROUTINE update_u_from_db(  u , nwlt , ie, n_var_min, n_var_max, db_offset, j_
   LOGICAL lchk
   INTEGER :: indx_line !index into current line being processed
   REAL(pr)             :: line_u(db_offset:db_offset+n_var_max-n_var_min,0:max_nxyz) 
-  INTEGER              :: line_flags(0:max_nxyz)
+  INTEGER(KIND_INT_FLAGS):: line_flags(0:max_nxyz)
   TYPE (grid_pt_ptr)   :: line_ptrs(0:max_nxyz)
   INTEGER              :: line_coords(0:max_nxyz,dim)
   INTEGER :: n_active_pts_odd,active_pts_odd(max_nxyz+1)
@@ -272,16 +277,34 @@ SUBROUTINE update_u_from_db(  u , nwlt , ie, n_var_min, n_var_max, db_offset, j_
   INTEGER :: n_j_above,j_above(max_nxyz+1)
   INTEGER :: idim, ixyz_loc(3), ixyz_db(3)
   INTEGER :: odim(1:dim-1) ! the face coordinates of the dimensions other then idim 
-!  INTEGER :: ln
+  !  INTEGER :: ln
   INTEGER :: db_scale !scaleing from local to database indexing
   INTEGER :: db_n_bnd_total_save
   INTEGER :: k, ih, l
-  integer :: ii 
-
+  integer :: ii
+  INTEGER :: nlv(1:4,1:nwlt) ! nlv is still needed locally in this routine to build indx_DB, In the future indx_DB
+                             ! will be build directly from db and nlv will not be needed D.G. 
   INTEGER ::tst1
- 
-  REAL(pr) , dimension(:), ALLOCATABLE :: test1
+  INTEGER , DIMENSION(:,:) , ALLOCATABLE :: indx ! local to this routine,indx from indx (1-nwlt) to coordinate (1:dim)
+  TYPE (grid_pt_ptr)   , DIMENSION(:) , ALLOCATABLE :: u_ptrs_to_db_bnd
 
+  !REAL(pr) , dimension(:), ALLOCATABLE :: test1
+  !------------ arrays used for indx_DB --------------------
+  TYPE :: indx_DB_info_type
+     INTEGER :: icoord ! points to global contracted coordinate on wrk array
+     INTEGER :: wlt_type, face_type, j_deriv   
+  END TYPE indx_DB_info_type
+  TYPE   (indx_DB_info_type) :: indx_db_info(1:nwlt)
+
+  INTEGER :: j_df, j_lv, wlt_type, face_type, ishift!, ibndr
+  INTEGER :: face_dim, face_val, ixyz(1:dim)
+  INTEGER, DIMENSION(dim) :: wlt, face, ivec
+  INTEGER, DIMENSION(0:dim) :: i_p, i_p_face, i_p_wlt
+  LOGICAL, DIMENSION(:,:), ALLOCATABLE :: face_assigned
+  LOGICAL :: face_type_mask(0:3**dim-1)
+  INTEGER :: face_type_count, bnd_faces(0:2*dim), face_bnd, iibnd
+  !---------------------------------------------------------
+LOGICAL :: tmp_found(nwlt)
 
   n_delete_pts = 0 ! delete points list not used in this routine
 
@@ -291,36 +314,56 @@ SUBROUTINE update_u_from_db(  u , nwlt , ie, n_var_min, n_var_max, db_offset, j_
   ! Make correct size u to take new data
   IF( db_nwlt >  nwlt ) THEN
      PRINT *,'ERROR In update_u_from_db, db_nwlt >  nwlt'
-    PRINT *,'Exit ...'
-    stop
-   
+     PRINT *,'Exit ...'
+     stop
+
   END IF
-IF( ALLOCATED(indx) ) DEALLOCATE( indx )
-ALLOCATE( indx(1:nwlt,1:3) )  !NOTE needs to be 1:dim when rest of code is updated
+!  IF( ALLOCATED(indx) ) DEALLOCATE( indx )
+  ALLOCATE( indx(1:nwlt,1:3) )  !NOTE needs to be 1:dim when rest of code is updated
 
-! realloc u_ptrs_to_db array if its current length is less then the lenght of u
-!  We allocate u_ptrs_to_db as dimension  1:db_nwlt+u_ptrs_to_db_buf so it will not keep getting
-! reallocated as it grows in small increments
-IF( len_u_ptrs_to_db < nwlt ) THEN
-    IF( ALLOCATED(u_ptrs_to_db ) ) DEALLOCATE( u_ptrs_to_db )
-	ALLOCATE( u_ptrs_to_db(1:nwlt+u_ptrs_to_db_buf ) )
-	len_u_ptrs_to_db = nwlt+u_ptrs_to_db_buf
-END IF
+  ! realloc u_ptrs_to_db array if its current length is less then the lenght of u
+  !  We allocate u_ptrs_to_db as dimension  1:db_nwlt+u_ptrs_to_db_buf so it will not keep getting
+  ! reallocated as it grows in small increments
+  IF( len_u_ptrs_to_db < nwlt ) THEN
+     IF( ALLOCATED(u_ptrs_to_db ) ) DEALLOCATE( u_ptrs_to_db )
+     ALLOCATE( u_ptrs_to_db(1:nwlt+u_ptrs_to_db_buf ) )
+     len_u_ptrs_to_db = nwlt+u_ptrs_to_db_buf
+  END IF
 
-! realloc u_ptrs_to_db_bnd array if its current length is less then the lenght of u (bwlt)
-!  We allocate u_ptrs_to_db_bnd as dimension  1:nwlt+u_ptrs_to_db_buf_bnd so it will not keep getting
-! reallocated as it grows in small increments
-! NEED A BETTER WAY TO DOTHIS DG.
-Print*,'len_u_ptrs_to_db_bnd , db_n_bnd_total',len_u_ptrs_to_db_bnd , db_n_bnd_total
-IF( len_u_ptrs_to_db_bnd < nwlt ) THEN
-    IF( ALLOCATED(u_ptrs_to_db_bnd ) ) DEALLOCATE( u_ptrs_to_db_bnd )
-    len_u_ptrs_to_db_bnd = nwlt+u_ptrs_to_db_buf_bnd
-	ALLOCATE( u_ptrs_to_db_bnd(1:len_u_ptrs_to_db_bnd ) )
-	
-END IF
+  ALLOCATE( u_ptrs_to_db_bnd(1:nwlt ) )
+  ! realloc u_ptrs_to_db_bnd array if its current length is less then the lenght of u (bwlt)
+  !  We allocate u_ptrs_to_db_bnd as dimension  1:nwlt+u_ptrs_to_db_buf_bnd so it will not keep getting
+  ! reallocated as it grows in small increments
+  ! NEED A BETTER WAY TO DOTHIS DG.
+  !Print*,'len_u_ptrs_to_db_bnd , db_n_bnd_total',len_u_ptrs_to_db_bnd , db_n_bnd_total
+  !IF( len_u_ptrs_to_db_bnd < nwlt ) THEN
+  !   IF( ALLOCATED(u_ptrs_to_db_bnd ) ) DEALLOCATE( u_ptrs_to_db_bnd )
+  !!   len_u_ptrs_to_db_bnd = nwlt+u_ptrs_to_db_buf_bnd
+  !   ALLOCATE( u_ptrs_to_db_bnd(1:len_u_ptrs_to_db_bnd ) )
 
-db_n_bnd_total_save = db_n_bnd_total !check that we get all the bnd points in the first sweep 
-db_n_bnd_total = 0
+  !END IF
+
+  !----
+  !   indx_DB(:,:,:,:)%length = 0
+  ! indx_DB(:,:,:,:)%shift  = 1
+  IF( .NOT.ALLOCATED(indx_DB)) THEN
+     ALLOCATE(indx_DB(1:j_mx_DB,0:2**dim-1,0:3**dim-1,1:j_mx_DB))
+
+     !clear out indx_DB
+     DO j = 1, j_mx_DB
+        DO wlt_type = MIN(j-1,1),2**dim - 1
+           !        DO wlt_type = 0,2**dim - 1
+           DO face_type = 0, 3**dim - 1
+              DO j_df = 1, j_mx_DB
+                 NULLIFY (indx_DB(j_df,wlt_type,face_type,j)%p)
+                 indx_DB(j_df,wlt_type,face_type,j)%real_length = 0
+                 indx_DB(j_df,wlt_type,face_type,j)%length = 0
+                 indx_DB(j_df,wlt_type,face_type,j)%shift = 1
+              END DO
+           END DO
+        END DO
+     END DO
+  END IF
 
   !
   ! Copy new data to u
@@ -340,7 +383,7 @@ db_n_bnd_total = 0
   !
   curr_pt = 0
   lv_intrnl = 0
-
+  db_n_bnd_total = 0
   !---------- go through internal points level by level (Building indx() array )
   ! Field is traversed starting at j=1 up to j=j_lev. Points
   ! picked up on level j are then ignored when they are hit on higher levels.
@@ -350,99 +393,107 @@ db_n_bnd_total = 0
   DO j =1,j_out
      lv_intrnl(j) = lv_intrnl(j-1)
 
+     CALL get_active_lines_indx( idim, j, 1, GET_ALL_DERIV_LEV)
 
+     line_flags = 0  !We have to zero line_flags because we never 
+                     ! call put_active_line() in this routine
 
-	CALL get_active_lines_indx( idim, j)
-
-	!DO ln = 1, nlines
-
-
-	 !  get all active pts on this line
-	 line_u = 0.0_pr !We have to zero line_u because we never call put_active_line() in this routine
-	 line_flags = 0  !We have to zero line_flags because we never call put_active_line() in this routine
-
-    DO WHILE ( get_active_line( idim, j, j_lev ,max_nxyz, db_offset,db_offset+n_var_max-n_var_min, &
-                line_u, line_flags, line_ptrs, line_coords, odim, &
-                active_pts_odd, n_active_pts_odd, &
-                active_pts_even, n_active_pts_even,&
-                j_above, n_j_above, delete_pts, n_delete_pts, NO_DELETE ,NO_GET_J_ABOVE , LINE_ONE, NO_GHOST_PTS) )  
-
-
-
-     DO i=1,n_active_pts_even
-        indx_line = active_pts_even(i)
-
-		ixyz_db = line_coords(indx_line,:)
-        ixyz_loc  = ixyz_db / db_scale 
-		!ixyz_loc(idim)   = indx_line
-		!ixyz_db(idim)   = indx_line* db_scale 
+     ! Get all active pts on this line.
+     ! We call get_active_line() with sort_pts=.TRUE. so that the order 
+     ! in u matches the old wrk version. This is also critical for restart 
+     ! to work!!
+     !
+     DO WHILE ( get_active_line( idim, j, j_lev ,max_nxyz, db_offset,db_offset+n_var_max-n_var_min, &
+          line_u, line_flags, line_ptrs, line_coords, odim, &
+          active_pts_odd, n_active_pts_odd, &
+          active_pts_even, n_active_pts_even,&
+          j_above, n_j_above, delete_pts, n_delete_pts, NO_DELETE ,NO_GET_J_ABOVE ,&
+		   LINE_ONE, NO_GHOST_PTS,GET_ALL_PTS, sort_pts=.TRUE.) )  
 
 
 
-        !
-        ! for each active point check its level and 
-        ! if it is for the current level we are indexing add it to the index
-        !
+        DO i=1,n_active_pts_even
+           indx_line = active_pts_even(i)
 
- 
-        IF ( BTEST( line_flags(indx_line), ACTIVE ) ) THEN
+           ixyz_db = line_coords(indx_line,:)
+           ixyz_loc  = ixyz_db / db_scale 
+           !ixyz_loc(idim)   = indx_line
+           !ixyz_db(idim)   = indx_line* db_scale 
 
 
-!
-! Debug check for GHOST pts
-!
-IF( BTEST( line_flags(indx_line), GHOST ) )THEN
-   PRINT  *, 'SSupdate_u_from_db error, ghost pt found, ', ixyz_db, char_flags(line_flags(indx_line))
-   stop
-END IF
 
-			!IF( j == db_find_lvl_3d( ixyz_db  ) ) THEN
-			IF( j == MAXVAL( lvl_db(ixyz_db(1:dim)))  ) THEN
+           !
+           ! for each active point check its level and 
+           ! if it is for the current level we are indexing add it to the index
+           !
 
-				IF(  BTEST( line_flags(indx_line), BND ) ) THEN
-					!
-				    ! save boundary points 
-					!
-					db_n_bnd_total = db_n_bnd_total + 1 
-!PRINT *,'in update_u_from_db db_n_bnd_total', db_n_bnd_total
-					u_ptrs_to_db_bnd(db_n_bnd_total )%ptr => line_ptrs(indx_line)%ptr !set ptr back in db
-				ELSE
 
-					curr_pt = curr_pt + 1
-!PRINT *,ixyz_db, line_flags(indx_line), curr_pt, 'TESTPT add new'
+           IF ( BTEST( line_flags(indx_line), ACTIVE ) ) THEN ! NOT NEEDED???, TESTING ONLY
 
-					u(curr_pt,n_var_min:n_var_max) = line_u(:,indx_line) 
-					indx(curr_pt,1:3) = ixyz_loc
 
-					lv_intrnl(j) = lv_intrnl(j)+1
- 
-					u_ptrs_to_db(curr_pt)%ptr => line_ptrs(indx_line)%ptr !set ptr back in db 
-					u_ptrs_to_db(curr_pt)%ptr%indx = curr_pt !added DG 020405
-				END IF
-			END IF
-       ELSE
-	      PRINT *,'TEST in update_u_from_db() non-active points found, Exiting'
-		  stop
-	  END IF
-     END DO ! i=1,n_active_pts_even
+              !
+              ! Debug check for GHOST pts
+              !
+              !IF( BTEST( line_flags(indx_line), GHOST ) )THEN
+              !   PRINT  *, 'SSupdate_u_from_db error, ghost pt found, ', ixyz_db, char_flags(line_flags(indx_line))
+              !   stop
+              !END IF
+
+              !IF( j == db_find_lvl_3d( ixyz_db  ) ) THEN
+              IF( j == MAXVAL( lvl_db(ixyz_db(1:dim)))  ) THEN
+
+                 IF(  BTEST( line_flags(indx_line), BND ) ) THEN
+                    !
+                    ! save boundary points 
+                    !
+                    db_n_bnd_total = db_n_bnd_total + 1 
+                    !PRINT *,'in update_u_from_db db_n_bnd_total', db_n_bnd_total
+                    u_ptrs_to_db_bnd(db_n_bnd_total )%ptr => line_ptrs(indx_line)%ptr !set ptr back in db
+                 ELSE
+
+                    curr_pt = curr_pt + 1
+                    !PRINT *,ixyz_db, line_flags(indx_line), curr_pt, 'TESTPT add new'
+
+                    u(curr_pt,n_var_min:n_var_max) = line_u(:,indx_line) 
+                    indx(curr_pt,1:3) = ixyz_loc
+
+                    lv_intrnl(j) = lv_intrnl(j)+1
+
+                    u_ptrs_to_db(curr_pt)%ptr => line_ptrs(indx_line)%ptr !set ptr back in db 
+                    u_ptrs_to_db(curr_pt)%ptr%indx = curr_pt !added DG 020405
+                 END IF
+              END IF
+           ELSE ! NOT NEEDED, TESTING ONLY
+	      PRINT *,'TEST in update_u_from_db() non-active points found, Exiting'  ! NOT NEEDED, TESTING ONLY
+              stop  ! NOT NEEDED, TESTING ONLY
+           END IF  ! NOT NEEDED, TESTING ONLY
+
+
+!NOTE we need to only zer flags that have been touched..
+
+          line_flags(indx_line) = 0  !We have to zero line_flags because we 
+                                     ! never  call put_active_line() in this
+                                     ! routine
+
+        END DO ! i=1,n_active_pts_even
+
+     END DO
 
   END DO
-  
-END DO
 
-! Sanity check
-! check that we get all the bnd points in the first sweep 
-!!IF(db_n_bnd_total_save /= db_n_bnd_total ) THEN
-!!	PRINT *, 'ERROR in update_u_from_db(),  db_n_bnd_total_save /= db_n_bnd_total, Exiting...'
-!!	stop
-!!END IF
+  ! Sanity check
+  ! check that we get all the bnd points in the first sweep 
+  !!IF(db_n_bnd_total_save /= db_n_bnd_total ) THEN
+  !!	PRINT *, 'ERROR in update_u_from_db(),  db_n_bnd_total_save /= db_n_bnd_total, Exiting...'
+  !!	stop
+  !!END IF
 
-! sanity check
-IF( curr_pt == 0 ) THEN
-    PRINT *,'Error, no active points to return in update_u_from_db(), Exiting...'
-	STOP
-END IF
-
+  ! sanity check
+  IF( curr_pt == 0 ) THEN
+     PRINT *,'Error, no active points to return in update_u_from_db(), Exiting...'
+     STOP
+  END IF
+tmp_found = .FALSE.!TEST
   !
   !
   !---------- go through boundary points (Building indx() array )
@@ -451,31 +502,37 @@ END IF
      lchk=.FALSE.
      nbnd(ibnd(i))=0
      DO j=1,j_out  !---
-        lv_bnd(0,i,j) = nwlt+1 
-        lv_bnd(1,i,j) = nwlt   
+        lv_bnd(0,i,j) = curr_pt+1 
+        lv_bnd(1,i,j) = curr_pt   
         IF(ibnd(i) == 1 .AND. prd(1) == 0) THEN 
-           !traverse left  boundary (xmin) 
-           ibndr = XMINBD
+           !traverse left  boundary (xmin)
+		   idim = 1 
+           ibndr = 0
            lchk=.TRUE.
         ELSE IF(ibnd(i) == 2 .AND. prd(1) == 0) THEN 
            !traverse right boundary (xmax)
-           ibndr = XMAXBD
+		   idim = 1
+           ibndr = nxyz(idim)*db_scale
            lchk=.TRUE.
         ELSE IF(ibnd(i) == 3 .AND. prd(2) == 0) THEN 
            !traverse bottom boundary (ymin)
-           ibndr = YMINBD
+		   idim = 2
+           ibndr = 0
            lchk=.TRUE.
         ELSE IF(ibnd(i) == 4 .AND. prd(2) == 0) THEN 
            !traverse top boundary (ymax)
-           ibndr = YMAXBD
+		   idim = 2
+           ibndr = nxyz(idim)*db_scale
            lchk=.TRUE.
         ELSE IF(dim == 3 .and. ibnd(i) == 5 .AND. prd(3) == 0) THEN 
            !traverse bottom boundary (zmin)
-           ibndr = ZMINBD
+		   idim = 3
+           ibndr = 0
            lchk=.TRUE.
         ELSE IF(dim == 3 .and. ibnd(i) == 6 .AND. prd(3) == 0) THEN 
            !traverse top boundary (zmax)
-           ibndr = ZMAXBD
+		   idim = 3
+           ibndr = nxyz(idim)*db_scale
            lchk=.TRUE.
         END IF
 
@@ -485,21 +542,23 @@ END IF
            !
 
            DO ii = 1,db_n_bnd_total
-			  ixyz_db = u_ptrs_to_db_bnd(ii)%ptr%reg_grid_index
-              IF ( j == MAXVAL( lvl_db(ixyz_db(1:dim))) ) THEN
+              ixyz_db = u_ptrs_to_db_bnd(ii)%ptr%reg_grid_index
+              IF ( j == MAXVAL( lvl_db(ixyz_db(1:dim))) .AND. ixyz_db(idim) == ibndr .AND. .NOT. tmp_found(ii) ) THEN
 
 
-				 if( i == 1 ) THEN !only first time through
-					 curr_pt = curr_pt + 1
-					 u(curr_pt,n_var_min:n_var_max) = u_ptrs_to_db_bnd(ii)%ptr%u(db_offset:db_offset+n_var_max-n_var_min)
-					 u_ptrs_to_db(curr_pt)%ptr =>  u_ptrs_to_db_bnd(ii)%ptr !set ptr back in db 
-					 u_ptrs_to_db(curr_pt)%ptr%indx = curr_pt !added DG 020405
-					 indx(curr_pt,1:3) = &
-						  u_ptrs_to_db_bnd(ii )%ptr%reg_grid_index(1:3)/ (2**(j_mx-j_lev))
-				 END IF
+				tmp_found(ii)=.TRUE.
+
+                 curr_pt = curr_pt + 1
+                 u(curr_pt,n_var_min:n_var_max) = &
+                      u_ptrs_to_db_bnd(ii)%ptr%u(db_offset:db_offset+n_var_max-n_var_min)
+                 u_ptrs_to_db(curr_pt)%ptr =>  u_ptrs_to_db_bnd(ii)%ptr !set ptr back in db 
+                 u_ptrs_to_db(curr_pt)%ptr%indx = curr_pt !added DG 020405
+                 indx(curr_pt,1:dim) = &
+                      u_ptrs_to_db_bnd(ii )%ptr%reg_grid_index(1:dim)/ (2**(j_mx-j_lev))
+
                  nbnd(ibnd(i))= nbnd(ibnd(i))+1
                  lv_bnd(1,i,j) = lv_bnd(1,i,j) +1
- 
+
               END IF
 
            END DO
@@ -523,94 +582,103 @@ END IF
      END DO
   END DO
 
-
-
-	IF(ALLOCATED(x)) DEALLOCATE(x)
-	ALLOCATE(x(1:nwlt,1:dim))
-    x=0.0_pr  
- 
- DO idim =1,dim
-    DO i=1,nwlt
-       x(i,idim) = xx(indx(i,idim),idim)
-    END DO
- END DO
-
-!
-! Setup arrays that index into flat array structure by derivative level.
-!
-! NOTE: this should really be done in set_ghost_pts_db() where the derivative levels are defined.
-! this way the data is accessed from far memory one less time. DG
-! CUrrently this is called before the first call to set_ghost_pts_db() so
-! deriv_lev is undefined!!
-!
- lv(0) = 0
- DO j = 1, j_lev
-    lv(j) = lv(j-1)
-    DO i = 1, nwlt
-	       ! If the neighborhood contains a point at level j then we add this point to the
-       ! list of points for which the derivative will be done at level j
-        IF ( u_ptrs_to_db(i)%ptr%deriv_lev == j) THEN ! 
-          lv(j) = lv(j)+1  ! keep track of the # of points who's derivative is done at this level
-          nlv(1,lv(j)) = i ! add this point to the list of pts who's derivative is done at this level
-		  nlv(2:4,lv(j)) =  u_ptrs_to_db(i)%ptr%reg_grid_index / db_scale
-       END IF
-	END DO
-END DO
-
-
- !
- ! for each level j (j_in in c_diff_fast ) find all points whos 
- ! deriviative level is greater or equal to j and whos phsycal 3d level is j or less
- !
- nwltj = 0
- lvj = 0
- DO j = 1, j_lev
-    DO k  = lv(j-1)+1, lv(j_lev) ! lv(j-1)+1, lv(j) derivative needs to calculated on level j
-       i  = nlv(1,k) ! map into the actual u vector
-       lchk=.FALSE.
-       IF(i <= lv_intrnl(j)) lchk = .TRUE. ! belongs to physcal 3d level j or less
-       DO ih=1,2*dim ! check if not on bndry
-          IF(lv_bnd(0,ih,1)<= i .AND. i <= lv_bnd(1,ih,j)) lchk = .TRUE.
-       END DO
-       IF(lchk) nwltj = nwltj + 1 !belongs to my level j
-    END DO
-    lvj(j) = nwltj
+  !
+  ! Set face on the actual node in the DB.
+  !
+  DO ibndr=1,2*dim
+     DO i=lv_bnd(0,ibndr,1),lv_bnd(1,ibndr,j_lev)
+        u_ptrs_to_db(i)%ptr%ibndr = ibndr
+	 END DO
   END DO
 
-  IF(allocated(nlvj)) DEALLOCATE(nlvj)
-  ALLOCATE(nlvj(1:4,1:nwltj))
-  nlvj = 0
 
-  !Now we go through and fill nlvj( 1 , l) == index into u
-  l = 0
+
+  IF(ALLOCATED(x)) DEALLOCATE(x)
+  ALLOCATE(x(1:nwlt,1:dim))
+  x=0.0_pr  
+
+  DO idim =1,dim
+     DO i=1,nwlt
+        x(i,idim) = xx(indx(i,idim),idim)
+     END DO
+  END DO
+
+  !
+  ! Setup arrays that index into flat array structure by derivative level.
+  !
+  ! NOTE: this should really be done in set_ghost_pts_db() where the derivative levels are defined.
+  ! this way the data is accessed from far memory one less time. DG
+  ! CUrrently this is called before the first call to set_ghost_pts_db() so
+  ! deriv_lev is undefined!!
+  !
+  lv(0) = 0
   DO j = 1, j_lev
-    DO k  = lv(j-1)+1, lv(j_lev)
-       i  = nlv(1,k)
-       lchk=.FALSE.
-       IF(i <= lv_intrnl(j)) lchk = .TRUE.
-       DO ih=1,2*dim
-          IF(lv_bnd(0,ih,1)<= i .AND. i <= lv_bnd(1,ih,j)) lchk = .TRUE.
-       END DO
-       IF(lchk) THEN 
-          l = l + 1
-          nlvj(1,l) = i
-		  nlvj(2:4,l) =  u_ptrs_to_db(i)%ptr%reg_grid_index / db_scale
-       END IF
-    END DO
+     lv(j) = lv(j-1)
+     DO i = 1, nwlt
+        ! If the neighborhood contains a point at level j then we add this point to the
+        ! list of points for which the derivative will be done at level j
+        IF ( u_ptrs_to_db(i)%ptr%deriv_lev == j) THEN ! 
+           lv(j) = lv(j)+1  ! keep track of the # of points who's derivative is done at this level
+           nlv(1,lv(j)) = i ! add this point to the list of pts who's derivative is done at this level
+           nlv(2:4,lv(j)) =  u_ptrs_to_db(i)%ptr%reg_grid_index / db_scale
+        END IF
+     END DO
   END DO
-     
 
-!
-! Set j_full
-! j_full is used to determine the minimum level for derivatives
-j_full=j_lev
- DO WHILE(lv(j_full) /= 0 .AND. j_full>1)
-    j_full=j_full-1
- END DO
-! PRINT *,'j_full:',j_full,j_lev
-! PRINT *,'lv: ',lv
- j_full = MAX(1,j_full-1)
-! PRINT *,'j_full:',j_full,j_lev
+
+  !
+  ! for each level j (j_in in c_diff_fast ) find all points whos 
+  ! deriviative level is greater or equal to j and whos phsycal 3d level is j or less
+  !
+  nwltj = 0
+  lvj = 0
+  DO j = 1, j_lev
+     DO k  = lv(j-1)+1, lv(j_lev) ! lv(j-1)+1, lv(j) derivative needs to calculated on level j
+        i  = nlv(1,k) ! map into the actual u vector
+        lchk=.FALSE.
+        IF(i <= lv_intrnl(j)) lchk = .TRUE. ! belongs to physcal 3d level j or less
+        DO ih=1,2*dim ! check if not on bndry
+           IF(lv_bnd(0,ih,1)<= i .AND. i <= lv_bnd(1,ih,j)) lchk = .TRUE.
+        END DO
+        IF(lchk) nwltj = nwltj + 1 !belongs to my level j
+     END DO
+     lvj(j) = nwltj
+  END DO
+
+!OLD  IF(allocated(nlvj)) DEALLOCATE(nlvj)
+!OLD  ALLOCATE(nlvj(1:4,1:nwltj))
+!OLD  nlvj = 0
+
+!OLD  !Now we go through and fill nlvj( 1 , l) == index into u
+!OLD  l = 0
+!OLD  DO j = 1, j_lev
+!OLD     DO k  = lv(j-1)+1, lv(j_lev)
+!OLD        i  = nlv(1,k)
+!OLD        lchk=.FALSE.
+!OLD        IF(i <= lv_intrnl(j)) lchk = .TRUE.
+!OLD        DO ih=1,2*dim
+!OLD           IF(lv_bnd(0,ih,1)<= i .AND. i <= lv_bnd(1,ih,j)) lchk = .TRUE.
+!OLD        END DO
+!OLD        IF(lchk) THEN 
+!OLD           l = l + 1
+!OLD           nlvj(1,l) = i
+!OLD           nlvj(2:4,l) =  u_ptrs_to_db(i)%ptr%reg_grid_index / db_scale
+!OLD        END IF
+!OLD    END DO
+!OLD  END DO
+
+
+  !
+  ! Set j_full
+  ! j_full is used to determine the minimum level for derivatives
+  j_full=j_lev
+  DO WHILE(lv(j_full) /= 0 .AND. j_full>1)
+     j_full=j_full-1
+  END DO
+  ! PRINT *,'j_full:',j_full,j_lev
+  ! PRINT *,'lv: ',lv
+  j_full = MAX(1,j_full-1)
+  ! PRINT *,'j_full:',j_full,j_lev
 
   !
   ! Consistency check
@@ -623,7 +691,194 @@ j_full=j_lev
      stop
   END IF
 
+  !*********************************************************************************************
+  !* Setup indx_DB
+  !* This part should be the same for all DB types with few modifications related to DB maping *  
+  !*********************************************************************************************
 
+  IF( .NOT. ALLOCATED(Nwlt_lev) )  ALLOCATE(Nwlt_lev(1:j_mx,0:1)) ! allocates only once for all levels up to j_mx
+
+  Nwlt_lev(:,:) = 0
+  DO j = 1, j_lev
+     Nwlt_lev(j,0) = lv_intrnl(j)      ! # of internal points on level j and below
+     Nwlt_lev(j,1) = lv_bnd(3,2*dim,j) ! # of all points on level j and below
+  END DO
+  !
+  !================== Set up list of pointes based on wlt_type, face_type, j, j_diff, 
+  !                   where j_diff is the level at which derivative is taken
+  !
+  !
+  !initializing
+  !
+  IF(j_lev > j_mx_DB) THEN
+     WRITE(*,'("ERROR: j_lev>j_mx_DB")')
+     STOP
+  END IF
+  ! creatig forward and backward mapping, in future has to go thrhough wavelt families and levels to create DB own indx.
+  i_p(0) = 1
+  i_p_face(0) = 1
+  i_p_wlt(0) = 1
+  DO i=1,dim
+     i_p(i) = i_p(i-1)*(1+nxyz(i))
+     i_p_face(i) = i_p_face(i-1)*3
+     i_p_wlt(i) = i_p_wlt(i-1)*2
+  END DO
+  DO i = 1,dim
+     ivec(i) = dim-i+1
+  END DO
+
+  face = 0 
+  face_type_internal = SUM((face+1)*i_p_face(0:dim-1))
+
+
+  !----
+  !    IF(.NOT.ALLOCATED(indx_DB)) THEN
+  !       ALLOCATE(indx_DB(1:j_mx_DB,0:2**dim-1,0:3**dim-1,1:j_mx_DB))
+  !       DO j = 1, j_mx_DB
+  !          DO wlt_type = MIN(j-1,1),2**dim - 1
+  !             DO face_type = 0, 3**dim - 1
+  !                DO j_df = 1, j_mx_DB
+  !                   NULLIFY (indx_DB(j_df,wlt_type,face_type,j)%p)
+  !                   indx_DB(j_df,wlt_type,face_type,j)%real_length = 0
+  !                END DO
+  !             END DO
+  !          END DO
+  !       END DO
+  !       face = 0 
+  !       face_type_internal = SUM((face+1)*i_p_face(0:dim-1))
+  !    END IF
+  !
+  ! seting up the indx_DB list
+  !
+  indx_DB(:,:,:,:)%length = 0
+  indx_DB(:,:,:,:)%shift = 1
+  !
+  ! count number of each type of wavelet type
+  ! and keep track of this number in %length for each type
+  !
+  DO j_df = 1, j_lev
+     DO k = lv(j_df-1)+1, lv(j_df)
+        i = nlv(1,k)
+        ixyz(1:dim) = indx(i,1:dim)
+        face = (-1 + 2*INT(ixyz(1:dim)/nxyz(1:dim))+ MIN(1,MOD(ixyz(1:dim),nxyz(1:dim)))) * (1 - prd(1:dim))
+        j = ixyz2j(ixyz(1:dim),j_lev)
+        wlt = MIN(MIN(1,j-1),MOD(ixyz(1:dim),2**(j_lev-j+1)))
+        face_type = SUM((face+1)*i_p_face(0:dim-1))
+        wlt_type = SUM(wlt(ivec)*i_p_wlt(0:dim-1))
+        indx_DB(j_df,wlt_type,face_type,j)%length = indx_DB(j_df,wlt_type,face_type,j)%length + 1
+     !WRITE(*,'("---------------")')
+	!WRITE(*,'( 4(i4.4,1x),a )' ) j_df,wlt_type,face_type,j,"l1abcd"
+	!WRITE(*,'( i )' ) indx_DB(j_df,wlt_type,face_type,j)%length
+	!WRITE(*,'( i )' ) indx_DB(j_df,wlt_type,face_type,j)%real_length
+
+     END DO
+  END DO
+  ! allocating arrays
+  DO j = 1, j_lev
+     DO wlt_type = MIN(j-1,1),2**dim-1
+        DO face_type = 0, 3**dim - 1
+           DO j_df = j, j_lev
+
+!PRINT THE types here and see why 2 2 13 3 is never being allocated even though length
+!is on-zero????
+	!WRITE(*,'("---------------")')
+	!WRITE(*,'( 4(i4.4,1x),a )' ) j_df,wlt_type,face_type,j,"l2"
+	!WRITE(*,'( i )' ) indx_DB(j_df,wlt_type,face_type,j)%length
+	!WRITE(*,'( i )' ) indx_DB(j_df,wlt_type,face_type,j)%real_length
+
+              IF( indx_DB(j_df,wlt_type,face_type,j)%length  /= indx_DB(j_df,wlt_type,face_type,j)%real_length ) THEN
+                 ! eventually make smarter allocation algorithm, so 
+                 ! if the size is bigger, increasie it by 25% and if smaller than 50% decrease by 25%
+                 ! or something like this 
+                 IF (indx_DB(j_df,wlt_type,face_type,j)%real_length > 0) THEN
+                    DEALLOCATE(indx_DB(j_df,wlt_type,face_type,j)%p)
+                    indx_DB(j_df,wlt_type,face_type,j)%real_length = 0
+                 END IF
+                 IF (indx_DB(j_df,wlt_type,face_type,j)%length  > 0) THEN
+                    ALLOCATE(indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length))
+                    indx_DB(j_df,wlt_type,face_type,j)%real_length = indx_DB(j_df,wlt_type,face_type,j)%length
+                 END IF
+!WRITE(*,'("aLLOCATE---------------")')
+              END IF
+           END DO
+        END DO
+     END DO
+  END DO
+  !--------------- assigning indx
+  !  indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz coresponds to level j_lev
+  !
+  indx_DB(:,:,:,:)%length = 0
+  DO j_df = 1, j_lev
+     DO k = lv(j_df-1)+1, lv(j_df)
+        i = nlv(1,k)
+        ixyz(1:dim) = indx(i,1:dim)
+        face = (-1 + 2*INT(ixyz(1:dim)/nxyz(1:dim))+ MIN(1,MOD(ixyz(1:dim),nxyz(1:dim)))) * (1 - prd(1:dim))
+        j = ixyz2j(ixyz(1:dim),j_lev)
+        wlt = MIN(MIN(1,j-1),MOD(ixyz(1:dim),2**(j_lev-j+1)))
+        face_type = SUM((face+1)*i_p_face(0:dim-1))
+        wlt_type = SUM(wlt(ivec)*i_p_wlt(0:dim-1))
+        ii = 1+SUM(ixyz(1:dim)*i_p(0:dim-1)) ! index on j_lev level
+        ! ixyz can be exctracted using the follwing command: ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
+
+		indx_DB(j_df,wlt_type,face_type,j)%length = indx_DB(j_df,wlt_type,face_type,j)%length + 1
+    !WRITE(*,'("---------------")')
+	!WRITE(*,'( 4(i4.4,1x),a )' ) j_df,wlt_type,face_type,j,"l3"
+	!WRITE(*,'( i )' ) indx_DB(j_df,wlt_type,face_type,j)%length
+	!WRITE(*,'( i )' ) indx_DB(j_df,wlt_type,face_type,j)%real_length
+
+	IF( indx_DB(j_df,wlt_type,face_type,j)%length <= 0 ) THEN
+		   PRINT *,'ERROR1 in update_u_from_db()'
+		   stop
+    endif
+	IF( indx_DB(j_df,wlt_type,face_type,j)%length > indx_DB(j_df,wlt_type,face_type,j)%real_length)then
+		   PRINT *,'ERROR2 in update_u_from_db()'
+		   stop
+    endif
+
+		indx_DB(j_df,wlt_type,face_type,j)%p(indx_DB(j_df,wlt_type,face_type,j)%length)%ixyz = ii
+        indx_DB(j_df,wlt_type,face_type,j)%p(indx_DB(j_df,wlt_type,face_type,j)%length)%i = i
+     END DO
+  END DO
+  ! ensures compatibility with the old code
+  ! setting shift for internal points to 0
+  face = 0 
+  face_type = SUM((face+1)*i_p_face(0:dim-1))
+  indx_DB(1:j_lev,0:2**dim-1,face_type,1:j_lev)%shift = 0 ! internal points
+  DO ibndr=1,2*dim
+     DO i=lv_bnd(0,ibndr,1),lv_bnd(1,ibndr,j_lev)
+        ixyz(1:dim) = indx(i,1:dim)
+        face = (-1 + 2*INT(ixyz(1:dim)/nxyz(1:dim))+ MIN(1,MOD(ixyz(1:dim),nxyz(1:dim)))) * (1 - prd(1:dim))
+        j = ixyz2j(ixyz,j_lev)
+        wlt = MIN(MIN(1,j-1),MOD(ixyz,2**(j_lev-j+1)))
+        face_type = SUM((face+1)*i_p_face(0:dim-1))
+        wlt_type = SUM(wlt(ivec)*i_p_wlt(0:dim-1))
+        DO j_lv = 1, j_lev ! j_lv - level of resolution for which u is supplied.
+           ishift = lv_bnd(2,ibndr,j_lv)-lv_bnd(0,ibndr,1)
+           IF(indx_DB(j_lv,wlt_type,face_type,j)%shift == 1) indx_DB(j_lv,wlt_type,face_type,j)%shift = ishift
+        END DO
+     END DO
+  END DO
+
+  !*********************************************************************************************
+  !* END Setup indx_DB
+  !*********************************************************************************************
+!TEST
+!  DO j = 1, j_lev
+!     DO wlt_type = MIN(j-1,1),2**dim-1
+!        DO face_type = 0, 3**dim - 1
+!           DO j_df = j, j_lev
+!              WRITE(*,'( "INDX_DB ", 5(i2, 1X) )')  j_df,wlt_type,face_type,j,indx_DB(j_df,wlt_type,face_type,j)%length
+!			  IF( indx_DB(j_df,wlt_type,face_type,j)%length > 0 ) THEN
+!			     DO i=1,indx_DB(j_df,wlt_type,face_type,j)%length
+!			        WRITE(*,'( "p() ",(i6, 1X) )' ) indx_DB(j_df,wlt_type,face_type,j)%p(i)%i
+!			     END DO
+!			  END IF
+!		   END DO
+!		END DO
+!	END DO
+! END DO
+
+ DEALLOCATE( indx,u_ptrs_to_db_bnd)
 
 END SUBROUTINE update_u_from_db
 
@@ -774,7 +1029,6 @@ END SUBROUTINE update_u_from_db_mask
 ! called from wlt_interpolate() in wavelet_3d_lines.f90
 !
 SUBROUTINE update_db_from_u_interpolate(  u , nlocal , ie, mn_var, mx_var, j_in, j_out )
-  USE  share_vars
   IMPLICIT NONE
   INTEGER,   INTENT(IN) :: nlocal, ie, mn_var, mx_var, j_in, j_out
   REAL (pr), INTENT(IN) :: u(1:nlocal,1:ie)
@@ -818,7 +1072,6 @@ END SUBROUTINE update_db_from_u_interpolate
 ! called from wlt_interpolate() in wavelet_3d_lines.f90
 !
 SUBROUTINE update_u_from_db_interpolate(  u , nwlt , ie, mn_var, mx_var, j_in, j_out )
-  USE  share_vars
   IMPLICIT NONE
   INTEGER,   INTENT(IN) :: nwlt, ie, mn_var, mx_var, j_in, j_out
   REAL (pr), INTENT(INOUT) :: u(1:nwlt,1:ie)
@@ -847,31 +1100,44 @@ SUBROUTINE check_db_access( n_var_min, n_var_max, db_offset , func_name)
   IMPLICIT NONE
   INTEGER,   INTENT(IN) :: n_var_min, n_var_max, db_offset
   CHARACTER (LEN=*)     :: func_name ! name of function we are called from
+  LOGICAL               :: error
 
 
+  error = .FALSE.
   IF( db_offset > n_var_db ) THEN
 	 WRITE( * ,'( "Error in ", A , " db_offset > n_var_db, Exiting..." )') TRIM(func_name)
-	 STOP
+	 PRINT *, 'db_offset = ', db_offset
+	 error = .TRUE.
   END IF
   IF( db_offset+n_var_max-n_var_min > n_var_db ) THEN
-	 WRITE( * ,'( "Error in ", A , " db_offset+n_var_max-n_var_min > n_var_db, Exiting..." )') TRIM(func_name)
-	 STOP
+	 WRITE( * ,'( "Error in ", A , " db_offset+n_var_max-n_var_min > n_var_db" )') TRIM(func_name)
+	 PRINT *, 'db_offset+n_var_max-n_var_min = ', db_offset+n_var_max-n_var_min
+	 error = .TRUE.
   END IF
   IF( n_var_min < 0 .OR. n_var_min > n_var_db ) THEN
-	 WRITE( * ,'( "Error in ", A , " n_var_min < 0 .OR. n_var_min > n_var_db, Exiting..." )') TRIM(func_name)
-	 STOP
+	 WRITE( * ,'( "Error in ", A , " n_var_min < 0 .OR. n_var_min > n_var_db" )') TRIM(func_name)
+	 PRINT *, 'n_var_min = ', n_var_min
+	 error = .TRUE.
   END IF
   IF( n_var_max < n_var_min .OR. n_var_max > n_var_db ) THEN
-	 WRITE( * ,'( "Error in ", A , " n_var_min < 0 .OR. n_var_min > n_var_db, Exiting..." )') TRIM(func_name)
-	 STOP
+	 WRITE( * ,'( "Error in ", A , " n_var_max < n_var_min .OR. n_var_max > n_var_db" )') TRIM(func_name)
+	 PRINT *, 'n_var_min = ', n_var_min
+	 PRINT *, 'n_var_max = ', n_var_max
+	 error = .TRUE.
   END IF
+
+  IF( error ) THEN
+     PRINT *,'n_var_db = ', n_var_db
+	 PRINT *,'Exiting..'
+     STOP
+  END IF
+ 
 END SUBROUTINE check_db_access
 
 !
 ! Find level based on max level in each direction
 ! PURE Temporaily not pure so bounds checking works with absoft compiler 
 FUNCTION  db_find_lvl_3d( reg_grid)
-  USE  share_vars
   IMPLICIT NONE 
   INTEGER, INTENT (IN) :: reg_grid(1:3)
   INTEGER :: db_find_lvl_3d
@@ -902,9 +1168,11 @@ END FUNCTION  db_find_lvl_3d
 !
 ! (3d level <= j+1)
 !
-SUBROUTINE get_active_lines_indx( idim, j)
+SUBROUTINE get_active_lines_indx( idim, j, j_df_min, j_df_max)
   IMPLICIT NONE 
   INTEGER , INTENT(IN) :: idim, j
+  INTEGER, INTENT(IN) :: j_df_min, j_df_max    !  only get line if pts with j_df_min<deriv_lev<j_df_max exist on line 
+
   INTEGER :: ixyz_db(1:3), ii,jj, iidim,iiidim
 
 
@@ -914,7 +1182,7 @@ SUBROUTINE get_active_lines_indx( idim, j)
      stop
   END IF
 
-  CALL get_active_lines_indx_backend (idim, j, lines_indx_backend, numlines_indx_backend)
+  CALL get_active_lines_indx_backend (idim, j, j_df_min, j_df_max, lines_indx_backend, numlines_indx_backend)
   
 
   !
@@ -926,6 +1194,7 @@ SUBROUTINE get_active_lines_indx( idim, j)
 END SUBROUTINE get_active_lines_indx
 
 
+#ifdef UNUSED
 !
 ! Get the active points on a given line for a given level transform
 !
@@ -938,13 +1207,17 @@ END SUBROUTINE get_active_lines_indx
 !             ! GET_ABOVE_PTS=0, NO_GET_J_ABOVE=1
 ! get_odd_even !  LINE_ONE=0, LINE_EVEN_ODD=1
 !
+! get_ghost
+!
+! get_BND     ! GET_INT_PTS = 0, GET_ALL_PTS=1
+!
 ! current ln pointer lines_indx_current reset in call to get_active_lines_indx()
 !
 FUNCTION get_active_line( idim, j, j_lev_out, max_nxyz_out,   mn_var,mx_var, &
      line_u, line_flags, line_ptrs, line_coords, odim,  &
      active_pts_odd, n_active_pts_odd, &
      active_pts_even, n_active_pts_even, &
-     j_above, n_j_above, delete_pts, n_delete_pts, get_del , get_j_above, get_odd_even, get_ghost) 
+     j_above, n_j_above, delete_pts, n_delete_pts, get_del , get_j_above, get_odd_even, get_ghost, get_BND) 
   IMPLICIT NONE
   INTEGER, INTENT(IN) ::  max_nxyz_out
   INTEGER , INTENT(IN)   :: idim,mn_var,mx_var, j,j_lev_out
@@ -953,7 +1226,7 @@ FUNCTION get_active_line( idim, j, j_lev_out, max_nxyz_out,   mn_var,mx_var, &
   INTEGER , INTENT(INOUT):: delete_pts(max_nxyz_out+1), n_delete_pts
   INTEGER , INTENT(INOUT):: j_above(max_nxyz_out+1), n_j_above
   REAL(pr), INTENT(INOUT):: line_u(mn_var:mx_var,0:max_nxyz_out)
-  INTEGER , INTENT(INOUT):: line_flags(0:max_nxyz_out) 
+  INTEGER(KIND_INT_FLAGS), INTENT(INOUT):: line_flags(0:max_nxyz_out) 
   INTEGER , INTENT(INOUT):: line_coords(0:max_nxyz_out,dim)  ! coordinates of returned points in terms of j_mx
   INTEGER , INTENT(OUT)  :: odim(1:dim-1) ! the face coordinates of the dimensions other then idim
   INTEGER , INTENT(IN)   :: get_del ! NO_DELETE     - get no pts marked DELETE
@@ -962,6 +1235,7 @@ FUNCTION get_active_line( idim, j, j_lev_out, max_nxyz_out,   mn_var,mx_var, &
   INTEGER , INTENT(IN)   :: get_j_above  !NO_GET_J_ABOVE=0, GET_ABOVE_PTS=1
   INTEGER , INTENT(IN)   :: get_odd_even ! LINE_ONE=0, LINE_EVEN_ODD=1
   INTEGER , INTENT(IN)   :: get_ghost    ! GET_GHOST_PTS = 0, NO_GHOST_PTS=1
+  INTEGER , INTENT(IN)   :: get_BND      ! GET_INT_PTS = 0, GET_ALL_PTS=1
   LOGICAL                :: get_active_line ! return true as long as there is another line to return
   INTEGER :: get_j_above_loc
   TYPE (grid_pt_ptr) , INTENT(INOUT)  :: line_ptrs(0:max_nxyz_out)
@@ -970,7 +1244,7 @@ FUNCTION get_active_line( idim, j, j_lev_out, max_nxyz_out,   mn_var,mx_var, &
   INTEGER ::  ext_indx ! index into this line used external to the db routines
   
   LOGICAL :: get_one_start ,first_pt
-  TYPE (grid_pt_ptr) :: curr_node_ptr  !pointer to current node in db 
+  TYPE (grid_pt) , POINTER :: curr_node_ptr  !pointer to current node in db 
 
 
 
@@ -987,8 +1261,8 @@ FUNCTION get_active_line( idim, j, j_lev_out, max_nxyz_out,   mn_var,mx_var, &
 
 
 
-  
-  
+
+ 
   !
   ! Return u and flags into  line_u and line_flags. 
   ! ALso return integer array that lists points passed back (and # of points passed back)
@@ -999,7 +1273,6 @@ FUNCTION get_active_line( idim, j, j_lev_out, max_nxyz_out,   mn_var,mx_var, &
   !
   ! look at points on level j+get_j_above_loc and below (1D)
   !
-  get_one_start = .TRUE. !reset start to get first point on line
   lines_indx_current = lines_indx_current + 1
   IF( lines_indx_current > numlines_indx_backend ) THEN ! check we have more lines to do
      get_active_line = .FALSE. ; RETURN
@@ -1010,33 +1283,46 @@ FUNCTION get_active_line( idim, j, j_lev_out, max_nxyz_out,   mn_var,mx_var, &
 !  PRINT *,'j , face lvl ', j+get_j_above_loc , lvl_db(lines_indx_backend(lines_indx_current)%ptr%face_coord)
 !PRINT *,'get_active_line lines_indx_current ',lines_indx_current
   first_pt = .TRUE.
-  DO WHILE ( get_1_backend (lines_indx_backend(lines_indx_current), idim, j+get_j_above_loc, curr_node_ptr, get_one_start)  )
-     
-     
-     ixyz_db = curr_node_ptr%ptr%reg_grid_index ! index relative to j_mx_db
-     
-     !
-	 ! Set the face coordinates of the dimensions other then idim
-	 !
-	 IF( first_pt ) THEN !do once for line
-		ii = 1
-		DO i = 1,dim
-			IF( i /= idim) THEN
-				odim(ii) = ixyz_db(i)
-				ii = ii+1
-			END IF
-		END DO
-     END IF
-	 first_pt = .FALSE.
+  get_one_start = .TRUE. !reset start to get first point on line
+  curr_node_ptr => NULL()
 
-     lvl = lvl_db( curr_node_ptr%ptr%reg_grid_index(idim)) 
+  ! Get the first point on the line
+  IF( .NOT. get_1_backend (lines_indx_backend(lines_indx_current), idim, j+get_j_above_loc, curr_node_ptr, get_one_start) )THEN
+     !There should always be atleast one point on a line chosen previously by a call to 
+	 ! get_active_line_indx() so this is an error condition
+	 PRINT *,'Error in get_active_line_all_lvl_le_j(), Line is empty...Exiting...'
+	 STOP
+  END IF
+
+!OLD  DO WHILE ( get_1_backend (lines_indx_backend(lines_indx_current), idim, j+get_j_above_loc, curr_node_ptr, get_one_start)  )
+   DO     
      
-     IF( ( IBITS(curr_node_ptr%ptr%flags ,ACTIVE,dim+1 ) /= 0  .OR. &
-        (get_del > 0 .AND. BTEST(curr_node_ptr%ptr%flags, DELETE ) ) .OR. &
-        (get_ghost == GET_GHOST_PTS .AND. BTEST(curr_node_ptr%ptr%flags, GHOST )) ) &
-        !          .AND. lvl <= j+get_j_above_loc &
-        ) THEN
+     ixyz_db = curr_node_ptr%reg_grid_index ! index relative to j_mx_db
+     
+
+     lvl = lvl_db( curr_node_ptr%reg_grid_index(idim)) 
+     
+     IF( ( IBITS(curr_node_ptr%flags ,ACTIVE,dim+1 ) /= 0  .OR. &
+        (get_del > 0 .AND. BTEST(curr_node_ptr%flags, DELETE ) ) .OR. &
+        (get_ghost == GET_GHOST_PTS .AND. BTEST(curr_node_ptr%flags, GHOST )) ) .AND. &
+         (IBITS(curr_node_ptr%flags, BND,1 ) <= get_BND )) THEN
         
+
+		     !
+	    ! Set the face coordinates of the dimensions other then idim
+	    !
+	    IF( first_pt ) THEN !do once for line
+		   ii = 1
+		   DO i = 1,dim
+			   IF( i /= idim) THEN
+				 odim(ii) = ixyz_db(i)
+				 ii = ii+1
+			   END IF
+		   END DO
+	       first_pt = .FALSE.
+        END IF
+
+
 !PRINT *,'NEW ixyz_db ',   ixyz_db        
         !
         ! Get data for this line to pass back
@@ -1045,12 +1331,12 @@ FUNCTION get_active_line( idim, j, j_lev_out, max_nxyz_out,   mn_var,mx_var, &
         ext_indx = ixyz_db(idim)/ (2**(j_mx_db-j_lev_out))
         line_coords(ext_indx,:) = ixyz_db
         
-        line_u( mn_var:mx_var, ext_indx ) = curr_node_ptr%ptr%u(mn_var:mx_var)!  u_in(mn_var:mx_var,  db(ixyz_db(1),ixyz_db(2),ixyz_db(3))%u_indx ) 
+        line_u( mn_var:mx_var, ext_indx ) = curr_node_ptr%u(mn_var:mx_var)!  u_in(mn_var:mx_var,  db(ixyz_db(1),ixyz_db(2),ixyz_db(3))%u_indx ) 
         
         !
         ! Add this point to the appropriat index array
         !
-        IF( get_del == GET_DEL_PTS .AND. BTEST(curr_node_ptr%ptr%flags, DELETE ) ) THEN
+        IF( get_del == GET_DEL_PTS .AND. BTEST(curr_node_ptr%flags, DELETE ) ) THEN
            !
            ! We add this point to the delete list so it can be cleared in put_active_line()
            !
@@ -1059,9 +1345,9 @@ FUNCTION get_active_line( idim, j, j_lev_out, max_nxyz_out,   mn_var,mx_var, &
            
         END IF
         
-        IF( IBITS(curr_node_ptr%ptr%flags ,ACTIVE,dim+1 ) /= 0  .OR. &
-           (get_del == GET_DEL_INLST .AND. BTEST(curr_node_ptr%ptr%flags, DELETE ) ) .OR. &
-           (get_ghost == GET_GHOST_PTS .AND. BTEST(curr_node_ptr%ptr%flags, GHOST )) &
+        IF( IBITS(curr_node_ptr%flags ,ACTIVE,dim+1 ) /= 0  .OR. &
+           (get_del == GET_DEL_INLST .AND. BTEST(curr_node_ptr%flags, DELETE ) ) .OR. &
+           (get_ghost == GET_GHOST_PTS .AND. BTEST(curr_node_ptr%flags, GHOST )) &
            ) THEN
            
            ! use seperate even/ odd points lists
@@ -1080,10 +1366,10 @@ FUNCTION get_active_line( idim, j, j_lev_out, max_nxyz_out,   mn_var,mx_var, &
            ELSE ! use one line
  
 ! debug only...             
-              IF( n_active_pts_even +1 > max_nxyz_out+1)THEN
-                 PRINT *,'ERROR n_active_pts_even +1 > max_nxyz_out+1.. exiting..'
-                 stop
-              END IF
+!              IF( n_active_pts_even +1 > max_nxyz_out+1)THEN
+!                 PRINT *,'ERROR n_active_pts_even +1 > max_nxyz_out+1.. exiting..'
+!                 stop
+!              END IF
 ! end debug only...
               
               ! put all points in the active_pts_even list
@@ -1105,14 +1391,16 @@ FUNCTION get_active_line( idim, j, j_lev_out, max_nxyz_out,   mn_var,mx_var, &
         ! Save pointer to find this point when doing the corresponding 
         ! put_active_line()
         !
-        line_ptrs(ext_indx)%ptr => curr_node_ptr%ptr
- IF(.NOT. ASSOCIATED(curr_node_ptr%ptr) ) THEN
- PRINT *,'ERROR .NOT. ASSOCIATED(curr_node_ptr%ptr)'
- stop
- END IF 
- !PRINT *,' curr_node_ptr%ptr%deriv_lev ', curr_node_ptr%ptr%deriv_lev
+        line_ptrs(ext_indx)%ptr => curr_node_ptr
+
+!TEST
+! IF(.NOT. ASSOCIATED(curr_node_ptr) ) THEN
+! PRINT *,'ERROR .NOT. ASSOCIATED(curr_node_ptr)'
+! stop
+! END IF 
+ !PRINT *,' curr_node_ptr%deriv_lev ', curr_node_ptr%deriv_lev
      
-        line_flags(ext_indx) = curr_node_ptr%ptr%flags
+        line_flags(ext_indx) = curr_node_ptr%flags
         
  !LOOK AT THIS CHECK!!!       !IF( .NOT. BTEST( line_flags(ext_indx), ACTIVE )  ) THEN
         !   PRINT *,'ERROR get_active_line() non-active point found'
@@ -1120,6 +1408,20 @@ FUNCTION get_active_line( idim, j, j_lev_out, max_nxyz_out,   mn_var,mx_var, &
         ! PRINT *,'new ext_indx line_flags(ext_indx)',ext_indx,line_flags(ext_indx)
         
      END IF
+
+	      !
+	 ! Look for next point
+	 ! On same line..
+	 IF( ASSOCIATED(curr_node_ptr%next(idim)%ptr)) THEN
+	     curr_node_ptr => curr_node_ptr%next(idim)%ptr
+		 
+	 !If no more pts on this line, then call get_1_backend() to try to get a pt on the next line	  
+	 ELSE IF( .NOT. get_1_backend (lines_indx_backend(lines_indx_current), idim, &
+	                                j+get_j_above_loc, curr_node_ptr, get_one_start)  ) THEN
+!		 ! Not more points
+         EXIT !exit the do loop
+	 END IF
+
   END DO
   
 
@@ -1128,9 +1430,248 @@ FUNCTION get_active_line( idim, j, j_lev_out, max_nxyz_out,   mn_var,mx_var, &
   !PRINT *,''
 
 ! sort active arrays for debugging only
-!DEBUG! CALL sort_pick(active_pts_odd, n_active_pts_odd)
-!DEBUG! CALL sort_pick(active_pts_even, n_active_pts_even)
-!DEBUG! PRINT *,'Leaving get_active_line Sort_pick for debugging (REMOVE FOR FINAL RUNS) '
+#ifdef SORT_TO_MATCH_WRK
+CALL sort_pick(active_pts_odd, n_active_pts_odd)
+CALL sort_pick(active_pts_even, n_active_pts_even)
+#endif
+!PRINT *,'odd  ', active_pts_odd(1:n_active_pts_odd)
+!PRINT *,'even ', active_pts_even(1:n_active_pts_even)
+!PRINT *,'---------------------------'
+!PRINT *,''
+  get_active_line = .TRUE.
+  RETURN
+
+
+END FUNCTION get_active_line
+#endif
+
+
+!
+! Get the active points on a given line for a given level transform
+!
+! j - get pts on line associeted with level "j" and below (1D level)
+! j_lev_out - current max level in solver (j_lev) which is different then the
+!             max level internal to the db. 
+! get_del   - ! Flag to define whether to get DELETE points in get_active_line()
+!             1 NO_DELETE=0, GET_DEL_PTS=1, GET_DEL_INLST=2 
+! get_j_above ! flag to get pts on level above (j+1)
+!             ! GET_ABOVE_PTS=0, NO_GET_J_ABOVE=1
+! get_odd_even !  LINE_ONE=0, LINE_EVEN_ODD=1
+!
+! get_ghost
+!
+! get_BND     ! GET_INT_PTS = 0, GET_ALL_PTS=1
+!
+! current ln pointer lines_indx_current reset in call to get_active_lines_indx()
+!
+FUNCTION get_active_line( idim, j, j_lev_out, max_nxyz_out,   mn_var,mx_var, &
+     line_u, line_flags, line_ptrs, line_coords, odim,  &
+     active_pts_odd, n_active_pts_odd, &
+     active_pts_even, n_active_pts_even, &
+     j_above, n_j_above, delete_pts, n_delete_pts, get_del , get_j_above, get_odd_even, get_ghost, get_BND, sort_pts) 
+  IMPLICIT NONE
+  INTEGER, INTENT(IN) ::  max_nxyz_out
+  INTEGER , INTENT(IN)   :: idim,mn_var,mx_var, j,j_lev_out
+  INTEGER , INTENT(INOUT):: active_pts_odd(max_nxyz_out+1), n_active_pts_odd
+  INTEGER , INTENT(INOUT):: active_pts_even(max_nxyz_out+1), n_active_pts_even
+  INTEGER , INTENT(INOUT):: delete_pts(max_nxyz_out+1), n_delete_pts
+  INTEGER , INTENT(INOUT):: j_above(max_nxyz_out+1), n_j_above
+  REAL(pr), INTENT(INOUT):: line_u(mn_var:mx_var,0:max_nxyz_out)
+  INTEGER(KIND_INT_FLAGS), INTENT(INOUT):: line_flags(0:max_nxyz_out) 
+  INTEGER , INTENT(INOUT):: line_coords(0:max_nxyz_out,dim)  ! coordinates of returned points in terms of j_mx
+  INTEGER , INTENT(OUT)  :: odim(1:dim-1) ! the face coordinates of the dimensions other then idim
+  INTEGER , INTENT(IN)   :: get_del ! NO_DELETE     - get no pts marked DELETE
+  ! GET_DEL_PTS   - put DELETE points in line but not in odd/even pts list (for inverse transform after adapt_grid)
+  ! GET_DEL_INLST - put DELETE points in line AND in odd/even pts list (for db_update_grid )
+  INTEGER , INTENT(IN)   :: get_j_above  !NO_GET_J_ABOVE=0, GET_ABOVE_PTS=1
+  INTEGER , INTENT(IN)   :: get_odd_even ! LINE_ONE=0, LINE_EVEN_ODD=1
+  INTEGER , INTENT(IN)   :: get_ghost    ! GET_GHOST_PTS = 0, NO_GHOST_PTS=1
+  INTEGER , INTENT(IN)   :: get_BND      ! GET_INT_PTS = 0, GET_ALL_PTS=1
+  LOGICAL , INTENT(IN)   :: sort_pts      ! When called from update_u_from_db we need to sort the points
+  LOGICAL                :: get_active_line ! return true as long as there is another line to return
+  INTEGER :: get_j_above_loc
+  TYPE (grid_pt_ptr) , INTENT(INOUT)  :: line_ptrs(0:max_nxyz_out)
+  INTEGER :: ix,iy,iz
+  INTEGER :: ixyz_db(1:3), ii, i, lvl, db_scale
+  INTEGER ::  ext_indx ! index into this line used external to the db routines
+  INTEGER (KIND_INT_FLAGS) :: flags_loc, flags_mask
+  LOGICAL :: get_one_start 
+  LOGICAL :: is_deleted
+  TYPE (grid_pt) , POINTER :: curr_node_ptr  !pointer to current node in db 
+  
+
+!  !PRINT *,'DEBUG get_active_line() check line_flags(0:max_nxyz_out)'
+!  IF( MAXVAL(ABS(line_flags(0:max_nxyz_out))) /=0 ) THEN
+!     PRINT *,'ERROR MAXVAL(ABS(line_flags(0:max_nxyz_out))) /=0 '
+!	 DO i=0,max_nxyz_out
+!        PRINT *,'i, line_flags(i) ', i, line_flags(i)
+!	 END DO
+!	 STOP
+!  END IF
+
+  n_active_pts_odd  = 0
+  n_active_pts_even = 0
+  n_j_above         = 0
+  n_delete_pts      = 0
+  db_scale = (2**(j_mx_db-j_lev_out))
+  ! check we dont get a level above j_lev_out
+  get_j_above_loc = get_j_above
+  IF(j+get_j_above > j_lev_out ) THEN
+     get_j_above_loc = 0
+  END IF
+
+  !
+  ! Make mask for nodes we want...
+  !
+  flags_mask = 0
+  DO i=ACTIVE,ACTIVE+dim+1 ! we want active points
+     flags_mask = IBSET(flags_mask, i )
+  END DO
+  IF( get_del > 0 )                flags_mask = IBSET(flags_mask, DELETE )
+  IF( get_ghost == GET_GHOST_PTS ) flags_mask = IBSET(flags_mask, GHOST  )
+
+
+  !
+  ! Return u and flags into  line_u and line_flags. 
+  ! ALso return integer array that lists points passed back (and # of points passed back)
+  !( then I can use the exisiting logic to build the index arrays I pass back..
+  
+
+  !
+  !
+  ! look at points on level j+get_j_above_loc and below (1D)
+  !
+  lines_indx_current = lines_indx_current + 1
+  IF( lines_indx_current > numlines_indx_backend ) THEN ! check we have more lines to do
+     get_active_line = .FALSE. ; RETURN
+  END IF
+
+
+  get_one_start = .TRUE. !reset start to get first point on line
+  curr_node_ptr => NULL()
+
+  ! Get the first point on the line
+  IF( .NOT. get_1_backend (lines_indx_backend(lines_indx_current), idim, j+get_j_above_loc, curr_node_ptr, get_one_start) )THEN
+     !There should always be atleast one point on a line chosen previously by a call to 
+	 ! get_active_line_indx() so this is an error condition
+	 PRINT *,'Error in get_active_line_all_lvl_le_j(), Line is empty...Exiting...'
+	 STOP
+  END IF
+
+  !
+  ! Set the face coordinates of the dimensions other then idim
+  !
+  ixyz_db = curr_node_ptr%reg_grid_index ! index relative to j_mx_db
+  ii = 1
+  DO i = 1,dim
+	 IF( i /= idim) THEN
+	   odim(ii) = ixyz_db(i)
+	   ii = ii+1
+	 END IF
+  END DO
+
+
+   DO     
+     
+     flags_loc = curr_node_ptr%flags
+        
+     IF( IAND(flags_mask,flags_loc) /= 0  .AND. &
+         (IBITS(flags_loc, BND,1 ) <= get_BND )) THEN
+
+		ixyz_db = curr_node_ptr%reg_grid_index ! index relative to j_mx_db
+        lvl = lvl_db( ixyz_db(idim)) 
+
+        !
+        ! Get data for this line to pass back
+        ! Data is passed back in a line nxyz(idim) long based on the
+        ! current max level j   / (2**(j_mx-j_lev_out))
+        ext_indx = ixyz_db(idim)/ db_scale
+        line_coords(ext_indx,:) = ixyz_db
+        
+        line_u( mn_var:mx_var, ext_indx ) = curr_node_ptr%u(mn_var:mx_var)!  u_in(mn_var:mx_var,  db(ixyz_db(1),ixyz_db(2),ixyz_db(3))%u_indx ) 
+        
+        !
+        ! Add this point to the appropriat index array
+        !
+		is_deleted = BTEST(flags_loc, DELETE )
+        IF( get_del == GET_DEL_PTS .AND. is_deleted ) THEN
+           !
+           ! We add this point to the delete list so it can be cleared in put_active_line()
+           !
+           n_delete_pts = n_delete_pts +1
+           delete_pts(n_delete_pts) = ext_indx
+           
+        END IF
+        
+       
+        IF( .NOT. (get_del /= GET_DEL_INLST .AND. is_deleted)  ) THEN
+           
+           ! use seperate even/ odd points lists
+           
+           IF( get_odd_even == LINE_EVEN_ODD ) THEN
+              IF(  lvl   == j+1 ) THEN
+                 n_j_above = n_j_above +1
+                 j_above(n_j_above) =  ext_indx
+              ELSE IF(  lvl == j ) THEN
+                 n_active_pts_odd = n_active_pts_odd +1
+                 active_pts_odd(n_active_pts_odd) = ext_indx
+              ELSE IF(lvl < j  ) THEN
+                 n_active_pts_even = n_active_pts_even +1
+                 active_pts_even(n_active_pts_even) = ext_indx
+              END IF
+           ELSE ! use one line
+             
+              ! put all points in the active_pts_even list
+			  IF( lvl <= j ) THEN
+                 n_active_pts_even = n_active_pts_even +1
+                 active_pts_even(n_active_pts_even) = ext_indx
+			  ELSE ! must be on level above
+                 n_j_above = n_j_above +1
+                 j_above(n_j_above) =  ext_indx
+			  END IF
+
+           END IF
+        END IF
+        
+        !
+        ! Note should the pointer only be saves if this line is in a list (in if block above)
+        !
+        !
+        ! Save pointer to find this point when doing the corresponding 
+        ! put_active_line()
+        !
+        line_ptrs(ext_indx)%ptr => curr_node_ptr    
+        line_flags(ext_indx) = flags_loc
+        
+        
+     END IF
+
+	      !
+	 ! Look for next point
+	 ! On same line..
+	 IF( ASSOCIATED(curr_node_ptr%next(idim)%ptr)) THEN
+	     curr_node_ptr => curr_node_ptr%next(idim)%ptr
+		 
+	 !If no more pts on this line, then call get_1_backend() to try to get a pt on the next line	  
+	 ELSE IF( .NOT. get_1_backend (lines_indx_backend(lines_indx_current), idim, &
+	                                j+get_j_above_loc, curr_node_ptr, get_one_start)  ) THEN
+!		 ! Not more points
+         EXIT !exit the do loop
+	 END IF
+
+  END DO
+  
+
+
+  !PRINT *,'LEaving get_active_line ', n_active_pts_odd, n_active_pts_even
+  !PRINT *,''
+
+  ! sort active arrays when called from update_u_from_db()
+  IF( sort_pts) THEN
+     CALL sort_pick(active_pts_odd, n_active_pts_odd)
+     CALL sort_pick(active_pts_even, n_active_pts_even)
+  END IF
+
 !PRINT *,'odd  ', active_pts_odd(1:n_active_pts_odd)
 !PRINT *,'even ', active_pts_even(1:n_active_pts_even)
 !PRINT *,'---------------------------'
@@ -1167,9 +1708,9 @@ FUNCTION get_active_line_flags( idim, j, j_lev_out, dbscale, max_nxyz_out,   mn_
   INTEGER , INTENT(INOUT):: delete_pts(max_nxyz_out+1), n_delete_pts
   INTEGER , INTENT(INOUT):: j_above(max_nxyz_out+1), n_j_above
   REAL(pr), INTENT(INOUT):: line_u(mn_var:mx_var,0:max_nxyz_out)
-  INTEGER , INTENT(INOUT):: line_flags(0:max_nxyz_out) 
+  INTEGER(KIND_INT_FLAGS), INTENT(INOUT):: line_flags(0:max_nxyz_out) 
   INTEGER , INTENT(INOUT):: line_coords(0:max_nxyz_out,dim)  ! coordinates of returned points in terms of j_mx
-  INTEGER , INTENT(OUT)  :: odim(1:dim-1) ! the face coordinates of the dimensions other then idim
+  INTEGER , INTENT(INOUT):: odim(1:dim-1) ! the face coordinates of the dimensions other then idim
   INTEGER , INTENT(IN)   :: get_del ! NO_DELETE     - get no pts marked DELETE
   ! GET_DEL_PTS   - put DELETE points in line but not in odd/even pts list (for inverse transform after adapt_grid)
   ! GET_DEL_INLST - put DELETE points in line AND in odd/even pts list (for db_update_grid )
@@ -1179,13 +1720,22 @@ FUNCTION get_active_line_flags( idim, j, j_lev_out, dbscale, max_nxyz_out,   mn_
   LOGICAL                :: get_active_line_flags ! return true as long as there is another line to return
   INTEGER :: get_j_above_loc
   TYPE (grid_pt_ptr) , INTENT(INOUT)  :: line_ptrs(0:max_nxyz_out)
-  INTEGER :: ix,iy,iz
-  INTEGER :: ixyz_db(1:3), ii, i, lvl
+  !INTEGER :: ix,iy,iz
+  INTEGER :: ixyz_db(1:3), ii, lvl
   INTEGER ::  ext_indx ! index into this line used external to the db routines
-  INTEGER :: curr_node_flags
+  INTEGER(KIND_INT_FLAGS):: curr_node_flags
 
   LOGICAL :: get_one_start ,first_pt
-  TYPE (grid_pt_ptr) :: curr_node_ptr  !pointer to current node in db 
+  TYPE (grid_pt) , POINTER :: curr_node_ptr  !pointer to current node in db 
+
+!  !PRINT *,'DEBUG get_active_line_flags() check line_flags(0:max_nxyz_out)'
+!  IF( MAXVAL(ABS(line_flags(0:max_nxyz_out))) /=0 ) THEN
+!     PRINT *,'ERROR MAXVAL(ABS(line_flags(0:max_nxyz_out))) /=0 '
+!	 DO i=0,max_nxyz_out
+!        PRINT *,'i, line_flags(i) ', i, line_flags(i)
+!	 END DO
+!	 STOP
+!  END IF
 
   n_active_pts_odd  = 0
   n_active_pts_even = 0
@@ -1203,18 +1753,27 @@ FUNCTION get_active_line_flags( idim, j, j_lev_out, dbscale, max_nxyz_out,   mn_
   !
   ! look at points on level j+get_j_above_loc and below (1D)
   !
-  get_one_start = .TRUE. !reset start to get first point on line
   lines_indx_current = lines_indx_current + 1
   IF( lines_indx_current > numlines_indx_backend ) THEN ! check we have more lines to do
      get_active_line_flags = .FALSE. ; RETURN
   END IF
 
+  get_one_start = .TRUE. !reset start to get first point on line
+  curr_node_ptr => NULL()
 
-  DO WHILE ( get_1_backend (lines_indx_backend(lines_indx_current), idim, j, curr_node_ptr, get_one_start)  )
+    ! Get the first point on the line
+  IF( .NOT. get_1_backend (lines_indx_backend(lines_indx_current), idim, j , curr_node_ptr, get_one_start) )THEN
+     !There should always be atleast one point on a line chosen previously by a call to 
+	 ! get_active_line_indx() so this is an error condition
+	 PRINT *,'Error in get_active_line_all_lvl_le_j(), Line is empty...Exiting...'
+	 STOP
+  END IF
+
+!  DO WHILE ( get_1_backend (lines_indx_backend(lines_indx_current), idim, j, curr_node_ptr, get_one_start)  )
+  DO     
      
-     
-     ixyz_db         = curr_node_ptr%ptr%reg_grid_index ! index relative to j_mx_db
-     curr_node_flags = curr_node_ptr%ptr%flags
+     ixyz_db         = curr_node_ptr%reg_grid_index ! index relative to j_mx_db
+     curr_node_flags = curr_node_ptr%flags
 
      lvl = lvl_db( ixyz_db(idim)) 
      
@@ -1241,16 +1800,32 @@ FUNCTION get_active_line_flags( idim, j, j_lev_out, dbscale, max_nxyz_out,   mn_
         ! Save pointer to find this point when doing the corresponding 
         ! put_active_line()
         !
-        line_ptrs(ext_indx)%ptr => curr_node_ptr%ptr     
+        line_ptrs(ext_indx)%ptr => curr_node_ptr     
         line_flags(ext_indx)    =  curr_node_flags
         
         
      END IF
+
+	 ! Look for next point
+	 ! On same line..
+	 IF( ASSOCIATED(curr_node_ptr%next(idim)%ptr)) THEN
+	     curr_node_ptr => curr_node_ptr%next(idim)%ptr
+		 
+	 !If no more pts on this line, then call get_1_backend() to try to get a pt on the next line	  
+	 ELSE IF( .NOT. get_1_backend (lines_indx_backend(lines_indx_current), idim, &
+	                                j, curr_node_ptr, get_one_start)  ) THEN
+!		 ! Not more points
+         EXIT !exit the do loop
+	 END IF
   END DO
   
   get_active_line_flags = .TRUE.
   RETURN
 
+#ifdef SORT_TO_MATCH_WRK
+CALL sort_pick(active_pts_odd, n_active_pts_odd)
+CALL sort_pick(active_pts_even, n_active_pts_even)
+#endif
 
 END FUNCTION get_active_line_flags
 
@@ -1263,8 +1838,6 @@ SUBROUTINE sort_pick(arr,n)
   !on output by its sorted rearrangement.
   INTEGER :: i,j
   INTEGER :: a
-  
-  return
 
   do j=2,n !Pick out each element in turn.
 	a=arr(j)
@@ -1295,7 +1868,7 @@ FUNCTION get_active_line_all_lvl_le_j( idim, j_mn, j_mx, j_lev_out, max_nxyz_out
   INTEGER , INTENT(IN)   :: idim,mn_var,mx_var, j_mx,j_lev_out,j_mn
   INTEGER , INTENT(INOUT):: active_pts(max_nxyz_out+1), n_active_pts
   REAL(pr), INTENT(INOUT):: line_u(mn_var:mx_var,0:max_nxyz_out)
-  INTEGER , INTENT(INOUT):: line_flags(0:max_nxyz_out)
+  INTEGER(KIND_INT_FLAGS), INTENT(INOUT):: line_flags(0:max_nxyz_out)
   INTEGER , INTENT(INOUT):: line_deriv_lev(0:max_nxyz_out)
   INTEGER , INTENT(INOUT):: line_flat_indx(0:max_nxyz_out)
   INTEGER , INTENT(INOUT):: line_coords(0:max_nxyz_out,dim)  ! coordinates of returned points in terms of j_mx
@@ -1304,12 +1877,12 @@ FUNCTION get_active_line_all_lvl_le_j( idim, j_mn, j_mx, j_lev_out, max_nxyz_out
   LOGICAL :: get_one_start 
 
   TYPE (grid_pt_ptr) , INTENT(INOUT)  :: line_ptrs(0:max_nxyz_out)
-  TYPE (grid_pt_ptr) :: curr_node_ptr  !pointer to current node in db 
+  TYPE (grid_pt) , POINTER :: curr_node_ptr  !pointer to current node in db 
 
-  INTEGER :: ix,iy,iz
-  INTEGER :: ixyz_db(1:3), ii, i, lvl
-  INTEGER ::  ext_indx! index into this line used external to the db routines
-
+  !INTEGER :: ix,iy,iz
+  INTEGER :: ixyz_db(1:3), ii, lvl
+  INTEGER ::  ext_indx ! index into this line used external to the db routines
+!INTEGER ::tmp, tmp2 !TEST
 
 
 !Shouldn't need to do this, But we do for now because we pull deleted points
@@ -1318,31 +1891,53 @@ FUNCTION get_active_line_all_lvl_le_j( idim, j_mn, j_mx, j_lev_out, max_nxyz_out
 ! I guess I need another list deleted pts, just to be able to clear them in
 ! put_active_line()...
 !
-line_u = 0.0_pr  ! DELETE THIS  
+!NONEEDED! line_u = 0.0_pr  
+!NONEEDED!line_flags = 0
 
-line_flags = 0
+!  PRINT *,'DEBUG get_active_line_all_lvl_le_j() check line_flags(0:max_nxyz_out)'
+!  IF( MAXVAL(ABS(line_flags(0:max_nxyz_out))) /=0 ) THEN
+!     PRINT *,'ERROR MAXVAL(ABS(line_flags(0:max_nxyz_out))) /=0 '
+!	 DO i=0,max_nxyz_out
+!        PRINT *,'i, line_flags(i) ', i, line_flags(i)
+!	 END DO
+!	 STOP
+!  END IF
+
 n_active_pts=0
 
 !new
   !
   ! look at points on level j+get_j_above_loc and below (1D)
   !
-  get_one_start = .TRUE. !reset start to get first point on line
   lines_indx_current = lines_indx_current + 1
   IF( lines_indx_current > numlines_indx_backend ) THEN ! check we have more lines to do
       get_active_line_all_lvl_le_j = .FALSE. ; RETURN
   END IF
 !  PRINT *,'get_active_line_all_lvl_le_j face coord', lines_indx_backend(lines_indx_current)%ptr%face_coord
 !  PRINT *,'j , face lvl ', j_mx , lvl_db(lines_indx_backend(lines_indx_current)%ptr%face_coord)
+  curr_node_ptr => NULL()
+  get_one_start = .TRUE. !reset start to get first point on line
 
-  DO WHILE ( get_1_backend (lines_indx_backend(lines_indx_current), idim, j_mx, curr_node_ptr, get_one_start)  )
-		 ixyz_db = curr_node_ptr%ptr%reg_grid_index ! index relative to j_mx_db
 
+  ! Get the first point on the line
+  IF( .NOT. get_1_backend (lines_indx_backend(lines_indx_current), idim, j_mx, curr_node_ptr, get_one_start) )THEN
+     !There should always be atleast one point on a line chosen previously by a call to 
+	 ! get_active_line_indx() so this is an error condition
+	 PRINT *,'Error in get_active_line_all_lvl_le_j(), Line is empty...Exiting...'
+	 STOP
+  END IF
 
-		 lvl = lvl_db(curr_node_ptr%ptr%reg_grid_index(idim)) 
-		 IF(  (IBITS(curr_node_ptr%ptr%flags ,ACTIVE,dim+1 ) /= 0  .OR. &
-			   (get_ghost == GET_GHOST_PTS .AND. BTEST(curr_node_ptr%ptr%flags, GHOST )) )  &
+!OLD  DO WHILE ( get_1_backend (lines_indx_backend(lines_indx_current), idim, j_mx, curr_node_ptr, get_one_start)  )
+   DO
+   		 ixyz_db = curr_node_ptr%reg_grid_index ! index relative to j_mx_db
+
+ 
+		 lvl = lvl_db(curr_node_ptr%reg_grid_index(idim))
+		 IF(  (IBITS(curr_node_ptr%flags ,ACTIVE,dim+1 ) /= 0  .OR. &
+			   (get_ghost == GET_GHOST_PTS .AND. BTEST(curr_node_ptr%flags, GHOST )) )  &
 			  .AND. lvl >= j_mn .AND. lvl <= j_mx ) THEN
+
+
 			!
 			! Get data for this line to pass back
 			! Data is passed back in a line nxyz(idim) long based on the
@@ -1354,7 +1949,7 @@ n_active_pts=0
 				PRINT *,'ERROR ext_indx > max_nxyz_out'
 				stop
 			END IF 
-			line_u( mn_var:mx_var, ext_indx ) = curr_node_ptr%ptr%u(mn_var:mx_var)!  u_in(mn_var:mx_var,  db(ixyz_db(1),ixyz_db(2),ixyz_db(3))%u_indx ) 
+			line_u( mn_var:mx_var, ext_indx ) = curr_node_ptr%u(mn_var:mx_var)!  u_in(mn_var:mx_var,  db(ixyz_db(1),ixyz_db(2),ixyz_db(3))%u_indx ) 
 
 
 
@@ -1368,13 +1963,27 @@ n_active_pts=0
 			! Save pointer to find this point when doing the corresponding 
 			! put_active_line()
 			!
-			line_ptrs(ext_indx)%ptr => curr_node_ptr%ptr
+			line_ptrs(ext_indx)%ptr => curr_node_ptr
 
-			line_flags(ext_indx) = curr_node_ptr%ptr%flags
-			line_deriv_lev( ext_indx ) = curr_node_ptr%ptr%deriv_lev
-			line_flat_indx( ext_indx ) = curr_node_ptr%ptr%indx
-			
+			line_flags(ext_indx) = curr_node_ptr%flags
+			line_deriv_lev( ext_indx ) = curr_node_ptr%deriv_lev
+			line_flat_indx( ext_indx ) = curr_node_ptr%indx
+
 		 END IF
+
+     !
+	 ! Look for next point
+	 ! On same line..
+	 IF( ASSOCIATED(curr_node_ptr%next(idim)%ptr)) THEN
+	     curr_node_ptr => curr_node_ptr%next(idim)%ptr
+		 
+	 !If no more pts on this line, then call get_1_backend() to try to get a pt on the next line	  
+	 ELSE IF( .NOT. get_1_backend (lines_indx_backend(lines_indx_current), &
+	                idim, j_mx, curr_node_ptr, get_one_start)  ) THEN
+!		 ! Not more points
+         EXIT !exit the do loop
+	 END IF
+
 
   END DO 
 
@@ -1384,8 +1993,10 @@ n_active_pts=0
 
 
 ! sort active arrays for debugging only
-
+#ifdef SORT_TO_MATCH_WRK
 CALL sort_pick(active_pts, n_active_pts)
+#endif
+
 !PRINT *,'Leaving get_active_line_all_lvl_le_j '
 !PRINT *,'even ', active_pts(1:n_active_pts)
 !PRINT *,'---------------------------'
@@ -1395,6 +2006,162 @@ CALL sort_pick(active_pts, n_active_pts)
   RETURN
 END FUNCTION get_active_line_all_lvl_le_j
 
+
+!
+! Get the active points on a given line 
+! with 1D lvl in idim direction <= j
+!
+! j_mx - get pts on line associeted with level "j_mx" and below (1D level) .AND.
+! j_mn - get points associated with level j_mn and above (1D level)
+! j_lev_out - current max level in solver (j_lev) which is different then the
+!             max level internal to the db. 
+
+!NOTE so far j_mn arg is not used. 
+!
+FUNCTION get_active_line_diff_aux( idim, j_mn, j_mx, j_lev_out, max_nxyz_out,   mn_var,mx_var, &
+     line_u, line_flags,  line_deriv_lev, line_flat_indx ,line_ptrs, line_coords, &
+     active_pts, n_active_pts, get_ghost, shift) 
+  IMPLICIT NONE
+  INTEGER, INTENT(IN) ::  max_nxyz_out
+  INTEGER , INTENT(IN)   :: idim,mn_var,mx_var, j_mx,j_lev_out,j_mn
+  INTEGER , INTENT(INOUT):: active_pts(max_nxyz_out+1), n_active_pts
+  REAL(pr), INTENT(INOUT):: line_u(mn_var:mx_var,0:max_nxyz_out)
+  INTEGER(KIND_INT_FLAGS), INTENT(INOUT):: line_flags(0:max_nxyz_out)
+  INTEGER , INTENT(INOUT):: line_deriv_lev(0:max_nxyz_out)
+  INTEGER , INTENT(INOUT):: line_flat_indx(0:max_nxyz_out)
+  INTEGER , INTENT(INOUT):: line_coords(0:max_nxyz_out,dim)  ! coordinates of returned points in terms of j_mx
+  INTEGER , INTENT(IN)   :: get_ghost    ! GET_GHOST_PTS = 0, NO_GHOST_PTS=1  INTEGER :: shift(0:2**dim), ibndr
+  INTEGER , INTENT(IN)   :: shift(0:2*dim)
+  LOGICAL                :: get_active_line_diff_aux ! return true as long as there is another line to return
+  LOGICAL :: get_one_start 
+
+  TYPE (grid_pt_ptr) , INTENT(INOUT)  :: line_ptrs(0:max_nxyz_out)
+  TYPE (grid_pt) , POINTER :: curr_node_ptr  !pointer to current node in db 
+
+  INTEGER :: ix,iy,iz
+  INTEGER :: ixyz_db(1:3), ii, lvl
+  INTEGER ::  ext_indx! index into this line used external to the db routines
+
+  !PRINT *,'DEBUG get_active_line_diff_aux() check line_flags(0:max_nxyz_out)'
+  !IF( MAXVAL(ABS(line_flags(0:max_nxyz_out))) /=0 ) THEN
+  !   PRINT *,'ERROR MAXVAL(ABS(line_flags(0:max_nxyz_out))) /=0 '
+!	 DO i=0,max_nxyz_out
+  !      PRINT *,'i, line_flags(i) ', i, line_flags(i)
+!	 END DO
+!	 STOP
+!  END IF
+
+
+n_active_pts=0
+
+!new
+  !
+  ! look at points on level j+get_j_above_loc and below (1D)
+  !
+  lines_indx_current = lines_indx_current + 1
+  IF( lines_indx_current > numlines_indx_backend ) THEN ! check we have more lines to do
+      get_active_line_diff_aux = .FALSE. ; RETURN
+  END IF
+!  PRINT *,'get_active_line_all_lvl_le_j face coord', lines_indx_backend(lines_indx_current)%ptr%face_coord
+!  PRINT *,'j , face lvl ', j_mx , lvl_db(lines_indx_backend(lines_indx_current)%ptr%face_coord)
+  curr_node_ptr => NULL()
+  get_one_start = .TRUE. !reset start to get first point on line
+
+
+  ! Get the first point on the line
+  IF( .NOT. get_1_backend (lines_indx_backend(lines_indx_current), idim, j_mx, curr_node_ptr, get_one_start) )THEN
+     !There should always be atleast one point on a line chosen previously by a call to 
+	 ! get_active_line_indx() so this is an error condition
+	 PRINT *,'Error in get_active_line_diff_aux(), Line is empty...Exiting...'
+	 STOP
+  END IF
+
+!OLD  DO WHILE ( get_1_backend (lines_indx_backend(lines_indx_current), idim, j_mx, curr_node_ptr, get_one_start)  )
+   DO
+   		 ixyz_db = curr_node_ptr%reg_grid_index ! index relative to j_mx_db
+
+ 
+		 lvl = lvl_db(curr_node_ptr%reg_grid_index(idim))
+		 IF(  (IBITS(curr_node_ptr%flags ,ACTIVE,dim+1 ) /= 0  .OR. &
+			   (get_ghost == GET_GHOST_PTS .AND. BTEST(curr_node_ptr%flags, GHOST )) )  &
+			  .AND. lvl >= j_mn .AND. lvl <= j_mx ) THEN
+
+
+			!
+			! Get data for this line to pass back
+			! Data is passed back in a line nxyz(idim) long based on the
+			! current max level j   / (2**(j_mx-j_lev_out))
+			ext_indx = ixyz_db(idim)/ (2**(j_mx_db-j_lev_out))
+            line_coords(ext_indx,:) = ixyz_db
+ 
+			IF( ext_indx > max_nxyz_out ) THEN
+				PRINT *,'ERROR ext_indx > max_nxyz_out'
+				stop
+			END IF 
+			line_u( mn_var:mx_var, ext_indx ) = curr_node_ptr%u(mn_var:mx_var)!  u_in(mn_var:mx_var,  db(ixyz_db(1),ixyz_db(2),ixyz_db(3))%u_indx ) 
+
+
+
+			!
+			! add to list of active points being returned
+			n_active_pts = n_active_pts +1
+			active_pts(n_active_pts) = ext_indx
+
+
+			!
+			! Save pointer to find this point when doing the corresponding 
+			! put_active_line()
+			!
+			line_ptrs(ext_indx)%ptr => curr_node_ptr
+
+			line_flags(ext_indx) = curr_node_ptr%flags
+			line_deriv_lev( ext_indx ) = curr_node_ptr%deriv_lev
+
+!no shift
+!			line_flat_indx( ext_indx ) = curr_node_ptr%indx
+
+!w/shift
+! need wlt_type? or can it be just 1, 
+! face type from this node..
+             line_flat_indx( ext_indx ) = curr_node_ptr%indx + shift( curr_node_ptr%ibndr) 
+!
+		 END IF
+
+     !
+	 ! Look for next point
+	 ! On same line..
+	 IF( ASSOCIATED(curr_node_ptr%next(idim)%ptr)) THEN
+	     curr_node_ptr => curr_node_ptr%next(idim)%ptr
+		 
+	 !If no more pts on this line, then call get_1_backend() to try to get a pt on the next line	  
+	 ELSE IF( .NOT. get_1_backend (lines_indx_backend(lines_indx_current), &
+	                idim, j_mx, curr_node_ptr, get_one_start)  ) THEN
+!		 ! Not more points
+         EXIT !exit the do loop
+	 END IF
+
+
+  END DO 
+
+
+
+
+
+
+! sort active arrays for debugging only
+#ifdef SORT_TO_MATCH_WRK
+CALL sort_pick(active_pts, n_active_pts)
+#endif
+
+!PRINT *,'Leaving get_active_line_all_lvl_le_j '
+!PRINT *,'even ', active_pts(1:n_active_pts)
+!PRINT *,'---------------------------'
+!PRINT *,''
+!PRINT *, ''
+  get_active_line_diff_aux = .TRUE.
+  RETURN
+END FUNCTION get_active_line_diff_aux
+
 !
 ! Get the active points on a given line 
 ! with 1D lvl in idim direction <= j
@@ -1402,7 +2169,9 @@ END FUNCTION get_active_line_all_lvl_le_j
 ! j - get pts on line associeted with level "j" and below (1D level)
 ! j_mn -get points associated with level j_mn and above (3D level)
 ! j_lev_out - current max level in solver (j_lev) which is different then the
-!             max level internal to the db. 
+!             max level internal to the db.
+
+!NOTE arg j_mn is not used and can be removed..D.G. 
 FUNCTION get_active_line_flags_deriv_lev( idim, j, j_mn, j_lev_out, max_nxyz_out,    &
       line_flags, line_deriv_lev, line_ptrs, line_coords, &
      active_pts, n_active_pts,get_del , get_ghost) 
@@ -1411,7 +2180,7 @@ FUNCTION get_active_line_flags_deriv_lev( idim, j, j_mn, j_lev_out, max_nxyz_out
   INTEGER , INTENT(IN)   :: idim, j,j_lev_out,j_mn
   INTEGER , INTENT(INOUT):: active_pts(max_nxyz_out+1), n_active_pts
  
-  INTEGER , INTENT(INOUT):: line_flags(0:max_nxyz_out)
+  INTEGER(KIND_INT_FLAGS), INTENT(INOUT):: line_flags(0:max_nxyz_out)
   INTEGER , INTENT(INOUT):: line_deriv_lev(0:max_nxyz_out)
   INTEGER , INTENT(INOUT):: line_coords(0:max_nxyz_out,dim)  ! coordinates of returned points in terms of j_mx
   INTEGER , INTENT(IN)   :: get_ghost    ! GET_GHOST_PTS = 0, NO_GHOST_PTS=1
@@ -1422,13 +2191,21 @@ FUNCTION get_active_line_flags_deriv_lev( idim, j, j_mn, j_lev_out, max_nxyz_out
   LOGICAL :: get_one_start 
 
   TYPE (grid_pt_ptr) , INTENT(INOUT)  :: line_ptrs(0:max_nxyz_out)
-  TYPE (grid_pt_ptr) :: curr_node_ptr  !pointer to current node in db 
+  TYPE (grid_pt) , POINTER :: curr_node_ptr  !pointer to current node in db 
 
   INTEGER :: ix,iy,iz
-  INTEGER :: ixyz_db(1:3), ii, i, lvl
+  INTEGER :: ixyz_db(1:3), ii, lvl
   INTEGER ::  ext_indx! index into this line used external to the db routines
 
 
+!  !PRINT *,'DEBUG get_active_line_flags_deriv_lev() check line_flags(0:max_nxyz_out)'
+!  IF( MAXVAL(ABS(line_flags(0:max_nxyz_out))) /=0 ) THEN
+!     PRINT *,'ERROR MAXVAL(ABS(line_flags(0:max_nxyz_out))) /=0 '
+!	 DO i=0,max_nxyz_out
+!        PRINT *,'i, line_flags(i) ', i, line_flags(i)
+!	 END DO
+!	 STOP
+!  END IF
 
 !Shouldn't need to do this, But we do for now because we pull deleted points
 ! into line arrays for inv transform and these are not cleared in put_active_line()
@@ -1444,7 +2221,6 @@ n_active_pts=0
   !
   ! look at points on level j+get_j_above_loc and below (1D)
   !
-  get_one_start = .TRUE. !reset start to get first point on line
   lines_indx_current = lines_indx_current + 1
   IF( lines_indx_current > numlines_indx_backend ) THEN ! check we have more lines to do
       get_active_line_flags_deriv_leV = .FALSE. ; RETURN
@@ -1452,16 +2228,26 @@ n_active_pts=0
 
 !  PRINT *,'get_active_line_flags_deriv_lev face coord', lines_indx_backend(lines_indx_current)%ptr%face_coord
 !  PRINT *,'j , face lvl ', j , lvl_db(lines_indx_backend(lines_indx_current)%ptr%face_coord)
+  get_one_start = .TRUE. !reset start to get first point on line
+  curr_node_ptr => NULL()
 
-  DO WHILE ( get_1_backend (lines_indx_backend(lines_indx_current), idim, j, curr_node_ptr, get_one_start)  )
-     
-	 ixyz_db = curr_node_ptr%ptr%reg_grid_index ! index relative to j_mx_db
+  ! Get the first point on the line
+  IF( .NOT. get_1_backend (lines_indx_backend(lines_indx_current), idim, j, curr_node_ptr, get_one_start) )THEN
+     !There should always be atleast one point on a line chosen previously by a call to 
+	 ! get_active_line_indx() so this is an error condition
+	 PRINT *,'Error in get_active_line_all_lvl_le_j(), Line is empty...Exiting...'
+	 STOP
+  END IF
+
+!  DO WHILE ( get_1_backend (lines_indx_backend(lines_indx_current), idim, j, curr_node_ptr, get_one_start)  )
+  DO     
+	 ixyz_db = curr_node_ptr%reg_grid_index ! index relative to j_mx_db
 
 
-     lvl = lvl_db(curr_node_ptr%ptr%reg_grid_index(idim)) 
-     IF(  (IBITS(curr_node_ptr%ptr%flags ,ACTIVE,dim+1 ) /= 0  .OR. &
-           (get_del > 0 .AND. BTEST(curr_node_ptr%ptr%flags, DELETE ) ) .OR. &
-		   (get_ghost == GET_GHOST_PTS .AND. BTEST(curr_node_ptr%ptr%flags, GHOST )) )  &
+     lvl = lvl_db(curr_node_ptr%reg_grid_index(idim)) 
+     IF(  (IBITS(curr_node_ptr%flags ,ACTIVE,dim+1 ) /= 0  .OR. &
+           (get_del > 0 .AND. BTEST(curr_node_ptr%flags, DELETE ) ) .OR. &
+		   (get_ghost == GET_GHOST_PTS .AND. BTEST(curr_node_ptr%flags, GHOST )) )  &
 !not used		   .AND. db_find_lvl_3d(db(ixyz_db(1),ixyz_db(2),ixyz_db(3))%reg_grid_index ) > j_mn &
           .AND. lvl <= j ) THEN
 
@@ -1480,9 +2266,9 @@ n_active_pts=0
 
 		!return the active points in the line and include the delete points in pts list
 		! if called for
-        IF( IBITS(curr_node_ptr%ptr%flags ,ACTIVE,dim+1 ) /= 0  .OR. &
-             (get_del == 2 .AND. BTEST(curr_node_ptr%ptr%flags, DELETE ) ) .OR. &
-		   (get_ghost == GET_GHOST_PTS .AND. BTEST(curr_node_ptr%ptr%flags, GHOST )) )THEN
+        IF( IBITS(curr_node_ptr%flags ,ACTIVE,dim+1 ) /= 0  .OR. &
+             (get_del == 2 .AND. BTEST(curr_node_ptr%flags, DELETE ) ) .OR. &
+		   (get_ghost == GET_GHOST_PTS .AND. BTEST(curr_node_ptr%flags, GHOST )) )THEN
 
 			!
 			! add to list of active points being returned
@@ -1495,18 +2281,33 @@ n_active_pts=0
 		! Save pointer to find this point when doing the corresponding 
 		! put_active_line()
 		!
-		line_ptrs(ext_indx)%ptr => curr_node_ptr%ptr
+		line_ptrs(ext_indx)%ptr => curr_node_ptr
 
 		!get values
-		line_flags(ext_indx) = curr_node_ptr%ptr%flags
-		line_deriv_lev( ext_indx ) = curr_node_ptr%ptr%deriv_lev
+		line_flags(ext_indx) = curr_node_ptr%flags
+		line_deriv_lev( ext_indx ) = curr_node_ptr%deriv_lev
 
     END IF
+
+		 ! Look for next point
+	 ! On same line..
+	 IF( ASSOCIATED(curr_node_ptr%next(idim)%ptr)) THEN
+	     curr_node_ptr => curr_node_ptr%next(idim)%ptr
+		 
+	 !If no more pts on this line, then call get_1_backend() to try to get a pt on the next line	  
+	 ELSE IF( .NOT. get_1_backend (lines_indx_backend(lines_indx_current), idim, &
+	                                j, curr_node_ptr, get_one_start)  ) THEN
+!		 ! Not more points
+         EXIT !exit the do loop
+	 END IF
+
  END DO
 
 ! sort active arrays for debugging only
-
+#ifdef SORT_TO_MATCH_WRK
 CALL sort_pick(active_pts, n_active_pts)
+#endif
+
 !PRINT *,'Leaving get_active_line_flags_deriv_lev '
 !PRINT *,'even ', active_pts(1:n_active_pts)
 !PRINT *,'---------------------------'
@@ -1544,13 +2345,13 @@ SUBROUTINE put_active_line( idim, j, j_lev_out, max_nxyz_out,  mn_var,mx_var, &
   INTEGER , INTENT(IN)    :: delete_pts(max_nxyz_out+1), n_delete_pts
   INTEGER , INTENT(IN)    :: delete_flag ! DELETE_FROM_DB, or DELETE_ZERO_ONLY, DELETE_UPDATE (used to undelete points)
   REAL(pr), INTENT(INOUT) :: line_u(mn_var:mx_var,0:max_nxyz_out)
-  INTEGER , INTENT(INOUT) :: line_flags(0:max_nxyz_out)
+  INTEGER(KIND_INT_FLAGS), INTENT(INOUT) :: line_flags(0:max_nxyz_out)
 !  INTEGER , INTENT(IN)    :: line_coords(0:max_nxyz_out,dim)  ! coordinates of returned points in terms of j_mx
   INTEGER , INTENT(IN)    :: do_update_u
-
+  INTEGER                 :: face_coord(1:dim)
   TYPE (grid_pt_ptr) , INTENT(INOUT)  :: line_ptrs(0:max_nxyz_out)
   INTEGER :: ix,iy,iz
-  INTEGER :: ixyz_db(1:3), ii, i, lvl
+  INTEGER :: ixyz_db(1:3), ii,  lvl
   INTEGER ::  dbscale ! scale for indices between db and external index
 
   integer tmp !test
@@ -1620,13 +2421,35 @@ SUBROUTINE put_active_line( idim, j, j_lev_out, max_nxyz_out,  mn_var,mx_var, &
   ! 
   !
   dbscale = (2**(j_mx_db-j_lev_out)) 
+
+  !
+  !find a face coordinate
+  ! This relies on assumption that if there are new_pts or delete_pts then there must be
+  ! some active point on this line..
+  !
+  IF( n_new_pts > 0) THEN
+     IF(n_active_pts_even>0) THEN
+	    face_coord = line_ptrs(active_pts_even(ii) )%ptr%reg_grid_index(:)
+     ELSE IF(n_active_pts_odd>0) THEN
+	    face_coord = line_ptrs(active_pts_odd(ii) )%ptr%reg_grid_index(:)
+     ELSE IF(n_j_above>0) THEN
+	    face_coord = line_ptrs(j_above(ii) )%ptr%reg_grid_index(:)
+     ELSE
+	    PRINT *,'ERROR in put_active_line(), No face coorinate found..Exiting..'
+		STOP
+	 END IF
+  END IF
+
+
+
   !ixyz_db =  line_indx
   DO ii=1,n_new_pts
 
 
      ! index in the direction of idim
      ! new_pts is external (local) indexing so we multiply by dbscale
-	 ixyz_db = lines_indx_backend(lines_indx_current)%ptr%face_coord !lines_indx(ln,:)
+!	 ixyz_db = lines_indx_backend(lines_indx_current)%ptr%face_coord !lines_indx(ln,:)
+     ixyz_db = face_coord
      ixyz_db(idim) = new_pts(ii) * dbscale
 
 
@@ -1635,24 +2458,19 @@ SUBROUTINE put_active_line( idim, j, j_lev_out, max_nxyz_out,  mn_var,mx_var, &
 	 !
 	 !  SUBROUTINE add_node_lines_db_backend (3Dlevel, coord, 
      !  flags, deriv_lev, truncated_deriv_lev, indx)
+	 !
+	 ! Set deriv_lev and indx to -1. In the case of an active point these will get reset
+	 ! before use. In this way ghost points will end up with -1 for these values
 	 CALL add_node_lines_db_backend ( &
 		lvl_db(ixyz_db(1:dim)), &
 		ixyz_db, &
         line_flags(  new_pts(ii) ),  &
-		0, &
-		0, &
-		0)
+		-1, &
+		-1, &
+		-1)
 
 
 
-
-! THIS count is temporary, it is really done in update_grid
-!     IF( .NOT. BTEST(line_flags(ii), GHOST ) ) THEN
-!		db_nwlt = db_nwlt + 1 ! update internal count
-!	 END IF
-
-     ! In real DB version we will have to update links from other faces
-     ! after adding the point on the current line.
 
 
      line_flags( new_pts(ii) ) = 0 !zero out (all false) flags
@@ -1666,38 +2484,10 @@ SUBROUTINE put_active_line( idim, j, j_lev_out, max_nxyz_out,  mn_var,mx_var, &
   ! 
   !
   DO ii=1,n_delete_pts
-
-
-	! index in the direction of idim
-	! delete_pts is external (local) indexing so we multiply by dbscale
-	ixyz_db = lines_indx_backend(lines_indx_current)%ptr%face_coord !lines_indx(ln,:)
-	ixyz_db(idim) = delete_pts(ii) * dbscale
-
-
-		!
-		! Keep track of # boundary pts
-		! Not sure we need to do this here.
-		!
-		!IF( ( delete_pts(ii) == 0 .OR. &
-		!	delete_pts(ii)* dbscale == dbmax(idim) ) .AND. prd(idim) /= 1) THEN 
-		!	db(ixyz_db(1),ixyz_db(2),ixyz_db(3))%flags = &
-		!		IBSET( db(ixyz_db(1),ixyz_db(2),ixyz_db(3))%flags, BND )
-		!	db_n_bnd_total = db_n_bnd_total -1 ! keep track of number of active boundary points
-		!END IF
-
-	 
-	 !IF( delete_flag == DELETE_FROM_DB ) THEN
-
-		!
-		! In rel db (V2) the deletion of points is done in   CALL delete_some_backend( IBSET( 0 , DELETE ) )
-		! called from update_db()
-		!
-
-     !ELSE 
 	 IF( delete_flag == DELETE_UPDATE ) THEN ! update flags
 
-		!db(ixyz_db(1),ixyz_db(2),ixyz_db(3))%flags = line_flags(  delete_pts(ii) )
 		line_ptrs(delete_pts(ii) )%ptr%flags = line_flags(  delete_pts(ii) )
+		line_ptrs(delete_pts(ii) )%ptr%ibndr  = 0 !incase this point comes back as an interior point (ibndr==0)
 	 END IF
 
      !
@@ -1748,22 +2538,22 @@ END SUBROUTINE put_active_line_deriv_lev
 
 
 
-SUBROUTINE db_update_grid(j_out,j_mn, max_nxyz_out)
+SUBROUTINE db_update_grid(j_lev_new,j_out,j_mn, max_nxyz_out)
   USE precision
-  USE share_vars
   IMPLICIT NONE
   INTEGER, INTENT (IN) ::  j_mn
 
-  INTEGER, INTENT (IN) :: j_out
+  INTEGER, INTENT (IN) :: j_out, j_lev_new
   INTEGER, INTENT (IN) :: max_nxyz_out
   INTEGER :: i, ie, ii
   INTEGER :: ixyz_db(3),ixyz_loc(3)
   INTEGER :: idim, j_tmp, db_scale
-  integer:: ix,iy,iz !test
+  !integer:: ix,iy,iz !test
   ! arguments for db routines (have to allocate these....
   INTEGER :: n_active_pts_odd,n_active_pts_even, n_new_pts, n_j_above, n_delete_pts
   INTEGER :: indx_line !index into current line being processed
-  INTEGER :: j_lev_new ! j_lev returned after  deleting nodes..
+  INTEGER :: j_lev_new_chk ! j_lev returned after  deleting nodes..
+  INTEGER (KIND_INT_FLAGS)       :: tmp_j_flag 
 
   !SHOULD BE ON STACK!!!
   INTEGER ,ALLOCATABLE ,DIMENSION(:) :: active_pts_odd
@@ -1773,7 +2563,7 @@ SUBROUTINE db_update_grid(j_out,j_mn, max_nxyz_out)
   INTEGER ,ALLOCATABLE ,DIMENSION(:) :: delete_pts
   REAL(pr),ALLOCATABLE ,DIMENSION(:,:) :: line_u
   INTEGER ,ALLOCATABLE ,DIMENSION(:,:) :: line_coords
-  INTEGER ,ALLOCATABLE ,DIMENSION(:) :: line_flags
+  INTEGER(KIND_INT_FLAGS),ALLOCATABLE ,DIMENSION(:) :: line_flags
   TYPE (grid_pt_ptr) ,ALLOCATABLE  ,DIMENSION(:)  :: line_ptrs
   INTEGER :: odim(1:dim-1) ! the face coordinates of the dimensions other then idim 
 
@@ -1814,7 +2604,7 @@ SUBROUTINE db_update_grid(j_out,j_mn, max_nxyz_out)
             ! points for level j_out (current maximum level)
   idim = 1  ! only look from first dimension here.
   j_tmp = 0  !
-  CALL get_active_lines_indx( idim, j_out) !4/18/05 DG changed from j_out+1 to j_out
+  CALL get_active_lines_indx( idim, j_out ,1 , GET_ALL_DERIV_LEV) !4/18/05 DG changed from j_out+1 to j_out
 
   !DO ln = 1, nlines
 
@@ -1827,7 +2617,7 @@ SUBROUTINE db_update_grid(j_out,j_mn, max_nxyz_out)
 		active_pts_odd, n_active_pts_odd, &
 		active_pts_even, n_active_pts_even,&
 		j_above, n_j_above, delete_pts, n_delete_pts, GET_DEL_INLST ,NO_GET_J_ABOVE ,&
-		LINE_ONE, GET_GHOST_PTS) )
+		LINE_ONE, GET_GHOST_PTS,GET_ALL_PTS, sort_pts=.FALSE.)  )
 
 	!ixyz_db(:)  = lines_indx(ln,:)
 	!ixyz_loc(:) = ixyz_db(:) /db_scale 
@@ -1916,7 +2706,6 @@ SUBROUTINE db_update_grid(j_out,j_mn, max_nxyz_out)
 		active_pts_even, n_active_pts_even, &
 		j_above, n_j_above, new_pts, n_new_pts, delete_pts, n_delete_pts, DELETE_FROM_DB )
 
-	!ln = ln +1 !TEST only
 
   END DO !DO ln = 1,nlines
 
@@ -1935,12 +2724,22 @@ SUBROUTINE db_update_grid(j_out,j_mn, max_nxyz_out)
   !
   ! traverse db and delete all points with delete flag still set.
   !
+  !
+  ! Use tmp variable of type INTEGER(KIND_INT_FLAGS) set with
+  ! proper flags to get correct
+  ! type when passing flag argument to delete_some_backend()
+  ! 
+  tmp_j_flag = IBSET( INT(0,KIND_INT_FLAGS), DELETE )
 !NOTE NEED TO FOLD WHAT IS DONE IN SWEEP ABOVE INTO delete_some_backend() dg
-  CALL delete_some_backend( IBSET( 0 , DELETE ) , j_lev_new)
+  
+  CALL delete_some_backend(  tmp_j_flag , j_lev_new_chk)
 
   !check
-  IF( j_lev_new /= j_out ) THEN
-    Print *,' in db_update_grid, j_lev_new /= j_out , Exiting...'
+  IF( j_lev_new_chk /= j_lev_new ) THEN
+    Print *,' in db_update_grid, j_lev_new_chk /= j_lev_new '
+	    Print *,' in db_update_grid, j_lev_new_chk /= j_lev_new '
+	    Print *,'j_lev_new_chk:',  j_lev_new_chk , ' j_lev_new:',j_lev_new
+	    Print *,'Exiting...'
 	STOP
   END IF
 
@@ -1964,7 +2763,7 @@ END SUBROUTINE db_update_grid
 FUNCTION char_flags(flags)
   IMPLICIT NONE
   CHARACTER :: char_flags(0:MAX_FLAG+1)
-  INTEGER :: flags,i
+  INTEGER (KIND_INT_FLAGS):: flags,i
 
   DO i=0,MAX_FLAG
      IF(BTEST( flags, i ) ) THEN

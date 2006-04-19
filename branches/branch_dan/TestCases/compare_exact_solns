@@ -1,0 +1,36 @@
+#!/bin/csh -f
+#
+# Compare the contents of the exact solutions file safter a run
+# This script is called with four arguments
+# which are the base name for the test runs,
+# ,the filename ending for the two runs to compare
+# and a title for the test.
+# 
+
+set soln1      = $1
+set soln2      = $2
+set test_title = " $3 "
+set tail_lines = $4  # number of lines from end to compare
+
+echo '___________________________________________________________________'
+echo $test_title 
+#
+# Tail solution files to get only part of solutions that should match
+#
+if( $tail_lines == 0 ) then
+  cat ${soln1} >! tmp_1
+  cat ${soln2} >! tmp_2
+else
+  tail -$tail_lines ${soln1} >! tmp_1
+  tail -$tail_lines ${soln2} >! tmp_2
+endif
+
+diff  tmp_1 tmp_2 >! tmp_diff
+
+if(  -s tmp_diff ) then
+   echo 'ERROR, exact solution files do not match\!'
+   echo ' Diff between files follows:'
+   cat tmp_diff
+else
+   echo 'TEST PASSED, exact solution files match..'
+endif

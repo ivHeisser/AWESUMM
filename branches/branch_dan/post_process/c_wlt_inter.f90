@@ -37,49 +37,7 @@ PROGRAM wavelet_interpolation
   REAL(pr)       :: pi2
   REAL(pr)       :: the_tke,the_tdiss
   CHARACTER (LEN=u_variable_name_len) ::  plot_component
- ! INTERFACE
-!     SUBROUTINE c_wlt_trns_wrk (u_out, c, nwlt, j_in, j_out, leps)
-!       USE precision
-!       IMPLICIT NONE
-!       INTEGER, INTENT(IN) :: nwlt, j_in, j_out
-!       REAL (pr), INTENT (IN) :: leps
-!       REAL (pr), DIMENSION (1:nwlt,1), INTENT (IN) :: c
-!       REAL (pr), DIMENSION (0:nxyz(1)+1,0:nxyz(2),0:nxyz(3)), INTENT (INOUT) :: u_out
-!     END SUBROUTINE c_wlt_trns_wrk
-!     FUNCTION wgh (k, i, i_l, i_h, istep, i_prd, nx, x)
-!       USE precision
-!       IMPLICIT NONE
-!       INTEGER, INTENT (IN) :: k, i, i_l, i_h, istep, i_prd, nx
-!       REAL (pr), DIMENSION(0:nx), INTENT (IN) :: x
-!       REAL (pr) :: wgh
-!     END FUNCTION wgh
-!     SUBROUTINE clean_write (n, f, tol)
-!      USE precision
-!       IMPLICIT NONE
-!       INTEGER, INTENT (IN) :: n
-!       REAL (pr), INTENT (IN) :: tol   
-!       REAL (pr), DIMENSION (n), INTENT (INOUT) :: f
-!     END SUBROUTINE clean_write
-!     SUBROUTINE  read_solution(u, scl, filename_base, station_num  , do_restart )
-!       USE PRECISION
-!       USE share_consts
-!       USE pde
-!       USE sizes
-!       IMPLICIT NONE
-!       REAL (pr), DIMENSION (:,:),  POINTER :: u
-!       CHARACTER (LEN=*) , INTENT(IN) ::  filename_base
-!       INTEGER  , INTENT(IN) :: station_num 
-!       REAL (pr) ,  DIMENSION (:), POINTER :: scl
-!       LOGICAL   , INTENT (IN) :: do_restart !true if are called for restart
-!     END SUBROUTINE   read_solution
-!     FUNCTION make_filename(  filename, suffix,  station_num )
-!       IMPLICIT NONE
-!       INTEGER, INTENT (IN) :: station_num
-!       CHARACTER (LEN=64), INTENT (IN) :: filename
-!       CHARACTER (LEN=*) :: suffix
-!       CHARACTER (LEN=64) :: make_filename
-!     END FUNCTION make_filename
-!  END INTERFACE
+  CHARACTER(LEN=FILE_NUM_LEN) :: file_num_str
 
   ! make format for reading u_variable_names_fmt
   WRITE(u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
@@ -105,8 +63,10 @@ PROGRAM wavelet_interpolation
   PRINT *, 'eps',leps 
 
   !
-  !-- First open the first data file and find out if it is 3D or 2D
-  CALL read_solution_dim(  file_gen//' ', begin_station_num)
+  !-- First open the first data file and find out if it is 3D or 2D  
+  WRITE(file_num_str,FILE_NUM_FMT) begin_station_num
+  CALL read_solution_dim(  &
+    'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//'.'//file_num_str//'.res' )
   PRINT *,'after  read_solution_dim , dim = ', dim
 
   !find magnitude of the velocity field
@@ -145,15 +105,15 @@ PRINT *,' u_variable_names ', u_variable_names
      WRITE (name, '(i4.4)') station_num
 
      !--------------------
-     CALL read_solution( scl,  station_num , .FALSE. )
+     WRITE(file_num_str,FILE_NUM_FMT) begin_station_num
+     CALL read_solution( scl, DO_RESTART_FALSE, &
+      'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//'.'//file_num_str//'.res' ,&
+	  DO_READ_ALL_VARS_FALSE )
      ! set j_out (the max level in the inverse transform) to j_lev 
      ! (the max level of the simulation)
      j_out = j_lev! MIN(j_out,j_lev)
-     nxyz_out(1)=mxyz(1)*2**(j_out-1)
-     nxyz_out(2)=mxyz(2)*2**(j_out-1)
-     IF( dim == 3 ) THEN
-        nxyz_out(3)=mxyz(3)*2**(j_out-1)
-     ELSE
+     nxyz_out(1:dim)=mxyz(1:dim)*2**(j_out-1)
+     IF( dim /= 3 ) THEN
         nxyz_out(3) = 0
      END IF
 
@@ -244,8 +204,9 @@ PRINT *,' MIN/MAX VAL u_out : ', &
   CLOSE(1)
 
  
-     DEALLOCATE (u, xx, u_out, xx_out ,lv_intrnl, lv_bnd, indx)
+     DEALLOCATE (u, xx, u_out, xx_out)
      CALL  c_wlt_trns_interp_free() !
+	  PRINT *, 'done'
 
   END DO !loop through stations
 END PROGRAM wavelet_interpolation

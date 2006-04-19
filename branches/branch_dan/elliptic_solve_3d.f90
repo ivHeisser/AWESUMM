@@ -23,6 +23,7 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne, Lulocal, Lulocal_diag)
   USE precision
   USE wlt_vars
   USE elliptic_vars
+  USE util_vars
   USE pde
   IMPLICIT NONE
 
@@ -162,7 +163,13 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne, Lulocal, Lulocal_diag)
 	 PRINT *,'Up V-cycle'
      DO j = jmin+1, jmax
         m  = Nwlt_lev(j,1) ! OLEG: modified to be DB neutral
+
+!PRINT * ,'UPV bfr interp j = ', j
+!PRINT * ,' v(1:10,1:ne,j-1) ', v(1:10,1:ne,j-1)
+
         CALL wlt_interpolate(v(:,1:ne,j-1), ne, 1, ne, j-1, j, nlocal, normal)
+!PRINT * ,'UPV after interp j = ', j
+!PRINT * ,' v(1:10,1:ne,j-1) ', v(1:10,1:ne,j-1)
 
         v(1:m,1:ne,j) = v(1:m,1:ne,j) + w0 * v(1:m,1:ne,j-1)
         IF(clip_j == 1) THEN
@@ -222,7 +229,7 @@ SUBROUTINE BiCGSTAB (jlev, nlocal, ne, len, meth, clip, tol, u, f, Lulocal, Lulo
   !--This is a conjugate gradient type algorithm
   USE precision
   USE elliptic_vars
-  USE pde
+  USE util_vars
   IMPLICIT NONE
   INTEGER, INTENT (IN)        :: jlev, nlocal, ne, len, meth, clip 
   REAL (pr), DIMENSION (nlocal*ne), INTENT (IN) :: f
@@ -230,7 +237,7 @@ SUBROUTINE BiCGSTAB (jlev, nlocal, ne, len, meth, clip, tol, u, f, Lulocal, Lulo
   REAL (pr), INTENT (IN)  :: tol
 
   INTEGER :: i, ie, shift
-  REAL (pr) :: alpha, b1, error, norm, omega1, ro, ro_old
+  REAL (pr) :: alpha, b1, error, norm, omega1, ro, ro_old, error_scale
   REAL (pr), DIMENSION (nlocal*ne) :: diag, p, res, res0, s1, t_local, v
 
 INTEGER itmp !debugging
@@ -359,12 +366,13 @@ b1 = (ro/ro_old) * (alpha/omega1)
      DO ie = 1, ne
         shift = (ie-1) * nlocal
 
-		          !original    error = error + SUM((diag(shift+1:shift+nlocal)*res(shift+1:shift+nlocal))**2*dA)
-        error = error + SUM((diag(shift+1:shift+nlocal)*res(shift+1:shift+nlocal))**2*dA) &
-                             / SUM((diag(shift+1:shift+nlocal)*u(shift+1:shift+nlocal))**2*dA)
-
+		!original    error = error + SUM((diag(shift+1:shift+nlocal)*res(shift+1:shift+nlocal))**2*dA)
+		error_scale = SUM((diag(shift+1:shift+nlocal)*u(shift+1:shift+nlocal))**2*dA)
+		IF( error_scale /= 0.0_pr ) THEN
+           error = error + SUM((diag(shift+1:shift+nlocal)*res(shift+1:shift+nlocal))**2*dA)/ error_scale
+        END IF
      END DO
-     error = SQRT(error) !--Actual l2 error
+     error = SQRT(error/ne) !--Actual average l2 error
 	 PRINT *,'Using Relative Error'
      WRITE (6,'("BICGSTAB iteration ",i3,1x," l2 error = ",es11.4)') i, error
 
@@ -392,6 +400,7 @@ SUBROUTINE gmres (jlev, kry, nlocal, ne, meth, clip, psi, b_loc, Lulocal, Luloca
   REAL (pr) :: beta_loc
   REAL (pr), DIMENSION (kry+(kry+1)*32) :: work
   REAL (pr), DIMENSION (nlocal*ne) :: Lulocal_diag_tmp ! local result of Lulocal_diag
+  REAL (pr), DIMENSION (nlocal*ne) :: Lulocal_tmp ! TESTDG local result of Lulocal_diag
 
   INTERFACE 
      FUNCTION Lulocal (jlev, u, nlocal, ne, meth, clip)
@@ -424,14 +433,19 @@ SUBROUTINE gmres (jlev, kry, nlocal, ne, meth, clip, psi, b_loc, Lulocal, Luloca
   ! Call Lulocal_diag once and store result 
   !
   Lulocal_diag_tmp = Lulocal_diag(jlev, nlocal, ne, meth, clip)
+!  Lulocal_tmp = Lulocal (jlev, psi, nlocal, ne, meth, clip) !TEST
+!PRINT *,'gmres ', MINVAL(Lulocal_diag_tmp), MAXVAL(Lulocal_diag_tmp), SQRT(SUM(Lulocal_diag_tmp*Lulocal_diag_tmp))!TESTDG
+!PRINT *,'gmres ', MINVAL(Lulocal_tmp), MAXVAL(Lulocal_tmp), SQRT(SUM(Lulocal_tmp*Lulocal_tmp))!TESTDG
+!PRINT *,'gmres ', MINVAL(b_loc), MAXVAL(b_loc), SQRT(SUM(b_loc*b_loc))!TESTDG
 
 !PRINT *, 'calling Lulocal_diag() from gmres(), meth = ', meth
 
   res = ( b_loc - Lulocal (jlev, psi, nlocal, ne, meth, clip) ) / Lulocal_diag_tmp
 
 !TESTDG  PRINT *,'TEST L2norm psi(:,ie) (real space, in gmres )1 ' , SUM( psi(:)**2 )
-
+!PRINT *,'gmres ', MINVAL(res), MAXVAL(res), SQRT(SUM(res*res))!TESTDG
   beta_loc = SQRT (DOT_PRODUCT (res, res))
+!WRITE(*,'("beta_loc = ", e21.11 )') beta_loc !TESTDG
 
   hess = 0.0_pr
   w    = 0.0_pr
@@ -462,7 +476,7 @@ SUBROUTINE gmres (jlev, kry, nlocal, ne, meth, clip, psi, b_loc, Lulocal, Luloca
      END IF
      hess_last = hess(j+1,j) ! save last error criterion
 
-	 WRITE (*,'("GMRES it = ",I4 ," Err = ",  es21.11 )') j, hess(j+1,j)
+	 WRITE (*,'(" GMRES it = ",I4 ," Err = ",  es21.11 )') j, hess(j+1,j)
      j = j+1
   END DO
   e1 = 0.0_pr ; e1(1) = beta_loc

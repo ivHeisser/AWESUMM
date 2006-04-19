@@ -5,15 +5,20 @@
 
 # defaults
 FIX_LFCR = NO
-
+COMPLETED = NO
 #
 # First look for setup lines for a specific machine by host name. Then if a specific
 # setup is not found then generic setup's for machines tyoes (OS and HARDWARE) are looked for
 #
 
+######################################################################################
 #
 # Giuliano's dual opteron machine teide
+#
+######################################################################################
+ifeq ($(COMPLETED),NO)
 ifeq (teide.ing.unina2.it,$(HOSTNAME))
+COMPLETED = YES
 COMPILE_MACHINE= teide.ing.unina2.it
 ENDIENNESS = ENDIENNESS_SMALL
 FTAR =  cvzf
@@ -28,10 +33,16 @@ LIBJPEG = /usr/lib64
 SUPPORT_HDF =  YES 
 CLEANFLS =  *.o *.mod *.il  fft/*.o fft/*.mod fft/*.il
 endif
+endif
 
+######################################################################################
 #
 # Lilli  quad  opteron machine at msi
+#
+######################################################################################
+ifeq ($(COMPLETED),NO)
 ifeq (lilli,$(HOSTNAME))
+COMPLETED = YES
 COMPILE_MACHINE= lilli.msi.umn.edu
 ENDIENNESS = ENDIENNESS_SMALL
 FTAR =  cvzf
@@ -61,19 +72,148 @@ LIBJPEG = /usr/lib64
 SUPPORT_HDF =  NO 
 CLEANFLS =  *.o *.mod *.il  *.ipo fft/*.o fft/*.mod fft/*.il fft/*.ipo
 endif
+endif
 
+######################################################################################
+#
+# WEBIS opteron at MSI
+#
+######################################################################################
+
+ifeq ($(COMPLETED),NO)
+ifeq (webis,$(HOSTNAME))
+COMPLETED = YES
+COMPILE_MACHINE= $(HOSTNAME)
+ENDIENNESS = ENDIENNESS_SMALL
+FTAR =  cvzf
+FC      =   pgf90
+FC77    =   pgf77
+# NOTE f77  fftpacktvms.f will give error if bounds checking is used...
+
+#unoptimized
+#FFLAGS  =   -g -O0 -Mbounds -Mpreprocess -tp k8-64
+#F77FLAGS  =   -g -O0  -Mpreprocess -tp k8-64
+
+## Profile (hardware counters: -Mprof=hwcts )
+##FFLAGS  =   -Mprof=lines -g -O0 -Mbounds -Mpreprocess -tp k8-64
+##F77FLAGS  =   -Mprof=lines -g -O0  -Mpreprocess -tp k8-64
+
+# Optimized
+FFLAGS  =   -fast  -Mpreprocess -tp k8-64 -mcmodel=medium  -Mlarge_arrays 
+F77FLAGS = ${FFLAGS} 
+
+# Othe possible flags
+#no   FFLAGS  =   -fastsse -Mipa=fast,inline  -Mpreprocess -tp k8-64
+#If using more then 2Gb of memory:
+#-mcmodel=medium
+#To have arrays larger then 2Gb (only when compiling 64bit):
+#-Mlarge_arrays
+#Allow files bigger then 2Gb:
+#-Mlfs
+#FFLAGS  =   -fastsse -O3 -Mipa=fast -Mpreprocess -tp k8-64 -mcmodel=medium  -Mlarge_arrays 
+ 
+#possible flags -fast -r8 -O3 -tp k8-64 -Munroll -Mvect=sse -Mvect=assoc,cachesize:1048576 -Mcache_align -Kieee -Mvect=prefetch
+# We typically recommend using "-fastsse -Mipa=fast,inline". For most programs this flag set gives the best performance. You can also try "-fast", "-fastsse", "-fast -Mipa=fast", "-fastsse -O3 -Mipa=fast", etc. 
+
+
+
+RSIZE8 =  -r8
+HDFLIBDIR = 
+HDFINC = 
+LIBJPEG = /usr/lib64
+SUPPORT_HDF =  NO 
+CLEANFLS =  *.o *.mod *.il  *.ipo fft/*.o fft/*.mod fft/*.il fft/*.ipo
+endif
+endif
+
+######################################################################################
+#
+# Coop00 opteron at cora
+#
+######################################################################################
+
+ifeq ($(COMPLETED),NO)
+ifeq (coop00,$(HOSTNAME))
+COMPLETED = YES
+COMPILE_MACHINE= $(HOSTNAME)
+ENDIENNESS = ENDIENNESS_SMALL
+FTAR =  cvzf
+FC      =   pgf90
+FC77    =   pgf77
+# NOTE f77  fftpacktvms.f will give error if bounds checking is used...
+
+#unoptimized
+ifeq ($(DEBUG),YES)
+  FFLAGS  =   -C -g -O0 -Mbounds -Mpreprocess -tp k8-64
+  F77FLAGS  =   -g -O0  -Mpreprocess -tp k8-64
+
+# optimized with debugging
+#FFLAGS  =   -g -fast  -Mpreprocess -tp k8-64 -mcmodel=medium  -Mlarge_arrays
+#F77FLAGS = ${FFLAGS}
+
+## Profile (hardware counters: -Mprof=hwcts )
+##FFLAGS  =   -Mprof=lines -g -O0 -Mbounds -Mpreprocess -tp k8-64
+##F77FLAGS  =   -Mprof=lines -g -O0  -Mpreprocess -tp k8-64
+else
+
+# Optimized
+  FFLAGS  =   -fast  -Mpreprocess -tp k8-64 -mcmodel=medium  -Mlarge_arrays 
+  F77FLAGS = ${FFLAGS} 
+endif 
+# Othe possible flags
+#no   FFLAGS  =   -fastsse -Mipa=fast,inline  -Mpreprocess -tp k8-64
+#If using more then 2Gb of memory:
+#-mcmodel=medium
+#To have arrays larger then 2Gb (only when compiling 64bit):
+#-Mlarge_arrays
+#Allow files bigger then 2Gb:
+#-Mlfs
+#FFLAGS  =   -fastsse -O3 -Mipa=fast -Mpreprocess -tp k8-64 -mcmodel=medium  -Mlarge_arrays 
+ 
+#possible flags -fast -r8 -O3 -tp k8-64 -Munroll -Mvect=sse -Mvect=assoc,cachesize:1048576 -Mcache_align -Kieee -Mvect=prefetch
+# We typically recommend using "-fastsse -Mipa=fast,inline". For most programs this flag set gives the best performance. You can also try "-fast", "-fastsse", "-fast -Mipa=fast", "-fastsse -O3 -Mipa=fast", etc. 
+
+
+
+RSIZE8 =  -r8
+#HDFLIBDIR = /export/local/netcdf-pgf64/lib
+#HDFINC = /export/local/hdf4.2r0-pgf64/include
+HDFLIBDIR = /usr/lib64/netcdf-3
+HDFINC = /home/dan/tmplibs
+LIBJPEG = .
+SUPPORT_HDF =  YES
+CLEANFLS =  *.o *.mod *.il  *.ipo fft/*.o fft/*.mod fft/*.il fft/*.ipo
+endif
+endif
+
+######################################################################################
+#
 ### windows i386 (under cygwin )
+#   Only used on windows to be able to do tar of distribution
+#
+######################################################################################
+
+ifeq ($(COMPLETED),NO)
 ifneq (,$(findstring Windows_NT,$(OS)))
+COMPLETED = YES
 #tar flags
 FTAR = -cvzf 
 TAR_MACHINE_SPECIFIC = ./wlt_3d.dsw ./wlt_3d.dsp ./wlt_3d.dep ./post_process/post_processing.dsp \
                        ./wlt_3d_dblines/wlt_3d_dblines.dsp ./post_process/view_spectra/stats_isoturb.dsp \
 			     ./netcdf.inc ./netcdf.lib  ./netcdf.dll 
 endif
+endif
 ### END windows i386 (under cygwin )
 
-### LINUX on i386 
+######################################################################################
+#
+### LINUX on i386
+#
+######################################################################################
+ 
+ifeq ($(COMPLETED),NO)
 ifneq (,$(findstring linux,$(HOSTTYPE)))
+COMPLETED = YES
 
 ENDIENNESS = ENDIENNESS_SMALL
 
@@ -170,13 +310,19 @@ LIB_LAPACK =
 # temporary compiler files that need to be cleaned
 CLEANFLS =  *.o *.mod *.il  fft/*.o fft/*.mod fft/*.il
 endif 
+endif 
 endif
 
+
+######################################################################################
+#
 ### AIX on IBM Power 3/4
-
-
+#
+######################################################################################
 #Add a few flags specific to the power 4 (regatta machine at MSI)
+ifeq ($(COMPLETED),NO)
 ifneq (,$(findstring regatta,$(CPU)))
+COMPLETED = YES
 FFLAGSP4 =  -qtune=pwr4 -qarch=pwr4
 
 F77FLAGSP4 =  -qtune=pwr4 -qarch=pwr4
@@ -186,7 +332,7 @@ ifneq (,$(findstring rs6000,$(HOSTTYPE)))
 # Set compiler flags FFLAGS
 # IBM sp 
 ENDIENNESS = ENDIENNESS_BIG
-FIX_LFCR = YES
+##FIX_LFCR = YES
 #set the compiler name
 ##FC	=	xlf95
 ##FC77     =       f77
@@ -230,7 +376,7 @@ FFLAGS = $(DEBUG_FLAGS)    \
 	  -qsource  \
 	  -qhalt=w  \
 	  -q64   \
-	   -O3  \
+#	   -O3  \
 	  -qstrict   \
 	  -qalias=intptr \
 	  -qalias=nostd  \
@@ -242,8 +388,8 @@ F77FLAGS =  $(DEBUG_FLAGS_F77)     \
 	  $(F77FLAGSP4) \
 	   -qsource   \
 	  -qhalt=w      \
-	  -q64 \ 
-	   -O3   \
+	  -q64 \
+#	   -O3   \
 	  -qstrict \
 	  -qmaxmem=-1   \
 	  -bmaxstack:2000000000 
@@ -300,10 +446,17 @@ HDFINC    = /usr/local/hdf-4.1.2/include
 CLEANFLS =  *.o *.mod  *.lst fft/*.o fft/*.mod fft/*.lst 
 
 endif
+endif
 
+######################################################################################
+#
+### typhon Dec alpha
+# 
+######################################################################################
 
-### typhon Dec alpha 
+ifeq ($(COMPLETED),NO)
 ifneq (,$(findstring alpha,$(HOSTTYPE)))
+COMPLETED = YES
 # Set compiler flags FFLAGS
 # 
 ENDIENNESS = ENDIENNESS_SMALL 
@@ -341,4 +494,5 @@ HDFINC    =
 # temporary compiler files that need to be cleaned
 CLEANFLS =  *.o *.mod  fft/*.o fft/*.mod 
 
+endif
 endif

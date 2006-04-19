@@ -23,8 +23,6 @@ PROGRAM wavelet_interpolation
   REAL (pr), DIMENSION (:,:), ALLOCATABLE, SAVE ::  xx_out
   INTEGER :: ix,jx,ix_l,ix_h,ixp,ixpm,ix_even,ix_odd,iz
   INTEGER :: iy,jy,iy_l,iy_h,iyp,iypm,iy_even,iy_odd
-!  CHARACTER (LEN=64) :: file_gen, file_cwlt
-  CHARACTER (LEN=4)    :: name
   CHARACTER (LEN=10)    :: epsname  
   CHARACTER (LEN=256)  :: outputfile
   INTEGER   :: idim!, dim
@@ -39,16 +37,25 @@ PROGRAM wavelet_interpolation
   REAL(pr)       :: pi2
   REAL(pr)       :: the_tke,the_tdiss
   REAL(pr)       :: viscosity
+  CHARACTER(LEN=FILE_NUM_LEN) :: file_num_str
 
 
 
 
-  ! READ ARGUMENTS
+  ! READ ARGUMENTS from stdin
   !----------- inputs
-  OPEN(1,FILE='inp.dat',STATUS='OLD')
-  READ (1,'(A64)')    file_gen
-  READ (1,*)   begin_station_num, end_station_num, eps_post, eps_sim, viscosity
-  CLOSE(1)
+  PRINT *,'Base input file name:'
+  READ (*,'(A64)')    file_gen
+  PRINT *,'begin_station_num:'
+  READ (*,*)   begin_station_num
+  PRINT *,'end_station_num:'
+  READ (*,*)   end_station_num
+  PRINT *,'eps_post:'
+  READ (*,*)   eps_post
+  PRINT *,'eps_sim:'
+  READ (*,*)   eps_sim
+  PRINT *,'viscosity'
+  READ (*,*)   viscosity
 
   PRINT *, 'file_gen: ',file_gen
   PRINT *, 'eps_sim',eps_sim 
@@ -56,8 +63,12 @@ PROGRAM wavelet_interpolation
 
   !
   !-- First open the first data file and find out if it is 3D or 2D
-  CALL read_solution_dim(  file_gen//' ', begin_station_num)
-PRINT *,'after  read_solution_dim , dim = ', dim
+  PRINT *,'FILE_NUM_FMT',FILE_NUM_FMT
+  PRINT *,'file_num_str',file_num_str,':::'
+  WRITE(file_num_str,FILE_NUM_FMT) begin_station_num  
+  CALL read_solution_dim(  &
+    'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//'.'//file_num_str//'.res' )
+  PRINT *,'after  read_solution_dim , dim = ', dim
   !
   ! -- setup u_variable_names array to tell read_solution which variables to read
   !
@@ -77,9 +88,12 @@ PRINT *,'after  read_solution_dim , dim = ', dim
   !
   DO station_num = begin_station_num, end_station_num
      PRINT *, 'Process station_num ',station_num
-     WRITE (name, '(i4.4)') station_num
     !--------------------
-     CALL read_solution( scl,  station_num , .FALSE. )
+
+	 WRITE(file_num_str,FILE_NUM_FMT) station_num 	  
+     CALL read_solution( scl, .FALSE., &
+	   'results/c'//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//'.'//file_num_str//'.res',&
+	  DO_READ_ALL_VARS_FALSE ) )
      ! set j_out (the max level in the inverse transform) to j_lev 
      ! (the max level of the simulation)
      j_out = j_lev! MIN(j_out,j_lev)
@@ -159,22 +173,22 @@ PRINT *,' MAXVAL(ABS(u_out(:,:,:,3))) = ', MAXVAL(ABS(u_out(:,:,:,3)))
      ! this filter eps_post is added to the file name.
      !
      IF( eps_post == 0.0 ) THEN
-        outputfile = 'results/'//TRIM(file_gen)
+        outputfile = 'results/'//TRIM(file_gen)//'.'
      ELSE
         WRITE (epsname, '(f10.6)') eps_post
         ! WRITE leaves initial blanks if the non-decimal part is not big
         !enough. So we first use INDEX to find where the real number begins
         llc = INDEX(epsname,' ',BACK=.TRUE.)+1; 
-        outputfile = 'results/'//TRIM(file_gen)//'filt.eps'//epsname(llc:LEN(epsname))//'_st'
+        outputfile = 'results/'//TRIM(file_gen)//'filt.eps'//epsname(llc:LEN(epsname))//'_st.'
      END IF
 
      ! print spectra and dissipation into a file
      CALL print_spectra2(u_out(:,:,:,1),u_out(:,:,:,2),u_out(:,:,:,3), &
-          outputfile(1:INDEX(outputfile,' ')-1)//name//'.spectra' ,&
+          TRIM(outputfile)//file_num_str//'.spectra' ,&
           nxyz(1),nxyz(2),nxyz(3),the_tke,the_tdiss)
 
      !write log file
-     OPEN(1,FILE=outputfile(1:INDEX(outputfile,' ')-1)//'.post.turbstats',&
+     OPEN(1,FILE=outputfile(1:INDEX(outputfile,' ')-1)//'post.turbstats',&
           STATUS='UNKNOWN',POSITION='APPEND')
      WRITE(1,'("% time tke total_diss u_scaled_eps v_scaled_eps w_scaled_eps")')
      WRITE(1,'( 6(E12.5,1X) )') t, the_tke, the_tdiss ,scl(1)*eps_post,scl(2)*eps_post,scl(3)*eps_post
@@ -191,8 +205,8 @@ PRINT *,' MAXVAL(ABS(u_out(:,:,:,3))) = ', MAXVAL(ABS(u_out(:,:,:,3)))
      CALL trb_stats( nxyz(1),nxyz(2),nxyz(3),&
           u_out(:,:,:,1),u_out(:,:,:,2),u_out(:,:,:,3), t, viscosity, &
           scl, eps_post, eps_sim,nwlt, &
-          outputfile(1:INDEX(outputfile,' ')-1)//'.turbstats', .TRUE.)
-     DEALLOCATE (u, xx, u_out, xx_out ,lv_intrnl, lv_bnd, indx)
+          outputfile(1:INDEX(outputfile,' ')-1)//'turbstats', .TRUE.)
+     DEALLOCATE (u, xx, u_out, xx_out)
      CALL  c_wlt_trns_interp_free() !
 
   END DO !loop through stations

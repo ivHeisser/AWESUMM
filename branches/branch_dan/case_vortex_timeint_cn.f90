@@ -3,6 +3,7 @@ MODULE user_case
 
   USE wlt_trns_mod
   USE wlt_trns_util_mod
+  USE wlt_vars
 
   !
   ! case specific variables
@@ -984,7 +985,7 @@ END SUBROUTINE user_init_sgs_model
 ! Accesses u from field module, 
 !          j_lev from wlt_vars module,
 !
-SUBROUTINE  user_sgs_force (u, nlocal)
+SUBROUTINE  user_sgs_force (u_loc, nlocal)
   USE precision
   USE pde
   USE vector_util_mod
@@ -993,7 +994,7 @@ SUBROUTINE  user_sgs_force (u, nlocal)
   IMPLICIT NONE
 
   INTEGER,                         INTENT (IN) :: nlocal
-  REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u
+  REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_loc
 
 END SUBROUTINE  user_sgs_force
 

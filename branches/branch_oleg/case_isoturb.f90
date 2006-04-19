@@ -463,7 +463,7 @@ END SUBROUTINE user_read_input_geometry
 ! arg 
 ! flag  - 0 calledwhile adapting to IC, 1 - called in main time integration loop
 !
-SUBROUTINE user_additional_vars( flag )
+SUBROUTINE user_additional_vars( t_local, flag )
   USE PRECISION
   USE share_consts
   USE pde
@@ -473,6 +473,7 @@ SUBROUTINE user_additional_vars( flag )
   USE wlt_trns_mod
   USE vector_util_mod
   IMPLICIT NONE
+  REAL (pr), INTENT (IN) ::  t_local
   INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
 
 
@@ -486,7 +487,7 @@ SUBROUTINE user_additional_vars( flag )
 
      CALL c_wlt_trns (  &
 		  u(:,n_var_vorticity:n_var_vorticity+3-MOD(dim,3)-1), n_var, &
-		  n_var_vorticity,n_var_vorticity+3-MOD(dim,3)-1 , 1)
+		  n_var_vorticity,n_var_vorticity+3-MOD(dim,3)-1 , HIGH_ORDER, WLT_TRNS_FWD)
   END IF
 
 END SUBROUTINE user_additional_vars

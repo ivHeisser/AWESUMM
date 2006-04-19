@@ -14,9 +14,9 @@ MODULE tree_structure
   INTEGER, DIMENSION(:), ALLOCATABLE :: i_l, i_h, i_p
   INTEGER, DIMENSION(:), ALLOCATABLE, PUBLIC :: ivec
   INTEGER, DIMENSION(:,:), ALLOCATABLE :: wlt_type_DB
-  INTEGER, ALLOCATABLE, SAVE :: lh_diff(:,:,:,:,:,:), lh_wlt(:,:,:,:,:,:)
-  REAL (pr), DIMENSION (:,:), ALLOCATABLE, SAVE :: xx_DB, h_DB
-  REAL(pr), ALLOCATABLE, SAVE :: wgh_DB(:,:,:,:,:), wgh_df_DB(:,:,:,:,:,:)
+  INTEGER, ALLOCATABLE :: lh_diff(:,:,:,:,:,:), lh_wlt(:,:,:,:,:,:)
+  REAL (pr), DIMENSION (:,:), ALLOCATABLE :: xx_DB, h_DB
+  REAL(pr), ALLOCATABLE :: wgh_DB(:,:,:,:,:), wgh_df_DB(:,:,:,:,:,:)
   
   INTEGER, DIMENSION(0:14) :: idp
   INTEGER, PARAMETER, PUBLIC ::   pos_sig  = 0,  & !   /* 0 0001 */

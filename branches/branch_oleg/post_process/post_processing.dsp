@@ -68,7 +68,7 @@ LINK32=link.exe
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE F90 /check:bounds /compile_only /debug:full /include:"Debug/" /nologo /traceback /warn:argument_checking /warn:nofileopt
-# ADD F90 /check:bounds /compile_only /debug:partial /fpp /include:"Debug/" /nologo /optimize:0 /traceback /warn:argument_checking /warn:nofileopt
+# ADD F90 /check:bounds /compile_only /debug:full /fpp /include:"Debug/" /nologo /traceback /warn:argument_checking /warn:nofileopt
 # ADD BASE CPP /nologo /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /GZ /c
 # ADD CPP /nologo /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /GZ /c
 # ADD BASE RSC /l 0x409 /d "_DEBUG"
@@ -92,6 +92,14 @@ LINK32=link.exe
 # PROP Default_Filter "cpp;c;cxx;rc;def;r;odl;idl;hpj;bat;f90;for;f;fpp"
 # Begin Source File
 
+SOURCE=..\additional_nodes.f90
+NODEP_F90_ADDIT=\
+	".\Debug\precision.mod"\
+	".\Debug\wlt_vars.mod"\
+	
+# End Source File
+# Begin Source File
+
 SOURCE=.\c_wlt_inter.f90
 NODEP_F90_C_WLT=\
 	".\Debug\field.mod"\
@@ -99,9 +107,15 @@ NODEP_F90_C_WLT=\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\share_consts.mod"\
-	".\Debug\share_vars.mod"\
 	".\Debug\sizes.mod"\
 	".\Debug\wlt_trns_mod.mod"\
+	
+# End Source File
+# Begin Source File
+
+SOURCE=..\elliptic_solve_3d_vars.f90
+NODEP_F90_ELLIP=\
+	".\Debug\precision.mod"\
 	
 # End Source File
 # Begin Source File
@@ -118,19 +132,31 @@ NODEP_F90_INPUT=\
 # Begin Source File
 
 SOURCE=..\io_3d.f90
-DEP_F90_IO_3D=\
+NODEP_F90_IO_3D=\
+	".\Debug\additional_nodes.mod"\
+	".\Debug\elliptic_vars.mod"\
 	".\Debug\endianness_mod.mod"\
 	".\Debug\field.mod"\
 	".\Debug\input_file_reader.mod"\
+	".\Debug\io_3D_vars.mod"\
+	".\Debug\misc_vars.mod"\
 	".\Debug\pde.mod"\
+	".\Debug\penalization.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\share_consts.mod"\
 	".\Debug\share_kry.mod"\
-	".\Debug\share_vars.mod"\
 	".\Debug\sizes.mod"\
 	".\Debug\user_case.mod"\
+	".\Debug\wavelet_filters_vars.mod"\
 	".\Debug\wlt_trns_mod.mod"\
+	".\Debug\wlt_trns_util_mod.mod"\
+	".\Debug\wlt_trns_vars.mod"\
+	".\Debug\wlt_vars.mod"\
 	
+# End Source File
+# Begin Source File
+
+SOURCE=..\io_3d_vars.f90
 # End Source File
 # Begin Source File
 
@@ -138,27 +164,54 @@ SOURCE=..\shared_modules.f90
 # End Source File
 # Begin Source File
 
-SOURCE=.\user_case_subs.f90
+SOURCE=.\user_case_stubs.f90
 # End Source File
 # Begin Source File
 
 SOURCE=..\wavelet_3d.f90
 NODEP_F90_WAVEL=\
 	".\Debug\precision.mod"\
-	".\Debug\share_vars.mod"\
+	".\Debug\sizes.mod"\
+	".\Debug\wlt_trns_vars.mod"\
+	".\Debug\wlt_vars.mod"\
+	
+# End Source File
+# Begin Source File
+
+SOURCE=..\wavelet_3d_vars.f90
+NODEP_F90_WAVELE=\
+	".\Debug\precision.mod"\
 	
 # End Source File
 # Begin Source File
 
 SOURCE=..\wavelet_3d_wrk.f90
-NODEP_F90_WAVELE=\
+NODEP_F90_WAVELET=\
+	".\Debug\additional_nodes.mod"\
 	".\Debug\field.mod"\
+	".\Debug\io_3D_vars.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\share_consts.mod"\
-	".\Debug\share_vars.mod"\
 	".\Debug\sizes.mod"\
+	".\Debug\util_vars.mod"\
 	".\Debug\wlt_trns_util_mod.mod"\
+	".\Debug\wlt_trns_vars.mod"\
+	".\Debug\wlt_vars.mod"\
+	
+# End Source File
+# Begin Source File
+
+SOURCE=..\wavelet_3d_wrk_vars.f90
+NODEP_F90_WAVELET_=\
+	".\Debug\wlt_vars.mod"\
+	
+# End Source File
+# Begin Source File
+
+SOURCE=..\wavelet_filters_vars.f90
+NODEP_F90_WAVELET_F=\
+	".\Debug\precision.mod"\
 	
 # End Source File
 # End Group

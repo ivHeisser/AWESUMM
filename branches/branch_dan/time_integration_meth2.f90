@@ -33,8 +33,6 @@ SUBROUTINE time_adv_meth2(u,nwlt,it_local,cfl,t_local)
   IF (it_local==1) u(1:nwlt,n_var_time_levels+1) = 1.0_pr
   !--Initialize velocity fluctuations to zero if obstacle
   IF( it_local==1 .AND.  imask_obstacle ) u(1:nwlt,1:n_var_time_levels) = 0.0_pr
-  !IF (it_local==1 .AND. ifn==10 .AND. .NOT. ICrestart) u(1:nwlt,1:n_var_time_levels) = 0.0_pr
-  !IF (it_local==1 .AND. ifn==20 .AND. .NOT. ICrestart) u(1:nwlt,1:n_var_time_levels) = 0.0_pr
 
   !************* Advance in time ******************  
   !IF (it_local>1.OR. ICrestart) CALL set_dt_meth2 (u(:,n0:n0+dim-1), nwlt, cfl)!changed to not depend on restart. DG 100303

@@ -65,10 +65,7 @@ it when the db changes. We then use the zero bit flage to minimize zero multipli
 	- grab pressure by n_var_pressure global and save as pressure
 	- pass u all the way down so all additonal variables are available to user_rhs
 
--- We really need to have link lists of points by deriv_lev (from each fact node.)
-   They can be rebuilt as part of update_db proceedures.
-    Then diff_aux routines can retrieve points by deriv level!
-	(Then I beleive that in diff_aux for deriv_lev we only need points on that level (maybe one below?)
+
 
  -- db_nwlt should be only private to db_lines, remove all references in wavelet_3d_lines.f90
 
@@ -159,6 +156,57 @@ _???
 -- Need to make more general restart to allow restart from a file that contains
 different variables
 
+
+-- Deriv weights set relative to j_lev in indices_db but leftright bounds set once
+   in accel_indices_db(). the weights should be set relative to j_mx in 
+accel_indices_db() also. 
+
+-- do away with duh tmp arrays in diff_aux routines.
+   need shift for bnd points that is uniqe to bnd face, and level (j_in).
+   options:
+   1) change BND bit to BND short(byte) int that is 0-not bnd or >0 face,
+      then Db has info the calculate line_flat_indx() with appropriate shift based on j_in and face.
+	  can do flat_line_indx = db_flat_line_indx_val + BND_int*shift(j_in,BND_int)
+	  then shift(1:j_mx,1:2**dim)
+
+
+-- make node contigues memory. Implement as IfDef for now.
+   as part of this move any routines that do direct ptr access to node to db_fronend
+
+-- make face a 2d array of type (not pointer to type!)
+   do away with array # of element per j (we can find end of line by null next ptr)
+   make array of ptrs by lev just a 1:j_mx array, It is allocated 1:j_mx anyway (CANT do this?)
+      I do not know how to do a type with a variable lenght array in it?
+
+
+
+-- need to zero ghost points in c_diff_fast sweep not a seperate sweep!!
+   STILL NEED TO GET THIS WORKING...
+
+
+-- parallel openMP
+   take lines for Nproc interleaved across domain to 
+   load balance points!! 
+   asign line to procs in circular order
+   1234123412341234
+
+
+-- in c_wlt_trns_aux make active lines relative to j for each call (like in diff_aux_ )
+
+-- do not calculate ghost points for the initial adaptation to a adapted grid.
+   (this will save time for large cases)
+
+-- everywhere flags are used they need to be declared INTEGER (KIND_INT_FLAGS)::
+
+-- MAKE dt read from restart not used. USE dt from the input file!!!
+
+-- Add time, and station # to header in spectra file for post processing... 
+
+-- If default real == 8 is set for all files the restart file changes
+  and is thus unreadable from real==4 code. This should be changed to
+  explicitly make everything real4 so this won't happen(if possible in 
+f90..)
+ 
 Questions:
 
 DONE:@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
@@ -246,3 +294,31 @@ based on the logical mask.
 
 
  -- Put sgs_models.f90 into case_..f90 DONE
+
+ -- We really need to have link lists of points by deriv_lev (from each fact node.)
+   They can be rebuilt as part of update_db proceedures.
+    Then diff_aux routines can retrieve points by deriv level!
+	(Then I beleive that in diff_aux for deriv_lev we only need points on that level (maybe one below?)
+	NO Still need points on lev j and below...
+
+-- In diff_aux_D1andD2_db() and variants we need to pull only the points from db that we need. Now we pull all points on a line and then sort them in deriv routine.
+This should be done at a lower level since the information needed deriv_lev and if it is a ghost pt is available in the db! (SPEED UP!!!)
+    NO see above..
+
+	-- avoid empty calls to diff_aux routines
+   This happens when a line has points on level <= j_in but has no points with j_in == line_deriv_lev(indx_line)	   
+ DONE, added line_flags. 1:jlev bits ae whether or not a line has 
+    pts with j_deriv==j(bit pos)
+
+-- fix ERROR in diff_aux_diag... Marked.. DONE
+
+-- -- check is level and truncated_deriv_level are used in node type!!!
+    NO they were not! commented them out..DG
+
+-- add deleted pts list to get/put routines so line_u does not need to be zeroed each time!!
+   Done
+
+--new get_active_liens_diff_aux
+   make lines relative to j_in
+   use indx_DB shift to put right in du, d2u
+   Done

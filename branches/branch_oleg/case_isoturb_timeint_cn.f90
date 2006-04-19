@@ -215,7 +215,7 @@ CONTAINS
   ! xO
   ! y0
   !--******************************** 
-  SUBROUTINE user_BC (Lu, u, nlocal, ne_local, jlev, meth)
+  SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth)
     !--Defines boundary condition type
     USE precision
     USE share_consts
@@ -234,17 +234,16 @@ CONTAINS
   !
 
 
-  END SUBROUTINE user_BC
+  END SUBROUTINE user_algebraic_BC
 
-  SUBROUTINE user_BC_diag (Lu, u, nlocal, ne_local, jlev, meth)
+  SUBROUTINE user_algebraic_BC_diag (Lu_diag, nlocal, ne_local, jlev, meth)
     !--Defines boundary condition type
     USE precision
     USE share_consts
     USE pde
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
-    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu
-    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u
+    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu_diag
 
     INTEGER :: ie, ii, shift
     REAL (pr), DIMENSION (nlocal,ne_local) :: du, d2u
@@ -253,17 +252,17 @@ CONTAINS
   ! There are periodic BC conditions
   !
 
-  END SUBROUTINE user_BC_diag
+  END SUBROUTINE user_algebraic_BC_diag
 
 
 
-  SUBROUTINE user_rhs_BC (rhs, ne_local, nlocal)
+  SUBROUTINE user_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
     !--Sets rhs for boundary conditions
     USE precision
     USE share_consts
     USE pde
     IMPLICIT NONE
-    INTEGER , INTENT (IN) :: ne_local, nlocal
+    INTEGER , INTENT (IN) :: ne_local, nlocal, jlev
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: rhs
 
     INTEGER :: ie, ii, shift
@@ -271,33 +270,26 @@ CONTAINS
   ! There are periodic BC conditions
   !
 
-  END SUBROUTINE user_rhs_BC
+  END SUBROUTINE user_algebraic_BC_rhs
 
 
 
-  FUNCTION Laplace (jlev, u, nlocal, ne_local, meth, clip)
+  FUNCTION Laplace (jlev, u, nlocal, ne_local, meth)
     USE precision
     USE sizes
     USE pde
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth, clip
+    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
     REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace
 
-    INTEGER :: i, iclip, ii, ie, shift, meth1, meth2, idim
+    INTEGER :: i, ii, ie, shift, meth1, meth2, idim
     REAL (pr), DIMENSION (ne_local ,nlocal,dim) :: du
     REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: d2u
     REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: du_dummy ! passed when only calculating 1st derivative.
 
     meth1 = meth + 2
     meth2 = meth + 4
-    IF (SUM(nbnd) == 0) THEN
-       iclip = 1
-    ELSE 
-!!$ iclip = (mxyz(1)-1+prd(1))*(mxyz(2)/2-1+prd(2)) + mxyz(1)/2+prd(1)
-       iclip = lv_intrnl(jlev) + 1 + mxyz(2)/2
-    END IF
-
 
     !
     ! Find 1st deriviative of u. 
@@ -369,31 +361,22 @@ CONTAINS
              END IF
           END DO
        END IF
-       !-- Clipping one point
-       IF (clip == 1) Laplace(shift+iclip)= u(iclip)
     END DO
   END FUNCTION Laplace
 
-  FUNCTION Laplace_diag (jlev,  nlocal, ne_local, meth, clip)
+  FUNCTION Laplace_diag (jlev,  nlocal, ne_local, meth)
     USE precision
     USE sizes
     USE pde
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth, clip
+    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
     REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace_diag
 
-    INTEGER :: i, iclip, ii, ie, shift, meth1, meth2
+    INTEGER :: i, ii, ie, shift, meth1, meth2
     REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
 
     meth1 = meth + 2
     meth2 = meth + 4
-
-    IF (SUM(nbnd) == 0) THEN
-       iclip = 1
-    ELSE 
-!!$ iclip = (mxyz(1)-1+prd(1))*(mxyz(2)/2-1+prd(2)) + mxyz(1)/2 +prd(1)
-       iclip = lv_intrnl(jlev) + 1 + mxyz(2)/2
-    END IF
 
 !PRINT *,'IN Laplace_diag, ne_local = ', ne_local
 
@@ -429,8 +412,6 @@ CONTAINS
              END IF
           END DO
        END IF
-       !-- Clipping one point
-       IF (clip == 1) Laplace_diag(shift+iclip) = 1.0_pr
     END DO
   END FUNCTION Laplace_diag
 
@@ -454,7 +435,6 @@ CONTAINS
     REAL (pr), DIMENSION (ng,dim)     :: dp
 
 !PRINT *,'user_rhs MINMAX(p) ', MINVAL( p), MAXVAL(dp)
-!    dp = grad (u(1:nwltMbc,n_var_pressure), ng, j_lev, meth+2)
     dp(1:ng,1:dim) = grad (p, ng, j_lev, meth+2)
 
 	CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, 1, 11, ne, 1, ne)
@@ -479,7 +459,7 @@ CONTAINS
     END IF
 
     !--Set operator on boundaries
-    IF(SUM(nbnd) /= 0) CALL user_rhs_BC (user_rhs, ne, ng)
+    IF(SUM(nbnd) /= 0) CALL user_algebraic_BC_rhs (user_rhs, ne, ng, j_lev)
   END FUNCTION user_rhs
 
   ! find Jacobian of Right Hand Side of the problem
@@ -558,13 +538,12 @@ CONTAINS
     END IF
   END FUNCTION user_Drhs
 
-  FUNCTION user_Drhs_diag (u, meth)
+  FUNCTION user_Drhs_diag (meth)
     USE share_kry
     USE precision
     USE pde
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
-    REAL (pr), DIMENSION (n) :: u
     REAL (pr), DIMENSION (n) :: user_Drhs_diag
 
     INTEGER :: ie, shift
@@ -621,13 +600,14 @@ CONTAINS
 
     REAL (pr), DIMENSION (nlocal) :: dp
     REAL (pr), DIMENSION (nlocal) :: f
- 
+    INTEGER, PARAMETER :: ne = 1
+    INTEGER, DIMENSION(ne) :: clip 
 
     !--Make u divergence free
     dp = 0.0_pr
-
+    clip = 1  
 	f = div(u(:,1:dim) ,nlocal,j_lev,meth+4)
-    CALL Linsolve (dp, f , tol2, nlocal, 1, Laplace, Laplace_diag)  !
+    CALL Linsolve (dp, f , tol2, nlocal, 1, clip, Laplace, Laplace_diag)  !
     u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth+2)
     p = p + dp/dt
   END SUBROUTINE user_project
@@ -870,7 +850,7 @@ END SUBROUTINE user_stats
   !
   ! These additiona variables are calculated and left in real space.
   !
-  SUBROUTINE user_additional_vars( flag )
+  SUBROUTINE user_additional_vars(t_local, flag )
     USE PRECISION
     USE share_consts
     USE pde
@@ -880,6 +860,7 @@ END SUBROUTINE user_stats
     USE wlt_trns_mod
     USE vector_util_mod
     IMPLICIT NONE
+    REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
 
 

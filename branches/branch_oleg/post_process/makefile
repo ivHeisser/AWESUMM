@@ -1,13 +1,12 @@
 #set the compiler name
-FC	=	ifc 
-
+#FC	=	ifc 
 # Set compiler flags FFLAGS
 #
 #optimized with debugging
 #FFLAGS   =        -w95  -extend_source  -cm -tpp7 -xW -O3  -g   
 #
 #extra run time checks
-FFLAGS   =      -w95  -extend_source  -cm  -xW -O0  -g -CB -CA -CS -CV    
+#FFLAGS   =      -w95  -extend_source  -cm  -xW -O0  -g -CB -CA -CS -CV    
 #
 #just debugging
 #FFLAGS   =      -w95  -extend_source  -cm  -xW -O0  -g     
@@ -26,7 +25,6 @@ include $(TOP)makefile.globals
 %.o :: ../%.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@ 
 
-
 # Define list of all object files to be made
 #
 ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
@@ -34,17 +32,18 @@ ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
 else
    EOBJ    =  endienness_big.o 
 endif
-OBJ  	=     	shared_modules.o io_3d.o wavelet_3d.o ${EOBJ}
+OBJ  	=  	shared_modules.o wavelet_filters_vars.o wavelet_3d_vars.o wavelet_3d_wrk_vars.o \
+		additional_nodes.o io_3d_vars.o wavelet_3d.o wavelet_3d_wrk.o \
+		user_case_stubs.o elliptic_solve_3d_vars.o ${EOBJ} input_files_reader.o \
+		io_3d.o 
 
-c_wlt_inter.out : $(OBJ) c_wlt_inter.f90
+c_wlt_inter.out : $(OBJ) c_wlt_inter.f90 
 	$(FC) $(FFLAGS) $(OBJ)  c_wlt_inter.f90 -o c_wlt_inter.out
 
 
 #testing program to make vtk file format from output data file
 #mk_vtk.out : c_wlt_mk_vtk.f90
 #	$(FC) $(FFLAGS)  c_wlt_mk_vtk.f90 -o mk_vtk.out
-
-
 
 $(OBJ): makefile
 

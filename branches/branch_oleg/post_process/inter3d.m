@@ -11,7 +11,7 @@ function [u,x,y,z,nx,ny,nz,dim] = inter3d(file,eps,bounds,plot_component,j,stati
      end
      u=0; x=0; y=0; z=0;
      ffl=  'inp.dat';
-     fid = fopen(ffl,'w');
+     fid = fopen(ffl,'w')
      fprintf(fid,'%s\n',file);
      fprintf(fid,'%12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %7i %7i %7i \n',...
 	     eps,bounds,j,station_num,station_num);
@@ -19,7 +19,7 @@ function [u,x,y,z,nx,ny,nz,dim] = inter3d(file,eps,bounds,plot_component,j,stati
      status = fclose(fid);
      POSTPROCESS_DIR
      if( form == 0 & ~isempty( findstr('big',endianness)   ) )
-        eval(['! setenv F_UFMTENDIAN "little;big:10" ;  'POSTPROCESS_DIR slsh WLT_INTERPOLATION])
+        eval(['! setenv F_UFMTENDIAN "little;big:10" ;  ' POSTPROCESS_DIR slsh WLT_INTERPOLATION])
     else
         eval(['!' POSTPROCESS_DIR slsh WLT_INTERPOLATION])
     end
@@ -33,7 +33,7 @@ function [u,x,y,z,nx,ny,nz,dim] = inter3d(file,eps,bounds,plot_component,j,stati
 % 
      ffl=  'wrk.dat';
      fid = fopen(ffl,'rb','n'); % Original line
-     arr = fread(fid,3,'int32');  %read dim (plus begin/end record)
+     arr = fread(fid,3,'int32')  %read dim (plus begin/end record)
      dim = arr(2);
      
      arr = fread(fid,5,'int32'); %read nx,ny,nz (plus begin/end record)

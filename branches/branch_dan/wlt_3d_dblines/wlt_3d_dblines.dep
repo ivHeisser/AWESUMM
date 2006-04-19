@@ -1,2 +1,271 @@
 # Microsoft Developer Studio Generated Dependency File, included by wlt_3d_dblines.mak
 
+..\TestCases\EllipticTest1\case_elliptic_poisson.f90 : \
+	".\Release\elliptic_mod.mod"\
+	".\Release\elliptic_vars.mod"\
+	".\Release\fft_module.mod"\
+	".\Release\field.mod"\
+	".\Release\input_file_reader.mod"\
+	".\Release\io_3D_vars.mod"\
+	".\Release\pde.mod"\
+	".\Release\precision.mod"\
+	".\Release\share_consts.mod"\
+	".\Release\share_kry.mod"\
+	".\Release\sizes.mod"\
+	".\Release\spectra_module.mod"\
+	".\Release\util_mod.mod"\
+	".\Release\util_vars.mod"\
+	".\Release\vector_util_mod.mod"\
+	".\Release\wlt_trns_mod.mod"\
+	".\Release\wlt_trns_util_mod.mod"\
+	".\Release\wlt_trns_vars.mod"\
+	".\Release\wlt_vars.mod"\
+	
+
+..\fft\ch_resolution_fs.f90 : \
+	".\Release\precision.mod"\
+	
+
+..\db_lines_V2_backend.f90 : \
+	".\Release\db_lines_vars.mod"\
+	".\Release\precision.mod"\
+	".\Release\user_case_db.mod"\
+	
+
+..\db_lines_V2_frontend.f90 : \
+	".\Release\db_lines_vars.mod"\
+	".\Release\lines_database.mod"\
+	".\Release\pde.mod"\
+	".\Release\precision.mod"\
+	".\Release\sizes.mod"\
+	".\Release\user_case_db.mod"\
+	".\Release\util_vars.mod"\
+	".\Release\wlt_trns_util_mod.mod"\
+	".\Release\wlt_trns_vars.mod"\
+	".\Release\wlt_vars.mod"\
+	
+
+..\db_lines_vars.f90 : \
+	".\Release\precision.mod"\
+	".\Release\user_case_db.mod"\
+	
+
+..\default_util.f90 : \
+	".\Release\field.mod"\
+	".\Release\io_3D.mod"\
+	".\Release\pde.mod"\
+	".\Release\precision.mod"\
+	".\Release\share_consts.mod"\
+	".\Release\sizes.mod"\
+	".\Release\user_case.mod"\
+	".\Release\user_case_db.mod"\
+	".\Release\util_vars.mod"\
+	".\Release\wlt_trns_mod.mod"\
+	".\Release\wlt_trns_util_mod.mod"\
+	".\Release\wlt_vars.mod"\
+	
+
+..\elliptic_solve_3d.f90 : \
+	".\Release\elliptic_vars.mod"\
+	".\Release\pde.mod"\
+	".\Release\precision.mod"\
+	".\Release\share_consts.mod"\
+	".\Release\sizes.mod"\
+	".\Release\util_vars.mod"\
+	".\Release\wlt_trns_mod.mod"\
+	".\Release\wlt_vars.mod"\
+	
+
+..\elliptic_solve_3d_vars.f90 : \
+	".\Release\precision.mod"\
+	
+
+..\fft\fft.f90 : \
+	".\Release\fft_interface_module.mod"\
+	".\Release\precision.mod"\
+	
+
+..\fft\fft.interface.temperton.f90 : \
+	".\Release\precision.mod"\
+	
+
+..\fft\fft_util.f90 : \
+	".\Release\fft_module.mod"\
+	".\Release\precision.mod"\
+	".\Release\wlt_vars.mod"\
+	
+
+..\input_files_reader.f90 : \
+	".\Release\precision.mod"\
+	
+
+..\io_3d.f90 : \
+	".\Release\elliptic_vars.mod"\
+	".\Release\endianness_mod.mod"\
+	".\Release\field.mod"\
+	".\Release\input_file_reader.mod"\
+	".\Release\io_3D_vars.mod"\
+	".\Release\misc_vars.mod"\
+	".\Release\pde.mod"\
+	".\Release\penalization.mod"\
+	".\Release\precision.mod"\
+	".\Release\share_consts.mod"\
+	".\Release\share_kry.mod"\
+	".\Release\sizes.mod"\
+	".\Release\user_case.mod"\
+	".\Release\wavelet_filters_vars.mod"\
+	".\Release\wlt_trns_mod.mod"\
+	".\Release\wlt_trns_util_mod.mod"\
+	".\Release\wlt_trns_vars.mod"\
+	".\Release\wlt_vars.mod"\
+	
+
+..\read_data_wray.f90 : \
+	".\Release\fft_module.mod"\
+	".\Release\precision.mod"\
+	
+
+..\read_init.f90 : \
+	".\Release\ch_resolution.mod"\
+	".\Release\endianness_mod.mod"\
+	".\Release\fft_module.mod"\
+	".\Release\pde.mod"\
+	".\Release\precision.mod"\
+	".\Release\read_data_wry.mod"\
+	".\Release\read_netcdf_mod.mod"\
+	".\Release\share_consts.mod"\
+	".\Release\sizes.mod"\
+	".\Release\spectra_module.mod"\
+	".\Release\util_mod.mod"\
+	".\Release\wlt_trns_mod.mod"\
+	".\Release\wlt_trns_util_mod.mod"\
+	
+
+..\read_netcdf.f90 : \
+	"..\netcdf.inc"\
+	
+
+..\reverse_endian.f : \
+	".\Release\precision.mod"\
+	
+
+..\fft\spectra.f90 : \
+	".\Release\fft_module.mod"\
+	
+
+..\time_int_cn.f90 : \
+	".\Release\elliptic_mod.mod"\
+	".\Release\misc_vars.mod"\
+	".\Release\pde.mod"\
+	".\Release\penalization.mod"\
+	".\Release\precision.mod"\
+	".\Release\share_consts.mod"\
+	".\Release\share_kry.mod"\
+	".\Release\sizes.mod"\
+	".\Release\user_case.mod"\
+	".\Release\util_mod.mod"\
+	".\Release\util_vars.mod"\
+	".\Release\vector_util_mod.mod"\
+	".\Release\wlt_trns_mod.mod"\
+	
+
+..\time_int_krylov_3d.f90 : \
+	".\Release\pde.mod"\
+	".\Release\precision.mod"\
+	".\Release\share_consts.mod"\
+	".\Release\share_kry.mod"\
+	".\Release\sizes.mod"\
+	".\Release\user_case.mod"\
+	
+
+..\util_3d.f90 : \
+	".\Release\misc_vars.mod"\
+	".\Release\pde.mod"\
+	".\Release\precision.mod"\
+	".\Release\sizes.mod"\
+	".\Release\util_vars.mod"\
+	".\Release\wavelet_filters_vars.mod"\
+	".\Release\wlt_trns_mod.mod"\
+	".\Release\wlt_vars.mod"\
+	
+
+..\vector_util.f90 : \
+	".\Release\pde.mod"\
+	".\Release\precision.mod"\
+	".\Release\wlt_trns_mod.mod"\
+	".\Release\wlt_vars.mod"\
+	
+
+..\wavelet_3d.f90 : \
+	".\Release\precision.mod"\
+	".\Release\sizes.mod"\
+	".\Release\wlt_trns_vars.mod"\
+	".\Release\wlt_vars.mod"\
+	
+
+..\wavelet_3d_lines.f90 : \
+	".\Release\coord_mapping.mod"\
+	".\Release\db_lines_vars.mod"\
+	".\Release\db_mod.mod"\
+	".\Release\field.mod"\
+	".\Release\io_3D_vars.mod"\
+	".\Release\pde.mod"\
+	".\Release\precision.mod"\
+	".\Release\share_consts.mod"\
+	".\Release\sizes.mod"\
+	".\Release\util_vars.mod"\
+	".\Release\wlt_trns_util_mod.mod"\
+	".\Release\wlt_trns_vars.mod"\
+	".\Release\wlt_vars.mod"\
+	
+
+..\wavelet_3d_lines_vars.f90 : \
+	".\Release\lines_database.mod"\
+	".\Release\wlt_vars.mod"\
+	
+
+..\wavelet_3d_vars.f90 : \
+	".\Release\precision.mod"\
+	
+
+..\wavelet_filters.f90 : \
+	".\Release\pde.mod"\
+	".\Release\precision.mod"\
+	".\Release\sizes.mod"\
+	".\Release\wavelet_filters_vars.mod"\
+	".\Release\wlt_trns_mod.mod"\
+	".\Release\wlt_trns_util_mod.mod"\
+	".\Release\wlt_trns_vars.mod"\
+	".\Release\wlt_vars.mod"\
+	
+
+..\wavelet_filters_vars.f90 : \
+	".\Release\precision.mod"\
+	
+
+..\wlt_3d_main.f90 : \
+	".\Release\default_mod.mod"\
+	".\Release\elliptic_mod.mod"\
+	".\Release\elliptic_vars.mod"\
+	".\Release\field.mod"\
+	".\Release\io_3D.mod"\
+	".\Release\io_3D_vars.mod"\
+	".\Release\kry_mod.mod"\
+	".\Release\misc_vars.mod"\
+	".\Release\pde.mod"\
+	".\Release\precision.mod"\
+	".\Release\read_init_mod.mod"\
+	".\Release\read_netcdf_mod.mod"\
+	".\Release\share_consts.mod"\
+	".\Release\share_kry.mod"\
+	".\Release\sizes.mod"\
+	".\Release\time_int_cn_mod.mod"\
+	".\Release\user_case.mod"\
+	".\Release\util_mod.mod"\
+	".\Release\util_vars.mod"\
+	".\Release\wavelet_filters_mod.mod"\
+	".\Release\wavelet_filters_vars.mod"\
+	".\Release\wlt_trns_mod.mod"\
+	".\Release\wlt_trns_util_mod.mod"\
+	".\Release\wlt_vars.mod"\
+	
