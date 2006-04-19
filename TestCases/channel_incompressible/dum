@@ -1,0 +1,3461 @@
+ Reading input file:
+ C:\Oleg_Vasilyev\Research\FORTRAN\wlt_3d_DBs\TestCases\channel_incompressible\c
+ ase_channel_incompressible_2D.inp
+ ********************************************************************
+file_gen = "channel."                             #  base file name
+dimension =        2                              #  dim (2,3), # of dimensions
+IC_restart = F                                    #  IC_Restart, T or F, restart a previous run. (multually exclusive with IC_from_restart_file)
+IC_from_file = F                                  #  IC_from_file, T read from IC file, F use built in IC, IC_restart determines if we will restart from it.
+IC_file_fmt =        0                            # IC file format (0 - native restart file format, 1-netcdf, 2-A.Wray in fourier space, 3-simple binary) next line is IC filename
+IC_filename = ""                                  # IC filename
+IC_restart_station =        0                     # IC_restart_station, after restart the next station number to use
+Data_file_format = F                              #  T-formatted data file, F- unformatted data file
+coord_min =  0.0000000E+00, 0.0000000E+00           #  XMIN, YMIN, ZMIN, etc
+coord_max =  0.3000000E+01, 0.5000000E+00           #  XMAX, YMAX, ZMAX, etc
+coord_zone_min = -0.5000000E+03,-0.5000000E+03           #  XMINzone, etc
+coord_zone_max =  0.5000000E+03, 0.5000000E+03           #  XMAXzone, etc
+eps_init =  0.1000000E-02                         #  EPS used to adapt initial grid
+eps_run =  0.1000000E-02                          #  EPS used in run
+eps_adapt_steps =        0                        # how many time steps to adapt from eps_init to eps_run
+Scale_Meth =        3                             # Scale_Meth !1- Linf, 2-L2
+scl_fltwt =  0.0000000E+00                        # scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
+j_mn_init =        4                              # J_mn_init, force J_mn == J_INIT while adapting to inital conditions
+j_ICdatafile =        5                           # J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
+j_lev_init =        4                             # j_lev_init, force j_lev == j_lev_init when initializing
+J_MN =        4                                   # J_MN
+J_MX =        4                                   # J_MX
+J_FILT =       20                                 # J_FILT
+M_vector =        4,       4           #  Mx, etc
+periodic =        1,       0           #  prd(:) (0/1) 0: non-periodic; 1: periodic
+uniform =        0,       0           #  grid(:) (0/1) 0: uniform; 1: non-uniform
+i_h =   123456                                    # order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
+i_l =   111111                                    # algebraic/evolution (1/0) BC order: (lrbt)
+N_predict =        2                              # N_predict
+N_update =        2                               # N_update
+N_diff =        2                                 # N_diff
+IJ_ADJ =        1,       1,       1           # IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
+ADJ_type =        0,       0,       0           #  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
+BNDzone = F                                       # BNDzone
+time_integration_method =        2                #  0- meth2, 1 -krylov, 2 - Crank Nicolson 
+t_begin =  0.0000000E+00                          # tbeg
+t_end =  0.1000000E+00                            # tend
+dt =  0.1000000E-03                               # dt
+dtmax =  0.1000000E+00                            # dtmax
+dtmin =  0.1000000E-07                            # dtmin-if dt < dtmin then exection stops(likely blowing up)
+dtwrite =  0.1000000E-02                          # dtwrite
+t_adapt =  0.0000000E+00                          # t_adapt, when t > t_adapt use an adaptive time step if possible
+cflmax =  0.1000000E+01                           # cflmax
+cflmin =  0.1000000E-07                           # cflmin
+Zero_Mean = F                                     #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
+eta =  0.1000000E-03                              # eta 
+GMRESflag = T                                     # GMRESflag
+BiCGSTABflag = F                                  # BiCGSTABflag 
+kry_p =        3                                  # kry_p
+kry_p_coarse =      100                           # kry_p_coars
+len_bicgstab =        6                           # len_bicgstab
+len_bicgstab_coarse =      100                    # len_bicgstab_coarse
+len_iter =       10                               # len_iter 
+W0 =  0.1000000E+01                               # w0 !underrelaxation factor for inner V-cycle
+W1 =  0.1000000E+01                               # w1 !underrelaxation factor on the finest level
+W2 =  0.6666666E+00                               # w2 !underrelaxation factor for weighted Jacoby (inner points)
+W3 =  0.1000000E+01                               # !underrelaxation factor for weighted Jacoby (boundary points)
+W4 =  0.0000000E+00                               # !underrelaxation factor for weighted Jacoby (boundary points)
+itime =        3                                  # itime ! 0- Euler first-order, 1- Rotational first-order, 2- Second-order, 3-Semi-implicit second-order
+tol1 =  0.1000000E-05                             #  tol1    ! used to set tolerence for non-solenoidal half-step
+tol2 =  0.1000000E-03                             # ! used to set tolerence for solenoidal half-step
+tol3 =  0.1000000E-03                             # ! used to set tolerence for time step
+tol_gmres =  0.1000000E-03                        # ! used to set tolerence for gmres iterative solver
+tol_gmres_stop_if_larger = F                      # If true stop iterating in gmres solver if error of last iteration was smaller 
+wlog = T                                          # wlog: If T log wavelet stats
+diagnostics_elliptic = T                          # diagnostics_elliptic: If T print full diagnostic for elliptic solver
+  
+ ********************************************************************
+ *  Inputs read by user case                                        *
+ ********************************************************************
+Re =  0.1000000E+01                               # Re: Reynolds number
+dPdx = -0.8000000E+01                             # dPdx: mean pressure gradient
+U_wall =  0.0000000E+00                           # U_wall: velocity of the upper wall for the Couette flow
+alpha =        4                                  # alpha: power exponent for initial velocity profile
+ ********************************************************************
+ Done Reading input file:
+ C:\Oleg_Vasilyev\Research\FORTRAN\wlt_3d_DBs\TestCases\channel_incompressible\c
+ ase_channel_incompressible_2D.inp
+ 
+ 
+ ibnd:           1           2           3           4           5           6 
+ ibc:           1           1           1           1           1           1
+ 
+ **********************Setting up PDE*****************
+ CASE: incompressible Poiseulle - Couette flow channel flow 
+ *****************************************************
+ n_integrated =            2
+ n_time_levels =            1
+ n_var_time_levels =            2
+ n_var =            3
+ n_var_exact =            2
+ *******************Variable Names*******************
+                 Velocity_u_@t  
+                 Velocity_v_@t  
+                      Pressure  
+ ****************************************************
+ 
+ *******************************************************************************
+ Warning, Possible error, n_var < n_var_db
+ There is a reason this can happen because the derivatives can use more data_bas
+ e slots than the
+ total number of variables. But if this is not the case then memory is just bein
+ g wasted
+ 
+ 
+ n_var_db is set as a parameter in user_case_db_defs.f90 so that
+ the u array in the db node can be statically allocated to the right length.
+ To change this edit user_case_db_defs.f90 so n_var_db matches the value setup i
+ n the current
+ case in subroutine user_setup_pde (). Currently n_var =            3
+ n_var_db =           10
+ 
+ *******************************************************************************
+ 
+ at indices
+ nwlt_old           0
+ nwlt           0
+  nwltj_old           0
+  nwltj           0
+  new_grid F
+  j_lev_old           0
+ j_lev_a ,           0
+  j_mn_init           4
+  j_mx           4
+MK INDX j_lev = 004  j = 001   2**(j_lev-j) = 008
+MK INDX j_lev = 004  j = 002   2**(j_lev-j) = 004
+MK INDX j_lev = 004  j = 003   2**(j_lev-j) = 002
+MK INDX j_lev = 004  j = 004   2**(j_lev-j) = 001
+ TEST 1 nwlt, nwlt_old         1056        1056
+ TEST 1.5 nwlt, nwlt_old         1056        1056          31          32
+           0
+MK INDX j_lev = 004  j = 001   2**(j_lev-j) = 008
+MK INDX j_lev = 004  j = 002   2**(j_lev-j) = 004
+MK INDX j_lev = 004  j = 003   2**(j_lev-j) = 002
+MK INDX j_lev = 004  j = 004   2**(j_lev-j) = 001
+ Total # of points in i_d mask before:        1056
+ Total # of points in i_d mask after:         1056
+ TEST sum dA =    1.50000000000000     
+ TEST area =    1.50000000000000     
+ TEST sum dA/area =    1.00000000000000     
+in user_IC t_local, nwlt         0.00000000000000000000 01056
+ 
+ ====================================================
+ == Before adapting grid                           ==
+ == Compare Result to User Provided Exact Solution ==
+ ====================================================
+ie= 1 L2 error   =  0.34645E+01 scl =  0.10000E+01
+      Linf error =  0.16667E+00
+
+ie= 2 L2 error   =  0.00000E+00 scl =  0.10000E+01
+      Linf error =  0.00000E+00
+
+ie= 1 Rel. L2  error   =  0.14548E+00 scl =  0.10000E+01
+      Rel. Linf error  =  0.16667E+00
+
+ie= 2 Rel. L2  error   =  0.00000E+00 scl =  0.10000E+01
+      Rel. Linf error  =  0.00000E+00
+
+ ====================================================
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   1 =  7.0273E-01 scalecoeff =  1.0000E+00
+(before filtering =  7.0273E-01)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   2 =  7.0273E-01 scalecoeff =  1.0000E+00
+(before filtering =  7.0273E-01)
+ save_solution:
+           1  scl=  0.702728180542268      COEFminmax= -9.023867908024563E-004
+  0.837223359613080       0.837223359613080     
+           2  scl=  0.702728180542268      COEFminmax=  0.000000000000000E+000
+  0.000000000000000E+000  0.000000000000000E+000
+           3  scl=   1.00000000000000      COEFminmax=  0.000000000000000E+000
+  0.000000000000000E+000  0.000000000000000E+000
+ WRITING HEADER: ENDIENNESS=SMALL  FORMAT=UNFORMATTED @
+Saving variable:                  Velocity_u_@t(ie=01)
+Saving variable:                  Velocity_v_@t(ie=02)
+Saving variable:                       Pressure(ie=03)
+after  max_level MAXVAL(ABS(u_old)) =         0.83722335961308014252
+Calling significant_wlt for eqn    1,         1056 active wlts
+ WRK # n_sig significant  =           36
+After significant_wlt there are now,           36 active wlts
+Calling significant_wlt for eqn    2,           36 active wlts
+ WRK # n_sig significant  =           36
+After significant_wlt there are now,           36 active wlts
+ after significant_wlt             36
+ Entering adjacent_wlt() j_in, j_out =           4           4
+ sig+adj =          36
+ Adjacent_wlt before include j<= j_mn , COUNT(i_c) =           36           4
+           4
+ leaving adjacent_wlt() COUNT(i_c) j_in, j_out =        1056           4
+           4
+After adjacent_wlt for eqn    1,         1056 active wlts
+ Entering adjacent_wlt() j_in, j_out =           4           4
+ sig+adj =        1056
+ Adjacent_wlt before include j<= j_mn , COUNT(i_c) =         1056           4
+           4
+ leaving adjacent_wlt() COUNT(i_c) j_in, j_out =        1056           4
+           4
+After adjacent_wlt for eqn    2,         1056 active wlts
+ after adjacent_wlt COUNT(i_c)         1056
+after  adjacent_wlt MAXVAL(ABS(u_old)) =         0.83722335961308014252
+ in add_nodes COUNT(i_c)         1056
+ in additional_nodes COUNT(i_c)         1056
+ in zone_wlt COUNT(i_c)         1056
+ in zone_wlt COUNT(i_c)         1056
+ in zone_wlt COUNT(i_c)         1056
+After zone_wlt ,         1056 active wlts
+After reconstr_check ,         1056 active wlts
+After reconstr_check ,         1056 active wlts
+After reconstr_check ,         1056 active wlts
+ TEST 1 nwlt, nwlt_old         1056        1056
+ TEST 1.5 nwlt, nwlt_old         1056        1056          31          32
+           0
+MK INDX j_lev = 004  j = 001   2**(j_lev-j) = 008
+MK INDX j_lev = 004  j = 002   2**(j_lev-j) = 004
+MK INDX j_lev = 004  j = 003   2**(j_lev-j) = 002
+MK INDX j_lev = 004  j = 004   2**(j_lev-j) = 001
+ Total # of points in i_d mask before:        1056
+ Total # of points in i_d mask after:         1056
+Before reonstruction check on ghost points, COUNT(i_d) = 0000001056
+After  reonstruction check on ghost points, COUNT(i_d)  = 0000001056
+ mask T T F
+ 
+********************************************************************************
+* j_lev =   4 nwlt  =       1056(% =   100.0000) nxyz = (    32,    32,     1)
+*    nwlt + nghost  =       1056(% =   100.0000)
+********************************************************************************
+ 
+ TEST sum dA =    1.50000000000000     
+ TEST area =    1.50000000000000     
+ TEST sum dA/area =    1.00000000000000     
+before Check_Exact_Soln MAXVAL(ABS(u(1:  1056, 1)) =       0.8333343
+before Check_Exact_Soln MAXVAL(ABS(u(1:  1056, 2)) =       0.0000000
+before Check_Exact_Soln MAXVAL(ABS(u(1:  1056, 3)) =       0.0000000
+ before Check_Exact_Soln MAXVAL(ABS(u))   0.833334333333333     
+ before Check_Exact_Soln MAXVAL(ABS(u_ex))   0.000000000000000E+000
+ 
+ ====================================================
+ == After adapting grid                            ==
+ == Compare Result to User Provided Exact Solution ==
+ ====================================================
+ie= 1 L2 error   =  0.34645E+01 scl =  0.70273E+00
+      Linf error =  0.16667E+00
+
+ie= 2 L2 error   =  0.00000E+00 scl =  0.70273E+00
+      Linf error =  0.00000E+00
+
+ie= 1 Rel. L2  error   =  0.14548E+00 scl =  0.70273E+00
+      Rel. Linf error  =  0.16667E+00
+
+ie= 2 Rel. L2  error   =  0.00000E+00 scl =  0.70273E+00
+      Rel. Linf error  =  0.00000E+00
+
+ ====================================================
+  
+ End of Initial Conditions
+CPU TIME (USING CPU_TIME) =  7.81250E-02
+Start Time Integration
+
+ TEST sum dA =    1.50000000000000     
+ TEST area =    1.50000000000000     
+ TEST sum dA/area =    1.00000000000000     
+ 
+ 
+ Begin Iteration            1
+ Field var stats, begining of time step
+ MINMAX(u_i)                  Velocity_u_@t  -1.00000000E-06  8.33334333E-01
+ 
+ MINMAX(u_i)                  Velocity_v_@t   0.00000000E+00  0.00000000E+00
+ 
+ MINMAX(u_i)                       Pressure   0.00000000E+00  0.00000000E+00
+ 
+ eps =   1.000000000000000E-003
+ ------------------------------Adaptive time step ----------------------------
+ -- Calculate solution with time step 2*dt -- 
+ ---------------Non-solenoidal step---------------------
+ BEFORE BiCGSTAB
+ time_step_cn ie  MINMAX u_in            1 -9.999999999999093E-007
+  0.833334333333333     
+ time_step_cn ie  MINMAX u_out            1 -9.999999999999093E-007
+  0.833334333333333     
+ time_step_cn ie  MINMAX u_in            2  0.000000000000000E+000
+  0.000000000000000E+000
+ time_step_cn ie  MINMAX u_out            2  0.000000000000000E+000
+  0.000000000000000E+000
+ calling Lulocal_diag() from BiCGSTAB(), meth =            1
+BICGSTAB iteration   0  l2 error =  1.5966E-03 min_error_scale=  4.9383E-01 max_error_scale=  4.9383E-01
+BICGSTAB iteration   1  l2 error =  2.1604E-04 min_error_scale=  4.9383E-01 max_error_scale=  4.9383E-01
+BICGSTAB iteration   2  l2 error =  4.0663E-05 min_error_scale=  4.9383E-01 max_error_scale=  4.9383E-01
+BICGSTAB iteration   3  l2 error =  5.1880E-06 min_error_scale=  4.9383E-01 max_error_scale=  4.9383E-01
+BICGSTAB iteration   4  l2 error =  6.1764E-07 min_error_scale=  4.9383E-01 max_error_scale=  4.9383E-01
+ AFTER BiCGSTAB
+ time_step_cn ie  MINMAX u_in            1 -9.999999999999093E-007
+  0.833334333333333     
+ time_step_cn ie  MINMAX u_out            1 -3.525507391451551E-011
+  0.834923634261487     
+ time_step_cn ie  MINMAX u_in            2  0.000000000000000E+000
+  0.000000000000000E+000
+ time_step_cn ie  MINMAX u_out            2  0.000000000000000E+000
+  0.000000000000000E+000
+ ---------------Projection step---------------------
+ Linsolve: solve Lu(u)=f 
+ Initial iterative solver
+ after exactsolver: ||res||=  1.688326094544062E-007  1.249950631791767E-006
+  1.714501277651945E-007
+Initial error =      2.0998266468E-07
+scl_rhs =      2.4035750088E-07
+scaled tol =      2.4035750088E-11
+----------------------- V-cycle Iteration   1 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.453730329546008E-007  8.799321368448530E-007
+ j=           3  ||res||=  8.783646444474502E-008  3.769380077226912E-007
+ j=           2  ||res||=  4.183866549624458E-008  1.468690003605508E-007
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.338103238594927E-009  2.085006913077741E-009
+ Up V-cycle
+ j=           2  ||res||=  2.583518255632280E-008  7.191702527696207E-008
+ j=           3  ||res||=  3.545513556044324E-008  1.891457693067016E-007
+ j=           4  ||res||=  5.090416481484032E-008  3.165465548911932E-007
+ before exact solver: ||res||=  4.429999195999636E-008  3.851323463089059E-007
+  4.498390522386565E-008
+ Exact iterative Solver
+ After exact solver: ||res||=  3.605984729113791E-008  2.472691040754553E-007
+  3.661893951666986E-008
+      After V-cycle 1: relative L2 residue =     1.86592297739E-01
+      After V-cycle 1: absolute L2 residue =     4.48488583688E-08
+----------------------- V-cycle Iteration   2 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  3.269105341657981E-008  2.032325961209737E-007
+ j=           3  ||res||=  2.404022856508656E-008  1.189094039610966E-007
+ j=           2  ||res||=  9.647869183316877E-009  2.667997870961397E-008
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  9.069805415344832E-010  1.283842550121085E-009
+ Up V-cycle
+ j=           2  ||res||=  7.237933709829364E-009  1.679461593243474E-008
+ j=           3  ||res||=  1.678807402120469E-008  8.373320015208311E-008
+ j=           4  ||res||=  1.742617591257609E-008  9.847891144962675E-008
+ before exact solver: ||res||=  1.459906456875485E-008  5.766795778434392E-008
+  1.482537732840818E-008
+ Exact iterative Solver
+ After exact solver: ||res||=  1.758497830312222E-008  1.341075037172587E-007
+  1.785761603558643E-008
+      After V-cycle 2: relative L2 residue =     9.09937221614E-02
+      After V-cycle 2: absolute L2 residue =     2.18710236549E-08
+----------------------- V-cycle Iteration   3 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.431284163707757E-008  8.575993505400126E-008
+ j=           3  ||res||=  1.053655973204559E-008  5.040986790717620E-008
+ j=           2  ||res||=  3.846871756410001E-009  9.599305976390674E-009
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  8.500594273553684E-011  1.257997331957594E-010
+ Up V-cycle
+ j=           2  ||res||=  2.912252861392307E-009  6.635609569806737E-009
+ j=           3  ||res||=  7.828597474888990E-009  3.694238428548983E-008
+ j=           4  ||res||=  8.229357223573751E-009  4.357251362597958E-008
+ before exact solver: ||res||=  6.516755121435382E-009  2.402737209893266E-008
+  6.617727360440743E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  7.068935528868190E-009  4.796961007014289E-008
+  7.178529438402616E-009
+      After V-cycle 3: relative L2 residue =     3.65782930904E-02
+      After V-cycle 3: absolute L2 residue =     8.79186711382E-09
+----------------------- V-cycle Iteration   4 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  5.923366471966349E-009  3.131988125037494E-008
+ j=           3  ||res||=  4.370690107568964E-009  1.927086708690382E-008
+ j=           2  ||res||=  1.400308503392727E-009  3.430467606807661E-009
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  8.256171034426244E-011  1.181321451038401E-010
+ Up V-cycle
+ j=           2  ||res||=  1.079213556060974E-009  2.335033773105961E-009
+ j=           3  ||res||=  3.397591911127991E-009  1.471064463304637E-008
+ j=           4  ||res||=  3.608142768513417E-009  1.902887427366068E-008
+ before exact solver: ||res||=  2.998951659093000E-009  1.194110772650861E-008
+  3.045418374435500E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  3.571519705020501E-009  2.595822603806007E-008
+  3.626891701368968E-009
+      After V-cycle 4: relative L2 residue =     1.84808753378E-02
+      After V-cycle 4: absolute L2 residue =     4.44201701034E-09
+----------------------- V-cycle Iteration   5 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  2.905668795950999E-009  1.557597312047400E-008
+ j=           3  ||res||=  2.136138111693526E-009  9.132633968575467E-009
+ j=           2  ||res||=  7.073393301677826E-010  1.617383327238878E-009
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.384555661113825E-011  1.999190381110385E-011
+ Up V-cycle
+ j=           2  ||res||=  5.407562188128970E-010  1.167860559304210E-009
+ j=           3  ||res||=  1.664615866069610E-009  6.938313894143023E-009
+ j=           4  ||res||=  1.818123078043280E-009  9.608140434585461E-009
+ before exact solver: ||res||=  1.555185592553795E-009  6.278807796690749E-009
+  1.579280007959755E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  1.804062363285562E-009  1.316581946064079E-008
+  1.832032045528279E-009
+      After V-cycle 5: relative L2 residue =     9.33514387415E-03
+      After V-cycle 5: absolute L2 residue =     2.24377185199E-09
+----------------------- V-cycle Iteration   6 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.441957562068704E-009  7.747628584912568E-009
+ j=           3  ||res||=  1.034668718799506E-009  4.210820177957362E-009
+ j=           2  ||res||=  3.153814728755245E-010  7.116707594344081E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.337128934297617E-011  1.908089725084088E-011
+ Up V-cycle
+ j=           2  ||res||=  2.437032861294453E-010  5.076034409703918E-010
+ j=           3  ||res||=  8.195425032538419E-010  3.263669573953373E-009
+ j=           4  ||res||=  9.344157405786544E-010  5.076922581185251E-009
+ before exact solver: ||res||=  8.150194934993620E-010  3.344944209957408E-009
+  8.276470268127124E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  9.501102915550406E-010  7.175829709102948E-009
+  9.648402291405804E-010
+      After V-cycle 6: relative L2 residue =     4.91635633589E-03
+      After V-cycle 6: absolute L2 residue =     1.18168312235E-09
+----------------------- V-cycle Iteration   7 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  7.467941980580491E-010  4.111431945495066E-009
+ j=           3  ||res||=  5.185784020938586E-010  2.050451952208800E-009
+ j=           2  ||res||=  1.646701403815002E-010  3.595171903297171E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  6.938755337958550E-008  6.939284571308231E-008
+ Up V-cycle
+ j=           2  ||res||=  1.264537583893114E-010  2.643255680534222E-010
+ j=           3  ||res||=  4.096930696591286E-010  1.586722622044686E-009
+ j=           4  ||res||=  4.944690989153160E-010  2.716314232881164E-009
+ before exact solver: ||res||=  4.421427602437434E-010  1.823940863819537E-009
+  4.489931496991421E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  5.077467057142614E-010  3.931822130200294E-009
+  5.156184877676990E-010
+      After V-cycle 7: relative L2 residue =     2.62734092410E-03
+      After V-cycle 7: absolute L2 residue =     6.31501098488E-10
+----------------------- V-cycle Iteration   8 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  3.881838570170101E-010  2.206747978474030E-009
+ j=           3  ||res||=  2.582843732265333E-010  9.915656832311603E-010
+ j=           2  ||res||=  7.743760606060464E-011  1.676966925535705E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  8.007901032393596E-007  8.007942234420552E-007
+ Up V-cycle
+ j=           2  ||res||=  5.982958951306908E-011  1.220620672377499E-010
+ j=           3  ||res||=  2.057148516534566E-010  7.771736789276157E-010
+ j=           4  ||res||=  2.631014951242801E-010  1.472826575875427E-009
+ before exact solver: ||res||=  2.378233489096904E-010  1.010947064510348E-009
+  2.415077902087871E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  2.740005706671122E-010  2.139715552067610E-009
+  2.782484698899551E-010
+      After V-cycle 8: relative L2 residue =     1.41781881246E-03
+      After V-cycle 8: absolute L2 residue =     3.40783386470E-10
+----------------------- V-cycle Iteration   9 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  2.065976307079111E-010  1.197398197153870E-009
+ j=           3  ||res||=  1.315657939457838E-010  4.989381728053130E-010
+ j=           2  ||res||=  4.036005150879309E-011  8.618852248071197E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  9.920253662534012E-013  1.412126093960321E-012
+ Up V-cycle
+ j=           2  ||res||=  3.104593348944369E-011  6.382552747573844E-011
+ j=           3  ||res||=  1.045633320384294E-010  3.899047188415752E-010
+ j=           4  ||res||=  1.422866788364529E-010  8.027249675184215E-010
+ before exact solver: ||res||=  1.310146289643773E-010  5.569773589328374E-010
+  1.330444304416928E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  1.502229910747686E-010  1.199938688248228E-009
+  1.525519180206525E-010
+      After V-cycle 9: relative L2 residue =     7.77330345545E-04
+      After V-cycle 9: absolute L2 residue =     1.86837179217E-10
+----------------------- V-cycle Iteration  10 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.104242646945896E-010  6.531337963626178E-010
+ j=           3  ||res||=  6.692183847478862E-011  2.499862476576513E-010
+ j=           2  ||res||=  1.960719881101281E-011  4.170993758359400E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  6.076296975707591E-007  6.076306585953027E-007
+ Up V-cycle
+ j=           2  ||res||=  1.513916205991155E-011  3.064795366345102E-011
+ j=           3  ||res||=  5.345419369707128E-011  1.969700563989650E-010
+ j=           4  ||res||=  7.725859153106621E-011  4.403983239270406E-010
+ before exact solver: ||res||=  7.167273641891091E-011  3.084410994068372E-010
+  7.278308063143928E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  8.201418063067991E-011  6.578093107995762E-010
+  8.328565648066692E-011
+      After V-cycle10: relative L2 residue =     4.24383180304E-04
+      After V-cycle10: absolute L2 residue =     1.02003680635E-10
+----------------------- V-cycle Iteration  11 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  5.947017527805860E-011  3.563790571642529E-010
+ j=           3  ||res||=  3.445725235610932E-011  1.278876448613094E-010
+ j=           2  ||res||=  1.022018962358126E-011  2.155247331973066E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  2.607905450424024E-013  3.710206431521533E-013
+ Up V-cycle
+ j=           2  ||res||=  7.866642382841825E-012  1.602660200828459E-011
+ j=           3  ||res||=  2.748917642579875E-011  1.005962814927222E-010
+ j=           4  ||res||=  4.205484184194486E-011  2.407577233483608E-010
+ before exact solver: ||res||=  3.951614622778977E-011  1.704845032337648E-010
+  4.012832358609505E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  4.528052947757777E-011  3.651135106103103E-010
+  4.598251479671111E-011
+      After V-cycle11: relative L2 residue =     2.34304521239E-04
+      After V-cycle11: absolute L2 residue =     5.63168491710E-11
+----------------------- V-cycle Iteration  12 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  3.230510347335210E-011  1.955221804957924E-010
+ j=           3  ||res||=  1.782797921519448E-011  6.575139824889136E-011
+ j=           2  ||res||=  5.094781646891521E-012  1.073876694058132E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.636355257593971E-013  2.329991272630924E-013
+ Up V-cycle
+ j=           2  ||res||=  3.931181026761537E-012  7.936562218606622E-012
+ j=           3  ||res||=  1.427016955392526E-011  5.196405568383216E-011
+ j=           4  ||res||=  2.308094971279215E-011  1.326705979213371E-010
+ before exact solver: ||res||=  2.185347922914871E-011  9.410127031377979E-011
+  2.219202539006551E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  2.494286083900581E-011  2.018050196497861E-010
+  2.532955045161627E-011
+      After V-cycle12: relative L2 residue =     1.29067064253E-04
+      After V-cycle12: absolute L2 residue =     3.10222370103E-11
+----------------------- V-cycle Iteration  13 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.754703154157548E-011  1.071600194062626E-010
+ j=           3  ||res||=  9.292948082758225E-012  3.416192684562353E-011
+ j=           2  ||res||=  2.668996435195628E-012  5.589728913152276E-012
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  6.900890777134270E-014  9.815199898532469E-014
+ Up V-cycle
+ j=           2  ||res||=  2.054815868028211E-012  4.166795352548500E-012
+ j=           3  ||res||=  7.434256025621341E-012  2.697750897603157E-011
+ j=           4  ||res||=  1.261947748331436E-011  7.272690520485149E-011
+ before exact solver: ||res||=  1.204137578365875E-011  5.202251221446156E-011
+  1.222790900442012E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  1.376619737333692E-011  1.109956052126395E-010
+  1.397961462971874E-011
+      After V-cycle13: relative L2 residue =     7.12333139544E-05
+      After V-cycle13: absolute L2 residue =     1.71214613218E-11
+ 
+
+ -- Calculate solution with time step dt -- 
+ ---------------Non-solenoidal step---------------------
+ BEFORE BiCGSTAB
+ time_step_cn ie  MINMAX u_in            1 -9.999999999999093E-007
+  0.833334333333333     
+ time_step_cn ie  MINMAX u_out            1 -3.783522311563467E-008
+  0.834923639236787     
+ time_step_cn ie  MINMAX u_in            2  0.000000000000000E+000
+  0.000000000000000E+000
+ time_step_cn ie  MINMAX u_out            2 -2.760467631699690E-008
+  2.760467625871407E-008
+ calling Lulocal_diag() from BiCGSTAB(), meth =            1
+BICGSTAB iteration   0  l2 error =  9.8057E-04 min_error_scale=  4.9383E-01 max_error_scale=  4.9383E-01
+BICGSTAB iteration   1  l2 error =  4.6894E-05 min_error_scale=  4.9383E-01 max_error_scale=  4.9383E-01
+BICGSTAB iteration   2  l2 error =  2.9480E-06 min_error_scale=  4.9383E-01 max_error_scale=  4.9383E-01
+BICGSTAB iteration   3  l2 error =  9.7270E-07 min_error_scale=  4.9383E-01 max_error_scale=  4.9383E-01
+ AFTER BiCGSTAB
+ time_step_cn ie  MINMAX u_in            1 -9.999999999999093E-007
+  0.833334333333333     
+ time_step_cn ie  MINMAX u_out            1 -1.723519562199271E-011
+  0.834139834723357     
+ time_step_cn ie  MINMAX u_in            2  0.000000000000000E+000
+  0.000000000000000E+000
+ time_step_cn ie  MINMAX u_out            2 -6.265847173609379E-009
+  6.265847159622019E-009
+ ---------------Projection step---------------------
+ Linsolve: solve Lu(u)=f 
+ Initial iterative solver
+ after exactsolver: ||res||=  6.194726054106778E-008  4.902202260264699E-007
+  6.290765966332764E-008
+Initial error =      7.7045833544E-08
+scl_rhs =      8.9949124189E-08
+scaled tol =      8.9949124189E-12
+----------------------- V-cycle Iteration   1 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  4.789195130300095E-008  3.036927043991785E-007
+ j=           3  ||res||=  2.716755951669751E-008  1.195584195782102E-007
+ j=           2  ||res||=  1.288994964701633E-008  4.524040450779433E-008
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  4.267638484076129E-010  6.612127144558524E-010
+ Up V-cycle
+ j=           2  ||res||=  8.065670017788349E-009  2.228999807905999E-008
+ j=           3  ||res||=  1.109647841341750E-008  5.945172261169958E-008
+ j=           4  ||res||=  1.688258558445573E-008  1.055123202206181E-007
+ before exact solver: ||res||=  2.043875818336998E-008  1.819441151136396E-007
+  2.075337684713878E-008
+ Exact iterative Solver
+ After exact solver: ||res||=  1.292332895384145E-008  9.117784376417323E-008
+  1.312369291159336E-008
+      After V-cycle 1: relative L2 residue =     1.78691852000E-01
+      After V-cycle 1: absolute L2 residue =     1.60731755872E-08
+----------------------- V-cycle Iteration   2 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.209489129100742E-008  7.612770756687832E-008
+ j=           3  ||res||=  8.682180056386306E-009  4.313104964873529E-008
+ j=           2  ||res||=  3.654210586366171E-009  1.003831477191715E-008
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  2.639863845616349E-010  3.757084458534101E-010
+ Up V-cycle
+ j=           2  ||res||=  2.730634459068233E-009  6.466520461971480E-009
+ j=           3  ||res||=  5.877134667903604E-009  2.951439311977183E-008
+ j=           4  ||res||=  6.274322638484480E-009  3.588411827127416E-008
+ before exact solver: ||res||=  5.143068630394627E-009  2.056151977231057E-008
+  5.222783948994055E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  6.086688751009446E-009  4.564226545072649E-008
+  6.181057062329924E-009
+      After V-cycle 2: relative L2 residue =     8.41611077940E-02
+      After V-cycle 2: absolute L2 residue =     7.57021793687E-09
+----------------------- V-cycle Iteration   3 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  4.910623142725566E-009  2.936411425884785E-008
+ j=           3  ||res||=  3.636233610492611E-009  1.723888579552622E-008
+ j=           2  ||res||=  1.360642833436919E-009  3.409888322846310E-009
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  4.455952746027496E-011  6.464798364121070E-011
+ Up V-cycle
+ j=           2  ||res||=  1.035416728658184E-009  2.340943555689052E-009
+ j=           3  ||res||=  2.701176987412794E-009  1.265432052525833E-008
+ j=           4  ||res||=  2.828791936847968E-009  1.492415419361042E-008
+ before exact solver: ||res||=  2.218993137669660E-009  9.711473716235385E-009
+  2.253346159154423E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  2.591359736934098E-009  1.727231971344059E-008
+  2.631535750678296E-009
+      After V-cycle 3: relative L2 residue =     3.58309204628E-02
+      After V-cycle 3: absolute L2 residue =     3.22295991453E-09
+----------------------- V-cycle Iteration   4 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  2.242080370814341E-009  1.167682639356890E-008
+ j=           3  ||res||=  1.679616476215997E-009  7.521140735617297E-009
+ j=           2  ||res||=  5.546196755391028E-010  1.369989694582449E-009
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  2.592141935684855E-011  3.711462569806174E-011
+ Up V-cycle
+ j=           2  ||res||=  4.256076903504555E-010  9.383869030342546E-010
+ j=           3  ||res||=  1.296413231881415E-009  5.650048289943126E-009
+ j=           4  ||res||=  1.355970778639219E-009  6.998471401329584E-009
+ before exact solver: ||res||=  1.171103500874232E-009  4.646832543399099E-009
+  1.189254747087702E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  1.391071289804755E-009  1.002965178602137E-008
+  1.412637772441354E-009
+      After V-cycle 4: relative L2 residue =     1.92344381619E-02
+      After V-cycle 4: absolute L2 residue =     1.73012086693E-09
+----------------------- V-cycle Iteration   5 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.124889603435277E-009  5.912398091255248E-009
+ j=           3  ||res||=  8.270109665586197E-010  3.558168670885518E-009
+ j=           2  ||res||=  2.612518690532302E-010  6.029669635448301E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  7.828822206155661E-012  1.131634381175378E-011
+ Up V-cycle
+ j=           2  ||res||=  2.007078558261311E-010  4.294734705416519E-010
+ j=           3  ||res||=  6.486082511784218E-010  2.714965369713466E-009
+ j=           4  ||res||=  7.057040002844431E-010  3.699761440065652E-009
+ before exact solver: ||res||=  5.998310759511664E-010  2.392167952822409E-009
+  6.091248600300796E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  6.716678684272376E-010  4.948480633333463E-009
+  6.820815026537078E-010
+      After V-cycle 5: relative L2 residue =     9.28720351394E-03
+      After V-cycle 5: absolute L2 residue =     8.35375822246E-10
+----------------------- V-cycle Iteration   6 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  5.365733821407944E-010  2.889893041653908E-009
+ j=           3  ||res||=  3.863024644160080E-010  1.549457443988168E-009
+ j=           2  ||res||=  1.242881245335911E-010  2.757113906312208E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  4.072265950514600E-012  5.808676114893565E-012
+ Up V-cycle
+ j=           2  ||res||=  9.579896383894905E-011  1.997722676160185E-010
+ j=           3  ||res||=  3.045789656488446E-010  1.202149336095348E-009
+ j=           4  ||res||=  3.463618784198231E-010  1.865517164898705E-009
+ before exact solver: ||res||=  3.030194792732912E-010  1.306869096846572E-009
+  3.077136680888036E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  3.585698897098113E-010  2.615935472791640E-009
+  3.641290151226498E-010
+      After V-cycle 6: relative L2 residue =     4.95797093986E-03
+      After V-cycle 6: absolute L2 residue =     4.45965143796E-10
+----------------------- V-cycle Iteration   7 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  2.877098977882925E-010  1.561373263964853E-009
+ j=           3  ||res||=  1.996284965167153E-010  7.990852942551242E-010
+ j=           2  ||res||=  6.052845110073039E-011  1.340096767035987E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  6.118976711745686E-006  6.118979554769137E-006
+ Up V-cycle
+ j=           2  ||res||=  4.666605922513546E-011  9.701750906654779E-011
+ j=           3  ||res||=  1.584287975941020E-010  6.180649723880242E-010
+ j=           4  ||res||=  1.904671488454946E-010  1.035399924480945E-009
+ before exact solver: ||res||=  1.719098257209176E-010  6.828114724834842E-010
+  1.745738421351418E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  1.957133176861700E-010  1.543820373780591E-009
+  1.987475312559592E-010
+      After V-cycle 7: relative L2 residue =     2.70614107476E-03
+      After V-cycle 7: absolute L2 residue =     2.43415019607E-10
+----------------------- V-cycle Iteration   8 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.469361491999604E-010  8.372952725780664E-010
+ j=           3  ||res||=  9.797727888149548E-011  3.751202563147989E-010
+ j=           2  ||res||=  3.043097666170606E-011  6.526014290053926E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  8.453263516453187E-013  1.206995855790129E-012
+ Up V-cycle
+ j=           2  ||res||=  2.343742731752675E-011  4.808798976997342E-011
+ j=           3  ||res||=  7.778057450374913E-011  2.935367858535161E-010
+ j=           4  ||res||=  9.920566661792477E-011  5.540692583672294E-010
+ before exact solver: ||res||=  8.891952186485207E-011  3.863746734576068E-010
+  9.029675537339935E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  1.025255750082719E-010  7.730905688951325E-010
+  1.041150759028721E-010
+      After V-cycle 8: relative L2 residue =     1.41762809139E-03
+      After V-cycle 8: absolute L2 residue =     1.27514405247E-10
+----------------------- V-cycle Iteration   9 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  7.861695499762279E-011  4.494849825322367E-010
+ j=           3  ||res||=  5.019745337622538E-011  1.911723039049602E-010
+ j=           2  ||res||=  1.503341615995065E-011  3.239487073369065E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  4.858247531875953E-013  6.926228671230766E-013
+ Up V-cycle
+ j=           2  ||res||=  1.159736973260542E-011  2.372898225859893E-011
+ j=           3  ||res||=  3.998827265613423E-011  1.495247769254886E-010
+ j=           4  ||res||=  5.407442242276571E-011  3.018462042379349E-010
+ before exact solver: ||res||=  5.041600250209376E-011  2.098451064094935E-010
+  5.119719873625582E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  5.826854694784289E-011  4.687328779343070E-010
+  5.917188028133345E-011
+      After V-cycle 9: relative L2 residue =     8.05682740753E-04
+      After V-cycle 9: absolute L2 residue =     7.24704569052E-11
+----------------------- V-cycle Iteration  10 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  4.244292854655449E-011  2.502575880368092E-010
+ j=           3  ||res||=  2.564587455441810E-011  9.628066520550123E-011
+ j=           2  ||res||=  7.651043712161656E-012  1.624225101535632E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  2.141030872776343E-013  3.054174293254048E-013
+ Up V-cycle
+ j=           2  ||res||=  5.894393980651906E-012  1.201284810433479E-011
+ j=           3  ||res||=  2.044724623875234E-011  7.561790526750953E-011
+ j=           4  ||res||=  2.965924429181541E-011  1.683883948114598E-010
+ before exact solver: ||res||=  2.741973405704009E-011  1.166751197113709E-010
+  2.784450233741877E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  3.088077989131433E-011  2.442638685820609E-010
+  3.135953354283069E-011
+      After V-cycle10: relative L2 residue =     4.26990570748E-04
+      After V-cycle10: absolute L2 residue =     3.84074278758E-11
+----------------------- V-cycle Iteration  11 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  2.238440179093411E-011  1.335017292199091E-010
+ j=           3  ||res||=  1.303852481880233E-011  4.816766315986764E-011
+ j=           2  ||res||=  3.846622963006936E-012  8.118678331919927E-012
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.157660768620463E-013  1.648752087331701E-013
+ Up V-cycle
+ j=           2  ||res||=  2.965984726681449E-012  6.009344565981588E-012
+ j=           3  ||res||=  1.041071139803308E-011  3.799976154897506E-011
+ j=           4  ||res||=  1.578752603458145E-011  8.987752440770760E-011
+ before exact solver: ||res||=  1.491517242581936E-011  6.466494610655928E-011
+  1.514622502650966E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  1.728117770102835E-011  1.378652293526837E-010
+  1.754908814102337E-011
+      After V-cycle11: relative L2 residue =     2.38947915191E-04
+      After V-cycle11: absolute L2 residue =     2.14931556983E-11
+----------------------- V-cycle Iteration  12 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.239259575934848E-011  7.430332430768216E-011
+ j=           3  ||res||=  6.808681569968692E-012  2.521019058376621E-011
+ j=           2  ||res||=  1.967770563603306E-012  4.151599297798606E-012
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  5.646401075570280E-014  8.043312656579308E-014
+ Up V-cycle
+ j=           2  ||res||=  1.516511612762609E-012  3.077054056294203E-012
+ j=           3  ||res||=  5.443979018758502E-012  1.986859838119075E-011
+ j=           4  ||res||=  8.852244448125372E-012  5.051826234036502E-011
+ before exact solver: ||res||=  8.419357650644281E-012  3.543107240346484E-011
+  8.549798809164286E-012
+ Exact iterative Solver
+ After exact solver: ||res||=  9.513211713509876E-012  7.702598183198665E-011
+  9.660695220259695E-012
+      After V-cycle12: relative L2 residue =     1.31539767971E-04
+      After V-cycle12: absolute L2 residue =     1.18318869251E-11
+----------------------- V-cycle Iteration  13 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  6.627113655305540E-012  4.045025463587418E-011
+ j=           3  ||res||=  3.516791946293228E-012  1.288908110918466E-011
+ j=           2  ||res||=  1.010402222289804E-012  2.115186969944911E-012
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  2.862755515062789E-014  4.077734772292927E-014
+ Up V-cycle
+ j=           2  ||res||=  7.786331332023465E-013  1.573287285356947E-012
+ j=           3  ||res||=  2.814068177962143E-012  1.019622609578475E-011
+ j=           4  ||res||=  4.755288442253268E-012  2.733626057078164E-011
+ before exact solver: ||res||=  4.536098803180277E-012  1.973553727405169E-011
+  4.606359424224192E-012
+ Exact iterative Solver
+ After exact solver: ||res||=  5.204745680887512E-012  4.130084225038401E-011
+  5.285435345266677E-012
+      After V-cycle13: relative L2 residue =     7.19663464268E-05
+      After V-cycle13: absolute L2 residue =     6.47330983219E-12
+ 
+
+ -- Calculate another time step dt -- 
+ ---------------Non-solenoidal step---------------------
+ BEFORE BiCGSTAB
+ time_step_cn ie  MINMAX u_in            1 -1.290942454784270E-008
+  0.834139835886718     
+ time_step_cn ie  MINMAX u_out            1 -9.741811508907423E-007
+  0.834945338440102     
+ time_step_cn ie  MINMAX u_in            2 -1.772589686226461E-008
+  1.772589687006956E-008
+ time_step_cn ie  MINMAX u_out            2 -3.545179372452921E-008
+  3.545179374013912E-008
+ calling Lulocal_diag() from BiCGSTAB(), meth =            1
+BICGSTAB iteration   0  l2 error =  1.4819E-04 min_error_scale=  4.9383E-01 max_error_scale=  4.9383E-01
+BICGSTAB iteration   1  l2 error =  4.9985E-06 min_error_scale=  4.9383E-01 max_error_scale=  4.9383E-01
+BICGSTAB iteration   2  l2 error =  5.8799E-07 min_error_scale=  4.9383E-01 max_error_scale=  4.9383E-01
+ AFTER BiCGSTAB
+ time_step_cn ie  MINMAX u_in            1 -1.290942454784270E-008
+  0.834139835886718     
+ time_step_cn ie  MINMAX u_out            1 -1.567167001876708E-011
+  0.834931363069180     
+ time_step_cn ie  MINMAX u_in            2 -1.772589686226461E-008
+  1.772589687006956E-008
+ time_step_cn ie  MINMAX u_out            2 -3.049758327462891E-008
+  3.049758327641123E-008
+ ---------------Projection step---------------------
+ Linsolve: solve Lu(u)=f 
+ Initial iterative solver
+ after exactsolver: ||res||=  8.946452491287624E-008  7.222778163102047E-007
+  9.085153530748964E-008
+Initial error =      1.1126995193E-07
+scl_rhs =      1.2990342061E-07
+scaled tol =      1.2990342061E-11
+----------------------- V-cycle Iteration   1 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  6.618451670259574E-008  4.362735396495131E-007
+ j=           3  ||res||=  3.417609190198039E-008  1.586800115270193E-007
+ j=           2  ||res||=  1.683455500004293E-008  5.736963206342069E-008
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  6.642906045741926E-010  9.999572033941177E-010
+ Up V-cycle
+ j=           2  ||res||=  1.129128196784952E-008  2.947640045301261E-008
+ j=           3  ||res||=  1.477514922811303E-008  7.846312044473771E-008
+ j=           4  ||res||=  2.348918523671943E-008  1.477521384097732E-007
+ before exact solver: ||res||=  3.069567569234110E-008  2.701531482372839E-007
+  3.116825486482485E-008
+ Exact iterative Solver
+ After exact solver: ||res||=  1.734692763618250E-008  1.203919517886840E-007
+  1.761587192890308E-008
+      After V-cycle 1: relative L2 residue =     1.66084531867E-01
+      After V-cycle 1: absolute L2 residue =     2.15749488000E-08
+----------------------- V-cycle Iteration   2 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.636376683864989E-008  1.010494168240407E-007
+ j=           3  ||res||=  1.196410596215396E-008  5.766833766753765E-008
+ j=           2  ||res||=  5.338378195426694E-009  1.437163619405408E-008
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  4.221874354272563E-010  6.032248281054596E-010
+ Up V-cycle
+ j=           2  ||res||=  4.016573539404058E-009  9.321237661227142E-009
+ j=           3  ||res||=  8.181658309666132E-009  3.956368321662758E-008
+ j=           4  ||res||=  8.677994418180373E-009  4.831759932648150E-008
+ before exact solver: ||res||=  7.220621396692766E-009  2.761822544386118E-008
+  7.332540216007006E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  8.501491749865997E-009  6.340464126382059E-008
+  8.633300143105454E-009
+      After V-cycle 2: relative L2 residue =     8.13957786772E-02
+      After V-cycle 2: absolute L2 residue =     1.05735900735E-08
+----------------------- V-cycle Iteration   3 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  6.871625597378731E-009  4.022447336878655E-008
+ j=           3  ||res||=  5.196850598046598E-009  2.347973619008408E-008
+ j=           2  ||res||=  2.061420601927952E-009  4.893867095024479E-009
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  5.757118845827462E-011  8.401660867023263E-011
+ Up V-cycle
+ j=           2  ||res||=  1.578435963816558E-009  3.443841237011059E-009
+ j=           3  ||res||=  3.900884212862823E-009  1.742173576267264E-008
+ j=           4  ||res||=  4.031550170017476E-009  2.053790301002239E-008
+ before exact solver: ||res||=  3.220069572113624E-009  1.334237909639647E-008
+  3.269922989719663E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  3.727233539266776E-009  2.407281338089924E-008
+  3.785019971755182E-009
+      After V-cycle 3: relative L2 residue =     3.56856176437E-02
+      After V-cycle 3: absolute L2 residue =     4.63568379852E-09
+----------------------- V-cycle Iteration   4 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  3.229080558489604E-009  1.620804113020430E-008
+ j=           3  ||res||=  2.465615236535493E-009  1.051625091221669E-008
+ j=           2  ||res||=  8.400685048724480E-010  2.019088203177669E-009
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  4.239290732725082E-011  6.052394331805787E-011
+ Up V-cycle
+ j=           2  ||res||=  6.477122890903975E-010  1.394402487083988E-009
+ j=           3  ||res||=  1.915506850523277E-009  7.954795383087187E-009
+ j=           4  ||res||=  1.968982910955060E-009  9.735362570017479E-009
+ before exact solver: ||res||=  1.723472467503777E-009  6.448325947875098E-009
+  1.750184082382234E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  2.023596216291232E-009  1.415618284374644E-008
+  2.054968836812611E-009
+      After V-cycle 4: relative L2 residue =     1.93744901552E-02
+      After V-cycle 4: absolute L2 residue =     2.51681254376E-09
+----------------------- V-cycle Iteration   5 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.643028775986494E-009  8.270242679880238E-009
+ j=           3  ||res||=  1.229552979529663E-009  5.074644486653456E-009
+ j=           2  ||res||=  3.974417635890274E-010  8.931076508242928E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.159384678490122E-011  1.678896021692730E-011
+ Up V-cycle
+ j=           2  ||res||=  3.058005657056682E-010  6.427385244344224E-010
+ j=           3  ||res||=  9.674998273260742E-010  3.897706189202942E-009
+ j=           4  ||res||=  1.033392635278407E-009  5.185638149790509E-009
+ before exact solver: ||res||=  8.853993665474350E-010  3.338157157068986E-009
+  8.991175427634156E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  9.795951289857773E-010  6.951215245553005E-009
+  9.947826603054009E-010
+      After V-cycle 5: relative L2 residue =     9.37892901995E-03
+      After V-cycle 5: absolute L2 residue =     1.21835496136E-09
+----------------------- V-cycle Iteration   6 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  7.894438505555884E-010  4.069278951185066E-009
+ j=           3  ||res||=  5.779913372417900E-010  2.237130150835261E-009
+ j=           2  ||res||=  1.879878211646189E-010  4.108491796571109E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  6.264842175513593E-012  8.943695700772940E-012
+ Up V-cycle
+ j=           2  ||res||=  1.450172497846254E-010  2.990917838230650E-010
+ j=           3  ||res||=  4.564849735874691E-010  1.744317258797765E-009
+ j=           4  ||res||=  5.089973365019912E-010  2.632260116869211E-009
+ before exact solver: ||res||=  4.521885344289900E-010  1.828837540228998E-009
+  4.591934642366253E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  5.251981566546203E-010  3.723974704046162E-009
+  5.333405301168319E-010
+      After V-cycle 6: relative L2 residue =     5.02839783506E-03
+      After V-cycle 6: absolute L2 residue =     6.53206078966E-10
+----------------------- V-cycle Iteration   7 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  4.231953543272342E-010  2.214526354515791E-009
+ j=           3  ||res||=  2.987438269912422E-010  1.166356205606176E-009
+ j=           2  ||res||=  9.120231482742409E-011  1.996204464200405E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  3.034414032847458E-012  4.341999179267834E-012
+ Up V-cycle
+ j=           2  ||res||=  7.035636636000194E-011  1.450360193275206E-010
+ j=           3  ||res||=  2.373585588741844E-010  9.054523390373314E-010
+ j=           4  ||res||=  2.795272246884839E-010  1.469535331564796E-009
+ before exact solver: ||res||=  2.526135107199276E-010  9.591494449138362E-010
+  2.565280380294942E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  2.838074075685259E-010  2.182714147912952E-009
+  2.882073296319016E-010
+      After V-cycle 7: relative L2 residue =     2.71725291916E-03
+      After V-cycle 7: absolute L2 residue =     3.52980448864E-10
+----------------------- V-cycle Iteration   8 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  2.154599108564897E-010  1.187665071522818E-009
+ j=           3  ||res||=  1.464285289710049E-010  5.489950730288902E-010
+ j=           2  ||res||=  4.577856478531917E-011  9.731947177453920E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.281147270260926E-012  1.829116409368659E-012
+ Up V-cycle
+ j=           2  ||res||=  3.526707639282369E-011  7.193923844974322E-011
+ j=           3  ||res||=  1.162909213128696E-010  4.309148077872230E-010
+ j=           4  ||res||=  1.450196889259217E-010  7.863420812695034E-010
+ before exact solver: ||res||=  1.312787804439571E-010  5.462343528503865E-010
+  1.333121054578076E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  1.493315780026113E-010  1.106910028731095E-009
+  1.516467038577740E-010
+      After V-cycle 8: relative L2 residue =     1.42974312716E-03
+      After V-cycle 8: absolute L2 residue =     1.85728522813E-10
+----------------------- V-cycle Iteration   9 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.153079876852780E-010  6.414827400124029E-010
+ j=           3  ||res||=  7.506015559872490E-011  2.820022438837668E-010
+ j=           2  ||res||=  2.253766235926933E-011  4.829967092371355E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  7.426086985059676E-013  1.059029199064963E-012
+ Up V-cycle
+ j=           2  ||res||=  1.739221845425430E-011  3.542897874968440E-011
+ j=           3  ||res||=  5.981961254093767E-011  2.209689072498904E-010
+ j=           4  ||res||=  7.908034678392099E-011  4.307869925831585E-010
+ before exact solver: ||res||=  7.384758110108328E-011  2.968905208113869E-010
+  7.499182855417279E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  8.413112451673004E-011  6.687525961377562E-010
+  8.543538950602288E-011
+      After V-cycle 9: relative L2 residue =     8.05494994980E-04
+      After V-cycle 9: absolute L2 residue =     1.04636555133E-10
+----------------------- V-cycle Iteration  10 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  6.177584662147392E-011  3.561858716864736E-010
+ j=           3  ||res||=  3.819583396678460E-011  1.415909240450770E-010
+ j=           2  ||res||=  1.146047238810003E-011  2.419601604184501E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  3.200932607462719E-013  4.567133809720820E-013
+ Up V-cycle
+ j=           2  ||res||=  8.829695978514563E-012  1.793518125554300E-011
+ j=           3  ||res||=  3.045356123577328E-011  1.114108592662587E-010
+ j=           4  ||res||=  4.302943240306484E-011  2.394489504759055E-010
+ before exact solver: ||res||=  3.992700030787444E-011  1.655085552582922E-010
+  4.054550634822873E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  4.453736943616827E-011  3.477221630045241E-010
+  4.522783595516357E-011
+      After V-cycle10: relative L2 residue =     4.26413406743E-04
+      After V-cycle10: absolute L2 residue =     5.53925601302E-11
+----------------------- V-cycle Iteration  11 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  3.261661369941256E-011  1.905002340974623E-010
+ j=           3  ||res||=  1.942579779666591E-011  7.114716254942900E-011
+ j=           2  ||res||=  5.737760000442814E-012  1.207837752538946E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.760584241479630E-013  2.509375612080217E-013
+ Up V-cycle
+ j=           2  ||res||=  4.425203570964877E-012  8.943889983830256E-012
+ j=           3  ||res||=  1.551379722078002E-011  5.618602190964077E-011
+ j=           4  ||res||=  2.294894148959998E-011  1.283195623382878E-010
+ before exact solver: ||res||=  2.177191401666556E-011  9.157907484814569E-011
+  2.210919029325262E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  2.488867822003816E-011  1.980006603905736E-010
+  2.527452292990694E-011
+      After V-cycle11: relative L2 residue =     2.38291202724E-04
+      After V-cycle11: absolute L2 residue =     3.09548423353E-11
+----------------------- V-cycle Iteration  12 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.794073750495316E-011  1.060284881511098E-010
+ j=           3  ||res||=  1.010955226138020E-011  3.712597474127137E-011
+ j=           2  ||res||=  2.933680983455776E-012  6.167230127776922E-012
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  8.371482521825499E-014  1.194045665338684E-013
+ Up V-cycle
+ j=           2  ||res||=  2.260865980915397E-012  4.577918926188424E-012
+ j=           3  ||res||=  8.082948652404193E-012  2.929181883133850E-011
+ j=           4  ||res||=  1.278258820581685E-011  7.200212037676277E-011
+ before exact solver: ||res||=  1.215673061872532E-011  5.027048573172238E-011
+  1.234506915337517E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  1.358831330962264E-011  1.092055212627460E-010
+  1.379897141118830E-011
+      After V-cycle12: relative L2 residue =     1.30098340651E-04
+      After V-cycle12: absolute L2 residue =     1.69002194663E-11
+----------------------- V-cycle Iteration  13 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  9.561811400994122E-012  5.754011978596675E-011
+ j=           3  ||res||=  5.208387522562873E-012  1.894062605600527E-011
+ j=           2  ||res||=  1.499210371686430E-012  3.130782826705733E-012
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  4.315204744817039E-014  6.159732481733762E-014
+ Up V-cycle
+ j=           2  ||res||=  1.155523729572521E-012  2.329850665115460E-012
+ j=           3  ||res||=  4.168049011563895E-012  1.500049330570979E-011
+ j=           4  ||res||=  6.846750704650183E-012  3.888563329907682E-011
+ before exact solver: ||res||=  6.555096203422344E-012  2.795484605292737E-011
+  6.656630808880620E-012
+ Exact iterative Solver
+ After exact solver: ||res||=  7.450399695757944E-012  5.914260969921201E-011
+  7.565902675485523E-012
+      After V-cycle13: relative L2 residue =     7.13322286332E-05
+      After V-cycle13: absolute L2 residue =     9.26630049925E-12
+ 
+
+ Relative error            1  3.021222262433033E-005
+ Relative error            2  8.776367661627015E-009
+ Using Relative Error 
+Time iteration   1 dt = 1.00E-04 L2 error = 3.02E-05
+ Increasing dt by 25%
+ Field var stats, After time advancement
+ MINMAX(u_i)                  Velocity_u_@t  -1.47178643E-08  8.34932465E-01
+ 
+ MINMAX(u_i)                  Velocity_v_@t  -5.04496350E-08  5.04496348E-08
+ 
+ MINMAX(u_i)                       Pressure  -1.25938929E-04  1.90980570E-06
+ 
+ CFL =   1.113243287120818E-003
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   1 =  7.0245E-01 scalecoeff =  1.0000E+00
+(before filtering =  7.0245E-01)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   2 =  7.0245E-01 scalecoeff =  1.0000E+00
+(before filtering =  7.0245E-01)
+           1  scl=  0.702449229786298      Uminmax= -1.471786430396505E-008
+  0.834932465340613       0.834932465340613     
+           2  scl=  0.702449229786298      Uminmax= -5.044963499563524E-008
+  5.044963484608190E-008  5.044963499563524E-008
+           3  scl=   1.00000000000000      Uminmax= -1.259389293049046E-004
+  1.909805702128144E-006  1.259389293049046E-004
+           1  scl=  0.702449229786298      COEFminmax= -8.983399023562710E-004
+  0.839079963532407       0.839079963532407     
+           2  scl=  0.702449229786298      COEFminmax= -2.816017431993491E-008
+  2.816017431640108E-008  2.816017431993491E-008
+           3  scl=   1.00000000000000      COEFminmax= -7.449636316069917E-005
+  5.045793921490273E-005  7.449636316069917E-005
+after  max_level MAXVAL(ABS(u_old)) =         0.83907996353240699161
+Calling significant_wlt for eqn    1,         1056 active wlts
+ WRK # n_sig significant  =           32
+After significant_wlt there are now,           32 active wlts
+Calling significant_wlt for eqn    2,           32 active wlts
+ WRK # n_sig significant  =           32
+After significant_wlt there are now,           32 active wlts
+ after significant_wlt             32
+ Entering adjacent_wlt() j_in, j_out =           4           4
+ sig+adj =          32
+ Adjacent_wlt before include j<= j_mn , COUNT(i_c) =           32           4
+           4
+ leaving adjacent_wlt() COUNT(i_c) j_in, j_out =        1056           4
+           4
+After adjacent_wlt for eqn    1,         1056 active wlts
+ Entering adjacent_wlt() j_in, j_out =           4           4
+ sig+adj =        1056
+ Adjacent_wlt before include j<= j_mn , COUNT(i_c) =         1056           4
+           4
+ leaving adjacent_wlt() COUNT(i_c) j_in, j_out =        1056           4
+           4
+After adjacent_wlt for eqn    2,         1056 active wlts
+ after adjacent_wlt COUNT(i_c)         1056
+after  adjacent_wlt MAXVAL(ABS(u_old)) =         0.83907996353240699161
+ in add_nodes COUNT(i_c)         1056
+ in additional_nodes COUNT(i_c)         1056
+ in zone_wlt COUNT(i_c)         1056
+ in zone_wlt COUNT(i_c)         1056
+ in zone_wlt COUNT(i_c)         1056
+After zone_wlt ,         1056 active wlts
+After reconstr_check ,         1056 active wlts
+After reconstr_check ,         1056 active wlts
+After reconstr_check ,         1056 active wlts
+ TEST 1 nwlt, nwlt_old         1056        1056
+ TEST 1.5 nwlt, nwlt_old         1056        1056          31          32
+           0
+MK INDX j_lev = 004  j = 001   2**(j_lev-j) = 008
+MK INDX j_lev = 004  j = 002   2**(j_lev-j) = 004
+MK INDX j_lev = 004  j = 003   2**(j_lev-j) = 002
+MK INDX j_lev = 004  j = 004   2**(j_lev-j) = 001
+ Total # of points in i_d mask before:        1056
+ Total # of points in i_d mask after:         1056
+Before reonstruction check on ghost points, COUNT(i_d) = 0000001056
+After  reonstruction check on ghost points, COUNT(i_d)  = 0000001056
+ mask T T T
+ Field var stats, After grid adaptation. (Interpolation to new grid)
+ MINMAX(u_i)                  Velocity_u_@t  -1.47178643E-08  8.34932465E-01
+ 
+ MINMAX(u_i)                  Velocity_v_@t  -5.04496350E-08  5.04496348E-08
+ 
+ MINMAX(u_i)                       Pressure  -1.25938929E-04  1.90980570E-06
+ 
+t= 2.00E-04 dt= 1.25E-04 cpu= 1.56E+01 j_lev=  4 nwlt=       1056
+
+ 
+********************************************************************************
+* It          =      1
+* t           =  2.00E-04
+* dt          =  1.25E-04
+* j_lev       =  4
+* nwlt        =       1056 (% =   100.0000)
+* nwlt+nghost =       1056 (% =   100.0000)
+* nxyz        = (  32,  32,   1)
+* cpu         = 1.56E+01
+********************************************************************************
+ 
+ TEST sum dA =    1.50000000000000     
+ TEST area =    1.50000000000000     
+ TEST sum dA/area =    1.00000000000000     
+ 
+ ====================================================
+ == Compare Result to User Provided Exact Solution ==
+ ====================================================
+ie= 1 L2 error   =  0.34045E+01 scl =  0.70245E+00
+      Linf error =  0.16507E+00
+
+ie= 2 L2 error   =  0.56516E-06 scl =  0.70245E+00
+      Linf error =  0.50450E-07
+
+ie= 1 Rel. L2  error   =  0.14291E+00 scl =  0.70245E+00
+      Rel. Linf error  =  0.16507E+00
+
+ie= 2 Rel. L2  error   =  0.21630E-07 scl =  0.70245E+00
+      Rel. Linf error  =  0.50450E-07
+
+ ====================================================
+ 
+ 
+ Begin Iteration            2
+ Field var stats, begining of time step
+ MINMAX(u_i)                  Velocity_u_@t  -1.47178643E-08  8.34932465E-01
+ 
+ MINMAX(u_i)                  Velocity_v_@t  -5.04496350E-08  5.04496348E-08
+ 
+ MINMAX(u_i)                       Pressure  -1.25938929E-04  1.90980570E-06
+ 
+ eps =   1.000000000000000E-003
+ ------------------------------Adaptive time step ----------------------------
+ -- Calculate solution with time step 2*dt -- 
+ ---------------Non-solenoidal step---------------------
+ BEFORE BiCGSTAB
+ time_step_cn ie  MINMAX u_in            1 -1.471786430392808E-008
+  0.834932465340613     
+ time_step_cn ie  MINMAX u_out            1 -1.471786430392808E-008
+  0.834932465340613     
+ time_step_cn ie  MINMAX u_in            2 -5.044963499563524E-008
+  5.044963484608190E-008
+ time_step_cn ie  MINMAX u_out            2 -5.044963499563524E-008
+  5.044963484608190E-008
+ calling Lulocal_diag() from BiCGSTAB(), meth =            1
+BICGSTAB iteration   0  l2 error =  1.5595E-03 min_error_scale=  4.9343E-01 max_error_scale=  4.9343E-01
+BICGSTAB iteration   1  l2 error =  1.9047E-04 min_error_scale=  4.9343E-01 max_error_scale=  4.9343E-01
+BICGSTAB iteration   2  l2 error =  2.5882E-05 min_error_scale=  4.9343E-01 max_error_scale=  4.9343E-01
+BICGSTAB iteration   3  l2 error =  6.9980E-06 min_error_scale=  4.9343E-01 max_error_scale=  4.9343E-01
+BICGSTAB iteration   4  l2 error =  1.5884E-06 min_error_scale=  4.9343E-01 max_error_scale=  4.9343E-01
+BICGSTAB iteration   5  l2 error =  8.3957E-08 min_error_scale=  4.9343E-01 max_error_scale=  4.9343E-01
+ AFTER BiCGSTAB
+ time_step_cn ie  MINMAX u_in            1 -1.471786430392808E-008
+  0.834932465340613     
+ time_step_cn ie  MINMAX u_out            1 -1.377154236221636E-013
+  0.836904885488117     
+ time_step_cn ie  MINMAX u_in            2 -5.044963499563524E-008
+  5.044963484608190E-008
+ time_step_cn ie  MINMAX u_out            2 -1.115590616562735E-007
+  1.115590614027391E-007
+ ---------------Projection step---------------------
+ Linsolve: solve Lu(u)=f 
+ Initial iterative solver
+ after exactsolver: ||res||=  5.373376354244522E-008  3.807430615911601E-007
+  5.456657826940423E-008
+Initial error =      6.6830136885E-08
+scl_rhs =      9.4792110487E-08
+scaled tol =      9.4792110487E-12
+----------------------- V-cycle Iteration   1 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  5.057167601066912E-008  3.127404060748716E-007
+ j=           3  ||res||=  2.926953382279595E-008  1.318498561711706E-007
+ j=           2  ||res||=  1.571028888633601E-008  5.116084849082723E-008
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  6.766378393303866E-010  1.003040986892878E-009
+ Up V-cycle
+ j=           2  ||res||=  1.091091137397038E-008  2.703439814487306E-008
+ j=           3  ||res||=  1.317718272249595E-008  6.749286146146075E-008
+ j=           4  ||res||=  1.861017103182117E-008  1.125597291419104E-007
+ before exact solver: ||res||=  1.344347112293324E-008  8.915024342287671E-008
+  1.365158521133030E-008
+ Exact iterative Solver
+ After exact solver: ||res||=  1.372110324009818E-008  9.890366665304073E-008
+  1.393384334903541E-008
+      After V-cycle 1: relative L2 residue =     1.80029784048E-01
+      After V-cycle 1: absolute L2 residue =     1.70654031805E-08
+----------------------- V-cycle Iteration   2 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.198511538998077E-008  7.170609885454021E-008
+ j=           3  ||res||=  9.227895380469245E-009  4.145745762999373E-008
+ j=           2  ||res||=  4.221765657614435E-009  1.067105522805644E-008
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  4.786958668122243E-010  6.790063371126045E-010
+ Up V-cycle
+ j=           2  ||res||=  3.218875928325777E-009  6.932485682938907E-009
+ j=           3  ||res||=  6.690839713673210E-009  2.989205215215539E-008
+ j=           4  ||res||=  6.824712777344087E-009  3.581249654552525E-008
+ before exact solver: ||res||=  5.651500990767556E-009  2.240748076668484E-008
+  5.739082719193250E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  6.782728210541862E-009  4.600754047879458E-008
+  6.887883727763034E-009
+      After V-cycle 2: relative L2 residue =     8.89936960676E-02
+      After V-cycle 2: absolute L2 residue =     8.43590027032E-09
+----------------------- V-cycle Iteration   3 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  5.745281546367674E-009  3.077686723325264E-008
+ j=           3  ||res||=  4.476952574351350E-009  1.877922135237517E-008
+ j=           2  ||res||=  1.832899576910430E-009  4.046811262678244E-009
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.968027314829277E-011  3.021263064605392E-011
+ Up V-cycle
+ j=           2  ||res||=  1.398181659964557E-009  2.958022230838561E-009
+ j=           3  ||res||=  3.387349577932302E-009  1.411451047693349E-008
+ j=           4  ||res||=  3.417653999996886E-009  1.628752700126348E-008
+ before exact solver: ||res||=  2.898467149210440E-009  9.667115688785034E-009
+  2.943381946706749E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  3.230141628396392E-009  2.055599785056243E-008
+  3.280221197575964E-009
+      After V-cycle 3: relative L2 residue =     4.23815238220E-02
+      After V-cycle 3: absolute L2 residue =     4.01743408876E-09
+----------------------- V-cycle Iteration   4 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  2.634236811058140E-009  1.275146964913122E-008
+ j=           3  ||res||=  2.028138873409692E-009  8.044253467180720E-009
+ j=           2  ||res||=  6.882004849513962E-010  1.574116100384807E-009
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  4.577153927486064E-011  6.531140768766543E-011
+ Up V-cycle
+ j=           2  ||res||=  5.336146969600947E-010  1.088331024571620E-009
+ j=           3  ||res||=  1.594044387526282E-009  6.218928845783517E-009
+ j=           4  ||res||=  1.625689888847626E-009  7.649119416571154E-009
+ before exact solver: ||res||=  1.401752181228036E-009  5.160556524003307E-009
+  1.423462414653283E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  1.610979924708545E-009  1.056513730806579E-008
+  1.635955670582650E-009
+      After V-cycle 4: relative L2 residue =     2.11370788884E-02
+      After V-cycle 4: absolute L2 residue =     2.00362831737E-09
+----------------------- V-cycle Iteration   5 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.354465956734054E-009  6.507951285463448E-009
+ j=           3  ||res||=  1.030642798207488E-009  4.015671416300303E-009
+ j=           2  ||res||=  3.512740480388596E-010  7.586487682764007E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  6.303316226191713E-012  9.128201266277766E-012
+ Up V-cycle
+ j=           2  ||res||=  2.692706206817776E-010  5.596774958017386E-010
+ j=           3  ||res||=  8.087546084775762E-010  3.093498310114323E-009
+ j=           4  ||res||=  8.529052393246050E-010  4.061306081081048E-009
+ before exact solver: ||res||=  7.566131177264805E-010  2.627108969551627E-009
+  7.683379170520806E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  8.581187429712669E-010  6.002873302094321E-009
+  8.714221712371010E-010
+      After V-cycle 5: relative L2 residue =     1.12590576320E-02
+      After V-cycle 5: absolute L2 residue =     1.06726983504E-09
+----------------------- V-cycle Iteration   6 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  6.802109729924612E-010  3.360295062106942E-009
+ j=           3  ||res||=  5.022518793605638E-010  1.904052773449685E-009
+ j=           2  ||res||=  1.574965747325671E-010  3.420352995667448E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  6.947696314537189E-012  9.921396036234919E-012
+ Up V-cycle
+ j=           2  ||res||=  1.218947649376287E-010  2.464487449554562E-010
+ j=           3  ||res||=  3.988272916310875E-010  1.489448007222550E-009
+ j=           4  ||res||=  4.399043215121183E-010  2.202494721212954E-009
+ before exact solver: ||res||=  3.892229656259643E-010  1.443974655220319E-009
+  3.952520445217643E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  4.341944045490912E-010  3.004957789543864E-009
+  4.409257804436259E-010
+      After V-cycle 6: relative L2 residue =     5.69690436774E-03
+      After V-cycle 6: absolute L2 residue =     5.40021588263E-10
+----------------------- V-cycle Iteration   7 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  3.490958427262134E-010  1.764326432617799E-009
+ j=           3  ||res||=  2.503198432029681E-010  9.292645986610618E-010
+ j=           2  ||res||=  8.085937679011561E-011  1.705802301449723E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.835326272913116E-012  2.620356955046058E-012
+ Up V-cycle
+ j=           2  ||res||=  6.216043226574892E-011  1.268620150588597E-010
+ j=           3  ||res||=  1.981401347877752E-010  7.266532294080784E-010
+ j=           4  ||res||=  2.302977808275776E-010  1.172157887919823E-009
+ before exact solver: ||res||=  2.109214410197676E-010  7.894608393669904E-010
+  2.141894527607120E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  2.385941967725972E-010  1.770464232421643E-009
+  2.422930654277750E-010
+      After V-cycle 7: relative L2 residue =     3.13050514152E-03
+      After V-cycle 7: absolute L2 residue =     2.96747189256E-10
+----------------------- V-cycle Iteration   8 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.847063510643803E-010  9.815542683147132E-010
+ j=           3  ||res||=  1.266215724963602E-010  4.703260364137141E-010
+ j=           2  ||res||=  3.809145651706663E-011  8.118581682384669E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.475456827035392E-012  2.107606906119553E-012
+ Up V-cycle
+ j=           2  ||res||=  2.944742616753206E-011  5.921459012358720E-011
+ j=           3  ||res||=  1.009695872582884E-010  3.695612559836776E-010
+ j=           4  ||res||=  1.246147512774280E-010  6.560808718469359E-010
+ before exact solver: ||res||=  1.136774119365427E-010  4.374035045074797E-010
+  1.154385767545460E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  1.252672646897985E-010  9.394006263384081E-010
+  1.272092715865470E-010
+      After V-cycle 8: relative L2 residue =     1.64358512716E-03
+      After V-cycle 8: absolute L2 residue =     1.55798902969E-10
+----------------------- V-cycle Iteration   9 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  9.538385260711213E-011  5.229309180694069E-010
+ j=           3  ||res||=  6.309666852532675E-011  2.290311305117142E-010
+ j=           2  ||res||=  1.963772338677312E-011  4.083786616381913E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  4.718651893137661E-013  6.736310303241485E-013
+ Up V-cycle
+ j=           2  ||res||=  1.510801761361369E-011  3.051754557939696E-011
+ j=           3  ||res||=  5.016948605448628E-011  1.805278601285757E-010
+ j=           4  ||res||=  6.524954204869959E-011  3.496948809819340E-010
+ before exact solver: ||res||=  6.081733473918628E-011  2.443346630978561E-010
+  6.175944461803521E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  6.850659132653823E-011  5.263474004105289E-010
+  6.956863317285567E-011
+      After V-cycle 9: relative L2 residue =     8.98849347800E-04
+      After V-cycle 9: absolute L2 residue =     8.52038266882E-11
+----------------------- V-cycle Iteration  10 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  5.161647870997851E-011  2.896491190306789E-010
+ j=           3  ||res||=  3.247098100626294E-011  1.190418644803142E-010
+ j=           2  ||res||=  9.500174321373042E-012  2.004728049161017E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  3.440504102830064E-013  4.915332213683752E-013
+ Up V-cycle
+ j=           2  ||res||=  7.339599732920967E-012  1.471594734142463E-011
+ j=           3  ||res||=  2.595516037114590E-011  9.385406863267051E-011
+ j=           4  ||res||=  3.593456886919557E-011  1.956376466765352E-010
+ before exact solver: ||res||=  3.367239565735807E-011  1.340208798022494E-010
+  3.419409056426503E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  3.737743396653734E-011  2.956642259245620E-010
+  3.795688445988097E-011
+      After V-cycle10: relative L2 residue =     4.90415281791E-04
+      After V-cycle10: absolute L2 residue =     4.64874995762E-11
+----------------------- V-cycle Iteration  11 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  2.728144786940165E-011  1.574660123366969E-010
+ j=           3  ||res||=  1.649451564403304E-011  5.962756180079046E-011
+ j=           2  ||res||=  4.932780821020747E-012  1.021619539493660E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.220541396123802E-013  1.751281122245424E-013
+ Up V-cycle
+ j=           2  ||res||=  3.796188702972111E-012  7.641281169005861E-012
+ j=           3  ||res||=  1.316159063046695E-011  4.713294696396481E-011
+ j=           4  ||res||=  1.917788527510403E-011  1.060696823246758E-010
+ before exact solver: ||res||=  1.809697695885194E-011  7.480261461452014E-011
+  1.837729653788166E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  2.025499450087757E-011  1.591946266348790E-010
+  2.056900338565077E-011
+      After V-cycle11: relative L2 residue =     2.65758207900E-04
+      After V-cycle11: absolute L2 residue =     2.51917814062E-11
+----------------------- V-cycle Iteration  12 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.477134082835001E-011  8.612733818748840E-011
+ j=           3  ||res||=  8.535668106060861E-012  3.097097165547490E-011
+ j=           2  ||res||=  2.445987315775552E-012  5.115055029674731E-012
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  8.162655709971995E-014  1.187722384460429E-013
+ Up V-cycle
+ j=           2  ||res||=  1.888142889361736E-012  3.779703693588803E-012
+ j=           3  ||res||=  6.833977004980575E-012  2.450735505155865E-011
+ j=           4  ||res||=  1.050179410521929E-011  5.843730480500494E-011
+ before exact solver: ||res||=  1.002608061600378E-011  4.110381926443776E-011
+  1.018140688023325E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  1.124652451281832E-011  9.045400910793545E-011
+  1.142087503178757E-011
+      After V-cycle12: relative L2 residue =     1.47561416768E-04
+      After V-cycle12: absolute L2 residue =     1.39876581220E-11
+----------------------- V-cycle Iteration  13 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  7.996540836880077E-012  4.750184473020772E-011
+ j=           3  ||res||=  4.428751362200793E-012  1.601993029132809E-011
+ j=           2  ||res||=  1.277251207747896E-012  2.643696418467699E-012
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  3.275931853512325E-014  4.798244140838152E-014
+ Up V-cycle
+ j=           2  ||res||=  9.832776632497333E-013  1.976551986087750E-012
+ j=           3  ||res||=  3.543542642680753E-012  1.268006250899924E-011
+ j=           4  ||res||=  5.728214680684495E-012  3.222013272110264E-011
+ before exact solver: ||res||=  5.474152394798475E-012  2.274262516516385E-011
+  5.558949918352669E-012
+ Exact iterative Solver
+ After exact solver: ||res||=  6.102328434007009E-012  4.874496557113230E-011
+  6.196931488530161E-012
+      After V-cycle13: relative L2 residue =     8.00663686030E-05
+      After V-cycle13: absolute L2 residue =     7.58966005894E-12
+ 
+
+ -- Calculate solution with time step dt -- 
+ ---------------Non-solenoidal step---------------------
+ BEFORE BiCGSTAB
+ time_step_cn ie  MINMAX u_in            1 -1.471786430392808E-008
+  0.834932465340613     
+ time_step_cn ie  MINMAX u_out            1 -1.370234002305066E-008
+  0.836904888697146     
+ time_step_cn ie  MINMAX u_in            2 -5.044963499563524E-008
+  5.044963484608190E-008
+ time_step_cn ie  MINMAX u_out            2 -1.008569003776617E-007
+  1.008569006479398E-007
+ calling Lulocal_diag() from BiCGSTAB(), meth =            1
+BICGSTAB iteration   0  l2 error =  1.0292E-03 min_error_scale=  4.9343E-01 max_error_scale=  4.9343E-01
+BICGSTAB iteration   1  l2 error =  4.3106E-05 min_error_scale=  4.9343E-01 max_error_scale=  4.9343E-01
+BICGSTAB iteration   2  l2 error =  3.6287E-06 min_error_scale=  4.9343E-01 max_error_scale=  4.9343E-01
+BICGSTAB iteration   3  l2 error =  8.9227E-07 min_error_scale=  4.9343E-01 max_error_scale=  4.9343E-01
+ AFTER BiCGSTAB
+ time_step_cn ie  MINMAX u_in            1 -1.471786430392808E-008
+  0.834932465340613     
+ time_step_cn ie  MINMAX u_out            1 -5.098456925332934E-012
+  0.835928431301794     
+ time_step_cn ie  MINMAX u_in            2 -5.044963499563524E-008
+  5.044963484608190E-008
+ time_step_cn ie  MINMAX u_out            2 -7.772106066408841E-008
+  7.772106061223151E-008
+ ---------------Projection step---------------------
+ Linsolve: solve Lu(u)=f 
+ Initial iterative solver
+ after exactsolver: ||res||=  5.994138303240427E-009  3.341698575582594E-008
+  6.087045810955524E-009
+Initial error =      7.4550781389E-09
+scl_rhs =      1.6027922671E-08
+scaled tol =      1.6027922671E-12
+----------------------- V-cycle Iteration   1 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  4.951126287422996E-009  2.420819524055975E-008
+ j=           3  ||res||=  2.790833697171827E-009  1.065533729874207E-008
+ j=           2  ||res||=  1.609598307149114E-009  4.227524065378381E-009
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  7.830129881836341E-011  1.121609290540614E-010
+ Up V-cycle
+ j=           2  ||res||=  1.168809549478205E-009  2.456184180770983E-009
+ j=           3  ||res||=  1.294898702621811E-009  5.667864997449243E-009
+ j=           4  ||res||=  1.709156534907259E-009  8.972519840403706E-009
+ before exact solver: ||res||=  1.561374888770254E-009  7.743875984176174E-009
+  1.585492206137168E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  1.644916016625877E-009  9.767486683577499E-009
+  1.670417043258296E-009
+      After V-cycle 1: relative L2 residue =     1.27641912732E-01
+      After V-cycle 1: absolute L2 residue =     2.04583470682E-09
+----------------------- V-cycle Iteration   2 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.434964207388878E-009  6.806134196195453E-009
+ j=           3  ||res||=  1.113821235097203E-009  3.996647599825877E-009
+ j=           2  ||res||=  5.468933291312887E-010  1.178222672843146E-009
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  5.123773193235939E-011  7.274817765083139E-011
+ Up V-cycle
+ j=           2  ||res||=  4.229506881906007E-010  8.184357343481590E-010
+ j=           3  ||res||=  8.038347068578022E-010  2.921788514092329E-009
+ j=           4  ||res||=  7.982297886255831E-010  3.542463302203099E-009
+ before exact solver: ||res||=  7.045081518352377E-010  2.061055068380777E-009
+  7.154217463434817E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  7.638056116068068E-010  4.415073817579650E-009
+  7.756467217182996E-010
+      After V-cycle 2: relative L2 residue =     5.92696485969E-02
+      After V-cycle 2: absolute L2 residue =     9.49969344436E-10
+----------------------- V-cycle Iteration   3 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  6.519209401454427E-010  2.969903335963285E-009
+ j=           3  ||res||=  5.241638828465719E-010  1.753809376215959E-009
+ j=           2  ||res||=  2.274375440796251E-010  4.426216998624237E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  5.084695506726532E-012  7.479854897571709E-012
+ Up V-cycle
+ j=           2  ||res||=  1.745206012154990E-010  3.357797347646923E-010
+ j=           3  ||res||=  3.980702137394098E-010  1.376055498292667E-009
+ j=           4  ||res||=  3.894921363325958E-010  1.594260705052651E-009
+ before exact solver: ||res||=  3.597888737912260E-010  1.134874368051217E-009
+  3.653606138494703E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  3.870793332420033E-010  2.265727396807193E-009
+  3.930801920366002E-010
+      After V-cycle 3: relative L2 residue =     3.00365155941E-02
+      After V-cycle 3: absolute L2 residue =     4.81422949242E-10
+----------------------- V-cycle Iteration   4 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  3.269413437985345E-010  1.440007067956954E-009
+ j=           3  ||res||=  2.593618359346029E-010  9.121904811637896E-010
+ j=           2  ||res||=  9.149606518661669E-011  2.005133906530967E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  5.325716508400325E-012  7.584177332733376E-012
+ Up V-cycle
+ j=           2  ||res||=  7.097797159908991E-011  1.419687384243060E-010
+ j=           3  ||res||=  2.036565499916636E-010  7.073025892276586E-010
+ j=           4  ||res||=  2.009062263918571E-010  8.347870788433637E-010
+ before exact solver: ||res||=  1.816313913356999E-010  5.318887901370511E-010
+  1.844453535491768E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  1.969988990374831E-010  1.175205776527710E-009
+  2.000529157579577E-010
+      After V-cycle 4: relative L2 residue =     1.52866835968E-02
+      After V-cycle 4: absolute L2 residue =     2.45013782581E-10
+----------------------- V-cycle Iteration   5 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.627877950073910E-010  6.866422116344228E-010
+ j=           3  ||res||=  1.266418089296978E-010  4.417375336705801E-010
+ j=           2  ||res||=  4.347318375501906E-011  8.907384135239199E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.158752398708939E-012  1.677328120611875E-012
+ Up V-cycle
+ j=           2  ||res||=  3.347108133387580E-011  6.644495537597559E-011
+ j=           3  ||res||=  9.986875340778266E-011  3.488824998643043E-010
+ j=           4  ||res||=  1.024564961363509E-010  4.392078487063591E-010
+ before exact solver: ||res||=  9.298862154663920E-011  2.867608465314400E-010
+  9.442909030087973E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  1.008123452869790E-010  6.315160090568864E-010
+  1.023752052936434E-010
+      After V-cycle 5: relative L2 residue =     7.82281710590E-03
+      After V-cycle 5: absolute L2 residue =     1.25383507641E-10
+----------------------- V-cycle Iteration   6 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  8.264274752954909E-011  3.645868066889953E-010
+ j=           3  ||res||=  6.249216730114296E-011  2.207968146647657E-010
+ j=           2  ||res||=  2.024920225201971E-011  4.298267162403596E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  7.848334343314825E-013  1.119629723865382E-012
+ Up V-cycle
+ j=           2  ||res||=  1.565522935730087E-011  3.141904804129509E-011
+ j=           3  ||res||=  4.954399168410979E-011  1.736207236245595E-010
+ j=           4  ||res||=  5.313426138285389E-011  2.394635686642061E-010
+ before exact solver: ||res||=  4.876211813429937E-011  1.547838047733790E-010
+  4.951755930279850E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  5.309237279525017E-011  3.501043088040025E-010
+  5.391543931827910E-011
+      After V-cycle 6: relative L2 residue =     4.11985128392E-03
+      After V-cycle 6: absolute L2 residue =     6.60326577939E-11
+----------------------- V-cycle Iteration   7 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  4.248399986220245E-011  1.989329876419376E-010
+ j=           3  ||res||=  3.105979042210169E-011  1.102932487221432E-010
+ j=           2  ||res||=  9.853027819500568E-012  2.043617835656343E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  2.928463849103558E-013  4.195345671892676E-013
+ Up V-cycle
+ j=           2  ||res||=  7.596417658336156E-012  1.518605328998969E-011
+ j=           3  ||res||=  2.467971863598493E-011  8.712807871222079E-011
+ j=           4  ||res||=  2.791051170571166E-011  1.323437332939400E-010
+ before exact solver: ||res||=  2.569033567330005E-011  8.662813762857754E-011
+  2.608832370948108E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  2.782366242765326E-011  1.906873319368242E-010
+  2.825499816593429E-011
+      After V-cycle 7: relative L2 residue =     2.15905484483E-03
+      After V-cycle 7: absolute L2 residue =     3.46051640949E-11
+----------------------- V-cycle Iteration   8 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  2.191316137902920E-011  1.080149053323361E-010
+ j=           3  ||res||=  1.545587613145991E-011  5.490434272045628E-011
+ j=           2  ||res||=  4.828137866490206E-012  1.010989313756611E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.559443086611395E-013  2.225354919747495E-013
+ Up V-cycle
+ j=           2  ||res||=  3.725758333746401E-012  7.477958507519221E-012
+ j=           3  ||res||=  1.229453809849331E-011  4.333971040145009E-011
+ j=           4  ||res||=  1.466063752759588E-011  7.209567143640162E-011
+ before exact solver: ||res||=  1.368583413013329E-011  4.829711202916925E-011
+  1.389784830584471E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  1.490062204858615E-011  1.075335036005735E-010
+  1.513161704257797E-011
+      After V-cycle 8: relative L2 residue =     1.15625528956E-03
+      After V-cycle 8: absolute L2 residue =     1.85323703688E-11
+----------------------- V-cycle Iteration   9 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.150779644032748E-011  5.937004384108753E-011
+ j=           3  ||res||=  7.794459420248228E-012  2.783660730551358E-011
+ j=           2  ||res||=  2.377315693501561E-012  4.943103662388261E-012
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  7.301251514195677E-014  1.043587671395432E-013
+ Up V-cycle
+ j=           2  ||res||=  1.833547209669358E-012  3.670801406114645E-012
+ j=           3  ||res||=  6.213333731731754E-012  2.200824281053468E-011
+ j=           4  ||res||=  7.836556978610795E-012  3.982504186923942E-011
+ before exact solver: ||res||=  7.346456692284327E-012  2.680199859008860E-011
+  7.460266236853973E-012
+ Exact iterative Solver
+ After exact solver: ||res||=  7.967393616092504E-012  5.928906558305478E-011
+  8.090906947422419E-012
+      After V-cycle 9: relative L2 residue =     6.18252096189E-04
+      After V-cycle 9: absolute L2 residue =     9.90929678876E-12
+----------------------- V-cycle Iteration  10 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  6.034531541157692E-012  3.230089994700456E-011
+ j=           3  ||res||=  3.930306305237292E-012  1.399302911426697E-011
+ j=           2  ||res||=  1.188998631218756E-012  2.474623399967752E-012
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  3.581473116350178E-014  5.116118843703619E-014
+ Up V-cycle
+ j=           2  ||res||=  9.168625645652776E-013  1.838848020325079E-012
+ j=           3  ||res||=  3.134787890589325E-012  1.107172863914045E-011
+ j=           4  ||res||=  4.166410860566953E-012  2.171072678060128E-011
+ before exact solver: ||res||=  3.945399550658194E-012  1.489551665111123E-011
+  4.006517106495295E-012
+ Exact iterative Solver
+ After exact solver: ||res||=  4.303129033887327E-012  3.280295557031059E-011
+  4.369837687210198E-012
+      After V-cycle10: relative L2 residue =     3.33913284095E-04
+      After V-cycle10: absolute L2 residue =     5.35193629622E-12
+----------------------- V-cycle Iteration  11 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  3.212095582407095E-012  1.769766556168573E-011
+ j=           3  ||res||=  2.006363957131598E-012  7.167177351074112E-012
+ j=           2  ||res||=  5.933567359091866E-013  1.231917645685846E-012
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.800198323874253E-014  2.577341146531357E-014
+ Up V-cycle
+ j=           2  ||res||=  4.575839084442685E-013  9.161226855293842E-013
+ j=           3  ||res||=  1.603158387471777E-012  5.676523608336469E-012
+ j=           4  ||res||=  2.246589595660284E-012  1.194616092620141E-011
+ before exact solver: ||res||=  2.138448041657123E-012  8.226742547060370E-012
+  2.171575473664067E-012
+ Exact iterative Solver
+ After exact solver: ||res||=  2.334153068030296E-012  1.816548628648567E-011
+  2.370337963789815E-012
+      After V-cycle11: relative L2 residue =     1.81125110487E-04
+      After V-cycle11: absolute L2 residue =     2.90305926462E-12
+----------------------- V-cycle Iteration  12 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.710587944062201E-012  9.666862669377939E-012
+ j=           3  ||res||=  1.027211935451579E-012  3.663460561679268E-012
+ j=           2  ||res||=  3.010396727124207E-013  6.244246446612989E-013
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  8.756274813292465E-015  1.262614455610738E-014
+ Up V-cycle
+ j=           2  ||res||=  2.320551741459891E-013  4.651427736163364E-013
+ j=           3  ||res||=  8.212788814362018E-013  2.903622623573689E-012
+ j=           4  ||res||=  1.208243755851383E-012  6.534676015906633E-012
+ before exact solver: ||res||=  1.156574845929242E-012  4.549469456312243E-012
+  1.174490828073148E-012
+ Exact iterative Solver
+ After exact solver: ||res||=  1.266852964592977E-012  9.956686323702654E-012
+  1.286492268679191E-012
+      After V-cycle12: relative L2 residue =     9.83049918890E-05
+      After V-cycle12: absolute L2 residue =     1.57562480815E-12
+ 
+
+ -- Calculate another time step dt -- 
+ ---------------Non-solenoidal step---------------------
+ BEFORE BiCGSTAB
+ time_step_cn ie  MINMAX u_in            1 -1.124401017470835E-009
+  0.835928432362769     
+ time_step_cn ie  MINMAX u_out            1 -1.696666628003635E-008
+  0.836924399384925     
+ time_step_cn ie  MINMAX u_in            2 -7.645710011949721E-008
+  7.645710005032982E-008
+ time_step_cn ie  MINMAX u_out            2 -1.072896938175365E-007
+  1.072896937655367E-007
+ calling Lulocal_diag() from BiCGSTAB(), meth =            1
+BICGSTAB iteration   0  l2 error =  9.2189E-05 min_error_scale=  4.9343E-01 max_error_scale=  4.9343E-01
+BICGSTAB iteration   1  l2 error =  4.5127E-06 min_error_scale=  4.9343E-01 max_error_scale=  4.9343E-01
+BICGSTAB iteration   2  l2 error =  1.2652E-05 min_error_scale=  4.9343E-01 max_error_scale=  4.9343E-01
+BICGSTAB iteration   3  l2 error =  3.0151E-08 min_error_scale=  4.9343E-01 max_error_scale=  4.9343E-01
+ AFTER BiCGSTAB
+ time_step_cn ie  MINMAX u_in            1 -1.124401017470835E-009
+  0.835928432362769     
+ time_step_cn ie  MINMAX u_out            1 -9.002826355772124E-015
+  0.836909206225384     
+ time_step_cn ie  MINMAX u_in            2 -7.645710011949721E-008
+  7.645710005032982E-008
+ time_step_cn ie  MINMAX u_out            2 -1.043534364952255E-007
+  1.043534364399339E-007
+ ---------------Projection step---------------------
+ Linsolve: solve Lu(u)=f 
+ Initial iterative solver
+ after exactsolver: ||res||=  3.579061849538869E-008  2.774915086476234E-007
+  3.634548409991580E-008
+Initial error =      4.4513945250E-08
+scl_rhs =      5.5645767731E-08
+scaled tol =      5.5645767731E-12
+----------------------- V-cycle Iteration   1 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  2.854149087134266E-008  1.841499233079888E-007
+ j=           3  ||res||=  1.515077417764951E-008  6.950970854095899E-008
+ j=           2  ||res||=  7.905909440927594E-009  2.570630347258678E-008
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  3.413592531708422E-010  5.054520008387037E-010
+ Up V-cycle
+ j=           2  ||res||=  5.502814734342763E-009  1.361541677096236E-008
+ j=           3  ||res||=  6.791561326539910E-009  3.496899943297702E-008
+ j=           4  ||res||=  1.031055033457526E-008  6.352275186413153E-008
+ before exact solver: ||res||=  1.025509648200072E-008  8.956843063944788E-008
+  1.041332629439365E-008
+ Exact iterative Solver
+ After exact solver: ||res||=  6.926711524679266E-009  4.276534278446458E-008
+  7.034106322762527E-009
+      After V-cycle 1: relative L2 residue =     1.54818344592E-01
+      After V-cycle 1: absolute L2 residue =     8.61498564363E-09
+----------------------- V-cycle Iteration   2 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  6.448414389154476E-009  3.695762234594976E-008
+ j=           3  ||res||=  4.988757440100329E-009  2.246148132168297E-008
+ j=           2  ||res||=  2.292155983579904E-009  5.795249739424897E-009
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  2.333702152552973E-010  3.315456027006390E-010
+ Up V-cycle
+ j=           2  ||res||=  1.754235569918312E-009  3.794996996923815E-009
+ j=           3  ||res||=  3.596183669699175E-009  1.609491713026481E-008
+ j=           4  ||res||=  3.637821740121878E-009  1.884813294784019E-008
+ before exact solver: ||res||=  3.225911721925646E-009  1.194663861599754E-008
+  3.275923127998776E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  3.743617857932695E-009  2.749665276704390E-008
+  3.801659625522186E-009
+      After V-cycle 2: relative L2 residue =     8.36732660726E-02
+      After V-cycle 2: absolute L2 residue =     4.65606312913E-09
+----------------------- V-cycle Iteration   3 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  3.082939629412731E-009  1.742069104434867E-008
+ j=           3  ||res||=  2.370134547727355E-009  1.003823237532537E-008
+ j=           2  ||res||=  9.723163615378060E-010  2.169806174291290E-009
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.671973084730945E-011  2.498004841700183E-011
+ Up V-cycle
+ j=           2  ||res||=  7.441533512401120E-010  1.572901265278012E-009
+ j=           3  ||res||=  1.793822295734453E-009  7.518983536852209E-009
+ j=           4  ||res||=  1.832743927179096E-009  8.929058420104571E-009
+ before exact solver: ||res||=  1.514390895443304E-009  4.957599688376826E-009
+  1.537854602117891E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  1.592254658122932E-009  9.587766743940505E-009
+  1.616939054721551E-009
+      After V-cycle 3: relative L2 residue =     3.55882917136E-02
+      After V-cycle 3: absolute L2 residue =     1.98033781462E-09
+----------------------- V-cycle Iteration   4 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.359738509064479E-009  6.591696843293248E-009
+ j=           3  ||res||=  1.047460041753990E-009  4.085122289331971E-009
+ j=           2  ||res||=  3.618337164022895E-010  8.166156376697642E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  2.291808927566758E-011  3.271410601178921E-011
+ Up V-cycle
+ j=           2  ||res||=  2.806379296247162E-010  5.695920423484645E-010
+ j=           3  ||res||=  8.225944062469285E-010  3.178674087705370E-009
+ j=           4  ||res||=  8.392483622328917E-010  3.942649615541667E-009
+ before exact solver: ||res||=  7.352726011960991E-010  2.454341909914843E-009
+  7.466650934524889E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  8.370832035446068E-010  5.715133999383683E-009
+  8.500607393528040E-010
+      After V-cycle 4: relative L2 residue =     1.87095546230E-02
+      After V-cycle 4: absolute L2 residue =     1.04110753089E-09
+----------------------- V-cycle Iteration   5 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  6.824191516883673E-010  3.324382615595935E-009
+ j=           3  ||res||=  5.196426817150378E-010  2.007506867125481E-009
+ j=           2  ||res||=  1.823009186470435E-010  3.919336810111626E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  3.651553614924692E-012  5.265389225694805E-012
+ Up V-cycle
+ j=           2  ||res||=  1.399232112451948E-010  2.895589256521477E-010
+ j=           3  ||res||=  4.067504556633625E-010  1.547157359689067E-009
+ j=           4  ||res||=  4.277210013856188E-010  2.039050154500150E-009
+ before exact solver: ||res||=  3.745040007715048E-010  1.335252264490285E-009
+  3.803050334670795E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  4.184342312437671E-010  2.781464504134415E-009
+  4.249213788294334E-010
+      After V-cycle 5: relative L2 residue =     9.35237845914E-03
+      After V-cycle 5: absolute L2 residue =     5.20420279466E-10
+----------------------- V-cycle Iteration   6 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  3.425761517406950E-010  1.658403554910550E-009
+ j=           3  ||res||=  2.551491812996565E-010  9.610508636168588E-010
+ j=           2  ||res||=  8.023047557402529E-011  1.744591494674059E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  3.634374499597378E-012  5.184691546286120E-012
+ Up V-cycle
+ j=           2  ||res||=  6.211330607509996E-011  1.256507814154154E-010
+ j=           3  ||res||=  2.026168407794802E-010  7.523753083273207E-010
+ j=           4  ||res||=  2.209469120341291E-010  1.092958526774384E-009
+ before exact solver: ||res||=  1.978335732173773E-010  7.148131532053606E-010
+  2.008987525511964E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  2.247494220459386E-010  1.592212164193135E-009
+  2.282336934414723E-010
+      After V-cycle 6: relative L2 residue =     5.02334781101E-03
+      After V-cycle 6: absolute L2 residue =     2.79528045521E-10
+----------------------- V-cycle Iteration   7 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.787620368314425E-010  9.028759222083668E-010
+ j=           3  ||res||=  1.286786742705563E-010  4.815503069432193E-010
+ j=           2  ||res||=  4.153708397920885E-011  8.823680967049726E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  9.534486205641660E-013  1.363601517193738E-012
+ Up V-cycle
+ j=           2  ||res||=  3.193300184951641E-011  6.545173842192792E-011
+ j=           3  ||res||=  1.018392014694302E-010  3.754100666178449E-010
+ j=           4  ||res||=  1.175772050641598E-010  5.978965829218762E-010
+ before exact solver: ||res||=  1.060262551334742E-010  3.927372720842950E-010
+  1.076688986915826E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  1.173174718520625E-010  8.592247347180062E-010
+  1.191362463815350E-010
+      After V-cycle 7: relative L2 residue =     2.62214922542E-03
+      After V-cycle 7: absolute L2 residue =     1.45911506753E-10
+----------------------- V-cycle Iteration   8 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  9.137734192826793E-011  4.821996188415218E-010
+ j=           3  ||res||=  6.343665381266157E-011  2.319960935066946E-010
+ j=           2  ||res||=  1.943679049854405E-011  4.116977977163998E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  7.325957850547924E-013  1.044923679482085E-012
+ Up V-cycle
+ j=           2  ||res||=  1.502260802900685E-011  3.017789998626554E-011
+ j=           3  ||res||=  5.053163967088393E-011  1.830916916942664E-010
+ j=           4  ||res||=  6.137104204999982E-011  3.214240490486407E-010
+ before exact solver: ||res||=  5.628030352450573E-011  2.195865420943646E-010
+  5.715215216776935E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  6.330568279595013E-011  4.715579538095370E-010
+  6.428710056849288E-011
+      After V-cycle 8: relative L2 residue =     1.41493773793E-03
+      After V-cycle 8: absolute L2 residue =     7.87352967179E-11
+----------------------- V-cycle Iteration   9 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  4.879727438266875E-011  2.647786309273870E-010
+ j=           3  ||res||=  3.245287641764190E-011  1.194443360320668E-010
+ j=           2  ||res||=  1.002485688472184E-011  2.113979513262129E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  2.563447550245429E-013  3.657042849570786E-013
+ Up V-cycle
+ j=           2  ||res||=  7.716468886053684E-012  1.570171471871777E-011
+ j=           3  ||res||=  2.580839686786845E-011  9.364383655024366E-011
+ j=           4  ||res||=  3.334013206527518E-011  1.776745027870660E-010
+ before exact solver: ||res||=  3.089744491918199E-011  1.204939583993291E-010
+  3.137614611369549E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  3.432277039676744E-011  2.668444550462443E-010
+  3.485486648662739E-011
+      After V-cycle 9: relative L2 residue =     7.67144038325E-04
+      After V-cycle 9: absolute L2 residue =     4.26883189725E-11
+----------------------- V-cycle Iteration  10 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  2.562877615808718E-011  1.439639072342209E-010
+ j=           3  ||res||=  1.633323932461446E-011  5.925484996615219E-011
+ j=           2  ||res||=  4.860167058210258E-012  1.019900029335823E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.657017431253905E-013  2.373221240892249E-013
+ Up V-cycle
+ j=           2  ||res||=  3.752560688715283E-012  7.528734946182903E-012
+ j=           3  ||res||=  1.304232596019647E-011  4.687228787045112E-011
+ j=           4  ||res||=  1.777481140375229E-011  9.679334968683520E-011
+ before exact solver: ||res||=  1.658501276026199E-011  6.723100156511246E-011
+  1.684192314279420E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  1.850922016392519E-011  1.437979637660610E-010
+  1.879616454852206E-011
+      After V-cycle10: relative L2 residue =     4.13697340723E-04
+      After V-cycle10: absolute L2 residue =     2.30205061326E-11
+----------------------- V-cycle Iteration  11 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.375064206752480E-011  7.855051699343601E-011
+ j=           3  ||res||=  8.396527380325068E-012  3.053301898905327E-011
+ j=           2  ||res||=  2.506254715784305E-012  5.243991809772582E-012
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  6.642534860655059E-014  9.465500798038475E-014
+ Up V-cycle
+ j=           2  ||res||=  1.930028787056673E-012  3.904643998304235E-012
+ j=           3  ||res||=  6.699552232001922E-012  2.406857343123746E-011
+ j=           4  ||res||=  9.653208956248577E-012  5.306457165634608E-011
+ before exact solver: ||res||=  9.126810184867203E-012  3.702195427810052E-011
+  9.268204477848618E-012
+ Exact iterative Solver
+ After exact solver: ||res||=  1.020954722273635E-011  8.139148323025966E-011
+  1.036782196277619E-011
+      After V-cycle11: relative L2 residue =     2.28192318918E-04
+      After V-cycle11: absolute L2 residue =     1.26979367764E-11
+----------------------- V-cycle Iteration  12 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  7.399201537202427E-012  4.320657494318758E-011
+ j=           3  ||res||=  4.317250172725081E-012  1.563285772505328E-011
+ j=           2  ||res||=  1.245633483780524E-012  2.603316483988023E-012
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  3.990200691843223E-014  5.727715534685605E-014
+ Up V-cycle
+ j=           2  ||res||=  9.611429232601932E-013  1.928708602626303E-012
+ j=           3  ||res||=  3.455065550128797E-012  1.238020940033149E-011
+ j=           4  ||res||=  5.251297342195214E-012  2.926301727180453E-011
+ before exact solver: ||res||=  4.977536970951458E-012  2.048286273185686E-011
+  5.054643779103522E-012
+ Exact iterative Solver
+ After exact solver: ||res||=  5.538729988041126E-012  4.413323547362704E-011
+  5.624595511185662E-012
+      After V-cycle12: relative L2 residue =     1.23795479637E-04
+      After V-cycle12: absolute L2 residue =     6.88869450598E-12
+----------------------- V-cycle Iteration  13 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  3.975917324493405E-012  2.352338680795104E-011
+ j=           3  ||res||=  2.234905162662498E-012  8.075714554102817E-012
+ j=           2  ||res||=  6.463393214392757E-013  1.343806850740058E-012
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.802010420791721E-014  3.024962708653110E-014
+ Up V-cycle
+ j=           2  ||res||=  4.977576972242797E-013  1.003169470648297E-012
+ j=           3  ||res||=  1.787876519294143E-012  6.391382227349159E-012
+ j=           4  ||res||=  2.842070176675984E-012  1.594465344380479E-011
+ before exact solver: ||res||=  2.721558942381504E-012  1.131142282333509E-011
+  2.763718236289762E-012
+ Exact iterative Solver
+ After exact solver: ||res||=  3.055406563164483E-012  2.453018032303522E-011
+  3.102773530943476E-012
+      After V-cycle13: relative L2 residue =     6.82910151858E-05
+      After V-cycle13: absolute L2 residue =     3.80010596911E-12
+ 
+
+ Relative error            1  1.691958901488949E-005
+ Relative error            2  1.192752346072105E-009
+ Using Relative Error 
+Time iteration   1 dt = 1.25E-04 L2 error = 1.69E-05
+ Increasing dt by 25%
+ Field var stats, After time advancement
+ MINMAX(u_i)                  Velocity_u_@t  -6.53204585E-09  8.36909825E-01
+ 
+ MINMAX(u_i)                  Velocity_v_@t  -9.83501052E-08  9.83501050E-08
+ 
+ MINMAX(u_i)                       Pressure  -9.57365790E-05  1.50108128E-06
+ 
+ CFL =   1.394849708559832E-003
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   1 =  7.0212E-01 scalecoeff =  1.0000E+00
+(before filtering =  7.0212E-01)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   2 =  7.0212E-01 scalecoeff =  1.0000E+00
+(before filtering =  7.0212E-01)
+           1  scl=  0.702122888139489      Uminmax= -6.532045849266789E-009
+  0.836909825135899       0.836909825135899     
+           2  scl=  0.702122888139489      Uminmax= -9.835010522922355E-008
+  9.835010496422207E-008  9.835010522922355E-008
+           3  scl=   1.00000000000000      Uminmax= -9.573657895574253E-005
+  1.501081275157429E-006  9.573657895574253E-005
+           1  scl=  0.702122888139489      COEFminmax= -4.439991651876451E-003
+  0.841558491824271       0.841558491824271     
+           2  scl=  0.702122888139489      COEFminmax= -5.765374255128598E-008
+  5.765374256167975E-008  5.765374256167975E-008
+           3  scl=   1.00000000000000      COEFminmax= -5.650029501733567E-005
+  3.795719898815305E-005  5.650029501733567E-005
+after  max_level MAXVAL(ABS(u_old)) =         0.84155849182427133748
+Calling significant_wlt for eqn    1,         1056 active wlts
+ WRK # n_sig significant  =           36
+After significant_wlt there are now,           36 active wlts
+Calling significant_wlt for eqn    2,           36 active wlts
+ WRK # n_sig significant  =           36
+After significant_wlt there are now,           36 active wlts
+ after significant_wlt             36
+ Entering adjacent_wlt() j_in, j_out =           4           4
+ sig+adj =          36
+ Adjacent_wlt before include j<= j_mn , COUNT(i_c) =           36           4
+           4
+ leaving adjacent_wlt() COUNT(i_c) j_in, j_out =        1056           4
+           4
+After adjacent_wlt for eqn    1,         1056 active wlts
+ Entering adjacent_wlt() j_in, j_out =           4           4
+ sig+adj =        1056
+ Adjacent_wlt before include j<= j_mn , COUNT(i_c) =         1056           4
+           4
+ leaving adjacent_wlt() COUNT(i_c) j_in, j_out =        1056           4
+           4
+After adjacent_wlt for eqn    2,         1056 active wlts
+ after adjacent_wlt COUNT(i_c)         1056
+after  adjacent_wlt MAXVAL(ABS(u_old)) =         0.84155849182427133748
+ in add_nodes COUNT(i_c)         1056
+ in additional_nodes COUNT(i_c)         1056
+ in zone_wlt COUNT(i_c)         1056
+ in zone_wlt COUNT(i_c)         1056
+ in zone_wlt COUNT(i_c)         1056
+After zone_wlt ,         1056 active wlts
+After reconstr_check ,         1056 active wlts
+After reconstr_check ,         1056 active wlts
+After reconstr_check ,         1056 active wlts
+ TEST 1 nwlt, nwlt_old         1056        1056
+ TEST 1.5 nwlt, nwlt_old         1056        1056          31          32
+           0
+MK INDX j_lev = 004  j = 001   2**(j_lev-j) = 008
+MK INDX j_lev = 004  j = 002   2**(j_lev-j) = 004
+MK INDX j_lev = 004  j = 003   2**(j_lev-j) = 002
+MK INDX j_lev = 004  j = 004   2**(j_lev-j) = 001
+ Total # of points in i_d mask before:        1056
+ Total # of points in i_d mask after:         1056
+Before reonstruction check on ghost points, COUNT(i_d) = 0000001056
+After  reonstruction check on ghost points, COUNT(i_d)  = 0000001056
+ mask T T T
+ Field var stats, After grid adaptation. (Interpolation to new grid)
+ MINMAX(u_i)                  Velocity_u_@t  -6.53204585E-09  8.36909825E-01
+ 
+ MINMAX(u_i)                  Velocity_v_@t  -9.83501052E-08  9.83501050E-08
+ 
+ MINMAX(u_i)                       Pressure  -9.57365790E-05  1.50108128E-06
+ 
+t= 4.50E-04 dt= 1.56E-04 cpu= 1.54E+01 j_lev=  4 nwlt=       1056
+
+ 
+********************************************************************************
+* It          =      2
+* t           =  4.50E-04
+* dt          =  1.56E-04
+* j_lev       =  4
+* nwlt        =       1056 (% =   100.0000)
+* nwlt+nghost =       1056 (% =   100.0000)
+* nxyz        = (  32,  32,   1)
+* cpu         = 1.54E+01
+********************************************************************************
+ 
+ TEST sum dA =    1.50000000000000     
+ TEST area =    1.50000000000000     
+ TEST sum dA/area =    1.00000000000000     
+ 
+ ====================================================
+ == Compare Result to User Provided Exact Solution ==
+ ====================================================
+ie= 1 L2 error   =  0.33323E+01 scl =  0.70212E+00
+      Linf error =  0.16309E+00
+
+ie= 2 L2 error   =  0.12381E-05 scl =  0.70212E+00
+      Linf error =  0.98350E-07
+
+ie= 1 Rel. L2  error   =  0.13983E+00 scl =  0.70212E+00
+      Rel. Linf error  =  0.16309E+00
+
+ie= 2 Rel. L2  error   =  0.47379E-07 scl =  0.70212E+00
+      Rel. Linf error  =  0.98350E-07
+
+ ====================================================
+ 
+ 
+ Begin Iteration            3
+ Field var stats, begining of time step
+ MINMAX(u_i)                  Velocity_u_@t  -6.53204585E-09  8.36909825E-01
+ 
+ MINMAX(u_i)                  Velocity_v_@t  -9.83501052E-08  9.83501050E-08
+ 
+ MINMAX(u_i)                       Pressure  -9.57365790E-05  1.50108128E-06
+ 
+ eps =   1.000000000000000E-003
+ ------------------------------Adaptive time step ----------------------------
+ -- Calculate solution with time step 2*dt -- 
+ ---------------Non-solenoidal step---------------------
+ BEFORE BiCGSTAB
+ time_step_cn ie  MINMAX u_in            1 -6.532045848953778E-009
+  0.836909825135899     
+ time_step_cn ie  MINMAX u_out            1 -6.532045848953778E-009
+  0.836909825135899     
+ time_step_cn ie  MINMAX u_in            2 -9.835010522922354E-008
+  9.835010496422207E-008
+ time_step_cn ie  MINMAX u_out            2 -9.835010522922354E-008
+  9.835010496422207E-008
+ calling Lulocal_diag() from BiCGSTAB(), meth =            1
+BICGSTAB iteration   0  l2 error =  1.5698E-03 min_error_scale=  4.9298E-01 max_error_scale=  4.9298E-01
+BICGSTAB iteration   1  l2 error =  1.7617E-04 min_error_scale=  4.9298E-01 max_error_scale=  4.9298E-01
+BICGSTAB iteration   2  l2 error =  2.8922E-05 min_error_scale=  4.9298E-01 max_error_scale=  4.9298E-01
+BICGSTAB iteration   3  l2 error =  7.9506E-06 min_error_scale=  4.9298E-01 max_error_scale=  4.9298E-01
+BICGSTAB iteration   4  l2 error =  3.1220E-06 min_error_scale=  4.9298E-01 max_error_scale=  4.9298E-01
+BICGSTAB iteration   5  l2 error =  3.1906E-07 min_error_scale=  4.9298E-01 max_error_scale=  4.9298E-01
+ AFTER BiCGSTAB
+ time_step_cn ie  MINMAX u_in            1 -6.532045848953778E-009
+  0.836909825135899     
+ time_step_cn ie  MINMAX u_out            1 -1.947725767004130E-013
+  0.839344189572391     
+ time_step_cn ie  MINMAX u_in            2 -9.835010522922354E-008
+  9.835010496422207E-008
+ time_step_cn ie  MINMAX u_out            2 -1.504188595246511E-007
+  1.504188591597920E-007
+ ---------------Projection step---------------------
+ Linsolve: solve Lu(u)=f 
+ Initial iterative solver
+ after exactsolver: ||res||=  7.885311913332608E-008  6.155483829470259E-007
+  8.007560288836786E-008
+Initial error =      9.8072183961E-08
+scl_rhs =      1.1732062685E-07
+scaled tol =      1.1732062685E-11
+----------------------- V-cycle Iteration   1 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  6.284182553633540E-008  4.065389873920951E-007
+ j=           3  ||res||=  3.347350550342713E-008  1.540426883600899E-007
+ j=           2  ||res||=  1.730834582558799E-008  5.693623889636391E-008
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  7.349328089308320E-010  1.091859048047811E-009
+ Up V-cycle
+ j=           2  ||res||=  1.196379558743046E-008  2.990999616251181E-008
+ j=           3  ||res||=  1.490833271893976E-008  7.730539290066523E-008
+ j=           4  ||res||=  2.266461737452147E-008  1.401371445754383E-007
+ before exact solver: ||res||=  2.285122393487884E-008  2.006789083204105E-007
+  2.320372946981385E-008
+ Exact iterative Solver
+ After exact solver: ||res||=  1.535966131493817E-008  9.688658343076825E-008
+  1.559780478571840E-008
+      After V-cycle 1: relative L2 residue =     1.62830117166E-01
+      After V-cycle 1: absolute L2 residue =     1.91033314163E-08
+----------------------- V-cycle Iteration   2 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.433304077002026E-008  8.343231010027871E-008
+ j=           3  ||res||=  1.101065510466280E-008  5.042238533844052E-008
+ j=           2  ||res||=  5.009886027409681E-009  1.285522756472079E-008
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  5.007606193046298E-010  7.118301345400627E-010
+ Up V-cycle
+ j=           2  ||res||=  3.824228338074397E-009  8.390869269916012E-009
+ j=           3  ||res||=  7.888675587322133E-009  3.589973665316015E-008
+ j=           4  ||res||=  8.024348460201005E-009  4.217116395156979E-008
+ before exact solver: ||res||=  7.043360856287288E-009  2.564409048042636E-008
+  7.152555904213621E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  8.252793483397085E-009  6.085528347441481E-008
+  8.380745461724967E-009
+      After V-cycle 2: relative L2 residue =     8.74890912036E-02
+      After V-cycle 2: absolute L2 residue =     1.02642750227E-08
+----------------------- V-cycle Iteration   3 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  6.781450596572179E-009  3.861366479238821E-008
+ j=           3  ||res||=  5.194550330760770E-009  2.235500199474699E-008
+ j=           2  ||res||=  2.115069974528993E-009  4.775349864201420E-009
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  3.700354255793809E-011  5.517945530761898E-011
+ Up V-cycle
+ j=           2  ||res||=  1.617702841805381E-009  3.444748988996404E-009
+ j=           3  ||res||=  3.924520585292811E-009  1.669298928760128E-008
+ j=           4  ||res||=  4.020282542609687E-009  1.979656950508557E-008
+ before exact solver: ||res||=  3.308783683953111E-009  1.090850389356820E-008
+  3.360049242238487E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  3.499955527560740E-009  2.141772774414587E-008
+  3.554215711100914E-009
+      After V-cycle 3: relative L2 residue =     3.71035135151E-02
+      After V-cycle 3: absolute L2 residue =     4.35300746399E-09
+----------------------- V-cycle Iteration   4 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  2.978356606496744E-009  1.460394743474276E-008
+ j=           3  ||res||=  2.284819535358549E-009  9.049052281019516E-009
+ j=           2  ||res||=  7.846226718123225E-010  1.784413874407505E-009
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  4.978615947556613E-011  7.109658104237865E-011
+ Up V-cycle
+ j=           2  ||res||=  6.083987264856076E-010  1.240618596164716E-009
+ j=           3  ||res||=  1.793396982038145E-009  7.022821800897152E-009
+ j=           4  ||res||=  1.836503824641306E-009  8.737579109537285E-009
+ before exact solver: ||res||=  1.597843640960323E-009  5.481168826934915E-009
+  1.622600857085108E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  1.834280374912907E-009  1.258585408721340E-008
+  1.862717824607219E-009
+      After V-cycle 4: relative L2 residue =     1.94454646532E-02
+      After V-cycle 4: absolute L2 residue =     2.28135410254E-09
+----------------------- V-cycle Iteration   5 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.497740923535101E-009  7.356568612443103E-009
+ j=           3  ||res||=  1.137426224547527E-009  4.449368929053079E-009
+ j=           2  ||res||=  3.947411908145383E-010  8.540096890811153E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  8.067751545713747E-012  1.164877890521958E-011
+ Up V-cycle
+ j=           2  ||res||=  3.029670094722514E-010  6.287205861393644E-010
+ j=           3  ||res||=  8.908184897763750E-010  3.424008424392502E-009
+ j=           4  ||res||=  9.392067686213656E-010  4.521847212478742E-009
+ before exact solver: ||res||=  8.195844098691755E-010  2.953178891302102E-009
+  8.322805394247311E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  9.193648721467653E-010  6.195698197049034E-009
+  9.336181791190492E-010
+      After V-cycle 5: relative L2 residue =     9.74631748396E-03
+      After V-cycle 5: absolute L2 residue =     1.14344407671E-09
+----------------------- V-cycle Iteration   6 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  7.490273560403332E-010  3.666958261638017E-009
+ j=           3  ||res||=  5.560596174652230E-010  2.107979351225759E-009
+ j=           2  ||res||=  1.746689123004931E-010  3.801509885423017E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  7.756382146670288E-012  1.106840186554008E-011
+ Up V-cycle
+ j=           2  ||res||=  1.351938869490636E-010  2.738390244116599E-010
+ j=           3  ||res||=  4.414730067684328E-010  1.649327214256016E-009
+ j=           4  ||res||=  4.833384104339097E-010  2.413569701748776E-009
+ before exact solver: ||res||=  4.313579378489623E-010  1.583702777769138E-009
+  4.380410995985808E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  4.912226665092813E-010  3.493139813538768E-009
+  4.988380873322002E-010
+      After V-cycle 6: relative L2 residue =     5.20751896329E-03
+      After V-cycle 6: absolute L2 residue =     6.10949389115E-10
+----------------------- V-cycle Iteration   7 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  3.911050033315851E-010  1.988548598238276E-009
+ j=           3  ||res||=  2.806931492807080E-010  1.055973053419357E-009
+ j=           2  ||res||=  9.034033511892572E-011  1.923584169347555E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  2.100984214950847E-012  3.003945632941296E-012
+ Up V-cycle
+ j=           2  ||res||=  6.945576065175634E-011  1.424734633821927E-010
+ j=           3  ||res||=  2.221520222827768E-010  8.225290187688498E-010
+ j=           4  ||res||=  2.574265259975476E-010  1.317251448973217E-009
+ before exact solver: ||res||=  2.322158802943365E-010  8.674141716957523E-010
+  2.358136427897815E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  2.582717333866484E-010  1.907186455875678E-009
+  2.622757284722598E-010
+      After V-cycle 7: relative L2 residue =     2.73797423315E-03
+      After V-cycle 7: absolute L2 residue =     3.21220853337E-10
+----------------------- V-cycle Iteration   8 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  2.004818277847691E-010  1.065758732271217E-009
+ j=           3  ||res||=  1.386059189741319E-010  5.094062879994947E-010
+ j=           2  ||res||=  4.239320238781743E-011  8.986122845180646E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.583058124781498E-012  2.258431768602233E-012
+ Up V-cycle
+ j=           2  ||res||=  3.276194655978303E-011  6.584463860703881E-011
+ j=           3  ||res||=  1.104075371695057E-010  4.016760561662441E-010
+ j=           4  ||res||=  1.347816636904152E-010  7.104188178040165E-010
+ before exact solver: ||res||=  1.233012802185452E-010  4.852560225640143E-010
+  1.252113618591359E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  1.388687510877899E-010  1.036540922263565E-009
+  1.410216180976790E-010
+      After V-cycle 8: relative L2 residue =     1.47216655890E-03
+      After V-cycle 8: absolute L2 residue =     1.72715503520E-10
+----------------------- V-cycle Iteration   9 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.068552501408368E-010  5.829950526488044E-010
+ j=           3  ||res||=  7.079804584574602E-011  2.610425308759796E-010
+ j=           2  ||res||=  2.186032968163892E-011  4.609537823848477E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  5.601807523225641E-013  7.990448520239301E-013
+ Up V-cycle
+ j=           2  ||res||=  1.682670518656436E-011  3.422418631078030E-011
+ j=           3  ||res||=  5.630070928830785E-011  2.046357933742448E-010
+ j=           4  ||res||=  7.306311908581110E-011  3.911737403475893E-010
+ before exact solver: ||res||=  6.775200754438002E-011  2.664436038286878E-010
+  6.880170274488420E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  7.561219846868773E-011  5.893830088489722E-010
+  7.678439465301947E-011
+      After V-cycle 9: relative L2 residue =     8.01575103013E-04
+      After V-cycle 9: absolute L2 residue =     9.40412935542E-11
+----------------------- V-cycle Iteration  10 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  5.636158781389387E-011  3.179884367806460E-010
+ j=           3  ||res||=  3.572615067930366E-011  1.300347578698787E-010
+ j=           2  ||res||=  1.060903821264707E-011  2.227244269013331E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  3.614350708591408E-013  5.162539450091570E-013
+ Up V-cycle
+ j=           2  ||res||=  8.191200440625793E-012  1.643163769779292E-011
+ j=           3  ||res||=  2.852969278066932E-011  1.027926497607779E-010
+ j=           4  ||res||=  3.913333207088658E-011  2.139310200145315E-010
+ before exact solver: ||res||=  3.648794634541383E-011  1.484633813943203E-010
+  3.705317386645335E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  4.076734490806049E-011  3.176166354411788E-010
+  4.139935335929466E-011
+      After V-cycle10: relative L2 residue =     4.32180146547E-04
+      After V-cycle10: absolute L2 residue =     5.07036457057E-11
+----------------------- V-cycle Iteration  11 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  3.018354019693497E-011  1.731996415657597E-010
+ j=           3  ||res||=  1.834014401654077E-011  6.673918251136215E-011
+ j=           2  ||res||=  5.474226870968322E-012  1.144313820589659E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.445505862869175E-013  2.066252647400723E-013
+ Up V-cycle
+ j=           2  ||res||=  4.215446376202354E-012  8.520981326929816E-012
+ j=           3  ||res||=  1.463316558663570E-011  5.261356317890191E-011
+ j=           4  ||res||=  2.120384000043482E-011  1.169692289218978E-010
+ before exact solver: ||res||=  2.004777202815081E-011  8.186965916985558E-011
+  2.035835188472163E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  2.249182841047497E-011  1.792250071502684E-010
+  2.284051165206944E-011
+      After V-cycle11: relative L2 residue =     2.38438885442E-04
+      After V-cycle11: absolute L2 residue =     2.79737995058E-11
+----------------------- V-cycle Iteration  12 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.628402459331688E-011  9.532845834874970E-011
+ j=           3  ||res||=  9.444856080846591E-012  3.425583002873931E-011
+ j=           2  ||res||=  2.721822203822688E-012  5.687311470279528E-012
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  8.730204242577712E-014  1.252026540754514E-013
+ Up V-cycle
+ j=           2  ||res||=  2.100209592917857E-012  4.211963724737624E-012
+ j=           3  ||res||=  7.558925817891272E-012  2.711941442267623E-011
+ j=           4  ||res||=  1.156673558333311E-011  6.459832571892529E-011
+ before exact solver: ||res||=  1.096959716788640E-011  4.524641524600132E-011
+  1.113952934322366E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  1.223240547506996E-011  9.765040846608075E-011
+  1.242204153762073E-011
+      After V-cycle12: relative L2 residue =     1.29677381324E-04
+      After V-cycle12: absolute L2 residue =     1.52138316654E-11
+----------------------- V-cycle Iteration  13 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  8.752981348651012E-012  5.194375551997214E-011
+ j=           3  ||res||=  4.890016013357769E-012  1.768640873949598E-011
+ j=           2  ||res||=  1.413786928156105E-012  2.937032225405975E-012
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  3.735894267079842E-014  5.389666237035985E-014
+ Up V-cycle
+ j=           2  ||res||=  1.088740064050569E-012  2.192497217171354E-012
+ j=           3  ||res||=  3.911875270144828E-012  1.399605723849416E-011
+ j=           4  ||res||=  6.260722298946586E-012  3.520557804226052E-011
+ before exact solver: ||res||=  5.994138966865633E-012  2.500633976962847E-011
+  6.086992644845728E-012
+ Exact iterative Solver
+ After exact solver: ||res||=  6.739471762085679E-012  5.404607182046933E-011
+  6.843951853685657E-012
+      After V-cycle13: relative L2 residue =     7.14460462562E-05
+      After V-cycle13: absolute L2 residue =     8.38209493285E-12
+ 
+
+ -- Calculate solution with time step dt -- 
+ ---------------Non-solenoidal step---------------------
+ BEFORE BiCGSTAB
+ time_step_cn ie  MINMAX u_in            1 -6.532045848953778E-009
+  0.836909825135899     
+ time_step_cn ie  MINMAX u_out            1 -1.635285864557897E-008
+  0.839344192930965     
+ time_step_cn ie  MINMAX u_in            2 -9.835010522922354E-008
+  9.835010496422207E-008
+ time_step_cn ie  MINMAX u_out            2 -1.388094041545696E-007
+  1.388094039073805E-007
+ calling Lulocal_diag() from BiCGSTAB(), meth =            1
+BICGSTAB iteration   0  l2 error =  1.0871E-03 min_error_scale=  4.9298E-01 max_error_scale=  4.9298E-01
+BICGSTAB iteration   1  l2 error =  4.4456E-05 min_error_scale=  4.9298E-01 max_error_scale=  4.9298E-01
+BICGSTAB iteration   2  l2 error =  5.6174E-06 min_error_scale=  4.9298E-01 max_error_scale=  4.9298E-01
+BICGSTAB iteration   3  l2 error =  1.1187E-06 min_error_scale=  4.9298E-01 max_error_scale=  4.9298E-01
+BICGSTAB iteration   4  l2 error =  5.2934E-07 min_error_scale=  4.9298E-01 max_error_scale=  4.9298E-01
+ AFTER BiCGSTAB
+ time_step_cn ie  MINMAX u_in            1 -6.532045848953778E-009
+  0.836909825135899     
+ time_step_cn ie  MINMAX u_out            1 -1.580583801574451E-012
+  0.838136389635477     
+ time_step_cn ie  MINMAX u_in            2 -9.835010522922354E-008
+  9.835010496422207E-008
+ time_step_cn ie  MINMAX u_out            2 -1.213969375838044E-007
+  1.213969373621551E-007
+ ---------------Projection step---------------------
+ Linsolve: solve Lu(u)=f 
+ Initial iterative solver
+ after exactsolver: ||res||=  2.169992131166016E-008  1.685559553174972E-007
+  2.203633345355171E-008
+Initial error =      2.6988886382E-08
+scl_rhs =      3.6769139439E-08
+scaled tol =      3.6769139439E-12
+----------------------- V-cycle Iteration   1 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.545644712388954E-008  1.004132983033740E-007
+ j=           3  ||res||=  7.613550132314833E-009  3.445517049501421E-008
+ j=           2  ||res||=  4.015011045435921E-009  1.240950947820835E-008
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.823601607215943E-010  2.668987667251825E-010
+ Up V-cycle
+ j=           2  ||res||=  2.854343652595321E-009  6.754179358205048E-009
+ j=           3  ||res||=  3.460692669620281E-009  1.730685438302910E-008
+ j=           4  ||res||=  5.532287264940019E-009  3.399059845282109E-008
+ before exact solver: ||res||=  7.119583987316879E-009  6.142841575649059E-008
+  7.229308821934469E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  3.779255927486620E-009  2.232991159844369E-008
+  3.837849838272895E-009
+      After V-cycle 1: relative L2 residue =     1.27835107874E-01
+      After V-cycle 1: absolute L2 residue =     4.70038690660E-09
+----------------------- V-cycle Iteration   2 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  3.562318122507619E-009  1.950916590600141E-008
+ j=           3  ||res||=  2.753176756016372E-009  1.181542196983315E-008
+ j=           2  ||res||=  1.318273029611877E-009  3.193302653673122E-009
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.188137179300875E-010  1.690342042031416E-010
+ Up V-cycle
+ j=           2  ||res||=  1.016848444428844E-009  2.140286091618359E-009
+ j=           3  ||res||=  1.977542560500935E-009  8.436120082297564E-009
+ j=           4  ||res||=  2.000505978040816E-009  9.985876085798407E-009
+ before exact solver: ||res||=  1.780963988367570E-009  6.122284332647366E-009
+  1.808571545297198E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  2.066450311732211E-009  1.463039397557265E-008
+  2.098487216315457E-009
+      After V-cycle 2: relative L2 residue =     6.98986023357E-02
+      After V-cycle 2: absolute L2 residue =     2.57011145586E-09
+----------------------- V-cycle Iteration   3 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.700450117768712E-009  9.148357084843515E-009
+ j=           3  ||res||=  1.327019017941462E-009  5.330742824915778E-009
+ j=           2  ||res||=  5.587654587818915E-010  1.215402468413839E-009
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.225473738539496E-011  1.797546616449559E-011
+ Up V-cycle
+ j=           2  ||res||=  4.291775572089589E-010  8.879766241190570E-010
+ j=           3  ||res||=  1.006000572073708E-009  4.019207169786581E-009
+ j=           4  ||res||=  1.014449367276120E-009  4.755508956827681E-009
+ before exact solver: ||res||=  8.578427760703100E-010  2.716336967755008E-009
+  8.711309545620582E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  9.036317464055382E-010  5.249567698141008E-009
+  9.176410969808081E-010
+      After V-cycle 3: relative L2 residue =     3.05657473756E-02
+      After V-cycle 3: absolute L2 residue =     1.12387622731E-09
+----------------------- V-cycle Iteration   4 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  7.727364820179724E-010  3.664419564239120E-009
+ j=           3  ||res||=  6.017272244636911E-010  2.269012513388575E-009
+ j=           2  ||res||=  2.131164511424294E-010  4.716627454513324E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.283050812845600E-011  1.832948871657456E-011
+ Up V-cycle
+ j=           2  ||res||=  1.653176426563094E-010  3.320845357402168E-010
+ j=           3  ||res||=  4.721785001184993E-010  1.768441735313886E-009
+ j=           4  ||res||=  4.764441103243920E-010  2.167200868572880E-009
+ before exact solver: ||res||=  4.258096965147285E-010  1.400784142549135E-009
+  4.324069687970521E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  4.859132121792324E-010  3.234816714974194E-009
+  4.934463501691963E-010
+      After V-cycle 4: relative L2 residue =     1.64362260281E-02
+      After V-cycle 4: absolute L2 residue =     6.04345886677E-10
+----------------------- V-cycle Iteration   5 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  3.991437703793337E-010  1.876238321984999E-009
+ j=           3  ||res||=  3.060012073896344E-010  1.165514131510205E-009
+ j=           2  ||res||=  1.046746790546267E-010  2.255899484166638E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  2.620064713036844E-012  3.784627832896400E-012
+ Up V-cycle
+ j=           2  ||res||=  8.052720344162344E-011  1.656422292703162E-010
+ j=           3  ||res||=  2.405811173857849E-010  9.005254430798872E-010
+ j=           4  ||res||=  2.505764635455457E-010  1.157201441419977E-009
+ before exact solver: ||res||=  2.195994690914133E-010  7.361209425157182E-010
+  2.230017394576733E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  2.392145912008384E-010  1.579229285121005E-009
+  2.429232164312141E-010
+      After V-cycle 5: relative L2 residue =     8.09154002532E-03
+      After V-cycle 5: absolute L2 residue =     2.97518963466E-10
+----------------------- V-cycle Iteration   6 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.943022033865034E-010  9.208995186043806E-010
+ j=           3  ||res||=  1.456505116465676E-010  5.308310029371947E-010
+ j=           2  ||res||=  4.732975379351010E-011  1.007171791262008E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.886435087867124E-012  2.693011416659392E-012
+ Up V-cycle
+ j=           2  ||res||=  3.660125403003212E-011  7.354170924963575E-011
+ j=           3  ||res||=  1.154356460348276E-010  4.183274426820260E-010
+ j=           4  ||res||=  1.249582248651079E-010  6.030323325290751E-010
+ before exact solver: ||res||=  1.130865551470750E-010  4.020750800497155E-010
+  1.148383028272482E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  1.273680454457991E-010  8.722376036568984E-010
+  1.293426310849838E-010
+      After V-cycle 6: relative L2 residue =     4.30827934760E-03
+      After V-cycle 6: absolute L2 residue =     1.58411724074E-10
+----------------------- V-cycle Iteration   7 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.029305111802733E-010  5.041800183515528E-010
+ j=           3  ||res||=  7.463294862726625E-011  2.774427167742894E-010
+ j=           2  ||res||=  2.383498499253003E-011  5.095737034590338E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  6.622789487441304E-013  9.458353581344621E-013
+ Up V-cycle
+ j=           2  ||res||=  1.835972931161176E-011  3.756181262854384E-011
+ j=           3  ||res||=  5.915238732785495E-011  2.161948351372821E-010
+ j=           4  ||res||=  6.755957257622540E-011  3.345264210008406E-010
+ before exact solver: ||res||=  6.132406977465677E-011  2.169748459320554E-010
+  6.227426044698900E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  6.750952323652242E-011  4.952001117450496E-010
+  6.855611190047280E-011
+      After V-cycle 7: relative L2 residue =     2.28353852535E-03
+      After V-cycle 7: absolute L2 residue =     8.39637464527E-11
+----------------------- V-cycle Iteration   8 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  5.230682099503357E-011  2.712479728073017E-010
+ j=           3  ||res||=  3.659706349962906E-011  1.324172905732078E-010
+ j=           2  ||res||=  1.139309048859920E-011  2.394481467662531E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  3.879060457591288E-013  5.535374131006756E-013
+ Up V-cycle
+ j=           2  ||res||=  8.796459518923160E-012  1.767158410861139E-011
+ j=           3  ||res||=  2.911995458072404E-011  1.046343965315714E-010
+ j=           4  ||res||=  3.501931130407742E-011  1.802767388363272E-010
+ before exact solver: ||res||=  3.213571044344339E-011  1.229375519002221E-010
+  3.263347332440784E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  3.570258604169247E-011  2.581330403767180E-010
+  3.625607732405749E-011
+      After V-cycle 8: relative L2 residue =     1.20765526300E-03
+      After V-cycle 8: absolute L2 residue =     4.44044447594E-11
+----------------------- V-cycle Iteration   9 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  2.778417391909078E-011  1.474806271864259E-010
+ j=           3  ||res||=  1.868218200418707E-011  6.826315801098328E-011
+ j=           2  ||res||=  5.764529145402723E-012  1.218651969706154E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.645555896848343E-013  2.345007081298953E-013
+ Up V-cycle
+ j=           2  ||res||=  4.442314186195261E-012  9.023431101492101E-012
+ j=           3  ||res||=  1.486377157523042E-011  5.358211728295552E-011
+ j=           4  ||res||=  1.892419977999372E-011  9.891511637441858E-011
+ before exact solver: ||res||=  1.766225896924963E-011  6.721356343922752E-011
+  1.793590950596990E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  1.962610521854460E-011  1.517483683542464E-010
+  1.993035947675464E-011
+      After V-cycle 9: relative L2 residue =     6.63861214232E-04
+      After V-cycle 9: absolute L2 residue =     2.44096055541E-11
+----------------------- V-cycle Iteration  10 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.468974304719813E-011  8.121473211712424E-011
+ j=           3  ||res||=  9.441007798797911E-012  3.418032965101518E-011
+ j=           2  ||res||=  2.825369729675656E-012  5.923202136300059E-012
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  9.143383528197128E-014  1.304734114043741E-013
+ Up V-cycle
+ j=           2  ||res||=  2.180297672972763E-012  4.383127961530654E-012
+ j=           3  ||res||=  7.535666257809328E-012  2.702298776333890E-011
+ j=           4  ||res||=  1.016746133203929E-011  5.460802540729498E-011
+ before exact solver: ||res||=  9.489136018164193E-012  3.748601830240835E-011
+  9.636129283116509E-012
+ Exact iterative Solver
+ After exact solver: ||res||=  1.044183966895948E-011  8.010610642725337E-011
+  1.060371651361082E-011
+      After V-cycle10: relative L2 residue =     3.53199656449E-04
+      After V-cycle10: absolute L2 residue =     1.29868474177E-11
+----------------------- V-cycle Iteration  11 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  7.775606259021101E-012  4.383486420363836E-011
+ j=           3  ||res||=  4.811248327281020E-012  1.736015214543266E-011
+ j=           2  ||res||=  1.440227656608188E-012  3.011678386029726E-012
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  4.019321119153406E-014  5.730037761214346E-014
+ Up V-cycle
+ j=           2  ||res||=  1.109708630892630E-012  2.241344264603630E-012
+ j=           3  ||res||=  3.839145432443545E-012  1.371200951936591E-011
+ j=           4  ||res||=  5.441356176358258E-012  2.954415409973869E-011
+ before exact solver: ||res||=  5.167164991610426E-012  2.071116638715970E-011
+  5.247211707071580E-012
+ Exact iterative Solver
+ After exact solver: ||res||=  5.768769548131271E-012  4.555023496991216E-011
+  5.858200145642133E-012
+      After V-cycle11: relative L2 residue =     1.95131044497E-04
+      After V-cycle11: absolute L2 residue =     7.17480058396E-12
+----------------------- V-cycle Iteration  12 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  4.210957331436784E-012  2.425782977790312E-011
+ j=           3  ||res||=  2.482732109386687E-012  8.975886498244735E-012
+ j=           2  ||res||=  7.188954837176724E-013  1.503474562194584E-012
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  2.254465975007661E-014  3.221234186597053E-014
+ Up V-cycle
+ j=           2  ||res||=  5.545854524047114E-013  1.114931455731279E-012
+ j=           3  ||res||=  1.986457994344545E-012  7.104850911470147E-012
+ j=           4  ||res||=  2.983618597448601E-012  1.644285775719984E-011
+ before exact solver: ||res||=  2.833975568386708E-012  1.141173978510754E-011
+  2.877878521439414E-012
+ Exact iterative Solver
+ After exact solver: ||res||=  3.125558846597017E-012  2.483214302029680E-011
+  3.174013275776315E-012
+      After V-cycle12: relative L2 residue =     1.05723346822E-04
+      After V-cycle12: absolute L2 residue =     3.88735648124E-12
+----------------------- V-cycle Iteration  13 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  2.243832999645687E-012  1.316732301981635E-011
+ j=           3  ||res||=  1.278025162497298E-012  4.594966519504894E-012
+ j=           2  ||res||=  3.707066621043327E-013  7.705139021492808E-013
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.008397593451711E-014  1.441728526735983E-014
+ Up V-cycle
+ j=           2  ||res||=  2.855635710002752E-013  5.752071066085423E-013
+ j=           3  ||res||=  1.022359098915867E-012  3.640901961867337E-012
+ j=           4  ||res||=  1.600038053286003E-012  8.907022601971612E-012
+ before exact solver: ||res||=  1.534309014294769E-012  6.321326179255609E-012
+  1.558075537100949E-012
+ Exact iterative Solver
+ After exact solver: ||res||=  1.713790668700563E-012  1.364635492427725E-011
+  1.740358961092276E-012
+      After V-cycle13: relative L2 residue =     5.79696926419E-05
+      After V-cycle13: absolute L2 residue =     2.13149571198E-12
+ 
+
+ -- Calculate another time step dt -- 
+ ---------------Non-solenoidal step---------------------
+ BEFORE BiCGSTAB
+ time_step_cn ie  MINMAX u_in            1 -3.996004394435246E-009
+  0.838136391214240     
+ time_step_cn ie  MINMAX u_out            1 -1.459962939916715E-009
+  0.839362957292581     
+ time_step_cn ie  MINMAX u_in            2 -1.188402241557699E-007
+  1.188402238891918E-007
+ time_step_cn ie  MINMAX u_out            2 -1.411516350926609E-007
+  1.411516346759465E-007
+ calling Lulocal_diag() from BiCGSTAB(), meth =            1
+BICGSTAB iteration   0  l2 error =  7.2416E-05 min_error_scale=  4.9298E-01 max_error_scale=  4.9298E-01
+BICGSTAB iteration   1  l2 error =  4.1162E-06 min_error_scale=  4.9298E-01 max_error_scale=  4.9298E-01
+BICGSTAB iteration   2  l2 error =  8.5110E-06 min_error_scale=  4.9298E-01 max_error_scale=  4.9298E-01
+BICGSTAB iteration   3  l2 error =  6.4332E-08 min_error_scale=  4.9298E-01 max_error_scale=  4.9298E-01
+ AFTER BiCGSTAB
+ time_step_cn ie  MINMAX u_in            1 -3.996004394435246E-009
+  0.838136391214240     
+ time_step_cn ie  MINMAX u_out            1 -1.142914050955125E-014
+  0.839350101177321     
+ time_step_cn ie  MINMAX u_in            2 -1.188402241557699E-007
+  1.188402238891918E-007
+ time_step_cn ie  MINMAX u_out            2 -1.395591068227587E-007
+  1.395591063607307E-007
+ ---------------Projection step---------------------
+ Linsolve: solve Lu(u)=f 
+ Initial iterative solver
+ after exactsolver: ||res||=  2.547195995756473E-008  1.996641835490464E-007
+  2.586685104594422E-008
+Initial error =      3.1680293158E-08
+scl_rhs =      3.9216698390E-08
+scaled tol =      3.9216698390E-12
+----------------------- V-cycle Iteration   1 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.878546851515286E-008  1.209696082448010E-007
+ j=           3  ||res||=  9.692014623533258E-009  4.390169260141181E-008
+ j=           2  ||res||=  5.152475169179169E-009  1.618474847296335E-008
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  2.310140161397629E-010  3.392799673479110E-010
+ Up V-cycle
+ j=           2  ||res||=  3.642505820704365E-009  8.725613430828405E-009
+ j=           3  ||res||=  4.404063866727563E-009  2.218320975071576E-008
+ j=           4  ||res||=  6.801497090854338E-009  4.162838642744266E-008
+ before exact solver: ||res||=  8.557164044710557E-009  7.352968387252071E-008
+  8.688955855618231E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  5.033876429776724E-009  3.216980912450754E-008
+  5.111921940115075E-009
+      After V-cycle 1: relative L2 residue =     1.59646284265E-01
+      After V-cycle 1: absolute L2 residue =     6.26080017911E-09
+----------------------- V-cycle Iteration   2 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  4.748613850690319E-009  2.729107407824123E-008
+ j=           3  ||res||=  3.605850447275753E-009  1.596840039616572E-008
+ j=           2  ||res||=  1.712645760168920E-009  4.241557034960484E-009
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.491960757775596E-010  2.125463966532644E-010
+ Up V-cycle
+ j=           2  ||res||=  1.317490071263197E-009  2.832662736947238E-009
+ j=           3  ||res||=  2.564885603399453E-009  1.123618957793787E-008
+ j=           4  ||res||=  2.636301820081529E-009  1.357478882085655E-008
+ before exact solver: ||res||=  2.279306830447096E-009  7.862546028821391E-009
+  2.314637744162672E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  2.667918460383246E-009  1.903581164502820E-008
+  2.709280250114302E-009
+      After V-cycle 2: relative L2 residue =     8.46113321037E-02
+      After V-cycle 2: absolute L2 residue =     3.31817709149E-09
+----------------------- V-cycle Iteration   3 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  2.179276197752943E-009  1.180012982528370E-008
+ j=           3  ||res||=  1.699428977948356E-009  6.945055532575946E-009
+ j=           2  ||res||=  7.123373913961930E-010  1.563874863583423E-009
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.664079354840094E-011  2.436504962989355E-011
+ Up V-cycle
+ j=           2  ||res||=  5.472900430775287E-010  1.136690988524385E-009
+ j=           3  ||res||=  1.287440985173418E-009  5.234865656662461E-009
+ j=           4  ||res||=  1.299354103159250E-009  6.144639781930199E-009
+ before exact solver: ||res||=  1.088131107171062E-009  3.862946424041104E-009
+  1.104981374508913E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  1.190543656910169E-009  7.122276301683567E-009
+  1.209001758505597E-009
+      After V-cycle 3: relative L2 residue =     3.77573524550E-02
+      After V-cycle 3: absolute L2 residue =     1.48071870323E-09
+----------------------- V-cycle Iteration   4 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.027070855595226E-009  4.846010552732863E-009
+ j=           3  ||res||=  8.011612068327275E-010  3.111127826616835E-009
+ j=           2  ||res||=  2.810460053910448E-010  6.382145385118032E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.586107010790886E-011  2.263216942276517E-011
+ Up V-cycle
+ j=           2  ||res||=  2.178064315577615E-010  4.471622101647069E-010
+ j=           3  ||res||=  6.275713396557476E-010  2.397194289612856E-009
+ j=           4  ||res||=  6.321008483727255E-010  2.902324123939285E-009
+ before exact solver: ||res||=  5.637516412428712E-010  1.961620332158087E-009
+  5.724876685463289E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  6.522867834859109E-010  4.343962842326644E-009
+  6.623993067301643E-010
+      After V-cycle 4: relative L2 residue =     2.06868550142E-02
+      After V-cycle 4: absolute L2 residue =     8.11270153731E-10
+----------------------- V-cycle Iteration   5 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  5.385642023782735E-010  2.551514956180167E-009
+ j=           3  ||res||=  4.107480519782160E-010  1.597879015999536E-009
+ j=           2  ||res||=  1.363686084446491E-010  2.970090355524582E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  3.706483499712010E-012  5.365782739015576E-012
+ Up V-cycle
+ j=           2  ||res||=  1.049683106043473E-010  2.164720670746194E-010
+ j=           3  ||res||=  3.237488682588752E-010  1.233454714181666E-009
+ j=           4  ||res||=  3.389532991353700E-010  1.587187335297169E-009
+ before exact solver: ||res||=  2.959396797489077E-010  9.946420072836909E-010
+  3.005253982099411E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  3.179360050142913E-010  2.143098317174352E-009
+  3.228651410603279E-010
+      After V-cycle 5: relative L2 residue =     1.00831391193E-02
+      After V-cycle 5: absolute L2 residue =     3.95427425665E-10
+----------------------- V-cycle Iteration   6 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  2.563085455386428E-010  1.246824954093489E-009
+ j=           3  ||res||=  1.909407104290558E-010  6.986880994639065E-010
+ j=           2  ||res||=  6.294888970878921E-011  1.332827552671879E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  2.281941288770711E-012  3.259580742376086E-012
+ Up V-cycle
+ j=           2  ||res||=  4.863190503685205E-011  9.779946817160138E-011
+ j=           3  ||res||=  1.510789518340019E-010  5.507649955900022E-010
+ j=           4  ||res||=  1.647630762172471E-010  8.087068827251084E-010
+ before exact solver: ||res||=  1.487561223113568E-010  5.521677651347850E-010
+  1.510600369537997E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  1.686219105859725E-010  1.149491519758197E-009
+  1.712361014544103E-010
+      After V-cycle 6: relative L2 residue =     5.34773567544E-03
+      After V-cycle 6: absolute L2 residue =     2.09720537053E-10
+----------------------- V-cycle Iteration   7 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.374938553531886E-010  6.814415775642940E-010
+ j=           3  ||res||=  9.916889189534100E-011  3.745534428585690E-010
+ j=           2  ||res||=  3.108145627584074E-011  6.701824491217714E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  9.798491201988283E-013  1.400382188940509E-012
+ Up V-cycle
+ j=           2  ||res||=  2.397072048525110E-011  4.901904224466130E-011
+ j=           3  ||res||=  7.870924724349398E-011  2.910829819514453E-010
+ j=           4  ||res||=  9.029704969256177E-011  4.515438174034204E-010
+ before exact solver: ||res||=  8.207889704770318E-011  2.926124641488163E-010
+  8.335077830560113E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  9.118194468740375E-011  6.810974862627544E-010
+  9.259552473179916E-011
+      After V-cycle 7: relative L2 residue =     2.89177566406E-03
+      After V-cycle 7: absolute L2 residue =     1.13405894029E-10
+----------------------- V-cycle Iteration   8 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  7.004788418399588E-011  3.681537197809390E-010
+ j=           3  ||res||=  4.870010408643293E-011  1.780085822039149E-010
+ j=           2  ||res||=  1.524042139636343E-011  3.201506832111265E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  4.709187717474697E-013  6.727618645292939E-013
+ Up V-cycle
+ j=           2  ||res||=  1.175478497804059E-011  2.368153320312966E-011
+ j=           3  ||res||=  3.871763206218871E-011  1.403045319485742E-010
+ j=           4  ||res||=  4.692671832051313E-011  2.441502244665567E-010
+ before exact solver: ||res||=  4.282343614108398E-011  1.669016975708245E-010
+  4.348671158001643E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  4.762510135206309E-011  3.426158946825192E-010
+  4.836343210208289E-011
+      After V-cycle 8: relative L2 residue =     1.51039908665E-03
+      After V-cycle 8: absolute L2 residue =     5.92328654299E-11
+----------------------- V-cycle Iteration   9 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  3.709039279004250E-011  1.982031137411195E-010
+ j=           3  ||res||=  2.481121443846671E-011  9.112744791310276E-011
+ j=           2  ||res||=  7.599561148958232E-012  1.610080894639546E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  2.347959718947537E-013  3.347834280507848E-013
+ Up V-cycle
+ j=           2  ||res||=  5.861184341447756E-012  1.187653346474944E-011
+ j=           3  ||res||=  1.975233148607202E-011  7.153483215340880E-011
+ j=           4  ||res||=  2.528298116971873E-011  1.328951233034029E-010
+ before exact solver: ||res||=  2.367619709415180E-011  9.107509735185215E-011
+  2.404303223315504E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  2.656242691181992E-011  2.064363217590063E-010
+  2.697421197213119E-011
+      After V-cycle 9: relative L2 residue =     8.42409716497E-04
+      After V-cycle 9: absolute L2 residue =     3.30365277727E-11
+----------------------- V-cycle Iteration  10 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.980484186617345E-011  1.102223326837943E-010
+ j=           3  ||res||=  1.261354747663585E-011  4.601331291904746E-011
+ j=           2  ||res||=  3.781234155775307E-012  7.929324625798782E-012
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.154035350322554E-013  1.647899891742128E-013
+ Up V-cycle
+ j=           2  ||res||=  2.916108703371366E-012  5.872852219856135E-012
+ j=           3  ||res||=  1.006377000914646E-011  3.629960916280523E-011
+ j=           4  ||res||=  1.372798193115563E-011  7.414396148636115E-011
+ before exact solver: ||res||=  1.279115411043201E-011  5.066719323248109E-011
+  1.298930413206369E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  1.403736895990283E-011  1.078428390419054E-010
+  1.425498756823705E-011
+      After V-cycle10: relative L2 residue =     4.45185944577E-04
+      After V-cycle10: absolute L2 residue =     1.74587229159E-11
+----------------------- V-cycle Iteration  11 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.039533344874740E-011  5.899737304145090E-011
+ j=           3  ||res||=  6.390913914240186E-012  2.306780932003326E-011
+ j=           2  ||res||=  1.909720630165077E-012  3.987420106142483E-012
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  5.560213458598291E-014  7.933140334009969E-014
+ Up V-cycle
+ j=           2  ||res||=  1.472098406807414E-012  2.963771680775532E-012
+ j=           3  ||res||=  5.100752306452906E-012  1.823766563837223E-011
+ j=           4  ||res||=  7.277306291806324E-012  3.969912245751556E-011
+ before exact solver: ||res||=  6.922219504356217E-012  2.808402915298539E-011
+  7.029450347688915E-012
+ Exact iterative Solver
+ After exact solver: ||res||=  7.779967303804874E-012  6.123653212758974E-011
+  7.900577216681029E-012
+      After V-cycle11: relative L2 residue =     2.46736513383E-04
+      After V-cycle11: absolute L2 residue =     9.67619142716E-12
+----------------------- V-cycle Iteration  12 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  5.678056097956507E-012  3.278521217543535E-011
+ j=           3  ||res||=  3.314585110223338E-012  1.203315624139892E-011
+ j=           2  ||res||=  9.615143612186408E-013  2.010491715323792E-012
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  2.920149617007452E-014  4.174935542846839E-014
+ Up V-cycle
+ j=           2  ||res||=  7.415016672734334E-013  1.491467674791866E-012
+ j=           3  ||res||=  2.651246187645294E-012  9.511033114727694E-012
+ j=           4  ||res||=  4.027865954422118E-012  2.224672581322214E-011
+ before exact solver: ||res||=  3.832386763717302E-012  1.541923259898785E-011
+  3.891759375270408E-012
+ Exact iterative Solver
+ After exact solver: ||res||=  4.232421597955228E-012  3.373127714244622E-011
+  4.298035447304870E-012
+      After V-cycle12: relative L2 residue =     1.34228455919E-04
+      After V-cycle12: absolute L2 residue =     5.26399687115E-12
+----------------------- V-cycle Iteration  13 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  3.017176753654118E-012  1.779178709562008E-011
+ j=           3  ||res||=  1.702963967965726E-012  6.129463999917135E-012
+ j=           2  ||res||=  4.936151072951703E-013  1.024554596745508E-012
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.386807072138365E-014  2.125674501222859E-014
+ Up V-cycle
+ j=           2  ||res||=  3.803334305231119E-013  7.642295995051258E-013
+ j=           3  ||res||=  1.362388702370884E-012  4.858019200575932E-012
+ j=           4  ||res||=  2.152469623088941E-012  1.202171389763478E-011
+ before exact solver: ||res||=  2.064353806270395E-012  8.566660733907843E-012
+  2.096329529750892E-012
+ Exact iterative Solver
+ After exact solver: ||res||=  2.312658285020396E-012  1.831891279333878E-011
+  2.348510811372983E-012
+      After V-cycle13: relative L2 residue =     7.33444346342E-05
+      After V-cycle13: absolute L2 residue =     2.87632657164E-12
+ 
+
+ Relative error            1  1.249713480282768E-005
+ Relative error            2  1.668523751722495E-009
+ Using Relative Error 
+Time iteration   1 dt = 1.56E-04 L2 error = 1.25E-05
+ Increasing dt by 25%
+ Field var stats, After time advancement
+ MINMAX(u_i)                  Velocity_u_@t  -3.38876815E-09  8.39350947E-01
+ 
+ MINMAX(u_i)                  Velocity_v_@t  -1.35855536E-07  1.35855535E-07
+ 
+ MINMAX(u_i)                       Pressure  -6.95342968E-05  9.35745481E-07
+ 
+ CFL =   1.748647806721387E-003
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   1 =  7.0175E-01 scalecoeff =  1.0000E+00
+(before filtering =  7.0175E-01)
+Scaling on vector(1:dim) magnitude
+Scale factor eqn   2 =  7.0175E-01 scalecoeff =  1.0000E+00
+(before filtering =  7.0175E-01)
+           1  scl=  0.701746511749957      Uminmax= -3.388768154093773E-009
+  0.839350947226266       0.839350947226266     
+           2  scl=  0.701746511749957      Uminmax= -1.358555357368159E-007
+  1.358555353492637E-007  1.358555357368159E-007
+           3  scl=   1.00000000000000      Uminmax= -6.953429683200772E-005
+  9.357454805521377E-007  6.953429683200772E-005
+           1  scl=  0.701746511749957      COEFminmax= -7.895330963329948E-003
+  0.844702680599332       0.844702680599332     
+           2  scl=  0.701746511749957      COEFminmax= -8.700162855686686E-008
+  8.700162857732135E-008  8.700162857732135E-008
+           3  scl=   1.00000000000000      COEFminmax= -4.108495216190961E-005
+  2.746889743173215E-005  4.108495216190961E-005
+after  max_level MAXVAL(ABS(u_old)) =         0.84470268059933151239
+Calling significant_wlt for eqn    1,         1056 active wlts
+ WRK # n_sig significant  =           40
+After significant_wlt there are now,           40 active wlts
+Calling significant_wlt for eqn    2,           40 active wlts
+ WRK # n_sig significant  =           40
+After significant_wlt there are now,           40 active wlts
+ after significant_wlt             40
+ Entering adjacent_wlt() j_in, j_out =           4           4
+ sig+adj =          40
+ Adjacent_wlt before include j<= j_mn , COUNT(i_c) =           40           4
+           4
+ leaving adjacent_wlt() COUNT(i_c) j_in, j_out =        1056           4
+           4
+After adjacent_wlt for eqn    1,         1056 active wlts
+ Entering adjacent_wlt() j_in, j_out =           4           4
+ sig+adj =        1056
+ Adjacent_wlt before include j<= j_mn , COUNT(i_c) =         1056           4
+           4
+ leaving adjacent_wlt() COUNT(i_c) j_in, j_out =        1056           4
+           4
+After adjacent_wlt for eqn    2,         1056 active wlts
+ after adjacent_wlt COUNT(i_c)         1056
+after  adjacent_wlt MAXVAL(ABS(u_old)) =         0.84470268059933151239
+ in add_nodes COUNT(i_c)         1056
+ in additional_nodes COUNT(i_c)         1056
+ in zone_wlt COUNT(i_c)         1056
+ in zone_wlt COUNT(i_c)         1056
+ in zone_wlt COUNT(i_c)         1056
+After zone_wlt ,         1056 active wlts
+After reconstr_check ,         1056 active wlts
+After reconstr_check ,         1056 active wlts
+After reconstr_check ,         1056 active wlts
+ TEST 1 nwlt, nwlt_old         1056        1056
+ TEST 1.5 nwlt, nwlt_old         1056        1056          31          32
+           0
+MK INDX j_lev = 004  j = 001   2**(j_lev-j) = 008
+MK INDX j_lev = 004  j = 002   2**(j_lev-j) = 004
+MK INDX j_lev = 004  j = 003   2**(j_lev-j) = 002
+MK INDX j_lev = 004  j = 004   2**(j_lev-j) = 001
+ Total # of points in i_d mask before:        1056
+ Total # of points in i_d mask after:         1056
+Before reonstruction check on ghost points, COUNT(i_d) = 0000001056
+After  reonstruction check on ghost points, COUNT(i_d)  = 0000001056
+ mask T T T
+ Field var stats, After grid adaptation. (Interpolation to new grid)
+ MINMAX(u_i)                  Velocity_u_@t  -3.38876815E-09  8.39350947E-01
+ 
+ MINMAX(u_i)                  Velocity_v_@t  -1.35855536E-07  1.35855535E-07
+ 
+ MINMAX(u_i)                       Pressure  -6.95342968E-05  9.35745481E-07
+ 
+t= 7.62E-04 dt= 1.95E-04 cpu= 1.57E+01 j_lev=  4 nwlt=       1056
+
+ 
+********************************************************************************
+* It          =      3
+* t           =  7.62E-04
+* dt          =  1.95E-04
+* j_lev       =  4
+* nwlt        =       1056 (% =   100.0000)
+* nwlt+nghost =       1056 (% =   100.0000)
+* nxyz        = (  32,  32,   1)
+* cpu         = 1.57E+01
+********************************************************************************
+ 
+ TEST sum dA =    1.50000000000000     
+ TEST area =    1.50000000000000     
+ TEST sum dA/area =    1.00000000000000     
+ 
+ ====================================================
+ == Compare Result to User Provided Exact Solution ==
+ ====================================================
+ie= 1 L2 error   =  0.32461E+01 scl =  0.70175E+00
+      Linf error =  0.16065E+00
+
+ie= 2 L2 error   =  0.18381E-05 scl =  0.70175E+00
+      Linf error =  0.13586E-06
+
+ie= 1 Rel. L2  error   =  0.13615E+00 scl =  0.70175E+00
+      Rel. Linf error  =  0.16065E+00
+
+ie= 2 Rel. L2  error   =  0.70310E-07 scl =  0.70175E+00
+      Rel. Linf error  =  0.13586E-06
+
+ ====================================================
+ 
+ 
+ Begin Iteration            4
+ Field var stats, begining of time step
+ MINMAX(u_i)                  Velocity_u_@t  -3.38876815E-09  8.39350947E-01
+ 
+ MINMAX(u_i)                  Velocity_v_@t  -1.35855536E-07  1.35855535E-07
+ 
+ MINMAX(u_i)                       Pressure  -6.95342968E-05  9.35745481E-07
+ 
+ eps =   1.000000000000000E-003
+ ------------------------------Adaptive time step ----------------------------
+ -- Calculate solution with time step 2*dt -- 
+ ---------------Non-solenoidal step---------------------
+ BEFORE BiCGSTAB
+ time_step_cn ie  MINMAX u_in            1 -3.388768152775030E-009
+  0.839350947226266     
+ time_step_cn ie  MINMAX u_out            1 -3.388768152775030E-009
+  0.839350947226266     
+ time_step_cn ie  MINMAX u_in            2 -1.358555357368159E-007
+  1.358555353492637E-007
+ time_step_cn ie  MINMAX u_out            2 -1.358555357368159E-007
+  1.358555353492637E-007
+ calling Lulocal_diag() from BiCGSTAB(), meth =            1
+BICGSTAB iteration   0  l2 error =  1.5810E-03 min_error_scale=  4.9245E-01 max_error_scale=  4.9245E-01
+BICGSTAB iteration   1  l2 error =  1.8524E-04 min_error_scale=  4.9245E-01 max_error_scale=  4.9245E-01
+BICGSTAB iteration   2  l2 error =  3.7285E-05 min_error_scale=  4.9245E-01 max_error_scale=  4.9245E-01
+BICGSTAB iteration   3  l2 error =  1.1374E-05 min_error_scale=  4.9245E-01 max_error_scale=  4.9245E-01
+BICGSTAB iteration   4  l2 error =  6.1777E-06 min_error_scale=  4.9245E-01 max_error_scale=  4.9245E-01
+BICGSTAB iteration   5  l2 error =  7.3872E-07 min_error_scale=  4.9245E-01 max_error_scale=  4.9245E-01
+ AFTER BiCGSTAB
+ time_step_cn ie  MINMAX u_in            1 -3.388768152775030E-009
+  0.839350947226266     
+ time_step_cn ie  MINMAX u_out            1 -1.620149450835915E-014
+  0.842349055340481     
+ time_step_cn ie  MINMAX u_in            2 -1.358555357368159E-007
+  1.358555353492637E-007
+ time_step_cn ie  MINMAX u_out            2 -1.759170357408328E-007
+  1.759170351339817E-007
+ ---------------Projection step---------------------
+ Linsolve: solve Lu(u)=f 
+ Initial iterative solver
+ after exactsolver: ||res||=  4.543494864003132E-008  3.583720330366590E-007
+  4.613933739725659E-008
+Initial error =      5.6508916847E-08
+scl_rhs =      6.5720825198E-08
+scaled tol =      6.5720825198E-12
+----------------------- V-cycle Iteration   1 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  3.500296100709339E-008  2.264965154606184E-007
+ j=           3  ||res||=  1.843467133155382E-008  8.455811767401721E-008
+ j=           2  ||res||=  9.625182027289183E-009  3.121867218199503E-008
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  4.169429994222092E-010  6.169685210505586E-010
+ Up V-cycle
+ j=           2  ||res||=  6.709063824941175E-009  1.649901621124625E-008
+ j=           3  ||res||=  8.273028137605771E-009  4.251096305024048E-008
+ j=           4  ||res||=  1.265444601904455E-008  7.802857917158833E-008
+ before exact solver: ||res||=  1.451174784045443E-008  1.258230044252543E-007
+  1.473533096678196E-008
+ Exact iterative Solver
+ After exact solver: ||res||=  9.204034165392143E-009  6.007589000878697E-008
+  9.346735702246045E-009
+      After V-cycle 1: relative L2 residue =     1.74181723695E-01
+      After V-cycle 1: absolute L2 residue =     1.14473666156E-08
+----------------------- V-cycle Iteration   2 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  8.673714444681263E-009  5.101719253260676E-008
+ j=           3  ||res||=  6.567804358477581E-009  2.998541781970779E-008
+ j=           2  ||res||=  3.052417983287477E-009  7.755397583499838E-009
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  2.732406692424802E-010  3.892165204598838E-010
+ Up V-cycle
+ j=           2  ||res||=  2.336635432784330E-009  5.127369331487416E-009
+ j=           3  ||res||=  4.655471310315216E-009  2.105053124551674E-008
+ j=           4  ||res||=  4.799303979343929E-009  2.527953615134693E-008
+ before exact solver: ||res||=  4.124220685908773E-009  1.464705268232998E-008
+  4.188153785643473E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  4.862867367848295E-009  3.524251268286848E-008
+  4.938258550965262E-009
+      After V-cycle 2: relative L2 residue =     9.20272503534E-02
+      After V-cycle 2: absolute L2 residue =     6.04810683390E-09
+----------------------- V-cycle Iteration   3 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  3.965204044097922E-009  2.199792436801609E-008
+ j=           3  ||res||=  3.065924700305011E-009  1.296336284801239E-008
+ j=           2  ||res||=  1.263262463502717E-009  2.830386006263528E-009
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  2.784043861328469E-011  4.089320133559537E-011
+ Up V-cycle
+ j=           2  ||res||=  9.689024363207812E-010  2.041457708442823E-009
+ j=           3  ||res||=  2.318229796002532E-009  9.716841440531982E-009
+ j=           4  ||res||=  2.355830627053702E-009  1.141452658628277E-008
+ before exact solver: ||res||=  1.949590219302138E-009  7.024793399195943E-009
+  1.979783755384021E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  2.131531681851705E-009  1.300402177214814E-008
+  2.164579389427699E-009
+      After V-cycle 3: relative L2 residue =     4.03381652307E-02
+      After V-cycle 3: absolute L2 residue =     2.65105750592E-09
+----------------------- V-cycle Iteration   4 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.828449276350086E-009  8.811205766538597E-009
+ j=           3  ||res||=  1.415048633420971E-009  5.624870843145135E-009
+ j=           2  ||res||=  4.906749765598746E-010  1.123445260044714E-009
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  2.849489596518089E-011  4.069174202253015E-011
+ Up V-cycle
+ j=           2  ||res||=  3.801766418549288E-010  7.828991773609461E-010
+ j=           3  ||res||=  1.108324425768923E-009  4.329035110951368E-009
+ j=           4  ||res||=  1.125084614607740E-009  5.289073021232764E-009
+ before exact solver: ||res||=  9.905937808699621E-010  3.577510206660293E-009
+  1.005944063588277E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  1.158680627972772E-009  7.808933394206390E-009
+  1.176644045024230E-009
+      After V-cycle 4: relative L2 residue =     2.19274294755E-02
+      After V-cycle 4: absolute L2 residue =     1.44108875960E-09
+----------------------- V-cycle Iteration   5 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  9.582106523592901E-010  4.634089084643595E-009
+ j=           3  ||res||=  7.271518703071227E-010  2.879780735172839E-009
+ j=           2  ||res||=  2.405847863679333E-010  5.272342187539110E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  6.179096845594353E-012  8.951538839943936E-012
+ Up V-cycle
+ j=           2  ||res||=  1.850150023585380E-010  3.835751611878504E-010
+ j=           3  ||res||=  5.725274981661003E-010  2.215509893202836E-009
+ j=           4  ||res||=  6.028117819913095E-010  2.879432834141955E-009
+ before exact solver: ||res||=  5.245280586536882E-010  1.804901257755183E-009
+  5.326560850415522E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  5.693881071838658E-010  3.945452997623281E-009
+  5.782157207915966E-010
+      After V-cycle 5: relative L2 residue =     1.07753780703E-02
+      After V-cycle 5: absolute L2 residue =     7.08166738597E-10
+----------------------- V-cycle Iteration   6 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  4.559370935511298E-010  2.265210516338142E-009
+ j=           3  ||res||=  3.379321964552776E-010  1.255362710007564E-009
+ j=           2  ||res||=  1.107018582810080E-010  2.356494401971577E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  4.084745153463704E-012  5.834629357434681E-012
+ Up V-cycle
+ j=           2  ||res||=  8.553521064967027E-011  1.723376861125597E-010
+ j=           3  ||res||=  2.674021923469351E-010  9.872107411534121E-010
+ j=           4  ||res||=  2.933758953122050E-010  1.467317793200087E-009
+ before exact solver: ||res||=  2.622828232146189E-010  1.001306802264392E-009
+  2.663449223226545E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  2.992931948219320E-010  2.059231894659727E-009
+  3.039332501757454E-010
+      After V-cycle 6: relative L2 residue =     5.66396858649E-03
+      After V-cycle 6: absolute L2 residue =     3.72240689398E-10
+----------------------- V-cycle Iteration   7 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  2.441878861550403E-010  1.226752185401692E-009
+ j=           3  ||res||=  1.753864344749427E-010  6.673684674741618E-010
+ j=           2  ||res||=  5.507803014972555E-011  1.188806875858903E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.670007504917684E-012  2.386807959128162E-012
+ Up V-cycle
+ j=           2  ||res||=  4.245443969425253E-011  8.695884668315873E-011
+ j=           3  ||res||=  1.391058280591307E-010  5.178865119323281E-010
+ j=           4  ||res||=  1.605093384562978E-010  8.132277583233935E-010
+ before exact solver: ||res||=  1.458847213954763E-010  5.296667061336072E-010
+  1.481453683202127E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  1.635007657640873E-010  1.237183898102762E-009
+  1.660354983181383E-010
+      After V-cycle 7: relative L2 residue =     3.09416572939E-03
+      After V-cycle 7: absolute L2 residue =     2.03351125034E-10
+----------------------- V-cycle Iteration   8 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.251001670117971E-010  6.666328796591011E-010
+ j=           3  ||res||=  8.644535925125994E-011  3.187836838380590E-010
+ j=           2  ||res||=  2.689178915716097E-011  5.663893995543070E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  8.529490035189326E-013  1.218956923325285E-012
+ Up V-cycle
+ j=           2  ||res||=  2.074645883326059E-011  4.178443788364996E-011
+ j=           3  ||res||=  6.874326850598882E-011  2.508709722215855E-010
+ j=           4  ||res||=  8.394596635585919E-011  4.422395827265884E-010
+ before exact solver: ||res||=  7.619905409943460E-011  3.014314739601863E-010
+  7.737929329898055E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  8.491956289643058E-011  6.157197070394414E-010
+  8.623607654484731E-011
+      After V-cycle 8: relative L2 residue =     1.60705822180E-03
+      After V-cycle 8: absolute L2 residue =     1.05617192477E-10
+----------------------- V-cycle Iteration   9 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  6.592790408288743E-011  3.563387526718125E-010
+ j=           3  ||res||=  4.388381597621767E-011  1.615127528979204E-010
+ j=           2  ||res||=  1.347800309753525E-011  2.849241347364512E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  4.030521745394050E-013  5.821022466969299E-013
+ Up V-cycle
+ j=           2  ||res||=  1.039113940556689E-011  2.103830485437048E-011
+ j=           3  ||res||=  3.492274227185147E-011  1.267622003267587E-010
+ j=           4  ||res||=  4.498739044489965E-011  2.388559179722257E-010
+ before exact solver: ||res||=  4.208878768953336E-011  1.647610047981853E-010
+  4.274089830847449E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  4.754100361692752E-011  3.710149374579181E-010
+  4.827801359612699E-011
+      After V-cycle 9: relative L2 residue =     8.99688179127E-04
+      After V-cycle 9: absolute L2 residue =     5.91282495528E-11
+----------------------- V-cycle Iteration  10 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  3.541992346331078E-011  1.988098278463154E-010
+ j=           3  ||res||=  2.239555965165784E-011  8.208335665810137E-011
+ j=           2  ||res||=  6.678108720037550E-012  1.401469155680863E-011
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  2.092375447064890E-013  3.005015415428373E-013
+ Up V-cycle
+ j=           2  ||res||=  5.151536601010678E-012  1.035934104249123E-011
+ j=           3  ||res||=  1.787350424042267E-011  6.469968842335276E-011
+ j=           4  ||res||=  2.459244740601815E-011  1.338839455865691E-010
+ before exact solver: ||res||=  2.287428193645762E-011  9.134288611469716E-011
+  2.322864398057738E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  2.516308115771252E-011  1.949166210324296E-010
+  2.555318141386249E-011
+      After V-cycle10: relative L2 residue =     4.76198036014E-04
+      After V-cycle10: absolute L2 residue =     3.12961278844E-11
+----------------------- V-cycle Iteration  11 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.854475006083191E-011  1.062454858276228E-010
+ j=           3  ||res||=  1.132858619358446E-011  4.094723611710742E-011
+ j=           2  ||res||=  3.389187341245418E-012  7.057390763985058E-012
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.072877413606260E-013  1.854416016860073E-013
+ Up V-cycle
+ j=           2  ||res||=  2.611774974040764E-012  5.250435459874965E-012
+ j=           3  ||res||=  9.040069292611375E-012  3.236814118571419E-011
+ j=           4  ||res||=  1.299436414273786E-011  7.144863907919150E-011
+ before exact solver: ||res||=  1.233041357633064E-011  5.074629866304960E-011
+  1.252141697989115E-011
+ Exact iterative Solver
+ After exact solver: ||res||=  1.392323389841788E-011  1.096369746833490E-010
+  1.413908195511165E-011
+      After V-cycle11: relative L2 residue =     2.63489815574E-04
+      After V-cycle11: absolute L2 residue =     1.73167681107E-11
+----------------------- V-cycle Iteration  12 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.016073686340249E-011  5.899953566652408E-011
+ j=           3  ||res||=  5.887242893217429E-012  2.142555645524951E-011
+ j=           2  ||res||=  1.701680728311032E-012  3.556191900437773E-012
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  5.901847231556061E-014  1.009175489101516E-013
+ Up V-cycle
+ j=           2  ||res||=  1.312557230863192E-012  2.634758535039007E-012
+ j=           3  ||res||=  4.709953236378409E-012  1.692844973417428E-011
+ j=           4  ||res||=  7.216305250323876E-012  4.006693466330733E-011
+ before exact solver: ||res||=  6.865798498898460E-012  2.781966974181500E-011
+  6.972168095939384E-012
+ Exact iterative Solver
+ After exact solver: ||res||=  7.620742699709732E-012  6.106373235475125E-011
+  7.738884826828760E-012
+      After V-cycle12: relative L2 residue =     1.44218510243E-04
+      After V-cycle12: absolute L2 residue =     9.47815950195E-12
+----------------------- V-cycle Iteration  13 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  5.411148650473073E-012  3.211245792547781E-011
+ j=           3  ||res||=  3.028819579720756E-012  1.092819048060453E-011
+ j=           2  ||res||=  8.773474899726429E-013  1.817659359181548E-012
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  2.874539137297814E-014  4.933022049730105E-014
+ Up V-cycle
+ j=           2  ||res||=  6.758688687098131E-013  1.356191900400382E-012
+ j=           3  ||res||=  2.422988708798794E-012  8.656937590210012E-012
+ j=           4  ||res||=  3.864400379527210E-012  2.170028716266782E-011
+ before exact solver: ||res||=  3.697905572378836E-012  1.547239877792221E-011
+  3.755183781257166E-012
+ Exact iterative Solver
+ After exact solver: ||res||=  4.152570903573244E-012  3.290741023951458E-011
+  4.216947411079081E-012
+      After V-cycle13: relative L2 residue =     7.85852079476E-05
+      After V-cycle13: absolute L2 residue =     5.16468471465E-12
+ 
+
+ -- Calculate solution with time step dt -- 
+ ---------------Non-solenoidal step---------------------
+ BEFORE BiCGSTAB
+ time_step_cn ie  MINMAX u_in            1 -3.388768152775030E-009
+  0.839350947226266     
+ time_step_cn ie  MINMAX u_out            1 -9.246218532142788E-009
+  0.842349057711339     
+ time_step_cn ie  MINMAX u_in            2 -1.358555357368159E-007
+  1.358555353492637E-007
+ time_step_cn ie  MINMAX u_out            2 -1.701335019397487E-007
+  1.701335014134375E-007
+ calling Lulocal_diag() from BiCGSTAB(), meth =            1
+BICGSTAB iteration   0  l2 error =  1.1386E-03 min_error_scale=  4.9245E-01 max_error_scale=  4.9245E-01
+BICGSTAB iteration   1  l2 error =  5.1466E-05 min_error_scale=  4.9245E-01 max_error_scale=  4.9245E-01
+BICGSTAB iteration   2  l2 error =  8.2066E-06 min_error_scale=  4.9245E-01 max_error_scale=  4.9245E-01
+BICGSTAB iteration   3  l2 error =  1.7744E-06 min_error_scale=  4.9245E-01 max_error_scale=  4.9245E-01
+BICGSTAB iteration   4  l2 error =  4.7967E-06 min_error_scale=  4.9245E-01 max_error_scale=  4.9245E-01
+BICGSTAB iteration   5  l2 error =  5.6917E-08 min_error_scale=  4.9245E-01 max_error_scale=  4.9245E-01
+ AFTER BiCGSTAB
+ time_step_cn ie  MINMAX u_in            1 -3.388768152775030E-009
+  0.839350947226266     
+ time_step_cn ie  MINMAX u_out            1 -3.401434754955282E-015
+  0.840858621162189     
+ time_step_cn ie  MINMAX u_in            2 -1.358555357368159E-007
+  1.358555353492637E-007
+ time_step_cn ie  MINMAX u_out            2 -1.543876885750943E-007
+  1.543876880393853E-007
+ ---------------Projection step---------------------
+ Linsolve: solve Lu(u)=f 
+ Initial iterative solver
+ after exactsolver: ||res||=  1.360209016835217E-008  9.957445353384746E-008
+  1.381295503360568E-008
+Initial error =      1.6917345836E-08
+scl_rhs =      2.4511600316E-08
+scaled tol =      2.4511600316E-12
+----------------------- V-cycle Iteration   1 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  9.227065693015401E-009  5.642058481024331E-008
+ j=           3  ||res||=  4.481616385862005E-009  1.872281474735238E-008
+ j=           2  ||res||=  2.444023616594980E-009  6.792054538758775E-009
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.169494745183515E-010  1.684914605659577E-010
+ Up V-cycle
+ j=           2  ||res||=  1.769346602721117E-009  3.865929076214119E-009
+ j=           3  ||res||=  2.057809029751955E-009  9.561115554294823E-009
+ j=           4  ||res||=  3.249274628309839E-009  1.922214409270240E-008
+ before exact solver: ||res||=  4.632887310529633E-009  3.805597727613862E-008
+  4.704254895356505E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  2.449039806868111E-009  1.337281173181495E-008
+  2.487008941583189E-009
+      After V-cycle 1: relative L2 residue =     1.24265711218E-01
+      After V-cycle 1: absolute L2 residue =     3.04595144631E-09
+----------------------- V-cycle Iteration   2 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  2.289429343609728E-009  1.146979340654191E-008
+ j=           3  ||res||=  1.766844297091835E-009  6.850702038400618E-009
+ j=           2  ||res||=  8.676659259590048E-010  1.965482195022566E-009
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  7.427487548862502E-011  1.056850852542205E-010
+ Up V-cycle
+ j=           2  ||res||=  6.722832599583209E-010  1.352217561556191E-009
+ j=           3  ||res||=  1.268817889596608E-009  4.922501991272379E-009
+ j=           4  ||res||=  1.273268059882269E-009  5.919151425994480E-009
+ before exact solver: ||res||=  1.144068740368269E-009  3.468645875565476E-009
+  1.161799447165763E-009
+ Exact iterative Solver
+ After exact solver: ||res||=  1.311658655589683E-009  8.757861394026787E-009
+  1.331992912674694E-009
+      After V-cycle 2: relative L2 residue =     6.65542627784E-02
+      After V-cycle 2: absolute L2 residue =     1.63135148853E-09
+----------------------- V-cycle Iteration   3 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  1.085391305136136E-009  5.374743593641894E-009
+ j=           3  ||res||=  8.616612190512395E-010  3.161501592503842E-009
+ j=           2  ||res||=  3.713767672296792E-010  7.690207029395471E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  8.754934473794371E-012  1.277577763913140E-011
+ Up V-cycle
+ j=           2  ||res||=  2.855863443606396E-010  5.713920691910232E-010
+ j=           3  ||res||=  6.537364393564521E-010  2.416222177029378E-009
+ j=           4  ||res||=  6.480415205611065E-010  2.838163286683409E-009
+ before exact solver: ||res||=  5.665146908974306E-010  1.720117282919763E-009
+  5.752881917029643E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  5.943965319922238E-010  3.289447819512652E-009
+  6.036116688728497E-010
+      After V-cycle 3: relative L2 residue =     3.01600175527E-02
+      After V-cycle 3: absolute L2 residue =     7.39270295764E-10
+----------------------- V-cycle Iteration   4 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  5.104626330655550E-010  2.287650460034948E-009
+ j=           3  ||res||=  4.032621698966482E-010  1.435915406920018E-009
+ j=           2  ||res||=  1.452273018930590E-010  3.141644670949885E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  8.392381354302554E-012  1.197488567730663E-011
+ Up V-cycle
+ j=           2  ||res||=  1.126465272100450E-010  2.235432487912220E-010
+ j=           3  ||res||=  3.162199623897045E-010  1.123418273246791E-009
+ j=           4  ||res||=  3.142321654477758E-010  1.348844922764358E-009
+ before exact solver: ||res||=  2.885059788011006E-010  8.977341247570927E-010
+  2.929757559461771E-010
+ Exact iterative Solver
+ After exact solver: ||res||=  3.238428030695204E-010  2.079199348732632E-009
+  3.288632908248229E-010
+      After V-cycle 4: relative L2 residue =     1.64319597105E-02
+      After V-cycle 4: absolute L2 residue =     4.02773628827E-10
+----------------------- V-cycle Iteration   5 -----------------------
+ Down V-cycle
+ j=           4  ||res||=  2.672736594181784E-010  1.199398029042083E-009
+ j=           3  ||res||=  2.064324238244737E-010  7.599255183878547E-010
+ j=           2  ||res||=  7.018363754970670E-011  1.495658991038233E-010
+ Coarsest Level iterative Solver
+ j=           1  ||v||=  1.957426592605576E-012  2.827344432590698E-012
+ Up V-cycle
+ j=           2  ||res||=  5.406492487045359E-011  1.099383826180579E-010
+ j=           3  ||res||=  1.626680904097250E-010  5.901435407976443E-010
+Press any key to continue

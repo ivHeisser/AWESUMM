@@ -3,6 +3,7 @@
 !  April 2005
 MODULE lines_database
   USE precision
+  USE db_lines_vars
   IMPLICIT NONE
 
   !-----------------------------------------------------------------
@@ -17,34 +18,8 @@ MODULE lines_database
        delete_some_backend, &              ! deletes nodes with a specific flag
        info_backend                        ! template of a subroutine for verification purposes
 
-  TYPE grid_pt_ptr
-     TYPE (grid_pt) , POINTER  :: ptr  => NULL()  ! initalize as null
-  END TYPE grid_pt_ptr
 
-  TYPE grid_pt
-     INTEGER :: level                           ! level
-     INTEGER, POINTER :: reg_grid_index(:) => NULL()! index in the regular grid of size Nx*Ny*Nz , x,y,z
-     REAL(pr), POINTER :: u(:)    => NULL()     ! real values of function at pt
-     INTEGER, POINTER :: iu(:)    => NULL()     ! integer values of function at pt
-     INTEGER :: flags                           ! Flags of grid point
-     TYPE (grid_pt_ptr), POINTER :: next(:) => NULL()! dim links to the next nodes in the line
-     INTEGER :: deriv_lev                       ! derivative level for this collocation point
-     INTEGER :: truncated_deriv_lev             ! truncated derivative level for this collocation point
-     INTEGER :: indx                            ! linear index from the flat array u (or du d2u)
-  END TYPE grid_pt
 
-  TYPE element_of_face_ptr
-     TYPE (element_of_face), POINTER :: ptr   => NULL()  ! initalize as null
-  END TYPE element_of_face_ptr
-
-  TYPE element_of_face
-     INTEGER, POINTER :: number_of_nodes_of_each_level(:) => NULL()      ! 1, 2, ..., J_MAX
-     TYPE(grid_pt_ptr), POINTER :: first_node_of_each_level(:)  => NULL()! 1 -> 2 -> .... -> J_MAX
-     TYPE(grid_pt_ptr) :: leftmost_node, rightmost_node                  ! boundary nodes
-     INTEGER :: leftmost_level, rightmost_level                          ! levels of boundary nodes
-     LOGICAL :: line_is_initialized                                      ! .TRUE. if internal arrays allocated
-	 INTEGER , POINTER :: face_coord(:)    => NULL()  ! initalize as null                                ! coordinate of this face. 
-  END TYPE element_of_face
 
   !-----------------------------------------------------------------
   ! PRIVATE STRUCTURE OF THE DATABASE
@@ -61,6 +36,7 @@ MODULE lines_database
   INTEGER, PRIVATE :: VAL_NUM_I                     ! number of integer function values
   INTEGER, PRIVATE :: J_MAX                         ! maximum level
   INTEGER, PRIVATE :: J_MIN                         ! minumum level of initialization
+  INTEGER, PRIVATE :: BND_FLAG                      ! location of boundary flag in flags bit mask
   INTEGER, PRIVATE, ALLOCATABLE :: FINEST_MESH (:)  ! m_x * 2^{J_max-1}
   INTEGER, PRIVATE, ALLOCATABLE :: PERIODIC (:)     ! periodic boundary conditions marker
 
@@ -81,7 +57,7 @@ CONTAINS
   !-------------------------------------------------------------------------------------------------------------
   ! PUBLIC STRUCTURE OF THE DATABASE
   !-------------------------------------------------------------------------------------------------------------
-  FUNCTION init_lines_db_backend (m, p, jmin, jmax, fnum, ifnum, dim, init_flag, init_flag_BND)
+  FUNCTION init_lines_db_backend (m, p, jmin, jmax, fnum, ifnum, dim, init_flag, init_BND_flag, j_deriv_lev_init)
     INTEGER, INTENT(IN) :: dim              ! dimension
     INTEGER, INTENT(IN) :: m(dim)           ! grid at the level 1
     INTEGER, INTENT(IN) :: p(dim)           ! periodic (1), non-periodic (0)
@@ -89,9 +65,10 @@ CONTAINS
     INTEGER, INTENT(IN) :: jmax             ! maximum level
     INTEGER, INTENT(IN) :: fnum, ifnum      ! number of double and integer values inside a node
     INTEGER, INTENT(IN)  :: init_flag       ! initial flag value for initial points !ADDED DG
-    INTEGER, INTENT(IN)  :: init_flag_BND   ! initial flag value for initial boundary points !ADDED DG
+    INTEGER, INTENT(IN)  :: init_BND_flag   ! initial flag value for initial boundary points !ADDED DG
     INTEGER :: factor, i, ierr, j, i_tmp
     INTEGER :: coord(dim), level
+	INTEGER :: j_deriv_lev_init             ! in initial j_deriv_lev until we actually calculate it
     INTEGER :: init_lines_db_backend        ! returns # of points added
     INTEGER :: use_init_flag                ! internal or bnd init flags
 
@@ -105,7 +82,7 @@ CONTAINS
     VAL_NUM_I = ifnum
     J_MIN = jmin
     J_MAX = jmax
-
+    BND_FLAG = init_BND_flag
     PERIODIC (:) = p(:)
     FINEST_MESH (:) =  m(:)*2**(jmax-1)
     
@@ -137,7 +114,7 @@ CONTAINS
 
        level = J_MIN
        CALL calc_the_real_level_of_node (level, coord)
-       CALL add_node_level_finest_coord (level, coord, init_flag, init_flag_BND)
+       CALL add_node_level_finest_coord (level, coord, init_flag, j_deriv_lev_init)
 
        IF (verb) THEN                                            ! and print the result of each addition
           WRITE (*,'(A,I3,A,I2, A,'//CHAR(ICHAR('0')+DIM_NUM)//'I3,A)') &
@@ -689,7 +666,7 @@ ENDIF
     INTEGER, INTENT(IN) :: thisfn                     ! face number the function was called for
     INTEGER :: one_dim_index                          ! 1D index of the cell at the face
     TYPE(grid_pt_ptr) , SAVE :: node_itself
-    INTEGER :: i
+    INTEGER :: i, flags_loc !, tmpmesh(DIM_NUM),tmpper(DIM_NUM),tmpbnd
     
     one_dim_index = array_index (faces(thisfn), coord)                     ! add the node to that cell of the face
     IF (verb) &
@@ -715,10 +692,19 @@ ENDIF
     IF (thisfn.EQ.1) THEN                            ! physically add the node to the beginning of the list
        IF (verb) PRINT *, 'physically create the node'
        CALL allocate_node (node_itself)
-      
+       flags_loc = flags
+!tmpmesh = FINEST_MESH
+!tmpper  = PERIODIC
+!tmpbnd = BND_FLAG 
+	   DO i=1,DIM_NUM
+	      IF( ( coord(i) == 0 .OR. coord(i) == FINEST_MESH(i) ) .AND. PERIODIC(i) == 0 ) THEN
+			 flags_loc = IBSET( flags_loc , BND_FLAG )
+			 exit
+		  END IF
+	   END DO
        node_itself%ptr% level = level                                    ! set level
        node_itself%ptr% reg_grid_index(:) = coord(:)                     ! set coordinates
-       node_itself%ptr% flags = flags                                    ! ...
+       node_itself%ptr% flags = flags_loc                                    ! ...
        node_itself%ptr% deriv_lev = deriv_lev                            ! ...
        node_itself%ptr% truncated_deriv_lev = truncated_deriv_lev        ! ...
        node_itself%ptr% indx = indx                                      ! ...
@@ -759,24 +745,24 @@ ENDIF
 
   END FUNCTION array_index
   !-----------------------------------------------------------------
-  SUBROUTINE add_node_level_finest_coord (level, coord, init_flag, init_flag_BND)  ! add to the database the node, with
+  SUBROUTINE add_node_level_finest_coord (level, coord, init_flag, j_deriv_lev)  ! add to the database the node, with
     INTEGER, INTENT (IN) :: level                                   !  the given real 1D level and
     INTEGER, INTENT (IN) :: coord(DIM_NUM)                          !  the coordinates on J_MAX grid
     INTEGER, INTENT(IN)  :: init_flag       ! initial flag value for initial points !ADDED DG
-    INTEGER, INTENT(IN)  :: init_flag_BND   ! initial flag value for initial boundary points !ADDED DG
+	INTEGER, INTENT(IN)  :: j_deriv_lev     ! initial level for  deriv_lev, truncated_deriv_lev passed to add_node()
     INTEGER :: ierr, i, ierr_tmp                                    
-    INTEGER :: use_init_flag                ! internal or bnd init flags
+!    INTEGER :: use_init_flag                ! internal or bnd init flags
     
-    use_init_flag = init_flag ! majority of points will be interior
+!    use_init_flag = init_flag ! majority of points will be interior
 	!if point is a boundary in any direction then set the BND flag
-    DO i=1,DIM_NUM
-       IF( PERIODIC(i) == 0 ) THEN ! check if periodic in this direction
-	      IF( coord(i) == 0 .OR. coord(i) == FINEST_MESH(i) ) THEN ! If so then check if boundary
-			use_init_flag = init_flag_BND
-			exit !loop
-	      END IF
-       END IF
-    END DO
+!    DO i=1,DIM_NUM
+!       IF( PERIODIC(i) == 0 ) THEN ! check if periodic in this direction
+!	      IF( coord(i) == 0 .OR. coord(i) == FINEST_MESH(i) ) THEN ! If so then check if boundary
+!			use_init_flag = init_flag_BND
+!			exit !loop
+!	      END IF
+!       END IF
+!    END DO
 
     ierr = 0
     DO i=1,DIM_NUM
@@ -784,7 +770,7 @@ ENDIF
 
 
        CALL add_node (ierr_tmp,i,coord,level, &      ! add the node to each Face from faces(i)
-            use_init_flag,0,0,0)                     ! set: flags, deriv_lev, truncated_deriv_lev, indx
+            init_flag,j_deriv_lev,j_deriv_lev,0) ! set: flags, deriv_lev, truncated_deriv_lev, indx
        ierr = ierr + ierr_tmp
     END DO
     

@@ -70,12 +70,12 @@ END FUNCTION nl
 !--Begin subroutines to solve Lu(u)=f
 !--**********************************
 
-FUNCTION Ltime1 (jlev, u, nlocal, ne, meth, clip)
+FUNCTION Ltime1 (jlev, u, nlocal, ne, meth)
   USE precision
   USE sizes
   USE pde
   IMPLICIT NONE
-  INTEGER, INTENT (IN) :: jlev, nlocal, ne, meth, clip
+  INTEGER, INTENT (IN) :: jlev, nlocal, ne, meth
   INTEGER :: i, ii, ie, shift
   REAL (pr), DIMENSION (nlocal*ne) :: u
   REAL (pr), DIMENSION (nlocal*ne) :: Ltime1
@@ -120,14 +120,13 @@ FUNCTION Ltime1 (jlev, u, nlocal, ne, meth, clip)
   END DO
 END FUNCTION Ltime1
 
-FUNCTION Ltime1_diag (jlev, u, nlocal, ne, meth, clip)
+FUNCTION Ltime1_diag (jlev, nlocal, ne, meth)
   USE precision
   USE sizes
   USE pde
   IMPLICIT NONE
-  INTEGER, INTENT (IN) :: jlev, nlocal, ne, meth, clip
+  INTEGER, INTENT (IN) :: jlev, nlocal, ne, meth
   INTEGER :: i, ii, ie, j, jj, k, shift
-  REAL (pr), DIMENSION (nlocal*ne) :: u
   REAL (pr), DIMENSION (nlocal*ne) :: Ltime1_diag
   REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
 
@@ -163,12 +162,12 @@ FUNCTION Ltime1_diag (jlev, u, nlocal, ne, meth, clip)
   END DO
 END FUNCTION Ltime1_diag
 
-FUNCTION Ltime2 (jlev, u, nlocal, ne, meth, clip)
+FUNCTION Ltime2 (jlev, u, nlocal, ne, meth)
   USE precision
   USE sizes
   USE pde
   IMPLICIT NONE
-  INTEGER, INTENT (IN) :: jlev, nlocal, ne, meth, clip
+  INTEGER, INTENT (IN) :: jlev, nlocal, ne, meth
   INTEGER :: i, ii, ie, shift
   REAL (pr), DIMENSION (nlocal*ne) :: u
   REAL (pr), DIMENSION (nlocal*ne) :: Ltime2
@@ -212,14 +211,13 @@ FUNCTION Ltime2 (jlev, u, nlocal, ne, meth, clip)
   END DO
 END FUNCTION Ltime2
 
-FUNCTION Ltime2_diag (jlev, u, nlocal, ne, meth, clip)
+FUNCTION Ltime2_diag (jlev, nlocal, ne, meth)
   USE precision
   USE sizes
   USE pde
   IMPLICIT NONE
-  INTEGER, INTENT (IN) :: jlev, nlocal, ne, meth, clip
+  INTEGER, INTENT (IN) :: jlev, nlocal, ne, meth
   INTEGER :: i, ii, ie, j, jj, k, shift
-  REAL (pr), DIMENSION (nlocal*ne) :: u
   REAL (pr), DIMENSION (nlocal*ne) :: Ltime2_diag
   REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
 
@@ -255,12 +253,12 @@ FUNCTION Ltime2_diag (jlev, u, nlocal, ne, meth, clip)
   END DO
 END FUNCTION Ltime2_diag
 
-FUNCTION Ltime3 (jlev, u, nlocal, ne, meth, clip)
+FUNCTION Ltime3 (jlev, u, nlocal, ne, meth)
   USE precision
   USE sizes
   USE pde
   IMPLICIT NONE
-  INTEGER, INTENT (IN) :: jlev, nlocal, ne, meth, clip
+  INTEGER, INTENT (IN) :: jlev, nlocal, ne, meth
   INTEGER :: i, ii, ie, shift
   REAL (pr), DIMENSION (nlocal*ne) :: u
   REAL (pr), DIMENSION (nlocal*ne) :: Ltime3
@@ -321,14 +319,13 @@ FUNCTION Ltime3 (jlev, u, nlocal, ne, meth, clip)
 
 END FUNCTION Ltime3
 
-FUNCTION Ltime3_diag (jlev, u, nlocal, ne, meth, clip)
+FUNCTION Ltime3_diag (jlev, nlocal, ne, meth)
   USE precision
   USE sizes
   USE pde
   IMPLICIT NONE
-  INTEGER, INTENT (IN) :: jlev, nlocal, ne, meth, clip
+  INTEGER, INTENT (IN) :: jlev, nlocal, ne, meth
   INTEGER :: i, ii, ie, j, jj, k, shift
-  REAL (pr), DIMENSION (nlocal*ne) :: u
   REAL (pr), DIMENSION (nlocal*ne) :: Ltime3_diag
   REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
 

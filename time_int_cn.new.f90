@@ -137,7 +137,7 @@ SUBROUTINE time_step_cn (u_in, u_out, du, p, u_force, nwlt)
   REAL (pr), DIMENSION (nwlt,dim), INTENT(IN)    :: u_in
   REAL (pr), DIMENSION (nwlt,dim), INTENT(OUT)   :: u_out
   REAL (pr), DIMENSION (nwlt,dim), INTENT(INOUT) :: du, u_force
-
+  INTEGER, DIMESNION (n_integrated) :: clip
   INTEGER                         :: ie, shift
   INTEGER, PARAMETER              :: meth=1
 
@@ -145,44 +145,43 @@ SUBROUTINE time_step_cn (u_in, u_out, du, p, u_force, nwlt)
      SUBROUTINE BiCGSTAB (jlev, nlocal, ne, len, meth, clip, tol, u, f, Lulocal, Lulocal_diag)
        USE precision
        IMPLICIT NONE
-       INTEGER, INTENT (IN)        :: jlev, nlocal, ne, len, meth, clip
+       INTEGER, INTENT (IN)        :: jlev, nlocal, ne, len, meth
+       INTEGER, DIMENSION(ne), INTENT(IN):: clip
        REAL (pr), DIMENSION (nlocal*ne), INTENT (IN) :: f
        REAL (pr), DIMENSION (nlocal*ne), INTENT (INOUT) :: u
        REAL (pr), INTENT (IN)  :: tol
        INTERFACE
-          FUNCTION Lulocal (jlev, u, nlocal, ne, meth, clip)
+          FUNCTION Lulocal (jlev, u, nlocal, ne, meth)
             USE precision
             USE sizes
             IMPLICIT NONE
-            INTEGER, INTENT (IN) :: jlev, nlocal, ne, meth, clip
+            INTEGER, INTENT (IN) :: jlev, nlocal, ne, meth
             REAL (pr), DIMENSION (nlocal*ne) :: u
             REAL (pr), DIMENSION (nlocal*ne) :: Lulocal
           END FUNCTION Lulocal
-          FUNCTION Lulocal_diag (jlev, u, nlocal, ne, meth, clip)
+          FUNCTION Lulocal_diag (jlev, nlocal, ne, meth)
             USE precision
             USE sizes
             IMPLICIT NONE
-            INTEGER, INTENT (IN) :: jlev, nlocal, ne, meth, clip
-            REAL (pr), DIMENSION (nlocal*ne) :: u
+            INTEGER, INTENT (IN) :: jlev, nlocal, ne, meth
             REAL (pr), DIMENSION (nlocal*ne) :: Lulocal_diag
           END FUNCTION Lulocal_diag
        END INTERFACE
      END SUBROUTINE BiCGSTAB
-     FUNCTION Lcn (jlev, u, nlocal, ne, meth, clip)
+     FUNCTION Lcn (jlev, u, nlocal, ne, meth)
        USE precision
        USE sizes
        USE pde
        IMPLICIT NONE
-       INTEGER, INTENT (IN) :: jlev, nlocal, ne, meth, clip
+       INTEGER, INTENT (IN) :: jlev, nlocal, ne, meth
        REAL (pr), DIMENSION (nlocal*ne) :: u
        REAL (pr), DIMENSION (nlocal*ne) :: Lcn
      END FUNCTION Lcn
-     FUNCTION Lcn_diag (jlev, u, nlocal, ne, meth, clip)
+     FUNCTION Lcn_diag (jlev, nlocal, ne, meth)
        USE precision
        USE sizes
        IMPLICIT NONE
-       INTEGER, INTENT (IN) :: jlev, nlocal, ne, meth, clip
-       REAL (pr), DIMENSION (nlocal*ne) :: u
+       INTEGER, INTENT (IN) :: jlev, nlocal, ne, meth
        REAL (pr), DIMENSION (nlocal*ne) :: Lcn_diag
      END FUNCTION Lcn_diag
      FUNCTION rhs (u,p)
@@ -205,6 +204,7 @@ SUBROUTINE time_step_cn (u_in, u_out, du, p, u_force, nwlt)
      END SUBROUTINE project
   END INTERFACE
 
+  clip = 0
   !--Save old velocity in shared variable
   DO ie = 1, ne
      shift = (ie-1)*ng
@@ -212,7 +212,7 @@ SUBROUTINE time_step_cn (u_in, u_out, du, p, u_force, nwlt)
   END DO
   
   !--Non-solenoidal step
-  CALL BiCGSTAB (j_lev, nwlt, n_integrated, 1000, 1, 0, tol1, du, rhs(u_in,p), Lcn, Lcn_diag)
+  CALL BiCGSTAB (j_lev, nwlt, n_integrated, 1000, 1, clip, tol1, du, rhs(u_in,p), Lcn, Lcn_diag)
 
   !--Save velocity for force calculation
   u_force = u_in + du

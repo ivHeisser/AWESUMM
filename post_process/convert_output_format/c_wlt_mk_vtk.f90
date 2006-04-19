@@ -98,19 +98,17 @@ print *,'frm = ', frm ,' (frm ==1 => formated, frm == 2 => unformatted data)'
   IF(form) THEN !--------------- Formatted output 
      READ (1,'(2(I8,1X))') dim
      READ (1,'(2(I8,1X))') n_prdct, n_updt, n_assym_prdct,&
-          & n_assym_updt,n_assym_prdct_bnd&
-          &,n_assym_updt_bnd, n_var_saved
-     READ (1,'(3(I8,1X))') nxyz(1:3), mxyz(1:3),&
-          & prd(1:3), grid(1:3)
+            n_assym_updt,n_assym_prdct_bnd, &
+            n_assym_updt_bnd, n_var_saved
+     READ (1,'(3(I8,1X))') nxyz(1:3), mxyz(1:3), prd(1:3), grid(1:3)
      READ (1,'(1(I8,1X))') j_lev, nwlt, neq
 
 !TESTING
      WRITE (*,'(2(I8,1X))') dim
      WRITE (*,'(2(I8,1X))') n_prdct, n_updt, n_assym_prdct,&
-          & n_assym_updt,n_assym_prdct_bnd&
-          &,n_assym_updt_bnd
-     WRITE (*,'(3(I8,1X))') nxyz, mxyz,&
-          & prd, grid
+            n_assym_updt,n_assym_prdct_bnd,&
+            n_assym_updt_bnd
+     WRITE (*,'(3(I8,1X))') nxyz, mxyz, prd, grid
      WRITE (*,'(1(I8,1X))') j_lev, nwlt, neq
 
 

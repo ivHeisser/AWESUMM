@@ -3,14 +3,1056 @@
 <pre>
 <h1>Build Log</h1>
 <h3>
---------------------Configuration: wlt_tree_c - Win32 Debug--------------------
+--------------------Configuration: wlt_tree_c - Win32 Release--------------------
 </h3>
 <h3>Command Lines</h3>
+Creating temporary file "C:\DOCUME~1\dan\LOCALS~1\Temp\RSP44.tmp" with contents
+[
+/compile_only /nologo /warn:nofileopt /module:"Release/" /object:"Release/" 
+"C:\dan\research\wavelet_code\wlt_3d_DBs\shared_modules.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft.interface.temperton.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\zgetri.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\zgetrf.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d_wrk.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\fft\spectra.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\vector_util.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\input_files_reader.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\util_3d.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\endienness_small.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\io_3d.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\default_util.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\read_netcdf.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\fft\ch_resolution_fs.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\read_data_wray.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_krylov_3d.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\user_elliptic_IC.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\reverse_endian.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\r1mach.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\needblas.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\gaussq.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fftpacktvms.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\dtrsm.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\dqage.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\dqag.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\dgels.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\dgeev.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\derfc.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\derf.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\d1mach.f"
+]
+Creating temporary file "C:\DOCUME~1\dan\LOCALS~1\Temp\RSP45.tmp" with contents
+[
+kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /subsystem:console /incremental:no /pdb:"Release/wlt_tree_c.pdb" /machine:I386 /out:"Release/wlt_tree_c.exe" 
+.\Release\case_elliptic_poisson.obj
+.\Release\ch_resolution_fs.obj
+.\Release\d1mach.obj
+.\Release\default_util.obj
+.\Release\derf.obj
+.\Release\derfc.obj
+.\Release\dgamma.obj
+.\Release\dgeev.obj
+.\Release\dgels.obj
+.\Release\dqag.obj
+.\Release\dqage.obj
+.\Release\dtrsm.obj
+.\Release\elliptic_solve_3d.obj
+.\Release\endienness_small.obj
+.\Release\fft.obj
+.\Release\fft.interface.temperton.obj
+.\Release\fft_util.obj
+.\Release\fftpacktvms.obj
+.\Release\gaussq.obj
+.\Release\input_files_reader.obj
+.\Release\io_3d.obj
+.\Release\needblas.obj
+.\Release\r1mach.obj
+.\Release\read_data_wray.obj
+.\Release\read_init.obj
+.\Release\read_netcdf.obj
+.\Release\reverse_endian.obj
+.\Release\shared_modules.obj
+.\Release\spectra.obj
+.\Release\time_int_cn.obj
+.\Release\time_int_krylov_3d.obj
+.\Release\user_elliptic_IC.obj
+.\Release\util_3d.obj
+.\Release\vector_util.obj
+.\Release\wavelet_3d.obj
+.\Release\wavelet_3d_wrk.obj
+.\Release\wlt_3d_main.obj
+.\Release\zgetrf.obj
+.\Release\zgetri.obj
+]
+Creating command line "link.exe @C:\DOCUME~1\dan\LOCALS~1\Temp\RSP45.tmp"
+<h3>Output Window</h3>
+Compiling Fortran...
+C:\dan\research\wavelet_code\wlt_3d_DBs\shared_modules.f90
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft.interface.temperton.f90
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft.f90
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(7) : Error: Error in opening the Library module file.   [WLT_VARS]
+    USE wlt_vars
+--------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(25) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+    REAL (pr) uu(1:3,nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
+-----------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(36) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+    REAL (pr) uu(1:3,nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
+-----------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(36) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+    REAL (pr) uu(1:3,nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
+-------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(36) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+    REAL (pr) uu(1:3,nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
+---------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(61) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+    DO k = 1,nxyz(3)
+-------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(62) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+       DO j = 1,nxyz(2)
+----------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(63) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+          DO i = 1,nxyz(1)+2
+-------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(55) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+    REAL*8 u_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),v_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),w_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
+---------------------------------------------------------------------------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(55) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+    REAL*8 u_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),v_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),w_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
+-----------------------------------------------------------------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(55) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+    REAL*8 u_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),v_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),w_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
+-------------------------------------------------------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(55) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+    REAL*8 u_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),v_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),w_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
+--------------------------------------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(55) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+    REAL*8 u_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),v_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),w_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
+----------------------------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(55) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+    REAL*8 u_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),v_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),w_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
+------------------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(55) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+    REAL*8 u_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),v_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),w_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
+-------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(55) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+    REAL*8 u_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),v_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),w_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
+---------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(55) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+    REAL*8 u_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),v_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),w_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
+-----------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(54) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+    REAL*8 u(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),v(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),w(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
+---------------------------------------------------------------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(54) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+    REAL*8 u(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),v(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),w(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
+-----------------------------------------------------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(54) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+    REAL*8 u(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),v(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),w(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
+-------------------------------------------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(54) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+    REAL*8 u(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),v(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),w(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
+------------------------------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(54) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+    REAL*8 u(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),v(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),w(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
+--------------------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(54) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+    REAL*8 u(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),v(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),w(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
+----------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(54) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+    REAL*8 u(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),v(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),w(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
+---------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(54) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+    REAL*8 u(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),v(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),w(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
+-----------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(54) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+    REAL*8 u(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),v(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),w(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
+-------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(100) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+    DO k = 1,nxyz(3)
+-------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(101) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+       DO j = 1,nxyz(2)
+----------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(102) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+          DO i = 1,nxyz(1)+2
+-------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90(93) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+    REAL*8 u(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),v(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),w(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
+---------------------------------------------------------------------------------------------------^
+(254) : Severe: Too many errors, exiting
+C:\dan\research\wavelet_code\wlt_3d_DBs\zgetri.f
+C:\dan\research\wavelet_code\wlt_3d_DBs\zgetrf.f
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d.f90
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d.f90(7) : Error: Error in opening the Library module file.   [WLT_TRNS_VARS]
+  USE wlt_trns_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d.f90(39) : Error: Error in opening the Library module file.   [WLT_VARS]
+  USE wlt_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d.f90(42) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  INTEGER, DIMENSION(dim), INTENT (IN):: ixyz
+---------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d.f90(42) : Error: A specification expression is invalid.   [DIM]
+  INTEGER, DIMENSION(dim), INTENT (IN):: ixyz
+---------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d.f90(261) : Error: Error in opening the Library module file.   [WLT_VARS]
+  USE wlt_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d.f90(262) : Error: Error in opening the Library module file.   [WLT_TRNS_VARS]
+  USE wlt_trns_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d.f90(265) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  REAL (pr), DIMENSION (nwlt,dim), INTENT (INOUT)    :: h_arr(dim,nwlt)
+--------------------------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d.f90(265) : Error: A specification expression is invalid.   [DIM]
+  REAL (pr), DIMENSION (nwlt,dim), INTENT (INOUT)    :: h_arr(dim,nwlt)
+--------------------------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d.f90(267) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  INTEGER, DIMENSION (dim)   :: ixyz
+----------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d.f90(267) : Error: A specification expression is invalid.   [DIM]
+  INTEGER, DIMENSION (dim)   :: ixyz
+----------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d.f90(269) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  INTEGER, DIMENSION(0:dim) :: i_p
+-----------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d.f90(269) : Error: A specification expression is invalid.   [DIM]
+  INTEGER, DIMENSION(0:dim) :: i_p
+-----------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d.f90(299) : Error: Error in opening the Library module file.   [WLT_VARS]
+  USE wlt_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d.f90(300) : Error: Error in opening the Library module file.   [WLT_TRNS_VARS]
+  USE wlt_trns_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d.f90(331) : Error: Error in opening the Library module file.   [WLT_VARS]
+  USE wlt_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d.f90(332) : Error: Error in opening the Library module file.   [WLT_TRNS_VARS]
+  USE wlt_trns_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d.f90(338) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  INTEGER, DIMENSION(nwlt,1:dim), INTENT (OUT) :: indx
+----------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d.f90(338) : Error: A specification expression is invalid.   [DIM]
+  INTEGER, DIMENSION(nwlt,1:dim), INTENT (OUT) :: indx
+----------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d.f90(340) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  INTEGER, DIMENSION(0:dim) :: i_p
+-----------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d.f90(340) : Error: A specification expression is invalid.   [DIM]
+  INTEGER, DIMENSION(0:dim) :: i_p
+-----------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d.f90(378) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  INTEGER, DIMENSION(dim) :: wlt, face, ivec
+^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d.f90(378) : Error: A specification expression is invalid.   [DIM]
+  INTEGER, DIMENSION(dim) :: wlt, face, ivec
+^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d.f90(379) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  INTEGER, DIMENSION(0:dim) :: i_p, i_p_face, i_p_wlt
+^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d.f90(379) : Error: A specification expression is invalid.   [DIM]
+  INTEGER, DIMENSION(0:dim) :: i_p, i_p_face, i_p_wlt
+^
+(472) : Severe: Too many errors, exiting
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d_wrk.f90
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d_wrk.f90(36) : Error: Error in opening the Library module file.   [WLT_VARS]
+  USE wlt_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d_wrk.f90(37) : Error: Error in opening the Library module file.   [WLT_TRNS_UTIL_MOD]
+  USE wlt_trns_util_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d_wrk.f90(38) : Error: Error in opening the Library module file.   [WLT_TRNS_VARS]
+  USE wlt_trns_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d_wrk.f90(39) : Error: Error in opening the Library module file.   [IO_3D_VARS]
+  USE io_3D_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d_wrk.f90(307) : Error: Error in opening the Library module file.   [WLT_VARS]
+  USE wlt_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d_wrk.f90(391) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  REAL (pr), DIMENSION (ie, 1:nlocal,dim), INTENT (INOUT) :: du,d2u
+^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d_wrk.f90(391) : Error: A specification expression is invalid.   [DIM]
+  REAL (pr), DIMENSION (ie, 1:nlocal,dim), INTENT (INOUT) :: du,d2u
+^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d_wrk.f90(424) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  REAL (pr), DIMENSION (ie,1:nlocal,dim), INTENT (INOUT) :: du,d2u
+^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d_wrk.f90(424) : Error: A specification expression is invalid.   [DIM]
+  REAL (pr), DIMENSION (ie,1:nlocal,dim), INTENT (INOUT) :: du,d2u
+^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d_wrk.f90(425) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  REAL (pr), DIMENSION (1:nwlt,dim) :: duh,d2uh
+^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d_wrk.f90(425) : Error: A specification expression is invalid.   [DIM]
+  REAL (pr), DIMENSION (1:nwlt,dim) :: duh,d2uh
+^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d_wrk.f90(575) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  REAL (pr), DIMENSION (1:nlocal,dim), INTENT (INOUT) :: du,d2u
+^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d_wrk.f90(575) : Error: A specification expression is invalid.   [DIM]
+  REAL (pr), DIMENSION (1:nlocal,dim), INTENT (INOUT) :: du,d2u
+^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d_wrk.f90(576) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  REAL (pr), DIMENSION (1:nwlt,dim) :: duh,d2uh
+^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d_wrk.f90(576) : Error: A specification expression is invalid.   [DIM]
+  REAL (pr), DIMENSION (1:nwlt,dim) :: duh,d2uh
+^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d_wrk.f90(641) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  REAL (pr), DIMENSION (1:nlocal,dim), INTENT (INOUT) :: du,d2u
+^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d_wrk.f90(641) : Error: A specification expression is invalid.   [DIM]
+  REAL (pr), DIMENSION (1:nlocal,dim), INTENT (INOUT) :: du,d2u
+^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d_wrk.f90(642) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  REAL (pr), DIMENSION (1:nwlt,dim) :: duh
+-------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d_wrk.f90(642) : Error: A specification expression is invalid.   [DIM]
+  REAL (pr), DIMENSION (1:nwlt,dim) :: duh
+-------------------------------^
+(4807) : Severe: Too many errors, exiting
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\spectra.f90
+C:\dan\research\wavelet_code\wlt_3d_DBs\vector_util.f90
+C:\dan\research\wavelet_code\wlt_3d_DBs\vector_util.f90(6) : Error: Error in opening the Library module file.   [WLT_VARS]
+  USE wlt_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\vector_util.f90(7) : Error: Error in opening the Library module file.   [WLT_TRNS_MOD]
+  USE wlt_trns_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\vector_util.f90(18) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  REAL (pr), DIMENSION (nlocal, dim), INTENT (IN) :: f
+--------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\vector_util.f90(18) : Error: A specification expression is invalid.   [DIM]
+  REAL (pr), DIMENSION (nlocal, dim), INTENT (IN) :: f
+--------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\vector_util.f90(22) : Error: A specification expression is invalid.   [DIM]
+  REAL (pr), DIMENSION (nlocal, dim) :: df, d2f
+^
+C:\dan\research\wavelet_code\wlt_3d_DBs\vector_util.f90(44) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  REAL (pr), DIMENSION (nlocal,dim)          :: grad
+-------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\vector_util.f90(44) : Error: A specification expression is invalid.   [DIM]
+  REAL (pr), DIMENSION (nlocal,dim)          :: grad
+-------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\vector_util.f90(47) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  REAL (pr), DIMENSION (nlocal, dim) :: df, d2f
+^
+C:\dan\research\wavelet_code\wlt_3d_DBs\vector_util.f90(47) : Error: A specification expression is invalid.   [DIM]
+  REAL (pr), DIMENSION (nlocal, dim) :: df, d2f
+^
+C:\dan\research\wavelet_code\wlt_3d_DBs\vector_util.f90(59) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  REAL (pr), DIMENSION (nlocal,dim) :: u, du1, du2, d2u
+^
+C:\dan\research\wavelet_code\wlt_3d_DBs\vector_util.f90(59) : Error: A specification expression is invalid.   [DIM]
+  REAL (pr), DIMENSION (nlocal,dim) :: u, du1, du2, d2u
+^
+C:\dan\research\wavelet_code\wlt_3d_DBs\vector_util.f90(60) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  REAL (pr), DIMENSION (nlocal,3-MOD(dim,3)), INTENT (OUT) :: w 
+-------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\vector_util.f90(60) : Error: A specification expression is invalid.   [DIM]
+  REAL (pr), DIMENSION (nlocal,3-MOD(dim,3)), INTENT (OUT) :: w 
+-------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\vector_util.f90(74) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: f
+-------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\vector_util.f90(74) : Error: A specification expression is invalid.   [DIM]
+  REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: f
+-------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\vector_util.f90(75) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  REAL (pr), DIMENSION (nlocal,3-MOD(dim,3))   :: curl !curl of f
+-------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\vector_util.f90(75) : Error: A specification expression is invalid.   [DIM]
+  REAL (pr), DIMENSION (nlocal,3-MOD(dim,3))   :: curl !curl of f
+-------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\vector_util.f90(78) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  REAL (pr), DIMENSION (dim,nlocal,dim) :: df , d2f
+^
+C:\dan\research\wavelet_code\wlt_3d_DBs\vector_util.f90(78) : Error: A specification expression is invalid.   [DIM]
+  REAL (pr), DIMENSION (dim,nlocal,dim) :: df , d2f
+^
+(206) : Severe: Too many errors, exiting
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(6) : Error: Error in opening the Library module file.   [WLT_TRNS_MOD]
+  USE wlt_trns_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(7) : Error: Error in opening the Library module file.   [WLT_VARS]
+  USE wlt_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(8) : Error: Error in opening the Library module file.   [ELLIPTIC_VARS]
+  USE elliptic_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(24) : Error: Error in opening the Library module file.   [WLT_VARS]
+  USE wlt_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(25) : Error: Error in opening the Library module file.   [ELLIPTIC_VARS]
+  USE elliptic_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(48) : Error: Error in opening the Library module file.   [WLT_VARS]
+       USE wlt_vars
+-----------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(49) : Error: Error in opening the Library module file.   [ELLIPTIC_VARS]
+    USE elliptic_vars
+---------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(59) : Error: Error in opening the Library module file.   [WLT_VARS]
+       USE wlt_vars
+-----------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(60) : Error: Error in opening the Library module file.   [ELLIPTIC_VARS]
+    USE elliptic_vars
+---------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(40) : Error: This name does not have a type, and must have an explicit type.   [J_LEV]
+  INTEGER,   DIMENSION (j_lev)           :: iclip
+------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(40) : Error: A specification expression is invalid.   [J_LEV]
+  INTEGER,   DIMENSION (j_lev)           :: iclip
+------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(41) : Error: A specification expression is invalid.   [J_LEV]
+  REAL (pr), DIMENSION (nlocal,ne,j_lev) :: res, v
+^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(225) : Error: Error in opening the Library module file.   [ELLIPTIC_VARS]
+  USE elliptic_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(242) : Error: Error in opening the Library module file.   [ELLIPTIC_VARS]
+       USE elliptic_vars
+-----------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(252) : Error: Error in opening the Library module file.   [ELLIPTIC_VARS]
+       USE elliptic_vars
+-----------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(381) : Error: Error in opening the Library module file.   [ELLIPTIC_VARS]
+  USE elliptic_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(400) : Error: Error in opening the Library module file.   [ELLIPTIC_VARS]
+       USE elliptic_vars
+-----------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(410) : Error: Error in opening the Library module file.   [ELLIPTIC_VARS]
+       USE elliptic_vars
+-----------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(490) : Error: Error in opening the Library module file.   [ELLIPTIC_VARS]
+  USE elliptic_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(516) : Error: Error in opening the Library module file.   [ELLIPTIC_VARS]
+       USE elliptic_vars
+-----------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(526) : Error: Error in opening the Library module file.   [ELLIPTIC_VARS]
+       USE elliptic_vars
+-----------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(73) : Error: This name does not have a type, and must have an explicit type.   [MXYZ]
+  iclp = (mxyz(1)-1+prd(1))*(mxyz(2)/2-1+prd(2)) + mxyz(1)/2 +prd(1)
+----------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(73) : Error: This name does not have a type, and must have an explicit type.   [PRD]
+  iclp = (mxyz(1)-1+prd(1))*(mxyz(2)/2-1+prd(2)) + mxyz(1)/2 +prd(1)
+--------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(74) : Error: This name does not have a type, and must have an explicit type.   [NBND]
+  IF (SUM(nbnd) == 0) THEN !--Periodic boundary conditions
+----------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(74) : Error: The data types of the argument(s) are invalid.   [SUM]
+  IF (SUM(nbnd) == 0) THEN !--Periodic boundary conditions
+----------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(74) : Error: An array-valued argument is required in this context.   [SUM]
+  IF (SUM(nbnd) == 0) THEN !--Periodic boundary conditions
+----------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(86) : Error: This name does not have a type, and must have an explicit type.   [NWLT_LEV]
+        iclip(j) = Nwlt_lev(j,0) + 1 + mxyz(2)/2
+-------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(107) : Error: This name does not have a type, and must have an explicit type.   [KRY_P]
+  CALL gmres (jmax, kry_p, nlocal, ne, high, clip_finest, u, f, Lulocal, Lulocal_diag)
+--------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90(130) : Error: This name does not have a type, and must have an explicit type.   [LEN_ITER]
+        CALL Jacoby(v(1:m,1:ne,j), res(1:m,1:ne,j), j, m, ne, len_iter, low, clip_j, Lulocal, Lulocal_diag)
+--------------------------------------------------------------^
+(587) : Severe: Too many errors, exiting
+C:\dan\research\wavelet_code\wlt_3d_DBs\input_files_reader.f90
+C:\dan\research\wavelet_code\wlt_3d_DBs\util_3d.f90
+C:\dan\research\wavelet_code\wlt_3d_DBs\util_3d.f90(2) : Error: Error in opening the Library module file.   [WLT_VARS]
+ USE wlt_vars
+-----^
+C:\dan\research\wavelet_code\wlt_3d_DBs\util_3d.f90(3) : Error: Error in opening the Library module file.   [WAVELET_FILTERS_VARS]
+ USE wavelet_filters_vars
+-----^
+C:\dan\research\wavelet_code\wlt_3d_DBs\util_3d.f90(5) : Error: Error in opening the Library module file.   [WLT_TRNS_MOD]
+ USE wlt_trns_mod
+-----^
+C:\dan\research\wavelet_code\wlt_3d_DBs\util_3d.f90(190) : Error: Error in opening the Library module file.   [WLT_TRNS_MOD]
+  USE wlt_trns_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\util_3d.f90(52) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  DO idim = 1,dim
+--------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\util_3d.f90(53) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+     den = den * (nxyz(idim)+(1-prd(idim)))
+------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\util_3d.f90(53) : Error: This name does not have a type, and must have an explicit type.   [PRD]
+     den = den * (nxyz(idim)+(1-prd(idim)))
+--------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\util_3d.f90(88) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+        IF( i <= dim )  THEN
+-----------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\util_3d.f90(90) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+        ELSE IF( dim+1 <= i .and. i <= dim*2 ) THEN
+-----------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\util_3d.f90(90) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+        ELSE IF( dim+1 <= i .and. i <= dim*2 ) THEN
+---------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\util_3d.f90(91) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+           n = n1-1 ; nbase = dim
+------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\util_3d.f90(92) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+        ELSE IF( 2*dim+1 <= i .and. i <= dim*3 )  THEN
+-------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\util_3d.f90(92) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+        ELSE IF( 2*dim+1 <= i .and. i <= dim*3 )  THEN
+-----------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\util_3d.f90(93) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+           n = n2-1 ; nbase = 2*dim
+--------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\util_3d.f90(199) : Error: This name does not have a type, and must have an explicit type.   [XYZLIMITS]
+    PRINT *,'TEST area = ', PRODUCT(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))
+------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\util_3d.f90(199) : Error: An array-valued argument is required in this context.   [PRODUCT]
+    PRINT *,'TEST area = ', PRODUCT(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))
+------------------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\util_3d.f90(200) : Error: An array-valued argument is required in this context.   [PRODUCT]
+    PRINT *,'TEST sum dA/area = ', sum(dA)/PRODUCT(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))
+---------------------------------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(20) : Error: Error in opening the Library module file.   [WLT_VARS]
+  USE wlt_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(21) : Error: Error in opening the Library module file.   [ELLIPTIC_VARS]
+  USE elliptic_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(22) : Error: Error in opening the Library module file.   [WLT_TRNS_MOD]
+  USE wlt_trns_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(23) : Error: Error in opening the Library module file.   [WLT_TRNS_VARS]
+  USE wlt_trns_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(24) : Error: Error in opening the Library module file.   [WLT_TRNS_UTIL_MOD]
+  USE wlt_trns_util_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(62) : Error: Error in opening the Library module file.   [WLT_VARS]
+    USE wlt_vars
+--------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(65) : Error: Error in opening the Library module file.   [UTIL_MOD]
+    USE util_mod
+--------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(187) : Error: Error in opening the Library module file.   [UTIL_MOD]
+    USE util_mod
+--------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(229) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+    REAL(pr) :: xp(nlocal,1:dim)
+----------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(229) : Error: A specification expression is invalid.   [DIM]
+    REAL(pr) :: xp(nlocal,1:dim)
+----------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(270) : Error: Error in opening the Library module file.   [ELLIPTIC_MOD]
+    USE elliptic_mod
+--------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(281) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+    REAL(pr) :: xp(nlocal,1:dim)
+----------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(281) : Error: A specification expression is invalid.   [DIM]
+    REAL(pr) :: xp(nlocal,1:dim)
+----------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(426) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+    REAL (pr), DIMENSION (ne_local ,nlocal,dim) :: du, d2u
+^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(426) : Error: A specification expression is invalid.   [DIM]
+    REAL (pr), DIMENSION (ne_local ,nlocal,dim) :: du, d2u
+^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(427) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+    REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: d2u_divgrad
+-----------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(427) : Error: A specification expression is invalid.   [DIM]
+    REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: d2u_divgrad
+-----------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(427) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+    REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: d2u_divgrad
+-----------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(427) : Error: A specification expression is invalid.   [DIM]
+    REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: d2u_divgrad
+-----------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(428) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+    REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: du_dummy ! passed when only calculating 1st derivative.
+-----------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(428) : Error: A specification expression is invalid.   [DIM]
+    REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: du_dummy ! passed when only calculating 1st derivative.
+-----------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(428) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+    REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: du_dummy ! passed when only calculating 1st derivative.
+-----------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(428) : Error: A specification expression is invalid.   [DIM]
+    REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: du_dummy ! passed when only calculating 1st derivative.
+-----------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(430) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+-------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(430) : Error: A specification expression is invalid.   [DIM]
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+-------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(431) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+    INTEGER, DIMENSION(dim) :: face
+-----------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(431) : Error: A specification expression is invalid.   [DIM]
+    INTEGER, DIMENSION(dim) :: face
+-----------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90(550) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+    REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
+^
+(986) : Severe: Too many errors, exiting
+C:\dan\research\wavelet_code\wlt_3d_DBs\endienness_small.f90
+C:\dan\research\wavelet_code\wlt_3d_DBs\io_3d.f90
+C:\dan\research\wavelet_code\wlt_3d_DBs\io_3d.f90(3) : Error: Error in opening the Library module file.   [IO_3D_VARS]
+  USE io_3D_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\io_3d.f90(4) : Error: Error in opening the Library module file.   [WLT_VARS]
+  USE wlt_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\io_3d.f90(5) : Error: Error in opening the Library module file.   [WAVELET_FILTERS_VARS]
+  USE wavelet_filters_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\io_3d.f90(7) : Error: Error in opening the Library module file.   [ELLIPTIC_VARS]
+  USE elliptic_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\io_3d.f90(8) : Error: Error in opening the Library module file.   [WLT_TRNS_VARS]
+  USE wlt_trns_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\io_3d.f90(9) : Error: Error in opening the Library module file.   [WLT_TRNS_UTIL_MOD]
+  USE wlt_trns_util_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\io_3d.f90(74) : Error: Error in opening the Library module file.   [WLT_VARS]
+  USE wlt_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\io_3d.f90(75) : Error: Error in opening the Library module file.   [WLT_TRNS_MOD]
+  USE wlt_trns_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\io_3d.f90(225) : Error: Error in opening the Library module file.   [WLT_VARS]
+  USE wlt_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\io_3d.f90(226) : Error: Error in opening the Library module file.   [WLT_TRNS_MOD]
+  USE wlt_trns_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\io_3d.f90(614) : Error: Error in opening the Library module file.   [USER_CASE]
+  USE user_case
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\io_3d.f90(92) : Error: This name does not have a type, and must have an explicit type.   [TYPE_DB]
+  IF ( TYPE_DB == DB_TYPE_LINES ) CALL update_u_from_db_noidices(  u , nwlt ,n_var  , 1, n_var, 1 )
+-------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\io_3d.f90(92) : Error: This name does not have a type, and must have an explicit type.   [DB_TYPE_LINES]
+  IF ( TYPE_DB == DB_TYPE_LINES ) CALL update_u_from_db_noidices(  u , nwlt ,n_var  , 1, n_var, 1 )
+------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\io_3d.f90(99) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+     CALL clean_write (dim*(MAXVAL(nxyz)+1), xx(0:MAXVAL(nxyz)&
+-----------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\io_3d.f90(99) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+     CALL clean_write (dim*(MAXVAL(nxyz)+1), xx(0:MAXVAL(nxyz)&
+-----------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\io_3d.f90(99) : Error: The data types of the argument(s) are invalid.   [MAXVAL]
+     CALL clean_write (dim*(MAXVAL(nxyz)+1), xx(0:MAXVAL(nxyz)&
+-----------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\io_3d.f90(99) : Error: An array-valued argument is required in this context.   [MAXVAL]
+     CALL clean_write (dim*(MAXVAL(nxyz)+1), xx(0:MAXVAL(nxyz)&
+-----------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\io_3d.f90(99) : Error: The syntax of this substring is invalid.   [XX]
+     CALL clean_write (dim*(MAXVAL(nxyz)+1), xx(0:MAXVAL(nxyz)&
+---------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\default_util.f90
+C:\dan\research\wavelet_code\wlt_3d_DBs\default_util.f90(6) : Error: Error in opening the Library module file.   [WLT_VARS]
+  USE wlt_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\default_util.f90(7) : Error: Error in opening the Library module file.   [WLT_TRNS_UTIL_MOD]
+  USE wlt_trns_util_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\default_util.f90(23) : Error: Error in opening the Library module file.   [USER_CASE]
+  USE user_case
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\default_util.f90(96) : Error: Error in opening the Library module file.   [USER_CASE]
+  USE user_case
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\default_util.f90(103) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  REAL (pr), DIMENSION (dim) :: cfl
+------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\default_util.f90(103) : Error: A specification expression is invalid.   [DIM]
+  REAL (pr), DIMENSION (dim) :: cfl
+------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\default_util.f90(104) : Error: A specification expression is invalid.   [DIM]
+  REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+-----------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\default_util.f90(131) : Error: Error in opening the Library module file.   [USER_CASE]
+  USE user_case
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\default_util.f90(132) : Error: Error in opening the Library module file.   [IO_3D]
+  USE io_3D
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\default_util.f90(242) : Error: Error in opening the Library module file.   [USER_CASE]
+  USE user_case
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\default_util.f90(330) : Error: Error in opening the Library module file.   [WLT_TRNS_MOD]
+  USE wlt_trns_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\default_util.f90(333) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  INTEGER coord(1:dim), i, nloc
+------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\default_util.f90(333) : Error: A specification expression is invalid.   [DIM]
+  INTEGER coord(1:dim), i, nloc
+------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\default_util.f90(335) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  INTEGER, DIMENSION(1:nwlt,1:dim) :: indx
+------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\default_util.f90(335) : Error: A specification expression is invalid.   [DIM]
+  INTEGER, DIMENSION(1:nwlt,1:dim) :: indx
+------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\default_util.f90(73) : Error: This name does not have a type, and must have an explicit type.   [SCALECOEFF]
+   scl = scaleCoeff * scl
+------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\default_util.f90(154) : Error: This name does not have a type, and must have an explicit type.   [FILE_GEN]
+  CALL open_file('results/'//TRIM(file_gen)//'.err.exact.soln', it, 13, 1, .TRUE., .TRUE.)
+-----------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\default_util.f90(154) : Error: The data types of the argument(s) are invalid.   [TRIM]
+  CALL open_file('results/'//TRIM(file_gen)//'.err.exact.soln', it, 13, 1, .TRUE., .TRUE.)
+-----------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\default_util.f90(338) : Error: This name does not have a type, and must have an explicit type.   [J_LEV]
+  PRINT *,'coordinates relative to j_lev = ', j_lev
+----------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\default_util.f90(344) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  CALL get_indices_and_cooridnates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), (/1,j_lev/), j_lev, nloc, i_arr, indx)
+-----------------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\default_util.f90(344) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  CALL get_indices_and_cooridnates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), (/1,j_lev/), j_lev, nloc, i_arr, indx)
+---------------------------------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\default_util.f90(344) : Error: Each ac-value expression in an array-constructor must have the same type and type parameters.   [J_LEV]
+  CALL get_indices_and_cooridnates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), (/1,j_lev/), j_lev, nloc, i_arr, indx)
+----------------------------------------------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_netcdf.f90
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(3) : Error: Error in opening the Library module file.   [WLT_TRNS_MOD]
+  USE wlt_trns_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(4) : Error: Error in opening the Library module file.   [VECTOR_UTIL_MOD]
+  USE vector_util_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(5) : Error: Error in opening the Library module file.   [ELLIPTIC_MOD]
+  USE elliptic_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(6) : Error: Error in opening the Library module file.   [UTIL_MOD]
+  USE util_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(7) : Error: Error in opening the Library module file.   [USER_CASE]
+  USE user_case
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(36) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  REAL (pr), DIMENSION (dim)      :: force
+------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(36) : Error: A specification expression is invalid.   [DIM]
+  REAL (pr), DIMENSION (dim)      :: force
+------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(39) : Error: This name does not have a type, and must have an explicit type.   [NWLT]
+  REAL (pr), DIMENSION (nwlt,dim) ::  u_force
+------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(39) : Error: A specification expression is invalid.   [NWLT]
+  REAL (pr), DIMENSION (nwlt,dim) ::  u_force
+------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(39) : Error: A specification expression is invalid.   [DIM]
+  REAL (pr), DIMENSION (nwlt,dim) ::  u_force
+-----------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(194) : Error: Error in opening the Library module file.   [USER_CASE]
+  USE user_case
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(202) : Error: This name does not have a type, and must have an explicit type.   [NWLT]
+  REAL (pr), DIMENSION (nwlt,dim), INTENT(INOUT) :: u_force
+------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(202) : Error: A specification expression is invalid.   [NWLT]
+  REAL (pr), DIMENSION (nwlt,dim), INTENT(INOUT) :: u_force
+------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(202) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  REAL (pr), DIMENSION (nwlt,dim), INTENT(INOUT) :: u_force
+-----------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(202) : Error: A specification expression is invalid.   [DIM]
+  REAL (pr), DIMENSION (nwlt,dim), INTENT(INOUT) :: u_force
+-----------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(87) : Error: This name does not have a type, and must have an explicit type.   [USER_CHI]
+     IF(ALLOCATED(penal)) DEALLOCATE (penal); ALLOCATE (penal(1:nwlt_in)); penal = user_chi(nwlt_in,t_local)
+-----------------------------------------------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(218) : Error: This name does not have a type, and must have an explicit type.   [J_LEV]
+  CALL BiCGSTAB (j_lev, nwlt_in, n_integrated, 1000, meth, 0, tol1, du, &
+-----------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(219) : Error: This name does not have a type, and must have an explicit type.   [USER_RHS]
+  user_rhs(u_in,p), Lcn, Lcn_diag)
+---------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(228) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  u_force(:,1:dim) = u_in(:,1:dim) + du(:,1:dim)
+--------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(228) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  u_force(:,1:dim) = u_in(:,1:dim) + du(:,1:dim)
+------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(228) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  u_force(:,1:dim) = u_in(:,1:dim) + du(:,1:dim)
+--------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(241) : Error: This name does not have a type, and must have an explicit type.   [ZERO_MEAN]
+  IF( zero_mean ) THEN
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(241) : Error: A logical data type is required in this context.   [ZERO_MEAN]
+  IF( zero_mean ) THEN
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(242) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+ DO ie = 1, dim
+-------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(260) : Error: This name does not have a type, and must have an explicit type.   [USER_DRHS]
+    Jac = user_Drhs(u, u_prev_timestep, meth)
+----------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(263) : Error: This name does not have a type, and must have an explicit type.   [NWLT_LEV]
+       Lcn(shift+1:shift+Nwlt_lev(jlev,0)) = u(shift+1:shift+Nwlt_lev(jlev,0))/dt - Jac(shift+1:shift+Nwlt_lev(jlev,0))/2.0_pr
+-------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(267) : Error: This name does not have a type, and must have an explicit type.   [NBND]
+    IF(SUM(nbnd) /= 0) CALL user_BC (Lcn, u, nlocal, ne_local, jlev, meth)
+-----------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(267) : Error: The data types of the argument(s) are invalid.   [SUM]
+    IF(SUM(nbnd) /= 0) CALL user_BC (Lcn, u, nlocal, ne_local, jlev, meth)
+-----------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(267) : Error: An array-valued argument is required in this context.   [SUM]
+    IF(SUM(nbnd) /= 0) CALL user_BC (Lcn, u, nlocal, ne_local, jlev, meth)
+-----------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90(281) : Error: This name does not have a type, and must have an explicit type.   [USER_DRHS_DIAG]
+    Jac_diag = user_Drhs_diag (u, meth)
+---------------^
+(409) : Severe: Too many errors, exiting
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\ch_resolution_fs.f90
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_data_wray.f90
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90(22) : Error: Error in opening the Library module file.   [WLT_TRNS_MOD]
+  USE wlt_trns_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90(23) : Error: Error in opening the Library module file.   [WLT_TRNS_UTIL_MOD]
+  USE wlt_trns_util_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90(24) : Error: Error in opening the Library module file.   [UTIL_MOD]
+  USE util_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90(38) : Error: This name does not have a type, and must have an explicit type.   [DIM]
+  INTEGER   :: offset(1:dim)
+------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90(38) : Error: A specification expression is invalid.   [DIM]
+  INTEGER   :: offset(1:dim)
+------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90(39) : Error: A specification expression is invalid.   [DIM]
+  REAL(pr)  :: sumUU(1:dim)
+-----------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90(41) : Error: A specification expression is invalid.   [DIM]
+  INTEGER, DIMENSION(dim) :: ixyz
+---------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90(43) : Error: A specification expression is invalid.   [DIM]
+  INTEGER, DIMENSION(nwlt,1:dim) ::  indx
+----------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90(44) : Error: A specification expression is invalid.   [DIM]
+  INTEGER, DIMENSION(0:dim) :: i_p
+-----------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90(106) : Error: This name does not have a type, and must have an explicit type.   [MXYZ]
+        nxyz_init(1:2)=mxyz(1:2)*2**(j_init-1) 
+-----------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90(106) : Error: A substring must be of type CHARACTER.   [MXYZ]
+        nxyz_init(1:2)=mxyz(1:2)*2**(j_init-1) 
+-----------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90(106) : Error: An arithmetic or LOGICAL type is required in this context.   [MXYZ]
+        nxyz_init(1:2)=mxyz(1:2)*2**(j_init-1) 
+-----------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90(106) : Error: This binary operation is invalid for this data type.   [MXYZ]
+        nxyz_init(1:2)=mxyz(1:2)*2**(j_init-1) 
+-----------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90(106) : Error: The assignment operation or the binary expression operation is invalid for the data types of the two operands.
+        nxyz_init(1:2)=mxyz(1:2)*2**(j_init-1) 
+--------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90(107) : Error: This name does not have a type, and must have an explicit type.   [JD]
+        nxyz_init(3)=mxyz(3)*2**(jd*(j_init-1))
+---------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90(116) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+     IF(  MOD(MOD(nxyz_init(1),nxyz(1)),2) /= 0 .or. &
+-------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90(116) : Error: The intrinsic data types of the arguments must be the same.   [MOD]
+     IF(  MOD(MOD(nxyz_init(1),nxyz(1)),2) /= 0 .or. &
+-------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90(117) : Error: The intrinsic data types of the arguments must be the same.   [MOD]
+          MOD(MOD(nxyz_init(2),nxyz(2)),2) /= 0 .or. &
+-------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90(118) : Error: The intrinsic data types of the arguments must be the same.   [MOD]
+          (dim == 3 .AND. MOD(MOD(nxyz_init(3),nxyz(3)),2) /= 0 ))  THEN
+-----------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90(121) : Error: The intrinsic data types of the arguments must be the same.   [MOD]
+             MOD(MOD(nxyz_init(1),nxyz(1)),2), &
+----------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90(122) : Error: The intrinsic data types of the arguments must be the same.   [MOD]
+             MOD(MOD(nxyz_init(2),nxyz(2)),2), &
+----------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90(123) : Error: The intrinsic data types of the arguments must be the same.   [MOD]
+             MOD(MOD(nxyz_init(3),nxyz(3)),2)
+----------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90(212) : Error: A substring must be of type CHARACTER.   [NXYZ]
+     offset(1:dim) = nxyz_init(1:dim)/nxyz(1:dim)
+--------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90(212) : Error: An arithmetic or LOGICAL type is required in this context.   [NXYZ]
+     offset(1:dim) = nxyz_init(1:dim)/nxyz(1:dim)
+--------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90(212) : Error: This binary operation is invalid for this data type.   [NXYZ]
+     offset(1:dim) = nxyz_init(1:dim)/nxyz(1:dim)
+--------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90(218) : Error: This name does not have a type, and must have an explicit type.   [J_LEV]
+     CALL get_indices_and_cooridnates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), (/1,j_lev/), j_lev, nloc, i_arr, indx)
+-------------------------------------------------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90(218) : Error: Each ac-value expression in an array-constructor must have the same type and type parameters.   [J_LEV]
+     CALL get_indices_and_cooridnates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), (/1,j_lev/), j_lev, nloc, i_arr, indx)
+-------------------------------------------------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_krylov_3d.f90
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_krylov_3d.f90(2) : Error: Error in opening the Library module file.   [USER_CASE]
+  USE user_case
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_krylov_3d.f90(45) : Error: This name does not have a type, and must have an explicit type.   [USER_RHS]
+  rhs_U = user_rhs (u_prev_timestep,p) !rhs of the equation
+----------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_krylov_3d.f90(186) : Error: This name does not have a type, and must have an explicit type.   [USER_DRHS]
+     Av_j = user_Drhs(v(:,j), u_prev_timestep, 1)
+------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_krylov_3d.f90(307) : Error: This name does not have a type, and must have an explicit type.   [USER_RHS]
+  rmd_t = user_rhs(u + u_prev_timestep,p) - (user_rhs(u_prev_timestep,p) + user_Drhs(u, u_prev_timestep, 1))
+----------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_krylov_3d.f90(307) : Error: This name does not have a type, and must have an explicit type.   [USER_RHS]
+  rmd_t = user_rhs(u + u_prev_timestep,p) - (user_rhs(u_prev_timestep,p) + user_Drhs(u, u_prev_timestep, 1))
+---------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_krylov_3d.f90(307) : Error: This name does not have a type, and must have an explicit type.   [USER_DRHS]
+  rmd_t = user_rhs(u + u_prev_timestep,p) - (user_rhs(u_prev_timestep,p) + user_Drhs(u, u_prev_timestep, 1))
+---------------------------------------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(800) : Warning: Bad # preprocessor line
+#ifdef COMPILER_UNPATCHED_ABSOFT
+-^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(802) : Warning: Bad # preprocessor line
+#endif 
+-^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(24) : Error: Error in opening the Library module file.   [WLT_VARS]
+  USE wlt_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(26) : Error: Error in opening the Library module file.   [WAVELET_FILTERS_MOD]
+  USE wavelet_filters_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(27) : Error: Error in opening the Library module file.   [WAVELET_FILTERS_VARS]
+  USE wavelet_filters_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(28) : Error: Error in opening the Library module file.   [ELLIPTIC_VARS]
+  USE elliptic_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(30) : Error: Error in opening the Library module file.   [WLT_TRNS_MOD]
+  USE wlt_trns_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(35) : Error: Error in opening the Library module file.   [USER_CASE]
+  USE user_case
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(39) : Error: Error in opening the Library module file.   [IO_3D]
+  USE io_3D
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(40) : Error: Error in opening the Library module file.   [IO_3D_VARS]
+  USe io_3D_vars
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(41) : Error: Error in opening the Library module file.   [WLT_TRNS_MOD]
+  USE wlt_trns_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(42) : Error: Error in opening the Library module file.   [WLT_TRNS_UTIL_MOD]
+  USE wlt_trns_util_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(43) : Error: Error in opening the Library module file.   [KRY_MOD]
+  USE kry_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(44) : Error: Error in opening the Library module file.   [READ_INIT_MOD]
+  USE read_init_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(45) : Error: Error in opening the Library module file.   [UTIL_MOD]
+  USE util_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(46) : Error: Error in opening the Library module file.   [ELLIPTIC_MOD]
+  USE elliptic_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(51) : Error: Error in opening the Library module file.   [TIME_INT_CN_MOD]
+  USE time_int_cn_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(54) : Error: Error in opening the Library module file.   [DEFAULT_MOD]
+  USE default_mod
+------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(133) : Error: This name does not have a type, and must have an explicit type.   [J_MN]
+     j_mn, j_mx,j_mn_init, &
+-----^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(133) : Error: This name does not have a type, and must have an explicit type.   [J_MX]
+     j_mn, j_mx,j_mn_init, &
+-----------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(166) : Error: This name does not have a type, and must have an explicit type.   [SCALECOEFF]
+  IF( .not. ALLOCATED(scaleCoeff) ) THEN
+----------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(166) : Error: An array-valued argument is required in this context.   [ALLOCATED]
+  IF( .not. ALLOCATED(scaleCoeff) ) THEN
+----------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(177) : Error: This name does not have a type, and must have an explicit type.   [IC_RESTART]
+  IF ((IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) ) THEN !--Restart with
+-------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(177) : Error: This name does not have a type, and must have an explicit type.   [IC_FROM_FILE]
+  IF ((IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) ) THEN !--Restart with
+------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(177) : Error: This name does not have a type, and must have an explicit type.   [IC_FILE_FMT]
+  IF ((IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) ) THEN !--Restart with
+-------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(178) : Error: A logical data type is required in this context.   [IC_RESTART]
+     IF( IC_restart ) THEN 
+---------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(180) : Error: This name does not have a type, and must have an explicit type.   [IC_FILENAME]
+        PRINT *, 'Restarting from file:', TRIM(IC_filename)
+-----------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(180) : Error: The data types of the argument(s) are invalid.   [TRIM]
+        PRINT *, 'Restarting from file:', TRIM(IC_filename)
+-----------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(181) : Error: This name does not have a type, and must have an explicit type.   [IC_RESTART_STATION]
+        PRINT *, 'Next station number after restart will be: ', IC_restart_station
+----------------------------------------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(191) : Error: A logical data type is required in this context.   [IC_RESTART]
+     IF( IC_restart ) THEN 
+---------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(200) : Error: This name does not have a type, and must have an explicit type.   [J_LEV]
+                 & j_lev_old, j_lev, j_mn_init, j_mn, j_mx , MAXVAL(nxyz) , nxyz, &
+------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90(200) : Error: This name does not have a type, and must have an explicit type.   [NXYZ]
+                 & j_lev_old, j_lev, j_mn_init, j_mn, j_mx , MAXVAL(nxyz) , nxyz, &
+--------------------------------------------------------------------^
+(1108) : Severe: Too many errors, exiting
+C:\dan\research\wavelet_code\wlt_3d_DBs\user_elliptic_IC.f90
+f90: Severe: No such file or directory
+... file is 'C:\dan\research\wavelet_code\wlt_3d_DBs\user_elliptic_IC.f90'
+C:\dan\research\wavelet_code\wlt_3d_DBs\reverse_endian.f
+C:\dan\research\wavelet_code\wlt_3d_DBs\r1mach.f
+C:\dan\research\wavelet_code\wlt_3d_DBs\needblas.f
+C:\dan\research\wavelet_code\wlt_3d_DBs\gaussq.f
+C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fftpacktvms.f
+C:\dan\research\wavelet_code\wlt_3d_DBs\dtrsm.f
+C:\dan\research\wavelet_code\wlt_3d_DBs\dqage.f
+C:\dan\research\wavelet_code\wlt_3d_DBs\dqag.f
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgels.f
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgeev.f
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f
+C:\dan\research\wavelet_code\wlt_3d_DBs\derfc.f
+C:\dan\research\wavelet_code\wlt_3d_DBs\derf.f
+C:\dan\research\wavelet_code\wlt_3d_DBs\d1mach.f
+Error executing df.exe.
 
 
 
 <h3>Results</h3>
-wlt_tree_c.exe - 0 error(s), 0 warning(s)
+wlt_tree_c.exe - 299 error(s), 2 warning(s)
 </pre>
 </body>
 </html>

@@ -33,8 +33,6 @@ SUBROUTINE time_adv_meth2(u,nwlt,it_local,cfl,t_local)
   IF (it_local==1) u(1:nwlt,n_var_time_levels+1) = 1.0_pr
   !--Initialize velocity fluctuations to zero if obstacle
   IF( it_local==1 .AND.  imask_obstacle ) u(1:nwlt,1:n_var_time_levels) = 0.0_pr
-  !IF (it_local==1 .AND. ifn==10 .AND. .NOT. ICrestart) u(1:nwlt,1:n_var_time_levels) = 0.0_pr
-  !IF (it_local==1 .AND. ifn==20 .AND. .NOT. ICrestart) u(1:nwlt,1:n_var_time_levels) = 0.0_pr
 
   !************* Advance in time ******************  
   !IF (it_local>1.OR. ICrestart) CALL set_dt_meth2 (u(:,n0:n0+dim-1), nwlt, cfl)!changed to not depend on restart. DG 100303
@@ -118,6 +116,7 @@ SUBROUTINE time_step (u, p, nwlt_in,  itype, it_local,  t_local,  bb, k, m)
   REAL (pr), DIMENSION (nwlt_in, 1:n_var_time_levels), INTENT (INOUT) :: u 
 !  REAL (pr), DIMENSION (2, 1:3),      INTENT (INOUT) :: Uo_rhs, Xo_rhs
 
+  INTEGER, DIMESNION (n_integrated) :: clip
   INTEGER                        :: i, ii, idim, inter
   REAL (pr)                      :: error, force, drag, lift
   REAL (pr), DIMENSION (nwlt_in, dim) :: dd, diff, du, du1, du2, d2u, rhs
@@ -126,7 +125,7 @@ SUBROUTINE time_step (u, p, nwlt_in,  itype, it_local,  t_local,  bb, k, m)
   !REAL (pr) :: scl_tst(1:n_var) !TEST
  
 
-
+  clip = 0
   !--Begion obstacle equations -----------------------------------------------------
   IF( ALLOCATED(penal) ) DEALLOCATE (penal)  
   ALLOCATE (penal(1:nwlt_in))
@@ -206,7 +205,7 @@ SUBROUTINE time_step (u, p, nwlt_in,  itype, it_local,  t_local,  bb, k, m)
            END IF
         END DO
      END IF
-     CALL BiCGSTAB (j_lev, nwlt_in, n_integrated, 1000, 1, 0, tol1, u(:,n2:n2+dim-1), rhs, Ltime1, Ltime1_diag)
+     CALL BiCGSTAB (j_lev, nwlt_in, n_integrated, 1000, 1, clip, tol1, u(:,n2:n2+dim-1), rhs, Ltime1, Ltime1_diag)
   ELSE IF (itype == 1) THEN !--Rotational first-order
   
 
@@ -239,7 +238,7 @@ SUBROUTINE time_step (u, p, nwlt_in,  itype, it_local,  t_local,  bb, k, m)
         END DO
      END IF
      u(:,n2:n2+dim-1) = u(:,n0:n0+dim-1)
-     CALL BiCGSTAB (j_lev, nwlt_in, n_integrated, 1000, 1, 0, tol1, u(:,n2:n2+dim-1), rhs, Ltime1, Ltime1_diag)
+     CALL BiCGSTAB (j_lev, nwlt_in, n_integrated, 1000, 1, clip, tol1, u(:,n2:n2+dim-1), rhs, Ltime1, Ltime1_diag)
      CALL solenoid (u, p, nwlt_in,  1)
      IF (it_local == 1) THEN
         u(:,n0:n0+dim-1) = u(:,n2:n2+dim-1)
@@ -276,7 +275,7 @@ SUBROUTINE time_step (u, p, nwlt_in,  itype, it_local,  t_local,  bb, k, m)
            END IF
         END DO
      END IF
-     CALL BiCGSTAB (j_lev, nwlt_in, n_integrated, 1000, 1, 0, tol1, u(:,n2:n2+dim-1), rhs, Ltime2, Ltime2_diag)
+     CALL BiCGSTAB (j_lev, nwlt_in, n_integrated, 1000, 1, clip, tol1, u(:,n2:n2+dim-1), rhs, Ltime2, Ltime2_diag)
   ELSE IF (itype == 3) THEN !--Semi-implicit second-order
      CALL solenoid (u, p, nwlt_in,  3)
 
@@ -323,7 +322,7 @@ SUBROUTINE time_step (u, p, nwlt_in,  itype, it_local,  t_local,  bb, k, m)
            END IF
         END DO
      END IF
-     CALL BiCGSTAB (j_lev, nwlt_in, n_integrated, 1000, 1, 0, tol1, u(:,n2:n2+dim-1), rhs, Ltime3, Ltime3_diag)
+     CALL BiCGSTAB (j_lev, nwlt_in, n_integrated, 1000, 1, clip, tol1, u(:,n2:n2+dim-1), rhs, Ltime3, Ltime3_diag)
   END IF
 
 !!$!TEST
@@ -549,7 +548,7 @@ END IF
 
  
   !--Forward wavelet transform
-  CALL c_wlt_trns (f, 1, 1, 1, 1)
+  CALL c_wlt_trns (f, 1, 1, 1, HIGH_ORDER, WLT_TRNS_FWD)
 
   !--Calculate integral by summing wavelet coefficients and normalizing
   Integrate = SUM(f) * PRODUCT(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/PRODUCT(mxyz(1:dim))

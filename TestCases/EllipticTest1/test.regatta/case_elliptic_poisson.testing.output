@@ -1,0 +1,571 @@
+ Reading input file:./case_elliptic_poisson.inp
+ ********************************************************************
+file_gen = "elliptic.tst1.dan."                   #  base file name
+dimension =        3                              #  dim (2,3), # of dimensions
+IC_restart = F                                    #  IC_Restart, T or F, restart a previous run. (multually exclusive with IC_from_restart_file)
+IC_from_file = F                                  #  IC_from_file, T read from IC file, F use built in IC, IC_restart determines if we will restart from it.
+IC_file_fmt =        0                            # IC file format (0 - native restart file format, 1-netcdf, 2-A.Wray in fourier space, 3-simple binary) next line is IC filename
+IC_filename = "results/celliptic.tst1.dan.0000.re # IC filename
+IC_restart_station =        4                     # IC_restart_station, after restart the next station number to use
+Data_file_format = F                              #  T-formatted data file, F- unformatted data file
+coord_min = -0.1000000E+01,-0.1000000E+01,-0.1000000E+01                                                                      #  XMIN, YMIN, ZMIN, etc
+coord_max =  0.1000000E+01, 0.1000000E+01, 0.1000000E+01                                                                      #  XMAX, YMAX, ZMAX, etc
+coord_zone_min = -0.1000000E+02,-0.1000000E+02,-0.1000000E+02                                                                      #  XMINzone, etc
+coord_zone_max =  0.1000000E+02, 0.1000000E+02, 0.1000000E+02                                                                      #  XMAXzone, etc
+eps_init =  0.1000000E-02                         #  EPS used to adapt initial grid
+eps_run =  0.1000000E-02                          #  EPS used in run
+eps_adapt_steps =        2                        # how many time steps to adapt from eps_init to eps_run
+Scale_Meth =        1                             # Scale_Meth !1- Linf, 2-L2
+scl_fltwt =  0.0000000E+00                        # scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
+j_mn_init =        3                              # J_mn_init, force J_mn == J_INIT while adapting to inital conditions
+j_ICdatafile =        5                           # J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
+J_MN =        2                                   # J_MN
+J_MX =        7                                   # J_MX
+J_FILT =       20                                 # J_FILT
+M_vector =        4,       4,       4                                                                      #  Mx, etc
+periodic =        0,       0,       0                                                                      #  prd(:) (0/1) 0: non-periodic; 1: periodic
+uniform =        0,       0,       0                                                                      #  grid(:) (0/1) 0: uniform; 1: non-uniform
+i_h =   123456                                    # order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
+i_l =   111111                                    # algebraic/evolution (1/0) BC order: (lrbt)
+N_predict =        3                              # N_predict
+N_update =        3                               # N_update
+N_diff =        3                                 # N_diff
+IJ_ADJ =        0,       1,       1                                                                      # IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
+ADJ_type =        1,       1,       1                                                                      #  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
+BNDzone = F                                       # BNDzone
+time_integration_method =        2                #  0- meth2, 1 -krylov, 2 - Crank Nicolson 
+t_begin =  0.0000000E+00                          # tbeg
+t_end =  0.0000000E+00                            # tend
+dt =  0.1000000E-03                               # dt
+dtmax =  0.1000000E-01                            # dtmax
+dtmin =  0.1000000E-07                            # dtmin-if dt < dtmin then exection stops(likely blowing up)
+dtwrite =  0.1000000E-03                          # dtwrite
+t_adapt =  0.2000000E-03                          # t_adapt, when t > t_adapt use an adaptive time step if possible
+cflmax =  0.1000000E+01                           # cflmax
+cflmin =  0.0000000E+00                           # cflmin
+Zero_Mean = T                                     #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
+eta =  0.1000000E-03                              # eta 
+GMRESflag = T                                     # GMRESflag
+BiCGSTABflag = F                                  # BiCGSTABflag 
+kry_p =        2                                  # kry_p
+kry_p_coarse =      100                           # kry_p_coars
+len_bicgstab =        6                           # len_bicgstab
+len_bicgstab_coarse =      100                    # len_bicgstab_coarse
+len_iter =        3                               # len_iter 
+W0 =  0.1000000E+01                               # w0 !underrelaxation factor for inner V-cycle
+W1 =  0.1000000E+01                               # w1 !underrelaxation factor on the finest level
+W2 =  0.6666667E+00                               # w2 !underrelaxation factor for weighted Jacoby (inner points)
+W3 =  0.1000000E+01                               # !underrelaxation factor for weighted Jacoby (boundary points)
+W4 =  0.1000000E+01                               # !underrelaxation factor for weighted Jacoby (boundary points)
+itime =        3                                  # itime ! 0- Euler first-order, 1- Rotational first-order, 2- Second-order, 3-Semi-implicit second-order
+tol1 =  0.1000000E-03                             #  tol1    ! used to set tolerence for non-solenoidal half-step
+tol2 =  0.1000000E-03                             # ! used to set tolerence for solenoidal half-step
+tol3 =  0.1000000E-02                             # ! used to set tolerence for time step
+tol_gmres =  0.1000000E-03                        # ! used to set tolerence for gmres iterative solver
+tol_gmres_stop_if_larger = F                      # If true stop iterating in gmres solver if error of last iteration was smaller 
+wlog = T                                          # wlog: If T log wavelet stats
+  
+ ********************************************************************
+ *  Inputs read by user case                                        *
+ ********************************************************************
+ ********************************************************************
+ Done Reading input file:./case_elliptic_poisson.inp
+ 
+ 
+ ibnd: 1 2 3 4 5 6 ibc: 1 1 1 1 1 1
+ 
+ **********************Setting up PDE*****************
+ CASE Elliptic 
+ *****************************************************
+ n_integrated =  1
+ n_time_levels =  1
+ n_var_time_levels =  1
+ n_var =  1
+ n_var_exact =  1
+ *******************Variable Names*******************
+                 Scalar_1       
+ ****************************************************
+ 
+ *******************************************************************************
+ Warning, Possible error, n_var < n_var_db
+ There is a reason this can happen because the derivatives can use more data_base slots than the
+ total number of variables. But if this is not the case then memory is just being wasted
+ 
+ 
+ n_var_db is set as a parameter in user_case_db_defs.f90 so that
+ the u array in the db node can be statically allocated to the right length.
+ To change this edit user_case_db_defs.f90 so n_var_db matches the value setup in the current
+ case in subroutine user_setup_pde (). Currently n_var =  1
+ n_var_db =  10
+ 
+ *******************************************************************************
+ 
+ at indices
+ nwlt_old 0
+ nwlt 0
+  nwltMbc 0
+  nwltj_old 0
+  nwltj 0
+  new_grid T
+  j_lev_old 0
+ j_lev_a , 0
+  j_mn_init 3
+  j_mx 7
+MK INDX j_lev = 004  j = 001   2**(j_lev-j) = 008
+MK INDX j_lev = 004  j = 002   2**(j_lev-j) = 004
+MK INDX j_lev = 004  j = 003   2**(j_lev-j) = 002
+MK INDX j_lev = 004  j = 004   2**(j_lev-j) = 001
+ TEST 1 nwlt, nwlt_old  35937 35937
+ TEST 1.5 nwlt, nwlt_old  35937 35937 32 32 32
+MK INDX j_lev = 004  j = 001   2**(j_lev-j) = 008
+MK INDX j_lev = 004  j = 002   2**(j_lev-j) = 004
+MK INDX j_lev = 004  j = 003   2**(j_lev-j) = 002
+MK INDX j_lev = 004  j = 004   2**(j_lev-j) = 001
+ Total # of points in i_d mask before: 35937
+ Total # of points in i_d mask after:  35937
+ TEST sum dA =  8.00000000000000000
+ TEST area =  8.00000000000000000
+ TEST sum dA/area =  1.00000000000000000
+ Linsolve: solve Lu(u)=f 
+ Initial iterative solver
+GMRES it =    1 Err =     3.25635370356E-01
+GMRES it =    2 Err =     3.78628143239E-01
+Initial error =      1.9630034371E+01
+scl_rhs =      7.1648350406E+01
+scaled tol =      7.1648350406E-03
+----------------------- V-cycle Iteration   1 -----------------------
+ Down V-cycle
+ Jacoby soln j =  4
+ Jacoby soln j =  3
+ Jacoby soln j =  2
+ Coarsest Level iterative Solver
+GMRES it =    1 Err =     2.84788198358E-01
+GMRES it =    2 Err =     4.52729991998E-01
+GMRES it =    3 Err =     2.19336466848E-01
+GMRES it =    4 Err =     2.25106868005E-01
+GMRES it =    5 Err =     2.05920380050E-01
+GMRES it =    6 Err =     2.16661006660E-01
+GMRES it =    7 Err =     1.88866084777E-01
+GMRES it =    8 Err =     3.25588799453E-01
+GMRES it =    9 Err =     5.52875205989E-02
+GMRES it =   10 Err =     9.78996770111E-11
+ Up V-cycle
+ Jacoby soln j =  2
+ Jacoby soln j =  3
+ Jacoby soln j =  4
+ Exact iterative Solver
+GMRES it =    1 Err =     8.51649416046E-01
+GMRES it =    2 Err =     1.66901326961E+00
+      After V-cycle 1: L2 residue =     5.15665792878E-02
+      After V-cycle 1: error =     3.69466034203E+00
+----------------------- V-cycle Iteration   2 -----------------------
+ Down V-cycle
+ Jacoby soln j =  4
+ Jacoby soln j =  3
+ Jacoby soln j =  2
+ Coarsest Level iterative Solver
+GMRES it =    1 Err =     2.19066914906E-01
+GMRES it =    2 Err =     3.62567673695E-01
+GMRES it =    3 Err =     2.67769791572E-01
+GMRES it =    4 Err =     3.19161088690E-01
+GMRES it =    5 Err =     1.65143526377E-01
+GMRES it =    6 Err =     2.03256630220E-01
+GMRES it =    7 Err =     2.15957365711E-01
+GMRES it =    8 Err =     2.89479342523E-01
+GMRES it =    9 Err =     3.88092821432E-02
+GMRES it =   10 Err =     6.09519706751E-11
+ Up V-cycle
+ Jacoby soln j =  2
+ Jacoby soln j =  3
+ Jacoby soln j =  4
+ Exact iterative Solver
+GMRES it =    1 Err =     2.38107330380E+00
+GMRES it =    2 Err =     1.31561312830E+00
+      After V-cycle 2: L2 residue =     1.06031234843E-02
+      After V-cycle 2: error =     7.59696306797E-01
+----------------------- V-cycle Iteration   3 -----------------------
+ Down V-cycle
+ Jacoby soln j =  4
+ Jacoby soln j =  3
+ Jacoby soln j =  2
+ Coarsest Level iterative Solver
+GMRES it =    1 Err =     3.62218425609E-01
+GMRES it =    2 Err =     3.90678418254E-01
+GMRES it =    3 Err =     3.53788495401E-01
+GMRES it =    4 Err =     2.06910675790E-01
+GMRES it =    5 Err =     1.63148334533E-01
+GMRES it =    6 Err =     2.26809246608E-01
+GMRES it =    7 Err =     2.15581761509E-01
+GMRES it =    8 Err =     2.19497764014E-01
+GMRES it =    9 Err =     5.32546502653E-02
+GMRES it =   10 Err =     1.34236339763E-10
+ Up V-cycle
+ Jacoby soln j =  2
+ Jacoby soln j =  3
+ Jacoby soln j =  4
+ Exact iterative Solver
+GMRES it =    1 Err =     1.04695973329E+00
+GMRES it =    2 Err =     1.44242677683E+00
+      After V-cycle 3: L2 residue =     2.24922711049E-03
+      After V-cycle 3: error =     1.61153412154E-01
+----------------------- V-cycle Iteration   4 -----------------------
+ Down V-cycle
+ Jacoby soln j =  4
+ Jacoby soln j =  3
+ Jacoby soln j =  2
+ Coarsest Level iterative Solver
+GMRES it =    1 Err =     4.03280688139E-01
+GMRES it =    2 Err =     3.74766199496E-01
+GMRES it =    3 Err =     3.88319512160E-01
+GMRES it =    4 Err =     1.82901463098E-01
+GMRES it =    5 Err =     1.86932214462E-01
+GMRES it =    6 Err =     1.92173969366E-01
+GMRES it =    7 Err =     1.85563951829E-01
+GMRES it =    8 Err =     2.28540566999E-01
+GMRES it =    9 Err =     6.78022739995E-02
+GMRES it =   10 Err =     1.19526191686E-10
+ Up V-cycle
+ Jacoby soln j =  2
+ Jacoby soln j =  3
+ Jacoby soln j =  4
+ Exact iterative Solver
+GMRES it =    1 Err =     4.72762502937E-01
+GMRES it =    2 Err =     2.87565705604E+00
+      After V-cycle 4: L2 residue =     6.17393756205E-04
+      After V-cycle 4: error =     4.42352441828E-02
+----------------------- V-cycle Iteration   5 -----------------------
+ Down V-cycle
+ Jacoby soln j =  4
+ Jacoby soln j =  3
+ Jacoby soln j =  2
+ Coarsest Level iterative Solver
+GMRES it =    1 Err =     2.72043584156E-01
+GMRES it =    2 Err =     3.18458389112E-01
+GMRES it =    3 Err =     3.57923692628E-01
+GMRES it =    4 Err =     1.83411619861E-01
+GMRES it =    5 Err =     1.49329267698E-01
+GMRES it =    6 Err =     2.10920307642E-01
+GMRES it =    7 Err =     2.47173359952E-01
+GMRES it =    8 Err =     1.92804735639E-01
+GMRES it =    9 Err =     4.50420219670E-02
+GMRES it =   10 Err =     8.80319181920E-11
+ Up V-cycle
+ Jacoby soln j =  2
+ Jacoby soln j =  3
+ Jacoby soln j =  4
+ Exact iterative Solver
+GMRES it =    1 Err =     8.10434723344E-01
+GMRES it =    2 Err =     1.84863634696E+00
+      After V-cycle 5: L2 residue =     1.44403849308E-04
+      After V-cycle 5: error =     1.03462975951E-02
+----------------------- V-cycle Iteration   6 -----------------------
+ Down V-cycle
+ Jacoby soln j =  4
+ Jacoby soln j =  3
+ Jacoby soln j =  2
+ Coarsest Level iterative Solver
+GMRES it =    1 Err =     3.54605341609E-01
+GMRES it =    2 Err =     3.74915715937E-01
+GMRES it =    3 Err =     3.69941674998E-01
+GMRES it =    4 Err =     1.98458678685E-01
+GMRES it =    5 Err =     1.69437489850E-01
+GMRES it =    6 Err =     2.05419578740E-01
+GMRES it =    7 Err =     2.07486896313E-01
+GMRES it =    8 Err =     2.08462161893E-01
+GMRES it =    9 Err =     6.12543252750E-02
+GMRES it =   10 Err =     9.98427156787E-11
+ Up V-cycle
+ Jacoby soln j =  2
+ Jacoby soln j =  3
+ Jacoby soln j =  4
+ Exact iterative Solver
+GMRES it =    1 Err =     3.11529634689E+00
+GMRES it =    2 Err =     9.18118256064E-01
+      After V-cycle 6: L2 residue =     4.33328005303E-05
+      After V-cycle 6: error =     3.10472367645E-03
+ 
+
+ 
+ ====================================================
+ == Before adapting grid                           ==
+ == Compare Result to User Provided Exact Solution ==
+ ====================================================
+ie= 1 L2 error   =  0.39021E-02 scl =  0.10000E+01
+      Linf error =  0.45766E-03
+
+ie= 1 Rel. L2  error   =  0.14159E-03 scl =  0.10000E+01
+      Rel. Linf error  =  0.45766E-03
+
+ ====================================================
+Scale factor eqn   1 =  1.0000E+00 scalecoeff =  1.0000E+00
+(before filtering =  1.0000E+00)
+ WRITING HEADER: ENDIENNESS=BIG  FORMAT=UNFORMATTED @
+Saving variable:                  Scalar_1(ie=01)
+after  max_level MAXVAL(ABS(u_old)) =         1.16424386703434779022
+Calling significant_wlt for eqn    1,        35937 active wlts
+ WRK # n_sig significant  =  2578
+After significant_wlt there are now,         2578 active wlts
+ after significant_wlt    2578
+ Entering adjacent_wlt() j_in, j_out = 4 5
+ sig+adj = 31631
+ Adjacent_wlt before include j<= j_mn , COUNT(i_c) =  31631 5 3
+ leaving adjacent_wlt() COUNT(i_c) j_in, j_out = 34089 4 5
+After adjacent_wlt for eqn    1,        34089 active wlts
+ after adjacent_wlt COUNT(i_c)  34089
+after  adjacent_wlt MAXVAL(ABS(u_old)) =         1.16424386703434779022
+ in zone_wlt COUNT(i_c)  34089
+ in zone_wlt COUNT(i_c)  34089
+ in zone_wlt COUNT(i_c)  34089
+After zone_wlt ,        34089 active wlts
+After reconstr_check ,        75818 active wlts
+After reconstr_check ,        76580 active wlts
+ TEST 1 nwlt, nwlt_old  35937 35937
+ TEST 1.5 nwlt, nwlt_old  76580 35937 64 64 64
+MK INDX j_lev = 005  j = 001   2**(j_lev-j) = 016
+MK INDX j_lev = 005  j = 002   2**(j_lev-j) = 008
+MK INDX j_lev = 005  j = 003   2**(j_lev-j) = 004
+MK INDX j_lev = 005  j = 004   2**(j_lev-j) = 002
+MK INDX j_lev = 005  j = 005   2**(j_lev-j) = 001
+ Total # of points in i_d mask before: 120671
+ Total # of points in i_d mask after:  120671
+Before reonstruction check on ghost points, COUNT(i_d) = 0000120671
+After  reonstruction check on ghost points, COUNT(i_d)  = 0000131788
+ mask T
+ 
+********************************************************************************
+* j_lev =   5 nwlt  =      76580(% =    27.8853) nxyz = (    64,    64,    64)
+*    nwlt + nghost  =     131788(% =    47.9883)
+********************************************************************************
+ 
+ TEST sum dA =  8.00000000000000000
+ TEST area =  8.00000000000000000
+ TEST sum dA/area =  1.00000000000000000
+ before Check_Exact_Soln MAXVAL(ABS(u_ex))  0.000000000000000000E+00
+ 
+ ====================================================
+ == After adapting grid                            ==
+ == Compare Result to User Provided Exact Solution ==
+ ====================================================
+ie= 1 L2 error   =  0.10966E-01 scl =  0.10000E+01
+      Linf error =  0.94880E-03
+
+ie= 1 Rel. L2  error   =  0.15805E-03 scl =  0.10000E+01
+      Rel. Linf error  =  0.94880E-03
+
+ ====================================================
+ Linsolve: solve Lu(u)=f 
+ Initial iterative solver
+GMRES it =    1 Err =     2.04182511555E-01
+GMRES it =    2 Err =     5.07981967795E-01
+Initial error =      3.7315265618E-02
+scl_rhs =      7.1648350406E+01
+scaled tol =      7.1648350406E-03
+----------------------- V-cycle Iteration   1 -----------------------
+ Down V-cycle
+ Jacoby soln j =  5
+ Jacoby soln j =  4
+ Jacoby soln j =  3
+ Jacoby soln j =  2
+ Coarsest Level iterative Solver
+GMRES it =    1 Err =     2.67759667795E-01
+GMRES it =    2 Err =     3.35382306702E-01
+GMRES it =    3 Err =     3.73309944325E-01
+GMRES it =    4 Err =     1.52698823855E-01
+GMRES it =    5 Err =     1.57921708842E-01
+GMRES it =    6 Err =     1.81018303816E-01
+GMRES it =    7 Err =     2.65931608203E-01
+GMRES it =    8 Err =     2.05888628699E-01
+GMRES it =    9 Err =     5.58918003431E-02
+GMRES it =   10 Err =     3.20820689806E-10
+ Up V-cycle
+ Jacoby soln j =  2
+ Jacoby soln j =  3
+ Jacoby soln j =  4
+ Jacoby soln j =  5
+ Exact iterative Solver
+GMRES it =    1 Err =     4.22918706511E-01
+GMRES it =    2 Err =     7.21972892480E-01
+      After V-cycle 1: L2 residue =     8.94758280597E-05
+      After V-cycle 1: error =     6.41079548166E-03
+ 
+
+ 
+ ====================================================
+ == Before adapting grid                           ==
+ == Compare Result to User Provided Exact Solution ==
+ ====================================================
+ie= 1 L2 error   =  0.11926E+00 scl =  0.10000E+01
+      Linf error =  0.13301E-02
+
+ie= 1 Rel. L2  error   =  0.21696E-02 scl =  0.10000E+01
+      Rel. Linf error  =  0.13301E-02
+
+ ====================================================
+Scale factor eqn   1 =  1.0005E+00 scalecoeff =  1.0000E+00
+(before filtering =  1.0005E+00)
+ WRITING HEADER: ENDIENNESS=BIG  FORMAT=UNFORMATTED @
+Saving variable:                  Scalar_1(ie=01)
+after  max_level MAXVAL(ABS(u_old)) =         1.16454499284448798058
+Calling significant_wlt for eqn    1,        76580 active wlts
+ WRK # n_sig significant  =  2571
+After significant_wlt there are now,         2571 active wlts
+ after significant_wlt    2571
+ Entering adjacent_wlt() j_in, j_out = 5 5
+ sig+adj = 33934
+ Adjacent_wlt before include j<= j_mn , COUNT(i_c) =  33934 5 2
+ leaving adjacent_wlt() COUNT(i_c) j_in, j_out = 33934 5 5
+After adjacent_wlt for eqn    1,        33934 active wlts
+ after adjacent_wlt COUNT(i_c)  33934
+after  adjacent_wlt MAXVAL(ABS(u_old)) =         1.16454499284448798058
+ in zone_wlt COUNT(i_c)  33934
+ in zone_wlt COUNT(i_c)  33934
+ in zone_wlt COUNT(i_c)  33934
+After zone_wlt ,        33934 active wlts
+After reconstr_check ,        74690 active wlts
+After reconstr_check ,        75350 active wlts
+ TEST 1 nwlt, nwlt_old  76580 76580
+ TEST 1.5 nwlt, nwlt_old  75350 76580 64 64 64
+MK INDX j_lev = 005  j = 001   2**(j_lev-j) = 016
+MK INDX j_lev = 005  j = 002   2**(j_lev-j) = 008
+MK INDX j_lev = 005  j = 003   2**(j_lev-j) = 004
+MK INDX j_lev = 005  j = 004   2**(j_lev-j) = 002
+MK INDX j_lev = 005  j = 005   2**(j_lev-j) = 001
+ Total # of points in i_d mask before: 118157
+ Total # of points in i_d mask after:  118157
+Before reonstruction check on ghost points, COUNT(i_d) = 0000118157
+After  reonstruction check on ghost points, COUNT(i_d)  = 0000129106
+ mask T
+ 
+********************************************************************************
+* j_lev =   5 nwlt  =      75350(% =    27.4374) nxyz = (    64,    64,    64)
+*    nwlt + nghost  =     129106(% =    47.0117)
+********************************************************************************
+ 
+ TEST sum dA =  8.00000000000000000
+ TEST area =  8.00000000000000000
+ TEST sum dA/area =  1.00000000000000000
+ before Check_Exact_Soln MAXVAL(ABS(u_ex))  0.000000000000000000E+00
+ 
+ ====================================================
+ == After adapting grid                            ==
+ == Compare Result to User Provided Exact Solution ==
+ ====================================================
+ie= 1 L2 error   =  0.11858E+00 scl =  0.10005E+01
+      Linf error =  0.13301E-02
+
+ie= 1 Rel. L2  error   =  0.21694E-02 scl =  0.10005E+01
+      Rel. Linf error  =  0.13301E-02
+
+ ====================================================
+ Linsolve: solve Lu(u)=f 
+ Initial iterative solver
+GMRES it =    1 Err =     5.34684301431E-01
+GMRES it =    2 Err =     1.64662611097E+00
+Initial error =      1.0822969134E-02
+scl_rhs =      7.1648350406E+01
+scaled tol =      7.1648350406E-03
+----------------------- V-cycle Iteration   1 -----------------------
+ Down V-cycle
+ Jacoby soln j =  5
+ Jacoby soln j =  4
+ Jacoby soln j =  3
+ Jacoby soln j =  2
+ Coarsest Level iterative Solver
+GMRES it =    1 Err =     3.72880190331E-01
+GMRES it =    2 Err =     3.90594979261E-01
+GMRES it =    3 Err =     2.84715633603E-01
+GMRES it =    4 Err =     1.99881479773E-01
+GMRES it =    5 Err =     1.50185866722E-01
+GMRES it =    6 Err =     2.65038723146E-01
+GMRES it =    7 Err =     2.05976006527E-01
+GMRES it =    8 Err =     2.32455374790E-01
+GMRES it =    9 Err =     3.61036126830E-02
+GMRES it =   10 Err =     2.70117949961E-10
+ Up V-cycle
+ Jacoby soln j =  2
+ Jacoby soln j =  3
+ Jacoby soln j =  4
+ Jacoby soln j =  5
+ Exact iterative Solver
+GMRES it =    1 Err =     9.13125321266E-01
+GMRES it =    2 Err =     1.71473017658E+00
+      After V-cycle 1: L2 residue =     4.17926830538E-05
+      After V-cycle 1: error =     2.99437679983E-03
+ 
+
+ 
+ ====================================================
+ == Before adapting grid                           ==
+ == Compare Result to User Provided Exact Solution ==
+ ====================================================
+ie= 1 L2 error   =  0.11616E+00 scl =  0.10005E+01
+      Linf error =  0.12359E-02
+
+ie= 1 Rel. L2  error   =  0.21414E-02 scl =  0.10005E+01
+      Rel. Linf error  =  0.12359E-02
+
+ ====================================================
+Scale factor eqn   1 =  1.0007E+00 scalecoeff =  1.0000E+00
+(before filtering =  1.0007E+00)
+ WRITING HEADER: ENDIENNESS=BIG  FORMAT=UNFORMATTED @
+Saving variable:                  Scalar_1(ie=01)
+after  max_level MAXVAL(ABS(u_old)) =         1.16458684151976799015
+Calling significant_wlt for eqn    1,        75350 active wlts
+ WRK # n_sig significant  =  2570
+After significant_wlt there are now,         2570 active wlts
+ after significant_wlt    2570
+ Entering adjacent_wlt() j_in, j_out = 5 5
+ sig+adj = 33924
+ Adjacent_wlt before include j<= j_mn , COUNT(i_c) =  33924 5 2
+ leaving adjacent_wlt() COUNT(i_c) j_in, j_out = 33924 5 5
+After adjacent_wlt for eqn    1,        33924 active wlts
+ after adjacent_wlt COUNT(i_c)  33924
+after  adjacent_wlt MAXVAL(ABS(u_old)) =         1.16458684151976799015
+ in zone_wlt COUNT(i_c)  33924
+ in zone_wlt COUNT(i_c)  33924
+ in zone_wlt COUNT(i_c)  33924
+After zone_wlt ,        33924 active wlts
+After reconstr_check ,        74690 active wlts
+After reconstr_check ,        75350 active wlts
+ TEST 1 nwlt, nwlt_old  75350 75350
+ TEST 1.5 nwlt, nwlt_old  75350 75350 64 64 64
+MK INDX j_lev = 005  j = 001   2**(j_lev-j) = 016
+MK INDX j_lev = 005  j = 002   2**(j_lev-j) = 008
+MK INDX j_lev = 005  j = 003   2**(j_lev-j) = 004
+MK INDX j_lev = 005  j = 004   2**(j_lev-j) = 002
+MK INDX j_lev = 005  j = 005   2**(j_lev-j) = 001
+ Total # of points in i_d mask before: 118157
+ Total # of points in i_d mask after:  118157
+Before reonstruction check on ghost points, COUNT(i_d) = 0000118157
+After  reonstruction check on ghost points, COUNT(i_d)  = 0000129106
+ mask T
+ 
+********************************************************************************
+* j_lev =   5 nwlt  =      75350(% =    27.4374) nxyz = (    64,    64,    64)
+*    nwlt + nghost  =     129106(% =    47.0117)
+********************************************************************************
+ 
+ TEST sum dA =  8.00000000000000000
+ TEST area =  8.00000000000000000
+ TEST sum dA/area =  1.00000000000000000
+ before Check_Exact_Soln MAXVAL(ABS(u_ex))  0.000000000000000000E+00
+ 
+ ====================================================
+ == After adapting grid                            ==
+ == Compare Result to User Provided Exact Solution ==
+ ====================================================
+ie= 1 L2 error   =  0.11616E+00 scl =  0.10007E+01
+      Linf error =  0.12359E-02
+
+ie= 1 Rel. L2  error   =  0.21414E-02 scl =  0.10007E+01
+      Rel. Linf error  =  0.12359E-02
+
+ ====================================================
+ End of Initial Conditions
+CPU TIME (USING CPU_TIME) =  5.01290E+02
+Start Time Integration
+
+ TEST sum dA =  8.00000000000000000
+ TEST area =  8.00000000000000000
+ TEST sum dA/area =  1.00000000000000000
+CPU TIME (USING CPU_TIME) =  6.01001E+00
