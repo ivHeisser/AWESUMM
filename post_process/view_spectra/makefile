@@ -20,8 +20,12 @@ ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
 else
    EOBJ    =  endienness_big.o 
 endif
-OBJ  	=     	shared_modules.o ${EOBJ}  wavelet_3d.o $(DATA_STRUCT_SPECIFIC_WLT) \
-		input_files_reader.o case_file_stubs.o io_3d.o fft.interface.temperton.o   \
+OBJ  	=     	shared_modules.o ${EOBJ}  wavelet_3d_vars.o  \
+        $(DATA_STRUCT_SPECIFIC_WLT_VARS) io_3d_vars.o  wavelet_filters_vars.o \
+		elliptic_solve_3d_vars.o \
+		wavelet_3d.o \
+		$(DATA_STRUCT_SPECIFIC_WLT) \
+		input_files_reader.o case_file_stubs.o  io_3d.o fft.interface.temperton.o   \
 		fft.o  spectra.o   turb_stats.o 
 
 

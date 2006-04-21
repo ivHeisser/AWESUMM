@@ -80,4 +80,8 @@ MODULE wlt_vars
   !--- variables used by add_nodes
   INTEGER :: n_add_nodes
   INTEGER, DIMENSION(:,:), ALLOCATABLE :: ixyz_add_nodes
+
+  INTEGER, DIMENSION (:), ALLOCATABLE :: lv_intrnl
+  INTEGER, DIMENSION (:,:,:), ALLOCATABLE :: lv_bnd
+
 END MODULE wlt_vars

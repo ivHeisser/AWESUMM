@@ -2,13 +2,14 @@ MODULE read_data_wry
 
 CONTAINS 
 
-  SUBROUTINE read_data_wray_dims(afilename,nx,ny,nz,viscosity)
+  SUBROUTINE read_data_wray_dims(afilename,nx_out,ny_out,nz_out,viscosity)
     USE precision
     !USE params
     USE fft_module
     IMPLICIT NONE
     INTEGER, PARAMETER :: prread = SELECTED_REAL_KIND (4)    
-    INTEGER (prread) :: timestep, nx, ny, nz, nc, numr, numc
+    INTEGER, INTENT(INOUT) :: nx_out, ny_out, nz_out
+	INTEGER (prread) :: timestep, nx, ny, nz, nc, numr, numc
     INTEGER :: i,j,k, xskip, mz1, x, y, z
     !INTEGER , INTENT (IN) :: n1,n2,n3
     REAL (prread) :: time, viscos
@@ -22,10 +23,15 @@ CONTAINS
   write(*,*) 'In read_data_wray() get dimensions'
   write(*,*) 'Openning data file:', afilename
 
+
     OPEN(1, FILE=afilename(1:INDEX(afilename,' ')-1), STATUS='old', FORM='unformatted', ACCESS='direct', recl=49*4)
       READ(1,rec=1) nx,ny,nz,nc,numr,numc, viscos, junk1(40), timestep, time
     CLOSE(1) 
     viscosity = REAL(viscos,pr)
+	nx_out = nx ! pass back with default integer precision
+	ny_out = ny
+	nz_out = nz
+
 END SUBROUTINE read_data_wray_dims
 
 

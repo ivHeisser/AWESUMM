@@ -51,8 +51,6 @@ MODULE wlt_trns_mod
   INTEGER, DIMENSION (:,:,:), ALLOCATABLE :: nlvD,nlvjD
   INTEGER, DIMENSION (:,:,:), ALLOCATABLE :: lvdxyz_odd,lvdxyz_even
   INTEGER, DIMENSION (:,:,:,:), ALLOCATABLE :: nlvdxyz_odd,nlvdxyz_even
-  INTEGER, DIMENSION (:), ALLOCATABLE :: lv_intrnl
-  INTEGER, DIMENSION (:,:,:), ALLOCATABLE :: lv_bnd
   REAL (pr), DIMENSION (:,:,:,:,:,:), ALLOCATABLE :: wgh_updt, wgh_prdct !wlt transform weights
   REAL (pr), DIMENSION (:,:,:,:,:,:), ALLOCATABLE :: wgh_updt_interp, wgh_prdct_interp !wlt transform weights for c_wlt_trns_interp()
   REAL (pr), DIMENSION (:,:,:,:,:), ALLOCATABLE :: wgh_df, wgh_d2f
@@ -395,10 +393,22 @@ SUBROUTINE c_diff_fast(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var )
   REAL (pr), DIMENSION (1:nlocal, ie), INTENT (IN) :: u
   REAL (pr), DIMENSION (ie, 1:nlocal,dim), INTENT (INOUT) :: du,d2u
 
+  !PRINT *,'c_diff_fast() ' !debug
+  !DO i = 1,ie
+  !  PRINT *,'minmax u(:,i) ', MINVAL(u(:,i)),MAXVAL(u(:,i)) !debug 
+  !END DO 
+
   DO i = mn_var, mx_var
 	CALL c_diff_fast_wrk(i, u, du , d2u, j_in, nlocal, ie, meth, id)
   END DO
 
+  !PRINT *,'c_diff_fast()' !debug
+  !DO i = 1,mx_var-mn_var+1
+  !  DO idim = 1,dim
+  !    WRITE(*,'( "minmax du(",i2.2,":,",i2.2,") ", 2(F20.15,1X) )') &
+  !	       i,idim,MINVAL(du(i,:,idim)),MAXVAL(du(i,:,idim)) !debug 
+  !	ENDDO
+  !END DO
 
 END SUBROUTINE c_diff_fast
 
@@ -700,6 +710,7 @@ SUBROUTINE diff_aux (max_nxyz,du, wghd_in, lv_in, nlv_in, nlvD_in, len_nlv, j_in
 
         du(i,1)=du(i,1)+wghd_in(ixpm,ix,j_in,meth,idim)*wrk(ixp,iy,iz)
 
+        ! TEST only, This will slow things down... D.G.
         IF( ABS(du(i,1)) > 1.e12) THEN
            PRINT *, 'WARNING:',i,du(i,1),wghd_in(ixpm,ix,j_in,meth,idim),wrk(ixp,iy,iz)
         END IF
@@ -1816,6 +1827,11 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
   !---------------------------------------------------------
   
   IF (ireg == -1 ) THEN !Restart version
+
+! put into create_indices_from_indx_BD()
+! code below intil end comment D.G.
+
+	 !
      !Creating lv_intrnl, lv_bnd, & indx from indx_DB
      i_p(0) = 1
      i_p_face(0) = 1
@@ -1901,6 +1917,7 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
            lv_bnd(3,i,j) = lv_bnd(2,i,j) + lv_bnd(1,i,j)-lv_bnd(0,i,1)
         END DO
      END DO
+!end put into create_indices_from_indx_BD()
      IF(ALLOCATED(indx)) DEALLOCATE(indx)
      ALLOCATE(indx(1:nwlt,1:3))
      DO j = 1, j_lev
@@ -4619,6 +4636,7 @@ SUBROUTINE weights
   USE sizes
   USE wlt_vars
   USE util_vars
+  USE pde
   IMPLICIT NONE
 
   INTEGER :: i, j, k, m, idim
@@ -4631,7 +4649,16 @@ SUBROUTINE weights
   INTEGER, DIMENSION(dim) :: ivec, dir, ixyz1, wlt, i_l, i_h
   INTEGER, DIMENSION(dim,1) :: ZERO
 
-!!$  PRINT *, 'start calculating weights'
+
+IF( Scale_Meth == 1 .OR. Scale_Meth == 2 ) THEN
+   PRINT  *,' '
+   PRINT  *,'************************************************************'
+   PRINT  *,'Setting dA = 1/nwlt for Scale Method = ',Scale_Meth
+   PRINT  *,'************************************************************'
+   PRINT  *,' '
+   dA = 1.0_pr/nwlt
+ELSE
+
 
   ZERO = 0
   dA = 0.0_pr
@@ -4735,7 +4762,7 @@ SUBROUTINE weights
   END DO
   
   CALL get_indices_by_coordinate(1,ZERO,i1,-1) !cleaning the iwrk
-
+END IF !IF( Scale_Meth == 1 .OR. Scale_Meth == 2 ) THEN
   IF( ANY(dA < 0) ) PRINT *,'WARNING: dA is negative'
 
   sumdA = sum(dA) ! calculate here to use in varies places

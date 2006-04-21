@@ -8,7 +8,7 @@ MODULE default_mod
   USE user_case_db
   USE util_vars
 
-  CHARACTER (LEN=*) , PARAMETER :: Err_FMT = 'e12.5' 
+  CHARACTER (LEN=*) , PARAMETER :: Err_FMT = 'e12.5' !'e21.11' 
 CONTAINS
 
 !
@@ -17,13 +17,14 @@ CONTAINS
 ! Note the order of the components in the scl array
 ! correspond to u_tn, v_tn, w_tn, u_tn-1, v_tn-1, w_tn-1, u_tn-2, v_tn-2, w_tn-2
 ! 
-SUBROUTINE scales(u_loc, nwlt_loc, ieq, l_n_var_adapt , l_n_var_adapt_index, &
+SUBROUTINE scales(flag,u_loc, nwlt_loc, ieq, l_n_var_adapt , l_n_var_adapt_index, &
      scl, scl_fltwt) !add
   USE precision
   USE util_vars
   USE pde
   USE user_case
   IMPLICIT NONE
+  INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
   INTEGER, INTENT (IN) :: nwlt_loc, ieq
   REAL (pr), DIMENSION (1:nwlt_loc,1:ieq), INTENT (INOUT) :: u_loc
   LOGICAL , INTENT (IN) :: l_n_var_adapt(ieq)
@@ -36,18 +37,21 @@ SUBROUTINE scales(u_loc, nwlt_loc, ieq, l_n_var_adapt , l_n_var_adapt_index, &
   LOGICAL  ,save :: startup_init = .TRUE.
   LOGICAL :: use_default = .TRUE.
 
-  CALL user_scales( use_default, u_loc, nwlt_loc, ieq, l_n_var_adapt , l_n_var_adapt_index, &
-     scl, scl_fltwt)
-
   !
   ! ALLOCATE scl_old if it was not done previously in user_scales
   !
   IF( startup_init .AND. .NOT. ALLOCATED(scl_old) ) THEN
-		 ALLOCATE( scl_old(1:ieq) )
-		 scl_old = 0.0_pr
+     ALLOCATE( scl_old(1:ieq) )
+	 scl_old = 0.0_pr
   END IF 
 
+  CALL user_scales( flag, use_default, u_loc, nwlt_loc, ieq, l_n_var_adapt , l_n_var_adapt_index, &
+     scl, scl_fltwt)
+
+
+
   IF( use_default ) THEN
+      WRITE (*,'("Using default Scales() routine, Scale_Meth = ", i3 )' ) Scale_Meth 
 
 	  floor = 1.e-12_pr
 	  scl   =1.0_pr
@@ -74,7 +78,7 @@ SUBROUTINE scales(u_loc, nwlt_loc, ieq, l_n_var_adapt , l_n_var_adapt_index, &
             ! multiply scale coefficient read in from input file
 			scl = scaleCoeff * scl
 
-			WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+			WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )' ) &
 				ie, scl(ie), scaleCoeff(ie)
 			WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
 		 END IF
@@ -82,6 +86,9 @@ SUBROUTINE scales(u_loc, nwlt_loc, ieq, l_n_var_adapt , l_n_var_adapt_index, &
 	  scl_old = scl !save scl for this time step
 	  startup_init = .FALSE.
 	  !PRINT *,'TEST scl_old ', scl_old
+
+  ELSE
+      WRITE (*,'("Using user_Scales() routine, Scale_Meth = ", i3 )' ) Scale_Meth 
 
   END IF ! IF( use_default ) 
 
@@ -155,21 +162,26 @@ SUBROUTINE Check_Exact_Soln(u_loc,  u_ex_loc,  t_local, scl, l_n_var_exact_soln 
 
      !
 	 ! Log error results
-	 CALL open_file('results/'//TRIM(file_gen)//'.err.exact.soln', it, 13, 1, .TRUE., .TRUE.)
+	 CALL open_file('results/'//TRIM(file_gen)//'err.exact.soln', it, 13, 1, .TRUE., .TRUE.)
+	 CALL open_file('results/'//TRIM(file_gen)//'err.exact.soln_HighPrec', it, 14, 1, .TRUE., .TRUE.)
 
 	 IF( start ) THEN
 		WRITE(13,'("% time iteration ")',ADVANCE='NO')
+		WRITE(14,'("% time iteration ")',ADVANCE='NO') !HighPrec
 		i_exact = 0
 		DO ie = 1,n_var
 			i_exact = i_exact + 1
 			IF( l_n_var_exact_soln(ie)  ) THEN
 				WRITE(13,'(" L2err_ie",i2.2, " Linferr_ie",i2.2,"  ")',ADVANCE='NO') i_exact, i_exact
+				WRITE(14,'(" L2err_ie",i2.2, " Linferr_ie",i2.2,"  ")',ADVANCE='NO') i_exact, i_exact
 			END IF
 	    END DO
         WRITE(13,'(" ")') !finish line
+        WRITE(14,'(" ")') !finish line !HighPrec
 	 END IF
 	 
      WRITE(13,'(E12.5,1x,I10,1x,3(E12.5,1x) )',ADVANCE='NO') t,it
+     WRITE(14,'(E12.5,1x,I10,1x,3(E12.5,1x) )',ADVANCE='NO') t,it !HighPrec
      !
 	 ! Print out the results of comparing to the exact solution
 	 !
@@ -196,6 +208,7 @@ SUBROUTINE Check_Exact_Soln(u_loc,  u_ex_loc,  t_local, scl, l_n_var_exact_soln 
                 
 
 		   WRITE(13,'(2(E12.5,1x) )',ADVANCE='NO') L2err , Linferr !write to log file
+		   WRITE(14,'(2(E20.10,1x) )',ADVANCE='NO') L2err , Linferr !HighPrec
 
         END IF
      END DO
@@ -226,9 +239,11 @@ SUBROUTINE Check_Exact_Soln(u_loc,  u_ex_loc,  t_local, scl, l_n_var_exact_soln 
         END IF
      END DO
 	 WRITE(13,'(" ")') !finish line
+	 WRITE(14,'(" ")') !finish line !HighPrec
      PRINT *,'===================================================='
 
      CLOSE (13) !close log file
+     CLOSE (14) !close log file !HighPrec
      start = .FALSE.
 
 
@@ -338,6 +353,7 @@ SUBROUTINE place_pt_wlt_space(j_local)
   INTEGER coord(1:dim), i, nloc
   INTEGER, DIMENSION(1:nwlt) :: i_arr
   INTEGER, DIMENSION(1:nwlt,1:dim) :: indx
+  INTEGER, DIMENSION(1:nwlt) :: deriv_lev_loc 
 
   PRINT *,'Debugging, Place point =1 in wlt space'
   PRINT *,'coordinates relative to j_lev = ', j_lev
@@ -346,7 +362,7 @@ SUBROUTINE place_pt_wlt_space(j_local)
 
   PRINT *,'Placing Coordinate:', coord ,' = 1.0'
  
-  CALL get_indices_and_cooridnates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), (/1,j_lev/), j_lev, nloc, i_arr, indx)
+  CALL get_indices_and_cooridnates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), (/1,j_lev/), j_lev, nloc, i_arr, indx,deriv_lev_loc)
   
   DO i = 1, nloc
        IF( indx(i,1) == coord(1) .AND. indx(i,2) == coord(2) .AND. indx(i,3) == coord(3) ) EXIT

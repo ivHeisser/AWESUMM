@@ -13,7 +13,7 @@ function handle=colorbar(loc)
 
 %   Clay M. Thompson 10-9-92
 %   Copyright (c) 1984-98 by The MathWorks, Inc.
-%   $Revision: 1.2 $  $Date: 2005/02/02 18:27:07 $
+%   $Revision: 1.1 $  $Date: 2005/10/26 16:54:40 $
 
 %   If called with COLORBAR(H) or for an existing colorbar, don't change
 %   the NextPlot property.

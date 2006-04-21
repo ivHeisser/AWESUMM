@@ -8,16 +8,16 @@ MODULE wlt_trns_vars
   INTEGER, DIMENSION (:), ALLOCATABLE :: lv_intrnl
   INTEGER, DIMENSION (:,:,:), ALLOCATABLE :: lv_bnd
   INTEGER, DIMENSION (:), ALLOCATABLE :: lv,lvj
-  INTEGER, DIMENSION (:,:), ALLOCATABLE :: nlv,nlvj
+!OLD  INTEGER, DIMENSION (:,:), ALLOCATABLE :: nlv,nlvj
 
-  INTEGER , DIMENSION(:,:) , ALLOCATABLE :: indx ! indx routine from indx (1-nwlt) to coordinate (1:dim)
+!  INTEGER , DIMENSION(:,:) , ALLOCATABLE :: indx ! indx routine from indx (1-nwlt) to coordinate (1:dim)
 
 
   !=========================== TYPE structure for indx_DB ===============================================================
   TYPE, PUBLIC :: indx_list_DB
      INTEGER :: ixyz ! points to global contracted coordinate on wrk array
      INTEGER :: i    ! location in 1...nwlt index 
-	 TYPE (grid_pt_ptr)  :: DBpointer ! pointer to actual grid node
+!UNUSED	 TYPE (grid_pt_ptr)  :: DBpointer ! pointer to actual grid node
 	                 ! think how to add pointer to DB here and make it PRIVITE
   END TYPE indx_list_DB
   ! one cell of j_df x FACE x LEVEL x j matrix

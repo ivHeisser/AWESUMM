@@ -1,18 +1,4 @@
-MODULE user_case_db
 
-  !
-  ! n_var_db must be set to
-  !   Count( Union (n_var_adapt, n_var_interpolate))
-  ! This is the total number of variable that either are used for adaptation
-  ! criteria or need to be interpolated to new grid at each time step
-  ! or that are needed for vector derivatives.
-  !
-  INTEGER , PARAMETER :: n_var_db =  10  !3d
-  !INTEGER , PARAMETER :: n_var_db = 5   !2d
-
-
-
-END MODULE user_case_db
 MODULE user_case
   ! CASE 2/3 D Vortex array
 
@@ -69,6 +55,7 @@ CONTAINS
     PRINT *, '**********************Setting up PDE*****************'
     PRINT * ,'CASE VORTEX ARRAY '
     PRINT *, '*****************************************************'
+    flag_timing = .FALSE. !turn on extra timing calls
 
     n_integrated = dim
     n_time_levels = 1  !--3 time levels
@@ -82,6 +69,14 @@ CONTAINS
 
     n_var_vorticity = n_var_time_levels + 2
     n_var_pressure  = n_var_time_levels + 1 !pressure
+
+    !
+	! max number of reals needed per node
+	! This is determiend by the maximum number of derivatives that are needed to be done
+	! in parallel (across a node, not across processors!)
+	! This value must be >= n_var
+    !!n_var_db = 10
+
 
     !
     !--Allocate logical arrays 
@@ -145,6 +140,11 @@ CONTAINS
 	n_var_exact_soln = .FALSE. !intialize
     n_var_exact_soln(1:dim,0:1) = .TRUE.
  
+
+    ! variables required for restart
+    !
+    n_var_req_restart = .FALSE.
+    n_var_req_restart(1:n_integrated)	= .TRUE. !restart without pressure to begin with!! TMP
 
 
     !
@@ -235,20 +235,20 @@ CONTAINS
     INTEGER :: i !TEST
 
 
+    IF( .NOT. (IC_restart .OR. IC_from_file )) THEN
+		u(:,1) = -COS(x(:,1))*SIN(x(:,2))*EXP(-2.0_pr*t_local)
+		u(:,2) =  SIN(x(:,1))*COS(x(:,2))*EXP(-2.0_pr*t_local)
+		IF(dim == 3) THEN
+		   u(:,3) = 0.0_pr
+		END IF
 
-    u(:,1) = -COS(x(:,1))*SIN(x(:,2))*EXP(-2.0_pr*t_local)
-    u(:,2) =  SIN(x(:,1))*COS(x(:,2))*EXP(-2.0_pr*t_local)
-    IF(dim == 3) THEN
-       u(:,3) = 0.0_pr
+
+		WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
     END IF
-
-    !
+	!
 	! Set Mean flow
 	!
 	Umn = 0.0_pr
-
-    WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
-
 
   END SUBROUTINE user_initial_conditions
 
@@ -776,9 +776,10 @@ PRINT * ,'Calc Vort '
   ! Note the order of the components in the scl array
   ! correspond to u_tn, v_tn, w_tn, u_tn-1, v_tn-1, w_tn-1, u_tn-2, v_tn-2, w_tn-2
   ! 
-  SUBROUTINE user_scales(use_default, u, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
+  SUBROUTINE user_scales(flag,use_default, u, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
        scl, scl_fltwt) !add
     IMPLICIT NONE
+	INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
     LOGICAL , INTENT(INOUT) :: use_default
     INTEGER, INTENT (IN) :: nlocal, ne_local
     REAL (pr), DIMENSION (1:nlocal,1:ne_local), INTENT (IN) :: u

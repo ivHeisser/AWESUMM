@@ -171,6 +171,7 @@ PROGRAM convert_output_format
 	 !
 	 ! Read the solution file. The wlt coeff's are read into the global u(1:nwlt,1:n_var)
      CALL read_solution( scl , station_num , .FALSE. )
+! NEED TO ADD LAST ARG ,DO_READ_ALL_VARS_TRUE ) 
      ! set j_out (the max level in the inverse transform) to j_lev 
      ! (the max level of the simulation) if the j_out given is < 0
      ! else use j_out from input file   

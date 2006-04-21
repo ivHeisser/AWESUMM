@@ -36,7 +36,7 @@ MODULE util_vars
   PUBLIC
   REAL (pr), DIMENSION (:), ALLOCATABLE :: dA
   Real (pr) :: sumdA ! sumdA = sum(dA) calculated in weigths routine
-  REAL (pr), DIMENSION (:,:), ALLOCATABLE :: x
+  REAL (pr), DIMENSION (:,:), ALLOCATABLE :: x ! NOTE: this should be replaced with a routine that returns x(1:nwlt,1:dim) if needed locally to a routine
 END MODULE util_vars
 
 !--------------- this module is face out and all variables have been moved to other modules

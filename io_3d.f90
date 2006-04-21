@@ -10,6 +10,14 @@ MODULE io_3D
   USE endianness_mod
   USE additional_nodes
                                      ! in it then nxyz_init = mxyz(:) * 2^(j_ICdatafile-1) is used
+  ! 
+  ! Define some handy parameters to make calls morfe readable
+  !
+  LOGICAL, PARAMETER :: DO_RESTART_FALSE       = .FALSE.
+  LOGICAL, PARAMETER :: DO_RESTART_TRUE        = .TRUE.
+  LOGICAL, PARAMETER :: DO_READ_ALL_VARS_FALSE = .FALSE.
+  LOGICAL, PARAMETER :: DO_READ_ALL_VARS_TRUE  = .TRUE.
+
 CONTAINS
 
 !--************************************************************************
@@ -144,9 +152,11 @@ IF(datafile_formatted) THEN !save as formatted file
         DO face_type = 0, 3**dim - 1
            DO j_df = j, j_lev
               WRITE (1,'(I8)') indx_DB(j_df,wlt_type,face_type,j)%length
-              WRITE (1,'(10(I8,1X))') indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%i
-              WRITE (1,'(10(I8,1X))') indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%ixyz
-           END DO
+			  IF( indx_DB(j_df,wlt_type,face_type,j)%length > 0 ) THEN
+                 WRITE (1,'(10(I8,1X))') indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%i
+                 WRITE (1,'(10(I8,1X))') indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%ixyz
+              END IF
+		   END DO
         END DO
      END DO
   END DO
@@ -190,9 +200,11 @@ PRINT *,'WRITING HEADER: ', header(1:INDEX(header,'@'))
          DO face_type = 0, 3**dim - 1
             DO j_df = j, j_lev
                WRITE (1) indx_DB(j_df,wlt_type,face_type,j)%length
-			   WRITE (1) indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%i
-               WRITE (1) indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%ixyz
-           END DO
+			   IF( indx_DB(j_df,wlt_type,face_type,j)%length > 0 ) THEN
+                  WRITE (1) indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%i
+                  WRITE (1) indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%ixyz
+               END IF
+            END DO
          END DO
       END DO
    END DO
@@ -203,6 +215,9 @@ PRINT *,'WRITING HEADER: ', header(1:INDEX(header,'@'))
   DO ie = 1,n_var
      IF( n_var_save(ie) ) THEN
 	    WRITE(*,'("Saving variable: ", A ,"(ie=",i2.2,")")') TRIM(u_variable_names( ie )),ie
+		WRITE(*,'(" MINMAX(u_i) ", A, 2(es15.8,1X) )' ) u_variable_names(ie), &
+		    MINVAL(u(:,n_var_index(ie))),MAXVAL(u(:,n_var_index(ie)))
+
      !DEBUG PRINT *,'MAXVAL = ', MAXVAL(u(1:nlocal, n_var_index(ie)))
         WRITE (1) u_variable_names( ie ) 
         WRITE (1) ie ! 04/03/2006: Oleg's change - need this to recover the original ie and use scl(ie) or analogous variables
@@ -223,7 +238,15 @@ END SUBROUTINE save_solution
 ! Read in solution file. Used for restarting 
 ! and in seperate post_processing codes
 !
-SUBROUTINE  read_solution( scl, do_restart, filename )
+! Arguments
+! scl - the scl array
+! do_restart  - True when called for restarting
+! filename    - the solution file name
+! do_read_all_vars - If true a special mode is forced that reads all field variables
+!                    in this solution file. This is used for the compare_solutions
+!                    code which is used for checking test cases
+!
+SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
   USE PRECISION
   USE pde
   USE sizes
@@ -236,6 +259,7 @@ SUBROUTINE  read_solution( scl, do_restart, filename )
   !ie test_iso_0001.res is stattion_num = 1
   REAL (pr) ,  DIMENSION (:), POINTER :: scl
   LOGICAL   , INTENT (IN) :: do_restart !true if are called for restart
+  LOGICAL   , INTENT (IN) :: do_read_all_vars !if true read all vars
 
   CHARACTER (LEN=4) ::  name
   CHARACTER , DIMENSION(:), ALLOCATABLE  :: header2
@@ -248,9 +272,19 @@ SUBROUTINE  read_solution( scl, do_restart, filename )
   LOGICAL   :: ok_flag, form, done, found, ie_found(1:n_var)
   INTEGER   :: n_var_rst_file, n_integrated_tmp
   REAL (pr) , DIMENSION(:), ALLOCATABLE   :: u_dummy
-  INTEGER   :: n_wlt_fmly_tmp
   INTEGER   :: j, j_df, wlt_type, face_type
+  INTEGER   :: j_mn_read
+  REAL (pr) :: dt_tmp
+  INTEGER   :: n_wlt_fmly_tmp
 
+
+  ! Check arguments make sense
+  IF( do_read_all_vars .AND. do_restart )THEN
+     PRINT *,'Error calling  read_solution()'
+	 PRINT *,'do_read_all_vars==TRUE and do_restart==TRUE,'
+     PRINT *,'But they are mutually exclusive.. Exiting....'
+     STOP
+  ENDIF
   len_uvars = SIZE(u_variable_names( :))
   !PRINT *,'len_uvars ', len_uvars
 
@@ -299,6 +333,12 @@ SUBROUTINE  read_solution( scl, do_restart, filename )
                j_mx, j_lev, nwlt, it, iwrite,&
                n_var_rst_file, n_integrated_tmp, n_time_levels
 
+     IF(do_read_all_vars) THEN
+	    len_uvars = n_var_rst_file
+        ! -- Allocate u_variable_names array 
+        ALLOCATE (u_variable_names(1:len_uvars) )
+     END IF
+
      IF( do_restart .AND. (mxyz_tmp(1) /= mxyz(1) .OR. &
            mxyz_tmp(2) /= mxyz(2) .OR. &
            mxyz_tmp(3) /= mxyz(3))  ) THEN
@@ -307,13 +347,46 @@ SUBROUTINE  read_solution( scl, do_restart, filename )
         PRINT *, 'Mxyz from input file:' ,mxyz
         PRINT *, 'Mxyz from restart file:' ,mxyz_tmp
         PRINT *, 'This is not currently supported. No reason'
-        PRINT *, 'it can''t be supported in the future. DG. Exiting ...'
+        PRINT *, 'it can be supported in the future. DG. Exiting ...'
         stop
      END IF
+
+     !
+	 ! Check that if we are doing a restart, j_mn(from input file) = j_mn_read (from restart file)
+	 ! Actually this is more restrictive than is necessary. It would work to have 
+	 ! j_mn(from input file) <= j_mn_read but to support this we need to change init_lines_db().
+	 !   
+	 IF( do_restart .AND. j_mn /= j_mn_read )THEN
+        PRINT *, 'Error, Attempt to restart with j_mn different from '
+        PRINT *, 'restart file.'
+        PRINT *, 'This is not currently supported.'
+        PRINT *, 'it can be supported in the future. DG. Exiting ...'
+        stop
+
+
+	 END IF
      mxyz(1:3) =  mxyz_tmp(1:3)
      !DG CHANGE TO RESTART WITH DIFFERENT Mxyz:     !if we are doing restart we want to use the Mxyz values from the inp file
      !DG CHANGE TO RESTART WITH DIFFERENT Mxyz:     IF(.NOT. do_restart ) mxyz(1:3) = mxyz_tmp(1:3)
-     READ (10) t, dt
+     READ (10) t, dt_tmp
+
+	 !
+	 ! Use dt from input file if we are doing a restart
+	 !
+     IF( do_restart ) THEN
+	    IF( dt /= dt_tmp) THEN
+           PRINT *,''
+           PRINT *,'***************************************************'
+		   PRINT *,'Restarting using dt from input file:',dt
+		   PRINT *,'Not using dt from restart file:', dt_tmp
+           PRINT *,'***************************************************'
+           PRINT *,''
+         END IF
+	 ELSE
+         dt = dt_tmp
+	 END IF
+
+
      IF(ALLOCATED(xx) ) DEALLOCATE(xx)
      ALLOCATE (xx(0:MAXVAL(nxyz),1:dim))
      IF(.NOT.ALLOCATED(indx_DB)) THEN
@@ -388,9 +461,12 @@ SUBROUTINE  read_solution( scl, do_restart, filename )
                        indx_DB(j_df,wlt_type,face_type,j)%real_length = indx_DB(j_df,wlt_type,face_type,j)%length
                     END IF
                  END IF
-                 READ (10) indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%i
-                 READ (10) indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%ixyz
-              END DO
+
+				 IF( indx_DB(j_df,wlt_type,face_type,j)%length  > 0) THEN
+                    READ (10) indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%i
+                    READ (10) indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%ixyz
+                 END IF
+			  END DO
            END DO
         END DO
      END DO
@@ -406,7 +482,7 @@ SUBROUTINE  read_solution( scl, do_restart, filename )
         ! n_time_levels
 
         ie_found(:) = .FALSE.
-        DO ie = 1,  card_n_var_save
+        DO ie = 1, card_n_var_save 
            READ (10) tmp_name_str
             
            found = .FALSE.
@@ -462,7 +538,7 @@ SUBROUTINE  read_solution( scl, do_restart, filename )
            i=1; found = .FALSE.
            DO WHILE ( .NOT. found .AND. i <= len_uvars ) 
               !PRINT *,' cmp ', u_variable_names( i ), tmp_name_str
-              IF( INDEX(u_variable_names( i ), &
+              IF( do_read_all_vars .OR. INDEX(u_variable_names( i ), &
                    TRIM(ADJUSTL(tmp_name_str)) ) /= 0 ) THEN
                  READ (10) u_slot ! 04/03/2006: Oleg's change - need this to put variable to the original ie location
                  found = .TRUE. 
@@ -488,6 +564,11 @@ SUBROUTINE  read_solution( scl, do_restart, filename )
               PRINT *, 'Skipping var: ', tmp_name_str
            END IF
            READ (10) u(1:nwlt,u_slot)
+
+           !
+		   ! Save the variable name if we are doing do_read_all_vars
+		   !
+           IF( do_read_all_vars ) u_variable_names( i ) = tmp_name_str
 
            IF( num_found == len_uvars ) THEN
               done = .TRUE.
@@ -687,9 +768,9 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
        '  XMAX, YMAX, ZMAX, etc')
 
   call input_real_vector ('coord_zone_min',xyzzone(1,:),dim,'stop', &
-       '  XMINzone, etc')
+       '  XMINzone, etc, Resolution is fized OUTSIDE the zone.')
   call input_real_vector ('coord_zone_max',xyzzone(2,:),dim,'stop', &
-       '  XMAXzone, etc')
+       '  XMAXzone, etc, Resolution is fized OUTSIDE the zone.')
 
   call input_real ('eps_init',eps_init,'stop', &
        '  EPS used to adapt initial grid')
@@ -746,6 +827,9 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
   call input_integer ('N_predict',n_prdct(1),'stop', &
        ' N_predict')
 	   n_prdct(0) = 1 !low order interpolation
+
+	   !NOTE if n_prdct(0) = n_prdct(1)
+	   !NOTE if n_updt(0) = n_updt(1) then as before
  
   call input_integer ('N_update',n_updt(1),'stop', &
        ' N_update')
@@ -856,8 +940,17 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
   call input_logical ('wlog',wlog,'stop', &
        ' wlog: If T log wavelet stats')
 
+! inputs that control filtering used in models
+  lowpass_filt_type = 1 !default
+  call input_integer ('lowpass_filt_type',lowpass_filt_type,'default', &
+       ' lowpass_filt_type,0- box-type volume averaged filter,1- trapezoidal volume averaged filter  ')
 
-  call input_logical ('diagnostics_elliptic',diagnostics_elliptic,'stop', &
+  tensorial_filt = .FALSE. !default
+  call input_logical ('tensorial_filt',tensorial_filt,'default', &
+       ' tensorial_filt: if true, tensoral version of filtering is used ')
+ 
+  diagnostics_elliptic = .FALSE.  !default
+  call input_logical ('diagnostics_elliptic',diagnostics_elliptic,'default', &
        ' diagnostics_elliptic: If T print full diagnostic for elliptic solver')
 
 !============================ additional nodes ========================================

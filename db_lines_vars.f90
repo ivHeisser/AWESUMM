@@ -3,36 +3,54 @@
 !  and wavelet_3d_lines
 MODULE db_lines_vars
   USE precision
+  USE user_case_db
 
-
-  TYPE grid_pt
-     INTEGER :: level                           ! level
-     INTEGER, POINTER :: reg_grid_index(:) => NULL()! index in the regular grid of size Nx*Ny*Nz , x,y,z
-     REAL(pr), POINTER :: u(:)    => NULL()     ! real values of function at pt
-     INTEGER, POINTER :: iu(:)    => NULL()     ! integer values of function at pt
-     INTEGER :: flags                           ! Flags of grid point
-     TYPE (grid_pt_ptr), POINTER :: next(:) => NULL()! dim links to the next nodes in the line
-     INTEGER :: deriv_lev                       ! derivative level for this collocation point
-     INTEGER :: truncated_deriv_lev             ! truncated derivative level for this collocation point
-     INTEGER :: indx                            ! linear index from the flat array u (or du d2u)
-  END TYPE grid_pt
+  INTEGER , PARAMETER :: KIND_INT_J           = SELECTED_INT_KIND(2) ! integers needed to represent 1:j_lev
+  INTEGER , PARAMETER :: KIND_INT_FLAGS       = SELECTED_INT_KIND(2) ! integers needed to represent 1:MAX_FLAGS bit flags
+  INTEGER , PARAMETER :: KIND_INT_J_LEV_FLAGS = SELECTED_INT_KIND(4) ! integers needed to represent 1:J_LEV bit flags
+  INTEGER , PARAMETER :: KIND_INT_BND         = SELECTED_INT_KIND(1) ! integers needed to represent # of boundaries
 
   TYPE grid_pt_ptr
      TYPE (grid_pt) , POINTER  :: ptr  => NULL()  ! initalize as null
   END TYPE grid_pt_ptr
 
+ 
+  TYPE grid_pt
+!     INTEGER (KIND_INT_J) :: level                           ! level
+     INTEGER                :: reg_grid_index(max_dim)        ! index in the regular grid of size Nx*Ny*Nz , x,y,z
+     REAL(pr)               :: u(n_var_db)                    ! real values of function at pt
+!COMMENTiu     INTEGER , POINTER      :: iu(:)    => NULL()   ! integer values of function at pt
+     INTEGER (KIND_INT_FLAGS) :: flags                        ! Flags of grid point
+     TYPE  (grid_pt_ptr)    :: next(max_dim)                  ! dim links to the next nodes in the line
+     INTEGER (KIND_INT_J)   :: deriv_lev                      ! derivative level for this collocation point
+!    INTEGER (KIND_INT_J)   :: truncated_deriv_lev            ! truncated derivative level for this collocation point
+     INTEGER                :: indx                           ! linear index from the flat array u (or du d2u)
+	 INTEGER (KIND_INT_BND) :: ibndr                          ! # of the bounary 
+  END TYPE grid_pt
+
+
+
   TYPE element_of_face_ptr
      TYPE (element_of_face), POINTER :: ptr   => NULL()  ! initalize as null
   END TYPE element_of_face_ptr
 
+  ! curret cost 2*jmx*8 + 2 bytes per face element
+  !
+! Note, This needs to be converted so that there is a single ptr to the head of a list 
+! of points ordered from j=1 to j=j_mx. Then all sweeps are done from the
+! head of this list list until either we hit a null next or j>j_in. D.G.
   TYPE element_of_face
-     INTEGER, POINTER :: number_of_nodes_of_each_level(:) => NULL()      ! 1, 2, ..., J_MAX
+!UNUSED DG. may be used later     INTEGER, POINTER :: number_of_nodes_of_each_level(:) => NULL()      ! 1, 2, ..., J_MAX (UNNEEDED)
      TYPE(grid_pt_ptr), POINTER :: first_node_of_each_level(:)  => NULL()! 1 -> 2 -> .... -> J_MAX
-     TYPE(grid_pt_ptr) :: leftmost_node, rightmost_node                  ! boundary nodes
-     INTEGER :: leftmost_level, rightmost_level                          ! levels of boundary nodes
-     LOGICAL :: line_is_initialized                                      ! .TRUE. if internal arrays allocated
-	 INTEGER , POINTER :: face_coord(:)    => NULL()  ! initalize as null                                ! coordinate of this face. 
+!UNUSED DG.     TYPE(grid_pt_ptr) :: leftmost_node, rightmost_node                  ! boundary nodes
+!UNUSED DG.          INTEGER :: leftmost_level, rightmost_level                          ! levels of boundary nodes
+     INTEGER (KIND_INT_J) :: line_flags    ! bit 0 - if internal arrays allocated
+	                                       ! bit j=1:j_mx true is atleast 1 pt with derive lev == j (bit position)
+!UNUSED DG.	 INTEGER , POINTER    :: face_coord(:)    => NULL()  !(UNNEEDED, find from first point!!!DG ) initalize as null  ! coordinate of this face. 
   END TYPE element_of_face
+
+  ! PARAMETERS for accessing elements_of_face%line_flags
+  INTEGER, PARAMETER   :: LINE_IS_INITIALIZED = 0
 
   !
   ! This array is pointers from u indexing (1,nwlt) directly into the
@@ -42,13 +60,13 @@ MODULE db_lines_vars
   INTEGER              ::  len_u_ptrs_to_db !length of current u_ptrs_to_db
   INTEGER  , PARAMETER :: u_ptrs_to_db_buf = 500 ! length to grow u_ptrs_to_db over db_nwlt when necessary
 
-  !
-  ! This array is pointers from u indexing (1,nwlt) directly into the
-  ! database. This array is created/updated in update_u_from_db
-  ! to keep track of bnd points int he first db sweep.
-  TYPE (grid_pt_ptr)   , DIMENSION(:) , ALLOCATABLE :: u_ptrs_to_db_bnd
-  INTEGER  :: len_u_ptrs_to_db_bnd !length of current u_ptrs_to_db
-  INTEGER  ,PARAMETER :: u_ptrs_to_db_buf_bnd = 50 ! length to grow u_ptrs_to_db over db_nwlt when necessary
+!  !
+!  ! This array is pointers from u indexing (1,nwlt) directly into the
+!  ! database. This array is created/updated in update_u_from_db
+!  ! to keep track of bnd points int he first db sweep.
+!  TYPE (grid_pt_ptr)   , DIMENSION(:) , ALLOCATABLE :: u_ptrs_to_db_bnd
+!  INTEGER  :: len_u_ptrs_to_db_bnd !length of current u_ptrs_to_db
+!  INTEGER  ,PARAMETER :: u_ptrs_to_db_buf_bnd = 50 ! length to grow u_ptrs_to_db over db_nwlt when necessary
 
 
   ! flag bit position in grid_pt%flags
@@ -128,6 +146,7 @@ TYPE (DERIV_ACCEL) , DIMENSION(:,:,:,:,:)   , ALLOCATABLE, SAVE :: ix_lh_diff_db
   INTEGER ::  dbmax(1:3) ! maximum dimensions of database
   INTEGER :: j_mx_db  ! highest level represented in db
   INTEGER :: j_mn_db  ! lowest  level represented in db
+ 
 
   ! Flag defined here are used in MODULES db_mod and  db_backend_mod
   ! They need to be defined exactly like this for any version of
@@ -150,12 +169,16 @@ TYPE (DERIV_ACCEL) , DIMENSION(:,:,:,:,:)   , ALLOCATABLE, SAVE :: ix_lh_diff_db
   INTEGER ,PARAMETER ::    GET_GHOST_PTS = 0, NO_GHOST_PTS=1
   ! Flags for put_active_line
   INTEGER ,PARAMETER ::  IGNORE_U=0, UPDATE_U=1
-  INTEGER ,PARAMETER ::  DELETE_FROM_DB=0, DELETE_ZERO_ONLY=1, DELETE_UPDATE=2 
-
+  INTEGER ,PARAMETER ::  DELETE_FROM_DB = 0, DELETE_ZERO_ONLY=1, DELETE_UPDATE=2 
+  INTEGER ,PARAMETER ::  GET_INT_PTS    = 0, GET_ALL_PTS=1
+  INTEGER ,PARAMETER ::  GET_ALL_DERIV_LEV = -1 ! tell get_active_lines_indx to disregard deriv_lev
   INTEGER , DIMENSION(6) ::   db_nbnd, db_ibc
 
-
-
+  ! Flag for first argument of, init_lines_db_backend()
+  ! to determine if and actual node points are added to DB
+  !
+  INTEGER, PARAMETER :: INIT_DONT_ADD_PTS = 0 
+  INTEGER, PARAMETER :: INIT_ADD_PTS = 1
 
 END MODULE db_lines_vars
 

@@ -1,4 +1,7 @@
--- Moved module elliptic_vars from shared_modules to new file
-elliptic_solve_3d_vars.f90
+init_lines_db_backend() added flag to control if new points are actually added
 
--- moved filtered subroutines to wavelet_filters.f90 & wavelet_filters_vars.f90
+add_node() modified it so node_itself is passed in and returned with address
+of new node. This was done because SAVE for ptr didn't seem to work consistantly
+on pgif90 on dual operon linux machine. This fixed it.
+
+

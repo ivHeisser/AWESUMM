@@ -3,150 +3,269 @@
 <pre>
 <h1>Build Log</h1>
 <h3>
---------------------Configuration: wlt_3d_dblines - Win32 Release--------------------
+--------------------Configuration: wlt_3d_dblines - Win32 Debug--------------------
 </h3>
 <h3>Command Lines</h3>
-Creating temporary file "C:\DOCUME~1\dan\LOCALS~1\Temp\RSP61.tmp" with contents
+Creating temporary file "C:\DOCUME~1\dan\LOCALS~1\Temp\RSP55.tmp" with contents
 [
-/check:bounds /compile_only /debug:full /fpp /include:"Release/" /nologo /warn:nofileopt /module:"Release/" /object:"Release/" /pdbfile:"Release/DF60.PDB" 
-"C:\dan\research\wavelet_code\wlt_3d_DBs\vector_util.f90"
-"C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90"
-"C:\dan\research\wavelet_code\wlt_3d_DBs\util_3d.f90"
-"C:\dan\research\wavelet_code\wlt_3d_DBs\case_elliptic_poisson.f90"
+/browser:"Debug/" /check:bounds /compile_only /debug:full /fpp /include:"Debug/" /nologo /traceback /warn:argument_checking /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
+"C:\dan\research\wavelet_code\wlt_3d_DBs\shared_modules.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d_vars.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft.interface.temperton.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fft_util.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\zgetri.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\zgetrf.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\case_isoturb_Lagrangian_Mdl.DeltaMij.PARAMS.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\db_lines_vars.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\db_lines_V2_backend.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d_lines_vars.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\coord_mapping.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\io_3d_vars.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d.f90"
 "C:\dan\research\wavelet_code\wlt_3d_DBs\db_lines_V2_frontend.f90"
 "C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_3d_lines.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_filters_vars.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_filters.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\vector_util.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\util_3d.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\fft\spectra.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\input_files_reader.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d_vars.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\elliptic_solve_3d.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\case_isoturb_Lagrangian_Mdl.DeltaMij.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\endienness_small.f90"
 "C:\dan\research\wavelet_code\wlt_3d_DBs\io_3d.f90"
 "C:\dan\research\wavelet_code\wlt_3d_DBs\default_util.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\read_netcdf.f90"
 "C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_cn.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\fft\ch_resolution_fs.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\read_data_wray.f90"
 "C:\dan\research\wavelet_code\wlt_3d_DBs\read_init.f90"
 "C:\dan\research\wavelet_code\wlt_3d_DBs\time_int_krylov_3d.f90"
-"C:\dan\research\wavelet_code\wlt_3d_DBs\wavelet_filters.f90"
 "C:\dan\research\wavelet_code\wlt_3d_DBs\wlt_3d_main.f90"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\reverse_endian.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\r1mach.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\needblas.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\gaussq.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\fft\fftpacktvms.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\dtrsm.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\dqage.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\dqag.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\dgels.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\dgeev.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\derfc.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\derf.f"
+"C:\dan\research\wavelet_code\wlt_3d_DBs\d1mach.f"
 ]
-Creating temporary file "C:\DOCUME~1\dan\LOCALS~1\Temp\RSP62.tmp" with contents
+Creating temporary file "C:\DOCUME~1\dan\LOCALS~1\Temp\RSP56.tmp" with contents
 [
-..\netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /stack:0x11e1a300,0x11e1a300 /subsystem:console /incremental:yes /pdb:"Release/wlt_3d_dblines.pdb" /debug /machine:I386 /out:"Release/wlt_3d_dblines.exe" 
-.\Release\case_elliptic_poisson.obj
-.\Release\ch_resolution_fs.obj
-.\Release\d1mach.obj
-.\Release\db_lines_V2_backend.obj
-.\Release\db_lines_V2_frontend.obj
-.\Release\db_lines_vars.obj
-.\Release\default_util.obj
-.\Release\derf.obj
-.\Release\derfc.obj
-.\Release\dgamma.obj
-.\Release\dgeev.obj
-.\Release\dgels.obj
-.\Release\dqag.obj
-.\Release\dqage.obj
-.\Release\dtrsm.obj
-.\Release\elliptic_solve_3d.obj
-.\Release\elliptic_solve_3d_vars.obj
-.\Release\endienness_small.obj
-.\Release\fft.obj
-.\Release\fft.interface.temperton.obj
-.\Release\fft_util.obj
-.\Release\fftpacktvms.obj
-.\Release\gaussq.obj
-.\Release\input_files_reader.obj
-.\Release\io_3d.obj
-.\Release\io_3d_vars.obj
-.\Release\needblas.obj
-.\Release\r1mach.obj
-.\Release\read_data_wray.obj
-.\Release\read_init.obj
-.\Release\read_netcdf.obj
-.\Release\reverse_endian.obj
-.\Release\shared_modules.obj
-.\Release\spectra.obj
-.\Release\time_int_cn.obj
-.\Release\time_int_krylov_3d.obj
-.\Release\util_3d.obj
-.\Release\vector_util.obj
-.\Release\wavelet_3d.obj
-.\Release\wavelet_3d_lines.obj
-.\Release\wavelet_3d_lines_vars.obj
-.\Release\wavelet_3d_vars.obj
-.\Release\wavelet_filters.obj
-.\Release\wavelet_filters_vars.obj
-.\Release\wlt_3d_main.obj
-.\Release\zgetrf.obj
-.\Release\zgetri.obj
+netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x11e1a300,0x11e1a300 /subsystem:console /profile /debug /machine:I386 /out:"Debug/wlt_3d_dblines.exe" /libpath:"c:\dan\research\netcdf\lib" 
+.\Debug\case_isoturb_Lagrangian_Mdl.DeltaMij.obj
+.\Debug\case_isoturb_Lagrangian_Mdl.DeltaMij.PARAMS.obj
+.\Debug\ch_resolution_fs.obj
+.\Debug\coord_mapping.obj
+.\Debug\d1mach.obj
+.\Debug\db_lines_V2_backend.obj
+.\Debug\db_lines_V2_frontend.obj
+.\Debug\db_lines_vars.obj
+.\Debug\default_util.obj
+.\Debug\derf.obj
+.\Debug\derfc.obj
+.\Debug\dgamma.obj
+.\Debug\dgeev.obj
+.\Debug\dgels.obj
+.\Debug\dqag.obj
+.\Debug\dqage.obj
+.\Debug\dtrsm.obj
+.\Debug\elliptic_solve_3d.obj
+.\Debug\elliptic_solve_3d_vars.obj
+.\Debug\endienness_small.obj
+.\Debug\fft.obj
+.\Debug\fft.interface.temperton.obj
+.\Debug\fft_util.obj
+.\Debug\fftpacktvms.obj
+.\Debug\gaussq.obj
+.\Debug\input_files_reader.obj
+.\Debug\io_3d.obj
+.\Debug\io_3d_vars.obj
+.\Debug\needblas.obj
+.\Debug\r1mach.obj
+.\Debug\read_data_wray.obj
+.\Debug\read_init.obj
+.\Debug\read_netcdf.obj
+.\Debug\reverse_endian.obj
+.\Debug\shared_modules.obj
+.\Debug\spectra.obj
+.\Debug\time_int_cn.obj
+.\Debug\time_int_krylov_3d.obj
+.\Debug\util_3d.obj
+.\Debug\vector_util.obj
+.\Debug\wavelet_3d.obj
+.\Debug\wavelet_3d_lines.obj
+.\Debug\wavelet_3d_lines_vars.obj
+.\Debug\wavelet_3d_vars.obj
+.\Debug\wavelet_filters.obj
+.\Debug\wavelet_filters_vars.obj
+.\Debug\wlt_3d_main.obj
+.\Debug\zgetrf.obj
+.\Debug\zgetri.obj
 ]
-Creating command line "link.exe @C:\DOCUME~1\dan\LOCALS~1\Temp\RSP62.tmp"
+Creating command line "link.exe @C:\DOCUME~1\dan\LOCALS~1\Temp\RSP56.tmp"
 <h3>Output Window</h3>
 Compiling Fortran...
-vector_util.i90
-elliptic_solve_3d.i90
-util_3d.i90
-case_elliptic_poisson.i90
+shared_modules.i90
+wavelet_3d_vars.i90
+fft.interface.temperton.i90
+fft.i90
+fft_util.i90
+zgetri.i
+zgetrf.i
+case_isoturb_Lagrangian_Mdl.DeltaMij.PARAMS.i90
+db_lines_vars.i90
+db_lines_V2_backend.i90
+wavelet_3d_lines_vars.i90
+coord_mapping.i90
+io_3d_vars.i90
+wavelet_3d.i90
 db_lines_V2_frontend.i90
 wavelet_3d_lines.i90
+wavelet_filters_vars.i90
+wavelet_filters.i90
+vector_util.i90
+util_3d.i90
+spectra.i90
+input_files_reader.i90
+elliptic_solve_3d_vars.i90
+elliptic_solve_3d.i90
+case_isoturb_Lagrangian_Mdl.DeltaMij.i90
+endienness_small.i90
 io_3d.i90
 default_util.i90
+read_netcdf.i90
 time_int_cn.i90
+ch_resolution_fs.i90
+read_data_wray.i90
 read_init.i90
 time_int_krylov_3d.i90
-wavelet_filters.i90
 wlt_3d_main.i90
+reverse_endian.i
+r1mach.i
+needblas.i
+gaussq.i
+fftpacktvms.i
+dtrsm.i
+dqage.i
+dqag.i
+dgels.i
+dgeev.i
+dgamma.i
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(94) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+      if (x.eq.0.d0) call seteru (14hdgamma  x is 0, 14, 4, 2)
+----------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(96) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  31hdgamma  x is a negative integer, 31, 4, 2)
+--------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(98) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  seteru (68hdgamma  answer lt half precision because x too near n
+----------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(101) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  54hdgamma  x is so close to 0.0 that the result overflows,
+--------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(118) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+ 50   if (x.gt.xmax) call seteru (32hdgamma  x so big gamma overflows,
+----------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(122) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+      if (x.lt.xmin) call seteru (35hdgamma  x so small gamma underflows
+----------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(130) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  61hdgamma  answer lt half precision, x too near negative integer
+--------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(135) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  31hdgamma  x is a negative integer, 31, 4, 2)
+--------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(177) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  29halog    x is zero or negative, 29, 1, 2)
+--------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(208) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+      if (n.lt.1) call seteru (28hcsevl   number of terms le 0, 28, 2,2)
+-------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(209) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+      if (n.gt.1000) call seteru (31hcsevl   number of terms gt 1000,
+----------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(212) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  25hcsevl   x outside (-1,+1), 25, 1, 1)
+--------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(254) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+      call seteru (27hd9gaml  unable to find xmin, 27, 1, 2)
+-------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(267) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+      call seteru (27hd9gaml  unable to find xmax, 27, 2, 2)
+-------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(313) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+ 10   if (x.lt.10.d0) call seteru (23hd9lgmc  x must be ge 10, 23, 1, 2)
+-----------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(322) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+      call seteru (34hd9lgmc  x so big d9lgmc underflows, 34, 2, 0)
+-------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(351) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  31hd9pak   packed number overflows, 31, 1, 2)
+--------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(366) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+ 40   call seteru (32hd9pak   packed number underflows, 32, 1, 0)
+-------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(411) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+      if (n.lt.1) call seteru (28hdcsevl  number of terms le 0, 28, 2,2)
+-------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(412) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+      if (n.gt.1000) call seteru (31hdcsevl  number of terms gt 1000,
+----------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(415) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  25hdcsevl  x outside (-1,+1), 25, 1, 1)
+--------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(488) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  31hdexp    x so big dexp overflows, 31, 2, 2)
+--------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(507) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+ 20   call seteru (34hdexp    x so small dexp underflows, 34, 1, 0)
+-------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(555) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+ 50   call seteru (68hdint    dabs(x) may be too big to be represented a
+-------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(603) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  29hdlog    x is zero or negative, 29, 1, 2)
+--------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(670) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  42hdsin    no precision because abs(x) is big, 42, 2, 2)
+--------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(672) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  54hdsin    answer lt half precision because abs(x) is big,
+--------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(720) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+ 20   if (x.lt.0.d0) call seteru (21hdsqrt   x is negative, 21, 1, 1)
+----------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(839) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  35hinitds  number of coefficients lt 1, 35, 2, 2)
+--------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(848) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+ 20   if (i.eq.nos) call seteru (28hinitds  eta may be too small, 28,
+---------------------------------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(869) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+     1  35hinits   number of coefficients lt 1, 35, 2, 2)
+--------^
+C:\dan\research\wavelet_code\wlt_3d_DBs\dgamma.f(878) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
+ 20   if (i.eq.nos) call seteru (28hinits   eta may be too small, 28,
+---------------------------------^
+derfc.i
+derf.i
+d1mach.i
 Linking...
-Microsoft (R) Incremental Linker Version 6.00.8447
-Copyright (C) Microsoft Corp 1992-1998. All rights reserved.
-
-..\netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /stack:0x11e1a300,0x11e1a300 /subsystem:console /incremental:yes "/pdb:Release/wlt_3d_dblines.pdb" /debug /machine:I386 "/out:Release/wlt_3d_dblines.exe" 
-.\Release\case_elliptic_poisson.obj 
-.\Release\ch_resolution_fs.obj 
-.\Release\d1mach.obj 
-.\Release\db_lines_V2_backend.obj 
-.\Release\db_lines_V2_frontend.obj 
-.\Release\db_lines_vars.obj 
-.\Release\default_util.obj 
-.\Release\derf.obj 
-.\Release\derfc.obj 
-.\Release\dgamma.obj 
-.\Release\dgeev.obj 
-.\Release\dgels.obj 
-.\Release\dqag.obj 
-.\Release\dqage.obj 
-.\Release\dtrsm.obj 
-.\Release\elliptic_solve_3d.obj 
-.\Release\elliptic_solve_3d_vars.obj 
-.\Release\endienness_small.obj 
-.\Release\fft.obj 
-.\Release\fft.interface.temperton.obj 
-.\Release\fft_util.obj 
-.\Release\fftpacktvms.obj 
-.\Release\gaussq.obj 
-.\Release\input_files_reader.obj 
-.\Release\io_3d.obj 
-.\Release\io_3d_vars.obj 
-.\Release\needblas.obj 
-.\Release\r1mach.obj 
-.\Release\read_data_wray.obj 
-.\Release\read_init.obj 
-.\Release\read_netcdf.obj 
-.\Release\reverse_endian.obj 
-.\Release\shared_modules.obj 
-.\Release\spectra.obj 
-.\Release\time_int_cn.obj 
-.\Release\time_int_krylov_3d.obj 
-.\Release\util_3d.obj 
-.\Release\vector_util.obj 
-.\Release\wavelet_3d.obj 
-.\Release\wavelet_3d_lines.obj 
-.\Release\wavelet_3d_lines_vars.obj 
-.\Release\wavelet_3d_vars.obj 
-.\Release\wavelet_filters.obj 
-.\Release\wavelet_filters_vars.obj 
-.\Release\wlt_3d_main.obj 
-.\Release\zgetrf.obj 
-.\Release\zgetri.obj 
 
 
 
 <h3>Results</h3>
-wlt_3d_dblines.exe - 0 error(s), 0 warning(s)
+wlt_3d_dblines.exe - 0 error(s), 32 warning(s)
 </pre>
 </body>
 </html>

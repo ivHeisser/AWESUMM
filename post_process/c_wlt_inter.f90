@@ -37,6 +37,7 @@ PROGRAM wavelet_interpolation
   REAL(pr)       :: pi2
   REAL(pr)       :: the_tke,the_tdiss
   CHARACTER (LEN=u_variable_name_len) ::  plot_component
+  CHARACTER(LEN=FILE_NUM_LEN) :: file_num_str
   INTEGER :: wlt_fmly
 
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -69,13 +70,10 @@ PROGRAM wavelet_interpolation
   PRINT *, 'eps',leps 
 
   !
-  !-- First open the first data file and find out if it is 3D or 2D
-  ! OLEG: modified, need to confirm with Dan
-  ! old call: CALL read_solution_dim(  file_gen//' ', begin_station_num)
-  WRITE (name, '(i4.4)') begin_station_num
-  PRINT *, 'Reading Solution file dimension:','results/c'//TRIM(file_gen)//name//'.res'
-  CALL read_solution_dim('results/c'//TRIM(file_gen)//name//'.res')
-   
+  !-- First open the first data file and find out if it is 3D or 2D  
+  WRITE(file_num_str,FILE_NUM_FMT) begin_station_num
+  CALL read_solution_dim(  &
+    'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//'.'//file_num_str//'.res' )
   PRINT *,'after  read_solution_dim , dim = ', dim
 
   !find magnitude of the velocity field
@@ -114,10 +112,10 @@ PRINT *,' u_variable_names ', u_variable_names
      WRITE (name, '(i4.4)') station_num
 
      !--------------------
-	 !OLEG: change, the old call was: CALL read_solution( scl,  station_num , .FALSE. )
-	 WRITE (name, '(i4.4)') station_num
-     PRINT *, 'Reading Solution file:','results/c'//TRIM(file_gen)//name//'.res'
-	 CALL read_solution( scl, .FALSE., 'results/c'//TRIM(file_gen)//name//'.res' )
+     WRITE(file_num_str,FILE_NUM_FMT) begin_station_num
+     CALL read_solution( scl, DO_RESTART_FALSE, &
+      'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//'.'//file_num_str//'.res' ,&
+	  DO_READ_ALL_VARS_FALSE )
      ! set j_out (the max level in the inverse transform) to j_lev 
      ! (the max level of the simulation)
      j_out = j_lev! MIN(j_out,j_lev)

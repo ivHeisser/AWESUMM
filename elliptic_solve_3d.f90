@@ -143,6 +143,8 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne, clip, Lulocal, Lulocal_diag)
      DO j = jmin+1, jmax
         m  = Nwlt_lev(j,1) ! OLEG: modified to be DB neutral
         CALL wlt_interpolate(v(:,1:ne,j-1), ne, 1, ne, j-1, j, nlocal, LOW_ORDER, normal)
+!PRINT * ,'UPV after interp j = ', j
+!PRINT * ,' v(1:10,1:ne,j-1) ', v(1:10,1:ne,j-1)
 
         v(1:m,1:ne,j) = v(1:m,1:ne,j) + w0 * v(1:m,1:ne,j-1)
 
@@ -452,14 +454,19 @@ SUBROUTINE gmres (jlev, kry, nlocal, ne, meth, clip, psi, b_loc, Lulocal, Luloca
   ! Call Lulocal_diag once and store result 
   !
    Lulocal_diag_tmp = Lulocal_diag(jlev, nlocal, ne, meth)
+!  Lulocal_tmp = Lulocal (jlev, psi, nlocal, ne, meth, clip) !TEST
+!PRINT *,'gmres ', MINVAL(Lulocal_diag_tmp), MAXVAL(Lulocal_diag_tmp), SQRT(SUM(Lulocal_diag_tmp*Lulocal_diag_tmp))!TESTDG
+!PRINT *,'gmres ', MINVAL(Lulocal_tmp), MAXVAL(Lulocal_tmp), SQRT(SUM(Lulocal_tmp*Lulocal_tmp))!TESTDG
+!PRINT *,'gmres ', MINVAL(b_loc), MAXVAL(b_loc), SQRT(SUM(b_loc*b_loc))!TESTDG
 
   !PRINT *, 'calling Lulocal_diag() from gmres(), meth = ', meth
 
   res = ( b_loc - Lulocal (jlev, psi, nlocal, ne, meth) ) / Lulocal_diag_tmp
 
   !TESTDG  PRINT *,'TEST L2norm psi(:,ie) (real space, in gmres )1 ' , SUM( psi(:)**2 )
-
+!PRINT *,'gmres ', MINVAL(res), MAXVAL(res), SQRT(SUM(res*res))!TESTDG
   beta_loc = SQRT (DOT_PRODUCT (res, res))
+!WRITE(*,'("beta_loc = ", e21.11 )') beta_loc !TESTDG
 
   hess = 0.0_pr
   w    = 0.0_pr

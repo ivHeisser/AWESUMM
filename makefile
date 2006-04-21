@@ -9,6 +9,8 @@
 # gmake DB=db_wrk CASE=case_isoturb_timeint_cn wlt_3d
 # gmake DB=db_wrk CASE=case_isoturb_Lagrangian_Mdl wlt_3d
 # gmake DB=db_lines CASE=case_isoturb_timeint_cn wlt_3d
+# With Debuging turned on
+# gmake DB=db_lines CASE=case_isoturb_Lagrangian_Mdl.DeltaMij DEBUG=YES wlt_3d
 #
 # Running Test Cases:
 # gmake DB=db_wrk TEST_CASE_elliptic_tst1
@@ -34,9 +36,9 @@ ifeq ($(FIX_LFCR),YES)
 
 else
 
-%.o : %.f90
+%.o : %.f90 # theParameters
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
-.f.o : 
+.f.o : # theParameters
 	$(FC77) $(F77FLAGS) -c $< -o $@
 endif
 
@@ -56,8 +58,8 @@ endif
 
 # Lines DB
 ifeq ($(DB),db_lines)
-DATA_STRUCT_SPECIFIC_WLT = db_lines_V2_backend.o db_lines_V2_frontend.o   wavelet_3d_lines.o
-DBNAME = dblines
+DATA_STRUCT_SPECIFIC_WLT =  db_lines_V2_frontend.o   wavelet_3d_lines.o
+DATA_STRUCT_SPECIFIC_WLT_VARS = db_lines_vars.o db_lines_V2_backend.o wavelet_3d_lines_vars.o
 theDB: 
 	@echo 'DB is defined: ' $(DB)
 else
@@ -66,7 +68,6 @@ else
 ifeq ($(DB),pseudo_db_lines)
 DATA_STRUCT_SPECIFIC_WLT = db_lines.o wavelet_3d_lines.o
 DATA_STRUCT_SPECIFIC_WLT_VARS = wavelet_3d_lines_vars.o
-DBNAME = pseudo_dblines
 theDB: 
 	@echo 'DB is defined: ' $(DB)
 else
@@ -75,7 +76,7 @@ else
 ifeq ($(DB),db_wrk)
 DATA_STRUCT_SPECIFIC_WLT = wavelet_3d_wrk.o
 DATA_STRUCT_SPECIFIC_WLT_VARS = wavelet_3d_wrk_vars.o
-DBNAME = wrk
+
 theDB: 
 	@echo 'DB is defined: ' $(DB)
 	@echo 'OBJ =  ' $(OBJ)
@@ -96,52 +97,101 @@ endif
 #
 # set executable name based on DB and CASE
 #
-EXEC = $(dir ${CASE})/wlt_3d_${DBNAME}_$(basename $(notdir ${CASE})).out
+ifeq ($(DEBUG),YES)
+  DEBUG_STR = _debug
+else
+  DEBUG_STR = 
+endif
+EXEC = $(dir ${CASE})/wlt_3d_${DB}_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 
 #ifeq "$(VERSION)" "PROFILE"
 
 SHARED_OBJ =    shared_modules.o
-#reverse_endian.o (place after ${EOBJ})
-#OLD OBJ  	=       ${EOBJ}  fft/fftpacktvms.o fft/fft.interface.temperton.o \
-#OLD		fft/fft.o  \
-#OLD		fft/fft_util.o fft/spectra.o fft/ch_resolution_fs.o \
-#OLD		wavelet_3d.o  user_case_db_defs.o  $(DATA_STRUCT_SPECIFIC_WLT)\
-#OLD		elliptic_solve_3d.o vector_util.o util_3d.o  input_files_reader.o  $(CASE).o \
-#OLD		time_int_cn.o read_data_wray.o read_init.o   \
-#OLD		 io_3d.o  default_util.o user_elliptic_IC.o \
-#OLD		time_integration_meth2_aux.o time_integration_meth2.o   \
-#OLD		time_int_krylov_3d.o  \
-#OLD		gaussq.o dgamma.o r1mach.o d1mach.o \
-#OLD		wlt_3d_main.o 
 
+#
+# identify machine/compiler parameters set in makefile.globals
+theParameters:
+	@echo '##########################################'
+	@echo ' Prameters set in makefile.globals        '
+	@echo 'COMPILE_MACHINE = ' $(COMPILE_MACHINE)
+	@echo 'ENDIENNESS      = ' $(ENDIENNESS) 
+	@echo 'FTAR            = ' $(FTAR) 
+	@echo 'FC              = ' $(FC)
+	@echo 'FC77            = ' $(FC77)
+	@echo 'LIB_LAPACK      = ' $(LIB_LAPACK)
+	@echo '##########################################'
+	@echo ' '
 
+## shared_modules.i90
+## fft.interface.temperton.i90
+## fft.i90
+## wavelet_3d_vars.i90
+## fft_util.i90
+## zgetri.i
+## zgetrf.i
+## input_files_reader.i90
+## coord_mapping.i90
+## wavelet_filters_vars.i90
+## io_3d_vars.i90
+## db_lines_vars.i90
+## db_lines_V2_backend.i90
+## wavelet_3d_lines_vars.i90
+## wavelet_3d.i90
+## elliptic_solve_3d_vars.i90
+## endienness_small.i90
+## ch_resolution_fs.i90
+## read_data_wray.i90
+## spectra.i90
+## read_netcdf.i90
+## reverse_endian.i
+## r1mach.i
+## needblas.i
+## gaussq.i
+## fftpacktvms.i
+## dtrsm.i
+## dqage.i
+## dqag.i
+## dgels.i
+## dgeev.i
+## dgamma.i
+## derfc.i
+## derf.i
+## d1mach.i
+## util_3d.i90
+## db_lines_V2_frontend.i90
+## wavelet_3d_lines.i90
+## vector_util.i90
+## io_3d.i90
+## read_init.i90
+## wlt_3d_main.i90
 
-OBJ  	=       shared_modules.o ${EOBJ}  fft/fftpacktvms.o fft/fft.interface.temperton.o \
+# to be used in future: reverse_endian.o 
+OBJ  	=       ${SHARED_OBJ} ${EOBJ}  fft/fftpacktvms.o fft/fft.interface.temperton.o \
 		fft/fft.o  \
-		wavelet_3d_vars.o  additional_nodes.o fft/fft_util.o fft/spectra.o fft/ch_resolution_fs.o \
-		zgetri.o zgetrf.o  elliptic_solve_3d_vars.o io_3d_vars.o \
-		$(DATA_STRUCT_SPECIFIC_WLT_VARS) wavelet_3d.o  $(DATA_STRUCT_SPECIFIC_WLT)   \
-		elliptic_solve_3d.o vector_util.o input_files_reader.o wavelet_filters_vars.o \
+		wavelet_3d_vars.o  fft/fft_util.o fft/spectra.o fft/ch_resolution_fs.o \
+		  elliptic_solve_3d_vars.o io_3d_vars.o coord_mapping.o $(CASE).PARAMS.o \
+		$(DATA_STRUCT_SPECIFIC_WLT_VARS) wavelet_3d.o \
+		 $(DATA_STRUCT_SPECIFIC_WLT)   \
+		elliptic_solve_3d.o vector_util.o input_files_reader.o \
+		 wavelet_filters_vars.o \
 		util_3d.o wavelet_filters.o  $(CASE).o \
 		io_3d.o default_util.o  read_data_wray.o \
 		read_init.o time_int_cn.o time_int_krylov_3d.o \
-		wlt_3d_main.o reverse_endian.o \
-		r1mach.o needblas.o gaussq.o dtrsm.o dqage.o dqag.o dgels.o dgeev.o \
-		dgamma.o derfc.o derf.o d1mach.o \
 		wlt_3d_main.o 
 
 
 ifndef LIB_LAPACK
-LAPACK_OBJ = dgels.o zgetri.o zgetrf.o dgeev.o  dqag.o \
-		derfc.o derf.o  dqage.o needblas.o  dtrsm.o 
+LAPACK_OBJ = zgetri.o zgetrf.o  r1mach.o needblas.o gaussq.o dtrsm.o \
+		dqage.o dqag.o dgels.o  \
+		 dgeev.o dgamma.o \
+		derfc.o derf.o  d1mach.o 
 endif
 
 
 ifneq (,$(findstring YES,$(SUPPORT_HDF))) 
 READNETCDF = read_netcdf.o 
 NETCDFLINK = read_netcdf.o \
--I$(HDFINC) $(HDFLIBDIR)/libmfhdf.a  \
-$(HDFLIBDIR)/libdf.a  $(LIBJPEG)/libjpeg.a $(LIBJPEG)/libz.a $(LIBS) 
+-I$(HDFINC) -L$(HDFLIBDIR) -L$(LIBJPEG) -lnetcdf -ljpeg -lz $(LIBS)
 else
 READNETCDF = read_netcdf_no_netcdf_lib.o
 NETCDFLINK = read_netcdf_no_netcdf_lib.o
@@ -149,11 +199,11 @@ endif
 
 
 
-wlt_3d : theDB theCase  $(READNETCDF) $(OBJ)     $(LAPACK_OBJ)
+wlt_3d : theDB theCase   $(READNETCDF) $(OBJ)     $(LAPACK_OBJ)
 	@echo 'endienness = ' $(ENDIENNESS)
 	@echo 'Compiling on ' $(COMPILE_MACHINE)
 	@echo 'OBJ =  ' $(OBJ)
-	$(FC) $(FFLAGS) $(SHARED_OBJ)  $(OBJ) $(NETCDFLINK) $(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC)
+	$(FC) $(FFLAGS)  $(OBJ) $(NETCDFLINK) $(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC)
 
 
 
@@ -205,7 +255,9 @@ fft/fftpacktvms.o: fft/fftpacktvms.f
 # post processing for isotropic turbulence (D.G.)
 isopost: theDB
 	(cd post_process/view_spectra ;  \
-	gmake ENDIENNESS=$(ENDIENNESS) DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT) )
+	gmake ENDIENNESS=$(ENDIENNESS)  \
+	DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)  \
+	DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT) )
 
 # General postprocessing
 inter: theDB
@@ -219,55 +271,22 @@ convert: theDB
 
 
 
-#########################################################################################################
-# BEGIN TEST CASES
-#########################################################################################################
-
-
-
 #
-# Elliptic case, 3D with non-periodic BC's
-# For any case we must define two things:
-# 1) TEST_CASE_NAME
-# 2) TEST_CASE_DIR
+# Run verification test cases.
+# actual testing is controlled by the makefile in each
+# test case directory in /TestCases
+# Each test should be called once for each varient of the code.
+# If argument DB2, DB3.. and so on is set then result is compared 
+#with other DBs
 #
-TEST_CASE_elliptic_tst1:	TEST_CASE_NAME = case_elliptic_poisson
-TEST_CASE_elliptic_tst1:	TEST_CASE_DIR  = TestCases/EllipticTest1
-TEST_CASE_elliptic_tst1:	TEST_CASE
+run_tests: 
+	(cd TestCases/SmallVortexArrayTest1 ; \
+	gmake clean )
+	(cd TestCases/SmallVortexArrayTest1 ; \
+	gmake DB='db_wrk' )
+	(cd TestCases/SmallVortexArrayTest1 ; \
+	gmake DB='db_lines' DB2='db_wrk' )
 
-
-#
-# Time evolution of decaying isotropic turbulence case, 3D with periodic BC's
-# For any case we must define two things:
-# 1) TEST_CASE_NAME
-# 2) TEST_CASE_DIR
-#
-TEST_CASE_isoturb_tst1:	TEST_CASE_NAME = case_isoturb_Lagrangian_Mdl.DeltaMij
-TEST_CASE_isoturb_tst1:	TEST_CASE_DIR  = TestCases/IsoturbTest1
-TEST_CASE_isoturb_tst1:	TEST_CASE
-
-
-#
-# Time evolution of decaying isotropic turbulence case, 3D with periodic BC's
-# For any case we must define two things:
-# 1) TEST_CASE_NAME
-# 2) TEST_CASE_DIR
-#
-TEST_CASE_small_vortex_array_tst1:	TEST_CASE_NAME = case_small_vortex_array
-TEST_CASE_small_vortex_array_tst1:	TEST_CASE_DIR  = TestCases/SmallVortexArrayTest1
-TEST_CASE_small_vortex_array_tst1:	TEST_CASE
-
-
-#
-# Run Generic TEST CASE
-#
-TEST_CASE:	TEST_INP = ./${TEST_CASE_NAME}.inp
-TEST_CASE:	TEST_OUT = ./${TEST_CASE_NAME}.testing.output
-TEST_CASE:	EXEC = $(dir ${CASE})/wlt_3d_${DBNAME}_${TEST_CASE_NAME}.out
-TEST_CASE:  CASE = ${TEST_CASE_DIR}/${TEST_CASE_NAME}
-TEST_CASE: clean
-	(gmake DB=$(DB) CASE=$(CASE) wlt_3d );
-	(cd $(dir ${EXEC}) ; rm -f results/*.res results/*.exact.soln results/*._log ; ./$(notdir ${EXEC}) ${TEST_INP} >  ${TEST_OUT} );
 
 
 #########################################################################################################
