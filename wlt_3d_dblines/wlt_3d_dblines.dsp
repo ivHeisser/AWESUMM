@@ -43,7 +43,7 @@ RSC=rc.exe
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE F90 /compile_only /include:"Release/" /nologo /warn:nofileopt
-# ADD F90 /browser /check:bounds /compile_only /debug:none /fpp /include:"Release/" /integer_size:32 /nologo /optimize:3 /real_size:32 /traceback /warn:argument_checking /warn:declarations /warn:truncated_source
+# ADD F90 /browser /check:bounds /compile_only /debug:none /fpp /include:"Release/" /nologo /optimize:3 /traceback /warn:argument_checking /warn:declarations /warn:truncated_source
 # SUBTRACT F90 /warn:nouninitialized /warn:unused
 # ADD BASE CPP /nologo /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /c
 # ADD CPP /nologo /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_CONSOLE" /D "_MBCS" /FR /YX /FD /c
@@ -94,21 +94,26 @@ LINK32=link.exe
 # PROP Default_Filter "cpp;c;cxx;rc;def;r;odl;idl;hpj;bat;f90;for;f;fpp"
 # Begin Source File
 
-SOURCE=..\case_isoturb_Lagrangian_Mdl.DeltaMij.f90
+SOURCE=..\additional_nodes.f90
+DEP_F90_ADDIT=\
+	".\Release\precision.mod"\
+	".\Release\wlt_vars.mod"\
+	
+# End Source File
+# Begin Source File
+
+SOURCE=..\TestCases\SmallVortexArrayTest1\case_small_vortex_array.f90
 DEP_F90_CASE_=\
 	".\Release\elliptic_mod.mod"\
 	".\Release\elliptic_vars.mod"\
-	".\Release\fft_module.mod"\
 	".\Release\field.mod"\
 	".\Release\input_file_reader.mod"\
 	".\Release\io_3D_vars.mod"\
-	".\Release\misc_vars.mod"\
 	".\Release\pde.mod"\
 	".\Release\precision.mod"\
 	".\Release\share_consts.mod"\
 	".\Release\share_kry.mod"\
 	".\Release\sizes.mod"\
-	".\Release\spectra_module.mod"\
 	".\Release\util_mod.mod"\
 	".\Release\util_vars.mod"\
 	".\Release\vector_util_mod.mod"\
@@ -121,7 +126,7 @@ DEP_F90_CASE_=\
 # End Source File
 # Begin Source File
 
-SOURCE=..\case_isoturb_Lagrangian_Mdl.DeltaMij.PARAMS.f90
+SOURCE=..\TestCases\SmallVortexArrayTest1\case_small_vortex_array.PARAMS.f90
 # End Source File
 # Begin Source File
 
@@ -289,6 +294,7 @@ DEP_F90_INPUT=\
 
 SOURCE=..\io_3d.f90
 DEP_F90_IO_3D=\
+	".\Release\additional_nodes.mod"\
 	".\Release\elliptic_vars.mod"\
 	".\Release\endianness_mod.mod"\
 	".\Release\field.mod"\
@@ -396,6 +402,7 @@ DEP_F90_TIME_=\
 
 SOURCE=..\time_int_krylov_3d.f90
 DEP_F90_TIME_I=\
+	".\Release\elliptic_mod.mod"\
 	".\Release\pde.mod"\
 	".\Release\precision.mod"\
 	".\Release\share_consts.mod"\

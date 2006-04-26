@@ -108,7 +108,6 @@ SUBROUTINE  save_solution(nlocal, ieq, scl , it_local)
   ! Note for backwards compatibilty we set save_vort == 0. Vorticity is now saved as an additional 
   save_vort = 0
 
-
   IF( datafile_formatted ) THEN!formatted
      CALL clean_write (dim*(MAXVAL(nxyz)+1), xx(0:MAXVAL(nxyz),1:dim), 1.0e-12_pr)
      CALL clean_write (nlocal*ieq, u(1:nlocal,1:ieq), 1.0e-12_pr)
@@ -188,7 +187,7 @@ PRINT *,'WRITING HEADER: ', header(1:INDEX(header,'@'))
             n_assym_updt_bnd(0:n_wlt_fmly,0), COUNT(n_var_save), save_vort, &
             nxyz(1:3), mxyz(1:3),&
             prd(1:3), grid(1:3),&
-            j_mx, j_lev, nlocal, it, iwrite,&
+            j_mn, j_mx, j_lev, nlocal, it, iwrite,&
             n_var, n_integrated, n_time_levels
    WRITE (1) t, dt
    DO idim = 1,dim
@@ -330,7 +329,7 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
                n_assym_updt_bnd(0:n_wlt_fmly_tmp,0), card_n_var_save, save_vort, &
                nxyz(1:3), mxyz_tmp(1:3),&
                prd(1:3), grid(1:3),&
-               j_mx, j_lev, nwlt, it, iwrite,&
+               j_mn_read, j_mx, j_lev, nwlt, it, iwrite,&
                n_var_rst_file, n_integrated_tmp, n_time_levels
 
      IF(do_read_all_vars) THEN
@@ -500,7 +499,7 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
            END DO
            IF( .NOT. found ) THEN
 		       READ (10) u_dummy(1:nwlt) !we didn't need this variable so we will skip it
-			   PRINT *, 'Skiping var  : ', tmp_name_str
+			   PRINT *, 'Skipping var  : ', tmp_name_str
 		   END IF
         END DO
         DO ie = 1,  n_var
@@ -555,7 +554,7 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
                  WRITE(*,'("WARNING: SUBROUTINE read_solution - possible error u_slot /= i")') 
                  PAUSE
               END IF
-              u_slot = i !put var in same plce as its name in u_variable_names
+              u_slot = i !put var in same place as its name in u_variable_names
               PRINT *, 'Reading var: ', tmp_name_str , i
            ELSE
               !Not found so we need to read over this var
@@ -825,15 +824,21 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
        ' algebraic/evolution (1/0) BC order: (lrbt)')
 
   call input_integer ('N_predict',n_prdct(1),'stop', &
-       ' N_predict')
-	   n_prdct(0) = 1 !low order interpolation
+       ' N_predict High_order')
 
-	   !NOTE if n_prdct(0) = n_prdct(1)
-	   !NOTE if n_updt(0) = n_updt(1) then as before
+       n_prdct(0) = n_prdct(1) ! default low order interpolation
+                               ! set to match high order
+
+  call input_integer ('N_predict_low_order',n_prdct(0),'default', &
+       ' N_predict Low_order (default is to match N_predict High_orde) ')
  
   call input_integer ('N_update',n_updt(1),'stop', &
        ' N_update')
-	   n_updt(0) =  MIN(1,n_updt(1)) !low order interpolation
+
+       n_updt(0) = n_updt(1) ! default low order interpolation
+                               ! set to match high order
+  call input_integer ('N_update_low_order',n_updt(0),'default', &
+       ' N_update Low_order (default is to match N_update High_orde) ')
 
   call input_integer ('N_diff',n_diff,'stop', &
        ' N_diff')

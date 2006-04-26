@@ -6,14 +6,57 @@
 --------------------Configuration: wlt_3d - Win32 Release--------------------
 </h3>
 <h3>Command Lines</h3>
-Creating temporary file "C:\DOCUME~1\dan\LOCALS~1\Temp\RSP97.tmp" with contents
+Creating temporary file "C:\DOCUME~1\dan\LOCALS~1\Temp\RSPE2.tmp" with contents
 [
 /check:bounds /check:power /check:overflow /compile_only /debug:full /fpconstant /fpp /include:"Release/" /integer_size:64 /nologo /real_size:64 /traceback /warn:nogeneral /module:"Release/" /object:"Release/" /pdbfile:"Release/DF60.PDB" 
+"C:\dan\research\wavelet_code\work\trunk\shared_modules.f90"
+"C:\dan\research\wavelet_code\work\trunk\fft\fft.interface.temperton.f90"
+"C:\dan\research\wavelet_code\work\trunk\fft\fft.f90"
+"C:\dan\research\wavelet_code\work\trunk\wavelet_3d_vars.f90"
+"C:\dan\research\wavelet_code\work\trunk\fft\fft_util.f90"
+"C:\dan\research\wavelet_code\work\trunk\zgetri.f"
+"C:\dan\research\wavelet_code\work\trunk\zgetrf.f"
+"C:\dan\research\wavelet_code\work\trunk\elliptic_solve_3d_vars.f90"
+"C:\dan\research\wavelet_code\work\trunk\additional_nodes.f90"
+"C:\dan\research\wavelet_code\work\trunk\io_3d_vars.f90"
+"C:\dan\research\wavelet_code\work\trunk\wavelet_3d_wrk_vars.f90"
+"C:\dan\research\wavelet_code\work\trunk\wavelet_3d.f90"
+"C:\dan\research\wavelet_code\work\trunk\wavelet_3d_wrk.f90"
+"C:\dan\research\wavelet_code\work\trunk\elliptic_solve_3d.f90"
+"C:\dan\research\wavelet_code\work\trunk\input_files_reader.f90"
+"C:\dan\research\wavelet_code\work\trunk\wavelet_filters_vars.f90"
+"C:\dan\research\wavelet_code\work\trunk\util_3d.f90"
+"C:\dan\research\wavelet_code\work\trunk\vector_util.f90"
+"C:\dan\research\wavelet_code\work\trunk\wavelet_filters.f90"
+"C:\dan\research\wavelet_code\work\trunk\TestCases\SmallVortexArrayTest1\case_small_vortex_array.f90"
+"C:\dan\research\wavelet_code\work\trunk\TestCases\SmallVortexArrayTest1\case_small_vortex_array.PARAMS.f90"
+"C:\dan\research\wavelet_code\work\trunk\endienness_small.f90"
 "C:\dan\research\wavelet_code\work\trunk\io_3d.f90"
 "C:\dan\research\wavelet_code\work\trunk\default_util.f90"
+"C:\dan\research\wavelet_code\work\trunk\fft\ch_resolution_fs.f90"
+"C:\dan\research\wavelet_code\work\trunk\read_data_wray.f90"
+"C:\dan\research\wavelet_code\work\trunk\read_netcdf.f90"
+"C:\dan\research\wavelet_code\work\trunk\fft\spectra.f90"
+"C:\dan\research\wavelet_code\work\trunk\read_init.f90"
+"C:\dan\research\wavelet_code\work\trunk\time_int_cn.f90"
+"C:\dan\research\wavelet_code\work\trunk\time_int_krylov_3d.f90"
 "C:\dan\research\wavelet_code\work\trunk\wlt_3d_main.f90"
+"C:\dan\research\wavelet_code\work\trunk\reverse_endian.f"
+"C:\dan\research\wavelet_code\work\trunk\r1mach.f"
+"C:\dan\research\wavelet_code\work\trunk\needblas.f"
+"C:\dan\research\wavelet_code\work\trunk\gaussq.f"
+"C:\dan\research\wavelet_code\work\trunk\fft\fftpacktvms.f"
+"C:\dan\research\wavelet_code\work\trunk\dtrsm.f"
+"C:\dan\research\wavelet_code\work\trunk\dqage.f"
+"C:\dan\research\wavelet_code\work\trunk\dqag.f"
+"C:\dan\research\wavelet_code\work\trunk\dgels.f"
+"C:\dan\research\wavelet_code\work\trunk\dgeev.f"
+"C:\dan\research\wavelet_code\work\trunk\dgamma.f"
+"C:\dan\research\wavelet_code\work\trunk\derfc.f"
+"C:\dan\research\wavelet_code\work\trunk\derf.f"
+"C:\dan\research\wavelet_code\work\trunk\d1mach.f"
 ]
-Creating temporary file "C:\DOCUME~1\dan\LOCALS~1\Temp\RSP98.tmp" with contents
+Creating temporary file "C:\DOCUME~1\dan\LOCALS~1\Temp\RSPE3.tmp" with contents
 [
 netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x1dcd6500 /subsystem:console /incremental:no /pdb:"Release/wlt_3d.pdb" /debug /machine:I386 /out:"Release/wlt_3d.exe" 
 .\Release\additional_nodes.obj
@@ -63,13 +106,56 @@ netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.
 .\Release\zgetrf.obj
 .\Release\zgetri.obj
 ]
-Creating command line "link.exe @C:\DOCUME~1\dan\LOCALS~1\Temp\RSP98.tmp"
+Creating command line "link.exe @C:\DOCUME~1\dan\LOCALS~1\Temp\RSPE3.tmp"
 <h3>Output Window</h3>
 Compiling Fortran...
-io_3d.i90
+shared_modules.i90
 df: info: Some interprocedural optimizations may be disabled when compiling into separate object files
+fft.interface.temperton.i90
+fft.i90
+wavelet_3d_vars.i90
+fft_util.i90
+zgetri.i
+zgetrf.i
+elliptic_solve_3d_vars.i90
+additional_nodes.i90
+io_3d_vars.i90
+wavelet_3d_wrk_vars.i90
+wavelet_3d.i90
+wavelet_3d_wrk.i90
+elliptic_solve_3d.i90
+input_files_reader.i90
+wavelet_filters_vars.i90
+util_3d.i90
+vector_util.i90
+wavelet_filters.i90
+case_small_vortex_array.i90
+case_small_vortex_array.PARAMS.i90
+endienness_small.i90
+io_3d.i90
 default_util.i90
+ch_resolution_fs.i90
+read_data_wray.i90
+read_netcdf.i90
+spectra.i90
+read_init.i90
+time_int_cn.i90
+time_int_krylov_3d.i90
 wlt_3d_main.i90
+reverse_endian.i
+r1mach.i
+needblas.i
+gaussq.i
+fftpacktvms.i
+dtrsm.i
+dqage.i
+dqag.i
+dgels.i
+dgeev.i
+dgamma.i
+derfc.i
+derf.i
+d1mach.i
 Linking...
 
 

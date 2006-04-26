@@ -1,9 +1,0 @@
-smalltest1_cn_adaptive    
-0             # begin station          
-0             # end station
-0.0           # eps post
-0.0           # eps simulation
-1.0           #viscosity
-5             # j_out
-T             # mk_amira_fmt (raw for now)
-T             # make psi format

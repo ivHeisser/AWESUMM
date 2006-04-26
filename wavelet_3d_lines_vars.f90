@@ -5,8 +5,6 @@ MODULE wlt_trns_vars
   INTEGER ,PARAMETER :: TYPE_DB = DB_TYPE_LINES ! so main knows which db module is being used.
 
   !=========================== Public variables related to lines db tranforms =========================================
-  INTEGER, DIMENSION (:), ALLOCATABLE :: lv_intrnl
-  INTEGER, DIMENSION (:,:,:), ALLOCATABLE :: lv_bnd
   INTEGER, DIMENSION (:), ALLOCATABLE :: lv,lvj
 !OLD  INTEGER, DIMENSION (:,:), ALLOCATABLE :: nlv,nlvj
 
