@@ -93,7 +93,7 @@ LINK32=link.exe
 # Begin Source File
 
 SOURCE=..\additional_nodes.f90
-NODEP_F90_ADDIT=\
+DEP_F90_ADDIT=\
 	".\Debug\precision.mod"\
 	".\Debug\wlt_vars.mod"\
 	
@@ -101,7 +101,7 @@ NODEP_F90_ADDIT=\
 # Begin Source File
 
 SOURCE=.\c_wlt_inter.f90
-NODEP_F90_C_WLT=\
+DEP_F90_C_WLT=\
 	".\Debug\field.mod"\
 	".\Debug\io_3D.mod"\
 	".\Debug\pde.mod"\
@@ -114,7 +114,7 @@ NODEP_F90_C_WLT=\
 # Begin Source File
 
 SOURCE=..\elliptic_solve_3d_vars.f90
-NODEP_F90_ELLIP=\
+DEP_F90_ELLIP=\
 	".\Debug\precision.mod"\
 	
 # End Source File
@@ -125,14 +125,14 @@ SOURCE=..\endienness_small.f90
 # Begin Source File
 
 SOURCE=..\input_files_reader.f90
-NODEP_F90_INPUT=\
+DEP_F90_INPUT=\
 	".\Debug\precision.mod"\
 	
 # End Source File
 # Begin Source File
 
 SOURCE=..\io_3d.f90
-NODEP_F90_IO_3D=\
+DEP_F90_IO_3D=\
 	".\Debug\additional_nodes.mod"\
 	".\Debug\elliptic_vars.mod"\
 	".\Debug\endianness_mod.mod"\
@@ -164,12 +164,12 @@ SOURCE=..\shared_modules.f90
 # End Source File
 # Begin Source File
 
-SOURCE=.\user_case_stubs.f90
+SOURCE=..\user_case_stubs.f90
 # End Source File
 # Begin Source File
 
 SOURCE=..\wavelet_3d.f90
-NODEP_F90_WAVEL=\
+DEP_F90_WAVEL=\
 	".\Debug\precision.mod"\
 	".\Debug\sizes.mod"\
 	".\Debug\wlt_trns_vars.mod"\
@@ -179,14 +179,14 @@ NODEP_F90_WAVEL=\
 # Begin Source File
 
 SOURCE=..\wavelet_3d_vars.f90
-NODEP_F90_WAVELE=\
+DEP_F90_WAVELE=\
 	".\Debug\precision.mod"\
 	
 # End Source File
 # Begin Source File
 
 SOURCE=..\wavelet_3d_wrk.f90
-NODEP_F90_WAVELET=\
+DEP_F90_WAVELET=\
 	".\Debug\additional_nodes.mod"\
 	".\Debug\field.mod"\
 	".\Debug\io_3D_vars.mod"\
@@ -203,14 +203,14 @@ NODEP_F90_WAVELET=\
 # Begin Source File
 
 SOURCE=..\wavelet_3d_wrk_vars.f90
-NODEP_F90_WAVELET_=\
+DEP_F90_WAVELET_=\
 	".\Debug\wlt_vars.mod"\
 	
 # End Source File
 # Begin Source File
 
 SOURCE=..\wavelet_filters_vars.f90
-NODEP_F90_WAVELET_F=\
+DEP_F90_WAVELET_F=\
 	".\Debug\precision.mod"\
 	
 # End Source File

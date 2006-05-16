@@ -35,6 +35,7 @@ MODULE util_vars
   USE precision
   PUBLIC
   REAL (pr), DIMENSION (:), ALLOCATABLE :: dA
+  REAL (pr), DIMENSION (:,:), ALLOCATABLE :: dA_level
   Real (pr) :: sumdA ! sumdA = sum(dA) calculated in weigths routine
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: x
 END MODULE util_vars

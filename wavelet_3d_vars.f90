@@ -37,13 +37,13 @@ MODULE wlt_vars
   INTEGER ::  n_diff
   INTEGER ::  j_lev, j_lev_init, j_full, j_mn, j_mx
   INTEGER ::  dim
-  INTEGER, PARAMETER ::  nbhd = 1, n_df = 5, n_wlt_fmly = 1, n_trnsf_type = 2
+  INTEGER, PARAMETER ::  nbhd = 1, n_df = 5, n_wlt_fmly = 1, n_trnsf_type = 1
   INTEGER, DIMENSION(0:n_wlt_fmly) :: n_prdct, n_updt
   INTEGER, DIMENSION(3) :: mxyz, prd, grid	  ! Oleg: dimensionality should not be hardwired
   INTEGER, DIMENSION(0:n_wlt_fmly,0:n_trnsf_type) ::  n_assym_prdct, n_assym_updt,n_assym_prdct_bnd,n_assym_updt_bnd
   INTEGER, DIMENSION(0:n_df) ::  nd_assym, nd_assym_bnd, nd2_assym, nd2_assym_bnd
   INTEGER, DIMENSION(0:n_df) ::  upwind = (/0,0,1,1,0,0/), downwind = (/0,0,0,0,1,1/) !Note if upwind=1, downwind=0 or vise versa
-  INTEGER, DIMENSION(0:n_trnsf_type) ::  wlt_upwind = (/0,0,0/), wlt_downwind = (/0,0,0/) !Note if upwind=1, downwind=0 or vise versa
+  INTEGER, DIMENSION(0:n_wlt_fmly) ::  wlt_upwind = (/0,0/), wlt_downwind = (/0,0/) !Note if upwind=1, downwind=0 or vise versa
   LOGICAL :: BNDzone
   ! OLEG: need to make flexible dimension and not hardwired
   INTEGER , DIMENSION(6)::  ibnd, nbnd, ibc   ! Oleg: dimensionality should not be hardwired

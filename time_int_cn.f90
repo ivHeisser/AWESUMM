@@ -52,13 +52,17 @@ SUBROUTINE time_adv_cn (u, p, nwlt_in, t_local)
   IF(ALLOCATED(err_mask)) DEALLOCATE (err_mask); ALLOCATE (err_mask(1:nwlt_in));err_mask = 1.0_pr
   IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
      !--Set up mask
-     IF(ALLOCATED(penal)) DEALLOCATE (penal); ALLOCATE (penal(1:nwlt_in)); penal = user_chi(nwlt_in,t_local)
+     IF(ALLOCATED(penal)) DEALLOCATE (penal)
+     ALLOCATE (penal(1:nwlt_in))
+     penal = user_chi(nwlt_in,t_local)
      !--Set up mask for error calculation (exclude obstacle)
      err_mask = 1.0_pr-eta*user_chi(nwlt_in,t_local)
   END IF
 
   !--Allocate array for velocity at previous time step
-  IF (ALLOCATED(u_prev_timestep)) DEALLOCATE(u_prev_timestep) ; ALLOCATE (u_prev_timestep(1:n)); u_prev_timestep = 0.0_pr
+  IF (ALLOCATED(u_prev_timestep)) DEALLOCATE(u_prev_timestep) 
+  ALLOCATE (u_prev_timestep(1:n))
+  u_prev_timestep = 0.0_pr
 
   err = 1e10_pr
   k = 1
@@ -103,8 +107,8 @@ SUBROUTINE time_adv_cn (u, p, nwlt_in, t_local)
 		   DO ierr =1,n_integrated
 		       err4(ierr) = MAX(SUM(dA*err_mask)*scl_global(ierr)**2,SUM(u_small_2(:,ierr)**2.0_pr*dA*err_mask))
                err3(ierr) = &
-                  SQRT(SUM( (u_big(:,ierr)-u_small_2(:,ierr))**2.0_pr*dA*err_mask)/MAX(SUM(dA*err_mask)*scl_global(ierr)**2,SUM(u_small_2(:,ierr)**2.0_pr*dA*err_mask))) !--L2 error 
-               PRINT *,'Relative error ', ierr ,  err3(ierr)
+                  SQRT(SUM( (u_big(:,ierr)-u_small_2(:,ierr))**2*dA*err_mask)/MAX(SUM(dA*err_mask)*scl_global(ierr)**2,SUM(u_small_2(:,ierr)**2*dA*err_mask))) !--L2 error 
+               PRINT *,'Relative error ', ierr ,  err3(ierr),  err4(ierr)
            END DO
 		   err = MAXVAL( err3 )
            PRINT *,'Using Relative Error '
@@ -192,7 +196,7 @@ SUBROUTINE time_step_cn (u_in, u_out, du, p, u_force, nwlt_in)
   IF(SUM(nbnd) /= 0) THEN
      CALL user_algebraic_BC_rhs (rhs_local, ne, ng, j_lev)
      rhs_BC_local = 0.0_pr
-     CALL user_algebraic_BC (rhs_BC_local, u_in, nwlt_in, n_integrated, j_lev, meth)
+     CALL user_algebraic_BC (rhs_BC_local, u_in, nwlt_in, n_integrated, j_lev, meth) 
      rhs_local = rhs_local - rhs_BC_local 
 !!$     WHERE ( rhs_BC_local /= 0.0_pr ) rhs_local = rhs_local - rhs_BC_local 
   END IF

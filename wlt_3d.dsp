@@ -43,8 +43,8 @@ RSC=rc.exe
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE F90 /compile_only /include:"Release/" /nologo /warn:nofileopt
-# ADD F90 /assume:protect_constant /browser /check:bounds /check:power /check:overflow /compile_only /debug:full /fpp /include:"Release/" /nologo /warn:argument_checking /warn:declarations /warn:nofileopt
-# SUBTRACT F90 /assume:noprotect_constant /check:arg_temp_created /check:underflow /fpscomp:general /fpscomp:logicals /fpscomp:filesfromcmd /fpscomp:ioformat
+# ADD F90 /assume:protect_constant /browser /check:bounds /check:format /check:output_conversion /compile_only /debug:none /fpp /include:"Release/" /nologo /warn:argument_checking /warn:declarations /warn:nofileopt
+# SUBTRACT F90 /assume:buffered_io /assume:dummy_aliases /assume:noaccuracy_sensitive /assume:noprotect_constant /check:arg_temp_created /check:noflawed_pentium /check:overflow /check:underflow /fpscomp:general /fpscomp:logicals /fpscomp:filesfromcmd /fpscomp:ioformat /transform_loops
 # ADD BASE CPP /nologo /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /c
 # ADD CPP /nologo /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /c
 # ADD BASE RSC /l 0x409 /d "NDEBUG"

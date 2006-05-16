@@ -693,7 +693,7 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
 			u_old = u
            END IF
 
-     IF (t  > twrite ) THEN  
+     IF (t  >= twrite ) THEN  
 	 
 	     
         !--Save the solution

@@ -26,7 +26,7 @@ function [u,x,y,z,nx,ny,nz,dim] = inter3d(file,eps,bounds,plot_component,j,stati
     if isunix
         !\rm inp.dat
     else
-       % delete('inp.dat')
+        delete('inp.dat')
     end
 
 %------------------- reading unformated file
@@ -89,6 +89,6 @@ function [u,x,y,z,nx,ny,nz,dim] = inter3d(file,eps,bounds,plot_component,j,stati
 if isunix
     !\rm wrk.dat
 else
-    %delete('wrk.dat')
+    delete('wrk.dat')
 end
 
