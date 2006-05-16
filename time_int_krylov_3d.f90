@@ -35,7 +35,9 @@ SUBROUTINE kry_time_step (u, p,  nwlt_in, ddt, t_local)
 
   nttl = nwlt_in*n_integrated
 
-  IF (ALLOCATED(u_prev_timestep)) DEALLOCATE(u_prev_timestep) ; ALLOCATE (u_prev_timestep(1:nttl)) ; u_prev_timestep = u
+  IF (ALLOCATED(u_prev_timestep)) DEALLOCATE(u_prev_timestep)
+  ALLOCATE (u_prev_timestep(1:nttl))
+  u_prev_timestep = u
 
   n = nttl
   ne = n_integrated

@@ -185,8 +185,8 @@ PRINT *,'WRITING HEADER: ', header(1:INDEX(header,'@'))
   WRITE (1) n_prdct(0:n_wlt_fmly), n_updt(0:n_wlt_fmly), n_assym_prdct(0:n_wlt_fmly,0),&
             n_assym_updt(0:n_wlt_fmly,0),n_assym_prdct_bnd(0:n_wlt_fmly,0),&
             n_assym_updt_bnd(0:n_wlt_fmly,0), COUNT(n_var_save), save_vort, &
-            nxyz(1:3), mxyz(1:3),&
-            prd(1:3), grid(1:3),&
+            nxyz(1:dim), mxyz(1:dim),&
+            prd(1:dim), grid(1:dim),&
             j_mn, j_mx, j_lev, nlocal, it, iwrite,&
             n_var, n_integrated, n_time_levels
    WRITE (1) t, dt
@@ -218,8 +218,7 @@ PRINT *,'WRITING HEADER: ', header(1:INDEX(header,'@'))
 		    MINVAL(u(:,n_var_index(ie))),MAXVAL(u(:,n_var_index(ie)))
 
      !DEBUG PRINT *,'MAXVAL = ', MAXVAL(u(1:nlocal, n_var_index(ie)))
-        WRITE (1) u_variable_names( ie ) 
-        WRITE (1) ie ! 04/03/2006: Oleg's change - need this to recover the original ie and use scl(ie) or analogous variables
+        WRITE (1) u_variable_names( ie ), ie ! 04/03/2006: Oleg's change - need this to recover the original ie and use scl(ie) or analogous variables
         WRITE (1) u(1:nlocal, n_var_index(ie))
      END IF
   END DO
@@ -327,8 +326,8 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
      READ (10) n_prdct(0:n_wlt_fmly_tmp), n_updt(0:n_wlt_fmly_tmp), n_assym_prdct(0:n_wlt_fmly_tmp,0),&
                n_assym_updt(0:n_wlt_fmly_tmp,0),n_assym_prdct_bnd(0:n_wlt_fmly_tmp,0),&
                n_assym_updt_bnd(0:n_wlt_fmly_tmp,0), card_n_var_save, save_vort, &
-               nxyz(1:3), mxyz_tmp(1:3),&
-               prd(1:3), grid(1:3),&
+               nxyz(1:dim), mxyz_tmp(1:dim),&
+               prd(1:dim), grid(1:dim),&
                j_mn_read, j_mx, j_lev, nwlt, it, iwrite,&
                n_var_rst_file, n_integrated_tmp, n_time_levels
 
@@ -482,14 +481,13 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
 
         ie_found(:) = .FALSE.
         DO ie = 1, card_n_var_save 
-           READ (10) tmp_name_str
-            
+           READ (10) tmp_name_str, u_slot ! 04/03/2006: Oleg's change - need this to put variable to the original ie location
+
            found = .FALSE.
            DO ie2 = 1,  n_var
 
               IF(INDEX(u_variable_names( ie2 ), &
                    TRIM(ADJUSTL(tmp_name_str)) ) /= 0 ) THEN
-                 READ (10) u_slot ! 04/03/2006: Oleg's change - need this to put variable to the original ie location
                  READ (10) u(1:nwlt,u_slot)
                  ie_found(ie2) = .TRUE.
                  found = .TRUE.
@@ -531,7 +529,7 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
         ! if we saved vorticity then add dim to card_n_var_save 
         if( save_vort == 1 ) card_n_var_save = card_n_var_save + dim
         DO WHILE ( ie <= card_n_var_save .AND. .NOT. done )
-           READ (10) tmp_name_str
+           READ (10) tmp_name_str, u_slot! 04/03/2006: Oleg's change - need this to put variable to the original ie location
            !PRINT *, 'Read var name header: ', tmp_name_str 
            !find if this variable is requested in u_variable_names
            i=1; found = .FALSE.
@@ -539,7 +537,6 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
               !PRINT *,' cmp ', u_variable_names( i ), tmp_name_str
               IF( do_read_all_vars .OR. INDEX(u_variable_names( i ), &
                    TRIM(ADJUSTL(tmp_name_str)) ) /= 0 ) THEN
-                 READ (10) u_slot ! 04/03/2006: Oleg's change - need this to put variable to the original ie location
                  found = .TRUE. 
                  num_found = num_found+1
               ELSE
@@ -552,7 +549,6 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
               IF(u_slot /= i) THEN
                  WRITE(*,'("i=",I8," u_slot=",I8)') i,u_slot
                  WRITE(*,'("WARNING: SUBROUTINE read_solution - possible error u_slot /= i")') 
-                 PAUSE
               END IF
               u_slot = i !put var in same place as its name in u_variable_names
               PRINT *, 'Reading var: ', tmp_name_str , i
@@ -919,10 +915,13 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
        ' w2 !underrelaxation factor for weighted Jacoby (inner points)')
 
   call input_real ('W3',w3 ,'stop', &
-       ' !underrelaxation factor for weighted Jacoby (boundary points)')
+       ' w3 !underrelaxation factor for weighted Jacoby (boundary points)')
 
-  call input_real ('W4',w4 ,'stop', &
-       ' !underrelaxation factor for weighted Jacoby (boundary points)')
+  call input_real ('W_min',w_min ,'stop', &
+       ' w_min !correction factor')
+
+  call input_real ('W_max',w_max ,'stop', &
+       ' w_max !correction factor')
   
   call input_integer ('itime',itime,'stop', &
        ' itime ! 0- Euler first-order, 1- Rotational first-order, 2- Second-order, 3-Semi-implicit second-order')
@@ -980,6 +979,7 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
 !*********************************************************************************
 !                       unused variables 
 !*********************************************************************************
+     imask_obstacle = .FALSE.
 !!$  call input_logical ('obstacle',imask_obstacle,'stop', &
 !!$       ' imask_obstacle! TRUE - there is an obstacle defined')
 !!$ 
@@ -1039,16 +1039,16 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
 
 
 !**************** Predefeine maximum assymetry allowed ***********************************
-  DO trnsf_type = 1, n_trnsf_type !0 - regular, 1 - inernal
-     n_assym_prdct(:,trnsf_type)     = 2*n_prdct+3 !  N_assym_prdct for regualr wavelet transform       %
-     n_assym_prdct_bnd(:,trnsf_type) = 2*n_prdct+3 !  N_assym_prdct_bnd for regualr wavelet transform   % 
-     n_assym_updt(:,trnsf_type)      = 2*n_updt +3 !  N_assym_updt for regualr wavelet transform        %
-     n_assym_updt_bnd(:,trnsf_type)  = 2*n_updt +3 !  N_assym_updt_bnd for regualr wavelet transform    %
+  DO trnsf_type = 0, n_trnsf_type !0 - regular, 1 - inernal
+     n_assym_prdct(:,trnsf_type)     = MAX(0*n_prdct,n_prdct)!0 !  N_assym_prdct for regualr wavelet transform       %
+     n_assym_prdct_bnd(:,trnsf_type) = MAX(0*n_prdct,n_prdct)!1 !  N_assym_prdct_bnd for regualr wavelet transform   % 
+     n_assym_updt(:,trnsf_type)      = MAX(0*n_updt, n_updt)!0 !  N_assym_updt for regualr wavelet transform        %
+     n_assym_updt_bnd(:,trnsf_type)  = MAX(0*n_updt, n_updt)!1 !  N_assym_updt_bnd for regualr wavelet transform    %
   END DO
-  nd_assym_high        = 0!2*n_diff +3 !  Nd_assym_high                                     %
-  nd_assym_bnd_high    = 1!2*n_diff +3 !  Nd_assym_bnd_high                                 %
-  nd2_assym_high       = 0!2*n_diff +3 !  Nd2_assym_high                                    %
-  nd2_assym_bnd_high   = 2!2*n_diff +3 !  Nd2_assym_bnd_high                                %
+  nd_assym_high        = MAX(0,n_diff)!0 !  Nd_assym_high                                     %
+  nd_assym_bnd_high    = MAX(1,n_diff)!1 !  Nd_assym_bnd_high                                 %
+  nd2_assym_high       = MAX(0,n_diff) !  Nd2_assym_high                                    %
+  nd2_assym_bnd_high   = MAX(2,n_diff) !  Nd2_assym_bnd_high                                %
   nd_assym_low         = 0!2*n_diff +3 !  Nd_assym_low                                      %
   nd_assym_bnd_low     = 1!2*n_diff +3 !  Nd_assym_bnd_low                                  %
   nd2_assym_low        = 0!2*n_diff +3 !  Nd2_assym_low                                     %
@@ -1060,7 +1060,7 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
   nd2_assym =    (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
   nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/) 
 
-nbnd = 0
+  nbnd = 0
   ibnd=imp6(i_h)
   ibc=imp6(i_l)
   PRINT *,'ibnd:',ibnd,'ibc:',ibc

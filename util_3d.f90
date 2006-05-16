@@ -190,13 +190,19 @@ SUBROUTINE set_weights()
   USE util_vars
   USE wlt_trns_mod
   IMPLICIT NONE
+  INTEGER :: j
 
     !--Set weights for area/volume associated with each wlt collocation point
     IF(ALLOCATED(dA)) DEALLOCATE (dA)
     ALLOCATE (dA(1:nwlt))
+    IF(ALLOCATED(dA_level)) DEALLOCATE (dA_level)
+    ALLOCATE (dA_level(1:nwlt,1:j_lev))
     CALL weights
 
     PRINT *,'TEST sum dA = ', sum(dA)
+	DO j =1, j_lev
+		WRITE(*,'(" TEST sum dA_(",I2,")=",E12.5)') j, SUM(dA_level(1:Nwlt_lev(j,1),j))
+	END	DO
     PRINT *,'TEST area = ', PRODUCT(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))
     PRINT *,'TEST sum dA/area = ', sum(dA)/PRODUCT(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))
 

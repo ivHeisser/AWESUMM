@@ -1,3 +1,4 @@
+
 local_dir = pwd
 if isunix
     pl = '/'
@@ -15,7 +16,7 @@ cd(local_dir)
 
 global mrkcl mrksz
 mrkcl = 'b'
-mrksz = 1
+mrksz = 2
 
 % plot output from poisson_3d.out
 %
@@ -46,16 +47,17 @@ c_wlt_3d( ...
 , [ 0 20] ...% j_range,
 , 0.0 ...% eps,
 , 0 ...% bounds,
-, 'solution' ...% fig_type,
-, 'surf' ...% plot_type,
+, 'grid' ...% fig_type,
+, 'contour' ...% plot_type,
 , 'none' ...% obstacle,
 , 0 ...% az,
 , 0 ...% el,
 , 0.9 ...% slev,
 , 'Velocity_u_@t' ...% plot_comp,
-, 36 ...% station_num,
+, 3 ...% station_num,
 , 1 ...% fignum,
 , [0 0 0 2]...% x0,
 , [[0 0 1]' [0 0 -1]'] ) % n0 
 grid on
+
 

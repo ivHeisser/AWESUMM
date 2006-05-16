@@ -18,11 +18,22 @@ MODULE user_case
 ! Case elliptic poisson 
   USE precision
   USE wlt_vars
+  USE wavelet_filters_mod
+  USE elliptic_mod
   USE elliptic_vars
-  USE wlt_trns_mod
+  USE wlt_trns_mod									
   USE wlt_trns_vars
   USE wlt_trns_util_mod
-
+  USE io_3d_vars
+  USE util_mod
+  USE util_vars
+  USE share_consts
+  USE pde
+  USE sizes
+  USE share_kry
+  USE vector_util_mod
+  USE field
+  USE input_file_reader
   !
   ! case specific variables
   !
@@ -58,11 +69,6 @@ CONTAINS
   !
   !
   SUBROUTINE  user_setup_pde () 
-    USE precision
-    USE wlt_vars
-    USE share_consts
-    USE pde
-    USE util_mod
     IMPLICIT NONE
     INTEGER :: i
 
@@ -161,7 +167,7 @@ CONTAINS
 	! Setup a scaleCoeff array of we want to tweak the scaling of a variable
 	! ( if scaleCoeff < 1.0 then more points will be added to grid 
 	!
-    ALLOCATE ( scaleCoeff(1:n_var) )
+    ALLOCATE ( scaleCoeff(1:n_var), Umn(1:n_var) )
     scaleCoeff = 1.0_pr
 
     PRINT *, 'n_integrated = ',n_integrated 
@@ -181,11 +187,6 @@ CONTAINS
   ! read variables from input file for this user case 
   !
   SUBROUTINE  user_read_input()
-    USE precision
-    USE share_consts
-    USE pde
-    USE util_mod
-	USE input_file_reader
     IMPLICIT NONE
 
 
@@ -213,10 +214,6 @@ CONTAINS
   ! l_n_var_exact_soln_index - index into the elements of u for which we need to 
   !                            find the exact solution
   SUBROUTINE  user_exact_soln (u, nlocal,  t_local, l_n_var_exact_soln)  
-    USE precision
-	USE util_vars
-    USE share_consts
-    USE pde
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) ::  t_local
@@ -270,23 +267,20 @@ CONTAINS
   END SUBROUTINE  user_exact_soln
 
   SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt)
-    USE precision
-    USE pde
-    USE util_vars
-    USE share_consts
-    USE elliptic_mod
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
     REAL (pr), DIMENSION (nlocal,ne_local) :: f
-
     REAL (pr), INTENT (IN)   :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
+    REAL(pr) :: xp(nlocal,1:dim)
+    REAL (pr), DIMENSION(ne_local) :: scl_u
 
     INTEGER :: i, nb !TEST
+    INTEGER, DIMENSION(ne_local) :: clip
 
-    REAL(pr) :: xp(nlocal,1:dim)
-
+    clip = 0 !no clipping for Dirichlet BC
+    scl_u = 1.0_pr
     !
     ! Set Mean flow
     !
@@ -346,7 +340,7 @@ CONTAINS
 
 
 
-    CALL Linsolve (u(:,1), f(:,1) , tol2, nlocal, 1, 0, Laplace, Laplace_diag)  !
+    CALL Linsolve (u(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_u)  !
 !!$     IF( dim == 2 ) THEN
 !!$        u(:,1) =exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2)/nu_loc(0))&
 !!$               +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)))
@@ -372,9 +366,6 @@ CONTAINS
   !--******************************** 
   SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth)
     !--Defines boundary condition type
-    USE precision
-    USE share_consts
-    USE pde
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu
@@ -391,17 +382,12 @@ CONTAINS
 
   END SUBROUTINE user_algebraic_BC
 
-  SUBROUTINE user_algebraic_BC_diag (Lu, nlocal, ne_local, jlev, meth)
+  SUBROUTINE user_algebraic_BC_diag (Lu_diag, nlocal, ne_local, jlev, meth)
     !--Defines boundary condition type
-    USE precision
-    USE share_consts
-    USE pde
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
-    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu
-
-    INTEGER :: ie, ii, shift
-    REAL (pr), DIMENSION (nlocal,ne_local) :: du, d2u
+    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu_diag
+    REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
 
   !
   ! There are periodic BC conditions
@@ -413,9 +399,6 @@ CONTAINS
 
   SUBROUTINE user_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
     !--Sets rhs for boundary conditions
-    USE precision
-    USE share_consts
-    USE pde
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: ne_local, nlocal, jlev
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: rhs
@@ -427,10 +410,150 @@ CONTAINS
 
   END SUBROUTINE user_algebraic_BC_rhs
 
+  SUBROUTINE user_project (u, p, nlocal, meth)
+    !--Makes u divergence free
+    IMPLICIT NONE
+
+    INTEGER, PARAMETER :: ne_local = 1
+    INTEGER, INTENT (IN) :: meth, nlocal
+    REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
+    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: u
+
+    !------------ not used in this case
+
+  END SUBROUTINE user_project
+
+!==================================================================
+!!$  FUNCTION Laplace (jlev, u, nlocal, ne_local, meth)
+!!$    IMPLICIT NONE
+!!$    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
+!!$    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
+!!$    REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace
+!!$
+!!$    INTEGER :: i, ii, ie, meth1, meth2, idim, shift
+!!$    REAL (pr), DIMENSION (ne_local, nlocal, dim) :: du
+!!$    REAL (pr), DIMENSION (MAX(ne_local,dim), nlocal, dim)      :: d2u
+!!$    REAL (pr), DIMENSION (MAX(ne_local,dim), nlocal, dim)      :: du_dummy ! passed when only calculating 1st derivative.
+!!$    INTEGER :: face_type, nloc
+!!$    INTEGER, DIMENSION(0:dim) :: i_p_face
+!!$    INTEGER, DIMENSION(dim) :: face
+!!$    INTEGER, DIMENSION(nwlt) :: iloc
+!!$
+!!$    meth1 = meth + 2
+!!$    meth2 = meth + 4
+!!$    !
+!!$    ! Find 2nd deriviative of u. 
+!!$    !
+!!$    CALL c_diff_fast (u, du, d2u(1:ne_local, 1:nlocal, 1:dim), jlev, nlocal, meth, 01, ne_local, 1, ne_local)
+!!$    !PRINT *,'Laplace du', MINVAL(du), MAXVAL(du)
+!!$
+!!$    DO ie = 1, ne_local
+!!$       shift = nlocal*(ie-1)
+!!$       !--- Internal points
+!!$       idim = 1
+!!$       Laplace(shift+1:shift+Nwlt_lev(jlev,0)) = d2u( ie ,1:Nwlt_lev(jlev,0),idim)
+!!$       DO idim = 2,dim
+!!$          Laplace(shift+1:shift+Nwlt_lev(jlev,0)) = Laplace(shift+1:SHIFT+Nwlt_lev(jlev,0)) + &
+!!$               d2u(ie ,1:Nwlt_lev(jlev,0),idim)
+!!$       END DO
+!!$       !--Boundary points
+!!$       i_p_face(0) = 1
+!!$       DO i=1,dim
+!!$          i_p_face(i) = i_p_face(i-1)*3
+!!$       END DO
+!!$       DO face_type = 0, 3**dim - 1
+!!$          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+!!$          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+!!$             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+!!$             IF(nloc > 0 ) THEN 
+!!$                IF( face(1) == -1  ) THEN                                 ! Xmin face, entire face
+!!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    !Dirichlet conditions
+!!$                ELSE IF( face(1) == 1 ) THEN                              ! Xmax face, entire face
+!!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    !Dirichlet conditions
+!!$!!!$                Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)    !Neuman conditions
+!!$                ELSE IF( ALL( face(1:2) == (/0,-1/) ) ) THEN              ! Ymin face, edges || to X only, no corners
+!!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    !Dirichlet conditions
+!!$!!!$                Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)    !Neuman conditions
+!!$                ELSE IF( ALL( face(1:2) == (/0,1/) ) ) THEN               ! Ymax face, edges || to X only, no corners
+!!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    !Dirichlet conditions
+!!$!!!$                Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)    !Neuman conditions
+!!$                ELSE IF( dim == 3 .AND. ALL( face == (/0,0,-1/) ) ) THEN  ! Zmin face, no edges no cornres
+!!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    !Dirichlet conditions
+!!$!!!$                Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),3)    !Neuman conditions
+!!$                ELSE IF( dim == 3 .AND. ALL( face == (/0,0,1/) ) ) THEN   ! Zmax face, no edges no cornres
+!!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    !Dirichlet conditions
+!!$!!!$                Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),3)    !Neuman conditions
+!!$                END IF
+!!$             END IF
+!!$          END IF
+!!$       END DO
+!!$    END DO
+!!$  END FUNCTION Laplace
+!!$
+!!$  FUNCTION Laplace_diag (jlev,  nlocal, ne_local, meth)
+!!$    IMPLICIT NONE
+!!$    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
+!!$    REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace_diag
+!!$
+!!$    INTEGER :: i, ii, ie, meth1, meth2, shift
+!!$    REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
+!!$    INTEGER :: face_type, nloc
+!!$    INTEGER, DIMENSION(0:dim) :: i_p_face
+!!$    INTEGER, DIMENSION(dim) :: face
+!!$    INTEGER, DIMENSION(nwlt) :: iloc
+!!$
+!!$    meth1 = meth + 2
+!!$    meth2 = meth + 4
+!!$
+!!$    !PRINT *,'IN Laplace_diag, ne_local = ', ne_local
+!!$
+!!$    DO ie = 1, ne_local
+!!$       shift = nlocal*(ie-1)
+!!$       CALL c_diff_diag ( du, d2u, jlev, nlocal, meth1, meth2, 11)
+!!$
+!!$       Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = d2u(1:Nwlt_lev(jlev,0),1) + d2u(1:Nwlt_lev(jlev,0),2)
+!!$       IF (dim==3) Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = &
+!!$            Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0))+d2u(1:Nwlt_lev(jlev,0),3)
+!!$
+!!$       !--Boundary points
+!!$       i_p_face(0) = 1
+!!$       DO i=1,dim
+!!$          i_p_face(i) = i_p_face(i-1)*3
+!!$       END DO
+!!$       DO face_type = 0, 3**dim - 1
+!!$          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+!!$          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+!!$             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+!!$             IF(nloc > 0 ) THEN ! 3-D case only
+!!$                IF( face(1) == -1  ) THEN                                    ! Xmin face, entire face
+!!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!$                ELSE IF( face(1) == 1 ) THEN                                 ! Xmax face, entire face
+!!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!$!!!$                Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)  !Neuman conditions
+!!$                ELSE IF( ALL( face(1:2) == (/0,-1/) ) ) THEN                 ! Ymin face, edges || to X only, no corners
+!!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!$!!!$                Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
+!!$                ELSE IF( ALL( face(1:2) == (/0,1/) ) ) THEN                  ! Ymax face, edges || to X only, no corners
+!!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!$!!!$                Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
+!!$                ELSE IF( dim == 3 .AND. ALL( face == (/0,0,-1/) ) ) THEN     ! Zmin face, no edges no cornres
+!!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!$!!!$                Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),3)  !Neuman conditions
+!!$                ELSE IF( dim == 3 .AND. ALL( face == (/0,0,1/) ) ) THEN      ! Zmax face, no edges no cornres
+!!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!$!!!$                Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),3)  !Neuman conditions
+!!$                END IF
+!!$             END IF
+!!$          END IF
+!!$       END DO
+!!$    END DO
+!!$
+!!$  END FUNCTION Laplace_diag
+!!$
+!!$!==================================================================
+!!$
+
   FUNCTION Laplace (jlev, u, nlocal, ne_local, meth)
-    USE precision
-    USE sizes
-    USE pde
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
@@ -526,19 +649,19 @@ CONTAINS
                    Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    !Dirichlet conditions
                 ELSE IF( face(1) == 1 ) THEN                              ! Xmax face, entire face
                    Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    !Dirichlet conditions
-!!$                Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)    !Neuman conditions
+!!!$                Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)    !Neuman conditions
                 ELSE IF( ALL( face(1:2) == (/0,-1/) ) ) THEN              ! Ymin face, edges || to X only, no corners
                    Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    !Dirichlet conditions
-!!$                Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)    !Neuman conditions
+!!!$                Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)    !Neuman conditions
                 ELSE IF( ALL( face(1:2) == (/0,1/) ) ) THEN               ! Ymax face, edges || to X only, no corners
                    Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    !Dirichlet conditions
-!!$                Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)    !Neuman conditions
+!!!$                Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)    !Neuman conditions
                 ELSE IF( dim == 3 .AND. ALL( face == (/0,0,-1/) ) ) THEN  ! Zmin face, no edges no cornres
                    Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    !Dirichlet conditions
-!!$                Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),3)    !Neuman conditions
+!!!$                Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),3)    !Neuman conditions
                 ELSE IF( dim == 3 .AND. ALL( face == (/0,0,1/) ) ) THEN   ! Zmax face, no edges no cornres
                    Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))    !Dirichlet conditions
-!!$                Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),3)    !Neuman conditions
+!!!$                Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),3)    !Neuman conditions
                 END IF
              END IF
           END IF
@@ -549,9 +672,6 @@ CONTAINS
   END FUNCTION Laplace
 
   FUNCTION Laplace_diag (jlev,  nlocal, ne_local, meth)
-    USE precision
-    USE sizes
-    USE pde
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
     REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace_diag
@@ -572,10 +692,8 @@ CONTAINS
        IF(divgrad) THEN  !-------------- div(grad) option
           CALL c_diff_diag ( du, d2u, jlev, nlocal, meth1, meth2, -11)
        ELSE
-	      PRINT *,'ENTERING c_diff_diag'
-		  !ERROR while entering the subroutine'
+          !ERROR while entering the subroutine'
           CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 11)
-		  PRINT *, 'LEAVING c_diff_diag'
        END IF
 
        Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = d2u(1:Nwlt_lev(jlev,0),1) + d2u(1:Nwlt_lev(jlev,0),2)
@@ -599,19 +717,19 @@ CONTAINS
                    Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
                 ELSE IF( face(1) == 1 ) THEN                                 ! Xmax face, entire face
                    Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-!!$                Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)  !Neuman conditions
+!!!$                Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)  !Neuman conditions
                 ELSE IF( ALL( face(1:2) == (/0,-1/) ) ) THEN                 ! Ymin face, edges || to X only, no corners
                    Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-!!$                Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
+!!!$                Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
                 ELSE IF( ALL( face(1:2) == (/0,1/) ) ) THEN                  ! Ymax face, edges || to X only, no corners
                    Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-!!$                Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
+!!!$                Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
                 ELSE IF( dim == 3 .AND. ALL( face == (/0,0,-1/) ) ) THEN     ! Zmin face, no edges no cornres
                    Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-!!$                Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),3)  !Neuman conditions
+!!!$                Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),3)  !Neuman conditions
                 ELSE IF( dim == 3 .AND. ALL( face == (/0,0,1/) ) ) THEN      ! Zmax face, no edges no cornres
                    Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-!!$                Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),3)  !Neuman conditions
+!!!$                Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),3)  !Neuman conditions
                 END IF
              END IF
           END IF
@@ -622,12 +740,6 @@ CONTAINS
   END FUNCTION Laplace_diag
 
   FUNCTION user_rhs (u_integrated,p)
-    USE precision
-    USE sizes
-    USE pde
-    USE share_kry
-	USE vector_util_mod
-	USE field
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: p
@@ -666,9 +778,6 @@ CONTAINS
 
   ! find Jacobian of Right Hand Side of the problem
   FUNCTION user_Drhs (u, u_prev_timestep_loc, meth)
-    USE share_kry
-    USE precision
-    USE pde
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
 	!u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
@@ -745,9 +854,6 @@ CONTAINS
   ! Uses u_prev_timestep, which is global flat (1D ) array set in time_step_cn()
   !
   FUNCTION user_Drhs_diag (meth)
-    USE share_kry
-    USE precision
-    USE pde
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (n) :: user_Drhs_diag
@@ -792,35 +898,8 @@ CONTAINS
     END IF
   END FUNCTION user_Drhs_diag
 
-  SUBROUTINE user_project (u, p, nlocal, meth)
-    !--Makes u divergence free
-    USE precision
-    USE pde
-    USE vector_util_mod
-    USE elliptic_mod
-    IMPLICIT NONE
-
-    INTEGER, INTENT (IN) :: meth, nlocal
-    REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
-    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: u
-
-    REAL (pr), DIMENSION (nlocal) :: dp
-    REAL (pr), DIMENSION (nlocal) :: f
-    INTEGER, PARAMETER :: ne = 1
-    INTEGER, DIMENSION(ne) :: clip 
-
-    !--Make u  divergence free
-    dp = 0.0_pr
-	clip = 1
-	f = div(u(:,1:dim)  ,nlocal,j_lev,meth+4)
-    CALL Linsolve (dp, f , tol2, nlocal, 1, clip, Laplace, Laplace_diag)  !
-    u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth+2)
-    p = p + dp/dt
-  END SUBROUTINE user_project
 
   FUNCTION user_chi (nlocal, t_local )
-    USE precision
-    USE pde
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
@@ -837,33 +916,23 @@ CONTAINS
 ! startup_flag - 0 when adapting to IC,then 1 inmain integration loop
 !
 !
-SUBROUTINE user_stats ( u ,j_mn, startup_flag)
-  USE precision
-  USE pde
-  USE sizes
-  USE fft_module
-  USE spectra_module
-  IMPLICIT NONE
-  REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
-  INTEGER , INTENT (IN) :: j_mn 
-  INTEGER , INTENT (IN) :: startup_flag
-  CHARACTER (LEN=256)  :: filename
-! CHARACTER (LEN=256)             :: file_out
-  INTEGER outputfileUNIT
-  REAL (pr) :: area !area of domain to normalize dA
-  REAL (pr) :: ttke
-  INTEGER count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask
+  SUBROUTINE user_stats ( u ,j_mn, startup_flag)
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: startup_flag
+    INTEGER , INTENT (IN) :: j_mn 
+    REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
+  END SUBROUTINE user_stats
 
-
-END SUBROUTINE user_stats
-
-
-
+  !
+  ! calculate any additional variables
+  ! 
+  ! arg 
+  ! flag  - 0 calledwhile adapting to IC, 1 - called in main time integration loop
+  !
+  ! These additiona variables are calculated and left in real space.
+  !
   SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift, itype)
     !--Calculates drag and lift on obstacle using penalization formula
-    USE precision
-    USE pde
-    USE share_consts
     IMPLICIT NONE
 
     INTEGER, INTENT (IN) :: itype, n
@@ -880,8 +949,6 @@ END SUBROUTINE user_stats
 
   END SUBROUTINE user_cal_force
 
-
-
   !
   ! calculate any additional variables
   ! 
@@ -891,22 +958,24 @@ END SUBROUTINE user_stats
   ! These additiona variables are calculated and left in real space.
   !
   SUBROUTINE user_additional_vars( t_local, flag )
-    USE PRECISION
-    USE share_consts
-    USE pde
-    USE sizes
-    USE share_kry
-    USE field
-    USE wlt_trns_mod
-    USE vector_util_mod
     IMPLICIT NONE
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
 
 
+    ! Calculate the vorticity if we are in the main integration loop and we
+    ! are saving the solution
+    ! 
+	! NOTE we do not calculate vorticity in initial adaptation because
+	! derivatives are not setup yet (to save memmory)
+	! This shoild be changed eventually DG
+	!
+!!$    IF (flag == 1 .AND. t  > twrite ) THEN 
+!!$       CALL cal_vort (u(:,n0:n0+dim-1), u(:,n_var_vorticity:n_var_vorticity+3-MOD(dim,3)-1), nwlt)
+!!$    END IF
+!!$    PRINT * ,'Calc Vort '
 
   END SUBROUTINE user_additional_vars
-
 
   !
   ! calculate any additional scalar variables
@@ -915,11 +984,6 @@ END SUBROUTINE user_stats
   ! flag  - 0 calledwhile adapting to IC, 1 - called in main time integration loop
   !
   SUBROUTINE user_scalar_vars( flag )
-    USE PRECISION
-    USE share_consts
-    USE pde
-    USE sizes
-    USE share_kry
     IMPLICIT NONE
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
 
@@ -933,14 +997,14 @@ END SUBROUTINE user_stats
   ! Note the order of the components in the scl array
   ! correspond to u_tn, v_tn, w_tn, u_tn-1, v_tn-1, w_tn-1, u_tn-2, v_tn-2, w_tn-2
   ! 
-  SUBROUTINE user_scales(use_default, u, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
+  SUBROUTINE user_scales(use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
        scl, scl_fltwt) !add
     USE precision
     USE pde
     IMPLICIT NONE
     LOGICAL , INTENT(INOUT) :: use_default
     INTEGER, INTENT (IN) :: nlocal, ne_local
-    REAL (pr), DIMENSION (1:nlocal,1:ne_local), INTENT (IN) :: u
+    REAL (pr), DIMENSION (1:nlocal,1:ne_local), INTENT (IN) :: u_loc
     LOGICAL , INTENT (IN) :: l_n_var_adapt(ne_local)
     INTEGER , INTENT (IN) :: l_n_var_adapt_index(1:ne_local)
     REAL (pr), DIMENSION (1:ne_local), INTENT (INOUT) :: scl
@@ -953,46 +1017,76 @@ END SUBROUTINE user_stats
 
   END SUBROUTINE user_scales
 
-  SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
-    USE precision
-    USE sizes
-    USE pde
-    IMPLICIT NONE
-    LOGICAL , INTENT(INOUT) :: use_default
-    REAL (pr),                                INTENT (INOUT) :: cfl_out
-    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u
-    
-    INTEGER                    :: i
-    REAL (pr)                  :: floor
-    REAL (pr), DIMENSION (dim) :: cfl
-    REAL (pr), DIMENSION(dim,nwlt) :: h_arr
-    
-    use_default = .FALSE.
-    
-    floor = 1e-12_pr
-    cfl_out = floor
-    
-    CALL get_all_local_h (h_arr)
-    
-    DO i = 1, nwlt
-       cfl(1:dim) = ABS (u(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
-       cfl_out = MAX (cfl_out, MAXVAL(cfl))
-    END DO
-    
-  END SUBROUTINE user_cal_cfl
+SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
+  USE precision
+  USE sizes
+  USE pde
+  IMPLICIT NONE
+  LOGICAL , INTENT(INOUT) :: use_default
+  REAL (pr),                                INTENT (INOUT) :: cfl_out
+  REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u
 
-  SUBROUTINE  user_sgs_force ( u, nlocal)
-    USE precision
+  INTEGER                    :: i
+  REAL (pr)                  :: floor
+  REAL (pr), DIMENSION (dim) :: cfl
+  REAL (pr), DIMENSION(dim,nwlt) :: h_arr
 
-    USE pde
-    USE vector_util_mod
-    USE util_mod
-    !USE field
-    IMPLICIT NONE
+  use_default = .FALSE.
 
-    INTEGER,                         INTENT (IN) :: nlocal
-    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u
+  floor = 1e-12_pr
+  cfl_out = floor
+  
+  CALL get_all_local_h (h_arr)
+  
+  DO i = 1, nwlt
+     cfl(1:dim) = ABS (u(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
+     cfl_out = MAX (cfl_out, MAXVAL(cfl))
+  END DO
 
-  END SUBROUTINE  user_sgs_force 
+END SUBROUTINE user_cal_cfl
+
+!******************************************************************************************
+!************************************* SGS MODEL ROUTINES *********************************
+!******************************************************************************************
+
+!
+! Intialize sgs model
+! This routine is called once in the first
+! iteration of the main time integration loop.
+! weights and model filters have been setup for first loop when this routine is called.
+!
+SUBROUTINE user_init_sgs_model( )
+  IMPLICIT NONE
+
+
+! LDM: Giuliano
+
+! THE sgs forcign is stored for the time step in sgs_mdl_force(1:nlocal,1:n_integrated)
+! where nlocal should be nwlt.
+
+
+!          print *,'initializing LDM ...'       
+!          CALL sgs_mdl_force( u(:,1:n_integrated), nwlt, j_lev, .TRUE.)
+
+
+END SUBROUTINE user_init_sgs_model
+
+!
+! calculate sgs model forcing term
+! user_sgs_force is called int he beginning of each times step in time_adv_cn().
+! THE sgs forcign is stored for the time step in sgs_mdl_force(1:nlocal,1:n_integrated)
+! where nlocal should be nwlt.
+! 
+! Accesses u from field module, 
+!          j_lev from wlt_vars module,
+!
+SUBROUTINE  user_sgs_force (u_loc, nlocal)
+  IMPLICIT NONE
+
+  INTEGER,                         INTENT (IN) :: nlocal
+  REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_loc
+
+END SUBROUTINE  user_sgs_force
+
 
 END MODULE user_case
