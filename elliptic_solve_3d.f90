@@ -562,7 +562,7 @@ SUBROUTINE gmres (jlev, kry, nlocal, ne, meth, clip, psi, b_loc, Lulocal, Luloca
      IF(clip(ie) == 1) psi(shift+1:ie*nlocal)= psi(shift+1:ie*nlocal)-psi(shift+iclip) 
   END DO
 
-  scl_local =  MAX(SQRT(SUM(psi(:)**2)/REAL(nlocal*ne,pr)),SQRT(SUM(b_loc(:)**2)/REAL(nlocal*ne,pr)),1.e-12)
+  scl_local =  MAX(SQRT(SUM(psi(:)**2)/REAL(nlocal*ne,pr)),SQRT(SUM(b_loc(:)**2)/REAL(nlocal*ne,pr)),1.e-12_pr)
 
   kryh = MIN(kry,ntotal)
   hess_last = HUGE(hess_last) !set hass_last to max possile value

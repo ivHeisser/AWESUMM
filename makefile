@@ -13,9 +13,7 @@
 # gmake DB=db_lines CASE=case_isoturb_Lagrangian_Mdl.DeltaMij DEBUG=YES wlt_3d
 #
 # Running Test Cases:
-# gmake DB=db_wrk TEST_CASE_elliptic_tst1
-# gmake DB=db_wrk TEST_CASE_small_vortex_array_tst1
-#
+# gmake run_tests
 #
 # First, include the master makefile.  
 # This low-level makefile assumes that master.Makefile  
@@ -170,7 +168,8 @@ OBJ  	=       ${SHARED_OBJ} ${EOBJ}  fft/fftpacktvms.o fft/fft.interface.tempert
 		fft/fft.o  \
 		wavelet_3d_vars.o  fft/fft_util.o fft/spectra.o fft/ch_resolution_fs.o \
 		  elliptic_solve_3d_vars.o io_3d_vars.o coord_mapping.o $(CASE).PARAMS.o \
-		$(DATA_STRUCT_SPECIFIC_WLT_VARS) wavelet_3d.o \
+		 $(DATA_STRUCT_SPECIFIC_WLT_VARS) wavelet_3d.o \
+		 additional_nodes.o \
 		 $(DATA_STRUCT_SPECIFIC_WLT)   \
 		elliptic_solve_3d.o vector_util.o input_files_reader.o \
 		 wavelet_filters_vars.o \

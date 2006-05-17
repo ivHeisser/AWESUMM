@@ -257,8 +257,8 @@ else # LINUX ifc INTEL compiler
 # LINUX ifc INTEL compiler
  
 #set the compiler name
-FC	=	ifc
-FC77    =       ifc
+FC	=	ifc #use ifort?
+FC77    =       ifc #use ifort
 #
 # Flags for if8 compiler
 # need -Vaxlib to use getarg() to use command line args
@@ -424,6 +424,7 @@ LIB_LAPACK =
 # temporary compiler files that need to be cleaned
 CLEANFLS =  *.o *.mod *.il  fft/*.o fft/*.mod fft/*.il
 endif 
+endif
 endif
 
 ######################################################################################
