@@ -69,6 +69,7 @@ PROGRAM wavelet_interpolation
   WRITE(file_num_str,FILE_NUM_FMT) begin_station_num  
   CALL read_solution_dim(  &
     'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//'.'//file_num_str//'.res' )
+  !Oleg: possible error with '..'
   PRINT *,'after  read_solution_dim , dim = ', dim
   !
   ! -- setup u_variable_names array to tell read_solution which variables to read
@@ -102,6 +103,7 @@ PROGRAM wavelet_interpolation
      CALL read_solution( scl, .FALSE., &
 	   'results/c'//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//'.'//file_num_str//'.res',&
 	  DO_READ_ALL_VARS_FALSE ) )
+      !Oleg: possible error with '..'
      ! set j_out (the max level in the inverse transform) to j_lev 
      ! (the max level of the simulation)
      j_out = j_lev! MIN(j_out,j_lev)

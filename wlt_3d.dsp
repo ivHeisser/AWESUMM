@@ -43,7 +43,7 @@ RSC=rc.exe
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE F90 /compile_only /include:"Release/" /nologo /warn:nofileopt
-# ADD F90 /check:bounds /check:power /check:overflow /compile_only /debug:full /fpconstant /fpp /include:"Release/" /integer_size:64 /nologo /real_size:64 /traceback /warn:nogeneral
+# ADD F90 /check:bounds /check:power /check:overflow /compile_only /debug:none /fpconstant /fpp /include:"Release/" /integer_size:64 /nologo /optimize:3 /real_size:64 /traceback /warn:nogeneral
 # SUBTRACT F90 /check:underflow
 # ADD BASE CPP /nologo /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /c
 # ADD CPP /nologo /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /c
@@ -97,7 +97,7 @@ LINK32=link.exe
 # Begin Source File
 
 SOURCE=.\additional_nodes.f90
-DEP_F90_ADDIT=\
+NODEP_F90_ADDIT=\
 	".\Release\precision.mod"\
 	".\Release\wlt_vars.mod"\
 	
@@ -105,7 +105,7 @@ DEP_F90_ADDIT=\
 # Begin Source File
 
 SOURCE=.\TestCases\SmallVortexArrayTest1\case_small_vortex_array.f90
-DEP_F90_CASE_=\
+NODEP_F90_CASE_=\
 	".\Release\elliptic_mod.mod"\
 	".\Release\elliptic_vars.mod"\
 	".\Release\field.mod"\
@@ -133,7 +133,7 @@ SOURCE=.\TestCases\SmallVortexArrayTest1\case_small_vortex_array.PARAMS.f90
 # Begin Source File
 
 SOURCE=.\fft\ch_resolution_fs.f90
-DEP_F90_CH_RE=\
+NODEP_F90_CH_RE=\
 	".\Release\precision.mod"\
 	
 
@@ -162,21 +162,19 @@ SOURCE=.\d1mach.f
 # Begin Source File
 
 SOURCE=.\default_util.f90
-DEP_F90_DEFAU=\
+NODEP_F90_DEFAU=\
 	".\Release\field.mod"\
+	".\Release\io_3D.mod"\
 	".\Release\pde.mod"\
 	".\Release\precision.mod"\
 	".\Release\share_consts.mod"\
 	".\Release\sizes.mod"\
+	".\Release\user_case.mod"\
 	".\Release\user_case_db.mod"\
 	".\Release\util_vars.mod"\
 	".\Release\wlt_trns_mod.mod"\
 	".\Release\wlt_trns_util_mod.mod"\
 	".\Release\wlt_vars.mod"\
-	
-NODEP_F90_DEFAU=\
-	".\Release\io_3D.mod"\
-	".\Release\user_case.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
@@ -295,7 +293,7 @@ SOURCE=.\dtrsm.f
 # Begin Source File
 
 SOURCE=.\elliptic_solve_3d.f90
-DEP_F90_ELLIP=\
+NODEP_F90_ELLIP=\
 	".\Release\elliptic_vars.mod"\
 	".\Release\pde.mod"\
 	".\Release\precision.mod"\
@@ -318,7 +316,7 @@ DEP_F90_ELLIP=\
 # Begin Source File
 
 SOURCE=.\elliptic_solve_3d_vars.f90
-DEP_F90_ELLIPT=\
+NODEP_F90_ELLIPT=\
 	".\Release\precision.mod"\
 	
 # End Source File
@@ -338,7 +336,7 @@ SOURCE=.\endienness_small.f90
 # Begin Source File
 
 SOURCE=.\fft\fft.f90
-DEP_F90_FFT_F=\
+NODEP_F90_FFT_F=\
 	".\Release\fft_interface_module.mod"\
 	".\Release\precision.mod"\
 	
@@ -355,7 +353,7 @@ DEP_F90_FFT_F=\
 # Begin Source File
 
 SOURCE=.\fft\fft.interface.temperton.f90
-DEP_F90_FFT_I=\
+NODEP_F90_FFT_I=\
 	".\Release\precision.mod"\
 	
 
@@ -371,7 +369,7 @@ DEP_F90_FFT_I=\
 # Begin Source File
 
 SOURCE=.\fft\fft_util.f90
-DEP_F90_FFT_U=\
+NODEP_F90_FFT_U=\
 	".\Release\fft_module.mod"\
 	".\Release\precision.mod"\
 	".\Release\wlt_vars.mod"\
@@ -415,7 +413,7 @@ SOURCE=.\gaussq.f
 # Begin Source File
 
 SOURCE=.\input_files_reader.f90
-DEP_F90_INPUT=\
+NODEP_F90_INPUT=\
 	".\Release\precision.mod"\
 	
 
@@ -431,7 +429,7 @@ DEP_F90_INPUT=\
 # Begin Source File
 
 SOURCE=.\io_3d.f90
-DEP_F90_IO_3D=\
+NODEP_F90_IO_3D=\
 	".\Release\additional_nodes.mod"\
 	".\Release\elliptic_vars.mod"\
 	".\Release\endianness_mod.mod"\
@@ -445,14 +443,12 @@ DEP_F90_IO_3D=\
 	".\Release\share_consts.mod"\
 	".\Release\share_kry.mod"\
 	".\Release\sizes.mod"\
+	".\Release\user_case.mod"\
 	".\Release\wavelet_filters_vars.mod"\
 	".\Release\wlt_trns_mod.mod"\
 	".\Release\wlt_trns_util_mod.mod"\
 	".\Release\wlt_trns_vars.mod"\
 	".\Release\wlt_vars.mod"\
-	
-NODEP_F90_IO_3D=\
-	".\Release\user_case.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
@@ -497,7 +493,7 @@ SOURCE=.\r1mach.f
 # Begin Source File
 
 SOURCE=.\read_data_wray.f90
-DEP_F90_READ_=\
+NODEP_F90_READ_=\
 	".\Release\fft_module.mod"\
 	".\Release\precision.mod"\
 	
@@ -514,7 +510,7 @@ DEP_F90_READ_=\
 # Begin Source File
 
 SOURCE=.\read_init.f90
-DEP_F90_READ_I=\
+NODEP_F90_READ_I=\
 	".\Release\ch_resolution.mod"\
 	".\Release\endianness_mod.mod"\
 	".\Release\fft_module.mod"\
@@ -558,7 +554,7 @@ DEP_F90_READ_N=\
 # Begin Source File
 
 SOURCE=.\reverse_endian.f
-DEP_F90_REVER=\
+NODEP_F90_REVER=\
 	".\Release\precision.mod"\
 	
 
@@ -587,7 +583,7 @@ SOURCE=.\shared_modules.f90
 # Begin Source File
 
 SOURCE=.\fft\spectra.f90
-DEP_F90_SPECT=\
+NODEP_F90_SPECT=\
 	".\Release\fft_module.mod"\
 	
 
@@ -603,7 +599,7 @@ DEP_F90_SPECT=\
 # Begin Source File
 
 SOURCE=.\time_int_cn.f90
-DEP_F90_TIME_=\
+NODEP_F90_TIME_=\
 	".\Release\elliptic_mod.mod"\
 	".\Release\misc_vars.mod"\
 	".\Release\pde.mod"\
@@ -612,13 +608,11 @@ DEP_F90_TIME_=\
 	".\Release\share_consts.mod"\
 	".\Release\share_kry.mod"\
 	".\Release\sizes.mod"\
+	".\Release\user_case.mod"\
 	".\Release\util_mod.mod"\
 	".\Release\util_vars.mod"\
 	".\Release\vector_util_mod.mod"\
 	".\Release\wlt_trns_mod.mod"\
-	
-NODEP_F90_TIME_=\
-	".\Release\user_case.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
@@ -633,15 +627,13 @@ NODEP_F90_TIME_=\
 # Begin Source File
 
 SOURCE=.\time_int_krylov_3d.f90
-DEP_F90_TIME_I=\
+NODEP_F90_TIME_I=\
 	".\Release\elliptic_mod.mod"\
 	".\Release\pde.mod"\
 	".\Release\precision.mod"\
 	".\Release\share_consts.mod"\
 	".\Release\share_kry.mod"\
 	".\Release\sizes.mod"\
-	
-NODEP_F90_TIME_I=\
 	".\Release\user_case.mod"\
 	
 
@@ -657,7 +649,7 @@ NODEP_F90_TIME_I=\
 # Begin Source File
 
 SOURCE=.\util_3d.f90
-DEP_F90_UTIL_=\
+NODEP_F90_UTIL_=\
 	".\Release\misc_vars.mod"\
 	".\Release\pde.mod"\
 	".\Release\precision.mod"\
@@ -680,7 +672,7 @@ DEP_F90_UTIL_=\
 # Begin Source File
 
 SOURCE=.\vector_util.f90
-DEP_F90_VECTO=\
+NODEP_F90_VECTO=\
 	".\Release\pde.mod"\
 	".\Release\precision.mod"\
 	".\Release\wlt_trns_mod.mod"\
@@ -699,7 +691,7 @@ DEP_F90_VECTO=\
 # Begin Source File
 
 SOURCE=.\wavelet_3d.f90
-DEP_F90_WAVEL=\
+NODEP_F90_WAVEL=\
 	".\Release\precision.mod"\
 	".\Release\sizes.mod"\
 	".\Release\util_vars.mod"\
@@ -719,14 +711,14 @@ DEP_F90_WAVEL=\
 # Begin Source File
 
 SOURCE=.\wavelet_3d_vars.f90
-DEP_F90_WAVELE=\
+NODEP_F90_WAVELE=\
 	".\Release\precision.mod"\
 	
 # End Source File
 # Begin Source File
 
 SOURCE=.\wavelet_3d_wrk.f90
-DEP_F90_WAVELET=\
+NODEP_F90_WAVELET=\
 	".\Release\additional_nodes.mod"\
 	".\Release\field.mod"\
 	".\Release\io_3D_vars.mod"\
@@ -752,14 +744,14 @@ DEP_F90_WAVELET=\
 # Begin Source File
 
 SOURCE=.\wavelet_3d_wrk_vars.f90
-DEP_F90_WAVELET_=\
+NODEP_F90_WAVELET_=\
 	".\Release\wlt_vars.mod"\
 	
 # End Source File
 # Begin Source File
 
 SOURCE=.\wavelet_filters.f90
-DEP_F90_WAVELET_F=\
+NODEP_F90_WAVELET_F=\
 	".\Release\pde.mod"\
 	".\Release\precision.mod"\
 	".\Release\sizes.mod"\
@@ -773,18 +765,21 @@ DEP_F90_WAVELET_F=\
 # Begin Source File
 
 SOURCE=.\wavelet_filters_vars.f90
-DEP_F90_WAVELET_FI=\
+NODEP_F90_WAVELET_FI=\
 	".\Release\precision.mod"\
 	
 # End Source File
 # Begin Source File
 
 SOURCE=.\wlt_3d_main.f90
-DEP_F90_WLT_3=\
+NODEP_F90_WLT_3=\
+	".\Release\default_mod.mod"\
 	".\Release\elliptic_mod.mod"\
 	".\Release\elliptic_vars.mod"\
 	".\Release\field.mod"\
+	".\Release\io_3D.mod"\
 	".\Release\io_3D_vars.mod"\
+	".\Release\kry_mod.mod"\
 	".\Release\misc_vars.mod"\
 	".\Release\pde.mod"\
 	".\Release\precision.mod"\
@@ -793,6 +788,8 @@ DEP_F90_WLT_3=\
 	".\Release\share_consts.mod"\
 	".\Release\share_kry.mod"\
 	".\Release\sizes.mod"\
+	".\Release\time_int_cn_mod.mod"\
+	".\Release\user_case.mod"\
 	".\Release\util_mod.mod"\
 	".\Release\util_vars.mod"\
 	".\Release\wavelet_filters_mod.mod"\
@@ -800,13 +797,6 @@ DEP_F90_WLT_3=\
 	".\Release\wlt_trns_mod.mod"\
 	".\Release\wlt_trns_util_mod.mod"\
 	".\Release\wlt_vars.mod"\
-	
-NODEP_F90_WLT_3=\
-	".\Release\default_mod.mod"\
-	".\Release\io_3D.mod"\
-	".\Release\kry_mod.mod"\
-	".\Release\time_int_cn_mod.mod"\
-	".\Release\user_case.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"

@@ -916,12 +916,13 @@ CONTAINS
   ! Note the order of the components in the scl array
   ! correspond to u_tn, v_tn, w_tn, u_tn-1, v_tn-1, w_tn-1, u_tn-2, v_tn-2, w_tn-2
   ! 
- SUBROUTINE user_scales(use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
+ SUBROUTINE user_scales(flag, use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
        scl, scl_fltwt) !add
     USE precision
     USE pde
     USE util_vars
     IMPLICIT NONE
+    INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
     LOGICAL , INTENT(INOUT) :: use_default
     INTEGER, INTENT (IN) :: nlocal, ne_local
     REAL (pr), DIMENSION (1:nlocal,1:ne_local), INTENT (IN) :: u_loc

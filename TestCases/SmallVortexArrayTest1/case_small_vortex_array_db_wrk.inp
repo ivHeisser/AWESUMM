@@ -6,7 +6,7 @@
 # boolean can be (T F 1 0 on off) in or without ' or " quotes      #
 # integers are integers                                            #
 # real numbers are whatever (e.g. 1   1.0   1e-23   1.123d-54 )    #
-# vector elements are separated by commas                          #
+# vector elements ar e separated by commas                          #
 # spaces between tokens are not important                          #
 # empty or comment lines are not important                         #
 # order of lines is not important                                  #
@@ -86,22 +86,21 @@ eta = 1.0000000e-04 	#  eta, alpha
 theta = 0.0000000e+01 		#  theta (in degrees) (angle of 2D Burger's equation, ifn=3=> theta is angular velocity)
 theta1 = -4.5000000e+01 	#  theta1 (in degrees) (angle of 2D Burger's equation)
 
+diagnostics_elliptic =  F       #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
 GMRESflag = T              	#  GMRESflag
 BiCGSTABflag = F              	#  BiCGSTABflag
 
-kry_p = 0			#  kry_p
-kry_p_coarse = 100           	#  kry_p_coarse
+kry_p = 4			#  kry_p
+kry_p_coarse = 1000           	#  kry_p_coarse
 len_bicgstab = 6             	#  len_bicgstab
-len_bicgstab_coarse = 100	#  len_bicgstab_coarse
-len_iter = 3             	#  len_iter
+len_bicgstab_coarse = 0	        #  len_bicgstab_coarse
+len_iter = 5             	#  len_iter
 
 W0 = 1.0000000e+00 	#  W0 underrelaxation factor for inner V-cycle
 W1 = 1.0000000e+00 	#  W1 underrelaxation factor on the finest level
 W2 = 0.6000000e+00 	#  W2 underrelaxation factor for weighted Jacoby (inner points)
 W3 = 1.0000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary points)
-W4 = 1.0000000e-00 	#  W4 underrelaxation factor for weighted Jacoby (boundary points)
-diagnostics_elliptic =  F       #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
-W_min = 0.10000e-00	#  W_min correcton factor 
+W_min = 1.00000e-00	#  W_min correcton factor 
 W_max = 1.00000e-00 	#  W_max correction factor 
 
 obstacle = F              	# imask !TRUE  - there is an obstacle defined

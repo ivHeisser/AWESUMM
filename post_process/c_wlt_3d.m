@@ -2,7 +2,7 @@
 %
 %
 % args 
-%    file       output file name
+%    file       output file namestm
 %    j_range    = [j_min j_max] (range of levels to plot )
 %    eps        plot only valuse > eps (if<0  percent of wlt coeff. range)
 %    bounds     = [xmin xmax ymin ymax zmin zmax] plot within bounds
@@ -132,7 +132,7 @@ if ifig ~= 3     % ~= not equal to
         dim = arr(1);        
         n_wlt_fmly = arr(2);
         dummyInteger = fread(fid,2,'int32');
-        arr = fread(fid,6*(n_wlt_fmly+1)+2+4*dim+8,'int32');      
+        arr = fread(fid,6*(n_wlt_fmly+1)+2+4*dim+9,'int32');      
         wlt_fmly=[1:n_wlt_fmly+1];
         n_prdct(wlt_fmly)          = arr(wlt_fmly+0*(n_wlt_fmly+1));
         n_updt(wlt_fmly)           = arr(wlt_fmly+1*(n_wlt_fmly+1));
@@ -144,20 +144,21 @@ if ifig ~= 3     % ~= not equal to
         saved_vort  = arr(6*(n_wlt_fmly+1)+2);
         nxyz(1:dim) = arr(6*(n_wlt_fmly+1)+2+[1:dim]);
         mxyz(1:dim) = arr(6*(n_wlt_fmly+1)+2+dim+[1:dim]);
-        prd(1:dim) = arr(6*(n_wlt_fmly+1)+2+2*dim+[1:dim]);
-        xyz_grid(1:dim) = arr(6*(n_wlt_fmly+1)+3+dim+[1:dim]);
-        j_mx    = arr(6*(n_wlt_fmly+1)+2+4*dim+1);
-        j_lev   = arr(6*(n_wlt_fmly+1)+2+4*dim+2);
-        nwlt    = arr(6*(n_wlt_fmly+1)+2+4*dim+3)
-        station_num      = arr(6*(n_wlt_fmly+1)+2+4*dim+4);
-	    iwrite  = arr(6*(n_wlt_fmly+1)+2+4*dim+5); 
-        n_var   = arr(6*(n_wlt_fmly+1)+2+4*dim+6);
-        n_integrated  = arr(6*(n_wlt_fmly+1)+2+4*dim+7);
-        n_time_levels = arr(6*(n_wlt_fmly+1)+2+4*dim+8);
+        prd(1:dim) =  arr(6*(n_wlt_fmly+1)+2+2*dim+[1:dim])
+        xyz_grid(1:dim) = arr(6*(n_wlt_fmly+1)+2+3*dim+[1:dim])
+        j_mn    = arr(6*(n_wlt_fmly+1)+2+4*dim+1);
+        j_mx    = arr(6*(n_wlt_fmly+1)+2+4*dim+2);
+        j_lev   = arr(6*(n_wlt_fmly+1)+2+4*dim+3);
+        nwlt    = arr(6*(n_wlt_fmly+1)+2+4*dim+4);
+	    it      = arr(6*(n_wlt_fmly+1)+2+4*dim+5); 
+        iwrite  = arr(6*(n_wlt_fmly+1)+2+4*dim+6); 
+        n_var   = arr(6*(n_wlt_fmly+1)+2+4*dim+7)
+        n_integrated  = arr(6*(n_wlt_fmly+1)+2+4*dim+8)
+        n_time_levels = arr(6*(n_wlt_fmly+1)+2+4*dim+9)
         dummyInteger = fread(fid,2,'int32');
         arr = fread(fid,2,'double');
-        t = arr(1);
-        dt = arr(2);
+        t = arr(1)
+        dt = arr(2)
     else  %-------------------- reading formated file !NOT updaed yet
         ffl= ['results' slsh 'c' file sprintf('%04.0f',station_num) '.res']
         fid = fopen(ffl);
@@ -190,10 +191,6 @@ if ifig ~= 3     % ~= not equal to
     %
     %check some things
     %
-    
-    
-
-    
     %saved vort should be 1 if we saved vorticity 
     % set the number of componenents in the vorticity. (1 for 2D or 3 for 3D)
     if(saved_vort == 1 )
@@ -223,19 +220,22 @@ if ifig ~= 3     % ~= not equal to
             dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
             zz=fread(fid,nxyz(3)+1,'double');
         end 
+        dummyInteger = fread(fid,1,'int32'); % read fortran record end
         nwlt_lev(1:j_lev+1) = 0;
         nread = 0;
         for j = 1:j_lev
             for wlt_type = min([j-1,1]):2^dim-1
             for face_type = 0:3^dim-1
             for j_df = j:j_lev
-                dummyInteger = fread(fid,2,'int32'); % read fortran record end/beginning
+                dummyInteger = fread(fid,1,'int32'); % read fortran record end/beginning
                 len = fread(fid,1,'int32');
-                dummyInteger = fread(fid,2,'int32'); % read fortran record end/beginning
-                arri = fread(fid,len,'int32');
-                dummyInteger = fread(fid,2,'int32'); % read fortran record end/beginning
-                arrixyz = fread(fid,len,'int32');
-                if len > 0   
+                dummyInteger = fread(fid,1,'int32'); % read fortran record end/beginning
+                if len > 0
+                    dummyInteger = fread(fid,1,'int32'); % read fortran record beginning
+                    arri = fread(fid,len,'int32');
+                    dummyInteger = fread(fid,2,'int32'); % read fortran record end/beginning
+                    arrixyz = fread(fid,len,'int32');
+                    dummyInteger = fread(fid,1,'int32'); % read fortran record end/beginning
                     indx_i(nread+1:nread+len) = arri;
                     indx_ixyz(nread+1:nread+len) = arrixyz;
                     nread = nread + len;
@@ -257,8 +257,9 @@ if ifig ~= 3     % ~= not equal to
                 indx_z(i) = ixyz(3);
             end
         end
-        dummyReal=fread(fid,2,'int32');
-        scl = fread(fid,n_var,'double')
+        n_var
+        dummyReal=fread(fid,1,'int32');
+        scl = fread(fid,n_var,'double');
         dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
         n_var_wlt_fmly=fread(fid,n_var,'int32');
 
@@ -375,7 +376,6 @@ fprintf('min(indx_x) %d\n',min(indx_x))
             istm=istm+len;
         end
     end
-    
     if dim == 3 & exist('x0') & exist('n0') % find the grid points between planes
         nplanes=size(n0,2);
         for i =1:nplanes
@@ -392,6 +392,7 @@ fprintf('min(indx_x) %d\n',min(indx_x))
         ystm=ystm(ii);
         zstm=zstm(ii);
         cstm=cstm(ii);
+        stm_indx=stm_indx(ii);
         istm=length(xstm);
     end
     if  istm  == 0 
@@ -400,8 +401,6 @@ fprintf('min(indx_x) %d\n',min(indx_x))
     end
     fprintf(1,'# coeff''s above eps = %d \n', length(xstm))
 end % if ifig ~= 3
-
-
 %
 %------- Plotting grid and solution for points with coefficients > eps  --
 %
@@ -459,7 +458,8 @@ if( ifig == 2 )
     elseif(strcmp(plot_type , 'surf'))
       plotdim = 3;
        if( dim == 3 )
-         [aaa] = find(stm_indx(:,plotdim) >= nz/2 );
+         [aaa] = find(stm_indx(:,plotdim) >= nxyz(3)/2 )
+         pause
          plot3(xstm(aaa),ystm(aaa),zstm(aaa),'o','Markersize',mrksz,'MarkerEdgeColor',mrkcl,'MarkerEdgeColor',mrkcl)
          set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax],'zlim',[0,zmax]);
         %xlabel('x');
@@ -478,7 +478,7 @@ if( ifig == 2 )
     elseif( strcmp(plot_type , 'contour'))
        if dim == 3
            plotdim = 3;
-           for zslice = 1:nz
+           for zslice = 1:nxyz(3)
               [aaa] = find(stm_indx(:,plotdim) == zslice );
               set(cla,'nextplot','replace')
               clf;
@@ -491,7 +491,7 @@ if( ifig == 2 )
 %              shading interp;
               view(az,el);
               set(gcf,'renderer','zbuffer');
-              if( nz ~= 1 )
+              if( nxyz(3) ~= 1 )
                 title(['Grid, zSlice =' , num2str(zslice) ])
                 fprintf('Grid = %d (hit <CR> for next active Zslice )\n', zslice );            
               else
@@ -500,7 +500,7 @@ if( ifig == 2 )
               %xlabel('x')
               %ylabel('y')
               set(gca,'clim',[zmin,zmax])
-              if( nz ~= 1 ) 
+              if( nxyz(3) ~= 1 ) 
                 pause;
               end
            end

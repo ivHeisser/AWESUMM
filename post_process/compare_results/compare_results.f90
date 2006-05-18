@@ -66,7 +66,8 @@ PROGRAM wavelet_interpolation
   !-- First open the first data file and find out if it is 3D or 2D  
   WRITE(file_num_str,FILE_NUM_FMT) begin_station_num
   CALL read_solution_dim(  &
-    'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//'.'//file_num_str//'.res' )
+    'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' )
+!    'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//'.'//file_num_str//'.res' ) !Oleg: modified because it puts extra . and make it *..0001
   PRINT *,'after  read_solution_dim , dim = ', dim
 
   !find magnitude of the velocity field
@@ -107,7 +108,8 @@ PRINT *,' u_variable_names ', u_variable_names
      !--------------------
      WRITE(file_num_str,FILE_NUM_FMT) begin_station_num
      CALL read_solution( scl, DO_RESTART_FALSE, &
-      'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//'.'//file_num_str//'.res',&
+!      'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//'.'//file_num_str//'.res',& 
+      'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res',& !Oleg: modified because it puts extra . and make it *..0001
 	  DO_READ_ALL_VARS_TRUE )
      ! set j_out (the max level in the inverse transform) to j_lev 
      ! (the max level of the simulation)

@@ -4634,7 +4634,7 @@ IF( Scale_Meth == 1 .OR. Scale_Meth == 2 ) THEN
    PRINT  *,'************************************************************'
    PRINT  *,' '
    dA = 1.0_pr/nwlt
-   dA_lev = 1.0_pr/nwlt 
+   dA_level = 1.0_pr/nwlt 
 ELSE
 
 

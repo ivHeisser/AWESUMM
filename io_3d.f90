@@ -129,7 +129,7 @@ ENDIF
   
 
 IF(datafile_formatted) THEN !save as formatted file
-  header = header(1:INDEX(header,' '))//' FORMAT=FORMATTED @'
+  header = header(1:INDEX(header,' '))//' FORMAT=FORMATTED VERSION=1 @'
   WRITE (1,'(1(A))') header(1:INDEX(header,'@')+2)
   WRITE (1,'(1(I8,1X))') dim
   WRITE (1,'(1(I8,1X))') n_wlt_fmly ! 04/03/2006: Oleg's change 
@@ -199,7 +199,7 @@ PRINT *,'WRITING HEADER: ', header(1:INDEX(header,'@'))
          DO face_type = 0, 3**dim - 1
             DO j_df = j, j_lev
                WRITE (1) indx_DB(j_df,wlt_type,face_type,j)%length
-			   IF( indx_DB(j_df,wlt_type,face_type,j)%length > 0 ) THEN
+               IF( indx_DB(j_df,wlt_type,face_type,j)%length > 0 ) THEN
                   WRITE (1) indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%i
                   WRITE (1) indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%ixyz
                END IF
@@ -274,6 +274,7 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
   INTEGER   :: j_mn_read
   REAL (pr) :: dt_tmp
   INTEGER   :: n_wlt_fmly_tmp
+  INTEGER   ::  version ! file format version number
 
 
   ! Check arguments make sense
@@ -296,8 +297,16 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
 
   !
   !-- Read in the ascii header
-  CALL read_solution_hdr(10,form, hdr_len)
+  CALL read_solution_hdr(10,form, version, hdr_len)
  
+  !
+  ! read a given solution file byversion
+  !
+   
+
+  !CALL read_solution_V1()
+
+
   IF( form ) THEN !formatted data
 
 
@@ -327,7 +336,8 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
                n_assym_updt(0:n_wlt_fmly_tmp,0),n_assym_prdct_bnd(0:n_wlt_fmly_tmp,0),&
                n_assym_updt_bnd(0:n_wlt_fmly_tmp,0), card_n_var_save, save_vort, &
                nxyz(1:dim), mxyz_tmp(1:dim),&
-               prd(1:dim), grid(1:dim),&
+               prd(1:dim), &
+			   grid(1:dim),&
                j_mn_read, j_mx, j_lev, nwlt, it, iwrite,&
                n_var_rst_file, n_integrated_tmp, n_time_levels
 
@@ -414,8 +424,7 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
            PRINT *,'*************************************************************************'
            PRINT *,'Restart with n_var <  n_var in restart file! Possible Error !!!'
            PRINT *,'*************************************************************************'
-           PRINT *,' '
-           
+           PRINT *,' '         
            !PRINT *,'Attempt to restart with n_var <  n_var in restart file! This is not supported. Exiting...'
            !STOp
         END IF
@@ -459,12 +468,11 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
                        indx_DB(j_df,wlt_type,face_type,j)%real_length = indx_DB(j_df,wlt_type,face_type,j)%length
                     END IF
                  END IF
-
-				 IF( indx_DB(j_df,wlt_type,face_type,j)%length  > 0) THEN
+                 IF( indx_DB(j_df,wlt_type,face_type,j)%length  > 0) THEN
                     READ (10) indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%i
                     READ (10) indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%ixyz
                  END IF
-			  END DO
+              END DO
            END DO
         END DO
      END DO
@@ -604,6 +612,7 @@ SUBROUTINE  read_solution_dim( filename)
   CHARACTER (LEN=4) ::  name
   LOGICAL   ::  form
   INTEGER   ::  hdr_len !length of actual header in the file
+  INTEGER   ::  version ! file format version number
 
   PRINT *, '**********************************************'
   PRINT *, 'Reading Solution file dimension:',TRIM(filename)
@@ -613,7 +622,7 @@ SUBROUTINE  read_solution_dim( filename)
 
   !
   !-- Read in the ascii header
-  CALL read_solution_hdr(10,form, hdr_len)
+  CALL read_solution_hdr(10,form, version, hdr_len)
 
   IF( form) THEN
      READ (10,'(1(I8,1X))') dim
@@ -637,13 +646,14 @@ END SUBROUTINE  read_solution_dim
 ! Read in solution file. Used for restarting 
 ! and in seperate post_processing codes
 !
-SUBROUTINE  read_solution_hdr(funit, form, hdr_len)
+SUBROUTINE  read_solution_hdr(funit, form, version, hdr_len)
   USE PRECISION
   USE pde
   USE sizes
   IMPLICIT NONE
   INTEGER   :: funit !inout file unit
   LOGICAL   , INTENT(INOUT) ::  form
+  INTEGER   , INTENT(OUT)   :: version ! file format version # of solution file
   CHARACTER (LEN=hdr_buf_len) :: header !file header with ascii info
   INTEGER   ::  hdr_len !length of actual header in the file
 
@@ -660,6 +670,21 @@ SUBROUTINE  read_solution_hdr(funit, form, hdr_len)
      PRINT*,'Exiting...'
      stop
   END IF
+
+  !
+  ! Find version in header
+  version = 0
+!!$  IF(INDEX(header,'VERSION=') /= 0  ) THEN
+!!$     IF( INDEX(header,'VERSION=1') /= 0 ) THEN
+!!$		version = 1
+!!$      ELSE
+!!$        PRINT *,'unknown version # in Solution file'
+!!$        STOP
+!!$	 END IF
+!!$  ELSE
+!!$     PRINT*,'Corrupt data file header, no version # in Solution file'
+!!$     !STOP
+!!$  END IF
 
   hdr_len =  0
   PRINT *,'Data file header: '

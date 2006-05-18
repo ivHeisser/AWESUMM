@@ -114,7 +114,7 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne, clip, Lulocal, Lulocal_diag, SCL)
 
         CALL Jacoby(v(1:m,1:ne,j), res(1:m,1:ne,j), j, m, ne, len_iter, LOW_ORDER, clip, Lulocal, Lulocal_diag)
 
-        res(1:m,1:ne,j-1) = res(1:m,1:ne,j) - RESHAPE (Lulocal (j, v(1:m,1:ne,j), m, ne, LOW_ORDER), (/m,ne/) ) 
+        res(1:m,1:ne,j-1) = res(1:m,1:ne,j) - RESHAPE (Lulocal (j, v(1:m,1:ne,j), m, ne, HIGH_ORDER), (/m,ne/) ) 
 
         
         IF(diagnostics_elliptic) PRINT *, 'j=',j,' ||res||=',SQRT(SUM(SUM(res(1:m,1:ne,j-1)**2,DIM=2))/REAL(m*ne,pr)), MAXVAL (ABS(res(1:m,1:ne,j-1)))
@@ -150,7 +150,7 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne, clip, Lulocal, Lulocal_diag, SCL)
         v(1:m,1:ne,j) = v(1:m,1:ne,j) + w0 * v(1:m,1:ne,j-1)
         
         IF(Jacoby_correction) THEN
-           res(1:m,1:ne,j-1) = res(1:m,1:ne,j) - RESHAPE (Lulocal (j, v(1:m,1:ne,j), m, ne, LOW_ORDER), (/m,ne/) )
+           res(1:m,1:ne,j-1) = res(1:m,1:ne,j) - RESHAPE (Lulocal (j, v(1:m,1:ne,j), m, ne, HIGH_ORDER), (/m,ne/) )
            IF(diagnostics_elliptic) PRINT *, 'Up V-cycle'
            CALL correction_factor (res(1:m,1:ne,j), res(1:m,1:ne,j-1), dA_level(1:m,j), w_min*w0, w0, w_correction, m, ne)
            DO ie =1, ne
@@ -176,7 +176,7 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne, clip, Lulocal, Lulocal_diag, SCL)
 
         CALL Jacoby (v(1:m,1:ne,j), res(1:m,1:ne,j), j, m, ne, len_iter, LOW_ORDER, clip, Lulocal, Lulocal_diag)
 
-        res(1:m,1:ne,j) = res(1:m,1:ne,j) - RESHAPE (Lulocal (j, v(1:m,1:ne,j), m, ne, LOW_ORDER), (/m,ne/) )
+        res(1:m,1:ne,j) = res(1:m,1:ne,j) - RESHAPE (Lulocal (j, v(1:m,1:ne,j), m, ne, HIGH_ORDER), (/m,ne/) )
 
         IF(diagnostics_elliptic) PRINT *, 'j=',j,' ||res||=',SQRT(SUM(SUM(res(1:m,1:ne,j)**2,DIM=2))/REAL(m*ne,pr)), MAXVAL (ABS(res(1:m,1:ne,j)))
  
