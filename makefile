@@ -199,6 +199,7 @@ endif
 
 
 wlt_3d : theDB theCase   $(READNETCDF) $(OBJ)     $(LAPACK_OBJ)
+	@echo '!!! check stack size (ulimit -s unlimited) !!!'
 	@echo 'endienness = ' $(ENDIENNESS)
 	@echo 'Compiling on ' $(COMPILE_MACHINE)
 	@echo 'OBJ =  ' $(OBJ)

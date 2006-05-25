@@ -550,7 +550,7 @@ PROGRAM wavelet_transform
   ! header above. (Search up for LogFileHeader)
   WRITE (UNIT=12,ADVANCE='NO', &
 	     FMT='(3(es10.4,1x),i2,1x,i7,1x,3(i8,1x),es10.4  )') &
-		  t, dt, 0 , j_lev, nwlt, nxyz(1), nxyz(2), nxyz(3), eps
+		  t, dt, 0*t5 , j_lev, nwlt, nxyz(1), nxyz(2), nxyz(3), eps
   !
   ! save # of active pts on each level
   !
