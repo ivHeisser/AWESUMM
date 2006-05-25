@@ -506,6 +506,7 @@ PROGRAM wavelet_transform
        END DO
        WRITE (UNIT=12,ADVANCE='YES', FMT='( 1x)')
 
+
        CLOSE(12)
 
      END DO

@@ -376,7 +376,6 @@ fprintf('min(indx_x) %d\n',min(indx_x))
             istm=istm+len;
         end
     end
-    
     if dim == 3 & exist('x0') & exist('n0') % find the grid points between planes
         nplanes=size(n0,2);
         for i =1:nplanes
@@ -393,6 +392,7 @@ fprintf('min(indx_x) %d\n',min(indx_x))
         ystm=ystm(ii);
         zstm=zstm(ii);
         cstm=cstm(ii);
+        stm_indx=stm_indx(ii);
         istm=length(xstm);
     end
     if  istm  == 0 
@@ -401,8 +401,6 @@ fprintf('min(indx_x) %d\n',min(indx_x))
     end
     fprintf(1,'# coeff''s above eps = %d \n', length(xstm))
 end % if ifig ~= 3
-
-
 %
 %------- Plotting grid and solution for points with coefficients > eps  --
 %
@@ -460,16 +458,7 @@ if( ifig == 2 )
     elseif(strcmp(plot_type , 'surf'))
       plotdim = 3;
        if( dim == 3 )
-         [aaa] = find(stm_indx(:,plotdim) >= nxyz(3)/2 )
-         stm_indx(:,plotdim)
-         pause
-         [max(aaa),sisize(xstm),size(ystm),size(ystm)]
-         pause
-         xstm(aaa)
-         pause
-         ystm(aaa)
-         pause
-         zstm(aaa)
+         [aaa] = find(stm_indx(:,plotdim) >= nxyz(3)/2 );
          pause
          plot3(xstm(aaa),ystm(aaa),zstm(aaa),'o','Markersize',mrksz,'MarkerEdgeColor',mrkcl,'MarkerEdgeColor',mrkcl)
          set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax],'zlim',[0,zmax]);
@@ -489,7 +478,7 @@ if( ifig == 2 )
     elseif( strcmp(plot_type , 'contour'))
        if dim == 3
            plotdim = 3;
-           for zslice = 1:nz
+           for zslice = 1:nxyz(3)
               [aaa] = find(stm_indx(:,plotdim) == zslice );
               set(cla,'nextplot','replace')
               clf;
@@ -502,7 +491,7 @@ if( ifig == 2 )
 %              shading interp;
               view(az,el);
               set(gcf,'renderer','zbuffer');
-              if( nz ~= 1 )
+              if( nxyz(3) ~= 1 )
                 title(['Grid, zSlice =' , num2str(zslice) ])
                 fprintf('Grid = %d (hit <CR> for next active Zslice )\n', zslice );            
               else
@@ -511,7 +500,7 @@ if( ifig == 2 )
               %xlabel('x')
               %ylabel('y')
               set(gca,'clim',[zmin,zmax])
-              if( nz ~= 1 ) 
+              if( nxyz(3) ~= 1 ) 
                 pause;
               end
            end

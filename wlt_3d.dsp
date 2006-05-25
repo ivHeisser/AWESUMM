@@ -104,7 +104,7 @@ DEP_F90_ADDIT=\
 # End Source File
 # Begin Source File
 
-SOURCE=.\TestCases\SmallVortexArrayTest1\case_small_vortex_array.f90
+SOURCE=.\TestCases\EllipticTest1\case_elliptic_poisson.f90
 DEP_F90_CASE_=\
 	".\Debug\elliptic_mod.mod"\
 	".\Debug\elliptic_vars.mod"\
@@ -128,7 +128,7 @@ DEP_F90_CASE_=\
 # End Source File
 # Begin Source File
 
-SOURCE=.\TestCases\SmallVortexArrayTest1\case_small_vortex_array.PARAMS.f90
+SOURCE=.\TestCases\EllipticTest1\case_elliptic_poisson.PARAMS.f90
 # End Source File
 # Begin Source File
 

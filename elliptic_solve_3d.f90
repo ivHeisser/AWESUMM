@@ -235,28 +235,28 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne, clip, Lulocal, Lulocal_diag, SCL)
         res(:,:,j_lev-1 ) = res(:,:,j_lev ) 
      END IF
 
-     IF( perturb ) THEN
+     IF( perturb .AND. kry_perturb > 0 ) THEN
         IF(diagnostics_elliptic) PRINT *, 'Perturbation is introdcuced'
         CALL gmres (j_lev, kry_perturb, nlocal, ne, HIGH_ORDER, noclip, u, f, Lulocal, Lulocal_diag)
-     ELSE
+     ELSE IF( kry_p > 0) THEN
         CALL gmres (j_lev, kry_p, nlocal, ne, HIGH_ORDER, noclip, u, f, Lulocal, Lulocal_diag)
      END IF
 
      res(:,:,j_lev) = f - RESHAPE(Lulocal (j_lev, u, nlocal, ne, HIGH_ORDER), (/nlocal,ne/) )
 
-     IF(diagnostics_elliptic .OR. .TRUE.) PRINT *, 'After exact solver: ||res||=', &
+     IF(diagnostics_elliptic) PRINT *, 'After exact solver: ||res||=', &
           SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2))/REAL(nlocal*ne,pr)), MAXVAL (ABS(res(:,:,j_lev))),&
           SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2)*dA)/sumdA)
 
      IF(GMRES_correction) THEN
         IF(diagnostics_elliptic) PRINT *, 'GMRES correction'
         CALL correction_factor (res(:,:,j_lev-1), res(:,:,j_lev), dA_level(:,j_lev),w_min, w_max, w_correction, nlocal, ne)
-        IF(diagnostics_elliptic .OR. .TRUE.) PRINT *, 'w_correction=',w_correction
+        IF(diagnostics_elliptic) PRINT *, 'w_correction=',w_correction
         DO ie =1, ne
            u(:,ie) = v(:,ie,j_lev) + w_correction(ie) * (u(:,ie)-v(:,ie,j_lev)) 
         END DO
         res(:,:,j_lev) = f - RESHAPE(Lulocal (j_lev, u, nlocal, ne, HIGH_ORDER), (/nlocal,ne/) )
-        IF(diagnostics_elliptic .OR. .TRUE.) PRINT *, 'After GMRES correction: ||res||=', &
+        IF(diagnostics_elliptic) PRINT *, 'After GMRES correction: ||res||=', &
              SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2))/REAL(nlocal*ne,pr)), MAXVAL (ABS(res(:,:,j_lev))),&
              SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2)*dA)/sumdA)
         IF (ALL(w_correction==w_min) ) THEN
