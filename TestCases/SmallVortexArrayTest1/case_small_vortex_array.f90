@@ -646,14 +646,15 @@ CONTAINS
     !--Makes u divergence free
     IMPLICIT NONE
 
+    INTEGER, PARAMETER :: ne_local = 1
     INTEGER, INTENT (IN) :: meth, nlocal
     REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: u
 
     REAL (pr), DIMENSION (nlocal) :: dp
     REAL (pr), DIMENSION (nlocal) :: f
-    INTEGER, PARAMETER :: ne = 1
-    INTEGER, DIMENSION(ne) :: clip 
+    REAL (pr), DIMENSION(ne_local) :: scl_p
+    INTEGER, DIMENSION(ne_local) :: clip 
 
 
     !--Make u divergence free
@@ -661,7 +662,10 @@ CONTAINS
 	clip = 1
 	f = div(u(:,1:dim),nlocal,j_lev,meth+4)
 	clip = 1
-    CALL Linsolve (dp, f , tol2, nlocal, 1, clip, Laplace, Laplace_diag)  !
+    scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
+    PRINT *, 'scl_p=',scl_p
+    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
+!    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)  !old without scaling
     u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth+2)
     p = p + dp/dt
   END SUBROUTINE user_project

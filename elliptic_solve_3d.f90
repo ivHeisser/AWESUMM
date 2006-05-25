@@ -29,9 +29,10 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne, clip, Lulocal, Lulocal_diag, SCL)
   REAL (pr), DIMENSION (ne), INTENT (IN), OPTIONAL :: SCL
 
 
+  INTEGER, DIMENSION(ne)                           :: noclip
   INTEGER, PARAMETER                     :: j_up = 0, j_down = 1
   INTEGER, PARAMETER :: internal = 1, normal = 0
-  INTEGER             :: i, ii, j, jj, jmin, jmax, j0, k, kk, m, ie, mh
+  INTEGER             :: i, ii, j, jj, jmin, jmax, j0, k, kk, m, ie, mh, repeart_corrections
   INTEGER,   DIMENSION (j_lev)           :: iclip
   REAL (pr), DIMENSION (nlocal,ne,j_lev) :: res, v
   REAL (pr), DIMENSION (ne)              :: error, scl_u, scl_f, scl_local, tolh
@@ -39,7 +40,7 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne, clip, Lulocal, Lulocal_diag, SCL)
   REAL (pr), DIMENSION (nlocal,ne) :: res_old, res_new
   REAL (pr), DIMENSION (ne) :: w_correction
   REAL (pr), DIMENSION (nlocal,j_lev) :: dA_local
-  LOGICAL :: Jacoby_correction, multigrid_correction, GMRES_correction
+  LOGICAL :: perturb
   INTERFACE
      FUNCTION Lulocal (jlev, u, nlocal, ne_local, meth)
        USE precision
@@ -60,8 +61,7 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne, clip, Lulocal, Lulocal_diag, SCL)
      END FUNCTION Lulocal_diag
   END INTERFACE
 
-  Jacoby_correction = .TRUE.
-  multigrid_correction = .TRUE. 
+  noclip = 0
 
   PRINT *,'Linsolve: solve Lu(u)=f '
   floor_rhs = 1.e-12_pr
@@ -100,11 +100,13 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne, clip, Lulocal, Lulocal_diag, SCL)
 !!$     error(ie) = MAXVAL(ABS(res(:,ie,j_lev))) !L_infty error
   END DO
 
+
   k = 1
+  repeart_corrections = 0
   IF (wlog) WRITE (6,'("Initial error = ", es21.10)') error
   IF (wlog) WRITE (6,'("scl_local = ", es21.10)') scl_local
-  IF (wlog) WRITE (6,'("scaled tol = ", es21.10)') tolh
-  DO WHILE ( ANY(error > tolh) .AND. k <= 300 )  !Oleg:  I do not like fixing # of iterations
+  IF (wlog) WRITE (6,'("absolute tol = ", es21.10," (stopping criteria)")') tolh
+  DO WHILE ( ANY(error > tolh) .AND. k <= 50 )  !Oleg:  I do not like fixing # of iterations
      IF (wlog) WRITE (6,'("----------------------- V-cycle Iteration ", i3, " -----------------------")') k
 !-- Down V-cycle ----------------------------------------------------------------------------------------------------
      IF(diagnostics_elliptic) PRINT *,'Down V-cycle'
@@ -114,7 +116,7 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne, clip, Lulocal, Lulocal_diag, SCL)
 
         CALL Jacoby(v(1:m,1:ne,j), res(1:m,1:ne,j), j, m, ne, len_iter, LOW_ORDER, clip, Lulocal, Lulocal_diag)
 
-        res(1:m,1:ne,j-1) = res(1:m,1:ne,j) - RESHAPE (Lulocal (j, v(1:m,1:ne,j), m, ne, HIGH_ORDER), (/m,ne/) ) 
+        res(1:m,1:ne,j-1) = res(1:m,1:ne,j) - RESHAPE (Lulocal (j, v(1:m,1:ne,j), m, ne, LOW_ORDER), (/m,ne/) ) 
 
         
         IF(diagnostics_elliptic) PRINT *, 'j=',j,' ||res||=',SQRT(SUM(SUM(res(1:m,1:ne,j-1)**2,DIM=2))/REAL(m*ne,pr)), MAXVAL (ABS(res(1:m,1:ne,j-1)))
@@ -150,7 +152,7 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne, clip, Lulocal, Lulocal_diag, SCL)
         v(1:m,1:ne,j) = v(1:m,1:ne,j) + w0 * v(1:m,1:ne,j-1)
         
         IF(Jacoby_correction) THEN
-           res(1:m,1:ne,j-1) = res(1:m,1:ne,j) - RESHAPE (Lulocal (j, v(1:m,1:ne,j), m, ne, HIGH_ORDER), (/m,ne/) )
+           res(1:m,1:ne,j-1) = res(1:m,1:ne,j) - RESHAPE (Lulocal (j, v(1:m,1:ne,j), m, ne, LOW_ORDER), (/m,ne/) )
            IF(diagnostics_elliptic) PRINT *, 'Up V-cycle'
            CALL correction_factor (res(1:m,1:ne,j), res(1:m,1:ne,j-1), dA_level(1:m,j), w_min*w0, w0, w_correction, m, ne)
            DO ie =1, ne
@@ -176,7 +178,7 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne, clip, Lulocal, Lulocal_diag, SCL)
 
         CALL Jacoby (v(1:m,1:ne,j), res(1:m,1:ne,j), j, m, ne, len_iter, LOW_ORDER, clip, Lulocal, Lulocal_diag)
 
-        res(1:m,1:ne,j) = res(1:m,1:ne,j) - RESHAPE (Lulocal (j, v(1:m,1:ne,j), m, ne, HIGH_ORDER), (/m,ne/) )
+        res(1:m,1:ne,j) = res(1:m,1:ne,j) - RESHAPE (Lulocal (j, v(1:m,1:ne,j), m, ne, LOW_ORDER), (/m,ne/) )
 
         IF(diagnostics_elliptic) PRINT *, 'j=',j,' ||res||=',SQRT(SUM(SUM(res(1:m,1:ne,j)**2,DIM=2))/REAL(m*ne,pr)), MAXVAL (ABS(res(1:m,1:ne,j)))
  
@@ -189,10 +191,12 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne, clip, Lulocal, Lulocal_diag, SCL)
      IF(multigrid_correction) THEN
         res(:,:,j_lev) = f - RESHAPE(Lulocal (j_lev, u, nlocal, ne, HIGH_ORDER), (/m,ne/) )
         IF(diagnostics_elliptic) PRINT *, 'update after multi-grid'
+        perturb = .FALSE.
         CALL correction_factor (res(1:m,:,j_lev-1), res(1:m,:,j_lev), dA_level(1:m,j_lev), w_min*w1, w_max*w1, w_correction, m, ne)
         DO ie =1, ne
            u(1:m,ie) = u(1:m,ie) + (w_correction(ie)-w1) * v(1:m,ie,jmax) 
         END DO
+        IF( ALL( w_correction(1:ne) == w_min*w1) ) perturb = .TRUE.
 !!$        mh = Nwlt_lev(j_lev,0)
 !!$        !internal points
 !!$        IF(diagnostics_elliptic) PRINT *, 'internal points'
@@ -210,32 +214,58 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne, clip, Lulocal, Lulocal_diag, SCL)
 !!$        END IF
      END IF
      
-     res(:,:,j_lev) = f - RESHAPE(Lulocal (j_lev, u, nlocal, ne, HIGH_ORDER), (/m,ne/) )
+     res(:,:,j_lev) = f - RESHAPE(Lulocal (j_lev, u, nlocal, ne, HIGH_ORDER), (/nlocal,ne/) )
 	
      DO ie = 1, ne
         error(ie) = SQRT(SUM(res(:,ie,j_lev)**2*dA)/sumdA) !--l2 error
 !!$        error(ie) = MAXVAL(ABS(res(:,ie,j_lev))) !L_infty error
      END DO
      
-     IF(diagnostics_elliptic) PRINT *, 'before exact solver: ||res||=', &
-          SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2))/REAL(nlocal*ne,pr)), MAXVAL (ABS(res(:,:,j_lev))),SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2)*dA)/sumdA)
+     IF(diagnostics_elliptic .OR. .TRUE.) &
+          PRINT *, 'before exact solver: ||res||=', &
+          SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2))/REAL(nlocal*ne,pr)), MAXVAL (ABS(res(:,:,j_lev))), &
+          SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2)*dA)/sumdA)
      
      !--------- Exact Solver ---------
      
      IF(diagnostics_elliptic) PRINT *,'Exact iterative Solver'
-
-     IF( ALL( w_correction(1:ne) == w_min*w1) ) THEN
-        IF(diagnostics_elliptic) PRINT *, 'Perturbation is introdcuced'
-        CALL gmres (j_lev, MAX(kry_p,len_bicgstab_coarse), nlocal, ne, HIGH_ORDER, clip, u, f, Lulocal, Lulocal_diag)
-     ELSE
-        CALL gmres (j_lev, kry_p, nlocal, ne, HIGH_ORDER, clip, u, f, Lulocal, Lulocal_diag)
+     
+     IF(GMRES_correction .AND. (kry_p > 0 .OR. (kry_perturb>0 .AND. perturb)) )  THEN
+        v(:,:,j_lev) = u         
+        res(:,:,j_lev-1 ) = res(:,:,j_lev ) 
      END IF
 
-     res(:,:,j_lev) = f - RESHAPE (Lulocal (j_lev, u, nlocal, ne, HIGH_ORDER), (/nlocal,ne/))
+     IF( perturb ) THEN
+        IF(diagnostics_elliptic) PRINT *, 'Perturbation is introdcuced'
+        CALL gmres (j_lev, kry_perturb, nlocal, ne, HIGH_ORDER, noclip, u, f, Lulocal, Lulocal_diag)
+     ELSE
+        CALL gmres (j_lev, kry_p, nlocal, ne, HIGH_ORDER, noclip, u, f, Lulocal, Lulocal_diag)
+     END IF
 
-     IF(diagnostics_elliptic) PRINT *, 'After exact solver: ||res||=', &
-          SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2))/REAL(nlocal*ne,pr)), MAXVAL (ABS(res(:,:,j_lev))),SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2)*dA)/sumdA)
-     
+     res(:,:,j_lev) = f - RESHAPE(Lulocal (j_lev, u, nlocal, ne, HIGH_ORDER), (/nlocal,ne/) )
+
+     IF(diagnostics_elliptic .OR. .TRUE.) PRINT *, 'After exact solver: ||res||=', &
+          SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2))/REAL(nlocal*ne,pr)), MAXVAL (ABS(res(:,:,j_lev))),&
+          SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2)*dA)/sumdA)
+
+     IF(GMRES_correction) THEN
+        IF(diagnostics_elliptic) PRINT *, 'GMRES correction'
+        CALL correction_factor (res(:,:,j_lev-1), res(:,:,j_lev), dA_level(:,j_lev),w_min, w_max, w_correction, nlocal, ne)
+        IF(diagnostics_elliptic .OR. .TRUE.) PRINT *, 'w_correction=',w_correction
+        DO ie =1, ne
+           u(:,ie) = v(:,ie,j_lev) + w_correction(ie) * (u(:,ie)-v(:,ie,j_lev)) 
+        END DO
+        res(:,:,j_lev) = f - RESHAPE(Lulocal (j_lev, u, nlocal, ne, HIGH_ORDER), (/nlocal,ne/) )
+        IF(diagnostics_elliptic .OR. .TRUE.) PRINT *, 'After GMRES correction: ||res||=', &
+             SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2))/REAL(nlocal*ne,pr)), MAXVAL (ABS(res(:,:,j_lev))),&
+             SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2)*dA)/sumdA)
+        IF (ALL(w_correction==w_min) ) THEN
+           repeart_corrections = repeart_corrections + 1
+        ELSE
+           repeart_corrections = 0
+        END IF
+     END IF
+
      !OLEG: I put this change to stabilize solutoin when f = 0 and initial guess is 0
      DO ie = 1, ne  !L2-norm
         scl_u(ie) =  SQRT(SUM(u(:,ie)**2*dA))
@@ -256,6 +286,10 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne, clip, Lulocal, Lulocal_diag, SCL)
      IF (wlog) WRITE (6,'("      After V-cycle", i4, ": relative L2 residue = ",20(es21.11,1x))') k,error/scl_local !was es11.4 format DG
      IF (wlog) WRITE (6,'("      After V-cycle", i4, ": absolute L2 residue = ",20(es21.11,1x))') k, error
      k = k+1
+     IF( repeart_corrections > 3) THEN
+        WRITE(*,'("WARNING: the iterations stopped converging, and started diverging")')
+        k =k + 100
+     END IF
   END DO
   WRITE (6,'(" ")')
 END SUBROUTINE Linsolve
@@ -468,7 +502,8 @@ IF(diagnostics_elliptic) PRINT *, 'calling Lulocal_diag() from BiCGSTAB(), meth 
      DO ie=1,ne
         shift=(ie-1)*nlocal
         !clipping the solution for ie variable
-        IF(clip(ie) == 1) p(shift+1:ie*nlocal)= p(shift+1:ie*nlocal)-p(shift+iclip) 
+        !Oleg: this feature seem to cause problem with convergence, since it changes the orthogolanilzation
+        !IF(clip(ie) == 1) p(shift+1:ie*nlocal)= p(shift+1:ie*nlocal)-p(shift+iclip) 
      END DO
 
      v = Lulocal (jlev, p, nlocal, ne, meth)/diag
@@ -490,7 +525,8 @@ IF(diagnostics_elliptic) PRINT *, 'calling Lulocal_diag() from BiCGSTAB(), meth 
      DO ie=1,ne
         shift=(ie-1)*nlocal
         !clipping the solution for ie variable
-        IF(clip(ie) == 1) s1(shift+1:ie*nlocal)= s1(shift+1:ie*nlocal)-s1(shift+iclip) 
+        !Oleg: this feature seem to cause problem with convergence, since it changes the orthogolanilzation
+        !IF(clip(ie) == 1) s1(shift+1:ie*nlocal)= s1(shift+1:ie*nlocal)-s1(shift+iclip) 
      END DO
 
      t_local = Lulocal (jlev, s1, nlocal, ne, meth)/diag
@@ -506,6 +542,12 @@ IF(diagnostics_elliptic) PRINT *, 'calling Lulocal_diag() from BiCGSTAB(), meth 
      u = u + alpha*p + omega1*s1
      !PRINT *,'MINMAX(u)',MINVAL(u),MAXVAL(u)
      res = s1 - omega1 * t_local
+  END DO
+
+  DO ie=1,ne
+     shift=(ie-1)*nlocal
+     !clipping the solution for ie variable
+     IF(clip(ie) == 1) u(shift+1:ie*nlocal)= u(shift+1:ie*nlocal)-u(shift+iclip) 
   END DO
 
 
@@ -596,7 +638,8 @@ SUBROUTINE gmres (jlev, kry, nlocal, ne, meth, clip, psi, b_loc, Lulocal, Luloca
      DO ie=1,ne
         shift=(ie-1)*nlocal
         !clipping the solution for ie variable
-        IF(clip(ie) == 1) v(shift+1:ie*nlocal,j)= v(shift+1:ie*nlocal,j)-v(shift+iclip,j) 
+        !Oleg: this feature seem to cause problem with convergence, since it changes the orthogolanilzation
+        !IF(clip(ie) == 1) v(shift+1:ie*nlocal,j)= v(shift+1:ie*nlocal,j)-v(shift+iclip,j) 
      END DO
  !PRINT *, 'calling Lulocal_diag() 2 from gmres(), meth = ', meth
 
@@ -637,6 +680,12 @@ SUBROUTINE gmres (jlev, kry, nlocal, ne, meth, clip, psi, b_loc, Lulocal, Luloca
 
   IF (info /=0) WRITE (6,'(i3)') info
   psi = psi + MATMUL (v(:,1:kryh), e1(1:kryh))  
+
+  DO ie=1,ne
+     shift=(ie-1)*nlocal
+     !clipping the solution for ie variable
+     IF(clip(ie) == 1) psi(shift+1:ie*nlocal)= psi(shift+1:ie*nlocal)-psi(shift+iclip) 
+  END DO
 
 END SUBROUTINE gmres
 !

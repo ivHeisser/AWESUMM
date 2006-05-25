@@ -54,7 +54,7 @@ c_wlt_3d( ...
 , 0 ...% el,
 , 0.9 ...% slev,
 , 'Velocity_u_@t' ...% plot_comp,
-, 3 ...% station_num,
+, 0 ...% station_num,
 , 1 ...% fignum,
 , [0 0 0 2]...% x0,
 , [[0 0 1]' [0 0 -1]'] ) % n0 

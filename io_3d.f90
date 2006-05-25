@@ -918,8 +918,11 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
   call input_integer ('kry_p',kry_p,'stop', &
        ' kry_p')
 
+  call input_integer ('kry_perturb',kry_perturb,'stop', &
+       ' kry_perturb')
+
   call input_integer ('kry_p_coarse',kry_p_coarse,'stop', &
-       ' kry_p_coars')
+       ' kry_p_coarse')
   
   call input_integer ('len_bicgstab',len_bicgstab,'stop', &
        ' len_bicgstab')
@@ -981,6 +984,16 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
   diagnostics_elliptic = .FALSE.  !default
   call input_logical ('diagnostics_elliptic',diagnostics_elliptic,'default', &
        ' diagnostics_elliptic: If T print full diagnostic for elliptic solver')
+
+  call input_logical ('Jacoby_correction',Jacoby_correction,'stop', &
+       ' Jacoby_correction')
+ 
+  call input_logical ('multigrid_correction',multigrid_correction,'stop', &
+       ' multigrid_correction')
+ 
+  call input_logical ('GMRES_correction',GMRES_correction,'stop', &
+       ' GMRES_correction')
+
 
 !============================ additional nodes ========================================
   additional_nodes_active = .FALSE. ! default value

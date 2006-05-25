@@ -4634,7 +4634,10 @@ IF( Scale_Meth == 1 .OR. Scale_Meth == 2 ) THEN
    PRINT  *,'************************************************************'
    PRINT  *,' '
    dA = 1.0_pr/nwlt
-   dA_level = 1.0_pr/nwlt 
+   dA_level = 0.0_pr
+   DO j = 1, j_lev
+      dA_level(1:Nwlt_lev(j,1),j) = 1.0_pr/Nwlt_lev(j,1)
+   END DO 
 ELSE
 
 

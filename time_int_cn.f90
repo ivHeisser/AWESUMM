@@ -201,23 +201,25 @@ SUBROUTINE time_step_cn (u_in, u_out, du, p, u_force, nwlt_in)
 !!$     WHERE ( rhs_BC_local /= 0.0_pr ) rhs_local = rhs_local - rhs_BC_local 
   END IF
 
-    PRINT *, 'BEFORE BiCGSTAB'
-DO ie = 1, ne
-    PRINT *, 'time_step_cn ie  MINMAX u_in ', ie, MINVAL( u_in(:,ie) ), MAXVAL( u_in(:,ie) )
-    PRINT *, 'time_step_cn ie  MINMAX u_out ', ie, MINVAL( u_in(:,ie) + du(:,ie) ), MAXVAL( u_in(:,ie) + du(:,ie) )
-END DO
+  IF(diagnostics_elliptic) THEN
+     PRINT *, 'BEFORE BiCGSTAB'
+     DO ie = 1, ne
+        PRINT *, 'time_step_cn ie  MINMAX u_in ', ie, MINVAL( u_in(:,ie) ), MAXVAL( u_in(:,ie) )
+        PRINT *, 'time_step_cn ie  MINMAX u_out ', ie, MINVAL( u_in(:,ie) + du(:,ie) ), MAXVAL( u_in(:,ie) + du(:,ie) )
+     END DO
+  END IF
 
   CALL BiCGSTAB (j_lev, nwlt_in, n_integrated, 1000, meth, clip, tol1, du, &
 	 rhs_local, Lcn, Lcn_diag, SCL=scl_global(1:n_integrated) )
 
-!TEST
 
-    PRINT *, 'AFTER BiCGSTAB'
-DO ie = 1, ne
-    PRINT *, 'time_step_cn ie  MINMAX u_in ', ie, MINVAL( u_in(:,ie) ), MAXVAL( u_in(:,ie) )
-    PRINT *, 'time_step_cn ie  MINMAX u_out ', ie, MINVAL( u_in(:,ie) + du(:,ie) ), MAXVAL( u_in(:,ie) + du(:,ie) )
-END DO
-!PAUSE
+  IF(diagnostics_elliptic) THEN
+     PRINT *, 'AFTER BiCGSTAB'
+     DO ie = 1, ne
+        PRINT *, 'time_step_cn ie  MINMAX u_in ', ie, MINVAL( u_in(:,ie) ), MAXVAL( u_in(:,ie) )
+        PRINT *, 'time_step_cn ie  MINMAX u_out ', ie, MINVAL( u_in(:,ie) + du(:,ie) ), MAXVAL( u_in(:,ie) + du(:,ie) )
+     END DO
+   END IF 
   !--Save velocity for force calculation
   !Oleg: need to take out this functionality out of integration step
   IF(n_integrated >= dim) u_force(:,1:dim) = u_in(:,1:dim) + du(:,1:dim)

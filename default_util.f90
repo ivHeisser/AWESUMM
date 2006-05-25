@@ -196,7 +196,7 @@ SUBROUTINE Check_Exact_Soln(u_loc,  u_ex_loc,  t_local, scl, l_n_var_exact_soln 
 
  		   L2err = SQRT (DOT_PRODUCT ( &
                  u_loc(1:nwlt,n_var_index(ie))-u_ex_loc(1:nwlt,i_exact), &
-                 u_loc(1:nwlt,n_var_index(ie))-u_ex_loc(1:nwlt,i_exact)))
+                 (u_loc(1:nwlt,n_var_index(ie))-u_ex_loc(1:nwlt,i_exact))*dA(1:nwlt)))/sumdA
  		   Linferr = MAXVAL (ABS (u_loc(1:nwlt,n_var_index(ie))- &
                  u_ex_loc(1:nwlt,i_exact)))
 

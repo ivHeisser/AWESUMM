@@ -54,14 +54,16 @@ uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
 i_h = 123456      	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbtfb)
-N_predict = 1             	#  N_predict
-N_update = 1            	#  N_update
+N_predict = 2             	#  N_predict
+N_predict_low_order = 1 # N_predict_low_order
+N_update = 2            	#  N_update
+N_update_low_order = 1  # N_update_low_order
 N_diff = 1             		#  N_diff
 
 IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
 ADJ_type = 0,0,0	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
 
-BNDzone = F	  	#  BNDzone
+BNDzone = T	  	#  BNDzone
 
 time_integration_method = 2 # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
@@ -85,14 +87,15 @@ theta = 0.0000000e+01 		#  theta (in degrees) (angle of 2D Burger's equation, if
 theta1 = -4.5000000e+01 	#  theta1 (in degrees) (angle of 2D Burger's equation)
 
 diagnostics_elliptic =  F       #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
-GMRESflag = F              	#  GMRESflag
+GMRESflag = T              	#  GMRESflag
 BiCGSTABflag = F              	#  BiCGSTABflag
 
 kry_p = 0			#  kry_p
+kry_perturb = 0			#  kry_perturb
 kry_p_coarse = 1000           	#  kry_p_coarse
 len_bicgstab = 6             	#  len_bicgstab
-len_bicgstab_coarse =0 	#  len_bicgstab_coarse
-len_iter = 4             	#  len_iter
+len_bicgstab_coarse =100 	#  len_bicgstab_coarse
+len_iter = 10             	#  len_iter
 
 W0 = 1.0000000e+00 	#  W0 underrelaxation factor for inner V-cycle
 W1 = 1.0000000e+00 	#  W1 underrelaxation factor on the finest level
@@ -115,13 +118,13 @@ b_star = 0.0000000e-03 	#  b_star
 tol1 = 1.0000000e-05 	#  tol1 used to set tolerence for non-solenoidal half-step
 tol2 = 1.0000000e-05	#  tol2 used to set tolerence for solenoidal half-step
 tol3 = 1.0000000e-04    #  tol3 used to set tolerence for time step
-tol_gmres = 1.0e-05     #  used to set tolerence for gmres iterative solver
+tol_gmres = 1.0e-06     #  used to set tolerence for gmres iterative solver
 tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error of last iteration was smaller
 wlog = T              	#  wlog
 
 #------------- case specific parameters
 
-passive_scalar = T      #  if .TRUE. solves in addition an equation for passive scalar
+passive_scalar = F      #  if .TRUE. solves in addition an equation for passive scalar
 Re = 1.0           	#  Reynolds number
 Le = 1.0E04           	#  Lewis number
 dPdx = -8.0             #  dPdx: mean pressure gradient
