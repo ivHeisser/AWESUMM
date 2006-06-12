@@ -33,6 +33,8 @@
 !*********************************************************
 MODULE wlt_vars
   USE precision
+! Lines starting with !$ are only compiled if for openMP
+!$  USE OMP_LIB
   PUBLIC
   INTEGER ::  n_diff
   INTEGER ::  j_lev, j_lev_init, j_full, j_mn, j_mx
