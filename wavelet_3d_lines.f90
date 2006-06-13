@@ -385,6 +385,9 @@ SUBROUTINE set_ghost_pts_db( j_out,j_mn, nxyz_out, max_nxyz)
   INTEGER ::   deriv_lev 
   LOGICAL :: lchk
   INTEGER :: db_scale , ixyz_loc(3), ixyz_db(3),ixyz_dbtmp(3) 
+  INTEGER :: plocal_numlines_indx_backend ! number of active lines indexed in lines_indx_backend
+  TYPE (element_of_face_ptr) , DIMENSION(:), POINTER :: plocal_lines_indx_backend !  list of active line faces
+  INTEGER :: plocal_lines_indx_current ! current active line to be returned 
 
 
 
@@ -404,7 +407,9 @@ SUBROUTINE set_ghost_pts_db( j_out,j_mn, nxyz_out, max_nxyz)
   line_flags = 0  ! make sure the line flags array is zeroed out
   DO idim = 1,dim 
 
-	CALL get_active_lines_indx( idim, j_out, 1, GET_ALL_DERIV_LEV) 
+	CALL get_active_lines_indx( idim, j_out, 1, GET_ALL_DERIV_LEV, &
+           plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		   plocal_lines_indx_current ) 
 
 	!DO ln = 1, nlines
 
@@ -412,7 +417,9 @@ SUBROUTINE set_ghost_pts_db( j_out,j_mn, nxyz_out, max_nxyz)
 !ln = 1 !TEST only
 	DO WHILE ( get_active_line_flags_deriv_lev( idim, j_out , 0 , j_out ,max_nxyz,   &
                 line_flags, line_deriv_lev, line_ptrs, line_coords, &
-                active_pts, n_active_pts, NO_DELETE, NO_GHOST_PTS) )  
+                active_pts, n_active_pts, NO_DELETE, NO_GHOST_PTS, &
+                plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		        plocal_lines_indx_current) )  
 
 		DO i=1,n_active_pts
 			indx_line = active_pts(i)
@@ -494,14 +501,18 @@ SUBROUTINE set_ghost_pts_db( j_out,j_mn, nxyz_out, max_nxyz)
   line_flags = 0  ! make sure the line flags array is zeroed out
   DO idim = 1,dim 
 
-	CALL get_active_lines_indx( idim, j_out, 1, GET_ALL_DERIV_LEV)
+	CALL get_active_lines_indx( idim, j_out, 1, GET_ALL_DERIV_LEV, &
+           plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		   plocal_lines_indx_current )
 
 	!DO ln = 1, nlines
 !ln = 1 !TEST only
 
 	DO WHILE( get_active_line_flags_deriv_lev( idim, j_out , 0 , j_out ,max_nxyz,   &
                 line_flags, line_deriv_lev, line_ptrs, line_coords, &
-                active_pts, n_active_pts, GET_DEL_INLST, GET_GHOST_PTS) )  
+                active_pts, n_active_pts, GET_DEL_INLST, GET_GHOST_PTS, &
+                plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		        plocal_lines_indx_current) )  
 
 		!		ixyz_db(:) = lines_indx(ln,:)
 		!ixyz_loc(:) = ixyz_db(:) /db_scale 
@@ -603,6 +614,7 @@ END IF
 
 	END DO ! ln = 1, nlines
 END DO !idim = 1,dim
+ CALL deallocate_active_lines_indx(plocal_lines_indx_backend)
 
 
 ! ---------------END Add ghost points to db --------------------!
@@ -640,7 +652,12 @@ SUBROUTINE c_wlt_trns_db(   npts, ie,  mn_var,mx_var, max_nxyz,&
   INTEGER, INTENT(IN) :: j_mx, i_coef
   INTEGER :: j
   INTEGER :: trnsf_type
+  REAL    :: t1_omp, t2_omp
 
+
+  CALL CPU_TIME (t1_omp)
+
+!$OMP PARALLEL DEFAULT(SHARED )
 
   !
   ! type == 0 - Do transform on interior and Bnd pnts
@@ -678,6 +695,11 @@ SUBROUTINE c_wlt_trns_db(   npts, ie,  mn_var,mx_var, max_nxyz,&
 
      END DO
    END IF
+!stop
+!$OMP END PARALLEL
+  CALL CPU_TIME (t2_omp)
+  WRITE (6,'("CPU TIME in c_wlt_trns_db() = ", es12.5)') t2_omp - t1_omp
+
 END SUBROUTINE c_wlt_trns_db
 
 !
@@ -696,7 +718,7 @@ SUBROUTINE c_wlt_trns(u_in, ie, mn_var,mx_var, wlt_fmly,i_coef)
   ! Currently only wlt_fmly == 1 is supported in lines
   !
   IF( wlt_fmly /= 1 ) THEN
-     WRITE(*,'(A,I)') "c_wlt_trns(), called with wlt_fmly = ", wlt_fmly
+     WRITE(*,'(A,I3)') "c_wlt_trns(), called with wlt_fmly = ", wlt_fmly
 	 WRITE(*,'(A)') "Only wlt_fmly == 1 is supported in lines currently,"
      WRITE(*,'(A)') "Temporarily force use of wlt_fmly == 1 for this call"
   END IF
@@ -746,7 +768,7 @@ SUBROUTINE c_wlt_trns_mask(u_in, u_out, ie, mask, mask2, use_second_mask, old2ne
   ! Currently only wlt_fmly == 1 is supported in lines
   !
   IF( wlt_fmly /= 1 ) THEN
-     WRITE(*,'(A,I)') "c_wlt_trns_mask(), called with wlt_fmly = ", wlt_fmly
+     WRITE(*,'(A,I3)') "c_wlt_trns_mask(), called with wlt_fmly = ", wlt_fmly
 	 WRITE(*,'(A)') "Only wlt_fmly == 1 is supported in lines currently,"
      WRITE(*,'(A)') "Temporarily force use of wlt_fmly == 1 for this call"
   END IF
@@ -846,7 +868,31 @@ SUBROUTINE c_wlt_trns_aux_db(npts, mn_var,mx_var, max_nxyz, &
   INTEGER :: inv_use_ghost ! flag for  get_active_line() set from i_coeff
   INTEGER :: odim(1:dim-1) ! the face coordinates of the dimensions other then idim 
   INTEGER :: get_int_bnd_pts ! flag to control if interior or interior and BND points are retrived from DB
-  INTEGER , DIMENSION(:), ALLOCATABLE :: wrap
+  INTEGER , SAVE, DIMENSION(:), ALLOCATABLE :: wrap
+  INTEGER :: plocal_numlines_indx_backend ! number of active lines indexed in lines_indx_backend
+  TYPE (element_of_face_ptr) , DIMENSION(:), POINTER :: plocal_lines_indx_backend !  list of active line faces
+  INTEGER :: plocal_lines_indx_current ! current active line to be returned 
+
+!TRY COMPARE 1 LINE FOR OMP and NON-OMP
+
+
+
+! Code for running OpenMP start with !$ at the beginning of the line.
+! These lines should only be executed when running in OpenMP mode.
+!   !$OMP copyin( private_len )
+!   !$OMP BARRIER
+!$OMP threadprivate(wrap)
+    INTEGER IAM_OMP, N_Threads_OMP
+
+    IAM_OMP = 0       ! default no OMP
+	N_Threads_OMP = 1 ! default no OMP
+
+!$  IAM_OMP = OMP_GET_THREAD_NUM()
+!$  N_Threads_OMP = OMP_GET_NUM_THREADS()
+!$  PRINT *,'In c_wlt_trns_aux_db(), IAM_OMP, N_Threads_OMP ', IAM_OMP, N_Threads_OMP
+
+
+!@!  !$  IF( IAM_OMP == 0 ) THEN
 
   nxyz_out(1:2) = mxyz(1:2)*2**(j_out-1)
   nxyz_out(3) = mxyz(3)*2**(jd*(j_out-1))
@@ -918,7 +964,11 @@ SUBROUTINE c_wlt_trns_aux_db(npts, mn_var,mx_var, max_nxyz, &
         ! If lines is not allocated or it is not large enough
         ! it will be (re)allocated.
         ! This routine puts the result in the global array: lines_indx
-        CALL get_active_lines_indx( idim, j+1, 1, GET_ALL_DERIV_LEV) !
+
+!        PRINT *,'Call get_active_lines_indx, FWD'
+        CALL get_active_lines_indx( idim, j+1, 1, GET_ALL_DERIV_LEV, &
+           plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		   plocal_lines_indx_current ) !
 
         !
         ! Do predict and then update for each active line.
@@ -928,13 +978,16 @@ SUBROUTINE c_wlt_trns_aux_db(npts, mn_var,mx_var, max_nxyz, &
 
         ! for now get one line at a time
         ! line is the actual data line, active points are the
-        ! indices of the active collocation points 
-        DO WHILE ( get_active_line( idim, j+1, j_out, max_nxyz, mn_var, mx_var, &
+        ! indices of the active collocation points
+		
+        DO WHILE ( get_active_line(idim, j+1, j_out, max_nxyz, mn_var, mx_var, &
                 line_u, line_flags, line_ptrs, line_coords, odim, &
                 active_pts_odd, n_active_pts_odd, &
                 active_pts_even, n_active_pts_even ,&
                 j_above, n_j_above, delete_pts, n_delete_pts, NO_DELETE ,NO_GET_J_ABOVE ,&
-			    LINE_EVEN_ODD, NO_GHOST_PTS,get_int_bnd_pts, sort_pts=.FALSE.)  )   
+			    LINE_EVEN_ODD, NO_GHOST_PTS,get_int_bnd_pts, SORT_PTS_FALSE, &
+                plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		        plocal_lines_indx_current)  )   
 
            IF( prd(idim) == 1 ) THEN !periodic domain in idim direction
 
@@ -967,7 +1020,6 @@ SUBROUTINE c_wlt_trns_aux_db(npts, mn_var,mx_var, max_nxyz, &
 
 
 			   !do update for even points
-			   !$OMP PARALLEL DO SHARED(lvxyz_even,nlvxyz_even,prd,dbmax,wrk) PRIVATE(i,ixyz,ixyz2,ix_l,ix_h,ixpm,ixyzp,c_predict)
 
 			   DO i=1,n_active_pts_even
 				  indx_line = active_pts_even(i)
@@ -1015,7 +1067,6 @@ SUBROUTINE c_wlt_trns_aux_db(npts, mn_var,mx_var, max_nxyz, &
 
 
 			   !do update for even points
-			   !$OMP PARALLEL DO SHARED(lvxyz_even,nlvxyz_even,prd,dbmax,wrk) PRIVATE(i,ixyz,ixyz2,ix_l,ix_h,ixpm,ixyzp,c_predict)
 
 			   DO i=1,n_active_pts_even
 				  indx_line = active_pts_even(i)
@@ -1048,9 +1099,8 @@ SUBROUTINE c_wlt_trns_aux_db(npts, mn_var,mx_var, max_nxyz, &
                 j_above, n_j_above, new_pts, n_new_pts, delete_pts, n_delete_pts, 0 )   
 
 			!ln = ln +1 !TEST only
-
         END DO
-        !$OMP END PARALLEL DO
+
 		DEALLOCATE(wrap)
      END DO
 
@@ -1075,7 +1125,12 @@ SUBROUTINE c_wlt_trns_aux_db(npts, mn_var,mx_var, max_nxyz, &
         ! If lines is not allocated or it is not large enough
         ! it will be (re)allocated.
         ! This routine puts the result in the global array: lines_indx
-        CALL get_active_lines_indx( idim, j+1, 1, GET_ALL_DERIV_LEV) !
+
+!        PRINT *,'Call get_active_lines_indx, INV'
+        CALL get_active_lines_indx( idim, j+1, 1, GET_ALL_DERIV_LEV, &
+           plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		   plocal_lines_indx_current ) !
+
 
 
         !
@@ -1091,12 +1146,14 @@ SUBROUTINE c_wlt_trns_aux_db(npts, mn_var,mx_var, max_nxyz, &
            ! (get deleted points in the line (but not in the list of odd/even points
            ! to act on)
 !ln = 1 !TEST only
-        DO WHILE ( get_active_line( idim, j+1, j_out, max_nxyz, mn_var,mx_var, &
+         DO WHILE ( get_active_line(idim, j+1, j_out, max_nxyz, mn_var,mx_var, &
                 line_u, line_flags, line_ptrs, line_coords, odim, &
                 active_pts_odd, n_active_pts_odd, &
                 active_pts_even, n_active_pts_even , &
                 j_above, n_j_above, delete_pts, n_delete_pts, GET_DEL_PTS,NO_GET_J_ABOVE, &
-				LINE_EVEN_ODD, inv_use_ghost,get_int_bnd_pts, sort_pts=.FALSE.) )  
+				LINE_EVEN_ODD, inv_use_ghost,get_int_bnd_pts, SORT_PTS_FALSE, &
+                plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		        plocal_lines_indx_current) )  
 
 
 
@@ -1207,6 +1264,7 @@ SUBROUTINE c_wlt_trns_aux_db(npts, mn_var,mx_var, max_nxyz, &
                 active_pts_odd, n_active_pts_odd, &
                 active_pts_even, n_active_pts_even, &
                 j_above, n_j_above, new_pts, n_new_pts, delete_pts, n_delete_pts, DELETE_ZERO_ONLY )   
+            
 
         END DO
 		DEALLOCATE(wrap)
@@ -1218,8 +1276,13 @@ SUBROUTINE c_wlt_trns_aux_db(npts, mn_var,mx_var, max_nxyz, &
      print *,'ERROR  Correct values are 1 -fwd trns or -1 inv trns. Exiting ....'
      stop
   ENDIF
+  CALL deallocate_active_lines_indx(plocal_lines_indx_backend)
 
+! OpenMP, sync everything up before returning
+!PRINT *,'END SUBROUTINE c_wlt_trns_aux_db'
+!$OMP BARRIER
 
+!@! !$  END IF  ! IF( IAM_OMP == 0 ) THEN
 END SUBROUTINE c_wlt_trns_aux_db
 
 
@@ -1284,6 +1347,9 @@ SUBROUTINE db_adjacent_wlt ( leps, scl, &
   INTEGER :: odim(1:dim-1) ! the face coordinates of the dimensions other then idim 
   INTEGER (KIND_INT_FLAGS):: tmpflags
   INTEGER ::ix,iy,iz ,tmp, n_sig , lvls_tmp(dim),lvls_db(dim),ii !test
+  INTEGER :: plocal_numlines_indx_backend ! number of active lines indexed in lines_indx_backend
+  TYPE (element_of_face_ptr) , DIMENSION(:), POINTER :: plocal_lines_indx_backend !  list of active line faces
+  INTEGER :: plocal_lines_indx_current ! current active line to be returned 
 
   db_nwlt_new = 0
   j_out_new   = 0
@@ -1341,7 +1407,9 @@ SUBROUTINE db_adjacent_wlt ( leps, scl, &
   idim = 1
   j_out_new = 1 ! j_mn !set j_in_new to lowest possible level
 
-  CALL get_active_lines_indx( idim, j_in, 1, GET_ALL_DERIV_LEV) !4/18/05 DG changed from j_in+1 to j_in
+  CALL get_active_lines_indx( idim, j_in, 1, GET_ALL_DERIV_LEV, &
+           plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		   plocal_lines_indx_current ) !4/18/05 DG changed from j_in+1 to j_in
        
 	       
   !DO ln = 1,nlines
@@ -1355,7 +1423,9 @@ SUBROUTINE db_adjacent_wlt ( leps, scl, &
 	DO WHILE( get_active_line_all_lvl_le_j( idim, 0 ,j_in ,j_in  ,MAXVAL(nxyz_out_new),  &
 		1, n_var , &
 		line_u, line_flags,  line_deriv_lev, line_flat_indx, line_ptrs, line_coords, &
-		active_pts_even, n_active_pts_even, GET_GHOST_PTS  ))
+		active_pts_even, n_active_pts_even, GET_GHOST_PTS, &
+        plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		plocal_lines_indx_current  ))
 		  
 	!ixyz_db(:) = lines_indx(ln,:)
 	!ixyz_loc(:) = ixyz_db(:) /db_scale 
@@ -1542,7 +1612,9 @@ END IF
 		!j_pt = MIN(j+1,j_out)             ! get points at j_pt
         IF( adj_type(1) == 0 ) j_ln = j ! if non-conservative above j_ln is always j ADDED DG 
 
-        CALL get_active_lines_indx( idim, j_ln, 1, GET_ALL_DERIV_LEV) !XCHANGED !changed from j-1 (I think this should be j )
+        CALL get_active_lines_indx( idim, j_ln, 1, GET_ALL_DERIV_LEV, &
+           plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		   plocal_lines_indx_current ) !XCHANGED !changed from j-1 (I think this should be j )
         
         !DO ln = 1,nlines
            
@@ -1560,7 +1632,9 @@ END IF
                 active_pts_odd, n_active_pts_odd, &
                 active_pts_even, n_active_pts_even ,  &
                 j_above, n_j_above, delete_pts, n_delete_pts, GET_DEL_INLST ,GET_ABOVE_PTS ,&
-				LINE_ONE , NO_GHOST_PTS,GET_ALL_PTS, sort_pts=.FALSE.) )            
+				LINE_ONE , NO_GHOST_PTS,GET_ALL_PTS, SORT_PTS_FALSE, &
+                plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		        plocal_lines_indx_current) )            
 				 ! active_pts_even are all points on line!! at level j and below
 
 		   n_new_pts = 0 ! zero out count of new 
@@ -1762,6 +1836,7 @@ END IF
   DEALLOCATE( line_coords     )
   DEALLOCATE( line_ptrs       )
 
+ CALL deallocate_active_lines_indx(plocal_lines_indx_backend)
 
 
   j_out = MAX(j_out,j_mn) ! make sure that j_out is not less then j_mn  
@@ -1855,6 +1930,7 @@ END IF
 
 END SUBROUTINE db_adjacent_wlt
 
+#ifdef FALSE
 SUBROUTINE db_adjacent_wlt_OLD ( leps, scl, &
      l_n_var_adapt, l_n_var_adapt_index,  ij_adj, adj_type, &
      j_out, j_mn, j_mx,nxyz_out)
@@ -1950,7 +2026,9 @@ SUBROUTINE db_adjacent_wlt_OLD ( leps, scl, &
   idim = 1
   j_out_new = 1 ! j_mn !set j_in_new to lowest possible level
 
-  CALL get_active_lines_indx( idim, j_in, 1, GET_ALL_DERIV_LEV) !4/18/05 DG changed from j_in+1 to j_in
+  CALL get_active_lines_indx( idim, j_in, 1, GET_ALL_DERIV_LEV, &
+           plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		   plocal_lines_indx_current ) !4/18/05 DG changed from j_in+1 to j_in
        
 	       
   !DO ln = 1,nlines
@@ -1964,7 +2042,9 @@ SUBROUTINE db_adjacent_wlt_OLD ( leps, scl, &
 	DO WHILE( get_active_line_all_lvl_le_j( idim, 0 ,j_in ,j_in  ,MAXVAL(nxyz_out_new),  &
 		1, n_var , &
 		line_u, line_flags,  line_deriv_lev, line_flat_indx, line_ptrs, line_coords, &
-		active_pts_even, n_active_pts_even, GET_GHOST_PTS  ))
+		active_pts_even, n_active_pts_even, GET_GHOST_PTS, &
+           plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		   plocal_lines_indx_current  ))
 		  
 	!ixyz_db(:) = lines_indx(ln,:)
 	!ixyz_loc(:) = ixyz_db(:) /db_scale 
@@ -2125,7 +2205,9 @@ SUBROUTINE db_adjacent_wlt_OLD ( leps, scl, &
   DO j=MIN(j_mx_db,j_out+adj_type(0)),j_mn-1,-1 ! j_lev -> j_mn (TESTING IF THIS SHOULD BE  J_MN TRY IT DG MARCH30 ..)
 
 	DO idim =1,dim
-		CALL get_active_lines_indx( idim, j, 1, GET_ALL_DERIV_LEV) !
+		CALL get_active_lines_indx( idim, j, 1, GET_ALL_DERIV_LEV, &
+           plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		   plocal_lines_indx_current ) !
 
         !DO ln = 1,nlines
 		
@@ -2145,7 +2227,9 @@ SUBROUTINE db_adjacent_wlt_OLD ( leps, scl, &
                 active_pts_odd, n_active_pts_odd, &
                 active_pts_even, n_active_pts_even ,  &
                 j_above, n_j_above, delete_pts, n_delete_pts, GET_DEL_INLST ,GET_ABOVE_PTS ,&
-				LINE_EVEN_ODD , NO_GHOST_PTS,GET_ALL_PTS, sort_pts=.FALSE.) )  
+				LINE_EVEN_ODD , NO_GHOST_PTS,GET_ALL_PTS, SORT_PTS_FALSE, &
+                plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		        plocal_lines_indx_current) )  
 
 		    n_new_pts = 0 ! zero out count of new 
 
@@ -2418,6 +2502,7 @@ SUBROUTINE db_adjacent_wlt_OLD ( leps, scl, &
   DEALLOCATE( line_flags      )
   DEALLOCATE( line_coords     )
   DEALLOCATE( line_ptrs       )
+  CALL deallocate_active_lines_indx(plocal_lines_indx_backend)
 
 
 
@@ -2511,7 +2596,7 @@ SUBROUTINE db_adjacent_wlt_OLD ( leps, scl, &
   PRINT *, 'leaving db_adjacent_wlt() j_out = ', j_out
 
 END SUBROUTINE db_adjacent_wlt_OLD
-
+#endif
 
 
 !
@@ -2546,6 +2631,9 @@ SUBROUTINE  db_reconstr_check( max_nxyz, j_out,trnsf_type, new_pt_type )
 
   TYPE (grid_pt_ptr)   :: line_ptrs(0:max_nxyz)
   INTEGER :: dbscale, ixyz_loc(3), ixyz_db(3), ixyztmp(3)
+  INTEGER :: plocal_numlines_indx_backend ! number of active lines indexed in lines_indx_backend
+  TYPE (element_of_face_ptr) , DIMENSION(:), POINTER :: plocal_lines_indx_backend !  list of active line faces
+  INTEGER :: plocal_lines_indx_current ! current active line to be returned 
 
 
   nxyz_out(1:2) = mxyz(1:2)*2**(j_out-1)
@@ -2595,7 +2683,9 @@ SUBROUTINE  db_reconstr_check( max_nxyz, j_out,trnsf_type, new_pt_type )
 		! If lines is not allocated or it is not large enough
 		! it will be (re)allocated.
 		! This routine puts the result in the global array: lines_indx
-		CALL get_active_lines_indx( idim, j+1, 1, GET_ALL_DERIV_LEV) !4/18/05 DG LOOKING AT, This is j+1 to match call to get_active_line() 
+		CALL get_active_lines_indx( idim, j+1, 1, GET_ALL_DERIV_LEV, &
+           plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		   plocal_lines_indx_current ) !4/18/05 DG LOOKING AT, This is j+1 to match call to get_active_line() 
 
 		!
 		! Do predict and then update for each active line.
@@ -2615,7 +2705,9 @@ SUBROUTINE  db_reconstr_check( max_nxyz, j_out,trnsf_type, new_pt_type )
                 active_pts_odd, n_active_pts_odd, &
                 active_pts_even, n_active_pts_even ,&
                 j_above, n_j_above, delete_pts, n_delete_pts, get_del_flag ,NO_GET_J_ABOVE , &
-				LINE_EVEN_ODD, active_line_flag) )
+				LINE_EVEN_ODD, active_line_flag, &
+                plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		        plocal_lines_indx_current) )
 
 
 			n_new_pts = 0 ! zero out count of new 
@@ -2717,7 +2809,8 @@ SUBROUTINE  db_reconstr_check( max_nxyz, j_out,trnsf_type, new_pt_type )
 	END DO
   END DO
 
- 
+  CALL deallocate_active_lines_indx(plocal_lines_indx_backend)
+
   IF( new_pt_type == GHOST ) THEN
      WRITE(6,'("Leaving  db_reconstr_check() db_ghost = ", I10.10, " j_out = ", I3.3 )') db_ghost,j_out
   ELSE
@@ -3003,6 +3096,12 @@ SUBROUTINE c_diff_fast_db(du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, m
 
 
   INTEGER :: ibndr, istep, ishift, trnsf_type
+  REAL    :: t1_omp, t2_omp
+
+
+  CALL CPU_TIME (t1_omp)
+
+!$OMP PARALLEL DEFAULT(SHARED )
 
 !  LOGICAL  :: ghost_zeroed(1:j_in) !set
 
@@ -3114,6 +3213,9 @@ SUBROUTINE c_diff_fast_db(du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, m
 
 
 
+!$OMP END PARALLEL
+  CALL CPU_TIME (t2_omp)
+  WRITE (6,'("CPU TIME in c_diff_fast_db() = ", es12.5)') t2_omp - t1_omp
 
 
   !
@@ -3303,7 +3405,10 @@ SUBROUTINE diff_aux_db (nlocal, max_nxyz,du, wghd_in, j_in, meth, order, mn_var,
   INTEGER :: db_scale!, ie
   INTEGER :: nxyz_j_in(1:dim)  !nxyz at level j_in
   INTEGER :: shift(0:2*dim), ibndr
-  
+  INTEGER :: plocal_numlines_indx_backend ! number of active lines indexed in lines_indx_backend
+  TYPE (element_of_face_ptr) , DIMENSION(:), POINTER :: plocal_lines_indx_backend !  list of active line faces
+  INTEGER :: plocal_lines_indx_current ! current active line to be returned 
+
 
   db_scale = (2**(j_mx_db-j_in)) !test
   nxyz_j_in = nxyz/(2**(j_lev-j_in))
@@ -3319,11 +3424,13 @@ SUBROUTINE diff_aux_db (nlocal, max_nxyz,du, wghd_in, j_in, meth, order, mn_var,
   DO idim = 1,dim 
 
 	! Get lines for 3d level <= j_in+1
-	CALL get_active_lines_indx( idim, j_in, j_in, j_in) !4/18/05 DG changed from j_in+1 to j_in 
+	CALL get_active_lines_indx( idim, j_in, j_in, j_in, &
+           plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		   plocal_lines_indx_current ) !4/18/05 DG changed from j_in+1 to j_in 
 
 	!TEST
-	IF(numlines_indx_backend==0)THEN
-		print *,'diff_aux_db() numlines_indx_backend==0'
+	IF(plocal_numlines_indx_backend==0)THEN
+		print *,'diff_aux_db() plocal_numlines_indx_backend==0'
 		stop
 	END IF
 
@@ -3334,7 +3441,9 @@ SUBROUTINE diff_aux_db (nlocal, max_nxyz,du, wghd_in, j_in, meth, order, mn_var,
 	DO WHILE( get_active_line_diff_aux( idim, 0 ,j_in ,j_in  ,max_nxyz ,  &
 			mn_var, mx_var , &
 			line_u, line_flags,  line_deriv_lev, line_flat_indx, line_ptrs, line_coords, &
-			active_pts, n_active_pts, GET_GHOST_PTS ,shift ))
+			active_pts, n_active_pts, GET_GHOST_PTS ,shift, &
+            plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		    plocal_lines_indx_current ))
 			  
 
 		DO i=1,n_active_pts
@@ -3370,6 +3479,7 @@ SUBROUTINE diff_aux_db (nlocal, max_nxyz,du, wghd_in, j_in, meth, order, mn_var,
 	END DO !ln = 1, nlines
 END DO ! idim = 1,dim 
 
+ CALL deallocate_active_lines_indx(plocal_lines_indx_backend)
 
 
 END SUBROUTINE diff_aux_db
@@ -3403,7 +3513,10 @@ SUBROUTINE diff_aux_finest_lev_db (nlocal, max_nxyz,du, wghd_in, j_in, meth, ord
   INTEGER :: db_scale !, ie
   INTEGER :: nxyz_j_in(1:dim)  !nxyz at level j_in
   INTEGER :: shift(0:2*dim), ibndr
-  
+  INTEGER :: plocal_numlines_indx_backend ! number of active lines indexed in lines_indx_backend
+  TYPE (element_of_face_ptr) , DIMENSION(:), POINTER :: plocal_lines_indx_backend !  list of active line faces
+  INTEGER :: plocal_lines_indx_current ! current active line to be returned 
+
 
   db_scale = (2**(j_mx_db-j_in)) !test
   nxyz_j_in = nxyz/(2**(j_lev-j_in))
@@ -3420,11 +3533,13 @@ SUBROUTINE diff_aux_finest_lev_db (nlocal, max_nxyz,du, wghd_in, j_in, meth, ord
   DO idim = 1,dim 
 
 	! Get lines for 3d level <= j_lev+1
-	CALL get_active_lines_indx( idim, j_in, j_in, j_lev) !
+	CALL get_active_lines_indx( idim, j_in, j_in, j_lev, &
+           plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		   plocal_lines_indx_current ) !
 
 	!TEST
-	IF(numlines_indx_backend==0)THEN
-		print *,'diff_aux_finest_lev_db() numlines_indx_backend==0'
+	IF(plocal_numlines_indx_backend==0)THEN
+		print *,'diff_aux_finest_lev_db() plocal_numlines_indx_backend==0'
 		stop
 	END IF
 
@@ -3432,7 +3547,9 @@ SUBROUTINE diff_aux_finest_lev_db (nlocal, max_nxyz,du, wghd_in, j_in, meth, ord
 	DO WHILE( get_active_line_diff_aux( idim, 0 ,j_in ,j_in  ,max_nxyz ,  &
 			mn_var, mx_var , &
 			line_u, line_flags,  line_deriv_lev, line_flat_indx, line_ptrs, line_coords, &
-			active_pts, n_active_pts, GET_GHOST_PTS, shift  ) ) 
+			active_pts, n_active_pts, GET_GHOST_PTS, shift, &
+            plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		    plocal_lines_indx_current  ) ) 
 
 		DO i=1,n_active_pts
 			indx_line = active_pts(i)
@@ -3469,6 +3586,7 @@ SUBROUTINE diff_aux_finest_lev_db (nlocal, max_nxyz,du, wghd_in, j_in, meth, ord
 	END DO !ln = 1, nlines
 END DO ! idim = 1,dim 
 
+ CALL deallocate_active_lines_indx(plocal_lines_indx_backend)
 
 
 END SUBROUTINE diff_aux_finest_lev_db
@@ -3505,7 +3623,10 @@ SUBROUTINE diff_aux_D1andD2_db (nlocal, max_nxyz,du, d2u, wghd_in, wghd2_in, j_i
   INTEGER :: db_scale!, ie
   INTEGER :: nxyz_j_in(1:dim)  !nxyz at level j_in
   INTEGER :: shift(0:2*dim), ibndr
-  
+  INTEGER :: plocal_numlines_indx_backend ! number of active lines indexed in lines_indx_backend
+  TYPE (element_of_face_ptr) , DIMENSION(:), POINTER :: plocal_lines_indx_backend !  list of active line faces
+  INTEGER :: plocal_lines_indx_current ! current active line to be returned 
+
 
   db_scale = (2**(j_mx_db-j_in)) !test
   nxyz_j_in = nxyz/(2**(j_lev-j_in))
@@ -3522,11 +3643,13 @@ SUBROUTINE diff_aux_D1andD2_db (nlocal, max_nxyz,du, d2u, wghd_in, wghd2_in, j_i
   DO idim = 1,dim 
 
 	! Get lines for 3d level <= j_in+1
-	CALL get_active_lines_indx( idim, j_in, j_in, j_in) !
+	CALL get_active_lines_indx( idim, j_in, j_in, j_in, &
+           plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		   plocal_lines_indx_current ) !
     
 
-	IF(numlines_indx_backend==0)THEN
-		print *,'diff_aux_D1andD2_db() numlines_indx_backend==0'
+	IF(plocal_numlines_indx_backend==0)THEN
+		print *,'diff_aux_D1andD2_db() plocal_numlines_indx_backend==0'
 		stop
 	END IF
 
@@ -3535,7 +3658,10 @@ SUBROUTINE diff_aux_D1andD2_db (nlocal, max_nxyz,du, d2u, wghd_in, wghd2_in, j_i
 	DO WHILE( get_active_line_diff_aux( idim, 0 ,j_in ,j_in  ,max_nxyz ,  &
 			mn_var, mx_var , &
 			line_u, line_flags,  line_deriv_lev, line_flat_indx, line_ptrs, line_coords, &
-			active_pts, n_active_pts, GET_GHOST_PTS , shift ))  
+			active_pts, n_active_pts, GET_GHOST_PTS , shift, &
+            plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		    plocal_lines_indx_current ))
+		     
 		DO i=1,n_active_pts
 			indx_line = active_pts(i)
 			indx_line_db = indx_line * db_scale !find index relative to db coordinates
@@ -3586,6 +3712,7 @@ SUBROUTINE diff_aux_D1andD2_db (nlocal, max_nxyz,du, d2u, wghd_in, wghd2_in, j_i
 	END DO !ln = 1, nlines
 END DO ! idim = 1,dim 
 
+ CALL deallocate_active_lines_indx(plocal_lines_indx_backend)
 
 END SUBROUTINE diff_aux_D1andD2_db
 
@@ -3620,6 +3747,9 @@ SUBROUTINE diff_aux_D1andD2_finest_lev_db (nlocal, max_nxyz,du, d2u, wghd_in, wg
   INTEGER :: db_scale !, ie
   INTEGER :: nxyz_j_in(1:dim)  !nxyz at level j_in
   INTEGER :: shift(0:2*dim), ibndr
+  INTEGER :: plocal_numlines_indx_backend ! number of active lines indexed in lines_indx_backend
+  TYPE (element_of_face_ptr) , DIMENSION(:), POINTER :: plocal_lines_indx_backend !  list of active line faces
+  INTEGER :: plocal_lines_indx_current ! current active line to be returned 
   
 
   db_scale = (2**(j_mx_db-j_in)) !test
@@ -3637,11 +3767,13 @@ SUBROUTINE diff_aux_D1andD2_finest_lev_db (nlocal, max_nxyz,du, d2u, wghd_in, wg
   DO idim = 1,dim 
 
 	! Get lines for 3d level <= j_in+1
-	CALL get_active_lines_indx( idim, j_in, j_in, j_lev) !4/18/05 DG changed from j_in+1 to j_in
+	CALL get_active_lines_indx( idim, j_in, j_in, j_lev, &
+           plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		   plocal_lines_indx_current ) !4/18/05 DG changed from j_in+1 to j_in
 
 	!TEST
-	IF(numlines_indx_backend==0)THEN
-		print *,'diff_aux_D1andD2_finest_lev_db() numlines_indx_backend==0'
+	IF(plocal_numlines_indx_backend==0)THEN
+		print *,'diff_aux_D1andD2_finest_lev_db() plocal_numlines_indx_backend==0'
 		stop
 	END IF
 
@@ -3653,7 +3785,9 @@ SUBROUTINE diff_aux_D1andD2_finest_lev_db (nlocal, max_nxyz,du, d2u, wghd_in, wg
 	DO WHILE( get_active_line_diff_aux( idim, 0 ,j_in ,j_in  ,max_nxyz ,  &
 		mn_var, mx_var , &
 		line_u, line_flags,  line_deriv_lev, line_flat_indx, line_ptrs, line_coords, &
-		active_pts, n_active_pts, GET_GHOST_PTS , shift )  ) 
+		active_pts, n_active_pts, GET_GHOST_PTS , shift, &
+        plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		plocal_lines_indx_current )  ) 
 
 		DO i=1,n_active_pts
 			indx_line = active_pts(i)
@@ -3706,6 +3840,7 @@ SUBROUTINE diff_aux_D1andD2_finest_lev_db (nlocal, max_nxyz,du, d2u, wghd_in, wg
 
 END DO ! idim = 1,dim 
 
+ CALL deallocate_active_lines_indx(plocal_lines_indx_backend)
 
 
 END SUBROUTINE diff_aux_D1andD2_finest_lev_db
@@ -4017,7 +4152,7 @@ SUBROUTINE wlt_interpolate(u, ie,  mn_var,mx_var, j_in, j_out, nlocal, wlt_fmly,
   ! Currently only wlt_fmly == 1 is supported in lines
   !
   IF( wlt_fmly /= 1 ) THEN
-     WRITE(*,'(A,I)') "wlt_interpolate(), called with wlt_fmly = ", wlt_fmly
+     WRITE(*,'(A,I3)') "wlt_interpolate(), called with wlt_fmly = ", wlt_fmly
 	 WRITE(*,'(A)') "Only wlt_fmly == 1 is supported in lines currently,"
      WRITE(*,'(A)') "Temporarily force use of wlt_fmly == 1 for this call"
   END IF
@@ -4440,6 +4575,9 @@ SUBROUTINE weights_OLD ( )
   INTEGER              :: line_flat_indx(0:maxval_nxyz)
   TYPE (grid_pt_ptr)   :: line_ptrs(0:maxval_nxyz)
   INTEGER :: n_active_pts,active_pts(maxval_nxyz+1)
+  INTEGER :: plocal_numlines_indx_backend ! number of active lines indexed in lines_indx_backend
+  TYPE (element_of_face_ptr) , DIMENSION(:), POINTER :: plocal_lines_indx_backend !  list of active line faces
+  INTEGER :: plocal_lines_indx_current ! current active line to be returned 
 
   
 
@@ -4500,7 +4638,9 @@ IF( .FALSE. ) THEN
     line_flags = 0  ! make sure the line flags array is zeroed out
     DO idim = 1,dim
 
-		CALL get_active_lines_indx( idim, j_lev, 1, GET_ALL_DERIV_LEV) !4/18/05 DG changed from j_lev+1 to j_lev
+		CALL get_active_lines_indx( idim, j_lev, 1, GET_ALL_DERIV_LEV, &
+           plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		   plocal_lines_indx_current ) !4/18/05 DG changed from j_lev+1 to j_lev
 
 		!DO ln = 1, nlines
 
@@ -4515,7 +4655,9 @@ IF( .FALSE. ) THEN
 !ln = 1 !TEST only
 		DO WHILE( get_active_line_all_lvl_le_j( idim, 1, j_lev, j_lev, maxval_nxyz,   1,1, &
      			line_u, line_flags,  line_deriv_lev, line_flat_indx ,line_ptrs, line_coords, &
-     			active_pts, n_active_pts, NO_GHOST_PTS ) )
+     			active_pts, n_active_pts, NO_GHOST_PTS, &
+                plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		        plocal_lines_indx_current ) )
 
 			!ixyz_db(:) = lines_indx(ln,:) 
 			!ixyz_loc(:) = ixyz_db(:) /db_scale 
@@ -4668,6 +4810,8 @@ END IF !TEST
 !!do i=1,nwlt
 !!  PRINT *, i, dA(i)
 !!END DO
+ CALL deallocate_active_lines_indx(plocal_lines_indx_backend)
+
 END SUBROUTINE weights_OLD
 
 SUBROUTINE weights
@@ -4703,6 +4847,9 @@ TYPE (grid_pt_ptr)   :: line_ptrs(0:maxval_nxyz)
 INTEGER :: n_active_pts,active_pts(maxval_nxyz+1), indx_line, indx_flat
 INTEGER :: db_scale , j_curr_3d, j_line
 REAL(PR) :: s
+  INTEGER :: plocal_numlines_indx_backend ! number of active lines indexed in lines_indx_backend
+  TYPE (element_of_face_ptr) , DIMENSION(:), POINTER :: plocal_lines_indx_backend !  list of active line faces
+  INTEGER :: plocal_lines_indx_current ! current active line to be returned 
 
 
 
@@ -4774,7 +4921,9 @@ DO j = j_mn+1,j_lev
    step2 = 2*step
    DO idim = 1, dim
 
-      CALL get_active_lines_indx( idim, j, 1, GET_ALL_DERIV_LEV)
+      CALL get_active_lines_indx( idim, j, 1, GET_ALL_DERIV_LEV, &
+           plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		   plocal_lines_indx_current )
 
       !
       ! Get the active points on a given line
@@ -4789,7 +4938,9 @@ DO j = j_mn+1,j_lev
       line_coords    = 0 !BRUTEFORCE
       DO WHILE( get_active_line_all_lvl_le_j( idim, 1, j, j_lev, maxval_nxyz,   1,1, &
            line_u, line_flags,  line_deriv_lev, line_flat_indx ,line_ptrs, line_coords, &
-           active_pts, n_active_pts, NO_GHOST_PTS ) )
+           active_pts, n_active_pts, NO_GHOST_PTS, &
+           plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		   plocal_lines_indx_current ) )
 
          !ixyz_db(:) = lines_indx(ln,:)
          !ixyz_loc(:) = ixyz_db(:) /db_scale
@@ -4915,6 +5066,8 @@ IF( ANY(dA < 0) ) PRINT *,'WARNING: dA is negative'
 sumdA = sum(dA) ! calculate here to use in varies places
 !WRITE (*,'( f15.8 )' ) dA
 !!$  PRINT *, 'finish claculating weights'
+ CALL deallocate_active_lines_indx(plocal_lines_indx_backend)
+
 END SUBROUTINE weights
 
 
@@ -4952,6 +5105,9 @@ SUBROUTINE weights_newV1
   INTEGER :: n_active_pts,active_pts(maxval_nxyz+1), indx_line, indx_flat
   INTEGER :: db_scale , j_curr_3d, j_line
   REAL(PR) :: s
+  INTEGER :: plocal_numlines_indx_backend ! number of active lines indexed in lines_indx_backend
+  TYPE (element_of_face_ptr) , DIMENSION(:), POINTER :: plocal_lines_indx_backend !  list of active line faces
+  INTEGER :: plocal_lines_indx_current ! current active line to be returned 
 
 
 !!$  PRINT *, 'start calculating weights'
@@ -5013,7 +5169,9 @@ SUBROUTINE weights_newV1
      step2 = 2*step
      DO idim = 1, dim
 
-        CALL get_active_lines_indx( idim, j, 1, GET_ALL_DERIV_LEV) 
+        CALL get_active_lines_indx( idim, j, 1, GET_ALL_DERIV_LEV, &
+           plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		   plocal_lines_indx_current ) 
 
 
 
@@ -5028,7 +5186,9 @@ SUBROUTINE weights_newV1
 ! NOTE: for effency we don't actually need anything except line_flat_indx, and active_pts, n_active_pts
         DO WHILE( get_active_line_all_lvl_le_j( idim, 1, j, j_lev, maxval_nxyz,   1,1, &
              line_u, line_flags,  line_deriv_lev, line_flat_indx ,line_ptrs, line_coords, &
-             active_pts, n_active_pts, NO_GHOST_PTS ) )
+             active_pts, n_active_pts, NO_GHOST_PTS, &
+             plocal_lines_indx_backend, plocal_numlines_indx_backend,&
+		     plocal_lines_indx_current ) )
 
            !ixyz_db(:) = lines_indx(ln,:) 
            !ixyz_loc(:) = ixyz_db(:) /db_scale 
@@ -5112,6 +5272,7 @@ SUBROUTINE weights_newV1
   IF( ANY(dA < 0) ) PRINT *,'WARNING: dA is negative'
 
   sumdA = sum(dA) ! calculate here to use in varies places
+ CALL deallocate_active_lines_indx(plocal_lines_indx_backend)
 
 !!$  PRINT *, 'finish claculating weights'
 END SUBROUTINE weights_newV1

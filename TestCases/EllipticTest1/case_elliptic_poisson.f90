@@ -987,7 +987,7 @@ CONTAINS
     USE precision
     USE pde
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
+	INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
     LOGICAL , INTENT(INOUT) :: use_default
     INTEGER, INTENT (IN) :: nlocal, ne_local
     REAL (pr), DIMENSION (1:nlocal,1:ne_local), INTENT (IN) :: u_loc

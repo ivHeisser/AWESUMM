@@ -14,9 +14,9 @@ set file_ending_run             = '.err.exact.soln'
 set file_ending_restart         = '_restart.err.exact.soln'
 set file_ending_restart_from_IC = '_IC_as_restart.err.exact.soln'
 #saved exact solutions
-set file_ending_run_good_solution = '_db_wrk.CMP_GOOD_SOLN.err.exact.soln'
-set file_ending_restart_good_solution = '_db_wrk_restart.CMP_GOOD_SOLN.err.exact.soln'
-set file_ending_restart_from_IC_good_solution = '_db_wrk_IC_as_restart.CMP_GOOD_SOLN.err.exact.soln'
+set file_ending_run_good_solution = '_db_lines.CMP_GOOD_SOLN.err.exact.soln'
+set file_ending_restart_good_solution = '_db_lines_restart.CMP_GOOD_SOLN.err.exact.soln'
+set file_ending_restart_from_IC_good_solution = '_db_lines_IC_as_restart.CMP_GOOD_SOLN.err.exact.soln'
 
 #
 #  Put header for this comparison

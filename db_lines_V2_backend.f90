@@ -517,14 +517,14 @@ CONTAINS
     
   END SUBROUTINE add_node_lines_db_backend
   !-----------------------------------------------------------------
-  FUNCTION get_1_backend (fep, pdim, max_level, node_ptr, start)     ! , min_level returns one node for the given line
+  FUNCTION get_1_backend (fep, pdim, max_level, node_ptr, start,current_level)     ! , min_level returns one node for the given line
     TYPE (element_of_face_ptr), INTENT (IN) :: fep             !  according to that face_element pointer
     INTEGER, INTENT(IN) :: pdim                                !  in that direction
     INTEGER, INTENT(IN) :: max_level                           !  for all the levels min_level:max_level
     TYPE (grid_pt), POINTER :: node_ptr              ! the pointer to be returned, Also used after first call to find next pt
     LOGICAL, INTENT(INOUT) :: start                            ! start from beginning, if true
     LOGICAL :: get_1_backend                                   ! Returns .TRUE., if another valid pt exists
-    INTEGER, SAVE :: current_level                             !  which is of that level
+    INTEGER, INTENT(INOUT) :: current_level                             !  which is of that level
     INTEGER :: j
     
 

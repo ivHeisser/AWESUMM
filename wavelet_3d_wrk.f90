@@ -704,9 +704,9 @@ SUBROUTINE diff_aux (max_nxyz,du, wghd_in, lv_in, nlv_in, nlvD_in, len_nlv, j_in
         du(i,1)=du(i,1)+wghd_in(ixpm,ix,j_in,meth,idim)*wrk(ixp,iy,iz)
 
         ! TEST only, This will slow things down... D.G.
-        IF( ABS(du(i,1)) > 1.e12) THEN
-           PRINT *, 'WARNING:',i,du(i,1),wghd_in(ixpm,ix,j_in,meth,idim),wrk(ixp,iy,iz)
-        END IF
+!        IF( ABS(du(i,1)) > 1.e12) THEN
+!           PRINT *, 'WARNING:',i,du(i,1),wghd_in(ixpm,ix,j_in,meth,idim),wrk(ixp,iy,iz)
+!        END IF
      END DO
      du(i,2)=0.e0_pr
      idim = 2
@@ -1549,6 +1549,11 @@ PRINT *,'leaving bnd_zone() COUNT(i_c) j_out =', COUNT(i_mask), j_out
 END SUBROUTINE bnd_zone
 
 !************ Calculating zone wavelets ***************************
+!
+! Zone is defined by input file parameter coord_zone_min/max
+! outside of this zone all wavelets up to the parameter j_zone (called with argument j_mn)
+! are retained, (nothing higher than j_zone).
+!
 !
 SUBROUTINE zone_wlt (i_mask,  nxyz_out, j_out, j_zone)
   USE precision

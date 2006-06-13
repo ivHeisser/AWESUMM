@@ -4,6 +4,8 @@
 MODULE db_lines_vars
   USE precision
   USE user_case_db
+! Lines starting with !$ are only compiled if for openMP
+!$  USE OMP_LIB
 
   INTEGER , PARAMETER :: KIND_INT_J           = SELECTED_INT_KIND(2) ! integers needed to represent 1:j_lev
   INTEGER , PARAMETER :: KIND_INT_FLAGS       = SELECTED_INT_KIND(2) ! integers needed to represent 1:MAX_FLAGS bit flags
@@ -123,9 +125,9 @@ TYPE (DERIV_ACCEL) , DIMENSION(:,:,:,:,:)   , ALLOCATABLE, SAVE :: ix_lh_diff_db
 !                         ! when a bnd pt is added. 
 
 
-  TYPE (element_of_face_ptr) , DIMENSION(:), POINTER :: lines_indx_backend !  list of active line faces
-  INTEGER ::  numlines_indx_backend ! number of active lines indexed in lines_indx_backend
-  INTEGER ::  lines_indx_current    ! current active line to be returned 
+!  TYPE (element_of_face_ptr) , DIMENSION(:), POINTER :: lines_indx_backend !  list of active line faces
+!  INTEGER ::  numlines_indx_backend ! number of active lines indexed in lines_indx_backend
+!  INTEGER ::  lines_indx_current    ! current active line to be returned 
 
   !LOGICAL ::  start_dim_sweep       !Reset start_dim_sweep so the next call to get_active_lines will get the first active line
 
@@ -172,6 +174,8 @@ TYPE (DERIV_ACCEL) , DIMENSION(:,:,:,:,:)   , ALLOCATABLE, SAVE :: ix_lh_diff_db
   INTEGER ,PARAMETER ::  DELETE_FROM_DB = 0, DELETE_ZERO_ONLY=1, DELETE_UPDATE=2 
   INTEGER ,PARAMETER ::  GET_INT_PTS    = 0, GET_ALL_PTS=1
   INTEGER ,PARAMETER ::  GET_ALL_DERIV_LEV = -1 ! tell get_active_lines_indx to disregard deriv_lev
+  LOGICAL ,PARAMETER ::  SORT_PTS_TRUE = .TRUE.
+  LOGICAL ,PARAMETER ::  SORT_PTS_FALSE = .FALSE.
   INTEGER , DIMENSION(6) ::   db_nbnd, db_ibc
 
   ! Flag for first argument of, init_lines_db_backend()

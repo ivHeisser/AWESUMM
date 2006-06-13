@@ -55,9 +55,9 @@ uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
 N_predict = 3           #  N_predict
-N_predict_low_order = 1 # N_predict_low_order
+N_predict_low_order = 3 # 1 N_predict_low_order
 N_update =3           	#  N_update
-N_update_low_order = 0  # N_update_low_order
+N_update_low_order = 3  # 0 N_update_low_order
 N_diff = 3             		#  N_diff
 
 IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
@@ -121,9 +121,9 @@ k_star = 8.7400000e+00 	#  k_star
 m_star = 5.0000000e+00 	#  m_star
 b_star = 0.0000000e-03 	#  b_star
 tol1 = 1.0000000e-06 	#  tol1 used to set tolerence for non-solenoidal half-step
-tol2 = 1.0000000e-05 	#  tol2 used to set tolerence for solenoidal half-step
+tol2 = 1.0000000e-04 	#  tol2 used to set tolerence for solenoidal half-step
 tol3 = 1.0e-03           #  tol3 used to set tolerence for time step
-tol_gmres = 1.0e-7        #  used to set tolerence for gmres iterative solver
+tol_gmres = 1.0e-3        #  used to set tolerence for gmres iterative solver
 tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error of last iteration was smaller
 wlog = T              	#  wlog
 

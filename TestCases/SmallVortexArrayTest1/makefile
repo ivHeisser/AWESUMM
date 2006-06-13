@@ -23,7 +23,7 @@ IC_AS_RESTART_TEST_INP = ./${TEST_CASE_NAME}_${DB}_IC_as_restart.inp
 IC_AS_RESTART_TEST_OUT = ./${TEST_CASE_NAME}_${DB}_IC_as_restart.RUNTEST.output
 
 
-TEST.REPORT:  ${TEST_OUT} ${RESTART_TEST_OUT} ${IC_AS_RESTART_TEST_OUT}
+TEST.REPORT:  clean_results ${TEST_OUT} ${RESTART_TEST_OUT} ${IC_AS_RESTART_TEST_OUT}
 	echo "Comparing results"  ${TEST_CASE_NAME}  ${DB} ${DB2} ${DB3}
 	./compare_results  ${TEST_CASE_NAME}  ${DB}
 ifdef DB2
@@ -45,14 +45,15 @@ ${IC_AS_RESTART_TEST_OUT}: ${TEST_OUT}
 	./$(notdir ${EXEC}) ${IC_AS_RESTART_TEST_INP} > \
 	    ${IC_AS_RESTART_TEST_OUT}
 
-clean:
+clean_results:
 	rm -f results/*${TEST_CASE_NAME}_${DB}*.res \
 	results/*${TEST_CASE_NAME}_${DB}*.exact.soln \
 	results/*${TEST_CASE_NAME}_${DB}*._log \
 	TEST.REPORT
 
+clean:
+	(cd ../..; gmake DB=$(DB) CASE=${TEST_CASE_DIR}/$(TEST_CASE_NAME) clean )
 
 $(EXEC):
 	(cd ../..; \
-	gmake DB=$(DB) CASE=${TEST_CASE_DIR}/$(TEST_CASE_NAME) clean ;\
 	gmake DB=$(DB) CASE=${TEST_CASE_DIR}/$(TEST_CASE_NAME) wlt_3d )

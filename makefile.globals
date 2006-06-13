@@ -144,9 +144,9 @@ FC77    =   pgf77
 
 #unoptimized
 ifeq ($(DEBUG),YES)
-  FFLAGS  =   -C -g -O0 -Mbounds -Mpreprocess -tp k8-64
-  F77FLAGS  =   -g -O0  -Mpreprocess -tp k8-64
-
+#  FFLAGS  =   -C -g -O0 -Mbounds -Mpreprocess -tp k8-64 -mp
+  FFLAGS  =      -g -O0  -Mpreprocess -tp k8-64 # -mp
+  F77FLAGS  =   -g -O0  -Mpreprocess -tp k8-64 # -mp
 # optimized with debugging
 #FFLAGS  =   -g -fast  -Mpreprocess -tp k8-64 -mcmodel=medium  -Mlarge_arrays
 #F77FLAGS = ${FFLAGS}
@@ -157,9 +157,16 @@ ifeq ($(DEBUG),YES)
 else
 
 # Optimized
-  FFLAGS  =   -fast  -Mpreprocess -tp k8-64 -mcmodel=medium  -Mlarge_arrays 
+  FFLAGS  =    -fast  -Mpreprocess -tp k8-64 -mcmodel=medium  -Mlarge_arrays 
   F77FLAGS = ${FFLAGS} 
 endif 
+
+ifeq ($(OPENMP),YES)
+  FFLAGS    :=   -mp ${FFLAGS}
+  F77FLAGS  :=   -mp ${F77FLAGS}
+  OBJ_ARC_SPECIFIC = /opt/local/pgi/linux86-64/6.1/lib/omp_lib.o
+endif
+
 # Othe possible flags
 #no   FFLAGS  =   -fastsse -Mipa=fast,inline  -Mpreprocess -tp k8-64
 #If using more then 2Gb of memory:
@@ -172,6 +179,48 @@ endif
  
 #possible flags -fast -r8 -O3 -tp k8-64 -Munroll -Mvect=sse -Mvect=assoc,cachesize:1048576 -Mcache_align -Kieee -Mvect=prefetch
 # We typically recommend using "-fastsse -Mipa=fast,inline". For most programs this flag set gives the best performance. You can also try "-fast", "-fastsse", "-fast -Mipa=fast", "-fastsse -O3 -Mipa=fast", etc. 
+
+
+
+RSIZE8 =  -r8
+#HDFLIBDIR = /export/local/netcdf-pgf64/lib
+#HDFINC = /export/local/hdf4.2r0-pgf64/include
+HDFLIBDIR = /usr/lib64/netcdf-3
+HDFINC = /home/dan/tmplibs
+LIBJPEG = .
+SUPPORT_HDF =  YES
+CLEANFLS =  *.o *.mod *.il  *.ipo fft/*.o fft/*.mod fft/*.il fft/*.ipo
+endif
+endif
+
+######################################################################################
+#
+# Coop01 opteron at cora (Using ifort intel compiler)
+#
+######################################################################################
+
+ifeq ($(COMPLETED),NO)
+ifeq (coop01,$(HOSTNAME))
+COMPLETED = YES
+COMPILE_MACHINE= $(HOSTNAME)
+ENDIENNESS = ENDIENNESS_SMALL
+FTAR =  cvzf
+FC      =   ifort
+FC77    =   ifort
+# NOTE f77  fftpacktvms.f will give error if bounds checking is used...
+
+#unoptimized
+ifeq ($(DEBUG),YES)
+  FFLAGS  =   -C -g -O0 -cpp
+  F77FLAGS  =   -g -O0  -cpp
+
+else
+
+# Optimized
+  FFLAGS  =   -cpp
+  F77FLAGS = ${FFLAGS} 
+endif 
+
 
 
 
@@ -473,9 +522,7 @@ DEBUG_FLAGS_F77  = -g  -C -qextchk -qflttrap=ov:zero:inv:enable  -qinitauto=FF -
 # power4: -qtune=pwr4 -qarch=pwr4
 # profileing -g -pg
 # 	  -qipa=noinline
-#parallization:  -qsmp=noauto -qreport=smplist
-OMPFFLAGS = -qsmp -qreport=smplist
-OMPF77FLAGS = -qsmp  -qnosave -qreport=smplist
+
 #note oct13 after upgrades optimization -qhot does not work
 # -qalias=intptr Needed to fix pointers in xlf90 so they work with optimization
 #-qalias=nopteovrlp tell compiler no overlapping array assignments so it can optimize (try it)
@@ -508,7 +555,11 @@ F77FLAGS =  $(DEBUG_FLAGS_F77)     \
 	  -bmaxstack:2000000000 
 
 #TEST parallel openMP
-##FFLAGS =  $(DEBUG_FLAGS) \
+ifeq ($(OPENMP),YES)
+#parallization:  -qsmp=noauto -qreport=smplist
+OMPFFLAGS = -qsmp -qreport=smplist
+OMPF77FLAGS = -qsmp  -qnosave -qreport=smplist
+FFLAGS =  $(DEBUG_FLAGS) \
 	  $(CCP_FLAGS)    \
 	  $(FFLAGSP4) \
 	  $(OMPFFLAGS)  \
@@ -522,7 +573,7 @@ F77FLAGS =  $(DEBUG_FLAGS_F77)     \
 	  -bmaxstack:2000000000
 
 
-##F77FLAGS =  $(DEBUG_FLAGS_F77)    \
+F77FLAGS =  $(DEBUG_FLAGS_F77)    \
 	  $(CCP_FLAGS)    \
 	  $(F77FLAGSP4) \
 	  $(OMPF77FLAGS)  \
@@ -533,7 +584,7 @@ F77FLAGS =  $(DEBUG_FLAGS_F77)     \
 	  -qstrict   \
 	  -qmaxmem=-1  \
 	  -bmaxstack:2000000000
-
+endif
 
 # compiler flag to force real size  8 bytes
 RSIZE8 = -qrealsize=8

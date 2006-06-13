@@ -203,7 +203,7 @@ wlt_3d : theDB theCase   $(READNETCDF) $(OBJ)     $(LAPACK_OBJ)
 	@echo 'endienness = ' $(ENDIENNESS)
 	@echo 'Compiling on ' $(COMPILE_MACHINE)
 	@echo 'OBJ =  ' $(OBJ)
-	$(FC) $(FFLAGS)  $(OBJ) $(NETCDFLINK) $(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC)
+	$(FC) $(FFLAGS)  $(OBJ) $(OBJ_ARC_SPECIFIC) $(NETCDFLINK) $(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC)
 
 
 
@@ -287,7 +287,13 @@ run_tests:
 	(cd TestCases/SmallVortexArrayTest1 ; \
 	gmake DB='db_lines' DB2='db_wrk' )
 
+run_test_SmallVortexArrayTest1_db_lines:
+	(cd TestCases/SmallVortexArrayTest1 ; \
+	gmake clean ; gmake DB='db_lines' )
 
+run_test_SmallVortexArrayTest1_db_wrk:
+	(cd TestCases/SmallVortexArrayTest1 ; \
+	gmake clean ;  gmake DB='db_wrk' )
 
 #########################################################################################################
 # END BEGIN TEST CASES
