@@ -652,12 +652,7 @@ SUBROUTINE c_wlt_trns_db(   npts, ie,  mn_var,mx_var, max_nxyz,&
   INTEGER, INTENT(IN) :: j_mx, i_coef
   INTEGER :: j
   INTEGER :: trnsf_type
-  REAL    :: t1_omp, t2_omp
 
-
-  CALL CPU_TIME (t1_omp)
-
-!$OMP PARALLEL DEFAULT(SHARED )
 
   !
   ! type == 0 - Do transform on interior and Bnd pnts
@@ -695,10 +690,7 @@ SUBROUTINE c_wlt_trns_db(   npts, ie,  mn_var,mx_var, max_nxyz,&
 
      END DO
    END IF
-!stop
-!$OMP END PARALLEL
-  CALL CPU_TIME (t2_omp)
-  WRITE (6,'("CPU TIME in c_wlt_trns_db() = ", es12.5)') t2_omp - t1_omp
+
 
 END SUBROUTINE c_wlt_trns_db
 
@@ -713,6 +705,7 @@ SUBROUTINE c_wlt_trns(u_in, ie, mn_var,mx_var, wlt_fmly,i_coef)
   REAL (pr), INTENT (INOUT) :: u_in(1:nwlt,ie)
 
   INTEGER :: i
+  REAL    :: t1_omp, t2_omp
 
   !
   ! Currently only wlt_fmly == 1 is supported in lines
@@ -729,13 +722,21 @@ SUBROUTINE c_wlt_trns(u_in, ie, mn_var,mx_var, wlt_fmly,i_coef)
   CALL update_db_from_u(  u_in , nwlt ,ie  , mn_var, mx_var, 1  )
 
 
+
+  CALL CPU_TIME (t1_omp)
+
+!$OMP PARALLEL DEFAULT(SHARED )
   call c_wlt_trns_db(nwlt, ie ,mn_var,mx_var , MAXVAL(nxyz),&
                      j_lev, j_mx_db,  i_coef )
-
+!$OMP END PARALLEL
   !
   ! Put transformed values back into u
   !
   CALL update_u_from_db_noidices(  u_in , nwlt , ie, mn_var, mx_var , 1)
+
+
+  CALL CPU_TIME (t2_omp)
+  WRITE (6,'("CPU TIME in c_wlt_trns() = ", es12.5)') t2_omp - t1_omp
 
 
 END SUBROUTINE c_wlt_trns
@@ -789,10 +790,13 @@ SUBROUTINE c_wlt_trns_mask(u_in, u_out, ie, mask, mask2, use_second_mask, old2ne
 
   IF( do_update_db_from_u_mask )  CALL update_db_from_u_mask(  u_in , nwlt ,ie  , mask , mask2, use_second_mask, 1  )
 
+
+
+!$OMP PARALLEL DEFAULT(SHARED )
   CALL c_wlt_trns_db(nwlt_in, ie ,1,COUNT( (mask .OR. mask2) ) , MAXVAL(nxyz),&
                      j_lev_in, j_mx_db,  i_coef )
 
-  
+!$OMP END PARALLEL  
   !
   ! Put value from db back into u if required
   !
@@ -879,8 +883,7 @@ SUBROUTINE c_wlt_trns_aux_db(npts, mn_var,mx_var, max_nxyz, &
 
 ! Code for running OpenMP start with !$ at the beginning of the line.
 ! These lines should only be executed when running in OpenMP mode.
-!   !$OMP copyin( private_len )
-!   !$OMP BARRIER
+
 !$OMP threadprivate(wrap)
     INTEGER IAM_OMP, N_Threads_OMP
 
@@ -1327,17 +1330,17 @@ SUBROUTINE db_adjacent_wlt ( leps, scl, &
   ! arguments for db routines (have to allocate these....
   INTEGER :: n_active_pts_odd,n_active_pts_even, n_new_pts, n_j_above, n_delete_pts
   INTEGER :: indx_line !index into current line being processed
-  INTEGER ,ALLOCATABLE ,DIMENSION(:) :: active_pts_odd
-  INTEGER ,ALLOCATABLE ,DIMENSION(:) :: active_pts_even
-  INTEGER ,ALLOCATABLE ,DIMENSION(:) :: j_above
-  INTEGER ,ALLOCATABLE ,DIMENSION(:) :: new_pts
-  INTEGER ,ALLOCATABLE ,DIMENSION(:) :: delete_pts
-  REAL(pr),ALLOCATABLE ,DIMENSION(:,:) :: line_u
-  INTEGER(KIND_INT_FLAGS),ALLOCATABLE ,DIMENSION(:) :: line_flags
-  INTEGER ,ALLOCATABLE ,DIMENSION(:,:) :: line_coords
-  INTEGER ,ALLOCATABLE ,DIMENSION(:) :: line_deriv_lev
-  INTEGER ,ALLOCATABLE ,DIMENSION(:) :: line_flat_indx
-  TYPE (grid_pt_ptr) ,ALLOCATABLE  ,DIMENSION(:)  :: line_ptrs
+  INTEGER , SAVE, ALLOCATABLE ,DIMENSION(:) :: active_pts_odd
+  INTEGER , SAVE, ALLOCATABLE ,DIMENSION(:) :: active_pts_even
+  INTEGER , SAVE, ALLOCATABLE ,DIMENSION(:) :: j_above
+  INTEGER , SAVE, ALLOCATABLE ,DIMENSION(:) :: new_pts
+  INTEGER , SAVE, ALLOCATABLE ,DIMENSION(:) :: delete_pts
+  REAL(pr), SAVE, ALLOCATABLE ,DIMENSION(:,:) :: line_u
+  INTEGER(KIND_INT_FLAGS), SAVE, ALLOCATABLE ,DIMENSION(:) :: line_flags
+  INTEGER , SAVE, ALLOCATABLE ,DIMENSION(:,:) :: line_coords
+  INTEGER , SAVE, ALLOCATABLE ,DIMENSION(:) :: line_deriv_lev
+  INTEGER , SAVE, ALLOCATABLE ,DIMENSION(:) :: line_flat_indx
+  TYPE (grid_pt_ptr) , SAVE, ALLOCATABLE  ,DIMENSION(:)  :: line_ptrs
   LOGICAL significant
   INTEGER :: max_l_n_var_adapt
   INTEGER :: nxyz_out_new(3)
@@ -1351,6 +1354,17 @@ SUBROUTINE db_adjacent_wlt ( leps, scl, &
   TYPE (element_of_face_ptr) , DIMENSION(:), POINTER :: plocal_lines_indx_backend !  list of active line faces
   INTEGER :: plocal_lines_indx_current ! current active line to be returned 
 
+!$OMP threadprivate(active_pts_odd)
+!$OMP threadprivate(active_pts_even)
+!$OMP threadprivate(j_above)
+!$OMP threadprivate(new_pts)
+!$OMP threadprivate(delete_pts)
+!$OMP threadprivate(line_u)
+!$OMP threadprivate(line_flags)
+!$OMP threadprivate(line_coords)
+!$OMP threadprivate(line_deriv_lev)
+!$OMP threadprivate(line_flat_indx)
+!$OMP threadprivate(line_ptrs)
   db_nwlt_new = 0
   j_out_new   = 0
   ! Zero out line arrays
@@ -2943,10 +2957,12 @@ SUBROUTINE adapt_grid( flag , leps , j_lev_old, j_out, j_mn, j_mx, nxyz_out, ij_
   ! n_var_interpolate variables are first in db structure.
   ! The inverse transform is done only on these n_var_interpolate(:,0) points  
   !
+!$OMP PARALLEL DEFAULT(SHARED )
   CALL c_wlt_trns_db(nwlt, n_var , 1 ,COUNT(n_var_interpolate(:,lflag)) ,  MAXVAL(mxyz)*2**(j_tmp-1) ,&
         j_tmp, j_mx, WLT_TRNS_INV )
 
   PRINT *,'after c_wlt_trns_db(-1) j_tmp, j_mn, nxyz_tmp',j_tmp, j_mn, nxyz_tmp
+!$OMP END PARALLEL
 
   !
   !------------- Finish updating the grid. ----------
@@ -3217,29 +3233,6 @@ SUBROUTINE c_diff_fast_db(du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, m
   CALL CPU_TIME (t2_omp)
   WRITE (6,'("CPU TIME in c_diff_fast_db() = ", es12.5)') t2_omp - t1_omp
 
-
-  !
-  ! Put result of the deriviative calculations into du and d2u
-  ! This is done to get proper placement of the boundary points at the current level
-  !
-#ifdef C_DIFF_FAST_USE_DUH
-  IF(INT(id/10) == 1 ) THEN
-     du(mn_varD:mx_varD, 1:lv_intrnl(j_in),1:dim)=duh(mn_varD:mx_varD, 1:lv_intrnl(j_in),1:dim)
-     DO ibndr=1,2*dim
-        du(mn_varD:mx_varD, lv_bnd(2,ibndr,j_in):lv_bnd(3,ibndr,j_in),1:dim)  = &
-			duh(mn_varD:mx_varD, lv_bnd(0,ibndr,1):lv_bnd(1,ibndr,j_in),1:dim)
-     END DO
-
-
-  END IF
-  IF(MOD(id,10) == 1 ) THEN
-     d2u(mn_varD2:mx_varD2, 1:lv_intrnl(j_in),1:dim)=d2uh(mn_varD2:mx_varD2, 1:lv_intrnl(j_in),1:dim)
-     DO ibndr=1,2*dim
-        d2u(mn_varD2:mx_varD2, lv_bnd(2,ibndr,j_in):lv_bnd(3,ibndr,j_in),1:dim) = &
-			d2uh(mn_varD2:mx_varD2, lv_bnd(0,ibndr,1):lv_bnd(1,ibndr,j_in),1:dim)
-     END DO
-  END IF
-#endif
 
 END SUBROUTINE c_diff_fast_db
 

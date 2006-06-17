@@ -55,7 +55,7 @@ CONTAINS
     PRINT *, '**********************Setting up PDE*****************'
     PRINT * ,'CASE VORTEX ARRAY '
     PRINT *, '*****************************************************'
-    flag_timing = .FALSE. !turn on extra timing calls
+    flag_timing = .TRUE. !turn on extra timing calls
 
     n_integrated = dim
     n_time_levels = 1  !--3 time levels
@@ -560,7 +560,6 @@ CONTAINS
             2*ne,&  ! mn_varD  :   max variable in db that we are doing the 1st derivatives for.
             1 ,  &  ! mn_varD2 :   min variable in db that we are doing the 2nd derivatives for.
             dim   )  ! mn_varD2 :   max variable in db that we are doing the 2nd derivatives for.
-
 
     END IF
 	!CALL c_diff_fast_db(du_b, du_b, j_lev, ng, meth, 10, ne, 1, ne) !find 1st derivative u_b

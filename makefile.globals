@@ -151,9 +151,7 @@ ifeq ($(DEBUG),YES)
 #FFLAGS  =   -g -fast  -Mpreprocess -tp k8-64 -mcmodel=medium  -Mlarge_arrays
 #F77FLAGS = ${FFLAGS}
 
-## Profile (hardware counters: -Mprof=hwcts )
-##FFLAGS  =   -Mprof=lines -g -O0 -Mbounds -Mpreprocess -tp k8-64
-##F77FLAGS  =   -Mprof=lines -g -O0  -Mpreprocess -tp k8-64
+
 else
 
 # Optimized
@@ -161,10 +159,18 @@ else
   F77FLAGS = ${FFLAGS} 
 endif 
 
+# auto parallelize: -Minfo -Mconcur
 ifeq ($(OPENMP),YES)
-  FFLAGS    :=   -mp ${FFLAGS}
+  FFLAGS    :=   -mp  ${FFLAGS}
   F77FLAGS  :=   -mp ${F77FLAGS}
   OBJ_ARC_SPECIFIC = /opt/local/pgi/linux86-64/6.1/lib/omp_lib.o
+endif
+
+#profiling
+ifeq ($(PROFILE),YES)
+## Profile (hardware counters: -Mprof=hwcts )
+FFLAGS    :=   -Mprof=lines ${FFLAGS}
+F77FLAGS  :=   -Mprof=lines ${F77FLAGS}
 endif
 
 # Othe possible flags
@@ -505,14 +511,7 @@ FC77     =       xlf_r
 #optimized with debugging
 
 #Compiler flags for  f90 compiler
-#DEbug stuff
-# -qflttrap=ov:und:zero:inv:inex:enable  -qsigtrap
-#use: -g -C -qflttrap=ov:und:zero:inv:enable  -qsigtrap -qfullpath 
-# to use totalview debugger memory debugger add:  –L ${TVROOT}/lib ${TVROOT}/lib/aix_malloctype64_5.o
-DEBUG_FLAGS = -g  -C -qextchk -qflttrap=ov:zero:inv:enable -qinitauto=FF   -qsigtrap -qfullpath 
-# flags for f77 files, Can't include underflow check because dgels.f will crash with underflow
-DEBUG_FLAGS_F77  = -g  -C -qextchk -qflttrap=ov:zero:inv:enable  -qinitauto=FF -qsigtrap -qfullpath 
-#
+
 #-qflag=e:u
 #-O3 optimization
 #-qhot more optimizations
@@ -554,36 +553,60 @@ F77FLAGS =  $(DEBUG_FLAGS_F77)     \
 	  -qmaxmem=-1   \
 	  -bmaxstack:2000000000 
 
-#TEST parallel openMP
+#DEbug stuff
+# -qflttrap=ov:und:zero:inv:inex:enable  -qsigtrap
+#use: -g -C -qflttrap=ov:und:zero:inv:enable  -qsigtrap -qfullpath 
+# to use totalview debugger memory debugger add:  –L ${TVROOT}/lib ${TVROOT}/lib/aix_malloctype64_5.o
+###DEBUG_FLAGS = -g  -C -qextchk -qflttrap=ov:zero:inv:enable -qinitauto=FF   -qsigtrap -qfullpath 
+# flags for f77 files, Can't include underflow check because dgels.f will crash with underflow
+###DEBUG_FLAGS_F77  = -g  -C -qextchk -qflttrap=ov:zero:inv:enable  -qinitauto=FF -qsigtrap -qfullpath 
+#
+ifeq ($(DEBUG),YES)
+   FFLAGS    :=   -g  ${FFLAGS}
+   F77FLAGS  :=   -g  ${F77FLAGS}
+endif
+
+# parallel openMP
 ifeq ($(OPENMP),YES)
+   FFLAGS    := -qsmp -qreport=smplist -qsmp=noauto   ${FFLAGS}
+   F77FLAGS  := -qsmp -qreport=smplist -qsmp=noauto -qnosave   ${F77FLAGS}
+endif
+
 #parallization:  -qsmp=noauto -qreport=smplist
-OMPFFLAGS = -qsmp -qreport=smplist
-OMPF77FLAGS = -qsmp  -qnosave -qreport=smplist
-FFLAGS =  $(DEBUG_FLAGS) \
-	  $(CCP_FLAGS)    \
-	  $(FFLAGSP4) \
-	  $(OMPFFLAGS)  \
-	  -qsuffix=f=f90:cpp=f90 \
-	  -qsource  \
-	  -qhalt=w  \
-	  -q64   \
-	  -O  \
-	  -qstrict   \
-	  -qmaxmem=-1  \
-	  -bmaxstack:2000000000
+#OMPFFLAGS = -qsmp -qreport=smplist
+#OMPF77FLAGS = -qsmp  -qnosave -qreport=smplist
+#FFLAGS =  $(DEBUG_FLAGS) \
+#	  $(CCP_FLAGS)    \
+#	  $(FFLAGSP4) \
+#	  $(OMPFFLAGS)  \
+#	  -qsuffix=f=f90:cpp=f90 \
+#	  -qsource  \
+#	  -qhalt=w  \
+#	  -q64   \
+#	  -O  \
+#	  -qstrict   \
+#	  -qmaxmem=-1  \
+#	  -bmaxstack:2000000000
 
 
-F77FLAGS =  $(DEBUG_FLAGS_F77)    \
-	  $(CCP_FLAGS)    \
-	  $(F77FLAGSP4) \
-	  $(OMPF77FLAGS)  \
-	  -qsource  \
-	  -qhalt=w  \
-	  -q64   \
-	  -O  \
-	  -qstrict   \
-	  -qmaxmem=-1  \
-	  -bmaxstack:2000000000
+#F77FLAGS =  $(DEBUG_FLAGS_F77)    \
+#	  $(CCP_FLAGS)    \
+#	  $(F77FLAGSP4) \
+#	  $(OMPF77FLAGS)  \
+#	  -qsource  \
+#	  -qhalt=w  \
+#	  -q64   \
+#	  -O  \
+#	  -qstrict   \
+#	  -qmaxmem=-1  \
+#	  -bmaxstack:2000000000
+#endif
+
+
+#profiling
+ifeq ($(PROFILE),YES)
+FFLAGS    :=   -g -pg ${FFLAGS}
+F77FLAGS  :=   -g -pg ${F77FLAGS}
 endif
 
 # compiler flag to force real size  8 bytes
