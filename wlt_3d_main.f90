@@ -689,10 +689,10 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
 	 PRINT *,'CFL = ', cfl
      IF (cfl>cflmax) THEN !--Limit time step
 	    PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , dt * cflmax/cfl
-        dt = dt * cflmax/cfl
+        dt = MIN(dtmax,dt * cflmax/cfl)
 !OLEG. I have commented this out because I want to dump every time step, without limiting dt by dt_write..
 ! we will come up with an input flag for this as soona s I can. D.G.
-		!IF( dt > dtwrite ) THEN
+		!IF( dt >= dtwrite ) THEN
 		!   dt = dtwrite !limit dt based on dtwrite
 		!   PRINT *,'WARNING: dt being limited by dtwrite, setting dt = dtwrite '
 		!END IF
@@ -721,7 +721,7 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
 
 
      !
-     IF (t > twrite) THEN      
+     IF (t >= twrite) THEN      
         WRITE (6, '("iwrite=", i4, " twrite=", es9.2, " t=", es9.2)') iwrite,  &
              timescl*twrite,  timescl*t
      END IF
@@ -767,7 +767,7 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
      INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
      IF( test_forcewrite ) PRINT *,'Forcing write of data'
 
-     IF (t  > twrite .OR. test_forcewrite ) THEN  
+     IF (t  >= twrite .OR. test_forcewrite ) THEN  
 	 
 	     
         !--Save the solution

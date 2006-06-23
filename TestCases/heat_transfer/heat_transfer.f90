@@ -1,18 +1,3 @@
-MODULE user_case_db
-
-  !
-  ! n_var_db must be set to
-  !   Count( Union (n_var_adapt, n_var_interpolate))
-  ! This is the total number of variable that either are used for adaptation
-  ! criteria or need to be interpolated to new grid at each time step
-  ! or that are needed for vector derivatives.
-  !
-  INTEGER , PARAMETER :: n_var_db =  10  !3d
-  !INTEGER , PARAMETER :: n_var_db = 5   !2d
-
-
-
-END MODULE user_case_db
 MODULE user_case
   ! CASE 2/3 D channel periodic in x-direction and if dim=3 in z-derection
   USE precision
@@ -567,9 +552,10 @@ CONTAINS
   ! Note the order of the components in the scl array
   ! correspond to u_tn, v_tn, w_tn, u_tn-1, v_tn-1, w_tn-1, u_tn-2, v_tn-2, w_tn-2
   ! 
-  SUBROUTINE user_scales(use_default, u, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
+  SUBROUTINE user_scales(flag, use_default, u, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
        scl, scl_fltwt) !add
     IMPLICIT NONE
+    INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
     LOGICAL , INTENT(INOUT) :: use_default
     INTEGER, INTENT (IN) :: nlocal, ne_local
     REAL (pr), DIMENSION (1:nlocal,1:ne_local), INTENT (IN) :: u

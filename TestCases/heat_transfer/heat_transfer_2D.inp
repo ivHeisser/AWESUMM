@@ -41,20 +41,23 @@ eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt
 
 Scale_Meth = 1             	# Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
-j_mn_init = 3             	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_mn_init = 2             	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init = 3             	#  starts adapting IC by having all the points on this level of resolution
 j_ICdatafile = 5             	#  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
-J_MN = 3             	#  J_MN
+J_MN = 2             	#  J_MN
 J_MX = 8             	#  J_MX
 J_FILT = 20            	#  J_FILT
 
-M_vector = 4,4  	#  Mx, etc
+M_vector = 4,8  	#  Mx, etc
 periodic = 0,1		#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
 i_h = 123456      	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 1111        	#  algebraic/evolution (1/0) BC order: (lrbt)
 N_predict = 3             	#  N_predict
-N_update = 3             	#  N_update
+N_predict_low_order = 1 # N_predict_low_order
+N_update = 1             	#  N_update
+N_update_low_order = 0  # N_update_low_order
 N_diff = 3             		#  N_diff
 
 IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
@@ -64,7 +67,7 @@ BNDzone = F	  	#  BNDzone
 BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
 
 
-time_integration_method = 1 # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
+time_integration_method = 2 # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 4.0000e-04    	#  tbeg  0.2500000e+00
 t_end = 1.00000e-01	#  tend  1.50000e+00
@@ -85,10 +88,16 @@ eta = 1.0000000e-04 	#  eta, alpha
 theta = 0.0000000e+01 		#  theta (in degrees) (angle of 2D Burger's equation, ifn=3=> theta is angular velocity)
 theta1 = -4.5000000e+01 	#  theta1 (in degrees) (angle of 2D Burger's equation)
 
+diagnostics_elliptic =  F       #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
 GMRESflag = T              	#  GMRESflag
 BiCGSTABflag = F              	#  BiCGSTABflag
 
+Jacoby_correction = T           # Jacoby_correction
+multigrid_correction = T        # multigrid_correction
+GMRES_correction  = T           # GMRES_correction 
+
 kry_p = 2			#  kry_p
+kry_perturb = 2			#  kry_perturb
 kry_p_coarse = 100           	#  kry_p_coarse
 len_bicgstab = 6             	#  len_bicgstab
 len_bicgstab_coarse = 100	#  len_bicgstab_coarse
@@ -98,7 +107,8 @@ W0 = 1.0000000e+00 	#  W0 underrelaxation factor for inner V-cycle
 W1 = 1.0000000e+00 	#  W1 underrelaxation factor on the finest level
 W2 = 0.6666666e+00 	#  W2 underrelaxation factor for weighted Jacoby (inner points)
 W3 = 1.0000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary points)
-W4 = 1.0000000e-00 	#  W4 underrelaxation factor for weighted Jacoby (boundary points)
+W_min = 1.00000e-02	#  W_min correcton factor 
+W_max = 1.00000e-00 	#  W_max correction factor 
 
 obstacle = F              	# imask !TRUE  - there is an obstacle defined
 itime = 3   	           	# itime ! 0- Euler first-order, 1- Rotational first-order, 2- Second-order, 3-Semi-implicit second-order
@@ -123,4 +133,4 @@ wlog = T              	#  wlog
 nu  = 1.0          #  heat conduction coefficient
 T_0 = 0.0          #  initial temperature
 T_1 = 1.0          #  temperature at Xmin
-
+q_1 = 0.0          #  flux at top wall

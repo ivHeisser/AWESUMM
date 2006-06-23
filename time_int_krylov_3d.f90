@@ -108,7 +108,7 @@ SUBROUTINE kry_time_step (u, p,  nwlt_in, ddt, t_local)
         u = u_prev_timestep + u_tau(:,n_grid)
         t_local = t_local + tau_p(n_grid)
         IF (err<tol/4.0_pr .AND. t_local-t_begin >= t_adapt) THEN !--Assume third-order error (verified)
-           ddt = tau_p(n_grid) * 1.5_pr 
+           ddt = MIN(dtmax,tau_p(n_grid) * 1.5_pr)
         ELSE
            ddt = tau_p(n_grid)
         END IF

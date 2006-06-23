@@ -1,18 +1,4 @@
-MODULE user_case_db
 
-  !
-  ! n_var_db must be set to
-  !   Count( Union (n_var_adapt, n_var_interpolate))
-  ! This is the total number of variable that either are used for adaptation
-  ! criteria or need to be interpolated to new grid at each time step
-  ! or that are needed for vector derivatives.
-  !
-  INTEGER , PARAMETER :: n_var_db =  10  !3d
-  !INTEGER , PARAMETER :: n_var_db = 5   !2d
-
-
-
-END MODULE user_case_db
 MODULE user_case
   ! CASE 2/3 D channel periodic in x-direction and if dim=3 in z-derection
   USE precision
@@ -43,6 +29,7 @@ MODULE user_case
   REAL (pr) :: dPdx   ! mean preasure gradiant (imposed) 
   REAL (pr) :: U_wall ! velocity of the upper wall for the Couette flow
   INTEGER :: alpha    ! power exponent for initial velocity profile
+  INTEGER :: meth_p   ! method used to solve Laplace Equation for pressure
   LOGICAL :: passive_scalar
 
 CONTAINS
@@ -468,6 +455,8 @@ CONTAINS
     REAL (pr), DIMENSION(ne_local) :: scl_p
     INTEGER, DIMENSION(ne_local) :: clip
 
+    meth_p = LOW_ORDER !overides HIGH_ORDER in ellitpic solver
+!!$    meth_p = meth
     !--Make u divergence free
     dp = 0.0_pr
     
@@ -480,7 +469,7 @@ CONTAINS
 
     CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p)  !
 
-    u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth+2)
+    u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth_p+2)
 
     p = p + dp(:,1)/dt
 
@@ -490,13 +479,13 @@ CONTAINS
 
   END SUBROUTINE user_project
 
-  FUNCTION Laplace (jlev, u, nlocal, ne_local, meth)
+  FUNCTION Laplace (jlev, u, nlocal, ne_local, meth_in)
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
+    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth_in
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
     REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace
 
-    INTEGER :: i, ii, ie, meth1, meth2, idim, shift
+    INTEGER :: i, ii, ie, meth, meth1, meth2, idim, shift
     REAL (pr), DIMENSION (ne_local, nlocal, dim) :: du
     REAL (pr), DIMENSION (MAX(ne_local,dim), nlocal, dim)      :: d2u
     REAL (pr), DIMENSION (MAX(ne_local,dim), nlocal, dim)      :: du_dummy ! passed when only calculating 1st derivative.
@@ -505,7 +494,7 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
 
-
+    meth  = MIN(meth_p,meth_in)
     meth1 = meth + 2
     meth2 = meth + 4
 
@@ -559,18 +548,19 @@ CONTAINS
 
   END FUNCTION Laplace
 
-  FUNCTION Laplace_diag (jlev,  nlocal, ne_local, meth)
+  FUNCTION Laplace_diag (jlev,  nlocal, ne_local, meth_in)
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
+    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth_in
     REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace_diag
 
-    INTEGER :: i, ii, ie, meth1, meth2, shift
+    INTEGER :: i, ii, ie, meth, meth1, meth2, shift
     REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
 
+    meth  = MIN(meth_p,meth_in)
     meth1 = meth + 2
     meth2 = meth + 4
 
@@ -616,13 +606,13 @@ CONTAINS
 
   END FUNCTION Laplace_diag
 
-  FUNCTION Laplace_rhs(u, nlocal, ne_local, meth)
+  FUNCTION Laplace_rhs(u, nlocal, ne_local, meth_in)
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nlocal, ne_local, meth
+    INTEGER, INTENT (IN) :: nlocal, ne_local, meth_in
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
     REAL (pr), DIMENSION (nlocal,ne_local) :: Laplace_rhs
 
-    INTEGER :: i, ii, ie, meth1, meth2, idim
+    INTEGER :: i, ii, ie, meth, meth1, meth2, idim
     REAL (pr), DIMENSION (ne_local ,nlocal,dim) :: du
     REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: d2u
     REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: du_dummy ! passed when only calculating 1st derivative.
@@ -631,6 +621,7 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
 
+    meth  = MIN(meth_p,meth_in)
     meth1 = meth + 2
     meth2 = meth + 4
 
@@ -672,7 +663,7 @@ CONTAINS
     REAL (pr), DIMENSION (ng,dim)     :: dp
 
 
-    dp = grad (p, ng, j_lev, meth+2)
+    dp = grad (p, ng, j_lev, meth_p+2)
 
     CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, 1, 11, ne, 1, ne)
 

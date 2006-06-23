@@ -6,13 +6,16 @@
 --------------------Configuration: post_processing - Win32 Debug--------------------
 </h3>
 <h3>Command Lines</h3>
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1CB.tmp" with contents
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP7.tmp" with contents
 [
 /check:bounds /compile_only /debug:full /fpp /include:"Debug/" /nologo /traceback /warn:argument_checking /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\TestCases\channel_incompressible\case_channel_incompressible.f90"
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\TestCases\channel_incompressible\case_channel_incompressible.PARAMS.f90"
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\user_case_stubs.f90"
 "C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\io_3d.f90"
 "C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\post_process\c_wlt_inter.f90"
 ]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1CC.tmp" with contents
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP8.tmp" with contents
 [
 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x5f5e100,0x5f5e100 /subsystem:console /incremental:no /pdb:"Debug/post_processing.pdb" /debug /machine:I386 /out:"Debug/post_processing.exe" /pdbtype:sept 
 .\Debug\additional_nodes.obj
@@ -29,18 +32,62 @@ kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32
 .\Debug\wavelet_3d_wrk.obj
 .\Debug\wavelet_3d_wrk_vars.obj
 .\Debug\wavelet_filters_vars.obj
+.\Debug\case_channel_incompressible.PARAMS.obj
+.\Debug\case_channel_incompressible.obj
 ]
-Creating command line "link.exe @C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1CC.tmp"
+Creating command line "link.exe @C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP8.tmp"
 <h3>Output Window</h3>
 Compiling Fortran...
+case_channel_incompressible.i90
+C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\TestCases\channel_incompressible\case_channel_incompressible.f90(5) : Error: Error in opening the Library module file.   [WAVELET_FILTERS_MOD]
+  USE wavelet_filters_mod
+------^
+C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\TestCases\channel_incompressible\case_channel_incompressible.f90(6) : Error: Error in opening the Library module file.   [ELLIPTIC_MOD]
+  USE elliptic_mod
+------^
+C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\TestCases\channel_incompressible\case_channel_incompressible.f90(12) : Error: Error in opening the Library module file.   [UTIL_MOD]
+  USE util_mod
+------^
+C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\TestCases\channel_incompressible\case_channel_incompressible.f90(18) : Error: Error in opening the Library module file.   [VECTOR_UTIL_MOD]
+  USE vector_util_mod
+------^
+C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\TestCases\channel_incompressible\case_channel_incompressible.f90(270) : Error: This name does not have a type, and must have an explicit type.   [DIV]
+      PRINT *,i,'initial conditions: div =', MAXVAL(ABS(div(u(:,1:dim),nlocal,j_lev,i)))
+--------------------------------------------------------^
+C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\TestCases\channel_incompressible\case_channel_incompressible.f90(270) : Warning: This argument's data type is incompatible with this intrinsic procedure; procedure assumed EXTERNAL.   [DIV]
+      PRINT *,i,'initial conditions: div =', MAXVAL(ABS(div(u(:,1:dim),nlocal,j_lev,i)))
+--------------------------------------------------------^
+C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\TestCases\channel_incompressible\case_channel_incompressible.f90(270) : Error: This name does not have a type, and must have an explicit type.   [ABS]
+      PRINT *,i,'initial conditions: div =', MAXVAL(ABS(div(u(:,1:dim),nlocal,j_lev,i)))
+----------------------------------------------------^
+C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\TestCases\channel_incompressible\case_channel_incompressible.f90(270) : Error: The data types of the argument(s) are invalid.   [MAXVAL]
+      PRINT *,i,'initial conditions: div =', MAXVAL(ABS(div(u(:,1:dim),nlocal,j_lev,i)))
+----------------------------------------------------^
+C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\TestCases\channel_incompressible\case_channel_incompressible.f90(270) : Error: An array-valued argument is required in this context.   [MAXVAL]
+      PRINT *,i,'initial conditions: div =', MAXVAL(ABS(div(u(:,1:dim),nlocal,j_lev,i)))
+----------------------------------------------------^
+C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\TestCases\channel_incompressible\case_channel_incompressible.f90(469) : Error: Keyword arguments are invalid without an explicit interface.   [SCL]
+    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p)  !
+--------------------------------------------------------------------------------^
+C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\TestCases\channel_incompressible\case_channel_incompressible.f90(471) : Error: This name does not have a type, and must have an explicit type.   [GRAD]
+    u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth_p+2)
+------------------------------^
+C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\TestCases\channel_incompressible\case_channel_incompressible.f90(627) : Error: This name does not have a type, and must have an explicit type.   [DIV]
+    Laplace_rhs(:,1) = div(u,nlocal,j_lev,meth2)
+-----------------------^
+C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\TestCases\channel_incompressible\case_channel_incompressible.f90(665) : Error: This name does not have a type, and must have an explicit type.   [GRAD]
+    dp = grad (p, ng, j_lev, meth_p+2)
+---------^
+case_channel_incompressible.PARAMS.i90
+user_case_stubs.i90
 io_3d.i90
 c_wlt_inter.i90
-Linking...
+Error executing df.exe.
 
 
 
 <h3>Results</h3>
-post_processing.exe - 0 error(s), 0 warning(s)
+post_processing.exe - 12 error(s), 1 warning(s)
 </pre>
 </body>
 </html>

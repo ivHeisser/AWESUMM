@@ -7,6 +7,8 @@ MODULE elliptic_mod
   USE wlt_vars
   USE elliptic_vars
 
+  INTEGER, PARAMETER :: INTERNAL = 1, NORMAL = 0
+
 CONTAINS
 
 !--**********************************    
@@ -31,7 +33,6 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne_local, clip, Lulocal, Lulocal_diag, S
 
   INTEGER, DIMENSION(ne_local)                           :: noclip
   INTEGER, PARAMETER                     :: j_up = 0, j_down = 1
-  INTEGER, PARAMETER :: internal = 1, normal = 0
   INTEGER             :: i, ii, j, jj, jmin, jmax, j0, k, kk, m, ie, mh, repeart_corrections
   INTEGER,   DIMENSION (j_lev)           :: iclip
   REAL (pr), DIMENSION (nlocal, ne_local,j_lev) :: res, v
@@ -40,7 +41,6 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne_local, clip, Lulocal, Lulocal_diag, S
   REAL (pr), DIMENSION (nlocal, ne_local) :: res_old, res_new
   REAL (pr), DIMENSION (ne_local) :: w_correction
   REAL (pr), DIMENSION (nlocal,j_lev) :: dA_local
-  LOGICAL :: perturb
   INTERFACE
      FUNCTION Lulocal (jlev, u, nlocal, ne_local, meth)
        USE precision
@@ -124,7 +124,8 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne_local, clip, Lulocal, Lulocal_diag, S
 !!$        CALL local_lowpass_filt(res(1:m,1:ne_local,j-1), j, m, ne_local, 1, ne_local )
 !!$        IF(diagnostics_elliptic) PRINT *, 'j=',j,' ||res||=',SQRT(SUM(SUM(res(1:m,1:ne_local,j-1)**2,DIM=2))/REAL(m*ne_local,pr)), MAXVAL (ABS(res(1:m,1:ne_local,j-1)))
 
-        CALL wlt_interpolate(res(1:nlocal,1:ne_local,j-1), ne_local,  1, ne_local, j, j-1, nlocal, LOW_ORDER, internal) 
+        CALL wlt_interpolate(res(1:nlocal,1:ne_local,j-1), ne_local,  1, ne_local, j, j-1, nlocal, LOW_ORDER, INTERNAL) !original
+!!$        CALL wlt_interpolate(res(1:nlocal,1:ne_local,j-1), ne_local,  1, ne_local, j, j-1, nlocal, LOW_ORDER, NORMAL) 
 
      END DO
 
@@ -145,7 +146,7 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne_local, clip, Lulocal, Lulocal_diag, S
      IF(diagnostics_elliptic) PRINT *,'Up V-cycle'
      DO j = jmin+1, jmax
         m  = Nwlt_lev(j,1) ! OLEG: modified to be DB neutral
-        CALL wlt_interpolate(v(:,1:ne_local,j-1), ne_local, 1, ne_local, j-1, j, nlocal, LOW_ORDER, normal)
+        CALL wlt_interpolate(v(:,1:ne_local,j-1), ne_local, 1, ne_local, j-1, j, nlocal, LOW_ORDER, NORMAL)
 !PRINT * ,'UPV after interp j = ', j
 !PRINT * ,' v(1:10,1:ne_local,j-1) ', v(1:10,1:ne_local,j-1)
 
@@ -176,8 +177,11 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne_local, clip, Lulocal, Lulocal_diag, S
 !!$           END IF
         END IF
 
-        CALL Jacoby (v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), j, m, ne_local, len_iter, LOW_ORDER, clip, Lulocal, Lulocal_diag)
+       CALL Jacoby (v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), j, m, ne_local, len_iter, LOW_ORDER, clip, Lulocal, Lulocal_diag)
 
+ 
+ !!!!!!!!!!!! need to add correction here
+ 
         res(1:m,1:ne_local,j) = res(1:m,1:ne_local,j) - RESHAPE (Lulocal (j, v(1:m,1:ne_local,j), m, ne_local, LOW_ORDER), (/m, ne_local/) )
 
         IF(diagnostics_elliptic) PRINT *, 'j=',j,' ||res||=',SQRT(SUM(SUM(res(1:m,1:ne_local,j)**2,DIM=2))/REAL(m*ne_local,pr)), MAXVAL (ABS(res(1:m,1:ne_local,j)))
@@ -191,12 +195,10 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne_local, clip, Lulocal, Lulocal_diag, S
      IF(multigrid_correction) THEN
         res(:,:,j_lev) = f - RESHAPE(Lulocal (j_lev, u, nlocal, ne_local, HIGH_ORDER), (/m, ne_local/) )
         IF(diagnostics_elliptic) PRINT *, 'update after multi-grid'
-        perturb = .FALSE.
         CALL correction_factor (res(1:m,:,j_lev-1), res(1:m,:,j_lev), dA_level(1:m,j_lev), w_min*w1, w_max*w1, w_correction, m, ne_local)
         DO ie =1, ne_local
            u(1:m,ie) = u(1:m,ie) + (w_correction(ie)-w1) * v(1:m,ie,jmax) 
         END DO
-        IF( ALL( w_correction(1:ne_local) == w_min*w1) ) perturb = .TRUE.
 !!$        mh = Nwlt_lev(j_lev,0)
 !!$        !internal points
 !!$        IF(diagnostics_elliptic) PRINT *, 'internal points'
@@ -230,16 +232,13 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne_local, clip, Lulocal, Lulocal_diag, S
      
      IF(diagnostics_elliptic) PRINT *,'Exact iterative Solver'
      
-     IF(GMRES_correction .AND. (kry_p > 0 .OR. (kry_perturb>0 .AND. perturb)) )  THEN
+     IF(GMRES_correction .AND. kry_p > 0  )  THEN
         v(:,:,j_lev) = u         
         res(:,:,j_lev-1 ) = res(:,:,j_lev ) 
      END IF
 
-     IF( perturb .AND. kry_perturb > 0 ) THEN
-        IF(diagnostics_elliptic) PRINT *, 'Perturbation is introdcuced'
-        CALL gmres (j_lev, kry_perturb, nlocal, ne_local, HIGH_ORDER, noclip, u, f, Lulocal, Lulocal_diag)
-     ELSE IF( kry_p > 0) THEN
-        CALL gmres (j_lev, kry_p, nlocal, ne_local, HIGH_ORDER, noclip, u, f, Lulocal, Lulocal_diag)
+     IF( kry_p > 0) THEN
+        CALL gmres (j_lev, kry_p, nlocal, ne_local, HIGH_ORDER, clip, u, f, Lulocal, Lulocal_diag)
      END IF
 
      res(:,:,j_lev) = f - RESHAPE(Lulocal (j_lev, u, nlocal, ne_local, HIGH_ORDER), (/nlocal, ne_local/) )
@@ -255,6 +254,22 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne_local, clip, Lulocal, Lulocal_diag, S
         DO ie =1, ne_local
            u(:,ie) = v(:,ie,j_lev) + w_correction(ie) * (u(:,ie)-v(:,ie,j_lev)) 
         END DO
+!!$        mh = Nwlt_lev(j_lev,0)
+!!$        m=nlocal
+!!$        !internal points
+!!$        IF(diagnostics_elliptic) PRINT *, 'internal points'
+!!$        CALL correction_factor (res(1:mh,:,j_lev-1), res(1:mh,:,j_lev), dA_level(1:mh,j_lev), w_min, w_max, w_correction, nlocal, ne_local)
+!!$        DO ie =1, ne_local
+!!$           u(1:mh,ie) = v(1:mh,ie,j_lev) + w_correction(ie) * (u(1:mh,ie)-v(:,ie,j_lev)) 
+!!$        END DO
+!!$        !boundary points
+!!$        IF(diagnostics_elliptic) PRINT *, 'boundary points'
+!!$        IF( mh < m) THEN
+!!$           CALL correction_factor (res(mh+1:m,:,j_lev-1), res(mh+1:m,:,j_lev), dA_level(mh+1:m,j_lev), w1, w1, w_correction, nlocal-mh, ne_local)
+!!$           DO ie =1, ne_local
+!!$              u(mh+1:m,ie) = v(mh+1:m,ie,j_lev) + w_correction(ie) * (u(mh+1:m,ie)-v(mh+1:m,ie,j_lev)) 
+!!$           END DO
+!!$        END IF
         res(:,:,j_lev) = f - RESHAPE(Lulocal (j_lev, u, nlocal, ne_local, HIGH_ORDER), (/nlocal, ne_local/) )
         IF(diagnostics_elliptic) PRINT *, 'After GMRES correction: ||res||=', &
              SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2))/REAL(nlocal*ne_local,pr)), MAXVAL (ABS(res(:,:,j_lev))),&
@@ -286,7 +301,7 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne_local, clip, Lulocal, Lulocal_diag, S
      IF (wlog) WRITE (6,'("      After V-cycle", i4, ": relative L2 residue = ",20(es21.11,1x))') k,error/scl_local !was es11.4 format DG
      IF (wlog) WRITE (6,'("      After V-cycle", i4, ": absolute L2 residue = ",20(es21.11,1x))') k, error
      k = k+1
-     IF( repeart_corrections > 3) THEN
+     IF( repeart_corrections > 4) THEN
         WRITE(*,'("WARNING: the iterations stopped converging, and started diverging")')
         k =k + 100
      END IF
@@ -708,7 +723,6 @@ SUBROUTINE Jacoby(u, f, jlev, nlocal, ne_local, len, meth, clip, Lulocal, Luloca
   INTEGER :: ix,nx_l,nx_h,ix_even,ix_odd,ixp,ixpm,ix_l,ix_h
   INTEGER :: iy,ny_l,ny_h,iy_even,iy_odd,iyp,iypm,iy_l,iy_h
   INTEGER :: ibndr, istep, ishift, iclip
-  INTEGER, PARAMETER :: internal = 1, normal = 0
   REAL (pr), DIMENSION (nlocal*ne_local) :: Lulocal_diag_tmp
   LOGICAL, PARAMETER :: print_diag_Jacoby = .FALSE.
   INTERFACE
@@ -810,7 +824,7 @@ SUBROUTINE Jacoby(u, f, jlev, nlocal, ne_local, len, meth, clip, Lulocal, Luloca
 
 !!$     IF(.TRUE.) THEN 
 !!$        DO ie=1, ne_local
-!!$           CALL wlt_projection(u((ie-1)*nlocal+1:ie*nlocal), jlev, jlev, nlocal, normal)
+!!$           CALL wlt_projection(u((ie-1)*nlocal+1:ie*nlocal), jlev, jlev, nlocal, NORMAL)
 !!$       END DO
 !!$     END IF
      

@@ -125,7 +125,7 @@ SUBROUTINE time_adv_cn (u, p, nwlt_in, t_local)
      END IF
      t_local = t_local + 2.0_pr*dt
      IF(err<tol3/2.0_pr) THEN
-        dt = 1.25_pr*dt
+        dt = MIN(dtmax,1.25_pr*dt)
 		PRINT *,'Increasing dt by 25%'
         dt_fix = .FALSE.
      END IF

@@ -5,13 +5,17 @@ else
     pl = '\';
 end
 global POSTPROCESS_DIR
-%cd('D:\Oleg_Vasilyev\Research\FORTRAN\wlt_3d_DBs_alpha2\TestCases\EllipticTest1')
-POSTPROCESS_DIR = 'D:\Oleg_Vasilyev\Research\FORTRAN\wlt_3d_DBs\post_process'
+%cd('C:\Oleg_Vasilyev\Research\FORTRAN\wlt_3d_DBs_alpha2\TestCases\EllipticTest1')
+POSTPROCESS_DIR = 'C:\Oleg_Vasilyev\Research\FORTRAN\wlt_3d_DBs\post_process'
 %POSTPROCESS_DIR = [pwd pl 'post_process'];
 path(path,POSTPROCESS_DIR)
 path(path,[POSTPROCESS_DIR pl 'sliceomatic'])
 clear pl
 cd(local_dir)
+
+global mrkcl mrksz
+mrkcl = 'b'
+mrksz = 2
 
 % plot output from poisson_3d.out
 %
@@ -48,8 +52,8 @@ c_wlt_3d( ...
 , 0 ...% az,
 , 0 ...% el,
 , 0.9 ...% slev,
-, 'pressure' ...% plot_comp,
-, 50 ...% station_num,
+, 'T' ...% plot_comp,
+, 0 ...% station_num,
 , 1 ...% fignum,
 , [0 0 0 2]...% x0,
 , [[0 0 1]' [0 0 -1]'] ) % n0 

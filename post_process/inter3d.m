@@ -26,42 +26,39 @@ function [u,x,y,z,nx,ny,nz,dim] = inter3d(file,eps,bounds,plot_component,j,stati
     if isunix
         !\rm inp.dat
     else
-        delete('inp.dat')
+        %delete('inp.dat')
     end
 
 %------------------- reading unformated file
 % 
      ffl=  'wrk.dat';
      fid = fopen(ffl,'rb','n'); % Original line
-     arr = fread(fid,3,'int32')  %read dim (plus begin/end record)
-     dim = arr(2);
-     
-     arr = fread(fid,5,'int32'); %read nx,ny,nz (plus begin/end record)
-     nx=arr(2);
-     ny=arr(3);
-     nz=arr(4);
-     
-     %read x (plus begin/end record)
-     arr = fread(fid,1,'int32'); 
+     dummyInteger = fread(fid,1,'int32');% read fortran record end/beginning 
+     dim = fread(fid,1,'int32')  %read dim (plus begin/end record)
+     dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
+     arr = fread(fid,3,'int32'); %read nx,ny,nz (plus begin/end record)
+     nx=arr(1)
+     ny=arr(2)
+     nz=arr(3)
+    
+     %read x 
+     dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
      x = fread(fid,nx,'double');
-     arr = fread(fid,1,'int32'); 
      
-     %read y (plus begin/end record)
-     arr = fread(fid,1,'int32'); 
+     %read y 
+     dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
      y = fread(fid,ny,'double');
-     arr = fread(fid,1,'int32'); 
      
      if( dim == 3 )
-        %read z (plus begin/end record)
-        arr = fread(fid,1,'int32'); 
+        %read z 
+        dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
         z = fread(fid,nz,'double');
-        arr = fread(fid,1,'int32'); 
     else
         nz = 1;    
     end
  
     %read u (plus begin/end record)
-     arr = fread(fid,1,'int32'); 
+     dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
      arr = fread(fid,nx*ny*nz,'double');
      u=reshape(arr,nx,ny,nz);
      for i = 1:nz
@@ -89,7 +86,7 @@ function [u,x,y,z,nx,ny,nz,dim] = inter3d(file,eps,bounds,plot_component,j,stati
 if isunix
     !\rm wrk.dat
 else
-    delete('wrk.dat')
+    %delete('wrk.dat')
 end
 
 disp('!!!!!!!!!!!!!!!------------!!!!!!!!!!!!!')
