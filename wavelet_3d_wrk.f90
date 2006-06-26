@@ -1398,7 +1398,7 @@ SUBROUTINE bnd_zone(i_mask,  nxyz_out, j_out)
 
   i_mask_h = i_mask
   !n_BNDzone = MAX(2*n_diff,MAXVAL(n_prdct+n_updt))
-  n_BNDzone = MAX(MAXVAL(n_prdct),n_diff) !Oleg: this seem to work fine with minimum overhead.
+  n_BNDzone = 2*MAX(MAXVAL(n_prdct),n_diff)+1 !Oleg: this seem to work fine with minimum overhead.
   i_p(0) = 1
   i_p_cube(0) = 1
   IF(dim == 2 ) ixyz(3) = jd
@@ -2279,6 +2279,7 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
                  ix_l=ix_h-2*nD
                  ix_l=(1-prd(idim))*MAX(MIN(ix_l,0),-ih) + prd(idim)*(-nD)
                  ix_h=(1-prd(idim))*MIN(MAX(ix_h,0),mxyz(idim)*2**(j-1)-ih) + prd(idim)*(nD)
+
 !!$                 !========================================= OLD version ============================================
 !!$                 IF       (ix_l+ix_h == 0) THEN                                        ! the middle of the domain
 !!$                    ix_l = ix_l+downwind(meth)
@@ -2296,15 +2297,34 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
 !!$                 ELSE IF  (ix_l+ix_h > 0 .AND. ix_l == 0 ) THEN                        ! right on the left boundary
 !!$                    ix_h = MAX(MIN(ix_h,nd_assym_bnd(meth),mxyz(idim)*2**(j-1)-ih),ix_l+1)  !comment if do not want reduce the order of derivative 
 !!$                 END IF
-!!$                 !=========================================================================
-                 !-------------------------- symmetric stencil
+
+!!$                 !======================== symmetric stencil - order drops close to the wall ======================= 
+!!$                 IF       (ix_l+ix_h == 0) THEN                                        ! the middle of the domain
+!!$                    ix_l = ix_l+downwind(meth)
+!!$                    ix_h = ix_h-upwind(meth)
+!!$                 ELSE IF  (ix_l+ix_h < 0  .AND. ix_h > 0) THEN    ! the right boundary
+!!$                    ix_l = MIN(MAX(ix_l,-ix_h-nd_assym(meth),-ih),ix_h-1)           
+!!$                    ix_l = ix_l+downwind(meth)
+!!$                    ix_h = ix_h-upwind(meth)
+!!$                 ELSE IF  (ix_l+ix_h < 0 .AND. ix_h == 0) THEN                         ! right on the right boundary
+!!$                    ix_l = MIN(MAX(ix_l,-nd_assym_bnd(meth),-ih),ix_h-1)
+!!$                 ELSE IF  (ix_l+ix_h > 0 .AND. ix_l < 0 ) THEN !  the left boundary
+!!$                    ix_h = MAX(MIN(ix_h,-ix_l+nd_assym(meth),mxyz(idim)*2**(j-1)-ih),ix_l+1)
+!!$                    ix_l = ix_l+downwind(meth)
+!!$                    ix_h = ix_h-upwind(meth)
+!!$                 ELSE IF  (ix_l+ix_h > 0 .AND. ix_l == 0 ) THEN                        ! right on the left boundary
+!!$                    ix_h = MAX(MIN(ix_h,nd_assym_bnd(meth),mxyz(idim)*2**(j-1)-ih),ix_l+1)  !comment if do not want reduce the order of derivative 
+!!$                 END IF
+
+                 !======================== swapping upwind direction if close to the  ======================= 
                  IF       (ix_l+ix_h == 0) THEN                                        ! the middle of the domain
                     ix_l = ix_l+downwind(meth)
                     ix_h = ix_h-upwind(meth)
                  ELSE IF  (ix_l+ix_h < 0  .AND. ix_h > 0) THEN    ! the right boundary
+                    !swapping the upwind <-> downwind 
                     ix_l = MIN(MAX(ix_l,-ix_h-nd_assym(meth),-ih),ix_h-1)           
-                    ix_l = ix_l+downwind(meth)
-                    ix_h = ix_h-upwind(meth)
+                    ix_l = ix_l+upwind(meth) !swapping the rigth boundary only
+                    ix_h = ix_h-downwind(meth)
                  ELSE IF  (ix_l+ix_h < 0 .AND. ix_h == 0) THEN                         ! right on the right boundary
                     ix_l = MIN(MAX(ix_l,-nd_assym_bnd(meth),-ih),ix_h-1)
                  ELSE IF  (ix_l+ix_h > 0 .AND. ix_l < 0 ) THEN !  the left boundary
@@ -2709,7 +2729,8 @@ SUBROUTINE diff_mask (i_mask, lv_in, nlv_in, nlvD_in, len_nlv)
               ix_h = MIN(ix_h, (nxyz(idim)-ix)/2**(j_lev-j))
               ix_l=ix_h-2*nD
               ix_l=(1-prd(idim))*MAX(MIN(ix_l,0),-ix/2**(j_lev-j)) + prd(idim)*(-nD)
-!!$              ix_h=(1-prd(idim))*MIN(MAX(ix_h,0),(nxyz(idim)-ix)/2**(j_lev-j)) + prd(idim)*(nD)
+              ix_h=(1-prd(idim))*MIN(MAX(ix_h,0),(nxyz(idim)-ix)/2**(j_lev-j)) + prd(idim)*(nD)
+
 !!$              !======================================= OLD version =================================
 !!$              IF       (ix_l+ix_h == 0) THEN                                        ! the middle of the domain
 !!$                 ix_l = ix_l+downwind(meth)
@@ -2727,15 +2748,34 @@ SUBROUTINE diff_mask (i_mask, lv_in, nlv_in, nlvD_in, len_nlv)
 !!$              ELSE IF  (ix_l+ix_h > 0 .AND. ix_l == 0 ) THEN                        ! right on the left boundary
 !!$                 ix_h = MAX(MIN(ix_h,nd_assym_bnd(meth),(nxyz(idim)-ix)/2**(j_lev-j)),ix_l+1)   !comment if do not want reduce the order of derivative 
 !!$              END IF
-!!$              !========================================================================================
-              !------------------------- symmetric stencil
+
+!!$                 !======================== symmetric stencil - order drops close to the wall ======================= 
+!!$              IF       (ix_l+ix_h == 0) THEN                                        ! the middle of the domain
+!!$                 ix_l = ix_l+downwind(meth)
+!!$                 ix_h = ix_h-upwind(meth)
+!!$              ELSE IF  (ix_l+ix_h < 0  .AND. ix_h > 0) THEN    ! the right boundary
+!!$                 ix_l = MIN(MAX(ix_l-upwind(meth),-ix_h-nd_assym(meth),-ix/2**(j_lev-j)),ix_h-1)
+!!$                 ix_l = ix_l+downwind(meth)
+!!$                 ix_h = ix_h-upwind(meth)
+!!$              ELSE IF  (ix_l+ix_h < 0 .AND. ix_h == 0) THEN                         ! right on the right boundary
+!!$                 ix_l = MIN(MAX(ix_l,-nd_assym_bnd(meth),-ix/2**(j_lev-j)),ix_h-1)
+!!$              ELSE IF  (ix_l+ix_h > 0 .AND. ix_l < 0) THEN    !  the left boundary
+!!$                 ix_h = MAX(MIN(ix_h,-ix_l+nd_assym(meth),(nxyz(idim)-ix)/2**(j_lev-j)),ix_l+1)
+!!$                 ix_l = ix_l+downwind(meth)
+!!$                 ix_h = ix_h-upwind(meth)
+!!$               ELSE IF  (ix_l+ix_h > 0 .AND. ix_l == 0 ) THEN                        ! right on the left boundary
+!!$                 ix_h = MAX(MIN(ix_h,nd_assym_bnd(meth),(nxyz(idim)-ix)/2**(j_lev-j)),ix_l+1)   !comment if do not want reduce the order of derivative 
+!!$              END IF
+
+              !======================== swapping upwind direction if close to the  ======================= 
               IF       (ix_l+ix_h == 0) THEN                                        ! the middle of the domain
                  ix_l = ix_l+downwind(meth)
                  ix_h = ix_h-upwind(meth)
               ELSE IF  (ix_l+ix_h < 0  .AND. ix_h > 0) THEN    ! the right boundary
-                 ix_l = MIN(MAX(ix_l-upwind(meth),-ix_h-nd_assym(meth),-ix/2**(j_lev-j)),ix_h-1)
-                 ix_l = ix_l+downwind(meth)
-                 ix_h = ix_h-upwind(meth)
+                 !swapping the upwind <-> downwind 
+                 ix_l = MIN(MAX(ix_l,-ix_h-nd_assym(meth),-ix/2**(j_lev-j)),ix_h-1)
+                 ix_l = ix_l+upwind(meth) 
+                 ix_h = ix_h-downwind(meth) 
               ELSE IF  (ix_l+ix_h < 0 .AND. ix_h == 0) THEN                         ! right on the right boundary
                  ix_l = MIN(MAX(ix_l,-nd_assym_bnd(meth),-ix/2**(j_lev-j)),ix_h-1)
               ELSE IF  (ix_l+ix_h > 0 .AND. ix_l < 0) THEN    !  the left boundary
@@ -4632,7 +4672,7 @@ SUBROUTINE weights
   INTEGER, DIMENSION(dim,1) :: ZERO
 
 
-IF( Scale_Meth == 1 .OR. Scale_Meth == 2 ) THEN
+IF( Scale_Meth == 1  ) THEN
    PRINT  *,' '
    PRINT  *,'************************************************************'
    PRINT  *,'Setting dA = 1/nwlt for Scale Method = ',Scale_Meth
