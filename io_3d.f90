@@ -849,17 +849,22 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
 
        n_prdct(0) = n_prdct(1) ! default low order interpolation
                                ! set to match high order
-
   call input_integer ('N_predict_low_order',n_prdct(0),'default', &
        ' N_predict Low_order (default is to match N_predict High_orde) ')
+	   
+  maxval_n_prdct = maxval(n_prdct)
+
  
   call input_integer ('N_update',n_updt(1),'stop', &
        ' N_update')
 
        n_updt(0) = n_updt(1) ! default low order interpolation
                                ! set to match high order
+
   call input_integer ('N_update_low_order',n_updt(0),'default', &
        ' N_update Low_order (default is to match N_update High_orde) ')
+
+  maxval_n_updt = maxval(n_updt)
 
   call input_integer ('N_diff',n_diff,'stop', &
        ' N_diff')

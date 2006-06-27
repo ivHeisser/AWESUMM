@@ -3203,10 +3203,10 @@ SUBROUTINE c_wlt_trns_aux(max_nxyz, dim , j, j_lev, nxyz,lvxyz_odd, nlvxyz_odd, 
   INTEGER, DIMENSION (0:j_lev,1:3), INTENT (IN) :: lvxyz_odd,lvxyz_even
   INTEGER, DIMENSION (1:6,1:3,*), INTENT (IN) :: nlvxyz_odd,nlvxyz_even
   INTEGER, DIMENSION(3) , INTENT (IN) ::  nxyz
-  INTEGER, DIMENSION(3) , INTENT (IN) ::  prd
+  INTEGER, DIMENSION(3) , INTENT (IN) ::  prd 
   INTEGER, DIMENSION(0:n_wlt_fmly), INTENT (IN) :: nn_prdct, nn_updt
-  REAL (pr), DIMENSION ( -2*MAXVAL(nn_updt):2*MAXVAL(nn_updt)  ,0:max_nxyz,j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3), INTENT (IN) :: wgh_updt
-  REAL (pr), DIMENSION ( -2*MAXVAL(nn_prdct):2*MAXVAL(nn_prdct),0:max_nxyz,j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3), INTENT (IN) :: wgh_prdct
+  REAL (pr), DIMENSION ( -2*maxval_n_updt:2*maxval_n_updt  ,0:max_nxyz,j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3), INTENT (IN) :: wgh_updt
+  REAL (pr), DIMENSION ( -2*maxval_n_prdct:2*maxval_n_prdct,0:max_nxyz,j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3), INTENT (IN) :: wgh_prdct
   REAL(pr) ,DIMENSION(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)), INTENT (INOUT):: wrk
   INTEGER :: ixpm,ix_l,ix_h
   INTEGER :: ixyz(3),ixyzp(3), ixyz2
