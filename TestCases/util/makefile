@@ -28,4 +28,6 @@ $(OBJ): makefile
 
 clean:
 	rm -rf $(CLEANFLS)
+distclean: clean
+	rm -rf compare_solns
 

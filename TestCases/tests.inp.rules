@@ -1,6 +1,6 @@
 # Rules for the production of input files (OUT_INPUT)
-# for the test cases (TEST_DIR)
 # from a correspondent input file (BASE_INPUT_FILE)
+# (new input file will be placed into the directory TEST_DIR)
 # by commenting some lines (-) and inserting others (+) :
 # - parameter_to_remove
 # + parameter_to_add = value1, ... etc
