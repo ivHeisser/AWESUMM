@@ -207,7 +207,7 @@ wlt_3d : theDB theCase   $(READNETCDF) $(OBJ)     $(LAPACK_OBJ)
 
 
 
-all: wlt_3d.out  isopost inter 
+all: wlt_3d.out  isopost inter spectrum
 
 
 
@@ -269,7 +269,12 @@ convert: theDB
 	(cd post_process/convert_output_format ; \
 	gmake ENDIENNESS=$(ENDIENNESS) DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT) )
 
-
+# spectrum computing
+spectrum: theDB
+	(cd  post_process/view_spectra; gmake \
+	ENDIENNESS=$(ENDIENNESS) \
+	DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT) \
+	DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS) )
 
 #
 # Run verification test cases.

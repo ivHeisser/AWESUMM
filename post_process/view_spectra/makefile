@@ -21,17 +21,17 @@ else
    EOBJ    =  endienness_big.o 
 endif
 OBJ  	=     	shared_modules.o ${EOBJ}  wavelet_3d_vars.o  \
-        $(DATA_STRUCT_SPECIFIC_WLT_VARS) io_3d_vars.o  wavelet_filters_vars.o \
-		elliptic_solve_3d_vars.o \
-		wavelet_3d.o \
+	        $(DATA_STRUCT_SPECIFIC_WLT_VARS) io_3d_vars.o  wavelet_filters_vars.o \
+		additional_nodes.o \
 		$(DATA_STRUCT_SPECIFIC_WLT) \
+		elliptic_solve_3d_vars.o wavelet_3d.o \
 		input_files_reader.o case_file_stubs.o  io_3d.o fft.interface.temperton.o   \
 		fft.o  spectra.o   turb_stats.o 
 
 
 
 c_wlt_turbstats.out : $(OBJ)  fftpacktvms.o  c_wlt_turbstats.f90 
-	$(FC) $(FFLAGS)  $(OBJ) fftpacktvms.o c_wlt_turbstats.f90\
+	$(FC) $(FFLAGS)  $(OBJ) fftpacktvms.o c_wlt_turbstats.f90 \
 	-o c_wlt_turbstats.out
 
 c_wlt_turbstats.levfilt.out : $(OBJ)  fftpacktvms.o  c_wlt_turbstats.levfilt.f90 
