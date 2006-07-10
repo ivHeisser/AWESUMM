@@ -179,7 +179,7 @@ SUBROUTINE time_step_cn (u_in, u_out, du, p, u_force, nwlt_in)
   INTEGER, DIMENSION (n_integrated) :: clip
   INTEGER                         :: ie, shift
   INTEGER, PARAMETER              :: meth=1
-
+	INTEGER ::SGS_test ! needs to be moved as an input parameter
 
   clip = 0
   !--Save old velocity in shared variable
@@ -224,10 +224,29 @@ SUBROUTINE time_step_cn (u_in, u_out, du, p, u_force, nwlt_in)
   !Oleg: need to take out this functionality out of integration step
   IF(n_integrated >= dim) u_force(:,1:dim) = u_in(:,1:dim) + du(:,1:dim)
 
+  u_out = u_in
+  !--MODEL step
+  PRINT *,'---------------MODEL step---------------------'
+
+    SGS_test=2
+    IF(SGS_test==1) THEN
+	  PRINT *,'SGS_test==1, explitic sgs_force CORRECTION in user_project'
+      !dp(:,1:dim) = sgs_mdl_force(:,1:dim)
+      !u(:,1:dim) = u(:,1:dim) - 0.5_pr*dt*sgs_mdl_force(:,1:dim)
+      !CALL user_sgs_force(u, nwlt)
+      !u(:,1:dim) = u(:,1:dim) + dt*(sgs_mdl_force(:,1:dim)-0.5_pr*dp(:,1:dim))
+    ELSE IF (SGS_test==2) THEN
+	  PRINT *,'SGS_test==2, explitic sgs_force before user_project'
+      CALL user_sgs_force(u_out, nwlt)
+      u_out(:,1:dim) = u_out(:,1:dim) + dt*sgs_mdl_force(:,1:dim)
+    ELSE
+	  
+	END IF 
+
   !--Projection step
   PRINT *,'---------------Projection step---------------------'
   CALL user_project (du, p, nwlt_in, meth)
-  u_out = u_in + du
+  u_out = u_out + du
 
   !
   !--Ensure u has zero mean

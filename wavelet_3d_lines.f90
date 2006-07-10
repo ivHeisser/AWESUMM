@@ -723,7 +723,7 @@ SUBROUTINE c_wlt_trns(u_in, ie, mn_var,mx_var, wlt_fmly,i_coef)
 
 
 
-  CALL CPU_TIME (t1_omp)
+  IF( flag_timing ) CALL CPU_TIME (t1_omp)
 
 !$OMP PARALLEL DEFAULT(SHARED )
   call c_wlt_trns_db(nwlt, ie ,mn_var,mx_var , MAXVAL(nxyz),&
@@ -735,9 +735,10 @@ SUBROUTINE c_wlt_trns(u_in, ie, mn_var,mx_var, wlt_fmly,i_coef)
   CALL update_u_from_db_noidices(  u_in , nwlt , ie, mn_var, mx_var , 1)
 
 
-  CALL CPU_TIME (t2_omp)
-  WRITE (6,'("CPU TIME in c_wlt_trns() = ", es12.5)') t2_omp - t1_omp
-
+  IF( flag_timing ) THEN
+     CALL CPU_TIME (t2_omp)
+     WRITE (6,'("CPU TIME in c_wlt_trns() = ", es12.5)') t2_omp - t1_omp
+  END IF
 
 END SUBROUTINE c_wlt_trns
 
@@ -3115,7 +3116,7 @@ SUBROUTINE c_diff_fast_db(du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, m
   REAL    :: t1_omp, t2_omp
 
 
-  CALL CPU_TIME (t1_omp)
+  IF( flag_timing ) CALL CPU_TIME (t1_omp)
 
 !$OMP PARALLEL DEFAULT(SHARED )
 
@@ -3230,9 +3231,10 @@ SUBROUTINE c_diff_fast_db(du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, m
 
 
 !$OMP END PARALLEL
-  CALL CPU_TIME (t2_omp)
-  WRITE (6,'("CPU TIME in c_diff_fast_db() = ", es12.5)') t2_omp - t1_omp
-
+  IF( flag_timing )THEN
+     CALL CPU_TIME (t2_omp)
+     WRITE (6,'("CPU TIME in c_diff_fast_db() = ", es12.5)') t2_omp - t1_omp
+  END IF
 
 END SUBROUTINE c_diff_fast_db
 
@@ -4250,7 +4252,7 @@ SUBROUTINE indices_db (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_
  
     nwltj_old =0
  ELSE IF (ireg == 0) THEN !first initialization call
-    j_lev = j_mn + 1 ! set current wavelet transform level to atleast minimum level
+    j_lev = MAX(j_mn,j_lev_init) ! set current wavelet transform level to atleast minimum level
     j_lev = MIN( j_lev, j_mx ) ! set current wavelet transform level to below the max level
     nwltj=2*nwlt 
     nxyz(1:2)=mxyz(1:2)*2**(j_lev-1) !calculate non-adaptive resolution from levels and M
@@ -4846,7 +4848,7 @@ REAL(PR) :: s
 
 
 
-IF( Scale_Meth == 1 .OR. Scale_Meth == 2 ) THEN
+IF( Scale_Meth == 1  ) THEN
    PRINT  *,' '
    PRINT  *,'************************************************************'
    PRINT  *,'Setting dA = 1/nwlt for Scale Method = ',Scale_Meth

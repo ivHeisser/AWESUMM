@@ -996,6 +996,10 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
   call input_logical ('GMRES_correction',GMRES_correction,'stop', &
        ' GMRES_correction')
 
+  flag_timing = .FALSE.
+  call input_logical ('flag_timing',flag_timing,'default', &
+       'flag_timing, if true extra timing calls are used.')
+
 
 !============================ additional nodes ========================================
   additional_nodes_active = .FALSE. ! default value

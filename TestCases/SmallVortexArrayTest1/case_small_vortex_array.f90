@@ -335,54 +335,54 @@ CONTAINS
     meth2 = meth + 4
 
     !
-	! Find 1st deriviative of u. 
+    ! Find 1st deriviative of u. 
     !
-	CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth1, 10, ne_local, 1, ne_local)
-!PRINT *,'Laplace du', MINVAL(du), MAXVAL(du)
+    CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth1, 10, ne_local, 1, ne_local)
+    !PRINT *,'Laplace du', MINVAL(du), MAXVAL(du)
 
     !
-	! Find 2nd deriviative of u.  d( du ) 
+    ! Find 2nd deriviative of u.  d( du ) 
     !
-	IF ( TYPE_DB == DB_TYPE_WRK ) THEN 
-		CALL c_diff_fast(du, d2u, du_dummy, jlev, nlocal, meth2, 10, ne_local*dim, 1, ne_local*dim )
-	ELSE !db
+    IF ( TYPE_DB == DB_TYPE_WRK ) THEN 
+       CALL c_diff_fast(du, d2u, du_dummy, jlev, nlocal, meth2, 10, ne_local*dim, 1, ne_local*dim )
+    ELSE !db
 
-		! Load du  into db
-		DO ie=1,ne_local		
-			CALL update_db_from_u(  du(ie,1:nlocal,1:dim)  , nlocal ,dim  , 1, dim, 1+(ne_local-1)*dim  ) !Load du	    
-		END DO
+       ! Load du  into db
+       DO ie=1,ne_local		
+          CALL update_db_from_u(  du(ie,1:nlocal,1:dim)  , nlocal ,dim  , 1, dim, 1+(ne_local-1)*dim  ) !Load du	    
+       END DO
 
-		! find  2nd deriviative of u (so we first derivative of du/dx)
-		CALL c_diff_fast_db(d2u, du_dummy, jlev, nlocal, meth2, 10, ne_local*dim,&
-			 1,         &  ! MIN(mn_varD,mn_varD2)
-			 ne_local*dim,    &  ! MAX(mx_varD,mx_varD2)
-			 1,         &  ! mn_varD  :   min variable in db that we are doing the 1st derivatives for.
-			 ne_local*dim,    &  ! mn_varD  :   max variable in db that we are doing the 1st derivatives for.
-			 0 ,        &  ! mn_varD2 :   min variable in db that we are doing the 2nd derivatives for.
-			 0     )  ! mn_varD2 :   max variable in db that we are doing the 2nd derivatives for.
-!PRINT *,'Laplace d2u', MINVAL(d2u), MAXVAL(d2u)
+       ! find  2nd deriviative of u (so we first derivative of du/dx)
+       CALL c_diff_fast_db(d2u, du_dummy, jlev, nlocal, meth2, 10, ne_local*dim,&
+            1,         &  ! MIN(mn_varD,mn_varD2)
+            ne_local*dim,    &  ! MAX(mx_varD,mx_varD2)
+            1,         &  ! mn_varD  :   min variable in db that we are doing the 1st derivatives for.
+            ne_local*dim,    &  ! mn_varD  :   max variable in db that we are doing the 1st derivatives for.
+            0 ,        &  ! mn_varD2 :   min variable in db that we are doing the 2nd derivatives for.
+            0     )  ! mn_varD2 :   max variable in db that we are doing the 2nd derivatives for.
+       !PRINT *,'Laplace d2u', MINVAL(d2u), MAXVAL(d2u)
 
-	END IF
+    END IF
     ! Now:
-	! d2u(1,:,1) = d^2 U/ d^2 x
-	! d2u(1,:,2) = d^2 U/ d^2 y
-	! d2u(1,:,3) = d^2 U/ d^2 z
-	! d2u(2,:,1) = d^2 V/ d^2 x
-	! d2u(2,:,2) = d^2 V/ d^2 y
-	! d2u(2,:,3) = d^2 V/ d^2 z
-	! d2u(3,:,1) = d^2 W/ d^2 x
-	! d2u(3,:,2) = d^2 W/ d^2 y
-	! d2u(3,:,3) = d^2 W/ d^2 z
+    ! d2u(1,:,1) = d^2 U/ d^2 x
+    ! d2u(1,:,2) = d^2 U/ d^2 y
+    ! d2u(1,:,3) = d^2 U/ d^2 z
+    ! d2u(2,:,1) = d^2 V/ d^2 x
+    ! d2u(2,:,2) = d^2 V/ d^2 y
+    ! d2u(2,:,3) = d^2 V/ d^2 z
+    ! d2u(3,:,1) = d^2 W/ d^2 x
+    ! d2u(3,:,2) = d^2 W/ d^2 y
+    ! d2u(3,:,3) = d^2 W/ d^2 z
 
     DO ie = 1, ne_local
        shift=(ie-1)*nlocal
        !--- Internal points
        !--- div(grad)
-	   idim = 1
+       idim = 1
        Laplace(shift+1:shift+Nwlt_lev(jlev,0)) = d2u( (ie-1)*dim+idim ,1:Nwlt_lev(jlev,0),1)
        DO idim = 2,dim
           Laplace(shift+1:shift+Nwlt_lev(jlev,0)) = Laplace(shift+1:shift+Nwlt_lev(jlev,0)) + &
-				d2u((ie-1)*dim+idim ,1:Nwlt_lev(jlev,0),idim)
+               d2u((ie-1)*dim+idim ,1:Nwlt_lev(jlev,0),idim)
        END DO
        !--Boundary points
        i_p_face(0) = 1

@@ -4,14 +4,26 @@ MODULE user_case
   ! Case isotropic decaying turbulence
   ! Dan Goldstein 11/30/2004
   ! Updated for use with Crank Nicholson time integration format 3/10/2005, Dan Goldstein
+
   USE precision
   USE wlt_vars
   USE wavelet_filters_mod
+  USE elliptic_mod
   USE elliptic_vars
   USE wlt_trns_mod
   USE wlt_trns_vars
   USE wlt_trns_util_mod
   USE io_3d_vars
+  USE util_mod
+  USE util_vars
+  USE share_consts
+  USE pde
+  USE sizes
+  USE share_kry
+  USE vector_util_mod
+  USE field
+  USE input_file_reader
+
   !
   ! case specific variables
   !
@@ -489,15 +501,11 @@ CONTAINS
 
   END SUBROUTINE user_algebraic_BC
 
-  SUBROUTINE user_algebraic_BC_diag (Lu, u, nlocal, ne_local, jlev, meth)
+  SUBROUTINE user_algebraic_BC_diag (Lu, nlocal, ne_local, jlev, meth)
     !--Defines boundary condition type
-    USE precision
-    USE share_consts
-    USE pde
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
-    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu
-    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u
+    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: Lu
 
     INTEGER :: ie, ii, shift
     REAL (pr), DIMENSION (nlocal,ne_local) :: du, d2u
@@ -512,9 +520,6 @@ CONTAINS
 
   SUBROUTINE user_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
     !--Sets rhs for boundary conditions
-    USE precision
-    USE share_consts
-    USE pde
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: ne_local, nlocal, jlev
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: rhs
@@ -527,16 +532,13 @@ CONTAINS
   END SUBROUTINE user_algebraic_BC_rhs
 
 
-  FUNCTION Laplace (jlev, u, nlocal, ne_local, meth, clip)
-    USE precision
-    USE sizes
-    USE pde
+  FUNCTION Laplace (jlev, u, nlocal, ne_local, meth)
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth, clip
+    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
     REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace
 
-    INTEGER :: i, iclip, ii, ie, shift, meth1, meth2, idim
+    INTEGER :: i, ii, ie, shift, meth1, meth2, idim
     REAL (pr), DIMENSION (ne_local ,nlocal,dim) :: du
     REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: d2u
     REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: du_dummy ! passed when only calculating 1st derivative.
@@ -547,12 +549,6 @@ CONTAINS
 
     meth1 = meth + 2
     meth2 = meth + 4
-    IF (SUM(nbnd) == 0) THEN
-       iclip = 1
-    ELSE 
-       iclip = Nwlt_lev(jlev,0) + 1 + mxyz(2)/2
-    END IF
-
 
     !
     ! Find 1st deriviative of u. 
@@ -634,19 +630,15 @@ CONTAINS
              END IF
           END IF
        END DO
-       IF (clip == 1) Laplace(shift+iclip)= u(shift+iclip)
     END DO
   END FUNCTION Laplace
 
-  FUNCTION Laplace_diag (jlev,  nlocal, ne_local, meth, clip)
-    USE precision
-    USE sizes
-    USE pde
+  FUNCTION Laplace_diag (jlev,  nlocal, ne_local, meth)
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth, clip
+    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
     REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace_diag
 
-    INTEGER :: i, iclip, ii, ie, shift, meth1, meth2
+    INTEGER :: i, ii, ie, shift, meth1, meth2
     REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
@@ -656,11 +648,6 @@ CONTAINS
     meth1 = meth + 2
     meth2 = meth + 4
 
-    IF (SUM(nbnd) == 0) THEN
-       iclip = 1
-    ELSE 
-       iclip = Nwlt_lev(jlev,0) + 1 + mxyz(2)/2
-    END IF
 
     !PRINT *,'IN Laplace_diag, ne_local = ', ne_local
 
@@ -706,20 +693,12 @@ CONTAINS
              END IF
           END IF
        END DO
-       !-- Clipping one point
-       IF (clip == 1) Laplace_diag(shift+iclip) = 1.0_pr
     END DO
   END FUNCTION Laplace_diag
 
 
 
   FUNCTION user_rhs (u_integrated,p)
-    USE precision
-    USE sizes
-    USE pde
-    USE share_kry
-    USE vector_util_mod
-    USE field
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: p
@@ -751,7 +730,7 @@ CONTAINS
        DO ie = 1, 2
           shift=(ie-1)*ng
           !CALL c_diff_fast(u_integrated(shift+1:shift+ng), du, d2u, j_lev, ng, 1, 11, 1, 1, 1)
-          user_rhs(shift+1:shift+ng) = - (u_integrated(:,2)+Umn(1))*du(ie,:,1) - &
+          user_rhs(shift+1:shift+ng) = - (u_integrated(:,1)+Umn(1))*du(ie,:,1) - &
                (u_integrated(:,2)+Umn(2))*du(ie,:,2) + nu*SUM(d2u(ie,:,:),2) + sgs_mdl_force(:,ie) - dp(:,ie)
        END DO
     ELSE IF (dim==3) THEN
@@ -886,18 +865,18 @@ CONTAINS
   ! find Jacobian of Right Hand Side of the problem
   ! u_prev == u_prev_timestep_loc
 
-  FUNCTION user_Drhs (u, u_prev, nlocal, ne_local, meth)
+  FUNCTION user_Drhs (u, u_prev, meth)
     USE share_kry
     USE precision
     USE pde
     IMPLICIT NONE
-    INTEGER, INTENT(IN) :: nlocal, ne_local, meth
+    INTEGER, INTENT(IN) ::  meth
     !u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
     REAL (pr), DIMENSION (ng,ne) :: u, u_prev
     REAL (pr), DIMENSION (n) :: user_Drhs
 
     INTEGER :: ie, shift
-    REAL (pr), DIMENSION (2*ne_local,ng,dim) :: du  ! 1st derivatives for u (in du(1:ne,:,:)) and u_prev_timestep (in du(ne+1:2*ne,:,:))
+    REAL (pr), DIMENSION (2*ne,ng,dim) :: du  ! 1st derivatives for u (in du(1:ne,:,:)) and u_prev_timestep (in du(ne+1:2*ne,:,:))
     REAL (pr), DIMENSION (ne  ,ng,dim) :: d2u ! 2nd derivatives for u 
     REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
     !Find batter way to do this!! du_dummy with no storage..
@@ -1079,13 +1058,9 @@ CONTAINS
   !
   ! Uses u_prev_timestep, which is global flat (1D ) array set in time_step_cn()
   !
-  FUNCTION user_Drhs_diag (u, meth)
-    USE share_kry
-    USE precision
-    USE pde
+  FUNCTION user_Drhs_diag (meth)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
-    REAL (pr), DIMENSION (n) :: u
     REAL (pr), DIMENSION (n) :: user_Drhs_diag
 
     INTEGER :: ie, shift,shiftIlm,shiftImm
@@ -1216,30 +1191,30 @@ CONTAINS
 
   SUBROUTINE user_project (u, p, nlocal, meth)
     !--Makes u divergence free
-    USE precision
-    USE pde
-    USE vector_util_mod
-    USE elliptic_mod
     IMPLICIT NONE
-
+    INTEGER, PARAMETER :: ne_local = 1
     INTEGER, INTENT (IN) :: meth, nlocal
     REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: u
 
     REAL (pr), DIMENSION (nlocal) :: dp
     REAL (pr), DIMENSION (nlocal) :: f
+    REAL (pr), DIMENSION(ne_local) :: scl_p
+    INTEGER, DIMENSION(ne_local) :: clip 
 
     !--Make u  divergence free
     dp = 0.0_pr
-    f = div(u(:,1:dim)  ,nlocal,j_lev,meth+4)
-    CALL Linsolve (dp, f , tol2, nlocal, 1, Laplace, Laplace_diag)  !
+	f = div(u(:,1:dim),nlocal,j_lev,meth+4)
+	clip = 1
+    scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
+    PRINT *, 'scl_p=',scl_p
+    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
+!    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)  !old without scaling
     u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth+2)
     p = p + dp/dt
   END SUBROUTINE user_project
 
   FUNCTION user_chi (nlocal, t_local )
-    USE precision
-    USE pde
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
@@ -1420,9 +1395,6 @@ PRINT *,'user_stats(), start = ', start
 
   SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift, itype)
     !--Calculates drag and lift on obstacle using penalization formula
-    USE precision
-    USE pde
-    USE share_consts
     IMPLICIT NONE
 
     INTEGER, INTENT (IN) :: itype, n
@@ -1451,14 +1423,6 @@ PRINT *,'user_stats(), start = ', start
   ! These additiona variables are calculated and left in real space.
   !
   SUBROUTINE user_additional_vars( t_local, flag )
-    USE PRECISION
-    USE share_consts
-    USE pde
-    USE sizes
-    USE share_kry
-    USE field
-    USE wlt_trns_mod
-    USE vector_util_mod
     IMPLICIT NONE
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
@@ -1498,11 +1462,6 @@ PRINT *,'user_stats(), start = ', start
   ! flag  - 0 calledwhile adapting to IC, 1 - called in main time integration loop
   !
   SUBROUTINE user_scalar_vars( flag )
-    USE PRECISION
-    USE share_consts
-    USE pde
-    USE sizes
-    USE share_kry
     IMPLICIT NONE
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
 
@@ -1518,9 +1477,6 @@ PRINT *,'user_stats(), start = ', start
   ! 
   SUBROUTINE user_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
        scl, scl_fltwt) !add
-    USE precision
-    USE pde
-	USE util_vars
     IMPLICIT NONE
 	INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
     LOGICAL , INTENT(INOUT) :: use_default
@@ -1540,76 +1496,80 @@ PRINT *,'user_stats(), start = ', start
     !
     use_default = .FALSE. 
 
-    !
-    ! ALLOCATE scl_old if it was not done previously in user_scales
-    !
-    IF( startup_init .AND. .NOT. ALLOCATED(scl_old) ) THEN
-		ALLOCATE( scl_old(1:ne_local) )
-		scl_old = 0.0_pr
-    END IF 
+    IF( .NOT. use_default ) THEN
 
-    floor = 1.e-12_pr
-    scl   =1.0_pr
-	!
-	! Calculate scl per component
-	!
-    DO ie=1,ne_local
-       IF(l_n_var_adapt(ie)) THEN
-          ie_index = l_n_var_adapt_index(ie)
-          IF( Scale_Meth == 1 ) THEN ! Use Linf scale
-             scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie_index) ) )
-          ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
-             scl(ie)= SQRT ( SUM( (u_loc(1:nlocal,ie_index)**2) )/nlocal  )
-          ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
-             scl(ie)= SQRT ( SUM( (u_loc(1:nlocal,ie_index)**2)*dA )/ sumdA  )
-          ELSE
-             PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
-             PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
-             PRINT *, 'Exiting ...'
-             stop
-          END IF
+	    PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
+		!
+		! ALLOCATE scl_old if it was not done previously in user_scales
+		!
+		IF( startup_init .AND. .NOT. ALLOCATED(scl_old) ) THEN
+			ALLOCATE( scl_old(1:ne_local) )
+			scl_old = 0.0_pr
+		END IF 
 
-          WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
-          WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-               ie, scl(ie), scaleCoeff(ie)
+		floor = 1.e-12_pr
+		scl   =1.0_pr
+		!
+		! Calculate scl per component
+		!
+		DO ie=1,ne_local
+		   IF(l_n_var_adapt(ie)) THEN
+			  ie_index = l_n_var_adapt_index(ie)
+			  IF( Scale_Meth == 1 ) THEN ! Use Linf scale
+				 scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie_index) ) )
+			  ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
+				 scl(ie)= SQRT ( SUM( (u_loc(1:nlocal,ie_index)**2) )/nlocal  )
+			  ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
+				 scl(ie)= SQRT ( SUM( (u_loc(1:nlocal,ie_index)**2)*dA )/ sumdA  )
+			  ELSE
+				 PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
+				 PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
+				 PRINT *, 'Exiting ...'
+				 stop
+			  END IF
 
-       END IF
-    END DO
+			  WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
+			  WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+				   ie, scl(ie), scaleCoeff(ie)
+
+		   END IF
+		END DO
 
 
-    !
-	! take appropriate vector norm over scl(1:dim)
-	IF( Scale_Meth == 1 ) THEN ! Use Linf scale
-	 tmp = MAXVAL(scl(1:dim))
-	 scl(1:dim) = tmp
-	ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
-	 tmp = SQRT(SUM( scl(1:dim)**2 )/REAL(dim,pr) )
-	 scl(1:dim) = tmp
-	ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
-	 tmp = SQRT(SUM( scl(1:dim)**2 )/REAL(dim,pr) )
-	 scl(1:dim) = tmp
-	END IF
+		!
+		! take appropriate vector norm over scl(1:dim)
+		IF( Scale_Meth == 1 ) THEN ! Use Linf scale
+		 tmp = MAXVAL(scl(1:dim))
+		 scl(1:dim) = tmp
+		ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
+		 tmp = SQRT(SUM( scl(1:dim)**2 )/REAL(dim,pr) )
+		 scl(1:dim) = tmp
+		ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
+		 tmp = SQRT(SUM( scl(1:dim)**2 )/REAL(dim,pr) )
+		 scl(1:dim) = tmp
+		END IF
 
-    !
-	! Print out new scl
-	!
-    DO ie=1,ne_local
-       IF(l_n_var_adapt(ie)) THEN
-          IF(scl(ie) .le. floor) scl(ie)=1.0_pr !Shouldn't this just set it to floor????
-         tmp = scl(ie)
-         ! temporally filter scl
-         IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
-         scl = scaleCoeff * scl
-          WRITE (6,'("Scaling on vector(1:dim) magnitude")')
-          WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-               ie, scl(ie), scaleCoeff(ie)
-          WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
-       END IF
-    END DO
+		!
+		! Print out new scl
+		!
+		DO ie=1,ne_local
+		   IF(l_n_var_adapt(ie)) THEN
+			  IF(scl(ie) .le. floor) scl(ie)=1.0_pr !Shouldn't this just set it to floor????
+			 tmp = scl(ie)
+			 ! temporally filter scl
+			 IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
+			 scl = scaleCoeff * scl
+			  WRITE (6,'("Scaling on vector(1:dim) magnitude")')
+			  WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+				   ie, scl(ie), scaleCoeff(ie)
+			  WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+		   END IF
+		END DO
 
-    scl_old = scl !save scl for this time step
-    startup_init = .FALSE.
-    !PRINT *,'TEST scl_old ', scl_old
+		scl_old = scl !save scl for this time step
+		startup_init = .FALSE.
+		!PRINT *,'TEST scl_old ', scl_old
+    END IF ! use default
 
   END SUBROUTINE user_scales
 
@@ -2292,7 +2252,16 @@ END SUBROUTINE user_cal_cfl
     ! 
     ! in either case calculate the averaged value of Cs
     ! to be logged in __.case_isoturb.log
+
     Cs = - 0.5* SUM(dA*SSijgeps(:,1)) / SUM(dA*SSijgeps(:,2))
+!TEST    Cs = - 0.5* SUM(SSijgeps(:,1)) / SUM(SSijgeps(:,2))
+!TEST	 PRINT *,' '
+!TEST    PRINT *,'************************************************************'
+!TEST    PRINT *,' MODEL USES: Cs = - 0.5* SUM(SSijgeps(:,1)) / SUM(SSijgeps(:,2))'
+!TEST    PRINT *,'NO dA  '
+!TEST    PRINT *,'************************************************************'
+!TEST    PRINT *,' '
+
     IF( sgsmodel_coef1 /= 0.0_pr ) THEN
        Cs =  Cs * sgsmodel_coef1
        PRINT *, 'smag_dyn() Setting  Cs =  Cs * sgsmodel_coef1 '
