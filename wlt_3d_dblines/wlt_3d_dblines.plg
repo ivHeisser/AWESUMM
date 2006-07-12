@@ -6,29 +6,25 @@
 --------------------Configuration: wlt_3d_dblines - Win32 Debug--------------------
 </h3>
 <h3>Command Lines</h3>
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP3220.tmp" with contents
+Creating temporary file "C:\DOCUME~1\dan\LOCALS~1\Temp\RSP24.tmp" with contents
 [
 /browser:"Debug/" /check:bounds /compile_only /debug:full /fpp /include:"Debug/" /nologo /traceback /warn:argument_checking /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_lines_V2_frontend.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_lines.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\vector_util.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\util_3d.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\elliptic_solve_3d.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_filters.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\TestCases\SmallVortexArrayTest1\case_small_vortex_array.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\io_3d.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\default_util.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\read_init.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\time_int_cn.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\time_int_krylov_3d.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wlt_3d_main.f90"
+"C:\dan\research\wavelet_code\work\trunk\io_3d_vars.f90"
+"C:\dan\research\wavelet_code\work\trunk\elliptic_solve_3d.f90"
+"C:\dan\research\wavelet_code\work\trunk\wavelet_filters.f90"
+"C:\dan\research\wavelet_code\work\trunk\WorkCases\Dan\HomogeneousTurbulence\case_isoturb_Lagrangian_Mdl.DeltaMij.f90"
+"C:\dan\research\wavelet_code\work\trunk\io_3d.f90"
+"C:\dan\research\wavelet_code\work\trunk\default_util.f90"
+"C:\dan\research\wavelet_code\work\trunk\read_init.f90"
+"C:\dan\research\wavelet_code\work\trunk\time_int_cn.f90"
+"C:\dan\research\wavelet_code\work\trunk\time_int_krylov_3d.f90"
 ]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP3221.tmp" with contents
+Creating temporary file "C:\DOCUME~1\dan\LOCALS~1\Temp\RSP25.tmp" with contents
 [
 netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x11e1a300,0x11e1a300 /subsystem:console /profile /debug /machine:I386 /out:"Debug/wlt_3d_dblines.exe" /libpath:"c:\dan\research\netcdf\lib" 
 .\Debug\additional_nodes.obj
-.\Debug\case_small_vortex_array.obj
-.\Debug\case_small_vortex_array.PARAMS.obj
+.\Debug\case_isoturb_Lagrangian_Mdl.DeltaMij.obj
+.\Debug\case_isoturb_Lagrangian_Mdl.DeltaMij.PARAMS.obj
 .\Debug\ch_resolution_fs.obj
 .\Debug\coord_mapping.obj
 .\Debug\d1mach.obj
@@ -77,30 +73,38 @@ netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.
 .\Debug\zgetrf.obj
 .\Debug\zgetri.obj
 ]
-Creating command line "link.exe @C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP3221.tmp"
+Creating command line "link.exe @C:\DOCUME~1\dan\LOCALS~1\Temp\RSP25.tmp"
 <h3>Output Window</h3>
 Compiling Fortran...
-db_lines_V2_frontend.i90
-wavelet_3d_lines.i90
-vector_util.i90
-util_3d.i90
+io_3d_vars.i90
 elliptic_solve_3d.i90
 wavelet_filters.i90
-case_small_vortex_array.i90
+case_isoturb_Lagrangian_Mdl.DeltaMij.i90
 io_3d.i90
 default_util.i90
 read_init.i90
 time_int_cn.i90
 time_int_krylov_3d.i90
-wlt_3d_main.i90
 Linking...
-LINK : fatal error LNK1181: cannot open input file "netcdf.lib"
-Error executing link.exe.
+Creating temporary file "C:\DOCUME~1\dan\LOCALS~1\Temp\RSP27.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /compile_only /debug:full /fpp /include:"Debug/" /nologo /traceback /warn:argument_checking /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
+"C:\dan\research\wavelet_code\work\trunk\wavelet_3d_lines.f90"
+"C:\dan\research\wavelet_code\work\trunk\vector_util.f90"
+"C:\dan\research\wavelet_code\work\trunk\util_3d.f90"
+"C:\dan\research\wavelet_code\work\trunk\wlt_3d_main.f90"
+]
+<h3>Output Window</h3>
+Compiling Fortran...
+wavelet_3d_lines.i90
+vector_util.i90
+util_3d.i90
+wlt_3d_main.i90
 
 
 
 <h3>Results</h3>
-wlt_3d_dblines.exe - 1 error(s), 0 warning(s)
+wlt_3d_dblines.exe - 0 error(s), 0 warning(s)
 </pre>
 </body>
 </html>

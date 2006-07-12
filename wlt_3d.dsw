@@ -3,6 +3,18 @@ Microsoft Developer Studio Workspace File, Format Version 6.00
 
 ###############################################################################
 
+Project: "Isotropic_Turb"=.\WORKCASES\DAN\HOMOGENEOUSTURBULENCE\Isotropic_Turb\Isotropic_Turb.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
 Project: "amira_visualization"=.\post_process\amira.visualization\amira_visualization.dsp - Package Owner=<4>
 
 Package=<5>
@@ -83,6 +95,9 @@ Package=<5>
 
 Package=<4>
 {{{
+    Begin Project Dependency
+    Project_Dep_Name Isotropic_Turb
+    End Project Dependency
 }}}
 
 ###############################################################################

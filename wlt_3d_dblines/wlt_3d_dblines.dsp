@@ -102,18 +102,21 @@ DEP_F90_ADDIT=\
 # End Source File
 # Begin Source File
 
-SOURCE=..\TestCases\SmallVortexArrayTest1\case_small_vortex_array.f90
-DEP_F90_CASE_=\
+SOURCE=..\WorkCases\Dan\HomogeneousTurbulence\case_isoturb_Lagrangian_Mdl.DeltaMij.f90
+NODEP_F90_CASE_=\
 	".\Release\elliptic_mod.mod"\
 	".\Release\elliptic_vars.mod"\
+	".\Release\fft_module.mod"\
 	".\Release\field.mod"\
 	".\Release\input_file_reader.mod"\
 	".\Release\io_3D_vars.mod"\
+	".\Release\misc_vars.mod"\
 	".\Release\pde.mod"\
 	".\Release\precision.mod"\
 	".\Release\share_consts.mod"\
 	".\Release\share_kry.mod"\
 	".\Release\sizes.mod"\
+	".\Release\spectra_module.mod"\
 	".\Release\util_mod.mod"\
 	".\Release\util_vars.mod"\
 	".\Release\vector_util_mod.mod"\
@@ -126,7 +129,7 @@ DEP_F90_CASE_=\
 # End Source File
 # Begin Source File
 
-SOURCE=..\TestCases\SmallVortexArrayTest1\case_small_vortex_array.PARAMS.f90
+SOURCE=..\WorkCases\Dan\HomogeneousTurbulence\case_isoturb_Lagrangian_Mdl.DeltaMij.PARAMS.f90
 # End Source File
 # Begin Source File
 
