@@ -243,8 +243,13 @@ CONTAINS
 !!$          u(i,idim) = u(i,idim)+Vperturb*(RAN(irand)-0.5_pr)*(1.0_pr-(2.0_pr*x(i,2)-1.0_pr)**2) 
 !!$       END DO
 !!$    END DO
-    !-----------------------------------------------------------------
-    !-------------- Vortex pair
+    !-------------------- Velocity --------------
+    IF(.FALSE.) THEN
+       !  f(y) - perturbation 
+       u(:,1) = u(:,1)+Vperturb*((x(:,2)-xyzlimits(1,2))/(xyzlimits(2,2)-xyzlimits(1,2)))**2 &
+                               *((x(:,2)-xyzlimits(2,2))/(xyzlimits(2,2)-xyzlimits(1,2)))**2 
+    ELSE
+       !-------------- Vortex pair
        DO idim =1, dim
           xv(:,idim) = (x(:,idim) -x_vortex(idim)-del_vortex(idim))/r_vortex
        END DO
@@ -255,7 +260,8 @@ CONTAINS
        END DO
        u(:,1) = u(:,1)+Vperturb*xv(:,2)*EXP(-(xv(:,1)**2+xv(:,2)**2))
        u(:,2) = u(:,2)-Vperturb*xv(:,1)*EXP(-(xv(:,1)**2+xv(:,2)**2)) 
-    !-------------------------------------------------------------------------   
+    END IF
+    !-------------------- Scalar -----------------------
     IF(n_integrated == dim+1) THEN
        DO idim =1, dim
           xv(:,idim) = (x(:,idim) -x_vortex(idim))/r_vortex
@@ -300,7 +306,7 @@ CONTAINS
 
     INTEGER :: i, ie, ii, shift
     !REAL (pr), DIMENSION (ne_nlocal,nlocal,dim) :: du, d2u !uncomment if Neuman BC are used, need to call 
-    INTEGER :: face_type, nloc
+    INTEGER :: face_type, nloc, meth_local
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
@@ -455,7 +461,6 @@ CONTAINS
     REAL (pr), DIMENSION(ne_local) :: scl_p
     INTEGER, DIMENSION(ne_local) :: clip
 
-    meth_p = LOW_ORDER !overides HIGH_ORDER in ellitpic solver
 !!$    meth_p = meth
     !--Make u divergence free
     dp = 0.0_pr
@@ -853,6 +858,8 @@ CONTAINS
 
   call input_logical ('passive_scalar',passive_scalar,'stop', &
        ' passive_scalar: if .TRUE. solves in addition an equation for passive scalar')
+
+  meth_p = LOW_ORDER !overides HIGH_ORDER in ellitpic solver
 
   END SUBROUTINE user_read_input
 

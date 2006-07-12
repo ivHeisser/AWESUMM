@@ -1183,11 +1183,18 @@ CONTAINS
     INTEGER, PARAMETER :: ne = 1
     INTEGER, DIMENSION(ne) :: clip 
 
+!!$    IF(SGS_test) THEN
+!!$       dp(:,1:dim) = sgs_mdl_force(:,1:dim)
+!!$       u(:,1:dim) = u(:,1:dim) - 0.5_pr*dt*sgs_mdl_force(:,1:dim)
+!!$       CALL user_sgs_force(u, nwlt )
+!!$       u(:,1:dim) = u(:,1:dim) + dt*(sgs_mdl_force(:,1:dim)-0.5_pr*dp(:,1:dim))
+!!$    END IF
+
     !--Make u  divergence free
     dp = 0.0_pr
-	clip = 1
     f = div(u(:,1:dim)  ,nlocal,j_lev,meth+4)
 
+    clip = 1
     CALL Linsolve (dp, f , tol2, nlocal, 1, clip, Laplace, Laplace_diag)  !
     u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth+2)
     p = p + dp/dt

@@ -104,18 +104,21 @@ DEP_F90_ADDIT=\
 # End Source File
 # Begin Source File
 
-SOURCE=.\TestCases\EllipticTest1\case_elliptic_poisson.f90
+SOURCE=.\WorkCases\Oleg\HomogeneousTurbulence\case_isoturb_Lagrangian_Mdl.DeltaMij.f90
 DEP_F90_CASE_=\
 	".\Debug\elliptic_mod.mod"\
 	".\Debug\elliptic_vars.mod"\
+	".\Debug\fft_module.mod"\
 	".\Debug\field.mod"\
 	".\Debug\input_file_reader.mod"\
 	".\Debug\io_3D_vars.mod"\
+	".\Debug\misc_vars.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\share_consts.mod"\
 	".\Debug\share_kry.mod"\
 	".\Debug\sizes.mod"\
+	".\Debug\spectra_module.mod"\
 	".\Debug\util_mod.mod"\
 	".\Debug\util_vars.mod"\
 	".\Debug\vector_util_mod.mod"\
@@ -128,7 +131,7 @@ DEP_F90_CASE_=\
 # End Source File
 # Begin Source File
 
-SOURCE=.\TestCases\EllipticTest1\case_elliptic_poisson.PARAMS.f90
+SOURCE=.\WorkCases\Oleg\HomogeneousTurbulence\case_isoturb_Lagrangian_Mdl.DeltaMij.PARAMS.f90
 # End Source File
 # Begin Source File
 
@@ -164,7 +167,6 @@ SOURCE=.\d1mach.f
 SOURCE=.\default_util.f90
 DEP_F90_DEFAU=\
 	".\Debug\field.mod"\
-	".\Debug\io_3D.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\share_consts.mod"\
@@ -175,6 +177,9 @@ DEP_F90_DEFAU=\
 	".\Debug\wlt_trns_mod.mod"\
 	".\Debug\wlt_trns_util_mod.mod"\
 	".\Debug\wlt_vars.mod"\
+	
+NODEP_F90_DEFAU=\
+	".\Debug\io_3D.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
@@ -432,7 +437,6 @@ SOURCE=.\io_3d.f90
 DEP_F90_IO_3D=\
 	".\Debug\additional_nodes.mod"\
 	".\Debug\elliptic_vars.mod"\
-	".\Debug\endianness_mod.mod"\
 	".\Debug\field.mod"\
 	".\Debug\input_file_reader.mod"\
 	".\Debug\io_3D_vars.mod"\
@@ -449,6 +453,9 @@ DEP_F90_IO_3D=\
 	".\Debug\wlt_trns_util_mod.mod"\
 	".\Debug\wlt_trns_vars.mod"\
 	".\Debug\wlt_vars.mod"\
+	
+NODEP_F90_IO_3D=\
+	".\Debug\endianness_mod.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
@@ -511,19 +518,21 @@ DEP_F90_READ_=\
 
 SOURCE=.\read_init.f90
 DEP_F90_READ_I=\
-	".\Debug\ch_resolution.mod"\
-	".\Debug\endianness_mod.mod"\
 	".\Debug\fft_module.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
-	".\Debug\read_data_wry.mod"\
-	".\Debug\read_netcdf_mod.mod"\
 	".\Debug\share_consts.mod"\
 	".\Debug\sizes.mod"\
 	".\Debug\spectra_module.mod"\
 	".\Debug\util_mod.mod"\
 	".\Debug\wlt_trns_mod.mod"\
 	".\Debug\wlt_trns_util_mod.mod"\
+	
+NODEP_F90_READ_I=\
+	".\Debug\ch_resolution.mod"\
+	".\Debug\endianness_mod.mod"\
+	".\Debug\read_data_wry.mod"\
+	".\Debug\read_netcdf_mod.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
@@ -773,22 +782,16 @@ DEP_F90_WAVELET_FI=\
 
 SOURCE=.\wlt_3d_main.f90
 DEP_F90_WLT_3=\
-	".\Debug\default_mod.mod"\
 	".\Debug\elliptic_mod.mod"\
 	".\Debug\elliptic_vars.mod"\
 	".\Debug\field.mod"\
-	".\Debug\io_3D.mod"\
 	".\Debug\io_3D_vars.mod"\
-	".\Debug\kry_mod.mod"\
 	".\Debug\misc_vars.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
-	".\Debug\read_init_mod.mod"\
-	".\Debug\read_netcdf_mod.mod"\
 	".\Debug\share_consts.mod"\
 	".\Debug\share_kry.mod"\
 	".\Debug\sizes.mod"\
-	".\Debug\time_int_cn_mod.mod"\
 	".\Debug\user_case.mod"\
 	".\Debug\util_mod.mod"\
 	".\Debug\util_vars.mod"\
@@ -797,6 +800,14 @@ DEP_F90_WLT_3=\
 	".\Debug\wlt_trns_mod.mod"\
 	".\Debug\wlt_trns_util_mod.mod"\
 	".\Debug\wlt_vars.mod"\
+	
+NODEP_F90_WLT_3=\
+	".\Debug\default_mod.mod"\
+	".\Debug\io_3D.mod"\
+	".\Debug\kry_mod.mod"\
+	".\Debug\read_init_mod.mod"\
+	".\Debug\read_netcdf_mod.mod"\
+	".\Debug\time_int_cn_mod.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"

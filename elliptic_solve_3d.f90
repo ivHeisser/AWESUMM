@@ -107,7 +107,7 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne_local, clip, Lulocal, Lulocal_diag, S
   IF (wlog) WRITE (6,'("scl_local = ", es21.10)') scl_local
   IF (wlog) WRITE (6,'("absolute tol = ", es21.10," (stopping criteria)")') tolh
   DO WHILE ( ANY(error > tolh) .AND. k <= 50 )  !Oleg:  I do not like fixing # of iterations
-     IF (wlog) WRITE (6,'("----------------------- V-cycle Iteration ", i3, " -----------------------")') k
+     IF (wlog) WRITE (6,'("----------------------- V-cycle Iteration ", i3, " (",i1,") -----------------------")') k, repeart_corrections 
 !-- Down V-cycle ----------------------------------------------------------------------------------------------------
      IF(diagnostics_elliptic) PRINT *,'Down V-cycle'
      DO j = jmax, jmin+1, -1

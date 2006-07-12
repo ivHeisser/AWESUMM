@@ -69,7 +69,7 @@ time_integration_method = 2 # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 
 t_begin = 0.000e+00    	#  tbeg  0.2500000e+00
 t_end = 1.00000e+00	#  tend  1.50000e+00
-dt = 1.0000000e-03	    #  dt
+dt = 1.0000000e-04	    #  dt
 dtmax = 1.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-02	#  dtwrite 1.0000000e-02 
@@ -104,7 +104,7 @@ W0 = 1.0000000e+00 	#  W0 underrelaxation factor for inner V-cycle
 W1 = 1.0000000e+00 	#  W1 underrelaxation factor on the finest level
 W2 = 0.6666666e+00	#  W2 underrelaxation factor for weighted Jacoby (inner points)
 W3 = 1.0000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary points)
-W_min = 2.00000e-01	#  W_min correcton factor 
+W_min = 1.00000e-02	#  W_min correcton factor 
 W_max = 1.00000e-00 	#  W_max correction factor 
 
 obstacle = F              	# imask !TRUE  - there is an obstacle defined
@@ -119,7 +119,7 @@ k_star = 8.7400000e+00 	#  k_star
 m_star = 5.0000000e+00 	#  m_star
 b_star = 0.0000000e-03 	#  b_star
 tol1 = 1.0000000e-05 	#  tol1 used to set tolerence for non-solenoidal half-step
-tol2 = 1.0000000e-05	#  tol2 used to set tolerence for solenoidal half-step
+tol2 = 3.0000000e-04	#  tol2 used to set tolerence for solenoidal half-step
 tol3 = 1.0000000e-03    #  tol3 used to set tolerence for time step
 tol_gmres = 1.0e-06     #  used to set tolerence for gmres iterative solver
 tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error of last iteration was smaller
@@ -127,7 +127,7 @@ wlog = T              	#  wlog
 
 #------------- case specific parameters
 
-passive_scalar = F      #  if .TRUE. solves in addition an equation for passive scalar
+passive_scalar = T      #  if .TRUE. solves in addition an equation for passive scalar
 Re = 1.0           	#  Reynolds number
 Le = 1.0E04           	#  Lewis number
 dPdx = -8.0             #  dPdx: mean pressure gradient
