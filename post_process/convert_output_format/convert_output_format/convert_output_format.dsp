@@ -68,9 +68,9 @@ LINK32=link.exe
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE F90 /check:bounds /compile_only /debug:full /include:"Debug/" /nologo /traceback /warn:argument_checking /warn:nofileopt
-# ADD F90 /check:bounds /compile_only /debug:partial /fpp /include:"Debug/" /nologo /optimize:0 /traceback /warn:argument_checking /warn:nofileopt
+# ADD F90 /check:bounds /compile_only /debug:full /fpp /include:"Debug/" /nologo /traceback /warn:argument_checking /warn:nofileopt
 # ADD BASE CPP /nologo /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /GZ /c
-# ADD CPP /nologo /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /GZ /c
+# ADD CPP /nologo /W3 /Gm /GX /ZI /Od /I "\Program Files\vtk42\include\vtk" /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /GZ /c
 # ADD BASE RSC /l 0x409 /d "_DEBUG"
 # ADD RSC /l 0x409 /d "_DEBUG"
 BSC32=bscmake.exe
@@ -78,7 +78,7 @@ BSC32=bscmake.exe
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /subsystem:console /debug /machine:I386 /pdbtype:sept
-# ADD LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x5f5e100,0x5f5e100 /subsystem:console /incremental:no /debug /machine:I386 /pdbtype:sept
+# ADD LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib vtkCommon.lib vtkFiltering.lib vtkIO.lib vtkGraphics.lib /nologo /stack:0x5f5e100,0x5f5e100 /subsystem:console /incremental:no /debug /machine:I386 /pdbtype:sept /libpath:"C:\Program Files\vtk42\lib\vtk"
 # SUBTRACT LINK32 /pdb:none
 
 !ENDIF 
@@ -92,18 +92,33 @@ LINK32=link.exe
 # PROP Default_Filter "cpp;c;cxx;rc;def;r;odl;idl;hpj;bat;f90;for;f;fpp"
 # Begin Source File
 
+SOURCE=..\..\..\additional_nodes.f90
+DEP_F90_ADDIT=\
+	".\Debug\precision.mod"\
+	".\Debug\wlt_vars.mod"\
+	
+# End Source File
+# Begin Source File
+
 SOURCE=..\convert_output_format.f90
-NODEP_F90_CONVE=\
+DEP_F90_CONVE=\
 	".\Debug\field.mod"\
 	".\Debug\io_3D.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\share_consts.mod"\
-	".\Debug\share_vars.mod"\
 	".\Debug\sizes.mod"\
-	".\Debug\write_amira_psi.mod"\
+	".\Debug\vector_util_mod.mod"\
+	".\Debug\wlt_trns_mod.mod"\
 	".\Debug\write_field_mod.mod"\
 	".\Debug\write_vtk_mod.mod"\
+	
+# End Source File
+# Begin Source File
+
+SOURCE=..\..\..\elliptic_solve_3d_vars.f90
+DEP_F90_ELLIP=\
+	".\Debug\precision.mod"\
 	
 # End Source File
 # Begin Source File
@@ -113,25 +128,38 @@ SOURCE=..\..\..\endienness_small.f90
 # Begin Source File
 
 SOURCE=..\..\..\input_files_reader.f90
-NODEP_F90_INPUT=\
+DEP_F90_INPUT=\
 	".\Debug\precision.mod"\
 	
 # End Source File
 # Begin Source File
 
 SOURCE=..\..\..\io_3d.f90
-NODEP_F90_IO_3D=\
+DEP_F90_IO_3D=\
+	".\Debug\additional_nodes.mod"\
+	".\Debug\elliptic_vars.mod"\
 	".\Debug\endianness_mod.mod"\
 	".\Debug\field.mod"\
 	".\Debug\input_file_reader.mod"\
+	".\Debug\io_3D_vars.mod"\
+	".\Debug\misc_vars.mod"\
 	".\Debug\pde.mod"\
+	".\Debug\penalization.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\share_consts.mod"\
 	".\Debug\share_kry.mod"\
-	".\Debug\share_vars.mod"\
 	".\Debug\sizes.mod"\
+	".\Debug\user_case.mod"\
+	".\Debug\wavelet_filters_vars.mod"\
 	".\Debug\wlt_trns_mod.mod"\
+	".\Debug\wlt_trns_util_mod.mod"\
+	".\Debug\wlt_trns_vars.mod"\
+	".\Debug\wlt_vars.mod"\
 	
+# End Source File
+# Begin Source File
+
+SOURCE=..\..\..\io_3d_vars.f90
 # End Source File
 # Begin Source File
 
@@ -139,54 +167,96 @@ SOURCE=..\..\..\shared_modules.f90
 # End Source File
 # Begin Source File
 
-SOURCE=..\..\..\wavelet_3d.f90
-NODEP_F90_WAVEL=\
+SOURCE=..\..\..\user_case_stubs.f90
+# End Source File
+# Begin Source File
+
+SOURCE=..\..\..\vector_util.f90
+DEP_F90_VECTO=\
+	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
-	".\Debug\share_vars.mod"\
+	".\Debug\wlt_trns_mod.mod"\
+	".\Debug\wlt_vars.mod"\
+	
+
+!IF  "$(CFG)" == "convert_output_format - Win32 Release"
+
+!ELSEIF  "$(CFG)" == "convert_output_format - Win32 Debug"
+
+# ADD F90 /optimize:0
+
+!ENDIF 
+
+# End Source File
+# Begin Source File
+
+SOURCE="..\vtkXMLWriter-Golds.cxx"
+# End Source File
+# Begin Source File
+
+SOURCE=..\..\..\wavelet_3d.f90
+DEP_F90_WAVEL=\
+	".\Debug\precision.mod"\
+	".\Debug\sizes.mod"\
+	".\Debug\util_vars.mod"\
+	".\Debug\wlt_trns_vars.mod"\
+	".\Debug\wlt_vars.mod"\
+	
+# End Source File
+# Begin Source File
+
+SOURCE=..\..\..\wavelet_3d_vars.f90
+DEP_F90_WAVELE=\
+	".\Debug\precision.mod"\
 	
 # End Source File
 # Begin Source File
 
 SOURCE=..\..\..\wavelet_3d_wrk.f90
-NODEP_F90_WAVELE=\
+DEP_F90_WAVELET=\
+	".\Debug\additional_nodes.mod"\
 	".\Debug\field.mod"\
+	".\Debug\io_3D_vars.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\share_consts.mod"\
-	".\Debug\share_vars.mod"\
 	".\Debug\sizes.mod"\
+	".\Debug\util_vars.mod"\
 	".\Debug\wlt_trns_util_mod.mod"\
+	".\Debug\wlt_trns_vars.mod"\
+	".\Debug\wlt_vars.mod"\
 	
 # End Source File
 # Begin Source File
 
-SOURCE=..\write_amira_psi_format.f90
-NODEP_F90_WRITE=\
-	".\Debug\pde.mod"\
+SOURCE=..\..\..\wavelet_3d_wrk_vars.f90
+DEP_F90_WAVELET_=\
+	".\Debug\wlt_vars.mod"\
+	
+# End Source File
+# Begin Source File
+
+SOURCE=..\..\..\wavelet_filters_vars.f90
+DEP_F90_WAVELET_F=\
 	".\Debug\precision.mod"\
-	".\Debug\share_consts.mod"\
-	".\Debug\share_vars.mod"\
-	".\Debug\sizes.mod"\
-	".\Debug\wlt_trns_util_mod.mod"\
 	
 # End Source File
 # Begin Source File
 
 SOURCE=..\write_raw_data.f90
-NODEP_F90_WRITE_=\
+DEP_F90_WRITE=\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\share_consts.mod"\
-	".\Debug\share_vars.mod"\
 	".\Debug\sizes.mod"\
 	
 # End Source File
 # Begin Source File
 
 SOURCE=..\write_vtk_format.f90
-NODEP_F90_WRITE_V=\
+DEP_F90_WRITE_=\
 	".\Debug\precision.mod"\
-	".\Debug\share_vars.mod"\
+	".\Debug\share_consts.mod"\
 	".\Debug\wlt_trns_util_mod.mod"\
 	
 # End Source File

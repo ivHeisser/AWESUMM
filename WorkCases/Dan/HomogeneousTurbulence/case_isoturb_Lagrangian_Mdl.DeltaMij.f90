@@ -49,7 +49,6 @@ MODULE user_case
   INTEGER , PARAMETER :: mdl_form = 2
   REAL (PR) :: sgsmodel_coef1 ! first model coefficient for model set by sgsmodel (see above)
   REAL (pr) :: LDMtheta !time constant for Langrangian model
-  REAL (pr), DIMENSION (:,:) , ALLOCATABLE :: sgs_mdl_force
   REAL (pr), DIMENSION (:) , ALLOCATABLE :: delta, nuI
   REAL (pr) :: CI !CI, langrangian model diffusion scale coefficient
   LOGICAL   :: adaptMagVort, adaptNormS, adaptIlm, adaptImm, SpaceTimeAvg, deltaMij

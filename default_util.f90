@@ -352,7 +352,7 @@ SUBROUTINE place_pt_wlt_space(j_local)
   INTEGER , INTENT(IN) :: j_local
   INTEGER coord(1:dim), i, nloc
   INTEGER, DIMENSION(1:nwlt) :: i_arr
-  INTEGER, DIMENSION(1:nwlt,1:dim) :: indx
+  INTEGER, DIMENSION(1:nwlt,1:dim) :: indx_loc
   INTEGER, DIMENSION(1:nwlt) :: deriv_lev_loc 
 
   PRINT *,'Debugging, Place point =1 in wlt space'
@@ -362,16 +362,16 @@ SUBROUTINE place_pt_wlt_space(j_local)
 
   PRINT *,'Placing Coordinate:', coord ,' = 1.0'
  
-  CALL get_indices_and_cooridnates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), (/1,j_lev/), j_lev, nloc, i_arr, indx,deriv_lev_loc)
+  CALL get_indices_and_cooridnates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), (/1,j_lev/), j_lev, nloc, i_arr, indx_loc,deriv_lev_loc)
   
   DO i = 1, nloc
-       IF( indx(i,1) == coord(1) .AND. indx(i,2) == coord(2) .AND. indx(i,3) == coord(3) ) EXIT
+       IF( indx_loc(i,1) == coord(1) .AND. indx_loc(i,2) == coord(2) .AND. indx_loc(i,3) == coord(3) ) EXIT
   END DO
   IF( i == nloc +1 ) THEN
       PRINT *,'NOT FOUND '
 	  STOP
   ELSE
-       PRINT *,'ADDING ', indx(i,:)
+       PRINT *,'ADDING ', indx_loc(i,:)
   END IF
 
   u = 0.0_pr

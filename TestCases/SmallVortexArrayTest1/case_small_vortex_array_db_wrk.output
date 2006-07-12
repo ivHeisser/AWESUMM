@@ -1,14 +1,14 @@
  Reading input file:
  C:\dan\research\wavelet_code\work\trunk\TestCases\SmallVortexArrayTest1\case_sm
- all_vortex_array.inp
+ all_vortex_array_db_wrk_restart.inp
  ********************************************************************
-file_gen = "small_vortex_array_tst1."             #  base file name
+file_gen = "case_small_vortex_array_db_wrk_restar #  base file name
 dimension =        3                              #  dim (2,3), # of dimensions
-IC_restart = F                                    #  IC_Restart, T or F, restart a previous run. (multually exclusive with IC_from_restart_file)
+IC_restart = T                                    #  IC_Restart, T or F, restart a previous run. (multually exclusive with IC_from_restart_file)
 IC_from_file = F                                  #  IC_from_file, T read from IC file, F use built in IC, IC_restart determines if we will restart from it.
 IC_file_fmt =        0                            # IC file format (0 - native restart file format, 1-netcdf, 2-A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = ""                                  # IC filename
-IC_restart_station =        0                     # IC_restart_station, after restart the next station number to use
+IC_filename = "results/ccase_small_vortex_array_d # IC filename"
+IC_restart_station =        3                     # IC_restart_station, after restart the next station number to use
 Data_file_format = F                              #  T-formatted data file, F- unformatted data file
 coord_min = -0.3141590E+01,-0.3141590E+01,-0.3141590E+01           #  XMIN, YMIN, ZMIN, etc
 coord_max =  0.3141590E+01, 0.3141590E+01, 0.3141590E+01           #  XMAX, YMAX, ZMAX, etc
@@ -44,8 +44,8 @@ t_end =  0.1100000E+01                            # tend
 dt =  0.1000000E-01                               # dt
 dtmax =  0.1000000E+00                            # dtmax
 dtmin =  0.1000000E-07                            # dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite =  0.1000000E+00                          # dtwrite
-t_adapt =  0.2000000E+03                          # t_adapt, when t > t_adapt use an adaptive time step if possible
+dtwrite =  0.1000000E-03                          # dtwrite
+t_adapt =  0.2000000E-01                          # t_adapt, when t > t_adapt use an adaptive time step if possible
 cflmax =  0.1000000E+01                           # cflmax
 cflmin =  0.1000000E-07                           # cflmin
 Zero_Mean = F                                     #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
@@ -53,7 +53,6 @@ eta =  0.1000000E-03                              # eta
 GMRESflag = T                                     # GMRESflag
 BiCGSTABflag = F                                  # BiCGSTABflag 
 kry_p =        3                                  # kry_p
-kry_perturb =        3                            # kry_perturb
 kry_p_coarse =      100                           # kry_p_coarse
 len_bicgstab =        6                           # len_bicgstab
 len_bicgstab_coarse =      100                    # len_bicgstab_coarse
@@ -79,92 +78,48 @@ GMRES_correction = T                              # GMRES_correction
  ********************************************************************
  *  Inputs read by user case                                        *
  ********************************************************************
+nu =  0.1000000E+01                               # nu: viscosity
  ********************************************************************
  Done Reading input file:
  C:\dan\research\wavelet_code\work\trunk\TestCases\SmallVortexArrayTest1\case_sm
- all_vortex_array.inp
+ all_vortex_array_db_wrk_restart.inp
  
  
  ibnd:           1           2           3           4           5           6 
  ibc:           1           1           1           1           1           1
  
  **********************Setting up PDE*****************
- CASE Elliptic 
+ CASE VORTEX ARRAY 
  *****************************************************
- n_integrated =            1
+ n_integrated =            3
  n_time_levels =            1
- n_var_time_levels =            1
- n_var =            1
- n_var_exact =            1
+ n_var_time_levels =            3
+ n_var =            7
+ n_var_exact =            3
  *******************Variable Names*******************
-                 Scalar_1       
+                 Velocity_u_@t  
+                 Velocity_v_@t  
+                 Velocity_w_@t  
+                      Pressure  
+                   Vorticity_u  
+                   Vorticity_v  
+                   Vorticity_w  
  ****************************************************
- 
- *******************************************************************************
- Warning, Possible error, n_var < n_var_db
- There is a reason this can happen because the derivatives can use more data_bas
- e slots than the
- total number of variables. But if this is not the case then memory is just bein
- g wasted
- 
- 
- n_var_db is set as a parameter in user_case_db_defs.f90 so that
- the u array in the db node can be statically allocated to the right length.
- To change this edit user_case_db_defs.f90 so n_var_db matches the value setup i
- n the current
- case in subroutine user_setup_pde (). Currently n_var =            1
- n_var_db =            3
- 
- *******************************************************************************
- 
- at indices
- nwlt_old           0
- nwlt           0
-  nwltj_old           0
-  nwltj           0
-  new_grid F
-  j_lev_old           0
- j_lev_a ,           0
-  j_mn_init           2
-  j_mx           4
-MK INDX j_lev = 002  j = 001   2**(j_lev-j) = 002
-MK INDX j_lev = 002  j = 002   2**(j_lev-j) = 001
- TEST 1 nwlt, nwlt_old          512         512
- TEST 1.5 nwlt, nwlt_old          512         512           7           7
-           7
-MK INDX j_lev = 002  j = 001   2**(j_lev-j) = 002
-MK INDX j_lev = 002  j = 002   2**(j_lev-j) = 001
- Total # of points in i_d mask before:         512
- Total # of points in i_d mask after:          512
+ ********************** RESTART ************************
+ Restarting from file:results/ccase_small_vortex_array_db_wrk.0002.res
+ Next station number after restart will be:            3
+ **********************************************
+ Reading Solution file:results/ccase_small_vortex_array_db_wrk.0002.res
+ Data file header: 
+ ENDIENNESS=SMALL  FORMAT=UNFORMATTED @
+ READING Data file header, hdr_len =           38
+Reading in iteration:  2,  t =  0.10200E+01
+ Reading var:                  Velocity_u_@t  
+ Reading var:                  Velocity_v_@t  
+ Reading var:                  Velocity_w_@t  
+ Reading var:                       Pressure  
+ Reading var:                    Vorticity_u  
+ Reading var:                    Vorticity_v  
+ Reading var:                    Vorticity_w  
+  *******************************************************
   
- ************************************************************
- Setting dA = 1/nwlt for Scale Method =            1
- ************************************************************
-  
- TEST sum dA =    1.00000000000000     
- TEST sum dA_( 1)= 0.10000E+01
- TEST sum dA_( 2)= 0.10000E+01
- TEST area =    248.049584885773     
- TEST sum dA/area =   4.031452019806842E-003
- Linsolve: solve Lu(u)=f 
-Initial error =      9.3139778049E-02
-scl_local =      1.0000000000E+00
-absolute tol =      1.0000000000E-04 (stopping criteria)
------------------------ V-cycle Iteration   1 -----------------------
- before exact solver: ||res||=  1.309761227095732E-002  5.995798763403215E-002
-  1.309761227095732E-002
-      After V-cycle   1: relative L2 residue =     5.73744595998E-15
-      After V-cycle   1: absolute L2 residue =     8.90186277600E-03
- 
- 
- ====================================================
- == Before adapting grid                           ==
- == Compare Result to User Provided Exact Solution ==
- ====================================================
-ie= 1 L2 error   =  0.15515E+13 scl =  0.10000E+01
-      Linf error =  0.15515E+13
-
-ie= 1 Rel. L2  error   =  0.15483E+13 scl =  0.10000E+01
-      Rel. Linf error  =  0.11278E+13
-
- ====================================================

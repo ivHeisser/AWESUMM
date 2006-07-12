@@ -8,17 +8,17 @@ CONTAINS
 !
 ! active points is a map into the flat arrays (c,indx,xx) of the n_active_pts that are active.
 !
-SUBROUTINE write_unstructured_vtk( active_pts, n_active_pts, nwlt, nxyz_out, max_nxyz, c, indx, xyz,it,dim ,j_out,filename,field_label)
+SUBROUTINE write_unstructured_vtk( active_pts, n_active_pts, nwlt_loc, nxyz_out, max_nxyz, c, indx, xyz,it,dim_loc ,j_out,filename,field_label)
   USE precision
   USE wlt_trns_util_mod
   IMPLICIT NONE
-  INTEGER  ,                                   INTENT(IN) ::  nwlt, nxyz_out(1:3)
-  INTEGER  ,                                   INTENT(IN) ::  n_active_pts, active_pts(nwlt)
-  INTEGER  ,                                   INTENT(IN) :: it,dim, j_out
-  REAL (pr), DIMENSION (1:nwlt,1:dim),         INTENT(IN) :: c
-  INTEGER  , DIMENSION (1:nwlt,1:3),           INTENT(IN) :: indx
+  INTEGER  ,                                   INTENT(IN) ::  nwlt_loc, nxyz_out(1:3)
+  INTEGER  ,                                   INTENT(IN) ::  n_active_pts, active_pts(nwlt_loc)
+  INTEGER  ,                                   INTENT(IN) :: it,dim_loc, j_out
+  REAL (pr), DIMENSION (1:nwlt_loc,1:dim_loc),         INTENT(IN) :: c
+  INTEGER  , DIMENSION (1:nwlt_loc,1:3),           INTENT(IN) :: indx
   INTEGER  ,                                   INTENT(IN) :: max_nxyz 
-  REAL (pr), DIMENSION (0:max_nxyz,1:dim) , INTENT(IN) :: xyz
+  REAL (pr), DIMENSION (0:max_nxyz,1:dim_loc) , INTENT(IN) :: xyz
   CHARACTER(*),                                   INTENT(IN) :: filename
   CHARACTER(*),                                   INTENT(IN) :: field_label
 
@@ -34,7 +34,7 @@ SUBROUTINE write_unstructured_vtk( active_pts, n_active_pts, nwlt, nxyz_out, max
 
 
     write(*,*) 'write_unstructured_vtk(): File opened to write output field:'
-    PRINT *, 'Writing ', nwlt ,'wlt coefficents to vtk file'
+    PRINT *, 'Writing ', nwlt_loc ,'wlt coefficents to vtk file'
 	file_name_written = TRIM(filename)//"_"//TRIM(field_label)//'.vtk'
     write(*,*)  TRIM(file_name_written)
     open(unit=IUNIT, FILE=TRIM(file_name_written), FORM='formatted',RECL=1000)
@@ -53,23 +53,23 @@ SUBROUTINE write_unstructured_vtk( active_pts, n_active_pts, nwlt, nxyz_out, max
     END DO
 
     !WRITE (1,'( "" )' )
-    !WRITE (1,'( "CELLS "  ,2(i , 1X) )' ) nwlt , 2*nwlt
-    !DO i=1,nwlt
+    !WRITE (1,'( "CELLS "  ,2(i , 1X) )' ) nwlt_loc , 2*nwlt_loc
+    !DO i=1,nwlt_loc
     !       WRITE (1,'(2( i,1X))') &
     !            1, i-1
     !END DO
 
     !WRITE (1,'( "" )' )
-    !WRITE (1,'( "CELL_TYPES "  , i12 )' ) nwlt
-    !DO i=1,nwlt
+    !WRITE (1,'( "CELL_TYPES "  , i12 )' ) nwlt_loc
+    !DO i=1,nwlt_loc
     !       WRITE (1,'("1")') 
     !END DO
 
 !!$    WRITE (1,'( "" )' )
-!!$    WRITE (1,'( "CELL_DATA ", i12 )' ) nwlt
+!!$    WRITE (1,'( "CELL_DATA ", i12 )' ) nwlt_loc
 !!$    WRITE (1,'( "SCALARS scalars float" )' )
 !!$    WRITE (1,'( "LOOKUP_TABLE default" )' )
-!!$    DO i=1,nwlt
+!!$    DO i=1,nwlt_loc
 !!$           WRITE (1,'( E12.5 )') c(i)
 !!$    END DO
 
@@ -100,15 +100,15 @@ END SUBROUTINE  write_unstructured_vtk
 
 
 
-SUBROUTINE write_structured_vtk( u_out, nwlt, nxyz_out, max_nxyz,  xx_out,it,j_out,filename,field_label)
+SUBROUTINE write_structured_vtk( u_out, nwlt_loc, nxyz_out, max_nxyz,  xx_out,it,j_out,filename,field_label)
   USE precision
-  USE share_vars
+  USE share_consts
   USE wlt_trns_util_mod
   IMPLICIT NONE
-  INTEGER  ,                                   INTENT(IN) :: nwlt , nxyz_out(1:3) ! dim,
+  INTEGER  ,                                   INTENT(IN) :: nwlt_loc , nxyz_out(1:3) ! dim,
   INTEGER  ,                                   INTENT(IN) :: it, j_out
   REAL (pr), DIMENSION (1:3,0:nxyz_out(1),0:nxyz_out(2),0:nxyz_out(3)), INTENT(IN) :: u_out
-!  INTEGER  , DIMENSION (1:nwlt,1:3),           INTENT(IN) :: indx
+!  INTEGER  , DIMENSION (1:nwlt_loc,1:3),           INTENT(IN) :: indx
   INTEGER  ,                                   INTENT(IN) :: max_nxyz 
   REAL (pr), DIMENSION (0:max_nxyz,1:3) , INTENT(IN) :: xx_out
   CHARACTER(*),                                   INTENT(IN) :: filename

@@ -237,8 +237,10 @@ SUBROUTINE time_step_cn (u_in, u_out, du, p, u_force, nwlt_in)
       !u(:,1:dim) = u(:,1:dim) + dt*(sgs_mdl_force(:,1:dim)-0.5_pr*dp(:,1:dim))
     ELSE IF (SGS_test==2) THEN
 	  PRINT *,'SGS_test==2, explitic sgs_force before user_project'
-      CALL user_sgs_force(u_out, nwlt)
-      u_out(:,1:dim) = u_out(:,1:dim) + dt*sgs_mdl_force(:,1:dim)
+	  IF( sgsmodel /= 0 ) THEN
+         CALL user_sgs_force(u_out, nwlt)
+         u_out(:,1:dim) = u_out(:,1:dim) + dt*sgs_mdl_force(:,1:dim)
+	  END IF
     ELSE
 	  
 	END IF 

@@ -14,14 +14,14 @@ PROGRAM convert_output_format
 !  USE FFT_MODULE
 !  USE fft_util
 
-  USE write_amira_psi
+!  USE write_amira_psi
 !  USE write_amira_am
   USE write_field_mod
   USE write_vtk_mod
   USE io_3D
-!  USE wlt_trns_mod
+  USE wlt_trns_mod
 !  USE wlt_trns_util_mod
-!  USE vector_util_mod
+  USE vector_util_mod
   USE field
   IMPLICIT NONE
 
@@ -29,7 +29,7 @@ PROGRAM convert_output_format
   REAL (pr), DIMENSION (:,:,:,:), ALLOCATABLE, SAVE :: u_out
 !  REAL (pr), SAVE,DIMENSION (:,:), POINTER :: c
   REAL (pr), DIMENSION (:), POINTER , SAVE :: scl
-  REAL (pr), SAVE ::  eps_post, eps_sim, dx, dy
+  REAL (pr), SAVE ::  eps_post, eps_sim, eps_indx, dx, dy
   INTEGER   ::  j_out, j_out_in!,frm 
   INTEGER   ::  nxyz_out(1:3) !, nxyz(1:3)
   INTEGER   :: i, j, k,  ie ,llc
@@ -44,8 +44,12 @@ PROGRAM convert_output_format
   CHARACTER (LEN=10)   :: epsname  
   CHARACTER (LEN=256)  :: outputfile, outputfile2, output_dir
   CHARACTER (LEN=64)   :: output_format
+  CHARACTER(LEN=FILE_NUM_LEN) :: file_num_str
+
   INTEGER   :: idim!, dim
-  LOGICAL   :: make_non_adaptive_binary, make_non_adaptive_ascii, make_real_space
+  LOGICAL   :: make_non_adaptive_binary, make_non_adaptive_ascii, make_real_space,calc_vorticity
+  LOGICAL   :: 	 new_grid , make_adaptive_wcells 
+  INTEGER   :: 	 j_mn_init     
   INTEGER   :: begin_station_num, end_station_num
   INTEGER   :: station_num !station # in saved solution file name
   !ie. test_iso_0001.res is station_num = 1
@@ -56,12 +60,23 @@ PROGRAM convert_output_format
   !supported formats
   INTEGER               :: format_num
   INTEGER :: wlt_fmly
-
+  INTEGER , DIMENSION(:), ALLOCATABLE :: ij2j_tbl
+  INTEGER :: max_nxyz
 
   REAL (pr), DIMENSION (6) :: bounds
   REAL(pr)       :: pi2
   REAL(pr)       :: the_tke,the_tdiss
   REAL(pr)       :: viscosity
+  REAL(pr) ,DIMENSION(:,:), ALLOCATABLE :: vort
+
+! stuff from read_input()
+  REAL(pr)       :: eps_init,eps_run
+  INTEGER        :: eps_adapt_steps
+  REAL(pr)       ::  scl_fltwt !weight for temporal filter on scl
+
+  REAL(pr)       ::     tend,cflmax,cflmin,dtwrite
+  INTEGER        ::    j_filt,j_lev_old
+  INTEGER, DIMENSION(-1:1) :: ij_adj, adj_type
 
 
 ! Declare the interface for the C routine we'll call
@@ -105,11 +120,15 @@ PROGRAM convert_output_format
   READ (1,*)   end_station_num
   READ (1,*)    eps_post
   READ (1,*)    eps_sim
+  READ (1,*)    eps_indx
   READ (1,*)    viscosity
   READ (1,*)    j_out_in
   READ (1,'(L1)') make_real_space
   READ (1,'(L1)') make_non_adaptive_binary
   READ (1,'(L1)') make_non_adaptive_ascii
+  READ (1,'(L1)') make_adaptive_wcells
+
+  READ (1,'(L1)') calc_vorticity
   READ (1,'(A64)')    output_format
   CLOSE(1)
 
@@ -120,6 +139,17 @@ PROGRAM convert_output_format
   PRINT *, 'j_out ', j_out_in
   PRINT *, 'output_format ', output_format
 
+
+  !
+  ! Read input file parameters
+  ! case_wlt.inp
+  !
+  file_name = file_gen(1:INDEX(file_gen,' ')-1)//'.inp'
+  CALL read_input(eps_init,eps_run,eps_adapt_steps, &
+     scl_fltwt, &
+     tend,cflmax,cflmin,dtwrite,  &
+     j_mn, j_mx,j_mn_init, &
+     j_filt,ij_adj, adj_type  )
 
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
   !Oleg: need to deal with wlt_fmly from input
@@ -132,46 +162,58 @@ PROGRAM convert_output_format
 
   !
   !-- First open the first data file and find out if it is 3D or 2D
-  CALL read_solution_dim(  TRIM(file_gen)//' ', begin_station_num)
+  WRITE(file_num_str,FILE_NUM_FMT) begin_station_num
+  CALL read_solution_dim(  &
+    'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' )
   PRINT *,'after  read_solution_dim , dim = ', dim
   !
   ! -- setup u_variable_names array to tell read_solution which variables to read
   !
   IF( dim == 3 ) THEN
-      n_vars_read = 6
+      n_vars_read = 3
   ELSE
-      n_vars_read = 3 
+      n_vars_read = 2 
   END IF
-  ALLOCATE (u_variable_names(1:n_vars_read) )
-  u_variable_names(:) = ' '
-  
-  ! make format for reading u_variable_names_fmt
-  WRITE(u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
 
-  ! In integrated variables (3D)
-  WRITE (u_variable_names(1), u_variable_names_fmt) 'Velocity_u_@t  '
-  WRITE (u_variable_names(2), u_variable_names_fmt) 'Velocity_v_@t  '
-  IF( dim == 3 ) WRITE (u_variable_names(3), u_variable_names_fmt) 'Velocity_w_@t  '
-
-  WRITE (u_variable_names(dim+1), u_variable_names_fmt) 'Vorticity_u  '
-  IF( dim == 3) THEN
-	WRITE (u_variable_names(dim+2), u_variable_names_fmt) 'Vorticity_v  '
-	WRITE (u_variable_names(dim+3), u_variable_names_fmt) 'Vorticity_w  '
-  END IF
+  IF(calc_vorticity) ALLOCATE(vort(1:nwlt,4)) ! vorticity plus magnitude
 
   !
   !-- Loop through each data file 
   !
-  DO station_num = begin_station_num, end_station_num
+  DO station_num = begin_station_num, begin_station_num !end_station_num
      PRINT *, 'Process station_num ',station_num
      WRITE (name, '(i4.4)') station_num
     !--------------------
 
-     n_var = 7
+     !n_var = 7 Set in read_input
 	 !
 	 ! Read the solution file. The wlt coeff's are read into the global u(1:nwlt,1:n_var)
-     CALL read_solution( scl , station_num , .FALSE. )
+     WRITE(file_num_str,FILE_NUM_FMT) station_num
+     CALL read_solution( scl, DO_RESTART_FALSE, &
+      'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' ,& 
+	  DO_READ_ALL_VARS_TRUE )
 ! NEED TO ADD LAST ARG ,DO_READ_ALL_VARS_TRUE ) 
+
+
+!---------------------
+!  ALLOCATE (u_variable_names(1:n_var) )
+!  u_variable_names(:) = ' '
+  
+  ! make format for reading u_variable_names_fmt
+!  WRITE(u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
+
+  ! In integrated variables (3D)
+!  WRITE (u_variable_names(1), u_variable_names_fmt) 'Velocity_u_@t  '
+!  WRITE (u_variable_names(2), u_variable_names_fmt) 'Velocity_v_@t  '
+!  IF( dim == 3 ) WRITE (u_variable_names(3), u_variable_names_fmt) 'Velocity_w_@t  '
+
+  !WRITE (u_variable_names(dim+1), u_variable_names_fmt) 'Vorticity_u  '
+  !IF( dim == 3) THEN
+!	WRITE (u_variable_names(dim+2), u_variable_names_fmt) 'Vorticity_v  '
+!	WRITE (u_variable_names(dim+3), u_variable_names_fmt) 'Vorticity_w  '
+!  END IF
+
+!-------------------------------
      ! set j_out (the max level in the inverse transform) to j_lev 
      ! (the max level of the simulation) if the j_out given is < 0
      ! else use j_out from input file   
@@ -186,6 +228,19 @@ PROGRAM convert_output_format
 		!stop
 	 END IF
 
+
+
+
+  !
+  ! make table for ij2j 
+  !
+  max_nxyz = MAXVAL(nxyz)
+  IF( ALLOCATED(ij2j_tbl) ) DEALLOCATE(ij2j_tbl)
+  ALLOCATE(ij2j_tbl(max_nxyz) )
+  DO i=1,max_nxyz
+     ij2j_tbl = ij2j(i,j_lev)
+  END DO
+
 	IF( make_real_space ) THEN
 
 		nxyz_out(1)=mxyz(1)*2**(j_out-1)
@@ -197,7 +252,7 @@ PROGRAM convert_output_format
 		END IF
 
 		ALLOCATE( xx_out(0:MAXVAL(nxyz_out),1:dim) )
-		ALLOCATE(wrk(0:nxyz_out(1),0:nxyz_out(2),0:nxyz_out(3)))
+		!ALLOCATE(wrk(0:nxyz_out(1),0:nxyz_out(2),0:nxyz_out(3)))
 
 
 
@@ -233,12 +288,12 @@ PROGRAM convert_output_format
  
 !     END IF !make_non_adaptive
 
-PRINT *,' MAXVAL(ABS(u(1:nwlt,1))) = ', MAXVAL(ABS(u(1:nwlt,1)))
-PRINT *,' MAXVAL(ABS(u(1:nwlt,2))) = ', MAXVAL(ABS(u(1:nwlt,2)))
-PRINT *,' MAXVAL(ABS(u(1:nwlt,3))) = ', MAXVAL(ABS(u(1:nwlt,3)))
-PRINT *,' MAXVAL(ABS(u(1:nwlt,4))) = ', MAXVAL(ABS(u(1:nwlt,4)))
-PRINT *,' MAXVAL(ABS(u(1:nwlt,5))) = ', MAXVAL(ABS(u(1:nwlt,5)))
-PRINT *,' MAXVAL(ABS(u(1:nwlt,6))) = ', MAXVAL(ABS(u(1:nwlt,6)))
+!PRINT *,' MAXVAL(ABS(u(1:nwlt,1))) = ', MAXVAL(ABS(u(1:nwlt,1)))
+!PRINT *,' MAXVAL(ABS(u(1:nwlt,2))) = ', MAXVAL(ABS(u(1:nwlt,2)))
+!PRINT *,' MAXVAL(ABS(u(1:nwlt,3))) = ', MAXVAL(ABS(u(1:nwlt,3)))
+!PRINT *,' MAXVAL(ABS(u(1:nwlt,4))) = ', MAXVAL(ABS(u(1:nwlt,4)))
+!PRINT *,' MAXVAL(ABS(u(1:nwlt,5))) = ', MAXVAL(ABS(u(1:nwlt,5)))
+!PRINT *,' MAXVAL(ABS(u(1:nwlt,6))) = ', MAXVAL(ABS(u(1:nwlt,6)))
 
      !
      !-- Set output file name. If the results were wavelet filtered above (eps_post > eps_sim(ulation) )
@@ -308,6 +363,33 @@ PRINT *,' MAXVAL(ABS(u(1:nwlt,6))) = ', MAXVAL(ABS(u(1:nwlt,6)))
 	END IF !( make_real_space ) 
 
     !
+	! write indx out for information
+	!
+    OPEN( UNIT=11,FILE=TRIM(outputfile)//'.'//name//'.active_pts.indx',STATUS='UNKNOWN', &
+	    FORM='FORMATTED', POSITION='rewind')
+	DO i = 1,nwlt
+		WRITE(11,'( 3(i," "))') indx(i,1),indx(i,2),indx(i,3)
+	END DO
+    CLOSE(11)
+
+
+	IF( eps_indx > 0.0 ) THEN
+	    OPEN( UNIT=11,FILE=TRIM(outputfile)//'.'//name//'.significant_pts.indx',STATUS='UNKNOWN', &
+	        FORM='FORMATTED', POSITION='rewind')
+		j=0
+		DO i=1,nwlt
+			IF( u(i,1) > scl(1)*eps_indx .OR. &
+				u(i,2) > scl(2)*eps_indx .OR. &
+				u(i,3) > scl(3)*eps_indx ) THEN
+			   WRITE(11,'( 3(i," "))') indx(i,1),indx(i,2),indx(i,3)
+			   j=j+1
+			END IF
+		END DO
+	    CLOSE(11)
+		PRINT *,'Number of significant point = ',j
+	END IF
+
+    !
 	! write velocity unstructured wlt coefficients based on j_lev 
 	! Threshold and only write values > scl()*eps_post
 	!
@@ -316,9 +398,15 @@ PRINT *,' MAXVAL(ABS(u(1:nwlt,6))) = ', MAXVAL(ABS(u(1:nwlt,6)))
 	IF( format_num == vtk_format ) THEN
 		CALL write_unstructured_vtk(active_pts, n_active_pts, nwlt, nxyz, MAXVAL(nxyz),  u(:,1:3), indx, xx ,it,&
 			dim ,j_out, TRIM(outputfile)//'.'//name,'velocity_wltcoeffs')
-	ELSE IF( format_num == amira_format ) THEN
+      outputfile2 = TRIM(outputfile)//'.'//name//'velocity_wltcoeffs.vtu'//CHAR(0)
+	  
+	  IF(make_adaptive_wcells) &
+	    CALL WRITE_VTK_wDelaunay(dim, MAXVAL(nxyz), n_active_pts, nwlt,  dim, indx, active_pts, xx, &
+	     u(:,1:3), ij2j_tbl, TRIM(outputfile)//'.'//name//'.velocity_wltcoeffs.vtu'//CHAR(0) )
+
+!	ELSE IF( format_num == amira_format ) THEN
 	
-		CALL write_amira_psi_format( u(:,1:3),  TRIM(outputfile)//'.'//name//'.velocity_wltcoeffs.psi', j_out , j_lev)
+!		CALL write_amira_psi_format( u(:,1:3),  TRIM(outputfile)//'.'//name//'.velocity_wltcoeffs.psi', j_out , j_lev)
 
 	END IF
 
@@ -336,6 +424,7 @@ PRINT *,' MAXVAL(ABS(u(1:nwlt,6))) = ', MAXVAL(ABS(u(1:nwlt,6)))
 		ENDIF
 
 	END IF
+
 
 
 	!
@@ -370,68 +459,110 @@ PRINT *,' MAXVAL(ABS(u(1:nwlt,6))) = ', MAXVAL(ABS(u(1:nwlt,6)))
     ! *********************************************************************************
 	!VORTICITY
     ! *********************************************************************************
+	IF( calc_vorticity) THEN
+	 	 !
+		 ! Initialize the field database
+		 !
+		 new_grid  = .FALSE.
+		 nwlt_old  = 0
+		 nwltj_old = 0
+		 nwltj     = 0
+		 j_lev_old = j_lev
+		 j_mn_init = j_mn
+		 CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
+					  j_lev_old, j_lev, j_mn_init, j_mn, j_mx , MAXVAL(nxyz) , nxyz, &
+					 .TRUE. )
+
+     !
+	 ! calculate vorticity
+	 !
+	 
+		 CALL cal_vort (u(:,1:dim), vort(:,1:dim), nwlt)
+		 IF(dim==3) THEN
+			vort(:,4) = SQRT(vort(:,1)**2.0_pr + vort(:,2)**2.0_pr + vort(:,3)**2.0_pr )
+		 ELSE IF(dim==2) THEN
+			vort(:,4) = SQRT(vort(:,1)**2.0_pr + vort(:,2)**2.0_pr )
+		 END IF	
+
 
 	 
-     !
+!
      !-- Interpolate to full grid based on epsilon. If epsilon is greater then the
      ! epsilon used in the simulation then a filtered version of the results
      ! will be interpolated to the full grid.
      !
 	 IF( make_real_space ) THEN
-		 CALL c_wlt_trns_interp (u_out(1,:,:,:), u(1:nwlt,4), nxyz_out, nwlt, j_lev, j_out, wlt_fmly, 0.0_pr)
-		 CALL c_wlt_trns_interp (u_out(2,:,:,:), u(1:nwlt,5), nxyz_out, nwlt, j_lev, j_out, wlt_fmly, 0.0_pr)
-		 CALL c_wlt_trns_interp (u_out(3,:,:,:), u(1:nwlt,6), nxyz_out, nwlt, j_lev, j_out, wlt_fmly, 0.0_pr)
+		 CALL c_wlt_trns_interp (u_out(1,:,:,:), vort(1:nwlt,4), nxyz_out, nwlt, j_lev, j_out, wlt_fmly, 0.0_pr)
+        open(unit=11, FILE=TRIM(outputfile)//'.'//name//'MagVort.raw', FORM='unformatted',ACCESS='direct',&
+		   RECL=8*3*nxyz_out(1)*nxyz_out(2)*nxyz_out(3))
+        
+			WRITE(11, REC=1) ((( real(u_out(1,i,j,k),4)  ,i=1,nxyz_out(1)),j=1,nxyz_out(2)),k=1,nxyz_out(3))
+        close(11)
+
      END IF !( make_real_space ) 
 
+IF(.FALSE.) THEN
+		 !
+		 !-- Interpolate to full grid based on epsilon. If epsilon is greater then the
+		 ! epsilon used in the simulation then a filtered version of the results
+		 ! will be interpolated to the full grid.
+		 !
+		 IF( make_real_space ) THEN
+			 CALL c_wlt_trns_interp (u_out(1,:,:,:), vort(1:nwlt,1), nxyz_out, nwlt, j_lev, j_out, wlt_fmly, 0.0_pr)
+			 CALL c_wlt_trns_interp (u_out(2,:,:,:), vort(1:nwlt,2), nxyz_out, nwlt, j_lev, j_out, wlt_fmly, 0.0_pr)
+			 CALL c_wlt_trns_interp (u_out(3,:,:,:), vort(1:nwlt,3), nxyz_out, nwlt, j_lev, j_out, wlt_fmly, 0.0_pr)
+		 END IF !( make_real_space ) 
 
-    !
-	! write vorticity unstructured wlt coefficients based on j_lev
-	!
-	IF( format_num == vtk_format ) THEN
-		CALL write_unstructured_vtk(active_pts, n_active_pts, nwlt, nxyz, MAXVAL(nxyz),  u(:,4:6), indx, xx ,it,&
-			dim ,j_out, TRIM(outputfile)//'.'//name,'vorticity_wltcoeffs')
-	ELSE IF( format_num == amira_format ) THEN
-		
-		CALL write_amira_psi_format( u(:,4:6),  TRIM(outputfile)//'.'//name//'.vortcity_wltcoeffs.psi', j_out , j_lev)
+
+		!
+		! write vorticity unstructured wlt coefficients based on j_lev
+		!
+		IF( format_num == vtk_format ) THEN
+			CALL write_unstructured_vtk(active_pts, n_active_pts, nwlt, nxyz, MAXVAL(nxyz),  vort(:,1:3), indx, xx ,it,&
+				dim ,j_out, TRIM(outputfile)//'.'//name,'vorticity_wltcoeffs')
+	!	ELSE IF( format_num == amira_format ) THEN
+			
+	!		CALL write_amira_psi_format( u(:,4:6),  TRIM(outputfile)//'.'//name//'.vortcity_wltcoeffs.psi', j_out , j_lev)
 
 
-	END IF
+		END IF
 
  
-     IF( make_real_space  .AND. make_non_adaptive_ascii ) THEN
-		IF( format_num == vtk_format ) THEN
-			CALL write_structured_vtk(u_out(1:3,0:nxyz_out(1),0:nxyz_out(2),0:nxyz_out(3)), nwlt,nxyz_out,  &
-				MAXVAL(nxyz_out), xx_out ,it,&
-				j_out, TRIM(outputfile)//'.'//name,'vorticity')
-		ELSE IF( format_num == amira_format ) THEN
-	
+		 IF( make_real_space  .AND. make_non_adaptive_ascii ) THEN
+			IF( format_num == vtk_format ) THEN
+				CALL write_structured_vtk(u_out(1:3,0:nxyz_out(1),0:nxyz_out(2),0:nxyz_out(3)), nwlt,nxyz_out,  &
+					MAXVAL(nxyz_out), xx_out ,it,&
+					j_out, TRIM(outputfile)//'.'//name,'vorticity')
+			ELSE IF( format_num == amira_format ) THEN
+		
+			END IF
+
+		 END IF
+
+		 IF( make_non_adaptive_binary ) THEN
+
+		 END IF
+		!
+		! Save only real space points on adapted grid 
+		!
+		! First extract data at adapted grid points
+		IF( make_real_space  .AND. j_lev == j_out) THEN
+
+			DO i=1,nwlt
+				u(i,1:3) = u_out(1:3,indx(i,1),indx(i,2),indx(i,3))
+			END DO
+
+			IF( format_num == vtk_format ) THEN
+				CALL write_unstructured_vtk(active_pts, n_active_pts, nwlt, nxyz, MAXVAL(nxyz),  u(:,1:3), indx, xx ,it,&
+					dim ,j_out, TRIM(outputfile)//'.'//name,'vorticity_OnAdaptedGrid')
+
+			ELSE IF( format_num == amira_format ) THEN
+
+			END IF
+
 		END IF
-
-     END IF
-
-	 IF( make_non_adaptive_binary ) THEN
-
-     END IF
-     !
-	 ! Save only real space points on adapted grid 
-	 !
-	 ! First extract data at adapted grid points
-	 IF( make_real_space  .AND. j_lev == j_out) THEN
-
-		DO i=1,nwlt
-			u(i,1:3) = u_out(1:3,indx(i,1),indx(i,2),indx(i,3))
-		END DO
-
-		IF( format_num == vtk_format ) THEN
-			CALL write_unstructured_vtk(active_pts, n_active_pts, nwlt, nxyz, MAXVAL(nxyz),  u(:,1:3), indx, xx ,it,&
-				dim ,j_out, TRIM(outputfile)//'.'//name,'vorticity_OnAdaptedGrid')
-
-		ELSE IF( format_num == amira_format ) THEN
-	
-		END IF
-
-     END IF
-
+	END IF !false
+     END IF ! do vorticity
      IF( make_real_space ) CALL  c_wlt_trns_interp_free() !
 
 

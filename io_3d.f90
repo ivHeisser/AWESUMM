@@ -343,6 +343,7 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
 
      IF(do_read_all_vars) THEN
 	    len_uvars = n_var_rst_file
+		n_var = n_var_rst_file
         ! -- Allocate u_variable_names array 
         ALLOCATE (u_variable_names(1:len_uvars) )
      END IF
@@ -477,7 +478,9 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
         END DO
      END DO
      !read the scl array for this time step
-     ALLOCATE ( scl(1:n_var_rst_file), scl_global(1:n_var_rst_file),  n_var_wlt_fmly(1:n_var_rst_file) )  ! 04/03/2006: Oleg's change
+     IF( .NOT. ASSOCIATED(scl)            ) ALLOCATE ( scl(1:n_var_rst_file))  ! 04/03/2006: Oleg's change
+     IF( .NOT. ASSOCIATED(scl_global)     ) ALLOCATE ( scl_global(1:n_var_rst_file))  ! 04/03/2006: Oleg's change
+     IF( .NOT. ALLOCATED(n_var_wlt_fmly) ) ALLOCATE ( n_var_wlt_fmly(1:n_var_rst_file) )  ! 04/03/2006: Oleg's change
      READ (10)  scl(1:n_var_rst_file); scl_global = scl
      READ (10)  n_var_wlt_fmly(1:n_var_rst_file)  ! 04/03/2006: Oleg's change
 

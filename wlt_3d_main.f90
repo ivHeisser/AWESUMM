@@ -650,13 +650,15 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
      !
      ! Calculate any SGS model forcing
      ! 
-     !CALL user_sgs_force(u, nwlt )
-     PRINT *,'COMMENTED OUT user_sgs_force(u, nwlt ) IN MAIN!!!!!!!!!!!'
-	 !IF( nlocal /= nlocal_last) THEN
-       IF( ALLOCATED(sgs_mdl_force) ) DEALLOCATE(sgs_mdl_force)
-       ALLOCATE(sgs_mdl_force(1:nwlt, n_integrated))
-       PRINT *,' Reallocating sgs_mdl_force(1:nwlt, n_integrated) ', nwlt,n_integrated
-     !END IF
+     IF( sgsmodel /= 0 )  THEN
+	    !CALL user_sgs_force(u, nwlt )
+        PRINT *,'COMMENTED OUT user_sgs_force(u, nwlt ) IN MAIN!!!!!!!!!!!'
+	    !IF( nlocal /= nlocal_last) THEN !SHOULD THIS IF BE USED??? DAN
+        IF( ALLOCATED(sgs_mdl_force) ) DEALLOCATE(sgs_mdl_force)
+        ALLOCATE(sgs_mdl_force(1:nwlt, n_integrated))
+        PRINT *,' Reallocating sgs_mdl_force(1:nwlt, n_integrated) ', nwlt,n_integrated
+        !END IF
+	 END IF
 	 sgs_mdl_force(:,1:dim) = 0.0_pr
 
      !
