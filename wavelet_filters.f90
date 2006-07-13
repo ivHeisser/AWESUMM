@@ -3,9 +3,13 @@
 !
 MODULE wavelet_filters_mod
 
-
-USE wavelet_filters_vars
+USE precision
+USE pde
+USE sizes
 USE wlt_vars
+USE wlt_trns_mod
+USE wlt_trns_util_mod
+USE wavelet_filters_vars
 
 CONTAINS
 
@@ -14,9 +18,6 @@ CONTAINS
 ! u is passed in real space
 !
 SUBROUTINE wlt_filt_wmask(u,ie,mask)
-  USE pde
-  USE sizes
-  USE wlt_trns_mod
   IMPLICIT NONE
   INTEGER,    INTENT (IN) :: ie
   REAL (pr), DIMENSION (1:nwlt,1:ie) , INTENT (INOUT) :: u
@@ -56,10 +57,6 @@ END SUBROUTINE wlt_filt_wmask
 !
 ! 
 SUBROUTINE  make_mdl_filts( u , scl , type_grid, type_test) 
-  USE precision
-  USE pde
-  USE sizes
-  USE wlt_trns_mod
   IMPLICIT NONE
   REAL (pr), DIMENSION (1:nwlt,1:dim) , INTENT (IN) :: u
   REAL (pr), DIMENSION (1:n_var), INTENT (IN) :: scl
@@ -68,12 +65,14 @@ SUBROUTINE  make_mdl_filts( u , scl , type_grid, type_test)
   INTEGER ie,i
   REAL (pr), DIMENSION (1:nwlt,1)  :: utmp
   INTEGER ,SAVE :: nwlt_saved = -1 ! set to -1 so masks get allocated on first call
+  LOGICAL :: check
 
 PRINT *,' top make_mdl_filts nwlt =' , nwlt
 
   !
   ! Allocate masks if necessary
   !
+
   IF( nwlt /= nwlt_saved ) THEN
      IF( ALLOCATED(u_g_mdl_gridfilt_mask)) DEALLOCATE(u_g_mdl_gridfilt_mask)
      IF( ALLOCATED(u_g_mdl_testfilt_mask)) DEALLOCATE(u_g_mdl_testfilt_mask)
@@ -81,6 +80,8 @@ PRINT *,' top make_mdl_filts nwlt =' , nwlt
      ALLOCATE(u_g_mdl_testfilt_mask(1:nwlt))
      nwlt_saved = nwlt
   END IF
+  IF( .NOT. ALLOCATED(u_g_mdl_gridfilt_mask)) ALLOCATE(u_g_mdl_gridfilt_mask(1:nwlt))
+  IF( .NOT. ALLOCATED(u_g_mdl_testfilt_mask)) ALLOCATE(u_g_mdl_testfilt_mask(1:nwlt))
 
 
 u_g_mdl_gridfilt_mask = 0.0_pr
@@ -123,12 +124,6 @@ END SUBROUTINE
 ! type - type of filter
 !
 SUBROUTINE mdl_filt( filt_mask, u , scl , type) 
-  USE precision
-  USE pde
-  USE sizes
-  USE wlt_trns_vars
-  USE wlt_trns_util_mod
-
   IMPLICIT NONE
   REAL (pr), DIMENSION (1:nwlt,1) , INTENT (IN) :: u
   REAL (pr), INTENT (IN) :: scl

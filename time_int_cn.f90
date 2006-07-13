@@ -5,6 +5,7 @@ MODULE time_int_cn_mod
   USE elliptic_mod
   USE util_mod
   USE user_case
+  USE penalization
   IMPLICIT NONE
 CONTAINS
 !
@@ -21,7 +22,6 @@ SUBROUTINE time_adv_cn (u, p, nwlt_in, t_local)
   USE precision
   USE util_vars
   USE pde
-  USE penalization
   USE share_consts
   IMPLICIT NONE
   
@@ -179,7 +179,7 @@ SUBROUTINE time_step_cn (u_in, u_out, du, p, u_force, nwlt_in)
   INTEGER, DIMENSION (n_integrated) :: clip
   INTEGER                         :: ie, shift
   INTEGER, PARAMETER              :: meth=1
-	INTEGER ::SGS_test ! needs to be moved as an input parameter
+  INTEGER ::SGS_test ! needs to be moved as an input parameter
 
   clip = 0
   !--Save old velocity in shared variable
@@ -228,22 +228,22 @@ SUBROUTINE time_step_cn (u_in, u_out, du, p, u_force, nwlt_in)
   !--MODEL step
   PRINT *,'---------------MODEL step---------------------'
 
-    SGS_test=2
-    IF(SGS_test==1) THEN
-	  PRINT *,'SGS_test==1, explitic sgs_force CORRECTION in user_project'
-      !dp(:,1:dim) = sgs_mdl_force(:,1:dim)
-      !u(:,1:dim) = u(:,1:dim) - 0.5_pr*dt*sgs_mdl_force(:,1:dim)
-      !CALL user_sgs_force(u, nwlt)
-      !u(:,1:dim) = u(:,1:dim) + dt*(sgs_mdl_force(:,1:dim)-0.5_pr*dp(:,1:dim))
-    ELSE IF (SGS_test==2) THEN
+   SGS_test=2
+!   IF(SGS_test==1) THEN
+!   	  PRINT *,'SGS_test==1, explitic sgs_force CORRECTION in user_project'
+!      !dp(:,1:dim) = sgs_mdl_force(:,1:dim)
+!      !u(:,1:dim) = u(:,1:dim) - 0.5_pr*dt*sgs_mdl_force(:,1:dim)
+!      !CALL user_sgs_force(u, nwlt)
+!      !u(:,1:dim) = u(:,1:dim) + dt*(sgs_mdl_force(:,1:dim)-0.5_pr*dp(:,1:dim))
+!    ELSE IF (SGS_test==2) THEN
 	  PRINT *,'SGS_test==2, explitic sgs_force before user_project'
 	  IF( sgsmodel /= 0 ) THEN
          CALL user_sgs_force(u_out, nwlt)
          u_out(:,1:dim) = u_out(:,1:dim) + dt*sgs_mdl_force(:,1:dim)
 	  END IF
-    ELSE
-	  
-	END IF 
+!    ELSE
+!	  
+!	END IF 
 
   !--Projection step
   PRINT *,'---------------Projection step---------------------'

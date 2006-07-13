@@ -1,7 +1,7 @@
 MODULE user_case
 ! CASE ifn cases using krylov solver
 ! these could be seperated into different case modules
-
+  USE penalization
 ! set the actual case being run
 INTEGER ifn = 1 
 

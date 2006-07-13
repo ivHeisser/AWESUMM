@@ -125,14 +125,12 @@ MODULE pde
 
   INTEGER :: sgsmodel ! 0=no model, 1=fixed parameter smagorinski
   REAL (pr), DIMENSION (:,:) , ALLOCATABLE :: sgs_mdl_force
-
 END MODULE pde
 MODULE penalization
   USE precision
   PUBLIC
   REAL (pr) :: eta !penalization parameter
   REAL (pr), DIMENSION (:), ALLOCATABLE :: penal !penalization function
-
 END MODULE penalization
 MODULE share_consts
   USE precision

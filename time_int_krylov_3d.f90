@@ -1,6 +1,12 @@
 MODULE kry_mod
-  USE user_case
+  USE precision
+  USE share_kry
+  USE sizes
   USE elliptic_mod
+  USE pde
+  USE share_consts
+  USE user_case
+
   IMPLICIT NONE
 CONTAINS
 
@@ -8,10 +14,6 @@ CONTAINS
 !--Begin Krylov time step subroutines
 !--************************************************************************
 SUBROUTINE kry_time_step (u, p,  nwlt_in, ddt, t_local)
-  USE share_kry
-  USE precision
-  USE pde
-  USE share_consts
   IMPLICIT NONE
   
   INTEGER, INTENT (IN) :: nwlt_in
@@ -129,8 +131,6 @@ SUBROUTINE kry_time_step (u, p,  nwlt_in, ddt, t_local)
 END SUBROUTINE kry_time_step
 
 FUNCTION exp_mat (hess, ddt, flag)
-  USE share_kry
-  USE precision
   IMPLICIT NONE
   INTEGER, INTENT (IN) :: flag
   REAL (pr), INTENT (IN) :: ddt
@@ -151,9 +151,8 @@ FUNCTION exp_mat (hess, ddt, flag)
   COMPLEX (pr), DIMENSION (2) :: det
   COMPLEX (pr), DIMENSION (lwork1) :: work1
 
-
-
   h_tmp = hess
+
   CALL dgeev ('N', 'V', kry_l, h_tmp, kry_l, wr, wi, vl, 1, vr, kry_l, work, lwork, info)
   eval = CMPLX (wr, wi)
 
@@ -176,8 +175,6 @@ FUNCTION exp_mat (hess, ddt, flag)
 END FUNCTION exp_mat
 
 SUBROUTINE arnoldi (kry, u, mod_u, v, hess)
-  USE share_kry
-  USE precision
   IMPLICIT NONE
   INTEGER :: i, j
   INTEGER, INTENT (IN) :: kry
@@ -208,8 +205,6 @@ SUBROUTINE arnoldi (kry, u, mod_u, v, hess)
 END SUBROUTINE arnoldi
 
 SUBROUTINE integral (Int, lambda, j, ddt)
-  USE share_kry
-  USE precision
   IMPLICIT NONE
   INTEGER :: i
   INTEGER , INTENT (IN) :: j
@@ -226,8 +221,6 @@ SUBROUTINE integral (Int, lambda, j, ddt)
 END SUBROUTINE integral
 
 SUBROUTINE  least_square (Ndim, Nobs, NCOF, tau, REM, BB)
-  USE share_kry
-  USE precision
   IMPLICIT NONE
   INTEGER :: i, nn, Ndeg
   INTEGER , INTENT (IN) :: Ndim, Nobs, NCOF
@@ -256,8 +249,6 @@ END SUBROUTINE least_square
 
 
 FUNCTION integ (hess, j, ddt, flag)
-  USE share_kry
-  USE precision
   IMPLICIT NONE
   INTEGER :: i
   INTEGER, INTENT (IN) :: flag, j
@@ -306,9 +297,6 @@ FUNCTION integ (hess, j, ddt, flag)
 END FUNCTION integ
 
 FUNCTION rmd_t (u)
-  USE share_kry
-  USE precision
-  USE sizes
   IMPLICIT NONE
   REAL (pr), DIMENSION (n), INTENT (IN) :: u
   REAL (pr), DIMENSION (n)              :: rmd_t
@@ -319,8 +307,6 @@ FUNCTION rmd_t (u)
 END FUNCTION rmd_t
 
 FUNCTION diag_mat (m, val)
-  USE share_kry
-  USE precision
   IMPLICIT NONE
   INTEGER :: i
   INTEGER, INTENT (IN) :: m
@@ -334,8 +320,6 @@ FUNCTION diag_mat (m, val)
 END FUNCTION diag_mat
 
 FUNCTION u_vec (m, val)
-  USE precision
-  USE share_kry
   IMPLICIT NONE
   INTEGER :: i
   INTEGER, INTENT (IN) :: m
@@ -347,9 +331,6 @@ FUNCTION u_vec (m, val)
 END FUNCTION u_vec
 
 FUNCTION Kry_rhs (Uvec,scalar)
-  USE precision
-  USE share_kry
-  USE pde
   IMPLICIT NONE
   REAL (pr), DIMENSION (n), INTENT(IN) :: Uvec 
   REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
@@ -372,9 +353,6 @@ FUNCTION Kry_rhs (Uvec,scalar)
 END FUNCTION Kry_rhs
 
 FUNCTION Kry_Drhs (Uvec, Uvec_prev, meth)
-  USE precision
-  USE share_kry
-  USE pde
   IMPLICIT NONE
   REAL (pr), DIMENSION (n), INTENT(IN) :: Uvec, Uvec_prev 
   REAL (pr), DIMENSION (n) :: Uvec_aux, Uvec_prev_aux 
@@ -399,10 +377,6 @@ FUNCTION Kry_Drhs (Uvec, Uvec_prev, meth)
 END FUNCTION Kry_drhs
 
 SUBROUTINE project_BC (Uvec, meth, homogeneous)
-  USE precision
-  USE share_kry
-  USE sizes
-  USE pde
   IMPLICIT NONE
   REAL (pr), DIMENSION (ng,ne), INTENT(INOUT) :: Uvec
   INTEGER, INTENT(IN) :: meth
@@ -438,10 +412,6 @@ SUBROUTINE project_BC (Uvec, meth, homogeneous)
 END SUBROUTINE project_BC
 
 FUNCTION Lkry_bnd (jlev, Uvec, nlocal_bnd, ne_local, meth)
-  USE precision
-  USE sizes
-  USE pde
-  USE share_kry
   IMPLICIT NONE
   INTEGER, INTENT (IN) :: jlev, nlocal_bnd, ne_local, meth
   REAL (pr), DIMENSION (nlocal_bnd*ne_local), INTENT(INOUT) :: Uvec
@@ -468,10 +438,6 @@ FUNCTION Lkry_bnd (jlev, Uvec, nlocal_bnd, ne_local, meth)
 END FUNCTION Lkry_bnd
 
 FUNCTION Lkry_bnd_diag (jlev, nlocal_bnd, ne_local, meth)
-  USE precision
-  USE sizes
-  USE pde
-  USE share_kry
   IMPLICIT NONE
   INTEGER, INTENT (IN) :: jlev, nlocal_bnd, ne_local, meth
   REAL (pr), DIMENSION (nlocal_bnd*ne_local) :: Lkry_bnd_diag

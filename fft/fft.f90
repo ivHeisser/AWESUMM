@@ -7,12 +7,12 @@ use precision
 !	---------
 !	Grid size is set in routine init_fft() 
 !	-------
-	integer ,PRIVATE :: n1,n2,n3
+    integer ,PRIVATE :: n1,n2,n3
         ! other grid constants (mostly for ffts)
-	integer ,PRIVATE :: n1p, n2p, n3p, n1pp, n2d, n3d,  npts
-	integer ,PRIVATE :: n1h, n2h, n3h, n1hp, n2hp, n3hp
-        integer ,PRIVATE :: jumpx,jumpy,jumpz,  incx,incy,incz
-	integer ,PRIVATE :: n2dp2, n3dp2, loty, lotz
+    integer ,PRIVATE :: n1p, n2p, n3p, n1pp, n2d, n3d,  npts
+    integer ,PRIVATE :: n1h, n2h, n3h, n1hp, n2hp, n3hp
+    integer ,PRIVATE :: jumpx,jumpy,jumpz,  incx,incy,incz
+    integer ,PRIVATE :: n2dp2, n3dp2, loty, lotz
 
 
 !
@@ -177,7 +177,7 @@ contains
 !
 !	-------------------------
 !
-	subroutine rtoft(ersatz)
+    subroutine rtoft(ersatz)
 !
 !      
     
@@ -186,8 +186,8 @@ contains
     implicit none
 
 
-	real*8 , TARGET :: ersatz(n1pp,n2p,n3p)
-	real*8 , dimension(:,:,:),POINTER :: ersatz_ptr
+    real*8 , TARGET :: ersatz(n1pp,n2p,n3p)
+    real*8 , dimension(:,:,:),POINTER :: ersatz_ptr
 
 
         !call the actual transform 
@@ -207,8 +207,8 @@ contains
 !
 !
 !
-	return
-	end subroutine
+    return
+    end subroutine
 !
 !
 !
@@ -223,7 +223,7 @@ contains
 !
 !	-------------------------
 !
-	subroutine ftort(ersatz)
+    subroutine ftort(ersatz)
           !
 
           !
