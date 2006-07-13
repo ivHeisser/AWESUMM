@@ -1,4 +1,3 @@
-
 MODULE user_case
   !
   ! Case isotropic decaying turbulence
@@ -6,24 +5,27 @@ MODULE user_case
   ! Updated for use with Crank Nicholson time integration format 3/10/2005, Dan Goldstein
 
   USE precision
-  USE wlt_vars
-  USE wavelet_filters_mod
-  USE elliptic_mod
   USE elliptic_vars
-  USE wlt_trns_mod
-  USE wlt_trns_vars
-  USE wlt_trns_util_mod
-  USE io_3d_vars
-  USE util_mod
-  USE util_vars
-  USE share_consts
-  USE pde
-  USE sizes
-  USE share_kry
-  USE vector_util_mod
+  USE elliptic_mod
   USE field
   USE input_file_reader
-
+  USE io_3D_vars
+  USE pde
+  USE share_consts
+  USE share_kry
+  USE sizes
+  USE util_mod
+  USE util_vars
+  USE vector_util_mod
+  USE wavelet_filters_mod
+  USE wlt_vars
+  USE wlt_trns_vars
+  USE wlt_trns_mod
+  USE wlt_trns_util_mod
+  USE misc_vars
+  USE fft_module
+  USE spectra_module
+  
   !
   ! case specific variables
   !
@@ -74,6 +76,7 @@ MODULE user_case
   REAL(PR):: nu_t_gain       ! gain for modifying nu_t
   REAL(PR):: Ilm_gain        ! gain for modifying Ilm
   REAL(PR):: max_eps_scale   ! max change in (eps/eps_old)**2 -1.0
+
 CONTAINS
 
   !
@@ -92,10 +95,6 @@ CONTAINS
   !
   !
   SUBROUTINE  user_setup_pde () 
-    USE precision
-    USE share_consts
-    USE pde
-    USE util_mod
     IMPLICIT NONE
     INTEGER :: i
 
@@ -277,19 +276,10 @@ CONTAINS
 	!n_var = 3
   END SUBROUTINE  user_setup_pde
 
-
-
-
   !
   ! read variables from input file for this user case 
   !
   SUBROUTINE  user_read_input()
-    USE precision
-
-    USE share_consts
-    USE pde
-    USE util_mod
-	USE input_file_reader
     IMPLICIT NONE
 
   call input_real ('nu',nu,'stop', &
@@ -395,7 +385,6 @@ CONTAINS
 
   END SUBROUTINE  user_read_input
 
-
   !
   ! Set the exact solution for comparison to the simulated solution
   !
@@ -406,9 +395,6 @@ CONTAINS
   ! l_n_var_exact_soln_index - index into the elements of u for which we need to 
   !                            find the exact solution
   SUBROUTINE  user_exact_soln (u, nlocal,  t_local, l_n_var_exact_soln)  
-    USE precision
-    USE share_consts
-    USE pde
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) ::  t_local
@@ -424,9 +410,6 @@ CONTAINS
   END SUBROUTINE  user_exact_soln
 
   SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt)
-    USE precision
-    USE pde
-    USE share_consts
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
@@ -451,22 +434,6 @@ CONTAINS
     END IF
   END SUBROUTINE user_initial_conditions
 
-
-!  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl)
-!    USE precision
-!    USE pde
-!    USE share_consts
-!    IMPLICIT NONE
-!    INTEGER, INTENT (IN) :: nlocal, ne_local
-!    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
-!   REAL (pr)  :: scl(1:n_var)
-!    REAL (pr), INTENT (IN) :: t_local
-
-
-! END SUBROUTINE user_initial_conditions
-
-
-  !--********************************  
   ! Arguments
   ! u         - field on adaptive grid
   ! nlocal      - number of active points
@@ -481,41 +448,32 @@ CONTAINS
   !--******************************** 
   SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth)
     !--Defines boundary condition type
-    USE precision
-    USE share_consts
-    USE pde
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u
 
     INTEGER :: ie, ii, shift
-    REAL (pr), DIMENSION (nlocal,ne_local) :: du, d2u
-
 
     !
     ! There are periodic BC conditions
     !
 
+  END SUBROUTINE USER_ALGEBRAIC_BC
 
-  END SUBROUTINE user_algebraic_BC
-
-  SUBROUTINE user_algebraic_BC_diag (Lu, nlocal, ne_local, jlev, meth)
+  SUBROUTINE user_algebraic_BC_diag (Lu_diag, nlocal, ne_local, jlev, meth)
     !--Defines boundary condition type
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
-    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: Lu
+    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: Lu_diag
 
     INTEGER :: ie, ii, shift
-    REAL (pr), DIMENSION (nlocal,ne_local) :: du, d2u
 
     !
     ! There are periodic BC conditions
     !
 
   END SUBROUTINE user_algebraic_BC_diag
-
-
 
   SUBROUTINE user_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
     !--Sets rhs for boundary conditions
@@ -524,20 +482,46 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: rhs
 
     INTEGER :: ie, ii, shift
+
     !
     ! There are periodic BC conditions
     !
 
   END SUBROUTINE user_algebraic_BC_rhs
 
-
-  FUNCTION Laplace (jlev, u, nlocal, ne_local, meth)
+  SUBROUTINE user_project (u, p, nlocal, meth)
+    !--Makes u divergence free
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
+    INTEGER, PARAMETER :: ne_local = 1
+    INTEGER, INTENT (IN) :: meth, nlocal
+    REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
+    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: u
+    REAL (pr), DIMENSION (nlocal) :: dp
+    REAL (pr), DIMENSION (nlocal) :: f
+    REAL (pr), DIMENSION(ne_local) :: scl_p
+    INTEGER, DIMENSION(ne_local) :: clip 
+
+    !--Make u  divergence free
+    dp = 0.0_pr
+    f = div(u(:,1:dim),nlocal,j_lev,meth+4)
+    clip = 1
+
+    scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
+    PRINT *, 'scl_p=',scl_p
+    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
+!    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)  !old without scaling
+    u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth+2)
+    p = p + dp/dt
+
+  END SUBROUTINE user_project
+
+  FUNCTION Laplace (jlev, u, nlocal, ne_local, meth_in)
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth_in
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
     REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace
 
-    INTEGER :: i, ii, ie, shift, meth1, meth2, idim
+    INTEGER :: i, ii, ie, meth, meth1, meth2, idim, shift
     REAL (pr), DIMENSION (ne_local ,nlocal,dim) :: du
     REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: d2u
     REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: du_dummy ! passed when only calculating 1st derivative.
@@ -546,20 +530,27 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
 
-    meth1 = meth + 2
-    meth2 = meth + 4
+    meth1 = meth_in + 2
+    meth2 = meth_in + 4
 
     !
     ! Find 1st deriviative of u. 
     !
-    CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth1, 10, ne_local, 1, ne_local)
+    CALL c_diff_fast (u, du, d2u(1:ne_local, 1:nlocal, 1:dim), jlev, nlocal, meth1, 10, ne_local, 1, ne_local)
 
 
     !
     ! Find 2nd deriviative of u.  d( du ) 
     !
-    IF ( TYPE_DB == DB_TYPE_WRK ) THEN 
-       CALL c_diff_fast(du, d2u, du_dummy, jlev, nlocal, meth2, 10, ne_local*dim, 1, ne_local*dim )
+   !
+    ! Find 2nd deriviative of u.  d( du ) 
+    !
+    IF ( TYPE_DB == DB_TYPE_WRK ) THEN
+       DO ie = 1, ne_local
+          CALL c_diff_fast(du(ie,1:nlocal,1:dim), &
+               d2u((ie-1)*dim+1:ie*dim,1:nlocal,1:dim), du_dummy((ie-1)*dim+1:ie*dim,1:nlocal,1:dim), &
+               jlev, nlocal, meth2, 10, dim, 1, dim )
+       END DO
     ELSE !db
 
        ! Load du  into db
@@ -578,15 +569,15 @@ CONTAINS
 
     END IF
     ! Now:
-    ! d2u(1,:,1) = d^2 U/ d^2 x
-    ! d2u(1,:,2) = d^2 U/ d^2 y
-    ! d2u(1,:,3) = d^2 U/ d^2 z
-    ! d2u(2,:,1) = d^2 V/ d^2 x
-    ! d2u(2,:,2) = d^2 V/ d^2 y
-    ! d2u(2,:,3) = d^2 V/ d^2 z
-    ! d2u(3,:,1) = d^2 W/ d^2 x
-    ! d2u(3,:,2) = d^2 W/ d^2 y
-    ! d2u(3,:,3) = d^2 W/ d^2 z
+    ! d2u(1,:,1) = d^2 U/ dx dx
+    ! d2u(1,:,2) = d^2 U/ dy dx
+    ! d2u(1,:,3) = d^2 U/ dz dx
+    ! d2u(2,:,1) = d^2 V/ dx dy
+    ! d2u(2,:,2) = d^2 V/ dy dy
+    ! d2u(2,:,3) = d^2 V/ dz dy
+    ! d2u(3,:,1) = d^2 W/ dx dz
+    ! d2u(3,:,2) = d^2 W/ dy dz
+    ! d2u(3,:,3) = d^2 W/ dz dz
 
     DO ie = 1, ne_local
        shift=(ie-1)*nlocal
@@ -632,9 +623,9 @@ CONTAINS
     END DO
   END FUNCTION Laplace
 
-  FUNCTION Laplace_diag (jlev,  nlocal, ne_local, meth)
+  FUNCTION Laplace_diag (jlev,  nlocal, ne_local, meth_in)
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
+    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth_in
     REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace_diag
 
     INTEGER :: i, ii, ie, shift, meth1, meth2
@@ -644,8 +635,8 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
 
-    meth1 = meth + 2
-    meth2 = meth + 4
+    meth1 = meth_in + 2
+    meth2 = meth_in + 4
 
 
     !PRINT *,'IN Laplace_diag, ne_local = ', ne_local
@@ -865,9 +856,6 @@ CONTAINS
   ! u_prev == u_prev_timestep_loc
 
   FUNCTION user_Drhs (u, u_prev, meth)
-    USE share_kry
-    USE precision
-    USE pde
     IMPLICIT NONE
     INTEGER, INTENT(IN) ::  meth
     !u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
@@ -1053,7 +1041,6 @@ CONTAINS
     END IF
   END FUNCTION user_Drhs
 
-
   !
   ! Uses u_prev_timestep, which is global flat (1D ) array set in time_step_cn()
   !
@@ -1188,31 +1175,6 @@ CONTAINS
     END IF
   END FUNCTION user_Drhs_diag
 
-  SUBROUTINE user_project (u, p, nlocal, meth)
-    !--Makes u divergence free
-    IMPLICIT NONE
-    INTEGER, PARAMETER :: ne_local = 1
-    INTEGER, INTENT (IN) :: meth, nlocal
-    REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
-    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: u
-
-    REAL (pr), DIMENSION (nlocal) :: dp
-    REAL (pr), DIMENSION (nlocal) :: f
-    REAL (pr), DIMENSION(ne_local) :: scl_p
-    INTEGER, DIMENSION(ne_local) :: clip 
-
-    !--Make u  divergence free
-    dp = 0.0_pr
-	f = div(u(:,1:dim),nlocal,j_lev,meth+4)
-	clip = 1
-    scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
-    PRINT *, 'scl_p=',scl_p
-    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
-!    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)  !old without scaling
-    u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth+2)
-    p = p + dp/dt
-  END SUBROUTINE user_project
-
   FUNCTION user_chi (nlocal, t_local )
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
@@ -1231,13 +1193,9 @@ CONTAINS
   !
   !
   SUBROUTINE user_stats ( u ,j_mn, startup_flag)
-    USE precision
-	USE misc_vars
-    USE pde
-    USE sizes
-	USE util_vars
-    USE fft_module
-    USE spectra_module
+!    USE misc_vars
+!    USE fft_module
+!    USE spectra_module
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
     INTEGER , INTENT (IN) :: j_mn 
@@ -1319,9 +1277,6 @@ PRINT *,'user_stats(), start = ', start
 !!$! Calculate any statitics
 !!$!
 !!$SUBROUTINE user_stats_XXX ( u , filename ,j_mn)
-!!$  USE precision
-!!$  USE pde
-!!$  USE sizes
 !!$  USE fft_module
 !!$  USE spectra_module
 !!$  IMPLICIT NONE
@@ -1580,9 +1535,6 @@ PRINT *,'user_stats(), start = ', start
   ! 
   SUBROUTINE user_scales_OLEGS(use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
        scl, scl_fltwt) !add
-    USE precision
-    USE pde
-	USE util_vars
     IMPLICIT NONE
     LOGICAL , INTENT(INOUT) :: use_default
     INTEGER, INTENT (IN) :: nlocal, ne_local
@@ -1652,9 +1604,6 @@ PRINT *,'user_stats(), start = ', start
   END SUBROUTINE user_scales_OLEGS
 
 SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
-  USE precision
-  USE sizes
-  USE pde
   IMPLICIT NONE
   LOGICAL , INTENT(INOUT) :: use_default
   REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -1691,10 +1640,6 @@ END SUBROUTINE user_cal_cfl
   ! weights and model filters have been setup for first loop when this routine is called.
   !
   SUBROUTINE user_init_sgs_model( )
-    USE precision
-    USE pde
-    USE vector_util_mod
-    USE util_mod
     IMPLICIT NONE
 
 
@@ -1720,12 +1665,6 @@ END SUBROUTINE user_cal_cfl
   !          j_lev from wlt_vars module,
   !
   SUBROUTINE  user_sgs_force ( u, nlocal)
-    USE precision
-    USE util_vars
-    USE pde
-    USE vector_util_mod
-    USE util_mod
-    !USE field
     IMPLICIT NONE
 
     INTEGER,                         INTENT (IN) :: nlocal
@@ -1979,7 +1918,6 @@ END SUBROUTINE user_cal_cfl
   !
   ! vis - viscosity 
   SUBROUTINE find_2nu_sijsij( u, nwlt_local, viscosity) 
-    USE vector_util_mod
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: nwlt_local
     REAL (pr), DIMENSION (1:nwlt_local,1:dim) , INTENT (INOUT) :: u
@@ -2015,7 +1953,6 @@ END SUBROUTINE user_cal_cfl
   ! to make it consistent with the Dyn Mdl
   !
   SUBROUTINE calc_nu_t( nu_t, s_ij, nwlt_local, smagcoef ) 
-    USE pde
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: nwlt_local
     REAL (pr), DIMENSION (1:nwlt_local) , INTENT (OUT) :: nu_t
@@ -2049,10 +1986,6 @@ END SUBROUTINE user_cal_cfl
   !  sgsmodel_coef1 - Cs is multiplied by sgsmodel_coef1 (if sgsmodel_coef1 /= 0.0)
   !
   SUBROUTINE smag_dyn( nu_t,  nwlt_local, u_in ) 
-    USE pde
-	USE util_vars
-    USE vector_util_mod
-    USE util_mod
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: nwlt_local
     REAL (pr), DIMENSION (1:nwlt_local), INTENT (INOUT) :: nu_t ! dynamic smagorinski coeffient
@@ -2353,12 +2286,6 @@ END SUBROUTINE user_cal_cfl
   !  u(:,n_var) field variables, uvw, Ilm, Imm, pressure
   !
   SUBROUTINE smag_dyn_Meneveau(u,  nu_t,  nwlt_local, init_flag ) 
-    USE pde
-	USE wlt_trns_vars
-	USE util_vars
-    USE vector_util_mod
-    USE util_mod
-    !USE field
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: nwlt_local
     REAL (pr), DIMENSION (nwlt_local,n_integrated), INTENT (INOUT) :: u
