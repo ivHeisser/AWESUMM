@@ -68,7 +68,7 @@ LINK32=link.exe
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE F90 /check:bounds /compile_only /debug:full /include:"Debug/" /nologo /traceback /warn:argument_checking /warn:nofileopt
-# ADD F90 /check:bounds /compile_only /debug:full /fpp /include:"Debug/" /nologo /traceback /warn:argument_checking /warn:nofileopt
+# ADD F90 /check:bounds /compile_only /debug:minimal /fpp /include:"Debug/" /nologo /optimize:3 /real_size:64 /traceback /warn:argument_checking /warn:nofileopt
 # ADD BASE CPP /nologo /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /GZ /c
 # ADD CPP /nologo /W3 /Gm /GX /ZI /Od /I "\Program Files\vtk42\include\vtk" /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /GZ /c
 # ADD BASE RSC /l 0x409 /d "_DEBUG"
@@ -102,6 +102,7 @@ DEP_F90_ADDIT=\
 
 SOURCE=..\convert_output_format.f90
 DEP_F90_CONVE=\
+	".\Debug\fft_module.mod"\
 	".\Debug\field.mod"\
 	".\Debug\io_3D.mod"\
 	".\Debug\pde.mod"\
@@ -124,6 +125,53 @@ DEP_F90_ELLIP=\
 # Begin Source File
 
 SOURCE=..\..\..\endienness_small.f90
+# End Source File
+# Begin Source File
+
+SOURCE=..\..\..\fft\fft.f90
+DEP_F90_FFT_F=\
+	".\Debug\fft_interface_module.mod"\
+	".\Debug\precision.mod"\
+	
+
+!IF  "$(CFG)" == "convert_output_format - Win32 Release"
+
+!ELSEIF  "$(CFG)" == "convert_output_format - Win32 Debug"
+
+# ADD F90 /debug:full /real_size:32
+
+!ENDIF 
+
+# End Source File
+# Begin Source File
+
+SOURCE=..\..\..\fft\fft.interface.temperton.f90
+DEP_F90_FFT_I=\
+	".\Debug\precision.mod"\
+	
+
+!IF  "$(CFG)" == "convert_output_format - Win32 Release"
+
+!ELSEIF  "$(CFG)" == "convert_output_format - Win32 Debug"
+
+# ADD F90 /debug:full /real_size:32
+
+!ENDIF 
+
+# End Source File
+# Begin Source File
+
+SOURCE=..\..\..\fft\fftpacktvms.f
+
+!IF  "$(CFG)" == "convert_output_format - Win32 Release"
+
+!ELSEIF  "$(CFG)" == "convert_output_format - Win32 Debug"
+
+# ADD F90 /debug:full /real_size:64
+# SUBTRACT F90 /check:bounds
+
+!ENDIF 
+
 # End Source File
 # Begin Source File
 

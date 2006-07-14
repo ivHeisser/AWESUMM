@@ -52,20 +52,20 @@ SUBROUTINE write_unstructured_vtk( active_pts, n_active_pts, nwlt_loc, nxyz_out,
                 xyz(indx(active_pts(i),1),1), xyz(indx(active_pts(i),2),2),xyz(indx(active_pts(i),3),3)
     END DO
 
-    !WRITE (1,'( "" )' )
+    !WRITE (1,'( " " )' )
     !WRITE (1,'( "CELLS "  ,2(i , 1X) )' ) nwlt_loc , 2*nwlt_loc
     !DO i=1,nwlt_loc
     !       WRITE (1,'(2( i,1X))') &
     !            1, i-1
     !END DO
 
-    !WRITE (1,'( "" )' )
+    !WRITE (1,'( " " )' )
     !WRITE (1,'( "CELL_TYPES "  , i12 )' ) nwlt_loc
     !DO i=1,nwlt_loc
     !       WRITE (1,'("1")') 
     !END DO
 
-!!$    WRITE (1,'( "" )' )
+!!$    WRITE (1,'( " " )' )
 !!$    WRITE (1,'( "CELL_DATA ", i12 )' ) nwlt_loc
 !!$    WRITE (1,'( "SCALARS scalars float" )' )
 !!$    WRITE (1,'( "LOOKUP_TABLE default" )' )
@@ -73,7 +73,7 @@ SUBROUTINE write_unstructured_vtk( active_pts, n_active_pts, nwlt_loc, nxyz_out,
 !!$           WRITE (1,'( E12.5 )') c(i)
 !!$    END DO
 
-    WRITE (IUNIT,'( "" )' )
+    WRITE (IUNIT,'( " " )' )
     WRITE (IUNIT,'( "POINT_DATA ", i12 )' )  n_active_pts
 
     WRITE (IUNIT,'( "SCALARS " , A , " float 3" )' ) field_label
@@ -82,7 +82,7 @@ SUBROUTINE write_unstructured_vtk( active_pts, n_active_pts, nwlt_loc, nxyz_out,
            WRITE (IUNIT,'( 3(E12.5, " ") )') c(active_pts(i),:) 
     END DO
 
-    WRITE (IUNIT,'( "" )' )
+    WRITE (IUNIT,'( " " )' )
 
     WRITE (IUNIT,'( "SCALARS max_level float 1" )' )
     WRITE (IUNIT,'( "LOOKUP_TABLE default" )' )
@@ -137,7 +137,7 @@ SUBROUTINE write_structured_vtk( u_out, nwlt_loc, nxyz_out, max_nxyz,  xx_out,it
  
     !
 	! Now write a structured data set 
-    WRITE (IUNIT,'( "" )' )
+    WRITE (IUNIT,'( " " )' )
     WRITE (IUNIT,'( "DATASET STRUCTURED_POINTS" )' )
     WRITE (IUNIT,'( "DIMENSIONS ", 3( i4.4 ," ") )' ) nxyz_out + 1 - prd !grid dimensions
     WRITE (IUNIT,'( "ORIGIN "  , 3( E12.5 ," ") )' ) xx_out(0,1:3)   !grid origin
@@ -153,7 +153,7 @@ SUBROUTINE write_structured_vtk( u_out, nwlt_loc, nxyz_out, max_nxyz,  xx_out,it
 	!grid spacing between points
     WRITE (IUNIT,'( "SPACING " , 3( E12.5 ," ") )' ) xx_out(1,1)-xx_out(0,1), xx_out(1,2)-xx_out(0,2),xx_out(1,3)-xx_out(0,3)
 
-    WRITE (IUNIT,'( "" )' )
+    WRITE (IUNIT,'( " " )' )
 
 	!# of points on grid
     WRITE (IUNIT,'( "POINT_DATA ", i12 )' ) (nxyz_out(1) + 1 - prd(1) )* (nxyz_out(2) + 1 - prd(2) )*(nxyz_out(3) + 1 - prd(3) )
