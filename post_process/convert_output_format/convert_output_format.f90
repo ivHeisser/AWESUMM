@@ -70,8 +70,7 @@ PROGRAM convert_output_format
   REAL(pr)       :: the_tke,the_tdiss
   REAL(pr)       :: viscosity
   REAL(pr) ,DIMENSION(:,:), ALLOCATABLE :: vort
-  REAL(pr) ,DIMENSION(:), ALLOCATABLE :: vort_mag, u_tmp
-
+  REAL(pr) ,DIMENSION(:), ALLOCATABLE :: vort_mag, u_tmp, vort_mag2
 
 ! stuff from read_input()
   REAL(pr)       :: eps_init,eps_run
@@ -324,8 +323,8 @@ PRINT *,' MINMAXVAL(u(1:nwlt,3)) = ', MINVAL(u(1:nwlt,3)), MAXVAL(u(1:nwlt,3))
 	!VORTICITY
     ! *********************************************************************************
 	IF( calc_vorticity) THEN
-	     ALLOCATE(vort(1:nwlt,3)) ! vorticity plus magnitude
-	     ALLOCATE(vort_mag(1:nwlt)) ! vorticity plus magnitude
+	     ALLOCATE(vort(1:nwlt,3)) ! vorticity 
+	     ALLOCATE(vort_mag(1:nwlt)) ! vorticity magnitude
 
 	 	 !
 		 ! Initialize the field database
@@ -397,10 +396,10 @@ PRINT *,' MINMAXVAL(u(1:nwlt,3)) = ', MINVAL(u(1:nwlt,3)), MAXVAL(u(1:nwlt,3))
 		END IF
 
 
-         !
-		 ! Transform u (velocity) into real space
-		 !
-		 CALL c_wlt_trns (u, dim, 1, dim, HIGH_ORDER, WLT_TRNS_INV)
+        !
+		! Transform u (velocity) into real space
+		!
+		CALL c_wlt_trns (u, dim, 1, dim, HIGH_ORDER, WLT_TRNS_INV)
 
 		PRINT *,' '
 		PRINT *,' Velocity in real space '
@@ -412,10 +411,10 @@ PRINT *,' MINMAXVAL(u(1:nwlt,3)) = ', MINVAL(u(1:nwlt,3)), MAXVAL(u(1:nwlt,3))
 		! Take vorticity magnitude from solution file if it there.
 		!
 
-	   DO i = 1,n_var
+	    DO i = 1,n_var
 		   
 		   PRINT *,u_variable_names( i ),MINVAL(u(1:nwlt,i)) ,MAXVAL(u(1:nwlt,i)) 
-       END DO
+        END DO
 
 		i = 0
 		found = .FALSE.
@@ -425,7 +424,7 @@ PRINT *,' MINMAXVAL(u(1:nwlt,3)) = ', MINVAL(u(1:nwlt,3)), MAXVAL(u(1:nwlt,3))
 
 		   if( INDEX(u_variable_names( i ),'Pressure') /= 0 ) found = .TRUE.
         END DO
-		IF( found ) THEN
+		!IF( found ) THEN
 
 		   PRINT *,'Taking Vorticity magnitude from the solution file..'
 		   !take vorticity from the solution file
@@ -441,20 +440,24 @@ PRINT *,' MINMAXVAL(u(1:nwlt,3)) = ', MINVAL(u(1:nwlt,3)), MAXVAL(u(1:nwlt,3))
 		   CALL c_wlt_trns (vort_mag, 1, 1, 1, HIGH_ORDER, WLT_TRNS_INV)
            PRINT *,'real MINMAXVAL(vort_mag(:)) ',MINVAL(vort_mag(:)) ,MAXVAL(vort_mag(:)) 
 
-		ELSE
+		!ELSE
 
 			 !
 			 ! calculate vorticity from velocity 
 			 ! (starting and ending with u in real space)
-		 
+		 	 ALLOCATE(vort_mag2(1:nwlt)) ! vorticity magnitude
+
 			 CALL cal_vort (u(:,1:dim), vort(:,1:dim), nwlt)
 			 IF(dim==3) THEN
-				vort_mag(:) = SQRT(vort(:,1)**2.0_pr + vort(:,2)**2.0_pr + vort(:,3)**2.0_pr )
+				vort_mag2(:) = SQRT(vort(:,1)**2.0_pr + vort(:,2)**2.0_pr + vort(:,3)**2.0_pr )
 			 ELSE IF(dim==2) THEN
-				vort_mag(:) = SQRT(vort(:,1)**2.0_pr + vort(:,2)**2.0_pr )
+				vort_mag2(:) = SQRT(vort(:,1)**2.0_pr + vort(:,2)**2.0_pr )
 			 END IF	
-        END IF
+			 PRINT *,'MAXVAL(ABS(vort_mag2(1:nwlt) - vort_mag(1:nwlt)) ', &
+			    MAXVAL(ABS(vort_mag2(1:nwlt) - vort_mag(1:nwlt)))
 
+        !END IF
+stop
         !
 		! Put velocity is in wlt space 
         CALL c_wlt_trns (u, dim, 1, dim, HIGH_ORDER, WLT_TRNS_FWD)
