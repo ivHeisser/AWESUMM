@@ -1,4 +1,5 @@
-function  plot_turb_stats(Ntotal, DIR, file,iter_range_in,eps,eps_simulation, viscity,fig,plotnum,legendstr,do_movie,plotDir,max_x_axis)
+function  plot_turb_stats(Ntotal, DIR, file,iter_range_in,eps,eps_simulation, viscity,fig,...
+      plotnum,legendstr,do_movie,plotDir,max_x_axis,plot_prepost)
 global POSTPROCESS_DIR
 global lw
 global lspec
@@ -40,17 +41,29 @@ if( length(iter_range_in) == 1 )
 %else
 %    hold on
 %end
-% Plot line width
+% Plot line widthfiguire
 
-% BW and color for thesis for presentation
-if( 1)
-if(plotnum==1) ;lclr = lspec(1,:) ;end
-if(plotnum==2) ;lclr = lspec(2,:);end
-if(plotnum==3) ;lclr = lspec(3,:);end
+% BW omly for paper
+if( 0)
+if(plotnum==1) ;lclr = 'k--' ;end
+if(plotnum==2) ;lclr = 'k--' ;end
+if(plotnum==3) ;lclr = 'k-.'  ;end
 if(plotnum==4) ;lclr = lspec(4,:);end
 if(plotnum==5) ;lclr = lspec(5,:);end
 if(plotnum==6) ;lclr = lspec(6,:);end
 end
+
+% BW and color for thesis for presentation
+if( 0)
+if(plotnum==1) ;lclr = lspec(1,:);lclr_rts = [lspec(1,1:1), ':']; end
+if(plotnum==2) ;lclr = lspec(2,:);lclr_rts = [lspec(2,1:1), ':'];end
+if(plotnum==3) ;lclr = lspec(3,:);lclr_rts = [lspec(3,1:1), ':'];end
+if(plotnum==4) ;lclr = lspec(4,:);lclr_rts = [lspec(4,1:1), ':'];end
+if(plotnum==5) ;lclr = lspec(5,:);lclr_rts = [lspec(5,1:1), ':'];end
+if(plotnum==6) ;lclr = lspec(6,:);lclr_rts = [lspec(6,1:1), ':'];end
+end
+lclr = lspec(plotnum,:);
+lclr_rts = [lspec(plotnum,1:1), ':'];
 
 % color for presentation
 if(0)
@@ -68,6 +81,13 @@ if(plotnum==11) ;lclr = 'b';end
 if(plotnum==12) ;lclr = 'g';end
 end
 
+%clear plots if this is the first data series (plotnum==1) 
+if(plotnum == 1)
+  for i=1:10
+     setup_fig(fig+i,'')
+     clf;hold off
+   end
+end
 if( eps == 0.0 )
     spectrafile = [DIR '/' file];
 else
@@ -91,32 +111,39 @@ fprintf('Base file name: %s \n', spectrafile )
  %       !\rm inp.dat
  %   end
  %end
- if( exist( [ spectrafile num2str( iter_range(1),'%4.4d') '.spectra'] ) ~= 2  | ...
+ 
+ %
+ % Biuld spectra is not there Olny if .turbstats file exists. This is an
+ %  indicator that the postprocessing has been done..
+ %
+ if( exist( [ spectrafile 'turbstats'] ) )
+     
+    if( exist( [ spectrafile num2str( iter_range(1),'%4.4d') '.spectra'] ) ~= 2  | ...
          exist( [ spectrafile num2str( iter_range(2),'%4.4d') '.spectra'] ) ~= 2 ) 
-    ffl=  'inp.dat';
-    fid = fopen(ffl,'w');
-    fprintf(fid,'%s\n',  file );
-    fprintf(fid,'%7i %7i  %12.5e %12.5e %12.5e ',...
-	   iter_range(1),iter_range(2) , eps , eps_simulation, viscity);
-    status = fclose(fid);
-    if( isunix ) 
-        eval(['!' POSTPROCESS_DIR '/stats_isoturb/c_wlt_turbstats.out'])
-    else %assumed to be windows visual fortran
-        eval(['!' POSTPROCESS_DIR '/stats_isoturb/Debug/stats_isoturb.exe'])
-    end
-    !\rm inp.dat
+        ffl=  'inp.dat';
+        fid = fopen(ffl,'w');
+        fprintf(fid,'%s\n',  file );
+        fprintf(fid,'%7i %7i  %12.5e %12.5e %12.5e ',...
+	    iter_range(1),iter_range(2) , eps , eps_simulation, viscity);
+        status = fclose(fid);
+        if( isunix ) 
+            eval(['!' POSTPROCESS_DIR '/stats_isoturb/c_wlt_turbstats.out'])
+        else %assumed to be windows visual fortran
+            eval(['!' POSTPROCESS_DIR '/stats_isoturb/Debug/stats_isoturb.exe'])
+        end
+        !\rm inp.dat
+    end 
 end
 
-
-if( exist( [ spectrafile '.turbstats'] ) )
-    fstat = load( [ spectrafile '.turbstats'] );
+if( exist( [ spectrafile 'turbstats'] ) )
+    fstat = load( [ spectrafile 'turbstats'] );
     
 
-
+    
     %%%%%%%%%%%%%%%%%
     %tke
-    setup_fig(fig)
-    if(plotnum == 1) ;clf;end
+    setup_fig(fig,'TKE')
+    %if(plotnum == 1) ;clf;end
     if(plotnum>1) ;hold on;end
     plot(fstat(:,1),fstat(:,10)./maxtke,[lclr ],'LineWidth',lw);hold on
     %plot([ 0.08 0.08], [0 .80],'k','LineWidth',lw); % station 1
@@ -138,8 +165,8 @@ if( exist( [ spectrafile '.turbstats'] ) )
 
     %%%%%%%%%%%%%%%%%
     %dissipation
-    setup_fig(fig+2)
-    if(plotnum == 1) ;clf;end
+    setup_fig(fig+2,'Diss')
+    %if(plotnum == 1) ;clf;end
     if(plotnum>1) ;hold on;end
     plot(fstat(:,1),fstat(:,22)./maxdiss,[lclr ],'LineWidth',lw)
     axis([0 max_x_axis 0 1]);
@@ -156,13 +183,15 @@ if( exist( [ spectrafile '.turbstats'] ) )
     end
     %eval(['print -dpsc2 ' file '.tkediss.eps']);
 
-    setup_fig(fig+3)
-    if(plotnum == 1) ;clf;end
+    setup_fig(fig+3,'Compression')
+    %if(plotnum == 1) ;clf;end
     %%%%%%%%%%%%%%%%%
     % compression
-    if(plotnum>1) ;hold on;end
+    %if(plotnum>1) ;hold on;end
     plot(fstat(:,1),100.0* (1.0-fstat(:,7)/Ntotal),[lclr ],'LineWidth',lw)
-    axis([0 max_x_axis 80 100]);
+    hold on;
+    % axis([0 max_x_axis 80 100]);
+    axis([0 max_x_axis 0 100]);
     if(usegrid) grid on; end;
     title('% wavelet compression')
     ylabel('% compression');
@@ -175,8 +204,8 @@ if( exist( [ spectrafile '.turbstats'] ) )
     
         %%%%%%%%%%%%%%%%%
     % scl
-    setup_fig(fig+4)
-    if(plotnum == 1) ;clf;hold off;end    
+    setup_fig(fig+4,'Thresh. Scale')
+    %if(plotnum == 1) ;clf;hold off;end    
     if(plotnum>1) ;hold on;end
     plot(fstat(:,1),fstat(:,4),[lclr ]); hold on
     plot(fstat(:,1),fstat(:,5),[lclr ])
@@ -198,8 +227,8 @@ if( exist( [ spectrafile '.turbstats'] ) )
   
     %%%%%%%%%%%%%%%%%
     % Skewness of velocity
-    setup_fig(fig+5)
-    if(plotnum == 1) ;clf;hold off;end    
+    setup_fig(fig+5,'Skewness du_i/dx_j')
+    %if(plotnum == 1) ;clf;hold off;end    
     if(plotnum>1) ;hold on;end
     plot(fstat(:,1),fstat(:,16),[lclr ],'LineWidth',lw); hold on
     set(gca,'XLim',[0 max_x_axis ])
@@ -216,16 +245,71 @@ if( exist( [ spectrafile '.turbstats'] ) )
 end
 
 %
+% Plot from ._log file
+%
+if( plot_prepost == 1 ) % plot from pre post proccessing files
+if( exist( [ spectrafile '_log'] ) )
+    fstat = load( [ spectrafile '_log'] );
+    %%%%%%%%%%%%%%%%%
+    % compression
+    setup_fig(fig+3,'Compression')
+    %if(plotnum == 1) ;clf;end
+    if(plotnum>1) ;hold on;end
+    %HACK becuase giuliano changed column 5 of log file
+    if fstat(1,5) < 1.0 % already compression
+        plot(fstat(:,1),100.0* fstat(:,5),[lclr_rts ],'LineWidth',lw)
+    else % col 5 is nwlt
+        plot(fstat(:,1),100.0* (1.0-fstat(:,5)/Ntotal),[lclr_rts ],'LineWidth',lw)
+    end
+    axis([0 max_x_axis 80 100]);
+    if(usegrid) grid on; end;
+    title('% wavelet compression')
+    ylabel('% compression');
+    xlabel('time ');
+     if(plotnum>1)
+        add2legend([legendstr ' from user stats']);
+    else
+        legend([legendstr ' from user stats']);
+    end
+end
+end
+%
 % plot Model coeff
 if( exist( [ spectrafile 'case_isoturb.log'] )  )
     
     fturb = load( [ spectrafile 'case_isoturb.log'] );
-    
+
+
+if( plot_prepost == 1 ) % plot from pre post proccessing files
+        
+    %%%%%%%%%%%%%%%%%
+    %tke
+    setup_fig(fig,'TKE')
+    %if(plotnum == 1) ;clf;end
+    if(plotnum>1) ;hold on;end
+    plot(fturb(:,1),fturb(:,2)./maxtke,[lclr_rts ],'LineWidth',lw);hold on
+    %plot([ 0.08 0.08], [0 .80],'k','LineWidth',lw); % station 1
+    %plot([ 0.16 0.16], [0 .60],'k','LineWidth',lw); % station 2
+    %text( 0.06, .85, 'Station 1','FontSize',24,'FontName','Times');
+    %text( 0.14, .65, 'Station 2','FontSize',24,'FontName','Times');
+    axis([0  max_x_axis 0 1]);
+    if(usegrid) grid on; end;
+    title('Total KE and Dissipation')
+    ylabel('energy');
+    xlabel('time');
+     if(plotnum>1)
+        add2legend([legendstr ' from user stats']);
+    else
+        legend([legendstr ' from user stats']);
+    end
+end
+
+
     if( length(fturb(1,:)) >= 3 )
         %%%%%%%%%%%%%%%%%
         % Cs
-        setup_fig(fig+6)
-        if(plotnum == 1) ;clf;hold off;end
+        setup_fig(fig+6,'SGS model Coeff Cs')
+        %if(plotnum == 1) ;clf;hold off;end
 	
       
         if(plotnum>1) ;hold on;end
@@ -250,8 +334,8 @@ if( exist( [ spectrafile 'case_isoturb.log'] )  )
     %%%%%%%%%%%%%%%%%
     % total_resolved diss
     if( length(fturb(1,:)) >= 4)
-        setup_fig(fig+7)
-        if(plotnum == 1) ;clf;hold off;end
+        setup_fig(fig+7,'Viscous Dissipation')
+        %if(plotnum == 1) ;clf;hold off;end
 	
        
         if(plotnum>1) ;hold on;end
@@ -283,8 +367,8 @@ if( exist( [ spectrafile 'case_isoturb.log'] )  )
        %%%%%%%%%%%%%%%%%
     % total_sgs diss
      if( length(fturb(1,:)) >= 5 )
-		setup_fig(fig+8)
-		if(plotnum == 1) ;clf;hold off;end
+		setup_fig(fig+8,'SGS Diss')
+		%if(plotnum == 1) ;clf;hold off;end
 		
 		
 		if(plotnum>1) ;hold on;end
@@ -311,8 +395,8 @@ if( exist( [ spectrafile 'case_isoturb.log'] )  )
     % viscous plus total_sgs diss
      if(0) %not used for now
         if( length(fturb(1,:)) >= 5 )
-		    setup_fig(fig+9)
-	        if(plotnum == 1) ;clf;hold off;end
+		    setup_fig(fig+9,'total_sgs diss')
+	        %if(plotnum == 1) ;clf;hold off;end
 		
 		
 		    if(plotnum>1) ;hold on;end
@@ -335,6 +419,35 @@ if( exist( [ spectrafile 'case_isoturb.log'] )  )
 		    end
         end
     end
+    
+    
+    
+    %%%%%%%%%%%%%%%%%
+    % percent sgs diss
+     
+        if( length(fturb(1,:)) >= 5 )
+		    setup_fig(fig+9,'% SGS Diss')
+	        %if(plotnum == 1) ;clf;hold off;end
+		
+		
+		    if(plotnum>1) ;hold on;end
+            plot(fturb(:,1),( 100.0 * fturb(:,5)./(fturb(:,4) + fturb(:,5))), [lclr ],'LineWidth',lw)
+		    set(gca,'XLim',[0 max_x_axis ])
+            axis([0 max_x_axis 0 100]);     
+            if(usegrid) grid on; end;
+		
+		    %axis([0 .61 0 500]);
+		    title('Percent (modeled) SGS Dissipation')
+		    ylabel('% (modeled) SGS Dissipation');
+		    xlabel('time');
+            if(plotnum>1)
+                add2legend(legendstr);
+		    else
+                legend(legendstr);
+		    end
+        end
+        
+        
     %END 
     %%%%%%%%%%%%%%%%%
     
@@ -342,14 +455,14 @@ if( exist( [ spectrafile 'case_isoturb.log'] )  )
     
 else
     for i=6:8
-        setup_fig(fig+i)
+        setup_fig(fig+i,'')
         if(plotnum == 1) ;clf;hold off;end
     end
 end
 
 if( domovie ~= -1 ) 
 %plot spectra
-setup_fig(fig+1)
+setup_fig(fig+1,'E. SPectra')
 if(plotnum == 1) ;clf;end
 
 %setup avi movie
@@ -388,8 +501,8 @@ hold off
 end
 
 
-function setup_fig(num)
+function setup_fig(num,title)
 figure(num)
 set(gca,'FontSize',24); %24 good for including in 2 col tex output
 set(gca,'FontName','Times')
-set(gcf,'Position',[177 96 969 812] )
+set(gcf,'Name',title); %set the window title

@@ -17,6 +17,7 @@ end
 
 if( presentation_type == 0 )
   set(a,'FontSize',10)
-else if ( presentation_type == 1 )
+elseif ( presentation_type == 1 )
   set(a,'FontSize',24)
 end
+
