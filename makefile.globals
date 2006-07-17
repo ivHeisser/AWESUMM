@@ -140,6 +140,8 @@ ENDIENNESS = ENDIENNESS_SMALL
 FTAR =  cvzf
 FC      =   pgf90
 FC77    =   pgf77
+CC      =   gcc
+VTKLIB  =   -I/usr/include/vtk -L/usr/lib/vtk  -lvtkCommon -lvtkFiltering -lvtkIO -lvtkGraphics
 # NOTE f77  fftpacktvms.f will give error if bounds checking is used...
 
 #unoptimized

@@ -557,12 +557,16 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
            END DO
 
            IF( found ) THEN
-              IF(u_slot /= i) THEN
+              IF(u_slot /= i .AND. .NOT. do_read_all_vars ) THEN
                  WRITE(*,'("i=",I8," u_slot=",I8)') i,u_slot
                  WRITE(*,'("WARNING: SUBROUTINE read_solution - possible error u_slot /= i")') 
               END IF
-              u_slot = i !put var in same place as its name in u_variable_names
-              PRINT *, 'Reading var: ', tmp_name_str , i
+			  IF( do_read_all_vars ) THEN
+			     u_slot = num_found ! if getting all the vars we just put it in the next slot
+			  ELSE
+                 u_slot = i !put var in same place as its name in u_variable_names
+              END IF
+			  PRINT *, 'Reading var: ', tmp_name_str , i
            ELSE
               !Not found so we need to read over this var
               !
@@ -574,7 +578,7 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
            !
 		   ! Save the variable name if we are doing do_read_all_vars
 		   !
-           IF( do_read_all_vars ) u_variable_names( i ) = tmp_name_str
+           IF( do_read_all_vars ) u_variable_names( u_slot ) = tmp_name_str
 
            IF( num_found == len_uvars ) THEN
               done = .TRUE.

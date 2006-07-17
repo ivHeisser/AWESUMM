@@ -50,7 +50,7 @@ PROGRAM convert_output_format
 
   INTEGER   :: idim!, dim
   LOGICAL   :: make_non_adaptive_binary, make_non_adaptive_ascii, make_real_space,calc_vorticity
-  LOGICAL   :: 	 new_grid , make_adaptive_wcells 
+  LOGICAL   :: 	 new_grid , make_adaptive_wcells,found 
   INTEGER   :: 	 j_mn_init     
   INTEGER   :: begin_station_num, end_station_num
   INTEGER   :: station_num !station # in saved solution file name
@@ -69,8 +69,8 @@ PROGRAM convert_output_format
   REAL(pr)       :: pi2
   REAL(pr)       :: the_tke,the_tdiss
   REAL(pr)       :: viscosity
-  REAL(pr) ,DIMENSION(:,:), ALLOCATABLE :: vort, u_tmp
-  REAL(pr) ,DIMENSION(:), ALLOCATABLE :: vort_mag
+  REAL(pr) ,DIMENSION(:,:), ALLOCATABLE :: vort
+  REAL(pr) ,DIMENSION(:), ALLOCATABLE :: vort_mag, u_tmp
 
 
 ! stuff from read_input()
@@ -79,7 +79,7 @@ PROGRAM convert_output_format
   REAL(pr)       ::  scl_fltwt !weight for temporal filter on scl
 
   REAL(pr)       ::     tend,cflmax,cflmin,dtwrite
-  INTEGER        ::    j_filt,j_lev_old
+  INTEGER        ::    j_filt,j_lev_old,j_lev_a, nxyz_a(1:3)
   INTEGER, DIMENSION(-1:1) :: ij_adj, adj_type
 
 
@@ -206,23 +206,6 @@ PROGRAM convert_output_format
      DO i=1,n_var
 	    n_var_index(i) = i
 	 END DO
-!---------------------
-!  ALLOCATE (u_variable_names(1:n_var) )
-!  u_variable_names(:) = ' '
-  
-  ! make format for reading u_variable_names_fmt
-!  WRITE(u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
-
-  ! In integrated variables (3D)
-!  WRITE (u_variable_names(1), u_variable_names_fmt) 'Velocity_u_@t  '
-!  WRITE (u_variable_names(2), u_variable_names_fmt) 'Velocity_v_@t  '
-!  IF( dim == 3 ) WRITE (u_variable_names(3), u_variable_names_fmt) 'Velocity_w_@t  '
-
-  !WRITE (u_variable_names(dim+1), u_variable_names_fmt) 'Vorticity_u  '
-  !IF( dim == 3) THEN
-!	WRITE (u_variable_names(dim+2), u_variable_names_fmt) 'Vorticity_v  '
-!	WRITE (u_variable_names(dim+3), u_variable_names_fmt) 'Vorticity_w  '
-!  END IF
 
 !-------------------------------
      ! set j_out (the max level in the inverse transform) to j_lev 
@@ -257,10 +240,10 @@ PROGRAM convert_output_format
 
  
 !     END IF !make_non_adaptive
-
-PRINT *,' MAXVAL(ABS(u(1:nwlt,1))) = ', MAXVAL(ABS(u(1:nwlt,1)))
-PRINT *,' MAXVAL(ABS(u(1:nwlt,2))) = ', MAXVAL(ABS(u(1:nwlt,2)))
-PRINT *,' MAXVAL(ABS(u(1:nwlt,3))) = ', MAXVAL(ABS(u(1:nwlt,3)))
+PRINT *,' Wavelet Coefficients of Velocity'
+PRINT *,' MINMAXVAL(u(1:nwlt,1)) = ', MINVAL(u(1:nwlt,1)), MAXVAL(u(1:nwlt,1))
+PRINT *,' MINMAXVAL(u(1:nwlt,2)) = ', MINVAL(u(1:nwlt,2)), MAXVAL(u(1:nwlt,2))
+PRINT *,' MINMAXVAL(u(1:nwlt,3)) = ', MINVAL(u(1:nwlt,3)), MAXVAL(u(1:nwlt,3))
 !PRINT *,' MAXVAL(ABS(u(1:nwlt,4))) = ', MAXVAL(ABS(u(1:nwlt,4)))
 !PRINT *,' MAXVAL(ABS(u(1:nwlt,5))) = ', MAXVAL(ABS(u(1:nwlt,5)))
 !PRINT *,' MAXVAL(ABS(u(1:nwlt,6))) = ', MAXVAL(ABS(u(1:nwlt,6)))
@@ -296,9 +279,9 @@ PRINT *,' MAXVAL(ABS(u(1:nwlt,3))) = ', MAXVAL(ABS(u(1:nwlt,3)))
 	IF( eps_post > 0.0_pr ) THEN
 	    n_active_pts = 0
 		DO i=1,nwlt
-			IF( u(i,1) > scl(1)*eps_post .OR. &
-			    u(i,2) > scl(2)*eps_post .OR. &
-				u(i,3) > scl(3)*eps_post ) THEN
+			IF( abs(u(i,1)) > scl(1)*eps_post .OR. &
+			    abs(u(i,2)) > scl(2)*eps_post .OR. &
+				abs(u(i,3)) > scl(3)*eps_post ) THEN
 
 				n_active_pts = n_active_pts +1
 				active_pts(n_active_pts) = i !save index into original flat array
@@ -353,10 +336,26 @@ PRINT *,' MAXVAL(ABS(u(1:nwlt,3))) = ', MAXVAL(ABS(u(1:nwlt,3)))
 		 nwltj     = 0
 		 j_lev_old = j_lev
 		 j_mn_init = j_mn
+		 j_lev_a   = j_lev !I do not know what j_lev_a is! but in main it is set to j_lev on startup..
+		 nxyz_a    = nxyz  !I do not know what this is!!
+		 new_grid = .TRUE.
+		 ALLOCATE(n_var_adapt(1:n_var,0:1))
+         n_var_adapt(1:n_var,0:1) = .FALSE.
+		 !ALLOCATE(n_var_index(1:n_var))
+		 DO i=1,n_var
+		   n_var_index=i
+		 END DO
+		 ALLOCATE(n_var_interpolate(1:n_var,0:1))
+         n_var_interpolate=.FALSE.
+		 n_var_exact = 0
 		 CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
 					  j_lev_old, j_lev, j_mn_init, j_mn, j_mx , MAXVAL(nxyz) , nxyz, &
 					 .TRUE. )
 
+		! flag  -  -1 = restart, 0 = in startup code, 1 in main loop
+		!***********************************************************
+		CALL adapt_grid( 0 ,  eps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
+			adj_type, scl ,new_grid)
 
 					     !
 		! write indx out for information
@@ -370,78 +369,111 @@ PRINT *,' MAXVAL(ABS(u(1:nwlt,3))) = ', MAXVAL(ABS(u(1:nwlt,3)))
 		CLOSE(11)
 
 
+        !
+		! the sclale (scl()) saved inthe .res file is already multiplied by eps so to
+		! change the epsilon for postprocessing we do scl()*eps_indx/eps
+		!
+
 		IF( eps_indx > 0.0 ) THEN
 			OPEN( UNIT=11,FILE=TRIM(outputfile)//'.'//name//'.significant_pts.indx',STATUS='UNKNOWN', &
 				FORM='FORMATTED', POSITION='rewind')
-			PRINT *,'Scale eqn 1 = ', scl(1)*eps_indx
-			PRINT *,'Scale eqn 2 = ', scl(2)*eps_indx
-			PRINT *,'Scale eqn 3 = ', scl(3)*eps_indx
+			PRINT *,'Simultion eps =', eps
+            PRINT *,'eps_indx provided for creating indx of significant points =', eps_indx
+			PRINT *,'Simulation Scale eqn 1 = ', scl(1)
+			PRINT *,'Simulation Scale eqn 2 = ', scl(2)
+			PRINT *,'Simulation Scale eqn 3 = ', scl(3)
+
 			j=0
 			DO i=1,nwlt
-				IF( u(i,1) > scl(1)*eps_indx .OR. &
-					u(i,2) > scl(2)*eps_indx .OR. &
-					u(i,3) > scl(3)*eps_indx ) THEN
+				IF( abs(u(i,1)) > scl(1)*eps_indx .OR. &
+					abs(u(i,2)) > scl(2)*eps_indx .OR. &
+					abs(u(i,3)) > scl(3)*eps_indx   ) THEN
 				   WRITE(11,'( 3(i," "))') indx(i,1),indx(i,2),indx(i,3)
 				   j=j+1
 				END IF
 			END DO
 			CLOSE(11)
-			PRINT *,'Number of significant point = ',j
+			PRINT *,'Number of significant points = ',j
 		END IF
 
 
          !
 		 ! Transform u (velocity) into real space
 		 !
-		 !ALLOCATE(n_var_interpolate(1:n_var,2))
-		 !n_var_interpolate = .FALSE.
-		 !n_var_interpolate(1:dim,1) = .TRUE.
-		 !CALL c_wlt_trns_mask(u, u, dim, n_var_interpolate(:,1), n_var_interpolate(:,1), .TRUE. ,&
-		  !	  .FALSE., nwlt, &
-		  !	  nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
-         !ALLOCATE(u_tmp(1:nwlt,1:3))
-         !u_tmp = u
 		 CALL c_wlt_trns (u, dim, 1, dim, HIGH_ORDER, WLT_TRNS_INV)
-		 !
-		 ! calculate vorticity
-		 ! (starting and ending with u in real space)
-	 
-		 CALL cal_vort (u(:,1:dim), vort(:,1:dim), nwlt)
-		 IF(dim==3) THEN
-			vort_mag(:) = SQRT(vort(:,1)**2.0_pr + vort(:,2)**2.0_pr + vort(:,3)**2.0_pr )
-		 ELSE IF(dim==2) THEN
-			vort_mag(:) = SQRT(vort(:,1)**2.0_pr + vort(:,2)**2.0_pr )
-		 END IF	
-     
-		! CALL c_wlt_trns_mask(u, u, dim, n_var_interpolate(:,1), n_var_interpolate(:,1), .TRUE. ,&
-		!	  .FALSE., nwlt, &
-		!	  nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
-        CALL c_wlt_trns (u, dim, 1, dim, HIGH_ORDER, WLT_TRNS_FWD)
- 
-   
-        !PRINT *,'maxval(abs(u_tmp(:,1)-u(:,1))) ', maxval(abs(u_tmp(:,1)-u(:,1)))
-        !PRINT *,'maxval(abs(u_tmp(:,2)-u(:,2))) ', maxval(abs(u_tmp(:,2)-u(:,2)))
-        !PRINT *,'maxval(abs(u_tmp(:,3)-u(:,3))) ', maxval(abs(u_tmp(:,3)-u(:,3)))
-		!DEALLOCATE(u_tmp)
-		!stop
+
+		PRINT *,' '
+		PRINT *,' Velocity in real space '
+		PRINT *,' MINMAXVAL(u(1:nwlt,1)) = ', MINVAL(u(1:nwlt,1)), MAXVAL(u(1:nwlt,1))
+		PRINT *,' MINMAXVAL(u(1:nwlt,2)) = ', MINVAL(u(1:nwlt,2)), MAXVAL(u(1:nwlt,2))
+		PRINT *,' MINMAXVAL(u(1:nwlt,3)) = ', MINVAL(u(1:nwlt,3)), MAXVAL(u(1:nwlt,3))
+
+        !
+		! Take vorticity magnitude from solution file if it there.
 		!
-		! First put vorticity magnitude into wlt space
-		CALL c_wlt_trns (vort_mag, 1, 1, 1, HIGH_ORDER, WLT_TRNS_FWD)
-		!CALL c_wlt_trns_mask(vort_mag, vort_mag, 1, n_var_interpolate(1,1), &
-		!    n_var_interpolate(1,1), .TRUE. ,&
-		!   .FALSE., nwlt, &
-		 !  nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
+
+	   DO i = 1,n_var
+		   
+		   PRINT *,u_variable_names( i ),MINVAL(u(1:nwlt,i)) ,MAXVAL(u(1:nwlt,i)) 
+       END DO
+
+		i = 0
+		found = .FALSE.
+		DO WHILE( i <= n_var .AND.  .NOT. found ) 
+		   i = i +1
+		   PRINT *,u_variable_names( i ),MINVAL(u(1:nwlt,i)) ,MAXVAL(u(1:nwlt,i)) 
+
+		   if( INDEX(u_variable_names( i ),'Pressure') /= 0 ) found = .TRUE.
+        END DO
+		IF( found ) THEN
+
+		   PRINT *,'Taking Vorticity magnitude from the solution file..'
+		   !take vorticity from the solution file
+		   vort_mag(:) = u(1:nwlt,i)
+
+		   CALL c_wlt_trns (vort_mag, 1, 1, 1, HIGH_ORDER, WLT_TRNS_FWD)
+
+           PRINT *,'coeff MINMAXVAL(vort_mag(:)) ',MINVAL(vort_mag(:)) ,MAXVAL(vort_mag(:)) 
+
+		   CALL write_unstructured_vtk_scalar(active_pts, n_active_pts, nwlt, nxyz, MAXVAL(nxyz),  vort_mag, indx, xx ,it,&
+		   		dim ,j_out, TRIM(outputfile)//'.'//name,'vortMag_wltcoeffs_fromSolutionFile')
+
+		   CALL c_wlt_trns (vort_mag, 1, 1, 1, HIGH_ORDER, WLT_TRNS_INV)
+           PRINT *,'real MINMAXVAL(vort_mag(:)) ',MINVAL(vort_mag(:)) ,MAXVAL(vort_mag(:)) 
+
+		ELSE
+
+			 !
+			 ! calculate vorticity from velocity 
+			 ! (starting and ending with u in real space)
+		 
+			 CALL cal_vort (u(:,1:dim), vort(:,1:dim), nwlt)
+			 IF(dim==3) THEN
+				vort_mag(:) = SQRT(vort(:,1)**2.0_pr + vort(:,2)**2.0_pr + vort(:,3)**2.0_pr )
+			 ELSE IF(dim==2) THEN
+				vort_mag(:) = SQRT(vort(:,1)**2.0_pr + vort(:,2)**2.0_pr )
+			 END IF	
+        END IF
+
+        !
+		! Put velocity is in wlt space 
+        CALL c_wlt_trns (u, dim, 1, dim, HIGH_ORDER, WLT_TRNS_FWD)
+
+   
+		!
+		! First put vorticity into wlt space
+		!!!CALL c_wlt_trns (vort, dim, 1, dim, HIGH_ORDER, WLT_TRNS_FWD)
   
 		!
 		! write velocity unstructured wlt coefficients based on j_lev 
 		! Threshold and only write values > scl()*eps_post
 		!
-		IF( format_num == vtk_format ) THEN
-			CALL write_unstructured_vtk(active_pts, n_active_pts, nwlt, nxyz, MAXVAL(nxyz),  vort(:,1:3), indx, xx ,it,&
-				dim ,j_out, TRIM(outputfile)//'.'//name,'vort_wltcoeffs')
-		END IF
+		!!!IF( format_num == vtk_format ) THEN
+		!!!	CALL write_unstructured_vtk(active_pts, n_active_pts, nwlt, nxyz, MAXVAL(nxyz),  vort(:,1:3), indx, xx ,it,&
+		!!!		dim ,j_out, TRIM(outputfile)//'.'//name,'vort_wltcoeffs')
+		!!!END IF
 
-		DEALLOCATE(vort)
+		!DEALLOCATE(vort)
 
      END IF ! do vorticity
 
@@ -564,6 +596,15 @@ PRINT *,' MAXVAL(ABS(u(1:nwlt,3))) = ', MAXVAL(ABS(u(1:nwlt,3)))
 			    0:nxyz_out(3)), nwlt,nxyz_out,  MAXVAL(nxyz_out),  xx_out ,it,&
 				j_out, TRIM(outputfile)//'.'//name,'vort_fromfft')
 
+
+            !PRINT *,'cmp vort_mag made from cal_vort and fft vort mag (in u_out(1,:,:,:) )'
+ 			!DO i=1,nwlt
+			!	 PRINT *, 'Vi ', vort(i,1) - u_out(1,indx(i,1),indx(i,2),indx(i,3))
+			!	 PRINT *, 'Vj ', vort(i,2) - u_out(2,indx(i,1),indx(i,2),indx(i,3))
+			!	 PRINT *, 'Vk ', vort(i,3) - u_out(3,indx(i,1),indx(i,2),indx(i,3))
+		    !END DO
+
+
             ! output magnitude in raw form
 			u_out(1,0:nxyz_out(1)-prd(1),0:nxyz_out(2)-prd(2),0:nxyz_out(3)-prd(3)) = &
 			  SQRT( &
@@ -576,12 +617,23 @@ PRINT *,' MAXVAL(ABS(u(1:nwlt,3))) = ', MAXVAL(ABS(u(1:nwlt,3)))
 			WRITE(11) u_out(1,0:nxyz_out(1)-prd(1),0:nxyz_out(2)-prd(2),0:nxyz_out(3)-prd(3))
 			close(11)
 
+            !
+			! Compare vort magnitude from the soltuion file to the one generated from
+			! velocity using ffts
+			!
+			ALLOCATE(u_tmp(1:nwlt))
 
+            ! vort magnitude from the ffts
  			DO i=1,nwlt
-				 vort_mag(i) = u_out(1,indx(i,1),indx(i,2),indx(i,3))
+				 u_tmp(i) = u_out(1,indx(i,1),indx(i,2),indx(i,3))
 		    END DO
 
 	  
+	        PRINT *,'MAXVAL(ABS(u_tmp(1:nwlt) - vort_mag(1:nwlt)) ', &
+			    MAXVAL(ABS(u_tmp(1:nwlt) - vort_mag(1:nwlt)))
+
+            DEALLOCATE(u_tmp)
+
 	  output_vort_mag(1) = 1 ! flag to output vorticity mag
 	  IF(make_adaptive_wcells) &
 	    CALL WRITE_VTK_wDelaunay(dim, MAXVAL(nxyz), n_active_pts, nwlt,  dim, indx, active_pts, xx, &
@@ -638,7 +690,7 @@ stop
 	IF( format_num == vtk_format ) THEN
 		CALL write_unstructured_vtk(active_pts, n_active_pts, nwlt, nxyz, MAXVAL(nxyz),  u(:,1:3), indx, xx ,it,&
 			dim ,j_out, TRIM(outputfile)//'.'//name,'velocity')
-      outputfile2 = TRIM(outputfile)//'.'//name//'velocity_wltcoeffs.vtu'//CHAR(0)
+      !outputfile2 = TRIM(outputfile)//'.'//name//'velocity_wltcoeffs.vtu'//CHAR(0)
 	  
 	  output_vort_mag(1) = 1 ! flag to output vorticity mag
 	  IF(make_adaptive_wcells) &

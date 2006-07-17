@@ -53,7 +53,7 @@ MODULE user_case
   REAL (pr) :: LDMtheta !time constant for Langrangian model
   REAL (pr), DIMENSION (:) , ALLOCATABLE :: delta, nuI
   REAL (pr) :: CI !CI, langrangian model diffusion scale coefficient
-  LOGICAL   :: adaptMagVort, adaptNormS, adaptIlm, adaptImm, SpaceTimeAvg, deltaMij
+  LOGICAL   :: adaptMagVort, adaptNormS, adaptIlm, adaptImm, SpaceTimeAvg, deltaMij,outputMagVort
 
 !------------------ from share_vars module --------------------------------------------------------
   REAL (pr) :: total_resolved_diss, total_sgs_diss
@@ -127,7 +127,7 @@ CONTAINS
     ELSE
        n_var_pressure  = dim + 1 !pressure
     END IF
-    IF( adaptMagVort ) THEN
+    IF( adaptMagVort .OR. outputMagVort ) THEN
 	   n_var_additional = n_var_additional +1
 	   n_var_modvort   = n_integrated + n_var_additional ! (wi.wi)^0.5vorticity magnitude
 	END IF
@@ -155,16 +155,17 @@ CONTAINS
     !
     ! In integrated variables (3D)
     IF( dim == 3 ) THEN
-       WRITE (u_variable_names(1), u_variable_names_fmt) 'Velocity_u_@t  '
-       WRITE (u_variable_names(2), u_variable_names_fmt) 'Velocity_v_@t  '
-       WRITE (u_variable_names(3), u_variable_names_fmt) 'Velocity_w_@t  '
+       WRITE (u_variable_names(1), u_variable_names_fmt)    'Velocity_u_@t  '
+       WRITE (u_variable_names(2), u_variable_names_fmt)    'Velocity_v_@t  '
+       WRITE (u_variable_names(3), u_variable_names_fmt)    'Velocity_w_@t  '
        IF(  sgsmodel == 4 )   THEN
           WRITE (u_variable_names(4), u_variable_names_fmt) 'Ilm            '
           WRITE (u_variable_names(5), u_variable_names_fmt) 'Imm            '
-          WRITE (u_variable_names(6), u_variable_names_fmt) 'Pressure  '
+          WRITE (u_variable_names(6), u_variable_names_fmt) 'Pressure       '
        ELSE
-          WRITE (u_variable_names(4), u_variable_names_fmt) 'Pressure  '
-       END IF
+          WRITE (u_variable_names(4), u_variable_names_fmt) 'Pressure       '
+       END IF                                               
+	   IF( outputMagVort) WRITE (u_variable_names(n_var_modvort), u_variable_names_fmt) 'VorticityMag   '
        !WRITE (u_variable_names(5), u_variable_names_fmt) 'Vorticity_u  '
        !WRITE (u_variable_names(6), u_variable_names_fmt) 'Vorticity_v  '
        !WRITE (u_variable_names(7), u_variable_names_fmt) 'Vorticity_w  '
@@ -230,6 +231,7 @@ CONTAINS
     ! setup which variables we will save the solution
     !
     n_var_save(1:n_var_pressure) = .TRUE. ! save all for restarting code
+	if(outputMagVort ) n_var_save(n_var_modvort) = .TRUE. ! save magnitude of vorticity for plotting
 
     !
     !--Time level counters for NS integration
@@ -382,6 +384,11 @@ CONTAINS
    max_eps_scale = 1.0 !default
    call input_real ('max_eps_scale', max_eps_scale, 'default', &
        ' max chang in (eps/eps_old)**2 -1.0 ')
+
+   call input_logical ('outputMagVort',outputMagVort,'stop', &
+       '  outputMagVort, Output vorticity in the station dumps')
+
+
 
   END SUBROUTINE  user_read_input
 
@@ -1383,12 +1390,19 @@ PRINT *,'user_stats(), start = ', start
     REAL(pr) tmp(nwlt,6) !tmp for vorticity
 
     
-    IF( flag == 1 ) THEN ! only in main time int loop, not initial adaptation
+!do always for now    IF( flag == 1 ) THEN ! only in main time int loop, not initial adaptation
        ! Calculate the magnitude vorticity
-	   IF( adaptMagVort ) THEN 
+	   IF( adaptMagVort .OR. outputMagVort ) THEN 
       
           CALL cal_vort (u(:,n0:n0+dim-1), tmp(:,1:3), nwlt)
           u(:,n_var_modvort) = SQRT(tmp(:,1)**2.0_pr + tmp(:,2)**2.0_pr + tmp(:,3)**2.0_pr )
+
+          PRINT *,'real MINMAXVAL(u(:,n_var_modvort)) = ', MINVAL(u(:,n_var_modvort)), MAXVAL(u(:,n_var_modvort))
+		  CALL c_wlt_trns (u(:,n_var_modvort), 1, 1, 1, HIGH_ORDER, WLT_TRNS_FWD)
+          PRINT *,'coef MINMAXVAL(u(:,n_var_modvort)) = ', MINVAL(u(:,n_var_modvort)), MAXVAL(u(:,n_var_modvort))
+		  CALL c_wlt_trns (u(:,n_var_modvort), 1, 1, 1, HIGH_ORDER, WLT_TRNS_INV)
+          PRINT *,'real MINMAXVAL(u(:,n_var_modvort)) = ', MINVAL(u(:,n_var_modvort)), MAXVAL(u(:,n_var_modvort))
+
        END IF
 
        ! Calculate the magnitude of Sij (sqrt(SijSij) )
@@ -1404,7 +1418,7 @@ PRINT *,'user_stats(), start = ', start
           u(:,n_var_modSij) = SQRT( ( tmp(:,1)**2.0_pr + tmp(:,2)**2.0_pr + tmp(:,3)**2.0_pr)  + &
               2.0_pr*(tmp(:,6)**2.0_pr + tmp(:,5)**2.0_pr + tmp(:,6)**2.0_pr) )
        END IF
-    END IF
+!    END IF
 
   END SUBROUTINE user_additional_vars
 

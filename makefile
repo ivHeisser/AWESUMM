@@ -267,7 +267,9 @@ inter: theDB
 # postprocessing to convert output data to different graphics file formats.
 convert: theDB
 	(cd post_process/convert_output_format ; \
-	gmake ENDIENNESS=$(ENDIENNESS) DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT) )
+	gmake ENDIENNESS=$(ENDIENNESS) \
+	DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS) \
+	DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT) )
 
 # spectrum computing
 spectrum: theDB

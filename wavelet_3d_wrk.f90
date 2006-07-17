@@ -69,7 +69,7 @@ MODULE wlt_trns_mod
             init_DB, local_lowpass_filt, update_db_from_u, update_u_from_db_noidices,  weights, wlt_filt, wlt_interpolate, &
             c_wlt_trns_interp, c_wlt_trns_interp_setup, c_wlt_trns_interp_free, & 
             release_memory_DB, c_diff_fast_db, get_indices_by_coordinate,&
-			wrk, indx ! need these as public for convert_output (See if they break others..)
+			 indx ! need this as public for convert_output (See if they break others..)
 
 CONTAINS
 

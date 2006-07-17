@@ -104,34 +104,11 @@ DEP_F90_ADDIT=\
 # End Source File
 # Begin Source File
 
-SOURCE=.\WorkCases\Oleg\HomogeneousTurbulence\case_isoturb_Lagrangian_Mdl.DeltaMij.f90
-DEP_F90_CASE_=\
-	".\Debug\elliptic_mod.mod"\
-	".\Debug\elliptic_vars.mod"\
-	".\Debug\fft_module.mod"\
-	".\Debug\field.mod"\
-	".\Debug\input_file_reader.mod"\
-	".\Debug\io_3D_vars.mod"\
-	".\Debug\misc_vars.mod"\
-	".\Debug\pde.mod"\
-	".\Debug\precision.mod"\
-	".\Debug\share_consts.mod"\
-	".\Debug\share_kry.mod"\
-	".\Debug\sizes.mod"\
-	".\Debug\spectra_module.mod"\
-	".\Debug\util_mod.mod"\
-	".\Debug\util_vars.mod"\
-	".\Debug\vector_util_mod.mod"\
-	".\Debug\wavelet_filters_mod.mod"\
-	".\Debug\wlt_trns_mod.mod"\
-	".\Debug\wlt_trns_util_mod.mod"\
-	".\Debug\wlt_trns_vars.mod"\
-	".\Debug\wlt_vars.mod"\
-	
+SOURCE=.\WorkCases\Dan\HomogeneousTurbulence\case_isoturb_Lagrangian_Mdl.DeltaMij.f90
 # End Source File
 # Begin Source File
 
-SOURCE=.\WorkCases\Oleg\HomogeneousTurbulence\case_isoturb_Lagrangian_Mdl.DeltaMij.PARAMS.f90
+SOURCE=.\WorkCases\Dan\HomogeneousTurbulence\case_isoturb_Lagrangian_Mdl.DeltaMij.PARAMS.f90
 # End Source File
 # Begin Source File
 

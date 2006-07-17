@@ -202,52 +202,6 @@ SUBROUTINE div_field( uu ,u_out  )
   END SUBROUTINE  div_field
 
 
-!
-! does curl u_i
-!! same as  curl() but this version does calculations in place
-!args in Fourier Space
-! u_in
-! v_in
-! w_in
-! u_result
-! v_result
-! w_result
-subroutine curl_ip_fft(u,v,w)
-implicit none
-REAL*8 u(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
-REAL*8 v(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
-REAL*8 w(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
-
-real*8 ur,ui,vr,vi,wr,wi
-integer i,j,k
-
-
-!
-!        -------------------------
-!        
-!        calculate curl u
-!
-!        -------------------------
-! 
-! 
-!
-         do k = 1, nxyz(3)
-            do j = 1, nxyz(2)
-               do i = 1, nxyz(1)+2, 2
-                  ur= u(i,j,k); ui= u(i+1,j,k) 
-                  vr= v(i,j,k); vi= v(i+1,j,k) 
-                  wr= w(i,j,k); wi= w(i+1,j,k) 
-                  u(i,j,k)   =  fac3(k) * vi - fac2(j) * wi
-                  u(i+1,j,k) = -fac3(k) * vr + fac2(j) * wr
-                  v(i,j,k)   =  fac1(i) * wi - fac3(k) * ui
-                  v(i+1,j,k) = -fac1(i) * wr + fac3(k) * ur
-                  w(i,j,k)   =  fac2(j) * ui - fac1(i) * vi
-                  w(i+1,j,k) = -fac2(j) * ur + fac1(i) * vr
-               enddo
-            enddo
-         enddo
-
-end subroutine curl_ip_fft
 
 
 END MODULE

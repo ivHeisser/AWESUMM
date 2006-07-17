@@ -655,6 +655,53 @@ subroutine  tke( uin,vin,win , the_tke, the_int_length )
  
 end subroutine  tke
 
+!
+! does curl u_i
+!! same as  curl() but this version does calculations in place
+!args in Fourier Space
+! u_in
+! v_in
+! w_in
+! u_result
+! v_result
+! w_result
+subroutine curl_ip_fft(u,v,w)
+implicit none
+REAL*8 u(n1+2,n2+1,n3+1)
+REAL*8 v(n1+2,n2+1,n3+1)
+REAL*8 w(n1+2,n2+1,n3+1)
+
+real*8 ur,ui,vr,vi,wr,wi
+integer i,j,k
+
+
+!
+!        -------------------------
+!        
+!        calculate curl u
+!
+!        -------------------------
+! 
+! 
+!
+         do k = 1, n3
+            do j = 1, n2
+               do i = 1, n1+2, 2
+                  ur= u(i,j,k); ui= u(i+1,j,k) 
+                  vr= v(i,j,k); vi= v(i+1,j,k) 
+                  wr= w(i,j,k); wi= w(i+1,j,k) 
+                  u(i,j,k)   =  fac3(k) * vi - fac2(j) * wi
+                  u(i+1,j,k) = -fac3(k) * vr + fac2(j) * wr
+                  v(i,j,k)   =  fac1(i) * wi - fac3(k) * ui
+                  v(i+1,j,k) = -fac1(i) * wr + fac3(k) * ur
+                  w(i,j,k)   =  fac2(j) * ui - fac1(i) * vi
+                  w(i+1,j,k) = -fac2(j) * ur + fac1(i) * vr
+               enddo
+            enddo
+         enddo
+
+end subroutine curl_ip_fft
+
 
 !
 !

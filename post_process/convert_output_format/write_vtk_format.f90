@@ -98,6 +98,101 @@ SUBROUTINE write_unstructured_vtk( active_pts, n_active_pts, nwlt_loc, nxyz_out,
 
 END SUBROUTINE  write_unstructured_vtk
 
+!
+!  WRITE an old style vtk data format file of adaptive points
+! thsi just writes one scalar variable
+!
+! active points is a map into the flat arrays (c,indx,xx) of the n_active_pts that are active.
+!
+SUBROUTINE write_unstructured_vtk_scalar( active_pts, n_active_pts, nwlt_loc, nxyz_out, max_nxyz, c, indx, xyz,it,dim_loc ,j_out,filename,field_label)
+  USE precision
+  USE wlt_trns_util_mod
+  IMPLICIT NONE
+  INTEGER  ,                                   INTENT(IN) ::  nwlt_loc, nxyz_out(1:3)
+  INTEGER  ,                                   INTENT(IN) ::  n_active_pts, active_pts(nwlt_loc)
+  INTEGER  ,                                   INTENT(IN) :: it,dim_loc, j_out
+  REAL (pr), DIMENSION (1:nwlt_loc),           INTENT(IN) :: c
+  INTEGER  , DIMENSION (1:nwlt_loc,1:3),           INTENT(IN) :: indx
+  INTEGER  ,                                   INTENT(IN) :: max_nxyz 
+  REAL (pr), DIMENSION (0:max_nxyz,1:dim_loc) , INTENT(IN) :: xyz
+  CHARACTER(*),                                   INTENT(IN) :: filename
+  CHARACTER(*),                                   INTENT(IN) :: field_label
+
+  CHARACTER (LEN=3)   :: tmpch
+  CHARACTER (LEN=256) :: file_name_written
+  INTEGER             :: i,j,k
+  INTEGER             :: IUNIT  
+
+  IUNIT = 200
+
+  
+
+
+
+    write(*,*) 'write_unstructured_vtk(): File opened to write output field:'
+    PRINT *, 'Writing ', nwlt_loc ,'wlt coefficents to vtk file'
+	file_name_written = TRIM(filename)//"_"//TRIM(field_label)//'.vtk'
+    write(*,*)  TRIM(file_name_written)
+    open(unit=IUNIT, FILE=TRIM(file_name_written), FORM='formatted',RECL=1000)
+
+        !WRITE (1) u_out(ibounds(1):ibounds(2),ibounds(3):ibounds(4),ibounds(5):ibounds(6))
+    WRITE (IUNIT,'( "# vtk DataFile Version 3.0" )' )
+    WRITE (IUNIT,'( "vtk output" )' )
+    WRITE (IUNIT,'( "ASCII" )' )
+ 
+ 
+    WRITE (IUNIT,'( "DATASET UNSTRUCTURED_GRID" )' )
+    WRITE (IUNIT,'( "POINTS ", i12 ," float" )' ) n_active_pts
+    DO i=1,n_active_pts
+           WRITE (IUNIT,'(3( E12.5,1X))') &
+                xyz(indx(active_pts(i),1),1), xyz(indx(active_pts(i),2),2),xyz(indx(active_pts(i),3),3)
+    END DO
+
+    !WRITE (1,'( " " )' )
+    !WRITE (1,'( "CELLS "  ,2(i , 1X) )' ) nwlt_loc , 2*nwlt_loc
+    !DO i=1,nwlt_loc
+    !       WRITE (1,'(2( i,1X))') &
+    !            1, i-1
+    !END DO
+
+    !WRITE (1,'( " " )' )
+    !WRITE (1,'( "CELL_TYPES "  , i12 )' ) nwlt_loc
+    !DO i=1,nwlt_loc
+    !       WRITE (1,'("1")') 
+    !END DO
+
+!!$    WRITE (1,'( " " )' )
+!!$    WRITE (1,'( "CELL_DATA ", i12 )' ) nwlt_loc
+!!$    WRITE (1,'( "SCALARS scalars float" )' )
+!!$    WRITE (1,'( "LOOKUP_TABLE default" )' )
+!!$    DO i=1,nwlt_loc
+!!$           WRITE (1,'( E12.5 )') c(i)
+!!$    END DO
+
+    WRITE (IUNIT,'( " " )' )
+    WRITE (IUNIT,'( "POINT_DATA ", i12 )' )  n_active_pts
+
+    WRITE (IUNIT,'( "SCALARS " , A , " float 1" )' ) field_label
+    WRITE (IUNIT,'( "LOOKUP_TABLE default" )' )
+    DO i=1,n_active_pts
+           WRITE (IUNIT,'( E12.5 )') c(active_pts(i)) 
+    END DO
+
+    WRITE (IUNIT,'( " " )' )
+
+    WRITE (IUNIT,'( "SCALARS max_level float 1" )' )
+    WRITE (IUNIT,'( "LOOKUP_TABLE default" )' )
+    DO i=1,n_active_pts
+           WRITE (IUNIT,'( i12 )') &
+                MAX( ij2j(indx(active_pts(i),1),j_out), ij2j(indx(active_pts(i),2),j_out) , ij2j(indx(active_pts(i),3),j_out))
+    END DO
+
+
+
+  CLOSE(IUNIT)
+
+
+END SUBROUTINE  write_unstructured_vtk_scalar
 
 
 SUBROUTINE write_structured_vtk( u_out, nwlt_loc, nxyz_out, max_nxyz,  xx_out,it,j_out,filename,field_label)
