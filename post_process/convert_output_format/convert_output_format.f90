@@ -70,7 +70,7 @@ PROGRAM convert_output_format
   REAL(pr)       :: the_tke,the_tdiss
   REAL(pr)       :: viscosity
   REAL(pr) ,DIMENSION(:,:), ALLOCATABLE :: vort
-  REAL(pr) ,DIMENSION(:), ALLOCATABLE :: vort_mag, u_tmp, vort_mag2
+  REAL(pr) ,DIMENSION(:), ALLOCATABLE :: vort_mag, u_tmp !, vort_mag2
 
 ! stuff from read_input()
   REAL(pr)       :: eps_init,eps_run
@@ -81,31 +81,6 @@ PROGRAM convert_output_format
   INTEGER        ::    j_filt,j_lev_old,j_lev_a, nxyz_a(1:3)
   INTEGER, DIMENSION(-1:1) :: ij_adj, adj_type
 
-
-! Declare the interface for the C routine we'll call
-!
-!!INTERFACE
-!!FUNCTION write_real_3( u,n, filename , len_filename )
-!!  integer n, len_filename
- !! REAL*8 , DIMENSION(:,:,:,:) :: u 
-!!  CHARACTER*(*)  filename
-  
-!
-! Tell Fortran that this is a C routine we are
-! calling. This establishes default naming and
-! argument passing conventions
-
-!XX!   !DEC$ ATTRIBUTES C :: c_routine
-
-
-!
-! Specify that the CHARACTER arguments are by reference
-! with no hidden length
-
-!XX!   !DEC$ ATTRIBUTES REFERENCE  :: filename
-
-!!END FUNCTION write_real_3
-!!END INTERFACE
 
 
 !
@@ -425,37 +400,38 @@ PRINT *,' MINMAXVAL(u(1:nwlt,3)) = ', MINVAL(u(1:nwlt,3)), MAXVAL(u(1:nwlt,3))
 		   if( INDEX(u_variable_names( i ),'Pressure') /= 0 ) found = .TRUE.
         END DO
 		!IF( found ) THEN
-
-		   PRINT *,'Taking Vorticity magnitude from the solution file..'
+!
+!		   PRINT *,'Taking Vorticity magnitude from the solution file..'
 		   !take vorticity from the solution file
-		   vort_mag(:) = u(1:nwlt,i)
-
-		   CALL c_wlt_trns (vort_mag, 1, 1, 1, HIGH_ORDER, WLT_TRNS_FWD)
-
-           PRINT *,'coeff MINMAXVAL(vort_mag(:)) ',MINVAL(vort_mag(:)) ,MAXVAL(vort_mag(:)) 
-
-		   CALL write_unstructured_vtk_scalar(active_pts, n_active_pts, nwlt, nxyz, MAXVAL(nxyz),  vort_mag, indx, xx ,it,&
-		   		dim ,j_out, TRIM(outputfile)//'.'//name,'vortMag_wltcoeffs_fromSolutionFile')
-
-		   CALL c_wlt_trns (vort_mag, 1, 1, 1, HIGH_ORDER, WLT_TRNS_INV)
-           PRINT *,'real MINMAXVAL(vort_mag(:)) ',MINVAL(vort_mag(:)) ,MAXVAL(vort_mag(:)) 
+!		   vort_mag(:) = u(1:nwlt,i)
+!
+!		   CALL c_wlt_trns (vort_mag, 1, 1, 1, HIGH_ORDER, WLT_TRNS_FWD)
+!
+ !          PRINT *,'coeff MINMAXVAL(vort_mag(:)) ',MINVAL(vort_mag(:)) ,MAXVAL(vort_mag(:)) 
+!
+!		   CALL write_unstructured_vtk_scalar(active_pts, n_active_pts, nwlt, nxyz, MAXVAL(nxyz),  vort_mag, indx, xx ,it,&
+!		   		dim ,j_out, TRIM(outputfile)//'.'//name,'vortMag_wltcoeffs_fromSolutionFile')
+!
+!		   CALL c_wlt_trns (vort_mag, 1, 1, 1, HIGH_ORDER, WLT_TRNS_INV)
+ !          PRINT *,'real MINMAXVAL(vort_mag(:)) ',MINVAL(vort_mag(:)) ,MAXVAL(vort_mag(:)) 
 
 		!ELSE
 
 			 !
 			 ! calculate vorticity from velocity 
 			 ! (starting and ending with u in real space)
-		 	 ALLOCATE(vort_mag2(1:nwlt)) ! vorticity magnitude
 
 			 CALL cal_vort (u(:,1:dim), vort(:,1:dim), nwlt)
 			 IF(dim==3) THEN
-				vort_mag2(:) = SQRT(vort(:,1)**2.0_pr + vort(:,2)**2.0_pr + vort(:,3)**2.0_pr )
+				vort_mag(:) = SQRT(vort(:,1)**2.0_pr + vort(:,2)**2.0_pr + vort(:,3)**2.0_pr )
 			 ELSE IF(dim==2) THEN
-				vort_mag2(:) = SQRT(vort(:,1)**2.0_pr + vort(:,2)**2.0_pr )
+				vort_mag(:) = SQRT(vort(:,1)**2.0_pr + vort(:,2)**2.0_pr )
 			 END IF	
-			 PRINT *,'MAXVAL(ABS(vort_mag2(1:nwlt) - vort_mag(1:nwlt)) ', &
-			    MAXVAL(ABS(vort_mag2(1:nwlt) - vort_mag(1:nwlt)))
-
+!			 PRINT *,'MAXVAL(ABS(vort_mag2(1:nwlt) - vort_mag(1:nwlt)) ', &
+!			    MAXVAL(ABS(vort_mag2(1:nwlt) - vort_mag(1:nwlt)))
+		     CALL write_unstructured_vtk_scalar(active_pts, n_active_pts, nwlt, nxyz, MAXVAL(nxyz),  vort_mag, indx, xx ,it,&
+		   		dim ,j_out, TRIM(outputfile)//'.'//name,'vortMag_wltcoeffs_fromSolutionFile')
+!
         !END IF
 stop
         !

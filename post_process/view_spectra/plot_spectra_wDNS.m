@@ -41,6 +41,7 @@ lw = 2
  
 figure(fig_num);close(fig_num); 
 
+last=0
 if RUN2_spectra_file == '' 
    last = 1
 end

@@ -95,18 +95,18 @@ BiCGSTABflag = F              	#  BiCGSTABflag
 Jacoby_correction = T           # Jacoby_correction
 multigrid_correction = T        # multigrid_correction
 GMRES_correction  = T           # GMRES_correction 
-kry_p = 3			#  kry_p
+kry_p = 4			#  kry_p
 kry_perturb = 3			#  kry_perturb
-kry_p_coarse = 100           	#  kry_p_coarse
+kry_p_coarse = 1000           	#  kry_p_coarse
 len_bicgstab = 6             	#  len_bicgstab
-len_bicgstab_coarse = 100	#  len_bicgstab_coarse
-len_iter = 3             	#  len_iter
+len_bicgstab_coarse = 0	        #  len_bicgstab_coarse
+len_iter = 5             	#  len_iter
 
 W0 = 1.0000000e+00 	#  W0 underrelaxation factor for inner V-cycle
 W1 = 1.0000000e+00 	#  W1 underrelaxation factor on the finest level
 W2 = 0.6000000e+00 	#  W2 underrelaxation factor for weighted Jacoby (inner points)
 W3 = 1.0000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary points)
-W_min = 1.00000e-02	#  W_min correcton factor 
+W_min = 1.00000e-00	#  W_min correcton factor 
 W_max = 1.00000e-00 	#  W_max correction factor 
 
 obstacle = F              	# imask !TRUE  - there is an obstacle defined

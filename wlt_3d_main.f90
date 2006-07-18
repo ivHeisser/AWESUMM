@@ -658,8 +658,8 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
         ALLOCATE(sgs_mdl_force(1:nwlt, n_integrated))
         PRINT *,' Reallocating sgs_mdl_force(1:nwlt, n_integrated) ', nwlt,n_integrated
         !END IF
+	    sgs_mdl_force(:,1:dim) = 0.0_pr
 	 END IF
-	 sgs_mdl_force(:,1:dim) = 0.0_pr
 
      !
      !  time advancement 

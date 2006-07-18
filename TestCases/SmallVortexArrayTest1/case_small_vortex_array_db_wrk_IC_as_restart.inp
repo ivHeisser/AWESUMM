@@ -54,8 +54,10 @@ uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
-N_predict = 3             	#  N_predict
-N_update = 3             	#  N_update
+N_predict = 3           #  N_predict
+N_predict_low_order = 3 # 1 N_predict_low_order
+N_update =3           	#  N_update
+N_update_low_order = 3  # 0 N_update_low_order
 N_diff = 3             		#  N_diff
 
 IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
@@ -85,22 +87,25 @@ eta = 1.0000000e-04 	#  eta, alpha
 theta = 0.0000000e+01 		#  theta (in degrees) (angle of 2D Burger's equation, ifn=3=> theta is angular velocity)
 theta1 = -4.5000000e+01 	#  theta1 (in degrees) (angle of 2D Burger's equation)
 
+diagnostics_elliptic =  F       #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
 GMRESflag = T              	#  GMRESflag
 BiCGSTABflag = F              	#  BiCGSTABflag
 
-kry_p = 0			#  kry_p
-kry_p_coarse = 100           	#  kry_p_coarse
+Jacoby_correction = T           # Jacoby_correction
+multigrid_correction = T        # multigrid_correction
+GMRES_correction  = T           # GMRES_correction 
+kry_p = 4			#  kry_p
+kry_perturb = 3			#  kry_perturb
+kry_p_coarse = 1000           	#  kry_p_coarse
 len_bicgstab = 6             	#  len_bicgstab
-len_bicgstab_coarse = 100	#  len_bicgstab_coarse
-len_iter = 3             	#  len_iter
+len_bicgstab_coarse = 0	        #  len_bicgstab_coarse
+len_iter = 5             	#  len_iter
 
 W0 = 1.0000000e+00 	#  W0 underrelaxation factor for inner V-cycle
 W1 = 1.0000000e+00 	#  W1 underrelaxation factor on the finest level
 W2 = 0.6000000e+00 	#  W2 underrelaxation factor for weighted Jacoby (inner points)
 W3 = 1.0000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary points)
-W4 = 1.0000000e-00 	#  W4 underrelaxation factor for weighted Jacoby (boundary points)
-diagnostics_elliptic =  F       #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
-W_min = 0.10000e-00	#  W_min correcton factor 
+W_min = 1.00000e-00	#  W_min correcton factor 
 W_max = 1.00000e-00 	#  W_max correction factor 
 
 obstacle = F              	# imask !TRUE  - there is an obstacle defined

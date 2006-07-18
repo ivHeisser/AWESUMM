@@ -6,7 +6,7 @@
 # boolean can be (T F 1 0 on off) in or without ' or " quotes      #
 # integers are integers                                            #
 # real numbers are whatever (e.g. 1   1.0   1e-23   1.123d-54 )    #
-# vector elements ar e separated by commas                          #
+# vector elements are separated by commas                          #
 # spaces between tokens are not important                          #
 # empty or comment lines are not important                         #
 # order of lines is not important                                  #
@@ -54,8 +54,10 @@ uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
-N_predict = 3             	#  N_predict
-N_update = 3             	#  N_update
+N_predict = 3           #  N_predict
+N_predict_low_order = 3 # 1 N_predict_low_order
+N_update =3           	#  N_update
+N_update_low_order = 3  # 0 N_update_low_order
 N_diff = 3             		#  N_diff
 
 IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
@@ -90,7 +92,11 @@ diagnostics_elliptic =  F       #  diagnostics_elliptic: If T print full diagnos
 GMRESflag = T              	#  GMRESflag
 BiCGSTABflag = F              	#  BiCGSTABflag
 
+Jacoby_correction = T           # Jacoby_correction
+multigrid_correction = T        # multigrid_correction
+GMRES_correction  = T           # GMRES_correction 
 kry_p = 4			#  kry_p
+kry_perturb = 3			#  kry_perturb
 kry_p_coarse = 1000           	#  kry_p_coarse
 len_bicgstab = 6             	#  len_bicgstab
 len_bicgstab_coarse = 0	        #  len_bicgstab_coarse
