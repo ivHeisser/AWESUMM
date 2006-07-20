@@ -754,10 +754,16 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
           nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
 			
 
- 	 DO i=1,n_var
-	    PRINT *,i,' scl=',scl(i),'COEFminmax=',MINVAL(u(1:nwlt,i)),MAXVAL(u(1:nwlt,i)),MAXVAL(ABS(u(1:nwlt,i)))
-	 END DO
-
+     !
+	 ! This print out of wavelet coefficients is only for wrk version,
+	 ! because in db versions the wlt coeffients are not restored to u at this point.
+	 ! (See lart arg of c_wlt_trns_mask() in call above: DO_NOT_UPDATE_U_FROM_DB
+	 !
+     IF ( TYPE_DB == DB_TYPE_WRK ) THEN
+ 		DO i=1,n_var
+			PRINT *,i,' scl=',scl(i),'COEFminmax=',MINVAL(u(1:nwlt,i)),MAXVAL(u(1:nwlt,i)),MAXVAL(ABS(u(1:nwlt,i)))
+		END DO
+     END IF
          !
 		  ! re-allocate u_old array  (for wrk version)
 		  !	

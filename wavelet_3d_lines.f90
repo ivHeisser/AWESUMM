@@ -17,6 +17,8 @@ MODULE wlt_trns_mod
   USE field
   USE share_consts
   USE coord_mapping
+  USE wlt_vars
+  USE util_vars
   IMPLICIT NONE
   PRIVATE
 !!  INTEGER :: j_mn_DB, j_mx_DB
@@ -362,9 +364,9 @@ END SUBROUTINE accel_indices_db
 
 
 SUBROUTINE set_ghost_pts_db( j_out,j_mn, nxyz_out, max_nxyz)
-  USE precision  
-  USE pde
-  USE share_consts
+!  USE precision  
+!  USE pde
+!  USE share_consts
   IMPLICIT NONE
   INTEGER , INTENT (IN) :: j_out,j_mn, nxyz_out(1:3) ,max_nxyz
   INTEGER (KIND_INT_FLAGS) :: line_flags(0:max_nxyz)
@@ -644,8 +646,8 @@ END SUBROUTINE set_ghost_pts_db
 !
 SUBROUTINE c_wlt_trns_db(   npts, ie,  mn_var,mx_var, max_nxyz,&
       j_out, j_mx,  i_coef )
-  USE precision
-  USE sizes
+!  USE precision
+!  USE sizes
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: npts,ie, mn_var,mx_var, max_nxyz
   INTEGER, INTENT(INOUT) :: j_out
@@ -699,7 +701,7 @@ END SUBROUTINE c_wlt_trns_db
 ! components mn_var,mx_var of u_in and put the result in u_out
 !
 SUBROUTINE c_wlt_trns(u_in, ie, mn_var,mx_var, wlt_fmly,i_coef)
-  USE precision
+!  USE precision
   IMPLICIT NONE
   INTEGER  , INTENT (IN)    :: mn_var,mx_var, ie, wlt_fmly, i_coef
   REAL (pr), INTENT (INOUT) :: u_in(1:nwlt,ie)
@@ -4229,6 +4231,8 @@ SUBROUTINE indices_db (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_
    
  IF (ireg == -1 ) THEN !Restart version
 
+	CALL init_lines_db(nwlt, j_mn , j_mx, restart=.TRUE.  ) 
+
     nwltj=2*nwlt
 	ALLOCATE(Nwlt_lev(1:j_mx,0:1)) ! allocates only once for all levels up to j_mx
 
@@ -4251,9 +4255,14 @@ SUBROUTINE indices_db (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_
     !DG CHANGE TO RESTART WITH DIFFERENT Mxyz:   j_lev_old=j_lev ! here j_lev  is the j_lev read from the restart file. DG
  
     nwltj_old =0
+
+
  ELSE IF (ireg == 0) THEN !first initialization call
     j_lev = MAX(j_mn,j_lev_init) ! set current wavelet transform level to atleast minimum level
     j_lev = MIN( j_lev, j_mx ) ! set current wavelet transform level to below the max level
+   
+    CALL init_lines_db(nwlt, j_mn , j_mx, restart=.FALSE.  ) 
+
     nwltj=2*nwlt 
     nxyz(1:2)=mxyz(1:2)*2**(j_lev-1) !calculate non-adaptive resolution from levels and M
     nxyz(3)=mxyz(3)*2**(jd*(j_lev-1)) !calculate non-adaptive resolution from levels and M
@@ -4464,11 +4473,12 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
     !moved below.. D. G. CALL init_lines_db(j_mn_tmp , j_mx, IC_from_restart_file  ) ! 
 
 
-    IF(.NOT. IC_from_restart_file ) THEN
-		nwlt = db_nwlt
-		j_lev = j_mn_tmp + 1 ! set current wavelet transform level to atleast minimum level ! 
-		j_lev = MIN( j_lev, j_mx ) ! set current wavelet transform level to below the max level
-	END IF
+! done in init_lines_db() DG.
+!    IF(.NOT. IC_from_restart_file ) THEN
+!		nwlt = db_nwlt
+!		j_lev = j_mn_tmp + 1 ! set current wavelet transform level to atleast minimum level ! 
+!		j_lev = MIN( j_lev, j_mx ) ! set current wavelet transform level to below the max level
+!	END IF
 
     nxyz(1:2)=mxyz(1:2)*2**(j_lev-1) !calculate non-adaptive resolution from levels and M
     nxyz(3)=mxyz(3)*2**(jd*(j_lev-1)) !calculate non-adaptive resolution from levels and M
@@ -4488,7 +4498,7 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
 	!
     ! Initialize the field data base
     !
-    CALL init_lines_db(nwlt, j_mn_tmp , j_mx, IC_from_restart_file  ) ! 
+    !CALL init_lines_db(nwlt, j_mn_tmp , j_mx, IC_from_restart_file  ) ! 
 
 	CALL indices_db (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
 		& j_lev_old, j_lev_a, j_mn_tmp, j_mx, ireg)
@@ -4812,10 +4822,6 @@ END SUBROUTINE weights_OLD
 SUBROUTINE weights
 !--Calculates weights for volume integration based on the Trapezoid
 !--integration rule (second-order accurate).
-USE precision
-USE sizes
-USE wlt_vars
-USE util_vars
 IMPLICIT NONE
 
 INTEGER :: i, ii, iii, j, k, m, ip, im, idim, odim(1:dim-1)
@@ -5070,10 +5076,6 @@ END SUBROUTINE weights
 SUBROUTINE weights_newV1 
   !--Calculates weights for volume integration based on the Trapezoid
   !--integration rule (second-order accurate).
-  USE precision
-  USE sizes
-  USE wlt_vars
-  USE util_vars
   IMPLICIT NONE
 
   INTEGER :: i, ii, iii, j, k, m, ip, im, idim, odim(1:dim-1)

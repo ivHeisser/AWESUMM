@@ -48,8 +48,8 @@ ${IC_AS_RESTART_TEST_OUT}: ${TEST_OUT}
 clean_results:
 	rm -f results/*${TEST_CASE_NAME}_${DB}*.res \
 	results/*${TEST_CASE_NAME}_${DB}*.exact.soln \
-	results/*${TEST_CASE_NAME}_${DB}*._log \
-	TEST.REPORT
+	results/*${TEST_CASE_NAME}_${DB}*.exact.soln_HighPrec \
+	results/*${TEST_CASE_NAME}_${DB}*._log 
 
 clean:
 	(cd ../..; gmake DB=$(DB) CASE=${TEST_CASE_DIR}/$(TEST_CASE_NAME) clean )

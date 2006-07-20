@@ -15,8 +15,8 @@ set file_ending_restart         = '_restart.err.exact.soln'
 set file_ending_restart_from_IC = '_IC_as_restart.err.exact.soln'
 #saved exact solutions
 set file_ending_run_good_solution = '_db_lines.CMP_GOOD_SOLN.err.exact.soln'
-set file_ending_restart_good_solution = '_db_lines_restart.CMP_GOOD_SOLN.err.exact.soln'
-set file_ending_restart_from_IC_good_solution = '_db_lines_IC_as_restart.CMP_GOOD_SOLN.err.exact.soln'
+set file_ending_restart_good_soln = '_db_lines_restart.CMP_GOOD_SOLN.err.exact.soln'
+set file_restart_IC_good_soln = '_db_lines_IC_as_restart.CMP_GOOD_SOLN.err.exact.soln'
 
 #
 #  Put header for this comparison
@@ -47,7 +47,7 @@ echo ' ' >> TEST.REPORT
 #
 ../compare_exact_solns \
    results/${base_name}_${db_name}${file_ending_restart_from_IC} \
-   ${base_name}${file_ending_restart_from_IC_good_solution} \
+   ${base_name}${file_restart_IC_good_soln} \
    'Compare restarted from IC file in restart format to saved good solution.' 0  >> TEST.REPORT
 echo 'Note. Exact solution should match up through 4th iteration' \
   >> TEST.REPORT

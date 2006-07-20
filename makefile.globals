@@ -266,7 +266,7 @@ ifeq ($(DEBUG),YES)
 else
 
 # Optimized
-  FFLAGS  =   -cpp -O3
+  FFLAGS  =   -cpp -O2
   F77FLAGS = ${FFLAGS} 
 endif 
 

@@ -193,7 +193,7 @@ CONTAINS
 	   ! proper flags to get correct
 	   ! type when passing flag argument to init_lines_db_backend()
 	   ! 
-       j_lev = MIN(j_mx,j_mn+1)
+       !j_lev = MIN(j_mx,j_mn+1)
 	   tmp_j_flag = IBSET( INT(0,KIND_INT_FLAGS), ACTIVE)
        db_nwlt =  init_lines_db_backend(INIT_ADD_PTS, &
             mxyz    ,&           ! grid at the level 1

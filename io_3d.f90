@@ -94,16 +94,16 @@ SUBROUTINE  save_solution(nlocal, ieq, scl , it_local)
   CHARACTER (LEN=u_variable_name_len ) :: tmpname
   CHARACTER (LEN=hdr_buf_len) :: header !file header with ascii info
 
-     PRINT *, 'save_solution:'
- 	 DO i=1,n_var
-	    PRINT *,i,' scl=',scl(i),'COEFminmax=',MINVAL(u(1:nwlt,i)),MAXVAL(u(1:nwlt,i)),MAXVAL(ABS(u(1:nwlt,i)))
-	 END DO
 
   !
   ! Update the values in u from the db in wlt space. This is done 
   ! so the values can be saved if needed.
   IF ( TYPE_DB == DB_TYPE_LINES ) CALL update_u_from_db_noidices(  u , nlocal ,n_var  , 1, n_var, 1 )
 
+  PRINT *, 'save_solution:'
+  DO i=1,n_var
+	  PRINT *,i,' scl=',scl(i),'COEFminmax=',MINVAL(u(1:nwlt,i)),MAXVAL(u(1:nwlt,i)),MAXVAL(ABS(u(1:nwlt,i)))
+  END DO
 
   ! Note for backwards compatibilty we set save_vort == 0. Vorticity is now saved as an additional 
   save_vort = 0

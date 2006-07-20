@@ -292,7 +292,7 @@ run_tests:
 	(cd TestCases/SmallVortexArrayTest1 ; \
 	gmake DB='db_wrk' )
 	(cd TestCases/SmallVortexArrayTest1 ; \
-	gmake DB='db_lines' DB2='db_wrk' )
+	gmake clean ; gmake DB='db_lines' DB2='db_wrk' )
 
 run_test_SmallVortexArrayTest1_db_lines:
 	(cd TestCases/SmallVortexArrayTest1 ; \
