@@ -169,7 +169,8 @@ FFT	=	fft/fft.interface.temperton.o fft/fft.o fft/spectra.o \
 		fft/ch_resolution_fs.o fft/fftpacktvms.o
 
 VARS	=	wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
-		wavelet_filters_vars.o sgs_incompressible_vars.o elliptic_solve_3d_vars.o \
+		wavelet_filters_vars.o sgs_incompressible.o elliptic_solve_3d_vars.o
+#		wavelet_filters_vars.o sgs_incompressible_vars.o elliptic_solve_3d_vars.o 
 
 OBJ  	=       ${SHARED_OBJ} \
 		$(CASE).PARAMS.o \
@@ -273,10 +274,14 @@ convert: theDB
 	DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS) \
 	DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT) )
 
-# spectrum computing
+# spectrum and other statistics computing
 spectrum: theDB
 	(cd  post_process/view_spectra; gmake \
 	ENDIENNESS=$(ENDIENNESS) \
+	DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT) \
+	DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS) )
+spectrum_adaptive: theDB
+	(cd  post_process/view_spectra/adaptive; gmake ENDIENNESS=$(ENDIENNESS) \
 	DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT) \
 	DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS) )
 

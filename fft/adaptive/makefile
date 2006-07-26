@@ -27,8 +27,10 @@ wlt_xxx.o: wlt_xxx.f90
 fft1.o: fft1.f
 	$(FC77) fft1.f -c $(LOCALOPT)
 
-ft : $(OBJ) ft_aux.f90 ft.f90 fft1.o
-	$(FC) $(FFLAGS) $(OBJ) ft_aux.f90 ft.f90 -o ft fft1.o $(LOCALOPT)
+bins.o: $(TOP)TestCases/util/bins.f90
+	$(FC) $(FFLAGS) -c $(TOP)TestCases/util/bins.f90
+ft : $(OBJ) ft_aux.f90 ft.f90 fft1.o bins.o
+	$(FC) $(FFLAGS) $(OBJ) ft_aux.f90 ft.f90 -o ft fft1.o bins.o $(LOCALOPT)
 
 $(OBJ): makefile
 
