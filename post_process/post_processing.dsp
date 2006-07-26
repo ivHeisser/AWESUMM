@@ -113,36 +113,6 @@ DEP_F90_C_WLT=\
 # End Source File
 # Begin Source File
 
-SOURCE=..\TestCases\channel_incompressible\case_channel_incompressible.f90
-DEP_F90_CASE_=\
-	".\Debug\elliptic_vars.mod"\
-	".\Debug\field.mod"\
-	".\Debug\input_file_reader.mod"\
-	".\Debug\io_3D_vars.mod"\
-	".\Debug\pde.mod"\
-	".\Debug\precision.mod"\
-	".\Debug\share_consts.mod"\
-	".\Debug\share_kry.mod"\
-	".\Debug\sizes.mod"\
-	".\Debug\util_vars.mod"\
-	".\Debug\wlt_trns_mod.mod"\
-	".\Debug\wlt_trns_util_mod.mod"\
-	".\Debug\wlt_trns_vars.mod"\
-	".\Debug\wlt_vars.mod"\
-	
-NODEP_F90_CASE_=\
-	".\Debug\elliptic_mod.mod"\
-	".\Debug\util_mod.mod"\
-	".\Debug\vector_util_mod.mod"\
-	".\Debug\wavelet_filters_mod.mod"\
-	
-# End Source File
-# Begin Source File
-
-SOURCE=..\TestCases\channel_incompressible\case_channel_incompressible.PARAMS.f90
-# End Source File
-# Begin Source File
-
 SOURCE=..\elliptic_solve_3d_vars.f90
 DEP_F90_ELLIP=\
 	".\Debug\precision.mod"\
@@ -254,9 +224,5 @@ DEP_F90_WAVELET_F=\
 
 # PROP Default_Filter "ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe"
 # End Group
-# Begin Source File
-
-SOURCE=..\TestCases\channel_incompressible\case_channel_incompressible_2D.inp
-# End Source File
 # End Target
 # End Project

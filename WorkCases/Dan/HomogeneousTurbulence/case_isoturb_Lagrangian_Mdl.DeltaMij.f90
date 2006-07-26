@@ -1863,7 +1863,6 @@ END SUBROUTINE user_cal_cfl
        ! multiply the factor once here
        nu_t(:) =  2.0_pr *  nu_t(:)
 
-       PRINT *,'test1'
        !
        ! DynSmodGridFiltS then we use the grid filter for Sij
        ! in finding tau = 2 nut Sij
@@ -1874,7 +1873,6 @@ END SUBROUTINE user_cal_cfl
           CALL wlt_filt_wmask( du(1,:,1:dim),dim,u_g_mdl_gridfilt_mask)
           CALL Sij( du(1,:,:),nlocal, s_ij(:,1:6) )
        END IF
-       PRINT *,'test2'
        !find d ( nu*Sij)/dx_j
        CALL c_diff_fast(nu_t(:)*s_ij(:,1), du, d2u, j_lev, nlocal, deriv_meth_sgs, 10, 1, 1, 1) !d s_11/dx_i
        sgs_mdl_force(:,1) = du(1,:,1)!d s_11/dx_1
@@ -1888,11 +1886,9 @@ END SUBROUTINE user_cal_cfl
        CALL c_diff_fast(nu_t(:)*s_ij(:,5), du, d2u, j_lev, nlocal, deriv_meth_sgs, 10, 1, 1, 1) !d s_13/dx_i
        sgs_mdl_force(:,1) =  sgs_mdl_force(:,1) + du(1,:,3) ! d s_11/dx_1 + d s_12/dx_2 + d s_13/dx_3
        sgs_mdl_force(:,3) =  sgs_mdl_force(:,3) + du(1,:,1) ! d s_33/dx_3 + d s_31/dx_1
-       PRINT *,'test3'
-       CALL c_diff_fast(nu_t(:)*s_ij(:,6), du, d2u, j_lev, nlocal, deriv_meth_sgs, 10, 1, 1, 1) !d s_23/dx_i
+        CALL c_diff_fast(nu_t(:)*s_ij(:,6), du, d2u, j_lev, nlocal, deriv_meth_sgs, 10, 1, 1, 1) !d s_23/dx_i
        sgs_mdl_force(:,2) =  sgs_mdl_force(:,2) + du(1,:,3) ! d s_22/dx_2 + d s_21/dx_1 + d s_23/dx_3
        sgs_mdl_force(:,3) =  sgs_mdl_force(:,3) + du(1,:,2) ! d s_33/dx_3 + d s_31/dx_1 + d s_32/dx_2
-       PRINT *,'test4'
 
 
        DEALLOCATE(nu_t)

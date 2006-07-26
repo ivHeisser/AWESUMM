@@ -93,27 +93,25 @@ LINK32=link.exe
 # Begin Source File
 
 SOURCE=..\..\additional_nodes.f90
-DEP_F90_ADDIT=\
-	".\Debug\precision.mod"\
-	".\Debug\wlt_vars.mod"\
+NODEP_F90_ADDIT=\
+	".\Release\precision.mod"\
+	".\Release\wlt_vars.mod"\
 	
 # End Source File
 # Begin Source File
 
 SOURCE=.\c_wlt_turbstats.f90
-DEP_F90_C_WLT=\
-	".\Debug\fft_module.mod"\
-	".\Debug\field.mod"\
-	".\Debug\pde.mod"\
-	".\Debug\precision.mod"\
-	".\Debug\share_consts.mod"\
-	".\Debug\sizes.mod"\
-	".\Debug\SPECTRA_MODULE.mod"\
-	".\Debug\turbulence_statistics.mod"\
-	".\Debug\wlt_trns_mod.mod"\
-	
 NODEP_F90_C_WLT=\
-	".\Debug\io_3D.mod"\
+	".\Release\FFT_MODULE.mod"\
+	".\Release\field.mod"\
+	".\Release\io_3D.mod"\
+	".\Release\pde.mod"\
+	".\Release\precision.mod"\
+	".\Release\share_consts.mod"\
+	".\Release\sizes.mod"\
+	".\Release\SPECTRA_MODULE.mod"\
+	".\Release\turbulence_statistics.mod"\
+	".\Release\wlt_trns_mod.mod"\
 	
 
 !IF  "$(CFG)" == "stats_isoturb - Win32 Release"
@@ -128,8 +126,8 @@ NODEP_F90_C_WLT=\
 # Begin Source File
 
 SOURCE=..\..\elliptic_solve_3d_vars.f90
-DEP_F90_ELLIP=\
-	".\Debug\precision.mod"\
+NODEP_F90_ELLIP=\
+	".\Release\precision.mod"\
 	
 # End Source File
 # Begin Source File
@@ -148,9 +146,9 @@ SOURCE=..\..\endienness_small.f90
 # Begin Source File
 
 SOURCE=..\..\fft\fft.f90
-DEP_F90_FFT_F=\
-	".\Debug\fft_interface_module.mod"\
-	".\Debug\precision.mod"\
+NODEP_F90_FFT_F=\
+	".\Release\fft_interface_module.mod"\
+	".\Release\precision.mod"\
 	
 
 !IF  "$(CFG)" == "stats_isoturb - Win32 Release"
@@ -165,8 +163,8 @@ DEP_F90_FFT_F=\
 # Begin Source File
 
 SOURCE=..\..\fft\fft.interface.temperton.f90
-DEP_F90_FFT_I=\
-	".\Debug\precision.mod"\
+NODEP_F90_FFT_I=\
+	".\Release\precision.mod"\
 	
 
 !IF  "$(CFG)" == "stats_isoturb - Win32 Release"
@@ -181,10 +179,10 @@ DEP_F90_FFT_I=\
 # Begin Source File
 
 SOURCE=..\..\fft\fft_util.f90
-DEP_F90_FFT_U=\
-	".\Debug\fft_module.mod"\
-	".\Debug\precision.mod"\
-	".\Debug\wlt_vars.mod"\
+NODEP_F90_FFT_U=\
+	".\Release\FFT_MODULE.mod"\
+	".\Release\precision.mod"\
+	".\Release\wlt_vars.mod"\
 	
 
 !IF  "$(CFG)" == "stats_isoturb - Win32 Release"
@@ -213,8 +211,8 @@ SOURCE=..\..\fft\fftpacktvms.f
 # Begin Source File
 
 SOURCE=..\..\input_files_reader.f90
-DEP_F90_INPUT=\
-	".\Debug\precision.mod"\
+NODEP_F90_INPUT=\
+	".\Release\precision.mod"\
 	
 
 !IF  "$(CFG)" == "stats_isoturb - Win32 Release"
@@ -229,28 +227,27 @@ DEP_F90_INPUT=\
 # Begin Source File
 
 SOURCE=..\..\io_3d.f90
-DEP_F90_IO_3D=\
-	".\Debug\additional_nodes.mod"\
-	".\Debug\endianness_mod.mod"\
-	".\Debug\field.mod"\
-	".\Debug\input_file_reader.mod"\
-	".\Debug\io_3D_vars.mod"\
-	".\Debug\misc_vars.mod"\
-	".\Debug\pde.mod"\
-	".\Debug\penalization.mod"\
-	".\Debug\precision.mod"\
-	".\Debug\share_consts.mod"\
-	".\Debug\share_kry.mod"\
-	".\Debug\sizes.mod"\
-	".\Debug\user_case.mod"\
-	".\Debug\wlt_trns_mod.mod"\
-	".\Debug\wlt_trns_util_mod.mod"\
-	".\Debug\wlt_trns_vars.mod"\
-	".\Debug\wlt_vars.mod"\
-	
 NODEP_F90_IO_3D=\
-	".\Debug\elliptic_vars.mod"\
-	".\Debug\wavelet_filters_vars.mod"\
+	".\Release\additional_nodes.mod"\
+	".\Release\elliptic_vars.mod"\
+	".\Release\endianness_mod.mod"\
+	".\Release\field.mod"\
+	".\Release\input_file_reader.mod"\
+	".\Release\io_3D_vars.mod"\
+	".\Release\misc_vars.mod"\
+	".\Release\pde.mod"\
+	".\Release\penalization.mod"\
+	".\Release\precision.mod"\
+	".\Release\SGS_incompressible.mod"\
+	".\Release\share_consts.mod"\
+	".\Release\share_kry.mod"\
+	".\Release\sizes.mod"\
+	".\Release\user_case.mod"\
+	".\Release\wavelet_filters_vars.mod"\
+	".\Release\wlt_trns_mod.mod"\
+	".\Release\wlt_trns_util_mod.mod"\
+	".\Release\wlt_trns_vars.mod"\
+	".\Release\wlt_vars.mod"\
 	
 
 !IF  "$(CFG)" == "stats_isoturb - Win32 Release"
@@ -282,8 +279,8 @@ SOURCE=..\..\shared_modules.f90
 # Begin Source File
 
 SOURCE=..\..\fft\spectra.f90
-DEP_F90_SPECT=\
-	".\Debug\fft_module.mod"\
+NODEP_F90_SPECT=\
+	".\Release\FFT_MODULE.mod"\
 	
 
 !IF  "$(CFG)" == "stats_isoturb - Win32 Release"
@@ -298,9 +295,9 @@ DEP_F90_SPECT=\
 # Begin Source File
 
 SOURCE=.\turb_stats.f90
-DEP_F90_TURB_=\
-	".\Debug\fft_module.mod"\
-	".\Debug\precision.mod"\
+NODEP_F90_TURB_=\
+	".\Release\FFT_MODULE.mod"\
+	".\Release\precision.mod"\
 	
 
 !IF  "$(CFG)" == "stats_isoturb - Win32 Release"
@@ -314,17 +311,17 @@ DEP_F90_TURB_=\
 # End Source File
 # Begin Source File
 
-SOURCE=..\user_case_stubs.f90
+SOURCE=..\..\user_case_stubs.f90
 # End Source File
 # Begin Source File
 
 SOURCE=..\..\wavelet_3d.f90
-DEP_F90_WAVEL=\
-	".\Debug\precision.mod"\
-	".\Debug\sizes.mod"\
-	".\Debug\util_vars.mod"\
-	".\Debug\wlt_trns_vars.mod"\
-	".\Debug\wlt_vars.mod"\
+NODEP_F90_WAVEL=\
+	".\Release\precision.mod"\
+	".\Release\sizes.mod"\
+	".\Release\util_vars.mod"\
+	".\Release\wlt_trns_vars.mod"\
+	".\Release\wlt_vars.mod"\
 	
 
 !IF  "$(CFG)" == "stats_isoturb - Win32 Release"
@@ -339,25 +336,25 @@ DEP_F90_WAVEL=\
 # Begin Source File
 
 SOURCE=..\..\wavelet_3d_vars.f90
-DEP_F90_WAVELE=\
-	".\Debug\precision.mod"\
+NODEP_F90_WAVELE=\
+	".\Release\precision.mod"\
 	
 # End Source File
 # Begin Source File
 
 SOURCE=..\..\wavelet_3d_wrk.f90
-DEP_F90_WAVELET=\
-	".\Debug\additional_nodes.mod"\
-	".\Debug\field.mod"\
-	".\Debug\io_3D_vars.mod"\
-	".\Debug\pde.mod"\
-	".\Debug\precision.mod"\
-	".\Debug\share_consts.mod"\
-	".\Debug\sizes.mod"\
-	".\Debug\util_vars.mod"\
-	".\Debug\wlt_trns_util_mod.mod"\
-	".\Debug\wlt_trns_vars.mod"\
-	".\Debug\wlt_vars.mod"\
+NODEP_F90_WAVELET=\
+	".\Release\additional_nodes.mod"\
+	".\Release\field.mod"\
+	".\Release\io_3D_vars.mod"\
+	".\Release\pde.mod"\
+	".\Release\precision.mod"\
+	".\Release\share_consts.mod"\
+	".\Release\sizes.mod"\
+	".\Release\util_vars.mod"\
+	".\Release\wlt_trns_util_mod.mod"\
+	".\Release\wlt_trns_vars.mod"\
+	".\Release\wlt_vars.mod"\
 	
 
 !IF  "$(CFG)" == "stats_isoturb - Win32 Release"
@@ -372,15 +369,15 @@ DEP_F90_WAVELET=\
 # Begin Source File
 
 SOURCE=..\..\wavelet_3d_wrk_vars.f90
-DEP_F90_WAVELET_=\
-	".\Debug\wlt_vars.mod"\
+NODEP_F90_WAVELET_=\
+	".\Release\wlt_vars.mod"\
 	
 # End Source File
 # Begin Source File
 
 SOURCE=..\..\wavelet_filters_vars.f90
-DEP_F90_WAVELET_F=\
-	".\Debug\precision.mod"\
+NODEP_F90_WAVELET_F=\
+	".\Release\precision.mod"\
 	
 # End Source File
 # End Group

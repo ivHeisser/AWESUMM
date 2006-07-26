@@ -37,7 +37,7 @@ lw = 2
 %manually find closest station
 %f = load(['C:/dan/research/wavelet_code/results.saved/JOT.SCALES_final340.run/decay.g128.dns.tst340dan..turbstats']);
 %f(80,1) %check station 1, t = 0.08
- %f(159,1) %check  station 2, t = 0.16
+%f(159,1) %check  station 2, t = 0.16
  
 figure(fig_num);close(fig_num); 
 
@@ -45,6 +45,7 @@ last=0
 if RUN2_spectra_file == '' 
    last = 1
 end
+
 manual_spectra(RUN_spectra_file,fig_num,RUN_legend_str,last,minspec_x, maxspec_x, minspec, maxspec,maxw,plotDir, plotfilename,lspec(3,:),1)
  figure(fig_num);hold on;               
 

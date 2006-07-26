@@ -650,17 +650,24 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
      !
      ! Calculate any SGS model forcing
      ! 
-     IF( sgsmodel /= 0 )  THEN
-	    !CALL user_sgs_force(u, nwlt )
-        PRINT *,'COMMENTED OUT user_sgs_force(u, nwlt ) IN MAIN!!!!!!!!!!!'
-	    !IF( nlocal /= nlocal_last) THEN !SHOULD THIS IF BE USED??? DAN
-        IF( ALLOCATED(sgs_mdl_force) ) DEALLOCATE(sgs_mdl_force)
-        ALLOCATE(sgs_mdl_force(1:nwlt, n_integrated))
-        PRINT *,' Reallocating sgs_mdl_force(1:nwlt, n_integrated) ', nwlt,n_integrated
-        !END IF
+     IF(sgsmodel /= 0) THEN
+        !-- SGS model step
+        PRINT *,'--------------- SGS model step ---------------------'
+        CALL sgs_model_setup( nwlt )
+        
+        IF(SGS_TimeIntegrationType /= 1 .OR. sgsmodel == 4 ) THEN
+           CALL user_sgs_force(u, nwlt) 
 	    sgs_mdl_force(:,1:dim) = 0.0_pr
-	 END IF
+        END IF
+        IF(SGS_TimeIntegrationType==1 ) THEN
+           sgs_mdl_force(:,1:N_SGS_TimeIntegration) = 0.0_pr
+           IF(sgsmodel == 4 .AND. mdl_form > 1 ) THEN
+              PRINT *, 'ERROR - this regime should not happen'
+              STOP
+           END IF 
+        END IF
 
+     END IF
      !
      !  time advancement 
      !
@@ -692,7 +699,7 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
        WRITE(*,'(" MINMAX(u_i) ", A, 2(es15.8,1X) )' ) u_variable_names(i), MINVAL(u(:,i)),MAXVAL(u(:,i))
 	   WRITE(*,'(" ")' )
   END DO
-!end debug   
+!end debug  
 
      !--Calculate cfl
      CALL cal_cfl (u(:,1:n_integrated), cfl) 
@@ -760,9 +767,9 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
 	 ! (See lart arg of c_wlt_trns_mask() in call above: DO_NOT_UPDATE_U_FROM_DB
 	 !
      IF ( TYPE_DB == DB_TYPE_WRK ) THEN
- 		DO i=1,n_var
-			PRINT *,i,' scl=',scl(i),'COEFminmax=',MINVAL(u(1:nwlt,i)),MAXVAL(u(1:nwlt,i)),MAXVAL(ABS(u(1:nwlt,i)))
-		END DO
+ 	 DO i=1,n_var
+	    PRINT *,i,' scl=',scl(i),'COEFminmax=',MINVAL(u(1:nwlt,i)),MAXVAL(u(1:nwlt,i)),MAXVAL(ABS(u(1:nwlt,i)))
+	 END DO
      END IF
          !
 		  ! re-allocate u_old array  (for wrk version)

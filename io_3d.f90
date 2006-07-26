@@ -9,6 +9,7 @@ MODULE io_3D
   USE wlt_trns_util_mod
   USE endianness_mod
   USE additional_nodes
+  USE SGS_incompressible
                                      ! in it then nxyz_init = mxyz(:) * 2^(j_ICdatafile-1) is used
   ! 
   ! Define some handy parameters to make calls morfe readable
@@ -1025,8 +1026,10 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
 
 !======================================================================================
 
-  sgsmodel = 0 !no SGS force by default, sgsmodel is set up in user_case if necesssary
-           
+  sgsmodel = 0 !no SGS force by default
+  call input_integer ('SGS_model',sgsmodel,'default', &
+       ' sgsmodel  !0=no model, >0 chooses a sgs model')
+
 !*********************************************************************************
 !                       unused variables 
 !*********************************************************************************
@@ -1080,6 +1083,7 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
   PRINT *, '*  Inputs read by user case                                        *'
   PRINT *, '********************************************************************'
   CALL user_read_input		                    
+  IF(sgsmodel > 0) CALL SGS_read_input
 
   call stop_reader           ! clean reader's memory
 

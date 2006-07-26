@@ -164,20 +164,23 @@ theParameters:
 ## wlt_3d_main.i90
 
 # to be used in future: reverse_endian.o 
-OBJ  	=       ${SHARED_OBJ} ${EOBJ}  fft/fftpacktvms.o fft/fft.interface.temperton.o \
-		fft/fft.o  \
-		wavelet_3d_vars.o  fft/fft_util.o fft/spectra.o fft/ch_resolution_fs.o \
-		  elliptic_solve_3d_vars.o io_3d_vars.o coord_mapping.o $(CASE).PARAMS.o \
-		 $(DATA_STRUCT_SPECIFIC_WLT_VARS) wavelet_3d.o \
-		 additional_nodes.o \
-		 $(DATA_STRUCT_SPECIFIC_WLT)   \
-		elliptic_solve_3d.o vector_util.o input_files_reader.o \
-		 wavelet_filters_vars.o \
-		util_3d.o wavelet_filters.o  $(CASE).o \
-		io_3d.o default_util.o  read_data_wray.o \
-		read_init.o time_int_cn.o time_int_krylov_3d.o \
-		wlt_3d_main.o 
 
+FFT	=	fft/fft.interface.temperton.o fft/fft.o fft/spectra.o \
+		fft/ch_resolution_fs.o fft/fftpacktvms.o
+
+VARS	=	wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
+		wavelet_filters_vars.o sgs_incompressible_vars.o elliptic_solve_3d_vars.o \
+
+OBJ  	=       ${SHARED_OBJ} \
+		$(CASE).PARAMS.o \
+		$(VARS) $(FFT) \
+		fft/fft_util.o additional_nodes.o \
+		wavelet_3d.o $(DATA_STRUCT_SPECIFIC_WLT) \
+		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
+		sgs_incompressible.o elliptic_solve_3d.o \
+		$(CASE).o \
+		${EOBJ} io_3d.o default_util.o time_int_cn.o read_data_wray.o read_init.o \
+		time_int_krylov_3d.o wlt_3d_main.o coord_mapping.o
 
 ifndef LIB_LAPACK
 LAPACK_OBJ = zgetri.o zgetrf.o  r1mach.o needblas.o gaussq.o dtrsm.o \
@@ -188,17 +191,16 @@ endif
 
 
 ifneq (,$(findstring YES,$(SUPPORT_HDF))) 
-READNETCDF = read_netcdf.o 
-NETCDFLINK = read_netcdf.o \
--I$(HDFINC) -L$(HDFLIBDIR) -L$(LIBJPEG) -lnetcdf -ljpeg -lz $(LIBS)
+READNETCDF	=	read_netcdf.o 
+NETCDFLINK	=	read_netcdf.o -I$(HDFINC) -L$(HDFLIBDIR) -L$(LIBJPEG) -lnetcdf -ljpeg -lz $(LIBS)
 else
-READNETCDF = read_netcdf_no_netcdf_lib.o
-NETCDFLINK = read_netcdf_no_netcdf_lib.o
+READNETCDF	=	read_netcdf_no_netcdf_lib.o
+NETCDFLINK	=	read_netcdf_no_netcdf_lib.o
 endif
 
 
 
-wlt_3d : theDB theCase   $(READNETCDF) $(OBJ)     $(LAPACK_OBJ)
+wlt_3d : theDB theCase $(READNETCDF) $(OBJ) $(LAPACK_OBJ)
 	@echo '!!! check stack size (ulimit -s unlimited) !!!'
 	@echo 'endienness = ' $(ENDIENNESS)
 	@echo 'Compiling on ' $(COMPILE_MACHINE)
@@ -292,7 +294,7 @@ run_tests:
 	(cd TestCases/SmallVortexArrayTest1 ; \
 	gmake DB='db_wrk' )
 	(cd TestCases/SmallVortexArrayTest1 ; \
-	gmake clean ; gmake DB='db_lines' DB2='db_wrk' )
+	gmake DB='db_lines' DB2='db_wrk' )
 
 run_test_SmallVortexArrayTest1_db_lines:
 	(cd TestCases/SmallVortexArrayTest1 ; \
@@ -328,7 +330,7 @@ tar:
 		./wlt_3d_main.f90  ./elliptic_solve_3d.f90  ./io_3d.f90  \
 		./util_3d.f90 ./shared_modules.f90 ./vector_util.f90 \
 		./time_int_krylov_3d.f90 ./wavelet_3d_wrk.f90 \
-		./user_elliptic_IC.f90 ./sgs_models.f90 \
+		./user_elliptic_IC.f90 ./sgs_incompressible.f90 ./sgs_models.f90 \
 		./time_integration_meth2_aux.f90 ./time_integration_meth2.f90\
 		./user_case.f90 \
 		./case_isoturb.f90 ./case_vortex_array.f90 ./case_channel.f90 \

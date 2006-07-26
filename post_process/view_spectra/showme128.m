@@ -1,5 +1,5 @@
 model =  1
-addpath -end /homes/r31/olegv/research/SCALES/src.3d/post_process
+addpath -end C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\WorkCases\Oleg\HomogeneousTurbulence\results
 
 if isunix 
     DIR1 = 'results.regatta/';
