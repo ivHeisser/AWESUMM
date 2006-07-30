@@ -12,8 +12,6 @@ CONTAINS
 ! Time advancement routines for crank-Nicholson time advancement method 
 !
 
-
-
 !--************************************************************************ 
 !--Begin Crank-Nicolson time step subroutines
 !--************************************************************************
@@ -40,7 +38,6 @@ SUBROUTINE time_adv_cn (u, p, nwlt_in, t_local)
 !  REAL (pr), PARAMETER            :: t_adapt =  2e-02_pr !moved to share_kry, read in as input parameter
   REAL (pr), DIMENSION (:), ALLOCATABLE :: err_mask
   LOGICAL                         :: dt_fix
-
 
   REAL (pr) :: err2(1:n_integrated),err3(1:n_integrated),err4(1:n_integrated)  !TEST
   INTEGER :: ierr !TEST
@@ -229,10 +226,6 @@ SUBROUTINE time_step_cn (u_in, u_out, du, p, u_force, nwlt_in)
         PRINT *,'SGS_TimeIntegrationType==1, implicit 1-st order sgs_force'
         CALL user_sgs_force(u_out, nwlt_in)
         u_out(:,1:N_SGS_TimeIntegration) = u_out(:,1:N_SGS_TimeIntegration) + dt*sgs_mdl_force(:,1:N_SGS_TimeIntegration)
-        IF(sgsmodel == 4 .AND. mdl_form > 1 ) THEN
-           PRINT *, 'ERROR - this regime should not happen'
-           STOP
-        END IF
      ELSE IF(SGS_TimeIntegrationType==2) THEN
         PRINT *,'SGS_TimeIntegrationType==2, implicit 2-nd order sgs_force'
         du(:,1:N_SGS_TimeIntegration) = sgs_mdl_force(:,1:N_SGS_TimeIntegration)

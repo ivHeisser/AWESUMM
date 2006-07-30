@@ -4822,18 +4822,21 @@ END SUBROUTINE weights
 !u, j_in, nlocal
 !  dimensions of u are u(1:nlocal,1:ie) 
 !  filtering is done on  u(1:nlocal,mn_var:mx_var)
-SUBROUTINE local_lowpass_filt(u, j_in, nlocal, ie, mn_var, mx_var )
+SUBROUTINE local_lowpass_filt(u, j_in, nlocal, ie, mn_var, mx_var, lowpassFilterType, tensorialFilt )
   USE precision
   USE sizes
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: j_in, nlocal
   INTEGER, INTENT(IN) :: ie ! number of dimensions of u(:,1:ie)  we are doing derivative for (forced to 1 for now)
   INTEGER, INTENT(IN) ::  mn_var, mx_var   ! min and max of second index of u that we are doing the 1st derivatives for.
+  INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - volume averged, 1 - trapezoidal 
+  LOGICAL, INTENT(IN) :: tensorialFilt ! if .TRUE. uses tensorial filter for comparison with lines
+
   INTEGER :: i
   REAL (pr), DIMENSION (1:nlocal, ie), INTENT (INOUT) :: u
 
   DO i = mn_var, mx_var
-	CALL local_lowpass_filt_wrk(i, u, j_in, nlocal, ie)
+	CALL local_lowpass_filt_wrk(i, u, j_in, nlocal, ie, lowpassFilterType, tensorialFilt )
   END DO
 
 END SUBROUTINE local_lowpass_filt
@@ -4847,7 +4850,10 @@ END SUBROUTINE local_lowpass_filt
 ! Arguments
 !u,, j_in, nlocal 
 ! u -> comes in unfiltered -> comes out filtered
-SUBROUTINE local_lowpass_filt_wrk_lines(do_ie, u, j_in, nlocal, ie)
+!!!!!!!!! Important !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!If fitler coefficeints are positive, filter is positive, since it does nto use wavelet transform to interpolate to
+!gost points.
+SUBROUTINE local_lowpass_filt_wrk(do_ie, u, j_in, nlocal, ie, lowpassFilterType, tensorialFilt )
   USE precision
   USE sizes
   IMPLICIT NONE
@@ -4855,13 +4861,16 @@ SUBROUTINE local_lowpass_filt_wrk_lines(do_ie, u, j_in, nlocal, ie)
   INTEGER, INTENT(IN) ::   ie  ! number of equations in u
   INTEGER, INTENT(IN) :: do_ie ! which of the ie equations we will do the deriviative for
   REAL (pr), DIMENSION (1:nlocal,ie), INTENT (INOUT) :: u
+  INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - volume averged, 1 - trapezoidal 
+  LOGICAL, INTENT(IN) :: tensorialFilt ! if .TRUE. uses tensorial filter for comparison with lines
+
   REAL (pr), DIMENSION (1:nwlt) :: fuh
   INTEGER :: i,j
 
   INTEGER :: ibndr, ishift, trnsf_type
 
   trnsf_type = 0
-
+  
   DO i=1,lv_intrnl(j_in)
      wrk(indx(i,1),indx(i,2),indx(i,3)) = u(i,do_ie)
   END DO
@@ -4871,37 +4880,36 @@ SUBROUTINE local_lowpass_filt_wrk_lines(do_ie, u, j_in, nlocal, ie)
         wrk(indx(i,1),indx(i,2),indx(i,3)) = u(i+ishift,do_ie)
      END DO
   END DO
-!
-!---------- low pass filtering starting finest level  -----------------------------
-!
-  DO j = MIN(j_in,j_lev)-1,  MIN(j_in,j_full), -1
+  !
+  !---------- low pass filtering starting finest level  -----------------------------
+  !
+  DO j = MIN(j_in,j_lev),  MIN(j_in,j_full), -1
      !
      !----------------- Calculation of local lowpass filtered value ---------------
      !
-     IF(j < j_in)  CALL local_lowpass_filt_aux (fuh, lv, nlv, nwlt, j)
+     IF(j < j_in)  CALL local_lowpass_filt_aux_lines (fuh, lv, nlv, nwlt, j, lowpassFilterType, tensorialFilt )
      
      !calculate finest level filter
-     IF(j == j_in) CALL local_lowpass_filt_aux (fuh, lvj, nlvj, nwltj, j)
+     IF(j == j_in) CALL local_lowpass_filt_aux_lines (fuh, lvj, nlvj, nwltj, j, lowpassFilterType, tensorialFilt )
      
   END DO
-
-
+  
   !put result of the filtering calculations back into u
-     u(1:lv_intrnl(j_in),do_ie)=fuh(1:lv_intrnl(j_in))
-     DO ibndr=1,2*dim
-        u(lv_bnd(2,ibndr,j_in):lv_bnd(3,ibndr,j_in),do_ie)  = fuh(lv_bnd(0,ibndr,1):lv_bnd(1,ibndr,j_in))
-     END DO
+  u(1:lv_intrnl(j_in),do_ie)=fuh(1:lv_intrnl(j_in))
+  DO ibndr=1,2*dim
+     u(lv_bnd(2,ibndr,j_in):lv_bnd(3,ibndr,j_in),do_ie)  = fuh(lv_bnd(0,ibndr,1):lv_bnd(1,ibndr,j_in))
+  END DO
   !
   !******************** Cleaning wrk ***************************************
   !
+  
+  DO i=1,nwlt
+     wrk(indx(i,1),indx(i,2),indx(i,3)) = 0.0_pr
+  END DO
 
-     DO i=1,nwlt
-        wrk(indx(i,1),indx(i,2),indx(i,3)) = 0.0_pr
-     END DO
+END SUBROUTINE local_lowpass_filt_wrk
 
-END SUBROUTINE local_lowpass_filt_wrk_lines
-
-SUBROUTINE local_lowpass_filt_aux_lines (fu, lv_in, nlv_in, len_nlv, j_in)
+SUBROUTINE local_lowpass_filt_aux_lines (fu, lv_in, nlv_in, len_nlv, j_in, lowpassFilterType, tensorialFilt )
 
   USE precision
   USE sizes
@@ -4910,16 +4918,17 @@ SUBROUTINE local_lowpass_filt_aux_lines (fu, lv_in, nlv_in, len_nlv, j_in)
   INTEGER, DIMENSION (0:j_lev), INTENT (IN) :: lv_in
   INTEGER, DIMENSION (1:4,1:len_nlv), INTENT (IN) :: nlv_in
   REAL (pr), DIMENSION (1:nwlt),   INTENT (INOUT) :: fu
+  INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - volume averged, 1 - trapezoidal 
+  LOGICAL, INTENT(IN) :: tensorialFilt ! if .TRUE. uses tensorial filter for comparison with lines
+
   REAL (pr) :: wf(3**dim), wf_loc(3**dim), u_loc(3**dim)
   INTEGER :: i_p(0:dim), i_p_f(0:dim), i_l(dim), i_h(dim), ixyz(dim), ixyz1(3)
   INTEGER :: step, i, ii, k, kk, idim
   LOGICAL :: mask_loc(3**dim)
-  INTEGER, PARAMETER :: lowpass_filt_type = 1 ! if works, make it readable from nput file
-  LOGICAL, PARAMETER :: tensorial_filt = .FALSE.
 
-  IF( tensorial_filt ) THEN !tensorial filter
+  IF( tensorialFilt ) THEN !tensorial filter
      !--------------- global use ----------------------------------------
-     IF(lowpass_filt_type == 1) THEN ! trapezoidal volume averaged filter
+     IF(lowpassFilterType == 1) THEN ! trapezoidal volume averaged filter
         DO ii = 1,3
            wf(ii) = 1.0_pr/REAL(2*2**ABS(ii-2),pr) 
         END DO
@@ -4963,7 +4972,7 @@ SUBROUTINE local_lowpass_filt_aux_lines (fu, lv_in, nlv_in, len_nlv, j_in)
         i_p_f(ii) = i_p_f(ii-1)*i_p_f(ii)
      END DO
      ixyz1 = 0
-     IF(lowpass_filt_type == 1) THEN ! trapezoidal volume averaged filter
+     IF(lowpassFilterType == 1) THEN ! trapezoidal volume averaged filter
         DO ii = 1,i_p_f(dim)
            ixyz1(1:dim) = -1 + INT(MOD(ii-1,i_p_f(1:dim))/i_p_f(0:dim-1)) 
            wf(ii) = 1.0_pr/REAL(2**dim*PRODUCT(2**ABS(ixyz1(1:dim))),pr) 
@@ -5003,7 +5012,8 @@ SUBROUTINE local_lowpass_filt_aux_lines (fu, lv_in, nlv_in, len_nlv, j_in)
   END IF
 END SUBROUTINE local_lowpass_filt_aux_lines
 
-SUBROUTINE local_lowpass_filt_wrk(do_ie, u, j_in, nlocal, ie)
+!!!!!!!!!! Note this filter is non-positive, since it uses adaptive wavelet transfort
+SUBROUTINE local_lowpass_filt_wrk_nonpositive(do_ie, u, j_in, nlocal, ie, lowpassFilterType, tensorialFilt )
   USE precision
   USE sizes
   IMPLICIT NONE
@@ -5011,6 +5021,9 @@ SUBROUTINE local_lowpass_filt_wrk(do_ie, u, j_in, nlocal, ie)
   INTEGER, INTENT(IN) ::   ie  ! number of equations in u
   INTEGER, INTENT(IN) :: do_ie ! which of the ie equations we will do the deriviative for
   REAL (pr), DIMENSION (1:nlocal,ie), INTENT (INOUT) :: u
+  INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - volume averged, 1 - trapezoidal 
+  LOGICAL, INTENT(IN) :: tensorialFilt ! if .TRUE. uses tensorial filter for comparison with lines
+
   REAL (pr), DIMENSION (1:nwlt) :: fuh
   INTEGER :: i,j
   INTEGER :: wlt_fmly
@@ -5051,10 +5064,10 @@ SUBROUTINE local_lowpass_filt_wrk(do_ie, u, j_in, nlocal, ie)
      !
      !----------------- Calculation of local lowpass filtered value ---------------
      !
-     IF(j < j_in)  CALL local_lowpass_filt_aux (fuh, lv, nlv, nwlt, j)
+     IF(j < j_in)  CALL local_lowpass_filt_aux (fuh, lv, nlv, nwlt, j, lowpassFilterType, tensorialFilt )
      
      !calculate finest level filter
-     IF(j == j_in) CALL local_lowpass_filt_aux (fuh, lvj, nlvj, nwltj, j)
+     IF(j == j_in) CALL local_lowpass_filt_aux (fuh, lvj, nlvj, nwltj, j, lowpassFilterType, tensorialFilt )
      
      !
      !*********** inverse transform (ghost points are still zero) *********************
@@ -5071,21 +5084,21 @@ SUBROUTINE local_lowpass_filt_wrk(do_ie, u, j_in, nlocal, ie)
 
 
   !put result of the filtering calculations into fu
-     u(1:lv_intrnl(j_in),do_ie)=fuh(1:lv_intrnl(j_in))
-     DO ibndr=1,2*dim
-        u(lv_bnd(2,ibndr,j_in):lv_bnd(3,ibndr,j_in),do_ie)  = fuh(lv_bnd(0,ibndr,1):lv_bnd(1,ibndr,j_in))
-     END DO
+  u(1:lv_intrnl(j_in),do_ie)=fuh(1:lv_intrnl(j_in))
+  DO ibndr=1,2*dim
+     u(lv_bnd(2,ibndr,j_in):lv_bnd(3,ibndr,j_in),do_ie)  = fuh(lv_bnd(0,ibndr,1):lv_bnd(1,ibndr,j_in))
+  END DO
   !
   !******************** Cleaning wrk ***************************************
   !
+  
+  DO i=1,nwlt
+     wrk(indx(i,1),indx(i,2),indx(i,3)) = 0.0_pr
+  END DO
+  
+END SUBROUTINE local_lowpass_filt_wrk_nonpositive
 
-     DO i=1,nwlt
-        wrk(indx(i,1),indx(i,2),indx(i,3)) = 0.0_pr
-     END DO
-
-END SUBROUTINE local_lowpass_filt_wrk
-
-SUBROUTINE local_lowpass_filt_aux (fu, lv_in, nlv_in, len_nlv, j_in)
+SUBROUTINE local_lowpass_filt_aux (fu, lv_in, nlv_in, len_nlv, j_in, lowpassFilterType, tensorialFilt )
 
   USE precision
   USE sizes
@@ -5094,11 +5107,13 @@ SUBROUTINE local_lowpass_filt_aux (fu, lv_in, nlv_in, len_nlv, j_in)
   INTEGER, DIMENSION (0:j_lev), INTENT (IN) :: lv_in
   INTEGER, DIMENSION (1:4,1:len_nlv), INTENT (IN) :: nlv_in
   REAL (pr), DIMENSION (1:nwlt),   INTENT (INOUT) :: fu
+  INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - volume averged, 1 - trapezoidal 
+  LOGICAL, INTENT(IN) :: tensorialFilt ! if .TRUE. uses tensorial filter for comparison with lines
+
   REAL (pr) :: wf(3**dim), wf_loc(3**dim), u_loc(3**dim)
   INTEGER :: i_p(0:dim), i_p_f(0:dim), i_l(dim), i_h(dim), ixyz(dim), ixyz1(3)
   INTEGER :: step, i, ii, k, kk
   LOGICAL :: mask_loc(3**dim)
-  INTEGER :: lowpass_filt_type = 1 ! if works, make it readable from nput file
 
   !--------------- global use ----------------------------------------
   i_p(0) = 1
@@ -5108,7 +5123,7 @@ SUBROUTINE local_lowpass_filt_aux (fu, lv_in, nlv_in, len_nlv, j_in)
      i_p_f(ii) = i_p_f(ii-1)*i_p_f(ii)
   END DO
   ixyz1 = 0
-  IF(lowpass_filt_type == 1) THEN ! trapezoidal volume averaged filter
+  IF(lowpassFilterType == 1) THEN ! trapezoidal volume averaged filter
      DO ii = 1,i_p_f(dim)
         ixyz1(1:dim) = -1 + INT(MOD(ii-1,i_p_f(1:dim))/i_p_f(0:dim-1)) 
         wf(ii) = 1.0_pr/REAL(2**dim*PRODUCT(2**ABS(ixyz1(1:dim))),pr) 

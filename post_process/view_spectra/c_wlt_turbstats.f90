@@ -144,6 +144,7 @@ PROGRAM wavelet_interpolation
 PRINT *,' MAXVAL(ABS(u(1:nwlt,1))) = ', MAXVAL(ABS(u(1:nwlt,1)))
 PRINT *,' MAXVAL(ABS(u(1:nwlt,2))) = ', MAXVAL(ABS(u(1:nwlt,2)))
 PRINT *,' MAXVAL(ABS(u(1:nwlt,3))) = ', MAXVAL(ABS(u(1:nwlt,3)))
+ 
      !
      !-------- setting weights for wavelet transform
      !
@@ -158,6 +159,7 @@ PRINT *,' MAXVAL(ABS(u(1:nwlt,3))) = ', MAXVAL(ABS(u(1:nwlt,3)))
      CALL c_wlt_trns_interp (u_out(:,:,:,1), u(1:nwlt,1), nxyz_out, nwlt, j_lev, j_out, wlt_fmly, scl(1)*eps_post)
      CALL c_wlt_trns_interp (u_out(:,:,:,2), u(1:nwlt,2), nxyz_out, nwlt, j_lev, j_out, wlt_fmly, scl(2)*eps_post)
      CALL c_wlt_trns_interp (u_out(:,:,:,3), u(1:nwlt,3), nxyz_out, nwlt, j_lev, j_out, wlt_fmly, scl(3)*eps_post)
+
 
 PRINT *,' MAXVAL(ABS(u_out(:,:,:,1))) = ', MAXVAL(ABS(u_out(:,:,:,1)))
 PRINT *,' MAXVAL(ABS(u_out(:,:,:,2))) = ', MAXVAL(ABS(u_out(:,:,:,2)))

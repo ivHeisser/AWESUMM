@@ -655,16 +655,11 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
         PRINT *,'--------------- SGS model step ---------------------'
         CALL sgs_model_setup( nwlt )
         
-        IF(SGS_TimeIntegrationType /= 1 .OR. sgsmodel == 4 ) THEN
+        IF(SGS_TimeIntegrationType /= 1 ) THEN
            CALL user_sgs_force(u, nwlt) 
-	    sgs_mdl_force(:,1:dim) = 0.0_pr
-        END IF
-        IF(SGS_TimeIntegrationType==1 ) THEN
+        ELSE IF(SGS_TimeIntegrationType == 1 .AND.  N_SGS_TimeIntegration < n_integrated ) THEN
+           CALL user_sgs_force(u, nwlt) 
            sgs_mdl_force(:,1:N_SGS_TimeIntegration) = 0.0_pr
-           IF(sgsmodel == 4 .AND. mdl_form > 1 ) THEN
-              PRINT *, 'ERROR - this regime should not happen'
-              STOP
-           END IF 
         END IF
 
      END IF

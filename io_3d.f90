@@ -982,15 +982,6 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
   call input_logical ('wlog',wlog,'stop', &
        ' wlog: If T log wavelet stats')
 
-! inputs that control filtering used in models
-  lowpass_filt_type = 1 !default
-  call input_integer ('lowpass_filt_type',lowpass_filt_type,'default', &
-       ' lowpass_filt_type,0- box-type volume averaged filter,1- trapezoidal volume averaged filter  ')
-
-  tensorial_filt = .FALSE. !default
-  call input_logical ('tensorial_filt',tensorial_filt,'default', &
-       ' tensorial_filt: if true, tensoral version of filtering is used ')
- 
   diagnostics_elliptic = .FALSE.  !default
   call input_logical ('diagnostics_elliptic',diagnostics_elliptic,'default', &
        ' diagnostics_elliptic: If T print full diagnostic for elliptic solver')
