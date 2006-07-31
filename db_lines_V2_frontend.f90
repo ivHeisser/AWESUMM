@@ -287,10 +287,10 @@ SUBROUTINE update_u_from_db(  u , nwlt , ie, n_var_min, n_var_max, db_offset, j_
   INTEGER :: nlv(1:4,1:nwlt) ! nlv is still needed locally in this routine to build indx_DB, In the future indx_DB
                              ! will be build directly from db and nlv will not be needed D.G. 
   INTEGER ::tst1
-  INTEGER , DIMENSION(:,:) , ALLOCATABLE :: indx ! local to this routine,indx from indx (1-nwlt) to coordinate (1:dim)
-  TYPE (grid_pt_ptr)   , DIMENSION(:) , ALLOCATABLE :: u_ptrs_to_db_bnd
+  INTEGER , DIMENSION(:,:) ,SAVE, ALLOCATABLE :: indx ! local to this routine,indx from indx (1-nwlt) to coordinate (1:dim)
+  TYPE (grid_pt_ptr)   ,SAVE , DIMENSION(:) , ALLOCATABLE :: u_ptrs_to_db_bnd
   INTEGER :: plocal_numlines_indx_backend ! number of active lines indexed in lines_indx_backend
-  TYPE (element_of_face_ptr) , DIMENSION(:), POINTER :: plocal_lines_indx_backend !  list of active line faces
+  TYPE (element_of_face_ptr) ,SAVE, DIMENSION(:), POINTER :: plocal_lines_indx_backend !  list of active line faces
   INTEGER :: plocal_lines_indx_current ! current active line to be returned 
 
   !REAL(pr) , dimension(:), ALLOCATABLE :: test1
@@ -305,12 +305,13 @@ SUBROUTINE update_u_from_db(  u , nwlt , ie, n_var_min, n_var_max, db_offset, j_
   INTEGER :: face_dim, face_val, ixyz(1:dim)
   INTEGER, DIMENSION(dim) :: wlt, face, ivec
   INTEGER, DIMENSION(0:dim) :: i_p, i_p_face, i_p_wlt
-  LOGICAL, DIMENSION(:,:), ALLOCATABLE :: face_assigned
+  LOGICAL, DIMENSION(:,:), SAVE, ALLOCATABLE :: face_assigned
   LOGICAL :: face_type_mask(0:3**dim-1)
   INTEGER :: face_type_count, bnd_faces(0:2*dim), face_bnd, iibnd
   !---------------------------------------------------------
-LOGICAL :: tmp_found(nwlt)
+  LOGICAL :: tmp_found(nwlt)
 
+!$OMP threadprivate(u_ptrs_to_db_bnd,plocal_lines_indx_backend,indx,face_assigned)
   n_delete_pts = 0 ! delete points list not used in this routine
 
   CALL check_db_access( n_var_min, n_var_max, db_offset , "update_u_from_db()")
@@ -630,6 +631,8 @@ tmp_found = .FALSE.!TEST
            lv(j) = lv(j)+1  ! keep track of the # of points who's derivative is done at this level
            nlv(1,lv(j)) = i ! add this point to the list of pts who's derivative is done at this level
            nlv(2:4,lv(j)) =  u_ptrs_to_db(i)%ptr%reg_grid_index / db_scale
+		   !WRITE(*,'( "XXderiv_lev ", 6(I5.5 , 1X ) )' ) &
+		   ! u_ptrs_to_db(i)%ptr%reg_grid_index / db_scale, j ,lv(j) ,i  !TESTTEST
         END IF
      END DO
   END DO
@@ -1376,7 +1379,13 @@ FUNCTION get_active_line( idim, j, j_lev_out, max_nxyz_out,   mn_var,mx_var, &
      flags_loc = curr_node_ptr%flags
         
      IF( IAND(flags_mask,flags_loc) /= 0  .AND. &
-         (IBITS(flags_loc, BND,1 ) <= get_BND )) THEN
+         (ABS(IBITS(flags_loc, BND,1 )) <= get_BND )) THEN
+
+        ! Note on if above, I changed the test for the Bnd points above,
+		! It should work as if this is a boundary pt and get_BND == 1 then we proceed,
+		! if it is a boundary pt and get_BND == 0 then we do not. The ABS() was put to ensure 
+		! correct operation if bit may produce negative integer. DG.
+		! old line: (IBITS(flags_loc, BND,1 ) <= get_BND )) THEN
 
 		ixyz_db = curr_node_ptr%reg_grid_index ! index relative to j_mx_db
         lvl = lvl_db( ixyz_db(idim)) 
@@ -1623,7 +1632,13 @@ FUNCTION get_active_line2(lines_indx_local, idim, j, j_lev_out, max_nxyz_out,   
      flags_loc = curr_node_ptr%flags
         
      IF( IAND(flags_mask,flags_loc) /= 0  .AND. &
-         (IBITS(flags_loc, BND,1 ) <= get_BND )) THEN
+         (ABS(IBITS(flags_loc, BND,1 )) <= get_BND )) THEN
+
+        ! Note on if above, I changed the test for the Bnd points above,
+		! It should work as if this is a boundary pt and get_BND == 1 then we proceed,
+		! if it is a boundary pt and get_BND == 0 then we do not. The ABS() was put to ensure 
+		! correct operation if bit may produce negative integer. DG.
+
 
 		ixyz_db = curr_node_ptr%reg_grid_index ! index relative to j_mx_db
         lvl = lvl_db( ixyz_db(idim)) 
@@ -1784,6 +1799,10 @@ FUNCTION get_active_line_flags( idim, j, j_lev_out, dbscale, max_nxyz_out,   mn_
   TYPE (grid_pt) , POINTER :: curr_node_ptr  !pointer to current node in db 
   INTEGER :: current_level ! used in get_1_backend to keep track of the current level
 
+!debug
+  character :: tmpcharflags(0:MAX_FLAG+1)
+  logical   :: tmpl1
+  integer   :: tmpi1
 !  !PRINT *,'DEBUG get_active_line_flags() check line_flags(0:max_nxyz_out)'
 !  IF( MAXVAL(ABS(line_flags(0:max_nxyz_out))) /=0 ) THEN
 !     PRINT *,'ERROR MAXVAL(ABS(line_flags(0:max_nxyz_out))) /=0 '
@@ -1832,12 +1851,38 @@ FUNCTION get_active_line_flags( idim, j, j_lev_out, dbscale, max_nxyz_out,   mn_
      ixyz_db         = curr_node_ptr%reg_grid_index ! index relative to j_mx_db
      curr_node_flags = curr_node_ptr%flags
 
-     lvl = lvl_db( ixyz_db(idim)) 
-     
+     lvl = lvl_db( ixyz_db(idim))
+     tmpcharflags = char_flags(curr_node_flags)
+
+    !IF( curr_node_flags == 32 ) THEN
+    ! WRITE(*,'("get_active_line_flags ",10A)') char_flags(curr_node_flags)
+    ! WRITE(*,'("g_a_l_f get_ghost,GET_GHOST_PTS ",i,1x,i)') &
+    !   get_ghost, GET_GHOST_PTS
+    ! WRITE(*,&
+     ! '("get_active_line_flags IBITS(curr_node_flags ,ACTIVE,dim+1 ) ",i)')&
+     !  IBITS(curr_node_flags ,ACTIVE,dim+1 )
+     !WRITE(*,'("get_active_line_flags BTEST(curr_node_flags, DELETE ) ",L)')&
+     !  BTEST(curr_node_flags, DELETE )
+    ! WRITE(*,'("get_active_line_flags BTEST(curr_node_flags, GHOST ) ",L)')&
+    !   BTEST(curr_node_flags, GHOST )
+
+      !IF( &
+      !(get_ghost == GET_GHOST_PTS .AND. BTEST(curr_node_flags, GHOST )))THEN
+      !  WRITE(*,'("get_ghost == ")' ) 
+      !  WRITE(*,'("GET_GHOST_PTS .AND. BTEST(curr_node_flags, GHOST )")')
+      !END IF
+    ! END IF
+
      IF( ( IBITS(curr_node_flags ,ACTIVE,dim+1 ) /= 0  .OR. &
         (get_del > 0 .AND. BTEST(curr_node_flags, DELETE ) ) .OR. &
         (get_ghost == GET_GHOST_PTS .AND. BTEST(curr_node_flags, GHOST )) ) &
         ) THEN
+!NOTE we are not getting points that are get_ghost==0 and curr_node_flags=32
+! on cobalt..
+        !IF( curr_node_flags == 32 ) THEN
+        ! WRITE(*,'("g_a_l_f ch curr_node_flags == 32",3(i4,1x))') ixyz_db
+		   
+	    !END IF
         !
         ! Get data for this line to pass back
         ! Data is passed back in a line nxyz(idim) long based on the
@@ -2637,18 +2682,19 @@ SUBROUTINE db_update_grid(j_lev_new,j_out,j_mn, max_nxyz_out)
   INTEGER :: plocal_lines_indx_current ! current active line to be returned 
 
   !SHOULD BE ON STACK!!!
-  INTEGER ,ALLOCATABLE ,DIMENSION(:) :: active_pts_odd
-  INTEGER ,ALLOCATABLE ,DIMENSION(:) :: active_pts_even
-  INTEGER ,ALLOCATABLE ,DIMENSION(:) :: j_above
-  INTEGER ,ALLOCATABLE ,DIMENSION(:) :: new_pts
-  INTEGER ,ALLOCATABLE ,DIMENSION(:) :: delete_pts
-  REAL(pr),ALLOCATABLE ,DIMENSION(:,:) :: line_u
-  INTEGER ,ALLOCATABLE ,DIMENSION(:,:) :: line_coords
-  INTEGER(KIND_INT_FLAGS),ALLOCATABLE ,DIMENSION(:) :: line_flags
-  TYPE (grid_pt_ptr) ,ALLOCATABLE  ,DIMENSION(:)  :: line_ptrs
+  INTEGER ,ALLOCATABLE ,SAVE ,DIMENSION(:) :: active_pts_odd
+  INTEGER ,ALLOCATABLE ,SAVE ,DIMENSION(:) :: active_pts_even
+  INTEGER ,ALLOCATABLE ,SAVE ,DIMENSION(:) :: j_above
+  INTEGER ,ALLOCATABLE ,SAVE ,DIMENSION(:) :: new_pts
+  INTEGER ,ALLOCATABLE ,SAVE ,DIMENSION(:) :: delete_pts
+  REAL(pr),ALLOCATABLE ,SAVE ,DIMENSION(:,:) :: line_u
+  INTEGER ,ALLOCATABLE ,SAVE ,DIMENSION(:,:) :: line_coords
+  INTEGER(KIND_INT_FLAGS),ALLOCATABLE ,SAVE ,DIMENSION(:) :: line_flags
+  TYPE (grid_pt_ptr) ,ALLOCATABLE  ,SAVE ,DIMENSION(:)  :: line_ptrs
   INTEGER :: odim(1:dim-1) ! the face coordinates of the dimensions other then idim 
 
-
+!$OMP threadprivate(active_pts_odd,active_pts_even,j_above,new_pts,delete_pts,line_u,line_coords)
+!$OMP threadprivate(line_flags,line_ptrs)
   db_scale = (2**(j_mx_db-j_out))
 
 

@@ -593,7 +593,8 @@ END IF
 !WRITE(6,'( I6.6, 3(1X,  I3.3  ) ," ADD GHOST, FROM", 3(  1X, I3.3 ) )' ) &
 !    ixyz_dbtmp(1)/db_scale+64*ixyz_dbtmp(2)/db_scale +64*64*ixyz_dbtmp(3)/db_scale,  ixyz_dbtmp/db_scale, ixyz_db/db_scale						
 						
-								db_ghost = db_ghost + 1 !we increment counter 
+								db_ghost = db_ghost + 1 !we increment counter
+								!WRITE(*,'("DEBUG:setghost @ ",3(i4,1x))') ixyz_dbtmp 
 							END IF
 						END DO ! ixpm = ...
 					END DO ! 
@@ -877,7 +878,7 @@ SUBROUTINE c_wlt_trns_aux_db(npts, mn_var,mx_var, max_nxyz, &
   INTEGER :: get_int_bnd_pts ! flag to control if interior or interior and BND points are retrived from DB
   INTEGER , SAVE, DIMENSION(:), ALLOCATABLE :: wrap
   INTEGER :: plocal_numlines_indx_backend ! number of active lines indexed in lines_indx_backend
-  TYPE (element_of_face_ptr) , DIMENSION(:), POINTER :: plocal_lines_indx_backend !  list of active line faces
+  TYPE (element_of_face_ptr) , SAVE, DIMENSION(:), POINTER :: plocal_lines_indx_backend !  list of active line faces
   INTEGER :: plocal_lines_indx_current ! current active line to be returned 
 
 !TRY COMPARE 1 LINE FOR OMP and NON-OMP
@@ -887,7 +888,7 @@ SUBROUTINE c_wlt_trns_aux_db(npts, mn_var,mx_var, max_nxyz, &
 ! Code for running OpenMP start with !$ at the beginning of the line.
 ! These lines should only be executed when running in OpenMP mode.
 
-!$OMP threadprivate(wrap)
+!$OMP threadprivate(wrap,plocal_lines_indx_backend)
     INTEGER IAM_OMP, N_Threads_OMP
 
     IAM_OMP = 0       ! default no OMP
@@ -1172,6 +1173,9 @@ SUBROUTINE c_wlt_trns_aux_db(npts, mn_var,mx_var, max_nxyz, &
 				  indx_line = active_pts_even(i)
                   indx_line_scaled = indx_line*dbscale
 
+!IF( i_coef == WLT_TRNS_INV_wGHOST .and. line_u(1,indx_line) /= 0.0 )THEN
+!   PRINT *,'error',char_flags(line_flags(indx_line))
+!END IF 
 				  ix_l=ix_lh_db(indx_line_scaled, idim,j,trnsf_type)%ix_l ! # support points lower
 				  ix_h=ix_lh_db(indx_line_scaled, idim,j,trnsf_type)%ix_h ! # support points higher 
 				  ix_j=ix_lh_db(indx_line_scaled, idim,j,trnsf_type)%ix_j ! indx consecutive from 1 to max pts on this lev
@@ -1180,6 +1184,10 @@ SUBROUTINE c_wlt_trns_aux_db(npts, mn_var,mx_var, max_nxyz, &
 				 DO ixpm = ix_l, ix_h
 					 ii = wrap( (2*(ix_j+ixpm)+1)*scale_j_out_jm1 )
 					 !ii = MOD(ii+9*nxyz_out(idim),nxyz_out(idim))
+!IF( i_coef == WLT_TRNS_INV_wGHOST .and. line_u(1,ii) /= 0.0 )THEN
+   
+!   PRINT *,'error',char_flags(line_flags(ii))
+!END IF 
 
 					 c_predict(mn_var:mx_var) = c_predict(mn_var:mx_var) + &
 						  wgh_updt_db(ixpm,indx_line_scaled,j,trnsf_type,idim) * line_u(mn_var:mx_var,ii)
@@ -1194,6 +1202,9 @@ SUBROUTINE c_wlt_trns_aux_db(npts, mn_var,mx_var, max_nxyz, &
 			   DO i=1,n_active_pts_odd
 				  indx_line = active_pts_odd(i)
                   indx_line_scaled = indx_line*dbscale
+!IF( i_coef == WLT_TRNS_INV_wGHOST .and. line_u(1,indx_line) /= 0.0 )THEN
+!   PRINT *,'error',char_flags(line_flags(indx_line))
+!END IF 
 
 				  ix_l=ix_lh_db(indx_line_scaled, idim,j,trnsf_type)%ix_l ! # support points lower
 				  ix_h=ix_lh_db(indx_line_scaled, idim,j,trnsf_type)%ix_h ! # support points higher 
@@ -1203,6 +1214,9 @@ SUBROUTINE c_wlt_trns_aux_db(npts, mn_var,mx_var, max_nxyz, &
 				 DO ixpm = ix_l, ix_h
 					 ii = wrap( (ix_j+ixpm)*scale_j_out_j )
 					 !ii = MOD(ii+9*nxyz_out(idim),nxyz_out(idim))
+!IF( i_coef == WLT_TRNS_INV_wGHOST .and. line_u(1,ii) /= 0.0 )THEN
+!   PRINT *,'error',char_flags(line_flags(ii))
+!END IF 
 
 					 c_predict(mn_var:mx_var) = c_predict(mn_var:mx_var) + &
 						  wgh_prdct_db(ixpm,indx_line_scaled,j,trnsf_type,idim) * line_u(mn_var:mx_var,ii)
@@ -1470,6 +1484,7 @@ SUBROUTINE db_adjacent_wlt ( leps, scl, &
 				   IBSET( line_flags(indx_line) , DELETE )   !NEW  
 			line_u(1:n_var,indx_line) =	 0.0_pr ! zero out this node !new     
 			db_ghost = db_ghost -1 
+			!WRITE(*,'("DEBUG:db_adj del ghost @ ",3(i4,1x))') ixyz_db
                  
 		ELSE
 		   !FIND SIGNIFICANT
@@ -1719,7 +1734,7 @@ END IF
               IF( MAXVAL(ixyz_wlt(1:dim)) == 1 .AND. & 
                    (BTEST(line_flags(indx_line), SIG_FLAG ) .OR. &
                      ( adj_type(0) == 1 .AND. idim  > 1 .AND. &
-                     IBITS(line_flags(indx_line),ADJACENT_X,ADJACENT_X+idim-2 )>0) ) &
+                     IBITS(line_flags(indx_line),ADJACENT_X,ADJACENT_X+idim-2 )/=0) ) &
                      ) THEN
 
                  !IF(  .NOT. BTEST(line_flags(indx_line), SIG_FLAG )) THEN
@@ -2312,7 +2327,7 @@ SUBROUTINE db_adjacent_wlt_OLD ( leps, scl, &
 
 					IF( BTEST(line_flags(indx_line), SIG_FLAG ) .OR. &
 						( adj_type(0) == 1 .AND. idim  > 1 .AND. &
-						IBITS(line_flags(indx_line),ADJACENT_X,ADJACENT_X+idim-2 )>0) &
+						IBITS(line_flags(indx_line),ADJACENT_X,ADJACENT_X+idim-2 )/=0) &
 						) THEN
 
 !IF(  .NOT. BTEST(line_flags(indx_line), SIG_FLAG )) THEN
@@ -2406,7 +2421,7 @@ SUBROUTINE db_adjacent_wlt_OLD ( leps, scl, &
 				IF(  BTEST(line_flags(indx_line), SIG_FLAG ) .OR. &
 					( adj_type(0) == 1 .AND. idim  > 1 .AND. &
 !					( SUM(adj_type(0:MIN(1,j_mx_db-j))) >= 1 .AND. idim  > 1 .AND. &
-					IBITS(line_flags(indx_line),ADJACENT_X,ADJACENT_X+idim-2 )>0) &
+					IBITS(line_flags(indx_line),ADJACENT_X,ADJACENT_X+idim-2 )/=0) &
 					) THEN
 
 !IF(  .NOT. BTEST(line_flags(indx_line), SIG_FLAG )) THEN
@@ -2665,9 +2680,11 @@ SUBROUTINE  db_reconstr_check( max_nxyz, j_out,trnsf_type, new_pt_type )
      WRITE(6,'("Reconstruction check on Ghost points")')
      WRITE(6,'("Entering db_reconstr_check() db_ghost = ", I10.10, " j_out = ", I3.3 ," trnsf_type = ", I1.1 )') &
 		 db_ghost,j_out,trnsf_type
+	 active_line_flag = GET_GHOST_PTS ! we need to get the ghost points
   ELSE !called on ACTIVE points
      WRITE(6,'("Entering db_reconstr_check() db_nwlt = ", I10.10, " j_out = ", I3.3 ," trnsf_type = ", I1.1 )') &
 		 db_nwlt,j_out,trnsf_type
+	 active_line_flag = NO_GHOST_PTS ! we do not need to get the ghost points
   END IF
   ! check that we were passed a legal value for new_pt_type
   IF( .NOT. (new_pt_type == ACTIVE .OR. new_pt_type == GHOST ) ) THEN
@@ -2710,13 +2727,6 @@ SUBROUTINE  db_reconstr_check( max_nxyz, j_out,trnsf_type, new_pt_type )
 		! N processors
 		!DO ln = 1,nlines
 			
-!ln = 1 !TEST only
-!OLD        DO WHILE ( get_active_line( idim, j+1, j_out, max_nxyz, 1, 1, &
-!OLD                line_u, line_flags, line_ptrs, line_coords, odim, &
-!OLD                active_pts_odd, n_active_pts_odd, &
-!OLD                active_pts_even, n_active_pts_even ,&
-!OLD                j_above, n_j_above, delete_pts, n_delete_pts, get_del_flag ,NO_GET_J_ABOVE , &
-!OLD				LINE_EVEN_ODD, active_line_flag) )
         DO WHILE ( get_active_line_flags( idim, j+1, j_out, dbscale, max_nxyz, 1, 1, &
                 line_u, line_flags, line_ptrs, line_coords, odim, &
                 active_pts_odd, n_active_pts_odd, &
@@ -2726,13 +2736,15 @@ SUBROUTINE  db_reconstr_check( max_nxyz, j_out,trnsf_type, new_pt_type )
                 plocal_lines_indx_backend, plocal_numlines_indx_backend,&
 		        plocal_lines_indx_current) )
 
-
+             !WRITE(*,'("DEBUG:recons j,n_active_pts_odd",2(i4,1x))') j,n_active_pts_odd
 			n_new_pts = 0 ! zero out count of new 
 			DO i=1,n_active_pts_odd
 
 				indx_line = active_pts_odd(i)
 
-
+			     !   ixyz_loc(idim) = indx_line !TEST
+				!ixyz_db(idim)  = ixyz_loc(idim) * dbscale !TEST
+                 !WRITE(*,'("DEBUG:recons @ ",3(i4,1x),10A)') ixyz_db,char_flags(line_flags(indx_line))
 
 				! We need to get the points with DELETE flag marked because ghost points can have delete 
 				!flag marked also. This is done so that there value will be left intact to be used in the inverse
@@ -2740,9 +2752,7 @@ SUBROUTINE  db_reconstr_check( max_nxyz, j_out,trnsf_type, new_pt_type )
 				! get deleted in update_grid
 				IF( .NOT. BTEST(line_flags(indx_line), DELETE ) .OR. BTEST(line_flags(indx_line), GHOST ) )THEN 
 
-					!ixyz_loc(idim) = indx_line !TEST
-					!ixyz_db(idim)  = ixyz_loc(idim) * dbscale !TEST
- 
+                    !WRITE(*,'("DEBUG:recons acton@ ",3(i4,1x))') ixyz_db
 
 					ix_l=ix_lh_db(indx_line*dbscale, idim,j,trnsf_type)%ix_l ! # support points lower
 					ix_h=ix_lh_db(indx_line*dbscale, idim,j,trnsf_type)%ix_h ! # support points higher 
@@ -2784,6 +2794,7 @@ SUBROUTINE  db_reconstr_check( max_nxyz, j_out,trnsf_type, new_pt_type )
 
 								IF( new_pt_type == GHOST ) THEN
 									db_ghost = db_ghost +1
+									!WRITE(*,'("DEBUG:reconst(recup ghost) @ ",3(i4,1x))') ixyztmp
 								ELSE
 									db_nwlt = db_nwlt +1
 								ENDIF
@@ -2797,6 +2808,7 @@ SUBROUTINE  db_reconstr_check( max_nxyz, j_out,trnsf_type, new_pt_type )
 
 								IF( new_pt_type == GHOST ) THEN
 									db_ghost = db_ghost +1
+									!WRITE(*,'("DEBUG:reconst(new ghost) @ ",3(i4,1x))') ixyztmp
 								ELSE
 									db_nwlt = db_nwlt +1
 								ENDIF
@@ -2857,6 +2869,15 @@ SUBROUTINE adapt_grid( flag , leps , j_lev_old, j_out, j_mn, j_mx, nxyz_out, ij_
 
   INTEGER :: j_tmp, nxyz_tmp(3)
   REAL t1, t2 !TEST
+! Code for running OpenMP start with !$ at the beginning of the line.
+! These lines should only be executed when running in OpenMP mode.
+
+
+    INTEGER IAM_OMP, N_Threads_OMP
+
+    IAM_OMP = 0       ! default no OMP
+	N_Threads_OMP = 1 ! default no OMP
+!!!!!!!!!
 
   IF( flag_timing ) THEN
      CALL CPU_TIME (t2)
@@ -3002,11 +3023,17 @@ SUBROUTINE adapt_grid( flag , leps , j_lev_old, j_out, j_mn, j_mx, nxyz_out, ij_
  CALL indices_db (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev, j_mn, j_mx, 1)
 
 
+!$  IAM_OMP = OMP_GET_THREAD_NUM()
+!$  N_Threads_OMP = OMP_GET_NUM_THREADS()
+!$  PRINT *,'In adapt_grid(), before calling update_u_from_db(), IAM_OMP, N_Threads_OMP ', IAM_OMP, N_Threads_OMP
+
+
+!$  IF( IAM_OMP == 0 ) THEN
  ! 
  ! restore values into u from the db for variable we interpolated to new grid...)
- !
+ ! 
  CALL update_u_from_db(  u , nwlt ,n_var  , 1, COUNT(n_var_interpolate(:,lflag)) , 1, j_mx, j_lev, MAXVAL(nxyz) )
-
+!$ END IF
  nwlt_p_ghost = db_ghost + db_nwlt !store total # total active wavelets plus ghost points
 
   IF( flag_timing ) THEN
@@ -3051,7 +3078,7 @@ SUBROUTINE c_diff_fast(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var )
 
   IF( flag_timing ) CALL CPU_TIME (t0)
 
-  !PRINT *,'c_diff_fast()' !debug
+  !PRINT *,'c_diff_fast() enter' !debug
   !DO i = mn_var,mx_var
   !  PRINT *,'minmax u(:,i) ', MINVAL(u(:,i)),MAXVAL(u(:,i)) !debug 
   !END DO
@@ -3070,7 +3097,7 @@ SUBROUTINE c_diff_fast(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var )
   !    WRITE(*,'( "minmax du(",i2.2,":,",i2.2,") ", 2(F20.15,1X) )') &
 !	       i,idim,MINVAL(du(i,:,idim)),MAXVAL(du(i,:,idim)) !debug 
 !	ENDDO
-  !END DO
+ ! END DO
 
   IF( flag_timing ) THEN
      CALL CPU_TIME (t1)
@@ -3119,6 +3146,10 @@ SUBROUTINE c_diff_fast_db(du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, m
 
 
   IF( flag_timing ) CALL CPU_TIME (t1_omp)
+
+!print *,'j_in,j_lev,j_full',j_in,j_lev,j_full
+!PRINT *,'lv = ', lv !debug only
+!PRINT *,'lvj = ', lvj !debug only
 
 !$OMP PARALLEL DEFAULT(SHARED )
 
@@ -3443,12 +3474,16 @@ SUBROUTINE diff_aux_db (nlocal, max_nxyz,du, wghd_in, j_in, meth, order, mn_var,
 		    plocal_lines_indx_current ))
 			  
 
+
 		DO i=1,n_active_pts
 			indx_line = active_pts(i)
 			indx_line_db = indx_line * (2**(j_mx_db-j_lev)) !find index relative to db coordinates
             indx_line_j_lev = indx_line * 2**(j_lev-j_in)
 
             IF(BTEST(line_flags(indx_line),GHOST )) THEN
+			  !IF( line_u( 1, indx_line) /= 0.0 ) THEN
+			   ! print *,'error'
+			   !END IF
 #ifndef EXPLICIT_GHOST_SWEEP
                IF( idim == 1 .AND. lvl_db(indx_line_db) <= j_in )  line_u( mn_var:mx_var,indx_line) = 0.0_pr
 #endif
@@ -3462,10 +3497,12 @@ SUBROUTINE diff_aux_db (nlocal, max_nxyz,du, wghd_in, j_in, meth, order, mn_var,
 
 					ixp = (1-prd(idim))*(indx_line+ixpm)+ &
 						prd(idim)*MOD(indx_line+ixpm+9*nxyz_j_in(idim),nxyz_j_in(idim))
-
+			  !IF( line_u( 1, ixp) /= 0.0 ) THEN
+			  !  print *,'error'
+			  ! END IF
 					du(mn_var:mx_var, line_flat_indx(indx_line),idim ) = du(mn_var:mx_var, line_flat_indx(indx_line),idim ) + &
 						wghd_in(ixpm,indx_line_j_lev,j_in,meth,idim)*line_u( mn_var:mx_var, ixp)
-
+!print *,'DU = ',du(mn_var:mx_var, line_flat_indx(indx_line),idim ), j_in
 				END DO ! ixpm = 
 			END IF
 #ifndef EXPLICIT_GHOST_SWEEP
@@ -3575,6 +3612,7 @@ SUBROUTINE diff_aux_finest_lev_db (nlocal, max_nxyz,du, wghd_in, j_in, meth, ord
 
 					du( mn_var:mx_var,line_flat_indx(indx_line),idim ) = du( mn_var:mx_var,line_flat_indx(indx_line),idim ) + &
 						wghd_in(ixpm,indx_line_j_lev,j_in,meth,idim)*line_u( mn_var:mx_var, ixp)
+!print *,'DU = ',du(mn_var:mx_var, line_flat_indx(indx_line),idim ), j_in
 
 				END DO ! ixpm = 
 			END IF

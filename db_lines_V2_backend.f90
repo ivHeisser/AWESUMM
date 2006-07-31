@@ -263,7 +263,7 @@ CONTAINS
              DO WHILE (ASSOCIATED(ptr))           ! here we have all the access to the point
                 tnp = tnp + 1 !count all nodes
                 nline= nline+1
-                IF (IAND(ptr%flags,flag) > 0 ) &
+                IF (IAND(ptr%flags,flag) /= 0 ) &
                      tnp_f_set = tnp_f_set + 1
                 
                 ptr => ptr%next(1)%ptr            !
@@ -426,9 +426,9 @@ CONTAINS
 				DO WHILE   (ASSOCIATED(ptr_tmp) .AND. ASSOCIATED(ptr_tmp(pai)%ptr) )   ! ----- loop through nodes -----
 
                    ptr_deleted => ptr_tmp(pai)%ptr                          ! Save pointer to node that may be deleted
-
-                   IF (IAND(ptr_deleted%flags,del_flag)>0) THEN
-
+!PRINT * ,'ptr_deleted%flags',ptr_deleted%flags, del_flag, IAND(ptr_deleted%flags,del_flag)
+                   IF (IAND(ptr_deleted%flags,del_flag)/=0) THEN
+!PRINT *,'delete it'
                       ptr_tmp(pai)%ptr => ptr_deleted%next(pdim)%ptr      ! update item in array of pointers to new nextpoint
                       IF (pdim.EQ.DIM_NUM) CALL delete_node (ptr_deleted) ! delete that node
                       ! COunt the node we just deleted
@@ -701,7 +701,7 @@ CONTAINS
 
 
        IF (BTEST(faces(pdim)%line(i_real)%line_flags, LINE_IS_INITIALIZED) .AND. &
-	           (j_df_max==-1 .OR. IBITS(	faces(pdim)%line(i_real)%line_flags, j_df_min, j_df_max-j_df_min+1) > 0 ) &	!pts of desired deriv lev exist on line
+	           (j_df_max==-1 .OR. IBITS(	faces(pdim)%line(i_real)%line_flags, j_df_min, j_df_max-j_df_min+1) /= 0 ) &	!pts of desired deriv lev exist on line
 			   ) THEN
 
           DO j=1,lev
