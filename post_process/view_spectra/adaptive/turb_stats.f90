@@ -8,22 +8,16 @@
 MODULE turbulence_statistics
   USE precision
   USE ft_aux
+  USE spectrum_parameters
   IMPLICIT NONE
   
   PUBLIC :: trb_stats
 
-  ! parameters for 1D spectrum computing
-  REAL(pr), PRIVATE :: PERCENT_OF_POINTS_TO_USE_1D = 0.01_pr      ! at least 10% or so for reasonable
-  INTEGER, PRIVATE :: MIN_POINTS_1D = 100                        ! comparison to the non-adaptive
-  INTEGER, PRIVATE :: MAX_POINTS_1D = 10000                      ! version
-  
 CONTAINS
   !
   !
   ! Arguments
   !
-  ! n1,n2,n3     - field dimensionsions
-  ! u,v,w        -Input velocity field in real space
   ! vis          -viscosity (input)
   ! scl(1:3)     - eps scaling used in simulation
   ! eps_post     - eps used in post processing
@@ -31,9 +25,11 @@ CONTAINS
   ! nwlt         - number of active wavelets in simulation
   ! outputfile   -output file name  
   ! print_stats  - if true the statistics are printed to stdout
-  
+  ! enrg_total   - estimate of spectral values through the whole area (in PRINT_SPECTRA2, file ft_aux.f90)
+  ! diss_total   - ... (assumed that PRINT_SPECTRA2 called before TRB_STATS, file c_wlt_turbstats.f90)
+
   SUBROUTINE trb_stats( vis, scl, eps_post, eps_sim, &
-       outputfile, print_stats)
+       outputfile, print_stats, enrg_total, diss_total )
     USE pde
     USE field
     USE share_consts
@@ -44,6 +40,7 @@ CONTAINS
     REAL (pr), INTENT (IN) :: eps_post, eps_sim
     CHARACTER (LEN=*), INTENT (IN) ::  outputfile
     LOGICAL, INTENT (IN) ::  print_stats
+    REAL(pr), INTENT(IN) :: enrg_total, diss_total   ! estimate of spectral values through the whole area
     REAL (pr) :: tke,  int_length
     REAL (pr) :: utmp, vtmp, wtmp
     REAL (pr) :: umag, mag, wmag, smag
@@ -85,11 +82,18 @@ CONTAINS
     REAL (pr) :: scal_int_len
 
     REAL (pr) :: area
-    INTEGER :: n1pp,n2p,n3p, n1h, n2h,n3h, n1hp,  n2hp, n3hp
     INTEGER :: i, j, k, ii, wlt_type, face_type, j_df, kk, iwlt, xyz(1:dim), i_pe(0:dim)
     INTEGER :: outputfileUNIT, count, ie_arr(1:dim), k_size
     INTEGER, ALLOCATABLE :: kav(:,:)
     COMPLEX, ALLOCATABLE :: res(:,:)
+    
+!!$    ! -----------------------------------------------------------------------------------------------------------
+!!$    ! -----------------------------------------------------------------------------------------------------------
+!!$    ! Please provide the correct variables for derivatives computing
+!!$    REAL (pr), ALLOCATABLE, DIMENSION (:,:,:) :: du, d2u
+!!$    INTEGER :: meth
+!!$    ! -----------------------------------------------------------------------------------------------------------
+!!$    ! -----------------------------------------------------------------------------------------------------------
 
     !
     !   define mathematical constants
@@ -157,8 +161,8 @@ CONTAINS
     WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( e15.7   , '' ''  )' )  uprime
     WRITE(UNIT=outputfileUNIT,ADVANCE='NO', FMT='( e15.7   , '' ''  )' )  tke
 
-    ! TKE from fourier components is not available in the current version
-    tke2 = 0.0_pr
+    ! an estimate of TKE from fourier components
+    tke2 = 2.0_pr * enrg_total
     
     IF ( print_stats ) THEN
        WRITE(*,'(''* TKE from fourier components: '', e12.5,29x,''*'')') tke2
@@ -173,106 +177,85 @@ CONTAINS
     !     -----------------------------------------
     CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
          nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
-    CALL compute_1d_spectrum( PERCENT_OF_POINTS_TO_USE_1D, MIN_POINTS_1D, MAX_POINTS_1D, &
-         e1_sum )
+    IF ( DO_1D ) THEN
+       CALL compute_1d_spectrum( PERCENT_OF_POINTS_TO_USE_1D, MIN_POINTS_1D, MAX_POINTS_1D, e1_sum )
+    ELSE
+       e1_sum = 0.0_pr
+    END IF
     
-    !
-    !     derivative statistics
-    !
-    duprime = 0.0_pr
-    skew_du = 0.0_pr
-    kurt_du = 0.0_pr
-    dduprime = 0.0_pr
-    skew_ddu = 0.0_pr
-    kurt_ddu = 0.0_pr
+    
+    !     -----------------------------------------
+    !     calculate derivative statistics
+    !     -----------------------------------------
+!!$    ! -----------------------------------------------------------------------------------------------------------
+!!$    ! -----------------------------------------------------------------------------------------------------------
+!!$    ! Please provide the correct subroutines for derivatives computing
+!!$    ALLOCATE ( du(1,nwlt,dim), d2u(1,nwlt,dim) )
+!!$    meth = 2
+!!$    IF ( TYPE_DB == DB_TYPE_WRK )THEN 
+!!$       CALL c_diff_fast( u, du(:,:,:), d2u(:,:,:), &           ! find 1st and 2nd deriviative of u
+!!$            j_lev, nwlt, meth, 11, &                           !
+!!$            1 , &                                              ! I have no idea what is this
+!!$            1,3 )                                              ! for variables 1..3 of u(:,1:3)
+!!$       
+!!$    ELSE !db
+!!$       
+!!$    END IF
 
-!!$      do k = 1, n3
-!!$         do j = 1, n2
-!!$            do i = 1, n1pp, 2
-!!$               ii = i+1
-!!$               utmp = u(i,j,k)
-!!$               u(i,j,k) = -fac1(i) * u(ii,j,k)
-!!$               u(ii,j,k) = fac1(i) * utmp
-!!$               vtmp = v(i,j,k)
-!!$               v(i,j,k) = -fac2(j) * v(ii,j,k)
-!!$               v(ii,j,k) = fac2(j) * vtmp
-!!$               wtmp = w(i,j,k)
-!!$               w(i,j,k) = -fac3(k) * w(ii,j,k)
-!!$               w(ii,j,k) = fac3(k) * wtmp
-!!$            enddo
-!!$         enddo
-!!$      enddo
-!!$      !now uvw are velocity derivative in Fourier space
-!!$
-!!$      call ftort(u); call ftort(v); call ftort(w)
-!!$      !now uvw are velocity derivative in real space
-!!$
-!!$      ssdpvc = SUM( u(1:n1,1:n2,1:n3)**2 + v(1:n1,1:n2,1:n3)**2 + w(1:n1,1:n2,1:n3)**2 )
-!!$      scdpvc = SUM( u(1:n1,1:n2,1:n3)**3 + v(1:n1,1:n2,1:n3)**3 + w(1:n1,1:n2,1:n3)**3 )
-!!$      sfdpvc = SUM( u(1:n1,1:n2,1:n3)**4 + v(1:n1,1:n2,1:n3)**4 + w(1:n1,1:n2,1:n3)**4 )
-!!$
-!!$      u=u2;v=v2;w=w2 !take velocity in Fouier space from uvw2 
-!!$
-!!$      do k = 1, n3
-!!$         do j = 1, n2
-!!$            do i = 1, n1pp, 2
-!!$               ii = i+1
-!!$               u(i,j,k) = -fsq1(i) * u(i,j,k)
-!!$               u(ii,j,k) = -fsq1(i) * u(ii,j,k)
-!!$               v(i,j,k) = -fsq2(j) * v(i,j,k)
-!!$               v(ii,j,k) = -fsq2(j) * v(ii,j,k)
-!!$               w(i,j,k) = -fsq3(k) * w(i,j,k)
-!!$               w(ii,j,k) = -fsq3(k) * w(ii,j,k)
-!!$            enddo
-!!$         enddo
-!!$      enddo
-!!$      !now uvw are velocity 2nd derivative in Fourier space
-!!$
-!!$      call ftort(u); call ftort(v); call ftort(w)
-!!$      !now uvw are velocity 2nd derivative in real space
-!!$      ssddpvc = SUM( u(1:n1,1:n2,1:n3)**2 + v(1:n1,1:n2,1:n3)**2 + w(1:n1,1:n2,1:n3)**2 )
-!!$      scddpvc = SUM( u(1:n1,1:n2,1:n3)**3 + v(1:n1,1:n2,1:n3)**3 + w(1:n1,1:n2,1:n3)**3 )
-!!$      sfddpvc = SUM( u(1:n1,1:n2,1:n3)**4 + v(1:n1,1:n2,1:n3)**4 + w(1:n1,1:n2,1:n3)**4 )
-!!$
-!!$      duprime = sqrt(ssdpvc/(3.0_pr*n1*n2*n3))
-!!$      dduprime = sqrt(ssddpvc/(3.0_pr*n1*n2*n3))
-!!$
-!!$      skew_du = scdpvc/(3.0_pr*n1*n2*n3)/duprime**3
-!!$      kurt_du = sfdpvc/(3.0_pr*n1*n2*n3)/duprime**4
-!!$
-!!$      skew_ddu = scddpvc/(3.0_pr*n1*n2*n3)/dduprime**3
-!!$      kurt_ddu = sfddpvc/(3.0_pr*n1*n2*n3)/dduprime**4
-!!$
+    ssdpvc = 0.0_pr
+    scdpvc = 0.0_pr
+    sfdpvc = 0.0_pr
+    ssddpvc = 0.0_pr
+    scddpvc = 0.0_pr
+    sfddpvc = 0.0_pr
+
+!!$    DO j = 1, j_lev
+!!$       DO wlt_type = MIN(j-1,1),2**dim-1
+!!$          DO face_type = 0, 3**dim - 1
+!!$             DO j_df = j, j_lev
+!!$                DO kk = 1, indx_DB(j_df,wlt_type,face_type,j)%length            ! sweep through all wavelets
+!!$                   iwlt = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%i            ! wavelet number
+!!$                   
+!!$                   ssdpvc = ssdpvc + SUM( du(1,iwlt,1:dim)**2 ) * dA(iwlt)
+!!$                   scdpvc = scdpvc + SUM( du(1,iwlt,1:dim)**3 ) * dA(iwlt)
+!!$                   sfdpvc = sfdpvc + SUM( du(1,iwlt,1:dim)**4 ) * dA(iwlt)
+!!$                   
+!!$                   ssddpvc = ssddpvc + SUM( d2u(1,iwlt,1:dim)**2 ) * dA(iwlt)
+!!$                   scddpvc = scddpvc + SUM( d2u(1,iwlt,1:dim)**3 ) * dA(iwlt)
+!!$                   sfddpvc = sfddpvc + SUM( d2u(1,iwlt,1:dim)**4 ) * dA(iwlt)
+!!$                END DO
+!!$             END DO
+!!$          END DO
+!!$       END DO
+!!$    END DO
+!!$    DEALLOCATE ( du, d2u )
+!!$    ! Please provide the correct subroutines for derivatives computing
+!!$    ! -----------------------------------------------------------------------------------------------------------
+!!$    ! -----------------------------------------------------------------------------------------------------------
+
+    duprime = sqrt(ssdpvc/3.0_pr)
+    dduprime = sqrt(ssddpvc/3.0_pr)
+    
+    skew_du = scdpvc/(3.0_pr)/duprime**3
+    kurt_du = sfdpvc/(3.0_pr)/duprime**4
+    
+    skew_ddu = scddpvc/(3.0_pr)/dduprime**3
+    kurt_ddu = sfddpvc/(3.0_pr)/dduprime**4
+    
+    ediss = vis * diss_total * 2.0_pr
+
     IF ( print_stats ) THEN
        WRITE(*,'(''* duprime, skew_du, kurt_du: '', 3(1x, e12.5),4x,''*'')')  &
             duprime, skew_du, kurt_du
        WRITE(*,'(''* dduprime, skew_ddu, kurt_ddu: '', 3(1x, e12.5),1x,''*'')')  &
             dduprime, skew_ddu, kurt_ddu
-    END IF
-    WRITE(UNIT=outputfileUNIT,ADVANCE='NO', &
-         FMT='(9(e15.7 , '' '')  )' )  &
-         uprime, skew_u, kurt_u ,duprime, skew_du, kurt_du,dduprime, skew_ddu, kurt_ddu 
-    
-!!$      ! uvw2 are velocity in Fouier space
-    diss = 0.0_pr
-!!$
-!!$      do k = 1, n3
-!!$         do j = 1, n2
-!!$            temp = fsq3(k) + fsq2(j)
-!!$            do i = 1, n1pp
-!!$               diss(i) = diss(i) + (temp + fsq1(i)) &
-!!$                    * (u2(i,j,k)**2 + v2(i,j,k)**2 + w2(i,j,k)**2)
-!!$            enddo
-!!$         enddo
-!!$      enddo
-!!$
-    !ediss = vis * (2.0_pr*SUM( diss(3:n1pp) ) + diss(1) + diss(2))
-    ediss = vis * diss
-    
-    IF ( print_stats ) THEN
        WRITE(*,'(''* Viscosity: '', e12.5,47x,''*'')') vis
        WRITE(*,'(''* Kinetic energy dissipation: '', e12.5,30x,''*'')') ediss
     END IF
+    
+    WRITE(UNIT=outputfileUNIT,ADVANCE='NO', &
+         FMT='(9(e15.7 , '' '')  )' )  &
+         uprime, skew_u, kurt_u ,duprime, skew_du, kurt_du,dduprime, skew_ddu, kurt_ddu 
     WRITE(UNIT=outputfileUNIT,ADVANCE='NO', &
          FMT='( 2(e15.7 , '' '')  )' )  &
          vis,ediss

@@ -20,13 +20,13 @@ ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
 else
    EOBJ    =  endienness_big.o 
 endif
-OBJ  	=     	shared_modules.o ${EOBJ}  wavelet_3d_vars.o  \
-	        $(DATA_STRUCT_SPECIFIC_WLT_VARS) io_3d_vars.o  wavelet_filters_vars.o \
-		util_3d.o additional_nodes.o \
-		$(DATA_STRUCT_SPECIFIC_WLT) \
-		elliptic_solve_3d_vars.o wavelet_3d.o \
-		input_files_reader.o case_file_stubs.o  io_3d.o \
-		fft1.o wlt_xxx.o ft_aux.o turb_stats.o bins.o
+OBJ  	=     	shared_modules.o ${EOBJ}  wavelet_3d_vars.o io_3d_vars.o \
+                $(DATA_STRUCT_SPECIFIC_WLT_VARS) wavelet_filters_vars.o \
+                elliptic_solve_3d_vars.o additional_nodes.o wavelet_3d.o \
+                $(DATA_STRUCT_SPECIFIC_WLT) wavelet_filters.o vector_util.o \
+                util_3d.o user_case_stubs.o input_files_reader.o io_3d.o \
+                fft1.o wlt_xxx.o \
+                parameters.o ft_aux.o turb_stats.o bins.o
 
 c_wlt_turbstats.out : $(OBJ)  c_wlt_turbstats.f90 
 	$(FC) $(FFLAGS)  $(OBJ) c_wlt_turbstats.f90 \
@@ -48,17 +48,20 @@ bins.o: $(TOP)TestCases/util/bins.f90
 wlt_xxx.o: $(TOP)fft/adaptive/wlt_xxx.f90
 	$(FC) $(FFLAGS) -c $(TOP)fft/adaptive/wlt_xxx.f90
 
-ft_aux.o: $(TOP)fft/adaptive/ft_aux.f90
+ft_aux.o: $(TOP)fft/adaptive/ft_aux.f90 parameters.o
 	$(FC) $(FFLAGS) -c $(TOP)fft/adaptive/ft_aux.f90
 
-case_file_stubs.o: ../case_file_stubs.f90
-	$(FC) $(FFLAGS) ../case_file_stubs.f90 -c -o case_file_stubs.o
+user_case_stubs.o: $(TOP)user_case_stubs.f90
+	$(FC) $(FFLAGS) $(TOP)user_case_stubs.f90 -c -o
 
-turb_stats.o: turb_stats.f90
+turb_stats.o: turb_stats.f90 parameters.o
 	$(FC) $(FFLAGS) turb_stats.f90 -c -o turb_stats.o
 
+parameters.o: parameters.f90
+	$(FC) $(FFLAGS) parameters.f90 -c -o parameters.o
+
 clean:
-	@\rm  $(CLEANFLS)
+	@\rm -rf *.mod *.o
 distclean: clean
 	rm -rf c_wlt_turbstats.out
 

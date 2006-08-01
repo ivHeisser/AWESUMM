@@ -1,13 +1,13 @@
-! Fourier spectrum in wavelet space
+! Fourier spectrum in wavelet space and some statistics
 ! by Alexei Vezolainen
-! June 2006
+! July 2006
 MODULE ft_aux
   USE precision
   USE io_3D
   IMPLICIT NONE
   
   PUBLIC :: ft_read_var, ft_compute, ft_clean_var, &  ! general user functions for standalone version
-       init_fft, print_spectra2, ft_clean_var_2, &    ! special user functions for turbulent statistics module
+       init_fft, print_spectra_a, ft_clean_var_2, &    ! special user functions for turbulent statistics module
        compute_1d_spectrum
   
   PRIVATE :: clean_after_read_solution, set_table, set_table_aux, &  ! private functions
@@ -154,72 +154,72 @@ CONTAINS
 !!$    PRINT *, 'e1=',e1(1:3),'e1_sum=',e1_sum
     
   END SUBROUTINE compute_1d_spectrum
-  !------------------------------------------------------------------------------------------------
-  ! PUBLIC
-  ! DEBUG version
-  !   assume non-adaptive arrays K(1:DIM, 1:K_SIZE) and RES(1:DIM, 1:K_SIZE),
-  !   where K_SIZE = PRODUCT( NXYZ(1:DIM) )
-  !   prints spectra into the file "afilename.dat"
-  ! TESTS the correctness of a)FT  b)shell averaging
-  !
-  SUBROUTINE print_spectra ( afilename, the_tke, the_tdiss, k, res, k_size )
-    CHARACTER (LEN=*) , INTENT(IN)    :: afilename
-    REAL(pr), INTENT(INOUT) :: the_tke,the_tdiss
-    INTEGER, INTENT(IN) :: k_size, k(1:dim, 1:k_size)
-    COMPLEX, INTENT(IN) :: res(1:dim, 1:k_size)
-    REAL(pr), ALLOCATABLE ::  enrg(:), diss(:)
-    REAL(pr) :: e, k2
-    INTEGER :: spectrafile, ii, i, j, ios, N, points_per_bin, mppb
-    INTEGER :: i1, i2, i3, delta, r, np, xyz(1:dim)
-    INTEGER :: mult                                                 ! factor to comply with previous non-adaptive spectra
-    INTEGER, ALLOCATABLE :: knum(:), klim(:,:)
-    INTEGER :: i_pe(0:dim)                                          ! local analog of I_P()
-    
-    N = MINVAL( nxyz(1:dim) ) / 2             ! maximum K-vector's value
-    
-    ALLOCATE( enrg(N), diss(N), knum(N), klim(N,1:2) )
-    
-    delta = 1
-    klim(1,1) = 0;
-    klim(1,2) = delta
-    DO j=2,N
-       klim(j,1) = klim(j-1,2)                  ! lower limit of the shell
-       klim(j,2) = klim(j,1) + delta            ! upper limit of the shell
-    END DO
-    klim(N,2) = N
-    
+!!$  !------------------------------------------------------------------------------------------------
+!!$  ! PUBLIC
+!!$  ! DEBUG version
+!!$  !   assume non-adaptive arrays K(1:DIM, 1:K_SIZE) and RES(1:DIM, 1:K_SIZE),
+!!$  !   where K_SIZE = PRODUCT( NXYZ(1:DIM) )
+!!$  !   prints spectra into the file "afilename.dat"
+!!$  ! TESTS the correctness of a)FT  b)shell averaging
+!!$  !
+!!$  SUBROUTINE print_spectra ( afilename, the_tke, the_tdiss, k, res, k_size )
+!!$    CHARACTER (LEN=*) , INTENT(IN)    :: afilename
+!!$    REAL(pr), INTENT(INOUT) :: the_tke,the_tdiss
+!!$    INTEGER, INTENT(IN) :: k_size, k(1:dim, 1:k_size)
+!!$    COMPLEX, INTENT(IN) :: res(1:dim, 1:k_size)
+!!$    REAL(pr), ALLOCATABLE ::  enrg(:), diss(:)
+!!$    REAL(pr) :: e, k2
+!!$    INTEGER :: spectrafile, ii, i, j, ios, N, points_per_bin, mppb
+!!$    INTEGER :: i1, i2, i3, delta, r, np, xyz(1:dim)
+!!$    INTEGER :: mult                                                 ! factor to comply with previous non-adaptive spectra
+!!$    INTEGER, ALLOCATABLE :: knum(:), klim(:,:)
+!!$    INTEGER :: i_pe(0:dim)                                          ! local analog of I_P()
+!!$    
+!!$    N = MINVAL( nxyz(1:dim) ) / 2             ! maximum K-vector's value
+!!$    
+!!$    ALLOCATE( enrg(N), diss(N), knum(N), klim(N,1:2) )
+!!$    
+!!$    delta = 1
+!!$    klim(1,1) = 0;
+!!$    klim(1,2) = delta
+!!$    DO j=2,N
+!!$       klim(j,1) = klim(j-1,2)                  ! lower limit of the shell
+!!$       klim(j,2) = klim(j,1) + delta            ! upper limit of the shell
+!!$    END DO
+!!$    klim(N,2) = N
+!!$    
 !!$    PRINT *, 'j, klim(j,1), klim(j,2)'
 !!$    DO j=1,N
 !!$       PRINT *, j, klim(j,1), klim(j,2)
 !!$    END DO
 !!$    PRINT *, 'fsq', fsq
-    
-    
-    i_pe(0) = 1
-    DO i=1,dim
-       i_pe(i) = i_pe(i-1)*(nxyz(i))                              ! xyz \in [0..N-1]
-    END DO
-    
-    enrg = 0.0_pr
-    diss = 0.0_pr
-    knum = 0                                    ! number of points inside the shell
-    DO ii = 1,k_size
-       xyz(1:dim) = INT(MOD(ii-1,i_pe(1:dim))/i_pe(0:dim-1)) + 1       ! xyz \in [1..N]
-       r = INT( SQRT( SUM(fsq(xyz(1:dim))) ) )
-       
-       !PRINT *, xyz, INT(fsq(xyz(1:dim)))  !, SUM(fsq(xyz(1:dim)))
-       
-       IF ((r.GT.0).AND.(r.LE.N).AND.(MAXVAL(xyz).LE.N)) THEN
-
-          ! ---- factor to comply with previous non-adaptive spectra: k=(4,0,0) -> mult=1
-          mult = 2**( 2 - COUNT(xyz(1:dim).EQ.1) ) !                  k=(4,1,0) -> mult=2
-          ! ----                                                      k=(4,1,2) -> mult=4
-
-          e = mult * SUM( Real(res(1:dim,ii))**2 + Aimag(res(1:dim,ii))**2 )
-          k2 = SUM( fsq(xyz(1:dim)) )
-          knum(r) = knum(r) + 1
-          enrg(r) = enrg(r) + e
-          diss(r) = diss(r) + k2 * e
+!!$    
+!!$    
+!!$    i_pe(0) = 1
+!!$    DO i=1,dim
+!!$       i_pe(i) = i_pe(i-1)*(nxyz(i))                              ! xyz \in [0..N-1]
+!!$    END DO
+!!$    
+!!$    enrg = 0.0_pr
+!!$    diss = 0.0_pr
+!!$    knum = 0                                    ! number of points inside the shell
+!!$    DO ii = 1,k_size
+!!$       xyz(1:dim) = INT(MOD(ii-1,i_pe(1:dim))/i_pe(0:dim-1)) + 1       ! xyz \in [1..N]
+!!$       r = INT( SQRT( SUM(fsq(xyz(1:dim))) ) )
+!!$       
+!!$       !PRINT *, xyz, INT(fsq(xyz(1:dim)))  !, SUM(fsq(xyz(1:dim)))
+!!$       
+!!$       IF ((r.GT.0).AND.(r.LE.N).AND.(MAXVAL(xyz).LE.N)) THEN
+!!$
+!!$          ! ---- factor to comply with previous non-adaptive spectra: k=(4,0,0) -> mult=1
+!!$          mult = 2**( 2 - COUNT(xyz(1:dim).EQ.1) ) !                  k=(4,1,0) -> mult=2
+!!$          ! ----                                                      k=(4,1,2) -> mult=4
+!!$
+!!$          e = mult * SUM( Real(res(1:dim,ii))**2 + Aimag(res(1:dim,ii))**2 )
+!!$          k2 = SUM( fsq(xyz(1:dim)) )
+!!$          knum(r) = knum(r) + 1
+!!$          enrg(r) = enrg(r) + e
+!!$          diss(r) = diss(r) + k2 * e
 !!$          IF (e.gt.1e-5) &
 !!$               PRINT *,'e=',e,res(:,ii), 'xyz=',xyz, 'r=',r, 'fsq=',fsq(xyz(1:dim))
 !!$          IF (r.EQ.8) THEN
@@ -227,37 +227,43 @@ CONTAINS
 !!$                  xyz, INT(fsq(xyz)), e, mult, res(1,ii)
 !!$             PRINT *, 'k2=', k2
 !!$          END IF
-       END IF
-    END DO
-    PRINT *, knum, '=', SUM(knum), 'N^3=', N**3
-    
-    the_tke   = SUM(enrg)
-    the_tdiss = SUM(diss)
-    
-    spectrafile = 100
-    OPEN(FILE='afilename.dat',UNIT=spectrafile)
-    WRITE (spectrafile,*) '#% wave_number engr1 diss1 '
-    WRITE (*,*) '#% wave_number engr1 diss1 '
-    DO j=1,N
-       WRITE (spectrafile,*)  j, ' ', enrg(j), ' ', diss(j)
-       WRITE (*,*)  j, ' ', enrg(j), ' ', diss(j)
-    END DO
-    CLOSE(spectrafile)
-    
-    DEALLOCATE( enrg, diss, knum, klim )
-    
-    PRINT *, 'print_spectra'; STOP
-    
-  END SUBROUTINE print_spectra
+!!$       END IF
+!!$    END DO
+!!$    PRINT *, knum, '=', SUM(knum), 'N^3=', N**3
+!!$    
+!!$    the_tke   = SUM(enrg)
+!!$    the_tdiss = SUM(diss)
+!!$    
+!!$    spectrafile = 100
+!!$    OPEN(FILE='afilename.dat',UNIT=spectrafile)
+!!$    WRITE (spectrafile,*) '#% wave_number engr1 diss1 '
+!!$    WRITE (*,*) '#% wave_number engr1 diss1 '
+!!$    DO j=1,N
+!!$       WRITE (spectrafile,*)  j, ' ', enrg(j), ' ', diss(j)
+!!$       WRITE (*,*)  j, ' ', enrg(j), ' ', diss(j)
+!!$    END DO
+!!$    CLOSE(spectrafile)
+!!$    
+!!$    DEALLOCATE( enrg, diss, knum, klim )
+!!$    
+!!$    PRINT *, 'print_spectra'; STOP
+!!$    
+!!$  END SUBROUTINE print_spectra
   !------------------------------------------------------------------------------------------------
   ! PUBLIC
   ! adaptive version of PRINT_SPECTRA2 from SPECTRA_MODULE (fft/spectra.f90)
-  SUBROUTINE print_spectra2 ( afilename, the_tke, the_tdiss, number_of_bins, &
-       percent_of_points_per_bin_to_use, min_points_per_bin, max_points_per_bin  )
+  SUBROUTINE print_spectra_a ( afilename, the_tke, the_tdiss, &
+       enrg_total, diss_total )
+
+    ! ---- the following parameters are be used to control accuracy ----
+    ! NUMBER_OF_BINS, PERCENT_OF_POINTS_PER_BIN_TO_USE, MIN_POINTS_PER_BIN, MAX_POINTS_PER_BIN,
+    ! ---- the following parameters are used to speed up the debugging ----
+    ! DO_SHELL_SPECTRA, FT_RESULT_ON, FT_RESULT_FILE, FT_RESULT_READ, FT_RESULT_PRINT
+    USE spectrum_parameters
+    
     CHARACTER (LEN=*) , INTENT(IN)    :: afilename
-    INTEGER, INTENT(IN) :: number_of_bins, min_points_per_bin, max_points_per_bin
-    REAL(pr), INTENT(IN) :: percent_of_points_per_bin_to_use
-    REAL(pr), INTENT(INOUT) :: the_tke, the_tdiss
+    REAL(pr), INTENT(OUT) :: the_tke, the_tdiss        ! sum of shell averaged k \in [1,N/2]
+    REAL(pr), INTENT(OUT) :: enrg_total, diss_total    ! estimate of sum of all k != 0
     REAL(pr), ALLOCATABLE ::  enrg(:), diss(:)
     INTEGER :: spectrafile, j, ios, N, points_per_bin, mppb
     INTEGER, DIMENSION(:,:), ALLOCATABLE :: k          ! K-vector
@@ -268,6 +274,16 @@ CONTAINS
     INTEGER, ALLOCATABLE :: knum(:), klim(:,:)         ! number of points in a bin, bin limits
     INTEGER :: anob                                    ! actual number of bins
     INTEGER :: i_pe(0:dim)                             ! local analog of I_P()
+    REAL(pr) :: mult, tmp1, tmp2, tmpv(1:dim), e
+    INTEGER :: k_max_size
+    
+    IF ( .NOT. DO_SHELL_SPECTRA ) THEN
+       the_tke = 0.0_pr
+       the_tdiss = 0.0_pr
+       enrg_total = 0.0_pr
+       diss_total = 0.0_pr
+       RETURN
+    END IF
     
     N = MINVAL( nxyz(1:dim) ) / 2               ! maximum K-vector's value
     
@@ -275,7 +291,7 @@ CONTAINS
        ie(j) = j
     END DO
     
-    delta = MAX( 1,N/number_of_bins )           ! radial size of a K-shell
+    delta = MAX( 1,N/NUMBER_OF_BINS )           ! radial size of a K-shell
     anob = N/delta                              ! actual number of bins to use
     
     ALLOCATE( enrg(anob), diss(anob), knum(anob), klim(anob,1:2), STAT=ios )
@@ -294,8 +310,6 @@ CONTAINS
        i_pe(i) = i_pe(i-1)*(nxyz(i))                             ! xyz \in [0..N-1]
     END DO
 
-!!$    PRINT *,'fsq=',INT(fsq)
-
     knum = 0                                    ! count number of points inside each shell
     DO ii=1,PRODUCT( nxyz(1:dim) )
        xyz(1:dim) = INT(MOD(ii-1,i_pe(1:dim))/i_pe(0:dim-1)) + 1     ! xyz \in [1..N]
@@ -305,67 +319,111 @@ CONTAINS
           
           np = (r-1) / delta + 1                                     ! point belongs to bin NP
           knum(np) = knum(np) + 1
-          
-!!$          IF ( (.NOT.(r.GT.klim(np,1))) .OR. (.NOT.(r.LE.klim(np,2))) ) THEN
-!!$             PRINT *, 'ERROR 1 in print_spectra2', r, klim(np,:), np
-!!$             STOP
-!!$          END IF
        END IF
     END DO
 
 
     ! compute maximum number of points per bin
-    np = INT( MAXVAL(knum(:))*percent_of_points_per_bin_to_use/100.0_pr )
-    np = MIN( MAX( min_points_per_bin, np ), max_points_per_bin )
+    np = INT( MAXVAL(knum(:))*PERCENT_OF_POINTS_PER_BIN_TO_USE/100.0_pr )
+    np = MIN( MAX( MIN_POINTS_PER_BIN, np ), MAX_POINTS_PER_BIN )
     np = MIN( np, MAXVAL(knum(:)) )
 
     ALLOCATE( k(1:dim,1:np), res(1:dim,1:np), STAT=ios )
     CALL test_alloc (ios,'print_spectra2: alloc k, res')
+    k_max_size = np
     
-
-!!$    PRINT *, 'j, klim(j,1), klim(j,2), knum(j) ', 'actual number of bins=',anob, 'delta=',delta
-!!$    DO j=1,anob
-!!$       PRINT *, j, klim(j,1), klim(j,2), knum(j)
-!!$    END DO
-!!$    PRINT *, 'fsq', fsq
-!!$    PRINT *, 'SUM(knum)=',  SUM(knum), 'SIZE=', np, 'max_points_per_bin=',max_points_per_bin
-!!$    !STOP
-
-    
-    !OPEN(77, FILE='res.data.det32', STATUS='UNKNOWN', FORM='UNFORMATTED')
     
     ! compute spectrum
+    IF ( FT_RESULT_ON ) OPEN(77, FILE='res.data', STATUS='UNKNOWN', FORM='UNFORMATTED')
+    
     DO j=1,anob
-       np = INT( knum(j)*percent_of_points_per_bin_to_use/100.0_pr )   ! number of k-vectors to initialize inside the shell
-       np = MIN( MAX( min_points_per_bin, np ), max_points_per_bin )   !  np \in [min..max]
+       np = INT( knum(j)*PERCENT_OF_POINTS_PER_BIN_TO_USE/100.0_pr )   ! number of k-vectors to initialize inside the shell
+       np = MIN( MAX( MIN_POINTS_PER_BIN, np ), MAX_POINTS_PER_BIN )   !  np \in [min..max]
        np = MIN( np, knum(j) )                                         !  np < knum
        appb = np/( 1.0_pr*knum(j) )                                    ! actual percent of points per bin
-
-       WRITE (*,'("bin=",I2,", number of points is ",I5," of ",I5,", which is ",I3," %")' ) &
+       
+       IF ( FT_RESULT_PRINT ) WRITE (*,'("bin=",I5,", number of points is ",I10," of ",I10,", which is ",I3," %")' ) &
             j, np, knum(j), INT(appb*100)
        
-       !CALL set_k ( k, np, klim(j,1), klim(j,2), N )                ! assign np k-points to the given shell, non-unique
-       CALL set_ku ( k, np, klim(j,1), klim(j,2), N, knum(j) )       !  ... unique assignment
+       IF ((.NOT.FT_RESULT_ON).OR.(FT_RESULT_ON.AND.(.NOT.FT_RESULT_READ))) THEN  ! ------- compute Fourier transform ------
+          
+          IF ( j.LE.UNIQUE_LIMIT ) THEN
+             CALL set_ku ( k, np, klim(j,1), klim(j,2), N, knum(j) )    !  ... unique assignment
+          ELSE
+             CALL set_k ( k, np, klim(j,1), klim(j,2), N )              ! assign np k-points to the given shell, non-unique
+          END IF
+
+          CALL ft_compute( res, k, np, ie, dim )                        ! compute FT for the given k-points
+          DO ii=1,np                                                    ! set k=N/2 to zero
+             IF ( ANY( k(1:dim,ii).EQ.nxyz(1:dim)/2+1 ) ) &             ! to mimic the behaviour of
+                  res(1:dim,ii) = 0.0_pr                                ! the previous non-adaptive version
+          END DO
+          
+       END IF                                                                     ! ------- read/write
+       IF (FT_RESULT_ON) THEN
+          IF ( .NOT. FT_RESULT_READ ) THEN
+             WRITE (77) res, k, np, appb
+          ELSE
+             READ (77) res, k, np, appb
+          END IF
+       END IF
        
-       CALL ft_compute( res, k, np, ie, dim )                        ! compute FT for the given k-points
-
-       DO ii=1,np                                                    ! set k=N/2 to zero
-          IF ( ANY( k(1:dim,ii).EQ.nxyz(1:dim)/2+1 ) ) &             ! to mimic the behaviour of
-               res(1:dim,ii) = 0.0_pr                                ! the previous non-adaptive version
-       END DO
-              
-!!$       WRITE (77) res, k, np, appb
-!!$       READ (77) res, k, np, appb
-!!$       
-       CALL total_k ( res, k, np, enrg(j), diss(j), &                ! average k-values inside the shell
-            appb )
-       PRINT *, '#', j,enrg(j), diss(j)
+       CALL total_k ( res, k, np, enrg(j), diss(j), appb )              ! average k-values inside the shell
+       
+       IF ( FT_RESULT_PRINT ) PRINT *, '#', j,enrg(j), diss(j)
     END DO
-!!$    STOP
-
+    
+    ! total through the shells
     the_tke   = SUM(enrg)
     the_tdiss = SUM(diss)
     
+    ! --- estimate total through the whole area ---
+    !mult = (nxyz(1)/2+1)*PRODUCT(nxyz(2:dim)) / (1.0_pr*SUM(knum(1:N)))   ! extrapolate average - not very accurate
+    !mult = 1.0_pr + enrg(anob)/the_tke * &                                ! extrapolate last    - looks better
+    !     ( (nxyz(1)/2+1)*PRODUCT(nxyz(2:dim)) - SUM(knum(1:N)) )          !
+    !enrg_total = the_tke*mult
+    !diss_total = the_tdiss*mult
+    ! --- compute total through the whole area ---                                               - practically exact
+    ii = 1
+    DO WHILE ( ii.LE.k_max_size )
+       CALL RANDOM_NUMBER( tmpv(1:dim) )
+       xyz(1:dim) = INT( nxyz(1:dim)*tmpv(1:dim) ) + 1
+       r = INT( SQRT( SUM(fsq(xyz(1:dim))) ) )
+       IF ( ((r.EQ.0).OR.(r.GT.N)).AND.(xyz(1).LE.N+1) ) THEN
+          k(1:dim,ii) = xyz(1:dim)
+          ii = ii + 1
+       END IF
+    END DO
+
+    IF ((.NOT. FT_RESULT_ON).OR.(FT_RESULT_ON.AND.(.NOT.FT_RESULT_READ))) THEN
+       CALL ft_compute( res, k, k_max_size, ie, dim )
+    END IF
+    IF (FT_RESULT_ON) THEN
+       IF ( .NOT. FT_RESULT_READ ) THEN
+          WRITE (77) res, k, np, appb
+       ELSE
+          READ (77) res, k, np, appb
+       END IF
+       CLOSE (77)
+    END IF
+
+    tmp1 = 0.0_pr
+    tmp2 = 0.0_pr
+    DO ii=1,k_max_size
+       mult = 1.0_pr
+       IF (fsq(k(1,i)).EQ.0) mult = 0.5_pr
+       
+       e = mult * SUM( ABS(res(1:dim,i))**2 )
+       tmp1 = tmp1 + e                          ! energy through the noncircular chunk
+       tmp2 = tmp2 + e * SUM( fsq(k(1:dim,i)) ) ! dissipation ...
+    END DO
+
+    mult = ( (nxyz(1)/2+1)*PRODUCT(nxyz(2:dim)) - SUM(knum(1:anob)) ) / (1.0_pr * k_max_size)
+    tmp1 = tmp1 * mult
+    tmp2 = tmp2 * mult
+    enrg_total = the_tke + tmp1                 ! energy through the whole area
+    diss_total = the_tdiss + tmp2               ! dissipation ...
+
     appb = anob/( 1.0_pr*N )
     spectrafile = 10
     OPEN(FILE=afilename,UNIT=spectrafile)
@@ -374,61 +432,44 @@ CONTAINS
        DO j=1,anob
           IF ((r.GT.klim(j,1)).AND.(r.LE.klim(j,2))) THEN
              WRITE (spectrafile,*) r,' ',enrg(j)*appb,' ',diss(j)*appb
-!!$             WRITE (*,*) r,' ',enrg(j)*appb,' ',diss(j)*appb
           END IF
        END DO
     END DO
     CLOSE(spectrafile)
-    
+
     DEALLOCATE( enrg, diss, k, res, knum, klim, STAT=ios )
     CALL test_alloc (ios,'free enrg, diss, k, res')
     
-    !PRINT *, 'print_spectra2'; STOP
-    
-  END SUBROUTINE print_spectra2
+  END SUBROUTINE print_spectra_a
   !------------------------------------------------------------------------------------------------
   ! PRIVATE
   ! assignment of k-points to the given shell
   ! non-unique
-  SUBROUTINE set_k (k, k_size, klim1, klim2, k_max )
+  SUBROUTINE set_k (k, k_size, klim1, klim2, N )
     INTEGER, INTENT(IN) :: k_size                           ! working length of k(:)
     INTEGER, INTENT(IN) :: klim1, klim2                     ! limits of the shell
-    INTEGER, INTENT(IN) ::  k_max                           ! maximum k
+    INTEGER, INTENT(IN) ::  N                               ! maximum k
     INTEGER, INTENT(OUT) :: k(1:dim, 1:k_size)              ! asigneg k-points inside the shell
     REAL(pr) :: rnd(1:dim), pi, rppb
-    INTEGER :: i, point, k_test(1:dim), r
+    INTEGER :: i, point, xyz(1:dim), r
     
     !CALL RANDOM_SEED
-    pi = DACOS (-1.0D0)
-    
     ! distribute k_size k-vectors inside the bin
     point = 1
     DO WHILE (point.LE.k_size)
        CALL RANDOM_NUMBER( rnd )
        
-       rnd(:) = pi* 0.5_pr * rnd(:)                                     ! random angle \in [0..pi/2]
-       rnd(1) = klim1 + (klim2-klim1)*rnd(1)                            ! random radius
-       IF (dim.EQ.1) THEN
-          k_test(1) = MAX(1,INT( rnd(1) ))
-       ELSE IF (dim.EQ.2) THEN
-          k_test(1) = MAX(1,INT( rnd(1)*COS( rnd(2) ) ))
-          k_test(2) = MAX(1,INT( rnd(1)*SIN( rnd(2) ) ))
-       ELSE
-          k_test(1) = MAX(1,INT( rnd(1)*COS( rnd(3) )*COS( rnd(2) ) ))  ! transform k_test to
-          k_test(2) = MAX(1,INT( rnd(1)*COS( rnd(3) )*SIN( rnd(2) ) ))  !  orthogonal coordinates
-          k_test(3) = MAX(1,INT( rnd(1)*SIN( rnd(3) ) ))                !
-       END IF
+       xyz(1) = 1 + (nxyz(1)/2+1)*rnd(1)
+       xyz(2:3) = 1 + nxyz(2:3)*rnd(2:3)
+       r = INT( SQRT( SUM(fsq(xyz(1:dim))) ) )
        
-       r = INT( SQRT( 1.0_pr*SUM( k_test(1:dim)**2 ) ) )
        IF ((r.GT.klim1).AND.(r.LE.klim2)) THEN
-          k(1:dim,point) = k_test(1:dim)
+          k(1:dim,point) = xyz(1:dim)
           point = point + 1
        END IF
        
     END DO
-!!$    IF (MINVAL(k(1:dim,1:k_size)).EQ.0) PRINT *, 'small- ooo', k(:,point)
-!!$    IF (MAXVAL(k(1:dim,1:k_size)).GT.k_max) PRINT *, 'large- ooo', MAXVAL(k(1:dim,1:k_size))
-    
+
   END SUBROUTINE set_k
   !------------------------------------------------------------------------------------------------
   ! PRIVATE
@@ -464,27 +505,6 @@ CONTAINS
     rndi_index = 1                           ! current index in rndi(:)
     k_index = 1                              ! current index in k(1:dim,:)
     
-!!$    DO ii=1,PRODUCT( nxyz(1:dim) )
-!!$       xyz(1:dim) = INT(MOD(ii-1,i_pe(1:dim))/i_pe(0:dim-1)) + 1       ! xyz \in [1..N]
-!!$       r = INT( SQRT( SUM(fsq(xyz(1:dim))) ) )
-!!$       
-!!$       IF ((r.GT.0).AND.(r.LE.N).AND.(MAXVAL(xyz).LE.N)) THEN        !
-!!$          
-!!$          np = (r-1) / delta + 1                                     ! point belongs to bin NP
-!!$          knum(np) = knum(np) + 1
-!!$          IF (np.EQ.1) &
-!!$               PRINT *, xyz, 'r=',r, 'np=',np
-!!$          
-!!$          IF ( (.NOT.(r.GT.klim(np,1))) .OR. (.NOT.(r.LE.klim(np,2))) ) THEN
-!!$             PRINT *, 'ERROR 11', r, klim(np,:), np
-!!$             STOP
-!!$          END IF
-!!$       END IF
-!!$    END DO
-!!$    
-!!$    
-!!$
-!!$
 
     N = MINVAL( nxyz(1:dim) ) / 2
 
@@ -536,15 +556,10 @@ CONTAINS
     INTEGER :: i
     REAL(pr) :: e, k2, mult
 
-!!$    PRINT *, 'total_k'
     enrg = 0.0_pr
     diss = 0.0_pr
     DO i=1,k_size
 
-!!$       ! ---- factor to comply with previous non-adaptive spectra: k=(4,0,0) -> mult=1
-!!$       mult = 2**( 2 - COUNT(k(1:dim,i).EQ.1) ) !                  k=(4,1,0) -> mult=2
-!!$       ! ----                                                      k=(4,1,2) -> mult=4
-       
        mult = 1.0_pr
        IF (fsq(k(1,i)).EQ.0) mult = 0.5_pr
 
@@ -553,16 +568,9 @@ CONTAINS
        k2 = SUM( fsq(k(1:dim,i)) )
        diss = diss + k2 * e
 
-!!$       IF (k_size.EQ.79) THEN
-!!$          WRITE (*, '("k8=",3(I3),", fsq=",3(I3),", e=",E12.5,", mult=",I2,", res=",10(E12.5))') &
-!!$               k(1:dim,i), INT(fsq(k(1:dim,i))), e, mult, res(1,i)
-!!$       END IF
-       
     END DO
     enrg = enrg/appb
     diss = diss/appb
-
-!!$    PRINT *, 'enrg, diss', enrg, diss
 
   END SUBROUTINE total_k
   !------------------------------------------------------------------------------------------------
@@ -584,14 +592,6 @@ CONTAINS
     INTEGER :: xyz(1:MAXDIM), ii, iwlt, done, step
     COMPLEX :: summ(ie_size), fac(1:MAXDIM), ONE
 
-!!$    PRINT *,'+++++++++++++++++++++++++++++++++++++++++++++++++++++++++'
-!!$    PRINT *, 'ft_compute( res, k, k_size, ie, ie_size )'
-!!$    PRINT *, res, k, 'k_size=',k_size, ie, 'ie_size=', ie_size
-!!$    PRINT *, 'i_p=', i_p
-
-
-
-
     ONE = -1.0D0
     fac(1:dim) = -2.0D0 * DACOS (-1.0D0) * CSQRT(ONE) / nxyz(1:dim)     ! -2\pi i / N(1:dim)
     
@@ -599,7 +599,6 @@ CONTAINS
     step = k_size/100
 
     ! for all k(:), for all ie(:)
-    !PRINT *, 'WARNING, for variable # 1 only'
     DO ie_cur = 1, ie_size
        DO k_cur = 1, k_size
           
@@ -656,19 +655,9 @@ CONTAINS
           END DO
           
           res (ie_cur,k_cur) = summ(ie_cur)
-!!$
-!!$          PRINT *,'res (ie_cur,k_cur)=',res (ie_cur,k_cur)
-
-!!$          IF (k_cur.GE.done*step) THEN
-!!$             WRITE (*,'()') done
-!!$             
-!!$             done = done + 1
-!!$          END IF
-
        END DO
     END DO
-!!$    PRINT *,'+++++++++++++++++++++++++++++++++++++++++++++++++++++++++'
-    
+
   END SUBROUTINE ft_compute
   !-----------------------------------------------------------------
   ! PUBLIC, to be used in standalone version

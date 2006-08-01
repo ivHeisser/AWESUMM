@@ -164,6 +164,7 @@ SUBROUTINE time_step_cn (u_in, u_out, du, p, u_force, nwlt_in)
   USE pde
   USE share_consts
   USE user_case
+  USE SGS_incompressible
   IMPLICIT NONE
 
   INTEGER,                         INTENT (IN)   :: nwlt_in

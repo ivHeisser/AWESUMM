@@ -33,16 +33,10 @@ PROGRAM wavelet_interpolation
   REAL (pr), DIMENSION (6) :: bounds
   REAL(pr)       :: pi2
   REAL(pr)       :: the_tke,the_tdiss
+  REAL(pr)       :: enrg_total, diss_total ! estimate of sum through all k != 0 (by print_spectra_a)
   REAL(pr)       :: viscosity
   CHARACTER(LEN=FILE_NUM_LEN) :: file_num_str
   INTEGER :: wlt_fmly
-  
-  ! shell average spectrum will be computed in bins
-  ! (bin parameters are considered as hints)
-  INTEGER, PARAMETER :: NUMBER_OF_BINS = 40                                ! power of two or so
-  REAL(pr), PARAMETER :: PERCENT_OF_POINTS_PER_BIN_TO_USE = 10.0_pr         ! 10% looks OK
-  INTEGER, PARAMETER :: MIN_POINTS_PER_BIN = 5                             ! 10 or so looks OK
-  INTEGER, PARAMETER :: MAX_POINTS_PER_BIN = 50000                           ! big
   
   ! inverse wavelet transform things
   CHARACTER (LEN=64)  ::  file_gen_old
@@ -51,39 +45,34 @@ PROGRAM wavelet_interpolation
   INTEGER, DIMENSION(-1:1) :: ij_adj, adj_type
   REAL (pr) ::  scl_fltwt, eps_run, eps_init, tend, cflmax, cflmin, dtwrite
 
-!!$  ! DEBUG
-!!$  INTEGER :: i_p(0:3), xyz(1:3), k_size, ie_arr(1:3), ii
-!!$  INTEGER, ALLOCATABLE :: u_out(:,:)
-!!$  COMPLEX, ALLOCATABLE :: res(:,:)
-
   j_lev_old = 0
   j_mn_init = 0
   scl_fltwt = 0.0_pr
   eps_run = 0.0_pr
 
-!!$  ! READ ARGUMENTS from stdin
-!!$  !----------- inputs
-!!$  PRINT *,'Base input file name:'
-!!$  READ (*,'(A64)')    file_gen
-!!$  PRINT *,'begin_station_num:'
-!!$  READ (*,*)   begin_station_num
-!!$  PRINT *,'end_station_num:'
-!!$  READ (*,*)   end_station_num
-!!$  PRINT *,'eps_post:'
-!!$  READ (*,*)   eps_post
-!!$  PRINT *,'eps_sim:'
-!!$  READ (*,*)   eps_sim
-!!$  PRINT *,'viscosity'
-!!$  READ (*,*)   viscosity
-
-  ! DEBUG
-  file_gen='small2'
-  !file_gen='tst669.gdm.db_wrk'
-  begin_station_num=0
-  end_station_num=0
-  eps_post=0.0
-  eps_sim=0.1
-  viscosity=0.1
+  ! READ ARGUMENTS from stdin
+  !----------- inputs
+  PRINT *,'Base input file name:'
+  READ (*,'(A64)')    file_gen
+  PRINT *,'begin_station_num:'
+  READ (*,*)   begin_station_num
+  PRINT *,'end_station_num:'
+  READ (*,*)   end_station_num
+  PRINT *,'eps_post:'
+  READ (*,*)   eps_post
+  PRINT *,'eps_sim:'
+  READ (*,*)   eps_sim
+  PRINT *,'viscosity'
+  READ (*,*)   viscosity
+!!$
+!!$  ! DEBUG
+!!$  !file_gen='small2'
+!!$  file_gen='tst669.gdm.db_wrk'
+!!$  begin_station_num=0
+!!$  end_station_num=0
+!!$  eps_post=0.0
+!!$  eps_sim=0.1
+!!$  viscosity=0.1
 
   PRINT *, 'file_gen: ',file_gen
   PRINT *, 'eps_sim',eps_sim 
@@ -212,9 +201,9 @@ PROGRAM wavelet_interpolation
      END IF
      
      ! print spectra and dissipation into a file
-     CALL print_spectra2( TRIM(outputfile)//file_num_str//'.spectra' , the_tke, the_tdiss, &
-          NUMBER_OF_BINS, PERCENT_OF_POINTS_PER_BIN_TO_USE, MIN_POINTS_PER_BIN, MAX_POINTS_PER_BIN )
-
+     CALL print_spectra_a( TRIM(outputfile)//file_num_str//'.spectra' , the_tke, the_tdiss, &
+          enrg_total, diss_total )
+     
      !write log file
      OPEN(1,FILE=outputfile(1:INDEX(outputfile,' ')-1)//'post.turbstats',&
           STATUS='UNKNOWN',POSITION='APPEND')
@@ -228,8 +217,7 @@ PROGRAM wavelet_interpolation
      !--  inverse wavelet transform things
      !-------------------------------------------------------------------------------------------------     
      CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
-          j_lev_old, j_lev, j_mn_init, j_mn, j_mx , MAXVAL(nxyz) , nxyz, &
-          .TRUE. )
+          j_lev_old, j_lev, j_mn_init, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE. )
      
      CALL set_weights()
 
@@ -247,7 +235,8 @@ PROGRAM wavelet_interpolation
      
      !calculate turbulent stats
      CALL trb_stats( viscosity, scl, eps_post, eps_sim, &
-          outputfile(1:INDEX(outputfile,' ')-1)//'turbstats', .TRUE.)
+          outputfile(1:INDEX(outputfile,' ')-1)//'turbstats', .TRUE., &
+          enrg_total, diss_total )
      IF (ALLOCATED(xx_out)) DEALLOCATE (xx_out)
      IF (ALLOCATED(xx)) DEALLOCATE (xx)
      IF (ALLOCATED(u)) DEALLOCATE (u)

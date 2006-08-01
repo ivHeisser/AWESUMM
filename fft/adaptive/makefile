@@ -17,9 +17,13 @@ OBJ     =       shared_modules.o \
 		wavelet_filters_vars.o wavelet_3d_vars.o wavelet_3d_wrk_vars.o \
                 additional_nodes.o io_3d_vars.o wavelet_3d.o wavelet_3d_wrk.o wlt_xxx.o \
                 user_case_stubs.o elliptic_solve_3d_vars.o ${EOBJ} \
-		input_files_reader.o io_3d.o
+		input_files_reader.o io_3d.o \
+		fft1.o bins.o parameters.o
 
 all: ft
+
+parameters.o: $(TOP)post_process/view_spectra/adaptive/parameters.f90
+	$(FC) $(FFLAGS) -c $(TOP)post_process/view_spectra/adaptive/parameters.f90
 
 wlt_xxx.o: wlt_xxx.f90
 	$(FC) $(FFLAGS) -c wlt_xxx.f90
@@ -29,8 +33,8 @@ fft1.o: fft1.f
 
 bins.o: $(TOP)TestCases/util/bins.f90
 	$(FC) $(FFLAGS) -c $(TOP)TestCases/util/bins.f90
-ft : $(OBJ) ft_aux.f90 ft.f90 fft1.o bins.o
-	$(FC) $(FFLAGS) $(OBJ) ft_aux.f90 ft.f90 -o ft fft1.o bins.o $(LOCALOPT)
+ft : $(OBJ) ft_aux.f90 ft.f90 fft1.o bins.o parameters.o
+	$(FC) $(FFLAGS) $(OBJ) ft_aux.f90 ft.f90 -o ft $(LOCALOPT)
 
 $(OBJ): makefile
 
