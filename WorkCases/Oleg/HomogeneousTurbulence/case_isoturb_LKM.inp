@@ -130,7 +130,7 @@ Pressure_force = 0,0,0		#  Pressure forcing term in x-dr
 #  USER CASE INPUTS
 #***************************************************************************************
 
-SGS_model = 8             	#  SGS model: 0=none, 1- fixed parameter Smagorinski, 2- dynamic smagorinski model
+SGS_model = 2             	#  SGS model: 0=none, 1- fixed parameter Smagorinski, 2- dynamic smagorinski model
                                 #             3 - global dynamic Smagorinsky (GDM), 4 - Lagrangian dynamic model (LDM)
                                 #             5 - dynamic structure model (DSM), 
                                 #             6 - localized kinetic energy based model (LKM)
@@ -182,6 +182,7 @@ C_eps_sgs = 1.0       # Coefficient for ksgs dissipation
 C_nu_art_k = 0.1      # artificial diffusion coefficient for ksgs evolution
 alpha_k = 0.020       # portion of the SGS kinetic energy 
 do_const_K = F        # Adjust eps for constant dissipation
+C_eps_dyn = T	      # if .TRUE. dynamic Ceps, Ceps=const otherwise
 
 #-------------- DSM --------------------------
 

@@ -816,10 +816,7 @@ END FUNCTION user_rhs
        ! s(:,5) = s_13
        ! s(:,6) = s_23
        IF( adaptNormS ) THEN
-          CALL Sij( u(:,1:dim) ,nwlt, tmp(:,1:6) )
-          
-          u(:,n_var_modSij) = SQRT( ( tmp(:,1)**2.0_pr + tmp(:,2)**2.0_pr + tmp(:,3)**2.0_pr)  + &
-               2.0_pr*(tmp(:,6)**2.0_pr + tmp(:,5)**2.0_pr + tmp(:,6)**2.0_pr) )
+          CALL Sij( u(:,1:dim) ,nwlt, tmp(:,1:6), u(:,n_var_modSij) )
        END IF
 
        ! Calculate the magnitude of velocity

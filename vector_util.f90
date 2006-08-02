@@ -145,29 +145,31 @@ END FUNCTION cross_prod
 ! s(:,5) = s_13
 ! s(:,6) = s_23
 !
-SUBROUTINE Sij( u,nwlt, s ) 
+! smon(:) == ||S||
+SUBROUTINE Sij( u, nlocal, s, smod ) 
   USE precision
   IMPLICIT NONE
-  INTEGER,    INTENT (IN) :: nwlt
-  REAL (pr), DIMENSION (1:nwlt,1:dim) , INTENT (IN) :: u
-  REAL (pr), DIMENSION (1:nwlt,6) , INTENT (OUT):: s
+  INTEGER,    INTENT (IN) :: nlocal
+  REAL (pr), DIMENSION (1:nlocal,1:dim) , INTENT (IN) :: u
+  REAL (pr), DIMENSION (1:nlocal,6) , INTENT (OUT):: s
+  REAL (pr), DIMENSION (1:nlocal) , INTENT (OUT):: smod
 
-  REAL (pr), DIMENSION (1:nwlt,dim) ::du, d2u
-  REAL (pr), DIMENSION (1:nwlt) :: trace
+  REAL (pr), DIMENSION (1:nlocal,dim) ::du, d2u
+  REAL (pr), DIMENSION (1:nlocal) :: trace
 
   INTEGER, PARAMETER :: meth=1 ! used meth=1 to match calc_vort()
   INTEGER :: i
 
 
   ! du/dxi
-  CALL c_diff_fast (u(:,1), du, d2u, j_lev, nwlt ,meth, 10, 1, 1, 1)
+  CALL c_diff_fast (u(:,1), du, d2u, j_lev, nlocal ,meth, 10, 1, 1, 1)
   
   s(:,1) = du(:,1) ! s_11
   s(:,4) = du(:,2) ! s_12
   IF(dim==3) s(:,5) = du(:,3) ! s_13
 
   ! dv/dxi
-  CALL c_diff_fast (u(:,2), du, d2u, j_lev, nwlt ,meth, 10, 1, 1, 1)
+  CALL c_diff_fast (u(:,2), du, d2u, j_lev, nlocal ,meth, 10, 1, 1, 1)
   
   s(:,2) = du(:,2) ! s_22
   s(:,4) = 0.5_pr * ( s(:,4) + du(:,1) ) ! 0.5* (s_12 + s_21)
@@ -175,7 +177,7 @@ SUBROUTINE Sij( u,nwlt, s )
  
   ! dw/dxi
   IF(dim==3) THEN
-     CALL c_diff_fast (u(:,3), du, d2u, j_lev, nwlt ,meth, 10, 1, 1, 1)
+     CALL c_diff_fast (u(:,3), du, d2u, j_lev, nlocal ,meth, 10, 1, 1, 1)
   
      s(:,3) = du(:,3) ! s_33
      s(:,5) = 0.5_pr * ( s(:,5) + du(:,1) ) ! 0.5* (s_13 + s_31)
@@ -187,16 +189,16 @@ SUBROUTINE Sij( u,nwlt, s )
   ! Subtract trace 
   ! only makes sense in dim=3 case
   !
-  DO i=1,nwlt
+  DO i=1,nlocal
      trace(i) = (s(i,1) + s(i,2) + s(i,3)) /3.0_pr
      s(i,1:3) = s(i,1:3) - trace(i)
   END DO
-  !PRINT *,'sij(), MINMAXVAL(trace(sij)) =', MINVAL(trace),MAXVAL(trace)
-  !
-  ! filter the components of Sij at >eps
-  ! (We won't do this for now)
-  !!CALL wlt_filt_wmask(s,6,u_g_mdl_gridfilt_mask)
 
+  DO i=1,nlocal
+     Smod(i) =  SQRT( &
+          2.0_pr *( s(i,1)*s(i,1) + s(i,2)*s(i,2) + s(i,3)*s(i,3) ) + &
+          4.0_pr *( s(i,4)*s(i,4) + s(i,5)*s(i,5) + s(i,6)*s(i,6) ) )
+  END DO
  
 END SUBROUTINE Sij
 

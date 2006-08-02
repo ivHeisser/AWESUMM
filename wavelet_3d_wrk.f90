@@ -4852,7 +4852,7 @@ END SUBROUTINE local_lowpass_filt
 ! u -> comes in unfiltered -> comes out filtered
 !!!!!!!!! Important !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 !If fitler coefficeints are positive, filter is positive, since it does nto use wavelet transform to interpolate to
-!gost points.
+!ghost points.
 SUBROUTINE local_lowpass_filt_wrk(do_ie, u, j_in, nlocal, ie, lowpassFilterType, tensorialFilt )
   USE precision
   USE sizes
@@ -4918,68 +4918,52 @@ SUBROUTINE local_lowpass_filt_aux_lines (fu, lv_in, nlv_in, len_nlv, j_in, lowpa
   INTEGER, DIMENSION (0:j_lev), INTENT (IN) :: lv_in
   INTEGER, DIMENSION (1:4,1:len_nlv), INTENT (IN) :: nlv_in
   REAL (pr), DIMENSION (1:nwlt),   INTENT (INOUT) :: fu
+  REAL (pr), DIMENSION (1:nwlt) :: fu_sum
   INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - volume averged, 1 - trapezoidal 
   LOGICAL, INTENT(IN) :: tensorialFilt ! if .TRUE. uses tensorial filter for comparison with lines
 
-  REAL (pr) :: wf(3**dim), wf_loc(3**dim), u_loc(3**dim)
+  REAL (pr) :: wf_1d(-lowpassfilt_support:lowpassfilt_support)
+  REAL (pr) :: wf((2*lowpassfilt_support+1)**dim), wf_loc((2*lowpassfilt_support+1)**dim), u_loc((2*lowpassfilt_support+1)**dim)
+  INTEGER :: n_lowpassfilt, lowpassfilt_shift 
   INTEGER :: i_p(0:dim), i_p_f(0:dim), i_l(dim), i_h(dim), ixyz(dim), ixyz1(3)
   INTEGER :: step, i, ii, k, kk, idim
-  LOGICAL :: mask_loc(3**dim)
+  LOGICAL :: mask_loc((2*lowpassfilt_support+1)**dim)
+
+  ixyz1 = 0 ! to ensure that it works with i_c(:,:,:), whihc is always 3-D
+
+  n_lowpassfilt = 2*lowpassfilt_support+1
+  lowpassfilt_shift = lowpassfilt_support+1
+
+  wf_1d = 0.0_pr
+  IF(lowpassFilterType == 1) THEN ! trapezoidal volume averaged filter
+     DO ii = -1,1
+        wf_1d(ii) = 1.0_pr/REAL(2*2**ABS(ii),pr) 
+     END DO
+  ELSE ! box-type volume averaged filter with filter support filt_support
+     wf_1d(-lowpassfilt_support:lowpassfilt_support) = 1.0_pr / REAL(n_lowpassfilt,pr)
+  END IF
 
   IF( tensorialFilt ) THEN !tensorial filter
-     !--------------- global use ----------------------------------------
-     IF(lowpassFilterType == 1) THEN ! trapezoidal volume averaged filter
-        DO ii = 1,3
-           wf(ii) = 1.0_pr/REAL(2*2**ABS(ii-2),pr) 
-        END DO
-     ELSE ! box-type volume averaged filter
-        wf(1:3) = 1.0_pr / REAL(3,pr)
-     END IF
-     !---------------------------------------------------------------------------------------
-     
-     step = 2**(j_lev-j_in)
-     !low-pass filtering at j_in level all the points at level of resolution j_in and below
-     DO idim = 1, dim !sweeps in dim directions
-        i_l = 0
-        i_h = 0
-        DO k = lv_in(j_in-1)+1, lv_in(j_in) 
-           i = nlv_in(1,k)
-           ixyz(1:dim)   = nlv_in(2:dim+1,k)
-           i_l(idim) = ixyz(idim) - step
-           i_h(idim) = ixyz(idim) + step
-           i_l(idim) = (1-prd(idim)) * MAX(0,i_l(idim)) + prd(idim) * i_l(idim)
-           i_h(idim) = (1-prd(idim)) * MIN(nxyz(idim),i_h(idim)) + prd(idim) * i_h(idim)
-           i_l(idim) = ( i_l(idim)-ixyz(idim) ) / step
-           i_h(idim) = ( i_h(idim)-ixyz(idim) ) / step
-           ixyz1(1:dim) = ixyz(1:dim)
-           DO kk = i_l(idim),i_h(idim)
-              ii = kk + 2 !ofset to index 1
-              ixyz1(idim) = ixyz(idim) + kk *step
-              ixyz1(idim) = (1-prd(idim))*ixyz1(idim) + prd(idim)*MOD(ixyz1(idim)+9*nxyz(idim),nxyz(idim))
-              mask_loc(ii) = i_c( ixyz1(1), ixyz1(2), ixyz1(3) )
-              u_loc(ii)    = wrk( ixyz1(1), ixyz1(2), ixyz1(3) )
-           END DO
-           fu(i) = SUM( u_loc(2+i_l(idim):2+i_h(idim)) * wf(2+i_l(idim):2+i_h(idim)), DIM = 1, MASK = mask_loc(2+i_l(idim):2+i_h(idim)) ) &
-                / SUM( wf(2+i_l(idim):2+i_h(idim)), DIM = 1, MASK = mask_loc(2+i_l(idim):2+i_h(idim)) ) 
-        END DO
-     END DO
+     PRINT *, 'Curently is not implemented'
+     PRINT *, 'If you need tensorial filters, then the only way to do it is to do sequantial filtering from i=1:dim'
+     STOP
   ELSE	!volume filter
      !--------------- global use ----------------------------------------
      i_p(0) = 1
      i_p_f(0) = 1
-     i_p_f(1:dim) = 3
+     i_p_f(1:dim) = n_lowpassfilt
      DO ii =1, dim
         i_p_f(ii) = i_p_f(ii-1)*i_p_f(ii)
      END DO
-     ixyz1 = 0
-     IF(lowpassFilterType == 1) THEN ! trapezoidal volume averaged filter
-        DO ii = 1,i_p_f(dim)
-           ixyz1(1:dim) = -1 + INT(MOD(ii-1,i_p_f(1:dim))/i_p_f(0:dim-1)) 
-           wf(ii) = 1.0_pr/REAL(2**dim*PRODUCT(2**ABS(ixyz1(1:dim))),pr) 
+
+     wf = 1.0_pr
+     DO ii = 1,i_p_f(dim)
+        ixyz(1:dim) = -lowpassfilt_support + INT(MOD(ii-1,i_p_f(1:dim))/i_p_f(0:dim-1)) 
+        DO idim = 1, dim
+           wf(ii) = wf(ii)*wf_1d(ixyz(idim))
         END DO
-     ELSE ! box-type volume averaged filter
-        wf = 1.0_pr / REAL(3**dim,pr)
-     END IF
+     END DO
+
      !---------------------------------------------------------------------------------------
      
      step = 2**(j_lev-j_in)
@@ -4987,8 +4971,8 @@ SUBROUTINE local_lowpass_filt_aux_lines (fu, lv_in, nlv_in, len_nlv, j_in, lowpa
      DO k = lv_in(j_in-1)+1, lv_in(j_in) 
         i = nlv_in(1,k)
         ixyz(1:dim)   = nlv_in(2:dim+1,k)
-        i_l = ixyz(1:dim) - step
-        i_h = ixyz(1:dim) + step
+        i_l = ixyz(1:dim) - lowpassfilt_support*step
+        i_h = ixyz(1:dim) + lowpassfilt_support*step
         i_l = (1-prd(1:dim)) * MAX(0,i_l) + prd(1:dim) * i_l
         i_h = (1-prd(1:dim)) * MIN(nxyz(1:dim),i_h) + prd(1:dim) * i_h
         i_l = ( i_l-ixyz(1:dim) ) / step
@@ -4999,7 +4983,7 @@ SUBROUTINE local_lowpass_filt_aux_lines (fu, lv_in, nlv_in, len_nlv, j_in, lowpa
         END DO
         DO ii = 1,i_p(dim)
            ixyz1(1:dim) = i_l + INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1)) 
-           kk = 1 + SUM( (1+ixyz1(1:dim))*i_p_f(0:dim-1) ) !how to convert 3-D coordinate to 1-D!
+           kk = 1 + SUM( (lowpassfilt_support+ixyz1(1:dim))*i_p_f(0:dim-1) ) !how to convert 3-D coordinate to 1-D!
            ixyz1(1:dim) = ixyz(1:dim)+ step*ixyz1(1:dim)
            ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim) + prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
            mask_loc(ii) = i_c( ixyz1(1), ixyz1(2), ixyz1(3) )

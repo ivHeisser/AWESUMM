@@ -87,4 +87,7 @@ MODULE wlt_vars
   INTEGER, DIMENSION (:), ALLOCATABLE :: lv_intrnl
   INTEGER, DIMENSION (:,:,:), ALLOCATABLE :: lv_bnd
 
+  !--- variables used by lowpass_filter
+  INTEGER :: lowpassfilt_support ! filter support: -lowpassfilt_support:lowpassfilt_support
+
 END MODULE wlt_vars
