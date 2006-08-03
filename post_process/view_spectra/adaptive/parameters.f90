@@ -26,7 +26,7 @@ MODULE spectrum_parameters
   ! the process by not recomputing Fourier spectra each time.
   LOGICAL, PARAMETER, PUBLIC       :: FT_RESULT_ON = .FALSE.          ! write or read the result of Fourier transform
   CHARACTER*(*), PARAMETER, PUBLIC :: FT_RESULT_FILE = 'ft.res.data'  !  in/from a file depending on the next parameter
-  LOGICAL, PARAMETER, PUBLIC       :: FT_RESULT_READ = .FALSE.         ! (TRUE)<-->read, (FALSE)<-->write
+  LOGICAL, PARAMETER, PUBLIC       :: FT_RESULT_READ = .TRUE.         ! (TRUE)<-->read, (FALSE)<-->write
   ! --- more useful DEBUG parameters ---
   ! The first one prints spectral values on the screen as
   ! they are computed, for observing the process of computations.
@@ -53,7 +53,10 @@ MODULE spectrum_parameters
   ! comparison to the non-adaptive version.
   ! The subroutine is quite slow, although it is not as slow as PRINT_SPECTRA_A
   !
+  ! Non-unique points distribution works faster and consumes less memory.
+  !
   LOGICAL, PARAMETER, PUBLIC  :: DO_1D = .TRUE.                             ! turns on/off "1D spectrum" computing
+  LOGICAL, PARAMETER, PUBLIC  :: DO_UNIQUE_POINTS = .TRUE.                  ! make unique distribution of points
   REAL(pr), PARAMETER, PUBLIC :: PERCENT_OF_POINTS_TO_USE_1D = 0.001_pr      ! 10 or so is OK
   INTEGER, PARAMETER,  PUBLIC :: MIN_POINTS_1D = 100                        !
   INTEGER, PARAMETER,  PUBLIC :: MAX_POINTS_1D = 10000                      !

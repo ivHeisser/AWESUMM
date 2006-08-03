@@ -38,17 +38,29 @@ CONTAINS
   ! to compute 1D spectrum
   ! e1_sum <--> e11(1) + e12(1) + e13(1) of non-adaptive version
   !
-  SUBROUTINE compute_1d_spectrum( percent_of_points_to_use_1d, min_points_1d, max_points_1d, e1_sum )
-    REAL(pr), INTENT(IN) :: percent_of_points_to_use_1d
-    INTEGER, INTENT(IN) :: min_points_1d, max_points_1d
+  SUBROUTINE compute_1d_spectrum( e1_sum, e1d_total, e1d_num )
+
+    ! ---- the following parameters are be used to control accuracy ----
+    ! PERCENT_OF_POINTS_TO_USE_1D, MIN_POINTS_1D, MAX_POINTS_1D, DO_1D
+    USE spectrum_parameters
+
+    REAL(pr), INTENT(IN) :: e1d_total      ! precomputed analog of e1_sum from PRINT_SPECTRA_A
+    INTEGER, INTENT(IN)  :: e1d_num        ! ...
     REAL(pr), INTENT(OUT) :: e1_sum
+    
     INTEGER :: ie_arr(1:dim), ii, knum(1:dim), i, np, sknum, mark_limit, rndi_index, &
          k_index, i1,i2,i3, cur_dim, xyz(1:dim), rnp(1:dim), N(1:dim)
     INTEGER, ALLOCATABLE :: kav(:,:), rndi(:), rndi_sorted(:)
     COMPLEX, ALLOCATABLE :: res(:,:)
     REAL(pr), ALLOCATABLE :: rnd(:)
     REAL(pr) :: e1(1:3), mult              !   <--> e11(1), etc
+    REAL(pr) :: rndu(1:dim-1)
     
+    IF ( .NOT. DO_1D ) THEN
+       e1_sum = 0.0_pr
+       RETURN
+    END IF
+
     N(1) = nxyz(1)/2+1                     ! (half space) for compilance with the
     N(2:dim) = nxyz(2:dim)                 ! previous non-adaptive version
     knum(1:dim) = PRODUCT( N(1:dim) )
@@ -57,72 +69,96 @@ CONTAINS
        knum(i) = knum(i) / N(i)            ! maximum number of points on face
     END DO
     sknum = SUM( knum(1:dim) )
-    
+
     ! compute number of points to use
-    np = INT( sknum*percent_of_points_to_use_1d/100.0_pr )
-    np = MIN( MAX( min_points_1d, np ), max_points_1d )
+    np = INT( sknum*PERCENT_OF_POINTS_TO_USE_1D/100.0_pr )
+    np = MIN( MAX( MIN_POINTS_1D, np ), MAX_POINTS_1D )
     np = MIN( np, sknum )
     ALLOCATE( kav(1:dim,1:np), res(1:dim,1:np) )
     
     ! randomly distribute points on faces
-    !CALL RANDOM_SEED
-    ALLOCATE ( rnd(sknum), rndi(sknum), rndi_sorted(sknum) )
-    CALL RANDOM_NUMBER( rnd )                       ! rnd \in [0..1]
-    rndi = INT( rnd*sknum )                         ! rndi \in [0..knum]
-    rndi_sorted = rndi
-    CALL IVEC_SORT_HEAP_A( sknum,rndi_sorted )
-    mark_limit = rndi_sorted( np )                  ! mark all below the limit
-    rndi_index = 1                                  ! current index in rndi(:)
-    k_index = 1                                     ! current index in k(1:dim,:)
-    rnp(1:dim) = 0
-    c0: DO
-       xyz(1) = 1                            ! X-face
-       DO i2=1,N(2)
-          xyz(2) = i2
-          DO i3=1,N(3)
-             xyz(3) = i3
-             IF(rndi(rndi_index).LE.mark_limit) THEN             ! randomly mark
-                kav(1:dim,k_index) = xyz(1:dim)                  ! that point
-                k_index = k_index + 1
-                rnp(1) = rnp(1) + 1
-             END IF
-             rndi_index = rndi_index + 1
-             IF (k_index.GT.np) EXIT c0                          ! k() array has been filled, end
-             IF (rndi_index.GT.sknum) rndi_index = 1              ! reset random array marker, continue
-          END DO
-       END DO
-       xyz(2) = 1                            ! Y-face
-       DO i1=1,N(1)
-          xyz(1) = i1
-          DO i3=1,N(3)
-             xyz(3) = i3
-             IF(rndi(rndi_index).LE.mark_limit) THEN             ! randomly mark
-                kav(1:dim,k_index) = xyz(1:dim)                  ! that point
-                k_index = k_index + 1
-                rnp(2) = rnp(2) + 1
-             END IF
-             rndi_index = rndi_index + 1
-             IF (k_index.GT.np) EXIT c0                          ! k() array has been filled, end
-             IF (rndi_index.GT.sknum) rndi_index = 1              ! reset random array marker, continue
-          END DO
-       END DO
-       xyz(3) = 1                            ! Z-face
-       DO i1=1,N(1)
-          xyz(1) = i1
+    IF ( DO_UNIQUE_POINTS ) THEN
+       !CALL RANDOM_SEED
+       ALLOCATE ( rnd(sknum), rndi(sknum), rndi_sorted(sknum) )
+       CALL RANDOM_NUMBER( rnd )                       ! rnd \in [0..1]
+       rndi = INT( rnd*sknum )                         ! rndi \in [0..knum]
+       rndi_sorted = rndi
+       CALL IVEC_SORT_HEAP_A( sknum,rndi_sorted )
+       mark_limit = rndi_sorted( np )                  ! mark all below the limit
+       rndi_index = 1                                  ! current index in rndi(:)
+       k_index = 1                                     ! current index in k(1:dim,:)
+       rnp(1:dim) = 0
+       c0: DO
+          xyz(1) = 1                            ! X-face
           DO i2=1,N(2)
              xyz(2) = i2
-             IF(rndi(rndi_index).LE.mark_limit) THEN             ! randomly mark
-                kav(1:dim,k_index) = xyz(1:dim)                  ! that point
-                k_index = k_index + 1
-                rnp(3) = rnp(3) + 1
-             END IF
-             rndi_index = rndi_index + 1
-             IF (k_index.GT.np) EXIT c0                          ! k() array has been filled, end
-             IF (rndi_index.GT.sknum) rndi_index = 1              ! reset random array marker, continue
+             DO i3=1,N(3)
+                xyz(3) = i3
+                IF(rndi(rndi_index).LE.mark_limit) THEN             ! randomly mark
+                   kav(1:dim,k_index) = xyz(1:dim)                  ! that point
+                   k_index = k_index + 1
+                   rnp(1) = rnp(1) + 1
+                END IF
+                rndi_index = rndi_index + 1
+                IF (k_index.GT.np) EXIT c0                          ! k() array has been filled, end
+                IF (rndi_index.GT.sknum) rndi_index = 1              ! reset random array marker, continue
+             END DO
           END DO
+          xyz(2) = 1                            ! Y-face
+          DO i1=1,N(1)
+             xyz(1) = i1
+             DO i3=1,N(3)
+                xyz(3) = i3
+                IF(rndi(rndi_index).LE.mark_limit) THEN             ! randomly mark
+                   kav(1:dim,k_index) = xyz(1:dim)                  ! that point
+                   k_index = k_index + 1
+                   rnp(2) = rnp(2) + 1
+                END IF
+                rndi_index = rndi_index + 1
+                IF (k_index.GT.np) EXIT c0                          ! k() array has been filled, end
+                IF (rndi_index.GT.sknum) rndi_index = 1              ! reset random array marker, continue
+             END DO
+          END DO
+          xyz(3) = 1                            ! Z-face
+          DO i1=1,N(1)
+             xyz(1) = i1
+             DO i2=1,N(2)
+                xyz(2) = i2
+                IF(rndi(rndi_index).LE.mark_limit) THEN             ! randomly mark
+                   kav(1:dim,k_index) = xyz(1:dim)                  ! that point
+                   k_index = k_index + 1
+                   rnp(3) = rnp(3) + 1
+                END IF
+                rndi_index = rndi_index + 1
+                IF (k_index.GT.np) EXIT c0                          ! k() array has been filled, end
+                IF (rndi_index.GT.sknum) rndi_index = 1              ! reset random array marker, continue
+             END DO
+          END DO
+       END DO c0
+       DEALLOCATE (rnd, rndi, rndi_sorted)
+    ELSE
+       DO k_index = 1,np/3
+          CALL RANDOM_NUMBER( rndu(1:dim-1) )
+          kav(1,k_index) = 1
+          kav(2,k_index) = INT( 1 + N(2)*rndu(1) )
+          kav(3,k_index) = INT( 1 + N(3)*rndu(2) )
        END DO
-    END DO c0
-    DEALLOCATE (rnd, rndi, rndi_sorted)
+       DO k_index = np/3+1,(2*np)/3
+          CALL RANDOM_NUMBER( rndu(1:dim-1) )
+          kav(1,k_index) = INT( 1 + N(1)*rndu(1) )
+          kav(2,k_index) = 1
+          kav(3,k_index) = INT( 1 + N(3)*rndu(2) )
+       END DO
+       DO k_index = (2*np)/3+1,np
+          CALL RANDOM_NUMBER( rndu(1:dim-1) )
+          kav(1,k_index) = INT( 1 + N(1)*rndu(1) )
+          kav(2,k_index) = INT( 1 + N(2)*rndu(2) )
+          kav(3,k_index) = 1
+       END DO
+       rnp(1) = np/3
+       rnp(2) = (2*np)/3 - np/3
+       rnp(3) = np - (2*np)/3
+    END IF
 
     ! compute Fourier transform
     CALL ft_compute( res, kav, np, ie_arr, dim )
@@ -151,109 +187,16 @@ CONTAINS
     e1(1:3) = e1(1:3) * knum(1:3)/(1.0_pr*rnp(1:3))
     e1_sum = SUM( e1(1:3) )
     DEALLOCATE ( kav, res )
-!!$    PRINT *, 'e1=',e1(1:3),'e1_sum=',e1_sum
-    
+    IF ( .NOT.DO_UNIQUE_POINTS ) THEN ! add precomputed points (non-unique case only)
+       ! does not improve accuracy much
+    END IF
+
   END SUBROUTINE compute_1d_spectrum
-!!$  !------------------------------------------------------------------------------------------------
-!!$  ! PUBLIC
-!!$  ! DEBUG version
-!!$  !   assume non-adaptive arrays K(1:DIM, 1:K_SIZE) and RES(1:DIM, 1:K_SIZE),
-!!$  !   where K_SIZE = PRODUCT( NXYZ(1:DIM) )
-!!$  !   prints spectra into the file "afilename.dat"
-!!$  ! TESTS the correctness of a)FT  b)shell averaging
-!!$  !
-!!$  SUBROUTINE print_spectra ( afilename, the_tke, the_tdiss, k, res, k_size )
-!!$    CHARACTER (LEN=*) , INTENT(IN)    :: afilename
-!!$    REAL(pr), INTENT(INOUT) :: the_tke,the_tdiss
-!!$    INTEGER, INTENT(IN) :: k_size, k(1:dim, 1:k_size)
-!!$    COMPLEX, INTENT(IN) :: res(1:dim, 1:k_size)
-!!$    REAL(pr), ALLOCATABLE ::  enrg(:), diss(:)
-!!$    REAL(pr) :: e, k2
-!!$    INTEGER :: spectrafile, ii, i, j, ios, N, points_per_bin, mppb
-!!$    INTEGER :: i1, i2, i3, delta, r, np, xyz(1:dim)
-!!$    INTEGER :: mult                                                 ! factor to comply with previous non-adaptive spectra
-!!$    INTEGER, ALLOCATABLE :: knum(:), klim(:,:)
-!!$    INTEGER :: i_pe(0:dim)                                          ! local analog of I_P()
-!!$    
-!!$    N = MINVAL( nxyz(1:dim) ) / 2             ! maximum K-vector's value
-!!$    
-!!$    ALLOCATE( enrg(N), diss(N), knum(N), klim(N,1:2) )
-!!$    
-!!$    delta = 1
-!!$    klim(1,1) = 0;
-!!$    klim(1,2) = delta
-!!$    DO j=2,N
-!!$       klim(j,1) = klim(j-1,2)                  ! lower limit of the shell
-!!$       klim(j,2) = klim(j,1) + delta            ! upper limit of the shell
-!!$    END DO
-!!$    klim(N,2) = N
-!!$    
-!!$    PRINT *, 'j, klim(j,1), klim(j,2)'
-!!$    DO j=1,N
-!!$       PRINT *, j, klim(j,1), klim(j,2)
-!!$    END DO
-!!$    PRINT *, 'fsq', fsq
-!!$    
-!!$    
-!!$    i_pe(0) = 1
-!!$    DO i=1,dim
-!!$       i_pe(i) = i_pe(i-1)*(nxyz(i))                              ! xyz \in [0..N-1]
-!!$    END DO
-!!$    
-!!$    enrg = 0.0_pr
-!!$    diss = 0.0_pr
-!!$    knum = 0                                    ! number of points inside the shell
-!!$    DO ii = 1,k_size
-!!$       xyz(1:dim) = INT(MOD(ii-1,i_pe(1:dim))/i_pe(0:dim-1)) + 1       ! xyz \in [1..N]
-!!$       r = INT( SQRT( SUM(fsq(xyz(1:dim))) ) )
-!!$       
-!!$       !PRINT *, xyz, INT(fsq(xyz(1:dim)))  !, SUM(fsq(xyz(1:dim)))
-!!$       
-!!$       IF ((r.GT.0).AND.(r.LE.N).AND.(MAXVAL(xyz).LE.N)) THEN
-!!$
-!!$          ! ---- factor to comply with previous non-adaptive spectra: k=(4,0,0) -> mult=1
-!!$          mult = 2**( 2 - COUNT(xyz(1:dim).EQ.1) ) !                  k=(4,1,0) -> mult=2
-!!$          ! ----                                                      k=(4,1,2) -> mult=4
-!!$
-!!$          e = mult * SUM( Real(res(1:dim,ii))**2 + Aimag(res(1:dim,ii))**2 )
-!!$          k2 = SUM( fsq(xyz(1:dim)) )
-!!$          knum(r) = knum(r) + 1
-!!$          enrg(r) = enrg(r) + e
-!!$          diss(r) = diss(r) + k2 * e
-!!$          IF (e.gt.1e-5) &
-!!$               PRINT *,'e=',e,res(:,ii), 'xyz=',xyz, 'r=',r, 'fsq=',fsq(xyz(1:dim))
-!!$          IF (r.EQ.8) THEN
-!!$             WRITE (*, '("xyz8=",3(I3),", fsq=",3(I3),", e=",E12.5,", mult=",I2,", res=",10(E12.5))') &
-!!$                  xyz, INT(fsq(xyz)), e, mult, res(1,ii)
-!!$             PRINT *, 'k2=', k2
-!!$          END IF
-!!$       END IF
-!!$    END DO
-!!$    PRINT *, knum, '=', SUM(knum), 'N^3=', N**3
-!!$    
-!!$    the_tke   = SUM(enrg)
-!!$    the_tdiss = SUM(diss)
-!!$    
-!!$    spectrafile = 100
-!!$    OPEN(FILE='afilename.dat',UNIT=spectrafile)
-!!$    WRITE (spectrafile,*) '#% wave_number engr1 diss1 '
-!!$    WRITE (*,*) '#% wave_number engr1 diss1 '
-!!$    DO j=1,N
-!!$       WRITE (spectrafile,*)  j, ' ', enrg(j), ' ', diss(j)
-!!$       WRITE (*,*)  j, ' ', enrg(j), ' ', diss(j)
-!!$    END DO
-!!$    CLOSE(spectrafile)
-!!$    
-!!$    DEALLOCATE( enrg, diss, knum, klim )
-!!$    
-!!$    PRINT *, 'print_spectra'; STOP
-!!$    
-!!$  END SUBROUTINE print_spectra
   !------------------------------------------------------------------------------------------------
   ! PUBLIC
   ! adaptive version of PRINT_SPECTRA2 from SPECTRA_MODULE (fft/spectra.f90)
   SUBROUTINE print_spectra_a ( afilename, the_tke, the_tdiss, &
-       enrg_total, diss_total )
+       enrg_total, diss_total, e1d_total, e1d_num )
 
     ! ---- the following parameters are be used to control accuracy ----
     ! NUMBER_OF_BINS, PERCENT_OF_POINTS_PER_BIN_TO_USE, MIN_POINTS_PER_BIN, MAX_POINTS_PER_BIN,
@@ -264,6 +207,8 @@ CONTAINS
     CHARACTER (LEN=*) , INTENT(IN)    :: afilename
     REAL(pr), INTENT(OUT) :: the_tke, the_tdiss        ! sum of shell averaged k \in [1,N/2]
     REAL(pr), INTENT(OUT) :: enrg_total, diss_total    ! estimate of sum of all k != 0
+    REAL(pr), INTENT(OUT) :: e1d_total                 ! ... for "1D spectrum"
+    INTEGER, INTENT(OUT)  :: e1d_num                   ! ... number of points dropped on the faces
     REAL(pr), ALLOCATABLE ::  enrg(:), diss(:)
     INTEGER :: spectrafile, j, ios, N, points_per_bin, mppb
     INTEGER, DIMENSION(:,:), ALLOCATABLE :: k          ! K-vector
@@ -277,6 +222,8 @@ CONTAINS
     REAL(pr) :: mult, tmp1, tmp2, tmpv(1:dim), e
     INTEGER :: k_max_size
     
+    e1d_num = 0
+    e1d_total = 0.0_pr
     IF ( .NOT. DO_SHELL_SPECTRA ) THEN
        the_tke = 0.0_pr
        the_tdiss = 0.0_pr
@@ -368,7 +315,8 @@ CONTAINS
           END IF
        END IF
        
-       CALL total_k ( res, k, np, enrg(j), diss(j), appb )              ! average k-values inside the shell
+       CALL total_k ( res, k, np, enrg(j), diss(j), appb, &             ! average k-values inside the shell
+            e1d_total, e1d_num )                                        ! precompute value for "1D spectrum"
        
        IF ( FT_RESULT_PRINT ) PRINT *, '#', j,enrg(j), diss(j)
     END DO
@@ -459,8 +407,8 @@ CONTAINS
     DO WHILE (point.LE.k_size)
        CALL RANDOM_NUMBER( rnd )
        
-       xyz(1) = 1 + (nxyz(1)/2+1)*rnd(1)
-       xyz(2:3) = 1 + nxyz(2:3)*rnd(2:3)
+       xyz(1) = INT( 1 + (nxyz(1)/2+1)*rnd(1) )
+       xyz(2:3) = INT( 1 + nxyz(2:3)*rnd(2:3) )
        r = INT( SQRT( SUM(fsq(xyz(1:dim))) ) )
        
        IF ((r.GT.klim1).AND.(r.LE.klim2)) THEN
@@ -547,17 +495,20 @@ CONTAINS
   ! PRIVATE
   ! compute total energy inside the shell (similar to the non-adaptive version)
   ! called from PRINT_SPECTRA2
-  SUBROUTINE total_k (res, k, k_size, enrg, diss, appb )
+  SUBROUTINE total_k (res, k, k_size, enrg, diss, appb, e1d_total, e1d_num)
     INTEGER, INTENT(IN) :: k_size                            ! working length of k(:) and res(:)
     INTEGER, INTENT(IN) :: k(1:dim, 1:k_size)
     COMPLEX, INTENT(IN) :: res(1:dim, 1:k_size)              ! F(k)
     REAL(pr), INTENT(IN) :: appb                             ! actual percent of points per bin
     REAL(pr), INTENT(OUT) :: enrg, diss
+    REAL(pr), INTENT(INOUT) :: e1d_total                     ! precomputing value "1D spectrum"
+    INTEGER, INTENT(INOUT) ::  e1d_num                       ! ...
     INTEGER :: i
-    REAL(pr) :: e, k2, mult
+    REAL(pr) :: e, k2, mult, e1(1:3)
 
     enrg = 0.0_pr
     diss = 0.0_pr
+    e1 = 0.0_pr
     DO i=1,k_size
 
        mult = 1.0_pr
@@ -568,10 +519,24 @@ CONTAINS
        k2 = SUM( fsq(k(1:dim,i)) )
        diss = diss + k2 * e
 
+       ! precompute "1D spectrum" things
+       IF ( k(1,i).EQ.1 ) THEN
+          e1(1) = e1(1) + 2.0 * e
+          e1d_num = e1d_num + 1
+       END IF
+       IF ( k(2,i).EQ.1 ) THEN
+          e1(2) = e1(2) + 2.0 * e
+          e1d_num = e1d_num + 1
+       END IF
+       IF ( k(3,i).EQ.1 ) THEN
+          e1(3) = e1(3) + 2.0 * e
+          e1d_num = e1d_num + 1
+       END IF
     END DO
     enrg = enrg/appb
     diss = diss/appb
-
+    e1d_total = e1d_total + SUM( e1(1:3) )
+    
   END SUBROUTINE total_k
   !------------------------------------------------------------------------------------------------
   ! PUBLIC

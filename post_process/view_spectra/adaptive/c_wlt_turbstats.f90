@@ -34,6 +34,8 @@ PROGRAM wavelet_interpolation
   REAL(pr)       :: pi2
   REAL(pr)       :: the_tke,the_tdiss
   REAL(pr)       :: enrg_total, diss_total ! estimate of sum through all k != 0 (by print_spectra_a)
+  REAL(pr)       :: e1d_total              ! ... for "1D spectrum" (by print_spectra_a)
+  INTEGER        :: e1d_num                ! ...
   REAL(pr)       :: viscosity
   CHARACTER(LEN=FILE_NUM_LEN) :: file_num_str
   INTEGER :: wlt_fmly
@@ -202,7 +204,7 @@ PROGRAM wavelet_interpolation
      
      ! print spectra and dissipation into a file
      CALL print_spectra_a( TRIM(outputfile)//file_num_str//'.spectra' , the_tke, the_tdiss, &
-          enrg_total, diss_total )
+          enrg_total, diss_total, e1d_total, e1d_num )
      
      !write log file
      OPEN(1,FILE=outputfile(1:INDEX(outputfile,' ')-1)//'post.turbstats',&
@@ -236,7 +238,7 @@ PROGRAM wavelet_interpolation
      !calculate turbulent stats
      CALL trb_stats( viscosity, scl, eps_post, eps_sim, &
           outputfile(1:INDEX(outputfile,' ')-1)//'turbstats', .TRUE., &
-          enrg_total, diss_total )
+          enrg_total, diss_total, e1d_total, e1d_num )
      IF (ALLOCATED(xx_out)) DEALLOCATE (xx_out)
      IF (ALLOCATED(xx)) DEALLOCATE (xx)
      IF (ALLOCATED(u)) DEALLOCATE (u)

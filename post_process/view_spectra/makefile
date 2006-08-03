@@ -39,17 +39,18 @@ c_wlt_turbstats.levfilt.out : $(OBJ)  fftpacktvms.o  c_wlt_turbstats.levfilt.f90
 $(OBJ): makefile
 
 fftpacktvms.o: ../../fft/fftpacktvms.f
-	$(FC77) $(F77FLAGS)  $(RSIZE8) ../../fft/fftpacktvms.f -c -o fftpacktvms.o
+	$(FC77) $(RSIZE8) ../../fft/fftpacktvms.f -c -o fftpacktvms.o
+#	$(FC77) $(F77FLAGS)  $(RSIZE8) ../../fft/fftpacktvms.f -c -o fftpacktvms.o
 
 
 fft.interface.temperton.o: ../../fft/fft.interface.temperton.f90
-	$(FC) $(FFLAGS) ../../fft/fft.interface.temperton.f90  -c -o fft.interface.temperton.o
+	$(FC) $(RSIZE8) $(FFLAGS) ../../fft/fft.interface.temperton.f90  -c -o fft.interface.temperton.o
 
 fft.o: ../../fft/fft.f90
 	$(FC) $(FFLAGS) ../../fft/fft.f90 -c -o fft.o
 
 fft_util.o: ../../fft/fft_util.f90
-	$(FC) $(FFLAGS) ../../fft/fft_util.f90 -c -o fft_util.o
+	$(FC) $(RSIZE8) $(FFLAGS) ../../fft/fft_util.f90 -c -o fft_util.o
 
 spectra.o: ../../fft/spectra.f90
 	$(FC) $(FFLAGS) ../../fft/spectra.f90 -c -o spectra.o

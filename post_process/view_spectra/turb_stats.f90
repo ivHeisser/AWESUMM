@@ -210,7 +210,7 @@ MODULE turbulence_statistics
          e13(k) = t13(k) + t13(n3-k+2)
       enddo
       e13(n3hp) = t13(n3hp)
-
+      !PRINT *, e11(1), e12(1), e13(1); STOP
 
       !
       !     derivative statistics

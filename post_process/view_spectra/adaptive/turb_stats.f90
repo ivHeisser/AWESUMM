@@ -8,7 +8,6 @@
 MODULE turbulence_statistics
   USE precision
   USE ft_aux
-  USE spectrum_parameters
   IMPLICIT NONE
   
   PUBLIC :: trb_stats
@@ -29,7 +28,7 @@ CONTAINS
   ! diss_total   - ... (assumed that PRINT_SPECTRA2 called before TRB_STATS, file c_wlt_turbstats.f90)
 
   SUBROUTINE trb_stats( vis, scl, eps_post, eps_sim, &
-       outputfile, print_stats, enrg_total, diss_total )
+       outputfile, print_stats, enrg_total, diss_total, e1d_total, e1d_num )
     USE pde
     USE field
     USE share_consts
@@ -40,7 +39,9 @@ CONTAINS
     REAL (pr), INTENT (IN) :: eps_post, eps_sim
     CHARACTER (LEN=*), INTENT (IN) ::  outputfile
     LOGICAL, INTENT (IN) ::  print_stats
-    REAL(pr), INTENT(IN) :: enrg_total, diss_total   ! estimate of spectral values through the whole area
+    REAL(pr), INTENT(IN) :: enrg_total, diss_total   ! precomputed estimate of spectral values through the whole area
+    REAL(pr), INTENT(IN) :: e1d_total                ! ... of 1D spectral energy
+    INTEGER, INTENT(IN)  :: e1d_num                  ! ...
     REAL (pr) :: tke,  int_length
     REAL (pr) :: utmp, vtmp, wtmp
     REAL (pr) :: umag, mag, wmag, smag
@@ -177,11 +178,7 @@ CONTAINS
     !     -----------------------------------------
     CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
          nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
-    IF ( DO_1D ) THEN
-       CALL compute_1d_spectrum( PERCENT_OF_POINTS_TO_USE_1D, MIN_POINTS_1D, MAX_POINTS_1D, e1_sum )
-    ELSE
-       e1_sum = 0.0_pr
-    END IF
+    CALL compute_1d_spectrum( e1_sum, e1d_total, e1d_num )
     
     
     !     -----------------------------------------

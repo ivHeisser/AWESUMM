@@ -57,6 +57,15 @@ PROGRAM wavelet_interpolation
   READ (*,*)   eps_sim
   PRINT *,'viscosity'
   READ (*,*)   viscosity
+!!$
+!!$  ! DEBUG
+!!$  !file_gen='small2'
+!!$  file_gen='tst669.gdm.db_wrk'
+!!$  begin_station_num=0
+!!$  end_station_num=0
+!!$  eps_post=0.0
+!!$  eps_sim=0.1
+!!$  viscosity=0.1
 
   PRINT *, 'file_gen: ',file_gen
   PRINT *, 'eps_sim',eps_sim 
