@@ -382,6 +382,12 @@ CONTAINS
     INTEGER, PARAMETER :: meth=1
 
     !Note: derivatives are passed to take adantage of vector wavelet transform.  They can be done in this subroutine as well.
+    
+    !adds SGS force into the equation
+    DO ie = 1, n_integrated-n_var_SGS
+       shift=(ie-1)*ng
+       user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)+ sgs_mdl_force(:,ie)
+    END DO
 
     IF( sgsmodel == sgsmodel_LDM ) THEN
        CALL LDM_rhs (user_rhs, u_integrated, du, d2u)
@@ -405,6 +411,8 @@ CONTAINS
     REAL (pr), DIMENSION (ne  ,ng,dim), INTENT(INOUT) :: d2u ! 2nd derivatives for u 
 
     INTEGER :: ie, shift
+
+
     !--Form right hand side of Navier--Stokes equations
     IF( sgsmodel == sgsmodel_LDM ) THEN
        CALL LDM_Drhs (user_Drhs, u, u_prev, du, d2u, meth)
@@ -600,10 +608,10 @@ CONTAINS
     INTEGER, SAVE :: nlocal_last = 0
     INTEGER :: i, k, ii, j, j_df, wlt_type, face_type, idim
 
+
     IF( nlocal /= nlocal_last) THEN
        IF( ALLOCATED(sgs_mdl_force) ) DEALLOCATE(sgs_mdl_force)
        ALLOCATE(sgs_mdl_force(1:nlocal, n_integrated))
-       sgs_mdl_force = 0.0_pr
        PRINT *,' Reallocating sgs_mdl_force(1:nlocal, n_integrated) ', nlocal,n_integrated
        IF( ALLOCATED(delta) ) DEALLOCATE(delta)
        ALLOCATE( delta(1:nlocal) )
@@ -620,7 +628,7 @@ CONTAINS
           ALLOCATE( kprod_coeff(1:nlocal) )
        END IF
     END IF
-
+    sgs_mdl_force = 0.0_pr ! setting SGS force to zero for different SGS_TimeIntegrationType
     !
     ! this part to find grid-filter local width delta(i) for LDM model
     !
@@ -638,7 +646,7 @@ CONTAINS
        END DO
     END DO
     PRINT *,'MINMAX delta', MINVAL( delta(:) ), MAXVAL( delta(:) )
-
+    
     nlocal_last = nlocal
 
   END SUBROUTINE sgs_model_setup

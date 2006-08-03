@@ -147,9 +147,18 @@ PROGRAM wavelet_transform
   !
   ! Setup any parameters specific to the pde being solved 
   !
+  IF(sgsmodel == 0) THEN
+     n_var_SGS = 0
+  ELSE
+     CALL SGS_setup(0)
+  END IF
+
   CALL user_setup_pde
   
-  
+  IF(sgsmodel /=0) THEN
+     CALL SGS_setup(1)
+  END IF
+
   !
   ! Do some sanity checks to see that the code can solve the pde defined by the user
   !
@@ -236,7 +245,9 @@ PROGRAM wavelet_transform
         ! WE call user_initial_conditions here, In user_initial_conditions we can see if we are doing a retart
         ! by looking at the logical flag IC_restart
         ! We use u_old (set to u in init_DB on restart) because below adapt_grid starts with u_old and puts new adapted data in u.
-        CALL user_initial_conditions( u_old , nwlt, n_var, t, scl,scl_fltwt)
+        CALL user_initial_conditions( u_old , nwlt, n_var, t, scl, scl_fltwt)
+        IF(sgsmodel /= 0) CALL SGS_initial_conditions (u_old, nwlt, n_var, t, scl, scl_fltwt)
+    
 
         !debug
         PRINT *,'Field var stats, After user_initial_conditions'
@@ -344,7 +355,8 @@ PROGRAM wavelet_transform
         ! we always need to call user_initial_conditions so even when adapting to  intital data the other variables
         !   get filled in DG
         !
-        CALL user_initial_conditions( u , nwlt, n_var, t, scl,scl_fltwt)
+        CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt)
+        IF(sgsmodel /= 0) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
 
         !
         ! CAll case specific statistics routine

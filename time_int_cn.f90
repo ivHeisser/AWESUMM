@@ -192,8 +192,10 @@ SUBROUTINE time_step_cn (u_in, u_out, du, p, u_force, nwlt_in)
   !--Set operator on boundaries
   IF(SUM(nbnd) /= 0) THEN
      CALL user_algebraic_BC_rhs (rhs_local, ne, ng, j_lev)
+
      rhs_BC_local = 0.0_pr
      CALL user_algebraic_BC (rhs_BC_local, u_in, nwlt_in, n_integrated, j_lev, meth) 
+
      rhs_local = rhs_local - rhs_BC_local 
 !!$     WHERE ( rhs_BC_local /= 0.0_pr ) rhs_local = rhs_local - rhs_BC_local 
   END IF
@@ -272,7 +274,9 @@ END SUBROUTINE time_step_cn
     END DO
 
     !--Set operator on boundaries
-    IF(MINVAL(ABS(prd)) == 0) CALL user_algebraic_BC (Lcn, u, nlocal, ne_local, jlev, meth)
+    IF(MINVAL(ABS(prd)) == 0) THEN
+       CALL user_algebraic_BC (Lcn, u, nlocal, ne_local, jlev, meth)
+    END IF
 
   END FUNCTION Lcn
 
@@ -294,7 +298,6 @@ END SUBROUTINE time_step_cn
 
     !--Set operator on boundaries
     IF(MINVAL(ABS(prd)) == 0) CALL user_algebraic_BC_diag (Lcn_diag, nlocal, ne_local, jlev, meth)
-
   END FUNCTION Lcn_diag
 
 END MODULE time_int_cn_mod
