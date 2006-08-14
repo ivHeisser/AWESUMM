@@ -1,4 +1,5 @@
 MODULE read_init_mod
+  USE debug_vars
   USE read_netcdf_mod
   IMPLICIT NONE
 CONTAINS

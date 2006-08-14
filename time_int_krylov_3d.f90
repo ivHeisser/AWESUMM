@@ -1,4 +1,5 @@
 MODULE kry_mod
+  USE debug_vars
   USE precision
   USE share_kry
   USE sizes

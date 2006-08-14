@@ -10,7 +10,7 @@ PROGRAM result_file_comparator
   
   CHARACTER (LEN=MAXLEN) :: fn1, fn2, of1, tmp
   INTEGER :: check_loc, rv, ic, ii, i, v1, v2
-  
+  INTEGER :: iargc
   
   IF( iargc() < 4 ) THEN
      WRITE (*,'("Usage: compare_solns in1.res in2.res outputfile L [R] [V1 V2 ... VM U1 U2 ... UM]")')

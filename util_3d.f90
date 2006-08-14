@@ -1,4 +1,5 @@
 MODULE util_mod
+  USE debug_vars
  USE wlt_vars
  USE wavelet_filters_vars
  USE misc_vars
@@ -191,6 +192,8 @@ SUBROUTINE set_weights()
   USE wlt_trns_mod
   IMPLICIT NONE
   INTEGER :: j
+  CHARACTER (LEN=4)   :: it_string !TEST ONLY
+  CHARACTER (LEN=256) :: file_out !TEST ONLY
 
     !--Set weights for area/volume associated with each wlt collocation point
     IF(ALLOCATED(dA)) DEALLOCATE (dA)
@@ -206,7 +209,78 @@ SUBROUTINE set_weights()
     PRINT *,'TEST area = ', PRODUCT(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))
     PRINT *,'TEST sum dA/area = ', sum(dA)/PRODUCT(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))
 
+    !TEST ONLY
+	write(it_string,'(I4.4)') it
+	file_out=TRIM(file_cwlt)//it_string//'.dA'
+    OPEN (111, FILE=file_out, STATUS='UNKNOWN',FORM='FORMATTED')
+	do j=1,nwlt
+	   WRITE(111,'(I5,1X,F30.20)') j,dA(j)
+	end do
+	CLOSE(111)
+    !TEST ONLY
+	write(it_string,'(I4.4)') it
+	file_out=TRIM(file_cwlt)//it_string//'.dA_low'
+    OPEN (111, FILE=file_out, STATUS='UNKNOWN',FORM='FORMATTED')
+	do j=1,nwlt
+	   WRITE(111,'(I5,1X,F20.8)') j,dA(j)
+	end do
+	CLOSE(111)
 END SUBROUTINE set_weights
 
+!!$  SUBROUTINE resolved_stats ( u ,j_mn, startup_flag)
+!!$    IMPLICIT NONE
+!!$    REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
+!!$    INTEGER , INTENT (IN) :: j_mn 
+!!$    INTEGER , INTENT (IN) :: startup_flag
+!!$    CHARACTER (LEN=256)  :: filename
+!!$    INTEGER outputfileUNIT
+!!$    REAL (pr) :: area !area of domain to normalize dA
+!!$    REAL (pr) :: ttke
+!!$	REAL (pr), DIMENSION (1:nlocal,6) :: S_ij 
+!!$    REAL (pr), DIMENSION (nlocal)     :: twoSijSij !turbulent eddy viscosity 
+!!$    REAL (pr) :: total_resolved_diss_loc
+!!$	LOGICAL , SAVE :: start = .TRUE.
+!!$
+!!$    filename = 'results/'//TRIM(file_gen)//'resolved.stats'
+!!$    PRINT *,' resolved_stats, logging to :', filename
+!!$
+!!$    IF( ALLOCATED(dA) ) THEN
+!!$       area =  (xyzlimits(2,1)- xyzlimits(1,1)) * &
+!!$            (xyzlimits(2,2)- xyzlimits(1,2)) * &
+!!$            (xyzlimits(2,3)- xyzlimits(1,3)) 
+!!$
+!!$       ttke = 0.5_pr * SUM( (dA(:)/area)*(u(:,1)**2 + u(:,2)**2 + u(:,3)**2 ))
+!!$       
+!!$ 
+!!$    CALL Sij( u(1:nlocal,1:dim) ,nlocal, S_ij(:,1:6), twoSijSij )
+!!$ 
+!!$
+!!$    total_resolved_diss_loc = SUM( dA*nu* twoSijSij**2 )
+!!$
+!!$       ! Find the TKE if the dA weights have been allocated (and it is
+!!$       ! assumed that if they are allocated they have been calculated)
+!!$       PRINT *,' Resolved Field Stats'
+!!$       PRINT *,'***********************************************'
+ !!$      WRITE(*,'(" (Approximate) TKE =",E12.5)')  ttke
+!!$       PRINT *,' total_resolved_diss = ',total_resolved_diss
+!!$       PRINT *,'***********************************************'
+!!$       PRINT *,''
 
+!!$       outputfileUNIT = 157
+!!$       OPEN (UNIT = outputfileUNIT, FILE =filename, STATUS='unknown',&
+!!$            POSITION='APPEND')
+!!$ 
+!!$	   IF( start ) THEN
+!!$       write(UNIT=outputfileUNIT,ADVANCE='YES', FMT='( a )' ) &
+!!$            '% Time tke Cs total_resolved_diss_loc '
+!!$            
+!!$	   END IF
+!!$	   start = .FALSE.
+!!$	   write(UNIT=outputfileUNIT,ADVANCE='YES' , &
+!!$            FMT='(  3(e15.7 , '' '') )' ) &
+!!$            t, ttke , total_resolved_diss 
+!!$       CLOSE(UNIT = outputfileUNIT)
+!!$    END IF
+
+ !!$ END SUBROUTINE resolved_stats
 END MODULE util_mod

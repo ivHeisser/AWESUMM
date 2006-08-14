@@ -104,7 +104,7 @@ EXEC = $(dir ${CASE})/wlt_3d_${DB}_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 
 #ifeq "$(VERSION)" "PROFILE"
 
-SHARED_OBJ =    shared_modules.o
+SHARED_OBJ =    shared_modules.o debug_vars.o
 
 #
 # identify machine/compiler parameters set in makefile.globals
@@ -164,6 +164,19 @@ theParameters:
 ## wlt_3d_main.i90
 
 # to be used in future: reverse_endian.o 
+OBJ  	=        ${EOBJ}  fft/fftpacktvms.o fft/fft.interface.temperton.o \
+		fft/fft.o  \
+		wavelet_3d_vars.o  fft/fft_util.o fft/spectra.o fft/ch_resolution_fs.o \
+		  elliptic_solve_3d_vars.o io_3d_vars.o coord_mapping.o $(CASE).PARAMS.o \
+		 $(DATA_STRUCT_SPECIFIC_WLT_VARS) wavelet_3d.o \
+		 additional_nodes.o \
+		 $(DATA_STRUCT_SPECIFIC_WLT)   \
+		elliptic_solve_3d.o vector_util.o input_files_reader.o \
+		 wavelet_filters_vars.o \
+		util_3d.o wavelet_filters.o  $(CASE).o \
+		io_3d.o default_util.o  read_data_wray.o \
+		read_init.o time_int_cn.o time_int_krylov_3d.o \
+		wlt_3d_main.o 
 
 FFT	=	fft/fft.interface.temperton.o fft/fft.o fft/spectra.o \
 		fft/ch_resolution_fs.o fft/fftpacktvms.o
@@ -175,12 +188,12 @@ OBJ  	=       ${SHARED_OBJ} \
 		$(CASE).PARAMS.o \
 		$(VARS) $(FFT) \
 		fft/fft_util.o additional_nodes.o \
-		wavelet_3d.o $(DATA_STRUCT_SPECIFIC_WLT) \
+		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
 		sgs_incompressible.o elliptic_solve_3d.o \
 		$(CASE).o \
 		${EOBJ} io_3d.o default_util.o time_int_cn.o read_data_wray.o read_init.o \
-		time_int_krylov_3d.o wlt_3d_main.o coord_mapping.o
+		time_int_krylov_3d.o wlt_3d_main.o 
 
 ifndef LIB_LAPACK
 LAPACK_OBJ = zgetri.o zgetrf.o  r1mach.o needblas.o gaussq.o dtrsm.o \
@@ -200,7 +213,7 @@ endif
 
 
 
-wlt_3d : theDB theCase $(READNETCDF) $(OBJ) $(LAPACK_OBJ)
+wlt_3d : theDB theCase   ${SHARED_OBJ} $(READNETCDF) $(OBJ)     $(LAPACK_OBJ)
 	@echo '!!! check stack size (ulimit -s unlimited) !!!'
 	@echo 'endienness = ' $(ENDIENNESS)
 	@echo 'Compiling on ' $(COMPILE_MACHINE)

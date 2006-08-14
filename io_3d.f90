@@ -1,5 +1,13 @@
 !note that this module still usel lv_intrnl and lv_bnd
 MODULE io_3D
+  USE PRECISION
+  USE pde
+  USE sizes
+  USE penalization
+  USE share_kry
+  USE input_file_reader
+  USE user_case
+  USE debug_vars
   USE io_3D_vars
   USE wlt_vars
   USE wavelet_filters_vars
@@ -9,7 +17,7 @@ MODULE io_3D
   USE wlt_trns_util_mod
   USE endianness_mod
   USE additional_nodes
-  USE SGS_incompressible
+!  USE SGS_incompressible
                                      ! in it then nxyz_init = mxyz(:) * 2^(j_ICdatafile-1) is used
   ! 
   ! Define some handy parameters to make calls morfe readable
@@ -103,7 +111,8 @@ SUBROUTINE  save_solution(nlocal, ieq, scl , it_local)
 
   PRINT *, 'save_solution:'
   DO i=1,n_var
-	  PRINT *,i,' scl=',scl(i),'COEFminmax=',MINVAL(u(1:nwlt,i)),MAXVAL(u(1:nwlt,i)),MAXVAL(ABS(u(1:nwlt,i)))
+	  WRITE (*,'(I4,A,F15.5,A,3(F15.5,1X) )') &
+	    i,' scl=',scl(i),' COEFminmax=',MINVAL(u(1:nwlt,i)),MAXVAL(u(1:nwlt,i)),MAXVAL(ABS(u(1:nwlt,i)))
   END DO
 
   ! Note for backwards compatibilty we set save_vort == 0. Vorticity is now saved as an additional 
@@ -342,6 +351,16 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
                j_mn_read, j_mx, j_lev, nwlt, it, iwrite,&
                n_var_rst_file, n_integrated_tmp, n_time_levels
 
+     PRINT *,'read_solution:'
+	 PRINT *,'j_mn_read ',j_mn_read
+	 PRINT *,'j_mx',j_mx
+	 PRINT *,'j_lev',j_lev
+	 PRINT *,'nwlt',nwlt
+	 PRINT *,'it',it
+	 PRINT *,'iwrite',iwrite
+	 PRINT *,'n_var_rst_file',n_var_rst_file
+	 PRINT *,'n_integrated_tmp',n_integrated_tmp
+	 PRINT *,'n_time_levels',n_time_levels
      IF(do_read_all_vars) THEN
 	    len_uvars = n_var_rst_file
 		n_var = n_var_rst_file
@@ -733,13 +752,6 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
      tend,cflmax,cflmin,dtwrite,  &
      j_mn_loc, j_mx_loc,j_mn_init,  &
      j_filt,ij_adj, adj_type )
-  USE PRECISION
-  USE pde
-  USE sizes
-  USE penalization
-  USE share_kry
-  USE input_file_reader
-  USE user_case
   IMPLICIT NONE
   !CHARACTER (LEN=256) , INTENT (INOUT) ::IC_filename
   REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, tend,cflmax,cflmin,dtwrite
@@ -748,11 +760,8 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
   !INTEGER   , INTENT (INOUT) :: IC_file_fmt
   INTEGER   , INTENT (INOUT), DIMENSION(-1:1) :: ij_adj, adj_type
   REAL (pr) :: diameter !diameter of an obstacle MV TO USER_INPUT
-
-  INTEGER ::  trnsf_type
-  INTEGER ::  nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low 
-  INTEGER ::  nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high 
   INTEGER   :: i_l, i_h
+
 
 
 100 FORMAT (D16.7,T26, A) !format to echo real data
@@ -995,9 +1004,18 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
   call input_logical ('GMRES_correction',GMRES_correction,'stop', &
        ' GMRES_correction')
 
+!============== Inputs to control timing and debugging related output =========================
   flag_timing = .FALSE.
   call input_logical ('flag_timing',flag_timing,'default', &
        'flag_timing, if true extra timing calls are used.')
+
+  debug_level = 0 ! no debugging statements
+  call input_integer ('debug_level',debug_level,'default', &
+       ' debug_level ! 0- no debugging output, 1- some debugging, 2- more debugging')
+
+  debug_zero_allocated_mem = .FALSE. ! default to not explicitly zeroing allocated memory
+  call input_logical ('debug_zero_allocated_mem',debug_zero_allocated_mem,'default', &
+       'debug_zero_allocated_mem, if true allocated memory in some critical places is zeroed.')
 
 
 !============================ additional nodes ========================================
@@ -1067,14 +1085,28 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
 !!$       ' Pforce(1) !pressure forcing term in x,y,z-dir')
 !*********************************************************************************
 
-  !
-  ! Read in any input variables needed by the user case module
-  PRINT *, ' '
-  PRINT *, '********************************************************************'
-  PRINT *, '*  Inputs read by user case                                        *'
-  PRINT *, '********************************************************************'
-  CALL user_read_input		                    
-  IF(sgsmodel > 0) CALL SGS_read_input
+END SUBROUTINE read_input
+
+
+
+!
+! After reading in any user or special module inputs.
+!
+SUBROUTINE read_input_finalize(eps_init,eps_run,eps_adapt_steps, &
+     scl_fltwt, &
+     tend,cflmax,cflmin,dtwrite,  &
+     j_mn_loc, j_mx_loc,j_mn_init,  &
+     j_filt,ij_adj, adj_type )
+  IMPLICIT NONE
+  REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, tend,cflmax,cflmin,dtwrite
+  INTEGER   , INTENT (INOUT) :: eps_adapt_steps 
+  INTEGER   , INTENT (INOUT) :: j_mn_loc, j_mx_loc,j_mn_init, j_filt
+  INTEGER   , INTENT (INOUT), DIMENSION(-1:1) :: ij_adj, adj_type
+  INTEGER ::  trnsf_type
+  INTEGER ::  nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low 
+  INTEGER ::  nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high 
+  INTEGER   :: i_l, i_h
+
 
   call stop_reader           ! clean reader's memory
 
@@ -1137,7 +1169,7 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
   ! set eps to eps init to begin with
   eps = eps_init
 
-END SUBROUTINE read_input
+END SUBROUTINE read_input_finalize
 !--************************************************************************
 !--End input/output routines
 !--************************************************************************

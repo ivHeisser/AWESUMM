@@ -132,3 +132,8 @@ Pressure_force = 0,0,0		#  Pressure forcing term in x-dr
 
 SGS_model = 0             	#  SGS model, 0=none, 1- fixed parameter Smagorinski
 
+
+################## debugging and timing flags ############################
+flag_timing = F                 # Print out extra timing information
+debug_level = 2                 # 0- no debugging output, 1- some debugging, 2- more debugging
+debug_zero_allocated_mem = T    # 

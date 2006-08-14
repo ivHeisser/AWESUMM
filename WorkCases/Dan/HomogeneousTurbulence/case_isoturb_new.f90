@@ -35,9 +35,9 @@ MODULE user_case
 
   INTEGER n_var_modvort   ! location of modulus of vorticity
   INTEGER n_var_modSij    ! location of modulus of Sij
-  INTEGER n_var_moduu     ! location of modulus of Sij
+  INTEGER n_var_modVel     ! location of velocity magnitude
 
-  LOGICAL   :: adaptMagVort, adaptNormS
+  LOGICAL   :: adaptMagVort, adaptNormS, adaptMagVel
 
 CONTAINS
 
@@ -70,12 +70,6 @@ CONTAINS
 
     n_integrated = dim ! uvw - # of equations to solve without SGS model
  
-    IF(sgsmodel == 0) THEN
-       n_var_SGS = 0
-    ELSE
-       CALL SGS_setup(0)
-    END IF
-
     n_integrated = n_integrated + n_var_SGS ! adds additional equations for SGS model
     
     n_time_levels = 1  !--# time levels
@@ -96,6 +90,10 @@ CONTAINS
        n_var_additional = n_var_additional +1
        n_var_modSij     = n_integrated + n_var_additional ! (SijSij)^0.5
     END IF
+    IF( adaptMagVel ) THEN
+       n_var_additional = n_var_additional +1
+       n_var_modVel     = n_integrated + n_var_additional ! (UiUi)^0.5
+    END IF
 
     n_var = n_var_time_levels + n_var_additional !--Total number of variables
 
@@ -112,9 +110,9 @@ CONTAINS
     !
     ! In integrated variables (3D)
 
-    WRITE (u_variable_names(1), u_variable_names_fmt) 'Velocity_u_@t  '
-    IF( dim <= 2 ) WRITE (u_variable_names(2), u_variable_names_fmt) 'Velocity_v_@t  '
-    IF( dim <= 3 ) WRITE (u_variable_names(3), u_variable_names_fmt) 'Velocity_w_@t  '
+                   WRITE (u_variable_names(1), u_variable_names_fmt) 'Velocity_u_@t  '
+    IF( dim >= 2 ) WRITE (u_variable_names(2), u_variable_names_fmt) 'Velocity_v_@t  '
+    IF( dim >= 3 ) WRITE (u_variable_names(3), u_variable_names_fmt) 'Velocity_w_@t  '
     WRITE (u_variable_names(n_var_pressure), u_variable_names_fmt) 'Pressure  '
     IF( adaptMagVort ) WRITE (u_variable_names(n_var_modvort), u_variable_names_fmt) '|Wij|  '
     IF( adaptNormS )   WRITE (u_variable_names(n_var_modSij), u_variable_names_fmt)  '|Sij|  '
@@ -189,10 +187,6 @@ CONTAINS
 
     Umn = 0.0_pr !set up here if mean quantities anre not zero and used in scales or equation
 
-    IF(sgsmodel /=0) THEN
-       CALL SGS_setup(1)
-    END IF
-
     PRINT *, 'n_integrated = ',n_integrated 
     PRINT *, 'n_time_levels = ',n_time_levels
     PRINT *, 'n_var_time_levels = ',n_var_time_levels 
@@ -228,6 +222,9 @@ CONTAINS
 
    call input_logical ('adaptNormS',adaptNormS,'stop', &
        '  adaptNormS, Adapt on the L2 of Sij')
+
+   call input_logical ('adaptMagVel',adaptMagVel,'stop', &
+       '  adaptMagVel, Adapt on the magnitude of velocity')
 
   END SUBROUTINE  user_read_input
 
@@ -271,8 +268,6 @@ CONTAINS
     !u = 0.0_pr !TESTING
     ! u(1,:) = 1
 
-    CALL SGS_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt)
-    
   END SUBROUTINE user_initial_conditions
 
   ! Arguments
@@ -318,7 +313,7 @@ CONTAINS
     !
     
     !default diagonal terms of SGS BC, can be explicitely deifined below instead of calling default BCs
-    CALL SGS_algebraic_BC_diag (Lu_diag, nlocal, ne_local, jlev, meth)
+    IF(sgsmodel /=0 ) CALL SGS_algebraic_BC_diag (Lu_diag, nlocal, ne_local, jlev, meth)
 
   END SUBROUTINE user_algebraic_BC_diag
 
@@ -335,7 +330,7 @@ CONTAINS
     !
 
     !default  SGS BC, can be explicitely deifined below instead of calling default BCs
-    CALL SGS_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
+    IF(sgsmodel /= 0) CALL SGS_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
 
   END SUBROUTINE user_algebraic_BC_rhs
 
@@ -567,7 +562,7 @@ CONTAINS
           shift=(ie-1)*ng
           !CALL c_diff_fast(u_integrated(shift+1:shift+ng), du, d2u, j_lev, ng, 1, 11, 1, 1, 1)
           user_rhs(shift+1:shift+ng) = - (u_integrated(:,1)+Umn(1))*du(ie,:,1) - &
-               (u_integrated(:,2)+Umn(2))*du(ie,:,2) + nu*SUM(d2u(ie,:,:),2) + sgs_mdl_force(:,ie) - dp(:,ie)
+               (u_integrated(:,2)+Umn(2))*du(ie,:,2) + nu*SUM(d2u(ie,:,:),2) - dp(:,ie)
        END DO
     ELSE IF (dim==3) THEN
        DO ie = 1, 3
@@ -575,14 +570,14 @@ CONTAINS
           !CALL c_diff_fast(u_integrated(shift+1:shift+ng), du, d2u, j_lev, nwlt, 1, 11, 1, 1, 1)
           user_rhs(shift+1:shift+ng) = - (u_integrated(:,1)+Umn(1))*du(ie,:,1) - (u_integrated(:,2)+Umn(2))*du(ie,:,2) - &
                (u_integrated(:,3)+Umn(3))*du(ie,:,3) &
-               + nu*SUM(d2u(ie,:,:),2) + sgs_mdl_force(:,ie) - dp(:,ie)
+               + nu*SUM(d2u(ie,:,:),2) - dp(:,ie)
 
           !PRINT *,'user_rhs ie MINMAX(user_rhs(shift+1:shift+ng))', ie, &
           !  MINVAL( user_rhs(shift+1:shift+ng)), MAXVAL(user_rhs(shift+1:shift+ng))
 
        END DO
 
-       CALL SGS_rhs (user_rhs, u_integrated, du, d2u)
+       IF(sgsmodel /= 0) CALL SGS_rhs (user_rhs, u_integrated, du, d2u)
 
     END IF
 
@@ -666,7 +661,7 @@ END FUNCTION user_rhs
                - u(:,3)*du(ne+ie,:,3)
        END DO
        
-       CALL SGS_Drhs (user_Drhs, u, u_prev, du, d2u, meth)
+       IF(sgsmodel /= 0) CALL SGS_Drhs (user_Drhs, u, u_prev, du, d2u, meth)
 
     END IF
   END FUNCTION user_Drhs
@@ -718,7 +713,7 @@ END FUNCTION user_rhs
           user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie,:,ie)
 
        END DO
-       CALL SGS_Drhs_diag (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
+       IF(sgsmodel /= 0) CALL SGS_Drhs_diag (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
     END IF
   END FUNCTION user_Drhs_diag
 
@@ -754,11 +749,22 @@ END FUNCTION user_rhs
     REAL (pr) :: ttke
     INTEGER count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask
     LOGICAL , SAVE :: start = .TRUE.
+   
 
     !USER may define additional statistics ouutput here.
 
-    CALL SGS_stats ( u ,j_mn, startup_flag)
+        
 
+    IF( ALLOCATED(dA) .AND. sgsmodel == 0) THEN
+       area =  (xyzlimits(2,1)- xyzlimits(1,1)) * &
+            (xyzlimits(2,2)- xyzlimits(1,2)) * &
+            (xyzlimits(2,3)- xyzlimits(1,3)) 
+
+       ttke = 0.5_pr * SUM( (dA(:)/area)*(u(:,1)**2 + u(:,2)**2 + u(:,3)**2 ))
+       PRINT *,' Resolved Field Stats'
+       PRINT *,'***********************************************'
+       WRITE(*,'(" (Approximate) TKE =",E12.5)')  ttke
+    END IF
   END SUBROUTINE user_stats
 
   SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift, itype)
@@ -809,8 +815,14 @@ END FUNCTION user_rhs
        ! s(:,5) = s_13
        ! s(:,6) = s_23
        IF( adaptNormS ) THEN
-          CALL Sij( u(:,1:dim) ,nwlt, tmp(:,1:6), u(:,n_var_modSij) )          
+          CALL Sij( u(:,1:dim) ,nwlt, tmp(:,1:6), u(:,n_var_modSij) )
        END IF
+
+       ! Calculate the magnitude of velocity
+       IF( adaptMagVel ) THEN 
+          u(:,n_var_modvel) = 0.5_pr*(u(:,1)**2.0_pr + u(:,2)**2.0_pr + u(:,3)**2.0_pr )
+       END IF
+
     END IF
 
   END SUBROUTINE user_additional_vars
@@ -964,7 +976,7 @@ END FUNCTION user_rhs
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u
     
     !default SGS_force, can be explicitely deifined below instead of calling default SGS_force
-    CALL sgs_force ( u, nlocal)
+    IF(sgsmodel /= 0) CALL sgs_force ( u, nlocal)
     
   END SUBROUTINE user_sgs_force
 

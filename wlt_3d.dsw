@@ -15,18 +15,6 @@ Package=<4>
 
 ###############################################################################
 
-Project: "compare_results"=.\POST_PROCESS\compare_results\compare_results.dsp - Package Owner=<4>
-
-Package=<5>
-{{{
-}}}
-
-Package=<4>
-{{{
-}}}
-
-###############################################################################
-
 Project: "convert_output_format"=.\POST_PROCESS\CONVERT_OUTPUT_FORMAT\convert_output_format\convert_output_format.dsp - Package Owner=<4>
 
 Package=<5>

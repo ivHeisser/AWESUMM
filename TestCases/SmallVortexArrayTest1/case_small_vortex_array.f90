@@ -4,6 +4,7 @@ MODULE user_case
 
 
   USE precision
+  USE debug_vars
   USE wlt_vars
   USE wavelet_filters_mod
   USE elliptic_mod
@@ -55,7 +56,6 @@ CONTAINS
     PRINT *, '**********************Setting up PDE*****************'
     PRINT * ,'CASE VORTEX ARRAY '
     PRINT *, '*****************************************************'
-    flag_timing = .TRUE. !turn on extra timing calls
 
     n_integrated = dim
     n_time_levels = 1  !--3 time levels

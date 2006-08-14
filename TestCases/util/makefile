@@ -12,7 +12,7 @@ ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
 else
   EOBJ = endienness_big.o
 endif
-OBJ     =       shared_modules.o wavelet_filters_vars.o wavelet_3d_vars.o wavelet_3d_wrk_vars.o \
+OBJ     =       shared_modules.o debug_vars.o wavelet_filters_vars.o wavelet_3d_vars.o wavelet_3d_wrk_vars.o \
                 additional_nodes.o io_3d_vars.o wavelet_3d.o wavelet_3d_wrk.o \
                 user_case_stubs.o elliptic_solve_3d_vars.o ${EOBJ} input_files_reader.o io_3d.o
 

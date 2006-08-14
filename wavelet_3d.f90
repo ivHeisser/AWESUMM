@@ -4,6 +4,7 @@
 !
 
 MODULE wlt_trns_util_mod
+  USE debug_vars
   USE wlt_trns_vars
   USE sizes
   USE util_vars

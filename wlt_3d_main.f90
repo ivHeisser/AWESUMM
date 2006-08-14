@@ -21,6 +21,7 @@
 
 PROGRAM wavelet_transform
   USE precision
+  USE debug_vars
   USE wlt_vars
   USE util_vars
   USE wavelet_filters_mod
@@ -33,6 +34,7 @@ PROGRAM wavelet_transform
   USE share_consts
   USE sizes
   USE user_case
+  USE SGS_incompressible
 !  USE fft_module !testing only DG
 
 
@@ -134,8 +136,26 @@ PROGRAM wavelet_transform
      j_mn, j_mx,j_mn_init, &
      j_filt,ij_adj, adj_type  )
 
+  !
+  ! Read in any input variables needed by the user case module
+  PRINT *, ' '
+  PRINT *, '********************************************************************'
+  PRINT *, '*  Inputs read by user case                                        *'
+  PRINT *, '********************************************************************'
+  CALL user_read_input		                    
 
- 
+  ! read inputs for SGS model
+  IF(sgsmodel > 0) CALL SGS_read_input
+
+  !
+  ! Finalize reading of inputs.
+  !
+  CALL read_input_finalize(eps_init,eps_run,eps_adapt_steps, &
+     scl_fltwt, &
+     tend,cflmax,cflmin,dtwrite,  &
+     j_mn, j_mx,j_mn_init, &
+     j_filt,ij_adj, adj_type  )
+
   !
   !check inputs
   ! 
@@ -362,6 +382,8 @@ PROGRAM wavelet_transform
         ! CAll case specific statistics routine
         ! Last arg 0 for adapting to IC then 1 for main integration loop
         !
+		!CALL resolved_stats(u, j_mn, 0)
+		IF(sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, 0)
         CALL user_stats(u, j_mn, 0)
         
         !
@@ -560,9 +582,10 @@ PROGRAM wavelet_transform
   OPEN  (UNIT=12, FILE = 'results/'//TRIM(file_gen)//'_log',  FORM='formatted', STATUS='UNKNOWN',POSITION='append')
   ! IF you change what is written to the log file MAKE SURE you change the log file 
   ! header above. (Search up for LogFileHeader)
+  t5 = 0.0 ! initialize timer
   WRITE (UNIT=12,ADVANCE='NO', &
 	     FMT='(3(es10.4,1x),i2,1x,i7,1x,3(i8,1x),es10.4  )') &
-		  t, dt, 0*t5 , j_lev, nwlt, nxyz(1), nxyz(2), nxyz(3), eps
+		  t, dt, t5 , j_lev, nwlt, nxyz(1), nxyz(2), nxyz(3), eps
   !
   ! save # of active pts on each level
   !
@@ -575,6 +598,8 @@ PROGRAM wavelet_transform
   END DO
   WRITE (UNIT=12,ADVANCE='YES', FMT='( 1x)')      
   CLOSE(12)
+
+
 
   !*************************************************************
   !  BEGIN TIME INTEGRATION LOOP
@@ -609,14 +634,14 @@ PROGRAM wavelet_transform
   DO WHILE (t < tend)
      CALL CPU_TIME (t3)
      it = it + 1
-     PRINT *,''
-     PRINT *,''
-     PRINT *,'Begin Iteration ',it
+     WRITE (*,'(" ")')
+     WRITE (*,'(" ")')
+     WRITE (*,'(A,I10)') 'Begin Iteration ',it
 
      write(it_string,'(I4.4)') it
 
 !debug
-  PRINT *,'Field var stats, begining of time step'
+  WRITE (*,'(A)') 'Field var stats, begining of time step'
   DO i=1,n_var
        !WRITE(*,'(" ||u_i||L2   ", A, es15.8)' ) u_variable_names(i), SQRT ( SUM( (u(:,i)**2)*dA )/ sumdA  )
        WRITE(*,'(" MINMAX(u_i) ", A, 2(es15.8,1X) )' ) u_variable_names(i), MINVAL(u(:,i)),MAXVAL(u(:,i))
@@ -736,7 +761,8 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
           n_var_index(:),scl, scl_fltwt)
 
 	 DO i=1,n_var
-	    PRINT *,i,' scl=',scl(i), 'Uminmax=',MINVAL(u(1:nwlt,i)),MAXVAL(u(1:nwlt,i)),MAXVAL(ABS(u(1:nwlt,i)))
+	    WRITE (*,'(I4,A,F15.5,A,3(F15.5,1X) )') &
+	            i,' scl=',scl(i),' Uminmax=',MINVAL(u(1:nwlt,i)),MAXVAL(u(1:nwlt,i)),MAXVAL(ABS(u(1:nwlt,i)))
 	 END DO
 
      !WRITE(6,'("It = ",i6," t = ",e12.5," nwlt = ",i8, " (% = ", f10.4 ,")" )') &
@@ -755,7 +781,8 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
      !
      ! Calculate any statitics
      !
-
+	 !CALL resolved_stats(u, j_mn, 0)
+	 IF(sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, 0)
      CALL user_stats(u ,j_mn, 1)
 
 
@@ -773,10 +800,11 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
 	 ! because in db versions the wlt coeffients are not restored to u at this point.
 	 ! (See lart arg of c_wlt_trns_mask() in call above: DO_NOT_UPDATE_U_FROM_DB
 	 !
-     IF ( TYPE_DB == DB_TYPE_WRK ) THEN
- 	 DO i=1,n_var
-	    PRINT *,i,' scl=',scl(i),'COEFminmax=',MINVAL(u(1:nwlt,i)),MAXVAL(u(1:nwlt,i)),MAXVAL(ABS(u(1:nwlt,i)))
-	 END DO
+     IF ( TYPE_DB == DB_TYPE_WRK .AND. debug_level == 2) THEN
+ 		DO i=1,n_var
+	        WRITE (*,'(I4,A,F15.5,A,3(F15.5,1X) )') &
+	                i,' scl=',scl(i),' COEFminmax=',MINVAL(u(1:nwlt,i)),MAXVAL(u(1:nwlt,i)),MAXVAL(ABS(u(1:nwlt,i)))
+		END DO
      END IF
          !
 		  ! re-allocate u_old array  (for wrk version)

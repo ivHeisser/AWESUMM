@@ -1,4 +1,5 @@
 MODULE spectra_module
+  USE debug_vars
 
 
 CONTAINS

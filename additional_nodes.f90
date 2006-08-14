@@ -1,6 +1,7 @@
 ! This module is designed to include additional variables 
 MODULE additional_nodes
   USE precision
+  USE debug_vars
   USE wlt_vars
   PUBLIC
   INTEGER :: j_additional_nodes, n_additional_nodes

@@ -4,7 +4,8 @@ module fft_interface_module
 !******************END FOR DEBUGGING****************
   
 use precision
- 
+   USE debug_vars
+
 !	---------
 !	Grid size is set in routine init_fft() 
 !	-------

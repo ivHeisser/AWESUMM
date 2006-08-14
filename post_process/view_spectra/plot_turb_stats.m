@@ -190,8 +190,8 @@ if( exist( [ spectrafile 'turbstats'] ) )
     %if(plotnum>1) ;hold on;end
     plot(fstat(:,1),100.0* (1.0-fstat(:,7)/Ntotal),[lclr ],'LineWidth',lw)
     hold on;
-    % axis([0 max_x_axis 80 100]);
-    axis([0 max_x_axis 0 100]);
+    axis([0 max_x_axis 90 100]);
+    %axis([0 max_x_axis 0 100]);
     if(usegrid) grid on; end;
     title('% wavelet compression')
     ylabel('% compression');

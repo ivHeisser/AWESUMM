@@ -1,4 +1,5 @@
 MODULE read_data_wry
+  USE debug_vars
 
 CONTAINS 
 

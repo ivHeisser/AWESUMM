@@ -1,5 +1,5 @@
 module fft_module
- 
+   USE debug_vars
 use fft_interface_module
 use precision
  logical , parameter :: debugfft = .true.

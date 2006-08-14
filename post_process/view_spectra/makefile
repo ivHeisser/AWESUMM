@@ -20,7 +20,7 @@ else
    EOBJ    =  endienness_big.o 
 endif
 
-OBJ  	=     	shared_modules.o ${EOBJ} wavelet_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
+OBJ  	=     	shared_modules.o debug_vars.o ${EOBJ} wavelet_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
 		wavelet_filters_vars.o fft.interface.temperton.o fft.o fft_util.o \
 		user_case_stubs.o \
 		additional_nodes.o io_3d_vars.o wavelet_3d.o \

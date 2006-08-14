@@ -2,7 +2,7 @@
 !This module contains procedures that have a user_case version
 !
 MODULE default_mod
-
+  USE debug_vars
   USE wlt_vars
   USE wlt_trns_util_mod
   USE user_case_db

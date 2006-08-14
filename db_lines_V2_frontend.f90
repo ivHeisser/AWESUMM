@@ -12,6 +12,7 @@
 !     #define SORT_TO_MATCH_WRK
 MODULE db_mod
   USE  PRECISION
+  USE debug_vars
   USE  sizes
   USE  pde
   USE user_case_db !defines n_var_db
@@ -2762,7 +2763,6 @@ SUBROUTINE db_update_grid(j_lev_new,j_out,j_mn, max_nxyz_out)
         !ixyz_loc(idim) = indx_line
         !ixyz_db(idim)  = ixyz_loc(idim) * db_scale 
 
-        j_tmp = MAX(MAXVAL(lvl_db(ixyz_db(1:dim))),j_tmp)
 
 
         !
@@ -2781,6 +2781,9 @@ SUBROUTINE db_update_grid(j_lev_new,j_out,j_mn, max_nxyz_out)
 
 			line_u(:,indx_line) = 0.0_pr ! zero out any ghost pts here so they are ready for deriviative.
 			db_ghost = db_ghost+1	
+
+           ! track highest level of significant+adjacent+ghost
+           j_tmp = MAX(MAXVAL(lvl_db(ixyz_db(1:dim))),j_tmp) 
 
 	
 		ELSE
@@ -2805,7 +2808,8 @@ SUBROUTINE db_update_grid(j_lev_new,j_out,j_mn, max_nxyz_out)
 				! keep this point
 				! count all none ghost pts
 !WRITE(6,'( 3( I3.3 , 1X ) ,"GridPt Flags:", I3.3 )' ) ixyz_db,line_flags(indx_line) 
-				IF( .NOT. BTEST(line_flags(indx_line), GHOST ) ) db_nwlt =db_nwlt +1
+				!we know we are nto ghost because of if above.. IF( .NOT. BTEST(line_flags(indx_line), GHOST ) ) 
+				db_nwlt =db_nwlt +1
 
 				!NOTE we can clear all flags except active here is we do not use the bnd flag, but
 				! check about ghost pts first.
@@ -2823,6 +2827,10 @@ SUBROUTINE db_update_grid(j_lev_new,j_out,j_mn, max_nxyz_out)
                          IBCLR( line_flags(indx_line) , DELETE )
 				line_flags(indx_line) = &
                          IBCLR( line_flags(indx_line) , SIG_FLAG )
+
+	            ! track highest level of significant+adjacent+ghost
+                j_tmp = MAX(MAXVAL(lvl_db(ixyz_db(1:dim))),j_tmp) 
+
 			END IF
 		END IF
 	END DO
@@ -2866,7 +2874,7 @@ SUBROUTINE db_update_grid(j_lev_new,j_out,j_mn, max_nxyz_out)
   CALL delete_some_backend(  tmp_j_flag , j_lev_new_chk)
 
   !check
-  IF( j_lev_new_chk /= j_lev_new ) THEN
+  IF( j_lev_new_chk /= j_tmp ) THEN
     Print *,' in db_update_grid, j_lev_new_chk /= j_lev_new '
 	    Print *,' in db_update_grid, j_lev_new_chk /= j_lev_new '
 	    Print *,'j_lev_new_chk:',  j_lev_new_chk , ' j_lev_new:',j_lev_new

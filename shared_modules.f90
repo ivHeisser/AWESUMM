@@ -125,6 +125,7 @@ MODULE pde
 
   INTEGER :: sgsmodel ! 0=no model, 1=fixed parameter smagorinski
   REAL (pr), DIMENSION (:,:) , ALLOCATABLE :: sgs_mdl_force
+  REAL (pr) :: total_KE ! calculated in resolved_stats()
 END MODULE pde
 MODULE penalization
   USE precision

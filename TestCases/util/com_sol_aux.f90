@@ -188,7 +188,7 @@ CONTAINS
     WRITE (REPORT_UNIT,'("# end")')
     CLOSE (REPORT_UNIT)
     
-    IF (ASSOCIATED(scl)) DEALLOCATE (scl, STAT=ios);      CALL test_alloc (ios)
+    IF (ASSOCIATED(scl)) DEALLOCATE (scl)! ios =/ 0 on pgf90, but woks ok like this..Dan G. , STAT=ios);      CALL test_alloc (ios)
     IF (ASSOCIATED(scl1)) DEALLOCATE (scl1, STAT=ios);    CALL test_alloc (ios)
     IF (ASSOCIATED(scl2)) DEALLOCATE (scl2, STAT=ios);    CALL test_alloc (ios)
 

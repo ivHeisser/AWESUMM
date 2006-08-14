@@ -5,9 +5,13 @@ function   add2legend(str)
 % 1 all large text for overheads
 global presentation_type
 
+% default presentation_type to 0
+if( isempty(presentation_type) ) 
+    presentation_type = 0
+end
 
 %first get current legend strings
-a =get(legend,'UserData' );
+a =get(legend,'UserData');
 
 if( isempty(a))  
     legend( str);
@@ -15,9 +19,11 @@ else
     legend( strvcat( char(a.lstrings),str));
 end
 
+% get current legend strings
+a =get(legend,'UserData');
 if( presentation_type == 0 )
-  set(a,'FontSize',10)
+  set(a.LegendHandle,'FontSize',10)
 elseif ( presentation_type == 1 )
-  set(a,'FontSize',24)
+  set(a.LegendHandle,'FontSize',24)
 end
 

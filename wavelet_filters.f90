@@ -4,6 +4,7 @@
 MODULE wavelet_filters_mod
 
 USE precision
+USE debug_vars
 USE pde
 USE sizes
 USE wlt_vars
@@ -153,7 +154,7 @@ SUBROUTINE mdl_filt( filt_mask, u , scl , type)
      ENDWHERE
   ELSE IF( type == 3 .OR. type == 4 ) THEN
      IF( type == 3) jflt = j-1 ! LES level filter at j-1
-     IF( type == 3) jflt = j-2 ! LES level filter at j-2
+     IF( type == 4) jflt = j-2 ! LES level filter at j-2
      DO j = 1, jflt
         DO wlt_type = MIN(j-1,1),2**dim-1
            DO face_type = 0, 3**dim - 1

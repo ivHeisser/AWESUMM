@@ -2,7 +2,8 @@
 !--Subroutines to solve Lu(u)=f
 !--**********************************
 
-MODULE elliptic_mod  
+MODULE elliptic_mod
+  USE debug_vars  
   USE wlt_trns_mod
   USE wlt_vars
   USE elliptic_vars

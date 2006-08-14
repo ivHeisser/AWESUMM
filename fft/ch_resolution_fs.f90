@@ -1,4 +1,5 @@
 MODULE ch_resolution
+  USE debug_vars
 
 CONTAINS
 

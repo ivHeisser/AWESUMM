@@ -12,6 +12,7 @@ MODULE db_lines_vars
   INTEGER , PARAMETER :: KIND_INT_J_LEV_FLAGS = SELECTED_INT_KIND(4) ! integers needed to represent 1:J_LEV bit flags
   INTEGER , PARAMETER :: KIND_INT_BND         = SELECTED_INT_KIND(1) ! integers needed to represent # of boundaries
 
+
   TYPE grid_pt_ptr
      TYPE (grid_pt) , POINTER  :: ptr  => NULL()  ! initalize as null
   END TYPE grid_pt_ptr
@@ -146,8 +147,6 @@ TYPE (DERIV_ACCEL) , DIMENSION(:,:,:,:,:)   , ALLOCATABLE, SAVE :: ix_lh_diff_db
   INTEGER :: db_ghost !number of ghost points
   INTEGER :: db_n_bnd_total ! number of active bnd points
   INTEGER ::  dbmax(1:3) ! maximum dimensions of database
-  INTEGER :: j_mx_db  ! highest level represented in db
-  INTEGER :: j_mn_db  ! lowest  level represented in db
  
 
   ! Flag defined here are used in MODULES db_mod and  db_backend_mod

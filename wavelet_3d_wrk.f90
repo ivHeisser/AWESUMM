@@ -33,6 +33,7 @@
 !                     3=
 MODULE wlt_trns_mod
   USE precision
+  USE debug_vars
   USE wlt_vars
   USE wlt_trns_util_mod
   USE wlt_trns_vars
@@ -41,7 +42,6 @@ MODULE wlt_trns_mod
   USE additional_nodes 
   IMPLICIT NONE
   PRIVATE
-  INTEGER :: j_mn_DB, j_mx_DB
   INTEGER :: maxval_nxyz ! defined when nxyz is calculated, Needed because some complier do not support intrinsics in declarations
   INTEGER, DIMENSION (:,:), ALLOCATABLE:: indx, indx_old
   INTEGER, DIMENSION (:), ALLOCATABLE :: lv,lvj
@@ -387,11 +387,11 @@ SUBROUTINE c_diff_fast(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var )
   INTEGER, INTENT(IN) :: ie ! number of dimensions of u(:,1:ie)  we are doing derivative for (forced to 1 for now)
   INTEGER, INTENT(IN) ::  mn_var, mx_var   ! min and max of second index of u that we are doing the 1st derivatives for.
 !  INTEGER, INTENT(IN) ::  mn_varD2, mx_varD2 ! min and max of second index of u that we are doing the 2nd derivatives for.
-  INTEGER :: i
+  INTEGER :: i, idim
   REAL (pr), DIMENSION (1:nlocal, ie), INTENT (IN) :: u
   REAL (pr), DIMENSION (ie, 1:nlocal,dim), INTENT (INOUT) :: du,d2u
 
-  !PRINT *,'c_diff_fast() ' !debug
+  !PRINT *,'c_diff_fast() enter' !debug
   !DO i = 1,ie
   !  PRINT *,'minmax u(:,i) ', MINVAL(u(:,i)),MAXVAL(u(:,i)) !debug 
   !END DO 
@@ -439,6 +439,10 @@ SUBROUTINE c_diff_fast_wrk(do_ie, u, du, d2u, j_in, nlocal, ie, meth, id)
   INTEGER :: i,j,idim
   INTEGER :: ibndr, ishift
   INTEGER :: wlt_fmly, trnsf_type
+
+!print *,'j_in,j_lev,j_full',j_in,j_lev,j_full
+!PRINT *,'lv = ', lv !debug only
+!PRINT *,'lvj = ', lvj !debug only
 
   wlt_fmly = MOD(meth,2) 
   trnsf_type = 0
@@ -703,7 +707,7 @@ SUBROUTINE diff_aux (max_nxyz,du, wghd_in, lv_in, nlv_in, nlvD_in, len_nlv, j_in
         ixp = (1-prd(idim))*(ix+ixpm*2**(j_lev-j_in))+prd(idim)*MOD(ix+ixpm*2**(j_lev-j_in)+9*nxyz(idim),nxyz(idim))
 
         du(i,1)=du(i,1)+wghd_in(ixpm,ix,j_in,meth,idim)*wrk(ixp,iy,iz)
-
+!PRINT *,'du = ',du(i,1),j_in
         ! TEST only, This will slow things down... D.G.
 !        IF( ABS(du(i,1)) > 1.e12) THEN
 !           PRINT *, 'WARNING:',i,du(i,1),wghd_in(ixpm,ix,j_in,meth,idim),wrk(ixp,iy,iz)
@@ -719,7 +723,7 @@ SUBROUTINE diff_aux (max_nxyz,du, wghd_in, lv_in, nlv_in, nlvD_in, len_nlv, j_in
 !PRINT*,'TEST','i',i,'iypm',iypm,'iy',iy,'j_in',j_in,'meth',meth,'ID',ID
 !PRINT*,'TEST','idim',idim,'ix',ix,'iyp',iyp,'iz',iz,'j_lev',j_lev,'j_in',j_in
        du(i,2)=du(i,2)+wghd_in(iypm,iy,j_in,meth,idim)*wrk(ix,iyp,iz)
-
+!PRINT *,'du = ',du(i,1),j_in
 ! 		WRITE (*, '( 3(i5," ") ,  2( es15.7, " " )," wrk" )' ) &
 !				ix, iyp , iz , wrk(ix,iyp,iz),wghd_in(izpm,iy,j_in,meth,idim)
      END DO
@@ -733,7 +737,7 @@ SUBROUTINE diff_aux (max_nxyz,du, wghd_in, lv_in, nlv_in, nlvD_in, len_nlv, j_in
            izp = (1-prd(idim))*(iz+izpm*2**(j_lev-j_in))+prd(idim)*MOD(iz+izpm*2**(j_lev-j_in)+9*nxyz(idim),nxyz(idim))
 
            du(i,3)=du(i,3)+wghd_in(izpm,iz,j_in,meth,idim)*wrk(ix,iy,izp)
-
+!PRINT *,'du = ',du(i,1),j_in
 !! 		WRITE (*, '( 4(i5," ") ,  3( es15.7, " " ) )' ) &
 !!				ix, iy , iz, izp , wrk(ix,iy,izp),wghd_in(izpm,iz,j_in,meth,idim),du(i,3)
 
@@ -1007,10 +1011,10 @@ END SUBROUTINE significant_wlt
 !
 !
 ! 
-SUBROUTINE adjacent_wlt (coef, leps, nwlt, ij_adj, adj_type, j_in, j_out, j_mn, j_mx)
+SUBROUTINE adjacent_wlt (coef, leps, nwlt, ij_adj, adj_type, j_in, j_out, j_mn, j_mx, ie_loc,n_var_loc)
   USE precision
   IMPLICIT NONE
-  INTEGER, INTENT (IN) :: j_in, j_mn, j_mx, j_out, nwlt
+  INTEGER, INTENT (IN) :: j_in, j_mn, j_mx, j_out, nwlt,ie_loc,n_var_loc
   INTEGER, DIMENSION (-1:1) :: ij_adj, adj_type
   INTEGER, DIMENSION(3) :: nxyz_out
   INTEGER :: inum,idenom,j,ij_step
@@ -1362,10 +1366,11 @@ PRINT *,'Entering adjacent_wlt() j_in, j_out =', j_in, j_out
   END DO
 PRINT *,'sig+adj =', COUNT( i_c)
 !
-!---------- include all points  j<= j_mn ------------------
+!---------- include all points  j<= j_mn on call for last component ------------------
 ! 
 
 PRINT *, 'Adjacent_wlt before include j<= j_mn , COUNT(i_c) = ', COUNT(i_c) , j_out, j_mn
+IF(ie_loc == n_var_loc)THEN
   DO lz = 0, nxyz_out(3) - prd(3), 2**(j_out-j_mn)
      DO ly = 0, nxyz_out(2) - prd(2), 2**(j_out-j_mn)
         DO lx = 0, nxyz_out(1) - prd(1), 2**(j_out-j_mn)
@@ -1373,7 +1378,7 @@ PRINT *, 'Adjacent_wlt before include j<= j_mn , COUNT(i_c) = ', COUNT(i_c) , j_
         END DO
      END DO
   END DO
-
+END IF
 PRINT *,'leaving adjacent_wlt() COUNT(i_c) j_in, j_out =', COUNT(i_c), j_in, j_out
 
 END SUBROUTINE adjacent_wlt
@@ -2591,7 +2596,8 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
            wlt_type = SUM(wlt(ivec)*i_p_wlt(0:dim-1))
            indx_DB(j_df,wlt_type,face_type,j)%length = indx_DB(j_df,wlt_type,face_type,j)%length + 1
            IF(j > j_df) THEN
-              PRINT *,'error'
+              PRINT *,'error, j > j_df in setting up the indx_DB list'
+			  STOP
            END IF
         END DO
      END DO
@@ -4150,7 +4156,7 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   INTEGER :: wlt_fmly, trnsf_type
 !  LOGICAL :: startup ! true is we are inthe startup part of the code.
   LOGICAL :: mask(1:n_var) ! 
-  INTEGER :: ie, k
+  INTEGER :: ie, k, nwlt_new
 
 
  !***********************************************************
@@ -4180,38 +4186,89 @@ WRITE(*,'( "after  max_level MAXVAL(ABS(u_old)) = ", f30.20 )')  MAXVAL(ABS(u_ol
      END IF
   END DO
 
-PRINT *,'after significant_wlt   ', COUNT(i_c)
+  IF( debug_level >= 1 ) THEN
+     WRITE (*,'(" ")')
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'("after significant_wlt, # significant wlts = ", I12)') COUNT(i_c)
+     WRITE (*,'("after significant_wlt, j_lev_new          = ", I6)') j_lev
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'(" ")')
+  END IF
 !PRINT *,' after  significant_wlt MAXVAL(ABS(u_old)) = ', MAXVAL(ABS(u_old(:,1:dim))) 
 
   DO ie = 1, n_var
      IF(n_var_adapt(ie,flag)) THEN 
         CALL adjacent_wlt (u_old(1:nwlt,n_var_index(ie)), &
              scl(ie)*leps, nwlt, &
-             ij_adj, adj_type, j_lev, j_lev_a, j_mn, j_mx)
+             ij_adj, adj_type, j_lev, j_lev_a, j_mn, j_mx, ie,COUNT( n_var_adapt(1:n_var,flag)) )
         IF (wlog) WRITE (6,'("After adjacent_wlt for eqn ", I4,", ", I12," active wlts" )')ie, COUNT(i_c)
 
      END IF
   END DO
 
-PRINT *, 'after adjacent_wlt COUNT(i_c) ', COUNT(i_c)
-WRITE(*,'( "after  adjacent_wlt MAXVAL(ABS(u_old)) = ", f30.20 )')  MAXVAL(ABS(u_old)) 
+  IF( debug_level >= 1 ) nwlt_new = COUNT(i_c)
+
+  IF( debug_level >= 2 ) THEN
+     PRINT *, 'after adjacent_wlt COUNT(i_c) ', nwlt_new
+     WRITE(*,'( "after  adjacent_wlt MAXVAL(ABS(u_old)) = ", f30.20 )')  MAXVAL(ABS(u_old)) 
+  END IF
+
+  IF( debug_level >= 1 ) THEN
+     WRITE (*,'(" ")')
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'("after adjacent_wlt, # significant+adjacent wlts = ", I12)') nwlt_new
+     WRITE (*,'("after adjacent_wlt, j_lev_new                   = ", I6)') j_lev_a
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'(" ")')
+  END IF
 
  CALL add_nodes (i_c,  nxyz_a, j_lev_a)
 
+  IF( debug_level >= 1 ) nwlt_new = COUNT(i_c)
+
+  IF( debug_level >= 1 ) THEN
+     WRITE (*,'(" ")')
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'("after add_nodes, # wlts    = ", I12)') nwlt_new
+     WRITE (*,'("after add_nodes, j_lev_new = ", I6)') j_lev_a
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'(" ")')
+  END IF
+
 IF(BNDzone) CALL  bnd_zone(i_c,  nxyz_a, j_lev_a) 
+
+  IF( BNDzone .AND. debug_level >= 1 ) nwlt_new = COUNT(i_c)
+
+  IF( BNDzone .AND. debug_level >= 1 ) THEN
+     WRITE (*,'(" ")')
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'("after bnd_zone, # wlts    = ", I12)') nwlt_new
+     WRITE (*,'("after bnd_zone, j_lev_new = ", I6)') j_lev_a
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'(" ")')
+  END IF
 
   !***********************************************************
   !* End grid adaptation criteria
   !***********************************************************
-!IF(.FALSE.)THEN !TEST
 
   !***********************************************************
   !* Special Grid adaptation criteria within zone
   !***********************************************************
 
   CALL zone_wlt (i_c,  nxyz_a, j_lev_a, j_mn)
-   IF (wlog) WRITE (6,'("After zone_wlt , ", I12," active wlts" )') COUNT(i_c)
-!END IF !IF(.FALSE)THEN !TEST
+
+  IF( debug_level >= 1 ) nwlt_new = COUNT(i_c)
+
+  IF( debug_level >= 1 ) THEN
+     WRITE (*,'(" ")')
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'("after zone_wlt, # wlts    = ", I12)') nwlt_new
+     WRITE (*,'("after zone_wlt, j_lev_new = ", I6)') j_lev_a
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'(" ")')
+  END IF
+
 
   !
   !------------- Performing a reconstruction check  ----------
@@ -4222,6 +4279,17 @@ IF(BNDzone) CALL  bnd_zone(i_c,  nxyz_a, j_lev_a)
      IF (wlog) WRITE (6,'("After reconstr_check , ", I12," active wlts" )') COUNT(i_c)
   END DO
   END DO
+
+  IF( debug_level >= 1 ) nwlt_new = COUNT(i_c)
+
+  IF( debug_level >= 1 ) THEN
+     WRITE (*,'(" ")')
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'("after reconstr_check, # wlts    = ", I12)') nwlt_new
+     WRITE (*,'("after reconstr_check, j_lev_new = ", I6)') j_lev_a
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'(" ")')
+  END IF
 			  
 ! Note must call indices again with last arg 1 to initialize deriviatives
 ! for elliptic solver (analytic solution). This needs to be fixed to work
@@ -4231,6 +4299,16 @@ IF(BNDzone) CALL  bnd_zone(i_c,  nxyz_a, j_lev_a)
               !!test DG END IF
   CALL indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev_a, j_mn, j_mx, 1)
               !
+  IF( debug_level >= 1 ) nwlt_new = COUNT(i_d)
+
+  IF( debug_level >= 1 ) THEN
+     WRITE (*,'(" ")')
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'("after set_ghost_pts, # wlts+ghost = ", I12)') nwlt_new
+     WRITE (*,'("after set_ghost_pts, j_lev_new    = ", I6)') j_lev_a
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'(" ")')
+  END IF
 
 !  IF( .NOT. startup ) THEN
       DO trnsf_type = 0,n_trnsf_type
@@ -4254,13 +4332,25 @@ IF(BNDzone) CALL  bnd_zone(i_c,  nxyz_a, j_lev_a)
       END DO
       !
  
-      WRITE (6,'("Before reonstruction check on ghost points, COUNT(i_d) = ", I10.10 )' ) COUNT(i_d)     
+      !WRITE (6,'("Before reonstruction check on ghost points, COUNT(i_d) = ", I10.10 )' ) COUNT(i_d)     
       DO trnsf_type =0, 0
       DO wlt_fmly = 0, n_wlt_fmly   
          CALL reconstr_check (i_d, wlt_fmly, trnsf_type, nxyz_a, j_lev_a)
       END DO
       END DO
-      WRITE (6,'("After  reonstruction check on ghost points, COUNT(i_d)  = ", I10.10 )' ) COUNT(i_d)     
+      !WRITE (6,'("After  reonstruction check on ghost points, COUNT(i_d)  = ", I10.10 )' ) COUNT(i_d)
+	  
+	  IF( debug_level >= 1 ) nwlt_new = COUNT(i_c)
+
+      IF( debug_level >= 1 ) THEN
+         WRITE (*,'(" ")')
+         WRITE (*,'("=======================================================")')
+         WRITE (*,'("after reconstr_check (on ghost pts), # wlts    = ", I12)') nwlt_new
+         WRITE (*,'("after reconstr_check,(on ghost pts) j_lev_new  = ", I6)') j_lev_a
+         WRITE (*,'("=======================================================")')
+         WRITE (*,'(" ")')
+      END IF
+     
       !
       DO wlt_fmly = 0, n_wlt_fmly   
          CALL accel_size(lvdxyz_odd(:,:,wlt_fmly),lvdxyz_even(:,:,wlt_fmly),&
@@ -4673,16 +4763,16 @@ SUBROUTINE weights
   INTEGER, DIMENSION(dim,1) :: ZERO
 
 
-IF( Scale_Meth == 1  ) THEN
-   PRINT  *,' '
-   PRINT  *,'************************************************************'
-   PRINT  *,'Setting dA = 1/nwlt for Scale Method = ',Scale_Meth
-   PRINT  *,'************************************************************'
-   PRINT  *,' '
-   dA = 1.0_pr/nwlt
+IF( .FALSE.  ) THEN !TEST ONLY
+   WRITE(*,'(A)')  " "
+   WRITE(*,'(A)')  "************************************************************"
+   WRITE(*,'(A,I3)')  'Setting dA = 1/nwlt for Scale Method = ',Scale_Meth
+   WRITE(*,'(A)')  "************************************************************"
+   WRITE(*,'(A)')  " "
+   dA = PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))/nwlt
    dA_level = 0.0_pr
    DO j = 1, j_lev
-      dA_level(1:Nwlt_lev(j,1),j) = 1.0_pr/Nwlt_lev(j,1)
+      dA_level(1:Nwlt_lev(j,1),j) = PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))/Nwlt_lev(j,1)
    END DO 
 ELSE
 

@@ -10,6 +10,7 @@
 
 MODULE lines_database
   USE precision
+  USE debug_vars
   USE db_lines_vars
   USE user_case_db
   IMPLICIT NONE

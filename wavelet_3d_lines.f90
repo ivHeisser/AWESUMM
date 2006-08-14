@@ -6,6 +6,7 @@
 MODULE wlt_trns_mod
 
   USE precision
+  USE debug_vars
   USE wlt_vars
   USE wlt_trns_util_mod
   USE wlt_trns_vars
@@ -1337,7 +1338,7 @@ SUBROUTINE db_adjacent_wlt ( leps, scl, &
   INTEGER , INTENT (IN) :: l_n_var_adapt_index(1:n_var)
   INTEGER :: i, ie
   INTEGER :: ix_l,ix_h!,iy_l,iy_h,iz_l,iz_h
-  INTEGER :: ixyz_db(3), ixyz_loc(3), ixyz_wlt(3)
+  INTEGER :: ixyz_db(3), ixyz_loc(3), ixyz_wlt(3), ixyz_dummy(3)
   INTEGER :: idim, ipm,ixp,j, j_out_new, j_in, j_ln, j_pt
   INTEGER :: j_adj,ij_step, i_l,i_h, face_switch
   REAL (pr), DIMENSION (1:n_var), INTENT (IN) :: scl
@@ -1370,7 +1371,7 @@ SUBROUTINE db_adjacent_wlt ( leps, scl, &
   INTEGER :: plocal_numlines_indx_backend ! number of active lines indexed in lines_indx_backend
   TYPE (element_of_face_ptr) , DIMENSION(:), POINTER :: plocal_lines_indx_backend !  list of active line faces
   INTEGER :: plocal_lines_indx_current ! current active line to be returned 
-
+  INTEGER :: n_j_mn_not_sig ! counter for # points <= j_mn that are NOT significant
 !$OMP threadprivate(active_pts_odd)
 !$OMP threadprivate(active_pts_even)
 !$OMP threadprivate(j_above)
@@ -1389,7 +1390,7 @@ SUBROUTINE db_adjacent_wlt ( leps, scl, &
   n_active_pts_even=0
   n_new_pts=0
   n_j_above=0
-
+  n_j_mn_not_sig = 0
   PRINT *,' '
   PRINT *,' Entering db_adjacent_wlt(), db_nwlt_new = ', db_nwlt_new
   PRINT *,' j_out, j_lev',j_out, j_lev
@@ -1512,7 +1513,8 @@ SUBROUTINE db_adjacent_wlt ( leps, scl, &
 			  line_flags(indx_line) = &
 				   IBSET( line_flags(indx_line) , SIG_FLAG ) 
 			  db_nwlt_new = db_nwlt_new +1 
-
+           ELSE IF( MAXVAL(lvl_db(ixyz_db(1:dim)))<=  j_mn ) THEN
+		      n_j_mn_not_sig = n_j_mn_not_sig +1
 
 		   ELSE IF( MAXVAL(lvl_db(ixyz_db(1:dim)))>  j_mn .AND. &
        
@@ -1554,13 +1556,6 @@ SUBROUTINE db_adjacent_wlt ( leps, scl, &
   
   END DO ! ln = 1,nlines
 
-  
-  PRINT *,' After db_significant, j_out_new = ', j_out_new
-  PRINT *,' After db_significant, n_sig = ', n_sig
-
-  PRINT *,' After db_significant, db_ghost = ', db_ghost
-  PRINT *,' After db_significant, n_del = ', n_del
-
 
   ! deallocate arrays not needed anymore
   DEALLOCATE( line_deriv_lev  )
@@ -1570,11 +1565,28 @@ SUBROUTINE db_adjacent_wlt ( leps, scl, &
   ! Find adjacent wlts 
   !
  
+ 
+  IF( debug_level >= 1 ) THEN
+     WRITE (*,'(" ")')
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'("after significant_wlt, # significant wlts = ", I12)') n_sig
+     WRITE (*,'("after significant_wlt, j_lev_new          = ", I6)') j_out
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'(" ")')
+  END IF
+
+  IF( debug_level >= 2 ) THEN
+     PRINT *,' After db_significant, j_out_new = ', j_out_new
+     PRINT *,' After db_significant, n_sig = ', n_sig
+
+     PRINT *,' After db_significant, db_ghost = ', db_ghost
+     PRINT *,' After db_significant, n_del = ', n_del
+  END IF
+
   ! set level one more then current max significant level  
   ! (j_out_new) 
   !
   j_out = MIN(j_out_new+1,j_mx_db)
- 
 
   IF( j_out /= j_in) THEN
 
@@ -1689,6 +1701,8 @@ END IF
            !?? what does this do??
            
            ! Find all adjacent points
+		   ! We called get_active_line() with argument ONE_LINE so active_pts_even list contains
+		   ! all points with  1D level <= j
            DO i=1,n_active_pts_even
               indx_line = active_pts_even(i)
               !ixyz_loc(idim) = indx_line
@@ -1706,9 +1720,11 @@ END IF
 
 			  !           
               ! make 1:dim , 1 if it is psi , 0 if it is phi on level j+1
-              !
-			  ixyz_wlt(:) = MOD(ixyz_loc(:)/2**(j_out-j_ln),2)
-			  ixyz_wlt(idim) = MOD(ixyz_loc(idim)/2**(j_out-j),2)
+			  ! psi ==d==odd
+              ! phi ==c==even
+			  !OLD ixyz_wlt(:) = MOD(ixyz_loc(:)/2**(j_out-j_ln),2)
+			  ixyz_wlt(:) = MIN( 1, MOD(ixyz_loc(:)/2**(j_out-j_ln),2**(j_ln-(j-1)) ) )
+			  ixyz_wlt(idim) =    MOD(ixyz_loc(idim)/2**(j_out-j),2)
 
 !tmp =1 !TEST
          
@@ -1730,12 +1746,28 @@ END IF
               ! conservative adjacent zone (adj_type(0) == 1) we process this point if
               ! active or it was flagged as an adjacent zone coeff in any previous
               ! direction sweep.
-                 
-              IF( MAXVAL(ixyz_wlt(1:dim)) == 1 .AND. & 
-                   (BTEST(line_flags(indx_line), SIG_FLAG ) .OR. &
-                     ( adj_type(0) == 1 .AND. idim  > 1 .AND. &
-                     IBITS(line_flags(indx_line),ADJACENT_X,ADJACENT_X+idim-2 )/=0) ) &
+            
+!OLD              IF( MAXVAL(ixyz_wlt(1:dim)) == 1 .AND. &  ! true at least one psi (==d==odd)
+!OLD                   ( MAXVAL(lvl_db(ixyz_db(1:dim)))==j .AND. BTEST(line_flags(indx_line), SIG_FLAG ) &
+!OLD				   .OR. &
+!OLD                     ( adj_type(0) == 1 .AND. idim  > 1 .AND. &
+!OLD                     IBITS(line_flags(indx_line),ADJACENT_X,ADJACENT_X+idim-2 )/=0) ) &
+!OLD                     ) THEN
+!NEW
+              IF( ( MAXVAL(lvl_db(ixyz_db(1:dim)))==j & !3D level == j
+			       .AND. BTEST(line_flags(indx_line), SIG_FLAG ) ) & ! pt is significant
+				   .OR. &
+                     ( MAXVAL(adj_type(0:1)) == 1 .AND. idim  > 1 .AND. & ! conservative and idim>1
+                     IBITS(line_flags(indx_line),ADJACENT_X,ADJACENT_X+idim-2 )/=0 ) & ! adjacent pt
                      ) THEN
+
+              !oldnew
+!oldnew              IF( ( MAXVAL(ixyz_wlt(1:dim)) == 1 .AND. &  ! true at least one psi (d)
+!oldnew                   BTEST(line_flags(indx_line), SIG_FLAG ) ) &
+!oldnew				    .OR. &
+!oldnew                    (  MAXVAL(adj_type(0:1)) == 1 .AND. idim  > 1 .AND. &
+!oldnew                     IBITS(line_flags(indx_line),ADJACENT_X,ADJACENT_X+idim-2 )/=0 ) &
+!oldnew                     ) THEN
 
                  !IF(  .NOT. BTEST(line_flags(indx_line), SIG_FLAG )) THEN
                  !  PRINT *,'In adj', char_flags(line_flags(indx_line))
@@ -1757,8 +1789,10 @@ END IF
                        ! For non-conservative
                        ! zero out i_l and i_h if on face or edge in perpendicular to  idim direction
                        ! 
-                       face_switch = MAX(0,ABS(j_adj)) * ixyz_wlt(idim) + &
-                                      ( 1-MAX(0, ABS(j_adj)) ) * ( 1 - (1 - MIN(ABS(SUM(ixyz_wlt(1:dim))-1),1)) * ixyz_wlt(idim) ) 
+                       face_switch = MAX(0,ABS(j_adj)) * ixyz_wlt(idim) + & !one if level above or below and psi in idim dir
+                                      ( 1-MAX(0, ABS(j_adj)) ) * &          !one if on same level  
+									  ( 1 - (1 - MIN(ABS(SUM(ixyz_wlt(1:dim))-1),1)) * ixyz_wlt(idim) ) !zero if on an edge (only one psi)
+									                                                                    !one if face or corner or inside cell           
                        i_l = ixyz_loc(idim) + ( i_l-ixyz_loc(idim) ) * face_switch
                        i_h = ixyz_loc(idim) + ( i_h-ixyz_loc(idim) ) * face_switch
                     END IF
@@ -1796,7 +1830,12 @@ END IF
 !PRINT *,'adj zone add flag',  line_flags(ixp)                            
                              n_new_pts = n_new_pts +1
                              new_pts(n_new_pts) = ixp
-                             n_sig = n_sig +1 !we increment counter!test
+                             
+                             !
+							 ! count this new adjacent if it is above j_mn 
+							 !(if below is was already counted above)
+							 !
+                             IF( MAXVAL(lvl_db(ixyztmp(1:dim)))>  j_mn) n_sig = n_sig +1 !we increment counter!test
                              db_nwlt_new = db_nwlt_new +1!test
                              
                              !
@@ -1815,7 +1854,12 @@ END IF
                           
                           IF(BTEST(line_flags(ixp), DELETE ) ) THEN
                              n_del = n_del -1!test
-                             n_sig = n_sig +1 !we increment counter!test
+
+                             !
+							 ! count this new adjacent if it is above j_mn 
+							 !(if below is was already counted above)
+							 !
+                             IF( MAXVAL(lvl_db(ixyztmp(1:dim)))>  j_mn) n_sig = n_sig +1 !we increment counter!test
                              db_nwlt_new = db_nwlt_new +1!test
                           END IF
                           
@@ -1954,11 +1998,23 @@ END IF
 
 
 
-  
-  db_nwlt = n_sig
-  PRINT *, 'leaving db_adjacent_wlt() db_nwlt ',db_nwlt
-!  PRINT *, 'leaving db_adjacent_wlt() n_del = ', n_del
-  PRINT *, 'leaving db_adjacent_wlt() j_out = ', j_out
+  db_nwlt = n_sig + n_j_mn_not_sig
+
+  IF( debug_level >= 2 ) THEN
+     PRINT *, 'leaving db_adjacent_wlt()  sig+adj',n_sig
+     PRINT *, 'leaving db_adjacent_wlt()  n_j_mn_not_sig',n_j_mn_not_sig
+     PRINT *, 'leaving db_adjacent_wlt() db_nwlt = sig+adj+n_j_mn_not_sig = ',db_nwlt
+     PRINT *, 'leaving db_adjacent_wlt() j_out = ', j_out
+  END IF
+
+  IF( debug_level >= 1 ) THEN
+     WRITE (*,'(" ")')
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'("after adjacent_wlt, # significant+adjacent wlts = ", I12)') db_nwlt
+     WRITE (*,'("after adjacent_wlt, j_lev_new                   = ", I6)') j_out
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'(" ")')
+  END IF
 
 END SUBROUTINE db_adjacent_wlt
 
@@ -2915,6 +2971,27 @@ SUBROUTINE adapt_grid( flag , leps , j_lev_old, j_out, j_mn, j_mx, nxyz_out, ij_
   !* End grid adaptation criteria
   !***********************************************************
 
+  WRITE (*,'("add_nodes() not implemented in db_lines yet... ")')
+  IF( debug_level >= 1 ) THEN
+     WRITE (*,'(" ")')
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'("after add_nodes, # wlts    = ", I12)') db_nwlt
+     WRITE (*,'("after add_nodes, j_lev_new = ", I6)') j_tmp
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'(" ")')
+  END IF
+
+  IF( BNDzone ) WRITE (*,'("bnd_zone() not implemented in db_lines yet... ")')
+
+  IF( BNDzone .AND. debug_level >= 1 ) THEN
+     WRITE (*,'(" ")')
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'("after bnd_zone, # wlts    = ", I12)') db_nwlt
+     WRITE (*,'("after bnd_zone, j_lev_new = ", I6)') j_tmp
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'(" ")')
+  END IF
+
   !***********************************************************
   !* Special Grid adaptation criteria within zone
   !***********************************************************
@@ -2923,6 +3000,14 @@ SUBROUTINE adapt_grid( flag , leps , j_lev_old, j_out, j_mn, j_mx, nxyz_out, ij_
   !Oleg, when implement, make sure it is the same way as in corrected version.
   !!$  CALL zone_wlt (i_c,  nxyz_a, j_lev_a, j_mn)
   !!$   IF (wlog) WRITE (6,'("After zone_wlt , ", I12," active wlts" )') COUNT(i_c)
+  IF( debug_level >= 1 ) THEN
+     WRITE (*,'(" ")')
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'("after zone_wlt, # wlts    = ", I12)') db_nwlt
+     WRITE (*,'("after zone_wlt, j_lev_new = ", I6)') j_tmp
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'(" ")')
+  END IF
 
   IF( flag_timing ) THEN
      CALL CPU_TIME (t1)
@@ -2939,6 +3024,15 @@ SUBROUTINE adapt_grid( flag , leps , j_lev_old, j_out, j_mn, j_mx, nxyz_out, ij_
 	 
   END DO
 
+  IF( debug_level >= 1 ) THEN
+     WRITE (*,'(" ")')
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'("after reconstr_check, # wlts    = ", I12)') db_nwlt
+     WRITE (*,'("after reconstr_check, j_lev_new = ", I6)') j_tmp
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'(" ")')
+  END IF
+
   IF( flag_timing ) THEN
      CALL CPU_TIME (t1)
      WRITE (6,'("CPU TIME (reconstr_check) = ", es12.5)') t1 - t2
@@ -2949,6 +3043,15 @@ SUBROUTINE adapt_grid( flag , leps , j_lev_old, j_out, j_mn, j_mx, nxyz_out, ij_
   !------------- Find  new ghost pts ----------
   !
   CALL set_ghost_pts_db( j_tmp,j_mn, nxyz_tmp, MAXVAL(mxyz)*2**(j_tmp-1))
+
+  IF( debug_level >= 1 ) THEN
+     WRITE (*,'(" ")')
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'("after set_ghost_pts, # wlts+ghost = ", I12)') db_nwlt+db_ghost
+     WRITE (*,'("after set_ghost_pts, j_lev_new    = ", I6)') j_tmp
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'(" ")')
+  END IF
 
   IF( flag_timing ) THEN
      CALL CPU_TIME (t1)
@@ -2965,6 +3068,15 @@ SUBROUTINE adapt_grid( flag , leps , j_lev_old, j_out, j_mn, j_mx, nxyz_out, ij_
   CALL db_reconstr_check(   MAXVAL(mxyz)*2**(j_tmp-1) , j_tmp,trnsf_type , GHOST )
   !END DO
 
+  IF( debug_level >= 1 ) THEN
+     WRITE (*,'(" ")')
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'("after reconstr_check (on ghost pts), # wlts    = ", I12)') db_nwlt
+     WRITE (*,'("after reconstr_check,(on ghost pts) j_lev_new  = ", I6)') j_tmp
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'(" ")')
+  END IF
+ 
   IF( flag_timing ) THEN
      CALL CPU_TIME (t1)
      WRITE (6,'("CPU TIME (reconstr_check ghost) = ", es12.5)') t1 - t2
@@ -3008,12 +3120,12 @@ SUBROUTINE adapt_grid( flag , leps , j_lev_old, j_out, j_mn, j_mx, nxyz_out, ij_
   !
   IF( nwlt /= nwlt_old ) THEN
 	DEALLOCATE(u)
-	ALLOCATE ( u(1:nwlt,1:n_var) )
+	ALLOCATE ( u(1:nwlt,1:n_var) ); IF( debug_zero_allocated_mem) u = 0.0
   END IF
   IF(n_var_exact > 0) THEN
 	IF( ALLOCATED(u_ex) ) DEALLOCATE (u_ex)  
 	ALLOCATE   (u_ex(1:nwlt,1:n_var_exact)) 
-	u_ex = 0.0_pr
+	IF( debug_zero_allocated_mem) u_ex = 0.0_pr
   END IF
 
  !
@@ -4590,6 +4702,7 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
 !should this still be here D.G. ?
 		CALL update_u_from_db_noidices(  u , nwlt ,n_var  , 1, n_var, 1 )
         !debug
+		PRINT *,'In init_DB, nwlt = ', nwlt
         PRINT *,'Field var stats, In init_DB'
         DO i=1,n_var
            WRITE(*,'(" MINMAX(u_i) ", A, 2(es15.8,1X) )' ) u_variable_names(i), MINVAL(u(:,i)),MAXVAL(u(:,i))
@@ -4892,14 +5005,30 @@ REAL(PR) :: s
 
 
 
-IF( Scale_Meth == 1  ) THEN
-   PRINT  *,' '
-   PRINT  *,'************************************************************'
-   PRINT  *,'Setting dA = 1/nwlt for Scale Method = ',Scale_Meth
-   PRINT  *,'************************************************************'
-   PRINT  *,' '
-   dA = 1.0_pr/nwlt
+IF( .FALSE.  ) THEN !TEST ONLY
+   WRITE(*,'(A)')  " "
+   WRITE(*,'(A)')  "************************************************************"
+   WRITE(*,'(A,I3)')  'Setting dA = 1/nwlt for Scale Method = ',Scale_Meth
+   WRITE(*,'(A)')  "************************************************************"
+   WRITE(*,'(A)')  " "
+   dA = PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))/nwlt
+   dA_level = 0.0_pr
+   DO j = 1, j_lev
+      dA_level(1:Nwlt_lev(j,1),j) = PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))/Nwlt_lev(j,1)
+   END DO 
 ELSE
+
+   WRITE(*,'(A)')  " "
+   WRITE(*,'(A)')  "************************************************************"
+   WRITE(*,'(A)')  "dA_level currently not implemented in db_lines "
+   WRITE(*,'(A)')  "************************************************************"
+   WRITE(*,'(A)')  " "
+   ! until dA_level is implemeneted in db_lines we just set it as in Scale_Meth == 1 case.
+   dA = 1.0_pr/nwlt
+   dA_level = 0.0_pr
+   DO j = 1, j_lev
+      dA_level(1:Nwlt_lev(j,1),j) = 1.0_pr/Nwlt_lev(j,1)
+   END DO 
 
 db_scale = (2**(j_mx_db-j_lev))
 
@@ -5320,13 +5449,15 @@ SUBROUTINE release_memory_DB
 
 END SUBROUTINE release_memory_DB
 
-SUBROUTINE local_lowpass_filt(u, j_in, nlocal, ie, mn_var, mx_var )
+SUBROUTINE local_lowpass_filt(u, j_in, nlocal, ie, mn_var, mx_var, lowpassFilterType, tensorialFilt )
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: j_in, nlocal
   INTEGER, INTENT(IN) :: ie ! number of dimensions of u(:,1:ie)  we are doing derivative for (forced to 1 for now)
   INTEGER, INTENT(IN) ::  mn_var, mx_var   ! min and max of second index of u that we are doing the 1st derivatives for.
   INTEGER :: i
   REAL (pr), DIMENSION (1:nlocal, ie), INTENT (IN) :: u
+  INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - volume averged, 1 - trapezoidal 
+  LOGICAL, INTENT(IN) :: tensorialFilt ! if .TRUE. uses tensorial filter for comparison with lines
 
 
   PRINT *,'ERROR local_lowpass_filt(), not defined for lined db version of code..yet'

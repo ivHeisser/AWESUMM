@@ -6,14 +6,14 @@
 --------------------Configuration: compare_results - Win32 Debug--------------------
 </h3>
 <h3>Command Lines</h3>
-Creating temporary file "C:\DOCUME~1\dan\LOCALS~1\Temp\RSPDB.tmp" with contents
+Creating temporary file "C:\DOCUME~1\dan\LOCALS~1\Temp\RSP37.tmp" with contents
 [
 /check:bounds /compile_only /dbglibs /debug:full /include:"Debug/" /nologo /traceback /warn:argument_checking /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
 "C:\dan\research\wavelet_code\work\trunk\wavelet_3d_wrk.f90"
 "C:\dan\research\wavelet_code\work\trunk\io_3d.f90"
-"C:\dan\research\wavelet_code\work\trunk\POST_PROCESS\compare_results\compare_results.f90"
+"C:\dan\research\wavelet_code\work\trunk\post_process\compare_results\compare_results.f90"
 ]
-Creating temporary file "C:\DOCUME~1\dan\LOCALS~1\Temp\RSPDC.tmp" with contents
+Creating temporary file "C:\DOCUME~1\dan\LOCALS~1\Temp\RSP38.tmp" with contents
 [
 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /subsystem:console /incremental:no /pdb:"Debug/compare_results.pdb" /debug /machine:I386 /out:"Debug/compare_results.exe" /pdbtype:sept 
 .\Debug\compare_results.obj
@@ -29,148 +29,39 @@ kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32
 .\Debug\wavelet_3d_wrk.obj
 .\Debug\wavelet_3d_wrk_vars.obj
 .\Debug\wavelet_filters_vars.obj
+.\Debug\debug_vars.obj
+.\Debug\additional_nodes.obj
 ]
-Creating command line "link.exe @C:\DOCUME~1\dan\LOCALS~1\Temp\RSPDC.tmp"
+Creating command line "link.exe @C:\DOCUME~1\dan\LOCALS~1\Temp\RSP38.tmp"
 <h3>Output Window</h3>
 Compiling Fortran...
 C:\dan\research\wavelet_code\work\trunk\wavelet_3d_wrk.f90
-C:\dan\research\wavelet_code\work\trunk\wavelet_3d_wrk.f90(41) : Error: Error in opening the Library module file.   [ADDITIONAL_NODES]
-  USE additional_nodes 
-------^
-C:\dan\research\wavelet_code\work\trunk\wavelet_3d_wrk.f90(889) : Error: This name does not have a type, and must have an explicit type.   [J_ADDITIONAL_NODES]
-  IF (j_out <= j_in .AND. j_out < j_additional_nodes) THEN
-----------------------------------^
-C:\dan\research\wavelet_code\work\trunk\wavelet_3d_wrk.f90(890) : Error: The intrinsic data types of the arguments must be the same.   [MIN]
-     j_out = MIN( j_in+1, j_additional_nodes)
---------------------------^
-C:\dan\research\wavelet_code\work\trunk\wavelet_3d_wrk.f90(1614) : Error: This name does not have a type, and must have an explicit type.   [ADDITIONAL_NODES_ACTIVE]
-  IF(additional_nodes_active) THEN 
------^
-C:\dan\research\wavelet_code\work\trunk\wavelet_3d_wrk.f90(1614) : Error: A logical data type is required in this context.   [ADDITIONAL_NODES_ACTIVE]
-  IF(additional_nodes_active) THEN 
------^
-C:\dan\research\wavelet_code\work\trunk\wavelet_3d_wrk.f90(1617) : Error: This name does not have a type, and must have an explicit type.   [N_ADDITIONAL_NODES]
-     IF( n_additional_nodes > 0 .AND. ALLOCATED(ixyz_additional_nodes) ) THEN
----------^
-C:\dan\research\wavelet_code\work\trunk\wavelet_3d_wrk.f90(1617) : Error: This name does not have a type, and must have an explicit type.   [IXYZ_ADDITIONAL_NODES]
-     IF( n_additional_nodes > 0 .AND. ALLOCATED(ixyz_additional_nodes) ) THEN
-------------------------------------------------^
-C:\dan\research\wavelet_code\work\trunk\wavelet_3d_wrk.f90(1617) : Error: An array-valued argument is required in this context.   [ALLOCATED]
-     IF( n_additional_nodes > 0 .AND. ALLOCATED(ixyz_additional_nodes) ) THEN
-------------------------------------------------^
 C:\dan\research\wavelet_code\work\trunk\io_3d.f90
-C:\dan\research\wavelet_code\work\trunk\io_3d.f90(11) : Error: Error in opening the Library module file.   [ADDITIONAL_NODES]
-  USE additional_nodes
-------^
-C:\dan\research\wavelet_code\work\trunk\io_3d.f90(83) : Error: Error in opening the Library module file.   [WLT_TRNS_MOD]
-  USE wlt_trns_mod
-------^
-C:\dan\research\wavelet_code\work\trunk\io_3d.f90(253) : Error: Error in opening the Library module file.   [WLT_TRNS_MOD]
-  USE wlt_trns_mod
-------^
-C:\dan\research\wavelet_code\work\trunk\io_3d.f90(1007) : Error: This name does not have a type, and must have an explicit type.   [ADDITIONAL_NODES_ACTIVE]
-  additional_nodes_active = .FALSE. ! default value
---^
-C:\dan\research\wavelet_code\work\trunk\io_3d.f90(1007) : Error: The assignment operation or the binary expression operation is invalid for the data types of the two operands.
-  additional_nodes_active = .FALSE. ! default value
-----------------------------^
-C:\dan\research\wavelet_code\work\trunk\io_3d.f90(1009) : Error: A logical data type is required in this context.   [ADDITIONAL_NODES_ACTIVE]
-  IF(additional_nodes_active) THEN
------^
-C:\dan\research\wavelet_code\work\trunk\io_3d.f90(1010) : Error: This name does not have a type, and must have an explicit type.   [J_ADDITIONAL_NODES]
-     call input_integer ('j_additional_nodes',j_additional_nodes,'stop',' j_additional_nodes')
-----------------------------------------------^
-C:\dan\research\wavelet_code\work\trunk\io_3d.f90(1011) : Error: This name does not have a type, and must have an explicit type.   [N_ADDITIONAL_PATCHES]
-     call input_integer ('n_additional_patches',n_additional_patches,'stop',' n_additional_patches')
-------------------------------------------------^
-C:\dan\research\wavelet_code\work\trunk\io_3d.f90(1012) : Error: This name does not have a type, and must have an explicit type.   [X_ADDITIONAL_VEC]
-     ALLOCATE(x_additional_vec(n_additional_patches,1:dim))
---------------^
-C:\dan\research\wavelet_code\work\trunk\io_3d.f90(1013) : Error: The syntax of this substring is invalid.   [X_ADDITIONAL_VEC]
-     call input_real_vector ('x_patches', x_additional_vec(:,1),n_additional_patches,'stop',&
-------------------------------------------^
-C:\dan\research\wavelet_code\work\trunk\POST_PROCESS\compare_results\compare_results.f90
-C:\dan\research\wavelet_code\work\trunk\POST_PROCESS\compare_results\compare_results.f90(5) : Error: Error in opening the Library module file.   [WLT_TRNS_MOD]
-  USE wlt_trns_mod
-------^
-C:\dan\research\wavelet_code\work\trunk\POST_PROCESS\compare_results\compare_results.f90(6) : Error: Error in opening the Library module file.   [IO_3D]
-  USE io_3D
-------^
-C:\dan\research\wavelet_code\work\trunk\POST_PROCESS\compare_results\compare_results.f90(40) : Error: This name does not have a type, and must have an explicit type.   [FILE_NUM_LEN]
-  CHARACTER(LEN=FILE_NUM_LEN) :: file_num_str
-----------------^
-C:\dan\research\wavelet_code\work\trunk\POST_PROCESS\compare_results\compare_results.f90(40) : Error: A specification expression is invalid.   [FILE_NUM_LEN]
-  CHARACTER(LEN=FILE_NUM_LEN) :: file_num_str
-----------------^
-C:\dan\research\wavelet_code\work\trunk\POST_PROCESS\compare_results\compare_results.f90(48) : Error: This name does not have a type, and must have an explicit type.   [FILE_GEN]
-    READ (1,'(A64)')    file_gen
-------------------------^
-C:\dan\research\wavelet_code\work\trunk\POST_PROCESS\compare_results\compare_results.f90(67) : Error: This name does not have a type, and must have an explicit type.   [FILE_NUM_FMT]
-  WRITE(file_num_str,FILE_NUM_FMT) begin_station_num
----------------------^
-C:\dan\research\wavelet_code\work\trunk\POST_PROCESS\compare_results\compare_results.f90(67) : Error: This format specifier must be of type INTEGER.   [FILE_NUM_FMT]
-  WRITE(file_num_str,FILE_NUM_FMT) begin_station_num
----------------------^
-C:\dan\research\wavelet_code\work\trunk\POST_PROCESS\compare_results\compare_results.f90(69) : Error: A substring must be of type CHARACTER.   [FILE_GEN]
-    'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' )
------------------^
-C:\dan\research\wavelet_code\work\trunk\POST_PROCESS\compare_results\compare_results.f90(69) : Error: A CHARACTER data type is required in this context.   [FILE_GEN]
-    'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' )
-----------------------------------^
-C:\dan\research\wavelet_code\work\trunk\POST_PROCESS\compare_results\compare_results.f90(71) : Error: This name does not have a type, and must have an explicit type.   [DIM]
-  PRINT *,'after  read_solution_dim , dim = ', dim
------------------------------------------------^
-C:\dan\research\wavelet_code\work\trunk\POST_PROCESS\compare_results\compare_results.f90(76) : Error: The highest data type rank permitted is INTEGER(KIND=8).   [DIM]
-     ALLOCATE (u_variable_names(1:dim) )
-----------------------------------^
-C:\dan\research\wavelet_code\work\trunk\POST_PROCESS\compare_results\compare_results.f90(84) : Error: The highest data type rank permitted is INTEGER(KIND=8).   [DIM]
-     ALLOCATE (u_variable_names(1:dim) )
-----------------------------------^
-C:\dan\research\wavelet_code\work\trunk\POST_PROCESS\compare_results\compare_results.f90(109) : Error: This format specifier must be of type INTEGER.   [FILE_NUM_FMT]
-     WRITE(file_num_str,FILE_NUM_FMT) begin_station_num
-------------------------^
-C:\dan\research\wavelet_code\work\trunk\POST_PROCESS\compare_results\compare_results.f90(110) : Error: This name does not have a type, and must have an explicit type.   [DO_RESTART_FALSE]
-     CALL read_solution( scl, DO_RESTART_FALSE, &
-------------------------------^
-C:\dan\research\wavelet_code\work\trunk\POST_PROCESS\compare_results\compare_results.f90(112) : Error: A substring must be of type CHARACTER.   [FILE_GEN]
-      'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res',& !Oleg: modified because it puts extra . and make it *..0001
--------------------^
-C:\dan\research\wavelet_code\work\trunk\POST_PROCESS\compare_results\compare_results.f90(112) : Error: A CHARACTER data type is required in this context.   [FILE_GEN]
-      'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res',& !Oleg: modified because it puts extra . and make it *..0001
-------------------------------------^
-C:\dan\research\wavelet_code\work\trunk\POST_PROCESS\compare_results\compare_results.f90(113) : Error: This name does not have a type, and must have an explicit type.   [DO_READ_ALL_VARS_TRUE]
-   DO_READ_ALL_VARS_TRUE )
+C:\dan\research\wavelet_code\work\trunk\post_process\compare_results\compare_results.f90
+C:\dan\research\wavelet_code\work\trunk\post_process\compare_results\compare_results.f90(172) : Error: The type of the actual argument differs from the type of the dummy argument.
+          j_out, scl(1)*leps)
+-----------------------^
+C:\dan\research\wavelet_code\work\trunk\post_process\compare_results\compare_results.f90(171) : Error: A non-optional actual argument must be present when invoking a procedure with an explicit interface.   [LEPS]
+     CALL c_wlt_trns_interp (u_out(:,:,:,1), u(1:nwlt,1), nxyz_out, nwlt, j_lev, &
 ----------^
-C:\dan\research\wavelet_code\work\trunk\POST_PROCESS\compare_results\compare_results.f90(116) : Error: This name does not have a type, and must have an explicit type.   [J_LEV]
-     j_out = j_lev! MIN(j_out,j_lev)
+C:\dan\research\wavelet_code\work\trunk\post_process\compare_results\compare_results.f90(175) : Error: The type of the actual argument differs from the type of the dummy argument.
+           j_out, scl(2)*leps)
+------------------------^
+C:\dan\research\wavelet_code\work\trunk\post_process\compare_results\compare_results.f90(174) : Error: A non-optional actual argument must be present when invoking a procedure with an explicit interface.   [LEPS]
+        CALL c_wlt_trns_interp (u_out(:,:,:,2), u(1:nwlt,2), nxyz_out, nwlt, j_lev, &
 -------------^
-C:\dan\research\wavelet_code\work\trunk\POST_PROCESS\compare_results\compare_results.f90(117) : Error: This name does not have a type, and must have an explicit type.   [MXYZ]
-     nxyz_out(1:dim)=mxyz(1:dim)*2**(j_out-1)
----------------------^
-C:\dan\research\wavelet_code\work\trunk\POST_PROCESS\compare_results\compare_results.f90(117) : Error: A substring must be of type CHARACTER.   [MXYZ]
-     nxyz_out(1:dim)=mxyz(1:dim)*2**(j_out-1)
----------------------^
-C:\dan\research\wavelet_code\work\trunk\POST_PROCESS\compare_results\compare_results.f90(117) : Error: An arithmetic or LOGICAL type is required in this context.   [MXYZ]
-     nxyz_out(1:dim)=mxyz(1:dim)*2**(j_out-1)
----------------------^
-C:\dan\research\wavelet_code\work\trunk\POST_PROCESS\compare_results\compare_results.f90(117) : Error: This binary operation is invalid for this data type.   [MXYZ]
-     nxyz_out(1:dim)=mxyz(1:dim)*2**(j_out-1)
----------------------^
-C:\dan\research\wavelet_code\work\trunk\POST_PROCESS\compare_results\compare_results.f90(117) : Error: The assignment operation or the binary expression operation is invalid for the data types of the two operands.
-     nxyz_out(1:dim)=mxyz(1:dim)*2**(j_out-1)
---------------------------------^
-C:\dan\research\wavelet_code\work\trunk\POST_PROCESS\compare_results\compare_results.f90(122) : Error: The highest data type rank permitted is INTEGER(KIND=8).   [DIM]
-     ALLOCATE( xx_out(0:MAXVAL(nxyz_out),1:dim) )
--------------------------------------------^
-C:\dan\research\wavelet_code\work\trunk\POST_PROCESS\compare_results\compare_results.f90(133) : Error: This name does not have a type, and must have an explicit type.   [XX]
-           xx_out(i,idim)=xx(i*2**(j_lev-j_out),idim)
---------------------------^
+C:\dan\research\wavelet_code\work\trunk\post_process\compare_results\compare_results.f90(180) : Error: The type of the actual argument differs from the type of the dummy argument.
+           j_out, scl(3)*leps)
+------------------------^
+C:\dan\research\wavelet_code\work\trunk\post_process\compare_results\compare_results.f90(179) : Error: A non-optional actual argument must be present when invoking a procedure with an explicit interface.   [LEPS]
+           CALL c_wlt_trns_interp (u_out(:,:,:,3), u(1:nwlt,3), nxyz_out, nwlt, j_lev, &
+----------------^
 Error executing df.exe.
 
 
 
 <h3>Results</h3>
-compare_results.exe - 43 error(s), 0 warning(s)
+compare_results.exe - 6 error(s), 0 warning(s)
 </pre>
 </body>
 </html>

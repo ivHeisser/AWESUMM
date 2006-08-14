@@ -4,6 +4,7 @@ MODULE fft_util
 ! this module  has routines related to the fft that are not library specific
 !
     USE PRECISION
+	USE debug_vars
     USE wlt_vars
     USE fft_module
 

@@ -3,6 +3,8 @@
 !  Oct 2005
 MODULE input_file_reader
   USE precision
+  USE debug_vars
+
   IMPLICIT NONE  
 
   PUBLIC :: start_reader, stop_reader,           & ! global user functions

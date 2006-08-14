@@ -3,6 +3,7 @@
 !
 
 MODULE vector_util_mod
+  USE debug_vars
   USE wlt_vars
   USE wlt_trns_mod
 
