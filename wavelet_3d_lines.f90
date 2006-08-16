@@ -4715,261 +4715,6 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
 
 END SUBROUTINE init_DB
 
-
-
-SUBROUTINE weights_OLD ( )
-  !--Calculates weights for volume integration based on the Trapezoid
-  !--integration rule (second-order accurate).
-  IMPLICIT NONE
-  INTEGER :: idim, iidim  ,  indx_line, indx_flat, i, ii, iii, iiwrap, ii2, iiwrap2, j, j_curr_3d
-  INTEGER :: ixyz_loc(3), ixyz_db(3)
-  REAL(pr)             :: line_u(1:1 ,0:maxval_nxyz) !
-
-  INTEGER(KIND_INT_FLAGS):: line_flags(0:maxval_nxyz)
-  INTEGER              :: line_coords(0:maxval_nxyz,dim)  ! coordinated of returned points in terms of j_mx
-  INTEGER              :: line_deriv_lev(0:maxval_nxyz)
-  INTEGER              :: line_flat_indx(0:maxval_nxyz)
-  TYPE (grid_pt_ptr)   :: line_ptrs(0:maxval_nxyz)
-  INTEGER :: n_active_pts,active_pts(maxval_nxyz+1)
-  INTEGER :: plocal_numlines_indx_backend ! number of active lines indexed in lines_indx_backend
-  TYPE (element_of_face_ptr) , DIMENSION(:), POINTER :: plocal_lines_indx_backend !  list of active line faces
-  INTEGER :: plocal_lines_indx_current ! current active line to be returned 
-
-  
-
-  
-! weights_lev dimensioned based on  first index is total number if permuations for 1:dim directions,
-! j_mn_db (module db_mod) , j_lev (module share_vars),nwlt (module sizes)
-  LOGICAL (KIND = 1)   :: weights_lev(   0:2**(dim) -2, j_mn_db-1:j_lev, 1:nwlt ) 
-  LOGICAL (KIND = 1)   :: found(1:nwlt,1:2**dim) !marked true if a cube is found for this location that is whole
-  INTEGER              :: perm(1:dim-1,1:2**(dim-1))
-  INTEGER              :: rl, prev
-  REAL (pr)            :: dir(0:1) 
-  integer              :: weights_lev_indx(1:2,0:dim-1)
-  REAL (pr)            :: db_scale, dAh
-  REAL (pr)            :: lxyz(1:dim), shft(1:2)
-
-  INTEGER :: ixyz_tmp(1:dim) ! test only
- !COMMENTED OUT TO TEST
-PRINT  *,' NO weights for testing.. !!!!'
-  dA = 1.0_pr/real(nwlt,pr)
-IF( .FALSE. ) THEN
-
-    dir(0) = -1.0_pr  !used in looking at points positive or negative from a point
-	dir(1) = 1.0_pr 
-
-	db_scale = (2**(j_mx_db-j_lev))
-
-    dA = 0.0_pr !
-	lxyz(:) = xyzlimits(2,:)-xyzlimits(1,:)
-    found = .FALSE.
-
-    weights_lev(   0, :, :)             = .TRUE.  !need to set first permuation to true to start search
-    weights_lev(   1:2**(dim) -2, :, :) = .FALSE. !
-
-	! make indexing array for weight_lev
-
-	weights_lev_indx(1,0) = 0
-	weights_lev_indx(2,0) = 0
-	DO i=1,dim-1
-		weights_lev_indx(1,i) = 2**i -1
-		weights_lev_indx(2,i) = 2**(i+1)-2
-	END DO
-
-    !make permutations for accessing previous idim directions below.
-	ii = 2**(dim-1) /2 
-	iii = 1
-	DO idim = 1,dim-1
-	  DO i = 1,2**(dim-1) 
-	     IF( MOD(i-1 , ii) == 0 ) THEN
-			iii = -1 * iii 
-         END IF
-		 perm(idim,i) = iii
-		 
-	  END DO
-	  ii = ii/2
-    END DO
-		
-    line_u = 0.0_pr ! make sure the line array is zeroed out
-    line_flags = 0  ! make sure the line flags array is zeroed out
-    DO idim = 1,dim
-
-		CALL get_active_lines_indx( idim, j_lev, 1, GET_ALL_DERIV_LEV, &
-           plocal_lines_indx_backend, plocal_numlines_indx_backend,&
-		   plocal_lines_indx_current ) !4/18/05 DG changed from j_lev+1 to j_lev
-
-		!DO ln = 1, nlines
-
-			!
-			! Get the active points on a given line 
-			! with 1D lvl in idim direction <= j
-			!
-			! j_mx - get pts on line associeted with level "j_mx" and below (1D level) .AND.
-			! j_mn - get points associated with level j_mn and above (1D level)
-			! j_lev_out - current max level in solver (j_lev) which is different then the
-			!             max level internal to the db. 
-!ln = 1 !TEST only
-		DO WHILE( get_active_line_all_lvl_le_j( idim, 1, j_lev, j_lev, maxval_nxyz,   1,1, &
-     			line_u, line_flags,  line_deriv_lev, line_flat_indx ,line_ptrs, line_coords, &
-     			active_pts, n_active_pts, NO_GHOST_PTS, &
-                plocal_lines_indx_backend, plocal_numlines_indx_backend,&
-		        plocal_lines_indx_current ) )
-
-			!ixyz_db(:) = lines_indx(ln,:) 
-			!ixyz_loc(:) = ixyz_db(:) /db_scale 
-
-	 
-
-			DO i=1,n_active_pts
-                 indx_line = active_pts(i)
-                 indx_flat = line_flat_indx(indx_line) !index into weights_lev, dA (same as ordering of u )
-				 ixyz_db   = line_coords(indx_line,:)
-				 ixyz_loc  = ixyz_db / db_scale 
-
-				 !ixyz_loc(idim) = indx_line  
-				 !ixyz_db(idim)  = ixyz_loc(idim) * db_scale
-
-				 !
-				 ! 3D level of current point
-				 !
-				 j_curr_3d = MAX(MAXVAL(lvl_db(ixyz_db(1:dim))), j_mn_db-1)
-				 j = j_lev !start at j_lev
-
-				 DO WHILE (j >= j_curr_3d ) ! j_mn_db-1) !
-					
-					DO rl = 0,1 !look right and left (pos/neg) from this point
-
-						!find location of point to the right/left on this level
-						ii = indx_line+dir(rl)*2**(j_lev-j) !offset in positive or negative direction
-
-!old						iiwrap = (1-prd(idim))*ii+prd(idim)*MOD(ii+9*nxyz(idim),nxyz(idim)) !wrap around if periodic
-						iiwrap = (1-prd(idim))*MIN(MAX(0,ii),nxyz(idim))+prd(idim)*MOD(ii+9*nxyz(idim),nxyz(idim)) !wrap around if periodic
-
-
-						IF( iiwrap >= 0 .AND. iiwrap <= nxyz(idim ) - prd(idim) )THEN !check we are in domain
-! indx_line /= iiwrap .AND. 
-							! check point to right/left on this level is active
-							IF( BTEST(line_flags(iiwrap), ACTIVE ) )THEN
-														
-								! check previous dimensions from this point
-								DO prev = 1,2**(idim-1)
-								!weights_lev_indx(1,idim-1), weights_lev_indx(2,idim-1)
-																	!
-									IF( weights_lev( prev+weights_lev_indx(1,idim-1)-1, j, indx_flat          ) .AND. & !from current point
-										weights_lev( prev+weights_lev_indx(1,idim-1)-1, j, line_flat_indx(iiwrap) ) &       !from r/l point
-																				  ) THEN
-
-										!if this point/plane/cube... exists
-										!we are done so find dA
-										IF( idim == dim ) THEN
-
-										    ! check that this cube was not already found from another corner
-											IF(  .NOT. found(indx_flat,rl*(2**(idim-1)) +prev ) ) THEN 
-												!
-												!calculate dA
-												!
-
-												dAh=1.0_pr
-												!
-												! do dim == idim
-												!
-												iidim = dim
-												shft = 0.0_pr
-												IF(prd(idim) == 1 .AND. ii < 0) shft(1)=lxyz(idim) ! for finding size in periodic case
-												IF(prd(idim) == 1 .AND. ii > nxyz(idim)-prd(idim)) shft(2)=lxyz(idim)
-
-												dAh=dAh*( dir(rl)*(xx(iiwrap,idim)-xx(indx_line,idim))+shft(1)+shft(2) )
-IF( indx_flat == 68620 ) THEN
-   ixyz_tmp = ixyz_loc
-   ixyz_tmp(idim) = iiwrap
-   PRINT *,' look at cube ', ixyz_tmp
-   ixyz_tmp = ixyz_loc
-   ixyz_tmp(idim) = indx_line
-   PRINT *,' look at cube ', ixyz_tmp
-END IF
-
-												!
-												! now do iidim = 1:dim-1
-												!
-												DO iidim = 1,dim
-													IF( iidim /= idim ) THEN
-														!find location of point to the right/left on this level in previous dimensions
-														ii2 = ixyz_loc(iidim)+perm(iidim, prev)*2**(j_lev-j) !offset in positive or negative direction
-!old														ii2 = indx_line+perm(iidim, prev)*2**(j_lev-j) !offset in positive or negative direction
-														ii2 = (1-prd(iidim)) * MIN(MAX(0,ii2),nxyz(iidim)) + prd(iidim)*ii2
-														!IF( ii2 < 0 ) ii2 = 0
-														!IF(  ii2>nxyz(iidim) ) ii2 = nxyz(iidim) 
-														iiwrap2 = (1-prd(iidim))*ii2+prd(iidim)*MOD(ii2+9*nxyz(iidim),nxyz(iidim)) !wrap around if periodic
-														
-														shft = 0.0_pr
-														IF(prd(iidim) == 1 .AND. ii2 < 0) shft(1)=lxyz(iidim) ! for finding size in periodic case
-														IF(prd(iidim) == 1 .AND. ii2 > nxyz(iidim)-prd(iidim)) shft(2)=lxyz(iidim)
-                                                 IF( indx_flat == 68620 )THEN
-                                                    PRINT *,'>68620 ', dAh , rl, perm(iidim, prev), j
-												  END IF
-														dAh=dAh*( REAL(perm(iidim, prev),pr)*(xx(iiwrap2,iidim)-xx(ixyz_loc(iidim),iidim))+shft(1)+shft(2) )
-IF( indx_flat == 68620 ) THEN
-   ixyz_tmp = ixyz_loc
-   ixyz_tmp(iidim) = iiwrap2
-   PRINT *,' look at cube ', ixyz_tmp
-   ixyz_tmp = ixyz_loc
-   ixyz_tmp(iidim) = ixyz_loc(iidim)
-   PRINT *,' look at cube ', ixyz_tmp
-END IF
-
-											IF( indx_flat == 68620 )THEN
-                                                    PRINT *,'>68620 cum for box ', dAh 
-											END IF
-	                          !CHECK
-												  IF( dAh < 0.0 ) THEN
-												    PRINT *,'ERROR'
-												  END IF
- 
-													END IF
-												END DO
-
-												  IF( indx_flat == 68620 )THEN
-                                                    PRINT *,'>68620 cum for pt bfr ', dA(indx_flat ) 
-												  END IF
-												dA(indx_flat ) = dA(indx_flat ) + dAh/2.0_pr**dim
-												
-												  IF( indx_flat == 68620 )THEN
-                                                    PRINT *,'>68620 cum for pt aft ', dA(indx_flat ) 
-												  END IF
-												found(indx_flat,rl*(2**(idim-1)) +prev ) = .TRUE. !mark this plane/cube... found
-											END IF
-										ELSE !mark this found for next dimension
-
-											weights_lev( weights_lev_indx(1,idim) + rl*(2**(idim-1)) +prev-1 , j, indx_flat ) = .TRUE.
-										END IF
-
-										!found = .TRUE.
-									END IF
-								END DO
-								
-							END IF ! check point to right/left on this level is active
-						END IF  !( ii > 0 .AND. ii < nxyz(idim ) THEN !check we are in domain
-											
-					END DO !look R and L					
-					j = j - 1
-                 END DO ! 
-				 
-			END DO ! i=1,n_active_pts
-			!ln = ln +1 !TEST only
-
-		END DO ! ln = 1, nlines		
-
-	END DO ! idim = 1,dim 
-END IF !TEST
- sumdA = sum(dA) ! calculate here to use in varies places
-!!PRINT *,'weights'
-!!do i=1,nwlt
-!!  PRINT *, i, dA(i)
-!!END DO
- CALL deallocate_active_lines_indx(plocal_lines_indx_backend)
-
-END SUBROUTINE weights_OLD
-
 SUBROUTINE weights
 !--Calculates weights for volume integration based on the Trapezoid
 !--integration rule (second-order accurate).
@@ -5005,10 +4750,10 @@ REAL(PR) :: s
 
 
 
-IF( .FALSE.  ) THEN !TEST ONLY
+IF( Weights_Meth ==   0  ) THEN ! # Weights_Meth, 0: dA=area/nwlt, 1: normal
    WRITE(*,'(A)')  " "
    WRITE(*,'(A)')  "************************************************************"
-   WRITE(*,'(A,I3)')  'Setting dA = 1/nwlt for Scale Method = ',Scale_Meth
+   WRITE(*,'(A,I3)')  'Setting dA = area/nwlt for Weights Method = ',Weights_Meth
    WRITE(*,'(A)')  "************************************************************"
    WRITE(*,'(A)')  " "
    dA = PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))/nwlt
@@ -5023,11 +4768,11 @@ ELSE
    WRITE(*,'(A)')  "dA_level currently not implemented in db_lines "
    WRITE(*,'(A)')  "************************************************************"
    WRITE(*,'(A)')  " "
-   ! until dA_level is implemeneted in db_lines we just set it as in Scale_Meth == 1 case.
-   dA = 1.0_pr/nwlt
+   ! until dA_level is implemeneted in db_lines we just set it as in Weights_Meth == 0 case.
+ 
    dA_level = 0.0_pr
    DO j = 1, j_lev
-      dA_level(1:Nwlt_lev(j,1),j) = 1.0_pr/Nwlt_lev(j,1)
+      dA_level(1:Nwlt_lev(j,1),j) = PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))/Nwlt_lev(j,1)
    END DO 
 
 db_scale = (2**(j_mx_db-j_lev))

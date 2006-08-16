@@ -19,7 +19,16 @@
 # This low-level makefile assumes that master.Makefile  
 # is two directories above the current directory.  
 TOP = .  
-include ./makefile.globals
+
+# defaults
+FIX_LFCR = NO
+COMPLETED = NO
+
+#
+# include machine specific settings based on HOSTNAME environment variable
+#
+include makefiles.machine_specific/makefile.$(HOSTNAME)
+
 
 
 # Define rule to make .f90 and .f files
@@ -310,6 +319,8 @@ run_tests:
 	gmake clean )
 	(cd TestCases/SmallVortexArrayTest1 ; \
 	gmake DB='db_wrk' )
+	(cd TestCases/SmallVortexArrayTest1 ; \
+	gmake clean )
 	(cd TestCases/SmallVortexArrayTest1 ; \
 	gmake DB='db_lines' DB2='db_wrk' )
 

@@ -27,6 +27,7 @@ MODULE io_3D
   LOGICAL, PARAMETER :: DO_READ_ALL_VARS_FALSE = .FALSE.
   LOGICAL, PARAMETER :: DO_READ_ALL_VARS_TRUE  = .TRUE.
 
+  INTEGER ,PRIVATE ,SAVE:: i_l_inp , i_h_inp ! i_l and i_h that are read in from input file
 CONTAINS
 
 !--************************************************************************
@@ -760,7 +761,7 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
   !INTEGER   , INTENT (INOUT) :: IC_file_fmt
   INTEGER   , INTENT (INOUT), DIMENSION(-1:1) :: ij_adj, adj_type
   REAL (pr) :: diameter !diameter of an obstacle MV TO USER_INPUT
-  INTEGER   :: i_l, i_h
+
 
 
 
@@ -821,6 +822,10 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
   call input_integer ('Scale_Meth',Scale_Meth,'stop', &
        ' Scale_Meth !1- Linf, 2-L2')
 
+  Weights_Meth = 1 ! normal method
+  call input_integer ('Weights_Meth',Weights_Meth,'default', &
+       ' Weights_Meth ! Weights_Meth, 0: dA=area/nwlt, 1: normal')
+
   call input_real ('scl_fltwt',scl_fltwt,'stop', &
        ' scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new')
 
@@ -855,10 +860,10 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
   call input_integer_vector ('uniform',grid,dim,'stop', &
        '  grid(:) (0/1) 0: uniform; 1: non-uniform')
 
-  call input_integer ('i_h',i_h,'stop', &
+  call input_integer ('i_h',i_h_inp,'stop', &
        ' order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)')
   
-  call input_integer ('i_l',i_l,'stop', &
+  call input_integer ('i_l',i_l_inp,'stop', &
        ' algebraic/evolution (1/0) BC order: (lrbt)')
 
   call input_integer ('N_predict',n_prdct(1),'stop', &
@@ -1013,7 +1018,7 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
   call input_integer ('debug_level',debug_level,'default', &
        ' debug_level ! 0- no debugging output, 1- some debugging, 2- more debugging')
 
-  debug_zero_allocated_mem = .FALSE. ! default to not explicitly zeroing allocated memory
+  debug_zero_allocated_mem = .FALSE. ! default to not explicitly zero allocated memory
   call input_logical ('debug_zero_allocated_mem',debug_zero_allocated_mem,'default', &
        'debug_zero_allocated_mem, if true allocated memory in some critical places is zeroed.')
 
@@ -1105,7 +1110,7 @@ SUBROUTINE read_input_finalize(eps_init,eps_run,eps_adapt_steps, &
   INTEGER ::  trnsf_type
   INTEGER ::  nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low 
   INTEGER ::  nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high 
-  INTEGER   :: i_l, i_h
+
 
 
   call stop_reader           ! clean reader's memory
@@ -1139,8 +1144,8 @@ SUBROUTINE read_input_finalize(eps_init,eps_run,eps_adapt_steps, &
   nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/) 
 
   nbnd = 0
-  ibnd=imp6(i_h)
-  ibc=imp6(i_l)
+  ibnd=imp6(i_h_inp)
+  ibc=imp6(i_l_inp)
   PRINT *,'ibnd:',ibnd,'ibc:',ibc
   tol =MAX(1.e-3_pr*eps_run,1.e-12_pr)
   IF(prd(1) == 1) THEN

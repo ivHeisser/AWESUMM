@@ -4605,143 +4605,6 @@ SUBROUTINE c_diff_fast_db(du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, m
 END SUBROUTINE c_diff_fast_db
 
 
-SUBROUTINE weights_old 
-  !--Calculates weights for volume integration based on the Trapezoid
-  !--integration rule (second-order accurate).
-  USE precision
-  USE sizes
-  USE wlt_vars
-  USE util_vars
-  IMPLICIT NONE
-
-  INTEGER :: i, ix, iy, iz, j, k, m, iix, iiy, iiz, idim, case
-  INTEGER, DIMENSION(dim) :: ixyz, mh
-  INTEGER, DIMENSION(dim,2,2**dim) :: k_arr
-  INTEGER, DIMENSION(3,2) :: i_k
-  REAL (pr), DIMENSION(dim) :: lxyz
-  REAL (pr) :: shft(dim,2), dAh 
-  LOGICAL :: check 
-
-!COMMENTED OUT TO TEST
-!PRINT  *,' NO weights for testing.. !!!!'
-!  dA = 1.0_pr/nwlt
-!IF( .FALSE. ) THEN
-  dA = 0.0_pr
-  i_k = 0
-  lxyz(:) = xyzlimits(2,:)-xyzlimits(1,:)
-
-  case=0
-  DO iiz = 0,jd
-  DO iiy = 0,1
-  DO iix = 0,1
-     case = case + 1
-     DO ix = 1,2
-        k_arr(1,ix,case)=((-1)**iix+(-1)**ix)/2
-!PRINT *,'k_arr(1,',ix,',',case,')=',k_arr(1,ix,case)
-     END DO
-     DO iy = 1,2
-        k_arr(2,iy,case)=((-1)**iiy+(-1)**iy)/2
-!PRINT *,'k_arr(2,',iy,',',case,')=',k_arr(3,iy,case)
-     END DO
-     IF(dim == 3) THEN
-        DO iz = 1,2
-           k_arr(3,iz,case)=((-1)**iiz+(-1)**iz)/2
-!PRINT *,'k_arr(3,',iz,',',case,')=',k_arr(3,iz,case)
-        END DO
-     END IF
-  END DO
-  END DO
-  END DO
-  DO i = 1, nwlt
-
-!  PRINT *, ''
-!print *, '**************************************************'
-!PRINT *,' nwlt = ', i
-     ixyz(1:dim) = indx(i,1:dim) 
-     
-     !--Find scale in each direction
-     DO idim = 1,dim
-        loop_m: DO m = 1, j_lev
-           IF (MOD (ixyz(idim), 2**(j_lev-m)) == 0) THEN 
-              mh(idim)=m
-              EXIT loop_m
-           END IF
-        END DO loop_m
-     END DO
-
-     !--Take smallest scale
-     m = MAXVAL(mh)
-     
-!print *, ''
-!print *, '**************************************************'
-!print *,' nwlt = ', i , mh 
-
-     !--Find the smallest square in each direction with (ix,iy) as a vertex
-     DO case = 1,2**dim
-        loop_j: DO j = j_lev, m, -1
-           k = 2**(j_lev-j)
-           DO idim=1,dim
-              i_k(idim,:)=ixyz(idim)+k*k_arr(idim,:,case)
-           END DO
-           shft = 0.0_pr
-           check = .TRUE.
-
-		   ! check if square/cube is in domain if non-periodic
-           DO idim = 1,dim
-              IF(prd(idim) == 1 .AND. i_k(idim,1) < 0) shft(idim,1)=lxyz(idim) ! for finding size in periodic case
-              IF(prd(idim) == 1 .AND. i_k(idim,2) > nxyz(idim)-prd(idim)) shft(idim,2)=prd(idim)*lxyz(idim)
-              i_k(idim,:) = (1-prd(idim))*i_k(idim,:)+prd(idim)*MOD(i_k(idim,:)+9*nxyz(idim),nxyz(idim))
-              check = (check .AND. (.NOT.( ANY(i_k(idim,:) > nxyz(idim) - prd(idim)) .OR. ANY(i_k(idim,:) < 0) ) ) )
-           END DO
-           IF(check) THEN
-              IF(.NOT.ANY(.NOT.i_c(i_k(1,:),i_k(2,:),jd*i_k(3,:)))) THEN
-                 dAh=1.0_pr
-!print *,' '
-!print *, 'look at cube ', i_k(1,1),i_k(2,1),jd*i_k(3,1)
-!print *, 'look at cube ', i_k(1,1),i_k(2,1),jd*i_k(3,2)
-!print *, 'look at cube ', i_k(1,1),i_k(2,2),jd*i_k(3,2)
-!print *, 'look at cube ', i_k(1,1),i_k(2,2),jd*i_k(3,1)
-!print *, 'look at cube ', i_k(1,2),i_k(2,1),jd*i_k(3,1)
-!print *, 'look at cube ', i_k(1,2),i_k(2,1),jd*i_k(3,2)
-!print *, 'look at cube ', i_k(1,2),i_k(2,2),jd*i_k(3,2)
-!print *, 'look at cube ', i_k(1,2),i_k(2,2),jd*i_k(3,1)
-
-
-!print *, 'j ',j
-
-                 DO idim=1,dim
-!print *, 'idim ',idim
-
-!print *, 'ixyz ', ixyz
-!print *, 'i_k(idim,2) ',i_k(idim,2)
-!print *, 'i_k(idim,1) ',i_k(idim,1)
-!print *, 'shft(idim,1) ',shft(idim,1)
-!print *, 'shft(idim,2) ',shft(idim,2)
-!print *, 'dAh ',dAh
-                    dAh=dAh*( xx(i_k(idim,2),idim)-xx(i_k(idim,1),idim)+shft(idim,1)+shft(idim,2) )
-!print *, 'dAh ',dAh
-!print *,'test'
-                 END DO
-                 dA(i) = dA(i) + dAh/2.0_pr**dim
-                 EXIT loop_j
-              END IF
-           END IF
-        END DO loop_j
-     END DO
-  END DO
-!!$  PRINT *, 'area=',SUM(dA)
-!!$  PAUSE
-!END IF !IF( .FALSE. ) THEN
-
-!!DO i = 1,nwlt 
-
-!!WRITE (*, '( i10," " ,   es15.4, " "  )' ) i , dA(i)
-!!END DO
-
-  sumdA = sum(dA) ! calculate here to use in varies places
-
-END SUBROUTINE weights_old
-
 SUBROUTINE weights 
   !--Calculates weights for volume integration based on the Trapezoid
   !--integration rule (second-order accurate).
@@ -4763,10 +4626,10 @@ SUBROUTINE weights
   INTEGER, DIMENSION(dim,1) :: ZERO
 
 
-IF( .FALSE.  ) THEN !TEST ONLY
+IF( Weights_Meth ==   0  ) THEN ! # Weights_Meth, 0: dA=area/nwlt, 1: normal
    WRITE(*,'(A)')  " "
    WRITE(*,'(A)')  "************************************************************"
-   WRITE(*,'(A,I3)')  'Setting dA = 1/nwlt for Scale Method = ',Scale_Meth
+   WRITE(*,'(A,I3)')  'Setting dA = area/nwlt for Weights Method = ',Weights_Meth
    WRITE(*,'(A)')  "************************************************************"
    WRITE(*,'(A)')  " "
    dA = PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))/nwlt

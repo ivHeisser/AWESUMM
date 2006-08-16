@@ -119,6 +119,7 @@ MODULE pde
 
   INTEGER ,PARAMETER :: u_variable_name_len = 32
   INTEGER   ::  Scale_Meth !1- Linf, 2-L2
+  INTEGER   ::  Weights_Meth ! # Weights_Meth, 0: dA=area/nwlt, 1: normal
   CHARACTER (LEN=u_variable_name_len) , DIMENSION(:), ALLOCATABLE :: u_variable_names
   CHARACTER (LEN=u_variable_name_len) ::  tmp_name_str
   CHARACTER (LEN=10)  u_variable_names_fmt 
