@@ -412,7 +412,8 @@ SUBROUTINE update_u_from_db(  u , nwlt , ie, n_var_min, n_var_max, db_offset, j_
      ! in u matches the old wrk version. This is also critical for restart 
      ! to work!!
      !
-     DO WHILE ( get_active_line( idim, j, j_lev ,max_nxyz, db_offset,db_offset+n_var_max-n_var_min, &
+     DO WHILE ( get_active_line( idim, j, j_lev ,max_nxyz, db_offset, &
+          db_offset+n_var_max-n_var_min, &
           line_u, line_flags, line_ptrs, line_coords, odim, &
           active_pts_odd, n_active_pts_odd, &
           active_pts_even, n_active_pts_even,&
@@ -1128,12 +1129,18 @@ SUBROUTINE check_db_access( n_var_min, n_var_max, db_offset , func_name)
 	 error = .TRUE.
   END IF
   IF( n_var_min < 0 .OR. n_var_min > n_var_db ) THEN
-	 WRITE( * ,'( "Error in ", A , " n_var_min < 0 .OR. n_var_min > n_var_db" )') TRIM(func_name)
+	 WRITE( * ,'( A,A ,A )') &
+             "Error in ", &
+             TRIM(func_name), &
+             " n_var_min < 0 .OR. n_var_min > n_var_db"
 	 PRINT *, 'n_var_min = ', n_var_min
 	 error = .TRUE.
   END IF
   IF( n_var_max < n_var_min .OR. n_var_max > n_var_db ) THEN
-	 WRITE( * ,'( "Error in ", A , " n_var_max < n_var_min .OR. n_var_max > n_var_db" )') TRIM(func_name)
+	 WRITE( * ,'( A,A,A )') &
+             "Error in ", &
+             TRIM(func_name) , &
+             " n_var_max < n_var_min .OR. n_var_max > n_var_db"
 	 PRINT *, 'n_var_min = ', n_var_min
 	 PRINT *, 'n_var_max = ', n_var_max
 	 error = .TRUE.
