@@ -9,5 +9,8 @@ MODULE debug_vars
 									  ! 2 - db specific debug statements, solver specific debug statements
 
   LOGICAL   :: debug_zero_allocated_mem ! if true, allocated memory is zeroed out, in some places
-
+  INTEGER   :: debug_c_diff_fast      ! 0- nothing
+                                      ! 1- derivative MIN/MAXVALS are printed in c_diff_fast
+                                      ! 2- low level du calculations echoed
+									   
 END MODULE debug_vars

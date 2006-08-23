@@ -391,23 +391,37 @@ SUBROUTINE c_diff_fast(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var )
   REAL (pr), DIMENSION (1:nlocal, ie), INTENT (IN) :: u
   REAL (pr), DIMENSION (ie, 1:nlocal,dim), INTENT (INOUT) :: du,d2u
 
-  !PRINT *,'c_diff_fast() enter' !debug
-  !DO i = 1,ie
-  !  PRINT *,'minmax u(:,i) ', MINVAL(u(:,i)),MAXVAL(u(:,i)) !debug 
-  !END DO 
-
+  IF( debug_c_diff_fast>=1) THEN
+     PRINT *,'c_diff_fast() enter' !debug
+     DO i = 1,ie
+         WRITE(*,'( "minmax u(:,",i2.2,") ", 2(G20.12,1X) )') &
+		     i, MINVAL(u(:,i)),MAXVAL(u(:,i)) !debug 
+     END DO 
+  END IF
+   
   DO i = mn_var, mx_var
 	CALL c_diff_fast_wrk(i, u, du , d2u, j_in, nlocal, ie, meth, id)
   END DO
 
-  !PRINT *,'c_diff_fast()' !debug
-  !DO i = 1,mx_var-mn_var+1
-  !  DO idim = 1,dim
-  !    WRITE(*,'( "minmax du(",i2.2,":,",i2.2,") ", 2(F20.15,1X) )') &
-  !	       i,idim,MINVAL(du(i,:,idim)),MAXVAL(du(i,:,idim)) !debug 
-  !	ENDDO
-  !END DO
+  IF( debug_c_diff_fast>=1) THEN
+     PRINT *,'c_diff_fast()' !debug
+     DO i = 1,mx_var-mn_var+1
+       DO idim = 1,dim
+         WRITE(*,'( "minmax du(",i2.2,":,",i2.2,") ", 2(G20.12,1X) )') &
+  	          i,idim,MINVAL(du(i,:,idim)),MAXVAL(du(i,:,idim)) !debug 
+  	   ENDDO
+     END DO
 
+	 IF(MOD(id,10) == 1 ) THEN ! du2 was calculated, so print it out also
+		 DO i = 1,mx_var-mn_var+1
+		   DO idim = 1,dim
+			 WRITE(*,'( "minmax d2u(",i2.2,":,",i2.2,") ", 2(G20.12,1X) )') &
+  				  i,idim,MINVAL(d2u(i,:,idim)),MAXVAL(d2u(i,:,idim)) !debug 
+  		   ENDDO
+		 END DO
+
+	 END IF
+  END IF
 END SUBROUTINE c_diff_fast
 
 !
@@ -690,6 +704,12 @@ SUBROUTINE diff_aux (max_nxyz,du, wghd_in, lv_in, nlv_in, nlvD_in, len_nlv, j_in
   INTEGER :: i,k,ix,iy,iz,ixp,ixpm,iyp,iypm,izp,izpm,iD, idim 
   INTEGER :: iD3d
 
+  IF( debug_c_diff_fast>=2) THEN
+     WRITE(*,'(A,i,A,i)') "diff_aux(): nlocal =",nwlt, " max_nxyz = ",max_nxyz
+	 WRITE(*,'(A,i,A,i,A,i)') "j_in = ",j_in, "meth = ",meth, "order = ",order
+	 WRITE(*,'(A,i,A,i,A)') "mn_var = ", 1, "mx_var = ", 1
+  END IF
+
 !!PRINT *,'diff_aux j_in =', j_in
   iD=0
   IF(ORDER == 2) iD=4
@@ -712,6 +732,14 @@ SUBROUTINE diff_aux (max_nxyz,du, wghd_in, lv_in, nlv_in, nlvD_in, len_nlv, j_in
 !        IF( ABS(du(i,1)) > 1.e12) THEN
 !           PRINT *, 'WARNING:',i,du(i,1),wghd_in(ixpm,ix,j_in,meth,idim),wrk(ixp,iy,iz)
 !        END IF
+!##!        IF( debug_c_diff_fast>=2) THEN
+!##!		  WRITE(*,'(A,i,A,i)') & 
+!##!			 "indx_line_db = ",ix, "ixp = ",ixp
+!##!          WRITE(*,'(A,G20.12,A,G20.12)') &
+!##!			"du =",du(i,1), &
+!##!			" line_u ",wrk(ixp,iy,iz)
+!##!        END IF
+
      END DO
      du(i,2)=0.e0_pr
      idim = 2

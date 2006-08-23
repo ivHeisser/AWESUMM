@@ -1213,12 +1213,16 @@ SUBROUTINE get_active_lines_indx(idim, j, j_df_min, j_df_max, &
      ALLOCATE( plocal_lines_indx_backend( (MAXVAL(dbmax-prd)+1 )**2) )
   END IF
 
+!$  IAM_OMP = OMP_GET_THREAD_NUM()
+!$  N_Threads_OMP = OMP_GET_NUM_THREADS()
+!$  PRINT *,'In get_active_lines_indx(), IAM_OMP, N_Threads_OMP', IAM_OMP, N_Threads_OMP
+!!!PRINT *,idim, j, j_df_min, j_df_max,plocal_numlines_indx_backend
+
 
   CALL get_active_lines_indx_backend (idim, j, j_df_min, j_df_max, &
           plocal_lines_indx_backend, plocal_numlines_indx_backend)
   
-!$  IAM_OMP = OMP_GET_THREAD_NUM()
-!$  N_Threads_OMP = OMP_GET_NUM_THREADS()
+
 !@ $  IF( IAM_OMP /= 0 ) THEN
 !@ $   plocal_numlines_indx_backend = 0 ! force zero for all other than proc zero to test
 !@ $ END IF 

@@ -103,19 +103,22 @@ DEP_F90_ADDIT=\
 # End Source File
 # Begin Source File
 
-SOURCE=..\TestCases\SmallVortexArrayTest1\case_small_vortex_array.f90
+SOURCE=..\WorkCases\Dan\HomogeneousTurbulence\case_isoturb_new.f90
 DEP_F90_CASE_=\
-	".\Debug\debug_vars.mod"\
 	".\Debug\elliptic_mod.mod"\
 	".\Debug\elliptic_vars.mod"\
+	".\Debug\fft_module.mod"\
 	".\Debug\field.mod"\
 	".\Debug\input_file_reader.mod"\
 	".\Debug\io_3d_vars.mod"\
+	".\Debug\misc_vars.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
+	".\Debug\SGS_incompressible.mod"\
 	".\Debug\share_consts.mod"\
 	".\Debug\share_kry.mod"\
 	".\Debug\sizes.mod"\
+	".\Debug\spectra_module.mod"\
 	".\Debug\util_mod.mod"\
 	".\Debug\util_vars.mod"\
 	".\Debug\vector_util_mod.mod"\
@@ -128,7 +131,7 @@ DEP_F90_CASE_=\
 # End Source File
 # Begin Source File
 
-SOURCE=..\TestCases\SmallVortexArrayTest1\case_small_vortex_array.PARAMS.f90
+SOURCE=..\WorkCases\Dan\HomogeneousTurbulence\case_isoturb_new.PARAMS.f90
 # End Source File
 # Begin Source File
 
@@ -547,7 +550,7 @@ DEP_F90_WAVELET_FI=\
 # Begin Source File
 
 SOURCE=..\wlt_3d_main.f90
-NODEP_F90_WLT_3=\
+DEP_F90_WLT_3=\
 	".\Debug\debug_vars.mod"\
 	".\Debug\default_mod.mod"\
 	".\Debug\elliptic_mod.mod"\

@@ -282,7 +282,7 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
   INTEGER   :: n_var_rst_file, n_integrated_tmp
   REAL (pr) , DIMENSION(:), ALLOCATABLE   :: u_dummy
   INTEGER   :: j, j_df, wlt_type, face_type
-  INTEGER   :: j_mn_read
+  INTEGER   :: j_mn_read, j_mx_read
   REAL (pr) :: dt_tmp
   INTEGER   :: n_wlt_fmly_tmp
   INTEGER   ::  version ! file format version number
@@ -349,12 +349,12 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
                nxyz(1:dim), mxyz_tmp(1:dim),&
                prd(1:dim), &
 			   grid(1:dim),&
-               j_mn_read, j_mx, j_lev, nwlt, it, iwrite,&
+               j_mn_read, j_mx_read, j_lev, nwlt, it, iwrite,&
                n_var_rst_file, n_integrated_tmp, n_time_levels
 
      PRINT *,'read_solution:'
 	 PRINT *,'j_mn_read ',j_mn_read
-	 PRINT *,'j_mx',j_mx
+	 PRINT *,'j_mx_read',j_mx_read
 	 PRINT *,'j_lev',j_lev
 	 PRINT *,'nwlt',nwlt
 	 PRINT *,'it',it
@@ -386,15 +386,21 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
 	 ! Actually this is more restrictive than is necessary. It would work to have 
 	 ! j_mn(from input file) <= j_mn_read but to support this we need to change init_lines_db().
 	 !   
-	 IF( do_restart .AND. j_mn /= j_mn_read )THEN
-        PRINT *, 'Error, Attempt to restart with j_mn different from '
+	 IF( do_restart .AND. ( j_mn /= j_mn_read .OR. j_mx /= j_mx_read) )THEN
+        PRINT *, 'Error, Attempt to restart with j_mn or j_mx different from '
         PRINT *, 'restart file.'
         PRINT *, 'This is not currently supported.'
-        PRINT *, 'it can be supported in the future. DG. Exiting ...'
+		PRINT *, 'This can be done currently by using the restart file as the IC file by setting:' 
+		PRINT *, 'IC_from_file = T and IC_restart = F'
+		PRINT *, 'DG. Exiting ...'
         stop
-
-
 	 END IF
+
+     !
+	 ! In non-restart cases that the IC file is read from a restart file
+	 ! we use j_mx and j_mn from the input file
+	 !
+
      mxyz(1:3) =  mxyz_tmp(1:3)
      !DG CHANGE TO RESTART WITH DIFFERENT Mxyz:     !if we are doing restart we want to use the Mxyz values from the inp file
      !DG CHANGE TO RESTART WITH DIFFERENT Mxyz:     IF(.NOT. do_restart ) mxyz(1:3) = mxyz_tmp(1:3)
@@ -1022,6 +1028,9 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
   call input_logical ('debug_zero_allocated_mem',debug_zero_allocated_mem,'default', &
        'debug_zero_allocated_mem, if true allocated memory in some critical places is zeroed.')
 
+  debug_c_diff_fast = 0 ! no debug printouts
+  call input_integer ('debug_c_diff_fast',debug_c_diff_fast,'default', &
+       'debug_c_diff_fast, 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast.')
 
 !============================ additional nodes ========================================
   additional_nodes_active = .FALSE. ! default value

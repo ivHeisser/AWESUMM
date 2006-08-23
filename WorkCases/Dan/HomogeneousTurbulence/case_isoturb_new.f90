@@ -412,6 +412,26 @@ CONTAINS
             0 ,        &  ! mn_varD2 :   min variable in db that we are doing the 2nd derivatives for.
             0     )  ! mn_varD2 :   max variable in db that we are doing the 2nd derivatives for.
 
+!-----------------
+		IF( debug_c_diff_fast>=1) THEN
+		   PRINT *,'c_diff_fast() enter' !debug
+		   DO i = 1,ne_local
+		      DO idim = 1,dim
+			    WRITE(*,'( "minmax u(:,",i2.2,") ", 2(G20.12,1X) )') &
+				    idim*i, MINVAL(du(i,1:nlocal,idim)),MAXVAL(du(i,1:nlocal,idim)) !debug 
+		      END DO 
+		   END DO
+		   PRINT *,'c_diff_fast()' !debug
+		   DO i = 1,ne_local*dim
+			 DO idim = 1,dim
+			   WRITE(*,'( "minmax du(",i2.2,":,",i2.2,") ", 2(G20.12,1X) )') &
+  				  i,idim,MINVAL(d2u(i,:,idim)),MAXVAL(d2u(i,:,idim)) !debug 
+  			 ENDDO
+		   END DO
+
+		END IF
+
+!----------------
     END IF
     ! Now:
     ! d2u(1,:,1) = d^2 U/ dx dx
@@ -598,7 +618,7 @@ END FUNCTION user_rhs
     REAL (pr), DIMENSION (ng,ne) :: u, u_prev
     REAL (pr), DIMENSION (n) :: user_Drhs
 
-    INTEGER :: ie, shift
+    INTEGER :: ie, shift, i, idim
     REAL (pr), DIMENSION (2*ne,ng,dim) :: du  ! 1st derivatives for u (in du(1:ne,:,:)) and u_prev_timestep (in du(ne+1:2*ne,:,:))
     REAL (pr), DIMENSION (ne  ,ng,dim) :: d2u ! 2nd derivatives for u 
     REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
@@ -630,9 +650,47 @@ END FUNCTION user_rhs
             1 ,  &  ! mn_varD2 :   min variable in db that we are doing the 2nd derivatives for.
             dim   )  ! mn_varD2 :   max variable in db that we are doing the 2nd derivatives for.
 
+!-----------------
+		IF( debug_c_diff_fast>=1) THEN
+		   PRINT *,'c_diff_fast() enter' !debug
+		   DO i = 1,ne
+			 WRITE(*,'( "minmax u(:,",i2.2,") ", 2(G20.12,1X) )') &
+				 i, MINVAL(u(:,i)),MAXVAL(u(:,i)) !debug 
+		   END DO 
+		   PRINT *,'c_diff_fast()' !debug
+		   DO i = 1,ne
+			 DO idim = 1,dim
+			   WRITE(*,'( "minmax du(",i2.2,":,",i2.2,") ", 2(G20.12,1X) )') &
+  				  i,idim,MINVAL(du(i,:,idim)),MAXVAL(du(i,:,idim)) !debug 
+  			 ENDDO
+		   END DO
 
+	   		 DO i = 1,ne
+			   DO idim = 1,dim
+				 WRITE(*,'( "minmax d2u(",i2.2,":,",i2.2,") ", 2(G20.12,1X) )') &
+  					  i,idim,MINVAL(d2u(i,:,idim)),MAXVAL(d2u(i,:,idim)) !debug 
+  			   ENDDO
+			 END DO
+
+
+		   PRINT *,'c_diff_fast() enter' !debug
+		   DO i = 1,ne
+			 WRITE(*,'( "minmax u(:,",i2.2,") ", 2(G20.12,1X) )') &
+				 i, MINVAL(u_prev(:,i)),MAXVAL(u_prev(:,i)) !debug 
+		   END DO 
+		   PRINT *,'c_diff_fast()' !debug
+		   DO i = ne+1,2*ne
+			 DO idim = 1,dim
+			   WRITE(*,'( "minmax du(",i2.2,":,",i2.2,") ", 2(G20.12,1X) )') &
+  				  i-ne,idim,MINVAL(du(i,:,idim)),MAXVAL(du(i,:,idim)) !debug 
+  			 ENDDO
+		   END DO
+		END IF
+
+!----------------
     END IF
     !CALL c_diff_fast_db(du_b, du_b, j_lev, ng, meth, 10, ne, 1, ne) !find 1st derivative u_b
+
 
     !--Form right hand side of Navier--Stokes equations
     IF (dim==2) THEN

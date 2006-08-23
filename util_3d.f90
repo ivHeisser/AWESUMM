@@ -210,21 +210,21 @@ SUBROUTINE set_weights()
     PRINT *,'TEST sum dA/area = ', sum(dA)/PRODUCT(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))
 
     !TEST ONLY
-	write(it_string,'(I4.4)') it
-	file_out=TRIM(file_cwlt)//it_string//'.dA'
-    OPEN (111, FILE=file_out, STATUS='UNKNOWN',FORM='FORMATTED')
-	do j=1,nwlt
-	   WRITE(111,'(I5,1X,F30.20)') j,dA(j)
-	end do
-	CLOSE(111)
+	!write(it_string,'(I4.4)') it
+	!file_out=TRIM(file_cwlt)//it_string//'.dA'
+    !OPEN (111, FILE=file_out, STATUS='UNKNOWN',FORM='FORMATTED')
+	!do j=1,nwlt
+	!   WRITE(111,'(I5,1X,F30.20)') j,dA(j)
+	!end do
+	!CLOSE(111)
     !TEST ONLY
-	write(it_string,'(I4.4)') it
-	file_out=TRIM(file_cwlt)//it_string//'.dA_low'
-    OPEN (111, FILE=file_out, STATUS='UNKNOWN',FORM='FORMATTED')
-	do j=1,nwlt
-	   WRITE(111,'(I5,1X,F20.8)') j,dA(j)
-	end do
-	CLOSE(111)
+	!write(it_string,'(I4.4)') it
+	!file_out=TRIM(file_cwlt)//it_string//'.dA_low'
+    !OPEN (111, FILE=file_out, STATUS='UNKNOWN',FORM='FORMATTED')
+	!do j=1,nwlt
+	!   WRITE(111,'(I5,1X,F20.8)') j,dA(j)
+	!end do
+	!CLOSE(111)
 END SUBROUTINE set_weights
 
 !!$  SUBROUTINE resolved_stats ( u ,j_mn, startup_flag)

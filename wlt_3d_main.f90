@@ -213,7 +213,7 @@ PROGRAM wavelet_transform
 	 ! Read in restart data
 	 ! data is read in field u(,)
 	 ! in wlt space.
-     call read_solution( scl, .TRUE., IC_filename , DO_READ_ALL_VARS_FALSE)
+     call read_solution( scl, IC_restart, IC_filename , DO_READ_ALL_VARS_FALSE)
 
      !j_lev_old = j_lev ! added DG I think this is correct
 
