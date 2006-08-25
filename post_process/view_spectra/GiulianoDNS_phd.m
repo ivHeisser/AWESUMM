@@ -24,11 +24,12 @@ title('tke');
 plot(f(:,1)-f(1,1),f(:,3)./maxtke,'k','LineWidth',lw); hold on
 
 %axis([0 .06 300 500 ]);
-add2legend('Giuliano''s 128^3 DNS');
+%add2legend('Giuliano''s 128^3 DNS');
+add2legend('DNS, Re_{\lambda}=72');
 if( dofilt == 1) 
 %add circle for filt DNS at two stations
 plot([ (f(1001,1) -f(1,1)) (f(2001,1) -f(1,1)) ],[st1tke/maxtke  st2tke/maxtke ],'ko','LineWidth',lw)
-add2legend('filtered 0.5epsL2 DNS');
+add2legend('Filtered DNS, \epsilon=0.3');
 end
 
 

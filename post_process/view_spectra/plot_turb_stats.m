@@ -51,6 +51,7 @@ if(plotnum==3) ;lclr = 'k-.'  ;end
 if(plotnum==4) ;lclr = lspec(4,:);end
 if(plotnum==5) ;lclr = lspec(5,:);end
 if(plotnum==6) ;lclr = lspec(6,:);end
+if(plotnum==7) ;lclr = lspec(7,:);end
 end
 
 % BW and color for thesis for presentation
@@ -61,7 +62,9 @@ if(plotnum==3) ;lclr = lspec(3,:);lclr_rts = [lspec(3,1:1), ':'];end
 if(plotnum==4) ;lclr = lspec(4,:);lclr_rts = [lspec(4,1:1), ':'];end
 if(plotnum==5) ;lclr = lspec(5,:);lclr_rts = [lspec(5,1:1), ':'];end
 if(plotnum==6) ;lclr = lspec(6,:);lclr_rts = [lspec(6,1:1), ':'];end
+if(plotnum==7) ;lclr = lspec(7,:);lclr_rts = [lspec(7,1:1), ':'];end
 end
+lspec = [ 'k  ' ; 'r--' ; 'b-.' ; 'g: ' ; 'm  ' ; 'k: ' ; 'ko ' ]; %color
 lclr = lspec(plotnum,:);
 lclr_rts = [lspec(plotnum,1:1), ':'];
 
@@ -143,6 +146,7 @@ if( exist( [ spectrafile 'turbstats'] ) )
     %%%%%%%%%%%%%%%%%
     %tke
     setup_fig(fig,'TKE')
+    set(gcf,'Position',[0 0   600 600])
     %if(plotnum == 1) ;clf;end
     if(plotnum>1) ;hold on;end
     plot(fstat(:,1),fstat(:,10)./maxtke,[lclr ],'LineWidth',lw);hold on
@@ -152,7 +156,7 @@ if( exist( [ spectrafile 'turbstats'] ) )
     %text( 0.14, .65, 'Station 2','FontSize',24,'FontName','Times');
     axis([0  max_x_axis 0 1]);
     if(usegrid) grid on; end;
-    title('Total KE and Dissipation')
+    title('Total Kinetic Energy')
     ylabel('energy');
     xlabel('time');
      if(plotnum>1)
@@ -193,15 +197,16 @@ if( exist( [ spectrafile 'turbstats'] ) )
     axis([0 max_x_axis 90 100]);
     %axis([0 max_x_axis 0 100]);
     if(usegrid) grid on; end;
-    title('% wavelet compression')
-    ylabel('% compression');
+    title('Compression ')
+    ylabel('% compression (discarded points)');
     xlabel('time ');
      if(plotnum>1)
         add2legend(legendstr);
     else
         legend(legendstr);
-    end
-    
+     end
+     set(gcf,'Position',[0 0   600 600])
+     set(gca,'Ylim',[98 100])
         %%%%%%%%%%%%%%%%%
     % scl
     setup_fig(fig+4,'Thresh. Scale')
@@ -294,7 +299,7 @@ if( plot_prepost == 1 ) % plot from pre post proccessing files
     %text( 0.14, .65, 'Station 2','FontSize',24,'FontName','Times');
     axis([0  max_x_axis 0 1]);
     if(usegrid) grid on; end;
-    title('Total KE and Dissipation')
+    title('Total Kinetic Energy')
     ylabel('energy');
     xlabel('time');
      if(plotnum>1)

@@ -2047,7 +2047,7 @@ CONTAINS
     IF( init_flag ) THEN
        u_in(:,n_var_k) = 0.5_pr*trace(:)
        PRINT *, Smod(:)/Smod2
-       IF(Mcoeff > 1.0_pr)  u_in(:,n_var_k) = u_in(:,n_var_k) * ( Smod(:)/Smod2(:) )  
+       IF(Mcoeff > 1.0_pr)  u_in(:,n_var_k) = u_in(:,n_var_k) 
        PRINT *,'no.times Ksgs<0', COUNT(u_in(:,n_var_k) < 0.0_pr)
        u_in(:,n_var_k) = ABS( u_in(:,n_var_k) )
        ttKsgs = SUM( (dA(:)/sumdA)*u_in(:,n_var_k) )
