@@ -286,7 +286,8 @@ isopost: theDB
 # General postprocessing
 inter: theDB
 	(cd post_process ;  \
-	gmake ENDIENNESS=$(ENDIENNESS) DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT) )
+	DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)  \
+	DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT) )
 
 # postprocessing to convert output data to different graphics file formats.
 convert: theDB

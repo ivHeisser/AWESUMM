@@ -53,9 +53,9 @@ setenv MAKEARG3 $5
 # set executable name
 set EXE=${WLT_CASE_HOME}/wlt_3d_${DB_TYPE}_${WLT_CASE}${DEBUG}.out
 
-# delete case specific executable. * is because it is a different executable 
-# with debugging on.
-rm -i  ${EXE}
+# delete case specific executable. 
+# 
+rm -f  ${EXE}
 
 #compile code
 if( ${CLEAN} == "YES") then

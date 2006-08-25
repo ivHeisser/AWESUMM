@@ -2,11 +2,11 @@
 # (Must use gnu make)
 #
 
-# First, include the master makefile.  
-# This low-level makefile assumes that make.globals  
-# is two directories above the current directory.  
-TOP = ../../
-include $(TOP)makefile.globals
+#
+# include machine specific settings based on HOSTNAME environment variable
+#
+include ../../makefiles.machine_specific/makefile.$(HOSTNAME)
+
 
 # Define rule to make f90 files
 %.o : ../../%.f90
