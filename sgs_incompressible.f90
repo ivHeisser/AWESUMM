@@ -96,27 +96,29 @@ CONTAINS
     PRINT *, '*****************************************************'
 
     IF(ireg == 0) THEN
-       IF(sgsmodel <= sgsmodel_GDM) mdl_form = 0 
-       IF( sgsmodel == sgsmodel_LDM ) THEN
+        IF( sgsmodel == sgsmodel_LDM ) THEN
           n_var_SGS = 2 ! two scalars Ilm, Imm
-          n_var_Ilm       = n_integrated + 1
-          n_var_Imm       = n_integrated + 2       
-       ELSE IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
+        ELSE IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
           n_var_SGS = 1 ! additional equation for Ksgs
-          n_var_K = n_integrated + 1
        ELSE
           n_var_SGS = 0
+       END IF          
+    ELSE      
+       IF(sgsmodel <= sgsmodel_GDM) mdl_form = 0 
+       IF( sgsmodel == sgsmodel_LDM ) THEN
+          n_var_Ilm       = n_integrated - 1
+          n_var_Imm       = n_integrated        
+       ELSE IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
+          n_var_K = n_integrated 
        END IF
        !no point to use 1-st order semi-implicit with LDM model with implicit calculation of Ilm and Imm forcing
        IF(sgsmodel == sgsmodel_LDM .AND. mdl_form > 1 )  THEN
-          N_SGS_TimeIntegration = n_integrated
+          N_SGS_TimeIntegration = n_integrated - n_var_SGS
        ELSE IF( sgsmodel_DSM <= sgsmodel .AND. sgsmodel <= sgsmodel_LDKMG .AND. mdl_form >= 1 )  THEN
-          N_SGS_TimeIntegration = n_integrated
+          N_SGS_TimeIntegration = n_integrated - n_var_SGS
        ELSE
-          N_SGS_TimeIntegration = n_integrated + n_var_SGS
+          N_SGS_TimeIntegration = n_integrated
        END IF
-          
-    ELSE      
        IF( sgsmodel == sgsmodel_LDM )   THEN
           WRITE (u_variable_names(n_var_Ilm), u_variable_names_fmt) 'Ilm            '
           WRITE (u_variable_names(n_var_Imm), u_variable_names_fmt) 'Imm            '
@@ -159,7 +161,6 @@ CONTAINS
     END IF
     
   END SUBROUTINE SGS_setup
-
   !
   ! read variables from input file for this user case 
   !
@@ -2046,7 +2047,6 @@ CONTAINS
     !
     IF( init_flag ) THEN
        u_in(:,n_var_k) = 0.5_pr*trace(:)
-       PRINT *, Smod(:)/Smod2
        IF(Mcoeff > 1.0_pr)  u_in(:,n_var_k) = u_in(:,n_var_k) 
        PRINT *,'no.times Ksgs<0', COUNT(u_in(:,n_var_k) < 0.0_pr)
        u_in(:,n_var_k) = ABS( u_in(:,n_var_k) )

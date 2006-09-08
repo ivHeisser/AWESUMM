@@ -29,8 +29,8 @@ IC_filename = ''
 
 Data_file_format = F    #  T = formatted, F = unformatted
 
-coord_min = 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
-coord_max = 3.0, 1.0	#  XMAX, YMAX, ZMAX, etc
+coord_min = 0.0, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
+coord_max = 3.0, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
 
 coord_zone_min = -5e+00, -5e+00		# XMINzone, etc
 coord_zone_max = 5e+00, 5e+00		# XMAXzone, etc
