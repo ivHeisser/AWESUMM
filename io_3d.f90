@@ -397,6 +397,15 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
 	 END IF
 
      !
+	 ! For post processing we are doing a restart but we do want to take the value of j_mx and j_mn 
+	 !  from the input.
+	 !
+     IF( j_mx == 0 ) THEN
+	     j_mx = j_mx_read
+	     j_mn = j_mn_read
+     END IF
+	 
+	 !
 	 ! In non-restart cases that the IC file is read from a restart file
 	 ! we use j_mx and j_mn from the input file
 	 !

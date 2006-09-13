@@ -26,10 +26,20 @@ ifeq ($(DEBUG),YES)
 
 else
 
-# Optimized
-  FFLAGS  =    -fast  -Mpreprocess -tp k8-64 -mcmodel=medium  -Mlarge_arrays 
+# Optimized (-fast)
+  FFLAGS  =      -O3 -Kieee -Mpreprocess -tp k8-64 -mcmodel=medium  -Mlarge_arrays 
   F77FLAGS = ${FFLAGS} 
 endif 
+
+ifeq ($(TEST1),YES)
+  FFLAGS  =       -O0  -Kieee -Mpreprocess -tp k8-64 # -mp
+  F77FLAGS  =     -O0  -Kieee -Mpreprocess -tp k8-64 # -mp
+endif
+ifeq ($(TEST2),YES)
+  FFLAGS  =       -O3  -Kieee -Mpreprocess -tp k8-64 # -mp
+  F77FLAGS  =     -O3  -Kieee -Mpreprocess -tp k8-64 # -mp
+endif
+
 
 # auto parallelize: -Minfo -Mconcur
 ifeq ($(OPENMP),YES)

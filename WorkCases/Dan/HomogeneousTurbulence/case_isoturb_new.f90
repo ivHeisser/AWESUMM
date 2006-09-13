@@ -374,6 +374,7 @@ CONTAINS
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
+    LOGICAL :: hold_debug_zero_db ! debug only
 
     meth1 = meth_in + 2
     meth2 = meth_in + 4
@@ -381,8 +382,10 @@ CONTAINS
     !
     ! Find 1st deriviative of u. 
     !
+	IF( debug_c_diff_fast>=1) WRITE(*,'(A)') "Call 1 c_diff_fast() from Laplace()"
+!	IF( nlocal==184850 .AND. MAXVAL(ABS(u(1:nlocal*ne_local))) > 0.0 ) debug_c_diff_fast=4
     CALL c_diff_fast (u, du, d2u(1:ne_local, 1:nlocal, 1:dim), jlev, nlocal, meth1, 10, ne_local, 1, ne_local)
-
+!    IF( nlocal==184850 .AND. MAXVAL(ABS(u(1:nlocal*ne_local))) > 0.0) stop
 
     !
     ! Find 2nd deriviative of u.  d( du ) 
@@ -390,6 +393,7 @@ CONTAINS
    !
     ! Find 2nd deriviative of u.  d( du ) 
     !
+	IF( debug_c_diff_fast>=1) WRITE(*,'(A)') "Call 2 c_diff_fast() from Laplace()"
     IF ( TYPE_DB == DB_TYPE_WRK ) THEN
        DO ie = 1, ne_local
           CALL c_diff_fast(du(ie,1:nlocal,1:dim), &
@@ -397,11 +401,15 @@ CONTAINS
                jlev, nlocal, meth2, 10, dim, 1, dim )
        END DO
     ELSE !db
+  
+	   hold_debug_zero_db=debug_zero_db  !debug
 
        ! Load du  into db
        DO ie=1,ne_local		
           CALL update_db_from_u(  du(ie,1:nlocal,1:dim)  , nlocal ,dim  , 1, dim, 1+(ne_local-1)*dim  ) !Load du	    
+	      debug_zero_db = .FALSE. ! db was already zeroed out above.. Cant do it again or we loose values	  
        END DO
+       debug_zero_db=hold_debug_zero_db !debug
 
        ! find  2nd deriviative of u (so we first derivative of du/dx)
        CALL c_diff_fast_db(d2u, du_dummy, jlev, nlocal, meth2, 10, ne_local*dim,&
@@ -414,14 +422,14 @@ CONTAINS
 
 !-----------------
 		IF( debug_c_diff_fast>=1) THEN
-		   PRINT *,'c_diff_fast() enter' !debug
+		   PRINT *,'c_diff_fastu() enter' !debug
 		   DO i = 1,ne_local
 		      DO idim = 1,dim
 			    WRITE(*,'( "minmax u(:,",i2.2,") ", 2(G20.12,1X) )') &
 				    idim*i, MINVAL(du(i,1:nlocal,idim)),MAXVAL(du(i,1:nlocal,idim)) !debug 
 		      END DO 
 		   END DO
-		   PRINT *,'c_diff_fast()' !debug
+		   PRINT *,'c_diff_fastu()' !debug
 		   DO i = 1,ne_local*dim
 			 DO idim = 1,dim
 			   WRITE(*,'( "minmax du(",i2.2,":,",i2.2,") ", 2(G20.12,1X) )') &
@@ -570,6 +578,7 @@ CONTAINS
     !PRINT *,'user_rhs MINMAX(dp) ', MINVAL( dp), MAXVAL(dp)
     !PRINT *,'user_rhs MINMAX(u_integrated) ', MINVAL( u_integrated), MAXVAL(u_integrated)
 
+	IF( debug_c_diff_fast>=1) WRITE(*,'(A)') "Call 1 c_diff_fast() from user_rhs()"
     CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, 1, 11, ne, 1, ne) !derivatives are calculated even for SGS terms
 
     !PRINT *,'user_rhs MINMAX(du) ', MINVAL( du), MAXVAL(du)
@@ -622,13 +631,17 @@ END FUNCTION user_rhs
     REAL (pr), DIMENSION (2*ne,ng,dim) :: du  ! 1st derivatives for u (in du(1:ne,:,:)) and u_prev_timestep (in du(ne+1:2*ne,:,:))
     REAL (pr), DIMENSION (ne  ,ng,dim) :: d2u ! 2nd derivatives for u 
     REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
-    !Find batter way to do this!! du_dummy with no storage..
+    !Find better way to do this!! du_dummy with no storage..
+
+    LOGICAL :: hold_debug_zero_db ! debug only
 
     IF ( TYPE_DB == DB_TYPE_WRK )THEN 
        ! find 1st and 2nd deriviative of u and
+	   IF( debug_c_diff_fast>=1) WRITE(*,'(A)') "Call 1 c_diff_fast() from user_Drhs()"
        CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
 
        ! find only first deriviativ e  u_prev_timestep
+	   IF( debug_c_diff_fast>=1) WRITE(*,'(A)') "Call 2 c_diff_fast() from user_Drhs()"
        CALL c_diff_fast(u_prev, du(ne+1:2*ne,:,:), du_dummy(1:ne,:,:), j_lev, ng, meth, 10, ne , 1, ne )
 
     ELSE !db
@@ -638,10 +651,15 @@ END FUNCTION user_rhs
        ! u(:, mn_var:mx_var) -> db%u(db_offset:mx_var-mn_var+1)
        ! db_offset = 1 
        CALL update_db_from_u(  u       , ng ,ne  , 1, ne, 1  ) !Load u
+	   hold_debug_zero_db=debug_zero_db  !debug
+	   debug_zero_db = .FALSE. ! db was already zeroed out above.. Cant do it again or we loose values	  
+  
        CALL update_db_from_u(  u_prev , ng ,ne  , 1, ne, ne+1  ) !Load u_prev offset in db by ne+1
+       debug_zero_db=hold_debug_zero_db !debug
 
        ! find 1st and 2nd deriviative of u and
        ! find only first deriviativ e  u_prev_timestep
+	   IF( debug_c_diff_fast>=1) WRITE(*,'(A)') "Call 1&2 c_diff_fast() from user_Drhs()"
        CALL c_diff_fast_db(du, d2u, j_lev, ng, meth, 11, 2*ne,&
             1,   &  ! MIN(mn_varD,mn_varD2)
             2*ne,&  ! MAX(mx_varD,mx_varD2)
@@ -652,12 +670,12 @@ END FUNCTION user_rhs
 
 !-----------------
 		IF( debug_c_diff_fast>=1) THEN
-		   PRINT *,'c_diff_fast() enter' !debug
+		   PRINT *,'c_diff_fastu() enter' !debug
 		   DO i = 1,ne
 			 WRITE(*,'( "minmax u(:,",i2.2,") ", 2(G20.12,1X) )') &
 				 i, MINVAL(u(:,i)),MAXVAL(u(:,i)) !debug 
 		   END DO 
-		   PRINT *,'c_diff_fast()' !debug
+		   PRINT *,'c_diff_fastu()' !debug
 		   DO i = 1,ne
 			 DO idim = 1,dim
 			   WRITE(*,'( "minmax du(",i2.2,":,",i2.2,") ", 2(G20.12,1X) )') &
@@ -673,12 +691,12 @@ END FUNCTION user_rhs
 			 END DO
 
 
-		   PRINT *,'c_diff_fast() enter' !debug
+		   PRINT *,'c_diff_fastu() enter' !debug
 		   DO i = 1,ne
 			 WRITE(*,'( "minmax u(:,",i2.2,") ", 2(G20.12,1X) )') &
 				 i, MINVAL(u_prev(:,i)),MAXVAL(u_prev(:,i)) !debug 
 		   END DO 
-		   PRINT *,'c_diff_fast()' !debug
+		   PRINT *,'c_diff_fastu()' !debug
 		   DO i = ne+1,2*ne
 			 DO idim = 1,dim
 			   WRITE(*,'( "minmax du(",i2.2,":,",i2.2,") ", 2(G20.12,1X) )') &
@@ -738,6 +756,7 @@ END FUNCTION user_rhs
     REAL (pr), DIMENSION (ne,ng,dim) :: du_prev_timestep
     REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
 
+	IF( debug_c_diff_fast>=1) WRITE(*,'(A)') "Call 1 c_diff_fast() from user_Drhs_diag()"
     CALL c_diff_fast(u_prev_timestep, du_prev_timestep, du_dummy, j_lev, ng, meth, 10, ne, 1, ne)
 
     !
