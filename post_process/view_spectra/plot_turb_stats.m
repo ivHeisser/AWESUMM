@@ -52,6 +52,7 @@ if(plotnum==4) ;lclr = lspec(4,:);end
 if(plotnum==5) ;lclr = lspec(5,:);end
 if(plotnum==6) ;lclr = lspec(6,:);end
 if(plotnum==7) ;lclr = lspec(7,:);end
+if(plotnum==8) ;lclr = lspec(8,:);end
 end
 
 % BW and color for thesis for presentation
@@ -63,8 +64,13 @@ if(plotnum==4) ;lclr = lspec(4,:);lclr_rts = [lspec(4,1:1), ':'];end
 if(plotnum==5) ;lclr = lspec(5,:);lclr_rts = [lspec(5,1:1), ':'];end
 if(plotnum==6) ;lclr = lspec(6,:);lclr_rts = [lspec(6,1:1), ':'];end
 if(plotnum==7) ;lclr = lspec(7,:);lclr_rts = [lspec(7,1:1), ':'];end
+if(plotnum==8) ;lclr = lspec(8,:);lclr_rts = [lspec(8,1:1), ':'];end
 end
+<<<<<<< .mine
+%lspec = [ 'k  ' ; 'r--' ; 'b-.' ; 'g: ' ; 'm  ' ; 'k: ' ; 'r: ' ]; %color
+=======
 %lspec = [ 'k  ' ; 'r--' ; 'b-.' ; 'g: ' ; 'm  ' ; 'k: ' ; 'ko ' ]; %color
+>>>>>>> .theirs
 lclr = lspec(plotnum,:);
 lclr_rts = [lspec(plotnum,1:1), ':'];
 

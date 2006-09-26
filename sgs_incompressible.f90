@@ -220,19 +220,15 @@ CONTAINS
    call input_logical ('do_const_k',do_const_k,'default', &
        ' Adjust eps for constant k_SGS')
 
-   !**************** variables specific to GDM model ******************************
-   IF( sgsmodel <= sgsmodel_GDM) THEN 
+   call input_real ('SGS_model_coef1',sgsmodel_coef1,'stop', &
+        ' sgsmodel_coef1 ! first model coefficient for model set by sgsmodel (see above)')
+   
+   call input_logical ('clip_nu_nut', clip_nu_nut, 'stop', &
+        ' clip_nu_nut ! clip nu+ nu_t if true')
+   
+   call input_logical ('clip_Cs', clip_Cs, 'stop', &
+        ' clip_Cs ! clip Cs if true')
 
-      call input_real ('SGS_model_coef1',sgsmodel_coef1,'stop', &
-           ' sgsmodel_coef1 ! first model coefficient for model set by sgsmodel (see above)')
-
-      call input_logical ('clip_nu_nut', clip_nu_nut, 'stop', &
-       ' clip_nu_nut ! clip nu+ nu_t if true')
-      
-      call input_logical ('clip_Cs', clip_Cs, 'stop', &
-           ' clip_Cs ! clip Cs if true')
-
-   END IF
    !**************** variables specific to LDM model ******************************
    IF( sgsmodel == sgsmodel_LDM) THEN 
 
@@ -1481,10 +1477,8 @@ CONTAINS
     ! (store LijMij in tau_ij(:,1) and
     ! store MijMij in tau_ij(:,2)
     !
-    trace(:) =  L(:,1)*SM(:,1) + L(:,2)*SM(:,2) + L(:,3)*SM(:,3) + &
+    L(:,1) =  L(:,1)*SM(:,1) + L(:,2)*SM(:,2) + L(:,3)*SM(:,3) + &
          2.0_pr *( L(:,4)*SM(:,4) + L(:,5)*SM(:,5) + L(:,6)*SM(:,6))
-
-    L(:,1) = trace(:)
 
     L(:,2) = SM(:,1)*SM(:,1) + SM(:,2)*SM(:,2) + SM(:,3)*SM(:,3) + &
          2.0_pr *( SM(:,4)*SM(:,4) + SM(:,5)*SM(:,5) + SM(:,6)*SM(:,6))
