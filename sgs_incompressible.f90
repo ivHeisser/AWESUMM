@@ -861,7 +861,7 @@ CONTAINS
        ! find Mij
        DO i=1,6
           PRINT *,' Mij =',Mcoeff ,'* |S>2eps| Sij>2eps - (|S|Sij )>2eps '
-          SM(:,i) = Mcoeff* SM(:,i) - tau_ij(:,i)
+          SM(:,i) =  tau_ij(:,i) - Mcoeff* SM(:,i) !Oleg: changed teh sign to be consistent with LDM 09/27/2006
        END DO
        
        !
@@ -929,11 +929,21 @@ CONTAINS
        ! (store LijMij in tau_ij(:,1) and
        ! store MijMij in tau_ij(:,2)
        !
-       tau_ij(:,1) = L(:,1)*SM(:,1) + L(:,2)*SM(:,2) + L(:,3)*SM(:,3) + &
+       L(:,1) = L(:,1)*SM(:,1) + L(:,2)*SM(:,2) + L(:,3)*SM(:,3) + &
             2.0_pr *( L(:,4)*SM(:,4) + L(:,5)*SM(:,5) + L(:,6)*SM(:,6))
        
-       tau_ij(:,2) = SM(:,1)*SM(:,1) + SM(:,2)*SM(:,2) + SM(:,3)*SM(:,3) + &
+       L(:,2) = SM(:,1)*SM(:,1) + SM(:,2)*SM(:,2) + SM(:,3)*SM(:,3) + &
             2.0_pr *( SM(:,4)*SM(:,4) + SM(:,5)*SM(:,5) + SM(:,6)*SM(:,6))
+
+
+       !
+       ! Mij definition including delta^2
+       !
+       IF ( deltaMij ) THEN !Oleg: added this option to be consistent with LDM 09/27/2006
+          L(:,1) = delta(:)**2 * L(:,1)
+          L(:,2) = delta(:)**4 * L(:,2)
+       END IF
+
        !
        ! find dynCs = <LijMij>/<MijMij> 
        ! 
@@ -941,7 +951,7 @@ CONTAINS
        ! to be logged in __.case_isoturb.log
        
        !possible different weigting delta(:)^(-n) to put more weight where small scales are, i.e. where dissipation is.
-       Cs = - 0.5* SUM(dA*tau_ij(:,1)) / SUM(dA*tau_ij(:,2))
+       Cs = 0.5_pr* SUM(dA*L(:,1)) / SUM(dA*L(:,2)) !Oleg: changed teh sign to be consistent with LDM 09/27/2006
        IF( sgsmodel_coef1 /= 0.0_pr ) THEN 
           Cs =  Cs * sgsmodel_coef1 !damping of global dynamic coefficient
           PRINT *, 'sgs_GDM_model() Setting  Cs =  Cs * sgsmodel_coef1 '
@@ -966,7 +976,7 @@ CONTAINS
     IF( sgsmodel == sgsmodel_fixSM .OR. sgsmodel == sgsmodel_GDM ) THEN 
        nu_t(:) =  Cs * Smod(:)
     ELSE IF( sgsmodel == sgsmodel_dynSM ) THEN !find local Cs
-       nu_t(:) = - 0.5 *tau_ij(:,1)/ tau_ij(:,2)
+       nu_t(:) = 0.5_pr *L(:,1)/ L(:,2) !Oleg: changed the sign to be consistent with LDM 09/27/2006
        IF( sgsmodel_coef1 /= 0.0_pr ) THEN
           nu_t(:) =   nu_t(:) * sgsmodel_coef1
           PRINT *, 'sgs_dynSM_model() Setting  Clocal(:) =  Clocal(:) * sgsmodel_coef1 '
@@ -979,16 +989,18 @@ CONTAINS
        nu_t(:) =  nu_t(:) * Smod(:)
        PRINT *, 'nu_t before clipping: MINMAXVAL (nu_t(:) ) ', MINVAL (nu_t(:) ), MAXVAL (nu_t(:) )
        PRINT *,'Dynamic Smagorinski Coeff = ', Cs
-       
-       ! clip nu + nu_t(:) if called for
-       !
-       IF( clip_nu_nut ) THEN
-          PRINT *, 'Dyn_Smag number of points of (nu +  nu_t(:)) < 0.0 =',&
-               COUNT( nu + nu_t(:) < 0.0_pr )
-          nu_t(:) =  MAX( nu_t(:), -nu )
-          PRINT *, 'nu_t after clipping: MINMAXVAL (nu_t(:) ) ', MINVAL (nu_t(:) ), MAXVAL (nu_t(:) )
-       END IF
     ENDIF
+
+    IF( deltaMij ) nu_t(:) =  delta(:)**2 * nu_t(:) !Oleg: added this option to be consistent with LDM 09/27/2006
+    !
+    ! clip nu + nu_t(:) if called for
+    !
+    IF( clip_nu_nut ) THEN !Oleg: this is moved, to ensure that clipping is done even for global model.
+       PRINT *, 'Dyn_Smag number of points of (nu +  nu_t(:)) < 0.0 =',&
+            COUNT( nu + nu_t(:) < 0.0_pr )
+       nu_t(:) =  MAX( nu_t(:), -nu )
+       PRINT *, 'nu_t after clipping: MINMAXVAL (nu_t(:) ) ', MINVAL (nu_t(:) ), MAXVAL (nu_t(:) )
+    END IF
 
     DO ie = 1, 6
        tau_ij(:,ie) = 2.0_pr * nu_t(:) * S_ij(:,ie) !SGS stress
@@ -1516,7 +1528,7 @@ CONTAINS
 
     ! In first iteration this is really LijMij/MijMij
     ! but in subsequent iteration it will be Ilm/Imm
-    Cs =  0.5* SUM(dA*u_in(:,n_var_Ilm) ) / SUM(dA*u_in(:,n_var_Imm))
+    Cs =  0.5_pr* SUM(dA*u_in(:,n_var_Ilm) ) / SUM(dA*u_in(:,n_var_Imm))
 
     IF( sgsmodel_coef1 /= 0.0_pr ) THEN
        Cs =  Cs * sgsmodel_coef1
@@ -1532,7 +1544,7 @@ CONTAINS
        ! initialize Ilm = Cseps^2 * Imm 
        u_in(:,n_var_Ilm) = 2.0_pr* Cs * u_in(:,n_var_Imm)
        !TEST
-       !Cs_tmp =  0.5* SUM(dA*u_in(:,n_var_Ilm) ) / SUM(dA*u_in(:,n_var_Imm))
+       !Cs_tmp =  0.5_pr* SUM(dA*u_in(:,n_var_Ilm) ) / SUM(dA*u_in(:,n_var_Imm))
        !PRINT *,'Dynamic Smagorinski Coeff, based on  u_in(:,n_var_Ilm) = Cs * u_in(:,n_var_Imm) = ', Cs_tmp
     END IF
 
@@ -1556,7 +1568,7 @@ CONTAINS
     !  PRINT *,'clipping Ilm < 0.0 to 0.0 '
     !  u_in(:,n_var_Ilm) = MAX( u_in(:,n_var_Ilm) , 0.0_pr ) ! clip all LijMij < 0.0 to 0.0 
 
-    nu_t(:) =  0.5 * u_in(:,n_var_Ilm)/ u_in(:,n_var_Imm) !- is different from GDM since definition of Mij is different
+    nu_t(:) =  0.5_pr * u_in(:,n_var_Ilm)/ u_in(:,n_var_Imm) !- is different from GDM since definition of Mij is different
     !       IF( sgsmodel_coef1 /= 0.0_pr ) THEN
     !          nu_t(:) =   nu_t(:) * sgsmodel_coef1
     !          PRINT *, 'sgs_GDM_model() Setting  Clocal(:) =  Clocal(:) * sgsmodel_coef1 '
@@ -1863,7 +1875,7 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_in
     REAL (pr), DIMENSION (1:nlocal,6), INTENT (INOUT) :: SM, S, S2, L
     REAL (pr), DIMENSION (1:nlocal), INTENT (INOUT) :: SMmod, Smod, Smod2, trace, eps_sgs 
-    REAL (PR), INTENT(OUT) :: ttke
+    REAL (PR), INTENT(INOUT) :: ttke
 
     !===================== EPSsgs ================================ 
 
@@ -2041,11 +2053,11 @@ CONTAINS
     !
     IF( init_flag ) THEN
        u_in(:,n_var_k) = 0.5_pr*trace(:)
-       IF(Mcoeff > 1.0_pr)  u_in(:,n_var_k) = u_in(:,n_var_k) 
        PRINT *,'no.times Ksgs<0', COUNT(u_in(:,n_var_k) < 0.0_pr)
        u_in(:,n_var_k) = ABS( u_in(:,n_var_k) )
        ttKsgs = SUM( (dA(:)/sumdA)*u_in(:,n_var_k) )
        PRINT *, 'total Ksgs =', ttKsgs, ttKsgs/ttke
+       u_in(:,n_var_k) = u_in(:,n_var_k)/ttKsgs*( eps**2*ttke )
        IF( alpha_k > 0.0_pr) THEN 
           !rescaling, so Ksgs has prescribed value
           IF(ttKsgs > 0.0_pr) THEN
@@ -2186,7 +2198,7 @@ CONTAINS
        STOP
     END IF
 
-    nu_t(:) = 0.075_pr*delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))
+    nu_t(:) = 0.015_pr*delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))
     DO i = 1, nlocal
       tau_ij(i,:) = 2.0_pr*nu_t(i)*S(i,:)
     ENDDO
