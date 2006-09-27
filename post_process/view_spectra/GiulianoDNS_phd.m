@@ -5,8 +5,7 @@ function GiulianoDNS_phd( dofilt,loc )
 
 %DNS data file in loc
 
-
-lw = 3
+global lw
      maxtke = 495.21 % nc.0 DNS file
     maxdiss = 0.51915E+04 % nc.0 DNS file
 st1tke =   0.25505E+03 %station 1 nc.1000

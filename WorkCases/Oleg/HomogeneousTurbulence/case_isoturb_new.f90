@@ -122,7 +122,6 @@ CONTAINS
     ! each time step, which are saved, and for which we have an exect solutiuon we want to check at each time step
     !
 
-
     !
     ! setup which components we will base grid adaptation on.
     ! Adapt on the 3 velocity components
@@ -751,8 +750,6 @@ END FUNCTION user_rhs
     LOGICAL , SAVE :: start = .TRUE.
 
     !USER may define additional statistics ouutput here.
-
-    IF(sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, startup_flag)
 
   END SUBROUTINE user_stats
 

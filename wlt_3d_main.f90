@@ -118,7 +118,9 @@ PROGRAM wavelet_transform
   !
   j_lev_old = 0
   j_lev_a   = 0
-  
+  j_mx      = 0 ! must be zero so that in read_solution if it is still zero it will be
+                ! set to j_mx_read (from .res file) for post processing code.
+  j_mn      = 0
   
   !
   ! Read in command line arguments

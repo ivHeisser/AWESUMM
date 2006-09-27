@@ -31,10 +31,6 @@
 ! j_mn min wavelet level
 ! j_init min wavelet level during reading any initial data and intial grid adaptation
 !*********************************************************
-!
-! Test to see if can commit changes to trunk
-!    
-!
 MODULE wlt_vars
   USE precision
 ! Lines starting with !$ are only compiled if for openMP

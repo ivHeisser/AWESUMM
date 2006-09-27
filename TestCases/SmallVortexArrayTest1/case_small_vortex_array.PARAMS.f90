@@ -9,4 +9,5 @@ MODULE user_case_db
   !
   INTEGER , PARAMETER :: n_var_db =  7  !3d
   INTEGER , PARAMETER :: max_dim  = 3   ! maximum dimension in DB
+
 END MODULE user_case_db
