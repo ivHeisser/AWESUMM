@@ -21,7 +21,7 @@ MODULE SGS_incompressible
 
   INTEGER :: SGS_TimeIntegrationType, N_SGS_TimeIntegration
   REAL (pr) :: nu ! kinematic viscosity (1/Re) - need this in this module for clipping 
-  REAL (pr) :: Cs ! smagorinski model coefficient
+  REAL (pr) :: Cs ! Smagorinsky model coefficient
   INTEGER :: mdl_form
   REAL (PR) :: sgsmodel_coef1 ! first model coefficient for model set by sgsmodel (see above)
   REAL (pr) :: LDMtheta !time constant for Langrangian model
@@ -63,10 +63,10 @@ MODULE SGS_incompressible
 
 ! Model numbers
   INTEGER, PARAMETER:: sgsmodel_none  = 0 ! 0 - none 
-  INTEGER, PARAMETER:: sgsmodel_fixSM = 1 ! 1 - fixed parameter Smagorinski (fixSM)
-  INTEGER, PARAMETER:: sgsmodel_dynSM = 2 ! 2 - local dynamic Smagorinski model (dynSM)
+  INTEGER, PARAMETER:: sgsmodel_fixSM = 1 ! 1 - fixed parameter Smagorinsky (fixSM)
+  INTEGER, PARAMETER:: sgsmodel_dynSM = 2 ! 2 - local dynamic Smagorinsky model (dynSM)
   INTEGER, PARAMETER:: sgsmodel_GDM   = 3 ! 3 - global dynamic Smagorinsky (GDM), 
-  INTEGER, PARAMETER:: sgsmodel_LDM   = 4 ! 4 - Lagrangian dynamic model (LDM)
+  INTEGER, PARAMETER:: sgsmodel_LDM   = 4 ! 4 - Lagrangian dynamic Smagorinsky model (LDM)
   INTEGER, PARAMETER:: sgsmodel_DSM   = 5 ! 5 - dynamic structure model (DSM), 
   INTEGER, PARAMETER:: sgsmodel_LKM   = 6 ! 6 - localized kinetic energy based model (LKM)
   INTEGER, PARAMETER:: sgsmodel_LDKMB = 7 ! 7 - localized dynamic(based on Bardina) kinetic energy based model (LDKMB)
@@ -487,7 +487,7 @@ CONTAINS
        WRITE(*,'(" (Approximate) TKE =",E12.5)')  ttke
        IF(sgsmodel >= sgsmodel_DSM .AND. sgsmodel <= sgsmodel_LDKMG) &
             WRITE(*,'(" (Approximate) TKsgs =",E12.5," TKsgs/TKE=",E12.5)')  tSGSke, tSGSke/ttke
-       IF(sgsmodel <= sgsmodel_LDM) PRINT *,' Smagorinski Mdl. Coeff. Cs = ', Cs
+       IF(sgsmodel <= sgsmodel_LDM) PRINT *,' Smagorinsky Mdl. Coeff. Cs = ', Cs
        PRINT *,' total_resolved_diss = ',total_resolved_diss
        PRINT *,' total_sgs_diss = ',total_sgs_diss
 
@@ -690,11 +690,11 @@ CONTAINS
     
     !find nu_t turbulent eddy viscosity
     SELECT CASE (sgsmodel)
-    CASE(sgsmodel_fixSM, sgsmodel_dynSM, sgsmodel_GDM) !constant(1) and dynamic(2-3) coefficient Smagorinski
+    CASE(sgsmodel_fixSM, sgsmodel_dynSM, sgsmodel_GDM) !constant(1) and dynamic(2-3) coefficient Smagorinsky
        CALL sgs_GDM_model( u(1:nlocal,1:dim), tau_ij, nu_t,  nlocal) ! I am passing the tensor, since there is no need to calculate it again. 
        ! output: tau_ij <- tau_ij, 
        !         nu_t <- nu_t
-    CASE (sgsmodel_LDM) !Lagrangian dynamic coefficient Smagorinski (LDM)
+    CASE (sgsmodel_LDM) !Lagrangian dynamic coefficient Smagorinsky (LDM)
        CALL sgs_LDM_model ( u, tau_ij, nu_t,  nlocal, init_flag ) 
     CASE (sgsmodel_DSM, sgsmodel_LKM, sgsmodel_LDKMB, sgsmodel_LDKMG )!Ksgs based models
        CALL sgs_Kbased_model ( u, tau_ij, nu_t,  nlocal, init_flag ) 
@@ -766,6 +766,162 @@ CONTAINS
 
   END SUBROUTINE const_SGS_dissipation
 
+  !****************************************************************************************
+  !*                              Smagorinsky-type Models                                 *
+  !****************************************************************************************
+  ! this subroutine is common for all Smagorinsky type models: 1-4
+  
+  SUBROUTINE sgs_Smagorinsky_model(u_in,  tau_ij, L, S_ij, nu_t, Smod, Smod2, nlocal) 
+    IMPLICIT NONE
+    INTEGER,    INTENT (IN) :: nlocal
+    REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: u_in
+    REAL (pr), DIMENSION (1:nlocal,6), INTENT (INOUT) :: tau_ij, L, S_ij
+    REAL (pr), DIMENSION (1:nlocal), INTENT (INOUT) :: nu_t, Smod, Smod2
+    REAL (pr), DIMENSION (1:nlocal) :: trace
+    REAL (pr), DIMENSION (1:nlocal,6) :: SM 
+    INTEGER :: i
+
+    PRINT *,'SUM(u_g_mdl_gridfilt_mask) ', SUM(u_g_mdl_gridfilt_mask)
+    PRINT *,'SUM(u_g_mdl_testfilt_mask) ', SUM(u_g_mdl_testfilt_mask)
+    PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)
+ 
+    L(:,4:6) = u_in(:,1:3)  
+    IF(mdl_filt_type_grid ==0) THEN
+       !Sij are alredy calculated if no additional filtering is done
+       S_ij = tau_ij
+       Smod(:)=nu_t(:)
+    ELSE
+       !
+       ! grid filter u_in, Save it in L(:,4:6)
+       !
+       CALL wlt_filt_wmask( L(:,4:6),3,u_g_mdl_gridfilt_mask)
+       ! find Sij (based on grid filtered u) & ||S_gridfilt||
+       CALL Sij( L(:,4:6),nlocal, s_ij, Smod )
+    END IF
+
+    ! find ||S_gridfilt|| Sij_gridfilt (6 components)
+    DO i=1,6
+       tau_ij(:,i) =  Smod(:) * s_ij(:,i)
+    END DO
+    !
+    ! test filter ||S_gridfilt|| Sij_gridfilt 
+    !
+    CALL wlt_filt_wmask(tau_ij,6,u_g_mdl_testfilt_mask)
+
+    ! now tau_ij == ( ||S_gridfilt|| Sij_gridfilt )_testfilt
+
+    ! 
+    !  test filter u and save in L(:,1:3)
+    ! 
+    L(:,1:3) = u_in(:,1:3)
+    CALL wlt_filt_wmask(L(:,1:3) ,3,u_g_mdl_testfilt_mask) 
+
+    ! find Sij based on the test filtered  u
+    CALL Sij( L(:,1:3) ,nlocal, SM, Smod2 )
+    ! now SM is S_ij
+    ! Smod2 is ||S_testfilt||
+
+    ! find ||S>2eps|| Sij>2eps (6 components)
+    DO i=1,6
+       SM(:,i) = Smod2(:) * SM(:,i)
+    END DO
+    !now SM == ||S>2eps|| Sij>2eps
+
+    !
+    ! find Mij
+    DO i=1,6
+       PRINT *,' Mij =',Mcoeff ,'*  (|S|Sij )>2eps - |S>2eps| Sij>2eps '
+       SM(:,i) =  tau_ij(:,i) - Mcoeff* SM(:,i) 
+    END DO
+
+    !
+    ! Subtract trace for Mij (in SM)
+    ! only makes sense in dim=3 case
+    !
+    trace(:) = (SM(:,1) + SM(:,2) + SM(:,3)) 
+    IF( Mijtraceless ) THEN
+       DO i=1,nlocal
+          trace(i) =  trace(i)/3.0_pr
+          SM(i,1:3) = SM(i,1:3) - trace(i)
+       END DO
+       trace(:) = (SM(:,1) + SM(:,2) + SM(:,3)) 
+    END IF
+
+    !
+    ! find u_gridfilt u_gridfilt
+    !note   L(:,4:6) = u_in(:,1:3)_gridfilt
+    tau_ij(:,1) = L(:,4) * L(:,4) !u_in(:,1) * u_in(:,1)
+    tau_ij(:,2) = L(:,5) * L(:,5) !u_in(:,2) * u_in(:,2)
+    tau_ij(:,3) = L(:,6) * L(:,6) !u_in(:,3) * u_in(:,3)
+    tau_ij(:,4) = L(:,4) * L(:,5) !u_in(:,1) * u_in(:,2)
+    tau_ij(:,5) = L(:,4) * L(:,6) !u_in(:,1) * u_in(:,3)
+    tau_ij(:,6) = L(:,5) * L(:,6) !u_in(:,2) * u_in(:,3)
+
+    !
+    ! The first version is Lij = (ugrid ugrid)_test - u_test u_test
+    !
+    IF( .NOT. DynMdlFiltLijLast ) THEN
+       CALL wlt_filt_wmask(tau_ij(:,1:6) ,6,u_g_mdl_testfilt_mask) !testfilt Lij 
+    END IF
+
+    !
+    ! find Lij, Note that u_test is in L(:,1:3)
+    ! so the order is important here.
+    !
+    L(:,4) = tau_ij(:,4) - L(:,1) * L(:,2)
+    L(:,5) = tau_ij(:,5) - L(:,1) * L(:,3)
+    L(:,6) = tau_ij(:,6) - L(:,2) * L(:,3)
+    L(:,1) = tau_ij(:,1) - L(:,1) * L(:,1)
+    L(:,2) = tau_ij(:,2) - L(:,2) * L(:,2)
+    L(:,3) = tau_ij(:,3) - L(:,3) * L(:,3)
+
+    !
+    ! The second  version is Lij = (ugrid ugrid - u_test u_test )_test
+    !
+    IF(  DynMdlFiltLijLast ) THEN
+       CALL wlt_filt_wmask(L(:,1:6) ,6,u_g_mdl_testfilt_mask) !testfilt Lij 
+    END IF
+
+    !
+    ! Subtract trace for Lij (in SM)
+    ! only makes sense in dim=3 case
+    !
+    trace(:) = (L(:,1) + L(:,2) + L(:,3)) 
+    PRINT *,'Lij(), MINMAXVAL(trace(Lij)) =', MINVAL(trace),MAXVAL(trace)
+    IF( Lijtraceless ) THEN
+       DO i=1,nlocal
+          trace(i) =  trace(i)/3.0_pr
+          L(i,1:3) = L(i,1:3) - trace(i)
+       END DO
+       trace(:) = (L(:,1) + L(:,2) + L(:,3)) 
+       PRINT *,'Lij()_traceless, MINMAXVAL(trace(Lij)) =', MINVAL(trace),MAXVAL(trace)
+    END IF
+    !
+    ! find find LijMij and MijMij
+    ! (store LijMij in tau_ij(:,1) and
+    ! store MijMij in tau_ij(:,2)
+    !
+    L(:,1) =  L(:,1)*SM(:,1) + L(:,2)*SM(:,2) + L(:,3)*SM(:,3) + &
+         2.0_pr *( L(:,4)*SM(:,4) + L(:,5)*SM(:,5) + L(:,6)*SM(:,6))
+
+    L(:,2) = SM(:,1)*SM(:,1) + SM(:,2)*SM(:,2) + SM(:,3)*SM(:,3) + &
+         2.0_pr *( SM(:,4)*SM(:,4) + SM(:,5)*SM(:,5) + SM(:,6)*SM(:,6))
+
+    !  print *,'no.times LijMij<0', count( L:,1) < 0.0_pr)
+    !  PRINT *,'MINMAX LijMij', MINVAL( L(:,1) ), MAXVAL( L(:,1) )
+    !  PRINT *,'clipping LijMij < 0.0 to 0.0 '
+    !  L(:,1) = MAX( L(:,1) , 0.0_pr )
+
+
+    !
+    ! Mij definition including delta^2
+    !
+    IF ( deltaMij ) THEN
+       L(:,1) = delta(:)**2 * L(:,1)
+       L(:,2) = delta(:)**4 * L(:,2)
+    END IF
+
+  END SUBROUTINE sgs_Smagorinsky_model
 
   !****************************************************************************************
   !*                           Global Dynamic Smagorinsky Model (GDM)                     *
@@ -790,8 +946,8 @@ CONTAINS
     REAL (pr), DIMENSION (1:nlocal,6), INTENT (INOUT) :: tau_ij
     REAL (pr), DIMENSION (1:nlocal), INTENT (INOUT) :: nu_t ! dynamic smagorinski coeffient
     REAL (pr), DIMENSION (1:nlocal,6) :: S_ij
-    REAL (pr), DIMENSION (1:nlocal) :: Smod, Smod2, trace
-    REAL (pr), DIMENSION (1:nlocal,6) :: SSijgeps,SM, L 
+    REAL (pr), DIMENSION (1:nlocal) :: Smod, Smod2
+    REAL (pr), DIMENSION (1:nlocal,6) :: L 
     REAL (pr) :: rescale_tau_ij, eps_scale
     INTEGER :: i, ie
 
@@ -807,143 +963,12 @@ CONTAINS
     END IF
 
     PRINT *,'In sgs_GDM_model() '
-    PRINT *,'SUM(u_g_mdl_gridfilt_mask) ', SUM(u_g_mdl_gridfilt_mask)
-    PRINT *,'SUM(u_g_mdl_testfilt_mask) ', SUM(u_g_mdl_testfilt_mask)
-    PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)
-    
-    IF(mdl_filt_type_grid ==0) THEN
-       !Sij are alredy calculated if no additional filtering is done
-       S_ij = tau_ij
-       Smod(:)=nu_t(:)
-    ELSE
-       !
-       ! grid filter u_in, Save it in L(:,4:6)
-       !
-       L(:,4:6) = u_in(:,1:3)  
-       CALL wlt_filt_wmask( L(:,4:6),3,u_g_mdl_gridfilt_mask)
-       
-       ! find Sij (based on grid filtered u) & ||S_gridfilt||
-       CALL Sij( L(:,4:6),nlocal, s_ij, Smod )
-    END IF
 
+    CALL sgs_Smagorinsky_model(u_in(1:nlocal,1:dim), tau_ij, L, S_ij, nu_t, Smod, Smod2, nlocal)
+    
     IF(sgsmodel == sgsmodel_fixSM ) THEN
        Cs = sgsmodel_coef1
     ELSE IF(sgsmodel == sgsmodel_dynSM .OR. sgsmodel == sgsmodel_GDM) THEN
-       ! find ||S_gridfilt|| Sij_gridfilt (6 components)
-       DO i=1,6
-          tau_ij(:,i) =  Smod(:) * s_ij(:,i)
-       END DO
-       !
-       ! test filter ||S_gridfilt|| Sij_gridfilt 
-       !
-       CALL wlt_filt_wmask(tau_ij,6,u_g_mdl_testfilt_mask)
-       
-       ! now tau_ij == ( ||S_gridfilt|| Sij_gridfilt )_testfilt
-       
-       ! 
-       !  test filter u and save in L(:,1:3)
-       ! 
-       L(:,1:3) = u_in(:,1:3)
-       CALL wlt_filt_wmask(L(:,1:3) ,3,u_g_mdl_testfilt_mask) 
-       
-       ! find Sij based on the test filtered  u
-       CALL Sij( L(:,1:3) ,nlocal, SM, Smod2 )
-       ! now SM is S_ij
-       ! now ||S>2eps|| (store it in Smod2 )
-       
-       ! find ||S>2eps|| Sij>2eps (6 components)
-       DO i=1,6
-          SM(:,i) = Smod2(:) * SM(:,i)
-       END DO
-       !now SM == ||S>2eps|| Sij>2eps
-       
-       !
-       ! find Mij
-       DO i=1,6
-          PRINT *,' Mij =',Mcoeff ,'* |S>2eps| Sij>2eps - (|S|Sij )>2eps '
-          SM(:,i) =  tau_ij(:,i) - Mcoeff* SM(:,i) !Oleg: changed teh sign to be consistent with LDM 09/27/2006
-       END DO
-       
-       !
-       ! Subtract trace for Mij (in SM)
-       ! only makes sense in dim=3 case
-       !
-       trace(:) = (SM(:,1) + SM(:,2) + SM(:,3)) 
-       IF( Mijtraceless ) THEN
-          DO i=1,nlocal
-             trace(i) =  trace(i)/3.0_pr
-             SM(i,1:3) = SM(i,1:3) - trace(i)
-          END DO
-          trace(:) = (SM(:,1) + SM(:,2) + SM(:,3)) 
-       END IF
-       
-       !
-       ! find u_gridfilt u_gridfilt
-       !note   L(:,4:6) = u_in(:,1:3)_gridfilt
-       tau_ij(:,1) = L(:,4) * L(:,4) !u_in(:,1) * u_in(:,1)
-       tau_ij(:,2) = L(:,5) * L(:,5) !u_in(:,2) * u_in(:,2)
-       tau_ij(:,3) = L(:,6) * L(:,6) !u_in(:,3) * u_in(:,3)
-       tau_ij(:,4) = L(:,4) * L(:,5) !u_in(:,1) * u_in(:,2)
-       tau_ij(:,5) = L(:,4) * L(:,6) !u_in(:,1) * u_in(:,3)
-       tau_ij(:,6) = L(:,5) * L(:,6) !u_in(:,2) * u_in(:,3)
-       
-       !
-       ! The first version is Lij = (ugrid ugrid)_test - u_test u_test
-       !
-       IF( .NOT. DynMdlFiltLijLast ) THEN
-          CALL wlt_filt_wmask(tau_ij(:,1:6) ,6,u_g_mdl_testfilt_mask) !testfilt Lij 
-       END IF
-       
-       !
-       ! find Lij, Note that u_test is in L(:,1:3)
-       ! so the order is important here.
-       !
-       L(:,4) = tau_ij(:,4) - L(:,1) * L(:,2)
-       L(:,5) = tau_ij(:,5) - L(:,1) * L(:,3)
-       L(:,6) = tau_ij(:,6) - L(:,2) * L(:,3)
-       L(:,1) = tau_ij(:,1) - L(:,1) * L(:,1)
-       L(:,2) = tau_ij(:,2) - L(:,2) * L(:,2)
-       L(:,3) = tau_ij(:,3) - L(:,3) * L(:,3)
-       
-       !
-       ! The second  version is Lij = (ugrid ugrid - u_test u_test )_test
-       !
-       IF(  DynMdlFiltLijLast ) THEN
-          CALL wlt_filt_wmask(L(:,1:6) ,6,u_g_mdl_testfilt_mask) !testfilt Lij 
-       END IF
-       
-       !
-       ! Subtract trace for Lij (in SM)
-       ! only makes sense in dim=3 case
-       !
-       trace(:) = (L(:,1) + L(:,2) + L(:,3)) 
-       IF( Lijtraceless ) THEN
-          DO i=1,nlocal
-             trace(i) =  trace(i)/3.0_pr
-             L(i,1:3) = L(i,1:3) - trace(i)
-          END DO
-          trace(:) = (L(:,1) + L(:,2) + L(:,3)) 
-       END IF
-       !
-       ! find find LijMij and MijMij
-       ! (store LijMij in tau_ij(:,1) and
-       ! store MijMij in tau_ij(:,2)
-       !
-       L(:,1) = L(:,1)*SM(:,1) + L(:,2)*SM(:,2) + L(:,3)*SM(:,3) + &
-            2.0_pr *( L(:,4)*SM(:,4) + L(:,5)*SM(:,5) + L(:,6)*SM(:,6))
-       
-       L(:,2) = SM(:,1)*SM(:,1) + SM(:,2)*SM(:,2) + SM(:,3)*SM(:,3) + &
-            2.0_pr *( SM(:,4)*SM(:,4) + SM(:,5)*SM(:,5) + SM(:,6)*SM(:,6))
-
-
-       !
-       ! Mij definition including delta^2
-       !
-       IF ( deltaMij ) THEN !Oleg: added this option to be consistent with LDM 09/27/2006
-          L(:,1) = delta(:)**2 * L(:,1)
-          L(:,2) = delta(:)**4 * L(:,2)
-       END IF
-
        !
        ! find dynCs = <LijMij>/<MijMij> 
        ! 
@@ -1324,7 +1349,7 @@ CONTAINS
   END SUBROUTINE LDM_Drhs_diag
 
   !
-  ! find turbulent eddy viscosity for dynamic smagorinski  model using 
+  ! find turbulent eddy viscosity for dynamic Smagorinsky  model using 
   ! Meneveau's langrangian model avereraging
   !
   ! In this routine we calculate nu_t based on the current value of Ilm, Imm which are convected scalars
@@ -1346,17 +1371,17 @@ CONTAINS
     LOGICAL, INTENT (IN) :: init_flag !true if we are initializing the model
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_in
     REAL (pr), DIMENSION (1:nlocal,6), INTENT (INOUT) :: tau_ij
-    REAL (pr), DIMENSION (1:nlocal), INTENT (INOUT) :: nu_t ! dynamic smagorinski coeffient
+    REAL (pr), DIMENSION (1:nlocal), INTENT (INOUT) :: nu_t ! dynamic Smagorinsky coeffient
 
     REAL (pr), DIMENSION (1:nlocal,6) :: s_ij 
-    REAL (pr), DIMENSION (1:nlocal) :: Smod, Smod2, trace
+    REAL (pr), DIMENSION (1:nlocal) :: Smod, Smod2
     REAL (pr), DIMENSION (1:nlocal,6) :: SM, L 
     REAL (pr) :: rescale_tau_ij, eps_scale, rescale_Ilm
-    INTEGER :: i, ie, k, ii, j, j_df, wlt_type, face_type, idim
-    INTEGER, PARAMETER :: n_filt_repeat = 3
+    INTEGER :: i, ie, ii
+    INTEGER, PARAMETER :: n_filt_repeat = 1 !Oleg, I wasexperimenting with this at CTR and forgot to change to 1
 
     IF( dim /= 3 ) THEN
-       PRINT *, 'Error, Dynamic smagorinski model is only defined for 3D simulations'
+       PRINT *, 'Error, Dynamic Sagorinsky del is only defined for 3D simulations'
        PRINT *, 'Exiting...'
        STOP
     END IF
@@ -1368,147 +1393,8 @@ CONTAINS
 
     PRINT *,'sgs_LDM_model(), LDMtheta = ', LDMtheta
     PRINT *,'In sgs_LDM_model() '
-    PRINT *,'SUM(u_g_mdl_gridfilt_mask) ', SUM(u_g_mdl_gridfilt_mask)
-    PRINT *,'SUM(u_g_mdl_testfilt_mask) ', SUM(u_g_mdl_testfilt_mask)
-    PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)
- 
-    IF(mdl_filt_type_grid ==0) THEN
-       !Sij are alredy calculated if no additional filtering is done
-       S_ij = tau_ij
-       Smod(:)=nu_t(:)
-    ELSE
-       !
-       ! grid filter u_in, Save it in L(:,4:6)
-       !
-       L(:,4:6) = u_in(:,1:3)  
-       CALL wlt_filt_wmask( L(:,4:6),3,u_g_mdl_gridfilt_mask)
-       
-       ! find Sij (based on grid filtered u) & ||S_gridfilt||
-       CALL Sij( L(:,4:6),nlocal, s_ij, Smod )
-    END IF
 
-    ! find ||S_gridfilt|| Sij_gridfilt (6 components)
-    DO i=1,6
-       tau_ij(:,i) =  Smod(:) * s_ij(:,i)
-    END DO
-    !
-    ! test filter ||S_gridfilt|| Sij_gridfilt 
-    !
-    CALL wlt_filt_wmask(tau_ij,6,u_g_mdl_testfilt_mask)
-
-    ! now tau_ij == ( ||S_gridfilt|| Sij_gridfilt )_testfilt
-
-    ! 
-    !  test filter u and save in L(:,1:3)
-    ! 
-    L(:,1:3) = u_in(:,1:3)
-    CALL wlt_filt_wmask(L(:,1:3) ,3,u_g_mdl_testfilt_mask) 
-
-    ! find Sij based on the test filtered  u
-    CALL Sij( L(:,1:3) ,nlocal, SM, Smod2 )
-    ! now SM is S_ij
-    ! Smod2 is ||S_testfilt||
-
-    ! find ||S>2eps|| Sij>2eps (6 components)
-    DO i=1,6
-       SM(:,i) = Smod2(:) * SM(:,i)
-    END DO
-    !now SM == ||S>2eps|| Sij>2eps
-
-    !
-    ! find Mij
-    DO i=1,6
-       PRINT *,' Mij =',Mcoeff ,'*  (|S|Sij )>2eps - |S>2eps| Sij>2eps '
-       SM(:,i) =  tau_ij(:,i) - Mcoeff* SM(:,i) 
-    END DO
-
-    !
-    ! Subtract trace for Mij (in SM)
-    ! only makes sense in dim=3 case
-    !
-    trace(:) = (SM(:,1) + SM(:,2) + SM(:,3)) 
-    IF( Mijtraceless ) THEN
-       DO i=1,nlocal
-          trace(i) =  trace(i)/3.0_pr
-          SM(i,1:3) = SM(i,1:3) - trace(i)
-       END DO
-       trace(:) = (SM(:,1) + SM(:,2) + SM(:,3)) 
-    END IF
-
-    !
-    ! find u_gridfilt u_gridfilt
-    !note   L(:,4:6) = u_in(:,1:3)_gridfilt
-    tau_ij(:,1) = L(:,4) * L(:,4) !u_in(:,1) * u_in(:,1)
-    tau_ij(:,2) = L(:,5) * L(:,5) !u_in(:,2) * u_in(:,2)
-    tau_ij(:,3) = L(:,6) * L(:,6) !u_in(:,3) * u_in(:,3)
-    tau_ij(:,4) = L(:,4) * L(:,5) !u_in(:,1) * u_in(:,2)
-    tau_ij(:,5) = L(:,4) * L(:,6) !u_in(:,1) * u_in(:,3)
-    tau_ij(:,6) = L(:,5) * L(:,6) !u_in(:,2) * u_in(:,3)
-
-    !
-    ! The first version is Lij = (ugrid ugrid)_test - u_test u_test
-    !
-    IF( .NOT. DynMdlFiltLijLast ) THEN
-       CALL wlt_filt_wmask(tau_ij(:,1:6) ,6,u_g_mdl_testfilt_mask) !testfilt Lij 
-    END IF
-
-    !
-    ! find Lij, Note that u_test is in L(:,1:3)
-    ! so the order is important here.
-    !
-    L(:,4) = tau_ij(:,4) - L(:,1) * L(:,2)
-    L(:,5) = tau_ij(:,5) - L(:,1) * L(:,3)
-    L(:,6) = tau_ij(:,6) - L(:,2) * L(:,3)
-    L(:,1) = tau_ij(:,1) - L(:,1) * L(:,1)
-    L(:,2) = tau_ij(:,2) - L(:,2) * L(:,2)
-    L(:,3) = tau_ij(:,3) - L(:,3) * L(:,3)
-
-    !
-    ! The second  version is Lij = (ugrid ugrid - u_test u_test )_test
-    !
-    IF(  DynMdlFiltLijLast ) THEN
-       CALL wlt_filt_wmask(L(:,1:6) ,6,u_g_mdl_testfilt_mask) !testfilt Lij 
-    END IF
-
-    !
-    ! Subtract trace for Lij (in SM)
-    ! only makes sense in dim=3 case
-    !
-    trace(:) = (L(:,1) + L(:,2) + L(:,3)) 
-    PRINT *,'Lij(), MINMAXVAL(trace(Lij)) =', MINVAL(trace),MAXVAL(trace)
-    IF( Lijtraceless ) THEN
-       DO i=1,nlocal
-          trace(i) =  trace(i)/3.0_pr
-          L(i,1:3) = L(i,1:3) - trace(i)
-       END DO
-       trace(:) = (L(:,1) + L(:,2) + L(:,3)) 
-       PRINT *,'Lij()_traceless, MINMAXVAL(trace(Lij)) =', MINVAL(trace),MAXVAL(trace)
-    END IF
-    !
-    ! find find LijMij and MijMij
-    ! (store LijMij in tau_ij(:,1) and
-    ! store MijMij in tau_ij(:,2)
-    !
-    L(:,1) =  L(:,1)*SM(:,1) + L(:,2)*SM(:,2) + L(:,3)*SM(:,3) + &
-         2.0_pr *( L(:,4)*SM(:,4) + L(:,5)*SM(:,5) + L(:,6)*SM(:,6))
-
-    L(:,2) = SM(:,1)*SM(:,1) + SM(:,2)*SM(:,2) + SM(:,3)*SM(:,3) + &
-         2.0_pr *( SM(:,4)*SM(:,4) + SM(:,5)*SM(:,5) + SM(:,6)*SM(:,6))
-
-    !  print *,'no.times LijMij<0', count( L:,1) < 0.0_pr)
-    !  PRINT *,'MINMAX LijMij', MINVAL( L(:,1) ), MAXVAL( L(:,1) )
-    !  PRINT *,'clipping LijMij < 0.0 to 0.0 '
-    !  L(:,1) = MAX( L(:,1) , 0.0_pr )
-
-
-    !
-    ! Mij definition including delta^2
-    !
-    IF ( deltaMij ) THEN
-       L(:,1) = delta(:)**2 * L(:,1)
-       L(:,2) = delta(:)**4 * L(:,2)
-    END IF
-
+    CALL sgs_Smagorinsky_model(u_in(1:nlocal,1:dim), tau_ij, L, S_ij, nu_t, Smod, Smod2, nlocal)
     !
     ! initialize Ilm = LijMij and Imm = MijMij
     !
@@ -1545,7 +1431,7 @@ CONTAINS
        u_in(:,n_var_Ilm) = 2.0_pr* Cs * u_in(:,n_var_Imm)
        !TEST
        !Cs_tmp =  0.5_pr* SUM(dA*u_in(:,n_var_Ilm) ) / SUM(dA*u_in(:,n_var_Imm))
-       !PRINT *,'Dynamic Smagorinski Coeff, based on  u_in(:,n_var_Ilm) = Cs * u_in(:,n_var_Imm) = ', Cs_tmp
+       !PRINT *,'Dynamic SmagorinskyCoeff, based on  u_in(:,n_var_Ilm) = Cs * u_in(:,n_var_Imm) = ', Cs_tmp
     END IF
 
     !
@@ -1739,6 +1625,7 @@ CONTAINS
   !*                                   END of LDM                                         *
   !****************************************************************************************
 
+
   !****************************************************************************************
   !*                Kintetic Energy Based Models (DSM, LKM, LDKMB, LDKMG)                 *
   !****************************************************************************************
@@ -1925,7 +1812,7 @@ CONTAINS
     LOGICAL, INTENT (IN) :: init_flag !true if we are initializing the model
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_in
     REAL (pr), DIMENSION (1:nlocal,6), INTENT (INOUT) :: tau_ij
-    REAL (pr), DIMENSION (1:nlocal), INTENT (INOUT) :: nu_t ! dynamic smagorinski coeffient
+    REAL (pr), DIMENSION (1:nlocal), INTENT (INOUT) :: nu_t ! dynamic Smagorinsky coeffient
     REAL (pr), DIMENSION (1:nlocal,6) :: S, S2, L 
     REAL (pr), DIMENSION (1:nlocal) :: Smod, Smod2, trace, eps_sgs
     REAL (pr) :: rescale_tau_ij, eps_scale
