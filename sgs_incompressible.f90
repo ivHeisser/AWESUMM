@@ -31,6 +31,7 @@ MODULE SGS_incompressible
   REAL (pr) :: C_eps_sgs, C_nu_art_k, delta_L2weight
   LOGICAL :: adaptIlm, adaptImm, adaptk, SpaceTimeAvg, deltaMij
   LOGICAL :: LijLowPassFilter  ! .T. - low pass, .F. - wavelet threshold filter
+  LOGICAL :: print_SGS_stats   ! if true SGS stats will be printed
   INTEGER :: lowpass_filt_type ! 0 - volume averged, 1 - trapezoidal
   LOGICAL :: tensorial_filt    ! if .TRUE. uses tensorial filter for comparison with lines
   REAL (pr) :: alpha_k         ! portion of the SGS kinetic energy
@@ -166,6 +167,10 @@ CONTAINS
   !
   SUBROUTINE  SGS_read_input()
     IMPLICIT NONE
+
+   print_SGS_stats = .FALSE.
+   call input_logical ('print_SGS_stats', print_SGS_stats, 'default', &
+       ' !if true SGS statisitics will be printed')
 
    call input_integer ('SGS_mdl_form',mdl_form,'stop', &
        ' SGS_mdl_form,  only relevant to sgsmodel > 3')
@@ -675,6 +680,17 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal)     :: nu_t !turbulent eddy viscosity 
     LOGICAL,   SAVE :: init_flag = .TRUE. !true if we are initializing the model
 
+    !debug
+    IF( debug_level >= 1 ) THEN
+       WRITE(*,'(A)'), "  "
+       WRITE(*,'(A)'), "Debug In sgs_force()" 
+       DO i=1,n_integrated
+         WRITE(*,'(A,2(e15.7,1x))'), "MINMAXVAL(u(:,i)) = ", MINVAL(u(:,i)),MAXVAL(u(:,i))
+       END DO
+       WRITE(*,'(A)'), "END Debug In sgs_force()"
+       WRITE(*,'(A)'), "  "
+    ENDIF
+
     IF(  IC_restart ) init_flag = .FALSE.
 
     deriv_meth_sgs = 1  ! define deriviative method to use (see c_diff_fast )
@@ -688,7 +704,7 @@ CONTAINS
 
     CALL Sij( u(1:nlocal,1:dim) ,nlocal, tau_ij(:,1:6), nu_t )
     !now tau_ij -> S_ij
-    ! nu_t - twoSijSij
+    ! nu_t = SQRT( twoSijSij )
 
     total_resolved_diss = SUM( dA*nu* nu_t**2 )
 
@@ -957,6 +973,17 @@ CONTAINS
     REAL (pr) :: rescale_tau_ij, eps_scale
     INTEGER :: i, ie
 
+    !debug
+    IF( debug_level >= 1 ) THEN
+       WRITE(*,'(A)'), "  "
+       WRITE(*,'(A)'), "Debug In sgs_LDM_model()" 
+       DO i=1,dim
+         WRITE(*,'(A,2(e15.7,1x))'), "MINMAXVAL(u_in(:,i)) = ", MINVAL(u_in(:,i)),MAXVAL(u_in(:,i))
+       END DO
+       WRITE(*,'(A)'), "END Debug In sgs_LDM_model()"
+       WRITE(*,'(A)'), "  "
+    ENDIF
+
     IF( dim /= 3 ) THEN
        PRINT *, 'Error, Dynamic smagorinski model is only defined for 3D simulations'
        PRINT *, 'Exiting...'
@@ -984,9 +1011,16 @@ CONTAINS
        !possible different weigting delta(:)^(-n) to put more weight where small scales are, i.e. where dissipation is.
        
        Cs = 0.5_pr* SUM(dA*delta(:)**delta_L2weight*L(:,1)) / SUM(dA*delta(:)**delta_L2weight*L(:,2)) 
+
+      
+       WRITE(*,'(A,1x,e15.7)') "Dynamic Smagorinski Coeff = ", Cs
+
        IF( sgsmodel_coef1 /= 0.0_pr ) THEN 
           Cs =  Cs * sgsmodel_coef1 !damping of global dynamic coefficient
-          PRINT *, 'sgs_GDM_model() Setting  Cs =  Cs * sgsmodel_coef1 '
+          WRITE(*,'(A)') "sgs_GDM_model() Setting  Cs =  Cs * sgsmodel_coef1 "
+          WRITE(*,'(A,f15.7)') "sgs_GDM_model()  sgsmodel_coef1 =", &
+             sgsmodel_coef1
+          WRITE(*,'(A,f15.7)') "sgs_GDM_model()  new Cs  =", Cs  
        END IF
        IF( clip_Cs ) THEN
           Cs =  MAX(Cs , 0.0_pr )
@@ -1387,6 +1421,18 @@ CONTAINS
     INTEGER :: i, ie, ii
     INTEGER, PARAMETER :: n_filt_repeat = 1 !Oleg, I wasexperimenting with this at CTR and forgot to change to 1
 
+
+    !debug
+    IF( debug_level >= 1 ) THEN
+       WRITE(*,'(A)'), "  "
+       WRITE(*,'(A)'), "Debug In sgs_LDM_model()" 
+       DO i=1,n_integrated
+         WRITE(*,'(A,2(e15.7,1x))'), "MINMAXVAL(u_in(:,i)) = ", MINVAL(u_in(:,i)),MAXVAL(u_in(:,i))
+       END DO
+       WRITE(*,'(A)'), "END Debug In sgs_LDM_model()"
+       WRITE(*,'(A)'), "  "
+    ENDIF
+
     IF( dim /= 3 ) THEN
        PRINT *, 'Error, Dynamic Sagorinsky del is only defined for 3D simulations'
        PRINT *, 'Exiting...'
@@ -1422,10 +1468,15 @@ CONTAINS
     ! In first iteration this is really LijMij/MijMij
     ! but in subsequent iteration it will be Ilm/Imm
     Cs =  0.5_pr* SUM(dA*u_in(:,n_var_Ilm) ) / SUM(dA*u_in(:,n_var_Imm))
+  
+    WRITE(*,'(A,1x,e15.7)') "Dynamic Smagorinski Coeff = ", Cs
 
-    IF( sgsmodel_coef1 /= 0.0_pr ) THEN
-       Cs =  Cs * sgsmodel_coef1
-       PRINT *, 'sgs_GDM_model() Setting  Cs =  Cs * sgsmodel_coef1 '
+    IF(  init_flag .AND. sgsmodel_coef1 /= 0.0_pr ) THEN
+       Cs =   sgsmodel_coef1
+       WRITE(*,'(A)') "sgs_LDM_model() Setting  Cs =  sgsmodel_coef1 "
+       WRITE(*,'(A,e15.7)') "sgs_LDM_model()  sgsmodel_coef1 =", &
+          sgsmodel_coef1
+       WRITE(*,'(A,e15.7)') "sgs_LDM_model()  new Cs  =", Cs  
     END IF
 
     IF( clip_Cs ) THEN
@@ -1481,7 +1532,7 @@ CONTAINS
        IF( deltaMij ) nu_t(:) =  delta(:)**2 * nu_t(:)
     ELSE
        ! only for output
-       Cs = SUM(dA*nu_t(:)) / sumdA; print *, 'Averaged Cs=', Cs
+       Cs = SUM(dA*nu_t(:)) / sumdA; print *, 'Averaged nu_t=', Cs
        
        ! non-averaged Cs case
        PRINT * ,'>>>Local Cs used<<<'
@@ -1511,7 +1562,7 @@ CONTAINS
 
     ! calculate total SGS diss
     total_sgs_diss = SUM( dA* smod2 ) 
-
+! to use rescaling this code needs to be moved below!!! or modified...
     IF( do_const_diss ) THEN
        CALL const_SGS_dissipation (rescale_tau_ij, eps_scale)
        WRITE(*,'(A)') 'Rescaling nu_t & tau_ij'
