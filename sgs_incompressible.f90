@@ -28,7 +28,7 @@ MODULE SGS_incompressible
   REAL (pr), DIMENSION (:) , ALLOCATABLE :: delta, nuI, one_T
   REAL (pr), DIMENSION (:) , ALLOCATABLE :: nuK, kprod_coeff
   REAL (pr) :: CI !CI, langrangian model diffusion scale coefficient
-  REAL (pr) :: C_eps_sgs, C_nu_art_k
+  REAL (pr) :: C_eps_sgs, C_nu_art_k, delta_L2weight
   LOGICAL :: adaptIlm, adaptImm, adaptk, SpaceTimeAvg, deltaMij
   LOGICAL :: LijLowPassFilter  ! .T. - low pass, .F. - wavelet threshold filter
   INTEGER :: lowpass_filt_type ! 0 - volume averged, 1 - trapezoidal
@@ -229,6 +229,15 @@ CONTAINS
    call input_logical ('clip_Cs', clip_Cs, 'stop', &
         ' clip_Cs ! clip Cs if true')
 
+   call input_logical ('deltaMij',deltaMij,'stop', &
+        '  deltaMij, Mij definition including delta^2')
+
+   delta_L2weight = 0.0_pr
+   call input_real ('delta_L2weight',delta_L2weight,'default', &
+        '  delta_L2weight, parameter for additional weighting  to find global model coefficient, i.e. <delta^(delta_L2weight) Lij Mij>')
+   ! Negative values put more emphasis on small scale region, positive on large scale.  
+   ! Since dissipation happens at small scale, it makes sence to use delta_L2weight = -3.0_pr
+
    !**************** variables specific to LDM model ******************************
    IF( sgsmodel == sgsmodel_LDM) THEN 
 
@@ -246,9 +255,6 @@ CONTAINS
 
       call input_logical ('SpaceTimeAvg',SpaceTimeAvg,'stop', &
            '  SpaceTimeAvg, Lagrangian spatial filter')
-
-      call input_logical ('deltaMij',deltaMij,'stop', &
-           '  deltaMij, Mij definition including delta^2')
 
    END IF
    !************* variables specific to DSM, LKM, LDKMB, & LDKMG  models ****************
@@ -976,7 +982,8 @@ CONTAINS
        ! to be logged in __.case_isoturb.log
        
        !possible different weigting delta(:)^(-n) to put more weight where small scales are, i.e. where dissipation is.
-       Cs = 0.5_pr* SUM(dA*L(:,1)) / SUM(dA*L(:,2)) !Oleg: changed teh sign to be consistent with LDM 09/27/2006
+       
+       Cs = 0.5_pr* SUM(dA*delta(:)**delta_L2weight*L(:,1)) / SUM(dA*delta(:)**delta_L2weight*L(:,2)) 
        IF( sgsmodel_coef1 /= 0.0_pr ) THEN 
           Cs =  Cs * sgsmodel_coef1 !damping of global dynamic coefficient
           PRINT *, 'sgs_GDM_model() Setting  Cs =  Cs * sgsmodel_coef1 '
