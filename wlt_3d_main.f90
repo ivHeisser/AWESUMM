@@ -21,6 +21,7 @@
 
 PROGRAM wavelet_transform
   USE precision
+  USE main_vars
   USE debug_vars
   USE wlt_vars
   USE util_vars
@@ -79,7 +80,6 @@ PROGRAM wavelet_transform
   INTEGER   :: iii,meth2,iter_lev,iter_grid 
   INTEGER   ::  n_l, n_h, iter, iter_max, inum, idenom
 
-  INTEGER, DIMENSION(-1:1) :: ij_adj, adj_type
   LOGICAL :: new_grid
   LOGICAL :: first_time_integration_iter ! flag to track when we are in first iteration of main time iteration loop
   LOGICAL :: test_forcewrite

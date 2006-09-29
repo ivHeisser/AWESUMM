@@ -65,6 +65,8 @@ MODULE wlt_vars
                         DB_TYPE_TREE_C = 3,        & ! define DB type tree based on C
                         DB_TYPE_TREE_F = 4,        & ! define DB type tree basedon FORTRAN
                         DB_TYPE_TREE_F_VIRTUAL = 5   ! define DB type virtual tree based on FORTRAN
+ !-------------------------------------------------------- 
+  INTEGER, PARAMETER :: INTERNAL = 1, NORMAL = 0     ! wavelet transfer type
   !------------------- need to be moved out to wavelet_3d_wrk, but fft does not work
   INTEGER, PUBLIC ::  jd
   INTEGER, DIMENSION(3), PUBLIC :: nxyz

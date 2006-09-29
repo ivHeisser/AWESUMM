@@ -11,6 +11,7 @@ MODULE SGS_incompressible
   USE share_kry
   USE util_mod
   USE vector_util_mod
+  USE wavelet_filters_vars
   USE wavelet_filters_mod
   USE spectra_module
 
@@ -30,10 +31,8 @@ MODULE SGS_incompressible
   REAL (pr) :: CI !CI, langrangian model diffusion scale coefficient
   REAL (pr) :: C_eps_sgs, C_nu_art_k, delta_L2weight
   LOGICAL :: adaptIlm, adaptImm, adaptk, SpaceTimeAvg, deltaMij
-  LOGICAL :: LijLowPassFilter  ! .T. - low pass, .F. - wavelet threshold filter
+  !OLD syntax-LOGICAL :: LijLowPassFilter  ! .T. - low pass, .F. - wavelet threshold filter
   LOGICAL :: print_SGS_stats   ! if true SGS stats will be printed
-  INTEGER :: lowpass_filt_type ! 0 - volume averged, 1 - trapezoidal
-  LOGICAL :: tensorial_filt    ! if .TRUE. uses tensorial filter for comparison with lines
   REAL (pr) :: alpha_k         ! portion of the SGS kinetic energy
   INTEGER :: Ceps_model        ! 0 - fixed coefficeint, 1 - dynamic Bardina-like scaling, 2 - dynamic Germano like scaling
 
@@ -203,8 +202,9 @@ CONTAINS
         ' Mcoeff ! Mij = Mcoeff * |S>2eps| Sij>2eps - (|S|Sij )>2eps')
         ! also used is LDKMB and LDKMG models 
 
-   call input_logical ('LijLowPassFilter',LijLowPassFilter,'stop', &
-        '  LijLowPassFilter, .T. - low pass, .F. wavelet is used to constract Lij')
+!!$   !OLD syntax-
+!!$   call input_logical ('LijLowPassFilter',LijLowPassFilter,'stop', &
+!!$        '  LijLowPassFilter, .T. - low pass, .F. wavelet is used to constract Lij')
    
    call input_integer ('lowpass_filt_type', lowpass_filt_type, 'stop', &
         ' lowpass_filt_type: 0 - volume averged, 1 - trapezoidal ')
@@ -816,7 +816,8 @@ CONTAINS
        !
        ! grid filter u_in, Save it in L(:,4:6)
        !
-       CALL wlt_filt_wmask( L(:,4:6),3,u_g_mdl_gridfilt_mask)
+       CALL mdl_filt_by_type(L(:,4:6),3,GRIDfilter)
+       !OLD syntax-CALL wlt_filt_wmask( L(:,4:6),3,u_g_mdl_gridfilt_mask)
        ! find Sij (based on grid filtered u) & ||S_gridfilt||
        CALL Sij( L(:,4:6),nlocal, s_ij, Smod )
     END IF
@@ -828,7 +829,8 @@ CONTAINS
     !
     ! test filter ||S_gridfilt|| Sij_gridfilt 
     !
-    CALL wlt_filt_wmask(tau_ij,6,u_g_mdl_testfilt_mask)
+    CALL mdl_filt_by_type(tau_ij(:,1:6),6,TESTfilter)
+    !OLD syntax-CALL wlt_filt_wmask(tau_ij,6,u_g_mdl_testfilt_mask)
 
     ! now tau_ij == ( ||S_gridfilt|| Sij_gridfilt )_testfilt
 
@@ -836,7 +838,8 @@ CONTAINS
     !  test filter u and save in L(:,1:3)
     ! 
     L(:,1:3) = u_in(:,1:3)
-    CALL wlt_filt_wmask(L(:,1:3) ,3,u_g_mdl_testfilt_mask) 
+    CALL mdl_filt_by_type(L(:,1:3),3,TESTfilter)
+    !OLD syntax-CALL wlt_filt_wmask(L(:,1:3) ,3,u_g_mdl_testfilt_mask) 
 
     ! find Sij based on the test filtered  u
     CALL Sij( L(:,1:3) ,nlocal, SM, Smod2 )
@@ -883,7 +886,8 @@ CONTAINS
     ! The first version is Lij = (ugrid ugrid)_test - u_test u_test
     !
     IF( .NOT. DynMdlFiltLijLast ) THEN
-       CALL wlt_filt_wmask(tau_ij(:,1:6) ,6,u_g_mdl_testfilt_mask) !testfilt Lij 
+       CALL mdl_filt_by_type(tau_ij(:,1:6),6,TESTfilter)
+       !OLD syntax-CALL wlt_filt_wmask(tau_ij(:,1:6) ,6,u_g_mdl_testfilt_mask) !testfilt Lij 
     END IF
 
     !
@@ -901,7 +905,8 @@ CONTAINS
     ! The second  version is Lij = (ugrid ugrid - u_test u_test )_test
     !
     IF(  DynMdlFiltLijLast ) THEN
-       CALL wlt_filt_wmask(L(:,1:6) ,6,u_g_mdl_testfilt_mask) !testfilt Lij 
+       CALL mdl_filt_by_type(L(:,1:6),6,TESTfilter)
+       !OLD syntax-CALL wlt_filt_wmask(L(:,1:6) ,6,u_g_mdl_testfilt_mask) !testfilt Lij 
     END IF
 
     !
@@ -1011,6 +1016,7 @@ CONTAINS
        !possible different weigting delta(:)^(-n) to put more weight where small scales are, i.e. where dissipation is.
        
        Cs = 0.5_pr* SUM(dA*delta(:)**delta_L2weight*L(:,1)) / SUM(dA*delta(:)**delta_L2weight*L(:,2)) 
+       PRINT *, 'Cs=', Cs
 
       
        WRITE(*,'(A,1x,e15.7)') "Dynamic Smagorinski Coeff = ", Cs
@@ -1468,7 +1474,7 @@ CONTAINS
     ! In first iteration this is really LijMij/MijMij
     ! but in subsequent iteration it will be Ilm/Imm
     Cs =  0.5_pr* SUM(dA*u_in(:,n_var_Ilm) ) / SUM(dA*u_in(:,n_var_Imm))
-  
+
     WRITE(*,'(A,1x,e15.7)') "Dynamic Smagorinski Coeff = ", Cs
 
     IF(  init_flag .AND. sgsmodel_coef1 /= 0.0_pr ) THEN
@@ -1826,12 +1832,14 @@ CONTAINS
 
     IF(Ceps_model == 1) THEN !Bardina like scaling
        SM(:,1) = Smod(:)**2  ! ||Sbar||^2
-       IF (LijLowPassFilter) THEN  !testfilt ||S||^2
-          CALL local_lowpass_filt( SM(:,1), j_lev, nlocal, 1, 1, 1, &
-               lowpass_filt_type, tensorial_filt )
-       ELSE
-          CALL wlt_filt_wmask(SM(:,1:3),1,u_g_mdl_testfilt_mask) 
-       END IF
+       CALL mdl_filt_by_type(SM(:,1),1,TESTfilter)
+!!$       !OLD syntax-
+!!$       IF (LijLowPassFilter) THEN  !testfilt ||S||^2
+!!$          CALL local_lowpass_filt( SM(:,1), j_lev, nlocal, 1, 1, 1, &
+!!$               lowpass_filt_type, tensorial_filt )
+!!$       ELSE
+!!$          CALL wlt_filt_wmask(SM(:,1:3),1,u_g_mdl_testfilt_mask) 
+!!$       END IF
        SM(:,1) = nu*(SM(:,1)-Smod2(:)**2)
        eps_sgs(:) =  Mcoeff*(2.0_pr*u_in(:,n_var_k)/trace(:))**1.5_pr
     ELSE IF(Ceps_model == 2) THEN
@@ -1839,12 +1847,14 @@ CONTAINS
        SM(:,2) = u_in(:,n_var_k) ! Ksgs
        SM(:,3) = u_in(:,n_var_k)**1.5_pr/delta(:) ! Ksgs^(3/2)/Delta
        
-       IF (LijLowPassFilter) THEN  !testfilt ||S||^2
-          CALL local_lowpass_filt( SM(:,1:3), j_lev, nlocal, 3, 1, 3, &
-               lowpass_filt_type, tensorial_filt )
-       ELSE
-          CALL wlt_filt_wmask(SM(:,1:3),3,u_g_mdl_testfilt_mask) 
-       END IF
+       CALL mdl_filt_by_type(SM(:,1:3),3,TESTfilter)
+!!$       !OLD syntax-
+!!$       IF (LijLowPassFilter) THEN  !testfilt ||S||^2
+!!$          CALL local_lowpass_filt( SM(:,1:3), j_lev, nlocal, 3, 1, 3, &
+!!$               lowpass_filt_type, tensorial_filt )
+!!$       ELSE
+!!$          CALL wlt_filt_wmask(SM(:,1:3),3,u_g_mdl_testfilt_mask) 
+!!$       END IF
        
        SM(:,2) = MAX(SM(:,2),0.0_pr) ! setting hat(Ksgs) >= 0  
        SM(:,1) = nu*(SM(:,1)-Smod2(:)**2)
@@ -1902,7 +1912,8 @@ CONTAINS
        !
        ! grid filter u_in, Save it in L(:,4:6)
        !
-       CALL wlt_filt_wmask( L(:,4:6),3,u_g_mdl_gridfilt_mask)
+       CALL mdl_filt_by_type(L(:,4:6),3,GRIDfilter)
+       !OLD syntax-CALL wlt_filt_wmask( L(:,4:6),3,u_g_mdl_gridfilt_mask)
        
        ! find Sij (based on grid filtered u)
        CALL Sij( L(:,4:6),nlocal, S, Smod )
@@ -1915,14 +1926,16 @@ CONTAINS
     ! 
     L(:,1:3) = L(:,4:6) 
 
-    IF ( LijLowPassFilter ) THEN 
-       !explicit test lowpass_filtering (does it work as test filter?) 
-       CALL local_lowpass_filt( L(:,1:3), j_lev, nlocal, 3, 1, 3, &
-                                  lowpass_filt_type, tensorial_filt )
-    ELSE
-       !explicit test twoeps_wlt_filtering
-       CALL wlt_filt_wmask( L(:,1:3), 3, u_g_mdl_testfilt_mask ) 
-    END IF
+    CALL mdl_filt_by_type(L(:,1:3),3,TESTfilter)
+!!$    !OLD syntax-
+!!$    IF ( LijLowPassFilter ) THEN 
+!!$       !explicit test lowpass_filtering (does it work as test filter?) 
+!!$       CALL local_lowpass_filt( L(:,1:3), j_lev, nlocal, 3, 1, 3, &
+!!$                                  lowpass_filt_type, tensorial_filt )
+!!$    ELSE
+!!$       !explicit test twoeps_wlt_filtering
+!!$       CALL wlt_filt_wmask( L(:,1:3), 3, u_g_mdl_testfilt_mask ) 
+!!$    END IF
     
     !
     ! find rate-of-strain (based on test filtered u)
@@ -1943,14 +1956,16 @@ CONTAINS
     ! The first version is Lij = (ugrid ugrid)_test - u_test u_test
     !
     IF( .NOT. DynMdlFiltLijLast ) THEN
-       IF (LijLowPassFilter) THEN
-          !explicit test lowpass_filtering 
-          CALL local_lowpass_filt( tau_ij(:,1:6), j_lev, nlocal, 6, 1, 6, &
-                                  lowpass_filt_type, tensorial_filt )
-       ELSE
-          !explicit test twoeps_wlt_filtering
-          CALL wlt_filt_wmask(tau_ij(:,1:6),6,u_g_mdl_testfilt_mask) !testfilt Lij
-       END IF
+       CALL mdl_filt_by_type(tau_ij(:,1:6),6,TESTfilter)
+!!$       !OLD syntax-
+!!$       IF (LijLowPassFilter) THEN
+!!$          !explicit test lowpass_filtering 
+!!$          CALL local_lowpass_filt( tau_ij(:,1:6), j_lev, nlocal, 6, 1, 6, &
+!!$                                  lowpass_filt_type, tensorial_filt )
+!!$       ELSE
+!!$          !explicit test twoeps_wlt_filtering
+!!$          CALL wlt_filt_wmask(tau_ij(:,1:6),6,u_g_mdl_testfilt_mask) !testfilt Lij
+!!$       END IF
     END IF
     !
     ! find Lij, Note that u_test is in L(:,1:3)
@@ -1967,12 +1982,14 @@ CONTAINS
     !
     IF ( DynMdlFiltLijLast ) THEN
        PRINT *, 'STOPPING!'; STOP
-       IF (LijLowPassFilter) THEN !testfilter Lij
-          CALL local_lowpass_filt( L(:,1:6), j_lev, nlocal, 6, 1, 6, &
-                                  lowpass_filt_type, tensorial_filt )
-       ELSE
-          CALL wlt_filt_wmask(L(:,1:6),6,u_g_mdl_testfilt_mask) !testfilt Lij
-       END IF
+       CALL mdl_filt_by_type(L(:,1:6),6,TESTfilter)
+!!$       !OLD syntax-
+!!$       IF (LijLowPassFilter) THEN !testfilter Lij
+!!$          CALL local_lowpass_filt( L(:,1:6), j_lev, nlocal, 6, 1, 6, &
+!!$                                  lowpass_filt_type, tensorial_filt )
+!!$       ELSE
+!!$          CALL wlt_filt_wmask(L(:,1:6),6,u_g_mdl_testfilt_mask) !testfilt Lij
+!!$       END IF
     END IF
     
     !================ Calculating other quantities  =============

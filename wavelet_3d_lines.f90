@@ -3564,9 +3564,9 @@ SUBROUTINE diff_aux_db (nlocal, max_nxyz,du, wghd_in, j_in, meth, order, mn_var,
   INTEGER :: plocal_lines_indx_current ! current active line to be returned 
 
   IF( debug_c_diff_fast>=2) THEN
-     WRITE(*,'(A,i,A,i)') "diff_aux_db(): nlocal =",nlocal, " max_nxyz = ",max_nxyz
-	 WRITE(*,'(A,i,A,i,A,i)') "j_in = ",j_in, "meth = ",meth, "order = ",order
-	 WRITE(*,'(A,i,A,i,A)') "mn_var = ", mn_var, "mx_var = ", mx_var
+     WRITE(*,'(A,i6,A,i6)') "diff_aux_db(): nlocal =",nlocal, " max_nxyz = ",max_nxyz
+	 WRITE(*,'(A,i2,A,i2,A,i2)') "j_in = ",j_in, "meth = ",meth, "order = ",order
+	 WRITE(*,'(A,i2,A,i2,A)') "mn_var = ", mn_var, "mx_var = ", mx_var
   END IF
 
   db_scale = (2**(j_mx_db-j_in)) !test
@@ -3636,7 +3636,7 @@ SUBROUTINE diff_aux_db (nlocal, max_nxyz,du, wghd_in, j_in, meth, order, mn_var,
 !print *,'DU = ',du(mn_var:mx_var, line_flat_indx(indx_line),idim ), j_in
 
 !##!                   IF( debug_c_diff_fast>=2) THEN
-!##!				      WRITE(*,'(A,i,A,i)') & 
+!##!				      WRITE(*,'(A,i6,A,i6)') & 
 !##!					     "indx_line_db = ",indx_line_db, "ixp = ",ixp
 !##!                      WRITE(*,'(A,G20.12,A,G20.12)') &
 !##!					    "du =",du(mn_var, line_flat_indx(indx_line),idim ), &
@@ -3691,9 +3691,9 @@ SUBROUTINE diff_aux_finest_lev_db (nlocal, max_nxyz,du, wghd_in, j_in, meth, ord
   INTEGER :: plocal_lines_indx_current ! current active line to be returned 
 
   IF( debug_c_diff_fast>=2) THEN
-     WRITE(*,'(A,i,A,i)') "diff_aux_finest_lev_db(): nlocal =",nlocal, " max_nxyz = ",max_nxyz
-	 WRITE(*,'(A,i,A,i,A,i)') "j_in = ",j_in, "meth = ",meth, "order = ",order
-	 WRITE(*,'(A,i,A,i,A)') "mn_var = ", mn_var, "mx_var = ", mx_var
+     WRITE(*,'(A,i6,A,i6)') "diff_aux_finest_lev_db(): nlocal =",nlocal, " max_nxyz = ",max_nxyz
+	 WRITE(*,'(A,i2,A,i2,A,i2)') "j_in = ",j_in, "meth = ",meth, "order = ",order
+	 WRITE(*,'(A,i2,A,i2,A)') "mn_var = ", mn_var, "mx_var = ", mx_var
   END IF
 
   db_scale = (2**(j_mx_db-j_in)) !test
@@ -3758,7 +3758,7 @@ SUBROUTINE diff_aux_finest_lev_db (nlocal, max_nxyz,du, wghd_in, j_in, meth, ord
 						wghd_in(ixpm,indx_line_j_lev,j_in,meth,idim)*line_u( mn_var:mx_var, ixp)
 !print *,'DU = ',du(mn_var:mx_var, line_flat_indx(indx_line),idim ), j_in
 !##!                   IF( debug_c_diff_fast>=2) THEN
-!##!				      WRITE(*,'(A,i,A,i)') & 
+!##!				      WRITE(*,'(A,i6,A,i6)') & 
 !##!					     "indx_line_db = ",indx_line_db, "ixp = ",ixp
 !##!                      WRITE(*,'(A,G20.12,A,G20.12)') &
 !##!					    "du =",du(mn_var, line_flat_indx(indx_line),idim ), &

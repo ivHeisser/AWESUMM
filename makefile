@@ -113,7 +113,7 @@ EXEC = $(dir ${CASE})/wlt_3d_${DB}_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 
 #ifeq "$(VERSION)" "PROFILE"
 
-SHARED_OBJ =    shared_modules.o debug_vars.o
+SHARED_OBJ =    shared_modules.o wlt_3d_main_vars.o debug_vars.o
 
 #
 # identify machine/compiler parameters set in makefile.globals
@@ -356,7 +356,7 @@ tar:
 		./db_lines.f90 ./user_case_db_defs.f90 \
 		./db_lines_V2_frontend.f90 ./db_lines_V2_backend.f90 \
 		./wavelet_3d_lines.f90 ./default_util.f90 \
-		./wlt_3d_main.f90  ./elliptic_solve_3d.f90  ./io_3d.f90  \
+		./wlt_3d_main.f90  ./wlt_3d_main_vars.f90 ./elliptic_solve_3d.f90  ./io_3d.f90  \
 		./util_3d.f90 ./shared_modules.f90 ./vector_util.f90 \
 		./time_int_krylov_3d.f90 ./wavelet_3d_wrk.f90 \
 		./user_elliptic_IC.f90 ./sgs_incompressible.f90  \

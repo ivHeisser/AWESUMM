@@ -35,6 +35,7 @@ MODULE wlt_trns_mod
   USE precision
   USE debug_vars
   USE wlt_vars
+  USE wavelet_filters_vars
   USE wlt_trns_util_mod
   USE wlt_trns_vars
   USE io_3D_vars
@@ -69,7 +70,8 @@ MODULE wlt_trns_mod
             init_DB, local_lowpass_filt, update_db_from_u, update_u_from_db_noidices,  weights, wlt_filt, wlt_interpolate, &
             c_wlt_trns_interp, c_wlt_trns_interp_setup, c_wlt_trns_interp_free, & 
             release_memory_DB, c_diff_fast_db, get_indices_by_coordinate,&
-			 indx ! need this as public for convert_output (See if they break others..)
+			mdl_filt_EPSplus, &
+			indx ! need this as public for convert_output (See if they break others..)
 
 CONTAINS
 
@@ -358,6 +360,38 @@ SUBROUTINE wlt_filt(u, nwlt, j_in, j_filt, regime)
    END IF
 END SUBROUTINE wlt_filt
 
+SUBROUTINE mdl_filt_EPSplus( filt_mask, u_in, scl, leps, ne_local) 
+  USE precision
+  USE main_vars
+  USE share_consts
+  USE pde
+  USE sizes
+  USE field
+  IMPLICIT NONE
+  INTEGER , INTENT (IN) :: ne_local  
+  REAL (pr), DIMENSION (1:nwlt,1:ne_local) , INTENT (IN) :: u_in
+  REAL (pr), DIMENSION (1:nwlt) , INTENT (INOUT) :: filt_mask
+  REAL (pr) , INTENT (IN)   :: scl(1:ne_local)
+  REAL (pr) , INTENT (IN)   :: leps ! local epsilon
+  INTEGER :: i,ie
+
+  i_c_init = .TRUE. ! tell significant_wlt() to redefine new grid for i_c if necessary
+  DO ie = 1, ne_local
+     CALL significant_wlt (u_in(1:nwlt,ie), scl(ie)*leps, nwlt, j_lev, j_lev, j_mx, j_mn, nxyz)
+  END DO
+
+  DO ie = 1, ne_local
+     CALL adjacent_wlt (u_in(1:nwlt,ie), scl(ie)*leps, nwlt, &
+             ij_adj, adj_type, j_lev, j_lev, j_mn, j_mx, ie, ne_local )
+  END DO
+
+  CALL reconstr_check (i_c, HIGH_ORDER, NORMAL, nxyz, j_lev)
+
+  FORALL (i=1:nwlt, i_c(indx(i,1),indx(i,2),indx(i,3)) ) 
+     filt_mask(i) = 1.0_pr
+  END FORALL
+
+END SUBROUTINE mdl_filt_EPSplus
 !
 ! 
 !**************************************************************************
@@ -705,9 +739,9 @@ SUBROUTINE diff_aux (max_nxyz,du, wghd_in, lv_in, nlv_in, nlvD_in, len_nlv, j_in
   INTEGER :: iD3d
 
   IF( debug_c_diff_fast>=2) THEN
-     WRITE(*,'(A,i,A,i)') "diff_aux(): nlocal =",nwlt, " max_nxyz = ",max_nxyz
-	 WRITE(*,'(A,i,A,i,A,i)') "j_in = ",j_in, "meth = ",meth, "order = ",order
-	 WRITE(*,'(A,i,A,i,A)') "mn_var = ", 1, "mx_var = ", 1
+     WRITE(*,'(A,i6,A,i6)') "diff_aux(): nlocal =",nwlt, " max_nxyz = ",max_nxyz
+	 WRITE(*,'(A,i2,A,i2,A,i2)') "j_in = ",j_in, "meth = ",meth, "order = ",order
+	 WRITE(*,'(A,i2,A,i2,A)') "mn_var = ", 1, "mx_var = ", 1
   END IF
 
 !!PRINT *,'diff_aux j_in =', j_in
@@ -4842,7 +4876,7 @@ SUBROUTINE local_lowpass_filt_wrk(do_ie, u, j_in, nlocal, ie, lowpassFilterType,
   INTEGER, INTENT(IN) ::   ie  ! number of equations in u
   INTEGER, INTENT(IN) :: do_ie ! which of the ie equations we will do the deriviative for
   REAL (pr), DIMENSION (1:nlocal,ie), INTENT (INOUT) :: u
-  INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - volume averged, 1 - trapezoidal 
+  INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - top-hat volume averged, 1 - trapezoidal 
   LOGICAL, INTENT(IN) :: tensorialFilt ! if .TRUE. uses tensorial filter for comparison with lines
 
   REAL (pr), DIMENSION (1:nwlt) :: fuh
@@ -4900,7 +4934,7 @@ SUBROUTINE local_lowpass_filt_aux_lines (fu, lv_in, nlv_in, len_nlv, j_in, lowpa
   INTEGER, DIMENSION (1:4,1:len_nlv), INTENT (IN) :: nlv_in
   REAL (pr), DIMENSION (1:nwlt),   INTENT (INOUT) :: fu
   REAL (pr), DIMENSION (1:nwlt) :: fu_sum
-  INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - volume averged, 1 - trapezoidal 
+  INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - top-hat volume averged, 1 - trapezoidal 
   LOGICAL, INTENT(IN) :: tensorialFilt ! if .TRUE. uses tensorial filter for comparison with lines
 
   REAL (pr) :: wf_1d(-lowpassfilt_support:lowpassfilt_support)
@@ -4916,11 +4950,11 @@ SUBROUTINE local_lowpass_filt_aux_lines (fu, lv_in, nlv_in, len_nlv, j_in, lowpa
   lowpassfilt_shift = lowpassfilt_support+1
 
   wf_1d = 0.0_pr
-  IF(lowpassFilterType == 1) THEN ! trapezoidal volume averaged filter
+  IF(lowpassFilterType == lowpassFilterType_TRAPEZOIDAL) THEN ! trapezoidal volume averaged filter
      DO ii = -1,1
         wf_1d(ii) = 1.0_pr/REAL(2*2**ABS(ii),pr) 
      END DO
-  ELSE ! box-type volume averaged filter with filter support filt_support
+  ELSE ! top-hat volume averaged filter with filter support filt_support
      wf_1d(-lowpassfilt_support:lowpassfilt_support) = 1.0_pr / REAL(n_lowpassfilt,pr)
   END IF
 
@@ -4986,7 +5020,7 @@ SUBROUTINE local_lowpass_filt_wrk_nonpositive(do_ie, u, j_in, nlocal, ie, lowpas
   INTEGER, INTENT(IN) ::   ie  ! number of equations in u
   INTEGER, INTENT(IN) :: do_ie ! which of the ie equations we will do the deriviative for
   REAL (pr), DIMENSION (1:nlocal,ie), INTENT (INOUT) :: u
-  INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - volume averged, 1 - trapezoidal 
+  INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - top-hat volume averged, 1 - trapezoidal 
   LOGICAL, INTENT(IN) :: tensorialFilt ! if .TRUE. uses tensorial filter for comparison with lines
 
   REAL (pr), DIMENSION (1:nwlt) :: fuh
@@ -5072,7 +5106,7 @@ SUBROUTINE local_lowpass_filt_aux (fu, lv_in, nlv_in, len_nlv, j_in, lowpassFilt
   INTEGER, DIMENSION (0:j_lev), INTENT (IN) :: lv_in
   INTEGER, DIMENSION (1:4,1:len_nlv), INTENT (IN) :: nlv_in
   REAL (pr), DIMENSION (1:nwlt),   INTENT (INOUT) :: fu
-  INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - volume averged, 1 - trapezoidal 
+  INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - top-hat volume averged, 1 - trapezoidal 
   LOGICAL, INTENT(IN) :: tensorialFilt ! if .TRUE. uses tensorial filter for comparison with lines
 
   REAL (pr) :: wf(3**dim), wf_loc(3**dim), u_loc(3**dim)
@@ -5088,7 +5122,7 @@ SUBROUTINE local_lowpass_filt_aux (fu, lv_in, nlv_in, len_nlv, j_in, lowpassFilt
      i_p_f(ii) = i_p_f(ii-1)*i_p_f(ii)
   END DO
   ixyz1 = 0
-  IF(lowpassFilterType == 1) THEN ! trapezoidal volume averaged filter
+  IF(lowpassFilterType == lowpassFilterType_TRAPEZOIDAL) THEN ! trapezoidal volume averaged filter
      DO ii = 1,i_p_f(dim)
         ixyz1(1:dim) = -1 + INT(MOD(ii-1,i_p_f(1:dim))/i_p_f(0:dim-1)) 
         wf(ii) = 1.0_pr/REAL(2**dim*PRODUCT(2**ABS(ixyz1(1:dim))),pr) 
