@@ -209,10 +209,28 @@ CONTAINS
    call input_integer ('lowpass_filt_type', lowpass_filt_type, 'stop', &
         ' lowpass_filt_type: 0 - volume averged, 1 - trapezoidal ')
    
+   lowpass_filt_type_GRID = 0
+   call input_integer ('lowpass_filt_type_GRID', lowpass_filt_type_GRID, 'default', &
+        ' lowpass_filt_type_GRID - filter type for grid-filter level: 0 - volume averged, 1 - trapezoidal ')
+   
+   lowpass_filt_type_TEST = 0
+   call input_integer ('lowpass_filt_type_TEST', lowpass_filt_type_TEST, 'default', &
+        ' lowpass_filt_type_TEST -  filter type for test-filter level: 0 - volume averged, 1 - trapezoidal ')
+   
    lowpassfilt_support = 1
    call input_integer ('lowpassfilt_support', lowpassfilt_support, 'default', &
         ' lowpassfilt_support: -lowpassfilt_support:lowpassfilt_support')
-   IF(lowpass_filt_type == 1) lowpassfilt_support = 1 ! trapezoidal filter
+   IF(lowpass_filt_type == 1) lowpassfilt_support = MIN(lowpassfilt_support,1) ! trapezoidal filter
+
+   lowpassfilt_support_GRID = 0
+   call input_integer ('lowpassfilt_support_GRID', lowpassfilt_support_GRID, 'default', &
+        ' lowpassfilt_support_GRID: filter support for grid-filter level')
+   IF(lowpass_filt_type_GRID == 1) lowpassfilt_support_GRID = MIN(lowpassfilt_support_GRID,1) ! trapezoidal filter
+
+   lowpassfilt_support_TEST = 1
+   call input_integer ('lowpassfilt_support_TEST', lowpassfilt_support_TEST, 'default', &
+        ' lowpassfilt_support_TEST: filter support for test-filter level')
+   IF(lowpass_filt_type_TEST == 1) lowpassfilt_support_TEST = MIN(lowpassfilt_support_TEST,1) ! trapezoidal filter
 
    call input_logical ('tensorial_filt',tensorial_filt,'stop', &
         ' tensorial_filt: if .TRUE. uses tensorial filter for comparison with lines')
@@ -1650,7 +1668,7 @@ CONTAINS
           PRINT *,'------------------------------------------------------------------------------'; PRINT *,''
           DO i =1 , n_filt_repeat
              CALL local_lowpass_filt(sgs_mdl_force(:,n_var_Ilm:n_var_Imm), j_lev, nlocal, 2, 1, 2, &
-                  lowpass_filt_type, tensorial_filt )
+                  lowpassfilt_support,lowpass_filt_type, tensorial_filt )
           END DO
           PRINT *,'------------------------- After  Filtering -----------------------------------'
           PRINT *,'MINMAX sgs_mdl_force(:,n_var_Ilm): ', &
@@ -1673,7 +1691,7 @@ CONTAINS
           PRINT *,'------------------------------------------------------------------------------'; PRINT *,''
           DO i =1 , n_filt_repeat
              CALL local_lowpass_filt(sgs_mdl_force(:,n_var_Ilm:n_var_Imm), j_lev, nlocal, 2, 1, 2, &
-                  lowpass_filt_type, tensorial_filt )
+                  lowpassfilt_support,lowpass_filt_type, tensorial_filt )
           END DO
           PRINT *,'------------------------- After  Filtering -----------------------------------'
           PRINT *,'MINMAX sgs_mdl_force(:,n_var_Ilm): ', &
@@ -1836,13 +1854,13 @@ CONTAINS
 !!$       !OLD syntax-
 !!$       IF (LijLowPassFilter) THEN  !testfilt ||S||^2
 !!$          CALL local_lowpass_filt( SM(:,1), j_lev, nlocal, 1, 1, 1, &
-!!$               lowpass_filt_type, tensorial_filt )
+!!$               lowpassfilt_support_TEST,lowpass_filt_type_TEST, tensorial_filt )
 !!$       ELSE
 !!$          CALL wlt_filt_wmask(SM(:,1:3),1,u_g_mdl_testfilt_mask) 
 !!$       END IF
        SM(:,1) = nu*(SM(:,1)-Smod2(:)**2)
        eps_sgs(:) =  Mcoeff*(2.0_pr*u_in(:,n_var_k)/trace(:))**1.5_pr
-    ELSE IF(Ceps_model == 2) THEN
+    ELSE IF(Ceps_model == 2) THEN !Germano like scaling
        SM(:,1) = Smod(:)**2  ! ||Sbar||^2
        SM(:,2) = u_in(:,n_var_k) ! Ksgs
        SM(:,3) = u_in(:,n_var_k)**1.5_pr/delta(:) ! Ksgs^(3/2)/Delta
@@ -1851,7 +1869,7 @@ CONTAINS
 !!$       !OLD syntax-
 !!$       IF (LijLowPassFilter) THEN  !testfilt ||S||^2
 !!$          CALL local_lowpass_filt( SM(:,1:3), j_lev, nlocal, 3, 1, 3, &
-!!$               lowpass_filt_type, tensorial_filt )
+!!$               lowpassfilt_support_TEST,lowpass_filt_type_TEST, tensorial_filt )
 !!$       ELSE
 !!$          CALL wlt_filt_wmask(SM(:,1:3),3,u_g_mdl_testfilt_mask) 
 !!$       END IF
@@ -1870,7 +1888,6 @@ CONTAINS
     ELSE
        eps_sgs(:) = C_eps_sgs*(MAX(0.0_pr,u_in(:,n_var_k))**(1.5_pr))/delta(:)
     END IF
-    eps_sgs(:) = eps_sgs(:)
 
   END SUBROUTINE Ksgs_dissipation
 
@@ -1924,14 +1941,16 @@ CONTAINS
     ! 
     ! test filter u and save in L(:,1:3)
     ! 
-    L(:,1:3) = L(:,4:6) 
+    L(:,1:3) = u_in(:,1:3)  !Oleg: in older version we had L(:,4:6), 
+                            !this makes sence if test filteris viewed as convolution of both and 
+                            !not as one that contains the effect of both
 
     CALL mdl_filt_by_type(L(:,1:3),3,TESTfilter)
 !!$    !OLD syntax-
 !!$    IF ( LijLowPassFilter ) THEN 
 !!$       !explicit test lowpass_filtering (does it work as test filter?) 
 !!$       CALL local_lowpass_filt( L(:,1:3), j_lev, nlocal, 3, 1, 3, &
-!!$                                  lowpass_filt_type, tensorial_filt )
+!!$                                  lowpassfilt_support_TEST,lowpass_filt_type_TEST, tensorial_filt )
 !!$    ELSE
 !!$       !explicit test twoeps_wlt_filtering
 !!$       CALL wlt_filt_wmask( L(:,1:3), 3, u_g_mdl_testfilt_mask ) 
@@ -1961,7 +1980,7 @@ CONTAINS
 !!$       IF (LijLowPassFilter) THEN
 !!$          !explicit test lowpass_filtering 
 !!$          CALL local_lowpass_filt( tau_ij(:,1:6), j_lev, nlocal, 6, 1, 6, &
-!!$                                  lowpass_filt_type, tensorial_filt )
+!!$                                  lowpassfilt_support_TEST,lowpass_filt_type_TEST, tensorial_filt )
 !!$       ELSE
 !!$          !explicit test twoeps_wlt_filtering
 !!$          CALL wlt_filt_wmask(tau_ij(:,1:6),6,u_g_mdl_testfilt_mask) !testfilt Lij
@@ -1986,7 +2005,7 @@ CONTAINS
 !!$       !OLD syntax-
 !!$       IF (LijLowPassFilter) THEN !testfilter Lij
 !!$          CALL local_lowpass_filt( L(:,1:6), j_lev, nlocal, 6, 1, 6, &
-!!$                                  lowpass_filt_type, tensorial_filt )
+!!$                                  lowpassfilt_support_TEST,lowpass_filt_type_TEST, tensorial_filt )
 !!$       ELSE
 !!$          CALL wlt_filt_wmask(L(:,1:6),6,u_g_mdl_testfilt_mask) !testfilt Lij
 !!$       END IF
@@ -2048,7 +2067,7 @@ CONTAINS
     CASE (sgsmodel_LDKMB) !dynamic k-based eddy-viscosity model based Bardina scaling (LDKMB)
        CALL sgs_LDKMB_model(u_in, tau_ij, S, S2, L, nu_t, Smod, Smod2, trace, nlocal) 
     CASE (sgsmodel_LDKMG) !dynamic k-based eddy-viscosity model based on Geramno identity (LDKMG)
-       CALL sgs_LDKMB_model(u_in, tau_ij, S, S2, L, nu_t, Smod, Smod2, trace, nlocal) 
+       CALL sgs_LDKMG_model(u_in, tau_ij, S, S2, L, nu_t, Smod, Smod2, trace, nlocal) 
     CASE DEFAULT
        PRINT *, 'Error, Unknown model type in sgs_Kbased_model(), sgsmodel = ', sgsmodel
        PRINT *, 'Exiting...'
@@ -2242,6 +2261,107 @@ CONTAINS
   !*    SGS Dynamic eddy-viscosity model based on Ksgs scaling  (dynamic coeffcients)     *
   !*    Dynamic model is Based on Germano-identity dynamic procedure (LDKMG)              *
   !****************************************************************************************
+ SUBROUTINE sgs_LDKMG_model(u_in, tau_ij, S, S2, L, nu_t, Smod, Smod2, trace, nlocal) 
+    IMPLICIT NONE
+    INTEGER,    INTENT (IN) :: nlocal
+    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_in
+    REAL (pr), DIMENSION (1:nlocal,6), INTENT (INOUT) :: tau_ij, S, S2, L
+    REAL (pr), DIMENSION (1:nlocal), INTENT (INOUT) :: nu_t, Smod, Smod2, trace
+    REAL (pr) :: trace_ave
+    INTEGER :: i
+
+    IF(sgsmodel /= sgsmodel_LDKMG ) THEN !problem
+       PRINT *,'sgsmodel should be 6 to call sgs_LDKMG_model()'
+       STOP
+    END IF
+
+    !
+    ! Subtract trace for Lij (in tau_ij)
+    ! only makes sense in dim=3 case
+    IF( Lijtraceless ) THEN
+       DO i=1,nlocal
+          L(i,1:3) = L(i,1:3) - trace(i)/3.0_pr
+       END DO
+       PRINT *,'Lii(), MINMAXVAL(trace(Lij)) =', MINVAL(trace), MAXVAL(trace)
+    END IF
+    trace_ave = SUM(dA*trace(:))/sumdA
+    print *, 'trace_ave=', trace_ave
+
+
+    ! find ||S_gridfilt|| Sij_gridfilt (6 components)
+    DO i=1,6
+       tau_ij(:,i) =  SQRT(ABS(u_in(:,n_var_k))) * S(:,i)
+    END DO
+    IF ( deltaMij ) THEN
+       DO i=1,6
+          tau_ij(:,i) =  delta(:) * tau_ij(:,i)
+       END DO
+    END IF
+    !
+    ! test filter Ksgs^1/2 Sij_gridfilt 
+    !
+    CALL mdl_filt_by_type(tau_ij(:,1:6),6,TESTfilter)
+    !OLD syntax-CALL wlt_filt_wmask(tau_ij,6,u_g_mdl_testfilt_mask)
+
+    ! now tau_ij == ( Ksgs^1/2 Sij_gridfilt )_testfilt
+
+
+    nu_t(:) = u_in(:,n_var_k) ! Ksgs
+    CALL mdl_filt_by_type(nu_t(:),1,TESTfilter)
+!!$       !OLD syntax-
+!!$       IF (LijLowPassFilter) THEN  !testfilt ||S||^2
+!!$          CALL local_lowpass_filt( nu_t(:), j_lev, nlocal, 1, 1, 1, &
+!!$               lowpassfilt_support_TEST,lowpass_filt_type_TEST, tensorial_filt )
+!!$       ELSE
+!!$          CALL wlt_filt_wmask(nu_t(:),1,u_g_mdl_testfilt_mask) 
+!!$       END IF
+       !now nu_t is (Ksgs)_testfilt
+
+    !
+    ! find Mij
+    IF ( deltaMij ) THEN
+       DO i=1,6
+          ! \hat{\Delta} = Mcoeff \Delta
+          tau_ij(:,i) =  tau_ij(:,i) - Mcoeff * delta(:) * SQRT(nu_t(:)+0.5_pr*trace(:)) * S2(:,i) 
+       END DO
+    ELSE
+       DO i=1,6
+          ! \hat{\Delta} = Mcoeff \Delta
+          tau_ij(:,i) =  tau_ij(:,i) - Mcoeff * SQRT(nu_t(:)+0.5_pr*trace(:)) * S2(:,i) 
+       END DO
+    END IF
+
+    !
+    ! find find LijMij and MijMij
+    ! (store LijMij in L(:,1) and
+    ! store MijMij in L(:,2)
+    !
+    L(:,1) =  L(:,1)*tau_ij(:,1) + L(:,2)*tau_ij(:,2) + L(:,3)*tau_ij(:,3) + &
+         2.0_pr *( L(:,4)*tau_ij(:,4) + L(:,5)*tau_ij(:,5) + L(:,6)*tau_ij(:,6))
+
+    L(:,2) = tau_ij(:,1)*tau_ij(:,1) + tau_ij(:,2)*tau_ij(:,2) + tau_ij(:,3)*tau_ij(:,3) + &
+         2.0_pr *( tau_ij(:,4)*tau_ij(:,4) + tau_ij(:,5)*tau_ij(:,5) + tau_ij(:,6)*tau_ij(:,6))
+
+    WHERE( L(:,2) == 0.0_pr )
+       nu_t(:) = 0.0_pr
+    ELSEWHERE
+       nu_t(:) = 0.5_pr* L(:,1)/ L(:,2)
+    END WHERE
+
+    !nu_t is C_nu now
+    PRINT *, 'C_nu', MINVAL(  nu_t(:) ), MAXVAL(  nu_t(:) )
+    print *, 'C_nu_ave=', SUM(dA* nu_t(:))/sumdA
+
+
+    nu_t(:) = SQRT(ABS(u_in(:,n_var_k)))*nu_t(:) 
+    IF ( deltaMij ) nu_t(:) = delta(:) * nu_t(:)
+    !nu_t is nu_t now
+
+     DO i = 1, 6
+       tau_ij(:,i) = 2.0_pr * nu_t(:) * S(:,i) !SGS stress
+    END DO
+
+   END SUBROUTINE sgs_LDKMG_model
 
   !****************************************************************************************
   !*                END of Kintetic Energy Based Models (DSM, LKM, LDKMB, LDKMG)          *

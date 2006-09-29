@@ -27,14 +27,14 @@ SUBROUTINE mdl_filt_by_type(u_in,ne_local,GridTest_filt)
   IF(GridTest_filt ==  GRIDfilter) THEN ! Grid-level filter
      IF(mdl_filt_type_grid == MDL_FILT_LPlocal) THEN
        CALL local_lowpass_filt( u_in(:,1:ne_local), j_lev, nwlt, ne_local, 1, ne_local, &
-                                lowpass_filt_type, tensorial_filt )
+                                lowpassfilt_support_GRID, lowpass_filt_type_GRID, tensorial_filt )
      ELSE
         CALL wlt_filt_wmask( u_in(:,1:ne_local),ne_local,u_g_mdl_gridfilt_mask)
      END IF
   ELSE IF(GridTest_filt == TESTfilter) THEN ! Test-level filter
      IF(mdl_filt_type_test == MDL_FILT_LPlocal) THEN
        CALL local_lowpass_filt( u_in(:,1:ne_local), j_lev, nwlt, ne_local, 1, ne_local, &
-                                lowpass_filt_type, tensorial_filt )
+                                lowpassfilt_support_TEST, lowpass_filt_type_TEST, tensorial_filt )
      ELSE
         CALL wlt_filt_wmask( u_in(:,1:ne_local),ne_local,u_g_mdl_testfilt_mask)
      END IF

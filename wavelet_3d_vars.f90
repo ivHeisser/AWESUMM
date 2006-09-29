@@ -90,6 +90,5 @@ MODULE wlt_vars
   INTEGER, DIMENSION (:,:,:), ALLOCATABLE :: lv_bnd
 
   !--- variables used by lowpass_filter
-  INTEGER :: lowpassfilt_support ! filter support: -lowpassfilt_support:lowpassfilt_support
   INTEGER :: j_mn_DB, j_mx_DB
 END MODULE wlt_vars
