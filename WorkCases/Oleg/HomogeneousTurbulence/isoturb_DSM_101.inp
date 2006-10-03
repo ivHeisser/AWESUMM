@@ -138,14 +138,33 @@ SGS_model = 5             	#  SGS model: 0=none, 1- fixed parameter Smagorinski,
 SGS_mdl_form = 2                #  some SGS models have different forms (currently only sgsmodel=4-7)
 SGS_TimeIntegrationType = 1     #  0 - explicit 1st order, 1 - semi-implicit 1st order, 2 - semi-implicit 2nd order
 
-mdl_filt_type_grid = 1             	# dyn mdl grid filter, 0 none,1 >eps, 2 >2eps, 3 level <= j_lev-1
-mdl_filt_type_test = 2             	# dyn mdl test filter, 0 none,1 >eps, 2 >2eps, 3 level <= j_lev-1
+#***************************************************************************************
+#  FILTER TYPES INPUTS
+#***************************************************************************************
+                                #  filter types: 0 - none, 1 - >eps, 2 - >2eps, 
+				#                3 - level <= j_lev-1, 4 - level <= j_lev-2
+				#                5 - 2eps + adjacent zone, 
+                                #                6 - local low-pass filter (lowpass_filt_type, lowpassfilt_support, tensorial_filt)
+mdl_filt_type_grid = 0             	# dyn mdl grid filter, 0 - 6 
+mdl_filt_type_test = 5             	# dyn mdl test filter, 0 - 6
+lowpass_filt_type = 0   # 0 - volume averged, 1 - trapezoidal
+lowpass_filt_type_GRID = 0   # 0 - volume averged, 1 - trapezoidal
+lowpass_filt_type_TEST = 0   # 0 - volume averged, 1 - trapezoidal
+lowpassfilt_support = 3 #  support for lowpass filter used for other prposes, such as in Lagrangian pathtube averging 
+lowpassfilt_support_GRID = 0 #  support for lowpass filter if  mdl_filt_type_grid = 6 
+lowpassfilt_support_TEST = 1 #  support for lowpass filter if  mdl_filt_type_test = 6 
+tensorial_filt = F      # if .TRUE. uses tensorial filter for comparison with lines
+
+Mcoeff =  2.0          	# Mcoeff in GDM:  Mij = Mcoeff * |S>2eps| Sij>2eps - (|S|Sij )>2eps 
+	          	# Mcoeff in LDKM: \hat{\Delta} = Mcoeff * \Delta
+deltaMij = T            # deltaMij, Mij definition including delta^2 (GSM, LDM) or delta (LKM, LDKM)
+#***************************************************************************************
 
 Lijtraceless = T	# Lijtraceless ! make Lij traceless in dyn sgs model
 Mijtraceless = T	# Mijtraceless ! make Mij traceless in dyn sgs model
 ExplicitFilter = F	# ExplicitFilter ,apply grid filter as an explicit filter each time step
 ExplicitFilterNL = F	# ExplicitFilterNL !apply grid filter as an explicit filter to the non-linear term
-DynSmodGridFilt = T	# DynSmodGridFilt !if true |S| is based on grid filt in nu_t=Cdyn|S|
+DynSmodGridFilt = F	# DynSmodGridFilt !if true |S| is based on grid filt in nu_t=Cdyn|S|
 DynSmodGridFiltS = F    # DynSmodGridFiltS !if true S is based on grid filt in tauij = -2 nu_t Sij
 DynMdlFiltLijLast = F	#  DynMdlFiltLijLast, if true Lij=(ugrid ugrid - u_test u_test )_test,  else  Lij=(ugrid ugrid)_test - u_test u_test
 
@@ -159,7 +178,6 @@ adaptMagVel  = F    # Adapt on the magnitude of velocity
 #-------------- Smagorinsky-based model ------
 
 SGS_model_coef1 =  0.0  #   sgsmodel_coef1 ! first model coefficient for model set by sgsmodel (see above)
-Mcoeff =  4.0          	# Mcoeff ! Mij = Mcoeff * |S>2eps| Sij>2eps - (|S|Sij )>2eps
 
 clip_nu_nut = T              	# clip_nu_nut ! clip nu+ nu_t if true
 clip_Cs = F              	# clip_Cs ! clip Cs if true
@@ -172,16 +190,15 @@ adaptIlm = F        # Adapt on the Ilm
 adaptImm = F        # Adapt on the Imm
 
 SpaceTimeAvg = F    # SpaceTimeAvg, Lagrangian spatial filter
-deltaMij = T        # deltaMij, Mij definition including delta^2
 
 #-------------- k-based SGS model ------------
 
 adaptK   = F          # Adapt on the Ksgs
-LijLowPassFilter = T  # explicit test lowpass filter
+#LijLowPassFilter = T  # explicit test lowpass filter- no longer needed
 C_eps_sgs = 1.0       # Coefficient for ksgs dissipation
 C_nu_art_k = 0.1      # artificial diffusion coefficient for ksgs evolution
 do_const_K = F        # Adjust eps for constant dissipation
-alpha_k = 0.00        # portion of the SGS kinetic energy 
+alpha_k = 0.10        # portion of the SGS kinetic energy 
 Ceps_model = 0	      # 0 - fixed coefficient, 1 - dynamic Bardina-like scaling, 2 - dynamic Germano like scaling
 
 #-------------- DSM --------------------------

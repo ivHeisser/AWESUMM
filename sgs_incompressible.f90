@@ -700,13 +700,13 @@ CONTAINS
 
     !debug
     IF( debug_level >= 1 ) THEN
-       WRITE(*,'(A)'), "  "
-       WRITE(*,'(A)'), "Debug In sgs_force()" 
+       WRITE(*,'(A)') "  "
+       WRITE(*,'(A)') "Debug In sgs_force()" 
        DO i=1,n_integrated
-         WRITE(*,'(A,2(e15.7,1x))'), "MINMAXVAL(u(:,i)) = ", MINVAL(u(:,i)),MAXVAL(u(:,i))
+         WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(u(:,i)) = ", MINVAL(u(:,i)),MAXVAL(u(:,i))
        END DO
-       WRITE(*,'(A)'), "END Debug In sgs_force()"
-       WRITE(*,'(A)'), "  "
+       WRITE(*,'(A)') "END Debug In sgs_force()"
+       WRITE(*,'(A)') "  "
     ENDIF
 
     IF(  IC_restart ) init_flag = .FALSE.
@@ -998,13 +998,13 @@ CONTAINS
 
     !debug
     IF( debug_level >= 1 ) THEN
-       WRITE(*,'(A)'), "  "
-       WRITE(*,'(A)'), "Debug In sgs_LDM_model()" 
+       WRITE(*,'(A)') "  "
+       WRITE(*,'(A)') "Debug In sgs_LDM_model()" 
        DO i=1,dim
-         WRITE(*,'(A,2(e15.7,1x))'), "MINMAXVAL(u_in(:,i)) = ", MINVAL(u_in(:,i)),MAXVAL(u_in(:,i))
+         WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(u_in(:,i)) = ", MINVAL(u_in(:,i)),MAXVAL(u_in(:,i))
        END DO
-       WRITE(*,'(A)'), "END Debug In sgs_LDM_model()"
-       WRITE(*,'(A)'), "  "
+       WRITE(*,'(A)') "END Debug In sgs_LDM_model()"
+       WRITE(*,'(A)') "  "
     ENDIF
 
     IF( dim /= 3 ) THEN
@@ -1448,13 +1448,13 @@ CONTAINS
 
     !debug
     IF( debug_level >= 1 ) THEN
-       WRITE(*,'(A)'), "  "
-       WRITE(*,'(A)'), "Debug In sgs_LDM_model()" 
+       WRITE(*,'(A)') "  "
+       WRITE(*,'(A)') "Debug In sgs_LDM_model()" 
        DO i=1,n_integrated
-         WRITE(*,'(A,2(e15.7,1x))'), "MINMAXVAL(u_in(:,i)) = ", MINVAL(u_in(:,i)),MAXVAL(u_in(:,i))
+         WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(u_in(:,i)) = ", MINVAL(u_in(:,i)),MAXVAL(u_in(:,i))
        END DO
-       WRITE(*,'(A)'), "END Debug In sgs_LDM_model()"
-       WRITE(*,'(A)'), "  "
+       WRITE(*,'(A)') "END Debug In sgs_LDM_model()"
+       WRITE(*,'(A)') "  "
     ENDIF
 
     IF( dim /= 3 ) THEN

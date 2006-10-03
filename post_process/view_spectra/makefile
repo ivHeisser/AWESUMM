@@ -20,7 +20,8 @@ else
    EOBJ    =  endienness_big.o 
 endif
 
-OBJ  	=     	shared_modules.o debug_vars.o ${EOBJ} wavelet_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
+OBJ	=	shared_modules.o wlt_3d_main_vars.o debug_vars.o \
+		${EOBJ} wavelet_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
 		wavelet_filters_vars.o fft.interface.temperton.o fft.o fft_util.o \
 		user_case_stubs.o \
 		additional_nodes.o io_3d_vars.o wavelet_3d.o \
@@ -28,19 +29,20 @@ OBJ  	=     	shared_modules.o debug_vars.o ${EOBJ} wavelet_3d_vars.o $(DATA_STRU
 		turb_stats.o spectra.o input_files_reader.o \
 		elliptic_solve_3d_vars.o io_3d.o  		     
 
-c_wlt_turbstats.out : $(OBJ)  fftpacktvms.o  c_wlt_turbstats.f90 
+c_wlt_turbstats.out : $(OBJ) fftpacktvms.o c_wlt_turbstats.f90 
 	$(FC) $(FFLAGS)  $(OBJ) fftpacktvms.o c_wlt_turbstats.f90 \
 	-o c_wlt_turbstats.out
 
-c_wlt_turbstats.levfilt.out : $(OBJ)  fftpacktvms.o  c_wlt_turbstats.levfilt.f90 
+c_wlt_turbstats.levfilt.out : $(OBJ) fftpacktvms.o c_wlt_turbstats.levfilt.f90 
 	$(FC) $(FFLAGS)  $(OBJ) fftpacktvms.o c_wlt_turbstats.levfilt.f90\
 	-o c_wlt_turbstats.levfilt.out
 
 $(OBJ): makefile
 
 fftpacktvms.o: ../../fft/fftpacktvms.f
-	$(FC77) $(RSIZE8) ../../fft/fftpacktvms.f -c -o fftpacktvms.o
-#	$(FC77) $(F77FLAGS)  $(RSIZE8) ../../fft/fftpacktvms.f -c -o fftpacktvms.o
+	$(FC77) $(F77FLAGS)  $(RSIZE8) ../../fft/fftpacktvms.f -c -o fftpacktvms.o
+
+#	$(FC77) $(RSIZE8) ../../fft/fftpacktvms.f -c -o fftpacktvms.o
 
 
 fft.interface.temperton.o: ../../fft/fft.interface.temperton.f90
