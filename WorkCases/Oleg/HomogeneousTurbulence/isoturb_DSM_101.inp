@@ -17,10 +17,10 @@ dimension = 3		#  dim (2,3), # of dimensions
 IC_restart = F          	#  ICrestart
 IC_restart_station = 0             #  it_start, restart file number to use (NOT iteration!)
 IC_from_file = T    # Do a new run with IC from a restart file
-IC_file_fmt = 3     # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
+IC_file_fmt = 1     # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
 
-#IC_filename = 'C:\Oleg_Vasilyev\Research\TURBULENCE_DATA\nc.0'    # initial field on laptop
-IC_filename = 'nc.0.bin'    # initial field on laptop
+IC_filename = 'C:\Oleg_Vasilyev\Research\TURBULENCE_DATA\nc.0'    # initial field on laptop
+#IC_filename = 'nc.0.bin'    # initial field on laptop
 Data_file_format = F    #  T = formatted, F = unformatted
 
 coord_min =  0.0, 0.0, 0.0 	                #  XMIN, YMIN, ZMIN, etc

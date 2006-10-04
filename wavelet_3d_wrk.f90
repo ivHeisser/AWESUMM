@@ -375,7 +375,8 @@ SUBROUTINE mdl_filt_EPSplus( filt_mask, u_in, scl, leps, ne_local)
   REAL (pr) , INTENT (IN)   :: leps ! local epsilon
   INTEGER :: i,ie
 
-  i_c_init = .TRUE. ! tell significant_wlt() to redefine new grid for i_c if necessary
+  i_c_init = .FALSE. ! tell significant_wlt() to redefine new grid for i_c if necessary
+  i_c = .FALSE.
   DO ie = 1, ne_local
      CALL significant_wlt (u_in(1:nwlt,ie), scl(ie)*leps, nwlt, j_lev, j_lev, j_mx, j_mn, nxyz)
   END DO
