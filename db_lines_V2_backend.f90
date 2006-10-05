@@ -1007,6 +1007,41 @@ CONTAINS
     
 
   END SUBROUTINE zero_ghost_lines_db_backend
+
+    !-----------------------------------------------------------------
+	! Zero all db storage, SHould only be used for debugging
+	! 
+	! 
+	!
+  SUBROUTINE zero_all_db_backend( )     ! cleans the database up to j_in
+    INTEGER :: j,lev !,nodes !,dim                           ! from the memory completely
+    TYPE (grid_pt), POINTER :: current_first => NULL()
+    !TYPE (grid_pt), POINTER :: to_be_deleted => NULL()
+
+    DO j=1,faces(1)%line_size                                          ! deallocate nodes from Face 1
+       IF (BTEST(faces(1)%line(j)%line_flags, LINE_IS_INITIALIZED)) THEN                  !
+          DO lev=1,j_max                      ! for each level
+             IF( .NOT. ASSOCIATED(faces(1)%line(j)%first_node_of_each_level(lev)%ptr) ) CYCLE !NEW FOR NONUMNODES
+             current_first => &                                           !
+                  faces(1)%line(j)%first_node_of_each_level(lev)%ptr      !
+             DO ! k=1,nodes                                                    ! and for each node
+                !zero out if this storage
+				
+				current_first%u(:) = 0.0_pr
+				
+                IF (ASSOCIATED(current_first%next(1)%ptr)) THEN
+                   current_first => current_first%next(1)%ptr
+				ELSE
+				   EXIT ! loop
+                END IF
+
+             END DO                                                          !
+          END DO                                                          !
+       END IF                                                          !
+    END DO                                                             !
+    
+
+  END SUBROUTINE zero_all_db_backend
 END MODULE lines_database
 
 

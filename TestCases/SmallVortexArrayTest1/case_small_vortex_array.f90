@@ -534,8 +534,10 @@ CONTAINS
     REAL (pr), DIMENSION (2*ne,ng,dim) :: du  ! 1st derivatives for u (in du(1:ne,:,:)) and u_prev_timestep (in du(ne+1:2*ne,:,:))
     REAL (pr), DIMENSION (ne  ,ng,dim) :: d2u ! 2nd derivatives for u 
     REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
-    !Find batter way to do this!! du_dummy with no storage..
+    !Find better way to do this!! du_dummy with no storage..
 
+    LOGICAL :: hold_debug_zero_db ! debug only
+	 
     IF ( TYPE_DB == DB_TYPE_WRK ) THEN
        ! find 1st and 2nd deriviative of u and
        CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
@@ -548,9 +550,13 @@ CONTAINS
        ! update the db from u
        ! u(:, mn_var:mx_var) -> db%u(db_offset:mx_var-mn_var+1)
        ! db_offset = 1 
+	   
        CALL update_db_from_u(  u       , ng ,ne  , 1, ne, 1  ) !Load u
+       
+	   hold_debug_zero_db=debug_zero_db  !debug
+	   debug_zero_db = .FALSE. ! db was already zeroed out above.. Cant do it again or we loose values	  
        CALL update_db_from_u(  u_prev_timestep_loc , ng ,ne  , 1, ne, ne+1  ) !Load u_prev_timestep_loc offset in db by ne+1
-
+       debug_zero_db=hold_debug_zero_db !debug
        ! find 1st and 2nd deriviative of u and
        ! find only first deriviativ e  u_prev_timestep
        CALL c_diff_fast_db(du, d2u, j_lev, ng, meth, 11, 2*ne,&

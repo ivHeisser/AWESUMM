@@ -201,6 +201,18 @@ SUBROUTINE Sij( u, nlocal, s, smod )
           4.0_pr *( s(i,4)*s(i,4) + s(i,5)*s(i,5) + s(i,6)*s(i,6) ) )
   END DO
  
+  !debug
+  IF( debug_level >= 1 ) THEN
+    WRITE(*,'(A)'), "  "
+    WRITE(*,'(A)'), "Debug In Sij()" 
+    DO i=1,6
+      WRITE(*,'(A,2(e15.7,1x))'), "MINMAXVAL(sij) = ", MINVAL(s(:,i)),MAXVAL(s(:,i))
+    END DO
+    WRITE(*,'(A,2(e15.7,1x))'), "MINMAXVAL(Smod) = ", MINVAL(Smod(:)),MAXVAL(Smod(:))
+    WRITE(*,'(A)'), "END Debug In Sij()"
+    WRITE(*,'(A)'), "  "
+  ENDIF
+
 END SUBROUTINE Sij
 
 

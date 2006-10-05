@@ -3201,7 +3201,7 @@ SUBROUTINE c_diff_fast(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var )
   ! u(:, mn_var:mx_var) -> db%u(db_offset:mx_var-mn_var+1)
   ! db_offset = 1 
   !CALL update_db_from_u(  u , nlocal ,ie  , mn_var, mx_var, 1  )
-  CALL update_db_from_u_interpolate(  u , nlocal , ie, mn_var, mx_var, j_in, j_in )
+  CALL update_db_from_u_interpolate(  u , nlocal , ie, mn_var, mx_var, j_in, MIN(j_in+1,j_mx) ) !added +1 to last arg....DG 08292006
   CALL c_diff_fast_db(du, d2u, j_in, nlocal, meth, id, ie,  mn_var, mx_var, &
 	mn_var, mx_var, mn_var, mx_var )
 
@@ -3563,10 +3563,18 @@ SUBROUTINE diff_aux_db (nlocal, max_nxyz,du, wghd_in, j_in, meth, order, mn_var,
   TYPE (element_of_face_ptr) , DIMENSION(:), POINTER :: plocal_lines_indx_backend !  list of active line faces
   INTEGER :: plocal_lines_indx_current ! current active line to be returned 
 
-  IF( debug_c_diff_fast>=2) THEN
+  INTEGER ,SAVE :: itest = 0 !DEBUG ONLY
+  character (len=3) :: testchar !DEBUG ONLY
+
+
+  IF( debug_c_diff_fast>=4) THEN
      WRITE(*,'(A,i6,A,i6)') "diff_aux_db(): nlocal =",nlocal, " max_nxyz = ",max_nxyz
 	 WRITE(*,'(A,i2,A,i2,A,i2)') "j_in = ",j_in, "meth = ",meth, "order = ",order
 	 WRITE(*,'(A,i2,A,i2,A)') "mn_var = ", mn_var, "mx_var = ", mx_var
+	 itest = itest +1
+	 write(testchar,'(i3.3)') itest
+	 OPEN(UNIT=111,FILE='tmpdu.lines'//testchar,FORM='formatted')
+     WRITE(*,'(A,A,A)') "Opening: ",'tmpdu.lines'//testchar,"for debugging output"
   END IF
 
   db_scale = (2**(j_mx_db-j_in)) !test
@@ -3635,13 +3643,17 @@ SUBROUTINE diff_aux_db (nlocal, max_nxyz,du, wghd_in, j_in, meth, order, mn_var,
 						wghd_in(ixpm,indx_line_j_lev,j_in,meth,idim)*line_u( mn_var:mx_var, ixp)
 !print *,'DU = ',du(mn_var:mx_var, line_flat_indx(indx_line),idim ), j_in
 
-!##!                   IF( debug_c_diff_fast>=2) THEN
-!##!				      WRITE(*,'(A,i6,A,i6)') & 
-!##!					     "indx_line_db = ",indx_line_db, "ixp = ",ixp
-!##!                      WRITE(*,'(A,G20.12,A,G20.12)') &
-!##!					    "du =",du(mn_var, line_flat_indx(indx_line),idim ), &
-!##!					    " line_u ",line_u( mn_var, ixp)
-!##!                   END IF
+                   IF( debug_c_diff_fast>=4 .and. idim == 1) THEN
+				      !WRITE(*,'(A,i,A,i)') & 
+					  !   "indx_line_db = ",indx_line_db, "ixp = ",ixp
+                      !WRITE(*,'(A,G20.12,A,G20.12)') &
+					  !  "du =",du(mn_var, line_flat_indx(indx_line),idim ), &
+					  !  " line_u ",line_u( mn_var, ixp)
+                      WRITE(111,'(i6,1X,i6,1X,i6,1X,G20.12,1X,G20.12)') line_flat_indx(indx_line),&
+					    indx_line_db,ixp, &
+					    du(mn_var, line_flat_indx(indx_line),idim ), &
+					    line_u( mn_var, ixp)
+                   END IF
 				END DO ! ixpm = 
 			END IF
 #ifndef EXPLICIT_GHOST_SWEEP
@@ -3654,6 +3666,9 @@ END DO ! idim = 1,dim
 
  CALL deallocate_active_lines_indx(plocal_lines_indx_backend)
 
+  IF( debug_c_diff_fast>=4) THEN
+	 CLOSE(UNIT=111)
+  END IF
 
 END SUBROUTINE diff_aux_db
 
@@ -3689,11 +3704,19 @@ SUBROUTINE diff_aux_finest_lev_db (nlocal, max_nxyz,du, wghd_in, j_in, meth, ord
   INTEGER :: plocal_numlines_indx_backend ! number of active lines indexed in lines_indx_backend
   TYPE (element_of_face_ptr) , DIMENSION(:), POINTER :: plocal_lines_indx_backend !  list of active line faces
   INTEGER :: plocal_lines_indx_current ! current active line to be returned 
+  INTEGER ,SAVE :: itest = 0 !DEBUG ONLY
+  character (len=3) :: testchar !DEBUG ONLY
 
-  IF( debug_c_diff_fast>=2) THEN
+
+
+  IF( debug_c_diff_fast>=4) THEN
      WRITE(*,'(A,i6,A,i6)') "diff_aux_finest_lev_db(): nlocal =",nlocal, " max_nxyz = ",max_nxyz
 	 WRITE(*,'(A,i2,A,i2,A,i2)') "j_in = ",j_in, "meth = ",meth, "order = ",order
 	 WRITE(*,'(A,i2,A,i2,A)') "mn_var = ", mn_var, "mx_var = ", mx_var
+	 itest = itest +1
+	 write(testchar,'(i3.3)') itest
+	 OPEN(UNIT=111,FILE='tmpdu.lines'//testchar,FORM='formatted')
+     WRITE(*,'(A,A,A)') "Opening: ",'tmpdu.lines'//testchar,"for debugging output"
   END IF
 
   db_scale = (2**(j_mx_db-j_in)) !test
@@ -3757,13 +3780,17 @@ SUBROUTINE diff_aux_finest_lev_db (nlocal, max_nxyz,du, wghd_in, j_in, meth, ord
 					du( mn_var:mx_var,line_flat_indx(indx_line),idim ) = du( mn_var:mx_var,line_flat_indx(indx_line),idim ) + &
 						wghd_in(ixpm,indx_line_j_lev,j_in,meth,idim)*line_u( mn_var:mx_var, ixp)
 !print *,'DU = ',du(mn_var:mx_var, line_flat_indx(indx_line),idim ), j_in
-!##!                   IF( debug_c_diff_fast>=2) THEN
-!##!				      WRITE(*,'(A,i6,A,i6)') & 
-!##!					     "indx_line_db = ",indx_line_db, "ixp = ",ixp
-!##!                      WRITE(*,'(A,G20.12,A,G20.12)') &
-!##!					    "du =",du(mn_var, line_flat_indx(indx_line),idim ), &
-!##!					    " line_u ",line_u( mn_var, ixp)
-!##!                   END IF
+                   IF( debug_c_diff_fast>=4 .and. idim == 1) THEN
+				     ! WRITE(*,'(A,i,A,i)') & 
+					  !   "indx_line_db = ",indx_line_db, "ixp = ",ixp
+                      !WRITE(*,'(A,G20.12,A,G20.12)') &
+					  !  "du =",du(mn_var, line_flat_indx(indx_line),idim ), &
+					  !  " line_u ",line_u( mn_var, ixp)
+                      WRITE(111,'(i6,1X,i6,1X,i6,1X,G20.12,1X,G20.12)') line_flat_indx(indx_line),&
+					    indx_line_db,ixp, &
+					    du(mn_var, line_flat_indx(indx_line),idim ), &
+					    line_u( mn_var, ixp)
+                   END IF
 
 				END DO ! ixpm = 
 			END IF
@@ -3774,6 +3801,9 @@ END DO ! idim = 1,dim
 
  CALL deallocate_active_lines_indx(plocal_lines_indx_backend)
 
+  IF( debug_c_diff_fast>=4) THEN
+	 CLOSE(UNIT=111)
+  END IF
 
 END SUBROUTINE diff_aux_finest_lev_db
 

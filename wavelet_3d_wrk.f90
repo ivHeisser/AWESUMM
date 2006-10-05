@@ -739,10 +739,18 @@ SUBROUTINE diff_aux (max_nxyz,du, wghd_in, lv_in, nlv_in, nlvD_in, len_nlv, j_in
   INTEGER :: i,k,ix,iy,iz,ixp,ixpm,iyp,iypm,izp,izpm,iD, idim 
   INTEGER :: iD3d
 
-  IF( debug_c_diff_fast>=2) THEN
+  INTEGER ,SAVE :: itest = 0 !DEBUG ONLY
+  character (len=3) :: testchar !DEBUG ONLY
+
+  IF( debug_c_diff_fast>=4) THEN
      WRITE(*,'(A,i6,A,i6)') "diff_aux(): nlocal =",nwlt, " max_nxyz = ",max_nxyz
 	 WRITE(*,'(A,i2,A,i2,A,i2)') "j_in = ",j_in, "meth = ",meth, "order = ",order
 	 WRITE(*,'(A,i2,A,i2,A)') "mn_var = ", 1, "mx_var = ", 1
+
+	 itest = itest +1
+	 write(testchar,'(i3.3)') itest
+	 OPEN(UNIT=111,FILE='tmpdu.wrk'//testchar,FORM='formatted')
+     WRITE(*,'(A,A,A)') "Opening: ",'tmpdu.wrk'//testchar,"for debugging output"
   END IF
 
 !!PRINT *,'diff_aux j_in =', j_in
@@ -767,13 +775,16 @@ SUBROUTINE diff_aux (max_nxyz,du, wghd_in, lv_in, nlv_in, nlvD_in, len_nlv, j_in
 !        IF( ABS(du(i,1)) > 1.e12) THEN
 !           PRINT *, 'WARNING:',i,du(i,1),wghd_in(ixpm,ix,j_in,meth,idim),wrk(ixp,iy,iz)
 !        END IF
-!##!        IF( debug_c_diff_fast>=2) THEN
-!##!		  WRITE(*,'(A,i,A,i)') & 
-!##!			 "indx_line_db = ",ix, "ixp = ",ixp
-!##!          WRITE(*,'(A,G20.12,A,G20.12)') &
-!##!			"du =",du(i,1), &
-!##!			" line_u ",wrk(ixp,iy,iz)
-!##!        END IF
+        IF( debug_c_diff_fast>=4) THEN
+		  !WRITE(*,'(A,i,A,i)') & 
+		!	 "indx_line_db = ",ix, "ixp = ",ixp "ixp = ",ixp
+          !WRITE(*,'(A,G20.12,A,G20.12)') &
+		!	"du =",du(i,1), &
+		!	" line_u ",wrk(ixp,iy,iz)
+          WRITE(111,'(i6,1X,i6,1X,i6,1X,G20.12,1X,G20.12)') i,ix/2**(j_mx-j_in), ixp/2**(j_mx-j_in), &
+		    du(i,1), &
+			wrk(ixp,iy,iz)
+        END IF
 
      END DO
      du(i,2)=0.e0_pr
@@ -808,6 +819,10 @@ SUBROUTINE diff_aux (max_nxyz,du, wghd_in, lv_in, nlv_in, nlvD_in, len_nlv, j_in
      ENDIF
 
   END DO
+
+  IF( debug_c_diff_fast>=4) THEN
+	 CLOSE(UNIT=111)
+  END IF
 END SUBROUTINE diff_aux
 
 SUBROUTINE diff_diag_aux (max_nxyz, du, wghd_in, lv_in, nlv_in, nlvD_in, len_nlv, j_in, meth, meth1, order)
