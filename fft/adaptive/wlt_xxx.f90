@@ -3,11 +3,11 @@
 MODULE wlt_xxx
   USE precision
   USE wlt_vars
-  USE wlt_trns_util_mod
+  !USE wlt_trns_util_mod
   USE wlt_trns_vars
   USE io_3D_vars
   USE sizes
-  USE additional_nodes
+  !USE additional_nodes
   IMPLICIT NONE
   PUBLIC :: c_wlt_trns_aux_xxx, accel_indices_xxx, accel_size_xxx
 CONTAINS

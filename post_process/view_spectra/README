@@ -1,0 +1,10 @@
+The directory contains the source files to build
+non-adaptive code for turbulent statistics:
+post_process/view_spectra/c_wlt_turbstats.out
+
+To build the code indicate required DB and CASE and type in this directory, e.g.
+
+	( cd ../..; gmake DB=db_wrk \
+	  CASE=TestCases/SmallVortexArrayTest1/case_small_vortex_array spectrum )
+
+

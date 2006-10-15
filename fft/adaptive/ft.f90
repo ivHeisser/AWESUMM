@@ -4,6 +4,7 @@
 ! June 2006
 PROGRAM ft
   USE ft_aux
+  USE wlt_vars
   IMPLICIT NONE
   CHARACTER*(*), PARAMETER :: filename = &           ! name of the result file
        !'../../TestCases/SmallVortexArrayTest1/results/csmall_vortex_array_tst1.0000.res'
