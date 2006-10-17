@@ -43,7 +43,7 @@ MODULE wlt_trns_mod
 
   PUBLIC :: adapt_grid, c_diff_fast, c_diff_fast_db, c_diff_diag, c_diff_diag_bnd, c_wlt_trns, c_wlt_trns_mask, &
             init_DB,  update_db_from_u, update_u_from_db_noidices,  weights,  wlt_interpolate, local_lowpass_filt, &
-			release_memory_db 
+			release_memory_db, mdl_filt_EPSplus
 
 
 CONTAINS
@@ -3201,7 +3201,11 @@ SUBROUTINE c_diff_fast(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var )
   ! u(:, mn_var:mx_var) -> db%u(db_offset:mx_var-mn_var+1)
   ! db_offset = 1 
   !CALL update_db_from_u(  u , nlocal ,ie  , mn_var, mx_var, 1  )
-  CALL update_db_from_u_interpolate(  u , nlocal , ie, mn_var, mx_var, j_in, MIN(j_in+1,j_mx) ) !added +1 to last arg....DG 08292006
+  IF( debug_zero_db ) THEN
+      CALL zero_all_db_backend( )
+	  PRINT *,'c_diff_fast() : CALL zero_all_db_backend( )'
+  END IF
+  CALL update_db_from_u_interpolate(  u , nlocal , ie, mn_var, mx_var, j_in, MIN(j_in+1,j_lev) ) !added +1 to last arg....DG 08292006
   CALL c_diff_fast_db(du, d2u, j_in, nlocal, meth, id, ie,  mn_var, mx_var, &
 	mn_var, mx_var, mn_var, mx_var )
 
@@ -3316,9 +3320,9 @@ SUBROUTINE c_diff_fast_db(du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, m
   ! NOTE IF WE DO THIS AT EVERY CALL IT NEEDS TO BE DONE ON LY FOR J<J_IN!!!!!
   !
 #ifdef EXPLICIT_GHOST_SWEEP
-!   CALL zero_ghost_lines_db_backend(j_in)
-   CALL zero_ghost_lines_db_backend(j_mx) !TEST
-   PRINT *,'Explicitly zero ghost up to j_mx'
+   CALL zero_ghost_lines_db_backend(MIN(j_in+1,j_lev))
+   !CALL zero_ghost_lines_db_backend(j_mx) !TEST
+   !PRINT *,'Explicitly zero ghost up to j_mx'
 #endif
   !
   !----------------  inverse transform ----------------------
@@ -5263,11 +5267,12 @@ SUBROUTINE release_memory_DB
 
 END SUBROUTINE release_memory_DB
 
-SUBROUTINE local_lowpass_filt(u, j_in, nlocal, ie, mn_var, mx_var, lowpassFilterType, tensorialFilt )
+SUBROUTINE local_lowpass_filt(u, j_in, nlocal, ie, mn_var, mx_var, filter_support,lowpassFilterType, tensorialFilt )
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: j_in, nlocal
   INTEGER, INTENT(IN) :: ie ! number of dimensions of u(:,1:ie)  we are doing derivative for (forced to 1 for now)
   INTEGER, INTENT(IN) ::  mn_var, mx_var   ! min and max of second index of u that we are doing the 1st derivatives for.
+  INTEGER, INTENT(IN) :: filter_support ! support of low-pass filter -filter_support:filter_support on thelocal scale
   INTEGER :: i
   REAL (pr), DIMENSION (1:nlocal, ie), INTENT (IN) :: u
   INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - volume averged, 1 - trapezoidal 
@@ -5284,6 +5289,24 @@ SUBROUTINE local_lowpass_filt(u, j_in, nlocal, ie, mn_var, mx_var, lowpassFilter
 
 END SUBROUTINE local_lowpass_filt
 
+SUBROUTINE mdl_filt_EPSplus( filt_mask, u_in, scl, leps, ne_local) 
+  USE precision
+  USE main_vars
+  USE share_consts
+  USE pde
+  USE sizes
+  USE field
+  IMPLICIT NONE
+  INTEGER , INTENT (IN) :: ne_local  
+  REAL (pr), DIMENSION (1:nwlt,1:ne_local) , INTENT (IN) :: u_in
+  REAL (pr), DIMENSION (1:nwlt) , INTENT (INOUT) :: filt_mask
+  REAL (pr) , INTENT (IN)   :: scl(1:ne_local)
+  REAL (pr) , INTENT (IN)   :: leps ! local epsilon
+  INTEGER :: i,ie
 
+  PRINT *,'SUBROUTINE mdl_filt_EPSplus currently not supported in db_lines..Exiting...'
+  stop
+
+END SUBROUTINE mdl_filt_EPSplus
 !
 END MODULE wlt_trns_mod

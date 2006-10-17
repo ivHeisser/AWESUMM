@@ -8,9 +8,9 @@
 FFLAGSP4 =  -qtune=pwr4 -qarch=pwr4
 
 F77FLAGSP4 =  -qtune=pwr4 -qarch=pwr4
-endif
 
-ifneq (,$(findstring rs6000,$(HOSTTYPE)))
+
+
 # Set compiler flags FFLAGS
 # IBM sp 
 ENDIENNESS = ENDIENNESS_BIG
@@ -49,7 +49,7 @@ FFLAGS = $(DEBUG_FLAGS)    \
 	  -qsource  \
 	  -qhalt=w  \
 	  -q64   \
-#	   -O3  \
+	   -O3  \
 	  -qstrict   \
 	  -qalias=intptr \
 	  -qalias=nostd  \
@@ -62,7 +62,7 @@ F77FLAGS =  $(DEBUG_FLAGS_F77)     \
 	   -qsource   \
 	  -qhalt=w      \
 	  -q64 \
-#	   -O3   \
+	   -O3   \
 	  -qstrict \
 	  -qmaxmem=-1   \
 	  -bmaxstack:2000000000 

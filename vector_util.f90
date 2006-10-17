@@ -203,14 +203,14 @@ SUBROUTINE Sij( u, nlocal, s, smod )
  
   !debug
   IF( debug_level >= 1 ) THEN
-    WRITE(*,'(A)'), "  "
-    WRITE(*,'(A)'), "Debug In Sij()" 
+    WRITE(*,'(A)') "  "
+    WRITE(*,'(A)') "Debug In Sij()" 
     DO i=1,6
-      WRITE(*,'(A,2(e15.7,1x))'), "MINMAXVAL(sij) = ", MINVAL(s(:,i)),MAXVAL(s(:,i))
+      WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(sij) = ", MINVAL(s(:,i)),MAXVAL(s(:,i))
     END DO
-    WRITE(*,'(A,2(e15.7,1x))'), "MINMAXVAL(Smod) = ", MINVAL(Smod(:)),MAXVAL(Smod(:))
-    WRITE(*,'(A)'), "END Debug In Sij()"
-    WRITE(*,'(A)'), "  "
+    WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(Smod) = ", MINVAL(Smod(:)),MAXVAL(Smod(:))
+    WRITE(*,'(A)') "END Debug In Sij()"
+    WRITE(*,'(A)') "  "
   ENDIF
 
 END SUBROUTINE Sij

@@ -27,7 +27,7 @@ COMPLETED = NO
 #
 # include machine specific settings based on HOSTNAME environment variable
 #
-include makefiles.machine_specific/makefile.$(HOSTNAME)
+include makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 
 
 
@@ -129,48 +129,7 @@ theParameters:
 	@echo '##########################################'
 	@echo ' '
 
-## shared_modules.i90
-## fft.interface.temperton.i90
-## fft.i90
-## wavelet_3d_vars.i90
-## fft_util.i90
-## zgetri.i
-## zgetrf.i
-## input_files_reader.i90
-## coord_mapping.i90
-## wavelet_filters_vars.i90
-## io_3d_vars.i90
-## db_lines_vars.i90
-## db_lines_V2_backend.i90
-## wavelet_3d_lines_vars.i90
-## wavelet_3d.i90
-## elliptic_solve_3d_vars.i90
-## endienness_small.i90
-## ch_resolution_fs.i90
-## read_data_wray.i90
-## spectra.i90
-## read_netcdf.i90
-## reverse_endian.i
-## r1mach.i
-## needblas.i
-## gaussq.i
-## fftpacktvms.i
-## dtrsm.i
-## dqage.i
-## dqag.i
-## dgels.i
-## dgeev.i
-## dgamma.i
-## derfc.i
-## derf.i
-## d1mach.i
-## util_3d.i90
-## db_lines_V2_frontend.i90
-## wavelet_3d_lines.i90
-## vector_util.i90
-## io_3d.i90
-## read_init.i90
-## wlt_3d_main.i90
+
 
 # to be used in future: reverse_endian.o 
 OBJ  	=        ${EOBJ}  fft/fftpacktvms.o fft/fft.interface.temperton.o \

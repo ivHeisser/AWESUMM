@@ -51,11 +51,11 @@ setenv MAKEARG3 $5
 
 
 # set executable name
-set EXE=${WLT_CASE_HOME}/wlt_3d_${DB_TYPE}_${WLT_CASE}${DEBUG}.out
-
+set EXE2=${WLT_CASE_HOME}/wlt_3d_${DB_TYPE}_${WLT_CASE}${DEBUG}.out
+set EXE=./${JOB_NAME}.exec
 # delete case specific executable. 
 # 
-rm -f  ${EXE}
+rm -f  ${EXE} 
 
 #compile code
 if( ${CLEAN} == "YES") then
@@ -64,7 +64,7 @@ endif
 (cd ${WLT_HOME};\
    gmake DB=${DB_TYPE} $MAKEARG1 $MAKEARG2 $MAKEARG3 CASE=${WLT_CASE_HOME}/${WLT_CASE}   wlt_3d )
 
-
+cp ${EXE2} ${EXE}
 cp ${WLT_CASE_HOME}/${WLT_CASE}.f90 $1.casefile
 
 # creat the batch script file

@@ -935,7 +935,7 @@ SUBROUTINE update_db_from_u(  u , nwlt , ie, n_var_min, n_var_max, db_offset )
   INTEGER,   INTENT(IN) :: n_var_min, n_var_max, db_offset
   INTEGER :: i
 
-  IF( debug_zero_db ) CALL zero_all_db_backend( )
+  !IF( debug_zero_db ) CALL zero_all_db_backend( )
   CALL check_db_access( n_var_min, n_var_max, db_offset , "update_db_from_u()")
 
   DO i = 1,nwlt
@@ -959,7 +959,7 @@ SUBROUTINE update_db_from_u_mask(  u , nwlt , ie, mask, mask2, use_second_mask, 
   INTEGER,   INTENT(IN) :: db_offset
   INTEGER :: i, n_var_min, n_var_max, data_indx(1:ie)
 
-  IF( debug_zero_db ) CALL zero_all_db_backend( )
+  !IF( debug_zero_db ) CALL zero_all_db_backend( )
 
   !
   ! Make integer array to access data
@@ -1051,7 +1051,7 @@ SUBROUTINE update_db_from_u_interpolate(  u , nlocal , ie, mn_var, mx_var, j_in,
   REAL (pr), INTENT(IN) :: u(1:nlocal,1:ie)
   INTEGER :: i, ibndr, ishift
 
-  IF( debug_zero_db ) CALL zero_all_db_backend( )
+  !IF( debug_zero_db ) CALL zero_all_db_backend( )
 
   DO i=1,lv_intrnl(j_in)
   		u_ptrs_to_db(i)%ptr%u(mn_var:mx_var) =  u(i,mn_var:mx_var)
@@ -1275,6 +1275,10 @@ END SUBROUTINE deallocate_active_lines_indx
 !
 ! current ln pointer lines_indx_current reset in call to get_active_lines_indx()
 !
+
+! performance TODO
+! cp data to curr_node (and save curr_nod_ptr) 
+! then cp of data from far memory is done only once.
 FUNCTION get_active_line( idim, j, j_lev_out, max_nxyz_out,   mn_var,mx_var, &
      line_u, line_flags, line_ptrs, line_coords, odim,  &
      active_pts_odd, n_active_pts_odd, &

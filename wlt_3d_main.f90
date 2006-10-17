@@ -129,6 +129,10 @@ PROGRAM wavelet_transform
   
   
   !
+  ! Echo debug status
+  !
+  IF(debug_zero_db) WRITE(*,'(/,A,/)') " >>>>>>>>>>>>>>>debug_zero_db = TRUE <<<<<<<<<<<<<<<<<<<<"
+  !
   ! Read input file parameters
   ! case_wlt.inp
   !
