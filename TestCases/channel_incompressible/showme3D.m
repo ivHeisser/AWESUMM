@@ -7,7 +7,7 @@ else
 end
 global POSTPROCESS_DIR
 %cd('C:\Oleg_Vasilyev\Research\FORTRAN\wlt_3d_DBs_alpha2\TestCases\EllipticTest1')
-POSTPROCESS_DIR = 'C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\post_process'
+POSTPROCESS_DIR = '/home/jregele/work/projects/svn_wlt/jonathan/post_process'
 %POSTPROCESS_DIR = [pwd pl 'post_process'];
 path(path,POSTPROCESS_DIR)
 path(path,[POSTPROCESS_DIR pl 'sliceomatic'])
@@ -47,7 +47,7 @@ c_wlt_3d( ...
 , [ 0 20] ...% j_range,
 , 0.0 ...% eps,
 , 0 ...% bounds,
-, 'grid' ...% fig_type,
+, 'solution' ...% fig_type,
 , 'contour' ...% plot_type,
 , 'none' ...% obstacle,
 , 0 ...% az,
