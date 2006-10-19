@@ -4463,7 +4463,7 @@ SUBROUTINE indices_db (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_
     ALLOCATE(h(1:j_lev,1:dim))
     ALLOCATE(wgh_df(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3))
     ALLOCATE(wgh_d2f(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3) )
-    !now done in create_indices_from_indx_BD()   ALLOCATE(lv_intrnl(0:j_lev),lv_bnd(0:3,1:2*dim,0:j_lev)) !changed
+    !now done in create_indices_from_indx_DB()   ALLOCATE(lv_intrnl(0:j_lev),lv_bnd(0:3,1:2*dim,0:j_lev)) !changed
 
 !OLD	ALLOCATE(nlv(1:4,1:nwlt) )
 	ALLOCATE(lv(0:j_mx))
@@ -4716,7 +4716,7 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
 	! read from the restart file if we are doign a restart of a new run with 
 	! a restart file as the IC.
     !
-	IF( IC_from_restart_file )  Call create_indices_from_indx_BD()
+	IF( IC_from_restart_file )  Call create_indices_from_indx_DB()
 
 	!
     ! Initialize the field data base

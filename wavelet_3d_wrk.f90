@@ -111,7 +111,7 @@ SUBROUTINE c_wlt_trns_wrk(u_in, u_out,  indx_in, indx_out, nwlt_in, nwlt_out, j_
   INTEGER :: iz
 
   trnsf_type = 0 !order of method, used in wgh_ arrays
- 
+
   IF (i_coef == 1) THEN       ! forward transform
      IF(j_lev_in > j_lev_out ) THEN
         WRITE(*,'("!!!! ERROR 1, SUBROUTINE c_wlt_trns !!!!")')
@@ -246,7 +246,6 @@ ELSE
      print *,'ERROR  Correct values are 1 -fwd trns or -1 inv trns. Exiting ....'
      stop
 END IF
-
 
 END SUBROUTINE c_wlt_trns_wrk
 
@@ -1856,7 +1855,7 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
   
   IF (ireg == -1 ) THEN !Restart version
 
-! put into create_indices_from_indx_BD()
+! put into create_indices_from_indx_DB()
 ! code below intil end comment D.G.
 
 	 !
@@ -1945,7 +1944,7 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
            lv_bnd(3,i,j) = lv_bnd(2,i,j) + lv_bnd(1,i,j)-lv_bnd(0,i,1)
         END DO
      END DO
-!end put into create_indices_from_indx_BD()
+!end put into create_indices_from_indx_DB()
      IF(ALLOCATED(indx)) DEALLOCATE(indx)
      ALLOCATE(indx(1:nwlt,1:3))
      DO j = 1, j_lev
@@ -3492,7 +3491,7 @@ SUBROUTINE wlt_projectionUNUSED(u, j_in, j_out, nlocal, wlt_fmly, trnsf_type)
 
 
   
-!  PRINT *,'BEG:','maxval=',MAXVAL(ABS(wrk))
+!  PRINT *,'BEG:',', MAXval=',MAXVAL(ABS(wrk))
   
   ibch = 0
   IF(trnsf_type == 1) ibch = ibc
@@ -4903,7 +4902,7 @@ SUBROUTINE local_lowpass_filt_wrk(do_ie, u, j_in, nlocal, ie, filter_support, lo
   INTEGER :: ibndr, ishift, trnsf_type
 
   trnsf_type = 0
-  
+
   DO i=1,lv_intrnl(j_in)
      wrk(indx(i,1),indx(i,2),indx(i,3)) = u(i,do_ie)
   END DO

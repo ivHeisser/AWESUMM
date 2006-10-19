@@ -383,7 +383,7 @@ END SUBROUTINE get_indices_and_cooridnates_by_types
 ! It is called from indices(_db) for both wrk and lines DB versions
 ! on restart or IC from restart file format.
 !
-SUBROUTINE create_indices_from_indx_BD()
+SUBROUTINE create_indices_from_indx_DB()
   IMPLICIT NONE
   INTEGER i,j
   !------------ arrays used for indx_DB --------------------
@@ -481,7 +481,7 @@ SUBROUTINE create_indices_from_indx_BD()
      END DO
  
 
-END SUBROUTINE create_indices_from_indx_BD
+END SUBROUTINE create_indices_from_indx_DB
 
 
 END MODULE wlt_trns_util_mod
