@@ -25,7 +25,7 @@ MODULE user_case
   ! case specific variables
   !
   INTEGER n_var_pressure  ! start of pressure in u array
-  REAL (pr) :: Re, Pra, gamma, alpha, T_top, U_wall
+  REAL (pr) :: Re, Pra, gamma, alpha, T_top, U_wall, delta
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, esle Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
 
@@ -131,7 +131,7 @@ CONTAINS
     ! setup which components we have an exact solution for
     !
     n_var_exact_soln = .FALSE. !intialize
-    n_var_exact_soln(1:dim+2,0:1) = .TRUE.
+    n_var_exact_soln(1:dim+2,0:1) = .FALSE.
 
     !
     ! setup which variables we will save the solution
@@ -228,12 +228,22 @@ CONTAINS
 !
     REAL (pr), DIMENSION (nlocal) :: p
 
-  p(:) = 1.0_pr
-  u(:,1) = 1.0_pr
-  u(:,2+dim+1) = 1.0e-10
-  u(:,4) = gamma/(gamma-1.0_pr)
-! Save pressure at initial condition
-  u(:,5) = p(:)
+! Test Case 1
+  u(:,1) = .5625_pr-0.4375_pr*tanh(x(:,1)/delta)
+
+  u(:,2) = 0.0_pr
+  u(:,3) = 0.0_pr
+
+  p(:) = .5_pr*(1.0_pr-tanh(x(:,1)/delta))*0.9_pr+0.1_pr
+
+  u(:,4) = p(:)/(gamma-1.0_pr) + 0.5_pr*u(:,2)**2/u(:,1) + 0.5_pr*u(:,3)**2/u(:,1)
+
+!!$  p(:) = 1.0_pr
+!!$  u(:,1) = 1.0_pr
+!!$  u(:,2+dim+1) = 1.0e-10
+!!$  u(:,4) = gamma/(gamma-1.0_pr)
+!!$! Save pressure at initial condition
+!!$  u(:,5) = p(:)
 
     WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
 
@@ -965,6 +975,7 @@ CONTAINS
   call input_real ('alpha',alpha,'stop',' alpha: power law for both viscosity and conductivity')
   call input_real ('T_top',T_top,'stop',' T_top: non-dimensional temperature of the top wall ')
   call input_real ('U_wall',U_wall,'stop',' U_wall: non-dimensional velocity of the top wall')
+  call input_real ('delta',delta,'stop',' delta: width of initial shock')
 
   END SUBROUTINE user_read_input
 
@@ -1061,16 +1072,21 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   REAL (pr)                  :: floor
   REAL (pr), DIMENSION (dim) :: cfl
   REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+  REAL (pr), DIMENSION(nwlt) :: c
+  REAL (pr) :: cMax
 
   use_default = .FALSE.
 
   floor = 1e-12_pr
   cfl_out = floor
   
+  c   = SQRT(gamma*(gamma-1.0_pr)* &
+                   (u(:,4)*u(:,1)-0.5d0*(u(:,2)**2+u(:,3)**2))/u(:,1)**2)
+  
   CALL get_all_local_h (h_arr)
   
   DO i = 1, nwlt
-     cfl(1:dim) = ABS ( u(i,1:dim) * dt/h_arr(1:dim,i) )
+     cfl(1) = ( ABS(u(i,2))+c(i) ) * dt/h_arr(1,i) 
      cfl_out = MAX (cfl_out, MAXVAL(cfl))
   END DO
 
