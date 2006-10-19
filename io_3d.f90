@@ -844,6 +844,17 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
   call input_real ('scl_fltwt',scl_fltwt,'stop', &
        ' scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new')
 
+  !
+  ! Set flag for low order transforms 
+  !
+  LOW_ORDER = 1 ! by default low order transforms match high order 
+  call input_integer ('LOW_ORDER',LOW_ORDER,'default', &
+       ' LOW_ORDER, FLAG - low order wavelet trnsform and derivative order (0 or 1)')
+  IF( .NOT. ( LOW_ORDER == 0 .OR. LOW_ORDER == 1 ) ) THEN
+     WRITE (*,'(A,i5.5)') "Error, input flag LOW_ORDER needs to be 0 or 1, current input value is:",LOW_ORDER
+     WRITE (*,'(A,i5.5)') "Exiting..."
+  END IF
+
 ! set in user_setup_pde for now because we  do not know n_var at this point
 !  call input_real_vector ('scaleCoeff',scaleCoeff, n_var, 'stop', &
 !       ' Scale coefficient, scl(1:n_var) = scaleCoeff(1:n_var) * scl(1:n_var) ')

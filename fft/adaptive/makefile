@@ -1,6 +1,7 @@
 # First, include the master makefile from the TOP directory 
 TOP = ../../
-include $(TOP)makefile.globals
+include $(TOP)makefiles.machine_specific/makefile.$(HOSTNAME)
+
 LOCALOPT = -g
 
 # Define rule to make f90 files
@@ -13,7 +14,7 @@ ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
 else
   EOBJ = endienness_big.o
 endif
-OBJ     =       shared_modules.o \
+OBJ     =       shared_modules.o wlt_3d_main_vars.o debug_vars.o \
 		wavelet_filters_vars.o wavelet_3d_vars.o wavelet_3d_wrk_vars.o \
                 additional_nodes.o io_3d_vars.o wavelet_3d.o wavelet_3d_wrk.o wlt_xxx.o \
                 user_case_stubs.o elliptic_solve_3d_vars.o ${EOBJ} \

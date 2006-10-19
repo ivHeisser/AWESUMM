@@ -2,11 +2,10 @@
 # (Must use gnu make)
 #
 
-# First, include the master makefile.  
-# This low-level makefile assumes that make.globals  
-# is three levels above the current directory.  
 TOP = ../../../
-include $(TOP)makefile.globals
+
+# include machine specific settings based on HOSTNAME environment variable
+include $(TOP)makefiles.machine_specific/makefile.$(HOSTNAME)
 
 
 # Define rule to make f90 files
@@ -20,7 +19,8 @@ ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
 else
    EOBJ    =  endienness_big.o 
 endif
-OBJ  	=     	shared_modules.o ${EOBJ}  wavelet_3d_vars.o io_3d_vars.o \
+OBJ  	=     	shared_modules.o wlt_3d_main_vars.o debug_vars.o \
+		${EOBJ}  wavelet_3d_vars.o io_3d_vars.o \
                 $(DATA_STRUCT_SPECIFIC_WLT_VARS) wavelet_filters_vars.o \
                 elliptic_solve_3d_vars.o additional_nodes.o wavelet_3d.o \
                 $(DATA_STRUCT_SPECIFIC_WLT) wavelet_filters.o vector_util.o \

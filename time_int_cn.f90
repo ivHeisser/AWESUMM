@@ -196,7 +196,7 @@ SUBROUTINE time_step_cn (u_in, u_out, du, p, u_force, nwlt_in)
      CALL user_algebraic_BC_rhs (rhs_local, ne, ng, j_lev)
 
      IF(diagnostics_elliptic) &
-	    WRITE(*,'("Before user_algebraic_BC (rhs_BC_local, u_in, nwlt_in, n_integrated, j_lev, meth) ")')
+          WRITE(*,'("Before user_algebraic_BC (rhs_BC_local, u_in, nwlt_in, n_integrated, j_lev, meth) ")')
      rhs_BC_local = 0.0_pr
      CALL user_algebraic_BC (rhs_BC_local, u_in, nwlt_in, n_integrated, j_lev, meth) 
 

@@ -3,7 +3,8 @@
 ! July 2006
 MODULE ft_aux
   USE precision
-  USE io_3D
+  !USE io_3D
+  USE wlt_vars
   IMPLICIT NONE
   
   PUBLIC :: ft_read_var, ft_compute, ft_clean_var, &  ! general user functions for standalone version
@@ -547,6 +548,7 @@ CONTAINS
   SUBROUTINE ft_compute( res, k, k_size, ie, ie_size )
     USE pde
     USE field
+    USE wlt_trns_vars
     INTEGER, INTENT(IN) :: k_size                         ! length of k(:)
     INTEGER, INTENT(IN) :: k(1:dim, 1:k_size)             ! kx(1), ky(1), kx(2), ky(2), ...
     COMPLEX, INTENT(OUT) :: res(1:ie_size,1:k_size)       ! FT result
@@ -631,6 +633,7 @@ CONTAINS
   SUBROUTINE ft_read_var ( filename )
     USE pde
     USE field
+    USE io_3D
     CHARACTER*(*), INTENT(IN) :: filename
     
     CALL read_solution_dim ( filename )
@@ -691,6 +694,7 @@ CONTAINS
   ! clean the memory
   SUBROUTINE ft_clean_var
     USE field
+    USE io_3D
     INTEGER :: ios
     
     CALL clean_after_read_solution
@@ -721,6 +725,7 @@ CONTAINS
   ! clean the memory except for U_VARIABLE_NAMES
   SUBROUTINE ft_clean_var_2
     USE field
+    USE wlt_trns_vars
     INTEGER :: ios
     
     CALL clean_after_read_solution_2
@@ -833,6 +838,7 @@ CONTAINS
   ! through 1D inv wlt transform
   SUBROUTINE set_table_aux
     USE wlt_xxx
+    USE wlt_trns_util_mod
     REAL(pr), ALLOCATABLE :: x(:)
     REAL (pr), DIMENSION (:,:,:,:,:,:), ALLOCATABLE :: wgh_updt, wgh_prdct
     INTEGER, DIMENSION (:,:,:,:), ALLOCATABLE :: lvxyz_odd,lvxyz_even
@@ -1139,6 +1145,8 @@ CONTAINS
   SUBROUTINE print_solution
     USE pde
     USE field
+    USE wlt_trns_vars
+    USE sizes
     INTEGER :: ie_cur                                     ! current number of variable
     INTEGER :: j, wlt_type, face_type, j_df, kk, ios
     INTEGER :: xyz(1:MAXDIM), ii, iwlt, i

@@ -592,7 +592,6 @@ if( ifig == 3 )
               %set(ax2,'fontsize',16);
               set(gcf,'renderer','zbuffer');
             set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax],'zlim',[zmin,zmax]);
-%set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
             set(gca,'PlotBoxAspectRatio',[1 1 1])
             %set(gca,'View',[40 30])
             %colorbar(ax2,'peer',ax1);

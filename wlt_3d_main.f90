@@ -21,6 +21,7 @@
 
 PROGRAM wavelet_transform
   USE precision
+  USE main_vars
   USE debug_vars
   USE wlt_vars
   USE util_vars
@@ -79,7 +80,6 @@ PROGRAM wavelet_transform
   INTEGER   :: iii,meth2,iter_lev,iter_grid 
   INTEGER   ::  n_l, n_h, iter, iter_max, inum, idenom
 
-  INTEGER, DIMENSION(-1:1) :: ij_adj, adj_type
   LOGICAL :: new_grid
   LOGICAL :: first_time_integration_iter ! flag to track when we are in first iteration of main time iteration loop
   LOGICAL :: test_forcewrite
@@ -128,6 +128,10 @@ PROGRAM wavelet_transform
   CALL read_command_line_input
   
   
+  !
+  ! Echo debug status
+  !
+  IF(debug_zero_db) WRITE(*,'(/,A,/)') " >>>>>>>>>>>>>>>debug_zero_db = TRUE <<<<<<<<<<<<<<<<<<<<"
   !
   ! Read input file parameters
   ! case_wlt.inp
@@ -385,7 +389,9 @@ PROGRAM wavelet_transform
         ! Last arg 0 for adapting to IC then 1 for main integration loop
         !
 		!CALL resolved_stats(u, j_mn, 0)
-		IF(sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, 0)
+
+		! what about the scales no model or cvs cases.. we still want the run time stats..
+		IF(print_SGS_stats .OR. sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, 0)
         CALL user_stats(u, j_mn, 0)
         
         !
@@ -784,7 +790,7 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
      ! Calculate any statitics
      !
 	 !CALL resolved_stats(u, j_mn, 0)
-	 IF(sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, 0)
+	 IF(print_SGS_stats .OR. sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, 0)
      CALL user_stats(u ,j_mn, 1)
 
 
