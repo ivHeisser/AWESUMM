@@ -16,11 +16,13 @@ function  manual_spectra(fname,fig,thelegend,last,do_k5_3,minspec_x, maxspec_x ,
              add2legend( 'K^{-{5/3}}');
          end
          grid on;
-         axis([ minspec_x maxspec_x minspec maxspec ])
+         axis([ minspec_x maxspec_x 1.e-4 1.e2 ])
+         %axis([ minspec_x maxspec_x minspec maxspec ])
+
          title( plotfilename );
          xlabel('wavenumber')
          ylabel('energy density');
-         set(gcf,'Position',[0 0   600 600])
+         set(gcf,'Position',[0 0   600 500])
          %set(gcf,'PaperPositionMode','auto') %print to match screen size
          %%eval(['print -depsc2 -loose '  plotDir '/' plotfilename  '.spectra.st' num2str(station,'%1.1d') '.eps']);
          %eval(['!gv ' plotDir plotfilename  '.spectra.st' num2str(station,'%1.1d') '.eps'])

@@ -1560,6 +1560,7 @@ CONTAINS
        
        ! non-averaged Cs case
        PRINT * ,'>>>Local Cs used<<<'
+       PRINT *, 'MINVAL local Cs', MINVAL (nu_t(:) ), MAXVAL (nu_t(:) )
        nu_t(:) =  nu_t(:) * Smod(:)
        IF( deltaMij ) nu_t(:) =  delta(:)**2 * nu_t(:)
     END IF
@@ -1652,11 +1653,12 @@ CONTAINS
        ! 1/(delta^(1/4) *theta) * (Ilm Imm )^1/8
        one_T(:) = one_T(:) * MAX(0.0_pr,u_in(:,n_var_Ilm)*u_in(:,n_var_Imm))**(0.125_pr)
        
+	   PRINT *, 'COUNT 1/T',COUNT(one_T(:)==0.0_pr),COUNT(one_T(:)>0.0_pr)
        WRITE(*,'("(atg set RHS forcing) minmaxval delta ",2(e15.7 , 1X))' ) &
             MINVAL( one_T(:) ), MAXVAL( one_T(:) )
        
-       sgs_mdl_force(:,n_var_Ilm) = tau_ij(:,1) ! LijMij
-       sgs_mdl_force(:,n_var_Imm) = tau_ij(:,2) ! MijMij
+       sgs_mdl_force(:,n_var_Ilm) = L(:,1) ! LijMij
+       sgs_mdl_force(:,n_var_Imm) = L(:,2) ! MijMij
        WHERE( u_in(:,n_var_Ilm) <= 0.0_pr ) sgs_mdl_force(:,n_var_Ilm) = MAX(0.0_pr,sgs_mdl_force(:,n_var_Ilm))
        
        IF(SpaceTimeAvg) THEN
@@ -2179,7 +2181,7 @@ CONTAINS
        STOP
     END IF
 
-    nu_t(:) = 0.015_pr*delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))
+    nu_t(:) = 0.06_pr*delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))
     DO i = 1, nlocal
       tau_ij(i,:) = 2.0_pr*nu_t(i)*S(i,:)
     ENDDO
