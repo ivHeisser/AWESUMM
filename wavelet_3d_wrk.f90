@@ -1725,66 +1725,78 @@ SUBROUTINE reconstr_check (i_mask, wlt_fmly, trnsf_type, nxyz_out, j_out)
   INTEGER, DIMENSION(1:3), INTENT (IN) :: nxyz_out
   
   LOGICAL, DIMENSION (0:nxyz_out(1),0:nxyz_out(2),0:jd*nxyz_out(3)), INTENT (INOUT) :: i_mask
-  INTEGER :: j, idim
+  INTEGER :: i, j, idim
   INTEGER , DIMENSION(3) ::  jxyz, ixyz, ixyzp
   INTEGER ::  ix,ix_l,ix_h,ix_oe,ixpm
   INTEGER ::  iy,iy_oe
   INTEGER ::  iz, iz_oe
   INTEGER , DIMENSION(6) ::  ibch
-  INTEGER , DIMENSION(3,7) :: fmly
-  INTEGER :: ifmly
+!!$  INTEGER , DIMENSION(3,7) :: fmly
+  INTEGER :: ifmly, wlt_type
   
+  INTEGER :: dum_vec(1:dim), i_p(0:dim), wlt_type_fmly(dim,0:2**dim-1)
 
-  !---- ordering for wavelet family, 1 - odd location, 0 - even location 
-  fmly = RESHAPE(& 
-       (/1,1,1,& ! psi psi psi (all wlts or odd odd odd)
-       0,1,1,& ! phi psi psi (scaling func, wlt, wlt  or even odd odd)
-       1,0,1,& ! psi phi psi
-       1,1,0,& ! psi psi phi
-       0,0,1,& ! phi phi psi
-       0,1,0,& ! phi psi phi
-       1,0,0/)& ! psi phi phi
-       ,(/3,7/))
-  
+  i_p(0) = 1
+  DO i=1,dim
+     i_p(i) = i_p(i-1)*2
+  END DO
+  DO wlt_type = 0,2**dim-1
+     wlt_type_fmly(1:dim,wlt_type) = INT(MOD(wlt_type,i_p(1:dim))/i_p(0:dim-1)) !set up wlt_type family, not ordered yet
+  END DO
+  !---- ordering for wlt_type family, 1 - odd location, 0 - even location 
+  !ordering  wlt_type_fmly starting from edges, then faces, then cell centers.
+  j = -1
+  DO i = 0,dim
+     DO wlt_type = 0,2**dim-1
+        IF(SUM(wlt_type_fmly(1:dim,wlt_type)) == i) THEN
+           j = j + 1 
+           dum_vec(1:dim) = wlt_type_fmly(1:dim,j)
+           wlt_type_fmly(1:dim,j) = wlt_type_fmly(1:dim,wlt_type)
+           wlt_type_fmly(1:dim,wlt_type) = dum_vec(1:dim)
+        END IF
+     END DO
+  END DO
+
+!!$  !OLD Dan's hardwired way of doing it.
+!!$  !---- ordering for wavelet family, 1 - odd location, 0 - even location 
+!!$  fmly = RESHAPE(& 
+!!$       (/1,1,1,& ! psi psi psi (all wlts or odd odd odd)
+!!$       0,1,1,& ! phi psi psi (scaling func, wlt, wlt  or even odd odd)
+!!$       1,0,1,& ! psi phi psi
+!!$       1,1,0,& ! psi psi phi
+!!$       0,0,1,& ! phi phi psi
+!!$       0,1,0,& ! phi psi phi
+!!$       1,0,0/)& ! psi phi phi
+!!$       ,(/3,7/))
+
   ibch = 0
   IF(trnsf_type == 1) ibch = ibc
   
   DO j = j_out-1, 1, -1
      !new
-     !loop though 3 families of wlts in 2D and
-     ! 7 families of wlts in 3D
-     DO ifmly = 1,3+jd*4
-        !PRINT *,'WORKING ON FAMILY ', fmly(:,ifmly)
+     !loop though 2**dim-1 families of wlts 
+     DO ifmly = 2**dim-1,1,-1
         ! add one to jxyz for each psi wlt func
         DO idim = 1,dim
-           jxyz(idim) = j + (1-fmly(idim,ifmly))
+           jxyz(idim) = j + (1-wlt_type_fmly(idim,ifmly))
         END DO
         !     DO ix = 0, mxyz(1)*2**(jxyz(1)-1)-prd(1)
         !        ix_even = ix*2**(j_out-jxyz(1))
         !     DO iy = 1, mxyz(2)*2**(jxyz(2)-1)
         !        iy_odd = (2*iy-1)*2**(j_out-1-jxyz(2))
         
-        DO iz = jd*fmly(3,ifmly), jd*mxyz(3)*2**(jxyz(3)-1) - prd(3)*(1-fmly(3,ifmly))
-           iz_oe = jd*((iz + fmly(3,ifmly)*iz- fmly(3,ifmly))*2**(j_out-fmly(3,ifmly)-jxyz(3)) )
-           DO iy = fmly(2,ifmly), mxyz(2)*2**(jxyz(2)-1) - prd(2)*(1-fmly(2,ifmly))
-              iy_oe = (iy + fmly(2,ifmly)*iy- fmly(2,ifmly))*2**(j_out-fmly(2,ifmly)-jxyz(2))
-              DO ix = fmly(1,ifmly), mxyz(1)*2**(jxyz(1)-1) - prd(1)*(1-fmly(1,ifmly))
-                 ix_oe = (ix + fmly(1,ifmly)*ix- fmly(1,ifmly))*2**(j_out-fmly(1,ifmly)-jxyz(1))
+        DO iz = jd*wlt_type_fmly(3,ifmly), jd*mxyz(3)*2**(jxyz(3)-1) - prd(3)*(1-wlt_type_fmly(3,ifmly))
+           iz_oe = jd*((iz + wlt_type_fmly(3,ifmly)*iz- wlt_type_fmly(3,ifmly))*2**(j_out-wlt_type_fmly(3,ifmly)-jxyz(3)) )
+           DO iy = wlt_type_fmly(2,ifmly), mxyz(2)*2**(jxyz(2)-1) - prd(2)*(1-wlt_type_fmly(2,ifmly))
+              iy_oe = (iy + wlt_type_fmly(2,ifmly)*iy- wlt_type_fmly(2,ifmly))*2**(j_out-wlt_type_fmly(2,ifmly)-jxyz(2))
+              DO ix = wlt_type_fmly(1,ifmly), mxyz(1)*2**(jxyz(1)-1) - prd(1)*(1-wlt_type_fmly(1,ifmly))
+                 ix_oe = (ix + wlt_type_fmly(1,ifmly)*ix- wlt_type_fmly(1,ifmly))*2**(j_out-wlt_type_fmly(1,ifmly)-jxyz(1))
                  ixyz(1) = ix
                  ixyz(2) = iy
                  ixyz(3) = iz
                  IF (i_mask(ix_oe,iy_oe,iz_oe)) THEN
-!!$IF( fmly(1,ifmly) == 1 .and. fmly(2,ifmly) == 1 ) THEN
-!!$   PRINT*,'i_mask(',ix_oe,',',iy_oe,',0 )oddodd',j
-!!$ENDIF
-!!$IF( fmly(1,ifmly) == 0 .and. fmly(2,ifmly) == 1 )  THEN
-!!$   PRINT*,'i_mask(',ix_oe,',',iy_oe,',0 )evenodd',j
-!!$ENDIF
-!!$IF( fmly(1,ifmly) == 1 .and. fmly(2,ifmly) == 0 )  THEN
-!!$   PRINT*,'i_mask(',ix_oe,',',iy_oe,',0 )oddeven',j
-!!$ENDIF
                     DO idim = 1,dim
-                       IF( fmly(idim,ifmly) == 1 ) THEN !odd or psi
+                       IF( wlt_type_fmly(idim,ifmly) == 1 ) THEN !odd or psi
                           ix_l   = -MIN(ixyz(idim)-ibch(2*idim-1),n_prdct(wlt_fmly)) !use ibch for lower bndry for this dim
                           ix_h   = ix_l+2*n_prdct(wlt_fmly)-1
                           ix_h   = MIN(ix_h,mxyz(idim)*2**(jxyz(idim)-1)-ixyz(idim)-ibch(2*idim))!use ibch for upper bndry for this dim
