@@ -1,4 +1,4 @@
-!  Lines database (fortran version 3)
+!  Lines database (fortran version 3) 
 !  by Alexei Vezolainen
 !  April 2005
 !  modified by Daniel Goldstein 
