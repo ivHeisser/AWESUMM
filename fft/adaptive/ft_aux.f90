@@ -1011,8 +1011,8 @@ CONTAINS
        END DO
        CLOSE (99)
        CLOSE (88)
-       CALL SYSTEM('xmgr -free -noask -nxy phi.dat&')
-       CALL SYSTEM('xmgr -free -noask -nxy psi.dat&')
+       !CALL SYSTEM('xmgr -free -noask -nxy phi.dat&')
+       !CALL SYSTEM('xmgr -free -noask -nxy psi.dat&')
 !!$       PRINT *,'set_table_aux'; STOP
     END IF
 
@@ -1058,8 +1058,8 @@ CONTAINS
        END DO
        CLOSE (99)
        CLOSE (88)
-       CALL SYSTEM('xmgr -free -noask -nxy fft_of_phi.dat&')
-       CALL SYSTEM('xmgr -free -noask -nxy fft_of_psi.dat&')
+       !CALL SYSTEM('xmgr -free -noask -nxy fft_of_phi.dat&')
+       !CALL SYSTEM('xmgr -free -noask -nxy fft_of_psi.dat&')
 !!$       PRINT *,'set_table'; STOP
     END IF
 

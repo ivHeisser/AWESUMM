@@ -1,0 +1,44 @@
+#!/bin/sh
+
+
+list_db="\
+	db_wrk \
+	db_lines"
+list_ca="\
+	SmallVortexArrayTest1/case_small_vortex_array \
+	EllipticTest1/case_elliptic_poisson \
+	channel_incompressible/case_channel_incompressible \
+	channel_compressible/channel_compressible"
+list_ta="\
+	wlt_3d \
+	inter \
+	convert \
+	spectrum \
+	spectrum_adaptive \
+	vis"
+
+o1=/dev/null
+o2=/dev/null
+
+for da in $list_db; do
+for ca in $list_ca; do
+for ta in $list_ta; do
+	#--------------------------
+	#     compilation test
+	#--------------------------
+	gmake  clean 1>$o1 2>$o2 && \
+	gmake  WLT_COMPILE_HOSTNAME=$HOSTNAME  DB=$da  CASE=TestCases/$ca  $ta  1>$o1 2>$o2
+	cr=$?
+	if [ $cr -eq 0 ]; then
+		echo -ne "[OK]    \t"
+	else
+		echo -ne "[FAILED]\t"
+	fi
+	echo $da $ca $ta
+	#--------------------------
+	#     run test
+	#--------------------------
+
+done
+done
+done

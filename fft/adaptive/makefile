@@ -30,7 +30,7 @@ wlt_xxx.o: wlt_xxx.f90
 	$(FC) $(FFLAGS) -c wlt_xxx.f90
 
 fft1.o: fft1.f
-	$(FC77) fft1.f -c $(LOCALOPT)
+	$(FC77) $(F77FLAGS) fft1.f -c $(LOCALOPT)
 
 bins.o: $(TOP)TestCases/util/bins.f90
 	$(FC) $(FFLAGS) -c $(TOP)TestCases/util/bins.f90
@@ -40,7 +40,8 @@ ft : $(OBJ) ft_aux.f90 ft.f90 fft1.o bins.o parameters.o
 $(OBJ): makefile
 
 clean:
-	rm -rf $(CLEANFLS)
+	@\rm -rf $(CLEANFLS)
 
 distclean: clean
-	rm -rf *~ ft
+	@\rm -rf *~ ft k.dat
+

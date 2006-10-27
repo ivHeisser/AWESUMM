@@ -73,5 +73,5 @@ fft.o: ../../fft/fft.f90
 $(OBJ): makefile
 
 clean:
-	@\rm $(CLEANFLS)
+	@\rm -rf $(CLEANFLS)
 

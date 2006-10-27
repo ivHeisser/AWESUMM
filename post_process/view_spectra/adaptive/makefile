@@ -40,7 +40,7 @@ c_wlt_turbstats.out : $(OBJ)  c_wlt_turbstats.f90
 $(OBJ): makefile
 
 fft1.o: $(TOP)fft/adaptive/fft1.f
-	$(FC77) $(TOP)fft/adaptive/fft1.f -c $(LOCALOPT)
+	$(FC77) $(F77FLAGS) $(TOP)fft/adaptive/fft1.f -c $(LOCALOPT)
 
 bins.o: $(TOP)TestCases/util/bins.f90
 	$(FC) $(FFLAGS) -c $(TOP)TestCases/util/bins.f90
@@ -61,7 +61,7 @@ parameters.o: parameters.f90
 	$(FC) $(FFLAGS) parameters.f90 -c -o parameters.o
 
 clean:
-	@\rm -rf *.mod *.o
+	@\rm -rf $(CLEANFLS)
 distclean: clean
-	rm -rf c_wlt_turbstats.out
+	@\rm -rf  c_wlt_turbstats.out *~
 

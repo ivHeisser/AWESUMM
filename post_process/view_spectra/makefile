@@ -62,5 +62,10 @@ turb_stats.o: turb_stats.f90
 	$(FC) $(FFLAGS) turb_stats.f90 -c -o turb_stats.o
 
 clean:
-	@\rm  $(CLEANFLS)
+	@\rm  -rf $(CLEANFLS); \
+	(cd adaptive/ && gmake clean)
+
+distclean:
+	@\rm -rf $(CLEANFLS) c_wlt_turbstats.out c_wlt_turbstats.levfilt.out ; \
+	(cd adaptive/ && gmake distclean)
 
