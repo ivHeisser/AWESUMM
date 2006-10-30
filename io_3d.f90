@@ -1040,6 +1040,10 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
   call input_logical ('flag_timing',flag_timing,'default', &
        'flag_timing, if true extra timing calls are used.')
 
+  cpu_flag = .FALSE. ! no cpu output time statements
+  call input_logical ('cpu_flag',cpu_flag,'default', &
+       'cpu_flag, if true extra cpu times will be outputed.')  
+
   debug_level = 0 ! no debugging statements
   call input_integer ('debug_level',debug_level,'default', &
        ' debug_level ! 0- no debugging output, 1- some debugging, 2- more debugging')

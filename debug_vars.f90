@@ -14,4 +14,7 @@ MODULE debug_vars
                                       ! 2- low level du calculations echoed
 									  
   LOGICAL   ,SAVE ::  debug_zero_db =.FALSE.  ! explicitly zero all db storage between use
+  
+  ! CPU output information 
+  LOGICAL   :: cpu_flag 
 END MODULE debug_vars

@@ -309,8 +309,13 @@ PROGRAM wavelet_transform
   !********* Write header for stats _log file*******************
   OPEN  (12, FILE = 'results/'//TRIM(file_gen)//'_log',  FORM='formatted', &
       STATUS='replace')  
-  WRITE (UNIT=12,ADVANCE='NO', &
+  IF (cpu_flag) THEN
+     WRITE (UNIT=12,ADVANCE='NO', &
 	 FMT='("% t, dt, loop_cpu_time , j_lev, nwlt, nxyz(1), nxyz(2), nxyz(3), eps ")')
+  ELSE
+     WRITE (UNIT=12,ADVANCE='NO', &
+	 FMT='("% t, dt, j_lev, nwlt, nxyz(1), nxyz(2), nxyz(3), eps ")')
+  END IF
   DO i = 1,j_mx
 	WRITE(name ,FMT='( i3.3 )' ) i
     WRITE (UNIT=12,ADVANCE='NO', FMT='(", active_pts_3dlvl_", A, " ")') TRIM(name)
@@ -568,8 +573,9 @@ PROGRAM wavelet_transform
   
   PRINT *,'End of Initial Conditions'
   CALL CPU_TIME (t2)
-  WRITE (6,'("CPU TIME (USING CPU_TIME) = ", es12.5)') t2 - t1
-  
+  IF(cpu_flag) THEN
+     WRITE (6,'("CPU TIME (USING CPU_TIME) = ", es12.5)') t2 - t1
+  END IF
   !*****************************************************************
   !*  End of Adapt wavelet grid to initial conditions section      *
   !*****************************************************************
@@ -897,8 +903,13 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
 
      CALL CPU_TIME (t4)
 
-     IF (wlog) WRITE (6, '("t= ", es8.2, " dt= ", es8.2, " cpu= ", es8.2, " j_lev= ", i2, " nwlt= ", i10/)') &
+     IF (cpu_flag) THEN
+        IF (wlog) WRITE (6, '("t= ", es8.2, " dt= ", es8.2, " cpu= ", es8.2, " j_lev= ", i2, " nwlt= ", i10/)') &
 			t, dt, t4-t3, j_lev, nwlt
+     ELSE
+        IF (wlog) WRITE (6, '("t= ", es8.2, " dt= ", es8.2, " j_lev= ", i2, " nwlt= ", i10/)') &
+			t, dt, j_lev, nwlt
+     END IF
 
      PRINT *,''
      WRITE (6, '("********************************************************************************")')
@@ -911,9 +922,11 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
      WRITE (6, '("* nwlt+nghost = ", i10," (% = ",f10.4, ")" )') &
 			 nwlt_p_ghost, wlt_comp(nwlt_p_ghost)
      WRITE (6, '("* nxyz        = (", i4,",",i4,",",i4,")")') nxyz(1:3)
-     WRITE (6, '("* cpu         = ", es8.2 )') t4-t3
-     WRITE (6, '("* cpu/nwlt    = ", es8.2 )') (t4-t3) / real(nwlt)
-     WRITE (6, '("* cpu/nwlt+nghost = ", es8.2 )') (t4-t3) / real(nwlt_p_ghost)
+     IF(cpu_flag) THEN
+        WRITE (6, '("* cpu         = ", es8.2 )') t4-t3
+        WRITE (6, '("* cpu/nwlt    = ", es8.2 )') (t4-t3) / real(nwlt)
+        WRITE (6, '("* cpu/nwlt+nghost = ", es8.2 )') (t4-t3) / real(nwlt_p_ghost)
+     END IF
      WRITE (6, '("********************************************************************************")')
      PRINT *,''
 
@@ -965,8 +978,10 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
   CLOSE(3)
 
   CALL CPU_TIME (t2)
-  WRITE (6,'("CPU TIME (USING CPU_TIME) = ", es12.5)') t2 - t1
-
+  IF(cpu_flag) THEN
+     WRITE (6,'("CPU TIME (USING CPU_TIME) = ", es12.5)') t2 - t1
+  END IF
+  
   IF(n_var_exact > 0) DEALLOCATE (u_ex)
   DEALLOCATE (u, x)
 
