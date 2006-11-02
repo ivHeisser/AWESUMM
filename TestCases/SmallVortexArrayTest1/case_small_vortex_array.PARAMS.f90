@@ -7,7 +7,7 @@ MODULE user_case_db
   ! criteria or need to be interpolated to new grid at each time step
   ! or that are needed for vector derivatives.
   !
-  INTEGER , PARAMETER :: n_var_db =  7  !3d
+  INTEGER , PARAMETER :: n_var_db =  5  ! 7-3D
   INTEGER , PARAMETER :: max_dim  = 3   ! maximum dimension in DB
 
 END MODULE user_case_db

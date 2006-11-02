@@ -25,8 +25,11 @@ FIX_LFCR = NO
 COMPLETED = NO
 
 #
-# include machine specific settings based on HOSTNAME environment variable
+# include machine specific settings based on WLT_COMPILE_HOSTNAME environment variable
 #
+ifndef WLT_COMPILE_HOSTNAME
+$(error Please define WLT_COMPILE_HOSTNAME)
+endif
 include makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 
 
@@ -235,13 +238,13 @@ fft/fftpacktvms.o: fft/fftpacktvms.f
 	$(FC77) $(F77FLAGS)  $(RSIZE8) fft/fftpacktvms.f -c -o fft/fftpacktvms.o
 
 
-# General postprocessing
+# general postprocessing
 inter: theDB
 	(cd post_process;  gmake ENDIENNESS=$(ENDIENNESS) \
 	DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)  \
 	DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT) )
 
-# postprocessing to convert output data to different graphics file formats.
+# postprocessing to convert output data to different graphics file formats
 convert: theDB
 	(cd post_process/convert_output_format; gmake ENDIENNESS=$(ENDIENNESS) \
 	DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS) \
@@ -263,8 +266,18 @@ vis: theDB
 	DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT) \
         DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS) )
 
-#
-# Run verification test cases.
+# run verification test cases
+tests:
+	@(cd TestCases && gmake tests)
+
+# -------- TO BE DELETED ---------
+# test "stand alone" version of wavelet transform
+test_stand_alone: theDB
+	(cd  post_process/transform_test; gmake ENDIENNESS=$(ENDIENNESS) \
+	DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT) \
+	DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS) )
+
+# run verification test cases.
 # actual testing is controlled by the makefile in each
 # test case directory in /TestCases
 # Each test should be called once for each varient of the code.
@@ -288,6 +301,10 @@ run_test_SmallVortexArrayTest1_db_lines:
 run_test_SmallVortexArrayTest1_db_wrk:
 	(cd TestCases/SmallVortexArrayTest1 ; \
 	gmake clean ;  gmake DB='db_wrk' )
+# -------- TO BE DELETED ---------
+
+
+
 
 #########################################################################################################
 # END BEGIN TEST CASES
@@ -297,12 +314,14 @@ clean:
 	@\rm -rf $(CLEANFLS); \
 	(cd  fft/adaptive/ && gmake clean); \
 	(cd post_process && gmake clean); \
+	(cd TestCases && gmake clean); \
 	(find .   \(  -name '*.o' \)  -exec rm -f  {} \; ) ;
 
 distclean:
 	@\rm -rf $(CLEANFLS); \
 	(cd  fft/adaptive/ && gmake distclean); \
 	(cd post_process/ && gmake distclean); \
+	(cd TestCases && gmake distclean); \
 	(find .   \(  -name '*.o' \)  -exec rm -f  {} \; ) ;
 
 tartest:

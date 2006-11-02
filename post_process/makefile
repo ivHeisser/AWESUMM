@@ -15,7 +15,7 @@
 #
 
 #
-# include machine specific settings based on HOSTNAME environment variable
+# include machine specific settings based on WLT_COMPILE_HOSTNAME environment variable
 #
 include ../makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 
@@ -50,16 +50,17 @@ $(OBJ): makefile
 clean:
 	@\rm -rf $(CLEANFLS); \
 	(cd view_spectra && gmake clean); \
-	(cd visualization && gmake clean)
+	(cd visualization && gmake clean); \
+	(cd convert_output_format && gmake clean)
 
 distclean:
 	@\rm -rf $(CLEANFLS) c_wlt_inter.out; \
 	(cd view_spectra && gmake distclean); \
-	(cd visualization && gmake distclean)
+	(cd visualization && gmake distclean); \
+	(cd convert_output_format && gmake distclean)
 
 
 # What is going on in the following directories ?
 #  amira.visualization/
 #  compare_results/
-#  convert_output_format/
 #  sliceomatic/

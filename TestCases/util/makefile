@@ -1,6 +1,6 @@
 # First, include the master makefile from the TOP directory 
 TOP = ../../
-include $(TOP)makefiles.machine_specific/makefile.$(HOSTNAME)
+include $(TOP)makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 
 # Define rule to make f90 files
 %.o :: $(TOP)%.f90
@@ -28,7 +28,7 @@ compare_solns : $(OBJ) com_sol_aux.f90 com_sol.f90 bins.o
 $(OBJ): makefile
 
 clean:
-	rm -rf $(CLEANFLS)
+	@\rm -rf $(CLEANFLS)
 distclean: clean
-	rm -rf compare_solns
+	@\rm -rf *~ compare_solns
 

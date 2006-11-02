@@ -5,7 +5,9 @@ MODULE code_aux
   USE precision
   IMPLICIT NONE
   
-  PUBLIC :: aux_1, &                          ! add all significant nodes and make the data non-periodic
+  PUBLIC :: aux__1, &                         ! some strange initializations for wavelet transform
+       aux_0, &                               ! perform inverse wavelet transform
+       aux_1, &                               ! add all significant nodes and make the data non-periodic
        aux_2, &                               ! clear the memory after READ_SOLUTION
        usage, &                               ! print usage message
        read_file_type                         ! read command line parameters
@@ -43,7 +45,6 @@ CONTAINS
          j_filt,ij_adj, adj_type  )
     
     CALL check_inputs(scl_fltwt, eps_run,j_mn, j_mx,j_mn_init )
-    
     
   END SUBROUTINE aux__1
   SUBROUTINE aux_0 ( TRANSFORM_TO_REAL)

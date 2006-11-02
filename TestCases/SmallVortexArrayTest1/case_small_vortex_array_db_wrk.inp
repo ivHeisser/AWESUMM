@@ -12,18 +12,18 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'case_small_vortex_array_db_wrk.'
-dimension = 3		#  dim (2,3), # of dimensions
+file_gen = 'k.'
+dimension = 2		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
-IC_restart_station  = 0            #  ICrestart_station, after restart the next station number to use
+IC_restart_station  = 10            #  ICrestart_station, after restart the next station number to use
 
-IC_from_file = F    # Do a new run with IC from a restart file
+IC_from_file = T    # Do a new run with IC from a restart file
 IC_file_fmt = 0	    # IC data file format (0 - native restart file, 1-netcdf, 2-A.Wray in fourier space, 3-simple binary) next line is IC filename
 
 
  
 
-IC_filename = ''
+IC_filename = 'results/ck.0008.res'
 
 
 
@@ -71,7 +71,7 @@ BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
 time_integration_method = 2 # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 1.0000e+00    	#  tbeg  0.2500000e+00
-t_end = 1.10000 	#  tend  1.50000e+00
+t_end = 1.20000 	#  tend  1.50000e+00
 dt = 1.0000000e-02 	    #  dt
 dtmax = 1.0000000e-01 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)

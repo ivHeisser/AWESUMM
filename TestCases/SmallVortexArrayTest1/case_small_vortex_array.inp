@@ -12,18 +12,18 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'small_vortex_array_tst1.'
-dimension = 3		#  dim (2,3), # of dimensions
+file_gen = '2D.base.restart.'
+dimension = 2		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
-IC_restart_station  = 0            #  ICrestart_station, after restart the next station number to use
+IC_restart_station  = 10            #  ICrestart_station, after restart the next station number to use
 
-IC_from_file = F    # Do a new run with IC from a restart file
+IC_from_file = T    # Do a new run with IC from a restart file
 IC_file_fmt = 0	    # IC data file format (0 - native restart file, 1-netcdf, 2-A.Wray in fourier space, 3-simple binary) next line is IC filename
 
 
  
 
-IC_filename = ''
+IC_filename = 'results/c2D.base.0001.res'
 
 
 

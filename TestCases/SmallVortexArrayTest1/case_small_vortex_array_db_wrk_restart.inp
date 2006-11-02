@@ -12,8 +12,8 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'case_small_vortex_array_db_wrk_restart.'
-dimension = 3		#  dim (2,3), # of dimensions
+file_gen = 'q_restart.'
+dimension = 2		#  dim (2,3), # of dimensions
 IC_restart = T      #  ICrestart
 IC_restart_station  = 3            #  ICrestart_station, after restart the next station number to use
 
@@ -23,7 +23,7 @@ IC_file_fmt = 0	    # IC data file format (0 - native restart file, 1-netcdf, 2-
 
  
 
-IC_filename = 'results/ccase_small_vortex_array_db_wrk.0002.res'
+IC_filename = 'results/ck.0008.res'
 
 
 
@@ -49,7 +49,7 @@ J_MN = 2             	#  J_MN
 J_MX = 4             	#  J_MX
 J_FILT = 20            	#  J_FILT
 
-M_vector = 4,4,4	#  Mx, etc
+M_vector = 4,4,0	#  Mx, etc
 periodic = 1,1,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 

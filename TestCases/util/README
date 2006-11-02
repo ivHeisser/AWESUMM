@@ -8,14 +8,22 @@ The directory contains:
 	   values from two result files. Outputs various statistics.
 
 		In order to build the comparator, type:
-
 			make
 
-	2) make_input.sh
+	2) input_make.sh
 	   Script to generate input files for different test cases
 	   from a single input file according to the rules
 	   given in the input file for that script.
 
 		In order to run the script, type:
+		input_make.sh input_make_rules
 
-		make_input.sh tests.inp.rules
+	3) RUN.sh
+	   The testing suite for AWCM code developers.
+
+		In order to run the all the testing scripts, type:
+		cd ../../ ; make tests
+
+		The scripts could also run separately as:
+		sh RUN.sh
+

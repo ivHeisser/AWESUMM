@@ -17,13 +17,13 @@ dimension = 2		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
 IC_restart_station  = 4            #  ICrestart_station, after restart the next station number to use
 
-IC_from_file = F    # Do a new run with IC from a restart file
+IC_from_file = T    # Do a new run with IC from a restart file
 IC_file_fmt = 0	    # IC data file format (0 - native restart file, 1-netcdf, 2-A.Wray in fourier space, 3-simple binary) next line is IC filename
 
 
 #IC_filename = 'C:\dan\research\wavelet_code\results.saved\nc.0'    # initial field 
 
-IC_filename = 'results/celliptic.tst1.dan.0000.res'
+IC_filename = 'results/celliptic.tst1.3D.0000.res'
 
 
 
