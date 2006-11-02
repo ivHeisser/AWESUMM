@@ -317,6 +317,14 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
 
   !CALL read_solution_V1()
 
+  ! --------------------------------------------------------
+  ! as long as our arrays are (1:3) instead of (1:dim)
+  ! the extra dimensions have to be initialized !
+  nxyz = 1
+  mxyz_tmp = 1
+  prd = 1
+  grid = 1
+  ! --------------------------------------------------------
 
   IF( form ) THEN !formatted data
 
