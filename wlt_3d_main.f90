@@ -91,7 +91,6 @@ PROGRAM wavelet_transform
   REAL (pr) :: tend
   REAL (4)  :: t0, t1, t2, t3, t4, t5, t6
   REAL (pr) :: dl,dl1, cfl, cflmax, cflmin,  ddt, dtwrite
-  REAL (pr) :: diameter !diameter of an obstacle
   REAL (pr) :: drag, lift
   REAL (pr), DIMENSION (:), ALLOCATABLE :: force
 
@@ -267,6 +266,13 @@ PROGRAM wavelet_transform
 
 
      IF( IC_restart ) THEN !we are doing a real restart 
+
+	 	IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
+           !--Set up mask
+           IF(ALLOCATED(penal)) DEALLOCATE (penal)
+           ALLOCATE (penal(1:nwlt))
+           penal = user_chi(nwlt,0.0_pr)
+        END IF
         !
         ! WE call user_initial_conditions here, In user_initial_conditions we can see if we are doing a retart
         ! by looking at the logical flag IC_restart
@@ -286,7 +292,12 @@ PROGRAM wavelet_transform
     END IF
 
     j_lev_a = j_lev ! j_lev taken from restart file
-    CALL adapt_grid( 1  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
+
+	!
+	! Adapt to grid based on j_mn_init from the input file and j_lev from the
+	! restart file.
+	!
+    CALL adapt_grid( 1  ,eps , j_lev_old, j_lev_a, j_mn_init, j_mx, nxyz_a, ij_adj,&
          adj_type, scl ,new_grid)
 
     !--Set weights for area/volume associated with each wlt collocation point
@@ -377,6 +388,12 @@ PROGRAM wavelet_transform
                      
         END IF
 
+	    IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
+           !--Set up mask
+           IF(ALLOCATED(penal)) DEALLOCATE (penal)
+           ALLOCATE (penal(1:nwlt))
+           penal = user_chi(nwlt,t)
+        END IF
         !
         ! we always need to call user_initial_conditions so even when adapting to  intital data the other variables
         !   get filled in DG
@@ -633,6 +650,10 @@ PROGRAM wavelet_transform
   !--Timing
   CALL CPU_TIME (t1)
 
+! TEST ONLY!!!
+! for testign Cylinder case..
+!  u(:,1:dim) = 0.0_pr
+!  PRINT *,'TEST SETTING u(:,1:dim) = 0.0 at beginning of time stepping'
 
   !--Set weights for area/volume associated with each wlt collocation point
   CALL set_weights()
@@ -708,6 +729,15 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
         END IF
 
      END IF
+
+    
+	 IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
+        !--Set up mask
+        IF(ALLOCATED(penal)) DEALLOCATE (penal)
+        ALLOCATE (penal(1:nwlt))
+        penal = user_chi(nwlt,t)
+     END IF
+
      !
      !  time advancement 
      !
