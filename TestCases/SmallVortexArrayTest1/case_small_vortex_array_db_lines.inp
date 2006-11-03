@@ -13,7 +13,7 @@
 #------------------------------------------------------------------#
 
 file_gen = 'case_small_vortex_array_db_lines.'
-dimension = 3		#  dim (2,3), # of dimensions
+dimension = 2		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
 IC_restart_station  = 0            #  ICrestart_station, after restart the next station number to use
 

@@ -688,8 +688,8 @@ SUBROUTINE  read_solution_dim( filename)
      PRINT *,'READING Data file header, hdr_len = ', hdr_len
      ALLOCATE(header2(hdr_len))
      READ (10) header2
-
      READ (10) dim
+     DEALLOCATE (header2)
   END IF
   CLOSE(10)
 END SUBROUTINE  read_solution_dim

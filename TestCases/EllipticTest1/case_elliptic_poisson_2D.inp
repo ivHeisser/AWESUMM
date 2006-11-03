@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'elliptic.tst1.3D.'
+file_gen = 'elliptic.tst1.2D.'
 dimension = 2		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
 IC_restart_station  = 4            #  ICrestart_station, after restart the next station number to use
@@ -23,7 +23,7 @@ IC_file_fmt = 0	    # IC data file format (0 - native restart file, 1-netcdf, 2-
 
 #IC_filename = 'C:\dan\research\wavelet_code\results.saved\nc.0'    # initial field 
 
-IC_filename = 'results/celliptic.tst1.3D.0000.res'
+IC_filename = 'results/celliptic.tst1.2D.0000.res'
 
 
 

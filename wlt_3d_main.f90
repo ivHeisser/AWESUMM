@@ -226,14 +226,13 @@ PROGRAM wavelet_transform
         PRINT *,' *******************************************************'
         PRINT *,' '
      END IF
-
      !
      ! Initialize the field database
      !
      CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
                   j_lev_old, j_lev, j_mn_init, j_mn, j_mx , MAXVAL(nxyz) , nxyz, &
 				 (IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) )
-
+     
      !***********************************************************
      !* Start grid adaptation criteria
      !***********************************************************
@@ -310,7 +309,6 @@ PROGRAM wavelet_transform
     CALL scales(0,u(1:nwlt,1:n_var) , nwlt, n_var, n_var_adapt(:,1),  &
          n_var_index(:),scl, scl_fltwt)
 
- 
  
   ELSE
      ALLOCATE ( scl(1:n_var), scl_global(1:n_var) )

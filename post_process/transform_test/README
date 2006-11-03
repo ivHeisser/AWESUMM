@@ -1,0 +1,7 @@
+#
+# Testing wavelet transform as a stand alone subroutine.	
+# To build the code indicate DB and type in this directory,
+#
+	(cd ../.. && gmake DB=db_wrk test_stand_alone)
+	(cd ../.. && gmake DB=db_lines test_stand_alone)
+

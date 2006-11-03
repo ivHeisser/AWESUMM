@@ -240,31 +240,31 @@ fft/fftpacktvms.o: fft/fftpacktvms.f
 
 # general postprocessing
 inter: theDB
-	(cd post_process;  gmake ENDIENNESS=$(ENDIENNESS) \
-	DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)  \
-	DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT) )
+	(cd post_process;  gmake "ENDIENNESS=$(ENDIENNESS)" \
+	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)"  \
+	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" )
 
 # postprocessing to convert output data to different graphics file formats
 convert: theDB
-	(cd post_process/convert_output_format; gmake ENDIENNESS=$(ENDIENNESS) \
-	DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS) \
-	DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT) )
+	(cd post_process/convert_output_format; gmake "ENDIENNESS=$(ENDIENNESS)" \
+	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
+	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" )
 
 # spectrum computing
 spectrum: theDB
-	(cd  post_process/view_spectra; gmake ENDIENNESS=$(ENDIENNESS) \
-	DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT) \
-	DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS) )
+	(cd  post_process/view_spectra; gmake "ENDIENNESS=$(ENDIENNESS)" \
+	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
+	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" )
 spectrum_adaptive: theDB
-	(cd  post_process/view_spectra/adaptive; gmake ENDIENNESS=$(ENDIENNESS) \
-	DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT) \
-	DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS) )
+	(cd  post_process/view_spectra/adaptive; gmake "ENDIENNESS=$(ENDIENNESS)" \
+	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
+	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" )
 
 # volume rendering and other visualization
 vis: theDB
-	(cd  post_process/visualization; gmake ENDIENNESS=$(ENDIENNESS) \
-	DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT) \
-        DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS) )
+	(cd  post_process/visualization; gmake "ENDIENNESS=$(ENDIENNESS)" \
+	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
+        "DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" )
 
 # run verification test cases
 tests:
@@ -273,9 +273,10 @@ tests:
 # -------- TO BE DELETED ---------
 # test "stand alone" version of wavelet transform
 test_stand_alone: theDB
-	(cd  post_process/transform_test; gmake ENDIENNESS=$(ENDIENNESS) \
-	DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT) \
-	DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS) )
+	(cd  post_process/transform_test && gmake "ENDIENNESS=$(ENDIENNESS)" \
+	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
+	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
+	"DB=$(DB)" )
 
 # run verification test cases.
 # actual testing is controlled by the makefile in each

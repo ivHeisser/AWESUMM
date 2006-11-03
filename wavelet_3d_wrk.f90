@@ -1958,7 +1958,7 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
      END DO
 !end put into create_indices_from_indx_DB()
      IF(ALLOCATED(indx)) DEALLOCATE(indx)
-     ALLOCATE(indx(1:nwlt,1:3))
+     ALLOCATE(indx(1:nwlt,1:3)); indx = 0
      DO j = 1, j_lev
         DO wlt_type = MIN(j-1,1),2**dim-1
            DO face_type = 0, 3**dim - 1
@@ -2060,7 +2060,7 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
      nwltj_old =0
   ELSE
      j_lev_old = j_lev
-     
+
      !
      ! Allocate large index arrays on the first time step. 
      ! (This was moved from the inititlaization call (ireg == 0) above
@@ -2076,7 +2076,7 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
      nwlt_old = nwlt
      indx_old(1:nwlt_old,1:dim) = indx(1:nwlt_old,1:dim)
      j_lev = j_lev_new
-     PRINT *,'TEST 1 nwlt, nwlt_old ', nwlt, nwlt_old 
+     PRINT *,'TEST 1 nwlt, nwlt_old ', nwlt, nwlt_old
      nwlt = COUNT( &
           i_c(0:mxyz(1)*2**(j_lev - 1) - prd(1),0:mxyz(2)*2**(j_lev - 1) - prd(2),0:mxyz(3)*2**(jd*(j_lev - 1)) - prd(3)))
      PRINT *,'TEST 1.5 nwlt, nwlt_old ', nwlt, nwlt_old ,&
@@ -4553,7 +4553,7 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
   ! Note must call indices again with last arg 1 to initialize deriviatives
   ! for elliptic solver (analytic solution). This needs to be fixed to work
   ! in both cases.
-
+  
   CALL indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev_a, j_mn_DB, j_mx, 1)
   
   not_IC_restart: IF( .NOT. IC_from_restart_file )  THEN
