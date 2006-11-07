@@ -3,8 +3,8 @@ TITLE="The testing suite for AWCM code developers"
 VERSION="061030"
 
 list_db="\
-	db_wrk \
-	db_lines"
+	db_lines \
+	db_wrk"
 list_ca="\
 	SmallVortexArrayTest1/case_small_vortex_array \
 	EllipticTest1/case_elliptic_poisson \

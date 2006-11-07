@@ -4,8 +4,12 @@
 ! Oct 2006
 PROGRAM res2vis
   USE precision
-  USE field          ! u
-  USE io_3D          ! read_solution()
+  USE share_consts
+  USE pde
+  USE sizes
+  USE wlt_trns_mod ! init_DB(), c_wlt_trns_mask()
+  USE field        ! u
+  USE io_3D        ! read_solution_dim()
   USE code_aux
   IMPLICIT NONE
   
@@ -53,13 +57,6 @@ PROGRAM res2vis
 !!$  PRINT *, eps_max_level, TRANSFORM_TO_REAL
 !!$  PAUSE
 
-
-  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  !Oleg: need to update this to deal with wlt_fmly
-  !wlt_fmly = 1 !temporarily fix, need to be read form the input variables
-  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
- 
- 
   !
   !-- Loop through each data file
   !
@@ -67,26 +64,27 @@ PROGRAM res2vis
      PRINT *, 'Process station_num ',station_num
 
      ! prepare for inverse wavelet transform if required
-     CALL aux__1 ( TRANSFORM_TO_REAL )
+     !CALL aux__1 ( TRANSFORM_TO_REAL )
 
      IF ( SINGLE_FILE ) THEN
-        CALL read_solution( scl, .FALSE., TRIM(input_file_name), DO_READ_ALL_VARS_TRUE )
+        CALL read_solution( scl, DO_RESTART_FALSE, TRIM(input_file_name), DO_READ_ALL_VARS_TRUE )
         tmp = TRIM(output_file_name)
      ELSE
         WRITE(file_num_str,FILE_NUM_FMT) station_num
-        CALL read_solution( scl, .FALSE., &
+        CALL read_solution( scl, DO_RESTART_FALSE, &
              TRIM(input_file_name)// &
              generic_name(1:INDEX(generic_name//' ' , ' ')-1)//'.'//file_num_str//'.res',&
              DO_READ_ALL_VARS_TRUE )
         tmp = TRIM(output_file_name)// &
              generic_name(1:INDEX(generic_name//' ' , ' ')-1)//'.'//file_num_str//'.vis'
      END IF
-
+     
      n_var = SIZE(u_variable_names(:))     !
      n_var_i = 0                           ! all the variables considered to be real
 
+     WRITE (*,'("-------------------------------------------------")')
      DO i=1,n_var
-        WRITE (*,'("MAXVAL(ABS(u(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
+        WRITE (*,'("MAXVAL(ABS(u_in (1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
      END DO
      
      db_j_max = j_mx                  ! default - no filtering by maximum level
@@ -104,6 +102,13 @@ PROGRAM res2vis
      
      ! perform inverse wavelet transform if required
      CALL aux_0 ( TRANSFORM_TO_REAL )
+
+     WRITE (*,'("-------------------------------------------------")')
+     DO i=1,n_var
+        WRITE (*,'("MAXVAL(ABS(u_out(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
+     END DO
+     
+
      ! add all significant nodes and make the data non-periodic
      CALL aux_1 ( n_var, prd, eps_filter, eps_num, eps_max_level )
      ! clear the memory after READ_SOLUTION

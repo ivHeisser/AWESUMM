@@ -7,7 +7,7 @@ PROGRAM wavelet_transform_test
   USE sizes
   USE wlt_trns_mod ! init_DB(), c_wlt_trns_mask()
   USE field        ! u
-  USE io_3D        ! read_solution_dim(), read_solution(), read_input(), check_inputs()
+  USE io_3D        ! read_solution()
   IMPLICIT NONE
 
   REAL (pr), DIMENSION (:), POINTER :: scl

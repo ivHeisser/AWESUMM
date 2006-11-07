@@ -5,8 +5,7 @@ MODULE code_aux
   USE precision
   IMPLICIT NONE
   
-  PUBLIC :: aux__1, &                         ! some strange initializations for wavelet transform
-       aux_0, &                               ! perform inverse wavelet transform
+  PUBLIC :: aux_0, &                          ! perform inverse wavelet transform
        aux_1, &                               ! add all significant nodes and make the data non-periodic
        aux_2, &                               ! clear the memory after READ_SOLUTION
        usage, &                               ! print usage message
@@ -29,54 +28,57 @@ CONTAINS
   !------------------------------------------------------------------------------------------------
   ! PUBLIC
   ! prepare and perform inverse transform if required
-  SUBROUTINE aux__1 ( TRANSFORM_TO_REAL)
-    USE io_3D                                ! read_input()
-    LOGICAL, INTENT(IN) :: TRANSFORM_TO_REAL
-    IF (.NOT.TRANSFORM_TO_REAL) RETURN
-    j_lev_old = 0
-    j_mn_init = 0
-    file_name='1.inp'
-    scl_fltwt = 0.0_pr
-    eps_run = 0.0_pr
-    CALL read_input(eps_init,eps_run,eps_adapt_steps, &
-         scl_fltwt, &
-         tend,cflmax,cflmin,dtwrite,  &
-         j_mn, j_mx,j_mn_init, &
-         j_filt,ij_adj, adj_type  )
-    
-    CALL check_inputs(scl_fltwt, eps_run,j_mn, j_mx,j_mn_init )
-    
-  END SUBROUTINE aux__1
   SUBROUTINE aux_0 ( TRANSFORM_TO_REAL)
-    USE wlt_vars                             ! dim, j_lev, j_mx, etc
-    USE sizes                                ! nwlt
-    USE field                                ! u
-    USE pde                                  ! n_var_interpolate
-    USE util_mod                             ! set_weights()
+    USE precision
+    USE share_consts
+    USE pde
+    USE sizes
+    USE wlt_trns_mod ! init_DB(), c_wlt_trns_mask()
+    USE field        ! u
+    USE io_3D
     LOGICAL, INTENT(IN) :: TRANSFORM_TO_REAL
+    INTEGER   :: i
+    LOGICAL :: new_grid
+    INTEGER :: j_lev_old, j_mn_init, j_filt
+
     IF (.NOT.TRANSFORM_TO_REAL) RETURN
-    
-    
-    n_integrated = 3
-    n_var_additional = 0 
-    n_var = 3
-    CALL alloc_variable_mappings
-    CALL map_veloc_timesteps
-    !-------------------------------------------------------------------------------------------------
-    !--  inverse wavelet transform things
-    !-------------------------------------------------------------------------------------------------     
+    !-----------------------------------------------------------
+    ! CALL read_input(...)
+    maxval_n_updt = maxval(n_updt)
+    maxval_n_prdct = maxval(n_prdct)
+
+    !-----------------------------------------------------------
+    ! CALL check_inputs(...)
+    jd = 1
+    IF(dim==2) THEN
+       mxyz(3) = 1
+       prd(3) = 1
+       jd = 0 
+    END IF
+    !-----------------------------------------------------------
+    !-----------------------------------------------------------
+    !  CALL alloc_variable_mappings
+    !  CALL map_veloc_timesteps
+    ALLOCATE (n_var_adapt(1:n_var,0:1))
+    ALLOCATE (n_var_interpolate(1:n_var,0:1))
+    ALLOCATE (n_var_index(1:n_var))
+    n_var_adapt(:,0) = .TRUE.
+    n_var_interpolate(:,0) = .TRUE.
+    DO i=1,n_var        
+       n_var_index(i) = i        
+    END DO
+
+    !-----------------------------------------------------------
     CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
          j_lev_old, j_lev, j_mn_init, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE. )
-    
-    CALL set_weights()
-    
-    n_var_interpolate(1:dim,0) = .TRUE.
-    n_var_adapt(1:dim,0) = .TRUE.
+
     CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
-         nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
-    !-------------------------------------------------------------------------------------------------
-    !--  inverse wavelet transform things
-    !-------------------------------------------------------------------------------------------------
+         nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)
+    !-----------------------------------------------------------
+
+    DEALLOCATE (n_var_adapt)
+    DEALLOCATE (n_var_interpolate)
+    DEALLOCATE (n_var_index)
     
   END SUBROUTINE aux_0
   !------------------------------------------------------------------------------------------------

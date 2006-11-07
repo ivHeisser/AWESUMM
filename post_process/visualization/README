@@ -6,7 +6,7 @@ res2vis
         processing with ParaView, VisIt, Texplot, or similar software.
 
 
-To build the codes indicate required DB and CASE and type in this directory, e.g.
-	( cd ../..; gmake DB=db_wrk \
-	  CASE=TestCases/SmallVortexArrayTest1/case_small_vortex_array vis )
+To build the codes indicate required DB and type in this directory, e.g.
+	( cd ../..; gmake DB=db_wrk vis )
+	( cd ../..; gmake DB=db_lines vis )
 

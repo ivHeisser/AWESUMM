@@ -19,12 +19,20 @@ ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
 else
    EOBJ    =  endienness_big.o 
 endif
-OBJ  	=     	shared_modules.o wlt_3d_main_vars.o debug_vars.o \
-		${EOBJ}  wavelet_3d_vars.o io_3d_vars.o \
-                $(DATA_STRUCT_SPECIFIC_WLT_VARS) wavelet_filters_vars.o \
-                elliptic_solve_3d_vars.o additional_nodes.o wavelet_3d.o \
-                $(DATA_STRUCT_SPECIFIC_WLT) wavelet_filters.o vector_util.o \
-                util_3d.o user_case_stubs.o input_files_reader.o io_3d.o \
+ifeq ($(DB),db_lines)
+	LOCAL_SUBSTITUTIONS=user_case.db_lines.o
+else
+	LOCAL_SUBSTITUTIONS=
+endif
+OBJ  	=     	user_case_stubs.o $(LOCAL_SUBSTITUTIONS) \
+		shared_modules.o wlt_3d_main_vars.o debug_vars.o \
+		wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
+		wavelet_filters_vars.o elliptic_solve_3d_vars.o \
+		additional_nodes.o \
+		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
+                wavelet_filters.o vector_util.o util_3d.o \
+		input_files_reader.o \
+		${EOBJ} io_3d.o \
 		tree.o interface.o amr.o #xx.o
 
 # --- C tree ---
@@ -43,10 +51,13 @@ $(OBJ): makefile
 user_case_stubs.o: $(TOP)user_case_stubs.f90
 	$(FC) $(FFLAGS) -c $(TOP)user_case_stubs.f90
 
+user_case.db_lines.o: user_case.db_lines.f90
+	$(FC) $(FFLAGS) user_case.db_lines.f90 -c
+
 clean:
 	@\rm -rf $(CLEANFLS)
 distclean: clean
-	@\rm -rf res2vis *~ *.vtk *.q *.xyz
+	@\rm -rf res2vis *~ *.vtk *.q *.xyz ParaViewTrace*
 
 # --- C tree ---
 CDIR = $(TOP)tree-c/

@@ -254,7 +254,8 @@ convert: theDB
 spectrum: theDB
 	(cd  post_process/view_spectra; gmake "ENDIENNESS=$(ENDIENNESS)" \
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
-	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" )
+	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
+	"CASE=$(CASE)")
 spectrum_adaptive: theDB
 	(cd  post_process/view_spectra/adaptive; gmake "ENDIENNESS=$(ENDIENNESS)" \
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
@@ -264,7 +265,8 @@ spectrum_adaptive: theDB
 vis: theDB
 	(cd  post_process/visualization; gmake "ENDIENNESS=$(ENDIENNESS)" \
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
-        "DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" )
+        "DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
+	"DB=$(DB)" )
 
 # run verification test cases
 tests:
