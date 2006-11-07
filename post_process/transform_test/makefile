@@ -27,7 +27,6 @@ OBJ  	=     	user_case_stubs.o $(LOCAL_SUBSTITUTIONS) \
 		input_files_reader.o \
 		${EOBJ} io_3d.o 
 
-
 all: $(OBJ)  c_wlt_turbstats.f90 
 	$(FC) $(FFLAGS)  $(OBJ) c_wlt_turbstats.f90 \
 	-o x.$(DB).out
@@ -41,5 +40,5 @@ user_case.db_lines.o: user_case.db_lines.f90
 clean:
 	@\rm -rf $(CLEANFLS)
 distclean: clean
-	@\rm -rf x.$(DB).out *~
+	@\rm -rf x.db_*.out *~
 

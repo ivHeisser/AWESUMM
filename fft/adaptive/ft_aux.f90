@@ -677,6 +677,7 @@ CONTAINS
     END IF
     
     ! initialize fsq array [1..N] = 0,1,2,...,N/2,...,2,1
+    IF (ALLOCATED(fsq)) DEALLOCATE (fsq)
     ALLOCATE ( fsq(nxyz(1)) )
     fsq (1)           = 0.0_pr
     fsq (nxyz(1)/2+1) = 1.0_pr * (nxyz(1)/2)**2
@@ -860,6 +861,8 @@ CONTAINS
     MXUZ_(1:dim) = mxyz(1:dim)
     NWLT_ = nwlt
     
+    IF (ALLOCATED (PSI)) DEALLOCATE (PSI)
+    IF (ALLOCATED (PHI)) DEALLOCATE (PHI)
     ALLOCATE( PSI(2:j_lev,1:N), PHI(1:j_lev,1:N), x(0:N), STAT=ios )
     CALL test_alloc (ios, 'PSI,PHI,x in set_table_aux')
     PSI = (0.0D0, 0.0D0)

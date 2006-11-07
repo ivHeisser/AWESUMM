@@ -109,6 +109,8 @@ CONTAINS
     nxyz_out(1:2) = mxyz(1:2)*2**(j_mx_db-1)
     nxyz_out(3) = mxyz(3)*2**(jd*(j_mx_db-1))
  
+    IF (ALLOCATED(wgh_updt_db)) DEALLOCATE (wgh_updt_db)
+    IF (ALLOCATED(wgh_prdct_db)) DEALLOCATE (wgh_prdct_db)
     ALLOCATE(wgh_updt_db(-2*n_updt:2*n_updt,   0:max_nxyz,j_mx_db-1,0:1,1:3))
     ALLOCATE(wgh_prdct_db(-2*n_prdct:2*n_prdct,0:max_nxyz,j_mx_db-1,0:1,1:3) )
 
@@ -116,6 +118,7 @@ CONTAINS
     
 
     
+    IF (ALLOCATED(ix_lh_diff_db)) DEALLOCATE (ix_lh_diff_db)
     ALLOCATE( ix_lh_diff_db(0:max_nxyz, 2, j_mx_db, dim, 0:n_df  ) )
 
 
@@ -4448,25 +4451,34 @@ SUBROUTINE indices_db (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_
  !
  IF( start_up ) THEN
     start_up = .FALSE.
-	ALLOCATE(face_type_map(0:3**dim-1) ) 
+    IF (ALLOCATED (face_type_map)) DEALLOCATE (face_type_map)
+    ALLOCATE(face_type_map(0:3**dim-1) ) 
  END IF
  
    
  IF (ireg == -1 ) THEN !Restart version
-
-	CALL init_lines_db(nwlt, j_mn , j_mx, restart=.TRUE.  ) 
-
+    
+    CALL init_lines_db(nwlt, j_mn , j_mx, restart=.TRUE.  ) 
+    
     nwltj=2*nwlt
-	ALLOCATE(Nwlt_lev(1:j_mx,0:1)) ! allocates only once for all levels up to j_mx
+    
+    IF (ALLOCATED(Nwlt_lev)) DEALLOCATE (Nwlt_lev)
+    ALLOCATE(Nwlt_lev(1:j_mx,0:1)) ! allocates only once for all levels up to j_mx
 
+    IF (ALLOCATED(x)) DEALLOCATE (x)
     ALLOCATE(x(1:nwlt,1:dim))
+    IF (ALLOCATED(h)) DEALLOCATE (h)
     ALLOCATE(h(1:j_lev,1:dim))
+    IF (ALLOCATED(wgh_df)) DEALLOCATE (wgh_df)
     ALLOCATE(wgh_df(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3))
+    IF (ALLOCATED(wgh_d2f)) DEALLOCATE (wgh_d2f)
     ALLOCATE(wgh_d2f(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3) )
     !now done in create_indices_from_indx_DB()   ALLOCATE(lv_intrnl(0:j_lev),lv_bnd(0:3,1:2*dim,0:j_lev)) !changed
-
-!OLD	ALLOCATE(nlv(1:4,1:nwlt) )
-	ALLOCATE(lv(0:j_mx))
+    
+    !OLD	ALLOCATE(nlv(1:4,1:nwlt) )
+    IF (ALLOCATED(lv)) DEALLOCATE (lv)
+    ALLOCATE(lv(0:j_mx))
+    IF (ALLOCATED(lvj)) DEALLOCATE (lvj)
     ALLOCATE(lvj(0:j_mx)) 
 
 
@@ -4489,14 +4501,23 @@ SUBROUTINE indices_db (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_
     nwltj=2*nwlt 
     nxyz(1:2)=mxyz(1:2)*2**(j_lev-1) !calculate non-adaptive resolution from levels and M
     nxyz(3)=mxyz(3)*2**(jd*(j_lev-1)) !calculate non-adaptive resolution from levels and M
-	maxval_nxyz = MAXVAL(nxyz)
-	ALLOCATE(Nwlt_lev(1:j_mx,0:1)) ! allocates only once for all levels up to j_mx
-!OLD    ALLOCATE(nlv(1:4,1:nwlt) )
-	ALLOCATE(lv(0:j_mx))
+    maxval_nxyz = MAXVAL(nxyz)
+    IF (ALLOCATED(Nwlt_lev)) DEALLOCATE (Nwlt_lev)
+    ALLOCATE(Nwlt_lev(1:j_mx,0:1)) ! allocates only once for all levels up to j_mx
+    !OLD    ALLOCATE(nlv(1:4,1:nwlt) )
+    IF (ALLOCATED(lv)) DEALLOCATE (lv)
+    ALLOCATE(lv(0:j_mx))
+    IF (ALLOCATED(lvj)) DEALLOCATE (lvj)
     ALLOCATE(lvj(0:j_mx)) 
+    IF (ALLOCATED(lv_intrnl)) DEALLOCATE (lv_intrnl)
+    IF (ALLOCATED(lv_bnd)) DEALLOCATE (lv_bnd)
     ALLOCATE(lv_intrnl(0:j_lev),lv_bnd(0:3,1:2*dim,0:j_lev)) !changed
+    IF (ALLOCATED(xx)) DEALLOCATE (xx)
+    IF (ALLOCATED(h)) DEALLOCATE (h)
     ALLOCATE(xx(0:MAXVAL(nxyz),1:dim),h(1:j_lev,1:dim) )
+    IF (ALLOCATED(wgh_df)) DEALLOCATE (wgh_df)
     ALLOCATE(wgh_df(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3))
+    IF (ALLOCATED(wgh_d2f)) DEALLOCATE (wgh_d2f)
     ALLOCATE(wgh_d2f(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3) )
     wgh_df = 0.0_pr; wgh_d2f = 0.0_pr
 
@@ -4705,11 +4726,11 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
 
     nxyz(1:2)=mxyz(1:2)*2**(j_lev-1) !calculate non-adaptive resolution from levels and M
     nxyz(3)=mxyz(3)*2**(jd*(j_lev-1)) !calculate non-adaptive resolution from levels and M
-	maxval_nxyz = MAXVAL(nxyz)
-
-
-
-	ALLOCATE( ix_lh_db(0:MAXVAL(mxyz)*2**(j_mx-1),1:dim,j_mx,0:1) )
+    maxval_nxyz = MAXVAL(nxyz)
+    
+    
+    IF (ALLOCATED(ix_lh_db)) DEALLOCATE (ix_lh_db)
+    ALLOCATE( ix_lh_db(0:MAXVAL(mxyz)*2**(j_mx-1),1:dim,j_mx,0:1) )
 
     !
     ! This routine creates internal indices from the indx_DB stucture that was
@@ -4741,9 +4762,12 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
 		!
 		!Allocate field variables
 		!
+                IF (ALLOCATED(u)) DEALLOCATE (u)
+                IF (ALLOCATED(f)) DEALLOCATE (f)
 		ALLOCATE (  u(1:nwlt,1:n_var),f(1:nwlt,1:n_integrated))
 		f = 0.0_pr ; u = 0.0_pr
 		IF(n_var_exact > 0) THEN
+                        IF (ALLOCATED(u_ex)) DEALLOCATE (u_ex)
 			ALLOCATE ( u_ex(1:nwlt,1:n_var_exact) )
 			u_ex = 0.0_pr
 		END IF

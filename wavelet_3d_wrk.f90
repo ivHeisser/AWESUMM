@@ -1974,23 +1974,49 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
      END DO
      nwltj = 2*nwlt
 
+     IF (ALLOCATED(Nwlt_lev)) DEALLOCATE (Nwlt_lev)
      ALLOCATE(Nwlt_lev(1:j_mx,0:1)) ! allocates only once for all levels up to j_mx
      !
+     IF (ALLOCATED(indx_old)) DEALLOCATE (indx_old)
      ALLOCATE(indx_old(1:nwlt,1:3))
      
+     IF (ALLOCATED(nlvj)) DEALLOCATE (nlvj)
+     IF (ALLOCATED(nlvjD)) DEALLOCATE (nlvjD)
+     IF (ALLOCATED(lvj)) DEALLOCATE (lvj)
      ALLOCATE(nlvj(1:4,1:nwltj),nlvjD(1:4*dim,1:nwltj,0:n_df),lvj(0:j_lev))
+     IF (ALLOCATED(lvxyz_odd)) DEALLOCATE (lvxyz_odd)
+     IF (ALLOCATED(lvxyz_even)) DEALLOCATE (lvxyz_even)
      ALLOCATE(lvxyz_odd(0:j_lev,1:3,0:n_wlt_fmly,0:n_trnsf_type),       lvxyz_even(0:j_lev,1:3,0:n_wlt_fmly,0:n_trnsf_type))
+     IF (ALLOCATED(nlvxyz_odd)) DEALLOCATE (nlvxyz_odd)
+     IF (ALLOCATED(nlvxyz_even)) DEALLOCATE (nlvxyz_even)
      ALLOCATE(nlvxyz_odd(1:5,1:3,1:2*nwlt,0:n_wlt_fmly,0:n_trnsf_type),nlvxyz_even(1:5,1:3,1:2*nwlt,0:n_wlt_fmly,0:n_trnsf_type))
+     IF (ALLOCATED(lvdxyz_odd)) DEALLOCATE (lvdxyz_odd)
+     IF (ALLOCATED(lvdxyz_even)) DEALLOCATE (lvdxyz_even)
      ALLOCATE(lvdxyz_odd(0:j_lev,1:3,0:n_wlt_fmly),       lvdxyz_even(0:j_lev,1:3,0:n_wlt_fmly))
+     IF (ALLOCATED(nlvdxyz_odd)) DEALLOCATE (nlvdxyz_odd)
+     IF (ALLOCATED(nlvdxyz_even)) DEALLOCATE (nlvdxyz_even)
      ALLOCATE(nlvdxyz_odd(1:6,1:3,1:4*nwlt,0:n_wlt_fmly),nlvdxyz_even(1:6,1:3,1:4*nwlt,0:n_wlt_fmly))
+     IF (ALLOCATED(x)) DEALLOCATE (x)
      ALLOCATE(x(1:nwlt,1:dim))
+     IF (ALLOCATED(h)) DEALLOCATE (h)
+     IF (ALLOCATED(wrk)) DEALLOCATE (wrk)
      ALLOCATE(h(1:j_lev,1:dim),wrk(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)))
+     IF (ALLOCATED(iwrk)) DEALLOCATE (iwrk)
      ALLOCATE(iwrk(1:PRODUCT(nxyz(1:dim)+1)))
+     IF (ALLOCATED(wgh_updt)) DEALLOCATE (wgh_updt)
      ALLOCATE(wgh_updt(-2*MAXVAL(n_updt):2*MAXVAL(n_updt),0:MAXVAL(nxyz),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3))
+     IF (ALLOCATED(wgh_prdct)) DEALLOCATE (wgh_prdct)
      ALLOCATE(wgh_prdct(-2*MAXVAL(n_prdct):2*MAXVAL(n_prdct),0:MAXVAL(nxyz),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3) )
+     IF (ALLOCATED(wgh_df)) DEALLOCATE (wgh_df)
      ALLOCATE(wgh_df(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3))
+     IF (ALLOCATED(wgh_d2f)) DEALLOCATE (wgh_d2f)
      ALLOCATE(wgh_d2f(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3) )
-     ALLOCATE(i_c(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)),i_d(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)))
+     IF (ALLOCATED(i_c)) DEALLOCATE (i_c)
+     IF (ALLOCATED(i_d)) DEALLOCATE (i_d)
+     ALLOCATE(i_c(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)), i_d(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)))
+     IF (ALLOCATED(nlv)) DEALLOCATE (nlv)
+     IF (ALLOCATED(nlvD)) DEALLOCATE (nlvD)
+     IF (ALLOCATED(lv)) DEALLOCATE (lv)
      ALLOCATE(nlv(1:4,1:nwlt)  ,nlvD(1:4*dim,1:nwlt,0:n_df)  ,lv(0:j_lev))
      wgh_df = 0.0_pr; wgh_d2f = 0.0_pr
      !
@@ -2019,31 +2045,60 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
      j_lev = MAX(j_mn,j_lev_init) ! set current wavelet transform level to atleast minimum level
      j_lev = MIN( j_lev, j_mx ) ! set current wavelet transform level to below the max level
      nwlt=(1-prd(1)+mxyz(1)*2**(j_lev-1))*(1-prd(2)+mxyz(2)*2**(j_lev-1))
+
+     IF (ALLOCATED (Nwlt_lev)) DEALLOCATE (Nwlt_lev)
      ALLOCATE(Nwlt_lev(1:j_mx,0:1)) ! allocates only once for all levels up to j_mx
      if( dim == 3 ) nwlt=nwlt*(1-prd(3)+mxyz(3)*2**(j_lev-1))  
      nwltj = 2*nwlt 
      nxyz(1:2)=mxyz(1:2)*2**(j_lev-1) !calculate non-adaptive resolution from levels and M
      nxyz(3)=mxyz(3)*2**(jd*(j_lev-1)) !calculate non-adaptive resolution from levels and M
      maxval_nxyz = MAXVAL(nxyz)
+
+     IF (ALLOCATED (indx)) DEALLOCATE (indx)
+     IF (ALLOCATED (indx_old)) DEALLOCATE (indx_old)
      ALLOCATE(indx(1:nwlt,1:3),indx_old(1:nwlt,1:3))
+     IF (ALLOCATED (nlv)) DEALLOCATE (nlv)
+     IF (ALLOCATED (nlvD)) DEALLOCATE (nlvD)
+     IF (ALLOCATED (lv)) DEALLOCATE (lv)
      ALLOCATE(nlv(1:4,1:nwlt)  ,nlvD(1:4*dim,1:nwlt,0:n_df)  ,lv(0:j_lev))
+     IF (ALLOCATED (nlvj)) DEALLOCATE (nlvj)
      ALLOCATE(nlvj(1:4,1:nwltj) )
      !Oleg, need to keep it for elliptic solver option
      !DG not needed during intial grid adaptation.   ALLOCATE(nlvjD(1:4*dim,1:nwltj,0:n_df)
+     IF (ALLOCATED (lvj)) DEALLOCATE (lvj)
      ALLOCATE(lvj(0:j_lev))
+     IF (ALLOCATED (lv_intrnl)) DEALLOCATE (lv_intrnl)
+     IF (ALLOCATED (lv_bnd)) DEALLOCATE (lv_bnd)
      ALLOCATE(lv_intrnl(0:j_lev),lv_bnd(0:3,1:2*dim,0:j_lev)) !changed
+     IF (ALLOCATED (lvxyz_odd)) DEALLOCATE (lvxyz_odd)
+     IF (ALLOCATED (lvxyz_even)) DEALLOCATE (lvxyz_even)
      ALLOCATE(lvxyz_odd(0:j_lev,1:3,0:n_wlt_fmly,0:n_trnsf_type),       lvxyz_even(0:j_lev,1:3,0:n_wlt_fmly,0:n_trnsf_type) )
+     IF (ALLOCATED (nlvxyz_odd)) DEALLOCATE (nlvxyz_odd)
+     IF (ALLOCATED (nlvxyz_even)) DEALLOCATE (nlvxyz_even)
      ALLOCATE(nlvxyz_odd(1:5,1:3,1:2*nwlt,0:n_wlt_fmly,0:n_trnsf_type),nlvxyz_even(1:5,1:3,1:2*nwlt,0:n_wlt_fmly,0:n_trnsf_type))
+     IF (ALLOCATED (lvdxyz_odd)) DEALLOCATE (lvdxyz_odd)
+     IF (ALLOCATED (lvdxyz_even)) DEALLOCATE (lvdxyz_even)
      ALLOCATE(lvdxyz_odd(0:j_lev,1:3,0:n_wlt_fmly),       lvdxyz_even(0:j_lev,1:3,0:n_wlt_fmly))
      !Oleg, need to keep it for elliptic solver option
      !DG not needed during intial grid adaptation.  ALLOCATE(nlvdxyz_odd(1:6,1:3,1:4*nwlt),nlvdxyz_even(1:6,1:3,1:4*nwlt))
+     IF (ALLOCATED (x)) DEALLOCATE (x)
      ALLOCATE(x(1:nwlt,1:dim))
+     IF (ALLOCATED (i_c)) DEALLOCATE (i_c)
+     IF (ALLOCATED (i_d)) DEALLOCATE (i_d)
      ALLOCATE(i_c(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)),i_d(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)))
-     ALLOCATE(xx(0:MAXVAL(nxyz),1:dim),h(1:j_lev,1:dim),wrk(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)))
+     IF (ALLOCATED (xx)) DEALLOCATE (xx)
+     IF (ALLOCATED (h)) DEALLOCATE (h)
+     IF (ALLOCATED (wrk)) DEALLOCATE (wrk)
+     ALLOCATE(xx(0:MAXVAL(nxyz),1:dim), h(1:j_lev,1:dim), wrk(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)))
+     IF (ALLOCATED (iwrk)) DEALLOCATE (iwrk)
      ALLOCATE(iwrk(1:PRODUCT(nxyz(1:dim)+1)))
+     IF (ALLOCATED (wgh_updt)) DEALLOCATE (wgh_updt)
      ALLOCATE(wgh_updt(-2*MAXVAL(n_updt):2*MAXVAL(n_updt),0:MAXVAL(nxyz),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3))
+     IF (ALLOCATED (wgh_prdct)) DEALLOCATE (wgh_prdct)
      ALLOCATE(wgh_prdct(-2*MAXVAL(n_prdct):2*MAXVAL(n_prdct),0:MAXVAL(nxyz),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3) )
+     IF (ALLOCATED (wgh_df)) DEALLOCATE (wgh_df)
      ALLOCATE(wgh_df(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3))
+     IF (ALLOCATED (wgh_d2f)) DEALLOCATE (wgh_d2f)
      ALLOCATE(wgh_d2f(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3) )
      wgh_df = 0.0_pr; wgh_d2f = 0.0_pr
      
@@ -4632,8 +4687,6 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
   END DO 
  
 END SUBROUTINE init_DB
-
-
 
 !
 ! update_db_from_u 

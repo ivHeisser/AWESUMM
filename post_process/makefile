@@ -45,19 +45,22 @@ c_wlt_inter.out : $(OBJ) c_wlt_inter.f90
 #mk_vtk.out : c_wlt_mk_vtk.f90
 #	$(FC) $(FFLAGS)  c_wlt_mk_vtk.f90 -o mk_vtk.out
 
-$(OBJ): makefile
+tests:
+	@(cd view_spectra && gmake tests)
 
 clean:
 	@\rm -rf $(CLEANFLS); \
 	(cd view_spectra && gmake clean); \
 	(cd visualization && gmake clean); \
-	(cd convert_output_format && gmake clean)
+	(cd convert_output_format && gmake clean); \
+	(cd transform_test && gmake clean)
 
 distclean:
 	@\rm -rf $(CLEANFLS) c_wlt_inter.out; \
 	(cd view_spectra && gmake distclean); \
 	(cd visualization && gmake distclean); \
-	(cd convert_output_format && gmake distclean)
+	(cd convert_output_format && gmake distclean); \
+	(cd transform_test && gmake distclean)
 
 
 # What is going on in the following directories ?

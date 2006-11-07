@@ -64,9 +64,9 @@ for ta in $list_ta; do
     cmd_run gmake WLT_COMPILE_HOSTNAME=$HOSTNAME DB=$da CASE=TestCases/$ca $ta
     cr=$?
     if [ $cr -eq 0 ]; then
-	echo -ne "[OK]    \t"
+	echo -ne "  [OK]    \t"
     else
-	echo -ne "[FAILED]\t"
+	echo -ne "  [FAILED]\t"
     fi
     echo -e "$da\t$ca\t$ta"
     #--------------------------

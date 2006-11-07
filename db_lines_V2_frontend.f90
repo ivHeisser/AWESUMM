@@ -115,6 +115,7 @@ CONTAINS
     ! 
     ! setup map between location and level for the idim dimensions
     ! based on internal max db level j_mx_db
+    IF (ALLOCATED(lvl_db)) DEALLOCATE (lvl_db)
     ALLOCATE( lvl_db(0:MAXVAL(dbmax) ))
     DO i=0,MAXVAL(dbmax)
        lvl_db(i) = ij2j(i, j_mx)     
@@ -325,7 +326,8 @@ SUBROUTINE update_u_from_db(  u , nwlt , ie, n_var_min, n_var_max, db_offset, j_
      stop
 
   END IF
-!  IF( ALLOCATED(indx) ) DEALLOCATE( indx )
+  
+  IF( ALLOCATED(indx) ) DEALLOCATE( indx )
   ALLOCATE( indx(1:nwlt,1:3) )  !NOTE needs to be 1:dim when rest of code is updated
 
   ! realloc u_ptrs_to_db array if its current length is less then the lenght of u
@@ -337,6 +339,7 @@ SUBROUTINE update_u_from_db(  u , nwlt , ie, n_var_min, n_var_max, db_offset, j_
      len_u_ptrs_to_db = nwlt+u_ptrs_to_db_buf
   END IF
 
+  IF (ALLOCATED(u_ptrs_to_db_bnd)) DEALLOCATE (u_ptrs_to_db_bnd)
   ALLOCATE( u_ptrs_to_db_bnd(1:nwlt ) )
   ! realloc u_ptrs_to_db_bnd array if its current length is less then the lenght of u (bwlt)
   !  We allocate u_ptrs_to_db_bnd as dimension  1:nwlt+u_ptrs_to_db_buf_bnd so it will not keep getting

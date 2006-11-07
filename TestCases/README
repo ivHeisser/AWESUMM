@@ -1,0 +1,16 @@
+This directory contains test cases, compiled executables, input files,
+precomputed results, and test logs (mostly, for the code developers).
+
+To start testing,
+	make tests
+
+Test logs in the directory TEST_LOGS/
+	COMPILE.log	- minimum info regarding successful compilation of test cases
+	compile_all.log	- output stream of gmake commands
+	compile_err.log	- error stream of gmake commands
+			  (it might be convenient to set both streams to a single file,
+			   modify the makefile as required)
+
+To remove test logs, clean the results and executables,
+	make distclean
+

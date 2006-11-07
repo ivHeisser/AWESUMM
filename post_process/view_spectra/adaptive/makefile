@@ -19,25 +19,26 @@ ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
 else
    EOBJ    =  endienness_big.o 
 endif
-OBJ  	=     	shared_modules.o wlt_3d_main_vars.o debug_vars.o \
-		${EOBJ}  wavelet_3d_vars.o io_3d_vars.o \
-                $(DATA_STRUCT_SPECIFIC_WLT_VARS) wavelet_filters_vars.o \
-                elliptic_solve_3d_vars.o additional_nodes.o wavelet_3d.o \
-                $(DATA_STRUCT_SPECIFIC_WLT) wavelet_filters.o vector_util.o \
-                util_3d.o user_case_stubs.o input_files_reader.o io_3d.o \
-                fft1.o wlt_xxx.o \
-                parameters.o ft_aux.o turb_stats.o bins.o
+ifeq ($(DB),db_lines)
+   LOCAL_SUBSTITUTIONS=user_case.db_lines.o
+else
+   LOCAL_SUBSTITUTIONS=
+endif
+OBJ  	=     	user_case_stubs.o $(LOCAL_SUBSTITUTIONS) \
+		shared_modules.o wlt_3d_main_vars.o debug_vars.o \
+		wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
+		wavelet_filters_vars.o elliptic_solve_3d_vars.o \
+		additional_nodes.o \
+		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
+		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
+		${EOBJ} io_3d.o \
+                fft1.o wlt_xxx.o parameters.o ft_aux.o turb_stats.o bins.o
 
-c_wlt_turbstats.out : $(OBJ)  c_wlt_turbstats.f90 
-	$(FC) $(FFLAGS)  $(OBJ) c_wlt_turbstats.f90 \
-	-o c_wlt_turbstats.out
+c_wlt_turbstats.$(DB).out : $(OBJ)  c_wlt_turbstats.f90 
+	$(FC) $(FFLAGS)  $(OBJ) c_wlt_turbstats.f90 -o c_wlt_turbstats.$(DB).out
 
-#c_wlt_turbstats.levfilt.out : $(OBJ)  fftpacktvms.o  c_wlt_turbstats.levfilt.f90 
-#	$(FC) $(FFLAGS)  $(OBJ) fftpacktvms.o c_wlt_turbstats.levfilt.f90\
-#	-o c_wlt_turbstats.levfilt.out
-
-
-$(OBJ): makefile
+user_case.db_lines.o: user_case.db_lines.f90
+	$(FC) $(FFLAGS) user_case.db_lines.f90 -c
 
 fft1.o: $(TOP)fft/adaptive/fft1.f
 	$(FC77) $(F77FLAGS) $(TOP)fft/adaptive/fft1.f -c $(LOCALOPT)
@@ -63,5 +64,5 @@ parameters.o: parameters.f90
 clean:
 	@\rm -rf $(CLEANFLS)
 distclean: clean
-	@\rm -rf  c_wlt_turbstats.out *~
+	@\rm -rf  c_wlt_turbstats.*.out *~ test_in/*~
 

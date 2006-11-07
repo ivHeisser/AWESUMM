@@ -16,9 +16,7 @@ PROGRAM wavelet_transform_test
   INTEGER :: j_lev_old, j_mn_init, j_filt
 
   CHARACTER(LEN=*), PARAMETER :: filename = &
-       '../../TestCases/SmallVortexArrayTest1/results/ccase_small_vortex_array_db_wrk.0006.res'
-       !'../../TestCases/SmallVortexArrayTest1/results/ccase_small_vortex_array_db_lines.0006.res'
-
+       '../../TestCases/SmallVortexArrayTest1/test_in/ccase_small_vortex_array_db_wrk.0006.res'
 
   CALL read_solution( scl, DO_RESTART_FALSE, TRIM(filename), DO_READ_ALL_VARS_TRUE )
   n_var = SIZE(u_variable_names(:))
@@ -64,7 +62,7 @@ PROGRAM wavelet_transform_test
 
   PRINT *, 'c_wlt_trns_mask()--------------------------------------------------------'
   CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
-       nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
+       nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)
   !-------------------------------------------------------------------------------------------------
   !--  inverse wavelet transform things
   !-------------------------------------------------------------------------------------------------
@@ -75,8 +73,8 @@ PROGRAM wavelet_transform_test
 
   
   ! ------------------------------
-  ! allocated in C_WLT_TRNS_MASK()
-  ! allocated in INIT_DB()
+  ! nothing is allocated in C_WLT_TRNS_MASK()
+  ! safe allocation has been performed in INIT_DB()
   ! allocated in MAIN
   DEALLOCATE (n_var_adapt)
   DEALLOCATE (n_var_interpolate)
@@ -90,9 +88,8 @@ PROGRAM wavelet_transform_test
   IF (ASSOCIATED(scl_global)) DEALLOCATE(scl_global)
   IF (ALLOCATED(n_var_wlt_fmly)) DEALLOCATE(n_var_wlt_fmly)
   ! ------------------------------
+  !  IF (ALLOCATED()) DEALLOCATE ()
 
-  
 END PROGRAM wavelet_transform_test
-
 
 

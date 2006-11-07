@@ -268,7 +268,8 @@ vis: theDB
 
 # run verification test cases
 tests:
-	@(cd TestCases && gmake tests)
+	@(cd TestCases && gmake tests); \
+	(cd post_process && gmake tests)
 
 # -------- TO BE DELETED ---------
 # test "stand alone" version of wavelet transform
@@ -319,7 +320,7 @@ clean:
 	(find .   \(  -name '*.o' \)  -exec rm -f  {} \; ) ;
 
 distclean:
-	@\rm -rf $(CLEANFLS); \
+	@\rm -rf $(CLEANFLS) *~; \
 	(cd  fft/adaptive/ && gmake distclean); \
 	(cd post_process/ && gmake distclean); \
 	(cd TestCases && gmake distclean); \

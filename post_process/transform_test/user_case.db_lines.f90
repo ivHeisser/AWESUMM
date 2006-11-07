@@ -1,5 +1,4 @@
-!	This module is required for db_lines.
-!	So, you are required to know how many
+!	For db_lines you are required to know how many
 !	variables are in the file you are processing.
 !
 !	It is not required for db_wrk.
