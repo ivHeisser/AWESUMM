@@ -5,7 +5,8 @@ MODULE code_aux
   USE precision
   IMPLICIT NONE
   
-  PUBLIC :: aux_0, &                          ! perform inverse wavelet transform
+  PUBLIC :: aux__1, &                         ! filter wavelet coefficients before the transform
+       aux_0, &                               ! perform inverse wavelet transform
        aux_1, &                               ! add all significant nodes and make the data non-periodic
        aux_2, &                               ! clear the memory after READ_SOLUTION
        usage, &                               ! print usage message
@@ -86,7 +87,62 @@ CONTAINS
   ! PUBLIC
   ! add all significant nodes and make the data non-periodic
   ! assumes that indx_DB has been initialized (through read_solution)
-  SUBROUTINE aux_1 (n_var, prd_old, eps_filter, eps_num, eps_max_level)
+  SUBROUTINE aux_1 (n_var, prd_old, eps_max_level)
+    USE wlt_vars                  ! dim, j_lev, j_mx
+    USE sizes                     ! nwlt
+    USE field                     ! u
+    USE wlt_trns_vars             ! indx_DB
+
+    INTEGER, INTENT(IN) :: n_var, &                                   ! number of variables
+         prd_old(1:dim), &                                            ! *.res file periodicity
+         eps_max_level                                                ! max level to use
+    INTEGER :: j, wlt_type, face_type, j_df, kk, ii, iwlt, &
+         i_p(0:dim), i, xyz(1:dim), ierror, &
+         xyz_e(1:dim), j_max_to_consider
+    REAL*8 :: f_in(1:n_var)                                           ! single node function values
+    INTEGER*4 :: c_ptr                                                ! C style node pointer
+
+    ! initialize i_p array for 1d into 3d coordinate transform
+    i_p(0) = 1
+    DO i=1,dim
+       i_p(i) = i_p(i-1)*(1+nxyz(i))
+    END DO
+
+    ! find maximum level to consider
+    j_max_to_consider = j_lev
+    IF (eps_max_level.GT.0) &
+         j_max_to_consider = MIN( j_lev, eps_max_level )
+
+    ! add all the significant nodes
+    DO j = 1, j_max_to_consider
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_lev
+                DO kk = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%ixyz           ! 1D coordinate
+                   iwlt = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%i            ! wavelet number
+                   xyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))          ! 3D coordinate \in [0..N-1]
+                   
+                   f_in(1:n_var) = u(iwlt,1:n_var)
+                   CALL DB_add_node ( xyz, j_mx, ierror, c_ptr, id_sig, .TRUE. )
+                   CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in, ierror )
+                   
+                   IF ( ANY(xyz(1:dim).EQ.0) ) THEN ! some non-periodic nodes might need to be added
+                      xyz_e(1:dim) = xyz(1:dim)
+                      CALL expand ( iwlt, n_var, xyz_e, prd_old )
+                   END IF
+                   
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
+
+  END SUBROUTINE aux_1
+  !------------------------------------------------------------------------------------------------
+  ! PUBLIC
+  ! filter wavelet coefficients before the transform
+  SUBROUTINE aux__1 (n_var, prd_old, eps_filter, eps_num, eps_max_level)
     USE wlt_vars                  ! dim, j_lev, j_mx
     USE sizes                     ! nwlt
     USE field                     ! u
@@ -97,11 +153,9 @@ CONTAINS
     REAL(pr), INTENT (IN) :: eps_filter                               ! treshold value
     INTEGER, INTENT(IN) :: eps_num, &                                 !  for that variable
          eps_max_level                                                ! filter all above that level
-    INTEGER :: j, wlt_type, face_type, j_df, kk, ii, iwlt, &
-         i_p(0:dim), i, xyz(1:dim), ierror, num, center_ft, &
-         xyz_e(1:dim), j_max_to_consider
-    REAL*8 :: f_in(1:n_var)                                           ! single node function values
-    INTEGER*4 :: c_ptr                                                ! C style node pointer
+    INTEGER :: j, wlt_type, face_type, j_df, kk, iwlt, &
+         i, num, &
+         j_max_to_consider
 
     IF (eps_num.GT.n_var) THEN
        WRITE (*,'("Requested treshold for the variable ",I5)') eps_num
@@ -110,41 +164,25 @@ CONTAINS
        STOP
     END IF
 
-    ! initialize i_p array for 1d into 3d coordinate transform
-    i_p(0) = 1
-    DO i=1,dim
-       i_p(i) = i_p(i-1)*(1+nxyz(i))
-    END DO
-    
-    PRINT *, mxyz(1:dim), prd_old(1:dim), nxyz(1:dim), n_var
-
     ! find maximum level to consider
     j_max_to_consider = j_lev
     IF (eps_max_level.GT.0) &
          j_max_to_consider = MIN( j_lev, eps_max_level )
 
-    ! add all the significant nodes
+    ! filter
     num = 0
-    DO j = 1, j_max_to_consider
+    DO j = 1, j_lev
        DO wlt_type = MIN(j-1,1),2**dim-1
           DO face_type = 0, 3**dim - 1
              DO j_df = j, j_lev
                 DO kk = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%ixyz           ! 1D coordinate
                    iwlt = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%i            ! wavelet number
-                   xyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))          ! 3D coordinate \in [0..N-1]
                    
-                   IF ( ABS(u(iwlt,eps_num)).GE.eps_filter ) THEN    ! ---- additional filtering ----
-                      
-                      f_in(1:n_var) = u(iwlt,1:n_var)
-                      CALL DB_add_node ( xyz, j_mx, ierror, c_ptr, id_sig, .TRUE. )
-                      CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in, ierror )
+                   IF (( ABS(u(iwlt,eps_num)).LT.eps_filter ) .OR. & ! ---- additional filtering ----
+                        (j.GT.j_max_to_consider)) THEN
+                      u(iwlt,eps_num) = 0.0_pr
+                   ELSE
                       num = num + 1
-                      
-                      IF ( ANY(xyz(1:dim).EQ.0) ) THEN ! some non-periodic nodes might need to be added
-                         xyz_e(1:dim) = xyz(1:dim)
-                         CALL expand ( iwlt, n_var, xyz_e, prd_old )
-                      END IF
                    END IF                                            ! ---- additional filtering ----
 
                 END DO
@@ -154,7 +192,7 @@ CONTAINS
     END DO
     WRITE (*,'("nwlt=",I7,", ",I7," nodes afer filtering")') nwlt, num
 
-  END SUBROUTINE aux_1
+  END SUBROUTINE aux__1
 
   !------------------------------------------------------------------------------------------------
   !------------------------------------------------------------------------------------------------
@@ -184,13 +222,13 @@ CONTAINS
     WRITE (*,'("Usage: res2vis [OPTIONS] [IN_FILE] [OUT_FILE]")')
     WRITE (*,'("       res2vis [OPTIONS] [IN_DIR] [IN_FILE] [OUT_DIR] [STATION_BEGIN] [STATION_END] [STEP]")')
     WRITE (*,'("Data options:")')
-    WRITE (*,'("  -t                     apply inverse wavelet transform to show the read data values")')
+    WRITE (*,'("  -t                     apply inverse wavelet transform to show the data values")')
     WRITE (*,'("                         (wavelet coefficients are displayed by default)")')
     WRITE (*,'("Output file formats:")')
-    WRITE (*,'("  -v                     VTK file")')
+    WRITE (*,'("  -v                     VTK file (default)")')
     WRITE (*,'("  -p                     plot3D files")')
     WRITE (*,'("  -a                     the output file is ASCI (binary by default)")')
-    WRITE (*,'("Additional filtering:")')
+    WRITE (*,'("Additional filtering, before the transform:")')
     WRITE (*,'("  -e  treshold_value  number_of_variable_for_treshold")')
     WRITE (*,'("  -l  maximum_level_to_use")')
     WRITE (*,'("Files:")')
@@ -234,6 +272,7 @@ CONTAINS
     generic_name = 'NONE'             ! not used
     eps_filter = 0.0                  ! no additional filtering, so the
     eps_num = 1                       !  variable number is not important
+    VTK_OUTPUT = .TRUE.               ! VTK output
     IS_BINARY = .TRUE.                ! binary output
     SINGLE_FILE = .TRUE.              ! single input file
     eps_max_level = 0                 ! indicator of no filtering by maximum level

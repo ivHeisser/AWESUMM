@@ -1,9 +1,7 @@
-# GNU Makefile for for c_wlt_turbstats program
-# (Must use gnu make)
-#
-
-# include machine specific settings based on HOSTNAME environment variable
 TOP=../../
+ifndef WLT_COMPILE_HOSTNAME
+$(error Please define WLT_COMPILE_HOSTNAME)
+endif
 include $(TOP)makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 
 # Define rule to make f90 files
@@ -18,7 +16,7 @@ else
    EOBJ    =  endienness_big.o 
 endif
 
-OBJ	=	user_case_stubs.o $(TOP)$(CASE).PARAMS.o \
+OBJ	=	user_case_stubs.o user_case.PARAMS.o \
 		shared_modules.o wlt_3d_main_vars.o debug_vars.o \
 		wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
 		wavelet_filters_vars.o elliptic_solve_3d_vars.o\
@@ -39,7 +37,7 @@ c_wlt_turbstats.levfilt.out : $(OBJ) fftpacktvms.o c_wlt_turbstats.levfilt.f90
 
 $(OBJ): makefile
 
-$(TOP)$(CASE).PARAMS.o: $(TOP)$(CASE).PARAMS.f90
+user_case.PARAMS.o: $(TOP)$(CASE).PARAMS.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
 
 fftpacktvms.o: ../../fft/fftpacktvms.f

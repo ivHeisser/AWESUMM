@@ -19,12 +19,7 @@ ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
 else
    EOBJ    =  endienness_big.o 
 endif
-ifeq ($(DB),db_lines)
-   LOCAL_SUBSTITUTIONS=user_case.db_lines.o
-else
-   LOCAL_SUBSTITUTIONS=
-endif
-OBJ  	=     	user_case_stubs.o $(LOCAL_SUBSTITUTIONS) \
+OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		shared_modules.o wlt_3d_main_vars.o debug_vars.o \
 		wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
 		wavelet_filters_vars.o elliptic_solve_3d_vars.o \
@@ -37,8 +32,8 @@ OBJ  	=     	user_case_stubs.o $(LOCAL_SUBSTITUTIONS) \
 c_wlt_turbstats.$(DB).out : $(OBJ)  c_wlt_turbstats.f90 
 	$(FC) $(FFLAGS)  $(OBJ) c_wlt_turbstats.f90 -o c_wlt_turbstats.$(DB).out
 
-user_case.db_lines.o: user_case.db_lines.f90
-	$(FC) $(FFLAGS) user_case.db_lines.f90 -c
+user_case.PARAMS.o: $(TOP)$(CASE).PARAMS.f90
+	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
 
 fft1.o: $(TOP)fft/adaptive/fft1.f
 	$(FC77) $(F77FLAGS) $(TOP)fft/adaptive/fft1.f -c $(LOCALOPT)

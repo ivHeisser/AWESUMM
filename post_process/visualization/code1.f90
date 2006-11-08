@@ -45,26 +45,12 @@ PROGRAM res2vis
           begin_station_num, end_station_num, step_station_num, &
           eps_max_level, TRANSFORM_TO_REAL)
   END IF
-  IF ((.NOT.VTK_OUTPUT).AND.(.NOT.PLOT_3D_OUTPUT)) THEN
-     WRITE (*,'("At least one output format should be specified")')
-     WRITE (*,'(" ")')
-     CALL usage
-  END IF
-  
-!!$  PRINT *, VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, eps_filter, eps_num
-!!$  PRINT *, SINGLE_FILE, '=',TRIM(input_file_name),'=', TRIM(output_file_name),'=', TRIM(generic_name),'='
-!!$  PRINT *, begin_station_num, end_station_num, step_station_num
-!!$  PRINT *, eps_max_level, TRANSFORM_TO_REAL
-!!$  PAUSE
 
   !
   !-- Loop through each data file
   !
   DO station_num = begin_station_num, end_station_num, step_station_num
      PRINT *, 'Process station_num ',station_num
-
-     ! prepare for inverse wavelet transform if required
-     !CALL aux__1 ( TRANSFORM_TO_REAL )
 
      IF ( SINGLE_FILE ) THEN
         CALL read_solution( scl, DO_RESTART_FALSE, TRIM(input_file_name), DO_READ_ALL_VARS_TRUE )
@@ -100,6 +86,9 @@ PROGRAM res2vis
      ! initialize tree database
      CALL DB_declare_globals ( mxyz, prd*0, j_mn, db_j_max, dim, n_var, n_var_i, ierror )
      
+     ! filter wavelet coefficients before the transform
+     CALL aux__1 ( n_var, prd, eps_filter, eps_num, eps_max_level )
+
      ! perform inverse wavelet transform if required
      CALL aux_0 ( TRANSFORM_TO_REAL )
 
@@ -110,7 +99,8 @@ PROGRAM res2vis
      
 
      ! add all significant nodes and make the data non-periodic
-     CALL aux_1 ( n_var, prd, eps_filter, eps_num, eps_max_level )
+     CALL aux_1 ( n_var, prd, eps_max_level )
+
      ! clear the memory after READ_SOLUTION
      CALL aux_2 ( scl )
      

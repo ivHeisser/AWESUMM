@@ -16,11 +16,11 @@ else
 endif
 EXEC = ${TEST_CASE_DIR}/wlt_3d_${DB}_${TEST_CASE_NAME}$(DEBUG_STR).out
 TEST_INP = ./${TEST_CASE_NAME}_${DB}.inp
-TEST_OUT = ./${TEST_CASE_NAME}_${DB}.RUNTEST.output
+TEST_OUT = results/${TEST_CASE_NAME}_${DB}.RUNTEST.output
 RESTART_TEST_INP = ./${TEST_CASE_NAME}_${DB}_restart.inp
-RESTART_TEST_OUT = ./${TEST_CASE_NAME}_${DB}_restart.RUNTEST.output
+RESTART_TEST_OUT = results/${TEST_CASE_NAME}_${DB}_restart.RUNTEST.output
 IC_AS_RESTART_TEST_INP = ./${TEST_CASE_NAME}_${DB}_IC_as_restart.inp
-IC_AS_RESTART_TEST_OUT = ./${TEST_CASE_NAME}_${DB}_IC_as_restart.RUNTEST.output
+IC_AS_RESTART_TEST_OUT = results/${TEST_CASE_NAME}_${DB}_IC_as_restart.RUNTEST.output
 
 
 TEST.REPORT:  clean_results ${TEST_OUT} ${RESTART_TEST_OUT} ${IC_AS_RESTART_TEST_OUT}

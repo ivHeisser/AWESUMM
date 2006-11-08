@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'db_lines.'
+file_gen = 'case_small_vortex_array_db_lines.'
 dimension = 3		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
 IC_restart_station  = 0            #  ICrestart_station, after restart the next station number to use
@@ -71,7 +71,7 @@ BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
 time_integration_method = 2 # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 1.0000e+00    	#  tbeg  0.2500000e+00
-t_end = 1.20000 	#  tend  1.50000e+00
+t_end = 1.10000 	#  tend  1.50000e+00
 dt = 1.0000000e-02 	    #  dt
 dtmax = 1.0000000e-01 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
