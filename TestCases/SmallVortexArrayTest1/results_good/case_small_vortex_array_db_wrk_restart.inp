@@ -12,10 +12,10 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'case_small_vortex_array_db_wrk.'
+#file_gen = 'base.'
 dimension = 3		#  dim (2,3), # of dimensions
-IC_restart = F      #  ICrestart
-IC_restart_station  = 0            #  ICrestart_station, after restart the next station number to use
+#IC_restart = F      #  ICrestart
+#IC_restart_station  = 0            #  ICrestart_station, after restart the next station number to use
 
 IC_from_file = F    # Do a new run with IC from a restart file
 IC_file_fmt = 0	    # IC data file format (0 - native restart file, 1-netcdf, 2-A.Wray in fourier space, 3-simple binary) next line is IC filename
@@ -23,7 +23,7 @@ IC_file_fmt = 0	    # IC data file format (0 - native restart file, 1-netcdf, 2-
 
  
 
-IC_filename = ''
+#IC_filename = ''
 
 
 
@@ -137,3 +137,7 @@ SGS_model = 0             	#  SGS model, 0=none, 1- fixed parameter Smagorinski
 flag_timing = F                 # Print out extra timing information
 debug_level = 2                 # 0- no debugging output, 1- some debugging, 2- more debugging
 debug_zero_allocated_mem = T    # 
+file_gen = 'case_small_vortex_array_db_wrk_restart.' 	 	 #automatically added
+IC_restart = T 	 	 #automatically added
+IC_restart_station = 3 	 	 #automatically added
+IC_filename = 'results/ccase_small_vortex_array_db_wrk.0002.res' 	 	 #automatically added

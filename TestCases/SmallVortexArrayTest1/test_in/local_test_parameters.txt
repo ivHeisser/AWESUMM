@@ -1,0 +1,15 @@
+# local test parameters
+#
+# this file is sourced by the scripts RUN*.sh, so
+# beware of syntax and comment what you need not
+# ------------------------------------------------------------------
+
+# perform "traditional testing" through RUN_2.sh for that test case
+#DO_RUN_2="yes"
+
+
+# perform "numerous testing" through RUN_3.sh for that test case
+#DO_RUN_3="yes"
+MAX_SINGLE_RUN_TIME=100        # maximum run time for a process
+RUN_TIME_CHECK=2               # wait time granularity
+
