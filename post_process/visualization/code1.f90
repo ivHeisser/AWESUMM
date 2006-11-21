@@ -37,7 +37,7 @@ PROGRAM res2vis
 
 
   
-  IF( iargc() < 3 ) THEN
+  IF( iargc() < 2 ) THEN
      CALL usage
   ELSE
      CALL read_file_type (VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, eps_filter, eps_num, &

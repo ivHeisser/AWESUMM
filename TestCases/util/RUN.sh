@@ -1,4 +1,5 @@
 #!/bin/sh
+# compilation of various targets
 TITLE="The testing suite for AWCM code developers"
 VERSION="061030"
 
@@ -53,7 +54,7 @@ elif [ ! -d TestCases ]; then err
 fi
 
 echo "#--------------------------"
-echo "#     compilation test     "
+echo "#     compilation test [ TestCases/util/RUN.sh ]"
 echo "#--------------------------"
 
 for da in $list_db; do
@@ -69,12 +70,6 @@ for ta in $list_ta; do
 	echo -ne "  [FAILED]\t"
     fi
     echo -e "$da\t$ca\t$ta"
-    #--------------------------
-    #     run test
-    #--------------------------
-#    if [ $cr -eq 0 -a $ta = "wlt_3d" ]; then
-#	echo "..."
-#    fi
 done
 done
 done

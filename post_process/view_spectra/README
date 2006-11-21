@@ -8,3 +8,16 @@ To build the code indicate required DB and CASE and type in this directory, e.g.
 	  CASE=TestCases/SmallVortexArrayTest1/case_small_vortex_array spectrum )
 
 
+
+
+
+Some testing is available. To run the tests,
+        make tests
+
+Test logs in the directory adaptive/TEST_LOGS/
+	RUN.log		- minimum info regarding test success
+	all.log		- output and error streams of gmake commands
+
+To remove test logs, clean the results and executables,
+        make distclean
+

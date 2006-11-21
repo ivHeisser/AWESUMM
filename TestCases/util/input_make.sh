@@ -7,6 +7,8 @@
 TEST_NUMBER=0
 TEST_OK=0
 
+echo -e "\tGenerating input files for the tests:"
+
 #-----------------------------------------------------------------
 function usage()
 {
@@ -74,4 +76,4 @@ fi
 cat $1 | while read line; do				# read rule file
 	read_line $line
 done
-
+exit 0

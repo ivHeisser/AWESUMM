@@ -1,5 +1,7 @@
-# First, include the master makefile from the TOP directory 
 TOP = ../../
+ifndef WLT_COMPILE_HOSTNAME
+$(error Please define WLT_COMPILE_HOSTNAME)
+endif
 include $(TOP)makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 
 # Define rule to make f90 files

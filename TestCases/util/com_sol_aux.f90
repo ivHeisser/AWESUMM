@@ -8,13 +8,21 @@ MODULE com_sol_aux
   
   PUBLIC :: read_var,   &                                            ! global user function:
        com_loc,         &                                            !  open files, compare points
-       com_var,         &                                            !  and variables, close
-       clean_var
+       com_var,         &                                            !  and variables
+       clean_var,       &                                            !  close
+       usage,           &                                            ! print usage message
+       read_file_type                                                ! read command line parameters
   
   PRIVATE :: check_globals, &                                        ! private functions
        check_dimension, report, find_different, &
        clean_after_read_solution, ixyz2indx, com_aux, &
        test_alloc
+
+  INTEGER, PARAMETER, PRIVATE :: MAXLEN = 512                      ! maximum length of command line argument
+  INTEGER, PARAMETER, PRIVATE :: MAX_PAIRS = 512                   ! maximum number of variables
+  CHARACTER(LEN=*), PRIVATE, PARAMETER :: EPS_FMT = '(E15.10)'     ! format for the treshold conversion
+  CHARACTER(LEN=*), PRIVATE, PARAMETER :: NUM_FMT = '(I5)'         ! format for the variable number conversion
+
   REAL (pr), DIMENSION (:), POINTER, PRIVATE :: scl, scl1, scl2            ! scl(1:n_var)
   REAL (pr), DIMENSION (:,:), ALLOCATABLE, PRIVATE ::  u1, u2              ! u(1:nwlt,1:n_var)
   INTEGER, DIMENSION (:),ALLOCATABLE, PRIVATE :: indx_i, indx_i1           ! indx_DB ...%i (1:nwlt)
@@ -35,13 +43,117 @@ MODULE com_sol_aux
 CONTAINS
   !-----------------------------------------------------------------
   ! PUBLIC
+  ! print usage message
+  SUBROUTINE usage
+    WRITE (*,'("Usage: compare_solns [FILE_1] [FILE_2] [FILE_OUT] [OPTIONS] [V1 U1 V2 U2 ...]")')
+    WRITE (*,'("options:")')
+    WRITE (*,'("  -v VALUE          report verbose level (1-some, 0-minimum by default)")')
+    WRITE (*,'("  -g                do compare grids (do not - by default)")')
+    WRITE (*,'("  -t VALUE          print warning if L1 norm exceeds VALUE")')
+    WRITE (*,'("variables:")')
+    WRITE (*,'("  V1, U1, etc       positions of the variables in the result files to compare, V1 & U1, etc")')
+    WRITE (*,'("                    (by defalt - compare all variables in order 1 1 2 2 ...)")')
+    STOP
+  END SUBROUTINE usage
   !-----------------------------------------------------------------
+  ! PUBLIC
+  !read command line parameters
+  SUBROUTINE read_file_type (fn1, fn2, of1, &
+       COMPARE_LOCATIONS, COMPARE_ALL_VARS, verb_level, L1_eps, pair, npairs)
+    USE precision
+    CHARACTER(LEN=MAXLEN), INTENT(INOUT) :: fn1, fn2, of1
+    LOGICAL, INTENT (INOUT) :: COMPARE_LOCATIONS, COMPARE_ALL_VARS
+    INTEGER, INTENT (INOUT) :: verb_level
+    REAL(pr), INTENT(INOUT) :: L1_eps
+    INTEGER, INTENT(INOUT) :: npairs
+    INTEGER, INTENT(INOUT) :: pair(1:2,1:MAX_PAIRS)
+    INTEGER :: i, j, name_counter, pair_counter
+    INTEGER, PARAMETER :: MAX_NAMES = 3
+    CHARACTER (LEN=MAXLEN) :: tmp, name(1:MAX_NAMES)
+
+    ! default values -------
+    COMPARE_ALL_VARS = .TRUE.
+    COMPARE_LOCATIONS = .FALSE.
+    verb_level = 0
+    L1_eps = 0.0_pr
+    pair(1:2,1:MAX_PAIRS) = 0
+    ! default values -------
+
+    i = 1
+    name_counter = 0
+    pair_counter = 0
+    DO WHILE ( i.LE.iargc() )
+       CALL getarg( i, tmp )
+       IF ( tmp(1:1).EQ.'-' ) THEN ! ---- parameter
+          DO j=2,LEN(TRIM(tmp))
+             IF ( tmp(j:j).EQ.'g' ) COMPARE_LOCATIONS = .TRUE.
+             IF ( tmp(j:j).EQ.'t' ) THEN
+                i = i + 1
+                CALL getarg( i, tmp )
+                READ( UNIT=tmp, FMT=EPS_FMT, ERR=2 ) L1_eps
+             END IF
+             IF ( tmp(j:j).EQ.'v' ) THEN
+                i = i + 1
+                CALL getarg( i, tmp )
+                READ( UNIT=tmp, FMT=NUM_FMT, ERR=1 ) verb_level
+             END IF
+          END DO
+       ELSE ! ---- file name
+          name_counter = name_counter + 1
+          IF (name_counter.GT.MAX_NAMES) THEN ! ---- variables
+             pair_counter = pair_counter + 1
+             IF (pair_counter.GT.MAX_PAIRS) THEN
+                WRITE (*,'("Internal compare_solns error: too many pairs of variables")')
+                WRITE (*,'("Please change MAX_PAIRS and recompile")')
+                WRITE (*,'("com_sol_aux.f90:22 and  com_sol.f90:10")')
+                STOP
+             END IF
+             CALL getarg( i, tmp )
+             READ( UNIT=tmp, FMT=NUM_FMT, ERR=3 ) pair( 1, pair_counter )
+             i = i + 1
+             CALL getarg( i, tmp )
+             READ( UNIT=tmp, FMT=NUM_FMT, ERR=3 ) pair( 2, pair_counter )
+          ELSE
+             CALL getarg( i, name(name_counter))
+          END IF
+       END IF
+       i = i + 1
+    END DO
+    IF (name_counter.GE.3) THEN
+       fn1 = TRIM(name(1))
+       fn2 = TRIM(name(2))
+       of1 = TRIM(name(3))
+    ELSE
+       WRITE (*,'("Error: three file names are required")')
+       WRITE (*,'(" ")')
+       CALL usage
+    END IF
+    IF (pair_counter.GT.0) THEN
+       COMPARE_ALL_VARS = .FALSE.
+       npairs = pair_counter
+    END IF
+
+    RETURN
+1   WRITE (*,'("Error: strange verbose level value")')
+    WRITE (*,'("")')
+    CALL usage
+2   WRITE (*,'("Error: strange L1 norm warning value")')
+    WRITE (*,'("")')
+    CALL usage
+3   WRITE (*,'("Error: strange variable number")')
+    WRITE (*,'("")')
+    CALL usage
+
+  END SUBROUTINE read_file_type
+  !-----------------------------------------------------------------
+  ! PUBLIC
   ! read two result files, allocate all the variables
   ! for all the comparisons
-  SUBROUTINE read_var ( filename1, filename2, REPORT_FILE, reportverb )
+  SUBROUTINE read_var ( filename1, filename2, REPORT_FILE, reportverb, n_var_total )
     USE pde
     USE field
     
+    INTEGER, INTENT(OUT) :: n_var_total
     CHARACTER*(*), INTENT(IN) :: filename1, filename2, REPORT_FILE
     INTEGER, INTENT(IN) :: reportverb
     INTEGER :: j, wlt_type, face_type, j_df, nn, length, k, ios
@@ -107,6 +219,7 @@ CONTAINS
     CALL check_dimension (dim)
     CALL read_solution ( scl, DO_RESTART_FALSE, filename2, DO_READ_ALL_VARS_TRUE )
     nvar2 = SIZE(u_variable_names(:))
+    n_var_total = MAX( nvar1, nvar2 )
     CALL clean_after_read_solution
     
     ! save grid coordinates
@@ -167,15 +280,18 @@ CONTAINS
   !-----------------------------------------------------------------
   ! compare the grid only
   ! sorted nodes are stored in indx_ixyz(1:nwlt)
-  SUBROUTINE com_loc    
-    CALL com_aux (0,0)
+  SUBROUTINE com_loc
+    USE precision
+    CALL com_aux (0,0,0.0_pr)
   END SUBROUTINE com_loc
   !-----------------------------------------------------------------
   ! compare variable # v1 from the first result file
   ! and variable # v2 from the second result file
-  SUBROUTINE com_var (v1, v2)
+  SUBROUTINE com_var (v1, v2, L1_eps)
+    USE precision
     INTEGER, INTENT(IN) :: v1,v2
-    CALL com_aux (v1,v2)
+    REAL(pr), INTENT(IN) :: L1_eps
+    CALL com_aux (v1,v2,L1_eps)
   END SUBROUTINE com_var
   !-----------------------------------------------------------------
   ! clean the memory
@@ -226,8 +342,9 @@ CONTAINS
   !   and MAX/MIN and the correspondent coordinates for array1 and array2 nodes
   !  REPORT_VERB=1 additionally prints array1 and array2 nodes' 1D coordinates
   !   and the correspondent variables
-  SUBROUTINE com_aux (v1, v2)
+  SUBROUTINE com_aux (v1, v2, L1_eps)
     USE precision
+    REAL(pr), INTENT(IN):: L1_eps     ! warning level for L1 norm
     INTEGER, INTENT(IN) :: v1,v2      ! position of variables to compare, or 0
     LOGICAL :: variables              ! true if comparing variables
     INTEGER :: ic1, ic2, &    ! current position in arrays
@@ -387,18 +504,24 @@ CONTAINS
        IF (n0.GT.0) THEN
           WRITE (REPORT_UNIT,'("common nodes:")')
           WRITE (REPORT_UNIT,'("  L1  = ",E12.5,", L2 = ",E12.5)') L1common/n0, L2common/n0
+          IF ((L1_eps.GT.0.0_pr).AND.(L1common/n0.GT.L1_eps)) &
+               WRITE (REPORT_UNIT,'("  warning: L1 is larger than the requested limit of ",E12.5)') L1_eps
        END IF
        IF (n1.GT.0) THEN
           WRITE (REPORT_UNIT,'("nodes in the first grid only:")')
           WRITE (REPORT_UNIT,'("  MIN = ",E12.5,"  at ",I8)') Lmin1/n1, imin1
           WRITE (REPORT_UNIT,'("  MAX = ",E12.5,"  at ",I8)') Lmax1/n1, imax1
           WRITE (REPORT_UNIT,'("  L1  = ",E12.5,", L2 = ",E12.5)') L11/n1, L21/n1
+          IF ((L1_eps.GT.0.0_pr).AND.(L11/n1.GT.L1_eps)) &
+               WRITE (REPORT_UNIT,'("  warning: L1 is larger than the requested limit of ",E12.5)') L1_eps
        END IF
        IF (n2.GT.0) THEN
           WRITE (REPORT_UNIT,'("nodes in the second grid only:")')
           WRITE (REPORT_UNIT,'("  MIN = ",E12.5,"  at ",I8)') Lmin2/n2, imin2
           WRITE (REPORT_UNIT,'("  MAX = ",E12.5,"  at ",I8)') Lmax2/n2, imax2
           WRITE (REPORT_UNIT,'("  L1  = ",E12.5,", L2 = ",E12.5)') L12/n2, L22/n2
+          IF ((L1_eps.GT.0.0_pr).AND.(L12/n2.GT.L1_eps)) &
+               WRITE (REPORT_UNIT,'("  warning: L1 is larger than the requested limit of ",E12.5)') L1_eps
        END IF
     END IF
     
