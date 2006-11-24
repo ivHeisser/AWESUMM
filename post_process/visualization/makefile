@@ -25,37 +25,32 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
                 wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
 		${EOBJ} io_3d.o \
-		tree.o interface.o amr.o #xx.o
+		tree.o interface.o amr.o code_aux.o code1.o
 
-# --- C tree ---
-#NOUNDERSCORE = -assume nounderscore -names uppercase
-FFLIB = /usr/lib/libstdc++.so.5
-XLIB =  #-L/usr/X11R6/lib/ -lX11
-# --- C tree ---
 
-res2vis : $(OBJ) code1.f90 code_aux.f90
-	$(FC) $(FFLAGS) $(OBJ) code_aux.f90 code1.f90 $(FFLIB) $(XLIB) \
-	-o res2vis
+res2vis : $(OBJ)
+	$(LINK) $(FFLAGS) $(OBJ) $(LINKLIB) -o res2vis.$(DB)
 
 
 $(OBJ): makefile
 
+code_aux.o: code_aux.f90
+	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
+code1.o: code1.f90
+	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
 user_case.PARAMS.o: $(TOP)$(CASE).PARAMS.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
-
 user_case_stubs.o: $(TOP)user_case_stubs.f90
 	$(FC) $(FFLAGS) -c $(TOP)user_case_stubs.f90
+
 
 clean:
 	@\rm -rf $(CLEANFLS)
 distclean: clean
-	@\rm -rf res2vis *~ *.vtk *.q *.xyz ParaViewTrace*
+	@\rm -rf res2vis* *~ *.vtk *.q *.xyz ParaViewTrace*
 
 # --- C tree ---
 CDIR = $(TOP)tree-c/
-CC = icc
-CCFLAG = -g #-Dxgraphics -Dfoolproof #-O3 -unroll3
-XOBJ = 
 tree.o: $(CDIR)tree.cc $(CDIR)$(XOBJ) $(CDIR)tree.h
 	$(CC) $(CCFLAG) -c $(CDIR)tree.cc
 interface.o: $(CDIR)interface.cc $(CDIR)$(XOBJ) $(CDIR)tree.h $(CDIR)interface.h $(CDIR)amr.h
@@ -63,6 +58,6 @@ interface.o: $(CDIR)interface.cc $(CDIR)$(XOBJ) $(CDIR)tree.h $(CDIR)interface.h
 xx.o: $(CDIR)xx.cc $(CDIR)xx.h
 	$(CC) $(CCFLAG) -c $(CDIR)xx.cc
 amr.o:  $(CDIR)tree.cc $(CDIR)interface.cc $(CDIR)amr.cc \
-	$(CDIR)tree.h  $(CDIR)interface.h  $(CDIR)amr.h      # $(CDIR)xx.cc $(CDIR)xx.h
+	$(CDIR)tree.h  $(CDIR)interface.h  $(CDIR)amr.h
 	$(CC) $(CCFLAG) -c $(CDIR)amr.cc
 # --- C tree ---

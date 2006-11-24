@@ -14,9 +14,11 @@
 # (Must use gnu make)
 #
 
-#
+
 # include machine specific settings based on WLT_COMPILE_HOSTNAME environment variable
-#
+ifndef WLT_COMPILE_HOSTNAME
+$(error Please define WLT_COMPILE_HOSTNAME)
+endif
 include ../makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 
 

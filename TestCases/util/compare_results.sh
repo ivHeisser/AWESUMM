@@ -1,9 +1,9 @@
 #!/bin/sh
 # Compare results of a test run.
-# arguments: $base_name  $db  $db_good  $ending_res $do_I_C_marker(0,1)
+# arguments: 1$base_name, 2$db, 3$db_good, 4$ending_res, 5$do_I_C_marker(0,1) 6$L1_comparator_treshold 7$DO_RESTART_CASE
 base_name=$1
 db_name=$2
-if [ $# -ne 5 ]; then exit 1; fi
+if [ $# -ne 7 ]; then exit 1; fi
 
 # Set file name ending for different runs to compare
 file_ending_run=".err.exact.soln"
@@ -16,7 +16,7 @@ file_ending_restart_good_soln=${db_good}${file_ending_restart}
 file_restart_IC_good_soln=${db_good}${file_ending_restart_from_IC}
 #saved result file
 ending_res=$4
-L1_comparator_treshold=1.0e-3
+L1_comparator_treshold=$6
 
 function print_status() {
     if [ $1 -eq 0 ]; then
@@ -59,13 +59,14 @@ print_status $? "(exact solution) compare saved good solution to restart from IC
 fi
 
 
+if [ "$7" = "yes" ]; then
 # compare full run to restart
 \sh ../util/compare_exact_solns.sh \
     results/${base_name}_${db_name}${file_ending_run} \
     results/${base_name}_${db_name}${file_ending_restart} \
     "Compare full run to restarted run"  4  >> TEST.REPORT
 print_status $? "(exact solution) compare full run to restart"
-
+fi
 
 
 if [ -s results_good/c${base_name}_${db_good}${ending_res} ]; then
@@ -96,6 +97,7 @@ fi
 print_status $ps "(*.res file) compare full run to saved good, result comparator util/compare_solns"
 
 
+if [ "$7" = "yes" ]; then
 # compare *.res files after restart and a full run
 \sh ../util/compare_exact_solns.sh \
     results/c${base_name}_${db_name}_restart${ending_res} \
@@ -117,5 +119,6 @@ if [ $ps -ne 0 ]; then
     \rm -f TEST_LOGS/tmp_compare_solns_out
 fi
 print_status $ps "(*.res file) compare full run to restart, result comparator util/compare_solns"
+fi
 
 exit 0

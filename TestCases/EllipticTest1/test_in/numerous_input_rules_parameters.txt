@@ -1,5 +1,5 @@
 #---------------------------------------------------------------- 
-# CASE is SmallVortexArrayTest1/case_small_vortex_array
+# CASE is EllipticTest1/case_elliptic_poisson
 #
 # Numerous input rules for the Cartesian product of the given parameters
 # will be generated for all the database types.

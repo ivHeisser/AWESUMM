@@ -48,6 +48,9 @@ else # LINUX ifc INTEL compiler
 #set the compiler name
 FC	=	ifort 
 FC77    =       $(FC)
+CC	=	icc
+LINK	=	$(FC)
+LINKLIB =	/usr/lib/libstdc++.so.5
 #
 # Flags for if8 compiler
 # need -Vaxlib to use getarg() to use command line args
@@ -67,6 +70,7 @@ FC77    =       $(FC)
 # 
 #FFLAGS   =         -w95  -extend_source  -cm -tpp7  -O1   -Vaxlib  -cpp 
 #F77FLAGS   =       -w95 -w90 -cm -tpp7 -O1 -Vaxlib -cpp
+#CCFLAG   =	-O3 -unroll3 -tpp7
 #
 #unoptimized with debugging
 # 
@@ -75,7 +79,8 @@ FC77    =       $(FC)
 #
 #extra run time checks
 FFLAGS   =      -w95  -extend_source  -cm -tpp7 -xW -O0  -g -Vaxlib -cpp -check noarg_temp_created
-F77FLAGS   =        -w95 -w90  -cm -tpp7 -xW -O0  -g -cpp -check noarg_temp_created
+F77FLAGS =	-w95 -w90  -cm -tpp7 -xW -O0  -g -cpp -check noarg_temp_created
+CCFLAG   =	-g
 #
 #just debugging
 #FFLAGS   =      -w95  -extend_source  -cm  -xW -O0  -g -cpp     
@@ -104,7 +109,7 @@ LIB_LAPACK =
 CLEANFLS =  *.o *.mod *.il  fft/*.o fft/*.mod fft/*.il
 
 # --- C tree ---
-NOUNDERSCORE = -assume nounderscore -names uppercase
+NOUNDERSCORE = -assume nounderscore -names uppercase # extra flags to compile FORTRAN with
 FFLAGS += $(NOUNDERSCORE)
 F77FLAGS += $(NOUNDERSCORE)
 # --- C tree ---

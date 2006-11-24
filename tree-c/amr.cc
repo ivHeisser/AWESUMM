@@ -44,6 +44,10 @@ AMR::AMR (Forest *f_, const Global_variables *g_ ) :
     printf ("AMR::SN_MAX is too small to hold the number of variables, change in amr.h and recompile\n");
     exit(1);
   }
+  // initialize IS_BIG_ENDIAN
+  short int word = 0x0001;
+  char *byte = (char *) &word;
+  IS_BIG_ENDIAN = ! byte[0];
 }
 
 
@@ -963,7 +967,11 @@ void AMR::vtk_print_point_data (Node *n, FILE *f, const bool b, const int i) {
   if (b)
     {
       if ( i < g->VAL_NUM ) {                 // this is real value
-	val = FloatSwap ( n->val[i] );
+	if (IS_BIG_ENDIAN) {
+	  val = n->val[i];
+	} else {
+	  val = FloatSwap ( n->val[i] );
+	}
 	fwrite (&val, sizeof(float), 1, f);
       } else {                                // this is integer value
 	ival = htonl ( n->ival[i - g->VAL_NUM] );

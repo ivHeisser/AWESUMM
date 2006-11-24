@@ -12,7 +12,7 @@ list_ca="\
 	EllipticTest1/case_elliptic_poisson \
 	channel_incompressible/case_channel_incompressible \
 	channel_compressible/channel_compressible"
-
+list_ca="EllipticTest1/case_elliptic_poisson"
 
 # MAX_SINGLE_RUN_TIME and RUN_TIME_CHECK to be sourced from local parameter file
 function wait_or_kill {       # argument: PID of process to control
@@ -88,17 +88,18 @@ for ca in $list_ca; do
 if [ -s ${cd}/test_in/local_test_parameters.txt ]; then
     # load local test parameters
     source ${cd}/test_in/local_test_parameters.txt 1>>$o1 2>>$o2
-if [ $DO_RUN_3 = "yes" ]; then
+if [ "$DO_RUN_3" = "yes" ]; then
 
     # generate script to generate input rules for each case
     \sh util/numerous_input_rules_generator.sh  \
 	"${cd}/test_in/numerous_input_rules_parameters.txt" \
-	"${cd}/results/numerous_input_rules.sh" "${cd}/results" 2>>$o2
+	"${cd}/results/numerous_input_rules.sh" \
+	"${cd}/results" \
+	"$DO_RESTART_CASE" "$RES_RESTART" 2>>$o2
     ps1=$?
     print_status $ps1 "generate script to generate numerous input rules file"
     cd $cd
     \mkdir -p TEST_LOGS
-
 
     if [ $ps1 -eq 0 ]; then
     for da in $list_db; do
@@ -114,28 +115,31 @@ if [ $DO_RUN_3 = "yes" ]; then
 	print_status $ps "generate numerous input files for these rules"
     done
     
-
     # obtain generic names from one of the input rule file
     db1=`echo $list_db | \cut -f 1 -d " "`
     \grep "file_gen" "results/numerous_input_rules.${db1}.txt" | while read line; do
 	file_gen=`echo "$line" | cut -f 4 -d " " | \sed -e "s/'//g" -e "s/_db_.*//"`
 	for da in $list_db; do
-	    # run the case
-	    ( ./wlt_3d_${da}_${cn}.out results/${file_gen}_${da}.inp > "results/${file_gen}_${da}.RUNTEST.output" 2>>$o2 ) &
-	    wait_or_kill $!
-	    print_status $? "run: ${file_gen}_${da}.inp"
-
-	    # run the restart
-	    ( ./wlt_3d_${da}_${cn}.out results/${file_gen}_${da}_restart.inp > "results/${file_gen}_${da}_restart.RUNTEST.output" 2>>$o2 ) &
-	    wait_or_kill $!
-	    print_status $? "run: ${file_gen}_${da}_restart.inp"
-
-	    # compare exact solutions and *.res files
-	    \sh ../util/compare_results.sh  $file_gen $da  "db_wrk" ".0006.res" 0
-	    if [ $? -ne 0 ]; then
-		echo -e "\nInternal error in compare_results.sh called from RUN_2.sh"
-		echo -e "Please fix the testing scripts before testing !"
-		exit 1
+	    if [ "$DO_RUN_CASE" = "yes" ]; then
+		# run the case
+		( ./wlt_3d_${da}_${cn}.out results/${file_gen}_${da}.inp > "results/${file_gen}_${da}.RUNTEST.output" 2>>$o2 ) &
+		wait_or_kill $!
+		print_status $? "run: ${file_gen}_${da}.inp"
+	    fi
+	    if [ "$DO_RESTART_CASE" = "yes" ]; then
+		# run the restart
+		( ./wlt_3d_${da}_${cn}.out results/${file_gen}_${da}_restart.inp > "results/${file_gen}_${da}_restart.RUNTEST.output" 2>>$o2 ) &
+		wait_or_kill $!
+		print_status $? "run: ${file_gen}_${da}_restart.inp"
+	    fi
+	    if [ "$DO_COMPARE_EXACT" = "yes" ]; then
+		# compare exact solutions and *.res files
+		\sh ../util/compare_results.sh  $file_gen $da  "$DB_GOOD"  "$RES_GOOD"  0 "$L1_CT" "$DO_RESTART_CASE"
+		if [ $? -ne 0 ]; then
+		    echo -e "\nInternal error in compare_results.sh called from RUN_2.sh"
+		    echo -e "Please fix the testing scripts before testing !"
+		    exit 1
+		fi
 	    fi
 	done
 	# comparing all possible databases
@@ -144,7 +148,7 @@ if [ $DO_RUN_3 = "yes" ]; then
 	    i1=`expr $i2 - 1`
 	    d1=`echo $db_pairs|cut -d " " -f $i1`
 	    d2=`echo $db_pairs|cut -d " " -f $i2`
-	    \sh ../util/compare_dbs.sh $file_gen $d1 $d2 ".0006.res" 0
+	    \sh ../util/compare_dbs.sh $file_gen $d1 $d2 "$RES_GOOD" 0 "$L1_CT" "$DO_RESTART_CASE"
 	    if [ $? -ne 0 ]; then
 		echo -e "\nInternal error in compare_dbs.sh called from RUN_2.sh"
 		echo -e "Please fix the testing scripts before testing !"

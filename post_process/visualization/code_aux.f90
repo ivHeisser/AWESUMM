@@ -263,7 +263,7 @@ CONTAINS
     CHARACTER(LEN=MAXLEN), INTENT(INOUT) :: input_file_name, output_file_name, generic_name
     INTEGER, PARAMETER :: MAX_NAMES = 6
     CHARACTER (LEN=MAXLEN) :: tmp, name(1:MAX_NAMES)
-    INTEGER :: i,j,name_counter
+    INTEGER :: i,j,name_counter,iargc
     
     ! default values -------
     begin_station_num = 1             ! enter the loop once
@@ -272,7 +272,8 @@ CONTAINS
     generic_name = 'NONE'             ! not used
     eps_filter = 0.0                  ! no additional filtering, so the
     eps_num = 1                       !  variable number is not important
-    VTK_OUTPUT = .TRUE.               ! VTK output
+    VTK_OUTPUT = .FALSE.              ! VTK output
+    PLOT_3D_OUTPUT = .FALSE.          ! PLOT3D output
     IS_BINARY = .TRUE.                ! binary output
     SINGLE_FILE = .TRUE.              ! single input file
     eps_max_level = 0                 ! indicator of no filtering by maximum level
@@ -332,6 +333,10 @@ CONTAINS
        WRITE (*,'(" ")')
        CALL usage
     END IF
+
+    ! default values -------
+    IF ((.NOT.VTK_OUTPUT).AND.(.NOT.PLOT_3D_OUTPUT)) VTK_OUTPUT = .TRUE.
+    ! default values -------
 
     RETURN
 1   WRITE (*,'("Error: strange treshold value")')

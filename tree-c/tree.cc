@@ -202,15 +202,18 @@ Forest::Forest(const int* const x, const Global_variables* const gl, Memory_mana
   PERIODIC = new int [DIM_NUM];
   FINEST_MESH = new int [DIM_NUM];
   int dim;
-  for ( dim=0; dim<DIM_NUM; dim++) {
+  for ( dim=0; dim<DIM_NUM; ++dim) {
     PERIODIC [dim] = gl->PERIODIC [dim];
     FINEST_MESH [dim] = gl->FINEST_MESH [dim];
   }                                                      // ....................................
   index_on_finest_mesh = new int [DIM_NUM];              // ... local buffer for finest mesh coordinates
+  int pow3 = 1;
+  for ( dim=0; dim<DIM_NUM; ++dim)
+    pow3 *= 3;
   
-  f_sig_adj.resize ((int) pow(3,DIM_NUM), Type_level (g));
-  f_gho.resize     ((int) pow(3,DIM_NUM), Type_level (g));
-  f_del.resize     ((int) pow(3,DIM_NUM), Type_level (g));
+  f_sig_adj.resize ( pow3, Type_level (g) );
+  f_gho.resize     ( pow3, Type_level (g) );
+  f_del.resize     ( pow3, Type_level (g) );
 
   
   x_space = FINEST_MESH[0] / x[0];                       // ... coarse grid spacing
@@ -218,7 +221,7 @@ Forest::Forest(const int* const x, const Global_variables* const gl, Memory_mana
 
 
   this->number_of_trees = 1;
-  for ( dim=0; dim<DIM_NUM; dim++) {
+  for ( dim=0; dim<DIM_NUM; ++dim) {
     if (x_space != FINEST_MESH[dim] / x[dim]) {
       std::cout << "ERROR in Forest initialization\n";
       exit (1);

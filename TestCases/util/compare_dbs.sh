@@ -1,11 +1,11 @@
 #!/bin/sh
 # Compare results of a test run for two databases
-# arguments: $base_name  $db1 $db2 $ending_res $do_I_C_marker(0,1)
+# arguments: 1$base_name, 2$db1, 3$db2, 4$ending_res, 5$do_I_C_marker(0,1), 6$L1_comparator_treshold, $7DO_RESTART_CASE
 
 base_name=$1
 db1_name=$2
 db2_name=$3
-if [ $# -ne 5 ]; then exit 1; fi
+if [ $# -ne 7 ]; then exit 1; fi
 
 #Use high resolution exact solution errors
 file_ending_run=".err.exact.soln_HighPrec"
@@ -13,7 +13,7 @@ file_ending_restart="_restart.err.exact.soln_HighPrec"
 file_ending_restart_from_IC="_IC_as_restart.err.exact.soln_HighPrec"
 #result file to compare
 ending_res=$4
-L1_comparator_treshold=1.0e-3
+L1_comparator_treshold=$6
 
 function print_status() {
     if [ $1 -eq 0 ]; then
@@ -39,6 +39,7 @@ echo "Test case  $base_name Compare: $db1_name $db2_name" >> TEST.REPORT
 print_status $? "(DB: ${db1_name}, ${db2_name}) (exact solution) compare full runs"
 
 
+if [ "$7" = "yes" ]; then
 # compare restart
 \sh ../util/compare_exact_solns.sh \
    results/${base_name}_${db1_name}${file_ending_restart} \
@@ -46,6 +47,7 @@ print_status $? "(DB: ${db1_name}, ${db2_name}) (exact solution) compare full ru
    "Compare restart: ${db1_name}${file_ending_restart}, ${db2_name}${file_ending_restart}" \
    0 >> TEST.REPORT
 print_status $? "(DB: ${db1_name}, ${db2_name}) (exact solution) compare restart"
+fi
 
 
 if [ $5 -eq "1" ]; then

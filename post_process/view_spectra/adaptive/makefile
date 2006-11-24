@@ -3,10 +3,10 @@
 #
 
 TOP = ../../../
-
-# include machine specific settings based on HOSTNAME environment variable
-include $(TOP)makefiles.machine_specific/makefile.$(HOSTNAME)
-
+ifndef WLT_COMPILE_HOSTNAME
+$(error Please define WLT_COMPILE_HOSTNAME)
+endif
+include $(TOP)makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 
 # Define rule to make f90 files
 %.o : ../../../%.f90
