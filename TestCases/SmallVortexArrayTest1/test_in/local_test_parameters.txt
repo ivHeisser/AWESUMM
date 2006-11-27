@@ -6,13 +6,13 @@
 # ------------------------------------------------------------------
 # perform "traditional testing" through RUN_2.sh for that test case
 # required: rules.inp, base.inp
-#DO_RUN_2="yes"                 # perform the test
+DO_RUN_2="yes"                 # perform the test
 
 
 # ------------------------------------------------------------------
 # perform "numerous testing" through RUN_3.sh for that test case
 # required: numerous_input_rules_parameters.txt, base.inp
-#DO_RUN_3="yes"                 # perform the test
+DO_RUN_3="yes"                 # perform the test
  DO_RUN_CASE="yes"              # test running
  DO_RESTART_CASE="yes"          # test restarting
   RES_RESTART=".0002.res"        # point of restart

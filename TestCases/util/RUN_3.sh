@@ -12,7 +12,6 @@ list_ca="\
 	EllipticTest1/case_elliptic_poisson \
 	channel_incompressible/case_channel_incompressible \
 	channel_compressible/channel_compressible"
-list_ca="EllipticTest1/case_elliptic_poisson"
 
 # MAX_SINGLE_RUN_TIME and RUN_TIME_CHECK to be sourced from local parameter file
 function wait_or_kill {       # argument: PID of process to control
