@@ -1,6 +1,6 @@
 MODULE user_case
   ! CASE 2/3 D Euler Equations
-
+ 
 
   USE precision
   USE wlt_vars

@@ -1375,8 +1375,13 @@ SUBROUTINE check_inputs(scl_fltwt, leps,j_mn_loc, j_mx_loc,j_mn_init)
   !
   ! check dimensions
   !
-  IF( dim == 1 .OR. dim > 3 ) THEN
-     PRINT *, ' ERROR Dimensionality other then 2 or 3. Dimension input as : ', dim
+!!$  IF( dim == 1 .OR. dim > 3 ) THEN
+!!$     PRINT *, ' ERROR Dimensionality other then 2 or 3. Dimension input as : ', dim
+!!$     PRINT *, ' Exiting ... '
+!!$     STOP
+!!$  ENDIF
+  IF( dim < 1 .OR. dim > 3 ) THEN
+     PRINT *, ' ERROR Dimensionality other than 1, 2 or 3. Dimension input as : ', dim
      PRINT *, ' Exiting ... '
      STOP
   ENDIF

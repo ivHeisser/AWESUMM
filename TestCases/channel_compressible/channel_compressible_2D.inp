@@ -32,8 +32,8 @@ Data_file_format = F    #  T = formatted, F = unformatted
 coord_min = 0.0, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
 coord_max = 3.0, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
 
-coord_zone_min = -5e+00, -5e+00		# XMINzone, etc
-coord_zone_max = 5e+00, 5e+00		# XMAXzone, etc
+coord_zone_min = 0.2e+00, 0.1e+00		# XMINzone, etc
+coord_zone_max = 2.8e+00, 0.9e+00		# XMAXzone, etc
 
 eps_init = 1.0000000e-3  	#  EPS used to adapt initial grid  
 eps_run = 1.0000000e-3  	#  EPS used in run  
@@ -48,7 +48,7 @@ J_MN = 3             	#  J_MN
 J_MX = 4             	#  J_MX
 J_FILT = 20            	#  J_FILT
 
-M_vector = 4,4	#  Mx, etc
+M_vector = 4,3	#  Mx, etc
 periodic = 1,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
@@ -61,14 +61,14 @@ N_diff = 2             		#  N_diff
 IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
 ADJ_type = 0,0,0	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
 
-BNDzone = F	  	#  BNDzone
+BNDzone = T	  	#  BNDzone
 BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
 
 
 time_integration_method = 1 # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 0.0000e+00   	#  tbeg  
-t_end = 2.00000e+00 	#  tend  
+t_end = 0.20000e+00 	#  tend  
 dt = 1.0000000e-06 	    #  dt
 dtmax = 1.0000000e-01 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
