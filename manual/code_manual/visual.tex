@@ -1,0 +1,36 @@
+\clearpage
+\section{Data Visualization}
+\label{sec:visual}
+
+\noindent Once everything has been compiled and executed we can
+plot the data using the provided Matlab routines. It is important
+to compile the c\_wlt\_inter.f90 file prior to data visualization.
+In the compressible case directory, there should be a file
+showme3D.m. This program is run within Matlab to visualize your
+data. This program simply runs the more general routine
+c\_wlt\_3d.m routine which contains many different input
+parameters. These parameters are explained in the showme3d.m file,
+but we will look at them a bit as well.
+
+If you open the showme3D.m file in the compressible case directory
+you will notice a line where the POSTPROCESS\_DIR variable is
+defined. Make sure to modify that path to the path of you own
+post\_process directory.
+
+Further down all the arguments used to call the plotting function
+c\_wlt\_3d are briefly explained. At the bottom, a call to this
+function is shown with each argument defined for you. The first
+argument in this list is the file name 'euler\_test.'. You will
+find this matches the name in the compressible.inp file. The
+j\_range is the range of resolution that Matlab will use to plot
+your solution. The bounds argument determines the domain that will
+be plotted.
+
+The figure is set to plot the solution using a contour plot. If
+you would like to see the grid, you must set the figure type to
+'grid'. The plot\_comp variable is the component of the solution
+that you want to plot. This is defined in the compressible.f90
+code. The station number is which output step you are plotting. In
+this case, it is set to 20, which is the final output time for
+this case.
+

@@ -1,0 +1,26 @@
+\clearpage
+\section{Compilation and Execution}
+\label{sec:compile}
+
+\noindent In order to have one makefile for different computer
+architectures, the makefile is setup using gmake. The casename.f90
+is compiled with the rest of the code in the source directory by
+providing the compiler flag with the same name, {\em e.g.} ``gmake
+CASE=casename". Once the code is compiled, it is run with the
+input argument ``casename". As of now the exact syntax used to
+compile is ``gmake DB=db\_wrk CASE=[path of case]/casename
+wlt\_3d". Make sure to add the wlt\_3d at the end so the compiler
+will know what to do.
+
+Once the code has compiled, the executable file will be found in
+the case directory. The code is executed by using the input file
+as a command line argument for the executable, {\em e.g.}
+``./casename.out casename.inp". The output files will be saved in
+the {\bf results/} subdirectory.
+
+In order to view the output files in MATLAB, the post-process file
+c\_wlt\_inter.f90 needs to be compiled. From the source directory
+compile all the needed files by ``gmake DB=db\_wrk inter". Once
+this is done, you are ready to visually view the output using
+MATLAB.
+
