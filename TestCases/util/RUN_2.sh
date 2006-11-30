@@ -57,6 +57,8 @@ for ca in $list_ca; do
     echo -e "\n# CASE = $ca"
     cd=`echo $ca | \sed -e "s/\/.*//"`
     cn=`echo $ca | \sed -e "s/.*\///"`
+    \mkdir -p "${cd}/results"
+
 
 if [ -s ${cd}/test_in/local_test_parameters.txt ]; then
     # load local test parameters

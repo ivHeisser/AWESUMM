@@ -80,7 +80,7 @@ LINKLIB =	/usr/lib/libstdc++.so.5
 #extra run time checks
 FFLAGS   =      -w95  -extend_source  -cm -tpp7 -xW -O0  -g -Vaxlib -cpp -check noarg_temp_created
 F77FLAGS =	-w95 -w90  -cm -tpp7 -xW -O0  -g -cpp -check noarg_temp_created
-CCFLAG   =	-g
+CCFLAG   =	-g -DDATABASE_INTERFACE_LOWERCASE
 #
 #just debugging
 #FFLAGS   =      -w95  -extend_source  -cm  -xW -O0  -g -cpp     
@@ -109,7 +109,7 @@ LIB_LAPACK =
 CLEANFLS =  *.o *.mod *.il  fft/*.o fft/*.mod fft/*.il
 
 # --- C tree ---
-NOUNDERSCORE = -assume nounderscore -names uppercase # extra flags to compile FORTRAN with
+NOUNDERSCORE = -assume nounderscore #-names uppercase # extra flags to compile FORTRAN with
 FFLAGS += $(NOUNDERSCORE)
 F77FLAGS += $(NOUNDERSCORE)
 # --- C tree ---

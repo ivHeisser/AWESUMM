@@ -9,6 +9,11 @@
 /*----------------------------------------------------------------*/
 #ifndef DATABASE_INTERFACE_H
 #define DATABASE_INTERFACE_H
+
+#ifdef DATABASE_INTERFACE_LOWERCASE
+#include "lowercase.h"
+#endif
+
 #include "tree.h"
 
 extern "C" 

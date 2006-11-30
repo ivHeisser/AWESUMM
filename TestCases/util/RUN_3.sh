@@ -12,6 +12,7 @@ list_ca="\
 	EllipticTest1/case_elliptic_poisson \
 	channel_incompressible/case_channel_incompressible \
 	channel_compressible/channel_compressible"
+list_ca="SmallVortexArrayTest1/case_small_vortex_array"
 
 # MAX_SINGLE_RUN_TIME and RUN_TIME_CHECK to be sourced from local parameter file
 function wait_or_kill {       # argument: PID of process to control
@@ -83,6 +84,8 @@ for ca in $list_ca; do
     echo -e "\n# CASE = $ca"
     cd=`echo $ca | \sed -e "s/\/.*//"`
     cn=`echo $ca | \sed -e "s/.*\///"`
+    \mkdir -p "${cd}/results"
+
 
 if [ -s ${cd}/test_in/local_test_parameters.txt ]; then
     # load local test parameters
@@ -167,6 +170,14 @@ fi             # of DO_RUN_3
 else           # of local test parameters loading
     echo "# NOT REQUIRED, file not present: ${cd}/test_in/local_test_parameters.txt"
 fi             # of local test parameters loading
+
+    # clear local variables for each case
+    DO_RUN_2=""
+    DO_RUN_3=""
+    DO_RUN_CASE=""
+    DO_RESTART_CASE=""
+    DO_COMPARE_EXACT=""
+    DO_COMPARE_DBS=""
 done           # of list_ca cycle
 
 exit 0

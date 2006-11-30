@@ -60,6 +60,9 @@ echo "#--------------------------"
 for da in $list_db; do
 for ca in $list_ca; do
 for ta in $list_ta; do
+    
+    cd=`echo $ca | \sed -e "s/\/.*//"`
+    \mkdir -p "TestCases/${cd}/results"
 
     cmd_run gmake clean
     cmd_run gmake WLT_COMPILE_HOSTNAME=$HOSTNAME DB=$da CASE=TestCases/$ca $ta
