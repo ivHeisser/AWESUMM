@@ -133,7 +133,7 @@ CONTAINS
 
        if (last_pos.eq.MAX_VALUE_LENGTH) then              ! check length limit
           PRINT *, 'Value string is too long :', TRIM (ADJUSTL(name_in))
-          STOP
+          STOP 1
        end if
 
        if (E_pos.eq.0) then      ! insert dot at the end
@@ -236,7 +236,7 @@ CONTAINS
        rpos = SCAN(val,val(1:1),BACK=.TRUE.)
        if ((rpos.eq.1).or.(rpos.eq.0)) then                   ! right quote absent
           PRINT *, 'Strange quotes, while reading :', TRIM(name)
-          STOP
+          STOP 1
        end if
        lpos = 2; rpos = rpos - 1
     else
@@ -258,7 +258,7 @@ CONTAINS
           out_value = .FALSE.
        else
           PRINT *, 'Strange value, while reading :', TRIM(name)
-          STOP
+          STOP 1
        end if
     end if
 
@@ -292,18 +292,18 @@ CONTAINS
     IF (.NOT.locate (name, val, key) ) RETURN         ! get value string
     if ((val(1:1).ne.'"').and.(val(1:1).ne."'")) then         ! left quote test
        PRINT *, 'Left quote seems to be absent :', TRIM(name)
-       STOP
+       STOP 1
     end if
 
     pos = SCAN(val,val(1:1),BACK=.TRUE.)                      ! right quote position
     if ((pos.eq.0).or.(pos.eq.1)) then
        PRINT *, 'Right quote seems to be absent :', TRIM(name)
-       STOP
+       STOP 1
     end if
 
     if (LEN(out_value) .lt. pos-2) then                       ! test length limit
        PRINT *, 'String too long :', TRIM(name)
-       STOP
+       STOP 1
     end if
     out_value = val(2:pos-1)                                  ! set output string
 
@@ -336,7 +336,7 @@ CONTAINS
           select case (key)
           case ('stop')
              PRINT *, 'Name not found :', TRIM(name)
-             STOP
+             STOP 1
           case ('default')
              locate = .FALSE.
              RETURN
@@ -417,7 +417,7 @@ CONTAINS
     case default
        print *,'Reader internal error'
     end select
-    stop
+    STOP 1
 
   END SUBROUTINE error
   !-----------------------------------------------------------------
@@ -446,7 +446,7 @@ CONTAINS
        poseq = SCAN(fline(posnb:l_end-1),'=')                 ! position of '=' is posnb+poseq-1
        if (poseq.eq.0) then
           PRINT *, 'Symbol "=" not found in the line: ', TRIM(fline)
-          STOP
+          STOP 1
        else
           posne = SCAN(fline(posnb:posnb+poseq-1), &
                char_set//num_set,BACK=.TRUE.)                 ! ending of the string is posnb+posne-1
@@ -455,7 +455,7 @@ CONTAINS
        pos = SCAN(fline(posnb+poseq-1:l_end-1),char_set//num_set)     ! value string begins at 
        if (pos.eq.0) then                                             !  posnb+poseq-1 + pos -1
           PRINT *, 'Error while reading the line: ', TRIM(fline)
-          STOP
+          STOP 1
        else
           pose = SCAN(fline(posnb+poseq-1:l_end-1), &
                char_set//num_set,BACK=.TRUE.)                       ! value string ending
@@ -469,11 +469,11 @@ CONTAINS
 4   CLOSE (UNIT=UNIT_NUMBER,ERR=2)                            ! close the file
     RETURN
 1   PRINT *, 'File not found: ', filename
-    STOP
+    STOP 1
 2   PRINT *, 'File cannot be closed: ', filename
-    STOP
+    STOP 1
 3   PRINT *, 'Error while reading the file: ', filename
-    STOP
+    STOP 1
   END SUBROUTINE start_reader
   !-----------------------------------------------------------------
   SUBROUTINE to_upper (name_in, name)
@@ -501,7 +501,7 @@ CONTAINS
     ALLOCATE (hash_table(HASH_LENGTH),STAT=alloc_stat)        ! new[] hash table
     if (alloc_stat.ne.0) then                                 ! test allocation
        PRINT *, 'Error during hash table allocation'
-       STOP
+       STOP 1
     end if
     
     do pos=1,HASH_LENGTH                                      ! initialize hash to ''

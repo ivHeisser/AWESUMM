@@ -10,6 +10,8 @@ PROGRAM res2vis
   USE wlt_trns_mod ! init_DB(), c_wlt_trns_mask()
   USE field        ! u
   USE io_3D        ! read_solution_dim()
+  USE io_3D_vars
+  USE wlt_vars     ! dim, j_lev, j_mx
   USE code_aux
   IMPLICIT NONE
   
@@ -80,7 +82,7 @@ PROGRAM res2vis
         WRITE (*,'("Requested filtering level is ", I5)') eps_max_level
         WRITE (*,'("although the minimum data level is ",I5)') j_mn
         WRITE (*,'("Terminating ...")')
-        STOP
+        STOP 1
      END IF
      
      ! initialize tree database

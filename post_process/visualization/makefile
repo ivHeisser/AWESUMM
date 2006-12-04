@@ -27,9 +27,10 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		${EOBJ} io_3d.o \
 		tree.o interface.o amr.o code_aux.o code1.o
 
+EXEC = $(TOP)$(dir ${CASE})/res2vis_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 
 res2vis : $(OBJ)
-	$(LINK) $(FFLAGS) $(OBJ) $(LINKLIB) -o res2vis.$(DB)
+	$(LINK) $(FFLAGS) $(OBJ) $(LINKLIB) -o $(EXEC)
 
 
 $(OBJ): makefile

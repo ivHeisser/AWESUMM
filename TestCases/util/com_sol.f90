@@ -6,8 +6,6 @@ PROGRAM result_file_comparator
   USE precision
   IMPLICIT NONE
   
-  INTEGER, PARAMETER :: MAXLEN = 512                         ! maximum length of command line argument
-  INTEGER, PARAMETER :: MAX_PAIRS = 512                      ! maximum number of variables
   
   CHARACTER (LEN=MAXLEN) :: fn1, fn2, of1, tmp
   INTEGER :: i, v1, v2, nn, n_var_total

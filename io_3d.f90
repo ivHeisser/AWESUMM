@@ -1,96 +1,36 @@
 !note that this module still usel lv_intrnl and lv_bnd
 MODULE io_3D
-  USE PRECISION
-  USE pde
-  USE sizes
-  USE penalization
-  USE share_kry
-  USE input_file_reader
-  USE user_case
-  USE debug_vars
-  USE io_3D_vars
-  USE wlt_vars
-  USE wavelet_filters_vars
-  USE misc_vars
-  USE elliptic_vars
-  USE wlt_trns_vars
-  USE wlt_trns_util_mod
-  USE endianness_mod
-  USE additional_nodes
-!  USE SGS_incompressible
-                                     ! in it then nxyz_init = mxyz(:) * 2^(j_ICdatafile-1) is used
-  ! 
-  ! Define some handy parameters to make calls morfe readable
-  !
-  LOGICAL, PARAMETER :: DO_RESTART_FALSE       = .FALSE.
-  LOGICAL, PARAMETER :: DO_RESTART_TRUE        = .TRUE.
-  LOGICAL, PARAMETER :: DO_READ_ALL_VARS_FALSE = .FALSE.
-  LOGICAL, PARAMETER :: DO_READ_ALL_VARS_TRUE  = .TRUE.
 
+  IMPLICIT NONE
+
+  PUBLIC :: open_file,                &
+       read_command_line_input,       &
+       read_input,                    &
+       read_input_finalize,           &
+       check_inputs,                  &
+       read_solution,                 &
+       save_solution,                 &
+       clean_write,                   &
+       read_solution_dim
+  
+
+  PRIVATE :: read_solution_hdr
   INTEGER ,PRIVATE ,SAVE:: i_l_inp , i_h_inp ! i_l and i_h that are read in from input file
+
 CONTAINS
 
-!--************************************************************************
-!--Begin input/output routines
-!--************************************************************************
-SUBROUTINE clean_write (n, f, tol)
-  USE PRECISION
-  IMPLICIT NONE
-  INTEGER, INTENT (IN) :: n
-  REAL (pr), INTENT (IN) :: tol   
-  REAL (pr), DIMENSION (n), INTENT (INOUT) :: f
-
-  INTEGER :: i
-
-  WHERE (ABS(f) < tol) f = 0.0_pr   
-  
-END SUBROUTINE clean_write
-
-
-!
-SUBROUTINE open_file (filename, it, unit, isec, form, append)
-  IMPLICIT NONE
-  INTEGER, INTENT (IN) :: it, unit, isec
-  LOGICAL form !true for formatted output
-  LOGICAL append ! true is we want to append to file
-  CHARACTER (LEN=*), INTENT (IN) :: filename
-  CHARACTER (LEN=LEN(filename)) :: file_out
-  CHARACTER (LEN=4) :: it_string
-  
-  ! check if filename had no blanks on the end
-  IF (isec == 1) THEN
- 	 write(it_string,'(I4.4)') it
-	 file_out=TRIM(filename)//it_string//'.res'
-  ELSE IF(isec == 0) THEN
-     file_out=TRIM(filename)//'.res'
-  END IF
-
-!print *, 'open_file it  :',it
-!print *, 'open_file opening file :', file_out
-  IF( form ) THEN 
-     IF( append ) THEN
-        OPEN (UNIT, FILE=FILE_OUT, STATUS='UNKNOWN',FORM='FORMATTED',&
-             POSITION='append')
-     ELSE 
-        OPEN (UNIT, FILE=FILE_OUT, STATUS='UNKNOWN',FORM='FORMATTED')
-     END IF
-  ELSE
-     IF( append ) THEN
-        OPEN (UNIT, FILE=FILE_OUT, STATUS='UNKNOWN',FORM='UNFORMATTED',&
-             POSITION='append')
-     ELSE 
-        OPEN (UNIT, FILE=FILE_OUT, STATUS='UNKNOWN',FORM='UNFORMATTED')
-     END IF
-  END IF
-END SUBROUTINE open_file
-
-
+!--------------------------------------------------------------------------------------------
 SUBROUTINE  save_solution(nlocal, ieq, scl , it_local)
   USE PRECISION
   USE pde
   USE field
   USE wlt_vars
   USE wlt_trns_mod
+  USE wlt_trns_vars
+  USE sizes
+  USE misc_vars
+  USE endianness_mod
+  USE wlt_trns_vars
   IMPLICIT NONE
   INTEGER , INTENT (IN) :: nlocal,ieq
   REAL (pr), DIMENSION (1:n_var) , INTENT (IN) :: scl
@@ -243,6 +183,7 @@ END IF
 END SUBROUTINE save_solution
 
 
+!--------------------------------------------------------------------------------------------
 !
 ! Read in solution file. Used for restarting 
 ! and in seperate post_processing codes
@@ -262,6 +203,7 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
   USE field
   USE wlt_vars
   USE wlt_trns_mod
+  USE wlt_trns_vars
   IMPLICIT NONE
 !  REAL (pr), DIMENSION (:,:),  POINTER :: u
   CHARACTER (LEN=*) , INTENT(IN) ::  filename
@@ -293,7 +235,7 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
      PRINT *,'Error calling  read_solution()'
 	 PRINT *,'do_read_all_vars==TRUE and do_restart==TRUE,'
      PRINT *,'But they are mutually exclusive.. Exiting....'
-     STOP
+     STOP 1
   ENDIF
   len_uvars = SIZE(u_variable_names( :))
   !PRINT *,'len_uvars ', len_uvars
@@ -330,7 +272,7 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
 
 
      PRINT *,'FORMATTED NOT FINISHED...'
-     stop
+     STOP 1
   ELSE !unformatted
 
      CLOSE(10)
@@ -349,7 +291,7 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
      READ (10) dim, n_wlt_fmly_tmp ! 04/03/2006: Oleg's change 
      IF(n_wlt_fmly_tmp > n_wlt_fmly) THEN
         WRITE(*,'("ERROR: n_wlt_fmly_tmp > w_wlt_fmly")')
-        STOP
+        STOP 1
      END IF
      READ (10) n_prdct(0:n_wlt_fmly_tmp), n_updt(0:n_wlt_fmly_tmp), n_assym_prdct(0:n_wlt_fmly_tmp,0),&
                n_assym_updt(0:n_wlt_fmly_tmp,0),n_assym_prdct_bnd(0:n_wlt_fmly_tmp,0),&
@@ -386,7 +328,7 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
         PRINT *, 'Mxyz from restart file:' ,mxyz_tmp
         PRINT *, 'This is not currently supported. No reason'
         PRINT *, 'it can be supported in the future. DG. Exiting ...'
-        stop
+        STOP 1
      END IF
 
      !
@@ -401,7 +343,7 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
 		PRINT *, 'This can be done currently by using the restart file as the IC file by setting:' 
 		PRINT *, 'IC_from_file = T and IC_restart = F'
 		PRINT *, 'DG. Exiting ...'
-        stop
+        STOP 1
 	 END IF
 
      !
@@ -471,7 +413,7 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
            PRINT *,'*************************************************************************'
            PRINT *,' '         
            !PRINT *,'Attempt to restart with n_var <  n_var in restart file! This is not supported. Exiting...'
-           !STOp
+           !STOP 1
         END IF
         IF( n_integrated_tmp /= n_integrated) THEN
            PRINT *,' '
@@ -488,7 +430,7 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
            PRINT *,'Error in read_solution(). Number of requested variables(',len_uvars,')'
            PRINT *,'is greater then number of variables saved in this data'
            PRINT *,'file (',card_n_var_save,'). Exiting ...' 
-           STOP
+           STOP 1
         END IF
      END IF
      u = 0.0_pr 
@@ -559,7 +501,7 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
            IF(  n_var_req_restart(ie) .AND. .NOT. ie_found(ie) ) THEN
               PRINT *, 'Error restarting, required restart variable: ', u_variable_names(ie)
               PRINT *, 'not found in restart file. Exiting...'
-              STOP
+              STOP 1
            END IF
         END DO
         
@@ -574,7 +516,7 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
         !      PRINT *,' u_variable_names(',ie,') =',u_variable_names(ie)
         !   END DO
         !   PRINT *,'Exiting ...'
-        !   stop
+        !   STOP 1
         !END IF
 
         done = .FALSE.
@@ -638,7 +580,7 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
         !check that we got all the variables requested
         IF( .NOT. done ) THEN
            PRINT *,'Error in reading in some variables. Exiting ...'
-           stop
+           STOP 1
         END IF
      END IF
 
@@ -650,6 +592,7 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
 END SUBROUTINE  read_solution
 
 
+!--------------------------------------------------------------------------------------------
 ! Read in solution file. Used for restarting 
 ! and in seperate post_processing codes
 !
@@ -657,6 +600,7 @@ SUBROUTINE  read_solution_dim( filename)
   USE PRECISION
   !USE pde
   USE sizes
+  USE wlt_vars
   IMPLICIT NONE
   CHARACTER (LEN=*) , INTENT(IN) ::  filename
   CHARACTER , DIMENSION(:), ALLOCATABLE  :: header2
@@ -693,6 +637,7 @@ SUBROUTINE  read_solution_dim( filename)
   END IF
   CLOSE(10)
 END SUBROUTINE  read_solution_dim
+!--------------------------------------------------------------------------------------------
 !
 ! Read in solution file. Used for restarting 
 ! and in seperate post_processing codes
@@ -701,6 +646,7 @@ SUBROUTINE  read_solution_hdr(funit, form, version, hdr_len)
   USE PRECISION
   USE pde
   USE sizes
+  USE misc_vars
   IMPLICIT NONE
   INTEGER   :: funit !inout file unit
   LOGICAL   , INTENT(INOUT) ::  form
@@ -719,7 +665,7 @@ SUBROUTINE  read_solution_hdr(funit, form, version, hdr_len)
      PRINT*,'following two strings at the beginning:'
      PRINT*,' ''FORMAT=UNFORMATTED'' or ''FORMAT=FORMATTED'' '
      PRINT*,'Exiting...'
-     stop
+     STOP 1
   END IF
 
   !
@@ -730,11 +676,11 @@ SUBROUTINE  read_solution_hdr(funit, form, version, hdr_len)
 !!$		version = 1
 !!$      ELSE
 !!$        PRINT *,'unknown version # in Solution file'
-!!$        STOP
+!!$        STOP 1
 !!$	 END IF
 !!$  ELSE
 !!$     PRINT*,'Corrupt data file header, no version # in Solution file'
-!!$     !STOP
+!!$     !STOP 1
 !!$  END IF
 
   hdr_len =  0
@@ -762,11 +708,9 @@ SUBROUTINE  read_solution_hdr(funit, form, version, hdr_len)
   END IF
 
 END SUBROUTINE  read_solution_hdr
-!--************************************************************************
-!--End input/output routines
-!--************************************************************************
 
-!
+
+!--------------------------------------------------------------------------------------------
 ! Read input from "case_name"_wlt.inp file
 ! case_name is in string file_name read from command line
 ! in read_command_line_input()
@@ -776,8 +720,18 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
      tend,cflmax,cflmin,dtwrite,  &
      j_mn_loc, j_mx_loc,j_mn_init,  &
      j_filt,ij_adj, adj_type )
+  USE PRECISION
+  USE misc_vars
+  USE wlt_vars
+  USE io_3D_vars
+  USE pde
+  USE share_kry
+  USE elliptic_vars
+  USE debug_vars
+  USE additional_nodes
+  USE penalization
+  USE input_file_reader
   IMPLICIT NONE
-  !CHARACTER (LEN=256) , INTENT (INOUT) ::IC_filename
   REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, tend,cflmax,cflmin,dtwrite
   INTEGER   , INTENT (INOUT) :: eps_adapt_steps 
   INTEGER   , INTENT (INOUT) :: j_mn_loc, j_mx_loc,j_mn_init, j_filt
@@ -1131,6 +1085,7 @@ END SUBROUTINE read_input
 
 
 
+!--------------------------------------------------------------------------------------------
 !
 ! After reading in any user or special module inputs.
 !
@@ -1139,6 +1094,14 @@ SUBROUTINE read_input_finalize(eps_init,eps_run,eps_adapt_steps, &
      tend,cflmax,cflmin,dtwrite,  &
      j_mn_loc, j_mx_loc,j_mn_init,  &
      j_filt,ij_adj, adj_type )
+  USE PRECISION
+  USE misc_vars
+  USE wlt_vars
+  USE misc_vars
+  USE wlt_trns_util_mod
+  USE share_kry
+  USE pde
+  USE input_file_reader
   IMPLICIT NONE
   REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, tend,cflmax,cflmin,dtwrite
   INTEGER   , INTENT (INOUT) :: eps_adapt_steps 
@@ -1218,12 +1181,14 @@ END SUBROUTINE read_input_finalize
 
 
 
+!--------------------------------------------------------------------------------------------
 !
 !  Get command line arguments.  
 !  Uses string file_name defined in module misc_vars
 !
 SUBROUTINE read_command_line_input
   USE PRECISION
+  USE misc_vars
   IMPLICIT NONE
   INTEGER :: iargc
 
@@ -1234,11 +1199,12 @@ SUBROUTINE read_command_line_input
   ELSE
      PRINT *,' Error, base input file name must be specified as first argument.'
 	 PRINT *,' Exiting...'
-	 STOP
+	 STOP 1
   END IF
 
 END	SUBROUTINE read_command_line_input
 
+!--------------------------------------------------------------------------------------------
 !  
 ! do some basic checks on input values 
 !
@@ -1246,6 +1212,9 @@ SUBROUTINE check_inputs(scl_fltwt, leps,j_mn_loc, j_mx_loc,j_mn_init)
   USE precision
   USE share_consts
   USE pde
+  USE io_3D_vars
+  USE wlt_vars
+  USE misc_vars
   IMPLICIT NONE
   REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
   REAL (pr) , INTENT (IN) :: leps
@@ -1266,7 +1235,7 @@ SUBROUTINE check_inputs(scl_fltwt, leps,j_mn_loc, j_mx_loc,j_mn_init)
      PRINT *,'**************************** Error ******************************' 
 	 PRINT *,'IC_restart requested but IC_file_fmt not set for a restart file!'
 	 PRINT *,'Exiting...'
-	 STOP
+	 STOP 1
   END IF
 
  
@@ -1283,33 +1252,33 @@ SUBROUTINE check_inputs(scl_fltwt, leps,j_mn_loc, j_mx_loc,j_mn_init)
 
  IF( badinp ) THEN
     PRINT*, 'Exiting due to bad input values '
-    stop
+    STOP 1
  END IF
 
  !check that j_mn <= j_mn_init  <= j_mx  
  IF( j_mn_loc > j_mx_loc) THEN
      PRINT*, 'Error: j_mn > j_mx '
      PRINT*, 'Exiting...'
-     stop
+     STOP 1
   END IF
   IF( j_mn_loc > j_mn_init) THEN
      PRINT*, 'Error: j_mn > j_mn_init '
      PRINT*, 'Exiting...'
-     stop
+     STOP 1
   END IF
   IF( j_mn_init > j_mx_loc) THEN
      PRINT*, 'Error: j_mn_init > j_mx '
      PRINT*, 'Exiting...'
-     stop
+     STOP 1
   END IF
-
- !check temporal filter weight for scl
- IF( scl_fltwt > 1.0 .OR. scl_fltwt < 0.0 ) THEN
+  
+  !check temporal filter weight for scl
+  IF( scl_fltwt > 1.0 .OR. scl_fltwt < 0.0 ) THEN
      PRINT*, 'Error: temporal filter weight for scl, scl_fltwt = ', scl_fltwt
      PRINT*, 'But scl_fltwt needs to be between 0.0 and 1.0 '
      PRINT*, 'If scl_fltwt = 0.0 no temporal filtering of scl will be done '
      PRINT*, 'Exiting...'
-    stop
+     STOP 1
   END IF
  
  !check tolerances for time integration meth 2
@@ -1333,7 +1302,7 @@ SUBROUTINE check_inputs(scl_fltwt, leps,j_mn_loc, j_mx_loc,j_mn_init)
         PRINT *, 'Error in check_inputs(), Unknown Scale_Meth type: ', Scale_Meth
         PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
         PRINT *, 'Exiting ...'
-        stop
+        STOP 1
      END IF
   END IF
   IF( tol2 < 0.0 ) THEN
@@ -1356,7 +1325,7 @@ SUBROUTINE check_inputs(scl_fltwt, leps,j_mn_loc, j_mx_loc,j_mn_init)
         PRINT *, 'Error in check_inputs(), Unknown Scale_Meth type: ', Scale_Meth
         PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
         PRINT *, 'Exiting ...'
-        stop
+        STOP 1
      END IF
   END IF
 
@@ -1382,7 +1351,7 @@ SUBROUTINE check_inputs(scl_fltwt, leps,j_mn_loc, j_mx_loc,j_mn_init)
   IF( dim == 1 .OR. dim > 3 ) THEN
      PRINT *, ' ERROR Dimensionality other then 2 or 3. Dimension input as : ', dim
      PRINT *, ' Exiting ... '
-     STOP
+     STOP 1
   ENDIF
 
   !
@@ -1407,6 +1376,60 @@ SUBROUTINE check_inputs(scl_fltwt, leps,j_mn_loc, j_mx_loc,j_mn_init)
 
 
 END SUBROUTINE check_inputs
+!--------------------------------------------------------------------------------------------
+SUBROUTINE clean_write (n, f, tol)
+  USE PRECISION
+  IMPLICIT NONE
+  INTEGER, INTENT (IN) :: n
+  REAL (pr), INTENT (IN) :: tol   
+  REAL (pr), DIMENSION (n), INTENT (INOUT) :: f
+
+  INTEGER :: i
+
+  WHERE (ABS(f) < tol) f = 0.0_pr   
+  
+END SUBROUTINE clean_write
+
+
+!--------------------------------------------------------------------------------------------
+SUBROUTINE open_file (filename, it, unit, isec, form, append)
+  IMPLICIT NONE
+  INTEGER, INTENT (IN) :: it, unit, isec
+  LOGICAL form !true for formatted output
+  LOGICAL append ! true is we want to append to file
+  CHARACTER (LEN=*), INTENT (IN) :: filename
+  CHARACTER (LEN=LEN(filename)) :: FILE_OUT
+  CHARACTER (LEN=4) :: it_string
+  
+  ! check if filename had no blanks on the end
+  IF (isec == 1) THEN
+ 	 write(it_string,'(I4.4)') it
+	 FILE_OUT=TRIM(filename)//it_string//'.res'
+  ELSE IF(isec == 0) THEN
+     FILE_OUT=TRIM(filename)//'.res'
+  END IF
+
+  IF( form ) THEN 
+     IF( append ) THEN
+        OPEN (UNIT, FILE=FILE_OUT, STATUS='UNKNOWN',FORM='FORMATTED',&
+             POSITION='append', ERR=1)
+     ELSE 
+        OPEN (UNIT, FILE=FILE_OUT, STATUS='UNKNOWN',FORM='FORMATTED', ERR=1)
+     END IF
+  ELSE
+     IF( append ) THEN
+        OPEN (UNIT, FILE=FILE_OUT, STATUS='UNKNOWN',FORM='UNFORMATTED',&
+             POSITION='append', ERR=1)
+     ELSE 
+        OPEN (UNIT, FILE=FILE_OUT, STATUS='UNKNOWN',FORM='UNFORMATTED', ERR=1)
+     END IF
+  END IF
+  RETURN
+  
+1 WRITE (*,'("Cannot open the file: ",A)') FILE_OUT
+  WRITE (*,'("terminating ...")')
+  STOP 1
+END SUBROUTINE open_file
 
 
 END MODULE io_3D

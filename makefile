@@ -280,31 +280,6 @@ test_stand_alone: theDB
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
 	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
 	"DB=$(DB)" )
-
-# run verification test cases.
-# actual testing is controlled by the makefile in each
-# test case directory in /TestCases
-# Each test should be called once for each varient of the code.
-# If argument DB2, DB3.. and so on is set then result is compared 
-#with other DBs
-#
-run_tests: 
-	(cd TestCases/SmallVortexArrayTest1 ; \
-	gmake clean )
-	(cd TestCases/SmallVortexArrayTest1 ; \
-	gmake DB='db_wrk' )
-	(cd TestCases/SmallVortexArrayTest1 ; \
-	gmake clean )
-	(cd TestCases/SmallVortexArrayTest1 ; \
-	gmake DB='db_lines' DB2='db_wrk' )
-
-run_test_SmallVortexArrayTest1_db_lines:
-	(cd TestCases/SmallVortexArrayTest1 ; \
-	gmake clean ; gmake DB='db_lines' )
-
-run_test_SmallVortexArrayTest1_db_wrk:
-	(cd TestCases/SmallVortexArrayTest1 ; \
-	gmake clean ;  gmake DB='db_wrk' )
 # -------- TO BE DELETED ---------
 
 

@@ -37,6 +37,7 @@ CONTAINS
     USE wlt_trns_mod ! init_DB(), c_wlt_trns_mask()
     USE field        ! u
     USE io_3D
+    USE wlt_vars
     LOGICAL, INTENT(IN) :: TRANSFORM_TO_REAL
     INTEGER   :: i
     LOGICAL :: new_grid
@@ -161,7 +162,7 @@ CONTAINS
        WRITE (*,'("Requested treshold for the variable ",I5)') eps_num
        WRITE (*,'("although the total number of variables is ",I5)') n_var
        WRITE (*,'("Terminating ...")')
-       STOP
+       STOP 1
     END IF
 
     ! find maximum level to consider
@@ -243,7 +244,7 @@ CONTAINS
     WRITE (*,'("    writes VTK files (in.0000.vis.vtk, in.0003.vis.vtk, in.0006.vis.vtk)")')
     WRITE (*,'("    into the directory ./vis/ for each of the input file from the directory ./res/")')
     WRITE (*,'("    (in.0000.res, in.0003.res, in.0006.res) ")')
-    STOP
+    STOP 1
   END SUBROUTINE usage
   
   !------------------------------------------------------------------------------------------------

@@ -1785,7 +1785,7 @@ SUBROUTINE reconstr_check (i_mask, wlt_fmly, trnsf_type, nxyz_out, j_out)
         !     DO iy = 1, mxyz(2)*2**(jxyz(2)-1)
         !        iy_odd = (2*iy-1)*2**(j_out-1-jxyz(2))
         
-        DO iz = jd*wlt_type_fmly(3,ifmly), jd*mxyz(3)*2**(jxyz(3)-1) - prd(3)*(1-wlt_type_fmly(3,ifmly))
+        DO iz = jd*wlt_type_fmly(3,ifmly), jd*(mxyz(3)*2**(jxyz(3)-1) - prd(3)*(1-wlt_type_fmly(3,ifmly)))
            iz_oe = jd*((iz + wlt_type_fmly(3,ifmly)*iz- wlt_type_fmly(3,ifmly))*2**(j_out-wlt_type_fmly(3,ifmly)-jxyz(3)) )
            DO iy = wlt_type_fmly(2,ifmly), mxyz(2)*2**(jxyz(2)-1) - prd(2)*(1-wlt_type_fmly(2,ifmly))
               iy_oe = (iy + wlt_type_fmly(2,ifmly)*iy- wlt_type_fmly(2,ifmly))*2**(j_out-wlt_type_fmly(2,ifmly)-jxyz(2))
@@ -2544,7 +2544,8 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
         
         !Oleg: note this is important, otherwise it is a logical error
         ! I beleive this should be:
-        IF( jd == 0 ) ixyz(dim) = 0  ! THIS DOES NEED TO BE CLEANED UP!!
+        !IF( jd == 0 ) ixyz(dim) = 0  ! THIS DOES NEED TO BE CLEANED UP!!
+        !OLEG: I believe it is error !!!!!!!!!!
         
         jxyz(1:dim) = j_lev+1 ! set to max level
         jxyz(3) = jd*(j_lev+1) ! set to max level

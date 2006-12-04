@@ -8,8 +8,10 @@ PROGRAM wavelet_interpolation
   USE field                   ! u
   USE turbulence_statistics
   USE io_3D                   ! read_solution_dim()
+  USE io_3D_vars
   USE ft_aux
   USE util_mod                ! set_weights()
+  USE wlt_trns_vars           ! indx_DB
   IMPLICIT NONE
 
   REAL (pr), DIMENSION (:), POINTER :: scl

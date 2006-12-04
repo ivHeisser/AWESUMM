@@ -3,9 +3,10 @@
 ! May 2006
 MODULE com_sol_aux
   USE precision
-  USE io_3D
   IMPLICIT NONE
-  
+
+  INTEGER, PARAMETER, PUBLIC :: MAXLEN = 1024                     ! maximum length of command line argument
+  INTEGER, PARAMETER, PUBLIC :: MAX_PAIRS = 256                   ! maximum number of variables
   PUBLIC :: read_var,   &                                            ! global user function:
        com_loc,         &                                            !  open files, compare points
        com_var,         &                                            !  and variables
@@ -13,13 +14,12 @@ MODULE com_sol_aux
        usage,           &                                            ! print usage message
        read_file_type                                                ! read command line parameters
   
+
   PRIVATE :: check_globals, &                                        ! private functions
        check_dimension, report, find_different, &
        clean_after_read_solution, ixyz2indx, com_aux, &
        test_alloc
 
-  INTEGER, PARAMETER, PRIVATE :: MAXLEN = 512                      ! maximum length of command line argument
-  INTEGER, PARAMETER, PRIVATE :: MAX_PAIRS = 512                   ! maximum number of variables
   CHARACTER(LEN=*), PRIVATE, PARAMETER :: EPS_FMT = '(E15.10)'     ! format for the treshold conversion
   CHARACTER(LEN=*), PRIVATE, PARAMETER :: NUM_FMT = '(I5)'         ! format for the variable number conversion
 
@@ -28,7 +28,7 @@ MODULE com_sol_aux
   INTEGER, DIMENSION (:),ALLOCATABLE, PRIVATE :: indx_i, indx_i1           ! indx_DB ...%i (1:nwlt)
   INTEGER, DIMENSION (:),ALLOCATABLE, PRIVATE :: indx_ixyz, indx_ixyz1     ! indx_DB ...%ixyz (1:nwlt)
 
-  INTEGER, PARAMETER, PRIVATE :: MAXDIM = 4                          ! maximum dimension
+  INTEGER, PARAMETER, PRIVATE :: MAXDIM = 8                          ! maximum dimension
   INTEGER, PARAMETER, PRIVATE :: REPORT_UNIT = 1                     ! report file unit
   INTEGER, PARAMETER, PRIVATE :: MAXWARNING = 3                      !
   INTEGER, PRIVATE :: warnings(0:MAXWARNING)                         ! warning: 0-fatal, 3-OK
@@ -53,7 +53,7 @@ CONTAINS
     WRITE (*,'("variables:")')
     WRITE (*,'("  V1, U1, etc       positions of the variables in the result files to compare, V1 & U1, etc")')
     WRITE (*,'("                    (by defalt - compare all variables in order 1 1 2 2 ...)")')
-    STOP
+    STOP 1
   END SUBROUTINE usage
   !-----------------------------------------------------------------
   ! PUBLIC
@@ -67,7 +67,7 @@ CONTAINS
     REAL(pr), INTENT(INOUT) :: L1_eps
     INTEGER, INTENT(INOUT) :: npairs
     INTEGER, INTENT(INOUT) :: pair(1:2,1:MAX_PAIRS)
-    INTEGER :: i, j, name_counter, pair_counter
+    INTEGER :: i, j, name_counter, pair_counter,iargc
     INTEGER, PARAMETER :: MAX_NAMES = 3
     CHARACTER (LEN=MAXLEN) :: tmp, name(1:MAX_NAMES)
 
@@ -106,7 +106,7 @@ CONTAINS
                 WRITE (*,'("Internal compare_solns error: too many pairs of variables")')
                 WRITE (*,'("Please change MAX_PAIRS and recompile")')
                 WRITE (*,'("com_sol_aux.f90:22 and  com_sol.f90:10")')
-                STOP
+                STOP 1
              END IF
              CALL getarg( i, tmp )
              READ( UNIT=tmp, FMT=NUM_FMT, ERR=3 ) pair( 1, pair_counter )
@@ -152,6 +152,11 @@ CONTAINS
   SUBROUTINE read_var ( filename1, filename2, REPORT_FILE, reportverb, n_var_total )
     USE pde
     USE field
+    USE wlt_vars                  ! dim, j_lev, j_mx
+    USE io_3D
+    USE io_3D_vars                ! DO_READ_ALL_VARS_TRUE
+    USE sizes                     ! nwlt
+    USE wlt_trns_vars             ! indx_DB
     
     INTEGER, INTENT(OUT) :: n_var_total
     CHARACTER*(*), INTENT(IN) :: filename1, filename2, REPORT_FILE
@@ -163,7 +168,7 @@ CONTAINS
 !!$    CALL read_solution ( scl, DO_RESTART_FALSE, filename1, DO_READ_ALL_VARS_TRUE )
 !!$    CALL clean_after_read_solution
 !!$    CALL read_solution ( scl, DO_RESTART_FALSE, filename2, DO_READ_ALL_VARS_TRUE )
-!!$    STOP
+!!$    STOP 1
 
 
     ! initialize warning counter
@@ -264,7 +269,7 @@ CONTAINS
          IOSTAT= ios )
     IF (ios.NE.0) THEN
        WRITE (*,'("Error: opening ",A)') REPORT_FILE
-       STOP
+       STOP 1
     END IF
     WRITE (REPORT_UNIT,'("# comparing result files:")' )
     WRITE (REPORT_UNIT,'("# ",A)') filename1
@@ -530,6 +535,7 @@ CONTAINS
   ! clean what should have been cleaned in read_solution
   SUBROUTINE clean_after_read_solution
     USE pde
+    USE wlt_trns_vars             ! indx_DB, xx
     INTEGER :: ios
     
     DEALLOCATE(u_variable_names, STAT=ios);    CALL test_alloc (ios)
@@ -568,7 +574,7 @@ CONTAINS
        PRINT *, 'Internal error in MODULE COM_SOL_AUX, com_sol_aux.f90:17'
        PRINT *, 'Problem has dimension:', dim
        PRINT *, 'Please increase MAXDIM parameter and recompile'
-       STOP
+       STOP 1
     END IF
   END SUBROUTINE check_dimension
   !-----------------------------------------------------------------
@@ -613,7 +619,7 @@ CONTAINS
     INTEGER, INTENT(IN) :: ios
     IF (ios.NE.0) THEN
        WRITE (*,'("Error: allocating")')
-       STOP
+       STOP 1
     END IF
   END SUBROUTINE test_alloc
   !-----------------------------------------------------------------

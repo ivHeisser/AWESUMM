@@ -14,9 +14,7 @@
 #include <string>
 #include "amr.h"
 
-/***********************************************************/
-#if (SPACEDIM == 3 || SPACEDIM == 2)    /*  2 or 3-D case  */
-/***********************************************************/
+
 /*
   Data will be written in VTK binary or ASCI
   unstructured mesh format (*.vtk) to be
@@ -24,30 +22,34 @@
 */
 //-----------------------------------------------------------------------------------
 // Set initial state variables
-// 2 or 3-D
 AMR::AMR (Forest *f_, const Global_variables *g_ ) :
   f(f_), g(g_), string_header("#"), size(0), cells(0)
 {
-  if ( ( (g->DIM_NUM != 2) && (g->DIM_NUM != 3) ) ||
-       (g->DIM_NUM != SPACEDIM) ) {
-    fprintf (stderr,
-	     "AMR writer is %dD, the database is %dD, change SPACEDIM in amr.h:15 and recompile\n",
-	     SPACEDIM, g->DIM_NUM);
-    exit (1);
+  switch (g->DIM_NUM) {
+  case 1:
+    return;
+  case 2:
+  case 3:
+    {
+      // allocate storage for data names
+      data_names.resize (g->VAL_NUM + g->VAL_NUM_I);
+      // check SN_MAX
+      int sn = 1;
+      int i;
+      for ( i=0; i<SN_MAX; ++i, sn *= 10 );
+      if (g->VAL_NUM + g->VAL_NUM_I >= sn) {
+	printf ("AMR::SN_MAX is too small to hold the number of variables, change in amr.h and recompile\n");
+	exit(1);
+      }
+      // initialize IS_BIG_ENDIAN
+      short int word = 0x0001;
+      char *byte = (char *) &word;
+      IS_BIG_ENDIAN = ! byte[0];
+      break;
+    }
+  default:
+    return;
   }
-  // allocate storage for data names
-  data_names.resize (g->VAL_NUM + g->VAL_NUM_I);
-  // check SN_MAX
-  int sn = 1;
-  for (int i=0; i<SN_MAX; ++i, sn *= 10 );
-  if (g->VAL_NUM + g->VAL_NUM_I >= sn) {
-    printf ("AMR::SN_MAX is too small to hold the number of variables, change in amr.h and recompile\n");
-    exit(1);
-  }
-  // initialize IS_BIG_ENDIAN
-  short int word = 0x0001;
-  char *byte = (char *) &word;
-  IS_BIG_ENDIAN = ! byte[0];
 }
 
 
@@ -55,9 +57,20 @@ AMR::AMR (Forest *f_, const Global_variables *g_ ) :
 //-----------------------------------------------------------------------------------
 // Write data in PLOT3D ASCI or binary file
 // Set internal AMR state ready for another writing
-// 2 or 3-D
 // non-periodic case only
 void AMR::write_amr_plot3d (const char* c, const char* ft) {
+  
+  switch (g->DIM_NUM) {
+  case 1:
+    write_amr ( c,ft );
+    return;
+  case 2:
+  case 3: 
+    break;
+  default:
+    return;
+  }
+
 
   // make file names
   std::string xyz_file = c;
@@ -136,11 +149,13 @@ void AMR::write_amr_plot3d (const char* c, const char* ft) {
 
   // write Randy's magic numbers
   int rmn = RANDYSNUMBER;
-#if (SPACEDIM == 3)
-  int number_of_cells = cells;
-#else
-  int number_of_cells = cells*2;
-#endif
+
+  int number_of_cells;
+  if (g->DIM_NUM == 3)
+    number_of_cells = cells;
+  else
+    number_of_cells = cells*2;
+  
   if ( is_binary ) {
     for ( int i=number_of_cells; i>0; --i )
       fwrite ( &rmn, sizeof(int), 1, f2 );
@@ -151,11 +166,12 @@ void AMR::write_amr_plot3d (const char* c, const char* ft) {
   }
 
   // correct the header of the grid file
-#if (SPACEDIM == 3)
-  int hf[3] = { size, 0, number_of_cells };
-#else
-  int hf[3] = { size, number_of_cells, 0 };
-#endif
+  int hf[3] = { size, number_of_cells, number_of_cells };
+  if (g->DIM_NUM == 3)
+    hf[1] = 0;
+  else
+    hf[2] = 0;
+  
   rewind (f2);
   if ( is_binary )
     fwrite ( hf, sizeof(int), 3, f2 );
@@ -176,11 +192,59 @@ void AMR::write_amr_plot3d (const char* c, const char* ft) {
 }
 
 //-----------------------------------------------------------------------------------
-// Write data in VTK ASCI or binary file
+// Write data in XMGR or VTK ASCI or binary file
 // Set internal AMR state ready for another writing
-// 2 or 3-D
 // non-periodic case only
 void AMR::write_amr (const char* c, const char* file_type) {
+
+  switch (g->DIM_NUM) {
+  case 1:
+    {
+      std::string filename = c;
+      filename += ".dat";                         // 1D extension for XMGR's ASCI format
+      
+      if ( file_type[0] == 'b' )
+	printf ("Only XMGR's ASCI format is supported for 1D\n");
+      
+      FILE *f;
+      if ((f = fopen (filename.c_str(),"w")) == 0) {
+	fprintf(stderr,  "Error: opening file: %s\n", filename.c_str());
+	exit(1);
+      }
+      printf ("Opening file %s ... ",filename.c_str());
+      fprintf (f,  "#  ASCI file to be open with XMGR or similar software.\n");
+      fprintf (f,  "#  Sorted by 1D coordinate data vector:\n");
+      fprintf (f,  "#  %s\n",string_header.c_str());
+      
+      printf ("allocating ... ");
+      fill_record_vector ();
+      printf ("sorting ... ");
+      sort (rec.begin(), rec.end());
+      printf ("writing ... ");
+      for (itr = rec.begin(); itr != rec.end(); ++itr) {
+	fprintf (f,  "%d\t",itr->node->ii[0]);            // write integer coordinate index
+	for (int i=0; i<g->VAL_NUM; ++i)                 // write real function
+	  fprintf (f,  "%e\t",itr->node->val[i]);
+	for (int i=0; i<g->VAL_NUM_I; ++i)               // write integer function
+	  fprintf (f,  "%d\t",itr->node->ival[i]);
+	fprintf (f,  "\n");
+      }
+      fclose (f);
+      printf ("deallocating ... ");
+      rec.clear ();
+      printf ("done\n");
+      return;
+    }
+  case 2:
+  case 3:
+    break;
+  default:
+    // nothing to do
+    return;
+  }
+
+
+
   std::string filename = c;
   filename += ".vtk";                         // VTK extension
   const bool
@@ -256,8 +320,12 @@ void AMR::write_amr (const char* c, const char* file_type) {
 //-----------------------------------------------------------------------------------
 // Write point data into VTK file
 // All data are treated to be scalars
-// 2 or 3-D
+// 2 or 3D
 void AMR::set_point_data (FILE *file, const bool binary) {
+  // called from 2-3D section only
+  if ((g->DIM_NUM != 2) && (g->DIM_NUM != 3))
+    return;
+
   fprintf (file,  "POINT_DATA %d", size);
   char sn[SN_MAX];
   for (int i=0; i<g->VAL_NUM; ++i) {                // write real function
@@ -287,14 +355,12 @@ void AMR::set_point_data (FILE *file, const bool binary) {
 //-----------------------------------------------------------------------------------
 // We may try to get data names from the comment,
 //  or ask user to provide them
-// 2 or 3-D
 void AMR::set_point_data_names () {
 }
 
 
 //-----------------------------------------------------------------------------------
 // Float htonl() function
-// 2 or 3-D
 inline float AMR::FloatSwap( float f ) {
   union {
     float f;
@@ -312,9 +378,11 @@ inline float AMR::FloatSwap( float f ) {
 //-----------------------------------------------------------------------------------
 // Count all the cells and
 // write them into VTK file
-// 2 or 3-D
 // in VTK (format==0) or Plot3D (format==1) file format.
 void AMR::set_cells (FILE *file, const bool binary, const int format) {
+  // called from 2-3D section only
+  if ((g->DIM_NUM != 2) && (g->DIM_NUM != 3))
+    return;
 
   final_box_list.clear ();
   box_list.clear ();
@@ -334,36 +402,53 @@ void AMR::set_cells (FILE *file, const bool binary, const int format) {
 #else                                                        //
 #error Please rename already defined local macros P_         //
 #endif                                                       //
-	
-#if (SPACEDIM == 2)
-	const int point_index [5] =                  // one VTK_PIXEL cell
-	  { htonl(4),                                // for each box
-	    P_(0), P_(1), P_(2), P_(3) };            // 4 0 1 2 3
-	fwrite (point_index, sizeof(int), 5, file);
-#else
-#if ( MAKE_TETRAHEDRA == 1 )
-	const int point_index [30] =                 // six VTK_TETRA cells
-	  { htonl(4),                                // for each box
-	    P_(0), P_(1), P_(2), P_(5),
-	    htonl(4),
-	    P_(1), P_(3), P_(2), P_(5),
-	    htonl(4),
-	    P_(0), P_(2), P_(4), P_(5),
-	    htonl(4),
-	    P_(2), P_(6), P_(4), P_(5),
-	    htonl(4),
-	    P_(3), P_(7), P_(2), P_(5),
-	    htonl(4),
-	    P_(7), P_(6), P_(2), P_(5) };
-	fwrite (point_index, sizeof(int), 30, file);
-#else
-	const int point_index [9] =                  // one VTK_VOXEL cell
-	  { htonl(8),                                // for each box
+
+	int point_index [30] =
+	  { htonl(4),
 	    P_(0), P_(1), P_(2), P_(3),
-	    P_(4), P_(5), P_(6), P_(7) };
-	fwrite (point_index, sizeof(int), 9, file);
+	    0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0};
+
+	
+	if (g->DIM_NUM == 3) {
+#if ( MAKE_TETRAHEDRA == 1 )                              // six VTK_TETRA cells
+	  point_index [4] = P_(5);                        // for each box
+	  point_index [5] = htonl(4);
+	  point_index [6] = P_(1);
+	  point_index [7] = P_(3);
+	  point_index [8] = P_(2);
+	  point_index [9] = P_(5);
+	  point_index [10] = htonl(4);
+	  point_index [11] = P_(0);
+	  point_index [12] = P_(2);
+	  point_index [13] = P_(4);
+	  point_index [14] = P_(5);
+	  point_index [15] = htonl(4); 
+	  point_index [16] = P_(2);
+	  point_index [17] = P_(6);
+	  point_index [18] = P_(4);
+	  point_index [19] = P_(5);
+	  point_index [20] = htonl(4);
+	  point_index [21] = P_(3);
+	  point_index [22] = P_(7);
+	  point_index [23] = P_(2);
+	  point_index [24] = P_(5);
+	  point_index [25] = htonl(4); 
+	  point_index [26] = P_(7);
+	  point_index [27] = P_(6);
+	  point_index [28] = P_(2);
+	  point_index [29] = P_(5);
+	  fwrite (point_index, sizeof(int), 30, file);
+#else
+	  point_index [0] = htonl(8);                  // one VTK_VOXEL cell
+	  point_index [5] = P_(4);                     // for each box
+	  point_index [6] = P_(5);
+	  point_index [7] = P_(6);
+	  point_index [8] = P_(7);
+	  fwrite (point_index, sizeof(int), 9, file);
 #endif
-#endif
+	} else {                                         // one VTK_PIXEL cell
+	  fwrite (point_index, sizeof(int), 5, file);    // for each box
+	}
 	
 #undef P_                                                    // Some typing acceleration
 	
@@ -377,23 +462,23 @@ void AMR::set_cells (FILE *file, const bool binary, const int format) {
 #error Please rename already defined local macros P_         //
 #endif                                                       //
 	
-#if (SPACEDIM == 2)
-	fprintf (file,  "4 %d %d %d %d ", P_(0),P_(1),P_(2),P_(3) );
-#else
+	if (g->DIM_NUM == 2) {
+	  fprintf (file,  "4 %d %d %d %d ", P_(0),P_(1),P_(2),P_(3) );
+	} else {
 #if ( MAKE_TETRAHEDRA == 1 )
-	fprintf (file,  "4 %d %d %d %d ", P_(0), P_(1), P_(2), P_(5) );
-	fprintf (file,  "4 %d %d %d %d ", P_(1), P_(3), P_(2), P_(5) );
-	fprintf (file,  "4 %d %d %d %d ", P_(0), P_(2), P_(4), P_(5) );
-	fprintf (file,  "4 %d %d %d %d ", P_(2), P_(6), P_(4), P_(5) );
-	fprintf (file,  "4 %d %d %d %d ", P_(3), P_(7), P_(2), P_(5) );
-	fprintf (file,  "4 %d %d %d %d ", P_(7), P_(6), P_(2), P_(5) );
+	  fprintf (file,  "4 %d %d %d %d ", P_(0), P_(1), P_(2), P_(5) );
+	  fprintf (file,  "4 %d %d %d %d ", P_(1), P_(3), P_(2), P_(5) );
+	  fprintf (file,  "4 %d %d %d %d ", P_(0), P_(2), P_(4), P_(5) );
+	  fprintf (file,  "4 %d %d %d %d ", P_(2), P_(6), P_(4), P_(5) );
+	  fprintf (file,  "4 %d %d %d %d ", P_(3), P_(7), P_(2), P_(5) );
+	  fprintf (file,  "4 %d %d %d %d ", P_(7), P_(6), P_(2), P_(5) );
 #else
-	fprintf (file,  "8 %d %d %d %d %d %d %d %d ",
-		 P_(0), P_(1), P_(2), P_(3), P_(4), P_(5), P_(6), P_(7) );
+	  fprintf (file,  "8 %d %d %d %d %d %d %d %d ",
+		   P_(0), P_(1), P_(2), P_(3), P_(4), P_(5), P_(6), P_(7) );
 #endif
-#endif
+	}
+	
       }
-    
 #undef P_                                                    // Some typing acceleration
     
     
@@ -430,47 +515,48 @@ void AMR::set_cells (FILE *file, const bool binary, const int format) {
     }
 #endif
 
+
     if (binary)
       for ( it = final_box_list.begin (); it != final_box_list.end (); ++it ) {
-#if (SPACEDIM == 3)
-	int h[24] = { it->p[0]->vid+1, it->p[1]->vid+1, it->p[2]->vid+1, it->p[5]->vid+1,
-		      it->p[1]->vid+1, it->p[3]->vid+1, it->p[2]->vid+1, it->p[5]->vid+1,
-		      it->p[0]->vid+1, it->p[2]->vid+1, it->p[4]->vid+1, it->p[5]->vid+1,
-		      it->p[2]->vid+1, it->p[6]->vid+1, it->p[4]->vid+1, it->p[5]->vid+1,
-		      it->p[3]->vid+1, it->p[7]->vid+1, it->p[2]->vid+1, it->p[5]->vid+1,
-		      it->p[7]->vid+1, it->p[6]->vid+1, it->p[2]->vid+1, it->p[5]->vid+1 };
-	fwrite ( h, sizeof(int), 24, file );
+	
+	if (g->DIM_NUM == 3) {
+	  int h[24] = { it->p[0]->vid+1, it->p[1]->vid+1, it->p[2]->vid+1, it->p[5]->vid+1,
+			it->p[1]->vid+1, it->p[3]->vid+1, it->p[2]->vid+1, it->p[5]->vid+1,
+			it->p[0]->vid+1, it->p[2]->vid+1, it->p[4]->vid+1, it->p[5]->vid+1,
+			it->p[2]->vid+1, it->p[6]->vid+1, it->p[4]->vid+1, it->p[5]->vid+1,
+			it->p[3]->vid+1, it->p[7]->vid+1, it->p[2]->vid+1, it->p[5]->vid+1,
+			it->p[7]->vid+1, it->p[6]->vid+1, it->p[2]->vid+1, it->p[5]->vid+1 };
+	  fwrite ( h, sizeof(int), 24, file );
 #ifdef WRITE_AMRTREE_FILE
-	int hh [8] = { it->p[0]->vid, it->p[1]->vid, it->p[2]->vid, it->p[3]->vid,
-		       it->p[4]->vid, it->p[5]->vid, it->p[6]->vid, it->p[7]->vid };
-	fwrite ( hh, sizeof(int), 8, fb2 );
+	  int hh [8] = { it->p[0]->vid, it->p[1]->vid, it->p[2]->vid, it->p[3]->vid,
+			 it->p[4]->vid, it->p[5]->vid, it->p[6]->vid, it->p[7]->vid };
+	  fwrite ( hh, sizeof(int), 8, fb2 );
 #endif
-#else
-	int h[6] = { it->p[0]->vid+1, it->p[1]->vid+1, it->p[2]->vid+1,
-		     it->p[1]->vid+1, it->p[3]->vid+1, it->p[2]->vid+1 };
-	fwrite ( h, sizeof(int), 6, file );
-#endif
+	} else {
+	  int h[6] = { it->p[0]->vid+1, it->p[1]->vid+1, it->p[2]->vid+1,
+		       it->p[1]->vid+1, it->p[3]->vid+1, it->p[2]->vid+1 };
+	  fwrite ( h, sizeof(int), 6, file );
+	}
       }
     else
       for ( it = final_box_list.begin (); it != final_box_list.end (); ++it ) {
-#if (SPACEDIM == 3)
-	int h[8] = { it->p[0]->vid+1, it->p[1]->vid+1, it->p[2]->vid+1, it->p[3]->vid+1,
-		     it->p[4]->vid+1, it->p[5]->vid+1, it->p[6]->vid+1, it->p[7]->vid+1 };
-	fprintf (file,  "%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d ",
-		 h[0], h[1], h[2], h[5],
-		 h[1], h[3], h[2], h[5],
-		 h[0], h[2], h[4], h[5],
-		 h[2], h[6], h[4], h[5],
-		 h[3], h[7], h[2], h[5],
-		 h[7], h[6], h[2], h[5] );
-		 
-#else
-	int h[4] = { it->p[0]->vid+1, it->p[1]->vid+1, it->p[2]->vid+1, it->p[3]->vid+1 };
-	fprintf (file,  "%d %d %d %d %d %d\n", h[0], h[1], h[2], h[1], h[3], h[2] );
-#endif	
+	if (g->DIM_NUM == 3) {
+	  int h[8] = { it->p[0]->vid+1, it->p[1]->vid+1, it->p[2]->vid+1, it->p[3]->vid+1,
+		       it->p[4]->vid+1, it->p[5]->vid+1, it->p[6]->vid+1, it->p[7]->vid+1 };
+	  fprintf (file,  "%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d ",
+		   h[0], h[1], h[2], h[5],
+		   h[1], h[3], h[2], h[5],
+		   h[0], h[2], h[4], h[5],
+		   h[2], h[6], h[4], h[5],
+		   h[3], h[7], h[2], h[5],
+		   h[7], h[6], h[2], h[5] );		 
+	} else {
+	  int h[4] = { it->p[0]->vid+1, it->p[1]->vid+1, it->p[2]->vid+1, it->p[3]->vid+1 };
+	  fprintf (file,  "%d %d %d %d %d %d\n", h[0], h[1], h[2], h[1], h[3], h[2] );
+	}
       }
 #ifdef WRITE_AMRTREE_FILE
-  fclose (fb2);
+    fclose (fb2);
 #endif
     break;
   }
@@ -481,8 +567,11 @@ void AMR::set_cells (FILE *file, const bool binary, const int format) {
 // Create tree hierarchy of boxes and count them
 // Assumes nonperiodic mesh
 // Final box hierarchy is stored into final_bix_list
-// 2 or 3-D
 void AMR::create_box_tree () {
+  // called from 2-3D section only
+  if ((g->DIM_NUM != 2) && (g->DIM_NUM != 3))
+    return;
+
   // create boxes at tree root level and
   // insert them into list for consideration
   //  in direct order
@@ -491,10 +580,11 @@ void AMR::create_box_tree () {
   for ( int i = f->get_number_of_trees()-1; i >= 0; --i ) {
     c[0] = (f->get_trees())[i]->get_root();                       // node 0 or the box
     if ( (c[0]->ii[0] != g->FINEST_MESH[0]) &&
-	 (c[0]->ii[1] != g->FINEST_MESH[1])
-#if (SPACEDIM == 3)
-	 && (c[0]->ii[2] != g->FINEST_MESH[2])
-#endif
+	 (c[0]->ii[1] != g->FINEST_MESH[1]) &&
+	 (   (g->DIM_NUM == 2) ||
+	     ( (g->DIM_NUM == 3) &&
+	       (c[0]->ii[2] != g->FINEST_MESH[2]) )
+	     )
 	 ) {
       
 #ifndef P_                                                   //
@@ -503,39 +593,42 @@ void AMR::create_box_tree () {
 #error Please rename already defined local macros P_         //
 #endif                                                       //
       
-#if (SPACEDIM == 2)
-      int c1xy [2] = { P_(0) + b_s, P_(1)            };            // VKT order:
-      int c2xy [2] = { P_(0),            P_(1) + b_s };            //   2 3
-      int c3xy [2] = { P_(0) + b_s, P_(1) + b_s };                 //   0 1
-      c[1] = (Node*) f->test_by_coordinates( c1xy, g->J_MAX );
-      c[2] = (Node*) f->test_by_coordinates( c2xy, g->J_MAX );
-      c[3] = (Node*) f->test_by_coordinates( c3xy, g->J_MAX );
-      AMR::cells ++;
+      if (g->DIM_NUM == 2) {
+	int c1xy [2] = { P_(0) + b_s, P_(1)            };            // VKT order:
+	int c2xy [2] = { P_(0),            P_(1) + b_s };            //   2 3
+	int c3xy [2] = { P_(0) + b_s, P_(1) + b_s };                 //   0 1
+	c[1] = (Node*) f->test_by_coordinates( c1xy, g->J_MAX );
+	c[2] = (Node*) f->test_by_coordinates( c2xy, g->J_MAX );
+	c[3] = (Node*) f->test_by_coordinates( c3xy, g->J_MAX );
+	AMR::cells ++;
+	
+	box_list.push_front ( Box(c[0],c[1],c[2],c[3]) );
+	
+      } else {
+	int c1xy [3] = { P_(0) + b_s, P_(1)      , P_(2)       };   // VKT order:
+	int c2xy [3] = { P_(0)      , P_(1) + b_s, P_(2)       };   //   2 3
+	int c3xy [3] = { P_(0) + b_s, P_(1) + b_s, P_(2)       };   //   0 1 (z=0)
+	int c4xy [3] = { P_(0)      , P_(1)      , P_(2) + b_s };   //
+	int c5xy [3] = { P_(0) + b_s, P_(1)      , P_(2) + b_s };   //   6 7
+	int c6xy [3] = { P_(0)      , P_(1) + b_s, P_(2) + b_s };   //   4 5 (z>0)
+	int c7xy [3] = { P_(0) + b_s, P_(1) + b_s, P_(2) + b_s };   //
+	c[1] = (Node*) f->test_by_coordinates( c1xy, g->J_MAX );
+	c[2] = (Node*) f->test_by_coordinates( c2xy, g->J_MAX );
+	c[3] = (Node*) f->test_by_coordinates( c3xy, g->J_MAX );
+	c[4] = (Node*) f->test_by_coordinates( c4xy, g->J_MAX );
+	c[5] = (Node*) f->test_by_coordinates( c5xy, g->J_MAX );
+	c[6] = (Node*) f->test_by_coordinates( c6xy, g->J_MAX );
+	c[7] = (Node*) f->test_by_coordinates( c7xy, g->J_MAX );
+#if (MAKE_TETRAHEDRA == 1)
+	AMR::cells += 6;
 #else
-      int c1xy [3] = { P_(0) + b_s, P_(1)      , P_(2)       };   // VKT order:
-      int c2xy [3] = { P_(0)      , P_(1) + b_s, P_(2)       };   //   2 3
-      int c3xy [3] = { P_(0) + b_s, P_(1) + b_s, P_(2)       };   //   0 1 (z=0)
-      int c4xy [3] = { P_(0)      , P_(1)      , P_(2) + b_s };   //
-      int c5xy [3] = { P_(0) + b_s, P_(1)      , P_(2) + b_s };   //   6 7
-      int c6xy [3] = { P_(0)      , P_(1) + b_s, P_(2) + b_s };   //   4 5 (z>0)
-      int c7xy [3] = { P_(0) + b_s, P_(1) + b_s, P_(2) + b_s };   //
-      c[1] = (Node*) f->test_by_coordinates( c1xy, g->J_MAX );
-      c[2] = (Node*) f->test_by_coordinates( c2xy, g->J_MAX );
-      c[3] = (Node*) f->test_by_coordinates( c3xy, g->J_MAX );
-      c[4] = (Node*) f->test_by_coordinates( c4xy, g->J_MAX );
-      c[5] = (Node*) f->test_by_coordinates( c5xy, g->J_MAX );
-      c[6] = (Node*) f->test_by_coordinates( c6xy, g->J_MAX );
-      c[7] = (Node*) f->test_by_coordinates( c7xy, g->J_MAX );
-#if ( MAKE_TETRAHEDRA == 1 )
-      AMR::cells += 6;
-#else
-      AMR::cells += 1;
+	AMR::cells += 1;
 #endif
-#endif
+	box_list.push_front ( Box(c[0],c[1],c[2],c[3],c[4],c[5],c[6],c[7]) );
+      }
       
 #undef P_                                                    // Some typing acceleration
       
-      box_list.push_front ( Box(c) );
     }
   }
   
@@ -554,9 +647,9 @@ void AMR::create_box_tree () {
   int namrt[3] = { g->FINEST_MESH[0] >> (g->J_MAX-g->J_TREE),
 		   g->FINEST_MESH[1] >> (g->J_MAX-g->J_TREE),
 		   1 };
-#if (SPACEDIM == 3)
-  namrt[2] = g->FINEST_MESH[2] >> ( g->J_MAX-g->J_TREE );
-#endif
+  if (g->DIM_NUM == 3)
+    namrt[2] = g->FINEST_MESH[2] >> ( g->J_MAX-g->J_TREE );
+  
   fprintf ( fb1,"%d %d %d %d %d\n",
 	    g->DIM_NUM,                       // dimension
 	    namrt[0],                         // Mx, My, Mz
@@ -598,97 +691,100 @@ void AMR::create_box_tree () {
 #else                                                        //
 #error Please rename already defined local macros P_         //
 #endif                                                       //
+	  int ar_size;
+	  Node* ar[19];
 	  
-#if (SPACEDIM == 2)
-	  int a_xy [2] = { P_(0) + b_s     , P_(1)            };  // VTK order:
-	  int b_xy [2] = { P_(0)           , P_(1) + b_s      };  //   2 e 3
-	  int c_xy [2] = { P_(0) + b_s     , P_(1) + b_s      };  //   b c d
-	  int d_xy [2] = { P_(0) + (b_s<<1), P_(1) + b_s      };  //   0 a 1
-	  int e_xy [2] = { P_(0) + b_s     , P_(1) + (b_s<<1) };
-	  const int ar_size = 5;
-	  Node* ar[ar_size] = {
-	    /*0 a*/  r->leaves[chi-2],
-	    /*1 b*/  r->leaves[chi-1],
-	    /*2 c*/  r->leaves[chi],
-	    /*3 d*/  (Node*) f->test_by_coordinates ( d_xy, g->J_MAX ),
-	    /*4 e*/  (Node*) f->test_by_coordinates ( e_xy, g->J_MAX )
-	  };
-	  // 	  for (int i=0; i<ar_size; ++i) {
-	  // 	    printf (" %x: ", ar[i]);
-	  // 	    if (ar[i]) printf ("%d %d, id=%d\n",ar[i]->ii[0],ar[i]->ii[1], ar[i]->id);
-	  // 	    else printf ("\n");
-	  // 	  }
-	  //exit(1);
-#else
-	  int a1_ [3] = { P_(0) + b_s     , P_(1)           , P_(2)       };  // VTK order:
-	  int a2_ [3] = { P_(0)           , P_(1) + b_s     , P_(2)       };  //  a1-a7 for
-	  int a3_ [3] = { P_(0) + b_s     , P_(1) + b_s     , P_(2)       };  //  children of 0
-	  int a4_ [3] = { P_(0)           , P_(1)           , P_(2) + b_s };  //  (7 new nodes)
-	  int a5_ [3] = { P_(0) + b_s     , P_(1)           , P_(2) + b_s };  //
-	  int a6_ [3] = { P_(0)           , P_(1) + b_s     , P_(2) + b_s };  //
-	  int a7_ [3] = { P_(0) + b_s     , P_(1) + b_s     , P_(2) + b_s };  //
-          int b120_ [3] = { P_(0) + b_s     , P_(1) + (b_s<<1), P_(2) };        //
-	  int b210_ [3] = { P_(0) + (b_s<<1), P_(1) + b_s     , P_(2) };        //  bABC, (A,B,C = 0,1,2)
-	  int b201_ [3] = { P_(0) + (b_s<<1), P_(1)           , P_(2) + b_s };   //  for all others
-	  int b021_ [3] = { P_(0)           , P_(1) + (b_s<<1), P_(2) + b_s };   //  (12 new nodes)
-	  int b211_ [3] = { P_(0) + (b_s<<1), P_(1) + b_s     , P_(2) + b_s };   //
-	  int b121_ [3] = { P_(0) + b_s     , P_(1) + (b_s<<1), P_(2) + b_s };   //
-	  int b221_ [3] = { P_(0) + (b_s<<1), P_(1) + (b_s<<1), P_(2) + b_s };   //
-	  int b102_ [3] = { P_(0) + b_s     , P_(1)           , P_(2) + (b_s<<1) };  //
-	  int b012_ [3] = { P_(0)           , P_(1) + b_s     , P_(2) + (b_s<<1) };  //
-	  int b112_ [3] = { P_(0) + b_s,      P_(1) + b_s     , P_(2) + (b_s<<1) };  //
-	  int b212_ [3] = { P_(0) + (b_s<<1), P_(1) + b_s     , P_(2) + (b_s<<1) };  //
-	  int b122_ [3] = { P_(0) + b_s,      P_(1) + (b_s<<1), P_(2) + (b_s<<1) };  //
-	  const int ar_size = 19;
-	  Node* ar[ar_size] = {
-	    /* 0  a1 */ r->leaves[chi-6],
-	    /* 1  a2 */ r->leaves[chi-5],
-	    /* 2  a3 */ r->leaves[chi-4],
-	    /* 3  a4 */ r->leaves[chi-3],
-	    /* 4  a5 */ r->leaves[chi-2],
-	    /* 5  a6 */ r->leaves[chi-1],
-	    /* 6  a7 */ r->leaves[chi],
-	    /* 7  b120 */ (Node*) f->test_by_coordinates ( b120_, g->J_MAX ),
-	    /* 8  b210 */ (Node*) f->test_by_coordinates ( b210_, g->J_MAX ),
-	    /* 9  b201 */ (Node*) f->test_by_coordinates ( b201_, g->J_MAX ),
-	    /* 10 b021 */ (Node*) f->test_by_coordinates ( b021_, g->J_MAX ),
-	    /* 11 b211 */ (Node*) f->test_by_coordinates ( b211_, g->J_MAX ),
-	    /* 12 b121 */ (Node*) f->test_by_coordinates ( b121_, g->J_MAX ),
-	    /* 13 b221 */ (Node*) f->test_by_coordinates ( b221_, g->J_MAX ),
-	    /* 14 b102 */ (Node*) f->test_by_coordinates ( b102_, g->J_MAX ),
-	    /* 15 b012 */ (Node*) f->test_by_coordinates ( b012_, g->J_MAX ),
-	    /* 16 b112 */ (Node*) f->test_by_coordinates ( b112_, g->J_MAX ),
-	    /* 17 b212 */ (Node*) f->test_by_coordinates ( b212_, g->J_MAX ),
-	    /* 18 b122 */ (Node*) f->test_by_coordinates ( b122_, g->J_MAX ) };
-#endif
+	  if (g->DIM_NUM == 2) {
+	    //int a_xy [2] = { P_(0) + b_s     , P_(1)            };  // VTK order:
+	    //int b_xy [2] = { P_(0)           , P_(1) + b_s      };  //   2 e 3
+	    //int c_xy [2] = { P_(0) + b_s     , P_(1) + b_s      };  //   b c d
+	    int d_xy [2] = { P_(0) + (b_s<<1), P_(1) + b_s      };    //   0 a 1
+	    int e_xy [2] = { P_(0) + b_s     , P_(1) + (b_s<<1) };
+	    ar_size = 5;
+	    /*0 a*/  ar[0] = r->leaves[chi-2];
+	    /*1 b*/  ar[1] = r->leaves[chi-1];
+	    /*2 c*/  ar[2] = r->leaves[chi];
+	    /*3 d*/  ar[3] = (Node*) f->test_by_coordinates ( d_xy, g->J_MAX );
+	    /*4 e*/  ar[4] = (Node*) f->test_by_coordinates ( e_xy, g->J_MAX );
+	    
+	    // 	  for (int i=0; i<ar_size; ++i) {
+	    // 	    printf (" %x: ", ar[i]);
+	    // 	    if (ar[i]) printf ("%d %d, id=%d\n",ar[i]->ii[0],ar[i]->ii[1], ar[i]->id);
+	    // 	    else printf ("\n");
+	    // 	  }
+	    //exit(1);
+	  } else {
+	    //int a1_ [3] = { P_(0) + b_s     , P_(1)           , P_(2)       };  // VTK order:
+	    //int a2_ [3] = { P_(0)           , P_(1) + b_s     , P_(2)       };  //  a1-a7 for
+	    //int a3_ [3] = { P_(0) + b_s     , P_(1) + b_s     , P_(2)       };  //  children of 0
+	    //int a4_ [3] = { P_(0)           , P_(1)           , P_(2) + b_s };  //  (7 new nodes)
+	    //int a5_ [3] = { P_(0) + b_s     , P_(1)           , P_(2) + b_s };  //
+	    //int a6_ [3] = { P_(0)           , P_(1) + b_s     , P_(2) + b_s };  //
+	    //int a7_ [3] = { P_(0) + b_s     , P_(1) + b_s     , P_(2) + b_s };  //
+	    int b120_ [3] = { P_(0) + b_s     , P_(1) + (b_s<<1), P_(2) };        //
+	    int b210_ [3] = { P_(0) + (b_s<<1), P_(1) + b_s     , P_(2) };        //  bABC, (A,B,C = 0,1,2)
+	    int b201_ [3] = { P_(0) + (b_s<<1), P_(1)           , P_(2) + b_s };   //  for all others
+	    int b021_ [3] = { P_(0)           , P_(1) + (b_s<<1), P_(2) + b_s };   //  (12 new nodes)
+	    int b211_ [3] = { P_(0) + (b_s<<1), P_(1) + b_s     , P_(2) + b_s };   //
+	    int b121_ [3] = { P_(0) + b_s     , P_(1) + (b_s<<1), P_(2) + b_s };   //
+	    int b221_ [3] = { P_(0) + (b_s<<1), P_(1) + (b_s<<1), P_(2) + b_s };   //
+	    int b102_ [3] = { P_(0) + b_s     , P_(1)           , P_(2) + (b_s<<1) };  //
+	    int b012_ [3] = { P_(0)           , P_(1) + b_s     , P_(2) + (b_s<<1) };  //
+	    int b112_ [3] = { P_(0) + b_s,      P_(1) + b_s     , P_(2) + (b_s<<1) };  //
+	    int b212_ [3] = { P_(0) + (b_s<<1), P_(1) + b_s     , P_(2) + (b_s<<1) };  //
+	    int b122_ [3] = { P_(0) + b_s,      P_(1) + (b_s<<1), P_(2) + (b_s<<1) };  //
+	    ar_size = 19;
+	    /* 0  a1 */  ar[0] = r->leaves[chi-6];
+	    /* 1  a2 */  ar[1] = r->leaves[chi-5];
+	    /* 2  a3 */  ar[2] = r->leaves[chi-4];
+	    /* 3  a4 */  ar[3] = r->leaves[chi-3];
+	    /* 4  a5 */  ar[4] = r->leaves[chi-2];
+	    /* 5  a6 */  ar[5] = r->leaves[chi-1];
+	    /* 6  a7 */  ar[6] = r->leaves[chi];
+	    /* 7  b120 */  ar[7] = (Node*) f->test_by_coordinates ( b120_, g->J_MAX );
+	    /* 8  b210 */  ar[8] = (Node*) f->test_by_coordinates ( b210_, g->J_MAX );
+	    /* 9  b201 */  ar[9] = (Node*) f->test_by_coordinates ( b201_, g->J_MAX );
+	    /* 10 b021 */  ar[10] = (Node*) f->test_by_coordinates ( b021_, g->J_MAX );
+	    /* 11 b211 */  ar[11] = (Node*) f->test_by_coordinates ( b211_, g->J_MAX );
+	    /* 12 b121 */  ar[12] = (Node*) f->test_by_coordinates ( b121_, g->J_MAX );
+	    /* 13 b221 */  ar[13] = (Node*) f->test_by_coordinates ( b221_, g->J_MAX );
+	    /* 14 b102 */  ar[14] = (Node*) f->test_by_coordinates ( b102_, g->J_MAX );
+	    /* 15 b012 */  ar[15] = (Node*) f->test_by_coordinates ( b012_, g->J_MAX );
+	    /* 16 b112 */  ar[16] = (Node*) f->test_by_coordinates ( b112_, g->J_MAX );
+	    /* 17 b212 */  ar[17] = (Node*) f->test_by_coordinates ( b212_, g->J_MAX );
+	    /* 18 b122 */  ar[18] = (Node*) f->test_by_coordinates ( b122_, g->J_MAX );
+	  }
 	  if ( test_presence_and_significance ( ar, ar_size ) ) {
 	    bisect_the_box = false;                         // early termination if some nodes are NULL
 	  } else {
-#if (SPACEDIM == 2)
-	    box_list.push_front ( Box(ar[2], ar[3]   , ar[4]   , it->p[3] ) );        // 4 new boxes
-	    box_list.push_front ( Box(ar[1], ar[2]   , it->p[2], ar[4]    ) );        //  in 2-D
-	    box_list.push_front ( Box(ar[0], it->p[1], ar[2]   , ar[3]    ) );
-	    box_list.push_front ( Box(r    , ar[0]   , ar[1]   , ar[2]    ) );
-	    AMR::cells += 3;
-#else
-	    next_box_list.push_back ( Box(r,    ar[0],   ar[1],   ar[2],   ar[3],   ar[4],   ar[5],   ar[6] ) );
-	    next_box_list.push_back ( Box(ar[0],it->p[1],ar[2],   ar[8],   ar[4],   ar[9],   ar[6],   ar[11]) );
-	    next_box_list.push_back ( Box(ar[1],ar[2]   ,it->p[2],ar[7],   ar[5],   ar[6],   ar[10],  ar[12]) ); // in
-	    next_box_list.push_back ( Box(ar[2],ar[8]   ,ar[7]   ,it->p[3],ar[6],   ar[11],  ar[12],  ar[13]) ); // 3D
-	    next_box_list.push_back ( Box(ar[3],ar[4]   ,ar[5]   ,ar[6]   ,it->p[4],ar[14],  ar[15],  ar[16]) ); // 8 new
-	    next_box_list.push_back ( Box(ar[4],ar[9]   ,ar[6]   ,ar[11]  ,ar[14]  ,it->p[5],ar[16],  ar[17]) ); // boxes
-	    next_box_list.push_back ( Box(ar[5],ar[6]   ,ar[10]  ,ar[12]  ,ar[15]  ,ar[16]  ,it->p[6],ar[18]) );
-	    next_box_list.push_back ( Box(ar[6],ar[11]  ,ar[12]  ,ar[13]  ,ar[16]  ,ar[17]  ,ar[18]  ,it->p[7]) );
-	    
-	    // 	  printf ( "(%d %d %d) ...  (%d %d %d), pushed back to next_box_list\n",
-	    // 		   a7->ii[0],a7->ii[1],a7->ii[2],  r->ii[0],r->ii[1],r->ii[2] );
-	    
+
+
+
+	    if (g->DIM_NUM == 2) {
+	      box_list.push_front ( Box(ar[2], ar[3]   , ar[4]   , it->p[3] ) );        // 4 new boxes
+	      box_list.push_front ( Box(ar[1], ar[2]   , it->p[2], ar[4]    ) );        //  in 2-D
+	      box_list.push_front ( Box(ar[0], it->p[1], ar[2]   , ar[3]    ) );
+	      box_list.push_front ( Box(r    , ar[0]   , ar[1]   , ar[2]    ) );
+	      AMR::cells += 3;
+	    } else {
+	      next_box_list.push_back ( Box(r,    ar[0],   ar[1],   ar[2],   ar[3],   ar[4],   ar[5],   ar[6] ) );
+	      next_box_list.push_back ( Box(ar[0],it->p[1],ar[2],   ar[8],   ar[4],   ar[9],   ar[6],   ar[11]) );
+	      next_box_list.push_back ( Box(ar[1],ar[2]   ,it->p[2],ar[7],   ar[5],   ar[6],   ar[10],  ar[12]) ); // in
+	      next_box_list.push_back ( Box(ar[2],ar[8]   ,ar[7]   ,it->p[3],ar[6],   ar[11],  ar[12],  ar[13]) ); // 3D
+	      next_box_list.push_back ( Box(ar[3],ar[4]   ,ar[5]   ,ar[6]   ,it->p[4],ar[14],  ar[15],  ar[16]) ); // 8 new
+	      next_box_list.push_back ( Box(ar[4],ar[9]   ,ar[6]   ,ar[11]  ,ar[14]  ,it->p[5],ar[16],  ar[17]) ); // boxes
+	      next_box_list.push_back ( Box(ar[5],ar[6]   ,ar[10]  ,ar[12]  ,ar[15]  ,ar[16]  ,it->p[6],ar[18]) );
+	      next_box_list.push_back ( Box(ar[6],ar[11]  ,ar[12]  ,ar[13]  ,ar[16]  ,ar[17]  ,ar[18]  ,it->p[7]) );
+	      
+	      // 	  printf ( "(%d %d %d) ...  (%d %d %d), pushed back to next_box_list\n",
+	      // 		   a7->ii[0],a7->ii[1],a7->ii[2],  r->ii[0],r->ii[1],r->ii[2] );
+	      
 #if ( MAKE_TETRAHEDRA == 1 )
-	    AMR::cells += 42;
+	      AMR::cells += 42;
 #else
-	    AMR::cells += 7;
+	      AMR::cells += 7;
 #endif
-#endif
+	    }
 #undef P_                                                    // Some typing acceleration
 	    
 	    box_list.erase (it--);
@@ -771,6 +867,7 @@ bool AMR::test_presence_and_significance (Node* n[], int length) {
 //-----------------------------------------------------------------------------------
 // Number all the nodes only (action_flag == 0)
 // Write data into temporary arrays (action_flag == 1)
+// 2 or 3D
 void AMR::set_points_plot3d (const int action_flag, float*xyz, float*var) {
   //
   // size = 0 by AMR constructor (for the first call only)
@@ -796,9 +893,9 @@ void AMR::set_points_plot3d (const int action_flag, float*xyz, float*var) {
     case 1:
       xyz [node->vid]           = (float) node->ii[0];     // write coordinates
       xyz [node->vid+size]      = (float) node->ii[1];
-#if (SPACEDIM == 3)
-      xyz [node->vid+size+size] = (float) node->ii[2];
-#endif
+      if (g->DIM_NUM == 3)
+	xyz [node->vid+size+size] = (float) node->ii[2];
+      
       for (int i=0; i<g->VAL_NUM; ++i)                     // write variables
 	var [node->vid + size*i] = node->val[i];
       for (int i=0; i<g->VAL_NUM_I; ++i)
@@ -827,9 +924,9 @@ void AMR::set_points_plot3d (const int action_flag, float*xyz, float*var) {
 	  case 1:
 	    xyz [node->vid]           = (float) node->ii[0];     // write coordinates
 	    xyz [node->vid+size]      = (float) node->ii[1];
-#if (SPACEDIM == 3)
-	    xyz [node->vid+size+size] = (float) node->ii[2];
-#endif
+	    if (g->DIM_NUM == 3)
+	      xyz [node->vid+size+size] = (float) node->ii[2];
+	    
 	    for (int i=0; i<g->VAL_NUM; ++i)                      // write variables
 	      var [node->vid + size*i] = node->val[i];
 	    for (int i=0; i<g->VAL_NUM_I; ++i)
@@ -938,22 +1035,17 @@ void AMR::set_points (FILE *file, const bool binary, const int val_index) {
 // 2 or 3-D
 inline void AMR::vtk_print_point (Node* n, FILE* f, const bool b) {
   if (b) {
-    int tmp [3] = { htonl ( n->ii[0] ), htonl ( n->ii[1] ),
-#if (SPACEDIM == 2)
-		    0
-#else
-		    htonl ( n->ii[2] )
-#endif
-    };
+    int tmp [3] = { htonl ( n->ii[0] ), htonl ( n->ii[1] ), 0 };
+    if (g->DIM_NUM == 3)
+      tmp[2] = htonl ( n->ii[2] );
+    
     fwrite (tmp, sizeof(int), 3, f);
-  } else
-    fprintf (f,  "%d %d %d ", n->ii[0], n->ii[1],
-#if (SPACEDIM == 2)
-	     0
-#else
-	     n->ii[2]
-#endif
-	     );
+  } else {
+    int n3 = 0;
+    if (g->DIM_NUM == 3)
+      n3 = n->ii[2];
+    fprintf (f,  "%d %d %d ", n->ii[0], n->ii[1], n3 );
+  }
 }
 
 
@@ -992,77 +1084,17 @@ void AMR::vtk_print_point_data (Node *n, FILE *f, const bool b, const int i) {
 
 
 
-
-
-/***********************************************************/
-#elif (SPACEDIM == 1)                        /*  1-D case  */
-/***********************************************************/
-/*
-  Data will be sorted by the coordinate
-  and printed in text format (*.dat)
-  to be used with XMGR or similar software
-*/
 //-----------------------------------------------------------------------------------
-AMR::AMR ( Forest *f_, const Global_variables *g_ ) :
-  f(f_), g(g_), string_header("#"), size(0)
-{
-  if (g->DIM_NUM != 1) {
-    fprintf (stderr,
-	     "AMR writer is %dD, the database is %dD, change SPACEDIM in amr.h:15 and recompile\n",
-	     1,g->DIM_NUM);
-    exit (1);
+void AMR::set_string_header (const char* c) {
+  string_header = c;
+  if (string_header.size () > 255) {
+    printf ("AMR comment exceeded 255 characters and has been truncated.\n");
+    string_header.erase(256);
   }
 }
 
-
 //-----------------------------------------------------------------------------------
-// 1D
-void AMR::write_amr_plot3d (const char* c, const char* ft) {
-  write_amr ( c,ft );
-}
-
-//-----------------------------------------------------------------------------------
-// 1D
-// non-periodic case only
-void AMR::write_amr (const char* c, const char* file_type) {
-  std::string filename = c;
-  filename += ".dat";                         // 1D extension for XMGR's ASCI format
-
-  if ( file_type[0] == 'b' )
-    printf ("Only XMGR's ASCI format is supported for 1D\n");
-  
-  FILE *f;
-  if ((f = fopen (filename.c_str(),"w")) == 0) {
-    fprintf(stderr,  "Error: opening file: %s\n", filename.c_str());
-    exit(1);
-  }
-  printf ("Opening file %s ... ",filename.c_str());
-  fprintf (f,  "#  ASCI file to be open with XMGR or similar software.\n");
-  fprintf (f,  "#  Sorted by 1D coordinate data vector:\n");
-  fprintf (f,  "#  %s\n",string_header.c_str());
-  
-  printf ("allocating ... ");
-  fill_record_vector ();
-  printf ("sorting ... ");
-  sort (rec.begin(), rec.end());
-  printf ("writing ... ");
-  for (it = rec.begin(); it != rec.end(); ++it) {
-    fprintf (f,  "%d\t",it->node->ii[0]);            // write integer coordinate index
-    for (int i=0; i<g->VAL_NUM; ++i)                 // write real function
-      fprintf (f,  "%e\t",it->node->val[i]);
-    for (int i=0; i<g->VAL_NUM_I; ++i)               // write integer function
-      fprintf (f,  "%d\t",it->node->ival[i]);
-    fprintf (f,  "\n");
-  }
-  fclose (f);
-  printf ("deallocating ... ");
-  rec.clear ();
-  printf ("done\n");
-}
-
-
-//-----------------------------------------------------------------------------------
-// 1D
+// fill 1D records
 void AMR::fill_record_vector () {
   rec.clear ();
   f->count_nodes_to_visualize ();
@@ -1130,22 +1162,5 @@ void AMR::fill_record_vector () {
 	       size,rec.size());
       exit(1);
     }
-  }
-}
-
-
-/***********************************************************/
-#endif
-/***********************************************************/
-
-
-
-
-//-----------------------------------------------------------------------------------
-void AMR::set_string_header (const char* c) {
-  string_header = c;
-  if (string_header.size () > 255) {
-    printf ("AMR comment exceeded 255 characters and has been truncated.\n");
-    string_header.erase(256);
   }
 }

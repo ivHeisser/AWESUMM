@@ -32,4 +32,4 @@ distclean:
 	@\rm -rf TEST_LOGS ; \
 	(cd util && gmake distclean); \
 	(\sh util/clean_results.sh); \
-	(\rm -rf */$(CLEANFLS)  */wlt_3d*.out  */TEST.REPORT  */TEST_LOGS  TEST_LOGS  *~ */*~ */*/*~)
+	(\rm -rf */$(CLEANFLS)  */*.out  */TEST.REPORT  */TEST_LOGS  TEST_LOGS  *~ */*~ */*/*~)

@@ -11,6 +11,8 @@ list_ca="\
 	EllipticTest1/case_elliptic_poisson \
 	channel_incompressible/case_channel_incompressible \
 	channel_compressible/channel_compressible"
+#list_ca="SmallVortexArrayTest1/case_small_vortex_array"
+#echo "DO NOT FORGET TO CHANGE IT"
 list_ta="\
 	wlt_3d \
 	inter \
