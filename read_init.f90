@@ -105,11 +105,11 @@ PRINT *,'nxyz_init ' , nxyz_init
         PRINT *,'Setting resolution from j_init'
 
         !calculate initial non-adaptive resolution from levels and M
-        nxyz_init(1:2)=mxyz(1:2)*2**(j_init-1) 
-        nxyz_init(3)=mxyz(3)*2**(jd*(j_init-1))
+        nxyz_init = 0
+        nxyz_init(1:dim)=mxyz(1:dim)*2**(j_init-1) 
 
      END IF
-     PRINT *,'Input data field resolution ',nxyz_init(1),nxyz_init(2),nxyz_init(3)
+     PRINT *,'Input data field resolution ',nxyz_init
 
      !
      ! Check the size of the input field will work.

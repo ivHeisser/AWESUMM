@@ -1,29 +1,27 @@
 !*********************************************************
-! nxyz(3) - # of points at the finest level at coresponding directions
+! nxyz(1:max_dim) - # of points at the finest level at coresponding directions
 ! indx, indx_old - indicies of active points on non-adaptive grid (old for the previous time step)
 ! lv(0:j_lev) - show the boundaries of grid points in the 1-d vector of the solution
 ! lvj(0:j_lev) - the same as above but regrouped for use in V-cycle calculation
-! nlv(1:4,1:nwlt) - indecies of the points in 1%-d array corresponding to j level, for faster wavelet transform
-!           i = nlv(1,k)
-!           ix   = nlv(2,k)
-!           iy   = nlv(3,k)
-!           iz   = nlv(4,k)
+! nlv(0:dim,1:nwlt) - indecies of the points in 1%-d array corresponding to j level, for faster wavelet transform
+!           i = nlv(0,k)
+!           ix_idim   = nlv(idim,k)
 ! note that points are stored level by level with boundary points stored after all internal points are stored 
-! nlvj(1:4,1:nwlt) - analagous to nlv, but used for V-cycle calculations
-! lvx_****, lvy_*** boundaries for points to do wavelet transform, analogous to lv
-! nlvx_****, nlvy_*** boundaries for points to do wavelet transform, analogous to nlv
+! nlvj(0:dim,1:nwlt) - analagous to nlv, but used for V-cycle calculations
+! nlvD(1:4*dim,1:nwlt,0:n_df) - array of bounds for finding derivatives using different stencils, meth=0,n_df
+! lvxyz_**** boundaries for points to do wavelet transform, analogous to lv
+! nlvxyz_****(boundaries for points to do wavelet transform, analogous to nlv
 ! h - grid spacing for different levels an directions, used only if grid is uniform
 ! wgh** - different weights for interpolation and derivative calculations
-!   wgh_updt(-2*n_updt:2*n_updt,0:MAXVAL(nxyz),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3) 0:1 low and high order method
-!   wgh_prdct(-2*n_prdct:2*n_prdct,0:MAXVAL(nxyz),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3)
-!   wgh_df(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3)
-!   wgh_d2f(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3) 
-! xx(:,3) - coordinates on non-adaptive grid in corresponding directions
-! x(1:nwlt,1:3) are the adaptive grid point coordinates in real space
-! wrk - working array (use 3d working array in this version )
-! i_c, i_d - logical array for mask
-! jd - if 2D jd = 0, if 3D jd = 1 used to force loops to one pass in 2D
-!--------------- Poisson solver ----------------------------
+!   wgh_updt(-2*n_updt:2*n_updt,0:MAXVAL(nxyz(1:dim)),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:dim) 0:1 low and high order method
+!   wgh_prdct(-2*n_prdct:2*n_prdct,0:MAXVAL(nxyz(1:dim)),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:dim)
+!   wgh_df(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz(1:dim)),j_lev,0:n_df,1:dim)
+!   wgh_d2f(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz(1:dim)),j_lev,0:n_df,1:dim) 
+! xx(:,dim) - coordinates on non-adaptive grid in corresponding directions
+! x(1:nwlt,1:dim) are the adaptive grid point coordinates in real space
+! rwrk - working array (use 1d working array in this version )
+! c_mask, d_mask - logical array for mask
+!--------------- Poisson solver ---------------------------
 ! lv_intrnl - analogous to lv, but contains only internal points
 ! lv_bnd - analogous to lv but contains only boundary points, lv_bnd(i ,bnd,level) 
 !          where bnd = (1=xmin,2=xmax,3=ymin,4=ymax,5=zmin,6=zmax )
@@ -55,10 +53,8 @@ MODULE wlt_trns_mod
   REAL (pr), DIMENSION (:,:,:,:,:,:), ALLOCATABLE :: wgh_updt, wgh_prdct !wlt transform weights
   REAL (pr), DIMENSION (:,:,:,:,:,:), ALLOCATABLE :: wgh_updt_interp, wgh_prdct_interp !wlt transform weights for c_wlt_trns_interp()
   REAL (pr), DIMENSION (:,:,:,:,:), ALLOCATABLE :: wgh_df, wgh_d2f
-  REAL (pr), DIMENSION (:,:,:), ALLOCATABLE :: wrk
   REAL (pr), DIMENSION (:), ALLOCATABLE :: rwrk
   INTEGER, DIMENSION (:), ALLOCATABLE :: iwrk
-  LOGICAL  , DIMENSION (:,:,:), ALLOCATABLE :: i_c, i_d
   LOGICAL  , DIMENSION (:), ALLOCATABLE :: c_mask, d_mask
   LOGICAL :: i_c_init
 
@@ -105,8 +101,8 @@ SUBROUTINE c_wlt_trns_wrk(u_in, u_out,  indx_in, indx_out, nwlt_in, nwlt_out, j_
   INTEGER, INTENT(IN) :: nwlt_in, nwlt_out, j_in, j_out, j_lev_in, j_lev_out, wlt_fmly, i_coef
   REAL (pr), DIMENSION (1:nwlt_in), INTENT (IN) :: u_in
   REAL (pr), DIMENSION (1:nwlt_out), INTENT (OUT) :: u_out
-  INTEGER, DIMENSION (1:nwlt_in,1:3), INTENT(IN) :: indx_in
-  INTEGER, DIMENSION (1:nwlt_out,1:3), INTENT(IN) :: indx_out
+  INTEGER, DIMENSION (1:nwlt_in,1:dim), INTENT(IN) :: indx_in
+  INTEGER, DIMENSION (1:nwlt_out,1:dim), INTENT(IN) :: indx_out
   INTEGER :: i,ii,j,inum,idenom,ibndr
   INTEGER :: trnsf_type
   INTEGER :: ix
@@ -162,10 +158,10 @@ SUBROUTINE c_wlt_trns_wrk(u_in, u_out,  indx_in, indx_out, nwlt_in, nwlt_out, j_
         ! Do the wlt transform for level j
         !
         
-        call c_wlt_trns_aux(MAXVAL(nxyz), dim , j, j_lev_in, nxyz,&
+        call c_wlt_trns_aux(MAXVAL(nxyz(1:dim)), j, j_lev_in, nxyz(1:dim),&
 		     lvxyz_odd(:,:,wlt_fmly,trnsf_type), nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), &
              lvxyz_even(:,:,wlt_fmly,trnsf_type), nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
-             n_prdct, n_updt, wgh_prdct, wgh_updt, wlt_fmly, trnsf_type,jd, prd,i_coef )
+             n_prdct, n_updt,   wlt_fmly, trnsf_type, i_coef )
 
      END DO
 
@@ -215,10 +211,10 @@ SUBROUTINE c_wlt_trns_wrk(u_in, u_out,  indx_in, indx_out, nwlt_in, nwlt_out, j_
         !
         ! Do the wlt transform for level j
         !
-        call c_wlt_trns_aux(MAXVAL(nxyz), dim , j, j_lev_out, &
-		     nxyz,lvxyz_odd(:,:,wlt_fmly,trnsf_type), nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), &
+        call c_wlt_trns_aux(MAXVAL(nxyz(1:dim)), j, j_lev_out, &
+		     nxyz(1:dim),lvxyz_odd(:,:,wlt_fmly,trnsf_type), nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), &
              lvxyz_even(:,:,wlt_fmly,trnsf_type), nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
-             n_prdct, n_updt, wgh_prdct, wgh_updt, wlt_fmly, trnsf_type,jd, prd,i_coef )
+             n_prdct, n_updt,   wlt_fmly, trnsf_type, i_coef )
      END DO
 
      !put result into u_out
@@ -345,22 +341,39 @@ SUBROUTINE wlt_filt(u, nwlt, j_in, j_filt, regime)
      DO ibndr=1,2*dim
         u(lv_bnd(0,ibndr,j_filt):lv_bnd(1,ibndr,j_in)) = 0.0_pr
      END DO
-   ELSE IF(regime == 1 .AND. j_filt < j_in ) THEN ! zonal filtering (filtering outside of the zone)
+  ELSE IF(regime == 1 .AND. j_filt < j_in ) THEN ! zonal filtering (filtering outside of the zone)
       DO i = lv_intrnl(j_filt)+1,lv_intrnl(j_in)
-         IF( .NOT.(xyzzone(1,1)<=x(i,1).AND.x(i,1)<=xyzzone(2,1).AND. &
+         IF (dim == 1) THEN
+            IF( .NOT.(xyzzone(1,1)<=x(i,1).AND.x(i,1)<=xyzzone(2,1))) u(i)=0.0_pr 
+         END IF 
+         IF (dim == 2) THEN
+            IF( .NOT.(xyzzone(1,1)<=x(i,1).AND.x(i,1)<=xyzzone(2,1).AND. &
+              xyzzone(1,2)<=x(i,2).AND.x(i,2)<=xyzzone(2,2))) u(i)=0.0_pr 
+         END IF 
+         IF (dim == 3) THEN
+            IF( .NOT.(xyzzone(1,1)<=x(i,1).AND.x(i,1)<=xyzzone(2,1).AND. &
               xyzzone(1,2)<=x(i,2).AND.x(i,2)<=xyzzone(2,2).AND. &
-              xyzzone(1,3)<=x(i,3).AND.x(i,3)<=xyzzone(2,3))) THEN 
-            u(i)=0.0_pr 
+              xyzzone(1,3)<=x(i,3).AND.x(i,3)<=xyzzone(2,3))) u(i)=0.0_pr 
          END IF 
       END DO
       DO ibndr=1,2*dim
          DO i = lv_bnd(0,ibndr,j_filt),lv_bnd(1,ibndr,j_in)
-         IF( .NOT.(xyzzone(1,1)<=x(i,1).AND.x(i,1)<=xyzzone(2,1).AND. &
-              xyzzone(1,2)<=x(i,2).AND.x(i,2)<=xyzzone(2,2).AND. &
-              xyzzone(1,3)<=x(i,3).AND.x(i,3)<=xyzzone(2,3))) THEN 
-            u(i)=0.0_pr
+         IF (dim == 1) THEN
+            IF( .NOT.(xyzzone(1,1)<=x(i,1).AND.x(i,1)<=xyzzone(2,1))) u(i)=0.0_pr 
          END IF 
-         END DO
+         IF (dim == 2) THEN
+            IF( .NOT.(xyzzone(1,1)<=x(i,1).AND.x(i,1)<=xyzzone(2,1).AND. &
+              xyzzone(1,2)<=x(i,2).AND.x(i,2)<=xyzzone(2,2))) u(i)=0.0_pr 
+         END IF 
+         IF (dim == 3) THEN
+            IF( .NOT.(xyzzone(1,1)<=x(i,1).AND.x(i,1)<=xyzzone(2,1).AND. &
+              xyzzone(1,2)<=x(i,2).AND.x(i,2)<=xyzzone(2,2).AND. &
+              xyzzone(1,3)<=x(i,3).AND.x(i,3)<=xyzzone(2,3))) u(i)=0.0_pr 
+         END IF 
+!!$         IF( .NOT.(xyzzone(1,1)<=x(i,1).AND.x(i,1)<=xyzzone(2,1).AND. &
+!!$              xyzzone(1,2)<=x(i,2).AND.x(i,2)<=xyzzone(2,2).AND. &
+!!$              xyzzone(1,3)<=x(i,3).AND.x(i,3)<=xyzzone(2,3))) u(i)=0.0_pr
+        END DO
       END DO
    END IF
 END SUBROUTINE wlt_filt
@@ -389,9 +402,10 @@ SUBROUTINE mdl_filt_EPSplus( filt_mask, u_in, scl, leps, ne_local)
 
 
   i_c_init = .FALSE. ! tell significant_wlt() to redefine new grid for i_c if necessary
-  i_c = .FALSE.
+!!$  i_c = .FALSE.
+  c_mask = .FALSE.
   DO ie = 1, ne_local
-     CALL significant_wlt (u_in(1:nwlt,ie), scl(ie)*leps, nwlt, j_lev, j_lev, j_mx, j_mn, nxyz)
+     CALL significant_wlt (u_in(1:nwlt,ie), scl(ie)*leps, nwlt, j_lev, j_lev, j_mx, j_mn, nxyz(1:dim))
   END DO
 
   DO ie = 1, ne_local
@@ -399,7 +413,7 @@ SUBROUTINE mdl_filt_EPSplus( filt_mask, u_in, scl, leps, ne_local)
              ij_adj, adj_type, j_lev, j_lev, j_mn, j_mx, ie, ne_local )
   END DO
 
-  CALL reconstr_check (c_mask, HIGH_ORDER, NORMAL, nxyz, j_lev)
+  CALL reconstr_check (c_mask, PRODUCT(nxyz(1:dim)+1-prd(1:dim)), HIGH_ORDER, NORMAL, nxyz(1:dim), j_lev)
 
 !!$  FORALL (i=1:nwlt, i_c(indx(i,1),indx(i,2),indx(i,3)) ) 
 !!$     filt_mask(i) = 1.0_pr
@@ -533,10 +547,10 @@ SUBROUTINE c_diff_fast_wrk(do_ie, u, du, d2u, j_in, nlocal, ie, meth, id)
      !
      ! Do the wlt transform for level j
      !
-     call c_wlt_trns_aux(MAXVAL(nxyz), dim , j, j_lev, nxyz,&
+     call c_wlt_trns_aux(MAXVAL(nxyz(1:dim)), j, j_lev, nxyz(1:dim),&
           lvxyz_odd(:,:,wlt_fmly,trnsf_type),  nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), &
           lvxyz_even(:,:,wlt_fmly,trnsf_type), nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
-          n_prdct, n_updt, wgh_prdct, wgh_updt, wlt_fmly, trnsf_type,jd, prd, WLT_TRNS_FWD )
+          n_prdct, n_updt,   wlt_fmly, trnsf_type, WLT_TRNS_FWD )
 
   END DO
 !
@@ -551,19 +565,19 @@ SUBROUTINE c_diff_fast_wrk(do_ie, u, du, d2u, j_in, nlocal, ie, meth, id)
      !----------------- Calculation of first derivative ---------------
      !
      IF(INT(ID/10) == 1 ) THEN
-        IF(j < j_in)  CALL diff_aux (MAXVAL(nxyz), duh, wgh_df, lv, nlv, nlvD, nwlt, j, meth, 1)
+        IF(j < j_in)  CALL diff_aux (MAXVAL(nxyz(1:dim)), duh, wgh_df, lv, nlv, nlvD, nwlt, j, meth, 1)
         
         !calculate finest level derivative
-        IF(j == j_in) CALL diff_aux (MAXVAL(nxyz), duh, wgh_df, lvj, nlvj, nlvjD, nwltj, j, meth, 1)
+        IF(j == j_in) CALL diff_aux (MAXVAL(nxyz(1:dim)), duh, wgh_df, lvj, nlvj, nlvjD, nwltj, j, meth, 1)
      END IF
      !
      !----------------- Calculation of second derivative ---------------
      !
      IF(MOD(ID,10) == 1 ) THEN
-        IF(j < j_in)  CALL diff_aux (MAXVAL(nxyz), d2uh, wgh_d2f, lv, nlv, nlvD, nwlt, j, meth, 2)
+        IF(j < j_in)  CALL diff_aux (MAXVAL(nxyz(1:dim)), d2uh, wgh_d2f, lv, nlv, nlvD, nwlt, j, meth, 2)
 
         !calculate finest level derivative
-        IF(j == j_in) CALL diff_aux (MAXVAL(nxyz), d2uh, wgh_d2f, lvj, nlvj, nlvjD, nwltj, j, meth, 2)
+        IF(j == j_in) CALL diff_aux (MAXVAL(nxyz(1:dim)), d2uh, wgh_d2f, lvj, nlvj, nlvjD, nwltj, j, meth, 2)
      END IF
      !iz = 0 
      !
@@ -571,10 +585,10 @@ SUBROUTINE c_diff_fast_wrk(do_ie, u, du, d2u, j_in, nlocal, ie, meth, id)
      !        
      IF( j < j_in ) THEN
 
-        call c_wlt_trns_aux(MAXVAL(nxyz), dim , j, j_lev, nxyz,&
+        call c_wlt_trns_aux(MAXVAL(nxyz(1:dim)), j, j_lev, nxyz(1:dim),&
           lvdxyz_odd(:,:,wlt_fmly),  nlvdxyz_odd(:,:,:,wlt_fmly), &
           lvdxyz_even(:,:,wlt_fmly), nlvdxyz_even(:,:,:,wlt_fmly), &
-          n_prdct, n_updt, wgh_prdct, wgh_updt, wlt_fmly, trnsf_type,jd, prd, WLT_TRNS_INV )
+          n_prdct, n_updt,   wlt_fmly, trnsf_type, WLT_TRNS_INV )
 
      END IF
 
@@ -593,54 +607,24 @@ SUBROUTINE c_diff_fast_wrk(do_ie, u, du, d2u, j_in, nlocal, ie, meth, id)
         d2u(do_ie,lv_bnd(2,ibndr,j_in):lv_bnd(3,ibndr,j_in),1:dim) = d2uh(lv_bnd(0,ibndr,1):lv_bnd(1,ibndr,j_in),1:dim)
      END DO
   END IF
-
-
   !
   !******************** Cleaning wrk ***************************************
   !
-
-!!$  IF( dim == 3 ) THEN
-!!$     idim = 3
-!!$     DO i=1,lvdxyz_even(MIN(j_in-1,j_lev),idim,wlt_fmly)
-!!$        wrk(nlvdxyz_even(1,idim,i,wlt_fmly),nlvdxyz_even(2,idim,i,wlt_fmly),nlvdxyz_even(4,idim,i,wlt_fmly)) = 0.0_pr
-!!$     END DO
-!!$     DO i=1,lvdxyz_odd(MIN(j_in-1,j_lev),idim,wlt_fmly)
-!!$        wrk(nlvdxyz_odd(1,idim,i,wlt_fmly),nlvdxyz_odd(2,idim,i,wlt_fmly),nlvdxyz_odd(4,idim,i,wlt_fmly)) = 0.0_pr
-!!$     END DO
-!!$  END IF
-!!$  idim = 2
-!!$  DO i=1,lvdxyz_even(MIN(j_in-1,j_lev),idim,wlt_fmly)
-!!$     wrk(nlvdxyz_even(1,idim,i,wlt_fmly),nlvdxyz_even(4,idim,i,wlt_fmly),nlvdxyz_even(3,idim,i,wlt_fmly)) = 0.0_pr
-!!$  END DO
-!!$  DO i=1,lvdxyz_odd(MIN(j_in-1,j_lev),idim,wlt_fmly)
-!!$     wrk(nlvdxyz_odd(1,idim,i,wlt_fmly),nlvdxyz_odd(4,idim,i,wlt_fmly),nlvdxyz_odd(3,idim,i,wlt_fmly)) = 0.0_pr
-!!$  END DO
-!!$  idim = 1
-!!$  DO i=1,lvdxyz_even(MIN(j_in-1,j_lev),idim,wlt_fmly)
-!!$     wrk(nlvdxyz_even(4,idim,i,wlt_fmly),nlvdxyz_even(2,idim,i,wlt_fmly),nlvdxyz_even(3,idim,i,wlt_fmly)) = 0.0_pr
-!!$  END DO
-!!$  DO i=1,lvdxyz_odd(MIN(j_in-1,j_lev),idim,wlt_fmly)
-!!$     wrk(nlvdxyz_odd(4,idim,i,wlt_fmly),nlvdxyz_odd(2,idim,i,wlt_fmly),nlvdxyz_odd(3,idim,i,wlt_fmly)) = 0.0_pr
-!!$  END DO
-
   DO idim=1,dim
      DO i=1,lvdxyz_even(MIN(j_in-1,j_lev),idim,wlt_fmly)
-        ixyz(1:dim_tmp) = nlvdxyz_even(1:dim_tmp,idim,i,wlt_fmly)
-        ixyz(idim) = nlvdxyz_even(dim_tmp+1,idim,i,wlt_fmly)
+        ixyz(1:dim) = nlvdxyz_even(1:dim,idim,i,wlt_fmly)
+        ixyz(idim) = nlvdxyz_even(dim+1,idim,i,wlt_fmly)
         rwrk(1+DOT_PRODUCT(i_p_in(0:dim-1),ixyz(1:dim))) = 0.0_pr
      END DO
      DO i=1,lvdxyz_odd(MIN(j_in-1,j_lev),idim,wlt_fmly)
-        ixyz(1:dim_tmp) = nlvdxyz_odd(1:dim_tmp,idim,i,wlt_fmly)
-        ixyz(idim) = nlvdxyz_odd(dim_tmp+1,idim,i,wlt_fmly)
+        ixyz(1:dim) = nlvdxyz_odd(1:dim,idim,i,wlt_fmly)
+        ixyz(idim) = nlvdxyz_odd(dim+1,idim,i,wlt_fmly)
         rwrk(1+DOT_PRODUCT(i_p_in(0:dim-1),ixyz(1:dim))) = 0.0_pr
      END DO
   END DO
-
-
-
-
+  !
   !**************************************************************************
-
+  !
 !Added by Oleg feb 20,2003. Not all the points were zeroed on the coarsest level
   IF(j_in == 1) THEN
      DO i=1,lv_intrnl(j_in)
@@ -688,22 +672,22 @@ SUBROUTINE c_diff_diag( du, d2u, j_in, nlocal, meth, meth1, ID)
      !----------------- Calculation of first derivative ---------------
      !
      IF(INT(ABS(ID)/10) == 1) THEN
-        IF(j < j_in)  CALL diff_diag_aux (MAXVAL(nxyz), duh, wgh_df, lv, nlv, nlvD, nwlt, j, meth, meth, 1)
-        IF(j == j_in) CALL diff_diag_aux (MAXVAL(nxyz), duh, wgh_df, lvj, nlvj, nlvjD, nwltj, j, meth, meth, 1)
+        IF(j < j_in)  CALL diff_diag_aux (MAXVAL(nxyz(1:dim)), duh, wgh_df, lv, nlv, nlvD, nwlt, j, meth, meth, 1)
+        IF(j == j_in) CALL diff_diag_aux (MAXVAL(nxyz(1:dim)), duh, wgh_df, lvj, nlvj, nlvjD, nwltj, j, meth, meth, 1)
      END IF
      !
      !----------------- Calculation of second derivative D^2 ---------------
      !
      IF(MOD(ID,10) == 1 .AND. ID > 0) THEN
-        IF(j < j_in)  CALL diff_diag_aux (MAXVAL(nxyz), d2uh, wgh_d2f, lv, nlv, nlvD, nwlt, j, meth, meth, 2)
-        IF(j == j_in) CALL diff_diag_aux (MAXVAL(nxyz), d2uh, wgh_d2f, lvj, nlvj, nlvjD, nwltj, j, meth, meth, 2)
+        IF(j < j_in)  CALL diff_diag_aux (MAXVAL(nxyz(1:dim)), d2uh, wgh_d2f, lv, nlv, nlvD, nwlt, j, meth, meth, 2)
+        IF(j == j_in) CALL diff_diag_aux (MAXVAL(nxyz(1:dim)), d2uh, wgh_d2f, lvj, nlvj, nlvjD, nwltj, j, meth, meth, 2)
      END IF
      !
      !----------------- Calculation of second derivative DD ---------------
      !
      IF(MOD(-ID,10) == 1 .AND. ID < 0) THEN
-        IF(j < j_in)  CALL diff_diag_aux (MAXVAL(nxyz), d2uh, wgh_df, lv, nlv, nlvD, nwlt, j, meth, meth1, 3)
-        IF(j == j_in) CALL diff_diag_aux (MAXVAL(nxyz), d2uh, wgh_df, lvj, nlvj, nlvjD, nwltj, j, meth, meth1, 3)
+        IF(j < j_in)  CALL diff_diag_aux (MAXVAL(nxyz(1:dim)), d2uh, wgh_df, lv, nlv, nlvD, nwlt, j, meth, meth1, 3)
+        IF(j == j_in) CALL diff_diag_aux (MAXVAL(nxyz(1:dim)), d2uh, wgh_df, lvj, nlvj, nlvjD, nwltj, j, meth, meth1, 3)
      END IF
   END DO
 
@@ -749,8 +733,8 @@ SUBROUTINE c_diff_diag_bnd(du, d2u, j_in, nlocal, meth)
      !
      !----------------- Calculation of first derivative ---------------
      !
-        IF(j < j_in)  CALL diff_diag_bnd_aux (MAXVAL(nxyz), duh, wgh_df, wgh_d2f, lv, nlv, nlvD, nwlt, j, meth)
-        IF(j == j_in) CALL diff_diag_bnd_aux (MAXVAL(nxyz), duh, wgh_df, wgh_d2f, lvj, nlvj, nlvjD, nwltj, j, meth)
+        IF(j < j_in)  CALL diff_diag_bnd_aux (MAXVAL(nxyz(1:dim)), duh, wgh_df, wgh_d2f, lv, nlv, nlvD, nwlt, j, meth)
+        IF(j == j_in) CALL diff_diag_bnd_aux (MAXVAL(nxyz(1:dim)), duh, wgh_df, wgh_d2f, lvj, nlvj, nlvjD, nwltj, j, meth)
      !
   END DO
 
@@ -769,10 +753,10 @@ SUBROUTINE diff_aux (max_nxyz,du, wghd_in, lv_in, nlv_in, nlvD_in, len_nlv, j_in
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: len_nlv, j_in, meth, order,max_nxyz
   INTEGER, DIMENSION (0:j_lev), INTENT (IN) :: lv_in
-  INTEGER, DIMENSION (1:4,1:len_nlv), INTENT (IN) :: nlv_in
+  INTEGER, DIMENSION (0:dim,1:len_nlv), INTENT (IN) :: nlv_in
   INTEGER, DIMENSION (1:4*dim,1:len_nlv,0:n_df), INTENT (IN) :: nlvD_in
   REAL (pr), DIMENSION (1:nwlt,dim),   INTENT (INOUT) :: du
-  REAL (pr), DIMENSION (-2*n_diff-1:2*n_diff+1,0:max_nxyz,j_lev,0:n_df,1:3), INTENT (IN) :: wghd_in
+  REAL (pr), DIMENSION (-2*n_diff-1:2*n_diff+1,0:max_nxyz,j_lev,0:n_df,1:dim), INTENT (IN) :: wghd_in
   INTEGER :: i,k,ix,iy,iz,ixp,ixpm,iyp,iypm,izp,izpm,iD, idim ,ii
   INTEGER :: iD3d
   INTEGER, DIMENSION (1:dim_tmp) :: ixyz, ixyzp
@@ -780,6 +764,10 @@ SUBROUTINE diff_aux (max_nxyz,du, wghd_in, lv_in, nlv_in, nlvD_in, len_nlv, j_in
   character (len=3) :: testchar !DEBUG ONLY
   INTEGER, DIMENSION (0:dim) :: i_p
 
+  IF (order < 1 .OR. order > 2) THEN
+     PRINT *, 'Wrong order of derivative'
+     STOP
+  END IF
   i_p(0) = 1
   i_p(1:dim) = nxyz(1:dim)+1
   DO ii=1,dim
@@ -797,8 +785,9 @@ SUBROUTINE diff_aux (max_nxyz,du, wghd_in, lv_in, nlv_in, nlvD_in, len_nlv, j_in
      WRITE(*,'(A,A,A)') "Opening: ",'tmpdu.wrk'//testchar,"for debugging output"
   END IF
 
-  iD=0
-  IF(ORDER == 2) iD=4
+!!$  iD=0
+!!$  IF(ORDER == 2) iD=4
+  iD = (order-1)*2*dim
 
 !!$  DO k = lv_in(j_in-1)+1, lv_in(j_in)
 !!$     i = nlv_in(1,k)
@@ -838,12 +827,12 @@ SUBROUTINE diff_aux (max_nxyz,du, wghd_in, lv_in, nlv_in, nlvD_in, len_nlv, j_in
 !!$  END DO
 
   DO k = lv_in(j_in-1)+1, lv_in(j_in)
-     i = nlv_in(1,k)
-     ixyz(1:dim_tmp) = nlv_in(2:dim_tmp+1,k)
+     i = nlv_in(0,k)
+     ixyz(1:dim) = nlv_in(1:dim,k)
      DO idim=1,dim
         du(i,idim)=0.e0_pr
-        IF (idim < 3) THEN
-           DO ixpm=nlvD_in(iD+(2*idim-1),k,meth),nlvD_in(iD+(2*idim),k,meth)
+!!$        IF (idim < 3) THEN
+           DO ixpm=nlvD_in((order-1)*2*dim+(2*idim-1),k,meth),nlvD_in((order-1)*2*dim+(2*idim),k,meth)
               ixyzp=ixyz
               ix=ixyz(idim)
               ixyzp(idim) = (1-prd(idim))*(ix+ixpm*2**(j_lev-j_in))+prd(idim)*MOD(ix+ixpm*2**(j_lev-j_in)+9*nxyz(idim),nxyz(idim))
@@ -854,16 +843,16 @@ SUBROUTINE diff_aux (max_nxyz,du, wghd_in, lv_in, nlv_in, nlvD_in, len_nlv, j_in
                       rwrk(1+DOT_PRODUCT(i_p(0:dim-1),ixyzp(1:dim)))
               END IF
            END DO
-        ELSE IF ( idim == 3) THEN
-           iD3d = 0
-           IF(ORDER == 2) iD3d=2 
-           DO izpm=nlvD_in(iD3d+9,k,meth),nlvD_in(iD3d+10,k,meth)
-              ixyzp=ixyz
-              iz=ixyz(idim)
-              ixyzp(idim) = (1-prd(idim))*(iz+izpm*2**(j_lev-j_in))+prd(idim)*MOD(iz+izpm*2**(j_lev-j_in)+9*nxyz(idim),nxyz(idim))
-              du(i,idim)=du(i,idim)+wghd_in(izpm,iz,j_in,meth,idim)*rwrk(1+DOT_PRODUCT(i_p(0:dim-1),ixyzp(1:dim)))
-           END DO
-        ENDIF
+!!$        ELSE IF ( idim == 3) THEN
+!!$           iD3d = 0
+!!$           IF(ORDER == 2) iD3d=2 
+!!$           DO izpm=nlvD_in(iD3d+9,k,meth),nlvD_in(iD3d+10,k,meth)
+!!$              ixyzp=ixyz
+!!$              iz=ixyz(idim)
+!!$              ixyzp(idim) = (1-prd(idim))*(iz+izpm*2**(j_lev-j_in))+prd(idim)*MOD(iz+izpm*2**(j_lev-j_in)+9*nxyz(idim),nxyz(idim))
+!!$              du(i,idim)=du(i,idim)+wghd_in(izpm,iz,j_in,meth,idim)*rwrk(1+DOT_PRODUCT(i_p(0:dim-1),ixyzp(1:dim)))
+!!$           END DO
+!!$        ENDIF
 
      END DO
 
@@ -881,10 +870,10 @@ SUBROUTINE diff_diag_aux (max_nxyz, du, wghd_in, lv_in, nlv_in, nlvD_in, len_nlv
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: len_nlv, j_in, meth, meth1, order, max_nxyz
   INTEGER, DIMENSION (0:j_lev), INTENT (IN) :: lv_in
-  INTEGER, DIMENSION (1:4,1:len_nlv), INTENT (IN) :: nlv_in
+  INTEGER, DIMENSION (0:dim,1:len_nlv), INTENT (IN) :: nlv_in
   INTEGER, DIMENSION (1:4*dim,1:len_nlv,0:n_df), INTENT (IN) :: nlvD_in
   REAL (pr), DIMENSION (1:nwlt,dim),   INTENT (INOUT) :: du
-  REAL (pr), DIMENSION (-2*n_diff-1:2*n_diff+1,0:max_nxyz,j_lev,0:n_df,1:3), INTENT (IN) :: wghd_in
+  REAL (pr), DIMENSION (-2*n_diff-1:2*n_diff+1,0:max_nxyz,j_lev,0:n_df,1:dim), INTENT (IN) :: wghd_in
   INTEGER :: i,k,ix,iy,iz,iD,nD,idim 
   INTEGER :: ih,ix_l,ix_h,l,nxj,ixl
   INTEGER, DIMENSION (dim) :: ixyz
@@ -894,8 +883,8 @@ SUBROUTINE diff_diag_aux (max_nxyz, du, wghd_in, lv_in, nlv_in, nlvD_in, len_nlv
 
   IF(ORDER < 3) THEN
      DO k = lv_in(j_in-1)+1, lv_in(j_in)
-        i = nlv_in(1,k)
-        ixyz(1:dim) = nlv_in(2:1+dim,k)
+        i = nlv_in(0,k)
+        ixyz(1:dim) = nlv_in(1:dim,k)
         DO idim = 1, dim
            du(i,idim) = wghd_in(0,ixyz(idim),j_in,meth,idim)
         END DO
@@ -903,8 +892,8 @@ SUBROUTINE diff_diag_aux (max_nxyz, du, wghd_in, lv_in, nlv_in, nlvD_in, len_nlv
   ELSE IF(ORDER == 3) THEN
      nD=n_diff
      DO k = lv_in(j_in-1)+1, lv_in(j_in)
-        i = nlv_in(1,k)
-        ixyz(1:dim) = nlv_in(2:1+dim,k)
+        i = nlv_in(0,k)
+        ixyz(1:dim) = nlv_in(1:dim,k)
         DO idim = 1,dim
            nxj = mxyz(idim)*2**(j_in-1)
            ! some weight are zero by definition in [-2nD-1,2nD+1]
@@ -958,18 +947,18 @@ SUBROUTINE diff_diag_bnd_aux (max_nxyz, du, wghd_in, wghd2_in, lv_in, nlv_in, nl
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: len_nlv, j_in, meth,max_nxyz
   INTEGER, DIMENSION (0:j_lev), INTENT (IN) :: lv_in
-  INTEGER, DIMENSION (1:4,1:len_nlv), INTENT (IN) :: nlv_in
+  INTEGER, DIMENSION (0:dim,1:len_nlv), INTENT (IN) :: nlv_in
   INTEGER, DIMENSION (1:4*dim,1:len_nlv,0:n_df), INTENT (IN) :: nlvD_in
   REAL (pr), DIMENSION (1:nwlt,dim),   INTENT (INOUT) :: du
-  REAL (pr), DIMENSION (-2*n_diff-1:2*n_diff+1,0:max_nxyz,j_lev,0:n_df,1:3), INTENT (IN) :: wghd_in, wghd2_in
+  REAL (pr), DIMENSION (-2*n_diff-1:2*n_diff+1,0:max_nxyz,j_lev,0:n_df,1:dim), INTENT (IN) :: wghd_in, wghd2_in
   INTEGER :: i,k,idim 
   INTEGER :: ix_l,ix_h
-  INTEGER ::ixyz(3)
+  INTEGER ::ixyz(dim)
 
  
   DO k = lv_in(j_in-1)+1, lv_in(j_in)
-     i = nlv_in(1,k)
-     ixyz(1:3) = nlv_in(2:4,k)
+     i = nlv_in(0,k)
+     ixyz(1:dim) = nlv_in(1:dim,k)
 
      DO idim = 1,dim
         IF(ixyz(idim) > 0 .AND. ixyz(idim) < nxyz(idim)) THEN
@@ -1010,8 +999,7 @@ SUBROUTINE max_level(coef, leps, nwlt, j_in, j_out, j_mx, j_mn)
   ! Find the maximum level of all the collocation points with wlt coefficients >=  leps
   DO i = 1, nwlt
      IF (ABS (coef(i)) >= leps) THEN
-        j_out = MAX (j_out, ij2j(indx(i,1),j_in), ij2j(indx(i,2),j_in))
-        IF( dim == 3 ) j_out = MAX (j_out, ij2j(indx(i,3),j_in) )
+        j_out = MAX (j_out, ixyz2j(indx(i,1:dim),j_in))
      END IF
   END DO
   j_out = MIN (j_out, j_mx)
@@ -1044,7 +1032,7 @@ SUBROUTINE significant_wlt (coef, leps, nwlt, j_in, j_out, j_mx, j_mn, nxyz_out)
   IMPLICIT NONE
   INTEGER, INTENT (IN) :: j_in, j_mx, j_mn, nwlt
   INTEGER, INTENT (INOUT) :: j_out
-  INTEGER, DIMENSION(dim_tmp) :: nxyz_out
+  INTEGER, DIMENSION(1:dim) :: nxyz_out
   REAL (pr), INTENT (IN) :: leps
   REAL (pr), DIMENSION (1:nwlt), INTENT (IN) :: coef
   INTEGER :: i,ii,inum,idenom, idim
@@ -1053,25 +1041,19 @@ SUBROUTINE significant_wlt (coef, leps, nwlt, j_in, j_out, j_mx, j_mn, nxyz_out)
 
 !PRINT *,'significant_wlt() indx = ', indxe
 
-!!$  c_mask = RESHAPE(i_c(0:nxyz_out(1)-prd(1),0:nxyz_out(2)-prd(2),0:jd*(nxyz_out(3)-prd(3))), SHAPE(c_mask))
-
   IF(i_c_init) THEN
      j_out=MIN(j_out+1,j_mx)
      j_out=MAX(j_out, j_mn-1) ! We set to j_mn-1 because a adjacent level is needed 1 above,!added 5/22/03 DanG
-     nxyz_out(1) = mxyz(1)*2**(j_out-1)
-     nxyz_out(2) = mxyz(2)*2**(j_out-1)
-     nxyz_out(3) = mxyz(3)*2**(jd*(j_out-1))
+     nxyz_out(1:dim) = mxyz(1:dim)*2**(j_out-1)
 
      IF(j_out /= j_lev) THEN
 
 !        print *, 'just BEFORE deall in significant_wlt '
-!!$        DEALLOCATE(i_c,i_d) 
         DEALLOCATE(c_mask, d_mask,xx)
 !        print *, 'just AFTER deall in significant_wlt'
   
         !note we allocate the third dim as 0:0 in the case of 2D
 !        print *, 'just BEFORE all#1 in significant_wlt '
-!!$        ALLOCATE(i_c(0:nxyz_out(1),0:nxyz_out(2),0:jd*nxyz_out(3)),i_d(0:nxyz_out(1),0:nxyz_out(2),0:jd*nxyz_out(3)) )
         ALLOCATE(c_mask(1:PRODUCT(nxyz_out(1:dim)+1-prd(1:dim))), d_mask(1:PRODUCT(nxyz_out(1:dim)+1-prd(1:dim))) )
 !        print *, 'just AFTER all#1 in significant_wlt '
 
@@ -1094,7 +1076,6 @@ SUBROUTINE significant_wlt (coef, leps, nwlt, j_in, j_out, j_mx, j_mn, nxyz_out)
            END IF
         END DO
      END IF
-!!$     i_c =.FALSE. ; i_d = .FALSE.
      c_mask = .FALSE.; d_mask = .FALSE.
      i_c_init=.FALSE.
   END IF !  IF(i_c_init) THEN
@@ -1109,25 +1090,21 @@ SUBROUTINE significant_wlt (coef, leps, nwlt, j_in, j_out, j_mx, j_mn, nxyz_out)
      i_p_prd(ii)  = i_p_prd(ii-1) *i_p_prd(ii)
   END DO
 
+!!$  FORALL (i=1:nwlt, ABS (coef(i)) >= leps &
+!!$       .AND. ij2j(indx(i,1),j_in) <= j_out  &
+!!$       .AND. ij2j(indx(i,2),j_in) <= j_out  &
+!!$       .AND. jd*ij2j(indx(i,3),j_in) <= j_out ) 
+!!$     c_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),indx(i,1:dim)*inum/idenom)) = .TRUE.
+!!$  END FORALL
+!!$
   FORALL (i=1:nwlt, ABS (coef(i)) >= leps &
-       .AND. ij2j(indx(i,1),j_in) <= j_out  &
-       .AND. ij2j(indx(i,2),j_in) <= j_out  &
-       .AND. jd*ij2j(indx(i,3),j_in) <= j_out ) 
-!!$       i_c(indx(i,1)*inum/idenom,indx(i,2)*inum/idenom,indx(i,3)*inum/idenom) = .TRUE.
+       .AND. ixyz2j(indx(i,1:dim),j_in) <= j_out ) 
+!!$  DO i=1,nwlt
+!!$     IF(ABS (coef(i)) >= leps .AND. ixyz2j(indx(i,1:dim),j_in) <= j_out ) &
        c_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),indx(i,1:dim)*inum/idenom)) = .TRUE.
+!!$  END DO
   END FORALL
 
-
-
-!test
-!do i=1,nwlt
-!   IF( i_c(indx(i,1)*inum/idenom,indx(i,2)*inum/idenom,indx(i,3)*inum/idenom) ) THEN
-!	   PRINT *, indx(i,1)*inum/idenom,indx(i,2)*inum/idenom,indx(i,3)*inum/idenom , coef(i) , i, ' wrk'
-!   END IF
-! END DO
-
-!!$  i_c(0:nxyz_out(1)-prd(1),0:nxyz_out(2)-prd(2),0:jd*(nxyz_out(3)-prd(3))) = RESHAPE( c_mask, &
-!!$       SHAPE(i_c(0:nxyz_out(1)-prd(1), 0:nxyz_out(2)-prd(2), 0:jd*(nxyz_out(3)-prd(3)))) )
 
 
 PRINT *,'WRK # n_sig significant  = ', COUNT( c_mask )
@@ -1155,7 +1132,7 @@ SUBROUTINE adjacent_wlt (coef, leps, nwlt, ij_adj, adj_type, j_in, j_out, j_mn, 
   IMPLICIT NONE
   INTEGER, INTENT (IN) :: j_in, j_mn, j_mx, j_out, nwlt,ie_loc,n_var_loc
   INTEGER, DIMENSION (-1:1) :: ij_adj, adj_type
-  INTEGER, DIMENSION(dim_tmp) :: nxyz_out
+  INTEGER, DIMENSION(1:dim) :: nxyz_out
   INTEGER, DIMENSION(dim_tmp) :: ixyz, ixyz_l, ixyz_h,jxyz,lxyz,lxyzh,ixyz_shift
   INTEGER, DIMENSION(0:dim) :: i_p
   INTEGER :: inum,idenom,j,ij_step
@@ -1173,13 +1150,7 @@ SUBROUTINE adjacent_wlt (coef, leps, nwlt, ij_adj, adj_type, j_in, j_out, j_mn, 
 
 PRINT *,'Entering adjacent_wlt() j_in, j_out =', j_in, j_out
   eps_bnd = 0.1_pr*leps
-  nxyz_out(1) = mxyz(1)*2**(j_out-1)
-  nxyz_out(2) = mxyz(2)*2**(j_out-1)
-  nxyz_out(3) = mxyz(3)*2**(jd*(j_out-1))
-
-
-!!$  c_mask = RESHAPE(i_c(0:nxyz_out(1)-prd(1),0:nxyz_out(2)-prd(2),0:jd*(nxyz_out(3)-prd(3))), SHAPE(c_mask))
-
+  nxyz_out(1:dim) = mxyz(1:dim)*2**(j_out-1)
 
   i_p_prd(0) = 1
   i_p_prd(1:dim) = nxyz_out(1:dim)+1-prd(1:dim)
@@ -1192,26 +1163,7 @@ PRINT *,'Entering adjacent_wlt() j_in, j_out =', j_in, j_out
   IF(j_out > j_in) inum=2**(j_out-j_in)
   IF(j_out < j_in) idenom=2**(j_in-j_out)
   DO i = 1, nwlt
-!!$     ix = indx(i,1)*inum/idenom
-!!$     iy = indx(i,2)*inum/idenom
-!!$     jx = ij2j(ix, j_out)
-!!$     jy = ij2j(iy, j_out)
-!!$     j = MAX( jx, jy )
-!!$     epsh = (leps-eps_bnd)
-!!$     IF(prd(1) == 0) epsh = epsh &
-!!$          *0.5_pr*(TANH(1.E2_pr*(ix/2**(j_lev-j)-n_prdct))+TANH(1.E2_pr*((nxyz(1)-ix)/2**(j_lev-j)-n_prdct)))
-!!$     IF(prd(2) == 0) epsh = epsh &
-!!$          *0.5_pr*(TANH(1.E2_pr*(iy/2**(j_lev-j)-n_prdct))+TANH(1.E2_pr*((nxyz(2)-iy)/2**(j_lev-j)-n_prdct)))
-!!$     epsh = epsh+eps_bnd
-
-!IF( indx(i,1) == 15 .AND. indx(i,2) == 2 .AND. indx(i,3)== 0 ) THEN
-!PRINT *, ''
-!END IF
-
-     IF (  ABS(coef(i)) >= leps &
-          .AND. ij2j(indx(i,1),j_in) <= j_out & 
-          .AND. ij2j(indx(i,2),j_in) <= j_out & 
-          .AND. jd*ij2j(indx(i,3),j_in) <= j_out ) THEN  
+     IF (  ABS(coef(i)) >= leps .AND. ixyz2j(indx(i,1:dim),j_in) <= j_out ) THEN
         ixyz(1:dim) = indx(i,1:dim)*inum/idenom
 
         jxyz = 0
@@ -1257,24 +1209,10 @@ PRINT *,'Entering adjacent_wlt() j_in, j_out =', j_in, j_out
                  END IF
 ! What about psi psi phi ...???
 
-!!$                 DO lz = ixyz_l(3), ixyz_h(3), ij_step
-!!$                    lzh=(1-prd(3))*lz + prd(3)*MOD(lz+9*nxyz_out(3),nxyz_out(3))
-!!$                    i_c(ixyz(1),ixyz(2),lzh) = .TRUE.
-!!$                 END DO
-!!$                 DO ly = ixyz_l(2), ixyz_h(2), ij_step
-!!$                    lyh=(1-prd(2))*ly + prd(2)*MOD(ly+9*nxyz_out(2),nxyz_out(2))
-!!$                    i_c(ixyz(1),lyh,ixyz(3)) = .TRUE.
-!!$                 END DO
-!!$                 DO lx = ixyz_l(1), ixyz_h(1), ij_step
-!!$                    lxh=(1-prd(1))*lx + prd(1)*MOD(lx+9*nxyz_out(1),nxyz_out(1))
-!!$                    i_c(lxh,ixyz(2),ixyz(3)) = .TRUE.
-!!$                 END DO
-
                  DO idim=1,dim
                     DO lx = ixyz_l(idim), ixyz_h(idim), ij_step
                        lxyzh(1:dim) = ixyz(1:dim)
                        lxyzh(idim)=(1-prd(idim))*lx + prd(idim)*MOD(lx+9*nxyz_out(idim),nxyz_out(idim))
-!!$                       i_c(lxyzh(1),lxyzh(2),lxyzh(3)) = .TRUE.
                        c_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),lxyzh(1:dim))) = .TRUE.
                     END DO
                  END DO
@@ -1290,7 +1228,6 @@ PRINT *,'Entering adjacent_wlt() j_in, j_out =', j_in, j_out
                     lxyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))*ij_step+ixyz_l(1:dim)
                     lxyzh(1:dim)=(1-prd(1:dim))*lxyz(1:dim) + prd(1:dim)&
                          *MOD(lxyz(1:dim)+9*nxyz_out(1:dim),nxyz_out(1:dim))
-!!$                    i_c(lxyzh(1),lxyzh(2),lxyzh(3)) = .TRUE.
                     c_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),lxyzh(1:dim))) = .TRUE.
                  END DO
               END IF
@@ -1370,7 +1307,6 @@ PRINT *,'Entering adjacent_wlt() j_in, j_out =', j_in, j_out
                  lxyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))*ij_step+ixyz_l(1:dim)
                  lxyzh(1:dim)=(1-prd(1:dim))*lxyz(1:dim) + prd(1:dim) &
                       *MOD(lxyz(1:dim)+9*nxyz_out(1:dim),nxyz_out(1:dim))
-!!$                 i_c(lxyzh(1),lxyzh(2),lxyzh(3)) = .TRUE.
                  c_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),lxyzh(1:dim))) = .TRUE.
               END DO
            END IF
@@ -1413,25 +1349,10 @@ PRINT *,'Entering adjacent_wlt() j_in, j_out =', j_in, j_out
                      ixyz_l(1) = ixyz(1); ixyz_h(1) = ixyz(1); ixyz_l(2) = ixyz(2); ixyz_h(2) = ixyz(2)
                  END IF
 
-
-!!$                 DO lx = ixyz_l(1), ixyz_h(1), ij_step
-!!$                    lxh=(1-prd(1))*lx + prd(1)*MOD(lx+9*nxyz_out(1),nxyz_out(1))
-!!$                    i_c(lxh,ixyz(2),ixyz(3)) = .TRUE.
-!!$                 END DO
-!!$                 DO ly = ixyz_l(2), ixyz_h(2), ij_step
-!!$                    lyh=(1-prd(2))*ly + prd(2)*MOD(ly+9*nxyz_out(2),nxyz_out(2))
-!!$                    i_c(ixyz(1),lyh,ixyz(3)) = .TRUE.
-!!$                END DO
-!!$                 DO lz = ixyz_l(3), ixyz_h(3), ij_step
-!!$                    lzh=(1-prd(3))*lz + prd(3)*MOD(lz+9*nxyz_out(3),nxyz_out(3))
-!!$                    i_c(ixyz(1),ixyz(2),lzh) = .TRUE.
-!!$                 END DO
-
                  DO idim=1,dim
                     DO lx = ixyz_l(idim), ixyz_h(idim), ij_step
                        lxyzh(1:dim) = ixyz(1:dim)
                        lxyzh(idim)=(1-prd(idim))*lx + prd(idim)*MOD(lx+9*nxyz_out(idim),nxyz_out(idim))
-!!$                       i_c(lxyzh(1),lxyzh(2),lxyzh(3)) = .TRUE.
                        c_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),lxyzh(1:dim))) = .TRUE.
                     END DO
                  END DO
@@ -1447,7 +1368,6 @@ PRINT *,'Entering adjacent_wlt() j_in, j_out =', j_in, j_out
                     lxyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))*ij_step+ixyz_l(1:dim)
                     lxyzh(1:dim)=(1-prd(1:dim))*lxyz(1:dim) + prd(1:dim)&
                          *MOD(lxyz(1:dim)+9*nxyz_out(1:dim),nxyz_out(1:dim))
-!!$                    i_c(lxyzh(1),lxyzh(2),lxyzh(3)) = .TRUE.
                     c_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),lxyzh(1:dim))) = .TRUE.
                  END DO
               END IF
@@ -1472,40 +1392,28 @@ IF(ie_loc == n_var_loc)THEN
    
    DO ii=1,i_p(dim)
       lxyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))*2**(j_out-j_mn) + 0
-!!$      i_c(lxyz(1),lxyz(2),lxyz(3)) = .TRUE.
       c_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),lxyz(1:dim))) = .TRUE.
    END DO
 END IF
 PRINT *,'leaving adjacent_wlt() COUNT(i_c) j_in, j_out =', COUNT(c_mask), j_in, j_out
 
-
-!!$  i_c(0:nxyz_out(1)-prd(1),0:nxyz_out(2)-prd(2),0:jd*(nxyz_out(3)-prd(3))) = RESHAPE( c_mask, &
-!!$       SHAPE(i_c(0:nxyz_out(1)-prd(1), 0:nxyz_out(2)-prd(2), 0:jd*(nxyz_out(3)-prd(3)))) )
-
-
 END SUBROUTINE adjacent_wlt
 !
 !************ Calculating bnd_zone wavelets ***************************
 !
-SUBROUTINE bnd_zone(ic_mask,  nxyz_out, j_out)
+SUBROUTINE bnd_zone(i_mask, len_i_mask,  nxyz_out, j_out)
   USE precision
   IMPLICIT NONE
-  INTEGER, INTENT (IN) :: j_out
-  INTEGER, DIMENSION(1:3), INTENT (IN) :: nxyz_out
-!!$  LOGICAL, DIMENSION (0:nxyz_out(1),0:nxyz_out(2),0:jd*nxyz_out(3)), INTENT (INOUT) :: i_mask
-!!$  LOGICAL, DIMENSION (1:PRODUCT(nxyz_out(1:dim)+1-prd(1:dim))) :: ic_mask
-  LOGICAL, DIMENSION (1:PRODUCT(nxyz_out(1:dim)+1-prd(1:dim))), INTENT (INOUT) :: ic_mask
+  INTEGER, INTENT (IN) :: j_out, len_i_mask
+  INTEGER, DIMENSION(1:dim), INTENT (IN) :: nxyz_out
+  LOGICAL, DIMENSION (1:len_i_mask), INTENT (INOUT) :: i_mask
   INTEGER :: i, j, ix, iy, iz, lx, ly, lz 
   !----------------- BNDzone variables
   INTEGER :: j_bnd, jj, ii, k, m,  idim, step(1:dim), step_j, step_jj, ncheck
   INTEGER :: n_BNDzone, s(0:1), i_l(dim), i_h(dim), jxyz(1:dim), face(1:dim), wlt(1:dim), ZERO(1:dim)
-  INTEGER, DIMENSION(3) :: ixyz, ixyz1                     !this is hardwired, only for DB_wrk
+  INTEGER, DIMENSION(dim) :: ixyz, ixyz1           
   INTEGER, DIMENSION(0:dim) :: i_p, i_p_cube, i_p_prd
   LOGICAL :: check, check1(1:dim)
-  LOGICAL, DIMENSION (0:nxyz_out(1),0:nxyz_out(2),0:jd*nxyz_out(3)) :: i_mask_h
-  LOGICAL, DIMENSION (1:PRODUCT(nxyz_out(1:dim)+1-prd(1:dim))) :: ic_mask_h
-
-!!$  ic_mask = RESHAPE(i_mask(0:nxyz_out(1)-prd(1),0:nxyz_out(2)-prd(2),0:jd*(nxyz_out(3)-prd(3))), SHAPE(ic_mask))
 
   i_p_prd(0) = 1
   i_p_prd(1:dim) = nxyz_out(1:dim)+1-prd(1:dim)
@@ -1515,15 +1423,10 @@ SUBROUTINE bnd_zone(ic_mask,  nxyz_out, j_out)
 
   ZERO = 0
 
-!!$  i_mask_h = i_mask
-  ic_mask_h = ic_mask
-
   !n_BNDzone = MAX(2*n_diff,MAXVAL(n_prdct+n_updt))
   n_BNDzone = 2*MAX(MAXVAL(n_prdct),n_diff)+1 !Oleg: this seem to work fine with minimum overhead.
   i_p(0) = 1
   i_p_cube(0) = 1
-  IF(dim == 2 ) ixyz(3) = jd
-  IF(dim == 2 ) ixyz1(3) = jd
   DO j = j_out, 1, -1
      step_j = 2**(j_out - j)
      DO i=1,dim
@@ -1533,8 +1436,7 @@ SUBROUTINE bnd_zone(ic_mask,  nxyz_out, j_out)
         ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))*step_j 
         face = (-1 + 2*INT(ixyz(1:dim)/nxyz_out(1:dim))+ MIN(1,MOD(ixyz(1:dim),nxyz_out(1:dim)))) * (1 - prd(1:dim))
         wlt = MIN(MIN(1,j-1),MOD(ixyz(1:dim),2**(j_out-j+1)))
-        IF(ic_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz(1:dim))) .AND. ixyz2j(ixyz(1:dim),j_out) == j  ) THEN 
-!!$        IF(i_mask(ixyz(1),ixyz(2),ixyz(3)) .AND. ixyz2j(ixyz(1:dim),j_out) == j  ) THEN 
+        IF(i_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz(1:dim))) .AND. ixyz2j(ixyz(1:dim),j_out) == j  ) THEN 
            check1 = .FALSE. !.TRUE. if point is in bnd_zone, .FALSE. otherwise
            DO idim = 1, dim ! idim - direction
               s(0) = ( 1 - MIN(INT(ixyz(idim)/(step_j*(n_BNDzone+1))),1) ) * ( 1 - prd(idim) )                    ! low  BNDzone 
@@ -1558,120 +1460,21 @@ SUBROUTINE bnd_zone(ic_mask,  nxyz_out, j_out)
               DO m = 1,i_p_cube(dim)
                  ixyz1(1:dim) = i_l + INT(MOD(m-1,i_p_cube(1:dim))/i_p_cube(0:dim-1))*step_j
                  ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim)+prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz_out(1:dim),nxyz_out(1:dim))
-                 IF(ic_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz1(1:dim))) .AND. ixyz2j(ixyz1(1:dim),j_out) == j ) check = .TRUE. 
-!!$                 IF(i_mask(ixyz1(1),ixyz1(2),ixyz1(3)) .AND. ixyz2j(ixyz1(1:dim),j_out) == j ) check = .TRUE. 
-                 !IF(i_mask(ixyz1(1),ixyz1(2),ixyz1(3)) .AND. ANY(ixyz(1:dim) /= ixyz1(1:dim)) ) check = .TRUE. 
+                 IF(i_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz1(1:dim))) .AND. ixyz2j(ixyz1(1:dim),j_out) == j ) check = .TRUE. 
               END DO
               IF(check) THEN
                  DO m = 1,i_p_cube(dim)
                     ixyz1(1:dim) = i_l + INT(MOD(m-1,i_p_cube(1:dim))/i_p_cube(0:dim-1))*step_j
                     ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim)+prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz_out(1:dim),nxyz_out(1:dim))
-!!$                    i_mask(ixyz1(1),ixyz1(2),ixyz1(3)) = .TRUE. 
-                    ic_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz1(1:dim))) = .TRUE. 
+                    i_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz1(1:dim))) = .TRUE. 
                  END DO
               END IF
            END IF
         END IF
      END DO
   END DO
-!!$  !-------------------- go through faces one more time & coarsen the grid
-!!$  DO k =1, 2
-!!$     DO j = j_out, 1, -1
-!!$        step_j = 2**(j_out - j)
-!!$        DO idim = 1, dim ! go through faces perpendicular to idim direction
-!!$           IF( prd(idim) == 0) THEN !only if not periodic in idim direction
-!!$              step(1:dim) = step_j
-!!$              step(idim) = nxyz_out(idim)
-!!$              i_p(1:dim) = (nxyz_out(1:dim)/step(1:dim)+1-prd(1:dim))
-!!$              DO i=1,dim
-!!$                 i_p(i) = i_p(i-1)*(nxyz_out(i)/step(i)+1-prd(i))
-!!$              END DO
-!!$              DO ii = 1, i_p(dim)
-!!$                 ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))*step(1:dim) 
-!!$                 IF(i_mask(ixyz(1),ixyz(2),ixyz(3)) ) THEN 
-!!$                    face = (-1 + 2*INT(ixyz(1:dim)/nxyz_out(1:dim))+ MIN(1,MOD(ixyz(1:dim),nxyz_out(1:dim)))) * (1 - prd(1:dim))
-!!$                    wlt = MIN(MIN(1,j-1),MOD(ixyz(1:dim),2**(j_out-j+1)))
-!!$                    check = .FALSE.
-!!$                    IF( ixyz2j(ixyz(1:dim),j_out) == j ) THEN
-!!$                       check = .TRUE.
-!!$                    ELSE
-!!$                       i_l(1:dim) = ixyz(1:dim)-step_j
-!!$                       i_h(1:dim) = ixyz(1:dim)+step_j
-!!$                       i_l(idim) = MAX(0,MIN(ixyz(idim), ixyz(idim)-face(idim)*n_BNDzone*step_j))
-!!$                       i_h(idim) = MIN(nxyz_out(idim),MAX(ixyz(idim), ixyz(idim)-face(idim)*n_BNDzone*step_j))
-!!$                       i_l(1:dim)=(1-prd(1:dim))*MAX(ZERO(1:dim),i_l(1:dim)) + prd(1:dim)*i_l(1:dim)
-!!$                       i_h(1:dim)=(1-prd(1:dim))*MIN(nxyz_out(1:dim),i_h(1:dim)) + prd(1:dim)*i_h(1:dim)
-!!$                       i_p_cube(1:dim) = (i_h-i_l)/step_j + 1
-!!$                       DO m =1, dim
-!!$                          i_p_cube(m) = i_p_cube(m-1)*i_p_cube(m)
-!!$                       END DO
-!!$                       DO m = 1,i_p_cube(dim)
-!!$                          ixyz1(1:dim) = i_l + INT(MOD(m-1,i_p_cube(1:dim))/i_p_cube(0:dim-1))*step_j
-!!$                          ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim)+prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz_out(1:dim),nxyz_out(1:dim))
-!!$                          IF(i_mask(ixyz1(1),ixyz1(2),ixyz1(3)) .AND. ANY(ixyz1(1:dim) /= ixyz(1:dim)) .AND. ixyz2j(ixyz1(1:dim),j_out) == j ) check = .TRUE. 
-!!$                       END DO
-!!$                    END IF
-!!$                    IF(check) THEN
-!!$                       i_l(idim) = MAX(0,MIN(ixyz(idim), ixyz(idim)-face(idim)*n_BNDzone*step_j))
-!!$                       i_h(idim) = MIN(nxyz_out(idim),MAX(ixyz(idim), ixyz(idim)-face(idim)*n_BNDzone*step_j))
-!!$                       i_p_cube(1:dim) = (i_h-i_l)/step_j + 1
-!!$                       DO m =1, dim
-!!$                          i_p_cube(m) = i_p_cube(m-1)*i_p_cube(m)
-!!$                       END DO
-!!$                       DO m = 1,i_p_cube(dim)
-!!$                          ixyz1(1:dim) = i_l + INT(MOD(m-1,i_p_cube(1:dim))/i_p_cube(0:dim-1))*step_j
-!!$                          ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim)+prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz_out(1:dim),nxyz_out(1:dim))
-!!$                          i_mask(ixyz1(1),ixyz1(2),ixyz1(3)) = .TRUE.
-!!$                       END DO
-!!$                    END IF
-!!$                 END IF
-!!$              END DO
-!!$           END IF
-!!$        END DO
-!!$     END DO
-!!$  END DO
-!!$  
-!!$  DO j = j_out, 1, -1
-!!$     step_j = 2**(j_out - j)
-!!$     DO idim = 1, dim ! go through faces perpendicular to idim direction
-!!$        IF( prd(idim) == 0) THEN !only if not periodic in idim direction
-!!$           step(1:dim) = step_j
-!!$           step(idim) = nxyz_out(idim)
-!!$           i_p(1:dim) = (nxyz_out(1:dim)/step(1:dim)+1-prd(1:dim))
-!!$           DO i=1,dim
-!!$              i_p(i) = i_p(i-1)*(nxyz_out(i)/step(i)+1-prd(i))
-!!$           END DO
-!!$           check = .FALSE.
-!!$           DO ii = 1, i_p(dim)
-!!$              ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))*step(1:dim) 
-!!$              face = (-1 + 2*INT(ixyz(1:dim)/nxyz_out(1:dim))+ MIN(1,MOD(ixyz(1:dim),nxyz_out(1:dim)))) * (1 - prd(1:dim))
-!!$              IF( ixyz2j(ixyz(1:dim),j_out) == j ) check = .TRUE.
-!!$           END DO
-!!$           IF(check) THEN
-!!$              i_l(1:dim) = 0
-!!$              i_h(1:dim) = nxyz_out(1:dim) - prd(1:dim)
-!!$              i_l(idim) = MAX(0,MIN(ixyz(idim), ixyz(idim)-face(idim)*n_BNDzone*step_j))
-!!$              i_h(idim) = MIN(nxyz_out(idim),MAX(ixyz(idim), ixyz(idim)-face(idim)*n_BNDzone*step_j))
-!!$              i_p_cube(1:dim) = (i_h-i_l)/step_j + 1
-!!$              DO m =1, dim
-!!$                 i_p_cube(m) = i_p_cube(m-1)*i_p_cube(m)
-!!$              END DO
-!!$              DO m = 1,i_p_cube(dim)
-!!$                 ixyz1(1:dim) = i_l + INT(MOD(m-1,i_p_cube(1:dim))/i_p_cube(0:dim-1))*step_j
-!!$                 !ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim)+prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz_out(1:dim),nxyz_out(1:dim))
-!!$                 i_mask(ixyz1(1),ixyz1(2),ixyz1(3)) = .TRUE.
-!!$              END DO
-!!$           END IF
-!!$        END IF
-!!$     END DO
-!!$  END DO
 
-PRINT *,'leaving bnd_zone() COUNT(i_c) j_out =', COUNT(ic_mask), j_out
-
-
-!!$  i_mask(0:nxyz_out(1)-prd(1),0:nxyz_out(2)-prd(2),0:jd*(nxyz_out(3)-prd(3))) = RESHAPE( ic_mask, &
-!!$       SHAPE(i_mask(0:nxyz_out(1)-prd(1), 0:nxyz_out(2)-prd(2), 0:jd*(nxyz_out(3)-prd(3)))) )
-
+PRINT *,'leaving bnd_zone() COUNT(i_c) j_out =', COUNT(i_mask), j_out
 
 END SUBROUTINE bnd_zone
 
@@ -1682,19 +1485,15 @@ END SUBROUTINE bnd_zone
 ! are retained, (nothing higher than j_zone).
 !
 !
-SUBROUTINE zone_wlt (ic_mask,  nxyz_out, j_out, j_zone)
+SUBROUTINE zone_wlt (i_mask, len_i_mask, nxyz_out, j_out, j_zone)
   USE precision
   IMPLICIT NONE
-  INTEGER, INTENT (IN) :: j_out, j_zone
-  INTEGER, DIMENSION(1:dim_tmp), INTENT (IN) :: nxyz_out
-!!$  LOGICAL, DIMENSION (0:nxyz_out(1),0:nxyz_out(2),0:jd*nxyz_out(3)), INTENT (INOUT) :: i_mask
-!!$  LOGICAL, DIMENSION (1:PRODUCT(nxyz_out(1:dim)+1-prd(1:dim))), INTENT (INOUT) :: ic_mask
-  LOGICAL, DIMENSION (1:PRODUCT(nxyz_out(1:dim)+1-prd(1:dim))), INTENT (INOUT) :: ic_mask
+  INTEGER, INTENT (IN) :: j_out, j_zone, len_i_mask
+  INTEGER, DIMENSION(1:dim), INTENT (IN) :: nxyz_out
+  LOGICAL, DIMENSION (1:len_i_mask), INTENT (INOUT) :: i_mask
   INTEGER :: lx, ly, lz, ii
   INTEGER, DIMENSION (dim_tmp) :: lxyz
   INTEGER, DIMENSION(0:dim) :: i_p, i_p_prd
-
-!!$  ic_mask = RESHAPE(i_mask(0:nxyz_out(1)-prd(1),0:nxyz_out(2)-prd(2),0:jd*(nxyz_out(3)-prd(3))), SHAPE(ic_mask))
 
   i_p_prd(0) = 1
   i_p_prd(1:dim) = nxyz_out(1:dim)+1-prd(1:dim)
@@ -1702,7 +1501,7 @@ SUBROUTINE zone_wlt (ic_mask,  nxyz_out, j_out, j_zone)
      i_p_prd(ii)  = i_p_prd(ii-1) *i_p_prd(ii)
   END DO
 
-  print *, 'in zone_wlt COUNT(i_c) ',COUNT(ic_mask)
+  print *, 'in zone_wlt COUNT(i_c) ',COUNT(i_mask)
   !---------- include all points inside of the zone ------------------
   !Oleg, resolution is fixed outside of the zone, so I changed it to be right
   !it shuould be .AND. instead of .OR.
@@ -1714,45 +1513,25 @@ SUBROUTINE zone_wlt (ic_mask,  nxyz_out, j_out, j_zone)
   
   DO ii=1,i_p(dim)
      lxyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1)) + 0
-!!$     IF( dim==3) THEN
-!!$        i_mask(lxyz(1),lxyz(2),lxyz(3)) = i_mask(lxyz(1),lxyz(2),lxyz(3)) .AND. &
-!!$             (xyzzone(1,1)<=xx(lxyz(1),1).AND.xx(lxyz(1),1)<=xyzzone(2,1).AND.&
-!!$             xyzzone(1,2)<=xx(lxyz(2),2).AND.xx(lxyz(2),2)<=xyzzone(2,2).AND.&
-!!$             xyzzone(1,3)<=xx(lxyz(3),3).AND.xx(lxyz(3),3)<=xyzzone(2,3))
-!!$     ELSE
-!!$        i_mask(lxyz(1),lxyz(2),lxyz(3)) = i_mask(lxyz(1),lxyz(2),lxyz(3)) .AND. &
-!!$             (xyzzone(1,1)<=xx(lxyz(1),1).AND.xx(lxyz(1),1)<=xyzzone(2,1).AND.&
-!!$             xyzzone(1,2)<=xx(lxyz(2),2).AND.xx(lxyz(2),2)<=xyzzone(2,2))
-!!$     END IF
-
      IF( dim==3 ) THEN
-!!$        i_mask(lxyz(1),lxyz(2),lxyz(3)) = i_mask(lxyz(1),lxyz(2),lxyz(3)) .AND. &
-!!$             (xyzzone(1,1)<=xx(lxyz(1),1).AND.xx(lxyz(1),1)<=xyzzone(2,1).AND.&
-!!$             xyzzone(1,2)<=xx(lxyz(2),2).AND.xx(lxyz(2),2)<=xyzzone(2,2).AND.&
-!!$             xyzzone(1,3)<=xx(lxyz(3),3).AND.xx(lxyz(3),3)<=xyzzone(2,3))
-        ic_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),lxyz(1:dim))) = &
-             ic_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),lxyz(1:dim))) .AND. &
+        i_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),lxyz(1:dim))) = &
+             i_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),lxyz(1:dim))) .AND. &
              (xyzzone(1,1)<=xx(lxyz(1),1).AND.xx(lxyz(1),1)<=xyzzone(2,1).AND.&
              xyzzone(1,2)<=xx(lxyz(2),2).AND.xx(lxyz(2),2)<=xyzzone(2,2).AND.&
              xyzzone(1,3)<=xx(lxyz(3),3).AND.xx(lxyz(3),3)<=xyzzone(2,3))
      ELSE IF( dim==2 ) THEN
-!!$        i_mask(lxyz(1),lxyz(2),lxyz(3)) = i_mask(lxyz(1),lxyz(2),lxyz(3)) .AND. &
-!!$             (xyzzone(1,1)<=xx(lxyz(1),1).AND.xx(lxyz(1),1)<=xyzzone(2,1).AND.&
-!!$             xyzzone(1,2)<=xx(lxyz(2),2).AND.xx(lxyz(2),2)<=xyzzone(2,2))
-        ic_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),lxyz(1:dim))) = &
-             ic_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),lxyz(1:dim))).AND. &
+        i_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),lxyz(1:dim))) = &
+             i_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),lxyz(1:dim))).AND. &
              (xyzzone(1,1)<=xx(lxyz(1),1).AND.xx(lxyz(1),1)<=xyzzone(2,1).AND.&
              xyzzone(1,2)<=xx(lxyz(2),2).AND.xx(lxyz(2),2)<=xyzzone(2,2))
      ELSE ! 1-D has not been tested yet
-!!$        i_mask(lxyz(1),lxyz(2),lxyz(3)) = i_mask(lxyz(1),lxyz(2),lxyz(3)) .AND. &
-!!$             (xyzzone(1,1)<=xx(lxyz(1),1).AND.xx(lxyz(1),1)<=xyzzone(2,1))
-        ic_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),lxyz(1:dim))) = &
-             ic_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),lxyz(1:dim))).AND. &
+        i_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),lxyz(1:dim))) = &
+             i_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),lxyz(1:dim))).AND. &
              (xyzzone(1,1)<=xx(lxyz(1),1).AND.xx(lxyz(1),1)<=xyzzone(2,1))
      END IF
   END DO
 
-  print *, 'in zone_wlt COUNT(i_c) ',COUNT(ic_mask)
+  print *, 'in zone_wlt COUNT(i_c) ',COUNT(i_mask)
   
   ! 
   !---------- include all points  j <= j_zone ------------------
@@ -1764,36 +1543,26 @@ SUBROUTINE zone_wlt (ic_mask,  nxyz_out, j_out, j_zone)
   
   DO ii=1,i_p(dim)
      lxyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))*2**(j_out-j_zone) + 0
-!!$     i_mask(lxyz(1),lxyz(2),lxyz(3)) = .TRUE.
-     ic_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),lxyz(1:dim))) = .TRUE.
+     i_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),lxyz(1:dim))) = .TRUE.
   END DO
 
-  print *, 'in zone_wlt COUNT(i_c) ',COUNT(ic_mask)
+  print *, 'in zone_wlt COUNT(i_c) ',COUNT(i_mask)
   
-
-!!$  i_mask(0:nxyz_out(1)-prd(1),0:nxyz_out(2)-prd(2),0:jd*(nxyz_out(3)-prd(3))) = RESHAPE( ic_mask, &
-!!$       SHAPE(i_mask(0:nxyz_out(1)-prd(1), 0:nxyz_out(2)-prd(2), 0:jd*(nxyz_out(3)-prd(3)))) )
-
-    
 END SUBROUTINE zone_wlt
 !
 !************ Adding additional nodes ***************************
 !
-SUBROUTINE add_nodes (ic_mask,  nxyz_out, j_out)
+SUBROUTINE add_nodes (i_mask, len_i_mask,  nxyz_out, j_out)
   USE precision
 !  USE user_case
   IMPLICIT NONE
-  INTEGER, INTENT (IN) :: j_out
-  INTEGER, DIMENSION(1:3), INTENT (IN) :: nxyz_out
-!!$  LOGICAL, DIMENSION (0:nxyz_out(1),0:nxyz_out(2),0:jd*nxyz_out(3)), INTENT (INOUT) :: i_mask
-!!$  LOGICAL, DIMENSION (1:PRODUCT(nxyz_out(1:dim)+1-prd(1:dim))) :: ic_mask
-  LOGICAL, DIMENSION (1:PRODUCT(nxyz_out(1:dim)+1-prd(1:dim))), INTENT (INOUT) :: ic_mask
+  INTEGER, INTENT (IN) :: j_out, len_i_mask
+  INTEGER, DIMENSION(1:dim), INTENT (IN) :: nxyz_out
+  LOGICAL, DIMENSION (1:len_i_mask), INTENT (INOUT) :: i_mask
   INTEGER :: i,ii
   INTEGER, DIMENSION (0:dim) :: i_p_prd
 
-!!$  ic_mask = RESHAPE(i_mask(0:nxyz_out(1)-prd(1),0:nxyz_out(2)-prd(2),0:jd*(nxyz_out(3)-prd(3))), SHAPE(ic_mask))
-
-  print *, 'in add_nodes COUNT(i_c) ',COUNT(ic_mask)
+  print *, 'in add_nodes COUNT(i_c) ',COUNT(i_mask)
 
   i_p_prd(0) = 1
   i_p_prd(1:dim) = nxyz_out(1:dim)+1-prd(1:dim)
@@ -1806,54 +1575,34 @@ SUBROUTINE add_nodes (ic_mask,  nxyz_out, j_out)
      !---------- include all points specified by user ------------------
      IF( n_additional_nodes > 0 .AND. ALLOCATED(ixyz_additional_nodes) ) THEN
         DO i = 1, n_additional_nodes
-           ic_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz_additional_nodes(1:dim,i))) = .TRUE.
+           i_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz_additional_nodes(1:dim,i))) = .TRUE.
         END DO
-!!$        IF( dim==3) THEN
-!!$           DO i = 1, n_additional_nodes
-!!$              i_mask(ixyz_additional_nodes(1,i),ixyz_additional_nodes(2,i),ixyz_additional_nodes(3,i)) = .TRUE.
-!!$           END DO
-!!$        ELSE IF( dim == 2) THEN
-!!$           DO i = 1, n_additional_nodes
-!!$              i_mask(ixyz_additional_nodes(1,i),ixyz_additional_nodes(2,i),0) = .TRUE.
-!!$           END DO
-!!$        ELSE
-!!$           PRINT *, 'ERROR: regime is unspecified'
-!!$           STOP
-!!$        END IF
      END IF
   END IF
 
-  print *, 'in additional_nodes COUNT(i_c) ',COUNT(ic_mask)
-
-!!$  i_mask(0:nxyz_out(1)-prd(1),0:nxyz_out(2)-prd(2),0:jd*(nxyz_out(3)-prd(3))) = RESHAPE( ic_mask, &
-!!$       SHAPE(i_mask(0:nxyz_out(1)-prd(1), 0:nxyz_out(2)-prd(2), 0:jd*(nxyz_out(3)-prd(3)))) )
+  print *, 'in additional_nodes COUNT(i_c) ',COUNT(i_mask)
 
 END SUBROUTINE add_nodes
 !
 !************ Performing the Reconstruction Check ***************************
 !
-SUBROUTINE reconstr_check (ic_mask, wlt_fmly, trnsf_type, nxyz_out, j_out)
+SUBROUTINE reconstr_check (i_mask, len_i_mask,  wlt_fmly, trnsf_type, nxyz_out, j_out)
   USE precision
   IMPLICIT NONE
-  INTEGER, INTENT (IN) :: wlt_fmly, trnsf_type, j_out
-  INTEGER, DIMENSION(1:3), INTENT (IN) :: nxyz_out
-  
-!!$  LOGICAL, DIMENSION (0:nxyz_out(1),0:nxyz_out(2),0:jd*nxyz_out(3)), INTENT (INOUT) :: i_mask
-!!$  LOGICAL, DIMENSION (1:PRODUCT(nxyz_out(1:dim)+1-prd(1:dim))) :: ic_mask
-  LOGICAL, DIMENSION (1:PRODUCT(nxyz_out(1:dim)+1-prd(1:dim))), INTENT (INOUT) :: ic_mask
+  INTEGER, INTENT (IN) :: wlt_fmly, trnsf_type, j_out, len_i_mask
+  INTEGER, DIMENSION(1:dim), INTENT (IN) :: nxyz_out
+  LOGICAL, DIMENSION (1:len_i_mask), INTENT (INOUT) :: i_mask
   INTEGER :: i, ii, j, idim
   INTEGER , DIMENSION(dim_tmp) ::  jxyz, ixyz, ixyz_oe, ixyzp
   INTEGER , DIMENSION(dim) ::  ixyz_l, ixyz_h, ONE
   INTEGER ::  ix,ix_l,ix_h,ix_oe,ixpm
   INTEGER ::  iy,iy_oe
   INTEGER ::  iz, iz_oe
-  INTEGER , DIMENSION(6) ::  ibch
+  INTEGER , DIMENSION(2*dim) ::  ibch
   INTEGER , DIMENSION(3,7) :: fmly
   INTEGER :: ifmly, wlt_type
   INTEGER :: dum_vec(1:dim), i_p(0:dim), wlt_type_fmly(dim,0:2**dim-1)
   INTEGER, DIMENSION (0:dim) :: i_p_prd
-
-!!$  ic_mask = RESHAPE(i_mask(0:nxyz_out(1)-prd(1),0:nxyz_out(2)-prd(2),0:jd*(nxyz_out(3)-prd(3))), SHAPE(ic_mask))
 
   i_p_prd(0) = 1
   i_p_prd(1:dim) = nxyz_out(1:dim)+1-prd(1:dim)
@@ -1903,7 +1652,7 @@ SUBROUTINE reconstr_check (ic_mask, wlt_fmly, trnsf_type, nxyz_out, j_out)
 !!$ PAUSE
 
   ibch = 0
-  IF(trnsf_type == 1) ibch = ibc
+  IF(trnsf_type == 1) ibch(1:2*dim) = ibc(1:2*dim)
   
   DO j = j_out-1, 1, -1
      !new
@@ -1929,8 +1678,7 @@ SUBROUTINE reconstr_check (ic_mask, wlt_fmly, trnsf_type, nxyz_out, j_out)
       DO ii = 1,i_p(dim)
          ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1)) + fmly(1:dim,wlt_type) 
          ixyz_oe(1:dim) = (ixyz(1:dim) + fmly(1:dim,wlt_type)*ixyz(1:dim)- fmly(1:dim,wlt_type))*2**(j_out-fmly(1:dim,wlt_type)-jxyz(1:dim))
-         IF (ic_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz_oe(1:dim)))) THEN
-!!$         IF (i_mask(ixyz_oe(1),ixyz_oe(2),ixyz_oe(3))) THEN
+         IF (i_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz_oe(1:dim)))) THEN
             ixyz_l(1:dim)   = -MIN(ixyz(1:dim)-ibch(1:2*dim:2),ONE(1:dim)*n_prdct(wlt_fmly)) !use ibch for lower bndry for this dim
             ixyz_h(1:dim)   = ixyz_l(1:dim)+2*n_prdct(wlt_fmly)-1
             ixyz_h(1:dim)   = MIN(ixyz_h(1:dim),mxyz(1:dim)*2**(jxyz(1:dim)-1)-ixyz(1:dim)-ibch(2:2*dim:2))!use ibch for upper bndry for this dim
@@ -1947,8 +1695,7 @@ SUBROUTINE reconstr_check (ic_mask, wlt_fmly, trnsf_type, nxyz_out, j_out)
                      ixyzp(idim) = (ixyz(idim)+ixpm)*2**(j_out-jxyz(idim))
                      ixyzp(idim) = (1-prd(idim))*ixyzp(idim)+prd(idim)* &
                           MOD(ixyzp(idim)+9*nxyz_out(idim),nxyz_out(idim))
-!!$                     i_mask(ixyzp(1),ixyzp(2),ixyzp(3)) = .TRUE.
-                     ic_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyzp(1:dim))) = .TRUE.
+                     i_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyzp(1:dim))) = .TRUE.
                      !PRINT *,'add ', ixyzp
                      !IF( ixyzp(1) == 20 .AND. ixyzp(2) == 28 .AND. ixyzp(3) == 6 ) THEN
                      !PRINT *,'recon add 20 28 6 '
@@ -1962,11 +1709,7 @@ SUBROUTINE reconstr_check (ic_mask, wlt_fmly, trnsf_type, nxyz_out, j_out)
      
   END DO
   
-  
-!!$  i_mask(0:nxyz_out(1)-prd(1),0:nxyz_out(2)-prd(2),0:jd*(nxyz_out(3)-prd(3))) = RESHAPE( ic_mask, &
-!!$       SHAPE(i_mask(0:nxyz_out(1)-prd(1), 0:nxyz_out(2)-prd(2), 0:jd*(nxyz_out(3)-prd(3)))) )
-  
-  
+    
 END SUBROUTINE reconstr_check
 
 
@@ -1991,9 +1734,10 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
   INTEGER :: iy,iy_l,iy_h
   INTEGER :: iz,iz_l,iz_h
   INTEGER :: jxyz_max, ixyz2
-  INTEGER , DIMENSION(6)::  ibch
+  INTEGER , DIMENSION(2*dim)::  ibch
   INTEGER :: idim
   REAL (pr) :: dxyz(dim)
+  LOGICAL :: check
   !------------ arrays used for indx_DB --------------------
   INTEGER :: j_df, j_lv, wlt_type, face_type, ishift, ibndr
   INTEGER :: face_dim, face_val
@@ -2048,19 +1792,19 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
               !right boundary (xmax)
               face_dim = 1
               face_val = 1
-           ELSE IF(ibnd(i) == 3 .AND. prd(2) == 0) THEN 
+           ELSE IF(dim == 2 .AND. ibnd(i) == 3 .AND. prd(2) == 0) THEN 
               !bottom boundary (ymin)
               face_dim = 2
               face_val =-1
-           ELSE IF(ibnd(i) == 4 .AND. prd(2) == 0) THEN 
+           ELSE IF(dim == 2 .AND. ibnd(i) == 4 .AND. prd(2) == 0) THEN 
               !top boundary (ymax)
               face_dim = 2
               face_val = 1
-           ELSE IF(dim == 3 .and. ibnd(i) == 5 .AND. prd(3) == 0) THEN 
+           ELSE IF(dim == 3 .AND. ibnd(i) == 5 .AND. prd(3) == 0) THEN 
               !bottom boundary (zmin)
               face_dim = 3
               face_val =-1
-           ELSE IF(dim == 3 .and. ibnd(i) == 6 .AND. prd(3) == 0) THEN 
+           ELSE IF(dim == 3 .AND. ibnd(i) == 6 .AND. prd(3) == 0) THEN 
               !top boundary (zmax)
               face_dim = 3
               face_val = 1
@@ -2098,7 +1842,7 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
      END DO
 !end put into create_indices_from_indx_DB()
      IF(ALLOCATED(indx)) DEALLOCATE(indx)
-     ALLOCATE(indx(1:nwlt,1:3))
+     ALLOCATE(indx(1:nwlt,1:dim))
      DO j = 1, j_lev
         DO wlt_type = MIN(j-1,1),2**dim-1
            DO face_type = 0, 3**dim - 1
@@ -2116,45 +1860,34 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
 
      ALLOCATE(Nwlt_lev(1:j_mx,0:1)) ! allocates only once for all levels up to j_mx
      !
-     ALLOCATE(indx_old(1:nwlt,1:3))
+     ALLOCATE(indx_old(1:nwlt,1:dim))
      
-     ALLOCATE(nlvj(1:4,1:nwltj),nlvjD(1:4*dim,1:nwltj,0:n_df),lvj(0:j_lev))
-     ALLOCATE(lvxyz_odd(0:j_lev,1:3,0:n_wlt_fmly,0:n_trnsf_type),       lvxyz_even(0:j_lev,1:3,0:n_wlt_fmly,0:n_trnsf_type))
-     ALLOCATE(nlvxyz_odd(1:5,1:3,1:2*nwlt,0:n_wlt_fmly,0:n_trnsf_type),nlvxyz_even(1:5,1:3,1:2*nwlt,0:n_wlt_fmly,0:n_trnsf_type))
-     ALLOCATE(lvdxyz_odd(0:j_lev,1:3,0:n_wlt_fmly),       lvdxyz_even(0:j_lev,1:3,0:n_wlt_fmly))
-     ALLOCATE(nlvdxyz_odd(1:6,1:3,1:4*nwlt,0:n_wlt_fmly),nlvdxyz_even(1:6,1:3,1:4*nwlt,0:n_wlt_fmly))
+     ALLOCATE(nlvj(0:dim,1:nwltj),nlvjD(1:4*dim,1:nwltj,0:n_df),lvj(0:j_lev))
+     ALLOCATE(lvxyz_odd(0:j_lev,1:dim,0:n_wlt_fmly,0:n_trnsf_type),       lvxyz_even(0:j_lev,1:dim,0:n_wlt_fmly,0:n_trnsf_type))
+     ALLOCATE(nlvxyz_odd(1:3+dim,1:dim,1:2*nwlt,0:n_wlt_fmly,0:n_trnsf_type),nlvxyz_even(1:3+dim,1:dim,1:2*nwlt,0:n_wlt_fmly,0:n_trnsf_type))
+     ALLOCATE(lvdxyz_odd(0:j_lev,1:dim,0:n_wlt_fmly),       lvdxyz_even(0:j_lev,1:dim,0:n_wlt_fmly))
+     ALLOCATE(nlvdxyz_odd(1:3+dim,1:dim,1:4*nwlt,0:n_wlt_fmly),nlvdxyz_even(1:3+dim,1:dim,1:4*nwlt,0:n_wlt_fmly))
      ALLOCATE(x(1:nwlt,1:dim))
-!!$     ALLOCATE(h(1:j_lev,1:dim),wrk(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)))
      ALLOCATE(h(1:j_lev,1:dim))
      ALLOCATE(iwrk(1:PRODUCT(nxyz(1:dim)+1)))
      ALLOCATE(rwrk(1:PRODUCT(nxyz(1:dim)+1)))
      ALLOCATE(c_mask(1:PRODUCT(nxyz(1:dim)+1-prd(1:dim))))
      ALLOCATE(d_mask(1:PRODUCT(nxyz(1:dim)+1-prd(1:dim))))
-     ALLOCATE(wgh_updt(-2*MAXVAL(n_updt):2*MAXVAL(n_updt),0:MAXVAL(nxyz),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3))
-     ALLOCATE(wgh_prdct(-2*MAXVAL(n_prdct):2*MAXVAL(n_prdct),0:MAXVAL(nxyz),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3) )
-     ALLOCATE(wgh_df(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3))
-     ALLOCATE(wgh_d2f(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3) )
-!!$     ALLOCATE(i_c(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)),i_d(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)))
-     ALLOCATE(nlv(1:4,1:nwlt)  ,nlvD(1:4*dim,1:nwlt,0:n_df)  ,lv(0:j_lev))
+     ALLOCATE(wgh_updt(-2*MAXVAL(n_updt):2*MAXVAL(n_updt),0:MAXVAL(nxyz(1:dim)),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:dim))
+     ALLOCATE(wgh_prdct(-2*MAXVAL(n_prdct):2*MAXVAL(n_prdct),0:MAXVAL(nxyz(1:dim)),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:dim) )
+     ALLOCATE(wgh_df(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz(1:dim)),j_lev,0:n_df,1:dim))
+     ALLOCATE(wgh_d2f(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz(1:dim)),j_lev,0:n_df,1:dim) )
+     ALLOCATE(nlv(0:dim,1:nwlt)  ,nlvD(1:4*dim,1:nwlt,0:n_df)  ,lv(0:j_lev))
      wgh_df = 0.0_pr; wgh_d2f = 0.0_pr
      !
      indx_old = 0; nlv = 0
      nlvD = 0; lv = 0
      lvxyz_odd = 0; lvxyz_even = 0
      lvdxyz_odd = 0; lvdxyz_even = 0
-!!$     i_c = .FALSE.; i_d = .FALSE.
      c_mask = .FALSE. ; d_mask = .FALSE.
      DO i=1,nwlt
         c_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),indx(i,1:dim))) = .TRUE.
-!!$        IF(dim==3) THEN
-!!$           i_c(indx(i,1),indx(i,2),indx(i,3)) = .TRUE. 
-!!$        ELSE IF (dim==2) THEN
-!!$           i_c(indx(i,1),indx(i,2),:) = .TRUE.
-!!$        ELSE
-!!$           PRINT*, "error of dimension..."
-!!$        END IF
      END DO
-!!$     x=0.0_pr; wrk=0.0_pr; iwrk = 0; rwrk=0.0_pr;  h = 0.0_pr
      x=0.0_pr; iwrk = 0; rwrk=0.0_pr;  h = 0.0_pr
      nwlt_old=0
      j_lev_old=0
@@ -2165,57 +1898,46 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
   ELSE IF (ireg == 0) THEN !first initialization call
      j_lev = MAX(j_mn,j_lev_init) ! set current wavelet transform level to atleast minimum level
      j_lev = MIN( j_lev, j_mx ) ! set current wavelet transform level to below the max level
-     nwlt=(1-prd(1)+mxyz(1)*2**(j_lev-1))*(1-prd(2)+mxyz(2)*2**(j_lev-1))
+     nwlt=PRODUCT( 1-prd(1:dim)+mxyz(1:dim)*2**(j_lev-1) )
      ALLOCATE(Nwlt_lev(1:j_mx,0:1)) ! allocates only once for all levels up to j_mx
-     if( dim == 3 ) nwlt=nwlt*(1-prd(3)+mxyz(3)*2**(j_lev-1))  
      nwltj = 2*nwlt 
-     nxyz(1:2)=mxyz(1:2)*2**(j_lev-1) !calculate non-adaptive resolution from levels and M
-     nxyz(3)=mxyz(3)*2**(jd*(j_lev-1)) !calculate non-adaptive resolution from levels and M
-     maxval_nxyz = MAXVAL(nxyz)
-     ALLOCATE(indx(1:nwlt,1:3),indx_old(1:nwlt,1:3))
-     ALLOCATE(nlv(1:4,1:nwlt)  ,nlvD(1:4*dim,1:nwlt,0:n_df)  ,lv(0:j_lev))
-     ALLOCATE(nlvj(1:4,1:nwltj) )
+     nxyz(1:dim)=mxyz(1:dim)*2**(j_lev-1) !calculate non-adaptive resolution from levels and M
+     maxval_nxyz = MAXVAL(nxyz(1:dim))
+     ALLOCATE(indx(1:nwlt,1:dim),indx_old(1:nwlt,1:dim))
+     ALLOCATE(nlv(0:dim,1:nwlt)  ,nlvD(1:4*dim,1:nwlt,0:n_df)  ,lv(0:j_lev))
+     ALLOCATE(nlvj(0:dim,1:nwltj) )
      !Oleg, need to keep it for elliptic solver option
      !DG not needed during intial grid adaptation.   ALLOCATE(nlvjD(1:4*dim,1:nwltj,0:n_df)
      ALLOCATE(lvj(0:j_lev))
      ALLOCATE(lv_intrnl(0:j_lev),lv_bnd(0:3,1:2*dim,0:j_lev)) !changed
-     ALLOCATE(lvxyz_odd(0:j_lev,1:3,0:n_wlt_fmly,0:n_trnsf_type),       lvxyz_even(0:j_lev,1:3,0:n_wlt_fmly,0:n_trnsf_type) )
-     ALLOCATE(nlvxyz_odd(1:5,1:3,1:2*nwlt,0:n_wlt_fmly,0:n_trnsf_type),nlvxyz_even(1:5,1:3,1:2*nwlt,0:n_wlt_fmly,0:n_trnsf_type))
-     ALLOCATE(lvdxyz_odd(0:j_lev,1:3,0:n_wlt_fmly),       lvdxyz_even(0:j_lev,1:3,0:n_wlt_fmly))
+     ALLOCATE(lvxyz_odd(0:j_lev,1:dim,0:n_wlt_fmly,0:n_trnsf_type),       lvxyz_even(0:j_lev,1:dim,0:n_wlt_fmly,0:n_trnsf_type) )
+     ALLOCATE(nlvxyz_odd(1:3+dim,1:dim,1:2*nwlt,0:n_wlt_fmly,0:n_trnsf_type),nlvxyz_even(1:3+dim,1:dim,1:2*nwlt,0:n_wlt_fmly,0:n_trnsf_type))
+     ALLOCATE(lvdxyz_odd(0:j_lev,1:dim,0:n_wlt_fmly),       lvdxyz_even(0:j_lev,1:dim,0:n_wlt_fmly))
      !Oleg, need to keep it for elliptic solver option
-     !DG not needed during intial grid adaptation.  ALLOCATE(nlvdxyz_odd(1:6,1:3,1:4*nwlt),nlvdxyz_even(1:6,1:3,1:4*nwlt))
+     !DG not needed during intial grid adaptation.  ALLOCATE(nlvdxyz_odd(1:3+dim,1:dim,1:4*nwlt),nlvdxyz_even(1:3+dim,1:dim,1:4*nwlt))
      ALLOCATE(x(1:nwlt,1:dim))
-!!$     ALLOCATE(i_c(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)),i_d(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)))
-!!$     ALLOCATE(xx(0:MAXVAL(nxyz),1:dim),h(1:j_lev,1:dim),wrk(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)))
-     ALLOCATE(xx(0:MAXVAL(nxyz),1:dim),h(1:j_lev,1:dim))
+     ALLOCATE(xx(0:MAXVAL(nxyz(1:dim)),1:dim),h(1:j_lev,1:dim))
      ALLOCATE(iwrk(1:PRODUCT(nxyz(1:dim)+1)))
      ALLOCATE(rwrk(1:PRODUCT(nxyz(1:dim)+1)))
      ALLOCATE(c_mask(1:PRODUCT(nxyz(1:dim)+1-prd(1:dim))))
      ALLOCATE(d_mask(1:PRODUCT(nxyz(1:dim)+1-prd(1:dim))))
-     ALLOCATE(wgh_updt(-2*MAXVAL(n_updt):2*MAXVAL(n_updt),0:MAXVAL(nxyz),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3))
-     ALLOCATE(wgh_prdct(-2*MAXVAL(n_prdct):2*MAXVAL(n_prdct),0:MAXVAL(nxyz),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3) )
-     ALLOCATE(wgh_df(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3))
-     ALLOCATE(wgh_d2f(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3) )
+     ALLOCATE(wgh_updt(-2*MAXVAL(n_updt):2*MAXVAL(n_updt),0:MAXVAL(nxyz(1:dim)),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:dim))
+     ALLOCATE(wgh_prdct(-2*MAXVAL(n_prdct):2*MAXVAL(n_prdct),0:MAXVAL(nxyz(1:dim)),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:dim) )
+     ALLOCATE(wgh_df(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz(1:dim)),j_lev,0:n_df,1:dim))
+     ALLOCATE(wgh_d2f(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz(1:dim)),j_lev,0:n_df,1:dim) )
      wgh_df = 0.0_pr; wgh_d2f = 0.0_pr
      
      !
      indx = 0; indx_old = 0; nlv = 0
      lvxyz_odd = 0; lvxyz_even = 0; 
      lvdxyz_odd = 0; lvdxyz_even = 0; 
-!!$     i_c = .FALSE.; i_c(0:nxyz(1)-prd(1),0:nxyz(2)-prd(2),0:nxyz(3)-prd(3)) = .TRUE.; i_d = .FALSE.
-!!$     i_c = .FALSE.; i_d = .FALSE.
      c_mask = .TRUE. ; d_mask = .FALSE.
-!!$     x=0.0_pr; xx=0.0_pr; wrk=0.0_pr; iwrk = 0; rwrk=0; h = 0.0_pr
      x=0.0_pr; xx=0.0_pr; iwrk = 0; rwrk=0; h = 0.0_pr
      nwlt_old=0
      j_lev_old=0
      j_lev_new=j_lev
      indx_old = 0
      nwltj_old =0
-
-!!$     i_c(0:nxyz(1)-prd(1),0:nxyz(2)-prd(2),0:jd*(nxyz(3)-prd(3))) = RESHAPE( c_mask, &
-!!$          SHAPE(i_c(0:nxyz(1)-prd(1), 0:nxyz(2)-prd(2), 0:jd*(nxyz(3)-prd(3)))) )
-
 
   ELSE
      j_lev_old = j_lev
@@ -2225,32 +1947,25 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
      ! (This was moved from the inititlaization call (ireg == 0) above
      !
      IF( .NOT.  ALLOCATED(nlvjD)) ALLOCATE(nlvjD(1:4*dim,1:nwltj,0:n_df) )
-     IF( .NOT.  ALLOCATED(nlvdxyz_odd )) ALLOCATE(nlvdxyz_odd(1:6,1:3,1:4*nwlt,0:n_wlt_fmly) )
-     IF( .NOT.  ALLOCATED(nlvdxyz_even )) ALLOCATE(nlvdxyz_even(1:6,1:3,1:4*nwlt,0:n_wlt_fmly))
+     IF( .NOT.  ALLOCATED(nlvdxyz_odd )) ALLOCATE(nlvdxyz_odd(1:3+dim,1:dim,1:4*nwlt,0:n_wlt_fmly) )
+     IF( .NOT.  ALLOCATED(nlvdxyz_even )) ALLOCATE(nlvdxyz_even(1:3+dim,1:dim,1:4*nwlt,0:n_wlt_fmly))
      IF(nwlt /= nwlt_old ) then
         IF(allocated(indx_old)) DEALLOCATE(indx_old)
-        ALLOCATE(indx_old(1:nwlt,1:3))
+        ALLOCATE(indx_old(1:nwlt,1:dim))
         indx_old = 0
      END IF
      nwlt_old = nwlt
      indx_old(1:nwlt_old,1:dim) = indx(1:nwlt_old,1:dim)
      j_lev = j_lev_new
      PRINT *,'TEST 1 nwlt, nwlt_old ', nwlt, nwlt_old 
-!!$     nwlt = COUNT( &
-!!$          i_c(0:mxyz(1)*2**(j_lev - 1) - prd(1),0:mxyz(2)*2**(j_lev - 1) - prd(2),0:mxyz(3)*2**(jd*(j_lev - 1)) - prd(3)))
-!!$     PRINT *,'TEST 1.5 nwlt, nwlt_old ', nwlt, nwlt_old ,&
-!!$          mxyz(1)*2**(j_lev - 1) - prd(1),mxyz(2)*2**(j_lev - 1) - prd(2),&
-!!$          mxyz(3)*2**(jd*(j_lev - 1)) - prd(3)
      nwlt = COUNT(c_mask)
      PRINT *,'TEST 1.5 nwlt, nwlt_old ', nwlt, nwlt_old ,&
-          mxyz(1)*2**(j_lev - 1) - prd(1),mxyz(2)*2**(j_lev - 1) - prd(2),&
-          mxyz(3)*2**(jd*(j_lev - 1)) - prd(3)
-
+          mxyz(1:max_dim)*2**(j_lev - 1) - prd(1:max_dim)
      IF(nwlt /= nwlt_old ) then
         IF(allocated(indx)) DEALLOCATE(indx)
         IF(allocated(nlv)) DEALLOCATE(nlv)
         IF(allocated(nlvD)) DEALLOCATE(nlvD)
-        ALLOCATE(indx(1:nwlt,1:3),nlv(1:4,1:nwlt),nlvD(1:4*dim,1:nwlt,0:n_df))
+        ALLOCATE(indx(1:nwlt,1:dim),nlv(0:dim,1:nwlt),nlvD(1:4*dim,1:nwlt,0:n_df))
         indx = 0; nlv = 0
      END IF
      IF( j_lev /= j_lev_old ) then
@@ -2295,10 +2010,8 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
          ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))! + fmly(1:dim,wlt_type) 
          ixyz(1:dim) = ixyz(1:dim)*2**(j_lev-j)+ixyz_l(1:dim)
          IF (c_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz(1:dim)))) THEN
-!!$              IF (i_c(ixyz(1),ixyz(2),ixyz(3))) THEN
             nwlt = nwlt + 1
             indx(nwlt,1:dim) = ixyz(1:dim)
-!!$            i_c(ixyz(1),ixyz(2),ixyz(3)) = .FALSE.
             c_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz(1:dim))) = .FALSE.
             lv_intrnl(j) = lv_intrnl(j)+1
          END IF
@@ -2343,12 +2056,10 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
            DO ii = 1,i_p(dim)
               ixyz=0
               ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))*2**(j_lev-j)+ixyz_l(1:dim)
-!!$              IF (i_c(ixyz(1),ixyz(2),ixyz(3))) THEN
               IF (c_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz(1:dim)))) THEN
                  nwlt = nwlt + 1
                  nbnd(ibnd(i))=nbnd(ibnd(i))+1
                  indx(nwlt,1:dim) = ixyz(1:dim)
-!!$                 i_c(ixyz(1),ixyz(2),ixyz(3)) = .FALSE.
                  c_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz(1:dim))) = .FALSE.
                  lv_bnd(1,i,j) = lv_bnd(1,i,j) +1 
               END IF
@@ -2370,35 +2081,20 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
   END DO
   DO i=1,nwlt
      c_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),indx(i,1:dim))) = .TRUE.
-!!$     IF(dim==3) THEN
-!!$        i_c(indx(i,1),indx(i,2),indx(i,3))=.TRUE.
-!!$     ELSE IF (dim==2) THEN
-!!$        i_c(indx(i,1),indx(i,2),:)=.TRUE.
-!!$     ELSE
-!!$        PRINT *, 'Error dimension'
-!!$        STOP
-!!$     END IF
   END DO
 
 
-!!$  i_c(0:mxyz(1)*2**(j_lev-1)-prd(1),0:mxyz(2)*2**(j_lev-1)-prd(2),0:jd*(mxyz(3)*2**(j_lev-1)-prd(3))) = RESHAPE( c_mask, &
-!!$       SHAPE(i_c(0:mxyz(1)*2**(j_lev-1)-prd(1), 0:mxyz(2)*2**(j_lev-1)-prd(2), 0:jd*(mxyz(3)*2**(j_lev-1)-prd(3)))) )
-
-
-  !PRINT *,'TEST 2 COUNT(i_c) ',  COUNT(i_c), nwlt
   !
   !-------------- mesh reassignment ---------------------------
   !
 !!$PRINT *,'TEST j_lev_old j_lev = ', j_lev_old ,j_lev
   IF(j_lev_old /= j_lev .OR. ireg == 0) THEN 
 !!$PRINT *,'TEST doing mesh reasignment '
-     nxyz(1:2)=mxyz(1:2)*2**(j_lev-1)
-     nxyz(3)=mxyz(3)*2**(jd*(j_lev-1))
-     maxval_nxyz = MAXVAL(nxyz)
+     nxyz(1:dim)=mxyz(1:dim)*2**(j_lev-1)
+     maxval_nxyz = MAXVAL(nxyz(1:dim))
      !
      IF (ALLOCATED(xx)) DEALLOCATE(xx)
      IF (ALLOCATED(h)) DEALLOCATE(h)
-!!$     IF (ALLOCATED(wrk)) DEALLOCATE(wrk)
      IF (ALLOCATED(iwrk)) DEALLOCATE(iwrk)
      IF (ALLOCATED(rwrk)) DEALLOCATE(rwrk)
      IF (ALLOCATED(lv)) DEALLOCATE(lv)
@@ -2412,21 +2108,19 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
      IF (ALLOCATED(wgh_prdct)) DEALLOCATE(wgh_prdct)
      IF (ALLOCATED(wgh_df)) DEALLOCATE(wgh_df)
      IF (ALLOCATED(wgh_d2f)) DEALLOCATE(wgh_d2f) 
-     ALLOCATE(xx(0:MAXVAL(nxyz),1:dim),h(1:j_lev,1:dim) )
-!!$     ALLOCATE(wrk(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)))
+     ALLOCATE(xx(0:MAXVAL(nxyz(1:dim)),1:dim),h(1:j_lev,1:dim) )
      ALLOCATE(iwrk(1:PRODUCT(nxyz(1:dim)+1)))
      ALLOCATE(rwrk(1:PRODUCT(nxyz(1:dim)+1)))
      ALLOCATE(lv(0:j_lev),lvj(0:j_lev))
-     ALLOCATE(wgh_updt (-2*MAXVAL(n_updt) :2*MAXVAL(n_updt) ,0:MAXVAL(nxyz),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3))
-     ALLOCATE(wgh_prdct(-2*MAXVAL(n_prdct):2*MAXVAL(n_prdct),0:MAXVAL(nxyz),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3))
-     ALLOCATE(wgh_df(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3))
-     ALLOCATE(wgh_d2f(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3) )
-     ALLOCATE(lvxyz_odd(0:j_lev,1:3,0:n_wlt_fmly,0:n_trnsf_type), lvxyz_even(0:j_lev,1:3,0:n_wlt_fmly,0:n_trnsf_type))
-     ALLOCATE(lvdxyz_odd(0:j_lev,1:3,0:n_wlt_fmly), lvdxyz_even(0:j_lev,1:3,0:n_wlt_fmly))
+     ALLOCATE(wgh_updt (-2*MAXVAL(n_updt) :2*MAXVAL(n_updt) ,0:MAXVAL(nxyz(1:dim)),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:dim))
+     ALLOCATE(wgh_prdct(-2*MAXVAL(n_prdct):2*MAXVAL(n_prdct),0:MAXVAL(nxyz(1:dim)),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:dim))
+     ALLOCATE(wgh_df(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz(1:dim)),j_lev,0:n_df,1:dim))
+     ALLOCATE(wgh_d2f(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz(1:dim)),j_lev,0:n_df,1:dim) )
+     ALLOCATE(lvxyz_odd(0:j_lev,1:dim,0:n_wlt_fmly,0:n_trnsf_type), lvxyz_even(0:j_lev,1:dim,0:n_wlt_fmly,0:n_trnsf_type))
+     ALLOCATE(lvdxyz_odd(0:j_lev,1:dim,0:n_wlt_fmly), lvdxyz_even(0:j_lev,1:dim,0:n_wlt_fmly))
      wgh_df = 0.0_pr; wgh_d2f = 0.0_pr
      lvxyz_odd = 0; lvxyz_even = 0; 
      lvdxyz_odd = 0; lvdxyz_even = 0; 
-!!$     xx=0.0_pr; wrk=0.0_pr; iwrk = 0; rwrk=0.0_pr; h = 0.0_pr; lv =0
      xx=0.0_pr; iwrk = 0; rwrk=0.0_pr; h = 0.0_pr; lv =0
      
      ! calculate dx and xx for each dim
@@ -2446,8 +2140,6 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
         END IF
      END DO
      
-     !PRINT *,'TEST 3 COUNT(i_c) ',  COUNT(i_c), nwlt
-     
      ! real space distance to the next point on the next coarser level
      DO i=1,dim
         DO j=1,j_lev
@@ -2460,7 +2152,7 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
      DO trnsf_type = 0,n_trnsf_type
      DO wlt_fmly = 0, n_wlt_fmly
         IF(trnsf_type == 1) THEN
-           ibch = ibc
+           ibch(1:2*dim) = ibc(1:2*dim)
         ELSE
            ibch = 0
         END IF
@@ -2514,8 +2206,6 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
         END DO
      END DO
      END DO
-     !PRINT *,'TEST 4 COUNT(i_c) ',  COUNT(i_c), nwlt
-       
      !
      !-------- setting weights for derivatives calculation
      !
@@ -2543,43 +2233,6 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
                  ix_l=ix_h-2*nD
                  ix_l=(1-prd(idim))*MAX(MIN(ix_l,0),-ih) + prd(idim)*(-nD)
                  ix_h=(1-prd(idim))*MIN(MAX(ix_h,0),mxyz(idim)*2**(j-1)-ih) + prd(idim)*(nD)
-
-!!$                 !========================================= OLD version ============================================
-!!$                 IF       (ix_l+ix_h == 0) THEN                                        ! the middle of the domain
-!!$                    ix_l = ix_l+downwind(meth)
-!!$                    ix_h = ix_h-upwind(meth)
-!!$                 ELSE IF  (ix_l+ix_h < 0 .AND. upwind(meth)==1 .AND. ix_h > 0) THEN    ! the right boundary
-!!$                    ix_l = MIN(MAX(ix_l,-ix_h-nd_assym(meth),-ih),ix_h-1)           
-!!$                 ELSE IF  (ix_l+ix_h < 0 .AND. downwind(meth)==1 .AND. ix_h > 0) THEN  !  the right boundary
-!!$                    ix_l = MIN(MAX(-ix_h+1,-ih),ix_h-1)
-!!$                 ELSE IF  (ix_l+ix_h < 0 .AND. ix_h == 0) THEN                         ! right on the right boundary
-!!$                    ix_l = MIN(MAX(ix_l,-nd_assym_bnd(meth),-ih),ix_h-1)
-!!$                 ELSE IF  (ix_l+ix_h > 0 .AND. upwind(meth)==1 .AND. ix_l < 0) THEN    !  the left boundary
-!!$                    ix_h = MAX(MIN(-ix_l-1,mxyz(idim)*2**(j-1)-ih),ix_l+1)
-!!$                 ELSE IF  (ix_l+ix_h > 0 .AND. downwind(meth)==1 .AND. ix_l < 0 ) THEN !  the left boundary
-!!$                    ix_h = MAX(MIN(ix_h,-ix_l+nd_assym(meth),mxyz(idim)*2**(j-1)-ih),ix_l+1)
-!!$                 ELSE IF  (ix_l+ix_h > 0 .AND. ix_l == 0 ) THEN                        ! right on the left boundary
-!!$                    ix_h = MAX(MIN(ix_h,nd_assym_bnd(meth),mxyz(idim)*2**(j-1)-ih),ix_l+1)  !comment if do not want reduce the order of derivative 
-!!$                 END IF
-
-!!$                 !======================== symmetric stencil - order drops close to the wall ======================= 
-!!$                 IF       (ix_l+ix_h == 0) THEN                                        ! the middle of the domain
-!!$                    ix_l = ix_l+downwind(meth)
-!!$                    ix_h = ix_h-upwind(meth)
-!!$                 ELSE IF  (ix_l+ix_h < 0  .AND. ix_h > 0) THEN    ! the right boundary
-!!$                    ix_l = MIN(MAX(ix_l,-ix_h-nd_assym(meth),-ih),ix_h-1)           
-!!$                    ix_l = ix_l+downwind(meth)
-!!$                    ix_h = ix_h-upwind(meth)
-!!$                 ELSE IF  (ix_l+ix_h < 0 .AND. ix_h == 0) THEN                         ! right on the right boundary
-!!$                    ix_l = MIN(MAX(ix_l,-nd_assym_bnd(meth),-ih),ix_h-1)
-!!$                 ELSE IF  (ix_l+ix_h > 0 .AND. ix_l < 0 ) THEN !  the left boundary
-!!$                    ix_h = MAX(MIN(ix_h,-ix_l+nd_assym(meth),mxyz(idim)*2**(j-1)-ih),ix_l+1)
-!!$                    ix_l = ix_l+downwind(meth)
-!!$                    ix_h = ix_h-upwind(meth)
-!!$                 ELSE IF  (ix_l+ix_h > 0 .AND. ix_l == 0 ) THEN                        ! right on the left boundary
-!!$                    ix_h = MAX(MIN(ix_h,nd_assym_bnd(meth),mxyz(idim)*2**(j-1)-ih),ix_l+1)  !comment if do not want reduce the order of derivative 
-!!$                 END IF
-
                  !======================== swapping upwind direction if close to the  ======================= 
                  IF       (ix_l+ix_h == 0) THEN                                        ! the middle of the domain
                     ix_l = ix_l+downwind(meth)
@@ -2638,9 +2291,6 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
         x(i,idim) = xx(indx(i,idim),idim)
      END DO
   END DO
-  !PRINT *,'TEST 5 COUNT(i_c) ',  COUNT(i_c), nwlt
-  
-  
   !
   !----  Setting the points for derivative calculation at different levels
   !
@@ -2651,17 +2301,10 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
      DO i = 1, nwlt
         
         
-        !      ixyz(1:3)=indx(i,1:3) ! point for which we will check neighborhood
         ixyz(1:dim)=indx(i,1:dim) ! point for which we will check neighborhood
         
-        jxyz_max = ixyz2j(ixyz(1:dim),j_lev)  !finds a level corresponding to a point.
-        
-        !Oleg: note this is important, otherwise it is a logical error
-        ! I beleive this should be:
-        IF( jd == 0 ) ixyz(dim) = 0  ! THIS DOES NEED TO BE CLEANED UP!!
-        
+        jxyz_max = ixyz2j(ixyz(1:dim),j_lev)  !finds a level corresponding to a 
         jxyz(1:dim) = j_lev+1 ! set to max level
-        jxyz(3) = jd*(j_lev+1) ! set to max level
         
         DO idim = 1,dim 
            lchk =.TRUE.
@@ -2680,7 +2323,6 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
               DO ixpm=ix_l,ix_h,2**(j_lev-jxyz(idim))
                  ixyz(idim) = (1-prd(idim))*ixpm+prd(idim)*MOD(ixpm+9*nxyz(idim),nxyz(idim))
                  ! if this point is active and this point is not the point ixyz(idim) that we are looking at
-!!$                 IF(i_c(ixyz(1),ixyz(2),ixyz(3)) .AND. ixyz(idim)/=ixyz2) lchk = .FALSE.
                  IF(c_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz(1:dim))) .AND. ixyz(idim)/=ixyz2) lchk = .FALSE.
               END DO
            END DO
@@ -2692,14 +2334,11 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
         !Oleg: Important, there was a logicla bug before, j_df >= jxyz_max
         IF ( MAX(MAXVAL(jxyz(1:dim)),jxyz_max) == j ) THEN !compare to derivative level
            lv(j) = lv(j)+1  ! keep track of the # of points who's derivative is done at this level
-           nlv(1,lv(j)) = i ! add this point to the list of pts who's derivative is done at this level
+           nlv(0,lv(j)) = i ! add this point to the list of pts who's derivative is done at this level
            !WRITE(*,'( "XXderiv_lev ", 6(I5.5 , 1X ) )' ) ixyz, j ,lv(j) ,i  !TESTTEST
         END IF
      END DO
   END DO
-  
-  !PRINT *,'TEST 6 COUNT(i_c) ',  COUNT(i_c), nwlt
-  
   !
   !----------- Setting Mask For Derivative Calculations on truncated levels ------------
   ! nwltj is the number of truncated points when j_in == j (see c_diff_fast )
@@ -2712,8 +2351,8 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
   !
   DO j = 1, j_lev
      DO k  = lv(j-1)+1, lv(j_lev) ! lv(j-1)+1, lv(j) derivative needs to calculated on level j
-        i  = nlv(1,k) ! map into the actual u vector
-        nlv(2:dim+1,k) = indx(i,1:dim) !Oleg: that line was missing
+        i  = nlv(0,k) ! map into the actual u vector
+        nlv(1:dim,k) = indx(i,1:dim) !Oleg: that line was missing
         lchk=.FALSE.
         IF(i <= lv_intrnl(j)) lchk = .TRUE. ! belongs to physcal level j or less
         DO ih=1,2*dim ! check if on bndry
@@ -2726,7 +2365,7 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
   IF(ireg == 1 .AND. nwltj /= nwltj_old) THEN
      IF( ALLOCATED(nlvj) ) DEALLOCATE(nlvj)
      IF( ALLOCATED(nlvjD) ) DEALLOCATE(nlvjD)
-     ALLOCATE(nlvj(1:4,1:nwltj),nlvjD(1:4*dim,1:nwltj,0:n_df))
+     ALLOCATE(nlvj(0:dim,1:nwltj),nlvjD(1:4*dim,1:nwltj,0:n_df))
      nlvj = 0
   END IF
   
@@ -2734,7 +2373,7 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
   l = 0
   DO j = 1, j_lev
      DO k  = lv(j-1)+1, lv(j_lev)
-        i  = nlv(1,k)
+        i  = nlv(0,k)
         lchk=.FALSE.
         IF(i <= lv_intrnl(j)) lchk = .TRUE.
         DO ih=1,2*dim
@@ -2742,15 +2381,12 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
         END DO
         IF(lchk) THEN 
            l = l + 1
-           nlvj(1,l) = i
+           nlvj(0,l) = i
         END IF
      END DO
   END DO
   
   !------------------------------------
-  
-  !PRINT *,'TEST 7 COUNT(i_c) ',  COUNT(i_c), nwlt
-  
   j_full=j_lev
   DO WHILE(lv(j_full) /= 0 .AND. j_full>1)
      j_full=j_full-1
@@ -2764,36 +2400,16 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
   ! grid to the IC or a read in field
   !
   IF(ireg /= 0 ) THEN
-!!$     i_d = i_c
      d_mask = c_mask
 
-!!$     i_d(0:nxyz(1)-prd(1),0:nxyz(2)-prd(2),0:jd*(nxyz(3)-prd(3))) = RESHAPE( d_mask, &
-!!$          SHAPE(i_d(0:nxyz(1)-prd(1), 0:nxyz(2)-prd(2), 0:jd*(nxyz(3)-prd(3)))) )
+     CALL diff_mask (d_mask, PRODUCT(nxyz(1:dim)+1-prd(1:dim)), lv, nlv, nlvD, nwlt)
 
-!!$     CALL diff_mask (i_d, lv, nlv, nlvD, nwlt)
-!!$     d_mask = RESHAPE(i_d(0:nxyz(1)-prd(1),0:nxyz(2)-prd(2),0:jd*(nxyz(3)-prd(3))), SHAPE(d_mask))
-
-     CALL diff_mask (d_mask, lv, nlv, nlvD, nwlt)
-!!$     i_d(0:nxyz(1)-prd(1),0:nxyz(2)-prd(2),0:jd*(nxyz(3)-prd(3))) = RESHAPE( d_mask, &
-!!$          SHAPE(i_d(0:nxyz(1)-prd(1), 0:nxyz(2)-prd(2), 0:jd*(nxyz(3)-prd(3)))) )
-
-
-
-!!$     PRINT * ,'Total # of points in i_d mask before:', &
-!!$          COUNT(i_d(0:mxyz(1)*2**(j_lev - 1) - prd(1),0:mxyz(2)*2**(j_lev - 1) - prd(2),0:mxyz(3)*2**(jd*(j_lev - 1)) - prd(3)))
      PRINT * ,'Total # of points in i_d mask before:', &
           COUNT(d_mask)
      
      
-!!$     CALL diff_mask (i_d, lvj, nlvj, nlvjD, nwltj)
-!!$     d_mask = RESHAPE(i_d(0:nxyz(1)-prd(1),0:nxyz(2)-prd(2),0:jd*(nxyz(3)-prd(3))), SHAPE(d_mask))
+     CALL diff_mask (d_mask, PRODUCT(nxyz(1:dim)+1-prd(1:dim)), lvj, nlvj, nlvjD, nwltj)
 
-     CALL diff_mask (d_mask, lvj, nlvj, nlvjD, nwltj)
-!!$     i_d(0:nxyz(1)-prd(1),0:nxyz(2)-prd(2),0:jd*(nxyz(3)-prd(3))) = RESHAPE( d_mask, &
-!!$          SHAPE(i_d(0:nxyz(1)-prd(1), 0:nxyz(2)-prd(2), 0:jd*(nxyz(3)-prd(3)))) )
-
-!!$     PRINT * ,'Total # of points in i_d mask after: ', &
-!!$          COUNT(i_d(0:mxyz(1)*2**(j_lev - 1) - prd(1),0:mxyz(2)*2**(j_lev - 1) - prd(2),0:mxyz(3)*2**(jd*(j_lev - 1)) - prd(3)))
      PRINT * ,'Total # of points in i_d mask after: ', &
           COUNT(d_mask)
      
@@ -2802,14 +2418,16 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
   IF (nwlt_old == nwlt .AND. ireg /= 0) THEN
      new_grid=.FALSE.
      DO i = 1, nwlt
-        IF (indx(i,1) /= indx_old(i,1) .OR. indx(i,2) /= indx_old(i,2) &
-             .OR. indx(i,3) /= indx_old(i,3)) new_grid = .TRUE.
+        check = .FALSE.
+        DO idim=1,dim
+           IF (indx(i,idim) /= indx_old(i,idim) .OR. check) check = .TRUE.
+        END DO
+        IF (check) new_grid = .TRUE.
+        
      END DO
   ELSE
      new_grid = .TRUE.
   END IF
-  ! PRINT *,'TEST 8 COUNT(i_c) ',  COUNT(i_c), nwlt
-  
   !*********************************************************************************************
   !* This part should be the same for all DB types with few modifications related to DB maping *  
   !*********************************************************************************************
@@ -2867,7 +2485,7 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
      indx_DB(:,:,:,:)%shift  = 1
      DO j_df = 1, j_lev
         DO k = lv(j_df-1)+1, lv(j_df)
-           i = nlv(1,k)
+           i = nlv(0,k)
            ixyz(1:dim) = indx(i,1:dim)
            face = (-1 + 2*INT(ixyz(1:dim)/nxyz(1:dim))+ MIN(1,MOD(ixyz(1:dim),nxyz(1:dim)))) * (1 - prd(1:dim))
            j = ixyz2j(ixyz(1:dim),j_lev)
@@ -2909,7 +2527,7 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
     indx_DB(:,:,:,:)%length = 0
     DO j_df = 1, j_lev
        DO k = lv(j_df-1)+1, lv(j_df)
-          i = nlv(1,k)
+          i = nlv(0,k)
           ixyz(1:dim) = indx(i,1:dim)
           face = (-1 + 2*INT(ixyz(1:dim)/nxyz(1:dim))+ MIN(1,MOD(ixyz(1:dim),nxyz(1:dim)))) * (1 - prd(1:dim))
           j = ixyz2j(ixyz(1:dim),j_lev)
@@ -2932,8 +2550,8 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
        DO i=lv_bnd(0,ibndr,1),lv_bnd(1,ibndr,j_lev)
           ixyz(1:dim) = indx(i,1:dim)
           face = (-1 + 2*INT(ixyz(1:dim)/nxyz(1:dim))+ MIN(1,MOD(ixyz(1:dim),nxyz(1:dim)))) * (1 - prd(1:dim))
-          j = ixyz2j(ixyz,j_lev)
-          wlt = MIN(MIN(1,j-1),MOD(ixyz,2**(j_lev-j+1)))
+          j = ixyz2j(ixyz(1:dim),j_lev)
+          wlt = MIN(MIN(1,j-1),MOD(ixyz(1:dim),2**(j_lev-j+1)))
           face_type = SUM((face+1)*i_p_face(0:dim-1))
           wlt_type = SUM(wlt(ivec)*i_p_wlt(0:dim-1))
           DO j_lv = 1, j_lev ! j_lv - level of resolution for which u is supplied.
@@ -2952,28 +2570,22 @@ END SUBROUTINE indices
 ! setup nlv_in and nlvD_in 
 !
 !
-! nlvD_in( 1:2, :, : )  - first derivative in x-dir
-! nlvD_in( 3:4, :, : )  - first derivative in y-dir
-! nlvD_in( 5:6, :, : )   - second derivative in x-dir
-! nlvD_in( 7:8, :, : )  - second derivative in y-dir
-! nlvD_in( 9:10, :, : )  - first derivative in z-dir
-! nlvD_in( 11:12, :, : ) - second derivative in z-dir
 !
-SUBROUTINE diff_mask (id_mask, lv_in, nlv_in, nlvD_in, len_nlv)
+! nlvD_in( 2*idim-1:2*idim, :, : )  - first derivative in idim-dir
+! nlvD_in( 2*dim+2*idim-1:2*dim+2*idim, :, : )  - second derivative in idim-dir
+!
+SUBROUTINE diff_mask (i_mask, len_i_mask, lv_in, nlv_in, nlvD_in, len_nlv)
 
   USE precision
 
   IMPLICIT NONE
 
-  INTEGER, INTENT (IN) :: len_nlv
-!  LOGICAL, DIMENSION (0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)), INTENT (INOUT) :: i_mask
-!!$  LOGICAL, DIMENSION (0:nxyz(1),0:nxyz(2),0:nxyz(3)), INTENT (INOUT) :: i_mask
-!!$  LOGICAL, DIMENSION (1:PRODUCT(nxyz(1:dim)+1-prd(1:dim))) :: id_mask
-  LOGICAL, DIMENSION (1:PRODUCT(nxyz(1:dim)+1-prd(1:dim))), INTENT (INOUT) :: id_mask
+  INTEGER, INTENT (IN) :: len_nlv, len_i_mask
+  LOGICAL, DIMENSION (1:len_i_mask), INTENT (INOUT) :: i_mask
   INTEGER, DIMENSION (0:j_lev), INTENT (IN) :: lv_in
-  INTEGER, DIMENSION (1:4,1:len_nlv), INTENT (INOUT) :: nlv_in
+  INTEGER, DIMENSION (0:dim,1:len_nlv), INTENT (INOUT) :: nlv_in
   INTEGER, DIMENSION (1:4*dim,1:len_nlv,0:n_df), INTENT (INOUT) :: nlvD_in
-  INTEGER, DIMENSION (1:3) :: ixyz, ixyz1, shift1, shift2
+  INTEGER, DIMENSION (1:dim) :: ixyz, ixyz1!, shift1, shift2
 
   INTEGER :: j,k,l,meth,nD
   INTEGER :: ix,ix_l,ix_h,ixp,ixpm
@@ -2981,8 +2593,6 @@ SUBROUTINE diff_mask (id_mask, lv_in, nlv_in, nlvD_in, len_nlv)
   INTEGER :: iz,iz_l,iz_h,izp,izpm
   INTEGER :: idim,ii
   INTEGER, DIMENSION(0:dim) :: i_p_prd
-
-!!$  id_mask = RESHAPE(i_mask(0:nxyz(1)-prd(1),0:nxyz(2)-prd(2),0:jd*(nxyz(3)-prd(3))), SHAPE(id_mask))
 
   i_p_prd(0) = 1
   i_p_prd(1:dim) = nxyz(1:dim)+1-prd(1:dim)
@@ -2992,9 +2602,9 @@ SUBROUTINE diff_mask (id_mask, lv_in, nlv_in, nlvD_in, len_nlv)
 
   DO j = 1, j_lev
      DO l = lv_in(j-1) + 1, lv_in(j)
-        k = nlv_in(1,l)  
-        ixyz(1:3) = indx(k,1:3)
-        nlv_in(2:4,l)=ixyz(1:3)
+        k = nlv_in(0,l)  
+        ixyz(1:dim) = indx(k,1:dim)
+        nlv_in(1:dim,l)=ixyz(1:dim)
 
 !092404 PRINT *,'wkr lk ghost around: ', ix,iy,iz
 !TEST chk deriv_lev (j_mx = 5 !!!)
@@ -3018,8 +2628,8 @@ SUBROUTINE diff_mask (id_mask, lv_in, nlv_in, nlvD_in, len_nlv)
            ELSE IF(meth == 5) THEN 
               nD=n_diff
            END IF
-           shift1 = (/0,2,8/)
-           shift2 = (/4,6,10/)
+!!$           shift1 = (/0,2,8/)
+!!$           shift2 = (/4,6,10/)
            !---------------------- 1-st derivative in Xi-direction ---------------
            DO idim = 1, dim
               ix = ixyz(idim)
@@ -3029,43 +2639,6 @@ SUBROUTINE diff_mask (id_mask, lv_in, nlv_in, nlvD_in, len_nlv)
               ix_l=ix_h-2*nD
               ix_l=(1-prd(idim))*MAX(MIN(ix_l,0),-ix/2**(j_lev-j)) + prd(idim)*(-nD)
               ix_h=(1-prd(idim))*MIN(MAX(ix_h,0),(nxyz(idim)-ix)/2**(j_lev-j)) + prd(idim)*(nD)
-
-!!$              !======================================= OLD version =================================
-!!$              IF       (ix_l+ix_h == 0) THEN                                        ! the middle of the domain
-!!$                 ix_l = ix_l+downwind(meth)
-!!$                 ix_h = ix_h-upwind(meth)
-!!$              ELSE IF  (ix_l+ix_h < 0 .AND. upwind(meth)==1 .AND. ix_h > 0) THEN    ! the right boundary
-!!$                 ix_l = MIN(MAX(ix_l-upwind(meth),-ix_h-nd_assym(meth),-ix/2**(j_lev-j)),ix_h-1)
-!!$              ELSE IF  (ix_l+ix_h < 0 .AND. downwind(meth)==1 .AND. ix_h > 0) THEN  !  the right boundary
-!!$                 ix_l = MIN(MAX(-ix_h+1,-ix/2**(j_lev-j)),ix_h-1)
-!!$              ELSE IF  (ix_l+ix_h < 0 .AND. ix_h == 0) THEN                         ! right on the right boundary
-!!$                 ix_l = MIN(MAX(ix_l,-nd_assym_bnd(meth),-ix/2**(j_lev-j)),ix_h-1)
-!!$              ELSE IF  (ix_l+ix_h > 0 .AND. upwind(meth)==1 .AND. ix_l < 0) THEN    !  the left boundary
-!!$                 ix_h = MAX(MIN(-ix_l-1,(nxyz(idim)-ix)/2**(j_lev-j)),ix_l+1)
-!!$              ELSE IF  (ix_l+ix_h > 0 .AND. downwind(meth)==1 .AND. ix_l < 0 ) THEN !  the left boundary
-!!$                 ix_h = MAX(MIN(ix_h,-ix_l+nd_assym(meth),(nxyz(idim)-ix)/2**(j_lev-j)),ix_l+1)
-!!$              ELSE IF  (ix_l+ix_h > 0 .AND. ix_l == 0 ) THEN                        ! right on the left boundary
-!!$                 ix_h = MAX(MIN(ix_h,nd_assym_bnd(meth),(nxyz(idim)-ix)/2**(j_lev-j)),ix_l+1)   !comment if do not want reduce the order of derivative 
-!!$              END IF
-
-!!$                 !======================== symmetric stencil - order drops close to the wall ======================= 
-!!$              IF       (ix_l+ix_h == 0) THEN                                        ! the middle of the domain
-!!$                 ix_l = ix_l+downwind(meth)
-!!$                 ix_h = ix_h-upwind(meth)
-!!$              ELSE IF  (ix_l+ix_h < 0  .AND. ix_h > 0) THEN    ! the right boundary
-!!$                 ix_l = MIN(MAX(ix_l-upwind(meth),-ix_h-nd_assym(meth),-ix/2**(j_lev-j)),ix_h-1)
-!!$                 ix_l = ix_l+downwind(meth)
-!!$                 ix_h = ix_h-upwind(meth)
-!!$              ELSE IF  (ix_l+ix_h < 0 .AND. ix_h == 0) THEN                         ! right on the right boundary
-!!$                 ix_l = MIN(MAX(ix_l,-nd_assym_bnd(meth),-ix/2**(j_lev-j)),ix_h-1)
-!!$              ELSE IF  (ix_l+ix_h > 0 .AND. ix_l < 0) THEN    !  the left boundary
-!!$                 ix_h = MAX(MIN(ix_h,-ix_l+nd_assym(meth),(nxyz(idim)-ix)/2**(j_lev-j)),ix_l+1)
-!!$                 ix_l = ix_l+downwind(meth)
-!!$                 ix_h = ix_h-upwind(meth)
-!!$               ELSE IF  (ix_l+ix_h > 0 .AND. ix_l == 0 ) THEN                        ! right on the left boundary
-!!$                 ix_h = MAX(MIN(ix_h,nd_assym_bnd(meth),(nxyz(idim)-ix)/2**(j_lev-j)),ix_l+1)   !comment if do not want reduce the order of derivative 
-!!$              END IF
-
               !======================== swapping upwind direction if close to the  ======================= 
               IF       (ix_l+ix_h == 0) THEN                                        ! the middle of the domain
                  ix_l = ix_l+downwind(meth)
@@ -3085,8 +2658,8 @@ SUBROUTINE diff_mask (id_mask, lv_in, nlv_in, nlvD_in, len_nlv)
                  ix_h = MAX(MIN(ix_h,nd_assym_bnd(meth),(nxyz(idim)-ix)/2**(j_lev-j)),ix_l+1)   !comment if do not want reduce the order of derivative 
               END IF
               !========================================================================================
-              nlvD_in(shift1(idim)+1,l,meth)=ix_l
-              nlvD_in(shift1(idim)+2,l,meth)=ix_h
+              nlvD_in(2*idim-1,l,meth)=ix_l
+              nlvD_in(2*idim,l,meth)=ix_h
 
               !---------------------- 2-nd derivative in x-direction ---------------
               ix_l =-MIN(ix/2**(j_lev-j),nD)
@@ -3101,51 +2674,40 @@ SUBROUTINE diff_mask (id_mask, lv_in, nlv_in, nlvD_in, len_nlv)
               IF(ix_l+ix_h>0) ix_h = MAX(MIN(ix_h,-ix_l+nd2_assym(meth)),ix_l+2)
               IF(ix_l+ix_h < 0 .AND. ix_h == 0 ) ix_l = MIN(MAX(ix_l,-nd2_assym_bnd(meth),-ix/2**(j_lev-j)),ix_h-2)
               IF(ix_l+ix_h > 0 .AND. ix_l == 0 ) ix_h = MAX(MIN(ix_h,nd2_assym_bnd(meth),(nxyz(idim)-ix)/2**(j_lev-j)),ix_l+2)
-              nlvD_in(shift2(idim)+1,l,meth)=ix_l
-              nlvD_in(shift2(idim)+2,l,meth)=ix_h
+              nlvD_in(2*dim+2*idim-1,l,meth)=ix_l
+              nlvD_in(2*dim+2*idim,l,meth)=ix_h
 
               ! add ghost pts from min pt on left needed by 1st or 2nd deriviative to
               !  max pt on right needed by 1st or 2nd deriviative
               ixyz1 = ixyz
-              DO ixpm = MIN(nlvD_in(shift1(idim)+1,l,meth),nlvD_in(shift2(idim)+1,l,meth)), &
-                        MAX(nlvD_in(shift1(idim)+2,l,meth),nlvD_in(shift2(idim)+2,l,meth))
+              DO ixpm = MIN(nlvD_in(2*idim-1,l,meth),nlvD_in(2*dim+2*idim-1,l,meth)), &
+                        MAX(nlvD_in(2*idim,l,meth),nlvD_in(2*dim+2*idim,l,meth))
                  ixyz1(idim) = (1-prd(idim))*(ix+ixpm*2**(j_lev-j))+prd(idim)*MOD(ix+ixpm*2**(j_lev-j)+9*nxyz(idim),nxyz(idim))
-!!$                 i_mask(ixyz1(1),ixyz1(2),ixyz1(3)) = .TRUE.
-                 id_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz1(1:dim))) = .TRUE.
+                 i_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz1(1:dim))) = .TRUE.
               END DO
            END DO
         END DO
      END DO
   END DO
 
-!!$  i_mask(0:nxyz(1)-prd(1),0:nxyz(2)-prd(2),0:jd*(nxyz(3)-prd(3))) = RESHAPE( id_mask, &
-!!$       SHAPE(i_mask(0:nxyz(1)-prd(1), 0:nxyz(2)-prd(2), 0:jd*(nxyz(3)-prd(3)))) )
-
 END SUBROUTINE diff_mask 
 
-!!$SUBROUTINE accel_size(lvxyz_odd,lvxyz_even,nxyz,mxyz,n_prdct,n_updt,prd,trnsf_type,ibc,j_lev,i_c,jd,dim)
-SUBROUTINE accel_size(lvxyz_odd,lvxyz_even,nxyz,mxyz,n_prdct,n_updt,prd,trnsf_type,ibc,j_lev,i_mask,jd,dim)
+SUBROUTINE accel_size(lvxyz_odd_lcl,lvxyz_even_lcl,nxyz,n_prdct,n_updt,trnsf_type,j_lev,i_mask,len_i_mask)
   USE precision
   IMPLICIT NONE
-  INTEGER, INTENT (IN) ::  trnsf_type,j_lev
+  INTEGER, INTENT (IN) ::  trnsf_type,j_lev,len_i_mask
   INTEGER, DIMENSION(0:n_wlt_fmly), INTENT (IN) ::  n_prdct,n_updt
-  INTEGER , DIMENSION(dim_tmp), INTENT (IN) ::  nxyz,mxyz,prd
-  INTEGER , DIMENSION(6), INTENT (IN) ::  ibc
-  INTEGER, DIMENSION (0:j_lev,1:3), INTENT (INOUT) :: lvxyz_odd,lvxyz_even
-  INTEGER, INTENT (IN) :: jd, dim
-!!$  LOGICAL, DIMENSION (0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)),  INTENT (IN) :: i_c
-!!$  LOGICAL, DIMENSION (1:PRODUCT(nxyz(1:dim)+1-prd(1:dim))) :: i_mask
-  LOGICAL, DIMENSION (1:PRODUCT(nxyz(1:dim)+1-prd(1:dim))), INTENT (IN) :: i_mask
+  INTEGER , DIMENSION(1:dim), INTENT (IN) ::  nxyz
+  INTEGER, DIMENSION (0:j_lev,1:dim), INTENT (INOUT) :: lvxyz_odd_lcl,lvxyz_even_lcl
+  LOGICAL, DIMENSION (1:len_i_mask), INTENT (IN) :: i_mask
   INTEGER :: i,j,ii,idim
   INTEGER :: ix,ix_even,ix_odd
   INTEGER :: iy,iy_even,iy_odd
   INTEGER :: iz,iz_even,iz_odd
-  INTEGER , DIMENSION(6) ::  ibch
+  INTEGER , DIMENSION(2*dim) ::  ibch
   INTEGER, DIMENSION(0:dim) :: i_p, i_p_prd
   INTEGER , DIMENSION(dim_tmp) :: iStep,iStart,ixyz,iEnd,ixyz_odd,ixyz_even
-  LOGICAL, DIMENSION (1:nwlt) :: i_c_tmp
 
-!!$  i_mask = RESHAPE(i_c(0:nxyz(1)-prd(1),0:nxyz(2)-prd(2),0:jd*(nxyz(3)-prd(3))), SHAPE(i_mask))
   i_p_prd(0) = 1
   i_p_prd(1:dim) = nxyz(1:dim)+1-prd(1:dim)
   DO ii=1,dim
@@ -3154,31 +2716,18 @@ SUBROUTINE accel_size(lvxyz_odd,lvxyz_even,nxyz,mxyz,n_prdct,n_updt,prd,trnsf_ty
 
 
   ibch = 0
-  IF(trnsf_type == 1) ibch = ibc
+  IF(trnsf_type == 1) ibch(1:2*dim) = ibc(1:2*dim)
  !
  !----  Setting the points for wavelet transform at different levels
  !
-  lvxyz_odd(0,:)  = 0
-  lvxyz_even(0,:) = 0
+  lvxyz_odd_lcl(0,1:dim)  = 0
+  lvxyz_even_lcl(0,1:dim) = 0
   i_p(0) = 1
   ixyz=0
   DO j = 1,j_lev-1
-     lvxyz_odd(j,:)  = lvxyz_odd(j-1,:)  
-     lvxyz_even(j,:) = lvxyz_even(j-1,:)
+     lvxyz_odd_lcl(j,1:dim)  = lvxyz_odd_lcl(j-1,1:dim)  
+     lvxyz_even_lcl(j,1:dim) = lvxyz_even_lcl(j-1,1:dim)
 
-!!$     iStart(1:dim) = 0
-!!$     iEnd(1:dim) = mxyz(1:dim)*2**(j_lev-1)-prd(1:dim)
-!!$     iStep(1:dim) = 2**(j_lev-j-1)
-!!$     !---- odd points in idim direction
-!!$     i_p(1:dim) = (iEnd(1:dim)-iStart(1:dim))/iStep(1:dim) + 1
-!!$     DO ii=1,dim
-!!$        i_p(ii) = i_p(ii-1)*i_p(ii)
-!!$     END DO
-!!$     DO ii = 1,i_p(dim)
-!!$        ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))*iStep(1:dim)+iStart(1:dim)
-!!$        PRINT*, 'ixyz ',ii,ixyz(1),ixyz(2),ixyz(3)
-!!$     END DO
-!!$pause
 
      DO idim = 1, dim
         !*********** transform in x_idim direction *********************
@@ -3196,11 +2745,8 @@ SUBROUTINE accel_size(lvxyz_odd,lvxyz_even,nxyz,mxyz,n_prdct,n_updt,prd,trnsf_ty
         DO ii = 1,i_p(dim)
            ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))*iStep(1:dim)+iStart(1:dim)
            ixyz(idim) = (2*ixyz(idim)-1)*2**(j_lev-1-j)
-!!$           IF (i_c(ixyz(1),ixyz(2),ixyz(3))) THEN
-!!$              lvxyz_odd(j,idim)=lvxyz_odd(j,idim)+1
-!!$           END IF
            IF (i_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz(1:dim)))) THEN
-              lvxyz_odd(j,idim)=lvxyz_odd(j,idim)+1
+              lvxyz_odd_lcl(j,idim)=lvxyz_odd_lcl(j,idim)+1
            END IF
         END DO
         !---- even points in idim direction
@@ -3214,49 +2760,31 @@ SUBROUTINE accel_size(lvxyz_odd,lvxyz_even,nxyz,mxyz,n_prdct,n_updt,prd,trnsf_ty
         DO ii = 1,i_p(dim)
            ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))*iStep(1:dim)+iStart(1:dim)
            ixyz(idim) = ixyz(idim)*2**(j_lev-j)
-!!$           IF (i_c(ixyz(1),ixyz(2),ixyz(3))) THEN
-!!$              lvxyz_even(j,idim)=lvxyz_even(j,idim)+1
-!!$           END IF
            IF (i_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz(1:dim)))) THEN
-              lvxyz_even(j,idim)=lvxyz_even(j,idim)+1
+              lvxyz_even_lcl(j,idim)=lvxyz_even_lcl(j,idim)+1
            END IF
         END DO
      END DO
   END DO !j = 1,j_lev-1
 !!$  print *,'j_lev=',j_lev
-!!$  PRINT *,'lvx_odd:  ',lvx_odd
-!!$  PRINT *,'lvx_even: ',lvx_even
-!!$  PRINT *,'lvy_odd:  ',lvy_odd
-!!$  PRINT *,'lvy_even: ',lvy_even
-
-
      
 END SUBROUTINE accel_size
 
 
 ! 
-!!$SUBROUTINE accel_indices(lvxyz_odd,lvxyz_even, & 
-!!$                         nlvxyz_odd,nlvxyz_even, & 
-!!$                         nxyz,mxyz,n_prdct,n_updt,&
-!!$                         n_assym_prdct,n_assym_updt,n_assym_prdct_bnd,n_assym_updt_bnd,& !changed
-!!$                         prd,trnsf_type,ibc,j_lev,i_c,jd,dim) 
-SUBROUTINE accel_indices(lvxyz_odd,lvxyz_even, & 
-                         nlvxyz_odd,nlvxyz_even, & 
-                         nxyz,mxyz,n_prdct,n_updt,&
+SUBROUTINE accel_indices(lvxyz_odd_lcl,lvxyz_even_lcl, & 
+                         nlvxyz_odd_lcl,nlvxyz_even_lcl, & 
+                         nxyz,n_prdct,n_updt,&
                          n_assym_prdct,n_assym_updt,n_assym_prdct_bnd,n_assym_updt_bnd,& !changed
-                         prd,trnsf_type,ibc,j_lev,i_mask,jd,dim) 
+                         trnsf_type,j_lev,i_mask,len_i_mask) 
   USE precision
   IMPLICIT NONE
-  INTEGER, INTENT (IN) ::  n_prdct,n_updt,trnsf_type,j_lev
+  INTEGER, INTENT (IN) ::  n_prdct,n_updt,trnsf_type,j_lev,len_i_mask
   INTEGER, INTENT (IN) ::  n_assym_prdct,n_assym_updt,n_assym_prdct_bnd,n_assym_updt_bnd
-  INTEGER , DIMENSION(3), INTENT (IN) ::  nxyz,mxyz,prd
-  INTEGER , DIMENSION(6), INTENT (IN) ::  ibc
-  INTEGER, DIMENSION (0:j_lev,1:3), INTENT (INOUT) :: lvxyz_odd,lvxyz_even
-  INTEGER, DIMENSION (1:6,1:3,*), INTENT (INOUT) :: nlvxyz_odd,nlvxyz_even
-  INTEGER, INTENT (IN) :: jd,dim
-!!$  LOGICAL, DIMENSION (0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)),  INTENT (IN) :: i_c
-!!$  LOGICAL, DIMENSION (1:PRODUCT(nxyz(1:dim)+1-prd(1:dim))) :: i_mask
-  LOGICAL, DIMENSION (1:PRODUCT(nxyz(1:dim)+1-prd(1:dim))), INTENT (IN) :: i_mask
+  INTEGER , DIMENSION(1:dim), INTENT (IN) ::  nxyz
+  INTEGER, DIMENSION (0:j_lev,1:dim), INTENT (INOUT) :: lvxyz_odd_lcl,lvxyz_even_lcl
+  INTEGER, DIMENSION (1:3+dim,1:dim,*), INTENT (INOUT) :: nlvxyz_odd_lcl,nlvxyz_even_lcl
+  LOGICAL, DIMENSION (1:len_i_mask), INTENT (IN) :: i_mask
   INTEGER :: i,j,ii
   INTEGER :: ix,ix_l,ix_h,ix_even,ix_odd
   INTEGER :: iy,iy_l,iy_h,iy_even,iy_odd
@@ -3265,10 +2793,8 @@ SUBROUTINE accel_indices(lvxyz_odd,lvxyz_even, &
   INTEGER, DIMENSION (dim_tmp) :: iStart,iEnd,iStep
   INTEGER, DIMENSION(0:dim) :: i_p, i_p_prd
 
-  INTEGER , DIMENSION(6) ::  ibch
+  INTEGER , DIMENSION(2*dim) ::  ibch
   INTEGER :: idim
-
-!!$  i_mask = RESHAPE(i_c(0:nxyz(1)-prd(1),0:nxyz(2)-prd(2),0:jd*(nxyz(3)-prd(3))), SHAPE(i_mask))
 
   i_p_prd(0) = 1
   i_p_prd(1:dim) = nxyz(1:dim)+1-prd(1:dim)
@@ -3278,18 +2804,18 @@ SUBROUTINE accel_indices(lvxyz_odd,lvxyz_even, &
 
 
   ibch = 0
-  IF(trnsf_type == 1) ibch = ibc
+  IF(trnsf_type == 1) ibch(1:2*dim) = ibc(1:2*dim)
  !
  !----  Setting the points for wavelet transform at different levels
  !
-  lvxyz_odd(0,:)  = 0
-  lvxyz_even(0,:) = 0
+  lvxyz_odd_lcl(0,1:dim)  = 0
+  lvxyz_even_lcl(0,1:dim) = 0
 
   i_p(0) = 1
   ixyz=0
   DO j = 1,j_lev-1
-     lvxyz_odd(j,:)  = lvxyz_odd(j-1,:)  
-     lvxyz_even(j,:) = lvxyz_even(j-1,:)
+     lvxyz_odd_lcl(j,1:dim)  = lvxyz_odd_lcl(j-1,1:dim)  
+     lvxyz_even_lcl(j,1:dim) = lvxyz_even_lcl(j-1,1:dim)
 
      DO idim = 1, dim
         !*********** transform in x_idim direction *********************
@@ -3308,10 +2834,9 @@ SUBROUTINE accel_indices(lvxyz_odd,lvxyz_even, &
            ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))*iStep(1:dim)+iStart(1:dim)
            ixyz_odd(1:dim) = ixyz(1:dim)
            ixyz_odd(idim) = (2*ixyz(idim)-1)*2**(j_lev-1-j)
-!!$           IF (i_c(ixyz_odd(1),ixyz_odd(2),ixyz_odd(3))) THEN
            IF (i_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz_odd(1:dim)))) THEN
-              lvxyz_odd(j,idim)=lvxyz_odd(j,idim)+1
-              i=lvxyz_odd(j,idim)
+              lvxyz_odd_lcl(j,idim)=lvxyz_odd_lcl(j,idim)+1
+              i=lvxyz_odd_lcl(j,idim)
               ix=ixyz(idim)
               ix_l   = -MIN(ix-ibch(2*idim-1),n_prdct)
               ix_h   = ix_l+2*n_prdct-1
@@ -3328,10 +2853,10 @@ SUBROUTINE accel_indices(lvxyz_odd,lvxyz_even, &
               ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l == 0 .AND. prd(idim) ==0 ) THEN !right on the left bndry
                  ix_h = MIN(ix_h,n_assym_prdct_bnd,mxyz(idim)*2**(j-1)-ix-ibch(2*idim))   
               END IF
-              nlvxyz_odd(1:dim_tmp,idim,i)=ixyz(1:dim_tmp)
-              nlvxyz_odd(dim_tmp+1,idim,i)=ixyz_odd(idim)
-              nlvxyz_odd(dim_tmp+2,idim,i)=ix_l
-              nlvxyz_odd(dim_tmp+3,idim,i)=ix_h
+              nlvxyz_odd_lcl(1:dim,idim,i)=ixyz(1:dim)
+              nlvxyz_odd_lcl(dim+1,idim,i)=ixyz_odd(idim)
+              nlvxyz_odd_lcl(dim+2,idim,i)=ix_l
+              nlvxyz_odd_lcl(dim+3,idim,i)=ix_h
            END IF
         END DO
         !---- even points in idim direction
@@ -3347,9 +2872,8 @@ SUBROUTINE accel_indices(lvxyz_odd,lvxyz_even, &
            ixyz_even(1:dim) = ixyz(1:dim)
            ixyz_even(idim) = ixyz(idim)*2**(j_lev-j)
            IF (i_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz_even(1:dim)))) THEN
-!!$             IF (i_c(ixyz_even(1),ixyz_even(2),ixyz_even(3))) THEN
-              lvxyz_even(j,idim)=lvxyz_even(j,idim)+1
-              i= lvxyz_even(j,idim)
+              lvxyz_even_lcl(j,idim)=lvxyz_even_lcl(j,idim)+1
+              i= lvxyz_even_lcl(j,idim)
               ix=ixyz(idim)
               ix_l = - MIN (ix, n_updt)
               ix_h = ix_l + 2*n_updt - 1
@@ -3366,20 +2890,16 @@ SUBROUTINE accel_indices(lvxyz_odd,lvxyz_even, &
               ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l == 0 .AND. prd(idim) ==0 ) THEN ! right on the left bndry
                  ix_h = MIN(ix_h,n_assym_updt_bnd,mxyz(idim)*2**(j-1)-ix-1)   
               END IF
-              nlvxyz_even(1:dim_tmp,idim,i)=ixyz(1:dim_tmp)
-              nlvxyz_even(dim_tmp+1,idim,i)=ixyz_even(idim)
-              nlvxyz_even(dim_tmp+2,idim,i)=ix_l
-              nlvxyz_even(dim_tmp+3,idim,i)=ix_h
+              nlvxyz_even_lcl(1:dim,idim,i)=ixyz(1:dim)
+              nlvxyz_even_lcl(dim+1,idim,i)=ixyz_even(idim)
+              nlvxyz_even_lcl(dim+2,idim,i)=ix_l
+              nlvxyz_even_lcl(dim+3,idim,i)=ix_h
            END IF
         END DO
      END DO
   END DO !j = 1,j_lev-1
 
 !!$  print *,'j_lev=',j_lev
-!!$  PRINT *,'lvx_odd:  ',lvx_odd
-!!$  PRINT *,'lvx_even: ',lvx_even
-!!$  PRINT *,'lvy_odd:  ',lvy_odd
-
 
 END SUBROUTINE accel_indices
 
@@ -3389,21 +2909,17 @@ END SUBROUTINE accel_indices
 ! do a forward wlt transform for dim dimensions at level j
 ! 
 ! 
-SUBROUTINE c_wlt_trns_aux(max_nxyz, dim , j, j_lev, nxyz,lvxyz_odd, nlvxyz_odd, lvxyz_even, &
-     nlvxyz_even, nn_prdct, nn_updt,  wgh_prdct, wgh_updt, wlt_fmly, trnsf_type,jd, prd,  i_coef )
+SUBROUTINE c_wlt_trns_aux(max_nxyz, j, j_lev, nxyz,lvxyz_odd_lcl, nlvxyz_odd_lcl, lvxyz_even_lcl, &
+     nlvxyz_even_lcl, nn_prdct, nn_updt,    wlt_fmly, trnsf_type,  i_coef )
   USE precision
   IMPLICIT NONE
-  INTEGER, INTENT(IN) :: dim, j , j_lev, wlt_fmly, trnsf_type,i_coef , jd,max_nxyz
-  INTEGER, DIMENSION (0:j_lev,1:3), INTENT (IN) :: lvxyz_odd,lvxyz_even
-  INTEGER, DIMENSION (1:6,1:3,*), INTENT (IN) :: nlvxyz_odd,nlvxyz_even
-  INTEGER, DIMENSION(3) , INTENT (IN) ::  nxyz
-  INTEGER, DIMENSION(3) , INTENT (IN) ::  prd 
+  INTEGER, INTENT(IN) :: j , j_lev, wlt_fmly, trnsf_type,i_coef , max_nxyz
+  INTEGER, DIMENSION (0:j_lev,1:dim), INTENT (IN) :: lvxyz_odd_lcl,lvxyz_even_lcl
+  INTEGER, DIMENSION (1:3+dim,1:dim,*), INTENT (IN) :: nlvxyz_odd_lcl,nlvxyz_even_lcl
+  INTEGER, DIMENSION(1:dim) , INTENT (IN) ::  nxyz
   INTEGER, DIMENSION(0:n_wlt_fmly), INTENT (IN) :: nn_prdct, nn_updt
-  REAL (pr), DIMENSION ( -2*maxval_n_updt:2*maxval_n_updt  ,0:max_nxyz,j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3), INTENT (IN) :: wgh_updt
-  REAL (pr), DIMENSION ( -2*maxval_n_prdct:2*maxval_n_prdct,0:max_nxyz,j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3), INTENT (IN) :: wgh_prdct
-!!$  REAL(pr) ,DIMENSION(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)), INTENT (INOUT):: wrk
   INTEGER :: ixpm,ix_l,ix_h
-  INTEGER :: ixyz(3),ixyzp(3), ixyz2
+  INTEGER :: ixyz(dim),ixyzp(dim), ixyz2
   INTEGER :: idim, i, ii
   REAL (pr) :: c_predict
   INTEGER, DIMENSION (0:dim) :: i_p
@@ -3422,15 +2938,15 @@ SUBROUTINE c_wlt_trns_aux(max_nxyz, dim , j, j_lev, nxyz,lvxyz_odd, nlvxyz_odd, 
      !       
      DO idim = 1,dim
         ! do predict stage for odd points
-        ! we loop through the range (i) of the index array nlvxyz_odd(1,1:3,i)  that maps to the
+        ! we loop through the range (i) of the index array nlvxyz_odd_lcl(1,1:dim,i)  that maps to the
         ! active points at level j in the work array wrk()
-        DO i=lvxyz_odd(j-1,idim)+1,lvxyz_odd(j,idim) 
-           ixyz(1:3)=nlvxyz_odd(1:3,idim,i) ! get x index in working array of point we will do predict stage
-           ixyz2 = ixyz(idim)  !save the value from nlvxyz_odd(idim,idim,i) to use below
-           ixyz(idim)=nlvxyz_odd(4,idim,i)!ix_odd the point in wrk ( in the curent direction idim)
+        DO i=lvxyz_odd_lcl(j-1,idim)+1,lvxyz_odd_lcl(j,idim) 
+           ixyz(1:dim)=nlvxyz_odd_lcl(1:dim,idim,i) ! get x index in working array of point we will do predict stage
+           ixyz2 = ixyz(idim)  !save the value from nlvxyz_odd_lcl(idim,idim,i) to use below
+           ixyz(idim)=nlvxyz_odd_lcl(1+dim,idim,i)!ix_odd the point in wrk ( in the curent direction idim)
            ! that we will do predict for
-           ix_l=nlvxyz_odd(5,idim,i) 
-           ix_h=nlvxyz_odd(6,idim,i)
+           ix_l=nlvxyz_odd_lcl(2+dim,idim,i) 
+           ix_h=nlvxyz_odd_lcl(3+dim,idim,i)
            c_predict = 0.0_pr
            ixyzp = ixyz !save the original value of ixyz(:)
            DO ixpm = ix_l, ix_h
@@ -3441,13 +2957,13 @@ SUBROUTINE c_wlt_trns_aux(max_nxyz, dim , j, j_lev, nxyz,lvxyz_odd, nlvxyz_odd, 
            rwrk(1+DOT_PRODUCT(i_p(0:dim-1),ixyz(1:dim))) = 0.5_pr*(rwrk(1+DOT_PRODUCT(i_p(0:dim-1),ixyz(1:dim))) - c_predict)
         END DO
         !do update for even points
-        DO i=lvxyz_even(j-1,idim)+1,lvxyz_even(j,idim)
-           ixyz(1:3)=nlvxyz_even(1:3,idim,i)
-           ixyz2 = ixyz(idim)  !save the value from nlvxyz_even(idim,idim,i) to use below
-           ixyz(idim)=nlvxyz_even(4,idim,i)!ix_even the point in wrk ( in the curent direction idim)
+        DO i=lvxyz_even_lcl(j-1,idim)+1,lvxyz_even_lcl(j,idim)
+           ixyz(1:dim)=nlvxyz_even_lcl(1:dim,idim,i)
+           ixyz2 = ixyz(idim)  !save the value from nlvxyz_even_lcl(idim,idim,i) to use below
+           ixyz(idim)=nlvxyz_even_lcl(1+dim,idim,i)!ix_even the point in wrk ( in the curent direction idim)
            ! that we will do update for
-           ix_l=nlvxyz_even(5,idim,i)
-           ix_h=nlvxyz_even(6,idim,i)
+           ix_l=nlvxyz_even_lcl(2+dim,idim,i)
+           ix_h=nlvxyz_even_lcl(3+dim,idim,i)
            c_predict = 0.0_pr
            ixyzp = ixyz !save the original value of ixyz(:)
            DO ixpm = ix_l, ix_h
@@ -3462,13 +2978,13 @@ SUBROUTINE c_wlt_trns_aux(max_nxyz, dim , j, j_lev, nxyz,lvxyz_odd, nlvxyz_odd, 
   ELSE IF (i_coef == -1) THEN ! Do wlt to real transform
      DO idim = dim,1,-1
         !do update for even points
-        DO i=lvxyz_even(j-1,idim)+1,lvxyz_even(j,idim)
-           ixyz(1:3)=nlvxyz_even(1:3,idim,i)
-           ixyz2 = ixyz(idim)  !save the value from nlvxyz_even(idim,idim,i) to use below
-           ixyz(idim)=nlvxyz_even(4,idim,i)!ix_even the point in wrk ( in the curent direction idim)
+        DO i=lvxyz_even_lcl(j-1,idim)+1,lvxyz_even_lcl(j,idim)
+           ixyz(1:dim)=nlvxyz_even_lcl(1:dim,idim,i)
+           ixyz2 = ixyz(idim)  !save the value from nlvxyz_even_lcl(idim,idim,i) to use below
+           ixyz(idim)=nlvxyz_even_lcl(1+dim,idim,i)!ix_even the point in wrk ( in the curent direction idim)
            ! that we will do update for
-           ix_l=nlvxyz_even(5,idim,i)
-           ix_h=nlvxyz_even(6,idim,i)
+           ix_l=nlvxyz_even_lcl(2+dim,idim,i)
+           ix_h=nlvxyz_even_lcl(3+dim,idim,i)
            c_predict = 0.0_pr
            ixyzp = ixyz !save the original value of ixyz(:)
            DO ixpm = ix_l, ix_h
@@ -3479,15 +2995,15 @@ SUBROUTINE c_wlt_trns_aux(max_nxyz, dim , j, j_lev, nxyz,lvxyz_odd, nlvxyz_odd, 
            rwrk(1+DOT_PRODUCT(i_p(0:dim-1),ixyz(1:dim))) = rwrk(1+DOT_PRODUCT(i_p(0:dim-1),ixyz(1:dim))) - c_predict
         END DO
         ! do predict stage for odd points
-        ! we loop through the range (i) of the index array nlvxyz_odd(1,1:3,i)  that maps to the
+        ! we loop through the range (i) of the index array nlvxyz_odd_lcl(1,1:dim,i)  that maps to the
         ! active points at level j in the work array wrk()
-        DO i=lvxyz_odd(j-1,idim)+1,lvxyz_odd(j,idim) 
-           ixyz(1:3)=nlvxyz_odd(1:3,idim,i) ! get x index in working array of point we will do predict stage
-           ixyz2 = ixyz(idim)  !save the value from nlvxyz_odd(idim,idim,i) to use below
-           ixyz(idim)=nlvxyz_odd(4,idim,i)!ix_odd the point in wrk ( in the curent direction idim)
+        DO i=lvxyz_odd_lcl(j-1,idim)+1,lvxyz_odd_lcl(j,idim) 
+           ixyz(1:dim)=nlvxyz_odd_lcl(1:dim,idim,i) ! get x index in working array of point we will do predict stage
+           ixyz2 = ixyz(idim)  !save the value from nlvxyz_odd_lcl(idim,idim,i) to use below
+           ixyz(idim)=nlvxyz_odd_lcl(1+dim,idim,i)!ix_odd the point in wrk ( in the curent direction idim)
            ! that we will do predict for
-           ix_l=nlvxyz_odd(5,idim,i) 
-           ix_h=nlvxyz_odd(6,idim,i)
+           ix_l=nlvxyz_odd_lcl(2+dim,idim,i) 
+           ix_h=nlvxyz_odd_lcl(3+dim,idim,i)
            c_predict = 0.0_pr
            ixyzp = ixyz !save the original value of ixyz(:)
            DO ixpm = ix_l, ix_h
@@ -3518,7 +3034,7 @@ SUBROUTINE wlt_interpolate(u, ie,  mn_var,mx_var, j_in, j_out, nlocal, wlt_fmly,
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: nlocal, j_in, j_out, wlt_fmly, trnsf_type,ie, mn_var,mx_var
   REAL (pr), DIMENSION (1:nlocal,ie), INTENT (INOUT) :: u
-  INTEGER , DIMENSION(6)::  ibch
+  INTEGER , DIMENSION(2*dim)::  ibch
   INTEGER :: i,j
   INTEGER :: ibndr
   INTEGER :: ishift,jmin,jmax
@@ -3533,7 +3049,7 @@ SUBROUTINE wlt_interpolate(u, ie,  mn_var,mx_var, j_in, j_out, nlocal, wlt_fmly,
 
   DO ii = mn_var,mx_var
      ibch = 0
-     IF(trnsf_type == 1) ibch = ibc
+     IF(trnsf_type == 1) ibch(1:2*dim) = ibc(1:2*dim)
      
      DO i=1,lv_intrnl(j_in)
         rwrk(1+DOT_PRODUCT(i_p(0:dim-1),indx(i,1:dim))) = u(i,ii)
@@ -3551,20 +3067,20 @@ SUBROUTINE wlt_interpolate(u, ie,  mn_var,mx_var, j_in, j_out, nlocal, wlt_fmly,
      !---------- forward transform -----------------------------
      !
      DO j = j_in-1, jmin, -1
-        call c_wlt_trns_aux(MAXVAL(nxyz), dim , j, j_lev, &
-             nxyz,lvxyz_odd(:,:,wlt_fmly,trnsf_type), nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), &
+        call c_wlt_trns_aux(MAXVAL(nxyz(1:dim)), j, j_lev, &
+             nxyz(1:dim),lvxyz_odd(:,:,wlt_fmly,trnsf_type), nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), &
              lvxyz_even(:,:,wlt_fmly,trnsf_type), nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
-             n_prdct , n_updt , wgh_prdct, wgh_updt, wlt_fmly, trnsf_type,jd, prd, WLT_TRNS_FWD )
+             n_prdct , n_updt ,   wlt_fmly, trnsf_type, WLT_TRNS_FWD )
      END DO
      
      !
      !----------------  inverse transform ----------------------
      !
      DO j = jmin, j_out-1
-        call c_wlt_trns_aux(MAXVAL(nxyz), dim , j, j_lev, &
-             nxyz,lvxyz_odd(:,:,wlt_fmly,trnsf_type), nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), &
+        call c_wlt_trns_aux(MAXVAL(nxyz(1:dim)), j, j_lev, &
+             nxyz(1:dim),lvxyz_odd(:,:,wlt_fmly,trnsf_type), nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), &
              lvxyz_even(:,:,wlt_fmly,trnsf_type), nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
-             n_prdct , n_updt , wgh_prdct, wgh_updt, wlt_fmly, trnsf_type,jd, prd, WLT_TRNS_INV )
+             n_prdct , n_updt ,   wlt_fmly, trnsf_type, WLT_TRNS_INV )
      END DO
      
      DO i=1,lv_intrnl(j_out)
@@ -3603,6 +3119,7 @@ END SUBROUTINE wlt_interpolate
 ! This routine does an inverse wlt tranform from the c's on the
 ! adapted grid to the full field
 !**************************************************************************
+!!!!!!!!!!!!!!!! Needs to be modified for future use
 SUBROUTINE c_wlt_trns_interp (u_out, c,  nxyz_out, nwlt, j_in, j_out, wlt_fmly, leps) 
   USE precision
   IMPLICIT NONE
@@ -3618,8 +3135,8 @@ SUBROUTINE c_wlt_trns_interp (u_out, c,  nxyz_out, nwlt, j_in, j_out, wlt_fmly, 
   INTEGER, DIMENSION (dim_tmp) :: ixyz,ixyz_even,ixyz_odd,ixyzp,iStart,iStep,iEnd
   INTEGER, DIMENSION(0:dim) :: i_p
   INTEGER :: ii, idim
-  jd = 0
-  IF(dim == 3) jd = 1
+!!$  jd = 0
+!!$  IF(dim == 3) jd = 1
 
   u_out = 0.0_pr
   inum=1
@@ -3951,7 +3468,7 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   LOGICAL , INTENT (INOUT) :: new_grid
   INTEGER , INTENT (INOUT ) :: j_lev_a , j_lev_old
   INTEGER , INTENT (IN)     :: flag  
-  INTEGER , INTENT (INOUT ) , DIMENSION(3) :: nxyz_a
+  INTEGER , INTENT (INOUT ) , DIMENSION(1:dim) :: nxyz_a
   INTEGER, DIMENSION(-1:1)  , INTENT (IN) :: ij_adj, adj_type
   REAL (pr) , INTENT (IN)   :: leps 
   REAL (pr) , INTENT (IN)   :: scl(1:n_var)
@@ -3959,8 +3476,6 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
 !  LOGICAL :: startup ! true is we are inthe startup part of the code.
   LOGICAL :: mask(1:n_var) ! 
   INTEGER :: ie, k, nwlt_new
-
-!!$  c_mask = RESHAPE(i_c(0:nxyz(1)-prd(1),0:nxyz(2)-prd(2),0:jd*(nxyz(3)-prd(3))), SHAPE(c_mask))
 
  !***********************************************************
   !* Start grid adaptation criteria
@@ -3984,7 +3499,7 @@ WRITE(*,'( "after  max_level MAXVAL(ABS(u_old)) = ", f30.20 )')  MAXVAL(ABS(u_ol
         IF (wlog) WRITE (6,'("Calling significant_wlt for eqn ", I4,", ", I12," active wlts" )')ie, COUNT(c_mask)
         CALL significant_wlt (u_old(1:nwlt,n_var_index(ie)), &
              scl(ie)*leps, nwlt, &
-             j_lev, j_lev_a, j_mx, j_mn, nxyz_a)
+             j_lev, j_lev_a, j_mx, j_mn, nxyz_a(1:dim))
         IF (wlog) WRITE (6,'("After significant_wlt there are now, ", I12," active wlts" )') COUNT(c_mask)
      END IF
   END DO
@@ -4025,12 +3540,7 @@ WRITE(*,'( "after  max_level MAXVAL(ABS(u_old)) = ", f30.20 )')  MAXVAL(ABS(u_ol
      WRITE (*,'(" ")')
   END IF
 
-!!$ CALL add_nodes (i_c,  nxyz_a, j_lev_a)
- CALL add_nodes (c_mask,  nxyz_a, j_lev_a)
-
-!!$  i_c(0:nxyz_a(1)-prd(1),0:nxyz_a(2)-prd(2),0:jd*(nxyz_a(3)-prd(3))) = RESHAPE( c_mask, &
-!!$       SHAPE(i_c(0:nxyz_a(1)-prd(1), 0:nxyz_a(2)-prd(2), 0:jd*(nxyz_a(3)-prd(3)))) )
-!!$  c_mask = RESHAPE(i_c(0:nxyz_a(1)-prd(1),0:nxyz_a(2)-prd(2),0:jd*(nxyz_a(3)-prd(3))), SHAPE(c_mask))
+ CALL add_nodes (c_mask, PRODUCT(nxyz_a(1:dim)+1-prd(1:dim)), nxyz_a(1:dim), j_lev_a)
 
   IF( debug_level >= 1 ) nwlt_new = COUNT(c_mask)
 
@@ -4043,12 +3553,7 @@ WRITE(*,'( "after  max_level MAXVAL(ABS(u_old)) = ", f30.20 )')  MAXVAL(ABS(u_ol
      WRITE (*,'(" ")')
   END IF
 
-IF(BNDzone) CALL  bnd_zone(c_mask,  nxyz_a, j_lev_a) 
-
-!!$  i_c(0:nxyz_a(1)-prd(1),0:nxyz_a(2)-prd(2),0:jd*(nxyz_a(3)-prd(3))) = RESHAPE( c_mask, &
-!!$       SHAPE(i_c(0:nxyz_a(1)-prd(1), 0:nxyz_a(2)-prd(2), 0:jd*(nxyz_a(3)-prd(3)))) )
-!!$  c_mask = RESHAPE(i_c(0:nxyz_a(1)-prd(1),0:nxyz_a(2)-prd(2),0:jd*(nxyz_a(3)-prd(3))), SHAPE(c_mask))
-
+IF(BNDzone) CALL  bnd_zone(c_mask, PRODUCT(nxyz_a(1:dim)+1-prd(1:dim)), nxyz_a(1:dim), j_lev_a) 
 
   IF( BNDzone .AND. debug_level >= 1 ) nwlt_new = COUNT(c_mask)
 
@@ -4069,11 +3574,7 @@ IF(BNDzone) CALL  bnd_zone(c_mask,  nxyz_a, j_lev_a)
   !* Special Grid adaptation criteria within zone
   !***********************************************************
 
-  CALL zone_wlt (c_mask,  nxyz_a, j_lev_a, j_mn)
-
-!!$  i_c(0:nxyz_a(1)-prd(1),0:nxyz_a(2)-prd(2),0:jd*(nxyz_a(3)-prd(3))) = RESHAPE( c_mask, &
-!!$       SHAPE(i_c(0:nxyz_a(1)-prd(1), 0:nxyz_a(2)-prd(2), 0:jd*(nxyz_a(3)-prd(3)))) )
-!!$  c_mask = RESHAPE(i_c(0:nxyz_a(1)-prd(1),0:nxyz_a(2)-prd(2),0:jd*(nxyz_a(3)-prd(3))), SHAPE(c_mask))
+  CALL zone_wlt (c_mask, PRODUCT(nxyz_a(1:dim)+1-prd(1:dim)),   nxyz_a(1:dim), j_lev_a, j_mn)
 
   IF( debug_level >= 1 ) nwlt_new = COUNT(c_mask)
 
@@ -4092,15 +3593,10 @@ IF(BNDzone) CALL  bnd_zone(c_mask,  nxyz_a, j_lev_a)
 
   DO trnsf_type =0,n_trnsf_type
   DO wlt_fmly = 0, n_wlt_fmly   
-!!$     CALL reconstr_check (i_c, wlt_fmly, trnsf_type, nxyz_a, j_lev_a)
-     CALL reconstr_check (c_mask, wlt_fmly, trnsf_type, nxyz_a, j_lev_a)
+     CALL reconstr_check (c_mask, PRODUCT(nxyz_a(1:dim)+1-prd(1:dim)), wlt_fmly, trnsf_type, nxyz_a(1:dim), j_lev_a)
      IF (wlog) WRITE (6,'("After reconstr_check , ", I12," active wlts" )') COUNT(c_mask)
   END DO
   END DO
-
-!!$  i_c(0:nxyz_a(1)-prd(1),0:nxyz_a(2)-prd(2),0:jd*(nxyz_a(3)-prd(3))) = RESHAPE( c_mask, &
-!!$       SHAPE(i_c(0:nxyz_a(1)-prd(1), 0:nxyz_a(2)-prd(2), 0:jd*(nxyz_a(3)-prd(3)))) )
-!!$  c_mask = RESHAPE(i_c(0:nxyz_a(1)-prd(1),0:nxyz_a(2)-prd(2),0:jd*(nxyz_a(3)-prd(3))), SHAPE(c_mask))
 
   IF( debug_level >= 1 ) nwlt_new = COUNT(c_mask)
 
@@ -4136,31 +3632,21 @@ IF(BNDzone) CALL  bnd_zone(c_mask,  nxyz_a, j_lev_a)
       DO trnsf_type = 0,n_trnsf_type
       DO wlt_fmly = 0, n_wlt_fmly   
          CALL accel_size(lvxyz_odd(:,:,wlt_fmly,trnsf_type),lvxyz_even(:,:,wlt_fmly,trnsf_type), &
-              nxyz,mxyz,n_prdct,n_updt,prd,trnsf_type,ibc,j_lev,c_mask,jd,dim)
-!!$         i_c(0:nxyz(1)-prd(1),0:nxyz(2)-prd(2),0:jd*(nxyz(3)-prd(3))) = RESHAPE( c_mask, &
-!!$              SHAPE(i_c(0:nxyz(1)-prd(1), 0:nxyz(2)-prd(2), 0:jd*(nxyz(3)-prd(3)))) )
-!!$         CALL accel_size(lvxyz_odd(:,:,wlt_fmly,trnsf_type),lvxyz_even(:,:,wlt_fmly,trnsf_type), &
-!!$              nxyz,mxyz,n_prdct,n_updt,prd,trnsf_type,ibc,j_lev,i_c,jd,dim)
+              nxyz(1:dim),n_prdct,n_updt,trnsf_type,j_lev,c_mask,PRODUCT(nxyz(1:dim)+1-prd(1:dim)))
          !Print *, 'after accel_size ,   nxyz,nwlt, j_lev, j_lev_a, j_mx = ',   nxyz,nwlt, j_lev, j_lev_a, j_mx!DG TEST
       END DO
       END DO
       DEALLOCATE(nlvxyz_odd,nlvxyz_even)
-      ALLOCATE(  nlvxyz_odd(1:6,1:3,1:MAXVAL(lvxyz_odd (j_lev-1,1:3,0:n_wlt_fmly,0:n_trnsf_type)),0:n_wlt_fmly,0:n_trnsf_type) )
-      ALLOCATE( nlvxyz_even(1:6,1:3,1:MAXVAL(lvxyz_even(j_lev-1,1:3,0:n_wlt_fmly,0:n_trnsf_type)),0:n_wlt_fmly,0:n_trnsf_type) )
+      ALLOCATE(  nlvxyz_odd(1:3+dim,1:dim,1:MAXVAL(lvxyz_odd (j_lev-1,1:dim,0:n_wlt_fmly,0:n_trnsf_type)),0:n_wlt_fmly,0:n_trnsf_type) )
+      ALLOCATE( nlvxyz_even(1:3+dim,1:dim,1:MAXVAL(lvxyz_even(j_lev-1,1:dim,0:n_wlt_fmly,0:n_trnsf_type)),0:n_wlt_fmly,0:n_trnsf_type) )
       DO trnsf_type = 0,n_trnsf_type
       DO wlt_fmly = 0, n_wlt_fmly   
-!!$         CALL accel_indices(lvxyz_odd(:,:,wlt_fmly,trnsf_type),lvxyz_even(:,:,wlt_fmly,trnsf_type), &
-!!$              nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type),nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
-!!$              nxyz,mxyz,n_prdct(wlt_fmly),n_updt(wlt_fmly),&
-!!$              n_assym_prdct(wlt_fmly,trnsf_type),n_assym_updt(wlt_fmly,trnsf_type), &
-!!$              n_assym_prdct_bnd(wlt_fmly,trnsf_type),n_assym_updt_bnd(wlt_fmly,trnsf_type), &
-!!$              prd,trnsf_type,ibc,j_lev,i_c,jd,dim)
          CALL accel_indices(lvxyz_odd(:,:,wlt_fmly,trnsf_type),lvxyz_even(:,:,wlt_fmly,trnsf_type), &
               nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type),nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
-              nxyz,mxyz,n_prdct(wlt_fmly),n_updt(wlt_fmly),&
+              nxyz(1:dim),n_prdct(wlt_fmly),n_updt(wlt_fmly),&
               n_assym_prdct(wlt_fmly,trnsf_type),n_assym_updt(wlt_fmly,trnsf_type), &
               n_assym_prdct_bnd(wlt_fmly,trnsf_type),n_assym_updt_bnd(wlt_fmly,trnsf_type), &
-              prd,trnsf_type,ibc,j_lev,c_mask,jd,dim)
+              trnsf_type,j_lev,c_mask,PRODUCT(nxyz(1:dim)+1-prd(1:dim)))
       END DO
       END DO
       !
@@ -4169,14 +3655,9 @@ IF(BNDzone) CALL  bnd_zone(c_mask,  nxyz_a, j_lev_a)
       DO trnsf_type =0, 0
       DO wlt_fmly = 0, n_wlt_fmly   
 !!$         CALL reconstr_check (i_d, wlt_fmly, trnsf_type, nxyz_a, j_lev_a)
-         CALL reconstr_check (d_mask, wlt_fmly, trnsf_type, nxyz_a, j_lev_a)
+         CALL reconstr_check (d_mask, PRODUCT(nxyz_a(1:dim)+1-prd(1:dim)), wlt_fmly, trnsf_type, nxyz_a(1:dim), j_lev_a)
       END DO
       END DO
-
-!!$      i_d(0:nxyz_a(1)-prd(1),0:nxyz_a(2)-prd(2),0:jd*(nxyz_a(3)-prd(3))) = RESHAPE( d_mask, &
-!!$       SHAPE(i_d(0:nxyz_a(1)-prd(1), 0:nxyz_a(2)-prd(2), 0:jd*(nxyz_a(3)-prd(3)))) )
-!!$      d_mask = RESHAPE(i_d(0:nxyz_a(1)-prd(1),0:nxyz_a(2)-prd(2),0:jd*(nxyz_a(3)-prd(3))), SHAPE(d_mask))
-
 
       !WRITE (6,'("After  reonstruction check on ghost points, COUNT(i_d)  = ", I10.10 )' ) COUNT(i_d)
 	  
@@ -4193,31 +3674,21 @@ IF(BNDzone) CALL  bnd_zone(c_mask,  nxyz_a, j_lev_a)
      
       !
       DO wlt_fmly = 0, n_wlt_fmly   
-!!$         CALL accel_size(lvdxyz_odd(:,:,wlt_fmly),lvdxyz_even(:,:,wlt_fmly),&
-!!$              nxyz,mxyz,n_prdct,n_updt,prd,0,ibc,j_lev,i_d,jd,dim)
          CALL accel_size(lvdxyz_odd(:,:,wlt_fmly),lvdxyz_even(:,:,wlt_fmly),&
-              nxyz,mxyz,n_prdct,n_updt,prd,0,ibc,j_lev,d_mask,jd,dim)
-!!$         i_d(0:nxyz(1)-prd(1),0:nxyz(2)-prd(2),0:jd*(nxyz(3)-prd(3))) = RESHAPE( d_mask, &
-!!$              SHAPE(i_d(0:nxyz(1)-prd(1), 0:nxyz(2)-prd(2), 0:jd*(nxyz(3)-prd(3)))) )
+              nxyz(1:dim),n_prdct,n_updt,0,j_lev,d_mask, PRODUCT(nxyz(1:dim)+1-prd(1:dim)))
       END DO
       DEALLOCATE(nlvdxyz_odd,nlvdxyz_even)
-      ALLOCATE( nlvdxyz_odd(1:6,1:3,1:MAXVAL(lvdxyz_odd(j_lev-1,1:3,0:n_wlt_fmly)),0:n_wlt_fmly) )
-      ALLOCATE( nlvdxyz_even(1:6,1:3,1:MAXVAL(lvdxyz_even(j_lev-1,1:3,0:n_wlt_fmly)),0:n_wlt_fmly) )
+      ALLOCATE( nlvdxyz_odd(1:3+dim,1:dim,1:MAXVAL(lvdxyz_odd(j_lev-1,1:dim,0:n_wlt_fmly)),0:n_wlt_fmly) )
+      ALLOCATE( nlvdxyz_even(1:3+dim,1:dim,1:MAXVAL(lvdxyz_even(j_lev-1,1:dim,0:n_wlt_fmly)),0:n_wlt_fmly) )
 
       DO trnsf_type = 0,0 !becuse derivatives are only using trnsf_type = 0
       DO wlt_fmly = 0, n_wlt_fmly   
-!!$         CALL accel_indices(lvdxyz_odd(:,:,wlt_fmly),lvdxyz_even(:,:,wlt_fmly), &  
-!!$              nlvdxyz_odd(:,:,:,wlt_fmly),nlvdxyz_even(:,:,:,wlt_fmly), &  
-!!$              nxyz,mxyz,n_prdct(wlt_fmly),n_updt(wlt_fmly),&
-!!$              n_assym_prdct(wlt_fmly,trnsf_type),n_assym_updt(wlt_fmly,trnsf_type), &
-!!$              n_assym_prdct_bnd(wlt_fmly,trnsf_type),n_assym_updt_bnd(wlt_fmly,trnsf_type), &
-!!$              prd,trnsf_type,ibc,j_lev,i_d,jd,dim)
          CALL accel_indices(lvdxyz_odd(:,:,wlt_fmly),lvdxyz_even(:,:,wlt_fmly), &  
               nlvdxyz_odd(:,:,:,wlt_fmly),nlvdxyz_even(:,:,:,wlt_fmly), &  
-              nxyz,mxyz,n_prdct(wlt_fmly),n_updt(wlt_fmly),&
+              nxyz(1:dim),n_prdct(wlt_fmly),n_updt(wlt_fmly),&
               n_assym_prdct(wlt_fmly,trnsf_type),n_assym_updt(wlt_fmly,trnsf_type), &
               n_assym_prdct_bnd(wlt_fmly,trnsf_type),n_assym_updt_bnd(wlt_fmly,trnsf_type), &
-              prd,trnsf_type,ibc,j_lev,d_mask,jd,dim)
+              trnsf_type,j_lev,d_mask, PRODUCT(nxyz(1:dim)+1-prd(1:dim)))
          !
  	  END DO
 	  END DO		 
@@ -4257,11 +3728,6 @@ IF(BNDzone) CALL  bnd_zone(c_mask,  nxyz_a, j_lev_a)
   nwlt_p_ghost = COUNT(d_mask ) !store total # total active wavelets plus ghost points
 
 
-
-!!$  c_mask = RESHAPE(i_c(0:nxyz_a(1)-prd(1),0:nxyz_a(2)-prd(2),0:jd*(nxyz_a(3)-prd(3))), SHAPE(c_mask))
-
-
-
 END SUBROUTINE adapt_grid
 
 
@@ -4276,7 +3742,7 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
   USE share_consts
   USE field
   IMPLICIT NONE
-  INTEGER, INTENT (IN) :: j_mn, j_mx, j_mn_init, max_nxyz, nxyz_a(1:3) 
+  INTEGER, INTENT (IN) :: j_mn, j_mx, j_mn_init, max_nxyz, nxyz_a(1:dim) 
   INTEGER, INTENT (INOUT) :: j_lev_old, nwlt, nwlt_old, nwltj, nwltj_old, j_lev_a
   LOGICAL, INTENT (INOUT) :: new_grid
   LOGICAL, INTENT (IN)    ::  IC_from_restart_file ! true if restart or IC from restart file
@@ -4344,33 +3810,24 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
 
   DO wlt_fmly = 0, n_wlt_fmly
   DO trnsf_type = 0,n_trnsf_type
-!!$     CALL accel_size(lvxyz_odd(:,:,wlt_fmly,trnsf_type),lvxyz_even(:,:,wlt_fmly,trnsf_type), &
-!!$          nxyz,mxyz,n_prdct(wlt_fmly),n_updt(wlt_fmly),prd,trnsf_type,ibc,j_lev,i_c,jd,dim)
      CALL accel_size(lvxyz_odd(:,:,wlt_fmly,trnsf_type),lvxyz_even(:,:,wlt_fmly,trnsf_type), &
-          nxyz,mxyz,n_prdct(wlt_fmly),n_updt(wlt_fmly),prd,trnsf_type,ibc,j_lev,c_mask,jd,dim)
-!!$         i_c(0:nxyz(1)-prd(1),0:nxyz(2)-prd(2),0:jd*(nxyz(3)-prd(3))) = RESHAPE( c_mask, &
-!!$              SHAPE(i_c(0:nxyz(1)-prd(1), 0:nxyz(2)-prd(2), 0:jd*(nxyz(3)-prd(3)))) )
+          nxyz(1:dim),n_prdct(wlt_fmly),n_updt(wlt_fmly),trnsf_type,j_lev,c_mask, PRODUCT(nxyz(1:dim)+1-prd(1:dim)))
   END DO
   END DO  
   ! 
   IF(ALLOCATED(nlvxyz_odd)) DEALLOCATE(nlvxyz_odd)
   IF(ALLOCATED(nlvxyz_even)) DEALLOCATE(nlvxyz_even)
   
-  ALLOCATE(  nlvxyz_odd(1:6,1:3,1:MAXVAL(lvxyz_odd(j_lev-1,1:3,0:n_wlt_fmly,0:n_trnsf_type)),0:n_wlt_fmly,0:n_trnsf_type) )
+  ALLOCATE(  nlvxyz_odd(1:3+dim,1:dim,1:MAXVAL(lvxyz_odd(j_lev-1,1:dim,0:n_wlt_fmly,0:n_trnsf_type)),0:n_wlt_fmly,0:n_trnsf_type) )
   
-  ALLOCATE( nlvxyz_even(1:6,1:3,1:MAXVAL(lvxyz_even(j_lev-1,1:3,0:n_wlt_fmly,0:n_trnsf_type)),0:n_wlt_fmly,0:n_trnsf_type) )
+  ALLOCATE( nlvxyz_even(1:3+dim,1:dim,1:MAXVAL(lvxyz_even(j_lev-1,1:dim,0:n_wlt_fmly,0:n_trnsf_type)),0:n_wlt_fmly,0:n_trnsf_type) )
   DO wlt_fmly = 0, n_wlt_fmly
   DO trnsf_type = 0,n_trnsf_type
-!!$     CALL accel_indices(lvxyz_odd(:,:,wlt_fmly,trnsf_type), lvxyz_even(:,:,wlt_fmly,trnsf_type),&
-!!$            nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), nxyz &
-!!$           ,mxyz,n_prdct(wlt_fmly),n_updt(wlt_fmly), n_assym_prdct(wlt_fmly,trnsf_type) &
-!!$           ,n_assym_updt(wlt_fmly,trnsf_type),n_assym_prdct_bnd(wlt_fmly,trnsf_type) &
-!!$           ,n_assym_updt_bnd(wlt_fmly,trnsf_type), prd,trnsf_type,ibc,j_lev,i_c,jd,dim)
      CALL accel_indices(lvxyz_odd(:,:,wlt_fmly,trnsf_type), lvxyz_even(:,:,wlt_fmly,trnsf_type),&
-            nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), nxyz &
-           ,mxyz,n_prdct(wlt_fmly),n_updt(wlt_fmly), n_assym_prdct(wlt_fmly,trnsf_type) &
+            nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), nxyz(1:dim) &
+           ,n_prdct(wlt_fmly),n_updt(wlt_fmly), n_assym_prdct(wlt_fmly,trnsf_type) &
            ,n_assym_updt(wlt_fmly,trnsf_type),n_assym_prdct_bnd(wlt_fmly,trnsf_type) &
-           ,n_assym_updt_bnd(wlt_fmly,trnsf_type), prd,trnsf_type,ibc,j_lev,c_mask,jd,dim)
+           ,n_assym_updt_bnd(wlt_fmly,trnsf_type),trnsf_type,j_lev,c_mask,PRODUCT(nxyz(1:dim)+1-prd(1:dim)))
   END DO
   END DO  
   
@@ -4380,44 +3837,30 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
   IF(IC_from_restart_file ) THEN
      DO trnsf_type =0, 0
      DO wlt_fmly = 0, n_wlt_fmly   
-!!$        CALL reconstr_check (i_d, wlt_fmly, trnsf_type, nxyz_a, j_lev_a)
-        CALL reconstr_check (d_mask, wlt_fmly, trnsf_type, nxyz_a, j_lev_a)
+        CALL reconstr_check (d_mask, PRODUCT(nxyz_a(1:dim)+1-prd(1:dim)), wlt_fmly, trnsf_type, nxyz_a(1:dim), j_lev_a)
      END DO
      END DO
   END IF
-  
-!!$      i_d(0:nxyz_a(1)-prd(1),0:nxyz_a(2)-prd(2),0:jd*(nxyz_a(3)-prd(3))) = RESHAPE( d_mask, &
-!!$       SHAPE(i_d(0:nxyz_a(1)-prd(1), 0:nxyz_a(2)-prd(2), 0:jd*(nxyz_a(3)-prd(3)))) )
-!!$      d_mask = RESHAPE(i_d(0:nxyz_a(1)-prd(1),0:nxyz_a(2)-prd(2),0:jd*(nxyz_a(3)-prd(3))), SHAPE(d_mask))
 
   !
   !----------- for derivatives ----------------------------
   !
   DO wlt_fmly = 0, n_wlt_fmly   
 	 CALL accel_size(lvdxyz_odd(:,:,wlt_fmly),lvdxyz_even(:,:,wlt_fmly),&
-            nxyz,mxyz,n_prdct,n_updt,prd,0,ibc,j_lev,d_mask,jd,dim)
-!!$         i_d(0:nxyz(1)-prd(1),0:nxyz(2)-prd(2),0:jd*(nxyz(3)-prd(3))) = RESHAPE( d_mask, &
-!!$              SHAPE(i_d(0:nxyz(1)-prd(1), 0:nxyz(2)-prd(2), 0:jd*(nxyz(3)-prd(3)))) )
-!!$	 CALL accel_size(lvdxyz_odd(:,:,wlt_fmly),lvdxyz_even(:,:,wlt_fmly),&
-!!$            nxyz,mxyz,n_prdct,n_updt,prd,0,ibc,j_lev,i_d,jd,dim)
+            nxyz(1:dim),n_prdct,n_updt,0,j_lev,d_mask, PRODUCT(nxyz(1:dim)+1-prd(1:dim)))
   END DO
   IF(ALLOCATED(nlvdxyz_odd))  DEALLOCATE(nlvdxyz_odd)
   IF(ALLOCATED(nlvdxyz_even))  DEALLOCATE(nlvdxyz_even)
-  ALLOCATE( nlvdxyz_odd(1:6,1:3,1:MAXVAL(lvdxyz_odd(j_lev-1,1:3,0:n_wlt_fmly)),0:n_wlt_fmly) )
-  ALLOCATE( nlvdxyz_even(1:6,1:3,1:MAXVAL(lvdxyz_even(j_lev-1,1:3,0:n_wlt_fmly)),0:n_wlt_fmly) )
+  ALLOCATE( nlvdxyz_odd(1:3+dim,1:dim,1:MAXVAL(lvdxyz_odd(j_lev-1,1:dim,0:n_wlt_fmly)),0:n_wlt_fmly) )
+  ALLOCATE( nlvdxyz_even(1:3+dim,1:dim,1:MAXVAL(lvdxyz_even(j_lev-1,1:dim,0:n_wlt_fmly)),0:n_wlt_fmly) )
   
   DO trnsf_type = 0,0
   DO wlt_fmly = 0, n_wlt_fmly 
-!!$  CALL accel_indices(lvdxyz_odd(:,:,wlt_fmly),lvdxyz_even(:,:,wlt_fmly), &
-!!$       nlvdxyz_odd(:,:,:,wlt_fmly),nlvdxyz_even(:,:,:,wlt_fmly), &
-!!$       nxyz,mxyz,n_prdct(wlt_fmly),n_updt(wlt_fmly), n_assym_prdct(wlt_fmly,trnsf_type),n_assym_updt(wlt_fmly,trnsf_type),&
-!!$       n_assym_prdct_bnd(wlt_fmly,trnsf_type),n_assym_updt_bnd(wlt_fmly,trnsf_type), prd,trnsf_type,ibc,j_lev,&
-!!$       i_d,jd,dim)
   CALL accel_indices(lvdxyz_odd(:,:,wlt_fmly),lvdxyz_even(:,:,wlt_fmly), &
        nlvdxyz_odd(:,:,:,wlt_fmly),nlvdxyz_even(:,:,:,wlt_fmly), &
-       nxyz,mxyz,n_prdct(wlt_fmly),n_updt(wlt_fmly), n_assym_prdct(wlt_fmly,trnsf_type),n_assym_updt(wlt_fmly,trnsf_type),&
-       n_assym_prdct_bnd(wlt_fmly,trnsf_type),n_assym_updt_bnd(wlt_fmly,trnsf_type), prd,trnsf_type,ibc,j_lev,&
-       d_mask,jd,dim)
+       nxyz(1:dim),n_prdct(wlt_fmly),n_updt(wlt_fmly), n_assym_prdct(wlt_fmly,trnsf_type),n_assym_updt(wlt_fmly,trnsf_type),&
+       n_assym_prdct_bnd(wlt_fmly,trnsf_type),n_assym_updt_bnd(wlt_fmly,trnsf_type),trnsf_type,j_lev,&
+       d_mask, PRODUCT(nxyz(1:dim)+1-prd(1:dim)))
   
   END DO 
   END DO 
@@ -4497,12 +3940,12 @@ SUBROUTINE weights
 
   INTEGER :: i, j, k, m, idim
   INTEGER, DIMENSION(dim) :: ixyz
-  INTEGER, DIMENSION(3,2) :: i_k
+!!$  INTEGER, DIMENSION(3,2) :: i_k
   REAL (pr), DIMENSION(dim) :: lxyz
   REAL (pr) :: shft(dim,2), dAh 
   INTEGER :: i1(1), ii, j_df, wlt_type, face_type, dir_type, step, step2, ibndr
   INTEGER, DIMENSION(0:dim) :: i_p, i_p_cube
-  INTEGER, DIMENSION(dim) :: ivec, dir, ixyz1, wlt, i_l, i_h
+  INTEGER, DIMENSION(1:dim) :: ivec, dir, ixyz1, wlt, i_l, i_h
   INTEGER, DIMENSION(dim,1) :: ZERO
 
 
@@ -4522,7 +3965,7 @@ ELSE
 
   ZERO = 0
   dA = 0.0_pr
-  i_k = 0
+!!$  i_k = 0
   lxyz(:) = xyzlimits(2,:)-xyzlimits(1,:)
   i_p(0) = 1
   i_p_cube(0) = 1
@@ -4603,13 +4046,13 @@ ELSE
                     END IF
                  END DO
                  IF(dA(i) <= 0.0_pr) PRINT *, i,'after dA=',dA(i)
-                 i_l(:) = MAX(ixyz(:)-step,ZERO(:,1))
-                 i_h(:) = MIN(i_l(:)+step2,nxyz(:)) 
-                 i_l(:) = MAX(i_h(:)-step2,ZERO(:,1))
-                 i_l(:) = (1-prd(:))*i_l(:) + prd(:)*( ixyz - step )
-                 i_h(:) = (1-prd(:))*i_h(:) + prd(:)*( ixyz + step )
-                 i_l(:) = ixyz(:) + ( i_l(:) - ixyz(:) ) * wlt(:)
-                 i_h(:) = ixyz(:) + ( i_h(:) - ixyz(:) ) * wlt(:)
+                 i_l(1:dim) = MAX(ixyz(1:dim)-step,ZERO(1:dim,1))
+                 i_h(1:dim) = MIN(i_l(1:dim)+step2,nxyz(1:dim)) 
+                 i_l(1:dim) = MAX(i_h(1:dim)-step2,ZERO(1:dim,1))
+                 i_l(1:dim) = (1-prd(1:dim))*i_l(1:dim) + prd(1:dim)*( ixyz - step )
+                 i_h(1:dim) = (1-prd(1:dim))*i_h(1:dim) + prd(1:dim)*( ixyz + step )
+                 i_l(1:dim) = ixyz(1:dim) + ( i_l(1:dim) - ixyz(1:dim) ) * wlt(1:dim)
+                 i_h(1:dim) = ixyz(1:dim) + ( i_h(1:dim) - ixyz(1:dim) ) * wlt(1:dim)
                  !getting i based on location
                  i_p_cube(1:dim) = (i_h-i_l)/step2 + 1
                  DO idim =1, dim
@@ -4617,8 +4060,8 @@ ELSE
                  END DO
                  DO m = 1,i_p_cube(dim)
                     ixyz1 = i_l + INT(MOD(m-1,i_p_cube(1:dim))/i_p_cube(0:dim-1))*step2
-                    ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim) + prd(1:dim)*MOD(ixyz1(:)+9*nxyz(1:dim),nxyz(1:dim))
-                    CALL get_indices_by_coordinate(1,ixyz1(:),i1(1),0)
+                    ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim) + prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
+                    CALL get_indices_by_coordinate(1,ixyz1(1:dim),i1(1),0)
                     dA(i1(1)) = dA(i1(1)) - dA(i)/i_p_cube(dim)
                  END DO
               END DO
@@ -4757,7 +4200,7 @@ SUBROUTINE local_lowpass_filt_aux_lines (fu, lv_in, nlv_in, len_nlv, j_in, filte
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: len_nlv, j_in
   INTEGER, DIMENSION (0:j_lev), INTENT (IN) :: lv_in
-  INTEGER, DIMENSION (1:4,1:len_nlv), INTENT (IN) :: nlv_in
+  INTEGER, DIMENSION (0:dim,1:len_nlv), INTENT (IN) :: nlv_in
   REAL (pr), DIMENSION (1:nwlt),   INTENT (INOUT) :: fu
   REAL (pr), DIMENSION (1:nwlt) :: fu_sum
   INTEGER, INTENT(IN) :: filter_support ! support of low-pass filter -filter_support:filter_support on thelocal scale
@@ -4766,15 +4209,11 @@ SUBROUTINE local_lowpass_filt_aux_lines (fu, lv_in, nlv_in, len_nlv, j_in, filte
   REAL (pr) :: wf_1d(-filter_support:filter_support)
   REAL (pr) :: wf((2*filter_support+1)**dim), wf_loc((2*filter_support+1)**dim), u_loc((2*filter_support+1)**dim)
   INTEGER :: n_lowpassfilt, lowpassfilt_shift 
-  INTEGER :: i_p(0:dim), i_p_f(0:dim), i_p_prd(0:dim), i_l(dim), i_h(dim), ixyz(dim), ixyz1(3)
+  INTEGER :: i_p(0:dim), i_p_f(0:dim), i_p_prd(0:dim), i_l(dim), i_h(dim), ixyz(dim), ixyz1(dim)
   INTEGER :: step, i, ii, k, kk, idim
   LOGICAL :: mask_loc((2*filter_support+1)**dim)
 
-
-!!$  c_mask = RESHAPE(i_c(0:nxyz(1)-prd(1),0:nxyz(2)-prd(2),0:jd*(nxyz(3)-prd(3))), SHAPE(c_mask))
-
-
-  ixyz1 = 0 ! to ensure that it works with i_c(:,:,:), whihc is always 3-D
+  ixyz1 = 0
 
   n_lowpassfilt = 2*filter_support+1
   lowpassfilt_shift = filter_support+1
@@ -4817,8 +4256,8 @@ SUBROUTINE local_lowpass_filt_aux_lines (fu, lv_in, nlv_in, len_nlv, j_in, filte
      step = 2**(j_lev-j_in)
      !low-pass filtering at j_in level all the points at level of resolution j_in and below
      DO k = lv_in(j_in-1)+1, lv_in(j_in) 
-        i = nlv_in(1,k)
-        ixyz(1:dim)   = nlv_in(2:dim+1,k)
+        i = nlv_in(0,k)
+        ixyz(1:dim)   = nlv_in(1:dim,k)
         i_l = ixyz(1:dim) - filter_support*step
         i_h = ixyz(1:dim) + filter_support*step
         i_l = (1-prd(1:dim)) * MAX(0,i_l) + prd(1:dim) * i_l
@@ -4834,7 +4273,6 @@ SUBROUTINE local_lowpass_filt_aux_lines (fu, lv_in, nlv_in, len_nlv, j_in, filte
            kk = 1 + SUM( (filter_support+ixyz1(1:dim))*i_p_f(0:dim-1) ) !how to convert 3-D coordinate to 1-D!
            ixyz1(1:dim) = ixyz(1:dim)+ step*ixyz1(1:dim)
            ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim) + prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
-!!$           mask_loc(ii) = i_c( ixyz1(1), ixyz1(2), ixyz1(3) )
            mask_loc(ii) = c_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz(1:dim)))
            u_loc(ii)    = rwrk(1+DOT_PRODUCT(i_p(0:dim-1),ixyz1(1:dim)))
            wf_loc(ii)   = wf(kk)
@@ -4889,10 +4327,10 @@ SUBROUTINE local_lowpass_filt_wrk_nonpositive(do_ie, u, j_in, nlocal, ie, filter
      !
      ! Do the wlt transform for level j
      !
-     call c_wlt_trns_aux(MAXVAL(nxyz), dim , j, j_lev, nxyz,&
+     call c_wlt_trns_aux(MAXVAL(nxyz(1:dim)), j, j_lev, nxyz(1:dim),&
           lvxyz_odd(:,:,wlt_fmly,trnsf_type),  nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), &
           lvxyz_even(:,:,wlt_fmly,trnsf_type), nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
-          n_prdct, n_updt, wgh_prdct, wgh_updt, wlt_fmly, trnsf_type,jd, prd, WLT_TRNS_FWD )
+          n_prdct, n_updt,   wlt_fmly, trnsf_type, WLT_TRNS_FWD )
 
   END DO
 
@@ -4914,10 +4352,10 @@ SUBROUTINE local_lowpass_filt_wrk_nonpositive(do_ie, u, j_in, nlocal, ie, filter
      !        
      IF( j < j_in ) THEN
 
-        call c_wlt_trns_aux(MAXVAL(nxyz), dim , j, j_lev, nxyz,&
+        call c_wlt_trns_aux(MAXVAL(nxyz(1:dim)), j, j_lev, nxyz(1:dim),&
           lvxyz_odd(:,:,wlt_fmly,trnsf_type),  nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), &
           lvxyz_even(:,:,wlt_fmly,trnsf_type), nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
-          n_prdct, n_updt, wgh_prdct, wgh_updt, wlt_fmly, trnsf_type,jd, prd, WLT_TRNS_INV )
+          n_prdct, n_updt,   wlt_fmly, trnsf_type, WLT_TRNS_INV )
 
      END IF
   END DO
@@ -4944,19 +4382,16 @@ SUBROUTINE local_lowpass_filt_aux (fu, lv_in, nlv_in, len_nlv, j_in, filter_supp
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: len_nlv, j_in
   INTEGER, DIMENSION (0:j_lev), INTENT (IN) :: lv_in
-  INTEGER, DIMENSION (1:4,1:len_nlv), INTENT (IN) :: nlv_in
+  INTEGER, DIMENSION (0:dim,1:len_nlv), INTENT (IN) :: nlv_in
   REAL (pr), DIMENSION (1:nwlt),   INTENT (INOUT) :: fu
   INTEGER, INTENT(IN) :: filter_support ! support of low-pass filter -filter_support:filter_support on thelocal scale
   INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - top-hat volume averged, 1 - trapezoidal 
   LOGICAL, INTENT(IN) :: tensorialFilt ! if .TRUE. uses tensorial filter for comparison with lines
 
   REAL (pr) :: wf(3**dim), wf_loc(3**dim), u_loc(3**dim)
-  INTEGER :: i_p(0:dim), i_p_f(0:dim), i_p_prd(0:dim), i_l(dim), i_h(dim), ixyz(dim), ixyz1(3)
+  INTEGER :: i_p(0:dim), i_p_f(0:dim), i_p_prd(0:dim), i_l(dim), i_h(dim), ixyz(dim), ixyz1(dim)
   INTEGER :: step, i, ii, k, kk
   LOGICAL :: mask_loc(3**dim)
-
-!!$  c_mask = RESHAPE(i_c(0:nxyz(1)-prd(1),0:nxyz(2)-prd(2),0:jd*(nxyz(3)-prd(3))), SHAPE(c_mask))
-
 
   !--------------- global use ----------------------------------------
   i_p(0) = 1
@@ -4981,8 +4416,8 @@ SUBROUTINE local_lowpass_filt_aux (fu, lv_in, nlv_in, len_nlv, j_in, filter_supp
 
   step = 2**(j_lev-j_in)
   DO k = lv_in(j_in-1)+1, lv_in(j_in)
-     i = nlv_in(1,k)
-     ixyz(1:dim)   = nlv_in(2:dim+1,k)
+     i = nlv_in(0,k)
+     ixyz(1:dim)   = nlv_in(1:dim,k)
      i_l = ixyz(1:dim) - step
 
      i_h = ixyz(1:dim) + step
@@ -4999,7 +4434,6 @@ SUBROUTINE local_lowpass_filt_aux (fu, lv_in, nlv_in, len_nlv, j_in, filter_supp
         kk = 1 + SUM( (1+ixyz1(1:dim))*i_p_f(0:dim-1) ) !how to convert 3-D coordinate to 1-D!
         ixyz1(1:dim) = ixyz(1:dim)+ step*ixyz1(1:dim)
         ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim) + prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
-!!$        mask_loc(ii) = i_c( ixyz1(1), ixyz1(2), ixyz1(3) )
         mask_loc(ii) = c_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz1(1:dim)))
         u_loc(ii)    = rwrk(1+DOT_PRODUCT(i_p(0:dim-1),ixyz1(1:dim)))
         wf_loc(ii)   = wf(kk)
@@ -5069,7 +4503,7 @@ SUBROUTINE release_memory_DB
   IMPLICIT NONE
   
   ! Not sure why these are not defined here. Gives error in deallocate.
-  !DEALLOCATE (iwrk, wrk, indx_old, indx, i_c,  i_d, &
+  !DEALLOCATE (iwrk, wrk, indx_old, indx, c_mask,  d_mask, &
   !            lv_intrnl, lv_bnd, lv, lvj, nlv, nlvj, nlvjD, &
   !            lvxyz_odd, lvxyz_even, nlvxyz_odd, nlvxyz_even,  &
   !            lvdxyz_odd, lvdxyz_even, nlvdxyz_odd, nlvdxyz_even,  &

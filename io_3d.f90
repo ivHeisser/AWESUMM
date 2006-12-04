@@ -877,13 +877,17 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
   call input_integer ('J_FILT',j_filt,'stop', &
        ' J_FILT')
   
-  call input_integer_vector ('M_vector',mxyz,dim,'stop', &
+  mxyz = 0
+  call input_integer_vector ('M_vector',mxyz(1:dim),dim,'stop', &
        '  Mx, etc')
+  
 
-  call input_integer_vector ('periodic',prd,dim,'stop', &
+  prd = 0
+  call input_integer_vector ('periodic',prd(1:dim),dim,'stop', &
        '  prd(:) (0/1) 0: non-periodic; 1: periodic')
 
-  call input_integer_vector ('uniform',grid,dim,'stop', &
+  grid = 0
+  call input_integer_vector ('uniform',grid(1:dim),dim,'stop', &
        '  grid(:) (0/1) 0: uniform; 1: non-uniform')
 
   call input_integer ('i_h',i_h_inp,'stop', &
@@ -1359,7 +1363,7 @@ SUBROUTINE check_inputs(scl_fltwt, leps,j_mn_loc, j_mx_loc,j_mn_init)
   !
   ! Make minumum number of scaling functions = 2
   !
-  mxyz(1:3)=MAX(mxyz(1:3),2)
+  mxyz(1:dim)=MAX(mxyz(1:dim),2)
 
   !
   !
@@ -1389,12 +1393,12 @@ SUBROUTINE check_inputs(scl_fltwt, leps,j_mn_loc, j_mx_loc,j_mn_init)
   !
   !set up some things for doing 2D
   !
-  jd = 1
-  IF(dim==2) THEN
-     mxyz(3) = 1
-     prd(3) = 1
-     jd = 0 
-  END IF
+!!$  jd = 1
+!!$  IF(dim==2) THEN
+!!$     mxyz(3) = 1
+!!$     prd(3) = 1
+!!$     jd = 0 
+!!$  END IF
 
 
 

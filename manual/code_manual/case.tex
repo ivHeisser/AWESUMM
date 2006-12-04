@@ -14,8 +14,9 @@ variable definitions) blank. For example, if you are using
 periodic boundary conditions, you can leave the details in the
 user\_algebaic\_BC function blank, but do not delete the function
 itself. Each case should have its own separate directory with its
-own case files and {\bf results/} output directory. Two case files
-are needed for each case: casename.f90 and casename.inp, where
+own case files and {\bf results/} output directory. Three case files
+are needed for each case: casename.f90 and casename.inp and
+casename.PARAMS.f90  where
 casename is the name of the particular case your are running, {\em
 e.g.}, case\_elliptic\_poisson or case\_small\_vortex\_array.
 Casename.f90 will be the actual FORTRAN code that is compiled in
@@ -23,7 +24,7 @@ the source directory. Casename.inp will contain any variables that
 are not hard coded into the .f90 file. The casename.f90 file
 contains all the subroutines you see below followed by a brief
 description of what they do. There are two modules that are needed
-for memory and variable allocation specific two your case and the
+for memory and variable allocation specific to your case and the
 rest are functions or subroutines. \\
 
  {\noindent \bf Modules}
@@ -33,18 +34,21 @@ rest are functions or subroutines. \\
 \rule[-6pt]{0pt}{20pt} Subroutine Name & Description \\ \hline
 \rule[-6pt]{0pt}{20pt} user\_case\_db
 &\begin{minipage}[t]{3.5in}Module created for database memory
-allocation. \rule[-6pt]{0pt}{20pt} \end{minipage}  \\
+allocation. This is stored in casename.PARAMS.f90.
+\rule[-6pt]{0pt}{20pt} \end{minipage}  \\
  \hline
 
 \rule[-6pt]{0pt}{20pt} user\_case & \begin{minipage}[t]{3.5in}This
 is the actual case module that contains all of the functions and
-subroutines that are used in this file. \rule[-6pt]{0pt}{20pt}
+subroutines that are used in this file. It is located in 
+casename.f90. \rule[-6pt]{0pt}{20pt}
 \end{minipage} \\ \hline
 \end{tabular}
 \end{table}
 
 \noindent {\bf Subroutines}
-
+All subroutines and functions are located within the user\_case
+module in the casename.f90 file.
 
 \begin{table}[h]
 \begin{tabular}{ll} %\hline
@@ -65,7 +69,7 @@ can be determined analytically. \rule[-6pt]{0pt}{20pt}
 \end{minipage} \\ \hline
 
 \rule[-6pt]{0pt}{20pt}
-user\_algebaic\_BC & Sets conditions on boundaries \\
+user\_algebraic\_BC & Sets conditions on boundaries \\
 \hline
 
 \rule[-6pt]{0pt}{20pt} user\_algebaic\_BC\_diag &
@@ -81,19 +85,32 @@ calculating boundary conditions.\rule[-6pt]{0pt}{20pt}
 \begin{table}[h]
 \begin{tabular}{ll}
 
-\rule[-6pt]{0pt}{20pt} user\_rhs\_BC &
-\begin{minipage}[t]{3.5in} Sets the right hand side for the
-boundary conditions. \rule[-6pt]{0pt}{20pt}
+\rule[-6pt]{0pt}{20pt} user\_algebaic\_BC\_rhs &
+\begin{minipage}[t]{3.5in}Specifies the right hand side
+for boundary conditions.\rule[-6pt]{0pt}{20pt}
 \end{minipage} \\
 \hline
 
+\rule[-6pt]{0pt}{20pt} user\_project &
+\begin{minipage}[t]{3.5in} Used for Crank-Nicolson time integration to
+get projections of variables that are needed for integration, but not
+actually integrated with the actual solver. \rule[-6pt]{0pt}{20pt}
+\end{minipage} \\ \hline
+
 
 \rule[-6pt]{0pt}{20pt} Laplace &
-\begin{minipage}[t]{3.5in}Sets up the Laplacian. \rule[-6pt]{0pt}{20pt} \end{minipage} \\
+\begin{minipage}[t]{3.5in}Sets up the Laplacian. \rule[-6pt]{0pt}{20pt} 
+\end{minipage} \\
 \hline
 
 \rule[-6pt]{0pt}{20pt} Laplace\_diag &
-\begin{minipage}[t]{3.5in}Sets up the diagonal terms for the Laplacian \rule[-6pt]{0pt}{20pt} \end{minipage} \\
+\begin{minipage}[t]{3.5in}Sets up the diagonal terms for the Laplacian 
+\rule[-6pt]{0pt}{20pt} \end{minipage} \\
+\hline
+
+\rule[-6pt]{0pt}{20pt} Laplace\_rhs &
+\begin{minipage}[t]{3.5in}Sets the right hand side for the Laplacian 
+\rule[-6pt]{0pt}{20pt} \end{minipage} \\
 \hline
 
 \rule[-6pt]{0pt}{20pt} user\_rhs &
@@ -110,15 +127,9 @@ Jacobian when the Crank-Nicolson time integration method is used.
 \rule[-6pt]{0pt}{20pt} \end{minipage} \\
 \hline
 
-\rule[-6pt]{0pt}{20pt} user\_project &
-\begin{minipage}[t]{3.5in} Used for Crank-Nicolson time integration to
-get projections of variables that are needed for integration, but not
-actually integrated with the actual solver. \rule[-6pt]{0pt}{20pt}
-\end{minipage} \\ \hline
-
 \rule[-6pt]{0pt}{20pt} user\_chi &
-\begin{minipage}[t]{3.5in} This is your boundary that you define using
-Brinkman penalization ({\bf Not implemented yet}).\rule[-6pt]{0pt}{20pt}
+\begin{minipage}[t]{3.5in} This is your boundary used for immersed flow
+boundary conditions.\rule[-6pt]{0pt}{20pt}
  \end{minipage} \\
 \hline
 
@@ -166,37 +177,12 @@ user created condition. \rule[-6pt]{0pt}{20pt} \end{minipage} \\
 \subsection{CaseFile.f90 Details:}
 Now that we've taken a general look at how the case files are
 structured, let's look at a specific case and explain how it is
-set up. The compressible.f90 case is set up to solve the Euler
-equations for a two dimensional explosion. The initial conditions
-are
-
-
-\[
-\begin{array}{cc}
- \rho_{ins} = 1.0  &  \rho_{out} = 0.125 \\
- u_{ins} = 0.0  &  u_{out} = 0.0  \\
- v_{ins} = 1.0  &  v_{out} = 0.0  \\
- p_{ins} = 1.0  &  p_{out} = 0.1  \\
-\end{array}
-\]
-
- \noindent where the subscripts ${\bf ins}$ and ${\bf out}$
-denote the inside and outside of a circle of radius $1.0$ in a 6.0
-x 6.0 domain in the $x-y$ plane. For simplicity we will only solve
-the euler equations, but to prevent shock formation a smooth
-discontinuity will be used instead of a full discontinuity. A
-hyperbolic solver is being developed, but in the mean time it is
-best to implement the full Navier-Stokes equations to model
-compressible flow for long time periods. We will also make the
-boundaries periodic as an introductory case. Now let's look at
-each module and subroutine one by one.
-
-
-\subsubsection {MODULE user\_case\_db}
-This is a temporary solution for memory allocation in the
-database. Simply make sure that n\_var\_db is at least as big as
-the number of variables you will be using.
-
+set up. The channel\_compressible.f90 case is set up to solve the 
+Navier-Stokes Equations in a channel which is initially at rest
+with an upper wall moving at a velocity of $0.1$ and the bottom
+wall is at rest. The fluid is initially not in thermal equilibrium
+with the walls. The domain is periodic in the x-direction
+with Dirchlet conditions on the top and bottom boundaries.
 
 \subsubsection {MODULE user\_case}
 This is the main module that the entire case file is built into.
@@ -206,11 +192,20 @@ it says ``case specific variables," the variable n\_var\_pressure
 is declared. As of now, this parameter must always be declared
 because the code is set up to solve both compressible and
 incompressible flows. Following are some non-dimensional
-parameters ${\bf Re}$ and ${\bf gama}$ as well as initial
-condition parameters ${\bf delta}$ and ${\bf radius}$. As you will
-see, these variables are imported from the compressible.inp file
-in the user\_read\_input subroutine.
-
+parameters ${\bf Re}$, ${\bf Pra}$, ${\bf gamma}$ and ${\bf alpha}$
+as well as boundary condition parameters ${\bf T\_top}$ and ${\bf U\_wall}$. 
+As you will see, these variables are imported from the 
+channel\_compressible\_2D.inp file in the user\_read\_input 
+subroutine. There are also two other logical parameters that are
+defined to set up the equations and how they are solved; NS and NSdiag.
+NS switches the equations from Navier-Stokes to Euler equations, .TRUE.
+FOR Navier-Stokes and .FALSE. for Euler equations. At this point
+a hyperbolic solver capable of resolving shocks with the hyperbolic
+Euler equations  has been developed but is not implemented yet. It
+should become available with further updates. NSdiag should be set
+to true if NS is true and you are using the Crank-Nicolson time
+integrator. If the Krylov integrator is used the user\_Drhs\_diag
+subroutine is never called and doesn't need to be true.
 
 \subsubsection {SUBROUTINE user\_setup\_pde} In this routine we
 set the global parameters the main code uses to know how many
@@ -218,15 +213,16 @@ equations it is integrating, interpolating, saving and how many
 variables there is an exact solution for. The number of variables
 that are integrated n\_integrated is set to ${\bf dim + 2}$ since
 we are solving for ${\bf \rho}$, ${\bf \rho e}$, and the momentum
-equations in ${\bf dim}$ dimensions. In the compressible.inp file
-${\bf dim = 2}$. Leave n\_time\_levels and n\_var\_time\_levels as
+equations in ${\bf dim}$ dimensions. In the channel\_compressible\_2D.inp 
+file the dimsion parameter is set to ${\bf dim = 2}$. Leave 
+n\_time\_levels and n\_var\_time\_levels as
 they are. They will soon be phased out. Any additional variables
 that are not integrated, but you want calculated at each time step
 set as n\_var\_additional. As an example, n\_var\_additional is
 set to 1 so that we can calculate the pressure and save it at each
 time step. This is totally unnecessary as pressure can be
-calculated during the post processing step, but it is pure for
-demonstration.
+calculated during the post processing step, but it is performed here
+purely for demonstration purposes.
 
 The next step is to fill in the variable names according to how we
 arrange our variables. We will fill in the variables depending
@@ -249,9 +245,6 @@ necessary to interpolate the pressure so we have set the first 4
 variables to be interpolated both at the initial condition and all
 time steps thereafter.
 
-Need more explanation on the different between adaptation and
-interpolation.
-
 We want to save all 5 variables at each write step, so we have set
 n\_var\_save as true for all variables n\_var.
 
@@ -259,8 +252,8 @@ For the time being, please ignore the time level counters and
 leave them the way they are. These will most likely be phased out
 in the future.
 
-There is no exact solution for the problem we're solving so we
-have set n\_var\_save to zero.
+An exact solution exists for this problem so 
+n\_var\_exact\_soln has been set to true.
 
 If you find that you need more points due to a a certain variable,
 you can create a scaleCoeff $< 1.0$ to add more points to that
@@ -269,152 +262,89 @@ default manner according to your error threshold parameter $\eps$.
 
 
 \subsubsection {SUBROUTINE user\_exact\_soln} This is where we
-would calculate an exact solution if we had one. In our case we do
-not, but if you did you would enter the exact solution into the
-array u in the same order you defined in the setup\_pde routine.
-For example, $u(1:nlocal,1) = ...$ for the density $\rho$,
-$u(1:nlocal,2) = ...$ for the x-momentum and so on. Even though it
+calculate the exact solution.  Even though it
 is called u, it is not the same u that is used to numerically
 calculate the solution. The main code takes this u and stores it
 as the exact solution somewhere else.
 
 \subsubsection {SUBROUTINE user\_initial\_conditions} If you
-know the analytical initial condition, it is set up here. Instead
-of using the sign() function for our initial condition, we have
-used the heavy-side function tanh() in conjunction with a width
-parameter delta to ensure a smooth initial condition. We also
-decided to save the pressure at the initial condition as well even
-though it is a bit redundant.
+know the analytical initial condition, it is set up here. 
+
+
+-------------------------------------------------------------
+This needs to be verified by oleg!!!!!!!!!!!!!!!!!!!!!!!!
 
 \subsubsection {SUBROUTINE user\_algebaic\_BC}
 Algebraic boundary conditions are set by solving the general
 equation
 
-\[
- {\mathcal L}{\mathbf u} = \mathbf f.
-\]
+\begin{equation}
+ {\mathcal L}{\mathbf u} - \mathbf f = 0.
+\label{eq:bc}
+\end{equation}
 
 There are three main subroutines used to solve this equation. The
-first is user\_algebaic\_BC. This subroutine sets up the $\L{\mathbf
-u}$ portion of the equation.
+first is user\_algebaic\_BC. This subroutine sets up the 
+${\mathcal L}{\mathbf u} - \mathbf f$ portion of the equation.
 
 \subsubsection {SUBROUTINE user\_algebaic\_BC\_diag}
 Since the equation above is solved iteratively, the diagonal terms
 of $\L$ need to be provided. user\_algebaic\_BC\_diag becomes this
-term.
+term. In this case for Dirichlet conditions they are equal to
+$1$. 
 
 \subsubsection {SUBROUTINE user\_algebaic\_BC\_rhs}
 To finish setting up the equations that need to be solved,
 user\_algebaic\_BC\_rhs is the right hand side of the above
 equation $\mathbf f$.
 
+
 \subsubsection {FUNCTION Laplace}
+This is the elliptic solver portion of the code. This is run before
+any time evolution ever begins. It is created to solve the equation
+
+\begin{equation}
+ {\mathcal L}{\mathbf u} = \mathbf f.
+\label{eq:laplace}
+\end{equation}
+
+
+The Laplace subroutine sets up the operator on the left hand side
+of this relation. If you wanted to solve simply an elliptic problem
+you would set the t\_end variable in the input file to $0$ so that
+when the elliptic solver is finished, it will not try to start the 
+time evolution portion of the code. It is important
+to note that the boundary conditions for the elliptic solver are
+specified within this function and the next two following. The 
+elliptic solver can also be used to solve for the initial conditions 
+of the time evolution problem as well. An example of how to set
+up a Laplacian operator is shown in this file although it is not used.
+A working example can be found in the TestCases/EllipticTest1 
+subdirectory.
+
+
 
 \subsubsection {FUNCTION Laplace\_diag}
+This is where the diagonal term used in the Laplace equation definition
+is made. An example is provided.
+
+\subsubsection {FUNCTION Laplace\_rhs}
+This is where $\mathbf f$ in equation \ref{eq:laplace} is defined. 
+An example is provided.
+
+-----------------------------------------------------------------
+
+
 
 \subsubsection {FUNCTION user\_rhs}
-\noindent Since this manual uses the compressible case to
-demonstrate its features, we must assume that not all readers are
-familiar with the governing equations and briefly introduce. We
-will then reconstruct them in a more general form that is easily
-implemented into the user\_rhs function.
-
-In order to solve for the flow we write the equations in terms of
-the conserved quantities $\rho$, $\rho u$, $\rho v$ and the total
-energy $\rho e$. We can write them in vector notation as follows
-
-\[\displaystyle {\partial {\mathbf U} \over
-\partial t}= -{\partial {\mathbf F(U)} \over \partial x}-
-               {\partial {\mathbf G(U)} \over \partial y}
-               \]
-
-\noindent where $U$, $F(U)$ and $G(U)$ are defined as
-
-\begin{eqnarray*}
-    {\mbox{$
-  {\bf U} =
-  \left [
-    \begin{array} {ll}
-       \rho \\
-       \rho u \\
-       \rho v \\
-       \rho e \\
-
-\end{array}
-\right ] $} } { \mbox{$ ,\quad {\bf F} =
-  \left [
-    \begin{array} {cc}
-       \rho u  \\
-       \rho u^{2} + P \\
-       \rho uv \\
-       (\rho e + P)u \\
-\end{array}
-\right ] $} } { \mbox{$ ,\quad  {\bf G} =
-  \left [
-    \begin{array} {cc}
-       \rho v \\
-       \rho vu \\
-       \rho v^{2}+P \\
-      (\rho e + P)v \\
-
-\end{array}
-\right ]. $} }
-\end{eqnarray*}
-
-\noindent If we rewrite these equations in terms of the $U$ vector
-quantities [$U_{1}, U_{2}, U_{3}, U_{4}$], $F(U)$ and $G(U)$
-become
-
-\begin{eqnarray*}
- { \mbox{$ \quad {\bf F} =
-  \left [
-    \begin{array} {cc}
-       U_{2}  \\
-       {U_{2}^{2} \over U_{1}} + P \\
-       U_{2} U_{3} \over U_{1} \\
-       (U_{4} + P){ U_{2} \over U_{1} } \\
-\end{array}
-\right ] $} } { \mbox{$ ,\quad  {\bf G} =
-  \left [
-    \begin{array} {cc}
-       U_{3}  \\
-       U_{2} U_{3} \over U_{1} \\
-       {U_{3}^{2} \over U_{1}} + P \\
-       (U_{4} + P){ U_{3} \over U_{1} } \\
-
-\end{array}
-\right ] $} }
-\end{eqnarray*}
-
-\noindent and our normalized pressure is
-
-\[
-p = (\gamma-1) \left( U_{4} - {1 \over 2}{U_{2}^{2}+U_{3}^{2}
-\over U_{1} } \right ).
-\]
-
 In the function user\_rhs, we need to supply the right hand side
 of the main governing equation. The left hand side is the time
 derivative that we're integrating and the right hand side is
-everything else. This is supplied to the function user\_rhs. As
-you can see in the function user\_rhs, we defined our ${\bf F(U)}$
-with an extra index of length dim. For the 2-D case this will
-account for our ${\bf F(U)}$ and ${\bf G(U)}$. ${\bf F(U)}$ is
-calculated just as the equations above demand. When we call the
-subroutine c\_diff\_fast, it calculates the derivatives in dim
-number of dimensions regardless of whether or not you need that
-many derivatives for that term. For example, even though the first
-derivative call has a first derivative output named dux, it really
-contains both the information for the x and y direction
-derivatives. If you look down where the user\_rhs output variable
-is created, you'll see that the difference between  dux(ie,:,1)
-and duy(ie,:,2) lies in the final index. An index of 1 corresponds
-to the derivative in the x-direction, 2 in the y-direction and 3
-in the z-direction. This will later be changed so that you can
-choose whether or not you want to calculate both derivatives or
-not. The do loop sorts through the four different equations for
-the conserved variables and creates the right and side exactly as
-is needed.
+everything else. This is supplied to the function user\_rhs.
+As you can see, the right hand side has already been set up for
+both the Euler and Navier-Stokes equations. In this test case
+it will be using the full Navier-Stokes equations because the
+logical variable NS is true as described above.
 
 \subsubsection {FUNCTION user\_Drhs}
 Since the Crank-Nicolson and Krylov are implicit iterative time
@@ -423,64 +353,9 @@ to help the iterative solver converge more quickly. The user
 provides this perturbation to the main code through the function
 user\_Drhs. Since the right hand side has already been defined,
 finding the perturbation is simply a matter of applying the
-linearized theory. If we define our RHS as $\mathcal L({\bf U})$
-then our DRHS can be found by
-
-\[
-DRHS_{i} = \left . {\partial {\mathcal L}_{i}({\bf U}) \over
-\partial U_{j} } \right |_{\bf U_{p}} U_{j}^{'}
-\]
-
-\noindent where the Jacobian is evaluated at the previous time
-step $U_{p}$ and $U_{i}^{'}$ is the perturbation term.
-Implementing this equation into user\_Drhs is fairly simple. Since
-$\mathcal L({\bf U})$ is a linear operator, we can pull the
-spatial derivative out and re-write our $\bf F^{'}(U_{p})$ and
-$\bf G^{'}(U_{p})$ as
-
-
-\begin{eqnarray*}
- { \mbox{$  {\bf F^{'}} =
-  \left [
-    \begin{array} {cc}
-       U_{2}^{'}  \\
-       - \left ( {U_{2p}\over U_{1p}} \right )^{2} U_{1}^{'} +
-       2 \left ( {U_{2p}\over U_{1p}}\right ) U_{2}^{'} + P^{'} \\
-       - \left ( {U_{2p} U_{3p} \over U_{1p}^{2}} \right ) U_{1}^{'}
-       + {(U_{2p} U_{3}^{'} + U_{3p} U_{2}^{'}) \over U_{1p} } \\
-       (U_{4}^{'} + P^{'}){ U_{2p} \over U_{1p} } + (U_{4p}+P_{p})
-       \left ( {U_{2}^{'}\over U_{1}^{'}} - {U_{2p}\over U_{1p}^{2} } U_{1}^{'} \right )\\
-\end{array}
-\right ] $} } { \mbox{$   {\bf G} =
-  \left [
-    \begin{array} {cc}
-       U_{3}^{'}  \\
-       - \left ( {U_{2p} U_{3p} \over U_{1p}^{2}} \right ) U_{1}^{'}
-       + {(U_{2p} U_{3}^{'} + U_{3p} U_{2}^{'}) \over U_{1p} } \\
-       - \left ( {U_{3p}\over U_{1p}} \right )^{2} U_{1}^{'} +
-       2 \left ( {U_{3p}\over U_{1p}}\right ) U_{3}^{'} + P^{'} \\
-       (U_{4}^{'} + P^{'}){ U_{3p} \over U_{1p} } + (U_{4p}+P_{p})
-       \left ( {U_{3}^{'}\over U_{1}^{'}} - {U_{3p}\over U_{1p}^{2} } U_{1}^{'} \right )\\
-\end{array}
-\right ] $} }
-\end{eqnarray*}
-
-\noindent and the pressures $P_{p}$ and $P^{'}$ are
-
-\[
-P_{p} = (\gamma-1) \left( U_{4p} - {1 \over
-2}{U_{2p}^{2}+U_{3p}^{2} \over U_{1p} } \right )
-\]
-
-\[
-P^{'} = (\gamma-1) \left( U_{4}^{'} +{1 \over 2}
-{(U_{2p}^{2}+U_{3p}^{2}) \over U_{1p}^{2} } U_{1}^{'} - {U_{2p}
-U_{2}^{'} + U_{3p}U_{3}^{'}  \over U_{1p} } \right ).
-\]
-
-\noindent Once the equations are constructed we enter them into
-user\_Drhs in the same fashion as user\_rhs and the DRHS
-assignment is complete. If there is a mistake made when entering
+linearized theory. In this case the linearized equations are 
+given as an example for both the Navier-Stokes and Euler equations.
+If there is a mistake made when entering
 the equations into DRHS it may still converge, but it may take a
 few more iterations. Otherwise, the solver will continue to
 iterate without reaching its error threshold criteria
@@ -490,48 +365,8 @@ indefinitely.
 
 \subsubsection {FUNCTION user\_Drhs\_diag}
 When using the Crank-Nicolson technique, a diagonal term needs to
-be created from our DRHS. The diagonal term is found by letting
-all $U_{i}^{'} \rightarrow 0$ for all terms besides the term you
-are looking for $U_{j \neq i}$. Each term in $\bf F(U)^{'}$ is
-much simpler than in the original DRHS. Not only do we set all
-other $U_{i}^{'}$ to zero, we set $U_{j \neq i}$ equal to 1 as
-well to find the diagonal derivative coefficients. The flux
-functions $\bf F(U)^{'}$ are exactly this situation. To
-demonstrate, the fluxes before setting the $U_{i}^{'}$ terms to
-zero is
-
-\begin{eqnarray*}
- { \mbox{$  {\bf F_{diag}^{'}} =
-  \left [
-    \begin{array} {cc}
-       0  \\
-        (3-\gamma){U_{2p}\over U_{1p}}  U_{2}^{'} \\
-       {U_{2p} \over U_{1p} } U_{3}^{'} \\
-       \gamma {U_{2p}\over U_{1p}} U_{4}^{'}\\
-\end{array}
-\right ] $} } { \mbox{$   {\bf G_{diag}^{'}} =
-  \left [
-    \begin{array} {cc}
-       0  \\
-       {U_{3p} \over U_{1p} } U_{2}^{'} \\
-       (3-\gamma){U_{3p}\over U_{1p}} U_{3}^{'} \\
-       \gamma {U_{3p}\over U_{1p}} U_{4}^{'}\\
-\end{array}
-\right ] $} }
-\end{eqnarray*}
-
-\noindent where the pressure has been substituted into the
-equations already. The equations are now in the form of some
-function of un-primed terms multiplied by prime terms. Note when
-the derivative is taken, no chain rule is applied as in analytical
-case, since when spatial derivatives are taken using finite
-difference, the whole nonlinear term in front of
-$U_{i}^{'}$ is multiplied by corresponding weight.
-Thus, we simply replace $U_{i}^{'}$  by diagonal weight
-corresponding to the differential operator. In the case when the
-term is written in algebraic from, $U_{i}^{'}$ is simply replaced
-by unity.
-
+be created from our DRHS. The diagonal term for both the 
+Navier-Stokes and the Euler equations are shown in the example.
 Note that this is only for the Crank-Nicolson method. When using
 the Krylov integrator this section does not need to be defined
 because it is not used.
@@ -548,8 +383,11 @@ small\_vortex\_array case demonstrates this feature more clearly.
 If there is to be an obstacle in the flow using Brinkman
 penalization, you would determine your $\chi$ function here. If it
 is equal to 1.0 it is inside the boundary and if it is equal to
-zero then it is outside. Note that this function is not fully
-implemented yet.
+zero then it is outside. 
+
+%
+%How to use
+%
 
 \subsubsection {SUBROUTINE user\_stats}
 After results of a new time step are available, you may want to
@@ -563,15 +401,16 @@ If an obstacle has been defined in the user\_chi function, the
 lift and drag are calculated here.
 
 \subsubsection {SUBROUTINE user\_read\_input}
-In the subroutine setup\_pde we defined our variables $Re$,
-$gama$, $delta$ and $radius$. This is where we read them into the
-module from the compressible.inp input file. Each variable is read
+In the subroutine setup\_pde we defined our variables ${\bf Re}$, 
+${\bf Pra}$, ${\bf gamma}$, ${\bf alpha}$, ${\bf T\_top}$ and 
+${\bf U\_wall}$. This is where we read them into the module from 
+the channel\_compressible\_2D.inp input file. Each variable is read
 in separately with its own input\_real command. The input\_real
 command is only used to input real type numbers. If you want to
 read an integer you would use input\_integer. The parameter 'stop'
 tells the code that if that variable is not read properly, it will
-stop the code execution. If you look in the compressible.inp file,
-you can see how to set up your own variables just like these.
+stop the code execution. If you look in the channel\_compressible\_2D.inp 
+file, you can see how to set up your own variables just like these.
 
 \subsubsection {SUBROUTINE user\_additional\_vars}
 Any additional variables that aren't integrated but are stored in
@@ -602,9 +441,10 @@ cfl\_out.
 The input file is where all of the variables that are not hard
 coded into your case file are stored. As seen in the previous
 section, any variables you need are read using an input\_real or
-input\_integer statement. For the compressible case, we ran a 2-D
-euler equation simulation. Inside if the compressible.inp file you
-will see all of the parameters that are needed to run this case.
+input\_integer statement. For the channel\_compressible case, we 
+ran a 2-D Navier-Stokes simulation. Inside if the 
+channel\_compressible\_2D.inp file you will see all of the 
+parameters that are needed to run this case.
 
 The first several variables pertain to input output and
 initialization parameters. file\_gen is whatever you want the
@@ -623,9 +463,11 @@ dimension is set to 3 then the input file is ready to use. In the
 case of our 2-D run, it simply ignores the extra dimension. In
 order to avoid problems at the boundaries, it is sometimes
 necessary to specify a coord\_zone\_min and coord\_zone\_max.
-Although this example uses periodic boundary conditions, these
-parameters should usually be set outside of the actual domain as
-seen in this example.
+The way these parameters work is that if you pick a coord\_zone
+parameter to be inside of the domain, all points on the finest
+level of resolution will be included between that coordinate and
+the boundary. The max portion corresponds to the upper side of the
+domain and the min portion corresponds to the lower side.
 
 The overall solution error is controlled with the parameter
 $\eps$. The code has been set up to allow the use of two different
@@ -639,7 +481,7 @@ Setting a threshold parameter $\eps$ is only effective on its own
 if all integrated variables are normalized to the same scale. This
 is usually not the case and a scaling method Scale\_Meth needs to
 be specified to keep the relative error in check. In our
-compressible case, all the equations are normalized with a mean
+channel\_compressible case, all the equations are normalized with a mean
 value of zero so choosing Linf error as the scaling method is not
 a bad choice. However, in other situations it may be better to use
 an L2-norm error or possibly a RMS scaling method. In some
@@ -654,14 +496,14 @@ In every simulation, the minimum and maximum grid size needs to be
 specified by setting the minimum and maximum levels of resolution,
 J\_MN and J\_MX, as well as the initial M\_vector. In our case the
 M\_vector is [4, 4] and J\_MN and J\_MX are 2 and 4. The minimum
-grid size is $M\_vector * 2^{J\_MN}$ (16x16) and the maximum grid
-size is $M\_vector * 2^{J\_MX}$ (64x64). In our case J\_MX is set
+grid size is $M\_vector * 2^{J\_MN}+prd$ (17x16) and the maximum grid
+size is $M\_vector * 2^{J\_MX}$ (65x64). In our case J\_MX is set
 relatively small because it is a test case and we want to limit
 the level of resolution for computational reasons.
 
-The boundaries are set to be periodic and the grid is said to be
-uniform in all directions. Although our grid is adaptive, the grid
-spacing on each level of resolution remains constant throughout
+The boundaries are set to be periodic in the x-directiona and has
+Dirchlet conditions in the y-direction. Although our grid is adaptive, 
+the grid spacing on each level of resolution remains constant throughout
 the domain, hence the grid is called uniform.
 
 The parameters i\_h and i\_l specify the order in which boundaries
@@ -688,9 +530,9 @@ If non-periodic boundary conditions are used, BNDzone should
 normally be set to true. It will use the parameters
 coord\_zone\_min and coord\_zone\_max when this is on. BCtype
 specifies the type of boundary conditions used if custom ones are
-not needed. The time integration method is chosen in this example
-to be the Crank-Nicolson scheme. This option is not yet
-implemented.
+not needed. The time integration method chosen in this example
+to be the implicit Krylov scheme. It can also use an implicit
+Crank-Nicolson technique.
 
 The next several variables all involve temporal aspects of the
 code. The beginning and ending of the simulation are specified
@@ -705,15 +547,17 @@ greater than t\_adapt, the time step is free to change with the
 solution. The maximum and minimum cfl conditions are set with
 cflmax and cflmin.
 
-In the compressible case example, we needed the variables gama,
-delta and radius. They are set here for no reason in particular.
+In the channel\_compressible case example, we need to define several
+paramters. They are set here for no reason in particular.
 Note that the order in which variables are declared is not
 important.
 
 The variable Zero\_Mean is for cases in which you want the mean
 value of the first 1:dim variables to remain zero. The next
 several variables are for the Krylov time integrator and the
-elliptic solver. It is best not to touch these.
+elliptic solver. It is best not to touch these unless you have
+a good understanding of how it works and are having problems with
+the way the current paramters are set up.
 
 If you wish to insert an object into the flow using Brinkman
 Penalization you would set the obstacle variable to T. Its

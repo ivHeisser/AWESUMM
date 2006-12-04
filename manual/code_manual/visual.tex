@@ -2,35 +2,42 @@
 \section{Data Visualization}
 \label{sec:visual}
 
-\noindent Once everything has been compiled and executed we can
-plot the data using the provided Matlab routines. It is important
-to compile the c\_wlt\_inter.f90 file prior to data visualization.
-In the compressible case directory, there should be a file
-showme3D.m. This program is run within Matlab to visualize your
-data. This program simply runs the more general routine
-c\_wlt\_3d.m routine which contains many different input
-parameters. These parameters are explained in the showme3d.m file,
-but we will look at them a bit as well.
+Once you have compiled and run your test case and compiled the
+post processing executable c\_wlt\_inter.f90 discussed in Section
+\ref{subsec:process} you are ready to
+view your results files saved in the results/ subdirectory.
+There are a few ways to visualize your results now. In the past,
+MATLAB has been the primary data visualization tool. Over the 
+past year or two new visualization tools have been under development,
+which are capable of 3-D volume rendering and will be introduced 
+in the following subsections.
 
-If you open the showme3D.m file in the compressible case directory
-you will notice a line where the POSTPROCESS\_DIR variable is
-defined. Make sure to modify that path to the path of you own
-post\_process directory.
 
-Further down all the arguments used to call the plotting function
+\subsection{MATLAB Visualization Tools}
+\label{subsec:matlab}
+In order to view the output files using MATLAB
+you must return to the case directory. Once you are in the case 
+directory, open the file showme3D.m. Make sure to edit the 
+post\_process directory to its correct location on your computer. 
+Once this is done, you are ready to visually view the output using
+MATLAB. Executing showme3D within the MATLAB command window should
+read the data from the specified file within showme3D.m.
+
+If you look at the showme3D.m file further, you will notice down
+near the bottom all of the arguments used to call the plotting function
 c\_wlt\_3d are briefly explained. At the bottom, a call to this
 function is shown with each argument defined for you. The first
-argument in this list is the file name 'euler\_test.'. You will
-find this matches the name in the compressible.inp file. The
-j\_range is the range of resolution that Matlab will use to plot
-your solution. The bounds argument determines the domain that will
-be plotted.
+argument in this list is the file name 'channel\_compressible\_test.'. 
+You will find this matches the name in the channel\_compressible.inp 
+file. The j\_range is the range of resolution that Matlab will
+ use to plot your solution. The bounds argument determines the 
+domain that will be plotted.
 
 The figure is set to plot the solution using a contour plot. If
 you would like to see the grid, you must set the figure type to
 'grid'. The plot\_comp variable is the component of the solution
-that you want to plot. This is defined in the compressible.f90
+that you want to plot. This is defined in the channel\_compressible.f90
 code. The station number is which output step you are plotting. In
-this case, it is set to 20, which is the final output time for
+this case, it is set to 100, which is the final output time for
 this case.
 

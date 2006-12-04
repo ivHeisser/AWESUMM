@@ -74,7 +74,7 @@ PROGRAM wavelet_transform
   INTEGER   :: j_lev_a,  j_lev_new, j_lev_old, j_filt
   INTEGER   :: j_mn_init ! initial number of levels when setting up IC 
 
-  INTEGER, DIMENSION(3) :: nxyz_a
+  INTEGER, DIMENSION(1:max_dim) :: nxyz_a
   INTEGER   :: i, j, k,  ix, iy, idim ! dummy variables
   INTEGER   :: ie, ih, ixh, iyh, type
   INTEGER   :: iii,meth2,iter_lev,iter_grid 
@@ -232,7 +232,7 @@ PROGRAM wavelet_transform
      ! Initialize the field database
      !
      CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
-                  j_lev_old, j_lev, j_mn_init, j_mn, j_mx , MAXVAL(nxyz) , nxyz, &
+                  j_lev_old, j_lev, j_mn_init, j_mn, j_mx , MAXVAL(nxyz(1:dim)) , nxyz(1:dim), &
 				 (IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) )
 
      !***********************************************************
@@ -286,7 +286,7 @@ PROGRAM wavelet_transform
     END IF
 
     j_lev_a = j_lev ! j_lev taken from restart file
-    CALL adapt_grid( 1  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
+    CALL adapt_grid( 1  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a(1:dim), ij_adj,&
          adj_type, scl ,new_grid)
 
     !--Set weights for area/volume associated with each wlt collocation point
@@ -350,7 +350,7 @@ PROGRAM wavelet_transform
      !
 	 IF( .NOT. (IC_from_file .AND. IC_file_fmt == 0)  ) THEN
 		CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
-			 j_lev_old, j_lev_a, j_mn_init, j_mn, j_mx , MAXVAL(nxyz) , nxyz_a,&
+			 j_lev_old, j_lev_a, j_mn_init, j_mn, j_mx , MAXVAL(nxyz(1:dim)) , nxyz_a(1:dim),&
 			(IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)))
      ENDIF
 	!*****************************************************************
@@ -490,10 +490,10 @@ PROGRAM wavelet_transform
         !
         
         IF( iter == 1 ) THEN
-           CALL adapt_grid( 0  ,eps , j_lev_old, j_lev_a, j_mn_init, j_mx, nxyz_a, ij_adj,&
+           CALL adapt_grid( 0  ,eps , j_lev_old, j_lev_a, j_mn_init, j_mx, nxyz_a(1:dim), ij_adj,&
                 adj_type, scl ,new_grid)
         ELSE
-           CALL adapt_grid( 0  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
+           CALL adapt_grid( 0  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a(1:dim), ij_adj,&
                 adj_type, scl ,new_grid)
         END IF
         
@@ -888,7 +888,7 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
 !DG1206 inverse trans at end of adapt grid and get values back into u
 
 
-     CALL adapt_grid( 1  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
+     CALL adapt_grid( 1  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a(1:dim), ij_adj,&
           adj_type, scl ,new_grid)
 
 
@@ -921,7 +921,7 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
      WRITE (6, '("* nwlt        = ", i10," (% = ",f10.4, ")" )')  nwlt, wlt_comp(nwlt)
      WRITE (6, '("* nwlt+nghost = ", i10," (% = ",f10.4, ")" )') &
 			 nwlt_p_ghost, wlt_comp(nwlt_p_ghost)
-     WRITE (6, '("* nxyz        = (", i4,",",i4,",",i4,")")') nxyz(1:3)
+     WRITE (6, '("* nxyz        = (", i4,",",i4,",",i4,")")') nxyz(1:dim)
      IF(cpu_flag) THEN
         WRITE (6, '("* cpu         = ", es8.2 )') t4-t3
         WRITE (6, '("* cpu/nwlt    = ", es8.2 )') (t4-t3) / real(nwlt)
