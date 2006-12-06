@@ -12,3 +12,6 @@ To build the codes indicate required DB and CASE and type in this directory, e.g
 	( cd ../.. && gmake DB=db_lines \
 	  CASE=TestCases/SmallVortexArrayTest1/case_small_vortex_array vis )
 
+Testing suite is available for res2vis. The main script is test_in/RUN.sh and
+the tests output to be found in the directory TEST_LOGS/.
+
