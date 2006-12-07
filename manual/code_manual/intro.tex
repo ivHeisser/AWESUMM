@@ -27,14 +27,14 @@ of accuracy. Each wavelet's accuracy is determined by its stencil size,
 which is typically prescribed in terms of the number of points used on 
 each side of the point being calculated. Two stages are used to calculate
 the wavelet coefficients; a predict stage and an update stage. The number
-of points used on each side in the predict stage are called ${\rm n\_predict}$ 
-and the number used during the update stage are called ${\rm n\_update}$. 
+of points used on each side in the predict stage are called \verb|n_predict| 
+and the number used during the update stage are called \verb|n_update|. 
 In order to ensure the wavelet properties are maintained, these two 
 parameters should be equal. Similarly, the stencil size for derivative 
 calculations is prescribed in the same way. Since the wavelets support is 
 naturally centered, the default setting for derivative calculations is 
 centered as well. The stencil size for a centered derivative calculation is 
-$2{\rm n\_diff}$ where ${\rm n\_diff}$ is the number of points on each 
+\verb|2*n_diff| where \verb|n_diff| is the number of points on each 
 side of the location being calculated. In practice, all three of these 
 parameters are normally the same to achieve the highest performance and 
 accuracy.
@@ -54,9 +54,9 @@ anticipated error margin.
 The grid used with the AWCM can be described as if it had two parts,
 a base grid to build upon and several further levels of refinement. The
 level of resolution at any point in time is described by the variable
-$j_{\rm lev}$. For any simulation, minimum $j_{\rm min}$ and maximum 
-$j_{\rm max}$ levels of resolution must be specified. The base grid
-size is prescribed with the $M_{\rm vector}$ variable. Combining all
+\verb|j_lev|. For any simulation, minimum \verb|j_min| and maximum 
+\verb|j_max| levels of resolution must be specified. The base grid
+size is prescribed with the \verb|M_vector| variable. Combining all
 of these parameters will give a grid with a minimum and maximum grid
 sizing. For example, if a 2-D simulation is to be performed using a 
 domain of dimension $2.0 \times 1.0$ with periodic boundary conditions
@@ -72,15 +72,15 @@ to be unity, the following could be a suitable grid setup:
 \end{tabbing}
 %
 This sets the dimensionality of the simulation to a 2-D simulation so that
-the third index in the $M_{\rm vector}$ and $periodic$ vector are ignored.
-The base grid of $8 \times 4$ is on the $j_{\rm lev}=1$ level, but because
+the third index in the \verb|M_vector| and \verb|periodic| vector are ignored.
+The base grid of $8 \times 4$ is on the \verb|j_lev=1| level, but because
 the solution is not periodic in the x-direction the base grid is really
 $9 \times 4$. However, the minimum level of resolution is set to be $2$ 
 so the coarsest grid possible in this simulation will be 
-$M_{\rm vector}2^{j_{\rm min}-1}+periodic = 17, 8$ corresponding to
+$\rm M_{\rm vector}2^{j_{\rm min}-1}+periodic = 17, 8$ corresponding to
 a grid spacing $h=2/16=1/8=0.125$ and a total of $136$ points. Similarly 
 the finest grid possible in this simulation will be
-$M_{\rm vector}2^{j_{\rm max}-1}+periodic = 513, 256$ corresponding to a 
+$\rm M_{\rm vector}2^{j_{\rm max}-1}+periodic = 513, 256$ corresponding to a 
 grid spacing of $h=2/512=1/256\simeq 3.9 \times 10^{-3}$ and a total of
 $131328$ points. Throughout the solution the resolution will change
 such that the finer levels of resolution will be used in the regions
