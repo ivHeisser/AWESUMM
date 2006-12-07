@@ -2,13 +2,44 @@
 \section{NASA Specific Modules}
 \label{sec:nasa}
 
-Type yours stuff here
+There are five modules: \verb|Brinkman_penalization|, 
+\verb|Freund_boundary|, \verb|wlt_FWH|, DNS and uRANS. 
+They are explained in the following sections
 
-\subsection{Non-Reflecting Boundary Condtions}
+\subsection{Brinkman Penalization}
+This is used to deal with the complex obstacles 
+inside the flow field. Analytical shape obstacle 
+is implemented as an illustration. This is obtained 
+by adding extra damping terms to the governing 
+equations of compressible flows. In the input file, 
+there is a logical flag, \verb|Brinkman_active|. If there 
+are obstacles, set it to TRUE; otherwise, set it to 
+FALSE. In order to set up the boundary in the 
+\verb|user_case| module you will need to set up the
+\verb|user_chi| function so that it will be one inside
+the boundary and zero outside.
 
-\subsection{Far Field Acoustics}
+\subsection{Freund Boundary}
+The Freund's buffer zone is used to avoid the 
+spurious reflections from the artificial boundaries. 
+The main idea is to accelerate the flows to supersonic 
+flows at the boundaries by adding volumic terms to 
+the governing equations of compressible flows. In 
+the input file, there is a logical flag, \verb|Freund_active|. 
+If the aborbing zone is needed, set it to TRUE; otherwise, 
+set it to FALSE.
 
-etc
+\subsection{FWH}
+This module is used to predict the far field acoustics, 
+when the accurate near flow field is available. In the 
+input file, there is a logical flag, 
+\verb|additional_nodes_active|. If the prediction is needed, 
+set it to TRUE; otherwise, set it to FALSE. Also, the level 
+of FWH, the number of patched, and the corresponding corner 
+points can be specified in the input file.
 
-
-
+\subsection{DNS and uRANS}
+These two modules are implemented in the \verb|user_case|
+module. The corresponging governing equations are 
+Navier-Stokes equations  and the k-omega turbulence model, 
+respectively.
