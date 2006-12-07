@@ -58,6 +58,7 @@ Global_variables::Global_variables (const int*& m, const int*& p,
   for (int i=0; i<dim; i++) {
     PERIODIC [i] = p[i];
     FINEST_MESH [i] =  m[i] << (j_max-1);
+    printf("FINEST_MESH[%d]=%d\n",i,FINEST_MESH[i]);
   }
 }
 

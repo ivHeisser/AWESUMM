@@ -140,6 +140,7 @@ SUBROUTINE Check_Exact_Soln(u_loc,  u_ex_loc,  t_local, scl, l_n_var_exact_soln 
   USE sizes
   USE user_case
   USE io_3D
+  USE misc_vars
   IMPLICIT NONE
   REAL (pr), INTENT (IN) ::  t_local
   REAL (pr), DIMENSION (nwlt,n_var), INTENT (IN) :: u_loc

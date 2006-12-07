@@ -55,6 +55,11 @@ elif [ -f util/RUN.sh ]; then cd ..
 elif [ ! -d TestCases ]; then err
 fi
 
+if [ ! $WLT_COMPILE_HOSTNAME ]; then
+    echo "Please define WLT_COMPILE_HOSTNAME"
+    exit 1
+fi
+
 echo "#--------------------------"
 echo "#     compilation test [ TestCases/util/RUN.sh ]"
 echo "#--------------------------"

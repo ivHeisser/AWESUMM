@@ -67,7 +67,6 @@ extern "C"
     Extend the grid to an AMR grid by adding extra nodes
     ----------------------------------------------------------------------*/
   void DB_MAKE_AMR ();
-/*   void DB_MAKE_AMR_NOADD (); */
   /*----------------------------------------------------------------------
     Write the AMR grid into a file in VTK format
     (readable by Paraview or VisIt) for 2 or 3 dimensional case,

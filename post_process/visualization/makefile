@@ -44,11 +44,13 @@ user_case.PARAMS.o: $(TOP)$(CASE).PARAMS.f90
 user_case_stubs.o: $(TOP)user_case_stubs.f90
 	$(FC) $(FFLAGS) -c $(TOP)user_case_stubs.f90
 
-
+tests:
+	@(\mkdir -p TEST_LOGS && \
+        \sh test_in/RUN.sh TEST_LOGS/run_all.log TEST_LOGS/run_err.log > TEST_LOGS/RUN.log)
 clean:
 	@\rm -rf $(CLEANFLS)
 distclean: clean
-	@\rm -rf res2vis* *~ *.vtk *.q *.xyz ParaViewTrace*
+	@\rm -rf  *~ *.vtk *.q *.xyz ParaViewTrace* TEST_LOGS/ results/
 
 # --- C tree ---
 CDIR = $(TOP)tree-c/

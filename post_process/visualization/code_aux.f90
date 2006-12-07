@@ -24,6 +24,11 @@ MODULE code_aux
   LOGICAL, PRIVATE :: new_grid
   REAL(pr), PRIVATE ::  scl_fltwt, eps_run, eps_init, tend, cflmax, cflmin, dtwrite
 
+  INTEGER, PRIVATE :: trnsf_type
+  INTEGER, PRIVATE :: nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low 
+  INTEGER, PRIVATE :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high
+  INTEGER, PRIVATE :: i_h_inp, i_l_inp, wlt_fmly
+
 CONTAINS
   !------------------------------------------------------------------------------------------------
   !------------------------------------------------------------------------------------------------
@@ -34,10 +39,11 @@ CONTAINS
     USE share_consts
     USE pde
     USE sizes
-    USE wlt_trns_mod ! init_DB(), c_wlt_trns_mask()
-    USE field        ! u
-    USE io_3D
-    USE wlt_vars
+    USE wlt_trns_mod       ! init_DB(), c_wlt_trns_mask()
+    USE field              ! u
+    USE io_3D              ! read_solution()
+    USE wlt_vars           ! maxval_n_updt
+    USE wlt_trns_util_mod  ! imp6
     LOGICAL, INTENT(IN) :: TRANSFORM_TO_REAL
     INTEGER   :: i
     LOGICAL :: new_grid
@@ -48,7 +54,56 @@ CONTAINS
     ! CALL read_input(...)
     maxval_n_updt = maxval(n_updt)
     maxval_n_prdct = maxval(n_prdct)
-
+    DO i=1,dim
+       xyzlimits(1,i) = xx(0,i)
+       xyzlimits(2,i) = xx(nxyz(i),i)
+    END DO
+    
+    !-----------------------------------------------------------
+    !CALL read_input_finalize()
+    i_h_inp = 123456
+    i_l_inp = 111111
+    !**************** Predefeine maximum assymetry allowed ***********************************
+    DO trnsf_type = 0, n_trnsf_type !0 - regular, 1 - inernal
+       n_assym_prdct(:,trnsf_type)     = MAX(0*n_prdct,n_prdct)!0 !  N_assym_prdct for regualr wavelet transform       %
+       n_assym_prdct_bnd(:,trnsf_type) = MAX(0*n_prdct,n_prdct)!1 !  N_assym_prdct_bnd for regualr wavelet transform   % 
+       n_assym_updt(:,trnsf_type)      = 0!MAX(0*n_updt, n_updt)!0 !  N_assym_updt for regualr wavelet transform        %
+       n_assym_updt_bnd(:,trnsf_type)  = 0!MAX(0*n_updt, n_updt)!1 !  N_assym_updt_bnd for regualr wavelet transform    %
+    END DO
+    nd_assym_high        = 0!MAX(0,n_diff)!0 !  Nd_assym_high                                     %
+    nd_assym_bnd_high    = 1!MAX(1,n_diff)!1 !  Nd_assym_bnd_high                                 %
+    nd2_assym_high       = 0!MAX(0,n_diff) !  Nd2_assym_high                                    %
+    nd2_assym_bnd_high   = 2!MAX(2,n_diff) !  Nd2_assym_bnd_high                                %
+    nd_assym_low         = 0!2*n_diff +3 !  Nd_assym_low                                      %
+    nd_assym_bnd_low     = 1!2*n_diff +3 !  Nd_assym_bnd_low                                  %
+    nd2_assym_low        = 0!2*n_diff +3 !  Nd2_assym_low                                     %
+    nd2_assym_bnd_low    = 2!2*n_diff +3 !  Nd2_assym_bnd_low                                 %
+    !**********************************************************************************
+    
+    nd_assym =     (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
+    nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/) 
+    nd2_assym =    (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
+    nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/) 
+    
+    nbnd = 0
+    ibnd=imp6(i_h_inp)
+    ibc=imp6(i_l_inp)
+    IF(prd(1) == 1) THEN
+       ibc(1)=0
+       ibc(2)=0
+       grid(1)=0
+    END IF
+    IF(prd(2) == 1) THEN
+       ibc(3)=0
+       ibc(4)=0
+       grid(2)=0
+    END IF
+    IF(prd(3) == 1) THEN
+       ibc(5)=0
+       ibc(6)=0
+       grid(3)=0
+    END IF
+    
     !-----------------------------------------------------------
     ! CALL check_inputs(...)
     jd = 1
@@ -88,15 +143,16 @@ CONTAINS
   ! PUBLIC
   ! add all significant nodes and make the data non-periodic
   ! assumes that indx_DB has been initialized (through read_solution)
-  SUBROUTINE aux_1 (n_var, prd_old, eps_max_level)
-    USE wlt_vars                  ! dim, j_lev, j_mx
+  SUBROUTINE aux_1 (n_var, prd_old, eps_max_level, db_j_max)
+    USE wlt_vars                  ! dim, j_lev
     USE sizes                     ! nwlt
     USE field                     ! u
     USE wlt_trns_vars             ! indx_DB
 
     INTEGER, INTENT(IN) :: n_var, &                                   ! number of variables
          prd_old(1:dim), &                                            ! *.res file periodicity
-         eps_max_level                                                ! max level to use
+         eps_max_level, &                                             ! max level to use
+         db_j_max                                                     ! j_max for the tree database
     INTEGER :: j, wlt_type, face_type, j_df, kk, ii, iwlt, &
          i_p(0:dim), i, xyz(1:dim), ierror, &
          xyz_e(1:dim), j_max_to_consider
@@ -125,12 +181,12 @@ CONTAINS
                    xyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))          ! 3D coordinate \in [0..N-1]
                    
                    f_in(1:n_var) = u(iwlt,1:n_var)
-                   CALL DB_add_node ( xyz, j_mx, ierror, c_ptr, id_sig, .TRUE. )
+                   CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, id_sig, .TRUE. )
                    CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in, ierror )
                    
                    IF ( ANY(xyz(1:dim).EQ.0) ) THEN ! some non-periodic nodes might need to be added
                       xyz_e(1:dim) = xyz(1:dim)
-                      CALL expand ( iwlt, n_var, xyz_e, prd_old )
+                      CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max )
                    END IF
                    
                 END DO
@@ -144,7 +200,7 @@ CONTAINS
   ! PUBLIC
   ! filter wavelet coefficients before the transform
   SUBROUTINE aux__1 (n_var, prd_old, eps_filter, eps_num, eps_max_level)
-    USE wlt_vars                  ! dim, j_lev, j_mx
+    USE wlt_vars                  ! dim, j_lev
     USE sizes                     ! nwlt
     USE field                     ! u
     USE wlt_trns_vars             ! indx_DB
@@ -358,11 +414,11 @@ CONTAINS
   !------------------------------------------------------------------------------------------------
   ! PRIVATE
   ! add some non-periodic nodes
-  RECURSIVE SUBROUTINE expand ( iwlt, n_var, xyz, prd_old )
-    USE wlt_vars                                             ! dim, j_mx
+  RECURSIVE SUBROUTINE expand ( iwlt, n_var, xyz, prd_old, db_j_max )
+    USE wlt_vars                                             ! dim
     USE field                                                ! u
     INTEGER, INTENT(IN) :: iwlt, n_var, &
-         xyz(1:dim), prd_old(1:dim)
+         xyz(1:dim), prd_old(1:dim), db_j_max
     REAL*8 :: f_in(1:n_var)
     INTEGER*4 :: c_ptr
     INTEGER :: ierror, i, xyz_e(1:dim)
@@ -373,11 +429,11 @@ CONTAINS
           xyz_e(i) = nxyz(i)
 
           f_in(1:n_var) = u(iwlt,1:n_var)
-          CALL DB_add_node ( xyz_e, j_mx, ierror, c_ptr, id_sig, .TRUE. )
+          CALL DB_add_node ( xyz_e, db_j_max, ierror, c_ptr, id_sig, .TRUE. )
           CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in, ierror )
 
           IF ( ANY(xyz_e(1:dim).EQ.0) ) &
-               CALL expand ( iwlt, n_var, xyz_e, prd_old )
+               CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max )
        END IF
     END DO
   END SUBROUTINE expand

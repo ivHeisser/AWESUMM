@@ -80,6 +80,7 @@ FUNCTION wgh (k, i, i_l, i_h, istep, i_prd, nx, x)
         iprd2 = iprd2*2*(l-k)
      END DO
      wgh = REAL (iprd1, pr) / REAL (iprd2, pr)
+     !PRINT *, '-f1-',wgh
   ELSE
      prd1 = 1.0_pr
      prd2 = 1.0_pr
@@ -95,7 +96,10 @@ FUNCTION wgh (k, i, i_l, i_h, istep, i_prd, nx, x)
         prd2 = prd2*(x(kp)-x(ip))
      END DO
      wgh = prd1/prd2
+     !PRINT *, '-f2-',wgh, i, ip, kp, ip
   END IF
+
+
 END FUNCTION wgh
 
 FUNCTION diff_wgh (k, i, i_l, i_h, istep, i_prd, nx, x, h)

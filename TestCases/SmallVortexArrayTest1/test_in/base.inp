@@ -23,7 +23,7 @@ IC_file_fmt = 0	    # IC data file format (0 - native restart file, 1-netcdf, 2-
 
  
 
-IC_filename = ''
+IC_filename = ''  # always used if IC_from_file or IC_restart is true
 
 
 

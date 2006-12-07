@@ -22,15 +22,15 @@ PROGRAM wavelet_transform_test
   INTEGER :: trnsf_type
   INTEGER ::  nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low 
   INTEGER ::  nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high
-  INTEGER :: i_h_inp, i_l_inp
+  INTEGER :: i_h_inp, i_l_inp, wlt_fmly
 
   CHARACTER(LEN=*), PARAMETER :: filename = &
        !'../../TestCases/SmallVortexArrayTest1/results_good/ccase_small_vortex_array_db_wrk.0006.res'
        !'../../TestCases/SmallVortexArrayTest1/results/ccase_small_vortex_array.2D.0006.res'
        !'../../TestCases/EllipticTest1/results/ccase_elliptic_poisson.3D.0000.res'
        !'../../TestCases/EllipticTest1/results/ccase_elliptic_poisson.0000.res'
-       !'../../TestCases/channel_compressible/results/ceuler_test.0000.res'
-       '../../TestCases/channel_incompressible/results/cchannel.0000.res'
+       '../../TestCases/channel_compressible/results/ceuler_test.0000.res'
+       !'../../TestCases/channel_incompressible/results/cchannel.0000.res'
 
   CALL read_solution( scl, DO_RESTART_FALSE, TRIM(filename), DO_READ_ALL_VARS_TRUE )
   n_var = SIZE(u_variable_names(:))
@@ -39,6 +39,13 @@ PROGRAM wavelet_transform_test
   ! CALL read_input(...)
   maxval_n_updt = maxval(n_updt)
   maxval_n_prdct = maxval(n_prdct)
+  DO i=1,dim
+     xyzlimits(1,i) = xx(0,i)
+     xyzlimits(2,i) = xx(nxyz(i),i)
+  END DO
+
+
+  !-----------------------------------------------------------
   !CALL read_input_finalize()
   i_h_inp = 123456
   i_l_inp = 111111
@@ -93,7 +100,7 @@ PROGRAM wavelet_transform_test
      prd(3) = 1
      jd = 0 
   END IF
-  !-----------------------------------------------------------
+
   !-----------------------------------------------------------
   !  CALL alloc_variable_mappings
   !  CALL map_veloc_timesteps
@@ -105,6 +112,18 @@ PROGRAM wavelet_transform_test
   DO i=1,n_var        
      n_var_index(i) = i        
   END DO
+
+
+
+
+  !ALLOCATE (n_var_exact_soln(1:n_var,0:1))
+  !ALLOCATE (n_var_save(1:n_var))
+  !ALLOCATE (n_var_req_restart(1:n_var))
+  !ALLOCATE (n_var_wlt_fmly(1:n_var))
+  !n_var_adapt = .FALSE. ;n_var_interpolate = .FALSE. ; n_var_exact_soln = .FALSE. ; n_var_save = .FALSE.
+  !n_var_req_restart = .TRUE. ! require all by default
+  !n_var_index = 0 
+
   !-----------------------------------------------------------
 
 

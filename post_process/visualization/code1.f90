@@ -21,7 +21,7 @@ PROGRAM res2vis
        i, iargc, &
        ierror, &                           ! status variable
        n_var_i, &                          ! number of integer variables
-       db_j_max                            ! maximum level in the database
+       db_j_max                            ! maximum level in the tree database
   REAL (pr) :: eps_filter                  ! treshold for the purposes of visualization
   INTEGER :: eps_num, &                    ! treshold is applied to that variable
        eps_max_level                       ! consider the wavelets up to that level
@@ -34,7 +34,7 @@ PROGRAM res2vis
   CHARACTER(LEN=1) :: asci_or_binary                    ! control parameters
   LOGICAL :: VTK_OUTPUT, PLOT_3D_OUTPUT, &              !
        IS_BINARY, SINGLE_FILE, TRANSFORM_TO_REAL        !
-  
+  INTEGER :: itmp                                       ! temporal variable
        
 
 
@@ -75,22 +75,32 @@ PROGRAM res2vis
         WRITE (*,'("MAXVAL(ABS(u_in (1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
      END DO
      
-     db_j_max = j_mx                  ! default - no filtering by maximum level
-     IF ( eps_max_level.GT.0 ) &
-          db_j_max = eps_max_level
-     IF ( db_j_max.LT.j_mn ) THEN
-        WRITE (*,'("Requested filtering level is ", I5)') eps_max_level
-        WRITE (*,'("although the minimum data level is ",I5)') j_mn
-        WRITE (*,'("Terminating ...")')
-        STOP 1
-     END IF
-     
+     db_j_max = 1
+     itmp = mxyz(1)
+     DO WHILE (itmp.LT.nxyz(1))
+        itmp = itmp * 2
+        db_j_max = db_j_max + 1
+     END DO
+
+!!$     db_j_max = j_mx                  ! default - no filtering by maximum level
+!!$     IF ( eps_max_level.GT.0 ) &
+!!$          db_j_max = eps_max_level
+!!$     IF ( db_j_max.LT.j_mn ) THEN
+!!$        WRITE (*,'("Requested filtering level is ", I5)') eps_max_level
+!!$        WRITE (*,'("although the minimum data level is ",I5)') j_mn
+!!$        WRITE (*,'("Terminating ...")')
+!!$        STOP 1
+!!$     END IF
+!!$     PRINT *, 'nxyz=',nxyz
+!!$     PRINT *, 'mxyz=',mxyz
+!!$     PRINT *, 'j_mn=',j_mn,', j_mx=',j_mx
+!!$     PRINT *, 'tree j_max', db_j_max
+
+
      ! initialize tree database
      CALL DB_declare_globals ( mxyz, prd*0, j_mn, db_j_max, dim, n_var, n_var_i, ierror )
-     
      ! filter wavelet coefficients before the transform
      CALL aux__1 ( n_var, prd, eps_filter, eps_num, eps_max_level )
-
      ! perform inverse wavelet transform if required
      CALL aux_0 ( TRANSFORM_TO_REAL )
 
@@ -101,14 +111,11 @@ PROGRAM res2vis
      
 
      ! add all significant nodes and make the data non-periodic
-     CALL aux_1 ( n_var, prd, eps_max_level )
-
+     CALL aux_1 ( n_var, prd, eps_max_level, db_j_max )
      ! clear the memory after READ_SOLUTION
      CALL aux_2 ( scl )
-     
-     ! make AMR by adding the missing nodes
+     ! make AMR by adding the missing nodes (with zero values)
      !CALL DB_make_amr
-     
 
      IF (IS_BINARY) THEN
         asci_or_binary = 'b'
@@ -116,11 +123,17 @@ PROGRAM res2vis
         asci_or_binary = 'a'
      END IF
      
-     IF (VTK_OUTPUT) &
-          CALL DB_amr_vtk_write ( TRIM(tmp), LEN(TRIM(tmp)), asci_or_binary )
+
+     IF (VTK_OUTPUT) THEN
+        CALL DB_write_amr_comment ( TRIM(input_file_name), LEN(TRIM(input_file_name)) )
+        CALL DB_amr_vtk_write ( TRIM(tmp), LEN(TRIM(tmp)), asci_or_binary )
+     END IF
+
+     IF (PLOT_3D_OUTPUT) THEN
+        ! no comment is possible in PLOT3D files
+        CALL DB_amr_plot3d_write ( TRIM(tmp), LEN(TRIM(tmp)), asci_or_binary )
+     END IF
      
-     IF (PLOT_3D_OUTPUT) &
-          CALL DB_amr_plot3d_write ( TRIM(tmp), LEN(TRIM(tmp)), asci_or_binary )
 
      ! clean the memory
      IF ( .NOT. SINGLE_FILE ) &

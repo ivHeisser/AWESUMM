@@ -67,7 +67,7 @@ class AMR {
   void set_string_header (const char*);
  private:
   static const int SN_MAX = 4;              // max number of variables is 10^SN_MAX-1
-  bool IS_BIG_ENDIAN;
+  bool IS_BIG_ENDIAN;                       // if the system big endian
   Forest *f;
   const Global_variables *g;
 

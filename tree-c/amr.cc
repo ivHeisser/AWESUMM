@@ -262,7 +262,7 @@ void AMR::write_amr (const char* c, const char* file_type) {
   fflush (stdout);
   
   fprintf (f, "# vtk DataFile Version 3.0\n");            // write VTK header
-  fprintf (f,  "%s\n",string_header.c_str());             // ...
+  fprintf (f,  "# %s\n",string_header.c_str());           // ...
   if ( is_binary )
     fprintf (f,  "BINARY\n");                             // ...
   else
@@ -1087,9 +1087,9 @@ void AMR::vtk_print_point_data (Node *n, FILE *f, const bool b, const int i) {
 //-----------------------------------------------------------------------------------
 void AMR::set_string_header (const char* c) {
   string_header = c;
-  if (string_header.size () > 255) {
-    printf ("AMR comment exceeded 255 characters and has been truncated.\n");
-    string_header.erase(256);
+  if (string_header.size () > 250) {
+    printf ("AMR comment exceeded 250 characters and has been truncated.\n");
+    string_header.erase(251);
   }
 }
 

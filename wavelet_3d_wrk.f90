@@ -43,6 +43,8 @@ MODULE wlt_trns_mod
   USE additional_nodes 
   IMPLICIT NONE
   PRIVATE
+  INTEGER :: xuj1, xuj2
+
   INTEGER :: maxval_nxyz ! defined when nxyz is calculated, Needed because some complier do not support intrinsics in declarations
   INTEGER, DIMENSION (:,:), ALLOCATABLE:: indx, indx_old
   INTEGER, DIMENSION (:), ALLOCATABLE :: lv,lvj
@@ -122,6 +124,7 @@ SUBROUTINE c_wlt_trns_wrk(u_in, u_out,  indx_in, indx_out, nwlt_in, nwlt_out, j_
         STOP
      END IF
 
+     
      inum=1
      idenom=1
      IF(j_lev_out > j_lev_in) inum=2**(j_lev_out-j_lev_in)
@@ -200,6 +203,9 @@ SUBROUTINE c_wlt_trns_wrk(u_in, u_out,  indx_in, indx_out, nwlt_in, nwlt_out, j_
            END IF
         END DO
      END IF
+     
+     !PRINT *, 'after6:',MAXVAL(ABS(wrk(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)))), size(wrk)
+
      DO j = 1, j_out-1
 
         !
@@ -209,13 +215,27 @@ SUBROUTINE c_wlt_trns_wrk(u_in, u_out,  indx_in, indx_out, nwlt_in, nwlt_out, j_
 		     nxyz,lvxyz_odd(:,:,wlt_fmly,trnsf_type), nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), &
              lvxyz_even(:,:,wlt_fmly,trnsf_type), nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
              n_prdct, n_updt, wgh_prdct, wgh_updt, wlt_fmly, trnsf_type,  wrk ,jd, prd,i_coef )
+        !PRINT *, 'after7:',j, MAXVAL(ABS(wrk(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)))),size(wrk)
+        !PRINT *, wrk(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3))
+        !STOP '-------------------au----------------------'
+
      END DO
-
-
+     
+     !PRINT *, 'after8:',MAXVAL(wrk(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3))), nxyz,wrk(64,64,0)
      !put result into u_out
+     !PRINT *, 'nxyz=',nxyz,' size(wrk)=',size(wrk)
+     !PRINT *, 'size(indx_out)=',size(indx_out),', nwlt_out=',nwlt_out,MAXVAL(indx_out(1:nwlt_out,3)) 
+     !PAUSE
      DO i=1,nwlt_out
+        IF( (indx_out(i,1).GT.nxyz(1)).OR.(indx_out(i,1).LT.0)) STOP 1
+        IF( (indx_out(i,2).GT.nxyz(2)).OR.(indx_out(i,2).LT.0)) STOP 2
+        IF( (indx_out(i,3).GT.jd*nxyz(3)).OR.(indx_out(i,3).LT.0)) STOP 3
+        !PRINT *, indx_out(i,1),indx_out(i,2),indx_out(i,3), wrk(indx_out(i,1),indx_out(i,2),indx_out(i,3))
         u_out(i)=wrk(indx_out(i,1),indx_out(i,2),indx_out(i,3))
+        
      END DO
+     !PRINT *, 'HERE',MAXVAL(wrk(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)))
+     !PRINT *, 'after9:',MAXVAL(u_out)
      !
      !******************** Cleaning wrk ***************************************
      !
@@ -240,6 +260,7 @@ SUBROUTINE c_wlt_trns_wrk(u_in, u_out,  indx_in, indx_out, nwlt_in, nwlt_out, j_
      DO i=1,nwlt_out
         wrk(indx_out(i,1),indx_out(i,2),indx_out(i,3)) = 0.0_pr
      END DO
+     !PRINT *, 'after10:',MAXVAL(ABS(wrk))
      !**************************************************************************
 ELSE
      print *,'ERROR, c_wlt_trns() called with i_coeff = ', i_coef
@@ -282,6 +303,7 @@ SUBROUTINE c_wlt_trns_mask(u_in, u_out, ie, mask, mask2, use_second_mask, old2ne
 
   DO i = 1,ie
     IF( mask(i) .OR. (use_second_mask .AND. mask2(i)) ) THEN
+       !PRINT *, 'ie=',i
        IF(old2new) THEN
           CALL c_wlt_trns_wrk(u_in(1:nwlt_in,n_var_index(i)), u_out(1:nwlt_out,n_var_index(i)),&
                indx_old, indx, nwlt_in, nwlt_out,&
@@ -1785,8 +1807,15 @@ SUBROUTINE reconstr_check (i_mask, wlt_fmly, trnsf_type, nxyz_out, j_out)
         !     DO iy = 1, mxyz(2)*2**(jxyz(2)-1)
         !        iy_odd = (2*iy-1)*2**(j_out-1-jxyz(2))
         
-        DO iz = jd*wlt_type_fmly(3,ifmly), jd*(mxyz(3)*2**(jxyz(3)-1) - prd(3)*(1-wlt_type_fmly(3,ifmly)))
-           iz_oe = jd*((iz + wlt_type_fmly(3,ifmly)*iz- wlt_type_fmly(3,ifmly))*2**(j_out-wlt_type_fmly(3,ifmly)-jxyz(3)) )
+        IF (jd.EQ.0) THEN
+           xuj1=0; xuj2=0
+        ELSE
+           xuj1=wlt_type_fmly(3,ifmly);  xuj2=(mxyz(3)*2**(jxyz(3)-1) - prd(3)*(1-wlt_type_fmly(3,ifmly)))
+        END IF
+        DO iz = xuj1, xuj2
+           iz_oe = 0
+           IF (jd.NE.0) &
+                iz_oe = jd*((iz + wlt_type_fmly(3,ifmly)*iz- wlt_type_fmly(3,ifmly))*2**(j_out-wlt_type_fmly(3,ifmly)-jxyz(3)) )
            DO iy = wlt_type_fmly(2,ifmly), mxyz(2)*2**(jxyz(2)-1) - prd(2)*(1-wlt_type_fmly(2,ifmly))
               iy_oe = (iy + wlt_type_fmly(2,ifmly)*iy- wlt_type_fmly(2,ifmly))*2**(j_out-wlt_type_fmly(2,ifmly)-jxyz(2))
               DO ix = wlt_type_fmly(1,ifmly), mxyz(1)*2**(jxyz(1)-1) - prd(1)*(1-wlt_type_fmly(1,ifmly))
@@ -1900,31 +1929,33 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
      face_assigned((3**dim-1)/2,:) = .TRUE. !internal points
      IF( MINVAL(prd(1:dim)) == 0 ) THEN !non-periodic at least in one direction
         DO i=1,2*dim
-           IF(ibnd(i) == 1 .AND. prd(1) == 0) THEN 
-              !left  boundary (xmin)
-              face_dim = 1
-              face_val =-1
-           ELSE IF(ibnd(i) == 2 .AND. prd(1) == 0) THEN 
-              !right boundary (xmax)
-              face_dim = 1
-              face_val = 1
-           ELSE IF(ibnd(i) == 3 .AND. prd(2) == 0) THEN 
-              !bottom boundary (ymin)
-              face_dim = 2
-              face_val =-1
-           ELSE IF(ibnd(i) == 4 .AND. prd(2) == 0) THEN 
-              !top boundary (ymax)
-              face_dim = 2
-              face_val = 1
-           ELSE IF(dim == 3 .and. ibnd(i) == 5 .AND. prd(3) == 0) THEN 
-              !bottom boundary (zmin)
-              face_dim = 3
-              face_val =-1
-           ELSE IF(dim == 3 .and. ibnd(i) == 6 .AND. prd(3) == 0) THEN 
-              !top boundary (zmax)
-              face_dim = 3
-              face_val = 1
-           END IF
+           face_dim = INT((ibnd(i)-1)/2)+1
+           face_val = (2*MOD(ibnd(i)-1,2)-1)*(1-prd(face_dim))
+!!$           IF(ibnd(i) == 1 .AND. prd(1) == 0) THEN 
+!!$              !left  boundary (xmin)
+!!$              face_dim = 1
+!!$              face_val =-1
+!!$           ELSE IF(ibnd(i) == 2 .AND. prd(1) == 0) THEN 
+!!$              !right boundary (xmax)
+!!$              face_dim = 1
+!!$              face_val = 1
+!!$           ELSE IF(ibnd(i) == 3 .AND. prd(2) == 0) THEN 
+!!$              !bottom boundary (ymin)
+!!$              face_dim = 2
+!!$              face_val =-1
+!!$           ELSE IF(ibnd(i) == 4 .AND. prd(2) == 0) THEN 
+!!$              !top boundary (ymax)
+!!$              face_dim = 2
+!!$              face_val = 1
+!!$           ELSE IF(dim == 3 .and. ibnd(i) == 5 .AND. prd(3) == 0) THEN 
+!!$              !bottom boundary (zmin)
+!!$              face_dim = 3
+!!$              face_val =-1
+!!$           ELSE IF(dim == 3 .and. ibnd(i) == 6 .AND. prd(3) == 0) THEN 
+!!$              !top boundary (zmax)
+!!$              face_dim = 3
+!!$              face_val = 1
+!!$           END IF
            DO j=1,j_lev  !--- the following do-loop changed to set up indicies for multilevel calculations.
               lv_bnd(0,i,j) = nwlt+1 
               lv_bnd(1,i,j) = nwlt   
@@ -2005,6 +2036,7 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
      ALLOCATE(iwrk(1:PRODUCT(nxyz(1:dim)+1)))
      IF (ALLOCATED(wgh_updt)) DEALLOCATE (wgh_updt)
      ALLOCATE(wgh_updt(-2*MAXVAL(n_updt):2*MAXVAL(n_updt),0:MAXVAL(nxyz),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3))
+     wgh_updt=0.0_pr
      IF (ALLOCATED(wgh_prdct)) DEALLOCATE (wgh_prdct)
      ALLOCATE(wgh_prdct(-2*MAXVAL(n_prdct):2*MAXVAL(n_prdct),0:MAXVAL(nxyz),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3) )
      IF (ALLOCATED(wgh_df)) DEALLOCATE (wgh_df)
@@ -2094,6 +2126,7 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
      ALLOCATE(iwrk(1:PRODUCT(nxyz(1:dim)+1)))
      IF (ALLOCATED (wgh_updt)) DEALLOCATE (wgh_updt)
      ALLOCATE(wgh_updt(-2*MAXVAL(n_updt):2*MAXVAL(n_updt),0:MAXVAL(nxyz),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3))
+     wgh_updt=0.0_pr
      IF (ALLOCATED (wgh_prdct)) DEALLOCATE (wgh_prdct)
      ALLOCATE(wgh_prdct(-2*MAXVAL(n_prdct):2*MAXVAL(n_prdct),0:MAXVAL(nxyz),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3) )
      IF (ALLOCATED (wgh_df)) DEALLOCATE (wgh_df)
@@ -2305,6 +2338,7 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
      ALLOCATE(iwrk(1:PRODUCT(nxyz(1:dim)+1)))
      ALLOCATE(lv(0:j_lev),lvj(0:j_lev))
      ALLOCATE(wgh_updt (-2*MAXVAL(n_updt) :2*MAXVAL(n_updt) ,0:MAXVAL(nxyz),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3))
+     wgh_updt=0.0_pr
      ALLOCATE(wgh_prdct(-2*MAXVAL(n_prdct):2*MAXVAL(n_prdct),0:MAXVAL(nxyz),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3))
      ALLOCATE(wgh_df(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3))
      ALLOCATE(wgh_d2f(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3) )
@@ -2394,6 +2428,8 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
                  DO ixpm = ix_l, ix_h
                     wgh_updt(ixpm,ix_even,j,wlt_fmly,trnsf_type,idim) = &
                          wgh (ixpm, ix_even, ix_l, ix_h, 2**(j_lev-1-j), prd(idim), nxyz(idim), xx(0:nxyz(idim),idim))
+                    !PRINT *, 'wgh_updt', wgh_updt(ixpm,ix_even,j,wlt_fmly,trnsf_type,idim)
+                    !PRINT *, ixpm, ix_even, ix_l, ix_h, 2**(j_lev-1-j), prd(idim), nxyz(idim), xx(0:nxyz(idim),idim)
                  END DO
               END DO
            END DO
@@ -2808,6 +2844,8 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
        END DO
     END DO
  END IF
+
+ !STOP 'at indices'
 
 END SUBROUTINE indices
 
@@ -3365,6 +3403,9 @@ SUBROUTINE c_wlt_trns_aux(max_nxyz, dim , j, j_lev, nxyz,lvxyz_odd, nlvxyz_odd, 
   INTEGER :: idim, i
   REAL (pr) :: c_predict
 
+  !PRINT *, wgh_updt
+  !STOP '-----aa----'
+
 ! Do real to wlt transform
   IF( i_coef == 1 ) THEN
      !
@@ -3463,12 +3504,14 @@ SUBROUTINE c_wlt_trns_aux(max_nxyz, dim , j, j_lev, nxyz,lvxyz_odd, nlvxyz_odd, 
               ix_h=nlvxyz_even(6,idim,i)
               c_predict = 0.0_pr
               ixyzp = ixyz !save the original value of ixyz(:)
-!PRINT *, 'ix_l ix_h',  ix_l,ix_h
+              !PRINT *, 'ix_l ix_h',  ix_l,ix_h
+              !PRINt *, 'ixyz=', ixyz
                DO ixpm = ix_l, ix_h
                  ixyzp(idim) = (2*(ixyz2+ixpm)+1)*2**(j_lev-1-j)
                  ixyzp(idim) = (1-prd(idim))*ixyzp(idim)+prd(idim)*MOD(ixyzp(idim)+9*nxyz(idim),nxyz(idim))
                  c_predict = c_predict + wgh_updt(ixpm,ixyz(idim),j,wlt_fmly,trnsf_type,idim) * wrk(ixyzp(1),ixyzp(2),ixyzp(3))
-
+                 !PRINT *, ixpm,ixyz(idim),j,wlt_fmly,trnsf_type,idim
+                 !PRINT *, 'wgh_updt', wgh_updt(ixpm,ixyz(idim),j,wlt_fmly,trnsf_type,idim)
 !XX! WRITE(*,'("inveven    indx ", I3.3  ," wgh_updt ",f10.4,", line(indx)",f10.4 )')&
 !XX!      ixyzp(idim), wgh_updt(ixpm,ixyz(idim),j,trnsf_type,idim), wrk(ixyzp(1),ixyzp(2),ixyzp(3))  
 !IF(  wrk(ixyzp(1),ixyzp(2),ixyzp(3))  > .0000001 ) PRINT *,'XCXC'
@@ -3480,10 +3523,11 @@ SUBROUTINE c_wlt_trns_aux(max_nxyz, dim , j, j_lev, nxyz,lvxyz_odd, nlvxyz_odd, 
 !!$!end test
 
               wrk(ixyz(1),ixyz(2),ixyz(3)) = wrk(ixyz(1),ixyz(2),ixyz(3)) - c_predict
-
+              !PRINT *, '-1-', wrk(ixyz(1),ixyz(2),ixyz(3))
 !XX! PRINT *, 'invtrns even aftr', ixyz, wrk(ixyz(1),ixyz(2),ixyz(3))
 !XX! IF(  ABS(wrk(ixyz(1),ixyz(2),ixyz(3)))  > .0000001 ) PRINT *,'XCXC'
            END DO
+           !STOP '-----q-----'
 !$OMP END PARALLEL DO
            ! do predict stage for odd points
            ! we loop through the range (i) of the index array nlvxyz_odd(1,1:3,i)  that maps to the
@@ -3518,6 +3562,7 @@ SUBROUTINE c_wlt_trns_aux(max_nxyz, dim , j, j_lev, nxyz,lvxyz_odd, nlvxyz_odd, 
 !end test
 
               wrk(ixyz(1),ixyz(2),ixyz(3)) = 2.0_pr*wrk(ixyz(1),ixyz(2),ixyz(3)) + c_predict
+              !PRINT *, '-2-', wrk(ixyz(1),ixyz(2),ixyz(3))
 !XX! PRINT *, 'invtrns odd aftr', ixyz, wrk(ixyz(1),ixyz(2),ixyz(3))
 !XX! IF(  ABS(wrk(ixyz(1),ixyz(2),ixyz(3)))  > .0000001 ) PRINT *,'XCXC'
            END DO
@@ -3527,6 +3572,7 @@ SUBROUTINE c_wlt_trns_aux(max_nxyz, dim , j, j_lev, nxyz,lvxyz_odd, nlvxyz_odd, 
 !! CALL CPU_TIME (t1)
 !!PRINT *, 'c_wlt_trns_aux inv trns elapse time,  j: ', t1-t0,  j 
     
+        !STOP '---a---'
 
   ELSE
      print *,'ERROR, c_wlt_trns_aux() called with i_coeff = ', i_coef
@@ -4207,6 +4253,7 @@ SUBROUTINE c_wlt_trns_interp_setup(j_out, nxyz_out, max_nxyz_out, xx_out )
   IF( ALLOCATED(wgh_updt_interp) ) DEALLOCATE(wgh_updt_interp)
   IF( ALLOCATED(wgh_prdct_interp) ) DEALLOCATE(wgh_prdct_interp)
   ALLOCATE( wgh_updt_interp(-2*MAXVAL(n_updt):2*MAXVAL(n_updt),0:MAXVAL(nxyz_out),j_out-1,0:n_wlt_fmly,1,1:3))
+     wgh_updt=0.0_pr
   ALLOCATE( wgh_prdct_interp(-2*MAXVAL(n_prdct):2*MAXVAL(n_prdct),0:MAXVAL(nxyz_out),j_out-1,0:n_wlt_fmly,1,1:3) )   
   !--Initialize arrays
   wgh_updt_interp  = 0.0_pr 

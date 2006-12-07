@@ -48,7 +48,8 @@ c_wlt_inter.out : $(OBJ) c_wlt_inter.f90
 #	$(FC) $(FFLAGS)  c_wlt_mk_vtk.f90 -o mk_vtk.out
 
 tests:
-	@(cd view_spectra && gmake tests)
+	@(cd view_spectra && gmake tests); \
+	(cd visualization && gmake tests)
 
 clean:
 	@\rm -rf $(CLEANFLS); \
