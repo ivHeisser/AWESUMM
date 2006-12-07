@@ -214,8 +214,8 @@ CONTAINS
     IF(dim == 2) THEN
        theta_loc(1:dim) = (/ -45.0_pr , -30.0_pr /)/1.8e2_pr*pi   !oriantation of axis for ellipsoid 
        nu_loc(0:dim)    = (/ 0.01_pr , 0.04_pr  , 0.01_pr /)  ! scales for principal axis of ellipsiod
-       x0_loc(1:dim)    = (/-0.5_pr , -0.5_pr /)
-       x1_loc(1:dim)    = (/ 0.1_pr ,  0.1_pr /)
+       x0_loc(1:dim)    = (/-0.4_pr , -0.6_pr /)
+       x1_loc(1:dim)    = (/ 0.1_pr ,  0.15_pr /)
     ELSE
        theta_loc(1:dim) = (/ 45.0_pr , -45.0_pr , 30.0_pr /)/1.8e2_pr*pi   !oriantation of axis for ellipsoid 
        nu_loc(0:dim)    = (/ 0.05_pr , 0.05_pr  , 0.02_pr , 0.5_pr /)  ! scales for principal axis of ellipsiod

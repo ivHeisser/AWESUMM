@@ -706,7 +706,11 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
      !
      IF ( ExplicitFilter ) THEN
         PRINT *,'Apply grid filter as an explicit filter'
-        CALL wlt_filt_wmask( u(1:nwlt,n0:n0+dim-1),dim,u_g_mdl_gridfilt_mask)
+		CALL mdl_filt_by_type(u(1:nwlt,n0:n0+dim-1),dim,GRIDfilter)
+        !CALL wlt_filt_wmask( u(1:nwlt,n0:n0+dim-1),dim,u_g_mdl_gridfilt_mask) - OLD syntax
+		IF(GRIDfilter == MDL_FILT_LPlocal) THEN
+		   WRITE(*,'("WARNING: low pass filter is not a projection filter and should not be used to explicitly filter u")')
+        END IF
      END IF
 
 

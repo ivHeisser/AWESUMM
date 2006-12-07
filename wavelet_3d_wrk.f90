@@ -1,4 +1,4 @@
-!*********************************************************
+*********************************************************
 ! nxyz(3) - # of points at the finest level at coresponding directions
 ! indx, indx_old - indicies of active points on non-adaptive grid (old for the previous time step)
 ! lv(0:j_lev) - show the boundaries of grid points in the 1-d vector of the solution
@@ -61,6 +61,7 @@ MODULE wlt_trns_mod
   INTEGER, DIMENSION (:), ALLOCATABLE :: iwrk
   LOGICAL  , DIMENSION (:,:,:), ALLOCATABLE :: i_c, i_d
   LOGICAL :: i_c_init
+  INTEGER, PARAMETER :: dim_tmp = 3
 
 !==========================================================================================================================
 
@@ -1756,8 +1757,9 @@ SUBROUTINE reconstr_check (i_mask, wlt_fmly, trnsf_type, nxyz_out, j_out)
 !!$  INTEGER , DIMENSION(3,7) :: fmly
   INTEGER :: ifmly, wlt_type
   
-  INTEGER :: dum_vec(1:dim), i_p(0:dim), wlt_type_fmly(dim,0:2**dim-1)
+  INTEGER :: dum_vec(1:dim), i_p(0:dim), wlt_type_fmly(dim_tmp,0:2**dim-1)
 
+  wlt_type_fmly = 0
   i_p(0) = 1
   DO i=1,dim
      i_p(i) = i_p(i-1)*2
@@ -1894,6 +1896,7 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
   LOGICAL, DIMENSION(:,:), ALLOCATABLE :: face_assigned
   !---------------------------------------------------------
   
+
   IF (ireg == -1 ) THEN !Restart version
 
 ! put into create_indices_from_indx_DB()
@@ -2568,20 +2571,14 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
   !
   lv(0) = 0
   !PRINT *, 'TEST deriv_lev IN INDICES '
+  ixyz = 0 ! this needs to be initialized to zero to deal with multi-dimensioanlity
   DO j = 1, j_lev
      lv(j) = lv(j-1)
      DO i = 1, nwlt
         
-        
-        !      ixyz(1:3)=indx(i,1:3) ! point for which we will check neighborhood
         ixyz(1:dim)=indx(i,1:dim) ! point for which we will check neighborhood
         
         jxyz_max = ixyz2j(ixyz(1:dim),j_lev)  !finds a level corresponding to a point.
-        
-        !Oleg: note this is important, otherwise it is a logical error
-        ! I beleive this should be:
-        !IF( jd == 0 ) ixyz(dim) = 0  ! THIS DOES NEED TO BE CLEANED UP!!
-        !OLEG: I believe it is error !!!!!!!!!!
         
         jxyz(1:dim) = j_lev+1 ! set to max level
         jxyz(3) = jd*(j_lev+1) ! set to max level
@@ -4928,8 +4925,8 @@ ELSE
                  DO m = 1,i_p_cube(dim)
                     ixyz1 = i_l + INT(MOD(m-1,i_p_cube(1:dim))/i_p_cube(0:dim-1))*step2
                     ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim) + prd(1:dim)*MOD(ixyz1(:)+9*nxyz(1:dim),nxyz(1:dim))
-                    CALL get_indices_by_coordinate(1,ixyz1(:),i1(1),0)
-                    dA(i1(1)) = dA(i1(1)) - dA(i)/i_p_cube(dim)
+                     CALL get_indices_by_coordinate(1,ixyz1(:),i1(1),0)
+                     dA(i1(1)) = dA(i1(1)) - dA(i)/i_p_cube(dim)
                  END DO
               END DO
            END DO
@@ -4949,7 +4946,8 @@ END IF !IF( Scale_Meth == 1 .OR. Scale_Meth == 2 ) THEN
   IF( ANY(dA < 0) ) PRINT *,'WARNING: dA is negative'
 
   sumdA = sum(dA) ! calculate here to use in varies places
-
+ 
+  PRINT *, 'A=',sumdA,PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))
 !!$  PRINT *, 'finish claculating weights'
 END SUBROUTINE weights
 

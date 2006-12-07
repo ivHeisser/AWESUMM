@@ -50,12 +50,13 @@ MODULE wlt_vars
   LOGICAL :: BNDzone
   ! OLEG: need to make flexible dimension and not hardwired
   INTEGER , DIMENSION(6)::  ibnd, nbnd, ibc   ! Oleg: dimensionality should not be hardwired
-  REAL (pr)  :: eps ! threshold epsilon   !made global for sgs_model access DG 2/2004
+  REAL (pr)  :: eps      ! threshold epsilon   
+  REAL (pr)  :: eps_expl ! threshold epsilon for explicit wavelet filtering 
   REAL (pr), DIMENSION (:), ALLOCATABLE, SAVE :: scaleCoeff
   REAL (pr), DIMENSION (2,3) :: xyzlimits,xyzzone		! Oleg: dimensionality should not be hardwired
   !--------------------------------------------------------
                                                  ! LOW_ORDER flag is now input at run time to match old functionality
-  INTEGER            :: LOW_ORDER                ! FLAG - low order wavelet trnsform and derivative order (0 or 1)
+  INTEGER, PARAMETER :: LOW_ORDER  = 0           ! FLAG - low order wavelet trnsform and derivative order (0 or 1)
   INTEGER, PARAMETER :: HIGH_ORDER = 1           ! FLAG - high order wavelet trnsform and derivative order
   INTEGER, PARAMETER :: WLT_TRNS_FWD = 1         ! FLAG forward wlt transform
   INTEGER, PARAMETER :: WLT_TRNS_INV = -1        ! FLAG inverse wlt transform

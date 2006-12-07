@@ -230,10 +230,10 @@ CONTAINS
 
   p(:) = 1.0_pr
   u(:,1) = 1.0_pr
-  u(:,2+dim+1) = 1.0e-10
-  u(:,4) = gamma/(gamma-1.0_pr)
+  u(:,2:dim+1) = 1.0e-10
+  u(:,dim+2) = gamma/(gamma-1.0_pr)
 ! Save pressure at initial condition
-  u(:,5) = p(:)
+  u(:,dim+3) = p(:)
 
     WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
 

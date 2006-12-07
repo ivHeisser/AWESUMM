@@ -793,6 +793,10 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
   call input_real ('eps_run',eps_run,'stop', &
        '  EPS used in run')
 
+  eps_expl = eps_run 
+  call input_real ('eps_expl',eps_expl,'default', &
+       '  EPSexpl used in explicit wavelet threshold filteirng')
+
   call input_integer ('eps_adapt_steps',eps_adapt_steps,'stop', &
        ' how many time steps to adapt from eps_init to eps_run')
 
@@ -808,14 +812,15 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
 
   !
   ! Set flag for low order transforms 
+  ! Oleg: this feature was set up incorrectly, it is commented out and will be take out eventually.
   !
-  LOW_ORDER = 1 ! by default low order transforms match high order 
-  call input_integer ('LOW_ORDER',LOW_ORDER,'default', &
-       ' LOW_ORDER, FLAG - low order wavelet trnsform and derivative order (0 or 1)')
-  IF( .NOT. ( LOW_ORDER == 0 .OR. LOW_ORDER == 1 ) ) THEN
-     WRITE (*,'(A,i5.5)') "Error, input flag LOW_ORDER needs to be 0 or 1, current input value is:",LOW_ORDER
-     WRITE (*,'(A,i5.5)') "Exiting..."
-  END IF
+  !LOW_ORDER = 1 ! by default low order transforms match high order 
+  !call input_integer ('LOW_ORDER',LOW_ORDER,'default', &
+  !     ' LOW_ORDER, FLAG - low order wavelet trnsform and derivative order (0 or 1)')
+  !IF( .NOT. ( LOW_ORDER == 0 .OR. LOW_ORDER == 1 ) ) THEN
+  !   WRITE (*,'(A,i5.5)') "Error, input flag LOW_ORDER needs to be 0 or 1, current input value is:",LOW_ORDER
+  !   WRITE (*,'(A,i5.5)') "Exiting..."
+  !END IF
 
 ! set in user_setup_pde for now because we  do not know n_var at this point
 !  call input_real_vector ('scaleCoeff',scaleCoeff, n_var, 'stop', &

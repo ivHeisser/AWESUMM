@@ -582,6 +582,7 @@ CONTAINS
 
 
     !--Set operator on boundaries
+	!Oleg this needs to be removed,. old feature
     IF(SUM(nbnd) /= 0) CALL user_algebraic_BC_rhs (user_rhs, ne, ng, j_lev)
   
 END FUNCTION user_rhs

@@ -14,9 +14,9 @@ end
 a =get(legend,'UserData');
 
 if( isempty(a))  
-    legend( str);
+    h=legend(str);
 else
-    legend( strvcat( char(a.lstrings),str));
+    h=legend(strvcat( char(a.lstrings),str));
 end
 
 % get current legend strings

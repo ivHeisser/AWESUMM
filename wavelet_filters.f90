@@ -74,13 +74,17 @@ END SUBROUTINE wlt_filt_wmask
 ! type_grid   - type of grid filter
 ! type_test   _ type of test filter
 !   - defined types: 
-!         MDL_FILT_NONE      - 0: no filter (mask all 1.0_pr)
-!         MDL_FILT_EPS       - 1:  u > eps filter
-!         MDL_FILT_2EPS      - 2:  u > 2eps filter
-!         MDL_FILT_jm1       - 3:  retain all collocation pts up to level j-1 (LES)
-!         MDL_FILT_jm2       - 4:  retain all collocation pts up to level j-2 (LES)
-!         MDL_FILT_2EPSplus  - 5:  u > 2eps filter + adjecent zone 
-!         MDL_FILT_LPlocal   - 6:  u > local low-pass filter
+!         MDL_FILT_NONE         - 0: no filter (mask all 1.0_pr)
+!         MDL_FILT_EPS          - 1:  u > eps filter
+!         MDL_FILT_2EPS         - 2:  u > 2eps filter
+!         MDL_FILT_jm1          - 3:  retain all collocation pts up to level j-1 (LES)
+!         MDL_FILT_jm2          - 4:  retain all collocation pts up to level j-2 (LES)
+!         MDL_FILT_2EPSplus     - 5:  u > 2eps filter + adjecent zone 
+!         MDL_FILT_LPlocal      - 6:  u > local low-pass filter
+!         MDL_FILT_EPSexpl      - 7   u > eps_explicit filter  
+!         MDL_FILT_EPSexplplus  - 8   u > eps_explicit filter + adjecent zone 
+!         MDL_FILT_2EPSexpl     - 9   u > 2eps_explicit filter  
+!         MDL_FILT_2EPSexplplus - 10  u > 2eps_explicit filter + adjecent zone 
 !
 ! 
 SUBROUTINE  make_mdl_filts( u , scl , type_grid, type_test) 
@@ -155,13 +159,20 @@ SUBROUTINE mdl_filt( filt_mask, u , scl , type)
   IF( type == MDL_FILT_NONE ) THEN
      filt_mask(:) = 1.0_pr 
   ! eps or 2eps filter
-  ELSE IF( type == MDL_FILT_EPS .or. type == MDL_FILT_2EPS ) THEN
+  ELSE IF( type == MDL_FILT_EPS .or. type == MDL_FILT_2EPS .or. &
+           type == MDL_FILT_EPSexpl .or. type == MDL_FILT_2EPSexpl) THEN
      IF( type == MDL_FILT_EPS ) THEN 
         m = eps*scl
         PRINT *,'m = eps*scl = ', m
      ELSE IF( type == MDL_FILT_2EPS )  THEN 
         m = 2.0_pr * eps*scl
-        PRINT *,'m = 2.0_pr * eps*scl = ', m
+        PRINT *,'m = 2 * eps*scl = ', m
+     ELSE IF( type == MDL_FILT_EPSexpl )  THEN 
+        m = eps_expl*scl
+        PRINT *,'m = eps_expl*scl = ', m
+     ELSE IF( type == MDL_FILT_2EPSexpl )  THEN 
+        m = 2.0_pr*eps_expl*scl
+        PRINT *,'m = 2*eps_expl*scl = ', m
      END IF
      DO i = 1, nwlt
         IF( ANY(ABS(u(i,1:dim)) >= m) ) filt_mask(i) = 1.0_pr
@@ -182,6 +193,10 @@ SUBROUTINE mdl_filt( filt_mask, u , scl , type)
      END DO
   ELSE IF( type ==  MDL_FILT_2EPSplus ) THEN
      CALL mdl_filt_EPSplus( filt_mask, u, scl, 2.0_pr*eps, dim)
+  ELSE IF( type ==  MDL_FILT_EPSexplplus ) THEN
+     CALL mdl_filt_EPSplus( filt_mask, u, scl, eps_expl, dim)
+  ELSE IF( type ==  MDL_FILT_2EPSexplplus ) THEN
+     CALL mdl_filt_EPSplus( filt_mask, u, scl, 2.0_pr*eps_expl, dim)
   ELSE IF( type ==  MDL_FILT_LPlocal ) THEN
      !This option is achieve my different subroutine: local_lowpass_filt
   ELSE

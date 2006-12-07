@@ -222,16 +222,15 @@ if( exist( [ spectrafile 'turbstats'] ) )
     title('Scale for threshold')
     ylabel('Scale');
     xlabel('time ');
-     if(plotnum>1)
+    if(plotnum>1)
         add2legend(legendstr);
         add2legend(legendstr);
-         add2legend(legendstr);
-   else
+        add2legend(legendstr);
+    else
         legend(legendstr);
-         add2legend(legendstr);
-         add2legend(legendstr);
-  end
-  
+        add2legend(legendstr);
+        add2legend(legendstr);
+    end
     %%%%%%%%%%%%%%%%%
     % Skewness of velocity
     setup_fig(fig+5,'Skewness du_i/dx_j')
@@ -439,7 +438,7 @@ end
 		
 		
 		    if(plotnum>1) ;hold on;end
-            plot(fturb(:,1),( 100.0 * fturb(:,5)./(fturb(:,4) + fturb(:,5))), [lclr ],'LineWidth',lw)
+            plot(fturb(:,1),( 100.0 * abs(fturb(:,5))./(fturb(:,4) + abs(fturb(:,5)))), [lclr ],'LineWidth',lw)
 		    set(gca,'XLim',[0 max_x_axis ])
             axis([0 max_x_axis 0 50]);     
             if(usegrid) grid on; end;
