@@ -277,7 +277,7 @@ MODULE Freund_boundary
 
 !---- freund nonreflecting bc
   REAL (pr) :: sigma_ol = 1.125_pr, sigma_or = 1.125_pr
-  REAL (pr) :: width_l = 2.0_pr, width_r = 2.0_pr
+  REAL (pr) :: width_l = 1.5_pr, width_r = 1.5_pr
   REAL (pr) :: U_ol = 1.15_pr, U_or = 1.15_pr
 
   REAL (pr) :: Mach
@@ -844,20 +844,22 @@ CONTAINS
 
 
     IF( .NOT. (IC_restart .OR. IC_from_file )) THEN
-!        u(:,1) = 1.0_pr +1.e-1_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-0.0_pr)**2 + x(:,2)**2) / 0.04_pr )
-!        u(:,2) = 0.0_pr
-!        u(:,3) = 0.0_pr
-!        u(:,4) =(1.0_pr/gamma+ 1.e-1_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-0.0_pr)**2 + x(:,2)**2) / 0.04_pr )) / (gamma-1.0_pr)
+        u(:,1) = 1.0_pr +1.e-1_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-0.0_pr)**2 + x(:,2)**2) / 0.04_pr )
+        u(:,2) = Mach
+        u(:,3) = 0.0_pr
+        u(:,4) =(1.0_pr/gamma+ 1.e-1_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-0.0_pr)**2 + x(:,2)**2) / 0.04_pr )) / (gamma-1.0_pr) + Mach**2/2.0_pr
 
-        u(:,1) = 1.0_pr 
-        u(:,2) = Mach 
-        u(:,3) = 0.0_pr 
-        u(:,4) = (u(:,2)**2+u(:,3)**2)/2.0_pr+1.0_pr/gamma/(gamma-1.0_pr) 
+!        u(:,1) = 1.0_pr 
+!        u(:,2) = Mach 
+!        u(:,3) = 0.0_pr 
+!        u(:,4) = (u(:,2)**2+u(:,3)**2)/2.0_pr+1.0_pr/gamma/(gamma-1.0_pr) 
+!   u(:,n_var_obstacle) = initial_obstacle (nwlt)
+!   u(:,n_var_pressure) = (gamma-1.0_pr)* (u(:,4) - 0.5_pr*(u(:,2)**2+u(:,3)**2)/u(:,1))
 
 
-   u(:,n_var_obstacle) = initial_obstacle (nwlt)
+   u(:,n_var_obstacle) = 1.0_pr
 
-   u(:,n_var_pressure) = (gamma-1.0_pr)* (u(:,4) - 0.5_pr*(u(:,2)**2+u(:,3)**2)/u(:,1))
+   u(:,n_var_pressure) = u(:,1)
 
 
 		WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal

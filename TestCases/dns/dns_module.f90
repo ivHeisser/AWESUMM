@@ -277,7 +277,7 @@ MODULE Freund_boundary
 
 !---- freund nonreflecting bc
   REAL (pr) :: sigma_ol = 1.125_pr, sigma_or = 1.125_pr
-  REAL (pr) :: width_l = 1.5_pr, width_r = 1.5_pr
+  REAL (pr) :: width_l = 2.0_pr, width_r = 2.0_pr
   REAL (pr) :: U_ol = 1.15_pr, U_or = 1.15_pr
 
   REAL (pr) :: Mach

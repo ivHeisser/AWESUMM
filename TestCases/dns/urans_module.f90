@@ -659,6 +659,198 @@ END FUNCTION damping_f
 END MODULE Freund_boundary
 
 
+!-------------------------- Artificial viscousity module --------------------------
+
+MODULE artificial_viscousity
+
+  USE precision
+  USE wlt_vars
+  USE wavelet_filters_mod
+  USE elliptic_mod
+  USE elliptic_vars
+  USE wlt_trns_mod
+  USE wlt_trns_vars
+  USE wlt_trns_util_mod
+  USE io_3d_vars
+  USE util_mod
+  USE util_vars
+  USE share_consts
+  USE pde
+  USE sizes
+  USE share_kry
+  USE vector_util_mod
+  USE field
+  USE input_file_reader
+  USE additional_nodes
+  USE wlt_FWH
+
+
+CONTAINS
+
+
+  SUBROUTINE art_vis_rhs (user_rhs, u_integrated)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (n), INTENT(INOUT) :: user_rhs
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
+
+    INTEGER :: ie, shift
+    INTEGER, PARAMETER :: meth=1
+!    REAL (pr), DIMENSION (ne,ng,dim) :: dux,duy,duz, d2u
+    REAL (pr), DIMENSION (ng,dim)     :: dp
+!
+! User defined variables
+!
+!    REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
+
+  REAL (pr), DIMENSION (ng,ne) :: uh
+  REAL (pr), DIMENSION (ng) ::  Fx, mu_art
+  REAL (pr), DIMENSION (ng,2) :: dFx, dDum 
+
+
+   mu_art = art_vis (nwlt)
+
+   uh(1:ng,1:ne)=u_integrated(1:ng,1:ne)
+
+     Fx = uh(1:nwlt,1)
+     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+     user_rhs(1:ng) = user_rhs(1:ng) + mu_art &
+          *(dDum(1:ng,1) +dDum(1:ng,2))
+
+     Fx = uh(1:nwlt,2)
+     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+     user_rhs(ng+1:2*ng) = user_rhs(ng+1:2*ng)+ mu_art &
+          *(dDum(1:ng,1) +dDum(1:ng,2)) 
+
+
+     Fx = uh(1:nwlt,3)
+     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+     user_rhs(2*ng+1:3*ng) = user_rhs(2*ng+1:3*ng)+ mu_art &
+          *(dDum(1:ng,1) +dDum(1:ng,2))  
+
+     Fx = uh(1:nwlt,4)
+     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+     user_rhs(3*ng+1:4*ng) = user_rhs(3*ng+1:4*ng)+ mu_art &
+          *(dDum(1:ng,1) +dDum(1:ng,2)) 
+
+     Fx = uh(1:nwlt,5)
+     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+     user_rhs(4*ng+1:5*ng) = user_rhs(4*ng+1:5*ng)+ mu_art &
+          *(dDum(1:ng,1) +dDum(1:ng,2)) 
+
+     Fx = uh(1:nwlt,6)
+     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+     user_rhs(5*ng+1:6*ng) = user_rhs(5*ng+1:6*ng)+ mu_art &
+          *(dDum(1:ng,1) +dDum(1:ng,2)) 
+
+   END SUBROUTINE art_vis_rhs
+
+
+
+! find Jacobian of Right Hand Side of the problem
+  SUBROUTINE  art_vis_Drhs (user_Drhs, u, u_prev, meth)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: meth
+	!u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
+    REAL (pr), DIMENSION (ng,ne) :: u, u_prev
+    REAL (pr), DIMENSION (n), INTENT(INOUT) :: user_Drhs
+
+    INTEGER :: ie, shift
+    REAL (pr), DIMENSION (2*ne,ng,dim) :: du  ! 1st derivatives for u (in du(1:ne,:,:)) and u_prev_timestep (in du(ne+1:2*ne,:,:))
+    REAL (pr), DIMENSION (ne  ,ng,dim) :: d2u ! 2nd derivatives for u 
+    REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
+    !Find batter way to do this!! du_dummy with no storage..
+!
+! User defined variables
+!
+!    REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
+
+  REAL (pr), DIMENSION (ng,ne) :: uh
+  REAL (pr), DIMENSION (ng) ::  Fx, mu_art
+  REAL (pr), DIMENSION (ng,2) :: dFx, dDum
+
+   mu_art = art_vis (nwlt)
+
+    IF ( TYPE_DB == DB_TYPE_WRK ) THEN
+       ! find 1st and 2nd deriviative of u and
+       CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
+!du(1:ne,:,:) = dub(1:ne,:,:) 
+       ! find only first deriviative  u_prev_timestep
+       CALL c_diff_fast(u_prev, du(ne+1:2*ne,:,:), du_dummy(1:ne,:,:), j_lev, ng, meth, 10, ne , 1, ne )
+
+    ELSE !db
+       ! Load u and u_prev_timestep in to db
+       ! update the db from u
+       ! u(:, mn_var:mx_var) -> db%u(db_offset:mx_var-mn_var+1)
+       ! db_offset = 1 
+       CALL update_db_from_u(  u       , ng ,ne  , 1, ne, 1  ) !Load u
+       CALL update_db_from_u(  u_prev , ng ,ne  , 1, ne, ne+1  ) !Load u_prev offset in db by ne+1
+
+       ! find 1st and 2nd deriviative of u and
+       ! find only first deriviativ e  u_prev_timestep
+       CALL c_diff_fast_db(du, d2u, j_lev, ng, meth, 11, 2*ne,&
+            1,   &  ! MIN(mn_varD,mn_varD2)
+            2*ne,&  ! MAX(mx_varD,mx_varD2)
+            1,   &  ! mn_varD  :   min variable in db that we are doing the 1st derivatives for.
+            2*ne,&  ! mn_varD  :   max variable in db that we are doing the 1st derivatives for.
+            1 ,  &  ! mn_varD2 :   min variable in db that we are doing the 2nd derivatives for.
+            dim   )  ! mn_varD2 :   max variable in db that we are doing the 2nd derivatives for.
+
+
+    END IF
+	!CALL c_diff_fast_db(du_b, du_b, j_lev, ng, meth, 10, ne, 1, ne) !find 1st derivative u_b
+
+
+
+    uh(1:ng,1:ne)=u(1:ng,1:ne)
+
+     Fx = uh(1:nwlt,1)
+     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+     user_Drhs(1:ng) = user_Drhs(1:ng)+ mu_art &
+          *(dDum(1:ng,1) +dDum(1:ng,2)) 
+
+     Fx = uh(1:nwlt,2)
+     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+     user_Drhs(ng+1:2*ng) = user_Drhs(ng+1:2*ng)+ mu_art &
+          *(dDum(1:ng,1) +dDum(1:ng,2)) 
+
+     Fx = uh(1:nwlt,3)
+     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+     user_Drhs(2*ng+1:3*ng) = user_Drhs(2*ng+1:3*ng)+ mu_art &
+          *(dDum(1:ng,1) +dDum(1:ng,2)) 
+
+     Fx = uh(1:nwlt,4)
+     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+     user_Drhs(3*ng+1:4*ng) = user_Drhs(3*ng+1:4*ng)+ mu_art &
+          *(dDum(1:ng,1) +dDum(1:ng,2))  
+
+     Fx = uh(1:nwlt,5)
+     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+     user_Drhs(4*ng+1:5*ng) = user_Drhs(4*ng+1:5*ng)+ mu_art &
+          *(dDum(1:ng,1) +dDum(1:ng,2)) 
+
+     Fx = uh(1:nwlt,6)
+     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+     user_Drhs(5*ng+1:6*ng) = user_Drhs(5*ng+1:6*ng)+ mu_art &
+          *(dDum(1:ng,1) +dDum(1:ng,2)) 
+
+   END SUBROUTINE art_vis_Drhs
+
+
+!!$  FUNCTION user_obstacle (nlocal, t_local ) ! in future release
+  FUNCTION art_vis (nlocal)
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nlocal
+!!$    REAL (pr), INTENT (IN) :: t_local ! in future release
+    REAL (pr), DIMENSION (nlocal) :: art_vis
+
+   art_vis = 2.e-3_pr * (1.0_pr+TANH(-5.0_pr*(SQRT(x(:,1)**2+x(:,2)**2)-2.0_pr)))
+
+
+ END FUNCTION art_vis
+
+
+END MODULE artificial_viscousity
+
 
 !-------------------------- user module --------------------------
 
@@ -689,6 +881,7 @@ MODULE user_case
   USE Brinkman_penalization
   USE Freund_boundary
   USE wlt_FWH
+  USE artificial_viscousity
   !
   ! case specific variables
   !
@@ -1412,6 +1605,7 @@ CONTAINS
 
      IF (Brinkman_active) CALL Brinkman_rhs(user_rhs, u_integrated)
      IF (Freund_active)   CALL Freund_rhs(user_rhs, u_integrated)
+     CALL art_vis_rhs(user_rhs, u_integrated)
 
     !--Set operator on boundaries
     IF(SUM(nbnd) /= 0) CALL user_evolutionary_BC_rhs (user_rhs, ne, ng,j_lev)
@@ -1625,6 +1819,7 @@ CONTAINS
 
      IF (Brinkman_active) CALL Brinkman_Drhs(user_Drhs, u, u_prev, meth)
      IF (Freund_active)   CALL Freund_Drhs(user_Drhs, u, u_prev, meth)
+     CALL art_vis_Drhs(user_Drhs, u, u_prev, meth)
 
     IF(SUM(nbnd) /= 0) CALL user_evolutionary_BC_Drhs (user_Drhs, ne, ng,j_lev)
 
