@@ -1,5 +1,5 @@
 
-!-------------------------- Brinkman module --------------------------
+!--------------------------- Brinkman module --------------------------
 
 MODULE Brinkman_penalization
 
