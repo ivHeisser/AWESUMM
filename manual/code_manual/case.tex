@@ -271,10 +271,6 @@ as the exact solution somewhere else.
 \subsubsection {SUBROUTINE user\_initial\_conditions} If you
 know the analytical initial condition, it is set up here. 
 
-
--------------------------------------------------------------
-This needs to be verified by oleg!!!!!!!!!!!!!!!!!!!!!!!!
-
 \subsubsection {SUBROUTINE user\_algebaic\_BC}
 Algebraic boundary conditions are set by solving the general
 equation
@@ -314,10 +310,6 @@ is made. An example of its use is provided in Secion~\ref{subsec:elliptic}.
 \subsubsection {FUNCTION Laplace\_rhs}
 This is where $\mathbf f$ in equation \ref{eq:laplace} is defined. 
 An example of its use is provided in Secion~\ref{subsec:elliptic}.
-
------------------------------------------------------------------
-
-
 
 \subsubsection {FUNCTION user\_rhs}
 In the function \verb|user_rhs|, we need to supply the right 
@@ -370,10 +362,6 @@ If there is to be an obstacle in the flow using Brinkman
 penalization, you would determine your $\chi$ function here. If it
 is equal to 1.0 it is inside the boundary and if it is equal to
 zero then it is outside. 
-
-%
-%How to use
-%
 
 \subsubsection {SUBROUTINE user\_stats}
 After results of a new time step are available, you may want to
