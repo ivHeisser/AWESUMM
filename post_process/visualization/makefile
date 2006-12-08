@@ -50,7 +50,7 @@ tests:
 clean:
 	@\rm -rf $(CLEANFLS)
 distclean: clean
-	@\rm -rf  *~ *.vtk *.q *.xyz ParaViewTrace* TEST_LOGS/ results/
+	@\rm -rf  */*~  *~ *.vtk *.q *.xyz ParaViewTrace* TEST_LOGS/ results/
 
 # --- C tree ---
 CDIR = $(TOP)tree-c/

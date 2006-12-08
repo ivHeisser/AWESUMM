@@ -39,6 +39,7 @@ PROGRAM wavelet_transform_test
   ! CALL read_input(...)
   maxval_n_updt = maxval(n_updt)
   maxval_n_prdct = maxval(n_prdct)
+  n_diff = 1
   DO i=1,dim
      xyzlimits(1,i) = xx(0,i)
      xyzlimits(2,i) = xx(nxyz(i),i)

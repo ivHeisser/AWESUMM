@@ -231,6 +231,33 @@ void DB_WRITE_AMR_COMMENT (const char* c, const int* const clen) {
   delete [] name;
 }
 /*----------------------------------------------------------------------
+  Set variable names (to be used in VTK writing)
+  nvar - variable number   \in [1..n_var]
+  c    - variable name     TRIM(u_variable_names(i))
+  clen - name length       LEN(TRIM(u_variable_names(i)))
+  ----------------------------------------------------------------------*/
+void DB_AMR_SET_VARIABLE_NAME (const int* nvar, const char* c, const int* const clen)
+{
+  char* name=new char[*clen+1];
+  strncpy ( name, c, *clen );
+  name[*clen]='\0';
+  
+  amr->set_point_data_names ( *nvar, name );
+  delete [] name;
+}
+
+/*----------------------------------------------------------------------
+  Set coordinate vector, similar to xx(0:MAXVAL(nxyz),1:dim)
+  for a fixed dimension dim <-> xx(0:len,dim)
+  c_i - 1(integer coordinates) 0(real)
+  ----------------------------------------------------------------------*/
+void DB_AMR_SET_COORDINATES (const int* c_i, const int* len, const int* dim, const double* xx)
+{
+  amr->set_coord_integer (*c_i);
+  if ( ! *c_i )
+    amr->set_coord_vector ( *len, *dim, xx );
+}
+/*----------------------------------------------------------------------
   Write the AMR grid into a file in VTK format
   (readable by Paraview or VisIt) for 2 or 3 dimensional case,
   and into a simple text file (readable by XMGR) for 1D.

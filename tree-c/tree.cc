@@ -58,7 +58,6 @@ Global_variables::Global_variables (const int*& m, const int*& p,
   for (int i=0; i<dim; i++) {
     PERIODIC [i] = p[i];
     FINEST_MESH [i] =  m[i] << (j_max-1);
-    printf("FINEST_MESH[%d]=%d\n",i,FINEST_MESH[i]);
   }
 }
 
@@ -1130,7 +1129,8 @@ void Forest::add_central_amr_nodes_aux (Node* node, int *coord, int *delta, vect
 	  // compute the coordinates of the nearliest cells
 	  //   compute the number of zeroes in the child type
 	  int num_of_zeroes = DIM_NUM, bittest = 1<<(DIM_NUM-1);
-	  for ( int z_num=0; z_num<DIM_NUM; ++z_num ) {
+	  int z_num;
+	  for ( z_num=0; z_num<DIM_NUM; ++z_num ) {
 	    ch_typev[z_num] = (bool) ( ch_type & bittest );
 	    if ( ch_type & bittest ) num_of_zeroes--;
 	    bittest >>= 1;
@@ -1141,7 +1141,7 @@ void Forest::add_central_amr_nodes_aux (Node* node, int *coord, int *delta, vect
 // 		  printf (")\n     num_of_zeroes = %d\n",num_of_zeroes);
 	  
 	  //   it will be 2**num_of_zeroes different tuples of coordinates
-	  for ( int z_num=1; z_num<(1<<num_of_zeroes); ++z_num ) {
+	  for ( z_num=1; z_num<(1<<num_of_zeroes); ++z_num ) {
 // 		    printf ("      z_num = %d\n",z_num);
 	    for ( int i=0; i<DIM_NUM; ++i ) {                      // set reference coordinates
 	      coord[i] = node->ii[i];
@@ -1609,11 +1609,12 @@ void Node::move_node (Node* n_new, int* ii_new, Value* val_new, int* ival_new,
   }
   
   n_new->val = val_new;                                      // copy separately allocated data
-  for (int i=0; i<VAL_NUM; i++) n_new->val[i] = val[i];
+  int i;
+  for ( i=0; i<VAL_NUM; i++) n_new->val[i] = val[i];
   n_new->ival = ival_new;
-  for (int i=0; i<VAL_NUM_I; i++) n_new->ival[i] = ival[i];
+  for ( i=0; i<VAL_NUM_I; i++) n_new->ival[i] = ival[i];
   n_new->ii = ii_new;
-  for (int i=0; i<DIM_NUM; i++) n_new->ii[i] = ii[i];        // ...
+  for ( i=0; i<DIM_NUM; i++) n_new->ii[i] = ii[i];        // ...
   
   n_new->id = id;                                            // copy internal to node variables
   n_new->level = level;

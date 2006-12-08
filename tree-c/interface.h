@@ -88,8 +88,19 @@ extern "C"
     File type (ft) is 'b' or 'a' for binary and ASCI respectively.
     ----------------------------------------------------------------------*/
   void DB_AMR_PLOT3D_WRITE (const char* c, const int* const clen, const char* ft);
+  /*----------------------------------------------------------------------
+    Set coordinate vector, similar to xx(0:MAXVAL(nxyz),1:dim)
+    for a fixed dimension dim <-> xx(0:len,dim)
+    c_i - 1(integer coordinates) 0(real)
+    ----------------------------------------------------------------------*/
+  void DB_AMR_SET_COORDINATES (const int* c_i, const int* len, const int* dim, const double* xx);
+  /*----------------------------------------------------------------------
+    Set variable names (to be used in VTK writing)
+    nvar \in [1..n_var]
+    ----------------------------------------------------------------------*/
+  void DB_AMR_SET_VARIABLE_NAME (const int* nvar, const char* c, const int* const clen);
+       
   
-
   
   /*----------------------------------------------------------------------*/
   /* access by coordinates */

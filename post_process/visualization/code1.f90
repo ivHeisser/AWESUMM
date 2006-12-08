@@ -7,11 +7,12 @@ PROGRAM res2vis
   USE share_consts
   USE pde
   USE sizes
-  USE wlt_trns_mod ! init_DB(), c_wlt_trns_mask()
-  USE field        ! u
-  USE io_3D        ! read_solution_dim()
-  USE io_3D_vars
-  USE wlt_vars     ! dim, j_lev, j_mx
+  USE wlt_trns_mod              ! init_DB(), c_wlt_trns_mask()
+  USE wlt_trns_vars             ! indx_DB, xx
+  USE field                     ! u
+  USE io_3D                     ! read_solution_dim()
+  USE io_3D_vars                ! DO_READ_ALL_VARS_TRUE
+  USE wlt_vars                  ! dim, j_lev, j_mx
   USE code_aux
   IMPLICIT NONE
   
@@ -33,8 +34,10 @@ PROGRAM res2vis
        output_file_name, generic_name, tmp              !
   CHARACTER(LEN=1) :: asci_or_binary                    ! control parameters
   LOGICAL :: VTK_OUTPUT, PLOT_3D_OUTPUT, &              !
-       IS_BINARY, SINGLE_FILE, TRANSFORM_TO_REAL        !
+       IS_BINARY, SINGLE_FILE, TRANSFORM_TO_REAL, &     !
+       COORD_INTEGER                                    !
   INTEGER :: itmp                                       ! temporal variable
+  REAL*8,ALLOCATABLE :: xx_c(:)                         ! array to pass to C subroutines
        
 
 
@@ -45,15 +48,15 @@ PROGRAM res2vis
      CALL read_file_type (VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, eps_filter, eps_num, &
           SINGLE_FILE, input_file_name, output_file_name, generic_name, &
           begin_station_num, end_station_num, step_station_num, &
-          eps_max_level, TRANSFORM_TO_REAL)
+          eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER )
   END IF
-
+  
   !
   !-- Loop through each data file
   !
   DO station_num = begin_station_num, end_station_num, step_station_num
      PRINT *, 'Process station_num ',station_num
-
+     
      IF ( SINGLE_FILE ) THEN
         CALL read_solution( scl, DO_RESTART_FALSE, TRIM(input_file_name), DO_READ_ALL_VARS_TRUE )
         tmp = TRIM(output_file_name)
@@ -69,6 +72,8 @@ PROGRAM res2vis
      
      n_var = SIZE(u_variable_names(:))     !
      n_var_i = 0                           ! all the variables considered to be real
+     IF (.NOT.ALLOCATED(xx_c)) &
+          ALLOCATE(xx_c(0:MAXVAL(nxyz(1:dim))))
 
      WRITE (*,'("-------------------------------------------------")')
      DO i=1,n_var
@@ -82,20 +87,6 @@ PROGRAM res2vis
         db_j_max = db_j_max + 1
      END DO
 
-!!$     db_j_max = j_mx                  ! default - no filtering by maximum level
-!!$     IF ( eps_max_level.GT.0 ) &
-!!$          db_j_max = eps_max_level
-!!$     IF ( db_j_max.LT.j_mn ) THEN
-!!$        WRITE (*,'("Requested filtering level is ", I5)') eps_max_level
-!!$        WRITE (*,'("although the minimum data level is ",I5)') j_mn
-!!$        WRITE (*,'("Terminating ...")')
-!!$        STOP 1
-!!$     END IF
-!!$     PRINT *, 'nxyz=',nxyz
-!!$     PRINT *, 'mxyz=',mxyz
-!!$     PRINT *, 'j_mn=',j_mn,', j_mx=',j_mx
-!!$     PRINT *, 'tree j_max', db_j_max
-
 
      ! initialize tree database
      CALL DB_declare_globals ( mxyz, prd*0, j_mn, db_j_max, dim, n_var, n_var_i, ierror )
@@ -107,6 +98,18 @@ PROGRAM res2vis
      WRITE (*,'("-------------------------------------------------")')
      DO i=1,n_var
         WRITE (*,'("MAXVAL(ABS(u_out(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
+     END DO
+
+     
+     itmp = 0                                  ! xx(0:MAXVAL(nxyz),1:dim)
+     IF (COORD_INTEGER) itmp = 1
+     DO i=1,dim
+        xx_c(0:nxyz(i)) = xx(0:nxyz(i),i)
+        CALL DB_amr_set_coordinates ( itmp, nxyz(i), i, xx_c )
+     END DO
+     DO i=1,n_var
+        CALL DB_amr_set_variable_name ( i, &
+             TRIM(ADJUSTL(u_variable_names(i))), LEN(TRIM(ADJUSTL(u_variable_names(i)))) )
      END DO
      
 
@@ -123,23 +126,25 @@ PROGRAM res2vis
         asci_or_binary = 'a'
      END IF
      
-
-     IF (VTK_OUTPUT) THEN
-        CALL DB_write_amr_comment ( TRIM(input_file_name), LEN(TRIM(input_file_name)) )
-        CALL DB_amr_vtk_write ( TRIM(tmp), LEN(TRIM(tmp)), asci_or_binary )
-     END IF
-
-     IF (PLOT_3D_OUTPUT) THEN
-        ! no comment is possible in PLOT3D files
-        CALL DB_amr_plot3d_write ( TRIM(tmp), LEN(TRIM(tmp)), asci_or_binary )
-     END IF
      
 
+     IF (VTK_OUTPUT) THEN
+        CALL DB_write_amr_comment ( TRIM(ADJUSTL(input_file_name)), LEN(TRIM(ADJUSTL(input_file_name))) )
+        CALL DB_amr_vtk_write ( TRIM(ADJUSTL(tmp)), LEN(TRIM(ADJUSTL(tmp))), asci_or_binary )
+     END IF
+     IF (PLOT_3D_OUTPUT) THEN
+        ! no comments or variable names seems
+        ! to be possible in PLOT3D files
+        CALL DB_amr_plot3d_write ( TRIM(ADJUSTL(tmp)), LEN(TRIM(ADJUSTL(tmp))), asci_or_binary )
+     END IF
+     
+     
      ! clean the memory
      IF ( .NOT. SINGLE_FILE ) &
           CALL DB_finalize
      
   END DO
+  DEALLOCATE (xx_c)
   
 END PROGRAM res2vis
 

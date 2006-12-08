@@ -54,6 +54,7 @@ CONTAINS
     ! CALL read_input(...)
     maxval_n_updt = maxval(n_updt)
     maxval_n_prdct = maxval(n_prdct)
+    n_diff = 1
     DO i=1,dim
        xyzlimits(1,i) = xx(0,i)
        xyzlimits(2,i) = xx(nxyz(i),i)
@@ -281,6 +282,8 @@ CONTAINS
     WRITE (*,'("Data options:")')
     WRITE (*,'("  -t                     apply inverse wavelet transform to show the data values")')
     WRITE (*,'("                         (wavelet coefficients are displayed by default)")')
+    WRITE (*,'("  -i                     use integer space coordinates, according to the mesh")')
+    WRITE (*,'("                         (coordinates are real by default)")')
     WRITE (*,'("Output file formats:")')
     WRITE (*,'("  -v                     VTK file (default)")')
     WRITE (*,'("  -p                     plot3D files")')
@@ -310,10 +313,10 @@ CONTAINS
   SUBROUTINE read_file_type (VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, eps_filter, eps_num, &
        SINGLE_FILE, input_file_name, output_file_name, generic_name, &
        begin_station_num, end_station_num, step_station_num, &
-       eps_max_level, TRANSFORM_TO_REAL)
+       eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER)
     USE precision
     LOGICAL, INTENT (INOUT) :: VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, SINGLE_FILE, &
-         TRANSFORM_TO_REAL
+         TRANSFORM_TO_REAL, COORD_INTEGER
     REAL(pr), INTENT (INOUT) :: eps_filter
     INTEGER, INTENT(INOUT) :: eps_num, begin_station_num, end_station_num, step_station_num, &
          eps_max_level
@@ -335,6 +338,7 @@ CONTAINS
     SINGLE_FILE = .TRUE.              ! single input file
     eps_max_level = 0                 ! indicator of no filtering by maximum level
     TRANSFORM_TO_REAL = .FALSE.       ! show wavelet coefficients only
+    COORD_INTEGER = .FALSE.           ! coordinates are real
     ! default values -------
 
     i = 1
@@ -343,6 +347,7 @@ CONTAINS
        CALL getarg( i, tmp )
        IF ( tmp(1:1).EQ.'-' ) THEN ! ---- parameter
           DO j=2,LEN(TRIM(tmp))
+             IF ( tmp(j:j).EQ.'i' ) COORD_INTEGER = .TRUE.
              IF ( tmp(j:j).EQ.'v' ) VTK_OUTPUT = .TRUE.
              IF ( tmp(j:j).EQ.'p' ) PLOT_3D_OUTPUT = .TRUE.
              IF ( tmp(j:j).EQ.'a' ) IS_BINARY = .FALSE.

@@ -24,6 +24,8 @@
 #define DB_MAKE_AMR_NOADD db_make_amr_noadd
 #define DB_MOVE_ZERO_SIG_TO_GHO db_move_zero_sig_to_gho
 #define DB_READ_DB db_read_db
+#define DB_AMR_SET_COORDINATES db_amr_set_coordinates
+#define DB_AMR_SET_VARIABLE_NAME db_amr_set_variable_name
 #define DB_SET_FUNCTION_BY_POINTER db_set_function_by_pointer
 #define DB_SET_ID_BY_POINTER db_set_id_by_pointer
 #define DB_SET_IFUNCTION_BY_POINTER db_set_ifunction_by_pointer

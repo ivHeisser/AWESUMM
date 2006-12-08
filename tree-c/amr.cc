@@ -23,22 +23,24 @@
 //-----------------------------------------------------------------------------------
 // Set initial state variables
 AMR::AMR (Forest *f_, const Global_variables *g_ ) :
-  f(f_), g(g_), string_header("#"), size(0), cells(0)
+  f(f_), g(g_), string_header("#"), size(0), cells(0), COORD_INTEGER(0)
 {
   switch (g->DIM_NUM) {
   case 1:
-    return;
   case 2:
   case 3:
     {
       // allocate storage for data names
       data_names.resize (g->VAL_NUM + g->VAL_NUM_I);
+      int i;
+      for ( i=0; i<g->VAL_NUM + g->VAL_NUM_I; ++i)
+	data_names[i] = "";
+
       // check SN_MAX
       int sn = 1;
-      int i;
       for ( i=0; i<SN_MAX; ++i, sn *= 10 );
       if (g->VAL_NUM + g->VAL_NUM_I >= sn) {
-	printf ("AMR::SN_MAX is too small to hold the number of variables, change in amr.h and recompile\n");
+	printf ("AMR::SN_MAX is too small to hold the number of variables, change in amr.h:45 and recompile\n");
 	exit(1);
       }
       // initialize IS_BIG_ENDIAN
@@ -52,7 +54,34 @@ AMR::AMR (Forest *f_, const Global_variables *g_ ) :
   }
 }
 
+//-----------------------------------------------------------------------------------
+AMR::~AMR () {
+  for (int i=0; i<g->DIM_NUM; ++i)
+    delete [] xx[i];
+}
 
+//-----------------------------------------------------------------------------------
+// Set coordinate vector xx[a1,a2]
+// which corresponds to xx(0:MAXVAL(nxyz),1:dim)
+// for a fixed dimension dim <-> xx(0:len,1:dim)
+void AMR::set_coord_vector (const int len_, const int dim_, const double* xx_) {
+  
+  nxyz[dim_-1] = len_+1;                   // <--> nxyz(dim) + 1
+  xx[dim_-1] = new float [len_+1];
+  int i;
+  for ( i=0; i<len_+1; ++i)
+    xx[dim_-1][i] = (float) xx_[i];
+}
+
+//-----------------------------------------------------------------------------------
+// transform integer coordinates into required format,
+// a replacement for node->ii[i] statement
+inline float AMR::get_coord (int*ii, int i) {
+  if (COORD_INTEGER)
+    return (float) ii[i];
+  else
+    return xx[i][ii[i]];
+}
 
 //-----------------------------------------------------------------------------------
 // Write data in PLOT3D ASCI or binary file
@@ -70,7 +99,6 @@ void AMR::write_amr_plot3d (const char* c, const char* ft) {
   default:
     return;
   }
-
 
   // make file names
   std::string xyz_file = c;
@@ -129,10 +157,11 @@ void AMR::write_amr_plot3d (const char* c, const char* ft) {
     fprintf ( f2, "%d %d %d                                                   \n",
 	      h[0],h[1],h[2] );
     fprintf ( f3, "%d %d %d %d\n", q[0],q[1],q[2],q[3] );
-    for ( int i=0; i<size*3; ++i )
+    int i;
+    for ( i=0; i<size*3; ++i )
       fprintf (f2, "%d ", (int) arrayf[i]);
     fprintf (f2, "\n");
-    for (int i=0; i<size*(g->VAL_NUM+g->VAL_NUM_I); ++i )
+    for ( i=0; i<size*(g->VAL_NUM+g->VAL_NUM_I); ++i )
       fprintf ( f3, "%f ", variables[i]);
     fprintf ( f3, "\n" );
   }
@@ -221,11 +250,21 @@ void AMR::write_amr (const char* c, const char* file_type) {
       printf ("sorting ... ");
       sort (rec.begin(), rec.end());
       printf ("writing ... ");
+      
+      fprintf (f,  "#");                                        // write data names
+      int i;
+      for ( i=0; i<g->VAL_NUM; ++i)
+	fprintf (f,  "%s\t",data_names[i].c_str());
+      for ( i=0; i<g->VAL_NUM_I; ++i)
+	fprintf (f,  "%s\t",data_names[i+g->VAL_NUM].c_str());
+      fprintf (f,  "\n");
+      
       for (itr = rec.begin(); itr != rec.end(); ++itr) {
-	fprintf (f,  "%d\t",itr->node->ii[0]);            // write integer coordinate index
-	for (int i=0; i<g->VAL_NUM; ++i)                 // write real function
+	fprintf (f,  "%e\t",get_coord ( itr->node->ii,0 ));     // write real coordinate
+	int i;
+	for ( i=0; i<g->VAL_NUM; ++i)                        // write real function
 	  fprintf (f,  "%e\t",itr->node->val[i]);
-	for (int i=0; i<g->VAL_NUM_I; ++i)               // write integer function
+	for ( i=0; i<g->VAL_NUM_I; ++i)                      // write integer function
 	  fprintf (f,  "%d\t",itr->node->ival[i]);
 	fprintf (f,  "\n");
       }
@@ -274,11 +313,17 @@ void AMR::write_amr (const char* c, const char* file_type) {
   
   printf ("points ... ");
   fflush (stdout);
-  fprintf (f,  "POINTS %10d int\n", size);                // Assume integer coordinates
+  if (COORD_INTEGER)
+    fprintf (f,  "POINTS %10d int\n", size);              // Assume integer coordinates
+  else
+    fprintf (f,  "POINTS %10d float\n", size);            // Assume real coordinates
   set_points (f, is_binary);                              // write VTK points, set size
   fgetpos (f,&end_pos);
   fsetpos (f,&points_pos);
-  fprintf (f,  "POINTS %10d int\n", size);                // print actual size
+  if (COORD_INTEGER)
+    fprintf (f,  "POINTS %10d int\n", size);              // print actual size
+  else
+    fprintf (f,  "POINTS %10d float\n", size);
   fsetpos (f,&end_pos);                                   // continue
   fgetpos (f,&cells_pos);
 
@@ -300,7 +345,6 @@ void AMR::write_amr (const char* c, const char* file_type) {
 
   printf ("data ... ");
   fflush (stdout);
-  set_point_data_names ();
   set_point_data (f, is_binary);
   
   fclose (f);
@@ -328,7 +372,8 @@ void AMR::set_point_data (FILE *file, const bool binary) {
 
   fprintf (file,  "POINT_DATA %d", size);
   char sn[SN_MAX];
-  for (int i=0; i<g->VAL_NUM; ++i) {                // write real function
+  int i;
+  for ( i=0; i<g->VAL_NUM; ++i) {                // write real function
     std::string s = data_names[i];
     if ( s.size() == 0 ) {
       sprintf (sn,"%d",i+1);
@@ -338,7 +383,7 @@ void AMR::set_point_data (FILE *file, const bool binary) {
     fprintf (file,  "LOOKUP_TABLE default\n");
     set_points ( file, binary, i );
   }
-  for (int i=0; i<g->VAL_NUM_I; ++i) {              // write integer function
+  for ( i=0; i<g->VAL_NUM_I; ++i) {              // write integer function
     std::string s = data_names[i+g->VAL_NUM];
     if ( s.size() == 0 ) {
       sprintf (sn,"%d",i+1+g->VAL_NUM);
@@ -355,7 +400,9 @@ void AMR::set_point_data (FILE *file, const bool binary) {
 //-----------------------------------------------------------------------------------
 // We may try to get data names from the comment,
 //  or ask user to provide them
-void AMR::set_point_data_names () {
+void AMR::set_point_data_names (const int nvar, char* name) {
+  if (nvar <= data_names.size() )
+    data_names[nvar-1] = name;
 }
 
 
@@ -891,14 +938,15 @@ void AMR::set_points_plot3d (const int action_flag, float*xyz, float*var) {
       size++;                             // count that point
       break;
     case 1:
-      xyz [node->vid]           = (float) node->ii[0];     // write coordinates
-      xyz [node->vid+size]      = (float) node->ii[1];
+      xyz [node->vid]           = get_coord ( node->ii,0 );     // write coordinates
+      xyz [node->vid+size]      = get_coord ( node->ii,1 );
       if (g->DIM_NUM == 3)
-	xyz [node->vid+size+size] = (float) node->ii[2];
+	xyz [node->vid+size+size] = get_coord ( node->ii,2 );
       
-      for (int i=0; i<g->VAL_NUM; ++i)                     // write variables
+      int i;
+      for ( i=0; i<g->VAL_NUM; ++i)                     // write variables
 	var [node->vid + size*i] = node->val[i];
-      for (int i=0; i<g->VAL_NUM_I; ++i)
+      for ( i=0; i<g->VAL_NUM_I; ++i)
 	var [node->vid + size*(i+g->VAL_NUM)] = (float) node->ival[i];
       break;
     }   
@@ -922,14 +970,15 @@ void AMR::set_points_plot3d (const int action_flag, float*xyz, float*var) {
 	    size++;                             // count that point
 	    break;
 	  case 1:
-	    xyz [node->vid]           = (float) node->ii[0];     // write coordinates
-	    xyz [node->vid+size]      = (float) node->ii[1];
+	    xyz [node->vid]           = get_coord ( node->ii,0 );     // write coordinates
+	    xyz [node->vid+size]      = get_coord ( node->ii,1 );
 	    if (g->DIM_NUM == 3)
-	      xyz [node->vid+size+size] = (float) node->ii[2];
+	      xyz [node->vid+size+size] = get_coord ( node->ii,2 );
 	    
-	    for (int i=0; i<g->VAL_NUM; ++i)                      // write variables
+	    int i;
+	    for ( i=0; i<g->VAL_NUM; ++i)                      // write variables
 	      var [node->vid + size*i] = node->val[i];
-	    for (int i=0; i<g->VAL_NUM_I; ++i)
+	    for ( i=0; i<g->VAL_NUM_I; ++i)
 	      var [node->vid + size*(i+g->VAL_NUM)] = (float) node->ival[i];
 	    break;
 	  }
@@ -1031,21 +1080,46 @@ void AMR::set_points (FILE *file, const bool binary, const int val_index) {
 
 //-----------------------------------------------------------------------------------
 // Print VTK point into the file
-// Assumes integer point coordinates
+// Assumes integer or float point coordinates
 // 2 or 3-D
-inline void AMR::vtk_print_point (Node* n, FILE* f, const bool b) {
-  if (b) {
-    int tmp [3] = { htonl ( n->ii[0] ), htonl ( n->ii[1] ), 0 };
-    if (g->DIM_NUM == 3)
-      tmp[2] = htonl ( n->ii[2] );
-    
-    fwrite (tmp, sizeof(int), 3, f);
-  } else {
-    int n3 = 0;
-    if (g->DIM_NUM == 3)
-      n3 = n->ii[2];
-    fprintf (f,  "%d %d %d ", n->ii[0], n->ii[1], n3 );
-  }
+void AMR::vtk_print_point (Node* n, FILE* f, const bool b) {
+  if (COORD_INTEGER)
+    if (b) {
+      int tmp [3] = { htonl ( n->ii[0] ), htonl ( n->ii[1] ), 0 };
+      if (g->DIM_NUM == 3)
+	tmp[2] = htonl ( n->ii[2] );
+      
+      fwrite (tmp, sizeof(int), 3, f);
+    } else {
+      int n3 = 0;
+      if (g->DIM_NUM == 3)
+	n3 = n->ii[2];
+      fprintf (f,  "%d %d %d ", n->ii[0], n->ii[1], n3 );
+    }
+  else
+    if (b) {
+      float tmp[3];
+      if (IS_BIG_ENDIAN) {
+	tmp [0] = get_coord( n->ii,0 );
+	tmp [1] = get_coord( n->ii,1 );
+	tmp [2] = 0.0;
+	if (g->DIM_NUM == 3)
+	  tmp[2] = get_coord ( n->ii,2 );
+      } else {
+	tmp [0] = FloatSwap( get_coord( n->ii,0 ) );
+	tmp [1] = FloatSwap( get_coord( n->ii,1 ) );
+	tmp [2] = 0.0;
+	if (g->DIM_NUM == 3)
+	  tmp[2] = FloatSwap( get_coord ( n->ii,2 ) );
+      }
+      
+      fwrite (tmp, sizeof(float), 3, f);
+    } else {
+      float tmp [3] = { get_coord( n->ii,0 ), get_coord( n->ii,1 ), 0.0 };
+      if (g->DIM_NUM == 3)
+	tmp[2] = get_coord( n->ii,2 );
+      fprintf (f,  "%f %f %f ", tmp[0], tmp[1], tmp[2] );
+    }
 }
 
 
