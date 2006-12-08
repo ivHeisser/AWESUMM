@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'lkm.db_wrk.'
+file_gen = 'dsm_101.db_wrk.'
 dimension = 3		#  dim (2,3), # of dimensions
 IC_restart = F          	#  ICrestart
 IC_restart_station = 0             #  it_start, restart file number to use (NOT iteration!)
@@ -20,7 +20,7 @@ IC_from_file = T    # Do a new run with IC from a restart file
 IC_file_fmt = 1     # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
 
 IC_filename = 'C:\Oleg_Vasilyev\Research\TURBULENCE_DATA\nc.0'    # initial field on laptop
-#IC_filename = 'nc.0'    # initial field on laptop
+#IC_filename = 'nc.0.bin'    # initial field on laptop
 Data_file_format = F    #  T = formatted, F = unformatted
 
 coord_min =  0.0, 0.0, 0.0 	                #  XMIN, YMIN, ZMIN, etc
@@ -29,18 +29,18 @@ coord_max =  6.283185,6.283185,6.283185  	#  XMAX, YMAX, ZMAX, etc
 coord_zone_min = -10, -10, -10,  # XMINzone, etc
 coord_zone_max = 10e+00 , 10e+00 , 10e+00 ,	# XMAXzone, etc
 
-eps_init = 0.30  	#  (1.5 they match first adapt) EPS used to adapt initial grid  
-eps_run =  0.30  	#  EPS used in run  
+eps_init = 0.43  	#  (1.5 they match first adapt) EPS used to adapt initial grid  
+eps_run =  0.43  	#  EPS used in run  
 eps_adapt_steps =  2            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 Scale_Meth = 3             	# (3) Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
 scaleCoeff = 1 1 1 1 1 1 1 1
-j_mn_init = 3             	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 3                  #  force j_lev == j_lev_init when initializing
+j_mn_init = 2             	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init = 4                  #  force j_lev == j_lev_init when initializing
 j_ICdatafile = 5             	#  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
-J_MN = 3             	#  J_MN
-J_MX = 3             	#  J_MX
+J_MN = 2             	#  J_MN
+J_MX = 6             	#  J_MX
 J_FILT = 20            	#  J_FILT
 
 M_vector = 8,8,8	#  Mx, My, Mz 
@@ -130,30 +130,46 @@ Pressure_force = 0,0,0		#  Pressure forcing term in x-dr
 #  USER CASE INPUTS
 #***************************************************************************************
 
-SGS_model = 2             	#  SGS model: 0=none, 1- fixed parameter Smagorinski, 2- dynamic smagorinski model
+SGS_model = 5             	#  SGS model: 0=none, 1- fixed parameter Smagorinski, 2- dynamic smagorinski model
                                 #             3 - global dynamic Smagorinsky (GDM), 4 - Lagrangian dynamic model (LDM)
                                 #             5 - dynamic structure model (DSM), 
                                 #             6 - localized kinetic energy based model (LKM)
                                 #             7 - localized dynamic kinetic energy based model (LKM)
 SGS_mdl_form = 2                #  some SGS models have different forms (currently only sgsmodel=4-7)
-SGS_TimeIntegrationType = 0     #  0 - explicit 1st order, 1 - semi-implicit 1st order, 2 - semi-implicit 2nd order
+SGS_TimeIntegrationType = 1     #  0 - explicit 1st order, 1 - semi-implicit 1st order, 2 - semi-implicit 2nd order
 
-mdl_filt_type_grid = 0             	# dyn mdl grid filter, 0 none,1 >eps, 2 >2eps, 3 level <= j_lev-1
-mdl_filt_type_test = 2             	# dyn mdl test filter, 0 none,1 >eps, 2 >2eps, 3 level <= j_lev-1
+#***************************************************************************************
+#  FILTER TYPES INPUTS
+#***************************************************************************************
+                                #  filter types: 0 - none, 1 - >eps, 2 - >2eps, 
+				#                3 - level <= j_lev-1, 4 - level <= j_lev-2
+				#                5 - 2eps + adjacent zone, 
+                                #                6 - local low-pass filter (lowpass_filt_type, lowpassfilt_support, tensorial_filt)
+mdl_filt_type_grid = 0             	# dyn mdl grid filter, 0 - 6 
+mdl_filt_type_test = 5             	# dyn mdl test filter, 0 - 6
 lowpass_filt_type = 0   # 0 - volume averged, 1 - trapezoidal
+lowpass_filt_type_GRID = 0   # 0 - volume averged, 1 - trapezoidal
+lowpass_filt_type_TEST = 0   # 0 - volume averged, 1 - trapezoidal
+lowpassfilt_support = 3 #  support for lowpass filter used for other prposes, such as in Lagrangian pathtube averging 
+lowpassfilt_support_GRID = 0 #  support for lowpass filter if  mdl_filt_type_grid = 6 
+lowpassfilt_support_TEST = 1 #  support for lowpass filter if  mdl_filt_type_test = 6 
 tensorial_filt = F      # if .TRUE. uses tensorial filter for comparison with lines
 
 Mcoeff =  2.0          	# Mcoeff in GDM:  Mij = Mcoeff * |S>2eps| Sij>2eps - (|S|Sij )>2eps 
 	          	# Mcoeff in LDKM: \hat{\Delta} = Mcoeff * \Delta
 deltaMij = T            # deltaMij, Mij definition including delta^2 (GSM, LDM) or delta (LKM, LDKM)
+#***************************************************************************************
 
 Lijtraceless = T	# Lijtraceless ! make Lij traceless in dyn sgs model
 Mijtraceless = T	# Mijtraceless ! make Mij traceless in dyn sgs model
 ExplicitFilter = F	# ExplicitFilter ,apply grid filter as an explicit filter each time step
 ExplicitFilterNL = F	# ExplicitFilterNL !apply grid filter as an explicit filter to the non-linear term
-DynSmodGridFilt = T	# DynSmodGridFilt !if true |S| is based on grid filt in nu_t=Cdyn|S|
-DynSmodGridFiltS = T    # DynSmodGridFiltS !if true S is based on grid filt in tauij = -2 nu_t Sij
+DynSmodGridFilt = F	# DynSmodGridFilt !if true |S| is based on grid filt in nu_t=Cdyn|S|
+DynSmodGridFiltS = F    # DynSmodGridFiltS !if true S is based on grid filt in tauij = -2 nu_t Sij
 DynMdlFiltLijLast = F	#  DynMdlFiltLijLast, if true Lij=(ugrid ugrid - u_test u_test )_test,  else  Lij=(ugrid ugrid)_test - u_test u_test
+
+lowpass_filt_type = 0   # 0 - volume averged, 1 - trapezoidal
+tensorial_filt = F      # if .TRUE. uses tensorial filter for comparison with lines
 
 adaptMagVort = F    # Adapt on the magnitude of vorticity
 adaptNormS   = F    # Adapt on the L2 of Sij
@@ -162,6 +178,7 @@ adaptMagVel  = F    # Adapt on the magnitude of velocity
 #-------------- Smagorinsky-based model ------
 
 SGS_model_coef1 =  0.0  #   sgsmodel_coef1 ! first model coefficient for model set by sgsmodel (see above)
+
 clip_nu_nut = T              	# clip_nu_nut ! clip nu+ nu_t if true
 clip_Cs = F              	# clip_Cs ! clip Cs if true
 
@@ -177,12 +194,12 @@ SpaceTimeAvg = F    # SpaceTimeAvg, Lagrangian spatial filter
 #-------------- k-based SGS model ------------
 
 adaptK   = F          # Adapt on the Ksgs
-LijLowPassFilter = T  # explicit test lowpass filter
+#LijLowPassFilter = T  # explicit test lowpass filter- no longer needed
 C_eps_sgs = 1.0       # Coefficient for ksgs dissipation
 C_nu_art_k = 0.1      # artificial diffusion coefficient for ksgs evolution
-alpha_k = 0.020       # portion of the SGS kinetic energy 
 do_const_K = F        # Adjust eps for constant dissipation
-C_eps_dyn = T	      # if .TRUE. dynamic Ceps, Ceps=const otherwise
+alpha_k = 0.10        # portion of the SGS kinetic energy 
+Ceps_model = 0	      # 0 - fixed coefficient, 1 - dynamic Bardina-like scaling, 2 - dynamic Germano like scaling
 
 #-------------- DSM --------------------------
 
