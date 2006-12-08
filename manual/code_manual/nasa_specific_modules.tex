@@ -25,7 +25,7 @@ sections
 
 \subsection{Brinkman Penalization}
 This module is used to deal with the complex obstacles 
-inside the flow field. It uses Brinkman Penaliztion
+inside the flow field. It uses Brinkman Penalization
 to add semi-porous obstacles into the flow field which
 act as solid bodies to appropriately divert the flow.
 Inside of both \verb|dns_module.f90| and \verb|urans_module.f90|,
@@ -64,9 +64,8 @@ in the \verb|dns_module.inp| and \verb|urans_module| files
 to TRUE. 
 
 \subsection{FWH}
-This module is used to predict the far field acoustics, 
-when the accurate near flow field is available. As of now
-it is only available in 2-D, but 3-D will be available in the
+This module is used to predict the far field acoustics. As of 
+now it is only available in 2-D, but 3-D will be available in the
 future. In order to use this module, there is a logical flag
 inside of the input file \verb|additional_nodes_active|. 
 If the prediction is needed, 
@@ -82,7 +81,7 @@ and the locations of the points used to create the n-point polygon
 are specified with the \verb|x_patches| and \verb|y_patches|
 parameters. The final paramter that must be specified is
 \verb|j_additional_nodes|. This paramter determines what level
-of resolution the will be used on the contour to calculate the
+of resolution will be used on the contour to calculate the
 far field acoustics. This parameter must always be smaller
 than the finest level of resolution.
 
