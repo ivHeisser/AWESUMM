@@ -1,4 +1,4 @@
-*********************************************************
+!*********************************************************
 ! nxyz(3) - # of points at the finest level at coresponding directions
 ! indx, indx_old - indicies of active points on non-adaptive grid (old for the previous time step)
 ! lv(0:j_lev) - show the boundaries of grid points in the 1-d vector of the solution
