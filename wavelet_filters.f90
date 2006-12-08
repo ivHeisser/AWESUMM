@@ -87,14 +87,14 @@ END SUBROUTINE wlt_filt_wmask
 !         MDL_FILT_2EPSexplplus - 10  u > 2eps_explicit filter + adjecent zone 
 !
 ! 
-SUBROUTINE  make_mdl_filts( u , scl , type_grid, type_test) 
+SUBROUTINE  make_mdl_filts( u , n_filt, scl , type_grid, type_test) 
   IMPLICIT NONE
-  REAL (pr), DIMENSION (1:nwlt,1:dim) , INTENT (IN) :: u
+  INTEGER  , INTENT(IN) :: type_grid, type_test, n_filt
+  REAL (pr), DIMENSION (1:nwlt,1:n_filt) , INTENT (IN) :: u
   REAL (pr), DIMENSION (1:n_var), INTENT (IN) :: scl
-  INTEGER  , INTENT(IN) :: type_grid, type_test
 
   INTEGER ie,i
-  REAL (pr), DIMENSION (1:nwlt,1:dim)  :: utmp
+  REAL (pr), DIMENSION (1:nwlt,1:n_filt)  :: utmp
   INTEGER ,SAVE :: nwlt_saved = -1 ! set to -1 so masks get allocated on first call
   LOGICAL :: check
 
@@ -118,17 +118,16 @@ PRINT *,' top make_mdl_filts nwlt =' , nwlt
 u_g_mdl_gridfilt_mask = 0.0_pr
 u_g_mdl_testfilt_mask = 0.0_pr
 
-utmp(:,:dim) = u(:,1:dim) !save a tmp copy of u
+utmp(:,1:n_filt) = u(:,1:n_filt) !save a tmp copy of u
 
-CALL c_wlt_trns (utmp(1:nwlt,1), dim, 1, dim, HIGH_ORDER, WLT_TRNS_FWD)
+CALL c_wlt_trns (utmp(1:nwlt,1:n_filt), n_filt, 1, n_filt, HIGH_ORDER, WLT_TRNS_FWD)
 
 ! grid filter
 
-CALL mdl_filt( u_g_mdl_gridfilt_mask, utmp(1:nwlt,1:dim) , scl(1:dim) , type_grid )
+CALL mdl_filt( u_g_mdl_gridfilt_mask, utmp(1:nwlt,1:n_filt) , scl(1:n_filt) , n_filt, type_grid )
 
 ! test filter
-
-CALL mdl_filt( u_g_mdl_testfilt_mask, utmp(1:nwlt,1:dim) , scl(1:dim) , type_test )
+CALL mdl_filt( u_g_mdl_testfilt_mask, utmp(1:nwlt,1:n_filt) , scl(1:n_filt) , n_filt, type_test )
 
 PRINT *, 'in make_mdl_filts, SUM(u_g_mdl_gridfilt_mask) = ', SUM(u_g_mdl_gridfilt_mask(1:nwlt))
 PRINT *, 'in make_mdl_filts, SUM(u_g_mdl_testfilt_mask) = ', SUM(u_g_mdl_testfilt_mask(1:nwlt))
@@ -142,14 +141,14 @@ END SUBROUTINE make_mdl_filts
 ! scl
 ! type - type of filter
 !
-SUBROUTINE mdl_filt( filt_mask, u , scl , type) 
+SUBROUTINE mdl_filt( filt_mask, u , scl , n_filt, type) 
   IMPLICIT NONE
-  REAL (pr), DIMENSION (1:nwlt,1:dim) , INTENT (IN) :: u
-  REAL (pr), DIMENSION (1:dim), INTENT (IN) :: scl
+  INTEGER  , INTENT(IN) :: n_filt, type
+  REAL (pr), DIMENSION (1:nwlt,1:n_filt) , INTENT (IN) :: u
+  REAL (pr), DIMENSION (1:n_filt), INTENT (IN) :: scl
   REAL (pr), DIMENSION (1:nwlt) , INTENT (INOUT) :: filt_mask
-  INTEGER  , INTENT(IN) :: type
 
-  REAL (pr), DIMENSION (1:dim) :: m
+  REAL (pr), DIMENSION (1:n_filt) :: m
   INTEGER :: ie,i, j_out 
   INTEGER :: j, jflt, j_df, wlt_type, face_type, k
 
@@ -167,10 +166,10 @@ SUBROUTINE mdl_filt( filt_mask, u , scl , type)
      ELSE IF( type == MDL_FILT_2EPS )  THEN 
         m = 2.0_pr * eps*scl
         PRINT *,'m = 2 * eps*scl = ', m
-     ELSE IF( type == MDL_FILT_EPSexpl )  THEN 
+     ELSE IF( type == MDL_FILT_EPSexpl )  THEN
         m = eps_expl*scl
         PRINT *,'m = eps_expl*scl = ', m
-     ELSE IF( type == MDL_FILT_2EPSexpl )  THEN 
+     ELSE IF( type == MDL_FILT_2EPSexpl )  THEN
         m = 2.0_pr*eps_expl*scl
         PRINT *,'m = 2*eps_expl*scl = ', m
      END IF

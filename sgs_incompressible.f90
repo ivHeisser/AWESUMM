@@ -177,12 +177,6 @@ CONTAINS
    call input_integer ('SGS_TimeIntegrationType',SGS_TimeIntegrationType,'stop', &
        ' SGS_TimeIntegrationType of SGS term: 0 - explicit 1st order, 1 - semi-implicit 1st order, 2 - semi-implicit 2nd order')
 
-   call input_integer ('mdl_filt_type_grid', mdl_filt_type_grid, 'stop', &
-       ' mdl_filt_type_grid ! dyn mdl grid filter (defined in make_mdl_filts() )')
-
-   call input_integer ('mdl_filt_type_test', mdl_filt_type_test, 'stop', &
-       ' mdl_filt_type_test ! dyn mdl test filter(defined in make_mdl_filts() )')
-
    call input_logical ('Lijtraceless', Lijtraceless, 'stop', &
        ' Lijtraceless ! make Lij traceless in dyn sgs model')
 
@@ -202,39 +196,6 @@ CONTAINS
         ' Mcoeff ! Mij = Mcoeff * |S>2eps| Sij>2eps - (|S|Sij )>2eps')
         ! also used is LDKMB and LDKMG models 
 
-!!$   !OLD syntax-
-!!$   call input_logical ('LijLowPassFilter',LijLowPassFilter,'stop', &
-!!$        '  LijLowPassFilter, .T. - low pass, .F. wavelet is used to constract Lij')
-   
-   call input_integer ('lowpass_filt_type', lowpass_filt_type, 'stop', &
-        ' lowpass_filt_type: 0 - volume averged, 1 - trapezoidal ')
-   
-   lowpass_filt_type_GRID = 0
-   call input_integer ('lowpass_filt_type_GRID', lowpass_filt_type_GRID, 'default', &
-        ' lowpass_filt_type_GRID - filter type for grid-filter level: 0 - volume averged, 1 - trapezoidal ')
-   
-   lowpass_filt_type_TEST = 0
-   call input_integer ('lowpass_filt_type_TEST', lowpass_filt_type_TEST, 'default', &
-        ' lowpass_filt_type_TEST -  filter type for test-filter level: 0 - volume averged, 1 - trapezoidal ')
-   
-   lowpassfilt_support = 1
-   call input_integer ('lowpassfilt_support', lowpassfilt_support, 'default', &
-        ' lowpassfilt_support: -lowpassfilt_support:lowpassfilt_support')
-   IF(lowpass_filt_type == 1) lowpassfilt_support = MIN(lowpassfilt_support,1) ! trapezoidal filter
-
-   lowpassfilt_support_GRID = 0
-   call input_integer ('lowpassfilt_support_GRID', lowpassfilt_support_GRID, 'default', &
-        ' lowpassfilt_support_GRID: filter support for grid-filter level')
-   IF(lowpass_filt_type_GRID == 1) lowpassfilt_support_GRID = MIN(lowpassfilt_support_GRID,1) ! trapezoidal filter
-
-   lowpassfilt_support_TEST = 1
-   call input_integer ('lowpassfilt_support_TEST', lowpassfilt_support_TEST, 'default', &
-        ' lowpassfilt_support_TEST: filter support for test-filter level')
-   IF(lowpass_filt_type_TEST == 1) lowpassfilt_support_TEST = MIN(lowpassfilt_support_TEST,1) ! trapezoidal filter
-
-   call input_logical ('tensorial_filt',tensorial_filt,'stop', &
-        ' tensorial_filt: if .TRUE. uses tensorial filter for comparison with lines')
-   
    do_const_diss = .FALSE. !default
    call input_logical ('do_const_diss',do_const_diss,'default', &
        ' Adjust eps for constant dissipation')

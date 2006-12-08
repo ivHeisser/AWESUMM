@@ -61,10 +61,10 @@ PROGRAM res2vis
         WRITE(file_num_str,FILE_NUM_FMT) station_num
         CALL read_solution( scl, DO_RESTART_FALSE, &
              TRIM(input_file_name)// &
-             generic_name(1:INDEX(generic_name//' ' , ' ')-1)//'.'//file_num_str//'.res',&
+             generic_name(1:INDEX(generic_name//' ' , ' ')-1)//file_num_str//'.res',&
              DO_READ_ALL_VARS_TRUE )
         tmp = TRIM(output_file_name)// &
-             generic_name(1:INDEX(generic_name//' ' , ' ')-1)//'.'//file_num_str//'.vis'
+             generic_name(1:INDEX(generic_name//' ' , ' ')-1)//file_num_str
      END IF
      
      n_var = SIZE(u_variable_names(:))     !

@@ -493,9 +493,9 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
               END IF
            END DO
            IF( .NOT. found ) THEN
-		       READ (10) u_dummy(1:nwlt) !we didn't need this variable so we will skip it
-			   PRINT *, 'Skipping var  : ', tmp_name_str
-		   END IF
+              READ (10) u_dummy(1:nwlt) !we didn't need this variable so we will skip it
+              PRINT *, 'Skipping var  : ', tmp_name_str
+           END IF
         END DO
         DO ie = 1,  n_var
            IF(  n_var_req_restart(ie) .AND. .NOT. ie_found(ie) ) THEN
@@ -731,6 +731,7 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
   USE additional_nodes
   USE penalization
   USE input_file_reader
+  USE wavelet_filters_vars
   IMPLICIT NONE
   REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, tend,cflmax,cflmin,dtwrite
   INTEGER   , INTENT (INOUT) :: eps_adapt_steps 
@@ -810,19 +811,7 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
   call input_real ('scl_fltwt',scl_fltwt,'stop', &
        ' scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new')
 
-  !
-  ! Set flag for low order transforms 
-  ! Oleg: this feature was set up incorrectly, it is commented out and will be take out eventually.
-  !
-  !LOW_ORDER = 1 ! by default low order transforms match high order 
-  !call input_integer ('LOW_ORDER',LOW_ORDER,'default', &
-  !     ' LOW_ORDER, FLAG - low order wavelet trnsform and derivative order (0 or 1)')
-  !IF( .NOT. ( LOW_ORDER == 0 .OR. LOW_ORDER == 1 ) ) THEN
-  !   WRITE (*,'(A,i5.5)') "Error, input flag LOW_ORDER needs to be 0 or 1, current input value is:",LOW_ORDER
-  !   WRITE (*,'(A,i5.5)') "Exiting..."
-  !END IF
-
-! set in user_setup_pde for now because we  do not know n_var at this point
+!  set in user_setup_pde for now because we  do not know n_var at this point
 !  call input_real_vector ('scaleCoeff',scaleCoeff, n_var, 'stop', &
 !       ' Scale coefficient, scl(1:n_var) = scaleCoeff(1:n_var) * scl(1:n_var) ')
 
@@ -1033,6 +1022,57 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
   ELSE
      j_additional_nodes = 1
   END IF
+
+!======================================================================================
+!            READ filter definitions
+!======================================================================================
+
+   ExplicitFilter = .FALSE.
+   call input_logical ('ExplicitFilter', ExplicitFilter, 'default', &
+       ' ExplicitFilter !apply grid filter as an explicit filter each time step')
+
+   ExplicitFilterNL = .FALSE.
+   call input_logical ('ExplicitFilterNL', ExplicitFilterNL, 'default', &
+       ' ExplicitFilterNL !apply grid filter as an explicit filter to the non-linear term')
+
+   mdl_filt_type_grid = 0
+   call input_integer ('mdl_filt_type_grid', mdl_filt_type_grid, 'default', &
+        ' mdl_filt_type_grid ! dyn mdl grid filter (defined in make_mdl_filts() )')
+
+   mdl_filt_type_test = 1
+   call input_integer ('mdl_filt_type_test', mdl_filt_type_test, 'default', &
+       ' mdl_filt_type_test ! dyn mdl test filter(defined in make_mdl_filts() )')
+
+   lowpass_filt_type = 0
+   call input_integer ('lowpass_filt_type', lowpass_filt_type, 'default', &
+        ' lowpass_filt_type: 0 - volume averged, 1 - trapezoidal ')
+   
+   tensorial_filt = .FALSE.
+   call input_logical ('tensorial_filt',tensorial_filt,'default', &
+        ' tensorial_filt: if .TRUE. uses tensorial filter for comparison with lines')
+   
+   lowpass_filt_type_GRID = 0
+   call input_integer ('lowpass_filt_type_GRID', lowpass_filt_type_GRID, 'default', &
+        ' lowpass_filt_type_GRID - filter type for grid-filter level: 0 - volume averged, 1 - trapezoidal ')
+   
+   lowpass_filt_type_TEST = 0
+   call input_integer ('lowpass_filt_type_TEST', lowpass_filt_type_TEST, 'default', &
+        ' lowpass_filt_type_TEST -  filter type for test-filter level: 0 - volume averged, 1 - trapezoidal ')
+   
+   lowpassfilt_support = 1
+   call input_integer ('lowpassfilt_support', lowpassfilt_support, 'default', &
+        ' lowpassfilt_support: -lowpassfilt_support:lowpassfilt_support')
+   IF(lowpass_filt_type == 1) lowpassfilt_support = MIN(lowpassfilt_support,1) ! trapezoidal filter
+
+   lowpassfilt_support_GRID = 0
+   call input_integer ('lowpassfilt_support_GRID', lowpassfilt_support_GRID, 'default', &
+        ' lowpassfilt_support_GRID: filter support for grid-filter level')
+   IF(lowpass_filt_type_GRID == 1) lowpassfilt_support_GRID = MIN(lowpassfilt_support_GRID,1) ! trapezoidal filter
+
+   lowpassfilt_support_TEST = 1
+   call input_integer ('lowpassfilt_support_TEST', lowpassfilt_support_TEST, 'default', &
+        ' lowpassfilt_support_TEST: filter support for test-filter level')
+   IF(lowpass_filt_type_TEST == 1) lowpassfilt_support_TEST = MIN(lowpassfilt_support_TEST,1) ! trapezoidal filter
 
 !======================================================================================
 

@@ -125,7 +125,6 @@ SUBROUTINE c_wlt_trns_wrk(u_in, u_out,  indx_in, indx_out, nwlt_in, nwlt_out, j_
         STOP
      END IF
 
-     
      inum=1
      idenom=1
      IF(j_lev_out > j_lev_in) inum=2**(j_lev_out-j_lev_in)
@@ -204,9 +203,6 @@ SUBROUTINE c_wlt_trns_wrk(u_in, u_out,  indx_in, indx_out, nwlt_in, nwlt_out, j_
            END IF
         END DO
      END IF
-     
-     !PRINT *, 'after6:',MAXVAL(ABS(wrk(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)))), size(wrk)
-
      DO j = 1, j_out-1
 
         !
@@ -216,27 +212,16 @@ SUBROUTINE c_wlt_trns_wrk(u_in, u_out,  indx_in, indx_out, nwlt_in, nwlt_out, j_
 		     nxyz,lvxyz_odd(:,:,wlt_fmly,trnsf_type), nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), &
              lvxyz_even(:,:,wlt_fmly,trnsf_type), nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
              n_prdct, n_updt, wgh_prdct, wgh_updt, wlt_fmly, trnsf_type,  wrk ,jd, prd,i_coef )
-        !PRINT *, 'after7:',j, MAXVAL(ABS(wrk(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)))),size(wrk)
-        !PRINT *, wrk(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3))
-        !STOP '-------------------au----------------------'
-
      END DO
      
-     !PRINT *, 'after8:',MAXVAL(wrk(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3))), nxyz,wrk(64,64,0)
      !put result into u_out
-     !PRINT *, 'nxyz=',nxyz,' size(wrk)=',size(wrk)
-     !PRINT *, 'size(indx_out)=',size(indx_out),', nwlt_out=',nwlt_out,MAXVAL(indx_out(1:nwlt_out,3)) 
-     !PAUSE
      DO i=1,nwlt_out
         IF( (indx_out(i,1).GT.nxyz(1)).OR.(indx_out(i,1).LT.0)) STOP 1
         IF( (indx_out(i,2).GT.nxyz(2)).OR.(indx_out(i,2).LT.0)) STOP 2
         IF( (indx_out(i,3).GT.jd*nxyz(3)).OR.(indx_out(i,3).LT.0)) STOP 3
         !PRINT *, indx_out(i,1),indx_out(i,2),indx_out(i,3), wrk(indx_out(i,1),indx_out(i,2),indx_out(i,3))
         u_out(i)=wrk(indx_out(i,1),indx_out(i,2),indx_out(i,3))
-        
      END DO
-     !PRINT *, 'HERE',MAXVAL(wrk(0:nxyz(1),0:nxyz(2),0:jd*nxyz(3)))
-     !PRINT *, 'after9:',MAXVAL(u_out)
      !
      !******************** Cleaning wrk ***************************************
      !
@@ -261,7 +246,6 @@ SUBROUTINE c_wlt_trns_wrk(u_in, u_out,  indx_in, indx_out, nwlt_in, nwlt_out, j_
      DO i=1,nwlt_out
         wrk(indx_out(i,1),indx_out(i,2),indx_out(i,3)) = 0.0_pr
      END DO
-     !PRINT *, 'after10:',MAXVAL(ABS(wrk))
      !**************************************************************************
 ELSE
      print *,'ERROR, c_wlt_trns() called with i_coeff = ', i_coef
@@ -304,7 +288,6 @@ SUBROUTINE c_wlt_trns_mask(u_in, u_out, ie, mask, mask2, use_second_mask, old2ne
 
   DO i = 1,ie
     IF( mask(i) .OR. (use_second_mask .AND. mask2(i)) ) THEN
-       !PRINT *, 'ie=',i
        IF(old2new) THEN
           CALL c_wlt_trns_wrk(u_in(1:nwlt_in,n_var_index(i)), u_out(1:nwlt_out,n_var_index(i)),&
                indx_old, indx, nwlt_in, nwlt_out,&

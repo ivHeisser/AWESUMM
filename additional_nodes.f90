@@ -47,12 +47,15 @@ CONTAINS
     INTEGER :: i, ip, k, l, Ntotal , idim, step, nxyz_out(1:dim)
 	INTEGER :: ONE(1:dim)
 
-
     step = MAX(1,2**(j_out-j_additional_nodes))
-    IF( (.NOT. additional_nodes_initialized) ) THEN
+
+    IF( (.NOT. additional_nodes_initialized) .AND. j_out > j_additional_nodes  ) THEN
+       additional_nodes_initialized = .TRUE. 
+    END IF
+ 
+    IF( additional_nodes_initialized ) THEN
        !you create points on the nearest j_out level
        !calculate new n_additional_nodes
-       !IF(j_out >= j_additional_nodes) additional_nodes_initialized = .TRUE.
        ONE = 1
        nxyz_out(1:dim) = mxyz(1:dim) * 2**(j_out -1)
        DO i = 1, n_additional_patches

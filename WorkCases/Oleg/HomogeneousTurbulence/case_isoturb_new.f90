@@ -210,12 +210,6 @@ CONTAINS
   call input_real ('nu',nu,'stop', &
        ' nu: viscosity')
 
-   call input_logical ('ExplicitFilter', ExplicitFilter, 'stop', &
-       ' ExplicitFilter !apply grid filter as an explicit filter each time step')
-
-   call input_logical ('ExplicitFilterNL', ExplicitFilterNL, 'stop', &
-       ' ExplicitFilterNL !apply grid filter as an explicit filter to the non-linear term')
-
    call input_logical ('adaptMagVort',adaptMagVort,'stop', &
        '  adaptMagVort, Adapt on the magnitude of vorticity')
 

@@ -213,7 +213,7 @@ PROGRAM wavelet_transform
         PRINT *, '********************** RESTART ************************'
         PRINT *, 'Restarting from file:', TRIM(IC_filename)
         PRINT *, 'Next station number after restart will be: ', IC_restart_station
-	 END IF
+     END IF
 	 !
 	 ! Read in restart data
 	 ! data is read in field u(,)
@@ -370,9 +370,6 @@ PROGRAM wavelet_transform
 
 	DO WHILE (new_grid .AND. iter <= j_lev+2 .AND. iter /= -1)
 		iter = iter+1
-
-
-
 
         IF( IC_from_file .AND. IC_file_fmt /= 0 )THEN !IC from data file other then native restart format
            
@@ -691,7 +688,7 @@ PROGRAM wavelet_transform
      !
      IF(  sgsmodel >= 1 .OR. ExplicitFilter .OR. ExplicitFilterNL ) THEN
         PRINT *,'Finding mdl filter masks '
-        CALL make_mdl_filts( u(1:nwlt,n0:n0+dim-1), scl, &
+        CALL make_mdl_filts( u(1:nwlt,n0:n0+n_integrated-1), n_integrated, scl, &
              mdl_filt_type_grid, mdl_filt_type_test ) 
 
 			 PRINT *,'In main() '
@@ -706,15 +703,11 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
      !
      IF ( ExplicitFilter ) THEN
         PRINT *,'Apply grid filter as an explicit filter'
-		CALL mdl_filt_by_type(u(1:nwlt,n0:n0+dim-1),dim,GRIDfilter)
-        !CALL wlt_filt_wmask( u(1:nwlt,n0:n0+dim-1),dim,u_g_mdl_gridfilt_mask) - OLD syntax
-		IF(GRIDfilter == MDL_FILT_LPlocal) THEN
-		   WRITE(*,'("WARNING: low pass filter is not a projection filter and should not be used to explicitly filter u")')
+        CALL mdl_filt_by_type(u(1:nwlt,n0:n0+n_integrated-1),n_integrated,GRIDfilter)
+        IF(GRIDfilter == MDL_FILT_LPlocal) THEN
+           WRITE(*,'("WARNING: low pass filter is not a projection filter and should not be used to explicitly filter u")')
         END IF
      END IF
-
-
-
      !
      ! Calculate any SGS model forcing
      ! 
