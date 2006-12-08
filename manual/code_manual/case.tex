@@ -28,10 +28,9 @@ for memory and variable allocation specific to your case and the
 rest are functions or subroutines. \\
 
  {\noindent \bf Modules}
-
 \begin{table}[h]
 \begin{tabular}{ll} %\hline
-\rule[-6pt]{0pt}{20pt} Subroutine Name & Description \\ \hline
+\rule[-6pt]{0pt}{20pt} Module Name & Description \\ \hline
 \rule[-6pt]{0pt}{20pt} user\_case\_db
 &\begin{minipage}[t]{3.5in}Module created for database memory
 allocation. This is stored in \verb|casename.PARAMS.f90|.
@@ -47,9 +46,6 @@ subroutines that are used in this file. It is located in
 \end{table}
 
 \noindent {\bf Subroutines}
-All subroutines and functions are located within the \verb|user_case|
-module in the \verb|casename.f90| file.
-
 \begin{table}[h]
 \begin{tabular}{ll} %\hline
 \rule[-6pt]{0pt}{20pt} Subroutine Name & Description \\ \hline
@@ -70,12 +66,6 @@ can be determined analytically. \rule[-6pt]{0pt}{20pt}
 
 \rule[-6pt]{0pt}{20pt}
 user\_algebraic\_BC & Sets conditions on boundaries \\
-\hline
-
-\rule[-6pt]{0pt}{20pt} user\_algebaic\_BC\_diag &
-\begin{minipage}[t]{3.5in}Determines the diagonal term for
-calculating boundary conditions.\rule[-6pt]{0pt}{20pt}
-\end{minipage} \\
 \hline
 
 \end{tabular}
