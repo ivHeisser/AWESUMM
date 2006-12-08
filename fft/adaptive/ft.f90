@@ -4,13 +4,12 @@
 ! June 2006
 PROGRAM ft
   USE ft_aux
+  USE wlt_vars
   IMPLICIT NONE
   CHARACTER*(*), PARAMETER :: filename = &           ! name of the result file
-       !'../../TestCases/SmallVortexArrayTest1/results/csmall_vortex_array_tst1.0000.res'
-       !'csmall-u'
-       !'csmall-u-big'
-       '/home/alex/svn/tmp/ft/TestCases/fft/csmall-wlt'
-       !'csmall-wlt-big'
+       '../../TestCases/SmallVortexArrayTest1/results/ccase_small_vortex_array_db_wrk.0006.res.3D'
+       !'/home/alex/svn/tmp/ft/TestCases/fft/csmall-wlt'
+
 
   INTEGER, PARAMETER :: ie_size = 1
   INTEGER :: ie(1:ie_size)                           ! variables vector

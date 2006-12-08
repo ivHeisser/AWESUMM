@@ -54,7 +54,8 @@ MODULE wlt_vars
   REAL (pr), DIMENSION (:), ALLOCATABLE, SAVE :: scaleCoeff
   REAL (pr), DIMENSION (2,3) :: xyzlimits,xyzzone		! Oleg: dimensionality should not be hardwired
   !--------------------------------------------------------
-  INTEGER, PARAMETER :: LOW_ORDER = 0            ! FLAG - low order wavelet trnsform and derivative order
+                                                 ! LOW_ORDER flag is now input at run time to match old functionality
+  INTEGER            :: LOW_ORDER                ! FLAG - low order wavelet trnsform and derivative order (0 or 1)
   INTEGER, PARAMETER :: HIGH_ORDER = 1           ! FLAG - high order wavelet trnsform and derivative order
   INTEGER, PARAMETER :: WLT_TRNS_FWD = 1         ! FLAG forward wlt transform
   INTEGER, PARAMETER :: WLT_TRNS_INV = -1        ! FLAG inverse wlt transform
@@ -65,6 +66,8 @@ MODULE wlt_vars
                         DB_TYPE_TREE_C = 3,        & ! define DB type tree based on C
                         DB_TYPE_TREE_F = 4,        & ! define DB type tree basedon FORTRAN
                         DB_TYPE_TREE_F_VIRTUAL = 5   ! define DB type virtual tree based on FORTRAN
+ !-------------------------------------------------------- 
+  INTEGER, PARAMETER :: INTERNAL = 1, NORMAL = 0     ! wavelet transfer type
   !------------------- need to be moved out to wavelet_3d_wrk, but fft does not work
   INTEGER, PUBLIC ::  jd
   INTEGER, DIMENSION(3), PUBLIC :: nxyz
@@ -88,6 +91,5 @@ MODULE wlt_vars
   INTEGER, DIMENSION (:,:,:), ALLOCATABLE :: lv_bnd
 
   !--- variables used by lowpass_filter
-  INTEGER :: lowpassfilt_support ! filter support: -lowpassfilt_support:lowpassfilt_support
   INTEGER :: j_mn_DB, j_mx_DB
 END MODULE wlt_vars

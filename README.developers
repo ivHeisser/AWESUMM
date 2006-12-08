@@ -1,0 +1,22 @@
+Developers,
+
+To start the testing,
+	gmake tests
+
+gmake ERRORS are caused by the testing scripts internal
+problems and are to be corrected IMMEDIATELY !
+
+
+The main testing scripts are:
+	TestCases/util/RUN.sh
+	TestCases/util/RUN_2.sh
+	TestCases/util/RUN_3.sh
+	post_process/view_spectra/adaptive/test_in/RUN.sh
+Testing results are to be found in:
+	TestCases/TEST_LOGS/
+	TestCases/*/TEST_LOGS/
+	TestCases/*/TEST.REPORT
+	post_process/view_spectra/adaptive/TEST_LOGS/
+
+For details please examine README and makefiles	inside the source code tree.
+

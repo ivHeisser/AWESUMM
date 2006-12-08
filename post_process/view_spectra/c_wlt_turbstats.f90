@@ -10,6 +10,9 @@ PROGRAM wavelet_interpolation
   USE field
   USE turbulence_statistics
   USE io_3D
+  USE misc_vars
+  USE io_3D_vars
+  USE wlt_vars
   IMPLICIT NONE
 
   !--Wavelet transform variables

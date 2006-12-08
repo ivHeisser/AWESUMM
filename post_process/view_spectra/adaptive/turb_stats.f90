@@ -34,6 +34,9 @@ CONTAINS
     USE share_consts
     USE sizes
     USE wlt_trns_mod
+    USE wlt_trns_vars
+    USE util_vars
+
     REAL (pr), INTENT (IN) :: vis 
     REAL (pr), INTENT (IN) :: scl(1:3)
     REAL (pr), INTENT (IN) :: eps_post, eps_sim
@@ -88,6 +91,7 @@ CONTAINS
     INTEGER, ALLOCATABLE :: kav(:,:)
     COMPLEX, ALLOCATABLE :: res(:,:)
     
+
 !!$    ! -----------------------------------------------------------------------------------------------------------
 !!$    ! -----------------------------------------------------------------------------------------------------------
 !!$    ! Please provide the correct variables for derivatives computing

@@ -1,0 +1,114 @@
+#!/bin/sh
+# run test cases and compare results
+TITLE="The testing suite for AWCM code developers"
+VERSION="061109"
+
+list_db="\
+	db_lines \
+	db_wrk"
+list_ca="\
+	SmallVortexArrayTest1/case_small_vortex_array \
+	EllipticTest1/case_elliptic_poisson \
+	channel_incompressible/case_channel_incompressible \
+	channel_compressible/channel_compressible"
+
+function err {
+    echo -e "\tRun as \"sh TestCases/util/RUN_2.sh\" from the main directory or"
+    echo -e "\tas \"sh util/RUN_2.sh\" from the directory TestCases or"
+    echo -e "\tas \"sh RUN_2.sh\" from the directory util"
+    echo -e "\tTwo optional parameters: output stream name, error stream name"
+    exit 1
+}
+
+# set output streams
+o1=/dev/null
+o2=/dev/null
+if [ "$1" ]; then o1=$1; fi
+if [ "$2" ]; then o2=$2; fi
+
+function print_status() {
+    if [ $1 -eq 0 ]; then
+	echo -ne "  [OK]    \t"
+    else
+	echo -ne "  [FAILED]\t"
+    fi
+    echo -e "$2"
+}
+
+# initialize database pairs
+db_pairs=`\sh util/init_pairs.sh $list_db`
+np2=`echo $db_pairs|\wc -w`
+
+# print invitation message
+echo -e "\t$TITLE. Version $VERSION"
+
+# check the current directory
+if [ -f RUN.sh ]; then cd ../../
+elif [ -f util/RUN.sh ]; then cd ..
+elif [ ! -d TestCases ]; then err
+fi
+cd TestCases
+
+echo "#--------------------------"
+echo "#     run test [ TestCases/util/RUN_2.sh ]"
+echo "#--------------------------"
+
+for ca in $list_ca; do
+    echo -e "\n# CASE = $ca"
+    cd=`echo $ca | \sed -e "s/\/.*//"`
+    cn=`echo $ca | \sed -e "s/.*\///"`
+    \mkdir -p "${cd}/results"
+
+
+if [ -s ${cd}/test_in/local_test_parameters.txt ]; then
+    # load local test parameters
+    source ${cd}/test_in/local_test_parameters.txt 1>>$o1 2>>$o2
+if [ "$DO_RUN_2" = "yes" ]; then
+	
+    \sh util/input_make.sh ${cd}/test_in/rules.inp 1>>$o1 2>>$o2
+    print_status $? "generate input files"
+    cd $cd
+    \mkdir -p TEST_LOGS
+
+for da in $list_db; do
+    # run, restart, restart as IC
+    ./wlt_3d_${da}_${cn}.out results/${cn}_${da}.inp > results/${cn}_${da}.RUNTEST.output
+    print_status $? "run:           ${da}\t > results/...RUNTEST.output"
+
+    ./wlt_3d_${da}_${cn}.out results/${cn}_${da}_restart.inp > results/${cn}_${da}_restart.RUNTEST.output
+    print_status $? "restart:       ${da}\t > results/...restart.RUNTEST.output"
+    
+    ./wlt_3d_${da}_${cn}.out results/${cn}_${da}_IC_as_restart.inp > results/${cn}_${da}_IC_as_restart.RUNTEST.output
+    print_status $? "restart as IC: ${da}\t > results/...IC_as_restart.RUNTEST.output"
+
+    # comparing exact solutions and *.res files
+    # for saved good solution "db_wrk" and ".0006.res"
+    \sh ../util/compare_results.sh  $cn $da "$DB_GOOD" "$RES_GOOD" 1 "$L1_CT" "$DO_RESTART_CASE"
+    if [ $? -ne 0 ]; then
+	echo -e "\nInternal error in compare_results.sh called from RUN_2.sh"
+	echo -e "Please fix the testing scripts before testing !"
+	exit 1
+    fi
+done
+    # comparing all possible databases
+    for (( i=1; i<=`expr $np2 / 2`; i++ )); do
+	i2=`expr $i \* 2`
+	i1=`expr $i2 - 1`
+	d1=`echo $db_pairs|cut -d " " -f $i1`
+	d2=`echo $db_pairs|cut -d " " -f $i2`
+	\sh ../util/compare_dbs.sh $cn $d1 $d2 "$RES_GOOD" 1 "$L1_CT" "$DO_RESTART_CASE"
+	if [ $? -ne 0 ]; then
+	    echo -e "\nInternal error in compare_dbs.sh called from RUN_2.sh"
+	    echo -e "Please fix the testing scripts before testing !"
+	    exit 1
+	fi
+    done
+    cd ..
+else           # of DO_RUN_2
+    echo "# NOT REQUIRED, by local parameter in ${cd}/test_in/local_test_parameters.txt"
+fi             # of DO_RUN_2
+else           # of local test parameters loading
+    echo "# NOT REQUIRED, file not present: ${cd}/test_in/local_test_parameters.txt"
+fi             # of local test parameters loading
+done           # of list_ca cycle
+exit 0

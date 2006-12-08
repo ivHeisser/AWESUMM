@@ -6,6 +6,9 @@ PROGRAM wavelet_interpolation
   USE io_3D
   USE field
   USE sizes
+  USE misc_vars
+  USE io_3D_vars
+  USE wlt_vars
   IMPLICIT NONE
 
   !--Wavelet transform variables

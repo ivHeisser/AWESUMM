@@ -9,7 +9,7 @@
 # This low-level makefile assumes that make.globals  
 # is two directories above the current directory.  
 TOP = ../../
-include $(TOP)makefile.globals
+include $(TOP)makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 
 
 # Define rule to make .f90 and .f files
@@ -73,5 +73,7 @@ fft.o: ../../fft/fft.f90
 $(OBJ): makefile
 
 clean:
-	@\rm $(CLEANFLS)
+	@\rm -rf $(CLEANFLS)
+distclean:
+	@\rm -rf convert_output_format.out *~ $(CLEANFLS)
 

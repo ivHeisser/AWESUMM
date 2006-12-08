@@ -3,7 +3,6 @@
 ! July 2006
 MODULE ft_aux
   USE precision
-  USE io_3D
   IMPLICIT NONE
   
   PUBLIC :: ft_read_var, ft_compute, ft_clean_var, &  ! general user functions for standalone version
@@ -43,6 +42,7 @@ CONTAINS
     ! ---- the following parameters are be used to control accuracy ----
     ! PERCENT_OF_POINTS_TO_USE_1D, MIN_POINTS_1D, MAX_POINTS_1D, DO_1D
     USE spectrum_parameters
+    USE wlt_vars
 
     REAL(pr), INTENT(IN) :: e1d_total      ! precomputed analog of e1_sum from PRINT_SPECTRA_A
     INTEGER, INTENT(IN)  :: e1d_num        ! ...
@@ -203,6 +203,7 @@ CONTAINS
     ! ---- the following parameters are used to speed up the debugging ----
     ! DO_SHELL_SPECTRA, FT_RESULT_ON, FT_RESULT_FILE, FT_RESULT_READ, FT_RESULT_PRINT
     USE spectrum_parameters
+    USE wlt_vars
     
     CHARACTER (LEN=*) , INTENT(IN)    :: afilename
     REAL(pr), INTENT(OUT) :: the_tke, the_tdiss        ! sum of shell averaged k \in [1,N/2]
@@ -394,6 +395,7 @@ CONTAINS
   ! assignment of k-points to the given shell
   ! non-unique
   SUBROUTINE set_k (k, k_size, klim1, klim2, N )
+    USE wlt_vars
     INTEGER, INTENT(IN) :: k_size                           ! working length of k(:)
     INTEGER, INTENT(IN) :: klim1, klim2                     ! limits of the shell
     INTEGER, INTENT(IN) ::  N                               ! maximum k
@@ -425,6 +427,7 @@ CONTAINS
   ! unique
   ! called from PRINT_SPECTRA2
   SUBROUTINE set_ku (k, k_size, klim1, klim2, k_max, knum)
+    USE wlt_vars
     INTEGER, INTENT(IN) :: k_size                                 ! working length of k(:)
     INTEGER, INTENT(IN) :: klim1, klim2                           ! limits of the shell
     INTEGER, INTENT(IN) ::  k_max, knum                           ! maximum k, maximum number of k
@@ -496,6 +499,7 @@ CONTAINS
   ! compute total energy inside the shell (similar to the non-adaptive version)
   ! called from PRINT_SPECTRA2
   SUBROUTINE total_k (res, k, k_size, enrg, diss, appb, e1d_total, e1d_num)
+    USE wlt_vars
     INTEGER, INTENT(IN) :: k_size                            ! working length of k(:) and res(:)
     INTEGER, INTENT(IN) :: k(1:dim, 1:k_size)
     COMPLEX, INTENT(IN) :: res(1:dim, 1:k_size)              ! F(k)
@@ -547,6 +551,7 @@ CONTAINS
   SUBROUTINE ft_compute( res, k, k_size, ie, ie_size )
     USE pde
     USE field
+    USE wlt_trns_vars
     INTEGER, INTENT(IN) :: k_size                         ! length of k(:)
     INTEGER, INTENT(IN) :: k(1:dim, 1:k_size)             ! kx(1), ky(1), kx(2), ky(2), ...
     COMPLEX, INTENT(OUT) :: res(1:ie_size,1:k_size)       ! FT result
@@ -631,6 +636,8 @@ CONTAINS
   SUBROUTINE ft_read_var ( filename )
     USE pde
     USE field
+    USE io_3D
+    USE io_3D_vars
     CHARACTER*(*), INTENT(IN) :: filename
     
     CALL read_solution_dim ( filename )
@@ -653,13 +660,14 @@ CONTAINS
   ! initialize coordinate transformation array
   ! initialize FSQ array (similar to non-adaptive spectra version)
   SUBROUTINE init_fft
+    USE wlt_vars
     INTEGER :: i
     REAL(pr) :: tmp
 
     ! check periodicity
     IF (ANY(prd(1:dim).EQ.0)) THEN
        PRINT *, 'ERROR: periodic data required'
-       STOP
+       STOP 1
     END IF
     
     CALL set_table
@@ -670,10 +678,11 @@ CONTAINS
     IF (MINVAL(mxyz(1:dim)).NE.MAXVAL(mxyz(1:dim))) THEN
        PRINT *, 'ERROR: equal MXYZ data required (it is a BUG)'
        PRINT *, 'This will be fixed in the future'
-       STOP
+       STOP 1
     END IF
     
     ! initialize fsq array [1..N] = 0,1,2,...,N/2,...,2,1
+    IF (ALLOCATED(fsq)) DEALLOCATE (fsq)
     ALLOCATE ( fsq(nxyz(1)) )
     fsq (1)           = 0.0_pr
     fsq (nxyz(1)/2+1) = 1.0_pr * (nxyz(1)/2)**2
@@ -691,6 +700,8 @@ CONTAINS
   ! clean the memory
   SUBROUTINE ft_clean_var
     USE field
+    USE io_3D
+    USE wlt_trns_vars
     INTEGER :: ios
     
     CALL clean_after_read_solution
@@ -721,6 +732,7 @@ CONTAINS
   ! clean the memory except for U_VARIABLE_NAMES
   SUBROUTINE ft_clean_var_2
     USE field
+    USE wlt_trns_vars
     INTEGER :: ios
     
     CALL clean_after_read_solution_2
@@ -767,6 +779,7 @@ CONTAINS
   ! return FT of wavelet function of level 1
   ! k - is the real K vector, k \in [1:N]
   FUNCTION get_phi ( k )
+    USE wlt_vars
     COMPLEX :: get_phi
     INTEGER, DIMENSION(1:dim), INTENT(IN) :: k
     
@@ -779,6 +792,7 @@ CONTAINS
   ! j - is wavelet level
   ! type - is wavelet type
   FUNCTION get_psi ( k, j, type )
+    USE wlt_vars
     COMPLEX :: get_psi
     INTEGER, INTENT(IN) :: j, type
     INTEGER, DIMENSION(1:dim), INTENT(IN) :: k
@@ -795,6 +809,7 @@ CONTAINS
   !-----------------------------------------------------------------
   ! return wavelet function itself
   FUNCTION get_f3 ( k, x, j, type )
+    USE wlt_vars
     REAL :: get_f3
     INTEGER, INTENT(IN) :: j, type
     INTEGER, DIMENSION(1:dim), INTENT(IN) :: k,x
@@ -818,6 +833,7 @@ CONTAINS
   ! transform 1d into 3d coordinate
   ! similar to weights from wavelet_3d_wrk.f90
   SUBROUTINE ixyz2indx_init
+    USE wlt_vars
     INTEGER :: i
 
     i_p(0) = 1
@@ -833,6 +849,7 @@ CONTAINS
   ! through 1D inv wlt transform
   SUBROUTINE set_table_aux
     USE wlt_xxx
+    USE wlt_trns_util_mod
     REAL(pr), ALLOCATABLE :: x(:)
     REAL (pr), DIMENSION (:,:,:,:,:,:), ALLOCATABLE :: wgh_updt, wgh_prdct
     INTEGER, DIMENSION (:,:,:,:), ALLOCATABLE :: lvxyz_odd,lvxyz_even
@@ -854,6 +871,8 @@ CONTAINS
     MXUZ_(1:dim) = mxyz(1:dim)
     NWLT_ = nwlt
     
+    IF (ALLOCATED (PSI)) DEALLOCATE (PSI)
+    IF (ALLOCATED (PHI)) DEALLOCATE (PHI)
     ALLOCATE( PSI(2:j_lev,1:N), PHI(1:j_lev,1:N), x(0:N), STAT=ios )
     CALL test_alloc (ios, 'PSI,PHI,x in set_table_aux')
     PSI = (0.0D0, 0.0D0)
@@ -1005,8 +1024,8 @@ CONTAINS
        END DO
        CLOSE (99)
        CLOSE (88)
-       CALL SYSTEM('xmgr -free -noask -nxy phi.dat&')
-       CALL SYSTEM('xmgr -free -noask -nxy psi.dat&')
+       !CALL SYSTEM('xmgr -free -noask -nxy phi.dat&')
+       !CALL SYSTEM('xmgr -free -noask -nxy psi.dat&')
 !!$       PRINT *,'set_table_aux'; STOP
     END IF
 
@@ -1014,6 +1033,7 @@ CONTAINS
   !-----------------------------------------------------------------
   ! tabulate wavelets
   SUBROUTINE set_table
+    USE wlt_vars
     INTEGER :: ios, i, j, N
     COMPLEX, DIMENSION (:), ALLOCATABLE :: w, x
     
@@ -1052,8 +1072,8 @@ CONTAINS
        END DO
        CLOSE (99)
        CLOSE (88)
-       CALL SYSTEM('xmgr -free -noask -nxy fft_of_phi.dat&')
-       CALL SYSTEM('xmgr -free -noask -nxy fft_of_psi.dat&')
+       !CALL SYSTEM('xmgr -free -noask -nxy fft_of_phi.dat&')
+       !CALL SYSTEM('xmgr -free -noask -nxy fft_of_psi.dat&')
 !!$       PRINT *,'set_table'; STOP
     END IF
 
@@ -1062,6 +1082,7 @@ CONTAINS
   ! clean what should have been cleaned in read_solution
   SUBROUTINE clean_after_read_solution
     USE pde
+    USE  wlt_vars
     INTEGER :: ios
     
     IF (ALLOCATED(u_variable_names)) THEN
@@ -1091,6 +1112,7 @@ CONTAINS
   ! leave U_VARIABLE_NAMES allocated
   SUBROUTINE clean_after_read_solution_2
     USE pde
+    USE  wlt_vars
     INTEGER :: ios
     
     IF (ASSOCIATED(scl_global)) THEN
@@ -1115,7 +1137,7 @@ CONTAINS
        PRINT *, 'Internal error in MODULE FT_AUX, ft_aux.f90'
        PRINT *, 'Problem has dimension:', dim
        PRINT *, 'Please increase MAXDIM parameter and recompile'
-       STOP
+       STOP 1
     END IF
 
   END SUBROUTINE check_dimension
@@ -1127,7 +1149,7 @@ CONTAINS
 
     IF (ios.NE.0) THEN
        WRITE (*,'("Error: (de)allocating ",A)') s
-       STOP
+       STOP 1
     END IF
 
   END SUBROUTINE test_alloc
@@ -1139,6 +1161,8 @@ CONTAINS
   SUBROUTINE print_solution
     USE pde
     USE field
+    USE wlt_trns_vars
+    USE sizes
     INTEGER :: ie_cur                                     ! current number of variable
     INTEGER :: j, wlt_type, face_type, j_df, kk, ios
     INTEGER :: xyz(1:MAXDIM), ii, iwlt, i
@@ -1181,11 +1205,12 @@ CONTAINS
     ! print FFT of the data field
     CALL fft2D(data,nxyz(1),nxyz(2))
     DEALLOCATE (data)
-    PRINT *, 'print_solution'; STOP
+    PRINT *, 'print_solution'; STOP 0
 
   END SUBROUTINE print_solution
   !-----------------------------------------------------------------
   SUBROUTINE fft2D (data,n1,n2)
+    USE  wlt_vars
     INTEGER, INTENT(IN) :: n1, n2
     REAL, INTENT(IN) :: data(n1,n2)
     COMPLEX, ALLOCATABLE, DIMENSION(:,:) :: cdata

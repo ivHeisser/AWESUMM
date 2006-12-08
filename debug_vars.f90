@@ -12,5 +12,6 @@ MODULE debug_vars
   INTEGER   :: debug_c_diff_fast      ! 0- nothing
                                       ! 1- derivative MIN/MAXVALS are printed in c_diff_fast
                                       ! 2- low level du calculations echoed
-									   
+									  
+  LOGICAL   ,SAVE ::  debug_zero_db =.FALSE.  ! explicitly zero all db storage between use
 END MODULE debug_vars

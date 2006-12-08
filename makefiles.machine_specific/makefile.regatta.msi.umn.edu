@@ -8,9 +8,9 @@
 FFLAGSP4 =  -qtune=pwr4 -qarch=pwr4
 
 F77FLAGSP4 =  -qtune=pwr4 -qarch=pwr4
-endif
 
-ifneq (,$(findstring rs6000,$(HOSTTYPE)))
+
+
 # Set compiler flags FFLAGS
 # IBM sp 
 ENDIENNESS = ENDIENNESS_BIG
@@ -21,6 +21,9 @@ ENDIENNESS = ENDIENNESS_BIG
 # for open_mp
 FC	=	xlf95_r
 FC77     =       xlf_r
+CC       =       xlC
+LINK     =       xlC
+LINKLIB  =      -lxlf90
 #
 #optimized with debugging
 
@@ -49,7 +52,7 @@ FFLAGS = $(DEBUG_FLAGS)    \
 	  -qsource  \
 	  -qhalt=w  \
 	  -q64   \
-#	   -O3  \
+	   -O3  \
 	  -qstrict   \
 	  -qalias=intptr \
 	  -qalias=nostd  \
@@ -62,10 +65,12 @@ F77FLAGS =  $(DEBUG_FLAGS_F77)     \
 	   -qsource   \
 	  -qhalt=w      \
 	  -q64 \
-#	   -O3   \
+	   -O3   \
 	  -qstrict \
 	  -qmaxmem=-1   \
 	  -bmaxstack:2000000000 
+
+CCFLAG  = $(DEBUG_FLAGS) $(CCP_FLAGS) $(FFLAGSP4) -O3 -q64 -DDATABASE_INTERFACE_LOWERCASE
 
 #DEbug stuff
 # -qflttrap=ov:und:zero:inv:inex:enable  -qsigtrap
@@ -78,6 +83,7 @@ F77FLAGS =  $(DEBUG_FLAGS_F77)     \
 ifeq ($(DEBUG),YES)
    FFLAGS    :=   -g  ${FFLAGS}
    F77FLAGS  :=   -g  ${F77FLAGS}
+   CCFLAG    :=   -g  ${CCFLAG}
 endif
 
 # parallel openMP
@@ -121,6 +127,7 @@ endif
 ifeq ($(PROFILE),YES)
 FFLAGS    :=   -g -pg ${FFLAGS}
 F77FLAGS  :=   -g -pg ${F77FLAGS}
+CCFLAG    :=   -g -pg ${CCFLAG}
 endif
 
 # compiler flag to force real size  8 bytes
@@ -145,4 +152,10 @@ HDFINC    = /usr/local/hdf-4.1.2/include
 
 # temporary compiler files that need to be cleaned
 CLEANFLS =  *.o *.mod  *.lst fft/*.o fft/*.mod fft/*.lst 
+
+# --- C tree ---
+NOUNDERSCORE = #-qextname #-qmixed #-U #-assume nounderscore -names uppercase
+FFLAGS += $(NOUNDERSCORE)
+F77FLAGS += $(NOUNDERSCORE)
+# --- C tree ---
 

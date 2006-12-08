@@ -14,10 +14,12 @@
 # (Must use gnu make)
 #
 
-#
-# include machine specific settings based on HOSTNAME environment variable
-#
-include ../makefiles.machine_specific/makefile.$(HOSTNAME)
+
+# include machine specific settings based on WLT_COMPILE_HOSTNAME environment variable
+ifndef WLT_COMPILE_HOSTNAME
+$(error Please define WLT_COMPILE_HOSTNAME)
+endif
+include ../makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 
 
 # Define rule to make f90 files
@@ -31,7 +33,8 @@ ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
 else
    EOBJ    =  endienness_big.o 
 endif
-OBJ  	=  	shared_modules.o debug_vars.o wavelet_filters_vars.o wavelet_3d_vars.o wavelet_3d_wrk_vars.o \
+OBJ  	=  	shared_modules.o wlt_3d_main_vars.o debug_vars.o \
+		wavelet_filters_vars.o wavelet_3d_vars.o wavelet_3d_wrk_vars.o \
 		additional_nodes.o io_3d_vars.o wavelet_3d.o wavelet_3d_wrk.o \
 		user_case_stubs.o elliptic_solve_3d_vars.o ${EOBJ} input_files_reader.o \
 		io_3d.o 
@@ -44,8 +47,25 @@ c_wlt_inter.out : $(OBJ) c_wlt_inter.f90
 #mk_vtk.out : c_wlt_mk_vtk.f90
 #	$(FC) $(FFLAGS)  c_wlt_mk_vtk.f90 -o mk_vtk.out
 
-$(OBJ): makefile
+tests:
+	@(cd view_spectra && gmake tests)
 
 clean:
-	@\rm $(CLEANFLS)
+	@\rm -rf $(CLEANFLS); \
+	(cd view_spectra && gmake clean); \
+	(cd visualization && gmake clean); \
+	(cd convert_output_format && gmake clean); \
+	(cd transform_test && gmake clean)
 
+distclean:
+	@\rm -rf $(CLEANFLS) c_wlt_inter.out; \
+	(cd view_spectra && gmake distclean); \
+	(cd visualization && gmake distclean); \
+	(cd convert_output_format && gmake distclean); \
+	(cd transform_test && gmake distclean)
+
+
+# What is going on in the following directories ?
+#  amira.visualization/
+#  compare_results/
+#  sliceomatic/

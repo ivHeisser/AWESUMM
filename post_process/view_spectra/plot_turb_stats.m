@@ -3,7 +3,7 @@ function  plot_turb_stats(Ntotal, DIR, file,iter_range_in,eps,eps_simulation, vi
 global POSTPROCESS_DIR
 global lw
 global lspec
-
+% 
 usegrid = 1 %put grid on all plots
 % for scaling tke plots
 %if( Ntotal == 128^3 )
@@ -43,7 +43,7 @@ if( length(iter_range_in) == 1 )
 %end
 % Plot line widthfiguire
 
-% BW omly for paper
+% BW only for paper
 if( 0)
 if(plotnum==1) ;lclr = 'k--' ;end
 if(plotnum==2) ;lclr = 'k--' ;end
@@ -52,6 +52,7 @@ if(plotnum==4) ;lclr = lspec(4,:);end
 if(plotnum==5) ;lclr = lspec(5,:);end
 if(plotnum==6) ;lclr = lspec(6,:);end
 if(plotnum==7) ;lclr = lspec(7,:);end
+if(plotnum==8) ;lclr = lspec(8,:);end
 end
 
 % BW and color for thesis for presentation
@@ -63,8 +64,9 @@ if(plotnum==4) ;lclr = lspec(4,:);lclr_rts = [lspec(4,1:1), ':'];end
 if(plotnum==5) ;lclr = lspec(5,:);lclr_rts = [lspec(5,1:1), ':'];end
 if(plotnum==6) ;lclr = lspec(6,:);lclr_rts = [lspec(6,1:1), ':'];end
 if(plotnum==7) ;lclr = lspec(7,:);lclr_rts = [lspec(7,1:1), ':'];end
+if(plotnum==8) ;lclr = lspec(8,:);lclr_rts = [lspec(8,1:1), ':'];end
 end
-lspec = [ 'k  ' ; 'r--' ; 'b-.' ; 'g: ' ; 'm  ' ; 'k: ' ; 'ko ' ]; %color
+%lspec = [ 'k  ' ; 'r--' ; 'b-.' ; 'g: ' ; 'm  ' ; 'k: ' ; 'r: ' ]; %color
 lclr = lspec(plotnum,:);
 lclr_rts = [lspec(plotnum,1:1), ':'];
 
@@ -146,7 +148,7 @@ if( exist( [ spectrafile 'turbstats'] ) )
     %%%%%%%%%%%%%%%%%
     %tke
     setup_fig(fig,'TKE')
-    set(gcf,'Position',[0 0   600 600])
+    set(gcf,'Position',[0 0   600 500])
     %if(plotnum == 1) ;clf;end
     if(plotnum>1) ;hold on;end
     plot(fstat(:,1),fstat(:,10)./maxtke,[lclr ],'LineWidth',lw);hold on
@@ -156,8 +158,8 @@ if( exist( [ spectrafile 'turbstats'] ) )
     %text( 0.14, .65, 'Station 2','FontSize',24,'FontName','Times');
     axis([0  max_x_axis 0 1]);
     if(usegrid) grid on; end;
-    title('Total Kinetic Energy')
-    ylabel('energy');
+    %title('Total Kinetic Energy')
+    ylabel('Resolved Kinetic Energy');
     xlabel('time');
      if(plotnum>1)
         add2legend(legendstr);
@@ -194,10 +196,10 @@ if( exist( [ spectrafile 'turbstats'] ) )
     %if(plotnum>1) ;hold on;end
     plot(fstat(:,1),100.0* (1.0-fstat(:,7)/Ntotal),[lclr ],'LineWidth',lw)
     hold on;
-    axis([0 max_x_axis 90 100]);
+    axis([0 max_x_axis 99.5 100]);
     %axis([0 max_x_axis 0 100]);
     if(usegrid) grid on; end;
-    title('Compression ')
+    %title('Compression ')
     ylabel('% compression (discarded points)');
     xlabel('time ');
      if(plotnum>1)
@@ -205,8 +207,8 @@ if( exist( [ spectrafile 'turbstats'] ) )
     else
         legend(legendstr);
      end
-     set(gcf,'Position',[0 0   600 600])
-     set(gca,'Ylim',[98 100])
+     set(gcf,'Position',[0 0   600 500])
+     set(gca,'Ylim',[99.5 100])
         %%%%%%%%%%%%%%%%%
     % scl
     setup_fig(fig+4,'Thresh. Scale')
@@ -266,7 +268,7 @@ if( exist( [ spectrafile '_log'] ) )
     else % col 5 is nwlt
         plot(fstat(:,1),100.0* (1.0-fstat(:,5)/Ntotal),[lclr_rts ],'LineWidth',lw)
     end
-    axis([0 max_x_axis 80 100]);
+    axis([0 max_x_axis 99.5 100]);
     if(usegrid) grid on; end;
     title('% wavelet compression')
     ylabel('% compression');
@@ -299,8 +301,8 @@ if( plot_prepost == 1 ) % plot from pre post proccessing files
     %text( 0.14, .65, 'Station 2','FontSize',24,'FontName','Times');
     axis([0  max_x_axis 0 1]);
     if(usegrid) grid on; end;
-    title('Total Kinetic Energy')
-    ylabel('energy');
+    %title('Total Kinetic Energy')
+    ylabel('Resolved Kinetic Energy');
     xlabel('time');
      if(plotnum>1)
         add2legend([legendstr ' from user stats']);
@@ -432,19 +434,21 @@ end
      
         if( length(fturb(1,:)) >= 5 )
 		    setup_fig(fig+9,'% SGS Diss')
+            set(gcf,'Position',[0 0   600 500])
 	        %if(plotnum == 1) ;clf;hold off;end
 		
 		
 		    if(plotnum>1) ;hold on;end
             plot(fturb(:,1),( 100.0 * fturb(:,5)./(fturb(:,4) + fturb(:,5))), [lclr ],'LineWidth',lw)
 		    set(gca,'XLim',[0 max_x_axis ])
-            axis([0 max_x_axis 0 100]);     
+            axis([0 max_x_axis 0 50]);     
             if(usegrid) grid on; end;
 		
 		    %axis([0 .61 0 500]);
-		    title('Percent (modeled) SGS Dissipation')
-		    ylabel('% (modeled) SGS Dissipation');
+		    %title('Percent (modeled) SGS Dissipation')
+		    ylabel('% SGS Dissipation');
 		    xlabel('time');
+            
             if(plotnum>1)
                 add2legend(legendstr);
 		    else

@@ -21,6 +21,7 @@
 
 PROGRAM wavelet_transform
   USE precision
+  USE main_vars
   USE debug_vars
   USE wlt_vars
   USE util_vars
@@ -79,7 +80,6 @@ PROGRAM wavelet_transform
   INTEGER   :: iii,meth2,iter_lev,iter_grid 
   INTEGER   ::  n_l, n_h, iter, iter_max, inum, idenom
 
-  INTEGER, DIMENSION(-1:1) :: ij_adj, adj_type
   LOGICAL :: new_grid
   LOGICAL :: first_time_integration_iter ! flag to track when we are in first iteration of main time iteration loop
   LOGICAL :: test_forcewrite
@@ -91,7 +91,6 @@ PROGRAM wavelet_transform
   REAL (pr) :: tend
   REAL (4)  :: t0, t1, t2, t3, t4, t5, t6
   REAL (pr) :: dl,dl1, cfl, cflmax, cflmin,  ddt, dtwrite
-  REAL (pr) :: diameter !diameter of an obstacle
   REAL (pr) :: drag, lift
   REAL (pr), DIMENSION (:), ALLOCATABLE :: force
 
@@ -118,7 +117,9 @@ PROGRAM wavelet_transform
   !
   j_lev_old = 0
   j_lev_a   = 0
-  
+  j_mx      = 0 ! must be zero so that in read_solution if it is still zero it will be
+                ! set to j_mx_read (from .res file) for post processing code.
+  j_mn      = 0
   
   !
   ! Read in command line arguments
@@ -126,6 +127,10 @@ PROGRAM wavelet_transform
   CALL read_command_line_input
   
   
+  !
+  ! Echo debug status
+  !
+  IF(debug_zero_db) WRITE(*,'(/,A,/)') " >>>>>>>>>>>>>>>debug_zero_db = TRUE <<<<<<<<<<<<<<<<<<<<"
   !
   ! Read input file parameters
   ! case_wlt.inp
@@ -208,7 +213,7 @@ PROGRAM wavelet_transform
         PRINT *, '********************** RESTART ************************'
         PRINT *, 'Restarting from file:', TRIM(IC_filename)
         PRINT *, 'Next station number after restart will be: ', IC_restart_station
-	 END IF
+     END IF
 	 !
 	 ! Read in restart data
 	 ! data is read in field u(,)
@@ -228,6 +233,7 @@ PROGRAM wavelet_transform
      CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
                   j_lev_old, j_lev, j_mn_init, j_mn, j_mx , MAXVAL(nxyz) , nxyz, &
 				 (IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) )
+     
 
      !***********************************************************
      !* Start grid adaptation criteria
@@ -261,6 +267,13 @@ PROGRAM wavelet_transform
 
 
      IF( IC_restart ) THEN !we are doing a real restart 
+
+	 	IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
+           !--Set up mask
+           IF(ALLOCATED(penal)) DEALLOCATE (penal)
+           ALLOCATE (penal(1:nwlt))
+           penal = user_chi(nwlt,0.0_pr)
+        END IF
         !
         ! WE call user_initial_conditions here, In user_initial_conditions we can see if we are doing a retart
         ! by looking at the logical flag IC_restart
@@ -280,8 +293,14 @@ PROGRAM wavelet_transform
     END IF
 
     j_lev_a = j_lev ! j_lev taken from restart file
-    CALL adapt_grid( 1  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
+
+	!
+	! Adapt to grid based on j_mn_init from the input file and j_lev from the
+	! restart file.
+	!
+    CALL adapt_grid( 1  ,eps , j_lev_old, j_lev_a, j_mn_init, j_mx, nxyz_a, ij_adj,&
          adj_type, scl ,new_grid)
+
 
     !--Set weights for area/volume associated with each wlt collocation point
     CALL set_weights()
@@ -293,7 +312,6 @@ PROGRAM wavelet_transform
     CALL scales(0,u(1:nwlt,1:n_var) , nwlt, n_var, n_var_adapt(:,1),  &
          n_var_index(:),scl, scl_fltwt)
 
- 
  
   ELSE
      ALLOCATE ( scl(1:n_var), scl_global(1:n_var) )
@@ -357,8 +375,6 @@ PROGRAM wavelet_transform
 		iter = iter+1
 
 
-
-
         IF( IC_from_file .AND. IC_file_fmt /= 0 )THEN !IC from data file other then native restart format
            
            !
@@ -371,6 +387,12 @@ PROGRAM wavelet_transform
                      
         END IF
 
+	    IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
+           !--Set up mask
+           IF(ALLOCATED(penal)) DEALLOCATE (penal)
+           ALLOCATE (penal(1:nwlt))
+           penal = user_chi(nwlt,t)
+        END IF
         !
         ! we always need to call user_initial_conditions so even when adapting to  intital data the other variables
         !   get filled in DG
@@ -383,7 +405,9 @@ PROGRAM wavelet_transform
         ! Last arg 0 for adapting to IC then 1 for main integration loop
         !
 		!CALL resolved_stats(u, j_mn, 0)
-		IF(sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, 0)
+
+		! what about the scales no model or cvs cases.. we still want the run time stats..
+		IF(print_SGS_stats .OR. sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, 0)
         CALL user_stats(u, j_mn, 0)
         
         !
@@ -625,6 +649,10 @@ PROGRAM wavelet_transform
   !--Timing
   CALL CPU_TIME (t1)
 
+! TEST ONLY!!!
+! for testign Cylinder case..
+!  u(:,1:dim) = 0.0_pr
+!  PRINT *,'TEST SETTING u(:,1:dim) = 0.0 at beginning of time stepping'
 
   !--Set weights for area/volume associated with each wlt collocation point
   CALL set_weights()
@@ -664,7 +692,7 @@ PROGRAM wavelet_transform
      !
      IF(  sgsmodel >= 1 .OR. ExplicitFilter .OR. ExplicitFilterNL ) THEN
         PRINT *,'Finding mdl filter masks '
-        CALL make_mdl_filts( u(1:nwlt,n0:n0+dim-1), scl, &
+        CALL make_mdl_filts( u(1:nwlt,n0:n0+n_integrated-1), n_integrated, scl, &
              mdl_filt_type_grid, mdl_filt_type_test ) 
 
 			 PRINT *,'In main() '
@@ -679,9 +707,8 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
      !
      IF ( ExplicitFilter ) THEN
         PRINT *,'Apply grid filter as an explicit filter'
-        CALL wlt_filt_wmask( u(1:nwlt,n0:n0+dim-1),dim,u_g_mdl_gridfilt_mask)
+        CALL wlt_filt_wmask( u(1:nwlt,n0:n0+n_integrated-1),n_integrated,u_g_mdl_gridfilt_mask)
      END IF
-
 
 
      !
@@ -700,6 +727,15 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
         END IF
 
      END IF
+
+    
+	 IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
+        !--Set up mask
+        IF(ALLOCATED(penal)) DEALLOCATE (penal)
+        ALLOCATE (penal(1:nwlt))
+        penal = user_chi(nwlt,t)
+     END IF
+
      !
      !  time advancement 
      !
@@ -782,7 +818,7 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
      ! Calculate any statitics
      !
 	 !CALL resolved_stats(u, j_mn, 0)
-	 IF(sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, 0)
+	 IF(print_SGS_stats .OR. sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, 0)
      CALL user_stats(u ,j_mn, 1)
 
 
@@ -946,7 +982,7 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
 	! The following call is needed on unpatched absoft compiler to make it release memory
 	!
 #ifdef COMPILER_UNPATCHED_ABSOFT
-	call release_cache()
+!	call release_cache()
 #endif 
 
   END DO

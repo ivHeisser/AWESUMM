@@ -1,0 +1,75 @@
+# Rules for the production of input files (OUT_INPUT)
+# from a correspondent input file (BASE_INPUT_FILE)
+# (new input file will be placed into the directory TEST_DIR)
+# by commenting some lines (-) and inserting others (+) :
+# - parameter_to_remove
+# + parameter_to_add = value1, ... etc
+#
+#  three required arguments:
+#  BASE_INPUT_FILE,  TEST_DIR,  OUT_INPUT
+
+
+BASE_INPUT      SmallVortexArrayTest1/test_in/base.inp
+TEST_DIR	SmallVortexArrayTest1/results
+OUT_INPUT	case_small_vortex_array_db_wrk.inp
++ file_gen = 'case_small_vortex_array_db_wrk.'
+
+BASE_INPUT	SmallVortexArrayTest1/test_in/base.inp
+TEST_DIR        SmallVortexArrayTest1/results
+OUT_INPUT	case_small_vortex_array_db_lines.inp
++ file_gen = 'case_small_vortex_array_db_lines.'
+
+
+
+BASE_INPUT	SmallVortexArrayTest1/test_in/base.inp
+TEST_DIR        SmallVortexArrayTest1/results
+OUT_INPUT	case_small_vortex_array_db_wrk_restart.inp
++ file_gen = 'case_small_vortex_array_db_wrk_restart.'
++ IC_restart = T
++ IC_restart_station  = 3
++ IC_filename = 'results/ccase_small_vortex_array_db_wrk.0002.res'
+
+BASE_INPUT	SmallVortexArrayTest1/test_in/base.inp
+TEST_DIR        SmallVortexArrayTest1/results
+OUT_INPUT	case_small_vortex_array_db_lines_restart.inp
++ file_gen = 'case_small_vortex_array_db_lines_restart.'
++ IC_restart = T
++ IC_restart_station  = 3
++ IC_filename = 'results/ccase_small_vortex_array_db_lines.0002.res'
+
+
+
+BASE_INPUT	SmallVortexArrayTest1/test_in/base.inp
+TEST_DIR        SmallVortexArrayTest1/results
+OUT_INPUT	case_small_vortex_array_db_wrk_IC_as_restart.inp
++ file_gen = 'case_small_vortex_array_db_wrk_IC_as_restart.'
++ IC_restart_station  = 3
++ IC_from_file = T
++ IC_filename = ' results/ccase_small_vortex_array_db_wrk.0002.res'
++ t_begin = 0.10200E+01
+
+BASE_INPUT	SmallVortexArrayTest1/test_in/base.inp
+TEST_DIR        SmallVortexArrayTest1/results
+OUT_INPUT	case_small_vortex_array_db_lines_IC_as_restart.inp
++ file_gen = 'case_small_vortex_array_db_lines_IC_as_restart.'
++ IC_restart_station  = 3
++ IC_from_file = T
++ IC_filename = ' results/ccase_small_vortex_array_db_lines.0002.res'
++ t_begin = 0.10200E+01
+
+	
+
+
+# Test 3
+# Test 4
+# Test 5
+# Test 6
+# Test 7
+# Test 8
+# Test 9
+# Test 10
+# Test 11
+# Test 12
+
+
+# end

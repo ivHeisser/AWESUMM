@@ -1,4 +1,12 @@
 MODULE io_3D_vars
+  ! 
+  ! Define some handy parameters to make calls morfe readable
+  !
+  LOGICAL, PARAMETER :: DO_RESTART_FALSE       = .FALSE.
+  LOGICAL, PARAMETER :: DO_RESTART_TRUE        = .TRUE.
+  LOGICAL, PARAMETER :: DO_READ_ALL_VARS_FALSE = .FALSE.
+  LOGICAL, PARAMETER :: DO_READ_ALL_VARS_TRUE  = .TRUE.
+
 
   LOGICAL   :: IC_restart              ! restart a previous run 
   LOGICAL   :: IC_from_file           ! Take IC from file IC_filename. If ICrestart=.TRUE. we restart from it if

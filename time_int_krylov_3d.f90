@@ -126,8 +126,12 @@ SUBROUTINE kry_time_step (u, p,  nwlt_in, ddt, t_local)
 	 PRINT *, '***********************************************'
   END DO
 
+  !--Projection step
+  CALL user_project (u, p, nwlt_in, meth)
+
   !setting right boundary conditions
   CALL project_BC (u, meth, .FALSE.)
+
 
 END SUBROUTINE kry_time_step
 

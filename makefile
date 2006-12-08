@@ -25,9 +25,15 @@ FIX_LFCR = NO
 COMPLETED = NO
 
 #
-# include machine specific settings based on HOSTNAME environment variable
+# include machine specific settings based on WLT_COMPILE_HOSTNAME environment variable
 #
-include makefiles.machine_specific/makefile.$(HOSTNAME)
+ifndef WLT_COMPILE_HOSTNAME
+$(error Please define WLT_COMPILE_HOSTNAME)
+endif
+include makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
+
+#include makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
+include makefiles.machine_specific/makefile.ecme222-214-dhcp.colorado.edu
 
 
 
@@ -113,7 +119,7 @@ EXEC = $(dir ${CASE})/wlt_3d_${DB}_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 
 #ifeq "$(VERSION)" "PROFILE"
 
-SHARED_OBJ =    shared_modules.o debug_vars.o
+SHARED_OBJ =    shared_modules.o wlt_3d_main_vars.o debug_vars.o
 
 #
 # identify machine/compiler parameters set in makefile.globals
@@ -129,48 +135,7 @@ theParameters:
 	@echo '##########################################'
 	@echo ' '
 
-## shared_modules.i90
-## fft.interface.temperton.i90
-## fft.i90
-## wavelet_3d_vars.i90
-## fft_util.i90
-## zgetri.i
-## zgetrf.i
-## input_files_reader.i90
-## coord_mapping.i90
-## wavelet_filters_vars.i90
-## io_3d_vars.i90
-## db_lines_vars.i90
-## db_lines_V2_backend.i90
-## wavelet_3d_lines_vars.i90
-## wavelet_3d.i90
-## elliptic_solve_3d_vars.i90
-## endienness_small.i90
-## ch_resolution_fs.i90
-## read_data_wray.i90
-## spectra.i90
-## read_netcdf.i90
-## reverse_endian.i
-## r1mach.i
-## needblas.i
-## gaussq.i
-## fftpacktvms.i
-## dtrsm.i
-## dqage.i
-## dqag.i
-## dgels.i
-## dgeev.i
-## dgamma.i
-## derfc.i
-## derf.i
-## d1mach.i
-## util_3d.i90
-## db_lines_V2_frontend.i90
-## wavelet_3d_lines.i90
-## vector_util.i90
-## io_3d.i90
-## read_init.i90
-## wlt_3d_main.i90
+
 
 # to be used in future: reverse_endian.o 
 OBJ  	=        ${EOBJ}  fft/fftpacktvms.o fft/fft.interface.temperton.o \
@@ -199,7 +164,7 @@ OBJ  	=       ${SHARED_OBJ} \
 		fft/fft_util.o additional_nodes.o \
 		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
-		sgs_incompressible.o elliptic_solve_3d.o \
+		sgs_incompressible.o elliptic_solve_3d.o wlt_FWH.o\
 		$(CASE).o \
 		${EOBJ} io_3d.o default_util.o time_int_cn.o read_data_wray.o read_init.o \
 		time_int_krylov_3d.o wlt_3d_main.o 
@@ -276,74 +241,69 @@ fft/fftpacktvms.o: fft/fftpacktvms.f
 	$(FC77) $(F77FLAGS)  $(RSIZE8) fft/fftpacktvms.f -c -o fft/fftpacktvms.o
 
 
-# post processing for isotropic turbulence (D.G.)
-isopost: theDB
-	(cd post_process/view_spectra ;  \
-	gmake ENDIENNESS=$(ENDIENNESS)  \
-	DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)  \
-	DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT) )
-
-# General postprocessing
+# general postprocessing
 inter: theDB
-	(cd post_process ;  \
-	DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)  \
-	DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT) )
+	(cd post_process;  gmake "ENDIENNESS=$(ENDIENNESS)" \
+	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)"  \
+	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" )
 
-# postprocessing to convert output data to different graphics file formats.
+# postprocessing to convert output data to different graphics file formats
 convert: theDB
-	(cd post_process/convert_output_format ; \
-	gmake ENDIENNESS=$(ENDIENNESS) \
-	DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS) \
-	DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT) )
+	(cd post_process/convert_output_format; gmake "ENDIENNESS=$(ENDIENNESS)" \
+	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
+	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" )
 
 # spectrum computing
 spectrum: theDB
-	(cd  post_process/view_spectra; gmake \
-	ENDIENNESS=$(ENDIENNESS) \
-	DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT) \
-	DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS) )
+	(cd  post_process/view_spectra; gmake "ENDIENNESS=$(ENDIENNESS)" \
+	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
+	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
+	"CASE=$(CASE)" )
 spectrum_adaptive: theDB
-	(cd  post_process/view_spectra/adaptive; gmake ENDIENNESS=$(ENDIENNESS) \
-	DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT) \
-	DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS) )
+	(cd  post_process/view_spectra/adaptive; gmake "ENDIENNESS=$(ENDIENNESS)" \
+	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
+	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" )
 
-#
-# Run verification test cases.
-# actual testing is controlled by the makefile in each
-# test case directory in /TestCases
-# Each test should be called once for each varient of the code.
-# If argument DB2, DB3.. and so on is set then result is compared 
-#with other DBs
-#
-run_tests: 
-	(cd TestCases/SmallVortexArrayTest1 ; \
-	gmake clean )
-	(cd TestCases/SmallVortexArrayTest1 ; \
-	gmake DB='db_wrk' )
-	(cd TestCases/SmallVortexArrayTest1 ; \
-	gmake clean )
-	(cd TestCases/SmallVortexArrayTest1 ; \
-	gmake DB='db_lines' DB2='db_wrk' )
+# volume rendering and other visualization
+vis: theDB
+	(cd  post_process/visualization; gmake "ENDIENNESS=$(ENDIENNESS)" \
+	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
+        "DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
+	"CASE=$(CASE)" )
 
-run_test_SmallVortexArrayTest1_db_lines:
-	(cd TestCases/SmallVortexArrayTest1 ; \
-	gmake clean ; gmake DB='db_lines' )
+# run verification test cases
+tests:
+	@(cd TestCases && gmake tests); \
+	(cd post_process && gmake tests)
 
-run_test_SmallVortexArrayTest1_db_wrk:
-	(cd TestCases/SmallVortexArrayTest1 ; \
-	gmake clean ;  gmake DB='db_wrk' )
+# -------- TO BE DELETED ---------
+# test "stand alone" version of wavelet transform
+test_stand_alone: theDB
+	(cd  post_process/transform_test && gmake "ENDIENNESS=$(ENDIENNESS)" \
+	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
+	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
+	"DB=$(DB)" )
+# -------- TO BE DELETED ---------
+
+
+
 
 #########################################################################################################
 # END BEGIN TEST CASES
 #########################################################################################################
 
-#OLD: @\rm   $(CLEANFLS); \
-
 clean:
-	@\rm   $(CLEANFLS); \
-	(cd post_process ; gmake --ignore-errors clean) ;\
-	(cd post_process/view_spectra ; gmake --ignore-errors clean) ;\
-	(cd post_process/convert_output_format ; gmake --ignore-errors clean) ;\
+	@\rm -rf $(CLEANFLS); \
+	(cd  fft/adaptive/ && gmake clean); \
+	(cd post_process && gmake clean); \
+	(cd TestCases && gmake clean); \
+	(find .   \(  -name '*.o' \)  -exec rm -f  {} \; ) ;
+
+distclean:
+	@\rm -rf $(CLEANFLS) *~; \
+	(cd  fft/adaptive/ && gmake distclean); \
+	(cd post_process/ && gmake distclean); \
+	(cd TestCases && gmake distclean); \
 	(find .   \(  -name '*.o' \)  -exec rm -f  {} \; ) ;
 
 tartest:
@@ -356,7 +316,7 @@ tar:
 		./db_lines.f90 ./user_case_db_defs.f90 \
 		./db_lines_V2_frontend.f90 ./db_lines_V2_backend.f90 \
 		./wavelet_3d_lines.f90 ./default_util.f90 \
-		./wlt_3d_main.f90  ./elliptic_solve_3d.f90  ./io_3d.f90  \
+		./wlt_3d_main.f90  ./wlt_3d_main_vars.f90 ./elliptic_solve_3d.f90  ./io_3d.f90  \
 		./util_3d.f90 ./shared_modules.f90 ./vector_util.f90 \
 		./time_int_krylov_3d.f90 ./wavelet_3d_wrk.f90 \
 		./user_elliptic_IC.f90 ./sgs_incompressible.f90  \

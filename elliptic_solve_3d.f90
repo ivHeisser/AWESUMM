@@ -8,8 +8,6 @@ MODULE elliptic_mod
   USE wlt_vars
   USE elliptic_vars
 
-  INTEGER, PARAMETER :: INTERNAL = 1, NORMAL = 0
-
 CONTAINS
 
 !--**********************************    

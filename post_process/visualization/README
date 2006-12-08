@@ -1,0 +1,14 @@
+The directory contains visualization subroutines including
+GLUT based volume rendering and VTK/PLOT3D filters.
+
+res2vis
+	a command line filter to convert *.res file into VTK or PLOT3D files for
+        processing with ParaView, VisIt, Texplot, or similar software.
+
+
+To build the codes indicate required DB and CASE and type in this directory, e.g.
+	( cd ../.. && gmake DB=db_wrk \
+	  CASE=TestCases/SmallVortexArrayTest1/case_small_vortex_array vis )
+	( cd ../.. && gmake DB=db_lines \
+	  CASE=TestCases/SmallVortexArrayTest1/case_small_vortex_array vis )
+

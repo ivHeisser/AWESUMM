@@ -1,0 +1,782 @@
+/*----------------------------------------------------------------*/
+/*     Tree Structured Database                                   */
+/*                                                                */
+/*     Developed by Alexei Vezolainen                             */
+/*                                                                */
+/*     Please respect all the time and work                       */
+/*     that went into the development of the code.                */
+/*                                                                */
+/*----------------------------------------------------------------*/
+#include <fstream>
+#include <iostream>
+#include <string.h>
+
+#include "tree.h"
+#include "interface.h"
+#include "amr.h"
+
+#ifdef xgraphics  
+#include "xx.h"
+Xgraphics * XG;
+#endif
+
+Global_variables *g;
+Forest *f;
+Memory_management *m;
+AMR *amr;
+
+// //#define monitor
+// #ifdef monitor
+// std::ofstream access_file;
+// void access (Node *node) {
+//   if (node != 0) {
+// //     for (int i=0; i<g->DIM_NUM; i++)
+// //       access_file << node->ii[i] <<" ";
+//     access_file << node->level << " ";
+// // << "\n";
+//     access_file.flush();
+//   }
+// }
+// #endif
+// extern "C" {
+//   void db_xclear_all () {
+// #ifdef xgraphics
+//     XG->xclear_all ();
+//     XG->xprint_mesh (g->FINEST_MESH[0],
+// 		     g->FINEST_MESH[1],
+// 		     g->J_MAX,
+// 		     g->J_TREE);                   // print mesh at root level
+//     XG->xprint_scale (g->J_MAX);                   // print color scale by levels
+// #endif
+//   }
+//   void db_xprint (const P_SIZE* const ptr, const int * const scale)
+//   {
+// #ifdef xgraphics
+//     Node *a = (Node*) *ptr;
+//     if (a->level) // non-root node, maybe an intermediate one
+//       XG->xprint_node (a->ii, a->level+g->J_TREE, *scale);
+//     else          // tree root, internal level == 0
+//       XG->xprint_node (a->ii, a->my_level, *scale);
+// #endif
+//   }
+// } // of extern "C"
+
+extern "C" void DB_PRINT_INFO () {
+#ifdef foolproof
+  f->print_info ();
+  std::cout.flush ();
+#endif
+}
+
+
+/*----------------------------------------------------------------------
+  Write the database into the file
+  ----------------------------------------------------------------------*/
+void DB_WRITE_DB ()
+{
+  const char filename[] = "db_tree.dat";
+  
+  std::ofstream ofile (filename, std::ios::out|std::ios::binary);
+  if (!ofile) {
+    std::cout << "ERROR: while writing the file " << filename << "\n";
+    exit (1);
+  } else {
+    std::cout << "writing ... ";
+  }
+  // write start marker
+  const char start[] = "%tree_db";
+  ofile.write (start, 8*sizeof(char));
+  // write global variables
+  ofile.write ((char*) &g->DIM_NUM, sizeof(int));               // dimension
+  ofile.write ((char*) &g->J_TREE, sizeof(int));                // j_tree
+  ofile.write ((char*) &g->J_MAX, sizeof(int));                 // j_max
+  ofile.write ((char*) &g->VAL_NUM, sizeof(int));               // f_num
+  ofile.write ((char*) &g->VAL_NUM_I, sizeof(int));             // if_num
+  int *m = new int [g->DIM_NUM];
+  int *p = new int [g->DIM_NUM];
+  int factor = 1 << (g->J_MAX-1);
+  for (int i=0; i<g->DIM_NUM; i++) {
+    m[i] = g->FINEST_MESH[i] / factor;
+    p[i] = g->PERIODIC[i];
+  }
+  ofile.write ((char*) m, g->DIM_NUM *sizeof(int));             // m[]
+  ofile.write ((char*) p, g->DIM_NUM *sizeof(int));             // p[]
+  delete [] m;
+  delete [] p;
+  // write all the nodes
+  int total_nodes = 0;
+  long int total_nodes_position = ofile.tellp ();
+  ofile.write ((char*) &total_nodes, sizeof(int));              // write total number of nodes
+
+  for (short int facetype=0; facetype < f->f_sig_adj.size(); facetype++)
+    for (short int type=0; type < g->TYPES_NUM; type ++)
+      for (short int level=1; level <= g->J_MAX; level++) {
+	int num = 0;
+	Node *next_node, *first_node =
+	  f->get_initial_type_level_node (type, level, facetype, &num, 3);
+	total_nodes += num;
+	while (first_node != 0) {
+	  // write the node's data ------
+	  int id = first_node->id;
+	  ofile.write ((char*) first_node->ii, g->DIM_NUM *sizeof(int));  // coord []
+	  ofile.write ((char*) &id, sizeof(ID));                                          // ID
+	  // ----------------------------
+	  next_node =
+	    f->get_next_type_level_node (type, level, facetype, first_node, 3);
+	  first_node = next_node;
+	}
+      }
+  // write end marker
+  ofile.write (start, 8*sizeof(char));
+  // update total number of nodes
+  ofile.seekp (total_nodes_position);
+  ofile.write ((char*) &total_nodes, sizeof(int));
+  ofile.close ();
+  std::cout << "done. " << total_nodes << " nodes\n";
+  std::cout.flush ();
+}
+
+/*----------------------------------------------------------------------
+  Read the database from the file and initialize the database
+  ----------------------------------------------------------------------*/
+void DB_READ_DB()
+{
+
+  const char filename[] = "db_tree.dat";
+  
+  std::ifstream ifile (filename, std::ios::in|std::ios::binary);
+  if (!ifile) {
+    std::cout << "ERROR: while reading the file " << filename << "\n";
+    exit (1);
+  } else {
+    std::cout << "reading ... ";
+  }
+  // read start marker
+  char start[] = "%tree_db";
+  ifile.read (start, 8*sizeof(char));
+  if (!ifile.good()) {
+    std::cout << "ERROR: while reading start marker from the file " << filename << "\n";
+    exit (1);
+  }
+  // read global variables
+  int dim, j_tree, j_max, val, ival, *p, *m;
+  ifile.read ((char*) &dim, sizeof(int));                // dimension
+  ifile.read ((char*) &j_tree, sizeof(int));             // j_tree
+  ifile.read ((char*) &j_max, sizeof(int));              // j_max
+  ifile.read ((char*) &val, sizeof(int));                // f_num
+  ifile.read ((char*) &ival, sizeof(int));               // if_num
+  p = new int [dim];
+  m = new int [dim];
+  ifile.read ((char*) m, dim*sizeof(int));               // m[]
+  ifile.read ((char*) p, dim*sizeof(int));               // p[]
+  // initialize the database
+  int ierror;
+//   cout << dim << " " << j_tree << " " << j_max << " " << val << " " << ival << "\n";
+//   for (int i=0; i<dim; i++) cout << m[i] << " " << p[i] << "\n";
+  DB_DECLARE_GLOBALS (m, p, &j_tree, &j_max, &dim, &val, &ival, &ierror);
+  if (ierror != 0) {
+    std::cout << "ERROR: while initializing global variables\n";
+    exit (1);
+  } else {
+    std::cout << "initializing ";
+  }
+  delete [] p;
+  int total_nodes;
+  ifile.read ((char*) &total_nodes, sizeof(int));   // total number of nodes
+  std::cout << total_nodes << " nodes ... ";
+  ID id;
+  for (int i = 0; i < total_nodes; i++) {
+    ifile.read ((char*) m, dim*sizeof(int));  // coord []
+    if (!ifile.good()) {
+      std::cout << "ERROR: while reading node " << i << "\n";
+      exit (1);
+    }
+    ifile.read ((char*) &id, sizeof(ID));     // ID
+    if (!ifile.good()) {
+      std::cout << "ERROR: while reading node " << i << "\n";
+      exit (1);
+    }
+//     std::cout <<"#"<<i<<" "<<m[0]<<" "<<m[1]<< " "<<id<<"\n";
+    // add the node to the database
+    Node *a;
+    f->add_by_coordinates (m, j_max, a, id, 0);
+  }
+  delete [] m;
+  std::cout << " done.\n";
+//   // read start marker
+//   ifile.read (start, 8*sizeof(char));
+//   cout << "*" << start << "*\n";
+
+  ifile.close ();
+  std::cout.flush ();
+}
+
+/*----------------------------------------------------------------------
+  Extend the grid to an AMR grid by adding extra nodes
+  ----------------------------------------------------------------------*/
+void DB_MAKE_AMR () {
+  f->make_amr ();
+}
+/*----------------------------------------------------------------------
+  Write the comment line for AMR output file (less than 256 characters).
+  May be called once or any number of times.
+  ----------------------------------------------------------------------*/
+void DB_WRITE_AMR_COMMENT (const char* c, const int* const clen) {
+  // c - string from FORTRAN c(1:clen)
+  char* name=new char[*clen+1];
+  strncpy ( name, c, *clen );
+  name[*clen]='\0';
+  
+  amr->set_string_header (name);
+  delete [] name;
+}
+/*----------------------------------------------------------------------
+  Write the AMR grid into a file in VTK format
+  (readable by Paraview or VisIt) for 2 or 3 dimensional case,
+  and into a simple text file (readable by XMGR) for 1D.
+  DB_MAKE_AMR () assumed to be called before that function.
+  File type (ft) is 'b' or 'a' for binary and ASCI respectively.
+  ----------------------------------------------------------------------*/
+void DB_AMR_VTK_WRITE (const char* c, const int* const clen,  const char* ft)
+{
+  // ft  - assumed to be a single character
+  // c - string from FORTRAN c(1:clen)
+  char* name=new char[*clen+1];
+  strncpy ( name, c, *clen );
+  name[*clen]='\0';
+  
+  amr->write_amr (name, ft);
+  delete [] name;
+}
+/*----------------------------------------------------------------------
+  Write the AMR grid into a file in plot3d format
+  (readable by Tecplot) for 2 or 3 dimensional case,
+  and into a simple text file (readable by XMGR) for 1D.
+  DB_MAKE_AMR () assumed to be called before that function.
+  File type (ft) is 'b' or 'a' for binary and ASCI respectively.
+  ----------------------------------------------------------------------*/
+void DB_AMR_PLOT3D_WRITE (const char* c, const int* const clen, const char* ft)
+{
+  // ft  - assumed to be a single character
+  // c - string from FORTRAN c(1:clen)
+  char* name=new char[*clen+1];
+  strncpy ( name, c, *clen );
+  name[*clen]='\0';
+
+  amr->write_amr_plot3d (name, ft);
+  delete [] name;
+}
+
+/*----------------------------------------------------------------------
+  Clean the nodes marked by ID==to_be_deleted
+  ----------------------------------------------------------------------*/
+void DB_UPDATE_DB ()
+{
+  f->clean_the_forest ();
+}
+
+
+/*----------------------------------------------------------------------
+  Redistribute the nodes in type-level lists
+  to make sure that all "significant" and "adjacent" are in one list 
+  and all "ghost" are in another
+  ----------------------------------------------------------------------*/
+void DB_UPDATE_TYPE_LEVEL ()
+{ 
+  for (short int face_type=0; face_type < f->f_sig_adj.size(); face_type++)
+    { // ---- face_type ----
+      
+      short int vindex;
+      for ( vindex=0; vindex < g->TYPES_NUM*g->J_MAX; vindex ++) { // ---- index int tlp vector ----
+	// first elements in the lists before any amendments
+	Node *current_in_sig_list = f->f_sig_adj[face_type].tlp_begin [vindex];
+	//Node *current_in_gho_list = f->f_gho[face_type].tlp_begin [vindex];
+	Node *next_current;
+	
+	// (1) sweep through all the nodes in sig_adj list
+	while (NULL != current_in_sig_list) {
+	  next_current = current_in_sig_list->next_tlp;
+	  
+	  if ((current_in_sig_list->id & significant_id)
+	      || (current_in_sig_list->id & adjacent_id)) {
+	    // do nothing
+	  } else {
+	    if (current_in_sig_list->id & ghost_id) {
+	      // put the node into gho list
+	      f->f_sig_adj[face_type].tlp_node_exclude (current_in_sig_list);
+	      f->f_gho[face_type].tlp_node_include_f (current_in_sig_list);
+	    } else {
+	      // exclude it from all the lists
+	      // put it into del list
+	      if (current_in_sig_list->level != 0) {
+		f->f_sig_adj[face_type].tlp_node_exclude (current_in_sig_list);
+		////////f->f_del[face_type].tlp_node_include_b (current_in_sig_list);
+	      }
+	    }
+	  }
+	  current_in_sig_list = next_current;
+	}
+      } // ---- index int tlp vector ----
+      
+      
+      for ( vindex=0; vindex < g->TYPES_NUM*g->J_MAX; vindex ++) { // ---- index int tlp vector ----
+	//Node *current_in_sig_list = f->f_sig_adj[face_type].tlp_begin [vindex];
+	Node *current_in_gho_list = f->f_gho[face_type].tlp_begin [vindex];
+	Node *next_current;
+	
+	// (2) sweep through the nodes of gho list
+	while (NULL != current_in_gho_list) {
+	  next_current = current_in_gho_list->next_tlp;
+	  
+	  if ((current_in_gho_list->id & significant_id)
+	      || (current_in_gho_list->id & adjacent_id)) {
+	    // put it into sig_adj list
+	    f->f_gho[face_type].tlp_node_exclude (current_in_gho_list);
+	    f->f_sig_adj[face_type].tlp_node_include_b (current_in_gho_list);
+	  } else {
+	    if (current_in_gho_list->id & ghost_id) {
+	      // do nothing
+	    } else {
+	      // exclude it from all the lists
+	      // put it into del list
+	      if (current_in_gho_list->level != 0) {
+		f->f_gho[face_type].tlp_node_exclude (current_in_gho_list);
+		////////f->f_del[face_type].tlp_node_include_b (current_in_gho_list);
+	      }
+	    }
+	  }
+	  current_in_gho_list = next_current;
+	}
+      } // ---- index int tlp vector ----
+      
+    } // ---- face_type ----
+  
+// #ifdef foolproof
+//   {
+//     std::cout << "leaving  db_update_type_level : \n";
+//     int num_sigvt=0, num_ghovt=0, num_delvt=0;    
+//     for ( facetype=0; facetype < f->f_sig_adj.size(); facetype++)
+//       for ( type=0; type < g->TYPES_NUM; type ++)
+// 	for ( level=1; level <= g->J_MAX; level++) {
+// 	  int tlp_index = type + (level-1) * g->TYPES_NUM;
+// 	  num_sigvt += f->f_sig_adj[facetype].tlp_number_of_elements [tlp_index];
+// 	  num_ghovt += f->f_gho[facetype].    tlp_number_of_elements [tlp_index];
+// 	  //num_delvt += f->f_del[facetype].    tlp_number_of_elements [tlp_index];
+// 	}
+//     std::cout << "all the nodes : (sig,gho,del)=("
+// 	 << num_sigvt << "," << num_ghovt << "," << num_delvt
+// 	 << ")\n";
+//     std::cout.flush();
+//   }
+// #endif
+// #ifdef monitor
+// //   access_file << "\n#\t db_update_type_level\n";
+// #endif
+}
+
+void DB_MOVE_ZERO_SIG_TO_GHO ()
+{
+
+  for (int face_type=0; face_type < f->f_sig_adj.size(); face_type++) {
+    
+    for (int vindex=0; vindex < g->TYPES_NUM*g->J_MAX; vindex ++) { // ---- index int tlp vector ----
+      // first elements in the lists before any amendments
+      Node *current_in_sig_list = f->f_sig_adj[face_type].tlp_begin [vindex];
+      Node *next_current;
+      
+      while (NULL != current_in_sig_list) {                         // sweep through all the nodes in sig_adj list
+	next_current = current_in_sig_list->next_tlp;
+	
+	if (current_in_sig_list->id == may_be_deleted_id) {         // put the node into gho list
+	  f->f_sig_adj[face_type].tlp_node_exclude (current_in_sig_list);
+	  f->f_gho[face_type].tlp_node_include_b (current_in_sig_list);
+	}
+	current_in_sig_list = next_current;
+      }
+    }                                                               // ---- index int tlp vector ----
+  }
+}
+
+/*----------------------------------------------------------------------
+  Access to the nodes of the given type and level
+
+  Returns: num, ptr
+  [which is the number of nodes in the list]
+  [the pointer to the first node]
+  ----------------------------------------------------------------------*/
+void DB_GET_INITIAL_TYPE_LEVEL_NODE (const int*const type, const int*const level, const int*const facetype,
+				     int* num, P_SIZE* ptr, const int*const marker)
+{
+  Node* first_node =
+    f->get_initial_type_level_node (*type, *level, *facetype, num, *marker);
+  *ptr = (P_SIZE) first_node;
+
+#ifdef monitor
+  access (first_node);
+#endif
+}
+
+/*----------------------------------------------------------------------
+  Access to the nodes of the given type and level
+  previous_element - previous node of that type and level
+  
+  Returns: next_element
+  [which is the pointer to the next node from the list
+  of the nodes of given type and level, or NULL for the last element]
+  ----------------------------------------------------------------------*/
+void DB_GET_NEXT_TYPE_LEVEL_NODE (const int*const type, const int*const level, const int*const facetype,
+				  const P_SIZE* previous_element, P_SIZE* next_element,
+				  const int*const marker)
+{
+  Node *previous_node, *next_node;
+  previous_node = (Node*) *previous_element;
+  next_node = f->get_next_type_level_node (*type, *level, *facetype, previous_node, *marker);
+  *next_element = (P_SIZE) next_node;
+
+
+#ifdef monitor
+  access (next_node);
+#endif
+}
+
+/*----------------------------------------------------------------------
+  Set values for the part of the vector of function values [1:VAL_NUM]
+  p_in    - pointer to the node
+  i_low   - starting index for the output vector
+  i_high  - ending index
+  f_in    - input vector of function values of size (i_high-i_low+!)
+  
+  Returns: ierror
+  ["ierror=1" in case of success, -1 otherwise]
+  ----------------------------------------------------------------------*/
+void DB_SET_FUNCTION_BY_POINTER (const P_SIZE*const p_in,
+				 const int*const i_low, const int*const i_high,
+				 const Value*const f_in,
+				 int* ierror)
+{
+  Node* node = (Node*) *p_in;
+  for (int i=*i_low-1; i<*i_high; i++) {
+    ((Node*) *p_in)->set_element_of_value_vector(i,*(f_in + i - *i_low + 1));
+    //printf ("%e ",*(f_in + i - *i_low + 1));
+  }
+  //printf ("\n");
+  *ierror = 1;
+
+
+#ifdef monitor
+  access (node);
+#endif
+}
+void DB_SET_IFUNCTION_BY_POINTER (const P_SIZE*const p_in,
+				  const int*const i_low, const int*const i_high,
+				  const int*const f_in,
+				  int* ierror)
+{
+  for (int i=*i_low-1; i<*i_high; i++)
+    ((Node*) *p_in)->set_element_of_ivalue_vector (i,*(f_in + i - *i_low + 1));
+  
+  *ierror = 1;
+
+
+#ifdef monitor
+  access ((Node*) *p_in);
+#endif
+}
+
+/*----------------------------------------------------------------------
+  Get part of the vector of function values [1:VAL_NUM] for the node
+  p_in    - pointer to the node
+  i_low   - starting index for the output vector
+  i_high  - ending index
+  
+  Returns: f_out, ierror
+  [vector of function values of size (i_high-i_low+1) ]
+  ["ierror=1" in case of success, -1 otherwise]
+  If p_in == 0, return 0 vector of function values
+  ----------------------------------------------------------------------*/
+void DB_GET_FUNCTION_BY_POINTER (const P_SIZE*const p_in,
+				 const int*const i_low, const int*const i_high,
+				 Value* f_out, int* ierror)
+{
+  
+  if (*p_in == 0) {                                                 // return 0 vector if input pointer is 0
+    for (int pos=*i_low-1; pos < *i_high; pos++)
+      *(f_out + pos - *i_low + 1) = 0.0;
+
+  } else {                                                          // return function values
+    
+    Value* vals = ((Node*) *p_in)->get_values();
+    for (int pos=*i_low-1; pos < *i_high; pos++)
+      *(f_out + pos - *i_low + 1) = vals [pos];
+  }
+  *ierror = 1;
+
+
+#ifdef monitor
+  access ((Node*) *p_in);
+#endif
+}
+
+void DB_GET_IFUNCTION_BY_POINTER (const P_SIZE*const p_in,
+				  const int*const i_low, const int*const i_high,
+				  int* f_out, int* ierror)
+{
+  if (*p_in == 0) {
+    for (int pos=*i_low-1; pos < *i_high; pos++) {
+      *(f_out + pos - *i_low + 1) = 0;
+    }
+    *ierror = 1;
+    return;
+  } else {
+    Node* node = (Node*) *p_in;
+    int* vals = node->get_ivalues();
+    
+    for (int pos=*i_low-1; pos < *i_high; pos++) {
+      *(f_out + pos - *i_low + 1) = vals [pos];
+    }
+  }
+  *ierror = 1;
+
+
+#ifdef monitor
+  access ((Node*) *p_in);
+#endif
+}
+
+/*------------------------------------------------------------------------
+  Set node ID
+  p_in  - stored in FORTRAN pointer
+  id_in - new ID for the node
+  
+  Returns: ierror
+  ["ierror=1" in case of success, -1 otherwise]
+  ------------------------------------------------------------------------*/
+void DB_SET_ID_BY_POINTER (const P_SIZE*const p_in, const int*const id_in,
+			   int* ierror)
+{
+  Node* node = (Node*) *p_in;
+  int id = *id_in;
+
+//   if (node->level == 0) {                                    // tree roots should be
+//     //printf("\t%d\t%d\t%d\n",node->ii[0], node->ii[1], node->ii[2]);
+//     if ((id & significant_id) || (id & adjacent_id)) {       // at least "adjacent"
+//       //printf("%s\t%d\n","a",node->id);
+//     } else {
+//       id |= adjacent_id;
+//       //printf("%s\t%d\n","b",node->id);
+//       //printf("%s\t%d\n","c",adjacent_id);
+//       //printf("%s\t%d\n","d",id);
+//     }
+//   }
+
+  if ((id & adjacent_id) || (id & significant_id)) {        // if ID is changed to sig/adj
+    Type_level *node_tlp = node->get_tlp(),                 // ...
+      *sig_tlp = &f->f_sig_adj                              // ...
+      [f->calc_face_type_index (node->ii)];                 // ...
+    //printf("%s","aaa\n");
+    if ( node_tlp != sig_tlp ) {                            // and if node was not in sig_adj list
+      if (node_tlp == 0) {
+	node->set_type_level (g->J_TREE, g->J_MAX, g->DIM_NUM);
+      } else {
+	node_tlp->tlp_node_exclude (node);                  // than move it into 
+      }
+      sig_tlp->tlp_node_include_b (node);                   // sig_adj link-list
+    }
+  }
+  
+  node->id  = id;
+  *ierror = 1;
+  
+
+#ifdef monitor
+  access (node);
+#endif
+}
+
+/*--------------------------------------------------------------------------
+  Get node ID
+  p_in - stored in FORTRAN pointer
+  
+  Returns: id_out, ierror
+  [node ID, integer]
+  ["ierror=1" in case of success, -1 otherwise]
+  --------------------------------------------------------------------------*/
+void DB_GET_ID_BY_POINTER (const P_SIZE*const p_in,
+			   int* id_out, int* ierror)
+{
+  *id_out = ((Node*) *p_in)->id;
+  *ierror = 1;
+  
+
+
+#ifdef monitor
+  access ((Node*) *p_in);
+#endif
+}
+
+/*--------------------------------------------------------------------------
+  Get vector of coordinates
+  p_in   -  stored in FORTRAN pointer
+  
+  Returns: x, ierror
+  [the vector of coordinates, in the units of the finest level J_max]
+  [ierror=1 in case of success, -1 otherwise]
+  --------------------------------------------------------------------------*/
+void DB_GET_COORDINATES_BY_POINTER (const P_SIZE*const p_in,
+				    int *x, int *ierror)
+{
+  for (int i=0; i<g->DIM_NUM; i++)
+    *(x+i) = ((Node*) *p_in)->ii [i];
+  *ierror = 1;
+
+  
+#ifdef monitor
+  access ((Node*) *p_in);
+#endif
+}
+
+/*----------------------------------------------------------------------
+  Test the presence of a node
+  x[dim] - coordinates, in the units corresponding to node's level
+  level  - the level
+  
+  Returns: ptr
+  [which is the pointer to the existing node, or NULL]
+  ----------------------------------------------------------------------*/
+void DB_TEST_NODE (const int*const x, const int*const level,
+		   P_SIZE* ptr)
+{
+  *ptr = f->test_by_coordinates (x, *level);
+
+#ifdef monitor
+  access (a);
+#endif
+}
+// extern "C" void db_test_node_1 (const int *x, const int *level,
+// 		P_SIZE* ptr)
+// {
+//   Node *a;
+//   int out = f->test_by_coordinates_1 (x, *level, a);
+//   *ptr = (P_SIZE) a;
+// }
+
+// /*----------------------------------------------------------------------
+//   Delete the node
+//   x[dim] - coordinates, in the units corresponding to node's level
+//   level  - the level
+//   Will not delete: 1) tree root, 2) node with children,
+//   3) any node which ID != may_be_deleted_id.
+//   Returns: out
+//   [which is the number of nodes deleted]
+//   ----------------------------------------------------------------------*/
+// void db_delete_node (const int *x, const int *level,
+// 		  int* out)
+// {
+//   Node *a = NULL;
+//   *out = f->action_by_coordinates(x, *level, del_1_action, a, 0);
+// }
+
+/*----------------------------------------------------------------------
+  Add the node
+  x[dim] - coordinates, in the units corresponding to node's level
+  level  - the level
+  id_in  - ID for the node created
+
+  Returns: out, ptr
+  [which is the number of nodes created, including all new intermediate nodes]
+  [integer pointer to the node created, or existing already, or NULL if error]
+  ----------------------------------------------------------------------*/
+void DB_ADD_NODE (const int*const x, const int*const level,
+		  int* out, P_SIZE* ptr, const int*const id_in, const int*const front)
+{
+  Node *a;
+  *out = f->add_by_coordinates (x, *level, a, *id_in, (bool) *front);
+  *ptr = (P_SIZE) a;
+
+#ifdef monitor
+  access (a);
+#endif
+}
+
+/*----------------------------------------------------------------------
+  Cleans the memory occupied by the database, completely
+  ----------------------------------------------------------------------*/
+void DB_FINALIZE ()
+{
+  printf ("Warninig: DB_finalize has not been tested,\n");
+  printf ("          memory leaks might occur!\n");
+
+  delete amr;           // OK
+  //delete f;
+#ifdef xgraphics
+  delete XG;            // OK
+#endif
+  delete m;             // OK
+  delete g;             // OK
+}
+
+/*----------------------------------------------------------------------
+  Initialization of the database.
+  m[dim] - number of points at the coarsest level, which is level 1
+  p[dim] - periodicity marker (1 - periodic)
+  j_tree - tree roots are the nodes of that level
+  j_max  - maximum level of the mesh
+  dim    - space dimension of the mesh (1,2,3,etc)
+  f_num  - the size of real function vector
+  if_num - the size of integer function vector
+  
+  ierror - number of errors occurred
+  ----------------------------------------------------------------------*/
+void DB_DECLARE_GLOBALS (const int* m, const int* p,
+			 const int* j_tree, const int* j_max,
+			 const int* dim,
+			 const int* f_num, const int* if_num,
+			 int *ierror)
+{
+  g = new Global_variables (m, p, *j_tree, *j_max, *f_num, *if_num, *dim);
+  ::m = new Memory_management (*dim, *f_num, *if_num);
+
+#ifdef xgraphics
+  {
+    int rad = 8;
+    
+    XG = new (Xgraphics) (g->FINEST_MESH[0]*rad,  // x-resolution
+			  g->FINEST_MESH[1]*rad,  // y-resolution
+			  true,                        // filled
+			  rad,                         // radius
+			  g->J_MAX);                   // number of colors
+    
+    XG->xprint_mesh (g->FINEST_MESH[0],
+		     g->FINEST_MESH[1],
+		     g->J_MAX,
+		     g->J_TREE);                   // print mesh at root level
+    XG->xprint_scale (g->J_MAX);                   // print colored scale
+  }
+#endif
+  
+  int *x = new int [*dim];
+  for (int i=0; i<*dim; i++)
+    x[i] = m[i] << (*j_tree-1);
+  
+  f = new Forest(x,g,::m);
+  delete [] x;
+  *ierror = 0;
+  
+  amr = new AMR (f,g);
+  
+  // #ifdef monitor
+  //   access_file.open ("access.dat");
+  //   if (!access_file) {
+  //     std::cout << "Cannot open access.dat\n";
+  //     exit(1);
+  //   }
+  // #endif
+}
+
+/*----------------------------------------------------------------------
+  Reshuffle functions
+  ----------------------------------------------------------------------*/
+extern "C" void BD_RESHUFFLE_1 ()
+{
+  f->reshuffle();
+}
