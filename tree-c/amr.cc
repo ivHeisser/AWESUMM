@@ -140,7 +140,10 @@ void AMR::write_amr_plot3d (const char* c, const char* ft) {
     write_amr ( c,ft );
     return;
   }
-
+  
+  for ( int i=0; i<size*3; ++i )
+    arrayf[i] = 0.0;
+    
   // write data into temporary arrays
   set_points_plot3d (1,arrayf,variables);
 
@@ -158,8 +161,17 @@ void AMR::write_amr_plot3d (const char* c, const char* ft) {
 	      h[0],h[1],h[2] );
     fprintf ( f3, "%d %d %d %d\n", q[0],q[1],q[2],q[3] );
     int i;
-    for ( i=0; i<size*3; ++i )
-      fprintf (f2, "%d ", (int) arrayf[i]);
+
+//     for ( i=0; i<size*3; ++i )
+//       printf ("%f ",  arrayf[i]);
+//     exit (0);
+
+    if (COORD_INTEGER)
+      for ( i=0; i<size*3; ++i )
+	fprintf (f2, "%d ", (int) arrayf[i]);
+    else
+      for ( i=0; i<size*3; ++i )
+	fprintf (f2, "%f ",  arrayf[i]);
     fprintf (f2, "\n");
     for ( i=0; i<size*(g->VAL_NUM+g->VAL_NUM_I); ++i )
       fprintf ( f3, "%f ", variables[i]);
