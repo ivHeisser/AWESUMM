@@ -131,7 +131,7 @@ void AMR::write_amr_plot3d (const char* c, const char* ft) {
   set_points_plot3d (0);
   
   // allocate all the required variables
-  float *arrayf = (float*) malloc ( sizeof(float)*size*3 );
+  float *arrayf = (float*) calloc ( size*3, sizeof(float) );
   float *variables = (float*) malloc ( sizeof(float)*size*(g->VAL_NUM+g->VAL_NUM_I) );
   if ( (arrayf == 0) || (variables == 0) ) {
     fprintf(stderr,  "Warning: not enougth memory for PLOT3D writing, trying VTK ...\n");
@@ -140,9 +140,6 @@ void AMR::write_amr_plot3d (const char* c, const char* ft) {
     write_amr ( c,ft );
     return;
   }
-  
-  for ( int i=0; i<size*3; ++i )
-    arrayf[i] = 0.0;
     
   // write data into temporary arrays
   set_points_plot3d (1,arrayf,variables);
@@ -161,11 +158,6 @@ void AMR::write_amr_plot3d (const char* c, const char* ft) {
 	      h[0],h[1],h[2] );
     fprintf ( f3, "%d %d %d %d\n", q[0],q[1],q[2],q[3] );
     int i;
-
-//     for ( i=0; i<size*3; ++i )
-//       printf ("%f ",  arrayf[i]);
-//     exit (0);
-
     if (COORD_INTEGER)
       for ( i=0; i<size*3; ++i )
 	fprintf (f2, "%d ", (int) arrayf[i]);
