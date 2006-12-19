@@ -35,12 +35,13 @@ PROGRAM res2vis
   CHARACTER(LEN=1) :: asci_or_binary                    ! control parameters
   LOGICAL :: VTK_OUTPUT, PLOT_3D_OUTPUT, &              !
        IS_BINARY, SINGLE_FILE, TRANSFORM_TO_REAL, &     !
-       COORD_INTEGER                                    !
+       COORD_INTEGER, MAKE_TETRAHEDRA, &                !
+       CGNS_OUTPUT
   INTEGER :: itmp                                       ! temporal variable
   REAL*8,ALLOCATABLE :: xx_c(:)                         ! array to pass to C subroutines
-       
-
-
+  
+  
+  
   
   IF( iargc() < 2 ) THEN
      CALL usage
@@ -48,9 +49,9 @@ PROGRAM res2vis
      CALL read_file_type (VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, eps_filter, eps_num, &
           SINGLE_FILE, input_file_name, output_file_name, generic_name, &
           begin_station_num, end_station_num, step_station_num, &
-          eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER )
+          eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT)
   END IF
-  
+
   !
   !-- Loop through each data file
   !
@@ -112,7 +113,7 @@ PROGRAM res2vis
              TRIM(ADJUSTL(u_variable_names(i))), LEN(TRIM(ADJUSTL(u_variable_names(i)))) )
      END DO
      
-
+     
      ! add all significant nodes and make the data non-periodic
      CALL aux_1 ( n_var, prd, eps_max_level, db_j_max )
      ! clear the memory after READ_SOLUTION
@@ -125,17 +126,23 @@ PROGRAM res2vis
      ELSE
         asci_or_binary = 'a'
      END IF
+     IF (MAKE_TETRAHEDRA) THEN
+        itmp = 1
+     ELSE
+        itmp = 0
+     END IF
      
-     
-
      IF (VTK_OUTPUT) THEN
         CALL DB_write_amr_comment ( TRIM(ADJUSTL(input_file_name)), LEN(TRIM(ADJUSTL(input_file_name))) )
-        CALL DB_amr_vtk_write ( TRIM(ADJUSTL(tmp)), LEN(TRIM(ADJUSTL(tmp))), asci_or_binary )
+        CALL DB_amr_vtk_write ( TRIM(ADJUSTL(tmp)), LEN(TRIM(ADJUSTL(tmp))), asci_or_binary, itmp )
      END IF
      IF (PLOT_3D_OUTPUT) THEN
         ! no comments or variable names seems
         ! to be possible in PLOT3D files
-        CALL DB_amr_plot3d_write ( TRIM(ADJUSTL(tmp)), LEN(TRIM(ADJUSTL(tmp))), asci_or_binary )
+        CALL DB_amr_plot3d_write ( TRIM(ADJUSTL(tmp)), LEN(TRIM(ADJUSTL(tmp))), asci_or_binary, itmp )
+     END IF
+     IF (CGNS_OUTPUT) THEN
+        CALL DB_amr_cgns_write ( TRIM(ADJUSTL(tmp)), LEN(TRIM(ADJUSTL(tmp))), asci_or_binary, itmp  )
      END IF
      
      

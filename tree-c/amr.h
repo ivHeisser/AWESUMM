@@ -16,7 +16,6 @@
 #include <list>
 #include "tree.h"
 
-
 /* -------------------------------------------------------------------------- */
 /*   Define "SIMPLE_AMR" in order to ignore incomplete cells                  */
 /*   during AMR output. In this case it is not necessary to call              */
@@ -35,13 +34,8 @@
 //#define AMRTREE_FILE_NAME2 "tll_cell"
 
 
-/* -------------------------------------------------------------------------- */
-/*   define MAKE_TETRAHEDRA 1 to produce 6 VTK_TETRA for each AMR cell        */
-/*   define MAKE_TETRAHEDRA 0 to produce 1 VTK_VOXEL for each AMR cell        */
-/* -------------------------------------------------------------------------- */
-#define MAKE_TETRAHEDRA 1
 
-#define RANDYSNUMBER 0          // Randy's magic number for PLOT3D files
+#define RANDYSNUMBER 2          // Randy's magic number for PLOT3D files
 #define SN_MAX 4                // max number of variables is 10^SN_MAX-1
 
 /* ----------------------------------------------------------------------------- */
@@ -87,13 +81,16 @@ class AMR {
   ~AMR ();
   void write_amr (const char*, const char*);
   void write_amr_plot3d (const char*, const char*);
+  void write_amr_cgns (const char*);
   void set_string_header (const char*);
   void set_coord_integer (const int c_) { COORD_INTEGER = (bool) c_; } 
   void set_coord_vector (const int, const int, const double*);           // set coordinates xx()
   void set_point_data_names (const int, char*);                          // set data names
+  void set_param (const int c_) { IS_TETRAHEDRA = (bool) c_; }
  private:
   bool IS_BIG_ENDIAN;                       // if the system big endian
   bool COORD_INTEGER;                       // coordinates will be integer grid values
+  bool IS_TETRAHEDRA;                       // (true) 6 VTK_TETRA, (false) 1 VTK_VOXEL for each AMR cell
   Forest *f;
   const Global_variables *g;
 
@@ -109,7 +106,7 @@ class AMR {
 
   void set_points (FILE*, const bool,        // write points and set their vID's
 		   const int val_index=-1);
-  void set_cells (FILE*, const bool, const int format=0);          // write cells
+  void set_cells (FILE*, const bool, const int format=0);          // write cells, VTK by default
   void vtk_print_point (Node*, FILE*, const bool);
   void create_box_tree ();
   void set_point_data (FILE*, const bool);                         // write point data
@@ -126,7 +123,8 @@ class AMR {
   
   inline float get_coord (int*, int);       // transform integer coordinates into required format
   float* xx [DIM_MAX];                      // similar to xx FORTRAN coordinates
-  int nxyz[DIM_MAX];
+  int nxyz[DIM_MAX];                        // similar to nxyz
+  int* ielem;                               // CGNS connectivity
 };
 
 

@@ -4,6 +4,10 @@ $(error Please define WLT_COMPILE_HOSTNAME)
 endif
 include $(TOP)makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 
+ifeq ($(SUPPORT_CGNS),YES)
+CCFLAG += -DCGNS_LIB -I $(CGNSINC)
+LINKLIB += -L $(CGNSLIBDIR) -lcgns
+endif
 
 # Define rule to make f90 files
 %.o : ../../%.f90

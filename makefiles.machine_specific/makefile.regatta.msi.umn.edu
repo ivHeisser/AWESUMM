@@ -141,12 +141,18 @@ LIB_LAPACK =
 
 # set flag to YES if we support the netcdf library on this machine
 # if we do not set it to NO
-SUPPORT_HDF =  NO #( YES or NO)
 
+SUPPORT_HDF=NO
 HDFLIBDIR = /usr/local/hdf-4.1.2/lib
 # Location of HDF library
 HDFINC    = /usr/local/hdf-4.1.2/include
 # Location of HDF includes
+
+# CGNS library has been compiled on scales with "--with-fortran=LOWERCASE --enable-lfs --enable-64bit"
+SUPPORT_CGNS=YES
+CGNSLIBDIR = $(HOME)/local/cgnslib/lib/
+CGNSINC = $(HOME)/local/cgnslib/include/
+
 
 
 

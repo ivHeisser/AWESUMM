@@ -14,6 +14,10 @@
 #include <string>
 #include "amr.h"
 
+#ifdef CGNS_LIB
+#include "cgnslib.h"
+#endif
+
 
 /*
   Data will be written in VTK binary or ASCI
@@ -23,7 +27,8 @@
 //-----------------------------------------------------------------------------------
 // Set initial state variables
 AMR::AMR (Forest *f_, const Global_variables *g_ ) :
-  f(f_), g(g_), string_header("#"), size(0), cells(0), COORD_INTEGER(0)
+  f(f_), g(g_), string_header("#"), size(0), cells(0), COORD_INTEGER(0), IS_TETRAHEDRA(0),
+  ielem(0)
 {
   switch (g->DIM_NUM) {
   case 1:
@@ -58,6 +63,8 @@ AMR::AMR (Forest *f_, const Global_variables *g_ ) :
 AMR::~AMR () {
   for (int i=0; i<g->DIM_NUM; ++i)
     delete [] xx[i];
+  if (ielem)
+    delete [] ielem;
 }
 
 //-----------------------------------------------------------------------------------
@@ -71,6 +78,7 @@ void AMR::set_coord_vector (const int len_, const int dim_, const double* xx_) {
   int i;
   for ( i=0; i<len_+1; ++i)
     xx[dim_-1][i] = (float) xx_[i];
+  
 }
 
 //-----------------------------------------------------------------------------------
@@ -82,6 +90,126 @@ inline float AMR::get_coord (int*ii, int i) {
   else
     return xx[i][ii[i]];
 }
+
+//-----------------------------------------------------------------------------------
+// Write data in CGNS format
+// using CGNS library
+void AMR::write_amr_cgns (const char* c) {
+
+#ifndef CGNS_LIB
+  printf ("The code has not been compiled to support CGNS format.\n");
+  printf (" Please update machine specific makefile to provide\n");
+  printf (" the correct path to CGNS library and recompile the code.\n");
+  exit (1);
+#else // CGNS_LIB
+  
+  const char ft[] = "b";
+  switch (g->DIM_NUM) {
+  case 1:
+    write_amr ( c,ft );
+    return;
+  case 2:
+  case 3: 
+    break;
+  default:
+    return;
+  }
+  
+  std::string cgns_name = c;       // generic file name
+  cgns_name += ".cgns";
+  int index_file,                  // CGNS file index
+    index_base,                    // CGNS base index
+    index_zone,                    // CGNS zone index
+    index_coord,                   // CGNS coordinate index
+    index_section,                 // CGNS section index
+    index_solution,                // CGNS solution index
+    cell_dim,                      // Dimension of the cells; 3 for volume cells, 2 for surface cells.
+    phys_dim;                      // Number of coordinates required to define a vector in the field
+  char *basename = "Base",
+    *zonename = "Zone";
+  
+  printf ("Opening file %s ... ",cgns_name.c_str());
+  fflush (stdout);
+  if (cg_open( cgns_name.c_str(), MODE_WRITE, &index_file ))
+    cg_error_exit();
+  
+  cell_dim = phys_dim = g->DIM_NUM;
+  if (cg_base_write( index_file, basename, cell_dim, phys_dim, &index_base ))
+    cg_error_exit();
+
+  // count the number of points
+  set_points_plot3d (0);
+  float *arrayf = (float*) calloc ( size*3, sizeof(float) );
+  float *variables = (float*) malloc ( sizeof(float)*size*(g->VAL_NUM+g->VAL_NUM_I) );
+  if ( (arrayf == 0) || (variables == 0) ) {
+    fprintf(stderr,  "Error: not enougth memory for CGNS writing\n");
+    exit (1);
+  }
+  // write coordinates and function values into temporary arrays
+  set_points_plot3d (1,arrayf,variables);
+  // compute and write connectivity information
+  set_cells (0,0,2);                      // CGNS format
+  
+  int *isize = (int*) calloc ( 3*g->DIM_NUM, sizeof(int) );
+  for (int i=0; i<g->DIM_NUM; ++i) {
+    isize[3*i+0] = size;
+    isize[3*i+1] = cells;
+    isize[3*i+2] = 0;
+  }
+  
+  if (cg_zone_write( index_file, index_base, zonename, isize, Unstructured, &index_zone ))
+    cg_error_exit();
+  if (cg_coord_write( index_file, index_base, index_zone, RealSingle, "CoordinateX", &arrayf[0], &index_coord ))
+    cg_error_exit();
+  if (cg_coord_write( index_file, index_base, index_zone, RealSingle, "CoordinateY", &arrayf[size], &index_coord ))
+    cg_error_exit();
+  if (g->DIM_NUM == 3)
+    if (cg_coord_write( index_file, index_base, index_zone, RealSingle, "CoordinateZ", &arrayf[size+size], &index_coord ))
+      cg_error_exit();
+  
+  ElementType_t element_type;
+  if (g->DIM_NUM == 3)
+    if (IS_TETRAHEDRA)
+      element_type = TETRA_4;
+    else
+      element_type = HEXA_8;
+  else
+    if (IS_TETRAHEDRA)
+      element_type = TRI_3;
+    else
+      element_type = QUAD_4; 
+
+  if (cg_section_write( index_file, index_base, index_zone, "Cell", element_type, 1, cells, 0, ielem, &index_section ))
+    cg_error_exit();
+  
+  if (cg_sol_write( index_file, index_base, index_zone, "Solution", Vertex, &index_solution ))
+    cg_error_exit();
+
+  for (int i=0; i<g->VAL_NUM+g->VAL_NUM_I; ++i) {
+    int index_field;
+    if (cg_field_write( index_file, index_base, index_zone, index_solution, RealSingle, data_names[i].c_str(), variables, &index_field ))
+      cg_error_exit();
+  }
+  
+  if (cg_close( index_file ))
+    cg_error_exit();
+  
+  // deallocate lists
+  final_box_list.clear ();
+  box_list.clear ();
+  next_box_list.clear ();
+  
+  printf ("done\n");
+  fflush (stdout);
+  // Set internal AMR state ready for another writing
+  size = 0;
+  cells = 0;
+  free (isize);
+  free (arrayf);
+  free (variables);
+#endif // CGNS_LIB
+}
+
 
 //-----------------------------------------------------------------------------------
 // Write data in PLOT3D ASCI or binary file
@@ -180,31 +308,35 @@ void AMR::write_amr_plot3d (const char* c, const char* ft) {
   // compute and write connectivity information
   set_cells (f2, is_binary, 1);                     // in PLOT3D format
 
+  // set grid file header
+  int hf[3];
+  hf[0] = size;
+  if (g->DIM_NUM == 3) {
+    hf[1] = 0;
+    if (IS_TETRAHEDRA)
+      hf[2] = cells;      // 3D, cells == number_of_tetrahedra
+    else
+      hf[2] = cells*6;    // 3D, cells == number_of_boxes
+  } else {
+    hf[2] = 0;
+    if (IS_TETRAHEDRA)
+      hf[1] = cells;      // 2D, cells == number_of_triangles
+    else
+      hf[1] = cells*2;    // 2D, cells == number_of_boxes
+  }
+  
   // write Randy's magic numbers
   int rmn = RANDYSNUMBER;
-
-  int number_of_cells;
-  if (g->DIM_NUM == 3)
-    number_of_cells = cells;
-  else
-    number_of_cells = cells*2;
-  
   if ( is_binary ) {
-    for ( int i=number_of_cells; i>0; --i )
+    for ( int i=hf[g->DIM_NUM-1]; i>0; --i )
       fwrite ( &rmn, sizeof(int), 1, f2 );
   } else {
-    for ( int i=number_of_cells; i>0; --i )
+    for ( int i=hf[g->DIM_NUM-1]; i>0; --i )
       fprintf ( f2,"%d ", rmn);
     fprintf ( f2,"\n");
   }
-
-  // correct the header of the grid file
-  int hf[3] = { size, number_of_cells, number_of_cells };
-  if (g->DIM_NUM == 3)
-    hf[1] = 0;
-  else
-    hf[2] = 0;
   
+  // correct the header of the grid file
   rewind (f2);
   if ( is_binary )
     fwrite ( hf, sizeof(int), 3, f2 );
@@ -264,7 +396,10 @@ void AMR::write_amr (const char* c, const char* file_type) {
       fprintf (f,  "\n");
       
       for (itr = rec.begin(); itr != rec.end(); ++itr) {
-	fprintf (f,  "%e\t",get_coord ( itr->node->ii,0 ));     // write real coordinate
+	if (COORD_INTEGER)
+      	  fprintf (f,  "%d\t", itr->node->ii[0]);             // integer coordinate
+	else
+	  fprintf (f,  "%e\t",get_coord ( itr->node->ii,0 )); // real coordinate
 	int i;
 	for ( i=0; i<g->VAL_NUM; ++i)                        // write real function
 	  fprintf (f,  "%e\t",itr->node->val[i]);
@@ -330,13 +465,18 @@ void AMR::write_amr (const char* c, const char* file_type) {
     fprintf (f,  "POINTS %10d float\n", size);
   fsetpos (f,&end_pos);                                   // continue
   fgetpos (f,&cells_pos);
-
-  static const int MULT = 
-#if ( MAKE_TETRAHEDRA == 1 )
-    5;
-#else
-    9;
-#endif
+  
+  int MULT;
+  if (g->DIM_NUM == 2)
+    if (IS_TETRAHEDRA)
+      MULT = 4;             // VTK_TRIANGLE
+    else
+      MULT = 5;             // VTK_PIXEL
+  else
+    if (IS_TETRAHEDRA)
+      MULT = 5;             // VTK_TETRA
+    else
+      MULT = 9;             // VTK_VOXEL
   
   printf ("cells ... ");
   fflush (stdout);
@@ -429,17 +569,17 @@ inline float AMR::FloatSwap( float f ) {
 //-----------------------------------------------------------------------------------
 // Count all the cells and
 // write them into VTK file
-// in VTK (format==0) or Plot3D (format==1) file format.
+// in VTK (format==0) or Plot3D (format==1) file format, or
+// allocate CGNS array (format==2)
 void AMR::set_cells (FILE *file, const bool binary, const int format) {
-  // called from 2-3D section only
-  if ((g->DIM_NUM != 2) && (g->DIM_NUM != 3))
+  
+  if ((g->DIM_NUM != 2) && (g->DIM_NUM != 3))           // called from 2-3D section only
     return;
-
+  
   final_box_list.clear ();
   box_list.clear ();
   next_box_list.clear ();
-  // create and count the boxes
-  create_box_tree();
+  create_box_tree();                                    // create boxes, set AMR::cells
   
   switch (format) {
   case 0:                      // VTK format
@@ -460,46 +600,54 @@ void AMR::set_cells (FILE *file, const bool binary, const int format) {
 	    0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0};
 
 	
-	if (g->DIM_NUM == 3) {
-#if ( MAKE_TETRAHEDRA == 1 )                              // six VTK_TETRA cells
-	  point_index [4] = P_(5);                        // for each box
-	  point_index [5] = htonl(4);
-	  point_index [6] = P_(1);
-	  point_index [7] = P_(3);
-	  point_index [8] = P_(2);
-	  point_index [9] = P_(5);
-	  point_index [10] = htonl(4);
-	  point_index [11] = P_(0);
-	  point_index [12] = P_(2);
-	  point_index [13] = P_(4);
-	  point_index [14] = P_(5);
-	  point_index [15] = htonl(4); 
-	  point_index [16] = P_(2);
-	  point_index [17] = P_(6);
-	  point_index [18] = P_(4);
-	  point_index [19] = P_(5);
-	  point_index [20] = htonl(4);
-	  point_index [21] = P_(3);
-	  point_index [22] = P_(7);
-	  point_index [23] = P_(2);
-	  point_index [24] = P_(5);
-	  point_index [25] = htonl(4); 
-	  point_index [26] = P_(7);
-	  point_index [27] = P_(6);
-	  point_index [28] = P_(2);
-	  point_index [29] = P_(5);
-	  fwrite (point_index, sizeof(int), 30, file);
-#else
-	  point_index [0] = htonl(8);                  // one VTK_VOXEL cell
-	  point_index [5] = P_(4);                     // for each box
-	  point_index [6] = P_(5);
-	  point_index [7] = P_(6);
-	  point_index [8] = P_(7);
-	  fwrite (point_index, sizeof(int), 9, file);
-#endif
-	} else {                                         // one VTK_PIXEL cell
-	  fwrite (point_index, sizeof(int), 5, file);    // for each box
-	}
+	if (g->DIM_NUM == 3) 
+	  if (IS_TETRAHEDRA) {                              // six VTK_TETRA cells
+	    point_index [4] = P_(5);                        // for each 3D box
+	    point_index [5] = htonl(4);
+	    point_index [6] = P_(1);
+	    point_index [7] = P_(3);
+	    point_index [8] = P_(2);
+	    point_index [9] = P_(5);
+	    point_index [10] = htonl(4);
+	    point_index [11] = P_(0);
+	    point_index [12] = P_(2);
+	    point_index [13] = P_(4);
+	    point_index [14] = P_(5);
+	    point_index [15] = htonl(4); 
+	    point_index [16] = P_(2);
+	    point_index [17] = P_(6);
+	    point_index [18] = P_(4);
+	    point_index [19] = P_(5);
+	    point_index [20] = htonl(4);
+	    point_index [21] = P_(3);
+	    point_index [22] = P_(7);
+	    point_index [23] = P_(2);
+	    point_index [24] = P_(5);
+	    point_index [25] = htonl(4); 
+	    point_index [26] = P_(7);
+	    point_index [27] = P_(6);
+	    point_index [28] = P_(2);
+	    point_index [29] = P_(5);
+	    fwrite (point_index, sizeof(int), 30, file);
+	  } else {
+	    point_index [0] = htonl(8);                  // one VTK_VOXEL cell
+	    point_index [5] = P_(4);                     // for each 3D box
+	    point_index [6] = P_(5);
+	    point_index [7] = P_(6);
+	    point_index [8] = P_(7);
+	    fwrite (point_index, sizeof(int), 9, file);
+	  }
+	else
+	  if (IS_TETRAHEDRA) {                             // two VTK_TRIANGLE cell
+	    point_index [0] = htonl(3);                    // for each 2D box
+	    point_index [4] = htonl(3);
+	    point_index [5] = P_(2);
+	    point_index [6] = P_(3);
+	    point_index [7] = P_(1);
+	    fwrite (point_index, sizeof(int), 8, file);
+	  } else {                                         // one VTK_PIXEL cell
+	    fwrite (point_index, sizeof(int), 5, file);    // for each 2D box
+	  }
 	
 #undef P_                                                    // Some typing acceleration
 	
@@ -513,21 +661,25 @@ void AMR::set_cells (FILE *file, const bool binary, const int format) {
 #error Please rename already defined local macros P_         //
 #endif                                                       //
 	
-	if (g->DIM_NUM == 2) {
-	  fprintf (file,  "4 %d %d %d %d ", P_(0),P_(1),P_(2),P_(3) );
-	} else {
-#if ( MAKE_TETRAHEDRA == 1 )
-	  fprintf (file,  "4 %d %d %d %d ", P_(0), P_(1), P_(2), P_(5) );
-	  fprintf (file,  "4 %d %d %d %d ", P_(1), P_(3), P_(2), P_(5) );
-	  fprintf (file,  "4 %d %d %d %d ", P_(0), P_(2), P_(4), P_(5) );
-	  fprintf (file,  "4 %d %d %d %d ", P_(2), P_(6), P_(4), P_(5) );
-	  fprintf (file,  "4 %d %d %d %d ", P_(3), P_(7), P_(2), P_(5) );
-	  fprintf (file,  "4 %d %d %d %d ", P_(7), P_(6), P_(2), P_(5) );
-#else
-	  fprintf (file,  "8 %d %d %d %d %d %d %d %d ",
-		   P_(0), P_(1), P_(2), P_(3), P_(4), P_(5), P_(6), P_(7) );
-#endif
-	}
+	if (g->DIM_NUM == 2)
+	  if (IS_TETRAHEDRA) {
+	    fprintf (file,  "3 %d %d %d 3 %d %d %d ", P_(0),P_(1),P_(2),P_(2),P_(3),P_(1) );
+	  } else {
+	    fprintf (file,  "4 %d %d %d %d ", P_(0),P_(1),P_(2),P_(3) );
+	  }
+	else
+	  if (IS_TETRAHEDRA) {
+	    fprintf (file,  "4 %d %d %d %d ", P_(0), P_(1), P_(2), P_(5) );
+	    fprintf (file,  "4 %d %d %d %d ", P_(1), P_(3), P_(2), P_(5) );
+	    fprintf (file,  "4 %d %d %d %d ", P_(0), P_(2), P_(4), P_(5) );
+	    fprintf (file,  "4 %d %d %d %d ", P_(2), P_(6), P_(4), P_(5) );
+	    fprintf (file,  "4 %d %d %d %d ", P_(3), P_(7), P_(2), P_(5) );
+	    fprintf (file,  "4 %d %d %d %d ", P_(7), P_(6), P_(2), P_(5) );
+	  } else {
+	    fprintf (file,  "8 %d %d %d %d %d %d %d %d ",
+		     P_(0), P_(1), P_(2), P_(3), P_(4), P_(5), P_(6), P_(7) );
+	  }
+	
 	
       }
 #undef P_                                                    // Some typing acceleration
@@ -536,13 +688,18 @@ void AMR::set_cells (FILE *file, const bool binary, const int format) {
     // write cell types
     {
       fprintf (file,  "\nCELL_TYPES %d\n", cells);
-#if ( MAKE_TETRAHEDRA == 1 )
-      const int cell_type[2] = { htonl(8), htonl(10) };    // 2D and 3D cell types, binary
-      const int cell_type_a[2] = { 8, 10 };                // ...                 , ASCI
-#else
-      const int cell_type[2] = { htonl(8), htonl(11) };    // 2D and 3D cell types, binary
-      const int cell_type_a[2] = { 8, 11 };                // ...                 , ASCI
-#endif
+      int cell_type[2], cell_type_a[2];
+      if (IS_TETRAHEDRA) {
+	cell_type[0] = htonl(5);                             // 2D and 3D cell types, binary
+	cell_type[1] = htonl(10);
+	cell_type_a[0] = 5;                                  // ...                 , ASCI
+	cell_type_a[1] = 10;
+      } else {
+	cell_type[0] = htonl(8);                             // 2D and 3D cell types, binary
+	cell_type[1] = htonl(11);
+	cell_type_a[0] = 8;                                  // ...                 , ASCI
+	cell_type_a[1] = 11;
+      }
       if (binary)
 	for (int i=0; i<cells; ++i )
 	  fwrite (&cell_type[g->DIM_NUM-2], sizeof(int), 1, file);
@@ -610,6 +767,78 @@ void AMR::set_cells (FILE *file, const bool binary, const int format) {
     fclose (fb2);
 #endif
     break;
+    
+  case 2:  // CGNS format
+    int size_of_ielem;        // number of vertexices per box
+    if (g->DIM_NUM == 3)
+      if (IS_TETRAHEDRA)
+	size_of_ielem = 24;
+      else
+	size_of_ielem = 8;
+    else
+      if (IS_TETRAHEDRA)
+	size_of_ielem = 6;
+      else
+	size_of_ielem = 4;
+    ielem = new int [size_of_ielem*cells];
+    if (!ielem) {
+      fprintf(stderr,  "Error: not enougth memory for CGNS connectivity\n");
+      exit (1);
+    }
+    int ielemnum = 0;
+    for ( it = final_box_list.begin (); it != final_box_list.end (); ++it, ++ielemnum ) {
+      if (g->DIM_NUM == 3)
+	if (IS_TETRAHEDRA) {
+	  ielem[size_of_ielem*ielemnum   ] = it->p[0]->vid+1;
+	  ielem[size_of_ielem*ielemnum+1 ] = it->p[1]->vid+1;
+	  ielem[size_of_ielem*ielemnum+2 ] = it->p[2]->vid+1;
+	  ielem[size_of_ielem*ielemnum+3 ] = it->p[5]->vid+1;
+	  ielem[size_of_ielem*ielemnum+4 ] = it->p[1]->vid+1;
+	  ielem[size_of_ielem*ielemnum+5 ] = it->p[3]->vid+1;
+	  ielem[size_of_ielem*ielemnum+6 ] = it->p[2]->vid+1;
+	  ielem[size_of_ielem*ielemnum+7 ] = it->p[5]->vid+1;
+	  ielem[size_of_ielem*ielemnum+8 ] = it->p[0]->vid+1;
+	  ielem[size_of_ielem*ielemnum+9 ] = it->p[2]->vid+1;
+	  ielem[size_of_ielem*ielemnum+10] = it->p[4]->vid+1;
+	  ielem[size_of_ielem*ielemnum+11] = it->p[5]->vid+1;
+	  ielem[size_of_ielem*ielemnum+12] = it->p[2]->vid+1;
+	  ielem[size_of_ielem*ielemnum+13] = it->p[6]->vid+1;
+	  ielem[size_of_ielem*ielemnum+14] = it->p[4]->vid+1;
+	  ielem[size_of_ielem*ielemnum+15] = it->p[5]->vid+1;
+	  ielem[size_of_ielem*ielemnum+16] = it->p[3]->vid+1;
+	  ielem[size_of_ielem*ielemnum+17] = it->p[7]->vid+1;
+	  ielem[size_of_ielem*ielemnum+18] = it->p[2]->vid+1;
+	  ielem[size_of_ielem*ielemnum+19] = it->p[5]->vid+1;
+	  ielem[size_of_ielem*ielemnum+20] = it->p[7]->vid+1;
+	  ielem[size_of_ielem*ielemnum+21] = it->p[6]->vid+1;;
+	  ielem[size_of_ielem*ielemnum+22] = it->p[2]->vid+1;
+	  ielem[size_of_ielem*ielemnum+23] = it->p[5]->vid+1;
+	} else {
+	  ielem[(ielemnum<<3)  ] = it->p[0]->vid+1;
+	  ielem[(ielemnum<<3)+1] = it->p[1]->vid+1;
+	  ielem[(ielemnum<<3)+2] = it->p[3]->vid+1;
+	  ielem[(ielemnum<<3)+3] = it->p[2]->vid+1;
+	  ielem[(ielemnum<<3)+4] = it->p[4]->vid+1;
+	  ielem[(ielemnum<<3)+5] = it->p[5]->vid+1;
+	  ielem[(ielemnum<<3)+6] = it->p[7]->vid+1;
+	  ielem[(ielemnum<<3)+7] = it->p[6]->vid+1;
+	}
+      else
+	if (IS_TETRAHEDRA) {
+	  ielem[size_of_ielem*ielemnum  ] = it->p[0]->vid+1;
+	  ielem[size_of_ielem*ielemnum+1] = it->p[1]->vid+1;
+	  ielem[size_of_ielem*ielemnum+2] = it->p[2]->vid+1;
+	  ielem[size_of_ielem*ielemnum+3] = it->p[1]->vid+1;
+	  ielem[size_of_ielem*ielemnum+4] = it->p[3]->vid+1;
+	  ielem[size_of_ielem*ielemnum+5] = it->p[2]->vid+1;
+	} else {
+	  ielem[(ielemnum<<2)  ] = it->p[0]->vid+1;
+	  ielem[(ielemnum<<2)+1] = it->p[1]->vid+1;
+	  ielem[(ielemnum<<2)+2] = it->p[3]->vid+1;
+	  ielem[(ielemnum<<2)+3] = it->p[2]->vid+1;
+	}
+    }
+    break;
   }
 }
 
@@ -651,7 +880,10 @@ void AMR::create_box_tree () {
 	c[1] = (Node*) f->test_by_coordinates( c1xy, g->J_MAX );
 	c[2] = (Node*) f->test_by_coordinates( c2xy, g->J_MAX );
 	c[3] = (Node*) f->test_by_coordinates( c3xy, g->J_MAX );
-	AMR::cells ++;
+	if (IS_TETRAHEDRA)
+	  AMR::cells += 2;
+	else
+	  AMR::cells ++;
 	
 	box_list.push_front ( Box(c[0],c[1],c[2],c[3]) );
 	
@@ -670,11 +902,10 @@ void AMR::create_box_tree () {
 	c[5] = (Node*) f->test_by_coordinates( c5xy, g->J_MAX );
 	c[6] = (Node*) f->test_by_coordinates( c6xy, g->J_MAX );
 	c[7] = (Node*) f->test_by_coordinates( c7xy, g->J_MAX );
-#if (MAKE_TETRAHEDRA == 1)
-	AMR::cells += 6;
-#else
-	AMR::cells += 1;
-#endif
+	if (IS_TETRAHEDRA)
+	  AMR::cells += 6;
+	else
+	  AMR::cells += 1;
 	box_list.push_front ( Box(c[0],c[1],c[2],c[3],c[4],c[5],c[6],c[7]) );
       }
       
@@ -816,7 +1047,10 @@ void AMR::create_box_tree () {
 	      box_list.push_front ( Box(ar[1], ar[2]   , it->p[2], ar[4]    ) );        //  in 2-D
 	      box_list.push_front ( Box(ar[0], it->p[1], ar[2]   , ar[3]    ) );
 	      box_list.push_front ( Box(r    , ar[0]   , ar[1]   , ar[2]    ) );
-	      AMR::cells += 3;
+	      if (IS_TETRAHEDRA)
+		AMR::cells += 6;
+	      else
+		AMR::cells += 3;
 	    } else {
 	      next_box_list.push_back ( Box(r,    ar[0],   ar[1],   ar[2],   ar[3],   ar[4],   ar[5],   ar[6] ) );
 	      next_box_list.push_back ( Box(ar[0],it->p[1],ar[2],   ar[8],   ar[4],   ar[9],   ar[6],   ar[11]) );
@@ -830,11 +1064,10 @@ void AMR::create_box_tree () {
 	      // 	  printf ( "(%d %d %d) ...  (%d %d %d), pushed back to next_box_list\n",
 	      // 		   a7->ii[0],a7->ii[1],a7->ii[2],  r->ii[0],r->ii[1],r->ii[2] );
 	      
-#if ( MAKE_TETRAHEDRA == 1 )
-	      AMR::cells += 42;
-#else
-	      AMR::cells += 7;
-#endif
+	      if (IS_TETRAHEDRA)
+		AMR::cells += 42;
+	      else
+		AMR::cells += 7;
 	    }
 #undef P_                                                    // Some typing acceleration
 	    

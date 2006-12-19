@@ -284,24 +284,27 @@ CONTAINS
     WRITE (*,'("                         (wavelet coefficients are displayed by default)")')
     WRITE (*,'("  -i                     use integer space coordinates, according to the mesh")')
     WRITE (*,'("                         (coordinates are real by default)")')
-    WRITE (*,'("Output file formats:")')
+    WRITE (*,'("Output formats:")')
     WRITE (*,'("  -v                     VTK file (default)")')
     WRITE (*,'("  -p                     plot3D files")')
-    WRITE (*,'("  -a                     the output file is ASCI (binary by default)")')
+    WRITE (*,'("  -c                     CGNS file")')
+    WRITE (*,'("Additional output formats:")')
+    WRITE (*,'("  -a                     VTK, plot3D: the output file is ASCII (binary by default)")')
+    WRITE (*,'("  -r                     VTK, CGNS:   use tetrahedra (blocks will be written by default)")')
     WRITE (*,'("Additional filtering, before the transform:")')
-    WRITE (*,'("  -e  treshold_value  number_of_variable_for_treshold")')
+    WRITE (*,'("  -e  threshold_value  number_of_variable_for_threshold")')
     WRITE (*,'("  -l  maximum_level_to_use")')
     WRITE (*,'("Files:")')
     WRITE (*,'("  input_result_file  output_filename")')
     WRITE (*,'("  input_directory  generic_input_filename  output_directory  first_station  last_station  step")')
     WRITE (*,'("Example:")')
     WRITE (*,'("  res2vis -vpa -e 0.15 4 ../res/input.0001.res  out")')
-    WRITE (*,'("    produce both VTK and plot3D ASCI files (out.vtk, out.q, out.xyz)")')
-    WRITE (*,'("    and the data will be filtered by applying the treshold 0.15 ")')
+    WRITE (*,'("    produce both VTK and plot3D ASCII files (out.vtk, out.q, out.xyz)")')
+    WRITE (*,'("    and the data will be filtered by applying the threshold 0.15 ")')
     WRITE (*,'("    to the variable number 4 of the result file,")')
-    WRITE (*,'("  res2vis -v res/ in vis/ 0 6 3")')
-    WRITE (*,'("    writes VTK files (in.0000.vis.vtk, in.0003.vis.vtk, in.0006.vis.vtk)")')
-    WRITE (*,'("    into the directory ./vis/ for each of the input file from the directory ./res/")')
+    WRITE (*,'("  res2vis res/ in. ./ 0 6 3 -t")')
+    WRITE (*,'("    writes data as VTK files (in.0000.vtk, in.0003.vtk, in.0006.vtk)")')
+    WRITE (*,'("    into the current directory for each of the input file from the directory ./res/")')
     WRITE (*,'("    (in.0000.res, in.0003.res, in.0006.res) ")')
     STOP 1
   END SUBROUTINE usage
@@ -313,10 +316,10 @@ CONTAINS
   SUBROUTINE read_file_type (VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, eps_filter, eps_num, &
        SINGLE_FILE, input_file_name, output_file_name, generic_name, &
        begin_station_num, end_station_num, step_station_num, &
-       eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER)
+       eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT)
     USE precision
     LOGICAL, INTENT (INOUT) :: VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, SINGLE_FILE, &
-         TRANSFORM_TO_REAL, COORD_INTEGER
+         TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT
     REAL(pr), INTENT (INOUT) :: eps_filter
     INTEGER, INTENT(INOUT) :: eps_num, begin_station_num, end_station_num, step_station_num, &
          eps_max_level
@@ -334,11 +337,13 @@ CONTAINS
     eps_num = 1                       !  variable number is not important
     VTK_OUTPUT = .FALSE.              ! VTK output
     PLOT_3D_OUTPUT = .FALSE.          ! PLOT3D output
+    CGNS_OUTPUT = .FALSE.             ! CGNS output
     IS_BINARY = .TRUE.                ! binary output
     SINGLE_FILE = .TRUE.              ! single input file
     eps_max_level = 0                 ! indicator of no filtering by maximum level
     TRANSFORM_TO_REAL = .FALSE.       ! show wavelet coefficients only
     COORD_INTEGER = .FALSE.           ! coordinates are real
+    MAKE_TETRAHEDRA = .FALSE.         ! tetrahedra will be written
     ! default values -------
 
     i = 1
@@ -350,8 +355,10 @@ CONTAINS
              IF ( tmp(j:j).EQ.'i' ) COORD_INTEGER = .TRUE.
              IF ( tmp(j:j).EQ.'v' ) VTK_OUTPUT = .TRUE.
              IF ( tmp(j:j).EQ.'p' ) PLOT_3D_OUTPUT = .TRUE.
+             IF ( tmp(j:j).EQ.'c' ) CGNS_OUTPUT = .TRUE.
              IF ( tmp(j:j).EQ.'a' ) IS_BINARY = .FALSE.
              IF ( tmp(j:j).EQ.'t' ) TRANSFORM_TO_REAL = .TRUE.
+             IF ( tmp(j:j).EQ.'r' ) MAKE_TETRAHEDRA = .TRUE.
              IF ( tmp(j:j).EQ.'e' ) THEN
                 i = i + 1
                 CALL getarg( i, tmp )
@@ -397,7 +404,8 @@ CONTAINS
     END IF
 
     ! default values -------
-    IF ((.NOT.VTK_OUTPUT).AND.(.NOT.PLOT_3D_OUTPUT)) VTK_OUTPUT = .TRUE.
+    IF ((.NOT.VTK_OUTPUT).AND.(.NOT.PLOT_3D_OUTPUT).AND.(.NOT.CGNS_OUTPUT)) &
+         VTK_OUTPUT = .TRUE.
     ! default values -------
 
     RETURN

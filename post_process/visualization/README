@@ -1,9 +1,9 @@
 The directory contains visualization subroutines including
-GLUT based volume rendering and VTK/PLOT3D filters.
+GLUT based volume rendering and VTK/PLOT3D/CGNS filters.
 
 res2vis
-	a command line filter to convert *.res file into VTK or PLOT3D files for
-        processing with ParaView, VisIt, Texplot, or similar software.
+	a command line filter to convert *.res file into VTK, PLOT3D, or CGNS files
+        for a processing with ParaView, VisIt, Texplot, or similar software.
 
 
 To build the codes indicate required DB and CASE and type in this directory, e.g.
@@ -14,4 +14,13 @@ To build the codes indicate required DB and CASE and type in this directory, e.g
 
 Testing suite is available for res2vis. The main script is test_in/RUN.sh and
 the tests output to be found in the directory TEST_LOGS/.
+
+--------------------- NOTES -------------------------
+CGNS note:
+	Please modify machine specific makefile parameter SUPPORT_CGNS=YES/NO
+	to add the support of SGNS format to res2vis code.
+CASE note:
+	The compiled res2vis file to be found in the case directory.
+HELP note:
+	Type "./res2vis" for the complete user manual.
 
