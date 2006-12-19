@@ -39,7 +39,7 @@ cd(local_dir)
 % function pl = c_wlt_3d(file,j_range,eps,bounds,fig_type,plot_type,obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0)
  
 c_wlt_3d( ...
- 'lin_advec.' ... %file,
+ 'test_case2.' ... %file,
 , [ 0 20] ...% j_range,
 , 0.0 ...% eps,
 , [0]...% bounds,
@@ -49,8 +49,8 @@ c_wlt_3d( ...
 , 0 ...% az,
 , 0 ...% el,
 , 0.9 ...% slev,
-, 'u' ...% plot_comp,
-, 80 ...% station_num,
+, 'mod' ...% plot_comp,
+, 1 ...% station_num,
 , 0 ...% fignum,
 , [0 0 0 2]...% x0,
 , [[0 1 1]' [0 1 -1]'] ) % n0 

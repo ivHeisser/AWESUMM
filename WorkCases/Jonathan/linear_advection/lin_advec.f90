@@ -1,3 +1,89 @@
+
+MODULE hyperbolic_solver
+
+  USE precision
+  USE wlt_vars
+  USE wavelet_filters_mod
+  USE elliptic_mod
+  USE elliptic_vars
+  USE wlt_trns_mod
+  USE wlt_trns_vars
+  USE wlt_trns_util_mod
+  USE io_3d_vars
+  USE util_mod
+  USE util_vars
+  USE share_consts
+  USE pde
+  USE sizes
+  USE share_kry
+  USE vector_util_mod
+  USE field
+  USE input_file_reader
+  USE additional_nodes
+
+  REAL (pr) :: nu
+
+CONTAINS
+
+
+  SUBROUTINE hyper_post_process (u)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (ng,ne), INTENT(INOUT) :: u !1D flat version of integrated variables without BC 
+    REAL (pr), DIMENSION (ng,ne) :: uh
+    REAL (pr), DIMENSION (ng,dim) :: du, d2u 
+    REAL (pr), DIMENSION (ng) :: coef
+
+
+  END SUBROUTINE hyper_post_process
+
+  SUBROUTINE clipping (u, n, ieq) !--Set Localized diffusion
+    IMPLICIT NONE
+    INTEGER, INTENT (IN)  :: n, ieq
+    REAL (pr), DIMENSION (n, ieq), INTENT (INOUT) :: u
+    REAL (pr), DIMENSION (n) :: d_k, delta_k,clip_k
+    REAL (pr), DIMENSION (1,n,dim) :: du, d2u
+    REAL (pr), DIMENSION (n) :: Fy
+    REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+    REAL (pr) :: up_bound_l, hhx
+   INTEGER :: i,j,k,ie,meth
+
+    meth=0
+    up_bound_l=0.001_pr
+    CALL get_all_local_h (h_arr)
+    hhx = MINVAL(h_arr)
+print*, 'hhx ', hhx
+
+!!$    DO ie=1,ieq
+    ie=1
+       Fy(1:n)= u(1:n,1)
+       CALL c_diff_fast(Fy(:), du(1,:,:), d2u(1,:,:), j_lev, n, meth, 11, 1, 1, 1) ! du(i,:,k)=dF_ij/dx       CALL c_diff_fast (Fy, du, d2u, j_lev, n, 0, 11)
+       delta_k = 2.0_pr*MAX(up_bound_l,hhx*ABS(du(1,1:n,1)))
+!!$       delta_k = 2.0_pr*hhx*ABS(du(1,1:n,1))
+       d_k = -hhx**2/2.0_pr*d2u(1,1:n,1)/delta_k
+!!$  delta_k = 2.0_pr*SIGN(du(1:n,1),1.0_pr)*MAX(up_bound_l,hhx*ABS(du(1:n,1)))
+!!$  d_k = ABS(-hhx**2/2.0_pr*d2u(1:n,1)/delta_k)
+
+
+       clip_k=0.0_pr
+       DO i=1,n
+          IF(d_k(i) >=  0.5_pr) clip_k(i) = (d_k(i)-0.5_pr)*delta_k(i)
+          IF(d_k(i) <= -0.5_pr) clip_k(i) = (d_k(i)+0.5_pr)*delta_k(i)
+       END DO
+
+       u(:,ie) = u(:,ie)-clip_k
+!!$  u(:,ie) = d_k
+!!$  u(:,ie) = clip_k
+!!$    END DO
+
+  END SUBROUTINE clipping
+
+END MODULE hyperbolic_solver
+
+
+
+
+
+
 MODULE user_case
   ! CASE 2/3 D Euler Equations
  
@@ -20,6 +106,8 @@ MODULE user_case
   USE vector_util_mod
   USE field
   USE input_file_reader
+  USE additional_nodes
+  USE hyperbolic_solver
 
   !
   ! case specific variables
@@ -84,6 +172,7 @@ CONTAINS
     ! In integrated variables (3D)
 
        WRITE (u_variable_names(1), u_variable_names_fmt) 'u'
+       WRITE (u_variable_names(2), u_variable_names_fmt) 'mod'
 
     !
     ! setup logical variable mapping arrays
@@ -107,13 +196,13 @@ CONTAINS
     n_var_interpolate(1:n_integrated,0) = .TRUE.  
 
     !Variables that need to be interpoleted to new adapted grid at each time step
-    n_var_interpolate(1:n_integrated,1) = .TRUE. 
+    n_var_interpolate(1:n_integrated+1,1) = .TRUE. 
 
     !
     ! setup which components we have an exact solution for
     !
     n_var_exact_soln = .FALSE. !intialize
-    n_var_exact_soln(1,0:1) = .TRUE.
+    n_var_exact_soln(1,0:1) = .FALSE. !.TRUE.
 
     !
     ! setup which variables we will save the solution
@@ -176,7 +265,7 @@ CONTAINS
 
     !WRITE( *,'( "in user_exact_soln t_local, nwlt " , f30.20, 1x , i8.8 )' ) t_local , nlocal
    
-    u(:,1) = sin(pi*(x(:,1)-t_local))
+!!$    u(:,1) = sin(pi*(x(:,1)-t_local))
 
   END SUBROUTINE  user_exact_soln
 
@@ -187,14 +276,21 @@ CONTAINS
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
     INTEGER :: i !TEST
+    REAL (pr) :: delta, xL, xR
 
+    xL = -1.0_pr/3.0_pr
+    xR = 1.0_pr/3.0_pr
+    delta = 0.001_pr
 ! 
 ! User defined variables
 !
-    REAL (pr), DIMENSION (nlocal) :: p
-
 ! Test Case 1
-   u(:,1) = sin(pi*x(:,1))
+!!$   u(:,1) = sin(pi*x(:,1))
+
+
+! Test Case 2
+   u(:,1) = -0.5_pr * ( tanh((xL - x(:,1))/delta) + tanh((x(:,1) - xR)/delta) )
+
 
 
     WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
@@ -846,6 +942,17 @@ CONTAINS
     IMPLICIT NONE
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
+    REAL (pr), DIMENSION (nwlt) :: u_mod
+
+!!$    u(1:nwlt,2) = u(1:nwlt,1)
+    u_mod(1:nwlt) = u(1:nwlt,1)
+!!$    CALL clipping(u_mod,nwlt,1)
+!!$    CALL local_lowpass_filt(u_mod(1:nwlt), j_lev, nwlt, 1, 1, 1, 1,1, .FALSE. )
+    CALL local_highpass_filt(u_mod(1:nwlt), j_lev, nwlt, 1, 1, 1, 1,1, .FALSE. )
+
+
+    u(1:nwlt,n_var_pressure) = u_mod(1:nwlt)
+
 !
 ! Caluculate additional field variables
 !
@@ -912,40 +1019,51 @@ CONTAINS
 
   END SUBROUTINE user_scales
 
-SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
-  USE precision
-  USE sizes
-  USE pde
-  IMPLICIT NONE
-  LOGICAL , INTENT(INOUT) :: use_default
-  REAL (pr),                                INTENT (INOUT) :: cfl_out
-  REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u
+  SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
+    USE precision
+    USE sizes
+    USE pde
+    IMPLICIT NONE
+    LOGICAL , INTENT(INOUT) :: use_default
+    REAL (pr),                                INTENT (INOUT) :: cfl_out
+    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u
 
-  INTEGER                    :: i
-  REAL (pr)                  :: floor
-  REAL (pr), DIMENSION (dim) :: cfl
-  REAL (pr), DIMENSION(dim,nwlt) :: h_arr
-  REAL (pr), DIMENSION(nwlt) :: c
-  REAL (pr) :: cMax
+    INTEGER                    :: i
+    REAL (pr)                  :: floor
+    REAL (pr), DIMENSION (dim) :: cfl
+    REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+    REAL (pr), DIMENSION(nwlt) :: c
+    REAL (pr) :: cMax
 
-  use_default = .FALSE.
+    use_default = .FALSE.
 
-  floor = 1e-12_pr
-  cfl_out = floor
-  
+    floor = 1e-12_pr
+    cfl_out = floor
+
 !!$  c   = SQRT(gamma*(gamma-1.0_pr)* &
 !!$                   (u(:,4)*u(:,1)-0.5d0*(u(:,2)**2+u(:,3)**2))/u(:,1)**2)
-  c   = 1.0_pr
-  
-  CALL get_all_local_h (h_arr)
-  
-  DO i = 1, nwlt
-     cfl(1) = ( ABS(u(i,2))+c(i) ) * dt/h_arr(1,i) 
-     cfl_out = MAX (cfl_out, MAXVAL(cfl))
-  END DO
+    c   = 1.0_pr
 
-END SUBROUTINE user_cal_cfl
+    CALL get_all_local_h (h_arr)
+    
 
+    DO i = 1, nwlt
+       cfl(1) = dt/h_arr(1,i)!( ABS(u(i,2))+c(i) ) * dt/h_arr(1,i) 
+       cfl_out = MAX (cfl_out, MAXVAL(cfl))
+    END DO
+
+  END SUBROUTINE user_cal_cfl
+
+  SUBROUTINE post_time_step (u, n, neq)
+    !--Calculates drag and lift on obstacle using penalization formula
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: n, neq
+    REAL (pr), DIMENSION (n,neq), INTENT(INOUT) :: u
+
+!!$    CALL hyper_post_process(u)
+!!$    CALL clipping(u,n,1)
+
+  END SUBROUTINE post_time_step
   !******************************************************************************************
   !************************************* SGS MODEL ROUTINES *********************************
   !******************************************************************************************

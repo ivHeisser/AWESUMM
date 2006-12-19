@@ -1061,16 +1061,20 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   REAL (pr)                  :: floor
   REAL (pr), DIMENSION (dim) :: cfl
   REAL (pr), DIMENSION(dim,nwlt) :: h_arr
-
+  REAL (pr), DIMENSION(nwlt,dim) :: Uxyz
+  REAL (pr), DIMENSION(nwlt) :: c
   use_default = .FALSE.
 
   floor = 1e-12_pr
   cfl_out = floor
   
   CALL get_all_local_h (h_arr)
-  
+  c(:) = gamma*(gamma-1.0_pr)*( u(:,dim+2)-0.5_pr*SUM(u(:,2:1+dim)**2,DIM=2)/u(:,1) )/u(:,1) 
+
   DO i = 1, nwlt
-     cfl(1:dim) = ABS ( u(i,1:dim) * dt/h_arr(1:dim,i) )
+  Uxyz(i,1:dim) = ABS(u(i,2:1+dim)/u(i,1)) + c(i)
+!!$     cfl(1:dim) = ABS ( u(i,1:dim) * dt/h_arr(1:dim,i) )
+     cfl(1:dim) = Uxyz(i,1:dim) * dt/h_arr(1:dim,i)
      cfl_out = MAX (cfl_out, MAXVAL(cfl))
   END DO
 

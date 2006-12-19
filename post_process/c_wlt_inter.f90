@@ -45,6 +45,8 @@ PROGRAM wavelet_interpolation
   wlt_fmly = 1 !temporarily fix, need to be read form the input variables
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
+!!$  bounds=0
+!!$  ibounds=0
 
   ! make format for reading u_variable_names_fmt
   WRITE(u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
@@ -54,6 +56,8 @@ PROGRAM wavelet_interpolation
   OPEN(1,FILE='inp.dat',STATUS='OLD')
     READ (1,'(A64)')    file_gen
 
+    !Need to modify it both here and in matlab
+    !READ (1,*) leps, bounds(1:2*dim),  j_out, begin_station_num, end_station_num
     READ (1,*) leps, bounds,  j_out, begin_station_num, end_station_num
 
     !READ (1,u_variable_names_fmt) plot_component
@@ -66,8 +70,8 @@ PROGRAM wavelet_interpolation
 
   CLOSE(1)
 
-  PRINT *, 'file_gen',file_gen
-  PRINT *, 'eps',leps 
+  PRINT *, 'file_gen ',file_gen
+  PRINT *, 'eps ',leps 
 
   !
   !-- First open the first data file and find out if it is 3D or 2D  
@@ -120,10 +124,10 @@ PRINT *,' u_variable_names ', u_variable_names
      ! set j_out (the max level in the inverse transform) to j_lev 
      ! (the max level of the simulation)
      j_out = j_lev! MIN(j_out,j_lev)
+
+     nxyz_out = 0
      nxyz_out(1:dim)=mxyz(1:dim)*2**(j_out-1)
-     IF( dim /= 3 ) THEN
-        nxyz_out(3) = 0
-     END IF
+
 
      ALLOCATE( xx_out(0:MAXVAL(nxyz_out),1:dim) )
      ALLOCATE( u_out(0:nxyz_out(1)+1,0:nxyz_out(2),0:nxyz_out(3),3) )
@@ -159,9 +163,9 @@ PRINT *,' u_variable_names ', u_variable_names
      CALL c_wlt_trns_interp_setup(j_out, nxyz_out, MAXVAL(nxyz_out), xx_out )
 
 
-!!$PRINT *,' MIN/MAX VAL u(:,1) : ', &
-!!$     MINVAL( u(:,1)), &
-!!$     MAXVAL( u(:,1))
+PRINT *,' MIN/MAX VAL u(:,1) : ', &
+     MINVAL( u(:,1)), &
+     MAXVAL( u(:,1))
 !!$PRINT *,' MIN/MAX VAL u(:,2) : ', &
 !!$     MINVAL( u(:,2)), &
 !!$     MAXVAL( u(:,2))
@@ -174,12 +178,16 @@ PRINT *,' u_variable_names ', u_variable_names
      ! epsilon used in the simulation then a filtered version of the results
      ! will be interpolated to the full grid.
      !
+
+
      CALL c_wlt_trns_interp (u_out(:,:,:,1), u(1:nwlt,1), nxyz_out, nwlt, j_lev, &
           j_out, wlt_fmly, scl(1)*leps)
      IF( mag>0) THEN !calculate magnitude
         CALL c_wlt_trns_interp (u_out(:,:,:,2), u(1:nwlt,2), nxyz_out, nwlt, j_lev, &
            j_out, wlt_fmly, scl(2)*leps)
-        IF(dim==2)THEN
+        IF(dim==1)THEN
+           u_out(:,:,:,1) = ABS(u_out(:,:,:,1))
+        ELSE IF(dim==2)THEN
            u_out(:,:,:,1) = SQRT(u_out(:,:,:,1)**2 +u_out(:,:,:,2)**2   )
         ELSE !dim == 3
            CALL c_wlt_trns_interp (u_out(:,:,:,3), u(1:nwlt,3), nxyz_out, nwlt, j_lev, &
@@ -192,6 +200,8 @@ PRINT *,' u_variable_names ', u_variable_names
   !
   !--------------- Unformatted output of real space data 
   !
+     print*, 'ibounds ', ibounds
+
   OPEN(1,FILE='wrk.dat',STATUS='UNKNOWN',FORM='UNFORMATTED')
      DO idim = 1,dim
         CALL clean_write (nxyz_out(idim)+1, xx_out(0,idim), 1.0e-12_pr)

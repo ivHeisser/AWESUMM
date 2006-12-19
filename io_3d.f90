@@ -572,24 +572,26 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
         done = .FALSE.
         num_found = 0 !number of variables found
         ie = 1
-        !PRINT *,' card_n_var_save ', card_n_var_save
+        PRINT *,' card_n_var_save ', card_n_var_save
         ! if we saved vorticity then add dim to card_n_var_save 
         if( save_vort == 1 ) card_n_var_save = card_n_var_save + dim
         DO WHILE ( ie <= card_n_var_save .AND. .NOT. done )
            READ (10) tmp_name_str, u_slot! 04/03/2006: Oleg's change - need this to put variable to the original ie location
-           !PRINT *, 'Read var name header: ', tmp_name_str 
+           PRINT *, 'Read var name header: ', tmp_name_str 
+           PRINT *, 'Read u_slot: ', u_slot
            !find if this variable is requested in u_variable_names
            i=1; found = .FALSE.
            DO WHILE ( .NOT. found .AND. i <= len_uvars ) 
-              !PRINT *,' cmp ', u_variable_names( i ), tmp_name_str
+              PRINT *,' cmp ', u_variable_names( i ), tmp_name_str
               IF( do_read_all_vars .OR. INDEX(u_variable_names( i ), &
                    TRIM(ADJUSTL(tmp_name_str)) ) /= 0 ) THEN
                  found = .TRUE. 
                  num_found = num_found+1
+!                 i=i+1 ! Jonathan test
               ELSE
                  i = i+1
               END IF
-              !PRINT *,' found i', found, i
+              PRINT *,' found, i, num_found', found, i,num_found
            END DO
 
            IF( found ) THEN
@@ -609,8 +611,12 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
               u_slot = len_uvars
               PRINT *, 'Skipping var: ', tmp_name_str
            END IF
-           READ (10) u(1:nwlt,u_slot)
 
+           print*, 'u_slot, ', u_slot
+
+           READ (10) u(1:nwlt,u_slot)
+           print*, 'min and max values of u',MINVAL(u(1:nwlt,u_slot)),MAXVAL(u(1:nwlt,u_slot))
+           
            !
 		   ! Save the variable name if we are doing do_read_all_vars
 		   !

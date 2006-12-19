@@ -41,14 +41,17 @@ function [u,x,y,z,nx,ny,nz,dim] = inter3d(file,eps,bounds,plot_component,j,stati
      ny=arr(2)
      nz=arr(3)
     
+
      %read x 
      dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
      x = fread(fid,nx,'double');
      
      %read y 
-     dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
-     y = fread(fid,ny,'double');
-     
+     if( dim >= 2 )
+       dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
+       y = fread(fid,ny,'double');
+     end
+
      if( dim == 3 )
         %read z 
         dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
@@ -60,9 +63,18 @@ function [u,x,y,z,nx,ny,nz,dim] = inter3d(file,eps,bounds,plot_component,j,stati
     %read u (plus begin/end record)
      dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
      arr = fread(fid,nx*ny*nz,'double');
-     u=reshape(arr,nx,ny,nz);
-     for i = 1:nz
-        v(:,:,i)=transpose(u(:,:,i));
+     if( dim~=1 )
+       u=reshape(arr,nx,ny,nz);
+     else
+       u=arr;
+     end
+
+     if ( dim > 1) 
+       for i = 1:nz
+         v(:,:,i)=transpose(u(:,:,i));
+       end
+     else
+	 v=u;
      end
      u=v;
      status = fclose(fid);

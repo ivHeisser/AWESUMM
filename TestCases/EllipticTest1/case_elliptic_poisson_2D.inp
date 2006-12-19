@@ -46,7 +46,7 @@ j_mn_init = 3             	#  J_mn_init force J_mn == J_INIT while adapting to I
 j_lev_init = 3             	#  starts adapting IC by having all the points on this level of resolution
 j_ICdatafile = 5             	#  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 2             	#  J_MN
-J_MX = 6             	#  J_MX
+J_MX = 5             	#  J_MX
 J_FILT = 20            	#  J_FILT
 
 M_vector = 3,4,2	#  Mx, My, Mz 

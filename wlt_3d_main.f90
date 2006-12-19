@@ -699,6 +699,11 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
 
 
      !
+     ! Pre-Time Step Calculations
+     ! 
+
+
+     !
      ! Calculate any SGS model forcing
      ! 
      IF(sgsmodel /= 0) THEN
@@ -737,6 +742,16 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
 		stop
 
      END IF
+
+
+     !
+     ! Post-Time Step Calculations
+     ! 
+     CALL post_time_step (u(1:nwlt,1:n_integrated), nwlt, n_integrated)
+
+
+
+
 
 !debug
   PRINT *,'Field var stats, After time advancement'

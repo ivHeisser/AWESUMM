@@ -66,8 +66,8 @@ MODULE wlt_trns_mod
 !===================================================================!
 
   PUBLIC :: adapt_grid, c_diff_fast, c_diff_diag, c_diff_diag_bnd, c_wlt_trns, c_wlt_trns_mask, &
-            init_DB, local_lowpass_filt, update_db_from_u, update_u_from_db_noidices,  weights, wlt_filt, wlt_interpolate, &
-            c_wlt_trns_interp, c_wlt_trns_interp_setup, c_wlt_trns_interp_free, & 
+            init_DB, local_lowpass_filt,local_highpass_filt, update_db_from_u, update_u_from_db_noidices, &
+            weights, wlt_filt, wlt_interpolate, c_wlt_trns_interp, c_wlt_trns_interp_setup, c_wlt_trns_interp_free, & 
             release_memory_DB, c_diff_fast_db, get_indices_by_coordinate,&
 			mdl_filt_EPSplus, &
 			indx ! need this as public for convert_output (See if they break others..)
@@ -3132,11 +3132,9 @@ SUBROUTINE c_wlt_trns_interp (u_out, c,  nxyz_out, nwlt, j_in, j_out, wlt_fmly, 
   INTEGER :: ix,ix_even,ix_odd,ixp,ixpm,ix_l,ix_h
   INTEGER :: iy,iy_even,iy_odd,iyp,iypm,iy_l,iy_h
   INTEGER :: iz,iz_even,iz_odd,izp,izpm,iz_l,iz_h
-  INTEGER, DIMENSION (dim_tmp) :: ixyz,ixyz_even,ixyz_odd,ixyzp,iStart,iStep,iEnd
+  INTEGER, DIMENSION (3) :: ixyz,ixyz_even,ixyz_odd,ixyzp,iStart,iStep,iEnd
   INTEGER, DIMENSION(0:dim) :: i_p
   INTEGER :: ii, idim
-!!$  jd = 0
-!!$  IF(dim == 3) jd = 1
 
   u_out = 0.0_pr
   inum=1
@@ -3144,14 +3142,11 @@ SUBROUTINE c_wlt_trns_interp (u_out, c,  nxyz_out, nwlt, j_in, j_out, wlt_fmly, 
   IF(j_out > j_in) inum=2**(j_out-j_in)
   IF(j_out < j_in) idenom=2**(j_in-j_out)
   iz = 0
-  !!PRINT *,'in wlt_trns_interp'
-  !!PRINT *,'j_in, j_out ',j_in, j_out
-  !!PRINT *,'inum , idenom ', inum , idenom
-  !!PRINT *,'nwlt ', nwlt
-  !!PRINT *,'nxyz_out ', nxyz_out
   DO i=1,nwlt
      ixyz=0
      ixyz(1:dim) = indx(i,1:dim)
+
+!!!!!!!!!! 2-D need to change?????????????????????
 
      IF (MOD(ixyz(1),idenom)==0 .AND. MOD(ixyz(2),idenom)==0 .AND. ABS(c(i)) >= leps ) THEN
         u_out(ixyz(1)*inum/idenom,ixyz(2)*inum/idenom,ixyz(3)*inum/idenom) = c(i)
@@ -3200,13 +3195,13 @@ SUBROUTINE c_wlt_trns_interp (u_out, c,  nxyz_out, nwlt, j_in, j_out, wlt_fmly, 
               ixyzp=ixyz
               ixyzp(idim) = (2*(ix+ixpm)+1)*2**(j_out-1-j)
               ixyzp(idim) = (1-prd(idim))*ixyzp(idim)+prd(idim)*MOD(ixyzp(idim)+3*nxyz_out(idim),nxyz_out(idim))
-              c_predict = c_predict + wgh_updt_interp(ixpm,ixyz_even(idim),j,wlt_fmly,1,1) * u_out(ixyzp(1),ixyzp(2),ixyzp(3))
+              c_predict = c_predict + wgh_updt_interp(ixpm,ixyz_even(idim),j,wlt_fmly,1,idim) * u_out(ixyzp(1),ixyzp(2),ixyzp(3))
            END DO
            u_out(ixyz_even(1),ixyz_even(2),ixyz_even(3)) = u_out(ixyz_even(1),ixyz_even(2),ixyz_even(3)) - c_predict
         END DO
         !---- odd points in idim direction
         iStart(idim) = 1
-        iEnd(idim) =  mxyz(3)*2**(j-1)
+        iEnd(idim) =  mxyz(idim)*2**(j-1)
         iStep(idim) = 1
         i_p(1:dim) = (iEnd(1:dim)-iStart(1:dim))/iStep(1:dim) + 1
         DO ii=1,dim
@@ -3237,18 +3232,289 @@ SUBROUTINE c_wlt_trns_interp (u_out, c,  nxyz_out, nwlt, j_in, j_out, wlt_fmly, 
               ixyzp=ixyz
               ixyzp(idim) = (ix+ixpm)*2**(j_out-j)
               ixyzp(idim) = (1-prd(idim))*ixyzp(idim)+prd(idim)*MOD(ixyzp(idim)+3*nxyz_out(idim),nxyz_out(idim))
-              c_predict = c_predict + wgh_prdct_interp(ixpm,ixyz_odd(idim),j,wlt_fmly,1,1) * u_out(ixyzp(1),ixyzp(2),ixyzp(3))
+              c_predict = c_predict + wgh_prdct_interp(ixpm,ixyz_odd(idim),j,wlt_fmly,1,idim) * u_out(ixyzp(1),ixyzp(2),ixyzp(3))
            END DO
            u_out(ixyz_odd(1),ixyz_odd(2),ixyz_odd(3)) = 2.0_pr*u_out(ixyz_odd(1),ixyz_odd(2),ixyz_odd(3)) + c_predict
         END DO
      END DO
   END DO
 
-  IF( prd(1) == 1 ) u_out(nxyz_out(1),:,:)=u_out(0,:,:);
-  IF( prd(2) == 1 ) u_out(:,nxyz_out(2),:)=u_out(:,0,:); 
-  IF( prd(3) == 1 ) u_out(:,:,nxyz_out(3))=u_out(:,:,0); 
+  DO idim = 1, dim
+     IF( idim == 1 .AND. prd(idim) == 1 ) u_out(nxyz_out(1),:,:)=u_out(0,:,:);
+     IF( idim == 2 .AND. prd(idim) == 1 ) u_out(:,nxyz_out(2),:)=u_out(:,0,:); 
+     IF( idim == 3 .AND. prd(idim) == 1 ) u_out(:,:,nxyz_out(3))=u_out(:,:,0); 
+  END DO
 
 END SUBROUTINE c_wlt_trns_interp
+
+!!$SUBROUTINE c_wlt_trns_interp (u_out, c,  nxyz_out, nwlt, j_in, j_out, wlt_fmly, leps) 
+!!$  USE precision
+!!$  IMPLICIT NONE
+!!$  INTEGER, INTENT(IN) :: nwlt,  j_in, j_out, wlt_fmly, nxyz_out(1:3)
+!!$  REAL (pr), DIMENSION (1:nwlt), INTENT (IN) :: c
+!!$  REAL (pr), DIMENSION (0:nxyz_out(1)+1,0:nxyz_out(2),0:nxyz_out(3)), INTENT (INOUT) :: u_out
+!!$  REAL (pr), INTENT (IN) :: leps
+!!$  REAL (pr) :: c_predict
+!!$  INTEGER :: i,j,inum,idenom
+!!$  INTEGER :: ix,ix_even,ix_odd,ixp,ixpm,ix_l,ix_h
+!!$  INTEGER :: iy,iy_even,iy_odd,iyp,iypm,iy_l,iy_h
+!!$  INTEGER :: iz,iz_even,iz_odd,izp,izpm,iz_l,iz_h, jd
+!!$  INTEGER, DIMENSION (3) :: ixyz,ixyz_even,ixyz_odd,ixyzp,iStart,iStep,iEnd
+!!$  INTEGER, DIMENSION(0:dim) :: i_p
+!!$  INTEGER :: ii, idim
+!!$
+!!$  jd = 0
+!!$  IF(dim == 3) jd = 1
+!!$
+!!$  u_out = 0.0_pr
+!!$  inum=1
+!!$  idenom=1
+!!$  IF(j_out > j_in) inum=2**(j_out-j_in)
+!!$  IF(j_out < j_in) idenom=2**(j_in-j_out)
+!!$  iz = 0
+!!$  DO i=1,nwlt
+!!$     ix = indx(i,1)
+!!$     iy = indx(i,2)
+!!$     IF(dim == 3) iz = indx(i,3)
+!!$     ixyz=0
+!!$     ixyz(1:dim) = indx(i,1:dim)
+!!$     IF (MOD(ixyz(1),idenom)==0 .AND. MOD(ixyz(2),idenom)==0 .AND. ABS(c(i)) >= leps ) THEN
+!!$!PRINT *,'Test 1', i, ix*inum/idenom,iy*inum/idenom,iz*inum/idenom
+!!$        u_out(ixyz(1)*inum/idenom,ixyz(2)*inum/idenom,ixyz(3)*inum/idenom) = c(i)
+!!$     END IF
+!!$  END DO
+!!$
+!!$
+!!$  i_p(0) = 1
+!!$  DO j = 1, j_out-1
+!!$
+!!$! New way
+!!$     DO idim = 1,dim
+!!$        !*********** transform in x_idim direction *********************
+!!$        iStart(1:dim) = 0
+!!$        iEnd(1:dim) = mxyz(1:dim)*2**(j_out-1)-prd(1:dim)
+!!$        iStep(1:dim) = 2**(j_out-j-1)
+!!$        !---- even points in idim direction
+!!$        iStart(idim) = 0
+!!$        iEnd(idim) = mxyz(idim)*2**(j-1)-prd(idim)
+!!$        iStep(idim) = 1
+!!$        i_p(1:dim) = (iEnd(1:dim)-iStart(1:dim))/iStep(1:dim) + 1
+!!$        DO ii=1,dim
+!!$           i_p(ii) = i_p(ii-1)*i_p(ii)
+!!$        END DO
+!!$        DO ii = 1,i_p(dim)
+!!$           ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))*iStep(1:dim)+iStart(1:dim)
+!!$           ixyz_even(1:dim) = ixyz(1:dim)
+!!$           iz = ixyz(idim)
+!!$           ixyz_even(idim) = iz*2**(j_out-j)
+!!$           c_predict = 0.0_pr
+!!$           iz_l = - MIN (iz, n_updt(wlt_fmly))
+!!$           iz_h = iz_l + 2*n_updt(wlt_fmly) - 1
+!!$           iz_h = MIN (iz_h, mxyz(idim)*2**(j-1)-iz-1)
+!!$           iz_l = iz_h - 2*n_updt(wlt_fmly) + 1
+!!$           iz_l = (1-prd(idim))*MAX(iz_l,-iz) + prd(idim)*(-n_updt(wlt_fmly))
+!!$           iz_h = (1-prd(idim))*MIN(iz_h,mxyz(idim)*2**(j-1)-iz-1) + prd(idim)*(n_updt(wlt_fmly) - 1)
+!!$           IF  (iz_l+iz_h+1 < 0 .AND. iz_h >= 0 .AND. prd(idim) == 0) THEN      
+!!$              iz_l = MAX(iz_l,-(iz_h+1)-n_assym_updt(wlt_fmly,0),-iz)
+!!$           ELSE IF  (iz_l+iz_h+1 < 0 .AND. iz_h == -1 .AND. prd(idim) == 0) THEN 
+!!$              iz_l = MAX(iz_l,-1-n_assym_updt_bnd(wlt_fmly,0),-iz)
+!!$           ELSE IF  (iz_l+iz_h+1 > 0 .AND. iz_l < 0 .AND. prd(idim) == 0) THEN   
+!!$              iz_h = MIN(iz_h,-iz_l-1+n_assym_updt(wlt_fmly,0),mxyz(idim)*2**(j-1)-iz-1)
+!!$           ELSE IF  (iz_l+iz_h+1 > 0 .AND. iz_l == 0 .AND. prd(idim) == 0) THEN  
+!!$              iz_h = MIN(iz_h,n_assym_updt_bnd(wlt_fmly,0),mxyz(idim)*2**(j-1)-iz-1)   
+!!$           END IF
+!!$           DO izpm = iz_l, iz_h
+!!$              ixyzp=ixyz
+!!$              ixyzp(idim) = (2*(iz+izpm)+1)*2**(j_out-1-j)
+!!$              ixyzp(idim) = (1-prd(idim))*izp+prd(idim)*MOD(izp+3*nxyz_out(idim),nxyz_out(idim))
+!!$              c_predict = c_predict + wgh_updt_interp(izpm,ixyz_even(idim),j,wlt_fmly,1,idim) * u_out(ix,iy,izp)
+!!$           END DO
+!!$           u_out(ix,iy,iz_even) = u_out(ix,iy,iz_even) - c_predict
+!!$
+!!$        END DO
+!!$     END DO
+!!$
+!!$
+!!$! Old way
+!!$     IF( dim == 3 ) THEN 
+!!$        DO iy=0,mxyz(2)*2**(j_out-1)-prd(2),2**(j_out-j-1)
+!!$           DO ix=0,mxyz(1)*2**(j_out-1)-prd(1),2**(j_out-j-1)
+!!$              DO iz = 0, mxyz(3)*2**(j-1)-prd(3)
+!!$                 iz_even = iz*2**(j_out-j)
+!!$                 c_predict = 0.0_pr
+!!$                 iz_l = - MIN (iz, n_updt(wlt_fmly))
+!!$                 iz_h = iz_l + 2*n_updt(wlt_fmly) - 1
+!!$                 iz_h = MIN (iz_h, mxyz(3)*2**(j-1)-iz-1)
+!!$                 iz_l = iz_h - 2*n_updt(wlt_fmly) + 1
+!!$                 iz_l = (1-prd(3))*MAX(iz_l,-iz) + prd(3)*(-n_updt(wlt_fmly))
+!!$                 iz_h = (1-prd(3))*MIN(iz_h,mxyz(3)*2**(j-1)-iz-1) + prd(3)*(n_updt(wlt_fmly) - 1)
+!!$                 IF  (iz_l+iz_h+1 < 0 .AND. iz_h >= 0 .AND. prd(3) == 0) THEN                               ! the right boundary
+!!$                    iz_l = MAX(iz_l,-(iz_h+1)-n_assym_updt(wlt_fmly,0),-iz)
+!!$                 ELSE IF  (iz_l+iz_h+1 < 0 .AND. iz_h == -1 .AND. prd(3) == 0) THEN                         ! right on the right boundary
+!!$                    iz_l = MAX(iz_l,-1-n_assym_updt_bnd(wlt_fmly,0),-iz)
+!!$                 ELSE IF  (iz_l+iz_h+1 > 0 .AND. iz_l < 0 .AND. prd(3) == 0) THEN                          !  the left boundary
+!!$                    iz_h = MIN(iz_h,-iz_l-1+n_assym_updt(wlt_fmly,0),mxyz(3)*2**(j-1)-iz-1)
+!!$                 ELSE IF  (iz_l+iz_h+1 > 0 .AND. iz_l == 0 .AND. prd(3) == 0) THEN                         ! right on the left boundary
+!!$                    iz_h = MIN(iz_h,n_assym_updt_bnd(wlt_fmly,0),mxyz(3)*2**(j-1)-iz-1)   
+!!$                 END IF
+!!$                 DO izpm = iz_l, iz_h
+!!$                    izp = (2*(iz+izpm)+1)*2**(j_out-1-j)
+!!$                    izp = (1-prd(3))*izp+prd(3)*MOD(izp+3*nxyz_out(3),nxyz_out(3))
+!!$                    c_predict = c_predict + wgh_updt_interp(izpm,iz_even,j,wlt_fmly,1,3) * u_out(ix,iy,izp)
+!!$                 END DO
+!!$                 u_out(ix,iy,iz_even) = u_out(ix,iy,iz_even) - c_predict
+!!$              END DO
+!!$              DO iz = 1, mxyz(3)*2**(j-1)
+!!$                 iz_odd = (2*iz-1)*2**(j_out-1-j)
+!!$                 iz_l   = -MIN(iz,n_prdct(wlt_fmly))
+!!$                 iz_h   = iz_l+2*n_prdct(wlt_fmly)-1
+!!$                 iz_h   = MIN(iz_h,mxyz(3)*2**(j-1)-iz)
+!!$                 iz_l   = iz_h-2*n_prdct(wlt_fmly)+1
+!!$                 iz_l = (1-prd(3))*MAX(iz_l,-iz) + prd(3)*(-n_prdct(wlt_fmly))
+!!$                 iz_h = (1-prd(3))*MIN(iz_h,mxyz(3)*2**(j-1)-iz) + prd(3)*(n_prdct(wlt_fmly) - 1)
+!!$                 IF  (iz_l+iz_h+1 < 0 .AND. iz_h >= 0 .AND. prd(3) ==0 ) THEN                             ! the right boundary
+!!$                    iz_l = MAX(iz_l,-(iz_h+1)-n_assym_prdct(wlt_fmly,0),-iz)
+!!$                 ELSE IF  (iz_l+iz_h+1 < 0 .AND. iz_h == -1 .AND. prd(3) ==0 ) THEN                       ! right on the right boundary
+!!$                    iz_l = MAX(iz_l,-1-n_assym_prdct_bnd(wlt_fmly,0),-iz )
+!!$                 ELSE IF  (iz_l+iz_h+1 > 0 .AND. iz_l < 0 .AND. prd(3) ==0 ) THEN                         !  the left boundary
+!!$                    iz_h = MIN(iz_h,-iz_l-1+n_assym_prdct(wlt_fmly,0),mxyz(3)*2**(j-1)-iz )
+!!$                 ELSE IF  (iz_l+iz_h+1 > 0 .AND. iz_l == 0 .AND. prd(3) ==0 ) THEN                        ! right on the left boundary
+!!$                    iz_h = MIN(iz_h,n_assym_prdct_bnd(wlt_fmly,0),mxyz(3)*2**(j-1)-iz)   
+!!$                 END IF
+!!$                 c_predict = 0.0_pr
+!!$                 DO izpm = iz_l, iz_h
+!!$                    izp = (iz+izpm)*2**(j_out-j)
+!!$                    izp = (1-prd(3))*izp+prd(3)*MOD(izp+3*nxyz_out(3),nxyz_out(3))
+!!$                    c_predict = c_predict + wgh_prdct_interp(izpm,iz_odd,j,wlt_fmly,1,3) * u_out(ix,iy,izp)
+!!$                 END DO
+!!$                 u_out(ix,iy,iz_odd) = 2.0_pr*u_out(ix,iy,iz_odd) + c_predict
+!!$
+!!$              END DO
+!!$           END DO
+!!$        END DO
+!!$     END IF
+!!$!
+!!$!*********** transform in y-direction *********************
+!!$!        
+!!$     DO iz=0,mxyz(3)*2**(jd*(j_out-1))-prd(3),2**(j_out-j-1)
+!!$        DO ix=0,mxyz(1)*2**(j_out-1)-prd(1),2**(j_out-j-1)
+!!$           DO iy = 0, mxyz(2)*2**(j-1)-prd(2)
+!!$              iy_even = iy*2**(j_out-j)
+!!$              c_predict = 0.0_pr
+!!$              iy_l = - MIN (iy, n_updt(wlt_fmly))
+!!$              iy_h = iy_l + 2*n_updt(wlt_fmly) - 1
+!!$              iy_h = MIN (iy_h, mxyz(2)*2**(j-1)-iy-1)
+!!$              iy_l = iy_h - 2*n_updt(wlt_fmly) + 1
+!!$              iy_l = (1-prd(2))*MAX(iy_l,-iy) + prd(2)*(-n_updt(wlt_fmly))
+!!$              iy_h = (1-prd(2))*MIN(iy_h,mxyz(2)*2**(j-1)-iy-1) + prd(2)*(n_updt(wlt_fmly) - 1)
+!!$              IF  (iy_l+iy_h+1 < 0 .AND. iy_h >= 0 .AND. prd(2) ==0) THEN                               ! the right boundary
+!!$                 iy_l = MAX(iy_l,-(iy_h+1)-n_assym_updt(wlt_fmly,0),-iy)
+!!$              ELSE IF  (iy_l+iy_h+1 < 0 .AND. iy_h == -1 .AND. prd(2) ==0) THEN                         ! right on the right boundary
+!!$                 iy_l = MAX(iy_l,-1-n_assym_updt_bnd(wlt_fmly,0),-iy)
+!!$              ELSE IF  (iy_l+iy_h+1 > 0 .AND. iy_l < 0  .AND. prd(2) ==0) THEN                          !  the left boundary
+!!$                 iy_h = MIN(iy_h,-iy_l-1+n_assym_updt(wlt_fmly,0),mxyz(2)*2**(j-1)-iy-1)
+!!$              ELSE IF  (iy_l+iy_h+1 > 0 .AND. iy_l == 0  .AND. prd(2) ==0) THEN                         ! right on the left boundary
+!!$                 iy_h = MIN(iy_h,n_assym_updt_bnd(wlt_fmly,0),mxyz(2)*2**(j-1)-iy-1)   
+!!$              END IF
+!!$              DO iypm = iy_l, iy_h
+!!$                 iyp = (2*(iy+iypm)+1)*2**(j_out-1-j)
+!!$                 iyp = (1-prd(2))*iyp+prd(2)*MOD(iyp+3*nxyz_out(2),nxyz_out(2))
+!!$                 c_predict = c_predict + wgh_updt_interp(iypm,iy_even,j,wlt_fmly,1,2) * u_out(ix,iyp,iz)
+!!$              END DO
+!!$              u_out(ix,iy_even,iz) = u_out(ix,iy_even,iz) - c_predict
+!!$           END DO
+!!$           DO iy = 1, mxyz(2)*2**(j-1)
+!!$              iy_odd = (2*iy-1)*2**(j_out-1-j)
+!!$              iy_l   = -MIN(iy,n_prdct(wlt_fmly))
+!!$              iy_h   = iy_l+2*n_prdct(wlt_fmly)-1
+!!$              iy_h   = MIN(iy_h,mxyz(2)*2**(j-1)-iy)
+!!$              iy_l   = iy_h-2*n_prdct(wlt_fmly)+1
+!!$              iy_l = (1-prd(2))*MAX(iy_l,-iy) + prd(2)*(-n_prdct(wlt_fmly))
+!!$              iy_h = (1-prd(2))*MIN(iy_h,mxyz(2)*2**(j-1)-iy) + prd(2)*(n_prdct(wlt_fmly) - 1)
+!!$              IF  (iy_l+iy_h+1 < 0 .AND. iy_h >= 0 .AND. prd(2) ==0 ) THEN                             ! the right boundary
+!!$                 iy_l = MAX(iy_l,-(iy_h+1)-n_assym_prdct(wlt_fmly,0),-iy)
+!!$              ELSE IF  (iy_l+iy_h+1 < 0 .AND. iy_h == -1 .AND. prd(2) ==0 ) THEN                       ! right on the right boundary
+!!$                 iy_l = MAX(iy_l,-1-n_assym_prdct_bnd(wlt_fmly,0),-iy )
+!!$              ELSE IF  (iy_l+iy_h+1 > 0 .AND. iy_l < 0 .AND. prd(2) ==0 ) THEN                         !  the left boundary
+!!$                 iy_h = MIN(iy_h,-iy_l-1+n_assym_prdct(wlt_fmly,0),mxyz(2)*2**(j-1)-iy )
+!!$              ELSE IF  (iy_l+iy_h+1 > 0 .AND. iy_l == 0 .AND. prd(2) ==0 ) THEN                        ! right on the left boundary
+!!$                 iy_h = MIN(iy_h,n_assym_prdct_bnd(wlt_fmly,0),mxyz(2)*2**(j-1)-iy)   
+!!$              END IF
+!!$              c_predict = 0.0_pr
+!!$              DO iypm = iy_l, iy_h
+!!$                 iyp = (iy+iypm)*2**(j_out-j)
+!!$                 iyp = (1-prd(2))*iyp+prd(2)*MOD(iyp+3*nxyz_out(2),nxyz_out(2))
+!!$                 c_predict = c_predict + wgh_prdct_interp(iypm,iy_odd,j,wlt_fmly,1,2) * u_out(ix,iyp,iz)
+!!$              END DO
+!!$              u_out(ix,iy_odd,iz) = 2.0_pr*u_out(ix,iy_odd,iz) + c_predict
+!!$           END DO
+!!$        END DO
+!!$     END DO
+!!$!
+!!$!*********** transform in x-direction *********************
+!!$!        
+!!$     DO iz=0,mxyz(3)*2**(jd*(j_out-1))-prd(3),2**(j_out-j-1)
+!!$        DO iy=0,mxyz(2)*2**(j_out-1)-prd(2),2**(j_out-j-1)
+!!$           DO ix = 0, mxyz(1)*2**(j-1)-prd(1)
+!!$              ix_even = ix*2**(j_out-j)
+!!$              c_predict = 0.0_pr
+!!$              ix_l = - MIN (ix, n_updt(wlt_fmly))
+!!$              ix_h = ix_l + 2*n_updt(wlt_fmly) - 1
+!!$              ix_h = MIN (ix_h, mxyz(1)*2**(j-1)-ix-1)
+!!$              ix_l = ix_h - 2*n_updt(wlt_fmly) + 1
+!!$              ix_l = (1-prd(1))*MAX(ix_l,-ix) + prd(1)*(-n_updt(wlt_fmly))
+!!$              ix_h = (1-prd(1))*MIN(ix_h,mxyz(1)*2**(j-1)-ix-1) + prd(1)*(n_updt(wlt_fmly) - 1)
+!!$              IF  (ix_l+ix_h+1 < 0 .AND. ix_h >= 0 .AND. prd(1) == 0) THEN                               ! the right boundary
+!!$                 ix_l = MAX(ix_l,-(ix_h+1)-n_assym_updt(wlt_fmly,0),-ix)
+!!$              ELSE IF  (ix_l+ix_h+1 < 0 .AND. ix_h == -1 .AND. prd(1) == 0) THEN                         ! right on the right boundary
+!!$                 ix_l = MAX(ix_l,-1-n_assym_updt_bnd(wlt_fmly,0),-ix)
+!!$              ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l < 0 .AND. prd(1) == 0) THEN                          !  the left boundary
+!!$                 ix_h = MIN(ix_h,-ix_l-1+n_assym_updt(wlt_fmly,0),mxyz(1)*2**(j-1)-ix-1)
+!!$              ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l == 0 .AND. prd(1) == 0) THEN                         ! right on the left boundary
+!!$                 ix_h = MIN(ix_h,n_assym_updt_bnd(wlt_fmly,0),mxyz(1)*2**(j-1)-ix-1)   
+!!$              END IF
+!!$              DO ixpm = ix_l, ix_h
+!!$                 ixp = (2*(ix+ixpm)+1)*2**(j_out-1-j)
+!!$                 ixp = (1-prd(1))*ixp+prd(1)*MOD(ixp+3*nxyz_out(1),nxyz_out(1))
+!!$                 c_predict = c_predict + wgh_updt_interp(ixpm,ix_even,j,wlt_fmly,1,1) * u_out(ixp,iy,iz)
+!!$              END DO
+!!$              u_out(ix_even,iy,iz) = u_out(ix_even,iy,iz) - c_predict
+!!$           END DO
+!!$           DO ix = 1, mxyz(1)*2**(j-1)
+!!$              ix_odd = (2*ix-1)*2**(j_out-1-j)
+!!$              ix_l   = -MIN(ix,n_prdct(wlt_fmly))
+!!$              ix_h   = ix_l+2*n_prdct(wlt_fmly)-1
+!!$              ix_h   = MIN(ix_h,mxyz(1)*2**(j-1)-ix)
+!!$              ix_l   = ix_h-2*n_prdct(wlt_fmly)+1
+!!$              ix_l = (1-prd(1))*MAX(ix_l,-ix) + prd(1)*(-n_prdct(wlt_fmly))
+!!$              ix_h = (1-prd(1))*MIN(ix_h,mxyz(1)*2**(j-1)-ix) + prd(1)*(n_prdct(wlt_fmly) - 1)
+!!$              IF  (ix_l+ix_h+1 < 0 .AND. ix_h >= 0 .AND. prd(1) ==0 ) THEN                             ! the right boundary
+!!$                 ix_l = MAX(ix_l,-(ix_h+1)-n_assym_prdct(wlt_fmly,0),-ix)
+!!$              ELSE IF  (ix_l+ix_h+1 < 0 .AND. ix_h == -1 .AND. prd(1) ==0 ) THEN                       ! right on the right boundary
+!!$                 ix_l = MAX(ix_l,-1-n_assym_prdct_bnd(wlt_fmly,0),-ix )
+!!$              ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l < 0 .AND. prd(1) ==0 ) THEN                         !  the left boundary
+!!$                 ix_h = MIN(ix_h,-ix_l-1+n_assym_prdct(wlt_fmly,0),mxyz(1)*2**(j-1)-ix )
+!!$              ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l == 0 .AND. prd(1) ==0 ) THEN                        ! right on the left boundary
+!!$                 ix_h = MIN(ix_h,n_assym_prdct_bnd(wlt_fmly,0),mxyz(1)*2**(j-1)-ix)   
+!!$              END IF
+!!$              c_predict = 0.0_pr
+!!$              DO ixpm = ix_l, ix_h
+!!$                 ixp = (ix+ixpm)*2**(j_out-j)
+!!$                 ixp = (1-prd(1))*ixp+prd(1)*MOD(ixp+3*nxyz_out(1),nxyz_out(1))
+!!$                 c_predict = c_predict + wgh_prdct_interp(ixpm,ix_odd,j,wlt_fmly,1,1) * u_out(ixp,iy,iz)
+!!$              END DO
+!!$              u_out(ix_odd,iy,iz) = 2.0_pr*u_out(ix_odd,iy,iz) + c_predict
+!!$           END DO
+!!$        END DO
+!!$     END DO
+!!$  END DO
+!!$
+!!$
+!!$  IF( prd(1) == 1 ) u_out(nxyz_out(1),:,:)=u_out(0,:,:);
+!!$  IF( prd(2) == 1 ) u_out(:,nxyz_out(2),:)=u_out(:,0,:); 
+!!$  IF( prd(3) == 1 ) u_out(:,:,nxyz_out(3))=u_out(:,:,0); 
+!!$
+!!$END SUBROUTINE c_wlt_trns_interp
 
 !
 !-------- set weights for wavelet transform
@@ -4273,7 +4539,7 @@ SUBROUTINE local_lowpass_filt_aux_lines (fu, lv_in, nlv_in, len_nlv, j_in, filte
            kk = 1 + SUM( (filter_support+ixyz1(1:dim))*i_p_f(0:dim-1) ) !how to convert 3-D coordinate to 1-D!
            ixyz1(1:dim) = ixyz(1:dim)+ step*ixyz1(1:dim)
            ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim) + prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
-           mask_loc(ii) = c_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz(1:dim)))
+           mask_loc(ii) = c_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz1(1:dim)))
            u_loc(ii)    = rwrk(1+DOT_PRODUCT(i_p(0:dim-1),ixyz1(1:dim)))
            wf_loc(ii)   = wf(kk)
         END DO
@@ -4441,9 +4707,46 @@ SUBROUTINE local_lowpass_filt_aux (fu, lv_in, nlv_in, len_nlv, j_in, filter_supp
 
     fu(i) = SUM( u_loc(1:i_p(dim)) * wf_loc(1:i_p(dim)), DIM = 1, MASK = mask_loc(1:i_p(dim)) ) &
 	  / SUM( wf_loc(1:i_p(dim)), DIM = 1, MASK = mask_loc(1:i_p(dim)) ) 
-
   END DO
 END SUBROUTINE local_lowpass_filt_aux
+
+!
+! High pass filter subroutines
+!
+!
+! 
+!**************************************************************************
+!
+! Find local high-pass filtered u, vector version
+! Calls local_highpass_filt_wrk  for each value in second arg of u
+!
+! Arguments
+!u, j_in, nlocal
+!  dimensions of u are u(1:nlocal,1:ie) 
+!  filtering is done on  u(1:nlocal,mn_var:mx_var)
+SUBROUTINE local_highpass_filt(u, j_in, nlocal, ie, mn_var, mx_var, filter_support, highpassFilterType, tensorialFilt )
+  USE precision
+  USE sizes
+  IMPLICIT NONE
+  INTEGER, INTENT(IN) :: j_in, nlocal
+  INTEGER, INTENT(IN) :: ie ! number of dimensions of u(:,1:ie)  we are doing derivative for (forced to 1 for now)
+  INTEGER, INTENT(IN) ::  mn_var, mx_var   ! min and max of second index of u that we are doing the 1st derivatives for.
+  INTEGER, INTENT(IN) :: filter_support ! support of high-pass filter -filter_support:filter_support on thelocal scale
+  INTEGER, INTENT(IN) :: highpassFilterType ! 0 - volume averged, 1 - trapezoidal 
+  LOGICAL, INTENT(IN) :: tensorialFilt ! if .TRUE. uses tensorial filter for comparison with lines
+
+  INTEGER :: i
+  REAL (pr), DIMENSION (1:nlocal, ie), INTENT (INOUT) :: u
+  REAL (pr), DIMENSION (1:nlocal, ie) :: uh
+
+  uh = u
+  DO i = mn_var, mx_var
+	CALL local_lowpass_filt_wrk(i, uh, j_in, nlocal, ie, filter_support, highpassFilterType, tensorialFilt )
+        u = u-uh
+  END DO
+
+END SUBROUTINE local_highpass_filt
+
 !************************** Auxliary functions that are DB specific
 !this subroutine uses working array iwrk.  It is not memory efficient this way, but in actual DBs it is more efficient.
 SUBROUTINE get_indices_by_coordinate(nvec,ixyz_vec,i_vec,ireg)

@@ -172,12 +172,12 @@ if ifig ~= 3     % ~= not equal to
         n_assym_updt_bnd  = arr(7);
         n_var_saved        = arr(8);
         saved_vort = arr(9);
-        nx      = arr(10);
-        ny      = arr(11);
-        nz      = arr(12);
-        mx      = arr(13);
-        my      = arr(14);
-        mz      = arr(15);
+	nx      = arr(10);
+	ny      = arr(11);
+	nz      = arr(12);
+	mx      = arr(13);
+	my      = arr(14);
+	mz      = arr(15);
         ix_prd  = arr(16);
         iy_prd  = arr(17);
         iz_prd  = arr(18);
@@ -305,7 +305,7 @@ if ifig ~= 3     % ~= not equal to
         status = fclose(fid);
     end 
     
-    %if eps < 0 we reset it and use abs(eps) as percentage based on range of wlt coeff's
+    %if eps < 0 we reset it and use abs(eps) as percentage based on range of wlt coeffs
     if eps < 0 
         minc = min(c)
         maxc = max(c)
@@ -524,8 +524,7 @@ end
 %
 if( ifig == 3 )
 
-
-     
+%'     
     [u,x,y,z,nx,ny,nz,dim]=  inter3d(file,eps,bounds,plot_component,j_max,station_num,form,endianness);
     
     if ( dim == 2 ) & (strcmp(plot_type  , 'isosurface'))
@@ -539,24 +538,53 @@ if( ifig == 3 )
     size(u)
     fprintf(1,'nz = %d\n',nz)
 
-    if size(bounds,2) == 6
+    figure(2)
+    contour(u)
+    shg
+
+    if (dim==3)
+      if (size(bounds,2)==6)
         xmin=bounds(1);
         xmax=bounds(2);
         ymin=bounds(3);
         ymax=bounds(4);
         zmin=bounds(5);
         zmax=bounds(6);
+      else
+        xmin=min(x);
+        xmax=max(x);
+        ymin=min(y);
+        ymax=max(y);
+        zmin=min(z);
+        zmax=max(z);
+      end
+    end 
+    if (dim==2)
+      if (size(bounds,2)==4)
+        xmin=bounds(1);
+        xmax=bounds(2);
+        ymin=bounds(3);
+        ymax=bounds(4);
     else
         xmin=min(x);
         xmax=max(x);
         ymin=min(y);
         ymax=max(y);
-        if(dim == 3 )
-            zmin=min(z);
-            zmax=max(z);
-        end
+      end						       
+    end 
+    if (dim==1)
+      if (size(bounds,2)==2)
+        xmin=bounds(1);
+        xmax=bounds(2);
+    else
+        xmin=min(x);
+        xmax=max(x);
+      end
     end 
     
+    if (dim==1)						      
+      plot_type='plot';
+    end
     % I do not what these line are for?? I did not put them here.. D.G.
     %nu = 0.01
     %x = (1/nu)*(1+x);
@@ -736,10 +764,28 @@ if( ifig == 3 )
              figure(fignum)
              clf;
              sliceomatic(u)
+         elseif(  strcmp(plot_type , 'plot'))	
+            set(cla,'nextplot','replace')
+            clf;
+            l1=0.1;b1=0.1;w1=0.75;h1=0.75;
+            ax1 = axes('position',[l1,b1,w1,h1]);
+            set(ax1,'fontsize',16); 
+						       length(u),length(x)
+						       plot(x,u,'+-k')
+   	    umean = mean(u);
+	    ymax=max(u);
+	    du = 0.01*(ymax-umean);					      
+            ymin = min(u) - du;
+	    ymax = ymax + du;
+            axis([xmin xmax ymin ymax]);
+            ax2 = axes('position',[l1+w1+0.02,b1+0.02,0.03,h1*0.92]);
+            set(ax2,'fontsize',16);
+            colorbar(ax2,'peer',ax1);
+            set(gcf,'renderer','zbuffer');
          else 
             fprintf(1,'Unknown plot_type: %s \n',plot_type);  
             return
-       end
+         end %(  strcmp(plot_type))
 
     hold off
 
