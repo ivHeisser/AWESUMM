@@ -22,9 +22,38 @@ MODULE hyperbolic_solver
   USE additional_nodes
 
   REAL (pr) :: nu
+  REAL (pr), DIMENSION (:), ALLOCATABLE :: deriv, explicit
+
 
 CONTAINS
 
+
+  SUBROUTINE hyper_pre_process (u,n,neq)
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: n, neq
+    REAL (pr), DIMENSION (n,neq), INTENT(INOUT) :: u !1D flat version of integrated variables without BC 
+    REAL (pr), DIMENSION (n,neq) :: uh
+    REAL (pr), DIMENSION (1,n,dim) :: du, d2u
+    REAL (pr), DIMENSION (n) :: Fy
+    INTEGER :: i,j,k,ie,meth
+    REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+
+    CALL get_all_local_h (h_arr)
+
+    meth = 1
+    uh = u
+    Fy(:) = uh(:,1)
+    CALL c_diff_fast(Fy(:), du(1,:,:), d2u(1,:,:), j_lev, n, meth, 10, 1, 1, 1) ! du(i,:,k)=dF_ij/dx       
+!!$    u(:,3) = du(1,:,1)
+!!$    u(:,4) = uh(:,1) - du(1,:,1)
+    IF(ALLOCATED(deriv)) DEALLOCATE(deriv)
+    ALLOCATE(deriv(1:n))
+    deriv(:) = h_arr(1,:)*du(1,:,1)
+    IF(ALLOCATED(explicit)) DEALLOCATE(explicit)
+    ALLOCATE(explicit(1:n))
+    explicit(:) = uh(:,1) - h_arr(1,:)*du(1,:,1)
+
+  END SUBROUTINE hyper_pre_process
 
   SUBROUTINE hyper_post_process (u)
     IMPLICIT NONE
@@ -149,7 +178,7 @@ CONTAINS
 
     n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
 
-    n_var_additional = 1
+    n_var_additional = 3
     n_var = n_var_time_levels + n_var_additional !--Total number of variables
 
     n_var_exact = 0
@@ -172,7 +201,9 @@ CONTAINS
     ! In integrated variables (3D)
 
        WRITE (u_variable_names(1), u_variable_names_fmt) 'u'
-       WRITE (u_variable_names(2), u_variable_names_fmt) 'mod'
+       WRITE (u_variable_names(2), u_variable_names_fmt) 'highpass'
+       WRITE (u_variable_names(3), u_variable_names_fmt) 'derivative'
+       WRITE (u_variable_names(4), u_variable_names_fmt) 'explicit'
 
     !
     ! setup logical variable mapping arrays
@@ -193,10 +224,10 @@ CONTAINS
 
     !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
     n_var_interpolate        = .FALSE. !intialize
-    n_var_interpolate(1:n_integrated,0) = .TRUE.  
+    n_var_interpolate(1:n_integrated+n_var_additional,0) = .TRUE.  
 
     !Variables that need to be interpoleted to new adapted grid at each time step
-    n_var_interpolate(1:n_integrated+1,1) = .TRUE. 
+    n_var_interpolate(1:n_integrated+n_var_additional,1) = .TRUE. 
 
     !
     ! setup which components we have an exact solution for
@@ -943,15 +974,36 @@ CONTAINS
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     REAL (pr), DIMENSION (nwlt) :: u_mod
+    REAL (pr), DIMENSION (1,nwlt,dim) :: du, d2u
+    REAL (pr), DIMENSION (nwlt) :: Fy
+    INTEGER :: i,j,k,ie,meth
+    REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+    REAL (pr) :: hhx
+    
+    IF(.NOT. flag) CALL hyper_pre_process (u, nwlt, 1)
+
+
+    CALL get_all_local_h (h_arr)
+    hhx = MINVAL(h_arr)
+    meth=1
 
 !!$    u(1:nwlt,2) = u(1:nwlt,1)
     u_mod(1:nwlt) = u(1:nwlt,1)
 !!$    CALL clipping(u_mod,nwlt,1)
 !!$    CALL local_lowpass_filt(u_mod(1:nwlt), j_lev, nwlt, 1, 1, 1, 1,1, .FALSE. )
     CALL local_highpass_filt(u_mod(1:nwlt), j_lev, nwlt, 1, 1, 1, 1,1, .FALSE. )
+    u(1:nwlt,2) = u_mod(1:nwlt)
+
+    Fy(:) = u(:,1)
+    CALL c_diff_fast(Fy(:), du(1,:,:), d2u(1,:,:), j_lev, nwlt, meth, 10, 1, 1, 1) ! du(i,:,k)=dF_i
+!!$    IF(ALLOCATED(deriv)) u(:,3) = deriv(:) !h_arr(1,:)*du(1,:,1)
+    u(:,3) = deriv(:) !h_arr(1,:)*du(1,:,1)
+    u(:,4) = explicit(:) !u(:,1) - h_arr(1,:)*du(1,:,1)
 
 
-    u(1:nwlt,n_var_pressure) = u_mod(1:nwlt)
+!!$    IF(ALLOCATED(explicit)) DEALLOCATE(explicit)
+!!$    ALLOCATE(explicit(1:nwlt))
+!!$    explicit(:) = u(:,1) - h_arr(1,:)*du(1,:,1)
 
 !
 ! Caluculate additional field variables
@@ -1053,6 +1105,15 @@ CONTAINS
     END DO
 
   END SUBROUTINE user_cal_cfl
+
+  SUBROUTINE pre_time_step (u, n, neq)
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: n, neq
+    REAL (pr), DIMENSION (n,neq), INTENT(INOUT) :: u
+
+    CALL hyper_pre_process(u,n,neq)
+
+  END SUBROUTINE pre_time_step
 
   SUBROUTINE post_time_step (u, n, neq)
     !--Calculates drag and lift on obstacle using penalization formula
