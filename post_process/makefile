@@ -17,7 +17,7 @@
 #
 # include machine specific settings based on HOSTNAME environment variable
 #
-include ../makefiles.machine_specific/makefile.$(HOSTNAME)
+include ../makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 
 
 # Define rule to make f90 files

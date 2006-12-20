@@ -720,6 +720,10 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
 
      END IF
      !
+     ! Pre-Time Step Calculations
+     ! 
+     CALL pre_time_step (u(1:nwlt,1:n_integrated), nwlt, n_integrated)
+     !
      !  time advancement 
      !
      IF( time_integration_method == TIME_INT_Meth2  ) THEN
