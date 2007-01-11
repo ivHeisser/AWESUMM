@@ -173,13 +173,7 @@ void DB_READ_DB()
   int ierror;
 //   cout << dim << " " << j_tree << " " << j_max << " " << val << " " << ival << "\n";
 //   for (int i=0; i<dim; i++) cout << m[i] << " " << p[i] << "\n";
-  DB_DECLARE_GLOBALS (m, p, &j_tree, &j_max, &dim, &val, &ival, &ierror);
-  if (ierror != 0) {
-    std::cout << "ERROR: while initializing global variables\n";
-    exit (1);
-  } else {
-    std::cout << "initializing ";
-  }
+  DB_DECLARE_GLOBALS (m, p, &j_tree, &j_max, &dim, &val, &ival);
   delete [] p;
   int total_nodes;
   ifile.read ((char*) &total_nodes, sizeof(int));   // total number of nodes
@@ -251,7 +245,7 @@ void DB_AMR_SET_VARIABLE_NAME (const int* nvar, const char* c, const int* const 
   for a fixed dimension dim <-> xx(0:len,dim)
   c_i - 1(integer coordinates) 0(real)
   ----------------------------------------------------------------------*/
-void DB_AMR_SET_COORDINATES (const int* c_i, const int* len, const int* dim, const double* xx)
+void DB_AMR_SET_COORDINATES (const int* c_i, const int* len, const int* dim, const Value* xx)
 {
   amr->set_coord_integer (*c_i);
   if ( ! *c_i )
@@ -312,6 +306,28 @@ void DB_AMR_CGNS_WRITE (const char* c, const int* const clen, const char* ft, co
   amr->set_param (*u_t);
   amr->write_amr_cgns (name);
   delete [] name;
+}
+
+/*----------------------------------------------------------------------
+  Interpolate function values to the given locations
+  x         - array of points, FORTRAN x(1:x_dim,1:x_size)
+  f         - returned array of interpolated function values, FORTRAN f(1:n_var,1:x_size)
+  x_dim     - first size of x array
+  x_size    - second size of x and f arrays
+  vars      - array of numbers of variables to interpolate for, FORTRAN vars(1:vars_size)
+  vars_size - length of the array of numbers of variables, first size of f array
+  ----------------------------------------------------------------------*/
+void DB_INTERPOLATE (const Value*const x, Value *f, const int*const x_dim, const int* const x_size,
+		     const int*const vars, const int*const vars_size)
+{
+  if (*x_dim != g->DIM_NUM) {
+    fprintf (stderr, "Error: DB_interpolate ()\n");
+    fprintf (stderr, "Coordinate dimension %d is different from the database dimension %d\n",
+	     *x_dim, g->DIM_NUM);
+    exit (1);
+  }
+  
+  ::f->interpolate ( x, f, *x_size, vars, *vars_size );
 }
 
 /*----------------------------------------------------------------------
@@ -644,16 +660,12 @@ void DB_SET_ID_BY_POINTER (const P_SIZE*const p_in, const int*const id_in,
   Get node ID
   p_in - stored in FORTRAN pointer
   
-  Returns: id_out, ierror
+  Returns: id_out
   [node ID, integer]
-  ["ierror=1" in case of success, -1 otherwise]
   --------------------------------------------------------------------------*/
-void DB_GET_ID_BY_POINTER (const P_SIZE*const p_in,
-			   int* id_out, int* ierror)
+void DB_GET_ID_BY_POINTER (const P_SIZE*const p_in, int* id_out)
 {
   *id_out = ((Node*) *p_in)->id;
-  *ierror = 1;
-  
 
 
 #ifdef monitor
@@ -665,16 +677,13 @@ void DB_GET_ID_BY_POINTER (const P_SIZE*const p_in,
   Get vector of coordinates
   p_in   -  stored in FORTRAN pointer
   
-  Returns: x, ierror
+  Returns: x
   [the vector of coordinates, in the units of the finest level J_max]
-  [ierror=1 in case of success, -1 otherwise]
   --------------------------------------------------------------------------*/
-void DB_GET_COORDINATES_BY_POINTER (const P_SIZE*const p_in,
-				    int *x, int *ierror)
+void DB_GET_COORDINATES_BY_POINTER (const P_SIZE*const p_in, int *x)
 {
   for (int i=0; i<g->DIM_NUM; i++)
     *(x+i) = ((Node*) *p_in)->ii [i];
-  *ierror = 1;
 
   
 #ifdef monitor
@@ -750,11 +759,11 @@ void DB_ADD_NODE (const int*const x, const int*const level,
   ----------------------------------------------------------------------*/
 void DB_FINALIZE ()
 {
-  printf ("Warninig: DB_finalize has not been tested,\n");
-  printf ("          memory leaks might occur!\n");
+//   printf ("Warninig: DB_finalize has not been tested,\n");
+//   printf ("          memory leaks might occur!\n");
 
   delete amr;           // OK
-  //delete f;
+  delete f;             // OK, through stack
 #ifdef xgraphics
   delete XG;            // OK
 #endif
@@ -772,13 +781,11 @@ void DB_FINALIZE ()
   f_num  - the size of real function vector
   if_num - the size of integer function vector
   
-  ierror - number of errors occurred
   ----------------------------------------------------------------------*/
 void DB_DECLARE_GLOBALS (const int* m, const int* p,
 			 const int* j_tree, const int* j_max,
 			 const int* dim,
-			 const int* f_num, const int* if_num,
-			 int *ierror)
+			 const int* f_num, const int* if_num)
 {
   g = new Global_variables (m, p, *j_tree, *j_max, *f_num, *if_num, *dim);
   ::m = new Memory_management (*dim, *f_num, *if_num);
@@ -807,7 +814,6 @@ void DB_DECLARE_GLOBALS (const int* m, const int* p,
   
   f = new Forest(x,g,::m);
   delete [] x;
-  *ierror = 0;
   
   amr = new AMR (f,g);
   

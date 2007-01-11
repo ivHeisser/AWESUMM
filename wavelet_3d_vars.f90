@@ -64,7 +64,7 @@ MODULE wlt_vars
   !-------------------------------------------------------- 
   INTEGER, PARAMETER :: DB_TYPE_LINES = 1,         & ! define DB type lines
                         DB_TYPE_WRK = 2,           & ! define DB type wrk
-                        DB_TYPE_TREE_C = 3,        & ! define DB type tree based on C
+                        DB_TYPE_TREE_C = 3,        & ! define DB type tree based on C/C++
                         DB_TYPE_TREE_F = 4,        & ! define DB type tree basedon FORTRAN
                         DB_TYPE_TREE_F_VIRTUAL = 5   ! define DB type virtual tree based on FORTRAN
  !-------------------------------------------------------- 

@@ -9,7 +9,6 @@
 /*----------------------------------------------------------------*/
 #include <stdlib.h>
 #include <stdio.h>
-#include <netinet/in.h>
 #include <algorithm>
 #include <string>
 #include "amr.h"
@@ -40,7 +39,7 @@ AMR::AMR (Forest *f_, const Global_variables *g_ ) :
       int i;
       for ( i=0; i<g->VAL_NUM + g->VAL_NUM_I; ++i)
 	data_names[i] = "";
-
+      
       // check SN_MAX
       int sn = 1;
       for ( i=0; i<SN_MAX; ++i, sn *= 10 );
@@ -565,6 +564,18 @@ inline float AMR::FloatSwap( float f ) {
   return dat2.f;
 }
 
+#ifndef _NETINET_IN_H // netinet/in.h has not been included
+//-----------------------------------------------------------------------------------
+// Integer htonl() function
+inline int AMR::htonl( int a ) {
+  unsigned char b1, b2, b3, b4;
+  b1 = a & 255;
+  b2 = ( a >> 8  ) & 255;
+  b3 = ( a >> 16 ) & 255;
+  b4 = ( a >> 24 ) & 255;
+  return ((int)b1 << 24) + ((int)b2 << 16) + ((int)b3 << 8) + b4;
+}
+#endif
 
 //-----------------------------------------------------------------------------------
 // Count all the cells and

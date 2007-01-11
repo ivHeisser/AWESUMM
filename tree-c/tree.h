@@ -42,7 +42,7 @@ const ID id_of_bisected_amr = 32;    // ID of an AMR node, whose cell has been b
 const bool front_of_added = false;   // will add all AMR nodes like that
 
 
-// precision of function values
+// precision of function values (REAL*8)
 typedef double Value;
 
 
@@ -87,8 +87,8 @@ class Memory_management
 class Global_variables
 {
  public:
-  vector <int> FINEST_MESH;    // m_x * 2^{J_max-1}
-  vector <int> PERIODIC;       // periodic boundary conditions marker
+  int* FINEST_MESH;            // m_x * 2^{J_max-1}
+  int* PERIODIC;               // periodic boundary conditions marker
   int DIM_NUM;                 // number of space dimensions (1 or more)
   int LEAVES;                  // number of leaves of -1 level
   int VAL_NUM;                 // number of real function values
@@ -101,6 +101,7 @@ class Global_variables
 		    const int&, const int&,
 		    const int&, const int&,
 		    const int&);               // initialize
+  ~Global_variables ();
 };
 
 
@@ -197,6 +198,7 @@ class Forest
   P_SIZE test_by_coordinates (const int[], const int);
   Node* get_initial_type_level_node (const int, const int, const int, int*, const int);
   Node* get_next_type_level_node (const int, const int, const int, const Node*, const int);
+  void interpolate (const Value*const, Value*, const int, const int*const, const int);
 
   //  void add_locally(const int[], Node*&, const int&, const int&, const bool);
 

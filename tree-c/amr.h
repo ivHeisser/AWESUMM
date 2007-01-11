@@ -14,6 +14,7 @@
 #include <iterator>
 #include <vector>
 #include <list>
+#include <netinet/in.h>
 #include "tree.h"
 
 /* -------------------------------------------------------------------------- */
@@ -96,7 +97,7 @@ class AMR {
 
   std::string string_header;
   std::vector <std::string> data_names;
-
+  
   int size;                                  // total number of points
   int cells;                                 // total number of cells
   std::list <Box> final_box_list;
@@ -112,6 +113,9 @@ class AMR {
   void set_point_data (FILE*, const bool);                         // write point data
   void vtk_print_point_data (Node*, FILE*, const bool, const int);
   inline float FloatSwap( float );
+#ifndef _NETINET_IN_H // netinet/in.h has not been included
+  inline int htonl( int );
+#endif
 
   void set_points_plot3d (const int,float*xyz=0,float*var=0);
   bool test_presence_and_significance (Node* n[], int length);

@@ -19,7 +19,8 @@ list_ta="\
 	convert \
 	spectrum \
 	spectrum_adaptive \
-	vis"
+	vis \
+	int"
 
 function err {
     echo -e "\tRun as \"sh TestCases/util/RUN.sh\" from the main directory or"

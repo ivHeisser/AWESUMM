@@ -52,6 +52,12 @@ else
 	$(FC77) $(F77FLAGS) -c $< -o $@
 endif
 
+# Define rule to make C objects
+%.cc.o : tree-c/%.cc
+	$(CC) $(CCFLAG) -c $< -o $@
+# C objects
+COBJ_DB =
+
 # Define list of all object files to be made
 ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
    EOBJ    =  endienness_small.o
@@ -65,6 +71,16 @@ endif
 #
 # Get data structure type compiling for from command line arg
 #
+
+# Tree DB
+ifeq ($(DB),db_tree)
+DATA_STRUCT_SPECIFIC_WLT = wavelet_3d_tree.o
+DATA_STRUCT_SPECIFIC_WLT_VARS = wavelet_3d_tree_vars.o
+COBJ_DB = tree.cc.o interface.cc.o amr.cc.o
+
+theDB:
+	@echo 'DB is defined: ' $(DB)
+else
 
 # Lines DB
 ifeq ($(DB),db_lines)
@@ -98,8 +114,9 @@ theDB:
 
 else
 theDB:
-	$(error 'DB is not correctly defined. Db types: db_lines, db_wrk')
+	$(error 'DB is not correctly defined. DB types: db_tree, db_lines, db_wrk')
 
+endif
 endif
 endif
 endif
@@ -132,8 +149,6 @@ theParameters:
 	@echo '##########################################'
 	@echo ' '
 
-
-
 # to be used in future: reverse_endian.o 
 OBJ  	=        ${EOBJ}  fft/fftpacktvms.o fft/fft.interface.temperton.o \
 		fft/fft.o  \
@@ -162,7 +177,7 @@ OBJ  	=       ${SHARED_OBJ} \
 		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
 		sgs_incompressible.o elliptic_solve_3d.o wlt_FWH.o \
-		$(CASE).o \
+		$(CASE).o $(COBJ_DB) \
 		${EOBJ} io_3d.o default_util.o time_int_cn.o read_data_wray.o read_init.o \
 		time_int_krylov_3d.o wlt_3d_main.o 
 
@@ -189,7 +204,7 @@ wlt_3d : theDB theCase   ${SHARED_OBJ} $(READNETCDF) $(OBJ)     $(LAPACK_OBJ)
 	@echo 'endienness = ' $(ENDIENNESS)
 	@echo 'Compiling on ' $(COMPILE_MACHINE)
 	@echo 'OBJ =  ' $(OBJ)
-	$(FC) $(FFLAGS)  $(OBJ) $(OBJ_ARC_SPECIFIC) $(NETCDFLINK) $(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC)
+	$(LINK) $(FFLAGS)  $(OBJ) $(OBJ_ARC_SPECIFIC) $(NETCDFLINK) $(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC) $(LINKLIB)
 
 
 
@@ -267,6 +282,13 @@ vis: theDB
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
         "DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
 	"CASE=$(CASE)" )
+# interpolation to an arbitrary point
+int: theDB
+	(cd  post_process/interpolation; gmake "ENDIENNESS=$(ENDIENNESS)" \
+	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
+	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
+	"CASE=$(CASE)" )
+
 
 # run verification test cases
 tests:

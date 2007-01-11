@@ -53,15 +53,18 @@ Global_variables::Global_variables (const int*& m, const int*& p,
     exit (1);
   }
   
-  PERIODIC.resize (dim);
-  FINEST_MESH.resize (dim);
+  PERIODIC = new int [dim];
+  FINEST_MESH = new int [dim];
   for (int i=0; i<dim; i++) {
     PERIODIC [i] = p[i];
     FINEST_MESH [i] =  m[i] << (j_max-1);
   }
 }
 
-
+Global_variables::~Global_variables () {
+  delete [] PERIODIC;
+  delete [] FINEST_MESH;
+}
 
 /*--------------------------------------------------------------------------------------------*/
 /* Node of the tree                                                                           */
@@ -92,11 +95,11 @@ Node::~Node()
   delete[] val;
   delete[] ival;
   
-//   for (int i=0; i<num_leaves; i++)
-//     if (leaves[i] != NULL) {          // NEWOPT
-//       delete leaves[i];
-//       leaves[i] = NULL;
-//     }
+  for (int i=0; i<num_leaves; i++)
+    if (leaves[i] != NULL) {
+      delete leaves[i];
+      leaves[i] = NULL;
+    }
   if (num_leaves)
     delete[] leaves;
 }
@@ -748,8 +751,8 @@ int Tree::add_by_coordinates (const int index_on_finest_mesh [],
 
 Tree::~Tree()
 {
-  std::cout << " ~Tree() has to be changed\n";
-  exit(1);
+//   std::cout << " ~Tree() has to be changed\n";
+//   exit(1);
   delete root;
 }
 
@@ -843,8 +846,42 @@ P_SIZE Tree::test_by_coordinates_1 (const int index_on_finest_mesh [])
   }
 }
 
+//------------------------------------------------------------------------------------------------------
+// Interpolate function values to the given locations
+//------------------------------------------------------------------------------------------------------
+void Forest::interpolate (const Value*const x, Value* f, const int xsize, const int*const vars, const int vsize)
+{
+ 
+  printf ("xsize=%d, vsize=%d\n",xsize,vsize);
+  printf ("vars:\n");
+  for (int i=0; i<vsize; ++i)
+    printf (" %d ",vars[i]);
+  printf ("\nx:\n");
+  int ii=0;
+  for (int i=0; i<xsize; ++i) {
+    for (int j=0; j<g->DIM_NUM; ++j, ++ii)
+      printf (" %f ",x[ii]);
+    printf ("\n");
+  } 
+  
+  // find the tree point belongs to
+//   int index_in_tree_array = 0;
+//   {
+//     int dim = DIM_NUM;
+//     do {
+//       dim--;
+//       index_on_finest_mesh[dim] =    // NEWOPT
+// 	(1 - PERIODIC[dim]) * ( x[dim]<<(J_MAX-xlevel) ) +
+// 	PERIODIC[dim] * ( 
+// 			 (x[dim]<<(J_MAX-xlevel))&(FINEST_MESH[dim]-1)
+// 			 );
+//       index_in_tree_array += opt1_factor [dim] * ( index_on_finest_mesh[dim] >> x_space_pos );
+//     } while (dim);
+//   }
+//   return trees[index_in_tree_array]->
+//     test_by_coordinates_1 (index_on_finest_mesh);
 
-
+}
 
 
 

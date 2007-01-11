@@ -8,6 +8,9 @@
   awk '/DB_/{sub(/^.*DB_/, "#define DB_"); print $1 " " $2 " " tolower($2)}' \
   | sort -u
 */
+#ifndef DATABASE_INTERFACE_LOWERCASE_H
+#define DATABASE_INTERFACE_LOWERCASE_H
+
 #ifdef DATABASE_INTERFACE_LOWERCASE
 #define DB_ADD_NODE db_add_node
 #define DB_AMR_CGNS_WRITE db_amr_cgns_write
@@ -23,6 +26,7 @@
 #define DB_GET_IFUNCTION_BY_POINTER db_get_ifunction_by_pointer
 #define DB_GET_INITIAL_TYPE_LEVEL_NODE db_get_initial_type_level_node
 #define DB_GET_NEXT_TYPE_LEVEL_NODE db_get_next_type_level_node
+#define DB_INTERPOLATE db_interpolate
 #define DB_MAKE_AMR db_make_amr
 #define DB_MAKE_AMR_NOADD db_make_amr_noadd
 #define DB_MOVE_ZERO_SIG_TO_GHO db_move_zero_sig_to_gho
@@ -35,4 +39,13 @@
 #define DB_UPDATE_TYPE_LEVEL db_update_type_level
 #define DB_WRITE_AMR_COMMENT db_write_amr_comment
 #define DB_WRITE_DB db_write_db
+
+#define RES_INIT res_init
+#define RES_OPEN res_open
+#define RES_WRITE res_write
+#define RES_READ res_read
+#define RES_CLOSE res_close
+#define RES_FINALIZE res_finalize
 #endif
+
+#endif /* DATABASE_INTERFACE_LOWERCASE_H */
