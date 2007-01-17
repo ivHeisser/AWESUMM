@@ -21,8 +21,9 @@ MODULE hyperbolic_solver
   USE input_file_reader
   USE additional_nodes
 
-  REAL (pr) :: nu
-  REAL (pr), DIMENSION (:), ALLOCATABLE :: deriv, explicit
+  REAL (pr) :: nu, dt_hyp
+  REAL (pr), DIMENSION (:), ALLOCATABLE :: deriv, explicit_2nd, explicit_Nnd, vMask,replaceR, v_back, v_for
+  LOGICAL, DIMENSION (:), ALLOCATABLE :: replace
 
 
 CONTAINS
@@ -34,34 +35,175 @@ CONTAINS
     REAL (pr), DIMENSION (n,neq), INTENT(INOUT) :: u !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (n,neq) :: uh
     REAL (pr), DIMENSION (1,n,dim) :: du, d2u
-    REAL (pr), DIMENSION (n) :: Fy
+    REAL (pr), DIMENSION (n) :: Fy,highpass,delta_k
     INTEGER :: i,j,k,ie,meth
-    REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+    REAL (pr), DIMENSION(dim,n) :: h_arr
+    REAL (pr) :: up_bound_l, hhx, a_s
+
+    meth=0
+    up_bound_l=0.001_pr
+    a_s = 1.0_pr
+
 
     CALL get_all_local_h (h_arr)
-
-    meth = 1
     uh = u
+
+    IF (dt_hyp == 0.0_pr) dt_hyp = 0.5_pr*MINVAL(h_arr(1,:))
+!!$    IF (dt_hyp == 0.0_pr) dt_hyp = MINVAL(h_arr(1,:))
+
+    meth = 0
     Fy(:) = uh(:,1)
     CALL c_diff_fast(Fy(:), du(1,:,:), d2u(1,:,:), j_lev, n, meth, 10, 1, 1, 1) ! du(i,:,k)=dF_ij/dx       
-!!$    u(:,3) = du(1,:,1)
-!!$    u(:,4) = uh(:,1) - du(1,:,1)
+
     IF(ALLOCATED(deriv)) DEALLOCATE(deriv)
     ALLOCATE(deriv(1:n))
-    deriv(:) = h_arr(1,:)*du(1,:,1)
-    IF(ALLOCATED(explicit)) DEALLOCATE(explicit)
-    ALLOCATE(explicit(1:n))
-    explicit(:) = uh(:,1) - h_arr(1,:)*du(1,:,1)
+    deriv(:) = u(:,1)
+
+    IF(ALLOCATED(explicit_2nd)) DEALLOCATE(explicit_2nd)
+    ALLOCATE(explicit_2nd(1:n))
+    print*, 'dt_hyp in pre_process ', dt_hyp
+
+    explicit_2nd(:) = uh(:,1) - dt_hyp*du(1,:,1)
+
+
+    ! Create N-order estimate
+    meth = 1
+    Fy(:) = uh(:,1)
+    CALL c_diff_fast(Fy(:), du(1,:,:), d2u(1,:,:), j_lev, n, meth, 10, 1, 1, 1) ! du(i,:,k)=dF_ij/dx       
+    IF(ALLOCATED(explicit_Nnd)) DEALLOCATE(explicit_Nnd)
+    ALLOCATE(explicit_Nnd(1:n))
+    explicit_Nnd(:) = uh(:,1) - dt_hyp*du(1,:,1)
+
+    ! Create vMask
+    highpass(:) = uh(:,1)!explicit_Nnd(:)!uh(:,1)
+    Fy(:) = highpass(:)
+    CALL local_highpass_filt(highpass, j_lev, n, 1, 1, 1, 1,1, .FALSE. )
+    CALL c_diff_fast(Fy(:), du(1,:,:), d2u(1,:,:), j_lev, n, 0, 10, 1, 1, 1) ! du(i,:,k)=dF_ij/dx       
+    delta_k(1:n) = SIGN(1.0_pr,du(1,1:n,1))*MAX(up_bound_l,h_arr(1,1:n)*ABS(du(1,1:n,1)))
+    IF(ALLOCATED(vMask)) DEALLOCATE(vMask)
+    ALLOCATE(vMask(1:n))
+!!$    vMask = highpass/delta_k
+    vMask = 2.0_pr*ABS(highpass)/ABS(delta_k)
+
+    highpass(:) = explicit_Nnd(:)!uh(:,1)
+    Fy(:) = highpass(:)
+    CALL local_highpass_filt(highpass, j_lev, n, 1, 1, 1, 1,1, .FALSE. )
+    CALL c_diff_fast(Fy(:), du(1,:,:), d2u(1,:,:), j_lev, n, 0, 10, 1, 1, 1) 
+    delta_k(1:n) = SIGN(1.0_pr,du(1,1:n,1))*MAX(up_bound_l,h_arr(1,1:n)*ABS(du(1,1:n,1)))
+!!$    vMask = MIN(1.0_pr,MAX(vMask,2.0_pr*ABS(highpass)/ABS(delta_k)))
+!!$    vMask = 2.0_pr*ABS(highpass)/ABS(delta_k)
+!!$    vMask = MIN(vMask,2.0_pr*ABS(highpass)/ABS(delta_k))
+!!$    vMask = MAX(vMask,2.0_pr*ABS(highpass)/ABS(delta_k))
+
+
+!!$    DO i=1,n
+!!$       IF( vMask(i) <= 1.0_pr) vMask(i) = 0.0_pr
+!!$       IF( vMask(i) > 1.0_pr) vMask(i) = 1.0_pr
+!!$    END DO
+
+    IF(ALLOCATED(v_for)) DEALLOCATE(v_for)
+    ALLOCATE(v_for(1:n))
+    IF(ALLOCATED(v_back)) DEALLOCATE(v_back)
+    ALLOCATE(v_back(1:n))
+
+    CALL backward_forward (v_back, v_for, n, 1)
+!!$    v_for = vMask
+!!$    v_back = vMask
+
+!    vMask = v_for + v_back
+pause
+
+!vMask = vMask**2
+
+!!$vMask = 0.0_pr
+!    CALL nbhd_wlt(vMask, 1.0_pr, n, 1, PRODUCT(nxyz(1:dim)+1-prd(1:dim)))
+
+! Test vMask with u instead of prediction
+!!$    highpass(:) = u(:,1)!uh(:,1)
+!!$    Fy(:) = highpass(:)
+!!$    CALL local_highpass_filt(highpass, j_lev, n, 1, 1, 1, 1,1, .FALSE. )
+!!$    CALL c_diff_fast(Fy(:), du(1,:,:), d2u(1,:,:), j_lev, n, 0, 10, 1, 1, 1) ! du(i,:,k)=dF_ij/dx       
+!!$    delta_k(1:n) = SIGN(1.0_pr,du(1,1:n,1))*MAX(up_bound_l,h_arr(1,1:n)*ABS(du(1,1:n,1)))
+!!$    explicit_Nnd = 2.0_pr*ABS(highpass)/ABS(delta_k)
+!!$
+!!$! Test
+!!$    vMask = explicit_Nnd
+!!$    DO i=1,n
+!!$!       IF( vMask(i) <= 0.2_pr) vMask(i) = 0.0_pr
+!!$       IF( vMask(i) > 1.0_pr) vMask(i) = 1.0_pr
+!!$    END DO
+
+
+
+!    vMask = vMask**2    CALL clipping(u,n,1)
+
+!    vMask = 1.0_pr
+!!$    print*, 'nxyz ', nxyz(1:dim)
 
   END SUBROUTINE hyper_pre_process
 
-  SUBROUTINE hyper_post_process (u)
+  SUBROUTINE hyper_post_process (u,n,neq)
     IMPLICIT NONE
-    REAL (pr), DIMENSION (ng,ne), INTENT(INOUT) :: u !1D flat version of integrated variables without BC 
-    REAL (pr), DIMENSION (ng,ne) :: uh
-    REAL (pr), DIMENSION (ng,dim) :: du, d2u 
-    REAL (pr), DIMENSION (ng) :: coef
+    INTEGER, INTENT (IN) :: n, neq
+    REAL (pr), DIMENSION (n,neq), INTENT(INOUT) :: u !1D flat version of integrated variables without BC 
+    REAL (pr), DIMENSION (n,neq) :: uh
+    REAL (pr), DIMENSION (1,n,dim) :: du, d2u 
+    REAL (pr), DIMENSION (n) :: coef
+    INTEGER :: i
+    REAL (pr) :: up_bound_l
+    INTEGER :: meth
+    REAL (pr), DIMENSION(dim,n) :: h_arr
+    REAL (pr), DIMENSION (n,neq,dim) :: F
+    REAL (pr), DIMENSION (n) :: Fy,highpass,delta_k
 
+    up_bound_l = 0.001_pr
+
+    CALL get_all_local_h (h_arr)
+
+    uh = u
+    F(:,1,1) = uh(:,1)
+
+!!$    meth = 0
+!!$    Fy(:) = uh(:,1)
+!!$    CALL c_diff_fast(Fy(:), du(1,:,:), d2u(1,:,:), j_lev, n, meth, 10, 1, 1, 1) ! du(i,:,k)=dF_ij/dx       
+!!$    explicit_2nd(:) = uh(:,1) - h_arr(1,:)*du(1,:,1)
+
+    meth=1
+    CALL c_diff_fast(F(:,1,1), du(1,:,:), d2u(1,:,:), j_lev, n, meth, 10, 1, 1, 1) ! du(i,:,k)=dF_ij/dx_k
+    u(:,1) = uh(:,1) - dt_hyp*du(1,:,1) 
+
+
+!!$    CALL c_diff_fast(F(:,1,1), du(1,:,:), d2u(1,:,:), j_lev, n, 4, 10, 1, 1, 1) 
+!!$    F(:,1,1) = vMask(:)*h_arr(1,:)*du(1,:,1)
+!!$    CALL c_diff_fast(F(:,1,1), du(1,:,:), d2u(1,:,:), j_lev, n, 2, 10, 1, 1, 1) 
+!!$    u(:,1) = u(:,1) + 0.5_pr*dt_hyp*du(1,:,1) 
+
+
+!!$    CALL clipping(u(1:n,1),n,1)
+!!$    u(:,1) = u(:,1) + 0.5_pr*h_arr(1,:)*du(1,:,1) 
+
+!!$    CALL c_diff_fast(F(:,1,1), du(1,:,:), d2u(1,:,:), j_lev, n, 0, 01, 1, 1, 1) 
+!!$    u(:,1) = u(:,1) + 0.5_pr*h_arr(1,:)*d2u(1,:,1) 
+
+!!$    u(:,1) = 0.0_pr
+
+!!$
+!!$    IF(ALLOCATED(replace)) DEALLOCATE(replace)
+!!$    ALLOCATE(replace(1:n))
+!!$    replace = .FALSE.
+!!$    DO i=1,n
+!!$       IF(ABS(explicit_2nd(i)-u(i,1)) > up_bound_l) replace(i) = .TRUE.
+!!$    END DO
+!!$    IF(ALLOCATED(replaceR)) DEALLOCATE(replaceR)
+!!$    ALLOCATE(replaceR(1:n))
+!!$    replaceR = 0.0_pr
+!!$    DO i=1,n
+!!$       replaceR(i) = ABS(explicit_2nd(i)-u(i,1))
+!!$    END DO
+!!$
+!!$    DO i=1,n
+!!$       IF(replaceR(i) > up_bound_l ) u(i,1) = explicit_2nd(i)
+!!$    END DO
 
   END SUBROUTINE hyper_post_process
 
@@ -77,6 +219,7 @@ CONTAINS
    INTEGER :: i,j,k,ie,meth
 
     meth=0
+    up_bound_l = 1e-12_pr
     up_bound_l=0.001_pr
     CALL get_all_local_h (h_arr)
     hhx = MINVAL(h_arr)
@@ -99,12 +242,105 @@ print*, 'hhx ', hhx
           IF(d_k(i) <= -0.5_pr) clip_k(i) = (d_k(i)+0.5_pr)*delta_k(i)
        END DO
 
-       u(:,ie) = u(:,ie)-clip_k
+       u(:,ie) = u(:,ie)-clip_k(:)
+
+!!$       explicit_Nnd(:) = u(:,ie)!clip_k(:)
+print*, 'max/min u ------------------------------', MAXVAL(u(:,1)), MINVAL(u(:,1))
+print*, 'max/min u', MAXVAL(clip_k), MINVAL(clip_k)
+       
 !!$  u(:,ie) = d_k
 !!$  u(:,ie) = clip_k
 !!$    END DO
 
   END SUBROUTINE clipping
+
+  SUBROUTINE monotonic (u_old, u_new, n, ieq) !--Maintain Monotonicity
+    IMPLICIT NONE
+    INTEGER, INTENT (IN)  :: n, ieq
+    REAL (pr), DIMENSION (n, ieq), INTENT (INOUT) :: u_old,u_new
+    REAL (pr), DIMENSION (n) :: d_k, d_bar, delta_k,clip_k,u_bar
+    REAL (pr), DIMENSION (1,n,dim) :: du, d2u
+    REAL (pr), DIMENSION (n) :: Fy,highpass,highpass_new, u_new_bar, delta,mask
+    REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+    REAL (pr) :: up_bound_l, hhx
+    INTEGER :: i,j,k,ie,meth
+
+
+    up_bound_l = 1.0E-3
+    CALL get_all_local_h (h_arr)
+
+    highpass(:) = u_old(:,1)
+    Fy(:) = highpass(:)
+    CALL local_highpass_filt(highpass, j_lev, n, 1, 1, 1, 1,1, .FALSE. )
+    CALL c_diff_fast(Fy(:), du(1,:,:), d2u(1,:,:), j_lev, n, 0, 10, 1, 1, 1) 
+    delta_k(1:n) = h_arr(1,1:n)*ABS(du(1,1:n,1))
+
+    highpass = -2.0_pr*highpass
+    d_k(:) = u_new(:,1)-u_old(:,1)
+    d_bar = 0.0_pr
+
+!!$    highpass_new(:) = u_new(:,1)
+!!$    Fy(:) = highpass_new(:)
+!!$    CALL local_highpass_filt(highpass_new, j_lev, n, 1, 1, 1, 1,1, .FALSE. )
+!!$    CALL c_diff_fast(Fy(:), du(1,:,:), d2u(1,:,:), j_lev, n, 0, 10, 1, 1, 1)
+!!$    delta(1:n) = SIGN(1.0_pr,du(1,1:n,1))*MAX(up_bound_l,h_arr(1,1:n)*ABS(du(1,1:n,1)))
+!!$    highpass_new = 2.0_pr*ABS(highpass_new)/ABS(delta)
+
+    mask = 0.0_pr
+    DO i=1,n
+       IF ( d_k(i) > 0.0_pr ) d_bar(i) = MIN(d_k(i), highpass(i) + delta_k(i))
+       IF ( d_k(i) < 0.0_pr ) d_bar(i) = MAX(d_k(i), highpass(i) - delta_k(i))
+       IF ( d_bar(i) == d_k(i) ) mask(i) = 1.0_pr
+    END DO
+
+!!$    explicit_Nnd = u_new(:,1)
+!!$
+!!$    u_new_bar = u_old(:,1)+d_bar
+!!$
+!!$    highpass_new(:) = u_new_bar
+!!$    Fy(:) = highpass_new(:)
+!!$    CALL local_highpass_filt(highpass_new, j_lev, n, 1, 1, 1, 1,1, .FALSE. )
+!!$    CALL c_diff_fast(Fy(:), du(1,:,:), d2u(1,:,:), j_lev, n, 0, 10, 1, 1, 1) 
+!!$    delta(1:n) = SIGN(1.0_pr,du(1,1:n,1))*MAX(up_bound_l,h_arr(1,1:n)*ABS(du(1,1:n,1)))
+!!$    highpass_new = 2.0_pr*ABS(highpass_new)/ABS(delta)*mask
+!!$
+!!$    DO i=1,n
+!!$       IF ( highpass_new(i) >= 1.0_pr ) THEN
+!!$          IF ( d_k(i) > 0.0_pr ) d_bar(i) = highpass(i) - delta_k(i)
+!!$          IF ( d_k(i) < 0.0_pr ) d_bar(i) = highpass(i) + delta_k(i)
+!!$       END IF
+!!$    END DO
+!!$
+    u_new(:,1) = u_old(:,1)+d_bar
+
+
+    delta = u_new_bar-u_new(:,1)
+    explicit_2nd = mask
+!!$    deriv = d_bar
+!print*, 'delta ', delta_k
+!!$    u_new(:,1) = u_new(:,1) + delta(:)
+
+   END SUBROUTINE monotonic
+
+
+  SUBROUTINE backward_forward (v_back, v_for, n, ieq) !--Maintain Monotonicity
+    IMPLICIT NONE
+    INTEGER, INTENT (IN)  :: n, ieq
+    REAL (pr), DIMENSION (n, ieq), INTENT (OUT) :: v_back,v_for
+    REAL (pr), DIMENSION (1,n,dim) :: du, d2u
+    REAL (pr), DIMENSION (n) :: Fy
+    INTEGER :: i,j,k,ie,meth
+    REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+
+    CALL get_all_local_h (h_arr)
+
+    CALL c_diff_fast(vMask, du(1,:,:), d2u(1,:,:), j_lev, n, 4, 10, 1, 1, 1) 
+!!$    v_back(:,1) = vMask + h_arr(1,:)*du(1,:,1)
+    v_back(:,1) = MAX(vMask, vMask + h_arr(1,:)*du(1,:,1))
+    CALL c_diff_fast(vMask, du(1,:,:), d2u(1,:,:), j_lev, n, 2, 10, 1, 1, 1) 
+    v_for(:,1) = MAX(vMask, vMask - h_arr(1,:)*du(1,:,1))
+
+  END SUBROUTINE backward_forward
 
 END MODULE hyperbolic_solver
 
@@ -178,7 +414,7 @@ CONTAINS
 
     n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
 
-    n_var_additional = 3
+    n_var_additional = 7
     n_var = n_var_time_levels + n_var_additional !--Total number of variables
 
     n_var_exact = 0
@@ -203,7 +439,10 @@ CONTAINS
        WRITE (u_variable_names(1), u_variable_names_fmt) 'u'
        WRITE (u_variable_names(2), u_variable_names_fmt) 'highpass'
        WRITE (u_variable_names(3), u_variable_names_fmt) 'derivative'
-       WRITE (u_variable_names(4), u_variable_names_fmt) 'explicit'
+       WRITE (u_variable_names(4), u_variable_names_fmt) 'explicit_2nd'
+       WRITE (u_variable_names(5), u_variable_names_fmt) 'vMask'
+       WRITE (u_variable_names(6), u_variable_names_fmt) 'explicit_Nnd'
+       WRITE (u_variable_names(7), u_variable_names_fmt) 'replaceR'
 
     !
     ! setup logical variable mapping arrays
@@ -747,9 +986,10 @@ CONTAINS
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
     REAL (pr), DIMENSION (n) :: user_rhs
+    REAL (pr), DIMENSION(dim,nwlt) :: h_arr
 
     INTEGER :: i, j, ie, shift
-    INTEGER, PARAMETER :: meth=1
+    INTEGER, PARAMETER :: meth=0
     REAL (pr), DIMENSION (MAX(ne,dim+2),ng,dim) :: du, d2u
     !
     ! User defined variables
@@ -758,18 +998,49 @@ CONTAINS
 
     !set up for arbitrary dimensionality
 
+    CALL get_all_local_h (h_arr)
+
     F(1:ng,1,1) = u_integrated(1:ng,1)
+    du=0.0_pr
+    d2u=0.0_pr
 
     user_rhs = 0.0_pr
-!!$    DO j = 1, dim
-    j=1
-       CALL c_diff_fast(F(:,1,j), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1) ! du(i,:,k)=dF_ij/dx_k
-!!$       DO i = 1, dim+2
-          i=1
-          shift=(i-1)*ng
-          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - du(i,:,j)  ! -dF_ij/dx_j
-!!$       END DO
-!!$    END DO
+    CALL c_diff_fast(F(1:ng,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 1, 10, 1, 1, 1) 
+    i=1
+    shift=(i-1)*ng
+    user_rhs(1:ng) = user_rhs(1:ng) - du(1,1:ng,1) 
+
+!!$print*, 'max_val ', MAXVAL(ABS(user_rhs(1:ng)))
+
+    F(1:ng,1,1) = u_integrated(1:ng,1)
+
+!!$    CALL c_diff_fast(F(:,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 4, 10, 1, 1, 1) 
+!!$    F(:,1,1) = vMask(:)*du(1,:,1)
+!!$    CALL c_diff_fast(F(:,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 2, 10, 1, 1, 1) 
+!!$
+!!$    user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + 0.5_pr*h_arr(1,1:ng)*du(1,1:ng,1) 
+
+
+
+    CALL c_diff_fast(F(:,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 2, 10, 1, 1, 1) 
+    user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - 0.5_pr*v_back(1:ng)*du(1,1:ng,1) 
+    CALL c_diff_fast(F(:,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 4, 10, 1, 1, 1) 
+    user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + 0.5_pr*v_for(1:ng)*du(1,1:ng,1) 
+
+
+
+
+!!$
+!!$    F(1:ng,1,1) = u(1:ng,1)
+!!$    du=0.0_pr
+!!$    d2u=0.0_pr
+!!$
+!!$    CALL c_diff_fast(F(:,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 1, 01, 1, 1, 1) 
+!!$
+!!$    user_rhs(1:ng) = user_rhs(1:ng) + vMask(1:ng)*0.5_pr*h_arr(1,1:ng)*d2u(1,1:ng,1)
+
+!!$print*, 'max_val ', MAXVAL(ABS(user_rhs(1:ng)))
+!!$pause
 
     !---------------- Algebraic BC are set up in user_algebraic_BC and they autmatically overwrite evolution BC
 
@@ -782,6 +1053,7 @@ CONTAINS
 	!u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
     REAL (pr), DIMENSION (ng,ne) :: u, u_prev
     REAL (pr), DIMENSION (n) :: user_Drhs
+    REAL (pr), DIMENSION(dim,nwlt) :: h_arr
 
     INTEGER :: i, j, ie, shift
     REAL (pr), DIMENSION (MAX(ne,dim+2),ng,dim) :: du, d2u
@@ -791,18 +1063,45 @@ CONTAINS
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
 
 
+    CALL get_all_local_h (h_arr)
     F(1:ng,1,1) = u(1:ng,1)
 
     user_Drhs = 0.0_pr
-!!$    DO j = 1, dim
     j=1
-       CALL c_diff_fast(F(:,1,j), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1) ! du(i,:,k)=dF_ij/dx_k
-!!$       DO i = 1, dim+2
-          i=1
-          shift=(i-1)*ng
-          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - du(i,:,j)  ! -dF_ij/dx_j
-!!$       END DO
-!!$    END DO
+    du=0.0_pr
+    d2u=0.0_pr
+    CALL c_diff_fast(F(1:ng,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 1, 10, 1, 1, 1) ! du(i,:,k)=dF_ij/dx_k
+    i=1
+    shift=(i-1)*ng
+
+    user_Drhs(1:ng) = user_Drhs(1:ng) - du(1,1:ng,1)  ! -dF_ij/dx    
+
+!!$print*, 'max_val Drhs', MAXVAL(ABS(user_Drhs(1:ng)))
+
+    F(1:ng,1,1) = u(1:ng,1)
+
+!!$    CALL c_diff_fast(F(:,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 4, 10, 1, 1, 1) 
+!!$    F(:,1,1) = vMask(:)*du(1,:,1)
+!!$    CALL c_diff_fast(F(:,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 2, 10, 1, 1, 1) 
+!!$
+!!$    user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + 0.5_pr*h_arr(1,1:ng)*du(1,1:ng,1)
+
+
+    CALL c_diff_fast(F(:,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 2, 10, 1, 1, 1) 
+    user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - 0.5_pr*v_back(1:ng)*du(1,1:ng,1) 
+    CALL c_diff_fast(F(:,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 4, 10, 1, 1, 1) 
+    user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + 0.5_pr*v_for(1:ng)*du(1,1:ng,1) 
+
+
+!!$
+!!$    F(1:ng,1,1) = u(1:ng,1)
+!!$    du = 0.0_pr
+!!$    d2u = 0.0_pr
+!!$    CALL c_diff_fast(F(:,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 1, 01, 1, 1, 1) 
+!!$
+!!$    user_Drhs(1:ng) = user_Drhs(1:ng) + vMask(1:ng)*0.5_pr*h_arr(1,1:ng)*d2u(1,1:ng,1)
+
+!!$print*, 'max_val Drhs', MAXVAL(ABS(user_Drhs(1:ng)))
 
   END FUNCTION user_Drhs
 
@@ -816,15 +1115,45 @@ CONTAINS
     REAL (pr), DIMENSION (n) :: user_Drhs_diag
 
     INTEGER :: i,j, ie, shift
-    REAL (pr), DIMENSION (ng,dim) :: du_diag, d2u_diag
+    REAL (pr), DIMENSION (ng,dim) :: du_diag, d2u_diag, du_diag_tmp
     REAL (pr), DIMENSION (MAX(ne,dim+2),ng,dim) :: du, d2u
 !
 ! User defined variables
 !
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
-    REAL (pr), DIMENSION (ng,ne) :: u_prev
-    REAL (pr), DIMENSION (ng,dim+2) :: v_prev ! velocity components + temperature
-    REAL (pr), DIMENSION (ng) :: mu_prev, mu_T_prev, p 
+    REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+
+    CALL get_all_local_h (h_arr)
+    F(1:ng,1,1) = u(1:ng,1)
+
+    user_Drhs_diag = 0.0_pr
+    j=1
+    du=0.0_pr
+    d2u=0.0_pr
+    CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, 1, 1, 11)
+!!$    CALL c_diff_diag(F(1:ng,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 1, 10, 1, 1, 1) ! du(i,:,k)=dF_ij/dx_k
+    i=1
+    shift=(i-1)*ng
+
+    user_Drhs_diag(1:ng) = user_Drhs_diag(1:ng) - du_diag(1:ng,1)  ! -dF_ij/dx    
+
+!!$    F(1:ng,1,1) = u(1:ng,1)
+!!$
+!!$    CALL c_diff_fast(F(:,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 4, 10, 1, 1, 1) 
+!!$    F(:,1,1) = du(1,:,1)
+!!$    CALL c_diff_fast(F(:,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 2, 10, 1, 1, 1) 
+!!$
+!!$    user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + 0.5_pr*h_arr(1,1:ng)*du(1,1:ng,1)
+
+!!$    F(1:ng,1,1) = u(1:ng,1)
+!!$    du = 0.0_pr
+!!$    d2u = 0.0_pr
+!!$    CALL c_diff_fast(F(:,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 1, 01, 1, 1, 1) 
+
+    CALL c_diff_diag(du_diag_tmp, d2u_diag, j_lev, ng, 4, 4, 10)
+    CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, 2, 2, 10)
+
+    user_Drhs_diag(1:ng) = user_Drhs_diag(1:ng) - v_for(1:ng)*v_back(1:ng)*0.5_pr*du_diag_tmp(1:ng,1)*du_diag(1:ng,1)
 
 ! Create u_prev from u_prev_timestep
 !!$    DO ie = 1, ne
@@ -980,8 +1309,11 @@ CONTAINS
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr) :: hhx
     
-    IF(.NOT. flag) CALL hyper_pre_process (u, nwlt, 1)
-
+    IF(.NOT. flag) THEN
+       CALL hyper_pre_process (u, nwlt, 1)
+    ELSE
+!!$       CALL hyper_post_process (u, nwlt, 1)
+    END IF
 
     CALL get_all_local_h (h_arr)
     hhx = MINVAL(h_arr)
@@ -998,12 +1330,16 @@ CONTAINS
     CALL c_diff_fast(Fy(:), du(1,:,:), d2u(1,:,:), j_lev, nwlt, meth, 10, 1, 1, 1) ! du(i,:,k)=dF_i
 !!$    IF(ALLOCATED(deriv)) u(:,3) = deriv(:) !h_arr(1,:)*du(1,:,1)
     u(:,3) = deriv(:) !h_arr(1,:)*du(1,:,1)
-    u(:,4) = explicit(:) !u(:,1) - h_arr(1,:)*du(1,:,1)
+    u(:,4) = explicit_2nd(:) !u(:,1) - h_arr(1,:)*du(1,:,1)
+    u(:,5) = vMask(:)
+    u(:,6) = explicit_Nnd(:)
+print*, 'assigning vars'
+    IF(ALLOCATED(replaceR)) u(:,7) = replaceR(:)
+print*,'assigned vars'
 
-
-!!$    IF(ALLOCATED(explicit)) DEALLOCATE(explicit)
-!!$    ALLOCATE(explicit(1:nwlt))
-!!$    explicit(:) = u(:,1) - h_arr(1,:)*du(1,:,1)
+!!$    IF(ALLOCATED(vMask)) DEALLOCATE(vMask)
+!!$    ALLOCATE(vMask(1:nwlt))
+!!$    vMask(:) = u(:,1) - h_arr(1,:)*du(1,:,1)
 
 !
 ! Caluculate additional field variables
@@ -1115,14 +1451,28 @@ CONTAINS
 
   END SUBROUTINE pre_time_step
 
-  SUBROUTINE post_time_step (u, n, neq)
+  SUBROUTINE post_time_step (u, n, neq, dt)
     !--Calculates drag and lift on obstacle using penalization formula
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: n, neq
+    REAL (pr), INTENT (IN) :: dt
     REAL (pr), DIMENSION (n,neq), INTENT(INOUT) :: u
+    REAL (pr), DIMENSION (n,neq) :: uh, uh_old
+    
+    uh_old = u
 
-!!$    CALL hyper_post_process(u)
+    dt_hyp = dt
+    uh(:,1) = u(:,1)
+!!$    CALL hyper_post_process(u,n,neq)
+!!$
+
+!!$    CALL monotonic (deriv, u(:,1), n, 1)
+
 !!$    CALL clipping(u,n,1)
+
+print*, 'post_time_step', neq
+print*,'min/max',MINVAL(u(:,1)), MAXVAL(u(:,1))
+!print*, 'u ', u(:,1)
 
   END SUBROUTINE post_time_step
   !******************************************************************************************

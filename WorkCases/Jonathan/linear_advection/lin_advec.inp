@@ -54,9 +54,9 @@ uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
-N_predict = 2             	#  N_predict
+N_predict = 1             	#  N_predict
 N_update = 0             	#  N_update
-N_diff = 2             		#  N_diff
+N_diff = 1             		#  N_diff
 
 IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
 ADJ_type = 0,0,0	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
@@ -65,17 +65,17 @@ BNDzone = F	  	#  BNDzone
 BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
 
 
-time_integration_method = 1 # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
+time_integration_method = 2 # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 0.0000e+00   	#  tbeg  
-t_end = 4.000000e+00 	#  tend  
-dt = 5.0000000e-02 	    #  dt
-dtmax = 5.0000000e-02 	#  dtmax
+t_end = 4.000000e-00 	#  tend  
+dt = 2.5000000e-02 	#  dt
+dtmax = 2.5000000e-02 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 5.0000000e-02 	#  dtwrite 1.0000000e-02 
-t_adapt = 5.0000000e-00      # when t > t_adapt use an adaptive time step if possible
+t_adapt = 0.0000000e-00      # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 1.0000000e-00 	#  cflmax
+cflmax = 0.8000000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 
 Zero_Mean = F           #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing

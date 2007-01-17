@@ -70,7 +70,7 @@ MODULE wlt_trns_mod
             weights, wlt_filt, wlt_interpolate, c_wlt_trns_interp, c_wlt_trns_interp_setup, c_wlt_trns_interp_free, & 
             release_memory_DB, c_diff_fast_db, get_indices_by_coordinate,&
 			mdl_filt_EPSplus, &
-			indx ! need this as public for convert_output (See if they break others..)
+			indx, nbhd_wlt ! need this as public for convert_output (See if they break others..)
 
 CONTAINS
 
@@ -1398,6 +1398,87 @@ END IF
 PRINT *,'leaving adjacent_wlt() COUNT(i_c) j_in, j_out =', COUNT(c_mask), j_in, j_out
 
 END SUBROUTINE adjacent_wlt
+!
+! ************  Neighborhood wavelet ************************
+!
+SUBROUTINE nbhd_wlt (coef, eps, nwlt, ij_adj, mask_len)
+  USE precision
+  IMPLICIT NONE
+  REAL (pr), DIMENSION (1:nwlt), INTENT(INOUT) :: coef
+  REAL (pr), INTENT (IN) :: eps
+  INTEGER, INTENT (IN) :: nwlt, ij_adj, mask_len
+  REAL (pr), DIMENSION (mask_len) :: mask
+  INTEGER, DIMENSION (1:dim) :: ixyz, ixyz_l, ixyz_h, lxyz, lxyzh
+  INTEGER :: idim, lx,ii,i
+  REAL (pr):: eps_bnd, epsh
+  LOGICAL :: check
+  INTEGER, DIMENSION (0:dim) :: i_p_prd
+
+  i_p_prd(0) = 1
+  i_p_prd(1:dim) = nxyz(1:dim)+1-prd(1:dim)
+  DO ii=1,dim
+     i_p_prd(ii)  = i_p_prd(ii-1) *i_p_prd(ii)
+  END DO
+
+!!$  DO i = 1, nwlt
+!!$     IF (  ABS(coef(i)) >= eps ) THEN  
+!!$        ix = indx(i,1)
+!!$        iy = indx(i,2)
+!!$        ix_l = MAX(0, ix-ij_adj)
+!!$        ix_h = MIN(ix+ij_adj, nx)
+!!$        iy_l = MAX(0, iy-ij_adj)
+!!$        iy_h = MIN(iy+ij_adj, ny)
+!!$        ix_l = (1-ix_prd)*ix_l + ix_prd*(ix-ij_adj)
+!!$        ix_h = (1-ix_prd)*ix_h + ix_prd*(ix+ij_adj)
+!!$        iy_l = (1-iy_prd)*iy_l + iy_prd*(iy-ij_adj)
+!!$        iy_h = (1-iy_prd)*iy_h + iy_prd*(iy+ij_adj)
+!!$        IF(adj_type == 0) THEN
+!!$           DO ly = iy_l, iy_h
+!!$              lyh=(1-iy_prd)*ly + iy_prd*MOD(ly+9*ny,ny)
+!!$              i_points(ix,lyh) = .TRUE.
+!!$              i_c(ix,lyh) = .TRUE.
+!!$           END DO
+!!$           DO lx = ix_l, ix_h
+!!$              lxh=(1-ix_prd)*lx + ix_prd*MOD(lx+9*nx,nx)
+!!$              i_points(lxh,iy) = .TRUE.
+!!$              i_c(lxh,iy) = .TRUE.
+!!$           END DO
+!!$        ELSE IF(adj_type == 1) THEN
+!!$           DO ly = iy_l, iy_h
+!!$              lyh=(1-iy_prd)*ly + iy_prd*MOD(ly+9*ny,ny)
+!!$              DO lx = ix_l, ix_h
+!!$                 lxh=(1-ix_prd)*lx + ix_prd*MOD(lx+9*nx,nx)
+!!$                 i_points(lxh,lyh) = .TRUE.
+!!$                 i_c(lxh,lyh) = .TRUE.
+!!$              END DO
+!!$           END DO
+!!$        END IF
+!!$     END IF
+!!$  END DO
+  mask = 0.0_pr
+  DO i = 1, nwlt
+     IF (  ABS(coef(i)) > eps ) THEN  
+        ixyz(1:dim) = indx(i,1:dim)
+        ixyz_l(1:dim) = MAX(0, ixyz(1:dim)-ij_adj)
+        ixyz_h(1:dim) = MIN(ixyz(1:dim)+ij_adj, nxyz(1:dim))
+        ixyz_l(1:dim) = (1-prd(1:dim))*ixyz_l(1:dim) + prd(1:dim)*(ixyz(1:dim)-ij_adj)
+        ixyz_h(1:dim) = (1-prd(1:dim))*ixyz_h(1:dim) + prd(1:dim)*(ixyz(1:dim)+ij_adj)
+        DO idim=1,dim
+           DO lx = ixyz_l(idim), ixyz_h(idim)
+              lxyzh = ixyz
+              lxyzh(idim)=(1-prd(idim))*lx + prd(idim)*MOD(lx+9*nxyz(idim),nxyz(idim))
+              c_mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),lxyzh(1:dim))) = .TRUE.
+              mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),lxyzh(1:dim))) = 1.0_pr
+           END DO
+        END DO
+     END IF
+  END DO
+! Recreate coef array
+  DO i = 1, nwlt
+     ixyz(1:dim) = indx(i,1:dim)
+     coef(i) = mask(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz(1:dim)))
+  END DO
+END SUBROUTINE nbhd_wlt
 !
 !************ Calculating bnd_zone wavelets ***************************
 !
