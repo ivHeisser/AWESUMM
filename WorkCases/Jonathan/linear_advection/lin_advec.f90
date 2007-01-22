@@ -85,16 +85,33 @@ CONTAINS
 !!$    vMask = highpass/delta_k
     vMask = 2.0_pr*ABS(highpass)/ABS(delta_k)
 
-    highpass(:) = explicit_Nnd(:)!uh(:,1)
-    Fy(:) = highpass(:)
-    CALL local_highpass_filt(highpass, j_lev, n, 1, 1, 1, 1,1, .FALSE. )
-    CALL c_diff_fast(Fy(:), du(1,:,:), d2u(1,:,:), j_lev, n, 0, 10, 1, 1, 1) 
-    delta_k(1:n) = SIGN(1.0_pr,du(1,1:n,1))*MAX(up_bound_l,h_arr(1,1:n)*ABS(du(1,1:n,1)))
+    vMask = MIN(1.0_pr, vMask)
+
+!   Find finest level of resolution neighborhood
+  highpass = uh(:,1)
+  CALL c_wlt_trns (highpass, 1, 1, 1, 1, 1)
+  CALL wlt_filt(highpass, n, j_lev, j_mx-1, -1)
+  CALL nbhd_wlt(highpass, 0.001_pr, n, n_diff, PRODUCT(nxyz(1:dim)+1-prd(1:dim)))
+
+!!$  vMask = 1.0_pr
+  vMask = vMask*highpass
+vMask = 0.0_pr
+  explicit_2nd = ABS(highpass)
+
+
+
+
+
+!!$    highpass(:) = explicit_Nnd(:)!uh(:,1)
+!!$    Fy(:) = highpass(:)
+!!$    CALL local_highpass_filt(highpass, j_lev, n, 1, 1, 1, 1,1, .FALSE. )
+!!$    CALL c_diff_fast(Fy(:), du(1,:,:), d2u(1,:,:), j_lev, n, 0, 10, 1, 1, 1) 
+!!$    delta_k(1:n) = SIGN(1.0_pr,du(1,1:n,1))*MAX(up_bound_l,h_arr(1,1:n)*ABS(du(1,1:n,1)))
 !!$    vMask = MIN(1.0_pr,MAX(vMask,2.0_pr*ABS(highpass)/ABS(delta_k)))
 !!$    vMask = 2.0_pr*ABS(highpass)/ABS(delta_k)
-!!$    vMask = MIN(vMask,2.0_pr*ABS(highpass)/ABS(delta_k))
 !!$    vMask = MAX(vMask,2.0_pr*ABS(highpass)/ABS(delta_k))
 
+!!$    vMask = MIN(1.0_pr,MIN(vMask,2.0_pr*ABS(highpass)/ABS(delta_k)))
 
 !!$    DO i=1,n
 !!$       IF( vMask(i) <= 1.0_pr) vMask(i) = 0.0_pr
@@ -107,13 +124,14 @@ CONTAINS
     ALLOCATE(v_back(1:n))
 
     CALL backward_forward (v_back, v_for, n, 1)
+!!$vMask=0.0_pr
 !!$    v_for = vMask
 !!$    v_back = vMask
 
 !    vMask = v_for + v_back
-pause
+!pause
 
-!vMask = vMask**2
+!vMask = vMask**4
 
 !!$vMask = 0.0_pr
 !    CALL nbhd_wlt(vMask, 1.0_pr, n, 1, PRODUCT(nxyz(1:dim)+1-prd(1:dim)))
@@ -311,11 +329,28 @@ print*, 'max/min u', MAXVAL(clip_k), MINVAL(clip_k)
 !!$       END IF
 !!$    END DO
 !!$
+
+
     u_new(:,1) = u_old(:,1)+d_bar
+!!$    u_new_bar = u_old(:,1)+d_bar
+!!$
+!!$    highpass_new = 0.0_pr
+!!$
+!!$    highpass_new(:) = u_new_bar(:)
+!!$    Fy(:) = highpass_new(:)
+!!$    CALL local_highpass_filt(highpass_new, j_lev, n, 1, 1, 1, 1,1, .FALSE. )
+!!$    CALL c_diff_fast(Fy(:), du(1,:,:), d2u(1,:,:), j_lev, n, 0, 10, 1, 1, 1) 
+!!$    delta(1:n) = SIGN(1.0_pr,du(1,1:n,1))*MAX(up_bound_l,h_arr(1,1:n)*ABS(du(1,1:n,1)))
+!!$
+!!$    highpass_new = 2.0_pr*ABS(highpass_new)/ABS(delta)
+!!$
+!!$    u_new(:,1) = u_new_bar(:)
+!!$
+!!$    delta = u_new_bar-u_new(:,1)
 
 
-    delta = u_new_bar-u_new(:,1)
-    explicit_2nd = mask
+
+!!$    explicit_2nd = mask
 !!$    deriv = d_bar
 !print*, 'delta ', delta_k
 !!$    u_new(:,1) = u_new(:,1) + delta(:)
@@ -335,10 +370,11 @@ print*, 'max/min u', MAXVAL(clip_k), MINVAL(clip_k)
     CALL get_all_local_h (h_arr)
 
     CALL c_diff_fast(vMask, du(1,:,:), d2u(1,:,:), j_lev, n, 4, 10, 1, 1, 1) 
-!!$    v_back(:,1) = vMask + h_arr(1,:)*du(1,:,1)
-    v_back(:,1) = MAX(vMask, vMask + h_arr(1,:)*du(1,:,1))
+!!$    v_back(:,1) = MAX(vMask, vMask + h_arr(1,:)*du(1,:,1))
+    v_back(:,1) = (vMask + vMask + h_arr(1,:)*du(1,:,1))/2.0_pr
     CALL c_diff_fast(vMask, du(1,:,:), d2u(1,:,:), j_lev, n, 2, 10, 1, 1, 1) 
-    v_for(:,1) = MAX(vMask, vMask - h_arr(1,:)*du(1,:,1))
+!!$    v_for(:,1) = MAX(vMask, vMask - h_arr(1,:)*du(1,:,1))
+    v_for(:,1) = (vMask + vMask - h_arr(1,:)*du(1,:,1))/2.0_pr
 
   END SUBROUTINE backward_forward
 
@@ -1466,7 +1502,7 @@ print*,'assigned vars'
 !!$    CALL hyper_post_process(u,n,neq)
 !!$
 
-!!$    CALL monotonic (deriv, u(:,1), n, 1)
+    CALL monotonic (deriv, u(:,1), n, 1)
 
 !!$    CALL clipping(u,n,1)
 
