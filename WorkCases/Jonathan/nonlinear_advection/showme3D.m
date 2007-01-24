@@ -49,8 +49,8 @@ c_wlt_3d( ...
 , 0 ...% az,
 , 0 ...% el,
 , 0.9 ...% slev,
-, 'u' ...% plot_comp,
-, 12 ...% station_num,
+, 'u_sol' ...% plot_comp,
+, 13 ...% station_num,
 , 0 ...% fignum,
 , [0 0 0 2]...% x0,
 , [[0 1 1]' [0 1 -1]'] ) % n0 

@@ -126,4 +126,5 @@ Pressure_force = 0,0,0		#  Pressure forcing term in x-dr
 SGS_model = 0             	#  SGS model, 0=none, 1- fixed parameter Smagorinski
 
 delta = 1.00000000e-03	# delta: width of initial condition
-a_s = 1.00000000e-00	# a_s: direction of wave propagation
+a_s = -1.00000000e-00	# a_s: direction of wave propagation
+limiter = 3		# limiter: -1=Don't use, 0-phi=0, 1-Minbee, 2-Vanleer, 3-Superbee, 4-Ultrabee

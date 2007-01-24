@@ -21,9 +21,9 @@ MODULE hyperbolic_solver
   USE input_file_reader
   USE additional_nodes
 
-  REAL (pr) :: nu, dt_hyp, cfl_hyper, a_s
-  REAL (pr), DIMENSION (:), ALLOCATABLE :: deriv, explicit_2nd, explicit_Nnd, vMask,replaceR, v_back, v_for, u_older
-!!$  REAL (pr), DIMENSION (:,:), ALLOCATABLE :: u_older
+  REAL (pr) :: nu, dt_hyp, cfl_hyper, a_s, limiter
+  REAL (pr), DIMENSION (:), ALLOCATABLE :: vMask
+  REAL (pr), DIMENSION (:,:), ALLOCATABLE :: v_back(:,:), v_for(:,:)
   LOGICAL, DIMENSION (:), ALLOCATABLE :: replace
 
 
@@ -40,109 +40,55 @@ CONTAINS
     REAL (pr), DIMENSION (n) :: psi, psiPlus, psiMinus, psiTemp
     INTEGER :: i,j,k,ie,meth
     REAL (pr), DIMENSION(dim,n) :: h_arr
-    REAL (pr) :: up_bound_l, hhx, a_s
+    REAL (pr) :: eps_hyper, hhx, a_s
 
-    IF(ALLOCATED(u_older)) DEALLOCATE(u_older)
-    ALLOCATE(u_older(n))
     meth=0
-    up_bound_l=0.00001_pr
+    eps_hyper=0.00001_pr
 
     CALL get_all_local_h (h_arr)
     uh = u
 
+    phiPlus = 2.0_pr
+    phiMinus = 2.0_pr
+    DO ie=1,neq
+       Fy = uh(:,ie)
+       r_pos = 0.0_pr
+       r_neg = 0.0_pr
+       CALL c_diff_fast(Fy, du_for(1,:,:), d2u(1,:,:), j_lev, n, 4, 10, 1, 1, 1) 
+       r_pos = SIGN(1.0_pr,du_for(1,:,1))*MAX(ABS(h_arr(1,:)*du_for(1,:,1)),eps_hyper)
+       CALL c_diff_fast(Fy, du_back(1,:,:), d2u(1,:,:), j_lev, n, 2, 10, 1, 1, 1) 
+       r_pos = h_arr(1,:)*du_back(1,:,1)/r_pos
+       r_neg = SIGN(1.0_pr,du_back(1,:,1))*MAX(ABS(h_arr(1,:)*du_back(1,:,1)),eps_hyper)
+       r_neg = h_arr(1,:)*du_for(1,:,1)/r_neg
+       phiPlus = MIN(phiPlus,phiFlux(r_pos, n))
+       phiMinus = MIN(phiMinus,phiFlux(r_neg, n))
+    END DO
+    ! Normalize with convection speeds
+!!$    phiPlus = phiPlus*ABS(u(:,1))
+!!$    phiMinus = phiMinus*ABS(u(:,1))
 
-    ! Calculate psi for further anti-dissipation
-!!$    Fy = u(:,1)
-!!$    CALL c_diff_fast(Fy, du(1,:,:), d2u(1,:,:), j_lev, n, 0, 01, 1, 1, 1) 
-!!$    psi = 0.0_pr
-!!$
-!!$    IF (ALLOCATED(u_older)) THEN
-!!$       DO i=1,n
-!!$          IF (ABS(d2u(1,i,1)) > 0.0_pr .AND. SIGN(1.0_pr, d2u(1,i,1)) &
-!!$               == SIGN(1.0_pr, u(i,1)-u_older(i))) THEN
-!!$             psi(i) = 1.0_pr
-!!$          IF ((u(i,1)-u_older(i))*d2u(1,i,1)*h_arr(1,i)**2 > 0.00005_pr) THEN
-!!$             psi(i) = 1.0_pr
-!!$          END IF
-!!$       END DO
-!!$    END IF
-!!$psi = d2u(1,:,1)*h_arr(1,:)**2
-    
-    Fy = uh(:,1)
-
-    r_pos = 0.0_pr
-
-    CALL c_diff_fast(Fy, du_for(1,:,:), d2u(1,:,:), j_lev, n, 4, 10, 1, 1, 1) 
-    r_pos = SIGN(1.0_pr,du_for(1,:,1))*MAX(ABS(h_arr(1,:)*du_for(1,:,1)),up_bound_l)
-    CALL c_diff_fast(Fy, du_back(1,:,:), d2u(1,:,:), j_lev, n, 2, 10, 1, 1, 1) 
-    r_pos = h_arr(1,:)*du_back(1,:,1)/r_pos
-
-    r_neg = SIGN(1.0_pr,du_back(1,:,1))*MAX(ABS(h_arr(1,:)*du_back(1,:,1)),up_bound_l)
-    r_neg = h_arr(1,:)*du_for(1,:,1)/r_neg
-
-
-    IF(ALLOCATED(deriv)) DEALLOCATE(deriv)
-    ALLOCATE(deriv(1:n))
-!!$    deriv = psi
-
-    IF(ALLOCATED(explicit_Nnd)) DEALLOCATE(explicit_Nnd)
-    ALLOCATE(explicit_Nnd(1:n))
     IF(ALLOCATED(vMask)) DEALLOCATE(vMask)
     ALLOCATE(vMask(1:n))
-    IF(ALLOCATED(explicit_2nd)) DEALLOCATE(explicit_2nd)
-    ALLOCATE(explicit_2nd(n))
-
-    explicit_2nd = r_pos
-
-    phiPlus = phiFlux(r_pos, n)
-    phiMinus = phiFlux(r_neg, n)
-    
-    vMask = phiPlus
 
     IF(ALLOCATED(v_back)) DEALLOCATE(v_back)
-    ALLOCATE(v_back(1:n))
+    ALLOCATE(v_back(1:n,1:dim))
     IF(ALLOCATED(v_for)) DEALLOCATE(v_for)
-    ALLOCATE(v_for(1:n))
+    ALLOCATE(v_for(1:n,1:dim))
 
-!!$    v_for = phiPlus
-!!$    CALL shift(phiPlus, v_back, n, 1, -1)
-
-    CALL shift(phiMinus, phiTemp, n, 1, 1)
-!!$    CALL shift(psi, psiTemp, n, 1, 1)
-    explicit_Nnd = phiTemp
-!!$    phiTemp = MIN(phiMinus, phiTemp)
-!!$    v_for = (phiPlus + phiTemp)/2.0_pr
-    v_for = MIN(phiPlus, phiTemp)
-!!$    psiPlus = MIN(psi, psiTemp)
-!!$    v_for = (1.0_pr-psiPlus)*MIN(phiPlus, phiTemp) + psiPlus*MAX(phiPlus, phiTemp)
-
+    CALL shift_by(phiMinus, phiTemp, n, 1, 1)
+    v_for(1:n,1) = MIN(phiPlus, phiTemp)
     
+    CALL shift_by(phiPlus, phiTemp, n, 1, -1)
+    v_back(1:n,1) = MIN(phiMinus, phiTemp)
+
     vMask = phiPlus
-    explicit_2nd = v_for
-
-
-    CALL shift(phiPlus, phiTemp, n, 1, -1)
-!!$    CALL shift(psi, psiTemp, n, 1, 1)
-!!$    phiTemp = MIN(phiPlus, phiTemp)
-!!$    v_back = (phiMinus + phiTemp)/2.0_pr
-    v_back = MIN(phiMinus, phiTemp)
-!!$    psiMinus = MIN(psi, psiTemp)
-!!$    v_back = (1.0_pr-psiMinus)*MIN(phiMinus, phiTemp) + psiMinus*MAX(phiMinus, phiTemp)
 
 
 ! Fixed direction a>0
 !!$    v_for = phiPlus*ABS(u(:,1))
-!!$    CALL shift(phiPlus*ABS(u(:,1)), phiTemp, n, 1, -1)
+!!$    CALL shift_by(phiPlus*ABS(u(:,1)), phiTemp, n, 1, -1)
 !!$    v_back = phiTemp
-    
-
-
-
-
-
-
-    ! Set u_older to current value
-    u_older = u(:,1)
+!!$    
 
   END SUBROUTINE hyper_pre_process
 
@@ -153,31 +99,37 @@ CONTAINS
     REAL (pr), DIMENSION (n) :: phiFlux
     INTEGER :: i
 
-!!$    r=r*2.0_pr
-!!$    ! Van Leer Flux limiter
-    phiFlux = MAX(0.0_pr, 2.0_pr*r/(1.0_pr+r))
+    IF (limiter == 0) THEN
+       ! No limiting, full viscosity
+       phiFlux = 0.0_pr
+    ELSE IF ( limiter == 1) THEN
+       ! Min Bee limiter
+       DO i=1,n
+          IF ( r(i) <= 0.0_pr) phiFlux(i) = 0.0_pr
+          IF ( r(i) > 0.0_pr .AND. r(i) <= 1.0_pr ) phiFlux(i) = r(i)
+          IF ( r(i) > 1.0_pr ) phiFlux(i) = 1.0_pr
+       END DO
+    ELSE IF( limiter == 2) THEN
+       ! Van Leer Flux limiter
+       phiFlux = MAX(0.0_pr, 2.0_pr*r/(1.0_pr+r))
+    ELSE IF( limiter == 3) THEN
+       ! Super Bee limiter
+       DO i=1,n
+          IF ( r(i) <= 0.0_pr) phiFlux(i) = 0.0_pr
+          IF ( r(i) > 0.0_pr .AND. r(i) <= 0.5_pr ) phiFlux(i) = 2.0_pr*r(i)
+          IF ( r(i) > 0.5_pr .AND. r(i) <= 1.0_pr ) phiFlux(i) = 1.0_pr
+          IF ( r(i) > 1.0_pr .AND. r(i)  <= 2.0_pr ) phiFlux(i) = r(i)
+          IF ( r(i) > 2.0_pr ) phiFlux(i) = 2.0_pr
+       END DO
+    ELSE IF( limiter == 4) THEN
+       ! Ultra limiter
+       DO i=1,n
+          IF ( r(i) <= 0.0_pr) phiFlux(i) = 0.0_pr
+          IF ( r(i) > 0.0_pr .AND. r(i) <= 1.0_pr ) phiFlux(i) = 2.0_pr*r(i)
+          IF ( r(i) > 1.0_pr ) phiFlux(i) = 2.0_pr
+       END DO
+    END IF
 
-
-    ! Super Bee limiter
-    DO i=1,n
-       IF ( r(i) <= 0.0_pr) phiFlux(i) = 0.0_pr
-       IF ( r(i) > 0.0_pr .AND. r(i) <= 0.5_pr ) phiFlux(i) = 2.0_pr*r(i)
-       IF ( r(i) > 0.5_pr .AND. r(i) <= 1.0_pr ) phiFlux(i) = 1.0_pr
-       IF ( r(i) > 1.0_pr .AND. r(i) <= 1.5_pr ) phiFlux(i) = r(i)
-       IF ( r(i) > 1.5_pr ) phiFlux(i) = 1.5_pr
-    END DO
-
-!!$    ! Min Bee limiter
-!!$    DO i=1,n
-!!$       IF ( r(i) <= 0.0_pr) phiFlux(i) = 0.0_pr
-!!$       IF ( r(i) > 0.0_pr .AND. r(i) <= 1.0_pr ) phiFlux(i) = r(i)
-!!$       IF ( r(i) > 1.0_pr ) phiFlux(i) = 1.0_pr
-!!$    END DO
-!!$
-!!$    phiFlux = 0.0_pr
-
-
-    
   END FUNCTION phiFlux
 
   SUBROUTINE hyper_post_process (u,n,neq)
@@ -188,48 +140,16 @@ CONTAINS
     REAL (pr), DIMENSION (1,n,dim) :: du, d2u 
     REAL (pr), DIMENSION (n) :: coef
     INTEGER :: i
-    REAL (pr) :: up_bound_l
+    REAL (pr) :: eps_hyper
     INTEGER :: meth
     REAL (pr), DIMENSION(dim,n) :: h_arr
     REAL (pr), DIMENSION (n,neq,dim) :: F
     REAL (pr), DIMENSION (n) :: Fy,highpass,delta_k
 
-    up_bound_l = 0.001_pr
-
-    CALL get_all_local_h (h_arr)
-
-    uh = u
-
-!!$    CALL c_diff_fast(F(:,1,1), du(1,:,:), d2u(1,:,:), j_lev, n, 4, 10, 1, 1, 1) 
-!!$    F(:,1,1) = vMask(:)*h_arr(1,:)*du(1,:,1)
-!!$    CALL c_diff_fast(F(:,1,1), du(1,:,:), d2u(1,:,:), j_lev, n, 2, 10, 1, 1, 1) 
-!!$    u(:,1) = u(:,1) + 0.5_pr*dt_hyp*du(1,:,1) 
-
 
   END SUBROUTINE hyper_post_process
 
-  SUBROUTINE backward_forward (phiFlux, v_pos, v_neg, n, ieq) !--Maintain Monotonicity
-    IMPLICIT NONE
-    INTEGER, INTENT (IN)  :: n, ieq
-    REAL (pr), DIMENSION (n, ieq), INTENT (IN) :: phiFlux
-    REAL (pr), DIMENSION (n, ieq), INTENT (OUT) :: v_neg,v_pos
-    REAL (pr), DIMENSION (1,n,dim) :: du, d2u
-    REAL (pr), DIMENSION (n) :: Fy
-    INTEGER :: i,j,k,ie,meth
-    REAL (pr), DIMENSION(dim,nwlt) :: h_arr
-
-    CALL get_all_local_h (h_arr)
-
-    CALL c_diff_fast(phiFlux(:,1), du(1,:,:), d2u(1,:,:), j_lev, n, 4, 10, 1, 1, 1) 
-    v_neg(:,1) = phiFlux(:,1) + h_arr(1,:)*du(1,:,1)
-!!$    v_neg(:,1) = (phiFlux + phiFlux + h_arr(1,:)*du(1,:,1))/2.0_pr
-    CALL c_diff_fast(phiFlux(:,1), du(1,:,:), d2u(1,:,:), j_lev, n, 2, 10, 1, 1, 1) 
-    v_pos(:,1) = phiFlux(:,1) - h_arr(1,:)*du(1,:,1)
-!!$    v_pos(:,1) = (phiFlux + phiFlux - h_arr(1,:)*du(1,:,1))/2.0_pr
-
-  END SUBROUTINE backward_forward
-
-  SUBROUTINE shift (phiFlux, newPhi, n, ieq, dir) !--Maintain Monotonicity
+  SUBROUTINE shift_by (phiFlux, newPhi, n, ieq, dir) !--Maintain Monotonicity
     IMPLICIT NONE
     INTEGER, INTENT (IN)  :: n, ieq, dir
     REAL (pr), DIMENSION (n, ieq), INTENT (IN) :: phiFlux
@@ -251,7 +171,55 @@ CONTAINS
        newPhi = phiFlux
     END IF
 
-  END SUBROUTINE shift
+  END SUBROUTINE shift_by
+
+SUBROUTINE hyperbolic(uh, ng, rhs)
+  IMPLICIT NONE
+  INTEGER :: ng, ieq,nb,i,ib
+  REAL (pr), DIMENSION (ng,n_integrated) :: uh
+  REAL (pr), DIMENSION (ng*n_integrated), INTENT (INOUT) :: rhs
+  REAL (pr), DIMENSION (ng,n_integrated) :: F
+  REAL (pr), DIMENSION (n_integrated,ng,dim) :: du_back, du_for, d2u
+  INTEGER :: shift
+
+  IF (limiter >= 0) THEN
+     F(1:ng,1:n_integrated) = uh(1:ng,1:n_integrated)
+     CALL c_diff_fast(F(1:ng,1:n_integrated), du_back(1:n_integrated,1:ng,1:dim), d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 2, 10, 1, 1, 1) 
+     CALL c_diff_fast(F(1:ng,1:n_integrated),du_for(1:n_integrated,1:ng,1:dim),d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 4, 10, 1, 1, 1) 
+
+     DO ieq=1,n_integrated
+        ! Calculate second order derivative
+        shift=(ieq-1)*ng
+        rhs(shift+1:shift+ng) = rhs(shift+1:shift+ng) &
+             - 0.5_pr*(1.0_pr-v_back(1:ng,1))*du_back(ieq,1:ng,1) &
+             + 0.5_pr*(1.0_pr-v_for(1:ng,1))*du_for(1,1:ng,1) 
+     END DO
+  END IF
+END SUBROUTINE hyperbolic
+
+SUBROUTINE hyperbolic_diag(rhs, ng)
+  IMPLICIT NONE
+  INTEGER :: ng, ieq,nb,i,ib
+  REAL (pr), DIMENSION (ng,n_integrated) :: uh
+  REAL (pr), DIMENSION (ng*n_integrated), INTENT (INOUT) :: rhs
+  REAL (pr), DIMENSION (ng,n_integrated) :: F
+  REAL (pr), DIMENSION (n_integrated,ng,dim) :: du_back, du_for, d2u
+  INTEGER :: shift
+
+  IF (limiter >= 0) THEN
+     F(1:ng,1:n_integrated) = uh(1:ng,1:n_integrated)
+     CALL c_diff_diag(du_back(1:n_integrated,1:ng,1:dim),d2u(1:n_integrated,1:ng,1:dim),j_lev,ng,2,2,10) 
+     CALL c_diff_diag(du_for(1:n_integrated,1:ng,1:dim),d2u(1:n_integrated,1:ng,1:dim),j_lev,ng,4,4,10) 
+
+     DO ieq=1,n_integrated
+        ! Calculate second order derivative
+        shift=(ieq-1)*ng
+        rhs(shift+1:shift+ng) = rhs(shift+1:shift+ng) &
+             - 0.5_pr*(1.0_pr-v_back(1:ng,1))*du_back(ieq,1:ng,1) &
+             + 0.5_pr*(1.0_pr-v_for(1:ng,1))*du_for(1,1:ng,1) 
+     END DO
+  END IF
+END SUBROUTINE hyperbolic_diag
 
 END MODULE hyperbolic_solver
 
@@ -347,13 +315,8 @@ CONTAINS
     !
     ! In integrated variables (3D)
 
-       WRITE (u_variable_names(1), u_variable_names_fmt) 'u'
-       WRITE (u_variable_names(2), u_variable_names_fmt) 'older'
-       WRITE (u_variable_names(3), u_variable_names_fmt) 'derivative'
-       WRITE (u_variable_names(4), u_variable_names_fmt) 'explicit_2nd'
-       WRITE (u_variable_names(5), u_variable_names_fmt) 'vMask'
-       WRITE (u_variable_names(6), u_variable_names_fmt) 'explicit_Nnd'
-       WRITE (u_variable_names(7), u_variable_names_fmt) 'replaceR'
+       WRITE (u_variable_names(1), u_variable_names_fmt) 'u_sol'
+       WRITE (u_variable_names(2), u_variable_names_fmt) 'vMask'
 
     !
     ! setup logical variable mapping arrays
@@ -925,38 +888,12 @@ CONTAINS
     shift=(i-1)*ng
     user_rhs(1:ng) = user_rhs(1:ng) -a_s*du(1,1:ng,1) 
 
-!!$print*, 'max_val ', MAXVAL(ABS(user_rhs(1:ng)))
-
-    F(1:ng,1,1) = u_integrated(1:ng,1)
-
-!!$    CALL c_diff_fast(F(:,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 4, 10, 1, 1, 1) 
-!!$    F(:,1,1) = (1.0_pr-vMask)*du(1,:,1)
-!!$    CALL c_diff_fast(F(:,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 2, 10, 1, 1, 1) 
-!!$
-!!$    user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + 0.5_pr*h_arr(1,1:ng)*du(1,1:ng,1) 
-
-
-
-    CALL c_diff_fast(F(:,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 2, 10, 1, 1, 1) 
-    user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - 0.5_pr*(1.0_pr-v_back(1:ng))*du(1,1:ng,1) 
-    CALL c_diff_fast(F(:,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 4, 10, 1, 1, 1) 
-    user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + 0.5_pr*(1.0_pr-v_for(1:ng))*du(1,1:ng,1) 
 
 
 
 
-!!$
-!!$    F(1:ng,1,1) = u(1:ng,1)
-!!$    du=0.0_pr
-!!$    d2u=0.0_pr
-!!$
-!!$    CALL c_diff_fast(F(:,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 1, 01, 1, 1, 1) 
-!!$
-!!$    user_rhs(1:ng) = user_rhs(1:ng) + vMask(1:ng)*0.5_pr*h_arr(1,1:ng)*d2u(1,1:ng,1)
 
-!!$print*, 'max_val ', MAXVAL(ABS(user_rhs(1:ng)))
-!!$pause
-
+    CALL hyperbolic(u_integrated, ng, user_rhs)
     !---------------- Algebraic BC are set up in user_algebraic_BC and they autmatically overwrite evolution BC
 
   END FUNCTION user_rhs
@@ -996,28 +933,15 @@ CONTAINS
 
     F(1:ng,1,1) = u(1:ng,1)
 
-!!$    CALL c_diff_fast(F(:,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 4, 10, 1, 1, 1) 
-!!$    F(:,1,1) = (1.0_pr-vMask)*du(1,:,1)
 !!$    CALL c_diff_fast(F(:,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 2, 10, 1, 1, 1) 
-!!$
-!!$    user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + 0.5_pr*h_arr(1,1:ng)*du(1,1:ng,1)
+!!$    user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - 0.5_pr*(1.0_pr-v_back(1:ng,1))*du(1,1:ng,1) 
+!!$    CALL c_diff_fast(F(:,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 4, 10, 1, 1, 1) 
+!!$    user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + 0.5_pr*(1.0_pr-v_for(1:ng,1))*du(1,1:ng,1) 
 
 
-    CALL c_diff_fast(F(:,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 2, 10, 1, 1, 1) 
-    user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - 0.5_pr*(1.0_pr-v_back(1:ng))*du(1,1:ng,1) 
-    CALL c_diff_fast(F(:,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 4, 10, 1, 1, 1) 
-    user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + 0.5_pr*(1.0_pr-v_for(1:ng))*du(1,1:ng,1) 
 
 
-!!$
-!!$    F(1:ng,1,1) = u(1:ng,1)
-!!$    du = 0.0_pr
-!!$    d2u = 0.0_pr
-!!$    CALL c_diff_fast(F(:,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 1, 01, 1, 1, 1) 
-!!$
-!!$    user_Drhs(1:ng) = user_Drhs(1:ng) + vMask(1:ng)*0.5_pr*h_arr(1,1:ng)*d2u(1,1:ng,1)
-
-!!$print*, 'max_val Drhs', MAXVAL(ABS(user_Drhs(1:ng)))
+    CALL hyperbolic(u, ng, user_Drhs)
 
   END FUNCTION user_Drhs
 
@@ -1053,89 +977,15 @@ CONTAINS
 
     user_Drhs_diag(1:ng) = user_Drhs_diag(1:ng) - a_s*du_diag(1:ng,1)  ! -dF_ij/dx    
 
-!!$    F(1:ng,1,1) = u(1:ng,1)
+!!$    CALL c_diff_diag(du_diag_tmp, d2u_diag, j_lev, ng, 4, 4, 10)
+!!$    CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, 2, 2, 10)
 !!$
-!!$    CALL c_diff_fast(F(:,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 4, 10, 1, 1, 1) 
-!!$    F(:,1,1) = du(1,:,1)
-!!$    CALL c_diff_fast(F(:,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 2, 10, 1, 1, 1) 
-!!$
-!!$    user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + 0.5_pr*h_arr(1,1:ng)*du(1,1:ng,1)
-
-!!$    F(1:ng,1,1) = u(1:ng,1)
-!!$    du = 0.0_pr
-!!$    d2u = 0.0_pr
-!!$    CALL c_diff_fast(F(:,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 1, 01, 1, 1, 1) 
-
-    CALL c_diff_diag(du_diag_tmp, d2u_diag, j_lev, ng, 4, 4, 10)
-    CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, 2, 2, 10)
-
-    user_Drhs_diag(1:ng) = user_Drhs_diag(1:ng) - 0.5_pr*(1.0_pr-v_back(1:ng))*du_diag(1:ng,1) + 0.5_pr*(1.0_pr-v_for(1:ng))*du_diag_tmp(1:ng,1) 
+!!$    user_Drhs_diag(1:ng) = user_Drhs_diag(1:ng) - 0.5_pr*(1.0_pr-v_back(1:ng,1))*du_diag(1:ng,1) + 0.5_pr*(1.0_pr-v_for(1:ng,1))*du_diag_tmp(1:ng,1) 
 
 
-! Create u_prev from u_prev_timestep
-!!$    DO ie = 1, ne
-!!$       shift=(ie-1)*ng
-!!$       u_prev(1:ng,ie) = u_prev_timestep(shift+1:shift+ng)
-!!$    END DO
-!!$    !
-!!$    ! Calculate Diagonal derivative term
-!!$    !
-!!$    CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth, meth, -11)
-!!$    !
-!!$    !--Form right hand side of Euler Equations
-!!$    !
-!!$    DO j = 1, dim
-!!$       F(:,1,j) = 0.0_pr
-!!$       DO i = 1, dim ! (rho*u_i*u_j)'
-!!$          F(:,i+1,j) = u_prev(:,j+1)/u_prev(:,1)
-!!$       END DO
-!!$       F(:,j+1,j) =  F(:,j+1,j) + u_prev(:,j+1)/u_prev(:,1) - (gamma-1.0_pr)*u_prev(:,j+1)/u_prev(:,1)
-!!$       F(:,dim+2,j) = gamma*u_prev(:,j+1)/u_prev(:,1)
-!!$    END DO
-!!$    
-!!$    IF(NS) THEN 
-!!$       DO i = 1, dim
-!!$          v_prev(:,i) = u_prev(:,1+i) / u_prev(:,1) ! u_i
-!!$       END DO
-!!$       p(:) = (gamma-1.0_pr)*( u_prev(:,dim+2)-0.5_pr*SUM(u_prev(:,2:1+dim)**2,DIM=2)/u_prev(:,1) ) ! pressure
-!!$       v_prev(:,dim+1) = gamma* p / u_prev(:,1)  ! T
-!!$       mu_prev(:) = v_prev(:,dim+1)**alpha/Re  ! viscosity / thermal conductivity
-!!$       mu_T_prev(:) = alpha*v_prev(:,dim+1)**(alpha-1.0_pr)/Re*gamma*(gamma-1.0_pr)/u_prev(:,1)  ! dmu/dT * gamma*(gamma-1)/rho
-!!$       ! mu_prev*(...)'
-!!$       CALL c_diff_fast(v_prev(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, ng, meth, 10, dim, 1, dim) ! du_i/dx_j & d/dx_j
-!!$       p(:) = du(1,:,1) !reuse of a variable
-!!$       DO i = 2, dim
-!!$          p(:) = p(:) + du(i,:,i) !du_i/dx_i
-!!$       END DO
-!!$       DO j = 1, dim
-!!$          DO i = 1, dim
-!!$             F(:,i+1,j) = F(:,i+1,j) + mu_T_prev(:)*u_prev(:,1+i)/u_prev(:,1)*( du(i,:,j)+du(j,:,i) ) 
-!!$          END DO
-!!$          F(:,j+1,j) = F(:,j+1,j) - 2.0_pr/3.0_pr*mu_T_prev(:)*u_prev(:,1+j)/u_prev(:,1)*p(:) 
-!!$          DO i = 1, dim
-!!$             F(:,dim+2,j) =  F(:,dim+2,j) - mu_T_prev(:)*( du(i,:,j)+du(j,:,i) )*v_prev(:,i) ! (e+p)*u_j - u_i*2*mu*S_ij/Re 
-!!$          END DO
-!!$                          ! (e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pr [ q_j = mu dT/dx_j ]
-!!$          F(:,dim+2,j) =  F(:,dim+2,j) + 2.0_pr/3.0_pr*mu_T_prev(:)*p(:)*v_prev(:,j) 
-!!$       END DO
-!!$    END IF
-!!$
-!!$    user_Drhs_diag = 0.0_pr
-!!$    DO j = 1, dim
-!!$       CALL c_diff_fast(F(:,1:dim+2,j), du(1:dim+2,:,:), d2u(1:dim+2,:,:), j_lev, ng, meth, 10, dim+2, 1, dim+2) ! du(i,:,k)=dF_ij/dx_k
-!!$       DO i = 1, dim+2
-!!$          shift=(i-1)*ng
-!!$          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - F(:,i,j)*du_diag(:,j)
-!!$          IF(NS .AND. NSdiag ) THEN
-!!$             IF(i >=2 .AND. i <= dim+1) user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) &
-!!$                                                                                  + mu_prev(:)/u_prev(:,1)*d2u_diag(:,j)
-!!$             IF(i == j+1 ) user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) &
-!!$                                                         + 1.0_pr/3.0_pr*mu_prev(:)/u_prev(:,1)*d2u_diag(:,j)
-!!$             IF(i == dim+2 ) user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) &
-!!$                                                                    + mu_prev(:)*gamma/Pra/u_prev(:,1)*d2u_diag(:,j)
-!!$          END IF
-!!$       END DO
-!!$    END DO
+
+
+    CALL hyperbolic_diag(user_Drhs_diag, ng)
 
   END FUNCTION user_Drhs_diag
 
@@ -1203,6 +1053,7 @@ CONTAINS
 !!$  call input_real ('U_wall',U_wall,'stop',' U_wall: non-dimensional velocity of the top wall')
   call input_real ('delta',delta,'stop',' delta: width of initial shock')
   call input_real ('a_s',a_s,'stop',' a_s: direction of propagation')
+  call input_real ('limiter',limiter,'stop',' limiter: 0-None, 1-Minbee, 2-Vanleer, 3-Superbee, 4-Ultrabee')
 
   END SUBROUTINE user_read_input
 
@@ -1237,27 +1088,7 @@ CONTAINS
     hhx = MINVAL(h_arr)
     meth=1
 
-!!$    u(1:nwlt,2) = u(1:nwlt,1)
-    u_mod(1:nwlt) = u(1:nwlt,1)
-!!$    CALL clipping(u_mod,nwlt,1)
-!!$    CALL local_lowpass_filt(u_mod(1:nwlt), j_lev, nwlt, 1, 1, 1, 1,1, .FALSE. )
-    CALL local_highpass_filt(u_mod(1:nwlt), j_lev, nwlt, 1, 1, 1, 1,1, .FALSE. )
-    u(1:nwlt,2) = u(:,1)-u_older(1:nwlt) 
-
-    Fy(:) = u(:,1)
-    CALL c_diff_fast(Fy(:), du(1,:,:), d2u(1,:,:), j_lev, nwlt, meth, 10, 1, 1, 1) ! du(i,:,k)=dF_i
-!!$    IF(ALLOCATED(deriv)) u(:,3) = deriv(:) !h_arr(1,:)*du(1,:,1)
-    u(:,3) = deriv(:) !h_arr(1,:)*du(1,:,1)
-    u(:,4) = explicit_2nd(:) !u(:,1) - h_arr(1,:)*du(1,:,1)
-    u(:,5) = vMask(:)
-    u(:,6) = explicit_Nnd(:)
-print*, 'assigning vars'
-    IF(ALLOCATED(replaceR)) u(:,7) = replaceR(:)
-print*,'assigned vars'
-
-!!$    IF(ALLOCATED(vMask)) DEALLOCATE(vMask)
-!!$    ALLOCATE(vMask(1:nwlt))
-!!$    vMask(:) = u(:,1) - h_arr(1,:)*du(1,:,1)
+    u(1:nwlt,2) = vMask
 
 !
 ! Caluculate additional field variables
