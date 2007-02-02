@@ -170,13 +170,21 @@ FFT	=	fft/fft.interface.temperton.o fft/fft.o fft/spectra.o \
 VARS	=	wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
 		wavelet_filters_vars.o elliptic_solve_3d_vars.o \
 
+#  wlt_FWH.o  is only linked for wrk db version
+# until support for get_indices_by_coordinate() is added to db lines
+# Dan G.
+OBJ_wlt_FWH = 
+ifeq ($(DB),db_wrk)
+  OBJ_wlt_FWH = wlt_FWH.o
+endif
+
 OBJ  	=       ${SHARED_OBJ} \
 		$(CASE).PARAMS.o \
 		$(VARS) $(FFT) \
 		fft/fft_util.o additional_nodes.o \
 		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
-		sgs_incompressible.o elliptic_solve_3d.o wlt_FWH.o \
+		sgs_incompressible.o elliptic_solve_3d.o  $(OBJ_wlt_FWH) \
 		$(CASE).o $(COBJ_DB) \
 		${EOBJ} io_3d.o default_util.o time_int_cn.o read_data_wray.o read_init.o \
 		time_int_krylov_3d.o wlt_3d_main.o 
