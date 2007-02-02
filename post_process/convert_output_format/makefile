@@ -33,12 +33,18 @@ endif
 #old OBJ  	=     	shared_modules.o  wavelet_3d.o $(DATA_STRUCT_SPECIFIC_WLT) \
 #old		write_vtk_format.o write_raw_data.o write_amira_psi_format.o input_files_reader.o \
 #old		${EOBJ} io_3d.o
+VARS    =       wlt_3d_main_vars.o wavelet_3d_vars.o io_3d_vars.o \
+                $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
+                wavelet_filters_vars.o elliptic_solve_3d_vars.o 
 
-OBJ  	=     	shared_modules.o fft.interface.temperton.o fft.o  fftpacktvms.o \
-				wavelet_3d_vars.o additional_nodes.o io_3d_vars.o \
-                $(DATA_STRUCT_SPECIFIC_WLT_VARS) wavelet_3d.o $(DATA_STRUCT_SPECIFIC_WLT) \
+OBJ  	=     	shared_modules.o debug_vars.o $(VARS) \
+                fft.interface.temperton.o \
+                fft.o  fftpacktvms.o \
+		additional_nodes.o  \
+                wavelet_3d.o \
+                $(DATA_STRUCT_SPECIFIC_WLT) wavelet_filters.o \
                 vector_util.o user_case_stubs.o input_files_reader.o ${EOBJ} \
-                elliptic_solve_3d_vars.o wavelet_filters_vars.o io_3d.o \
+                io_3d.o \
                 write_vtk_format.o write_raw_data.o  vtkXMLWriter-Golds.o
 
 convert_output_format.out : $(OBJ) convert_output_format.f90

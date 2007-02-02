@@ -31,7 +31,7 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		${EOBJ} io_3d.o \
 		tree.cc.o interface.cc.o amr.cc.o code_aux.o code1.o
 
-EXEC = $(TOP)$(dir ${CASE})/res2vis_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
+EXEC = $(dir ${CASE})/res2vis_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 
 res2vis : $(OBJ)
 	$(LINK) $(FFLAGS) $(OBJ) $(LINKLIB) -o $(EXEC)
@@ -43,7 +43,7 @@ code_aux.o: code_aux.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
 code1.o: code1.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
-user_case.PARAMS.o: $(TOP)$(CASE).PARAMS.f90
+user_case.PARAMS.o: $(CASE).PARAMS.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
 user_case_stubs.o: $(TOP)user_case_stubs.f90
 	$(FC) $(FFLAGS) -c $(TOP)user_case_stubs.f90
