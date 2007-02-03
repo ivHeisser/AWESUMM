@@ -183,7 +183,7 @@ CONTAINS
                    
                    f_in(1:n_var) = u(iwlt,1:n_var)
                    CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, id_sig, .TRUE. )
-                   CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in, ierror )
+                   CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in )
                    
                    IF ( ANY(xyz(1:dim).EQ.0) ) THEN ! some non-periodic nodes might need to be added
                       xyz_e(1:dim) = xyz(1:dim)
@@ -443,7 +443,7 @@ CONTAINS
 
           f_in(1:n_var) = u(iwlt,1:n_var)
           CALL DB_add_node ( xyz_e, db_j_max, ierror, c_ptr, id_sig, .TRUE. )
-          CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in, ierror )
+          CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in )
 
           IF ( ANY(xyz_e(1:dim).EQ.0) ) &
                CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max )

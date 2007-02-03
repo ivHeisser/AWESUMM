@@ -74,7 +74,7 @@ endif
 
 # Tree DB
 ifeq ($(DB),db_tree)
-DATA_STRUCT_SPECIFIC_WLT = wavelet_3d_tree.o
+DATA_STRUCT_SPECIFIC_WLT = c-wavelet_3d_tree.o wavelet_3d_tree.o
 DATA_STRUCT_SPECIFIC_WLT_VARS = wavelet_3d_tree_vars.o
 COBJ_DB = tree.cc.o interface.cc.o amr.cc.o
 
@@ -178,7 +178,8 @@ OBJ  	=       ${SHARED_OBJ} \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
 		sgs_incompressible.o elliptic_solve_3d.o wlt_FWH.o \
 		$(CASE).o $(COBJ_DB) \
-		${EOBJ} io_3d.o default_util.o time_int_cn.o read_data_wray.o read_init.o \
+		${EOBJ} io.cc.o io_3d.o \
+		default_util.o time_int_cn.o read_data_wray.o read_init.o \
 		time_int_krylov_3d.o wlt_3d_main.o 
 
 ifndef LIB_LAPACK

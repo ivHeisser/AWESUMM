@@ -20,7 +20,6 @@ PROGRAM res2vis
   INTEGER   :: begin_station_num, end_station_num, &     ! generic numbers in *.res file name
        step_station_num, station_num, &                  ! 
        i, iargc, &
-       ierror, &                           ! status variable
        n_var_i, &                          ! number of integer variables
        db_j_max                            ! maximum level in the tree database
   REAL (pr) :: eps_filter                  ! treshold for the purposes of visualization
@@ -90,7 +89,7 @@ PROGRAM res2vis
 
 
      ! initialize tree database
-     CALL DB_declare_globals ( mxyz, prd*0, j_mn, db_j_max, dim, n_var, n_var_i, ierror )
+     CALL DB_declare_globals ( mxyz, prd*0, j_mn, db_j_max, dim, n_var, n_var_i )
      ! filter wavelet coefficients before the transform
      CALL aux__1 ( n_var, prd, eps_filter, eps_num, eps_max_level )
      ! perform inverse wavelet transform if required

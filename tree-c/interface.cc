@@ -170,7 +170,6 @@ void DB_READ_DB()
   ifile.read ((char*) m, dim*sizeof(int));               // m[]
   ifile.read ((char*) p, dim*sizeof(int));               // p[]
   // initialize the database
-  int ierror;
 //   cout << dim << " " << j_tree << " " << j_max << " " << val << " " << ival << "\n";
 //   for (int i=0; i<dim; i++) cout << m[i] << " " << p[i] << "\n";
   DB_DECLARE_GLOBALS (m, p, &j_tree, &j_max, &dim, &val, &ival);
@@ -311,14 +310,19 @@ void DB_AMR_CGNS_WRITE (const char* c, const int* const clen, const char* ft, co
 /*----------------------------------------------------------------------
   Interpolate function values to the given locations
   x         - array of points, FORTRAN x(1:x_dim,1:x_size)
-  f         - returned array of interpolated function values, FORTRAN f(1:n_var,1:x_size)
+  f         - returned array of interpolated function values, FORTRAN f(1:vars_size,1:x_size)
   x_dim     - first size of x array
   x_size    - second size of x and f arrays
   vars      - array of numbers of variables to interpolate for, FORTRAN vars(1:vars_size)
   vars_size - length of the array of numbers of variables, first size of f array
+  mode      - 0 - direct interpolation, good for small arrays of x ( general approach )
+  ...       - 1 - use preprocessing, good for large arrays ( uniform coordinates only )
+  ...       - 2 - use preprocessing, good for large arrays ( general approach )
+  order     - order of interpolation (0-linear)
   ----------------------------------------------------------------------*/
 void DB_INTERPOLATE (const Value*const x, Value *f, const int*const x_dim, const int* const x_size,
-		     const int*const vars, const int*const vars_size)
+		     const int*const vars, const int*const vars_size,
+		     const int* const mode, const int* const order)
 {
   if (*x_dim != g->DIM_NUM) {
     fprintf (stderr, "Error: DB_interpolate ()\n");
@@ -326,8 +330,38 @@ void DB_INTERPOLATE (const Value*const x, Value *f, const int*const x_dim, const
 	     *x_dim, g->DIM_NUM);
     exit (1);
   }
+  if (( *order !=0 )&&( *order != 1 )) {
+    fprintf (stderr, "Error: DB_interpolate ()\n");
+    fprintf (stderr, "Use order of interpolation 0(linear) or 1(third order Hermit), not %d\n",
+	     *order);
+    exit (1);
+  }
   
-  ::f->interpolate ( x, f, *x_size, vars, *vars_size );
+#ifdef EBUG  
+  printf ("vars[%d] = ",*vars_size);
+  for (int i=0; i<*vars_size; ++i)
+    printf ("%d ",vars[i]);
+  printf ("\n");
+#endif
+  
+  switch (*mode) {
+  case 0:
+    // slow direct interpolation
+    ::f->interpolate ( x, f, *x_size, vars, *vars_size, amr->xx, *order );
+  break;
+  case 1:
+    // preprocess, then interpolate, grid assumed to be uniform
+    amr->interpolate ( x, f, *x_size, vars, *vars_size, true, *order );
+    break;
+  case 2:
+    // preprocess, then interpolate
+    amr->interpolate ( x, f, *x_size, vars, *vars_size, false, *order );
+    break;
+  default:
+    fprintf (stderr, "Error: DB_interpolate ()\n");
+    fprintf (stderr, "use mode 0, 1, or 2, not %d\n",*mode);
+    exit (1);
+  }
 }
 
 /*----------------------------------------------------------------------
@@ -508,14 +542,10 @@ void DB_GET_NEXT_TYPE_LEVEL_NODE (const int*const type, const int*const level, c
   i_low   - starting index for the output vector
   i_high  - ending index
   f_in    - input vector of function values of size (i_high-i_low+!)
-  
-  Returns: ierror
-  ["ierror=1" in case of success, -1 otherwise]
   ----------------------------------------------------------------------*/
 void DB_SET_FUNCTION_BY_POINTER (const P_SIZE*const p_in,
 				 const int*const i_low, const int*const i_high,
-				 const Value*const f_in,
-				 int* ierror)
+				 const Value*const f_in)
 {
   Node* node = (Node*) *p_in;
   for (int i=*i_low-1; i<*i_high; i++) {
@@ -523,7 +553,6 @@ void DB_SET_FUNCTION_BY_POINTER (const P_SIZE*const p_in,
     //printf ("%e ",*(f_in + i - *i_low + 1));
   }
   //printf ("\n");
-  *ierror = 1;
 
 
 #ifdef monitor
@@ -532,14 +561,11 @@ void DB_SET_FUNCTION_BY_POINTER (const P_SIZE*const p_in,
 }
 void DB_SET_IFUNCTION_BY_POINTER (const P_SIZE*const p_in,
 				  const int*const i_low, const int*const i_high,
-				  const int*const f_in,
-				  int* ierror)
+				  const int*const f_in)
 {
   for (int i=*i_low-1; i<*i_high; i++)
     ((Node*) *p_in)->set_element_of_ivalue_vector (i,*(f_in + i - *i_low + 1));
   
-  *ierror = 1;
-
 
 #ifdef monitor
   access ((Node*) *p_in);
@@ -552,14 +578,13 @@ void DB_SET_IFUNCTION_BY_POINTER (const P_SIZE*const p_in,
   i_low   - starting index for the output vector
   i_high  - ending index
   
-  Returns: f_out, ierror
+  Returns: f_out
   [vector of function values of size (i_high-i_low+1) ]
-  ["ierror=1" in case of success, -1 otherwise]
   If p_in == 0, return 0 vector of function values
   ----------------------------------------------------------------------*/
 void DB_GET_FUNCTION_BY_POINTER (const P_SIZE*const p_in,
 				 const int*const i_low, const int*const i_high,
-				 Value* f_out, int* ierror)
+				 Value* f_out)
 {
   
   if (*p_in == 0) {                                                 // return 0 vector if input pointer is 0
@@ -572,7 +597,6 @@ void DB_GET_FUNCTION_BY_POINTER (const P_SIZE*const p_in,
     for (int pos=*i_low-1; pos < *i_high; pos++)
       *(f_out + pos - *i_low + 1) = vals [pos];
   }
-  *ierror = 1;
 
 
 #ifdef monitor
@@ -582,13 +606,12 @@ void DB_GET_FUNCTION_BY_POINTER (const P_SIZE*const p_in,
 
 void DB_GET_IFUNCTION_BY_POINTER (const P_SIZE*const p_in,
 				  const int*const i_low, const int*const i_high,
-				  int* f_out, int* ierror)
+				  int* f_out)
 {
   if (*p_in == 0) {
     for (int pos=*i_low-1; pos < *i_high; pos++) {
       *(f_out + pos - *i_low + 1) = 0;
     }
-    *ierror = 1;
     return;
   } else {
     Node* node = (Node*) *p_in;
@@ -598,7 +621,6 @@ void DB_GET_IFUNCTION_BY_POINTER (const P_SIZE*const p_in,
       *(f_out + pos - *i_low + 1) = vals [pos];
     }
   }
-  *ierror = 1;
 
 
 #ifdef monitor
@@ -610,12 +632,8 @@ void DB_GET_IFUNCTION_BY_POINTER (const P_SIZE*const p_in,
   Set node ID
   p_in  - stored in FORTRAN pointer
   id_in - new ID for the node
-  
-  Returns: ierror
-  ["ierror=1" in case of success, -1 otherwise]
   ------------------------------------------------------------------------*/
-void DB_SET_ID_BY_POINTER (const P_SIZE*const p_in, const int*const id_in,
-			   int* ierror)
+void DB_SET_ID_BY_POINTER (const P_SIZE*const p_in, const int*const id_in)
 {
   Node* node = (Node*) *p_in;
   int id = *id_in;
@@ -648,7 +666,6 @@ void DB_SET_ID_BY_POINTER (const P_SIZE*const p_in, const int*const id_in,
   }
   
   node->id  = id;
-  *ierror = 1;
   
 
 #ifdef monitor

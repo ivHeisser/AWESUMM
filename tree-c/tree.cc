@@ -797,6 +797,370 @@ Tree::~Tree()
 //   }
 // }
 
+//------------------------------------------------------------------------------------------------------
+// Interpolate function values to the given locations
+//  x         - array of points, FORTRAN x(1:dim,1:xsize)
+//  f         - returned array of interpolated function values, FORTRAN f(1:vsize,1:xsize)
+//------------------------------------------------------------------------------------------------------
+void Forest::interpolate (const Value*const x, Value* f, const int xsize, const int*const vars, const int vsize,
+			  const std::vector< std::vector<float> >& xx, const int order)
+{
+  int
+    ii = 0,                              // index of x[] ( x1,y1,z1, x2,y2,z2, ... )
+    iii = 0,                             // index of f[]
+    dim;
+  
+  
+  // check variable numbers
+  for ( dim=0; dim<vsize; ++dim )
+    if ( vars[dim] > g->VAL_NUM ) {
+      fprintf (stderr, "Forest::interpolate () : requested variable #%d of %d real variables\n",
+	       vars[dim], g->VAL_NUM);
+      exit (1);
+    }
+  
+  
+  std::vector< std::vector<float> > mx(g->DIM_NUM);  // xx array for level 0 only
+  for ( dim=0; dim<g->DIM_NUM; ++dim ) {             // x_space is the coarse spacing
+    int msize = FINEST_MESH[dim] / x_space;
+#ifdef EBUG
+    printf ("msize=%d\n",msize );
+#endif
+    mx[dim].reserve(msize+1);
+    for (int i=0; i<=msize; ++i)
+      mx[dim].push_back (xx[dim][i*x_space]);
+  }
+#ifdef EBUG
+  printf ("bounding box size is %d\n", g->LEAVES+1);
+#endif
+  
+
+  Node** box = new Node* [g->LEAVES+1];           // bounding box for a point
+  float* f_tmp = new float [g->LEAVES+1];         // temporal output for linear interpolation
+  
+  std::vector< int > i_p(g->DIM_NUM,1), xyz(g->DIM_NUM,0);        // i_p array
+  std::vector< float > fxyz(g->DIM_NUM);
+  for ( dim=1; dim<g->DIM_NUM; ++dim )                            // which is
+    i_p[dim] = i_p[dim-1]*                                        // 1,Mx,MxMy,etc
+      ( (FINEST_MESH[dim-1] >> x_space_pos) + 1 - PERIODIC[dim] ) ;
+  
+  
+  for (int ix=0; ix<xsize; ++ix) {    
+    
+    int tree_number = 0,
+      factor = 1;
+    
+    // locate the tree point belongs to
+    for ( dim=0; dim<g->DIM_NUM; ++dim, ++ii ) {
+      // check periodicity
+      if ((x[ii] < mx[dim][0]) || (x[ii] > mx[dim][mx[dim].size()-1])) {
+	fprintf (stderr, "Error in Forest::interpolate ()\n");
+	fprintf (stderr, " point's %d coordinate %f is out of limits [%f %f]\n",
+		 ix,(float)x[ii],(float)mx[dim][0],(float)mx[dim][mx[dim].size()-1]);
+	exit (1);
+      }
+      // locate tree for the current dimension
+      for (int i=1; i<mx[dim].size(); ++i) {
+	if (x[ii] <= mx[dim][i]) {
+	  xyz[dim] = i-1;
+	  break;
+	}
+      }
+      fxyz[dim] = x[ii];                     // copy coordinate vector
+      tree_number += xyz[dim] * i_p[dim];
+      
+#ifdef EBUG
+      printf (" xyz[%d]=%d\n tree_number = %d\n",dim,xyz[dim],tree_number);
+      printf (" x[ii]=%f\n",x[ii]);
+#endif
+    } // of for ( dim=0; dim<g->DIM_NUM; ++dim, ++ii )
+    
+    // write initial bounding box
+    make_amr_box ( tree_number, box, i_p, xyz );
+    
+#ifdef EBUG
+    printf ("initial "); print_box (box);
+    printf ("final tree_number = %d\n",tree_number);
+#endif
+    
+    // search for the smallest bounding box
+    int side = x_space;                            // size of that box
+    int looking_for_level = 1;                     // next bisection
+    while (
+	   search_smallest_amr ( box, side, fxyz, xx, looking_for_level )) {
+#ifdef EBUG
+      printf ("in progress "); print_box (box);
+      int ret = test_amr_box (box, side, fxyz, xx);
+      if (ret) {
+	test_amr_box (box, side, fxyz, xx, true);
+	printf ("test_amr_box () error %d, looking_for_level = %d\n",
+		ret,looking_for_level);
+	exit (1);
+      }
+#endif
+      looking_for_level ++;
+    }
+
+#ifdef EBUG
+    printf ("final (of size %d) ",side); print_box (box);
+    test_amr_box (box, side, fxyz, xx, true);
+#endif
+    
+    // set interpolation for the smallest bounding box
+    if (order == 0)
+      interpolate_to_box ( box, side, f_tmp, vars, vsize, fxyz, xx,
+			   iii, f );
+    else
+      interpolate_to_box_h ();
+
+  } // of for (int ix=0; ix<xsize; ++ix)
+  
+#ifdef EBUG
+  printf ("Forest::number_of_trees=%d\n",number_of_trees);
+#endif
+  
+  delete [] box;
+  delete [] f_tmp;
+}
+
+
+void Forest::interpolate_to_box_h () {
+  printf ("Forest::interpolate_to_box_h is not ready\n");
+  exit (1);
+}
+
+// linear interpolation inside the box
+// set output according to vars[vsize] into f_tmp[g->LEAVES+1]
+void Forest::interpolate_to_box (Node**box, const int side, float* f_tmp, const int*const vars, const int vsize,
+				 const std::vector< float >& fxyz,
+				 const std::vector< std::vector<float> >& xx,
+				 int& iii, Value* f) {
+#ifdef EBUG1
+  printf ("interpolate_to_box () --------------- START ------------\n");
+  //return;
+#endif
+  for (int i=0; i<=g->LEAVES; ++i) {
+    f_tmp[i] = 1.0;                           // 000 <-> xyz, 001 <-> (s-x)yz, etc
+    for (int dim=0; dim<g->DIM_NUM; ++dim)
+      if ( (1<<dim) & i ) {
+	f_tmp[i] *=
+	  xx[dim][box[0]->ii[dim]] - xx[dim][box[0]->ii[dim]];             // i.e  (x)
+#ifdef EBUG1
+	printf ("\ti=%d, dim=%d, *= %f - %f = %f\n",i,dim,xx[dim][box[0]->ii[dim]],xx[dim][box[0]->ii[dim]],
+		xx[dim][box[0]->ii[dim]] - xx[dim][box[0]->ii[dim]]);
+#endif
+      }
+      else {
+	f_tmp[i] *=
+	  xx[dim][box[g->LEAVES]->ii[dim]] - xx[dim][box[0]->ii[dim]];     // i.e. (s-x)
+#ifdef EBUG1
+	printf ("\ti=%d, dim=%d, *= %f - %f = %f\n",i,dim,xx[dim][box[g->LEAVES]->ii[dim]], xx[dim][box[0]->ii[dim]],
+		xx[dim][box[g->LEAVES]->ii[dim]] - xx[dim][box[0]->ii[dim]]);
+#endif
+      }
+  }
+#ifdef EBUG1
+  printf ("f_tmp = ");
+  for (int i=0; i<=g->LEAVES; ++i)
+    printf (" %f",f_tmp[i]);
+  printf ("\n");
+#endif
+
+
+  float delta = 1.0;
+  for (int dim=0; dim<g->DIM_NUM; ++dim)
+    delta *=
+      xx[dim][box[g->LEAVES]->ii[dim]] - xx[dim][box[0]->ii[dim]];
+#ifdef EBUG1
+  printf ("delta = %f\n",delta);
+#endif
+  
+  for (int nv=0; nv<vsize; ++nv, ++iii) {
+    float f_tmp_nv = 0;                      // final value for that variable
+    for (int i=0; i<=g->LEAVES; ++i)
+      f_tmp_nv += f_tmp[i] * box[i]->val[vars[nv]-1];
+    f[iii] = f_tmp_nv / delta;
+#ifdef EBUG1
+    printf ("f[%d] = %f\n",nv, f[iii]);
+#endif
+  }
+  
+#ifdef EBUG1
+  printf ("interpolate_to_box () --------------- END --------------\n");
+#endif
+}
+
+
+// print box integer coordinates
+#ifdef EBUG
+void Forest::print_box (Node** box) {
+  printf ("box: [");
+  for (int i=0; i<=g->LEAVES; ++i) {
+    printf ("( ");
+    for (int j=0; j<g->DIM_NUM; ++j) printf ("%d ",box[i]->ii[j]); printf (")");
+  }
+  printf ("]\n");
+}
+#endif // EBUG
+
+
+// return true if the box is corrupted
+#ifdef EBUG
+int Forest::test_amr_box (Node** box, const int side,
+			   const std::vector< float >& fxyz,
+			   const std::vector< std::vector<float> >& xx,
+			  const bool verb) {
+  
+  int min[DIM_MAX], max[DIM_MAX];        // min/max
+  float fmin[DIM_MAX], fmax[DIM_MAX];
+  for (int i=0; i<g->DIM_NUM; ++i) {
+    min[i] = box[0]->ii[i];
+    fmin[i] = xx[i][min[i]];
+    max[i] = box[g->LEAVES]->ii[i];
+    fmax[i] = xx[i][max[i]];
+    if (( fxyz[i] < fmin[i] )||( fxyz[i] > fmax[i] ))
+      return 1;
+    if ( max[i]-min[i] != side )
+      return 2;
+  }
+  if (verb ) {
+    printf ("min = [ "); for (int i=0; i<g->DIM_NUM; ++i) printf ("%d ",min[i]); printf ("]\n");
+    printf ("max = [ "); for (int i=0; i<g->DIM_NUM; ++i) printf ("%d ",max[i]); printf ("]\n");
+    printf ("fmin = [ "); for (int i=0; i<g->DIM_NUM; ++i) printf ("%f ",fmin[i]); printf ("]\n");
+    printf ("fmax = [ "); for (int i=0; i<g->DIM_NUM; ++i) printf ("%f ",fmax[i]); printf ("]\n");
+  }
+  for (int i=0; i<=g->LEAVES; ++i)
+    for (int dim=0; dim<g->DIM_NUM; ++dim)
+      if ((box[i]->ii[dim] > max[dim]) || (box[i]->ii[dim] < min[dim]))
+	return 3;
+  return 0;
+}
+#endif // EBUG
+
+// called from Forest::interpolate
+// locate bounding box at maximum possible level
+// return true if bisection was successful
+bool Forest::search_smallest_amr (Node** box, int& side,
+				  const std::vector< float >& fxyz,
+				  const std::vector< std::vector<float> >& xx,
+				  const int looking_for_level) {
+  
+  if ( box[0]->num_leaves <
+       g->LEAVES*(looking_for_level-
+		  box[0]->level) )
+    return false;                                         // node 0 has children
+  for ( int chnum=g->LEAVES*(looking_for_level-
+			     box[0]->level-1);
+	chnum<g->LEAVES*(looking_for_level-
+			 box[0]->level);
+	++chnum )                                         // and all the children
+    if (( ! box[0]->leaves[chnum] )||                     // have to be present
+	( ! box[0]->leaves[chnum]->id & significant_id))  // and significant
+      return false;
+  
+  for ( int num_in_box = 1; num_in_box<g->LEAVES; ++num_in_box ) { // for all except 000 and 111
+    //printf ("\tnum_in_box=%d\n",num_in_box);
+    for ( int i=num_in_box+1; i<=g->LEAVES; ++i ) {                //  pass through all transmutations
+      //printf ("\t\ti=%d, (i&num_in_box)=%d\n",i,i & num_in_box);
+      if ( i & num_in_box == num_in_box ) {                        //  toward 111
+	//printf ("\t\ttrue: i=%d\n",i);
+	int min_leaves_array = g->LEAVES*(looking_for_level-box[num_in_box]->level);
+	int child_index = i-num_in_box-1 + min_leaves_array - g->LEAVES;
+	//printf ("\t\ttested child # %d\n", child_index );
+	if (( box[num_in_box]->num_leaves < min_leaves_array ) ||
+	    ( ! box[num_in_box]->leaves[child_index] ) ||
+	    ( ! box[num_in_box]->leaves[child_index]->id & significant_id))
+	  return false;
+      }
+    }
+  }
+  //printf ("the box can be bisected\n");
+  // locate new node for box[0]
+  int chnum_new_0 = g->LEAVES*(looking_for_level-box[0]->level-1), // initial shift in leaves array
+    chnum_new_add = 0;                                             // vector of box[0] shift in space
+  side >>= 1;                                                      // new box size
+  for (int dim=0; dim<g->DIM_NUM; ++dim) {
+    float middle = xx[dim][box[0]->ii[dim] + side];
+    chnum_new_add += (((int) (fxyz[dim] > middle)) << dim);
+  }
+  // chnum_new_add == 0 <--> box[0] is the same
+  if ( chnum_new_add ) {
+    //box[0] = box[0]->leaves[chnum_new_0+chnum_new_add-1];                          !!!!!!!!!!!!
+    //printf ("\tnew box[0] is the leaf %d: [ ",chnum_new_add);
+    //for (int dim=0; dim<g->DIM_NUM; ++dim) printf ("%d ",
+    //						   box[0]->
+    //						   leaves[chnum_new_0+chnum_new_add-1]->ii[dim]);
+    //printf ("]\n");
+  } else {
+    for (int lf=0; lf<g->LEAVES; ++lf) { // LEAVES+1 == boxsize
+      box[lf+1] = box[0]->leaves[g->LEAVES*(looking_for_level-box[0]->level-1) + lf];
+    }
+    //printf ("\tnew box[0] is the leaf %d: [ ",chnum_new_add);
+    //for (int dim=0; dim<g->DIM_NUM; ++dim) printf ("%d ",box[0]->ii[dim]);
+    //printf ("]\n");
+    return true;
+  }
+
+  Node * new_box[1<<DIM_MAX];
+
+  // make smaller box if chnum_new_add > 0
+  //printf ("vec=%d\n",chnum_new_add);
+  for (int bn=0; bn<g->LEAVES; ++bn) {
+    int code[DIM_MAX];                         // trinary code for the new box entry 0,1,2
+    //printf ("\tcode for %d is ( ",bn+1);
+    for (int dim=0; dim<g->DIM_NUM; ++dim) {                      // in xyz order
+      code[dim] = ((bool)(chnum_new_add & (1<<dim))) +            // vec 01 and # 01
+	((bool)((bn+1) & (1<<dim)));                              // produce 02, etc
+      //printf ("%d ",code[dim]);
+    } //printf (")\n");
+    int root_index = 0;                        // root index for the new box node
+    for (int dim=0; dim<g->DIM_NUM; ++dim)
+      root_index += ( (code[dim] == 2) << dim );                  // 122 produce box[ 011 ]
+    int child_index = 0;                       // child index for the root
+    for (int dim=0; dim<g->DIM_NUM; ++dim)
+      if ( code[dim] != 2 )
+	child_index += (code[dim] << dim);                        // 122 makes ->leaves[ 100 ]
+    //printf ("\troot_index = %d, child_index = %d\n",root_index,child_index);
+    if (child_index)
+      new_box[bn] = box[root_index]->
+	leaves[ child_index - 1 +g->LEAVES*( looking_for_level - box[root_index]->level - 1) ];
+    else
+      new_box[bn] = box[root_index];
+
+    //printf ("\tnew box[%d] is : [ ",bn+1 );
+    //for (int dim=0; dim<g->DIM_NUM; ++dim)
+    //  printf ("%d ",new_box[bn]->ii[dim]);
+    //printf ("]\n");
+  }
+  box[0] = box[0]->leaves[chnum_new_0+chnum_new_add-1];
+  for (int bn=0; bn<g->LEAVES; ++bn)
+    box[bn+1] = new_box[bn];
+  return true;
+}
+
+
+// called from Forest::interpolate
+// locate bounding box at level 0
+void Forest::make_amr_box (const int tree_number, Node**box,
+			   const std::vector< int > & i_p, const std::vector< int > & xyz) {
+
+  box[0] = trees[tree_number]->get_root ();
+  
+  for (int i=1; i<=g->LEAVES; ++i) {          // 00 01 10 11
+    std::vector< int > xyz_copy = xyz;
+    int tree_number_copy = 0;
+    for (int dim=0; dim<g->DIM_NUM; ++dim) {  // sweep through bit positions
+      xyz_copy[dim] += static_cast<bool>((1<<dim) & i);
+      tree_number_copy += xyz_copy[dim] * i_p[dim];
+      //printf ("\txyz_copy[%d]=%d,%d, i=%d\n",dim,xyz_copy[dim],((1<<dim) & i),i);
+    }
+    //printf ("\tbox[%d] <-> tree %d\n",i,tree_number_copy);
+    box[i] =
+      trees[tree_number_copy]->get_root ();
+    //printf ("\tcoord= %d %d\n",box[i]->ii[0],box[i]->ii[1]);
+  }
+}
+
 
 P_SIZE Tree::test_by_coordinates_1 (const int index_on_finest_mesh [])
 {
@@ -845,44 +1209,6 @@ P_SIZE Tree::test_by_coordinates_1 (const int index_on_finest_mesh [])
     current_size >>= 1;                                                              // length of the step to the next root
   }
 }
-
-//------------------------------------------------------------------------------------------------------
-// Interpolate function values to the given locations
-//------------------------------------------------------------------------------------------------------
-void Forest::interpolate (const Value*const x, Value* f, const int xsize, const int*const vars, const int vsize)
-{
- 
-  printf ("xsize=%d, vsize=%d\n",xsize,vsize);
-  printf ("vars:\n");
-  for (int i=0; i<vsize; ++i)
-    printf (" %d ",vars[i]);
-  printf ("\nx:\n");
-  int ii=0;
-  for (int i=0; i<xsize; ++i) {
-    for (int j=0; j<g->DIM_NUM; ++j, ++ii)
-      printf (" %f ",x[ii]);
-    printf ("\n");
-  } 
-  
-  // find the tree point belongs to
-//   int index_in_tree_array = 0;
-//   {
-//     int dim = DIM_NUM;
-//     do {
-//       dim--;
-//       index_on_finest_mesh[dim] =    // NEWOPT
-// 	(1 - PERIODIC[dim]) * ( x[dim]<<(J_MAX-xlevel) ) +
-// 	PERIODIC[dim] * ( 
-// 			 (x[dim]<<(J_MAX-xlevel))&(FINEST_MESH[dim]-1)
-// 			 );
-//       index_in_tree_array += opt1_factor [dim] * ( index_on_finest_mesh[dim] >> x_space_pos );
-//     } while (dim);
-//   }
-//   return trees[index_in_tree_array]->
-//     test_by_coordinates_1 (index_on_finest_mesh);
-
-}
-
 
 
 //------------------------------------------------------------------------------------------------------

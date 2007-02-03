@@ -198,7 +198,8 @@ class Forest
   P_SIZE test_by_coordinates (const int[], const int);
   Node* get_initial_type_level_node (const int, const int, const int, int*, const int);
   Node* get_next_type_level_node (const int, const int, const int, const Node*, const int);
-  void interpolate (const Value*const, Value*, const int, const int*const, const int);
+  void interpolate (const Value*const, Value*, const int, const int*const, const int,
+		    const vector< vector<float> >&, const int);
 
   //  void add_locally(const int[], Node*&, const int&, const int&, const bool);
 
@@ -255,6 +256,23 @@ class Forest
   void add_central_amr_nodes_aux (Node* node, int *coord, int *delta, vector <bool> &ch_typev, vector <bool> &mask);
   void join_sig_path_for_amr ();
   void get_coord_by_child_index (const Node*, const int, int[]);
+  void make_amr_box (const int, Node**,
+		     const std::vector< int >&, const std::vector< int >&);
+  bool search_smallest_amr (Node**, int&,
+			    const std::vector< float >&, const std::vector< std::vector<float> >&,
+			    const int);
+ public:
+  void interpolate_to_box (Node**, const int, float*,const int*const vars, const int vsize,
+			   const std::vector< float >&, const std::vector< std::vector<float> >&,
+			   int&, Value*);
+  void interpolate_to_box_h ();
+#ifdef EBUG
+ private:
+  void print_box (Node**);
+  int test_amr_box (Node**, const int,
+		    const std::vector< float >&, const std::vector< std::vector<float> >&,
+		    const bool verb=0);
+#endif
 };
 
 

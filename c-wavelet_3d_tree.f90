@@ -1,4 +1,3 @@
-!  need to change share_vars to include only variables defining geometry and wavelet transform, everything else move to module specific to the DB
 MODULE tree_structure 
   USE precision
   IMPLICIT NONE
@@ -31,6 +30,11 @@ MODULE tree_structure
                                           ! index in integer vector in DB:
   INTEGER, PARAMETER :: nvarI_nwlt = 1, & ! inverse maping to 1...nwlt
                         nvarI_jD   = 2    ! derivative level
+
+!????????????????????????????
+  INTEGER, DIMENSION (:,:), ALLOCATABLE, PUBLIC:: indx
+!????????????????????????????
+
 
 !=========================== TYPE structure for indx_DB ===============================================================
   TYPE indx_list_DB
@@ -120,8 +124,9 @@ CONTAINS
   SUBROUTINE setup_lh_bounds_DB
 
   USE precision
-  USE share_vars
+  USE wlt_vars
   USE share_consts
+  USE wlt_trns_util_mod
   IMPLICIT NONE
   INTEGER  :: i, i1, j, jj, ipm 
   INTEGER  :: meth, order
@@ -129,24 +134,6 @@ CONTAINS
   INTEGER, DIMENSION(2*dim_DB)::  ibch
   INTEGER, DIMENSION(0:n_df) :: nDD ,ii_l, ii_h, ZERO, ONE
   REAL (pr) :: dxyz(1:dim_DB)
-
-  INTERFACE
-     FUNCTION wgh (k, i, i_l, i_h, istep, i_prd, nx, x)
-       USE precision
-       IMPLICIT NONE
-       INTEGER, INTENT (IN) :: k, i, i_l, i_h, istep, i_prd, nx
-       REAL (pr), DIMENSION(0:nx), INTENT (IN) :: x
-       REAL (pr) :: wgh
-     END FUNCTION wgh
-     FUNCTION diff_wgh (k, i, i_l, i_h, istep, i_prd, nx, x, h, order)
-       USE precision
-       IMPLICIT NONE
-       INTEGER, INTENT (IN) :: k, i, i_l, i_h, istep, i_prd, nx, order
-       REAL (pr), DIMENSION(0:nx), INTENT (IN) :: x
-       REAL (pr), INTENT (IN) :: h
-       REAL (pr) :: diff_wgh
-     END FUNCTION diff_wgh
-  END INTERFACE
 
   !----------------- setup grid --------------------
   !  lh_wlt(low/high,predict/update,wlt_type(internal/external),j,i,idim_DB)
@@ -383,7 +370,7 @@ CONTAINS
 
   SUBROUTINE indices_DB
     USE sizes
-    USE share_vars
+    USE wlt_vars
     IMPLICIT NONE
     INTEGER(pointer_pr) :: c_pointer, c_pointer1
     INTEGER  :: i, j, j_df, j_lv, ierr
@@ -666,7 +653,7 @@ END SUBROUTINE significant_wlt_DB
 
 SUBROUTINE adjacent_wlt_DB (ij_adj, adj_type)
   USE precision
-  USE share_vars
+  USE wlt_vars
   IMPLICIT NONE
   INTEGER, DIMENSION (-1:1), INTENT(IN) :: ij_adj, adj_type
   INTEGER(pointer_pr) :: c_pointer, c_pointer1
@@ -763,7 +750,7 @@ END SUBROUTINE adjacent_wlt_DB
 !
 SUBROUTINE zone_wlt_DB (j_zone)
   USE precision
-  USE share_vars
+  USE wlt_vars
   IMPLICIT NONE
   INTEGER, INTENT (IN) :: j_zone
   INTEGER(pointer_pr) :: c_pointer, c_pointer1
@@ -809,7 +796,7 @@ END SUBROUTINE zone_wlt_DB
 
 SUBROUTINE reconstr_check_DB (wlt_fmly, trnsf_type, pos_l, pos_h)
   USE precision
-  USE share_vars
+  USE wlt_vars
   IMPLICIT NONE
   INTEGER, INTENT (IN) :: wlt_fmly, trnsf_type, pos_l, pos_h
   INTEGER(pointer_pr) :: c_pointer, c_pointer1
@@ -892,7 +879,7 @@ END SUBROUTINE reconstr_check_DB
 
 SUBROUTINE add_ghost_DB
   USE precision
-  USE share_vars
+  USE wlt_vars
   IMPLICIT NONE
   INTEGER(pointer_pr) :: c_pointer, c_pointer1
   INTEGER :: j, j_d, jj, step_jj
@@ -966,7 +953,7 @@ END SUBROUTINE add_ghost_DB
 
 SUBROUTINE count_DB
   USE precision
-  USE share_vars
+  USE wlt_vars
   IMPLICIT NONE
   INTEGER(pointer_pr) :: c_pointer, c_pointer1
   INTEGER :: ii,j,inum,inum1,inum2,inum3,inum4,inum5,inum6
@@ -1009,9 +996,8 @@ SUBROUTINE count_DB
      ELSE
         WRITE(*,'("DB info: list_all")')
      END IF
-     WRITE(*,'("Nsig=",I8," Nadj=",I8," Ngho=",I8,/,"Ntree=",I8," Ntot=",I8," Nadj_only=",I8," Ngho_only=",I8,/,"N(i_c)=",I8," N(i_d)=",I8)') &
-                inum,inum1,inum2,inum6,inum3,inum4,inum5,COUNT(i_c),COUNT(i_d)
-     !!!!!!!!  in stand alone version get rid of i_c and i_d 
+     WRITE(*,'("Nsig=",I8," Nadj=",I8," Ngho=",I8,/,"Ntree=",I8," Ntot=",I8," Nadj_only=",I8," Ngho_only=",I8)') &
+                inum,inum1,inum2,inum6,inum3,inum4,inum5
   END DO
   PAUSE  
   
@@ -1079,7 +1065,7 @@ END SUBROUTINE clean_id_DB
 
 SUBROUTINE COMPARE_DB (pos_high)
   USE precision
-  USE share_vars
+  USE wlt_vars
   USE sizes
   IMPLICIT NONE
   
@@ -1088,52 +1074,52 @@ SUBROUTINE COMPARE_DB (pos_high)
   INTEGER(pointer_pr) :: c_pointer
 
 
-  PRINT *, 'START COMPARE_DB'
-  PAUSE
-
-  i_num1 = 0
-  i_num2 = 0
-  i_p(1:dim_DB) = SHAPE(i_c) - prd_DB
-  j = 1
-  DO WHILE ( mxyz_DB(1)*2**(j-1)  /= size(i_c,1) - 1 .AND. j < j_mx_DB)
-     j = j + 1
-  END DO
-  DO i =1, dim_DB
-     i_p(i) = i_p(i-1)*i_p(i)
-  END DO
-  PRINT *,'COMPARE_DB: j=',j
-  DO i = 1,i_p(dim_DB)
-     ixyz_DB = INT(MOD(i-1,i_p(1:dim_DB))/i_p(0:dim_DB-1))
-     CALL DB_test_node(ixyz_DB,j,c_pointer)
-     IF(c_pointer == 0) THEN
-        id = 64
-     ELSE
-        CALL DB_get_id_by_pointer (c_pointer,id,ierr)
-     END IF
-     
-     IF( pos_high < pos_gho .AND. &
-         ((      i_c(ixyz_DB(1),ixyz_DB(2),jd*ixyz_DB(MIN(3,dim_DB))) .AND. IBITS(id,pos_sig,pos_high-pos_sig+1) == 0 ) .OR. &
-          ( .NOT.i_c(ixyz_DB(1),ixyz_DB(2),jd*ixyz_DB(MIN(3,dim_DB))) .AND. IBITS(id,pos_sig,pos_high-pos_sig+1) /= 0 )) ) THEN 
-        WRITE(*,'("ixyz=",3I4,$)') ixyz_DB*2**(j_mx_DB-j)
-        WRITE(*,'(" i_c=",L1," id=",10I1)') i_c( ixyz_DB(1),ixyz_DB(2),jd*ixyz_DB(MIN(3,dim_DB)) ), (IBITS(id,pos,1),pos=pos_sig,pos_gho-pos_sig+1)
-        IF(c_pointer /= 0) CALL DB_get_function_by_pointer(c_pointer,1,NvecR_DB,fvec(1:NvecR_DB),ierr)
-        WRITE(*,'("f=",20E12.5)') fvec
-        i_num1 = i_num1 +1
-     ELSE IF( pos_high == pos_gho .AND. &
-         ((      i_d(ixyz_DB(1),ixyz_DB(2),jd*ixyz_DB(MIN(3,dim_DB))) .AND. IBITS(id,pos_sig,pos_high-pos_sig+1) == 0 ) .OR. &
-          ( .NOT.i_d(ixyz_DB(1),ixyz_DB(2),jd*ixyz_DB(MIN(3,dim_DB))) .AND. IBITS(id,pos_sig,pos_high-pos_sig+1) /= 0 )) ) THEN 
-        WRITE(*,'("ixyz=",3I4,$)') ixyz_DB*2**(j_mx_DB-j)
-        WRITE(*,'(" i_d=",L1," id=",10I1)') i_d( ixyz_DB(1),ixyz_DB(2),jd*ixyz_DB(MIN(3,dim_DB)) ), (IBITS(id,pos,1),pos=pos_sig,pos_gho-pos_sig+1)
-        IF(c_pointer /= 0) CALL DB_get_function_by_pointer(c_pointer,1,NvecR_DB,fvec(1:NvecR_DB),ierr)
-        WRITE(*,'("f=",20E12.5)') fvec
-        i_num1 = i_num1 +1
-     ELSE
-        i_num2 = i_num2 +1
-     END IF
-  END DO
-  PRINT *, 'j=',j,' j_lev=',j_lev,' j_lev_DB=',j_lev_DB, ' j_mx_DB=',j_mx_DB
-  PRINT *, '# of wrong positions ',i_num1,' out of ',i_num1+i_num2
-  PAUSE
+!!$  PRINT *, 'START COMPARE_DB'
+!!$  PAUSE
+!!$
+!!$  i_num1 = 0
+!!$  i_num2 = 0
+!!$  i_p(1:dim_DB) = SHAPE(i_c) - prd_DB
+!!$  j = 1
+!!$  DO WHILE ( mxyz_DB(1)*2**(j-1)  /= size(i_c,1) - 1 .AND. j < j_mx_DB)
+!!$     j = j + 1
+!!$  END DO
+!!$  DO i =1, dim_DB
+!!$     i_p(i) = i_p(i-1)*i_p(i)
+!!$  END DO
+!!$  PRINT *,'COMPARE_DB: j=',j
+!!$  DO i = 1,i_p(dim_DB)
+!!$     ixyz_DB = INT(MOD(i-1,i_p(1:dim_DB))/i_p(0:dim_DB-1))
+!!$     CALL DB_test_node(ixyz_DB,j,c_pointer)
+!!$     IF(c_pointer == 0) THEN
+!!$        id = 64
+!!$     ELSE
+!!$        CALL DB_get_id_by_pointer (c_pointer,id,ierr)
+!!$     END IF
+!!$     
+!!$     IF( pos_high < pos_gho .AND. &
+!!$         ((      i_c(ixyz_DB(1),ixyz_DB(2),jd*ixyz_DB(MIN(3,dim_DB))) .AND. IBITS(id,pos_sig,pos_high-pos_sig+1) == 0 ) .OR. &
+!!$          ( .NOT.i_c(ixyz_DB(1),ixyz_DB(2),jd*ixyz_DB(MIN(3,dim_DB))) .AND. IBITS(id,pos_sig,pos_high-pos_sig+1) /= 0 )) ) THEN 
+!!$        WRITE(*,'("ixyz=",3I4,$)') ixyz_DB*2**(j_mx_DB-j)
+!!$        WRITE(*,'(" i_c=",L1," id=",10I1)') i_c( ixyz_DB(1),ixyz_DB(2),jd*ixyz_DB(MIN(3,dim_DB)) ), (IBITS(id,pos,1),pos=pos_sig,pos_gho-pos_sig+1)
+!!$        IF(c_pointer /= 0) CALL DB_get_function_by_pointer(c_pointer,1,NvecR_DB,fvec(1:NvecR_DB),ierr)
+!!$        WRITE(*,'("f=",20E12.5)') fvec
+!!$        i_num1 = i_num1 +1
+!!$     ELSE IF( pos_high == pos_gho .AND. &
+!!$         ((      i_d(ixyz_DB(1),ixyz_DB(2),jd*ixyz_DB(MIN(3,dim_DB))) .AND. IBITS(id,pos_sig,pos_high-pos_sig+1) == 0 ) .OR. &
+!!$          ( .NOT.i_d(ixyz_DB(1),ixyz_DB(2),jd*ixyz_DB(MIN(3,dim_DB))) .AND. IBITS(id,pos_sig,pos_high-pos_sig+1) /= 0 )) ) THEN 
+!!$        WRITE(*,'("ixyz=",3I4,$)') ixyz_DB*2**(j_mx_DB-j)
+!!$        WRITE(*,'(" i_d=",L1," id=",10I1)') i_d( ixyz_DB(1),ixyz_DB(2),jd*ixyz_DB(MIN(3,dim_DB)) ), (IBITS(id,pos,1),pos=pos_sig,pos_gho-pos_sig+1)
+!!$        IF(c_pointer /= 0) CALL DB_get_function_by_pointer(c_pointer,1,NvecR_DB,fvec(1:NvecR_DB),ierr)
+!!$        WRITE(*,'("f=",20E12.5)') fvec
+!!$        i_num1 = i_num1 +1
+!!$     ELSE
+!!$        i_num2 = i_num2 +1
+!!$     END IF
+!!$  END DO
+!!$  PRINT *, 'j=',j,' j_lev=',j_lev,' j_lev_DB=',j_lev_DB, ' j_mx_DB=',j_mx_DB
+!!$  PRINT *, '# of wrong positions ',i_num1,' out of ',i_num1+i_num2
+!!$  PAUSE
 
 END SUBROUTINE COMPARE_DB
 
@@ -1145,7 +1131,7 @@ END SUBROUTINE COMPARE_DB
 
 SUBROUTINE wlt_trns_DB (u, nlocal, ilow, ihigh, j_in, wlt_fmly, flag)
   USE precision
-  USE share_vars
+  USE wlt_vars
   IMPLICIT NONE
   INTEGER, INTENT (IN) :: nlocal, ilow, ihigh, j_in, wlt_fmly, flag
   REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1), INTENT (INOUT) :: u
@@ -1178,7 +1164,7 @@ END SUBROUTINE wlt_trns_DB
 
 SUBROUTINE wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list, flag)
   USE precision
-  USE share_vars
+  USE wlt_vars
   IMPLICIT NONE
   INTEGER, INTENT (IN) :: j, ilow, ihigh, wlt_fmly, trnsf_type, list, flag
   REAL (pr), DIMENSION (ihigh-ilow+1) :: c_predict, dc_predict
@@ -1336,7 +1322,7 @@ SUBROUTINE wlt_diff_DB (u, du, d2u, j_in, nlocal, ilow, ihigh, meth, id)
   REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1), INTENT (IN) :: u
   REAL (pr), DIMENSION (1:nlocal,1:dim_DB,1:ihigh-ilow+1), INTENT (INOUT) :: du,d2u
   INTEGER  :: j
-  INTEGER :: trnsf_type
+  INTEGER :: trnsf_type, wlt_fmly
 
   trnsf_type = 0
   wlt_fmly = 1 ! Oleg: need to be updated as a parameter
@@ -1429,7 +1415,7 @@ SUBROUTINE weights_DB (dA,nlocal,loc_list,pos_h)
   !--integration rule (second-order accurate).
   !--loc_list - list of points (significant, adjacent, ghost) used for calculation
   USE precision
-  USE share_vars
+  USE wlt_vars
   IMPLICIT NONE
 
   INTEGER, INTENT(IN) :: nlocal, loc_list, pos_h

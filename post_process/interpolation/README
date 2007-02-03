@@ -1,0 +1,20 @@
+The directory contains stand alone version of interpolation filter.
+For a given result file and a given file with a properly formatted array
+of coordinate points it will interpolate function value to these points:
+
+	./int [input result file] [input array] [output array] [OPTIONS]
+
+For a complete user manual:
+	./int
+
+To build the codes indicate required DB and CASE and type in this directory, e.g.
+	( cd ../.. && gmake DB=db_wrk \
+	  CASE=TestCases/SmallVortexArrayTest1/case_small_vortex_array int )
+	( cd ../.. && gmake DB=db_lines \
+	  CASE=TestCases/SmallVortexArrayTest1/case_small_vortex_array int )
+
+
+int.local.f90		-	main program
+int_aux.local.f90	-	auxiliary
+user_array.local.f90	-	reading user provided array
+

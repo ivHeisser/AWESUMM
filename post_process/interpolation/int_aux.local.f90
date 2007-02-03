@@ -1,0 +1,461 @@
+! int related subroutines in FORTRAN
+! by Alexei Vezolainen
+! Dec 2006
+MODULE code_aux
+  USE precision
+  IMPLICIT NONE
+  
+  PUBLIC :: aux__1, &                         ! filter wavelet coefficients before the transform
+       aux_0, &                               ! perform inverse wavelet transform
+       aux_1, &                               ! add all significant nodes and make the data non-periodic
+       aux_2, &                               ! clear the memory after READ_SOLUTION
+       usage, &                               ! print usage message
+       read_file_type                         ! read command line parameters
+  
+  PRIVATE :: expand                                                ! add periodic node as a non-periodic
+  
+  INTEGER, PRIVATE, PARAMETER :: MAXLEN = 256                      ! maximum length of command line argument
+  INTEGER, PRIVATE, PARAMETER :: id_sig = 1                        ! ID of significant node
+  CHARACTER(LEN=*), PRIVATE, PARAMETER :: EPS_FMT = '(E15.10)'     ! format for the treshold conversion
+  CHARACTER(LEN=*), PRIVATE, PARAMETER :: NUM_FMT = '(I5)'         ! format for the variable number conversion
+  
+  INTEGER, PRIVATE :: j_lev_old, j_mn_init, eps_adapt_steps, j_filt
+  INTEGER, PRIVATE, DIMENSION(-1:1) :: ij_adj, adj_type
+  LOGICAL, PRIVATE :: new_grid
+  REAL(pr), PRIVATE ::  scl_fltwt, eps_run, eps_init, tend, cflmax, cflmin, dtwrite
+
+  INTEGER, PRIVATE :: trnsf_type
+  INTEGER, PRIVATE :: nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low 
+  INTEGER, PRIVATE :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high
+  INTEGER, PRIVATE :: i_h_inp, i_l_inp, wlt_fmly
+
+CONTAINS
+  !------------------------------------------------------------------------------------------------
+  !------------------------------------------------------------------------------------------------
+  ! PUBLIC
+  ! prepare and perform inverse transform
+  SUBROUTINE aux_0
+    USE precision
+    USE share_consts
+    USE pde
+    USE sizes
+    USE wlt_trns_mod       ! init_DB(), c_wlt_trns_mask()
+    USE field              ! u
+    USE io_3D              ! read_solution()
+    USE wlt_vars           ! maxval_n_updt
+    USE wlt_trns_util_mod  ! imp6
+    INTEGER   :: i
+    LOGICAL :: new_grid
+    INTEGER :: j_lev_old, j_mn_init, j_filt
+
+    !-----------------------------------------------------------
+    ! CALL read_input(...)
+    maxval_n_updt = maxval(n_updt)
+    maxval_n_prdct = maxval(n_prdct)
+    n_diff = 1
+    DO i=1,dim
+       xyzlimits(1,i) = xx(0,i)
+       xyzlimits(2,i) = xx(nxyz(i),i)
+    END DO
+    
+    !-----------------------------------------------------------
+    !CALL read_input_finalize()
+    i_h_inp = 123456
+    i_l_inp = 111111
+    !**************** Predefeine maximum assymetry allowed ***********************************
+    DO trnsf_type = 0, n_trnsf_type !0 - regular, 1 - inernal
+       n_assym_prdct(:,trnsf_type)     = MAX(0*n_prdct,n_prdct)!0 !  N_assym_prdct for regualr wavelet transform       %
+       n_assym_prdct_bnd(:,trnsf_type) = MAX(0*n_prdct,n_prdct)!1 !  N_assym_prdct_bnd for regualr wavelet transform   % 
+       n_assym_updt(:,trnsf_type)      = 0!MAX(0*n_updt, n_updt)!0 !  N_assym_updt for regualr wavelet transform        %
+       n_assym_updt_bnd(:,trnsf_type)  = 0!MAX(0*n_updt, n_updt)!1 !  N_assym_updt_bnd for regualr wavelet transform    %
+    END DO
+    nd_assym_high        = 0!MAX(0,n_diff)!0 !  Nd_assym_high                                     %
+    nd_assym_bnd_high    = 1!MAX(1,n_diff)!1 !  Nd_assym_bnd_high                                 %
+    nd2_assym_high       = 0!MAX(0,n_diff) !  Nd2_assym_high                                    %
+    nd2_assym_bnd_high   = 2!MAX(2,n_diff) !  Nd2_assym_bnd_high                                %
+    nd_assym_low         = 0!2*n_diff +3 !  Nd_assym_low                                      %
+    nd_assym_bnd_low     = 1!2*n_diff +3 !  Nd_assym_bnd_low                                  %
+    nd2_assym_low        = 0!2*n_diff +3 !  Nd2_assym_low                                     %
+    nd2_assym_bnd_low    = 2!2*n_diff +3 !  Nd2_assym_bnd_low                                 %
+    !**********************************************************************************
+    
+    nd_assym =     (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
+    nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/) 
+    nd2_assym =    (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
+    nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/) 
+    
+    nbnd = 0
+    ibnd=imp6(i_h_inp)
+    ibc=imp6(i_l_inp)
+    IF(prd(1) == 1) THEN
+       ibc(1)=0
+       ibc(2)=0
+       grid(1)=0
+    END IF
+    IF(prd(2) == 1) THEN
+       ibc(3)=0
+       ibc(4)=0
+       grid(2)=0
+    END IF
+    IF(prd(3) == 1) THEN
+       ibc(5)=0
+       ibc(6)=0
+       grid(3)=0
+    END IF
+    
+    !-----------------------------------------------------------
+    ! CALL check_inputs(...)
+    jd = 1
+    IF(dim==2) THEN
+       mxyz(3) = 1
+       prd(3) = 1
+       jd = 0 
+    END IF
+    !-----------------------------------------------------------
+    !-----------------------------------------------------------
+    !  CALL alloc_variable_mappings
+    !  CALL map_veloc_timesteps
+    ALLOCATE (n_var_adapt(1:n_var,0:1))
+    ALLOCATE (n_var_interpolate(1:n_var,0:1))
+    ALLOCATE (n_var_index(1:n_var))
+    n_var_adapt(:,0) = .TRUE.
+    n_var_interpolate(:,0) = .TRUE.
+    DO i=1,n_var        
+       n_var_index(i) = i        
+    END DO
+
+    !-----------------------------------------------------------
+    CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
+         j_lev_old, j_lev, j_mn_init, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE. )
+
+    CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
+         nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)
+    !-----------------------------------------------------------
+
+    DEALLOCATE (n_var_adapt)
+    DEALLOCATE (n_var_interpolate)
+    DEALLOCATE (n_var_index)
+    
+  END SUBROUTINE aux_0
+  !------------------------------------------------------------------------------------------------
+  !------------------------------------------------------------------------------------------------
+  ! PUBLIC
+  ! add all significant nodes and make the data non-periodic
+  ! assumes that indx_DB has been initialized (through read_solution)
+  SUBROUTINE aux_1 (n_var, prd_old, eps_max_level, db_j_max)
+    USE wlt_vars                  ! dim, j_lev
+    USE sizes                     ! nwlt
+    USE field                     ! u
+    USE wlt_trns_vars             ! indx_DB
+
+    INTEGER, INTENT(IN) :: n_var, &                                   ! number of variables
+         prd_old(1:dim), &                                            ! *.res file periodicity
+         eps_max_level, &                                             ! max level to use
+         db_j_max                                                     ! j_max for the tree database
+    INTEGER :: j, wlt_type, face_type, j_df, kk, ii, iwlt, &
+         i_p(0:dim), i, xyz(1:dim), ierror, &
+         xyz_e(1:dim), j_max_to_consider
+    REAL*8 :: f_in(1:n_var)                                           ! single node function values
+    INTEGER*4 :: c_ptr                                                ! C style node pointer
+
+    ! initialize i_p array for 1d into 3d coordinate transform
+    i_p(0) = 1
+    DO i=1,dim
+       i_p(i) = i_p(i-1)*(1+nxyz(i))
+    END DO
+
+    ! find maximum level to consider
+    j_max_to_consider = j_lev
+    IF (eps_max_level.GT.0) &
+         j_max_to_consider = MIN( j_lev, eps_max_level )
+
+!!$    PRINT *, '---------------------- WARNING --------------------'
+!!$    PRINT *, 'aux_1 has to be corrected !!!!!!!!!!!!!!'
+
+    ! add all the significant nodes
+    DO j = 1, j_max_to_consider
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_lev
+                DO kk = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%ixyz           ! 1D coordinate
+                   iwlt = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%i            ! wavelet number
+                   xyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))          ! 3D coordinate \in [0..N-1]
+                   
+                   f_in(1:n_var) = u(iwlt,1:n_var)
+!!$                   IF ((j.GT.2).AND.(xyz(1).LE.8)) THEN
+                   CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, id_sig, .TRUE. )
+!!$                   ELSE
+!!$                      CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, 4, .TRUE. )
+!!$                   END IF
+                   CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in )
+                   
+                   IF ( ANY(xyz(1:dim).EQ.0) ) THEN ! some non-periodic nodes might need to be added
+                      xyz_e(1:dim) = xyz(1:dim)
+                      CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max )
+                   END IF
+                   
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
+
+  END SUBROUTINE aux_1
+  !------------------------------------------------------------------------------------------------
+  ! PUBLIC
+  ! filter wavelet coefficients before the transform
+  SUBROUTINE aux__1 (n_var, prd_old, eps_filter, eps_num, eps_max_level)
+    USE wlt_vars                  ! dim, j_lev
+    USE sizes                     ! nwlt
+    USE field                     ! u
+    USE wlt_trns_vars             ! indx_DB
+
+    INTEGER, INTENT(IN) :: n_var, &                                   ! number of variables
+         prd_old(1:dim)                                               ! *.res file periodicity
+    REAL(pr), INTENT (IN) :: eps_filter                               ! treshold value
+    INTEGER, INTENT(IN) :: eps_num, &                                 !  for that variable
+         eps_max_level                                                ! filter all above that level
+    INTEGER :: j, wlt_type, face_type, j_df, kk, iwlt, &
+         i, num, &
+         j_max_to_consider
+
+    IF (eps_num.GT.n_var) THEN
+       WRITE (*,'("Requested treshold for the variable ",I5)') eps_num
+       WRITE (*,'("although the total number of variables is ",I5)') n_var
+       WRITE (*,'("Terminating ...")')
+       STOP 1
+    END IF
+
+    ! find maximum level to consider
+    j_max_to_consider = j_lev
+    IF (eps_max_level.GT.0) &
+         j_max_to_consider = MIN( j_lev, eps_max_level )
+
+    ! filter
+    num = 0
+    DO j = 1, j_lev
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_lev
+                DO kk = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                   iwlt = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%i            ! wavelet number
+                   
+                   IF (( ABS(u(iwlt,eps_num)).LT.eps_filter ) .OR. & ! ---- additional filtering ----
+                        (j.GT.j_max_to_consider)) THEN
+                      u(iwlt,eps_num) = 0.0_pr
+                   ELSE
+                      num = num + 1
+                   END IF                                            ! ---- additional filtering ----
+
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
+    WRITE (*,'("nwlt=",I7,", ",I7," nodes afer filtering")') nwlt, num
+
+  END SUBROUTINE aux__1
+
+  !------------------------------------------------------------------------------------------------
+  !------------------------------------------------------------------------------------------------
+  ! PUBLIC
+  ! clean the memory except for U_VARIABLE_NAMES
+  ! (it could be nice to have such a subroutine inside IO_3D module)
+  SUBROUTINE aux_2 (scl)
+    USE pde                       ! u_variable_names, scl_global, n_var_wlt_fmly
+    USE field                     ! u
+    USE wlt_trns_vars             ! indx_DB, xx
+    REAL (pr) ,  DIMENSION (:), POINTER :: scl
+    
+    IF ( ALLOCATED(u_variable_names) ) DEALLOCATE(u_variable_names)
+    IF ( ASSOCIATED(scl) ) DEALLOCATE(scl)
+    IF ( ASSOCIATED(scl_global) ) DEALLOCATE(scl_global)
+    IF ( ALLOCATED(n_var_wlt_fmly) ) DEALLOCATE(n_var_wlt_fmly)
+    IF ( ALLOCATED(xx) ) DEALLOCATE(xx)
+    IF ( ALLOCATED(indx_DB) ) DEALLOCATE(indx_DB)
+    IF ( ALLOCATED(u) ) DEALLOCATE(u)
+  END SUBROUTINE aux_2
+
+  !------------------------------------------------------------------------------------------------
+  !------------------------------------------------------------------------------------------------
+  ! PUBLIC
+  ! print usage message
+  SUBROUTINE usage
+!!$    WRITE (*,'("Usage: int [OPTIONS] [IN_FILE] [OUT_FILE]")')
+!!$    WRITE (*,'("Data options:")')
+!!$    WRITE (*,'("  -t                     apply inverse wavelet transform to show the data values")')
+!!$    WRITE (*,'("                         (wavelet coefficients are displayed by default)")')
+!!$    WRITE (*,'("  -i                     use integer space coordinates, according to the mesh")')
+!!$    WRITE (*,'("                         (coordinates are real by default)")')
+!!$    WRITE (*,'("Output formats:")')
+!!$    WRITE (*,'("  -v                     VTK file (default)")')
+!!$    WRITE (*,'("  -p                     plot3D files")')
+!!$    WRITE (*,'("  -c                     CGNS file")')
+!!$    WRITE (*,'("Additional output formats:")')
+!!$    WRITE (*,'("  -a                     VTK, plot3D: the output file is ASCII (binary by default)")')
+!!$    WRITE (*,'("  -r                     VTK, CGNS:   use tetrahedra (blocks will be written by default)")')
+!!$    WRITE (*,'("Additional filtering, before the transform:")')
+!!$    WRITE (*,'("  -e  threshold_value  number_of_variable_for_threshold")')
+!!$    WRITE (*,'("  -l  maximum_level_to_use")')
+!!$    WRITE (*,'("Files:")')
+!!$    WRITE (*,'("  input_result_file  output_filename")')
+!!$    WRITE (*,'("  input_directory  generic_input_filename  output_directory  first_station  last_station  step")')
+!!$    WRITE (*,'("Example:")')
+!!$    WRITE (*,'("  res2vis -vpa -e 0.15 4 ../res/input.0001.res  out")')
+!!$    WRITE (*,'("    produce both VTK and plot3D ASCII files (out.vtk, out.q, out.xyz)")')
+!!$    WRITE (*,'("    and the data will be filtered by applying the threshold 0.15 ")')
+!!$    WRITE (*,'("    to the variable number 4 of the result file,")')
+!!$    WRITE (*,'("  res2vis res/ in. ./ 0 6 3 -t")')
+!!$    WRITE (*,'("    writes data as VTK files (in.0000.vtk, in.0003.vtk, in.0006.vtk)")')
+!!$    WRITE (*,'("    into the current directory for each of the input file from the directory ./res/")')
+!!$    WRITE (*,'("    (in.0000.res, in.0003.res, in.0006.res) ")')
+    STOP 1
+  END SUBROUTINE usage
+  
+  !------------------------------------------------------------------------------------------------
+  !------------------------------------------------------------------------------------------------
+  ! PUBLIC
+  ! read command line parameters
+  SUBROUTINE read_file_type (action_marker,VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, eps_filter, eps_num, &
+       SINGLE_FILE, input_file_name, output_file_name, generic_name, &
+       begin_station_num, end_station_num, step_station_num, &
+       eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT)
+    USE precision
+    LOGICAL, INTENT (IN) :: action_marker
+    LOGICAL, INTENT (INOUT) :: VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, SINGLE_FILE, &
+         TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT
+    REAL(pr), INTENT (INOUT) :: eps_filter
+    INTEGER, INTENT(INOUT) :: eps_num, begin_station_num, end_station_num, step_station_num, &
+         eps_max_level
+    CHARACTER(LEN=MAXLEN), INTENT(INOUT) :: input_file_name, output_file_name, generic_name
+    INTEGER, PARAMETER :: MAX_NAMES = 6
+    CHARACTER (LEN=MAXLEN) :: tmp, name(1:MAX_NAMES)
+    INTEGER :: i,j,name_counter,iargc
+    
+    ! default values -------
+    begin_station_num = 1             ! enter the loop once
+    end_station_num = 1               !
+    step_station_num = 1              !
+    generic_name = 'NONE'             ! not used
+    eps_filter = 0.0                  ! no additional filtering, so the
+    eps_num = 1                       !  variable number is not important
+    VTK_OUTPUT = .FALSE.              ! VTK output
+    PLOT_3D_OUTPUT = .FALSE.          ! PLOT3D output
+    CGNS_OUTPUT = .FALSE.             ! CGNS output
+    IS_BINARY = .TRUE.                ! binary output
+    SINGLE_FILE = .TRUE.              ! single input file
+    eps_max_level = 0                 ! indicator of no filtering by maximum level
+    TRANSFORM_TO_REAL = .FALSE.       ! show wavelet coefficients only
+    COORD_INTEGER = .FALSE.           ! coordinates are real
+    MAKE_TETRAHEDRA = .FALSE.         ! tetrahedra will be written
+    IF (.NOT.action_marker) &
+         RETURN
+    ! default values -------
+
+    i = 1
+    name_counter = 0
+    DO WHILE ( i.LE.iargc() )
+       CALL getarg( i, tmp )
+       IF ( tmp(1:1).EQ.'-' ) THEN ! ---- parameter
+          DO j=2,LEN(TRIM(tmp))
+             IF ( tmp(j:j).EQ.'i' ) COORD_INTEGER = .TRUE.
+             IF ( tmp(j:j).EQ.'v' ) VTK_OUTPUT = .TRUE.
+             IF ( tmp(j:j).EQ.'p' ) PLOT_3D_OUTPUT = .TRUE.
+             IF ( tmp(j:j).EQ.'c' ) CGNS_OUTPUT = .TRUE.
+             IF ( tmp(j:j).EQ.'a' ) IS_BINARY = .FALSE.
+             IF ( tmp(j:j).EQ.'t' ) TRANSFORM_TO_REAL = .TRUE.
+             IF ( tmp(j:j).EQ.'r' ) MAKE_TETRAHEDRA = .TRUE.
+             IF ( tmp(j:j).EQ.'e' ) THEN
+                i = i + 1
+                CALL getarg( i, tmp )
+                READ( UNIT=tmp, FMT=EPS_FMT, ERR=1 ) eps_filter
+                i = i + 1
+                CALL getarg( i, tmp )
+                READ( UNIT=tmp, FMT=NUM_FMT, ERR=2 ) eps_num
+             END IF
+             IF ( tmp(j:j).EQ.'l' ) THEN
+                i = i + 1
+                CALL getarg( i, tmp )
+                READ( UNIT=tmp, FMT=NUM_FMT, ERR=4 ) eps_max_level
+             END IF
+          END DO
+       ELSE ! ---- file name
+          name_counter = name_counter + 1
+          IF (name_counter.GT.MAX_NAMES) THEN
+             WRITE (*,'("Error: too many arguments")')
+             WRITE (*,'(" ")')
+             CALL usage
+          END IF
+          CALL getarg( i, name(name_counter))
+       END IF
+       i = i + 1
+    END DO
+    IF (name_counter.EQ.2) THEN
+       SINGLE_FILE = .TRUE.
+       input_file_name = TRIM(name(1))
+       output_file_name = TRIM(name(2))
+    ELSE IF ((name_counter.EQ.5).OR.(name_counter.EQ.6)) THEN
+       SINGLE_FILE = .FALSE.
+       input_file_name = TRIM(name(1))
+       generic_name = TRIM(name(2))
+       output_file_name = TRIM(name(3))
+       READ( UNIT=name(4), FMT=NUM_FMT, ERR=3 ) begin_station_num
+       READ( UNIT=name(5), FMT=NUM_FMT, ERR=3 ) end_station_num
+       IF (name_counter.EQ.6) &
+            READ( UNIT=name(6), FMT=NUM_FMT, ERR=3 ) step_station_num
+    ELSE
+       WRITE (*,'("Error: strange number of arguments")')
+       WRITE (*,'(" ")')
+       CALL usage
+    END IF
+
+    ! default values -------
+    IF ((.NOT.VTK_OUTPUT).AND.(.NOT.PLOT_3D_OUTPUT).AND.(.NOT.CGNS_OUTPUT)) &
+         VTK_OUTPUT = .TRUE.
+    ! default values -------
+
+    RETURN
+1   WRITE (*,'("Error: strange treshold value")')
+    WRITE (*,'("")')
+    CALL usage
+2   WRITE (*,'("Error: strange treshold variable number")')
+    WRITE (*,'("")')
+    CALL usage
+3   WRITE (*,'("Error: strange station numbers")')
+    WRITE (*,'("")')
+    CALL usage
+4   WRITE (*,'("Error: strange maximum level to use")')
+    WRITE (*,'("")')
+    CALL usage
+  END SUBROUTINE read_file_type
+  
+  !------------------------------------------------------------------------------------------------
+  !------------------------------------------------------------------------------------------------
+  ! PRIVATE
+  ! add some non-periodic nodes
+  RECURSIVE SUBROUTINE expand ( iwlt, n_var, xyz, prd_old, db_j_max )
+    USE wlt_vars                                             ! dim
+    USE field                                                ! u
+    INTEGER, INTENT(IN) :: iwlt, n_var, &
+         xyz(1:dim), prd_old(1:dim), db_j_max
+    REAL*8 :: f_in(1:n_var)
+    INTEGER*4 :: c_ptr
+    INTEGER :: ierror, i, xyz_e(1:dim)
+    
+    DO i=1,dim
+       IF ( (xyz(i).EQ.0).AND.(prd_old(i).EQ.1) ) THEN
+          xyz_e(1:dim) = xyz(1:dim)
+          xyz_e(i) = nxyz(i)
+
+          f_in(1:n_var) = u(iwlt,1:n_var)
+          CALL DB_add_node ( xyz_e, db_j_max, ierror, c_ptr, id_sig, .TRUE. )
+          CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in )
+
+          IF ( ANY(xyz_e(1:dim).EQ.0) ) &
+               CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max )
+       END IF
+    END DO
+  END SUBROUTINE expand
+
+END MODULE code_aux

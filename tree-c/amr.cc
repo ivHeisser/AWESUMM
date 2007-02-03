@@ -12,6 +12,9 @@
 #include <algorithm>
 #include <string>
 #include "amr.h"
+#ifdef USE_TLL_TREE
+#include "tll_tree.h"    // for AMR::interpolate ()
+#endif
 
 #ifdef CGNS_LIB
 #include "cgnslib.h"
@@ -27,7 +30,7 @@
 // Set initial state variables
 AMR::AMR (Forest *f_, const Global_variables *g_ ) :
   f(f_), g(g_), string_header("#"), size(0), cells(0), COORD_INTEGER(0), IS_TETRAHEDRA(0),
-  ielem(0)
+  GRID_IS_UNIFORM(1), ielem(0)
 {
   switch (g->DIM_NUM) {
   case 1:
@@ -51,6 +54,9 @@ AMR::AMR (Forest *f_, const Global_variables *g_ ) :
       short int word = 0x0001;
       char *byte = (char *) &word;
       IS_BIG_ENDIAN = ! byte[0];
+
+      // allocate xx
+      xx.resize(g->DIM_NUM);
       break;
     }
   default:
@@ -60,8 +66,8 @@ AMR::AMR (Forest *f_, const Global_variables *g_ ) :
 
 //-----------------------------------------------------------------------------------
 AMR::~AMR () {
-  for (int i=0; i<g->DIM_NUM; ++i)
-    delete [] xx[i];
+  //  for (int i=0; i<g->DIM_NUM; ++i)
+  //    delete [] xx[i];
   if (ielem)
     delete [] ielem;
 }
@@ -70,15 +76,37 @@ AMR::~AMR () {
 // Set coordinate vector xx[a1,a2]
 // which corresponds to xx(0:MAXVAL(nxyz),1:dim)
 // for a fixed dimension dim <-> xx(0:len,1:dim)
-void AMR::set_coord_vector (const int len_, const int dim_, const double* xx_) {
+void AMR::set_coord_vector (const int len_, const int dim_, const Value* xx_) {
   
-  nxyz[dim_-1] = len_+1;                   // <--> nxyz(dim) + 1
-  xx[dim_-1] = new float [len_+1];
-  int i;
-  for ( i=0; i<len_+1; ++i)
+  if ((dim_<1)||(dim_>g->DIM_NUM)) {
+    fprintf (stderr, "AMR::set_coord_vector () called for dimension %d of %d\n",
+	     dim_,g->DIM_NUM);
+    exit (1);
+  }
+  xx[dim_-1].resize (len_+1);
+  for (int i=0; i<len_+1; ++i)
     xx[dim_-1][i] = (float) xx_[i];
-  
+
+  //   nxyz[dim_-1] = len_+1;                   // <--> nxyz(dim) + 1
+  //   xx[dim_-1] = new float [len_+1];         // <--> xx(0:nxyz(dim))
+  //   int i;
+  //   for ( i=0; i<len_+1; ++i)
+  //     xx[dim_-1][i] = (float) xx_[i];        // set AMR::xx array
 }
+
+//-----------------------------------------------------------------------------------
+// Set coordinate vector xx_tree for a quick search
+// void AMR::arrange_xx_tree () {
+//   fprintf (stderr, "AMR::arrange_xx_tree () is not ready");
+//   exit (2);
+//   xx_tree.resize (g->DIM_NUM);
+//   for (int dim=0; dim<g->DIM_NUM; ++dim) {
+//     printf ("xx[%d] = ",g->FINEST_MESH[dim]);
+//     for (int i=0; i<g->FINEST_MESH[dim]; ++i)
+//       printf ();
+//     printf ("\n");
+//   }
+// }
 
 //-----------------------------------------------------------------------------------
 // transform integer coordinates into required format,
@@ -87,6 +115,9 @@ inline float AMR::get_coord (int*ii, int i) {
   if (COORD_INTEGER)
     return (float) ii[i];
   else
+    return xx[i][ii[i]];
+}
+inline float AMR::get_fcoord (int*ii, int i) {
     return xx[i][ii[i]];
 }
 
@@ -582,6 +613,7 @@ inline int AMR::htonl( int a ) {
 // write them into VTK file
 // in VTK (format==0) or Plot3D (format==1) file format, or
 // allocate CGNS array (format==2)
+// call from AMR::interpolate (format==3)
 void AMR::set_cells (FILE *file, const bool binary, const int format) {
   
   if ((g->DIM_NUM != 2) && (g->DIM_NUM != 3))           // called from 2-3D section only
@@ -590,7 +622,10 @@ void AMR::set_cells (FILE *file, const bool binary, const int format) {
   final_box_list.clear ();
   box_list.clear ();
   next_box_list.clear ();
-  create_box_tree();                                    // create boxes, set AMR::cells
+  if (format == 3)
+    create_box_tree(1);                                  // compute tll_info
+  else
+    create_box_tree();                                   // create boxes, set AMR::cells
   
   switch (format) {
   case 0:                      // VTK format
@@ -780,77 +815,121 @@ void AMR::set_cells (FILE *file, const bool binary, const int format) {
     break;
     
   case 2:  // CGNS format
-    int size_of_ielem;        // number of vertexices per box
-    if (g->DIM_NUM == 3)
-      if (IS_TETRAHEDRA)
-	size_of_ielem = 24;
-      else
-	size_of_ielem = 8;
-    else
-      if (IS_TETRAHEDRA)
-	size_of_ielem = 6;
-      else
-	size_of_ielem = 4;
-    ielem = new int [size_of_ielem*cells];
-    if (!ielem) {
-      fprintf(stderr,  "Error: not enougth memory for CGNS connectivity\n");
-      exit (1);
-    }
-    int ielemnum = 0;
-    for ( it = final_box_list.begin (); it != final_box_list.end (); ++it, ++ielemnum ) {
+    {
+      int size_of_ielem;        // number of vertexices per box
       if (g->DIM_NUM == 3)
-	if (IS_TETRAHEDRA) {
-	  ielem[size_of_ielem*ielemnum   ] = it->p[0]->vid+1;
-	  ielem[size_of_ielem*ielemnum+1 ] = it->p[1]->vid+1;
-	  ielem[size_of_ielem*ielemnum+2 ] = it->p[2]->vid+1;
-	  ielem[size_of_ielem*ielemnum+3 ] = it->p[5]->vid+1;
-	  ielem[size_of_ielem*ielemnum+4 ] = it->p[1]->vid+1;
-	  ielem[size_of_ielem*ielemnum+5 ] = it->p[3]->vid+1;
-	  ielem[size_of_ielem*ielemnum+6 ] = it->p[2]->vid+1;
-	  ielem[size_of_ielem*ielemnum+7 ] = it->p[5]->vid+1;
-	  ielem[size_of_ielem*ielemnum+8 ] = it->p[0]->vid+1;
-	  ielem[size_of_ielem*ielemnum+9 ] = it->p[2]->vid+1;
-	  ielem[size_of_ielem*ielemnum+10] = it->p[4]->vid+1;
-	  ielem[size_of_ielem*ielemnum+11] = it->p[5]->vid+1;
-	  ielem[size_of_ielem*ielemnum+12] = it->p[2]->vid+1;
-	  ielem[size_of_ielem*ielemnum+13] = it->p[6]->vid+1;
-	  ielem[size_of_ielem*ielemnum+14] = it->p[4]->vid+1;
-	  ielem[size_of_ielem*ielemnum+15] = it->p[5]->vid+1;
-	  ielem[size_of_ielem*ielemnum+16] = it->p[3]->vid+1;
-	  ielem[size_of_ielem*ielemnum+17] = it->p[7]->vid+1;
-	  ielem[size_of_ielem*ielemnum+18] = it->p[2]->vid+1;
-	  ielem[size_of_ielem*ielemnum+19] = it->p[5]->vid+1;
-	  ielem[size_of_ielem*ielemnum+20] = it->p[7]->vid+1;
-	  ielem[size_of_ielem*ielemnum+21] = it->p[6]->vid+1;;
-	  ielem[size_of_ielem*ielemnum+22] = it->p[2]->vid+1;
-	  ielem[size_of_ielem*ielemnum+23] = it->p[5]->vid+1;
-	} else {
-	  ielem[(ielemnum<<3)  ] = it->p[0]->vid+1;
-	  ielem[(ielemnum<<3)+1] = it->p[1]->vid+1;
-	  ielem[(ielemnum<<3)+2] = it->p[3]->vid+1;
-	  ielem[(ielemnum<<3)+3] = it->p[2]->vid+1;
-	  ielem[(ielemnum<<3)+4] = it->p[4]->vid+1;
-	  ielem[(ielemnum<<3)+5] = it->p[5]->vid+1;
-	  ielem[(ielemnum<<3)+6] = it->p[7]->vid+1;
-	  ielem[(ielemnum<<3)+7] = it->p[6]->vid+1;
-	}
+	if (IS_TETRAHEDRA)
+	  size_of_ielem = 24;
+	else
+	  size_of_ielem = 8;
       else
-	if (IS_TETRAHEDRA) {
-	  ielem[size_of_ielem*ielemnum  ] = it->p[0]->vid+1;
-	  ielem[size_of_ielem*ielemnum+1] = it->p[1]->vid+1;
-	  ielem[size_of_ielem*ielemnum+2] = it->p[2]->vid+1;
-	  ielem[size_of_ielem*ielemnum+3] = it->p[1]->vid+1;
-	  ielem[size_of_ielem*ielemnum+4] = it->p[3]->vid+1;
-	  ielem[size_of_ielem*ielemnum+5] = it->p[2]->vid+1;
-	} else {
-	  ielem[(ielemnum<<2)  ] = it->p[0]->vid+1;
-	  ielem[(ielemnum<<2)+1] = it->p[1]->vid+1;
-	  ielem[(ielemnum<<2)+2] = it->p[3]->vid+1;
-	  ielem[(ielemnum<<2)+3] = it->p[2]->vid+1;
-	}
+	if (IS_TETRAHEDRA)
+	  size_of_ielem = 6;
+	else
+	  size_of_ielem = 4;
+      ielem = new int [size_of_ielem*cells];
+      if (!ielem) {
+	fprintf(stderr,  "Error: not enougth memory for CGNS connectivity\n");
+	exit (1);
+      }
+      int ielemnum = 0;
+      for ( it = final_box_list.begin (); it != final_box_list.end (); ++it, ++ielemnum ) {
+	if (g->DIM_NUM == 3)
+	  if (IS_TETRAHEDRA) {
+	    ielem[size_of_ielem*ielemnum   ] = it->p[0]->vid+1;
+	    ielem[size_of_ielem*ielemnum+1 ] = it->p[1]->vid+1;
+	    ielem[size_of_ielem*ielemnum+2 ] = it->p[2]->vid+1;
+	    ielem[size_of_ielem*ielemnum+3 ] = it->p[5]->vid+1;
+	    ielem[size_of_ielem*ielemnum+4 ] = it->p[1]->vid+1;
+	    ielem[size_of_ielem*ielemnum+5 ] = it->p[3]->vid+1;
+	    ielem[size_of_ielem*ielemnum+6 ] = it->p[2]->vid+1;
+	    ielem[size_of_ielem*ielemnum+7 ] = it->p[5]->vid+1;
+	    ielem[size_of_ielem*ielemnum+8 ] = it->p[0]->vid+1;
+	    ielem[size_of_ielem*ielemnum+9 ] = it->p[2]->vid+1;
+	    ielem[size_of_ielem*ielemnum+10] = it->p[4]->vid+1;
+	    ielem[size_of_ielem*ielemnum+11] = it->p[5]->vid+1;
+	    ielem[size_of_ielem*ielemnum+12] = it->p[2]->vid+1;
+	    ielem[size_of_ielem*ielemnum+13] = it->p[6]->vid+1;
+	    ielem[size_of_ielem*ielemnum+14] = it->p[4]->vid+1;
+	    ielem[size_of_ielem*ielemnum+15] = it->p[5]->vid+1;
+	    ielem[size_of_ielem*ielemnum+16] = it->p[3]->vid+1;
+	    ielem[size_of_ielem*ielemnum+17] = it->p[7]->vid+1;
+	    ielem[size_of_ielem*ielemnum+18] = it->p[2]->vid+1;
+	    ielem[size_of_ielem*ielemnum+19] = it->p[5]->vid+1;
+	    ielem[size_of_ielem*ielemnum+20] = it->p[7]->vid+1;
+	    ielem[size_of_ielem*ielemnum+21] = it->p[6]->vid+1;;
+	    ielem[size_of_ielem*ielemnum+22] = it->p[2]->vid+1;
+	    ielem[size_of_ielem*ielemnum+23] = it->p[5]->vid+1;
+	  } else {
+	    ielem[(ielemnum<<3)  ] = it->p[0]->vid+1;
+	    ielem[(ielemnum<<3)+1] = it->p[1]->vid+1;
+	    ielem[(ielemnum<<3)+2] = it->p[3]->vid+1;
+	    ielem[(ielemnum<<3)+3] = it->p[2]->vid+1;
+	    ielem[(ielemnum<<3)+4] = it->p[4]->vid+1;
+	    ielem[(ielemnum<<3)+5] = it->p[5]->vid+1;
+	    ielem[(ielemnum<<3)+6] = it->p[7]->vid+1;
+	    ielem[(ielemnum<<3)+7] = it->p[6]->vid+1;
+	  }
+	else
+	  if (IS_TETRAHEDRA) {
+	    ielem[size_of_ielem*ielemnum  ] = it->p[0]->vid+1;
+	    ielem[size_of_ielem*ielemnum+1] = it->p[1]->vid+1;
+	    ielem[size_of_ielem*ielemnum+2] = it->p[2]->vid+1;
+	    ielem[size_of_ielem*ielemnum+3] = it->p[1]->vid+1;
+	    ielem[size_of_ielem*ielemnum+4] = it->p[3]->vid+1;
+	    ielem[size_of_ielem*ielemnum+5] = it->p[2]->vid+1;
+	  } else {
+	    ielem[(ielemnum<<2)  ] = it->p[0]->vid+1;
+	    ielem[(ielemnum<<2)+1] = it->p[1]->vid+1;
+	    ielem[(ielemnum<<2)+2] = it->p[3]->vid+1;
+	    ielem[(ielemnum<<2)+3] = it->p[2]->vid+1;
+	  }
+      }
+      break;
     }
-    break;
-  }
+  case 3: // call from AMR::interpolate
+    {
+#ifdef WRITE_AMRTREE_FILE
+      // open the file for the connectivity record
+      FILE *fb2;
+      if ((fb2 = fopen (AMRTREE_FILE_NAME2,"w")) == 0) {
+	fprintf(stderr,  "Error: opening file: %s\n", AMRTREE_FILE_NAME2);
+	exit(1);
+      }
+#endif
+      tll_cell.reserve ( final_box_list.size ()*(g->LEAVES+1) );
+      for ( it = final_box_list.begin (); it != final_box_list.end (); ++it ) {
+	if (g->DIM_NUM == 3) {
+	  tll_cell.push_back ( it->p[0]->vid );
+	  tll_cell.push_back ( it->p[1]->vid );
+	  tll_cell.push_back ( it->p[2]->vid );
+	  tll_cell.push_back ( it->p[3]->vid );
+	  tll_cell.push_back ( it->p[4]->vid );
+	  tll_cell.push_back ( it->p[5]->vid );
+	  tll_cell.push_back ( it->p[6]->vid );
+	  tll_cell.push_back ( it->p[7]->vid );
+#ifdef WRITE_AMRTREE_FILE
+	  int hh [8] = { it->p[0]->vid, it->p[1]->vid, it->p[2]->vid, it->p[3]->vid,
+			 it->p[4]->vid, it->p[5]->vid, it->p[6]->vid, it->p[7]->vid };
+	  fwrite ( hh, sizeof(int), 8, fb2 );
+#endif
+	} else {
+	  tll_cell.push_back ( it->p[0]->vid );
+	  tll_cell.push_back ( it->p[1]->vid );
+	  tll_cell.push_back ( it->p[2]->vid );
+	  tll_cell.push_back ( it->p[3]->vid );
+#ifdef WRITE_AMRTREE_FILE
+	  int hh [4] = { it->p[0]->vid, it->p[1]->vid, it->p[2]->vid, it->p[3]->vid };
+	  fwrite ( hh, sizeof(int), 4, fb2 );
+#endif
+	}
+      }
+#ifdef WRITE_AMRTREE_FILE
+    fclose (fb2);
+#endif
+      break;
+    }
+  } // of switch
 }
 
 
@@ -858,7 +937,10 @@ void AMR::set_cells (FILE *file, const bool binary, const int format) {
 // Create tree hierarchy of boxes and count them
 // Assumes nonperiodic mesh
 // Final box hierarchy is stored into final_bix_list
-void AMR::create_box_tree () {
+// flag == 0 by default
+// flag == 1 for call from AMR::interpolate
+void AMR::create_box_tree (const bool flag) {
+
   // called from 2-3D section only
   if ((g->DIM_NUM != 2) && (g->DIM_NUM != 3))
     return;
@@ -951,7 +1033,11 @@ void AMR::create_box_tree () {
 	    g->J_MAX - g->J_TREE              // max number of bisections
 	    );
 #endif
+
   
+  int tll_info_level = 0;                     // current first index of tll_info[][]
+
+
   // sweep the list for each level of possible subdivision
   // and bisect each box if necessary
   for ( int lev = 0; lev < g->J_MAX - g->J_TREE; ++lev ) {
@@ -1053,11 +1139,15 @@ void AMR::create_box_tree () {
 
 
 
-	    if (g->DIM_NUM == 2) {
-	      box_list.push_front ( Box(ar[2], ar[3]   , ar[4]   , it->p[3] ) );        // 4 new boxes
-	      box_list.push_front ( Box(ar[1], ar[2]   , it->p[2], ar[4]    ) );        //  in 2-D
-	      box_list.push_front ( Box(ar[0], it->p[1], ar[2]   , ar[3]    ) );
-	      box_list.push_front ( Box(r    , ar[0]   , ar[1]   , ar[2]    ) );
+	    if (g->DIM_NUM == 2) {                                                  // 4 new boxes in 2-D
+// 	      box_list.push_front ( Box(ar[2], ar[3]   , ar[4]   , it->p[3] ) );
+// 	      box_list.push_front ( Box(ar[1], ar[2]   , it->p[2], ar[4]    ) );
+// 	      box_list.push_front ( Box(ar[0], it->p[1], ar[2]   , ar[3]    ) );
+// 	      box_list.push_front ( Box(r    , ar[0]   , ar[1]   , ar[2]    ) );
+	      next_box_list.push_back ( Box(r    , ar[0]   , ar[1]   , ar[2]    ) );
+	      next_box_list.push_back ( Box(ar[0], it->p[1], ar[2]   , ar[3]    ) );
+	      next_box_list.push_back ( Box(ar[1], ar[2]   , it->p[2], ar[4]    ) );
+	      next_box_list.push_back ( Box(ar[2], ar[3]   , ar[4]   , it->p[3] ) );
 	      if (IS_TETRAHEDRA)
 		AMR::cells += 6;
 	      else
@@ -1089,6 +1179,9 @@ void AMR::create_box_tree () {
 	    char cc = '1';     // bisection marker
 	    fwrite ( &cc, sizeof(char), 1, fb1 );
 #endif
+	    if (flag)
+	      tll_info[tll_info_level].push_back (true);
+	    
 	  }
 	}
 	if ( ! bisect_the_box) {
@@ -1100,6 +1193,9 @@ void AMR::create_box_tree () {
 	  char cc = '0';
 	  fwrite ( &cc, sizeof(char), 1, fb1 );
 #endif
+	  if (flag)
+	    tll_info[tll_info_level].push_back (false);
+	  
 	}
 	it++;
       } //while ( it != box_list.end () ) ...
@@ -1118,13 +1214,25 @@ void AMR::create_box_tree () {
     //     printf ("\n");
     //exit(1);
     
-    if ( ! something_bisected )
+
+    if (flag)
+      tll_info_len[tll_info_level] = tll_info[tll_info_level].size();
+    
+    //printf ("lev=%d, length=%d\n",tll_info_level, tll_info[tll_info_level].size());
+    
+    if ( ! something_bisected ) {
+      //printf ("-- break --\n");
+      tll_info_level ++;
       break;
+    }
 #ifdef WRITE_AMRTREE_FILE
     //printf ("'next level marker'\n");
     char cc = '2';    // next level marker
     fwrite ( &cc, sizeof(char), 1, fb1 );
 #endif
+    if (flag)
+      tll_info_level ++;
+    
   } //for ( int lev = 0; lev < g->J_MAX - g->J_TREE; ++lev ) ...
   
   // add the nodes of the finest level present to the final list
@@ -1136,6 +1244,13 @@ void AMR::create_box_tree () {
   fwrite ( &cc, sizeof(char), 1, fb1 );
   fclose (fb1);
 #endif
+  if (flag) {
+    tll_info_len[tll_info_level] = box_list.size();
+    //     tll_info[tll_info_level].reserve(box_list.size());
+    //     for (int i=box_list.size(); i>0; --i)
+    //       tll_info[tll_info_level].push_back (false);
+  }
+
   //   it = box_list.begin ();
   //   while ( it != box_list.end () ) {
   //     final_box_list.push_back (*it);
@@ -1160,10 +1275,11 @@ bool AMR::test_presence_and_significance (Node* n[], int length) {
 }
 
 //-----------------------------------------------------------------------------------
-// Number all the nodes only (action_flag == 0)
-// Write data into temporary arrays (action_flag == 1)
+// Number all the nodes only, set AMR::size            (action_flag == 0)
+// Write data into temporary arrays xyz[] and var[]    (action_flag == 1)
+// Write data into temporary array nodes[]             (action_flag == 2)
 // 2 or 3D
-void AMR::set_points_plot3d (const int action_flag, float*xyz, float*var) {
+void AMR::set_points_plot3d (const int action_flag, float*xyz, float*var, Node** nodes) {
   //
   // size = 0 by AMR constructor (for the first call only)
   //
@@ -1197,7 +1313,10 @@ void AMR::set_points_plot3d (const int action_flag, float*xyz, float*var) {
       for ( i=0; i<g->VAL_NUM_I; ++i)
 	var [node->vid + size*(i+g->VAL_NUM)] = (float) node->ival[i];
       break;
-    }   
+    case 2:
+      nodes [node->vid] = node;
+      break;
+    }
     while (true) {
       int ilow = path_cindex [main_index];
       int ci;
@@ -1228,6 +1347,9 @@ void AMR::set_points_plot3d (const int action_flag, float*xyz, float*var) {
 	      var [node->vid + size*i] = node->val[i];
 	    for ( i=0; i<g->VAL_NUM_I; ++i)
 	      var [node->vid + size*(i+g->VAL_NUM)] = (float) node->ival[i];
+	    break;
+	  case 2:
+	    nodes [node->vid] = node;
 	    break;
 	  }
       } else {
@@ -1485,4 +1607,293 @@ void AMR::fill_record_vector () {
       exit(1);
     }
   }
+}
+
+//------------------------------------------------------------------------------------------------------
+// Interpolate function values to the given locations
+//------------------------------------------------------------------------------------------------------
+void AMR::interpolate (const Value*const x, Value* f_out, const int xsize, const int*const vars, const int vsize,
+		       const bool grid_is_uniform, const int order)
+{
+#ifdef DATABASE_TLL_TREE_H
+  if ((g->DIM_NUM != 2)&&(g->DIM_NUM != 3)) {
+    fprintf (stderr, "AMR::interpolate() has been designed for dimensions 2 and 3 only\n");
+    exit (1);
+  }
+  
+  // count the number of points
+  set_points_plot3d (0);
+  Node **narray = new Node* [size];           // some_node == narray[some_node->vid]
+  if ( narray == 0 ) {
+    fprintf(stderr,  "Error: not enougth memory in AMR::interpolate ()\n");
+    exit (1);
+  }
+  // write nodes into temporary array
+  set_points_plot3d (2,0,0,narray);
+  
+  int                                             // set Tll parameters
+    namrt[DIM_MAX],                               // mxyz for Tll tree
+    jmax,                                         // j_max for Tll tree
+    dim,
+    i_p[DIM_MAX];
+  jmax = g->J_MAX - g->J_TREE;
+#ifdef EBUG
+  printf ("namrt = ");
+#endif
+  for ( dim=0; dim<g->DIM_NUM; ++dim ) {
+    namrt[dim] = g->FINEST_MESH[dim] >> jmax;
+#ifdef EBUG
+    printf ("%d ",namrt[dim]);
+#endif
+  }
+#ifdef EBUG
+  printf ("\nFINEST_MESH[1..%d] = ",g->DIM_NUM);
+  for ( dim=0; dim<g->DIM_NUM; ++dim ) printf ("%d ",g->FINEST_MESH[dim]);
+  printf ("\nxx[1..%d].size() = ",g->DIM_NUM);
+  for ( dim=0; dim<g->DIM_NUM; ++dim ) printf ("%d ",xx[dim].size());
+  printf ("\nJ_TREE = %d\nJ_MAX = %d\n",g->J_TREE,g->J_MAX);
+#endif
+
+  std::vector< std::vector<float> > mx(g->DIM_NUM);  // xx array for level 0 only
+#ifdef EBUG
+  printf ("mx = ");
+#endif
+  for ( dim=0; dim<g->DIM_NUM; ++dim ) {
+#ifdef EBUG
+    printf ("( ");
+#endif
+    mx[dim].reserve(namrt[dim]+1);
+    int x_space = 1 << jmax;
+    for (int i=0; i<=namrt[dim]; ++i) {
+      mx[dim].push_back (xx[dim][i*x_space]);
+#ifdef EBUG
+      printf ("%f ",mx[dim][i]);
+#endif
+    }
+#ifdef EBUG
+    printf (")");
+#endif
+  }
+#ifdef EBUG
+  printf ("\n");
+#endif
+
+  i_p[0] = 1;                                                     // i_p for Tll box tree
+#ifdef EBUG
+  printf ("i_p = 1 ");
+#endif
+  for ( dim=1; dim<g->DIM_NUM; ++dim ) {                          // which is
+    i_p[dim] = i_p[dim-1]*                                        // 1,Mx,MxMy,etc
+      ( namrt[dim-1] );
+#ifdef EBUG
+    printf ("%d ",i_p[dim]);
+#endif
+  }
+#ifdef EBUG
+  printf ("\n");
+#endif
+
+  tll_info.resize(jmax+1);                        // tll_info (as if read from tll_info file)
+  tll_info_len.resize(jmax+1);
+
+  set_cells (0,0,3);                              // compute tll_info, tll_cell
+
+  int nolt = 0;
+  for (int i=0; i<jmax+1; ++i) {
+    nolt += tll_info_len[i];
+#ifdef EBUG1
+    printf ("tll_info[%d of %d][ ... of %d] =\t",i,jmax+1,tll_info_len[i]);
+    if (i != jmax ) {
+      for (int j=0; j<tll_info_len[i]; ++j)
+	printf ("%d",(int) tll_info[i][j]);
+    } else
+      printf ("skipped zeros");
+    printf ("\n");
+    if (i == jmax) {  // printf whole tll_cell once
+      printf ("\ntll_cell = [ ");
+      for (int ji=0; ji<tll_cell.size()/(g->LEAVES+1); ++ji) {
+	printf ("(#%d ",ji);
+	for (int jj=0; jj<=g->LEAVES; ++jj) {
+	  printf ("%d ",tll_cell[ji*(g->LEAVES+1)+jj]);
+	  printf ("{.");
+	  for (int in=0; in<g->DIM_NUM; ++in)
+	    printf ("%d.",narray[tll_cell[ji*(g->LEAVES+1)+jj]]->ii[in]);
+	  printf ("}");
+	}
+	printf (")");
+      }
+      printf ("\n");
+    }                 // printf whole tll_cell once
+#endif
+  }
+
+#ifdef EBUG
+  printf ("nolt = %d, jmax = %d\n",nolt,jmax);
+  printf ("size=%d, cells=%d\n",size,cells);
+  printf ("tll_cell.size = %d\n",tll_cell.size());
+#endif  
+  
+  
+  // allocate AMR tree for a quick search
+  Tll_tree *tll_tree = new Tll_tree( tll_info, tll_info_len, tll_cell, g->DIM_NUM );
+  //  Node** box = new Node* [g->LEAVES+1];           // bounding box for a point
+  float* f_tmp = new float [g->LEAVES+1];             // temporal output for linear interpolation
+  int xyz[DIM_MAX];                                   // corresponding to fxyz integer coordinates
+  std::vector< float > fxyz(g->DIM_NUM);              // real coordinates to interpolate into
+
+  // deallocate some lists 
+  tll_info.clear ();
+  tll_info_len.clear ();
+  final_box_list.clear ();
+  box_list.clear ();
+  next_box_list.clear ();
+  
+
+  int tree_size = 1 << jmax;
+
+  int ii = 0, iii = 0, tmp;
+  float
+    inv_spacing [DIM_MAX],                                   // uniform mesh spacing
+    zero[DIM_MAX];                                           // '0' corner real coordinates
+  for ( dim=0; dim<g->DIM_NUM; ++dim ) {
+    inv_spacing[dim] =  1.0 / ( xx[dim][1] - xx[dim][0] );
+    zero[dim] = xx[dim][0];
+  }
+  
+#ifdef EBUG
+  printf ("\tgrid_is_uniform == %d\n",grid_is_uniform);
+#endif
+
+
+  for (int ixsize=0; ixsize<xsize; ++ixsize) {
+    
+    int tll_tree_number = 0;
+
+#ifdef EBUG
+    printf ("x = ");
+#endif
+    for ( dim=0; dim<g->DIM_NUM; ++dim, ++ii ) {
+      fxyz[dim] = x[ii];                                          // copy coordinate vector
+      if (grid_is_uniform)
+	xyz[dim] = (int) (inv_spacing[dim] * (x[ii]-zero[dim]));    // get uniform integer coordinate
+      else                                                          // non-uniform ...
+	xyz[dim] = locate_in_array 
+ 	  ( fxyz[dim], xx[dim], g->FINEST_MESH[dim] );
+#ifdef EBUG
+      printf ("%f(%d <-- %f) ",x[ii],xyz[dim],inv_spacing[dim] * (x[ii]-zero[dim]));
+#endif
+      
+      // locate tree for the current dimension
+      tmp = 0;
+      for (int i=1; i<mx[dim].size(); ++i) {
+	if (x[ii] <= mx[dim][i]) {
+#ifdef EBUG
+	  printf ("{mx=%f}",mx[dim][i]);
+#endif
+	  tmp = i-1;
+	  break;
+	}
+      }
+      tll_tree_number += tmp * i_p[dim];
+      // ammend integer coordinate for the case of upper tree boundary
+      if ( (tmp+1)*tree_size == xyz[dim] ) {
+	xyz[dim] --;
+#ifdef EBUG
+	printf ("/ammended for the upper boundary to %d/n",xyz[dim]);
+#endif
+      }
+    }
+#ifdef EBUG
+    printf ("\n\ttll_tree_number = %d\n",tll_tree_number);
+#endif
+    int ci;
+    ci = tll_tree->get_cell ( tll_tree_number, xyz );
+    
+    
+#ifdef EBUG
+    printf ("\tdata index  %d <-> %d\n",ci,tll_tree->iblock [ci*(g->LEAVES+1)]);
+#endif
+    Node* box[1<<DIM_MAX];
+    for (int i=0; i<=g->LEAVES; ++i) {
+      box[i] = narray [ tll_tree->iblock [ci*(g->LEAVES+1) + i] ];
+#ifdef EBUG
+      printf ("/%d+%d/",tll_tree->iblock [ci*(g->LEAVES+1) + i], box[i]->ii[0]);
+#endif
+    }
+#ifdef EBUG
+    printf ("\n");
+    printf ("box: [ ");
+    for (int i=0; i<=g->LEAVES; ++i) {
+      printf ("( ");
+      for (int dim=0; dim<g->DIM_NUM; ++dim)
+	printf ("%d ",box[i]->ii[dim]);
+      printf (")");
+    }
+    printf ("]\n");
+#endif
+
+    // 2 var to be deleted from f->interpolate_to_box()
+    if (order == 0)
+      f->interpolate_to_box ( box, 0, f_tmp, vars, vsize, fxyz, xx,
+			      iii, f_out );
+    else
+      f->interpolate_to_box_h ();
+    
+    
+    //exit (1);
+  } // of for (int ixsize=0; ixsize<xsize; ++ixsize)
+
+
+#ifdef EBUG1
+  printf ("xsize=%d, vsize=%d\n",xsize,vsize);
+  printf ("vars:\n");
+  for (int i=0; i<vsize; ++i)
+    printf (" %d ",vars[i]);
+  printf ("\nx:\n");
+  ii=0;
+  for (int i=0; i<xsize; ++i) {
+    for (int j=0; j<g->DIM_NUM; ++j, ++ii)
+      printf (" %f ",x[ii]);
+    printf ("\n");
+  }
+#endif
+
+  // deallocate all the lists
+  //  delete [] box;
+  tll_cell.clear ();
+  delete [] narray;
+  delete tll_tree;
+  size = 0;
+  cells = 0;
+
+//   fprintf (stderr, "AMR::interpolate () is not ready\n");
+//   exit (1);
+
+#else /* DATABASE_TLL_TREE_H */
+  fprintf (stderr, "To use AMR::interpolate () define USE_TLL_TREE while compiling\n");
+  exit (1);
+#endif /* DATABASE_TLL_TREE_H */
+}
+
+// return index in array
+int AMR::locate_in_array (const float& f, const std::vector<float>& xx, const int& xxmax) {
+
+#ifdef EBUG1
+  printf ("xx[0..%d] = ",xxmax);
+  for (int i=0; i<=xxmax; ++i)
+    printf ("%f ",xx[i]);
+#endif
+
+  int min=0, max=xxmax;
+  while ( max - min > 1) {
+    int middle = (max+min)/2;
+    if ( f < xx[middle] )
+      max = middle;
+    else
+      min = middle;
+  }
+#ifdef EBUG1
+  printf ("\n%f gives # %d\n",f,min);
+#endif
+  return min;
 }

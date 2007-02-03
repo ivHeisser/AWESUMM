@@ -40,12 +40,10 @@
 #define DB_WRITE_AMR_COMMENT db_write_amr_comment
 #define DB_WRITE_DB db_write_db
 
-#define RES_INIT res_init
 #define RES_OPEN res_open
 #define RES_WRITE res_write
 #define RES_READ res_read
 #define RES_CLOSE res_close
-#define RES_FINALIZE res_finalize
 #endif
 
 #endif /* DATABASE_INTERFACE_LOWERCASE_H */

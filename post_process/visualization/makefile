@@ -10,8 +10,10 @@ LINKLIB += -L $(CGNSLIBDIR) -lcgns
 endif
 
 # Define rule to make f90 files
-%.o : ../../%.f90
+%.o : $(TOP)%.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
+%.cc.o : $(TOP)tree-c/%.cc
+	$(CC) $(CCFLAG) -c $< -o $@
 
 # Define list of all object files to be made
 # fft_util.o
@@ -28,7 +30,7 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		additional_nodes.o \
 		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
                 wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
-		${EOBJ} io_3d.o \
+		${EOBJ} io.cc.o io_3d.o \
 		tree.cc.o interface.cc.o amr.cc.o code_aux.o code1.o
 
 EXEC = $(TOP)$(dir ${CASE})/res2vis_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
@@ -56,17 +58,3 @@ clean:
 distclean: clean
 	@\rm -rf  */*~  *~ *.vtk *.q *.xyz ParaViewTrace* TEST_LOGS/ results/
 
-# --- C tree ---
-#CDIR = $(TOP)tree-c/
-#tree.o: $(CDIR)tree.cc $(CDIR)$(XOBJ) $(CDIR)tree.h
-#	$(CC) $(CCFLAG) -c $(CDIR)tree.cc
-#interface.o: $(CDIR)interface.cc $(CDIR)$(XOBJ) $(CDIR)tree.h $(CDIR)interface.h $(CDIR)amr.h
-#	$(CC) $(CCFLAG) -c $(CDIR)interface.cc
-#xx.o: $(CDIR)xx.cc $(CDIR)xx.h
-#	$(CC) $(CCFLAG) -c $(CDIR)xx.cc
-#amr.o:  $(CDIR)tree.cc $(CDIR)interface.cc $(CDIR)amr.cc \
-#	$(CDIR)tree.h  $(CDIR)interface.h  $(CDIR)amr.h
-#	$(CC) $(CCFLAG) -c $(CDIR)amr.cc
-# --- C tree ---
-%.cc.o : $(TOP)tree-c/%.cc
-	$(CC) $(CCFLAG) -c $< -o $@
