@@ -37,7 +37,7 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		additional_nodes.o \
 		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
                 wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
-		${EOBJ} io_3d.o \
+		${EOBJ} io.cc.o io_3d.o \
 		tree.cc.o interface.cc.o  tll_tree.cc.o amr.cc.o \
 		int_aux.local.o user_array.local.o int.local.o
 
@@ -60,5 +60,5 @@ tests:
 clean:
 	@\rm -rf $(CLEANFLS)
 distclean: clean
-	@\rm -rf  */*~  *~ *.vtk *.q *.xyz ParaViewTrace* TEST_LOGS/ results/
+	@\rm -rf $(EXEC) */*~  *~ *.vtk *.q *.xyz ParaViewTrace* TEST_LOGS/ results/
 

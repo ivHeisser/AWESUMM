@@ -9,10 +9,11 @@ MODULE code_aux
        aux_0, &                               ! perform inverse wavelet transform
        aux_1, &                               ! add all significant nodes and make the data non-periodic
        aux_2, &                               ! clear the memory after READ_SOLUTION
-       usage, &                               ! print usage message
-       read_file_type                         ! read command line parameters
+       usage_int, &                           ! print usage message
+       read_file_type_int                     ! read command line parameters
   
-  PRIVATE :: expand                                                ! add periodic node as a non-periodic
+  PRIVATE :: expand, &                                             ! add periodic node as a non-periodic
+       err                                                         ! print error message
   
   INTEGER, PRIVATE, PARAMETER :: MAXLEN = 256                      ! maximum length of command line argument
   INTEGER, PRIVATE, PARAMETER :: id_sig = 1                        ! ID of significant node
@@ -34,7 +35,7 @@ CONTAINS
   !------------------------------------------------------------------------------------------------
   ! PUBLIC
   ! prepare and perform inverse transform
-  SUBROUTINE aux_0
+  SUBROUTINE aux_0 ( TRANSFORM_TO_REAL)
     USE precision
     USE share_consts
     USE pde
@@ -44,10 +45,12 @@ CONTAINS
     USE io_3D              ! read_solution()
     USE wlt_vars           ! maxval_n_updt
     USE wlt_trns_util_mod  ! imp6
+    LOGICAL, INTENT(IN) :: TRANSFORM_TO_REAL
     INTEGER   :: i
     LOGICAL :: new_grid
     INTEGER :: j_lev_old, j_mn_init, j_filt
 
+    IF (.NOT.TRANSFORM_TO_REAL) RETURN
     !-----------------------------------------------------------
     ! CALL read_input(...)
     maxval_n_updt = maxval(n_updt)
@@ -281,76 +284,88 @@ CONTAINS
   !------------------------------------------------------------------------------------------------
   ! PUBLIC
   ! print usage message
-  SUBROUTINE usage
-!!$    WRITE (*,'("Usage: int [OPTIONS] [IN_FILE] [OUT_FILE]")')
-!!$    WRITE (*,'("Data options:")')
-!!$    WRITE (*,'("  -t                     apply inverse wavelet transform to show the data values")')
-!!$    WRITE (*,'("                         (wavelet coefficients are displayed by default)")')
-!!$    WRITE (*,'("  -i                     use integer space coordinates, according to the mesh")')
-!!$    WRITE (*,'("                         (coordinates are real by default)")')
-!!$    WRITE (*,'("Output formats:")')
-!!$    WRITE (*,'("  -v                     VTK file (default)")')
-!!$    WRITE (*,'("  -p                     plot3D files")')
-!!$    WRITE (*,'("  -c                     CGNS file")')
-!!$    WRITE (*,'("Additional output formats:")')
-!!$    WRITE (*,'("  -a                     VTK, plot3D: the output file is ASCII (binary by default)")')
-!!$    WRITE (*,'("  -r                     VTK, CGNS:   use tetrahedra (blocks will be written by default)")')
-!!$    WRITE (*,'("Additional filtering, before the transform:")')
-!!$    WRITE (*,'("  -e  threshold_value  number_of_variable_for_threshold")')
-!!$    WRITE (*,'("  -l  maximum_level_to_use")')
-!!$    WRITE (*,'("Files:")')
-!!$    WRITE (*,'("  input_result_file  output_filename")')
-!!$    WRITE (*,'("  input_directory  generic_input_filename  output_directory  first_station  last_station  step")')
-!!$    WRITE (*,'("Example:")')
-!!$    WRITE (*,'("  res2vis -vpa -e 0.15 4 ../res/input.0001.res  out")')
-!!$    WRITE (*,'("    produce both VTK and plot3D ASCII files (out.vtk, out.q, out.xyz)")')
-!!$    WRITE (*,'("    and the data will be filtered by applying the threshold 0.15 ")')
-!!$    WRITE (*,'("    to the variable number 4 of the result file,")')
-!!$    WRITE (*,'("  res2vis res/ in. ./ 0 6 3 -t")')
-!!$    WRITE (*,'("    writes data as VTK files (in.0000.vtk, in.0003.vtk, in.0006.vtk)")')
-!!$    WRITE (*,'("    into the current directory for each of the input file from the directory ./res/")')
-!!$    WRITE (*,'("    (in.0000.res, in.0003.res, in.0006.res) ")')
+  SUBROUTINE usage_int
+    WRITE (*,'("Usage: int [OPTIONS] [.RES_FILE] [.REN_FILE]")')
+    WRITE (*,'("Data options:")')
+    WRITE (*,'("  -w                   do not apply inverse transform, show coefficients only")')
+    WRITE (*,'("                         (the default is to show the real values after the inverse transform)")')
+    WRITE (*,'("  -i                   use integer space coordinates, according to the mesh")')
+    WRITE (*,'("                         (coordinates are real by default)")')
+    WRITE (*,'("")')
+    WRITE (*,'("  -p MODE              preprocessing mode:")')
+    WRITE (*,'("                         0 - direct, no preprocessing")')
+    WRITE (*,'("                         1 - preprocess uniform grid")')
+    WRITE (*,'("                         2 - preprocess nonuniform grid")')
+    WRITE (*,'("                         3 - (default MODE) preprovess .res -> .ren for the volume renderer")')
+    WRITE (*,'("")')
+    WRITE (*,'("  -v NUM               create .ren file for that variable:")')
+    WRITE (*,'("                         .ren file is created for a single scalar variable")')
+    WRITE (*,'("                         default value of NUM is 1")')
+    WRITE (*,'("")')
+    WRITE (*,'("  -o ORDER             interpolation order:")')
+    WRITE (*,'("                         0 - (default ORDER) linear")')
+    WRITE (*,'("                         1 - 3-rd order")')
+    WRITE (*,'("                         ")')
+    WRITE (*,'("  -d FLAG              user provided input flag:")')
+    WRITE (*,'("                         0 - user provided format")')
+    WRITE (*,'("                         1 - RES_IO format")')
+    WRITE (*,'("                         2 - dedug: predefined diagonal with array file writing/reading")')
+    WRITE (*,'("                         3 - debug: predefined diagonal without using array file")')
+    WRITE (*,'("                         4 - (default FLAG) no input, preprocess for rendering only")')
+    WRITE (*,'("")')
+    WRITE (*,'("  -f ARRAY_FILE        filename for the user provided array of points to interpolate into")')
+    WRITE (*,'("")')
+    WRITE (*,'("Additional options:")')
+    WRITE (*,'("  -e EPSILON NUM       threshold filtering, before the transform:")')
+    WRITE (*,'("                         EPSILON - real threshold value")')
+    WRITE (*,'("                         NUM     - number of the variable to threshold for")')
+    WRITE (*,'("  -l LEVEL             maximum level filtering, before the transform:")')
+    WRITE (*,'("                         LEVEL   - the maximum level to use")')
+    WRITE (*,'("")')
+    WRITE (*,'("Example:")')
+    WRITE (*,'("  int -e 0.15 4 ../res/input.0001.res out.ren -v 2")')
+    WRITE (*,'("    The data will be filtered by applying the threshold 0.15 to the")')
+    WRITE (*,'("    variable #4 of .res file. For the variable #2 create out.ren")')
+    WRITE (*,'("    file for the future use with volume renderer.")')
+    WRITE (*,'("    ")')
+    WRITE (*,'("  int ../res/input.0001.res -p 2 -d 1 -f array.dat")')
+    WRITE (*,'("    Interpolate the real values for the variables and into the points")')
+    WRITE (*,'("    as given in the file array.dat written in RES_IO format.")')
+    WRITE (*,'("    Preprocess data before the interpolation for the")')
+    WRITE (*,'("    general case of nonuniform grid.")')
+    WRITE (*,'("    ")')
     STOP 1
-  END SUBROUTINE usage
-  
+  END SUBROUTINE usage_int
   !------------------------------------------------------------------------------------------------
   !------------------------------------------------------------------------------------------------
   ! PUBLIC
   ! read command line parameters
-  SUBROUTINE read_file_type (action_marker,VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, eps_filter, eps_num, &
-       SINGLE_FILE, input_file_name, output_file_name, generic_name, &
-       begin_station_num, end_station_num, step_station_num, &
-       eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT)
+  SUBROUTINE read_file_type_int ( eps_filter, eps_num, eps_max_level, &
+       input_res_name, input_array_name, output_ren_name, variable_to_render, &
+       TRANSFORM_TO_REAL, COORD_INTEGER, &
+       preprocess_mode, interpolation_order, debug_flag )
     USE precision
-    LOGICAL, INTENT (IN) :: action_marker
-    LOGICAL, INTENT (INOUT) :: VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, SINGLE_FILE, &
-         TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT
-    REAL(pr), INTENT (INOUT) :: eps_filter
-    INTEGER, INTENT(INOUT) :: eps_num, begin_station_num, end_station_num, step_station_num, &
-         eps_max_level
-    CHARACTER(LEN=MAXLEN), INTENT(INOUT) :: input_file_name, output_file_name, generic_name
-    INTEGER, PARAMETER :: MAX_NAMES = 6
+    LOGICAL, INTENT (OUT) :: TRANSFORM_TO_REAL, COORD_INTEGER
+    REAL(pr), INTENT (OUT) :: eps_filter
+    INTEGER, INTENT (OUT) :: eps_num, eps_max_level, preprocess_mode, interpolation_order, debug_flag, &
+         variable_to_render
+    CHARACTER(LEN=MAXLEN), INTENT(INOUT) :: input_res_name, input_array_name, output_ren_name
+    INTEGER, PARAMETER :: MAX_NAMES = 2
     CHARACTER (LEN=MAXLEN) :: tmp, name(1:MAX_NAMES)
     INTEGER :: i,j,name_counter,iargc
     
     ! default values -------
-    begin_station_num = 1             ! enter the loop once
-    end_station_num = 1               !
-    step_station_num = 1              !
-    generic_name = 'NONE'             ! not used
     eps_filter = 0.0                  ! no additional filtering, so the
     eps_num = 1                       !  variable number is not important
-    VTK_OUTPUT = .FALSE.              ! VTK output
-    PLOT_3D_OUTPUT = .FALSE.          ! PLOT3D output
-    CGNS_OUTPUT = .FALSE.             ! CGNS output
-    IS_BINARY = .TRUE.                ! binary output
-    SINGLE_FILE = .TRUE.              ! single input file
     eps_max_level = 0                 ! indicator of no filtering by maximum level
-    TRANSFORM_TO_REAL = .FALSE.       ! show wavelet coefficients only
+    TRANSFORM_TO_REAL = .TRUE.        ! make wavelet transform
     COORD_INTEGER = .FALSE.           ! coordinates are real
-    MAKE_TETRAHEDRA = .FALSE.         ! tetrahedra will be written
-    IF (.NOT.action_marker) &
-         RETURN
+    preprocess_mode = 3               ! preprocess, nonuniform grid
+    interpolation_order = 0           ! linear interpolation
+    debug_flag = 4                    ! preprocess for rendering only
+    variable_to_render = 1            ! create .ren file for that variable
+    input_array_name = ' '
+    output_ren_name = ' '
     ! default values -------
 
     i = 1
@@ -359,13 +374,28 @@ CONTAINS
        CALL getarg( i, tmp )
        IF ( tmp(1:1).EQ.'-' ) THEN ! ---- parameter
           DO j=2,LEN(TRIM(tmp))
+             IF ( tmp(j:j).EQ.'w' ) TRANSFORM_TO_REAL = .FALSE.
              IF ( tmp(j:j).EQ.'i' ) COORD_INTEGER = .TRUE.
-             IF ( tmp(j:j).EQ.'v' ) VTK_OUTPUT = .TRUE.
-             IF ( tmp(j:j).EQ.'p' ) PLOT_3D_OUTPUT = .TRUE.
-             IF ( tmp(j:j).EQ.'c' ) CGNS_OUTPUT = .TRUE.
-             IF ( tmp(j:j).EQ.'a' ) IS_BINARY = .FALSE.
-             IF ( tmp(j:j).EQ.'t' ) TRANSFORM_TO_REAL = .TRUE.
-             IF ( tmp(j:j).EQ.'r' ) MAKE_TETRAHEDRA = .TRUE.
+             IF ( tmp(j:j).EQ.'v' ) THEN
+                i = i + 1
+                CALL getarg( i, tmp )
+                READ( UNIT=tmp, FMT=NUM_FMT, ERR=7 ) variable_to_render
+             END IF
+             IF ( tmp(j:j).EQ.'d' ) THEN
+                i = i + 1
+                CALL getarg( i, tmp )
+                READ( UNIT=tmp, FMT=NUM_FMT, ERR=6 ) debug_flag
+             END IF
+             IF ( tmp(j:j).EQ.'o' ) THEN
+                i = i + 1
+                CALL getarg( i, tmp )
+                READ( UNIT=tmp, FMT=NUM_FMT, ERR=5 ) interpolation_order
+             END IF
+             IF ( tmp(j:j).EQ.'p' ) THEN
+                i = i + 1
+                CALL getarg( i, tmp )
+                READ( UNIT=tmp, FMT=NUM_FMT, ERR=3 ) preprocess_mode
+             END IF
              IF ( tmp(j:j).EQ.'e' ) THEN
                 i = i + 1
                 CALL getarg( i, tmp )
@@ -379,57 +409,52 @@ CONTAINS
                 CALL getarg( i, tmp )
                 READ( UNIT=tmp, FMT=NUM_FMT, ERR=4 ) eps_max_level
              END IF
+             IF ( tmp(j:j).EQ.'f' ) THEN
+                i = i + 1
+                CALL getarg( i, input_array_name )
+             END IF
           END DO
        ELSE ! ---- file name
           name_counter = name_counter + 1
-          IF (name_counter.GT.MAX_NAMES) THEN
-             WRITE (*,'("Error: too many arguments")')
-             WRITE (*,'(" ")')
-             CALL usage
-          END IF
+          IF (name_counter.GT.MAX_NAMES) &
+               CALL err ("too many names")
           CALL getarg( i, name(name_counter))
        END IF
        i = i + 1
     END DO
-    IF (name_counter.EQ.2) THEN
-       SINGLE_FILE = .TRUE.
-       input_file_name = TRIM(name(1))
-       output_file_name = TRIM(name(2))
-    ELSE IF ((name_counter.EQ.5).OR.(name_counter.EQ.6)) THEN
-       SINGLE_FILE = .FALSE.
-       input_file_name = TRIM(name(1))
-       generic_name = TRIM(name(2))
-       output_file_name = TRIM(name(3))
-       READ( UNIT=name(4), FMT=NUM_FMT, ERR=3 ) begin_station_num
-       READ( UNIT=name(5), FMT=NUM_FMT, ERR=3 ) end_station_num
-       IF (name_counter.EQ.6) &
-            READ( UNIT=name(6), FMT=NUM_FMT, ERR=3 ) step_station_num
+    IF (name_counter.EQ.2) THEN         ! INPUT_RES_NAME & OUTPUT_REN_NAME are present
+       input_res_name = TRIM(name(1))
+       output_ren_name = TRIM(name(2))
+    ELSE IF (name_counter.EQ.1) THEN    ! INPUT_RES_NAME is present
+       input_res_name = TRIM(name(1))
+       output_ren_name = TRIM(name(1))//'.ren'
     ELSE
-       WRITE (*,'("Error: strange number of arguments")')
-       WRITE (*,'(" ")')
-       CALL usage
+       CALL err ("strange number of names")
     END IF
 
     ! default values -------
-    IF ((.NOT.VTK_OUTPUT).AND.(.NOT.PLOT_3D_OUTPUT).AND.(.NOT.CGNS_OUTPUT)) &
-         VTK_OUTPUT = .TRUE.
     ! default values -------
 
     RETURN
-1   WRITE (*,'("Error: strange treshold value")')
-    WRITE (*,'("")')
-    CALL usage
-2   WRITE (*,'("Error: strange treshold variable number")')
-    WRITE (*,'("")')
-    CALL usage
-3   WRITE (*,'("Error: strange station numbers")')
-    WRITE (*,'("")')
-    CALL usage
-4   WRITE (*,'("Error: strange maximum level to use")')
-    WRITE (*,'("")')
-    CALL usage
-  END SUBROUTINE read_file_type
+1   CALL err ("strange treshold value")
+2   CALL err ("strange treshold variable number")
+3   CALL err ("strange preprocessing mode")
+4   CALL err ("strange maximum level to use")
+5   CALL err ("strange interpolation order")
+6   CALL err ("strange user provided input flag")
+7   CALL err ("strange variable number")
+  END SUBROUTINE read_file_type_int
   
+  !------------------------------------------------------------------------------------------------
+  !------------------------------------------------------------------------------------------------
+  ! PRIVATE
+  ! print error message
+  SUBROUTINE err ( msg )
+    CHARACTER*(*) msg
+    WRITE (*,'("Error: ",A)') msg
+    WRITE (*,'("")')
+    CALL usage_int
+  END SUBROUTINE err
   !------------------------------------------------------------------------------------------------
   !------------------------------------------------------------------------------------------------
   ! PRIVATE

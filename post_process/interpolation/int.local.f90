@@ -1,3 +1,5 @@
+! standalone interpolation test
+!
 ! For a given result file and a given file with a properly formatted array
 ! of coordinate points (see module user_array_format in user_array.local.f90
 ! for the format details) it will interpolate function value to these points.
@@ -22,54 +24,77 @@ PROGRAM int
   IMPLICIT NONE
   
   REAL (pr), DIMENSION (:), POINTER :: scl               ! used in READ_SOLUTION
-  INTEGER   :: begin_station_num, end_station_num, &     ! generic numbers in *.res file name
-       step_station_num, station_num, &                  ! 
-       i, j, iargc, &
+  INTEGER   :: i, j, iargc, &
        n_var_i, &                          ! number of integer variables
        db_j_max                            ! maximum level in the tree database
   REAL (pr) :: eps_filter                  ! treshold for the purposes of visualization
   INTEGER :: eps_num, &                    ! treshold is applied to that variable
-       eps_max_level                       ! consider the wavelets up to that level
+       eps_max_level, &                    ! consider the wavelets up to that level
+       variable_to_render                  ! variable to put into .ren file
   
   
   INTEGER, PARAMETER :: MAXLEN = 256                    ! maximum length of command line argument
-  CHARACTER(LEN=FILE_NUM_LEN) :: file_num_str           ! generic file number
-  CHARACTER(LEN=MAXLEN) :: input_file_name, &           ! file names
-       output_file_name, generic_name, tmp, &           !
-       input_array_name                                 !
-  CHARACTER(LEN=1) :: asci_or_binary                    ! control parameters
-  LOGICAL :: VTK_OUTPUT, PLOT_3D_OUTPUT, &              !
-       IS_BINARY, SINGLE_FILE, TRANSFORM_TO_REAL, &     !
-       COORD_INTEGER, MAKE_TETRAHEDRA, &                !
+  CHARACTER(LEN=MAXLEN) :: input_res_name, &            ! file names
+       input_array_name, output_ren_name                !
+  LOGICAL :: SINGLE_FILE, TRANSFORM_TO_REAL, &
+       COORD_INTEGER, MAKE_TETRAHEDRA, &
        CGNS_OUTPUT
-  INTEGER :: INTERPOLATION_MODE                      ! 0-direct, 1-preprocess uniform, 2-preprocess nonuniform
-  INTEGER :: INTERPOLATION_ORDER                     ! 0-linear, 1-3rd order Hermit
   INTEGER :: itmp                                    ! temporal variable
   REAL*8,ALLOCATABLE :: xx_c(:)                      ! coordinates to pass to C subroutines
-  
-  
-!!$  
-!!$  IF( iargc() < 2 ) THEN
-!!$     CALL usage
-!!$  ELSE
-     CALL read_file_type (.FALSE.,VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, eps_filter, eps_num, &
-          SINGLE_FILE, input_file_name, output_file_name, generic_name, &
-          begin_station_num, end_station_num, step_station_num, &
-          eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT)
 
-     INTERPOLATION_MODE = 1
-     INTERPOLATION_ORDER = 0
-!!$  END IF
+  INTEGER :: PREPROCESS_MODE                         ! mode: 0 - direct
+  !                                                          1 - preprocess uniform grid,
+  !                                                          2 - preprocess nonuniform grid
+  !                                                          3 - preprovess .res -> .ren for the volume renderer
+  
+  INTEGER :: INTERPOLATION_ORDER                     ! 0-linear, 1-3rd order Hermit
+  
+  INTEGER :: debug_flag                              ! debug_flag: READ_INPUT_ARRAY in user_array.local.f90 for details
+  !                                                               ( 0 - user provided format, 1 - RES_IO format,
+  !                                                                 2 - predefined diagonal with file writing/reading,
+  !                                                                 3 - predefined diagonal without reading from file,
+  !                                                                 4 - no array, preprocess for rendering only )
+  
+  IF( iargc() < 1 ) THEN
+     CALL usage_int
+  ELSE
+     CALL read_file_type_int( eps_filter, eps_num, eps_max_level, &
+          input_res_name, input_array_name, output_ren_name, variable_to_render, &
+          TRANSFORM_TO_REAL, COORD_INTEGER, &
+          PREPROCESS_MODE, INTERPOLATION_ORDER, debug_flag )
+  END IF
+!!$  PRINT *, 'eps_filter=',eps_filter,', eps_num=',eps_num,', eps_max_level=',eps_max_level, &
+!!$       '|res=',TRIM(input_res_name),'|arr=',TRIM(input_array_name),'|ren=',TRIM(output_ren_name),'|', &
+!!$       ', v=',variable_to_render
+!!$  WRITE (*,'("TRANSFORM_TO_REAL=",L,", COORD_INTEGER=",L,", INTERPOLATION_ORDER=",I2)') &
+!!$       TRANSFORM_TO_REAL, COORD_INTEGER, INTERPOLATION_ORDER
+!!$  WRITE (*,'("PREPROCESS_MODE=",I2,", debug_flag=",I2)') &
+!!$       PREPROCESS_MODE, debug_flag
+  
+  !-- test parameter compatibility
+  IF ( ((LEN(TRIM(input_array_name)).GT.0).AND.(PREPROCESS_MODE.EQ.3)) .OR.&   ! input_array_name is not required
+       ((LEN(TRIM(input_array_name)).GT.0).AND.(debug_flag.GT.2))      .OR.&   ! ...
+       ((LEN(TRIM(input_array_name)).EQ.0).AND.(PREPROCESS_MODE.NE.3)) .OR.&   ! input_array_name is required
+       ((LEN(TRIM(input_array_name)).EQ.0).AND.(debug_flag.LE.2))          &   ! ...
+       ) THEN
+     WRITE (*,'("incompatible set of parameters")')
+     CALL usage_int
+  END IF
 
   
 
-  !input_file_name='../../TestCases/SmallVortexArrayTest1/results/ccase_small_vortex_array.2D.0006.res'
-  input_file_name='../../TestCases/EllipticTest1/results/cx.0000.res'
-  CALL read_solution( scl, DO_RESTART_FALSE, TRIM(input_file_name), DO_READ_ALL_VARS_TRUE )
-  tmp = TRIM(output_file_name)
+  CALL read_solution( scl, DO_RESTART_FALSE, TRIM(input_res_name), DO_READ_ALL_VARS_TRUE )
   
   n_var = SIZE(u_variable_names(:))     !
   n_var_i = 0                           ! all the variables are considered to be real
+
+  IF ( (PREPROCESS_MODE.EQ.3).AND.&                       ! test if -v flag makes sense
+       ((variable_to_render.LE.0).OR.&
+       (variable_to_render.GT.n_var)) ) THEN
+     WRITE (*,'("strange variable to render:",I3," out of ",I3)') variable_to_render, n_var
+     STOP 1
+  END IF
+
   IF (.NOT.ALLOCATED(xx_c)) &
        ALLOCATE(xx_c(0:MAXVAL(nxyz(1:dim))))
   
@@ -86,11 +111,11 @@ PROGRAM int
   END DO
 
   ! initialize tree database
-  CALL DB_declare_globals ( mxyz, prd*0, j_mn, db_j_max, dim, n_var, n_var_i )
+  CALL DB_declare_globals( mxyz, prd*0, j_mn, db_j_max, dim, n_var, n_var_i )
   ! filter wavelet coefficients before the transform
-  CALL aux__1 ( n_var, prd, eps_filter, eps_num, eps_max_level )
+  CALL aux__1( n_var, prd, eps_filter, eps_num, eps_max_level )
   ! perform inverse wavelet transform if required
-  CALL aux_0
+  CALL aux_0 ( TRANSFORM_TO_REAL )
   
   WRITE (*,'("-------------------------------------------------")')
   DO i=1,n_var
@@ -102,48 +127,46 @@ PROGRAM int
   IF (COORD_INTEGER) itmp = 1
   DO i=1,dim
      xx_c(0:nxyz(i)) = xx(0:nxyz(i),i)
-     CALL DB_amr_set_coordinates ( itmp, nxyz(i), i, xx_c )
+     CALL DB_amr_set_coordinates( itmp, nxyz(i), i, xx_c )
   END DO
   
+  
 
-  ! read user provided array of points to interpolate into
-  CALL read_input_array (XSIZE, VAR_SIZE, xarray, farray, which_var)
+  ! read user provided array of points to interpolate into:
+  !   DEBUG_FLAG=0 - user provided format for data in INPUT_ARRAY_NAME file
+  !   DEBUG_FLAG=1 - RES_IO format for data in INPUT_ARRAY_NAME file
+  !   DEBUG_FLAG=2 - predefined diagonal with INPUT_ARRAY_NAME file writing/reading
+  !   DEBUG_FLAG=3 - predefined diagonal without reading from file
+  !   DEBUG_FLAG=4 - no array, preprocess for rendering only
+  CALL read_input_array( XSIZE, VAR_SIZE, xarray, farray, which_var, input_array_name, debug_flag )
   
   
   ! add all significant nodes and make the data non-periodic
-  CALL aux_1 ( n_var, prd, eps_max_level, db_j_max )
+  CALL aux_1( n_var, prd, eps_max_level, db_j_max )
   ! clear the memory after READ_SOLUTION
-  CALL aux_2 ( scl )
+  CALL aux_2( scl )
 
-  PRINT *, ' '
-  PRINT *, '--- DIRECT ----------------------------------------------'
-  CALL DB_interpolate (xarray, farray, dim, XSIZE, which_var, VAR_SIZE, INTERPOLATION_MODE*0, INTERPOLATION_ORDER)
-  WRITE (*,*) 'farray(:,:)='
-  DO i=1,XSIZE
-     WRITE (*,'(E12.5,X,100E12.5)') xarray(1,i), farray(:,i)
-  END DO
-  PRINT *, '--------------------------------------------------------'
-  PAUSE
+
+  ! the main subroutine
+  ! INTERPOLATION_ORDER=0 - linear interpolation
+  ! INTERPOLATION_ORDER=1 - 3rd order Hermit interpolation
+  ! PREPROCESS_MODE=0     - direct interpolation to each point
+  ! PREPROCESS_MODE=1     - preprocess (uniform grid only)
+  ! PREPROCESS_MODE=2     - preprocess (all grid types)
+  ! PREPROCESS_MODE=3     - .res -> .ren for the volume renderer for the variable # VARIABLE_TO_RENDER
+  CALL DB_interpolate( xarray, farray, dim, XSIZE, which_var, VAR_SIZE, &
+       PREPROCESS_MODE, INTERPOLATION_ORDER, &
+       variable_to_render, TRIM(output_ren_name), LEN(TRIM(output_ren_name)) )
   
-  PRINT *, ' '
-  PRINT *, '--- PREPROCESS UNIFORM ----------------------------------'
-  CALL DB_interpolate (xarray, farray, dim, XSIZE, which_var, VAR_SIZE, INTERPOLATION_MODE*0+1, INTERPOLATION_ORDER)
-  WRITE (*,*) 'farray(:,:)='
-  DO i=1,XSIZE
-     WRITE (*,'(E12.5,X,100E12.5)') xarray(1,i), farray(:,i)
-  END DO
-  PRINT *, '--------------------------------------------------------'
-  PAUSE
   
-  PRINT *, ' '
-  PRINT *, '--- PREPROCESS NON-UNIFORM ------------------------------'
-  CALL DB_interpolate (xarray, farray, dim, XSIZE, which_var, VAR_SIZE, INTERPOLATION_MODE*0+2, INTERPOLATION_ORDER)
-  WRITE (*,*) 'farray(:,:)='
-  DO i=1,XSIZE
-     WRITE (*,'(E12.5,X,100E12.5)') xarray(1,i), farray(:,i)
-  END DO
-  PRINT *, '--------------------------------------------------------'
-  
+  IF ((PREPROCESS_MODE.NE.3).AND.(debug_flag.NE.4)) THEN
+     ! print the interpolation output
+     WRITE (*,*) 'farray(:,:)='
+     DO i=1,XSIZE
+        WRITE (*,'(E12.5,X,100E12.5)') xarray(1,i), farray(:,i)
+     END DO
+  END IF
+
   DEALLOCATE (xx_c)
   CALL clean_input_array
   
