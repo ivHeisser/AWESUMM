@@ -1,10 +1,19 @@
+/*----------------------------------------------------------------*/
+/*     Tree Structured Database                                   */
+/*                                                                */
+/*     Developed by Alexei Vezolainen                             */
+/*                                                                */
+/*     Please respect all the time and work                       */
+/*     that went into the development of the code.                */
+/*                                                                */
+/*----------------------------------------------------------------*/
 #ifndef DATABASE_TLL_TREE_H
 #define DATABASE_TLL_TREE_H
 
 /* a simplified version of visualization tree */
+#include <stdio.h>
 #include <vector>
 #include "tree.h"       // DIM_MAX
-#define MAXJ 7          // get_cell()
 
 class Tll_simple {
 private:
@@ -30,7 +39,7 @@ class Tll_tree {
   Tll_tree (const std::vector< std::vector<bool> >&,
 	    const std::vector< int >&,
 	    const std::vector< int >&,
-	    const int);
+	    const int, const bool allocate_iblock=0);
   ~Tll_tree ();
 /*   void print_tree () const; */
 /*   void print_data () const; */
@@ -46,6 +55,7 @@ class Tll_tree {
 /*   std::vector <int> nol; // number of nodes of different levels */
   Tll *cell;             // AMR tree
   int *iblock;           // AMR tree block for rendering (of size nd*chnum)
+  float *fblock;         // AMR tree block for rendering (of size nd*chnum)
 /*   Bll *block;            // AMR tree data, for rendering */
   int nd;                // data storage length (number of data cells)
   int nolt;              // tree storage length (number of cells)

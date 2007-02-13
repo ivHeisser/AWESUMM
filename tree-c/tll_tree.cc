@@ -1,3 +1,12 @@
+/*----------------------------------------------------------------*/
+/*     Tree Structured Database                                   */
+/*                                                                */
+/*     Developed by Alexei Vezolainen                             */
+/*                                                                */
+/*     Please respect all the time and work                       */
+/*     that went into the development of the code.                */
+/*                                                                */
+/*----------------------------------------------------------------*/
 #include <string>
 #include "stdio.h"
 #include "stdlib.h"
@@ -94,8 +103,8 @@ int Tll_tree::get_cell ( const int& b_, const int* xyz ) {
 Tll_tree::Tll_tree (const std::vector< std::vector<bool> > & tll_info,
 		    const std::vector< int > & tll_info_len,
 		    const std::vector< int > & tll_cell,
-		    const int dim ) :
-	   nolt(0), nd(0), chnum(2), dimension(dim)
+		    const int dim, const bool allocate_iblock ) :
+  nolt(0), nd(0), chnum(2), dimension(dim), cell(0), iblock(0)
 {
   for (int i=1; i<dim; ++i)                              // number of children
     chnum <<= 1;
@@ -161,18 +170,15 @@ Tll_tree::Tll_tree (const std::vector< std::vector<bool> > & tll_info,
   }
   printf ("\n");
 #endif
-  
-  iblock = (int*) malloc ( sizeof(int)*nd*chnum );    // allocate data blocks
- 
-  // copy data for rendering according to cell info
-  int ind_max = nd*chnum;
-  for ( int ind=0; ind<ind_max; ++ind ) {              // loop trough each data block
-    iblock [ind] = tll_cell[ind];
-//     if (ind == 306*chnum) {
-//       printf ("iblock[306*%d] =  %d\n",chnum, iblock[ind]);
-//     }
-  }
 
+  if (allocate_iblock) {
+    iblock = (int*) malloc ( sizeof(int)*nd*chnum );    // allocate data blocks
+    
+    // copy data for rendering according to cell info
+    int ind_max = nd*chnum;
+    for ( int ind=0; ind<ind_max; ++ind )                // loop trough each data block
+      iblock [ind] = tll_cell[ind];
+  }
 
 }
 
@@ -184,6 +190,9 @@ Tll_tree::~Tll_tree () {
   free (iblock);
   free (cell);
 }
+
+
+
 
 // //
 // // write AMR tree into two files: tree, data

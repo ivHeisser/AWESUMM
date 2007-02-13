@@ -90,7 +90,8 @@ class AMR {
   void set_coord_vector (const int, const int, const Value*);            // set coordinates xx()
   void set_point_data_names (const int, char*);                          // set data names
   void set_param (const int c_) { IS_TETRAHEDRA = (bool) c_; }
-  void interpolate (const Value*const, Value*, const int, const int*const, const int, const bool, const int);
+  void interpolate (const Value*const, Value*, const int, const int*const, const int, const bool, const int,
+		    const char* renname="", const int renvar=-1);
 
   inline float get_fcoord (int*, int);      // transform integer coordinates into float (for Forest::interpolate)
   //  inline std::vector< std::vector<float> >& get_xx () { return &xx; }

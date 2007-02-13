@@ -188,10 +188,14 @@ extern "C"
     mode      - 0 - direct interpolation, good for small arrays of x ( general approach )
     ...       - 1 - use preprocessing, good for large arrays ( uniform coordinates only )
     ...       - 2 - use preprocessing, good for large arrays ( general approach )
-    order     - order of interpolation (0-linear) */
+    order     - order of interpolation (0-linear)
+    vtr       - variable # to put into .ren file for the volume renderer
+    vtn       - name of the .ren file
+    vtl       - length of the .ren file  */
   void DB_INTERPOLATE (const Value*const x, Value* f, const int*const x_dim, const int* const x_size,
 		       const int*const vars, const int*const vars_size,
-		       const int* const mode, const int* const order);
+		       const int* const mode, const int* const order,
+		       const int* const vtr, const char*const vtn, const int* const vtl);
   
 
 

@@ -319,10 +319,14 @@ void DB_AMR_CGNS_WRITE (const char* c, const int* const clen, const char* ft, co
   ...       - 1 - use preprocessing, good for large arrays ( uniform coordinates only )
   ...       - 2 - use preprocessing, good for large arrays ( general approach )
   order     - order of interpolation (0-linear)
+  vtr       - variable # to put into .ren file for the volume renderer
+  vtn       - name of the .ren file
+  vtl       - length of the .ren file
   ----------------------------------------------------------------------*/
 void DB_INTERPOLATE (const Value*const x, Value *f, const int*const x_dim, const int* const x_size,
 		     const int*const vars, const int*const vars_size,
-		     const int* const mode, const int* const order)
+		     const int* const mode, const int* const order,
+		     const int* const vtr, const char*const vtn, const int* const vtl)
 {
   if (*x_dim != g->DIM_NUM) {
     fprintf (stderr, "Error: DB_interpolate ()\n");
@@ -357,6 +361,15 @@ void DB_INTERPOLATE (const Value*const x, Value *f, const int*const x_dim, const
     // preprocess, then interpolate
     amr->interpolate ( x, f, *x_size, vars, *vars_size, false, *order );
     break;
+  case 3: {
+    // preprovess .res -> .ren for the volume renderer
+    char* name=new char[*vtl+1];
+    strncpy ( name, vtn, *vtl );
+    name[*vtl]='\0';
+    amr->interpolate ( x, f, *x_size, vars, *vars_size, false, *order, name, *vtr-1 );
+    delete [] name;
+    break;
+  }
   default:
     fprintf (stderr, "Error: DB_interpolate ()\n");
     fprintf (stderr, "use mode 0, 1, or 2, not %d\n",*mode);

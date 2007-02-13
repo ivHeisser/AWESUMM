@@ -1611,15 +1611,25 @@ void AMR::fill_record_vector () {
 
 //------------------------------------------------------------------------------------------------------
 // Interpolate function values to the given locations
+// default values: renname="" and renvar=-1
+// use renvar>=0 to write .ren file for the volume rendering for that variable
 //------------------------------------------------------------------------------------------------------
 void AMR::interpolate (const Value*const x, Value* f_out, const int xsize, const int*const vars, const int vsize,
-		       const bool grid_is_uniform, const int order)
+		       const bool grid_is_uniform, const int order, const char* renname, const int renvar)
 {
 #ifdef DATABASE_TLL_TREE_H
   if ((g->DIM_NUM != 2)&&(g->DIM_NUM != 3)) {
     fprintf (stderr, "AMR::interpolate() has been designed for dimensions 2 and 3 only\n");
     exit (1);
   }
+
+  // open .ren file for the renderer
+  FILE *fren;
+  if (renvar >= 0)
+    if ((fren = fopen (renname,"w")) == 0) {
+      fprintf(stderr,  "Error: opening file: %s\n", renname);
+      exit(1);
+    }
   
   // count the number of points
   set_points_plot3d (0);
@@ -1735,7 +1745,10 @@ void AMR::interpolate (const Value*const x, Value* f_out, const int xsize, const
   
   
   // allocate AMR tree for a quick search
-  Tll_tree *tll_tree = new Tll_tree( tll_info, tll_info_len, tll_cell, g->DIM_NUM );
+  bool allocate_iblock = 1;
+  if (renvar >= 0)
+    allocate_iblock = 0;
+  Tll_tree *tll_tree = new Tll_tree( tll_info, tll_info_len, tll_cell, g->DIM_NUM, allocate_iblock );
   //  Node** box = new Node* [g->LEAVES+1];           // bounding box for a point
   float* f_tmp = new float [g->LEAVES+1];             // temporal output for linear interpolation
   int xyz[DIM_MAX];                                   // corresponding to fxyz integer coordinates
@@ -1748,115 +1761,129 @@ void AMR::interpolate (const Value*const x, Value* f_out, const int xsize, const
   box_list.clear ();
   next_box_list.clear ();
   
-
-  int tree_size = 1 << jmax;
-
-  int ii = 0, iii = 0, tmp;
-  float
-    inv_spacing [DIM_MAX],                                   // uniform mesh spacing
-    zero[DIM_MAX];                                           // '0' corner real coordinates
-  for ( dim=0; dim<g->DIM_NUM; ++dim ) {
-    inv_spacing[dim] =  1.0 / ( xx[dim][1] - xx[dim][0] );
-    zero[dim] = xx[dim][0];
+  // write .ren file for the renderer
+  if (renvar >= 0) {
+    char const c[] = "REN";
+    fwrite ( c, sizeof(char), 3, fren );                    // 'REN'
+    fwrite ( &g->DIM_NUM, sizeof(int), 1, fren );           //  dim
+    fwrite ( namrt, sizeof(int), g->DIM_NUM, fren );        //  mxyz[dim]
+    fwrite ( &nolt, sizeof(int), 1, fren );                 //  tree_length
+    fwrite ( &cells, sizeof(int), 1, fren );                //  data_length/(LEAVES+1)
+    fwrite ( &jmax, sizeof(int), 1, fren );                 //  jmax
+    fwrite ( tll_tree->cell, sizeof(Tll), nolt, fren );     //  tree[tree_length]
+    float* fdata = new float [tll_cell.size()];
+    float fmin, fmax, div=1.0;
+    fmin = fmax = narray[ tll_cell[0] ]->val[renvar];
+    for (int i=0; i<tll_cell.size(); ++i) {
+      fdata[i] = narray[ tll_cell[i] ]->val[renvar];
+      if (fdata[i] > fmax) fmax = fdata[i];
+      if (fdata[i] < fmin) fmin = fdata[i];
+    }
+    div /= (fmax-fmin);
+    for (int i=0; i<tll_cell.size(); ++i)
+      fdata[i] = (fdata[i] - fmin)*div;
+    fwrite ( fdata, sizeof(float), tll_cell.size(), fren ); //  data[data_length]
+    delete [] fdata;
   }
+
   
+  // skip the interpolation part for .ren preprocessing
+  if (renvar < 0)
+    {
+      int tree_size = 1 << jmax;
+      
+      int ii = 0, iii = 0, tmp;
+      float
+	inv_spacing [DIM_MAX],                                   // uniform mesh spacing
+	zero[DIM_MAX];                                           // '0' corner real coordinates
+      for ( dim=0; dim<g->DIM_NUM; ++dim ) {
+	inv_spacing[dim] =  1.0 / ( xx[dim][1] - xx[dim][0] );
+	zero[dim] = xx[dim][0];
+      }
+      
 #ifdef EBUG
-  printf ("\tgrid_is_uniform == %d\n",grid_is_uniform);
-#endif
-
-
-  for (int ixsize=0; ixsize<xsize; ++ixsize) {
-    
-    int tll_tree_number = 0;
-
-#ifdef EBUG
-    printf ("x = ");
-#endif
-    for ( dim=0; dim<g->DIM_NUM; ++dim, ++ii ) {
-      fxyz[dim] = x[ii];                                          // copy coordinate vector
-      if (grid_is_uniform)
-	xyz[dim] = (int) (inv_spacing[dim] * (x[ii]-zero[dim]));    // get uniform integer coordinate
-      else                                                          // non-uniform ...
-	xyz[dim] = locate_in_array 
- 	  ( fxyz[dim], xx[dim], g->FINEST_MESH[dim] );
-#ifdef EBUG
-      printf ("%f(%d <-- %f) ",x[ii],xyz[dim],inv_spacing[dim] * (x[ii]-zero[dim]));
+      printf ("\tgrid_is_uniform == %d\n",grid_is_uniform);
 #endif
       
-      // locate tree for the current dimension
-      tmp = 0;
-      for (int i=1; i<mx[dim].size(); ++i) {
-	if (x[ii] <= mx[dim][i]) {
+      for (int ixsize=0; ixsize<xsize; ++ixsize) {
+	
+	int tll_tree_number = 0;
+	
 #ifdef EBUG
-	  printf ("{mx=%f}",mx[dim][i]);
+	printf ("x = ");
 #endif
-	  tmp = i-1;
-	  break;
+	for ( dim=0; dim<g->DIM_NUM; ++dim, ++ii ) {
+	  fxyz[dim] = x[ii];                                          // copy coordinate vector
+	  if (grid_is_uniform)
+	    xyz[dim] = (int) (inv_spacing[dim] * (x[ii]-zero[dim]));    // get uniform integer coordinate
+	  else                                                          // non-uniform ...
+	    xyz[dim] = locate_in_array 
+	      ( fxyz[dim], xx[dim], g->FINEST_MESH[dim] );
+#ifdef EBUG
+	  printf ("%f(%d <-- %f) ",x[ii],xyz[dim],inv_spacing[dim] * (x[ii]-zero[dim]));
+#endif
+	  
+	  // locate tree for the current dimension
+	  tmp = 0;
+	  for (int i=1; i<mx[dim].size(); ++i) {
+	    if (x[ii] <= mx[dim][i]) {
+#ifdef EBUG
+	      printf ("{mx=%f}",mx[dim][i]);
+#endif
+	      tmp = i-1;
+	      break;
+	    }
+	  }
+	  tll_tree_number += tmp * i_p[dim];
+	  // ammend integer coordinate for the case of upper tree boundary
+	  if ( (tmp+1)*tree_size == xyz[dim] ) {
+	    xyz[dim] --;
+#ifdef EBUG
+	    printf ("/ammended for the upper boundary to %d/n",xyz[dim]);
+#endif
+	  }
 	}
-      }
-      tll_tree_number += tmp * i_p[dim];
-      // ammend integer coordinate for the case of upper tree boundary
-      if ( (tmp+1)*tree_size == xyz[dim] ) {
-	xyz[dim] --;
 #ifdef EBUG
-	printf ("/ammended for the upper boundary to %d/n",xyz[dim]);
+	printf ("\n\ttll_tree_number = %d\n",tll_tree_number);
 #endif
-      }
-    }
+	int ci;
+	ci = tll_tree->get_cell ( tll_tree_number, xyz );
+	
+	
 #ifdef EBUG
-    printf ("\n\ttll_tree_number = %d\n",tll_tree_number);
+	printf ("\tdata index  %d <-> %d\n",ci,tll_tree->iblock [ci*(g->LEAVES+1)]);
 #endif
-    int ci;
-    ci = tll_tree->get_cell ( tll_tree_number, xyz );
-    
-    
+	Node* box[1<<DIM_MAX];
+	for (int i=0; i<=g->LEAVES; ++i) {
+	  box[i] = narray [ tll_tree->iblock [ci*(g->LEAVES+1) + i] ];
 #ifdef EBUG
-    printf ("\tdata index  %d <-> %d\n",ci,tll_tree->iblock [ci*(g->LEAVES+1)]);
+	  printf ("/%d+%d/",tll_tree->iblock [ci*(g->LEAVES+1) + i], box[i]->ii[0]);
 #endif
-    Node* box[1<<DIM_MAX];
-    for (int i=0; i<=g->LEAVES; ++i) {
-      box[i] = narray [ tll_tree->iblock [ci*(g->LEAVES+1) + i] ];
+	}
 #ifdef EBUG
-      printf ("/%d+%d/",tll_tree->iblock [ci*(g->LEAVES+1) + i], box[i]->ii[0]);
+	printf ("\n");
+	printf ("box: [ ");
+	for (int i=0; i<=g->LEAVES; ++i) {
+	  printf ("( ");
+	  for (int dim=0; dim<g->DIM_NUM; ++dim)
+	    printf ("%d ",box[i]->ii[dim]);
+	  printf (")");
+	}
+	printf ("]\n");
 #endif
-    }
-#ifdef EBUG
-    printf ("\n");
-    printf ("box: [ ");
-    for (int i=0; i<=g->LEAVES; ++i) {
-      printf ("( ");
-      for (int dim=0; dim<g->DIM_NUM; ++dim)
-	printf ("%d ",box[i]->ii[dim]);
-      printf (")");
-    }
-    printf ("]\n");
-#endif
+	
+	// second variable to be deleted from f->interpolate_to_box()
+	if (order == 0)
+	  f->interpolate_to_box ( box, 0, f_tmp, vars, vsize, fxyz, xx,
+				  iii, f_out );
+	else
+	  f->interpolate_to_box_h ();
+	
+	
+	//exit (1);
+      } // of for (int ixsize=0; ixsize<xsize; ++ixsize)
+    } // of if (renvar < 0)
 
-    // 2 var to be deleted from f->interpolate_to_box()
-    if (order == 0)
-      f->interpolate_to_box ( box, 0, f_tmp, vars, vsize, fxyz, xx,
-			      iii, f_out );
-    else
-      f->interpolate_to_box_h ();
-    
-    
-    //exit (1);
-  } // of for (int ixsize=0; ixsize<xsize; ++ixsize)
-
-
-#ifdef EBUG1
-  printf ("xsize=%d, vsize=%d\n",xsize,vsize);
-  printf ("vars:\n");
-  for (int i=0; i<vsize; ++i)
-    printf (" %d ",vars[i]);
-  printf ("\nx:\n");
-  ii=0;
-  for (int i=0; i<xsize; ++i) {
-    for (int j=0; j<g->DIM_NUM; ++j, ++ii)
-      printf (" %f ",x[ii]);
-    printf ("\n");
-  }
-#endif
 
   // deallocate all the lists
   //  delete [] box;
@@ -1866,8 +1893,9 @@ void AMR::interpolate (const Value*const x, Value* f_out, const int xsize, const
   size = 0;
   cells = 0;
 
-//   fprintf (stderr, "AMR::interpolate () is not ready\n");
-//   exit (1);
+  // close .ren file for the renderer
+  if (renvar >= 0)
+    fclose (fren);
 
 #else /* DATABASE_TLL_TREE_H */
   fprintf (stderr, "To use AMR::interpolate () define USE_TLL_TREE while compiling\n");
@@ -1875,6 +1903,7 @@ void AMR::interpolate (const Value*const x, Value* f_out, const int xsize, const
 #endif /* DATABASE_TLL_TREE_H */
 }
 
+// -----------------------------------------------------------------------------------------
 // return index in array
 int AMR::locate_in_array (const float& f, const std::vector<float>& xx, const int& xxmax) {
 
