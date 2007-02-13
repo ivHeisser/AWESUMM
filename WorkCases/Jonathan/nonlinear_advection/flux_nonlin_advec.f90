@@ -23,8 +23,8 @@ MODULE hyperbolic_solver
 
   REAL (pr) :: nu, dt_hyp, cfl_hyper, a_s, limiter
   REAL (pr), DIMENSION (:), ALLOCATABLE :: vMask
-  REAL (pr), DIMENSION (:,:), ALLOCATABLE :: v_back(:,:), v_for(:,:)
-  LOGICAL, DIMENSION (:), ALLOCATABLE :: replace
+  REAL (pr), DIMENSION (:,:), ALLOCATABLE :: v_back, v_for, a_for, a_back
+
 
 
 CONTAINS
@@ -91,6 +91,41 @@ CONTAINS
 !!$    
 
   END SUBROUTINE hyper_pre_process
+
+  SUBROUTINE visc_coeff (uMin,uMax,n)
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: n
+    REAL (pr), DIMENSION (n), INTENT (IN) :: uMin,uMax
+    REAL (pr), DIMENSION (n) :: uMinFor, uMinBack,uMaxFor,uMaxBack
+    INTEGER :: i
+
+
+    IF(ALLOCATED(a_back)) DEALLOCATE(a_back)
+    ALLOCATE(a_back(1:n,1:dim))
+    IF(ALLOCATED(a_for)) DEALLOCATE(a_for)
+    ALLOCATE(a_for(1:n,1:dim))
+
+    
+
+    CALL shift_by(uMin, uMinFor, n, 1, 1)
+    CALL shift_by(uMin, uMinBack, n, 1, -1)
+    CALL shift_by(uMax, uMaxFor, n, 1, 1)
+    CALL shift_by(uMax, uMaxBack, n, 1, -1)
+
+    DO i=1,n
+       IF (v_for(i,1) > 1.0_pr) THEN
+          a_for(i,1) = MIN(uMin(i), uMinFor(i))
+       ELSE
+          a_for(i,1) = MAX(uMax(i), uMaxFor(i))
+       END IF
+       IF (v_back(i,1) > 1.0_pr) THEN
+          a_back(i,1) = MIN(uMin(i), uMinBack(i))
+       ELSE
+          a_back(i,1) = MAX(uMax(i), uMaxBack(i))
+       END IF
+    END DO
+
+  END SUBROUTINE visc_coeff
 
   FUNCTION phiFlux(r, n)
     IMPLICIT NONE
@@ -184,15 +219,15 @@ SUBROUTINE hyperbolic(uh, ng, rhs)
 
   IF (limiter >= 0) THEN
      F(1:ng,1:n_integrated) = uh(1:ng,1:n_integrated)
-     CALL c_diff_fast(F(1:ng,1:n_integrated), du_back(1:n_integrated,1:ng,1:dim), d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 2, 10, 1, 1, 1) 
-     CALL c_diff_fast(F(1:ng,1:n_integrated),du_for(1:n_integrated,1:ng,1:dim),d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 4, 10, 1, 1, 1) 
+     CALL c_diff_fast(F(1:ng,1:n_integrated), du_back(1:n_integrated,1:ng,1:dim), d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 2, 10, n_integrated, 1, n_integrated) 
+     CALL c_diff_fast(F(1:ng,1:n_integrated),du_for(1:n_integrated,1:ng,1:dim),d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 4, 10, n_integrated, 1, n_integrated) 
 
      DO ieq=1,n_integrated
         ! Calculate second order derivative
         shift=(ieq-1)*ng
         rhs(shift+1:shift+ng) = rhs(shift+1:shift+ng) &
-             - 0.5_pr*(1.0_pr-v_back(1:ng,1))*du_back(ieq,1:ng,1) &
-             + 0.5_pr*(1.0_pr-v_for(1:ng,1))*du_for(1,1:ng,1) 
+             - 0.5_pr*(1.0_pr-v_back(1:ng,1))*a_back(1:ng,1)*du_back(ieq,1:ng,1) &
+             + 0.5_pr*(1.0_pr-v_for(1:ng,1))*a_for(1:ng,1)*du_for(ieq,1:ng,1) 
      END DO
   END IF
 END SUBROUTINE hyperbolic
@@ -215,8 +250,8 @@ SUBROUTINE hyperbolic_diag(rhs, ng)
         ! Calculate second order derivative
         shift=(ieq-1)*ng
         rhs(shift+1:shift+ng) = rhs(shift+1:shift+ng) &
-             - 0.5_pr*(1.0_pr-v_back(1:ng,1))*du_back(ieq,1:ng,1) &
-             + 0.5_pr*(1.0_pr-v_for(1:ng,1))*du_for(1,1:ng,1) 
+             - 0.5_pr*(1.0_pr-v_back(1:ng,1))*a_back(1:ng,1)*du_back(ieq,1:ng,1) &
+             + 0.5_pr*(1.0_pr-v_for(1:ng,1))*a_for(1:ng,1)*du_for(ieq,1:ng,1) 
      END DO
   END IF
 END SUBROUTINE hyperbolic_diag
@@ -1198,6 +1233,7 @@ CONTAINS
     REAL (pr), DIMENSION (n,neq), INTENT(INOUT) :: u
 
     CALL hyper_pre_process(u,n,neq)
+    CALL visc_coeff(u(:,1),u(:,1),n)
 
   END SUBROUTINE pre_time_step
 
