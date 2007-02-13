@@ -55,6 +55,7 @@ clean:
 	@\rm -rf $(CLEANFLS); \
 	(cd view_spectra && gmake clean); \
 	(cd visualization && gmake clean); \
+	(cd interpolation && gmake clean); \
 	(cd convert_output_format && gmake clean); \
 	(cd transform_test && gmake clean)
 
@@ -62,6 +63,7 @@ distclean:
 	@\rm -rf $(CLEANFLS) c_wlt_inter.out; \
 	(cd view_spectra && gmake distclean); \
 	(cd visualization && gmake distclean); \
+	(cd interpolation && gmake distclean); \
 	(cd convert_output_format && gmake distclean); \
 	(cd transform_test && gmake distclean)
 

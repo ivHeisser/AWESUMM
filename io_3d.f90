@@ -9,9 +9,9 @@ MODULE io_3D
        read_command_line_input,       &
        read_input,                    &
        read_input_finalize,           &
-       read_solution,                 &
+       read_solution,                 &  ! read .res file
        read_solution_dim,             &
-       save_solution
+       save_solution                     ! write .res file
 
 
   PRIVATE :: open_file_aux,           &
@@ -771,6 +771,8 @@ CONTAINS
     END IF
     CLOSE(10)
   END SUBROUTINE  read_solution_dim
+
+
   !--------------------------------------------------------------------------------------------
   !
   ! Read in solution file. Used for restarting 
