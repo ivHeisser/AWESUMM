@@ -1,0 +1,23 @@
+The directory contains the source files to build
+non-adaptive code for turbulent statistics:
+post_process/view_spectra/c_wlt_turbstats.out
+
+To build the code indicate required DB and CASE and type in this directory, e.g.
+
+	( cd ../..; gmake DB=db_wrk \
+	  CASE=TestCases/SmallVortexArrayTest1/case_small_vortex_array spectrum )
+
+
+
+
+
+Some testing is available. To run the tests,
+        make tests
+
+Test logs in the directory adaptive/TEST_LOGS/
+	RUN.log		- minimum info regarding test success
+	all.log		- output and error streams of gmake commands
+
+To remove test logs, clean the results and executables,
+        make distclean
+
