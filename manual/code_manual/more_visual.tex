@@ -4,8 +4,8 @@
 A tool is available to transform AWCM code result files into
 VTK or PLOT3D formats for further visualization with
 ParaView, VisIt, Tecplot, or similar software. To compile the
-tool, specify the database type and the case name as usual; 
-the compilation target will be \verb|vis| instead of 
+tool, specify the database type and the case name as usual;
+the compilation target will be \verb|vis| instead of
 \verb|wlt_3d|.. The tool will be found in the test case
 executable directory, e.g in \verb|TestCases/CASE_NAME/| under
 some generic name \verb|res2vis_DATABASE_CASE.out|.
@@ -28,7 +28,8 @@ For binary files, file structure has to be specified manually as
 \subsubsection{complete manual of res2vis}
 \begin{verbatim}
 Usage: res2vis [OPTIONS] [IN_FILE] [OUT_FILE]
-       res2vis [OPTIONS] [IN_DIR] [IN_FILE] [OUT_DIR] [STATION_BEGIN] [STATION_END] [STEP]
+       res2vis [OPTIONS] [IN_DIR] [IN_FILE] [OUT_DIR] [STATION_BEGIN]
+               [STATION_END] [STEP]
 Data options:
   -t                     apply inverse wavelet transform to show the data values
                          (wavelet coefficients are displayed by default)
@@ -44,7 +45,8 @@ Additional filtering, before the transform:
   -l  maximum_level_to_use
 Files:
   input_result_file  output_filename
-  input_directory  generic_input_filename  output_directory  first_station  last_station  step
+  input_directory  generic_input_filename  output_directory  first_station
+  last_station  step
 Example:
   res2vis -vpa -e 0.15 4 ../res/input.0001.res  out
     produce both VTK and plot3D ASCI files (out.vtk, out.q, out.xyz)
@@ -56,6 +58,3 @@ Example:
     (in.0000.res, in.0003.res, in.0006.res)
 \end{verbatim}
 % end of complete manual of res2vis
-
-
-
