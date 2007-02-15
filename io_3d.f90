@@ -51,31 +51,31 @@ CONTAINS
     USE wlt_trns_vars      ! TYPE_DB
     USE sizes              ! nwlt
     USE misc_vars          ! datafile_formatted
-    IMPLICIT NONE
+  IMPLICIT NONE
     INTEGER , INTENT (IN) :: nlocal, ieq
     REAL (pr), DIMENSION (1:n_var), INTENT (IN) :: scl
-    INTEGER , INTENT (IN) :: it_local                       !current iteration
+  INTEGER , INTENT (IN) :: it_local !current iteration
     INTEGER :: i, save_vort
 
 
     !============== GENERAL SECTION BEGIN =========================================================
-    ! Update the values in u from the db in wlt space. This is done 
-    ! so the values can be saved if needed.
-    IF ( TYPE_DB == DB_TYPE_LINES ) CALL update_u_from_db_noidices(  u , nlocal ,n_var  , 1, n_var, 1 )
+  ! Update the values in u from the db in wlt space. This is done 
+  ! so the values can be saved if needed.
+  IF ( TYPE_DB == DB_TYPE_LINES ) CALL update_u_from_db_noidices(  u , nlocal ,n_var  , 1, n_var, 1 )
 
-    PRINT *, 'save_solution:'
-    DO i=1,n_var
-       WRITE (*,'(I4,A,F15.5,A,3(F15.5,1X) )') &
-            i,' scl=',scl(i),' COEFminmax=',MINVAL(u(1:nwlt,i)),MAXVAL(u(1:nwlt,i)),MAXVAL(ABS(u(1:nwlt,i)))
-    END DO
+  PRINT *, 'save_solution:'
+  DO i=1,n_var
+	  WRITE (*,'(I4,A,F15.5,A,3(F15.5,1X) )') &
+	    i,' scl=',scl(i),' COEFminmax=',MINVAL(u(1:nwlt,i)),MAXVAL(u(1:nwlt,i)),MAXVAL(ABS(u(1:nwlt,i)))
+  END DO
 
-    ! Note for backwards compatibilty we set save_vort == 0. Vorticity is now saved as an additional 
-    save_vort = 0
+  ! Note for backwards compatibilty we set save_vort == 0. Vorticity is now saved as an additional 
+  save_vort = 0
 
     IF( datafile_formatted ) THEN
-       CALL clean_write (dim*(MAXVAL(nxyz)+1), xx(0:MAXVAL(nxyz),1:dim), 1.0e-12_pr)
-       CALL clean_write (nlocal*ieq, u(1:nlocal,1:ieq), 1.0e-12_pr)
-    END IF
+     CALL clean_write (dim*(MAXVAL(nxyz)+1), xx(0:MAXVAL(nxyz),1:dim), 1.0e-12_pr)
+     CALL clean_write (nlocal*ieq, u(1:nlocal,1:ieq), 1.0e-12_pr)
+  END IF
     !============== GENERAL SECTION END ===========================================================
 
 
@@ -133,7 +133,7 @@ CONTAINS
        WRITE (*,'("Cannot open the file: ",A)') TRIM(res_file_out)
        WRITE (*,'("terminating ...")')
        STOP 1
-    END IF
+     END IF
 
     ! save the data
     ! check tree-c/io.h for details
@@ -194,24 +194,24 @@ CONTAINS
     DO i = 1,dim
        num_4 = nxyz(i) + 1                            ! xx(0:nxyz(i),1:dim)
        CALL RES_WRITE( rt_2, xx(0,i), num_4 )         ! ...
-    END DO
+   END DO
 !!$  PRINT *, xx; STOP
 
-    DO j = 1, j_lev
-       DO wlt_type = MIN(j-1,1),2**dim-1
-          DO face_type = 0, 3**dim - 1
-             DO j_df = j, j_lev
+   DO j = 1, j_lev
+      DO wlt_type = MIN(j-1,1),2**dim-1
+         DO face_type = 0, 3**dim - 1
+            DO j_df = j, j_lev
                 length = indx_DB(j_df,wlt_type,face_type,j)%length
                 CALL RES_WRITE( it_2, length, 1_4 )
                 IF( length > 0 ) THEN
                    num_4 = length
                    CALL RES_WRITE( it_2, indx_DB(j_df,wlt_type,face_type,j)%p(1:length)%i,    num_4 )
                    CALL RES_WRITE( it_2, indx_DB(j_df,wlt_type,face_type,j)%p(1:length)%ixyz, num_4 )
-                END IF
-             END DO
-          END DO
-       END DO
-    END DO
+               END IF
+            END DO
+         END DO
+      END DO
+   END DO
 
     ! save the scale array for this time step
     num_4 = n_var
@@ -219,11 +219,11 @@ CONTAINS
     num_4 = n_var
     CALL RES_WRITE( it_2, n_var_wlt_fmly, num_4 )     ! n_var_wlt_fmly(1:n_var)
 
-    ! save variables based on n_var_save_index
+  ! save variables based on n_var_save_index
     DO ie = 1, n_var
-       IF( n_var_save(ie) ) THEN
+     IF( n_var_save(ie) ) THEN
           WRITE(*,'("Saving variable: ", A ,"(ie=",i2.2,")")') TRIM(u_variable_names(ie)), ie
-          WRITE(*,'(" MINMAX(u_i) ", A, 2(es15.8,1X) )' ) u_variable_names(ie), &
+		WRITE(*,'(" MINMAX(u_i) ", A, 2(es15.8,1X) )' ) u_variable_names(ie), &
                MINVAL(u(:,n_var_index(ie))), MAXVAL(u(:,n_var_index(ie)))
 
           num_4 = LEN(u_variable_names(ie))
@@ -231,8 +231,8 @@ CONTAINS
           CALL RES_WRITE( it_2, ie, 1_4 )                      ! ie
           num_4 = nlocal
           CALL RES_WRITE( rt_2, u(1,n_var_index(ie)), num_4 )  ! u(1:nlocal, 1:n_var)
-       END IF
-    END DO
+     END IF
+  END DO
 
 
     ! close .res file
@@ -265,9 +265,9 @@ CONTAINS
   SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
     USE PRECISION   ! (pr)
     USE pde         ! u_variable_names
-    IMPLICIT NONE
-    CHARACTER (LEN=*) , INTENT(IN) ::  filename
-    REAL (pr) , DIMENSION (:), POINTER :: scl
+  IMPLICIT NONE
+  CHARACTER (LEN=*) , INTENT(IN) ::  filename
+  REAL (pr) ,  DIMENSION (:), POINTER :: scl
     LOGICAL   , INTENT (IN) :: do_restart                      ! true if are called for restart
     LOGICAL   , INTENT (IN) :: do_read_all_vars                ! if true read all vars
     INTEGER :: len_uvars, ierr
@@ -275,18 +275,18 @@ CONTAINS
 
 
     !============== GENERAL SECTION BEGIN =========================================================
-    ! Check arguments make sense
-    IF( do_read_all_vars .AND. do_restart )THEN
-       PRINT *,'Error calling  read_solution()'
-       PRINT *,'do_read_all_vars==TRUE and do_restart==TRUE,'
-       PRINT *,'But they are mutually exclusive.. Exiting....'
-       STOP 1
+  ! Check arguments make sense
+  IF( do_read_all_vars .AND. do_restart )THEN
+     PRINT *,'Error calling  read_solution()'
+	 PRINT *,'do_read_all_vars==TRUE and do_restart==TRUE,'
+     PRINT *,'But they are mutually exclusive.. Exiting....'
+     STOP 1
     END IF
     len_uvars = SIZE(u_variable_names(:))
-    !PRINT *,'len_uvars ', len_uvars
+  !PRINT *,'len_uvars ', len_uvars
 
-    PRINT *, '**********************************************'
-    PRINT *, 'Reading Solution file:',TRIM(filename)
+  PRINT *, '**********************************************'
+  PRINT *, 'Reading Solution file:',TRIM(filename)
     !============== GENERAL SECTION END ===========================================================
 
     ! try reading in 02/01/2007 .res endian independent format
@@ -302,7 +302,7 @@ CONTAINS
 
 
   END SUBROUTINE read_solution
-  
+ 
   
   !--------------------------------------------------------------------------------------------
   ! read .res file in a format as of 02/01/2007 .res endian independent
@@ -362,7 +362,7 @@ CONTAINS
     ! RES_WRITE in save_solution_aux_1
     CALL RES_READ( 'i4', num_4, 1_4 )                   ! version string length
     CALL RES_READ( 'i1', version_string, num_4 )        ! version string
-    
+   
     ! if you need, include version control
     ! PRINT *, version_string(1:num_4)
     
@@ -375,14 +375,14 @@ CONTAINS
     END IF
     
 
-    ! --------------------------------------------------------
-    ! as long as our arrays are (1:3) instead of (1:dim)
-    ! the extra dimensions have to be initialized !
-    nxyz = 1
-    mxyz_tmp = 1
-    prd = 1
-    grid = 1
-    ! --------------------------------------------------------
+  ! --------------------------------------------------------
+  ! as long as our arrays are (1:3) instead of (1:dim)
+  ! the extra dimensions have to be initialized !
+  nxyz = 1
+  mxyz_tmp = 1
+  prd = 1
+  grid = 1
+  ! --------------------------------------------------------
     
     num_4 = n_wlt_fmly_tmp + 1                       ! the arrays are (0:n_wlt_fmly_tmp)
     CALL RES_READ( it_2, n_prdct, num_4 )            ! ...
@@ -412,302 +412,302 @@ CONTAINS
     CALL RES_READ( it_2, n_time_levels, 1_4 )
     
 
-    PRINT *,'read_solution:'
-    PRINT *,'j_mn_read ',j_mn_read
-    PRINT *,'j_mx_read',j_mx_read
-    PRINT *,'j_lev',j_lev
-    PRINT *,'nwlt',nwlt
-    PRINT *,'it',it
-    PRINT *,'iwrite',iwrite
-    PRINT *,'n_var_rst_file',n_var_rst_file
-    PRINT *,'n_integrated_tmp',n_integrated_tmp
-    PRINT *,'n_time_levels',n_time_levels
+     PRINT *,'read_solution:'
+	 PRINT *,'j_mn_read ',j_mn_read
+	 PRINT *,'j_mx_read',j_mx_read
+	 PRINT *,'j_lev',j_lev
+	 PRINT *,'nwlt',nwlt
+	 PRINT *,'it',it
+	 PRINT *,'iwrite',iwrite
+	 PRINT *,'n_var_rst_file',n_var_rst_file
+	 PRINT *,'n_integrated_tmp',n_integrated_tmp
+	 PRINT *,'n_time_levels',n_time_levels
 
-    IF(do_read_all_vars) THEN
-       len_uvars = n_var_rst_file
-       n_var = n_var_rst_file
-       ALLOCATE (u_variable_names(1:len_uvars) )
-    END IF
+     IF(do_read_all_vars) THEN
+	    len_uvars = n_var_rst_file
+		n_var = n_var_rst_file
+        ALLOCATE (u_variable_names(1:len_uvars) )
+     END IF
 
-    IF( do_restart .AND. (mxyz_tmp(1) /= mxyz(1) .OR. &
-         mxyz_tmp(2) /= mxyz(2) .OR. &
-         mxyz_tmp(3) /= mxyz(3))  ) THEN
-       PRINT *, 'Error, Attempt to restart with Mxyz different from '
-       PRINT *, 'restart file.'
-       PRINT *, 'Mxyz from input file:' ,mxyz
-       PRINT *, 'Mxyz from restart file:' ,mxyz_tmp
-       PRINT *, 'This is not currently supported. No reason'
-       PRINT *, 'it can be supported in the future. DG. Exiting ...'
-       STOP 1
-    END IF
+     IF( do_restart .AND. (mxyz_tmp(1) /= mxyz(1) .OR. &
+           mxyz_tmp(2) /= mxyz(2) .OR. &
+           mxyz_tmp(3) /= mxyz(3))  ) THEN
+        PRINT *, 'Error, Attempt to restart with Mxyz different from '
+        PRINT *, 'restart file.'
+        PRINT *, 'Mxyz from input file:' ,mxyz
+        PRINT *, 'Mxyz from restart file:' ,mxyz_tmp
+        PRINT *, 'This is not currently supported. No reason'
+        PRINT *, 'it can be supported in the future. DG. Exiting ...'
+        STOP 1
+     END IF
     
-    ! Check that if we are doing a restart, j_mn(from input file) = j_mn_read (from restart file)
-    ! Actually this is more restrictive than is necessary. It would work to have 
-    ! j_mn(from input file) <= j_mn_read but to support this we need to change init_lines_db().
-    !   
-    IF( do_restart .AND. ( j_mn /= j_mn_read .OR. j_mx /= j_mx_read) )THEN
-       PRINT *, 'Error, Attempt to restart with j_mn or j_mx different from '
-       PRINT *, 'restart file.'
-       PRINT *, 'This is not currently supported.'
-       PRINT *, 'This can be done currently by using the restart file as the IC file by setting:' 
-       PRINT *, 'IC_from_file = T and IC_restart = F'
-       PRINT *, 'DG. Exiting ...'
-       STOP 1
-    END IF
+	 ! Check that if we are doing a restart, j_mn(from input file) = j_mn_read (from restart file)
+	 ! Actually this is more restrictive than is necessary. It would work to have 
+	 ! j_mn(from input file) <= j_mn_read but to support this we need to change init_lines_db().
+	 !   
+	 IF( do_restart .AND. ( j_mn /= j_mn_read .OR. j_mx /= j_mx_read) )THEN
+        PRINT *, 'Error, Attempt to restart with j_mn or j_mx different from '
+        PRINT *, 'restart file.'
+        PRINT *, 'This is not currently supported.'
+		PRINT *, 'This can be done currently by using the restart file as the IC file by setting:' 
+		PRINT *, 'IC_from_file = T and IC_restart = F'
+		PRINT *, 'DG. Exiting ...'
+        STOP 1
+	 END IF
     
-    !
-    ! For post processing we are doing a restart but we do want to take the value of j_mx and j_mn 
-    !  from the input.
-    !
-    IF( j_mx == 0 ) THEN
-       j_mx = j_mx_read
-       j_mn = j_mn_read
-    END IF
+     !
+	 ! For post processing we are doing a restart but we do want to take the value of j_mx and j_mn 
+	 !  from the input.
+	 !
+     IF( j_mx == 0 ) THEN
+	     j_mx = j_mx_read
+	     j_mn = j_mn_read
+     END IF
+	 
+	 !
+	 ! In non-restart cases that the IC file is read from a restart file
+	 ! we use j_mx and j_mn from the input file
+	 !
     
-    !
-    ! In non-restart cases that the IC file is read from a restart file
-    ! we use j_mx and j_mn from the input file
-    !
-    
-    mxyz(1:3) =  mxyz_tmp(1:3)
-    !DG CHANGE TO RESTART WITH DIFFERENT Mxyz:     !if we are doing restart we want to use the Mxyz values from the inp file
-    !DG CHANGE TO RESTART WITH DIFFERENT Mxyz:     IF(.NOT. do_restart ) mxyz(1:3) = mxyz_tmp(1:3)
+     mxyz(1:3) =  mxyz_tmp(1:3)
+     !DG CHANGE TO RESTART WITH DIFFERENT Mxyz:     !if we are doing restart we want to use the Mxyz values from the inp file
+     !DG CHANGE TO RESTART WITH DIFFERENT Mxyz:     IF(.NOT. do_restart ) mxyz(1:3) = mxyz_tmp(1:3)
     
     CALL RES_READ( rt_2, t, 1_4 )
     CALL RES_READ( rt_2, dt_tmp, 1_4 )
     
-    !
-    ! Use dt from input file if we are doing a restart
-    !
-    IF( do_restart ) THEN
-       IF( dt /= dt_tmp) THEN
-          PRINT *,''
-          PRINT *,'***************************************************'
-          PRINT *,'Restarting using dt from input file:',dt
-          PRINT *,'Not using dt from restart file:', dt_tmp
-          PRINT *,'***************************************************'
-          PRINT *,''
-       END IF
-    ELSE
-       dt = dt_tmp
-    END IF
+	 !
+	 ! Use dt from input file if we are doing a restart
+	 !
+     IF( do_restart ) THEN
+	    IF( dt /= dt_tmp) THEN
+           PRINT *,''
+           PRINT *,'***************************************************'
+		   PRINT *,'Restarting using dt from input file:',dt
+		   PRINT *,'Not using dt from restart file:', dt_tmp
+           PRINT *,'***************************************************'
+           PRINT *,''
+         END IF
+	 ELSE
+         dt = dt_tmp
+	 END IF
     
-    IF(ALLOCATED(xx) ) DEALLOCATE(xx)
-    ALLOCATE (xx(0:MAXVAL(nxyz),1:dim))
-    IF(.NOT.ALLOCATED(indx_DB)) THEN
-       ALLOCATE(indx_DB(1:j_mx,0:2**dim-1,0:3**dim-1,1:j_mx))
-       DO j = 1, j_mx
-          DO wlt_type = MIN(j-1,1),2**dim - 1
-             DO face_type = 0, 3**dim - 1
-                DO j_df = 1, j_mx
-                   NULLIFY (indx_DB(j_df,wlt_type,face_type,j)%p)
-                   indx_DB(j_df,wlt_type,face_type,j)%real_length = 0
-                END DO
-             END DO
-          END DO
-       END DO
-    END IF
-    IF(allocated(u) ) DEALLOCATE(u)
+     IF(ALLOCATED(xx) ) DEALLOCATE(xx)
+     ALLOCATE (xx(0:MAXVAL(nxyz),1:dim))
+     IF(.NOT.ALLOCATED(indx_DB)) THEN
+        ALLOCATE(indx_DB(1:j_mx,0:2**dim-1,0:3**dim-1,1:j_mx))
+        DO j = 1, j_mx
+           DO wlt_type = MIN(j-1,1),2**dim - 1
+              DO face_type = 0, 3**dim - 1
+                 DO j_df = 1, j_mx
+                    NULLIFY (indx_DB(j_df,wlt_type,face_type,j)%p)
+                    indx_DB(j_df,wlt_type,face_type,j)%real_length = 0
+                 END DO
+              END DO
+           END DO
+        END DO
+     END IF
+     IF(allocated(u) ) DEALLOCATE(u)
     
-    IF( do_restart ) THEN
-       IF( n_var > n_var_rst_file ) THEN
-          PRINT *,' '
-          PRINT *,'*************************************************************************'
-          PRINT *,'Restarting with n_var > n_var in restart file! Caution this might be wrong!'
-          PRINT *,'*************************************************************************'
-          PRINT *,' '
-       END IF
-       IF( n_var < n_var_rst_file ) THEN
-          PRINT *,' '
-          PRINT *,'*************************************************************************'
-          PRINT *,'Restart with n_var <  n_var in restart file! Possible Error !!!'
-          PRINT *,'*************************************************************************'
-          PRINT *,' '         
-       END IF
-       IF( n_integrated_tmp /= n_integrated) THEN
-          PRINT *,' '
-          PRINT *,'*************************************************************************'
-          PRINT *,'Restart with n_integrated /= n_integrated in restart file! Possible Error !!!'
-          PRINT *,'*************************************************************************'
-          PRINT *,' '
-       END IF
-       ALLOCATE (u(1:nwlt,n_var), u_dummy(1:nwlt)) 
-    ELSE 
-       IF( len_uvars <= card_n_var_save )THEN
-          ALLOCATE (u(1:nwlt,1:len_uvars))
-       ELSE
-          PRINT *,'Error in read_solution(). Number of requested variables(',len_uvars,')'
-          PRINT *,'is greater then number of variables saved in this data'
-          PRINT *,'file (',card_n_var_save,'). Exiting ...' 
-          STOP 1
-       END IF
-    END IF
-    u = 0.0_pr 
+     IF( do_restart ) THEN
+        IF( n_var > n_var_rst_file ) THEN
+           PRINT *,' '
+           PRINT *,'*************************************************************************'
+           PRINT *,'Restarting with n_var > n_var in restart file! Caution this might be wrong!'
+           PRINT *,'*************************************************************************'
+           PRINT *,' '
+        END IF
+        IF( n_var < n_var_rst_file ) THEN
+           PRINT *,' '
+           PRINT *,'*************************************************************************'
+           PRINT *,'Restart with n_var <  n_var in restart file! Possible Error !!!'
+           PRINT *,'*************************************************************************'
+           PRINT *,' '         
+        END IF
+        IF( n_integrated_tmp /= n_integrated) THEN
+           PRINT *,' '
+           PRINT *,'*************************************************************************'
+           PRINT *,'Restart with n_integrated /= n_integrated in restart file! Possible Error !!!'
+           PRINT *,'*************************************************************************'
+           PRINT *,' '
+        END IF
+        ALLOCATE (u(1:nwlt,n_var), u_dummy(1:nwlt)) 
+     ELSE 
+        IF( len_uvars <= card_n_var_save )THEN
+           ALLOCATE (u(1:nwlt,1:len_uvars))
+        ELSE
+           PRINT *,'Error in read_solution(). Number of requested variables(',len_uvars,')'
+           PRINT *,'is greater then number of variables saved in this data'
+           PRINT *,'file (',card_n_var_save,'). Exiting ...' 
+           STOP 1
+        END IF
+     END IF
+     u = 0.0_pr 
     
-    DO idim = 1,dim
+     DO idim = 1,dim
        num_4 = nxyz(idim) + 1                          ! xx(0:nxyz(idim),1:dim)
        CALL RES_READ( rt_2, xx(0,idim), num_4 )
-    END DO
+     END DO
     
-    DO j = 1, j_lev
-       DO wlt_type = MIN(j-1,1),2**dim-1
-          DO face_type = 0, 3**dim - 1
-             DO j_df = j, j_lev
+     DO j = 1, j_lev
+        DO wlt_type = MIN(j-1,1),2**dim-1
+           DO face_type = 0, 3**dim - 1
+              DO j_df = j, j_lev
                 CALL RES_READ( it_2, indx_DB(j_df,wlt_type,face_type,j)%length, 1_4 )
-                IF( indx_DB(j_df,wlt_type,face_type,j)%length  /= indx_DB(j_df,wlt_type,face_type,j)%real_length ) THEN
-                   ! eventually make smarter allocation algorithm, so 
-                   ! if the size is bigger, increasie it by 25% and if smaller than 50% decrease by 25%
-                   ! or something like this 
-                   IF (indx_DB(j_df,wlt_type,face_type,j)%real_length > 0) THEN
-                      DEALLOCATE(indx_DB(j_df,wlt_type,face_type,j)%p)
-                      indx_DB(j_df,wlt_type,face_type,j)%real_length = 0
-                   END IF
-                   IF (indx_DB(j_df,wlt_type,face_type,j)%length  > 0) THEN
-                      ALLOCATE(indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length))
-                      indx_DB(j_df,wlt_type,face_type,j)%real_length = indx_DB(j_df,wlt_type,face_type,j)%length
-                   END IF
-                END IF
-                IF( indx_DB(j_df,wlt_type,face_type,j)%length  > 0) THEN
+                 IF( indx_DB(j_df,wlt_type,face_type,j)%length  /= indx_DB(j_df,wlt_type,face_type,j)%real_length ) THEN
+                    ! eventually make smarter allocation algorithm, so 
+                    ! if the size is bigger, increasie it by 25% and if smaller than 50% decrease by 25%
+                    ! or something like this 
+                    IF (indx_DB(j_df,wlt_type,face_type,j)%real_length > 0) THEN
+                       DEALLOCATE(indx_DB(j_df,wlt_type,face_type,j)%p)
+                       indx_DB(j_df,wlt_type,face_type,j)%real_length = 0
+                    END IF
+                    IF (indx_DB(j_df,wlt_type,face_type,j)%length  > 0) THEN
+                       ALLOCATE(indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length))
+                       indx_DB(j_df,wlt_type,face_type,j)%real_length = indx_DB(j_df,wlt_type,face_type,j)%length
+                    END IF
+                 END IF
+                 IF( indx_DB(j_df,wlt_type,face_type,j)%length  > 0) THEN
                    num_4 = indx_DB(j_df,wlt_type,face_type,j)%length
                    CALL RES_READ( it_2, indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%i,    num_4 )
                    CALL RES_READ( it_2, indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%ixyz, num_4 )
-                END IF
-             END DO
-          END DO
-       END DO
-    END DO
+                 END IF
+              END DO
+           END DO
+        END DO
+     END DO
     
-    !read the scl array for this time step
-    IF( .NOT. ASSOCIATED(scl)            ) ALLOCATE ( scl(1:n_var_rst_file))  ! 04/03/2006: Oleg's change
-    IF( .NOT. ASSOCIATED(scl_global)     ) ALLOCATE ( scl_global(1:n_var_rst_file))  ! 04/03/2006: Oleg's change
-    IF( .NOT. ALLOCATED(n_var_wlt_fmly) ) ALLOCATE ( n_var_wlt_fmly(1:n_var_rst_file) )  ! 04/03/2006: Oleg's change
+     !read the scl array for this time step
+     IF( .NOT. ASSOCIATED(scl)            ) ALLOCATE ( scl(1:n_var_rst_file))  ! 04/03/2006: Oleg's change
+     IF( .NOT. ASSOCIATED(scl_global)     ) ALLOCATE ( scl_global(1:n_var_rst_file))  ! 04/03/2006: Oleg's change
+     IF( .NOT. ALLOCATED(n_var_wlt_fmly) ) ALLOCATE ( n_var_wlt_fmly(1:n_var_rst_file) )  ! 04/03/2006: Oleg's change
 
     num_4 = n_var_rst_file
     CALL RES_READ( rt_2, scl, num_4 )                ! scl(1:n_var_rst_file)
     scl_global = scl
     CALL RES_READ( it_2, n_var_wlt_fmly, num_4 )     ! n_var_wlt_fmly(1:n_var_rst_file)
     
-    WRITE(*,'( "Reading in iteration:", I3 ,",  t = ", E12.5 )') it, t
+     WRITE(*,'( "Reading in iteration:", I3 ,",  t = ", E12.5 )') it, t
 
     
-    IF(do_restart ) THEN
-       ! To restart we need all the velocities from the last
-       ! n_time_levels
+     IF(do_restart ) THEN
+        ! To restart we need all the velocities from the last
+        ! n_time_levels
        
-       ie_found(:) = .FALSE.
+        ie_found(:) = .FALSE.
        DO ie = 1, card_n_var_save
           
           num_4 = LEN(tmp_name_str)
           CALL RES_READ( 'i1', tmp_name_str, num_4 )
           CALL RES_READ( it_2, u_slot, 1_4 )
           
-          found = .FALSE.
-          DO ie2 = 1,  n_var
+           found = .FALSE.
+           DO ie2 = 1,  n_var
              
-             IF(INDEX(u_variable_names( ie2 ), &
-                  TRIM(ADJUSTL(tmp_name_str)) ) /= 0 ) THEN
+              IF(INDEX(u_variable_names( ie2 ), &
+                   TRIM(ADJUSTL(tmp_name_str)) ) /= 0 ) THEN
                 num_4 = nwlt
                 CALL RES_READ( rt_2, u(1,u_slot), num_4 )
-                ie_found(ie2) = .TRUE.
-                found = .TRUE.
-                PRINT *, 'Reading var: ', tmp_name_str
-                exit ! exit loop
-             END IF
-          END DO
-          IF( .NOT. found ) THEN
+                 ie_found(ie2) = .TRUE.
+                 found = .TRUE.
+                 PRINT *, 'Reading var: ', tmp_name_str
+                 exit ! exit loop
+              END IF
+           END DO
+           IF( .NOT. found ) THEN
              num_4 = nwlt
              CALL RES_READ( rt_2, u_dummy, num_4 )
-             PRINT *, 'Skipping var  : ', tmp_name_str
-          END IF
-       END DO
-       DO ie = 1,  n_var
-          IF(  n_var_req_restart(ie) .AND. .NOT. ie_found(ie) ) THEN
-             PRINT *, 'Error restarting, required restart variable: ', u_variable_names(ie)
-             PRINT *, 'not found in restart file. Exiting...'
-             STOP 1
-          END IF
-       END DO
+              PRINT *, 'Skipping var  : ', tmp_name_str
+           END IF
+        END DO
+        DO ie = 1,  n_var
+           IF(  n_var_req_restart(ie) .AND. .NOT. ie_found(ie) ) THEN
+              PRINT *, 'Error restarting, required restart variable: ', u_variable_names(ie)
+              PRINT *, 'not found in restart file. Exiting...'
+              STOP 1
+           END IF
+        END DO
+        
+     ELSE !not restart
+        ! This check is not necessary. It does not take into account additional variables
+		! that were saved
+		!IF( len_uvars > n_time_levels*n_integrated +1 ) THEN
+        !   PRINT *,'ERROR to many variables names in u_variable_names.'
+        !   DO ie=1,len_uvars
+        !      PRINT *,' u_variable_names(',ie,') =',u_variable_names(ie)
+        !   END DO
+        !   PRINT *,'Exiting ...'
+        !   STOP 1
+        !END IF
        
-    ELSE !not restart
-       ! This check is not necessary. It does not take into account additional variables
-       ! that were saved
-       !IF( len_uvars > n_time_levels*n_integrated +1 ) THEN
-       !   PRINT *,'ERROR to many variables names in u_variable_names.'
-       !   DO ie=1,len_uvars
-       !      PRINT *,' u_variable_names(',ie,') =',u_variable_names(ie)
-       !   END DO
-       !   PRINT *,'Exiting ...'
-       !   STOP 1
-       !END IF
-       
-       done = .FALSE.
-       num_found = 0 !number of variables found
-       ie = 1
-       !PRINT *,' card_n_var_save ', card_n_var_save
-       ! if we saved vorticity then add dim to card_n_var_save 
+        done = .FALSE.
+        num_found = 0 !number of variables found
+        ie = 1
+        !PRINT *,' card_n_var_save ', card_n_var_save
+        ! if we saved vorticity then add dim to card_n_var_save 
        IF( save_vort == 1 ) card_n_var_save = card_n_var_save + dim
        
-       DO WHILE ( ie <= card_n_var_save .AND. .NOT. done )
+        DO WHILE ( ie <= card_n_var_save .AND. .NOT. done )
           num_4 = LEN(tmp_name_str)
           CALL RES_READ( 'i1', tmp_name_str, num_4 )
           CALL RES_READ( it_2, u_slot, 1_4 )
-          !PRINT *, 'Read var name header: ', tmp_name_str 
-          !find if this variable is requested in u_variable_names
-          i=1; found = .FALSE.
-          DO WHILE ( .NOT. found .AND. i <= len_uvars ) 
-             !PRINT *,' cmp ', u_variable_names( i ), tmp_name_str
-             IF( do_read_all_vars .OR. INDEX(u_variable_names( i ), &
-                  TRIM(ADJUSTL(tmp_name_str)) ) /= 0 ) THEN
-                found = .TRUE. 
-                num_found = num_found+1
-             ELSE
-                i = i+1
-             END IF
-             !PRINT *,' found i', found, i
-          END DO
+           !PRINT *, 'Read var name header: ', tmp_name_str 
+           !find if this variable is requested in u_variable_names
+           i=1; found = .FALSE.
+           DO WHILE ( .NOT. found .AND. i <= len_uvars ) 
+              !PRINT *,' cmp ', u_variable_names( i ), tmp_name_str
+              IF( do_read_all_vars .OR. INDEX(u_variable_names( i ), &
+                   TRIM(ADJUSTL(tmp_name_str)) ) /= 0 ) THEN
+                 found = .TRUE. 
+                 num_found = num_found+1
+              ELSE
+                 i = i+1
+              END IF
+              !PRINT *,' found i', found, i
+           END DO
           
-          IF( found ) THEN
-             IF(u_slot /= i .AND. .NOT. do_read_all_vars ) THEN
-                WRITE(*,'("i=",I8," u_slot=",I8)') i,u_slot
-                WRITE(*,'("WARNING: SUBROUTINE read_solution - possible error u_slot /= i")') 
-             END IF
-             IF( do_read_all_vars ) THEN
-                u_slot = num_found ! if getting all the vars we just put it in the next slot
-             ELSE
-                u_slot = i !put var in same place as its name in u_variable_names
-             END IF
-             PRINT *, 'Reading var: ', tmp_name_str , i
-          ELSE
-             !Not found so we need to read over this var
-             !
-             u_slot = len_uvars
-             PRINT *, 'Skipping var: ', tmp_name_str
-          END IF
+           IF( found ) THEN
+              IF(u_slot /= i .AND. .NOT. do_read_all_vars ) THEN
+                 WRITE(*,'("i=",I8," u_slot=",I8)') i,u_slot
+                 WRITE(*,'("WARNING: SUBROUTINE read_solution - possible error u_slot /= i")') 
+              END IF
+			  IF( do_read_all_vars ) THEN
+			     u_slot = num_found ! if getting all the vars we just put it in the next slot
+			  ELSE
+                 u_slot = i !put var in same place as its name in u_variable_names
+              END IF
+			  PRINT *, 'Reading var: ', tmp_name_str , i
+           ELSE
+              !Not found so we need to read over this var
+              !
+              u_slot = len_uvars
+              PRINT *, 'Skipping var: ', tmp_name_str
+           END IF
           num_4 = nwlt
           CALL RES_READ( rt_2, u(1,u_slot), num_4 )
           
-          !
-          ! Save the variable name if we are doing do_read_all_vars
-          !
-          IF( do_read_all_vars ) u_variable_names( u_slot ) = tmp_name_str
+           !
+		   ! Save the variable name if we are doing do_read_all_vars
+		   !
+           IF( do_read_all_vars ) u_variable_names( u_slot ) = tmp_name_str
           
-          IF( num_found == len_uvars ) THEN
-             done = .TRUE.
-          ELSE
-             ie = ie +1
-          END IF
-          !PRINT *,' ie ', ie
-          !PRINT *,' done ', done
-          !PRINT *,' num_found ', num_found
-          !PRINT *,' len_uvars ', len_uvars
-       END DO
+           IF( num_found == len_uvars ) THEN
+              done = .TRUE.
+           ELSE
+              ie = ie +1
+           END IF
+           !PRINT *,' ie ', ie
+           !PRINT *,' done ', done
+           !PRINT *,' num_found ', num_found
+           !PRINT *,' len_uvars ', len_uvars
+        END DO
        
-       !check that we got all the variables requested
-       IF( .NOT. done ) THEN
-          PRINT *,'Error in reading in some variables. Exiting ...'
-          STOP 1
-       END IF
-    END IF
+        !check that we got all the variables requested
+        IF( .NOT. done ) THEN
+           PRINT *,'Error in reading in some variables. Exiting ...'
+           STOP 1
+        END IF
+     END IF
     IF(ALLOCATED(u_dummy) ) DEALLOCATE ( u_dummy )
     
     
@@ -719,7 +719,7 @@ CONTAINS
        WRITE (*,'("Cannot close the file: ",A)') TRIM(filename)
        WRITE (*,'("terminating ...")')
        STOP 1
-    END IF
+  END IF
     
     
   END SUBROUTINE read_solution_aux_1
@@ -731,45 +731,45 @@ CONTAINS
   ! and in seperate post_processing codes
   !
   SUBROUTINE  read_solution_dim( filename)
-    USE PRECISION
-    !USE pde
-    USE sizes
-    USE wlt_vars
-    IMPLICIT NONE
-    CHARACTER (LEN=*) , INTENT(IN) ::  filename
-    CHARACTER , DIMENSION(:), ALLOCATABLE  :: header2
-    CHARACTER (LEN=4) ::  name
-    LOGICAL   ::  form
-    INTEGER   ::  hdr_len !length of actual header in the file
-    INTEGER   ::  version ! file format version number
+  USE PRECISION
+  !USE pde
+  USE sizes
+  USE wlt_vars
+  IMPLICIT NONE
+  CHARACTER (LEN=*) , INTENT(IN) ::  filename
+  CHARACTER , DIMENSION(:), ALLOCATABLE  :: header2
+  CHARACTER (LEN=4) ::  name
+  LOGICAL   ::  form
+  INTEGER   ::  hdr_len !length of actual header in the file
+  INTEGER   ::  version ! file format version number
 
-    PRINT *, '**********************************************'
-    PRINT *, 'Reading Solution file dimension:',TRIM(filename)
-    !read in header and see if this file is formatted or unformatted.
-    OPEN (10, FILE = filename, FORM='formatted', STATUS='old')
+  PRINT *, '**********************************************'
+  PRINT *, 'Reading Solution file dimension:',TRIM(filename)
+  !read in header and see if this file is formatted or unformatted.
+  OPEN (10, FILE = filename, FORM='formatted', STATUS='old')
 
 
-    !
-    !-- Read in the ascii header
-    CALL read_solution_hdr(10,form, version, hdr_len)
+  !
+  !-- Read in the ascii header
+  CALL read_solution_hdr(10,form, version, hdr_len)
 
-    IF( form) THEN
-       READ (10,'(1(I8,1X))') dim
-    ELSE
-       CLOSE(10)
+  IF( form) THEN
+     READ (10,'(1(I8,1X))') dim
+  ELSE
+     CLOSE(10)
 
-       OPEN (10, FILE = filename, FORM='unformatted', STATUS='old')
+     OPEN (10, FILE = filename, FORM='unformatted', STATUS='old')
 
-       ! This is an unformatted file so the record started after the 4 byte
-       ! record header
-       hdr_len = hdr_len -4
-       PRINT *,'READING Data file header, hdr_len = ', hdr_len
-       ALLOCATE(header2(hdr_len))
-       READ (10) header2
-       READ (10) dim
-       DEALLOCATE (header2)
-    END IF
-    CLOSE(10)
+     ! This is an unformatted file so the record started after the 4 byte
+     ! record header
+     hdr_len = hdr_len -4
+     PRINT *,'READING Data file header, hdr_len = ', hdr_len
+     ALLOCATE(header2(hdr_len))
+     READ (10) header2
+     READ (10) dim
+     DEALLOCATE (header2)
+  END IF
+  CLOSE(10)
   END SUBROUTINE  read_solution_dim
 
 
@@ -779,34 +779,34 @@ CONTAINS
   ! and in seperate post_processing codes
   !
   SUBROUTINE  read_solution_hdr(funit, form, version, hdr_len)
-    USE PRECISION
-    USE pde
-    USE sizes
-    USE misc_vars
-    IMPLICIT NONE
-    INTEGER   :: funit !inout file unit
-    LOGICAL   , INTENT(INOUT) ::  form
-    INTEGER   , INTENT(OUT)   :: version ! file format version # of solution file
-    CHARACTER (LEN=hdr_buf_len) :: header !file header with ascii info
-    INTEGER   ::  hdr_len !length of actual header in the file
+  USE PRECISION
+  USE pde
+  USE sizes
+  USE misc_vars
+  IMPLICIT NONE
+  INTEGER   :: funit !inout file unit
+  LOGICAL   , INTENT(INOUT) ::  form
+  INTEGER   , INTENT(OUT)   :: version ! file format version # of solution file
+  CHARACTER (LEN=hdr_buf_len) :: header !file header with ascii info
+  INTEGER   ::  hdr_len !length of actual header in the file
 
-    ! read in ascii header
-    READ (funit,'(A)') header
-    IF(INDEX(header,'FORMAT=UNFORMATTED') /= 0  )THEN
-       form = .FALSE.
-    ELSEIF(INDEX(header,'FORMAT=FORMATTED') /= 0  )THEN
-       form = .TRUE.
-    ELSE
-       PRINT*,'Corrupt data file header, The header should have one of the '
-       PRINT*,'following two strings at the beginning:'
-       PRINT*,' ''FORMAT=UNFORMATTED'' or ''FORMAT=FORMATTED'' '
-       PRINT*,'Exiting...'
-       STOP 1
-    END IF
+  ! read in ascii header
+  READ (funit,'(A)') header
+  IF(INDEX(header,'FORMAT=UNFORMATTED') /= 0  )THEN
+     form = .FALSE.
+  ELSEIF(INDEX(header,'FORMAT=FORMATTED') /= 0  )THEN
+     form = .TRUE.
+  ELSE
+     PRINT*,'Corrupt data file header, The header should have one of the '
+     PRINT*,'following two strings at the beginning:'
+     PRINT*,' ''FORMAT=UNFORMATTED'' or ''FORMAT=FORMATTED'' '
+     PRINT*,'Exiting...'
+     STOP 1
+  END IF
 
-    !
-    ! Find version in header
-    version = 0
+  !
+  ! Find version in header
+  version = 0
 !!$  IF(INDEX(header,'VERSION=') /= 0  ) THEN
 !!$     IF( INDEX(header,'VERSION=1') /= 0 ) THEN
 !!$		version = 1
@@ -819,29 +819,29 @@ CONTAINS
 !!$     !STOP 1
 !!$  END IF
 
-    hdr_len =  0
-    PRINT *,'Data file header: '
-    IF( INDEX(header,'@') /= 0 ) THEN
-       !multiline header, keep reading until we hit a line with the @
-       DO WHILE ( INDEX(header,'@') == 0 )
-          IF( .NOT. form  .AND. hdr_len == 0 ) THEN
-             ! do not print record header
-             PRINT *, header(5:hdr_buf_len)
-          ELSE
-             PRINT *, header
-          END IF
-          hdr_len = hdr_len + hdr_buf_len ! XXXX
-          READ (funit,'(A)') header
-       END DO
-    END IF
-    hdr_len = hdr_len + INDEX(header,'@')
+  hdr_len =  0
+  PRINT *,'Data file header: '
+  IF( INDEX(header,'@') /= 0 ) THEN
+     !multiline header, keep reading until we hit a line with the @
+     DO WHILE ( INDEX(header,'@') == 0 )
+        IF( .NOT. form  .AND. hdr_len == 0 ) THEN
+           ! do not print record header
+           PRINT *, header(5:hdr_buf_len)
+        ELSE
+           PRINT *, header
+        END IF
+        hdr_len = hdr_len + hdr_buf_len ! XXXX
+        READ (funit,'(A)') header
+     END DO
+  END IF
+  hdr_len = hdr_len + INDEX(header,'@')
 
-    IF( .NOT. form ) THEN
-       !print from record header  to @ sign
-       PRINT *, header(5:INDEX(header,'@'))
-    ELSE
-       PRINT *, header(1:INDEX(header,'@'))
-    END IF
+  IF( .NOT. form ) THEN
+     !print from record header  to @ sign
+     PRINT *, header(5:INDEX(header,'@'))
+  ELSE
+     PRINT *, header(1:INDEX(header,'@'))
+  END IF
 
   END SUBROUTINE  read_solution_hdr
 
@@ -852,29 +852,29 @@ CONTAINS
   ! in read_command_line_input()
   !
   SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
-       scl_fltwt, &
-       tend,cflmax,cflmin,dtwrite,  &
-       j_mn_loc, j_mx_loc,j_mn_init,  &
-       j_filt,ij_adj, adj_type )
-    USE PRECISION
-    USE misc_vars
-    USE wlt_vars
-    USE io_3D_vars
-    USE pde
-    USE share_kry
-    USE elliptic_vars
-    USE debug_vars
-    USE additional_nodes
-    USE penalization
-    USE input_file_reader
-    USE wavelet_filters_vars
-    IMPLICIT NONE
-    REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, tend,cflmax,cflmin,dtwrite
-    INTEGER   , INTENT (INOUT) :: eps_adapt_steps 
-    INTEGER   , INTENT (INOUT) :: j_mn_loc, j_mx_loc,j_mn_init, j_filt
-    !INTEGER   , INTENT (INOUT) :: IC_file_fmt
-    INTEGER   , INTENT (INOUT), DIMENSION(-1:1) :: ij_adj, adj_type
-    REAL (pr) :: diameter !diameter of an obstacle MV TO USER_INPUT
+     scl_fltwt, &
+     tend,cflmax,cflmin,dtwrite,  &
+     j_mn_loc, j_mx_loc,j_mn_init,  &
+     j_filt,ij_adj, adj_type )
+  USE PRECISION
+  USE misc_vars
+  USE wlt_vars
+  USE io_3D_vars
+  USE pde
+  USE share_kry
+  USE elliptic_vars
+  USE debug_vars
+  USE additional_nodes
+  USE penalization
+  USE input_file_reader
+  USE wavelet_filters_vars
+  IMPLICIT NONE
+  REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, tend,cflmax,cflmin,dtwrite
+  INTEGER   , INTENT (INOUT) :: eps_adapt_steps 
+  INTEGER   , INTENT (INOUT) :: j_mn_loc, j_mx_loc,j_mn_init, j_filt
+  !INTEGER   , INTENT (INOUT) :: IC_file_fmt
+  INTEGER   , INTENT (INOUT), DIMENSION(-1:1) :: ij_adj, adj_type
+  REAL (pr) :: diameter !diameter of an obstacle MV TO USER_INPUT
 
 
 
@@ -886,340 +886,340 @@ CONTAINS
 
 
 
-    PRINT*,'Reading input file:',TRIM(file_name)
-    PRINT*,'********************************************************************'
-    call start_reader(TRIM(file_name))      ! initialize general file reader
+  PRINT*,'Reading input file:',TRIM(file_name)
+  PRINT*,'********************************************************************'
+  call start_reader(TRIM(file_name))      ! initialize general file reader
 
-    call input_string ('file_gen',file_gen,'stop', &
-         '  base file name')
+  call input_string ('file_gen',file_gen,'stop', &
+       '  base file name')
 
-    call input_integer ('dimension',dim,'stop', &
-         '  dim (2,3), # of dimensions')
+  call input_integer ('dimension',dim,'stop', &
+       '  dim (2,3), # of dimensions')
 
-    call input_logical ('IC_restart',IC_restart,'stop', &
-         '  IC_Restart, T or F, restart a previous run. (multually exclusive with IC_from_restart_file)')
+  call input_logical ('IC_restart',IC_restart,'stop', &
+       '  IC_Restart, T or F, restart a previous run. (multually exclusive with IC_from_restart_file)')
 
-    call input_logical ('IC_from_file',IC_from_file,'stop', &
-         '  IC_from_file, T read from IC file, F use built in IC, IC_restart determines if we will restart from it.')
+  call input_logical ('IC_from_file',IC_from_file,'stop', &
+       '  IC_from_file, T read from IC file, F use built in IC, IC_restart determines if we will restart from it.')
 
-    call input_integer ('IC_file_fmt',IC_file_fmt,'stop', &
-         ' IC file format (0 - native restart file format, 1-netcdf, 2-A.Wray in fourier space, 3-simple binary) next line is IC filename')
+  call input_integer ('IC_file_fmt',IC_file_fmt,'stop', &
+       ' IC file format (0 - native restart file format, 1-netcdf, 2-A.Wray in fourier space, 3-simple binary) next line is IC filename')
 
-    call input_string ('IC_filename',IC_filename,'stop', &
-         ' IC filename')
+  call input_string ('IC_filename',IC_filename,'stop', &
+       ' IC filename')
 
-    call input_integer ('IC_restart_station',IC_restart_station,'stop', &
-         ' IC_restart_station, after restart the next station number to use')
+  call input_integer ('IC_restart_station',IC_restart_station,'stop', &
+       ' IC_restart_station, after restart the next station number to use')
 
-    call input_logical ('Data_file_format',datafile_formatted,'stop', &
-         '  T-formatted data file, F- unformatted data file')
+  call input_logical ('Data_file_format',datafile_formatted,'stop', &
+       '  T-formatted data file, F- unformatted data file')
 
-    call input_real_vector ('coord_min',xyzlimits(1,:),dim,'stop', &
-         '  XMIN, YMIN, ZMIN, etc')
-    call input_real_vector ('coord_max',xyzlimits(2,:),dim,'stop', &
-         '  XMAX, YMAX, ZMAX, etc')
+  call input_real_vector ('coord_min',xyzlimits(1,:),dim,'stop', &
+       '  XMIN, YMIN, ZMIN, etc')
+  call input_real_vector ('coord_max',xyzlimits(2,:),dim,'stop', &
+       '  XMAX, YMAX, ZMAX, etc')
 
-    call input_real_vector ('coord_zone_min',xyzzone(1,:),dim,'stop', &
-         '  XMINzone, etc, Resolution is fized OUTSIDE the zone.')
-    call input_real_vector ('coord_zone_max',xyzzone(2,:),dim,'stop', &
-         '  XMAXzone, etc, Resolution is fized OUTSIDE the zone.')
+  call input_real_vector ('coord_zone_min',xyzzone(1,:),dim,'stop', &
+       '  XMINzone, etc, Resolution is fized OUTSIDE the zone.')
+  call input_real_vector ('coord_zone_max',xyzzone(2,:),dim,'stop', &
+       '  XMAXzone, etc, Resolution is fized OUTSIDE the zone.')
 
-    call input_real ('eps_init',eps_init,'stop', &
-         '  EPS used to adapt initial grid')
+  call input_real ('eps_init',eps_init,'stop', &
+       '  EPS used to adapt initial grid')
 
-    call input_real ('eps_run',eps_run,'stop', &
-         '  EPS used in run')
+  call input_real ('eps_run',eps_run,'stop', &
+       '  EPS used in run')
 
-    eps_expl = eps_run 
-    call input_real ('eps_expl',eps_expl,'default', &
-         '  EPSexpl used in explicit wavelet threshold filteirng')
+  eps_expl = eps_run 
+  call input_real ('eps_expl',eps_expl,'default', &
+       '  EPSexpl used in explicit wavelet threshold filteirng')
 
-    call input_integer ('eps_adapt_steps',eps_adapt_steps,'stop', &
-         ' how many time steps to adapt from eps_init to eps_run')
+  call input_integer ('eps_adapt_steps',eps_adapt_steps,'stop', &
+       ' how many time steps to adapt from eps_init to eps_run')
 
-    call input_integer ('Scale_Meth',Scale_Meth,'stop', &
-         ' Scale_Meth !1- Linf, 2-L2')
+  call input_integer ('Scale_Meth',Scale_Meth,'stop', &
+       ' Scale_Meth !1- Linf, 2-L2')
 
-    Weights_Meth = 1 ! normal method
-    call input_integer ('Weights_Meth',Weights_Meth,'default', &
-         ' Weights_Meth ! Weights_Meth, 0: dA=area/nwlt, 1: normal')
+  Weights_Meth = 1 ! normal method
+  call input_integer ('Weights_Meth',Weights_Meth,'default', &
+       ' Weights_Meth ! Weights_Meth, 0: dA=area/nwlt, 1: normal')
 
-    call input_real ('scl_fltwt',scl_fltwt,'stop', &
-         ' scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new')
+  call input_real ('scl_fltwt',scl_fltwt,'stop', &
+       ' scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new')
 
     !  set in user_setup_pde for now because we  do not know n_var at this point
     !  call input_real_vector ('scaleCoeff',scaleCoeff, n_var, 'stop', &
     !       ' Scale coefficient, scl(1:n_var) = scaleCoeff(1:n_var) * scl(1:n_var) ')
 
-    call input_integer ('j_mn_init',j_mn_init,'stop', &
-         ' J_mn_init, force J_mn == J_INIT while adapting to inital conditions')
+  call input_integer ('j_mn_init',j_mn_init,'stop', &
+       ' J_mn_init, force J_mn == J_INIT while adapting to inital conditions')
 
-    call input_integer ('j_ICdatafile',j_ICdatafile,'stop', &
-         ' J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used')
+  call input_integer ('j_ICdatafile',j_ICdatafile,'stop', &
+       ' J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used')
 
-    call input_integer ('j_lev_init',j_lev_init,'stop', &
-         ' j_lev_init, force j_lev == j_lev_init when initializing')
+  call input_integer ('j_lev_init',j_lev_init,'stop', &
+       ' j_lev_init, force j_lev == j_lev_init when initializing')
 
-    call input_integer ('J_MN',j_mn_loc,'stop', &
-         ' J_MN')
+  call input_integer ('J_MN',j_mn_loc,'stop', &
+       ' J_MN')
 
-    call input_integer ('J_MX',j_mx_loc,'stop', &
-         ' J_MX')
+  call input_integer ('J_MX',j_mx_loc,'stop', &
+       ' J_MX')
 
-    call input_integer ('J_FILT',j_filt,'stop', &
-         ' J_FILT')
+  call input_integer ('J_FILT',j_filt,'stop', &
+       ' J_FILT')
 
-    call input_integer_vector ('M_vector',mxyz,dim,'stop', &
-         '  Mx, etc')
+  call input_integer_vector ('M_vector',mxyz,dim,'stop', &
+       '  Mx, etc')
 
-    call input_integer_vector ('periodic',prd,dim,'stop', &
-         '  prd(:) (0/1) 0: non-periodic; 1: periodic')
+  call input_integer_vector ('periodic',prd,dim,'stop', &
+       '  prd(:) (0/1) 0: non-periodic; 1: periodic')
 
-    call input_integer_vector ('uniform',grid,dim,'stop', &
-         '  grid(:) (0/1) 0: uniform; 1: non-uniform')
+  call input_integer_vector ('uniform',grid,dim,'stop', &
+       '  grid(:) (0/1) 0: uniform; 1: non-uniform')
 
-    call input_integer ('i_h',i_h_inp,'stop', &
-         ' order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)')
+  call input_integer ('i_h',i_h_inp,'stop', &
+       ' order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)')
 
-    call input_integer ('i_l',i_l_inp,'stop', &
-         ' algebraic/evolution (1/0) BC order: (lrbt)')
+  call input_integer ('i_l',i_l_inp,'stop', &
+       ' algebraic/evolution (1/0) BC order: (lrbt)')
 
-    call input_integer ('N_predict',n_prdct(1),'stop', &
-         ' N_predict High_order')
+  call input_integer ('N_predict',n_prdct(1),'stop', &
+       ' N_predict High_order')
 
-    n_prdct(0) = n_prdct(1) ! default low order interpolation
-    ! set to match high order
-    call input_integer ('N_predict_low_order',n_prdct(0),'default', &
-         ' N_predict Low_order (default is to match N_predict High_orde) ')
+       n_prdct(0) = n_prdct(1) ! default low order interpolation
+                               ! set to match high order
+  call input_integer ('N_predict_low_order',n_prdct(0),'default', &
+       ' N_predict Low_order (default is to match N_predict High_orde) ')
 
-    maxval_n_prdct = maxval(n_prdct)
+  maxval_n_prdct = maxval(n_prdct)
 
 
-    call input_integer ('N_update',n_updt(1),'stop', &
-         ' N_update')
+  call input_integer ('N_update',n_updt(1),'stop', &
+       ' N_update')
 
-    n_updt(0) = n_updt(1) ! default low order interpolation
-    ! set to match high order
+       n_updt(0) = n_updt(1) ! default low order interpolation
+                               ! set to match high order
 
-    call input_integer ('N_update_low_order',n_updt(0),'default', &
-         ' N_update Low_order (default is to match N_update High_orde) ')
+  call input_integer ('N_update_low_order',n_updt(0),'default', &
+       ' N_update Low_order (default is to match N_update High_orde) ')
 
-    maxval_n_updt = maxval(n_updt)
+  maxval_n_updt = maxval(n_updt)
 
-    call input_integer ('N_diff',n_diff,'stop', &
-         ' N_diff')
+  call input_integer ('N_diff',n_diff,'stop', &
+       ' N_diff')
 
-    call input_integer_vector ('IJ_ADJ',ij_adj(-1:1),3,'stop', &
-         ' IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)')
+  call input_integer_vector ('IJ_ADJ',ij_adj(-1:1),3,'stop', &
+       ' IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)')
 
-    call input_integer_vector ('ADJ_type',adj_type(-1:1),3,'stop', &
-         '  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)')
+  call input_integer_vector ('ADJ_type',adj_type(-1:1),3,'stop', &
+       '  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)')
 
-    call input_logical ('BNDzone',BNDzone,'stop', &
-         ' BNDzone')
+  call input_logical ('BNDzone',BNDzone,'stop', &
+       ' BNDzone')
 
-    call input_integer ('time_integration_method',time_integration_method, 'stop', &
-         '  0- meth2, 1 -krylov, 2 - Crank Nicolson ')
+  call input_integer ('time_integration_method',time_integration_method, 'stop', &
+       '  0- meth2, 1 -krylov, 2 - Crank Nicolson ')
 
-    call input_real ('t_begin',t_begin,'stop', &
-         ' tbeg')
+  call input_real ('t_begin',t_begin,'stop', &
+       ' tbeg')
 
-    call input_real ('t_end',tend,'stop', &
-         ' tend')
+  call input_real ('t_end',tend,'stop', &
+       ' tend')
 
-    call input_real ('dt',dt,'stop', &
-         ' dt')
+  call input_real ('dt',dt,'stop', &
+       ' dt')
 
-    call input_real ('dtmax',dtmax,'stop', &
-         ' dtmax')
+  call input_real ('dtmax',dtmax,'stop', &
+       ' dtmax')
 
-    call input_real ('dtmin',dtmin,'stop', &
-         ' dtmin-if dt < dtmin then exection stops(likely blowing up)')
+  call input_real ('dtmin',dtmin,'stop', &
+       ' dtmin-if dt < dtmin then exection stops(likely blowing up)')
 
-    call input_real ('dtwrite',dtwrite,'stop', &
-         ' dtwrite')
+  call input_real ('dtwrite',dtwrite,'stop', &
+       ' dtwrite')
 
-    call input_real ('t_adapt',t_adapt,'stop', &
-         ' t_adapt, when t > t_adapt use an adaptive time step if possible')
+  call input_real ('t_adapt',t_adapt,'stop', &
+       ' t_adapt, when t > t_adapt use an adaptive time step if possible')
 
-    call input_real ('cflmax',cflmax,'stop', &
-         ' cflmax')
+  call input_real ('cflmax',cflmax,'stop', &
+       ' cflmax')
 
-    call input_real ('cflmin',cflmin,'stop', &
-         ' cflmin')
+  call input_real ('cflmin',cflmin,'stop', &
+       ' cflmin')
 
-    call input_logical ('Zero_Mean',zero_mean,'stop', &
-         '  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing')
+  call input_logical ('Zero_Mean',zero_mean,'stop', &
+       '  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing')
 
-    call input_real ('eta',eta,'stop', &
-         ' eta ')
+  call input_real ('eta',eta,'stop', &
+       ' eta ')
 
-    call input_logical ('GMRESflag',GMRESflag,'stop', &
-         ' GMRESflag')
+  call input_logical ('GMRESflag',GMRESflag,'stop', &
+       ' GMRESflag')
 
-    call input_logical ('BiCGSTABflag',BiCGSTABflag,'stop', &
-         ' BiCGSTABflag ')
+  call input_logical ('BiCGSTABflag',BiCGSTABflag,'stop', &
+       ' BiCGSTABflag ')
 
-    call input_integer ('kry_p',kry_p,'stop', &
-         ' kry_p')
+  call input_integer ('kry_p',kry_p,'stop', &
+       ' kry_p')
 
-    call input_integer ('kry_p_coarse',kry_p_coarse,'stop', &
-         ' kry_p_coarse')
+  call input_integer ('kry_p_coarse',kry_p_coarse,'stop', &
+       ' kry_p_coarse')
 
-    call input_integer ('len_bicgstab',len_bicgstab,'stop', &
-         ' len_bicgstab')
+  call input_integer ('len_bicgstab',len_bicgstab,'stop', &
+       ' len_bicgstab')
 
-    call input_integer ('len_bicgstab_coarse',len_bicgstab_coarse,'stop', &
-         ' len_bicgstab_coarse')
+  call input_integer ('len_bicgstab_coarse',len_bicgstab_coarse,'stop', &
+       ' len_bicgstab_coarse')
 
-    call input_integer ('len_iter',len_iter,'stop', &
-         ' len_iter ')
+  call input_integer ('len_iter',len_iter,'stop', &
+       ' len_iter ')
 
-    call input_real ('W0',w0 ,'stop', &
-         ' w0 !underrelaxation factor for inner V-cycle')
+  call input_real ('W0',w0 ,'stop', &
+       ' w0 !underrelaxation factor for inner V-cycle')
 
-    call input_real ('W1',w1 ,'stop', &
-         ' w1 !underrelaxation factor on the finest level')
+  call input_real ('W1',w1 ,'stop', &
+       ' w1 !underrelaxation factor on the finest level')
 
-    call input_real ('W2',w2 ,'stop', &
-         ' w2 !underrelaxation factor for weighted Jacoby (inner points)')
+  call input_real ('W2',w2 ,'stop', &
+       ' w2 !underrelaxation factor for weighted Jacoby (inner points)')
 
-    call input_real ('W3',w3 ,'stop', &
-         ' w3 !underrelaxation factor for weighted Jacoby (boundary points)')
+  call input_real ('W3',w3 ,'stop', &
+       ' w3 !underrelaxation factor for weighted Jacoby (boundary points)')
 
-    call input_real ('W_min',w_min ,'stop', &
-         ' w_min !correction factor')
+  call input_real ('W_min',w_min ,'stop', &
+       ' w_min !correction factor')
 
-    call input_real ('W_max',w_max ,'stop', &
-         ' w_max !correction factor')
+  call input_real ('W_max',w_max ,'stop', &
+       ' w_max !correction factor')
 
-    call input_integer ('itime',itime,'stop', &
-         ' itime ! 0- Euler first-order, 1- Rotational first-order, 2- Second-order, 3-Semi-implicit second-order')
+  call input_integer ('itime',itime,'stop', &
+       ' itime ! 0- Euler first-order, 1- Rotational first-order, 2- Second-order, 3-Semi-implicit second-order')
 
-    call input_real ('tol1',tol1,'stop', &
-         '  tol1    ! used to set tolerence for non-solenoidal half-step')
+  call input_real ('tol1',tol1,'stop', &
+       '  tol1    ! used to set tolerence for non-solenoidal half-step')
 
-    call input_real ('tol2',tol2,'stop', &
-         ' ! used to set tolerence for solenoidal half-step')
+  call input_real ('tol2',tol2,'stop', &
+       ' ! used to set tolerence for solenoidal half-step')
 
-    call input_real ('tol3',tol3,'stop', &
-         ' ! used to set tolerence for time step')
+  call input_real ('tol3',tol3,'stop', &
+       ' ! used to set tolerence for time step')
 
-    call input_real ('tol_gmres',tol_gmres,'stop', &
-         ' ! used to set tolerence for gmres iterative solver')
+  call input_real ('tol_gmres',tol_gmres,'stop', &
+       ' ! used to set tolerence for gmres iterative solver')
 
-    call input_logical ('tol_gmres_stop_if_larger',tol_gmres_stop_if_larger,'stop', &
-         ' If true stop iterating in gmres solver if error of last iteration was smaller ')  
+  call input_logical ('tol_gmres_stop_if_larger',tol_gmres_stop_if_larger,'stop', &
+       ' If true stop iterating in gmres solver if error of last iteration was smaller ')  
 
-    call input_logical ('wlog',wlog,'stop', &
-         ' wlog: If T log wavelet stats')
+  call input_logical ('wlog',wlog,'stop', &
+       ' wlog: If T log wavelet stats')
 
-    diagnostics_elliptic = .FALSE.  !default
-    call input_logical ('diagnostics_elliptic',diagnostics_elliptic,'default', &
-         ' diagnostics_elliptic: If T print full diagnostic for elliptic solver')
+  diagnostics_elliptic = .FALSE.  !default
+  call input_logical ('diagnostics_elliptic',diagnostics_elliptic,'default', &
+       ' diagnostics_elliptic: If T print full diagnostic for elliptic solver')
 
-    call input_logical ('Jacoby_correction',Jacoby_correction,'stop', &
-         ' Jacoby_correction')
+  call input_logical ('Jacoby_correction',Jacoby_correction,'stop', &
+       ' Jacoby_correction')
 
-    call input_logical ('multigrid_correction',multigrid_correction,'stop', &
-         ' multigrid_correction')
+  call input_logical ('multigrid_correction',multigrid_correction,'stop', &
+       ' multigrid_correction')
 
-    call input_logical ('GMRES_correction',GMRES_correction,'stop', &
-         ' GMRES_correction')
+  call input_logical ('GMRES_correction',GMRES_correction,'stop', &
+       ' GMRES_correction')
 
     !============== Inputs to control timing and debugging related output =========================
-    flag_timing = .FALSE.
-    call input_logical ('flag_timing',flag_timing,'default', &
-         'flag_timing, if true extra timing calls are used.')
+  flag_timing = .FALSE.
+  call input_logical ('flag_timing',flag_timing,'default', &
+       'flag_timing, if true extra timing calls are used.')
 
-    debug_level = 0 ! no debugging statements
-    call input_integer ('debug_level',debug_level,'default', &
-         ' debug_level ! 0- no debugging output, 1- some debugging, 2- more debugging')
+  debug_level = 0 ! no debugging statements
+  call input_integer ('debug_level',debug_level,'default', &
+       ' debug_level ! 0- no debugging output, 1- some debugging, 2- more debugging')
 
-    debug_zero_allocated_mem = .FALSE. ! default to not explicitly zero allocated memory
-    call input_logical ('debug_zero_allocated_mem',debug_zero_allocated_mem,'default', &
-         'debug_zero_allocated_mem, if true allocated memory in some critical places is zeroed.')
+  debug_zero_allocated_mem = .FALSE. ! default to not explicitly zero allocated memory
+  call input_logical ('debug_zero_allocated_mem',debug_zero_allocated_mem,'default', &
+       'debug_zero_allocated_mem, if true allocated memory in some critical places is zeroed.')
 
-    debug_c_diff_fast = 0 ! no debug printouts
-    call input_integer ('debug_c_diff_fast',debug_c_diff_fast,'default', &
-         'debug_c_diff_fast, 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast.')
+  debug_c_diff_fast = 0 ! no debug printouts
+  call input_integer ('debug_c_diff_fast',debug_c_diff_fast,'default', &
+       'debug_c_diff_fast, 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast.')
 
     !============================ additional nodes ========================================
-    additional_nodes_active = .FALSE. ! default value
-    call input_logical ('additional_nodes_active',additional_nodes_active,'default',' include additional points  (Y/N) -> (T/F)')
-    IF(additional_nodes_active) THEN
-       call input_integer ('j_additional_nodes',j_additional_nodes,'stop',' j_additional_nodes')
-       call input_integer ('n_additional_patches',n_additional_patches,'stop',' n_additional_patches')
-       ALLOCATE(x_additional_vec(n_additional_patches,1:dim))
-       call input_real_vector ('x_patches', x_additional_vec(:,1),n_additional_patches,'stop',&
-            ' x-coordinates for additioanl patches')
-       call input_real_vector ('y_patches', x_additional_vec(:,2),n_additional_patches,'stop',&
-            ' y-coordinates for additioanl patches')
-    ELSE
-       j_additional_nodes = 1
-    END IF
+  additional_nodes_active = .FALSE. ! default value
+  call input_logical ('additional_nodes_active',additional_nodes_active,'default',' include additional points  (Y/N) -> (T/F)')
+  IF(additional_nodes_active) THEN
+     call input_integer ('j_additional_nodes',j_additional_nodes,'stop',' j_additional_nodes')
+     call input_integer ('n_additional_patches',n_additional_patches,'stop',' n_additional_patches')
+     ALLOCATE(x_additional_vec(n_additional_patches,1:dim))
+     call input_real_vector ('x_patches', x_additional_vec(:,1),n_additional_patches,'stop',&
+                             ' x-coordinates for additioanl patches')
+     call input_real_vector ('y_patches', x_additional_vec(:,2),n_additional_patches,'stop',&
+                             ' y-coordinates for additioanl patches')
+  ELSE
+     j_additional_nodes = 1
+  END IF
 
     !======================================================================================
     !            READ filter definitions
     !======================================================================================
 
-    ExplicitFilter = .FALSE.
-    call input_logical ('ExplicitFilter', ExplicitFilter, 'default', &
-         ' ExplicitFilter !apply grid filter as an explicit filter each time step')
+   ExplicitFilter = .FALSE.
+   call input_logical ('ExplicitFilter', ExplicitFilter, 'default', &
+       ' ExplicitFilter !apply grid filter as an explicit filter each time step')
 
-    ExplicitFilterNL = .FALSE.
-    call input_logical ('ExplicitFilterNL', ExplicitFilterNL, 'default', &
-         ' ExplicitFilterNL !apply grid filter as an explicit filter to the non-linear term')
+   ExplicitFilterNL = .FALSE.
+   call input_logical ('ExplicitFilterNL', ExplicitFilterNL, 'default', &
+       ' ExplicitFilterNL !apply grid filter as an explicit filter to the non-linear term')
 
-    mdl_filt_type_grid = 0
-    call input_integer ('mdl_filt_type_grid', mdl_filt_type_grid, 'default', &
-         ' mdl_filt_type_grid ! dyn mdl grid filter (defined in make_mdl_filts() )')
+   mdl_filt_type_grid = 0
+   call input_integer ('mdl_filt_type_grid', mdl_filt_type_grid, 'default', &
+        ' mdl_filt_type_grid ! dyn mdl grid filter (defined in make_mdl_filts() )')
 
-    mdl_filt_type_test = 1
-    call input_integer ('mdl_filt_type_test', mdl_filt_type_test, 'default', &
-         ' mdl_filt_type_test ! dyn mdl test filter(defined in make_mdl_filts() )')
+   mdl_filt_type_test = 1
+   call input_integer ('mdl_filt_type_test', mdl_filt_type_test, 'default', &
+       ' mdl_filt_type_test ! dyn mdl test filter(defined in make_mdl_filts() )')
 
-    lowpass_filt_type = 0
-    call input_integer ('lowpass_filt_type', lowpass_filt_type, 'default', &
-         ' lowpass_filt_type: 0 - volume averged, 1 - trapezoidal ')
+   lowpass_filt_type = 0
+   call input_integer ('lowpass_filt_type', lowpass_filt_type, 'default', &
+        ' lowpass_filt_type: 0 - volume averged, 1 - trapezoidal ')
 
-    tensorial_filt = .FALSE.
-    call input_logical ('tensorial_filt',tensorial_filt,'default', &
-         ' tensorial_filt: if .TRUE. uses tensorial filter for comparison with lines')
+   tensorial_filt = .FALSE.
+   call input_logical ('tensorial_filt',tensorial_filt,'default', &
+        ' tensorial_filt: if .TRUE. uses tensorial filter for comparison with lines')
 
-    lowpass_filt_type_GRID = 0
-    call input_integer ('lowpass_filt_type_GRID', lowpass_filt_type_GRID, 'default', &
-         ' lowpass_filt_type_GRID - filter type for grid-filter level: 0 - volume averged, 1 - trapezoidal ')
+   lowpass_filt_type_GRID = 0
+   call input_integer ('lowpass_filt_type_GRID', lowpass_filt_type_GRID, 'default', &
+        ' lowpass_filt_type_GRID - filter type for grid-filter level: 0 - volume averged, 1 - trapezoidal ')
 
-    lowpass_filt_type_TEST = 0
-    call input_integer ('lowpass_filt_type_TEST', lowpass_filt_type_TEST, 'default', &
-         ' lowpass_filt_type_TEST -  filter type for test-filter level: 0 - volume averged, 1 - trapezoidal ')
+   lowpass_filt_type_TEST = 0
+   call input_integer ('lowpass_filt_type_TEST', lowpass_filt_type_TEST, 'default', &
+        ' lowpass_filt_type_TEST -  filter type for test-filter level: 0 - volume averged, 1 - trapezoidal ')
 
-    lowpassfilt_support = 1
-    call input_integer ('lowpassfilt_support', lowpassfilt_support, 'default', &
-         ' lowpassfilt_support: -lowpassfilt_support:lowpassfilt_support')
-    IF(lowpass_filt_type == 1) lowpassfilt_support = MIN(lowpassfilt_support,1) ! trapezoidal filter
+   lowpassfilt_support = 1
+   call input_integer ('lowpassfilt_support', lowpassfilt_support, 'default', &
+        ' lowpassfilt_support: -lowpassfilt_support:lowpassfilt_support')
+   IF(lowpass_filt_type == 1) lowpassfilt_support = MIN(lowpassfilt_support,1) ! trapezoidal filter
 
-    lowpassfilt_support_GRID = 0
-    call input_integer ('lowpassfilt_support_GRID', lowpassfilt_support_GRID, 'default', &
-         ' lowpassfilt_support_GRID: filter support for grid-filter level')
-    IF(lowpass_filt_type_GRID == 1) lowpassfilt_support_GRID = MIN(lowpassfilt_support_GRID,1) ! trapezoidal filter
+   lowpassfilt_support_GRID = 0
+   call input_integer ('lowpassfilt_support_GRID', lowpassfilt_support_GRID, 'default', &
+        ' lowpassfilt_support_GRID: filter support for grid-filter level')
+   IF(lowpass_filt_type_GRID == 1) lowpassfilt_support_GRID = MIN(lowpassfilt_support_GRID,1) ! trapezoidal filter
 
-    lowpassfilt_support_TEST = 1
-    call input_integer ('lowpassfilt_support_TEST', lowpassfilt_support_TEST, 'default', &
-         ' lowpassfilt_support_TEST: filter support for test-filter level')
-    IF(lowpass_filt_type_TEST == 1) lowpassfilt_support_TEST = MIN(lowpassfilt_support_TEST,1) ! trapezoidal filter
+   lowpassfilt_support_TEST = 1
+   call input_integer ('lowpassfilt_support_TEST', lowpassfilt_support_TEST, 'default', &
+        ' lowpassfilt_support_TEST: filter support for test-filter level')
+   IF(lowpass_filt_type_TEST == 1) lowpassfilt_support_TEST = MIN(lowpassfilt_support_TEST,1) ! trapezoidal filter
 
     !======================================================================================
 
-    sgsmodel = 0 !no SGS force by default
-    call input_integer ('SGS_model',sgsmodel,'default', &
-         ' sgsmodel  !0=no model, >0 chooses a sgs model')
+  sgsmodel = 0 !no SGS force by default
+  call input_integer ('SGS_model',sgsmodel,'default', &
+       ' sgsmodel  !0=no model, >0 chooses a sgs model')
 
     !*********************************************************************************
     !                       unused variables 
     !*********************************************************************************
-    imask_obstacle = .FALSE.
+     imask_obstacle = .FALSE.
 !!$  call input_logical ('obstacle',imask_obstacle,'stop', &
 !!$       ' imask_obstacle! TRUE - there is an obstacle defined')
 !!$ 
@@ -1271,89 +1271,89 @@ CONTAINS
   ! After reading in any user or special module inputs.
   !
   SUBROUTINE read_input_finalize(eps_init,eps_run,eps_adapt_steps, &
-       scl_fltwt, &
-       tend,cflmax,cflmin,dtwrite,  &
-       j_mn_loc, j_mx_loc,j_mn_init,  &
-       j_filt,ij_adj, adj_type )
-    USE PRECISION
-    USE misc_vars
-    USE wlt_vars
-    USE misc_vars
-    USE wlt_trns_util_mod
-    USE share_kry
-    USE pde
-    USE input_file_reader
-    IMPLICIT NONE
-    REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, tend,cflmax,cflmin,dtwrite
-    INTEGER   , INTENT (INOUT) :: eps_adapt_steps 
-    INTEGER   , INTENT (INOUT) :: j_mn_loc, j_mx_loc,j_mn_init, j_filt
-    INTEGER   , INTENT (INOUT), DIMENSION(-1:1) :: ij_adj, adj_type
-    INTEGER ::  trnsf_type
-    INTEGER ::  nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low 
-    INTEGER ::  nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high 
+     scl_fltwt, &
+     tend,cflmax,cflmin,dtwrite,  &
+     j_mn_loc, j_mx_loc,j_mn_init,  &
+     j_filt,ij_adj, adj_type )
+  USE PRECISION
+  USE misc_vars
+  USE wlt_vars
+  USE misc_vars
+  USE wlt_trns_util_mod
+  USE share_kry
+  USE pde
+  USE input_file_reader
+  IMPLICIT NONE
+  REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, tend,cflmax,cflmin,dtwrite
+  INTEGER   , INTENT (INOUT) :: eps_adapt_steps 
+  INTEGER   , INTENT (INOUT) :: j_mn_loc, j_mx_loc,j_mn_init, j_filt
+  INTEGER   , INTENT (INOUT), DIMENSION(-1:1) :: ij_adj, adj_type
+  INTEGER ::  trnsf_type
+  INTEGER ::  nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low 
+  INTEGER ::  nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high 
 
 
 
-    call stop_reader           ! clean reader's memory
+  call stop_reader           ! clean reader's memory
 
-    PRINT*,'********************************************************************'
-    PRINT*,'Done Reading input file:',TRIM(file_name)
-    PRINT*,''
-    PRINT*,''
+  PRINT*,'********************************************************************'
+  PRINT*,'Done Reading input file:',TRIM(file_name)
+  PRINT*,''
+  PRINT*,''
 
 
     !**************** Predefeine maximum assymetry allowed ***********************************
-    DO trnsf_type = 0, n_trnsf_type !0 - regular, 1 - inernal
-       n_assym_prdct(:,trnsf_type)     = MAX(0*n_prdct,n_prdct)!0 !  N_assym_prdct for regualr wavelet transform       %
-       n_assym_prdct_bnd(:,trnsf_type) = MAX(0*n_prdct,n_prdct)!1 !  N_assym_prdct_bnd for regualr wavelet transform   % 
-       n_assym_updt(:,trnsf_type)      = 0!MAX(0*n_updt, n_updt)!0 !  N_assym_updt for regualr wavelet transform        %
-       n_assym_updt_bnd(:,trnsf_type)  = 0!MAX(0*n_updt, n_updt)!1 !  N_assym_updt_bnd for regualr wavelet transform    %
-    END DO
-    nd_assym_high        = 0!MAX(0,n_diff)!0 !  Nd_assym_high                                     %
-    nd_assym_bnd_high    = 1!MAX(1,n_diff)!1 !  Nd_assym_bnd_high                                 %
-    nd2_assym_high       = 0!MAX(0,n_diff) !  Nd2_assym_high                                    %
-    nd2_assym_bnd_high   = 2!MAX(2,n_diff) !  Nd2_assym_bnd_high                                %
-    nd_assym_low         = 0!2*n_diff +3 !  Nd_assym_low                                      %
-    nd_assym_bnd_low     = 1!2*n_diff +3 !  Nd_assym_bnd_low                                  %
-    nd2_assym_low        = 0!2*n_diff +3 !  Nd2_assym_low                                     %
-    nd2_assym_bnd_low    = 2!2*n_diff +3 !  Nd2_assym_bnd_low                                 %
+  DO trnsf_type = 0, n_trnsf_type !0 - regular, 1 - inernal
+     n_assym_prdct(:,trnsf_type)     = MAX(0*n_prdct,n_prdct)!0 !  N_assym_prdct for regualr wavelet transform       %
+     n_assym_prdct_bnd(:,trnsf_type) = MAX(0*n_prdct,n_prdct)!1 !  N_assym_prdct_bnd for regualr wavelet transform   % 
+     n_assym_updt(:,trnsf_type)      = 0!MAX(0*n_updt, n_updt)!0 !  N_assym_updt for regualr wavelet transform        %
+     n_assym_updt_bnd(:,trnsf_type)  = 0!MAX(0*n_updt, n_updt)!1 !  N_assym_updt_bnd for regualr wavelet transform    %
+  END DO
+  nd_assym_high        = 0!MAX(0,n_diff)!0 !  Nd_assym_high                                     %
+  nd_assym_bnd_high    = 1!MAX(1,n_diff)!1 !  Nd_assym_bnd_high                                 %
+  nd2_assym_high       = 0!MAX(0,n_diff) !  Nd2_assym_high                                    %
+  nd2_assym_bnd_high   = 2!MAX(2,n_diff) !  Nd2_assym_bnd_high                                %
+  nd_assym_low         = 0!2*n_diff +3 !  Nd_assym_low                                      %
+  nd_assym_bnd_low     = 1!2*n_diff +3 !  Nd_assym_bnd_low                                  %
+  nd2_assym_low        = 0!2*n_diff +3 !  Nd2_assym_low                                     %
+  nd2_assym_bnd_low    = 2!2*n_diff +3 !  Nd2_assym_bnd_low                                 %
     !**********************************************************************************
 
-    nd_assym =     (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
-    nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/) 
-    nd2_assym =    (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
-    nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/) 
+  nd_assym =     (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
+  nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/) 
+  nd2_assym =    (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
+  nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/) 
 
-    nbnd = 0
-    ibnd=imp6(i_h_inp)
-    ibc=imp6(i_l_inp)
-    PRINT *,'ibnd:',ibnd,'ibc:',ibc
-    tol =MAX(1.e-3_pr*eps_run,1.e-12_pr)
-    IF(prd(1) == 1) THEN
-       ibc(1)=0
-       ibc(2)=0
-       grid(1)=0
-    END IF
-    IF(prd(2) == 1) THEN
-       ibc(3)=0
-       ibc(4)=0
-       grid(2)=0
-    END IF
-    IF(prd(3) == 1) THEN
-       ibc(5)=0
-       ibc(6)=0
-       grid(3)=0
-    END IF
+  nbnd = 0
+  ibnd=imp6(i_h_inp)
+  ibc=imp6(i_l_inp)
+  PRINT *,'ibnd:',ibnd,'ibc:',ibc
+  tol =MAX(1.e-3_pr*eps_run,1.e-12_pr)
+  IF(prd(1) == 1) THEN
+     ibc(1)=0
+     ibc(2)=0
+     grid(1)=0
+  END IF
+  IF(prd(2) == 1) THEN
+     ibc(3)=0
+     ibc(4)=0
+     grid(2)=0
+  END IF
+  IF(prd(3) == 1) THEN
+     ibc(5)=0
+     ibc(6)=0
+     grid(3)=0
+  END IF
 
-    !******** INFO FOR SAVING FILES ***********
-    file_cwlt  = 'results/c'//TRIM(file_gen)
-    file_fwlt  = 'results/f'//TRIM(file_gen)
-    file_dfwlt = 'results/df'//TRIM(file_gen)
-    file_nwlt  = 'results/n'//TRIM(file_gen)
-    file_conv  = 'results/conv'//TRIM(file_gen)
+  !******** INFO FOR SAVING FILES ***********
+  file_cwlt  = 'results/c'//TRIM(file_gen)
+  file_fwlt  = 'results/f'//TRIM(file_gen)
+  file_dfwlt = 'results/df'//TRIM(file_gen)
+  file_nwlt  = 'results/n'//TRIM(file_gen)
+  file_conv  = 'results/conv'//TRIM(file_gen)
 
-    ! set eps to eps init to begin with
-    eps = eps_init
+  ! set eps to eps init to begin with
+  eps = eps_init
 
   END SUBROUTINE read_input_finalize
   !--************************************************************************
@@ -1368,20 +1368,22 @@ CONTAINS
   !  Uses string file_name defined in module misc_vars
   !
   SUBROUTINE read_command_line_input
-    USE PRECISION
-    USE misc_vars
-    IMPLICIT NONE
-    INTEGER :: iargc
+  USE PRECISION
+  USE misc_vars
+  USE DFLIB 
+  IMPLICIT NONE
+  INTEGER :: iargc
+  INTEGER(2) :: i
 
-    ! Use the first argument as the input file name if is exists
-    IF( iargc() >= 1 ) THEN
-
-       CALL getarg( 1, file_name )
-    ELSE
-       PRINT *,' Error, base input file name must be specified as first argument.'
-       PRINT *,' Exiting...'
-       STOP 1
-    END IF
+  ! Use the first argument as the input file name if is exists
+  IF( iargc() >= 1 ) THEN
+     i = 1
+     CALL getarg( i, file_name )
+  ELSE
+     PRINT *,' Error, base input file name must be specified as first argument.'
+	 PRINT *,' Exiting...'
+	 STOP 1
+  END IF
 
   END	SUBROUTINE read_command_line_input
 
@@ -1390,185 +1392,185 @@ CONTAINS
   ! do some basic checks on input values 
   !
   SUBROUTINE check_inputs(scl_fltwt, leps,j_mn_loc, j_mx_loc,j_mn_init)
-    USE precision
-    USE share_consts
-    USE pde
-    USE io_3D_vars
-    USE wlt_vars
-    USE misc_vars
-    IMPLICIT NONE
-    REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
-    REAL (pr) , INTENT (IN) :: leps
-    INTEGER   , INTENT (IN) ::j_mn_loc, j_mx_loc,j_mn_init
-    INTEGER :: wlt_fmly, trnsf_type
-    INTEGER :: idim
-    LOGICAL :: badinp
-    REAL (pr) :: ZERO
+  USE precision
+  USE share_consts
+  USE pde
+  USE io_3D_vars
+  USE wlt_vars
+  USE misc_vars
+  IMPLICIT NONE
+  REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
+  REAL (pr) , INTENT (IN) :: leps
+  INTEGER   , INTENT (IN) ::j_mn_loc, j_mx_loc,j_mn_init
+  INTEGER :: wlt_fmly, trnsf_type
+  INTEGER :: idim
+  LOGICAL :: badinp
+  REAL (pr) :: ZERO
 
-    ZERO = 1.0e-10
-    badinp = .FALSE.
+  ZERO = 1.0e-10
+  badinp = .FALSE.
 
 
-    !
-    ! Check that if restart is requested the IC file format is restart (0)
-    !
-    IF( IC_restart  .AND. IC_file_fmt /= 0  ) THEN
-       PRINT *,'**************************** Error ******************************' 
-       PRINT *,'IC_restart requested but IC_file_fmt not set for a restart file!'
-       PRINT *,'Exiting...'
-       STOP 1
-    END IF
+  !
+  ! Check that if restart is requested the IC file format is restart (0)
+  !
+  IF( IC_restart  .AND. IC_file_fmt /= 0  ) THEN
+     PRINT *,'**************************** Error ******************************' 
+	 PRINT *,'IC_restart requested but IC_file_fmt not set for a restart file!'
+	 PRINT *,'Exiting...'
+	 STOP 1
+  END IF
 
 
 
 
     !PRINT  *,' TEST in check_inputs, dim = ', dim
-    DO idim =1,dim
-       IF( (xyzlimits(2,idim) - xyzlimits(1,idim) ) <= ZERO ) THEN
-          WRITE(*,'( ''Error: xyzlimits(2,'', I4 , '') - xyzlimits(1,'',I4,'') ) <= ZERO'')') &
-               xyzlimits(2,idim) , xyzlimits(1,idim) 
-          badinp = .TRUE.
-       END IF
-    END DO
-
-    IF( badinp ) THEN
-       PRINT*, 'Exiting due to bad input values '
-       STOP 1
+ DO idim =1,dim
+    IF( (xyzlimits(2,idim) - xyzlimits(1,idim) ) <= ZERO ) THEN
+       WRITE(*,'( ''Error: xyzlimits(2,'', I4 , '') - xyzlimits(1,'',I4,'') ) <= ZERO'')') &
+            xyzlimits(2,idim) , xyzlimits(1,idim) 
+       badinp = .TRUE.
     END IF
+  END DO
 
-    !check that j_mn <= j_mn_init  <= j_mx  
-    IF( j_mn_loc > j_mx_loc) THEN
-       PRINT*, 'Error: j_mn > j_mx '
-       PRINT*, 'Exiting...'
-       STOP 1
-    END IF
-    IF( j_mn_loc > j_mn_init) THEN
-       PRINT*, 'Error: j_mn > j_mn_init '
-       PRINT*, 'Exiting...'
-       STOP 1
-    END IF
-    IF( j_mn_init > j_mx_loc) THEN
-       PRINT*, 'Error: j_mn_init > j_mx '
-       PRINT*, 'Exiting...'
-       STOP 1
-    END IF
+ IF( badinp ) THEN
+    PRINT*, 'Exiting due to bad input values '
+    STOP 1
+ END IF
 
-    !check temporal filter weight for scl
-    IF( scl_fltwt > 1.0 .OR. scl_fltwt < 0.0 ) THEN
-       PRINT*, 'Error: temporal filter weight for scl, scl_fltwt = ', scl_fltwt
-       PRINT*, 'But scl_fltwt needs to be between 0.0 and 1.0 '
-       PRINT*, 'If scl_fltwt = 0.0 no temporal filtering of scl will be done '
-       PRINT*, 'Exiting...'
-       STOP 1
-    END IF
+ !check that j_mn <= j_mn_init  <= j_mx  
+ IF( j_mn_loc > j_mx_loc) THEN
+     PRINT*, 'Error: j_mn > j_mx '
+     PRINT*, 'Exiting...'
+     STOP 1
+  END IF
+  IF( j_mn_loc > j_mn_init) THEN
+     PRINT*, 'Error: j_mn > j_mn_init '
+     PRINT*, 'Exiting...'
+     STOP 1
+  END IF
+  IF( j_mn_init > j_mx_loc) THEN
+     PRINT*, 'Error: j_mn_init > j_mx '
+     PRINT*, 'Exiting...'
+     STOP 1
+  END IF
 
-    !check tolerances for time integration meth 2
-    IF( tol1 < 0.0 ) THEN
-       IF( Scale_Meth == 1 ) THEN !Linf
-          PRINT * ,'**************************************************'
-          PRINT * ,'*Autosetting tol1,  tol1 in inputfile is < 0:  ', tol1 
-          PRINT * ,'* Scales method is Linf'
-          tol1 = MAX(leps* 0.01_pr, 0.0001_pr);
-          PRINT * ,'*Use tol1 = MAX(leps* 0.01_pr, 1e-4) = ', tol1
-          PRINT * ,'**************************************************'
-       ELSE IF(Scale_Meth == 2 ) THEN !L2
-          PRINT * ,'**************************************************'
-          PRINT * ,'*Autosetting tol1,  tol1 in inputfile is < 0:  ', tol1 
-          PRINT * ,'* Scales method is L2'
-          tol1 = MAX(leps* 0.001_pr, 0.0001_pr);
-          PRINT * ,'*Use tol1 = MAX(leps* 0.001_pr, 1e-4) = ', tol1
-          PRINT * ,'**************************************************'
+  !check temporal filter weight for scl
+  IF( scl_fltwt > 1.0 .OR. scl_fltwt < 0.0 ) THEN
+     PRINT*, 'Error: temporal filter weight for scl, scl_fltwt = ', scl_fltwt
+     PRINT*, 'But scl_fltwt needs to be between 0.0 and 1.0 '
+     PRINT*, 'If scl_fltwt = 0.0 no temporal filtering of scl will be done '
+     PRINT*, 'Exiting...'
+     STOP 1
+  END IF
 
-       ELSE
-          PRINT *, 'Error in check_inputs(), Unknown Scale_Meth type: ', Scale_Meth
-          PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
-          PRINT *, 'Exiting ...'
-          STOP 1
-       END IF
-    END IF
-    IF( tol2 < 0.0 ) THEN
-       IF( Scale_Meth == 1 ) THEN !Linf
-          PRINT * ,'**************************************************'
-          PRINT * ,'*Autosetting tol2,  tol2 in inputfile is < 0:  ', tol2 
-          PRINT * ,'* Scales method is Linf'
-          tol2 = MAX(leps , 0.0001_pr);
-          PRINT * ,'*Use tol2 = MAX(leps, 1e-4) = ', tol2
-          PRINT * ,'**************************************************'
-       ELSE IF(Scale_Meth == 2 ) THEN !L2
-          PRINT * ,'**************************************************'
-          PRINT * ,'*Autosetting tol2,  tol2 in inputfile is < 0:  ', tol2 
-          PRINT * ,'* Scales method is L2'
-          tol2 = MAX(leps*0.1_pr , 0.0001_pr);
-          PRINT * ,'*Use tol2 = MAX(leps*0.1_pr, 1e-4) = ', tol2
-          PRINT * ,'**************************************************'
+ !check tolerances for time integration meth 2
+  IF( tol1 < 0.0 ) THEN
+     IF( Scale_Meth == 1 ) THEN !Linf
+        PRINT * ,'**************************************************'
+        PRINT * ,'*Autosetting tol1,  tol1 in inputfile is < 0:  ', tol1 
+        PRINT * ,'* Scales method is Linf'
+        tol1 = MAX(leps* 0.01_pr, 0.0001_pr);
+        PRINT * ,'*Use tol1 = MAX(leps* 0.01_pr, 1e-4) = ', tol1
+        PRINT * ,'**************************************************'
+     ELSE IF(Scale_Meth == 2 ) THEN !L2
+        PRINT * ,'**************************************************'
+        PRINT * ,'*Autosetting tol1,  tol1 in inputfile is < 0:  ', tol1 
+        PRINT * ,'* Scales method is L2'
+        tol1 = MAX(leps* 0.001_pr, 0.0001_pr);
+        PRINT * ,'*Use tol1 = MAX(leps* 0.001_pr, 1e-4) = ', tol1
+        PRINT * ,'**************************************************'
 
-       ELSE
-          PRINT *, 'Error in check_inputs(), Unknown Scale_Meth type: ', Scale_Meth
-          PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
-          PRINT *, 'Exiting ...'
-          STOP 1
-       END IF
-    END IF
+     ELSE
+        PRINT *, 'Error in check_inputs(), Unknown Scale_Meth type: ', Scale_Meth
+        PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
+        PRINT *, 'Exiting ...'
+        STOP 1
+     END IF
+  END IF
+  IF( tol2 < 0.0 ) THEN
+     IF( Scale_Meth == 1 ) THEN !Linf
+        PRINT * ,'**************************************************'
+        PRINT * ,'*Autosetting tol2,  tol2 in inputfile is < 0:  ', tol2 
+        PRINT * ,'* Scales method is Linf'
+        tol2 = MAX(leps , 0.0001_pr);
+        PRINT * ,'*Use tol2 = MAX(leps, 1e-4) = ', tol2
+        PRINT * ,'**************************************************'
+     ELSE IF(Scale_Meth == 2 ) THEN !L2
+        PRINT * ,'**************************************************'
+        PRINT * ,'*Autosetting tol2,  tol2 in inputfile is < 0:  ', tol2 
+        PRINT * ,'* Scales method is L2'
+        tol2 = MAX(leps*0.1_pr , 0.0001_pr);
+        PRINT * ,'*Use tol2 = MAX(leps*0.1_pr, 1e-4) = ', tol2
+        PRINT * ,'**************************************************'
 
-    !
-    ! Make minumum number of scaling functions = 2
-    !
-    mxyz(1:3)=MAX(mxyz(1:3),2)
+     ELSE
+        PRINT *, 'Error in check_inputs(), Unknown Scale_Meth type: ', Scale_Meth
+        PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
+        PRINT *, 'Exiting ...'
+        STOP 1
+     END IF
+  END IF
 
-    !
-    !
-    !
+  !
+  ! Make minumum number of scaling functions = 2
+  !
+  mxyz(1:3)=MAX(mxyz(1:3),2)
 
-    DO wlt_fmly = 0, n_wlt_fmly
-       IF(n_updt(wlt_fmly) == 0) THEN
-          n_assym_updt(wlt_fmly,:) = 0
-          n_assym_updt_bnd(wlt_fmly,:) = 0
-       END IF
-    END DO
+  !
+  !
+  !
 
-    !
-    ! check dimensions
-    !
-    IF( dim == 1 .OR. dim > 3 ) THEN
-       PRINT *, ' ERROR Dimensionality other then 2 or 3. Dimension input as : ', dim
-       PRINT *, ' Exiting ... '
-       STOP 1
-    ENDIF
+  DO wlt_fmly = 0, n_wlt_fmly
+     IF(n_updt(wlt_fmly) == 0) THEN
+        n_assym_updt(wlt_fmly,:) = 0
+        n_assym_updt_bnd(wlt_fmly,:) = 0
+     END IF
+  END DO
 
-    !
-    !set up some things for doing 2D
-    !
-    jd = 1
-    IF(dim==2) THEN
-       mxyz(3) = 1
-       prd(3) = 1
-       jd = 0 
-    END IF
+  !
+  ! check dimensions
+  !
+  IF( dim == 1 .OR. dim > 3 ) THEN
+     PRINT *, ' ERROR Dimensionality other then 2 or 3. Dimension input as : ', dim
+     PRINT *, ' Exiting ... '
+     STOP 1
+  ENDIF
+
+  !
+  !set up some things for doing 2D
+  !
+  jd = 1
+  IF(dim==2) THEN
+     mxyz(3) = 1
+     prd(3) = 1
+     jd = 0 
+  END IF
 
 
 
-    !
-    ! Set time scale to 1.0. This might get reset in case specific user_pde()
-    !
-    timescl=1.0_pr
+  !
+  ! Set time scale to 1.0. This might get reset in case specific user_pde()
+  !
+  timescl=1.0_pr
 
-    !*********** Shared constants *********************************
-    pi = 2.0_pr * ASIN (1.0_pr) 
+  !*********** Shared constants *********************************
+  pi = 2.0_pr * ASIN (1.0_pr) 
 
 
   END SUBROUTINE check_inputs
   !--------------------------------------------------------------------------------------------
   ! PRIVATE
   SUBROUTINE clean_write (n, f, tol)
-    USE PRECISION
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: n
-    REAL (pr), INTENT (IN) :: tol   
-    REAL (pr), DIMENSION (n), INTENT (INOUT) :: f
+  USE PRECISION
+  IMPLICIT NONE
+  INTEGER, INTENT (IN) :: n
+  REAL (pr), INTENT (IN) :: tol   
+  REAL (pr), DIMENSION (n), INTENT (INOUT) :: f
 
-    INTEGER :: i
+  INTEGER :: i
 
-    WHERE (ABS(f) < tol) f = 0.0_pr   
+  WHERE (ABS(f) < tol) f = 0.0_pr   
 
   END SUBROUTINE clean_write
 
@@ -1578,34 +1580,34 @@ CONTAINS
   ! form    - true for formatted output
   ! append  - true is we want to append to file
   SUBROUTINE open_file (filename, it, unit, isec, form, append)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: it, unit, isec
+  IMPLICIT NONE
+  INTEGER, INTENT (IN) :: it, unit, isec
     LOGICAL, INTENT (IN) :: form, append 
-    CHARACTER (LEN=*), INTENT (IN) :: filename
-    CHARACTER (LEN=LEN(filename)) :: FILE_OUT
+  CHARACTER (LEN=*), INTENT (IN) :: filename
+  CHARACTER (LEN=LEN(filename)) :: FILE_OUT
 
     CALL open_file_aux (filename, it, unit, isec, form, append, FILE_OUT)
 
-    IF( form ) THEN 
-       IF( append ) THEN
-          OPEN (UNIT, FILE=FILE_OUT, STATUS='UNKNOWN',FORM='FORMATTED',&
-               POSITION='append', ERR=1)
-       ELSE 
-          OPEN (UNIT, FILE=FILE_OUT, STATUS='UNKNOWN',FORM='FORMATTED', ERR=1)
-       END IF
-    ELSE
-       IF( append ) THEN
-          OPEN (UNIT, FILE=FILE_OUT, STATUS='UNKNOWN',FORM='UNFORMATTED',&
-               POSITION='append', ERR=1)
-       ELSE 
-          OPEN (UNIT, FILE=FILE_OUT, STATUS='UNKNOWN',FORM='UNFORMATTED', ERR=1)
-       END IF
-    END IF
-    RETURN
+  IF( form ) THEN 
+     IF( append ) THEN
+        OPEN (UNIT, FILE=FILE_OUT, STATUS='UNKNOWN',FORM='FORMATTED',&
+             POSITION='append', ERR=1)
+     ELSE 
+        OPEN (UNIT, FILE=FILE_OUT, STATUS='UNKNOWN',FORM='FORMATTED', ERR=1)
+     END IF
+  ELSE
+     IF( append ) THEN
+        OPEN (UNIT, FILE=FILE_OUT, STATUS='UNKNOWN',FORM='UNFORMATTED',&
+             POSITION='append', ERR=1)
+     ELSE 
+        OPEN (UNIT, FILE=FILE_OUT, STATUS='UNKNOWN',FORM='UNFORMATTED', ERR=1)
+     END IF
+  END IF
+  RETURN
 
-1   WRITE (*,'("Cannot open the file: ",A)') FILE_OUT
-    WRITE (*,'("terminating ...")')
-    STOP 1
+1 WRITE (*,'("Cannot open the file: ",A)') FILE_OUT
+  WRITE (*,'("terminating ...")')
+  STOP 1
   END SUBROUTINE open_file
 
 
