@@ -1,27 +1,42 @@
 ! tree
 MODULE wlt_trns_mod
-  USE precision
-  USE debug_vars
-  USE wlt_vars
-  USE wavelet_filters_vars
-  USE wlt_trns_util_mod
-  USE wlt_trns_vars
-  USE io_3D_vars
-  USE sizes
-  USE additional_nodes 
-  USE tree_structure
+!!$  USE precision
+!!$  USE debug_vars
+!!$  USE wlt_vars
+!!$  USE wavelet_filters_vars
+!!$  USE wlt_trns_util_mod
+!!$  USE wlt_trns_vars
+!!$  USE io_3D_vars
+!!$  USE sizes
+!!$  USE additional_nodes 
+!!$  USE tree_structure
   IMPLICIT NONE
   PRIVATE
 
 
 !==========================================================================================================================
 
-  PUBLIC :: adapt_grid, c_diff_fast, c_diff_diag, c_diff_diag_bnd, c_wlt_trns, c_wlt_trns_mask, &
-            init_DB, local_lowpass_filt, update_db_from_u, update_u_from_db_noidices,  weights, wlt_filt, wlt_interpolate, &
-            c_wlt_trns_interp, c_wlt_trns_interp_setup, c_wlt_trns_interp_free, & 
-            release_memory_DB, c_diff_fast_db, get_indices_by_coordinate,&
-			mdl_filt_EPSplus
-
+  PUBLIC :: adapt_grid, &
+       c_diff_diag, &
+       c_diff_diag_bnd, &
+       c_diff_fast,  &
+       c_diff_fast_db, &
+       c_wlt_trns, &
+       c_wlt_trns_interp, &
+       c_wlt_trns_interp_free, & 
+       c_wlt_trns_interp_setup, &
+       c_wlt_trns_mask, &
+       get_indices_by_coordinate,&
+       init_DB, &
+       local_lowpass_filt, &
+       mdl_filt_EPSplus, &
+       release_memory_DB, &
+       update_db_from_u, &
+       update_u_from_db_noidices,  &
+       weights, &
+       wlt_filt, &
+       wlt_interpolate
+  
 CONTAINS
 
 
@@ -208,6 +223,7 @@ END SUBROUTINE mdl_filt_EPSplus
 SUBROUTINE c_diff_fast(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var )
   USE precision
   USE sizes
+  USE wlt_vars    ! dim
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: j_in, nlocal, meth, id
   INTEGER, INTENT(IN) :: ie ! number of dimensions of u(:,1:ie)  we are doing derivative for (forced to 1 for now)
@@ -269,6 +285,7 @@ END SUBROUTINE c_diff_fast
 SUBROUTINE c_diff_fast_wrk(do_ie, u, du, d2u, j_in, nlocal, ie, meth, id)
   USE precision
   USE sizes
+  USE wlt_vars   ! dim
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: j_in, nlocal, meth, id
   INTEGER, INTENT(IN) ::   ie  ! number of equations in u
@@ -425,6 +442,7 @@ END SUBROUTINE c_diff_fast_wrk
 SUBROUTINE c_diff_diag( du, d2u, j_in, nlocal, meth, meth1, ID)
   USE precision
   USE sizes
+  USE wlt_vars   ! dim
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: j_in, nlocal, meth, meth1, id
   REAL (pr), DIMENSION (1:nlocal,dim), INTENT (INOUT) :: du,d2u
@@ -488,6 +506,7 @@ END SUBROUTINE c_diff_diag
 SUBROUTINE c_diff_diag_bnd(du, d2u, j_in, nlocal, meth)
   USE precision
   USE sizes
+  USE wlt_vars   ! dim
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: j_in, nlocal, meth
   REAL (pr), DIMENSION (1:nlocal,dim), INTENT (INOUT) :: du,d2u
@@ -832,6 +851,7 @@ END SUBROUTINE c_wlt_trns_interp
 !
 SUBROUTINE c_wlt_trns_interp_setup(j_out, nxyz_out, max_nxyz_out, xx_out )
   USE precision
+  USE wlt_vars   ! dim
   IMPLICIT NONE
   INTEGER , INTENT(IN) :: j_out, nxyz_out(1:3), max_nxyz_out
   REAL (pr) , INTENT(IN) ::  xx_out(0:max_nxyz_out,1:dim)
@@ -1055,7 +1075,7 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   LOGICAL :: mask(1:n_var) ! 
   INTEGER :: ie, k, nwlt_new
 
-
+  stop 'adapt_grid'
 !!$ !***********************************************************
 !!$  !* Start grid adaptation criteria
 !!$  !***********************************************************
@@ -1315,27 +1335,37 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
   USE pde
   USE share_consts
   USE field
+  USE wlt_vars                ! nxyz
+  USE io_3D_vars              ! IC_from_file
+  USE additional_nodes        ! initialize_additional_nodes
+  USE tree_structure          ! ..._DB
+
+
+!  USE debug_vars
+!  USE wavelet_filters_vars
+!  USE wlt_trns_util_mod
+!  USE wlt_trns_vars
+!!$  USE sizes
   IMPLICIT NONE
   INTEGER, INTENT (IN) :: j_mn, j_mx, j_mn_init, max_nxyz, nxyz_a(1:3) 
   INTEGER, INTENT (INOUT) :: j_lev_old, nwlt, nwlt_old, nwltj, nwltj_old, j_lev_a
   LOGICAL, INTENT (INOUT) :: new_grid
   LOGICAL, INTENT (IN)    ::  IC_from_restart_file ! true if restart or IC from restart file
   INTEGER :: wlt_fmly, trnsf_type, ireg, i
-  INTEGER :: j_mn_DB, j_mx_DB, NvecR_DB, NvecI_DB
   
   !
   ! If we are restarting we use j_mn as the lowest level instead of j_mn_init.
   !
-!!$  IF((IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) ) THEN
-!!$	j_mn_DB = j_mn
-!!$  ELSE
-!!$	j_mn_DB = j_mn_init
-!!$  END IF
-!!$
-!!$  j_mx_DB = j_mx
-!!$
-!!$  CALL initialize_additional_nodes
-!!$
+  IF((IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) ) THEN
+	j_mn_DB = j_mn
+  ELSE
+	j_mn_DB = j_mn_init
+  END IF
+
+  j_mx_DB = j_mx
+
+  CALL initialize_additional_nodes
+
 !!$  !
 !!$  ! Set flag for indices, ireg = 0 normal, or ireg=-1 for restart
 !!$  ! IC_file_fmt == 0 means native restart file format
@@ -1345,21 +1375,18 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
 !!$     ireg = 0
 !!$  END IF
 !!$  
-!!$  nxyz(1:dim)=mxyz(1:dim)*2**(j_lev-1) !calculate non-adaptive resolution from levels and M
-!!$  maxval_nxyz = MAXVAL(nxyz(1:dim))
-!!$
-!!$  j_mn_DB = j_mn
-!!$  j_mx_DB = j_mx
-!!$  NvecR_DB = n_var
-!!$  NvecI_DB = 0
-!!$  PRINT *, 'WARNING: 0 integer variables in DB'
-!!$  
-!!$  CALL DB_declare_globals (mxyz, prd, j_mn_DB, j_mx_DB, dim, NvecR_DB, NvecI_DB)
-!!$  !------------- node id classes -----------------
-!!$  DO i = 0,14
-!!$     idp(i) = IBSET(0,i)
-!!$  END DO
-!!$
+
+  nxyz(1:dim)=mxyz(1:dim)*2**(j_lev-1) !calculate non-adaptive resolution from levels and M
+  
+  CALL init_DB_tree( mxyz, prd, j_mn_DB, j_mn_DB, j_mx_DB, dim, n_var )
+  stop
+  CALL initialize_indices_DB( (.NOT.IC_restart) )
+  stop
+  CALL add_ghost_DB
+  stop
+  CALL indices_DB
+  
+  stop
 !!$  CALL indices_db (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
 !!$                j_lev_old, j_lev_a, j_mn_DB, j_mx, ireg)
 !!$  ! Note must call indices again with last arg 1 to initialize deriviatives
@@ -1454,6 +1481,7 @@ END SUBROUTINE init_DB
 ! and update j_lev and db_nwlt to refelect any changes.
 ! (This is a dummy routine for wrk version 
 SUBROUTINE update_db_from_u(  u , nwlt , ie, n_var_min, n_var_max, db_offset )
+  USE precision
   IMPLICIT NONE
   INTEGER,   INTENT(IN) :: nwlt, ie
   REAL (pr), INTENT(IN) :: u(1:nwlt,1:ie)
@@ -1468,6 +1496,7 @@ END SUBROUTINE update_db_from_u
 ! grid has not changed since the last call to update_u_from_db()
 !(This is a dummy routine for wrk version 
 SUBROUTINE update_u_from_db_noidices(  u , nwlt , ie, n_var_min, n_var_max, db_offset )
+  USE precision
   IMPLICIT NONE
   INTEGER,   INTENT(IN) :: nwlt, ie
   REAL (pr), INTENT(INOUT) :: u(1:nwlt,1:ie)
@@ -1496,6 +1525,7 @@ END SUBROUTINE update_u_from_db_noidices
 SUBROUTINE c_diff_fast_db(du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, mn_varD, mx_varD , mn_varD2, mx_varD2)
   USE precision
   USE sizes
+  USE wlt_vars   ! dim
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: j_in, nlocal, meth, id
   INTEGER, INTENT(IN) :: ie ! number of dimensions of u(:,1:ie)  we are doing derivative for (forced to 1 for now)
@@ -1702,6 +1732,7 @@ END SUBROUTINE local_lowpass_filt
 !this subroutine uses working array iwrk.  It is not memory efficient this way, but in actual DBs it is more efficient.
 SUBROUTINE get_indices_by_coordinate(nvec,ixyz_vec,i_vec,ireg)
   USE precision
+  USE wlt_vars   ! dim
   IMPLICIT NONE
   INTEGER , INTENT(IN) :: nvec,ireg
   INTEGER, DIMENSION(dim,nvec), INTENT(IN) :: ixyz_vec !ixyz coordinates for points needed
