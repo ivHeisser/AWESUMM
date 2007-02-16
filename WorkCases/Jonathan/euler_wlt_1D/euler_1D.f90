@@ -20,146 +20,132 @@ MODULE hyperbolic_solver
   USE input_file_reader
   USE additional_nodes
 
-  REAL (pr) :: nu, dt_hyp, cfl_hyper, a_s, limiter
-  REAL (pr), DIMENSION (:), ALLOCATABLE :: vMask, predict
+  REAL (pr) :: nu, dt_hyp, eps_hyper, cfl_hyper, a_s, limiter
+  REAL (pr), DIMENSION (:), ALLOCATABLE :: predict, vMaskg, maskCoef
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: v_back, v_for, a_for, a_back,uh_old
-  REAL (pr), DIMENSION (:,:,:), ALLOCATABLE :: A, Ah_back, Ah_for
-
+  REAL (pr), DIMENSION (:,:), ALLOCATABLE :: vMask
 
 CONTAINS
 
 
-  SUBROUTINE hyper_pre_process (u,n,neq)
+  SUBROUTINE hyper_pre_process (u,n,neq,c)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: n, neq
     REAL (pr), DIMENSION (n,neq), INTENT(INOUT) :: u !1D flat version of integrated variables without BC 
+    REAL (pr), DIMENSION (n) :: c
     REAL (pr), DIMENSION (n,neq) :: uh
-    REAL (pr), DIMENSION (1,n,dim) :: du_for, du_back, d2u, du
-    REAL (pr), DIMENSION (n) :: Fy, r_pos, r_neg, phiPlus, phiMinus, phiTemp
-    INTEGER :: i,j,k,ie,meth
-    REAL (pr), DIMENSION(dim,n) :: h_arr
-    REAL (pr) :: eps_hyper, hhx, a_s
-
-    meth=0
-    eps_hyper=0.00001_pr
-
-    CALL get_all_local_h (h_arr)
-    uh = u
-
-    phiPlus = 2.0_pr
-    phiMinus = 2.0_pr
-    DO ie=1,neq
-       Fy = uh(:,ie)
-       r_pos = 0.0_pr
-       r_neg = 0.0_pr
-       CALL c_diff_fast(Fy, du_for(1,:,:), d2u(1,:,:), j_lev, n, 4, 10, 1, 1, 1) 
-       r_pos = SIGN(1.0_pr,du_for(1,:,1))*MAX(ABS(h_arr(1,:)*du_for(1,:,1)),eps_hyper)
-       CALL c_diff_fast(Fy, du_back(1,:,:), d2u(1,:,:), j_lev, n, 2, 10, 1, 1, 1) 
-       r_pos = h_arr(1,:)*du_back(1,:,1)/r_pos
-       r_neg = SIGN(1.0_pr,du_back(1,:,1))*MAX(ABS(h_arr(1,:)*du_back(1,:,1)),eps_hyper)
-       r_neg = h_arr(1,:)*du_for(1,:,1)/r_neg
-       phiPlus = MIN(phiPlus,phiFlux(r_pos, n))
-       phiMinus = MIN(phiMinus,phiFlux(r_neg, n))
-    END DO
-
+    REAL (pr), DIMENSION (n,dim) :: uMin, uMax
+    INTEGER :: i
+    
     IF(ALLOCATED(vMask)) DEALLOCATE(vMask)
-    ALLOCATE(vMask(1:n))
+    ALLOCATE(vMask(1:n,1:dim))
 
     IF(ALLOCATED(v_back)) DEALLOCATE(v_back)
     ALLOCATE(v_back(1:n,1:dim))
     IF(ALLOCATED(v_for)) DEALLOCATE(v_for)
     ALLOCATE(v_for(1:n,1:dim))
 
-    CALL shift_by(phiMinus, phiTemp, n, 1, 1)
-    v_for(1:n,1) = MIN(phiPlus, phiTemp)
+    IF(ALLOCATED(maskCoef)) DEALLOCATE(maskCoef)
+    ALLOCATE(maskCoef(nwlt))
+
     
-    CALL shift_by(phiPlus, phiTemp, n, 1, -1)
-    v_back(1:n,1) = MIN(phiMinus, phiTemp)
+    CALL mask_coef ( u, nwlt, neq )
 
+    DO i=1,dim
+       IF (limiter == 0) THEN
+          uMin(1:n,i) = c(1:n)+ABS(u(1:n,1+i)/u(1:n,1))
+       ELSE IF (limiter == 1) THEN
+          uMin(1:n,i) = ABS(u(1:n,1+i)/u(1:n,1))
+       ELSE 
+          uMin(1:n,i) = c(1:n)-ABS(u(1:n,1+i)/u(1:n,1))
+       END IF
+       uMax(1:n,i) = c(1:n)+ABS(u(1:n,1+i)/u(1:n,1))
+    END DO
 
-    ! Save old time step
-    IF(ALLOCATED(uh_old)) DEALLOCATE(uh_old)
-    ALLOCATE(uh_old(1:n,neq))
-    uh_old = uh
-    
+    CALL visc_coeff(uMin,uMax,nwlt)
 
-
-
-!!$    vMask = phiPlus
-
-
-! Fixed direction a>0
-!!$    v_for(:,1) = phiPlus
-!!$    CALL shift_by(phiPlus, phiTemp, n, 1, -1)
-!!$    v_back(:,1) = phiTemp
-    
 
   END SUBROUTINE hyper_pre_process
 
-
-   SUBROUTINE jacobian (uh, n, neq, gamma)
+  SUBROUTINE mask_coef (uh, nwlt, neq)
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: n, neq
-    REAL (pr), DIMENSION (n,neq), INTENT (IN) :: uh
-    REAL (pr), INTENT (IN) :: gamma
-    REAL (pr), DIMENSION (n,dim) :: Uxyz
-    REAL (pr), DIMENSION (n) :: eTot
-    REAL (pr), DIMENSION (1,n,dim) :: d2u, du
-    INTEGER :: i,j,idim
-    REAL (pr), DIMENSION(dim,n) :: h_arr
+    INTEGER, INTENT (IN) :: nwlt, neq
+    REAL (pr), DIMENSION (nwlt,neq), INTENT (IN) :: uh
+    REAL (pr), DIMENSION (nwlt) :: highpass
+    REAL (pr), DIMENSION (nwlt,dim) :: passFor, passBack, phiTemp
+    REAL (pr), DIMENSION (nwlt) :: coef, mask
+    INTEGER :: i,idim
+    
+!!$    highpass = uh
+!!$    CALL local_lowpass_filt_nonpos (highpass, j_lev, nwlt, 1, 1, 1, n_prdct(1), 1, .FALSE. )
 
-    CALL get_all_local_h (h_arr)
+    maskCoef=0.0_pr
 
-
-    IF(ALLOCATED(A)) DEALLOCATE(A)
-    ALLOCATE(A(neq,neq,n))
-
-    DO idim=1,dim
-       Uxyz(1:n,idim) = uh(1:n,1+idim)**2/uh(1:n,1)
-    END DO
-    eTot = uh(:,3)/uh(:,1)
-    ! A(row, column)
-    A(1,1,1:n) = 0.0_pr
-    A(1,2,1:n) = 1.0_pr
-    A(1,3,1:n) = 0.0_pr
-    A(2,1,1:n) = (gamma-3.0_pr)/2.0_pr*Uxyz(1:n,1)**2
-    A(2,2,1:n) = (3.0_pr-gamma)*Uxyz(1:n,1)
-    A(2,3,1:n) = gamma-1.0_pr
-    A(3,1,1:n) = -gamma*Uxyz(1:n,1)*eTot + (gamma-1.0_pr)*Uxyz(1:n,1)**3
-    A(3,2,1:n) = gamma*eTot(1:n) - 1.5_pr*(gamma-1.0_pr)*Uxyz(1:n,1)**2
-    A(3,3,1:n) = gamma*Uxyz(1:n,1)
-
-    ! Create forward and backward A matrices
-    IF(ALLOCATED(Ah_for)) DEALLOCATE(Ah_for)
-    ALLOCATE(Ah_for(neq,neq,n))
-    IF(ALLOCATED(Ah_back)) DEALLOCATE(Ah_back)
-    ALLOCATE(Ah_back(neq,neq,n))
-
+    mask = 0.0_pr
+    highpass = uh(:,2)
+    CALL c_wlt_trns (highpass, 1, 1, 1, 1, 1)
+    CALL wlt_filt(highpass, nwlt, j_lev, j_mx-1, -1)
+    highpass = ABS(highpass)
+    maskCoef = highpass
+    mask = 0.0_pr
+    coef = 0.0_pr
     DO i=1,neq
-       DO j=1,neq
-          CALL c_diff_fast(A(i,j,1:n), du(1,:,:), d2u(1,:,:), j_lev, n, 4, 10, 1, 1, 1) 
-          IF (v_for(i,1) > 1.0_pr) THEN
-             Ah_for(i,j,1:n) = MAX( A(i,j,1:n) , A(i,j,1:n)+h_arr(1,:)*du(1,:,1) )
-          ELSE
-             Ah_for(i,j,1:n) = MIN( A(i,j,1:n) , A(i,j,1:n)+h_arr(1,:)*du(1,:,1) )
-          END IF
-          CALL c_diff_fast(A(i,j,1:n), du(1,:,:), d2u(1,:,:), j_lev, n, 2, 10, 1, 1, 1) 
-          IF (v_back(i,1) > 1.0_pr) THEN
-             Ah_back(i,j,1:n) = MAX( A(i,j,1:n) , A(i,j,1:n)-h_arr(1,:)*du(1,:,1) )
-          ELSE
-             Ah_back(i,j,1:n) = MIN( A(i,j,1:n) , A(i,j,1:n)-h_arr(1,:)*du(1,:,1) )
-          END IF
-       END DO
+       highpass = uh(:,i)
+       CALL c_wlt_trns (highpass, 1, 1, 1, 1, 1)
+       CALL wlt_filt(highpass, nwlt, j_lev, j_mx-1, -1)
+
+       highpass=ABS(highpass)
+       coef = MAX(coef, highpass)
     END DO
 
-  END SUBROUTINE jacobian
+       CALL shift_by(coef, passFor, nwlt, 1)
+       CALL shift_by(coef, passBack, nwlt, -1)
+       DO idim=1,dim
+          coef(1:nwlt) = MAX(coef, &
+               (passFor(1:nwlt,idim)+passBack(1:nwlt,idim))*0.5_pr)
+       END DO
 
-  SUBROUTINE visc_coeff (uMin,uMax,n,mask)
+    DO i=1,nwlt
+       IF (coef(i) > eps_hyper/2.0_pr) mask(i) = 1.0_pr
+    END DO
+
+    maskCoef = mask
+
+!!$    maskCoef(1:nwlt,1:dim) = maxima_filter(uh, nwlt,neq)
+
+!!$    vMask = mask*maxima_filter(uh, nwlt,neq)
+
+    vMask(1:nwlt,1:dim) = maxima_filter(uh, nwlt,neq)
+
+    DO i=1,dim
+       vMask(1:nwlt,i) = vMask(1:nwlt,i)*mask
+    END DO
+
+!!$    vMask(1:nwlt,1:dim) = MIN(2.0_pr,maxima_filter(uh, nwlt,neq))
+
+    DO i=1,dim
+       CALL local_lowpass_filt (vMask(1:nwlt,i), j_lev, nwlt, 1, 1, 1, 1, 1, .FALSE. )
+!       CALL local_lowpass_filt (vMask(1:nwlt,i), j_lev, nwlt, 1, 1, 1, 1, 1, .FALSE. )
+    END DO
+
+    CALL shift_by(vMask, phiTemp, nwlt, 1)
+!!$    v_for(1:nwlt,1) = 0.5_pr*(vMask + phiTemp)
+    v_for(1:nwlt,1:dim) = MAX(vMask(:,1:dim), phiTemp(:,1:dim))
+    
+    CALL shift_by(vMask, phiTemp, nwlt, -1)
+!!$    v_back(1:nwlt,1) = 0.5_pr*(vMask + phiTemp)
+    v_back(1:nwlt,1:dim) = MAX(vMask(:,1:dim), phiTemp(:,1:dim))
+
+!!$    maskCoef = highpass(1:nwlt,1)
+
+  END SUBROUTINE mask_coef
+
+  SUBROUTINE visc_coeff (uMin,uMax,n)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: n
-    REAL (pr), DIMENSION (n), INTENT (IN) :: uMin,uMax,mask
-    REAL (pr), DIMENSION (n) :: uMinFor, uMinBack,uMaxFor,uMaxBack
-    INTEGER :: i
+    REAL (pr), DIMENSION (n,dim), INTENT (IN) :: uMin,uMax
+    REAL (pr), DIMENSION (n,dim) :: uMinFor, uMinBack,uMaxFor,uMaxBack
+    INTEGER :: i, idim
 
 
     IF(ALLOCATED(a_back)) DEALLOCATE(a_back)
@@ -169,108 +155,53 @@ CONTAINS
 
     
 
-    CALL shift_by(uMin, uMinFor, n, 1, 1)
-    CALL shift_by(uMin, uMinBack, n, 1, -1)
-    CALL shift_by(uMax, uMaxFor, n, 1, 1)
-    CALL shift_by(uMax, uMaxBack, n, 1, -1)
+    CALL shift_by(uMin, uMinFor, n, 1)
+    CALL shift_by(uMin, uMinBack, n, -1)
+    CALL shift_by(uMax, uMaxFor, n, 1)
+    CALL shift_by(uMax, uMaxBack, n, -1)
 
     DO i=1,n
-       IF ( mask(i) == 1.0_pr ) THEN
-          a_for(i,1) = MAX(uMax(i),uMaxFor(i) )
-       ELSE IF (v_for(i,1) > 1.0_pr) THEN
-          a_for(i,1) = MIN(uMin(i), uMinFor(i))
-       ELSE
-          a_for(i,1) = MAX(uMax(i), uMaxFor(i))
-!!$          a_for(i,1) = MAX(uMin(i), uMinFor(i))
-       END IF
-       IF ( mask(i) == 1.0_pr ) THEN
-          a_back(i,1) = MAX(uMax(i),uMaxBack(i) )
-       ELSE IF (v_back(i,1) > 1.0_pr) THEN
-          a_back(i,1) = MIN(uMin(i), uMinBack(i))
-       ELSE
-          a_back(i,1) = MAX(uMax(i), uMaxBack(i))
-!!$          a_back(i,1) = MAX(uMin(i), uMinBack(i))
-       END IF
-       
+       DO idim=1,dim
+          IF (v_for(i,idim) > 0.5_pr) THEN
+             a_for(i,idim) = MAX(uMax(i,idim), uMaxFor(i,idim))
+          ELSE
+             a_for(i,idim) = MAX(uMin(i,idim), uMinFor(i,idim))
+          END IF
+          IF (v_back(i,1) > 0.5_pr) THEN
+             a_back(i,idim) = MAX(uMax(i,idim), uMaxBack(i,idim))
+          ELSE
+             a_back(i,idim) = MAX(uMin(i,idim), uMinBack(i,idim))
+          END IF
+       END DO
     END DO
-!!$    a_for(:,1) = MIN(uMin, uMinFor)
-!!$    a_back(:,1) = MIN(uMin, uMinBack)
-!!$    a_for(:,1) = MAX(uMin, uMinFor)
-!!$    a_back(:,1) = MAX(uMin, uMinBack)
-!!$    a_for(:,1) = MAX(uMax, uMaxFor)
-!!$    a_back(:,1) = MAX(uMax, uMaxBack)
 
   END SUBROUTINE visc_coeff
-
-  FUNCTION phiFlux(r, n)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: n
-    REAL (pr), DIMENSION (n) :: r
-    REAL (pr), DIMENSION (n) :: phiFlux
-    INTEGER :: i
-
-    IF (limiter == 0) THEN
-       ! No limiting, full viscosity
-       phiFlux = 0.0_pr
-    ELSE IF ( limiter == 1) THEN
-       ! Min Bee limiter
-       DO i=1,n
-          IF ( r(i) <= 0.0_pr) phiFlux(i) = 0.0_pr
-          IF ( r(i) > 0.0_pr .AND. r(i) <= 1.0_pr ) phiFlux(i) = r(i)
-          IF ( r(i) > 1.0_pr ) phiFlux(i) = 1.0_pr
-       END DO
-    ELSE IF( limiter == 2) THEN
-       ! Van Leer Flux limiter
-       phiFlux = MAX(0.0_pr, 2.0_pr*r/(1.0_pr+r))
-    ELSE IF( limiter == 3) THEN
-       ! Super Bee limiter
-       DO i=1,n
-          IF ( r(i) <= 0.0_pr) phiFlux(i) = 0.0_pr
-          IF ( r(i) > 0.0_pr .AND. r(i) <= 0.5_pr ) phiFlux(i) = 2.0_pr*r(i)
-          IF ( r(i) > 0.5_pr .AND. r(i) <= 1.0_pr ) phiFlux(i) = 1.0_pr
-          IF ( r(i) > 1.0_pr .AND. r(i)  <= 2.0_pr ) phiFlux(i) = r(i)
-          IF ( r(i) > 2.0_pr ) phiFlux(i) = 2.0_pr
-       END DO
-    ELSE IF( limiter == 4) THEN
-       ! Ultra limiter
-       DO i=1,n
-          IF ( r(i) <= 0.0_pr) phiFlux(i) = 0.0_pr
-          IF ( r(i) > 0.0_pr .AND. r(i) <= 1.0_pr ) phiFlux(i) = 2.0_pr*r(i)
-          IF ( r(i) > 1.0_pr ) phiFlux(i) = 2.0_pr
-       END DO
-    END IF
-
-  END FUNCTION phiFlux
 
   FUNCTION maxima_filter (u,n,neq)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: n, neq
     REAL (pr), DIMENSION (n,neq), INTENT(IN) :: u    
-    REAL (pr), DIMENSION (n) :: coef, maxima_filter
+    REAL (pr), DIMENSION (n,dim) :: maxima_filter
+    REAL (pr), DIMENSION (n,dim) :: coef
 
     REAL (pr), DIMENSION (n,neq) :: uh
-    REAL (pr) :: eps_hyper
     REAL (pr), DIMENSION(dim,n) :: h_arr
     REAL (pr), DIMENSION (n,neq) :: F
-    REAL (pr), DIMENSION (n) :: Fy,highpass,delta_k
-    REAL (pr), DIMENSION (neq,n,dim) :: du, d2u 
+    REAL (pr), DIMENSION (n) :: Fy
+    REAL (pr), DIMENSION (neq,n,dim) :: du, d2u,highpass,delta_k 
     INTEGER :: i
     ! Get coefficients for maxima locations
 
     CALL get_all_local_h (h_arr)
     uh = u
 
-    eps_hyper=0.0001_pr
-
     coef = 0.0_pr
+    F = uh
+    CALL c_diff_fast(F(1:n,1:neq), du(1:neq,:,:), d2u(1:neq,:,:), j_lev, n, 0, 11, neq, 1, neq) 
     DO i=1,neq
-       highpass(:) = uh(:,1)
-       Fy(:) = highpass(:)
-       CALL local_highpass_filt(highpass, j_lev, n, 1, 1, 1, 1,1, .FALSE. )
-       CALL c_diff_fast(Fy(:), du(1,:,:), d2u(1,:,:), j_lev, n, 0, 10, 1, 1, 1) ! du(i,:,k)=dF_ij/dx       
-       delta_k(1:n) = SIGN(1.0_pr,du(1,1:n,1))*MAX(eps_hyper,h_arr(1,1:n)*ABS(du(1,1:n,1)))
-       
-       coef = MAX(coef, 2.0_pr*ABS(highpass)/ABS(delta_k) )
+       delta_k(i,1:n,1:dim) = 2.0_pr*MAX(eps_hyper,h_arr(1:dim,1:n)*ABS(du(i,1:n,1:dim)))
+       highpass(i,1:n,1:dim) = ABS(d2u(i,1:n,1:dim))*h_arr(1:dim,1:n)**2
+       coef(1:n,1:dim) = MAX(coef(1:n,1:dim),highpass(i,1:n,1:dim)/delta_k(i,1:n,1:dim))
     END DO
 
     maxima_filter = coef
@@ -287,96 +218,20 @@ CONTAINS
     REAL (pr), DIMENSION (neq,ng,dim) :: du_back, du_for
     REAL (pr), DIMENSION (n) :: coef
     INTEGER :: i, ieq
-    REAL (pr) :: eps_hyper
     INTEGER :: meth
     REAL (pr), DIMENSION(dim,n) :: h_arr
     REAL (pr), DIMENSION (n) :: Fy,highpass,delta_k, mask
-    REAL (pr), DIMENSION (n) :: cFor, cBack
-    REAL (pr), DIMENSION (n,dim) :: c_for, c_back
 
-    CALL get_all_local_h (h_arr)
-    uh = u
 
-    meth=0
-    eps_hyper=0.0001_pr
-
-    IF(ALLOCATED(vMask)) DEALLOCATE(vMask)
-    ALLOCATE(vMask(1:n))
-    vMask = 0.0_pr
     
-    DO i=1,neq
-    ! Create vMask
-       highpass(:) = uh(:,1)!explicit_Nnd(:)!uh(:,1)
-       Fy(:) = highpass(:)
-       CALL local_highpass_filt(highpass, j_lev, n, 1, 1, 1, 1,1, .FALSE. )
-       CALL c_diff_fast(Fy(:), du(1,:,:), d2u(1,:,:), j_lev, n, 0, 10, 1, 1, 1) ! du(i,:,k)=dF_ij/dx       
-       delta_k(1:n) = SIGN(1.0_pr,du(1,1:n,1))*MAX(eps_hyper,h_arr(1,1:n)*ABS(du(1,1:n,1)))
-       
-       vMask = MAX(vMask, 2.0_pr*ABS(highpass)/ABS(delta_k) )
-    END DO
-
-    mask = 0.0_pr
-    DO i=1,n
-       IF(vMask(i) > 1.0_pr) mask(i) = 1.0_pr
-    END DO
-    vMask = mask
-
-    CALL shift_by(c, cFor, n, 1, 1)
-    CALL shift_by(c, cBack, n, 1, -1)
-
-    DO i=1,n
-       IF (v_for(i,1) > 1.0_pr) THEN
-          c_for(i,1) = MIN(c(i), cFor(i))
-       ELSE
-          c_for(i,1) = MAX(c(i), cFor(i))
-       END IF
-       IF (v_back(i,1) > 1.0_pr) THEN
-          c_back(i,1) = MIN(c(i), cBack(i))
-       ELSE
-          c_back(i,1) = MAX(c(i), cBack(i))
-       END IF
-    END DO
-
-  IF (limiter >= 0) THEN
-!     F(1:n,1:neq) = uh_old(1:n,1:neq)
-     F(1:n,1:neq) = uh(1:n,1:neq)
-     CALL c_diff_fast(F(1:n,1:neq), du_back(1:neq,1:n,1:dim), d2u(1:neq,1:n,1:dim), j_lev, n, 2, 10, neq, 1, neq) 
-     CALL c_diff_fast(F(1:n,1:neq),du_for(1:neq,1:n,1:dim),d2u(1:neq,1:n,1:dim), j_lev, n, 4, 10, neq, 1, neq) 
-
-     DO ieq=1,neq
-!!$        u_new(1:n,ieq) = uh_old(1:n,ieq) + dt &
-!!$             * ( -0.5_pr*(1.0_pr-v_back(1:n,1))*c_back(1:n,1)*du_back(ieq,1:n,1) &
-!!$             +0.5_pr*(1.0_pr-v_for(1:n,1))*c_for(1:n,1)*du_for(ieq,1:n,1) )
-        u_new(1:n,ieq) = uh(1:n,ieq) + dt &
-             * ( -0.5_pr*(1.0_pr-v_back(1:n,1))*c_back(1:n,1)*du_back(ieq,1:n,1) &
-             +0.5_pr*(1.0_pr-v_for(1:n,1))*c_for(1:n,1)*du_for(ieq,1:n,1) )
-        u(1:n,ieq) = u(1:n,ieq)*(1.0_pr-mask(1:n))+ u_new(1:n,ieq)*mask(1:n)
-     END DO
-     vMask = u_new(:,1)
-     
-!!$     u(1:n,1:neq) = u(1:n,1:neq)*(1.0_pr-mask(1:n))+ u_new(1:n,1:neq)*mask(1:n)
-
-!!$
-!!$
-!!$     DO ieq=1,neq
-!!$        ! Calculate second order derivative
-!!$        shift=(ieq-1)*n
-!!$        rhs(shift+1:shift+n) = rhs(shift+1:shift+n) &
-!!$             - 0.5_pr*(1.0_pr-v_back(1:n,1))*a_back(1:n,1)*du_back(ieq,1:n,1) &
-!!$             + 0.5_pr*(1.0_pr-v_for(1:n,1))*a_for(1:n,1)*du_for(ieq,1:n,1) 
-!!$     END DO
-  END IF
-
-
-
   END SUBROUTINE hyper_post_process
 
-  SUBROUTINE shift_by (phiFlux, newPhi, n, ieq, dir) !--Maintain Monotonicity
+  SUBROUTINE shift_by (phiFlux, newPhi, n, dir) !--Maintain Monotonicity
     IMPLICIT NONE
-    INTEGER, INTENT (IN)  :: n, ieq, dir
-    REAL (pr), DIMENSION (n, ieq), INTENT (IN) :: phiFlux
-    REAL (pr), DIMENSION (n, ieq), INTENT (OUT) :: newPhi
-    REAL (pr), DIMENSION (1,n,dim) :: du, d2u
+    INTEGER, INTENT (IN)  :: n, dir
+    REAL (pr), DIMENSION (n, dim), INTENT (IN) :: phiFlux
+    REAL (pr), DIMENSION (n, dim), INTENT (OUT) :: newPhi
+    REAL (pr), DIMENSION (n,dim) :: du, d2u
     INTEGER :: i,j,k,ie,meth
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
 
@@ -384,11 +239,11 @@ CONTAINS
 
     ! Shift in positive direction
     IF ( dir == 1) THEN
-       CALL c_diff_fast(phiFlux(:,1), du(1,:,:), d2u(1,:,:), j_lev, n, 4, 10, 1, 1, 1) 
-       newPhi(:,1) = phiFlux(:,1) + h_arr(1,:)*du(1,:,1)
+       CALL c_diff_fast(phiFlux(:,1:dim), du(:,:), d2u(:,:), j_lev, n, 4, 10, 1, 1, 1) 
+       newPhi(:,1:dim) = phiFlux(:,1:dim) + h_arr(1:dim,:)*du(:,1:dim)
     ELSE IF ( dir == -1 ) THEN
-       CALL c_diff_fast(phiFlux(:,1), du(1,:,:), d2u(1,:,:), j_lev, n, 2, 10, 1, 1, 1) 
-       newPhi(:,1) = phiFlux(:,1) - h_arr(1,:)*du(1,:,1)
+       CALL c_diff_fast(phiFlux(:,1:dim), du(:,:), d2u(:,:), j_lev, n, 2, 10, 1, 1, 1) 
+       newPhi(:,1:dim) = phiFlux(:,1:dim) - h_arr(1:dim,:)*du(:,1:dim)
     ELSE
        newPhi = phiFlux
     END IF
@@ -397,54 +252,39 @@ CONTAINS
 
 SUBROUTINE hyperbolic(uh, ng, rhs)
   IMPLICIT NONE
-  INTEGER :: ng, ieq,nb,i,ib
+  INTEGER :: ng, ieq,nb,i,ib,idim
   REAL (pr), DIMENSION (ng,n_integrated) :: uh
   REAL (pr), DIMENSION (ng*n_integrated), INTENT (INOUT) :: rhs
   REAL (pr), DIMENSION (ng,n_integrated) :: F
   REAL (pr), DIMENSION (n_integrated,ng,dim) :: du, du_back, du_for, d2u
   INTEGER :: shift
   REAL (pr), DIMENSION(dim,ng) :: h_arr
+  REAL (pr), DIMENSION(dim) :: hhx
+
   CALL get_all_local_h (h_arr)
+  hhx(1:dim)=MINVAL(h_arr(1:dim,:))
 
   IF (limiter >= 0) THEN
      F(1:ng,1:n_integrated) = uh(1:ng,1:n_integrated)
      CALL c_diff_fast(F(1:ng,1:n_integrated), du_back(1:n_integrated,1:ng,1:dim), d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 2, 10, n_integrated, 1, n_integrated) 
      CALL c_diff_fast(F(1:ng,1:n_integrated),du_for(1:n_integrated,1:ng,1:dim),d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 4, 10, n_integrated, 1, n_integrated) 
-!!$     CALL c_diff_fast(F(1:ng,1:n_integrated),du(1:n_integrated,1:ng,1:dim),d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 0, 01, n_integrated, 1, n_integrated) 
-
-!!$     print*, 'diff ', d2u(1,1:ng,1)-(-du_back(1,1:ng,1)+du_for(1,1:ng,1))
-
-!!$v_back = 0.0_pr
-!!$v_for = 0.0_pr
 
      DO ieq=1,n_integrated
+        DO idim=1,dim
         ! Calculate second order derivative
-        shift=(ieq-1)*ng
-        rhs(shift+1:shift+ng) = rhs(shift+1:shift+ng) &
-             - 0.5_pr*(1.0_pr-v_back(1:ng,1))*a_back(1:ng,1)*du_back(ieq,1:ng,1) &
-             + 0.5_pr*(1.0_pr-v_for(1:ng,1))*a_for(1:ng,1)*du_for(ieq,1:ng,1) 
-!!$             - 0.5_pr*du_back(ieq,1:ng,1) &
-!!$             + 0.5_pr*du_for(ieq,1:ng,1) 
-!!$        rhs(shift+1:shift+ng) = rhs(shift+1:shift+ng) &
-!!$             + 0.5_pr*h_arr(1:ng,1)*a_back(1:ng,1)*d2u(ieq,1:ng,1) 
+           shift=(ieq-1)*ng
+           rhs(shift+1:shift+ng) = rhs(shift+1:shift+ng) &
+                - 0.5_pr*v_back(1:ng,idim)*a_back(1:ng,idim)*du_back(ieq,1:ng,idim) &
+                + 0.5_pr*v_for(1:ng,idim)*a_for(1:ng,idim)*du_for(ieq,1:ng,idim) 
+        END DO
      END DO
-!!$     DO ieq=1,n_integrated
-!!$        ! Calculate second order derivative
-!!$        shift=(ieq-1)*ng
-!!$!        DO i=1,n_integrated
-!!$           rhs(shift+1:shift+ng) = rhs(shift+1:shift+ng) &
-!!$                - 0.5_pr*(1.0_pr-v_back(1:ng,1))*ABS(Ah_back(ieq,ieq,1:ng))*du_back(ieq,1:ng,1) &
-!!$                + 0.5_pr*(1.0_pr-v_for(1:ng,1))*ABS(Ah_for(ieq,ieq,1:ng))*du_for(ieq,1:ng,1) 
-!!$!           rhs(shift+1:shift+ng) = rhs(shift+1:shift+ng) &
-!!$!                + 0.5_pr*ABS(A(ieq,i,1:ng))*h_arr(1:ng,1)*d2u(i,1:ng,1)
-!!$!        END DO
-!!$     END DO
+
   END IF
 END SUBROUTINE hyperbolic
 
 SUBROUTINE hyperbolic_diag(rhs, ng)
   IMPLICIT NONE
-  INTEGER :: ng, ieq,nb,i,ib
+  INTEGER :: ng, ieq,nb,i,ib, idim
   REAL (pr), DIMENSION (ng,n_integrated) :: uh
   REAL (pr), DIMENSION (ng*n_integrated), INTENT (INOUT) :: rhs
   REAL (pr), DIMENSION (ng,n_integrated) :: F
@@ -457,11 +297,13 @@ SUBROUTINE hyperbolic_diag(rhs, ng)
      CALL c_diff_diag(du_for(1:n_integrated,1:ng,1:dim),d2u(1:n_integrated,1:ng,1:dim),j_lev,ng,4,4,10) 
 
      DO ieq=1,n_integrated
+        DO idim=1,dim
         ! Calculate second order derivative
-        shift=(ieq-1)*ng
-        rhs(shift+1:shift+ng) = rhs(shift+1:shift+ng) &
-             - 0.5_pr*(1.0_pr-v_back(1:ng,1))*a_back(1:ng,1)*du_back(ieq,1:ng,1) &
-             + 0.5_pr*(1.0_pr-v_for(1:ng,1))*a_for(1:ng,1)*du_for(ieq,1:ng,1) 
+           shift=(ieq-1)*ng
+           rhs(shift+1:shift+ng) = rhs(shift+1:shift+ng) &
+                - 0.5_pr*(1.0_pr-v_back(1:ng,idim))*a_back(1:ng,idim)*du_back(ieq,1:ng,idim) &
+                + 0.5_pr*(1.0_pr-v_for(1:ng,idim))*a_for(1:ng,idim)*du_for(ieq,1:ng,idim)
+        END DO
      END DO
   END IF
 END SUBROUTINE hyperbolic_diag
@@ -564,7 +406,7 @@ CONTAINS
        WRITE (u_variable_names(3), u_variable_names_fmt) 'Energy'
        WRITE (u_variable_names(4), u_variable_names_fmt) 'Pressure'
        WRITE (u_variable_names(5), u_variable_names_fmt) 'velocity'
-       WRITE (u_variable_names(6), u_variable_names_fmt) 'predict'
+       WRITE (u_variable_names(6), u_variable_names_fmt) 'maskCoef'
        WRITE (u_variable_names(7), u_variable_names_fmt) 'vMask'
 
     !
@@ -697,7 +539,7 @@ CONTAINS
 ! 
 ! User defined variables
 !
-time = 0.01_pr
+time = 0.24_pr
 p4 = 1.0_pr;
 p1 = 0.1_pr;
 rho4 = 1.0_pr;
@@ -749,6 +591,12 @@ a3=a4*(p2/p4)**((gamma-1)/(2*gamma))
 !!$  u(:,1) = .5625_pr-0.4375_pr*tanh((x(:,1)-delta)/delta)
 !!$  u(:,2) = 0.0_pr
 !!$  p = .5_pr*(1.0_pr-tanh((x(:,1)-delta)/delta))*0.9_pr+0.1_pr
+!!$  u(:,3) = p(:)/(gamma-1.0_pr) + 0.5_pr*u(:,2)**2/u(:,1)
+
+!!$! Test Case 2
+!!$  u(:,1) =  .5_pr*(1.0_pr-tanh(x(:,1)/delta))*(1.0_pr-0.01_pr)+0.01_pr
+!!$  u(:,2) = 0.0_pr
+!!$  p = .5_pr*(1.0_pr-tanh(x(:,1)/delta))*(10.0_pr-.01_pr)+0.01_pr
 !!$  u(:,3) = p(:)/(gamma-1.0_pr) + 0.5_pr*u(:,2)**2/u(:,1)
 
     WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
@@ -1188,13 +1036,9 @@ a3=a4*(p2/p4)**((gamma-1)/(2*gamma))
 
     !set up for arbitrary dimensionality
 
-    print*, 'in user_rhs, ng ', ng
-
     p(:) = (gamma-1.0_pr)*( u_integrated(:,dim+2)-0.5_pr*SUM(u_integrated(:,2:1+dim)**2,DIM=2)/u_integrated(:,1) ) ! pressure
 
     user_rhs = 0.0_pr
-
-    print*, 'in user_rhs n_integrated, dim ', n_integrated, dim
 
     F(:,1,1) = u_integrated(:,2)
     F(:,2,1) = u_integrated(:,2)**2/u_integrated(:,1) + p(:)
@@ -1211,11 +1055,8 @@ a3=a4*(p2/p4)**((gamma-1)/(2*gamma))
 
 !!$    CALL jacobian (u_integrated, ng, n_integrated, gamma)
 
-    print*, 'in user_rhs '
-
     CALL hyperbolic(u_integrated, ng, user_rhs)
 
-    print*, 'in user_rhs '
 
     !---------------- Algebraic BC are set up in user_algebraic_BC and they autmatically overwrite evolution BC
 
@@ -1377,9 +1218,9 @@ a3=a4*(p2/p4)**((gamma-1)/(2*gamma))
 !!$  call input_real ('T_top',T_top,'stop',' T_top: non-dimensional temperature of the top wall ')
 !!$  call input_real ('U_wall',U_wall,'stop',' U_wall: non-dimensional velocity of the top wall')
   call input_real ('delta',delta,'stop',' delta: width of initial shock')
-  call input_real ('a_s',a_s,'stop',' a_s: direction of propagation')
   call input_real ('gamma',gamma,'stop',' gamma: specific heat ratio')
-  call input_real ('limiter',limiter,'stop',' limiter: 0-None, 1-Minbee, 2-Vanleer, 3-Superbee, 4-Ultrabee')
+  call input_real ('eps_hyper',eps_hyper,'stop',' eps_hyper: epsilon used in maxima_filter')
+  call input_real ('limiter',limiter,'stop',' limiter: limiter used by hyperbolic solver')
 
   END SUBROUTINE user_read_input
 
@@ -1399,13 +1240,16 @@ a3=a4*(p2/p4)**((gamma-1)/(2*gamma))
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     REAL (pr), DIMENSION (nwlt) :: u_mod
     REAL (pr), DIMENSION (1,nwlt,dim) :: du, d2u
-    REAL (pr), DIMENSION (nwlt) :: Fy
+    REAL (pr), DIMENSION (nwlt) :: Fy,c
     INTEGER :: i,j,k,ie,meth
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr) :: hhx
     
+
     IF(.NOT. flag) THEN
-       CALL hyper_pre_process (u, nwlt, 1)
+       c = SQRT( gamma*(gamma-1.0_pr)* &
+            ( u(:,dim+2)-0.5_pr*SUM(u(:,2:1+dim)**2,DIM=2)/u(:,1)) ) ! sound speed
+       CALL hyper_pre_process (u, nwlt, 1,c)
     END IF
 
     meth=1
@@ -1413,8 +1257,8 @@ a3=a4*(p2/p4)**((gamma-1)/(2*gamma))
     u(:,n_var_pressure) = (gamma-1.0_pr)*( u(:,dim+2) &
       -0.5_pr*SUM(u(:,2:1+dim)**2,DIM=2)/u(:,1) ) ! pressure
     u(:,n_var_pressure+1) = u(:,2)/u(:,1)
-    IF(ALLOCATED(predict)) u(:,n_var_pressure+2) = predict(:)
-    u(:,n_var_pressure+3) = vMask(:)
+    IF(ALLOCATED(maskCoef)) u(:,n_var_pressure+2) = maskCoef
+    u(:,n_var_pressure+3) = vMask(:,1)
 
 !
 ! Caluculate additional field variables
@@ -1522,41 +1366,13 @@ a3=a4*(p2/p4)**((gamma-1)/(2*gamma))
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nwlt, neq
     REAL (pr), DIMENSION (nwlt,neq), INTENT(INOUT) :: u
-    REAL (pr), DIMENSION (nwlt,neq) :: uPredict
-    REAL (pr), DIMENSION(nwlt) :: c, coef
-    REAL (pr), DIMENSION (nwlt) :: mask, maskFor, maskBack,tempMask
+    REAL (pr), DIMENSION(nwlt) :: c
     INTEGER :: i
 
     c = SQRT( gamma*(gamma-1.0_pr)* &
          ( u(:,dim+2)-0.5_pr*SUM(u(:,2:1+dim)**2,DIM=2)/u(:,1)) ) ! pressure
 
-    mask = 0.0_pr
-    CALL hyper_pre_process(u,nwlt,neq)
-!!$    CALL visc_coeff(ABS(u(:,2)/u(:,1)), ABS(u(:,2)/u(:,1))+c,nwlt,mask)
-    CALL visc_coeff(ABS(u(:,2)/u(:,1)), ABS(u(:,2)/u(:,1))+c,nwlt,mask)
-
-    ! Create mask for areas that need large amounts of viscosity
-    CALL explicit_predict(u,uPredict,nwlt,neq)
-!!$    coef =0.0_pr
-!!$    coef = maxima_filter (uPredict,nwlt,neq)
-!!$    DO i=1,nwlt
-!!$!       IF(coef(i) > 1.01_pr) mask(i) = 1.0_pr
-!!$       IF(uPredict(i,1) > 1.0_pr) mask(i) = 1.0_pr
-!!$    END DO
-
-    IF (ALLOCATED(predict)) DEALLOCATE(predict)
-    ALLOCATE(predict(1:nwlt))
-    predict(1:nwlt) = uPredict(1:nwlt,1)
-!!$    predict = mask
-
-!!$    CALL shift_by(mask, maskFor, nwlt, 1, 1)
-!!$    CALL shift_by(mask, maskBack, nwlt, 1, -1)
-!!$    mask = MAX(mask,maskFor)
-!!$    mask = MAX(mask,maskBack)
-
-
-    
-    CALL visc_coeff(ABS(u(:,2)/u(:,1)), ABS(u(:,2)/u(:,1))+c,nwlt,mask)
+    CALL hyper_pre_process(u,nwlt,neq,c)
 
   END SUBROUTINE pre_time_step
 
@@ -1569,19 +1385,6 @@ a3=a4*(p2/p4)**((gamma-1)/(2*gamma))
     REAL (pr), DIMENSION (n,neq) :: uh, uh_old
     REAL (pr), DIMENSION(nwlt) :: c
 
-    c = SQRT( gamma*(gamma-1.0_pr)* &
-         ( u(:,dim+2)-0.5_pr*SUM(u(:,2:1+dim)**2,DIM=2)/u(:,1)) ) ! pressure
-    
-    uh_old = u
-
-    dt_hyp = dt
-    uh(:,1) = u(:,1)
-!!$    CALL hyper_post_process(u,n,neq,c)
-
-
-print*, 'post_time_step', neq
-print*,'min/max',MINVAL(u(:,1)), MAXVAL(u(:,1))
-!print*, 'u ', u(:,1)
 
   END SUBROUTINE post_time_step
   !******************************************************************************************
