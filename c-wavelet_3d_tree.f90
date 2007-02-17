@@ -74,14 +74,19 @@ CONTAINS
 !===================================================================!
 
   SUBROUTINE init_DB_tree(mxyz,prd,j_mn_init,j_mn,j_mx,dim,nvec)
+    USE io_3D_vars              ! IC_from_file
     IMPLICIT NONE
-	INTEGER, INTENT(IN) :: j_mn_init, j_mn, j_mx, dim, nvec
+    INTEGER, INTENT(IN) :: j_mn_init, j_mn, j_mx, dim, nvec
     INTEGER, DIMENSION(1:dim), INTENT(IN) :: mxyz, prd
     INTEGER  :: i
 
 
     j_mn_init_DB = j_mn_init
-    j_mn_DB = j_mn
+    IF((IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) ) THEN
+       j_mn_DB = j_mn
+    ELSE
+       j_mn_DB = j_mn_init
+    END IF
     j_mx_DB = j_mx
     dim_DB  = dim
     NvecR_DB = nvec
@@ -110,7 +115,7 @@ CONTAINS
 
     WRITE(*,'("database is initialized: j_mn =",I2," j_mx =",I2," dim =",I2," NvecR =",I2," NvecI =",I2)') j_mn_DB,j_mx_DB,dim_DB,NvecR_DB,NvecI_DB
     WRITE(*,'("mxyz =(",10(I3,$))') mxyz_DB ; WRITE(*,'(" )")')
-    WRITE(*,'("Nxyz =(",10(I3,$))') Nxyz_DB ; WRITE(*,'(" )")')
+    WRITE(*,'("Nxyz =(",10(I3,$))') nxyz_DB ; WRITE(*,'(" )")')
     WRITE(*,'(" prd =(",10(I2,$))') prd_DB ; WRITE(*,'(" )")')
 
 
@@ -136,29 +141,8 @@ CONTAINS
   !  lh_wlt(low/high,predict/update,wlt_type(internal/external),j,i,idim_DB)
   IF(.NOT.ALLOCATED(xx_DB)) ALLOCATE(xx_DB(0:MAXVAL(nxyz_DB(1:dim_DB)),1:dim_DB))
   IF(.NOT.ALLOCATED(h_DB))  ALLOCATE(h_DB(1:j_mx_DB,dim_DB))
-    ! calculate dx and xx for each dim
-    ! dx is delta x and xx(i,1), xx(i,2), xx(i,3) is the real space coordinates of point i
-    DO idim = 1,dim_DB
-       IF(grid(idim) == 0) THEN !regular grid
-          dxyz(idim)=(xyzlimits(2,idim)-xyzlimits(1,idim))/REAL(nxyz_DB(idim),pr)
-          DO i=0,nxyz_DB(idim)
-             xx_DB(i,idim)=xyzlimits(1,idim)+dxyz(idim)*REAL(i,pr)
-          END DO
-       ELSE !chebechev grid
-          dxyz(idim)=0.5_pr*(xyzlimits(2,idim)-xyzlimits(1,idim))
-          DO i=0,nxyz_DB(idim)
-             xx_DB(i,idim)=xyzlimits(1,idim)&
-                          +dxyz(idim)*(1.0_pr-COS(pi*REAL(i,pr)/REAL(nxyz_DB(idim),pr)) )
-          END DO
-       END IF
-    END DO
-    ! real space distance to the next point on the next coarser level
-    DO idim=1,dim_DB
-       DO j=1,j_mx_DB
-          h_DB(j,idim)=(xyzlimits(2,idim)-xyzlimits(1,idim))/REAL(mxyz_DB(idim),pr)/2.0e0_pr**(j-1)
-       END DO
-    END DO
-    !
+
+  CALL set_xx (xx_DB,h_DB,nxyz_DB,MAXVAL(nxyz_DB),j_mx_DB)
 
   !----------------- setup left and right limits for update and predict stage
 
@@ -278,13 +262,15 @@ CONTAINS
      END DO
   END IF
   PRINT *,'finish setting lh_bounds'
-  PAUSE
+  
 
     !----------------- setup weights for wavelet transform
   !    lh_diff(meth,diff(1/2),low_limit/high_limit(0/1),j,ix_idim,idim)
   IF(.NOT.ALLOCATED(wgh_DB) ) THEN
-    ALLOCATE(wgh_DB(-2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt)):2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt)),0:MAXVAL(nxyz_DB),2:j_mx_DB,1:wlt_fmly,0:n_trnsf_type,1:dim_DB)) 
+    ALLOCATE(wgh_DB(-2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt)):2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt)),0:MAXVAL(nxyz_DB),2:j_mx_DB,0:wlt_fmly,0:n_trnsf_type,1:dim_DB)) 
                                                                              !no WT on level 1, internal/normal transform
+    !PRINT *, -2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt)), &
+	!	MAXVAL(nxyz_DB),j_mx_DB, wlt_fmly, n_trnsf_type, dim_DB
     DO trnsf_type = 0,n_trnsf_type
     DO wlt_fmly = 0,n_wlt_fmly
        DO idim = 1,dim_DB ! transform along idim direction
@@ -295,7 +281,10 @@ CONTAINS
              DO i = step,nxyz_DB(idim)-prd_DB(idim),step2
                 i_l(idim) = lh_wlt(low_limit, predict_stage,wlt_fmly,trnsf_type,j,i,idim)
                 i_h(idim) = lh_wlt(high_limit,predict_stage,wlt_fmly,trnsf_type,j,i,idim)
+				!PRINT *, i_l(idim),i_h(idim)
                 DO ipm = i_l(idim),i_h(idim)
+				   !PRINT *, ipm, i, j, wlt_fmly,trnsf_type,idim
+				
                    wgh_DB(ipm,i,j,wlt_fmly,trnsf_type,idim) =  &
                        wgh (ipm, i, i_l(idim), i_h(idim), step, prd_DB(idim), nxyz_DB(idim), xx_DB(0:nxyz_DB(idim),idim))
                 END DO
@@ -328,8 +317,8 @@ CONTAINS
                 DO i = 0,nxyz_DB(idim)-prd_DB(idim),step
                    i_l(idim)  = lh_diff(meth, order, low_limit,  j, i, idim)
                    i_h(idim)  = lh_diff(meth, order, high_limit, j, i, idim)
-                   PRINT *, meth, order, high_limit, j, i, idim
-                   PRINT *, i_l(idim),i_h(idim)
+                   !PRINT *, meth, order, high_limit, j, i, idim
+                   !PRINT *, i_l(idim),i_h(idim)
 
                    DO ipm = i_l(idim),i_h(idim)
                       i1 = (1-prd_DB(idim))*(i+ipm*step) &
@@ -344,7 +333,6 @@ CONTAINS
     END DO
   END IF
 
-  stop '2'
 
   END SUBROUTINE setup_lh_bounds_DB
 

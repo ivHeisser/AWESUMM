@@ -14,7 +14,7 @@
 #include <iterator>
 #include <vector>
 #include <list>
-#include <netinet/in.h>
+//#include <netinet/in.h>
 #include "tree.h"
 
 /* -------------------------------------------------------------------------- */

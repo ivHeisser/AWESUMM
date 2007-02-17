@@ -8,7 +8,7 @@
 #ifndef AWCM_RES_IO
 #define AWCM_RES_IO
 
-#include "stdint.h"
+//#include "stdint.h"
 #ifdef DATABASE_INTERFACE_LOWERCASE
 #include "lowercase.h"
 #endif
@@ -17,13 +17,26 @@
 #define RES_VERSION 1           // version to be used as char header_g_t::VERSION [2]
 #define RES_MAGIC_STRING "RES"  // file type marker, char header_g_t::MAGIC_STRING [4]
 #define RES_MAGIC_STRING_LEN 3  // length of the marker
+//typedef double r64_t;           // REAL*8        'R8'
+//typedef float r32_t;            // REAL*4        'R4'
+//typedef int64_t i64_t;          // INTEGER*8     'I8'
+//typedef int32_t i32_t;          // INTEGER*4     'I4'
+//typedef int16_t i16_t;          // INTEGER*2     'I2'
+//typedef int8_t i8_t;            // INTEGER*1     'I1'
+//typedef uint8_t ui8_t;          // CHARACTER     'I1'
+
+//=================== Windows fix ========================
 typedef double r64_t;           // REAL*8        'R8'
 typedef float r32_t;            // REAL*4        'R4'
-typedef int64_t i64_t;          // INTEGER*8     'I8'
-typedef int32_t i32_t;          // INTEGER*4     'I4'
-typedef int16_t i16_t;          // INTEGER*2     'I2'
-typedef int8_t i8_t;            // INTEGER*1     'I1'
-typedef uint8_t ui8_t;          // CHARACTER     'I1'
+typedef signed __int64 i64_t;                // INTEGER*8     'I8'
+typedef int i32_t;                // INTEGER*4     'I4'
+typedef short i16_t;                // INTEGER*2     'I2'
+typedef char i8_t;                // INTEGER*1     'I1'
+typedef unsigned char ui8_t;      // CHARACTER     'I1'
+typedef signed __int64 int64_t;
+typedef int int32_t;
+#define snprintf _snprintf
+//========================================================
 
 /*---------------------------------------------------------------------------*/
 /*   BEGIN of functions for FORTRAN                                          */

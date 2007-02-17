@@ -318,6 +318,7 @@ CONTAINS
        begin_station_num, end_station_num, step_station_num, &
        eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT)
     USE precision
+	USE DFLIB 
     LOGICAL, INTENT (INOUT) :: VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, SINGLE_FILE, &
          TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT
     REAL(pr), INTENT (INOUT) :: eps_filter
@@ -326,7 +327,8 @@ CONTAINS
     CHARACTER(LEN=MAXLEN), INTENT(INOUT) :: input_file_name, output_file_name, generic_name
     INTEGER, PARAMETER :: MAX_NAMES = 6
     CHARACTER (LEN=MAXLEN) :: tmp, name(1:MAX_NAMES)
-    INTEGER :: i,j,name_counter,iargc
+    INTEGER :: j,name_counter,iargc
+	INTEGER*2 :: i
     
     ! default values -------
     begin_station_num = 1             ! enter the loop once

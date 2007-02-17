@@ -2335,31 +2335,8 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
      lvdxyz_odd = 0; lvdxyz_even = 0; 
      xx=0.0_pr; wrk=0.0_pr; iwrk = 0; h = 0.0_pr; lv =0
      
-     ! calculate dx and xx for each dim
-     ! dx is delta x and xx(i,1), xx(i,2), xx(i,3) is the real space coordinates of point i
-     DO idim = 1,dim
-        IF(grid(idim) == 0) THEN !regular grid
-           dxyz(idim)=(xyzlimits(2,idim)-xyzlimits(1,idim))/REAL(nxyz(idim),pr)
-           DO i=0,nxyz(idim)
-              xx(i,idim)=xyzlimits(1,idim)+dxyz(idim)*REAL(i,pr)
-           END DO
-        ELSE !chebechev grid
-           dxyz(idim)=0.5_pr*(xyzlimits(2,idim)-xyzlimits(1,idim))
-           DO i=0,nxyz(idim)
-              xx(i,idim)=xyzlimits(1,idim)+dxyz(idim)*(1.0_pr-COS(pi&
-                   &*REAL(i,pr)/REAL(nxyz(idim),pr)) )
-           END DO
-        END IF
-     END DO
-     
-     !PRINT *,'TEST 3 COUNT(i_c) ',  COUNT(i_c), nwlt
-     
-     ! real space distance to the next point on the next coarser level
-     DO i=1,dim
-        DO j=1,j_lev
-           h(j,i)=(xyzlimits(2,i)-xyzlimits(1,i))/REAL(mxyz(i),pr)/2.0e0_pr**(j-1)
-        END DO
-     END DO
+     CALL set_xx (xx,h,nxyz,MAXVAL(nxyz(1:dim)),j_lev)
+
      !
      !-------- setting weights for wavelet transform
      !
@@ -2709,8 +2686,8 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
      !
      !initializing
      !
-     IF(j_lev > j_mx_DB) THEN
-        WRITE(*,'("ERROR: j_lev>j_mx_DB")')
+     IF(j_lev > j_mx) THEN
+        WRITE(*,'("ERROR: j_lev>j_mx")')
         STOP
      END IF
      ! creatig forward and backward mapping, in future has to go thrhough wavelt families and levels to create DB own indx.
@@ -2727,11 +2704,11 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
      END DO
      !----
      IF(.NOT.ALLOCATED(indx_DB)) THEN
-        ALLOCATE(indx_DB(1:j_mx_DB,0:2**dim-1,0:3**dim-1,1:j_mx_DB))
-        DO j = 1, j_mx_DB
+        ALLOCATE(indx_DB(1:j_mx,0:2**dim-1,0:3**dim-1,1:j_mx))
+        DO j = 1, j_mx
            DO wlt_type = MIN(j-1,1),2**dim - 1
               DO face_type = 0, 3**dim - 1
-                 DO j_df = 1, j_mx_DB
+                 DO j_df = 1, j_mx
                     NULLIFY (indx_DB(j_df,wlt_type,face_type,j)%p)
                     indx_DB(j_df,wlt_type,face_type,j)%real_length = 0
                  END DO
@@ -4595,7 +4572,7 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
   INTEGER, INTENT (INOUT) :: j_lev_old, nwlt, nwlt_old, nwltj, nwltj_old, j_lev_a
   LOGICAL, INTENT (INOUT) :: new_grid
   LOGICAL, INTENT (IN)    ::  IC_from_restart_file ! true if restart or IC from restart file
-  INTEGER :: wlt_fmly, trnsf_type, ireg
+  INTEGER :: wlt_fmly, trnsf_type, ireg, j_mn_tmp! for temporary 
 
 
 !  PRINT *,'TESTTESTTESTTESTTESTTESTTESTTESTTESTTESTTESTTESTTESTTEST'
@@ -4613,12 +4590,10 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
   ! If we are restarting we use j_mn as the lowest level instead of j_mn_init.
   !
   IF((IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) ) THEN
-	j_mn_DB = j_mn
+	j_mn_tmp = j_mn
   ELSE
-	j_mn_DB = j_mn_init
+	j_mn_tmp = j_mn_init
   END IF
-
-  j_mx_DB = j_mx
 
   CALL initialize_additional_nodes
 
@@ -4632,12 +4607,12 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
   END IF
   
   CALL indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
-                j_lev_old, j_lev_a, j_mn_DB, j_mx, ireg)
+                j_lev_old, j_lev_a, j_mn_tmp, j_mx, ireg)
   ! Note must call indices again with last arg 1 to initialize deriviatives
   ! for elliptic solver (analytic solution). This needs to be fixed to work
   ! in both cases.
   
-  CALL indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev_a, j_mn_DB, j_mx, 1)
+  CALL indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev_a, j_mn_tmp, j_mx, 1)
   
   not_IC_restart: IF( .NOT. IC_from_restart_file )  THEN
      ! If not restarting 

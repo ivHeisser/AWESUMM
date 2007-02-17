@@ -20,6 +20,57 @@ MODULE wlt_trns_util_mod
    
 CONTAINS
 
+!************ GRID ********************************************
+
+
+SUBROUTINE set_xx (xx_local,h_local,nxyz_local,max_nxyz,j_mx_local)
+  USE wlt_vars !xyzlimts, dim
+  USE precision
+  INTEGER, INTENT(IN) :: max_nxyz, nxyz_local(dim), j_mx_local
+  REAL (pr), DIMENSION(0:max_nxyz,dim), INTENT(INOUT) :: xx_local
+  REAL (pr), DIMENSION(j_mx_local,dim) :: h_local !grid spacing, only for uniform grid
+  REAL (pr) :: dxyz(dim), pi
+  INTEGER :: i, j, idim
+  LOGICAL :: use_default
+ 
+  ! CALL user_set_xx(use_default,xx_local,h_local,nxyz_local,max_nxyz,j_mx_local)  ! add this funciotnality in the future
+  use_default = .TRUE.
+  
+  IF(use_default) THEN
+     pi=4.0_pr*atan(1.0_pr)
+
+     !sanity check
+     IF( MAXVAL(nxyz_local) /= max_nxyz) THEN
+        WRITE(*,'("SET_XX: wrong leading dimension")')
+        STOP 1
+     END IF
+     
+     ! calculate dx and xx for each dim
+     ! dx is delta x and xx(i,1), xx(i,2), xx(i,3) is the real space coordinates of point i
+     DO idim = 1,dim
+        IF(grid(idim) == 0) THEN !regular grid
+           dxyz(idim)=(xyzlimits(2,idim)-xyzlimits(1,idim))/REAL(nxyz_local(idim),pr)
+           DO i=0,nxyz_local(idim)
+              xx_local(i,idim)=xyzlimits(1,idim)+dxyz(idim)*REAL(i,pr)
+           END DO
+        ELSE !Chebyshev grid
+           dxyz(idim)=0.5_pr*(xyzlimits(2,idim)-xyzlimits(1,idim))
+           DO i=0,nxyz_local(idim)
+              xx_local(i,idim)=xyzlimits(1,idim)+dxyz(idim)*(1.0_pr-COS(pi&
+                   &*REAL(i,pr)/REAL(nxyz_local(idim),pr)) )
+           END DO
+        END IF
+     END DO
+    ! real space distance to the next point on the next coarser level
+    DO idim=1,dim
+       DO j=1,j_mx_local
+          h_local(j,idim)=(xx_local(1,idim)-xx_local(0,idim))*2.0_pr**(j_mx_local-j)
+       END DO
+    END DO
+
+  END IF
+END SUBROUTINE set_xx
+
 !
 !************ AUXILIARY INDEXING FUNCTIONS *********************
 !
@@ -373,110 +424,5 @@ SUBROUTINE get_indices_and_cooridnates_by_types (wlt_types, face_types,&
 
 END SUBROUTINE get_indices_and_cooridnates_by_types
 
-!
-! This routine creates internal indices from the indx_DB stucture.
-! It is called from indices(_db) for both wrk and lines DB versions
-! on restart or IC from restart file format.
-!
-SUBROUTINE create_indices_from_indx_DB()
-  IMPLICIT NONE
-  INTEGER i,j
-  !------------ arrays used for indx_DB --------------------
-  INTEGER :: j_df, j_lv, wlt_type, face_type, ishift, ibndr
-  INTEGER :: face_dim, face_val
-  INTEGER, DIMENSION(dim) :: wlt, face, ivec
-  INTEGER, DIMENSION(0:dim) :: i_p, i_p_face, i_p_wlt
-  LOGICAL, DIMENSION(:,:), ALLOCATABLE :: face_assigned
-  !---------------------------------------------------------
-  
-     !Creating lv_intrnl, lv_bnd, & indx from indx_DB
-     i_p(0) = 1
-     i_p_face(0) = 1
-     DO i=1,dim
-        i_p(i) = i_p(i-1)*(1+nxyz(i))
-        i_p_face(i) = i_p_face(i-1)*3
-     END DO
-     IF(ALLOCATED(lv_intrnl)) DEALLOCATE(lv_intrnl)
-     ALLOCATE(lv_intrnl(0:j_lev))
-     face = 0 
-     face_type = SUM((face+1)*i_p_face(0:dim-1))
-     lv_intrnl(0) = 0
-     DO j = 1, j_lev
-        lv_intrnl(j) = lv_intrnl(j-1)
-        DO wlt_type = MIN(j-1,1),2**dim-1
-           DO j_df = j, j_lev
-              lv_intrnl(j) = lv_intrnl(j) + indx_DB(j_df,wlt_type,face_type,j)%length  
-           END DO
-        END DO
-     END DO
-     nwlt = lv_intrnl(j_lev)
-     IF(ALLOCATED(lv_bnd)) DEALLOCATE(lv_bnd) !changed
-     ALLOCATE(lv_bnd(0:3,1:2*dim,0:j_lev)) !changed
-     IF(ALLOCATED(face_assigned)) DEALLOCATE(face_assigned)
-     ALLOCATE(face_assigned(0:3**dim-1,1:j_mx))
-     face_assigned = .FALSE.
-     face_assigned((3**dim-1)/2,:) = .TRUE. !internal points
-     IF( MINVAL(prd(1:dim)) == 0 ) THEN !non-periodic at least in one direction
-        DO i=1,2*dim
-           IF(ibnd(i) == 1 .AND. prd(1) == 0) THEN 
-              !left  boundary (xmin)
-              face_dim = 1
-              face_val =-1
-           ELSE IF(ibnd(i) == 2 .AND. prd(1) == 0) THEN 
-              !right boundary (xmax)
-              face_dim = 1
-              face_val = 1
-           ELSE IF(ibnd(i) == 3 .AND. prd(2) == 0) THEN 
-              !bottom boundary (ymin)
-              face_dim = 2
-              face_val =-1
-           ELSE IF(ibnd(i) == 4 .AND. prd(2) == 0) THEN 
-              !top boundary (ymax)
-              face_dim = 2
-              face_val = 1
-           ELSE IF(dim == 3 .and. ibnd(i) == 5 .AND. prd(3) == 0) THEN 
-              !bottom boundary (zmin)
-              face_dim = 3
-              face_val =-1
-           ELSE IF(dim == 3 .and. ibnd(i) == 6 .AND. prd(3) == 0) THEN 
-              !top boundary (zmax)
-              face_dim = 3
-              face_val = 1
-           END IF
-           DO j=1,j_lev  !--- the following do-loop changed to set up indicies for multilevel calculations.
-              lv_bnd(0,i,j) = nwlt+1 
-              lv_bnd(1,i,j) = nwlt   
-              DO face_type = 0, 3**dim - 1
-                 face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-                 IF( face(face_dim) == face_val .AND. .NOT.face_assigned(face_type,j) ) THEN
-                    face_assigned(face_type,j) = .TRUE.
-                    DO wlt_type = MIN(j-1,1),2**dim-1
-                       DO j_df = j, j_lev
-                          nwlt = nwlt + indx_DB(j_df,wlt_type,face_type,j)%length
-                          lv_bnd(1,i,j) = lv_bnd(1,i,j) + indx_DB(j_df,wlt_type,face_type,j)%length
-                       END DO
-                    END DO
-                 END IF
-              END DO
-           END DO
-        END DO
-     END IF
-     DEALLOCATE(face_assigned)
-     ! update the lv_bnd(2:3, , ) 
-     ! The 2:3 indices are for mappign the bnd points to the end of a lower level 
-     ! in the flat u array. Used in diff_aux()
-     DO j=1,j_lev
-        i = 1
-        lv_bnd(2,i,j) = lv_intrnl(j) + 1
-        lv_bnd(3,i,j) = lv_bnd(2,i,j) + lv_bnd(1,i,j)-lv_bnd(0,i,1)
-        DO i=2,2*dim
-           lv_bnd(2,i,j) = lv_bnd(3,i-1,j) + 1
-           lv_bnd(3,i,j) = lv_bnd(2,i,j) + lv_bnd(1,i,j)-lv_bnd(0,i,1)
-        END DO
-     END DO
- 
-
-END SUBROUTINE create_indices_from_indx_DB
-
-
+    
 END MODULE wlt_trns_util_mod
