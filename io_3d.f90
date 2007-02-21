@@ -1019,7 +1019,7 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
   
   call input_real ('tol2',tol2,'stop', &
        ' ! used to set tolerence for solenoidal half-step')
-  
+
   call input_real ('tol3',tol3,'stop', &
        ' ! used to set tolerence for time step')
   

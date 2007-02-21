@@ -212,14 +212,14 @@ if ifig ~= 3     % ~= not equal to
     %
     
     if form == 0  %------------------- reading unformated file
-        dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
-        xx=fread(fid,nxyz(1)+1,'double');
-        dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
-        yy=fread(fid,nxyz(2)+1,'double');
-        if(dim == 3 )
-            dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
-            zz=fread(fid,nxyz(3)+1,'double');
-        end 
+        dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning
+        xxyz(:,1:dim)=fread(fid,nxyz(1:dim)+1,'double');
+%        dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
+%        yy=fread(fid,nxyz(2)+1,'double');
+%        if(dim == 3 )
+%            dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
+%            zz=fread(fid,nxyz(3)+1,'double');
+%        end
         dummyInteger = fread(fid,1,'int32'); % read fortran record end
         nwlt_lev(1:j_lev+1) = 0;
         nread = 0;
@@ -251,11 +251,12 @@ if ifig ~= 3     % ~= not equal to
         end
         for i = 1:nwlt
             ixyz = fix(mod(indx_ixyz(i)-1,i_p(2:dim+1))./i_p(1:dim));
-            indx_x(i) = ixyz(1);
-            indx_y(i) = ixyz(2);
-            if dim ==3
-                indx_z(i) = ixyz(3);
-            end
+	        indx_xyz(i,1:dim) = ixyz(1:dim);
+%            indx_x(i) = ixyz(1);
+%            indx_y(i) = ixyz(2);
+%            if dim ==3
+%                indx_z(i) = ixyz(3);
+%            end
         end
         n_var
         dummyReal=fread(fid,1,'int32');
@@ -268,19 +269,17 @@ if ifig ~= 3     % ~= not equal to
 	     u_variable_name = 'initial_value'
              plot_component
              i_p = 1;
-	     while(  isempty( findstr(plot_component, u_variable_name)) & i_p <= n_var)
+ 	     while(  isempty( findstr(plot_component, u_variable_name)) & i_p <= n_var)
             dummyReal=fread(fid,2,'int32');
-		    %u_variable_name = fread(fid,32,'char')
             u_variable_name = fscanf(fid,'%c',[1,32])
             %dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
             dummyReal=fread(fid,2,'int32');
 		    c  = fread(fid,nwlt,'double');
             dummyReal=fread(fid,1,'int32');
 		    i_p = i_p +1
-	     end
+         end
         dummyReal=fread(fid,1,'int32');
         status = fclose(fid);
-        
         
     else  %-------------------- reading formated file !NOT updated yet
         %---------------------- not set up yet, need to be modified analogously to unformatted one
@@ -289,11 +288,13 @@ if ifig ~= 3     % ~= not equal to
         for j = 1:j_lev
             lv_bnd(1:2,1:2*dim,j)=reshape(iarr(4*dim*(j-1)+1:4*dim*(j)),2,2*dim);
         end
-        xx   = fscanf(fid,'%f %f %f %f %f %f %f %f %f %f',[nx+1,1]);
-        yy   = fscanf(fid,'%f %f %f %f %f %f %f %f %f %f',[ny+1,1]);
-        if(dim == 3 )
-            zz   = fscanf(fid,'%f %f %f %f %f %f %f %f %f %f',[nz+1,1]);
-        end
+	for ii = 1:dim
+           xx   = fscanf(fid,'%f %f %f %f %f %f %f %f %f %f',[nx+1,1]);
+           yy   = fscanf(fid,'%f %f %f %f %f %f %f %f %f %f',[ny+1,1]);
+           if(dim == 3 )
+              zz   = fscanf(fid,'%f %f %f %f %f %f %f %f %f %f',[nz+1,1]);
+           end
+	end
         indx_x = fscanf(fid,'%i %i %i %i %i %i %i %i %i %i',[nwlt,1]);
         indx_y = fscanf(fid,'%i %i %i %i %i %i %i %i %i %i',[nwlt,1]);
         if(dim == 3 )
@@ -318,28 +319,35 @@ if ifig ~= 3     % ~= not equal to
     j_max = min([j_max,j_lev]);
     
     j = min([j,j_lev]);
-    if(prd(1)==1) 
-        disp('periodic in x-direction') 
-    end
-    if(prd(2)==1) 
-        disp('periodic in y-direction') 
-    end
-    if(dim == 3 & prd(3)==1) 
-        disp('periodic in z-direction') 
-    end
+    
+    disp('periodic vector');
+    disp(prd);
+%     for ii=1:dim
+%         if(prd(ii)==1) 
+%             disp('periodic in x_' ii '-direction') 
+%         end
+%        if(prd(2)==1) 
+%            disp('periodic in y-direction') 
+%        end
+%        if(dim == 3 & prd(3)==1) 
+%            disp('periodic in z-direction') 
+%        end
+%    end
     
     
     % make arrays x,y and z that are the real space location of the active wavelet collocation points
     fprintf(1,'nwlt = %d',nwlt);
     fprintf(1,'nx = %d\n',nxyz(1));
-fprintf('max(indx_x) %d\n',max(indx_x))
-fprintf('min(indx_x) %d\n',min(indx_x))
+fprintf('max(indx_x) %d\n',max(indx_xyz(:,1)))
+fprintf('min(indx_x) %d\n',min(indx_xyz(:,1)))
     
-   x(1:nwlt)=xx(indx_x(1:nwlt)+1);  %Initial lines
-   y(1:nwlt)=yy(indx_y(1:nwlt)+1);
-   if(dim == 3 )
-       z(1:nwlt)=zz(indx_z(1:nwlt)+1);
-   end
+
+   xyz(1:nwlt,1:dim)=xxyz(indx_xyz(1:nwlt,1:dim)+1,1:dim);  %Initial lines
+%   x(1:nwlt)=xx(indx_x(1:nwlt)+1);  %Initial lines
+%   y(1:nwlt)=yy(indx_y(1:nwlt)+1);
+%   if(dim == 3 )
+%       z(1:nwlt)=zz(indx_z(1:nwlt)+1);
+%   end
 
     % Set the bounds if we only want to plot a subregion
     if size(bounds,2) == 6
@@ -350,14 +358,14 @@ fprintf('min(indx_x) %d\n',min(indx_x))
         zmin=bounds(5);
         zmax=bounds(6);
     else
-        xmin=min(xx);
-        xmax=max(xx);
-        ymin=min(yy);
-        ymax=max(yy);
-        if(dim == 3 )
-            zmin=min(zz);
-            zmax=max(zz);
-        end
+        xyzmin(1:dim)=min(xxyz(:,1:dim));
+        xyzmax(1:dim)=max(xxyz(:,1:dim));
+%        ymin=min(xxyz(:,2));
+%        ymax=max(xxyz(:,2));
+%        if(dim == 3 )
+%            zmin=min(zz);
+%            zmax=max(zz);
+%        end
     end 
     
     % Make arrays of the points that are >= eps 
@@ -366,13 +374,14 @@ fprintf('min(indx_x) %d\n',min(indx_x))
         [ii] = find( abs(c( indx_i(nwlt_lev(j)+1:nwlt_lev(j+1)) )) >= eps ); %find internal points >= eps
         if ~isempty( ii )
             len = length(ii);
-            xstm(istm+1:istm+len)=xx(indx_x(ii+nwlt_lev(j))+1); %save the physical x location of the point
-            ystm(istm+1:istm+len)=yy(indx_y(ii+nwlt_lev(j))+1); %save the physical y location of the point
-            if( dim == 3) 
-                stm_indx(istm+1:istm+len,1:3) = [indx_x(ii+nwlt_lev(j))'+1, indx_y(ii+nwlt_lev(j))'+1, indx_z(ii+nwlt_lev(j))'+1 ];
-                zstm(istm+1:istm+len)=zz(indx_z(ii+nwlt_lev(j))+1); %save the physical z location of the point
-            end
+            xyzstm(istm+1:istm+len,1:dim)=xxyz(indx_xyz(ii+nwlt_lev(j),1:dim)+1,1:dim); %save the physical x location of the point
+%                        ystm(istm+1:istm+len)=yy(indx_y(ii+nwlt_lev(j))+1); %save the physical y location of the point
+%            if( dim == 3) 
+%                stm_indx(istm+1:istm+len,1:3) = [indx_x(ii+nwlt_lev(j))'+1, indx_y(ii+nwlt_lev(j))'+1, indx_z(ii+nwlt_lev(j))'+1 ];
+%                zstm(istm+1:istm+len)=zz(indx_z(ii+nwlt_lev(j))+1); %save the physical z location of the point
+%            end
             cstm(istm+1:istm+len)=c(indx_i(ii+nwlt_lev(j))); %save the wlt coiffient at the point
+            j_coeff(istm+1:istm+len)=j;
             istm=istm+len;
         end
     end
@@ -388,9 +397,9 @@ fprintf('min(indx_x) %d\n',min(indx_x))
             igrd(ii)=1;
         end
         [ii]=find( igrd == 1); 
-        xstm=xstm(ii);
-        ystm=ystm(ii);
-        zstm=zstm(ii);
+        xstm=xyzstm(ii,1);
+        ystm=xyzstm(ii,2);
+        zstm=xyzstm(ii,3);
         cstm=cstm(ii);
         stm_indx=stm_indx(ii);
         istm=length(xstm);
@@ -399,13 +408,13 @@ fprintf('min(indx_x) %d\n',min(indx_x))
         fprintf(1,'Zero wlt Coefficients > eps, Raise the value of eps. exiting...\n')
         return
     end
-    fprintf(1,'# coeff''s above eps = %d \n', length(xstm))
+    fprintf(1,'# coeff''s above eps = %d \n', length(xyzstm))
 end % if ifig ~= 3
 %
 %------- Plotting grid and solution for points with coefficients > eps  --
 %
 if( ifig == 1 )
-    figure(fignum)
+    figure(1)
     
     if(dim == 3 ) 
         plotdim = 3;
@@ -423,13 +432,21 @@ if( ifig == 1 )
                 pause;
             end
         end
-    else %dim == 2
+    elseif(dim == 2)
         clf
        stem3(xstm,ystm,abs(cstm),'fill'); % Original line
-        set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
+        set(gca,'xlim',[xyzmin(1),xyzmax(1)],'ylim',[xyzmin(2),xyzmax(2)]);
         title('Wavelet Coefficients')
         %xlabel('x');
         %ylabel('y');
+    else
+        clf
+        stem(xyzstm(:,1),abs(cstm),'fill'); % Original line
+        set(gca,'xlim',[xyzmin(1),xyzmax(1)]);
+        title('Wavelet Coefficients')
+        %xlabel('x');
+        %ylabel('y');
+
     end
 end 
 
@@ -437,6 +454,7 @@ end
 %------------ Grid -------------------  
 %
 if( ifig == 2 )
+    figure(3)
     %clf  
     if(strcmp(plot_type , 'isosurface'))
       if( dim == 3 )
@@ -510,7 +528,14 @@ if( ifig == 2 )
            %xlabel('x');
            %ylabel('y');
        end
-     end
+
+    elseif( strcmp(plot_type , 'plot'))
+%           plot(xyzstm(:,1),j_coeff,'o','MarkerEdgeColor',mrkcl,'MarkerFaceColor',mrkcl,'Markersize',mrksz);
+           plot(xyzstm(:,1),j_coeff,'.b','markersize',10);
+           set(gca,'xlim',[xyzmin(1),xyzmax(1)]);
+           %xlabel('x');
+           %ylabel('y');
+    end
 
 
    title('Grid')
@@ -539,8 +564,8 @@ if( ifig == 3 )
     fprintf(1,'nz = %d\n',nz)
 
     figure(2)
-    contour(u)
-    shg
+  %  contour(u)
+  %  shg
 
     if (dim==3)
       if (size(bounds,2)==6)
@@ -765,23 +790,22 @@ if( ifig == 3 )
              clf;
              sliceomatic(u)
          elseif(  strcmp(plot_type , 'plot'))	
-            set(cla,'nextplot','replace')
+         %   set(cla,'nextplot','replace')
             clf;
-            l1=0.1;b1=0.1;w1=0.75;h1=0.75;
-            ax1 = axes('position',[l1,b1,w1,h1]);
-            set(ax1,'fontsize',16); 
-						       length(u),length(x)
-						       plot(x,u,'+-k')
+          %  l1=0.1;b1=0.1;w1=0.75;h1=0.75;
+          %  ax1 = axes('position',[l1,b1,w1,h1]);
+          %  set(ax1,'fontsize',16); 
+        length(u),length(x)
+		plot(x,u,'+-k')
    	    umean = mean(u);
 	    ymax=max(u);
-	    du = 0.01*(ymax-umean);					      
+	    du = 0.05*(ymax-umean);					      
             ymin = min(u) - du;
 	    ymax = ymax + du;
             axis([xmin xmax ymin ymax]);
-            ax2 = axes('position',[l1+w1+0.02,b1+0.02,0.03,h1*0.92]);
-            set(ax2,'fontsize',16);
-            colorbar(ax2,'peer',ax1);
-            set(gcf,'renderer','zbuffer');
+          %  ax2 = axes('position',[l1+w1+0.02,b1+0.02,0.03,h1*0.92]);
+            set(gca,'fontsize',16);
+%            set(gcf,'renderer','zbuffer');
          else 
             fprintf(1,'Unknown plot_type: %s \n',plot_type);  
             return

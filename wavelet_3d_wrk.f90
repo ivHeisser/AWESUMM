@@ -66,11 +66,12 @@ MODULE wlt_trns_mod
 !===================================================================!
 
   PUBLIC :: adapt_grid, c_diff_fast, c_diff_diag, c_diff_diag_bnd, c_wlt_trns, c_wlt_trns_mask, &
-            init_DB, local_lowpass_filt,local_highpass_filt, update_db_from_u, update_u_from_db_noidices, &
-            weights, wlt_filt, wlt_interpolate, c_wlt_trns_interp, c_wlt_trns_interp_setup, c_wlt_trns_interp_free, & 
+            init_DB, local_lowpass_filt,local_lowpass_filt_nonpos,local_highpass_filt, &
+            update_db_from_u, update_u_from_db_noidices, weights, wlt_filt, &
+            wlt_interpolate, c_wlt_trns_interp, c_wlt_trns_interp_setup, c_wlt_trns_interp_free, & 
             release_memory_DB, c_diff_fast_db, get_indices_by_coordinate,&
-			mdl_filt_EPSplus, &
-			indx, nbhd_wlt ! need this as public for convert_output (See if they break others..)
+            mdl_filt_EPSplus, &
+            indx, nbhd_wlt ! need this as public for convert_output (See if they break others..)
 
 CONTAINS
 
@@ -335,8 +336,12 @@ SUBROUTINE wlt_filt(u, nwlt, j_in, j_filt, regime)
   REAL (pr), DIMENSION (1:nwlt), INTENT (INOUT) :: u
   INTEGER :: i,ibndr
 
-
-  IF(regime == 0 .AND. j_filt < j_in ) THEN
+  IF(regime == -1 .AND. j_filt < j_in ) THEN !high pass filter, keep everything above j_filter
+     u(1:lv_intrnl(j_filt))= 0.0_pr
+     DO ibndr=1,2*dim
+        u(lv_bnd(0,ibndr,1):lv_bnd(1,ibndr,j_filt)) = 0.0_pr
+     END DO
+  ELSE IF(regime == 0 .AND. j_filt < j_in ) THEN
      u(lv_intrnl(j_filt)+1:lv_intrnl(j_in))= 0.0_pr
      DO ibndr=1,2*dim
         u(lv_bnd(0,ibndr,j_filt):lv_bnd(1,ibndr,j_in)) = 0.0_pr
@@ -4460,10 +4465,40 @@ SUBROUTINE local_lowpass_filt(u, j_in, nlocal, ie, mn_var, mx_var, filter_suppor
   REAL (pr), DIMENSION (1:nlocal, ie), INTENT (INOUT) :: u
 
   DO i = mn_var, mx_var
-	CALL local_lowpass_filt_wrk(i, u, j_in, nlocal, ie, filter_support, lowpassFilterType, tensorialFilt )
+	CALL local_lowpass_filt_wrk_nonpositive(i, u, j_in, nlocal, ie, filter_support, lowpassFilterType, tensorialFilt )
   END DO
 
 END SUBROUTINE local_lowpass_filt
+!
+! 
+!**************************************************************************
+!
+! Find local low-pass filtered u, vector version
+! Calls local_lowpass_filt_wrk  for each value in second arg of u
+!
+! Arguments
+!u, j_in, nlocal
+!  dimensions of u are u(1:nlocal,1:ie) 
+!  filtering is done on  u(1:nlocal,mn_var:mx_var)
+SUBROUTINE local_lowpass_filt_nonpos(u, j_in, nlocal, ie, mn_var, mx_var, filter_support, lowpassFilterType, tensorialFilt )
+  USE precision
+  USE sizes
+  IMPLICIT NONE
+  INTEGER, INTENT(IN) :: j_in, nlocal
+  INTEGER, INTENT(IN) :: ie ! number of dimensions of u(:,1:ie)  we are doing derivative for (forced to 1 for now)
+  INTEGER, INTENT(IN) ::  mn_var, mx_var   ! min and max of second index of u that we are doing the 1st derivatives for.
+  INTEGER, INTENT(IN) :: filter_support ! support of low-pass filter -filter_support:filter_support on thelocal scale
+  INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - volume averged, 1 - trapezoidal 
+  LOGICAL, INTENT(IN) :: tensorialFilt ! if .TRUE. uses tensorial filter for comparison with lines
+
+  INTEGER :: i
+  REAL (pr), DIMENSION (1:nlocal, ie), INTENT (INOUT) :: u
+
+  DO i = mn_var, mx_var
+	CALL local_lowpass_filt_wrk_nonpositive(i, u, j_in, nlocal, ie, filter_support, lowpassFilterType, tensorialFilt )
+  END DO
+
+END SUBROUTINE local_lowpass_filt_nonpos
 !
 ! 
 !**************************************************************************
@@ -4630,7 +4665,7 @@ SUBROUTINE local_lowpass_filt_aux_lines (fu, lv_in, nlv_in, len_nlv, j_in, filte
   END IF
 END SUBROUTINE local_lowpass_filt_aux_lines
 
-!!!!!!!!!! Note this filter is non-positive, since it uses adaptive wavelet transfort
+!!!!!!!!!! Note this filter is non-positive, since it uses adaptive wavelet transform
 SUBROUTINE local_lowpass_filt_wrk_nonpositive(do_ie, u, j_in, nlocal, ie, filter_support, lowpassFilterType, tensorialFilt )
   USE precision
   USE sizes
@@ -4689,10 +4724,14 @@ SUBROUTINE local_lowpass_filt_wrk_nonpositive(do_ie, u, j_in, nlocal, ie, filter
      !
      !----------------- Calculation of local lowpass filtered value ---------------
      !
-     IF(j < j_in)  CALL local_lowpass_filt_aux (fuh, lv, nlv, nwlt, j, filter_support, lowpassFilterType, tensorialFilt )
+!!$     IF(j < j_in)  CALL local_lowpass_filt_aux (fuh, lv, nlv, nwlt, j, filter_support, lowpassFilterType, tensorialFilt )
+!!$     
+!!$     !calculate finest level filter
+!!$     IF(j == j_in) CALL local_lowpass_filt_aux (fuh, lvj, nlvj, nwltj, j, filter_support, lowpassFilterType, tensorialFilt )
+     IF(j < j_in)  CALL local_lowpass_filt_aux_lines (fuh, lv, nlv, nwlt, j, filter_support, lowpassFilterType, tensorialFilt )
      
      !calculate finest level filter
-     IF(j == j_in) CALL local_lowpass_filt_aux (fuh, lvj, nlvj, nwltj, j, filter_support, lowpassFilterType, tensorialFilt )
+     IF(j == j_in) CALL local_lowpass_filt_aux_lines (fuh, lvj, nlvj, nwltj, j, filter_support, lowpassFilterType, tensorialFilt )
      
      !
      !*********** inverse transform (ghost points are still zero) *********************

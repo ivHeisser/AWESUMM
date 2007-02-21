@@ -111,14 +111,14 @@ CONTAINS
 !!$       IF (coef(i) > eps_hyper/2.0_pr) mask(i) = 1.0_pr
 !!$    END DO
 !!$
-!!$    phiTemp = maxima_filter(uh, nwlt,neq)
-!!$    DO i=1,nwlt
-!!$       maskCoef(i) = MAXVAL(phiTemp(i,1:dim))
-!!$       DO idim = 1,dim
-!!$          IF (phiTemp(i,idim) > 1.0_pr) vMask(i,idim) = phiTemp(i,idim)!1.0_pr
-!!$!          IF (phiTemp(i,idim) > 1.0_pr) vMask(i,idim) = 1.0_pr
-!!$       END DO
-!!$    END DO
+!    phiTemp = maxima_filter(uh, nwlt,neq)
+!    DO i=1,nwlt
+!       maskCoef(i) = MAXVAL(phiTemp(i,1:dim))
+!       DO idim = 1,dim
+!          IF (phiTemp(i,idim) > 1.0_pr) vMask(i,idim) = phiTemp(i,idim)!1.0_pr
+!          IF (phiTemp(i,idim) > 1.0_pr) vMask(i,idim) = 1.0_pr
+!       END DO
+!    END DO
 !!$
 !!$    DO i=1,dim
 !!$       CALL local_lowpass_filt (vMask(1:nwlt,i), j_lev, nwlt, 1, 1, 1, 1, 1, .FALSE. )
@@ -387,6 +387,7 @@ MODULE user_case
   !
   INTEGER n_var_pressure  ! start of pressure in u array
   REAL (pr) :: delta, gamma, radius
+  REAL (pr) :: Bhat, E_act, qHeat ! Reaction variables
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, esle Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhsdiag
 
@@ -417,7 +418,7 @@ CONTAINS
     PRINT * ,'CASE: compressible Couette channel Flow '
     PRINT *, '*****************************************************'
 
-    n_integrated = 2+dim 
+    n_integrated = 2+dim +1
     n_time_levels = 1  !--3 time levels
 
     n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
@@ -447,10 +448,15 @@ CONTAINS
        WRITE (u_variable_names(1), u_variable_names_fmt) 'Density'
        WRITE (u_variable_names(2), u_variable_names_fmt) 'X-Momentum'
        WRITE (u_variable_names(3), u_variable_names_fmt) 'Energy'
-       WRITE (u_variable_names(4), u_variable_names_fmt) 'Pressure'
-       WRITE (u_variable_names(5), u_variable_names_fmt) 'velocity'
-       WRITE (u_variable_names(6), u_variable_names_fmt) 'maskCoef'
-       WRITE (u_variable_names(7), u_variable_names_fmt) 'vMask'
+!!$       WRITE (u_variable_names(4), u_variable_names_fmt) 'Pressure'
+!!$       WRITE (u_variable_names(5), u_variable_names_fmt) 'velocity'
+!!$       WRITE (u_variable_names(6), u_variable_names_fmt) 'maskCoef'
+!!$       WRITE (u_variable_names(7), u_variable_names_fmt) 'vMask'
+       WRITE (u_variable_names(4), u_variable_names_fmt) 'Fuel'
+       WRITE (u_variable_names(5), u_variable_names_fmt) 'Pressure'
+       WRITE (u_variable_names(6), u_variable_names_fmt) 'Reaction'
+       WRITE (u_variable_names(7), u_variable_names_fmt) 'Temperature'
+       WRITE (u_variable_names(8), u_variable_names_fmt) 'vMask'
 
     !
     ! setup logical variable mapping arrays
@@ -572,13 +578,17 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
-    INTEGER :: i,k !TEST
+    INTEGER :: i,j,k, step !TEST
     REAL (pr) :: xL, xR
-    REAL (pr), DIMENSION (nlocal) :: p,rho, Uy
+    REAL (pr), DIMENSION (nlocal) :: p,rho, Ux,Ya,Uy
     REAL (pr) :: p1,p4,rho1,rho4,a1,a2,a3,a4,p2,ratio,u1,u2,u3,u4,time,S
+    CHARACTER (LEN=50) :: filename
+    INTEGER :: status
+    REAL (pr), DIMENSION (0:nxyz(1)) :: xWork, rhoWork, pWork, uWork, Y2Work
+    REAL (pr), DIMENSION (0:nxyz(1)*2**(j_mx-j_lev)) :: xTemp, rhoTemp, pTemp, uTemp, Y2Temp
+    REAL (pr), DIMENSION (0:nxyz(1)) :: x_wrk
     xL = -1.0_pr/3.0_pr
     xR = 1.0_pr/3.0_pr
-
 ! 
 ! User defined variables
 !
@@ -629,18 +639,79 @@ CONTAINS
 !!$  u(:,1) = rho
 !!$  u(:,2) = rho*Uy
 !!$  u(:,3) = p(:)/(gamma-1.0_pr) + 0.5_pr*rho*Uy**2
+!!$  u(:,4) = rho
 !!$
-!!$! Weak Shock tube problem
-  u(:,1) = .5625_pr-0.4375_pr*tanh((x(:,1)-radius)/delta)
-  u(:,2) = 0.0_pr
-  p = .5_pr*(1.0_pr-tanh((x(:,1)-radius)/delta))*0.9_pr+0.1_pr
-  u(:,3) = p(:)/(gamma-1.0_pr) + 0.5_pr*u(:,2)**2/u(:,1)
 
-!!$! Test Case 2
-!!$  u(:,1) =  .5_pr*(1.0_pr-tanh(x(:,1)/delta))*(1.0_pr-0.01_pr)+0.01_pr
-!!$  u(:,2) = 0.0_pr
-!!$  p = .5_pr*(1.0_pr-tanh(x(:,1)/delta))*(10.0_pr-.01_pr)+0.01_pr
-!!$  u(:,3) = p(:)/(gamma-1.0_pr) + 0.5_pr*u(:,2)**2/u(:,1)
+
+
+
+  filename = 'ZND_input2000.txt'
+  OPEN (2, FILE=filename, STATUS='OLD',ACTION='READ', IOSTAT=status)
+
+  IF(status == 0) THEN
+    print*, 'Input file opened ok...'
+    print*, 'nxyz ', nxyz(1), 'j_lev ', j_lev
+!!$    j=0
+!!$    k=0
+!!$    step = 2**(j_mx-j_lev)
+!!$    DO
+!!$       READ (2,100,IOSTAT=status) xWork(j), rhoWork(j), pWork(j), uWork(j), Y2Work(j)
+!!$      100 FORMAT ( es12.6,2X,es12.6,2X,es12.6,2X,es12.6,2X,es12.6 )
+!!$      IF ( status /= 0) THEN 
+!!$         print*, 'Error reading file, exiting.'
+!!$         EXIT
+!!$      END IF
+!!$      WRITE (*,200) xWork(j), rhoWork(j), pWork(j), uWork(j), Y2Work(j)
+!!$      200 FORMAT ( es12.6,2X,es12.6,2X,es12.6,2X,es12.6,2X,es12.6 )
+!!$      IF( j == nxyz(1)) EXIT
+!!$      j=j+1
+!!$    END DO
+    j=0
+    k=0
+    DO
+      READ (2,100,IOSTAT=status) xTemp(j), rhoTemp(j), pTemp(j), uTemp(j), Y2Temp(j)
+      100 FORMAT ( es12.6,2X,es12.6,2X,es12.6,2X,es12.6,2X,es12.6 )
+      IF ( status /= 0) THEN 
+         print*, 'Error reading file, exiting.'
+         EXIT
+      END IF
+!!$      WRITE (*,200) xTemp(j), rhoTemp(j), pTemp(j), uTemp(j), Y2Temp(j)
+!!$      200 FORMAT ( es12.6,2X,es12.6,2X,es12.6,2X,es12.6,2X,es12.6 )
+      IF( j == nxyz(1)*2**(j_mx-j_lev)) EXIT
+      j=j+1
+    END DO
+  CLOSE (2)
+print*, 'Number of points on grid: ',nxyz(1), ' Number in input file: ',j
+    print*, 'nxyz ', nxyz(1), 'j_lev ', j_lev
+
+  step = 2**(j_mx-j_lev)
+  DO i=0,nxyz(1)
+     k = i*step
+     xWork(i) = xTemp(k)
+     rhoWork(i) = rhoTemp(k)
+     pWork(i) = pTemp(k)
+     uWork(i) = uTemp(k)
+     Y2Work(i) = Y2Temp(k)
+      WRITE (*,300) xWork(i), rhoWork(i), pWork(i), uWork(i), Y2Work(i)
+      300 FORMAT ( es12.6,2X,es12.6,2X,es12.6,2X,es12.6,2X,es12.6 )
+!!$     print*, 'i, k', i, k
+  END DO
+
+pause
+
+  DO i=1,nwlt
+     rho(i) = rhoWork(indx(i,1))
+     p(i) = pWork(indx(i,1))
+     Ux(i) = uWork(indx(i,1))
+     Ya(i) = Y2Work(indx(i,1))
+  END DO
+
+  u(:,1) = rho!*(1.0_pr-Ya)
+  u(:,4) = rho*(1.0_pr-Ya)
+  u(:,2) = rho*Ux
+  u(:,3) = p(:)/(gamma-1.0_pr) + 0.5_pr*u(:,2)**2/rho
+
+  END IF
 
     WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
 
@@ -1076,11 +1147,17 @@ CONTAINS
     !
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
     REAL (pr), DIMENSION (ng,n_integrated) :: S
-    REAL (pr), DIMENSION (ng) :: p
+    REAL (pr), DIMENSION (ng) :: p, Yf, TT, Wi
 
     !set up for arbitrary dimensionality
 
     p(:) = (gamma-1.0_pr)*( u_integrated(:,dim+2)-0.5_pr*SUM(u_integrated(:,2:1+dim)**2,DIM=2)/u_integrated(:,1) ) ! pressure
+    Yf = u_integrated(:,4)/u_integrated(:,1) ! Fuel mass fraction
+
+    TT = p/u_integrated(:,1)
+
+    Wi(1:ng) = Bhat*u_integrated(1:ng,4)*EXP(-1.0_pr/(E_act*TT(1:ng)))
+    Wi = w_e(u_integrated, u_integrated, ng, n_integrated, 0)
 
     user_rhs = 0.0_pr
 
@@ -1088,13 +1165,17 @@ CONTAINS
     F(:,1,1) = u_integrated(:,2)
     F(:,2,1) = u_integrated(:,2)**2/u_integrated(:,1) + p(:)
     F(:,3,1) = (u_integrated(:,3)+p)*u_integrated(:,2)/u_integrated(:,1)
+    F(:,4,1) = u_integrated(:,2)*Yf
     
-    CALL c_diff_fast(F(1:ng,1:dim+2,1), du(1:dim+2,1:ng,1:dim), d2u(1:dim+2,1:ng,1:dim), j_lev, ng, 0, 10, dim+2,1,dim+2)
+    CALL c_diff_fast(F(1:ng,1:n_integrated,1), du(1:n_integrated,1:ng,1:dim), d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 0, 10, n_integrated,1,n_integrated)
 
     ! Create source term
-    S(:,1) = -1.0_pr/x(:,1)*u_integrated(:,2)
-    S(:,2) = -1.0_pr/x(:,1)*(F(:,2,1)-p)
-    S(:,3) = -1.0_pr/x(:,1)*F(:,3,1)
+!!$    S(:,1) = -1.0_pr/x(:,1)*u_integrated(:,2)
+!!$    S(:,2) = -1.0_pr/x(:,1)*(F(:,2,1)-p)
+!!$    S(:,3) = -1.0_pr/x(:,1)*F(:,3,1)
+    S = 0.0_pr
+    S(:,3) = qHeat*Wi
+    S(:,4) = -Wi
 
     DO i = 1, n_integrated
        shift=(i-1)*ng
@@ -1128,7 +1209,7 @@ CONTAINS
     !
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
     REAL (pr), DIMENSION (ng,n_integrated) :: S
-    REAL (pr), DIMENSION (ng) :: p_b, p
+    REAL (pr), DIMENSION (ng) :: p_b, p, Yf, Yf_b, TT, TT_b, Wi
 
     !set up for arbitrary dimensionality
     user_Drhs = 0.0_pr
@@ -1145,16 +1226,31 @@ CONTAINS
     p_b(:) = (gamma-1.0_pr)*( u_prev(:,dim+2)-0.5_pr*SUM(u_prev(:,2:1+dim)**2,DIM=2)/u_prev(:,1) ) ! pressure
     p(:) = (gamma-1.0_pr)*( u(:,dim+2) - SUM(u_prev(:,2:1+dim)*u(:,2:1+dim),DIM=2)/u_prev(:,1) &
                                 + 0.5_pr*SUM(u_prev(:,2:1+dim)**2,DIM=2)/u_prev(:,1)**2*u(:,1) ) ! pressure
+    Yf_b = u_prev(:,4)/u_prev(:,1)
+    Yf = (u_prev(:,1)*u(:,4)-u_prev(:,4)*u(:,1))/u_prev(:,1)**2
+
+    TT_b = p_b/u_prev(:,1)
+    TT = 1.0_pr/u_prev(:,1)**2*(u_prev(:,1)*p-p_b*u(:,1))
+
+    Wi(1:ng) = Bhat*EXP(-1.0_pr/(E_act*TT_b(1:ng)))*(u(1:ng,4) &
+       + u_prev(1:ng,4)/(E_act*TT_b(1:ng)**2)*TT(1:ng))
+ 
+    Wi = w_e(u, u_prev, ng, n_integrated, 1)
+
     F(:,1,1) = u(:,2)
     F(:,2,1) = 2.0_pr*u_prev(:,2)*u(:,2)/u_prev(:,1)-u_prev(:,2)**2*u(:,1)/u_prev(:,1)**2 + p(:)
     F(:,3,1) = (u(:,3)+p)*(u_prev(:,2)/u_prev(:,1)) + (u_prev(:,3)+p_b)*(u(:,2)/u_prev(:,1) &
          - u_prev(:,2)*u(:,1)/u_prev(:,1)**2)
+    F(:,4,1) = u_prev(:,2)*Yf + u(:,2)*Yf_b
+!!$    F(:,4,1) = u(:,2)
 
     ! Create source term
-    S(:,1) = -1.0_pr/x(:,1)*u(:,2)
-    S(:,2) = -1.0_pr/x(:,1)*(F(:,2,1)-p)
-    S(:,3) = -1.0_pr/x(:,1)*F(:,3,1)
-
+!!$    S(:,1) = -1.0_pr/x(:,1)*u(:,2)
+!!$    S(:,2) = -1.0_pr/x(:,1)*(F(:,2,1)-p)
+!!$    S(:,3) = -1.0_pr/x(:,1)*F(:,3,1)
+    S=0.0_pr
+    S(:,3) = qHeat*Wi
+    S(:,4) = -Wi
 
     CALL c_diff_fast(F(1:ng,1:n_integrated,1), du(1:n_integrated,1:ng,1:dim), d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 0, 10, n_integrated,1,n_integrated)
     DO i = 1, n_integrated
@@ -1276,6 +1372,11 @@ CONTAINS
   call input_real ('delta',delta,'stop',' delta: width of initial shock')
   call input_real ('gamma',gamma,'stop',' gamma: specific heat ratio')
   call input_real ('radius',radius,'stop',' radius: Where initial discontinuity lies')
+  call input_real ('Bhat',Bhat,'stop',' Bhat: Reaction pre-exponential factor')
+  call input_real ('E_act',E_act,'stop',' E_act: Reaction activation Energy')
+  call input_real ('qHeat',qHeat,'stop',' qHeat: Heat of reaction')
+
+
   call input_real ('eps_high',eps_high,'stop',' eps_high: error upper bound')
   call input_real ('eps_low',eps_low,'stop',' eps_low: error lower bound')
   call input_real ('eps_hyper',eps_hyper,'stop',' eps_hyper: epsilon used in maxima_filter')
@@ -1315,8 +1416,8 @@ CONTAINS
 
     u(:,n_var_pressure) = (gamma-1.0_pr)*( u(:,dim+2) &
       -0.5_pr*SUM(u(:,2:1+dim)**2,DIM=2)/u(:,1) ) ! pressure
-    u(:,n_var_pressure+1) = u(:,2)/u(:,1)
-    IF(ALLOCATED(maskCoef)) u(:,n_var_pressure+2) = maskCoef
+    u(:,n_var_pressure+1) = w_e(u, u, nwlt, n_integrated, 0) !u(:,2)/u(:,1)
+    IF(ALLOCATED(maskCoef)) u(:,n_var_pressure+2) = u(:,n_var_pressure)/u(:,1)!maskCoef
     u(:,n_var_pressure+3) = vMask(:,1)
 
 !
@@ -1450,6 +1551,49 @@ CONTAINS
   !************************************* SGS MODEL ROUTINES *********************************
   !******************************************************************************************
 
+FUNCTION w_e (u, u_b, n, ne, regime)
+  Use precision
+  USE pde
+  IMPLICIT NONE
+  INTEGER :: n, ne, regime
+  REAL (pr), DIMENSION (n,ne), INTENT (IN) :: u, u_b
+  REAL (pr), DIMENSION (n) :: w_e
+  REAL (pr), DIMENSION (n) :: TT_b, TT, rho_b, rho, p_b, p
+  REAL (pr), DIMENSION (n) :: Ux_b,Ux,Uy_b,Uy
+  INTEGER :: i
+
+  rho_b = u_b(1:n,1)
+  p_b(1:n) = (gamma-1.0_pr)*(u_b(1:n,3)-0.5d0*(u_b(1:n,2)**2)/rho_b(1:n))
+!!$  TT_b(1:n) = gamma*p_b/rho_b
+  TT_b(1:n) = p_b/rho_b
+
+  Ux_b  = u_b(1:n,2)/rho_b(1:n)
+  Uy_b  = u_b(1:n,3)/rho_b(1:n)
+
+  ! Rhs term
+  IF( regime == 0) THEN
+!!$     w_e(1:n) = Bhat/gamma*u_b(1:n,1)*EXP(-1.0_pr/(E_act*TT_b(1:n)))
+     w_e(1:n) = Bhat*u_b(1:n,4)*EXP(-1.0_pr/(E_act*TT_b(1:n)))
+  ELSE
+  rho = u(1:n,1)
+  Ux  = (u(1:n,2)-rho*Ux_b)/rho_b(1:n)
+  p   = (gamma-1.0_pr)*(u(:,3)-0.5_pr*rho*(Ux_b**2)-rho_b*(Ux_b*Ux))!&
+!!$  p = (gamma-1.0_pr) * ( u(1:n,4)+u_b(1:n,2)/rho_b(1:n)*( -u(1:n,2) &
+!!$       + 0.5_pr*u_b(1:n,2)/rho_b(1:n)*rho(1:n) ) + u_b(1:n,3)/rho_b(1:n) &
+!!$       * (-u(1:n,3) + 0.5_pr*u_b(1:n,3)/rho_b(1:n)*rho(1:n) ) )
+
+
+!!$  TT = gamma*(rho_b*p-p_b*rho)/rho_b**2
+  TT = 1.0_pr/rho_b**2*(rho_b*p-p_b*rho)
+
+!!$  w_e(1:n) = Bhat/gamma*EXP(-1.0_pr/(E_act*TT_b(1:n)))*(rho(1:n)+rho_b(1:n)*TT(1:n) &
+!!$       /(E_act*TT_b(1:n)**2))
+  w_e(1:n) = Bhat*EXP(-1.0_pr/(E_act*TT_b(1:n)))*(u(1:n,4) &
+       + u_b(1:n,4)/(E_act*TT_b(1:n)**2)*TT(1:n))
+
+  END IF
+
+END FUNCTION w_e
 
 
 !******************************************************************************************

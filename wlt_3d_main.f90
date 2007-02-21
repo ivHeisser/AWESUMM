@@ -386,6 +386,7 @@ PROGRAM wavelet_transform
         ! we always need to call user_initial_conditions so even when adapting to  intital data the other variables
         !   get filled in DG
         !
+
         CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt)
         IF(sgsmodel /= 0) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
 

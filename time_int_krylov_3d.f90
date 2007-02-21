@@ -107,6 +107,13 @@ SUBROUTINE kry_time_step (u, p,  nwlt_in, ddt, t_local)
         err = tau_p(n_grid) * MAXVAL(ABS(zsum_err - RESHAPE( Kry_rhs(u_prev_timestep+u_tau(:,n_grid),p), (/nttl/) ) )) !--Linf error
      END IF
 
+! There is a problem here, don't know where tol is being set
+! But is always set to 1E-7 for some reason. - Jonathan
+     print*, 'tolerance in krylov ', tol
+     tol = 0.001_pr
+     print*, 'tolerance in krylov ', tol
+! -----------------------------------------------------------
+
      IF (err<tol .OR. t_local-t_begin < t_adapt) THEN
         u = u_prev_timestep + u_tau(:,n_grid)
         t_local = t_local + tau_p(n_grid)
