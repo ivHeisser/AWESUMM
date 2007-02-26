@@ -22,7 +22,6 @@ MODULE wlt_trns_mod
   USE util_vars
   IMPLICIT NONE
   PRIVATE
-  INTEGER :: j_mn_DB, j_mx_DB
   INTEGER :: maxval_nxyz ! defined when nxyz is calculated, Needed because some complier do not support intrinsics in declarations
 !!  INTEGER, DIMENSION (:,:), ALLOCATABLE:: indx, indx_old
   INTEGER, DIMENSION (:,:,:), ALLOCATABLE :: lvxyz_odd,lvxyz_even
@@ -43,10 +42,23 @@ MODULE wlt_trns_mod
 
   PUBLIC :: adapt_grid, c_diff_fast, c_diff_fast_db, c_diff_diag, c_diff_diag_bnd, c_wlt_trns, c_wlt_trns_mask, &
             init_DB,  update_db_from_u, update_u_from_db_noidices,  weights,  wlt_interpolate, local_lowpass_filt, &
-			release_memory_db, mdl_filt_EPSplus
+			release_memory_db, mdl_filt_EPSplus, &
+	get_indices_by_coordinate
 
 
 CONTAINS
+
+SUBROUTINE get_indices_by_coordinate(nvec,ixyz_vec,i_vec,ireg)
+  USE precision
+  USE wlt_vars   ! dim
+  IMPLICIT NONE
+  INTEGER , INTENT(IN) :: nvec,ireg
+  INTEGER, DIMENSION(dim,nvec), INTENT(IN) :: ixyz_vec !ixyz coordinates for points needed
+  INTEGER, DIMENSION(nvec), INTENT(OUT) :: i_vec       !i_vec is the vector of indices in
+
+  PRINT *, 'get_indices_by_coordinate is not ready: wavelet_3d_lines.f90'
+  STOP 1
+END SUBROUTINE get_indices_by_coordinate
 
 !
 ! Initialize a new field data base

@@ -1,11 +1,11 @@
 MODULE wlt_trns_vars
   USE wlt_vars
   USE lines_database
-
   INTEGER ,PARAMETER :: TYPE_DB = DB_TYPE_LINES ! so main knows which db module is being used.
 
   !=========================== Public variables related to lines db tranforms =========================================
   INTEGER, DIMENSION (:), ALLOCATABLE :: lv,lvj
+  INTEGER, PUBLIC :: j_mn_DB, j_mx_DB
 !OLD  INTEGER, DIMENSION (:,:), ALLOCATABLE :: nlv,nlvj
 
 !  INTEGER , DIMENSION(:,:) , ALLOCATABLE :: indx ! indx routine from indx (1-nwlt) to coordinate (1:dim)
