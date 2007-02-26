@@ -40,7 +40,6 @@
 
 #define RANDYSNUMBER 2          // Randy's magic number for PLOT3D files
 #define SN_MAX 4                // max number of variables is 10^SN_MAX-1
-
 /* ----------------------------------------------------------------------------- */
 /*   AMR is dimension independent as well as the tree structure.                 */
 /*   Different space dimension produce different output:                         */
@@ -90,7 +89,8 @@ class AMR {
   void set_coord_vector (const int, const int, const Value*);            // set coordinates xx()
   void set_point_data_names (const int, char*);                          // set data names
   void set_param (const int c_) { IS_TETRAHEDRA = (bool) c_; }
-  void interpolate (const Value*const, Value*, const int, const int*const, const int, const bool, const int,
+  void interpolate (const Value*const, const int, const int,
+		    const Value*const, Value*, const int, const int*const, const int, const bool, const int,
 		    const char* renname="", const int renvar=-1);
 
   inline float get_fcoord (int*, int);      // transform integer coordinates into float (for Forest::interpolate)
@@ -130,7 +130,7 @@ class AMR {
   inline int htonl( int );
 #endif
 
-  void set_points_plot3d (const int, float*xyz=0, float*var=0, Node**nodes=0);
+  void set_points_plot3d (const int, float*xyz=0, float*var=0, Node**nodes=0, int*inodes=0);
   bool test_presence_and_significance (Node* n[], int length);
 
   vector <Record> rec;                  // 1D record

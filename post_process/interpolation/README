@@ -9,6 +9,8 @@ int
 	For a given result file and a given file with a properly formatted array
 	of coordinate points it will interpolate function values to these points.
 	Preprocess .res -> .ren before volume rendering.
+int2
+	Less memory consuming version of int filter.
 
 
 To build the codes indicate required DB and CASE
@@ -39,3 +41,8 @@ int {
 	int.local.f90           -       main program
 	int_aux.local.f90       -       auxiliary
 	user_array.local.f90    -       reading user provided array }
+int2 {
+	int.local2.f90          -       main program
+	int_aux.local.f90       -       auxiliary
+	user_array.local.f90    -       reading user provided array }
+

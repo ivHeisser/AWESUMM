@@ -145,7 +145,7 @@ CONTAINS
   ! PUBLIC
   ! add all significant nodes and make the data non-periodic
   ! assumes that indx_DB has been initialized (through read_solution)
-  SUBROUTINE aux_1 (n_var, prd_old, eps_max_level, db_j_max)
+  SUBROUTINE aux_1 (n_var, prd_old, eps_max_level, db_j_max, var_add_mode)
     USE wlt_vars                  ! dim, j_lev
     USE sizes                     ! nwlt
     USE field                     ! u
@@ -154,7 +154,8 @@ CONTAINS
     INTEGER, INTENT(IN) :: n_var, &                                   ! number of variables
          prd_old(1:dim), &                                            ! *.res file periodicity
          eps_max_level, &                                             ! max level to use
-         db_j_max                                                     ! j_max for the tree database
+         db_j_max, &                                                  ! j_max for the tree database
+         var_add_mode                                                 ! 0 - add variables, 1 - index
     INTEGER :: j, wlt_type, face_type, j_df, kk, ii, iwlt, &
          i_p(0:dim), i, xyz(1:dim), ierror, &
          xyz_e(1:dim), j_max_to_consider
@@ -185,17 +186,19 @@ CONTAINS
                    iwlt = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%i            ! wavelet number
                    xyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))          ! 3D coordinate \in [0..N-1]
                    
-                   f_in(1:n_var) = u(iwlt,1:n_var)
-!!$                   IF ((j.GT.2).AND.(xyz(1).LE.8)) THEN
+                   IF (var_add_mode.EQ.0) &
+                        f_in(1:n_var) = u(iwlt,1:n_var)
+                   
                    CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, id_sig, .TRUE. )
-!!$                   ELSE
-!!$                      CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, 4, .TRUE. )
-!!$                   END IF
-                   CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in )
+
+                   IF (var_add_mode.EQ.0) &
+                        CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in )
+                   IF (var_add_mode.EQ.1) &
+                        CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, iwlt )
                    
                    IF ( ANY(xyz(1:dim).EQ.0) ) THEN ! some non-periodic nodes might need to be added
                       xyz_e(1:dim) = xyz(1:dim)
-                      CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max )
+                      CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max, var_add_mode )
                    END IF
                    
                 END DO
@@ -265,11 +268,12 @@ CONTAINS
   ! PUBLIC
   ! clean the memory except for U_VARIABLE_NAMES
   ! (it could be nice to have such a subroutine inside IO_3D module)
-  SUBROUTINE aux_2 (scl)
+  SUBROUTINE aux_2 (scl, var_add_marker)
     USE pde                       ! u_variable_names, scl_global, n_var_wlt_fmly
     USE field                     ! u
     USE wlt_trns_vars             ! indx_DB, xx
     REAL (pr) ,  DIMENSION (:), POINTER :: scl
+    INTEGER, INTENT(IN) :: var_add_marker
     
     IF ( ALLOCATED(u_variable_names) ) DEALLOCATE(u_variable_names)
     IF ( ASSOCIATED(scl) ) DEALLOCATE(scl)
@@ -277,7 +281,7 @@ CONTAINS
     IF ( ALLOCATED(n_var_wlt_fmly) ) DEALLOCATE(n_var_wlt_fmly)
     IF ( ALLOCATED(xx) ) DEALLOCATE(xx)
     IF ( ALLOCATED(indx_DB) ) DEALLOCATE(indx_DB)
-    IF ( ALLOCATED(u) ) DEALLOCATE(u)
+    IF ((var_add_marker.EQ.0).AND.ALLOCATED(u) ) DEALLOCATE(u)
   END SUBROUTINE aux_2
 
   !------------------------------------------------------------------------------------------------
@@ -459,11 +463,11 @@ CONTAINS
   !------------------------------------------------------------------------------------------------
   ! PRIVATE
   ! add some non-periodic nodes
-  RECURSIVE SUBROUTINE expand ( iwlt, n_var, xyz, prd_old, db_j_max )
+  RECURSIVE SUBROUTINE expand ( iwlt, n_var, xyz, prd_old, db_j_max, var_add_mode )
     USE wlt_vars                                             ! dim
     USE field                                                ! u
     INTEGER, INTENT(IN) :: iwlt, n_var, &
-         xyz(1:dim), prd_old(1:dim), db_j_max
+         xyz(1:dim), prd_old(1:dim), db_j_max, var_add_mode
     REAL*8 :: f_in(1:n_var)
     INTEGER*4 :: c_ptr
     INTEGER :: ierror, i, xyz_e(1:dim)
@@ -472,13 +476,17 @@ CONTAINS
        IF ( (xyz(i).EQ.0).AND.(prd_old(i).EQ.1) ) THEN
           xyz_e(1:dim) = xyz(1:dim)
           xyz_e(i) = nxyz(i)
-
-          f_in(1:n_var) = u(iwlt,1:n_var)
+          
+          IF (var_add_mode.EQ.0) &
+               f_in(1:n_var) = u(iwlt,1:n_var)
           CALL DB_add_node ( xyz_e, db_j_max, ierror, c_ptr, id_sig, .TRUE. )
-          CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in )
-
+          IF (var_add_mode.EQ.0) &
+               CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in )
+          IF (var_add_mode.EQ.1) &
+               CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, iwlt )
+          
           IF ( ANY(xyz_e(1:dim).EQ.0) ) &
-               CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max )
+               CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max, var_add_mode )
        END IF
     END DO
   END SUBROUTINE expand

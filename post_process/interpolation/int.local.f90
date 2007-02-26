@@ -1,8 +1,14 @@
-! standalone interpolation test
+! standalone interpolation test and a preprocessor for volume rendering
 !
 ! For a given result file and a given file with a properly formatted array
 ! of coordinate points (see module user_array_format in user_array.local.f90
 ! for the format details) it will interpolate function value to these points.
+!
+! Implementation: read .res file; initialize complete C tree; inverse transform;
+! add all the nodes to C tree; using the tree, build AMR tree of volumes;
+! make interpolation using that AMR tree.
+! The building of complete C tree in addition to the already excising database
+! is an overkill. This is not the best approach for large problems.
 !
 ! by Alexei Vezolainen
 ! Dec 2006
@@ -142,9 +148,9 @@ PROGRAM int
   
   
   ! add all significant nodes and make the data non-periodic
-  CALL aux_1( n_var, prd, eps_max_level, db_j_max )
+  CALL aux_1( n_var, prd, eps_max_level, db_j_max, 0 )
   ! clear the memory after READ_SOLUTION
-  CALL aux_2( scl )
+  CALL aux_2( scl, 0 )
 
 
   ! the main subroutine
@@ -154,7 +160,8 @@ PROGRAM int
   ! PREPROCESS_MODE=1     - preprocess (uniform grid only)
   ! PREPROCESS_MODE=2     - preprocess (all grid types)
   ! PREPROCESS_MODE=3     - .res -> .ren for the volume renderer for the variable # VARIABLE_TO_RENDER
-  CALL DB_interpolate( xarray, farray, dim, XSIZE, which_var, VAR_SIZE, &
+  CALL DB_interpolate(  u, nwlt, n_var, 0, &
+       xarray, farray, dim, XSIZE, which_var, VAR_SIZE, &
        PREPROCESS_MODE, INTERPOLATION_ORDER, &
        variable_to_render, TRIM(output_ren_name), LEN(TRIM(output_ren_name)) )
   

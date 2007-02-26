@@ -318,7 +318,9 @@ CONTAINS
        begin_station_num, end_station_num, step_station_num, &
        eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT)
     USE precision
-	USE DFLIB 
+#ifdef _WSC_VER
+    USE DFLIB
+#endif
     LOGICAL, INTENT (INOUT) :: VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, SINGLE_FILE, &
          TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT
     REAL(pr), INTENT (INOUT) :: eps_filter

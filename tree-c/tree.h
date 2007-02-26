@@ -42,8 +42,9 @@ const ID id_of_bisected_amr = 32;    // ID of an AMR node, whose cell has been b
 const bool front_of_added = false;   // will add all AMR nodes like that
 
 
-// precision of function values (REAL*8)
-typedef double Value;
+
+typedef double Value;           // precision of function values (REAL*8)
+#define IWLT_I_P 0              // iwlt stored as ival[IWLT_I_P] for amr::interpolate
 
 
 /*-----------------------------------------------------------------------------------------*/
@@ -262,7 +263,8 @@ class Forest
 			    const std::vector< float >&, const std::vector< std::vector<float> >&,
 			    const int);
  public:
-  void interpolate_to_box (Node**, const int, float*,const int*const vars, const int vsize,
+  void interpolate_to_box (const Value*const u, const int nwlt, const int add_var_marker,
+			   Node**, const int, float*,const int*const vars, const int vsize,
 			   const std::vector< float >&, const std::vector< std::vector<float> >&,
 			   int&, Value*);
   void interpolate_to_box_h ();

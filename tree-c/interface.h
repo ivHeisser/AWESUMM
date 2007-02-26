@@ -179,6 +179,10 @@ extern "C"
 				    const int*const f_in);
   /*----------------------------------------------------------------------
     Interpolate function values to the given points.
+    u         - u(1:nwlt, 1:n_var) - use that array if avm==1
+    nwlt      - ...
+    n_var     - ...
+    avm       - 0-functions are stored in DB, 1-iwlt is stored in DB as integer
     x         - array of points, FORTRAN x(1:x_dim,1:x_size)
     f         - returned array of interpolated function values, FORTRAN f(1:n_var,1:x_size)
     x_dim     - first size of x array
@@ -192,7 +196,8 @@ extern "C"
     vtr       - variable # to put into .ren file for the volume renderer
     vtn       - name of the .ren file
     vtl       - length of the .ren file  */
-  void DB_INTERPOLATE (const Value*const x, Value* f, const int*const x_dim, const int* const x_size,
+  void DB_INTERPOLATE (const Value*const u, const int*const nwlt, const int*const n_var, const int*const avm,
+		       const Value*const x, Value* f, const int*const x_dim, const int* const x_size,
 		       const int*const vars, const int*const vars_size,
 		       const int* const mode, const int* const order,
 		       const int* const vtr, const char*const vtn, const int* const vtl);

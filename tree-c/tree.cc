@@ -908,7 +908,8 @@ void Forest::interpolate (const Value*const x, Value* f, const int xsize, const 
     
     // set interpolation for the smallest bounding box
     if (order == 0)
-      interpolate_to_box ( box, side, f_tmp, vars, vsize, fxyz, xx,
+      interpolate_to_box ( 0, 0, 0,
+			   box, side, f_tmp, vars, vsize, fxyz, xx,
 			   iii, f );
     else
       interpolate_to_box_h ();
@@ -931,7 +932,9 @@ void Forest::interpolate_to_box_h () {
 
 // linear interpolation inside the box
 // set output according to vars[vsize] into f_tmp[g->LEAVES+1]
-void Forest::interpolate_to_box (Node**box, const int side, float* f_tmp, const int*const vars, const int vsize,
+// add_var_marker: 0-functions stored in DB, 1-iwlt stored in DB
+void Forest::interpolate_to_box (const Value*const u, const int nwlt, const int add_var_marker,
+				 Node**box, const int side, float* f_tmp, const int*const vars, const int vsize,
 				 const std::vector< float >& fxyz,
 				 const std::vector< std::vector<float> >& xx,
 				 int& iii, Value* f) {
@@ -975,15 +978,27 @@ void Forest::interpolate_to_box (Node**box, const int side, float* f_tmp, const 
   printf ("delta = %f\n",delta);
 #endif
   
-  for (int nv=0; nv<vsize; ++nv, ++iii) {
-    float f_tmp_nv = 0;                      // final value for that variable
-    for (int i=0; i<=g->LEAVES; ++i)
-      f_tmp_nv += f_tmp[i] * box[i]->val[vars[nv]-1];
-    f[iii] = f_tmp_nv / delta;
+  if (add_var_marker==0)                       // functions are stored in DB
+    for (int nv=0; nv<vsize; ++nv, ++iii) {
+      float f_tmp_nv = 0;                      // final value for that variable
+      for (int i=0; i<=g->LEAVES; ++i)
+	f_tmp_nv += f_tmp[i] * box[i]->val[vars[nv]-1];
+      f[iii] = f_tmp_nv / delta;
 #ifdef EBUG1
-    printf ("f[%d] = %f\n",nv, f[iii]);
+      printf ("f[%d] = %f\n",nv, f[iii]);
 #endif
-  }
+    }
+  else                                         // iwlt are stored in DB
+    for (int nv=0; nv<vsize; ++nv, ++iii) {
+      float f_tmp_nv = 0;                      // final value for that variable
+      for (int i=0; i<=g->LEAVES; ++i)
+	f_tmp_nv += f_tmp[i] *
+	  u[ box[i]->ival[IWLT_I_P] + nwlt * (vars[nv]-1) ];
+      f[iii] = f_tmp_nv / delta;
+#ifdef EBUG1
+      printf ("f[%d] = %f\n",nv, f[iii]);
+#endif
+    }
   
 #ifdef EBUG1
   printf ("interpolate_to_box () --------------- END --------------\n");

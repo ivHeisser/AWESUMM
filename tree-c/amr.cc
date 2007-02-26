@@ -1277,9 +1277,10 @@ bool AMR::test_presence_and_significance (Node* n[], int length) {
 //-----------------------------------------------------------------------------------
 // Number all the nodes only, set AMR::size            (action_flag == 0)
 // Write data into temporary arrays xyz[] and var[]    (action_flag == 1)
-// Write data into temporary array nodes[]             (action_flag == 2)
+// Write node pointers into temporary array nodes[]    (action_flag == 2)
+// Write iwlt into temporary array inodes[]            (action_flag == 3)
 // 2 or 3D
-void AMR::set_points_plot3d (const int action_flag, float*xyz, float*var, Node** nodes) {
+void AMR::set_points_plot3d (const int action_flag, float*xyz, float*var, Node** nodes, int* inodes) {
   //
   // size = 0 by AMR constructor (for the first call only)
   //
@@ -1316,6 +1317,9 @@ void AMR::set_points_plot3d (const int action_flag, float*xyz, float*var, Node**
     case 2:
       nodes [node->vid] = node;
       break;
+    case 3:
+      inodes [node->vid] = node->ival[IWLT_I_P]; // iwlt stored as an integer variable
+      break;
     }
     while (true) {
       int ilow = path_cindex [main_index];
@@ -1350,6 +1354,9 @@ void AMR::set_points_plot3d (const int action_flag, float*xyz, float*var, Node**
 	    break;
 	  case 2:
 	    nodes [node->vid] = node;
+	    break;
+	  case 3:
+	    inodes [node->vid] = node->ival[IWLT_I_P]; // iwlt stored as an integer variable
 	    break;
 	  }
       } else {
@@ -1613,8 +1620,10 @@ void AMR::fill_record_vector () {
 // Interpolate function values to the given locations
 // default values: renname="" and renvar=-1
 // use renvar>=0 to write .ren file for the volume rendering for that variable
+// add_var_marker: 0-functions stored inside DB, 1-iwlt stored inside DB
 //------------------------------------------------------------------------------------------------------
-void AMR::interpolate (const Value*const x, Value* f_out, const int xsize, const int*const vars, const int vsize,
+void AMR::interpolate (const Value*const u, const int nwlt, const int add_var_marker,
+		       const Value*const x, Value* f_out, const int xsize, const int*const vars, const int vsize,
 		       const bool grid_is_uniform, const int order, const char* renname, const int renvar)
 {
 #ifdef DATABASE_TLL_TREE_H
@@ -1623,7 +1632,7 @@ void AMR::interpolate (const Value*const x, Value* f_out, const int xsize, const
     exit (1);
   }
 
-  // open .ren file for the renderer
+  // open .ren file for the renderer if required
   FILE *fren;
   if (renvar >= 0)
     if ((fren = fopen (renname,"w")) == 0) {
@@ -1633,13 +1642,28 @@ void AMR::interpolate (const Value*const x, Value* f_out, const int xsize, const
   
   // count the number of points
   set_points_plot3d (0);
-  Node **narray = new Node* [size];           // some_node == narray[some_node->vid]
+  Node **narray;
+//  int *inarray;
+  
+//   if (add_var_marker==0) {
+  narray = new Node* [size];           // some_node == narray[some_node->vid]
   if ( narray == 0 ) {
     fprintf(stderr,  "Error: not enougth memory in AMR::interpolate ()\n");
     exit (1);
   }
-  // write nodes into temporary array
-  set_points_plot3d (2,0,0,narray);
+  // write pointers to nodes into the temporary array
+  set_points_plot3d (2,0,0,narray,0);
+
+//   } else {
+//     inarray = new int [size];            // some_node == narray[some_node->vid]
+//     if ( inarray == 0 ) {
+//       fprintf(stderr,  "Error: not enougth memory in AMR::interpolate ()\n");
+//       exit (1);
+//     }
+//     // write iwlt of the nodes into the temporary array
+//     set_points_plot3d (3,0,0,0,inarray);
+//   }
+
   
   int                                             // set Tll parameters
     namrt[DIM_MAX],                               // mxyz for Tll tree
@@ -1773,9 +1797,19 @@ void AMR::interpolate (const Value*const x, Value* f_out, const int xsize, const
     fwrite ( tll_tree->cell, sizeof(Tll), nolt, fren );     //  tree[tree_length]
     float* fdata = new float [tll_cell.size()];
     float fmin, fmax, div=1.0;
-    fmin = fmax = narray[ tll_cell[0] ]->val[renvar];
+    if (add_var_marker==0)
+      fmin = fmax =
+	narray[ tll_cell[0] ]->val[renvar];                          // functions stored in DB
+    else
+      fmin = fmax =
+	u[ narray[tll_cell[0]]->ival[IWLT_I_P] + renvar*nwlt ];      // iwlt stored in DB
+    
     for (int i=0; i<tll_cell.size(); ++i) {
-      fdata[i] = narray[ tll_cell[i] ]->val[renvar];
+      if (add_var_marker==0)
+	fdata[i] = narray[ tll_cell[i] ]->val[renvar];
+      else
+	fdata[i] = u[ narray[tll_cell[i]]->ival[IWLT_I_P] + renvar*nwlt ];
+      
       if (fdata[i] > fmax) fmax = fdata[i];
       if (fdata[i] < fmin) fmin = fdata[i];
     }
@@ -1860,6 +1894,8 @@ void AMR::interpolate (const Value*const x, Value* f_out, const int xsize, const
 	  printf ("/%d+%d/",tll_tree->iblock [ci*(g->LEAVES+1) + i], box[i]->ii[0]);
 #endif
 	}
+	
+	
 #ifdef EBUG
 	printf ("\n");
 	printf ("box: [ ");
@@ -1874,7 +1910,7 @@ void AMR::interpolate (const Value*const x, Value* f_out, const int xsize, const
 	
 	// second variable to be deleted from f->interpolate_to_box()
 	if (order == 0)
-	  f->interpolate_to_box ( box, 0, f_tmp, vars, vsize, fxyz, xx,
+	  f->interpolate_to_box ( u, nwlt, add_var_marker, box, 0, f_tmp, vars, vsize, fxyz, xx,
 				  iii, f_out );
 	else
 	  f->interpolate_to_box_h ();

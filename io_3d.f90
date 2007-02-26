@@ -1370,7 +1370,9 @@ CONTAINS
   SUBROUTINE read_command_line_input
   USE PRECISION
   USE misc_vars
-  USE DFLIB 
+#ifdef _WSC_VER
+  USE DFLIB
+#endif
   IMPLICIT NONE
   INTEGER :: iargc
   INTEGER(2) :: i

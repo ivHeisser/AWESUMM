@@ -39,13 +39,16 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
                 wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
 		${EOBJ} io.cc.o io_3d.o \
 		tree.cc.o interface.cc.o  tll_tree.cc.o amr.cc.o \
-		int_aux.local.o user_array.local.o int.local.o
+		int_aux.local.o user_array.local.o
 
 #EXEC = $(TOP)$(dir ${CASE})/res2vis_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
-EXEC = int
-int : $(OBJ)
-	$(LINK) $(FFLAGS) $(OBJ) $(LINKLIB) -o $(EXEC)
-
+EXEC1 = int
+EXEC2 = int2
+all: int int2
+int : $(OBJ) int.local.o
+	$(LINK) $(FFLAGS) $(OBJ) int.local.o $(LINKLIB) -o $(EXEC1)
+int2: $(OBJ) int2.local.o
+	$(LINK) $(FFLAGS) $(OBJ) int2.local.o $(LINKLIB) -o $(EXEC2)
 
 $(OBJ): makefile
 
@@ -60,5 +63,5 @@ tests:
 clean:
 	@\rm -rf $(CLEANFLS)
 distclean: clean
-	@\rm -rf $(EXEC) */*~  *~ *.vtk *.q *.xyz ParaViewTrace* TEST_LOGS/ results/
+	@\rm -rf $(EXEC1) $(EXEC2) */*~  *~ *.vtk *.q *.xyz ParaViewTrace* TEST_LOGS/ results/
 
