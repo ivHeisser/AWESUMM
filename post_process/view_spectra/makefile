@@ -4,9 +4,11 @@ $(error Please define WLT_COMPILE_HOSTNAME)
 endif
 include $(TOP)makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 
-# Define rule to make f90 files
+# Define rule to make .0 ans .cc.o files
 %.o : ../../%.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
+%.cc.o : ../../tree-c/%.cc
+	$(CC) $(CCFLAG) -c $< -o $@
 
 # Define list of all object files to be made
 # fft_util.o
@@ -23,7 +25,7 @@ OBJ	=	user_case_stubs.o user_case.PARAMS.o \
 		additional_nodes.o \
 		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
-		${EOBJ} io_3d.o \
+		${EOBJ} io.cc.o io_3d.o \
 		fft.interface.temperton.o fft.o fft_util.o \
 		turb_stats.o spectra.o
 

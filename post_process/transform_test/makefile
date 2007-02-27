@@ -7,8 +7,11 @@ endif
 include $(TOP)makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 
 # Define rule to make f90 files
-%.o : ../../%.f90
+%.o : $(TOP)%.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
+%.cc.o : $(TOP)tree-c/%.cc
+	$(CC) $(CCFLAG) -c $< -o $@
+
 
 ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
    EOBJ    =  endienness_small.o
@@ -28,7 +31,7 @@ OBJ  	=     	user_case_stubs.o $(LOCAL_SUBSTITUTIONS) \
 		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
 		wavelet_filters.o vector_util.o util_3d.o \
 		input_files_reader.o \
-		${EOBJ} io_3d.o 
+		${EOBJ} io.cc.o io_3d.o 
 
 all: $(OBJ)  c_wlt_turbstats.f90 
 	$(FC) $(FFLAGS)  $(OBJ) c_wlt_turbstats.f90 \

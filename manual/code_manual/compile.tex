@@ -92,21 +92,23 @@ some others that aren't of importance
 %
 From looking at the different files one can conclude that the case
 name is \verb|case_elliptic_poisson|.  As of now the exact syntax used to
-compile is \verb|gmake DB=databaseName CASE=[path of case]/caseName wlt_3d|. 
+compile is
+\begin{tabbing}
+ \hspace{12pt} \= \verb|gmake DB=databaseName CASE=[path of case]/caseName wlt_3d|. 
+\end{tabbing}
 Remember that this is always done in the source directory.
-For our example [path of case] is \verb|./TestCases/EllipticTest1,| the
+For our example [path of case] is \verb|TestCases/EllipticTest1,| the
 case name is \verb|case_elliptic_poisson|, and we'll be using the 
 database \verb|db_wrk|. The following syntax should successfully compile 
 the code
 \begin{tabbing}
-  \hspace{12pt} \= gmake DB=db\_wrk CASE=./TestCases/EllipticTest1/
-    case\_elliptic\_poisson wlt\_3d \\
+  \hspace{12pt} \= gmake DB=db\_wrk CASE=TestCases/EllipticTest1/case\_elliptic\_poisson wlt\_3d \\
 \end{tabbing}
 Make sure to add the target \verb|wlt_3d| at the end so the compiler
 will know what to do. Once the code has finished compiling the 
 executable will be located in the case directory and will be
-called \verb|wlt_3d_databaseName_caseName.out| and in this
-example \verb|wlt_3d_db_wrk_case_elliptic_poisson.out|.
+called, %\verb|wlt_3d_databaseName_caseName.out| and
+in this example, \verb|wlt_3d_db_wrk_case_elliptic_poisson.out|.
 If we move to the case directory the case can be executed by
 running the executable and specifying which input file is to
 be used as an argument. The input files are located in the 

@@ -22,9 +22,11 @@ endif
 include ../makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 
 
-# Define rule to make f90 files
+# Define rule to make .o and .cc.o files
 %.o :: ../%.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@ 
+%.cc.o : ../tree-c/%.cc
+	$(CC) $(CCFLAG) -c $< -o $@
 
 # Define list of all object files to be made
 #
@@ -37,7 +39,7 @@ OBJ  	=  	shared_modules.o wlt_3d_main_vars.o debug_vars.o \
 		wavelet_filters_vars.o wavelet_3d_vars.o wavelet_3d_wrk_vars.o \
 		additional_nodes.o io_3d_vars.o wavelet_3d.o wavelet_3d_wrk.o \
 		user_case_stubs.o elliptic_solve_3d_vars.o ${EOBJ} input_files_reader.o \
-		io_3d.o 
+		io.cc.o io_3d.o 
 
 c_wlt_inter.out : $(OBJ) c_wlt_inter.f90 
 	$(FC) $(FFLAGS) $(OBJ)  c_wlt_inter.f90 -o c_wlt_inter.out

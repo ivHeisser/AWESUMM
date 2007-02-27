@@ -7,6 +7,9 @@ include $(TOP)makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 # Define rule to make f90 files
 %.o :: $(TOP)%.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
+%.cc.o : $(TOP)tree-c/%.cc
+	$(CC) $(CCFLAG) -c $< -o $@
+
 
 # Define list of all object files to be made
 ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
@@ -17,7 +20,8 @@ endif
 OBJ     =       shared_modules.o wlt_3d_main_vars.o debug_vars.o \
 		wavelet_filters_vars.o wavelet_3d_vars.o wavelet_3d_wrk_vars.o \
                 additional_nodes.o io_3d_vars.o wavelet_3d.o wavelet_3d_wrk.o \
-                user_case_stubs.o elliptic_solve_3d_vars.o ${EOBJ} input_files_reader.o io_3d.o
+                user_case_stubs.o elliptic_solve_3d_vars.o ${EOBJ} \
+		input_files_reader.o io.cc.o io_3d.o
 
 all: compare_solns
 

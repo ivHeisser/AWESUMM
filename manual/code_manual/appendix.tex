@@ -25,16 +25,16 @@ format specifications:
 \end{verbatim}
 To provide the code with a real parameter $ParName=1.234\cdot 10^{-5}$,
 the following line should be inserted into the input file:
-\begin{center}
-	\verb|ParName = 1.234e-5   #Some comments, if required|
-\end{center}
+\begin{tabbing}
+ \hspace{12pt} \= \verb|ParName = 1.234e-5   #Some comments, if required|
+\end{tabbing}
 To allow the reading of that input parameter by the main code,
 the public function of module INPUT\_FILE\_READER has to be called
 from the main code:
-\begin{center}
-	\verb|REAL :: var ! here the value of ParName to be stored|
-	\verb|CALL input_real('ParName', var, KEY, 'SOME COMMENT')| ,
-\end{center}
+\begin{tabbing}
+ \hspace{12pt} \= \verb|REAL :: var ! here the value of ParName to be stored| \\
+ \hspace{12pt} \= \verb|CALL input_real('ParName', var, KEY, 'SOME COMMENT')| ,
+\end{tabbing}
 where \verb|KEY| takes the value \verb|'stop'| or \verb|'default'|.
 The first one terminates the code execution if the parameter
 \verb|ParName| is not present in the input file, while the second
@@ -42,9 +42,9 @@ one let the code continue running as if nothing happened.
 The last argument of the function is an optional string comment.
 If the reading is performed in verbose mode,
 the screen output of the function call is the following:
-\begin{center}
-	\verb|ParName = 1.234e-5   # SOME COMMENT|
-\end{center}
+\begin{tabbing}
+ \hspace{12pt} \= \verb|ParName = 1.234e-5   # SOME COMMENT|
+\end{tabbing}
 
 For details, examine the code for the general input reader, which is
 located in the module INPUT\_FILE\_READER, file input\_files\_reader.f90
@@ -82,21 +82,42 @@ is used to save the result files.
 
 
 
+
 \subsection{Porting the Code}
 
 Some notes have to be made regarding portability of the code to different
-platforms.
+platforms. First of all, for all the platforms some additional libraries
+may need to be installed to fully utilize capabilities of the code,
+e.g. HDF, CGNS, or LAPACK libraries.
 
 \subsubsection{PC/Linux, gcc, icc, ifort}
-	point to right library
+A typical machine specific file is makefile.scales.colorado.edu.
+Problems might occur with C and Fortran linking. A correct library has to be
+provided as \verb|LINKLIB|. It can be something like /usr/lib/libstdc++.so.5,
+or similar, depending on the system/compiler. Additionally, Fortran compiler
+has to be informed not to attach underscores to the function names.
 
-\subsubsection{PC/WinXP, MSVS}
-	*.cc  -> *.cpp
-	mention VS flags
-	_MSC_VER macro,
-	DFLIB for args
-	absence of standard integer types
+\subsubsection{IBM Power4/AIX, xlc, xlf}
+A typical machine specific file is makefile.regatta.msi.umn.edu
+In addition to providing a correct library for linking
+C and Fortran functions and dealing with underscores a special flag
+\verb|-DDATABASE_INTERFACE_LOWERCASE| might need to be used.
+The purpose of that flag is to include tree-c/lowercase.h which
+forces all C functions into lowercase.
+It might need to be used to overcome some compilation problems with xlf compilers.
 
-\subsubsection{IBM Power4/AIX, xlc, xlf, ...}
-	use lowercase.h to overcome some compilation problems
+\subsubsection{PC/WinXP, MSVC, MSVF}
+First known problem is the failure of MS to recognize C99 standard. As a consequence,
+there are no standard integer types stdint.h; it means that the endian independent
+library may require some adjustments on such systems. Examine the files tree-c/io.h
+and io\_3d.f90 for details. Currently we are using \_MSC\_VER macro, which is defined
+by MS compilers, to provide MS specific definitions.
+Another known problem is that Fortran GETARG function require module DFLIB,
+which we currently include through the mentioned \_MSC\_VER macro.
+The extensions of files tree-c/*.cc might need to be changed to .cpp
+Inside MS Visual Studio, function calling convention might need to be changed
+to \_\_cdecl and Fortran string length has to be passed after all the arguments.
+Additionally, some care has to be taken of capitalizing and attaching underscores
+to the function names, similar to all other compilers.
+
 
