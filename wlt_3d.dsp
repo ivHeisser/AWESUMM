@@ -71,7 +71,7 @@ LINK32=link.exe
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE F90 /check:bounds /compile_only /debug:full /include:"Debug/" /nologo /traceback /warn:argument_checking /warn:nofileopt
-# ADD F90 /browser /check:bounds /compile_only /dbglibs /debug:full /fpp /include:"Debug/" /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt
+# ADD F90 /browser /check:bounds /compile_only /dbglibs /debug:full /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt
 # SUBTRACT F90 /warn:nouninitialized /warn:unused
 # ADD BASE CPP /nologo /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /GZ /c
 # ADD CPP /nologo /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /FR /YX /FD /GZ /c
@@ -105,22 +105,22 @@ DEP_F90_ADDIT=\
 # End Source File
 # Begin Source File
 
-SOURCE=.\WorkCases\Dan\HomogeneousTurbulence\case_isoturb_new.f90
+SOURCE=".\tree-c\amr.cxx"
+# End Source File
+# Begin Source File
+
+SOURCE=.\TestCases\EllipticTest1\case_elliptic_poisson.f90
 DEP_F90_CASE_=\
 	".\Release\elliptic_mod.mod"\
 	".\Release\elliptic_vars.mod"\
-	".\Release\fft_module.mod"\
 	".\Release\field.mod"\
 	".\Release\input_file_reader.mod"\
-	".\Release\io_3D_vars.mod"\
-	".\Release\misc_vars.mod"\
+	".\Release\io_3d_vars.mod"\
 	".\Release\pde.mod"\
 	".\Release\precision.mod"\
-	".\Release\SGS_incompressible.mod"\
 	".\Release\share_consts.mod"\
 	".\Release\share_kry.mod"\
 	".\Release\sizes.mod"\
-	".\Release\spectra_module.mod"\
 	".\Release\util_mod.mod"\
 	".\Release\util_vars.mod"\
 	".\Release\vector_util_mod.mod"\
@@ -133,7 +133,7 @@ DEP_F90_CASE_=\
 # End Source File
 # Begin Source File
 
-SOURCE=.\WorkCases\Dan\HomogeneousTurbulence\case_isoturb_new.PARAMS.f90
+SOURCE=.\TestCases\EllipticTest1\case_elliptic_poisson.PARAMS.f90
 # End Source File
 # Begin Source File
 
@@ -176,6 +176,7 @@ DEP_F90_DEFAU=\
 	".\Release\debug_vars.mod"\
 	".\Release\field.mod"\
 	".\Release\io_3D.mod"\
+	".\Release\misc_vars.mod"\
 	".\Release\pde.mod"\
 	".\Release\precision.mod"\
 	".\Release\share_consts.mod"\
@@ -444,6 +445,14 @@ DEP_F90_INPUT=\
 # End Source File
 # Begin Source File
 
+SOURCE=".\tree-c\interface.cxx"
+# End Source File
+# Begin Source File
+
+SOURCE=".\tree-c\io.cxx"
+# End Source File
+# Begin Source File
+
 SOURCE=.\io_3d.f90
 DEP_F90_IO_3D=\
 	".\Release\additional_nodes.mod"\
@@ -452,7 +461,7 @@ DEP_F90_IO_3D=\
 	".\Release\endianness_mod.mod"\
 	".\Release\field.mod"\
 	".\Release\input_file_reader.mod"\
-	".\Release\io_3D_vars.mod"\
+	".\Release\io_3d_vars.mod"\
 	".\Release\misc_vars.mod"\
 	".\Release\pde.mod"\
 	".\Release\penalization.mod"\
@@ -460,22 +469,12 @@ DEP_F90_IO_3D=\
 	".\Release\share_consts.mod"\
 	".\Release\share_kry.mod"\
 	".\Release\sizes.mod"\
-	".\Release\user_case.mod"\
 	".\Release\wavelet_filters_vars.mod"\
 	".\Release\wlt_trns_mod.mod"\
 	".\Release\wlt_trns_util_mod.mod"\
 	".\Release\wlt_trns_vars.mod"\
 	".\Release\wlt_vars.mod"\
 	
-
-!IF  "$(CFG)" == "wlt_3d - Win32 Release"
-
-!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
-
-# ADD F90 /optimize:0
-
-!ENDIF 
-
 # End Source File
 # Begin Source File
 
@@ -556,20 +555,7 @@ DEP_F90_READ_I=\
 # End Source File
 # Begin Source File
 
-SOURCE=.\read_netcdf.f90
-DEP_F90_READ_N=\
-	".\netcdf.inc"\
-	".\Release\debug_vars.mod"\
-	
-
-!IF  "$(CFG)" == "wlt_3d - Win32 Release"
-
-!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
-
-# ADD F90 /optimize:0
-
-!ENDIF 
-
+SOURCE=.\read_netcdf_no_netcdf_lib.f90
 # End Source File
 # Begin Source File
 
@@ -592,7 +578,7 @@ DEP_F90_REVER=\
 SOURCE=.\sgs_incompressible.f90
 DEP_F90_SGS_I=\
 	".\Release\input_file_reader.mod"\
-	".\Release\io_3D_vars.mod"\
+	".\Release\io_3d_vars.mod"\
 	".\Release\pde.mod"\
 	".\Release\precision.mod"\
 	".\Release\share_consts.mod"\
@@ -689,6 +675,14 @@ DEP_F90_TIME_I=\
 # End Source File
 # Begin Source File
 
+SOURCE=".\tree-c\tll_tree.cxx"
+# End Source File
+# Begin Source File
+
+SOURCE=".\tree-c\tree.cxx"
+# End Source File
+# Begin Source File
+
 SOURCE=.\util_3d.f90
 DEP_F90_UTIL_=\
 	".\Release\debug_vars.mod"\
@@ -766,7 +760,7 @@ DEP_F90_WAVELET=\
 	".\Release\additional_nodes.mod"\
 	".\Release\debug_vars.mod"\
 	".\Release\field.mod"\
-	".\Release\io_3D_vars.mod"\
+	".\Release\io_3d_vars.mod"\
 	".\Release\main_vars.mod"\
 	".\Release\pde.mod"\
 	".\Release\precision.mod"\
@@ -826,7 +820,7 @@ DEP_F90_WLT_3=\
 	".\Release\elliptic_vars.mod"\
 	".\Release\field.mod"\
 	".\Release\io_3D.mod"\
-	".\Release\io_3D_vars.mod"\
+	".\Release\io_3d_vars.mod"\
 	".\Release\kry_mod.mod"\
 	".\Release\main_vars.mod"\
 	".\Release\misc_vars.mod"\
@@ -895,6 +889,30 @@ SOURCE=.\zgetri.f
 # Begin Group "Header Files"
 
 # PROP Default_Filter "h;hpp;hxx;hm;inl;fi;fd"
+# Begin Source File
+
+SOURCE=".\tree-c\amr.h"
+# End Source File
+# Begin Source File
+
+SOURCE=".\tree-c\interface.h"
+# End Source File
+# Begin Source File
+
+SOURCE=".\tree-c\io.h"
+# End Source File
+# Begin Source File
+
+SOURCE=".\tree-c\lowercase.h"
+# End Source File
+# Begin Source File
+
+SOURCE=".\tree-c\tll_tree.h"
+# End Source File
+# Begin Source File
+
+SOURCE=".\tree-c\tree.h"
+# End Source File
 # End Group
 # Begin Group "Resource Files"
 

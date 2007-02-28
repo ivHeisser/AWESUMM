@@ -43,7 +43,7 @@ c_wlt_3d( ...
 , [ 0 20] ...% j_range,
 , 0.0 ...% eps,
 , 0 ...% bounds,
-, 'grid' ...% fig_type,
+, 'solution' ...% fig_type,
 , 'contour' ...% plot_type,
 , 'none' ...% obstacle,
 , 0 ...% az,

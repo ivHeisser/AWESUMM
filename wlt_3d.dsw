@@ -39,6 +39,18 @@ Package=<4>
 
 ###############################################################################
 
+Project: "res2vis"=.\res2vis\res2vis.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
 Project: "stats_isoturb"=.\post_process\view_spectra\stats_isoturb.dsp - Package Owner=<4>
 
 Package=<5>
@@ -63,7 +75,7 @@ Package=<4>
 
 ###############################################################################
 
-Project: "wlt_3d_dblines"=.\wlt_3d_dblines\wlt_3d_dblines.dsp - Package Owner=<4>
+Project: "wlt_3d_dblines"=.\TestCases\EllipticTest1\wlt_3d_dblines\wlt_3d_dblines.dsp - Package Owner=<4>
 
 Package=<5>
 {{{
