@@ -1059,7 +1059,7 @@ bool Forest::search_smallest_amr (Node** box, int& side,
 				  const std::vector< float >& fxyz,
 				  const std::vector< std::vector<float> >& xx,
 				  const int looking_for_level) {
-  
+  int bn;
   if ( box[0]->num_leaves <
        g->LEAVES*(looking_for_level-
 		  box[0]->level) )
@@ -1120,19 +1120,20 @@ bool Forest::search_smallest_amr (Node** box, int& side,
 
   // make smaller box if chnum_new_add > 0
   //printf ("vec=%d\n",chnum_new_add);
-  for (int bn=0; bn<g->LEAVES; ++bn) {
+  for ( bn=0; bn<g->LEAVES; ++bn) {
     int code[DIM_MAX];                         // trinary code for the new box entry 0,1,2
     //printf ("\tcode for %d is ( ",bn+1);
-    for (int dim=0; dim<g->DIM_NUM; ++dim) {                      // in xyz order
+	int dim;
+    for ( dim=0; dim<g->DIM_NUM; ++dim) {                      // in xyz order
       code[dim] = ((bool)(chnum_new_add & (1<<dim))) +            // vec 01 and # 01
 	((bool)((bn+1) & (1<<dim)));                              // produce 02, etc
       //printf ("%d ",code[dim]);
     } //printf (")\n");
     int root_index = 0;                        // root index for the new box node
-    for (int dim=0; dim<g->DIM_NUM; ++dim)
+    for ( dim=0; dim<g->DIM_NUM; ++dim)
       root_index += ( (code[dim] == 2) << dim );                  // 122 produce box[ 011 ]
     int child_index = 0;                       // child index for the root
-    for (int dim=0; dim<g->DIM_NUM; ++dim)
+    for ( dim=0; dim<g->DIM_NUM; ++dim)
       if ( code[dim] != 2 )
 	child_index += (code[dim] << dim);                        // 122 makes ->leaves[ 100 ]
     //printf ("\troot_index = %d, child_index = %d\n",root_index,child_index);
@@ -1148,7 +1149,7 @@ bool Forest::search_smallest_amr (Node** box, int& side,
     //printf ("]\n");
   }
   box[0] = box[0]->leaves[chnum_new_0+chnum_new_add-1];
-  for (int bn=0; bn<g->LEAVES; ++bn)
+  for ( bn=0; bn<g->LEAVES; ++bn)
     box[bn+1] = new_box[bn];
   return true;
 }
@@ -1428,13 +1429,14 @@ void Forest::bisect_amr_cell (Node* origin_node, const int origin_halfsize, cons
   Node *tmp;
   int *coord = new int [DIM_NUM];    // actual coordinates
   int *index = new int [DIM_NUM];    // tuple of 0,1,2
-  for (int i=0; i<DIM_NUM; ++i )
+  int i;
+  for ( i=0; i<DIM_NUM; ++i )
     index [i] = 0;
   
   while ( index[DIM_NUM-1] <= 2 ) {
     
     index[0] ++;                                          // lowest bit iteration step
-    for (int i=0; i<DIM_NUM-1; ++i) {                     // upgrade the highest bits
+    for ( i=0; i<DIM_NUM-1; ++i) {                     // upgrade the highest bits
       if ( index[i] > 2 ) {
 	index[i] = 0;
 	index[i+1] ++;
@@ -1442,7 +1444,7 @@ void Forest::bisect_amr_cell (Node* origin_node, const int origin_halfsize, cons
     }
     
     bool unity_present = false;                           // test presence of "1"
-    for (int i=0; i<DIM_NUM; ++i)
+    for ( i=0; i<DIM_NUM; ++i)
       if ( index[i] == 1 ) {
 	unity_present = true;
 	break;
@@ -1507,7 +1509,7 @@ void Forest::add_central_amr_nodes_aux (Node* node, int *coord, int *delta, vect
 	  // compute the coordinates of the nearliest cells
 	  //   compute the number of zeroes in the child type
 	  int num_of_zeroes = DIM_NUM, bittest = 1<<(DIM_NUM-1);
-	  int z_num;
+	  int z_num, i;
 	  for ( z_num=0; z_num<DIM_NUM; ++z_num ) {
 	    ch_typev[z_num] = (bool) ( ch_type & bittest );
 	    if ( ch_type & bittest ) num_of_zeroes--;
@@ -1521,7 +1523,7 @@ void Forest::add_central_amr_nodes_aux (Node* node, int *coord, int *delta, vect
 	  //   it will be 2**num_of_zeroes different tuples of coordinates
 	  for ( z_num=1; z_num<(1<<num_of_zeroes); ++z_num ) {
 // 		    printf ("      z_num = %d\n",z_num);
-	    for ( int i=0; i<DIM_NUM; ++i ) {                      // set reference coordinates
+	    for ( i=0; i<DIM_NUM; ++i ) {                      // set reference coordinates
 	      coord[i] = node->ii[i];
 	      delta[i] = -( current_size>>lev_num );
 	    }
@@ -1539,7 +1541,7 @@ void Forest::add_central_amr_nodes_aux (Node* node, int *coord, int *delta, vect
 // 		    printf (")\n");
 	    
 	    bool coordinates_are_not_ok = false;
-	    for ( int i=0; i<DIM_NUM; ++i ) {                       // set nearliest node coordinates
+	    for ( i=0; i<DIM_NUM; ++i ) {                       // set nearliest node coordinates
 	      coord[i] += mask[DIM_NUM-1-i]*delta[i];
 	      if ( (!g->PERIODIC[i]) &&                             // and test periodicity limits
 		   ( (coord[i]<0) || (coord[i]>=g->FINEST_MESH[i]) )

@@ -106,10 +106,11 @@ Tll_tree::Tll_tree (const std::vector< std::vector<bool> > & tll_info,
 		    const int dim, const bool allocate_iblock ) :
   nolt(0), nd(0), chnum(2), dimension(dim), cell(0), iblock(0)
 {
-  for (int i=1; i<dim; ++i)                              // number of children
+  int i;
+  for ( i=1; i<dim; ++i)                              // number of children
     chnum <<= 1;
   
-  for (int i=0; i<tll_info.size(); ++i)                  // tree length
+  for ( i=0; i<tll_info.size(); ++i)                  // tree length
     nolt += tll_info_len[i];
 
 #ifdef EBUG

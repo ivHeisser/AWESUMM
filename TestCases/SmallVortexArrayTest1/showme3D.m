@@ -28,29 +28,25 @@ cd(local_dir)
 %    obstacle   'none' = no obstacle plot, 'sphere', 'cylinder' 
 %    az, el     azimuth and elevation for the direction to look at the plot
 %    slev       level of isosurface choosed (in % of maximum value)
-%    plot_comp ux, uy, uz, wx, wy, wz, magu, magw
+%    plot_comp  ux, uy, uz, wx, wy, wz, magu, magw, or the real name, e.g 'Pressure'
 %    station_num         station # (ie. the number of the output file
 %    fignum     figure number to use for output
 %   x0 - coordinate and the slise half thickness, e.g.  x0=[x y z del];
 %   n0 - array of vectors normal to the slice planes, e.g. n0=[[0 1 1]' [0 1 -1]']; 
 
-%
-%
-% function pl = c_wlt_3d(file,j_range,eps,bounds,fig_type,plot_type,obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0)
- 
 c_wlt_3d( ...
  'case_small_vortex_array.' ... %file,
 , [ 0 20] ...% j_range,
 , 0.0 ...% eps,
 , 0 ...% bounds,
-, 'grid' ...% fig_type,
-, 'isosurface' ...% plot_type,
+, 'solution' ...% fig_type,
+, 'contour' ...% plot_type,
 , 'none' ...% obstacle,
 , 0 ...% az,
 , 0 ...% el,
 , 0.9 ...% slev,
-, 'Scalar_1' ...% plot_comp,
-, 0 ...% station_num,
-, 1 ...% fignum,
-, [0 0 0 2]...% x0,
-, [[0 0 1]' [0 0 -1]'] ) % n0 
+, 'Pressure' ...% plot_comp,
+, 1 ...                    % station_num,
+, 1 ...                    % fignum,
+, [0 0 0 2]...             % x0,
+, [[0 0 1]' [0 0 -1]'] )   % n0 

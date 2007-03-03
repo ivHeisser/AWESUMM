@@ -254,7 +254,7 @@ fft/fftpacktvms.o: fft/fftpacktvms.f
 	$(FC77) $(F77FLAGS)  $(RSIZE8) fft/fftpacktvms.f -c -o fft/fftpacktvms.o
 
 
-# general postprocessing
+# general postprocessing for showme3D.m script
 inter: theDB
 	(cd post_process;  gmake "ENDIENNESS=$(ENDIENNESS)" \
 	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)"  \

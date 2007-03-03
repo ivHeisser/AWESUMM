@@ -4,23 +4,27 @@ MODULE io_3D
   IMPLICIT NONE
 
   PUBLIC :: check_inputs,             &
-       clean_write,                   &
+       clean_write,                   &  ! set small elements of the given array to zero
        open_file,                     &
        read_command_line_input,       &
        read_input,                    &
        read_input_finalize,           &
        read_solution,                 &  ! read .res file
-       read_solution_dim,             &
+       read_solution_dim,             &  ! get dimension from .res file
        save_solution                     ! write .res file
 
 
-  PRIVATE :: open_file_aux,           &
-       read_solution_hdr,             &
-       save_solution_aux_0,           &  ! obsolete, do NOT edit, for backward compatibility only
-       read_solution_aux_0,           &  ! obsolete, do NOT edit, for backward compatibility only
-       save_solution_aux_1,           &  ! write
-       serious_warning_message,       &
-       read_solution_aux_1               ! read
+  PRIVATE :: open_file_aux,           &  ! add "XXXX.res" to the generic filename
+       read_solution_aux_0,           &  ! obsolete 01/31/2007 format, do NOT edit, for backward compatibility only
+       read_solution_aux_1,           &  ! 02/01/2007 format
+       read_solution_dim_aux_0,       &  ! obsolete 01/31/2007 format, do NOT edit, for backward compatibility only
+       read_solution_dim_aux_1,       &  ! 02/01/2007 format
+       read_solution_hdr,             &  ! obsolete 01/31/2007 format, auxiliary function, do NOT edit
+       save_solution_aux_0,           &  ! obsolete 01/31/2007 format, do NOT edit, for backward compatibility only
+       save_solution_aux_1,           &  ! 02/01/2007 format
+       serious_warning_message,       &  ! warning if the format is obsolete
+       set_default_types                 ! find the storage size of default integer and real
+
   
   INTEGER, PRIVATE :: i_default                          ! default INTEGER for RES_READ/WRITE
   REAL(pr), PRIVATE :: r_default                         ! default REAL for RES_READ/WRITE
@@ -122,10 +126,10 @@ CONTAINS
     INTEGER :: j, wlt_type, face_type, &
          j_df, length, ie, i
 
-
+    
     ! add "XXXX.res" to the generic filename file_cwlt
     CALL open_file_aux (file_cwlt, it_local, 1, 1,datafile_formatted,.FALSE.,res_file_out)
-
+    
     ! open .res file for writing
     ! check tree-c/io.h for details
     CALL RES_OPEN( 'w', TRIM(res_file_out), LEN(TRIM(res_file_out)), ierr_4 )
@@ -133,24 +137,13 @@ CONTAINS
        WRITE (*,'("Cannot open the file: ",A)') TRIM(res_file_out)
        WRITE (*,'("terminating ...")')
        STOP 1
-     END IF
-
+    END IF
+    
     ! save the data
     ! check tree-c/io.h for details
-
+    
     ! set integer and real types for RES_WRITE
-    i_default = KIND(i_default)                                 ! number of bytes in INTEGER
-    WRITE(it_2,'("I",I1)') i_default                            ! RES_WRITE format is 'Ii'
-    i_default = KIND(r_default)                                 ! number of bytes in REAL
-    WRITE(rt_2,'("R",I1)') i_default                            ! RES_WRITE format is 'Ri'
-    IF ((i_default.NE.4).AND.(i_default.NE.8)) THEN
-       WRITE (*,'("Default real is of KIND ",I4)') i_default
-       WRITE (*,'("Currently supported KIND 4 and 8")')
-       WRITE (*,'("You will have to port I/O subroutines")')
-       STOP 1
-    END IF
-!!$  PRINT *, KIND(i), KIND(r); STOP
-
+    CALL set_default_types( it_2, rt_2 )
 
     version_string = 'VERSION=1 @'                    ! for each string, save its length before
     num_4 = LEN(TRIM(version_string))                 !  saving the string itself
@@ -347,16 +340,7 @@ CONTAINS
     ierr = 0
 
     ! set integer and real types for RES_READ
-    i_default = KIND(i_default)                                 ! number of bytes in INTEGER
-    WRITE(it_2,'("I",I1)') i_default                            ! RES_READ format is 'Ii'
-    i_default = KIND(r_default)                                 ! number of bytes in REAL
-    WRITE(rt_2,'("R",I1)') i_default                            ! RES_READ format is 'Ri'
-    IF ((i_default.NE.4).AND.(i_default.NE.8)) THEN
-       WRITE (*,'("Default real is of KIND ",I4)') i_default
-       WRITE (*,'("Currently supported KIND 4 and 8")')
-       WRITE (*,'("You will have to port I/O subroutines")')
-       STOP 1
-    END IF
+    CALL set_default_types( it_2, rt_2 )
 
     ! each RES_READ here should have a correspondent
     ! RES_WRITE in save_solution_aux_1
@@ -719,7 +703,7 @@ CONTAINS
        WRITE (*,'("Cannot close the file: ",A)') TRIM(filename)
        WRITE (*,'("terminating ...")')
        STOP 1
-  END IF
+    END IF
     
     
   END SUBROUTINE read_solution_aux_1
@@ -727,57 +711,118 @@ CONTAINS
 
 
   !--------------------------------------------------------------------------------------------
-  ! Read in solution file. Used for restarting 
-  ! and in seperate post_processing codes
-  !
-  SUBROUTINE  read_solution_dim( filename)
-  USE PRECISION
-  !USE pde
-  USE sizes
-  USE wlt_vars
-  IMPLICIT NONE
-  CHARACTER (LEN=*) , INTENT(IN) ::  filename
-  CHARACTER , DIMENSION(:), ALLOCATABLE  :: header2
-  CHARACTER (LEN=4) ::  name
-  LOGICAL   ::  form
-  INTEGER   ::  hdr_len !length of actual header in the file
-  INTEGER   ::  version ! file format version number
+  ! PUBLIC
+  ! Read in solution file. Used for restarting and in seperate post_processing codes
+  SUBROUTINE  read_solution_dim( filename )
+    IMPLICIT NONE
+    CHARACTER (LEN=*) , INTENT(IN) ::  filename
+    INTEGER :: ierr
+    
+    PRINT *, '**********************************************'
+    PRINT *, 'Reading Solution file dimension:',TRIM(filename)
 
-  PRINT *, '**********************************************'
-  PRINT *, 'Reading Solution file dimension:',TRIM(filename)
-  !read in header and see if this file is formatted or unformatted.
-  OPEN (10, FILE = filename, FORM='formatted', STATUS='old')
+    ! try reading in 02/01/2007 .res endian independent format
+    CALL read_solution_dim_aux_1( filename, ierr )
+    IF (ierr.EQ.0 ) &
+         RETURN
 
-
-  !
-  !-- Read in the ascii header
-  CALL read_solution_hdr(10,form, version, hdr_len)
-
-  IF( form) THEN
-     READ (10,'(1(I8,1X))') dim
-  ELSE
-     CLOSE(10)
-
-     OPEN (10, FILE = filename, FORM='unformatted', STATUS='old')
-
-     ! This is an unformatted file so the record started after the 4 byte
-     ! record header
-     hdr_len = hdr_len -4
-     PRINT *,'READING Data file header, hdr_len = ', hdr_len
-     ALLOCATE(header2(hdr_len))
-     READ (10) header2
-     READ (10) dim
-     DEALLOCATE (header2)
-  END IF
-  CLOSE(10)
+    ! warn users
+    CALL serious_warning_message
+    
+    ! try reading old 01/31/2007 .res format
+    CALL read_solution_dim_aux_0( filename )
   END SUBROUTINE  read_solution_dim
+  
+  
+  !--------------------------------------------------------------------------------------------
+  ! PRIVATE
+  ! 02/01/2007 format
+  SUBROUTINE  read_solution_dim_aux_1( filename, ierr )
+    USE wlt_vars       ! dim
+    IMPLICIT NONE
+    CHARACTER (LEN=*) , INTENT(IN) ::  filename                   ! .res file name
+    INTEGER, INTENT(OUT) :: ierr                                  ! number of errors
+    INTEGER (4) :: ierr_4, num_4
+    CHARACTER (LEN=2) :: it_2, rt_2                               ! default types for RES_READ
+    CHARACTER (LEN=VERSION_STRING_LENGTH) :: version_string       ! I/O version in .res file
+    CHARACTER , DIMENSION(:), ALLOCATABLE  :: header2
+
+    ! open .res file for reading
+    ! check tree-c/io.h for details
+    CALL RES_OPEN( 'r', TRIM(filename), LEN(TRIM(filename)), ierr_4 )
+    IF (ierr_4.NE.0_4) THEN
+       WRITE (*,'("Cannot open the file: ",A)') TRIM(filename)
+       ierr = 1
+       RETURN
+    END IF
+    ierr = 0
+    
+    ! set integer and real types for RES_READ
+    CALL set_default_types( it_2, rt_2 )
+    
+    CALL RES_READ( 'i4', num_4, 1_4 )                   ! version string length
+    CALL RES_READ( 'i1', version_string, num_4 )        ! version string
+
+    ! if you need, include version control
+    ! PRINT *, version_string(1:num_4)
+
+    CALL RES_READ( it_2, dim, 1_4 )                     ! dimension
+
+    ! close .res file
+    ! check tree-c/io.h for details
+    CALL RES_CLOSE( ierr_4 )
+    IF (ierr_4.NE.0_4) THEN
+       WRITE (*,'("Cannot close the file: ",A)') TRIM(filename)
+       WRITE (*,'("terminating ...")')
+       STOP 1
+    END IF
+  END SUBROUTINE  read_solution_dim_aux_1
+
+  !--------------------------------------------------------------------------------------------
+  ! PRIVATE
+  ! obsolete 01/31/2007 format, do NOT edit, for backward compatibility only
+  SUBROUTINE  read_solution_dim_aux_0( filename )
+    USE PRECISION
+    USE sizes
+    USE wlt_vars   ! dim
+    IMPLICIT NONE
+    CHARACTER (LEN=*) , INTENT(IN) ::  filename
+    CHARACTER , DIMENSION(:), ALLOCATABLE  :: header2
+    CHARACTER (LEN=4) ::  name
+    LOGICAL   ::  form
+    INTEGER   ::  hdr_len !length of actual header in the file
+    INTEGER   ::  version ! file format version number
+    
+    !read in header and see if this file is formatted or unformatted.
+    OPEN (10, FILE = filename, FORM='formatted', STATUS='old')
+    
+    !-- Read in the ascii header
+    CALL read_solution_hdr(10,form, version, hdr_len)
+    
+    IF( form) THEN
+       READ (10,'(1(I8,1X))') dim
+    ELSE
+       CLOSE(10)
+       
+       OPEN (10, FILE = filename, FORM='unformatted', STATUS='old')
+       
+       ! This is an unformatted file so the record started after the 4 byte
+       ! record header
+       hdr_len = hdr_len -4
+       PRINT *,'READING Data file header, hdr_len = ', hdr_len
+       ALLOCATE(header2(hdr_len))
+       READ (10) header2
+       READ (10) dim
+       DEALLOCATE (header2)
+    END IF
+    CLOSE(10)
+  END SUBROUTINE  read_solution_dim_aux_0
 
 
   !--------------------------------------------------------------------------------------------
-  !
-  ! Read in solution file. Used for restarting 
-  ! and in seperate post_processing codes
-  !
+  ! PRIVATE
+  ! Read in solution header.
+  ! obsolete 01/31/2007 format, do NOT edit, for backward compatibility only
   SUBROUTINE  read_solution_hdr(funit, form, version, hdr_len)
   USE PRECISION
   USE pde
@@ -1370,9 +1415,9 @@ CONTAINS
   SUBROUTINE read_command_line_input
   USE PRECISION
   USE misc_vars
-!#ifdef _MSC_VER
+#ifdef _MSC_VER
   USE DFLIB
-!#endif
+#endif
   IMPLICIT NONE
   INTEGER :: iargc
   INTEGER(2) :: i
@@ -1562,7 +1607,7 @@ CONTAINS
 
   END SUBROUTINE check_inputs
   !--------------------------------------------------------------------------------------------
-  ! PRIVATE
+  ! PUBLIC, used in post_process/c_wlt_inter.out
   SUBROUTINE clean_write (n, f, tol)
   USE PRECISION
   IMPLICIT NONE
@@ -1615,7 +1660,8 @@ CONTAINS
 
   !--------------------------------------------------------------------------------------------
   ! PRIVATE
-  ! check if filename had no blanks on the end
+  ! check if filename had no blanks on the end,
+  ! add "XXXX.res" to the generic filename
   SUBROUTINE open_file_aux (filename, it, unit, isec, form, append, file_out)
     CHARACTER (LEN=*), INTENT (IN) :: filename
     INTEGER, INTENT (IN) :: it, unit, isec
@@ -1646,9 +1692,9 @@ CONTAINS
     WRITE (*,*) '*******************************************************'
     WRITE (*,*) '*******************************************************'
     WRITE (*,*) ' '
-    WRITE (*,*) 'When finished, PRESS ENTER'
-    WRITE (*,*) ' '
-    PAUSE
+    !WRITE (*,*) 'When finished, PRESS ENTER'
+    !WRITE (*,*) ' '
+    !PAUSE
   END SUBROUTINE serious_warning_message
 
 
@@ -2187,5 +2233,23 @@ CONTAINS
     IF(ALLOCATED(u_dummy) ) DEALLOCATE ( u_dummy )
   END SUBROUTINE  read_solution_aux_0
 
-
+  
+  !--------------------------------------------------------------------------------------------
+  ! PRIVATE
+  ! find the storage size of default integer and real
+  SUBROUTINE set_default_types( it_2, rt_2 )
+    CHARACTER (LEN=2), INTENT(OUT) :: it_2, rt_2        ! default types
+    
+    i_default = KIND(i_default)                                 ! number of bytes in INTEGER
+    WRITE(it_2,'("I",I1)') i_default                            ! RES_READ/WRITE format is 'Ii'
+    i_default = KIND(r_default)                                 ! number of bytes in REAL
+    WRITE(rt_2,'("R",I1)') i_default                            ! RES_READ/WRITE format is 'Ri'
+    IF ((i_default.NE.4).AND.(i_default.NE.8)) THEN
+       WRITE (*,'("Default real is of KIND ",I4)') i_default
+       WRITE (*,'("Currently supported KIND 4 and 8")')
+       WRITE (*,'("You will have to port I/O subroutines")')
+       STOP 1
+    END IF
+  END SUBROUTINE set_default_types
+  
 END MODULE io_3D

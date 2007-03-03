@@ -414,7 +414,7 @@ void AMR::write_amr (const char* c, const char* file_type) {
       printf ("allocating ... ");
       fill_record_vector ();
       printf ("sorting ... ");
-      sort (rec.begin(), rec.end());
+	  std::sort (rec.begin(), rec.end());
       printf ("writing ... ");
       
       fprintf (f,  "#");                                        // write data names
