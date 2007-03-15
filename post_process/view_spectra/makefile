@@ -4,11 +4,13 @@ $(error Please define WLT_COMPILE_HOSTNAME)
 endif
 include $(TOP)makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 
-# Define rule to make .0 ans .cc.o files
-%.o : ../../%.f90
+# Define rule to make .o ans .cc.o files
+%.o : $(TOP)%.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
-%.cc.o : ../../tree-c/%.cc
+%.cc.o : $(TOP)tree-c/%.cc
 	$(CC) $(CCFLAG) -c $< -o $@
+%.local.o: %.local.f90
+	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
 
 # Define list of all object files to be made
 # fft_util.o
@@ -26,16 +28,17 @@ OBJ	=	user_case_stubs.o user_case.PARAMS.o \
 		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
 		${EOBJ} io.cc.o io_3d.o \
+		tree.cc.o interface.cc.o  tll_tree.cc.o amr.cc.o \
 		fft.interface.temperton.o fft.o fft_util.o \
-		turb_stats.o spectra.o
+		turb_stats.local.o spectra.o fftpacktvms.o
 
-c_wlt_turbstats.out : $(OBJ) fftpacktvms.o c_wlt_turbstats.f90 
-	$(FC) $(FFLAGS)  $(OBJ) fftpacktvms.o c_wlt_turbstats.f90 \
-	-o c_wlt_turbstats.out
+all: c_wlt_turbstats.out
 
-c_wlt_turbstats.levfilt.out : $(OBJ) fftpacktvms.o c_wlt_turbstats.levfilt.f90 
-	$(FC) $(FFLAGS)  $(OBJ) fftpacktvms.o c_wlt_turbstats.levfilt.f90\
-	-o c_wlt_turbstats.levfilt.out
+c_wlt_turbstats.out: $(OBJ) c_wlt_turbstats.local.o
+	$(LINK) $(FFLAGS) $(OBJ) c_wlt_turbstats.local.o $(LINKLIB) -o c_wlt_turbstats.out
+
+#c_wlt_turbstats.levfilt.out: $(OBJ) c_wlt_turbstats.levfilt.o
+#	$(LINK) $(FFLAGS) $(OBJ) c_wlt_turbstats.levfilt.o $(LINKLIB) -o c_wlt_turbstats.levfilt.out
 
 $(OBJ): makefile
 
@@ -44,9 +47,6 @@ user_case.PARAMS.o: $(TOP)$(CASE).PARAMS.f90
 
 fftpacktvms.o: ../../fft/fftpacktvms.f
 	$(FC77) $(F77FLAGS)  $(RSIZE8) ../../fft/fftpacktvms.f -c -o fftpacktvms.o
-
-#	$(FC77) $(RSIZE8) ../../fft/fftpacktvms.f -c -o fftpacktvms.o
-
 
 fft.interface.temperton.o: ../../fft/fft.interface.temperton.f90
 	$(FC) $(RSIZE8) $(FFLAGS) ../../fft/fft.interface.temperton.f90  -c -o fft.interface.temperton.o
@@ -60,8 +60,7 @@ fft_util.o: ../../fft/fft_util.f90
 spectra.o: ../../fft/spectra.f90
 	$(FC) $(FFLAGS) ../../fft/spectra.f90 -c -o spectra.o
 
-turb_stats.o: turb_stats.f90
-	$(FC) $(FFLAGS) turb_stats.f90 -c -o turb_stats.o
+
 
 tests:
 	(\mkdir -p adaptive/TEST_LOGS && \

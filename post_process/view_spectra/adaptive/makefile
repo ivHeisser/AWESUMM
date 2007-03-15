@@ -13,6 +13,8 @@ include $(TOP)makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
 %.cc.o : $(TOP)tree-c/%.cc
 	$(CC) $(CCFLAG) -c $< -o $@
+%.local.o : %.local.f90
+	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
 
 
 # Define list of all object files to be made
@@ -30,10 +32,11 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
 		${EOBJ} io.cc.o io_3d.o \
-                fft1.o wlt_xxx.o parameters.o ft_aux.o turb_stats.o bins.o
+		tree.cc.o interface.cc.o  tll_tree.cc.o amr.cc.o \
+                fft1.o wlt_xxx.o parameters.local.o ft_aux.o turb_stats.local.o bins.o
 
-c_wlt_turbstats.$(DB).out : $(OBJ)  c_wlt_turbstats.f90 
-	$(FC) $(FFLAGS)  $(OBJ) c_wlt_turbstats.f90 -o c_wlt_turbstats.$(DB).out
+c_wlt_turbstats.$(DB).out : $(OBJ)  c_wlt_turbstats.local.o
+	$(LINK) $(FFLAGS) $(OBJ) c_wlt_turbstats.local.o $(LINKLIB) -o c_wlt_turbstats.$(DB).out
 
 user_case.PARAMS.o: $(TOP)$(CASE).PARAMS.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
@@ -47,17 +50,10 @@ bins.o: $(TOP)TestCases/util/bins.f90
 wlt_xxx.o: $(TOP)fft/adaptive/wlt_xxx.f90
 	$(FC) $(FFLAGS) -c $(TOP)fft/adaptive/wlt_xxx.f90
 
-ft_aux.o: $(TOP)fft/adaptive/ft_aux.f90 parameters.o
+ft_aux.o: $(TOP)fft/adaptive/ft_aux.f90 parameters.local.o
 	$(FC) $(FFLAGS) -c $(TOP)fft/adaptive/ft_aux.f90
 
-user_case_stubs.o: $(TOP)user_case_stubs.f90
-	$(FC) $(FFLAGS) $(TOP)user_case_stubs.f90 -c -o
 
-turb_stats.o: turb_stats.f90 parameters.o
-	$(FC) $(FFLAGS) turb_stats.f90 -c -o turb_stats.o
-
-parameters.o: parameters.f90
-	$(FC) $(FFLAGS) parameters.f90 -c -o parameters.o
 
 clean:
 	@\rm -rf $(CLEANFLS)

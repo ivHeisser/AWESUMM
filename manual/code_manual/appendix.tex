@@ -114,7 +114,7 @@ and io\_3d.f90 for details. Currently we are using \_MSC\_VER macro, which is de
 by MS compilers, to provide MS specific definitions.
 Another known problem is that Fortran GETARG function require module DFLIB,
 which we currently include through the mentioned \_MSC\_VER macro.
-The extensions of files tree-c/*.cc might need to be changed to .cpp
+The extensions of files tree-c/*.cc might need to be changed to .cxx
 Inside MS Visual Studio, function calling convention might need to be changed
 to \_\_cdecl and Fortran string length has to be passed after all the arguments.
 Additionally, some care has to be taken of capitalizing and attaching underscores

@@ -349,9 +349,9 @@ CONTAINS
        TRANSFORM_TO_REAL, COORD_INTEGER, &
        preprocess_mode, interpolation_order, debug_flag )
     USE precision
-!#ifdef _MSC_VER
-  USE DFLIB
-!#endif
+#ifdef _MSC_VER
+    USE DFLIB
+#endif
     LOGICAL, INTENT (OUT) :: TRANSFORM_TO_REAL, COORD_INTEGER
     REAL(pr), INTENT (OUT) :: eps_filter
     INTEGER, INTENT (OUT) :: eps_num, eps_max_level, preprocess_mode, interpolation_order, debug_flag, &

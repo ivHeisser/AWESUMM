@@ -1,6 +1,6 @@
 #!/bin/sh
 # Compare results of a test run.
-# arguments: 1$base_name, 2$db, 3$db_good, 4$ending_res, 5$do_I_C_marker(0,1) 6$L1_comparator_treshold 7$DO_RESTART_CASE
+# arguments: 1$base_name, 2$db, 3$db_good, 4$ending_res, 5$do_I_C_marker(0,1) 6$L1_comparator_threshold 7$DO_RESTART_CASE
 base_name=$1
 db_name=$2
 if [ $# -ne 7 ]; then exit 1; fi
@@ -16,7 +16,8 @@ file_ending_restart_good_soln=${db_good}${file_ending_restart}
 file_restart_IC_good_soln=${db_good}${file_ending_restart_from_IC}
 #saved result file
 ending_res=$4
-L1_comparator_treshold=$6
+L1_comparator_threshold=$6
+
 
 function print_status() {
     if [ $1 -eq 0 ]; then
@@ -68,7 +69,6 @@ if [ "$7" = "yes" ]; then
 print_status $? "(exact solution) compare full run to restart"
 fi
 
-
 if [ -s results_good/c${base_name}_${db_good}${ending_res} ]; then
 # compare *.res files to the saved good *.res
 \sh ../util/compare_exact_solns.sh \
@@ -76,25 +76,28 @@ if [ -s results_good/c${base_name}_${db_good}${ending_res} ]; then
     results/c${base_name}_${db_name}${ending_res} \
     "(*.res files) results_good/c${base_name}_${db_good}${ending_res}, results/c${base_name}_${db_name}${ending_res}" 0 >> TEST.REPORT
     ps=$?
-    print_status $ps "(*.res file) compare full run to saved good, diff"
 
     if [ $ps -ne 0 ]; then
-	# start the comparator (compare grid, verbouse level 0, treshold, all variables)
+	# start the comparator (compare grid, verbouse level 0, threshold, all variables)
 	echo -e "# result file comparator started\n# please examine the log files TEST_LOGS/compare_solns.*.log" >> TEST.REPORT
 	../util/compare_solns \
-	test_in/c${base_name}_${db_good}${ending_res} \
+	results_good/c${base_name}_${db_good}${ending_res} \
 	results/c${base_name}_${db_name}${ending_res} \
-	TEST_LOGS/tmp_compare_solns_out -g -t $L1_comparator_treshold \
+	TEST_LOGS/tmp_compare_solns_out -g -t $L1_comparator_threshold \
 	>> TEST_LOGS/compare_solns.all.log 2>>TEST_LOGS/compare_solns.all.log
 	\sh ../util/analyze_compare_solns_output.sh $? TEST_LOGS/tmp_compare_solns_out
 	ps=$?
 	\cat TEST_LOGS/tmp_compare_solns_out >> TEST_LOGS/compare_solns.out.log 2>>TEST_LOGS/compare_solns.all.log
 	\rm -f TEST_LOGS/tmp_compare_solns_out
+	print_status $ps "(*.res file) compare full run to saved good, result comparator util/compare_solns with L1 threshold $L1_comparator_threshold"
+    else
+	# files are identical
+	print_status $ps "(*.res file) compare full run to saved good, diff"
     fi
 else
     ps=3
+    print_status $ps "(*.res file) compare full run to saved good"
 fi
-print_status $ps "(*.res file) compare full run to saved good, result comparator util/compare_solns"
 
 
 if [ "$7" = "yes" ]; then
@@ -103,22 +106,25 @@ if [ "$7" = "yes" ]; then
     results/c${base_name}_${db_name}_restart${ending_res} \
     results/c${base_name}_${db_name}${ending_res} \
     "(*.res files) results/c${base_name}_${db_name}_restart${ending_res}, results/c${base_name}_${db_name}${ending_res}" 0 >> TEST.REPORT
-ps=$?
-print_status $ps "(*.res file) compare full run to restart, diff"
-if [ $ps -ne 0 ]; then
-    # start the comparator (compare grid, verbouse level 0, treshold, all variables)
-    echo -e "# result file comparator started\n# please examine the log files TEST_LOGS/compare_solns.*.log" >> TEST.REPORT
-    ../util/compare_solns \
-    results/c${base_name}_${db_name}_restart${ending_res} \
-    results/c${base_name}_${db_name}${ending_res} \
-    TEST_LOGS/tmp_compare_solns_out -g -t $L1_comparator_treshold \
-    >> TEST_LOGS/compare_solns.all.log 2>>TEST_LOGS/compare_solns.all.log
-    \sh ../util/analyze_compare_solns_output.sh $? TEST_LOGS/tmp_compare_solns_out
     ps=$?
-    \cat TEST_LOGS/tmp_compare_solns_out >> TEST_LOGS/compare_solns.out.log 2>>TEST_LOGS/compare_solns.all.log
-    \rm -f TEST_LOGS/tmp_compare_solns_out
-fi
-print_status $ps "(*.res file) compare full run to restart, result comparator util/compare_solns"
+    
+    if [ $ps -ne 0 ]; then
+	# start the comparator (compare grid, verbouse level 0, threshold, all variables)
+	echo -e "# result file comparator started\n# please examine the log files TEST_LOGS/compare_solns.*.log" >> TEST.REPORT
+	../util/compare_solns \
+	results/c${base_name}_${db_name}_restart${ending_res} \
+	results/c${base_name}_${db_name}${ending_res} \
+	TEST_LOGS/tmp_compare_solns_out -g -t $L1_comparator_threshold \
+	>> TEST_LOGS/compare_solns.all.log 2>>TEST_LOGS/compare_solns.all.log
+	\sh ../util/analyze_compare_solns_output.sh $? TEST_LOGS/tmp_compare_solns_out
+	ps=$?
+	\cat TEST_LOGS/tmp_compare_solns_out >> TEST_LOGS/compare_solns.out.log 2>>TEST_LOGS/compare_solns.all.log
+	\rm -f TEST_LOGS/tmp_compare_solns_out
+	print_status $ps "(*.res file) compare full run to restart, result comparator util/compare_solns with L1 threshold $L1_comparator_threshold"
+    else
+	# files are identical
+	print_status $ps "(*.res file) compare full run to restart, diff"
+    fi
 fi
 
 exit 0

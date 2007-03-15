@@ -21,15 +21,22 @@ OBJ     =       shared_modules.o wlt_3d_main_vars.o debug_vars.o \
 		wavelet_filters_vars.o wavelet_3d_vars.o wavelet_3d_wrk_vars.o \
                 additional_nodes.o io_3d_vars.o wavelet_3d.o wavelet_3d_wrk.o \
                 user_case_stubs.o elliptic_solve_3d_vars.o ${EOBJ} \
-		input_files_reader.o io.cc.o io_3d.o
+		input_files_reader.o io.cc.o io_3d.o \
+		com_sol_aux.o com_sol.o bins.o
 
 all: compare_solns
 
 bins.o: bins.f90
 	$(FC) $(FFLAGS) -c bins.f90
 
-compare_solns : $(OBJ) com_sol_aux.f90 com_sol.f90 bins.o
-	$(FC) $(FFLAGS) $(OBJ) com_sol_aux.f90 com_sol.f90 -o compare_solns bins.o
+compare_solns : $(OBJ)
+	$(LINK) $(FFLAGS) $(OBJ) $(LINKLIB) -o compare_solns
+
+com_sol_aux.o: com_sol_aux.f90
+	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
+
+com_sol.o: com_sol.f90
+	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
 
 $(OBJ): makefile
 

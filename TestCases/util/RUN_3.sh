@@ -1,19 +1,9 @@
 #!/bin/sh
 # run test cases and compare results for numerous rules
-TITLE="The testing suite for AWCM code developers"
+# for different data bases and test cases
+# (Cartesian product of list_db and list_ca)
+TITLE="The testing suite for the code developers"
 VERSION="061113"
-
-
-list_db="\
-	db_lines \
-	db_wrk"
-list_ca="\
-	SmallVortexArrayTest1/case_small_vortex_array \
-	EllipticTest1/case_elliptic_poisson \
-	channel_incompressible/case_channel_incompressible \
-	channel_compressible/channel_compressible"
-#echo "DO NOT FORGET TO CHANGE IT"
-#list_ca="SmallVortexArrayTest1/case_small_vortex_array"
 
 # MAX_SINGLE_RUN_TIME and RUN_TIME_CHECK to be sourced from local parameter file
 function wait_or_kill {       # argument: PID of process to control
@@ -65,10 +55,6 @@ function print_status() {
 # print invitation message
 echo -e "\t$TITLE. Version $VERSION"
 
-# initialize database pairs
-db_pairs=`\sh util/init_pairs.sh $list_db`
-np2=`echo $db_pairs|\wc -w`
-
 # check the current directory
 if [ -f RUN.sh ]; then cd ../../
 elif [ -f util/RUN.sh ]; then cd ..
@@ -79,6 +65,13 @@ cd TestCases
 echo "#--------------------------"
 echo "#     run test [ TestCases/util/RUN_3.sh ]"
 echo "#--------------------------"
+
+# source the lists
+source util/RUN_lists.txt 1>>$o1 2>>$o2
+
+# initialize database pairs
+db_pairs=`\sh util/init_pairs.sh $list_db`
+np2=`echo $db_pairs|\wc -w`
 
 for ca in $list_ca; do
 

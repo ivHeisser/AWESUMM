@@ -1,11 +1,12 @@
 Developers,
 
 To start the testing,
-	gmake tests
+	gmake tests, or
+	cd TestCases; gmake test1; gmake test2; gmake test3
 
 gmake ERRORS are caused by the testing scripts internal
 problems and are to be corrected IMMEDIATELY !
-
+At least test1 and test2 are to be performed for each new version.
 
 The main testing scripts are:
 	TestCases/util/RUN.sh
@@ -19,4 +20,24 @@ Testing results are to be found in:
 	post_process/view_spectra/adaptive/TEST_LOGS/
 
 For details please examine README and makefiles	inside the source code tree.
+
+
+CHANGES:
+v193	- db_wrk seems to have some problems due to irregular use of modules and they interfirence
+	with local variables. Tests are OK, although this will be a problem in future.
+
+
+v159	- linking by ifort with /usr/lib/libstdc++.so.5 library gives slightly different .res files
+	then for the older versions without the library. For intel compiler we can use -cxxlib-icc,
+	although it seems better to change test suite not to react on slight changes in the files.
+
+v149	- wlt_FWH module is using get_indices_by_coordinate subroutine which is available
+	for db_wrk only. Dummy subroutines have been introduces to other databases to make tests OK,
+	although this will be a problem in future.
+
+v131	- introduction of parameter LOW_ORDER = 0
+	while older versions assumed LOW_ORDER = 1
+	so TestCases/SmallVortexArrayTest1/results_good/* have been rewritten to make tests OK.
+
+v130	- tests are OK
 

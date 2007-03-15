@@ -2334,8 +2334,34 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
      lvxyz_odd = 0; lvxyz_even = 0; 
      lvdxyz_odd = 0; lvdxyz_even = 0; 
      xx=0.0_pr; wrk=0.0_pr; iwrk = 0; h = 0.0_pr; lv =0
+
+     ! calculate dx and xx for each dim^M
+     ! dx is delta x and xx(i,1), xx(i,2), xx(i,3) is the real space coordinates of point i
+     DO idim = 1,dim
+        IF(grid(idim) == 0) THEN !regular grid
+           dxyz(idim)=(xyzlimits(2,idim)-xyzlimits(1,idim))/REAL(nxyz(idim),pr)
+           DO i=0,nxyz(idim)
+              xx(i,idim)=xyzlimits(1,idim)+dxyz(idim)*REAL(i,pr)
+           END DO
+        ELSE !chebechev grid
+           dxyz(idim)=0.5_pr*(xyzlimits(2,idim)-xyzlimits(1,idim))
+           DO i=0,nxyz(idim)
+              xx(i,idim)=xyzlimits(1,idim)+dxyz(idim)*(1.0_pr-COS(pi&
+              &*REAL(i,pr)/REAL(nxyz(idim),pr)) )
+           END DO
+        END IF
+     END DO
      
-     CALL set_xx (xx,h,nxyz,MAXVAL(nxyz(1:dim)),j_lev)
+     !PRINT *,'TEST 3 COUNT(i_c) ',  COUNT(i_c), nwlt
+     
+     ! real space distance to the next point on the next coarser level
+     DO i=1,dim
+        DO j=1,j_lev
+           h(j,i)=(xyzlimits(2,i)-xyzlimits(1,i))/REAL(mxyz(i),pr)/2.0e0_pr**(j-1)
+        END DO
+     END DO
+     
+!!$     CALL set_xx (xx,h,nxyz,MAXVAL(nxyz(1:dim)),j_lev)
 
      !
      !-------- setting weights for wavelet transform

@@ -1,16 +1,9 @@
 #!/bin/sh
 # run test cases and compare results
-TITLE="The testing suite for AWCM code developers"
+# for different data bases and test cases
+# (Cartesian product of list_db and list_ca)
+TITLE="The testing suite for the code developers"
 VERSION="061109"
-
-list_db="\
-	db_lines \
-	db_wrk"
-list_ca="\
-	SmallVortexArrayTest1/case_small_vortex_array \
-	EllipticTest1/case_elliptic_poisson \
-	channel_incompressible/case_channel_incompressible \
-	channel_compressible/channel_compressible"
 
 function err {
     echo -e "\tRun as \"sh TestCases/util/RUN_2.sh\" from the main directory or"
@@ -19,12 +12,6 @@ function err {
     echo -e "\tTwo optional parameters: output stream name, error stream name"
     exit 1
 }
-
-# set output streams
-o1=/dev/null
-o2=/dev/null
-if [ "$1" ]; then o1=$1; fi
-if [ "$2" ]; then o2=$2; fi
 
 function print_status() {
     if [ $1 -eq 0 ]; then
@@ -35,9 +22,11 @@ function print_status() {
     echo -e "$2"
 }
 
-# initialize database pairs
-db_pairs=`\sh util/init_pairs.sh $list_db`
-np2=`echo $db_pairs|\wc -w`
+# set output streams
+o1=/dev/null
+o2=/dev/null
+if [ "$1" ]; then o1=$1; fi
+if [ "$2" ]; then o2=$2; fi
 
 # print invitation message
 echo -e "\t$TITLE. Version $VERSION"
@@ -53,6 +42,13 @@ echo "#--------------------------"
 echo "#     run test [ TestCases/util/RUN_2.sh ]"
 echo "#--------------------------"
 
+# source the lists
+source util/RUN_lists.txt 1>>$o1 2>>$o2
+
+# initialize database pairs
+db_pairs=`\sh util/init_pairs.sh $list_db`
+np2=`echo $db_pairs|\wc -w`
+
 for ca in $list_ca; do
     echo -e "\n# CASE = $ca"
     cd=`echo $ca | \sed -e "s/\/.*//"`
@@ -64,6 +60,7 @@ if [ -s ${cd}/test_in/local_test_parameters.txt ]; then
     # load local test parameters
     source ${cd}/test_in/local_test_parameters.txt 1>>$o1 2>>$o2
 if [ "$DO_RUN_2" = "yes" ]; then
+    DO_RUN_2="no"
 	
     \sh util/input_make.sh ${cd}/test_in/rules.inp 1>>$o1 2>>$o2
     print_status $? "generate input files"
@@ -71,15 +68,27 @@ if [ "$DO_RUN_2" = "yes" ]; then
     \mkdir -p TEST_LOGS
 
 for da in $list_db; do
+    if [ -s results/${cn}_${da}.RUNTEST.output ]; then
+    echo -e "  [SKIPPED]\trun:           ${da}\t > results/...RUNTEST.output"
+    else
     # run, restart, restart as IC
     ./wlt_3d_${da}_${cn}.out results/${cn}_${da}.inp > results/${cn}_${da}.RUNTEST.output
     print_status $? "run:           ${da}\t > results/...RUNTEST.output"
+    fi
 
+    if [ -s results/${cn}_${da}_restart.RUNTEST.output ]; then
+    echo -e "  [SKIPPED]\trestart:       ${da}\t > results/...restart.RUNTEST.output"
+    else
     ./wlt_3d_${da}_${cn}.out results/${cn}_${da}_restart.inp > results/${cn}_${da}_restart.RUNTEST.output
     print_status $? "restart:       ${da}\t > results/...restart.RUNTEST.output"
-    
+    fi
+
+    if [ -s results/${cn}_${da}_IC_as_restart.RUNTEST.output ]; then
+    echo -e "  [SKIPPED]\trestart as IC: ${da}\t > results/...IC_as_restart.RUNTEST.output"
+    else
     ./wlt_3d_${da}_${cn}.out results/${cn}_${da}_IC_as_restart.inp > results/${cn}_${da}_IC_as_restart.RUNTEST.output
     print_status $? "restart as IC: ${da}\t > results/...IC_as_restart.RUNTEST.output"
+    fi
 
     # comparing exact solutions and *.res files
     # for saved good solution "db_wrk" and ".0006.res"
