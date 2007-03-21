@@ -29,6 +29,5 @@ list_ta="\
 
 # testing the testing suite
 list_db="db_lines db_wrk"
-list_ca="SmallVortexArrayTest1/case_small_vortex_array"
 list_ta="wlt_3d"
-echo "!\nRUN_lists.txti has been modified !\n!"
+echo "!\n! RUN_lists.txti has been modified inside util/RUN_lists.txt !\n!"

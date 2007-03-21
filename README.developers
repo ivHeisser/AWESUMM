@@ -23,9 +23,9 @@ For details please examine README and makefiles	inside the source code tree.
 
 
 CHANGES:
-v193	- db_wrk seems to have some problems due to irregular use of modules and they interfirence
+v193	- db_wrk seems to have some problems due to irregular use of modules and they interference
 	with local variables. Tests are OK, although this will be a problem in future.
-
+	db_lines is not working with EllipticTest1, channels take too many iterations to be practical.
 
 v159	- linking by ifort with /usr/lib/libstdc++.so.5 library gives slightly different .res files
 	then for the older versions without the library. For intel compiler we can use -cxxlib-icc,
@@ -35,8 +35,7 @@ v149	- wlt_FWH module is using get_indices_by_coordinate subroutine which is ava
 	for db_wrk only. Dummy subroutines have been introduces to other databases to make tests OK,
 	although this will be a problem in future.
 
-v131	- introduction of parameter LOW_ORDER = 0
-	while older versions assumed LOW_ORDER = 1
+v131	- introduction of parameter LOW_ORDER = 0 while older versions assumed LOW_ORDER = 1
 	so TestCases/SmallVortexArrayTest1/results_good/* have been rewritten to make tests OK.
 
 v130	- tests are OK

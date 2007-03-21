@@ -51,6 +51,7 @@ echo "#--------------------------"
 # source the lists
 source TestCases/util/RUN_lists.txt 1>>$o1 2>>$o2
 
+# compile all the targets
 for da in $list_db; do   # list of data bases
 for ca in $list_ca; do   # list of test cases
 cmd_run gmake clean
@@ -70,6 +71,15 @@ for ta in $list_ta; do   # list of compilation targets
 done
 done
 done
-cmd_run gmake clean
+
+# compile result comparator and clean the tree
+cd TestCases/util && gmake 1>/dev/null 2>/dev/null
+if [ $? -eq 0 ]; then
+    echo -ne "  [OK]    \t"
+else
+    echo -ne "  [FAILED]\t"
+fi
+echo -e "result file comparator"
+cd ../.. && gmake clean 1>/dev/null 2>/dev/null
 
 exit 0

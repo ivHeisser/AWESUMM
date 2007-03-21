@@ -64,6 +64,12 @@ The major output of the third test can be found inside the file
   \hspace{12pt} \= TestCases/TEST\_LOGS/RUN\_numerous.log
 \end{tabbing}
 
+It should be noted that some of the parameters from the file
+local\_test\_parameters.txt used by the second test are also to be used
+by the third test. Additionally, scripts compare\_results.sh and
+compare\_dbs.sh contain internal debug variables LDBG\_CMPRES
+and LDBG\_CMPDBS. Set them to unity for some additional output
+during the tests or for the debugging the test suite itself.
 
 
 \subsection{The tests for the post-processing}
