@@ -77,15 +77,15 @@ PROGRAM int
 !!$  WRITE (*,'("PREPROCESS_MODE=",I2,", debug_flag=",I2)') &
 !!$       PREPROCESS_MODE, debug_flag
   
-  !-- test parameter compatibility
-  IF ( ((LEN(TRIM(input_array_name)).GT.0).AND.(PREPROCESS_MODE.EQ.3)) .OR.&   ! input_array_name is not required
-       ((LEN(TRIM(input_array_name)).GT.0).AND.(debug_flag.GT.2))      .OR.&   ! ...
-       ((LEN(TRIM(input_array_name)).EQ.0).AND.(PREPROCESS_MODE.NE.3)) .OR.&   ! input_array_name is required
-       ((LEN(TRIM(input_array_name)).EQ.0).AND.(debug_flag.LE.2))          &   ! ...
-       ) THEN
-     WRITE (*,'("incompatible set of parameters")')
-     CALL usage_int
-  END IF
+!!$  !-- test parameter compatibility
+!!$  IF ( ((LEN(TRIM(input_array_name)).GT.0).AND.(PREPROCESS_MODE.EQ.3)) .OR.&   ! input_array_name is not required
+!!$       ((LEN(TRIM(input_array_name)).GT.0).AND.(debug_flag.GT.2))      .OR.&   ! ...
+!!$       ((LEN(TRIM(input_array_name)).EQ.0).AND.(PREPROCESS_MODE.NE.3)) .OR.&   ! input_array_name is required
+!!$       ((LEN(TRIM(input_array_name)).EQ.0).AND.(debug_flag.LE.2))          &   ! ...
+!!$       ) THEN
+!!$     WRITE (*,'("incompatible set of parameters")')
+!!$     CALL usage_int
+!!$  END IF
 
   
 
@@ -145,7 +145,7 @@ PROGRAM int
   !   DEBUG_FLAG=3 - predefined diagonal without reading from file
   !   DEBUG_FLAG=4 - no array, preprocess for rendering only
   CALL read_input_array( XSIZE, VAR_SIZE, xarray, farray, which_var, input_array_name, debug_flag )
-  
+
   
   ! add all significant nodes and make the data non-periodic
   CALL aux_1( n_var, prd, eps_max_level, db_j_max, 0 )
@@ -160,6 +160,10 @@ PROGRAM int
   ! PREPROCESS_MODE=1     - preprocess (uniform grid only)
   ! PREPROCESS_MODE=2     - preprocess (all grid types)
   ! PREPROCESS_MODE=3     - .res -> .ren for the volume renderer for the variable # VARIABLE_TO_RENDER
+  IF (PREPROCESS_MODE.EQ.3) &
+       WRITE (*,'("Writing .ren file: ",A)') TRIM(output_ren_name)
+!!$  XSIZE = 1; xarray(:,1) = xarray(:,23)
+!!$  PRINT *, 'xarray(:,1)=', xarray(:,1)
   CALL DB_interpolate(  u, nwlt, n_var, 0, &
        xarray, farray, dim, XSIZE, which_var, VAR_SIZE, &
        PREPROCESS_MODE, INTERPOLATION_ORDER, &
@@ -170,7 +174,7 @@ PROGRAM int
      ! print the interpolation output
      WRITE (*,*) 'farray(:,:)='
      DO i=1,XSIZE
-        WRITE (*,'(E12.5,X,100E12.5)') xarray(1,i), farray(:,i)
+        WRITE (*,'(E12.5,X,100E12.5)') xarray(1,i), farray(1,i)
      END DO
   END IF
 

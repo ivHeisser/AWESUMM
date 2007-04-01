@@ -7,9 +7,9 @@ The structure of the test suite is the following.
 \verb|make tests| from the source main directory will execute a) the
 tests for the test cases, b) the tests for the post-processing
 tools and subroutines. Complete testing may take up to several
-hours depending on your system.
+hours depending on your system and test input parameters.
 
-\subsection{The tests for the test cases}
+\subsection{Tests for the test cases}
 All the tests for the test cases could also be run from
 \verb|TestCases| directory as
 \begin{tabbing}
@@ -44,14 +44,14 @@ The major output can be found inside the file
 \begin{tabbing}
   \hspace{12pt} \= TestCases/TEST\_LOGS/RUN.log
 \end{tabbing}
-and inside the file TEST.REPORT in test case directory.
+and inside the files TEST.REPORT in test case directories.
 The control parameters for the second test for each test case can be found in
 test case subdirectory test\_in in the file local\_test\_parameters.txt
 Input files will be generated according to the provided rules in the
 same test case subdirectory test\_in in the file rules.inp
 Examine the mentioned files for details.
 
-The third test is performed by RUN\_3.sh script. It examines the code execution
+The third test is performed by RUN\_3.sh script. It examines code execution
 for different combinations of input parameters.
 Instead of predefined during the second test inputs
 the third test generates inputs by itself.
@@ -72,11 +72,38 @@ and LDBG\_CMPDBS. Set them to unity for some additional output
 during the tests or for the debugging the test suite itself.
 
 
-\subsection{The tests for the post-processing}
-Currently, the tests for the post-processing tools and subroutines
-are performed by the script in
+\subsection{Tests for the post-processing tools}
+Various tests for the post-processing tools and subroutines
+are performed by scripts in \verb|test_in| subdirectories inside
+\verb|post_process| directory.
+
+The first post-processing test resides in
 \verb|post_process/view_spectra/adaptive/test_in/| directory.
 It tests turbulent statistics using Fourier transform on adaptive grid,
 which is currently limited to 3D periodic cases.
+The test could be run from
+\verb|post_process/view_spectra| directory as \verb|sh adaptive/test_in/RUN.sh|
+or \verb|gmake tests|. Test's major results to be found inside the file
+\begin{tabbing}
+  \hspace{12pt} \= post\_process/view\_spectra/adaptive/TEST\_LOGS/RUN.log
+\end{tabbing}
+
+The second post-processing test resides in
+\verb|post_process/visualization/test_in/| directory.
+It tests res2vis visualization tool and could be run from the directory
+\verb|visualization| as \verb|sh test_in/RUN.sh| or \verb|gmake tests|.
+The second test major results to be found inside the file
+\begin{tabbing}
+  \hspace{12pt} \= post\_process/visualization/TEST\_LOGS/RUN.log
+\end{tabbing}
+
+The third post-processing test resides in
+\verb|post_process/interpolation/test_in/| directory. The test
+is performed by \verb|RUN.sh| script. It tests the
+subroutines related to the interpolation to a random coordinate location.
+The major test output to be found, as usual, inside the file
+\begin{tabbing} 
+  \hspace{12pt} \= post\_process/interpolation/TEST\_LOGS/RUN.log
+\end{tabbing}
 
 

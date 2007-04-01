@@ -173,8 +173,6 @@ CONTAINS
     IF (eps_max_level.GT.0) &
          j_max_to_consider = MIN( j_lev, eps_max_level )
 
-!!$    PRINT *, '---------------------- WARNING --------------------'
-!!$    PRINT *, 'aux_1 has to be corrected !!!!!!!!!!!!!!'
 
     ! add all the significant nodes
     DO j = 1, j_max_to_consider
@@ -191,11 +189,17 @@ CONTAINS
                    
                    CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, id_sig, .TRUE. )
 
-                   IF (var_add_mode.EQ.0) &
-                        CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in )
-                   IF (var_add_mode.EQ.1) &
-                        CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, iwlt )
+                   IF (var_add_mode.EQ.0) THEN
+                      CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in )
+                   ELSE IF (var_add_mode.EQ.1) THEN
+                      CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, iwlt )
+                   END IF
                    
+!!$                   IF ((iwlt.EQ.252).OR.(iwlt.EQ.252).OR.(iwlt.EQ.260).OR.(iwlt.EQ.261).OR. &
+!!$                        (iwlt.EQ.308).OR.(iwlt.EQ.309).OR.(iwlt.EQ.314).OR.(iwlt.EQ.43)) &
+!!$                        WRITE (*,'("iwlt=",I4,", xyz=",3I4,", u(ie=1)=",E12.5)') iwlt, xyz, u(iwlt,1)
+
+
                    IF ( ANY(xyz(1:dim).EQ.0) ) THEN ! some non-periodic nodes might need to be added
                       xyz_e(1:dim) = xyz(1:dim)
                       CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max, var_add_mode )
@@ -483,11 +487,18 @@ CONTAINS
           IF (var_add_mode.EQ.0) &
                f_in(1:n_var) = u(iwlt,1:n_var)
           CALL DB_add_node ( xyz_e, db_j_max, ierror, c_ptr, id_sig, .TRUE. )
-          IF (var_add_mode.EQ.0) &
-               CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in )
-          IF (var_add_mode.EQ.1) &
-               CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, iwlt )
+
+          IF (var_add_mode.EQ.0) THEN
+             CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in )
+          ELSE IF (var_add_mode.EQ.1) THEN
+             CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, iwlt )
+          END IF
           
+!!$          IF ((iwlt.EQ.252).OR.(iwlt.EQ.252).OR.(iwlt.EQ.260).OR.(iwlt.EQ.261).OR. &
+!!$               (iwlt.EQ.308).OR.(iwlt.EQ.309).OR.(iwlt.EQ.314).OR.(iwlt.EQ.43)) &
+!!$               WRITE (*,'("(*) iwlt=",I4,", xyz=",3I4,", u(ie=1)=",E12.5)') iwlt, xyz, u(iwlt,1)
+
+
           IF ( ANY(xyz_e(1:dim).EQ.0) ) &
                CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max, var_add_mode )
        END IF

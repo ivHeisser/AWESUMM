@@ -655,7 +655,9 @@ void RES_OPEN (const char*mode, const char*c, const i32_t*clen, i32_t* ierr) {
   if ((awcm_res_io_ptr->f = fopen (name, fm)) == 0) {
     fprintf(stderr,  "RES_OPEN: cannot open the file: %s\n", name);
     perror ("RES_OPEN");
-    exit(1);
+    //exit(1);
+    *ierr = 1;
+    return;
   }
   delete [] name;
 

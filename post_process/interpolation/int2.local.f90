@@ -5,7 +5,7 @@
 ! for the format details) it will interpolate function value to these points.
 !
 ! Implementation: like in 'int', although, C tree is initialized with a single
-! integer variable to store iwlt index
+! integer variable to store iwlt index, as directed by ADD_VAR_MARKER
 !
 ! by Alexei Vezolainen
 ! Dec 2006
@@ -21,44 +21,43 @@ PROGRAM int
   USE io_3D_vars                ! DO_READ_ALL_VARS_TRUE
   USE wlt_vars                  ! dim, j_lev, j_mx
   USE code_aux                  ! read_file_type(), aux__1(), aux_0(), aux_1(), aux_2()
-
   USE user_array_format         ! read_input_array(), clean_input_array(),
   ! ...                           xarray(:,:), farray(:,:), which_var(:), XSIZE, VAR_SIZE
   IMPLICIT NONE
   
-  REAL (pr), DIMENSION (:), POINTER :: scl               ! used in READ_SOLUTION
-  INTEGER   :: i, j, iargc, &
-       n_var_i, &                          ! number of integer variables
-       db_j_max                            ! maximum level in the tree database
-  REAL (pr) :: eps_filter                  ! treshold for the purposes of visualization
-  INTEGER :: eps_num, &                    ! treshold is applied to that variable
-       eps_max_level, &                    ! consider the wavelets up to that level
-       variable_to_render                  ! variable to put into .ren file
+  INTEGER :: PREPROCESS_MODE                  ! mode: 0 - direct
+  !                                                   1 - preprocess uniform grid,
+  !                                                   2 - preprocess nonuniform grid
+  !                                                   3 - preprovess .res -> .ren for the volume renderer
   
+  INTEGER :: INTERPOLATION_ORDER              ! 0-linear, 1-3rd order Hermit
   
-  INTEGER, PARAMETER :: MAXLEN = 256                    ! maximum length of command line argument
-  CHARACTER(LEN=MAXLEN) :: input_res_name, &            ! file names
-       input_array_name, output_ren_name                !
-  LOGICAL :: SINGLE_FILE, TRANSFORM_TO_REAL, &
-       COORD_INTEGER, MAKE_TETRAHEDRA, &
-       CGNS_OUTPUT
-  INTEGER :: ADD_VAR_MARKER                          ! 0-add variables to DB, 1-add index to DB
-  INTEGER :: itmp, itmp1, itmp2                      ! temporal variables
-  REAL*8,ALLOCATABLE :: xx_c(:)                      ! coordinates to pass to C subroutines
+  INTEGER :: debug_flag                       ! debug_flag: READ_INPUT_ARRAY in user_array.local.f90 for details
+  !                                                          ( 0 - user provided format, 1 - RES_IO format,
+  !                                                            2 - predefined diagonal with file writing/reading,
+  !                                                            3 - predefined diagonal without reading from file,
+  !                                                            4 - no array, preprocess for rendering only )
+  
+  INTEGER, PARAMETER :: ADD_VAR_MARKER = 1    ! 0-add variables to DB, 1-add index to DB
+  INTEGER, PARAMETER :: MAXLEN = 256          ! maximum length of command line argument
+  
+  REAL (pr), DIMENSION (:), POINTER :: scl       ! used in READ_SOLUTION
+  INTEGER   :: i, j, iargc, &                    ! counters
+       itmp, itmp1, itmp2,  &                    ! temporal variables
+       n_var_i, &                                ! number of integer variables
+       db_j_max                                  ! maximum level in the tree database
+  REAL (pr) :: eps_filter                        ! treshold for the purposes of visualization
+  INTEGER :: eps_num, &                          ! treshold is applied to that variable
+       eps_max_level, &                          ! consider the wavelets up to that level
+       variable_to_render                        ! variable to put into .ren file
+  CHARACTER(LEN=MAXLEN) :: input_res_name, &     ! file names
+       input_array_name, output_ren_name         !
+  LOGICAL :: SINGLE_FILE, TRANSFORM_TO_REAL, &   ! logical flags
+       COORD_INTEGER, MAKE_TETRAHEDRA, &         !
+       CGNS_OUTPUT                               !
+  REAL*8,ALLOCATABLE :: xx_c(:)                  ! coordinates to pass to C subroutines
+  
 
-  INTEGER :: PREPROCESS_MODE                         ! mode: 0 - direct
-  !                                                          1 - preprocess uniform grid,
-  !                                                          2 - preprocess nonuniform grid
-  !                                                          3 - preprovess .res -> .ren for the volume renderer
-  
-  INTEGER :: INTERPOLATION_ORDER                     ! 0-linear, 1-3rd order Hermit
-  
-  INTEGER :: debug_flag                              ! debug_flag: READ_INPUT_ARRAY in user_array.local.f90 for details
-  !                                                               ( 0 - user provided format, 1 - RES_IO format,
-  !                                                                 2 - predefined diagonal with file writing/reading,
-  !                                                                 3 - predefined diagonal without reading from file,
-  !                                                                 4 - no array, preprocess for rendering only )
-  
   IF( iargc() < 1 ) THEN
      CALL usage_int
   ELSE
@@ -74,18 +73,10 @@ PROGRAM int
 !!$       TRANSFORM_TO_REAL, COORD_INTEGER, INTERPOLATION_ORDER
 !!$  WRITE (*,'("PREPROCESS_MODE=",I2,", debug_flag=",I2)') &
 !!$       PREPROCESS_MODE, debug_flag
-  
-  !-- test parameter compatibility
-  IF ( ((LEN(TRIM(input_array_name)).GT.0).AND.(PREPROCESS_MODE.EQ.3)) .OR.&   ! input_array_name is not required
-       ((LEN(TRIM(input_array_name)).GT.0).AND.(debug_flag.GT.2))      .OR.&   ! ...
-       ((LEN(TRIM(input_array_name)).EQ.0).AND.(PREPROCESS_MODE.NE.3)) .OR.&   ! input_array_name is required
-       ((LEN(TRIM(input_array_name)).EQ.0).AND.(debug_flag.LE.2))          &   ! ...
-       ) THEN
-     WRITE (*,'("incompatible set of parameters")')
-     CALL usage_int
-  END IF
+!!$  WRITE (*,'("INPUT_RES_NAME=",A,", INPUT_ARRAY_NAME=",A,", OUTPUT_REN_NAME=",A)') &
+!!$       TRIM(input_res_name), TRIM(input_array_name), TRIM(output_ren_name)
 
-  ADD_VAR_MARKER = 0
+
 
   CALL read_solution( scl, DO_RESTART_FALSE, TRIM(input_res_name), DO_READ_ALL_VARS_TRUE )
   
@@ -167,6 +158,10 @@ PROGRAM int
   ! PREPROCESS_MODE=1     - preprocess (uniform grid only)
   ! PREPROCESS_MODE=2     - preprocess (all grid types)
   ! PREPROCESS_MODE=3     - .res -> .ren for the volume renderer for the variable # VARIABLE_TO_RENDER
+  IF (PREPROCESS_MODE.EQ.3) &
+       WRITE (*,'("Writing .ren file: ",A)') TRIM(output_ren_name)
+!!$  XSIZE = 1; xarray(:,1) = xarray(:,23) !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!$  PRINT *, 'xarray(:,1)=', xarray(:,1)  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
   CALL DB_interpolate( u, nwlt, n_var, ADD_VAR_MARKER, &
        xarray, farray, dim, XSIZE, which_var, VAR_SIZE, &
        PREPROCESS_MODE, INTERPOLATION_ORDER, &
@@ -177,7 +172,7 @@ PROGRAM int
      ! print the interpolation output
      WRITE (*,*) 'farray(:,:)='
      DO i=1,XSIZE
-        WRITE (*,'(E12.5,X,100E12.5)') xarray(1,i), farray(:,i)
+        WRITE (*,'(E12.5,X,100E12.5)') xarray(1,i), farray(1,i)
      END DO
   END IF
 

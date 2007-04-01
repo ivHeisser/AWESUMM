@@ -962,7 +962,7 @@ void Forest::interpolate_to_box (const Value*const u, const int nwlt, const int 
 #endif
       }
   }
-#ifdef EBUG1
+#ifdef EBUG
   printf ("f_tmp = ");
   for (int i=0; i<=g->LEAVES; ++i)
     printf (" %f",f_tmp[i]);
@@ -974,33 +974,43 @@ void Forest::interpolate_to_box (const Value*const u, const int nwlt, const int 
   for (int dim=0; dim<g->DIM_NUM; ++dim)
     delta *=
       xx[dim][box[g->LEAVES]->ii[dim]] - xx[dim][box[0]->ii[dim]];
-#ifdef EBUG1
+#ifdef EBUG
   printf ("delta = %f\n",delta);
 #endif
   
   if (add_var_marker==0)                       // functions are stored in DB
     for (int nv=0; nv<vsize; ++nv, ++iii) {
       float f_tmp_nv = 0;                      // final value for that variable
-      for (int i=0; i<=g->LEAVES; ++i)
+      for (int i=0; i<=g->LEAVES; ++i) {
+#ifdef EBUG
+	//printf ("f_tmp[%d]=%f  ",i,f_tmp[i]);
+	printf ("u=%f  ",box[i]->val[vars[nv]-1]);
+#endif
 	f_tmp_nv += f_tmp[i] * box[i]->val[vars[nv]-1];
+      }
       f[iii] = f_tmp_nv / delta;
-#ifdef EBUG1
-      printf ("f[%d] = %f\n",nv, f[iii]);
+#ifdef EBUG
+      printf ("\n f[%d] = %f\n",nv, f[iii]);
 #endif
     }
   else                                         // iwlt are stored in DB
     for (int nv=0; nv<vsize; ++nv, ++iii) {
       float f_tmp_nv = 0;                      // final value for that variable
-      for (int i=0; i<=g->LEAVES; ++i)
+      for (int i=0; i<=g->LEAVES; ++i) {
+#ifdef EBUG
+	//printf ("f_tmp[%d]=%f  ",i,f_tmp[i]);
+	printf ("u[%d]=%f  ",box[i]->ival[IWLT_I_P] + nwlt * (vars[nv]-1),u[ box[i]->ival[IWLT_I_P] + nwlt * (vars[nv]-1) -1 ]);
+#endif
 	f_tmp_nv += f_tmp[i] *
-	  u[ box[i]->ival[IWLT_I_P] + nwlt * (vars[nv]-1) ];
+	  u[ box[i]->ival[IWLT_I_P] + nwlt * (vars[nv]-1) -1 ];
+      }
       f[iii] = f_tmp_nv / delta;
-#ifdef EBUG1
-      printf ("f[%d] = %f\n",nv, f[iii]);
+#ifdef EBUG
+      printf ("\n f[%d] = %f\n",nv, f[iii]);
 #endif
     }
   
-#ifdef EBUG1
+#ifdef EBUG
   printf ("interpolate_to_box () --------------- END --------------\n");
 #endif
 }

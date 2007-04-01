@@ -34,7 +34,8 @@ res2matlab.out: $(OBJ) res2matlab.f90
 
 tests:
 	@(cd view_spectra && gmake tests); \
-	(cd visualization && gmake tests)
+	(cd visualization && gmake tests); \
+	(cd interpolation && gmake tests)
 clean:
 	@\rm -rf $(CLEANFLS); \
 	(cd view_spectra && gmake clean); \

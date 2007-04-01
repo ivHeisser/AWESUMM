@@ -39,6 +39,8 @@ MODULE user_array_format
   PRIVATE :: input_test_only, &       ! predefined diagonal without reading from file, for developers only
        input_test_only_file           ! predefined diagonal with file writing/reading, for developers only
        
+  INTEGER, PRIVATE, PARAMETER :: SIZE_OF_TEST_ARRAY_FOR_INTERPOLATION = 50
+
 CONTAINS
 
 
@@ -64,7 +66,7 @@ CONTAINS
        !
        ! uncomment that or put your format reading here if you wish
        !
-!!$       OPEN (123, FILE = filename, FORM='unformatted', STATUS='old')
+!!$       OPEN (123, FILE = filename, FORM='unformatted', STATUS='old' ERR=123)
 !!$       READ (123) dim_local, XSIZE, VAR_SIZE
 !!$       IF (dim_local.NE.dim) THEN
 !!$          WRITE (*,'("dimensions of the field and the array of points are different")')
@@ -75,8 +77,12 @@ CONTAINS
 !!$       CLOSE (123)       
        WRITE (*,'("This has to be verified by the user first:")')
        WRITE (*,'("subroutine READ_INPUT_ARRAY, file user_array.local.f90")')
-       STOP
+       STOP 1
        
+123    WRITE (*,'("Error while reading file: ",A)') TRIM(filename)
+       IF (LEN(TRIM(filename)).EQ.0) &
+            WRITE (*, '("Provide user array filename as: -f ARRAY_FILE")')
+       STOP 1
     ELSE IF (debug_flag.EQ.1) THEN
        !
        ! read in RES_IO format
@@ -84,6 +90,8 @@ CONTAINS
        CALL RES_OPEN( 'r', TRIM(filename), LEN(TRIM(filename)), ierr_4 )
        IF (ierr_4.NE.0_4) THEN
           WRITE (*,'("Cannot open the file: ",A)') TRIM(filename)
+          IF (LEN(TRIM(filename)).EQ.0) &
+               WRITE (*, '("Provide user array filename as: -f ARRAY_FILE")')
           STOP 1
        END IF
        
@@ -167,7 +175,7 @@ CONTAINS
     !
     ! write the "provided by user" arrays
     !
-    XSIZE_local = 50
+    XSIZE_local = SIZE_OF_TEST_ARRAY_FOR_INTERPOLATION
     VAR_SIZE_local = 1
     dim_local = dim
     ALLOCATE( xarray_local(1:dim_local, XSIZE_local),        &
@@ -191,6 +199,8 @@ CONTAINS
     CALL RES_OPEN( 'w', TRIM(filename), LEN(TRIM(filename)), ierr_4 )
     IF (ierr_4.NE.0_4) THEN
        WRITE (*,'("Cannot open the file: ",A)') TRIM(filename)
+       IF (LEN(TRIM(filename)).EQ.0) &
+            WRITE (*, '("Provide user array filename as: -f ARRAY_FILE")')
        STOP 1
     END IF
     CALL RES_WRITE('i4', dim_local, 1_4 )
@@ -253,7 +263,7 @@ CONTAINS
     INTEGER*4, ALLOCATABLE :: which_var(:)
     INTEGER :: i, j
     
-    XSIZE = 50
+    XSIZE = SIZE_OF_TEST_ARRAY_FOR_INTERPOLATION
     VAR_SIZE = 1
     ALLOCATE ( xarray(1:dim,XSIZE), farray(1:VAR_SIZE,XSIZE), which_var(1:VAR_SIZE) )
     DO i=1,VAR_SIZE

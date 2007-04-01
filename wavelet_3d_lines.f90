@@ -43,7 +43,10 @@ MODULE wlt_trns_mod
   PUBLIC :: adapt_grid, c_diff_fast, c_diff_fast_db, c_diff_diag, c_diff_diag_bnd, c_wlt_trns, c_wlt_trns_mask, &
             init_DB,  update_db_from_u, update_u_from_db_noidices,  weights,  wlt_interpolate, local_lowpass_filt, &
 			release_memory_db, mdl_filt_EPSplus, &
-	get_indices_by_coordinate
+	get_indices_by_coordinate, &
+       c_wlt_trns_interp, &
+       c_wlt_trns_interp_free, & 
+       c_wlt_trns_interp_setup
 
 
 CONTAINS
@@ -59,6 +62,37 @@ SUBROUTINE get_indices_by_coordinate(nvec,ixyz_vec,i_vec,ireg)
   PRINT *, 'get_indices_by_coordinate is not ready: wavelet_3d_lines.f90'
   STOP 1
 END SUBROUTINE get_indices_by_coordinate
+
+SUBROUTINE c_wlt_trns_interp (u_out, c,  nxyz_out, nwlt, j_in, j_out, wlt_fmly, leps) 
+  USE precision
+  IMPLICIT NONE
+  INTEGER, INTENT(IN) :: nwlt,  j_in, j_out, wlt_fmly, nxyz_out(1:3)
+  REAL (pr), DIMENSION (1:nwlt), INTENT (IN) :: c
+  REAL (pr), DIMENSION (0:nxyz_out(1)+1,0:nxyz_out(2),0:nxyz_out(3)), INTENT (INOUT) :: u_out
+  REAL (pr), INTENT (IN) :: leps
+
+  PRINT *, 'c_wlt_trns_interp is not ready: wavelet_3d_lines.f90'
+  STOP 1
+END SUBROUTINE c_wlt_trns_interp
+
+SUBROUTINE c_wlt_trns_interp_free
+  USE precision
+  IMPLICIT NONE
+
+  PRINT *, 'c_wlt_trns_interp_free is not ready: wavelet_3d_lines.f90'
+  STOP 1
+END SUBROUTINE c_wlt_trns_interp_free
+
+SUBROUTINE c_wlt_trns_interp_setup (j_out, nxyz_out, max_nxyz_out, xx_out )
+  USE precision
+  USE wlt_vars   ! dim
+  IMPLICIT NONE
+  INTEGER , INTENT(IN) :: j_out, nxyz_out(1:3), max_nxyz_out
+  REAL (pr) , INTENT(IN) ::  xx_out(0:max_nxyz_out,1:dim)
+
+  PRINT *, 'c_wlt_trns_interp_setup is not ready: wavelet_3d_lines.f90'
+  STOP 1
+END SUBROUTINE c_wlt_trns_interp_setup
 
 !
 ! Initialize a new field data base

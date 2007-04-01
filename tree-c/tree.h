@@ -271,6 +271,7 @@ class Forest
 #ifdef EBUG
  private:
   void print_box (Node**);
+ public:
   int test_amr_box (Node**, const int,
 		    const std::vector< float >&, const std::vector< std::vector<float> >&,
 		    const bool verb=0);

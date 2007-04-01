@@ -63,8 +63,8 @@ spectra.o: ../../fft/spectra.f90
 
 
 tests:
-	(\mkdir -p adaptive/TEST_LOGS && \
-	\sh adaptive/test_in/RUN.sh > adaptive/TEST_LOGS/all.log 1>>adaptive/TEST_LOGS/all.log 2>>adaptive/TEST_LOGS/all.log)
+	@\mkdir -p adaptive/TEST_LOGS && \
+	\sh adaptive/test_in/RUN.sh all.log err.log > adaptive/TEST_LOGS/RUN.log
 
 clean:
 	@\rm  -rf $(CLEANFLS); \
