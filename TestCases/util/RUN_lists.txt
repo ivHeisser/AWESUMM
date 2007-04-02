@@ -29,5 +29,5 @@ list_ta="\
 
 # testing the testing suite
 list_db="db_lines db_wrk"
-#list_ta="wlt_3d"
-echo -e "!\n! RUN_lists.txt has been modified inside util/RUN_lists.txt !\n!"
+list_ta="wlt_3d"
+#echo -e "!\n! RUN_lists.txt has been modified inside util/RUN_lists.txt !\n!"

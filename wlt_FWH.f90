@@ -32,7 +32,7 @@ CONTAINS
        END DO
 
        ZERO = 0
-       CALL get_indices_by_coordinate(1,ZERO,i1,1) !preparing iwrk
+       CALL get_indices_by_coordinate(1,ZERO,j_lev,i1,1) !preparing iwrk
        
        CALL FWH_save_time(u,nlocal, n_var_local, startup_flag)
     END IF
@@ -54,7 +54,7 @@ CONTAINS
        
        IF( additional_nodes_initialized  ) THEN
           
-          CALL get_indices_by_coordinate(n_additional_nodes,ixyz_additional_nodes(1:2,1:n_additional_nodes),i_patches,0)
+          CALL get_indices_by_coordinate(n_additional_nodes,ixyz_additional_nodes(1:2,1:n_additional_nodes),j_lev,i_patches,0)
           
           l = 0
           !ipatch - patch

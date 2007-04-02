@@ -30,6 +30,7 @@
 ! j_mx maxe wavelet level
 ! j_mn min wavelet level
 ! j_init min wavelet level during reading any initial data and intial grid adaptation
+! j_tree_root - OPTIONAL: level of the tree roots for db_tree
 !*********************************************************
 MODULE wlt_vars
   USE precision
@@ -37,7 +38,7 @@ MODULE wlt_vars
 !$  USE OMP_LIB
   PUBLIC
   INTEGER ::  n_diff
-  INTEGER ::  j_lev, j_lev_init, j_full, j_mn, j_mx
+  INTEGER ::  j_lev, j_lev_init, j_full, j_mn, j_mx, j_tree_root
   INTEGER ::  dim
   INTEGER, PARAMETER ::  nbhd = 1, n_df = 5, n_wlt_fmly = 1, n_trnsf_type = 1
   INTEGER, DIMENSION(0:n_wlt_fmly) :: n_prdct, n_updt

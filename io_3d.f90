@@ -1014,6 +1014,10 @@ CONTAINS
   call input_integer ('J_FILT',j_filt,'stop', &
        ' J_FILT')
 
+  j_tree_root = j_mn_loc
+  call input_integer ('J_TREE_ROOT',j_tree_root,'default', &
+       ' optional level of tree roots for DB_tree')
+
   call input_integer_vector ('M_vector',mxyz,dim,'stop', &
        '  Mx, etc')
 

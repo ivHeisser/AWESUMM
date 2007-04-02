@@ -142,6 +142,7 @@ END SUBROUTINE make_mdl_filts
 ! type - type of filter
 !
 SUBROUTINE mdl_filt( filt_mask, u , scl , n_filt, type) 
+  USE wlt_trns_vars      ! indx_DB
   IMPLICIT NONE
   INTEGER  , INTENT(IN) :: n_filt, type
   REAL (pr), DIMENSION (1:nwlt,1:n_filt) , INTENT (IN) :: u

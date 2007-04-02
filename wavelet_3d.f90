@@ -5,10 +5,8 @@
 
 MODULE wlt_trns_util_mod
   USE debug_vars
-  USE wlt_trns_vars
   USE sizes
   USE util_vars
-  USE precision
   IMPLICIT NONE
 
   !TEST
@@ -23,24 +21,24 @@ CONTAINS
 !************ GRID ********************************************
 
 
-SUBROUTINE set_xx (xx_local,h_local,nxyz_local,max_nxyz,j_mx_local)
-  USE wlt_vars !xyzlimts, dim
+SUBROUTINE set_xx (xx_local, h_local, nxyz_local, max_nxyz_local, j_mx_local)
   USE precision
-  INTEGER, INTENT(IN) :: max_nxyz, nxyz_local(dim), j_mx_local
-  REAL (pr), DIMENSION(0:max_nxyz,dim), INTENT(INOUT) :: xx_local
-  REAL (pr), DIMENSION(j_mx_local,dim) :: h_local !grid spacing, only for uniform grid
+  USE wlt_vars !xyzlimts, dim
+  INTEGER, INTENT(IN) :: max_nxyz_local, nxyz_local(dim), j_mx_local
+  REAL (pr), DIMENSION(0:max_nxyz_local,dim), INTENT(INOUT) :: xx_local
+  REAL (pr), DIMENSION(j_mx_local,dim), INTENT(INOUT) ::       h_local    !grid spacing, only for uniform grid
   REAL (pr) :: dxyz(dim), pi
   INTEGER :: i, j, idim
   LOGICAL :: use_default
  
-  ! CALL user_set_xx(use_default,xx_local,h_local,nxyz_local,max_nxyz,j_mx_local)  ! add this funciotnality in the future
+  ! CALL user_set_xx(use_default,xx_local,h_local,nxyz_local,max_nxyz_local,j_mx_local)  ! add this funciotnality in the future
   use_default = .TRUE.
   
   IF(use_default) THEN
      pi=4.0_pr*atan(1.0_pr)
 
      !sanity check
-     IF( MAXVAL(nxyz_local) /= max_nxyz) THEN
+     IF( MAXVAL(nxyz_local) /= max_nxyz_local) THEN
         WRITE(*,'("SET_XX: wrong leading dimension")')
         STOP 1
      END IF
@@ -56,15 +54,15 @@ SUBROUTINE set_xx (xx_local,h_local,nxyz_local,max_nxyz,j_mx_local)
         ELSE !Chebyshev grid
            dxyz(idim)=0.5_pr*(xyzlimits(2,idim)-xyzlimits(1,idim))
            DO i=0,nxyz_local(idim)
-              xx_local(i,idim)=xyzlimits(1,idim)+dxyz(idim)*(1.0_pr-COS(pi&
-                   &*REAL(i,pr)/REAL(nxyz_local(idim),pr)) )
+              xx_local(i,idim)=xyzlimits(1,idim)+dxyz(idim)*(1.0_pr-COS(pi*REAL(i,pr)&
+                   /REAL(nxyz_local(idim),pr)) )
            END DO
         END IF
      END DO
     ! real space distance to the next point on the next coarser level
     DO idim=1,dim
        DO j=1,j_mx_local
-          h_local(j,idim)=(xx_local(1,idim)-xx_local(0,idim))*2.0_pr**(j_mx_local-j)
+          h_local(j,idim)=(xyzlimits(2,idim)-xyzlimits(1,idim))/REAL(mxyz(idim)*2**(j-1),pr)
        END DO
     END DO
 
@@ -340,6 +338,40 @@ SUBROUTINE get_all_local_h (h_arr)
   END DO
 
 END SUBROUTINE get_all_local_h
+
+SUBROUTINE test_indx_DB (ulocal, nlocal, ne)
+  USE precision
+  USE sizes
+  USE wlt_vars
+  USE wlt_trns_vars
+
+  IMPLICIT NONE
+  INTEGER, INTENT(IN) :: nlocal, ne
+  REAL(pr), DIMENSION(nlocal, ne) :: ulocal
+  INTEGER, DIMENSION (dim)   :: ixyz
+  INTEGER :: i, k, ii, j, j_df, wlt_type, face_type, idim
+  INTEGER, DIMENSION(0:dim) :: i_p
+
+  i_p(0) = 1
+  DO i=1,dim
+     i_p(i) = i_p(i-1)*(1+nxyz(i))
+  END DO
+  DO j = 1, j_lev
+     DO wlt_type = MIN(j-1,1),2**dim-1
+        DO face_type = 0, 3**dim - 1
+           DO j_df = j, j_lev
+              DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                 ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+                 ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
+                 i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                 WRITE(*,'(4(I4,1x),3(I6,1x),E12.5)') j, wlt_type, face_type, j_df, k, i, ii, ulocal(i,1)
+              END DO
+           END DO
+        END DO
+     END DO
+  END DO
+
+END SUBROUTINE test_indx_DB
 
 !  returns iloc with shifted indices of all points of given face_type and j <= jlev
 SUBROUTINE get_all_indices_by_face (face_type, jlev, nloc, iloc)

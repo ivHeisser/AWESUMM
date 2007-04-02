@@ -36,7 +36,7 @@ MODULE wlt_trns_mod
   USE debug_vars
   USE wlt_vars
   USE wavelet_filters_vars
-  USE wlt_trns_util_mod
+  USE wlt_trns_util_mod      ! set_xx()
   USE wlt_trns_vars
   USE io_3D_vars
   USE sizes
@@ -70,7 +70,7 @@ MODULE wlt_trns_mod
 !===================================================================!
 
   PUBLIC :: adapt_grid, c_diff_fast, c_diff_diag, c_diff_diag_bnd, c_wlt_trns, c_wlt_trns_mask, &
-            init_DB, local_lowpass_filt, update_db_from_u, update_u_from_db_noidices,  weights, wlt_filt, wlt_interpolate, &
+            init_DB, local_lowpass_filt, update_db_from_u, update_u_from_db, update_u_from_db_noidices,  weights, wlt_filt, wlt_interpolate, &
             c_wlt_trns_interp, c_wlt_trns_interp_setup, c_wlt_trns_interp_free, & 
             release_memory_DB, c_diff_fast_db, get_indices_by_coordinate,&
 			mdl_filt_EPSplus, &
@@ -288,6 +288,7 @@ SUBROUTINE c_wlt_trns_mask(u_in, u_out, ie, mask, mask2, use_second_mask, old2ne
 
   DO i = 1,ie
     IF( mask(i) .OR. (use_second_mask .AND. mask2(i)) ) THEN
+       PRINT *, MAXVAL(ABS(u_in(:,n_var_index(i))))
        IF(old2new) THEN
           CALL c_wlt_trns_wrk(u_in(1:nwlt_in,n_var_index(i)), u_out(1:nwlt_out,n_var_index(i)),&
                indx_old, indx, nwlt_in, nwlt_out,&
@@ -297,6 +298,7 @@ SUBROUTINE c_wlt_trns_mask(u_in, u_out, ie, mask, mask2, use_second_mask, old2ne
                indx, indx, nwlt_in, nwlt_out,&
                j_lev_in, j_lev_out, j_lev_in, j_lev_out, wlt_fmly, i_coef)
        END IF
+       PRINT *, MAXVAL(ABS(u_out(:,n_var_index(i))))
     END IF
   END DO
 END SUBROUTINE c_wlt_trns_mask
@@ -1451,7 +1453,6 @@ PRINT *,'sig+adj =', COUNT( i_c)
 !
 !---------- include all points  j<= j_mn on call for last component ------------------
 ! 
-
 PRINT *, 'Adjacent_wlt before include j<= j_mn , COUNT(i_c) = ', COUNT(i_c) , j_out, j_mn
 IF(ie_loc == n_var_loc)THEN
   DO lz = 0, nxyz_out(3) - prd(3), 2**(j_out-j_mn)
@@ -1820,6 +1821,15 @@ SUBROUTINE reconstr_check (i_mask, wlt_fmly, trnsf_type, nxyz_out, j_out)
                           ix_h = &
                                (1-prd(idim))*MIN(ix_h,mxyz(idim)*2**(jxyz(idim)-1)- &
                                ixyz(idim)-ibch(2*idim)) + prd(idim)*(n_prdct(wlt_fmly) - 1)
+                          IF  (ix_l+ix_h+1 < 0 .AND. ix_h >= 0 .AND. prd(idim) ==0 ) THEN      ! the right boundary
+                             ix_l = MAX(ix_l,-(ix_h+1)-n_assym_prdct(wlt_fmly,trnsf_type),-ixyz(idim)+ibch(2*idim-1))
+                          ELSE IF  (ix_l+ix_h+1 < 0 .AND. ix_h == -1 .AND. prd(idim) ==0 ) THEN!right on the right bndry
+                             ix_l = MAX(ix_l,-1-n_assym_prdct_bnd(wlt_fmly,trnsf_type),-ixyz(idim)+ibch(2*idim-1))
+                          ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l < 0 .AND. prd(idim) ==0 ) THEN  !  the left boundary
+                             ix_h = MIN(ix_h,-ix_l-1+n_assym_prdct(wlt_fmly,trnsf_type),mxyz(idim)*2**(jxyz(idim)-1)-ixyz(idim)-ibch(2*idim))
+                          ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l == 0 .AND. prd(idim) ==0 ) THEN !right on the left bndry
+                             ix_h = MIN(ix_h,n_assym_prdct_bnd(wlt_fmly,trnsf_type),mxyz(idim)*2**(jxyz(idim)-1)-ixyz(idim)-ibch(2*idim))   
+                          END IF
                           ixyzp(1) = ix_oe
                           ixyzp(2) = iy_oe
                           ixyzp(3) = iz_oe
@@ -1994,8 +2004,6 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
      IF (ALLOCATED(Nwlt_lev)) DEALLOCATE (Nwlt_lev)
      ALLOCATE(Nwlt_lev(1:j_mx,0:1)) ! allocates only once for all levels up to j_mx
      !
-     IF (ALLOCATED(indx_old)) DEALLOCATE (indx_old)
-     ALLOCATE(indx_old(1:nwlt,1:3))
      
      IF (ALLOCATED(nlvj)) DEALLOCATE (nlvj)
      IF (ALLOCATED(nlvjD)) DEALLOCATE (nlvjD)
@@ -2038,7 +2046,7 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
      ALLOCATE(nlv(1:4,1:nwlt)  ,nlvD(1:4*dim,1:nwlt,0:n_df)  ,lv(0:j_lev))
      wgh_df = 0.0_pr; wgh_d2f = 0.0_pr
      !
-     indx_old = 0; nlv = 0
+     nlv = 0
      nlvD = 0; lv = 0
      lvxyz_odd = 0; lvxyz_even = 0
      lvdxyz_odd = 0; lvdxyz_even = 0
@@ -2053,12 +2061,17 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
         END IF
      END DO
      x=0.0_pr; wrk=0.0_pr; iwrk = 0; h = 0.0_pr
-     nwlt_old=0
-     j_lev_old=0
+     !nwlt_old=0      !old version
+     !j_lev_old=0     !old version
+     !indx_old = 0    !old version
+     !nwltj_old =0    !old version
      j_lev_new=j_lev
-     !DG CHANGE TO RESTART WITH DIFFERENT Mxyz:   j_lev_old=j_lev ! here j_lev  is the j_lev read from the restart file. DG
-     indx_old = 0
-     nwltj_old =0
+     j_lev_old=j_lev
+     nwlt_old=nwlt
+     nwltj_old =nwltj
+     IF (ALLOCATED(indx_old)) DEALLOCATE (indx_old)
+     ALLOCATE(indx_old(1:nwlt_old,1:3))
+     indx_old = indx !prepare for rearrange_u
   ELSE IF (ireg == 0) THEN !first initialization call
      j_lev = MAX(j_mn,j_lev_init) ! set current wavelet transform level to atleast minimum level
      j_lev = MIN( j_lev, j_mx ) ! set current wavelet transform level to below the max level
@@ -2192,6 +2205,9 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
      ELSE
         iz_l = 0 ; iz_h = 0
      ENDIF
+
+     !?????????????????????????? ERRROR in ordering, not DB neutral  ??????????????????????????
+
      DO iz = iz_l, iz_h,2**(j_lev-j)
         DO iy = iy_l, iy_h,2**(j_lev-j)
            DO ix = ix_l, ix_h,2**(j_lev-j)
@@ -2298,7 +2314,7 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
   !-------------- mesh reassignment ---------------------------
   !
 !!$PRINT *,'TEST j_lev_old j_lev = ', j_lev_old ,j_lev
-  IF(j_lev_old /= j_lev .OR. ireg == 0) THEN 
+  IF(j_lev_old /= j_lev .OR. ireg /= 1) THEN 
 !!$PRINT *,'TEST doing mesh reasignment '
      nxyz(1:2)=mxyz(1:2)*2**(j_lev-1)
      nxyz(3)=mxyz(3)*2**(jd*(j_lev-1))
@@ -2335,34 +2351,12 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
      lvdxyz_odd = 0; lvdxyz_even = 0; 
      xx=0.0_pr; wrk=0.0_pr; iwrk = 0; h = 0.0_pr; lv =0
 
-     ! calculate dx and xx for each dim^M
-     ! dx is delta x and xx(i,1), xx(i,2), xx(i,3) is the real space coordinates of point i
-     DO idim = 1,dim
-        IF(grid(idim) == 0) THEN !regular grid
-           dxyz(idim)=(xyzlimits(2,idim)-xyzlimits(1,idim))/REAL(nxyz(idim),pr)
-           DO i=0,nxyz(idim)
-              xx(i,idim)=xyzlimits(1,idim)+dxyz(idim)*REAL(i,pr)
-           END DO
-        ELSE !chebechev grid
-           dxyz(idim)=0.5_pr*(xyzlimits(2,idim)-xyzlimits(1,idim))
-           DO i=0,nxyz(idim)
-              xx(i,idim)=xyzlimits(1,idim)+dxyz(idim)*(1.0_pr-COS(pi&
-              &*REAL(i,pr)/REAL(nxyz(idim),pr)) )
-           END DO
-        END IF
-     END DO
      
-     !PRINT *,'TEST 3 COUNT(i_c) ',  COUNT(i_c), nwlt
-     
-     ! real space distance to the next point on the next coarser level
-     DO i=1,dim
-        DO j=1,j_lev
-           h(j,i)=(xyzlimits(2,i)-xyzlimits(1,i))/REAL(mxyz(i),pr)/2.0e0_pr**(j-1)
-        END DO
-     END DO
-     
-!!$     CALL set_xx (xx,h,nxyz,MAXVAL(nxyz(1:dim)),j_lev)
 
+     CALL set_xx (xx(0:MAXVAL(nxyz(1:dim)),1:dim),h(1:j_lev,1:dim),nxyz(1:dim),MAXVAL(nxyz(1:dim)),j_lev)
+
+     
+     !???????????????????????? test teh setting to confirm the correspondence with the wrk_DB
      !
      !-------- setting weights for wavelet transform
      !
@@ -2539,7 +2533,8 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
         END DO
      END DO
   END IF
-  IF(nwlt /= nwlt_old ) then
+  IF(nwlt /= nwlt_old .OR. ireg == -1) then
+  !IF(nwlt /= nwlt_old ) then
      IF(ALLOCATED(x)) DEALLOCATE(x)
      ALLOCATE(x(1:nwlt,1:dim))
      x=0.0_pr  
@@ -2628,7 +2623,8 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
      END DO
      lvj(j) = nwltj
   END DO
-  IF(ireg == 1 .AND. nwltj /= nwltj_old) THEN
+  IF((ireg == 1 .AND. nwltj /= nwltj_old) .OR. ireg == -1) THEN
+  !IF(ireg == 1 .AND. nwltj /= nwltj_old) THEN
      IF( ALLOCATED(nlvj) ) DEALLOCATE(nlvj)
      IF( ALLOCATED(nlvjD) ) DEALLOCATE(nlvjD)
      ALLOCATE(nlvj(1:4,1:nwltj),nlvjD(1:4*dim,1:nwltj,0:n_df))
@@ -2683,7 +2679,8 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
      
   END IF
   
-  IF (nwlt_old == nwlt .AND. ireg /= 0) THEN
+  IF ((nwlt_old == nwlt .AND. ireg /= 0) .OR. ireg == -1) THEN
+  !IF (nwlt_old == nwlt .AND. ireg /= 0) THEN
      new_grid=.FALSE.
      DO i = 1, nwlt
         IF (indx(i,1) /= indx_old(i,1) .OR. indx(i,2) /= indx_old(i,2) &
@@ -2832,6 +2829,26 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
 
 END SUBROUTINE indices
 
+
+SUBROUTINE check_active_nodes
+  USE precision
+  USE util_vars
+  USE share_consts
+  IMPLICIT NONE
+  INTEGER :: i, j, ixyz(3), i_p_prd(0:dim)
+
+  i_p_prd(0)=1
+  i_p_prd(1:dim) = nxyz(1:dim)+1-prd(1:dim)
+  DO i =1, dim
+     i_p_prd(i)  = i_p_prd(i-1) *i_p_prd(i)
+  END DO
+  DO i=1,i_p_prd(dim)
+     ixyz(1:dim) = INT(MOD(i-1,i_p_prd(1:dim))/i_p_prd(0:dim-1))
+     IF(i_c(ixyz(1),ixyz(2),ixyz(3))) PRINT *, ixyz(1:dim)
+  END DO
+  PAUSE
+
+END SUBROUTINE check_active_nodes
 
 !
 ! setup nlv_in and nlvD_in 
@@ -4451,7 +4468,11 @@ IF(BNDzone) CALL  bnd_zone(i_c,  nxyz_a, j_lev_a)
   DO trnsf_type =0,n_trnsf_type
   DO wlt_fmly = 0, n_wlt_fmly   
      CALL reconstr_check (i_c, wlt_fmly, trnsf_type, nxyz_a, j_lev_a)
+     IF (wlog) PRINT *,'wlt_fmly=',wlt_fmly,'trnsf_type=',trnsf_type
      IF (wlog) WRITE (6,'("After reconstr_check , ", I12," active wlts" )') COUNT(i_c)
+!!$     PRINT *, '----------------------------'
+!!$     CALL check_active_nodes
+!!$     PRINT *, '----------------------------'
   END DO
   END DO
 
@@ -4469,9 +4490,7 @@ IF(BNDzone) CALL  bnd_zone(i_c,  nxyz_a, j_lev_a)
 ! Note must call indices again with last arg 1 to initialize deriviatives
 ! for elliptic solver (analytic solution). This needs to be fixed to work
 ! in both cases.
-!!$              CALL adapt_grid( 1 ,u, eps , j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
-!!$                   adj_type, scl )
-              !!test DG END IF
+
   CALL indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev_a, j_mn, j_mx, 1)
               !
   IF( debug_level >= 1 ) nwlt_new = COUNT(i_d)
@@ -4638,6 +4657,11 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
   ! for elliptic solver (analytic solution). This needs to be fixed to work
   ! in both cases.
   
+  IF((IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) ) CALL rearrange_u (j_lev_old) 
+  ! this is done insure correct orderiing in u(1:nwlt,:) array
+  !   (i) the order of the array is DB dependent
+  !  (ii) u is saved in the order specific to database
+
   CALL indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev_a, j_mn_tmp, j_mx, 1)
   
   not_IC_restart: IF( .NOT. IC_from_restart_file )  THEN
@@ -4717,6 +4741,60 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
  
 END SUBROUTINE init_DB
 
+
+! this is done insure correct orderiing in u(1:nwlt,:) array
+!   (i) the order of the array is DB dependent
+!  (ii) u is saved in the order specific to database
+SUBROUTINE rearrange_u (j_lev_old) 
+  USE precision
+  USE wlt_vars
+  USE sizes
+  USE field ! u
+  USE pde ! n_var
+  IMPLICIT NONE
+  INTEGER, INTENT(IN) :: j_lev_old
+  INTEGER, DIMENSION(3) :: ixyz
+  INTEGER :: i, inum, idenom, ie
+  REAL(pr), DIMENSION(:,:), ALLOCATABLE :: u_tmp
+
+  ALLOCATE ( u_tmp(1:nwlt,1:n_var))
+  u_tmp = u
+  inum=1
+  idenom=1
+  ixyz = 0
+  IF(j_lev > j_lev_old) inum=2**(j_lev-j_lev_old)
+  IF(j_lev < j_lev_old) idenom=2**(j_lev_old-j_lev)
+  DO ie = 1, n_var
+     IF(j_lev_old <= j_lev) THEN
+        DO i=1, nwlt_old
+           ixyz(1:dim) = indx_old(i,1:dim)*inum/idenom
+           wrk(ixyz(1),ixyz(2),ixyz(3)) = u_tmp(i,ie)
+        END DO
+     ELSE 
+        DO i=1, nwlt_old
+           ixyz(1:dim) = indx_old(i,1:dim)
+           IF(ixyz2j(ixyz(1:dim),j_lev_old) <= j_lev) THEN
+              ixyz(1:dim) = ixyz(1:dim)*inum/idenom
+              wrk(ixyz(1),ixyz(2),ixyz(3)) = u_tmp(i,ie)
+           END IF
+        END DO
+     END IF
+     DO i=1, nwlt
+        ixyz(1:dim) = indx(i,1:dim)
+        u(i,ie)=wrk(ixyz(1),ixyz(2),ixyz(3))
+     END DO
+  END DO
+  DO i=1, nwlt
+     ixyz(1:dim) = indx(i,1:dim)
+     wrk(ixyz(1),ixyz(2),ixyz(3))=0.0_pr
+  END DO
+
+  DEALLOCATE(u_tmp)
+
+END SUBROUTINE rearrange_u
+
+
+
 !
 ! update_db_from_u 
 ! In this routine we update the values in u from the db
@@ -4730,6 +4808,13 @@ SUBROUTINE update_db_from_u(  u , nwlt , ie, n_var_min, n_var_max, db_offset )
   INTEGER,   INTENT(IN) :: n_var_min, n_var_max, db_offset
 
 END SUBROUTINE update_db_from_u
+SUBROUTINE update_u_from_db(  u , nwlt , ie, n_var_min, n_var_max, db_offset )
+  IMPLICIT NONE
+  INTEGER,   INTENT(IN) :: nwlt, ie
+  REAL (pr), INTENT(IN) :: u(1:nwlt,1:ie)
+  INTEGER,   INTENT(IN) :: n_var_min, n_var_max, db_offset
+
+END SUBROUTINE update_u_from_db
 
 !
 ! update_u_from_db_noidices 
@@ -4864,7 +4949,7 @@ ELSE
   
   !Use machinerey of reconstruction check procedure
 
-  CALL get_indices_by_coordinate(1,ZERO,i1,1) !preparing iwrk
+  CALL get_indices_by_coordinate(1,ZERO,j_lev,i1,1) !preparing iwrk
   DO j = 2,j_lev
      step = 2**(j_lev-j)
      step2 = 2*step
@@ -4909,7 +4994,7 @@ ELSE
                  DO m = 1,i_p_cube(dim)
                     ixyz1 = i_l + INT(MOD(m-1,i_p_cube(1:dim))/i_p_cube(0:dim-1))*step2
                     ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim) + prd(1:dim)*MOD(ixyz1(:)+9*nxyz(1:dim),nxyz(1:dim))
-                     CALL get_indices_by_coordinate(1,ixyz1(:),i1(1),0)
+                     CALL get_indices_by_coordinate(1,ixyz1(:),j_lev,i1(1),0)
                      dA(i1(1)) = dA(i1(1)) - dA(i)/i_p_cube(dim)
                  END DO
               END DO
@@ -4925,7 +5010,7 @@ ELSE
 
   END DO
   
-  CALL get_indices_by_coordinate(1,ZERO,i1,-1) !cleaning the iwrk
+  CALL get_indices_by_coordinate(1,ZERO,j_lev,i1,-1) !cleaning the iwrk
 END IF !IF( Scale_Meth == 1 .OR. Scale_Meth == 2 ) THEN
   IF( ANY(dA < 0) ) PRINT *,'WARNING: dA is negative'
 
@@ -5277,10 +5362,10 @@ SUBROUTINE local_lowpass_filt_aux (fu, lv_in, nlv_in, len_nlv, j_in, filter_supp
 END SUBROUTINE local_lowpass_filt_aux
 !************************** Auxliary functions that are DB specific
 !this subroutine uses working array iwrk.  It is not memory efficient this way, but in actual DBs it is more efficient.
-SUBROUTINE get_indices_by_coordinate(nvec,ixyz_vec,i_vec,ireg)
+SUBROUTINE get_indices_by_coordinate(nvec,ixyz_vec,j_vec,i_vec,ireg)
   USE precision
   IMPLICIT NONE
-  INTEGER , INTENT(IN) :: nvec,ireg
+  INTEGER , INTENT(IN) :: nvec,ireg, j_vec
   INTEGER, DIMENSION(dim,nvec), INTENT(IN) :: ixyz_vec !ixyz coordinates for points needed
   INTEGER, DIMENSION(nvec), INTENT(OUT) :: i_vec       !i_vec is the vector of indices in 
 
@@ -5288,6 +5373,11 @@ SUBROUTINE get_indices_by_coordinate(nvec,ixyz_vec,i_vec,ireg)
   INTEGER, DIMENSION(dim) :: ixyz
   INTEGER, DIMENSION(0:dim) :: i_p
 
+  IF(j_vec /= j_lev) THEN !in wrk_DB j_vec is assumed to be j_lev
+	WRITE(*,'("ERROR in SUBROUTINE get_indices_by_coordinate: j_vec /= j_lev")')
+	STOP
+  END	IF
+	
   i_p(0) = 1
   DO i=1,dim
     i_p(i) = i_p(i-1)*(1+nxyz(i))

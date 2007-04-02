@@ -36,6 +36,8 @@ PROGRAM wavelet_transform
   USE sizes
   USE user_case
   USE SGS_incompressible
+!  USE wlt_trns_mod
+
 !  USE fft_module !testing only DG
 
 
@@ -110,7 +112,7 @@ PROGRAM wavelet_transform
   INTEGER :: ixyz(3) !test 
   INTEGER :: iix,iiy,iiz ,adddeltst, idtst(6) , methtst !test 
   LOGICAL :: foundtst !TEST
-
+  INTEGER :: i1(1)
 
   !
   ! initialize variables
@@ -366,6 +368,7 @@ PROGRAM wavelet_transform
 	!--- Analytical Initial Conditions or IC from a data file
 	       
 	!--Set weights for area/volume associated with each wlt collocation point
+
     CALL set_weights()
 
 	DO WHILE (new_grid .AND. iter <= j_lev+2 .AND. iter /= -1)
@@ -432,32 +435,46 @@ PROGRAM wavelet_transform
         CALL scales(0,u, nwlt, n_var, n_var_adapt(:,0),&
              n_var_index(:), scl, scl_fltwt)
         
-        
-        
         !
         !************ Forward Wavelet Transform ****************
         ! we do fwd transform on interpolate and adapt variables
         !
         !debugging
-        !u = 0.0_pr
-        !TEST
-        !DO i = 1,3
-        !tmp = SUM(u(:,i)*u(:,i))
-        !IF( tmp > 0.0_pr) WRITE(*,'( "before trns u(:,",i1,") ",es30.20 )') i, SQRT(tmp)
-        !END DO
-        !END TEST
+!!$        u = 0.0_pr
+!!$        DO i=1,dim
+!!$           WRITE(*,'("ixyz(",I1,")=",$)') i
+!!$           READ *, ixyz(i)
+!!$        END DO
+!!$        PRINT *, ixyz(1:dim)
+!!$        CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,i1(1), 1)
+!!$        CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,i1(1), 0)
+!!$        CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,i1(1),-1)
+!!$
+!!$        PRINT *, x(i1(1),:)
+!!$        u(i1(1),1)=1.0_pr
+
+!!$        !TEST
+!!$        DO i = 1,n_var
+!!$        tmp = SUM(u(:,i)*u(:,i))
+!!$        IF( tmp > 0.0_pr) WRITE(*,'( "before trns u(:,",i1,") ",es30.20 )') i, SQRT(tmp)
+!!$        END DO
+!!$        !END TEST
+!!$        CALL update_db_from_u(  u , nwlt ,n_var  , 1, n_var , 1 )
         
         CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
                nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
-        
-        !TEST
-        ! CALL update_u_from_db(  u , nwlt ,3  , 1, 3 , 1, j_lev, j_lev, MAXVAL(nxyz) )
-        !DO i = 1,3
-        !tmp = SUM(u(:,i)*u(:,i))
-        !IF( tmp > 0.0_pr) WRITE(*,'( "after trns u(:,",i1,") ",es30.20 )') i, SQRT(tmp)
-        !END DO
-		!STOP
-        !END TEST
+
+!        PRINT *, 'error=',MAXVAL(ABS(u-u_ex))
+!!$        !TEST
+!!$        CALL update_u_from_db(  u_ex , nwlt ,n_var  , 1, n_var , 1 )
+!!$
+!!$		PRINT *, MAXVAL(ABS(u-u_ex))
+!!$        DO i = 1, n_var
+!!$        tmp = SUM(u(:,i)*u(:,i))
+!!$        IF( tmp > 0.0_pr) WRITE(*,'( "after trns u(:,",i1,") ",es30.20 )') i, SQRT(tmp)
+!!$        END DO
+!!$        STOP
+!!$        !END TEST
         
         !
         ! DEBUGGING, Place a single point in wlt space
@@ -475,7 +492,6 @@ PROGRAM wavelet_transform
            END IF
            u_old = u
         END IF
-        
         
         
         !--Save the solution at the most recent time step
@@ -562,6 +578,8 @@ PROGRAM wavelet_transform
 
 
        CLOSE(12)
+
+       !PAUSE
 
      END DO
      

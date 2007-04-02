@@ -51,11 +51,11 @@ MODULE wlt_trns_mod
 
 CONTAINS
 
-SUBROUTINE get_indices_by_coordinate(nvec,ixyz_vec,i_vec,ireg)
+SUBROUTINE get_indices_by_coordinate(nvec,ixyz_vec,j_vec,i_vec,ireg)
   USE precision
   USE wlt_vars   ! dim
   IMPLICIT NONE
-  INTEGER , INTENT(IN) :: nvec,ireg
+  INTEGER , INTENT(IN) :: nvec, ireg, j_vec
   INTEGER, DIMENSION(dim,nvec), INTENT(IN) :: ixyz_vec !ixyz coordinates for points needed
   INTEGER, DIMENSION(nvec), INTENT(OUT) :: i_vec       !i_vec is the vector of indices in
 

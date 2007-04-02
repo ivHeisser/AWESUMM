@@ -590,6 +590,7 @@ CONTAINS
   ! weights and model filters have been setup for first loop when this routine is called.
   !
   SUBROUTINE sgs_model_setup( nlocal )
+    USE wlt_trns_vars      ! indx_DB
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     INTEGER, SAVE :: nlocal_last = 0

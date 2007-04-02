@@ -12,11 +12,13 @@ MODULE wlt_trns_vars
      TYPE ( indx_list_DB ), POINTER :: p(:)
      INTEGER :: length                           ! used as a counter
      INTEGER :: real_length                      ! real size of the allocated array p(:)
-     INTEGER :: shift                            ! used for finding coordinates of bounary points in V cycle, when j < j_lev_DB
+     INTEGER :: shift                            ! used for finding coordinates of bounary points in V cycle, when j < j_lev
   END TYPE indx_type_DB
   TYPE (indx_type_DB), ALLOCATABLE, DIMENSION(:,:,:,:), PUBLIC :: indx_DB
                  
-			                                          !indx_DB(j_df,wlt_type,face_type,j) j_df level of derivative
+     !indx_DB(j_df,wlt_type,face_type,j) j_df level of derivative everywhere except %shift
+     !Special interpretation of %shift
+     !indx_DB(j,wlt_type,face_type,jj)%shift - first index has meaning of level of resolution j < j_lev used for multigrid calculations
   
   INTEGER ,PARAMETER, PUBLIC :: TYPE_DB = DB_TYPE_WRK ! so main knows which db module is being used.
 
