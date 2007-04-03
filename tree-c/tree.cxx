@@ -330,11 +330,11 @@ int Forest::add_by_coordinates (const int x[], const int xlevel,
     do {
       dim--;
       
-      index_on_finest_mesh[dim] =
-	(1 - PERIODIC[dim]) * ( x[dim]<<(J_MAX-xlevel) ) +
-	PERIODIC[dim] * ( 
-			 (x[dim]<<(J_MAX-xlevel))&(FINEST_MESH[dim]-1)
-			 );
+      index_on_finest_mesh[dim] = x[dim]<<(J_MAX-xlevel);
+//	(1 - PERIODIC[dim]) * ( x[dim]<<(J_MAX-xlevel) ) +
+//	PERIODIC[dim] * ( 
+//			 (x[dim]<<(J_MAX-xlevel))&(FINEST_MESH[dim]-1)
+//			 );
       index_in_tree_array += opt1_factor [dim] * ( index_on_finest_mesh[dim] >> x_space_pos );
 
 
@@ -368,11 +368,12 @@ P_SIZE Forest::test_by_coordinates (const int x[], const int xlevel)
     int dim = DIM_NUM;
     do {
       dim--;
-      index_on_finest_mesh[dim] =    // NEWOPT
-	(1 - PERIODIC[dim]) * ( x[dim]<<(J_MAX-xlevel) ) +
-	PERIODIC[dim] * ( 
-			 (x[dim]<<(J_MAX-xlevel))&(FINEST_MESH[dim]-1)
-			 );
+      index_on_finest_mesh[dim] = x[dim]<<(J_MAX-xlevel);
+		  // NEWOPT
+	//(1 - PERIODIC[dim]) * ( x[dim]<<(J_MAX-xlevel) ) +
+	//PERIODIC[dim] * ( 
+	//		 (x[dim]<<(J_MAX-xlevel))&(FINEST_MESH[dim]-1)
+	//		 );
       index_in_tree_array += opt1_factor [dim] * ( index_on_finest_mesh[dim] >> x_space_pos );
     } while (dim);
   }

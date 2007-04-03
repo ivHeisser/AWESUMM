@@ -498,6 +498,7 @@ void DB_UPDATE_TYPE_LEVEL ()
 }
 
 void DB_MOVE_ZERO_SIG_TO_GHO ()
+// move with id_old==1 too.
 {
 
   for (int face_type=0; face_type < f->f_sig_adj.size(); face_type++) {

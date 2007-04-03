@@ -864,7 +864,7 @@ CONTAINS
        open(UNIT=89, FILE = 'results/grid_l.dat', STATUS = 'UNKNOWN', form="FORMATTED")
 
        ZERO = 0
-       CALL get_indices_by_coordinate(1,ZERO,i1,1) !preparing iwrk
+       CALL get_indices_by_coordinate(1,ZERO,j_lev,i1,1) !preparing iwrk
        
        CALL FWH_save_time(u,startup_flag)
     END IF
@@ -887,10 +887,10 @@ IF (startup_flag > 0) THEN
 
     IF( additional_nodes_initialized  ) THEN
 
-     CALL get_indices_by_coordinate(n_bottom,ixyz_additional_nodes(1:2,1:n_bottom),i_bottom,0)
-     CALL get_indices_by_coordinate(n_right,ixyz_additional_nodes(1:2,n_bottom+1:n_bottom+n_right),i_right,0)
-     CALL get_indices_by_coordinate(n_top,ixyz_additional_nodes(1:2,n_bottom+n_right+1:n_bottom+n_right+n_top),i_top,0)
-     CALL get_indices_by_coordinate(n_left,ixyz_additional_nodes(1:2,n_bottom+n_right+n_top+1:n_additional_nodes),i_left,0)
+     CALL get_indices_by_coordinate(n_bottom,ixyz_additional_nodes(1:2,1:n_bottom),j_lev,i_bottom,0)
+     CALL get_indices_by_coordinate(n_right,ixyz_additional_nodes(1:2,n_bottom+1:n_bottom+n_right),j_lev,i_right,0)
+     CALL get_indices_by_coordinate(n_top,ixyz_additional_nodes(1:2,n_bottom+n_right+1:n_bottom+n_right+n_top),j_lev,i_top,0)
+     CALL get_indices_by_coordinate(n_left,ixyz_additional_nodes(1:2,n_bottom+n_right+n_top+1:n_additional_nodes),j_lev,i_left,0)
 
 
      DO j = 1, n_bottom
