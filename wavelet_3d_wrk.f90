@@ -4142,173 +4142,173 @@ SUBROUTINE c_wlt_trns_interp_setup(j_out, nxyz_out, max_nxyz_out, xx_out )
   LOGICAL, DIMENSION(:,:), ALLOCATABLE :: face_assigned
   !---------------------------------------------------------
 
-!------------ copied from indices, IREG=-1
-    !Creating lv_intrnl, lv_bnd, & indx from indx_DB
-    i_p(0) = 1
-    i_p_face(0) = 1
-    DO i=1,dim
-       i_p(i) = i_p(i-1)*(1+nxyz(i))
-       i_p_face(i) = i_p_face(i-1)*3
-    END DO
-    IF(ALLOCATED(lv_intrnl)) DEALLOCATE(lv_intrnl)
-    ALLOCATE(lv_intrnl(0:j_lev))
-    face = 0 
-    face_type = SUM((face+1)*i_p_face(0:dim-1))
-    lv_intrnl(0) = 0
-    DO j = 1, j_lev
-       lv_intrnl(j) = lv_intrnl(j-1)
-       DO wlt_type = MIN(j-1,1),2**dim-1
-          DO j_df = j, j_lev
-             lv_intrnl(j) = lv_intrnl(j) + indx_DB(j_df,wlt_type,face_type,j)%length  
-          END DO
-       END DO
-    END DO
-    nwlt = lv_intrnl(j_lev)
-    IF(ALLOCATED(lv_bnd)) DEALLOCATE(lv_bnd) !changed
-    ALLOCATE(lv_bnd(0:3,1:2*dim,0:j_lev)) !changed
-    IF(ALLOCATED(face_assigned)) DEALLOCATE(face_assigned)
-    ALLOCATE(face_assigned(0:3**dim-1,1:j_mx))
-    face_assigned = .FALSE.
-    face_assigned((3**dim-1)/2,:) = .TRUE. !internal points
-    IF( MINVAL(prd(1:dim)) == 0 ) THEN !non-periodic at least in one direction
-       DO i=1,2*dim
-          ibnd(i) = i
-          face_dim = 0
-          IF(ibnd(i) == 1 .AND. prd(1) == 0) THEN 
-             !left  boundary (xmin)
-             face_dim = 1
-             face_val =-1
-          ELSE IF(ibnd(i) == 2 .AND. prd(1) == 0) THEN 
-             !right boundary (xmax)
-             face_dim = 1
-             face_val = 1
-          ELSE IF(ibnd(i) == 3 .AND. prd(2) == 0) THEN 
-             !bottom boundary (ymin)
-             face_dim = 2
-             face_val =-1
-          ELSE IF(ibnd(i) == 4 .AND. prd(2) == 0) THEN 
-             !top boundary (ymax)
-             face_dim = 2
-             face_val = 1
-          ELSE IF(dim == 3 .and. ibnd(i) == 5 .AND. prd(3) == 0) THEN 
-             !bottom boundary (zmin)
-             face_dim = 3
-             face_val =-1
-          ELSE IF(dim == 3 .and. ibnd(i) == 6 .AND. prd(3) == 0) THEN 
-             !top boundary (zmax)
-             face_dim = 3
-             face_val = 1
-          END IF
-          IF(face_dim /= 0) THEN
-             DO j=1,j_lev  !--- the following do-loop changed to set up indicies for multilevel calculations.
-                lv_bnd(0,i,j) = nwlt+1 
-                lv_bnd(1,i,j) = nwlt   
-                DO face_type = 0, 3**dim - 1
-                   face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-                   IF( face(face_dim) == face_val .AND. .NOT.face_assigned(face_type,j) ) THEN
-                      face_assigned(face_type,j) = .TRUE.
-                      DO wlt_type = MIN(j-1,1),2**dim-1
-                         DO j_df = j, j_lev
-                            nwlt = nwlt + indx_DB(j_df,wlt_type,face_type,j)%length
-                            lv_bnd(1,i,j) = lv_bnd(1,i,j) + indx_DB(j_df,wlt_type,face_type,j)%length
-                         END DO
-                      END DO
-                   END IF
-                END DO
-             END DO
-          END IF
-       END DO
-    END IF
-    DEALLOCATE(face_assigned)
-    ! update the lv_bnd(2:3, , ) 
-    ! The 2:3 indices are for mappign the bnd points to the end of a lower level 
-    ! in the flat u array. Used in diff_aux()
-    DO j=1,j_lev
-       i = 1
-       lv_bnd(2,i,j) = lv_intrnl(j) + 1
-       lv_bnd(3,i,j) = lv_bnd(2,i,j) + lv_bnd(1,i,j)-lv_bnd(0,i,1)
-       DO i=2,2*dim
-          lv_bnd(2,i,j) = lv_bnd(3,i-1,j) + 1
-          lv_bnd(3,i,j) = lv_bnd(2,i,j) + lv_bnd(1,i,j)-lv_bnd(0,i,1)
-       END DO
-    END DO
-    IF(ALLOCATED(indx)) DEALLOCATE(indx)
-    ALLOCATE(indx(1:nwlt,1:3))
-    DO j = 1, j_lev
-       DO wlt_type = MIN(j-1,1),2**dim-1
-          DO face_type = 0, 3**dim - 1
-             DO j_df = j, j_lev
-                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
-                   i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
-                   indx(i,1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
-                END DO
-             END DO
-          END DO
-       END DO
-    END DO
+  !------------ copied from indices, IREG=-1
+  !Creating lv_intrnl, lv_bnd, & indx from indx_DB
+  i_p(0) = 1
+  i_p_face(0) = 1
+  DO i=1,dim
+     i_p(i) = i_p(i-1)*(1+nxyz(i))
+     i_p_face(i) = i_p_face(i-1)*3
+  END DO
+  IF(ALLOCATED(lv_intrnl)) DEALLOCATE(lv_intrnl)
+  ALLOCATE(lv_intrnl(0:j_lev))
+  face = 0 
+  face_type = SUM((face+1)*i_p_face(0:dim-1))
+  lv_intrnl(0) = 0
+  DO j = 1, j_lev
+     lv_intrnl(j) = lv_intrnl(j-1)
+     DO wlt_type = MIN(j-1,1),2**dim-1
+        DO j_df = j, j_lev
+           lv_intrnl(j) = lv_intrnl(j) + indx_DB(j_df,wlt_type,face_type,j)%length  
+        END DO
+     END DO
+  END DO
+  nwlt = lv_intrnl(j_lev)
+  IF(ALLOCATED(lv_bnd)) DEALLOCATE(lv_bnd) !changed
+  ALLOCATE(lv_bnd(0:3,1:2*dim,0:j_lev)) !changed
+  IF(ALLOCATED(face_assigned)) DEALLOCATE(face_assigned)
+  ALLOCATE(face_assigned(0:3**dim-1,1:j_mx))
+  face_assigned = .FALSE.
+  face_assigned((3**dim-1)/2,:) = .TRUE. !internal points
+  IF( MINVAL(prd(1:dim)) == 0 ) THEN !non-periodic at least in one direction
+     DO i=1,2*dim
+        ibnd(i) = i
+        face_dim = 0
+        IF(ibnd(i) == 1 .AND. prd(1) == 0) THEN 
+           !left  boundary (xmin)
+           face_dim = 1
+           face_val =-1
+        ELSE IF(ibnd(i) == 2 .AND. prd(1) == 0) THEN 
+           !right boundary (xmax)
+           face_dim = 1
+           face_val = 1
+        ELSE IF(ibnd(i) == 3 .AND. prd(2) == 0) THEN 
+           !bottom boundary (ymin)
+           face_dim = 2
+           face_val =-1
+        ELSE IF(ibnd(i) == 4 .AND. prd(2) == 0) THEN 
+           !top boundary (ymax)
+           face_dim = 2
+           face_val = 1
+        ELSE IF(dim == 3 .and. ibnd(i) == 5 .AND. prd(3) == 0) THEN 
+           !bottom boundary (zmin)
+           face_dim = 3
+           face_val =-1
+        ELSE IF(dim == 3 .and. ibnd(i) == 6 .AND. prd(3) == 0) THEN 
+           !top boundary (zmax)
+           face_dim = 3
+           face_val = 1
+        END IF
+        IF(face_dim /= 0) THEN
+           DO j=1,j_lev  !--- the following do-loop changed to set up indicies for multilevel calculations.
+              lv_bnd(0,i,j) = nwlt+1 
+              lv_bnd(1,i,j) = nwlt   
+              DO face_type = 0, 3**dim - 1
+                 face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+                 IF( face(face_dim) == face_val .AND. .NOT.face_assigned(face_type,j) ) THEN
+                    face_assigned(face_type,j) = .TRUE.
+                    DO wlt_type = MIN(j-1,1),2**dim-1
+                       DO j_df = j, j_lev
+                          nwlt = nwlt + indx_DB(j_df,wlt_type,face_type,j)%length
+                          lv_bnd(1,i,j) = lv_bnd(1,i,j) + indx_DB(j_df,wlt_type,face_type,j)%length
+                       END DO
+                    END DO
+                 END IF
+              END DO
+           END DO
+        END IF
+     END DO
+  END IF
+  DEALLOCATE(face_assigned)
+  ! update the lv_bnd(2:3, , ) 
+  ! The 2:3 indices are for mappign the bnd points to the end of a lower level 
+  ! in the flat u array. Used in diff_aux()
+  DO j=1,j_lev
+     i = 1
+     lv_bnd(2,i,j) = lv_intrnl(j) + 1
+     lv_bnd(3,i,j) = lv_bnd(2,i,j) + lv_bnd(1,i,j)-lv_bnd(0,i,1)
+     DO i=2,2*dim
+        lv_bnd(2,i,j) = lv_bnd(3,i-1,j) + 1
+        lv_bnd(3,i,j) = lv_bnd(2,i,j) + lv_bnd(1,i,j)-lv_bnd(0,i,1)
+     END DO
+  END DO
+  IF(ALLOCATED(indx)) DEALLOCATE(indx)
+  ALLOCATE(indx(1:nwlt,1:3))
+  DO j = 1, j_lev
+     DO wlt_type = MIN(j-1,1),2**dim-1
+        DO face_type = 0, 3**dim - 1
+           DO j_df = j, j_lev
+              DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                 i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                 ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+                 indx(i,1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
+              END DO
+           END DO
+        END DO
+     END DO
+  END DO
 
-!-------------------------------------------------------------
+  !-------------------------------------------------------------
 
   IF( ALLOCATED(wgh_updt_interp) ) DEALLOCATE(wgh_updt_interp)
   IF( ALLOCATED(wgh_prdct_interp) ) DEALLOCATE(wgh_prdct_interp)
   ALLOCATE( wgh_updt_interp(-2*MAXVAL(n_updt):2*MAXVAL(n_updt),0:MAXVAL(nxyz_out),j_out-1,0:n_wlt_fmly,1,1:3))
-     wgh_updt=0.0_pr
+  wgh_updt=0.0_pr
   ALLOCATE( wgh_prdct_interp(-2*MAXVAL(n_prdct):2*MAXVAL(n_prdct),0:MAXVAL(nxyz_out),j_out-1,0:n_wlt_fmly,1,1:3) )   
   !--Initialize arrays
   wgh_updt_interp  = 0.0_pr 
   wgh_prdct_interp = 0.0_pr
 
   DO wlt_fmly = 0, n_wlt_fmly
-  DO j = 1, j_out-1
-     DO idim =1,dim
-        DO ix = 1, mxyz(idim)*2**(j-1)
-           ix_odd = (2*ix-1)*2**(j_out-1-j)
-           ix_l   = -MIN(ix,n_prdct(wlt_fmly))
-           ix_h   = ix_l+2*n_prdct(wlt_fmly)-1
-           ix_h   = MIN(ix_h,mxyz(idim)*2**(j-1)-ix)
-           ix_l   = ix_h-2*n_prdct(wlt_fmly)+1
-           ix_l = (1-prd(idim))*MAX(ix_l,-ix) + prd(idim)*(-n_prdct(wlt_fmly))
-           ix_h = (1-prd(idim))*MIN(ix_h,mxyz(idim)*2**(j-1)-ix) + prd(idim)*(n_prdct(wlt_fmly) - 1)
-           IF  (ix_l+ix_h+1 < 0 .AND. ix_h >= 0 .AND. prd(idim) ==0 ) THEN! the right boundary
-              ix_l = MAX(ix_l,-(ix_h+1)-n_assym_prdct(wlt_fmly,0),-ix)
-           ELSE IF  (ix_l+ix_h+1 < 0 .AND. ix_h == -1 .AND. prd(idim) ==0 ) THEN! right on the right boundary
-              ix_l = MAX(ix_l,-1-n_assym_prdct_bnd(wlt_fmly,0),-ix )
-           ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l < 0 .AND. prd(idim) ==0 ) THEN!  the left boundary
-              ix_h = MIN(ix_h,-ix_l-1+n_assym_prdct(wlt_fmly,0),mxyz(idim)*2**(j-1)-ix)
-           ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l == 0 .AND. prd(idim) ==0 ) THEN! right on the left boundary
-              ix_h = MIN(ix_h,n_assym_prdct_bnd(wlt_fmly,0),mxyz(idim)*2**(j-1)-ix)   
-           END IF
-           DO ixpm = ix_l, ix_h
-              wgh_prdct_interp(ixpm,ix_odd,j,wlt_fmly,1,idim)= &
-                   wgh (ixpm, ix_odd, ix_l, ix_h, 2**(j_out-1-j), prd(idim), &
-                   nxyz_out(idim), xx_out(0:nxyz_out(idim),idim))
+     DO j = 1, j_out-1
+        DO idim =1,dim
+           DO ix = 1, mxyz(idim)*2**(j-1)
+              ix_odd = (2*ix-1)*2**(j_out-1-j)
+              ix_l   = -MIN(ix,n_prdct(wlt_fmly))
+              ix_h   = ix_l+2*n_prdct(wlt_fmly)-1
+              ix_h   = MIN(ix_h,mxyz(idim)*2**(j-1)-ix)
+              ix_l   = ix_h-2*n_prdct(wlt_fmly)+1
+              ix_l = (1-prd(idim))*MAX(ix_l,-ix) + prd(idim)*(-n_prdct(wlt_fmly))
+              ix_h = (1-prd(idim))*MIN(ix_h,mxyz(idim)*2**(j-1)-ix) + prd(idim)*(n_prdct(wlt_fmly) - 1)
+              IF  (ix_l+ix_h+1 < 0 .AND. ix_h >= 0 .AND. prd(idim) ==0 ) THEN! the right boundary
+                 ix_l = MAX(ix_l,-(ix_h+1)-n_assym_prdct(wlt_fmly,0),-ix)
+              ELSE IF  (ix_l+ix_h+1 < 0 .AND. ix_h == -1 .AND. prd(idim) ==0 ) THEN! right on the right boundary
+                 ix_l = MAX(ix_l,-1-n_assym_prdct_bnd(wlt_fmly,0),-ix )
+              ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l < 0 .AND. prd(idim) ==0 ) THEN!  the left boundary
+                 ix_h = MIN(ix_h,-ix_l-1+n_assym_prdct(wlt_fmly,0),mxyz(idim)*2**(j-1)-ix)
+              ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l == 0 .AND. prd(idim) ==0 ) THEN! right on the left boundary
+                 ix_h = MIN(ix_h,n_assym_prdct_bnd(wlt_fmly,0),mxyz(idim)*2**(j-1)-ix)   
+              END IF
+              DO ixpm = ix_l, ix_h
+                 wgh_prdct_interp(ixpm,ix_odd,j,wlt_fmly,1,idim)= &
+                      wgh (ixpm, ix_odd, ix_l, ix_h, 2**(j_out-1-j), prd(idim), &
+                      nxyz_out(idim), xx_out(0:nxyz_out(idim),idim))
+              END DO
            END DO
-        END DO
-        DO ix = 0, mxyz(idim)*2**(j-1)-prd(idim) 
-           ix_even = ix*2**(j_out-j)
-           ix_l = - MIN (ix, n_updt(wlt_fmly))
-           ix_h = ix_l + 2*n_updt(wlt_fmly) - 1
-           ix_h = MIN (ix_h, mxyz(idim)*2**(j-1)-ix-1)
-           ix_l = ix_h - 2*n_updt(wlt_fmly) + 1
-           ix_l = (1-prd(idim))*MAX(ix_l,-ix) + prd(idim)*(-n_updt(wlt_fmly))
-           ix_h = (1-prd(idim))*MIN(ix_h,mxyz(idim)*2**(j-1)-ix-1) + prd(idim)*(n_updt(wlt_fmly) - 1)
-           IF  (ix_l+ix_h+1 < 0 .AND. ix_h >= 0 .AND. prd(idim) == 0) THEN                               ! the right boundary
-              ix_l = MAX(ix_l,-(ix_h+1)-n_assym_updt(wlt_fmly,0),-ix)
-           ELSE IF  (ix_l+ix_h+1 < 0 .AND. ix_h == -1 .AND. prd(idim) == 0) THEN                        ! right on the right boundary
-              ix_l = MAX(ix_l,-1-n_assym_updt_bnd(wlt_fmly,0),-ix)
-           ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l < 0 .AND. prd(idim) == 0) THEN                          !  the left boundary
-              ix_h = MIN(ix_h,-ix_l-1+n_assym_updt(wlt_fmly,0),mxyz(idim)*2**(j-1)-ix-1)
-           ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l == 0 .AND. prd(idim) == 0) THEN                         ! right on the left boundary
-              ix_h = MIN(ix_h,n_assym_updt_bnd(wlt_fmly,0),mxyz(idim)*2**(j-1)-ix-1)   
-           END IF
-           DO ixpm = ix_l, ix_h
-              wgh_updt_interp(ixpm,ix_even,j,wlt_fmly,1,idim) = &
-                   wgh (ixpm, ix_even, ix_l, ix_h, 2**(j_out-1-j), prd(idim), nxyz_out(idim), xx_out(0:nxyz_out(idim),idim))
+           DO ix = 0, mxyz(idim)*2**(j-1)-prd(idim) 
+              ix_even = ix*2**(j_out-j)
+              ix_l = - MIN (ix, n_updt(wlt_fmly))
+              ix_h = ix_l + 2*n_updt(wlt_fmly) - 1
+              ix_h = MIN (ix_h, mxyz(idim)*2**(j-1)-ix-1)
+              ix_l = ix_h - 2*n_updt(wlt_fmly) + 1
+              ix_l = (1-prd(idim))*MAX(ix_l,-ix) + prd(idim)*(-n_updt(wlt_fmly))
+              ix_h = (1-prd(idim))*MIN(ix_h,mxyz(idim)*2**(j-1)-ix-1) + prd(idim)*(n_updt(wlt_fmly) - 1)
+              IF  (ix_l+ix_h+1 < 0 .AND. ix_h >= 0 .AND. prd(idim) == 0) THEN                               ! the right boundary
+                 ix_l = MAX(ix_l,-(ix_h+1)-n_assym_updt(wlt_fmly,0),-ix)
+              ELSE IF  (ix_l+ix_h+1 < 0 .AND. ix_h == -1 .AND. prd(idim) == 0) THEN                        ! right on the right boundary
+                 ix_l = MAX(ix_l,-1-n_assym_updt_bnd(wlt_fmly,0),-ix)
+              ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l < 0 .AND. prd(idim) == 0) THEN                          !  the left boundary
+                 ix_h = MIN(ix_h,-ix_l-1+n_assym_updt(wlt_fmly,0),mxyz(idim)*2**(j-1)-ix-1)
+              ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l == 0 .AND. prd(idim) == 0) THEN                         ! right on the left boundary
+                 ix_h = MIN(ix_h,n_assym_updt_bnd(wlt_fmly,0),mxyz(idim)*2**(j-1)-ix-1)   
+              END IF
+              DO ixpm = ix_l, ix_h
+                 wgh_updt_interp(ixpm,ix_even,j,wlt_fmly,1,idim) = &
+                      wgh (ixpm, ix_even, ix_l, ix_h, 2**(j_out-1-j), prd(idim), nxyz_out(idim), xx_out(0:nxyz_out(idim),idim))
+              END DO
            END DO
         END DO
      END DO
-  END DO
   END DO
 
 
@@ -4346,17 +4346,17 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   REAL (pr) , INTENT (IN)   :: leps 
   REAL (pr) , INTENT (IN)   :: scl(1:n_var)
   INTEGER :: wlt_fmly, trnsf_type
-!  LOGICAL :: startup ! true is we are inthe startup part of the code.
+  !  LOGICAL :: startup ! true is we are inthe startup part of the code.
   LOGICAL :: mask(1:n_var) ! 
   INTEGER :: ie, k, nwlt_new
 
 
- !***********************************************************
+  !***********************************************************
   !* Start grid adaptation criteria
   !***********************************************************
-!PRINT *,'adapt_grid_wrk() u ', u(1:10,1:n_var)
-!PRINT *,'adapt_grid_wrk() indx = ', indx
-!stop
+  !PRINT *,'adapt_grid_wrk() u ', u(1:10,1:n_var)
+  !PRINT *,'adapt_grid_wrk() indx = ', indx
+  !stop
   i_c_init = .TRUE.
   DO ie = 1, n_var
      IF(n_var_adapt(ie,flag)) THEN 
@@ -4366,7 +4366,7 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   END DO
   i_c_init = .TRUE. ! tell significant_wlt() to redefine new grid for i_c if necessary
 
-WRITE(*,'( "after  max_level MAXVAL(ABS(u_old)) = ", f30.20 )')  MAXVAL(ABS(u_old)) 
+  WRITE(*,'( "after  max_level MAXVAL(ABS(u_old)) = ", f30.20 )')  MAXVAL(ABS(u_old)) 
 
   DO ie = 1, n_var 
      IF(n_var_adapt(ie,flag)) THEN
@@ -4386,7 +4386,7 @@ WRITE(*,'( "after  max_level MAXVAL(ABS(u_old)) = ", f30.20 )')  MAXVAL(ABS(u_ol
      WRITE (*,'("=======================================================")')
      WRITE (*,'(" ")')
   END IF
-!PRINT *,' after  significant_wlt MAXVAL(ABS(u_old)) = ', MAXVAL(ABS(u_old(:,1:dim))) 
+  !PRINT *,' after  significant_wlt MAXVAL(ABS(u_old)) = ', MAXVAL(ABS(u_old(:,1:dim))) 
 
   DO ie = 1, n_var
      IF(n_var_adapt(ie,flag)) THEN 
@@ -4414,7 +4414,7 @@ WRITE(*,'( "after  max_level MAXVAL(ABS(u_old)) = ", f30.20 )')  MAXVAL(ABS(u_ol
      WRITE (*,'(" ")')
   END IF
 
- CALL add_nodes (i_c,  nxyz_a, j_lev_a)
+  CALL add_nodes (i_c,  nxyz_a, j_lev_a)
 
   IF( debug_level >= 1 ) nwlt_new = COUNT(i_c)
 
@@ -4427,7 +4427,7 @@ WRITE(*,'( "after  max_level MAXVAL(ABS(u_old)) = ", f30.20 )')  MAXVAL(ABS(u_ol
      WRITE (*,'(" ")')
   END IF
 
-IF(BNDzone) CALL  bnd_zone(i_c,  nxyz_a, j_lev_a) 
+  IF(BNDzone) CALL  bnd_zone(i_c,  nxyz_a, j_lev_a) 
 
   IF( BNDzone .AND. debug_level >= 1 ) nwlt_new = COUNT(i_c)
 
@@ -4466,14 +4466,14 @@ IF(BNDzone) CALL  bnd_zone(i_c,  nxyz_a, j_lev_a)
   !------------- Performing a reconstruction check  ----------
 
   DO trnsf_type =0,n_trnsf_type
-  DO wlt_fmly = 0, n_wlt_fmly   
-     CALL reconstr_check (i_c, wlt_fmly, trnsf_type, nxyz_a, j_lev_a)
-     IF (wlog) PRINT *,'wlt_fmly=',wlt_fmly,'trnsf_type=',trnsf_type
-     IF (wlog) WRITE (6,'("After reconstr_check , ", I12," active wlts" )') COUNT(i_c)
+     DO wlt_fmly = 0, n_wlt_fmly   
+        CALL reconstr_check (i_c, wlt_fmly, trnsf_type, nxyz_a, j_lev_a)
+        IF (wlog) PRINT *,'wlt_fmly=',wlt_fmly,'trnsf_type=',trnsf_type
+        IF (wlog) WRITE (6,'("After reconstr_check , ", I12," active wlts" )') COUNT(i_c)
 !!$     PRINT *, '----------------------------'
 !!$     CALL check_active_nodes
 !!$     PRINT *, '----------------------------'
-  END DO
+     END DO
   END DO
 
   IF( debug_level >= 1 ) nwlt_new = COUNT(i_c)
@@ -4486,13 +4486,13 @@ IF(BNDzone) CALL  bnd_zone(i_c,  nxyz_a, j_lev_a)
      WRITE (*,'("=======================================================")')
      WRITE (*,'(" ")')
   END IF
-			  
-! Note must call indices again with last arg 1 to initialize deriviatives
-! for elliptic solver (analytic solution). This needs to be fixed to work
-! in both cases.
+
+  ! Note must call indices again with last arg 1 to initialize deriviatives
+  ! for elliptic solver (analytic solution). This needs to be fixed to work
+  ! in both cases.
 
   CALL indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev_a, j_mn, j_mx, 1)
-              !
+  !
   IF( debug_level >= 1 ) nwlt_new = COUNT(i_d)
 
   IF( debug_level >= 1 ) THEN
@@ -4504,101 +4504,109 @@ IF(BNDzone) CALL  bnd_zone(i_c,  nxyz_a, j_lev_a)
      WRITE (*,'(" ")')
   END IF
 
-!  IF( .NOT. startup ) THEN
-      DO trnsf_type = 0,n_trnsf_type
-      DO wlt_fmly = 0, n_wlt_fmly   
-         CALL accel_size(lvxyz_odd(:,:,wlt_fmly,trnsf_type),lvxyz_even(:,:,wlt_fmly,trnsf_type), &
-              nxyz,mxyz,n_prdct,n_updt,prd,trnsf_type,ibc,j_lev,i_c,jd,dim)
-         !Print *, 'after accel_size ,   nxyz,nwlt, j_lev, j_lev_a, j_mx = ',   nxyz,nwlt, j_lev, j_lev_a, j_mx!DG TEST
-      END DO
-	  END DO
-      DEALLOCATE(nlvxyz_odd,nlvxyz_even)
-      ALLOCATE(  nlvxyz_odd(1:6,1:3,1:MAXVAL(lvxyz_odd (j_lev-1,1:3,0:n_wlt_fmly,0:n_trnsf_type)),0:n_wlt_fmly,0:n_trnsf_type) )
-      ALLOCATE( nlvxyz_even(1:6,1:3,1:MAXVAL(lvxyz_even(j_lev-1,1:3,0:n_wlt_fmly,0:n_trnsf_type)),0:n_wlt_fmly,0:n_trnsf_type) )
-      DO trnsf_type = 0,n_trnsf_type
-      DO wlt_fmly = 0, n_wlt_fmly   
-         CALL accel_indices(lvxyz_odd(:,:,wlt_fmly,trnsf_type),lvxyz_even(:,:,wlt_fmly,trnsf_type), &
-              nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type),nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
-              nxyz,mxyz,n_prdct(wlt_fmly),n_updt(wlt_fmly),&
-              n_assym_prdct(wlt_fmly,trnsf_type),n_assym_updt(wlt_fmly,trnsf_type),n_assym_prdct_bnd(wlt_fmly,trnsf_type),n_assym_updt_bnd(wlt_fmly,trnsf_type), &
-              prd,trnsf_type,ibc,j_lev,i_c,jd,dim)
-      END DO
-      END DO
-      !
- 
-      !WRITE (6,'("Before reonstruction check on ghost points, COUNT(i_d) = ", I10.10 )' ) COUNT(i_d)     
-      DO trnsf_type =0, 0
-      DO wlt_fmly = 0, n_wlt_fmly   
-         CALL reconstr_check (i_d, wlt_fmly, trnsf_type, nxyz_a, j_lev_a)
-      END DO
-      END DO
-      !WRITE (6,'("After  reonstruction check on ghost points, COUNT(i_d)  = ", I10.10 )' ) COUNT(i_d)
-	  
-	  IF( debug_level >= 1 ) nwlt_new = COUNT(i_c)
+  !  IF( .NOT. startup ) THEN
+  DO trnsf_type = 0,n_trnsf_type
+     DO wlt_fmly = 0, n_wlt_fmly   
+        CALL accel_size(lvxyz_odd(:,:,wlt_fmly,trnsf_type),lvxyz_even(:,:,wlt_fmly,trnsf_type), &
+             nxyz,mxyz,n_prdct,n_updt,prd,trnsf_type,ibc,j_lev,i_c,jd,dim)
+        !Print *, 'after accel_size ,   nxyz,nwlt, j_lev, j_lev_a, j_mx = ',   nxyz,nwlt, j_lev, j_lev_a, j_mx!DG TEST
+     END DO
+  END DO
+  DEALLOCATE(nlvxyz_odd,nlvxyz_even)
+  ALLOCATE(  nlvxyz_odd(1:6,1:3,1:MAXVAL(lvxyz_odd (j_lev-1,1:3,0:n_wlt_fmly,0:n_trnsf_type)),0:n_wlt_fmly,0:n_trnsf_type) )
+  ALLOCATE( nlvxyz_even(1:6,1:3,1:MAXVAL(lvxyz_even(j_lev-1,1:3,0:n_wlt_fmly,0:n_trnsf_type)),0:n_wlt_fmly,0:n_trnsf_type) )
+  DO trnsf_type = 0,n_trnsf_type
+     DO wlt_fmly = 0, n_wlt_fmly   
+        CALL accel_indices(lvxyz_odd(:,:,wlt_fmly,trnsf_type),lvxyz_even(:,:,wlt_fmly,trnsf_type), &
+             nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type),nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
+             nxyz,mxyz,n_prdct(wlt_fmly),n_updt(wlt_fmly),&
+             n_assym_prdct(wlt_fmly,trnsf_type),n_assym_updt(wlt_fmly,trnsf_type),n_assym_prdct_bnd(wlt_fmly,trnsf_type),n_assym_updt_bnd(wlt_fmly,trnsf_type), &
+             prd,trnsf_type,ibc,j_lev,i_c,jd,dim)
+     END DO
+  END DO
+  !
 
-      IF( debug_level >= 1 ) THEN
-         WRITE (*,'(" ")')
-         WRITE (*,'("=======================================================")')
-         WRITE (*,'("after reconstr_check (on ghost pts), # wlts    = ", I12)') nwlt_new
-         WRITE (*,'("after reconstr_check,(on ghost pts) j_lev_new  = ", I6)') j_lev_a
-         WRITE (*,'("=======================================================")')
-         WRITE (*,'(" ")')
-      END IF
-     
-      !
-      DO wlt_fmly = 0, n_wlt_fmly   
-         CALL accel_size(lvdxyz_odd(:,:,wlt_fmly),lvdxyz_even(:,:,wlt_fmly),&
-              nxyz,mxyz,n_prdct,n_updt,prd,0,ibc,j_lev,i_d,jd,dim)
-      END DO
-      DEALLOCATE(nlvdxyz_odd,nlvdxyz_even)
-      ALLOCATE( nlvdxyz_odd(1:6,1:3,1:MAXVAL(lvdxyz_odd(j_lev-1,1:3,0:n_wlt_fmly)),0:n_wlt_fmly) )
-      ALLOCATE( nlvdxyz_even(1:6,1:3,1:MAXVAL(lvdxyz_even(j_lev-1,1:3,0:n_wlt_fmly)),0:n_wlt_fmly) )
+  !WRITE (6,'("Before reonstruction check on ghost points, COUNT(i_d) = ", I10.10 )' ) COUNT(i_d)     
+  DO trnsf_type =0, 0
+     DO wlt_fmly = 0, n_wlt_fmly   
+        CALL reconstr_check (i_d, wlt_fmly, trnsf_type, nxyz_a, j_lev_a)
+     END DO
+  END DO
+  !WRITE (6,'("After  reonstruction check on ghost points, COUNT(i_d)  = ", I10.10 )' ) COUNT(i_d)
 
-      DO trnsf_type = 0,0 !becuse derivatives are only using trnsf_type = 0
-      DO wlt_fmly = 0, n_wlt_fmly   
-         CALL accel_indices(lvdxyz_odd(:,:,wlt_fmly),lvdxyz_even(:,:,wlt_fmly), &  
-              nlvdxyz_odd(:,:,:,wlt_fmly),nlvdxyz_even(:,:,:,wlt_fmly), &  
-              nxyz,mxyz,n_prdct(wlt_fmly),n_updt(wlt_fmly),&
-              n_assym_prdct(wlt_fmly,trnsf_type),n_assym_updt(wlt_fmly,trnsf_type), &
-			  n_assym_prdct_bnd(wlt_fmly,trnsf_type),n_assym_updt_bnd(wlt_fmly,trnsf_type), &
-              prd,trnsf_type,ibc,j_lev,i_d,jd,dim)
-         !
- 	  END DO
-	  END DO		 
+  IF( debug_level >= 1 ) nwlt_new = COUNT(i_c)
 
-! END IF !.NOT. Startup
-    
-      IF (nwlt /= nwlt_old) THEN
-         DEALLOCATE (u)  
-         ALLOCATE   (u(1:nwlt,1:n_var)) 
-         u = 0.0_pr
+  IF( debug_level >= 1 ) THEN
+     WRITE (*,'(" ")')
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'("after reconstr_check (on ghost pts), # wlts    = ", I12)') nwlt_new
+     WRITE (*,'("after reconstr_check,(on ghost pts) j_lev_new  = ", I6)') j_lev_a
+     WRITE (*,'("j_lev=",I3)') j_lev
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'(" ")')
+  END IF
+
+  !
+  DO wlt_fmly = 0, n_wlt_fmly   
+     CALL accel_size(lvdxyz_odd(:,:,wlt_fmly),lvdxyz_even(:,:,wlt_fmly),&
+          nxyz,mxyz,n_prdct,n_updt,prd,0,ibc,j_lev,i_d,jd,dim)
+  END DO
+  DEALLOCATE(nlvdxyz_odd,nlvdxyz_even)
+  ALLOCATE( nlvdxyz_odd(1:6,1:3,1:MAXVAL(lvdxyz_odd(j_lev-1,1:3,0:n_wlt_fmly)),0:n_wlt_fmly) )
+  ALLOCATE( nlvdxyz_even(1:6,1:3,1:MAXVAL(lvdxyz_even(j_lev-1,1:3,0:n_wlt_fmly)),0:n_wlt_fmly) )
+
+  DO trnsf_type = 0,0 !becuse derivatives are only using trnsf_type = 0
+     DO wlt_fmly = 0, n_wlt_fmly   
+        CALL accel_indices(lvdxyz_odd(:,:,wlt_fmly),lvdxyz_even(:,:,wlt_fmly), &  
+             nlvdxyz_odd(:,:,:,wlt_fmly),nlvdxyz_even(:,:,:,wlt_fmly), &  
+             nxyz,mxyz,n_prdct(wlt_fmly),n_updt(wlt_fmly),&
+             n_assym_prdct(wlt_fmly,trnsf_type),n_assym_updt(wlt_fmly,trnsf_type), &
+             n_assym_prdct_bnd(wlt_fmly,trnsf_type),n_assym_updt_bnd(wlt_fmly,trnsf_type), &
+             prd,trnsf_type,ibc,j_lev,i_d,jd,dim)
+        !
+     END DO
+  END DO
+
+  ! END IF !.NOT. Startup
+
+  IF (nwlt /= nwlt_old) THEN
+     DEALLOCATE (u)  
+     ALLOCATE   (u(1:nwlt,1:n_var)) 
+     u = 0.0_pr
 
 
-		  
-		 IF( flag == 0 ) THEN !adapting to initial condition
-			IF( ALLOCATED(f) ) DEALLOCATE (f)  
-			ALLOCATE   (f(1:nwlt,1:n_integrated))  !startup case  
-			f = 0.0_pr !startup case 
-		 END IF
-      END IF
 
-     !************ Inverse Wavelet Transform ****************
-     ! Do inverse wlt transform on n_var_interpolate variables (logical mask)
-	 mask = n_var_interpolate(:,flag)
-	 print *,'mask',mask
-     CALL c_wlt_trns_mask (u_old, u , n_var, mask ,mask, .FALSE., &
-        .TRUE., nwlt_old, nwlt, j_lev_old, j_lev, HIGH_ORDER, WLT_TRNS_INV, .TRUE., .TRUE.)
+     IF( flag == 0 ) THEN !adapting to initial condition
+        IF( ALLOCATED(f) ) DEALLOCATE (f)  
+        ALLOCATE   (f(1:nwlt,1:n_integrated))  !startup case  
+        f = 0.0_pr !startup case 
+     END IF
+  END IF
 
-!  END IF !.NOT. Startup
+  !************ Inverse Wavelet Transform ****************
+  ! Do inverse wlt transform on n_var_interpolate variables (logical mask)
+  mask = n_var_interpolate(:,flag)
+  print *,'mask', mask, 'j_lev_old=', j_lev_old
+  DO ie=1,n_var
+     WRITE (*,'("MAXVAL(ABS(u_in(:,",I2,")))=",E17.10)') ie, MAXVAL(ABS(u_old(:,ie)))
+  END DO
+  CALL c_wlt_trns_mask (u_old, u , n_var, mask ,mask, .FALSE., &
+       .TRUE., nwlt_old, nwlt, j_lev_old, j_lev, HIGH_ORDER, WLT_TRNS_INV, .TRUE., .TRUE.)
+  DO ie=1,n_var
+     WRITE (*,'("MAXVAL(ABS(u_out(:,",I2,")))=",E17.10)') ie, MAXVAL(ABS(u(:,ie)))
+  END DO
+
+  !  END IF !.NOT. Startup
 
   if(n_var_exact > 0) THEN
-	IF( ALLOCATED(u_ex) ) DEALLOCATE (u_ex)  
-    ALLOCATE   (u_ex(1:nwlt,1:n_var_exact)) 
-	u_ex = 0.0_pr
+     IF( ALLOCATED(u_ex) ) DEALLOCATE (u_ex)  
+     ALLOCATE   (u_ex(1:nwlt,1:n_var_exact)) 
+     u_ex = 0.0_pr
   END IF
 
   nwlt_p_ghost = COUNT(i_d ) !store total # total active wavelets plus ghost points
-
+  PAUSE
+  
 END SUBROUTINE adapt_grid
 
 

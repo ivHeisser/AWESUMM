@@ -881,7 +881,7 @@ SUBROUTINE add_ghost_DB
   INTEGER :: ii, ipm
   INTEGER :: idim
   INTEGER, DIMENSION(1:dim)::  jxyz
-  INTEGER  :: id
+  INTEGER  :: id, num
   LOGICAL :: lchk
 
   CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list
@@ -890,6 +890,7 @@ SUBROUTINE add_ghost_DB
   !PAUSE
 
   PRINT *, 'starting add_ghost_DB'
+  num = 0
   list = list_sig
   DO j = 1,j_lev
      DO face_type = 0, 3**dim - 1
@@ -898,6 +899,7 @@ SUBROUTINE add_ghost_DB
            CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list)
 
            IF(ii > 0) THEN
+              num = num + ii
               DO WHILE(c_pointer /= 0)
                  CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                  !--------------- find corresponding level of derivative
@@ -924,6 +926,7 @@ SUBROUTINE add_ghost_DB
                  END DO
                  j_d = MAXVAL(jxyz(:))
                  CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_jD, nvarI_jD, j_d ) ! setting integer in DB to correspond to derivative level
+                 !num = num + 1
                  DO jj = j, j_d  
                     step_jj  = 2**(j_mx-jj)
                     DO idim = 1, dim
@@ -943,7 +946,8 @@ SUBROUTINE add_ghost_DB
      END DO
   END DO
 
-PRINT *, 'finish add_ghost_DB'
+  PRINT *, '# of set ifunctions:', num
+  PRINT *, 'finish add_ghost_DB'
 END SUBROUTINE add_ghost_DB
 
 SUBROUTINE count_DB
@@ -952,7 +956,11 @@ SUBROUTINE count_DB
   USE sizes
   IMPLICIT NONE
   INTEGER(pointer_pr) :: c_pointer, c_pointer1
-  INTEGER :: ii,j,inum,inum1,inum2,inum3,inum4,inum5,inum6
+  INTEGER :: ii,j,inum,inum1,inum2,&
+       i_total, &    ! total number of nodes in the list
+       inum4, &
+       inum5, &
+       i_tree        ! significant, ghost, or adjacent
   INTEGER  :: id, list 
   INTEGER :: wlt_type, face_type
 
@@ -960,10 +968,10 @@ SUBROUTINE count_DB
      inum = 0
      inum1 = 0
      inum2 = 0
-     inum3 = 0
+     i_total = 0
      inum4 = 0
      inum5 = 0
-     inum6 = 0
+     i_tree = 0
      DO j = 1, j_mx
         DO wlt_type = MIN(j-1,1),2**dim-1
            DO face_type = 0, 3**dim - 1
@@ -974,10 +982,10 @@ SUBROUTINE count_DB
                     IF(BTEST(id,pos_sig)) inum  = inum  + 1
                     IF(BTEST(id,pos_adj)) inum1 = inum1 + 1
                     IF(BTEST(id,pos_gho)) inum2 = inum2 + 1
-                    inum3 = inum3 + 1
+                    i_total = i_total + 1
                     IF(BTEST(id,pos_adj) .AND. .NOT.BTEST(id,pos_sig) ) inum4 = inum4 + 1
                     IF(BTEST(id,pos_gho) .AND. .NOT.(BTEST(id,pos_sig) .OR. BTEST(id,pos_adj))  ) inum5 = inum5 + 1
-                    IF(BTEST(id,pos_gho) .OR. BTEST(id,pos_sig) .OR. BTEST(id,pos_adj)  ) inum6 = inum6 + 1
+                    IF(BTEST(id,pos_gho) .OR. BTEST(id,pos_sig) .OR. BTEST(id,pos_adj)  ) i_tree = i_tree + 1
                     CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list)
                     c_pointer = c_pointer1
                  END DO
@@ -993,10 +1001,10 @@ SUBROUTINE count_DB
         WRITE(*,'("DB info: list_all")')
      END IF
      WRITE(*,'("Nsig=",I8," Nadj=",I8," Ngho=",I8,/,"Ntree=",I8," Ntot=",I8," Nadj_only=",I8," Ngho_only=",I8)') &
-                inum,inum1,inum2,inum6,inum3,inum4,inum5
+                inum, inum1, inum2, i_tree, i_total, inum4, inum5
   END DO
   
-  nwlt_p_ghost = inum3 !store total # total active wavelets plus ghost points
+  nwlt_p_ghost = i_total !store total # total active wavelets plus ghost points
 
 END SUBROUTINE count_DB
 

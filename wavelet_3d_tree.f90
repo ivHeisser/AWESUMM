@@ -97,7 +97,8 @@ SUBROUTINE c_wlt_trns_mask(u_in, u_out, ie, mask, mask2, use_second_mask, old2ne
 
   DO i = 1,ie
     IF( mask(i) .OR. (use_second_mask .AND. mask2(i)) ) THEN
-       CALL  write_DB (u_in(:,n_var_index(i)), nwlt_in, i, i, j_lev_in)
+       IF (do_update_db_from_u_mask) CALL  write_DB (u_in(:,n_var_index(i)), nwlt_in, i, i, j_lev_in)
+       !PRINT *, 'j_lev_out=',j_lev_out, 'wlt_fmly=', wlt_fmly
        CALL wlt_trns_DB (u_out(:,n_var_index(i)), nwlt_out, i, i, j_lev_out, wlt_fmly, flag, .FALSE.) !modify later with flag write_DB ....
     END IF
   END DO
@@ -1061,7 +1062,7 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   USE precision
   USE share_consts
   USE pde
-  USE sizes
+  USE sizes                   ! nwlt
   USE field
   USE tree_structure          ! ..._DB
   USE debug_vars
@@ -1093,49 +1094,46 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
 
   CALL significant_wlt_DB (scl(1:n_var)*leps, 1, n_var )
 
-  PRINT *, 'after significant_wlt'
-  CALL count_DB
-
   IF( debug_level >= 1 ) THEN
      WRITE (*,'(" ")')
      WRITE (*,'("==================== after significant ================")')
      CALL count_DB
+     WRITE (*,'("j_lev=",I3)') j_lev
      WRITE (*,'("=======================================================")')
      WRITE (*,'(" ")')
   END IF
 
   CALL adjacent_wlt_DB (ij_adj, adj_type)
-  PRINT *,'ADJACENT_DB:'
-  CALL count_DB
 
   IF( debug_level >= 1 ) THEN
      WRITE (*,'(" ")')
      WRITE (*,'("==================== after adjacent ===================")')
      CALL count_DB
+     WRITE (*,'("j_lev=",I3)') j_lev
      WRITE (*,'("=======================================================")')
      WRITE (*,'(" ")')
   END IF
 
 !!$ CALL add_nodes (i_c,  nxyz_a, j_lev_a)
 
-  IF( debug_level >= 1 ) THEN
-     WRITE (*,'(" ")')
-     WRITE (*,'("==================== after add_nodes ==================")')
-     CALL count_DB
-     WRITE (*,'("=======================================================")')
-     WRITE (*,'(" ")')
-  END IF
+!!$  IF( debug_level >= 1 ) THEN
+!!$     WRITE (*,'(" ")')
+!!$     WRITE (*,'("==================== after add_nodes ==================")')
+!!$     CALL count_DB
+!!$     WRITE (*,'("=======================================================")')
+!!$     WRITE (*,'(" ")')
+!!$  END IF
 
 !!$IF(BNDzone) CALL  bnd_zone(i_c,  nxyz_a, j_lev_a) 
 !!$  CALL zone_wlt_DB(j_mn+1)
 
-  IF( debug_level >= 1 ) THEN
-     WRITE (*,'(" ")')
-     WRITE (*,'("==================== after bnd_zones ==================")')
-     CALL count_DB
-     WRITE (*,'("=======================================================")')
-     WRITE (*,'(" ")')
-  END IF
+!!$  IF( debug_level >= 1 ) THEN
+!!$     WRITE (*,'(" ")')
+!!$     WRITE (*,'("==================== after bnd_zones ==================")')
+!!$     CALL count_DB
+!!$     WRITE (*,'("=======================================================")')
+!!$     WRITE (*,'(" ")')
+!!$  END IF
 
   !***********************************************************
   !* End grid adaptation criteria
@@ -1147,13 +1145,13 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
 
 !!$  CALL zone_wlt (i_c,  nxyz_a, j_lev_a, j_mn)
 
-  IF( debug_level >= 1 ) THEN
-     WRITE (*,'(" ")')
-     WRITE (*,'("==================== after zone_wlt ===================")')
-     CALL count_DB
-     WRITE (*,'("=======================================================")')
-     WRITE (*,'(" ")')
-  END IF
+!!$  IF( debug_level >= 1 ) THEN
+!!$     WRITE (*,'(" ")')
+!!$     WRITE (*,'("==================== after zone_wlt ===================")')
+!!$     CALL count_DB
+!!$     WRITE (*,'("=======================================================")')
+!!$     WRITE (*,'(" ")')
+!!$  END IF
 
 
   !
@@ -1166,19 +1164,17 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
 !!$     PRINT *, '----------------------------'
 !!$     CALL check_active_nodes
 !!$     PRINT *, '----------------------------'
-     CALL COUNT_DB
+     CALL count_DB
   END DO
   END DO
 
   CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost 
 
-  PRINT *, 'RECONSTRUCTION CHECK DB:'
-  CALL count_DB
-
   IF( debug_level >= 1 ) THEN
      WRITE (*,'(" ")')
      WRITE (*,'("==================== after reconstruction_check =======")')
      CALL count_DB
+     WRITE (*,'("j_lev=",I3)') j_lev
      WRITE (*,'("=======================================================")')
      WRITE (*,'(" ")')
   END IF
@@ -1187,9 +1183,16 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
 ! for elliptic solver (analytic solution). This needs to be fixed to work
 ! in both cases.
 
+  j_lev_a = j_lev
+!!$  PRINT *, 'HERE !!!!!!!!!!!!!!!!!!!!'
+!!$  PRINT *, 'j_lev_old=',j_lev_old,'j_lev_a=',j_lev_a
   CALL indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_lev_a, j_mn, j_mx, 1)
+!!$  PRINT *, 'j_lev_old=',j_lev_old,'j_lev_a=',j_lev_a
+!!$  CALL count_DB
+!!$  PAUSE
 
   CALL add_ghost_DB
+!!$  PAUSE
 
   CALL indices_DB
 
@@ -1198,6 +1201,7 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
      WRITE (*,'(" ")')
      WRITE (*,'("==================== after add_ghost ==================")')
      CALL count_DB
+     WRITE (*,'("j_lev=",I3)') j_lev
      WRITE (*,'("=======================================================")')
      WRITE (*,'(" ")')
   END IF
@@ -1217,9 +1221,15 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
      WRITE (*,'(" ")')
      WRITE (*,'("============== after reconstruction_check ghost =======")')
      CALL count_DB
+     WRITE (*,'("j_lev=",I3)') j_lev
      WRITE (*,'("=======================================================")')
      WRITE (*,'(" ")')
   END IF
+
+  DO i=1,n_var
+     WRITE (*,'("MAXVAL(u_old/u)=",E17.10,"/",E17.10)') MAXVAL(ABS(u_old(:,i))), MAXVAL(ABS(u(:,i)))
+  END DO
+  WRITE (*,'("nwlt/nwlt_old=",I8,"/",I8)') nwlt, nwlt_old
 
   IF (nwlt /= nwlt_old) THEN
      DEALLOCATE (u)  
@@ -1233,24 +1243,30 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
      END IF
   END IF
   
-  PRINT *, 'before DB_update_type_level'
-  CALL count_DB
+!!$  PRINT *, 'before DB_update_type_level'
+!!$  CALL count_DB
   CALL DB_update_type_level
-  PRINT *, 'after DB_update_type_level'
-  CALL count_DB
+!!$  PRINT *, 'after DB_update_type_level'
+!!$  CALL count_DB
   
   !************ Inverse Wavelet Transform ****************
   ! Do inverse wlt transform on n_var_interpolate variables (logical mask)
-!!$  mask = n_var_interpolate(:,flag)
-!!$  print *,'mask',mask
-!!$  DO i = 1,n_var !modify later with flag write_DB ....
-!!$    IF( mask(i) ) THEN
-!!$       CALL wlt_trns_DB (u(:,n_var_index(i)), nwlt, i, i, j_lev, wlt_fmly, WLT_TRNS_INV, DO_NOT_UPDATE_DB_FROM_U)  
-!!$    END IF
-!!$  END DO
+  mask = n_var_interpolate(:,flag)
+  PRINT *,'mask',mask,'j_lev_old=',j_lev_old,'j_lev=',j_lev
 
-!!$  CALL c_wlt_trns_mask (u_old, u , n_var, mask ,mask, .FALSE., &
-!!$       .TRUE., nwlt_old, nwlt, j_lev_old, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_NOT_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)
+  DO i=1,n_var
+     WRITE (*,'("MAXVAL(ABS(u_in(:,",I2,")))=",E17.10)') i, MAXVAL(ABS(u(:,i)))
+  END DO
+  DO i = 1,n_var !modify later with flag write_DB ....
+    IF( mask(i) ) THEN
+       CALL wlt_trns_DB (u(:,n_var_index(i)), nwlt, i, i, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_NOT_UPDATE_DB_FROM_U)  
+    END IF
+  END DO
+!!$  CALL c_wlt_trns_mask (u, u , n_var, mask ,mask, .FALSE., &
+!!$       .TRUE., nwlt_old, nwlt, j_lev_old, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_NOT_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
+  DO i=1,n_var
+     WRITE (*,'("MAXVAL(ABS(u_out(:,",I2,")))=",E17.10)') i, MAXVAL(ABS(u(:,i)))
+  END DO
 
   if(n_var_exact > 0) THEN
      IF( ALLOCATED(u_ex) ) DEALLOCATE (u_ex)  
@@ -1258,17 +1274,17 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
      u_ex = 0.0_pr
   END IF
 
-  PRINT *, 'before DB_update_DB'
-  CALL count_DB           
+!!$  PRINT *, 'before DB_update_DB'
+!!$  CALL count_DB           
   CALL DB_update_DB
-  PRINT *, 'after DB_update_DB'
-  CALL count_DB           
+!!$  PRINT *, 'after DB_update_DB'
+!!$  CALL count_DB           
   CALL clean_DB(list_gho,.TRUE.,.TRUE.)
-  PRINT *, 'after clean_DB'
-  CALL count_DB           
+!!$  PRINT *, 'after clean_DB'
+!!$  CALL count_DB           
   CALL clean_id_DB(list_gho)
-  PRINT *, 'after clean_id_DB'
-  CALL count_DB           
+!!$  PRINT *, 'after clean_id_DB'
+!!$  CALL count_DB           
 
   LOOP_J: DO j = 1, j_mx
      DO wlt_type = MIN(j-1,1),2**dim - 1
@@ -1292,8 +1308,8 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   CALL count_DB
   WRITE (*,'("=======================================================")')
   WRITE (*,'(" ")')
-
-
+  PAUSE
+  
 END SUBROUTINE adapt_grid
 
 
@@ -1301,11 +1317,11 @@ END SUBROUTINE adapt_grid
 !
 ! Initialize new Field data base
 !
-SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
+SUBROUTINE init_DB (nwlt_old_local, nwlt_local, nwltj_old, nwltj, new_grid,&
                     j_lev_old, j_lev_a, j_mn_init, j_mn, j_mx, max_nxyz, nxyz_a, IC_from_restart_file)
   USE precision
-  USE user_case_db  ! max_dim, n_var_db
-  USE pde
+  USE user_case_db            ! max_dim, n_var_db
+  USE pde                     ! n_var, nwlt
   USE share_consts
   USE field
   USE wlt_vars                ! nxyz
@@ -1321,7 +1337,7 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
 !!$  USE sizes
   IMPLICIT NONE
   INTEGER, INTENT (IN) :: j_mn, j_mx, j_mn_init, max_nxyz, nxyz_a(1:3) 
-  INTEGER, INTENT (INOUT) :: j_lev_old, nwlt, nwlt_old, nwltj, nwltj_old, j_lev_a
+  INTEGER, INTENT (INOUT) :: j_lev_old, nwlt_local, nwlt_old_local, nwltj, nwltj_old, j_lev_a
   LOGICAL, INTENT (INOUT) :: new_grid
   LOGICAL, INTENT (IN)    ::  IC_from_restart_file ! true if restart or IC from restart file
   INTEGER :: wlt_fmly, trnsf_type, ireg, i
@@ -1339,9 +1355,9 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
      ireg = 0
   END IF
   
-  CALL indices_tree (nwlt_old, nwlt, new_grid,j_lev_old, j_lev_a, j_mn, j_mx, ireg)
+  CALL indices_tree (nwlt_old_local, nwlt_local, new_grid,j_lev_old, j_lev_a, j_mn, j_mx, ireg)
   
-  CALL indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_lev_a, j_mn, j_mx, 1)
+  CALL indices_tree (nwlt_old_local, nwlt_local, new_grid, j_lev_old, j_lev_a, j_mn, j_mx, 1)
 
   CALL add_ghost_DB
 
@@ -1351,19 +1367,19 @@ SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
      ! If not restarting 
      
      !Allocate field variables
-     ALLOCATE (  u(1:nwlt,1:n_var), f(1:nwlt,1:n_integrated))
+     ALLOCATE (  u(1:nwlt_local,1:n_var), f(1:nwlt_local,1:n_integrated))
      f = 0.0_pr ; u = 0.0_pr
      
      IF(n_var_exact > 0) THEN
-        ALLOCATE ( u_ex(1:nwlt,1:n_var_exact) )
+        ALLOCATE ( u_ex(1:nwlt_local,1:n_var_exact) )
         u_ex = 0.0_pr
      END IF
      
   ELSE
-     CALL update_db_from_u(  u , nwlt ,n_var  , 1, n_var, 1  )
+     CALL update_db_from_u(  u , nwlt_local ,n_var  , 1, n_var, 1  )
   END IF not_IC_restart
      
-  ALLOCATE (   u_old(1:nwlt,1:n_var))
+  ALLOCATE (   u_old(1:nwlt_local,1:n_var))
   u_old = u ! we start with u_old and then in adapt grid the adapted data will be put in u
      
 
@@ -1382,8 +1398,8 @@ END SUBROUTINE init_DB
 
 SUBROUTINE indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_lev_new, j_mn_local, j_mx_local, ireg)
   USE precision
-  USE wlt_vars ! dim
-  USE user_case_db  ! max_dim, n_var_db
+  USE wlt_vars          ! dim
+  USE user_case_db      ! max_dim, n_var_db
   USE util_vars
   USE share_consts
   USE tree_structure
@@ -1742,6 +1758,9 @@ SUBROUTINE indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_lev_new, j_mn_lo
      WRITE(*,'("ERROR: j_lev>j_mx")')
      STOP
   END IF
+  
+  WRITE (*,'("ireg=",I1,", j_lev=",I3,", nwlt/old=",I8,"/",I8,", new_grid=",L)') &
+       ireg, j_lev, nwlt, nwlt_old, new_grid
 
 END SUBROUTINE indices_tree
 
