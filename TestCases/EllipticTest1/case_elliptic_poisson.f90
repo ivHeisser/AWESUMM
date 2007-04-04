@@ -211,7 +211,12 @@ CONTAINS
     REAL(pr) :: xp(nlocal,1:dim)
 
     !set variables by hand
-    IF(dim == 2) THEN
+     IF(dim == 1) THEN
+       theta_loc(1:dim) = (/ -45.0_pr /)/1.8e2_pr*pi   !oriantation of axis for ellipsoid 
+       nu_loc(0:dim)    = (/ 0.01_pr , 0.04_pr   /)  ! scales for principal axis of ellipsiod
+       x0_loc(1:dim)    = (/-0.4_pr  /)
+       x1_loc(1:dim)    = (/ 0.1_pr  /)
+    ELSE IF(dim == 2) THEN
        theta_loc(1:dim) = (/ -45.0_pr , -30.0_pr /)/1.8e2_pr*pi   !oriantation of axis for ellipsoid 
        nu_loc(0:dim)    = (/ 0.01_pr , 0.04_pr  , 0.01_pr /)  ! scales for principal axis of ellipsiod
        x0_loc(1:dim)    = (/-0.4_pr , -0.6_pr /)
@@ -223,7 +228,9 @@ CONTAINS
        x1_loc(1:dim)    = (/ 0.2_pr  , 0.15_pr  , 0.1_pr /)
     END IF
    ! set Initial Conditions
-  IF( dim == 2) THEN 
+  IF( dim == 1) THEN 
+     xp(:,1) =  (x(:,1)-x1_loc(1)) 
+  ELSE IF( dim == 2) THEN 
      xp(:,1) =  (x(:,1)-x1_loc(1)) * COS(theta_loc(1))+ (x(:,2)-x1_loc(2)) * SIN(theta_loc(1))
      xp(:,2) = -(x(:,1)-x1_loc(1)) * SIN(theta_loc(1))+ (x(:,2)-x1_loc(2)) * COS(theta_loc(1))
   ELSE
@@ -238,7 +245,10 @@ CONTAINS
          +   COS(theta_loc(2))*(x(:,3)-x1_loc(3)) 
   END IF
 
-     IF( dim == 2 ) THEN
+     IF( dim == 1 ) THEN
+        u(:,1) = 1.0_pr + exp(-0.5_pr*(x(:,1)-x0_loc(1))**2/nu_loc(0))&
+               +exp(-0.5_pr*xp(:,1)**2/nu_loc(1))
+     ELSE IF( dim == 2 ) THEN
         u(:,1) = 1.0_pr + exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2)/nu_loc(0))&
                +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)))
      ELSE IF( dim == 3 ) THEN
@@ -272,7 +282,12 @@ CONTAINS
     Umn = 0.0_pr
 
     !set variables by hand
-    IF(dim == 2) THEN
+    IF( dim == 1) THEN 
+       theta_loc(1:dim) = (/ -45.0_pr  /)/1.8e2_pr*pi   !oriantation of axis for ellipsoid 
+       nu_loc(0:dim)    = (/ 0.01_pr , 0.04_pr   /)  ! scales for principal axis of ellipsiod
+       x0_loc(1:dim)    = (/-0.5_pr  /)
+       x1_loc(1:dim)    = (/ 0.1_pr  /)
+    ELSE IF(dim == 2) THEN
        theta_loc(1:dim) = (/ -45.0_pr , -30.0_pr /)/1.8e2_pr*pi   !oriantation of axis for ellipsoid 
        nu_loc(0:dim)    = (/ 0.01_pr , 0.04_pr  , 0.01_pr /)  ! scales for principal axis of ellipsiod
        x0_loc(1:dim)    = (/-0.5_pr , -0.5_pr /)
@@ -285,10 +300,12 @@ CONTAINS
     END IF
 
    ! set Initial Conditions
-    IF( dim == 2) THEN 
+    IF( dim == 1) THEN 
+       xp(:,1) =  (x(:,1)-x1_loc(1))
+    ELSE IF( dim == 2) THEN 
        xp(:,1) =  (x(:,1)-x1_loc(1)) * COS(theta_loc(1))+ (x(:,2)-x1_loc(2)) * SIN(theta_loc(1))
        xp(:,2) = -(x(:,1)-x1_loc(1)) * SIN(theta_loc(1))+ (x(:,2)-x1_loc(2)) * COS(theta_loc(1))
-    ELSE
+    ELSE IF( dim == 3) THEN
        xp(:,1) = ( COS(theta_loc(3))*COS(theta_loc(2))*COS(theta_loc(1))-SIN(theta_loc(3))*SIN(theta_loc(1)))*(x(:,1)-x1_loc(1)) &
             + ( COS(theta_loc(3))*COS(theta_loc(2))*SIN(theta_loc(1))+SIN(theta_loc(3))*SIN(theta_loc(1)))*(x(:,2)-x1_loc(2)) &
             -   COS(theta_loc(3))*SIN(theta_loc(2))*(x(:,3)-x1_loc(3)) 
@@ -300,7 +317,12 @@ CONTAINS
             +   COS(theta_loc(2))*(x(:,3)-x1_loc(3)) 
     END IF
     !---------- internal forcing -------------------
-    IF( dim == 2 ) THEN
+    IF( dim == 1 ) THEN
+       f(:,1) = ((x(:,1)-x0_loc(1))**2/nu_loc(0)**2-1.0_pr/nu_loc(0) ) &
+            * exp(-0.5_pr*(x(:,1)-x0_loc(1))**2/nu_loc(0) )&
+            + (xp(:,1)**2/nu_loc(1)**2-1.0_pr/nu_loc(1)) &
+            * exp(-0.5_pr*xp(:,1)**2/nu_loc(1) ) 
+    ELSE IF (dim == 2 ) THEN
        f(:,1) = ((x(:,1)-x0_loc(1))**2/nu_loc(0)**2+(x(:,2)-x0_loc(2))**2/nu_loc(0)**2-2.0_pr/nu_loc(0) ) &
             * exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2)/nu_loc(0) )&
             + (xp(:,1)**2/nu_loc(1)**2+xp(:,2)**2/nu_loc(2)**2-1.0_pr/nu_loc(1)-1.0_pr/nu_loc(2)) &
@@ -314,7 +336,10 @@ CONTAINS
     !--------- Dirichlet boundary conditions -------------------- 
     IF(SUM(nbnd) > 0) THEN
        nb=nlocal - SUM(nbnd)
-       IF( dim == 2 ) THEN
+       IF( dim == 1 ) THEN
+          f(nb+1:nlocal,1) =  1.0_pr + exp(-0.5_pr* (x(nb+1:nlocal,1)-x0_loc(1))**2/nu_loc(0) ) &
+               + exp(-0.5_pr*xp(nb+1:nlocal,1)**2/nu_loc(1) )
+       ELSE IF( dim == 2 ) THEN
           f(nb+1:nlocal,1) =  1.0_pr + exp(-0.5_pr*( (x(nb+1:nlocal,1)-x0_loc(1))**2+(x(nb+1:nlocal,2)-x0_loc(2))**2 )/nu_loc(0) ) &
                + exp(-0.5_pr*( xp(nb+1:nlocal,1)**2/nu_loc(1)+xp(nb+1:nlocal,2)**2/nu_loc(2) ) )
        ELSE IF( dim == 3 ) THEN
@@ -325,14 +350,17 @@ CONTAINS
 
 
 
-!!$    CALL Linsolve (u(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_u)  !
-     IF( dim == 2 ) THEN
-        u(:,1) =exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2)/nu_loc(0))&
-               +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)))
-     ELSE IF( dim == 3 ) THEN
-        u(:,1) =exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2+  (x(:,3)-x0_loc(3))**2)/nu_loc(0))&
-               +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)+xp(:,3)**2/nu_loc(3)))
-     END IF
+    CALL Linsolve (u(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_u)  !
+!     IF( dim == 1 ) THEN
+!        u(:,1) =exp(-0.5_pr*(x(:,1)-x0_loc(1))**2/nu_loc(0))&
+!               +exp(-0.5_pr*xp(:,1)**2/nu_loc(1))
+!     ELSE IF( dim == 2 ) THEN
+!        u(:,1) =exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2)/nu_loc(0))&
+!               +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)))
+!     ELSE IF( dim == 3 ) THEN
+!        u(:,1) =exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2+  (x(:,3)-x0_loc(3))**2)/nu_loc(0))&
+!               +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)+xp(:,3)**2/nu_loc(3)))
+!     END IF
 
   END SUBROUTINE user_initial_conditions
 

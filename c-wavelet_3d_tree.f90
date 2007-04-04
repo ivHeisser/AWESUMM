@@ -590,6 +590,7 @@ SUBROUTINE significant_wlt_DB (leps, ilow, ihigh)
   INTEGER  :: id
   INTEGER  :: wlt_type, face_type 
 
+
   PRINT *,'start significant_DB'
   PRINT *,'leps:',leps
   
@@ -1364,14 +1365,14 @@ SUBROUTINE wlt_diff_DB (u, du, d2u, j_in, nlocal, ilow, ihigh, meth, id)
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: j_in, nlocal,  ilow, ihigh, meth, id
   REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1), INTENT (IN) :: u
-  REAL (pr), DIMENSION (1:nlocal,1:dim,1:ihigh-ilow+1), INTENT (INOUT) :: du,d2u
+  REAL (pr), DIMENSION (1:ihigh-ilow+1,1:nlocal,1:dim), INTENT (INOUT) :: du,d2u
   INTEGER  :: j
   INTEGER :: trnsf_type, wlt_fmly
 
+  wlt_fmly = MOD(meth,2) 
   trnsf_type = 0
-  wlt_fmly = 1 ! Oleg: need to be updated as a parameter
   
-  CALL  write_DB (u(1:nlocal,1:ihigh-ilow+1), nlocal, ilow, ihigh, j_in)
+  CALL  write_DB (u, nlocal, ilow, ihigh, j_in)
 
   DO j = j_in,2,-1
      CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, 1)
@@ -1392,7 +1393,7 @@ SUBROUTINE wlt_diff_aux_DB (du, jj, j_in, nlocal, ilow, ihigh, meth, order)
   USE wlt_trns_vars     ! indx_DB
   IMPLICIT NONE
   INTEGER, INTENT (IN) :: jj, j_in, nlocal,  ilow, ihigh, meth, order
-  REAL (pr), DIMENSION (1:nlocal,1:dim,1:ihigh-ilow+1), INTENT (INOUT) :: du
+  REAL (pr), DIMENSION (1:ihigh-ilow+1,1:nlocal,1:dim), INTENT (INOUT) :: du
   REAL (pr), DIMENSION (ihigh-ilow+1) :: c_diff, dc_diff
   INTEGER(pointer_pr) :: c_pointer, c_pointer1
   INTEGER  :: iloc, ii, ipm
@@ -1428,7 +1429,7 @@ SUBROUTINE wlt_diff_aux_DB (du, jj, j_in, nlocal, ilow, ihigh, meth, order)
                        CALL DB_get_function_by_pointer( c_pointer1, ilow, ihigh, dc_diff )
                        c_diff(:) = c_diff(:) + wgh_df_DB(ipm,ixyz_DB(idim),jj,meth,order,idim) * dc_diff(:) 
                     END DO
-                    du(iloc,idim,:) = c_diff(:)
+                    du(:,iloc,idim) = c_diff(:)
                  END DO
               END DO
            END DO

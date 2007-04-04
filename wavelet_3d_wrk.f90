@@ -4605,7 +4605,7 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   END IF
 
   nwlt_p_ghost = COUNT(i_d ) !store total # total active wavelets plus ghost points
-  PAUSE
+  !PAUSE
   
 END SUBROUTINE adapt_grid
 

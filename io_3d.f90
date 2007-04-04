@@ -1449,6 +1449,7 @@ CONTAINS
   USE io_3D_vars
   USE wlt_vars
   USE misc_vars
+  USE wlt_trns_vars
   IMPLICIT NONE
   REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
   REAL (pr) , INTENT (IN) :: leps
@@ -1582,7 +1583,7 @@ CONTAINS
   !
   ! check dimensions
   !
-  IF( dim == 1 .OR. dim > 3 ) THEN
+  IF( (TYPE_DB == DB_TYPE_LINES .OR. TYPE_DB == DB_TYPE_WRK) .AND. (dim == 1 .OR. dim > 3) ) THEN
      PRINT *, ' ERROR Dimensionality other then 2 or 3. Dimension input as : ', dim
      PRINT *, ' Exiting ... '
      STOP 1

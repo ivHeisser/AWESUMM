@@ -227,6 +227,8 @@ SUBROUTINE c_diff_fast(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var )
   USE precision
   USE sizes
   USE wlt_vars    ! dim
+  USE tree_structure 
+  USE debug_vars
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: j_in, nlocal, meth, id
   INTEGER, INTENT(IN) :: ie ! number of dimensions of u(:,1:ie)  we are doing derivative for (forced to 1 for now)
@@ -236,37 +238,36 @@ SUBROUTINE c_diff_fast(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var )
   REAL (pr), DIMENSION (1:nlocal, ie), INTENT (IN) :: u
   REAL (pr), DIMENSION (ie, 1:nlocal,dim), INTENT (INOUT) :: du,d2u
 
-!!$  IF( debug_c_diff_fast>=1) THEN
-!!$     PRINT *,'c_diff_fast() enter' !debug
-!!$     DO i = 1,ie
-!!$         WRITE(*,'( "minmax u(:,",i2.2,") ", 2(G20.12,1X) )') &
-!!$		     i, MINVAL(u(:,i)),MAXVAL(u(:,i)) !debug 
-!!$     END DO 
-!!$  END IF
-!!$   
-!!$  DO i = mn_var, mx_var
-!!$	CALL c_diff_fast_wrk(i, u, du , d2u, j_in, nlocal, ie, meth, id)
-!!$  END DO
-!!$
-!!$  IF( debug_c_diff_fast>=1) THEN
-!!$     PRINT *,'c_diff_fast()' !debug
-!!$     DO i = 1,mx_var-mn_var+1
-!!$       DO idim = 1,dim
-!!$         WRITE(*,'( "minmax du(",i2.2,":,",i2.2,") ", 2(G20.12,1X) )') &
-!!$  	          i,idim,MINVAL(du(i,:,idim)),MAXVAL(du(i,:,idim)) !debug 
-!!$  	   ENDDO
-!!$     END DO
-!!$
-!!$	 IF(MOD(id,10) == 1 ) THEN ! du2 was calculated, so print it out also
-!!$		 DO i = 1,mx_var-mn_var+1
-!!$		   DO idim = 1,dim
-!!$			 WRITE(*,'( "minmax d2u(",i2.2,":,",i2.2,") ", 2(G20.12,1X) )') &
-!!$  				  i,idim,MINVAL(d2u(i,:,idim)),MAXVAL(d2u(i,:,idim)) !debug 
-!!$  		   ENDDO
-!!$		 END DO
-!!$
-!!$	 END IF
-!!$  END IF
+  IF( debug_c_diff_fast>=1) THEN
+     PRINT *,'c_diff_fast() enter' !debug
+     DO i = 1,ie
+         WRITE(*,'( "minmax u(:,",i2.2,") ", 2(G20.12,1X) )') &
+		     i, MINVAL(u(:,i)),MAXVAL(u(:,i)) !debug 
+     END DO 
+  END IF
+
+  !Need to make  make vector derivative 
+!!$     CALL wlt_diff_DB (u, du, d2u, j_in, nlocal, mn_var, mx_var, meth, id)
+     CALL wlt_diff_DB (u, du, d2u, j_in, nlocal, 1, ie, meth, id)
+
+  IF( debug_c_diff_fast>=1) THEN
+     PRINT *,'c_diff_fast()' !debug
+     DO i = 1,mx_var-mn_var+1
+       DO idim = 1,dim
+         WRITE(*,'( "minmax du(",i2.2,":,",i2.2,") ", 2(G20.12,1X) )') &
+  	          i,idim,MINVAL(du(i,:,idim)),MAXVAL(du(i,:,idim)) !debug 
+  	   ENDDO
+     END DO
+     IF(MOD(id,10) == 1 ) THEN ! du2 was calculated, so print it out also
+        DO i = 1,mx_var-mn_var+1
+           DO idim = 1,dim
+              WRITE(*,'( "minmax d2u(",i2.2,":,",i2.2,") ", 2(G20.12,1X) )') &
+                   i,idim,MINVAL(d2u(i,:,idim)),MAXVAL(d2u(i,:,idim)) !debug 
+           ENDDO
+        END DO
+     END IF
+  END IF
+
 END SUBROUTINE c_diff_fast
 
 !
@@ -548,6 +549,7 @@ SUBROUTINE wlt_interpolate(u, ie,  mn_var,mx_var, j_in, j_out, nlocal, wlt_fmly,
   USE precision
   USE sizes
   USE share_consts
+  USE tree_structure
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: nlocal, j_in, j_out, wlt_fmly, trnsf_type,ie, mn_var,mx_var
   REAL (pr), DIMENSION (1:nlocal,ie), INTENT (INOUT) :: u
@@ -557,66 +559,13 @@ SUBROUTINE wlt_interpolate(u, ie,  mn_var,mx_var, j_in, j_out, nlocal, wlt_fmly,
   INTEGER :: ishift,jmin,jmax
   INTEGER :: ii ! component being worked on
 
-!!$  DO ii = mn_var,mx_var
-!!$	ibch = 0
-!!$	IF(trnsf_type == 1) ibch = ibc
-!!$
-!!$	DO i=1,lv_intrnl(j_in)
-!!$	 wrk(indx(i,1),indx(i,2),indx(i,3)) = u(i,ii)
-!!$	END DO
-!!$	DO ibndr=1,2*dim
-!!$	 ishift = lv_bnd(2,ibndr,j_in)-lv_bnd(0,ibndr,1)
-!!$	 DO i=lv_bnd(0,ibndr,1),lv_bnd(1,ibndr,j_in)
-!!$		wrk(indx(i,1),indx(i,2),indx(i,3)) = u(i+ishift,ii)
-!!$	 END DO
-!!$	END DO
-!!$
-!!$	jmin = MIN(j_in,j_out)
-!!$	jmax = MAX(j_in,j_out)
-!!$	!
-!!$	!---------- forward transform -----------------------------
-!!$	!
-!!$	DO j = j_in-1, jmin, -1
-!!$	   call c_wlt_trns_aux(MAXVAL(nxyz), dim , j, j_lev, &
-!!$	          nxyz,lvxyz_odd(:,:,wlt_fmly,trnsf_type), nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), &
-!!$			 lvxyz_even(:,:,wlt_fmly,trnsf_type), nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
-!!$			 n_prdct , n_updt , wgh_prdct, wgh_updt, wlt_fmly, trnsf_type,  wrk ,jd, prd, WLT_TRNS_FWD )
-!!$	END DO
-!!$
-!!$	!
-!!$	!----------------  inverse transform ----------------------
-!!$	!
-!!$	DO j = jmin, j_out-1
-!!$		call c_wlt_trns_aux(MAXVAL(nxyz), dim , j, j_lev, &
-!!$		     nxyz,lvxyz_odd(:,:,wlt_fmly,trnsf_type), nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), &
-!!$			 lvxyz_even(:,:,wlt_fmly,trnsf_type), nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
-!!$			 n_prdct , n_updt , wgh_prdct, wgh_updt, wlt_fmly, trnsf_type,  wrk ,jd, prd, WLT_TRNS_INV )
-!!$	END DO
-!!$
-!!$
-!!$	DO i=1,lv_intrnl(j_out)
-!!$	 u(i,ii) = wrk(indx(i,1),indx(i,2),indx(i,3)) 
-!!$	END DO
-!!$	DO ibndr=1,2*dim
-!!$	 ishift = lv_bnd(2,ibndr,j_out)-lv_bnd(0,ibndr,1)
-!!$	 DO i=lv_bnd(0,ibndr,1),lv_bnd(1,ibndr,j_out)
-!!$		u(i+ishift,ii) = wrk(indx(i,1),indx(i,2),indx(i,3))  
-!!$	 END DO
-!!$	END DO
-!!$
-!!$	!
-!!$	!******************** Cleaning wrk ***************************************
-!!$	!
-!!$	DO i=1,lv_intrnl(jmax)
-!!$	 wrk(indx(i,1),indx(i,2),indx(i,3)) = 0.0_pr
-!!$	END DO
-!!$	DO ibndr=1,2*dim
-!!$	 DO i=lv_bnd(0,ibndr,1),lv_bnd(1,ibndr,jmax)
-!!$		wrk(indx(i,1),indx(i,2),indx(i,3)) = 0.0_pr
-!!$	 END DO
-!!$	END DO
-!!$	!**************************************************************************
-!!$ END DO
+
+!!!!!!!Need to make vector operation
+  DO i = 1,ie
+     IF(j_out > j_in) CALL  write_DB (0.0_pr*u(1:Nwlt_lev(j_out,1),i), Nwlt_lev(j_out,1), i, i, j_out)
+     CALL wlt_trns_DB (u(1:Nwlt_lev(j_in,1),i), Nwlt_lev(j_in,1), i, i, j_in, wlt_fmly, WLT_TRNS_FWD, .TRUE.) 
+     CALL wlt_trns_DB (u(1:Nwlt_lev(j_out,1),i), Nwlt_lev(j_out,1), i, i, j_out, wlt_fmly, WLT_TRNS_INV, .FALSE.) 
+  END DO
 
 END SUBROUTINE wlt_interpolate 
 
@@ -1087,6 +1036,9 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   !* Start grid adaptation criteria
   !***********************************************************
 
+  j_lev_old = j_lev
+  nwlt_old = nwlt
+
   WRITE(*,'( "after  max_level MAXVAL(ABS(u_old)) = ", f30.20 )')  MAXVAL(ABS(u_old)) 
 
   PRINT *, 'before significant_wlt'
@@ -1186,7 +1138,7 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   j_lev_a = j_lev
 !!$  PRINT *, 'HERE !!!!!!!!!!!!!!!!!!!!'
 !!$  PRINT *, 'j_lev_old=',j_lev_old,'j_lev_a=',j_lev_a
-  CALL indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_lev_a, j_mn, j_mx, 1)
+  CALL indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_mn, j_mx, 1)
 !!$  PRINT *, 'j_lev_old=',j_lev_old,'j_lev_a=',j_lev_a
 !!$  CALL count_DB
 !!$  PAUSE
@@ -1308,7 +1260,7 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   CALL count_DB
   WRITE (*,'("=======================================================")')
   WRITE (*,'(" ")')
-  PAUSE
+  !PAUSE
   
 END SUBROUTINE adapt_grid
 
@@ -1355,9 +1307,9 @@ SUBROUTINE init_DB (nwlt_old_local, nwlt_local, nwltj_old, nwltj, new_grid,&
      ireg = 0
   END IF
   
-  CALL indices_tree (nwlt_old_local, nwlt_local, new_grid,j_lev_old, j_lev_a, j_mn, j_mx, ireg)
+  CALL indices_tree (nwlt_old_local, nwlt_local, new_grid, j_lev_old, j_mn, j_mx, ireg)
   
-  CALL indices_tree (nwlt_old_local, nwlt_local, new_grid, j_lev_old, j_lev_a, j_mn, j_mx, 1)
+  CALL indices_tree (nwlt_old_local, nwlt_local, new_grid, j_lev_old, j_mn, j_mx, 1)
 
   CALL add_ghost_DB
 
@@ -1396,7 +1348,7 @@ SUBROUTINE init_DB (nwlt_old_local, nwlt_local, nwltj_old, nwltj, new_grid,&
  
 END SUBROUTINE init_DB
 
-SUBROUTINE indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_lev_new, j_mn_local, j_mx_local, ireg)
+SUBROUTINE indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_mn_local, j_mx_local, ireg)
   USE precision
   USE wlt_vars          ! dim
   USE user_case_db      ! max_dim, n_var_db
@@ -1406,7 +1358,7 @@ SUBROUTINE indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_lev_new, j_mn_lo
   USE wlt_trns_util_mod
   IMPLICIT NONE
   INTEGER, INTENT (IN) :: j_mn_local, j_mx_local, ireg
-  INTEGER, INTENT (INOUT) :: j_lev_new, j_lev_old, nwlt, nwlt_old
+  INTEGER, INTENT (INOUT) :: nwlt, nwlt_old, j_lev_old
   LOGICAL, INTENT (INOUT) :: new_grid
   LOGICAL :: lchk
   INTEGER :: i,ii,ih,j,k,l,meth,nD,wlt_fmly,trnsf_type
@@ -1574,7 +1526,6 @@ SUBROUTINE indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_lev_new, j_mn_lo
 !!$     x=0.0_pr; wrk=0.0_pr; iwrk = 0; h = 0.0_pr
 !!$     nwlt_old=0
 !!$     j_lev_old=0
-!!$     j_lev_new=j_lev
 !!$     !DG CHANGE TO RESTART WITH DIFFERENT Mxyz:   j_lev_old=j_lev ! here j_lev  is the j_lev read from the restart file. DG
 !!$     indx_old = 0
 !!$     nwltj_old =0
@@ -1618,13 +1569,9 @@ SUBROUTINE indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_lev_new, j_mn_lo
      ALLOCATE(Nwlt_lev(1:j_mx_local,0:1)) ! allocates only once for all levels up to j_mx_local
      nwlt_old=0
      j_lev_old=0
-     j_lev_new=j_lev
   ELSE
      !????????????????????????? HOW DOES THIS WORK IN OLD VERSION OF THE TREE
      !OLEG: possibley can rearrange this
-     j_lev_old = j_lev
-     nwlt_old = nwlt
-     j_lev = j_lev_new
   END IF
   !
   ! ----- Setting nwlt, Nwlt_lev, and inverse mapping ----------------------
@@ -2035,8 +1982,10 @@ SUBROUTINE weights
 
      CALL get_indices_by_coordinate(1,ZERO,j_lev,i1,-1) !cleaning the iwrk
   END IF !IF( Scale_Meth == 1 .OR. Scale_Meth == 2 ) THEN
-  IF( ANY(dA < 0) ) PRINT *,'WARNING: dA is negative'
-
+  IF( ANY(dA < 0) ) THEN 
+     PRINT *,'WARNING: dA is negative'
+     PAUSE
+  END IF
   sumdA = sum(dA) ! calculate here to use in varies places
   PRINT *, 'A=',sumdA,PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))
   DO j = 1, j_lev
