@@ -16,6 +16,7 @@ USE wlt_trns_vars
   PRIVATE
 
   INTEGER :: maxval_nxyz ! defined when nxyz is calculated, Needed because some complier do not support intrinsics in declarations
+  LOGICAL :: i_c_init    ! tell significant_wlt() to redefine xx if necessary
 
 
 !==========================================================================================================================
@@ -447,42 +448,44 @@ SUBROUTINE c_diff_diag( du, d2u, j_in, nlocal, meth, meth1, ID)
   USE precision
   USE sizes
   USE wlt_vars   ! dim
+  USE tree_structure
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: j_in, nlocal, meth, meth1, id
   REAL (pr), DIMENSION (1:nlocal,dim), INTENT (INOUT) :: du,d2u
   REAL (pr), DIMENSION (1:nwlt,dim) :: duh,d2uh
   INTEGER :: j
-  INTEGER :: ibndr, trnsf_type
+  INTEGER :: ibndr
 
-!!$  trnsf_type = 0
-!!$
-!!$!
-!!$!----------------  inverse transform ----------------------
-!!$!
+!
+!----------------  inverse transform ----------------------
+!
 !!$  DO j = MIN(j_in,j_full),MIN(j_in,j_lev)
 !!$     !
 !!$     !----------------- Calculation of first derivative ---------------
 !!$     !
 !!$     IF(INT(ABS(ID)/10) == 1) THEN
-!!$        IF(j < j_in)  CALL diff_diag_aux (MAXVAL(nxyz), duh, wgh_df, lv, nlv, nlvD, nwlt, j, meth, meth, 1)
-!!$        IF(j == j_in) CALL diff_diag_aux (MAXVAL(nxyz), duh, wgh_df, lvj, nlvj, nlvjD, nwltj, j, meth, meth, 1)
+!!$        IF(j < j_in)  CALL diff_diag_aux_DB (MAXVAL(nxyz), duh, wgh_df, nwlt, j, meth, meth, 1)
+!!$        IF(j == j_in) CALL diff_diag_aux_DB (MAXVAL(nxyz), duh, wgh_df, nwltj, j, meth, meth, 1)
 !!$     END IF
 !!$     !
 !!$     !----------------- Calculation of second derivative D^2 ---------------
 !!$     !
 !!$     IF(MOD(ID,10) == 1 .AND. ID > 0) THEN
-!!$        IF(j < j_in)  CALL diff_diag_aux (MAXVAL(nxyz), d2uh, wgh_d2f, lv, nlv, nlvD, nwlt, j, meth, meth, 2)
-!!$        IF(j == j_in) CALL diff_diag_aux (MAXVAL(nxyz), d2uh, wgh_d2f, lvj, nlvj, nlvjD, nwltj, j, meth, meth, 2)
+!!$        IF(j < j_in)  CALL diff_diag_aux_DB (MAXVAL(nxyz), d2uh, wgh_d2f, nwlt, j, meth, meth, 2)
+!!$        IF(j == j_in) CALL diff_diag_aux_DB (MAXVAL(nxyz), d2uh, wgh_d2f, nwltj, j, meth, meth, 2)
 !!$     END IF
 !!$     !
 !!$     !----------------- Calculation of second derivative DD ---------------
 !!$     !
 !!$     IF(MOD(-ID,10) == 1 .AND. ID < 0) THEN
-!!$        IF(j < j_in)  CALL diff_diag_aux (MAXVAL(nxyz), d2uh, wgh_df, lv, nlv, nlvD, nwlt, j, meth, meth1, 3)
-!!$        IF(j == j_in) CALL diff_diag_aux (MAXVAL(nxyz), d2uh, wgh_df, lvj, nlvj, nlvjD, nwltj, j, meth, meth1, 3)
+!!$        IF(j < j_in)  CALL diff_diag_aux_DB (MAXVAL(nxyz), d2uh, wgh_df, nwlt, j, meth, meth1, 3)
+!!$        IF(j == j_in) CALL diff_diag_aux_DB (MAXVAL(nxyz), d2uh, wgh_df, nwltj, j, meth, meth1, 3)
 !!$     END IF
 !!$  END DO
-!!$
+!!$  PRINT *, 'duh',duh
+!!$  PRINT *, 'd2uh',d2uh
+!!$  STOP 'in c_diff_diag'
+
 !!$  IF(INT(ABS(ID)/10) == 1 ) THEN
 !!$     du(1:lv_intrnl(j_in),1:dim)=duh(1:lv_intrnl(j_in),1:dim)
 !!$     DO ibndr=1,2*dim
@@ -1036,21 +1039,24 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   !* Start grid adaptation criteria
   !***********************************************************
 
+  PRINT *, 'ADAPT_GRID: j_lev=',j_lev,'j_lev_a=',j_lev_a,'j_lev_old=',j_lev_old
   j_lev_old = j_lev
   nwlt_old = nwlt
 
-  WRITE(*,'( "after  max_level MAXVAL(ABS(u_old)) = ", f30.20 )')  MAXVAL(ABS(u_old)) 
-
   PRINT *, 'before significant_wlt'
+  PRINT *, 'j_lev=',j_lev,'j_lev_a=',j_lev_a,'j_lev_old=',j_lev_old
   CALL count_DB
 
-  CALL significant_wlt_DB (scl(1:n_var)*leps, 1, n_var )
+  i_c_init = .TRUE. ! tell significant_wlt() to redefine xx (mimic wrk version)
+  CALL significant_wlt_DB (scl(1:n_var)*leps, 1, n_var, j_lev_a, i_c_init)
 
   IF( debug_level >= 1 ) THEN
      WRITE (*,'(" ")')
      WRITE (*,'("==================== after significant ================")')
      CALL count_DB
      WRITE (*,'("j_lev=",I3)') j_lev
+     WRITE (*,'("j_lev_a=",I3)') j_lev_a
+     WRITE (*,'("j_lev_old=",I3)') j_lev_old
      WRITE (*,'("=======================================================")')
      WRITE (*,'(" ")')
   END IF
@@ -1062,31 +1068,32 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
      WRITE (*,'("==================== after adjacent ===================")')
      CALL count_DB
      WRITE (*,'("j_lev=",I3)') j_lev
+     WRITE (*,'("j_lev_a=",I3)') j_lev_a
+     WRITE (*,'("j_lev_old=",I3)') j_lev_old
      WRITE (*,'("=======================================================")')
      WRITE (*,'(" ")')
   END IF
 
-!!$ CALL add_nodes (i_c,  nxyz_a, j_lev_a)
+  CALL add_nodes_DB (j_lev_a)
 
-!!$  IF( debug_level >= 1 ) THEN
-!!$     WRITE (*,'(" ")')
-!!$     WRITE (*,'("==================== after add_nodes ==================")')
-!!$     CALL count_DB
-!!$     WRITE (*,'("=======================================================")')
-!!$     WRITE (*,'(" ")')
-!!$  END IF
+  IF( debug_level >= 1 ) THEN
+     WRITE (*,'(" ")')
+     WRITE (*,'("==================== after add_nodes ==================")')
+     CALL count_DB
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'(" ")')
+  END IF
 
-!!$IF(BNDzone) CALL  bnd_zone(i_c,  nxyz_a, j_lev_a) 
-!!$  CALL zone_wlt_DB(j_mn+1)
-
-!!$  IF( debug_level >= 1 ) THEN
-!!$     WRITE (*,'(" ")')
-!!$     WRITE (*,'("==================== after bnd_zones ==================")')
-!!$     CALL count_DB
-!!$     WRITE (*,'("=======================================================")')
-!!$     WRITE (*,'(" ")')
-!!$  END IF
-
+  IF(BNDzone) CALL  bnd_zone_DB(j_lev_a)
+  
+  IF( debug_level >= 1 ) THEN
+     WRITE (*,'(" ")')
+     WRITE (*,'("==================== after bnd_zones ==================")')
+     CALL count_DB
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'(" ")')
+  END IF
+  
   !***********************************************************
   !* End grid adaptation criteria
   !***********************************************************
@@ -1095,16 +1102,16 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   !* Special Grid adaptation criteria within zone
   !***********************************************************
 
-!!$  CALL zone_wlt (i_c,  nxyz_a, j_lev_a, j_mn)
+  CALL zone_wlt_DB(j_lev_a,j_mn)
 
-!!$  IF( debug_level >= 1 ) THEN
-!!$     WRITE (*,'(" ")')
-!!$     WRITE (*,'("==================== after zone_wlt ===================")')
-!!$     CALL count_DB
-!!$     WRITE (*,'("=======================================================")')
-!!$     WRITE (*,'(" ")')
-!!$  END IF
-
+  IF( debug_level >= 1 ) THEN
+     WRITE (*,'(" ")')
+     WRITE (*,'("==================== after zone_wlt ===================")')
+     CALL count_DB
+     WRITE (*,'("=======================================================")')
+     WRITE (*,'(" ")')
+  END IF
+  PAUSE
 
   !
   !------------- Performing a reconstruction check  ----------
@@ -1127,6 +1134,8 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
      WRITE (*,'("==================== after reconstruction_check =======")')
      CALL count_DB
      WRITE (*,'("j_lev=",I3)') j_lev
+     WRITE (*,'("j_lev_a=",I3)') j_lev_a
+     WRITE (*,'("j_lev_old=",I3)') j_lev_old
      WRITE (*,'("=======================================================")')
      WRITE (*,'(" ")')
   END IF
@@ -1134,11 +1143,12 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
 ! Note must call indices again with last arg 1 to initialize deriviatives
 ! for elliptic solver (analytic solution). This needs to be fixed to work
 ! in both cases.
-
-  j_lev_a = j_lev
-!!$  PRINT *, 'HERE !!!!!!!!!!!!!!!!!!!!'
-!!$  PRINT *, 'j_lev_old=',j_lev_old,'j_lev_a=',j_lev_a
-  CALL indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_mn, j_mx, 1)
+  PRINT *, 'j_lev_old=',j_lev_old
+  CALL indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_lev_a, j_mn, j_mx, 1)
+  PRINT *, 'after indices, j_lev    =',j_lev
+  PRINT *, 'after indices, j_lev_a  =',j_lev_a
+  PRINT *, 'after indices, j_lev_old=',j_lev_old
+  PAUSE
 !!$  PRINT *, 'j_lev_old=',j_lev_old,'j_lev_a=',j_lev_a
 !!$  CALL count_DB
 !!$  PAUSE
@@ -1154,9 +1164,12 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
      WRITE (*,'("==================== after add_ghost ==================")')
      CALL count_DB
      WRITE (*,'("j_lev=",I3)') j_lev
+     WRITE (*,'("j_lev_a=",I3)') j_lev_a
+     WRITE (*,'("j_lev_old=",I3)') j_lev_old
      WRITE (*,'("=======================================================")')
      WRITE (*,'(" ")')
   END IF
+  PAUSE
 
   !
   !------------- Performing a reconstruction check  ----------
@@ -1173,10 +1186,13 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
      WRITE (*,'(" ")')
      WRITE (*,'("============== after reconstruction_check ghost =======")')
      CALL count_DB
-     WRITE (*,'("j_lev=",I3)') j_lev
+     WRITE (*,'("j_lev    =",I3)') j_lev
+     WRITE (*,'("j_lev_a  =",I3)') j_lev_a
+     WRITE (*,'("j_lev_old=",I3)') j_lev_old
      WRITE (*,'("=======================================================")')
      WRITE (*,'(" ")')
   END IF
+  PAUSE
 
   DO i=1,n_var
      WRITE (*,'("MAXVAL(u_old/u)=",E17.10,"/",E17.10)') MAXVAL(ABS(u_old(:,i))), MAXVAL(ABS(u(:,i)))
@@ -1201,10 +1217,13 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
 !!$  PRINT *, 'after DB_update_type_level'
 !!$  CALL count_DB
   
+
   !************ Inverse Wavelet Transform ****************
   ! Do inverse wlt transform on n_var_interpolate variables (logical mask)
   mask = n_var_interpolate(:,flag)
   PRINT *,'mask',mask,'j_lev_old=',j_lev_old,'j_lev=',j_lev
+  PRINT *, 'before transform: j_lev=',j_lev,'j_lev_a=',j_lev_a
+  PAUSE
 
   DO i=1,n_var
      WRITE (*,'("MAXVAL(ABS(u_in(:,",I2,")))=",E17.10)') i, MAXVAL(ABS(u(:,i)))
@@ -1258,6 +1277,9 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   WRITE (*,'(" ")')
   WRITE (*,'("==================== end of adapt_grid ================")')
   CALL count_DB
+  WRITE (*,'("j_lev      = ", I6)') j_lev
+  WRITE (*,'("j_lev_a    = ", I6)') j_lev_a
+  WRITE (*,'("j_lev_old  = ", I6)') j_lev_old
   WRITE (*,'("=======================================================")')
   WRITE (*,'(" ")')
   !PAUSE
@@ -1307,9 +1329,9 @@ SUBROUTINE init_DB (nwlt_old_local, nwlt_local, nwltj_old, nwltj, new_grid,&
      ireg = 0
   END IF
   
-  CALL indices_tree (nwlt_old_local, nwlt_local, new_grid, j_lev_old, j_mn, j_mx, ireg)
+  CALL indices_tree (nwlt_old_local, nwlt_local, new_grid, j_lev_old, j_lev_a, j_mn, j_mx, ireg)
   
-  CALL indices_tree (nwlt_old_local, nwlt_local, new_grid, j_lev_old, j_mn, j_mx, 1)
+  CALL indices_tree (nwlt_old_local, nwlt_local, new_grid, j_lev_old, j_lev_a, j_mn, j_mx, 1)
 
   CALL add_ghost_DB
 
@@ -1348,7 +1370,7 @@ SUBROUTINE init_DB (nwlt_old_local, nwlt_local, nwltj_old, nwltj, new_grid,&
  
 END SUBROUTINE init_DB
 
-SUBROUTINE indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_mn_local, j_mx_local, ireg)
+SUBROUTINE indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_lev_a, j_mn_local, j_mx_local, ireg)
   USE precision
   USE wlt_vars          ! dim
   USE user_case_db      ! max_dim, n_var_db
@@ -1358,7 +1380,7 @@ SUBROUTINE indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_mn_local, j_mx_l
   USE wlt_trns_util_mod
   IMPLICIT NONE
   INTEGER, INTENT (IN) :: j_mn_local, j_mx_local, ireg
-  INTEGER, INTENT (INOUT) :: nwlt, nwlt_old, j_lev_old
+  INTEGER, INTENT (INOUT) :: nwlt, nwlt_old, j_lev_old, j_lev_a
   LOGICAL, INTENT (INOUT) :: new_grid
   LOGICAL :: lchk
   INTEGER :: i,ii,ih,j,k,l,meth,nD,wlt_fmly,trnsf_type
@@ -1569,9 +1591,13 @@ SUBROUTINE indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_mn_local, j_mx_l
      ALLOCATE(Nwlt_lev(1:j_mx_local,0:1)) ! allocates only once for all levels up to j_mx_local
      nwlt_old=0
      j_lev_old=0
+     j_lev_a = j_lev ! to mimic db_wrk j_lev_a behaviour
   ELSE
      !????????????????????????? HOW DOES THIS WORK IN OLD VERSION OF THE TREE
      !OLEG: possibley can rearrange this
+     j_lev_old = j_lev
+     nwlt_old = nwlt
+     j_lev = j_lev_a
   END IF
   !
   ! ----- Setting nwlt, Nwlt_lev, and inverse mapping ----------------------

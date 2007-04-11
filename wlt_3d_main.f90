@@ -397,6 +397,9 @@ PROGRAM wavelet_transform
         !   get filled in DG
         !
         CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt)
+!!$        PRINT *, u , nwlt, n_var, t, scl, scl_fltwt
+!!$        STOP 'in main'
+
         IF(sgsmodel /= 0) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
 
         !
@@ -420,7 +423,7 @@ PROGRAM wavelet_transform
            PRINT *,''
            PRINT *,'===================================================='
            PRINT *,'== Before adapting grid                           =='
-           CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,0) .AND. n_var_interpolate(:,0)) )
+!!$           CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,0) .AND. n_var_interpolate(:,0)) )
         END IF
 
         !
@@ -469,7 +472,6 @@ PROGRAM wavelet_transform
         DO i=1,n_var
            WRITE (*,'("MAXVAL(ABS(u_out(:),",I2,"))=",E12.5)') i, MAXVAL(ABS(u(:,i)))
         END DO
-        
         !        PRINT *, 'error=',MAXVAL(ABS(u-u_ex))
 !!$        !TEST
 !!$        CALL update_u_from_db(  u_ex , nwlt ,n_var  , 1, n_var , 1 )
@@ -502,7 +504,6 @@ PROGRAM wavelet_transform
 
         !--Save the solution at the most recent time step
         CALL save_solution(nwlt, n_var, scl, 0)
-
 
         !************ Analyzing wavelet coefficients ***************
         !*        Start grid adaptation criteria                   *

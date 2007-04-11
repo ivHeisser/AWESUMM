@@ -45,7 +45,9 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: j_out
     INTEGER :: i, ip, k, l, Ntotal , idim, step, nxyz_out(1:dim)
-	INTEGER :: ONE(1:dim)
+    INTEGER :: ONE(1:dim)
+
+!!$    PRINT *,'add_additional_nodes: j_out=',j_out
 
     step = MAX(1,2**(j_out-j_additional_nodes))
 

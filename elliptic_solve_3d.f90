@@ -85,11 +85,15 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne_local, clip, Lulocal, Lulocal_diag, S
   jmax = j_lev
 
   IF(diagnostics_elliptic) PRINT *,'Initial iterative solver'
+  PRINT *, jmax, kry_p, nlocal, ne_local, HIGH_ORDER, clip
+!!$  PRINT *, 'u=',u, 'f=',f
+!!$  STOP 'in Linsolve'
   CALL gmres (jmax, kry_p, nlocal, ne_local, HIGH_ORDER, clip, u, f, Lulocal, Lulocal_diag)
+  PRINT *, jmax, kry_p, nlocal, ne_local, HIGH_ORDER, clip, u, f
+  STOP 'in Linsolve'
 
   res(:,:,j_lev) = f - RESHAPE( Lulocal (j_lev, u, nlocal, ne_local, HIGH_ORDER), (/nlocal, ne_local/) ) 
 
- 
  
   IF(diagnostics_elliptic) PRINT *, 'after exactsolver: ||res||=', &
        SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2))/REAL(nlocal*ne_local,pr)), MAXVAL (ABS(res(:,:,j_lev))),SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2)*dA)/sumdA)
@@ -114,6 +118,8 @@ SUBROUTINE Linsolve (u, f, tol, nlocal, ne_local, clip, Lulocal, Lulocal_diag, S
         v(1:m,1:ne_local,j) = 0.0_pr
 
         CALL Jacoby(v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), j, m, ne_local, len_iter, LOW_ORDER, clip, Lulocal, Lulocal_diag)
+        PRINT *,'v=',v,'res=',res,'others=',j, m, ne_local, len_iter, LOW_ORDER, clip; STOP 'in Linsolve'
+
 
         res(1:m,1:ne_local,j-1) = res(1:m,1:ne_local,j) - RESHAPE (Lulocal (j, v(1:m,1:ne_local,j), m, ne_local, LOW_ORDER), (/m, ne_local/) ) 
 
@@ -586,6 +592,7 @@ SUBROUTINE gmres (jlev, kry, nlocal, ne_local, meth, clip, psi, b_loc, Lulocal, 
   REAL (pr) :: beta_loc, scl_local
   REAL (pr), DIMENSION (kry+(kry+1)*32) :: work
   REAL (pr), DIMENSION (nlocal*ne_local) :: Lulocal_diag_tmp ! local result of Lulocal_diag
+!  REAL (pr), DIMENSION (nlocal*ne_local) :: Lulocal_tmp ! temp array
   INTEGER :: iclip
 
   INTERFACE 
@@ -627,14 +634,19 @@ SUBROUTINE gmres (jlev, kry, nlocal, ne_local, meth, clip, psi, b_loc, Lulocal, 
   ! Call Lulocal_diag once and store result 
   !
    Lulocal_diag_tmp = Lulocal_diag(jlev, nlocal, ne_local, meth)
-!  Lulocal_tmp = Lulocal (jlev, psi, nlocal, ne_local, meth, clip) !TEST
-!PRINT *,'gmres ', MINVAL(Lulocal_diag_tmp), MAXVAL(Lulocal_diag_tmp), SQRT(SUM(Lulocal_diag_tmp*Lulocal_diag_tmp))!TESTDG
+!  Lulocal_tmp = Lulocal (jlev, psi, nlocal, ne_local, meth) !TEST
+PRINT *,'gmres Lulocal_diag_tmp', MINVAL(Lulocal_diag_tmp), MAXVAL(Lulocal_diag_tmp), SQRT(SUM(Lulocal_diag_tmp*Lulocal_diag_tmp))!TESTDG
 !PRINT *,'gmres ', MINVAL(Lulocal_tmp), MAXVAL(Lulocal_tmp), SQRT(SUM(Lulocal_tmp*Lulocal_tmp))!TESTDG
 !PRINT *,'gmres ', MINVAL(b_loc), MAXVAL(b_loc), SQRT(SUM(b_loc*b_loc))!TESTDG
 
   !PRINT *, 'calling Lulocal_diag() from gmres(), meth = ', meth
 
   res = ( b_loc - Lulocal (jlev, psi, nlocal, ne_local, meth) ) / Lulocal_diag_tmp
+
+ PRINT *, res
+PAUSE
+PRINT *, b_loc
+ PRINT *,'gmres res=', MINVAL(res), MAXVAL(res), SQRT(SUM(res*res))!TESTDG
 
   !TESTDG  PRINT *,'TEST L2norm psi(:,ie) (real space, in gmres )1 ' , SUM( psi(:)**2 )
 !PRINT *,'gmres ', MINVAL(res), MAXVAL(res), SQRT(SUM(res*res))!TESTDG
@@ -657,9 +669,11 @@ SUBROUTINE gmres (jlev, kry, nlocal, ne_local, meth, clip, psi, b_loc, Lulocal, 
      END DO
  !PRINT *, 'calling Lulocal_diag() 2 from gmres(), meth = ', meth
 
+
      w = Lulocal(jlev, v(:,j), nlocal, ne_local, meth) / Lulocal_diag_tmp
 
-!PRINT *,'TEST gmres j, w', j,w
+PRINT *,'gmres ', MINVAL(w), MAXVAL(w), SQRT(SUM(w*w))!TESTDG
+PRINT *,'TEST gmres j, w', j,w
      DO i = 1, j
         hess (i,j) = DOT_PRODUCT (v(:,i), w) 
 !PRINT *,'TEST gmres i, v(:,i)',i, v(:,i)
@@ -678,7 +692,7 @@ SUBROUTINE gmres (jlev, kry, nlocal, ne_local, meth, clip, psi, b_loc, Lulocal, 
      END IF
      hess_last = hess(j+1,j) ! save last error criterion
 
-!!$     WRITE (*,'("GMRES it = ",I4 ," Err = ",  es21.11 )') j, hess(j+1,j)
+     WRITE (*,'("GMRES it = ",I4 ," Err = ",  es21.11 )') j, hess(j+1,j)
      j = j+1
   END DO
   e1 = 0.0_pr ; e1(1) = beta_loc
@@ -755,8 +769,8 @@ SUBROUTINE Jacoby(u, f, jlev, nlocal, ne_local, len, meth, clip, Lulocal, Luloca
   
   iclip = i_clip(jlev)
 
-!!$WRITE (*,'( "Entering Jacoby MinMAxVAL u ", 2(es15.7), " " )') MINVAL(u) , MAXVAL(u)
-!!$WRITE (*,'( "Entering Jacoby MinMAxVAL f ", 2(es15.7), " " )') MINVAL(f) , MAXVAL(f)
+  WRITE (*,'( "Entering Jacoby MinMAxVAL u ", 2(es15.7), " " )') MINVAL(u) , MAXVAL(u)
+  WRITE (*,'( "Entering Jacoby MinMAxVAL f ", 2(es15.7), " " )') MINVAL(f) , MAXVAL(f)
 
   !
   ! call Lulocal_diag once anc save result
@@ -784,7 +798,7 @@ SUBROUTINE Jacoby(u, f, jlev, nlocal, ne_local, len, meth, clip, Lulocal, Luloca
 
 
      ! updating booundary points
-     IF(SUM(nbnd) > 0) THEN
+     IF(Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0)) THEN
         DO i = 1, 2
             !PRINT *, 'calling Lulocal_diag() 1 from Jacoby(), meth = ', meth
            
@@ -828,8 +842,9 @@ SUBROUTINE Jacoby(u, f, jlev, nlocal, ne_local, len, meth, clip, Lulocal, Luloca
 !!$     END IF
      
   END DO
-!!$WRITE (*,'( "LEAVING Jacoby MinMAxVAL u ", 2(es15.7), " " )') MINVAL(u) , MAXVAL(u)
-!!$WRITE (*,'( "LEAVING Jacoby MinMAxVAL f ", 2(es15.7), " " )') MINVAL(f) , MAXVAL(f)
+  WRITE (*,'( "LEAVING Jacoby MinMAxVAL u ", 2(es15.7), " " )') MINVAL(u) , MAXVAL(u)
+  WRITE (*,'( "LEAVING Jacoby MinMAxVAL f ", 2(es15.7), " " )') MINVAL(f) , MAXVAL(f)
+  STOP 'in Jacoby'
 
 END SUBROUTINE Jacoby
 

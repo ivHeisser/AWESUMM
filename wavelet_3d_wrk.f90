@@ -36,7 +36,7 @@ MODULE wlt_trns_mod
   USE debug_vars
   USE wlt_vars
   USE wavelet_filters_vars
-  USE wlt_trns_util_mod      ! set_xx()
+  USE wlt_trns_util_mod      ! set xx
   USE wlt_trns_vars
   USE io_3D_vars
   USE sizes
@@ -1477,7 +1477,7 @@ SUBROUTINE bnd_zone(i_mask,  nxyz_out, j_out)
   LOGICAL, DIMENSION (0:nxyz_out(1),0:nxyz_out(2),0:jd*nxyz_out(3)), INTENT (INOUT) :: i_mask
   INTEGER :: i, j, ix, iy, iz, lx, ly, lz 
   !----------------- BNDzone variables
-  INTEGER :: j_bnd, jj, ii, k, m,  idim, step(1:dim), step_j, step_jj, ncheck
+  INTEGER :: j_bnd, jj, ii, k, m,  idim, step(1:dim), step_j, step_jj, ncheck, num
   INTEGER :: n_BNDzone, s(0:1), i_l(dim), i_h(dim), jxyz(1:dim), face(1:dim), wlt(1:dim), ZERO(1:dim)
   INTEGER, DIMENSION(3) :: ixyz, ixyz1                     !this is hardwired, only for DB_wrk
   INTEGER, DIMENSION(0:dim) :: i_p, i_p_cube
@@ -1485,6 +1485,8 @@ SUBROUTINE bnd_zone(i_mask,  nxyz_out, j_out)
   LOGICAL, DIMENSION (0:nxyz_out(1),0:nxyz_out(2),0:jd*nxyz_out(3)) :: i_mask_h
 
   ZERO = 0
+  PRINT *,'in bnd_zone: nxyz_out=',nxyz_out,'j_out=',j_out
+  num=0
 
   i_mask_h = i_mask
   !n_BNDzone = MAX(2*n_diff,MAXVAL(n_prdct+n_updt))
@@ -1535,7 +1537,9 @@ SUBROUTINE bnd_zone(i_mask,  nxyz_out, j_out)
                  DO m = 1,i_p_cube(dim)
                     ixyz1(1:dim) = i_l + INT(MOD(m-1,i_p_cube(1:dim))/i_p_cube(0:dim-1))*step_j
                     ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim)+prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz_out(1:dim),nxyz_out(1:dim))
-                    i_mask(ixyz1(1),ixyz1(2),ixyz1(3)) = .TRUE. 
+                    i_mask(ixyz1(1),ixyz1(2),ixyz1(3)) = .TRUE.
+                    !PRINT *, 'in bnd_zone: ADD:', ixyz1(1:dim)
+                    num = num + 1
                  END DO
               END IF
            END IF
@@ -1635,6 +1639,7 @@ SUBROUTINE bnd_zone(i_mask,  nxyz_out, j_out)
 !!$  END DO
 
 PRINT *,'leaving bnd_zone() COUNT(i_c) j_out =', COUNT(i_mask), j_out
+PRINT *,'leaving bnd_zone() num=',num
 
 END SUBROUTINE bnd_zone
 
@@ -1651,28 +1656,42 @@ SUBROUTINE zone_wlt (i_mask,  nxyz_out, j_out, j_zone)
   INTEGER, INTENT (IN) :: j_out, j_zone
   INTEGER, DIMENSION(1:3), INTENT (IN) :: nxyz_out
   LOGICAL, DIMENSION (0:nxyz_out(1),0:nxyz_out(2),0:jd*nxyz_out(3)), INTENT (INOUT) :: i_mask
-  INTEGER :: lx, ly, lz
-  print *, 'in zone_wlt COUNT(i_c) ',COUNT(i_c)
+  INTEGER :: lx, ly, lz, num1, num2, num1p
+
+!!$  PRINT *, 'in zone_wlt: nxyz_out=', nxyz_out,'j_out=', j_out,'j_zone=', j_zone
+!!$  PRINT *, 'xx=',xx, 'length(xx)=',SIZE(xx(:,1))
+!!$  PRINT *, 'xyzzone=',xyzzone
+!!$  print *, 'in zone_wlt COUNT(i_c) ',COUNT(i_c)
+  num1 = 0
+  num2 = 0
+  num1p = 0
   !---------- include all points inside of the zone ------------------
   !Oleg, resolution is fixed outside of the zone, so I changed it to be right
   !it shuould be .AND. instead of .OR.
   DO lz = 0, nxyz_out(3) - prd(3)
      DO ly = 0, nxyz_out(2) - prd(2)
         DO lx = 0, nxyz_out(1) - prd(1)
+           num1 = num1 + 1
            IF( dim==3) THEN
               i_mask(lx,ly,lz) = i_mask(lx,ly,lz) .AND. &
                    (xyzzone(1,1)<=xx(lx,1).AND.xx(lx,1)<=xyzzone(2,1).AND.&
                    xyzzone(1,2)<=xx(ly,2).AND.xx(ly,2)<=xyzzone(2,2).AND.&
                    xyzzone(1,3)<=xx(lz,3).AND.xx(lz,3)<=xyzzone(2,3))
+              IF (i_mask(lx,ly,lz)) num1p = num1p + 1
            ELSE
               i_mask(lx,ly,lz) = i_mask(lx,ly,lz) .AND. &
                    (xyzzone(1,1)<=xx(lx,1).AND.xx(lx,1)<=xyzzone(2,1).AND.&
                    xyzzone(1,2)<=xx(ly,2).AND.xx(ly,2)<=xyzzone(2,2))
+              IF (i_mask(lx,ly,lz)) THEN
+                 num1p = num1p + 1
+                 !PRINT *, 'i_mask==true',lx,ly,lz
+              END IF
            END IF
         END DO
      END DO
   END DO
-  print *, 'in zone_wlt COUNT(i_c) ',COUNT(i_c)
+  PRINT *, 'num1=',num1,'num1p=',num1p
+  PRINT *, 'in zone_wlt COUNT(i_c) ',COUNT(i_c)
   
   ! 
   !---------- include all points  j <= j_zone ------------------
@@ -1680,11 +1699,13 @@ SUBROUTINE zone_wlt (i_mask,  nxyz_out, j_out, j_zone)
      DO ly = 0, nxyz_out(2) - prd(2), 2**(j_out-j_zone)
         DO lx = 0, nxyz_out(1) - prd(1), 2**(j_out-j_zone)
            i_mask(lx,ly,lz) = .TRUE.
+           num2 = num2 + 1
         END DO
      END DO
   END DO
-  print *, 'in zone_wlt COUNT(i_c) ',COUNT(i_c)
-  
+
+  PRINT *, 'num2=',num2
+  PRINT *, 'in zone_wlt COUNT(i_c) ',COUNT(i_c)  
   
 END SUBROUTINE zone_wlt
 !
@@ -1698,7 +1719,7 @@ SUBROUTINE add_nodes (i_mask,  nxyz_out, j_out)
   INTEGER, DIMENSION(1:3), INTENT (IN) :: nxyz_out
   LOGICAL, DIMENSION (0:nxyz_out(1),0:nxyz_out(2),0:jd*nxyz_out(3)), INTENT (INOUT) :: i_mask
   INTEGER :: i
-  print *, 'in add_nodes COUNT(i_c) ',COUNT(i_mask)
+  print *, 'in add_nodes COUNT(i_c) ',COUNT(i_mask), 'j_out=', j_out
 
   IF(additional_nodes_active) THEN 
      CALL add_additional_nodes ( j_out )
@@ -4350,13 +4371,13 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   LOGICAL :: mask(1:n_var) ! 
   INTEGER :: ie, k, nwlt_new
 
-
   !***********************************************************
   !* Start grid adaptation criteria
   !***********************************************************
   !PRINT *,'adapt_grid_wrk() u ', u(1:10,1:n_var)
   !PRINT *,'adapt_grid_wrk() indx = ', indx
   !stop
+  PRINT *, 'ADAPT_GRID: j_lev=',j_lev,'j_lev_a=',j_lev_a,'j_lev_old=',j_lev_old
   i_c_init = .TRUE.
   DO ie = 1, n_var
      IF(n_var_adapt(ie,flag)) THEN 
@@ -4366,6 +4387,7 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   END DO
   i_c_init = .TRUE. ! tell significant_wlt() to redefine new grid for i_c if necessary
 
+  PRINT *, 'j_lev=',j_lev,'j_lev_a=',j_lev_a,'j_lev_old=',j_lev_old
   WRITE(*,'( "after  max_level MAXVAL(ABS(u_old)) = ", f30.20 )')  MAXVAL(ABS(u_old)) 
 
   DO ie = 1, n_var 
@@ -4382,11 +4404,12 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
      WRITE (*,'(" ")')
      WRITE (*,'("=======================================================")')
      WRITE (*,'("after significant_wlt, # significant wlts = ", I12)') COUNT(i_c)
-     WRITE (*,'("after significant_wlt, j_lev_new          = ", I6)') j_lev
+     WRITE (*,'("after significant_wlt, j_lev              = ", I6)') j_lev
+     WRITE (*,'("after significant_wlt, j_lev_a            = ", I6)') j_lev_a
+     WRITE (*,'("after significant_wlt, j_lev_old            = ", I6)') j_lev_old
      WRITE (*,'("=======================================================")')
      WRITE (*,'(" ")')
   END IF
-  !PRINT *,' after  significant_wlt MAXVAL(ABS(u_old)) = ', MAXVAL(ABS(u_old(:,1:dim))) 
 
   DO ie = 1, n_var
      IF(n_var_adapt(ie,flag)) THEN 
@@ -4409,7 +4432,9 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
      WRITE (*,'(" ")')
      WRITE (*,'("=======================================================")')
      WRITE (*,'("after adjacent_wlt, # significant+adjacent wlts = ", I12)') nwlt_new
-     WRITE (*,'("after adjacent_wlt, j_lev_new                   = ", I6)') j_lev_a
+     WRITE (*,'("after adjacent_wlt, j_lev                       = ", I6)') j_lev
+     WRITE (*,'("after adjacent_wlt, j_lev_a                     = ", I6)') j_lev_a
+     WRITE (*,'("after adjacent_wlt, j_lev_old                   = ", I6)') j_lev_old
      WRITE (*,'("=======================================================")')
      WRITE (*,'(" ")')
   END IF
@@ -4422,20 +4447,19 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
      WRITE (*,'(" ")')
      WRITE (*,'("=======================================================")')
      WRITE (*,'("after add_nodes, # wlts    = ", I12)') nwlt_new
-     WRITE (*,'("after add_nodes, j_lev_new = ", I6)') j_lev_a
      WRITE (*,'("=======================================================")')
      WRITE (*,'(" ")')
   END IF
 
-  IF(BNDzone) CALL  bnd_zone(i_c,  nxyz_a, j_lev_a) 
-
+  IF(BNDzone) CALL bnd_zone(i_c,  nxyz_a, j_lev_a) 
+  
   IF( BNDzone .AND. debug_level >= 1 ) nwlt_new = COUNT(i_c)
-
+  
   IF( BNDzone .AND. debug_level >= 1 ) THEN
      WRITE (*,'(" ")')
      WRITE (*,'("=======================================================")')
      WRITE (*,'("after bnd_zone, # wlts    = ", I12)') nwlt_new
-     WRITE (*,'("after bnd_zone, j_lev_new = ", I6)') j_lev_a
+     WRITE (*,'("after bnd_zone, j_lev_a   = ", I6)') j_lev_a
      WRITE (*,'("=======================================================")')
      WRITE (*,'(" ")')
   END IF
@@ -4460,7 +4484,7 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
      WRITE (*,'("=======================================================")')
      WRITE (*,'(" ")')
   END IF
-
+  PAUSE
 
   !
   !------------- Performing a reconstruction check  ----------
@@ -4482,7 +4506,9 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
      WRITE (*,'(" ")')
      WRITE (*,'("=======================================================")')
      WRITE (*,'("after reconstr_check, # wlts    = ", I12)') nwlt_new
-     WRITE (*,'("after reconstr_check, j_lev_new = ", I6)') j_lev_a
+     WRITE (*,'("after reconstr_check, j_lev     = ", I6)') j_lev
+     WRITE (*,'("after reconstr_check, j_lev_a   = ", I6)') j_lev_a
+     WRITE (*,'("after reconstr_check, j_lev_old   = ", I6)') j_lev_old
      WRITE (*,'("=======================================================")')
      WRITE (*,'(" ")')
   END IF
@@ -4491,7 +4517,12 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   ! for elliptic solver (analytic solution). This needs to be fixed to work
   ! in both cases.
 
+  PRINT *, 'j_lev_old=',j_lev_old
   CALL indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev_a, j_mn, j_mx, 1)
+  PRINT *, 'after indices, j_lev    =',j_lev
+  PRINT *, 'after indices, j_lev_a  =',j_lev_a
+  PRINT *, 'after indices, j_lev_old=',j_lev_old
+  PAUSE
   !
   IF( debug_level >= 1 ) nwlt_new = COUNT(i_d)
 
@@ -4499,10 +4530,12 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
      WRITE (*,'(" ")')
      WRITE (*,'("=======================================================")')
      WRITE (*,'("after set_ghost_pts, # wlts+ghost = ", I12)') nwlt_new
-     WRITE (*,'("after set_ghost_pts, j_lev_new    = ", I6)') j_lev_a
+     WRITE (*,'("after set_ghost_pts, j_lev_a      = ", I6)') j_lev_a
+     WRITE (*,'("after set_ghost_pts, j_lev_old      = ", I6)') j_lev_old
      WRITE (*,'("=======================================================")')
      WRITE (*,'(" ")')
   END IF
+  PAUSE
 
   !  IF( .NOT. startup ) THEN
   DO trnsf_type = 0,n_trnsf_type
@@ -4540,11 +4573,13 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
      WRITE (*,'(" ")')
      WRITE (*,'("=======================================================")')
      WRITE (*,'("after reconstr_check (on ghost pts), # wlts    = ", I12)') nwlt_new
-     WRITE (*,'("after reconstr_check,(on ghost pts) j_lev_new  = ", I6)') j_lev_a
-     WRITE (*,'("j_lev=",I3)') j_lev
+     WRITE (*,'("after reconstr_check,(on ghost pts) j_lev      = ", I6)') j_lev
+     WRITE (*,'("after reconstr_check,(on ghost pts) j_lev_a    = ", I6)') j_lev_a
+     WRITE (*,'("after reconstr_check,(on ghost pts) j_lev_old  = ", I6)') j_lev_old
      WRITE (*,'("=======================================================")')
      WRITE (*,'(" ")')
   END IF
+  PAUSE
 
   !
   DO wlt_fmly = 0, n_wlt_fmly   
@@ -4583,10 +4618,14 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
      END IF
   END IF
 
+
+
   !************ Inverse Wavelet Transform ****************
   ! Do inverse wlt transform on n_var_interpolate variables (logical mask)
   mask = n_var_interpolate(:,flag)
   print *,'mask', mask, 'j_lev_old=', j_lev_old
+  PRINT *, 'before transform: j_lev=',j_lev,'j_lev_a=',j_lev_a
+  PAUSE
   DO ie=1,n_var
      WRITE (*,'("MAXVAL(ABS(u_in(:,",I2,")))=",E17.10)') ie, MAXVAL(ABS(u_old(:,ie)))
   END DO
@@ -4605,6 +4644,13 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   END IF
 
   nwlt_p_ghost = COUNT(i_d ) !store total # total active wavelets plus ghost points
+  WRITE (*,'(" ")')
+  WRITE (*,'("==================== end of adapt_grid ================")')
+  WRITE (*,'("j_lev      = ", I6)') j_lev
+  WRITE (*,'("j_lev_a    = ", I6)') j_lev_a
+  WRITE (*,'("j_lev_old  = ", I6)') j_lev_old
+  WRITE (*,'("=======================================================")')
+  WRITE (*,'(" ")')
   !PAUSE
   
 END SUBROUTINE adapt_grid

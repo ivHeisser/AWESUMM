@@ -271,7 +271,7 @@ CONTAINS
     REAL(pr) :: xp(nlocal,1:dim)
     REAL (pr), DIMENSION(ne_local) :: scl_u
 
-    INTEGER :: i, nb !TEST
+    INTEGER :: i, nb, idim !TEST
     INTEGER, DIMENSION(ne_local) :: clip
 
     clip = 0 !no clipping for Dirichlet BC
@@ -333,9 +333,10 @@ CONTAINS
             + (xp(:,1)**2/nu_loc(1)**2+xp(:,2)**2/nu_loc(2)**2+xp(:,3)**2/nu_loc(3)**2-1.0_pr/nu_loc(1)-1.0_pr/nu_loc(2)-1.0_pr/nu_loc(3) ) &
             * exp(-0.5_pr*( xp(:,1)**2/nu_loc(1) + xp(:,2)**2/nu_loc(2)  + xp(:,3)**2/nu_loc(3)) ) 
     END IF
+    f(:,1)=REAL(2*dim,pr)
     !--------- Dirichlet boundary conditions -------------------- 
-    IF(SUM(nbnd) > 0) THEN
-       nb=nlocal - SUM(nbnd)
+    IF(Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0)) THEN
+       nb = Nwlt_lev(j_lev,0)
        IF( dim == 1 ) THEN
           f(nb+1:nlocal,1) =  1.0_pr + exp(-0.5_pr* (x(nb+1:nlocal,1)-x0_loc(1))**2/nu_loc(0) ) &
                + exp(-0.5_pr*xp(nb+1:nlocal,1)**2/nu_loc(1) )
@@ -346,21 +347,28 @@ CONTAINS
           f(nb+1:nlocal,1) =  1.0_pr + exp(-0.5_pr*( (x(nb+1:nlocal,1)-x0_loc(1))**2+(x(nb+1:nlocal,2)-x0_loc(2))**2+ (x(nb+1:nlocal,3)-x0_loc(3))**2 )/nu_loc(0) ) &
                + exp(-0.5_pr*( xp(nb+1:nlocal,1)**2/nu_loc(1)+xp(nb+1:nlocal,2)**2/nu_loc(2)+xp(nb+1:nlocal,3)**2/nu_loc(3) ) )
        END IF
+       f(nb+1:nlocal,1) =  x(nb+1:nlocal,1)**2
+       DO idim = 2, dim
+          f(nb+1:nlocal,1) =  f(nb+1:nlocal,1)+x(nb+1:nlocal,idim)**2
+       END DO
     END IF
 
-
-
-    CALL Linsolve (u(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_u)  !
-!     IF( dim == 1 ) THEN
-!        u(:,1) =exp(-0.5_pr*(x(:,1)-x0_loc(1))**2/nu_loc(0))&
-!               +exp(-0.5_pr*xp(:,1)**2/nu_loc(1))
-!     ELSE IF( dim == 2 ) THEN
-!        u(:,1) =exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2)/nu_loc(0))&
-!               +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)))
-!     ELSE IF( dim == 3 ) THEN
-!        u(:,1) =exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2+  (x(:,3)-x0_loc(3))**2)/nu_loc(0))&
-!               +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)+xp(:,3)**2/nu_loc(3)))
-!     END IF
+!!$    PRINT *, 'nbnd=',nbnd,'nb=',nb,'nlocal=',nlocal
+!!$    PRINT *, 'f=',f(:,1:ne_local)
+!!$    STOP 'in user_initial_conditions'
+!!$    CALL Linsolve (u(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_u)  !
+!!$    PRINT *, 'u=',u(:,1:ne_local), 'f=',f(:,1:ne_local) , 'nlocal=', nlocal, 'ne_local=',ne_local
+!!$    STOP 'in user_initial_conditions'
+     IF( dim == 1 ) THEN
+        u(:,1) =exp(-0.5_pr*(x(:,1)-x0_loc(1))**2/nu_loc(0))&
+               +exp(-0.5_pr*xp(:,1)**2/nu_loc(1))
+     ELSE IF( dim == 2 ) THEN
+        u(:,1) =exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2)/nu_loc(0))&
+               +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)))
+     ELSE IF( dim == 3 ) THEN
+        u(:,1) =exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2+  (x(:,3)-x0_loc(3))**2)/nu_loc(0))&
+               +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)+xp(:,3)**2/nu_loc(3)))
+     END IF
 
   END SUBROUTINE user_initial_conditions
 
@@ -624,8 +632,11 @@ CONTAINS
        !
        ! Find 2nd deriviative of u. 
        !
-       CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 01, ne_local, 1, ne_local)
-    END IF
+!!$       CALL c_diff_fast (x(:,2)**2, du, d2u, jlev, nlocal, meth, 01, ne_local, 1, ne_local)
+!!$       PRINT *,'Laplace ', MINVAL(ABS(d2u(1,:,2))), MAXVAL(ABS(d2u(1,:,2))), SQRT(SUM(ABS(d2u(1,:,2))*ABS(d2u(1,:,2))))!TESTDG
+!!$       PAUSE
+        CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 01, ne_local, 1, ne_local)
+   END IF
 
     DO ie = 1, ne_local
        shift=(ie-1)*nlocal
@@ -681,6 +692,7 @@ CONTAINS
        END DO
     END DO
 
+    Laplace = 0.0_pr
 
   END FUNCTION Laplace
 
@@ -708,6 +720,9 @@ CONTAINS
           !ERROR while entering the subroutine'
           CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 11)
        END IF
+       PRINT *, 'du=',du
+       PRINT *, 'd2u=',d2u
+       STOP 'in Laplace_diag'
 
        Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = d2u(1:Nwlt_lev(jlev,0),1) + d2u(1:Nwlt_lev(jlev,0),2)
        IF (dim==3) Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = &
