@@ -4484,7 +4484,6 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
      WRITE (*,'("=======================================================")')
      WRITE (*,'(" ")')
   END IF
-  PAUSE
 
   !
   !------------- Performing a reconstruction check  ----------
@@ -4522,8 +4521,11 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   PRINT *, 'after indices, j_lev    =',j_lev
   PRINT *, 'after indices, j_lev_a  =',j_lev_a
   PRINT *, 'after indices, j_lev_old=',j_lev_old
+  PRINT *, 'after indices, new_grid =',new_grid
+
+  PRINT *, 'nwlt_old=',nwlt_old,'nwlt=',nwlt
   PAUSE
-  !
+
   IF( debug_level >= 1 ) nwlt_new = COUNT(i_d)
 
   IF( debug_level >= 1 ) THEN
@@ -4535,7 +4537,6 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
      WRITE (*,'("=======================================================")')
      WRITE (*,'(" ")')
   END IF
-  PAUSE
 
   !  IF( .NOT. startup ) THEN
   DO trnsf_type = 0,n_trnsf_type
@@ -4579,7 +4580,6 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
      WRITE (*,'("=======================================================")')
      WRITE (*,'(" ")')
   END IF
-  PAUSE
 
   !
   DO wlt_fmly = 0, n_wlt_fmly   
@@ -4625,7 +4625,7 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   mask = n_var_interpolate(:,flag)
   print *,'mask', mask, 'j_lev_old=', j_lev_old
   PRINT *, 'before transform: j_lev=',j_lev,'j_lev_a=',j_lev_a
-  PAUSE
+
   DO ie=1,n_var
      WRITE (*,'("MAXVAL(ABS(u_in(:,",I2,")))=",E17.10)') ie, MAXVAL(ABS(u_old(:,ie)))
   END DO
@@ -4649,6 +4649,7 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   WRITE (*,'("j_lev      = ", I6)') j_lev
   WRITE (*,'("j_lev_a    = ", I6)') j_lev_a
   WRITE (*,'("j_lev_old  = ", I6)') j_lev_old
+  PRINT *, 'new_grid =', new_grid
   WRITE (*,'("=======================================================")')
   WRITE (*,'(" ")')
   !PAUSE

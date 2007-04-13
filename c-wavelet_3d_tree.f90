@@ -872,16 +872,6 @@ CONTAINS
                          ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim)+prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz_out(1:dim),nxyz_out(1:dim))
                          CALL DB_add_node( ixyz1(1:dim), j_out, ierr, c_pointer, idp(pos_adj), beg_list )
                          num = num + 1
-!!$                         CALL DB_test_node( ixyz1(:), j_out, c_pointer1 )
-!!$                         IF (c_pointer1 /= 0) THEN
-!!$                            CALL DB_get_id_by_pointer ( c_pointer1, id1 )
-!!$                            id = IBSET(id1,pos_adj)
-!!$                            CALL DB_set_id_by_pointer ( c_pointer1, id )
-!!$                            !PRINT *, 'in bnd_zone: ADD:', ixyz1(1:dim)
-!!$                            num = num + 1
-!!$                         ELSE
-!!$                            PRINT *, 'in bnd_zone: ADD: ERROR: c_pointer==0', ixyz1(1:dim);! PAUSE
-!!$                         END IF
                       END DO
                    END IF
                 END IF
@@ -936,7 +926,12 @@ CONTAINS
                          num1p = num1p + 1
                          !PRINT *, 'i_mask==true',ixyz
                       ELSE
-                         CALL DB_set_id_by_pointer ( c_pointer, 0 )
+                         IF (BTEST(id,pos_old)) THEN
+                            id = IBSET(0,pos_old)
+                         ELSE
+                            id = 0
+                         END IF
+                         CALL DB_set_id_by_pointer ( c_pointer, id )
                       END IF
                    END IF
 
@@ -1132,7 +1127,9 @@ CONTAINS
          i_total, &    ! total number of nodes in the list
          inum4, &
          inum5, &
-         i_tree        ! significant, ghost, or adjacent
+         i_tree, &     ! significant, ghost, or adjacent
+         i_new,  &     ! new points (without pos_old flag set)
+         i_old         ! old points (with pos_old flag set)
     INTEGER  :: id, list 
     INTEGER :: wlt_type, face_type
 
@@ -1144,6 +1141,7 @@ CONTAINS
        inum4 = 0
        inum5 = 0
        i_tree = 0
+       i_new = 0; i_old = 0;
        DO j = 1, j_mx
           DO wlt_type = MIN(j-1,1),2**dim-1
              DO face_type = 0, 3**dim - 1
@@ -1158,6 +1156,11 @@ CONTAINS
                       IF(BTEST(id,pos_adj) .AND. .NOT.BTEST(id,pos_sig) ) inum4 = inum4 + 1
                       IF(BTEST(id,pos_gho) .AND. .NOT.(BTEST(id,pos_sig) .OR. BTEST(id,pos_adj))  ) inum5 = inum5 + 1
                       IF(BTEST(id,pos_gho) .OR. BTEST(id,pos_sig) .OR. BTEST(id,pos_adj)  ) i_tree = i_tree + 1
+                      IF (BTEST(id,pos_old)) THEN
+                         i_old = i_old + 1
+                      ELSE
+                         i_new = i_new + 1
+                      END IF
                       CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list)
                       c_pointer = c_pointer1
                    END DO
@@ -1174,6 +1177,7 @@ CONTAINS
        END IF
        WRITE(*,'("Nsig=",I8," Nadj=",I8," Ngho=",I8,/,"Ntree=",I8," Ntot=",I8," Nadj_only=",I8," Ngho_only=",I8)') &
             inum, inum1, inum2, i_tree, i_total, inum4, inum5
+       WRITE(*,'("old = ",I8,", new = ",I8)') i_old, i_new
     END DO
 
     nwlt_p_ghost = i_total !store total # total active wavelets plus ghost points
@@ -1224,13 +1228,18 @@ CONTAINS
     INTEGER  :: id 
     INTEGER :: wlt_type, face_type
 
-    id = 0
     DO j = 1, j_mx
        DO wlt_type = MIN(j-1,1),2**dim-1
           DO face_type = 0, 3**dim - 1
              CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list)
              IF(ii > 0) THEN
                 DO WHILE(c_pointer /= 0)
+                   CALL DB_get_id_by_pointer ( c_pointer, id )
+                   IF (BTEST(id,pos_old)) THEN
+                      id = IBSET(0,pos_old)
+                   ELSE
+                      id = 0
+                   END IF
                    CALL DB_set_id_by_pointer ( c_pointer, id )
                    CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list)
                    c_pointer = c_pointer1
@@ -1819,7 +1828,7 @@ CONTAINS
        !---------- include all points specified by user ------------------
        IF( n_additional_nodes > 0 .AND. ALLOCATED(ixyz_additional_nodes) ) THEN
           DO i = 1, n_additional_nodes
-             CALL DB_add_node( ixyz_additional_nodes(1:dim,i), j_out, ierr, c_pointer, idp(pos_sig), beg_list )
+             CALL DB_add_node( ixyz_additional_nodes(1:dim,i), j_out, ierr, c_pointer, idp(pos_adj), beg_list )
           END DO
        END IF
     END IF

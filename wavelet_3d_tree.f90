@@ -1040,6 +1040,7 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   !***********************************************************
 
   PRINT *, 'ADAPT_GRID: j_lev=',j_lev,'j_lev_a=',j_lev_a,'j_lev_old=',j_lev_old
+  CALL count_DB
   j_lev_old = j_lev
   nwlt_old = nwlt
 
@@ -1111,20 +1112,19 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
      WRITE (*,'("=======================================================")')
      WRITE (*,'(" ")')
   END IF
-  PAUSE
 
   !
   !------------- Performing a reconstruction check  ----------
   !
   DO trnsf_type =0,n_trnsf_type
-  DO wlt_fmly = 0, n_wlt_fmly   
-     CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)
-     PRINT *,'wlt_fmly=',wlt_fmly,'trnsf_type=',trnsf_type
-!!$     PRINT *, '----------------------------'
-!!$     CALL check_active_nodes
-!!$     PRINT *, '----------------------------'
-     CALL count_DB
-  END DO
+     DO wlt_fmly = 0, n_wlt_fmly   
+        CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)
+!!$        PRINT *,'wlt_fmly=',wlt_fmly,'trnsf_type=',trnsf_type
+!!$        PRINT *, '----------------------------'
+!!$        CALL check_active_nodes
+!!$        PRINT *, '----------------------------'
+!!$        CALL count_DB
+     END DO
   END DO
 
   CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost 
@@ -1148,10 +1148,10 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   PRINT *, 'after indices, j_lev    =',j_lev
   PRINT *, 'after indices, j_lev_a  =',j_lev_a
   PRINT *, 'after indices, j_lev_old=',j_lev_old
+  PRINT *, 'after indices, new_grid =',new_grid
+
+  PRINT *, 'nwlt_old=',nwlt_old,'nwlt=',nwlt
   PAUSE
-!!$  PRINT *, 'j_lev_old=',j_lev_old,'j_lev_a=',j_lev_a
-!!$  CALL count_DB
-!!$  PAUSE
 
   CALL add_ghost_DB
 !!$  PAUSE
@@ -1169,7 +1169,6 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
      WRITE (*,'("=======================================================")')
      WRITE (*,'(" ")')
   END IF
-  PAUSE
 
   !
   !------------- Performing a reconstruction check  ----------
@@ -1177,8 +1176,8 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   DO trnsf_type =0,0
   DO wlt_fmly = 0, n_wlt_fmly   
      CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_gho)
-     PRINT *,'wlt_fmly=',wlt_fmly,'trnsf_type=',trnsf_type
-     CALL COUNT_DB
+!!$     PRINT *,'wlt_fmly=',wlt_fmly,'trnsf_type=',trnsf_type
+!!$     CALL COUNT_DB
   END DO
   END DO
 
@@ -1192,7 +1191,6 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
      WRITE (*,'("=======================================================")')
      WRITE (*,'(" ")')
   END IF
-  PAUSE
 
   DO i=1,n_var
      WRITE (*,'("MAXVAL(u_old/u)=",E17.10,"/",E17.10)') MAXVAL(ABS(u_old(:,i))), MAXVAL(ABS(u(:,i)))
@@ -1223,7 +1221,6 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   mask = n_var_interpolate(:,flag)
   PRINT *,'mask',mask,'j_lev_old=',j_lev_old,'j_lev=',j_lev
   PRINT *, 'before transform: j_lev=',j_lev,'j_lev_a=',j_lev_a
-  PAUSE
 
   DO i=1,n_var
      WRITE (*,'("MAXVAL(ABS(u_in(:,",I2,")))=",E17.10)') i, MAXVAL(ABS(u(:,i)))
@@ -1280,6 +1277,7 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   WRITE (*,'("j_lev      = ", I6)') j_lev
   WRITE (*,'("j_lev_a    = ", I6)') j_lev_a
   WRITE (*,'("j_lev_old  = ", I6)') j_lev_old
+  PRINT *, 'new_grid=', new_grid
   WRITE (*,'("=======================================================")')
   WRITE (*,'(" ")')
   !PAUSE

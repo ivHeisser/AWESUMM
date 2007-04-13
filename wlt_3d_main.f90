@@ -112,7 +112,7 @@ PROGRAM wavelet_transform
   INTEGER :: ixyz(3) !test 
   INTEGER :: iix,iiy,iiz ,adddeltst, idtst(6) , methtst !test 
   LOGICAL :: foundtst !TEST
-  INTEGER :: i1(1)
+  INTEGER :: i1(1), num1_tmp
 
   !
   ! initialize variables
@@ -371,6 +371,8 @@ PROGRAM wavelet_transform
 
      CALL set_weights()
 
+     num1_tmp = 0 ! DEBUG number of adapt_grid calls
+
      DO WHILE (new_grid .AND. iter <= j_lev+2 .AND. iter /= -1)
         iter = iter+1
 
@@ -526,6 +528,9 @@ PROGRAM wavelet_transform
            CALL adapt_grid( 0  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
                 adj_type, scl ,new_grid)
         END IF
+        
+        num1_tmp = num1_tmp + 1 ! DEBUG number of adapt_grid calls
+
 
         WRITE (6, '(" ")')
         WRITE (6, '("********************************************************************************")')
@@ -589,6 +594,9 @@ PROGRAM wavelet_transform
         PAUSE
 
      END DO
+
+     PRINT *, 'DEBUG number of adapt_grid call is ', num1_tmp
+     
 
      !
      ! release memory of initial data buffer if it hasn't already been done
