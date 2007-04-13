@@ -497,8 +497,8 @@ void DB_UPDATE_TYPE_LEVEL ()
 // #endif
 }
 
+// move points with ZERO (or OLD) ID from sig list to gho
 void DB_MOVE_ZERO_SIG_TO_GHO ()
-// move with id_old==1 too.
 {
 
   for (int face_type=0; face_type < f->f_sig_adj.size(); face_type++) {
@@ -511,7 +511,9 @@ void DB_MOVE_ZERO_SIG_TO_GHO ()
       while (NULL != current_in_sig_list) {                         // sweep through all the nodes in sig_adj list
 	next_current = current_in_sig_list->next_tlp;
 	
-	if (current_in_sig_list->id == may_be_deleted_id) {         // put the node into gho list
+// 	if (current_in_sig_list->id == may_be_deleted_id) {         // put the node into gho list
+	if ((current_in_sig_list->id == may_be_deleted_id) ||
+	    (current_in_sig_list->id == old_id)) {
 	  f->f_sig_adj[face_type].tlp_node_exclude (current_in_sig_list);
 	  f->f_gho[face_type].tlp_node_include_b (current_in_sig_list);
 	}

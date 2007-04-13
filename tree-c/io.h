@@ -8,16 +8,16 @@
 #ifndef AWCM_RES_IO
 #define AWCM_RES_IO
 
-#ifdef _MSC_VER                // it is MSVC compiler
+#ifdef _MSC_VER                // it is MSVC compiler --------
 typedef signed __int64 int64_t;
 typedef int int32_t;
 typedef short int16_t;
 typedef char int8_t;
 typedef unsigned char uint8_t;
 #define snprintf _snprintf
-#else                          // a normal compiler
+#else                          // a normal compiler ----------
 #include "stdint.h"
-#endif
+#endif                         // ----------------------------
 
 typedef double r64_t;           // REAL*8        'R8'
 typedef float r32_t;            // REAL*4        'R4'

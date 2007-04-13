@@ -16,7 +16,7 @@ CCFLAG += -DUSE_TLL_TREE
 %.o : ../../%.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
 # make global C++ files
-%.cc.o : $(TOP)tree-c/%.cc
+%.cc.o : $(TOP)tree-c/%.cxx
 	$(CC) $(CCFLAG) -c $< -o $@
 # make local f90 files
 %.local.o : %.local.f90

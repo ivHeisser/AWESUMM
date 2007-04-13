@@ -9,7 +9,7 @@ include ../makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 # Define rule to make .o and .cc.o files
 %.o :: ../%.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@ 
-%.cc.o : ../tree-c/%.cc
+%.cc.o : ../tree-c/%.cxx
 	$(CC) $(CCFLAG) -c $< -o $@
 
 # Define list of all object files to be made

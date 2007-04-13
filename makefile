@@ -53,7 +53,7 @@ else
 endif
 
 # Define rule to make C objects
-%.cc.o : tree-c/%.cc
+%.cc.o : tree-c/%.cxx
 	$(CC) $(CCFLAG) -c $< -o $@
 # C objects
 COBJ_DB =

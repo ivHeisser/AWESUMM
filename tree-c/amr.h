@@ -14,7 +14,9 @@
 #include <iterator>
 #include <vector>
 #include <list>
-//#include <netinet/in.h>
+#ifndef _MSC_VER                // it is not MSVC compiler
+#include <netinet/in.h>
+#endif
 #include "tree.h"
 
 /* -------------------------------------------------------------------------- */

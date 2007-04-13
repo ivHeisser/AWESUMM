@@ -1048,8 +1048,7 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   PRINT *, 'j_lev=',j_lev,'j_lev_a=',j_lev_a,'j_lev_old=',j_lev_old
   CALL count_DB
 
-  i_c_init = .TRUE. ! tell significant_wlt() to redefine xx (mimic wrk version)
-  CALL significant_wlt_DB (scl(1:n_var)*leps, 1, n_var, j_lev_a, i_c_init)
+  CALL significant_wlt_DB (scl(1:n_var)*leps, 1, n_var, j_lev_old)
 
   IF( debug_level >= 1 ) THEN
      WRITE (*,'(" ")')
@@ -1075,7 +1074,7 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
      WRITE (*,'(" ")')
   END IF
 
-  CALL add_nodes_DB (j_lev_a)
+  CALL add_nodes_DB (j_lev)
 
   IF( debug_level >= 1 ) THEN
      WRITE (*,'(" ")')
@@ -1085,7 +1084,7 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
      WRITE (*,'(" ")')
   END IF
 
-  IF(BNDzone) CALL  bnd_zone_DB(j_lev_a)
+  IF(BNDzone) CALL  bnd_zone_DB(j_lev)
   
   IF( debug_level >= 1 ) THEN
      WRITE (*,'(" ")')
@@ -1094,7 +1093,7 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
      WRITE (*,'("=======================================================")')
      WRITE (*,'(" ")')
   END IF
-  
+
   !***********************************************************
   !* End grid adaptation criteria
   !***********************************************************
@@ -1103,7 +1102,7 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   !* Special Grid adaptation criteria within zone
   !***********************************************************
 
-  CALL zone_wlt_DB(j_lev_a,j_mn)
+  CALL zone_wlt_DB(j_lev,j_mn)
 
   IF( debug_level >= 1 ) THEN
      WRITE (*,'(" ")')
@@ -1144,17 +1143,16 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
 ! for elliptic solver (analytic solution). This needs to be fixed to work
 ! in both cases.
   PRINT *, 'j_lev_old=',j_lev_old
-  CALL indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_lev_a, j_mn, j_mx, 1)
+  CALL indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_lev, j_mn, j_mx, 1)
   PRINT *, 'after indices, j_lev    =',j_lev
   PRINT *, 'after indices, j_lev_a  =',j_lev_a
   PRINT *, 'after indices, j_lev_old=',j_lev_old
   PRINT *, 'after indices, new_grid =',new_grid
 
   PRINT *, 'nwlt_old=',nwlt_old,'nwlt=',nwlt
-  PAUSE
+  !PAUSE
 
   CALL add_ghost_DB
-!!$  PAUSE
 
   CALL indices_DB
 
@@ -1589,13 +1587,13 @@ SUBROUTINE indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_lev_a, j_mn_loca
      ALLOCATE(Nwlt_lev(1:j_mx_local,0:1)) ! allocates only once for all levels up to j_mx_local
      nwlt_old=0
      j_lev_old=0
-     j_lev_a = j_lev ! to mimic db_wrk j_lev_a behaviour
+!!$     j_lev_a = j_lev ! to mimic db_wrk j_lev_a behaviour
   ELSE
      !????????????????????????? HOW DOES THIS WORK IN OLD VERSION OF THE TREE
      !OLEG: possibley can rearrange this
      j_lev_old = j_lev
      nwlt_old = nwlt
-     j_lev = j_lev_a
+!!$     j_lev = j_lev_a
   END IF
   !
   ! ----- Setting nwlt, Nwlt_lev, and inverse mapping ----------------------

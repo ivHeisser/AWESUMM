@@ -994,7 +994,7 @@ void Forest::interpolate_to_box (const Value*const u, const int nwlt, const int 
       float f_tmp_nv = 0;                      // final value for that variable
       for (int i=0; i<=g->LEAVES; ++i)
 	f_tmp_nv += f_tmp[i] *
-	  u[ box[i]->ival[IWLT_I_P] + nwlt * (vars[nv]-1) ];
+	  u[ box[i]->ival[IWLT_I_P] + nwlt * (vars[nv]-1) -1 ];
       f[iii] = f_tmp_nv / delta;
 #ifdef EBUG1
       printf ("f[%d] = %f\n",nv, f[iii]);

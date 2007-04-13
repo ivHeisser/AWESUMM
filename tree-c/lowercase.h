@@ -2,16 +2,19 @@
   Use flag -DDATABASE_INTERFACE_LOWERCASE in the correspondent
   makefile in makefiles.machine_specific/ in order to
   trunsform uppercase interface functions to lowercase
-  (e.g. for the use with xlf compilers, instead of -U for the FORTRAN code)
+  (e.g. for the use with xlf compilers, instead of -U flag for
+  the FORTRAN code, which might produce some complications)
+*/
+#ifndef DATABASE_INTERFACE_LOWERCASE_H
+#define DATABASE_INTERFACE_LOWERCASE_H
+#ifdef DATABASE_INTERFACE_LOWERCASE
 
+/*
+  A quick way to generate list of DB functions:
   grep DB_ interface.h | \
   awk '/DB_/{sub(/^.*DB_/, "#define DB_"); print $1 " " $2 " " tolower($2)}' \
   | sort -u
 */
-#ifndef DATABASE_INTERFACE_LOWERCASE_H
-#define DATABASE_INTERFACE_LOWERCASE_H
-
-#ifdef DATABASE_INTERFACE_LOWERCASE
 #define DB_ADD_NODE db_add_node
 #define DB_AMR_CGNS_WRITE db_amr_cgns_write
 #define DB_AMR_PLOT3D_WRITE db_amr_plot3d_write
@@ -40,10 +43,16 @@
 #define DB_WRITE_AMR_COMMENT db_write_amr_comment
 #define DB_WRITE_DB db_write_db
 
+/*
+  A quick way to generate list of I/O functions:
+  grep "void RES_" io.h | \
+  awk '/RES_/{sub(/^.*RES_/, "#define RES_"); print $1 " " $2 " " tolower($2)}' \
+  | sort -u
+*/
 #define RES_OPEN res_open
 #define RES_WRITE res_write
 #define RES_READ res_read
 #define RES_CLOSE res_close
-#endif
 
+#endif
 #endif /* DATABASE_INTERFACE_LOWERCASE_H */

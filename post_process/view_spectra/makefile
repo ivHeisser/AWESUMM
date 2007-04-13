@@ -7,7 +7,7 @@ include $(TOP)makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 # Define rule to make .o ans .cc.o files
 %.o : $(TOP)%.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
-%.cc.o : $(TOP)tree-c/%.cc
+%.cc.o : $(TOP)tree-c/%.cxx
 	$(CC) $(CCFLAG) -c $< -o $@
 %.local.o: %.local.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@

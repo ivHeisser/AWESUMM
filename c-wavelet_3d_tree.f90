@@ -603,29 +603,19 @@ CONTAINS
   !============================================
 
 
-  SUBROUTINE significant_wlt_DB (leps, ilow, ihigh, j_out, i_c_init)
+  SUBROUTINE significant_wlt_DB (leps, ilow, ihigh, j_lev_old)
     USE precision
     USE wlt_vars
     USE wlt_trns_util_mod ! set xx
     USE additional_nodes
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: ilow, ihigh
+    INTEGER, INTENT (IN) :: ilow, ihigh, j_lev_old
     REAL (pr), DIMENSION(1:ihigh-ilow+1), INTENT (IN) :: leps
-    INTEGER, INTENT(INOUT) :: j_out                               ! to mimic existing
-    LOGICAL, INTENT(INOUT) :: i_c_init                            ! in db_wrk j_lev_a
     INTEGER(pointer_pr) :: c_pointer, c_pointer1
     INTEGER :: j, inum, inum1, inum2,  ii
     INTEGER  :: id
     INTEGER  :: wlt_type, face_type, lnxyz(1:dim)
 
-    IF(i_c_init) THEN             !  --------- all this is only to mimic db_wrk j_lev_a behaviour
-       j_out=MIN (j_lev, j_mx)
-       j_out = MAX (j_out, j_mn-1)
-       IF (j_out <= j_lev .AND. j_out < j_additional_nodes) THEN
-          j_out = MIN( j_lev+1, j_additional_nodes)
-       END IF
-    END IF                        ! ---------
-    
     PRINT *,'start significant_DB'
     PRINT *,'leps:',leps
 
@@ -668,33 +658,20 @@ CONTAINS
        END DO
     END DO
 
-    !j_lev = MIN (j_lev+1, j_mx)
+    j_lev = MIN (j_lev+1, j_mx)
     PRINT *,'finish significant_DB: ',inum,inum1,inum2
     PRINT *, 'j_lev=',j_lev
 
-    IF (i_c_init) THEN        ! ----------------- all this is only to mimic db_wrk j_lev_a behaviour
-       j_out=MIN (j_lev, j_mx)
-       j_out = MAX (j_out, j_mn-1)
-       IF (j_out <= j_lev .AND. j_out < j_additional_nodes) THEN
-          j_out = MIN( j_lev+1, j_additional_nodes)
-       END IF
-       j_out=MIN(j_out+1,j_mx)
-       j_out=MAX(j_out, j_mn-1) ! We set to j_mn-1 because a adjacent level is needed 1 above,!added 5/22/03 DanG
-
-       IF (j_out /= j_lev) THEN
-          lnxyz(1:dim)=mxyz(1:dim)*2**(j_out-1)
-          
-          IF (ALLOCATED(xx)) DEALLOCATE(xx); ALLOCATE(xx(0:MAXVAL(lnxyz),1:dim))
-          IF (ALLOCATED(h)) DEALLOCATE(h); ALLOCATE(h(1:j_out,1:dim) )
-          xx=0.0_pr; h = 0.0_pr;
-          CALL set_xx (xx,h,lnxyz,MAXVAL(lnxyz(1:dim)),j_out)
-       END IF
-       i_c_init=.FALSE.
-       first_call_of_sig_adapt = .FALSE.
-    END IF                    ! -----------------
-
+    IF (j_lev /= j_lev_old) THEN
+       nxyz(1:dim)=mxyz(1:dim)*2**(j_lev-1)
+       IF (ALLOCATED(xx)) DEALLOCATE(xx); ALLOCATE(xx(0:MAXVAL(nxyz),1:dim))
+       IF (ALLOCATED(h)) DEALLOCATE(h); ALLOCATE(h(1:j_lev,1:dim) )
+       xx=0.0_pr; h = 0.0_pr;
+       CALL set_xx (xx,h,nxyz,MAXVAL(nxyz(1:dim)),j_lev)
+    END IF
+    
   END SUBROUTINE significant_wlt_DB
-
+  
   !
   !************ Calculating Adjacent wavelets ***************************
   !
@@ -812,16 +789,16 @@ CONTAINS
     INTEGER :: j_bnd, jj, ii, k, m,  idim, step(1:dim), step_j, step_jj, ncheck, id, id1, num, &
          n_BNDzone, s(0:1), i_l(dim), i_h(dim), jxyz(1:dim), face(1:dim), wlt(1:dim), ZERO(1:dim), &
          ixyz(1:dim), ixyz1(1:dim), nxyz_out(1:dim), &
-         i_p(0:dim), i_p_cube(0:dim), ierr
+         i_p(0:dim), i_p_cube(0:dim), ierr, face_type, wlt_type
     LOGICAL :: check, check1(1:dim)
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1, c_pointer2
     
     ZERO = 0
     n_BNDzone = 2*MAX(MAXVAL(n_prdct),n_diff)+1
     nxyz_out(1:dim) = mxyz(1:dim)*2**(j_out-1)
     PRINT *,'in bnd_zone: nxyz_out=',nxyz_out,'j_out=',j_out
     num = 0
-
+    
     i_p(0) = 1
     i_p_cube(0) = 1
     DO j = j_out, 1, -1
@@ -829,55 +806,119 @@ CONTAINS
        DO i=1,dim
           i_p(i) = i_p(i-1)*(nxyz_out(i)/step_j+1-prd(i))
        END DO
-       DO ii = 1, i_p(dim)
-          ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))*step_j
-          CALL DB_test_node( ixyz(:), j_out, c_pointer )
-          IF (c_pointer /= 0) THEN
-             CALL DB_get_id_by_pointer ( c_pointer, id )
-             IF((BTEST(id,pos_sig).OR.BTEST(id,pos_adj)) .AND. ixyz2j_DB(ixyz(1:dim),j_out) == j  ) THEN 
-                check1 = .FALSE. !.TRUE. if point is in bnd_zone, .FALSE. otherwise
-                DO idim = 1, dim ! idim - direction
-                   s(0) = ( 1 - MIN(INT(ixyz(idim)/(step_j*(n_BNDzone+1))),1) ) * ( 1 - prd(idim) )                    ! low  BNDzone 
-                   s(1) = ( 1 - MIN(INT((nxyz_out(idim) - ixyz(idim)) /(step_j*(n_BNDzone+1))),1) ) * (1 - prd(idim) ) ! high BNDzone
-                   i_l(idim) = MIN( 0*s(0)+ixyz(idim)*(1-s(0)), MAX(0,(nxyz_out(idim)-n_BNDzone*step_j))*s(1)+ixyz(idim)*(1-s(1)) )
-                   i_h(idim) = MAX( MIN(step_j*n_BNDzone,nxyz_out(idim))*s(0)+ixyz(idim)*(1-s(0)), nxyz_out(idim)*s(1)+ixyz(idim)*(1-s(1)) )
-                   check1(idim) = ANY( s(0:1) /= 0)
-                END DO
-                IF( ANY(check1(1:dim)) ) THEN
-                   WHERE (.NOT.check1(1:dim) ) 
-!!$                 i_l(1:dim) = MIN( i_l(1:dim),ixyz(1:dim)-step_j )
-!!$                 i_h(1:dim) = MAX( i_h(1:dim),ixyz(1:dim)+step_j )
-                      i_l(1:dim) = MIN( i_l(1:dim),0 )
-                      i_h(1:dim) = MAX( i_h(1:dim),nxyz_out(1:dim)-prd(1:dim) )
-                   END WHERE
-                   i_l(1:dim)=(1-prd(1:dim))*MAX(ZERO(1:dim),i_l(1:dim)) + prd(1:dim)*i_l(1:dim)
-                   i_h(1:dim)=(1-prd(1:dim))*MIN(nxyz_out(1:dim),i_h(1:dim)) + prd(1:dim)*i_h(1:dim)
-                   i_p_cube(1:dim) = (i_h-i_l)/step_j + 1
-                   DO idim =1, dim
-                      i_p_cube(idim) = i_p_cube(idim-1)*i_p_cube(idim)
-                   END DO
-                   check = .FALSE.
-                   DO m = 1,i_p_cube(dim)
-                      ixyz1(1:dim) = i_l + INT(MOD(m-1,i_p_cube(1:dim))/i_p_cube(0:dim-1))*step_j
-                      ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim)+prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz_out(1:dim),nxyz_out(1:dim))
-                      CALL DB_test_node( ixyz1(:), j_out, c_pointer1 )
-                      IF (c_pointer1 /= 0) THEN
-                         CALL DB_get_id_by_pointer ( c_pointer1, id1 )
-                         IF((BTEST(id1,pos_sig).OR.BTEST(id1,pos_adj)) .AND. ixyz2j_DB(ixyz1(1:dim),j_out) == j ) check = .TRUE.
-                      END IF
-                   END DO
-                   IF(check) THEN
-                      DO m = 1,i_p_cube(dim)
-                         ixyz1(1:dim) = i_l + INT(MOD(m-1,i_p_cube(1:dim))/i_p_cube(0:dim-1))*step_j
-                         ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim)+prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz_out(1:dim),nxyz_out(1:dim))
-                         CALL DB_add_node( ixyz1(1:dim), j_out, ierr, c_pointer, idp(pos_adj), beg_list )
-                         num = num + 1
+
+       DO wlt_type = MIN(j-1,1),2**dim - 1
+          DO face_type = 0, 3**dim - 1
+             CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
+             IF(ii > 0) THEN
+                DO WHILE(c_pointer /= 0)
+                   
+                   CALL DB_get_coordinates_by_pointer( c_pointer, ixyz )
+                   ixyz = ixyz / 2**(j_mx-j_out)
+                   CALL DB_get_id_by_pointer ( c_pointer, id )
+                   IF((BTEST(id,pos_sig).OR.BTEST(id,pos_adj)) .AND. ixyz2j_DB(ixyz(1:dim),j_out) == j  ) THEN
+                      check1 = .FALSE. !.TRUE. if point is in bnd_zone, .FALSE. otherwise
+                      DO idim = 1, dim ! idim - direction
+                         s(0) = ( 1 - MIN(INT(ixyz(idim)/(step_j*(n_BNDzone+1))),1) ) * ( 1 - prd(idim) )                    ! low  BNDzone 
+                         s(1) = ( 1 - MIN(INT((nxyz_out(idim) - ixyz(idim)) /(step_j*(n_BNDzone+1))),1) ) * (1 - prd(idim) ) ! high BNDzone
+                         i_l(idim) = MIN( 0*s(0)+ixyz(idim)*(1-s(0)), MAX(0,(nxyz_out(idim)-n_BNDzone*step_j))*s(1)+ixyz(idim)*(1-s(1)) )
+                         i_h(idim) = MAX( MIN(step_j*n_BNDzone,nxyz_out(idim))*s(0)+ixyz(idim)*(1-s(0)), nxyz_out(idim)*s(1)+ixyz(idim)*(1-s(1)) )
+                         check1(idim) = ANY( s(0:1) /= 0)
                       END DO
+                      IF( ANY(check1(1:dim)) ) THEN
+                         WHERE (.NOT.check1(1:dim) ) 
+                            !  i_l(1:dim) = MIN( i_l(1:dim),ixyz(1:dim)-step_j )
+                            !  i_h(1:dim) = MAX( i_h(1:dim),ixyz(1:dim)+step_j )
+                            i_l(1:dim) = MIN( i_l(1:dim),0 )
+                            i_h(1:dim) = MAX( i_h(1:dim),nxyz_out(1:dim)-prd(1:dim) )
+                         END WHERE
+                         i_l(1:dim)=(1-prd(1:dim))*MAX(ZERO(1:dim),i_l(1:dim)) + prd(1:dim)*i_l(1:dim)
+                         i_h(1:dim)=(1-prd(1:dim))*MIN(nxyz_out(1:dim),i_h(1:dim)) + prd(1:dim)*i_h(1:dim)
+                         i_p_cube(1:dim) = (i_h-i_l)/step_j + 1
+                         DO idim =1, dim
+                            i_p_cube(idim) = i_p_cube(idim-1)*i_p_cube(idim)
+                         END DO
+                         check = .FALSE.
+                         DO m = 1,i_p_cube(dim)
+                            ixyz1(1:dim) = i_l + INT(MOD(m-1,i_p_cube(1:dim))/i_p_cube(0:dim-1))*step_j
+                            ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim)+prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz_out(1:dim),nxyz_out(1:dim))
+                            CALL DB_test_node( ixyz1(:), j_out, c_pointer1 )
+                            IF (c_pointer1 /= 0) THEN
+                               CALL DB_get_id_by_pointer ( c_pointer1, id1 )
+                               IF((BTEST(id1,pos_sig).OR.BTEST(id1,pos_adj)) .AND. ixyz2j_DB(ixyz1(1:dim),j_out) == j ) check = .TRUE.
+                            END IF
+                         END DO
+                         IF(check) THEN
+                            DO m = 1,i_p_cube(dim)
+                               ixyz1(1:dim) = i_l + INT(MOD(m-1,i_p_cube(1:dim))/i_p_cube(0:dim-1))*step_j
+                               ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim)+prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz_out(1:dim),nxyz_out(1:dim))
+                               CALL DB_add_node( ixyz1(1:dim), j_out, ierr, c_pointer1, idp(pos_adj), beg_list )
+                               num = num + 1
+                            END DO
+                         END IF
+                      END IF
                    END IF
-                END IF
+
+                   CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer2,list_sig)
+                   c_pointer = c_pointer2
+                END DO
              END IF
-          END IF
+          END DO
        END DO
+                   
+             
+          
+
+!!$       DO ii = 1, i_p(dim)
+!!$          ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))*step_j
+!!$          CALL DB_test_node( ixyz(:), j_out, c_pointer )
+!!$          IF (c_pointer /= 0) THEN
+!!$             CALL DB_get_id_by_pointer ( c_pointer, id )
+!!$             IF((BTEST(id,pos_sig).OR.BTEST(id,pos_adj)) .AND. ixyz2j_DB(ixyz(1:dim),j_out) == j  ) THEN 
+!!$                check1 = .FALSE. !.TRUE. if point is in bnd_zone, .FALSE. otherwise
+!!$                DO idim = 1, dim ! idim - direction
+!!$                   s(0) = ( 1 - MIN(INT(ixyz(idim)/(step_j*(n_BNDzone+1))),1) ) * ( 1 - prd(idim) )                    ! low  BNDzone 
+!!$                   s(1) = ( 1 - MIN(INT((nxyz_out(idim) - ixyz(idim)) /(step_j*(n_BNDzone+1))),1) ) * (1 - prd(idim) ) ! high BNDzone
+!!$                   i_l(idim) = MIN( 0*s(0)+ixyz(idim)*(1-s(0)), MAX(0,(nxyz_out(idim)-n_BNDzone*step_j))*s(1)+ixyz(idim)*(1-s(1)) )
+!!$                   i_h(idim) = MAX( MIN(step_j*n_BNDzone,nxyz_out(idim))*s(0)+ixyz(idim)*(1-s(0)), nxyz_out(idim)*s(1)+ixyz(idim)*(1-s(1)) )
+!!$                   check1(idim) = ANY( s(0:1) /= 0)
+!!$                END DO
+!!$                IF( ANY(check1(1:dim)) ) THEN
+!!$                   WHERE (.NOT.check1(1:dim) ) 
+!!$                      !  i_l(1:dim) = MIN( i_l(1:dim),ixyz(1:dim)-step_j )
+!!$                      !  i_h(1:dim) = MAX( i_h(1:dim),ixyz(1:dim)+step_j )
+!!$                      i_l(1:dim) = MIN( i_l(1:dim),0 )
+!!$                      i_h(1:dim) = MAX( i_h(1:dim),nxyz_out(1:dim)-prd(1:dim) )
+!!$                   END WHERE
+!!$                   i_l(1:dim)=(1-prd(1:dim))*MAX(ZERO(1:dim),i_l(1:dim)) + prd(1:dim)*i_l(1:dim)
+!!$                   i_h(1:dim)=(1-prd(1:dim))*MIN(nxyz_out(1:dim),i_h(1:dim)) + prd(1:dim)*i_h(1:dim)
+!!$                   i_p_cube(1:dim) = (i_h-i_l)/step_j + 1
+!!$                   DO idim =1, dim
+!!$                      i_p_cube(idim) = i_p_cube(idim-1)*i_p_cube(idim)
+!!$                   END DO
+!!$                   check = .FALSE.
+!!$                   DO m = 1,i_p_cube(dim)
+!!$                      ixyz1(1:dim) = i_l + INT(MOD(m-1,i_p_cube(1:dim))/i_p_cube(0:dim-1))*step_j
+!!$                      ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim)+prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz_out(1:dim),nxyz_out(1:dim))
+!!$                      CALL DB_test_node( ixyz1(:), j_out, c_pointer1 )
+!!$                      IF (c_pointer1 /= 0) THEN
+!!$                         CALL DB_get_id_by_pointer ( c_pointer1, id1 )
+!!$                         IF((BTEST(id1,pos_sig).OR.BTEST(id1,pos_adj)) .AND. ixyz2j_DB(ixyz1(1:dim),j_out) == j ) check = .TRUE.
+!!$                      END IF
+!!$                   END DO
+!!$                   IF(check) THEN
+!!$                      DO m = 1,i_p_cube(dim)
+!!$                         ixyz1(1:dim) = i_l + INT(MOD(m-1,i_p_cube(1:dim))/i_p_cube(0:dim-1))*step_j
+!!$                         ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim)+prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz_out(1:dim),nxyz_out(1:dim))
+!!$                         CALL DB_add_node( ixyz1(1:dim), j_out, ierr, c_pointer, idp(pos_adj), beg_list )
+!!$                         num = num + 1
+!!$                      END DO
+!!$                   END IF
+!!$                END IF
+!!$             END IF
+!!$          END IF
+!!$       END DO
+
     END DO
 
     PRINT *,'in bnd_zone: num=',num

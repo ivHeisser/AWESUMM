@@ -17,7 +17,7 @@
 #endif
 
 #ifdef CGNS_LIB
-#include "cgnslib.h"
+#include "cgnslib.h"     // for res2vis CGNS output
 #endif
 
 
@@ -1906,6 +1906,17 @@ void AMR::interpolate (const Value*const u, const int nwlt, const int add_var_ma
 	  printf (")");
 	}
 	printf ("]\n");
+	for (int i=0; i<=g->LEAVES; ++i)
+	  printf ("%d ",box[i]->ival[IWLT_I_P]);
+	printf ("\n");
+	printf ("f->test_amr_node=%d\n",f->test_amr_box ( box, box[1]->ii[0]-box[0]->ii[0], fxyz, xx, true));
+	printf ("u(1:%d,1) = [ ",nwlt);
+// 	 for (int i=0; i<=g->LEAVES; ++i) {
+// 	  if (
+// 	  printf ("%f ",u[box[i]->ival[IWLT_I_P]]);
+// 	}
+	printf ("] \n");
+	printf ("nwlt=%d\n",nwlt);
 #endif
 	
 	// second variable to be deleted from f->interpolate_to_box()

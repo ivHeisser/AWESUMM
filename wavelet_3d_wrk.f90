@@ -4524,7 +4524,7 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   PRINT *, 'after indices, new_grid =',new_grid
 
   PRINT *, 'nwlt_old=',nwlt_old,'nwlt=',nwlt
-  PAUSE
+  !PAUSE
 
   IF( debug_level >= 1 ) nwlt_new = COUNT(i_d)
 

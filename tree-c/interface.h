@@ -43,7 +43,7 @@ extern "C"
     and all "ghost" are in another */
   void DB_UPDATE_TYPE_LEVEL ();
   /*----------------------------------------------------------------------
-    Move nodes with 0 id from sig/adj type-level list to ghost list */
+    Move nodes with 0 (or OLD) id from sig/adj type-level list to ghost list */
   void DB_MOVE_ZERO_SIG_TO_GHO ();
   /*----------------------------------------------------------------------
     Clean the nodes marked by ID==to_be_deleted */
