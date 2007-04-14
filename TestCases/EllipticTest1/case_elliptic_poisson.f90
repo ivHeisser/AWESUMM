@@ -353,22 +353,20 @@ CONTAINS
        END DO
     END IF
 
-!!$    PRINT *, 'nbnd=',nbnd,'nb=',nb,'nlocal=',nlocal
-!!$    PRINT *, 'f=',f(:,1:ne_local)
-!!$    STOP 'in user_initial_conditions'
-!!$    CALL Linsolve (u(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_u)  !
-!!$    PRINT *, 'u=',u(:,1:ne_local), 'f=',f(:,1:ne_local) , 'nlocal=', nlocal, 'ne_local=',ne_local
-!!$    STOP 'in user_initial_conditions'
-     IF( dim == 1 ) THEN
-        u(:,1) =exp(-0.5_pr*(x(:,1)-x0_loc(1))**2/nu_loc(0))&
-               +exp(-0.5_pr*xp(:,1)**2/nu_loc(1))
-     ELSE IF( dim == 2 ) THEN
-        u(:,1) =exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2)/nu_loc(0))&
-               +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)))
-     ELSE IF( dim == 3 ) THEN
-        u(:,1) =exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2+  (x(:,3)-x0_loc(3))**2)/nu_loc(0))&
-               +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)+xp(:,3)**2/nu_loc(3)))
-     END IF
+
+    CALL Linsolve (u(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_u)  !
+    PRINT *, 'u=',u(:,1:ne_local), 'f=',f(:,1:ne_local) , 'nlocal=', nlocal, 'ne_local=',ne_local
+    STOP 'in user_initial_conditions'
+!!$     IF( dim == 1 ) THEN
+!!$        u(:,1) =exp(-0.5_pr*(x(:,1)-x0_loc(1))**2/nu_loc(0))&
+!!$               +exp(-0.5_pr*xp(:,1)**2/nu_loc(1))
+!!$     ELSE IF( dim == 2 ) THEN
+!!$        u(:,1) =exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2)/nu_loc(0))&
+!!$               +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)))
+!!$     ELSE IF( dim == 3 ) THEN
+!!$        u(:,1) =exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2+  (x(:,3)-x0_loc(3))**2)/nu_loc(0))&
+!!$               +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)+xp(:,3)**2/nu_loc(3)))
+!!$     END IF
 
   END SUBROUTINE user_initial_conditions
 

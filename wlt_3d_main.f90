@@ -563,7 +563,7 @@ PROGRAM wavelet_transform
            PRINT *,''
            PRINT *,'===================================================='
            PRINT *,'== After adapting grid                            =='
-!!$           CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,0) .AND. n_var_interpolate(:,0)) )
+           CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,0) .AND. n_var_interpolate(:,0)) )
         END IF
 
         !

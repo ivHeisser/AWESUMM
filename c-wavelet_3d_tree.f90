@@ -1660,50 +1660,61 @@ CONTAINS
 
   END SUBROUTINE wlt_diff_aux_DB
 
-  SUBROUTINE diff_diag_aux_DB (max_nxyz, du, wghd_in, nlocal, j_in, meth, meth1, order)
+  SUBROUTINE diff_diag_aux_DB ( du, nlocal, j_in, meth, meth1, order)
     USE precision
     USE wlt_trns_vars     ! indx_DB
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: max_nxyz, nlocal, j_in, meth, meth1, order
+    INTEGER, INTENT (IN) :: nlocal, j_in, meth, meth1, order
     REAL (pr), DIMENSION (1:nlocal,dim),   INTENT (INOUT) :: du
-    REAL (pr), INTENT (IN) :: wghd_in( -2*n_diff-1:2*n_diff+1,0:max_nxyz,j_lev,0:n_df,1:3 )
     INTEGER(pointer_pr) :: c_pointer, c_pointer1
     INTEGER  :: iD
-    INTEGER  :: wlt_type, face_type, j, j_df, j_df_l, j_df_h
-    INTEGER :: idim, step, step_lev
-    INTEGER, DIMENSION (dim) :: ixyz
-    iD = 0
-    ixyz = 0
-    IF(ORDER == 2) iD=4
+    INTEGER  :: wlt_type, face_type, j, jj, j_df, j_df_l, j_df_h
+    INTEGER :: idim, step, step_lev, ixyz(dim), ipm, ii, iloc
+    INTEGER, PARAMETER :: first_order = 1
 
-!!$  IF(ORDER < 3) THEN
-!!$     DO k = lv_in(j_in-1)+1, lv_in(j_in)
-!!$        i = nlv_in(1,k)
-!!$        ixyz(1:dim) = nlv_in(2:1+dim,k)
-!!$        DO idim = 1, dim
-!!$           du(i,idim) = wghd_in(0,ixyz(idim),j_in,meth,idim)
-!!$        END DO
-!!$     END DO
-!!$  ELSE IF(ORDER == 3) THEN
-!!$     nD=n_diff
-!!$     DO k = lv_in(j_in-1)+1, lv_in(j_in)
-!!$        i = nlv_in(1,k)
-!!$        ixyz(1:dim) = nlv_in(2:1+dim,k)
-!!$        DO idim = 1,dim
-!!$           nxj = mxyz(idim)*2**(j_in-1)
-!!$           ! some weight are zero by definition in [-2nD-1,2nD+1]
-!!$           ih   = ixyz(idim)/2**(j_lev-j_in)
-!!$           ix_l=(1-prd(idim))*MAX(-2*nD-1,-ih) + prd(idim)*(-2*nD-1)
-!!$           ix_h=(1-prd(idim))*MIN(2*nD+1,nxj-ih) + prd(idim)*(2*nD+1)
-!!$           du(i,idim) = 0.0_pr
-!!$           DO l = ix_l, ix_h
-!!$              ixl = ixyz(idim)+l*2**(j_lev-j_in)
-!!$              ixl = (1-prd(idim))*ixl + prd(idim)*MOD(ixl+9*nxyz(idim),nxyz(idim))
-!!$              du(i,idim) = du(i,idim)+ wghd_in(l,ixyz(idim),j_in,meth,idim)*wghd_in(-l,ixl,j_in,meth1,idim)
-!!$           END DO
-!!$        END DO
-!!$     END DO
-!!$  END IF
+    PRINT *, 'ORDER =',order
+    
+    DO jj = 1,MIN(j_in,j_lev)
+       step_lev  = 2**(j_mx-j_lev)
+       step  = 2**(j_mx-jj)
+       IF( jj < j_in) THEN
+          j_df_l = jj
+          j_df_h = jj
+       ELSE
+          j_df_l = jj
+          j_df_h = j_lev
+       END IF
+       DO j = 1, jj
+          DO wlt_type = MIN(j-1,1),2**dim-1
+             DO face_type = 0, 3**dim - 1
+                DO j_df = j_df_l, j_df_h
+                   DO ii = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                      c_pointer = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%nptr
+                      iloc = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i + indx_DB(j_in,wlt_type,face_type,j)%shift
+                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
+                      IF(order < 3) THEN
+                         DO idim = 1,dim
+                            du(iloc,idim) = wgh_df_DB(0,ixyz_DB(idim),jj,meth,order,idim)
+                         END DO
+                      ELSE IF(order == 3) THEN
+                         DO idim = 1,dim
+                            i_l(idim)  = MAX(lh_diff(meth, first_order, low_limit,  jj, ixyz_DB(idim), idim), &
+                                             -lh_diff(meth1, first_order, high_limit, jj, ixyz_DB(idim), idim) )
+                            i_h(idim)  = MIN(lh_diff(meth, first_order, high_limit, jj, ixyz_DB(idim), idim), &
+                                            -lh_diff(meth1, first_order, low_limit,  jj, ixyz_DB(idim), idim) )
+                            du(iloc,idim) = 0.0_pr
+                            DO ipm = i_l(idim),i_h(idim)
+                               du(iloc,idim) = du(iloc,idim) + wgh_df_DB( ipm,ixyz_DB(idim),jj,meth, first_order,idim)* &
+                                                               wgh_df_DB(-ipm,ixyz_DB(idim),jj,meth1,first_order,idim)
+                            END DO
+                         END DO
+                      END IF
+                   END DO
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
 
   END SUBROUTINE diff_diag_aux_DB
 

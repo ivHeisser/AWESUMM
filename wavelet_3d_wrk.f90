@@ -648,8 +648,8 @@ SUBROUTINE c_diff_diag( du, d2u, j_in, nlocal, meth, meth1, ID)
   INTEGER :: j
   INTEGER :: ibndr, trnsf_type
 
+  print *, 'j_in,j_full,j_lev = ',j_in,j_full,j_lev; pause
   trnsf_type = 0
-
 !
 !----------------  inverse transform ----------------------
 !
@@ -676,6 +676,9 @@ SUBROUTINE c_diff_diag( du, d2u, j_in, nlocal, meth, meth1, ID)
         IF(j == j_in) CALL diff_diag_aux (MAXVAL(nxyz), d2uh, wgh_df, lvj, nlvj, nlvjD, nwltj, j, meth, meth1, 3)
      END IF
   END DO
+  PRINT *, 'duh',duh
+  PRINT *, 'd2uh',d2uh
+  STOP 'in c_diff_diag'
 
   IF(INT(ABS(ID)/10) == 1 ) THEN
      du(1:lv_intrnl(j_in),1:dim)=duh(1:lv_intrnl(j_in),1:dim)
@@ -849,6 +852,8 @@ SUBROUTINE diff_diag_aux (max_nxyz, du, wghd_in, lv_in, nlv_in, nlvD_in, len_nlv
   iD = 0
   ixyz = 0
   IF(ORDER == 2) iD=4
+
+  PRINT *, 'ORDER =',order
 
   IF(ORDER < 3) THEN
      DO k = lv_in(j_in-1)+1, lv_in(j_in)

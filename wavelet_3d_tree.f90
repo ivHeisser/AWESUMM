@@ -456,35 +456,36 @@ SUBROUTINE c_diff_diag( du, d2u, j_in, nlocal, meth, meth1, ID)
   INTEGER :: j
   INTEGER :: ibndr
 
+  print *, 'j_in,j_full,j_lev = ',j_in,j_full,j_lev; pause
 !
 !----------------  inverse transform ----------------------
 !
-!!$  DO j = MIN(j_in,j_full),MIN(j_in,j_lev)
-!!$     !
-!!$     !----------------- Calculation of first derivative ---------------
-!!$     !
-!!$     IF(INT(ABS(ID)/10) == 1) THEN
-!!$        IF(j < j_in)  CALL diff_diag_aux_DB (MAXVAL(nxyz), duh, wgh_df, nwlt, j, meth, meth, 1)
-!!$        IF(j == j_in) CALL diff_diag_aux_DB (MAXVAL(nxyz), duh, wgh_df, nwltj, j, meth, meth, 1)
-!!$     END IF
-!!$     !
-!!$     !----------------- Calculation of second derivative D^2 ---------------
-!!$     !
-!!$     IF(MOD(ID,10) == 1 .AND. ID > 0) THEN
-!!$        IF(j < j_in)  CALL diff_diag_aux_DB (MAXVAL(nxyz), d2uh, wgh_d2f, nwlt, j, meth, meth, 2)
-!!$        IF(j == j_in) CALL diff_diag_aux_DB (MAXVAL(nxyz), d2uh, wgh_d2f, nwltj, j, meth, meth, 2)
-!!$     END IF
-!!$     !
-!!$     !----------------- Calculation of second derivative DD ---------------
-!!$     !
-!!$     IF(MOD(-ID,10) == 1 .AND. ID < 0) THEN
-!!$        IF(j < j_in)  CALL diff_diag_aux_DB (MAXVAL(nxyz), d2uh, wgh_df, nwlt, j, meth, meth1, 3)
-!!$        IF(j == j_in) CALL diff_diag_aux_DB (MAXVAL(nxyz), d2uh, wgh_df, nwltj, j, meth, meth1, 3)
-!!$     END IF
-!!$  END DO
-!!$  PRINT *, 'duh',duh
-!!$  PRINT *, 'd2uh',d2uh
-!!$  STOP 'in c_diff_diag'
+  DO j = MIN(j_in,j_full),MIN(j_in,j_lev)
+     !
+     !----------------- Calculation of first derivative ---------------
+     !
+     IF(INT(ABS(ID)/10) == 1) THEN
+        IF(j < j_in)  CALL diff_diag_aux_DB ( duh, nwlt, j, meth, meth, 1)
+        IF(j == j_in) CALL diff_diag_aux_DB ( duh, nwltj, j, meth, meth, 1)
+     END IF
+     !
+     !----------------- Calculation of second derivative D^2 ---------------
+     !
+     IF(MOD(ID,10) == 1 .AND. ID > 0) THEN
+        IF(j < j_in)  CALL diff_diag_aux_DB ( d2uh, nwlt, j, meth, meth, 2)
+        IF(j == j_in) CALL diff_diag_aux_DB ( d2uh, nwltj, j, meth, meth, 2)
+     END IF
+     !
+     !----------------- Calculation of second derivative DD ---------------
+     !
+     IF(MOD(-ID,10) == 1 .AND. ID < 0) THEN
+        IF(j < j_in)  CALL diff_diag_aux_DB ( d2uh, nwlt, j, meth, meth1, 3)
+        IF(j == j_in) CALL diff_diag_aux_DB ( d2uh, nwltj, j, meth, meth1, 3)
+     END IF
+  END DO
+  PRINT *, 'duh',duh
+  PRINT *, 'd2uh',d2uh
+  STOP 'in c_diff_diag'
 
 !!$  IF(INT(ABS(ID)/10) == 1 ) THEN
 !!$     du(1:lv_intrnl(j_in),1:dim)=duh(1:lv_intrnl(j_in),1:dim)
@@ -1727,6 +1728,15 @@ SUBROUTINE indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_lev_a, j_mn_loca
      WRITE(*,'("ERROR: j_lev>j_mx")')
      STOP
   END IF
+  
+  j_full=j_lev                                                             ! set j_full (for derivative calculations)
+!!$  DO WHILE(lv(j_full) /= 0 .AND. j_full>1)                              ! similar to db_wrk indices
+  DO WHILE(  Nwlt_lev(j_full,0) /= 0 &
+       .AND. Nwlt_lev(j_full,1) /= 0 .AND. j_full>1)
+     j_full=j_full-1
+  END DO
+  j_full = MAX(1,j_full-1)
+  
   
   WRITE (*,'("ireg=",I1,", j_lev=",I3,", nwlt/old=",I8,"/",I8,", new_grid=",L)') &
        ireg, j_lev, nwlt, nwlt_old, new_grid
