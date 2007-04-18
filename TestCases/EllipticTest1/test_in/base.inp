@@ -29,8 +29,8 @@ IC_filename = ''
 
 Data_file_format = F    #  T = formatted, F = unformatted
 
-coord_min =  -1.0, -1.0, -5.0 	                #  XMIN, YMIN, ZMIN, etc
-coord_max =   1.0,  1.0,  4.0		 	#  XMAX, YMAX, ZMAX, etc
+coord_min =  -1.0, -1.0, -1.0 	                #  XMIN, YMIN, ZMIN, etc
+coord_max =   1.0,  1.0,  1.0		 	#  XMAX, YMAX, ZMAX, etc
 
 coord_zone_min = -1e+10, -1e+10, -1e+10,  # XMINzone, etc
 coord_zone_max =  1e+10 , 1e+10 , 1e+10 ,	# XMAXzone, etc
@@ -141,4 +141,10 @@ n_additional_patches = 8                        #  n_additional_patches
 x_patches = -2.,  3.,  3.,  2., 2., 0., 0., -2. #  x-coordinates for additioanl patches
 y_patches = -2., -2., -1., -1., 3., 3., 2.,  2. #  y-coordinates for additioanl patches
 
-debug_level = 3
+# bit flag to print debugging information:
+# 1
+# 2
+# 4  - print statistics after each internal subroutine call from adapt_grid
+# 8
+    debug_level = 15
+

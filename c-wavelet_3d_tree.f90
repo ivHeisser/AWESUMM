@@ -616,8 +616,7 @@ CONTAINS
     INTEGER  :: id
     INTEGER  :: wlt_type, face_type, lnxyz(1:dim)
 
-    PRINT *,'start significant_DB'
-    PRINT *,'leps:',leps
+    PRINT *,'start significant_DB','leps:',leps
 
     inum = 0
     inum1 = 0
@@ -658,13 +657,13 @@ CONTAINS
        END DO
     END DO
 
-    PRINT *, 'j_lev=',j_lev
+!!$    PRINT *, 'j_lev=',j_lev
     j_lev = MIN (j_lev+1, j_mx)
     IF (j_lev <= j_lev_old .AND. j_lev < j_additional_nodes) THEN
        j_lev = MIN( j_lev_old+1, j_additional_nodes, j_mx)
     END IF
     PRINT *,'finish significant_DB: ',inum,inum1,inum2
-    PRINT *, 'j_lev=',j_lev
+!!$    PRINT *, 'j_lev=',j_lev
 
     IF (j_lev /= j_lev_old) THEN
        nxyz(1:dim)=mxyz(1:dim)*2**(j_lev-1)
@@ -800,7 +799,7 @@ CONTAINS
     ZERO = 0
     n_BNDzone = 2*MAX(MAXVAL(n_prdct),n_diff)+1
     nxyz_out(1:dim) = mxyz(1:dim)*2**(j_out-1)
-    PRINT *,'in bnd_zone: nxyz_out=',nxyz_out,'j_out=',j_out
+!!$    PRINT *,'in bnd_zone: nxyz_out=',nxyz_out,'j_out=',j_out
     num = 0
     
     i_p(0) = 1
@@ -987,7 +986,6 @@ CONTAINS
           END DO
        END DO
     END DO
-    PRINT *, 'num1=',num1,'num1p=',num1p
 
     !---------- include all points  j <= j_zone ------------------
     step = 2**(j_mx - j_zone)
@@ -1000,11 +998,11 @@ CONTAINS
        CALL set_id(ixyz,j_mx,pos_adj,end_list)
        num2 = num2 + 1
     END DO
-
-  !CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list
-
-  PRINT *, 'num2=',num2
-
+    
+    !CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list
+    
+    PRINT *, 'in zone_wlt_DB: num1=',num1,'num1p=',num1p,'num2=',num2
+    
   END SUBROUTINE zone_wlt_DB
 
   SUBROUTINE reconstr_check_DB (wlt_fmly, trnsf_type, pos_l, pos_h)
@@ -1098,10 +1096,8 @@ CONTAINS
 
     CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list
 
-    PRINT *, 'SUBRTOUTINE add_ghost: ','j_lev=',j_lev, ' j_lev=',j_lev
-    !PAUSE
 
-    PRINT *, 'starting add_ghost_DB'
+    PRINT *, 'starting add_ghost_DB','j_lev=',j_lev
     num = 0
     list = list_sig
     DO j = 1,j_lev
@@ -1676,7 +1672,6 @@ CONTAINS
     INTEGER :: idim, step, step_lev, ixyz(dim), ipm, ii, iloc
     INTEGER, PARAMETER :: first_order = 1
 
-    PRINT *, 'ORDER =',order
     
     DO jj = 1,MIN(j_in,j_lev)
        step_lev  = 2**(j_mx-j_lev)

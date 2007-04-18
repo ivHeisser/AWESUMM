@@ -869,7 +869,7 @@ PROGRAM wavelet_transform
      ! because in db versions the wlt coeffients are not restored to u at this point.
      ! (See lart arg of c_wlt_trns_mask() in call above: DO_NOT_UPDATE_U_FROM_DB
      !
-     IF ( TYPE_DB == DB_TYPE_WRK .AND. debug_level == 2) THEN
+     IF ( TYPE_DB == DB_TYPE_WRK .AND. debug_level .GE. 2) THEN
         DO i=1,n_var
            WRITE (*,'(I4,A,F15.5,A,3(F15.5,1X) )') &
                 i,' scl=',scl(i),' COEFminmax=',MINVAL(u(1:nwlt,i)),MAXVAL(u(1:nwlt,i)),MAXVAL(ABS(u(1:nwlt,i)))

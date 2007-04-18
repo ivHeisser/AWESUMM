@@ -219,9 +219,6 @@ CONTAINS
           i_exact = i_exact + 1
           IF( l_n_var_exact_soln(ie)  ) THEN
 
-
-
-
              ! now find relative error
              !--L2 error 
              error_scale = SUM(u_ex_loc(:,n_var_index(ie))**2.0_pr*dA)
