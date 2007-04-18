@@ -21,8 +21,8 @@ CONTAINS
   SUBROUTINE initialize_additional_nodes
     IMPLICIT NONE
     INTEGER :: i, ip, idim
-    additional_nodes_initialized = .FALSE.
 
+    additional_nodes_initialized = .FALSE.
     !----------------- points hardwired here, in future release will be input parameters
     ! 2D case only
     IF( additional_nodes_active ) THEN
@@ -37,6 +37,7 @@ CONTAINS
              STOP
           END IF
        END DO
+       additional_nodes_initialized = .TRUE.
     END IF
 
   END SUBROUTINE initialize_additional_nodes
@@ -63,6 +64,7 @@ CONTAINS
        DO i = 1, n_additional_patches
           DO idim = 1, dim
              i_patch(idim,i) = (MINLOC( ABS(xx(0:nxyz_out(idim):step,idim) - x_additional_vec(i,idim)), DIM = 1  ) - 1 )
+             PRINT *,  i_patch(idim,i), size(xx(:,1)), size(xx(:,2)), nxyz_out
           END DO
        END DO
        DO i = 1, n_additional_patches
@@ -78,6 +80,7 @@ CONTAINS
        IF(ALLOCATED(ixyz_additional_nodes)) DEALLOCATE(ixyz_additional_nodes)
        ALLOCATE(ixyz_additional_nodes(1:dim,n_additional_nodes))
 
+       
        l = 0
        DO i = 1, n_additional_patches
           ip = MOD(i,n_additional_patches)+1
@@ -93,6 +96,10 @@ CONTAINS
 
     ixyz_additional_nodes(1:dim,1:n_additional_nodes) = step * ixyz_additional_nodes(1:dim,1:n_additional_nodes)
 
+    PRINT *, 'patches:',n_additional_patches, n_patch
+    PRINT *, 'additional_nodes:',n_additional_nodes
+    PRINT *, ixyz_additional_nodes(1:dim,1:n_additional_nodes)
+    PAUSE
 
   END SUBROUTINE add_additional_nodes
 

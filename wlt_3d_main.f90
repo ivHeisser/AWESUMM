@@ -425,7 +425,7 @@ PROGRAM wavelet_transform
            PRINT *,''
            PRINT *,'===================================================='
            PRINT *,'== Before adapting grid                           =='
-!!$           CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,0) .AND. n_var_interpolate(:,0)) )
+           CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,0) .AND. n_var_interpolate(:,0)) )
         END IF
 
         !
@@ -506,6 +506,7 @@ PROGRAM wavelet_transform
 
         !--Save the solution at the most recent time step
         CALL save_solution(nwlt, n_var, scl, 0)
+        !STOP 'in main after save_solution'
 
         !************ Analyzing wavelet coefficients ***************
         !*        Start grid adaptation criteria                   *
@@ -565,6 +566,8 @@ PROGRAM wavelet_transform
            PRINT *,'== After adapting grid                            =='
            CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,0) .AND. n_var_interpolate(:,0)) )
         END IF
+        PRINT *, MAXVAL(u-u_ex), MINVAL(u-u_ex)
+        !STOP
 
         !
         ! Write to log file during initial adaptation

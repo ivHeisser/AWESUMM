@@ -1,6 +1,6 @@
 MODULE user_case
-!
-! Case elliptic poisson 
+  !
+  ! Case elliptic poisson 
   USE precision
   USE wlt_vars
   USE wavelet_filters_mod
@@ -33,7 +33,7 @@ MODULE user_case
   REAL(pr)  :: theta_loc(1:3)   !oriantation of axis for ellipsoid 
   REAL(pr)  :: nu_loc(0:3)      ! scales for principal axis of ellipsiod
   REAL(pr)  :: x1_loc(1:3), x0_loc(1:3)
-!  REAL(pr)  :: xp
+  !  REAL(pr)  :: xp
 
   LOGICAL :: divgrad
 CONTAINS
@@ -120,7 +120,7 @@ CONTAINS
     ! setup which components we have an exact solution for
     !
     n_var_exact_soln(:,0:1) = .TRUE.
- 
+
 
 
     !
@@ -129,8 +129,8 @@ CONTAINS
     n_var_save(1) = .TRUE. ! save all for restarting code
 
 
-	! Setup which variables are required on restart
-	!
+    ! Setup which variables are required on restart
+    !
     n_var_req_restart = .FALSE.
     n_var_req_restart(1:n_integrated) = .TRUE.
     !
@@ -149,9 +149,9 @@ CONTAINS
     n_var_exact = 1 ! MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
 
     !
-	! Setup a scaleCoeff array of we want to tweak the scaling of a variable
-	! ( if scaleCoeff < 1.0 then more points will be added to grid 
-	!
+    ! Setup a scaleCoeff array of we want to tweak the scaling of a variable
+    ! ( if scaleCoeff < 1.0 then more points will be added to grid 
+    !
     ALLOCATE ( scaleCoeff(1:n_var), Umn(1:n_var) )
     scaleCoeff = 1.0_pr
 
@@ -211,22 +211,50 @@ CONTAINS
     REAL(pr) :: xp(nlocal,1:dim)
 
     !set variables by hand
+<<<<<<< .mine
+    IF(dim == 1) THEN
+       theta_loc(1:dim) = (/ -45.0_pr /)/1.8e2_pr*pi   !oriantation of axis for ellipsoid 
+       nu_loc(0:dim)    = (/ 0.01_pr , 0.04_pr   /)  ! scales for principal axis of ellipsiod
+       x0_loc(1:dim)    = (/-0.4_pr  /)
+       x1_loc(1:dim)    = (/ 0.1_pr  /)
+    ELSE IF(dim == 2) THEN
+=======
      IF(dim == 1) THEN
        theta_loc(1:dim) = (/ -45.0_pr /)/1.8e2_pr*pi   !oriantation of axis for ellipsoid 
        nu_loc(0:dim)    = (/ 0.01_pr , 0.04_pr   /)  ! scales for principal axis of ellipsiod
        x0_loc(1:dim)    = (/-0.4_pr  /)
        x1_loc(1:dim)    = (/ 0.1_pr  /)
     ELSE IF(dim == 2) THEN
+>>>>>>> .r206
        theta_loc(1:dim) = (/ -45.0_pr , -30.0_pr /)/1.8e2_pr*pi   !oriantation of axis for ellipsoid 
        nu_loc(0:dim)    = (/ 0.01_pr , 0.04_pr  , 0.01_pr /)  ! scales for principal axis of ellipsiod
-       x0_loc(1:dim)    = (/-0.4_pr , -0.6_pr /)
-       x1_loc(1:dim)    = (/ 0.1_pr ,  0.15_pr /)
+       x0_loc(1:dim)    = (/-0.5_pr , -0.5_pr /)
+       x1_loc(1:dim)    = (/ 0.1_pr ,  0.1_pr /)
     ELSE
        theta_loc(1:dim) = (/ 45.0_pr , -45.0_pr , 30.0_pr /)/1.8e2_pr*pi   !oriantation of axis for ellipsoid 
        nu_loc(0:dim)    = (/ 0.05_pr , 0.05_pr  , 0.02_pr , 0.5_pr /)  ! scales for principal axis of ellipsiod
        x0_loc(1:dim)    = (/ -0.5_pr , -0.5_pr  ,-0.5_pr /)
        x1_loc(1:dim)    = (/ 0.2_pr  , 0.15_pr  , 0.1_pr /)
     END IF
+<<<<<<< .mine
+    ! set Initial Conditions
+    IF( dim == 1) THEN 
+       xp(:,1) =  (x(:,1)-x1_loc(1)) 
+    ELSE IF( dim == 2) THEN 
+       xp(:,1) =  (x(:,1)-x1_loc(1)) * COS(theta_loc(1))+ (x(:,2)-x1_loc(2)) * SIN(theta_loc(1))
+       xp(:,2) = -(x(:,1)-x1_loc(1)) * SIN(theta_loc(1))+ (x(:,2)-x1_loc(2)) * COS(theta_loc(1))
+    ELSE
+       xp(:,1) = ( COS(theta_loc(3))*COS(theta_loc(2))*COS(theta_loc(1))-SIN(theta_loc(3))*SIN(theta_loc(1)))*(x(:,1)-x1_loc(1)) &
+            + ( COS(theta_loc(3))*COS(theta_loc(2))*SIN(theta_loc(1))+SIN(theta_loc(3))*SIN(theta_loc(1)))*(x(:,2)-x1_loc(2)) &
+            -   COS(theta_loc(3))*SIN(theta_loc(2))*(x(:,3)-x1_loc(3)) 
+       xp(:,2) = (-SIN(theta_loc(3))*COS(theta_loc(2))*COS(theta_loc(1))-COS(theta_loc(3))*SIN(theta_loc(1)))*(x(:,1)-x1_loc(1)) &
+            + (-SIN(theta_loc(3))*COS(theta_loc(2))*SIN(theta_loc(1))+COS(theta_loc(3))*COS(theta_loc(1)))*(x(:,2)-x1_loc(2)) &
+            +   SIN(theta_loc(3))*SIN(theta_loc(2))*(x(:,3)-x1_loc(3)) 
+       xp(:,3) =   SIN(theta_loc(2))*COS(theta_loc(1))*(x(:,1)-x1_loc(1)) &
+            +   SIN(theta_loc(2))*SIN(theta_loc(1))*(x(:,2)-x1_loc(2)) &
+            +   COS(theta_loc(2))*(x(:,3)-x1_loc(3)) 
+    END IF
+=======
    ! set Initial Conditions
   IF( dim == 1) THEN 
      xp(:,1) =  (x(:,1)-x1_loc(1)) 
@@ -244,7 +272,20 @@ CONTAINS
          +   SIN(theta_loc(2))*SIN(theta_loc(1))*(x(:,2)-x1_loc(2)) &
          +   COS(theta_loc(2))*(x(:,3)-x1_loc(3)) 
   END IF
+>>>>>>> .r206
 
+<<<<<<< .mine
+    IF( dim == 1 ) THEN
+       u(:,1) = 1.0_pr + exp(-0.5_pr*(x(:,1)-x0_loc(1))**2/nu_loc(0))&
+            +exp(-0.5_pr*xp(:,1)**2/nu_loc(1))
+    ELSE IF( dim == 2 ) THEN
+       u(:,1) = 1.0_pr + exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2)/nu_loc(0)) &
+            +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)))
+    ELSE IF( dim == 3 ) THEN
+       u(:,1) = 1.0_pr +exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2+  (x(:,3)-x0_loc(3))**2)/nu_loc(0))&
+            +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)+xp(:,3)**2/nu_loc(3)))
+    END IF
+=======
      IF( dim == 1 ) THEN
         u(:,1) = 1.0_pr + exp(-0.5_pr*(x(:,1)-x0_loc(1))**2/nu_loc(0))&
                +exp(-0.5_pr*xp(:,1)**2/nu_loc(1))
@@ -255,9 +296,9 @@ CONTAINS
         u(:,1) = 1.0_pr +exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2+  (x(:,3)-x0_loc(3))**2)/nu_loc(0))&
                +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)+xp(:,3)**2/nu_loc(3)))
      END IF
+>>>>>>> .r206
 
-
-   
+    PRINT *, 'in user_exact_soln min/max U:', MINVAL(u), MAXVAL(u)
 
   END SUBROUTINE  user_exact_soln
 
@@ -274,6 +315,7 @@ CONTAINS
     INTEGER :: i, nb, idim !TEST
     INTEGER, DIMENSION(ne_local) :: clip
 
+
     clip = 0 !no clipping for Dirichlet BC
     scl_u = 1.0_pr
     !
@@ -282,12 +324,21 @@ CONTAINS
     Umn = 0.0_pr
 
     !set variables by hand
+<<<<<<< .mine
+    IF(dim == 1) THEN
+       theta_loc(1:dim) = (/ -45.0_pr /)/1.8e2_pr*pi   !oriantation of axis for ellipsoid 
+       nu_loc(0:dim)    = (/ 0.01_pr , 0.04_pr   /)  ! scales for principal axis of ellipsiod
+       x0_loc(1:dim)    = (/-0.4_pr  /)
+       x1_loc(1:dim)    = (/ 0.1_pr  /)
+    ELSE IF(dim == 2) THEN
+=======
     IF( dim == 1) THEN 
        theta_loc(1:dim) = (/ -45.0_pr  /)/1.8e2_pr*pi   !oriantation of axis for ellipsoid 
        nu_loc(0:dim)    = (/ 0.01_pr , 0.04_pr   /)  ! scales for principal axis of ellipsiod
        x0_loc(1:dim)    = (/-0.5_pr  /)
        x1_loc(1:dim)    = (/ 0.1_pr  /)
     ELSE IF(dim == 2) THEN
+>>>>>>> .r206
        theta_loc(1:dim) = (/ -45.0_pr , -30.0_pr /)/1.8e2_pr*pi   !oriantation of axis for ellipsoid 
        nu_loc(0:dim)    = (/ 0.01_pr , 0.04_pr  , 0.01_pr /)  ! scales for principal axis of ellipsiod
        x0_loc(1:dim)    = (/-0.5_pr , -0.5_pr /)
@@ -299,10 +350,17 @@ CONTAINS
        x1_loc(1:dim)    = (/ 0.2_pr  , 0.15_pr  , 0.1_pr /)
     END IF
 
+<<<<<<< .mine
+    ! set Initial Conditions
+    IF( dim == 1) THEN 
+       xp(:,1) =  (x(:,1)-x1_loc(1))
+    ELSE IF( dim == 2) THEN 
+=======
    ! set Initial Conditions
     IF( dim == 1) THEN 
        xp(:,1) =  (x(:,1)-x1_loc(1))
     ELSE IF( dim == 2) THEN 
+>>>>>>> .r206
        xp(:,1) =  (x(:,1)-x1_loc(1)) * COS(theta_loc(1))+ (x(:,2)-x1_loc(2)) * SIN(theta_loc(1))
        xp(:,2) = -(x(:,1)-x1_loc(1)) * SIN(theta_loc(1))+ (x(:,2)-x1_loc(2)) * COS(theta_loc(1))
     ELSE IF( dim == 3) THEN
@@ -355,6 +413,20 @@ CONTAINS
 
 
     CALL Linsolve (u(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_u)  !
+<<<<<<< .mine
+    !PRINT *, 'u=',u(:,1:ne_local), 'f=',f(:,1:ne_local) , 'nlocal=', nlocal, 'ne_local=',ne_local
+    !PAUSE 'in user_initial_conditions'
+!!$    IF( dim == 1 ) THEN
+!!$       u(:,1) = 1.0_pr + exp(-0.5_pr*(x(:,1)-x0_loc(1))**2/nu_loc(0))&
+!!$            +exp(-0.5_pr*xp(:,1)**2/nu_loc(1))
+!!$    ELSE IF( dim == 2 ) THEN
+!!$       u(:,1) = 1.0_pr + exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2)/nu_loc(0)) &
+!!$            +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)))
+!!$    ELSE IF( dim == 3 ) THEN
+!!$       u(:,1) = 1.0_pr +exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2+  (x(:,3)-x0_loc(3))**2)/nu_loc(0))&
+!!$            +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)+xp(:,3)**2/nu_loc(3)))
+!!$    END IF
+=======
     PRINT *, 'u=',u(:,1:ne_local), 'f=',f(:,1:ne_local) , 'nlocal=', nlocal, 'ne_local=',ne_local
     STOP 'in user_initial_conditions'
 !!$     IF( dim == 1 ) THEN
@@ -367,10 +439,13 @@ CONTAINS
 !!$        u(:,1) =exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2+  (x(:,3)-x0_loc(3))**2)/nu_loc(0))&
 !!$               +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)+xp(:,3)**2/nu_loc(3)))
 !!$     END IF
+>>>>>>> .r206
+
+    PRINT *, 'in user_initial_conditions: min/max U:', MINVAL(u), MAXVAL(u)
 
   END SUBROUTINE user_initial_conditions
 
-!--********************************  
+  !--********************************  
   ! Arguments
   ! u         - field on adaptive grid
   ! nlocal      - number of active points
@@ -393,10 +468,10 @@ CONTAINS
     INTEGER :: ie, ii, shift
     REAL (pr), DIMENSION (nlocal,ne_local) :: du, d2u
 
-    
-  !
-  ! There are periodic BC conditions
-  !
+
+    !
+    ! There are periodic BC conditions
+    !
 
 
   END SUBROUTINE user_algebraic_BC
@@ -408,9 +483,9 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu_diag
     REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
 
-  !
-  ! There are periodic BC conditions
-  !
+    !
+    ! There are periodic BC conditions
+    !
 
   END SUBROUTINE user_algebraic_BC_diag
 
@@ -423,9 +498,9 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: rhs
 
     INTEGER :: ie, ii, shift
-  !
-  ! There are periodic BC conditions
-  !
+    !
+    ! There are periodic BC conditions
+    !
 
   END SUBROUTINE user_algebraic_BC_rhs
 
@@ -442,7 +517,7 @@ CONTAINS
 
   END SUBROUTINE user_project
 
-!==================================================================
+  !==================================================================
 !!$  FUNCTION Laplace (jlev, u, nlocal, ne_local, meth)
 !!$    IMPLICIT NONE
 !!$    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
@@ -590,7 +665,7 @@ CONTAINS
     divgrad = .FALSE.
     meth1 = meth + 2
     meth2 = meth + 4
-    
+
     IF(divgrad) THEN  !-------------- div(grad) option
        !
        ! Find 1st deriviative of u. 
@@ -614,7 +689,7 @@ CONTAINS
                ne_local*dim,    &  ! mn_varD  :   max variable in db that we are doing the 1st derivatives for.
                0 ,        &  ! mn_varD2 :   min variable in db that we are doing the 2nd derivatives for.
                0     )  ! mn_varD2 :   max variable in db that we are doing the 2nd derivatives for.
-          
+
        END IF
        ! Now:
        ! d2u_divgrad(1,:,1) = d^2 U/ d^2 x
@@ -630,11 +705,19 @@ CONTAINS
        !
        ! Find 2nd deriviative of u. 
        !
+<<<<<<< .mine
+!!$       CALL c_diff_fast (x(:,2)**2, du, d2u, jlev, nlocal, meth, 01, ne_local, 1, ne_local)
+!!$       PRINT *,'Laplace ', MINVAL(ABS(d2u(1,:,2))), MAXVAL(ABS(d2u(1,:,2))), SQRT(SUM(ABS(d2u(1,:,2))*ABS(d2u(1,:,2))))!TESTDG
+!!$       PAUSE
+       CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 01, ne_local, 1, ne_local)
+    END IF
+=======
 !!$       CALL c_diff_fast (x(:,2)**2, du, d2u, jlev, nlocal, meth, 01, ne_local, 1, ne_local)
 !!$       PRINT *,'Laplace ', MINVAL(ABS(d2u(1,:,2))), MAXVAL(ABS(d2u(1,:,2))), SQRT(SUM(ABS(d2u(1,:,2))*ABS(d2u(1,:,2))))!TESTDG
 !!$       PAUSE
         CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 01, ne_local, 1, ne_local)
    END IF
+>>>>>>> .r206
 
     DO ie = 1, ne_local
        shift=(ie-1)*nlocal
@@ -690,7 +773,11 @@ CONTAINS
        END DO
     END DO
 
+<<<<<<< .mine
+!!$    Laplace = 0.0_pr
+=======
     Laplace = 0.0_pr
+>>>>>>> .r206
 
   END FUNCTION Laplace
 
@@ -718,9 +805,15 @@ CONTAINS
           !ERROR while entering the subroutine'
           CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 11)
        END IF
+<<<<<<< .mine
+!!$       PRINT *, 'du=',du
+!!$       PRINT *, 'd2u=',d2u
+!!$       STOP 'in Laplace_diag'
+=======
        PRINT *, 'du=',du
        PRINT *, 'd2u=',d2u
        STOP 'in Laplace_diag'
+>>>>>>> .r206
 
        Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = d2u(1:Nwlt_lev(jlev,0),1) + d2u(1:Nwlt_lev(jlev,0),2)
        IF (dim==3) Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = &
@@ -778,7 +871,7 @@ CONTAINS
 
     dp = grad (p, ng, j_lev, meth+2)
 
-	CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, 1, 11, ne, 1, ne)
+    CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, 1, 11, ne, 1, ne)
 
     !--Form right hand side of Navier-Stokes equations
     IF (dim==2) THEN
@@ -786,14 +879,14 @@ CONTAINS
           shift=(ie-1)*ng
           !CALL c_diff_fast(u_integrated(shift+1:shift+ng), du, d2u, j_lev, ng, 1, 11, 1, 1, 1)
           user_rhs(shift+1:shift+ng) = - (u_integrated(:,2)+Umn(1))*du(ie,:,1) - &
-			  (u_integrated(:,2)+Umn(2))*du(ie,:,2) + nu*SUM(d2u(ie,:,:),2) - dp(:,ie)
+               (u_integrated(:,2)+Umn(2))*du(ie,:,2) + nu*SUM(d2u(ie,:,:),2) - dp(:,ie)
        END DO
     ELSE IF (dim==3) THEN
        DO ie = 1, 3
           shift=(ie-1)*ng
           !CALL c_diff_fast(u_integrated(shift+1:shift+ng), du, d2u, j_lev, nwlt, 1, 11, 1, 1, 1)
           user_rhs(shift+1:shift+ng) = - (u_integrated(:,1)+Umn(1))*du(ie,:,1) - (u_integrated(:,2)+Umn(2))*du(ie,:,2) - &
-			  (u_integrated(:,3)+Umn(3))*du(ie,:,3) &
+               (u_integrated(:,3)+Umn(3))*du(ie,:,3) &
                + nu*SUM(d2u(ie,:,:),2) - dp(:,ie)
        END DO
     END IF
@@ -806,7 +899,7 @@ CONTAINS
   FUNCTION user_Drhs (u, u_prev_timestep_loc, meth)
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
-	!u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
+    !u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
     REAL (pr), DIMENSION (ng,ne) :: u, u_prev_timestep_loc
     REAL (pr), DIMENSION (n) :: user_Drhs
 
@@ -819,7 +912,7 @@ CONTAINS
     IF ( TYPE_DB == DB_TYPE_WRK )THEN 
        ! find 1st and 2nd deriviative of u and
        CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
-       
+
        ! find only first deriviativ e  u_prev_timestep
        CALL c_diff_fast(u_prev_timestep_loc, du(ne+1:2*ne,:,:), du_dummy(1:ne,:,:), j_lev, ng, meth, 10, ne , 1, ne )
 
@@ -853,8 +946,8 @@ CONTAINS
 
           !CALL c_diff_fast(u(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 11, 1, 1, 1)
           user_Drhs(shift+1:shift+ng) = - (u_prev_timestep_loc(:,1)+Umn(1))*du(ie,:,1) - &
-			 (u_prev_timestep_loc(:,2)+Umn(2))*du(ie,:,2) + &
-			 nu*SUM(d2u(ie,:,:),2)
+               (u_prev_timestep_loc(:,2)+Umn(2))*du(ie,:,2) + &
+               nu*SUM(d2u(ie,:,:),2)
 
           !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
           user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - u(:,1)*du(ne+ie,:,1) - u(:,2)*du(ne+ie,:,2) 
@@ -865,12 +958,12 @@ CONTAINS
 
           !CALL c_diff_fast(u(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 11, 1, 1, 1)
           user_Drhs(shift+1:shift+ng) = - (u_prev_timestep_loc(:,1)+Umn(1))*du(ie,:,1) - &
-				(u_prev_timestep_loc(:,2)+Umn(2))*du(ie,:,2) &
+               (u_prev_timestep_loc(:,2)+Umn(2))*du(ie,:,2) &
                - (u_prev_timestep_loc(:,3)+Umn(3))*du(ie,:,3) + nu*SUM(d2u(ie,:,:),2)
 
           !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
           user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - u(:,1)*du(ne+ie,:,1) - u(:,2)*du(ne+ie,:,2) &
-			- u(:,3)*du(ne+ie,:,3)
+               - u(:,3)*du(ne+ie,:,3)
        END DO
     END IF
   END FUNCTION user_Drhs
@@ -891,11 +984,11 @@ CONTAINS
 
     CALL c_diff_fast(u_prev_timestep, du_prev_timestep, du_dummy, j_lev, ng, meth, 10, ne, 1, ne)
 
-	!
-	! does not rely on u so we can call it once here
-	!
-	shift = 0 !tmp
-	CALL c_diff_diag(du, d2u, j_lev, ng, meth, meth, 11)
+    !
+    ! does not rely on u so we can call it once here
+    !
+    shift = 0 !tmp
+    CALL c_diff_diag(du, d2u, j_lev, ng, meth, meth, 11)
 
     !--Form right hand side of Navier--Stokes equations
     IF (dim==2) THEN
@@ -904,7 +997,7 @@ CONTAINS
 
           !CALL c_diff_diag(u(shift+1:shift+ng), du, d2u, j_lev, ng, meth, meth, 11)
           user_Drhs_diag(shift+1:shift+ng) = - (u_prev_timestep(1:ng)+Umn(1))*du(:,1) -&
-			(u_prev_timestep(ng+1:2*ng)+Umn(2))*du(:,2) + nu*SUM(d2u,2)
+               (u_prev_timestep(ng+1:2*ng)+Umn(2))*du(:,2) + nu*SUM(d2u,2)
 
           !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
           user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie,:,ie)
@@ -912,11 +1005,11 @@ CONTAINS
     ELSE IF (dim==3) THEN
        DO ie = 1, 3
           shift=(ie-1)*ng
-!PRINT *,'CAlling c_diff_diag from user_Drhs_diag()'
+          !PRINT *,'CAlling c_diff_diag from user_Drhs_diag()'
           !CALL c_diff_diag(u(shift+1:shift+ng), du, d2u, j_lev, ng, meth, meth, 11)
           user_Drhs_diag(shift+1:shift+ng) = - (u_prev_timestep(1:ng)+Umn(1))*du(:,1) -&
-			 (u_prev_timestep(ng+1:2*ng)+Umn(2))*du(:,2) - &
-             (u_prev_timestep(2*ng+1:3*ng)+Umn(3))*du(:,3) + nu*SUM(d2u,2)
+               (u_prev_timestep(ng+1:2*ng)+Umn(2))*du(:,2) - &
+               (u_prev_timestep(2*ng+1:3*ng)+Umn(3))*du(:,3) + nu*SUM(d2u,2)
 
           !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
           user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie,:,ie)
@@ -935,13 +1028,13 @@ CONTAINS
   END FUNCTION user_chi
 
 
-  
-!
-! Calculate any statitics
-!
-! startup_flag - 0 when adapting to IC,then 1 inmain integration loop
-!
-!
+
+  !
+  ! Calculate any statitics
+  !
+  ! startup_flag - 0 when adapting to IC,then 1 inmain integration loop
+  !
+  !
   SUBROUTINE user_stats ( u ,j_mn, startup_flag)
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: startup_flag
@@ -992,10 +1085,10 @@ CONTAINS
     ! Calculate the vorticity if we are in the main integration loop and we
     ! are saving the solution
     ! 
-	! NOTE we do not calculate vorticity in initial adaptation because
-	! derivatives are not setup yet (to save memmory)
-	! This shoild be changed eventually DG
-	!
+    ! NOTE we do not calculate vorticity in initial adaptation because
+    ! derivatives are not setup yet (to save memmory)
+    ! This shoild be changed eventually DG
+    !
 !!$    IF (flag == 1 .AND. t  > twrite ) THEN 
 !!$       CALL cal_vort (u(:,n0:n0+dim-1), u(:,n_var_vorticity:n_var_vorticity+3-MOD(dim,3)-1), nwlt)
 !!$    END IF
@@ -1028,7 +1121,7 @@ CONTAINS
     USE precision
     USE pde
     IMPLICIT NONE
-	INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
+    INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
     LOGICAL , INTENT(INOUT) :: use_default
     INTEGER, INTENT (IN) :: nlocal, ne_local
     REAL (pr), DIMENSION (1:nlocal,1:ne_local), INTENT (IN) :: u_loc
@@ -1044,76 +1137,76 @@ CONTAINS
 
   END SUBROUTINE user_scales
 
-SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
-  USE precision
-  USE sizes
-  USE pde
-  IMPLICIT NONE
-  LOGICAL , INTENT(INOUT) :: use_default
-  REAL (pr),                                INTENT (INOUT) :: cfl_out
-  REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u
+  SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
+    USE precision
+    USE sizes
+    USE pde
+    IMPLICIT NONE
+    LOGICAL , INTENT(INOUT) :: use_default
+    REAL (pr),                                INTENT (INOUT) :: cfl_out
+    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u
 
-  INTEGER                    :: i
-  REAL (pr)                  :: floor
-  REAL (pr), DIMENSION (dim) :: cfl
-  REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+    INTEGER                    :: i
+    REAL (pr)                  :: floor
+    REAL (pr), DIMENSION (dim) :: cfl
+    REAL (pr), DIMENSION(dim,nwlt) :: h_arr
 
-  use_default = .FALSE.
+    use_default = .FALSE.
 
-  floor = 1e-12_pr
-  cfl_out = floor
-  
-  CALL get_all_local_h (h_arr)
-  
-  DO i = 1, nwlt
-     cfl(1:dim) = ABS (u(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
-     cfl_out = MAX (cfl_out, MAXVAL(cfl))
-  END DO
+    floor = 1e-12_pr
+    cfl_out = floor
 
-END SUBROUTINE user_cal_cfl
+    CALL get_all_local_h (h_arr)
 
-!******************************************************************************************
-!************************************* SGS MODEL ROUTINES *********************************
-!******************************************************************************************
+    DO i = 1, nwlt
+       cfl(1:dim) = ABS (u(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
+       cfl_out = MAX (cfl_out, MAXVAL(cfl))
+    END DO
 
-!
-! Intialize sgs model
-! This routine is called once in the first
-! iteration of the main time integration loop.
-! weights and model filters have been setup for first loop when this routine is called.
-!
-SUBROUTINE user_init_sgs_model( )
-  IMPLICIT NONE
+  END SUBROUTINE user_cal_cfl
 
+  !******************************************************************************************
+  !************************************* SGS MODEL ROUTINES *********************************
+  !******************************************************************************************
 
-! LDM: Giuliano
-
-! THE sgs forcign is stored for the time step in sgs_mdl_force(1:nlocal,1:n_integrated)
-! where nlocal should be nwlt.
+  !
+  ! Intialize sgs model
+  ! This routine is called once in the first
+  ! iteration of the main time integration loop.
+  ! weights and model filters have been setup for first loop when this routine is called.
+  !
+  SUBROUTINE user_init_sgs_model( )
+    IMPLICIT NONE
 
 
-!          print *,'initializing LDM ...'       
-!          CALL sgs_mdl_force( u(:,1:n_integrated), nwlt, j_lev, .TRUE.)
+    ! LDM: Giuliano
+
+    ! THE sgs forcign is stored for the time step in sgs_mdl_force(1:nlocal,1:n_integrated)
+    ! where nlocal should be nwlt.
 
 
-END SUBROUTINE user_init_sgs_model
+    !          print *,'initializing LDM ...'       
+    !          CALL sgs_mdl_force( u(:,1:n_integrated), nwlt, j_lev, .TRUE.)
 
-!
-! calculate sgs model forcing term
-! user_sgs_force is called int he beginning of each times step in time_adv_cn().
-! THE sgs forcign is stored for the time step in sgs_mdl_force(1:nlocal,1:n_integrated)
-! where nlocal should be nwlt.
-! 
-! Accesses u from field module, 
-!          j_lev from wlt_vars module,
-!
-SUBROUTINE  user_sgs_force (u_loc, nlocal)
-  IMPLICIT NONE
 
-  INTEGER,                         INTENT (IN) :: nlocal
-  REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_loc
+  END SUBROUTINE user_init_sgs_model
 
-END SUBROUTINE  user_sgs_force
+  !
+  ! calculate sgs model forcing term
+  ! user_sgs_force is called int he beginning of each times step in time_adv_cn().
+  ! THE sgs forcign is stored for the time step in sgs_mdl_force(1:nlocal,1:n_integrated)
+  ! where nlocal should be nwlt.
+  ! 
+  ! Accesses u from field module, 
+  !          j_lev from wlt_vars module,
+  !
+  SUBROUTINE  user_sgs_force (u_loc, nlocal)
+    IMPLICIT NONE
+
+    INTEGER,                         INTENT (IN) :: nlocal
+    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_loc
+
+  END SUBROUTINE  user_sgs_force
 
 
 END MODULE user_case

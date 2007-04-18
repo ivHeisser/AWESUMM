@@ -640,7 +640,7 @@ CONTAINS
                       inum = inum +1
                       CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                       j_lev = MAX(j,j_lev)
-                   ELSE	
+                   ELSE
                       IF(BTEST(id,pos_old)) THEN
                          id=IBSET(0,pos_old)
                       ELSE
@@ -658,7 +658,11 @@ CONTAINS
        END DO
     END DO
 
+    PRINT *, 'j_lev=',j_lev
     j_lev = MIN (j_lev+1, j_mx)
+    IF (j_lev <= j_lev_old .AND. j_lev < j_additional_nodes) THEN
+       j_lev = MIN( j_lev_old+1, j_additional_nodes, j_mx)
+    END IF
     PRINT *,'finish significant_DB: ',inum,inum1,inum2
     PRINT *, 'j_lev=',j_lev
 

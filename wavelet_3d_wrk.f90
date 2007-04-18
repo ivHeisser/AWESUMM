@@ -648,7 +648,7 @@ SUBROUTINE c_diff_diag( du, d2u, j_in, nlocal, meth, meth1, ID)
   INTEGER :: j
   INTEGER :: ibndr, trnsf_type
 
-  print *, 'j_in,j_full,j_lev = ',j_in,j_full,j_lev; pause
+  print *, 'j_in,j_full,j_lev = ',j_in,j_full,j_lev
   trnsf_type = 0
 !
 !----------------  inverse transform ----------------------
@@ -676,9 +676,6 @@ SUBROUTINE c_diff_diag( du, d2u, j_in, nlocal, meth, meth1, ID)
         IF(j == j_in) CALL diff_diag_aux (MAXVAL(nxyz), d2uh, wgh_df, lvj, nlvj, nlvjD, nwltj, j, meth, meth1, 3)
      END IF
   END DO
-  PRINT *, 'duh',duh
-  PRINT *, 'd2uh',d2uh
-  STOP 'in c_diff_diag'
 
   IF(INT(ABS(ID)/10) == 1 ) THEN
      du(1:lv_intrnl(j_in),1:dim)=duh(1:lv_intrnl(j_in),1:dim)
@@ -698,6 +695,9 @@ SUBROUTINE c_diff_diag( du, d2u, j_in, nlocal, meth, meth1, ID)
         d2u(lv_bnd(2,ibndr,j_in):lv_bnd(3,ibndr,j_in),1:dim) = d2uh(lv_bnd(0,ibndr,1):lv_bnd(1,ibndr,j_in),1:dim)
      END DO
   END IF
+!!$  PRINT *, 'duh',duh
+!!$  PRINT *, 'd2uh',d2uh
+!!$  STOP 'in c_diff_diag'
 
 END SUBROUTINE c_diff_diag
 
@@ -969,21 +969,27 @@ SUBROUTINE max_level(coef, leps, nwlt, j_in, j_out, j_mx, j_mn)
      j_out=1
      i_c_init=.FALSE.
   END IF
+  PRINT *, 'max|c|=',MINVAL(ABS(coef)),MAXVAL(ABS(coef))
 
   ! Find the maximum level of all the collocation points with wlt coefficients >=  leps
+  PRINT *, 'eps=',leps 
   DO i = 1, nwlt
      IF (ABS (coef(i)) >= leps) THEN
+        PRINT *, 'max_level:',coef(i),ij2j(indx(i,1),j_in),ij2j(indx(i,2),j_in),indx(i,1:dim)
         j_out = MAX (j_out, ij2j(indx(i,1),j_in), ij2j(indx(i,2),j_in))
         IF( dim == 3 ) j_out = MAX (j_out, ij2j(indx(i,3),j_in) )
      END IF
   END DO
-  j_out = MIN (j_out, j_mx)
+  PRINT *, 'before0:',j_out, j_in
   j_out = MAX (j_out, j_mn-1) ! We set to j_mn-1 because a adjacent level is needed 1 above, added 5/22/03 DanG
-
+  PRINT *, 'before1:',j_out
+  j_out = MIN (j_out+1, j_mx)
+  PRINT *, 'before2:',j_out
   IF (j_out <= j_in .AND. j_out < j_additional_nodes) THEN
-     j_out = MIN( j_in+1, j_additional_nodes)
+     j_out = MIN( j_in+1, j_additional_nodes, j_mx)
   END IF
-
+  PRINT *, 'after:',j_out
+  PAUSE
 END SUBROUTINE max_level
 
 !
@@ -1015,47 +1021,31 @@ SUBROUTINE significant_wlt (coef, leps, nwlt, j_in, j_out, j_mx, j_mn, nxyz_out)
 
 !PRINT *,'significant_wlt() indx = ', indx
 
+  print * ,'SIG before:',j_out
 
   IF(i_c_init) THEN
-     j_out=MIN(j_out+1,j_mx)
-     j_out=MAX(j_out, j_mn-1) ! We set to j_mn-1 because a adjacent level is needed 1 above,!added 5/22/03 DanG
+!!$     j_out=MIN(j_out+1,j_mx)
+!!$     j_out=MAX(j_out, j_mn-1) ! We set to j_mn-1 because a adjacent level is needed 1 above,!added 5/22/03 DanG
      nxyz_out(1) = mxyz(1)*2**(j_out-1)
      nxyz_out(2) = mxyz(2)*2**(j_out-1)
      nxyz_out(3) = mxyz(3)*2**(jd*(j_out-1))
 
      IF(j_out /= j_lev) THEN
 
-!        print *, 'just BEFORE deall in significant_wlt '
-        DEALLOCATE(i_c,i_d,xx) 
-!        print *, 'just AFTER deall in significant_wlt'
+        DEALLOCATE(i_c,i_d,xx,h) 
   
         !note we allocate the third dim as 0:0 in the case of 2D
-!        print *, 'just BEFORE all#1 in significant_wlt '
         ALLOCATE(i_c(0:nxyz_out(1),0:nxyz_out(2),0:jd*nxyz_out(3)),i_d(0:nxyz_out(1),0:nxyz_out(2),0:jd*nxyz_out(3)) )
-!        print *, 'just AFTER all#1 in significant_wlt '
-
-!        print *, 'just BEFORE all#2 in significant_wlt '
         ALLOCATE(xx(0:MAXVAL(nxyz_out),1:dim)) 
-!        print *, 'just AFTER all#2 in significant_wlt '
-
+        ALLOCATE(h(1:j_out,1:dim))
         ! ------------ define new grid coordinates ---------------------------------
-        DO idim = 1,dim
-           IF(grid(idim) == 0) THEN
-              dx=(xyzlimits(2,idim)-xyzlimits(1,idim))/REAL(nxyz_out(idim),pr)
-              DO i=0,nxyz_out(idim)
-                 xx(i,idim)=xyzlimits(1,idim)+dx*REAL(i,pr)
-              END DO
-           ELSE
-              dx=0.5_pr*(xyzlimits(2,idim)-xyzlimits(1,idim))
-              DO i=0,nxyz_out(idim)
-                 xx(i,idim)=xyzlimits(1,idim)+dx*(1.0_pr-COS(pi*REAL(i,pr)/REAL(nxyz_out(idim),pr)) )
-              END DO
-           END IF
-        END DO
+        CALL set_xx (xx(0:MAXVAL(nxyz_out(1:dim)),1:dim),h(1:j_out,1:dim),nxyz_out(1:dim),MAXVAL(nxyz_out(1:dim)),j_out)
+
      END IF
      i_c =.FALSE. ; i_d = .FALSE.
      i_c_init=.FALSE.
   END IF !  IF(i_c_init) THEN
+  print * ,'SIG after:',j_out
   inum=1
   idenom=1
   IF(j_out > j_in) inum=2**(j_out-j_in)
@@ -1082,7 +1072,7 @@ SUBROUTINE significant_wlt (coef, leps, nwlt, j_in, j_out, j_mx, j_mn, nxyz_out)
 
 PRINT *,'WRK # n_sig significant  = ', COUNT( i_c )
 
-
+pause
 END SUBROUTINE significant_wlt
 !
 !************ Calculating Adjacent wavelets ***************************
@@ -1119,11 +1109,13 @@ SUBROUTINE adjacent_wlt (coef, leps, nwlt, ij_adj, adj_type, j_in, j_out, j_mn, 
   REAL (pr):: eps_bnd
   LOGICAL :: check, check1(1:dim)
 
-PRINT *,'Entering adjacent_wlt() j_in, j_out =', j_in, j_out
+  PRINT *,'Entering adjacent_wlt() j_in, j_out =', j_in, j_out
   eps_bnd = 0.1_pr*leps
   nxyz_out(1) = mxyz(1)*2**(j_out-1)
   nxyz_out(2) = mxyz(2)*2**(j_out-1)
   nxyz_out(3) = mxyz(3)*2**(jd*(j_out-1))
+
+  PRINT *, 'nxyz_out=', nxyz_out
 
   inum=1
   idenom=1
@@ -1458,7 +1450,9 @@ PRINT *,'sig+adj =', COUNT( i_c)
 !
 !---------- include all points  j<= j_mn on call for last component ------------------
 ! 
-PRINT *, 'Adjacent_wlt before include j<= j_mn , COUNT(i_c) = ', COUNT(i_c) , j_out, j_mn
+
+   PRINT *, 'Adjacent_wlt before include j<= j_mn , COUNT(i_c) = ', COUNT(i_c) , j_out, j_mn
+
 IF(ie_loc == n_var_loc)THEN
   DO lz = 0, nxyz_out(3) - prd(3), 2**(j_out-j_mn)
      DO ly = 0, nxyz_out(2) - prd(2), 2**(j_out-j_mn)
@@ -2678,13 +2672,6 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
   
   !PRINT *,'TEST 7 COUNT(i_c) ',  COUNT(i_c), nwlt
   
-  j_full=j_lev
-  DO WHILE(lv(j_full) /= 0 .AND. j_full>1)
-     j_full=j_full-1
-  END DO
-  !PRINT *,'j_full:',j_full,j_lev
-!!$ PRINT *,'lv: ',lv
-  j_full = MAX(1,j_full-1)
   !
   !----------- Setting Mask For Derivative Calculations ------------
   ! We do not setup the deriviative mask while we are adapting the 
@@ -2705,6 +2692,8 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
      
   END IF
   
+  PRINT *, 'indices', nwlt_old, nwlt
+  PAUSE
   IF ((nwlt_old == nwlt .AND. ireg /= 0) .OR. ireg == -1) THEN
   !IF (nwlt_old == nwlt .AND. ireg /= 0) THEN
      new_grid=.FALSE.
@@ -2850,6 +2839,18 @@ SUBROUTINE indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev
        END DO
     END DO
  END IF
+
+  j_full=j_mn                                                             ! set j_full (for derivative calculations)
+  DO j = j_mn, j_lev
+     IF( Nwlt_lev(j,1) == PRODUCT(mxyz(1:dim)*2**(j-1)+1-prd(1:dim)) )  j_full = j
+  END DO
+!!$  j_full=j_lev
+!!$  DO WHILE(lv(j_full) /= 0 .AND. j_full>1)
+!!$     j_full=j_full-1
+!!$  END DO
+  !PRINT *,'j_full:',j_full,j_lev
+!!$ PRINT *,'lv: ',lv
+!!$  j_full = MAX(1,j_full-1)
 
  !STOP 'at indices'
 
@@ -4379,11 +4380,11 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   !***********************************************************
   !* Start grid adaptation criteria
   !***********************************************************
-  !PRINT *,'adapt_grid_wrk() u ', u(1:10,1:n_var)
-  !PRINT *,'adapt_grid_wrk() indx = ', indx
-  !stop
+
+  WRITE (*,'("=======================================================")')
   PRINT *, 'ADAPT_GRID: j_lev=',j_lev,'j_lev_a=',j_lev_a,'j_lev_old=',j_lev_old
   i_c_init = .TRUE.
+  !j_lev_a = MAX(1,j_mn - 1)
   DO ie = 1, n_var
      IF(n_var_adapt(ie,flag)) THEN 
         CALL max_level (u_old(1:nwlt,n_var_index(ie)), &
@@ -4636,6 +4637,12 @@ SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, i
   END DO
   CALL c_wlt_trns_mask (u_old, u , n_var, mask ,mask, .FALSE., &
        .TRUE., nwlt_old, nwlt, j_lev_old, j_lev, HIGH_ORDER, WLT_TRNS_INV, .TRUE., .TRUE.)
+
+  PRINT *, 'u-u_old:', j_lev, j_lev_old, nwlt, nwlt_old
+  IF(j_lev_old == j_lev .AND. nwlt_old == nwlt) THEN
+     PRINT *, '|u - u_old|=',MAXVAL(ABS(u(1:nwlt,1)-u_old(1:nwlt,1)))
+  END IF
+  PAUSE
   DO ie=1,n_var
      WRITE (*,'("MAXVAL(ABS(u_out(:,",I2,")))=",E17.10)') ie, MAXVAL(ABS(u(:,ie)))
   END DO

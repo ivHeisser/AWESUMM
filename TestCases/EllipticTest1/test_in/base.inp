@@ -29,28 +29,28 @@ IC_filename = ''
 
 Data_file_format = F    #  T = formatted, F = unformatted
 
-coord_min =  -4.0, -6.0, -5.0 	                #  XMIN, YMIN, ZMIN, etc
-coord_max =   4.0,  4.0,  4.0		 	#  XMAX, YMAX, ZMAX, etc
+coord_min =  -1.0, -1.0, -5.0 	                #  XMIN, YMIN, ZMIN, etc
+coord_max =   1.0,  1.0,  4.0		 	#  XMAX, YMAX, ZMAX, etc
 
-coord_zone_min = -1e+00, -1e+00, -1e+00,  # XMINzone, etc
-coord_zone_max =  1e+00 , 1e+00 , 1e+00 ,	# XMAXzone, etc
+coord_zone_min = -1e+10, -1e+10, -1e+10,  # XMINzone, etc
+coord_zone_max =  1e+10 , 1e+10 , 1e+10 ,	# XMAXzone, etc
 
-eps_init = 1.e-2  	#  (1.5 they match first adapt) EPS used to adapt initial grid  
-eps_run =  1.e-2  	#  EPS used in run  
+eps_init = 1.e-3  	#  (1.5 they match first adapt) EPS used to adapt initial grid  
+eps_run =  1.e-3  	#  EPS used in run  
 eps_adapt_steps =  2            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 Scale_Meth = 1             	# Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
 scaleCoeff = 1 1 1 1 1 1 1 1
-j_mn_init = 3             	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_mn_init = 2             	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 3             	#  starts adapting IC by having all the points on this level of resolution
 j_ICdatafile = 5             	#  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
-J_MN = 3             	#  J_MN
-J_MX = 6             	#  J_MX
+J_MN = 2             	#  J_MN
+J_MX = 10             	#  J_MX
 J_FILT = 20            	#  J_FILT
-J_TREE_ROOT = 2         #  j_tree_root - OPTIONAL for db_tree, DEAFALT: j_tree_root=j_mn
+#J_TREE_ROOT = 2         #  j_tree_root - OPTIONAL for db_tree, DEAFALT: j_tree_root=j_mn
 
-M_vector = 2,3,4	#  Mx, My, Mz 
+M_vector = 2,2,2	#  Mx, My, Mz 
 periodic = 0,0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
@@ -65,7 +65,7 @@ N_diff = 3             	#  N_diff
 IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
 ADJ_type = 1,1,1        #  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
 
-BNDzone = T	  	#  BNDzone
+BNDzone = F	  	#  BNDzone
 BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
 
 
@@ -91,20 +91,20 @@ eta = 1.0000000e-04 	#  eta, alpha
 theta = 0.0000000e+01 		#  theta (in degrees) (angle of 2D Burger's equation, ifn=3=> theta is angular velocity)
 theta1 = -4.5000000e+01 	#  theta1 (in degrees) (angle of 2D Burger's equation)
 
-diagnostics_elliptic =  F       #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
+diagnostics_elliptic =  T       #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
 GMRESflag = T              	#  GMRESflag
 BiCGSTABflag = F              	#  BiCGSTABflag
 
-Jacoby_correction = T           # Jacoby_correction
-multigrid_correction = T        # multigrid_correction
-GMRES_correction  = T           # GMRES_correction 
+Jacoby_correction = F           # Jacoby_correction
+multigrid_correction = F        # multigrid_correction
+GMRES_correction  = F           # GMRES_correction 
 
 kry_p = 0			#  kry_p
 kry_perturb = 0			#  kry_perturb
 kry_p_coarse = 100           	#  kry_p_coarse
 len_bicgstab = 6             	#  len_bicgstab
 len_bicgstab_coarse = 100	#  len_bicgstab_coarse
-len_iter = 3             	#  len_iter
+len_iter = 5             	#  len_iter
 
 W0 = 1.0000000e+00 	#  W0 underrelaxation factor for inner V-cycle
 W1 = 1.0000000e+00 	#  W1 underrelaxation factor on the finest level
@@ -135,7 +135,7 @@ wlog = T              	#  wlog
 dtforce = 0.0           	#  dtforce ! time interval for calculating the lift force
 Pressure_force = 0,0,0		#  Pressure forcing term in x-dr
 
-additional_nodes_active = T
+additional_nodes_active = F
 j_additional_nodes = 5
 n_additional_patches = 8                        #  n_additional_patches
 x_patches = -2.,  3.,  3.,  2., 2., 0., 0., -2. #  x-coordinates for additioanl patches

@@ -456,7 +456,7 @@ SUBROUTINE c_diff_diag( du, d2u, j_in, nlocal, meth, meth1, ID)
   INTEGER :: j
   INTEGER :: ibndr
 
-  print *, 'j_in,j_full,j_lev = ',j_in,j_full,j_lev; pause
+  print *, 'j_in,j_full,j_lev = ',j_in,j_full,j_lev
 !
 !----------------  inverse transform ----------------------
 !
@@ -465,46 +465,40 @@ SUBROUTINE c_diff_diag( du, d2u, j_in, nlocal, meth, meth1, ID)
      !----------------- Calculation of first derivative ---------------
      !
      IF(INT(ABS(ID)/10) == 1) THEN
-        IF(j < j_in)  CALL diff_diag_aux_DB ( duh, nwlt, j, meth, meth, 1)
-        IF(j == j_in) CALL diff_diag_aux_DB ( duh, nwltj, j, meth, meth, 1)
+        CALL diff_diag_aux_DB ( du, Nwlt_lev(j,1), j, meth, meth, 1)
      END IF
      !
      !----------------- Calculation of second derivative D^2 ---------------
      !
      IF(MOD(ID,10) == 1 .AND. ID > 0) THEN
-        IF(j < j_in)  CALL diff_diag_aux_DB ( d2uh, nwlt, j, meth, meth, 2)
-        IF(j == j_in) CALL diff_diag_aux_DB ( d2uh, nwltj, j, meth, meth, 2)
+        CALL diff_diag_aux_DB ( d2u, Nwlt_lev(j,1), j, meth, meth, 2)
      END IF
      !
      !----------------- Calculation of second derivative DD ---------------
      !
      IF(MOD(-ID,10) == 1 .AND. ID < 0) THEN
-        IF(j < j_in)  CALL diff_diag_aux_DB ( d2uh, nwlt, j, meth, meth1, 3)
-        IF(j == j_in) CALL diff_diag_aux_DB ( d2uh, nwltj, j, meth, meth1, 3)
+        CALL diff_diag_aux_DB ( d2u, Nwlt_lev(j,1), j, meth, meth1, 3)
      END IF
   END DO
-  PRINT *, 'duh',duh
-  PRINT *, 'd2uh',d2uh
-  STOP 'in c_diff_diag'
 
 !!$  IF(INT(ABS(ID)/10) == 1 ) THEN
+!!$     du = duh
 !!$     du(1:lv_intrnl(j_in),1:dim)=duh(1:lv_intrnl(j_in),1:dim)
 !!$     DO ibndr=1,2*dim
 !!$        du(lv_bnd(2,ibndr,j_in):lv_bnd(3,ibndr,j_in),1:dim)  = duh(lv_bnd(0,ibndr,1):lv_bnd(1,ibndr,j_in),1:dim)
 !!$     END DO
 !!$  END IF
-!!$  IF(MOD(ID,10) == 1 .AND. ID > 0) THEN
+!!$  IF ((MOD(ID,10) == 1 .AND. ID > 0).OR.(MOD(-ID,10) == 1 .AND. ID < 0)) THEN
+!!$     d2u = d2uh
 !!$     d2u(1:lv_intrnl(j_in),1:dim)=d2uh(1:lv_intrnl(j_in),1:dim)
 !!$     DO ibndr=1,2*dim
 !!$        d2u(lv_bnd(2,ibndr,j_in):lv_bnd(3,ibndr,j_in),1:dim) = d2uh(lv_bnd(0,ibndr,1):lv_bnd(1,ibndr,j_in),1:dim)
 !!$     END DO
 !!$  END IF
-!!$  IF(MOD(-ID,10) == 1 .AND. ID < 0) THEN
-!!$     d2u(1:lv_intrnl(j_in),1:dim)=d2uh(1:lv_intrnl(j_in),1:dim)
-!!$     DO ibndr=1,2*dim
-!!$        d2u(lv_bnd(2,ibndr,j_in):lv_bnd(3,ibndr,j_in),1:dim) = d2uh(lv_bnd(0,ibndr,1):lv_bnd(1,ibndr,j_in),1:dim)
-!!$     END DO
-!!$  END IF
+!!$  PRINT *, 'duh',duh
+!!$  PRINT *, 'd2uh',d2uh
+!!$  STOP 'in c_diff_diag'
+
 
 END SUBROUTINE c_diff_diag
 
@@ -1729,15 +1723,11 @@ SUBROUTINE indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_lev_a, j_mn_loca
      STOP
   END IF
   
-  j_full=j_lev                                                             ! set j_full (for derivative calculations)
-!!$  DO WHILE(lv(j_full) /= 0 .AND. j_full>1)                              ! similar to db_wrk indices
-  DO WHILE(  Nwlt_lev(j_full,0) /= 0 &
-       .AND. Nwlt_lev(j_full,1) /= 0 .AND. j_full>1)
-     j_full=j_full-1
+  j_full=j_mn                                                             ! set j_full (for derivative calculations)
+  DO j = j_mn, j_lev
+     IF( Nwlt_lev(j,1) == PRODUCT(mxyz(1:dim)*2**(j-1)+1-prd(1:dim)) )  j_full = j
   END DO
-  j_full = MAX(1,j_full-1)
-  
-  
+  j_full = 1
   WRITE (*,'("ireg=",I1,", j_lev=",I3,", nwlt/old=",I8,"/",I8,", new_grid=",L)') &
        ireg, j_lev, nwlt, nwlt_old, new_grid
 
