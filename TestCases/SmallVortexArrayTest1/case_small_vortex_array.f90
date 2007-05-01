@@ -343,15 +343,14 @@ CONTAINS
     !
     ! Find 2nd deriviative of u.  d( du ) 
     !
-    IF ( TYPE_DB == DB_TYPE_WRK ) THEN 
+    IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN 
        CALL c_diff_fast(du, d2u, du_dummy, jlev, nlocal, meth2, 10, ne_local*dim, 1, ne_local*dim )
-    ELSE !db
-
+       
+    ELSE !db_lines
        ! Load du  into db
        DO ie=1,ne_local		
           CALL update_db_from_u(  du(ie,1:nlocal,1:dim)  , nlocal ,dim  , 1, dim, 1+(ne_local-1)*dim  ) !Load du	    
        END DO
-
        ! find  2nd deriviative of u (so we first derivative of du/dx)
        CALL c_diff_fast_db(d2u, du_dummy, jlev, nlocal, meth2, 10, ne_local*dim,&
             1,         &  ! MIN(mn_varD,mn_varD2)
@@ -361,7 +360,6 @@ CONTAINS
             0 ,        &  ! mn_varD2 :   min variable in db that we are doing the 2nd derivatives for.
             0     )  ! mn_varD2 :   max variable in db that we are doing the 2nd derivatives for.
        !PRINT *,'Laplace d2u', MINVAL(d2u), MAXVAL(d2u)
-
     END IF
     ! Now:
     ! d2u(1,:,1) = d^2 U/ d^2 x
@@ -519,7 +517,9 @@ CONTAINS
     END IF
 
     !--Set operator on boundaries
-    IF(SUM(nbnd) /= 0) CALL user_algebraic_BC_rhs (user_rhs, ne, ng, j_lev)
+    IF( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) &
+         CALL user_algebraic_BC_rhs (user_rhs, ne, ng, j_lev)
+    
   END FUNCTION user_rhs
 
   ! find Jacobian of Right Hand Side of the problem
@@ -537,24 +537,26 @@ CONTAINS
     !Find better way to do this!! du_dummy with no storage..
 
     LOGICAL :: hold_debug_zero_db ! debug only
-	 
-    IF ( TYPE_DB == DB_TYPE_WRK ) THEN
-       ! find 1st and 2nd deriviative of u and
+    
+    
+    IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN
+       ! find 1st and 2nd deriviative of u
        CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
-!du(1:ne,:,:) = dub(1:ne,:,:) 
+       
+       !du(1:ne,:,:) = dub(1:ne,:,:) 
        ! find only first deriviativ e  u_prev_timestep
        CALL c_diff_fast(u_prev_timestep_loc, du(ne+1:2*ne,:,:), du_dummy(1:ne,:,:), j_lev, ng, meth, 10, ne , 1, ne )
-
-    ELSE !db
+       
+    ELSE !db_lines
        ! Load u and u_prev_timestep in to db
        ! update the db from u
        ! u(:, mn_var:mx_var) -> db%u(db_offset:mx_var-mn_var+1)
        ! db_offset = 1 
-	   
+       
        CALL update_db_from_u(  u       , ng ,ne  , 1, ne, 1  ) !Load u
        
-	   hold_debug_zero_db=debug_zero_db  !debug
-	   debug_zero_db = .FALSE. ! db was already zeroed out above.. Cant do it again or we loose values	  
+       hold_debug_zero_db=debug_zero_db  !debug
+       debug_zero_db = .FALSE. ! db was already zeroed out above.. Cant do it again or we loose values	  
        CALL update_db_from_u(  u_prev_timestep_loc , ng ,ne  , 1, ne, ne+1  ) !Load u_prev_timestep_loc offset in db by ne+1
        debug_zero_db=hold_debug_zero_db !debug
        ! find 1st and 2nd deriviative of u and
@@ -566,9 +568,13 @@ CONTAINS
             2*ne,&  ! mn_varD  :   max variable in db that we are doing the 1st derivatives for.
             1 ,  &  ! mn_varD2 :   min variable in db that we are doing the 2nd derivatives for.
             dim   )  ! mn_varD2 :   max variable in db that we are doing the 2nd derivatives for.
-
     END IF
-	!CALL c_diff_fast_db(du_b, du_b, j_lev, ng, meth, 10, ne, 1, ne) !find 1st derivative u_b
+    
+    !PRINT *, 'in user_Drhs after derivatives:'
+    !PRINT *, 'MINMAX(u)=', MINVAL(u), MAXVAL(u)
+    !PRINT *, 'MINMAX(u_prev_timestep_loc)=', MINVAL(u_prev_timestep_loc), MAXVAL(u_prev_timestep_loc)
+
+    !CALL c_diff_fast_db(du_b, du_b, j_lev, ng, meth, 10, ne, 1, ne) !find 1st derivative u_b
 
     !--Form right hand side of Navier--Stokes equations
     IF (dim==2) THEN
@@ -635,7 +641,7 @@ CONTAINS
     ELSE IF (dim==3) THEN
        DO ie = 1, 3
           shift=(ie-1)*ng
-!PRINT *,'CAlling c_diff_diag from user_Drhs_diag()'
+          !PRINT *,'CAlling c_diff_diag from user_Drhs_diag()'
           !CALL c_diff_diag(u(shift+1:shift+ng), du, d2u, j_lev, ng, meth, meth, 11)
           user_Drhs_diag(shift+1:shift+ng) = - (u_prev_timestep(1:ng)+Umn(1))*du(:,1) -&
 			 (u_prev_timestep(ng+1:2*ng)+Umn(2))*du(:,2) - &
@@ -655,26 +661,31 @@ CONTAINS
     INTEGER, INTENT (IN) :: meth, nlocal
     REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: u
-
     REAL (pr), DIMENSION (nlocal) :: dp
     REAL (pr), DIMENSION (nlocal) :: f
     REAL (pr), DIMENSION(ne_local) :: scl_p
     INTEGER, DIMENSION(ne_local) :: clip 
-
-
+    
+    
     !--Make u divergence free
     dp = 0.0_pr
-	clip = 1
-	f = div(u(:,1:dim),nlocal,j_lev,meth+4)
-	clip = 1
+    clip = 1
+    f = div(u(:,1:dim),nlocal,j_lev,meth+4)
+    clip = 1
     scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
+    PRINT *, 'in user_project before Linsolve:'
     PRINT *, 'scl_p=',scl_p
+    PRINT *, 'MINMAX(f)=', MINVAL(f), MAXVAL(f)
+    !PAUSE 'in user_project'
+
+    dp = 0.0_pr
+
     CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
-!    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)  !old without scaling
+    !    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)  !old without scaling
     u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth+2)
     p = p + dp/dt
   END SUBROUTINE user_project
-
+  
   FUNCTION user_chi (nlocal, t_local )
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
@@ -760,7 +771,7 @@ CONTAINS
        CALL cal_vort (u(:,n0:n0+dim-1), u(:,n_var_vorticity:n_var_vorticity+3-MOD(dim,3)-1), nwlt)
 
     END IF
-PRINT * ,'Calc Vort '
+    PRINT * ,'Calc Vort '
 
   END SUBROUTINE user_additional_vars
 
@@ -804,83 +815,83 @@ PRINT * ,'Calc Vort '
 
   END SUBROUTINE user_scales
 
-SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
-  USE precision
-  USE sizes
-  USE pde
-  IMPLICIT NONE
-  LOGICAL , INTENT(INOUT) :: use_default
-  REAL (pr),                                INTENT (INOUT) :: cfl_out
-  REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u
-
-  INTEGER                    :: i
-  REAL (pr)                  :: floor
-  REAL (pr), DIMENSION (dim) :: cfl
-  REAL (pr), DIMENSION(dim,nwlt) :: h_arr
-
-  use_default = .FALSE.
-
-  floor = 1e-12_pr
-  cfl_out = floor
+  SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
+    USE precision
+    USE sizes
+    USE pde
+    IMPLICIT NONE
+    LOGICAL , INTENT(INOUT) :: use_default
+    REAL (pr),                                INTENT (INOUT) :: cfl_out
+    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u
+    
+    INTEGER                    :: i
+    REAL (pr)                  :: floor
+    REAL (pr), DIMENSION (dim) :: cfl
+    REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+    
+    use_default = .FALSE.
+    
+    floor = 1e-12_pr
+    cfl_out = floor
+    
+    CALL get_all_local_h (h_arr)
+    
+    DO i = 1, nwlt
+       cfl(1:dim) = ABS (u(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
+       cfl_out = MAX (cfl_out, MAXVAL(cfl))
+    END DO
+    
+  END SUBROUTINE user_cal_cfl
   
-  CALL get_all_local_h (h_arr)
-  
-  DO i = 1, nwlt
-     cfl(1:dim) = ABS (u(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
-     cfl_out = MAX (cfl_out, MAXVAL(cfl))
-  END DO
-
-END SUBROUTINE user_cal_cfl
-
   !******************************************************************************************
   !************************************* SGS MODEL ROUTINES *********************************
   !******************************************************************************************
-
-
-
-!******************************************************************************************
-!************************************* SGS MODEL ROUTINES *********************************
-!******************************************************************************************
-
-
-!
-! Intialize sgs model
-! This routine is called once in the first
-! iteration of the main time integration loop.
-! weights and model filters have been setup for first loop when this routine is called.
-!
-SUBROUTINE user_init_sgs_model( )
-  IMPLICIT NONE
-
-
-! LDM: Giuliano
-
-! THE sgs forcign is stored for the time step in sgs_mdl_force(1:nlocal,1:n_integrated)
-! where nlocal should be nwlt.
-
-
-!          print *,'initializing LDM ...'       
-!          CALL sgs_mdl_force( u(:,1:n_integrated), nwlt, j_lev, .TRUE.)
-
-
-END SUBROUTINE user_init_sgs_model
-
-!
-! calculate sgs model forcing term
-! user_sgs_force is called int he beginning of each times step in time_adv_cn().
-! THE sgs forcign is stored for the time step in sgs_mdl_force(1:nlocal,1:n_integrated)
-! where nlocal should be nwlt.
-! 
-! Accesses u from field module, 
-!          j_lev from wlt_vars module,
-!
-SUBROUTINE  user_sgs_force (u_loc, nlocal)
-  IMPLICIT NONE
-
-  INTEGER,                         INTENT (IN) :: nlocal
-  REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_loc
-
-END SUBROUTINE  user_sgs_force
-
-
+  
+  
+  
+  !******************************************************************************************
+  !************************************* SGS MODEL ROUTINES *********************************
+  !******************************************************************************************
+  
+  
+  !
+  ! Intialize sgs model
+  ! This routine is called once in the first
+  ! iteration of the main time integration loop.
+  ! weights and model filters have been setup for first loop when this routine is called.
+  !
+  SUBROUTINE user_init_sgs_model( )
+    IMPLICIT NONE
+    
+    
+    ! LDM: Giuliano
+    
+    ! THE sgs forcign is stored for the time step in sgs_mdl_force(1:nlocal,1:n_integrated)
+    ! where nlocal should be nwlt.
+    
+    
+    !          print *,'initializing LDM ...'       
+    !          CALL sgs_mdl_force( u(:,1:n_integrated), nwlt, j_lev, .TRUE.)
+    
+    
+  END SUBROUTINE user_init_sgs_model
+  
+  !
+  ! calculate sgs model forcing term
+  ! user_sgs_force is called int he beginning of each times step in time_adv_cn().
+  ! THE sgs forcign is stored for the time step in sgs_mdl_force(1:nlocal,1:n_integrated)
+  ! where nlocal should be nwlt.
+  ! 
+  ! Accesses u from field module, 
+  !          j_lev from wlt_vars module,
+  !
+  SUBROUTINE  user_sgs_force (u_loc, nlocal)
+    IMPLICIT NONE
+    
+    INTEGER,                         INTENT (IN) :: nlocal
+    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_loc
+    
+  END SUBROUTINE  user_sgs_force
+  
+  
 END MODULE user_case

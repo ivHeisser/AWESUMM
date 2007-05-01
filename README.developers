@@ -27,10 +27,12 @@ The correspondent output to be found in:
 
 For details please examine README and makefiles	inside the source code tree.
 
+| -------------------------------------------------------------------------------- |
+| ---------- v209 is the last stable version. Tests are OK (as in v193) ---------- |
+| -------------------------------------------------------------------------------- |
 
 CHANGES:
-v193	- db_wrk seems to have some problems due to irregular use of modules and they interference
-	with local variables. Tests are OK, although this will be a problem in future.
+v193	- Tests are OK for db_wrk with SmallVortexArrayTest1 and EllipticTest1,
 	db_lines is not working with EllipticTest1, channels take too many iterations to be practical.
 
 v159	- linking by ifort with /usr/lib/libstdc++.so.5 library gives slightly different .res files

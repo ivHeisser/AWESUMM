@@ -62,7 +62,7 @@ AMR *amr;
 // } // of extern "C"
 
 extern "C" void DB_PRINT_INFO () {
-#ifdef foolproof
+#ifdef EBUG_SAFE
   f->print_info ();
   std::cout.flush ();
 #endif
@@ -400,24 +400,26 @@ void DB_UPDATE_DB ()
 
 
 /*----------------------------------------------------------------------
-  Redistribute the nodes in type-level lists
-  to make sure that all "significant" and "adjacent" are in one list 
-  and all "ghost" are in another
+  Redistribute the nodes in type-level lists to make sure that all "significant"
+  or "adjacent" are in one list (sig) and all "ghost" are in another (gho).
+  The nodes which are none of the above will be deleted from the lists.
   ----------------------------------------------------------------------*/
 void DB_UPDATE_TYPE_LEVEL ()
 { 
   for (short int face_type=0; face_type < f->f_sig_adj.size(); face_type++)
     { // ---- face_type ----
       
-      short int vindex;
-      for ( vindex=0; vindex < g->TYPES_NUM*g->J_MAX; vindex ++) { // ---- index int tlp vector ----
+      short int vindex,                                // 1D index in tlp array
+	vindexmax = g->TYPES_NUM*g->J_MAX;             //  of size max_type X max_level
+      
+      for ( vindex=0; vindex < vindexmax; vindex ++) { // ---- cycle tlp vector ----
 	// first elements in the lists before any amendments
 	Node *current_in_sig_list = f->f_sig_adj[face_type].tlp_begin [vindex];
-	//Node *current_in_gho_list = f->f_gho[face_type].tlp_begin [vindex];
+	Node *current_in_gho_list = f->f_gho[face_type].tlp_begin [vindex];
 	Node *next_current;
 	
 	// (1) sweep through all the nodes in sig_adj list
-	while (NULL != current_in_sig_list) {
+	while (0 != current_in_sig_list) {
 	  next_current = current_in_sig_list->next_tlp;
 	  
 	  if ((current_in_sig_list->id & significant_id)
@@ -425,7 +427,7 @@ void DB_UPDATE_TYPE_LEVEL ()
 	    // do nothing
 	  } else {
 	    if (current_in_sig_list->id & ghost_id) {
-	      // put the node into gho list
+	      // put the node into gho list (front)
 	      f->f_sig_adj[face_type].tlp_node_exclude (current_in_sig_list);
 	      f->f_gho[face_type].tlp_node_include_f (current_in_sig_list);
 	    } else {
@@ -439,23 +441,23 @@ void DB_UPDATE_TYPE_LEVEL ()
 	  }
 	  current_in_sig_list = next_current;
 	}
-      } // ---- index int tlp vector ----
-      
-      
-      for ( vindex=0; vindex < g->TYPES_NUM*g->J_MAX; vindex ++) { // ---- index int tlp vector ----
+	//} // ---- cycle tlp vector ----
+	
+	
+	//      for ( vindex=0; vindex < vindexmax; vindex ++) {
 	//Node *current_in_sig_list = f->f_sig_adj[face_type].tlp_begin [vindex];
-	Node *current_in_gho_list = f->f_gho[face_type].tlp_begin [vindex];
-	Node *next_current;
+	//Node *current_in_gho_list = f->f_gho[face_type].tlp_begin [vindex];
+	//Node *next_current;
 	
 	// (2) sweep through the nodes of gho list
-	while (NULL != current_in_gho_list) {
+	while (0 != current_in_gho_list) {
 	  next_current = current_in_gho_list->next_tlp;
 	  
 	  if ((current_in_gho_list->id & significant_id)
 	      || (current_in_gho_list->id & adjacent_id)) {
-	    // put it into sig_adj list
+	    // put it into sig_adj list (front)
 	    f->f_gho[face_type].tlp_node_exclude (current_in_gho_list);
-	    f->f_sig_adj[face_type].tlp_node_include_b (current_in_gho_list);
+	    f->f_sig_adj[face_type].tlp_node_include_f (current_in_gho_list);
 	  } else {
 	    if (current_in_gho_list->id & ghost_id) {
 	      // do nothing
@@ -470,11 +472,11 @@ void DB_UPDATE_TYPE_LEVEL ()
 	  }
 	  current_in_gho_list = next_current;
 	}
-      } // ---- index int tlp vector ----
+      } // ---- cycle tlp vector ----
       
     } // ---- face_type ----
   
-// #ifdef foolproof
+// #ifdef EBUG_SAFE
 //   {
 //     std::cout << "leaving  db_update_type_level : \n";
 //     int num_sigvt=0, num_ghovt=0, num_delvt=0;    
@@ -497,29 +499,31 @@ void DB_UPDATE_TYPE_LEVEL ()
 // #endif
 }
 
-// move points with ZERO (or OLD) ID from sig list to gho
+
+/*----------------------------------------------------------------------
+  Move points with ZERO (or OLD) ID from sig list to gho
+  ----------------------------------------------------------------------*/
 void DB_MOVE_ZERO_SIG_TO_GHO ()
 {
-
+  
   for (int face_type=0; face_type < f->f_sig_adj.size(); face_type++) {
     
-    for (int vindex=0; vindex < g->TYPES_NUM*g->J_MAX; vindex ++) { // ---- index int tlp vector ----
+    for (int vindex=0; vindex < g->TYPES_NUM*g->J_MAX; vindex ++) { // ---- 1D index in tlp vector ----
       // first elements in the lists before any amendments
       Node *current_in_sig_list = f->f_sig_adj[face_type].tlp_begin [vindex];
       Node *next_current;
       
-      while (NULL != current_in_sig_list) {                         // sweep through all the nodes in sig_adj list
+      while (0 != current_in_sig_list) {                         // sweep through all the nodes in sig_adj list
 	next_current = current_in_sig_list->next_tlp;
 	
-// 	if (current_in_sig_list->id == may_be_deleted_id) {         // put the node into gho list
-	if ((current_in_sig_list->id == may_be_deleted_id) ||
+	if ((current_in_sig_list->id == may_be_deleted_id) ||       // put the node into gho list
 	    (current_in_sig_list->id == old_id)) {
 	  f->f_sig_adj[face_type].tlp_node_exclude (current_in_sig_list);
 	  f->f_gho[face_type].tlp_node_include_b (current_in_sig_list);
 	}
 	current_in_sig_list = next_current;
       }
-    }                                                               // ---- index int tlp vector ----
+    }                                                               // ---- 1D index in tlp vector ----
   }
 }
 
@@ -548,7 +552,7 @@ void DB_GET_INITIAL_TYPE_LEVEL_NODE (const int*const type, const int*const level
   
   Returns: next_element
   [which is the pointer to the next node from the list
-  of the nodes of given type and level, or NULL for the last element]
+  of the nodes of given type and level, or 0 for the last element]
   ----------------------------------------------------------------------*/
 void DB_GET_NEXT_TYPE_LEVEL_NODE (const int*const type, const int*const level, const int*const facetype,
 				  const P_SIZE* previous_element, P_SIZE* next_element,
@@ -658,7 +662,9 @@ void DB_GET_IFUNCTION_BY_POINTER (const P_SIZE*const p_in,
 }
 
 /*------------------------------------------------------------------------
-  Set node ID
+  Set node ID to be equal to the given new ID. If the new ID corresponds
+  to sig/adj list then move the node into sig/adj list.
+  
   p_in  - stored in FORTRAN pointer
   id_in - new ID for the node
   ------------------------------------------------------------------------*/
@@ -667,23 +673,11 @@ void DB_SET_ID_BY_POINTER (const P_SIZE*const p_in, const int*const id_in)
   Node* node = (Node*) *p_in;
   int id = *id_in;
 
-//   if (node->level == 0) {                                    // tree roots should be
-//     //printf("\t%d\t%d\t%d\n",node->ii[0], node->ii[1], node->ii[2]);
-//     if ((id & significant_id) || (id & adjacent_id)) {       // at least "adjacent"
-//       //printf("%s\t%d\n","a",node->id);
-//     } else {
-//       id |= adjacent_id;
-//       //printf("%s\t%d\n","b",node->id);
-//       //printf("%s\t%d\n","c",adjacent_id);
-//       //printf("%s\t%d\n","d",id);
-//     }
-//   }
-
   if ((id & adjacent_id) || (id & significant_id)) {        // if ID is changed to sig/adj
     Type_level *node_tlp = node->get_tlp(),                 // ...
       *sig_tlp = &f->f_sig_adj                              // ...
       [f->calc_face_type_index (node->ii)];                 // ...
-    //printf("%s","aaa\n");
+    
     if ( node_tlp != sig_tlp ) {                            // and if node was not in sig_adj list
       if (node_tlp == 0) {
 	node->set_type_level (g->J_TREE, g->J_MAX, g->DIM_NUM);
@@ -743,7 +737,7 @@ void DB_GET_COORDINATES_BY_POINTER (const P_SIZE*const p_in, int *x)
   level  - the level
   
   Returns: ptr
-  [which is the pointer to the existing node, or NULL]
+  [which is the pointer to the existing node, or 0]
   ----------------------------------------------------------------------*/
 void DB_TEST_NODE (const int*const x, const int*const level,
 		   P_SIZE* ptr)
@@ -774,7 +768,7 @@ void DB_TEST_NODE (const int*const x, const int*const level,
 // void db_delete_node (const int *x, const int *level,
 // 		  int* out)
 // {
-//   Node *a = NULL;
+//   Node *a = 0;
 //   *out = f->action_by_coordinates(x, *level, del_1_action, a, 0);
 // }
 
@@ -786,7 +780,7 @@ void DB_TEST_NODE (const int*const x, const int*const level,
 
   Returns: out, ptr
   [which is the number of nodes created, including all new intermediate nodes]
-  [integer pointer to the node created, or existing already, or NULL if error]
+  [integer pointer to the node created, or existing already, or 0 if error]
   ----------------------------------------------------------------------*/
 void DB_ADD_NODE (const int*const x, const int*const level,
 		  int* out, P_SIZE* ptr, const int*const id_in, const int*const front)
@@ -854,10 +848,10 @@ void DB_DECLARE_GLOBALS (const int* m, const int* p,
   }
 #endif
   
-  int *x = new int [*dim];
-  for (int i=0; i<*dim; i++)
-    x[i] = m[i] << (*j_tree-1);
-  
+  int *x = new int [*dim];                         // find grid dimensions
+  for (int i=0; i<*dim; i++)                       // at the level of
+    x[i] = m[i] << (*j_tree-1);                    // the tree roots
+
   f = new Forest(x,g,::m);
   delete [] x;
   

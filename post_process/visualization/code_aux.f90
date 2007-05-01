@@ -19,7 +19,7 @@ MODULE code_aux
   CHARACTER(LEN=*), PRIVATE, PARAMETER :: EPS_FMT = '(E15.10)'     ! format for the treshold conversion
   CHARACTER(LEN=*), PRIVATE, PARAMETER :: NUM_FMT = '(I5)'         ! format for the variable number conversion
   
-  INTEGER, PRIVATE :: j_lev_old, j_mn_init, eps_adapt_steps, j_filt
+  INTEGER, PRIVATE :: j_lev_old, eps_adapt_steps, j_filt
   INTEGER, PRIVATE, DIMENSION(-1:1) :: ij_adj, adj_type
   LOGICAL, PRIVATE :: new_grid
   REAL(pr), PRIVATE ::  scl_fltwt, eps_run, eps_init, tend, cflmax, cflmin, dtwrite
@@ -42,12 +42,13 @@ CONTAINS
     USE wlt_trns_mod       ! init_DB(), c_wlt_trns_mask()
     USE field              ! u
     USE io_3D              ! read_solution()
+    !USE io_3D_vars         !
     USE wlt_vars           ! maxval_n_updt
     USE wlt_trns_util_mod  ! imp6
     LOGICAL, INTENT(IN) :: TRANSFORM_TO_REAL
     INTEGER   :: i
     LOGICAL :: new_grid
-    INTEGER :: j_lev_old, j_mn_init, j_filt
+    INTEGER :: j_lev_old, j_filt
 
     IF (.NOT.TRANSFORM_TO_REAL) RETURN
     !-----------------------------------------------------------
@@ -126,9 +127,11 @@ CONTAINS
        n_var_index(i) = i        
     END DO
 
+
+    
     !-----------------------------------------------------------
     CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
-         j_lev_old, j_lev, j_mn_init, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE. )
+         j_lev_old, j_lev, j_mn, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE. )
 
     CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
          nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)

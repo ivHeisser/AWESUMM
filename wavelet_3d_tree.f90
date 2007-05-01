@@ -267,6 +267,7 @@ CONTAINS
              ENDDO
           END DO
        END IF
+       PAUSE
     END IF
 
   END SUBROUTINE c_diff_fast
@@ -301,10 +302,6 @@ CONTAINS
     INTEGER :: i,j,idim
     INTEGER :: ibndr, ishift
     INTEGER :: wlt_fmly, trnsf_type
-
-    !print *,'j_in,j_lev,j_full',j_in,j_lev,j_full
-    !PRINT *,'lv = ', lv !debug only
-    !PRINT *,'lvj = ', lvj !debug only
 
 !!$  wlt_fmly = MOD(meth,2) 
 !!$  trnsf_type = 0
@@ -456,11 +453,12 @@ CONTAINS
     INTEGER :: j
     INTEGER :: ibndr
 
-!!$  print *, 'j_in,j_full,j_lev = ',j_in,j_full,j_lev
+
     !
     !----------------  inverse transform ----------------------
     !
-    DO j = MIN(j_in,j_full),MIN(j_in,j_lev)
+    DO j = 1,MIN(j_in,j_lev) !@
+!!$    DO j = MIN(j_in,j_full),MIN(j_in,j_lev) !@
        !
        !----------------- Calculation of first derivative ---------------
        !
@@ -1037,13 +1035,15 @@ CONTAINS
     IF ( BTEST(debug_level,2) ) THEN
        PRINT *, ' '
        PRINT *, 'entering ADAPT_GRID: j_lev=',j_lev,'j_lev_a=',j_lev_a,'j_lev_old=',j_lev_old
+       PRINT *, 'nwlt=',nwlt
+       PRINT *, 'n_var_adapt=',n_var_adapt
        CALL count_DB
     END IF
 
     j_lev_old = j_lev
     nwlt_old = nwlt
 
-    CALL significant_wlt_DB (scl(1:n_var)*leps, 1, n_var, j_lev_old)
+    CALL significant_wlt_DB (scl(1:n_var)*leps, n_var_adapt(1:n_var,flag), 1, n_var, j_lev_old)
 
     IF( BTEST(debug_level,2) ) THEN
        WRITE (*,'(" ")')
@@ -1123,7 +1123,7 @@ CONTAINS
        END DO
     END DO
 
-    CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost 
+    CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero (or old) id from sig_list to ghost
 
     IF( BTEST(debug_level,2) ) THEN
        WRITE (*,'(" ")')
@@ -1192,16 +1192,18 @@ CONTAINS
        WRITE (*,'(" ")')
     END IF
 
-    DO i=1,n_var
-       WRITE (*,'("MAXVAL(u_old/u)=",E17.10,"/",E17.10)') MAXVAL(ABS(u_old(:,i))), MAXVAL(ABS(u(:,i)))
-    END DO
-    WRITE (*,'("nwlt/nwlt_old=",I8,"/",I8)') nwlt, nwlt_old
-
+    IF ( BTEST(debug_level,2) ) THEN
+       DO i=1,n_var
+          WRITE (*,'("MAXVAL(u_old/u)=",E17.10,"/",E17.10)') MAXVAL(ABS(u_old(:,i))), MAXVAL(ABS(u(:,i)))
+       END DO
+       WRITE (*,'("nwlt/nwlt_old=",I8,"/",I8)') nwlt, nwlt_old
+    END IF
+       
     IF (nwlt /= nwlt_old) THEN
        DEALLOCATE (u)  
        ALLOCATE   (u(1:nwlt,1:n_var)) 
        u = 0.0_pr
-
+       
        IF( flag == 0 ) THEN !adapting to initial condition
           IF( ALLOCATED(f) ) DEALLOCATE (f)  
           ALLOCATE   (f(1:nwlt,1:n_integrated))  !startup case  
@@ -1219,28 +1221,32 @@ CONTAINS
     !************ Inverse Wavelet Transform ****************
     ! Do inverse wlt transform on n_var_interpolate variables (logical mask)
     mask = n_var_interpolate(:,flag)
-    PRINT *, 'before transform: j_lev=',j_lev,'mask',mask
 
-    DO i=1,n_var
-       WRITE (*,'("MAXVAL(ABS(u_in(:,",I2,")))=",E17.10)') i, MAXVAL(ABS(u(:,i)))
-    END DO
+    IF ( BTEST(debug_level,2) ) THEN
+       PRINT *, 'before transform: j_lev=',j_lev,'mask',mask
+       DO i=1,n_var
+          WRITE (*,'("MAXVAL(ABS(u_in(:,",I2,")))=",E17.10)') i, MAXVAL(ABS(u(:,i)))
+       END DO
+    END IF
+    
     DO i = 1,n_var !modify later with flag write_DB ....
        IF( mask(i) ) THEN
           CALL wlt_trns_DB (u(:,n_var_index(i)), nwlt, i, i, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_NOT_UPDATE_DB_FROM_U)  
        END IF
     END DO
-!!$  CALL c_wlt_trns_mask (u, u , n_var, mask ,mask, .FALSE., &
-!!$       .TRUE., nwlt_old, nwlt, j_lev_old, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_NOT_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
-    DO i=1,n_var
-       WRITE (*,'("MAXVAL(ABS(u_out(:,",I2,")))=",E17.10)') i, MAXVAL(ABS(u(:,i)))
-    END DO
+    
+    IF ( BTEST(debug_level,2) ) THEN
+       DO i=1,n_var
+          WRITE (*,'("MAXVAL(ABS(u_out(:,",I2,")))=",E17.10)') i, MAXVAL(ABS(u(:,i)))
+       END DO
+    END IF
 
     if(n_var_exact > 0) THEN
        IF( ALLOCATED(u_ex) ) DEALLOCATE (u_ex)  
        ALLOCATE   (u_ex(1:nwlt,1:n_var_exact)) 
        u_ex = 0.0_pr
     END IF
-
+    
 !!$  PRINT *, 'before DB_update_DB'
 !!$  CALL count_DB           
     CALL DB_update_DB
@@ -1282,6 +1288,9 @@ CONTAINS
        WRITE (*,'(" ")')
     END IF
 
+    IF( BTEST(debug_level,0) ) &            ! set used in main global variable nwlt_p_ghost
+         CALL count_DB( OUTPUT=.FALSE. )    ! without printing of output in count_DB
+    
   END SUBROUTINE adapt_grid
 
 
@@ -1392,7 +1401,7 @@ CONTAINS
     !------------ arrays used for indx_DB --------------------
     INTEGER :: j_df, j_lv, wlt_type, face_type, ishift, ibndr
     INTEGER :: face_dim, face_val
-    INTEGER, DIMENSION(dim) :: wlt, face, ivec
+    INTEGER, DIMENSION(dim) :: wlt, face
     INTEGER, DIMENSION(0:dim) :: i_p, i_p_prd, i_p_face, i_p_wlt
     LOGICAL, DIMENSION(:,:), ALLOCATABLE :: face_assigned
     !-----------   DB specific variables -------------------------------
@@ -1401,6 +1410,10 @@ CONTAINS
     !------------------------------------------------------------------    
 
     IF (ireg == -1 ) THEN !Restart version
+       
+       PRINT *, 'indices_tree restart version is not ready'
+       STOP 1
+
 !!$     !
 !!$     !Creating lv_intrnl, lv_bnd, & indx from indx_DB
 !!$     i_p(0) = 1
@@ -1734,7 +1747,8 @@ CONTAINS
     DO j = j_mn, j_lev
        IF( Nwlt_lev(j,1) == PRODUCT(mxyz(1:dim)*2**(j-1)+1-prd(1:dim)) )  j_full = j
     END DO
-    j_full = 1
+    
+
     WRITE (*,'("ireg=",I1,", j_lev=",I3,", nwlt/old=",I8,"/",I8,", new_grid=",L)') &
          ireg, j_lev, nwlt, nwlt_old, new_grid
 
@@ -1862,7 +1876,7 @@ CONTAINS
     REAL (pr) :: shft(dim,2), dAh 
     INTEGER :: i1(1), ii, jj, j_df, wlt_type, face_type, dir_type, step, step2, iloc
     INTEGER, DIMENSION(0:dim) :: i_p, i_p_cube
-    INTEGER, DIMENSION(dim) :: ivec, dir, ixyz1, wlt, i_l, i_h
+    INTEGER, DIMENSION(dim) :: iveclocal, dir, ixyz1, wlt, i_l, i_h
     INTEGER, DIMENSION(dim,1) :: ZERO
     INTEGER(pointer_pr) :: c_pointer
 
@@ -1888,7 +1902,7 @@ CONTAINS
           i_p(i) = i_p(i-1)*(1+nxyz(i))
        END DO
        DO i = 1,dim
-          ivec(i) = dim-i+1
+          iveclocal(i) = dim-i+1
        END DO
        !first go through coarse levels and assign areas to coarse levels only
        j = 1
@@ -1902,7 +1916,7 @@ CONTAINS
                    ixyz = ixyz/2**(j_mx-j_lev)
                    i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
                    DO dir_type = 0,2**dim-1
-                      dir = 2*IBITS(dir_type,ivec(:)-1,1)-1
+                      dir = 2*IBITS(dir_type,iveclocal(:)-1,1)-1
                       shft = 0.0_pr
                       ixyz1=ixyz+step*dir
                       WHERE(prd(1:dim) == 1 .AND. ixyz1(1:dim) < 0) &
@@ -1946,7 +1960,7 @@ CONTAINS
           step = 2**(j_lev-j)
           step2 = 2*step
           DO wlt_type = MIN(j-1,1),2**dim-1
-             wlt(1:dim) = IBITS(wlt_type,ivec(1:dim)-1,1)
+             wlt(1:dim) = IBITS(wlt_type,iveclocal(1:dim)-1,1)
              DO face_type = 0, 3**dim - 1
                 DO j_df = j, j_lev
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
@@ -1956,7 +1970,7 @@ CONTAINS
                       i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
                       IF(dA(i) /= 0.0_pr) PRINT *, i,'before dA=',dA(i)
                       DO dir_type = 0,2**dim-1
-                         dir = 2*IBITS(dir_type,ivec(:)-1,1)-1
+                         dir = 2*IBITS(dir_type,iveclocal(:)-1,1)-1
                          shft = 0.0_pr
                          ixyz1=ixyz+step*dir
                          WHERE(prd(1:dim) == 1 .AND. ixyz1 < 0) &
@@ -2023,9 +2037,9 @@ CONTAINS
     PRINT *, 'A=',sumdA,PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))
     DO j = 1, j_lev
        sumdA = sum(dA_level(1:Nwlt_lev(j,1),j)) ! calculate here to use in varies places
-       PRINT *, 'j=',j,'A=',sumdA,PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))
+!!$       PRINT *, 'j=',j,'A=',sumdA,PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))
     END DO
-    PRINT *, 'finish claculating weights'
+!!$    PRINT *, 'finish claculating weights'
   END SUBROUTINE weights
   
   

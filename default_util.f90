@@ -2,13 +2,14 @@
 !This module contains procedures that have a user_case version
 !
 MODULE default_mod
-  USE debug_vars
-  USE wlt_vars
-  USE wlt_trns_util_mod
-  USE user_case_db
-  USE util_vars
 
-  CHARACTER (LEN=*) , PARAMETER :: Err_FMT = 'e12.5' !'e21.11' 
+  PUBLIC ::  cal_cfl,              &
+       Check_Exact_Soln,           &
+       check_setup_pde,            &
+       place_pt_wlt_space,         &
+       scales
+
+  CHARACTER (LEN=*) , PRIVATE, PARAMETER :: Err_FMT = 'e12.5' !'e21.11' 
 CONTAINS
 
   !
@@ -257,6 +258,7 @@ CONTAINS
     USE share_consts
     USE pde
     USE user_case
+    USE user_case_db         ! n_var_db
     IMPLICIT NONE
     INTEGER chk_n_var_db, i
 
@@ -281,109 +283,112 @@ CONTAINS
           PRINT *, ' the u array in the db node can be statically allocated to the right length.'
           PRINT *, ' Edit user_case_db_defs.f90 and make n_var_db == ', chk_n_var_db
           PRINT *, ' according to the values set for n_var_adapt, n_var_interpolate in the current'
-          PRINT *, ' case in subroutine user_setup_pde (). Exiting now...'
-            PRINT *, '*******************************************************************************'
-            PRINT *, ''
-            Stop
-         END IF
-      END IF
+          PRINT *, ' case in user_setup_pde (). Exiting now...'
+          PRINT *, '*******************************************************************************'
+          PRINT *, ''
+          Stop
+       END IF
+    END IF
+    
+    !
+    ! Here we must check that n_var <= n_var_db
+    ! n_var_db is set as a parameter in user_case_db_defs.f90
+    ! so that the u array in the db node can be statically allocated to the right length
+    !
+    IF( n_var > n_var_db ) THEN
+       PRINT *, ''
+       PRINT *, '*******************************************************************************'
+       PRINT *, 'Error n_var > n_var_db'
+       PRINT *, 'n_var_db is set as a parameter in user_case_db_defs.f90 so that'
+       PRINT *, 'the u array in the db node can be statically allocated to the right length.'
+       PRINT *, 'Edit user_case_db_defs.f90 so n_var_db matches the value setup in the current'
+       PRINT *, 'case in user_setup_pde (). Currently n_var = ', n_var
+       PRINT *, 'n_var_db = ', n_var_db
+       PRINT *, 'We will Exit now...'
+       PRINT *, '*******************************************************************************'
+       PRINT *, ''
+       STOP
+    END IF
+    
+    !
+    ! Warn user if n_var < n_var_db .
+    ! There is a reason this can happen because the derivatives can use more data_base slots then the
+    ! total number of variables. But if this is not the case then memory is just being wasted'
+    !
+    IF( n_var < n_var_db ) THEN
+       PRINT *, ''
+       PRINT *, '*******************************************************************************'
+       PRINT *, 'Warning, Possible error, n_var < n_var_db'
+       PRINT *, 'There is a reason this can happen because the derivatives can use more data_base slots than the'
+       PRINT *, 'total number of variables. But if this is not the case then memory is just being wasted'
+       PRINT *, ''
+       PRINT *, ''
+       PRINT *, 'n_var_db is set as a parameter in user_case_db_defs.f90 so that'
+       PRINT *, 'the u array in the db node can be statically allocated to the right length.'
+       PRINT *, 'To change this edit user_case_db_defs.f90 so n_var_db matches the value setup in the current'
+       PRINT *, 'case in user_setup_pde (). Currently n_var = ', n_var
+       PRINT *, 'n_var_db = ', n_var_db
+       PRINT *, ''
+       PRINT *, '*******************************************************************************'
+       PRINT *, ''
+    END IF
+    
+  END SUBROUTINE check_setup_pde
+  
+  !
+  ! Debugging function used to place a single point in wlt space. See call from Main()
+  !
+  !
+  ! Debugging function used to place a single point in wlt space. See call from Main()
+  !
+  SUBROUTINE place_pt_wlt_space(j_local)
+    USE precision
+    USE pde
+    USE sizes
+    USE field
+    USE wlt_vars                 ! j_lev
+    USE wlt_trns_mod             ! update_db_from_u()
+    USE wlt_trns_util_mod        ! get_indices_and_coordinates_by_types()
+    IMPLICIT NONE
+    INTEGER , INTENT(IN) :: j_local
+    INTEGER coord(1:dim), i, nloc
+    INTEGER, DIMENSION(1:nwlt) :: i_arr
+    INTEGER, DIMENSION(1:nwlt,1:dim) :: indx_loc
+    INTEGER, DIMENSION(1:nwlt) :: deriv_lev_loc 
 
-      !
-      ! Here we must check that n_var <= n_var_db
-      ! n_var_db is set as a parameter in user_case_db_defs.f90
-      ! so that the u array in the db node can be statically allocated to the right length
-      !
-      IF( n_var > n_var_db ) THEN
-         PRINT *, ''
-         PRINT *, '*******************************************************************************'
-         PRINT *, 'Error n_var > n_var_db'
-         PRINT *, 'n_var_db is set as a parameter in user_case_db_defs.f90 so that'
-         PRINT *, 'the u array in the db node can be statically allocated to the right length.'
-         PRINT *, 'Edit user_case_db_defs.f90 so n_var_db matches the value setup in the current'
-         PRINT *, 'case in subroutine user_setup_pde (). Currently n_var = ', n_var
-           PRINT *, 'n_var_db = ', n_var_db
-           PRINT *, 'We will Exit now...'
-           PRINT *, '*******************************************************************************'
-           PRINT *, ''
-           STOP
-        END IF
+    PRINT *,'Debugging, Place point =1 in wlt space'
+    PRINT *,'coordinates relative to j_lev = ', j_lev
+    PRINT *,'Input coordinate:'
+    READ  *, coord
 
-        !
-        ! Warn user if n_var < n_var_db .
-        ! There is a reason this can happen because the derivatives can use more data_base slots then the
-        ! total number of variables. But if this is not the case then memory is just being wasted'
-        !
-        IF( n_var < n_var_db ) THEN
-           PRINT *, ''
-           PRINT *, '*******************************************************************************'
-           PRINT *, 'Warning, Possible error, n_var < n_var_db'
-           PRINT *, 'There is a reason this can happen because the derivatives can use more data_base slots than the'
-           PRINT *, 'total number of variables. But if this is not the case then memory is just being wasted'
-           PRINT *, ''
-           PRINT *, ''
-           PRINT *, 'n_var_db is set as a parameter in user_case_db_defs.f90 so that'
-           PRINT *, 'the u array in the db node can be statically allocated to the right length.'
-           PRINT *, 'To change this edit user_case_db_defs.f90 so n_var_db matches the value setup in the current'
-           PRINT *, 'case in subroutine user_setup_pde (). Currently n_var = ', n_var
-             PRINT *, 'n_var_db = ', n_var_db
-             PRINT *, ''
-             PRINT *, '*******************************************************************************'
-             PRINT *, ''
-          END IF
+    PRINT *,'Placing Coordinate:', coord ,' = 1.0'
 
-        END SUBROUTINE check_setup_pde
+    CALL get_indices_and_coordinates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), (/1,j_lev/), j_lev, nloc, i_arr, indx_loc,deriv_lev_loc)
 
-        !
-        ! Debugging function used to place a single point in wlt space. See call from Main()
-        !
-        !
-        ! Debugging function used to place a single point in wlt space. See call from Main()
-        !
-        SUBROUTINE place_pt_wlt_space(j_local)
-          USE precision
-          USE pde
-          USE sizes
-          USE field
-          USE wlt_trns_mod
-          IMPLICIT NONE
-          INTEGER , INTENT(IN) :: j_local
-          INTEGER coord(1:dim), i, nloc
-          INTEGER, DIMENSION(1:nwlt) :: i_arr
-          INTEGER, DIMENSION(1:nwlt,1:dim) :: indx_loc
-          INTEGER, DIMENSION(1:nwlt) :: deriv_lev_loc 
+    DO i = 1, nloc
+       IF( indx_loc(i,1) == coord(1) .AND. indx_loc(i,2) == coord(2) .AND. indx_loc(i,3) == coord(3) ) EXIT
+    END DO
+    IF( i == nloc +1 ) THEN
+       PRINT *,'NOT FOUND '
+       STOP
+    ELSE
+       PRINT *,'ADDING ', indx_loc(i,:)
+    END IF
 
-          PRINT *,'Debugging, Place point =1 in wlt space'
-          PRINT *,'coordinates relative to j_lev = ', j_lev
-          PRINT *,'Input coordinate:'
-          READ  *, coord
+    u = 0.0_pr
+    u(i_arr(i),:) = 100000000.0_pr
 
-          PRINT *,'Placing Coordinate:', coord ,' = 1.0'
+    CALL update_db_from_u(  u , nwlt , n_var, 1, 3 , 1)
 
-          CALL get_indices_and_cooridnates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), (/1,j_lev/), j_lev, nloc, i_arr, indx_loc,deriv_lev_loc)
+    !IF ( TYPE_DB == DB_TYPE_WRK ) THEN
+    !	u(i,:) = 1.0
+    !  ELSE IF( TYPE_DB == DB_TYPE_LINES ) THEN
+    !	db(coord(1) * 2**(j_local-j_lev), coord(2) * 2**(j_local-j_lev), coord(3) * 2**(j_local-j_lev) )%u(:) = 1.0_pr
+    !    db(coord(1) * 2**(j_local-j_lev), coord(2) * 2**(j_local-j_lev), coord(3) * 2**(j_local-j_lev) )%flags = &
+         !		IBSET( INT(0) , ACTIVE )
+    !  END IF
 
-          DO i = 1, nloc
-             IF( indx_loc(i,1) == coord(1) .AND. indx_loc(i,2) == coord(2) .AND. indx_loc(i,3) == coord(3) ) EXIT
-          END DO
-          IF( i == nloc +1 ) THEN
-             PRINT *,'NOT FOUND '
-             STOP
-          ELSE
-             PRINT *,'ADDING ', indx_loc(i,:)
-          END IF
+  END SUBROUTINE place_pt_wlt_space
 
-          u = 0.0_pr
-          u(i_arr(i),:) = 100000000.0_pr
 
-          CALL update_db_from_u(  u , nwlt , n_var, 1, 3 , 1)
-
-          !IF ( TYPE_DB == DB_TYPE_WRK ) THEN
-          !	u(i,:) = 1.0
-          !  ELSE IF( TYPE_DB == DB_TYPE_LINES ) THEN
-          !	db(coord(1) * 2**(j_local-j_lev), coord(2) * 2**(j_local-j_lev), coord(3) * 2**(j_local-j_lev) )%u(:) = 1.0_pr
-          !    db(coord(1) * 2**(j_local-j_lev), coord(2) * 2**(j_local-j_lev), coord(3) * 2**(j_local-j_lev) )%flags = &
-          !		IBSET( INT(0) , ACTIVE )
-          !  END IF
-
-        END SUBROUTINE place_pt_wlt_space
-
-      END MODULE default_mod
+END MODULE default_mod

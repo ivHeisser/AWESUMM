@@ -32,7 +32,7 @@ CONTAINS
 
     INTEGER, DIMENSION(ne_local)                           :: noclip
     INTEGER, PARAMETER                     :: j_up = 0, j_down = 1
-    INTEGER             :: i, ii, j, jj, jmin, jmax, j0, k, kk, m, ie, mh, repeart_corrections
+    INTEGER             :: i, ii1, ii2, ii3, j, jj, jjj, jmin, jmax, j0, k, kk, m, ie, mh, repeart_corrections
     INTEGER,   DIMENSION (j_lev)           :: iclip
     REAL (pr), DIMENSION (nlocal, ne_local,j_lev) :: res, v
     REAL (pr), DIMENSION (ne_local)              :: error, scl_u, scl_f, scl_local, tolh
@@ -60,14 +60,19 @@ CONTAINS
        END FUNCTION Lulocal_diag
     END INTERFACE
 
-    noclip = 0
+    
+    IF(diagnostics_elliptic) PRINT *,'Linsolve: solve Lu(u)=f '
+    
+    v = 0.0_pr
 
-    PRINT *,'Linsolve: solve Lu(u)=f '
+    noclip = 0
     floor_rhs = 1.e-12_pr
+    
     !--Clipping
     DO j = 1, j_lev
        iclip(j) = i_clip(j)
     END DO
+
     !  
     !--Solve problem Lu(u)=f
     DO ie = 1, ne_local  !L2-norm
@@ -77,83 +82,116 @@ CONTAINS
     scl_local = MAX(scl_u,scl_f)
     IF( PRESENT(SCL) ) scl_local = MAX(scl_local, SCL)
     WHERE( scl_local < floor_rhs ) scl_local = 1.0_pr ! if scl_local is small, it becomes absolute error
-
+    
     tolh = tol * scl_local
-
+    
     !---------- Standard multigrid strategy ------------------------
     jmin = 1
     jmax = j_lev
-
+    
     IF(diagnostics_elliptic) PRINT *,'Initial iterative solver'
-    PRINT *, jmax, kry_p, nlocal, ne_local, HIGH_ORDER, clip
+    
+    !PRINT *, jmax, kry_p, nlocal, ne_local, HIGH_ORDER, clip
+    !PRINT *, MINVAL(u), MAXVAL(u), MINVAL(f), MAXVAL(f)
+    !PAUSE  'in Linsolve before gmres'
     CALL gmres (jmax, kry_p, nlocal, ne_local, HIGH_ORDER, clip, u, f, Lulocal, Lulocal_diag)
-    !PRINT *, jmax, kry_p, nlocal, ne_local, HIGH_ORDER, clip, u, f
+    !PRINT *, MINVAL(u), MAXVAL(u), MINVAL(f), MAXVAL(f)
     !PAUSE  'in Linsolve after gmres'
-
+    
     res(:,:,j_lev) = f - RESHAPE( Lulocal (j_lev, u, nlocal, ne_local, HIGH_ORDER), (/nlocal, ne_local/) ) 
-
-
-    IF(diagnostics_elliptic) PRINT *, 'after exactsolver: ||res||=', &
-         SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2))/REAL(nlocal*ne_local,pr)), MAXVAL (ABS(res(:,:,j_lev))),SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2)*dA)/sumdA)
-
+    !PRINT *, 'u=',u
+    
+    
+    IF(diagnostics_elliptic) &
+         PRINT *, 'after exactsolver: ||res||=', SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2))/REAL(nlocal*ne_local,pr)), &
+         MAXVAL (ABS(res(:,:,j_lev))),SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2)*dA)/sumdA)
+    
     DO ie = 1, ne_local
        error(ie) = SQRT(SUM(res(:,ie,j_lev)**2*dA)/sumdA) !--l2 error
 !!$     error(ie) = MAXVAL(ABS(res(:,ie,j_lev))) !L_infty error
     END DO
+
     k = 1
     repeart_corrections = 0
+
     IF (wlog) WRITE (6,'("Initial error = ", es21.10)') error
     IF (wlog) WRITE (6,'("scl_local = ", es21.10)') scl_local
     IF (wlog) WRITE (6,'("absolute tol = ", es21.10," (stopping criteria)")') tolh
+    
     DO WHILE ( ANY(error > tolh) .AND. k <= 50 )  !Oleg:  I do not like fixing # of iterations
        IF (wlog) WRITE (6,'("----------------------- V-cycle Iteration ", i3, " (",i1,") -----------------------")') k, repeart_corrections 
        !-- Down V-cycle ----------------------------------------------------------------------------------------------------
        IF(diagnostics_elliptic) PRINT *,'Down V-cycle'
+
        DO j = jmax, jmin+1, -1
           m  = Nwlt_lev(j,1) ! OLEG: modified to be DB neutral
           v(1:m,1:ne_local,j) = 0.0_pr
-
+          
+          
           CALL Jacoby(v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), j, m, ne_local, len_iter, LOW_ORDER, clip, Lulocal, Lulocal_diag)
-          !PRINT *,'v=',v,'res=',res,'others=',j, m, ne_local, len_iter, LOW_ORDER, clip
-          !PAUSE 'in Linsolve after Jacoby'
-
-
+          
+          
           res(1:m,1:ne_local,j-1) = res(1:m,1:ne_local,j) - RESHAPE (Lulocal (j, v(1:m,1:ne_local,j), m, ne_local, LOW_ORDER), (/m, ne_local/) ) 
-
-
-          IF(diagnostics_elliptic) PRINT *, 'j=',j,' ||res||=',SQRT(SUM(SUM(res(1:m,1:ne_local,j-1)**2,DIM=2))/REAL(m*ne_local,pr)), MAXVAL (ABS(res(1:m,1:ne_local,j-1)))
+          
+          !PRINT *, 'res1:', MINVAL(ABS(res(1:m,1:ne_local,j-1))), MAXVAL(ABS(res(1:m,1:ne_local,j-1)))
+          
+          IF(diagnostics_elliptic) &
+               PRINT *, 'j=',j,' ||res||=',SQRT(SUM(SUM(res(1:m,1:ne_local,j-1)**2,DIM=2))/REAL(m*ne_local,pr)), &
+               MAXVAL (ABS(res(1:m,1:ne_local,j-1)))
+          
 !!$        IF(diagnostics_elliptic) PRINT *, 'Low pass filtering'
 !!$        CALL local_lowpass_filt(res(1:m,1:ne_local,j-1), j, m, ne_local, 1, ne_local )
 !!$        IF(diagnostics_elliptic) PRINT *, 'j=',j,' ||res||=',SQRT(SUM(SUM(res(1:m,1:ne_local,j-1)**2,DIM=2))/REAL(m*ne_local,pr)), MAXVAL (ABS(res(1:m,1:ne_local,j-1)))
-
-          CALL wlt_interpolate(res(1:nlocal,1:ne_local,j-1), ne_local,  1, ne_local, j, j-1, nlocal, LOW_ORDER, INTERNAL) !original
+          
+          CALL wlt_interpolate(res(1:nlocal,1:ne_local,j-1), ne_local,  1, ne_local, j, j-1, nlocal, LOW_ORDER, INTERNAL) !original 
 !!$        CALL wlt_interpolate(res(1:nlocal,1:ne_local,j-1), ne_local,  1, ne_local, j, j-1, nlocal, LOW_ORDER, NORMAL) 
-
+          
+!!$          PRINT *, 'res=', MAXVAL(res), MINVAL(res)
+          
        END DO
-
+       
        !-- Coarsest level ----------------------------------------------------------------------------------------------------
        j = jmin
        m  = Nwlt_lev(j,1) ! OLEG: modified to be DB neutral
        v(1:m,1:ne_local,j) = 0.0_pr
+       
        IF(diagnostics_elliptic) PRINT *,'Coarsest Level iterative Solver'
 !!$     CALL BiCGSTAB (j, m, ne_local, len_bicgstab_coarse, low_order, clip, tol_gmres, v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), Lulocal, Lulocal_diag, SCL=scl_local)
 !!$     CALL Jacoby (v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), j, m, ne_local, len_iter, LOW_ORDER, clip, Lulocal, Lulocal_diag)
+       
        CALL gmres (j, kry_p_coarse, m, ne_local, LOW_ORDER, clip, v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), Lulocal, Lulocal_diag)
-
+       
+       
        IF(diagnostics_elliptic) THEN
           res(1:m,1:ne_local,j) = res(1:m,1:ne_local,j) - RESHAPE (Lulocal (j, v(1:m,1:ne_local,j), m, ne_local, LOW_ORDER), (/m, ne_local/) )
-          PRINT *, 'j=',j,' ||res||=',SQRT(SUM(SUM(res(1:m,1:ne_local,j)**2,DIM=2))/REAL(m*ne_local,pr)), MAXVAL (ABS(res(1:m,1:ne_local,j)))
+          PRINT *, 'j=',j,' ||res||=',SQRT(SUM(SUM(res(1:m,1:ne_local,j)**2,DIM=2))/REAL(m*ne_local,pr)), &
+               MAXVAL (ABS(res(1:m,1:ne_local,j)))
        END IF
        !-- Up V-cycle ------------------
-       IF(diagnostics_elliptic) PRINT *,'Up V-cycle'
+       IF(diagnostics_elliptic) THEN
+          PRINT *,'Up V-cycle'
+          DO j = jmin+1, jmax
+             PRINT *, 'j, Nwlt_lev(j,1), nlocal', j, Nwlt_lev(j,1), nlocal
+          END DO
+       END IF
+       
+!!$       PRINT *, 'interpolate here1:', 'res',v(:,1:ne_local,:)
+!!$       DO jjj = 1, j_lev
+!!$          print *, 'before:', jjj, v(:,1:ne_local,jjj)
+!!$       END DO
+!!$       PRINT *, '=================================================='
+       
        DO j = jmin+1, jmax
           m  = Nwlt_lev(j,1) ! OLEG: modified to be DB neutral
           CALL wlt_interpolate(v(:,1:ne_local,j-1), ne_local, 1, ne_local, j-1, j, nlocal, LOW_ORDER, NORMAL)
           !PRINT * ,'UPV after interp j = ', j
           !PRINT * ,' v(1:10,1:ne_local,j-1) ', v(1:10,1:ne_local,j-1)
-
+          
+          !PRINT *,'before Jacoby: j=', j, 'jmin=', jmin
+          !PRINT *,'before Jacoby: v(1:m,1:ne_local,j-1)=', v(1:m,1:ne_local,j-1)
+          
           v(1:m,1:ne_local,j) = v(1:m,1:ne_local,j) + w0 * v(1:m,1:ne_local,j-1)
-
+          
           IF(Jacoby_correction) THEN
              res(1:m,1:ne_local,j-1) = res(1:m,1:ne_local,j) - RESHAPE (Lulocal (j, v(1:m,1:ne_local,j), m, ne_local, LOW_ORDER), (/m, ne_local/) )
              IF(diagnostics_elliptic) PRINT *, 'Up V-cycle'
@@ -179,21 +217,32 @@ CONTAINS
 !!$           END IF
           END IF
 
+
+          IF(diagnostics_elliptic) &
+               PRINT *,'before Jacoby: v=', MINVAL(v(1:m,1:ne_local,j)), MAXVAL(v(1:m,1:ne_local,j)), &
+               'res=', MAXVAL(res(1:m,1:ne_local,j)), MINVAL(res(1:m,1:ne_local,j))
+          
           CALL Jacoby (v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), j, m, ne_local, len_iter, LOW_ORDER, clip, Lulocal, Lulocal_diag)
-
-
+          IF(diagnostics_elliptic) &
+               PRINT *,'after Jacoby: v=', MINVAL(v(1:m,1:ne_local,j)), MAXVAL(v(1:m,1:ne_local,j)), &
+               'res=', MAXVAL(res(1:m,1:ne_local,j)), MINVAL(res(1:m,1:ne_local,j))
+          
+          
 !!!!!!!!!!!! need to add correction here
-
+          
           res(1:m,1:ne_local,j) = res(1:m,1:ne_local,j) - RESHAPE (Lulocal (j, v(1:m,1:ne_local,j), m, ne_local, LOW_ORDER), (/m, ne_local/) )
 
-          IF(diagnostics_elliptic) PRINT *, 'j=',j,' ||res||=',SQRT(SUM(SUM(res(1:m,1:ne_local,j)**2,DIM=2))/REAL(m*ne_local,pr)), MAXVAL (ABS(res(1:m,1:ne_local,j)))
-
+          IF(diagnostics_elliptic) THEN
+             PRINT *, 'j=', j, ' ||res||=', SQRT(SUM(SUM(res(1:m,1:ne_local,j)**2,DIM=2))/REAL(m*ne_local,pr)), &
+                  MAXVAL (ABS(res(1:m,1:ne_local,j))), ' m=', m
+          END IF
+          
        END DO
-
+       
        IF(multigrid_correction) res(:,:,j_lev-1) = f - RESHAPE(Lulocal (j_lev, u, nlocal, ne_local, HIGH_ORDER), (/m, ne_local/) )
-
+       
        u = u + w1 * v(:,:,jmax) 
-
+       
        IF(multigrid_correction) THEN
           res(:,:,j_lev) = f - RESHAPE(Lulocal (j_lev, u, nlocal, ne_local, HIGH_ORDER), (/m, ne_local/) )
           IF(diagnostics_elliptic) PRINT *, 'update after multi-grid'
@@ -220,6 +269,12 @@ CONTAINS
 
        res(:,:,j_lev) = f - RESHAPE(Lulocal (j_lev, u, nlocal, ne_local, HIGH_ORDER), (/nlocal, ne_local/) )
 
+!!$       DO ie = 1, ne_local
+!!$          PRINT *,res(:,ie,j_lev)
+!!$          PRINT *,dA
+!!$          PRINT *,sumdA
+!!$       END DO
+       
        DO ie = 1, ne_local
           error(ie) = SQRT(SUM(res(:,ie,j_lev)**2*dA)/sumdA) !--l2 error
 !!$        error(ie) = MAXVAL(ABS(res(:,ie,j_lev))) !L_infty error
@@ -229,11 +284,11 @@ CONTAINS
             PRINT *, 'before exact solver: ||res||=', &
             SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2))/REAL(nlocal*ne_local,pr)), MAXVAL (ABS(res(:,:,j_lev))), &
             SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2)*dA)/sumdA)
-
+       
        !--------- Exact Solver ---------
-
+       
        IF(diagnostics_elliptic) PRINT *,'Exact iterative Solver'
-
+       
        IF(GMRES_correction .AND. kry_p > 0  )  THEN
           v(:,:,j_lev) = u         
           res(:,:,j_lev-1 ) = res(:,:,j_lev ) 
@@ -295,7 +350,7 @@ CONTAINS
        IF(diagnostics_elliptic) PRINT *, 'scl_f=',scl_f
        IF(diagnostics_elliptic .AND. PRESENT(SCL) ) PRINT *, 'SCL=',SCL
        IF(diagnostics_elliptic) PRINT *, 'scl_local=',scl_local
-
+       
        DO ie = 1, ne_local
           error(ie) = SQRT(SUM(res(:,ie,j_lev)**2*dA)/sumdA) !--l2 error
 !!$        error(ie) = MAXVAL(ABS(res(:,ie,j_lev))) !L_infty error
@@ -310,7 +365,7 @@ CONTAINS
     END DO
     WRITE (6,'(" ")')
   END SUBROUTINE Linsolve
-
+  
   SUBROUTINE correction_factor (res_old, res_new, dA_local, w_min, w_max, w_correction, nlocal, ne_local)
     !-- correction factor for U_new = U_old  + w * dU
     USE precision
@@ -427,6 +482,8 @@ CONTAINS
     !PRINT *,'MINMAX(u)',MINVAL(u),MAXVAL(u)
 
     diag = Lulocal_diag(jlev, nlocal, ne_local, meth)
+    !PRINT *, 'MINMAX(diag)=', MINVAL(diag), MAXVAL(diag)
+
 
     DO ie=1, ne_local
        shift=(ie-1)*nlocal
@@ -434,9 +491,11 @@ CONTAINS
        IF(clip(ie) == 1) u(shift+1:ie*nlocal)= u(shift+1:ie*nlocal)-u(shift+iclip) 
     END DO
 
+    res = 0.0_pr
+    !PRINT *, jlev, MINVAL(u), MAXVAL(u), nlocal, ne_local, meth
     res = (f - Lulocal (jlev, u, nlocal, ne_local, meth) )/diag
-
     !PRINT *,'MINMAX(res)',MINVAL(res),MAXVAL(res)
+    !PAUSE ' in BiCGSTAB after Lcn'
 
     res0 = res
 
@@ -468,9 +527,10 @@ CONTAINS
        END DO
        error = SQRT(error/REAL(ne_local))
        !PRINT *,'Using Relative Error'
-       IF(diagnostics_elliptic) WRITE (6,'("BICGSTAB iteration ",i3,1x," l2 error = ",es11.4," min_error_scale= ",es11.4," max_error_scale= ",es11.4)') &
+       IF(diagnostics_elliptic) &
+            WRITE (6,'("BICGSTAB iteration ",i3,1x," l2 error = ",es11.4," min_error_scale= ",es11.4," max_error_scale= ",es11.4)') &
             i, error, minmax_error_scale
-
+       
        !IF ( ALL( errors(1:ne_local) <= tol * error_scales(1:ne_local) ) .OR. i==len) EXIT
        IF ( error <= tol .OR. i==len) EXIT
        !-------------------------------------------------------------
@@ -524,6 +584,8 @@ CONTAINS
        END DO
 
        v = Lulocal (jlev, p, nlocal, ne_local, meth)/diag
+       !PRINT *, 'MINMAX(v)=', MINVAL(v), MAXVAL(v)
+       !PAUSE 'in BiCGSTAB after Lcn'
 
        !**** note if v = 0, then p is null space of operator Lulocal
        !PRINT *,'MINMAX(v)',MINVAL(v),MAXVAL(v)
@@ -632,19 +694,23 @@ CONTAINS
     !
     Lulocal_diag_tmp = Lulocal_diag(jlev, nlocal, ne_local, meth)
     !  Lulocal_tmp = Lulocal (jlev, psi, nlocal, ne_local, meth) !TEST
-!!$    Lulocal_diag_tmp = 1.0_pr
-    PRINT *,'gmres Lulocal_diag_tmp', MINVAL(Lulocal_diag_tmp), MAXVAL(Lulocal_diag_tmp), SQRT(SUM(Lulocal_diag_tmp*Lulocal_diag_tmp))!TESTDG
+    !Lulocal_diag_tmp = 1.0_pr
+    !PRINT *,'gmres Lulocal_diag_tmp', MINVAL(Lulocal_diag_tmp), MAXVAL(Lulocal_diag_tmp), SQRT(SUM(Lulocal_diag_tmp*Lulocal_diag_tmp))!TESTDG
     !PRINT *,'gmres ', MINVAL(Lulocal_tmp), MAXVAL(Lulocal_tmp), SQRT(SUM(Lulocal_tmp*Lulocal_tmp))!TESTDG
     !PRINT *,'gmres ', MINVAL(b_loc), MAXVAL(b_loc), SQRT(SUM(b_loc*b_loc))!TESTDG
 
     !PRINT *, 'calling Lulocal_diag() from gmres(), meth = ', meth
+    !PRINT *, 'MINMAX(b_loc=)', MINVAL(b_loc), MAXVAL(b_loc)
+
+    res = 0.0_pr
 
     res = ( b_loc - Lulocal (jlev, psi, nlocal, ne_local, meth) ) / Lulocal_diag_tmp
 
     !PRINT *, res
     !PAUSE 'in gmres'
     !PRINT *, b_loc
-    PRINT *,'gmres res=', MINVAL(res), MAXVAL(res), SQRT(SUM(res*res))!TESTDG
+
+    !PRINT *,'gmres res=', MINVAL(res), MAXVAL(res), SQRT(SUM(res*res))!TESTDG
 
     !TESTDG  PRINT *,'TEST L2norm psi(:,ie) (real space, in gmres )1 ' , SUM( psi(:)**2 )
     !PRINT *,'gmres ', MINVAL(res), MAXVAL(res), SQRT(SUM(res*res))!TESTDG
@@ -670,7 +736,7 @@ CONTAINS
 
        w = Lulocal(jlev, v(:,j), nlocal, ne_local, meth) / Lulocal_diag_tmp
 
-       PRINT *,'gmres ', MINVAL(w), MAXVAL(w), SQRT(SUM(w*w))!TESTDG
+       !PRINT *,'gmres ', MINVAL(w), MAXVAL(w), SQRT(SUM(w*w))!TESTDG
        !PRINT *,'TEST gmres j, w', j,w
        DO i = 1, j
           hess (i,j) = DOT_PRODUCT (v(:,i), w) 
@@ -694,19 +760,19 @@ CONTAINS
        j = j+1
     END DO
     e1 = 0.0_pr ; e1(1) = beta_loc
-
+    
     !PRINT *,'gmres before DGLES kryh, info', kryh, info
     !PRINT *,'gmres before DGLES hess ', hess
     !PRINT *,'gmres before DGLES e1 ', e1
     !PRINT *,'gmres before DGLES work ', work
-
+    
     CALL DGELS ('N', kryh+1, kryh, 1, hess, kry+1, e1, kry+1, work, kry+(kry+1)*32, info)
-
+    
     !PRINT *,'gmres after  DGLES e1(1:kryh) ,', e1(1:kryh)
 
     IF (info /=0) WRITE (6,'(i3)') info
     psi = psi + MATMUL (v(:,1:kryh), e1(1:kryh))  
-
+    
     DO ie=1, ne_local
        shift=(ie-1)*nlocal
        !clipping the solution for ie variable
@@ -769,6 +835,8 @@ CONTAINS
 
 !!$    WRITE (*,'( "Entering Jacoby MinMAxVAL u ", 2(es15.7), " " )') MINVAL(u) , MAXVAL(u)
 !!$    WRITE (*,'( "Entering Jacoby MinMAxVAL f ", 2(es15.7), " " )') MINVAL(f) , MAXVAL(f)
+!!$    PRINT *, 'nlocal=',nlocal,'len=',len
+!!$    PRINT *, 'u=', u
 
     !
     ! call Lulocal_diag once anc save result
@@ -782,8 +850,10 @@ CONTAINS
        IF(clip(ie) == 1) u(shift+1:ie*nlocal)= u(shift+1:ie*nlocal)-u(shift+iclip) 
     END DO
 
-
+!!$    PRINT *, 'u0:', MINVAL(ABS(u)), MAXVAL(ABS(u))
+!!$
 !!$    PRINT *, 'MINMAX_diag', jlev, nlocal, Nwlt_lev(jlev,1),MINVAL(ABS(Lulocal_diag_tmp)),MAXVAL(ABS(Lulocal_diag_tmp))
+!!$    WRITE (*,'( "1 MinMAxVAL u ", 2(es15.7), " " )') MINVAL(u) , MAXVAL(u)
 !!$    !PAUSE
 
     DO k = 1,len
@@ -792,6 +862,11 @@ CONTAINS
        !PRINT *, 'calling Lulocal_diag() 2 from Jacoby(), meth = ', meth
        res = ( f - Lulocal (jlev, u, nlocal, ne_local, meth) ) / Lulocal_diag_tmp
 
+!!$       PRINT *, 'f0:', MINVAL(ABS(f)), MAXVAL(ABS(f))
+       !PRINT *, 'Lulocal0:', MINVAL(ABS(Lulocal (jlev, u, nlocal, ne_local, meth))), MAXVAL(ABS(Lulocal (jlev, u, nlocal, ne_local, meth)))
+!!$       PRINT *, 'f0:', MINVAL(ABS(Lulocal_diag_tmp)), MAXVAL(ABS(Lulocal_diag_tmp))
+!!$       PRINT *, 'res0:', MINVAL(ABS(res)), MAXVAL(ABS(res))
+       
        DO ie=1, ne_local
           shift=(ie-1)*nlocal
           ! updating internal points
@@ -799,19 +874,30 @@ CONTAINS
        END DO
 
 
+!!$       WRITE (*,'( "k=",I3,", MinMAxVAL u ", 2(es15.7), " " )') k,MINVAL(u) , MAXVAL(u)
 
        ! updating booundary points
-       IF(Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0)) THEN
+       IF( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) THEN
           DO i = 1, 2
              !PRINT *, 'calling Lulocal_diag() 1 from Jacoby(), meth = ', meth
 
-             res = ( f - Lulocal (jlev, u, nlocal, ne_local, meth) ) / Lulocal_diag_tmp
+             !PRINT *, 'f:', MINVAL(ABS(f)), MAXVAL(ABS(f))
+             !PRINT *, jlev, nlocal, ne_local, meth, size(u)
 
+             res = ( f - Lulocal (jlev, u, nlocal, ne_local, meth) ) / Lulocal_diag_tmp
+!!$
+!!$             PRINT *, 'f1:', MINVAL(ABS(f)), MAXVAL(ABS(f))
+!!$             PRINT *, 'u1:', MINVAL(ABS(u)), MAXVAL(ABS(u))
+!!$             PRINT *, 'Lulocal1:', MINVAL(ABS(Lulocal (jlev, u, nlocal, ne_local, meth))), MAXVAL(ABS(Lulocal (jlev, u, nlocal, ne_local, meth)))
+!!$             PRINT *, 'f1:', MINVAL(ABS(Lulocal_diag_tmp)), MAXVAL(ABS(Lulocal_diag_tmp))
+!!$             PRINT *, 'res1:', MINVAL(ABS(res)), MAXVAL(ABS(res))
+       
              DO ie=1, ne_local
                 shift=(ie-1)*nlocal
                 ! updating boundary points
                 u(shift+Nwlt_lev(jlev,0)+1:ie*nlocal)=u(shift+Nwlt_lev(jlev,0)+1:ie*nlocal) + w3*res(shift+Nwlt_lev(jlev,0)+1:ie*nlocal)
              END DO
+!!$             PRINT *, 'u:', MINVAL(ABS(u)), MAXVAL(ABS(u))
 
              DO ie=1, ne_local
                 shift=(ie-1)*nlocal
@@ -847,6 +933,7 @@ CONTAINS
     END DO
 !!$    WRITE (*,'( "LEAVING Jacoby MinMAxVAL u ", 2(es15.7), " " )') MINVAL(u) , MAXVAL(u)
 !!$    WRITE (*,'( "LEAVING Jacoby MinMAxVAL f ", 2(es15.7), " " )') MINVAL(f) , MAXVAL(f)
+!!$    PRINT *, 'U=', u
 
   END SUBROUTINE Jacoby
 

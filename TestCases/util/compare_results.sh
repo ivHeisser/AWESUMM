@@ -35,7 +35,7 @@ ending_res=$4
 L1_comparator_threshold=$5
 
 # set local debug variable (0/1)
-LDBG_CMPRES=0
+LDBG_CMPRES=1
 
 # Output the status of an executed operation
 function print_status() {
@@ -59,7 +59,7 @@ echo "Test case  $base_name $db_name" >> TEST.REPORT
 if [ $6 -eq 1 ]; then
     if [ -s results_good/${base_name}_${file_ending_run_good_solution} ]; then
 	if [ $LDBG_CMPRES -eq 1 ]; then
-	    echo results/${base_name}_${db_name}${file_ending_run} results_good/${base_name}_${file_ending_run_good_solution}
+	    echo -e "\t\t\tresults/${base_name}_${db_name}${file_ending_run}\n\t\t\tresults_good/${base_name}_${file_ending_run_good_solution}"
 	fi
 	\sh ../util/compare_exact_solns.sh \
 	results/${base_name}_${db_name}${file_ending_run} \
@@ -69,14 +69,14 @@ if [ $6 -eq 1 ]; then
     else
 	ps=3
     fi
-    print_status $ps "(exact solution) compare saved good solution to full run"
+    print_status $ps "(exact solution) compare saved good to full run"
 fi
 
 
 if [ $7 -eq 1 ]; then
     if [ -s results_good/${base_name}_${file_ending_restart_good_soln} ]; then
 	if [ $LDBG_CMPRES -eq 1 ]; then
-	    echo results/${base_name}_${db_name}${file_ending_restart} results_good/${base_name}_${file_ending_restart_good_soln}
+	    echo -e "\t\t\tresults/${base_name}_${db_name}${file_ending_restart}\n\t\t\tresults_good/${base_name}_${file_ending_restart_good_soln}"
 	fi
 	\sh ../util/compare_exact_solns.sh \
 	results/${base_name}_${db_name}${file_ending_restart} \
@@ -86,14 +86,14 @@ if [ $7 -eq 1 ]; then
     else
 	ps=3
     fi
-    print_status $ps "(exact solution) compare saved good solution to restart"
+    print_status $ps "(exact solution) compare saved good to restart"
 fi
 
 
 if [ $8 -eq 1 ]; then
     if [ -s results_good/${base_name}_${file_restart_IC_good_soln} ]; then
 	if [ $LDBG_CMPRES -eq 1 ]; then
-	    echo results/${base_name}_${db_name}${file_ending_restart_from_IC} results_good/${base_name}_${file_restart_IC_good_soln}
+	    echo -e "\t\t\tresults/${base_name}_${db_name}${file_ending_restart_from_IC}\n\t\t\tresults_good/${base_name}_${file_restart_IC_good_soln}"
 	fi
 	\sh ../util/compare_exact_solns.sh \
 	results/${base_name}_${db_name}${file_ending_restart_from_IC} \
@@ -103,38 +103,38 @@ if [ $8 -eq 1 ]; then
     else
 	ps=3
     fi
-    print_status $ps "(exact solution) compare saved good solution to restart from IC file in restart format"
+    print_status $ps "(exact solution) compare saved good to restart from IC"
 fi
 
 
 if [ $9 -eq 1 ]; then
     if [ $LDBG_CMPRES -eq 1 ]; then
-	echo results/${base_name}_${db_name}${file_ending_run} results/${base_name}_${db_name}${file_ending_restart}
+	echo -e "\t\t\tresults/${base_name}_${db_name}${file_ending_run}\n\t\t\tresults/${base_name}_${db_name}${file_ending_restart}"
     fi
     \sh ../util/compare_exact_solns.sh \
     results/${base_name}_${db_name}${file_ending_run} \
     results/${base_name}_${db_name}${file_ending_restart} \
     "(exact solution) compare full run to restart"  4  >> TEST.REPORT
-    print_status $? "(exact solution) compare full run to restart"
+    print_status $? "(exact solution) compare full run to restart ${base_name}_${db_name}${file_ending_restart}"
 fi
 
 
 if [ ${10} -eq 1 ]; then
     if [ $LDBG_CMPRES -eq 1 ]; then
-	echo results/${base_name}_${db_name}${file_ending_run} results/${base_name}_${db_name}${file_ending_restart_from_IC}
+	echo -e "\t\t\tresults/${base_name}_${db_name}${file_ending_run}\n\t\t\tresults/${base_name}_${db_name}${file_ending_restart_from_IC}"
     fi
     \sh ../util/compare_exact_solns.sh \
     results/${base_name}_${db_name}${file_ending_run} \
     results/${base_name}_${db_name}${file_ending_restart_from_IC} \
     "(exact solution) compare full run to restart from IC file in restart format"  4  >> TEST.REPORT
-    print_status $? "(exact solution) compare full run to restart from IC file in restart format"
+    print_status $? "(exact solution) compare full run to restart from IC ${base_name}_${db_name}${file_ending_restart_from_IC}"
 fi
 
 
 if [ ${11} -eq 1 ]; then
     if [ -s results_good/c${base_name}_${db_good}${ending_res} ]; then
 	if [ $LDBG_CMPRES -eq 1 ]; then
-	    echo results_good/c${base_name}_${db_good}${ending_res} results/c${base_name}_${db_name}${ending_res}
+	    echo -e "\t\t\tresults_good/c${base_name}_${db_good}${ending_res}\n\t\t\tresults/c${base_name}_${db_name}${ending_res}"
 	fi
 	# compare *.res files to the saved good *.res (full run)
 	\sh ../util/compare_exact_solns.sh \
@@ -169,7 +169,7 @@ fi
 if [ ${12} -eq 1 ]; then
     if [ -s results_good/c${base_name}_${db_good}_restart${ending_res} ]; then
 	if [ $LDBG_CMPRES -eq 1 ]; then
-	    echo results_good/c${base_name}_${db_good}_restart${ending_res} results/c${base_name}_${db_name}_restart${ending_res}
+	    echo -e "\t\t\tresults_good/c${base_name}_${db_good}_restart${ending_res}\n\t\t\tresults/c${base_name}_${db_name}_restart${ending_res}"
 	fi
 	# compare *.res files to the saved good *.res (restart)
 	\sh ../util/compare_exact_solns.sh \
@@ -205,7 +205,7 @@ fi
 if [ ${13} -eq 1 ]; then
     if [ -s results_good/c${base_name}_${db_good}_IC_as_restart${ending_res} ]; then
 	if [ $LDBG_CMPRES -eq 1 ]; then
-	    echo results_good/c${base_name}_${db_good}_IC_as_restart${ending_res} results/c${base_name}_${db_name}_IC_as_restart${ending_res}
+	    echo -e "\t\t\tresults_good/c${base_name}_${db_good}_IC_as_restart${ending_res}\n\t\t\tresults/c${base_name}_${db_name}_IC_as_restart${ending_res}"
 	fi
 	# compare *.res files to the saved good *.res (restart from IC file)
 	\sh ../util/compare_exact_solns.sh \
@@ -240,7 +240,7 @@ fi
 
 if [ ${14} -eq 1 ]; then
     if [ $LDBG_CMPRES -eq 1 ]; then
-	echo results/c${base_name}_${db_name}_restart${ending_res} results/c${base_name}_${db_name}${ending_res}
+	echo -e "\t\t\tresults/c${base_name}_${db_name}_restart${ending_res}\n\t\t\tresults/c${base_name}_${db_name}${ending_res}"
     fi
     # compare *.res files after restart and a full run
     \sh ../util/compare_exact_solns.sh \
@@ -272,7 +272,7 @@ fi
 
 if [ ${15} -eq 1 ]; then
     if [ $LDBG_CMPRES -eq 1 ]; then
-	echo results/c${base_name}_${db_name}_IC_as_restart${ending_res} results/c${base_name}_${db_name}${ending_res}
+	echo -e "\t\t\tresults/c${base_name}_${db_name}_IC_as_restart${ending_res}\n\t\t\tresults/c${base_name}_${db_name}${ending_res}"
     fi
     # compare *.res files after restart from IC file in restart format and a full run
     #echo results/c${base_name}_${db_name}_IC_as_restart${ending_res} results/c${base_name}_${db_name}${ending_res}

@@ -202,7 +202,7 @@ SUBROUTINE Sij( u, nlocal, s, smod )
   END DO
  
   !debug
-  IF( debug_level >= 1 ) THEN
+  IF( BTEST(debug_level,1) ) THEN
     WRITE(*,'(A)') "  "
     WRITE(*,'(A)') "Debug In Sij()" 
     DO i=1,6

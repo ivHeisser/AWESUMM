@@ -122,10 +122,11 @@ CONTAINS
 
     CALL DB_declare_globals ( mxyz_DB, prd_DB, j_tree_root_local, j_mx, dim, NvecR_DB, NvecI_DB )
 
-    WRITE(*,'("database is initialized: j_mn =",I2," j_mx =",I2," dim =",I2," NvecR =",I2," NvecI =",I2)') j_mn,j_mx,dim,NvecR_DB,NvecI_DB
-    WRITE(*,'("mxyz =(",10(I3,$))') mxyz_DB ; WRITE(*,'(" )")')
-    WRITE(*,'("Nxyz =(",10(I3,$))') nxyz_DB ; WRITE(*,'(" )")')
-    WRITE(*,'(" prd =(",10(I2,$))') prd_DB ; WRITE(*,'(" )")')
+    WRITE(*,'("database is initialized: j_mn =",I3," j_mx =",I3," dim =",I2," NvecR =",I2," NvecI =",I2)') &
+         j_mn,j_mx,dim,NvecR_DB,NvecI_DB
+    WRITE(*,'("mxyz =(",10(I4,$))') mxyz_DB ; WRITE(*,'(" )")')
+    WRITE(*,'("Nxyz =(",10(I8,$))') nxyz_DB ; WRITE(*,'(" )")')
+    WRITE(*,'("prd =(",10(I2,$))') prd_DB ; WRITE(*,'(" )")')
 
     CALL setup_lh_bounds_DB
     ! set flag for the first call of significant_DB from adapt_grid
@@ -292,7 +293,9 @@ CONTAINS
           END DO
        END DO
     END IF
-    PRINT *,'finish setting lh_bounds'
+    
+    IF ( BTEST(debug_level,3) ) &
+         PRINT *,'finish setting lh_bounds'
 
 
     !----------------- setup weights for wavelet transform
@@ -528,14 +531,19 @@ CONTAINS
     INTEGER(pointer_pr) :: c_pointer
     INTEGER  :: ierr
 
+!!$    PRINT *, 'here 0'
+!!$    PRINT *, ixyz_loc,j,j_lev, j_mx, ierr,c_pointer,idp(pos),loc_list
     CALL DB_add_node (ixyz_loc,j,ierr,c_pointer,idp(pos),loc_list)
+!!$    PRINT *, 'here 1'
 
   END SUBROUTINE set_id
 
   SUBROUTINE update_DB
+    USE debug_vars
     IMPLICIT NONE
 
-    PRINT *,'updating DB'
+    IF ( BTEST(debug_level,3) ) &
+         PRINT *,'updating DB'
 
     CALL DB_update_DB
 
@@ -544,12 +552,22 @@ CONTAINS
   SUBROUTINE write_DB (u, nlocal, ilow, ihigh, j_in)
     USE precision
     USE wlt_trns_vars     ! indx_DB
+    USE debug_vars
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ilow, ihigh, j_in
     REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1), INTENT (IN) :: u
-    INTEGER(pointer_pr) :: c_pointer
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1
     INTEGER :: j_df, wlt_type, face_type, iloc
     INTEGER  :: j, i_type
+    REAL (pr), DIMENSION (1:ihigh-ilow+1) :: testval
+    
+
+!!$    CALL DB_test_node((/960,704/),j_mx,c_pointer1)
+!!$    CALL DB_get_function_by_pointer( c_pointer1, ilow, ihigh, testval )
+!!$    PRINT *, 'testval0:', testval
+!!$    PRINT *,'write_DB u: ', MINVAL(ABS(u(1:nlocal,1:ihigh-ilow+1))), MAXVAL(ABS(u(1:nlocal,1:ihigh-ilow+1)))
+!!$    PRINT *, u
+!!$    IF(nlocal >= 93) PRINT *, 'u(93)=',u(93,:)
 
     DO j = 1, j_in
        DO wlt_type = MIN(j-1,1),2**dim-1
@@ -558,6 +576,9 @@ CONTAINS
                 DO i_type = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
                    c_pointer = indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%nptr
                    iloc = indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%i + indx_DB(j_in,wlt_type,face_type,j)%shift
+!!$                   IF(c_pointer == c_pointer1) THEN
+!!$                      PRINT *, 'u:', nlocal, indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%i, indx_DB(j_in,wlt_type,face_type,j)%shift, iloc, u(iloc,1:ihigh-ilow+1)
+!!$                   END IF
                    CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, u(iloc,1:ihigh-ilow+1) )
                 END DO
              END DO
@@ -565,7 +586,12 @@ CONTAINS
        END DO
     END DO
 
-    WRITE(*,'("Finish writing data to DB")')
+!!$    CALL DB_get_function_by_pointer( c_pointer1, ilow, ihigh, testval )
+!!$    PRINT *, 'testval1:', testval
+
+
+    IF ( BTEST(debug_level,3) ) &
+         WRITE(*,'("Finish writing data to DB")')
 
 
   END SUBROUTINE write_DB
@@ -573,6 +599,7 @@ CONTAINS
   SUBROUTINE read_DB (u, nlocal, ilow, ihigh, j_in)
     USE precision
     USE wlt_trns_vars     ! indx_DB
+    USE debug_vars
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ilow, ihigh, j_in
     REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1), INTENT (INOUT) :: u
@@ -593,9 +620,10 @@ CONTAINS
           END DO
        END DO
     END DO
-
-    WRITE(*,'("Finish reading data from DB")')
-
+    
+    IF ( BTEST(debug_level,3) ) &
+         WRITE(*,'("Finish reading data from DB")')
+    
   END SUBROUTINE read_DB
 
   !============================================
@@ -603,20 +631,23 @@ CONTAINS
   !============================================
 
 
-  SUBROUTINE significant_wlt_DB (leps, ilow, ihigh, j_lev_old)
+  SUBROUTINE significant_wlt_DB (leps, var_adapt, ilow, ihigh, j_lev_old)
     USE precision
     USE wlt_vars
     USE wlt_trns_util_mod ! set xx
     USE additional_nodes
+    USE debug_vars
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: ilow, ihigh, j_lev_old
     REAL (pr), DIMENSION(1:ihigh-ilow+1), INTENT (IN) :: leps
+    LOGICAL, DIMENSION(1:ihigh-ilow+1), INTENT (IN) :: var_adapt
     INTEGER(pointer_pr) :: c_pointer, c_pointer1
     INTEGER :: j, inum, inum1, inum2,  ii
     INTEGER  :: id
     INTEGER  :: wlt_type, face_type, lnxyz(1:dim)
 
-    PRINT *,'start significant_DB','leps:',leps
+    IF ( BTEST(debug_level,3) ) &
+         PRINT *,'start significant_DB: leps:',leps
 
     inum = 0
     inum1 = 0
@@ -630,7 +661,7 @@ CONTAINS
                 DO WHILE(c_pointer /= 0)
                    CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, fvec(ilow:ihigh) )
                    CALL DB_get_id_by_pointer ( c_pointer, id )
-                   IF( ANY(ABS(fvec(ilow:ihigh)) >= leps) ) THEN
+                   IF( ANY(ABS(fvec(ilow:ihigh)) >= leps .AND. var_adapt) ) THEN
                       IF(BTEST(id,pos_old)) THEN
                          id=IBSET(idp(pos_sig),pos_old)
                       ELSE
@@ -657,13 +688,15 @@ CONTAINS
        END DO
     END DO
 
-!!$    PRINT *, 'j_lev=',j_lev
+
     j_lev = MIN (j_lev+1, j_mx)
     IF (j_lev <= j_lev_old .AND. j_lev < j_additional_nodes) THEN
        j_lev = MIN( j_lev_old+1, j_additional_nodes, j_mx)
     END IF
-    PRINT *,'finish significant_DB: ',inum,inum1,inum2
-!!$    PRINT *, 'j_lev=',j_lev
+
+    IF ( BTEST(debug_level,3) ) &
+         PRINT *,'finish significant_DB: ',inum,inum1,inum2
+
 
     IF (j_lev /= j_lev_old) THEN
        nxyz(1:dim)=mxyz(1:dim)*2**(j_lev-1)
@@ -694,6 +727,7 @@ CONTAINS
   SUBROUTINE adjacent_wlt_DB (ij_adj, adj_type)
     USE precision
     USE wlt_vars
+    USE debug_vars
     IMPLICIT NONE
     INTEGER, DIMENSION (-1:1), INTENT(IN) :: ij_adj, adj_type
     INTEGER(pointer_pr) :: c_pointer, c_pointer1
@@ -702,7 +736,8 @@ CONTAINS
     INTEGER :: idim
     INTEGER  :: id 
 
-    PRINT *, 'start adjacent_wlt_DB'
+    IF ( BTEST(debug_level,3) ) &
+         PRINT *, 'start adjacent_wlt_DB'
 
     inum = 0
     DO j = j_mn, j_mx
@@ -780,12 +815,18 @@ CONTAINS
        CALL set_id(ixyz_DB,j_mx,pos_adj,beg_list)
     END DO
 
-    PRINT *, 'finish adjacent_wlt_DB'
-
+    IF ( BTEST(debug_level,3) ) &
+         PRINT *, 'finish adjacent_wlt_DB'
+    
   END SUBROUTINE adjacent_wlt_DB
 
-
+  
+  !
+  !************ Calculating bnd_zone wavelets ***************************
+  !
   SUBROUTINE bnd_zone_DB (j_out)
+    USE debug_vars     ! experimental_feature_stop
+    IMPLICIT NONE
     INTEGER, INTENT(IN) :: j_out
     INTEGER :: i, j, ix, iy, iz, lx, ly, lz
     !----------------- BNDzone variables
@@ -796,6 +837,11 @@ CONTAINS
     LOGICAL :: check, check1(1:dim)
     INTEGER(pointer_pr) :: c_pointer, c_pointer1, c_pointer2
     
+    
+    ! that feature is experimental, warn the user and terminate the program
+    CALL experimental_feature_stop('bnd_zone, wlt_trns_mod, wavelet_3d_wrk.f90 ')
+    
+
     ZERO = 0
     n_BNDzone = 2*MAX(MAXVAL(n_prdct),n_diff)+1
     nxyz_out(1:dim) = mxyz(1:dim)*2**(j_out-1)
@@ -868,63 +914,11 @@ CONTAINS
              END IF
           END DO
        END DO
-                   
-             
-          
-
-!!$       DO ii = 1, i_p(dim)
-!!$          ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))*step_j
-!!$          CALL DB_test_node( ixyz(:), j_out, c_pointer )
-!!$          IF (c_pointer /= 0) THEN
-!!$             CALL DB_get_id_by_pointer ( c_pointer, id )
-!!$             IF((BTEST(id,pos_sig).OR.BTEST(id,pos_adj)) .AND. ixyz2j_DB(ixyz(1:dim),j_out) == j  ) THEN 
-!!$                check1 = .FALSE. !.TRUE. if point is in bnd_zone, .FALSE. otherwise
-!!$                DO idim = 1, dim ! idim - direction
-!!$                   s(0) = ( 1 - MIN(INT(ixyz(idim)/(step_j*(n_BNDzone+1))),1) ) * ( 1 - prd(idim) )                    ! low  BNDzone 
-!!$                   s(1) = ( 1 - MIN(INT((nxyz_out(idim) - ixyz(idim)) /(step_j*(n_BNDzone+1))),1) ) * (1 - prd(idim) ) ! high BNDzone
-!!$                   i_l(idim) = MIN( 0*s(0)+ixyz(idim)*(1-s(0)), MAX(0,(nxyz_out(idim)-n_BNDzone*step_j))*s(1)+ixyz(idim)*(1-s(1)) )
-!!$                   i_h(idim) = MAX( MIN(step_j*n_BNDzone,nxyz_out(idim))*s(0)+ixyz(idim)*(1-s(0)), nxyz_out(idim)*s(1)+ixyz(idim)*(1-s(1)) )
-!!$                   check1(idim) = ANY( s(0:1) /= 0)
-!!$                END DO
-!!$                IF( ANY(check1(1:dim)) ) THEN
-!!$                   WHERE (.NOT.check1(1:dim) ) 
-!!$                      !  i_l(1:dim) = MIN( i_l(1:dim),ixyz(1:dim)-step_j )
-!!$                      !  i_h(1:dim) = MAX( i_h(1:dim),ixyz(1:dim)+step_j )
-!!$                      i_l(1:dim) = MIN( i_l(1:dim),0 )
-!!$                      i_h(1:dim) = MAX( i_h(1:dim),nxyz_out(1:dim)-prd(1:dim) )
-!!$                   END WHERE
-!!$                   i_l(1:dim)=(1-prd(1:dim))*MAX(ZERO(1:dim),i_l(1:dim)) + prd(1:dim)*i_l(1:dim)
-!!$                   i_h(1:dim)=(1-prd(1:dim))*MIN(nxyz_out(1:dim),i_h(1:dim)) + prd(1:dim)*i_h(1:dim)
-!!$                   i_p_cube(1:dim) = (i_h-i_l)/step_j + 1
-!!$                   DO idim =1, dim
-!!$                      i_p_cube(idim) = i_p_cube(idim-1)*i_p_cube(idim)
-!!$                   END DO
-!!$                   check = .FALSE.
-!!$                   DO m = 1,i_p_cube(dim)
-!!$                      ixyz1(1:dim) = i_l + INT(MOD(m-1,i_p_cube(1:dim))/i_p_cube(0:dim-1))*step_j
-!!$                      ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim)+prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz_out(1:dim),nxyz_out(1:dim))
-!!$                      CALL DB_test_node( ixyz1(:), j_out, c_pointer1 )
-!!$                      IF (c_pointer1 /= 0) THEN
-!!$                         CALL DB_get_id_by_pointer ( c_pointer1, id1 )
-!!$                         IF((BTEST(id1,pos_sig).OR.BTEST(id1,pos_adj)) .AND. ixyz2j_DB(ixyz1(1:dim),j_out) == j ) check = .TRUE.
-!!$                      END IF
-!!$                   END DO
-!!$                   IF(check) THEN
-!!$                      DO m = 1,i_p_cube(dim)
-!!$                         ixyz1(1:dim) = i_l + INT(MOD(m-1,i_p_cube(1:dim))/i_p_cube(0:dim-1))*step_j
-!!$                         ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim)+prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz_out(1:dim),nxyz_out(1:dim))
-!!$                         CALL DB_add_node( ixyz1(1:dim), j_out, ierr, c_pointer, idp(pos_adj), beg_list )
-!!$                         num = num + 1
-!!$                      END DO
-!!$                   END IF
-!!$                END IF
-!!$             END IF
-!!$          END IF
-!!$       END DO
 
     END DO
 
-    PRINT *,'in bnd_zone: num=',num
+    IF ( BTEST(debug_level,3) ) &
+         PRINT *,'in bnd_zone: number of nodes added =',num
     
   END SUBROUTINE bnd_zone_DB
 
@@ -934,11 +928,15 @@ CONTAINS
   SUBROUTINE zone_wlt_DB (j_out,j_zone)
     USE precision
     USE wlt_vars
+    USE debug_vars
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: j_out,j_zone
     INTEGER(pointer_pr) :: c_pointer, c_pointer1
     INTEGER :: wlt_type, face_type
-    INTEGER  :: i, ii, j, idim, step, num1, num2, num1p, num1m, id, ixyz(1:dim)
+    INTEGER  :: i, ii, j, idim, step, id, ixyz(1:dim), &
+         num1,    &          ! total number of points tested
+         num2,    &          ! all points j <= j_zone
+         num1p               ! ajacent points set
     LOGICAL :: check
     !---------- include all points inside of the zone ------------------
 
@@ -949,7 +947,6 @@ CONTAINS
     num1 = 0
     num2 = 0
     num1p = 0
-    num1m = 0
     DO j = 1,j_out
        DO wlt_type = MIN(1,j-1),2**dim-1
           DO face_type = 0, 3**dim - 1
@@ -1001,13 +998,19 @@ CONTAINS
     
     !CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list
     
-    PRINT *, 'in zone_wlt_DB: num1=',num1,'num1p=',num1p,'num2=',num2
+    IF ( BTEST(debug_level,3) ) THEN
+       PRINT *, 'ajacent points set            =', num1p
+       PRINT *, 'all points j <= j_zone        =', num2
+       PRINT *, 'total number of points tested =', num1
+       PRINT *, 'in zone_wlt_DB'
+    END IF
     
   END SUBROUTINE zone_wlt_DB
 
   SUBROUTINE reconstr_check_DB (wlt_fmly, trnsf_type, pos_l, pos_h)
     USE precision
     USE wlt_vars
+    USE debug_vars
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: wlt_fmly, trnsf_type, pos_l, pos_h
     INTEGER(pointer_pr) :: c_pointer, c_pointer1
@@ -1020,7 +1023,10 @@ CONTAINS
 
 
     !Oleg: 04/06/2006 need to fix to accomodate wlt_fmly like it was done in wrk database
-    PRINT *, 'starting reconstruction_check_DB'
+
+    IF ( BTEST(debug_level,3) ) &
+         PRINT *, 'starting reconstruction_check_DB'
+    
     IF(pos_h <= pos_adj) THEN
        list = list_sig
     ELSE IF(pos_l == pos_gho .AND. pos_h == pos_gho) THEN
@@ -1077,13 +1083,15 @@ CONTAINS
        END DO
     END DO
 
-    PRINT *, 'finish reconstr_check_DB'
+    IF ( BTEST(debug_level,3) ) &
+         PRINT *, 'finish reconstr_check_DB'
 
   END SUBROUTINE reconstr_check_DB
 
   SUBROUTINE add_ghost_DB
     USE precision
     USE wlt_vars
+    USE debug_vars
     IMPLICIT NONE
     INTEGER(pointer_pr) :: c_pointer, c_pointer1
     INTEGER :: j, j_d, jj, step_jj
@@ -1097,7 +1105,9 @@ CONTAINS
     CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list
 
 
-    PRINT *, 'starting add_ghost_DB','j_lev=',j_lev
+    IF ( BTEST(debug_level,3) ) &
+         PRINT *, 'starting add_ghost_DB','j_lev=',j_lev
+
     num = 0
     list = list_sig
     DO j = 1,j_lev
@@ -1154,15 +1164,20 @@ CONTAINS
        END DO
     END DO
 
-    PRINT *, '# of set ifunctions:', num
-    PRINT *, 'finish add_ghost_DB'
+    IF ( BTEST(debug_level,3) ) THEN
+       PRINT *, '# of set ifunctions:', num
+       PRINT *, 'finish add_ghost_DB'
+    END IF
+    
   END SUBROUTINE add_ghost_DB
 
-  SUBROUTINE count_DB
+  SUBROUTINE count_DB( OUTPUT )
     USE precision
     USE wlt_vars
     USE sizes
     IMPLICIT NONE
+    LOGICAL, INTENT(IN), OPTIONAL :: OUTPUT                  ! if TRUE(default), print output
+    LOGICAL :: DO_OUTPUT
     INTEGER(pointer_pr) :: c_pointer, c_pointer1
     INTEGER :: ii,j,inum,inum1,inum2,&
          i_total, &    ! total number of nodes in the list
@@ -1170,9 +1185,14 @@ CONTAINS
          inum5, &
          i_tree, &     ! significant, ghost, or adjacent
          i_new,  &     ! new points (without pos_old flag set)
-         i_old         ! old points (with pos_old flag set)
-    INTEGER  :: id, list 
-    INTEGER :: wlt_type, face_type
+         i_old,  &     ! old points (with pos_old flag set)
+         id,     &
+         list ,    &
+         wlt_type, &
+         face_type
+    
+    DO_OUTPUT = .TRUE.                                      ! set default value for DO_OUTPUT
+    IF ( PRESENT(OUTPUT) ) DO_OUTPUT = OUTPUT
 
     DO list = list_sig,list_all!,list_all-list_sig
        inum = 0
@@ -1209,25 +1229,28 @@ CONTAINS
              END DO
           END DO
        END DO
-       IF(list == list_sig) THEN
-          WRITE(*,'("DB info: list_sig")')
-       ELSE IF(list == list_gho) THEN
-          WRITE(*,'("DB info: list_gho")')
-       ELSE
-          WRITE(*,'("DB info: list_all")')
+       IF (DO_OUTPUT) THEN
+          IF(list == list_sig) THEN
+             WRITE(*,'("DB info: list_sig")')
+          ELSE IF(list == list_gho) THEN
+             WRITE(*,'("DB info: list_gho")')
+          ELSE
+             WRITE(*,'("DB info: list_all")')
+          END IF
+          WRITE(*,'("Nsig=",I8," Nadj=",I8," Ngho=",I8,/,"Ntree=",I8," Ntot=",I8," Nadj_only=",I8," Ngho_only=",I8)') &
+               inum, inum1, inum2, i_tree, i_total, inum4, inum5
+          WRITE(*,'("old = ",I8,", new = ",I8)') i_old, i_new
        END IF
-       WRITE(*,'("Nsig=",I8," Nadj=",I8," Ngho=",I8,/,"Ntree=",I8," Ntot=",I8," Nadj_only=",I8," Ngho_only=",I8)') &
-            inum, inum1, inum2, i_tree, i_total, inum4, inum5
-       WRITE(*,'("old = ",I8,", new = ",I8)') i_old, i_new
     END DO
-
+    
     nwlt_p_ghost = i_total !store total # total active wavelets plus ghost points
-
+    
   END SUBROUTINE count_DB
 
   SUBROUTINE clean_DB(list,Rvec_clean,Ivec_clean)
     USE precision
     USE wlt_vars
+    USE debug_vars
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: list
     INTEGER(pointer_pr) :: c_pointer, c_pointer1
@@ -1254,7 +1277,10 @@ CONTAINS
           END DO
        END DO
     END DO
-    PRINT *,'DB is cleaned'
+    
+    IF ( BTEST(debug_level,3) ) &
+         PRINT *,'DB is cleaned'
+    
   END SUBROUTINE clean_DB
 
   !OLEG: 03/16/2007 - modify, not to clean id for in/out point, once introduced, and flag idicates to do so
@@ -1262,6 +1288,7 @@ CONTAINS
   SUBROUTINE clean_id_DB(list)
     USE precision
     USE wlt_vars
+    USE debug_vars
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: list
     INTEGER(pointer_pr) :: c_pointer, c_pointer1
@@ -1289,7 +1316,10 @@ CONTAINS
           END DO
        END DO
     END DO
-    PRINT *,'DB id is cleaned'
+
+    IF ( BTEST(debug_level,3) ) &
+         PRINT *,'DB id is cleaned'
+    
   END SUBROUTINE clean_id_DB
 
 
@@ -1587,8 +1617,12 @@ CONTAINS
     INTEGER, INTENT(IN) :: j_in, nlocal,  ilow, ihigh, meth, id
     REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1), INTENT (IN) :: u
     REAL (pr), DIMENSION (1:ihigh-ilow+1,1:nlocal,1:dim), INTENT (INOUT) :: du,d2u
-    INTEGER  :: j
+    INTEGER  :: i, j
     INTEGER :: trnsf_type, wlt_fmly
+
+
+    IF(INT(ID/10) /= 1 ) du = 0.0_pr
+    IF(MOD(ID,10) /= 1 ) d2u = 0.0_pr
 
     wlt_fmly = MOD(meth,2) 
     trnsf_type = 0
@@ -1598,6 +1632,7 @@ CONTAINS
     DO j = j_in,2,-1
        CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, 1)
     END DO
+
 
     DO j = 1,MIN(j_in,j_lev)
        IF( j >= 2  ) CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_all, -1)
@@ -1621,6 +1656,15 @@ CONTAINS
     INTEGER  :: wlt_type, face_type, j, j_df, j_df_l, j_df_h
     INTEGER :: idim, step, step_lev
 
+!!$    PRINT *,'before du: ', jj, MINVAL(ABS(du)), MAXVAL(ABS(du))
+    
+!!$    ixyz1_DB=(/128,128/)
+!!$    PRINT *, 'nxyz_DB=',nxyz_DB
+!!$    CALL DB_test_node(ixyz1_DB,j_mx,c_pointer1)
+!!$    PRINT *, 'pointer=',c_pointer1
+!!$    CALL DB_get_function_by_pointer( c_pointer1, ilow, ihigh, dc_diff )
+!!$    PRINT *, 'dc_diff=', dc_diff
+!!$    IF(dc_diff(1) == 1.0_pr/0.0_pr) PRINT *, dc_diff
     step_lev  = 2**(j_mx-j_lev)
     step  = 2**(j_mx-jj)
     IF( jj < j_in) THEN
@@ -1649,6 +1693,11 @@ CONTAINS
                          CALL DB_test_node(ixyz1_DB,j_mx,c_pointer1)
                          CALL DB_get_function_by_pointer( c_pointer1, ilow, ihigh, dc_diff )
                          c_diff(:) = c_diff(:) + wgh_df_DB(ipm,ixyz_DB(idim),jj,meth,order,idim) * dc_diff(:) 
+!!$                         IF(.NOT.(ABS(dc_diff(1)) < 1.0e6_pr) ) THEN 
+!!$                            PRINT *, 'dc_diff:',j, j_df, j_lev,ixyz2j_DB(ixyz1_DB(1:dim),j_mx), c_pointer1, ixyz1_DB, dc_diff
+!!$                            PAUSE
+!!$                         END IF
+!!$                         PRINT *, 'wlt_diff_aux_DB:', ipm, ixyz1_DB, 'wgh=', wgh_df_DB(ipm,ixyz_DB(idim),jj,meth,order,idim),  'c_diff=', c_diff(:), dc_diff(:) 
                       END DO
                       du(:,iloc,idim) = c_diff(:)
                    END DO
@@ -1657,6 +1706,7 @@ CONTAINS
           END DO
        END DO
     END DO
+!!$    PRINT *,'after du: ', jj, MINVAL(ABS(du)), MAXVAL(ABS(du))
 
   END SUBROUTINE wlt_diff_aux_DB
 

@@ -661,7 +661,7 @@ CONTAINS
     LOGICAL,   SAVE :: init_flag = .TRUE. !true if we are initializing the model
 
     !debug
-    IF( debug_level >= 1 ) THEN
+    IF( BTEST(debug_level,1) ) THEN
        WRITE(*,'(A)') "  "
        WRITE(*,'(A)') "Debug In sgs_force()" 
        DO i=1,n_integrated
@@ -959,7 +959,7 @@ CONTAINS
     INTEGER :: i, ie
 
     !debug
-    IF( debug_level >= 1 ) THEN
+    IF( BTEST(debug_level,1) ) THEN
        WRITE(*,'(A)') "  "
        WRITE(*,'(A)') "Debug In sgs_LDM_model()" 
        DO i=1,dim
@@ -1409,7 +1409,7 @@ CONTAINS
 
 
     !debug
-    IF( debug_level >= 1 ) THEN
+    IF( BTEST(debug_level,1) ) THEN
        WRITE(*,'(A)') "  "
        WRITE(*,'(A)') "Debug In sgs_LDM_model()" 
        DO i=1,n_integrated

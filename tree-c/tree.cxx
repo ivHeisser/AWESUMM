@@ -88,7 +88,7 @@ Node::Node (const ID id_in, const int DIM_NUM, const int coord_in[]) :
 
 Node::~Node()
 {
-  if (tlp != NULL)
+  if ( tlp )
     tlp->tlp_node_exclude (this);
   
   delete[] ii;
@@ -268,6 +268,16 @@ Forest::Forest(const int* const x, const Global_variables* const gl, Memory_mana
       }
     }
   }
+#ifdef EBUG_SAFE
+  int jjj;
+  printf ("  Forest has been initialized with %d trees on [ ",number_of_trees);
+  for ( jjj=0; jjj<DIM_NUM; ++jjj) printf ("%d ", x[jjj]+1-PERIODIC[jjj]); printf ("] grid:\n");
+  printf ("  J_TREE = %d, J_MAX = %d\n", J_TREE, J_MAX);
+  printf ("  FINEST_MESH = [ ");
+  for ( jjj=0; jjj<DIM_NUM; ++jjj) printf ("%d ", FINEST_MESH[jjj]); printf ("]\n");
+  printf ("  PERIODIC = [ ");
+  for ( jjj=0; jjj<DIM_NUM; ++jjj) printf ("%d ", PERIODIC[jjj]); printf ("]\n");
+#endif
 }
 
 Forest::~Forest()
@@ -346,6 +356,21 @@ int Forest::add_by_coordinates (const int x[], const int xlevel,
 
     } while (dim);
   }
+
+
+#ifdef EBUG_SAFE
+  int jjj;
+  if ( (index_in_tree_array >= number_of_trees)||(index_in_tree_array < 0) ) {
+    printf ("  DEBUG: error in Forest::add_by_coordinates([ ");
+    for ( jjj=0; jjj<DIM_NUM; ++jjj) printf ("%d ",x[jjj]); printf ("], %d)\n", xlevel);
+    printf ("  total number of trees: %d\n", number_of_trees);
+    printf ("  tree number requested: %d\n",index_in_tree_array);
+    exit (1);
+  }
+#endif
+
+
+
 #ifdef xgraphics
   int res = trees[index_in_tree_array]->
     add_by_coordinates (index_on_finest_mesh, output_node, id_in, front);
@@ -377,6 +402,18 @@ P_SIZE Forest::test_by_coordinates (const int x[], const int xlevel)
       index_in_tree_array += opt1_factor [dim] * ( index_on_finest_mesh[dim] >> x_space_pos );
     } while (dim);
   }
+
+#ifdef EBUG_SAFE
+  int jjj;
+  if ( (index_in_tree_array >= number_of_trees)||(index_in_tree_array < 0) ) {
+    printf ("  DEBUG: error in Forest::test_by_coordinates([ ");
+    for ( jjj=0; jjj<DIM_NUM; ++jjj) printf ("%d ",x[jjj]); printf ("], %d)\n", xlevel);
+    printf ("  total number of trees: %d\n", number_of_trees);
+    printf ("  tree number requested: %d\n",index_in_tree_array);
+    exit (1);
+  }
+#endif
+
   return trees[index_in_tree_array]->
     test_by_coordinates_1 (index_on_finest_mesh);
 }
@@ -623,15 +660,15 @@ int Tree::add_by_coordinates (const int index_on_finest_mesh [],
       if (front) the_list -> tlp_node_include_f (root);
 	    else the_list -> tlp_node_include_b (root);
       return 1;
-    } else {                            // roots are already in some list
+    } else {                            // roots are already in some list (or maybe not)
       root->id |= id_in;
       if ((root->id & adjacent_id) || (root->id & significant_id)) {        // if ID is changed to sig/adj
 	Type_level *sig_tlp = &f->f_sig_adj [f->calc_face_type_index (the_node->ii)], //  ...
 	  *node_tlp = the_node->get_tlp();                                            //  ...
 	if ( node_tlp != sig_tlp ) {                                                  //  and if node was not
-	  node_tlp->tlp_node_exclude (the_node);                                    //  than move it into
-	  
-	  if (front) sig_tlp->tlp_node_include_f (the_node);                            //  sig_adj link-list
+	  if ( node_tlp )                                                             //  in sig/adj list
+	    node_tlp->tlp_node_exclude (the_node);                                    //  then move it into
+	  if (front) sig_tlp->tlp_node_include_f (the_node);                          //  sig_adj link-list
 	  else sig_tlp->tlp_node_include_b (the_node);
 	}
       }
@@ -730,8 +767,8 @@ int Tree::add_by_coordinates (const int index_on_finest_mesh [],
 	      Type_level *sig_tlp = &f->f_sig_adj [f->calc_face_type_index (the_node->ii)], //  ...
 		*node_tlp = the_node->get_tlp();                                            //  ...
 	      if ( node_tlp != sig_tlp ) {                                                  //  and if node was not
-
-		node_tlp->tlp_node_exclude (the_node);                                      //  than move it into
+		if ( node_tlp )                                                             //  in sig/adj list
+		  node_tlp->tlp_node_exclude (the_node);                                    //  then move it into
 		if (front) sig_tlp->tlp_node_include_f (the_node);                          //  sig_adj link-list
 		else sig_tlp->tlp_node_include_b (the_node);
 	      }
@@ -1230,7 +1267,9 @@ P_SIZE Tree::test_by_coordinates_1 (const int index_on_finest_mesh [])
 
 //------------------------------------------------------------------------------------------------------
 // depth first pass
-// delete, if possible, the nodes marked by ID==to_be_deleted or ID==intermediate_id
+// The nodes marked by ID==to_be_deleted or ID==intermediate_id
+// will be deleted from tlp lists and be deleted completely, if possible.
+// Tree roots will be deleted from tlp lists only.
 //------------------------------------------------------------------------------------------------------
 void Forest::clean_the_forest ()
 {
@@ -1317,7 +1356,7 @@ bool Forest::found_nonzero_child_link (const Node* node, int& link_index,
 //------------------------------------------------------------------------------------------------------
 void Forest::print_info ()
 {
-#ifdef foolproof
+#ifdef EBUG_SAFE
   std::cout << "Database info: (tree)\n";
   if (trees==NULL) {                                         // there are no trees -----------------
     cout << " There are no trees\n";

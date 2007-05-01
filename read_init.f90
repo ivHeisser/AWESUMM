@@ -235,7 +235,7 @@ PRINT *,'nxyz_init ' , nxyz_init
      ! of the code
 
      !Assumes 3-D inital data field
-     CALL get_indices_and_cooridnates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), (/1,j_lev/), &
+     CALL get_indices_and_coordinates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), (/1,j_lev/), &
 	    j_lev, nloc, i_arr, indx_loc,deriv_lev_loc)
      DO k = 1, nloc
         u(i_arr(k),1) = field_file_res(offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1,1) 

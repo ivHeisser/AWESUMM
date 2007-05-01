@@ -1606,15 +1606,15 @@ CONTAINS
      IF (Brinkman_active) CALL Brinkman_rhs(user_rhs, u_integrated)
      IF (Freund_active)   CALL Freund_rhs(user_rhs, u_integrated)
      CALL art_vis_rhs(user_rhs, u_integrated)
-
-    !--Set operator on boundaries
-    IF(SUM(nbnd) /= 0) CALL user_evolutionary_BC_rhs (user_rhs, ne, ng,j_lev)
-
-  END FUNCTION user_rhs
-
-
-! find Jacobian of Right Hand Side of the problem
-  FUNCTION user_Drhs (u, u_prev, meth)
+     
+     !--Set operator on boundaries
+     IF( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) CALL user_evolutionary_BC_rhs (user_rhs, ne, ng,j_lev)
+     
+   END FUNCTION user_rhs
+   
+   
+   ! find Jacobian of Right Hand Side of the problem
+   FUNCTION user_Drhs (u, u_prev, meth)
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
 	!u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
@@ -1821,11 +1821,11 @@ CONTAINS
      IF (Freund_active)   CALL Freund_Drhs(user_Drhs, u, u_prev, meth)
      CALL art_vis_Drhs(user_Drhs, u, u_prev, meth)
 
-    IF(SUM(nbnd) /= 0) CALL user_evolutionary_BC_Drhs (user_Drhs, ne, ng,j_lev)
-
-  END FUNCTION user_Drhs
-
-
+     IF( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) CALL user_evolutionary_BC_Drhs (user_Drhs, ne, ng,j_lev)
+     
+   END FUNCTION user_Drhs
+   
+   
 
 
   !

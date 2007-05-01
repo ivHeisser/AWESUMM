@@ -24,7 +24,7 @@
 dimension="2 3"
 #periodic="1,1,1  0,1,1"
 #periodic="1,1,1"
-#N_predict="2 3"
+N_predict="1 2 3"
 #N_update="0 1 2"
 #ADJ_type="1,1,1  0,0,0"
 M_vector="\

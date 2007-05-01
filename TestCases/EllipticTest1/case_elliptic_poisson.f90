@@ -219,8 +219,8 @@ CONTAINS
     ELSE IF(dim == 2) THEN
        theta_loc(1:dim) = (/ -45.0_pr , -30.0_pr /)/1.8e2_pr*pi   !oriantation of axis for ellipsoid 
        nu_loc(0:dim)    = (/ 0.01_pr , 0.04_pr  , 0.01_pr /)  ! scales for principal axis of ellipsiod
-       x0_loc(1:dim)    = (/-0.5_pr , -0.5_pr /)
-       x1_loc(1:dim)    = (/ 0.1_pr ,  0.1_pr /)
+       x0_loc(1:dim)    = (/-0.4_pr , -0.6_pr /)
+       x1_loc(1:dim)    = (/ 0.1_pr ,  0.15_pr /)
     ELSE
        theta_loc(1:dim) = (/ 45.0_pr , -45.0_pr , 30.0_pr /)/1.8e2_pr*pi   !oriantation of axis for ellipsoid 
        nu_loc(0:dim)    = (/ 0.05_pr , 0.05_pr  , 0.02_pr , 0.5_pr /)  ! scales for principal axis of ellipsiod
@@ -256,7 +256,7 @@ CONTAINS
             +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)+xp(:,3)**2/nu_loc(3)))
     END IF
 
-    PRINT *, 'in user_exact_soln min/max U:', MINVAL(u), MAXVAL(u)
+    WRITE (*, '("in user_exact_soln min/max U:", E12.5,X,E12.5)')  MINVAL(u), MAXVAL(u)
 
   END SUBROUTINE  user_exact_soln
 
@@ -346,11 +346,8 @@ CONTAINS
           f(nb+1:nlocal,1) =  1.0_pr + exp(-0.5_pr*( (x(nb+1:nlocal,1)-x0_loc(1))**2+(x(nb+1:nlocal,2)-x0_loc(2))**2+ (x(nb+1:nlocal,3)-x0_loc(3))**2 )/nu_loc(0) ) &
                + exp(-0.5_pr*( xp(nb+1:nlocal,1)**2/nu_loc(1)+xp(nb+1:nlocal,2)**2/nu_loc(2)+xp(nb+1:nlocal,3)**2/nu_loc(3) ) )
        END IF
-       f(nb+1:nlocal,1) =  x(nb+1:nlocal,1)**2
-       DO idim = 2, dim
-          f(nb+1:nlocal,1) =  f(nb+1:nlocal,1)+x(nb+1:nlocal,idim)**2
-       END DO
     END IF
+
 
 
     CALL Linsolve (u(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_u)  !
@@ -367,7 +364,7 @@ CONTAINS
 !!$            +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)+xp(:,3)**2/nu_loc(3)))
 !!$    END IF
 
-    PRINT *, 'in user_initial_conditions: min/max U:', MINVAL(u), MAXVAL(u)
+    WRITE (*,'("in user_initial_conditions: min/max U:",E12.5,X,E12.5)') MINVAL(u), MAXVAL(u)
 
   END SUBROUTINE user_initial_conditions
 
@@ -592,6 +589,9 @@ CONTAINS
     meth1 = meth + 2
     meth2 = meth + 4
 
+!!$    du = 0.0_pr
+!!$    d2u = 0.0_pr
+
     IF(divgrad) THEN  !-------------- div(grad) option
        !
        ! Find 1st deriviative of u. 
@@ -600,9 +600,11 @@ CONTAINS
        !
        ! Find 2nd deriviative of u.  d( du ) 
        !
-       IF ( TYPE_DB == DB_TYPE_WRK ) THEN 
+       IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN 
+          d2u_divgrad = 0.0_pr
           CALL c_diff_fast(du, d2u_divgrad, du_dummy, jlev, nlocal, meth2, 10, ne_local*dim, 1, ne_local*dim )
-       ELSE !db
+          
+       ELSE !db_lines
           ! Load du  into db
           DO ie=1,ne_local		
              CALL update_db_from_u(  du(ie,1:nlocal,1:dim)  , nlocal ,dim  , 1, dim, 1+(ne_local-1)*dim  ) !Load du	    
@@ -615,7 +617,6 @@ CONTAINS
                ne_local*dim,    &  ! mn_varD  :   max variable in db that we are doing the 1st derivatives for.
                0 ,        &  ! mn_varD2 :   min variable in db that we are doing the 2nd derivatives for.
                0     )  ! mn_varD2 :   max variable in db that we are doing the 2nd derivatives for.
-
        END IF
        ! Now:
        ! d2u_divgrad(1,:,1) = d^2 U/ d^2 x
@@ -657,7 +658,7 @@ CONTAINS
                   d2u(ie ,1:Nwlt_lev(jlev,0),idim)
           END DO
        END IF
-
+!!$       PRINT *,'Laplace: ', MINVAL(ABS(Laplace)), MAXVAL(ABS(Laplace))
        !--Boundary points
        i_p_face(0) = 1
        DO i=1,dim
@@ -690,6 +691,7 @@ CONTAINS
           END IF
        END DO
     END DO
+!!$    PRINT *,'Laplace_BC: ', MINVAL(ABS(Laplace)), MAXVAL(ABS(Laplace))
 
 !!$    Laplace = 0.0_pr
 
@@ -800,7 +802,9 @@ CONTAINS
     END IF
 
     !--Set operator on boundaries
-    IF(SUM(nbnd) /= 0) CALL user_algebraic_BC_rhs (user_rhs, ne, ng, j_lev)
+    IF( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) &
+         CALL user_algebraic_BC_rhs (user_rhs, ne, ng, j_lev)
+    
   END FUNCTION user_rhs
 
   ! find Jacobian of Right Hand Side of the problem
@@ -816,16 +820,16 @@ CONTAINS
     REAL (pr), DIMENSION (ne  ,ng,dim) :: d2u ! 2nd derivatives for u 
     REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
     !Find batter way to do this!! du_dummy with no storage..
-
-    IF ( TYPE_DB == DB_TYPE_WRK )THEN 
+    
+    IF ( TYPE_DB .NE. DB_TYPE_LINES )THEN 
        ! find 1st and 2nd deriviative of u and
        CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
-
+       
        ! find only first deriviativ e  u_prev_timestep
        CALL c_diff_fast(u_prev_timestep_loc, du(ne+1:2*ne,:,:), du_dummy(1:ne,:,:), j_lev, ng, meth, 10, ne , 1, ne )
-
-    ELSE !db
-
+       
+    ELSE !db_lines
+       
        ! Load u and u_prev_timestep in to db
        ! update the db from u
        ! u(:, mn_var:mx_var) -> db%u(db_offset:mx_var-mn_var+1)

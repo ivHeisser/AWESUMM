@@ -1317,10 +1317,10 @@ CONTAINS
 
      IF (Brinkman_active) CALL Brinkman_rhs(user_rhs, u_integrated)
      IF (Freund_active)   CALL Freund_rhs(user_rhs, u_integrated)
-
-    !--Set operator on boundaries
-    IF(SUM(nbnd) /= 0) CALL user_evolutionary_BC_rhs (user_rhs, ne, ng,j_lev)
-
+     
+     !--Set operator on boundaries
+     IF( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) CALL user_evolutionary_BC_rhs (user_rhs, ne, ng,j_lev)
+     
   END FUNCTION user_rhs
 
 
@@ -1462,11 +1462,11 @@ CONTAINS
 
      IF (Brinkman_active) CALL Brinkman_Drhs(user_Drhs, u, u_prev, meth)
      IF (Freund_active)   CALL Freund_Drhs(user_Drhs, u, u_prev, meth)
-
-    IF(SUM(nbnd) /= 0) CALL user_evolutionary_BC_Drhs (user_Drhs, ne, ng,j_lev)
-
-  END FUNCTION user_Drhs
-
+     
+     IF( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) CALL user_evolutionary_BC_Drhs (user_Drhs, ne, ng,j_lev)
+     
+   END FUNCTION user_Drhs
+   
   !
   ! Uses u_prev_timestep, which is global flat (1D ) array set in time_step_cn()
   !

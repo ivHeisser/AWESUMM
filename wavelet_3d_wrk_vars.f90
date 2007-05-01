@@ -20,7 +20,7 @@ MODULE wlt_trns_vars
      !Special interpretation of %shift
      !indx_DB(j,wlt_type,face_type,jj)%shift - first index has meaning of level of resolution j < j_lev used for multigrid calculations
   
-  INTEGER ,PARAMETER, PUBLIC :: TYPE_DB = DB_TYPE_WRK ! so main knows which db module is being used.
-
+  INTEGER, PARAMETER, PUBLIC :: TYPE_DB = DB_TYPE_WRK                ! so main knows which db module is being used.
+  
 
 END MODULE wlt_trns_vars

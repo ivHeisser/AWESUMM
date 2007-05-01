@@ -38,7 +38,7 @@ MODULE wlt_vars
 !$  USE OMP_LIB
   PUBLIC
   INTEGER ::  n_diff
-  INTEGER ::  j_lev, j_lev_init, j_full, j_mn, j_mx, j_tree_root
+  INTEGER ::  j_lev, j_lev_init, j_full, j_mn, j_mx, j_tree_root !, j_full_inside
   INTEGER ::  dim
   INTEGER, PARAMETER ::  nbhd = 1, n_df = 5, n_wlt_fmly = 1, n_trnsf_type = 1
   INTEGER, DIMENSION(0:n_wlt_fmly) :: n_prdct, n_updt
@@ -63,8 +63,8 @@ MODULE wlt_vars
   INTEGER, PARAMETER :: WLT_TRNS_INV = -1        ! FLAG inverse wlt transform
   INTEGER, PARAMETER :: WLT_TRNS_INV_wGHOST = -2 ! FLAG inverse wlt transform using ghost points
   !-------------------------------------------------------- 
-  INTEGER, PARAMETER :: DB_TYPE_LINES = 1,         & ! define DB type lines
-                        DB_TYPE_WRK = 2,           & ! define DB type wrk
+  INTEGER, PARAMETER :: DB_TYPE_WRK = 1,           & ! define DB type wrk
+                        DB_TYPE_LINES = 2,         & ! define DB type lines
                         DB_TYPE_TREE_C = 3,        & ! define DB type tree based on C/C++
                         DB_TYPE_TREE_F = 4,        & ! define DB type tree basedon FORTRAN
                         DB_TYPE_TREE_F_VIRTUAL = 5   ! define DB type virtual tree based on FORTRAN

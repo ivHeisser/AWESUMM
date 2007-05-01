@@ -15,7 +15,13 @@ MODULE wlt_trns_util_mod
 !     INTEGER :: ix_h
 !  END TYPE DERIV_ACCEL
 !  TYPE (DERIV_ACCEL) , DIMENSION(:,:,:,:,:)   , ALLOCATABLE, SAVE :: ix_lh_diff_db ! 
-   
+
+  PUBLIC ::  get_all_indices_by_face,         & !
+       get_all_local_h,                       & !
+       get_indices_and_coordinates_by_types,  & !
+       set_xx,                                & !
+       test_indx_DB                             !
+  
 CONTAINS
 
 !************ GRID ********************************************
@@ -412,7 +418,7 @@ END SUBROUTINE get_all_indices_by_face
 
 !  returns iloc with shifted indices of all points of given types
 !  asssumes that data are provided on jlev <= j_lev
-SUBROUTINE get_indices_and_cooridnates_by_types (wlt_types, face_types,&
+SUBROUTINE get_indices_and_coordinates_by_types (wlt_types, face_types,&
   js, jlev, nloc, iloc, indx, deriv_lev_loc)
   USE precision
   USE sizes
@@ -454,7 +460,7 @@ SUBROUTINE get_indices_and_cooridnates_by_types (wlt_types, face_types,&
      END DO
   END DO
 
-END SUBROUTINE get_indices_and_cooridnates_by_types
+END SUBROUTINE get_indices_and_coordinates_by_types
 
     
 END MODULE wlt_trns_util_mod

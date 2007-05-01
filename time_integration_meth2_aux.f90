@@ -90,7 +90,7 @@ FUNCTION Ltime1 (jlev, u, nlocal, ne, meth)
 !SUM along second dim, CHECK...
 
      !--Boundary points
-     IF(SUM(nbnd) /= 0) THEN
+     IF( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) THEN
         DO ii = 1, 2*dim
            IF(ibnd(ii) == 1 .AND. ibc(1)==1) THEN      !--Left boundary  (x==xmin)
               Ltime1(shift+lv_bnd(2,ii,jlev):shift+lv_bnd(3,ii,jlev)) = &
@@ -138,7 +138,7 @@ FUNCTION Ltime1_diag (jlev, nlocal, ne, meth)
      Ltime1_diag(shift+1:shift+Nwlt_lev(jlev,0)) = 1.0_pr/dt  + penal(1:Nwlt_lev(jlev,0)) - nu*SUM(d2u(1:Nwlt_lev(jlev,0),:),2)
 
      !--Boundary points
-     IF(SUM(nbnd) /= 0) THEN
+     IF( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) THEN
         DO ii = 1, 2*dim
            IF(ibnd(ii) == 1 .AND. ibc(1)==1) THEN      !--Left boundary  (x==xmin)
               Ltime1_diag(shift+lv_bnd(2,ii,jlev):shift+lv_bnd(3,ii,jlev)) = 1.0_pr !for wall BC
@@ -181,7 +181,7 @@ FUNCTION Ltime2 (jlev, u, nlocal, ne, meth)
      Ltime2(shift+1:shift+Nwlt_lev(jlev,0)) = u(shift+1:shift+Nwlt_lev(jlev,0)) * (1.5_pr/dt + penal(1:Nwlt_lev(jlev,0))) &
           - nu * SUM(d2u(1:Nwlt_lev(jlev,0),:),2)
      !--Boundary points
-     IF(SUM(nbnd) /= 0) THEN
+     IF( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) THEN
         DO ii = 1, 2*dim
            IF(ibnd(ii) == 1 .AND. ibc(1)==1) THEN      !--Left boundary   (x==xmin)
               Ltime2(shift+lv_bnd(2,ii,jlev):shift+lv_bnd(3,ii,jlev)) = &
@@ -229,7 +229,7 @@ FUNCTION Ltime2_diag (jlev, nlocal, ne, meth)
      Ltime2_diag(shift+1:shift+Nwlt_lev(jlev,0)) = 1.5_pr/dt + penal(1:Nwlt_lev(jlev,0)) - nu*SUM(d2u(1:Nwlt_lev(jlev,0),:),2)
 
      !--Boundary points
-     IF(SUM(nbnd) /= 0) THEN
+     IF( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) THEN
         DO ii = 1, 2*dim
            IF(ibnd(ii) == 1 .AND. ibc(1)==1) THEN      !--Left boundary  (x==xmin)
               Ltime2_diag(shift+lv_bnd(2,ii,jlev):shift+lv_bnd(3,ii,jlev)) = 1.0_pr !for wall BC
@@ -287,7 +287,7 @@ FUNCTION Ltime3 (jlev, u, nlocal, ne, meth)
      Ltime3(shift+1:shift+Nwlt_lev(jlev,0)) = u(shift+1:shift+Nwlt_lev(jlev,0)) * (1.5_pr/dt + penal(1:Nwlt_lev(jlev,0))) &
           - nu * SUM(d2u(1:Nwlt_lev(jlev,0),:),2) + dd(1:Nwlt_lev(jlev,0),ie)
      !--Boundary points
-     IF(SUM(nbnd) /= 0) THEN
+     IF( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) THEN
         DO ii = 1, 2*dim
            IF(ibnd(ii) == 1 .AND. ibc(1)==1) THEN      !--Left boundary  (x==xmin)
               Ltime3(shift+lv_bnd(2,ii,jlev):shift+lv_bnd(3,ii,jlev)) = &
@@ -337,7 +337,7 @@ FUNCTION Ltime3_diag (jlev, nlocal, ne, meth)
      Ltime3_diag(shift+1:shift+Nwlt_lev(jlev,0)) = 1.5_pr/dt + penal(1:Nwlt_lev(jlev,0)) - nu*SUM(d2u(1:Nwlt_lev(jlev,0),:),2)
 
      !--Boundary points
-     IF(SUM(nbnd) /= 0) THEN
+     IF( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) THEN
         DO ii = 1, 2*dim
            IF(ibnd(ii) == 1 .AND. ibc(1)==1) THEN      !--Left boundary  (x==xmin)
               Ltime3_diag(shift+lv_bnd(2,ii,jlev):shift+lv_bnd(3,ii,jlev)) = 1.0_pr  !for wall BC

@@ -119,8 +119,8 @@ PROGRAM wavelet_transform
   !
   j_lev_old = 0
   j_lev_a   = 0
-  j_mx      = 0 ! must be zero so that in read_solution if it is still zero it will be
-  ! set to j_mx_read (from .res file) for post processing code.
+  j_mx      = 0    ! must be zero so that in read_solution if it is still zero it will be
+  !                ! set to j_mx_read (from .res file) for post processing code.
   j_mn      = 0
 
   !
@@ -221,6 +221,7 @@ PROGRAM wavelet_transform
      ! data is read in field u(,)
      ! in wlt space.
      call read_solution( scl, IC_restart, IC_filename , DO_READ_ALL_VARS_FALSE)
+
 
      !j_lev_old = j_lev ! added DG I think this is correct
 
@@ -530,20 +531,20 @@ PROGRAM wavelet_transform
                 adj_type, scl ,new_grid)
         END IF
         
-        num1_tmp = num1_tmp + 1 ! DEBUG number of adapt_grid calls
-
-
-        WRITE (6, '(" ")')
-        WRITE (6, '("********************************************************************************")')
-        WRITE (6, &
-             '("* j_lev = ", i3, " nwlt  = ", i10,"(% = ", f10.4, ") nxyz = (",i6,",",i6,",",i6,")")') &
-             j_lev, nwlt, wlt_comp(nwlt), nxyz(1:3)
-        WRITE (6, &
-             '("*    nwlt + nghost  = ", i10,"(% = ", f10.4, ")" )') &
-             nwlt_p_ghost, wlt_comp(nwlt_p_ghost)
-        WRITE (6, '("********************************************************************************")')
-        WRITE (6, '(" ")')
-
+        IF( BTEST(debug_level,0) ) THEN        ! print statistics from MAIN
+           num1_tmp = num1_tmp + 1             ! number of adapt_grid calls
+           WRITE (6, '(" ")')
+           WRITE (6, '("********************************************************************************")')
+           WRITE (6, &
+                '("* j_lev = ", i3, " nwlt  = ", i10,"(% = ", f10.4, ") nxyz = (",i6,",",i6,",",i6,")")') &
+                j_lev, nwlt, wlt_comp(nwlt), nxyz(1:3)
+           WRITE (6, &
+                '("*    nwlt + nghost  = ", i10,"(% = ", f10.4, ")" )') &
+                nwlt_p_ghost, wlt_comp(nwlt_p_ghost)
+           WRITE (6, '("********************************************************************************")')
+           WRITE (6, '(" ")')
+        END IF
+        
         !-- Update weights for area/volume associated with each wlt collocation point
         CALL set_weights()
 
@@ -565,8 +566,8 @@ PROGRAM wavelet_transform
            PRINT *,'===================================================='
            PRINT *,'== After adapting grid                            =='
            CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,0) .AND. n_var_interpolate(:,0)) )
+           !PRINT *, MAXVAL(u-u_ex), MINVAL(u-u_ex)
         END IF
-        PRINT *, MAXVAL(u-u_ex), MINVAL(u-u_ex)
         !STOP
 
         !
@@ -594,13 +595,16 @@ PROGRAM wavelet_transform
 
         CLOSE(12)
         
-        PAUSE
+        IF( BTEST(debug_level,0) ) &
+             PAUSE
 
      END DO
 
-     PRINT *, 'DEBUG number of adapt_grid call is ', num1_tmp
      
-
+     IF( BTEST(debug_level,0) ) &                                      ! print statistics from MAIN
+          PRINT *, 'DEBUG: number of adapt_grid call is ', num1_tmp    !
+     
+     
      !
      ! release memory of initial data buffer if it hasn't already been done
      ! If iter=-1 then it was set this way in read_initial_data() to tell us that the buffer is already deallocated.
@@ -869,7 +873,7 @@ PROGRAM wavelet_transform
      ! because in db versions the wlt coeffients are not restored to u at this point.
      ! (See lart arg of c_wlt_trns_mask() in call above: DO_NOT_UPDATE_U_FROM_DB
      !
-     IF ( TYPE_DB == DB_TYPE_WRK .AND. debug_level .GE. 2) THEN
+     IF ( TYPE_DB == DB_TYPE_WRK .AND. BTEST(debug_level,0) ) THEN
         DO i=1,n_var
            WRITE (*,'(I4,A,F15.5,A,3(F15.5,1X) )') &
                 i,' scl=',scl(i),' COEFminmax=',MINVAL(u(1:nwlt,i)),MAXVAL(u(1:nwlt,i)),MAXVAL(ABS(u(1:nwlt,i)))
@@ -947,19 +951,20 @@ PROGRAM wavelet_transform
           adj_type, scl ,new_grid)
 
 
-     !debug
      PRINT *,'Field var stats, After grid adaptation. (Interpolation to new grid)'
      DO i=1,n_var
         !WRITE(*,'(" ||u_i||L2   ", A, es15.8)' ) u_variable_names(i), SQRT ( SUM( (u(:,i)**2)*dA )/ sumdA  )
         WRITE(*,'(" MINMAX(u_i) ", A, 2(es15.8,1X) )' ) u_variable_names(i), MINVAL(u(:,i)),MAXVAL(u(:,i))
         WRITE(*,'(" ")' )
      END DO
-     !end debug   
+
 
      CALL CPU_TIME (t4)
 
      IF (wlog) WRITE (6, '("t= ", es8.2, " dt= ", es8.2, " cpu= ", es8.2, " j_lev= ", i2, " nwlt= ", i10/)') &
           t, dt, t4-t3, j_lev, nwlt
+     !PAUSE 'in main'
+
 
      PRINT *,''
      WRITE (6, '("********************************************************************************")')
@@ -1017,6 +1022,7 @@ PROGRAM wavelet_transform
 #ifdef COMPILER_UNPATCHED_ABSOFT
      call release_cache()
 #endif 
+
 
   END DO
   !*************************************************************

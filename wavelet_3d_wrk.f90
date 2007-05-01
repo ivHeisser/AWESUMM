@@ -36,7 +36,7 @@ MODULE wlt_trns_mod
   USE debug_vars
   USE wlt_vars
   USE wavelet_filters_vars
-  USE wlt_trns_util_mod      ! set xx
+  USE wlt_trns_util_mod      ! set_xx()
   USE wlt_trns_vars
   USE io_3D_vars
   USE sizes
@@ -396,11 +396,11 @@ CONTAINS
     END DO
 
     CALL reconstr_check (i_c, HIGH_ORDER, NORMAL, nxyz, j_lev)
-
-    FORALL (i=1:nwlt, i_c(indx(i,1),indx(i,2),indx(i,3)) ) 
+    
+    FORALL (i=1:nwlt, i_c(indx(i,1),indx(i,2),indx(i,3)) )
        filt_mask(i) = 1.0_pr
     END FORALL
-
+    
   END SUBROUTINE mdl_filt_EPSplus
   !
   ! 
@@ -466,6 +466,7 @@ CONTAINS
 
        END IF
     END IF
+
   END SUBROUTINE c_diff_fast
 
   !
@@ -498,10 +499,6 @@ CONTAINS
     INTEGER :: ibndr, ishift
     INTEGER :: wlt_fmly, trnsf_type
 
-    !print *,'j_in,j_lev,j_full',j_in,j_lev,j_full
-    !PRINT *,'lv = ', lv !debug only
-    !PRINT *,'lvj = ', lvj !debug only
-
     wlt_fmly = MOD(meth,2) 
     trnsf_type = 0
 
@@ -518,7 +515,8 @@ CONTAINS
     !
     !---------- forward transform -----------------------------
     !
-    DO j = MIN(j_in,j_lev)-1,  MIN(j_in,j_full), -1
+!!$    DO j = j_in-1,2,-1 !@
+    DO j = MIN(j_in,j_lev)-1,  MIN(j_in,j_full), -1 !@
        !
        ! Do the wlt transform for level j
        !
@@ -532,8 +530,9 @@ CONTAINS
     !
     !----------------  inverse transform ----------------------
     !
-    DO j = MIN(j_in,j_full),MIN(j_in,j_lev)
-
+!!$    DO j = 1,MIN(j_in,j_lev) !@
+    DO j = MIN(j_in,j_full),MIN(j_in,j_lev) !@
+       
        !
        ! calculate some of the derivatives at each level as we do the inverse transform
        !
@@ -650,12 +649,13 @@ CONTAINS
     INTEGER :: j
     INTEGER :: ibndr, trnsf_type
 
-!!$    print *, 'j_in,j_full,j_lev = ',j_in,j_full,j_lev
     trnsf_type = 0
+
     !
     !----------------  inverse transform ----------------------
     !
-    DO j = MIN(j_in,j_full),MIN(j_in,j_lev)
+!!$    DO j = 1,MIN(j_in,j_lev) !@
+    DO j = MIN(j_in,j_full),MIN(j_in,j_lev) !@
        !
        !----------------- Calculation of first derivative ---------------
        !
@@ -697,9 +697,6 @@ CONTAINS
           d2u(lv_bnd(2,ibndr,j_in):lv_bnd(3,ibndr,j_in),1:dim) = d2uh(lv_bnd(0,ibndr,1):lv_bnd(1,ibndr,j_in),1:dim)
        END DO
     END IF
-!!$  PRINT *, 'duh',duh
-!!$  PRINT *, 'd2uh',d2uh
-!!$  STOP 'in c_diff_diag'
 
   END SUBROUTINE c_diff_diag
 
@@ -716,11 +713,11 @@ CONTAINS
     INTEGER :: j
     INTEGER :: ibndr, trnsf_type
 
-
     trnsf_type = 0
 
 
-    DO j = MIN(j_in,j_full),MIN(j_in,j_lev)
+!!$    DO j = 1,MIN(j_in,j_lev) !@
+    DO j = MIN(j_in,j_full),MIN(j_in,j_lev) !@
        !
        !----------------- Calculation of first derivative ---------------
        !
@@ -855,7 +852,6 @@ CONTAINS
     ixyz = 0
     IF(ORDER == 2) iD=4
 
-
     IF(ORDER < 3) THEN
        DO k = lv_in(j_in-1)+1, lv_in(j_in)
           i = nlv_in(1,k)
@@ -970,27 +966,14 @@ CONTAINS
        j_out=1
        i_c_init=.FALSE.
     END IF
-!!$  PRINT *, 'max|c|=',MINVAL(ABS(coef)),MAXVAL(ABS(coef))
 
     ! Find the maximum level of all the collocation points with wlt coefficients >=  leps
-!!$  PRINT *, 'eps=',leps 
     DO i = 1, nwlt
        IF (ABS (coef(i)) >= leps) THEN
-!!$        PRINT *, 'max_level:',coef(i),ij2j(indx(i,1),j_in),ij2j(indx(i,2),j_in),indx(i,1:dim)
           j_out = MAX (j_out, ij2j(indx(i,1),j_in), ij2j(indx(i,2),j_in))
           IF( dim == 3 ) j_out = MAX (j_out, ij2j(indx(i,3),j_in) )
        END IF
     END DO
-!!$  PRINT *, 'before0:',j_out, j_in
-    j_out = MAX (j_out, j_mn-1) ! We set to j_mn-1 because a adjacent level is needed 1 above, added 5/22/03 DanG
-!!$  PRINT *, 'before1:',j_out
-    j_out = MIN (j_out+1, j_mx)
-!!$  PRINT *, 'before2:',j_out
-    IF (j_out <= j_in .AND. j_out < j_additional_nodes) THEN
-       j_out = MIN( j_in+1, j_additional_nodes, j_mx)
-    END IF
-!!$  PRINT *, 'after:',j_out
-!!$  PAUSE
 
   END SUBROUTINE max_level
 
@@ -1023,11 +1006,8 @@ CONTAINS
 
     !PRINT *,'significant_wlt() indx = ', indx
 
-!!$    print * ,'SIG before:',j_out
-    
+
     IF(i_c_init) THEN
-!!$     j_out=MIN(j_out+1,j_mx)
-!!$     j_out=MAX(j_out, j_mn-1) ! We set to j_mn-1 because a adjacent level is needed 1 above,!added 5/22/03 DanG
        nxyz_out(1) = mxyz(1)*2**(j_out-1)
        nxyz_out(2) = mxyz(2)*2**(j_out-1)
        nxyz_out(3) = mxyz(3)*2**(jd*(j_out-1))
@@ -1042,37 +1022,34 @@ CONTAINS
           ALLOCATE(h(1:j_out,1:dim))
           ! ------------ define new grid coordinates ---------------------------------
           CALL set_xx (xx(0:MAXVAL(nxyz_out(1:dim)),1:dim),h(1:j_out,1:dim),nxyz_out(1:dim),MAXVAL(nxyz_out(1:dim)),j_out)
-
+          
        END IF
        i_c =.FALSE. ; i_d = .FALSE.
        i_c_init=.FALSE.
     END IF !  IF(i_c_init) THEN
 
-!!$    print * ,'SIG after:',j_out
 
     inum=1
     idenom=1
     IF(j_out > j_in) inum=2**(j_out-j_in)
     IF(j_out < j_in) idenom=2**(j_in-j_out)
-    
+
     FORALL (i=1:nwlt, ABS (coef(i)) >= leps &
          .AND. ij2j(indx(i,1),j_in) <= j_out  &
          .AND. ij2j(indx(i,2),j_in) <= j_out  &
-         .AND. jd*ij2j(indx(i,3),j_in) <= j_out )
-       i_c(indx(i,1)*inum/idenom,indx(i,2)*inum/idenom,indx(i,3)*inum/idenom) = .TRUE.
-    END FORALL
-
-
-
+         .AND. jd*ij2j(indx(i,3),j_in) <= j_out ) &
+         i_c(indx(i,1)*inum/idenom,indx(i,2)*inum/idenom,indx(i,3)*inum/idenom) = .TRUE.
+    
+    
     !test
     !do i=1,nwlt
     !   IF( i_c(indx(i,1)*inum/idenom,indx(i,2)*inum/idenom,indx(i,3)*inum/idenom) ) THEN
     !	   PRINT *, indx(i,1)*inum/idenom,indx(i,2)*inum/idenom,indx(i,3)*inum/idenom , coef(i) , i, ' wrk'
     !   END IF
     ! END DO
-    
+
     PRINT *,'WRK # n_sig significant  = ', COUNT( i_c )
-    
+
   END SUBROUTINE significant_wlt
   !
   !************ Calculating Adjacent wavelets ***************************
@@ -1114,7 +1091,6 @@ CONTAINS
     nxyz_out(1) = mxyz(1)*2**(j_out-1)
     nxyz_out(2) = mxyz(2)*2**(j_out-1)
     nxyz_out(3) = mxyz(3)*2**(jd*(j_out-1))
-
 
     inum=1
     idenom=1
@@ -1448,7 +1424,7 @@ CONTAINS
     PRINT *,'sig+adj =', COUNT( i_c)
     !
     !---------- include all points  j<= j_mn on call for last component ------------------
-    ! 
+    !
 
     PRINT *, 'Adjacent_wlt before include j<= j_mn , COUNT(i_c) = ', COUNT(i_c) , j_out, j_mn
 
@@ -1469,6 +1445,7 @@ CONTAINS
   !
   SUBROUTINE bnd_zone(i_mask,  nxyz_out, j_out)
     USE precision
+    USE debug_vars     ! experimental_feature_stop
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: j_out
     INTEGER, DIMENSION(1:3), INTENT (IN) :: nxyz_out
@@ -1481,7 +1458,12 @@ CONTAINS
     INTEGER, DIMENSION(0:dim) :: i_p, i_p_cube
     LOGICAL :: check, check1(1:dim)
     LOGICAL, DIMENSION (0:nxyz_out(1),0:nxyz_out(2),0:jd*nxyz_out(3)) :: i_mask_h
-
+    
+    
+    ! that feature is experimental, warn the user and terminate
+    CALL experimental_feature_stop('bnd_zone, wlt_trns_mod, wavelet_3d_wrk.f90 ')
+    
+    
     ZERO = 0
     num=0
 
@@ -1535,7 +1517,6 @@ CONTAINS
                       ixyz1(1:dim) = i_l + INT(MOD(m-1,i_p_cube(1:dim))/i_p_cube(0:dim-1))*step_j
                       ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim)+prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz_out(1:dim),nxyz_out(1:dim))
                       i_mask(ixyz1(1),ixyz1(2),ixyz1(3)) = .TRUE.
-                      !PRINT *, 'in bnd_zone: ADD:', ixyz1(1:dim)
                       num = num + 1
                    END DO
                 END IF
@@ -1635,7 +1616,8 @@ CONTAINS
 !!$     END DO
 !!$  END DO
 
-    PRINT *,'leaving bnd_zone() COUNT(i_c) j_out =', COUNT(i_mask), j_out, 'num=',num
+    PRINT *,'leaving bnd_zone() COUNT(i_c)=', COUNT(i_mask),'j_out =', j_out
+    PRINT *,'in bnd_zone: number of nodes added =',num
 
   END SUBROUTINE bnd_zone
 
@@ -1652,12 +1634,11 @@ CONTAINS
     INTEGER, INTENT (IN) :: j_out, j_zone
     INTEGER, DIMENSION(1:3), INTENT (IN) :: nxyz_out
     LOGICAL, DIMENSION (0:nxyz_out(1),0:nxyz_out(2),0:jd*nxyz_out(3)), INTENT (INOUT) :: i_mask
-    INTEGER :: lx, ly, lz, num1, num2, num1p
-    
-!!$  PRINT *, 'in zone_wlt: nxyz_out=', nxyz_out,'j_out=', j_out,'j_zone=', j_zone
-!!$  PRINT *, 'xx=',xx, 'length(xx)=',SIZE(xx(:,1))
-!!$  PRINT *, 'xyzzone=',xyzzone
-!!$  print *, 'in zone_wlt COUNT(i_c) ',COUNT(i_c)
+    INTEGER :: lx, ly, lz, &
+         num1,    &          ! total number of points tested
+         num2,    &          ! all points j <= j_zone
+         num1p               ! ajacent points set
+
     num1 = 0
     num2 = 0
     num1p = 0
@@ -1678,17 +1659,12 @@ CONTAINS
                 i_mask(lx,ly,lz) = i_mask(lx,ly,lz) .AND. &
                      (xyzzone(1,1)<=xx(lx,1).AND.xx(lx,1)<=xyzzone(2,1).AND.&
                      xyzzone(1,2)<=xx(ly,2).AND.xx(ly,2)<=xyzzone(2,2))
-                IF (i_mask(lx,ly,lz)) THEN
-                   num1p = num1p + 1
-                   !PRINT *, 'i_mask==true',lx,ly,lz
-                END IF
+                IF (i_mask(lx,ly,lz)) num1p = num1p + 1
              END IF
           END DO
        END DO
     END DO
-    PRINT *, 'num1=',num1,'num1p=',num1p
-    PRINT *, 'in zone_wlt COUNT(i_c) ',COUNT(i_c)
-    
+
     ! 
     !---------- include all points  j <= j_zone ------------------
     DO lz = 0, nxyz_out(3) - prd(3), 2**(j_out-j_zone)
@@ -1699,10 +1675,12 @@ CONTAINS
           END DO
        END DO
     END DO
-    
-    PRINT *, 'num2=',num2
-    PRINT *, 'in zone_wlt COUNT(i_c) ',COUNT(i_c)  
-    
+
+    PRINT *, 'ajacent points set            =', num1p
+    PRINT *, 'all points j <= j_zone        =', num2
+    PRINT *, 'total number of points tested =', num1
+    PRINT *, 'in zone_wlt COUNT(i_c)=',COUNT(i_c)
+
   END SUBROUTINE zone_wlt
   !
   !************ Adding additional nodes ***************************
@@ -1715,7 +1693,6 @@ CONTAINS
     INTEGER, DIMENSION(1:3), INTENT (IN) :: nxyz_out
     LOGICAL, DIMENSION (0:nxyz_out(1),0:nxyz_out(2),0:jd*nxyz_out(3)), INTENT (INOUT) :: i_mask
     INTEGER :: i
-    print *, 'in add_nodes COUNT(i_c) ',COUNT(i_mask), 'j_out=', j_out
 
     IF(additional_nodes_active) THEN 
        CALL add_additional_nodes ( j_out )
@@ -1736,7 +1713,7 @@ CONTAINS
        END IF
     END IF
 
-    print *, 'in additional_nodes COUNT(i_c) ',COUNT(i_mask)
+    !print *, 'in additional_nodes COUNT(i_c) ',COUNT(i_mask)
 
   END SUBROUTINE add_nodes
   !
@@ -1905,7 +1882,7 @@ CONTAINS
     INTEGER, DIMENSION(0:dim) :: i_p, i_p_face, i_p_wlt
     LOGICAL, DIMENSION(:,:), ALLOCATABLE :: face_assigned
     !---------------------------------------------------------
-
+    INTEGER j_full_tmp
 
     IF (ireg == -1 ) THEN !Restart version
 
@@ -2664,11 +2641,7 @@ CONTAINS
           END IF
        END DO
     END DO
-
-    !------------------------------------
-
-    !PRINT *,'TEST 7 COUNT(i_c) ',  COUNT(i_c), nwlt
-
+    
     !
     !----------- Setting Mask For Derivative Calculations ------------
     ! We do not setup the deriviative mask while we are adapting the 
@@ -2689,8 +2662,6 @@ CONTAINS
 
     END IF
 
-!!$    PRINT *, 'indices', nwlt_old, nwlt
-!!$    PAUSE
 
     IF ((nwlt_old == nwlt .AND. ireg /= 0) .OR. ireg == -1) THEN
        new_grid=.FALSE.
@@ -2835,25 +2806,39 @@ CONTAINS
              END DO
           END DO
        END DO
-    END IF
-
-    j_full=j_mn                                                             ! set j_full (for derivative calculations)
-    DO j = j_mn, j_lev
-       IF( Nwlt_lev(j,1) == PRODUCT(mxyz(1:dim)*2**(j-1)+1-prd(1:dim)) )  j_full = j
+       
+    END IF  ! ireg >= 0
+    
+    ! set j_full (for derivative calculations)
+    j_full=j_lev
+    DO WHILE(lv(j_full) /= 0 .AND. j_full>1)
+       j_full=j_full-1
     END DO
-!!$  j_full=j_lev
-!!$  DO WHILE(lv(j_full) /= 0 .AND. j_full>1)
-!!$     j_full=j_full-1
-!!$  END DO
-    !PRINT *,'j_full:',j_full,j_lev
-!!$ PRINT *,'lv: ',lv
-!!$  j_full = MAX(1,j_full-1)
+    j_full = MAX(1,j_full-1)
 
-    !STOP 'at indices'
+    !j_full = j_mn - 1
+
+    ! ----------------------------------
+    j_full_tmp=j_mn
+    DO j = j_mn, j_lev
+       IF( Nwlt_lev(j,1) == PRODUCT(mxyz(1:dim)*2**(j-1)+1-prd(1:dim)) )  j_full_tmp = j
+    END DO
+
+
+    IF (j_full.NE.j_full_tmp) THEN
+       PRINT *, 'j_lev=',j_lev,'j_mn=',j_mn
+       DO j=1,j_lev
+          PRINT *,'j=',j,'lv(j)=',lv(j),'Nwlt_lev(j,0:1)=',Nwlt_lev(j,0:1)
+       END DO
+       PRINT *, 'ERROR: j_full=', j_full, 'j_full_tmp=',j_full_tmp
+       !PAUSE !STOP
+    END IF
+    ! ----------------------------------
+
 
   END SUBROUTINE indices
 
-  
+
   SUBROUTINE check_active_nodes
     USE precision
     USE util_vars
@@ -4381,15 +4366,23 @@ CONTAINS
     IF ( BTEST(debug_level,2) ) THEN
        PRINT *, ' '
        PRINT *, 'ADAPT_GRID: j_lev=',j_lev,'j_lev_a=',j_lev_a,'j_lev_old=',j_lev_old
+       PRINT *, 'nwlt=',nwlt
+       PRINT *, 'n_var_adapt=',n_var_adapt
     END IF
     i_c_init = .TRUE.
-    
     DO ie = 1, n_var
        IF(n_var_adapt(ie,flag)) THEN 
           CALL max_level (u_old(1:nwlt,n_var_index(ie)), &
                scl(ie)*leps, nwlt, j_lev, j_lev_a, j_mx, j_mn)
        END IF
     END DO
+    PRINT *, 'in max_level after the cycle: j_lev_a=',j_lev_a
+    j_lev_a = MAX (j_lev_a, j_mn-1) ! We set to j_mn-1 because a adjacent level is needed 1 above, added 5/22/03 DanG
+    j_lev_a = MIN (j_lev_a+1, j_mx)
+    IF (j_lev_a <= j_lev .AND. j_lev_a < j_additional_nodes) THEN
+       j_lev_a = MIN( j_lev+1, j_additional_nodes, j_mx)
+    END IF
+
     i_c_init = .TRUE. ! tell significant_wlt() to redefine new grid for i_c if necessary
     
     IF ( BTEST(debug_level,2) ) THEN
@@ -4412,7 +4405,7 @@ CONTAINS
           IF (wlog) WRITE (6,'("After significant_wlt there are now, ", I12," active wlts" )') COUNT(i_c)
        END IF
     END DO
-    
+
     IF ( BTEST(debug_level,2) ) THEN
        WRITE (*,'(" ")')
        WRITE (*,'("==================== after significant_wlt ============")')
@@ -4432,8 +4425,7 @@ CONTAINS
           IF (wlog) WRITE (6,'("After adjacent_wlt for eqn ", I4,", ", I12," active wlts" )')ie, COUNT(i_c)
        END IF
     END DO
-    
-    
+
     IF ( BTEST(debug_level,2) ) THEN
        WRITE (*,'(" ")')
        WRITE (*,'("=============== after adjacent_wlt ====================")')
@@ -4495,9 +4487,6 @@ CONTAINS
           CALL reconstr_check (i_c, wlt_fmly, trnsf_type, nxyz_a, j_lev_a)
           IF (wlog) PRINT *,'wlt_fmly=',wlt_fmly,'trnsf_type=',trnsf_type
           IF (wlog) WRITE (6,'("After reconstr_check , ", I12," active wlts" )') COUNT(i_c)
-!!$     PRINT *, '----------------------------'
-!!$     CALL check_active_nodes
-!!$     PRINT *, '----------------------------'
        END DO
     END DO
     
@@ -4517,7 +4506,7 @@ CONTAINS
     ! in both cases.
     
     CALL indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev_a, j_mn, j_mx, 1)
-
+    
     IF( BTEST(debug_level,2) ) THEN
        WRITE (*,'(" ")')
        WRITE (*,'("==================== after indices(set ghost) =========")')
@@ -4533,7 +4522,7 @@ CONTAINS
        WRITE (*,'("=======================================================")')
        WRITE (*,'(" ")')
     END IF
-
+    
     !  IF( .NOT. startup ) THEN
     DO trnsf_type = 0,n_trnsf_type
        DO wlt_fmly = 0, n_wlt_fmly   
@@ -4563,8 +4552,7 @@ CONTAINS
        END DO
     END DO
     !WRITE (6,'("After  reonstruction check on ghost points, COUNT(i_d)  = ", I10.10 )' ) COUNT(i_d)
-
-
+    
     IF( BTEST(debug_level,2) ) THEN
        WRITE (*,'(" ")')
        WRITE (*,'("========== after reconstr_check (on ghost pts) ========")')
@@ -4609,37 +4597,36 @@ CONTAINS
           f = 0.0_pr !startup case 
        END IF
     END IF
-    
-    
-    
+
     !************ Inverse Wavelet Transform ****************
     ! Do inverse wlt transform on n_var_interpolate variables (logical mask)
     mask = n_var_interpolate(:,flag)
-    PRINT *, 'before transform: j_lev=',j_lev,'j_lev_a=',j_lev_a,'mask', mask
+    IF( BTEST(debug_level,2) ) THEN
+       PRINT *, 'before transform: j_lev=',j_lev,'j_lev_a=',j_lev_a,'mask', mask
+       DO ie=1,n_var
+          WRITE (*,'("MAXVAL(ABS(u_in(:,",I2,")))=",E17.10)') ie, MAXVAL(ABS(u_old(:,ie)))
+       END DO
+    END IF
     
-    DO ie=1,n_var
-       WRITE (*,'("MAXVAL(ABS(u_in(:,",I2,")))=",E17.10)') ie, MAXVAL(ABS(u_old(:,ie)))
-    END DO
     CALL c_wlt_trns_mask (u_old, u , n_var, mask ,mask, .FALSE., &
          .TRUE., nwlt_old, nwlt, j_lev_old, j_lev, HIGH_ORDER, WLT_TRNS_INV, .TRUE., .TRUE.)
     
+    IF( BTEST(debug_level,2) ) THEN
 !!$    PRINT *, 'u-u_old:', j_lev, j_lev_old, nwlt, nwlt_old
 !!$    IF(j_lev_old == j_lev .AND. nwlt_old == nwlt) THEN
 !!$       PRINT *, '|u - u_old|=',MAXVAL(ABS(u(1:nwlt,1)-u_old(1:nwlt,1)))
 !!$    END IF
 !!$    PAUSE
-    DO ie=1,n_var
-       WRITE (*,'("MAXVAL(ABS(u_out(:,",I2,")))=",E17.10)') ie, MAXVAL(ABS(u(:,ie)))
-    END DO
-    
+       DO ie=1,n_var
+          WRITE (*,'("MAXVAL(ABS(u_out(:,",I2,")))=",E17.10)') ie, MAXVAL(ABS(u(:,ie)))
+       END DO
+    END IF
     
     if(n_var_exact > 0) THEN
        IF( ALLOCATED(u_ex) ) DEALLOCATE (u_ex)  
        ALLOCATE   (u_ex(1:nwlt,1:n_var_exact)) 
        u_ex = 0.0_pr
     END IF
-    
-    nwlt_p_ghost = COUNT(i_d ) !store total # total active wavelets plus ghost points
     
     IF( BTEST(debug_level,2) ) THEN
        WRITE (*,'(" ")')
@@ -4652,10 +4639,13 @@ CONTAINS
        WRITE (*,'(" ")')
     END IF
     
+    IF( BTEST(debug_level,0) ) &            ! set used in main global variable nwlt_p_ghost:
+         nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
+    
   END SUBROUTINE adapt_grid
 
-  
-  
+
+
   !
   ! Initialize new Field data base
   !
@@ -4672,18 +4662,6 @@ CONTAINS
     LOGICAL, INTENT (IN)    ::  IC_from_restart_file ! true if restart or IC from restart file
     INTEGER :: wlt_fmly, trnsf_type, ireg, j_mn_tmp! for temporary 
 
-
-    !  PRINT *,'TESTTESTTESTTESTTESTTESTTESTTESTTESTTESTTESTTESTTESTTEST'
-    !  PRINT *, 'nwlt_old ', nwlt_old
-    !  PRINT *, 'nwlt ', nwlt
-    !  PRINT *, 'nwltj_old ', nwltj_old
-    !  PRINT *, 'nwltj ', nwltj
-    !  PRINT *, 'new_grid ', new_grid
-    !  PRINT *, 'j_lev_old ', j_lev_old
-    !  PRINT *, 'j_lev_a ', j_lev_a
-    !  PRINT *, 'j_mn_init ', j_mn_init
-    !  PRINT *, 'j_mx ', j_mx
-
     !
     ! If we are restarting we use j_mn as the lowest level instead of j_mn_init.
     !
@@ -4698,22 +4676,25 @@ CONTAINS
     !
     ! Set flag for indices, ireg = 0 normal, or ireg=-1 for restart
     ! IC_file_fmt == 0 means native restart file format
-    IF( IC_from_restart_file ) THEN
-       ireg=-1
-    ELSE
-       ireg = 0
-    END IF
+    ireg = 0
+    IF( IC_from_restart_file ) &
+         ireg=-1
+
 
     CALL indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
          j_lev_old, j_lev_a, j_mn_tmp, j_mx, ireg)
     ! Note must call indices again with last arg 1 to initialize deriviatives
     ! for elliptic solver (analytic solution). This needs to be fixed to work
     ! in both cases.
-
-    IF((IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) ) CALL rearrange_u (j_lev_old) 
+    
+    IF ( IC_restart.OR. &
+         (IC_from_file .AND. IC_file_fmt == 0).OR. &
+         IC_from_restart_file ) &                               ! case of post-processing call
+         CALL rearrange_u (j_lev_old)
     ! this is done insure correct orderiing in u(1:nwlt,:) array
     !   (i) the order of the array is DB dependent
     !  (ii) u is saved in the order specific to database
+
 
     CALL indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev_a, j_mn_tmp, j_mx, 1)
 
@@ -4725,6 +4706,7 @@ CONTAINS
        f = 0.0_pr ; u = 0.0_pr
 
        IF(n_var_exact > 0) THEN
+          IF( ALLOCATED(u_ex) ) DEALLOCATE (u_ex)
           ALLOCATE ( u_ex(1:nwlt,1:n_var_exact) )
           u_ex = 0.0_pr
        END IF
@@ -5099,14 +5081,14 @@ CONTAINS
     INTEGER, INTENT(IN) :: filter_support ! support of low-pass filter -filter_support:filter_support on thelocal scale
     INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - volume averged, 1 - trapezoidal 
     LOGICAL, INTENT(IN) :: tensorialFilt ! if .TRUE. uses tensorial filter for comparison with lines
-
+    
     INTEGER :: i
     REAL (pr), DIMENSION (1:nlocal, ie), INTENT (INOUT) :: u
-
+    
     DO i = mn_var, mx_var
        CALL local_lowpass_filt_wrk(i, u, j_in, nlocal, ie, filter_support, lowpassFilterType, tensorialFilt )
     END DO
-
+    
   END SUBROUTINE local_lowpass_filt
   !
   ! 
@@ -5152,7 +5134,8 @@ CONTAINS
     !
     !---------- low pass filtering starting finest level  -----------------------------
     !
-    DO j = MIN(j_in,j_lev),  MIN(j_in,j_full), -1
+!!$    DO j = j_in-1,2,-1 !@
+    DO j = MIN(j_in,j_lev),  MIN(j_in,j_full), -1 !@
        !
        !----------------- Calculation of local lowpass filtered value ---------------
        !
@@ -5299,7 +5282,8 @@ CONTAINS
     !
     !---------- forward transform -----------------------------
     !
-    DO j = MIN(j_in,j_lev)-1,  MIN(j_in,j_full), -1
+!!$    DO j = j_in-1,2,-1 !@
+    DO j = MIN(j_in,j_lev)-1,  MIN(j_in,j_full), -1 !@
        !
        ! Do the wlt transform for level j
        !
@@ -5313,7 +5297,8 @@ CONTAINS
     !
     !----------------  inverse transform ----------------------
     !
-    DO j = MIN(j_in,j_full),MIN(j_in,j_lev)
+!!$    DO j = 1,MIN(j_in,j_lev) !@
+    DO j = MIN(j_in,j_full),MIN(j_in,j_lev) !@
 
        !
        !----------------- Calculation of local lowpass filtered value ---------------

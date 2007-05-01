@@ -64,7 +64,7 @@ CONTAINS
        DO i = 1, n_additional_patches
           DO idim = 1, dim
              i_patch(idim,i) = (MINLOC( ABS(xx(0:nxyz_out(idim):step,idim) - x_additional_vec(i,idim)), DIM = 1  ) - 1 )
-             PRINT *,  i_patch(idim,i), size(xx(:,1)), size(xx(:,2)), nxyz_out
+!!$             PRINT *,  i_patch(idim,i), size(xx(:,1)), size(xx(:,2)), nxyz_out
           END DO
        END DO
        DO i = 1, n_additional_patches

@@ -41,7 +41,9 @@ PROGRAM res2vis
   
   
   
-  
+  !
+  !-- Read command line arguments
+  !
   IF( iargc() < 2 ) THEN
      CALL usage
   ELSE
@@ -56,6 +58,9 @@ PROGRAM res2vis
   !
   DO station_num = begin_station_num, end_station_num, step_station_num
      PRINT *, 'Process station_num ',station_num
+     
+     j_mx      = 0    ! must be zero so that in read_solution if it is still zero it will be
+     !                ! set to j_mx_read (from .res file) for post processing code.
      
      IF ( SINGLE_FILE ) THEN
         CALL read_solution( scl, DO_RESTART_FALSE, TRIM(input_file_name), DO_READ_ALL_VARS_TRUE )
