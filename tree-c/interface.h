@@ -203,8 +203,15 @@ extern "C"
 		       const int* const vtr, const char*const vtn, const int* const vtl);
   
 
-
-
+  /*----------------------------------------------------------------------
+    Return 1 if node is in the list of significant/adjacent points,
+    return 0 otherwise. This function to be used from db_tree
+    indices subroutine to order wavelets similarly to db_wrk version.
+    p_in       - pointer to the node
+    out        - the returned output
+    ----------------------------------------------------------------------*/
+  void DB_TEST_IF_IN_SIG_LIST_BY_POINTER( const P_SIZE* p_in, int* out );
+  
 
 
 

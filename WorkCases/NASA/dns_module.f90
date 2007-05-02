@@ -60,16 +60,16 @@ CONTAINS
      TT(1:ng)  = press*gamma/rho
 
      Fx = uh(1:nwlt,2)
-     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+     !CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
      user_rhs(ng+1:2*ng) = user_rhs(ng+1:2*ng) -obstacle(1:ng)*Ux(1:ng)/nita
 
 
      Fx = uh(1:nwlt,3)
-     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+     !CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
      user_rhs(2*ng+1:3*ng) = user_rhs(2*ng+1:3*ng) -obstacle(1:ng)*Uy(1:ng)/nita
 
      Fx = uh(1:nwlt,4)
-     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+     !CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
      user_rhs(3*ng+1:4*ng) = user_rhs(3*ng+1:4*ng)- obstacle(1:ng)*(TT(1:ng)-1.0_pr)/nita 
    END SUBROUTINE Brinkman_rhs
 
@@ -671,12 +671,12 @@ CONTAINS
     PRINT * ,'CASE VORTEX ARRAY '
     PRINT *, '*****************************************************'
 
-    n_integrated = dim + 2 
-    n_time_levels = 1  !--3 time levels
+    n_integrated = dim + 2 ! rho, rhou, rhov, (rhow), rhoE
+    n_time_levels = 1  !--3 time levels Obsolete, don't change
 
-    n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
+    n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels) Obsolete, don't change
 
-    n_var_additional = 2
+    n_var_additional = 2 ! Additional vars to carry, i.e. mask for obstacle, p
     n_var = n_var_time_levels + n_var_additional !--Total number of variables
 
     n_var_exact = 0
@@ -705,6 +705,7 @@ CONTAINS
        WRITE (u_variable_names(3), u_variable_names_fmt) 'Y-Momentum  '
        WRITE (u_variable_names(4), u_variable_names_fmt) 'Z-Momentum  '
        WRITE (u_variable_names(5), u_variable_names_fmt) 'E_Total  '
+       WRITE (u_variable_names(6), u_variable_names_fmt) 'Obstacle  '
        WRITE (u_variable_names(6), u_variable_names_fmt) 'Pressure  '
     ELSE IF(dim == 2) THEN
        WRITE (u_variable_names(1), u_variable_names_fmt) 'Rho  '
@@ -717,6 +718,7 @@ CONTAINS
        WRITE (u_variable_names(1), u_variable_names_fmt) 'Density_rho  '
        WRITE (u_variable_names(2), u_variable_names_fmt) 'X-Momentum  '
        WRITE (u_variable_names(3), u_variable_names_fmt) 'E_Total  '
+       WRITE (u_variable_names(4), u_variable_names_fmt) 'Obstacle  '
        WRITE (u_variable_names(4), u_variable_names_fmt) 'Pressure  '
     END IF
     !
@@ -735,7 +737,10 @@ CONTAINS
     n_var_adapt(1:n_integrated,1)     = .TRUE. !--After first time step adapt on 
     n_var_adapt(n_var_obstacle,1)     = .TRUE. !--After first time step adapt on 
 
+    ! Adapt on everything except the pressure
 
+
+    
     !--integrated variables at first time level
 
     !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
@@ -766,7 +771,7 @@ CONTAINS
     ! n1 is t_n-1 time step
     ! n2 is t_n-2 time step
     !
-    n0 = 1; n1 = n0+dim; n2 = n1+dim
+    n0 = 1; n1 = n0+dim; n2 = n1+dim ! obsolete
 
 
     !
@@ -777,9 +782,10 @@ CONTAINS
 
 
     !
-	! Setup a scaleCoeff array if we want to tweak the scaling of a variable
-	! ( if scaleCoeff < 1.0 then more points will be added to grid 
-	!
+    ! Setup a scaleCoeff array if we want to tweak the scaling of a variable
+    ! ( if scaleCoeff < 1.0 then more points will be added to grid 
+    ! Allows one to increase or decrease the sensitivity to a variable.
+    ! A small value increases the sensitivity.
     ALLOCATE ( scaleCoeff(1:n_var) )
     scaleCoeff = 1.0_pr
 
@@ -828,7 +834,7 @@ CONTAINS
    
 
   END SUBROUTINE  user_exact_soln
-
+  
   SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
@@ -836,14 +842,17 @@ CONTAINS
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
     INTEGER :: i 
-
-! 
-! User defined variables
-!
+    
+    ! 
+    ! User defined variables
+    !
     REAL (pr), DIMENSION (nlocal) :: p
-
-
+    
+    
     IF( .NOT. (IC_restart .OR. IC_from_file )) THEN
+       
+       ! 2D, rho, rho u, rho v, rho E initialized
+       
         u(:,1) = 1.0_pr +1.e-1_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-0.0_pr)**2 + x(:,2)**2) / 0.04_pr )
         u(:,2) = Mach
         u(:,3) = 0.0_pr
@@ -874,6 +883,13 @@ CONTAINS
 
   END SUBROUTINE user_initial_conditions
 
+  ! Basic format for BC's
+  ! Lu = f
+  !  Specify
+  ! Lu in user_algebraic_BC
+  ! Diagonal of d(Lu)/du  in user_algebraic_BC_diag
+  ! f in user_algebraic_BC_rh
+
   SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth)
     !--Defines boundary condition type
     IMPLICIT NONE
@@ -891,8 +907,11 @@ CONTAINS
 
     !BC for both 2D and 3D cases
 
+    ! Neumann BC not fully functional for Krylov time integration
     !if Neuman BC are used, need to call 
     !CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
+
+    ! Inflow: Freund BC - supersonic INFLOW?????
 
     !--Go through all Boundary points that are specified
     i_p_face(0) = 1
@@ -933,10 +952,16 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
     
+    ! Provide Jacobian of user_algebraic_BC in Lu_diag
+
     !BC for both 2D and 3D cases
 
-    !if Neuman BC are used, need to call 
-    !CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 10)
+    !if Neuman BC are used, need to call  
+    ! du and d2u are the diagonals of the matrix operator to perform the desired
+    !  derivative operations
+    !CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 10) ! returns du
+    !CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 01) ! returns d2u
+    !CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 11) ! returns du & d2u
 
     i_p_face(0) = 1
     DO i=1,dim
@@ -1239,6 +1264,8 @@ CONTAINS
     END DO
   END FUNCTION Laplace_diag
 
+  ! Define N-S for interior points
+
   FUNCTION user_rhs (u_integrated,p)
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
@@ -1269,7 +1296,7 @@ CONTAINS
      press(1:ng)   = (gamma-1.0_pr)*(e-0.5_pr*rho*(Ux**2+Uy**2))
      TT(1:ng)  = press*gamma/rho
      mu(1:ng)  = TT**0.76_pr
-     CALL c_diff_fast (Ux, dUx, dDum, j_lev, ng, 1, 10,1,1,1)
+     CALL c_diff_fast (Ux, dUx, dDum, j_lev, ng, 1, 10,1,1,1) ! Full derivative, dUx = d/dx(Ux)
      CALL c_diff_fast (Uy, dUy, dDum, j_lev, ng, 1, 10,1,1,1)
      CALL c_diff_fast (TT, dTT, dDum, j_lev, ng, 1, 10,1,1,1)
 
@@ -1281,14 +1308,14 @@ CONTAINS
 !     CALL c_diff_fast (tau12, dtau12, dDum, j_lev, ng, 1, 10,1,1,1)
 !     CALL c_diff_fast (tau22, dtau22, dDum, j_lev, ng, 1, 10,1,1,1)
 
-     Fx = -rho*Ux
+     Fx = -rho*Ux ! Fluxes
      Fy = -rho*Uy
      CALL c_diff_fast (Fx, dFx, dDum, j_lev, ng, 1, 10,1,1,1)
      CALL c_diff_fast (Fy, dFy, dDum, j_lev, ng, 1, 10,1,1,1)
      user_rhs(1:ng) = dFx(1:ng,1) + dFy(1:ng,2)
 
 
-     Fx = -rho*Ux**2-press+tau11/Re
+     Fx = -rho*Ux**2-press+tau11/Re ! Fluxes
      Fy = -rho*Ux*Uy+tau12/Re
         
      CALL c_diff_fast (Fx, dFx, dDum, j_lev, ng, 1, 10,1,1,1)

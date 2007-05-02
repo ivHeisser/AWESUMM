@@ -624,6 +624,7 @@ CONTAINS
        END DO
     END IF
 
+
   END SUBROUTINE c_diff_fast_wrk
 
 
@@ -2024,7 +2025,6 @@ CONTAINS
        ALLOCATE(iwrk(1:PRODUCT(nxyz(1:dim)+1)))
        IF (ALLOCATED(wgh_updt)) DEALLOCATE (wgh_updt)
        ALLOCATE(wgh_updt(-2*MAXVAL(n_updt):2*MAXVAL(n_updt),0:MAXVAL(nxyz),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3))
-       wgh_updt=0.0_pr
        IF (ALLOCATED(wgh_prdct)) DEALLOCATE (wgh_prdct)
        ALLOCATE(wgh_prdct(-2*MAXVAL(n_prdct):2*MAXVAL(n_prdct),0:MAXVAL(nxyz),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3) )
        IF (ALLOCATED(wgh_df)) DEALLOCATE (wgh_df)
@@ -2038,8 +2038,10 @@ CONTAINS
        IF (ALLOCATED(nlvD)) DEALLOCATE (nlvD)
        IF (ALLOCATED(lv)) DEALLOCATE (lv)
        ALLOCATE(nlv(1:4,1:nwlt)  ,nlvD(1:4*dim,1:nwlt,0:n_df)  ,lv(0:j_lev))
-       wgh_df = 0.0_pr; wgh_d2f = 0.0_pr
-       !
+
+       wgh_updt = 0.0_pr;       !wgh_prdct = 0.0_pr
+       wgh_df = 0.0_pr;         wgh_d2f = 0.0_pr
+       
        nlv = 0
        nlvD = 0; lv = 0
        lvxyz_odd = 0; lvxyz_even = 0
@@ -2119,16 +2121,16 @@ CONTAINS
        ALLOCATE(iwrk(1:PRODUCT(nxyz(1:dim)+1)))
        IF (ALLOCATED (wgh_updt)) DEALLOCATE (wgh_updt)
        ALLOCATE(wgh_updt(-2*MAXVAL(n_updt):2*MAXVAL(n_updt),0:MAXVAL(nxyz),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3))
-       wgh_updt=0.0_pr
        IF (ALLOCATED (wgh_prdct)) DEALLOCATE (wgh_prdct)
        ALLOCATE(wgh_prdct(-2*MAXVAL(n_prdct):2*MAXVAL(n_prdct),0:MAXVAL(nxyz),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3) )
        IF (ALLOCATED (wgh_df)) DEALLOCATE (wgh_df)
        ALLOCATE(wgh_df(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3))
        IF (ALLOCATED (wgh_d2f)) DEALLOCATE (wgh_d2f)
        ALLOCATE(wgh_d2f(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3) )
-       wgh_df = 0.0_pr; wgh_d2f = 0.0_pr
 
-       !
+       wgh_updt = 0.0_pr;       !wgh_prdct = 0.0_pr
+       wgh_df = 0.0_pr;         wgh_d2f = 0.0_pr
+
        indx = 0; indx_old = 0; nlv = 0
        lvxyz_odd = 0; lvxyz_even = 0; 
        lvdxyz_odd = 0; lvdxyz_even = 0; 
@@ -2209,8 +2211,8 @@ CONTAINS
                    nwlt = nwlt + 1
                    indx(nwlt,1) = ix
                    indx(nwlt,2) = iy
-                   IF(dim==3) indx(nwlt,3) = iz  
-                   !PRINT *,'indx(nwlt,) =', indx(nwlt,:)               
+                   IF(dim==3) indx(nwlt,3) = iz 
+                   !PRINT *, nwlt, indx(nwlt,1:dim)              
                    i_c(ix,iy,iz) = .FALSE.
                    lv_intrnl(j) = lv_intrnl(j)+1
                 END IF
@@ -2334,19 +2336,20 @@ CONTAINS
        ALLOCATE(iwrk(1:PRODUCT(nxyz(1:dim)+1)))
        ALLOCATE(lv(0:j_lev),lvj(0:j_lev))
        ALLOCATE(wgh_updt (-2*MAXVAL(n_updt) :2*MAXVAL(n_updt) ,0:MAXVAL(nxyz),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3))
-       wgh_updt=0.0_pr
        ALLOCATE(wgh_prdct(-2*MAXVAL(n_prdct):2*MAXVAL(n_prdct),0:MAXVAL(nxyz),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3))
        ALLOCATE(wgh_df(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3))
        ALLOCATE(wgh_d2f(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3) )
        ALLOCATE(lvxyz_odd(0:j_lev,1:3,0:n_wlt_fmly,0:n_trnsf_type), lvxyz_even(0:j_lev,1:3,0:n_wlt_fmly,0:n_trnsf_type))
        ALLOCATE(lvdxyz_odd(0:j_lev,1:3,0:n_wlt_fmly), lvdxyz_even(0:j_lev,1:3,0:n_wlt_fmly))
-       wgh_df = 0.0_pr; wgh_d2f = 0.0_pr
-       lvxyz_odd = 0; lvxyz_even = 0; 
-       lvdxyz_odd = 0; lvdxyz_even = 0; 
+       
+       wgh_updt = 0.0_pr;   !wgh_prdct = 0.0_pr
+       wgh_df = 0.0_pr;     wgh_d2f = 0.0_pr
+       
+       lvxyz_odd = 0;       lvxyz_even = 0; 
+       lvdxyz_odd = 0;      lvdxyz_even = 0;
+
        xx=0.0_pr; wrk=0.0_pr; iwrk = 0; h = 0.0_pr; lv =0
-
-
-
+       
        CALL set_xx (xx(0:MAXVAL(nxyz(1:dim)),1:dim),h(1:j_lev,1:dim),nxyz(1:dim),MAXVAL(nxyz(1:dim)),j_lev)
 
 

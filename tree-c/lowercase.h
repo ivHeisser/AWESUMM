@@ -37,6 +37,7 @@
 #define DB_SET_FUNCTION_BY_POINTER db_set_function_by_pointer
 #define DB_SET_ID_BY_POINTER db_set_id_by_pointer
 #define DB_SET_IFUNCTION_BY_POINTER db_set_ifunction_by_pointer
+#define DB_TEST_IF_IN_SIG_LIST_BY_POINTER db_test_if_in_sig_list_by_pointer
 #define DB_TEST_NODE db_test_node
 #define DB_UPDATE_DB db_update_db
 #define DB_UPDATE_TYPE_LEVEL db_update_type_level

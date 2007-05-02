@@ -68,6 +68,20 @@ extern "C" void DB_PRINT_INFO () {
 #endif
 }
 
+/*----------------------------------------------------------------------
+  Return 1 if node is in the list of significant/adjacent points,
+  return 0 otherwise. This function to be used from db_tree
+  indices subroutine to order wavelets similarly to db_wrk version.
+  p_in       - pointer to the node
+  out        - the returned output
+  ----------------------------------------------------------------------*/
+void DB_TEST_IF_IN_SIG_LIST_BY_POINTER( const P_SIZE* p_in, int* out ) {
+  
+  *out = 0;
+  Node* n = (Node*) *p_in;
+  if ( n->get_tlp() == & f->f_sig_adj [f->calc_face_type_index (n->ii)] )
+    *out = 1;
+}
 
 /*----------------------------------------------------------------------
   Write the database into the file

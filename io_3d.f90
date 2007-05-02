@@ -311,6 +311,7 @@ CONTAINS
     USE wlt_vars           ! dim, j_lev, j_mx
     USE wlt_trns_mod
     USE wlt_trns_vars      ! TYPE_DB, indx_DB, xx
+    USE io_3D_vars         ! IC_restart
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
     REAL (pr), DIMENSION(:), POINTER :: scl
@@ -506,9 +507,16 @@ CONTAINS
        IF( n_var < n_var_rst_file ) THEN
           PRINT *,' '
           PRINT *,'*************************************************************************'
-          PRINT *,'Restart with n_var <  n_var in restart file! Possible Error !!!'
-          PRINT *,'*************************************************************************'
-          PRINT *,' '         
+          IF(IC_restart) THEN
+             PRINT *,'Restart with n_var <  n_var in restart file! This is not supported. Exiting...'
+             PRINT *,'*************************************************************************'
+             PRINT *,' '
+             STOP 1
+          ELSE
+             PRINT *,'WARNING: Restart with n_var <  n_var in restart file! Possible Error !!!'
+             PRINT *,'*************************************************************************'
+             PRINT *,' '
+          END IF
        END IF
        IF( n_integrated_tmp /= n_integrated) THEN
           PRINT *,' '
@@ -518,14 +526,15 @@ CONTAINS
           PRINT *,' '
        END IF
        ALLOCATE (u(1:nwlt,n_var), u_dummy(1:nwlt)) 
-    ELSE 
+    ELSE
+       ALLOCATE (u(1:nwlt,1:len_uvars))
        IF( len_uvars <= card_n_var_save )THEN
-          ALLOCATE (u(1:nwlt,1:len_uvars))
+          !ALLOCATE (u(1:nwlt,1:len_uvars))
        ELSE
           PRINT *,'Error in read_solution(). Number of requested variables(',len_uvars,')'
           PRINT *,'is greater then number of variables saved in this data'
           PRINT *,'file (',card_n_var_save,'). Exiting ...' 
-          STOP 1
+          !STOP 1
        END IF
     END IF
     u = 0.0_pr 
@@ -689,7 +698,7 @@ CONTAINS
        END DO
 
        !check that we got all the variables requested
-       IF( .NOT. done ) THEN
+       IF( .NOT. done .AND. IC_restart ) THEN
           PRINT *,'Error in reading in some variables. Exiting ...'
           STOP 1
        END IF
@@ -1869,6 +1878,7 @@ CONTAINS
     USE wlt_vars
     USE wlt_trns_mod
     USE wlt_trns_vars
+    USE io_3D_vars         ! IC_restart
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
     REAL (pr), DIMENSION(:), POINTER :: scl
@@ -2058,11 +2068,16 @@ CONTAINS
           IF( n_var < n_var_rst_file ) THEN
              PRINT *,' '
              PRINT *,'*************************************************************************'
-             PRINT *,'Restart with n_var <  n_var in restart file! Possible Error !!!'
-             PRINT *,'*************************************************************************'
-             PRINT *,' '         
-             !PRINT *,'Attempt to restart with n_var <  n_var in restart file! This is not supported. Exiting...'
-             !STOP 1
+             IF(IC_restart) THEN
+                PRINT *,'Restart with n_var <  n_var in restart file! This is not supported. Exiting...'
+                PRINT *,'*************************************************************************'
+                PRINT *,' '
+                STOP 1
+             ELSE
+                PRINT *,'WARNING: Restart with n_var <  n_var in restart file! Possible Error !!!'
+                PRINT *,'*************************************************************************'
+                PRINT *,' '
+             END IF
           END IF
           IF( n_integrated_tmp /= n_integrated) THEN
              PRINT *,' '
@@ -2072,14 +2087,15 @@ CONTAINS
              PRINT *,' '
           END IF
           ALLOCATE (u(1:nwlt,n_var), u_dummy(1:nwlt)) 
-       ELSE 
+       ELSE
+          ALLOCATE (u(1:nwlt,1:len_uvars))
           IF( len_uvars <= card_n_var_save )THEN
-             ALLOCATE (u(1:nwlt,1:len_uvars))
+             !ALLOCATE (u(1:nwlt,1:len_uvars))
           ELSE
              PRINT *,'Error in read_solution(). Number of requested variables(',len_uvars,')'
              PRINT *,'is greater then number of variables saved in this data'
              PRINT *,'file (',card_n_var_save,'). Exiting ...' 
-             STOP 1
+             !STOP 1
           END IF
        END IF
        u = 0.0_pr 
@@ -2227,7 +2243,7 @@ CONTAINS
           END DO
 
           !check that we got all the variables requested
-          IF( .NOT. done ) THEN
+          IF( .NOT. done .AND. IC_restart ) THEN
              PRINT *,'Error in reading in some variables. Exiting ...'
              STOP 1
           END IF

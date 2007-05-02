@@ -36,6 +36,7 @@ SUBROUTINE kry_time_step (u, p,  nwlt_in, ddt, t_local)
   LOGICAL                                      :: ireturn
   LOGICAL, PARAMETER                           :: l2=.TRUE.
 
+  told = t_local
   nttl = nwlt_in*n_integrated
 
   IF (ALLOCATED(u_prev_timestep)) DEALLOCATE(u_prev_timestep)

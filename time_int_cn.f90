@@ -43,6 +43,7 @@ CONTAINS
     REAL (pr) :: err2(1:n_integrated),err3(1:n_integrated),err4(1:n_integrated)  !TEST
     INTEGER :: ierr !TEST
 
+    told = t_local
     n = nwlt_in * n_integrated
     ne = n_integrated
     ng = nwlt_in
