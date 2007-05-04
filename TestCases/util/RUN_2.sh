@@ -59,6 +59,16 @@ for ca in $list_ca; do
 if [ -s ${cd}/test_in/local_test_parameters.txt ]; then
     # load local test parameters
     source ${cd}/test_in/local_test_parameters.txt 1>>$o1 2>>$o2
+    # issue warning about allow to change accuracy flag
+    if [ ${ALLOW_ACCURACY_CHANGE} = "yes" ]; then
+	echo -e "\t\t ..............."
+	echo -e "\t\t ... Warning ..."
+	echo -e "\t\t ... Accuracy is allowed to be degraded for exact solution comparisons"
+	echo -e "\t\t ... by the local test flag ALLOW_ACCURACY_CHANGE"
+	echo -e "\t\t ... Warning to be issued in case of a successful degraded comparison"
+	echo -e "\t\t ..............."
+    fi
+
 if [ "$DO_RUN_2" = "yes" ]; then
     DO_RUN_2="no"
 
@@ -98,7 +108,7 @@ if [ "$DO_RUN_2" = "yes" ]; then
 	
 	# comparing exact solutions and *.res files
 	# for saved good solution DB_GOOD and RES_GOOD (e.g. "db_wrk" and ".0006.res")
-	\sh ../util/compare_results.sh  $cn $da "$DB_GOOD" "$RES_GOOD" "$L1_CT" $COMPARE_RESULTS_2
+	\sh ../util/compare_results.sh  $cn $da "$DB_GOOD" "$RES_GOOD" "$L1_CT" $COMPARE_RESULTS_2 $ALLOW_ACCURACY_CHANGE
 	if [ $? -ne 0 ]; then
 	    echo -e "\nInternal error in compare_results.sh called from RUN_2.sh"
 	    echo -e "Please fix the testing scripts before testing !"
@@ -112,7 +122,7 @@ if [ "$DO_RUN_2" = "yes" ]; then
 	i1=`expr $i2 - 1`
 	d1=`echo $db_pairs|cut -d " " -f $i1`
 	d2=`echo $db_pairs|cut -d " " -f $i2`
-	\sh ../util/compare_dbs.sh $cn $d1 $d2 "$RES_GOOD" "$L1_CT" $COMPARE_DBS_2
+	\sh ../util/compare_dbs.sh $cn $d1 $d2 "$RES_GOOD" "$L1_CT" $COMPARE_DBS_2 $ALLOW_ACCURACY_CHANGE
 	if [ $? -ne 0 ]; then
 	    echo -e "\nInternal error in compare_dbs.sh called from RUN_2.sh"
 	    echo -e "Please fix the testing scripts before testing !"

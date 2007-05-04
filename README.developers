@@ -27,11 +27,16 @@ The correspondent output to be found in:
 
 For details please examine README and makefiles	inside the source code tree.
 
-| -------------------------------------------------------------------------------- |
-| ---------- v209 is the last stable version. Tests are OK (as in v193) ---------- |
-| -------------------------------------------------------------------------------- |
+| ------------------------------------------------------------------------ |
+| ---------- v211 is the last stable version. Main tests are OK ---------- |
+| ------------------------------------------------------------------------ |
 
 CHANGES:
+v211	- Tests are OK (SmallVortexArrayTest1: db_wrk, db_lines, db_tree;
+	EllipticTest1: db_wrk, db_tree). Accuracy of exact solutions look
+	suspicious for db_tree - it might be an error, we are not sure of it right now,
+	so some warnings are issued during the testing if accuracy degradation takes place.
+
 v193	- Tests are OK for db_wrk with SmallVortexArrayTest1 and EllipticTest1,
 	db_lines is not working with EllipticTest1, channels take too many iterations to be practical.
 

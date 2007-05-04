@@ -26,13 +26,15 @@ DO_RUN_2="yes"                 # perform the test
   RES_GOOD=".0000.res"           # good saved results
   L1_CT="1.0e-5"                 # L1 norm comparator treshold
 
+  # degrade accuracy while comparing exact solutions for db_tree
+  ALLOW_ACCURACY_CHANGE="no"
+
 # action markers (0/1) used in compare_dbs.sh called from RUN_2
  COMPARE_DBS_2="1 1 1 1"
 #      (exact solution) compare full runs
 #      (exact solution) compare restarts
 #      (exact solution) compare restarts from IC file in restart format
 #      (*.res file) compare full runs, diff/comparator
-
 
 # ------------------------------------------------------------------
 # perform "numerous testing" through RUN_3.sh for that test case

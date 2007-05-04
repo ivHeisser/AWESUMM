@@ -114,6 +114,27 @@ PROGRAM wavelet_transform
   LOGICAL :: foundtst !TEST
   INTEGER :: i1(1), num1_tmp
 
+
+
+!!$  REAL (pr) :: r1, r2, ar1(3), ar2(3)
+!!$  r1 = SQRT(2.0_pr)
+!!$  r2 = 0.5_pr * r1
+!!$
+!!$  WRITE(*,'(E30.20)') r1-2.0_pr*r2
+!!$
+!!$  
+!!$  ar1 = SQRT(2.0_pr)
+!!$  ar2 = ar1 * 0.5_pr
+!!$  
+!!$  WRITE(*,'(10E30.20)') ar1-2.0_pr*ar2
+!!$  
+!!$  
+!!$  
+!!$  STOP
+
+
+
+
   !
   ! initialize variables
   !
@@ -474,6 +495,11 @@ PROGRAM wavelet_transform
         CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
              nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
         
+!!$        DO i=1,nwlt
+!!$           WRITE (*,'(3(E30.24,X))') (i,1:dim)
+!!$        END DO
+!!$        STOP
+
         DO i=1,n_var
            WRITE (*,'("MAXVAL(ABS(u_out(:),",I2,"))=",E12.5)') i, MAXVAL(ABS(u(:,i)))
         END DO
@@ -775,6 +801,12 @@ PROGRAM wavelet_transform
         penal = user_chi(nwlt,t)
      END IF
 
+!!$     PRINT *, '!'
+!!$     PRINT *, '!  WARNING !'
+!!$     PRINT *, '!  U has been rounded ro REAL*4'
+!!$     PRINT *, '!'
+!!$     u(:,:) = 1.0_pr*REAL(u(:,:),4)
+     
      !
      !  time advancement 
      !
@@ -799,6 +831,12 @@ PROGRAM wavelet_transform
 
      END IF
 
+!!$     PRINT *, '!'
+!!$     PRINT *, '!  WARNING !'
+!!$     PRINT *, '!  U has been rounded ro REAL*4'
+!!$     PRINT *, '!'
+!!$     u(:,:) = 1.0_pr*REAL(u(:,:),4)
+     
      !debug
      PRINT *,'Field var stats, After time advancement'
      DO i=1,n_var
@@ -1025,6 +1063,13 @@ PROGRAM wavelet_transform
      call release_cache()
 #endif 
 
+
+!!$     PRINT *, '!'
+!!$     PRINT *, '!  WARNING !'
+!!$     PRINT *, '!  U has been rounded ro REAL*4'
+!!$     PRINT *, '!'
+!!$     u(:,:) = 1.0_pr*REAL(u(:,:),4)
+     
 
   END DO
   !*************************************************************

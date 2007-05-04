@@ -24,6 +24,12 @@ TEST_DIR        EllipticTest1/results
 OUT_INPUT       case_elliptic_poisson_db_lines.inp
 + file_gen = 'case_elliptic_poisson_db_lines.'
 
+BASE_INPUT      EllipticTest1/test_in/base.inp
+TEST_DIR        EllipticTest1/results
+OUT_INPUT       case_elliptic_poisson_db_tree.inp
++ file_gen = 'case_elliptic_poisson_db_tree.'
+
+
 # run to j_mx=4
 BASE_INPUT      EllipticTest1/test_in/base.inp
 TEST_DIR        EllipticTest1/results
@@ -36,6 +42,13 @@ TEST_DIR        EllipticTest1/results
 OUT_INPUT       case_elliptic_poisson_db_lines_restart.inp
 + file_gen = 'case_elliptic_poisson_db_lines_restart.'
 + J_MX = 4
+
+BASE_INPUT      EllipticTest1/test_in/base.inp
+TEST_DIR        EllipticTest1/results
+OUT_INPUT       case_elliptic_poisson_db_tree_restart.inp
++ file_gen = 'case_elliptic_poisson_db_tree_restart.'
++ J_MX = 4
+
 
 # restart from j=4 and run till j=6
 BASE_INPUT	EllipticTest1/test_in/base.inp
@@ -51,4 +64,11 @@ OUT_INPUT       case_elliptic_poisson_db_lines_IC_as_restart.inp
 + file_gen = 'case_elliptic_poisson_db_lines_IC_as_restart.'
 + IC_from_file = T
 + IC_filename = 'results/ccase_elliptic_poisson_db_lines_restart.0000.res'
+
+BASE_INPUT      EllipticTest1/test_in/base.inp
+TEST_DIR        EllipticTest1/results
+OUT_INPUT       case_elliptic_poisson_db_tree_IC_as_restart.inp
++ file_gen = 'case_elliptic_poisson_db_tree_IC_as_restart.'
++ IC_from_file = T
++ IC_filename = 'results/ccase_elliptic_poisson_db_tree_restart.0000.res'
 

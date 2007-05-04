@@ -1922,31 +1922,7 @@ CONTAINS
           DO i=1,2*dim
              face_dim = INT((ibnd(i)-1)/2)+1
              face_val = (2*MOD(ibnd(i)-1,2)-1)*(1-prd(face_dim))
-!!$           IF(ibnd(i) == 1 .AND. prd(1) == 0) THEN 
-!!$              !left  boundary (xmin)
-!!$              face_dim = 1
-!!$              face_val =-1
-!!$           ELSE IF(ibnd(i) == 2 .AND. prd(1) == 0) THEN 
-!!$              !right boundary (xmax)
-!!$              face_dim = 1
-!!$              face_val = 1
-!!$           ELSE IF(ibnd(i) == 3 .AND. prd(2) == 0) THEN 
-!!$              !bottom boundary (ymin)
-!!$              face_dim = 2
-!!$              face_val =-1
-!!$           ELSE IF(ibnd(i) == 4 .AND. prd(2) == 0) THEN 
-!!$              !top boundary (ymax)
-!!$              face_dim = 2
-!!$              face_val = 1
-!!$           ELSE IF(dim == 3 .and. ibnd(i) == 5 .AND. prd(3) == 0) THEN 
-!!$              !bottom boundary (zmin)
-!!$              face_dim = 3
-!!$              face_val =-1
-!!$           ELSE IF(dim == 3 .and. ibnd(i) == 6 .AND. prd(3) == 0) THEN 
-!!$              !top boundary (zmax)
-!!$              face_dim = 3
-!!$              face_val = 1
-!!$           END IF
+
              DO j=1,j_lev  !--- the following do-loop changed to set up indicies for multilevel calculations.
                 lv_bnd(0,i,j) = nwlt+1 
                 lv_bnd(1,i,j) = nwlt   
@@ -2039,7 +2015,7 @@ CONTAINS
        IF (ALLOCATED(lv)) DEALLOCATE (lv)
        ALLOCATE(nlv(1:4,1:nwlt)  ,nlvD(1:4*dim,1:nwlt,0:n_df)  ,lv(0:j_lev))
 
-       wgh_updt = 0.0_pr;       !wgh_prdct = 0.0_pr
+       wgh_updt = 0.0_pr;       wgh_prdct = 0.0_pr
        wgh_df = 0.0_pr;         wgh_d2f = 0.0_pr
        
        nlv = 0
@@ -2128,7 +2104,7 @@ CONTAINS
        IF (ALLOCATED (wgh_d2f)) DEALLOCATE (wgh_d2f)
        ALLOCATE(wgh_d2f(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz),j_lev,0:n_df,1:3) )
 
-       wgh_updt = 0.0_pr;       !wgh_prdct = 0.0_pr
+       wgh_updt = 0.0_pr;       wgh_prdct = 0.0_pr
        wgh_df = 0.0_pr;         wgh_d2f = 0.0_pr
 
        indx = 0; indx_old = 0; nlv = 0
@@ -2342,7 +2318,7 @@ CONTAINS
        ALLOCATE(lvxyz_odd(0:j_lev,1:3,0:n_wlt_fmly,0:n_trnsf_type), lvxyz_even(0:j_lev,1:3,0:n_wlt_fmly,0:n_trnsf_type))
        ALLOCATE(lvdxyz_odd(0:j_lev,1:3,0:n_wlt_fmly), lvdxyz_even(0:j_lev,1:3,0:n_wlt_fmly))
        
-       wgh_updt = 0.0_pr;   !wgh_prdct = 0.0_pr
+       wgh_updt = 0.0_pr;   wgh_prdct = 0.0_pr
        wgh_df = 0.0_pr;     wgh_d2f = 0.0_pr
        
        lvxyz_odd = 0;       lvxyz_even = 0; 
@@ -2353,6 +2329,7 @@ CONTAINS
        CALL set_xx (xx(0:MAXVAL(nxyz(1:dim)),1:dim),h(1:j_lev,1:dim),nxyz(1:dim),MAXVAL(nxyz(1:dim)),j_lev)
 
 
+       !PRINT *, 'UUUUUUUUUUUUUUUUUUUUUUUUUUu', j_lev
        !???????????????????????? test teh setting to confirm the correspondence with the wrk_DB
        !
        !-------- setting weights for wavelet transform
@@ -2364,6 +2341,7 @@ CONTAINS
              ELSE
                 ibch = 0
              END IF
+!!$             DO idim =1,dim         !@@@
              DO j = 1, j_lev-1
                 DO idim =1,dim
                    DO ix = 1, mxyz(idim)*2**(j-1)
@@ -2383,9 +2361,12 @@ CONTAINS
                       ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l == 0 .AND. prd(idim) ==0 ) THEN   ! right on the left boundary
                          ix_h = MIN(ix_h,n_assym_prdct_bnd(wlt_fmly,trnsf_type),mxyz(idim)*2**(j-1)-ix-ibch(2*idim))   
                       END IF
+                      !PRINT *, '@', trnsf_type, wlt_fmly, idim, ix_odd*2**(j_mx-j_lev), ix_l, ix_h, &
+                      !     wgh_prdct(ix_l:ix_h, ix_odd,j,wlt_fmly,trnsf_type,idim)
                       DO ixpm = ix_l, ix_h
                          wgh_prdct(ixpm,ix_odd,j,wlt_fmly,trnsf_type,idim)= &
                               wgh (ixpm, ix_odd, ix_l, ix_h, 2**(j_lev-1-j), prd(idim), nxyz(idim), xx(0:nxyz(idim),idim))
+                         !@@@@
                       END DO
                    END DO
                    DO ix = ibch(2*idim-1), mxyz(idim)*2**(j-1)-prd(idim) - ibch(2*idim)
@@ -4777,6 +4758,16 @@ CONTAINS
        END DO
     END DO
 
+    IF ( BTEST(debug_level,2) ) THEN
+       WRITE (*,'(" ")')
+       WRITE (*,'("==================== at the end of init_DB ============")')
+       WRITE (*,'("# significant wlts = ", I12)') COUNT(i_c)
+       WRITE (*,'("j_lev              = ", I6)') j_lev
+       WRITE (*,'("j_lev_a            = ", I6)') j_lev_a
+       WRITE (*,'("=======================================================")')
+       WRITE (*,'(" ")')
+    END IF
+    
   END SUBROUTINE init_DB
 
 

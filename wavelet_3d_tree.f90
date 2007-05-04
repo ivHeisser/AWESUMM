@@ -1236,6 +1236,14 @@ CONTAINS
        END DO
     END IF
     
+    IF( BTEST(debug_level,2) ) THEN
+       WRITE (*,'(" ")')
+       WRITE (*,'("==================== at the end of init_DB ============")')
+       CALL count_DB
+       WRITE (*,'("j_lev=",I3)') j_lev
+       WRITE (*,'("=======================================================")')
+       WRITE (*,'(" ")')
+    END IF
     
   END SUBROUTINE init_DB
   
@@ -1272,18 +1280,12 @@ CONTAINS
     !------------------------------------------------------------------    
     
     IF (ireg == -1 ) THEN !Restart version
-
-       PRINT *, 'indices_tree restart version is not ready'
-       STOP 1
-       
-       
-       IF (ALLOCATED(Nwlt_lev)) DEALLOCATE (Nwlt_lev)
-       ALLOCATE(Nwlt_lev(1:j_mx_local,0:1)) ! allocates only once for all levels up to j_mx_local
        
        i_p(0) = 1
        DO i=1,dim
           i_p(i) = i_p(i-1)*(1+nxyz(i))
        END DO
+       ierr = 0
        DO j = 1, j_lev
           DO wlt_type = MIN(j-1,1),2**dim-1
              DO face_type = 0, 3**dim - 1
@@ -1292,26 +1294,26 @@ CONTAINS
                       i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
                       ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
                       ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
-                      PRINT *, 'ixyz=',ixyz
+                      !PRINT *, 'ixyz=',ixyz
+                      CALL set_id(ixyz,j_lev,pos_sig,end_list)
+                      ierr = ierr + 1
                    END DO
                 END DO
              END DO
           END DO
        END DO
-       PRINT *,'nxyz=',nxyz
-       STOP
-!!$     DO i=1,nwlt
-!!$        IF(dim==3) THEN
-!!$           i_c(indx(i,1),indx(i,2),indx(i,3)) = .TRUE. 
-!!$        ELSE IF (dim==2) THEN
-!!$           i_c(indx(i,1),indx(i,2),:) = .TRUE.
-!!$        ELSE
-!!$           PRINT*, "error of dimension..."
-!!$        END IF
-!!$     END DO
+       PRINT *,'nxyz=',nxyz, 'nwlt=',nwlt, '#set_id=',ierr
 
-     nwlt_old=0
-     j_lev_old=0
+       IF (ALLOCATED(h)) DEALLOCATE (h)
+       IF (ALLOCATED(x)) DEALLOCATE (x)
+       IF (ALLOCATED(Nwlt_lev)) DEALLOCATE (Nwlt_lev)
+       ALLOCATE( h(1:j_lev,1:dim), x(1:nwlt,1:dim), Nwlt_lev(1:j_mx_local,0:1) )
+       x = 0.0_pr
+       h = 0.0_pr
+       
+       j_lev_old=j_lev
+       nwlt_old=nwlt
+
     ELSE IF (ireg == 0) THEN !first initialization call
 
        j_lev = MAX(j_mn_local,j_lev_init) ! set current wavelet transform level to atleast minimum level
@@ -1437,6 +1439,7 @@ CONTAINS
 !!$    PRINT *, 'nwlt_after=', nwlt
     !????????????????????????
 
+
     !
     !-------------- mesh reassignment ---------------------------
     !
@@ -1448,11 +1451,13 @@ CONTAINS
        xx=0.0_pr; h = 0.0_pr;
        CALL set_xx (xx,h,nxyz,MAXVAL(nxyz(1:dim)),j_lev)
     END IF
+
     IF(nwlt /= nwlt_old ) then
        IF(ALLOCATED(x)) DEALLOCATE(x)
        ALLOCATE(x(1:nwlt,1:dim))
        x=0.0_pr  
     END IF
+
     DO j = 1, j_mx
        DO face_type = 0, 3**dim - 1
           DO wlt_type = MIN(j-1,1),2**dim-1
@@ -1472,7 +1477,7 @@ CONTAINS
        END DO
     END DO
 
-    IF (nwlt_old == nwlt .AND. ireg /= 0) THEN
+    IF (nwlt_old == nwlt .AND. ireg /= 0) THEN ! test if the grid is new
        new_grid=.FALSE.
        LOOP_J: DO j = 1, j_mx
           DO wlt_type = MIN(j-1,1),2**dim - 1

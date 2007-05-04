@@ -211,13 +211,13 @@ CONTAINS
     INTEGER :: i
 
 
-
     !u component of velocity
     u(:,1) = -COS(x(:,1))*SIN(x(:,2))*EXP(-2.0_pr*t_local)
     !v component of velocity
     u(:,2) =  SIN(x(:,1))*COS(x(:,2))*EXP(-2.0_pr*t_local)
     !w component of velocity
     IF(dim == 3) u(:,3) = 0.0_pr
+
 
 
     !WRITE( *,'( "in user_exact_soln t_local, nwlt " , f30.20, 1x , i8.8 )' ) t_local , nlocal
@@ -670,6 +670,7 @@ CONTAINS
     !--Make u divergence free
     dp = 0.0_pr
     clip = 1
+    PRINT *, 'MINMAX(u(:,1:dim))=', MINVAL(u(:,1:dim)), MAXVAL(u(:,1:dim))
     f = div(u(:,1:dim),nlocal,j_lev,meth+4)
     clip = 1
     scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure

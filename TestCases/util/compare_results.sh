@@ -17,9 +17,10 @@
 #    13              (*.res file) compare saved good to restart from IC file in restart format, diff/comparator
 #    14              (*.res file) compare full run to restart, diff/comparator
 #    15              (*.res file) compare full run to restart from IC file in restart format, diff/comparator
+#    16              allow to change accuracy for db_tree flag (yes/no)
 base_name=$1
 db_name=$2
-if [ $# -ne 15 ]; then exit 1; fi
+if [ $# -ne 16 ]; then exit 1; fi
 
 # Set file name ending for different runs to compare
 file_ending_run=".err.exact.soln"
@@ -51,6 +52,7 @@ function print_status() {
     echo -e "$2"
 }
 
+
 #  Put header for this comparison
 echo -e "\n******************************************************" >> TEST.REPORT
 echo "Test case  $base_name $db_name" >> TEST.REPORT
@@ -64,7 +66,7 @@ if [ $6 -eq 1 ]; then
 	\sh ../util/compare_exact_solns.sh \
 	results/${base_name}_${db_name}${file_ending_run} \
 	results_good/${base_name}_${file_ending_run_good_solution} \
-	"(exact solution) compare saved good solution to full run" 0  >> TEST.REPORT
+	"(exact solution) compare saved good solution to full run" 0 ${16} >> TEST.REPORT
 	ps=$?
     else
 	ps=3
@@ -81,7 +83,7 @@ if [ $7 -eq 1 ]; then
 	\sh ../util/compare_exact_solns.sh \
 	results/${base_name}_${db_name}${file_ending_restart} \
 	results_good/${base_name}_${file_ending_restart_good_soln} \
-	"(exact solution) compare saved good solution to restart" 0  >> TEST.REPORT
+	"(exact solution) compare saved good solution to restart" 0  ${16} >> TEST.REPORT
 	ps=$?
     else
 	ps=3
@@ -98,7 +100,7 @@ if [ $8 -eq 1 ]; then
 	\sh ../util/compare_exact_solns.sh \
 	results/${base_name}_${db_name}${file_ending_restart_from_IC} \
 	results_good/${base_name}_${file_restart_IC_good_soln} \
-	"(exact solution) compare saved good solution to restart from IC file in restart format" 0  >> TEST.REPORT
+	"(exact solution) compare saved good solution to restart from IC file in restart format" 0  ${16} >> TEST.REPORT
 	ps=$?
     else
 	ps=3
@@ -114,7 +116,7 @@ if [ $9 -eq 1 ]; then
     \sh ../util/compare_exact_solns.sh \
     results/${base_name}_${db_name}${file_ending_run} \
     results/${base_name}_${db_name}${file_ending_restart} \
-    "(exact solution) compare full run to restart"  4  >> TEST.REPORT
+    "(exact solution) compare full run to restart"  4  ${16} >> TEST.REPORT
     print_status $? "(exact solution) compare full run to restart ${base_name}_${db_name}${file_ending_restart}"
 fi
 
@@ -126,7 +128,7 @@ if [ ${10} -eq 1 ]; then
     \sh ../util/compare_exact_solns.sh \
     results/${base_name}_${db_name}${file_ending_run} \
     results/${base_name}_${db_name}${file_ending_restart_from_IC} \
-    "(exact solution) compare full run to restart from IC file in restart format"  4  >> TEST.REPORT
+    "(exact solution) compare full run to restart from IC file in restart format"  4  ${16} >> TEST.REPORT
     print_status $? "(exact solution) compare full run to restart from IC ${base_name}_${db_name}${file_ending_restart_from_IC}"
 fi
 
@@ -140,7 +142,8 @@ if [ ${11} -eq 1 ]; then
 	\sh ../util/compare_exact_solns.sh \
 	results_good/c${base_name}_${db_good}${ending_res} \
 	results/c${base_name}_${db_name}${ending_res} \
-	"(*.res files) results_good/c${base_name}_${db_good}${ending_res}, results/c${base_name}_${db_name}${ending_res}" 0 >> TEST.REPORT
+	"(*.res files) results_good/c${base_name}_${db_good}${ending_res}, results/c${base_name}_${db_name}${ending_res}" \
+	0  ${16} >> TEST.REPORT
 	ps=$?
 	if [ $ps -ne 0 ]; then
 	    # start the comparator (compare grid, verbouse level 0, threshold, all variables)
@@ -176,7 +179,7 @@ if [ ${12} -eq 1 ]; then
 	results_good/c${base_name}_${db_good}_restart${ending_res} \
 	results/c${base_name}_${db_name}_restart${ending_res} \
 	"(*.res files) results_good/c${base_name}_${db_good}_restart${ending_res}, results/c${base_name}_${db_name}_restart${ending_res}" \
-	0 >> TEST.REPORT
+	0  ${16} >> TEST.REPORT
 	ps=$?
 	if [ $ps -ne 0 ]; then
 	    # start the comparator (compare grid, verbouse level 0, threshold, all variables)
@@ -212,7 +215,7 @@ if [ ${13} -eq 1 ]; then
 	results_good/c${base_name}_${db_good}_IC_as_restart${ending_res} \
 	results/c${base_name}_${db_name}_IC_as_restart${ending_res} \
 	"(*.res files) results_good/c${base_name}_${db_good}_IC_as_restart${ending_res}, results/c${base_name}_${db_name}_IC_as_restart${ending_res}" \
-	0 >> TEST.REPORT
+	0  ${16} >> TEST.REPORT
 	ps=$?
 	if [ $ps -ne 0 ]; then
 	    # start the comparator (compare grid, verbouse level 0, threshold, all variables)
@@ -246,7 +249,8 @@ if [ ${14} -eq 1 ]; then
     \sh ../util/compare_exact_solns.sh \
     results/c${base_name}_${db_name}_restart${ending_res} \
     results/c${base_name}_${db_name}${ending_res} \
-    "(*.res files) results/c${base_name}_${db_name}_restart${ending_res}, results/c${base_name}_${db_name}${ending_res}" 0 >> TEST.REPORT
+    "(*.res files) results/c${base_name}_${db_name}_restart${ending_res}, results/c${base_name}_${db_name}${ending_res}" \
+    0  ${16} >> TEST.REPORT
     ps=$?
     
     if [ $ps -ne 0 ]; then
@@ -279,7 +283,8 @@ if [ ${15} -eq 1 ]; then
     \sh ../util/compare_exact_solns.sh \
     results/c${base_name}_${db_name}_IC_as_restart${ending_res} \
     results/c${base_name}_${db_name}${ending_res} \
-    "(*.res files) results/c${base_name}_${db_name}_IC_as_restart${ending_res}, results/c${base_name}_${db_name}${ending_res}" 0 >> TEST.REPORT
+    "(*.res files) results/c${base_name}_${db_name}_IC_as_restart${ending_res}, results/c${base_name}_${db_name}${ending_res}" \
+    0  ${16} >> TEST.REPORT
     ps=$?
     if [ $ps -ne 0 ]; then
 	# start the comparator (compare grid, verbouse level 0, threshold, all variables)

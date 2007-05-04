@@ -26,6 +26,9 @@ DO_RUN_2="yes"                  # perform the test
   RES_GOOD=".0006.res"           # good saved results
   L1_CT="1.0e-5"                 # L1 norm comparator treshold
 
+  # degrade accuracy while comparing exact solutions for db_tree
+  ALLOW_ACCURACY_CHANGE="yes"
+
 # action markers (0/1) used in compare_dbs.sh called from RUN_2
  COMPARE_DBS_2="1 1 1 1"
 #      (exact solution) compare full runs

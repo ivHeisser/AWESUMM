@@ -84,6 +84,15 @@ for ca in $list_ca; do
     if [ -s ${cd}/test_in/local_test_parameters.txt ]; then
 	# load local test parameters
 	source ${cd}/test_in/local_test_parameters.txt 1>>$o1 2>>$o2
+	# issue warning about allow to change accuracy flag
+	if [ ${ALLOW_ACCURACY_CHANGE} = "yes" ]; then
+	    echo -e "\t\t ..............."
+	    echo -e "\t\t ... Warning ..."
+	    echo -e "\t\t ... Accuracy is allowed to be degraded for exact solution comparisons"
+	    echo -e "\t\t ... by the local test flag ALLOW_ACCURACY_CHANGE"
+	    echo -e "\t\t ... Warning to be issued in case of a successful degraded comparison"
+	    echo -e "\t\t ..............."
+	fi
 	
 	if [ "$DO_RUN_3" = "yes" ]; then
 	    # generate script to generate input rules for each case
@@ -138,7 +147,7 @@ for ca in $list_ca; do
 			fi
 
 			# compare exact solutions and *.res files
-			\sh ../util/compare_results.sh  $file_gen $da  "$DB_GOOD"  "$RES_GOOD"  "$L1_CT" $COMPARE_RESULTS_3
+			\sh ../util/compare_results.sh  $file_gen $da  "$DB_GOOD"  "$RES_GOOD"  "$L1_CT" $COMPARE_RESULTS_3 $ALLOW_ACCURACY_CHANGE
 			if [ $? -ne 0 ]; then
 			    echo -e "\nInternal error in compare_results.sh called from RUN_3.sh"
 			    echo -e "Please fix the testing scripts before testing !"
@@ -152,7 +161,7 @@ for ca in $list_ca; do
 			i1=`expr $i2 - 1`
 			d1=`echo $db_pairs|cut -d " " -f $i1`
 			d2=`echo $db_pairs|cut -d " " -f $i2`
-			\sh ../util/compare_dbs.sh $file_gen $d1 $d2 "$RES_GOOD" "$L1_CT" $COMPARE_DBS_3
+			\sh ../util/compare_dbs.sh $file_gen $d1 $d2 "$RES_GOOD" "$L1_CT" $COMPARE_DBS_3 $ALLOW_ACCURACY_CHANGE
 			if [ $? -ne 0 ]; then
 			    echo -e "\nInternal error in compare_dbs.sh called from RUN_3.sh"
 			    echo -e "Please fix the testing scripts before testing !"

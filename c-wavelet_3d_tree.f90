@@ -297,7 +297,8 @@ CONTAINS
     IF ( BTEST(debug_level,3) ) &
          PRINT *,'finish setting lh_bounds'
 
-
+  
+    !PRINT *, 'UUUUUUUUUUUUUUUUUUUUUUUUUUu', j_lev
     !----------------- setup weights for wavelet transform
     !    lh_diff(meth,diff(1/2),low_limit/high_limit(0/1),j,ix_idim,idim)
     IF(.NOT.ALLOCATED(wgh_DB) ) THEN
@@ -305,7 +306,7 @@ CONTAINS
        !no WT on level 1, internal/normal transform
        !PRINT *, -2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt)), &
        !	MAXVAL(nxyz_DB),j_mx, wlt_fmly, n_trnsf_type, dim
-       PRINT *, nxyz_DB, prd_DB, low_limit, high_limit, predict_stage,wlt_fmly,trnsf_type
+!!$       PRINT *, nxyz_DB, prd_DB, low_limit, high_limit, predict_stage,wlt_fmly,trnsf_type
        DO trnsf_type = 0,n_trnsf_type
           DO wlt_fmly = 0,n_wlt_fmly
              DO idim = 1,dim ! transform along idim direction
@@ -317,11 +318,15 @@ CONTAINS
                       i_l(idim) = lh_wlt(low_limit, predict_stage,wlt_fmly,trnsf_type,j,i,idim)
                       i_h(idim) = lh_wlt(high_limit,predict_stage,wlt_fmly,trnsf_type,j,i,idim)
                       !PRINT *, i_l(idim),i_h(idim)
+                      !IF ( j <= 2 ) &
+                           !PRINT *, '@', trnsf_type, wlt_fmly, idim, i, i_l(idim), i_h(idim), &
+                           !wgh_DB(i_l(idim):i_h(idim),i,j,wlt_fmly,trnsf_type,idim)
                       DO ipm = i_l(idim),i_h(idim)
                          !PRINT *, ipm, i, j, wlt_fmly,trnsf_type,idim
 
                          wgh_DB(ipm,i,j,wlt_fmly,trnsf_type,idim) =  &
                               wgh (ipm, i, i_l(idim), i_h(idim), step, prd_DB(idim), nxyz_DB(idim), xx_DB(0:nxyz_DB(idim),idim))
+                         !@@@@
                       END DO
                    END DO
                    !****** UPDATE STAGE ****** 
