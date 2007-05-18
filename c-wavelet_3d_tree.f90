@@ -14,7 +14,7 @@ MODULE tree_structure
   REAL (pr), DIMENSION (:,:), ALLOCATABLE, PUBLIC :: xx_DB, h_DB
   REAL(pr), ALLOCATABLE :: wgh_DB(:,:,:,:,:,:), wgh_df_DB(:,:,:,:,:,:)
 
-  INTEGER, DIMENSION(0:14) :: idp
+  INTEGER, DIMENSION(0:14), PUBLIC :: idp
   INTEGER, PARAMETER, PUBLIC ::   pos_sig  = 0,  & !   /* 0 0001 */
        pos_adj  = 1,  & !   /* 0 0010 */
        pos_gho  = 2,  & !   /* 0 0100 */

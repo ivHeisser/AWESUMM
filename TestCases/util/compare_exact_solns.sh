@@ -27,7 +27,6 @@ if [ -s tmp_diff ]; then
     echo -e "\tERROR, exact solution files do not match"
     echo -e "\t diff between files follows:"
     \cat tmp_diff
-    \rm -rf tmp_diff
     
     if [ ${5} = "yes" ]; then
 	# change accuracy (for db_tree comparison)
@@ -48,6 +47,7 @@ if [ -s tmp_diff ]; then
 	    exit 2
 	fi
     else
+        \rm -rf tmp_1 tmp_2 tmp_diff
 	exit 1
     fi
 else

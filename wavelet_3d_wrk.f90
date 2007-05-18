@@ -2807,7 +2807,7 @@ CONTAINS
     DO j = j_mn, j_lev
        IF( Nwlt_lev(j,1) == PRODUCT(mxyz(1:dim)*2**(j-1)+1-prd(1:dim)) )  j_full_tmp = j
     END DO
-
+    !j_full = j_full_tmp
 
     IF (j_full.NE.j_full_tmp) THEN
        PRINT *, 'j_lev=',j_lev,'j_mn=',j_mn
@@ -2819,6 +2819,9 @@ CONTAINS
     END IF
     ! ----------------------------------
 
+    WRITE (*,'("ireg=",I1,", j_lev=",I3,", nwlt/old=",I8,"/",I8,", new_grid=",L)') &
+         ireg, j_lev, nwlt, nwlt_old, new_grid
+    !PAUSE
 
   END SUBROUTINE indices
 
@@ -4421,6 +4424,7 @@ CONTAINS
        WRITE (*,'("=======================================================")')
        WRITE (*,'(" ")')
     END IF
+    !PAUSE
     
     CALL add_nodes (i_c,  nxyz_a, j_lev_a)
 
@@ -4644,7 +4648,7 @@ CONTAINS
     INTEGER, INTENT (INOUT) :: j_lev_old, nwlt, nwlt_old, nwltj, nwltj_old, j_lev_a
     LOGICAL, INTENT (INOUT) :: new_grid
     LOGICAL, INTENT (IN)    ::  IC_from_restart_file ! true if restart or IC from restart file
-    INTEGER :: wlt_fmly, trnsf_type, ireg, j_mn_tmp! for temporary 
+    INTEGER :: wlt_fmly, trnsf_type, ireg, j_mn_tmp, i! for temporary 
 
     !
     ! If we are restarting we use j_mn as the lowest level instead of j_mn_init.
@@ -4761,13 +4765,19 @@ CONTAINS
     IF ( BTEST(debug_level,2) ) THEN
        WRITE (*,'(" ")')
        WRITE (*,'("==================== at the end of init_DB ============")')
-       WRITE (*,'("# significant wlts = ", I12)') COUNT(i_c)
+       WRITE (*,'("# significant wlts = ", I12, I12)') COUNT(i_c)
        WRITE (*,'("j_lev              = ", I6)') j_lev
        WRITE (*,'("j_lev_a            = ", I6)') j_lev_a
        WRITE (*,'("=======================================================")')
        WRITE (*,'(" ")')
     END IF
-    
+
+!!$    DO i=1,nwlt
+!!$       WRITE (*,'(I4,X,E12.5,X,3(E12.5,X))') i,u(i,1), x(i,1:dim)
+!!$    END DO
+!!$    PAUSE
+
+
   END SUBROUTINE init_DB
 
 
@@ -4785,6 +4795,8 @@ CONTAINS
     INTEGER, DIMENSION(3) :: ixyz
     INTEGER :: i, inum, idenom, ie
     REAL(pr), DIMENSION(:,:), ALLOCATABLE :: u_tmp
+
+    WRITE (*,'("rearrange_u: j_lev=",I3,", j_lev_old=",I3)') j_lev, j_lev_old
 
     ALLOCATE ( u_tmp(1:nwlt,1:n_var))
     u_tmp = u

@@ -937,6 +937,7 @@ CONTAINS
        WRITE (*,'("=======================================================")')
        WRITE (*,'(" ")')
     END IF
+    !PAUSE
 
     CALL add_nodes_DB (j_lev)
 
@@ -1178,12 +1179,25 @@ CONTAINS
     USE io_3D_vars              ! IC_from_file
     USE additional_nodes        ! initialize_additional_nodes
     USE tree_structure          ! ..._DB
+   
+    USE util_vars               ! x
+
+
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: j_mn, j_mx, j_mn_init, max_nxyz, nxyz_a(1:3) 
     INTEGER, INTENT (INOUT) :: j_lev_old, nwlt_local, nwlt_old_local, nwltj, nwltj_old, j_lev_a
     LOGICAL, INTENT (INOUT) :: new_grid
     LOGICAL, INTENT (IN)    ::  IC_from_restart_file ! true if restart or IC from restart file
-    INTEGER :: wlt_fmly, trnsf_type, ireg, i
+    INTEGER :: wlt_fmly, trnsf_type, ireg, i, j_mn_tmp
+
+    !
+    ! If we are restarting we use j_mn as the lowest level instead of j_mn_init.
+    !
+    IF((IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) ) THEN
+       j_mn_tmp = j_mn
+    ELSE
+       j_mn_tmp = j_mn_init
+    END IF
 
     CALL init_DB_tree(j_tree_root,n_var_db) !use max_dim in the future
 
@@ -1198,29 +1212,37 @@ CONTAINS
        ireg = 0
     END IF
 
-    CALL indices_tree (nwlt_old_local, nwlt_local, new_grid, j_lev_old, j_lev_a, j_mn, j_mx, ireg)
 
-    CALL indices_tree (nwlt_old_local, nwlt_local, new_grid, j_lev_old, j_lev_a, j_mn, j_mx, 1)
+    CALL indices_tree (nwlt_old_local, nwlt_local, new_grid, j_lev_old, j_lev_a, j_mn_tmp, j_mx, ireg)
+
+!!$    IF ( IC_restart.OR. &
+!!$         (IC_from_file .AND. IC_file_fmt == 0).OR. &
+!!$         IC_from_restart_file ) &                               ! case of post-processing call
+!!$         CALL rearrange_u (j_lev_old)
+!!$    ! this is done insure correct orderiing in u(1:nwlt,:) array
+!!$    !   (i) the order of the array is DB dependent
+!!$    !  (ii) U is saved in the order specific to database
+!!$    ! (iii) it looks like other subroutines assume db_wrk ordering of U
+
+    !CALL indices_tree (nwlt_old_local, nwlt_local, new_grid, j_lev_old, j_lev_a, j_mn_tmp, j_mx, 1)
 
     CALL add_ghost_DB
 
     CALL indices_DB
 
-    not_IC_restart: IF( .NOT. IC_from_restart_file )  THEN
+    IF( .NOT. IC_from_restart_file )  THEN
        ! If not restarting 
-
-       !Allocate field variables
+       ! Allocate field variables
        ALLOCATE (  u(1:nwlt_local,1:n_var), f(1:nwlt_local,1:n_integrated))
        f = 0.0_pr ; u = 0.0_pr
-
+       
        IF(n_var_exact > 0) THEN
           ALLOCATE ( u_ex(1:nwlt_local,1:n_var_exact) )
           u_ex = 0.0_pr
        END IF
-
     ELSE
        CALL update_db_from_u(  u , nwlt_local ,n_var  , 1, n_var, 1  )
-    END IF not_IC_restart
+    END IF
 
     ALLOCATE (   u_old(1:nwlt_local,1:n_var))
     u_old = u ! we start with u_old and then in adapt grid the adapted data will be put in u
@@ -1244,6 +1266,12 @@ CONTAINS
        WRITE (*,'("=======================================================")')
        WRITE (*,'(" ")')
     END IF
+
+!!$    DO i=1,nwlt_local
+!!$       WRITE (*,'(I4,X,E12.5,X,3(E12.5,X))') i,u(i,1), x(i,1:dim)
+!!$    END DO
+!!$    PAUSE
+
     
   END SUBROUTINE init_DB
   
@@ -1275,34 +1303,55 @@ CONTAINS
     INTEGER, DIMENSION(0:dim) :: i_p, i_p_prd, i_p_face, i_p_wlt
     LOGICAL, DIMENSION(:,:), ALLOCATABLE :: face_assigned
     !-----------   DB specific variables -------------------------------
-    INTEGER :: id,ierr
+    INTEGER :: id,ierr, count
     INTEGER(pointer_pr) :: c_pointer, c_pointer1
     !------------------------------------------------------------------    
     
     IF (ireg == -1 ) THEN !Restart version
+
+       !------------------ setting id=0 to tree roots which have been initialized as significant
+       id = 0
+       DO j = 1,j_tree_root
+          DO wlt_type = MIN(j-1,1),2**dim-1
+             DO face_type = 0, 3**dim - 1
+                CALL DB_get_initial_type_level_node( wlt_type, j, face_type, ii, c_pointer, list_sig )
+                IF(ii > 0) THEN
+                   DO WHILE(c_pointer /= 0)
+                      CALL DB_set_id_by_pointer( c_pointer, id )
+                      CALL DB_get_next_type_level_node( wlt_type, j, face_type, c_pointer, c_pointer1, list_sig )
+                      c_pointer = c_pointer1
+                   END DO
+                END IF
+             END DO
+          END DO
+       END DO
+       CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero (or old) id from sig_list to ghost list
        
+       ! pass through the loaded indx_DB list and insert the nodes
+       ! into the database as significant and old
        i_p(0) = 1
        DO i=1,dim
           i_p(i) = i_p(i-1)*(1+nxyz(i))
        END DO
-       ierr = 0
+       count = 0
        DO j = 1, j_lev
           DO wlt_type = MIN(j-1,1),2**dim-1
              DO face_type = 0, 3**dim - 1
                 DO j_df = j, j_lev
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
-                      i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-                      ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+                      i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i             ! nwlt index of the node
+                      ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz         ! 1D coordinate of the node
                       ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
-                      !PRINT *, 'ixyz=',ixyz
-                      CALL set_id(ixyz,j_lev,pos_sig,end_list)
-                      ierr = ierr + 1
+                      count = count + 1
+                      CALL DB_add_node( ixyz, j_lev, ierr, c_pointer, idp(pos_sig)+idp(pos_old), end_list )
+                      CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i ) ! setting indx for inverse mapping
                    END DO
                 END DO
              END DO
           END DO
        END DO
-       PRINT *,'nxyz=',nxyz, 'nwlt=',nwlt, '#set_id=',ierr
+       PRINT *,'nxyz=',nxyz, 'nwlt=',nwlt, '#set_id=',count
+       
 
        IF (ALLOCATED(h)) DEALLOCATE (h)
        IF (ALLOCATED(x)) DEALLOCATE (x)
@@ -1316,7 +1365,7 @@ CONTAINS
 
     ELSE IF (ireg == 0) THEN !first initialization call
 
-       j_lev = MAX(j_mn_local,j_lev_init) ! set current wavelet transform level to atleast minimum level
+       j_lev = MAX(j_mn_local,j_lev_init) ! set current wavelet transform level to at least minimum level
        j_lev = MIN( j_lev, j_mx_local ) ! set current wavelet transform level to below the max level
        nxyz(1:dim)=mxyz(1:dim)*2**(j_lev-1) !calculate non-adaptive resolution from levels and M
        maxval_nxyz = MAXVAL(nxyz)
@@ -1360,54 +1409,62 @@ CONTAINS
        j_lev_old = j_lev
        nwlt_old = nwlt
     END IF
+    
     !
     ! ----- Setting nwlt, Nwlt_lev, and inverse mapping ----------------------
     !
-    nwlt = 0
-    Nwlt_lev = 0
-    !-------------- ALL internal points 
-    face_type = (3**dim - 1)/2
-    DO j = 1, j_mx
-       DO wlt_type = MIN(j-1,1),2**dim-1
-          CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
-          IF(ii > 0) THEN
-             DO WHILE(c_pointer /= 0)
-                nwlt = nwlt + 1
-                CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt ) ! setting indx for inverse mapping
-                CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
-                c_pointer = c_pointer1
-             END DO
-          END IF
-          Nwlt_lev(j,0) = Nwlt_lev(j,0)+ii !internal points only on level j
-          Nwlt_lev(j,1) = Nwlt_lev(j,1)+ii !all points on level j
+    IF (ireg.NE.-1) THEN
+       ! fresh start:  iwlt numbering is assigned as we wish, e.g. in level/type order
+       ! restart case: iwlt numbering is read from the file,
+       nwlt = 0
+       Nwlt_lev = 0
+       !-------------- ALL internal points 
+       face_type = (3**dim - 1)/2
+       DO j = 1, j_mx
+          DO wlt_type = MIN(j-1,1),2**dim-1
+             CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
+             IF(ii > 0) THEN
+                DO WHILE(c_pointer /= 0)
+                   nwlt = nwlt + 1
+                   CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt ) ! setting indx for inverse mapping
+                   CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+                   c_pointer = c_pointer1
+                END DO
+             END IF
+             Nwlt_lev(j,0) = Nwlt_lev(j,0)+ii !internal points only on level j
+             Nwlt_lev(j,1) = Nwlt_lev(j,1)+ii !all points on level j
+          END DO
        END DO
-    END DO
-    !------------- ALL face (exernal) points
-    DO j = 1, j_mx
-       DO face_type = 0, 3**dim - 1
-          IF( face_type /= (3**dim-1)/2 ) THEN
-             DO wlt_type = MIN(j-1,1),2**dim-1
-                CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
-                IF(ii > 0) THEN
-                   DO WHILE(c_pointer /= 0)
-                      nwlt = nwlt + 1
-                      CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt ) ! setting indx for inverse mapping
-                      CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
-                      c_pointer = c_pointer1
-                   END DO
-                END IF
-                Nwlt_lev(j,1) = Nwlt_lev(j,1)+ii !all points on level j
-             END DO
-          END IF
+       !------------- ALL face (exernal) points
+       DO j = 1, j_mx
+          DO face_type = 0, 3**dim - 1
+             IF( face_type /= (3**dim-1)/2 ) THEN
+                DO wlt_type = MIN(j-1,1),2**dim-1
+                   CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
+                   IF(ii > 0) THEN
+                      DO WHILE(c_pointer /= 0)
+                         nwlt = nwlt + 1
+                         CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt ) ! setting indx for inverse mapping
+                         CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+                         c_pointer = c_pointer1
+                      END DO
+                   END IF
+                   Nwlt_lev(j,1) = Nwlt_lev(j,1)+ii !all points on level j
+                END DO
+             END IF
+          END DO
        END DO
-    END DO
-    DO j=2, j_mx
-       Nwlt_lev(j,:) = Nwlt_lev(j-1,:) + Nwlt_lev(j,:) !points on level j and below, (j,0) - internal, (j,1) - all 
-    END DO
+       DO j=2, j_mx
+          Nwlt_lev(j,:) = Nwlt_lev(j-1,:) + Nwlt_lev(j,:) !points on level j and below, (j,0) - internal, (j,1) - all 
+       END DO
+       
+       nwlt_intrnl = Nwlt_lev(j_lev,0)
+       nwlt_bnd = nwlt - Nwlt_lev(j_lev,0)
+    END IF
+    !
+    ! END OF ----- Setting nwlt, Nwlt_lev, and inverse mapping ----------------------
+    !
 
-    nwlt_intrnl = Nwlt_lev(j_lev,0)
-    nwlt_bnd = nwlt - Nwlt_lev(j_lev,0)
-    
     !?????????????????????????  for testing only
     ! OLEG: note this block can be reactivated or made as an optional for identical ordering of grid points 
     ! for different databses.  This can be used for test suite.
@@ -1464,7 +1521,7 @@ CONTAINS
              CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
              IF(ii > 0) THEN
                 DO WHILE(c_pointer /= 0)
-                   CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i ) ! setting indx for inverse mapping
+                   CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i ) ! indx for inverse mapping
                    CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
                    DO idim =1,dim
                       x(i,idim) = xx_DB(ixyz(idim),idim)
@@ -1477,7 +1534,9 @@ CONTAINS
        END DO
     END DO
 
-    IF (nwlt_old == nwlt .AND. ireg /= 0) THEN ! test if the grid is new
+    ! test if the grid is new
+    new_grid = .TRUE.                              ! default case of nwlt_old != nwlt
+    IF (nwlt_old == nwlt .AND. ireg /= 0) THEN     ! otherwise test pos_old bit for each node
        new_grid=.FALSE.
        LOOP_J: DO j = 1, j_mx
           DO wlt_type = MIN(j-1,1),2**dim - 1
@@ -1497,8 +1556,6 @@ CONTAINS
              END DO
           END DO
        END DO LOOP_J
-    ELSE
-       new_grid = .TRUE.
     END IF
 
     IF(j_lev > j_mx) THEN
@@ -1506,8 +1563,8 @@ CONTAINS
        STOP
     END IF
 
-    j_full=j_mn                                                             ! set j_full (for derivative calculations)
-    DO j = j_mn, j_lev
+    j_full=j_mn_local                                                        ! set j_full (for derivative calculations)
+    DO j = j_mn_local, j_lev
        IF( Nwlt_lev(j,1) == PRODUCT(mxyz(1:dim)*2**(j-1)+1-prd(1:dim)) )  j_full = j
     END DO
     j_full = 1
@@ -1515,6 +1572,7 @@ CONTAINS
 
     WRITE (*,'("ireg=",I1,", j_lev=",I3,", nwlt/old=",I8,"/",I8,", new_grid=",L)') &
          ireg, j_lev, nwlt, nwlt_old, new_grid
+    !PAUSE
 
   END SUBROUTINE indices_tree
 
