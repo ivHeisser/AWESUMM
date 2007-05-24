@@ -92,7 +92,7 @@ for ca in $list_ca; do
 		#echo ${saved_file}_coeff.vtk ${output_file}_coeff.vtk
 		\sh ../../TestCases/util/compare_exact_solns.sh \
 		${saved_file}_coeff.vtk ${output_file}_coeff.vtk \
-		"compare VTK files: ${saved_file}_coeff.vtk ${output_file}_coeff.vtk" 0 >> $o1
+		"compare VTK files: ${saved_file}_coeff.vtk ${output_file}_coeff.vtk" 0 "no" >> $o1
 		ps=$?
 		if [ $ps -ne 0 ]; then
 		    echo -e "# VTK files seems to be different\n# please examine log files in TEST_LOGS/ directory" >> $o1
@@ -107,7 +107,7 @@ for ca in $list_ca; do
 		#echo ${saved_file}.vtk ${output_file}.vtk
 		\sh ../../TestCases/util/compare_exact_solns.sh \
 		${saved_file}.vtk ${output_file}.vtk \
-		"compare VTK files: ${saved_file}.vtk ${output_file}.vtk" 0 >> $o1
+		"compare VTK files: ${saved_file}.vtk ${output_file}.vtk" 0 "no" >> $o1
 		ps=$?
 		if [ $ps -ne 0 ]; then
 		    echo -e "# VTK files seems to be different\n# please examine log files in TEST_LOGS/ directory" >> $o1

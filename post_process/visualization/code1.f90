@@ -1,5 +1,5 @@
-! Convert *.res file into VTK or PLOT3D format for
-! processing with ParaView, VisIt or other software
+! Convert *.res file into VTK, PLOT3D or CGNS format for
+! processing with ParaView, VisIt, Tecplot or other software.
 ! by Alexei Vezolainen
 ! Oct 2006
 PROGRAM res2vis
@@ -84,20 +84,17 @@ PROGRAM res2vis
      DO i=1,n_var
         WRITE (*,'("MAXVAL(ABS(u_in (1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
      END DO
-     
-     db_j_max = 1
-     itmp = mxyz(1)
-     DO WHILE (itmp.LT.nxyz(1))
-        itmp = itmp * 2
-        db_j_max = db_j_max + 1
-     END DO
 
 
-     ! initialize tree database
-     CALL DB_declare_globals ( mxyz, prd*0, j_mn, db_j_max, dim, n_var, n_var_i )
      ! filter wavelet coefficients before the transform
+     ! ( operates with indx_DB and u )
      CALL aux__1 ( n_var, prd, eps_filter, eps_num, eps_max_level )
+
      ! perform inverse wavelet transform if required
+     ! ( make all the required initializations;
+     !   init_DB() will initialize it's own database according to gmake's DB parameter;
+     !   c_wlt_trns_mask() will perform inverse transform;
+     !   DB_finalize() will clean the initialized database )
      CALL aux_0 ( TRANSFORM_TO_REAL )
 
      WRITE (*,'("-------------------------------------------------")')
@@ -105,7 +102,23 @@ PROGRAM res2vis
         WRITE (*,'("MAXVAL(ABS(u_out(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
      END DO
 
-     
+
+     ! find maximum level of the data to visualize
+     ! ( it may be different from j_mx )
+     db_j_max = 1
+     itmp = mxyz(1)
+     DO WHILE (itmp.LT.nxyz(1))
+        itmp = itmp * 2
+        db_j_max = db_j_max + 1
+     END DO
+
+     ! initialize tree database for AMR building purposes
+     ! ( this tree is the visualization tree,
+     !   differrent from the tree for the inverse transform )
+     CALL DB_declare_globals ( mxyz, prd*0, j_mn, db_j_max, dim, n_var, n_var_i )
+
+     ! set variable names and real coordinates
+     ! ( inside visualization tree )
      itmp = 0                                  ! xx(0:MAXVAL(nxyz),1:dim)
      IF (COORD_INTEGER) itmp = 1
      DO i=1,dim
@@ -118,11 +131,19 @@ PROGRAM res2vis
      END DO
      
      
-     ! add all significant nodes and make the data non-periodic
+     ! add all significant nodes and make the data non-periodic;
+     ! filter high level nodes if required
+     ! ( uses indx_DB and visualization tree )
      CALL aux_1 ( n_var, prd, eps_max_level, db_j_max )
+
      ! clear the memory after READ_SOLUTION
      CALL aux_2 ( scl )
-     ! make AMR by adding the missing nodes (with zero values)
+
+     ! make AMR by adding the missing nodes with zero values
+     ! ( interpolation into the added nodes is required
+     !   after the using of that subroutine;
+     !   currently, no such interpolation is available, so
+     !   the incomplete AMR cells are simply discarded )
      !CALL DB_make_amr
 
      IF (IS_BINARY) THEN
