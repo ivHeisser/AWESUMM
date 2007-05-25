@@ -109,6 +109,27 @@ PROGRAM int
      WRITE (*,'("MAXVAL(ABS(u_in (1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
   END DO
   
+
+  ! filter wavelet coefficients before the transform
+  ! ( operates with indx_DB and u )
+  CALL aux__1( n_var, prd, eps_filter, eps_num, eps_max_level )
+
+  ! perform inverse wavelet transform if required
+  ! ( make all the required initializations;
+  !   init_DB() will initialize it's own database according to gmake's DB parameter;
+  !   c_wlt_trns_mask() will perform inverse transform;
+  !   DB_finalize() will clean the initialized database )
+  CALL aux_0 ( TRANSFORM_TO_REAL )
+  
+
+  WRITE (*,'("-------------------------------------------------")')
+  DO i=1,n_var
+     WRITE (*,'("MAXVAL(ABS(u_out(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
+  END DO
+  
+  
+  ! find maximum level of the data to visualize
+  ! ( it may be different from j_mx )
   db_j_max = 1
   itmp = mxyz(1)
   DO WHILE (itmp.LT.nxyz(1))
@@ -117,16 +138,9 @@ PROGRAM int
   END DO
 
   ! initialize tree database
+  ! ( this tree is the interpolation tree,
+  !   differrent from the tree for the inverse transform )
   CALL DB_declare_globals( mxyz, prd*0, j_mn, db_j_max, dim, n_var, n_var_i )
-  ! filter wavelet coefficients before the transform
-  CALL aux__1( n_var, prd, eps_filter, eps_num, eps_max_level )
-  ! perform inverse wavelet transform if required
-  CALL aux_0 ( TRANSFORM_TO_REAL )
-  
-  WRITE (*,'("-------------------------------------------------")')
-  DO i=1,n_var
-     WRITE (*,'("MAXVAL(ABS(u_out(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
-  END DO
   
   ! write xx arrays into the database
   itmp = 0                                  ! xx(0:MAXVAL(nxyz),1:dim)

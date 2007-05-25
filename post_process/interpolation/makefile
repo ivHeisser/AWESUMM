@@ -39,15 +39,17 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
                 wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
 		${EOBJ} io.cc.o io_3d.o \
 		tree.cc.o interface.cc.o  tll_tree.cc.o amr.cc.o \
-		int_aux.local.o user_array.local.o
+		code_aux.o user_array.local.o
 
 #EXEC = $(TOP)$(dir ${CASE})/res2vis_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
-EXEC1 = int
-EXEC2 = int2
-all: int int2
-int : $(OBJ) int.local.o
+EXEC1 = int_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
+EXEC2 = int2_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
+
+all: $(EXEC1) $(EXEC2)
+
+$(EXEC1) : $(OBJ) int.local.o
 	$(LINK) $(FFLAGS) $(OBJ) int.local.o $(LINKLIB) -o $(EXEC1)
-int2: $(OBJ) int2.local.o
+$(EXEC2) : $(OBJ) int2.local.o
 	$(LINK) $(FFLAGS) $(OBJ) int2.local.o $(LINKLIB) -o $(EXEC2)
 
 $(OBJ): makefile
@@ -56,6 +58,8 @@ user_case.PARAMS.o: $(TOP)$(CASE).PARAMS.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
 user_case_stubs.o: $(TOP)user_case_stubs.f90
 	$(FC) $(FFLAGS) -c $(TOP)user_case_stubs.f90
+code_aux.o: $(TOP)post_process/visualization/code_aux.f90
+	$(FC) $(FFLAGS) -c $(TOP)post_process/visualization/code_aux.f90
 
 tests:
 	@(\mkdir -p TEST_LOGS && \
@@ -63,5 +67,4 @@ tests:
 clean:
 	@\rm -rf $(CLEANFLS)
 distclean: clean
-	@\rm -rf $(EXEC1) $(EXEC2) */*~  *~ *.vtk *.q *.xyz ParaViewTrace* TEST_LOGS/ results/
-
+	@\rm -rf int_*.out int2_*.out */*~  *~ *.vtk *.q *.xyz ParaViewTrace* TEST_LOGS/ results/

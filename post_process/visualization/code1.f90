@@ -45,9 +45,9 @@ PROGRAM res2vis
   !-- Read command line arguments
   !
   IF( iargc() < 2 ) THEN
-     CALL usage
+     CALL usage_res2vis
   ELSE
-     CALL read_file_type (VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, eps_filter, eps_num, &
+     CALL read_file_type_res2vis (VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, eps_filter, eps_num, &
           SINGLE_FILE, input_file_name, output_file_name, generic_name, &
           begin_station_num, end_station_num, step_station_num, &
           eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT)
@@ -133,11 +133,14 @@ PROGRAM res2vis
      
      ! add all significant nodes and make the data non-periodic;
      ! filter high level nodes if required
-     ! ( uses indx_DB and visualization tree )
-     CALL aux_1 ( n_var, prd, eps_max_level, db_j_max )
+     ! ( uses indx_DB and visualization tree,
+     !   last argument: store function values (0) or iwlt number (1) inside visualization tree )
+     CALL aux_1 ( n_var, prd, eps_max_level, db_j_max, 0 )
 
      ! clear the memory after READ_SOLUTION
-     CALL aux_2 ( scl )
+     ! ( last argument: store function values (0) or iwlt number (1) inside visualization tree
+     !   effects here as 0 - deallocate u, 1 - do not deallocate u )
+     CALL aux_2 ( scl, 0 )
 
      ! make AMR by adding the missing nodes with zero values
      ! ( interpolation into the added nodes is required

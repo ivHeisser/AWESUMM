@@ -9,7 +9,7 @@
 !
 ! by Alexei Vezolainen
 ! Dec 2006
-PROGRAM int
+PROGRAM int2
   USE precision
   USE share_consts
   USE pde
@@ -98,14 +98,36 @@ PROGRAM int
      WRITE (*,'("MAXVAL(ABS(u_in (1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
   END DO
   
+
+  ! filter wavelet coefficients before the transform
+  ! ( operates with indx_DB and u )
+  CALL aux__1( n_var, prd, eps_filter, eps_num, eps_max_level )
+
+  ! perform inverse wavelet transform if required
+  ! ( make all the required initializations;
+  !   init_DB() will initialize it's own database according to gmake's DB parameter;
+  !   c_wlt_trns_mask() will perform inverse transform;
+  !   DB_finalize() will clean the initialized database )
+  CALL aux_0 ( TRANSFORM_TO_REAL )
+  
+  WRITE (*,'("-------------------------------------------------")')
+  DO i=1,n_var
+     WRITE (*,'("MAXVAL(ABS(u_out(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
+  END DO
+  
+  
+  ! find maximum level of the data to visualize
+  ! ( it may be different from j_mx )
   db_j_max = 1
   itmp = mxyz(1)
   DO WHILE (itmp.LT.nxyz(1))
      itmp = itmp * 2
      db_j_max = db_j_max + 1
   END DO
-
+  
   ! initialize tree database
+  ! ( this tree is the interpolation tree,
+  !   differrent from the tree for the inverse transform )
   IF (ADD_VAR_MARKER.EQ.0) THEN ! add variables into DB
      itmp = n_var
   ELSE IF (ADD_VAR_MARKER.EQ.1) THEN ! add index into DB
@@ -116,17 +138,9 @@ PROGRAM int
      STOP 1
   END IF
   CALL DB_declare_globals( mxyz, prd*0, j_mn, db_j_max, dim, itmp, n_var_i )
-  ! filter wavelet coefficients before the transform
-  CALL aux__1( n_var, prd, eps_filter, eps_num, eps_max_level )
-  ! perform inverse wavelet transform if required
-  CALL aux_0 ( TRANSFORM_TO_REAL )
-  
-  WRITE (*,'("-------------------------------------------------")')
-  DO i=1,n_var
-     WRITE (*,'("MAXVAL(ABS(u_out(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
-  END DO
-  
-  ! write xx arrays into the database
+
+  ! set xx arrays
+  ! ( inside interpolation tree )
   itmp = 0                                  ! xx(0:MAXVAL(nxyz),1:dim)
   IF (COORD_INTEGER) itmp = 1
   DO i=1,dim
@@ -145,11 +159,17 @@ PROGRAM int
   CALL read_input_array( XSIZE, VAR_SIZE, xarray, farray, which_var, input_array_name, debug_flag )
   
   
-  ! add all significant nodes and make the data non-periodic
+  ! add all significant nodes and expand periodic data to non-periodic;
+  ! filter high level nodes if required
+  ! ( uses indx_DB and visualization tree,
+  !   last argument: store function values (0) or iwlt number (1) inside interpolation tree )
   CALL aux_1( n_var, prd, eps_max_level, db_j_max, ADD_VAR_MARKER )
+  
   ! clear the memory after READ_SOLUTION
+  ! ( last argument: store function values (0) or iwlt number (1) inside interpolation tree
+  !   effects here as 0 - deallocate u, 1 - do not deallocate u )
   CALL aux_2( scl, ADD_VAR_MARKER )
-
+  
 
   ! the main subroutine
   ! INTERPOLATION_ORDER=0 - linear interpolation
@@ -179,7 +199,7 @@ PROGRAM int
   DEALLOCATE (xx_c)
   CALL clean_input_array
   
-END PROGRAM int
+END PROGRAM int2
 
 
 

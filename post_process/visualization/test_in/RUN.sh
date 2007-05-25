@@ -3,6 +3,10 @@
 TITLE="The testing suite for the code developers"
 VERSION="070321"
 
+# set (additional to -t) flags to run res2vis with
+# (VTK files in results_good/ did not use any additional flags)
+flags=""
+
 function err {
     echo -e "\tRun as \"sh visualization/test_in/RUN.sh\" from the directory post_process/ or"
     echo -e "\tas \"sh test_in/RUN.sh\" from the directory visualization/ or"
@@ -72,18 +76,18 @@ for ca in $list_ca; do
 	if [ -s $input_file ]; then
 	    # wavelet coefficients
 	    if [ -s ${output_file}_coeff.vtk ]; then
-		echo -e "  [SKIPPED]\trun:           res2vis_${da}"
+		echo -e "  [SKIPPED]\trun:           res2vis_${da} ${flags}"
 	    else
-		../../TestCases/${cd}/res2vis_${da}_${cn}.out $input_file ${output_file}_coeff 1>>$o1 2>>$o2
-		print_status $? "run:           res2vis_${da}"
+		../../TestCases/${cd}/res2vis_${da}_${cn}.out $input_file ${output_file}_coeff $flags 1>>$o1 2>>$o2
+		print_status $? "run:           res2vis_${da} ${flags}"
 	    fi
 
 	    # solution (after inverse wavelet transform)
 	    if [ -s ${output_file}.vtk ]; then
-		echo -e "  [SKIPPED]\trun:           res2vis_${da} -t"
+		echo -e "  [SKIPPED]\trun:           res2vis_${da} -t ${flags}"
 	    else
-		../../TestCases/${cd}/res2vis_${da}_${cn}.out $input_file ${output_file} -t 1>>$o1 2>>$o2
-		print_status $? "run:           res2vis_${da} -t"
+		../../TestCases/${cd}/res2vis_${da}_${cn}.out $input_file ${output_file} -t $flags 1>>$o1 2>>$o2
+		print_status $? "run:           res2vis_${da} -t ${flags}"
 	    fi
 
 	    # compare VTK output to saved good outputs
