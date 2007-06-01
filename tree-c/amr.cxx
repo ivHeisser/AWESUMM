@@ -133,15 +133,15 @@ void AMR::write_amr_cgns (const char* c) {
   exit (1);
 #else // CGNS_LIB
   
-  const char ft[] = "b";
   switch (g->DIM_NUM) {
   case 1:
-    write_amr ( c,ft );
+    write_amr_1d_cgns ( c );
     return;
   case 2:
   case 3: 
     break;
   default:
+    printf ("CGNS format is not supported for dimensionality %d\n",g->DIM_NUM);
     return;
   }
   
@@ -249,12 +249,14 @@ void AMR::write_amr_plot3d (const char* c, const char* ft) {
   
   switch (g->DIM_NUM) {
   case 1:
-    write_amr ( c,ft );
+    printf ("PLOT3D format is not supported for 1D (Use General Text Loader to read XMGR file in Tecplot, or use CGNS)\n");
+    write_amr_xmgr ( c );
     return;
   case 2:
   case 3: 
     break;
   default:
+    printf ("PLOT3D format is not supported for dimensionality %d\n",g->DIM_NUM);
     return;
   }
 
@@ -387,67 +389,78 @@ void AMR::write_amr_plot3d (const char* c, const char* ft) {
 }
 
 //-----------------------------------------------------------------------------------
-// Write data in XMGR or VTK ASCI or binary file
+// Write 1D data into XMGR ASCI file
 // Set internal AMR state ready for another writing
-// non-periodic case only
+void AMR::write_amr_xmgr (const char* c) {
+  
+  if (g->DIM_NUM != 1) {
+    printf ("XMGR ASCI format is not supported for dimensionality %d\n",g->DIM_NUM);
+    return;
+  }
+  
+  
+  std::string filename = c;
+  filename += ".dat";                         // 1D extension for XMGR's ASCI format
+  
+  FILE *f;
+  if ((f = fopen (filename.c_str(),"w")) == 0) {
+    fprintf(stderr,  "Error: opening file: %s\n", filename.c_str());
+    exit(1);
+  }
+  printf ("Opening XMGR data file %s ... ",filename.c_str());
+  fprintf (f,  "#  ASCI file to be open with XMGR or similar software.\n");
+  fprintf (f,  "#  Sorted by 1D coordinate data vector:\n");
+  fprintf (f,  "#  %s\n",string_header.c_str());
+  
+  printf ("allocating ... ");
+  fill_record_vector ();
+  printf ("sorting ... ");
+  std::sort (rec.begin(), rec.end());
+  printf ("writing ... ");
+  
+  fprintf (f,  "#Coordinate\t");                           // write data names
+  int i;
+  for ( i=0; i<g->VAL_NUM; ++i)
+    fprintf (f,  "%s\t",data_names[i].c_str());
+  for ( i=0; i<g->VAL_NUM_I; ++i)
+    fprintf (f,  "%s\t",data_names[i+g->VAL_NUM].c_str());
+  fprintf (f,  "\n");
+  
+  for (itr = rec.begin(); itr != rec.end(); ++itr) {
+    if (COORD_INTEGER)
+      fprintf (f,  "%d\t", itr->node->ii[0]);             // integer coordinate
+    else
+      fprintf (f,  "%e\t",get_coord ( itr->node->ii,0 )); // real coordinate
+    int i;
+    for ( i=0; i<g->VAL_NUM; ++i)                        // write real function
+      fprintf (f,  "%e\t",itr->node->val[i]);
+    for ( i=0; i<g->VAL_NUM_I; ++i)                      // write integer function
+      fprintf (f,  "%d\t",itr->node->ival[i]);
+    fprintf (f,  "\n");
+  }
+  fclose (f);
+  printf ("deallocating ... ");
+  rec.clear ();
+  printf ("done\n");
+}
+
+
+//-----------------------------------------------------------------------------------
+// Write data in VTK ASCI or binary file (1, 2, or 3D)
+// Set internal AMR state ready for another writing
+// non-periodic case only (2 or 3D)
 void AMR::write_amr (const char* c, const char* file_type) {
 
   switch (g->DIM_NUM) {
   case 1:
-    {
-      std::string filename = c;
-      filename += ".dat";                         // 1D extension for XMGR's ASCI format
-      
-      if ( file_type[0] == 'b' )
-	printf ("Only XMGR's ASCI format is supported for 1D\n");
-      
-      FILE *f;
-      if ((f = fopen (filename.c_str(),"w")) == 0) {
-	fprintf(stderr,  "Error: opening file: %s\n", filename.c_str());
-	exit(1);
-      }
-      printf ("Opening file %s ... ",filename.c_str());
-      fprintf (f,  "#  ASCI file to be open with XMGR or similar software.\n");
-      fprintf (f,  "#  Sorted by 1D coordinate data vector:\n");
-      fprintf (f,  "#  %s\n",string_header.c_str());
-      
-      printf ("allocating ... ");
-      fill_record_vector ();
-      printf ("sorting ... ");
-	  std::sort (rec.begin(), rec.end());
-      printf ("writing ... ");
-      
-      fprintf (f,  "#");                                        // write data names
-      int i;
-      for ( i=0; i<g->VAL_NUM; ++i)
-	fprintf (f,  "%s\t",data_names[i].c_str());
-      for ( i=0; i<g->VAL_NUM_I; ++i)
-	fprintf (f,  "%s\t",data_names[i+g->VAL_NUM].c_str());
-      fprintf (f,  "\n");
-      
-      for (itr = rec.begin(); itr != rec.end(); ++itr) {
-	if (COORD_INTEGER)
-      	  fprintf (f,  "%d\t", itr->node->ii[0]);             // integer coordinate
-	else
-	  fprintf (f,  "%e\t",get_coord ( itr->node->ii,0 )); // real coordinate
-	int i;
-	for ( i=0; i<g->VAL_NUM; ++i)                        // write real function
-	  fprintf (f,  "%e\t",itr->node->val[i]);
-	for ( i=0; i<g->VAL_NUM_I; ++i)                      // write integer function
-	  fprintf (f,  "%d\t",itr->node->ival[i]);
-	fprintf (f,  "\n");
-      }
-      fclose (f);
-      printf ("deallocating ... ");
-      rec.clear ();
-      printf ("done\n");
-      return;
-    }
+    write_amr_1d_vtk ( c, file_type );
+    return;
   case 2:
   case 3:
     break;
   default:
     // nothing to do
+    printf ("VTK format is not supported for dimensionality %d\n",g->DIM_NUM);
     return;
   }
 
@@ -1972,4 +1985,270 @@ int AMR::locate_in_array (const float& f, const std::vector<float>& xx, const in
   printf ("\n%f gives # %d\n",f,min);
 #endif
   return min;
+}
+
+// -----------------------------------------------------------------------------------------
+// Write 1D VTK file
+void AMR::write_amr_1d_vtk (const char* c, const char* file_type) {
+  std::string filename = c;
+  filename += ".vtk";                         // VTK extension
+  const bool
+    is_binary = ( file_type[0] == 'b' );
+  
+  FILE *f;
+  if ((f = fopen (filename.c_str(),"w")) == 0) {
+    fprintf(stderr,  "Error: opening file: %s\n", filename.c_str());
+    exit(1);
+  }
+  printf ("Opening ");
+  if ( is_binary ) printf ("binary ");
+  else             printf ("ASCI ");
+  printf ("file %s ... ",filename.c_str());
+  fflush (stdout);
+  
+  fprintf (f, "# vtk DataFile Version 3.0\n");            // write VTK header
+  fprintf (f,  "# %s\n",string_header.c_str());           // ...
+  if ( is_binary )
+    fprintf (f,  "BINARY\n");                             // ...
+  else
+    fprintf (f, "ASCII\n");                               // ...
+  
+  // this part is 1D specific ----------
+  
+  printf ("allocating ... ");
+  fill_record_vector ();
+  printf ("sorting ... ");
+  std::sort (rec.begin(), rec.end());
+  printf ("writing ... ");
+  cells = (g->VAL_NUM + g->VAL_NUM_I);                    // one line per each variable,
+  size = rec.size();                                      // each line contains all the points
+  
+
+  fprintf (f, "DATASET UNSTRUCTURED_GRID\n");             // ...  
+  printf ("points ... ");
+  fflush (stdout);
+  fprintf (f,  "POINTS %10d float\n", size*cells);        // Assume real coordinates for 1D
+  
+  set_points_1d_vtk (f, is_binary);                       // write 1D VTK points
+  
+  printf ("line ... ");
+  fflush (stdout);
+  
+  set_cells_1d_vtk (f, is_binary);                        // write VTK cells (polygonal line)
+  
+  // -----------------------------------
+  
+  fclose (f);
+  printf ("done\n");
+  fflush (stdout);
+  // Set internal AMR state ready for another writing
+  size = 0;
+  cells = 0;
+}
+
+
+//
+// write VTK points for 1D data
+//
+void AMR::set_points_1d_vtk (FILE *f, const bool b) {
+  int i;
+  float tmp[3] = {0.0};                                  // zero Z
+  
+  for ( i=0; i<cells; ++i)
+    for (itr = rec.begin(); itr != rec.end(); ++itr) {
+      
+      if (COORD_INTEGER)
+	tmp[0] = (float) itr->node->ii[0];               // integer coord X
+      else
+	tmp[0] = get_coord ( itr->node->ii,0 );          // real coord X
+      if ( i < g->VAL_NUM )
+	tmp[1] = itr->node->val[i];                      // real function Y
+      else
+	tmp[1] = (float) itr->node->ival[i-g->VAL_NUM];  // integer function Y
+      
+      if (b) {
+	if ( ! IS_BIG_ENDIAN) {
+	  tmp[0] = FloatSwap( tmp[0] );
+	  tmp[1] = FloatSwap( tmp[1] );
+	}
+	fwrite (tmp, sizeof(float), 3, f);
+      } else
+	fprintf (f,  "%f %f %f ", tmp[0], tmp[1], tmp[2] );
+    }
+}
+
+
+//
+// write VTK cells and lookup_table for 1D
+//
+void AMR::set_cells_1d_vtk (FILE *f, const bool b) {
+  
+  int i, // variable number
+    j;   // point number
+  
+
+  fprintf (f,  "\nCELLS %10d %10d\n", cells, cells*(size+1));
+  
+  int bt = htonl(4),      // VTK_POLY_LINE
+    len = htonl(size);    // number of points in a line
+  
+  for ( i=0; i<cells; ++i) {                      // one line per each variable
+    if (b)                                        // print number of points in the line
+      fwrite (&len, sizeof(int), 1, f);
+    else
+      fprintf (f, "%d ",size);
+    
+    for ( j=0; j<size; ++j )                      // print the points
+      if (b) {
+	int num = htonl(j);
+	fwrite (&j, sizeof(int), 1, f);
+      } else
+	fprintf (f, "%d ",j);
+  }
+
+  fprintf (f,  "\nCELL_TYPES %d\n", cells);       // write cell types
+  if (b)
+    for ( i=0; i<cells; ++i )
+      fwrite (&bt, sizeof(int), 1, f);
+  else
+    for ( i=0; i<cells; ++i )
+      fprintf (f, "4 ");
+  
+  fprintf (f,  "\nCELL_DATA %d\n", cells);
+  fprintf (f,  "POINT_DATA %d", size);            // write lookup_table
+  fprintf (f,  "\nSCALARS data_1D int\n");
+  fprintf (f,  "LOOKUP_TABLE default\n");
+  if (b)
+    for ( i=0; i<cells; ++i ) {                   // each cell will be of
+      int bi = htonl(i);                          // its own color
+      for ( j=0; j<size; ++j )
+	fwrite (&bi, sizeof(int), 1, f);
+    }
+  else
+    for ( i=0; i<cells; ++i )
+      for ( j=0; j<size; ++j )
+	fprintf (f, "%d ",i);
+  
+  
+}
+
+
+//
+// Write 1D CGNS file
+//
+void AMR::write_amr_1d_cgns (const char* c) {
+  
+#ifndef CGNS_LIB
+  printf ("The code has not been compiled to support CGNS format.\n");
+  printf (" Please update machine specific makefile to provide\n");
+  printf (" the correct path to CGNS library and recompile the code.\n");
+  exit (1);
+#else // CGNS_LIB
+  
+  std::string cgns_name = c;       // generic file name
+  cgns_name += ".cgns";
+  int index_file,                  // CGNS file index
+    index_base,                    // CGNS base index
+    index_zone,                    // CGNS zone index
+    index_coord,                   // CGNS coordinate index
+    index_section,                 // CGNS section index
+    index_solution,                // CGNS solution index
+    cell_dim,                      // Dimension of the cells; 3 for volume cells, 2 for surface cells.
+    phys_dim;                      // Number of coordinates required to define a vector in the field
+  char *basename = "Base",
+    *zonename = "Zone";
+  
+  printf ("Opening file %s ... ",cgns_name.c_str());
+  fflush (stdout);
+  if (cg_open( cgns_name.c_str(), MODE_WRITE, &index_file ))
+    cg_error_exit();
+  
+  cell_dim = phys_dim = g->DIM_NUM;
+  if (cg_base_write( index_file, basename, cell_dim, phys_dim, &index_base ))
+    cg_error_exit();
+
+  printf ("allocating ... ");
+  fill_record_vector ();
+  printf ("sorting ... ");
+  std::sort (rec.begin(), rec.end());
+  printf ("writing ... ");
+  cells = (g->VAL_NUM + g->VAL_NUM_I);                    // one line per each variable,
+  size = rec.size();                                      // each line contains all the points
+
+  float *arrayf = (float*) calloc ( size, sizeof(float) );
+  float *variables = (float*) malloc ( sizeof(float)*size*cells );
+  if ( (arrayf == 0) || (variables == 0) ) {
+    fprintf(stderr,  "Error: not enougth memory for CGNS writing\n");
+    exit (1);
+  }
+  
+  // write coordinates and function values into temporary arrays
+  int i = 0;
+  for (itr = rec.begin(); itr != rec.end(); ++itr, ++i) {
+    if (COORD_INTEGER)
+      arrayf[i] = (float) itr->node->ii[0];               // integer coord X
+    else
+      arrayf[i] = get_coord ( itr->node->ii,0 );          // real coord X
+    for (int varnum=0; varnum<cells; ++varnum)
+      if ( varnum < g->VAL_NUM )
+	variables[i+size*varnum] = itr->node->val[varnum];          // real function Y
+      else
+	variables[i+size*varnum] = (float) itr->node->ival[varnum-g->VAL_NUM];  // integer function Y
+  }
+  
+
+  // compute and write connectivity information
+  ielem = new int [2*(size-1)];
+  if (!ielem) {
+    fprintf(stderr,  "Error: not enougth memory for CGNS connectivity\n");
+    exit (1);
+  }
+  for ( i=1; i<size; ++i) {
+    ielem[2*i-2]   = i;
+    ielem[2*i-1] = i+1;
+  }
+  
+
+  int *isize = (int*) calloc ( 3*g->DIM_NUM, sizeof(int) );
+  for (int i=0; i<g->DIM_NUM; ++i) {
+    isize[3*i+0] = size;
+    isize[3*i+1] = size-1;
+    isize[3*i+2] = 0;
+  }
+  
+  if (cg_zone_write( index_file, index_base, zonename, isize, Unstructured, &index_zone ))
+    cg_error_exit();
+  
+  if (cg_coord_write( index_file, index_base, index_zone, RealSingle, "CoordinateX", &arrayf[0], &index_coord ))
+    cg_error_exit();
+  
+  ElementType_t element_type = BAR_2;
+  
+  if (cg_section_write( index_file, index_base, index_zone, "Cell", element_type, 1, size-1, 0, ielem, &index_section ))
+    cg_error_exit();
+  
+  if (cg_sol_write( index_file, index_base, index_zone, "Solution", Vertex, &index_solution ))
+    cg_error_exit();
+
+  for (int i=0; i<g->VAL_NUM+g->VAL_NUM_I; ++i) {
+    int index_field;
+    if (cg_field_write( index_file, index_base, index_zone, index_solution, RealSingle, data_names[i].c_str(), variables, &index_field ))
+      cg_error_exit();
+  }
+  
+  if (cg_close( index_file ))
+    cg_error_exit();
+  
+  
+  printf ("done\n");
+  fflush (stdout);
+  // Set internal AMR state ready for another writing
+  size = 0;
+  cells = 0;
+  free (isize);
+  free (arrayf);
+  free (variables);
+  delete [] ielem;
+  ielem = 0;
+#endif // CGNS_LIB
 }

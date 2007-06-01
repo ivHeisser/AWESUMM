@@ -83,9 +83,17 @@ class AMR {
  public:
   AMR (Forest*, const Global_variables*);
   ~AMR ();
-  void write_amr (const char*, const char*);
-  void write_amr_plot3d (const char*, const char*);
-  void write_amr_cgns (const char*);
+  void write_amr (const char*, const char*);           // 2,3D VTK
+  void write_amr_plot3d (const char*, const char*);    // 2,3D PLOT3D
+  void write_amr_cgns (const char*);                   // 2,3D CGNS
+ private:
+  void write_amr_xmgr (const char*);                   // 1D XMGR
+  void write_amr_1d_vtk (const char*, const char*);    // 1D VTK
+  void set_points_1d_vtk (FILE*, const bool);
+  void set_cells_1d_vtk (FILE*, const bool);
+  void write_amr_1d_cgns (const char*);                // 1D CGNS
+
+ public:
   void set_string_header (const char*);
   void set_coord_integer (const int c_) { COORD_INTEGER = (bool) c_; } 
   void set_coord_vector (const int, const int, const Value*);            // set coordinates xx()

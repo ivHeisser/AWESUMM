@@ -106,6 +106,9 @@ CONTAINS
        WRITE (u_variable_names(3), u_variable_names_fmt) 'Pressure  '
        WRITE (u_variable_names(4), u_variable_names_fmt) 'Vorticity_u  '
        WRITE (u_variable_names(5), u_variable_names_fmt) 'Vorticity_v  '
+    ELSE
+       PRINT *, 'this dimensionality has not been setup: dim=',dim
+       STOP 'in user_setup_pde'
     END IF
 
 
@@ -209,7 +212,11 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal,n_var_exact), INTENT (INOUT) :: u
     LOGICAL , INTENT (IN) :: l_n_var_exact_soln(n_var)
     INTEGER :: i
-
+    
+    IF ((dim.NE.2).OR.(dim.NE.3)) THEN
+       PRINT *, 'this dimensionality has not been setup: dim=',dim
+       STOP 'in user_exact_soln'
+    END IF
 
     !u component of velocity
     u(:,1) = -COS(x(:,1))*SIN(x(:,2))*EXP(-2.0_pr*t_local)
@@ -236,22 +243,28 @@ CONTAINS
 
 
     IF( .NOT. (IC_restart .OR. IC_from_file )) THEN
-		u(:,1) = -COS(x(:,1))*SIN(x(:,2))*EXP(-2.0_pr*t_local)
-		u(:,2) =  SIN(x(:,1))*COS(x(:,2))*EXP(-2.0_pr*t_local)
-		IF(dim == 3) THEN
-		   u(:,3) = 0.0_pr
-		END IF
 
-
-		WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
+       IF ((dim.NE.2).OR.(dim.NE.3)) THEN
+          PRINT *, 'this dimensionality has not been setup: dim=',dim
+          STOP 'in user_initial_conditions'
+       END IF
+       
+       u(:,1) = -COS(x(:,1))*SIN(x(:,2))*EXP(-2.0_pr*t_local)
+       u(:,2) =  SIN(x(:,1))*COS(x(:,2))*EXP(-2.0_pr*t_local)
+       IF(dim == 3) THEN
+          u(:,3) = 0.0_pr
+       END IF
+       
+       
+       WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
     END IF
-	!
-	! Set Mean flow
-	!
-	Umn = 0.0_pr
-
+    !
+    ! Set Mean flow
+    !
+    Umn = 0.0_pr
+    
   END SUBROUTINE user_initial_conditions
-
+  
 !--********************************  
   ! Arguments
   ! u         - field on adaptive grid
@@ -514,6 +527,9 @@ CONTAINS
 			  (u_integrated(:,3)+Umn(3))*du(ie,:,3) &
                + nu*SUM(d2u(ie,:,:),2) - dp(:,ie)
        END DO
+    ELSE
+       PRINT *, 'this dimensionality has not been setup: dim=',dim
+       STOP 'in user_rhs'
     END IF
 
     !--Set operator on boundaries
@@ -602,6 +618,9 @@ CONTAINS
           user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - u(:,1)*du(ne+ie,:,1) - u(:,2)*du(ne+ie,:,2) &
 			- u(:,3)*du(ne+ie,:,3)
        END DO
+    ELSE
+       PRINT *, 'this dimensionality has not been setup: dim=',dim
+       STOP 'in user_Drhs'
     END IF
   END FUNCTION user_Drhs
 
@@ -650,6 +669,9 @@ CONTAINS
           !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
           user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie,:,ie)
        END DO
+    ELSE
+       PRINT *, 'this dimensionality has not been setup: dim=',dim
+       STOP 'in user_Drhs_diag'
     END IF
   END FUNCTION user_Drhs_diag
 
