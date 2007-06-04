@@ -407,8 +407,7 @@ CONTAINS
     CHARACTER(LEN=MAXLEN), INTENT(INOUT) :: input_file_name, output_file_name, generic_name
     INTEGER, PARAMETER :: MAX_NAMES = 6
     CHARACTER (LEN=MAXLEN) :: tmp, name(1:MAX_NAMES)
-    INTEGER :: j,name_counter,iargc
-	INTEGER*2 :: i
+    INTEGER :: i, j, name_counter, iargc
     
     ! default values -------
     begin_station_num = 1             ! enter the loop once

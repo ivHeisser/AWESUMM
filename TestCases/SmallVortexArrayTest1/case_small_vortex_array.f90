@@ -213,7 +213,7 @@ CONTAINS
     LOGICAL , INTENT (IN) :: l_n_var_exact_soln(n_var)
     INTEGER :: i
     
-    IF ((dim.NE.2).OR.(dim.NE.3)) THEN
+    IF ((dim.NE.2).AND.(dim.NE.3)) THEN
        PRINT *, 'this dimensionality has not been setup: dim=',dim
        STOP 'in user_exact_soln'
     END IF
@@ -244,7 +244,7 @@ CONTAINS
 
     IF( .NOT. (IC_restart .OR. IC_from_file )) THEN
 
-       IF ((dim.NE.2).OR.(dim.NE.3)) THEN
+       IF ((dim.NE.2).AND.(dim.NE.3)) THEN
           PRINT *, 'this dimensionality has not been setup: dim=',dim
           STOP 'in user_initial_conditions'
        END IF
