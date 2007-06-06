@@ -1403,14 +1403,14 @@ CONTAINS
     REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1), INTENT (INOUT) :: ulocal
     INTEGER  :: j
     INTEGER  :: trnsf_type, list
-    INTEGER :: step_in
+    !!INTEGER :: step_in
     INTEGER, DIMENSION(2*dim)::  ibch
 
     trnsf_type = 0 !internal(1)/external (0) wavelet transform, internal does not include boundary points.
     ibch(1:2*dim) = 0
     IF(trnsf_type == 1) ibch(1:2*dim) = ibc(1:2*dim)
     list = list_sig
-    step_in = 2**(j_mx - j_in)
+    !!step_in = 2**(j_mx - j_in)
 
     IF( do_update_db_from_u ) CALL  write_DB (ulocal(1:nlocal,1:ihigh-ilow+1), nlocal, ilow, ihigh, j_in)
 

@@ -54,7 +54,7 @@ FC	=	ifort
 FC77    =       $(FC)
 CC	=	icc
 LINK	=	$(FC)
-LINKLIB =	/usr/lib/libstdc++.so.5
+LINKLIB =	-lstdc++
 #
 # Flags for if8 compiler
 # need -Vaxlib to use getarg() to use command line args

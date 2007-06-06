@@ -2819,8 +2819,8 @@ CONTAINS
     END IF
     ! ----------------------------------
 
-    WRITE (*,'("ireg=",I1,", j_lev=",I3,", nwlt/old=",I8,"/",I8,", new_grid=",L)') &
-         ireg, j_lev, nwlt, nwlt_old, new_grid
+    WRITE (*,'("ireg=",I1,", j_lev=",I3,", nwlt/old=",I8,"/",I8)') &
+         ireg, j_lev, nwlt, nwlt_old
     !PAUSE
 
   END SUBROUTINE indices

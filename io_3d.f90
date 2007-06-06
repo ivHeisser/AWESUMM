@@ -1434,8 +1434,8 @@ CONTAINS
     USE DFLIB
 #endif
     IMPLICIT NONE
-    INTEGER :: iargc
-    INTEGER(2) :: i
+    INTEGER(4) :: iargc
+    INTEGER(4) :: i
 
     ! Use the first argument as the input file name if is exists
     IF( iargc() >= 1 ) THEN

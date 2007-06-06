@@ -14,9 +14,10 @@
 #include <iterator>
 #include <vector>
 #include <list>
-#ifndef _MSC_VER                // it is not MSVC compiler
-#include <netinet/in.h>
-#endif
+#ifndef _MSC_VER            // it is not MSVC compiler ------
+#define NETINET_PRESENT_AMR     // instead of _NETINET_IN_H flag, which can
+#include <netinet/in.h>         // vary (e.g. _NETINET_IN_H_ for IBM)
+#endif                      // ------
 #include "tree.h"
 
 /* -------------------------------------------------------------------------- */
@@ -136,7 +137,7 @@ class AMR {
   void set_point_data (FILE*, const bool);                         // write point data
   void vtk_print_point_data (Node*, FILE*, const bool, const int);
   inline float FloatSwap( float );
-#ifndef _NETINET_IN_H // netinet/in.h has not been included
+#ifndef NETINET_PRESENT_AMR // netinet/in.h has not been included
   inline int htonl( int );
 #endif
 

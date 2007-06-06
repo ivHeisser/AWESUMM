@@ -56,5 +56,5 @@ tests:
 clean:
 	@\rm -rf $(CLEANFLS)
 distclean: clean
-	rm -rf $(EXEC) */*~  *~ *.vtk *.q *.xyz ParaViewTrace* TEST_LOGS/ results/
+	@\rm -rf $(EXEC) */*~  *~ *.vtk *.q *.xyz ParaViewTrace* TEST_LOGS/ results/
 

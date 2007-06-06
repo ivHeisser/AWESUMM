@@ -608,7 +608,7 @@ inline float AMR::FloatSwap( float f ) {
   return dat2.f;
 }
 
-#ifndef _NETINET_IN_H // netinet/in.h has not been included
+#ifndef NETINET_PRESENT_AMR // netinet/in.h has not been included
 //-----------------------------------------------------------------------------------
 // Integer htonl() function
 inline int AMR::htonl( int a ) {
