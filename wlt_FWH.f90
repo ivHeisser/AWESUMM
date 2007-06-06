@@ -6,7 +6,7 @@ MODULE wlt_FWH
   USE util_vars
   USE additional_nodes
   USE misc_vars
-  
+
   REAL (pr) :: gamma !this variable is used by user_case module
 
 CONTAINS
@@ -32,7 +32,7 @@ CONTAINS
        END DO
 
        ZERO = 0
-       CALL get_indices_by_coordinate(1,ZERO,i1,1) !preparing iwrk
+       CALL get_indices_by_coordinate(1,ZERO,j_lev,i1,1) !preparing iwrk
        
        CALL FWH_save_time(u,nlocal, n_var_local, startup_flag)
     END IF
@@ -54,9 +54,8 @@ CONTAINS
        
        IF( additional_nodes_initialized  ) THEN
           
-          CALL get_indices_by_coordinate(n_additional_nodes,ixyz_additional_nodes(1:2,1:n_additional_nodes),i_patches,0)
+          CALL get_indices_by_coordinate(n_additional_nodes,ixyz_additional_nodes(1:2,1:n_additional_nodes),j_lev,i_patches,0)
           
-! for field property history
           l = 0
           !ipatch - patch
           DO ipatch = 1,n_additional_patches
@@ -74,8 +73,8 @@ CONTAINS
           END DO
 
 
-! for fixed contour at every timestep
-! only need to store once
+          ! for fixed contour at every timestep
+          ! only need to store once
           l = 0
           !ipatch - patch
           DO ipatch = 1,n_additional_patches
@@ -86,10 +85,7 @@ CONTAINS
                 write(unit,'(2(E20.12))') x(i,1), x(i,2)
              END DO
              CLOSE(unit)
-          END DO
-
-
-          
+          END DO       
        END IF
        
     END IF

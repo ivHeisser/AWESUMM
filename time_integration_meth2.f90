@@ -179,7 +179,7 @@ SUBROUTINE time_step (u, p, nwlt_in,  itype, it_local,  t_local,  bb, k, m)
         rhs(:,idim) = u(:,n2+idim-1)/dt - dd(:,idim) - &
              penal*(Umn(idim)-Uo(idim)) - Pforce(idim)
      END DO
-     IF(SUM(nbnd) /= 0) THEN !--Boundary conditions
+     IF( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) THEN !--Boundary conditions
         DO ii = 1, 2*dim
            IF(ibnd(ii) == 1 .AND. ibc(1)==1) THEN      !--Left boundary, x==0
               rhs(lv_bnd(2,ii,j_lev):lv_bnd(3,ii,j_lev),:) = 0.0_pr
@@ -214,7 +214,7 @@ SUBROUTINE time_step (u, p, nwlt_in,  itype, it_local,  t_local,  bb, k, m)
      DO idim = 1, dim 
         rhs(:,idim) = u(:,n0+idim-1)/dt - diff(:,idim) - penal*(Umn(idim)-Uo(idim))- Pforce(idim)
     END DO
-     IF(SUM(nbnd) /= 0) THEN !--Boundary conditions
+     IF( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) THEN !--Boundary conditions
         DO ii = 1, 2*dim
            IF(ibnd(ii) == 1 .AND. ibc(1)==1) THEN      !--Left boundary
               rhs(lv_bnd(2,ii,j_lev):lv_bnd(3,ii,j_lev),:) = 0.0_pr
@@ -252,7 +252,7 @@ SUBROUTINE time_step (u, p, nwlt_in,  itype, it_local,  t_local,  bb, k, m)
      DO idim = 1, dim 
         rhs(:,idim) = 1.5_pr*u(:,n2+idim-1)/dt  - diff(:,idim) - penal * (Umn(idim)-Uo(idim))- Pforce(idim)
      END DO
-     IF(SUM(nbnd) /= 0) THEN !--Boundary conditions
+     IF( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) THEN !--Boundary conditions
         DO ii = 1, 2*dim
            IF(ibnd(ii) == 1 .AND. ibc(1)==1) THEN      !--Left boundary
               rhs(lv_bnd(2,ii,j_lev):lv_bnd(3,ii,j_lev),:) = 0.0_pr
@@ -299,7 +299,7 @@ SUBROUTINE time_step (u, p, nwlt_in,  itype, it_local,  t_local,  bb, k, m)
      DO idim = 1, dim
         rhs(:,idim) = 1.5_pr/dt * u(:,n2+idim-1) - diff(:,idim) + dd(:,idim) - penal * (Umn(idim)-Uo(idim))- Pforce(idim)
      END DO
-     IF(SUM(nbnd) /= 0) THEN !--Boundary conditions
+     IF( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) THEN !--Boundary conditions
         DO ii = 1, 2*dim
            IF(ibnd(ii) == 1 .AND. ibc(1)==1) THEN      !--Left boundary
               rhs(lv_bnd(2,ii,j_lev):lv_bnd(3,ii,j_lev),:) = 0.0_pr
@@ -373,7 +373,7 @@ SUBROUTINE solenoid (u, p, nwlt_loc,  itype)
      IF (itype == 0) THEN !--Euler first-order
         sol_rhs  =  u(:,n2:n2+dim-1)/dt
         div_rhs = div(sol_rhs, nwlt_loc, j_lev, meth+4)
-        IF (SUM(nbnd) /= 0) THEN !--Compatible boundary conditions 
+        IF ( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) THEN !--Compatible boundary conditions 
            DO ii = 1, 2*dim 
               IF(ibnd(ii) == 1 .AND. ibc(1)==1) THEN      !--Left boundary
                  !original 
@@ -400,7 +400,7 @@ SUBROUTINE solenoid (u, p, nwlt_loc,  itype)
              !sgs_mdl_force( u(:,n2:n2+dim-1),nwlt_loc,j_lev,1)
         sol_rhs  =  u(:,n2:n2+dim-1)/dt - d + diff
         div_rhs = div(sol_rhs, nwlt_loc, j_lev, meth+4)
-        IF (SUM(nbnd) /= 0) THEN !--Compatible boundary conditions 
+        IF ( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) THEN !--Compatible boundary conditions 
            DO ii = 1, 2*dim 
               IF(ibnd(ii) == 1 .AND. ibc(1)==1) THEN                    !--Left boundary
                  div_rhs(lv_bnd(2,ii,j_lev):lv_bnd(3,ii,j_lev)) = 0.0_pr
@@ -426,7 +426,7 @@ SUBROUTINE solenoid (u, p, nwlt_loc,  itype)
              !sgs_mdl_force( u(:,n0:n0+dim-1),nwlt_loc,j_lev,1)
         sol_rhs  =  (4.0_pr*u(:,n0:n0+dim-1)-u(:,n1:n1+dim-1))/(2.0_pr*dt) - d + diff
         div_rhs = div(sol_rhs, nwlt_loc, j_lev, meth+4)
-        IF (SUM(nbnd) /= 0) THEN !--Compatible boundary conditions  
+        IF ( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) THEN !--Compatible boundary conditions  
            DO ii = 1, 2*dim 
               IF(ibnd(ii) == 1 .AND. ibc(1)==1) THEN                    !--Left boundary
                  div_rhs(lv_bnd(2,ii,j_lev):lv_bnd(3,ii,j_lev)) = 0.0_pr
@@ -452,7 +452,7 @@ SUBROUTINE solenoid (u, p, nwlt_loc,  itype)
              !sgs_mdl_force( u(:,n0:n0+dim-1),nwlt_loc,j_lev,1)
         sol_rhs =  (4.0_pr*u(:,n0:n0+dim-1)-u(:,n1:n1+dim-1))/(2.0_pr*dt) - d + diff
         div_rhs = div(sol_rhs, nwlt_loc, j_lev, meth+4)
-        IF (SUM(nbnd) /= 0) THEN !--Compatible boundary conditions 
+        IF ( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) THEN !--Compatible boundary conditions 
            DO ii = 1, 2*dim 
               IF(ibnd(ii) == 1 .AND. ibc(1)==1) THEN                    !--Left boundary
                  div_rhs(lv_bnd(2,ii,j_lev):lv_bnd(3,ii,j_lev)) = 0.0_pr

@@ -24,6 +24,12 @@ TEST_DIR        SmallVortexArrayTest1/results
 OUT_INPUT	case_small_vortex_array_db_lines.inp
 + file_gen = 'case_small_vortex_array_db_lines.'
 
+BASE_INPUT      SmallVortexArrayTest1/test_in/base.inp
+TEST_DIR        SmallVortexArrayTest1/results
+OUT_INPUT       case_small_vortex_array_db_tree.inp
++ file_gen = 'case_small_vortex_array_db_tree.'
+
+
 
 
 BASE_INPUT	SmallVortexArrayTest1/test_in/base.inp
@@ -42,6 +48,16 @@ OUT_INPUT	case_small_vortex_array_db_lines_restart.inp
 + IC_restart_station  = 3
 + IC_filename = 'results/ccase_small_vortex_array_db_lines.0002.res'
 
+BASE_INPUT      SmallVortexArrayTest1/test_in/base.inp
+TEST_DIR        SmallVortexArrayTest1/results
+OUT_INPUT       case_small_vortex_array_db_tree_restart.inp
++ file_gen = 'case_small_vortex_array_db_tree_restart.'
++ IC_restart = T
++ IC_restart_station  = 3
++ IC_filename = 'results/ccase_small_vortex_array_db_tree.0002.res'
+
+
+
 
 
 BASE_INPUT	SmallVortexArrayTest1/test_in/base.inp
@@ -50,7 +66,7 @@ OUT_INPUT	case_small_vortex_array_db_wrk_IC_as_restart.inp
 + file_gen = 'case_small_vortex_array_db_wrk_IC_as_restart.'
 + IC_restart_station  = 3
 + IC_from_file = T
-+ IC_filename = ' results/ccase_small_vortex_array_db_wrk.0002.res'
++ IC_filename = 'results/ccase_small_vortex_array_db_wrk.0002.res'
 + t_begin = 0.10200E+01
 
 BASE_INPUT	SmallVortexArrayTest1/test_in/base.inp
@@ -59,8 +75,18 @@ OUT_INPUT	case_small_vortex_array_db_lines_IC_as_restart.inp
 + file_gen = 'case_small_vortex_array_db_lines_IC_as_restart.'
 + IC_restart_station  = 3
 + IC_from_file = T
-+ IC_filename = ' results/ccase_small_vortex_array_db_lines.0002.res'
++ IC_filename = 'results/ccase_small_vortex_array_db_lines.0002.res'
 + t_begin = 0.10200E+01
+
+BASE_INPUT      SmallVortexArrayTest1/test_in/base.inp
+TEST_DIR        SmallVortexArrayTest1/results
+OUT_INPUT       case_small_vortex_array_db_tree_IC_as_restart.inp
++ file_gen = 'case_small_vortex_array_db_tree_IC_as_restart.'
++ IC_restart_station  = 3
++ IC_from_file = T
++ IC_filename = 'results/ccase_small_vortex_array_db_tree.0002.res'
++ t_begin = 0.10200E+01
+
 
 #-------------------------------- these were restart tests -------------
 #----------------------------------- 3 for each database ---------------

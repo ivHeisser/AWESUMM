@@ -1,0 +1,35 @@
+# Lists for RUN*.sh scripts
+#
+# this file is sourced by the scripts RUN*.sh, so
+# beware of syntax and comment what you need not
+
+
+# data bases (used in RUN.sh, RUN_2.sh, RUN_3.sh)
+list_db="\
+	db_tree \
+	db_lines \
+	db_wrk"
+
+# test cases (used in RUN.sh, RUN_2.sh, RUN_3.sh)
+list_ca="\
+	SmallVortexArrayTest1/case_small_vortex_array \
+	EllipticTest1/case_elliptic_poisson \
+	channel_incompressible/case_channel_incompressible \
+	channel_compressible/channel_compressible"
+
+# compilation targets (used in RUN.sh)
+list_ta="\
+	wlt_3d \
+	inter \
+	convert \
+	spectrum \
+	spectrum_adaptive \
+	vis \
+	int"
+
+# testing the testing suite
+list_ca="SmallVortexArrayTest1/case_small_vortex_array EllipticTest1/case_elliptic_poisson"
+list_ta="int"
+#list_db="db_wrk db_lines"
+echo -e "!\n! RUN_lists.txt has been modified inside util/RUN_lists.txt !\n!"
+

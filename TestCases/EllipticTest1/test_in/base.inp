@@ -13,7 +13,7 @@
 #------------------------------------------------------------------#
 
 file_gen = 'case_elliptic_poisson.'
-dimension = 2		#  dim (2,3), # of dimensions
+dimension = 3		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
 IC_restart_station  = 4            #  ICrestart_station, after restart the next station number to use
 
@@ -32,11 +32,11 @@ Data_file_format = F    #  T = formatted, F = unformatted
 coord_min =  -1.0, -1.0, -1.0 	                #  XMIN, YMIN, ZMIN, etc
 coord_max =   1.0,  1.0,  1.0		 	#  XMAX, YMAX, ZMAX, etc
 
-coord_zone_min = -10e+00, -10e+00, -10e+00,  # XMINzone, etc
-coord_zone_max =  10e+00 , 10e+00 , 10e+00 ,	# XMAXzone, etc
+coord_zone_min = -0.5e+10, -0.5e+10, -1e+10,  # XMINzone, etc
+coord_zone_max =  0.5e+10 , 0.5e+10 , 1e+10 ,	# XMAXzone, etc
 
-eps_init = 1.e-4  	#  (1.5 they match first adapt) EPS used to adapt initial grid  
-eps_run =  1.e-4  	#  EPS used in run  
+eps_init = 1.e-6  	#  (1.5 they match first adapt) EPS used to adapt initial grid  
+eps_run =  1.e-6  	#  EPS used in run  
 eps_adapt_steps =  2            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 Scale_Meth = 1             	# Scale_Meth !1- Linf, 2-L2
@@ -46,8 +46,9 @@ j_mn_init = 3             	#  J_mn_init force J_mn == J_INIT while adapting to I
 j_lev_init = 3             	#  starts adapting IC by having all the points on this level of resolution
 j_ICdatafile = 5             	#  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 3             	#  J_MN
-J_MX = 9             	#  J_MX
+J_MX = 6             	#  J_MX
 J_FILT = 20            	#  J_FILT
+J_TREE_ROOT = 3         #  j_tree_root - OPTIONAL for db_tree, DEAFALT: j_tree_root=j_mn
 
 M_vector = 2,2,2	#  Mx, My, Mz 
 periodic = 0,0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
@@ -81,7 +82,7 @@ t_adapt = 2.0e-4        # when t > t_adapt use an adaptive time step if possible
 # cfl = 1.0000000e-00 	#  cfl
 cflmax = 1.0000000e-00 	#  cflmax
 cflmin = 0.0000000e-00 	#  cflmin
-nu =  0.135     	#  nu 1.0000000e-03, viscosity
+nu =  0.135	    	#  nu 1.0000000e-03, viscosity
 nu1 = 1.0000000e-02 	#  nu1 5.0000000e-02
 Zero_Mean = T           #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
 
@@ -90,7 +91,6 @@ eta = 1.0000000e-04 	#  eta, alpha
 theta = 0.0000000e+01 		#  theta (in degrees) (angle of 2D Burger's equation, ifn=3=> theta is angular velocity)
 theta1 = -4.5000000e+01 	#  theta1 (in degrees) (angle of 2D Burger's equation)
 
-diagnostics_elliptic =  F       #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
 GMRESflag = T              	#  GMRESflag
 BiCGSTABflag = F              	#  BiCGSTABflag
 
@@ -129,9 +129,23 @@ tol3 = 1.0000000e-07     #  used to set tolerence for time step
 tol_gmres =  1.0e-07
 tol_gmres_stop_if_larger = F   # If true stop iterating in gmres solver if error of last iteration was smaller
 
-wlog = T              	#  wlog
 
 dtforce = 0.0           	#  dtforce ! time interval for calculating the lift force
 Pressure_force = 0,0,0		#  Pressure forcing term in x-dr
 
+additional_nodes_active = F
+j_additional_nodes = 5
+n_additional_patches = 8                        #  n_additional_patches
+x_patches = -2.,  3.,  3.,  2., 2., 0., 0., -2. #  x-coordinates for additioanl patches
+y_patches = -2., -2., -1., -1., 3., 3., 2.,  2. #  y-coordinates for additioanl patches
+
+# bit flag to print debugging information:
+# 1  - print statistics from MAIN
+# 2  - print statistics from vector utilities and sgs_incompressible module
+# 4  - print statistics after each internal subroutine call from ADAPT_GRID
+# 8  - print info inside DB specific subroutines
+	debug_level = 0
+	diagnostics_elliptic =  F       # If T print full diagnostic for elliptic solver
+	wlog = F             	 	#  wlog
+	debug_c_diff_fast = 0
 

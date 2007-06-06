@@ -32,9 +32,6 @@ $(error Please define WLT_COMPILE_HOSTNAME)
 endif
 include makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 
-#include makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
-include makefiles.machine_specific/makefile.ecme222-214-dhcp.colorado.edu
-
 
 
 # Define rule to make .f90 and .f files
@@ -55,6 +52,12 @@ else
 	$(FC77) $(F77FLAGS) -c $< -o $@
 endif
 
+# Define rule to make C objects
+%.cc.o : tree-c/%.cxx
+	$(CC) $(CCFLAG) -c $< -o $@
+# C objects
+COBJ_DB =
+
 # Define list of all object files to be made
 ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
    EOBJ    =  endienness_small.o
@@ -68,6 +71,16 @@ endif
 #
 # Get data structure type compiling for from command line arg
 #
+
+# Tree DB
+ifeq ($(DB),db_tree)
+DATA_STRUCT_SPECIFIC_WLT = c-wavelet_3d_tree.o wavelet_3d_tree.o
+DATA_STRUCT_SPECIFIC_WLT_VARS = wavelet_3d_tree_vars.o
+COBJ_DB = tree.cc.o interface.cc.o amr.cc.o
+
+theDB:
+	@echo 'DB is defined: ' $(DB)
+else
 
 # Lines DB
 ifeq ($(DB),db_lines)
@@ -101,8 +114,9 @@ theDB:
 
 else
 theDB:
-	$(error 'DB is not correctly defined. Db types: db_lines, db_wrk')
+	$(error 'DB is not correctly defined. DB types: db_tree, db_lines, db_wrk')
 
+endif
 endif
 endif
 endif
@@ -135,8 +149,6 @@ theParameters:
 	@echo '##########################################'
 	@echo ' '
 
-
-
 # to be used in future: reverse_endian.o 
 OBJ  	=        ${EOBJ}  fft/fftpacktvms.o fft/fft.interface.temperton.o \
 		fft/fft.o  \
@@ -164,9 +176,10 @@ OBJ  	=       ${SHARED_OBJ} \
 		fft/fft_util.o additional_nodes.o \
 		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
-		sgs_incompressible.o elliptic_solve_3d.o wlt_FWH.o\
-		$(CASE).o \
-		${EOBJ} io_3d.o default_util.o time_int_cn.o read_data_wray.o read_init.o \
+		sgs_incompressible.o elliptic_solve_3d.o wlt_FWH.o \
+		$(CASE).o $(COBJ_DB) \
+		${EOBJ} io.cc.o io_3d.o \
+		default_util.o time_int_cn.o read_data_wray.o read_init.o \
 		time_int_krylov_3d.o wlt_3d_main.o 
 
 ifndef LIB_LAPACK
@@ -192,7 +205,7 @@ wlt_3d : theDB theCase   ${SHARED_OBJ} $(READNETCDF) $(OBJ)     $(LAPACK_OBJ)
 	@echo 'endienness = ' $(ENDIENNESS)
 	@echo 'Compiling on ' $(COMPILE_MACHINE)
 	@echo 'OBJ =  ' $(OBJ)
-	$(FC) $(FFLAGS)  $(OBJ) $(OBJ_ARC_SPECIFIC) $(NETCDFLINK) $(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC)
+	$(LINK) $(FFLAGS)  $(OBJ) $(OBJ_ARC_SPECIFIC) $(NETCDFLINK) $(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC) $(LINKLIB)
 
 
 
@@ -241,7 +254,7 @@ fft/fftpacktvms.o: fft/fftpacktvms.f
 	$(FC77) $(F77FLAGS)  $(RSIZE8) fft/fftpacktvms.f -c -o fft/fftpacktvms.o
 
 
-# general postprocessing
+# general postprocessing for showme3D.m script
 inter: theDB
 	(cd post_process;  gmake "ENDIENNESS=$(ENDIENNESS)" \
 	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)"  \
@@ -264,12 +277,17 @@ spectrum_adaptive: theDB
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
 	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" )
 
-# volume rendering and other visualization
+# volume rendering, interpolation, other visualization (to be combined into single directory)
 vis: theDB
 	(cd  post_process/visualization; gmake "ENDIENNESS=$(ENDIENNESS)" \
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
         "DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
-	"CASE=$(CASE)" )
+	"CASE=$(CASE)")
+int: theDB
+	(cd  post_process/interpolation; gmake "ENDIENNESS=$(ENDIENNESS)" \
+        "DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
+        "DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
+        "CASE=$(CASE)")
 
 # run verification test cases
 tests:

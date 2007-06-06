@@ -19,7 +19,7 @@ typedef unsigned long long int  P_SIZE;     /* integer*8 */
 typedef unsigned long int P_SIZE;           /* integer*4 */
 #endif
 
-#ifdef foolproof
+#ifdef EBUG_SAFE
 #include <iostream>
 #endif
 #include <vector>
@@ -35,15 +35,16 @@ const ID may_be_deleted_id = 0;     /* 0000 0000 */
 const ID significant_id = 1;        /* 0000 0001 */
 const ID adjacent_id = 2;           /* 0000 0010 */
 const ID ghost_id = 4;              /* 0000 0100 */
-const ID intermediate_id = 8;       /* 0000 1000 */
+const ID old_id = 8;                /* 0000 1000 */
 
 const ID id_of_added_amr = 16;       // ID of additional AMR nodes
 const ID id_of_bisected_amr = 32;    // ID of an AMR node, whose cell has been bisected
+const ID intermediate_id = 64;       // ID of internal to tree structure node
 const bool front_of_added = false;   // will add all AMR nodes like that
 
 
-// precision of function values
-typedef double Value;
+typedef double Value;           // precision of function values (REAL*8)
+#define IWLT_I_P 0              // iwlt stored as ival[IWLT_I_P] for amr::interpolate
 
 
 /*-----------------------------------------------------------------------------------------*/
@@ -87,8 +88,8 @@ class Memory_management
 class Global_variables
 {
  public:
-  vector <int> FINEST_MESH;    // m_x * 2^{J_max-1}
-  vector <int> PERIODIC;       // periodic boundary conditions marker
+  int* FINEST_MESH;            // m_x * 2^{J_max-1}
+  int* PERIODIC;               // periodic boundary conditions marker
   int DIM_NUM;                 // number of space dimensions (1 or more)
   int LEAVES;                  // number of leaves of -1 level
   int VAL_NUM;                 // number of real function values
@@ -101,6 +102,7 @@ class Global_variables
 		    const int&, const int&,
 		    const int&, const int&,
 		    const int&);               // initialize
+  ~Global_variables ();
 };
 
 
@@ -197,6 +199,8 @@ class Forest
   P_SIZE test_by_coordinates (const int[], const int);
   Node* get_initial_type_level_node (const int, const int, const int, int*, const int);
   Node* get_next_type_level_node (const int, const int, const int, const Node*, const int);
+  void interpolate (const Value*const, Value*, const int, const int*const, const int,
+		    const vector< vector<float> >&, const int);
 
   //  void add_locally(const int[], Node*&, const int&, const int&, const bool);
 
@@ -253,45 +257,67 @@ class Forest
   void add_central_amr_nodes_aux (Node* node, int *coord, int *delta, vector <bool> &ch_typev, vector <bool> &mask);
   void join_sig_path_for_amr ();
   void get_coord_by_child_index (const Node*, const int, int[]);
+  void make_amr_box (const int, Node**,
+		     const std::vector< int >&, const std::vector< int >&);
+  bool search_smallest_amr (Node**, int&,
+			    const std::vector< float >&, const std::vector< std::vector<float> >&,
+			    const int);
+ public:
+  void interpolate_to_box (const Value*const u, const int nwlt, const int add_var_marker,
+			   Node**, const int, float*,const int*const vars, const int vsize,
+			   const std::vector< float >&, const std::vector< std::vector<float> >&,
+			   int&, Value*);
+  void interpolate_to_box_h ();
+#ifdef EBUG
+ private:
+  void print_box (Node**);
+ public:
+  int test_amr_box (Node**, const int,
+		    const std::vector< float >&, const std::vector< std::vector<float> >&,
+		    const bool verb=0);
+#endif
 };
 
 
 /*-----------------------------------------------------------------------------------------*/
-/*  Type-level link system                                                                 */
+/*  Type-level link system:                                                                */
+/*   nodes are organized into link-lists                                                   */
+/*   according to their wavelet types and levels                                           */
 /*-----------------------------------------------------------------------------------------*/
 class Type_level
 {
+ private:
+  const Global_variables* g;                    // pointer to global variables
  public:
-  char name;
   vector <Node*> tlp_begin;                     // first elements of type-level list
   vector <Node*> tlp_end;                       // current last element of the list
   vector <int> tlp_number_of_elements;          // number of elements in the list
   
-  Type_level (const Global_variables* glob)
-    {                                           // initialize the above vectors
-      g = glob;
-      tlp_begin.             resize (g->TYPES_NUM * g->J_MAX, (Node*) 0);
-      tlp_end.               resize (g->TYPES_NUM * g->J_MAX, (Node*) 0);
-      tlp_number_of_elements.resize (g->TYPES_NUM * g->J_MAX,         0);
-    }
+  Type_level (const Global_variables* glob) // initialize the above vectors
+    : g(glob) {
+    tlp_begin.             resize (g->TYPES_NUM * g->J_MAX, (Node*) 0);
+    tlp_end.               resize (g->TYPES_NUM * g->J_MAX, (Node*) 0);
+    tlp_number_of_elements.resize (g->TYPES_NUM * g->J_MAX,         0);
+  }
   void tlp_node_include_f (Node*);          // include node into tlp list (front)
   void tlp_node_include_b (Node*);          // include node into tlp list (back)
   void tlp_node_exclude (Node*);            // exclude node from tlp list
   
-  inline int tlp_index (const int type, const int level)           // index <--> (type,level)
+  inline int tlp_index                      // 1D index <--> (type,level)
+    (const int type, const int level)
     {
-#ifdef foolproof
+#ifdef DEBUG_SAFE
       if ((level<1) || (level > g->J_MAX) || (type<0)) {
-	std::cout << "ERROR: wrong level " << level << " in Type_level::tlp_index"
+	std::cout << "  DEBUG: error in Type_level::tlp_index( type="
+		  << type << ", level=" << level << " )"
+		  << std::endl << "  wrong type or level value"
 		  << std::endl;
 	exit(1);
       }
 #endif
       return type + (level-1) * g->TYPES_NUM;
     }
-
- private:
-  const Global_variables* g;
+  
 };
 
 #endif /* DATABASE_TREE_H */

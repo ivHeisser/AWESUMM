@@ -1,9 +1,11 @@
+! read .res file and preprocess data
+! for plotting with showme3D.m 'solution' modes
 PROGRAM wavelet_interpolation
   USE precision
   USE share_consts
   USE pde
   USE wlt_trns_mod
-  USE io_3D
+  USE io_3D ! read_solution_dim, read_solution, clean_write
   USE field
   USE sizes
   USE misc_vars

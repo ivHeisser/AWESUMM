@@ -177,7 +177,6 @@ CONTAINS
    call input_integer ('SGS_TimeIntegrationType',SGS_TimeIntegrationType,'stop', &
        ' SGS_TimeIntegrationType of SGS term: 0 - explicit 1st order, 1 - semi-implicit 1st order, 2 - semi-implicit 2nd order')
 
-
    call input_logical ('Lijtraceless', Lijtraceless, 'stop', &
        ' Lijtraceless ! make Lij traceless in dyn sgs model')
 
@@ -591,6 +590,7 @@ CONTAINS
   ! weights and model filters have been setup for first loop when this routine is called.
   !
   SUBROUTINE sgs_model_setup( nlocal )
+    USE wlt_trns_vars      ! indx_DB
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     INTEGER, SAVE :: nlocal_last = 0
@@ -661,7 +661,7 @@ CONTAINS
     LOGICAL,   SAVE :: init_flag = .TRUE. !true if we are initializing the model
 
     !debug
-    IF( debug_level >= 1 ) THEN
+    IF( BTEST(debug_level,1) ) THEN
        WRITE(*,'(A)') "  "
        WRITE(*,'(A)') "Debug In sgs_force()" 
        DO i=1,n_integrated
@@ -959,7 +959,7 @@ CONTAINS
     INTEGER :: i, ie
 
     !debug
-    IF( debug_level >= 1 ) THEN
+    IF( BTEST(debug_level,1) ) THEN
        WRITE(*,'(A)') "  "
        WRITE(*,'(A)') "Debug In sgs_LDM_model()" 
        DO i=1,dim
@@ -1409,7 +1409,7 @@ CONTAINS
 
 
     !debug
-    IF( debug_level >= 1 ) THEN
+    IF( BTEST(debug_level,1) ) THEN
        WRITE(*,'(A)') "  "
        WRITE(*,'(A)') "Debug In sgs_LDM_model()" 
        DO i=1,n_integrated
@@ -1991,7 +1991,7 @@ CONTAINS
     PRINT *,'Lii(), MINMAXVAL(trace(Lij)) =', MINVAL(trace), MAXVAL(trace)
     PRINT *,'no.times trace<0', COUNT(trace(:) < 0.0_pr)
     trace_ave = SUM(dA*trace(:))/sumdA
-    print *, 'trace_ave=', trace_ave
+    print *, 'sgs_Kbased_model: Lii_ave=', trace_ave
 
     !
     ! initialization for Ksgs
@@ -2144,6 +2144,7 @@ CONTAINS
     END IF
 
     nu_t(:) = 0.06_pr*delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))
+    PRINT *, 'LKM: nu', MINVAL(  nu_t(:) ), MAXVAL(  nu_t(:) )
     DO i = 1, nlocal
       tau_ij(i,:) = 2.0_pr*nu_t(i)*S(i,:)
     ENDDO
@@ -2152,7 +2153,7 @@ CONTAINS
 
   !****************************************************************************************
   !*    SGS Dynamic eddy-viscosity model based on Ksgs scaling  (dynamic coeffcients)     *
-  !*    Dynamic model is Based on Bardina-like scaling arguments (LDKMB)                  *
+  !*    Dynamic model based on Bardina-like scaling arguments (LDKMB)                     *
   !****************************************************************************************
 
  SUBROUTINE sgs_LDKMB_model(u_in, tau_ij, S, S2, L, nu_t, Smod, Smod2, trace, nlocal) 
@@ -2165,65 +2166,67 @@ CONTAINS
     INTEGER :: i
 
     IF(sgsmodel /= sgsmodel_LDKMB ) THEN !problem
-       PRINT *,'sgsmodel should be 6 to call sgs_LDKMB_model()'
+       PRINT *,'sgsmodel should be 7 to call sgs_LDKMB_model()'
        STOP
     END IF
-
     !
-    ! find sigma_ij (based on test filtered S_ij)
+    ! find S2=sigma_ij and Smod2=||sigma_ij|| (based on test filtered S_ij)
+    ! Giuliano: Note that |sigma_ij||^2 = 2 sigma_ij sigma_ij, this 2 is missed in the code and now corrected
     !
     DO i = 1, nlocal
        ! \hat{\Delta} = Mcoeff \Delta
        S2(i,:) = -Mcoeff*delta(i)*SQRT(0.5_pr*MAX(0.0_pr,trace(i)))*S2(i,:)
+       Smod2(i)= ABS(-Mcoeff*delta(i))*SQRT(0.5_pr*MAX(0.0_pr,trace(i)))*Smod2(i)
     END DO
-
     !
     ! Subtract trace for Lij (in tau_ij)
     ! only makes sense in dim=3 case
+    !
     IF( Lijtraceless ) THEN
        DO i=1,nlocal
           trace(i) =  trace(i)/3.0_pr
           L(i,1:3) = L(i,1:3) - trace(i)
        END DO
        trace(:) = L(:,1) + L(:,2) + L(:,3) 
-       PRINT *,'Lii(), MINMAXVAL(trace(Lij)) =', MINVAL(trace), MAXVAL(trace)
+       PRINT *,'LDKMB: Lii^*(), MINMAXVAL(trace(Lij)) =', MINVAL(trace), MAXVAL(trace)
+    ELSE
+       PRINT *,'PAY ATTENTION: Lijtraceless EXPECTED to be TRUE for LDKMB!'
+       STOP
     END IF
     trace_ave = SUM(dA*trace(:))/sumdA
-    print *, 'trace_ave=', trace_ave
-
+    print *, 'LDKMB: trace_ave=', trace_ave
     !
     ! find  = sigma_ij sigma_ij
     !
-    tau_ij(:,1) = Smod2(:)**2
-    PRINT *, 'MINMAXVAL(sigma) =', MINVAL(tau_ij(:,1)), MAXVAL(tau_ij(:,1))
-    PRINT *, 'sigma_ave=', SUM(dA*tau_ij(:,1))/sumdA
-
+    tau_ij(:,1) = Smod2(:)**2 ! 2 sigma_ij sigma_ij
+    PRINT *, 'LDKMB: MINMAXVAL(2 sigma_ij sigma_ij) =', MINVAL(tau_ij(:,1)), MAXVAL(tau_ij(:,1))
+    PRINT *, 'LDKMB: average=', SUM(dA*tau_ij(:,1))/sumdA
     !
     ! find Lij^*Sij and store in C_nu(:), then 1/2 C_nu/(sigma_ij sigma_ij)
     !
     tau_ij(:,2) = L(:,1)*S2(:,1) + L(:,2)*S2(:,2) + L(:,3)*S2(:,3) + &
           2.0_pr*(L(:,4)*S2(:,4) + L(:,5)*S2(:,5) + L(:,6)*S2(:,6))
-
+    !
     WHERE( tau_ij(1:nlocal,1) == 0.0_pr )
        nu_t(1:nlocal) = 0.0_pr
     ELSEWHERE
-       nu_t(1:nlocal) = 0.5_pr* tau_ij(1:nlocal,2)/ tau_ij(1:nlocal,1)
+       nu_t(1:nlocal) = tau_ij(1:nlocal,2)/ tau_ij(1:nlocal,1) !Note 2 is factored into tau_ij(:,1)=2 sigma_ij sigme_ij
     END WHERE
     !nu_t is C_nu now
-    PRINT *, 'C_nu', MINVAL(  nu_t(:) ), MAXVAL(  nu_t(:) )
-    print *, 'C_nu_ave=', SUM(dA* nu_t(:))/sumdA
-
-
+    PRINT *, 'LDKMB: C_nu', MINVAL(  nu_t(:) ), MAXVAL(  nu_t(:) )
+    print *, 'LDKMB: C_nu_ave=', SUM(dA* nu_t(:))/sumdA
+    !
     nu_t(:) = nu_t(:)*delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))
-    DO i = 1, nlocal
-      tau_ij(i,:) = 2.0_pr*nu_t(i)*S(i,:)
+    PRINT *, 'LDKMB: nu', MINVAL(  nu_t(:) ), MAXVAL(  nu_t(:) )
+    DO i = 1, 6
+      tau_ij(:,i) = 2.0_pr*nu_t(:)*S(:,i)
     ENDDO
 
    END SUBROUTINE sgs_LDKMB_model
 
   !****************************************************************************************
   !*    SGS Dynamic eddy-viscosity model based on Ksgs scaling  (dynamic coeffcients)     *
-  !*    Dynamic model is Based on Germano-identity dynamic procedure (LDKMG)              *
+  !*    Dynamic model based on Germano-identity dynamic procedure (LDKMG)                 *
   !****************************************************************************************
  SUBROUTINE sgs_LDKMG_model(u_in, tau_ij, S, S2, L, nu_t, Smod, Smod2, trace, nlocal) 
     IMPLICIT NONE
@@ -2235,26 +2238,33 @@ CONTAINS
     INTEGER :: i
 
     IF(sgsmodel /= sgsmodel_LDKMG ) THEN !problem
-       PRINT *,'sgsmodel should be 6 to call sgs_LDKMG_model()'
+       PRINT *,'sgsmodel should be 8 to call sgs_LDKMG_model()'
        STOP
     END IF
 
     !
     ! Subtract trace for Lij (in tau_ij)
     ! only makes sense in dim=3 case
+    ! trace(:) is NOT updated as we need k_test=1/2 Lii
+    !
     IF( Lijtraceless ) THEN
        DO i=1,nlocal
           L(i,1:3) = L(i,1:3) - trace(i)/3.0_pr
        END DO
-       PRINT *,'Lii(), MINMAXVAL(trace(Lij)) =', MINVAL(trace), MAXVAL(trace)
+    ELSE
+       PRINT *,'PAY ATTENTION: Lijtraceless EXPECTED to be TRUE for LDKMG!'
+       STOP
     END IF
+    PRINT *,'LDKMG: MINMAXVAL(Lii)   =', MINVAL(trace), MAXVAL(trace)
     trace_ave = SUM(dA*trace(:))/sumdA
-    print *, 'trace_ave=', trace_ave
+    PRINT *,'LDKMG: Lii_ave=', trace_ave
+    PRINT *,'LDKMG: MINMAXVAL(Lii^*) =', MINVAL(L(:,1)+L(:,2)+L(:,3)), MAXVAL(L(:,1)+L(:,2)+L(:,3))
 
-
+    !
     ! find ||S_gridfilt|| Sij_gridfilt (6 components)
+    !
     DO i=1,6
-       tau_ij(:,i) =  SQRT(ABS(u_in(:,n_var_k))) * S(:,i)
+       tau_ij(:,i) = SQRT(MAX(0.0_pr,u_in(:,n_var_k))) * S(:,i)
     END DO
     IF ( deltaMij ) THEN
        DO i=1,6
@@ -2267,8 +2277,7 @@ CONTAINS
     CALL mdl_filt_by_type(tau_ij(:,1:6),6,TESTfilter)
     !OLD syntax-CALL wlt_filt_wmask(tau_ij,6,u_g_mdl_testfilt_mask)
 
-    ! now tau_ij == ( Ksgs^1/2 Sij_gridfilt )_testfilt
-
+    ! now tau_ij == ( Ksgs^1/2 Sij_gridfilt )_testfilt or ( delta Ksgs^1/2 Sij_gridfilt )_testfilt depending on deltaMij
 
     nu_t(:) = u_in(:,n_var_k) ! Ksgs
     CALL mdl_filt_by_type(nu_t(:),1,TESTfilter)
@@ -2283,15 +2292,16 @@ CONTAINS
 
     !
     ! find Mij
+    !
     IF ( deltaMij ) THEN
        DO i=1,6
           ! \hat{\Delta} = Mcoeff \Delta
-          tau_ij(:,i) =  tau_ij(:,i) - Mcoeff * delta(:) * SQRT(nu_t(:)+0.5_pr*trace(:)) * S2(:,i) 
+          tau_ij(:,i) =  tau_ij(:,i) - Mcoeff * delta(:) * SQRT(MAX(0.0_pr,nu_t(:)+0.5_pr*trace(:))) * S2(:,i) 
        END DO
     ELSE
        DO i=1,6
           ! \hat{\Delta} = Mcoeff \Delta
-          tau_ij(:,i) =  tau_ij(:,i) - Mcoeff * SQRT(nu_t(:)+0.5_pr*trace(:)) * S2(:,i) 
+          tau_ij(:,i) =  tau_ij(:,i) - Mcoeff * SQRT(MAX(0.0_pr,nu_t(:)+0.5_pr*trace(:))) * S2(:,i) 
        END DO
     END IF
 
@@ -2313,11 +2323,10 @@ CONTAINS
     END WHERE
 
     !nu_t is C_nu now
-    PRINT *, 'C_nu', MINVAL(  nu_t(:) ), MAXVAL(  nu_t(:) )
-    print *, 'C_nu_ave=', SUM(dA* nu_t(:))/sumdA
+    PRINT *, 'LDKMG: C_nu', MINVAL(  nu_t(:) ), MAXVAL(  nu_t(:) )
+    print *, 'LDKMG: C_nu_ave=', SUM(dA* nu_t(:))/sumdA
 
-
-    nu_t(:) = SQRT(ABS(u_in(:,n_var_k)))*nu_t(:) 
+    nu_t(:) = nu_t(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))
     IF ( deltaMij ) nu_t(:) = delta(:) * nu_t(:)
     !nu_t is nu_t now
 
@@ -2331,10 +2340,4 @@ CONTAINS
   !*                END of Kintetic Energy Based Models (DSM, LKM, LDKMB, LDKMG)          *
   !****************************************************************************************
 
-
 END MODULE SGS_incompressible
-
-
-
-
-

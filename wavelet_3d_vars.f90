@@ -30,6 +30,7 @@
 ! j_mx maxe wavelet level
 ! j_mn min wavelet level
 ! j_init min wavelet level during reading any initial data and intial grid adaptation
+! j_tree_root - OPTIONAL: level of the tree roots for db_tree
 !*********************************************************
 MODULE wlt_vars
   USE precision
@@ -37,7 +38,7 @@ MODULE wlt_vars
 !$  USE OMP_LIB
   PUBLIC
   INTEGER ::  n_diff
-  INTEGER ::  j_lev, j_lev_init, j_full, j_mn, j_mx
+  INTEGER ::  j_lev, j_lev_init, j_full, j_mn, j_mx, j_tree_root !, j_full_inside
   INTEGER ::  dim
   INTEGER, PARAMETER ::  nbhd = 1, n_df = 5, n_wlt_fmly = 1, n_trnsf_type = 1
   INTEGER, DIMENSION(0:n_wlt_fmly) :: n_prdct, n_updt
@@ -50,20 +51,21 @@ MODULE wlt_vars
   LOGICAL :: BNDzone
   ! OLEG: need to make flexible dimension and not hardwired
   INTEGER , DIMENSION(6)::  ibnd, nbnd, ibc   ! Oleg: dimensionality should not be hardwired
-  REAL (pr)  :: eps ! threshold epsilon   !made global for sgs_model access DG 2/2004
+  REAL (pr)  :: eps      ! threshold epsilon   
+  REAL (pr)  :: eps_expl ! threshold epsilon for explicit wavelet filtering 
   REAL (pr), DIMENSION (:), ALLOCATABLE, SAVE :: scaleCoeff
   REAL (pr), DIMENSION (2,3) :: xyzlimits,xyzzone		! Oleg: dimensionality should not be hardwired
   !--------------------------------------------------------
                                                  ! LOW_ORDER flag is now input at run time to match old functionality
-  INTEGER            :: LOW_ORDER                ! FLAG - low order wavelet trnsform and derivative order (0 or 1)
+  INTEGER, PARAMETER :: LOW_ORDER  = 0           ! FLAG - low order wavelet trnsform and derivative order (0 or 1)
   INTEGER, PARAMETER :: HIGH_ORDER = 1           ! FLAG - high order wavelet trnsform and derivative order
   INTEGER, PARAMETER :: WLT_TRNS_FWD = 1         ! FLAG forward wlt transform
   INTEGER, PARAMETER :: WLT_TRNS_INV = -1        ! FLAG inverse wlt transform
   INTEGER, PARAMETER :: WLT_TRNS_INV_wGHOST = -2 ! FLAG inverse wlt transform using ghost points
   !-------------------------------------------------------- 
-  INTEGER, PARAMETER :: DB_TYPE_LINES = 1,         & ! define DB type lines
-                        DB_TYPE_WRK = 2,           & ! define DB type wrk
-                        DB_TYPE_TREE_C = 3,        & ! define DB type tree based on C
+  INTEGER, PARAMETER :: DB_TYPE_WRK = 1,           & ! define DB type wrk
+                        DB_TYPE_LINES = 2,         & ! define DB type lines
+                        DB_TYPE_TREE_C = 3,        & ! define DB type tree based on C/C++
                         DB_TYPE_TREE_F = 4,        & ! define DB type tree basedon FORTRAN
                         DB_TYPE_TREE_F_VIRTUAL = 5   ! define DB type virtual tree based on FORTRAN
  !-------------------------------------------------------- 
@@ -90,6 +92,4 @@ MODULE wlt_vars
   INTEGER, DIMENSION (:), ALLOCATABLE :: lv_intrnl
   INTEGER, DIMENSION (:,:,:), ALLOCATABLE :: lv_bnd
 
-  !--- variables used by lowpass_filter
-  INTEGER :: j_mn_DB, j_mx_DB
 END MODULE wlt_vars

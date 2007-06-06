@@ -61,6 +61,10 @@ CONTAINS
   SUBROUTINE read_file_type (fn1, fn2, of1, &
        COMPARE_LOCATIONS, COMPARE_ALL_VARS, verb_level, L1_eps, pair, npairs)
     USE precision
+#ifdef _MSC_VER
+    USE DFLIB
+#endif
+
     CHARACTER(LEN=MAXLEN), INTENT(INOUT) :: fn1, fn2, of1
     LOGICAL, INTENT (INOUT) :: COMPARE_LOCATIONS, COMPARE_ALL_VARS
     INTEGER, INTENT (INOUT) :: verb_level
