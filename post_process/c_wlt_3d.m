@@ -96,12 +96,14 @@ fprintf(1,'figure : %d         (number to use for output)\n', fignum );
 %
 % required variables:
 %  xstm, ystm, cstm, stm_indx, dim, nz
-%  xmin, xmax, ymin, ymax, zmin, zmax
+%  xmin, xmax, ymin, ymax, zmin, zmax, time
 if( strcmp(fig_type , 'coeff') )
   
-  [xstm,ystm,cstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax] ...
+  [xstm,ystm,cstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time] ...
       = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,0,x0,n0);
   
+  
+  fprintf('time = %12.8f\n', time); % 6/7/07 addition
   
   figure(fignum)
   if(dim == 3 )
@@ -140,10 +142,12 @@ end %if( strcmp(fig_type , 'coeff') )
 %  xmin, xmax, ymin, ymax, zmin, zmax
 if( strcmp(fig_type , 'grid') )
   
-  [xstm,ystm,zstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax] ...
+  [xstm,ystm,zstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time] ...
       = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,1,x0,n0);
   
 
+  fprintf('time = %12.8f\n', time);     % 6/7/07 addition
+  
   %clf  
   if(strcmp(plot_type , 'isosurface'))
     if( dim == 3 )
@@ -233,8 +237,10 @@ end %if( strcmp(fig_type , 'grid') )
 %  u,x,y,z,nx,ny,nz,dim
 if( strcmp(fig_type , 'solution') )
   
-  [u,x,y,z,nx,ny,nz,dim] ...
+  [u,x,y,z,nx,ny,nz,dim,time] ...
       =  inter3d(file,eps,bounds,plot_component,j_max,station_num);
+  
+  fprintf('time = %12.8f\n', time);     % 6/7/07 addition
   
   if ( dim == 2 )&((strcmp(plot_type,'isosurface'))|(strcmp(plot_type,'slice')))
     plot_type = 'surf';

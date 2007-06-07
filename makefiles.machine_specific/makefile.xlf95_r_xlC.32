@@ -51,7 +51,7 @@ FFLAGS = $(DEBUG_FLAGS)    \
 	  -qsuffix=f=f90:cpp=f90 \
 	  -qsource  \
 	  -qhalt=w  \
-	  -q64   \
+	  -q32   \
 	   -O3  \
 	  -qstrict   \
 	  -qalias=intptr \
@@ -64,13 +64,13 @@ F77FLAGS =  $(DEBUG_FLAGS_F77)     \
 	  $(F77FLAGSP4) \
 	   -qsource   \
 	  -qhalt=w      \
-	  -q64 \
+	  -q32 \
 	   -O3   \
 	  -qstrict \
 	  -qmaxmem=-1   \
 	  -bmaxstack:2000000000 
 
-CCFLAG  = $(DEBUG_FLAGS) $(CCP_FLAGS) $(FFLAGSP4) -O3 -q64 -DDATABASE_INTERFACE_LOWERCASE
+CCFLAG  = $(DEBUG_FLAGS) $(CCP_FLAGS) $(FFLAGSP4) -O3 -q32 -DDATABASE_INTERFACE_LOWERCASE
 
 #DEbug stuff
 # -qflttrap=ov:und:zero:inv:inex:enable  -qsigtrap
