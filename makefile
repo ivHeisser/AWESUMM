@@ -198,14 +198,18 @@ READNETCDF	=	read_netcdf_no_netcdf_lib.o
 NETCDFLINK	=	read_netcdf_no_netcdf_lib.o
 endif
 
-
+ifeq ($(LINK),$(FC))
+   LINKFLAGS:=${FFLAGS}
+else
+   LINKFLAGS:=${CCFLAG}
+endif
 
 wlt_3d : theDB theCase   ${SHARED_OBJ} $(READNETCDF) $(OBJ)     $(LAPACK_OBJ)
 	@echo '!!! check stack size (ulimit -s unlimited) !!!'
 	@echo 'endienness = ' $(ENDIENNESS)
 	@echo 'Compiling on ' $(COMPILE_MACHINE)
 	@echo 'OBJ =  ' $(OBJ)
-	$(LINK) $(FFLAGS)  $(OBJ) $(OBJ_ARC_SPECIFIC) $(NETCDFLINK) $(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC) $(LINKLIB)
+	$(LINK) $(LINKFLAGS)  $(OBJ) $(OBJ_ARC_SPECIFIC) $(NETCDFLINK) $(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC) $(LINKLIB)
 
 
 

@@ -35,8 +35,13 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 
 EXEC = $(TOP)$(dir ${CASE})/res2vis_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 
+ifeq ($(LINK),$(FC))
+   LINKFLAGS:=${FFLAGS}
+else
+   LINKFLAGS:=${CCFLAG}
+endif
 res2vis : $(OBJ)
-	$(LINK) $(FFLAGS) $(OBJ) $(LINKLIB) -o $(EXEC)
+	$(LINK) $(LINKFLAGS) $(OBJ) $(LINKLIB) -o $(EXEC)
 
 
 $(OBJ): makefile

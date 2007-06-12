@@ -32,13 +32,19 @@ OBJ	=	user_case_stubs.o user_case.PARAMS.o \
 		fft.interface.temperton.o fft.o fft_util.o \
 		turb_stats.local.o spectra.o fftpacktvms.o
 
+ifeq ($(LINK),$(FC))
+   LINKFLAGS:=${FFLAGS}
+else
+   LINKFLAGS:=${CCFLAG}
+endif
+
 all: c_wlt_turbstats.out
 
 c_wlt_turbstats.out: $(OBJ) c_wlt_turbstats.local.o
-	$(LINK) $(FFLAGS) $(OBJ) c_wlt_turbstats.local.o $(LINKLIB) -o c_wlt_turbstats.out
+	$(LINK) $(LINKFLAGS) $(OBJ) c_wlt_turbstats.local.o $(LINKLIB) -o c_wlt_turbstats.out
 
 #c_wlt_turbstats.levfilt.out: $(OBJ) c_wlt_turbstats.levfilt.o
-#	$(LINK) $(FFLAGS) $(OBJ) c_wlt_turbstats.levfilt.o $(LINKLIB) -o c_wlt_turbstats.levfilt.out
+#	$(LINK) $(LINKFLAGS) $(OBJ) c_wlt_turbstats.levfilt.o $(LINKLIB) -o c_wlt_turbstats.levfilt.out
 
 $(OBJ): makefile
 

@@ -878,6 +878,9 @@ void DB_DECLARE_GLOBALS (const int* m, const int* p,
   //     exit(1);
   //   }
   // #endif
+#ifdef EBUG
+  printf ("done");
+#endif
 }
 
 /*----------------------------------------------------------------------

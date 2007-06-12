@@ -23,14 +23,18 @@ OBJ     =       shared_modules.o wlt_3d_main_vars.o debug_vars.o \
                 user_case_stubs.o elliptic_solve_3d_vars.o ${EOBJ} \
 		input_files_reader.o io.cc.o io_3d.o \
 		com_sol_aux.o com_sol.o bins.o
-
+ifeq ($(LINK),$(FC))
+   LINKFLAGS:=${FFLAGS}
+else
+   LINKFLAGS:=${CCFLAG}
+endif
 all: compare_solns
 
 bins.o: bins.f90
 	$(FC) $(FFLAGS) -c bins.f90
 
 compare_solns : $(OBJ)
-	$(LINK) $(FFLAGS) $(OBJ) $(LINKLIB) -o compare_solns
+	$(LINK) $(LINKFLAGS) $(OBJ) $(LINKLIB) -o compare_solns
 
 com_sol_aux.o: com_sol_aux.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
