@@ -70,7 +70,7 @@ F77FLAGS =  $(DEBUG_FLAGS_F77)     \
 	  -qmaxmem=-1   \
 	  -bmaxstack:2000000000 
 
-CCFLAG  = $(DEBUG_FLAGS) $(CCP_FLAGS) $(FFLAGSP4) -O3 -q32 -DDATABASE_INTERFACE_LOWERCASE
+CCFLAG  = $(DEBUG_FLAGS) $(CCP_FLAGS) $(FFLAGSP4) -O3 -q32 -DDATABASE_INTERFACE_LOWERCASE -DEBUG -DEBUG_READ -DEBUG_WRITE
 
 #DEbug stuff
 # -qflttrap=ov:und:zero:inv:inex:enable  -qsigtrap
@@ -148,10 +148,10 @@ HDFLIBDIR = /usr/local/hdf-4.1.2/lib
 HDFINC    = /usr/local/hdf-4.1.2/include
 # Location of HDF includes
 
-# CGNS library has been compiled on scales with "--with-fortran=LOWERCASE --enable-lfs --enable-64bit"
+# CGNS library has been compiled with "--with-fortran=LOWERCASE --enable-lfs"
 SUPPORT_CGNS=YES
-CGNSLIBDIR = $(HOME)/local/cgnslib/lib/
-CGNSINC = $(HOME)/local/cgnslib/include/
+CGNSLIBDIR = $(HOME)/local/cgnslib-32/lib/
+CGNSINC = $(HOME)/local/cgnslib-32/include/
 
 
 
@@ -160,7 +160,7 @@ CGNSINC = $(HOME)/local/cgnslib/include/
 CLEANFLS =  *.o *.mod  *.lst fft/*.o fft/*.mod fft/*.lst 
 
 # --- C tree ---
-NOUNDERSCORE = #-qextname #-qmixed #-U #-assume nounderscore -names uppercase
+NOUNDERSCORE = 
 FFLAGS += $(NOUNDERSCORE)
 F77FLAGS += $(NOUNDERSCORE)
 # --- C tree ---
