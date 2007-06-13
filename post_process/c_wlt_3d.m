@@ -21,16 +21,22 @@
 %
 function pl = c_wlt_3d(file,j_range,eps,bounds,fig_type,plot_type,obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0)
 
-global mrkcl mrksz                                % marker color, marker size
+% 'it looks like we do not need it to be global'
+% global mrkcl mrksz                                % marker color, marker size
+
 
 color_scheme = 0                                  % 0 standard, 1 - for vorticity
 
-if mrkcl == []                                    % set marker color
-  mrkcl = 'r'
-end
-if mrksz == []                                    % set marker size
-  mrksz = 0.5
-end
+
+% if mrkcl == []                                    % set marker color
+%    mrkcl = 'r'
+% end
+% if mrksz == []                                    % set marker size
+%   mrksz = 0.5
+% end
+
+mrkcl = 'r'
+mrksz = 0.5
 
 
 if size(j_range,2) == 1                           % set j_min and j_max
