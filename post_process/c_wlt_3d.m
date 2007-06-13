@@ -25,9 +25,9 @@ global mrkcl mrksz                                % marker color, marker size
 
 color_scheme = 0                                  % 0 standard, 1 - for vorticity
 
-if mrkcl == []                                    % set marker color
-  mrkcl = 'r'
-end
+%if mrkcl == []                                    % set marker color
+%  mrkcl = 'r'
+%end
 if mrksz == []                                    % set marker size
   mrksz = 0.5
 end

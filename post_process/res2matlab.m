@@ -97,7 +97,7 @@ end
 
 % mode_int==0 <-> 'coeff'  zstm := cstm inside res2matlab.f90
 % mode_int==1 <-> 'grid'   zstm := zstm inside res2matlab.f90
-
+istm=1;
 if dim == 3 & exist('x0') & exist('n0') % find the grid points between planes
   nplanes=size(n0,2);
   for i =1:nplanes
