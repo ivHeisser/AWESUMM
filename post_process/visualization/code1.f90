@@ -160,18 +160,17 @@ PROGRAM res2vis
         itmp = 0
      END IF
      
-     IF (VTK_OUTPUT) THEN
-        CALL DB_write_amr_comment ( TRIM(ADJUSTL(input_file_name)), LEN(TRIM(ADJUSTL(input_file_name))) )
-        CALL DB_amr_vtk_write ( TRIM(ADJUSTL(tmp)), LEN(TRIM(ADJUSTL(tmp))), asci_or_binary, itmp )
-     END IF
-     IF (PLOT_3D_OUTPUT) THEN
-        ! no comments or variable names seems
-        ! to be possible in PLOT3D files
-        CALL DB_amr_plot3d_write ( TRIM(ADJUSTL(tmp)), LEN(TRIM(ADJUSTL(tmp))), asci_or_binary, itmp )
-     END IF
-     IF (CGNS_OUTPUT) THEN
-        CALL DB_amr_cgns_write ( TRIM(ADJUSTL(tmp)), LEN(TRIM(ADJUSTL(tmp))), asci_or_binary, itmp  )
-     END IF
+     ! write comment (will not have effect on PLOT3D files)
+     CALL DB_write_amr_comment ( TRIM(ADJUSTL(input_file_name)), LEN(TRIM(ADJUSTL(input_file_name))) )
+     
+     IF (VTK_OUTPUT) &
+          CALL DB_amr_vtk_write ( TRIM(ADJUSTL(tmp)), LEN(TRIM(ADJUSTL(tmp))), asci_or_binary, itmp )
+     
+     IF (PLOT_3D_OUTPUT) &
+          CALL DB_amr_plot3d_write ( TRIM(ADJUSTL(tmp)), LEN(TRIM(ADJUSTL(tmp))), asci_or_binary, itmp )
+     
+     IF (CGNS_OUTPUT) &
+          CALL DB_amr_cgns_write ( TRIM(ADJUSTL(tmp)), LEN(TRIM(ADJUSTL(tmp))), asci_or_binary, itmp  )
      
      
      ! clean the memory

@@ -181,6 +181,41 @@ CONTAINS
     CALL RES_WRITE( it_2, n_integrated, 1_4 )
     CALL RES_WRITE( it_2, n_time_levels, 1_4 )
 
+    IF (.FALSE.) THEN
+       PRINT *,'write_solution:'
+       
+       PRINT *, 'n_prdct=', n_prdct
+       PRINT *, 'n_updt =', n_updt
+       PRINT *, 'n_assym_prdct(:,0)    =', n_assym_prdct(0:n_wlt_fmly,0)
+       PRINT *, 'n_assym_updt(:,0)     =', n_assym_updt(0:n_wlt_fmly,0)
+       PRINT *, 'n_assym_prdct_bnd(:,0)=', n_assym_prdct_bnd(0:n_wlt_fmly,0)
+       PRINT *, 'n_assym_updt_bnd(:,0) =', n_assym_updt_bnd(0:n_wlt_fmly,0)
+       
+       PRINT *, 'nxyz=',nxyz(1:dim)
+       PRINT *, 'mxyz=',mxyz(1:dim)
+       PRINT *, 'prd =', prd(1:dim)
+       PRINT *, 'grid=',grid(1:dim)
+
+       PRINT *,'j_mn',j_mn
+       PRINT *,'j_mx',j_mx
+       PRINT *,'j_lev',j_lev
+       PRINT *,'nwlt',nlocal
+       PRINT *,'it',it
+       PRINT *,'iwrite',iwrite
+       PRINT *,'n_var',n_var
+       PRINT *,'n_integrated',n_integrated
+       PRINT *,'n_time_levels',n_time_levels
+       ! close .res file
+       ! check tree-c/io.h for details
+       CALL RES_CLOSE( ierr_4 )
+       IF (ierr_4.NE.0_4) THEN
+          WRITE (*,'("Cannot close the file: ",A)') TRIM(res_file_out)
+          WRITE (*,'("terminating ...")')
+          STOP 1
+       END IF
+       STOP 'io_3d.f90:204'
+    END IF
+
     CALL RES_WRITE( rt_2, t, 1_4 )
     CALL RES_WRITE( rt_2, dt, 1_4 )
 
@@ -188,7 +223,6 @@ CONTAINS
        num_4 = nxyz(i) + 1                            ! xx(0:nxyz(i),1:dim)
        CALL RES_WRITE( rt_2, xx(0,i), num_4 )         ! ...
     END DO
-!!$  PRINT *, xx; STOP
 
     DO j = 1, j_lev
        DO wlt_type = MIN(j-1,1),2**dim-1
@@ -349,7 +383,7 @@ CONTAINS
     CALL RES_READ( 'i1', version_string, num_4 )        ! version string
 
     ! if you need, include version control
-    ! PRINT *, version_string(1:num_4)
+    PRINT *, version_string(1:num_4)
 
     CALL RES_READ( it_2, dim, 1_4 )
     CALL RES_READ( it_2, n_wlt_fmly_tmp, 1_4 )
@@ -396,17 +430,32 @@ CONTAINS
     CALL RES_READ( it_2, n_integrated_tmp, 1_4 )
     CALL RES_READ( it_2, n_time_levels, 1_4 )
 
+    IF (.FALSE.) THEN
+       PRINT *,'read_solution:'
+       
+       PRINT *, 'n_prdct=', n_prdct
+       PRINT *, 'n_updt =', n_updt
+       PRINT *, 'n_assym_prdct(:,0)    =', n_assym_prdct(0:n_wlt_fmly_tmp,0)
+       PRINT *, 'n_assym_updt(:,0)     =', n_assym_updt(0:n_wlt_fmly_tmp,0)
+       PRINT *, 'n_assym_prdct_bnd(:,0)=', n_assym_prdct_bnd(0:n_wlt_fmly_tmp,0)
+       PRINT *, 'n_assym_updt_bnd(:,0) =', n_assym_updt_bnd(0:n_wlt_fmly_tmp,0)
+       
+       PRINT *, 'nxyz=',nxyz(1:dim)
+       PRINT *, 'mxyz=',mxyz_tmp(1:dim)
+       PRINT *, 'prd =', prd(1:dim)
+       PRINT *, 'grid=',grid(1:dim)
 
-    PRINT *,'read_solution:'
-    PRINT *,'j_mn_read ',j_mn_read
-    PRINT *,'j_mx_read',j_mx_read
-    PRINT *,'j_lev',j_lev
-    PRINT *,'nwlt',nwlt
-    PRINT *,'it',it
-    PRINT *,'iwrite',iwrite
-    PRINT *,'n_var_rst_file',n_var_rst_file
-    PRINT *,'n_integrated_tmp',n_integrated_tmp
-    PRINT *,'n_time_levels',n_time_levels
+       PRINT *,'j_mn_read ',j_mn_read
+       PRINT *,'j_mx_read',j_mx_read
+       PRINT *,'j_lev',j_lev
+       PRINT *,'nwlt',nwlt
+       PRINT *,'it',it
+       PRINT *,'iwrite',iwrite
+       PRINT *,'n_var_rst_file',n_var_rst_file
+       PRINT *,'n_integrated_tmp',n_integrated_tmp
+       PRINT *,'n_time_levels',n_time_levels
+       STOP 'io_3d.f90:419'
+    END IF
 
     IF(do_read_all_vars) THEN
        len_uvars = n_var_rst_file
@@ -1434,8 +1483,8 @@ CONTAINS
     USE DFLIB
 #endif
     IMPLICIT NONE
-    INTEGER :: iargc
-    INTEGER(2) :: i
+    INTEGER(4) :: iargc
+    INTEGER(4) :: i
 
     ! Use the first argument as the input file name if is exists
     IF( iargc() >= 1 ) THEN

@@ -40,6 +40,11 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		${EOBJ} io.cc.o io_3d.o \
 		tree.cc.o interface.cc.o  tll_tree.cc.o amr.cc.o \
 		code_aux.o user_array.local.o
+ifeq ($(LINK),$(FC))
+   LINKFLAGS:=${FFLAGS}
+else
+   LINKFLAGS:=${CCFLAG}
+endif
 
 #EXEC = $(TOP)$(dir ${CASE})/res2vis_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 EXEC1 = int_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
@@ -48,9 +53,9 @@ EXEC2 = int2_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 all: $(EXEC1) $(EXEC2)
 
 $(EXEC1) : $(OBJ) int.local.o
-	$(LINK) $(FFLAGS) $(OBJ) int.local.o $(LINKLIB) -o $(EXEC1)
+	$(LINK) $(LINKFLAGS) $(OBJ) int.local.o $(LINKLIB) -o $(EXEC1)
 $(EXEC2) : $(OBJ) int2.local.o
-	$(LINK) $(FFLAGS) $(OBJ) int2.local.o $(LINKLIB) -o $(EXEC2)
+	$(LINK) $(LINKFLAGS) $(OBJ) int2.local.o $(LINKLIB) -o $(EXEC2)
 
 $(OBJ): makefile
 

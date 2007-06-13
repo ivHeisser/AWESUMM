@@ -12,6 +12,10 @@
 #include <climits>            // CHAR_BIT
 #include "io.h"
 
+// debugging makros:
+// EBUG, EBUG_WRITE, EBUG_READ
+
+
 awcm_res_io *awcm_res_io_ptr = 0;
 
 namespace data_swap {
@@ -406,7 +410,8 @@ i32_t awcm_res_io::w_header () {
 // the corresponding types are: (i8_t, i16_t, i32_t, i64_t, r32_t, r64_t)
 // and the markers are: (c, s, i, l, f, d)
 void RES_WRITE (const unsigned char*c, const void*d, const i32_t*n) {
-#ifdef EBUG
+#ifdef EBUG_WRITE
+  const int MAX_PRINT = 15;    // print first MAX_PRINT entries of arrays
   printf ("RES_WRITE ()\n");
 #endif
   if (( ! awcm_res_io_ptr )||( ! awcm_res_io_ptr->FILE_IS_OPEN )) {
@@ -422,7 +427,7 @@ void RES_WRITE (const unsigned char*c, const void*d, const i32_t*n) {
     case '1':
       {
 	awcm_res_io_ptr->add_header ('c', *n, fwrite ( d, sizeof(i8_t), *n, awcm_res_io_ptr->f));
-#ifdef EBUG
+#ifdef EBUG_WRITE
 	printf ("\tc %d\n", (i32_t) *(i8_t*) d);
 #endif
 	return;
@@ -430,7 +435,7 @@ void RES_WRITE (const unsigned char*c, const void*d, const i32_t*n) {
     case '2':
       {
 	awcm_res_io_ptr->add_header ('s', *n, fwrite ( d, sizeof(i16_t), *n, awcm_res_io_ptr->f));
-#ifdef EBUG
+#ifdef EBUG_WRITE
 	printf ("\ts %d\n", *(i16_t*) d);
 #endif
 	return;
@@ -438,15 +443,22 @@ void RES_WRITE (const unsigned char*c, const void*d, const i32_t*n) {
     case '4':
       {
 	awcm_res_io_ptr->add_header ('i', *n, fwrite ( d, sizeof(i32_t), *n, awcm_res_io_ptr->f));
-#ifdef EBUG
-	printf ("\ti %d\n", *(i32_t*) d);
+#ifdef EBUG_WRITE
+	int i = 0;
+	i32_t *ptr = (i32_t*) d;
+	printf ("\ti[%d] =", *n);
+	while ((i<*n)&&(i<MAX_PRINT)) {
+	  printf (" %d", *ptr);
+	  ++i; ++ptr;
+	}
+	printf ("\n");
 #endif
 	return;
       }
     case '8':
       {
 	awcm_res_io_ptr->add_header ('l', *n, fwrite ( d, sizeof(i64_t), *n, awcm_res_io_ptr->f));
-#ifdef EBUG
+#ifdef EBUG_WRITE
 	printf ("\tl %ld\n", static_cast<i32_t>(*(i64_t*) d));
 #endif
 	return;
@@ -460,7 +472,7 @@ void RES_WRITE (const unsigned char*c, const void*d, const i32_t*n) {
     case '4':
       {
 	awcm_res_io_ptr->add_header ('f', *n, fwrite ( d, sizeof(r32_t), *n, awcm_res_io_ptr->f));
-#ifdef EBUG
+#ifdef EBUG_WRITE
 	printf ("\tf %e\n", *(r32_t*) d);
 #endif
 	return;
@@ -468,7 +480,7 @@ void RES_WRITE (const unsigned char*c, const void*d, const i32_t*n) {
     case '8':
       {
 	awcm_res_io_ptr->add_header ('d', *n, fwrite ( d, sizeof(r64_t), *n, awcm_res_io_ptr->f));
-#ifdef EBUG
+#ifdef EBUG_WRITE
 	printf ("\td %e\n", *(r64_t*) d);
 #endif
 	return;
@@ -489,7 +501,8 @@ void RES_WRITE (const unsigned char*c, const void*d, const i32_t*n) {
 // the corresponding types are: (i8_t, i16_t, i32_t, i64_t, r32_t, r64_t)
 // and the markers are: (c, s, i, l, f, d)
 void RES_READ (const unsigned char*c, void*d, const i32_t*n) {
-#ifdef EBUG
+#ifdef EBUG_READ
+  const int MAX_PRINT = 15;    // print first MAX_PRINT entries of arrays
   printf ("RES_READ ()\n");
 #endif
   if (( ! awcm_res_io_ptr )||( ! awcm_res_io_ptr->FILE_IS_OPEN )) {
@@ -505,38 +518,58 @@ void RES_READ (const unsigned char*c, void*d, const i32_t*n) {
     case '1':
       {
 	awcm_res_io_ptr->compare_to_header ('c', *n, fread ( d, sizeof(i8_t), *n, awcm_res_io_ptr->f));
-#ifdef EBUG
-	printf ("\tc %d\n", (i32_t) *(i8_t*) d);
+#ifdef EBUG_READ
+	int i = 0;
+	i8_t *ptr = (i8_t*) d;
+	printf ("\tc[%d] = '", *n);
+	while ((i<*n)&&(i<MAX_PRINT)) {
+	  printf ("%c", *ptr);
+	  ++i, ++ptr;
+	}
+	printf ("'\n");
 #endif
 	return;
       }
     case '2':
       {
 	awcm_res_io_ptr->compare_to_header ('s', *n, fread ( d, sizeof(i16_t), *n, awcm_res_io_ptr->f));
+	i16_t *ptr = (i16_t*) d;               // pointer to the first array's element
 	if (awcm_res_io_ptr->SWAP_FILE_DATA)
-	  *(i16_t*) d = data_swap::i16swap (*(i16_t*) d);
-#ifdef EBUG
-	printf ("\ts %d\n", *(i16_t*) d);
+	  for (int i=0; i<*n; ++i, ++ptr)
+	    *ptr = data_swap::i16swap (*ptr);
+#ifdef EBUG_READ
+	printf ("\ts[%d] %d\n", *n, *(i16_t*) d);
 #endif
 	return;
       }
     case '4':
       {
 	awcm_res_io_ptr->compare_to_header ('i', *n, fread ( d, sizeof(i32_t), *n, awcm_res_io_ptr->f));
+	i32_t *ptr = (i32_t*) d;               // pointer to the first array's element
 	if (awcm_res_io_ptr->SWAP_FILE_DATA)
-	  *(i32_t*) d = data_swap::i32swap (*(i32_t*) d);
-#ifdef EBUG
-	printf ("\ti %d\n", *(i32_t*) d);
+	  for (int i=0; i<*n; ++i, ++ptr)
+	    *ptr = data_swap::i32swap (*ptr);
+#ifdef EBUG_READ
+	int i = 0;
+	ptr = (i32_t*) d;
+	printf ("\ti[%d] =", *n);
+	while ((i<*n)&&(i<MAX_PRINT)) {
+	  printf (" %d", *ptr);
+	  ++i, ++ptr;
+	}
+	printf ("\n");
 #endif
 	return;
       }
     case '8':
       {
 	awcm_res_io_ptr->compare_to_header ('l', *n, fread ( d, sizeof(i64_t), *n, awcm_res_io_ptr->f));
+	i64_t *ptr = (i64_t*) d;               // pointer to the first array's element
 	if (awcm_res_io_ptr->SWAP_FILE_DATA)
-	  *(i64_t*) d = data_swap::i64swap (*(i64_t*) d);
-#ifdef EBUG
-	printf ("\tl %ld\n", static_cast<i32_t>(*(i64_t*) d));
+	  for (int i=0; i<*n; ++i, ++ptr)
+	    *ptr = data_swap::i64swap (*ptr);
+#ifdef EBUG_READ
+	printf ("\tl[%d] %ld\n", *n, static_cast<i32_t>(*(i64_t*) d));
 #endif
 	return;
       }
@@ -549,20 +582,24 @@ void RES_READ (const unsigned char*c, void*d, const i32_t*n) {
     case '4':
       {
 	awcm_res_io_ptr->compare_to_header ('f', *n, fread ( d, sizeof(r32_t), *n, awcm_res_io_ptr->f));
+	r32_t *ptr = (r32_t*) d;               // pointer to the first array's element
 	if (awcm_res_io_ptr->SWAP_FILE_DATA)
-	  *(r32_t*) d = data_swap::r32swap (*(r32_t*) d);
-#ifdef EBUG
-	printf ("\tf %f\n", *(r32_t*) d);
+	  for (int i=0; i<*n; ++i, ++ptr)
+	    *ptr = data_swap::r32swap (*ptr);
+#ifdef EBUG_READ
+	printf ("\tf[%d] %f\n", *n, *(r32_t*) d);
 #endif
 	return;
       }
     case '8':
       {
 	awcm_res_io_ptr->compare_to_header ('d', *n, fread ( d, sizeof(r64_t), *n, awcm_res_io_ptr->f));
+	r64_t *ptr = (r64_t*) d;               // pointer to the first array's element
 	if (awcm_res_io_ptr->SWAP_FILE_DATA)
-	  *(r64_t*) d = data_swap::r64swap (*(r64_t*) d);
-#ifdef EBUG
-	printf ("\td %f\n", *(r64_t*) d);
+	  for (int i=0; i<*n; ++i, ++ptr)
+	    *ptr = data_swap::r64swap (*ptr);
+#ifdef EBUG_READ
+	printf ("\td[%d] %f\n", *n, *(r64_t*) d);
 #endif
 	return;
       }

@@ -24,13 +24,19 @@ OBJ  	=  	shared_modules.o wlt_3d_main_vars.o debug_vars.o \
 		user_case_stubs.o elliptic_solve_3d_vars.o ${EOBJ} input_files_reader.o \
 		io.cc.o io_3d.o 
 
+ifeq ($(LINK),$(FC))
+   LINKFLAGS:=${FFLAGS}
+else
+   LINKFLAGS:=${CCFLAG}
+endif
+
 all: c_wlt_inter.out res2matlab.out
 
 c_wlt_inter.out: $(OBJ) c_wlt_inter.f90
-	$(LINK) $(FFLAGS) $(OBJ)  c_wlt_inter.f90 -o c_wlt_inter.out $(LINKLIB)
+	$(LINK) $(LINKFLAGS) $(OBJ)  c_wlt_inter.f90 -o c_wlt_inter.out $(LINKLIB)
 
 res2matlab.out: $(OBJ) res2matlab.f90
-	$(LINK) $(FFLAGS) $(OBJ)  res2matlab.f90 -o res2matlab.out $(LINKLIB)
+	$(LINK) $(LINKFLAGS) $(OBJ)  res2matlab.f90 -o res2matlab.out $(LINKLIB)
 
 tests:
 	@(cd view_spectra && gmake tests); \

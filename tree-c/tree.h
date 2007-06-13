@@ -13,11 +13,11 @@
 #define DIM_MAX 4                           /* Maximum possible dimension */
 #define MIN(a,b) (((a)<(b)) ? (a) : (b))
 
-#ifdef bit64                                /* Fortran representation of pointers */
-typedef unsigned long long int  P_SIZE;     /* integer*8 */
-#else
-typedef unsigned long int P_SIZE;           /* integer*4 */
-#endif
+#ifdef PTR_LONGLONG                         //  P_SIZE should be equal to pointer size
+typedef unsigned long long int  P_SIZE;     //  integer*8
+#else                                       //
+typedef unsigned long int P_SIZE;           //  integer*4 on 32 bits, integer*8 on 64 bits
+#endif                                      //
 
 #ifdef EBUG_SAFE
 #include <iostream>

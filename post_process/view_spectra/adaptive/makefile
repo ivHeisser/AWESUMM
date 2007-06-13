@@ -34,9 +34,14 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		${EOBJ} io.cc.o io_3d.o \
 		tree.cc.o interface.cc.o  tll_tree.cc.o amr.cc.o \
                 fft1.o wlt_xxx.o parameters.local.o ft_aux.o turb_stats.local.o bins.o
+ifeq ($(LINK),$(FC))
+   LINKFLAGS:=${FFLAGS}
+else
+   LINKFLAGS:=${CCFLAG}
+endif
 
 c_wlt_turbstats.$(DB).out : $(OBJ)  c_wlt_turbstats.local.o
-	$(LINK) $(FFLAGS) $(OBJ) c_wlt_turbstats.local.o $(LINKLIB) -o c_wlt_turbstats.$(DB).out
+	$(LINK) $(LINKFLAGS) $(OBJ) c_wlt_turbstats.local.o $(LINKLIB) -o c_wlt_turbstats.$(DB).out
 
 user_case.PARAMS.o: $(TOP)$(CASE).PARAMS.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@

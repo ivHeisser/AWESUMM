@@ -1,4 +1,4 @@
-function [u,x,y,z,nx,ny,nz,dim] = inter3d(file,eps,bounds,plot_component,j,station_num)
+function [u,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,plot_component,j,station_num)
      global POSTPROCESS_DIR
      if isunix
        WLT_INTERPOLATION = 'c_wlt_inter.out';
@@ -62,6 +62,11 @@ function [u,x,y,z,nx,ny,nz,dim] = inter3d(file,eps,bounds,plot_component,j,stati
        v(:,:,i)=transpose(u(:,:,i));
      end
      u=v;
+     
+     % read time
+     dummyInteger = fread(fid,2,'int32');     
+     time = fread(fid,1,'double');
+     
      status = fclose(fid);
      fid=fopen('vorticity3','w');
      fprintf(fid,'%f\n',u);

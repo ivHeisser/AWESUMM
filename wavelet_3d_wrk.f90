@@ -2819,8 +2819,8 @@ CONTAINS
     END IF
     ! ----------------------------------
 
-    WRITE (*,'("ireg=",I1,", j_lev=",I3,", nwlt/old=",I8,"/",I8,", new_grid=",L)') &
-         ireg, j_lev, nwlt, nwlt_old, new_grid
+    WRITE (*,'("ireg=",I1,", j_lev=",I3,", nwlt/old=",I8,"/",I8)') &
+         ireg, j_lev, nwlt, nwlt_old
     !PAUSE
 
   END SUBROUTINE indices
@@ -5183,7 +5183,7 @@ CONTAINS
     REAL (pr) :: wf_1d(-filter_support:filter_support)
     REAL (pr) :: wf((2*filter_support+1)**dim), wf_loc((2*filter_support+1)**dim), u_loc((2*filter_support+1)**dim)
     INTEGER :: n_lowpassfilt, lowpassfilt_shift 
-    INTEGER :: i_p(0:dim), i_p_f(0:dim), i_l(dim), i_h(dim), ixyz(dim), ixyz1(3)
+    INTEGER :: i_p(0:dim), i_p_f(0:dim), i_p_xyz(0:dim), i_l(dim), i_h(dim), ixyz(dim), ixyz1(3)
     INTEGER :: step, i, ii, k, kk, idim
     LOGICAL :: mask_loc((2*filter_support+1)**dim)
 
@@ -5225,7 +5225,46 @@ CONTAINS
        !---------------------------------------------------------------------------------------
 
        step = 2**(j_lev-j_in)
-       !low-pass filtering at j_in level all the points at level of resolution j_in and below
+       !=============================== new way ==============================================
+!!$       i_p_xyz(0) = 1
+!!$       DO i=1,dim
+!!$          i_p_xyz(i) = i_p_xyz(i-1)*(1+nxyz(i))
+!!$       END DO
+!!$       !low-pass filtering at j_in level all the points at level of resolution j_in and below
+!!$       j_df = j_in
+!!$       DO j = 1, j_df
+!!$          DO wlt_type = MIN(j-1,1),2**dim-1
+!!$             DO face_type = 0, 3**dim - 1
+!!$                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+!!$                   i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+!!$                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+!!$                   ixyz(1:dim) = INT(MOD(ii-1,i_p_xyz(1:dim))/i_p_xyz(0:dim-1))
+!!$                   i_l = ixyz(1:dim) - filter_support*step
+!!$                   i_h = ixyz(1:dim) + filter_support*step
+!!$                   i_l = (1-prd(1:dim)) * MAX(0,i_l) + prd(1:dim) * i_l
+!!$                   i_h = (1-prd(1:dim)) * MIN(nxyz(1:dim),i_h) + prd(1:dim) * i_h
+!!$                   i_l = ( i_l-ixyz(1:dim) ) / step
+!!$                   i_h = ( i_h-ixyz(1:dim) ) / step
+!!$                   i_p(1:dim) = (i_h-i_l) + 1
+!!$                   DO ii =1, dim
+!!$                      i_p(ii) = i_p(ii-1)*i_p(ii)
+!!$                   END DO
+!!$                   DO ii = 1,i_p(dim)
+!!$                      ixyz1(1:dim) = i_l + INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1)) 
+!!$                      kk = 1 + SUM( (filter_support+ixyz1(1:dim))*i_p_f(0:dim-1) ) !how to convert 3-D coordinate to 1-D!
+!!$                      ixyz1(1:dim) = ixyz(1:dim)+ step*ixyz1(1:dim)
+!!$                      ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim) + prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
+!!$                      mask_loc(ii) = i_c( ixyz1(1), ixyz1(2), ixyz1(3) )
+!!$                      u_loc(ii)    = wrk( ixyz1(1), ixyz1(2), ixyz1(3) )
+!!$                      wf_loc(ii)   = wf(kk)
+!!$                   END DO
+!!$                   fu(i) = SUM( u_loc(1:i_p(dim)) * wf_loc(1:i_p(dim)), DIM = 1, MASK = mask_loc(1:i_p(dim)) ) &
+!!$                        / SUM( wf_loc(1:i_p(dim)), DIM = 1, MASK = mask_loc(1:i_p(dim)) ) 
+!!$                END DO
+!!$             END DO
+!!$          END DO
+!!$       END DO
+       !============================== OLD way =====================================================================
        DO k = lv_in(j_in-1)+1, lv_in(j_in) 
           i = nlv_in(1,k)
           ixyz(1:dim)   = nlv_in(2:dim+1,k)

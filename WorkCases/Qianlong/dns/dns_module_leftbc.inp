@@ -47,8 +47,8 @@ j_lev_init = 3             	#  starts adapting IC by having all the points on th
 j_ICdatafile = 5             	#  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 
 J_MN = 3             	#  J_MN
-J_MX = =10             	#  J_MX
-J_FILT =9            	#  J_FILT
+J_MX = =9             	#  J_MX
+J_FILT =8            	#  J_FILT
 
 M_vector = 8,8	#  Mx, etc
 periodic = 0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic

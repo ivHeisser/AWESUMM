@@ -1,6 +1,6 @@
 ######################################################################################
 #
-### LINUX on scales.colorado.edu
+### LINUX pgi compilers
 #
 ######################################################################################
 
@@ -24,37 +24,14 @@ CGNSLIBDIR = /usr/local/cgnslib/lib/
 CGNSINC = /usr/local/cgnslib/include/
 
 ############################
-# ABSOFT COMPILER
-# tst = $(ABSOFT)
-ifdef tst
-#set the compiler name for ABSOFT compiler
-FC	=	/opt/absoft/bin/f90
-FC77    =       /opt/absoft/bin/f90
-# 
-# checks  -Rb -Rc -Rs -Rp
-# -B111 Validate FPU stack after procedure calls.
-# -s Force all program storage to be treated as static and initialized to zero.
-FFLAGS     =         -g     -O -cpu:p7 -B100    -lU77 
-#F77FLAGS   =         -g     -O -cpu:p7 -B100
-
-# temporary compiler files that need to be cleaned
-CLEANFLS =  *.o *.mod *.il  fft/*.o fft/*.mod fft/*.il
-
-# compiler flag to force real size  8 bytes
-RSIZE8 =  -N113 
-
-else # LINUX ifc INTEL compiler
-
-
 # Set compiler flags FFLAGS
-# LINUX ifc INTEL compiler
  
 #set the compiler name
-FC	=	ifort 
-FC77    =       $(FC)
-CC	=	icc
+FC	=	pgf90
+FC77    =       pgf77
+CC	=	c++
 LINK	=	$(FC)
-LINKLIB =	/usr/lib/libstdc++.so.5
+LINKLIB =	-lstdc++
 #
 # Flags for if8 compiler
 # need -Vaxlib to use getarg() to use command line args
@@ -82,9 +59,9 @@ LINKLIB =	/usr/lib/libstdc++.so.5
 #F77FLAGS   =       -w95 -w90 -cm -tpp7   -g -tpp7 -O0 -Vaxlib -C -cpp
 #
 #extra run time checks
-FFLAGS   =      -w95  -extend_source  -cm -tpp7 -xW -O0  -g -Vaxlib -cpp -check noarg_temp_created #-CB 
-F77FLAGS =	-w95 -w90  -cm -tpp7 -xW -O0  -g -cpp -check noarg_temp_created
-CCFLAG   =	-g -DDATABASE_INTERFACE_LOWERCASE -DEBUG_SAFE
+FFLAGS   =      -g -O0 -Mpreprocess #-w95  -extend_source  -cm -tpp7 -xW -Vaxlib -cpp -check noarg_temp_created #-CB 
+F77FLAGS =	-g -O0 -Mpreprocess #-w95 -w90  -cm -tpp7 -xW -cpp -check noarg_temp_created
+CCFLAG   =	-g -O0 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE #-DEBUG_SAFE
 #
 #just debugging
 #FFLAGS   =      -w95  -extend_source  -cm  -xW -O0  -g -cpp     
@@ -113,8 +90,7 @@ LIB_LAPACK =
 CLEANFLS =  *.o *.mod *.il  fft/*.o fft/*.mod fft/*.il
 
 # --- C tree ---
-NOUNDERSCORE = -assume nounderscore #-names uppercase # extra flags to compile FORTRAN with
+NOUNDERSCORE = 
 FFLAGS += $(NOUNDERSCORE)
 F77FLAGS += $(NOUNDERSCORE)
 # --- C tree ---
-endif 

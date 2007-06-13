@@ -1,8 +1,14 @@
 MODULE wlt_trns_vars
   USE wlt_vars
-
-  INTEGER*4, PARAMETER :: POINTER_TYPE = 0
+  
+#ifdef PTR_INTEGER8                                  ! make sure that pointer_type has the correct size
+  INTEGER*8, PARAMETER :: POINTER_TYPE = 0           ! (integer*8 for most 64 bit systems,
+#else                                                !  or
+  INTEGER*4, PARAMETER :: POINTER_TYPE = 0           !  integer*4 for most 32 bit systems)
+#endif
+  
   INTEGER, PARAMETER, PUBLIC :: pointer_pr  = KIND(POINTER_TYPE)
+  
 
   !=========================== TYPE structure for indx_DB ===============================================================
   TYPE, PUBLIC :: indx_list_DB

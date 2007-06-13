@@ -93,6 +93,8 @@ CONTAINS
        WRITE (u_variable_names(1), u_variable_names_fmt)  'Scalar_1       '
     ELSE IF(dim == 2) THEN
        WRITE (u_variable_names(1), u_variable_names_fmt)  'Scalar_1       '
+    ELSE IF(dim == 1) THEN
+       WRITE (u_variable_names(1), u_variable_names_fmt)  'Scalar_1       '
     END IF
 
 

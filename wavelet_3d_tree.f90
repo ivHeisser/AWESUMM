@@ -12,7 +12,7 @@ MODULE wlt_trns_mod
 
   PUBLIC :: adapt_grid, &
        c_diff_diag, &
-       c_diff_diag_bnd, &
+       !c_diff_diag_bnd, &
        c_diff_fast,  &
        c_diff_fast_db, &
        c_wlt_trns, &
@@ -52,7 +52,6 @@ CONTAINS
   !  wlt_fmly   Wavelet transform family based on order or type, e.g. Sweldens wavelts of differnt order, Haar, etc.
   !  i_coef     If 1 then do forward transform, If -1 then do inverse transform
   !
-  !PRIVATE
 
   !
   ! Top level call to do a forward or inverse wlt transform on
@@ -104,59 +103,80 @@ CONTAINS
   !thus the high-level transfrom syntax is changed to reflect this
   !OLD SYNTAX: c_wlt_trns(u_in, u_out, ie, mn_var,mx_var, indx_in, indx_out,&
   !                       nwlt_in, nwlt_out, j_in, j_out, j_lev_in, j_lev_out, i_coef)
-  SUBROUTINE c_wlt_trns (u, ie, mn_var, mx_var, wlt_fmly, i_coef)
+  SUBROUTINE c_wlt_trns (u, ie, mn_var, mx_var, wlt_fmly, flag)
     USE precision
     USE sizes
     USE wlt_vars
+    USE tree_structure          ! ..._DB
     IMPLICIT NONE
-    INTEGER, INTENT(IN) :: wlt_fmly, i_coef
+    INTEGER, INTENT(IN) :: wlt_fmly, flag
     INTEGER, INTENT(IN) :: mn_var,mx_var, ie
     REAL (pr), DIMENSION (1:nwlt,ie), INTENT (INOUT) :: u
     INTEGER :: i
 
-!!$  DO i = mn_var,mx_var
-!!$     CALL c_wlt_trns_wrk(u(1:nwlt,i), u(1:nwlt,i),  indx, indx, nwlt, nwlt,&
-!!$          j_lev, j_lev, j_lev, j_lev, wlt_fmly, i_coef)
-!!$  END DO
-
+    CALL wlt_trns_DB (u(1:nwlt,mn_var:mx_var), nwlt, mn_var, mx_var, j_lev, wlt_fmly, flag, .TRUE.)
+    
   END SUBROUTINE c_wlt_trns
 
   !**************************************************************************
   ! Begin wavelet transform subroutines
   !**************************************************************************
   !PUBLIC
-  SUBROUTINE wlt_filt(u, nwlt, j_in, j_filt, regime)
+  SUBROUTINE wlt_filt(u, ilow, ihigh, nwlt, j_in, j_filt, regime)
     USE precision
     USE util_vars
+    USE tree_structure          ! ..._DB
     IMPLICIT NONE
-    INTEGER, INTENT(IN) :: nwlt, j_in, j_filt, regime
+    INTEGER, INTENT(IN) :: nwlt, j_in, j_filt, regime, ilow, ihigh
     REAL (pr), DIMENSION (1:nwlt), INTENT (INOUT) :: u
-    INTEGER :: i,ibndr
+    INTEGER :: i, j, ii, iwlt, ierr, face_type, wlt_type, ixyz(1:dim)
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1
+    REAL (pr), DIMENSION (1:ihigh-ilow+1) :: u_clean
+    LOGICAL :: in_zone
+    
+    u_clean = 0.0_pr
+    
+    IF(regime == 0 .AND. j_filt < j_in ) THEN
+       DO j = j_filt+1, j_in
+          DO wlt_type = MIN(j-1,1),2**dim - 1
+             DO face_type = 0, 3**dim - 1
+                CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
+                IF(ii > 0) THEN
+                   DO WHILE(c_pointer /= 0)
+                      
+                      CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, u_clean )
+                      
+                      CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+                      c_pointer = c_pointer1
+                   END DO
+                END IF
+             END DO
+          END DO
+       END DO
+       
+    ELSE IF(regime == 1 .AND. j_filt < j_in ) THEN ! zonal filtering (filtering outside of the zone)
+       DO j = j_filt+1, j_in
+          DO wlt_type = MIN(j-1,1),2**dim - 1
+             DO face_type = 0, 3**dim - 1
+                CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
+                IF(ii > 0) THEN
+                   DO WHILE(c_pointer /= 0)
+                      
+                      CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, iwlt )
+                      IF ( COUNT (xyzzone(1,1:dim) > x(iwlt,1:dim)) + &
+                           COUNT (xyzzone(2,1:dim) < x(iwlt,1:dim)) .GT. 0 ) &
+                           CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, u_clean )
+                      
+                      CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+                      c_pointer = c_pointer1
+                   END DO
+                END IF
+             END DO
+          END DO
+       END DO
+  
+    END IF
 
-
-!!$  IF(regime == 0 .AND. j_filt < j_in ) THEN
-!!$     u(lv_intrnl(j_filt)+1:lv_intrnl(j_in))= 0.0_pr
-!!$     DO ibndr=1,2*dim
-!!$        u(lv_bnd(0,ibndr,j_filt):lv_bnd(1,ibndr,j_in)) = 0.0_pr
-!!$     END DO
-!!$   ELSE IF(regime == 1 .AND. j_filt < j_in ) THEN ! zonal filtering (filtering outside of the zone)
-!!$      DO i = lv_intrnl(j_filt)+1,lv_intrnl(j_in)
-!!$         IF( .NOT.(xyzzone(1,1)<=x(i,1).AND.x(i,1)<=xyzzone(2,1).AND. &
-!!$              xyzzone(1,2)<=x(i,2).AND.x(i,2)<=xyzzone(2,2).AND. &
-!!$              xyzzone(1,3)<=x(i,3).AND.x(i,3)<=xyzzone(2,3))) THEN 
-!!$            u(i)=0.0_pr 
-!!$         END IF 
-!!$      END DO
-!!$      DO ibndr=1,2*dim
-!!$         DO i = lv_bnd(0,ibndr,j_filt),lv_bnd(1,ibndr,j_in)
-!!$         IF( .NOT.(xyzzone(1,1)<=x(i,1).AND.x(i,1)<=xyzzone(2,1).AND. &
-!!$              xyzzone(1,2)<=x(i,2).AND.x(i,2)<=xyzzone(2,2).AND. &
-!!$              xyzzone(1,3)<=x(i,3).AND.x(i,3)<=xyzzone(2,3))) THEN 
-!!$            u(i)=0.0_pr
-!!$         END IF 
-!!$         END DO
-!!$      END DO
-!!$   END IF
   END SUBROUTINE wlt_filt
 
   SUBROUTINE mdl_filt_EPSplus( filt_mask, u_in, scl, leps, ne_local) 
@@ -166,31 +186,49 @@ CONTAINS
     USE pde
     USE sizes
     USE field
+    USE tree_structure          ! ..._DB
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: ne_local  
     REAL (pr), DIMENSION (1:nwlt,1:ne_local) , INTENT (IN) :: u_in
     REAL (pr), DIMENSION (1:nwlt) , INTENT (INOUT) :: filt_mask
     REAL (pr) , INTENT (IN)   :: scl(1:ne_local)
     REAL (pr) , INTENT (IN)   :: leps ! local epsilon
-    INTEGER :: i,ie
+    INTEGER :: i, iwlt, j, wlt_type, face_type, ii, j_lev_tmp, id
+    LOGICAL, DIMENSION(1:ne_local) :: var_array
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1
+    
+    var_array = .TRUE.
+    j_lev_tmp = j_lev
+    CALL significant_wlt_DB (scl(1:ne_local)*leps, var_array, 1, ne_local, j_lev_tmp)
+    IF (j_lev_tmp.NE.j_lev) THEN
+       PRINT *, 'looks like some error: j_lev should not change here.'
+       STOP 'in mdl_filt_EPSplus'
+    END IF
 
-!!$  i_c_init = .FALSE. ! tell significant_wlt() to redefine new grid for i_c if necessary
-!!$  i_c = .FALSE.
-!!$  DO ie = 1, ne_local
-!!$     CALL significant_wlt (u_in(1:nwlt,ie), scl(ie)*leps, nwlt, j_lev, j_lev, j_mx, j_mn, nxyz)
-!!$  END DO
-!!$
-!!$  DO ie = 1, ne_local
-!!$     CALL adjacent_wlt (u_in(1:nwlt,ie), scl(ie)*leps, nwlt, &
-!!$             ij_adj, adj_type, j_lev, j_lev, j_mn, j_mx, ie, ne_local )
-!!$  END DO
-!!$
-!!$  CALL reconstr_check (i_c, HIGH_ORDER, NORMAL, nxyz, j_lev)
-!!$
-!!$  FORALL (i=1:nwlt, i_c(indx(i,1),indx(i,2),indx(i,3)) ) 
-!!$     filt_mask(i) = 1.0_pr
-!!$  END FORALL
-
+    CALL adjacent_wlt_DB (ij_adj, adj_type)
+    
+    CALL reconstr_check_DB (HIGH_ORDER, NORMAL, pos_sig, pos_adj)
+    
+    DO j = 1, j_lev
+       DO wlt_type = MIN(j-1,1),2**dim - 1
+          DO face_type = 0, 3**dim - 1
+             CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
+             IF(ii > 0) THEN
+                DO WHILE(c_pointer /= 0)
+                   
+                   CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, iwlt )
+                   CALL DB_get_id_by_pointer( c_pointer, id )
+                   IF(BTEST(id,pos_sig).OR.BTEST(id,pos_adj)) &
+                        filt_mask(i) = 1.0_pr
+                   
+                   CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+                   c_pointer = c_pointer1
+                END DO
+             END IF
+          END DO
+       END DO
+    END DO
+    
   END SUBROUTINE mdl_filt_EPSplus
   !
   ! 
@@ -261,41 +299,7 @@ CONTAINS
 
   END SUBROUTINE c_diff_fast
   
-  !
-  ! 
-  !**************************************************************************
-  !
-  ! Find spacial derivatives
-  !
-  !
-  ! Arguments
-  !u, du, d2u, j_in, nlocal, meth, meth1, 
-  ! ID Sets which derivative is done 
-  !    10 - do first derivative
-  !    11 - do first and secont derivative
-  !    01 - do second derivative
-  !    if ID > 0 then the second derivative is central difference D_central
-  !    if ID < 0 then the second derivative is D_upwind followed by D_downwind
-  ! meth  - order of the method, high low,
-  SUBROUTINE c_diff_fast_wrk(do_ie, u, du, d2u, j_in, nlocal, ie, meth, id)
-    USE precision
-    USE sizes
-    USE wlt_vars   ! dim
-    IMPLICIT NONE
-    INTEGER, INTENT(IN) :: j_in, nlocal, meth, id
-    INTEGER, INTENT(IN) ::   ie  ! number of equations in u
-    INTEGER, INTENT(IN) :: do_ie ! which of the ie equations we will do the deriviative for
-    REAL (pr), DIMENSION (1:nlocal,ie), INTENT (IN) :: u
-    REAL (pr), DIMENSION (ie,1:nlocal,dim), INTENT (INOUT) :: du,d2u
-    REAL (pr), DIMENSION (1:nwlt,dim) :: duh,d2uh
-    INTEGER :: i,j,idim
-    INTEGER :: ibndr, ishift
-    INTEGER :: wlt_fmly, trnsf_type
 
-    PRINT *, 'c_diff_fast_wrk should not be used with db_tree'
-    STOP 1
-      
-  END SUBROUTINE c_diff_fast_wrk
 
 
   !
@@ -348,42 +352,23 @@ CONTAINS
        END IF
     END DO
 
-!!$  IF(INT(ABS(ID)/10) == 1 ) THEN
-!!$     du = duh
-!!$     du(1:lv_intrnl(j_in),1:dim)=duh(1:lv_intrnl(j_in),1:dim)
-!!$     DO ibndr=1,2*dim
-!!$        du(lv_bnd(2,ibndr,j_in):lv_bnd(3,ibndr,j_in),1:dim)  = duh(lv_bnd(0,ibndr,1):lv_bnd(1,ibndr,j_in),1:dim)
-!!$     END DO
-!!$  END IF
-!!$  IF ((MOD(ID,10) == 1 .AND. ID > 0).OR.(MOD(-ID,10) == 1 .AND. ID < 0)) THEN
-!!$     d2u = d2uh
-!!$     d2u(1:lv_intrnl(j_in),1:dim)=d2uh(1:lv_intrnl(j_in),1:dim)
-!!$     DO ibndr=1,2*dim
-!!$        d2u(lv_bnd(2,ibndr,j_in):lv_bnd(3,ibndr,j_in),1:dim) = d2uh(lv_bnd(0,ibndr,1):lv_bnd(1,ibndr,j_in),1:dim)
-!!$     END DO
-!!$  END IF
-!!$  PRINT *, 'duh',duh
-!!$  PRINT *, 'd2uh',d2uh
-!!$  STOP 'in c_diff_diag'
-
-
   END SUBROUTINE c_diff_diag
 
-  !
-  !**************************************************************************
-  !
-  SUBROUTINE c_diff_diag_bnd(du, d2u, j_in, nlocal, meth)
-    USE precision
-    USE sizes
-    USE wlt_vars   ! dim
-    IMPLICIT NONE
-    INTEGER, INTENT(IN) :: j_in, nlocal, meth
-    REAL (pr), DIMENSION (1:nlocal,dim), INTENT (INOUT) :: du,d2u
-    REAL (pr), DIMENSION (1:nwlt,dim) :: duh
-    INTEGER :: j
-    INTEGER :: ibndr, trnsf_type
-
-
+!!$  !
+!!$  !**************************************************************************
+!!$  !
+!!$  SUBROUTINE c_diff_diag_bnd(du, d2u, j_in, nlocal, meth)
+!!$    USE precision
+!!$    USE sizes
+!!$    USE wlt_vars   ! dim
+!!$    IMPLICIT NONE
+!!$    INTEGER, INTENT(IN) :: j_in, nlocal, meth
+!!$    REAL (pr), DIMENSION (1:nlocal,dim), INTENT (INOUT) :: du,d2u
+!!$    REAL (pr), DIMENSION (1:nwlt,dim) :: duh
+!!$    INTEGER :: j
+!!$    INTEGER :: ibndr, trnsf_type
+!!$
+!!$
 !!$  trnsf_type = 0
 !!$
 !!$
@@ -400,8 +385,8 @@ CONTAINS
 !!$  DO ibndr=1,2*dim
 !!$     du(lv_bnd(2,ibndr,j_in):lv_bnd(3,ibndr,j_in),1:dim)  = duh(lv_bnd(0,ibndr,1):lv_bnd(1,ibndr,j_in),1:dim)
 !!$  END DO
-
-  END SUBROUTINE c_diff_diag_bnd
+!!$
+!!$  END SUBROUTINE c_diff_diag_bnd
 
 
 
@@ -1169,7 +1154,7 @@ CONTAINS
   ! Initialize new Field data base
   !
   SUBROUTINE init_DB (nwlt_old_local, nwlt_local, nwltj_old, nwltj, new_grid,&
-       j_lev_old, j_lev_a, j_mn_init, j_mn, j_mx, max_nxyz, nxyz_a, IC_from_restart_file)
+       j_lev_old, j_lev_a, j_mn_init, j_mn_l, j_mx_l, max_nxyz, nxyz_a, IC_from_restart_file)
     USE precision
     USE user_case_db            ! max_dim, n_var_db
     USE pde                     ! n_var, nwlt
@@ -1184,7 +1169,7 @@ CONTAINS
 
 
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: j_mn, j_mx, j_mn_init, max_nxyz, nxyz_a(1:3) 
+    INTEGER, INTENT (IN) :: j_mn_l, j_mx_l, j_mn_init, max_nxyz, nxyz_a(1:3) 
     INTEGER, INTENT (INOUT) :: j_lev_old, nwlt_local, nwlt_old_local, nwltj, nwltj_old, j_lev_a
     LOGICAL, INTENT (INOUT) :: new_grid
     LOGICAL, INTENT (IN)    ::  IC_from_restart_file ! true if restart or IC from restart file
@@ -1194,7 +1179,7 @@ CONTAINS
     ! If we are restarting we use j_mn as the lowest level instead of j_mn_init.
     !
     IF((IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) ) THEN
-       j_mn_tmp = j_mn
+       j_mn_tmp = j_mn_l
     ELSE
        j_mn_tmp = j_mn_init
     END IF
@@ -1213,7 +1198,7 @@ CONTAINS
     END IF
 
 
-    CALL indices_tree (nwlt_old_local, nwlt_local, new_grid, j_lev_old, j_lev_a, j_mn_tmp, j_mx, ireg)
+    CALL indices_tree (nwlt_old_local, nwlt_local, new_grid, j_lev_old, j_lev_a, j_mn_tmp, j_mx_l, ireg)
 
 !!$    IF ( IC_restart.OR. &
 !!$         (IC_from_file .AND. IC_file_fmt == 0).OR. &
@@ -1224,7 +1209,7 @@ CONTAINS
 !!$    !  (ii) U is saved in the order specific to database
 !!$    ! (iii) it looks like other subroutines assume db_wrk ordering of U
 
-    !CALL indices_tree (nwlt_old_local, nwlt_local, new_grid, j_lev_old, j_lev_a, j_mn_tmp, j_mx, 1)
+    !CALL indices_tree (nwlt_old_local, nwlt_local, new_grid, j_lev_old, j_lev_a, j_mn_tmp, j_mx_l, 1)
 
     CALL add_ghost_DB
 
@@ -1275,7 +1260,7 @@ CONTAINS
     
   END SUBROUTINE init_DB
   
-  SUBROUTINE indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_lev_a, j_mn_local, j_mx_local, ireg)
+  SUBROUTINE indices_tree (nwlt_old_l, nwlt_l, new_grid, j_lev_old, j_lev_a, j_mn_local, j_mx_local, ireg)
     USE precision
     USE wlt_vars          ! dim
     USE user_case_db      ! max_dim, n_var_db
@@ -1285,7 +1270,7 @@ CONTAINS
     USE wlt_trns_util_mod
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: j_mn_local, j_mx_local, ireg
-    INTEGER, INTENT (INOUT) :: nwlt, nwlt_old, j_lev_old, j_lev_a
+    INTEGER, INTENT (INOUT) :: nwlt_l, nwlt_old_l, j_lev_old, j_lev_a
     LOGICAL, INTENT (INOUT) :: new_grid
     LOGICAL :: lchk
     INTEGER :: i,ii,ih,j,k,l,meth,nD,wlt_fmly,trnsf_type
@@ -1350,18 +1335,18 @@ CONTAINS
              END DO
           END DO
        END DO
-       PRINT *,'nxyz=',nxyz, 'nwlt=',nwlt, '#set_id=',count
+       PRINT *,'nxyz=',nxyz, 'nwlt=',nwlt_l, '#set_id=',count
        
 
        IF (ALLOCATED(h)) DEALLOCATE (h)
        IF (ALLOCATED(x)) DEALLOCATE (x)
        IF (ALLOCATED(Nwlt_lev)) DEALLOCATE (Nwlt_lev)
-       ALLOCATE( h(1:j_lev,1:dim), x(1:nwlt,1:dim), Nwlt_lev(1:j_mx_local,0:1) )
+       ALLOCATE( h(1:j_lev,1:dim), x(1:nwlt_l,1:dim), Nwlt_lev(1:j_mx_local,0:1) )
        x = 0.0_pr
        h = 0.0_pr
        
        j_lev_old=j_lev
-       nwlt_old=nwlt
+       nwlt_old_l = nwlt_l
 
     ELSE IF (ireg == 0) THEN !first initialization call
 
@@ -1379,7 +1364,7 @@ CONTAINS
           ixyz(1:dim) = INT(MOD(i-1,i_p_prd(1:dim))/i_p_prd(0:dim-1))
           CALL set_id(ixyz,j_lev,pos_sig,end_list)
        END DO
-       nwlt=PRODUCT((1-prd(1:dim)+mxyz(1:dim)*2**(j_lev-1)))
+       nwlt_l = PRODUCT((1-prd(1:dim)+mxyz(1:dim)*2**(j_lev-1)))
        !------------------ setting id=0 to points that are above j_lev
        id = 0
        DO j = j_lev+1,j_tree_root
@@ -1401,13 +1386,13 @@ CONTAINS
 
        IF (ALLOCATED (Nwlt_lev)) DEALLOCATE (Nwlt_lev)
        ALLOCATE(Nwlt_lev(1:j_mx_local,0:1)) ! allocates only once for all levels up to j_mx_local
-       nwlt_old=0
+       nwlt_old_l=0
        j_lev_old=0
     ELSE
        !????????????????????????? HOW DOES THIS WORK IN OLD VERSION OF THE TREE
        !OLEG: possibley can rearrange this
        j_lev_old = j_lev
-       nwlt_old = nwlt
+       nwlt_old_l = nwlt_l
     END IF
     
     !
@@ -1416,7 +1401,7 @@ CONTAINS
     IF (ireg.NE.-1) THEN
        ! fresh start:  iwlt numbering is assigned as we wish, e.g. in level/type order
        ! restart case: iwlt numbering is read from the file,
-       nwlt = 0
+       nwlt_l = 0
        Nwlt_lev = 0
        !-------------- ALL internal points 
        face_type = (3**dim - 1)/2
@@ -1425,8 +1410,8 @@ CONTAINS
              CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
              IF(ii > 0) THEN
                 DO WHILE(c_pointer /= 0)
-                   nwlt = nwlt + 1
-                   CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt ) ! setting indx for inverse mapping
+                   nwlt_l = nwlt_l + 1
+                   CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt_l ) ! setting indx for inverse mapping
                    CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                    c_pointer = c_pointer1
                 END DO
@@ -1443,8 +1428,8 @@ CONTAINS
                    CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
                    IF(ii > 0) THEN
                       DO WHILE(c_pointer /= 0)
-                         nwlt = nwlt + 1
-                         CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt ) ! setting indx for inverse mapping
+                         nwlt_l = nwlt_l + 1
+                         CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt_l ) ! setting indx for inverse mapping
                          CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                          c_pointer = c_pointer1
                       END DO
@@ -1459,7 +1444,7 @@ CONTAINS
        END DO
        
        nwlt_intrnl = Nwlt_lev(j_lev,0)
-       nwlt_bnd = nwlt - Nwlt_lev(j_lev,0)
+       nwlt_bnd = nwlt_l - Nwlt_lev(j_lev,0)
     END IF
     !
     ! END OF ----- Setting nwlt, Nwlt_lev, and inverse mapping ----------------------
@@ -1469,8 +1454,8 @@ CONTAINS
     ! OLEG: note this block can be reactivated or made as an optional for identical ordering of grid points 
     ! for different databses.  This can be used for test suite.
 !!$    i_p_prd(0) = 1
-!!$    PRINT *, 'nwlt_before=', nwlt
-!!$    nwlt=0
+!!$    PRINT *, 'nwlt_before=', nwlt_l
+!!$    nwlt_l=0
 !!$    DO j =1, j_lev
 !!$       i_p_prd(1:dim) = mxyz(1:dim)*2**(j-1) + 1-prd(1:dim)
 !!$       DO i =1, dim
@@ -1484,16 +1469,16 @@ CONTAINS
 !!$             IF(c_pointer /= 0) THEN
 !!$                CALL DB_test_if_in_sig_list_by_pointer( c_pointer, ii )
 !!$                IF (ii.NE.0) THEN
-!!$                   nwlt=nwlt+1
-!!$                   !PRINT *, nwlt, ixyz(1:dim)*2**(j_lev-j)
-!!$                   CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt ) ! setting indx for inverse mapping
+!!$                   nwlt_l=nwlt_l+1
+!!$                   !PRINT *, nwlt_l, ixyz(1:dim)*2**(j_lev-j)
+!!$                   CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt_l ) ! setting indx for inverse mapping
 !!$                END IF
 !!$             END IF
 !!$          END IF
 !!$       END DO
-!!$       PRINT *, 'nwlt_lev=', nwlt
+!!$       PRINT *, 'nwlt_lev=', nwlt_l
 !!$    END DO
-!!$    PRINT *, 'nwlt_after=', nwlt
+!!$    PRINT *, 'nwlt_after=', nwlt_l
     !????????????????????????
 
 
@@ -1509,9 +1494,9 @@ CONTAINS
        CALL set_xx (xx,h,nxyz,MAXVAL(nxyz(1:dim)),j_lev)
     END IF
 
-    IF(nwlt /= nwlt_old ) then
+    IF(nwlt_l /= nwlt_old_l ) then
        IF(ALLOCATED(x)) DEALLOCATE(x)
-       ALLOCATE(x(1:nwlt,1:dim))
+       ALLOCATE(x(1:nwlt_l,1:dim))
        x=0.0_pr  
     END IF
 
@@ -1536,7 +1521,7 @@ CONTAINS
 
     ! test if the grid is new
     new_grid = .TRUE.                              ! default case of nwlt_old != nwlt
-    IF (nwlt_old == nwlt .AND. ireg /= 0) THEN     ! otherwise test pos_old bit for each node
+    IF (nwlt_old_l == nwlt_l .AND. ireg /= 0) THEN     ! otherwise test pos_old bit for each node
        new_grid=.FALSE.
        LOOP_J: DO j = 1, j_mx
           DO wlt_type = MIN(j-1,1),2**dim - 1
@@ -1570,8 +1555,8 @@ CONTAINS
     j_full = 1
     
 
-    WRITE (*,'("ireg=",I1,", j_lev=",I3,", nwlt/old=",I8,"/",I8,", new_grid=",L)') &
-         ireg, j_lev, nwlt, nwlt_old, new_grid
+    WRITE (*,'("ireg=",I1,", j_lev=",I3,", nwlt/old=",I8,"/",I8)') &
+         ireg, j_lev, nwlt_l, nwlt_old_l
     !PAUSE
 
   END SUBROUTINE indices_tree

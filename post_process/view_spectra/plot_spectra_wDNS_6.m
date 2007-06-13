@@ -1,4 +1,4 @@
-function plot_spec_tst340_newgdm(the_title,fig_num,DNSfull_spectra_file,DNSfilt_spectra_file,DNSlegend_str,...
+function plot_spec_tst340_newgdm(the_title,fig_num,DNSfull_spectra_file,DNSfilt_spectra_file1,DNSfilt_spectra_file2,DNSlegend_str,...
       RUN_spectra_file,RUN_legend_str,RUN2_spectra_file,RUN2_legend_str,...
       RUN3_spectra_file,RUN3_legend_str,RUN4_spectra_file,RUN4_legend_str,...
       RUN5_spectra_file,RUN5_legend_str,RUN6_spectra_file,RUN6_legend_str)
@@ -35,7 +35,7 @@ plotfilename = 'SCALES_Cdyn_consadj_256_filtDNS'
 plotDir ='./'
 
 % Plot line width
-lw = 2
+global lw;
 
 %manually find closest station
 %f = load(['C:/dan/research/wavelet_code/results.saved/JOT.SCALES_final340.run/decay.g128.dns.tst340dan..turbstats']);
@@ -49,7 +49,7 @@ last=0
 %   last = 1
 %end
 
-manual_spectra(RUN_spectra_file,fig_num,RUN_legend_str,last,do_k5_3,minspec_x, maxspec_x, minspec, maxspec,maxw,plotDir, plotfilename,lspec(3,:),1)
+manual_spectra(RUN_spectra_file,fig_num,RUN_legend_str,last,do_k5_3,minspec_x, maxspec_x, minspec, maxspec,maxw,plotDir, plotfilename,lspec(4,:),1)
  figure(fig_num);hold on;               
 
  if exist('RUN2_spectra_file')
@@ -58,7 +58,7 @@ manual_spectra(RUN_spectra_file,fig_num,RUN_legend_str,last,do_k5_3,minspec_x, m
      else
          last = 1;
      end
-     manual_spectra(RUN2_spectra_file,fig_num,RUN2_legend_str,last,do_k5_3,minspec_x, maxspec_x, minspec, maxspec,maxw,plotDir, plotfilename,lspec(4,:),1)
+     manual_spectra(RUN2_spectra_file,fig_num,RUN2_legend_str,last,do_k5_3,minspec_x, maxspec_x, minspec, maxspec,maxw,plotDir, plotfilename,lspec(5,:),1)
      figure(fig_num);hold on;
  end
 
@@ -68,7 +68,7 @@ manual_spectra(RUN_spectra_file,fig_num,RUN_legend_str,last,do_k5_3,minspec_x, m
      else
          last = 1;
      end
-     manual_spectra(RUN3_spectra_file,fig_num,RUN3_legend_str,last,do_k5_3,minspec_x, maxspec_x, minspec, maxspec,maxw,plotDir, plotfilename,lspec(5,:),1)
+     manual_spectra(RUN3_spectra_file,fig_num,RUN3_legend_str,last,do_k5_3,minspec_x, maxspec_x, minspec, maxspec,maxw,plotDir, plotfilename,lspec(6,:),1)
      figure(fig_num);hold on;
  end
 
@@ -78,7 +78,7 @@ manual_spectra(RUN_spectra_file,fig_num,RUN_legend_str,last,do_k5_3,minspec_x, m
      else
          last = 1;
      end
-     manual_spectra(RUN4_spectra_file,fig_num,RUN4_legend_str,last,do_k5_3,minspec_x, maxspec_x, minspec, maxspec,maxw,plotDir, plotfilename,lspec(6,:),1)
+     manual_spectra(RUN4_spectra_file,fig_num,RUN4_legend_str,last,do_k5_3,minspec_x, maxspec_x, minspec, maxspec,maxw,plotDir, plotfilename,lspec(7,:),1)
      figure(fig_num);hold on;
  end
 
@@ -88,18 +88,18 @@ manual_spectra(RUN_spectra_file,fig_num,RUN_legend_str,last,do_k5_3,minspec_x, m
      else
          last = 1;
      end
-     manual_spectra(RUN5_spectra_file,fig_num,RUN5_legend_str,last,do_k5_3,minspec_x, maxspec_x, minspec, maxspec,maxw,plotDir, plotfilename,lspec(7,:),1)
+     manual_spectra(RUN5_spectra_file,fig_num,RUN5_legend_str,last,do_k5_3,minspec_x, maxspec_x, minspec, maxspec,maxw,plotDir, plotfilename,lspec(8,:),1)
      figure(fig_num);hold on;
  end
 
  if exist('RUN6_spectra_file')
      last = 1;% last Add k^-5/3
-     manual_spectra(RUN6_spectra_file,fig_num,RUN6_legend_str,last,do_k5_3,minspec_x, maxspec_x, minspec, maxspec,maxw,plotDir, plotfilename,lspec(8,:),1)
+     manual_spectra(RUN6_spectra_file,fig_num,RUN6_legend_str,last,do_k5_3,minspec_x, maxspec_x, minspec, maxspec,maxw,plotDir, plotfilename,lspec(9,:),1)
      figure(fig_num);hold on;
  end
 
 %Add_Spectral_DNS_spectra(station,fig,full_spectra_file,filt_spectra_file,legend_str)
-Add_Spectral_DNS_spectra(fig_num,DNSfull_spectra_file,DNSfilt_spectra_file,DNSlegend_str)
+Add_Spectral_DNS_spectra(fig_num,DNSfull_spectra_file,DNSfilt_spectra_file1,DNSfilt_spectra_file2,DNSlegend_str)
 
 set(gca,'FontSize',24); %24 good for including in 2 col tex output
 set(gca,'FontName','Times')
