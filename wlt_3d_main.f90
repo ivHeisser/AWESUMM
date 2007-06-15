@@ -398,7 +398,7 @@ PROGRAM wavelet_transform
 
 		! what about the scales no model or cvs cases.. we still want the run time stats..
 		IF(print_SGS_stats .OR. sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, 0)
-        CALL user_stats(u, j_mn, 0)
+        CALL user_stats(u, j_mn, 1)
         
         !
         ! Check Exact Solution if it exists before adapting grid. This will always show zero in the case  
@@ -822,7 +822,7 @@ print*, 't ', t, 'and iwrite ', iwrite
      !
 	 !CALL resolved_stats(u, j_mn, 0)
 	 IF(print_SGS_stats .OR. sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, 0)
-     CALL user_stats(u ,j_mn, 1)
+     CALL user_stats(u ,j_mn, 0)
 
 
      !************ Forward Wavelet Transform ****************

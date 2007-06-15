@@ -41,6 +41,8 @@ CONTAINS
     
     IF(ALLOCATED(vMask)) DEALLOCATE(vMask)
     ALLOCATE(vMask(1:n,1:dim))
+    IF(ALLOCATED(vMaskg)) DEALLOCATE(vMaskg)
+    ALLOCATE(vMaskg(1:n))
 
     IF(ALLOCATED(v_back)) DEALLOCATE(v_back)
     ALLOCATE(v_back(1:n,1:dim))
@@ -154,11 +156,12 @@ CONTAINS
        IF (coef(i) > eps_hyper/2.0_pr) mask(i) = 1.0_pr
     END DO
 
+    vMaskg = mask
     vMask(1:nwlt,1:dim) = MIN(1.0_pr,maxima_filter(uh, nwlt,neq))
-!!$    DO i=1,dim
-!!$       CALL local_lowpass_filt (vMask(1:nwlt,i), j_lev, nwlt, 1, 1, 1, 1, 1, .FALSE. )
-!!$       CALL local_lowpass_filt (vMask(1:nwlt,i), j_lev, nwlt, 1, 1, 1, 1, 1, .FALSE. )
-!!$    END DO
+    DO i=1,dim
+!       CALL local_lowpass_filt (vMask(1:nwlt,i), j_lev, nwlt, 1, 1, 1, 1, 1, .FALSE. )
+       CALL local_lowpass_filt (vMask(1:nwlt,i), j_lev, nwlt, 1, 1, 1, 1, 1, .FALSE. )
+    END DO
 
     DO i=1,dim
        vMask(1:nwlt,i) = vMask(1:nwlt,i)*mask
@@ -240,11 +243,11 @@ CONTAINS
     F = uh
     CALL c_diff_fast(F(1:n,1:neq), du(1:neq,:,:), d2u(1:neq,:,:), j_lev, n, 0, 11, neq, 1, neq) 
     DO i=1,neq
-       IF ( scl_mask(i) ) THEN
+!       IF ( scl_mask(i) ) THEN
           delta_k(i,1:n,1:dim) = 2.0_pr*MAX(eps_hyper,h_arr(1:dim,1:n)*ABS(du(i,1:n,1:dim)))
           highpass(i,1:n,1:dim) = ABS(d2u(i,1:n,1:dim))*h_arr(1:dim,1:n)**2
           coef(1:n,1:dim) = MAX(coef(1:n,1:dim),highpass(i,1:n,1:dim)/delta_k(i,1:n,1:dim))
-       END IF
+!       END IF
     END DO
 
     maxima_filter = coef
@@ -400,9 +403,9 @@ MODULE user_case
   !
   ! case specific variables
   !
-  INTEGER n_var_pressure, n_var_reaction, n_var_heat
+  INTEGER n_var_pressure, n_var_reaction, n_var_heat, n_var_vMask
   REAL (pr) :: delta, gamma, radius
-  REAL (pr) :: Bhat, E_act, qHeat ! Reaction variables
+  REAL (pr) :: Bhat, E_act, qHeat, qDepos ! Reaction variables
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, esle Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhsdiag
 
@@ -447,7 +450,7 @@ CONTAINS
     n_var_pressure  = n_var_time_levels + 3 !pressure
     n_var_reaction = n_var_time_levels + 2 ! Reaction rate
     n_var_heat = n_var_time_levels + 1 ! Heat addition
-
+    n_var_vMask = n_var_time_levels + 5
     !
     !--Allocate logical arrays 
     !  Must be done after setting number of different types of variables
@@ -474,6 +477,7 @@ CONTAINS
        WRITE (u_variable_names(8), u_variable_names_fmt) 'Temperature'
        WRITE (u_variable_names(9), u_variable_names_fmt) 'vMask'
 
+
     !
     ! setup logical variable mapping arrays
     ! This defined which variables are used for adaptation, Which need to be interpololated to the new grid at 
@@ -485,9 +489,9 @@ CONTAINS
     ! setup which components we will base grid adaptation on.
     !
     n_var_adapt = .FALSE. !intialize
-    n_var_adapt(1:n_var_heat,0)     = .TRUE. !--Initially adapted variables at first time level
+    n_var_adapt(1:n_var_reaction,0)     = .TRUE. !--Initially adapted variables at first time level
 
-    n_var_adapt(1:n_var_heat,1)     = .TRUE. !--After first time step adapt on 
+    n_var_adapt(1:n_var_reaction,1)     = .TRUE. !--After first time step adapt on 
 
     !--integrated variables at first time level
 
@@ -1267,10 +1271,73 @@ CONTAINS
     INTEGER , INTENT (IN) :: startup_flag
     INTEGER , INTENT (IN) :: j_mn 
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
+    REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+    INTEGER :: i, status
+    REAL (pr) :: qChem, xPos
+    REAL (pr), DIMENSION (nwlt,dim) :: pMask
+    CHARACTER (LEN=256)  :: qFileName, fileName
+
+    CALL get_all_local_h (h_arr)
 !
 ! Generate statisitics with variables previously defined in this module
 !
 
+!
+! Integrate chemical heat release and save in file
+!
+
+    qChem = 0.0_pr
+    DO i=1,nwlt
+       qChem = qChem + h_arr(1,i)*u(i,6)
+    END DO
+
+    print*, '*********************************************'
+    print*, 'qHeat: ', qChem
+     qFileName = 'results/'//TRIM(file_gen)//'qChem.txt'
+
+    IF (startup_flag) THEN
+       OPEN (UNIT=20,FILE=qFileName,ACTION='WRITE',FORM='FORMATTED',STATUS='UNKNOWN',IOSTAT=status)
+    ELSE
+       OPEN (UNIT=20,FILE=qFileName,ACTION='WRITE',FORM='FORMATTED',STATUS='UNKNOWN',POSITION='APPEND', IOSTAT=status)
+    END IF
+
+  IF(status == 0) THEN
+     WRITE (*,FMT=100,IOSTAT=status) t, qChem
+     WRITE (UNIT=20,FMT=100) t, qChem
+100 FORMAT ( es10.4, 2x, es10.4 )
+  END IF
+  
+  CLOSE (20)
+
+
+
+
+    fileName = 'results/'//TRIM(file_gen)//'pPoints.txt'
+
+    IF (startup_flag) THEN
+       OPEN (UNIT=30,FILE=fileName,ACTION='WRITE',FORM='FORMATTED',STATUS='UNKNOWN',IOSTAT=status)
+       CLOSE (UNIT=30,STATUS='DELETE')
+       OPEN (UNIT=30,FILE=fileName,ACTION='WRITE',FORM='FORMATTED',STATUS='NEW',IOSTAT=status)
+    ELSE
+       OPEN (UNIT=30,FILE=fileName,ACTION='WRITE',FORM='FORMATTED',STATUS='UNKNOWN',POSITION='APPEND', IOSTAT=status)
+    END IF
+
+!    pMask = maxima_filter(u(:,n_var_pressure),nwlt,1)
+!    IF(ALLOCATED(vMaskg)) pMask(:,1) = pMask(:,1)*vMaskg
+  IF(status == 0) THEN
+     DO i=1,nwlt
+           IF (u(i,n_var_vMask) > 0.9_pr) THEN
+!           IF (pMask(i,1) > 0.9_pr) THEN
+              WRITE (UNIT=30,FMT=200) x(i,1), t
+200           FORMAT ( es10.4, 2x, es10.4 )
+           END IF
+     END DO
+  END IF
+  
+  CLOSE (30)
+
+    print*, '*********************************************'
+ 
 
   END SUBROUTINE user_stats
 
@@ -1313,6 +1380,7 @@ CONTAINS
   call input_real ('Bhat',Bhat,'stop',' Bhat: Reaction pre-exponential factor')
   call input_real ('E_act',E_act,'stop',' E_act: Reaction activation Energy')
   call input_real ('qHeat',qHeat,'stop',' qHeat: Heat of reaction')
+  call input_real ('qDepos',qDepos,'stop',' qDepos: Magnitude of thermal deposition increase')
 
 
   call input_real ('eps_high',eps_high,'stop',' eps_high: error upper bound')
@@ -1337,12 +1405,13 @@ CONTAINS
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     REAL (pr), DIMENSION (nwlt) :: u_mod
-    REAL (pr), DIMENSION (1,nwlt,dim) :: du, d2u
+    REAL (pr), DIMENSION (nwlt,dim) :: du, d2u
     REAL (pr), DIMENSION (nwlt) :: Fy,c, We
     INTEGER :: i,j,k,ie,meth
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr) :: hhx
     
+    CALL get_all_local_h (h_arr)
 
     IF(.NOT. flag) THEN
        c = SQRT( gamma*(gamma-1.0_pr)* &
@@ -1543,7 +1612,7 @@ FUNCTION heat_addition (n, t)
   z_i = (xL+xR)/2.0_pr
   f_s = 0.7_pr*(tanh(5.0_pr*(t-t_init))-tanh(5.0_pr*(t-t_final)))
 
-  heat_addition = 3.0_pr*f_s*COS(pi/4.0_pr*(z_i-x(:,1))) &
+  heat_addition = qDepos*3.0_pr*f_s*COS(pi/4.0_pr*(z_i-x(:,1))) &
        *0.5_pr*(sign(1.0_pr,(x(:,1)-xL))-sign(1.0_pr,(x(:,1)-xR)))
   
   

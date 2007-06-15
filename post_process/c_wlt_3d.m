@@ -26,11 +26,11 @@ global mrkcl mrksz
 
 color_scheme = 0 % 0 standard, 1 - for vorticity
 
-if mrkcl == []
+if isempty(mrkcl)
     mrkcl = 'r'
 end
-if mrksz == []
-    mrksz = 0.5
+if isempty(mrksz)
+    mrksz = 1
 end
     
 
@@ -157,6 +157,7 @@ if ifig ~= 3     % ~= not equal to
         n_time_levels = arr(6*(n_wlt_fmly+1)+2+4*dim+9)
         dummyInteger = fread(fid,2,'int32');
         arr = fread(fid,2,'double');
+	dummyInteger = fread(fid,1,'int32');% read fortran record end/beginning
         t = arr(1)
         dt = arr(2)
     else  %-------------------- reading formated file !NOT updaed yet
@@ -212,15 +213,18 @@ if ifig ~= 3     % ~= not equal to
     %
     
     if form == 0  %------------------- reading unformated file
-        dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning
-        xxyz(:,1:dim)=fread(fid,nxyz(1:dim)+1,'double');
-%        dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
+       xxyz=zeros(max(nxyz)+1,dim);
+       for idim=1:dim
+          dummyInteger = fread(fid,1,'int32');% read fortran record end/beginning
+	  xxyz(1:nxyz(idim)+1,idim)=fread(fid,nxyz(idim)+1,'double');
+	  dummyInteger = fread(fid,1,'int32');% read fortran record end/beginning 
+        end
 %        yy=fread(fid,nxyz(2)+1,'double');
 %        if(dim == 3 )
 %            dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
 %            zz=fread(fid,nxyz(3)+1,'double');
 %        end
-        dummyInteger = fread(fid,1,'int32'); % read fortran record end
+%        dummyInteger = fread(fid,1,'int32'); % read fortran record end
         nwlt_lev(1:j_lev+1) = 0;
         nread = 0;
         for j = 1:j_lev
@@ -342,7 +346,9 @@ fprintf('max(indx_x) %d\n',max(indx_xyz(:,1)))
 fprintf('min(indx_x) %d\n',min(indx_xyz(:,1)))
     
 
-   xyz(1:nwlt,1:dim)=xxyz(indx_xyz(1:nwlt,1:dim)+1,1:dim);  %Initial lines
+for idim = 1:dim
+   xyz(1:nwlt,idim)=xxyz(indx_xyz(1:nwlt,idim)+1,idim); %Initial lines
+end
 %   x(1:nwlt)=xx(indx_x(1:nwlt)+1);  %Initial lines
 %   y(1:nwlt)=yy(indx_y(1:nwlt)+1);
 %   if(dim == 3 )
@@ -374,7 +380,9 @@ fprintf('min(indx_x) %d\n',min(indx_xyz(:,1)))
         [ii] = find( abs(c( indx_i(nwlt_lev(j)+1:nwlt_lev(j+1)) )) >= eps ); %find internal points >= eps
         if ~isempty( ii )
             len = length(ii);
-            xyzstm(istm+1:istm+len,1:dim)=xxyz(indx_xyz(ii+nwlt_lev(j),1:dim)+1,1:dim); %save the physical x location of the point
+            for idim = 1:dim
+                xyzstm(istm+1:istm+len,idim)=xxyz(indx_xyz(ii+nwlt_lev(j),idim)+1,idim); %save the physical x location of the point
+            end
 %                        ystm(istm+1:istm+len)=yy(indx_y(ii+nwlt_lev(j))+1); %save the physical y location of the point
 %            if( dim == 3) 
 %                stm_indx(istm+1:istm+len,1:3) = [indx_x(ii+nwlt_lev(j))'+1, indx_y(ii+nwlt_lev(j))'+1, indx_z(ii+nwlt_lev(j))'+1 ];
@@ -523,15 +531,15 @@ if( ifig == 2 )
               end
            end
        else
-           plot(xstm,ystm,'o','MarkerEdgeColor',mrkcl,'MarkerFaceColor',mrkcl,'Markersize',mrksz);
-           set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
+           plot(xyzstm(:,1),xyzstm(:,2),'o','MarkerEdgeColor',mrkcl,'MarkerFaceColor',mrkcl,'Markersize',mrksz);
+           set(gca,'xlim',[xyzmin(1),xyzmax(1)],'ylim',[xyzmin(2),xyzmax(2)]);
            %xlabel('x');
            %ylabel('y');
        end
 
     elseif( strcmp(plot_type , 'plot'))
 %           plot(xyzstm(:,1),j_coeff,'o','MarkerEdgeColor',mrkcl,'MarkerFaceColor',mrkcl,'Markersize',mrksz);
-           plot(xyzstm(:,1),j_coeff,'.b','markersize',10);
+           plot(xyzstm(:,1),j_coeff,'.b','markersize',mrksz);
            set(gca,'xlim',[xyzmin(1),xyzmax(1)]);
            %xlabel('x');
            %ylabel('y');
@@ -796,7 +804,7 @@ if( ifig == 3 )
           %  ax1 = axes('position',[l1,b1,w1,h1]);
           %  set(ax1,'fontsize',16); 
         length(u),length(x)
-		plot(x,u,'+-k')
+		plot(x,u,'.k','markersize',mrksz)
    	    umean = mean(u);
 	    ymax=max(u);
 	    du = 0.05*(ymax-umean);					      

@@ -520,7 +520,7 @@ SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
      READ (10)  scl(1:n_var_rst_file); scl_global = scl
      READ (10)  n_var_wlt_fmly(1:n_var_rst_file)  ! 04/03/2006: Oleg's change
 
-     WRITE(*,'( "Reading in iteration:", I3 ,",  t = ", E12.5 )') it, t
+     WRITE(*,'( "Reading in iteration:", I6 ,",  t = ", E12.5 )') it, t
 
      IF(do_restart ) THEN
         ! To restart we need all the velocities from the last

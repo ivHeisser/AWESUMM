@@ -12,10 +12,10 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'detonation0725eLin.'
+file_gen = 'detonation0650b.'
 dimension = 1		#  dim (1,2,3), # of dimensions
 IC_restart = F      #  ICrestart
-IC_restart_station  = 0            #  ICrestart_station, after restart the next station number to use
+IC_restart_station  = 1001            #  ICrestart_station, after restart the next station number to use
 
 IC_from_file = F    # Do a new run with IC from a restart file
 IC_file_fmt = 0	    # IC data file format (0 - native restart file, 1-netcdf, 2-A.Wray in fourier space, 3-simple binary) next line is IC filename
@@ -23,14 +23,14 @@ IC_file_fmt = 0	    # IC data file format (0 - native restart file, 1-netcdf, 2-
 
  
 
-IC_filename = 'znd_adapt1_startup.res'
+IC_filename = 'results/cdetonation0650.1000.res'
 
 
 
 Data_file_format = F    #  T = formatted, F = unformatted
 
 coord_min = 0.0, -.05, -1.0	#  XMIN, YMIN, ZMIN, etc
-coord_max = 100.0, .05, 1.0	#  XMAX, YMAX, ZMAX, etc
+coord_max = 300.0, .05, 1.0	#  XMAX, YMAX, ZMAX, etc
 
 coord_zone_min = -5e+05, -5e+05		# XMINzone, etc
 coord_zone_max = 5e+05, 5e+05		# XMAXzone, etc
@@ -42,13 +42,13 @@ eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt
 Scale_Meth = 1             	# Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
 j_mn_init = 2             	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 9           	#  starts adapting IC by having all the points on this level of resolution
+j_lev_init = 8           	#  starts adapting IC by having all the points on this level of resolution
 j_ICdatafile = 5             	#  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 2             	#  J_MN
-J_MX = 9            	#  J_MX
+J_MX = 8            	#  J_MX
 J_FILT = 20            	#  J_FILT
 
-M_vector = 40,4	#  Mx, etc
+M_vector = 120,4	#  Mx, etc
 periodic = 0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
@@ -67,9 +67,9 @@ BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
 
 time_integration_method = 1 # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
-t_begin = 0.0000e+00   	#  tbeg  
-t_end = 5.0000e+01 	#  tend  
-dt = 1.0000000e-05 	#  dt
+t_begin = 0.0000e+02   	#  tbeg  
+t_end = 13.000e+01 	#  tend  
+dt = 2.0000000e-05 	#  dt
 dtmax = 5.000000e-02 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-01 	#  dtwrite 1.0000000e-02 
@@ -130,21 +130,21 @@ gamma = 1.40000000e-00  # gamma: specific heat ratio
 radius = 0.40000000e-00  # radius: where initial discontinuity lies
 
 # Hyperbolic solver variables
-eps_hyper = 1.00000e-03	# eps_hyper: should be same as eps
-eps_low = 1.00000e-03	# eps_low: lower bound error threshold
+eps_hyper = 1.00000e-04	# eps_hyper: should be same as eps
+eps_low = 1.00000e-04	# eps_low: lower bound error threshold
 eps_high = 1.0000e-02	# eps_high: upper bound error threshold
 limiter = 2		# limiter: For artificial dissipation, 0 adds most, 2 adds least	
 
 # Reaction variables
-Bhat = 1.5000000e+01	# Bhat: Reaction pre-exponential factor
-E_act = 0.07250e-00	# E_act: Reaction activation energy
+Bhat = 1.500000e+01	# Bhat: Reaction pre-exponential factor
+E_act = 0.0650000e-00	# E_act: Reaction activation energy
 qHeat = 6.0000000e+00	# qHeat: Heat of reaction
-
+qDepos = 1.00000e+00	# qDepos: Magnitude of increase in heat deposition 
 
 # Heat addition variables
 xL = 1.0000000e+00	# xL: Left boundary for heat addition
 xR = 5.0000000e+00	# xR: Right boundary for heat addition
 t_init = 5.000000e-01	# t_init: Time for heat addition to start
-t_final = 1.000000e+01	# t_final: Time for heat addition to stop
+t_final = 10.0000e+00	# t_final: Time for heat addition to stop
 #t_init = 1.000000e-01	# t_init: Time for heat addition to start
 #t_final = 1.000000e-00	# t_final: Time for heat addition to stop

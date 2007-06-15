@@ -24,7 +24,8 @@ HDFINC    = /usr/local/hdf.4.1r5-linux/include
 # LINUX ifc INTEL compiler
  
 #set the compiler name
-FC	=	ifort
+#FC	=	ifort
+FC	=	/opt/intel/fc/9.1.036/bin/ifort
 FC77    =       $(FC)
 #
 # Flags for if8 compiler
@@ -44,8 +45,8 @@ FC77    =       $(FC)
 #
 #optimized no debugging
 # 
-#FFLAGS   =         -w95  -extend_source  -cm -tpp7  -xT -O3   -Vaxlib  -cpp 
-#F77FLAGS   =       -w95 -w90 -cm -tpp7 -xT -O3 -Vaxlib -cpp
+FFLAGS   =         -w95  -extend_source  -cm -tpp7  -xT -O3   -Vaxlib  -cpp 
+F77FLAGS   =       -w95 -w90 -cm -tpp7 -xT -O3 -Vaxlib -cpp
 #
 #unoptimized with debugging
 # 
@@ -53,8 +54,8 @@ FC77    =       $(FC)
 #F77FLAGS   =       -w95 -w90 -cm -tpp7   -g -tpp7 -O0 -Vaxlib -C -cpp
 #
 #extra run time checks
-FFLAGS   =      -w95  -extend_source  -cm -tpp7 -axT -O0  -g -Vaxlib -cpp -check noarg_temp_created
-F77FLAGS   =        -w95 -w90  -cm -tpp7 -axT -O0  -g -cpp -check noarg_temp_created
+#FFLAGS   =      -w95  -extend_source  -cm -tpp7 -xT -O0  -g -Vaxlib -cpp -check noarg_temp_created
+#F77FLAGS   =        -w95 -w90  -cm -tpp7 -xT -O0  -g -cpp -check noarg_temp_created
 #
 #just debugging
 #FFLAGS   =      -w95  -extend_source  -cm  -xT -O0  -g -cpp     
