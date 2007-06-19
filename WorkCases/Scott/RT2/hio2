@@ -1,0 +1,50 @@
+
+    !-- Form right hand side of Navier-Stokes Equations
+    !
+    IF(NS) THEN 
+       DO i = 1, dim
+          v(:,i) = u_integrated(:,1+i) / u_integrated(:,1) ! u_i
+       END DO
+       !v(:,dim+1) = gamma* p / u_integrated(:,1)  ! T
+       v(:,dim+1) = T  ! T
+       v(:,dim+2) = Y1 ! Y1
+       CALL c_diff_fast(v, du(1:dim+2,:,:), d2u(1:dim+2,:,:), j_lev, ng, meth, 10, dim+2, 1,dim+2) ! du_i/dx_j & dT/dx_j
+       !mu(:) = v(:,dim+1)**alpha/Re  ! viscosity / thermal conductivity
+       p(:) = du(1,:,1) !reuse of a variable
+       DO i = 2, dim
+          p(:) = p(:) + du(i,:,i) !du_i/dx_i
+       END DO
+       DO j = 1, dim
+          DO i = 1, dim
+             F(:,i+1,j) = F(:,i+1,j) - mu(:)/Re*( du(i,:,j)+du(j,:,i) )! rho*u_i*u_j - 2*mu*S_ij/Re  
+          END DO
+          F(:,j+1,j) = F(:,j+1,j) + 2.0_pr/3.0_pr*mu(:)/Re*p(:) ! rho*u_i*u_j - tau_ij/Re  [ tau_ij = 2*mu*( S_ij - 2/3*S_kk*delta_ij ) ] 
+          DO i = 1, dim
+             F(:,dim+2,j) =  F(:,dim+2,j) - mu(:)/Re*( du(i,:,j)+du(j,:,i) )*v(:,i) ! (e+p)*u_j - u_i*2*mu*S_ij/Re 
+          END DO
+                          ! (e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pr [ q_j = mu dT/dx_j ]
+          F(:,dim+2,j) =  F(:,dim+2,j) + 2.0_pr/3.0_pr*mu(:)/Re*p(:)*v(:,j) - kk/Re/Pra*du(dim+1,:,j)! mu(:)/Pra/(gamma-1.0_pr)*du(dim+1,:,j)
+          F(:,dim+2,j) =  F(:,dim+2,j) - 1.0_pr/Re/Sc* u_integrated(:,1)*(h1*bD(1+Nspec*(j-1))*du(dim+2,:,j)-h2*bD(2+Nspec*(j-1))*du(dim+2,:,j))
+          F(:,dim+3,j) =  F(:,dim+3,j) - 1.0_pr/Re/Sc* u_integrated(:,1)*bD(1+Nspec*(j-1))*du(dim+2,:,j)
+       END DO
+    END IF
+    
+    user_rhs = 0.0_pr
+    shift = (dim+1)*ng   
+    user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)-1.0_pr/Fr**2*(u_integrated(:,dim+3)*(gr(1+Nspec*(j-1))-gr(2+Nspec*(j-1)))+u_integrated(:,1)*gr(2+Nspec*(j-1)))
+    DO j = 1, dim
+       CALL c_diff_fast(F(:,1:dim+2,j), du(1:dim+2,:,:), d2u(1:dim+2,:,:), j_lev, ng, meth, 10, dim+2, 1, dim+2) ! du(i,:,k)=dF_ij/dx_k
+       DO i = 1, dim+3
+          shift=(i-1)*ng
+          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - du(i,:,j)  ! -dF_ij/dx_j
+       END DO
+       shift = (j)*ng
+       user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - 1.0_pr/Fr**2*(u_integrated(:,dim+3)*(gr(1+Nspec*(j-1))-gr(2+Nspec*(j-1)))+u_integrated(:,1)*gr(2+Nspec*(j-1))) !gravity term
+       shift = (dim+1)*ng
+       user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - 1.0_pr/Fr**2*(Y1*u_integrated(:,j+1)*(gr(1+Nspec*(j-1))-gr(2+Nspec*(j-1)))+u_integrated(:,j+1)*gr(2+Nspec*(j-1))) !gravity term 
+    END DO
+
+    !---------------- Algebraic BC are set up in user_algebraic_BC and they autmatically overwrite evolution BC
+
+  END FUNCTION user_rhs
+
