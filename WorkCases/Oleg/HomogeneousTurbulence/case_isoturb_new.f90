@@ -3,6 +3,7 @@ MODULE user_case
   ! Case isotropic decaying turbulence
   ! Dan Goldstein 11/30/2004
   ! Updated for use with Crank Nicholson time integration format 3/10/2005, Dan Goldstein
+  ! Linear forcing 06/26/2007
 
   USE precision
   USE elliptic_vars
@@ -38,6 +39,8 @@ MODULE user_case
   INTEGER n_var_modVel     ! location of velocity magnitude
 
   LOGICAL   :: adaptMagVort, adaptNormS, adaptMagVel
+
+  REAL (pr) :: Cf
 
 CONTAINS
 
@@ -210,6 +213,13 @@ CONTAINS
   call input_real ('nu',nu,'stop', &
        ' nu: viscosity')
 
+!------------- check for the future Oleg
+!   call input_logical ('ExplicitFilter', ExplicitFilter, 'stop', &
+!       ' ExplicitFilter !apply grid filter as an explicit filter each time step')
+
+!   call input_logical ('ExplicitFilterNL', ExplicitFilterNL, 'stop', &
+!       ' ExplicitFilterNL !apply grid filter as an explicit filter to the non-linear term')
+
    call input_logical ('adaptMagVort',adaptMagVort,'stop', &
        '  adaptMagVort, Adapt on the magnitude of vorticity')
 
@@ -218,6 +228,10 @@ CONTAINS
 
    call input_logical ('adaptMagVel',adaptMagVel,'stop', &
        '  adaptMagVel, Adapt on the magnitude of velocity')
+
+   Cf = 0.0_pr
+   call input_real ('Cf',Cf,'default', &
+       ' Cf: linear forcing coefficient')
 
   END SUBROUTINE  user_read_input
 
@@ -555,7 +569,7 @@ CONTAINS
           shift=(ie-1)*ng
           !CALL c_diff_fast(u_integrated(shift+1:shift+ng), du, d2u, j_lev, ng, 1, 11, 1, 1, 1)
           user_rhs(shift+1:shift+ng) = - (u_integrated(:,1)+Umn(1))*du(ie,:,1) - &
-               (u_integrated(:,2)+Umn(2))*du(ie,:,2) + nu*SUM(d2u(ie,:,:),2) - dp(:,ie)
+               (u_integrated(:,2)+Umn(2))*du(ie,:,2) + nu*SUM(d2u(ie,:,:),2) - dp(:,ie) + Cf*u_integrated(:,ie)
        END DO
     ELSE IF (dim==3) THEN
        DO ie = 1, 3
@@ -563,7 +577,7 @@ CONTAINS
           !CALL c_diff_fast(u_integrated(shift+1:shift+ng), du, d2u, j_lev, nwlt, 1, 11, 1, 1, 1)
           user_rhs(shift+1:shift+ng) = - (u_integrated(:,1)+Umn(1))*du(ie,:,1) - (u_integrated(:,2)+Umn(2))*du(ie,:,2) - &
                (u_integrated(:,3)+Umn(3))*du(ie,:,3) &
-               + nu*SUM(d2u(ie,:,:),2) - dp(:,ie)
+               + nu*SUM(d2u(ie,:,:),2) - dp(:,ie) + Cf*u_integrated(:,ie)
 
           !PRINT *,'user_rhs ie MINMAX(user_rhs(shift+1:shift+ng))', ie, &
           !  MINVAL( user_rhs(shift+1:shift+ng)), MAXVAL(user_rhs(shift+1:shift+ng))
@@ -576,7 +590,6 @@ CONTAINS
 
 
     !--Set operator on boundaries
-	!Oleg this needs to be removed,. old feature
     IF(SUM(nbnd) /= 0) CALL user_algebraic_BC_rhs (user_rhs, ne, ng, j_lev)
   
 END FUNCTION user_rhs
@@ -639,7 +652,8 @@ END FUNCTION user_rhs
                nu*SUM(d2u(ie,:,:),2)
 
           !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
-          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - u(:,1)*du(ne+ie,:,1) - u(:,2)*du(ne+ie,:,2) 
+          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - u(:,1)*du(ne+ie,:,1) - u(:,2)*du(ne+ie,:,2) &
+                              + Cf*u(:,ie)
        END DO
     ELSE IF (dim==3) THEN
        DO ie = 1, 3
@@ -652,7 +666,7 @@ END FUNCTION user_rhs
 
           !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
           user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - u(:,1)*du(ne+ie,:,1) - u(:,2)*du(ne+ie,:,2) &
-               - u(:,3)*du(ne+ie,:,3)
+               - u(:,3)*du(ne+ie,:,3) + Cf*u(:,ie)
        END DO
        
        IF(sgsmodel /= 0) CALL SGS_Drhs (user_Drhs, u, u_prev, du, d2u, meth)
@@ -689,7 +703,7 @@ END FUNCTION user_rhs
 
           !CALL c_diff_diag(u(shift+1:shift+ng), du, d2u, j_lev, ng, meth, meth, 11)
           user_Drhs_diag(shift+1:shift+ng) = - (u_prev_timestep(1:ng)+Umn(1))*du(:,1) -&
-               (u_prev_timestep(ng+1:2*ng)+Umn(2))*du(:,2) + nu*SUM(d2u,2)
+               (u_prev_timestep(ng+1:2*ng)+Umn(2))*du(:,2) + nu*SUM(d2u,2) + Cf
 
           !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
           user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie,:,ie)
@@ -701,7 +715,7 @@ END FUNCTION user_rhs
           !CALL c_diff_diag(u(shift+1:shift+ng), du, d2u, j_lev, ng, meth, meth, 11)
           user_Drhs_diag(shift+1:shift+ng) = - (u_prev_timestep(1:ng)+Umn(1))*du(:,1) -&
                (u_prev_timestep(ng+1:2*ng)+Umn(2))*du(:,2) - &
-               (u_prev_timestep(2*ng+1:3*ng)+Umn(3))*du(:,3) + nu*SUM(d2u,2)
+               (u_prev_timestep(2*ng+1:3*ng)+Umn(3))*du(:,3) + nu*SUM(d2u,2) + Cf
 
           !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
           user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie,:,ie)
