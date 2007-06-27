@@ -56,7 +56,8 @@ PROGRAM int2
        COORD_INTEGER, MAKE_TETRAHEDRA, &         !
        CGNS_OUTPUT                               !
   REAL*8,ALLOCATABLE :: xx_c(:)                  ! coordinates to pass to C subroutines
-  
+  REAL (pr), POINTER :: du(:,:,:), d2u(:,:,:)    ! derivative du(ie,nwlt,dim)
+  LOGICAL :: TREE_EXISTS                         ! temporal marker
 
   IF( iargc() < 1 ) THEN
      CALL usage_int
@@ -109,6 +110,17 @@ PROGRAM int2
   !   c_wlt_trns_mask() will perform inverse transform;
   !   DB_finalize() will clean the initialized database )
   CALL aux_0 ( TRANSFORM_TO_REAL )
+  
+  ! find first derivative
+  ! (required for 3-rd order interpolation)
+  IF (INTERPOLATION_ORDER.EQ.1) THEN
+     ALLOCATE ( du(1:n_var,1:nwlt,1:dim) )
+     ALLOCATE ( d2u(1:n_var,1:nwlt,1:dim) )
+     CALL aux_01( du, d2u, n_var  )
+     DO i=1,n_var
+        u(1:nwlt,i) = du(i,1:nwlt,1) ! u=du/dx
+     END DO
+  END IF
   
   WRITE (*,'("-------------------------------------------------")')
   DO i=1,n_var
@@ -195,8 +207,10 @@ PROGRAM int2
         WRITE (*,'(E12.5,X,100E12.5)') xarray(1,i), farray(1,i)
      END DO
   END IF
-
+  
   DEALLOCATE (xx_c)
+  IF (INTERPOLATION_ORDER.EQ.1) &
+       DEALLOCATE ( du )
   CALL clean_input_array
   
 END PROGRAM int2

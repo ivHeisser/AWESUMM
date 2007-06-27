@@ -13,10 +13,8 @@ FTAR =  cvzf
 # if we do not set it to NO (LEAVE NO SPACES)
 
 SUPPORT_HDF=NO
-HDFLIBDIR = /usr/local/hdf.4.1r5-linux/lib
-# Location of HDF library
-HDFINC    = /usr/local/hdf.4.1r5-linux/include
-# Location of HDF includes
+HDFLIBDIR = /usr/local/netcdf/lib
+HDFINC    = /usr/local/netcdf/include
 
 # CGNS library has been compiled on scales with "--with-fortran=LOWERCASE --enable-lfs"
 SUPPORT_CGNS=YES

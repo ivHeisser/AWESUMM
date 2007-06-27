@@ -20,6 +20,7 @@
 #include "cgnslib.h"     // for res2vis CGNS output
 #endif
 
+#define EBUG_AMR         // internal debugging flag
 
 /*
   Data will be written in VTK binary or ASCI
@@ -151,6 +152,7 @@ void AMR::write_amr_cgns (const char* c) {
     index_base,                    // CGNS base index
     index_zone,                    // CGNS zone index
     index_coord,                   // CGNS coordinate index
+    index_coord_y,                 // CGNS coordinate index
     index_section,                 // CGNS section index
     index_solution,                // CGNS solution index
     cell_dim,                      // Dimension of the cells; 3 for volume cells, 2 for surface cells.
@@ -169,6 +171,12 @@ void AMR::write_amr_cgns (const char* c) {
 
   // count the number of points
   set_points_plot3d (0);
+#ifdef EBUG_AMR
+  printf ("%d ",size);
+#endif
+  printf ("points ... ");
+  fflush (stdout);
+
   float *arrayf = (float*) calloc ( size*3, sizeof(float) );
   float *variables = (float*) malloc ( sizeof(float)*size*(g->VAL_NUM+g->VAL_NUM_I) );
   if ( (arrayf == 0) || (variables == 0) ) {
@@ -177,6 +185,8 @@ void AMR::write_amr_cgns (const char* c) {
   }
   // write coordinates and function values into temporary arrays
   set_points_plot3d (1,arrayf,variables);
+  
+  
   // compute and write connectivity information
   set_cells (0,0,2);                      // CGNS format
   
@@ -186,7 +196,13 @@ void AMR::write_amr_cgns (const char* c) {
     isize[3*i+1] = cells;
     isize[3*i+2] = 0;
   }
+#ifdef EBUG_AMR
+  printf ("%d ",cells);
+#endif
+  printf ("cells ... ");
+  fflush (stdout);
   
+
   if (cg_zone_write( index_file, index_base, zonename, isize, Unstructured, &index_zone ))
     cg_error_exit();
   if (cg_coord_write( index_file, index_base, index_zone, RealSingle, "CoordinateX", &arrayf[0], &index_coord ))
@@ -242,9 +258,8 @@ void AMR::write_amr_cgns (const char* c) {
 
 
 //-----------------------------------------------------------------------------------
-// Write data in PLOT3D ASCI or binary file
+// Write data in PLOT3D ASCI or binary file (2 or 3D) or XMGR (1D)
 // Set internal AMR state ready for another writing
-// non-periodic case only
 void AMR::write_amr_plot3d (const char* c, const char* ft) {
   
   switch (g->DIM_NUM) {
@@ -289,6 +304,9 @@ void AMR::write_amr_plot3d (const char* c, const char* ft) {
   fflush (stdout);
   // count the number of points
   set_points_plot3d (0);
+#ifdef EBUG_AMR
+  printf ("(%d) ",size);
+#endif
   
   // allocate all the required variables
   float *arrayf = (float*) calloc ( size*3, sizeof(float) );
@@ -339,6 +357,9 @@ void AMR::write_amr_plot3d (const char* c, const char* ft) {
   fflush (stdout);
   // compute and write connectivity information
   set_cells (f2, is_binary, 1);                     // in PLOT3D format
+#ifdef EBUG_AMR
+  printf ("(%d) ",cells);
+#endif
 
   // set grid file header
   int hf[3];
@@ -448,7 +469,6 @@ void AMR::write_amr_xmgr (const char* c) {
 //-----------------------------------------------------------------------------------
 // Write data in VTK ASCI or binary file (1, 2, or 3D)
 // Set internal AMR state ready for another writing
-// non-periodic case only (2 or 3D)
 void AMR::write_amr (const char* c, const char* file_type) {
 
   switch (g->DIM_NUM) {
@@ -500,6 +520,9 @@ void AMR::write_amr (const char* c, const char* file_type) {
   else
     fprintf (f,  "POINTS %10d float\n", size);            // Assume real coordinates
   set_points (f, is_binary);                              // write VTK points, set size
+#ifdef EBUG_AMR
+  printf ("(%d) ",size);
+#endif
   fgetpos (f,&end_pos);
   fsetpos (f,&points_pos);
   if (COORD_INTEGER)
@@ -529,6 +552,9 @@ void AMR::write_amr (const char* c, const char* file_type) {
   fsetpos (f,&cells_pos);
   fprintf (f,  "\nCELLS %10d %10d\n", cells, MULT*cells);    // print actual number of cells
   fsetpos (f,&end_pos);                                      // continue
+#ifdef EBUG_AMR
+  printf ("(%d) ",cells);
+#endif
 
   printf ("data ... ");
   fflush (stdout);
@@ -549,9 +575,8 @@ void AMR::write_amr (const char* c, const char* file_type) {
 
 
 //-----------------------------------------------------------------------------------
-// Write point data into VTK file
+// Write point data into VTK file (2 or 3D)
 // All data are treated to be scalars
-// 2 or 3D
 void AMR::set_point_data (FILE *file, const bool binary) {
   // called from 2-3D section only
   if ((g->DIM_NUM != 2) && (g->DIM_NUM != 3))
@@ -948,7 +973,7 @@ void AMR::set_cells (FILE *file, const bool binary, const int format) {
 
 //-----------------------------------------------------------------------------------
 // Create tree hierarchy of boxes and count them
-// Assumes nonperiodic mesh
+// Assumes 2 or 3D, non-periodic mesh
 // Final box hierarchy is stored into final_bix_list
 // flag == 0 by default
 // flag == 1 for call from AMR::interpolate
@@ -957,7 +982,14 @@ void AMR::create_box_tree (const bool flag) {
   // called from 2-3D section only
   if ((g->DIM_NUM != 2) && (g->DIM_NUM != 3))
     return;
-
+  
+  // --- non-periodic mesh only
+  if ( g->PERIODIC[0] == 1 || g->PERIODIC[1] == 1 ||
+       (g->DIM_NUM == 3 && g->PERIODIC[2] == 1 ) ) {
+    fprintf (stderr, "\nAMR::create_box_tree: periodic mesh - cells have not been created !\n");
+    exit (1);
+  }
+  
   // create boxes at tree root level and
   // insert them into list for consideration
   //  in direct order
@@ -980,9 +1012,20 @@ void AMR::create_box_tree (const bool flag) {
 #endif                                                       //
       
       if (g->DIM_NUM == 2) {
+	// --- non-periodic version
 	int c1xy [2] = { P_(0) + b_s, P_(1)            };            // VKT order:
 	int c2xy [2] = { P_(0),            P_(1) + b_s };            //   2 3
 	int c3xy [2] = { P_(0) + b_s, P_(1) + b_s };                 //   0 1
+	
+// 	// --- periodic version
+// 	int c1xy [2] = { g->PERIODIC[0]    * (P_(0) + b_s)%g->FINEST_MESH[0] + 
+// 			 (1-g->PERIODIC[0])* (P_(0) + b_s),
+// 			 P_(1) };
+// 	int c2xy [2] = { P_(0),
+// 			 g->PERIODIC[0]    * (P_(1) + b_s)%g->FINEST_MESH[1] +
+// 			 (1-g->PERIODIC[0])* (P_(1) + b_s) };
+// 	int c3xy [2] = { c1xy[0], c2xy[1] };
+	
 	c[1] = (Node*) f->test_by_coordinates( c1xy, g->J_MAX );
 	c[2] = (Node*) f->test_by_coordinates( c2xy, g->J_MAX );
 	c[3] = (Node*) f->test_by_coordinates( c3xy, g->J_MAX );
@@ -994,6 +1037,7 @@ void AMR::create_box_tree (const bool flag) {
 	box_list.push_front ( Box(c[0],c[1],c[2],c[3]) );
 	
       } else {
+	// --- non-periodic version
 	int c1xy [3] = { P_(0) + b_s, P_(1)      , P_(2)       };   // VKT order:
 	int c2xy [3] = { P_(0)      , P_(1) + b_s, P_(2)       };   //   2 3
 	int c3xy [3] = { P_(0) + b_s, P_(1) + b_s, P_(2)       };   //   0 1 (z=0)
@@ -1001,6 +1045,30 @@ void AMR::create_box_tree (const bool flag) {
 	int c5xy [3] = { P_(0) + b_s, P_(1)      , P_(2) + b_s };   //   6 7
 	int c6xy [3] = { P_(0)      , P_(1) + b_s, P_(2) + b_s };   //   4 5 (z>0)
 	int c7xy [3] = { P_(0) + b_s, P_(1) + b_s, P_(2) + b_s };   //
+	
+// 	// --- periodic version
+// 	int c1xy [3] = { g->PERIODIC[0]*(P_(0) + b_s)%g->FINEST_MESH[0] + (1-g->PERIODIC[0])*(P_(0) + b_s),
+// 			 P_(1),
+// 			 P_(2) };
+// 	int c2xy [3] = { P_(0),
+// 			 g->PERIODIC[1]*(P_(1) + b_s)%g->FINEST_MESH[1] + (1-g->PERIODIC[1])*(P_(1) + b_s),
+// 			 P_(2) };
+// 	int c3xy [3] = { c1xy[0],
+// 			 c2xy[1],
+// 			 P_(2) };
+// 	int c4xy [3] = { P_(0),
+// 			 P_(1),
+// 			 g->PERIODIC[2]*(P_(2) + b_s)%g->FINEST_MESH[2] + (1-g->PERIODIC[2])*(P_(2) + b_s) };
+// 	int c5xy [3] = { c1xy[0],
+// 			 P_(1),
+// 			 c4xy[2] };
+// 	int c6xy [3] = { P_(0),
+// 			 c2xy[1],
+// 			 c4xy[2] };
+// 	int c7xy [3] = { c1xy[0],
+// 			 c2xy[1],
+// 			 c4xy[2] };
+
 	c[1] = (Node*) f->test_by_coordinates( c1xy, g->J_MAX );
 	c[2] = (Node*) f->test_by_coordinates( c2xy, g->J_MAX );
 	c[3] = (Node*) f->test_by_coordinates( c3xy, g->J_MAX );
@@ -1072,7 +1140,7 @@ void AMR::create_box_tree (const bool flag) {
 	//printf ( "box (%d %d ) - \n",r->ii[0],r->ii[1]); //,r->ii[2] );
 	bool  bisect_the_box =
 	  ( ( r->num_leaves > chi ) &&                        // if there are enough leaves
-	    ( r->leaves[chi] ) &&                             // if there is a child
+	    ( r->leaves[chi] ) &&                             // if there is a central child
 	    ( ( r->leaves[chi]->id & significant_id ) ||      //  which is significant
 	      ( r->leaves[chi]->id & id_of_added_amr ) )      //  or added
 	    );                                                //  then, bisect the box
@@ -1087,11 +1155,19 @@ void AMR::create_box_tree (const bool flag) {
 	  Node* ar[19];
 	  
 	  if (g->DIM_NUM == 2) {
-	    //int a_xy [2] = { P_(0) + b_s     , P_(1)            };  // VTK order:
-	    //int b_xy [2] = { P_(0)           , P_(1) + b_s      };  //   2 e 3
-	    //int c_xy [2] = { P_(0) + b_s     , P_(1) + b_s      };  //   b c d
-	    int d_xy [2] = { P_(0) + (b_s<<1), P_(1) + b_s      };    //   0 a 1
-	    int e_xy [2] = { P_(0) + b_s     , P_(1) + (b_s<<1) };
+	    // --- non-periodic version
+ 	    //int a_xy [2] = { P_(0) + b_s     , P_(1)            };  // VTK order:
+ 	    //int b_xy [2] = { P_(0)           , P_(1) + b_s      };  //   2 e 3
+ 	    //int c_xy [2] = { P_(0) + b_s     , P_(1) + b_s      };  //   b c d
+ 	    int d_xy [2] = { P_(0) + (b_s<<1), P_(1) + b_s      };    //   0 a 1
+ 	    int e_xy [2] = { P_(0) + b_s     , P_(1) + (b_s<<1) };
+
+// 	    // --- periodic version
+// 	    int d_xy [2] = { g->PERIODIC[0]*(P_(0) + (b_s<<1))%g->FINEST_MESH[0] + (1-g->PERIODIC[0])*(P_(0) + (b_s<<1)),
+// 			     P_(1) + b_s      };
+// 	    int e_xy [2] = { P_(0) + b_s     ,
+// 			     g->PERIODIC[1]*(P_(1) + (b_s<<1))%g->FINEST_MESH[1] + (1-g->PERIODIC[1])*(P_(1) + (b_s<<1)) };
+	    
 	    ar_size = 5;
 	    /*0 a*/  ar[0] = r->leaves[chi-2];
 	    /*1 b*/  ar[1] = r->leaves[chi-1];
@@ -1106,6 +1182,7 @@ void AMR::create_box_tree (const bool flag) {
 	    // 	  }
 	    //exit(1);
 	  } else {
+	    // --- non-periodic version
 	    //int a1_ [3] = { P_(0) + b_s     , P_(1)           , P_(2)       };  // VTK order:
 	    //int a2_ [3] = { P_(0)           , P_(1) + b_s     , P_(2)       };  //  a1-a7 for
 	    //int a3_ [3] = { P_(0) + b_s     , P_(1) + b_s     , P_(2)       };  //  children of 0
@@ -1125,6 +1202,45 @@ void AMR::create_box_tree (const bool flag) {
 	    int b112_ [3] = { P_(0) + b_s,      P_(1) + b_s     , P_(2) + (b_s<<1) };  //
 	    int b212_ [3] = { P_(0) + (b_s<<1), P_(1) + b_s     , P_(2) + (b_s<<1) };  //
 	    int b122_ [3] = { P_(0) + b_s,      P_(1) + (b_s<<1), P_(2) + (b_s<<1) };  //
+
+// 	    // --- periodic version
+// 	    int b120_ [3] = { P_(0) + b_s,
+// 			      g->PERIODIC[1]*(P_(1) + (b_s<<1))%g->FINEST_MESH[1]+(1-g->PERIODIC[1])*(P_(1) + (b_s<<1)), // b120_[1]
+// 			      P_(2) };
+// 	    int b210_ [3] = { g->PERIODIC[0]*(P_(0) + (b_s<<1))%g->FINEST_MESH[0]+(1-g->PERIODIC[0])*(P_(0) + (b_s<<1)), // b210_[0]
+// 			      P_(1) + b_s,
+// 			      P_(2) };
+// 	    int b201_ [3] = { b210_[0],
+// 			      P_(1),
+// 			      P_(2) + b_s };
+// 	    int b021_ [3] = { P_(0),
+// 			      b120_[1],
+// 			      P_(2) + b_s };
+// 	    int b211_ [3] = { b210_[0],
+// 			      P_(1) + b_s,
+// 			      P_(2) + b_s };
+// 	    int b121_ [3] = { P_(0) + b_s ,
+// 			      b120_[1],
+// 			      P_(2) + b_s };
+// 	    int b221_ [3] = { b210_[0],
+// 			      b120_[1],
+// 			      P_(2) + b_s };
+// 	    int b102_ [3] = { P_(0) + b_s,
+// 			      P_(1),
+// 			      g->PERIODIC[2]*(P_(2) + (b_s<<1))%g->FINEST_MESH[2]+(1-g->PERIODIC[2])*(P_(2) + (b_s<<1)) };  // b102_[2]
+// 	    int b012_ [3] = { P_(0),
+// 			      P_(1) + b_s,
+// 			      b102_[2] };
+// 	    int b112_ [3] = { P_(0) + b_s,
+// 			      P_(1) + b_s,
+// 			      b102_[2] };
+// 	    int b212_ [3] = { b210_[0],
+// 			      P_(1) + b_s,
+// 			      b102_[2] };
+// 	    int b122_ [3] = { P_(0) + b_s,
+// 			      b120_[1],
+// 			      b102_[2] };
+
 	    ar_size = 19;
 	    /* 0  a1 */  ar[0] = r->leaves[chi-6];
 	    /* 1  a2 */  ar[1] = r->leaves[chi-5];

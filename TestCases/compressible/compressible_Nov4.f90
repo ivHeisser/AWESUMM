@@ -338,9 +338,9 @@ CONTAINS
     !
 	! Find 2nd deriviative of u.  d( du ) 
     !
-	IF ( TYPE_DB == DB_TYPE_WRK ) THEN 
+	IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN 
 		CALL c_diff_fast(du, d2u, du_dummy, jlev, nlocal, meth2, 10, ne_local*dim, 1, ne_local*dim )
-	ELSE !db
+	ELSE !db_lines
 
 		! Load du  into db
 		DO ie=1,ne_local		

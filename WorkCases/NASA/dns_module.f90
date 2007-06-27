@@ -99,40 +99,40 @@ CONTAINS
   REAL (pr), DIMENSION (ng) ::  Fx,obstacle
   REAL (pr), DIMENSION (ng,2) :: dFx, dDum
   REAL (pr), DIMENSION (ng,2) :: dUx_b, dUy_b  
-
-   obstacle = Brinkman_obstacle (nwlt)
-
-    IF ( TYPE_DB == DB_TYPE_WRK ) THEN
-       ! find 1st and 2nd deriviative of u and
-       CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
-!du(1:ne,:,:) = dub(1:ne,:,:) 
-       ! find only first deriviative  u_prev_timestep
-       CALL c_diff_fast(u_prev, du(ne+1:2*ne,:,:), du_dummy(1:ne,:,:), j_lev, ng, meth, 10, ne , 1, ne )
-
-    ELSE !db
-       ! Load u and u_prev_timestep in to db
-       ! update the db from u
-       ! u(:, mn_var:mx_var) -> db%u(db_offset:mx_var-mn_var+1)
-       ! db_offset = 1 
-       CALL update_db_from_u(  u       , ng ,ne  , 1, ne, 1  ) !Load u
-       CALL update_db_from_u(  u_prev , ng ,ne  , 1, ne, ne+1  ) !Load u_prev offset in db by ne+1
-
-       ! find 1st and 2nd deriviative of u and
-       ! find only first deriviativ e  u_prev_timestep
-       CALL c_diff_fast_db(du, d2u, j_lev, ng, meth, 11, 2*ne,&
-            1,   &  ! MIN(mn_varD,mn_varD2)
-            2*ne,&  ! MAX(mx_varD,mx_varD2)
-            1,   &  ! mn_varD  :   min variable in db that we are doing the 1st derivatives for.
-            2*ne,&  ! mn_varD  :   max variable in db that we are doing the 1st derivatives for.
-            1 ,  &  ! mn_varD2 :   min variable in db that we are doing the 2nd derivatives for.
-            dim   )  ! mn_varD2 :   max variable in db that we are doing the 2nd derivatives for.
-
-
-    END IF
-	!CALL c_diff_fast_db(du_b, du_b, j_lev, ng, meth, 10, ne, 1, ne) !find 1st derivative u_b
-
-
-
+  
+  obstacle = Brinkman_obstacle (nwlt)
+  
+  IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN
+     ! find 1st and 2nd deriviative of u and
+     CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
+     !du(1:ne,:,:) = dub(1:ne,:,:) 
+     ! find only first deriviative  u_prev_timestep
+     CALL c_diff_fast(u_prev, du(ne+1:2*ne,:,:), du_dummy(1:ne,:,:), j_lev, ng, meth, 10, ne , 1, ne )
+     
+  ELSE !db_lines
+     ! Load u and u_prev_timestep in to db
+     ! update the db from u
+     ! u(:, mn_var:mx_var) -> db%u(db_offset:mx_var-mn_var+1)
+     ! db_offset = 1 
+     CALL update_db_from_u(  u       , ng ,ne  , 1, ne, 1  ) !Load u
+     CALL update_db_from_u(  u_prev , ng ,ne  , 1, ne, ne+1  ) !Load u_prev offset in db by ne+1
+     
+     ! find 1st and 2nd deriviative of u and
+     ! find only first deriviativ e  u_prev_timestep
+     CALL c_diff_fast_db(du, d2u, j_lev, ng, meth, 11, 2*ne,&
+          1,   &  ! MIN(mn_varD,mn_varD2)
+          2*ne,&  ! MAX(mx_varD,mx_varD2)
+          1,   &  ! mn_varD  :   min variable in db that we are doing the 1st derivatives for.
+          2*ne,&  ! mn_varD  :   max variable in db that we are doing the 1st derivatives for.
+          1 ,  &  ! mn_varD2 :   min variable in db that we are doing the 2nd derivatives for.
+          dim   )  ! mn_varD2 :   max variable in db that we are doing the 2nd derivatives for.
+     
+     
+  END IF
+  !CALL c_diff_fast_db(du_b, du_b, j_lev, ng, meth, 10, ne, 1, ne) !find 1st derivative u_b
+  
+  
+  
   uh(1:ng,1:ne)=u(1:ng,1:ne)
   uh_b(1:ng,1:ne)=u_prev(1:ng,1:ne)
 
@@ -377,14 +377,14 @@ CONTAINS
   sigma_f = damping_f(ng)
 
 
-    IF ( TYPE_DB == DB_TYPE_WRK ) THEN
+    IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN
        ! find 1st and 2nd deriviative of u and
        CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
 !du(1:ne,:,:) = dub(1:ne,:,:) 
        ! find only first deriviative  u_prev_timestep
        CALL c_diff_fast(u_prev, du(ne+1:2*ne,:,:), du_dummy(1:ne,:,:), j_lev, ng, meth, 10, ne , 1, ne )
 
-    ELSE !db
+    ELSE !db_lines
        ! Load u and u_prev_timestep in to db
        ! update the db from u
        ! u(:, mn_var:mx_var) -> db%u(db_offset:mx_var-mn_var+1)
@@ -1125,9 +1125,9 @@ CONTAINS
     !
 	! Find 2nd deriviative of u.  d( du ) 
     !
-	IF ( TYPE_DB == DB_TYPE_WRK ) THEN 
+	IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN 
 		CALL c_diff_fast(du, d2u, du_dummy, jlev, nlocal, meth2, 10, ne_local*dim, 1, ne_local*dim )
-	ELSE !db
+	ELSE !db_lines
 
 		! Load du  into db
 		DO ie=1,ne_local		
@@ -1380,7 +1380,7 @@ CONTAINS
 
 
 
-    IF ( TYPE_DB == DB_TYPE_WRK ) THEN
+    IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN
        ! find 1st and 2nd deriviative of u and
        CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
 !du(1:ne,:,:) = dub(1:ne,:,:) 

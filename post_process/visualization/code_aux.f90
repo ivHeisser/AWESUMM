@@ -38,7 +38,7 @@ CONTAINS
   !------------------------------------------------------------------------------------------------
   ! PUBLIC
   ! prepare and perform inverse transform if required
-  SUBROUTINE aux_0 ( TRANSFORM_TO_REAL)
+  SUBROUTINE aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE )
     USE precision
     USE share_consts
     USE pde
@@ -50,11 +50,15 @@ CONTAINS
     USE wlt_trns_vars      ! TYPE_DB
     USE wlt_trns_util_mod  ! imp6
     LOGICAL, INTENT(IN) :: TRANSFORM_TO_REAL
+    LOGICAL, INTENT(INOUT) :: SAVE_TREE
     INTEGER   :: i
     LOGICAL :: new_grid
     INTEGER :: j_lev_old, j_filt
-
-    IF (.NOT.TRANSFORM_TO_REAL) RETURN
+    
+    IF (.NOT.TRANSFORM_TO_REAL) THEN
+       SAVE_TREE = .FALSE.               ! the tree has not been saved
+       RETURN
+    END IF
     !-----------------------------------------------------------
     ! CALL read_input(...)
     maxval_n_updt = maxval(n_updt)
@@ -141,8 +145,8 @@ CONTAINS
     CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
          nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)
     
-    IF (TYPE_DB.EQ.DB_TYPE_TREE_C) &   ! make sure the tree used for the transform does not interfere 
-         CALL DB_finalize              !  with the tree which will be used for visualization
+    IF (.NOT.SAVE_TREE ) &          ! make sure the tree used for the transform does not interfere 
+         CALL DB_finalize           !  with the tree which will be used for visualization
     !-----------------------------------------------------------
 
     DEALLOCATE (n_var_adapt)
@@ -155,7 +159,7 @@ CONTAINS
   ! PUBLIC
   ! add all significant nodes and make the data non-periodic
   ! assumes that indx_DB has been initialized (through read_solution)
-  SUBROUTINE aux_1 (n_var, prd_old, eps_max_level, db_j_max, var_add_mode)
+  SUBROUTINE aux_1 (n_var, prd_old, eps_max_level, db_j_max, var_add_mode, EXPAND_DATA)
     USE wlt_vars                  ! dim, j_lev
     USE sizes                     ! nwlt
     USE field                     ! u
@@ -166,6 +170,7 @@ CONTAINS
          eps_max_level, &                                             ! max level to use
          db_j_max, &                                                  ! j_max for the tree database
          var_add_mode                                                 ! 0 - add variables, 1 - index
+    LOGICAL, INTENT(IN) :: EXPAND_DATA                                ! make data non-periodic
     INTEGER :: j, wlt_type, face_type, j_df, kk, ii, iwlt, &
          i_p(0:dim), i, xyz(1:dim), ierror, &
          xyz_e(1:dim), j_max_to_consider
@@ -205,7 +210,7 @@ CONTAINS
                       CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, iwlt )
                    END IF
                    
-                   IF ( ANY(xyz(1:dim).EQ.0) ) THEN ! some non-periodic nodes might need to be added
+                   IF ( EXPAND_DATA .AND. ANY(xyz(1:dim).EQ.0) ) THEN ! some non-periodic nodes might need to be added
                       xyz_e(1:dim) = xyz(1:dim)
                       CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max, var_add_mode )
                    END IF

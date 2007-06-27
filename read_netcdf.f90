@@ -13,7 +13,7 @@ CONTAINS
 !     ------------ 
 ! 
 SUBROUTINE read_netcdf_field_real8(field, dim1, dim2, dim3, filename,fieldname,the_viscosity) 
-
+  !USE netcdf
   IMPLICIT NONE 
 
   INCLUDE 'netcdf.inc' 

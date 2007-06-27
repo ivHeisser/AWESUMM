@@ -397,13 +397,13 @@ CONTAINS
    !
     ! Find 2nd deriviative of u.  d( du ) 
     !
-    IF ( TYPE_DB == DB_TYPE_WRK ) THEN
+    IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN
        DO ie = 1, ne_local
           CALL c_diff_fast(du(ie,1:nlocal,1:dim), &
                d2u((ie-1)*dim+1:ie*dim,1:nlocal,1:dim), du_dummy((ie-1)*dim+1:ie*dim,1:nlocal,1:dim), &
                jlev, nlocal, meth2, 10, dim, 1, dim )
        END DO
-    ELSE !db
+    ELSE !db_lines
 
        ! Load du  into db
        DO ie=1,ne_local		
@@ -611,14 +611,14 @@ END FUNCTION user_rhs
     REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
     !Find batter way to do this!! du_dummy with no storage..
 
-    IF ( TYPE_DB == DB_TYPE_WRK )THEN 
+    IF ( TYPE_DB .NE. DB_TYPE_LINES )THEN 
        ! find 1st and 2nd deriviative of u and
        CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
 
        ! find only first deriviativ e  u_prev_timestep
        CALL c_diff_fast(u_prev, du(ne+1:2*ne,:,:), du_dummy(1:ne,:,:), j_lev, ng, meth, 10, ne , 1, ne )
 
-    ELSE !db
+    ELSE !db_lines
 
        ! Load u and u_prev_timestep in to db
        ! update the db from u

@@ -442,6 +442,9 @@ CONTAINS
     INTEGER :: iy,iy_even,iy_odd,iyp,iypm,iy_l,iy_h
     INTEGER :: iz,iz_even,iz_odd,izp,izpm,iz_l,iz_h
 
+    PRINT *, 'c_wlt_trns_interp() is not ready for db_tree'
+    STOP
+
 !!$  jd = 0
 !!$  IF(dim == 3) jd = 1
 !!$
@@ -668,6 +671,8 @@ CONTAINS
     LOGICAL, DIMENSION(:,:), ALLOCATABLE :: face_assigned
     !---------------------------------------------------------
 
+    PRINT *, 'c_wlt_trns_interp_setup() is not ready for db_tree'
+    STOP
 !!$!------------ copied from indices, IREG=-1
 !!$    !Creating lv_intrnl, lv_bnd, & indx from indx_DB
 !!$    i_p(0) = 1
@@ -845,6 +850,8 @@ CONTAINS
     USE precision
     IMPLICIT NONE
 
+    PRINT *, 'c_wlt_trns_interp_free() is not ready for db_tree'
+    STOP
 !!$    DEALLOCATE (wgh_updt_interp, wgh_prdct_interp)
 
   END SUBROUTINE c_wlt_trns_interp_free
@@ -1549,9 +1556,11 @@ CONTAINS
     END IF
 
     j_full=j_mn_local                                                        ! set j_full (for derivative calculations)
-    DO j = j_mn_local, j_lev
-       IF( Nwlt_lev(j,1) == PRODUCT(mxyz(1:dim)*2**(j-1)+1-prd(1:dim)) )  j_full = j
-    END DO
+    IF (ireg.NE.-1) THEN
+       DO j = j_mn_local, j_lev
+          IF( Nwlt_lev(j,1) == PRODUCT(mxyz(1:dim)*2**(j-1)+1-prd(1:dim)) )  j_full = j
+       END DO
+    END IF
     j_full = 1
     
 
@@ -1661,6 +1670,10 @@ CONTAINS
     INTEGER, INTENT(IN) ::  mn_varD, mx_varD , mn_varD2, mx_varD2 ! min/max extents in db to do 1st/2nd derivative
     REAL (pr), DIMENSION (mn_varD :mx_varD , 1:nlocal,dim), INTENT (INOUT) :: du
     REAL (pr), DIMENSION (mn_varD2:mx_varD2, 1:nlocal,dim), INTENT (INOUT) :: d2u
+
+    PRINT *, 'c_diff_fast_db() is not ready for db_tree'
+    STOP
+
   END SUBROUTINE c_diff_fast_db
 
 
@@ -1875,6 +1888,9 @@ CONTAINS
     INTEGER :: i
     REAL (pr), DIMENSION (1:nlocal, ie), INTENT (INOUT) :: u
 
+    PRINT *, 'local_lowpass_filt() is not ready for db_tree'
+    STOP
+
 !!$  DO i = mn_var, mx_var
 !!$	CALL local_lowpass_filt_wrk(i, u, j_in, nlocal, ie, filter_support, lowpassFilterType, tensorialFilt )
 !!$  END DO
@@ -1917,6 +1933,8 @@ CONTAINS
     USE precision
     IMPLICIT NONE
 
+    PRINT *, 'release_memory_DB() is not ready for db_tree'
+    STOP
     ! Not sure why these are not defined here. Gives error in deallocate.
     !DEALLOCATE (iwrk, wrk, indx_old, indx, i_c,  i_d, &
          !            lv_intrnl, lv_bnd, lv, lvj, nlv, nlvj, nlvjD, &

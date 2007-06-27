@@ -14,6 +14,7 @@ PROGRAM res2vis
   USE io_3D_vars                ! DO_READ_ALL_VARS_TRUE
   USE wlt_vars                  ! dim, j_lev, j_mx
   USE code_aux
+  !USE tree_structure
   IMPLICIT NONE
   
   REAL (pr), DIMENSION (:), POINTER :: scl               ! used in READ_SOLUTION
@@ -35,10 +36,12 @@ PROGRAM res2vis
   LOGICAL :: VTK_OUTPUT, PLOT_3D_OUTPUT, &              !
        IS_BINARY, SINGLE_FILE, TRANSFORM_TO_REAL, &     !
        COORD_INTEGER, MAKE_TETRAHEDRA, &                !
-       CGNS_OUTPUT
+       CGNS_OUTPUT, &
+       SAVE_TREE, &                                     ! whether to keep initialization tree or not
+       EXPAND_DATA                                      ! whether to expand data to non-periodic grid
+  
   INTEGER :: itmp                                       ! temporal variable
   REAL*8,ALLOCATABLE :: xx_c(:)                         ! array to pass to C subroutines
-  
   
   
   !
@@ -89,18 +92,21 @@ PROGRAM res2vis
      ! filter wavelet coefficients before the transform
      ! ( operates with indx_DB and u )
      CALL aux__1 ( n_var, prd, eps_filter, eps_num, eps_max_level )
-
+     
      ! perform inverse wavelet transform if required
      ! ( make all the required initializations;
      !   init_DB() will initialize it's own database according to gmake's DB parameter;
      !   c_wlt_trns_mask() will perform inverse transform;
-     !   DB_finalize() will clean the initialized database )
-     CALL aux_0 ( TRANSFORM_TO_REAL )
-
+     !   DB_finalize() will clean the initialized database if SAVE_TREE is false;
+     !   tree to be saved for DB=db_tree and non-periodic case
+     SAVE_TREE = (TYPE_DB.EQ.DB_TYPE_TREE_C).AND.ALL(prd(1:dim).EQ.0)
+     CALL aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE )
+     
      WRITE (*,'("-------------------------------------------------")')
      DO i=1,n_var
         WRITE (*,'("MAXVAL(ABS(u_out(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
      END DO
+     PRINT *, 'SAVE_TREE=', SAVE_TREE
 
 
      ! find maximum level of the data to visualize
@@ -111,12 +117,18 @@ PROGRAM res2vis
         itmp = itmp * 2
         db_j_max = db_j_max + 1
      END DO
-
-     ! initialize tree database for AMR building purposes
+     
+     ! initialize tree database for AMR building purposes, if required
      ! ( this tree is the visualization tree,
      !   differrent from the tree for the inverse transform )
-     CALL DB_declare_globals ( mxyz, prd*0, j_mn, db_j_max, dim, n_var, n_var_i )
+     
+     ! this is a bug. CGNS does not like using the old tree.
+     SAVE_TREE = .FALSE.! a temporary fix, although still a faint memory problem exists inside write_amr_cgns
 
+
+     IF ( .NOT.SAVE_TREE ) &
+          CALL DB_declare_globals ( mxyz, prd*0, j_mn, db_j_max, dim, n_var, n_var_i )
+     
      ! set variable names and real coordinates
      ! ( inside visualization tree )
      itmp = 0                                  ! xx(0:MAXVAL(nxyz),1:dim)
@@ -129,13 +141,17 @@ PROGRAM res2vis
         CALL DB_amr_set_variable_name ( i, &
              TRIM(ADJUSTL(u_variable_names(i))), LEN(TRIM(ADJUSTL(u_variable_names(i)))) )
      END DO
+
+     !CALL clean_id_DB(list_sig)
      
-     
-     ! add all significant nodes and make the data non-periodic;
+     ! add all significant nodes;
+     ! make the data non-periodic if EXPAND_DATA is true;
      ! filter high level nodes if required
      ! ( uses indx_DB and visualization tree,
      !   last argument: store function values (0) or iwlt number (1) inside visualization tree )
-     CALL aux_1 ( n_var, prd, eps_max_level, db_j_max, 0 )
+     EXPAND_DATA = ANY(prd(1:dim).EQ.1)
+     IF ((.NOT.SAVE_TREE).OR.EXPAND_DATA) &
+          CALL aux_1 ( n_var, prd, eps_max_level, db_j_max, 0, EXPAND_DATA )
 
      ! clear the memory after READ_SOLUTION
      ! ( last argument: store function values (0) or iwlt number (1) inside visualization tree
@@ -160,6 +176,9 @@ PROGRAM res2vis
         itmp = 0
      END IF
      
+     !CALL count_DB
+
+
      ! write comment (will not have effect on PLOT3D files)
      CALL DB_write_amr_comment ( TRIM(ADJUSTL(input_file_name)), LEN(TRIM(ADJUSTL(input_file_name))) )
      
