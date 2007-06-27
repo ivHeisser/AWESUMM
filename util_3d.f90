@@ -252,7 +252,7 @@ END SUBROUTINE set_weights
 !!$       ttke = 0.5_pr * SUM( (dA(:)/area)*(u(:,1)**2 + u(:,2)**2 + u(:,3)**2 ))
 !!$       
 !!$ 
-!!$    CALL Sij( u(1:nlocal,1:dim) ,nlocal, S_ij(:,1:6), twoSijSij )
+!!$    CALL Sij( u(1:nlocal,1:dim) ,nlocal, S_ij(:,1:6), twoSijSij, .TRUE. )
 !!$ 
 !!$
 !!$    total_resolved_diss_loc = SUM( dA*nu* twoSijSij**2 )

@@ -79,7 +79,7 @@ BSC32=bscmake.exe
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /subsystem:console /debug /machine:I386 /pdbtype:sept
-# ADD LINK32 netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x1dcd6500 /subsystem:console /debug /machine:I386 /libpath:".."
+# ADD LINK32 netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x1dcd6500 /subsystem:console /incremental:no /debug /machine:I386 /libpath:".."
 # SUBTRACT LINK32 /pdb:none
 
 !ENDIF 
@@ -108,7 +108,9 @@ SOURCE="..\tree-c\amr.cxx"
 
 SOURCE="..\c-wavelet_3d_tree.f90"
 DEP_F90_C_WAV=\
-	".\Debug\io_3d_vars.mod"\
+	".\Debug\additional_nodes.mod"\
+	".\Debug\debug_vars.mod"\
+	".\Debug\io_3D_vars.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\share_consts.mod"\
 	".\Debug\sizes.mod"\
@@ -120,18 +122,22 @@ DEP_F90_C_WAV=\
 # End Source File
 # Begin Source File
 
-SOURCE=..\TestCases\EllipticTest1\case_elliptic_poisson.f90
+SOURCE=..\WorkCases\Oleg\HomogeneousTurbulence\case_isoturb_new.f90
 DEP_F90_CASE_=\
 	".\Debug\elliptic_mod.mod"\
 	".\Debug\elliptic_vars.mod"\
+	".\Debug\fft_module.mod"\
 	".\Debug\field.mod"\
 	".\Debug\input_file_reader.mod"\
-	".\Debug\io_3d_vars.mod"\
+	".\Debug\io_3D_vars.mod"\
+	".\Debug\misc_vars.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
+	".\Debug\SGS_incompressible.mod"\
 	".\Debug\share_consts.mod"\
 	".\Debug\share_kry.mod"\
 	".\Debug\sizes.mod"\
+	".\Debug\spectra_module.mod"\
 	".\Debug\util_mod.mod"\
 	".\Debug\util_vars.mod"\
 	".\Debug\vector_util_mod.mod"\
@@ -144,7 +150,7 @@ DEP_F90_CASE_=\
 # End Source File
 # Begin Source File
 
-SOURCE=..\TestCases\EllipticTest1\case_elliptic_poisson.PARAMS.f90
+SOURCE=..\WorkCases\Oleg\HomogeneousTurbulence\case_isoturb_new.PARAMS.f90
 # End Source File
 # Begin Source File
 
@@ -184,7 +190,6 @@ SOURCE=..\debug_vars.f90
 
 SOURCE=..\default_util.f90
 DEP_F90_DEFAU=\
-	".\Debug\debug_vars.mod"\
 	".\Debug\field.mod"\
 	".\Debug\io_3D.mod"\
 	".\Debug\misc_vars.mod"\
@@ -472,7 +477,7 @@ DEP_F90_IO_3D=\
 	".\Debug\endianness_mod.mod"\
 	".\Debug\field.mod"\
 	".\Debug\input_file_reader.mod"\
-	".\Debug\io_3d_vars.mod"\
+	".\Debug\io_3D_vars.mod"\
 	".\Debug\misc_vars.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\penalization.mod"\
@@ -566,7 +571,19 @@ DEP_F90_READ_I=\
 # End Source File
 # Begin Source File
 
-SOURCE=..\read_netcdf_no_netcdf_lib.f90
+SOURCE=..\read_netcdf.f90
+DEP_F90_READ_N=\
+	"..\netcdf.inc"\
+	
+
+!IF  "$(CFG)" == "wlt_tree_c - Win32 Release"
+
+!ELSEIF  "$(CFG)" == "wlt_tree_c - Win32 Debug"
+
+# ADD F90 /iface:default
+
+!ENDIF 
+
 # End Source File
 # Begin Source File
 
@@ -589,7 +606,7 @@ DEP_F90_REVER=\
 SOURCE=..\sgs_incompressible.f90
 DEP_F90_SGS_I=\
 	".\Debug\input_file_reader.mod"\
-	".\Debug\io_3d_vars.mod"\
+	".\Debug\io_3D_vars.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\share_consts.mod"\
@@ -618,7 +635,7 @@ SOURCE=..\shared_modules.f90
 # Begin Source File
 
 SOURCE=..\fft\spectra.f90
-NODEP_F90_SPECT=\
+DEP_F90_SPECT=\
 	".\Debug\debug_vars.mod"\
 	".\Debug\fft_module.mod"\
 	
@@ -765,7 +782,7 @@ DEP_F90_WAVELE=\
 	".\Debug\additional_nodes.mod"\
 	".\Debug\debug_vars.mod"\
 	".\Debug\field.mod"\
-	".\Debug\io_3d_vars.mod"\
+	".\Debug\io_3D_vars.mod"\
 	".\Debug\main_vars.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
@@ -782,7 +799,7 @@ DEP_F90_WAVELE=\
 # Begin Source File
 
 SOURCE=..\wavelet_3d_tree_vars.f90
-NODEP_F90_WAVELET=\
+DEP_F90_WAVELET=\
 	".\Debug\wlt_vars.mod"\
 	
 # End Source File
@@ -825,7 +842,7 @@ DEP_F90_WLT_3=\
 	".\Debug\elliptic_vars.mod"\
 	".\Debug\field.mod"\
 	".\Debug\io_3D.mod"\
-	".\Debug\io_3d_vars.mod"\
+	".\Debug\io_3D_vars.mod"\
 	".\Debug\kry_mod.mod"\
 	".\Debug\main_vars.mod"\
 	".\Debug\misc_vars.mod"\

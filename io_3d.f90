@@ -1484,7 +1484,11 @@ CONTAINS
 #endif
     IMPLICIT NONE
     INTEGER(4) :: iargc
+#ifdef _MSC_VER
+     INTEGER(2) :: i
+#else
     INTEGER(4) :: i
+#endif
 
     ! Use the first argument as the input file name if is exists
     IF( iargc() >= 1 ) THEN

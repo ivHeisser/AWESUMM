@@ -219,8 +219,7 @@ CONTAINS
                    CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, iwlt )
                    CALL DB_get_id_by_pointer( c_pointer, id )
                    IF(BTEST(id,pos_sig).OR.BTEST(id,pos_adj)) &
-                        filt_mask(i) = 1.0_pr
-                   
+                        filt_mask(iwlt) = 1.0           
                    CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                    c_pointer = c_pointer1
                 END DO

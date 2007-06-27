@@ -1,5 +1,4 @@
 MODULE read_netcdf_mod
-  USE debug_vars
 
   IMPLICIT NONE
 CONTAINS
@@ -60,9 +59,8 @@ real*4 viss
 ! this is temporary because Giuliano's netcdf files were written
 ! using real*4 for the attributes DG.
 print*,'real *8 the_viscosity',the_viscosity
-!!!  CALL NCAGT(cdfid, NCGLOBAL, 'viscosity', real(viss,8),  rcode)
-  viss = REAL(the_viscosity,4)
-  print *,'real*4 viscosity',viss
+  CALL NCAGT(cdfid, NCGLOBAL, 'viscosity', viss, rcode)
+print *,'real*4 viscosity',viss
 
   ! 
   !     

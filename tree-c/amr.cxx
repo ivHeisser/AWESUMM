@@ -231,7 +231,7 @@ void AMR::write_amr_cgns (const char* c) {
   if (cg_sol_write( index_file, index_base, index_zone, "Solution", Vertex, &index_solution ))
     cg_error_exit();
 
-  for (int i=0; i<g->VAL_NUM+g->VAL_NUM_I; ++i) {
+  for ( i=0; i<g->VAL_NUM+g->VAL_NUM_I; ++i) {
     int index_field;
     if (cg_field_write( index_file, index_base, index_zone, index_solution, RealSingle, data_names[i].c_str(), variables, &index_field ))
       cg_error_exit();
@@ -2326,7 +2326,7 @@ void AMR::write_amr_1d_cgns (const char* c) {
   
 
   int *isize = (int*) calloc ( 3*g->DIM_NUM, sizeof(int) );
-  for (int i=0; i<g->DIM_NUM; ++i) {
+  for ( i=0; i<g->DIM_NUM; ++i) {
     isize[3*i+0] = size;
     isize[3*i+1] = size-1;
     isize[3*i+2] = 0;
@@ -2346,7 +2346,7 @@ void AMR::write_amr_1d_cgns (const char* c) {
   if (cg_sol_write( index_file, index_base, index_zone, "Solution", Vertex, &index_solution ))
     cg_error_exit();
 
-  for (int i=0; i<g->VAL_NUM+g->VAL_NUM_I; ++i) {
+  for ( i=0; i<g->VAL_NUM+g->VAL_NUM_I; ++i) {
     int index_field;
     if (cg_field_write( index_file, index_base, index_zone, index_solution, RealSingle, data_names[i].c_str(), variables, &index_field ))
       cg_error_exit();

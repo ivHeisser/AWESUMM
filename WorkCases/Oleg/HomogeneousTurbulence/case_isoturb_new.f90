@@ -213,13 +213,6 @@ CONTAINS
   call input_real ('nu',nu,'stop', &
        ' nu: viscosity')
 
-!------------- check for the future Oleg
-!   call input_logical ('ExplicitFilter', ExplicitFilter, 'stop', &
-!       ' ExplicitFilter !apply grid filter as an explicit filter each time step')
-
-!   call input_logical ('ExplicitFilterNL', ExplicitFilterNL, 'stop', &
-!       ' ExplicitFilterNL !apply grid filter as an explicit filter to the non-linear term')
-
    call input_logical ('adaptMagVort',adaptMagVort,'stop', &
        '  adaptMagVort, Adapt on the magnitude of vorticity')
 
@@ -746,19 +739,44 @@ END FUNCTION user_rhs
 !    USE misc_vars
 !    USE fft_module
 !    USE spectra_module
+    USE vector_util_mod
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
     INTEGER , INTENT (IN) :: j_mn 
     INTEGER , INTENT (IN) :: startup_flag
     CHARACTER (LEN=256)  :: filename
     ! CHARACTER (LEN=256)             :: file_out
-    INTEGER outputfileUNIT
+    INTEGER outputfileUNIT, idim
     REAL (pr) :: area !area of domain to normalize dA
     REAL (pr) :: ttke
     INTEGER count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask
     LOGICAL , SAVE :: start = .TRUE.
-
+    REAL (pr), DIMENSION (1:nwlt,6) :: S_ij 
+    REAL (pr), DIMENSION (1:nwlt) :: Smod 
+    REAL (pr) :: total_resolved_diss, total_KE, Cf0
+    REAL (pr) :: lambda, uprime, duprime, Ret
+    
     !USER may define additional statistics ouutput here.
+
+    Smod = 0.0_pr
+    DO idim = 1,dim
+       Smod = Smod+u(:,idim)**2
+    END DO
+    uprime =SQRT(SUM( dA*Smod)/sumdA/3.0_pr)
+    total_KE = 0.5_pr*SUM( dA*Smod)/sumdA
+    CALL Sij( u(1:nwlt,1:dim) ,nwlt, S_ij(:,1:6), Smod, .FALSE. )
+    total_resolved_diss = SUM( dA*nu* Smod**2 )/sumdA
+    Smod = 0.0_pr
+    DO idim = 1,dim
+       Smod = Smod+S_ij(:,idim)**2
+    END DO
+    duprime =SQRT(SUM( dA*Smod)/sumdA/3.0_pr)
+    lambda = uprime/duprime
+    Ret = uprime * lambda / nu
+    Cf0= 0.5*total_resolved_diss/total_KE
+    WRITE(*,'("Re_taylor=",E12.5)') Ret
+    WRITE(*,'("<DISS>=",E12.5," <KE>=",E12.5," <Cf>=",E12.5)') total_resolved_diss, total_KE, Cf0
+    PAUSE
 
   END SUBROUTINE user_stats
 
@@ -810,7 +828,7 @@ END FUNCTION user_rhs
        ! s(:,5) = s_13
        ! s(:,6) = s_23
        IF( adaptNormS ) THEN
-          CALL Sij( u(:,1:dim) ,nwlt, tmp(:,1:6), u(:,n_var_modSij) )
+          CALL Sij( u(:,1:dim) ,nwlt, tmp(:,1:6), u(:,n_var_modSij), .TRUE. )
        END IF
 
        ! Calculate the magnitude of velocity

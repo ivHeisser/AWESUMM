@@ -1945,7 +1945,7 @@ END SUBROUTINE user_cal_cfl
     CALL wlt_filt_wmask( L(:,4:6),3,u_g_mdl_gridfilt_mask)
 
     ! find Sij (based on grid filtered u)
-    CALL Sij( L(:,4:6),nwlt_local, s_ij )
+    CALL Sij( L(:,4:6),nwlt_local, s_ij, .TRUE. )
 
     ! find  ||S_gridfilt||
     DO i=1,nwlt_local
@@ -1973,7 +1973,7 @@ END SUBROUTINE user_cal_cfl
     CALL wlt_filt_wmask(L(:,1:3) ,3,u_g_mdl_testfilt_mask) 
 
     ! find Sij based on the test filtered  u
-    CALL Sij( L(:,1:3) ,nwlt_local, s_ij )
+    CALL Sij( L(:,1:3) ,nwlt_local, s_ij, .TRUE. )
 
     ! find  ||S>2eps|| (store it in Smod2 )
     DO i=1,nwlt_local
@@ -2133,7 +2133,7 @@ END SUBROUTINE user_cal_cfl
     IF( mdl_filt_type_grid /= 0 .AND. .NOT. DynSmodGridFilt ) THEN
        PRINT *,'smag_dyn() Recalculate Smod for eps+adj grid'
        ! find Sij based on u_in
-       CALL Sij( u_in(:,1:3),nwlt_local, s_ij )
+       CALL Sij( u_in(:,1:3),nwlt_local, s_ij, .TRUE. )
 
        ! find  ||S_gridfilt||
        DO i=1,nwlt_local
@@ -2248,7 +2248,7 @@ END SUBROUTINE user_cal_cfl
     CALL wlt_filt_wmask( L(:,4:6),3,u_g_mdl_gridfilt_mask)
 
     ! find Sij (based on grid filtered u)
-    CALL Sij( L(:,4:6),nwlt_local, s_ij )
+    CALL Sij( L(:,4:6),nwlt_local, s_ij, .TRUE. )
 
     ! find  ||S_gridfilt||
     DO i=1,nwlt_local
@@ -2276,7 +2276,7 @@ END SUBROUTINE user_cal_cfl
     CALL wlt_filt_wmask(L(:,1:3) ,3,u_g_mdl_testfilt_mask) 
 
     ! find Sij based on the test filtered  u
-    CALL Sij( L(:,1:3) ,nwlt_local, s_ij )
+    CALL Sij( L(:,1:3) ,nwlt_local, s_ij, .TRUE. )
 
     ! find  ||S_testfilt|| (store it in Smod2 )
     DO i=1,nwlt_local
@@ -2497,7 +2497,7 @@ END SUBROUTINE user_cal_cfl
     IF( mdl_filt_type_grid /= 0 .AND. .NOT. DynSmodGridFilt ) THEN
        PRINT *,'smag_dyn() Recalculate Smod for eps+adj grid'
        ! find Sij based on u_in
-       CALL Sij( u(:,1:3),nwlt_local, s_ij )
+       CALL Sij( u(:,1:3),nwlt_local, s_ij, .TRUE. )
        ! find  ||S_gridfilt||
        DO i=1,nwlt_local
           Smod(i) =  SQRT( &

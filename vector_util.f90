@@ -147,11 +147,12 @@ END FUNCTION cross_prod
 ! s(:,6) = s_23
 !
 ! smon(:) == ||S||
-SUBROUTINE Sij( u, nlocal, s, smod ) 
+SUBROUTINE Sij( u, nlocal, s, smod, traceless ) 
   USE precision
   IMPLICIT NONE
   INTEGER,    INTENT (IN) :: nlocal
   REAL (pr), DIMENSION (1:nlocal,1:dim) , INTENT (IN) :: u
+  LOGICAL :: traceless
   REAL (pr), DIMENSION (1:nlocal,6) , INTENT (OUT):: s
   REAL (pr), DIMENSION (1:nlocal) , INTENT (OUT):: smod
 
@@ -190,10 +191,12 @@ SUBROUTINE Sij( u, nlocal, s, smod )
   ! Subtract trace 
   ! only makes sense in dim=3 case
   !
-  DO i=1,nlocal
-     trace(i) = (s(i,1) + s(i,2) + s(i,3)) /3.0_pr
-     s(i,1:3) = s(i,1:3) - trace(i)
-  END DO
+  IF(traceless) THEN	
+     DO i=1,nlocal
+        trace(i) = (s(i,1) + s(i,2) + s(i,3)) /3.0_pr
+        s(i,1:3) = s(i,1:3) - trace(i)
+     END DO
+  END IF
 
   DO i=1,nlocal
      Smod(i) =  SQRT( &
