@@ -605,7 +605,8 @@ FUNCTION  convection_f(nlocal)
 !artificial convection
   DO i=1,nwlt 
      IF (x(i,1) < xyzlimits(1,1) + width_l) THEN
-        convection_f(i,1)=U_ol *((xyzlimits(1,1) + width_l - x(i,1))/width_l)**3
+!        convection_f(i,1)=U_ol *((xyzlimits(1,1) + width_l - x(i,1))/width_l)**3
+        convection_f(i,1)=0.0_pr
      ELSE IF (x(i,1) > xyzlimits(2,1) - width_r) THEN
         convection_f(i,1)=U_or *((x(i,1) - xyzlimits(2,1) + width_r)/width_r)**3
      ELSE
@@ -635,7 +636,8 @@ FUNCTION  damping_f(nlocal)
 !artificial convection and damping terms
   DO i=1,nwlt 
      IF (x(i,1) < xyzlimits(1,1) + width_l) THEN
-        damping_f(i,1)=sigma_ol *((xyzlimits(1,1) + width_l - x(i,1))/width_l)**3
+!        damping_f(i,1)=sigma_ol *((xyzlimits(1,1) + width_l - x(i,1))/width_l)**3
+        damping_f(i,1)=0.0_pr
      ELSE IF (x(i,1) > xyzlimits(2,1) - width_r) THEN
         damping_f(i,1)=sigma_or *((x(i,1) - xyzlimits(2,1) + width_r)/width_r)**3
      ELSE
@@ -1095,6 +1097,7 @@ CONTAINS
 !
     REAL (pr), DIMENSION (nlocal) :: p
 
+
     IF( .NOT. (IC_restart .OR. IC_from_file )) THEN
 
         u(:,1) = 1.0_pr 
@@ -1111,8 +1114,23 @@ CONTAINS
         u(:,n_var_pressure) = (gamma-1.0_pr)* (u(:,4) - 0.5_pr*(u(:,2)**2+u(:,3)**2)/u(:,1))
 
 
-    WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
-    END IF
+        WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
+
+     ELSE IF( IC_from_file ) THEN
+
+        u(:,5)=(1.e-3_pr*(1.e-5_pr + 0.5_pr * ( 1.0_pr+ &
+             TANH(-2.0_pr*( SQRT(x(:,1)**2+x(:,2)**2) -1.0_pr))))) *u(:, 1)
+        u(1:nwlt,6)=omega_init * u(:, 1)
+
+        u(:,4) = u(:, 4) + u(:,5) 
+
+        u(:,n_var_obstacle) = initial_obstacle (nwlt)
+        
+        u(:,n_var_pressure) = (gamma-1.0_pr)* (u(:,4) - 0.5_pr*(u(:,2)**2+u(:,3)**2)/u(:,1) - u(:, 5))
+
+     ELSE
+        
+     END IF
 	!
 	! Set Mean flow
 	!
@@ -1164,11 +1182,22 @@ CONTAINS
           CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
           IF(nloc > 0 ) THEN 
              IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
-                DO ie = 1, ne_local
-                   shift = nlocal*(ie-1)
-                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+ !               DO ie = 1, ne_local
+ !                  shift = nlocal*(ie-1)
+ !                  Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
 !!$                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
-                END DO
+!                END DO
+
+                Lu(nlocal + iloc(1:nloc)) = u(nlocal + iloc(1:nloc))- Mach*u(iloc(1:nloc))  !Dirichlet conditions
+                Lu(nlocal*2 + iloc(1:nloc)) = u(nlocal*2 + iloc(1:nloc))  !Dirichlet conditions
+                Lu(nlocal*3 + iloc(1:nloc)) = u(nlocal*3 + iloc(1:nloc)) &
+                     - (Mach**2/2.0_pr + 1.0_pr/gamma/(gamma-1.0_pr) +k_init) &
+                     *u(iloc(1:nloc)) !Dirichlet conditions
+                Lu(nlocal*4 + iloc(1:nloc)) = u(nlocal*4 + iloc(1:nloc))- k_init*u(iloc(1:nloc))  !Dirichlet conditions
+                Lu(nlocal*5 + iloc(1:nloc)) = u(nlocal*5 + iloc(1:nloc))- omega_init*u(iloc(1:nloc))  !Dirichlet conditions
+
+
+
              END IF
           END IF
        END IF
@@ -1207,11 +1236,21 @@ CONTAINS
           CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
           IF(nloc > 0 ) THEN 
              IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
-                DO ie = 1, ne_local
-                   shift = nlocal*(ie-1)
-                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+!                DO ie = 1, ne_local
+!                   shift = nlocal*(ie-1)
+!                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
 !!$                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
-                END DO
+!                END DO
+
+                   Lu_diag(nlocal + iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   Lu_diag(nlocal*2 + iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   Lu_diag(nlocal*3 + iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   Lu_diag(nlocal*4 + iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   Lu_diag(nlocal*5 + iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+
+
+
+
              END IF
           END IF
        END IF
@@ -1243,12 +1282,14 @@ CONTAINS
           CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
           IF(nloc > 0 ) THEN 
              IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
-                   rhs(         iloc(1:nloc)) =  1.0_pr ! rho_l
-                   rhs(  nlocal+iloc(1:nloc)) =  Mach ! (rho Ux)_l
-                   rhs(2*nlocal+iloc(1:nloc)) =  0.0_pr ! (rho Uy)_l
-                   rhs(3*nlocal+iloc(1:nloc)) =  Mach**2/2.0_pr+1.0_pr/gamma/(gamma-1.0_pr) ! (rho e)_l
-                   rhs(4*nlocal+iloc(1:nloc)) =  k_init ! (rho k)_l
-                   rhs(5*nlocal+iloc(1:nloc)) =  omega_init ! (omega)_l
+ 
+                   rhs(  nlocal+iloc(1:nloc)) =  0.0_pr
+                   rhs(2*nlocal+iloc(1:nloc)) =  0.0_pr
+                   rhs(3*nlocal+iloc(1:nloc)) =  0.0_pr
+                   rhs(4*nlocal+iloc(1:nloc)) =  0.0_pr
+                   rhs(5*nlocal+iloc(1:nloc)) =  0.0_pr
+
+
              END IF
           END IF
        END IF
@@ -1256,11 +1297,12 @@ CONTAINS
 
   END SUBROUTINE user_algebraic_BC_rhs
 
-  SUBROUTINE user_evolutionary_BC_rhs (rhs, ne_local, nlocal, jlev)
+  SUBROUTINE user_evolutionary_BC_rhs (rhs, ne_local, nlocal, jlev, u_integrated)
     !--Sets rhs for boundary conditions
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: ne_local, nlocal, jlev
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: rhs
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
 
     INTEGER :: ie, i, ii, shift
      INTEGER :: face_type, nloc
@@ -1268,8 +1310,24 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
 
+  REAL (pr), DIMENSION (ng,ne) :: uh
+  REAL (pr), DIMENSION (ng) ::  rho, Ux, Uy, e, p, TT, c
+  REAL (pr), DIMENSION (ng,2) :: dUx, dp, dDum 
+
     !BC for both 2D and 3D cases
 
+   uh(1:ng,1:ne)=u_integrated(1:ng,1:ne)
+     rho(1:ng) = uh(1:ng,1)
+     Ux(1:ng)  = uh(1:ng,2)/rho(1:ng)
+     Uy(1:ng)  = uh(1:ng,3)/rho(1:ng)
+     e(1:ng)   = uh(1:ng,4)
+     p(1:ng)   = (gamma-1.0_pr)*(e-0.5_pr*rho*(Ux**2+Uy**2))
+     TT(1:ng)  = p*gamma/rho
+     c(1:ng)   = SQRT(TT)
+
+     CALL c_diff_fast (Ux, dUx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+     CALL c_diff_fast (p, dp, dDum, j_lev, nwlt, 1, 11,1,1,1)
+     
     i_p_face(0) = 1
     DO i=1,dim
        i_p_face(i) = i_p_face(i-1)*3
@@ -1280,10 +1338,16 @@ CONTAINS
           CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
           IF(nloc > 0 ) THEN 
              IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
-                DO ie = 1, ne_local
-                   shift = nlocal*(ie-1)
-                   rhs(shift+iloc(1:nloc)) = 0.0_pr  
-                END DO
+!                DO ie = 1, ne_local
+!                   shift = nlocal*(ie-1)
+!                   rhs(shift+iloc(1:nloc)) = 0.0_pr  
+!                END DO
+
+                   rhs(iloc(1:nloc)) = - gamma / c(iloc(1:nloc))**2 &
+                        *(dp(iloc(1:nloc),1)-rho(iloc(1:nloc))*c(iloc(1:nloc))*dUx(iloc(1:nloc),1)) &
+                               *(Ux(iloc(1:nloc))-c(iloc(1:nloc))) 
+
+
              END IF
           END IF
        END IF
@@ -1291,11 +1355,14 @@ CONTAINS
 
   END SUBROUTINE user_evolutionary_BC_rhs
 
-  SUBROUTINE user_evolutionary_BC_Drhs (Drhs, ne_local, nlocal, jlev)
+  SUBROUTINE user_evolutionary_BC_Drhs (Drhs, ne_local, nlocal, jlev, u, u_prev, meth)
     !--Sets rhs for boundary conditions
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: ne_local, nlocal, jlev
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Drhs
+    INTEGER, INTENT(IN) :: meth
+	!u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
+    REAL (pr), DIMENSION (ng,ne) :: u, u_prev
 
     INTEGER :: ie, i, ii, shift
      INTEGER :: face_type, nloc
@@ -1304,6 +1371,74 @@ CONTAINS
     INTEGER, DIMENSION(nwlt) :: iloc
 
     !BC for both 2D and 3D cases
+
+    REAL (pr), DIMENSION (2*ne,ng,dim) :: du  ! 1st derivatives for u (in du(1:ne,:,:)) and u_prev_timestep (in du(ne+1:2*ne,:,:))
+    REAL (pr), DIMENSION (ne  ,ng,dim) :: d2u ! 2nd derivatives for u 
+    REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
+
+  REAL (pr), DIMENSION (ng,ne) :: uh, uh_b
+  REAL (pr), DIMENSION (ng) ::  rho_b, Ux_b, Uy_b, e_b, p_b, TT_b, c_b
+  REAL (pr), DIMENSION (ng) ::  rho, Ux, Uy, e, p, TT, c
+  REAL (pr), DIMENSION (ng,2) :: dUx,dp,dDum
+  REAL (pr), DIMENSION (ng,2) :: dUx_b, dp_b  
+
+    IF ( TYPE_DB == DB_TYPE_WRK ) THEN
+       ! find 1st and 2nd deriviative of u and
+       CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
+!du(1:ne,:,:) = dub(1:ne,:,:) 
+       ! find only first deriviative  u_prev_timestep
+       CALL c_diff_fast(u_prev, du(ne+1:2*ne,:,:), du_dummy(1:ne,:,:), j_lev, ng, meth, 10, ne , 1, ne )
+
+    ELSE !db
+       ! Load u and u_prev_timestep in to db
+       ! update the db from u
+       ! u(:, mn_var:mx_var) -> db%u(db_offset:mx_var-mn_var+1)
+       ! db_offset = 1 
+       CALL update_db_from_u(  u       , ng ,ne  , 1, ne, 1  ) !Load u
+       CALL update_db_from_u(  u_prev , ng ,ne  , 1, ne, ne+1  ) !Load u_prev offset in db by ne+1
+
+       ! find 1st and 2nd deriviative of u and
+       ! find only first deriviativ e  u_prev_timestep
+       CALL c_diff_fast_db(du, d2u, j_lev, ng, meth, 11, 2*ne,&
+            1,   &  ! MIN(mn_varD,mn_varD2)
+            2*ne,&  ! MAX(mx_varD,mx_varD2)
+            1,   &  ! mn_varD  :   min variable in db that we are doing the 1st derivatives for.
+            2*ne,&  ! mn_varD  :   max variable in db that we are doing the 1st derivatives for.
+            1 ,  &  ! mn_varD2 :   min variable in db that we are doing the 2nd derivatives for.
+            dim   )  ! mn_varD2 :   max variable in db that we are doing the 2nd derivatives for.
+
+
+    END IF
+	!CALL c_diff_fast_db(du_b, du_b, j_lev, ng, meth, 10, ne, 1, ne) !find 1st derivative u_b
+
+
+
+  uh(1:ng,1:ne)=u(1:ng,1:ne)
+  uh_b(1:ng,1:ne)=u_prev(1:ng,1:ne)
+
+
+     rho_b(1:ng) = uh_b(1:ng,1)
+     Ux_b(1:ng)  = uh_b(1:ng,2)/rho_b(1:ng)
+     Uy_b(1:ng)  = uh_b(1:ng,3)/rho_b(1:ng)
+     e_b(1:ng)   = uh_b(1:ng,4)
+     p_b(1:ng)   = (gamma-1.0_pr)*(e_b-0.5_pr*rho_b*(Ux_b**2+Uy_b**2))
+     TT_b(1:ng)  = p_b*gamma/rho_b
+     c_b(1:ng)  = SQRT(TT_b(1:ng))
+ 
+!-----------
+     rho(1:ng) = uh(1:ng,1)
+     Ux(1:ng)  = (uh(1:ng,2)-rho*Ux_b)/rho_b(1:ng)
+     Uy(1:ng)  = (uh(1:ng,3)-rho*Uy_b)/rho_b(1:ng)
+     e(1:ng)   = uh(1:ng,4)
+     p(1:ng)   = (gamma-1.0_pr)*(e-0.5_pr*rho*(Ux_b**2+Uy_b**2)-rho_b*(Ux_b*Ux+Uy_b*Uy))
+     TT(1:ng)  = gamma*(p/rho_b-p_b*rho/rho_b**2)
+     c(1:ng)  = 0.5_pr * c_b(1:ng)/TT_b(1:ng)*TT(1:ng)
+
+     CALL c_diff_fast (Ux_b, dUx_b, dDum, j_lev, nwlt, 1, 11,1,1,1)
+     CALL c_diff_fast (p_b, dp_b, dDum, j_lev, nwlt, 1, 11,1,1,1)
+
+     CALL c_diff_fast (Ux, dUx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+     CALL c_diff_fast (p, dp, dDum, j_lev, nwlt, 1, 11,1,1,1)
 
     i_p_face(0) = 1
     DO i=1,dim
@@ -1315,10 +1450,26 @@ CONTAINS
           CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
           IF(nloc > 0 ) THEN 
              IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
-                DO ie = 1, ne_local
-                   shift = nlocal*(ie-1)
-                   Drhs(shift+iloc(1:nloc)) = 0.0_pr  
-                END DO
+!                DO ie = 1, ne_local
+!                   shift = nlocal*(ie-1)
+!                   Drhs(shift+iloc(1:nloc)) = 0.0_pr  
+!                END DO
+
+                    Drhs(iloc(1:nloc)) = - gamma / c_b(iloc(1:nloc))**4  *( &
+                         ( (dp(iloc(1:nloc),1) &
+                         -rho_b(iloc(1:nloc))*c_b(iloc(1:nloc))*dUx(iloc(1:nloc),1) &
+                         -rho_b(iloc(1:nloc))*c(iloc(1:nloc))*dUx_b(iloc(1:nloc),1) &
+                         -rho(iloc(1:nloc))*c_b(iloc(1:nloc))*dUx_b(iloc(1:nloc),1)) &
+                         *(Ux_b(iloc(1:nloc))-c_b(iloc(1:nloc))) &
+                         +(dp_b(iloc(1:nloc),1) &
+                         -rho_b(iloc(1:nloc))*c_b(iloc(1:nloc))*dUx_b(iloc(1:nloc),1)) &
+                         *(Ux(iloc(1:nloc))-c(iloc(1:nloc)))) *c_b(iloc(1:nloc)) &
+                         -(dp_b(iloc(1:nloc),1) &
+                        -rho_b(iloc(1:nloc))*c_b(iloc(1:nloc))*dUx_b(iloc(1:nloc),1)) &
+                        *(Ux_b(iloc(1:nloc))-c_b(iloc(1:nloc))) *2.0_pr*c(iloc(1:nloc)))
+
+
+
              END IF
           END IF
        END IF
@@ -1608,7 +1759,7 @@ CONTAINS
      CALL art_vis_rhs(user_rhs, u_integrated)
 
     !--Set operator on boundaries
-    IF(SUM(nbnd) /= 0) CALL user_evolutionary_BC_rhs (user_rhs, ne, ng,j_lev)
+    IF(SUM(nbnd) /= 0) CALL user_evolutionary_BC_rhs (user_rhs, ne, ng,j_lev,u_integrated)
 
   END FUNCTION user_rhs
 
@@ -1821,7 +1972,7 @@ CONTAINS
      IF (Freund_active)   CALL Freund_Drhs(user_Drhs, u, u_prev, meth)
      CALL art_vis_Drhs(user_Drhs, u, u_prev, meth)
 
-    IF(SUM(nbnd) /= 0) CALL user_evolutionary_BC_Drhs (user_Drhs, ne, ng,j_lev)
+    IF(SUM(nbnd) /= 0) CALL user_evolutionary_BC_Drhs (user_Drhs, ne, ng,j_lev, u, u_prev, meth)
 
   END FUNCTION user_Drhs
 
@@ -1879,7 +2030,6 @@ CONTAINS
                -F(:,ie,1)*du(:,1)-F(:,ie,2)*du(:,2)
        END DO
 
-       user_Drhs_diag(ng+1:ng+ng)=user_Drhs_diag(ng+1:ng+ng)
        user_Drhs_diag(ng+1:ng+ng)=user_Drhs_diag(ng+1:ng+ng)
        user_Drhs_diag(2*ng+1:2*ng+ng)=user_Drhs_diag(2*ng+1:2*ng+ng)
        user_Drhs_diag(3*ng+1:3*ng+ng)=user_Drhs_diag(3*ng+1:3*ng+ng)

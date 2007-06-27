@@ -13,25 +13,25 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'urans_module'
+file_gen = 'urans_module_a'
 dimension = 2		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
 IC_restart_station  = 10            #  ICrestart_station, after restart the next station number to use
 
-IC_from_file = F    # Do a new run with IC from a restart file
+IC_from_file = T    # Do a new run with IC from a restart file
 IC_file_fmt = 0	    # IC data file format (0 - native restart file, 1-netcdf, 2-A.Wray in fourier space, 3-simple binary) next line is IC filename
 
 
  
 
-IC_filename = 'results/urans_module.0010.res'
+IC_filename = 'results/cdns_module_leftbc_d2345.res'
 
 
 
 Data_file_format = F    #  T = formatted, F = unformatted
 
-coord_min = -4, -4	#  XMIN, YMIN, ZMIN, etc
-coord_max = 4, 4		#  XMAX, YMAX, ZMAX, etc
+coord_min = -3, -4	#  XMIN, YMIN, ZMIN, etc
+coord_max = 5, 4		#  XMAX, YMAX, ZMAX, etc
 
 coord_zone_min = -5e+00, -5e+00, -5e+00		# XMINzone, etc
 coord_zone_max = 5e+00, 5e+00, 5e+00		# XMAXzone, etc
@@ -47,8 +47,8 @@ j_lev_init = 3             	#  starts adapting IC by having all the points on th
 j_ICdatafile = 5             	#  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 
 J_MN = 3             	#  J_MN
-J_MX = 7             	#  J_MX
-J_FILT = 6            	#  J_FILT
+J_MX = 8             	#  J_MX
+J_FILT = 7            	#  J_FILT
 
 M_vector = 8,8	#  Mx, etc
 periodic = 0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
@@ -129,7 +129,7 @@ Re = 1.0000000e+06       #  Re: Reynolds Number
 gamma = 1.4000000e+00     #  gamma: Specific Heat Ratio
 delta = 5.000000e-01     #  delta: width of initial condition
 radius = 1.000000e+00    #  radius: radius of initial condition
-Mach = 0.200000e+00    #  Mach: Mach number
+Mach = 0.163200e+00    #  Mach: Mach number
 nita = 1.000000e-02    #  nita: penalization parameter
 Pra = 1.000000e+00    #  Pra: Prantel number
 k_init = 9.0000000e-09    #  turbulent kinetic energy
@@ -156,7 +156,7 @@ Pressure_force = 0,0,0		#  Pressure forcing term in x-dr
 SGS_model = 0             	#  SGS model, 0=none, 1- fixed parameter Smagorinski
 
 # ------------------ additional nodes 
-additional_nodes_active = T              	#  include additional points  (Y/N) -> (T/F)
+additional_nodes_active = F              	#  include additional points  (Y/N) -> (T/F)
 j_additional_nodes = 5                          #  j_additional_nodes
 n_additional_patches = 8                        #  n_additional_patches
 x_patches = -2.,  3.,  3.,  2., 2., 0., 0., -2. #  x-coordinates for additioanl patches
