@@ -249,35 +249,34 @@ SUBROUTINE hyperbolic_diag(rhs, ng) ! Not working for Crank Nicolson
   REAL (pr), DIMENSION (ng,n_integrated) :: uh
   REAL (pr), DIMENSION (ng*n_integrated), INTENT (INOUT) :: rhs
   REAL (pr), DIMENSION (ng,n_integrated) :: F
-  REAL (pr), DIMENSION (n_integrated,ng,dim) :: du_back, du_for, d2u
+  REAL (pr), DIMENSION (ng,dim) :: du_back, du_for, d2u
   INTEGER :: shift
 
   IF (hyper_mode == 1) THEN
-     F(1:ng,1:n_integrated) = uh(1:ng,1:n_integrated)
-     CALL c_diff_diag(du_back(1:n_integrated,1:ng,1:dim),d2u(1:n_integrated,1:ng,1:dim),j_lev,ng,2,2,10) 
-     CALL c_diff_diag(du_for(1:n_integrated,1:ng,1:dim),d2u(1:n_integrated,1:ng,1:dim),j_lev,ng,4,4,10) 
+     CALL c_diff_diag(du_back(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,2,2,10) 
+     CALL c_diff_diag(du_for(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,4,4,10) 
 
      DO ieq=1,n_integrated
         DO idim=1,dim
            shift=(ieq-1)*ng
            rhs(shift+1:shift+ng) = rhs(shift+1:shift+ng) &
-                - 0.5_pr*v_back(1:ng,idim)*du_back(ieq,1:ng,idim) &
-                + 0.5_pr*v_for(1:ng,idim)*du_for(ieq,1:ng,idim)
+                - 0.5_pr*v_back(1:ng,idim)*du_back(1:ng,idim) &
+                + 0.5_pr*v_for(1:ng,idim)*du_for(1:ng,idim)
         END DO
      END DO
   ELSE ! Non-conservative formulation
-     F(1:ng,1:n_integrated) = uh(1:ng,1:n_integrated)
-     CALL c_diff_diag(du_back(1:n_integrated,1:ng,1:dim),d2u(1:n_integrated,1:ng,1:dim),j_lev,ng,0,0,01) 
+     CALL c_diff_diag(du_back(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,0,0,01) 
      
      DO ieq=1,n_integrated
         DO idim=1,dim
            shift=(ieq-1)*ng
            rhs(shift+1:shift+ng) = rhs(shift+1:shift+ng) &
-                + 0.5_pr*visc(1:ng)*d2u(ieq,1:ng,idim)
+                + 0.5_pr*visc(1:ng)*d2u(1:ng,idim)
         END DO
      END DO
 
   END IF
+
 END SUBROUTINE hyperbolic_diag
 
 END MODULE hyperbolic_solver
@@ -536,8 +535,12 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u
 
-    INTEGER :: ie, i, ii, shift
+    INTEGER :: ie, i, ii, idim, shift
     !REAL (pr), DIMENSION (ne_nlocal,nlocal,dim) :: du, d2u !uncomment if Neuman BC are used, need to call 
+    REAL (pr), DIMENSION (nlocal,ne_local) :: uh
+    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du, d2u
+    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du_tmp, d2u_tmp
+    REAL (pr), DIMENSION (nlocal,dim) :: F
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
@@ -547,7 +550,23 @@ CONTAINS
     !BC for both 2D and 3D cases
 
     !if Neuman BC are used, need to call 
-    !CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
+    CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
+    DO ie = 1, ne
+       shift=(ie-1)*nlocal
+       uh(1:nlocal,ie) = u(shift+1:shift+nlocal)
+    END DO
+    ! Setup F for reflecting wall conditions
+    DO i=1,dim
+       F(:,i) = 0.0_pr
+       DO idim=1,dim
+          IF(i .NE. idim) THEN
+             F(:,i) = F(:,i) + 0.5_pr*uh(:,1+idim)**2/uh(:,1)
+          END IF
+       END DO
+    END DO
+
+!!$    F = 0.0_pr
+!!$    F(:,2) = 0.5_pr*uh(:,2)**2/uh(:,1)
 
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
@@ -564,8 +583,12 @@ CONTAINS
                 IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
                    IF(ie == 2) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-!!$                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
                    ELSE IF(ie == dim + 2) THEN
+                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
+                      du_tmp = 0.0_pr
+                      CALL c_diff_fast (F(1:nlocal,1), du_tmp, d2u_tmp, jlev, nlocal, meth, 10, 1, 1, 1)
+                      Lu(shift+iloc(1:nloc)) = Lu(shift+iloc(1:nloc)) - du_tmp(1,iloc(1:nloc),1)  !Neuman conditions
+                      
 !                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(iloc(1:nloc))/gamma/(gamma-1.0_pr) !rho*e=Tw/gamma/(gamma-1)
                    END IF
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
@@ -583,7 +606,10 @@ CONTAINS
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
 !!$                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
                    ELSE IF(ie == dim + 2) THEN
-!                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(iloc(1:nloc))/gamma/(gamma-1.0_pr) !rho*e=Tw/gamma/(gamma-1)
+                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
+                      du_tmp = 0.0_pr
+                      CALL c_diff_fast (F(1:nlocal,2), du_tmp, d2u_tmp, jlev, nlocal, meth, 10, 1, 1, 1)
+                      Lu(shift+iloc(1:nloc)) = Lu(shift+iloc(1:nloc)) - du_tmp(1,iloc(1:nloc),2)  !Neuman c!                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(iloc(1:nloc))/gamma/(gamma-1.0_pr) !rho*e=Tw/gamma/(gamma-1)
                    END IF
                 ELSE IF( face(2) == 1  ) THEN                      ! Ymax face (entire face) 
                    IF(ie == 3) THEN
@@ -609,10 +635,8 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu_diag
 
     INTEGER :: ie, i, ii, shift
-    REAL (pr), DIMENSION (nlocal,ne_local) :: du, d2u
 
-
-    ! REAL (pr), DIMENSION (nlocal,dim) :: du, d2u  !uncomment if Neuman BC are used
+    REAL (pr), DIMENSION (nlocal,dim) :: du, d2u  !uncomment if Neuman BC are used
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
@@ -621,7 +645,7 @@ CONTAINS
     !BC for both 2D and 3D cases
 
     !if Neuman BC are used, need to call 
-    !CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 10)
+    CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 10)
 
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
@@ -640,7 +664,7 @@ CONTAINS
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
 !                      Lu_diag(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
                    ELSE IF(ie == dim + 2) THEN
-!                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr
+                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)  !Neuman conditions
                    END IF
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
                    IF(ie == 2 ) THEN
@@ -657,6 +681,7 @@ CONTAINS
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
 !                      Lu_diag(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
                    ELSE IF(ie == dim + 2) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
 !                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr
                    END IF
                 ELSE IF( face(2) == 1  ) THEN                      ! Ymax face (entire face) 
@@ -707,7 +732,7 @@ CONTAINS
                    IF(ie == 2) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr  !Dirichlet conditions
                    ELSE IF(ie == dim + 2) THEN
-!                      rhs(shift+iloc(1:nloc)) = 0.0_pr !rho*e=gamma/(gamma-1)*Tw
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr !rho*e=gamma/(gamma-1)*Tw
                    END IF
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
                    IF(ie == 2 ) THEN
@@ -722,7 +747,7 @@ CONTAINS
                    IF(ie == 3) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr  !Dirichlet conditions
                    ELSE IF(ie == dim + 2) THEN
-!                      rhs(shift+iloc(1:nloc)) = 0.0_pr !rho*e=gamma/(gamma-1)*Tw
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr !rho*e=gamma/(gamma-1)*Tw
                    END IF
                 ELSE IF( face(2) == 1  ) THEN                      ! Ymax face (entire face) 
                    IF(ie == 3 ) THEN
@@ -1142,26 +1167,38 @@ CONTAINS
 ! User defined variables
 !
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
+    REAL (pr), DIMENSION (ng,ne) :: u_prev
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
 
-    CALL get_all_local_h (h_arr)
-    F(1:ng,1,1) = u(1:ng,1)
-
+! Create u_prev from u_prev_timestep
+    DO ie = 1, ne
+       shift=(ie-1)*ng
+       u_prev(1:ng,ie) = u_prev_timestep(shift+1:shift+ng)
+    END DO
+    !
+    ! Calculate Diagonal derivative term
+    !
+    CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth, meth, -11)
+    !
+    !--Form right hand side of Euler Equations
+    !
+    DO j = 1, dim
+       F(:,1,j) = 0.0_pr
+       DO i = 1, dim ! (rho*u_i*u_j)'
+          F(:,i+1,j) = u_prev(:,j+1)/u_prev(:,1)
+       END DO
+       F(:,j+1,j) =  F(:,j+1,j) + u_prev(:,j+1)/u_prev(:,1) - (gamma-1.0_pr)*u_prev(:,j+1)/u_prev(:,1)
+       F(:,dim+2,j) = gamma*u_prev(:,j+1)/u_prev(:,1)
+    END DO
+    
     user_Drhs_diag = 0.0_pr
-    j=1
-    du=0.0_pr
-    d2u=0.0_pr
-    CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, 1, 1, 11)
-!!$    CALL c_diff_diag(F(1:ng,1,1), du(1,1:ng,:), d2u(1,1:ng,:), j_lev, ng, 1, 10, 1, 1, 1) ! du(i,:,k)=dF_ij/dx_k
-    i=1
-    shift=(i-1)*ng
-
-!!$    CALL c_diff_diag(du_diag_tmp, d2u_diag, j_lev, ng, 4, 4, 10)
-!!$    CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, 2, 2, 10)
-!!$
-!!$    user_Drhs_diag(1:ng) = user_Drhs_diag(1:ng) - 0.5_pr*(1.0_pr-v_back(1:ng,1))*du_diag(1:ng,1) + 0.5_pr*(1.0_pr-v_for(1:ng,1))*du_diag_tmp(1:ng,1) 
-
-
+    DO j = 1, dim
+!       CALL c_diff_fast(F(:,1:n_integrated,j), du(1:n_integrated,:,:), d2u(1:n_integrated,:,:), j_lev, ng, meth, 10, n_integrated, 1, n_integrated) ! du(i,:,k)=dF_ij/dx_k
+       DO i = 1, n_integrated
+          shift=(i-1)*ng
+          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - F(:,i,j)*du_diag(:,j)
+       END DO
+    END DO
 
 
     CALL hyperbolic_diag(user_Drhs_diag, ng)

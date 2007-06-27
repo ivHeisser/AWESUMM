@@ -39,18 +39,18 @@ cd(local_dir)
 % function pl = c_wlt_3d(file,j_range,eps,bounds,fig_type,plot_type,obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0)
  
 c_wlt_3d( ...
- 'euler_cyl6f.' ... %file,
+ 'euler_cn.' ... %file,
 , [ 0 20] ...% j_range,
-, 0.0 ...% eps,
+, 0.0 ...% eps,x
 , [0]...% bounds,
-, 'grid' ...% fig_type,
+, 'solution' ...% fig_type,
 , 'contour' ...% plot_type,
 , 'none' ...% obstacle,
 , 0 ...% az,
 , 0 ...% el,
 , 0.9 ...% slev,
 , 'Energy' ...% plot_comp,
-, 40 ...% station_num,
+, 60 ...% station_num,
 , 0 ...% fignum,
 , [0 0 0 2]...% x0,
 , [[0 1 1]' [0 1 -1]'] ) % n0 
