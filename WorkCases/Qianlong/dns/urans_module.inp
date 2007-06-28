@@ -13,10 +13,10 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'urans_module_a'
+file_gen = 'urans_module_b'
 dimension = 2		#  dim (2,3), # of dimensions
-IC_restart = F      #  ICrestart
-IC_restart_station  = 10            #  ICrestart_station, after restart the next station number to use
+IC_restart = T      #  ICrestart
+IC_restart_station  = 0            #  ICrestart_station, after restart the next station number to use
 
 IC_from_file = T    # Do a new run with IC from a restart file
 IC_file_fmt = 0	    # IC data file format (0 - native restart file, 1-netcdf, 2-A.Wray in fourier space, 3-simple binary) next line is IC filename
@@ -24,7 +24,8 @@ IC_file_fmt = 0	    # IC data file format (0 - native restart file, 1-netcdf, 2-
 
  
 
-IC_filename = 'results/cdns_module_leftbc_d2345.res'
+#IC_filename = 'results/cdns_module_leftbc_d2345.res'
+IC_filename = 'results/curans_module_a0000.res'
 
 
 
@@ -71,10 +72,10 @@ time_integration_method = 1 # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 
 t_begin = 0.0000e+00   	#  tbeg  0.2500000e+00
 t_end = 1.00000e+02 	#  tend  1.50000e+00
-dt = 1.0000000e-07 	    #  dt
-dtmax = 1.0000000e-03 	#  dtmax
+dt = 1.0000000e-06 	    #  dt
+dtmax = 1.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-07 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 2.0000000e-03 	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e-01 	#  dtwrite 1.0000000e-02 
 t_adapt = 0.0        # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 0.9000000e-00 	#  cflmax

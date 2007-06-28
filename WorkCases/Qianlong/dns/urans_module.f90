@@ -82,7 +82,7 @@ CONTAINS
 
      Fx = uh(1:nwlt,5)
      CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
-     user_rhs(4*ng+1:5*ng) = user_rhs(4*ng+1:5*ng)- obstacle(1:ng)*(kerg(1:ng)-k_init)/nita 
+     user_rhs(4*ng+1:5*ng) = user_rhs(4*ng+1:5*ng)- obstacle(1:ng)*kerg(1:ng)/nita 
 
      Fx = uh(1:nwlt,6)
      CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
@@ -713,26 +713,26 @@ CONTAINS
 
    uh(1:ng,1:ne)=u_integrated(1:ng,1:ne)
 
-     Fx = uh(1:nwlt,1)
-     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
-     user_rhs(1:ng) = user_rhs(1:ng) + mu_art &
-          *(dDum(1:ng,1) +dDum(1:ng,2))
+!     Fx = uh(1:nwlt,1)
+!     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+!     user_rhs(1:ng) = user_rhs(1:ng) + mu_art &
+!          *(dDum(1:ng,1) +dDum(1:ng,2))
 
-     Fx = uh(1:nwlt,2)
-     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
-     user_rhs(ng+1:2*ng) = user_rhs(ng+1:2*ng)+ mu_art &
-          *(dDum(1:ng,1) +dDum(1:ng,2)) 
+!     Fx = uh(1:nwlt,2)
+!     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+!     user_rhs(ng+1:2*ng) = user_rhs(ng+1:2*ng)+ mu_art &
+!          *(dDum(1:ng,1) +dDum(1:ng,2)) 
 
 
-     Fx = uh(1:nwlt,3)
-     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
-     user_rhs(2*ng+1:3*ng) = user_rhs(2*ng+1:3*ng)+ mu_art &
-          *(dDum(1:ng,1) +dDum(1:ng,2))  
+!     Fx = uh(1:nwlt,3)
+!     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+!     user_rhs(2*ng+1:3*ng) = user_rhs(2*ng+1:3*ng)+ mu_art &
+!          *(dDum(1:ng,1) +dDum(1:ng,2))  
 
-     Fx = uh(1:nwlt,4)
-     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
-     user_rhs(3*ng+1:4*ng) = user_rhs(3*ng+1:4*ng)+ mu_art &
-          *(dDum(1:ng,1) +dDum(1:ng,2)) 
+!     Fx = uh(1:nwlt,4)
+!     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+!     user_rhs(3*ng+1:4*ng) = user_rhs(3*ng+1:4*ng)+ mu_art &
+!          *(dDum(1:ng,1) +dDum(1:ng,2)) 
 
      Fx = uh(1:nwlt,5)
      CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
@@ -805,25 +805,25 @@ CONTAINS
 
     uh(1:ng,1:ne)=u(1:ng,1:ne)
 
-     Fx = uh(1:nwlt,1)
-     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
-     user_Drhs(1:ng) = user_Drhs(1:ng)+ mu_art &
-          *(dDum(1:ng,1) +dDum(1:ng,2)) 
+!     Fx = uh(1:nwlt,1)
+!     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+!     user_Drhs(1:ng) = user_Drhs(1:ng)+ mu_art &
+!          *(dDum(1:ng,1) +dDum(1:ng,2)) 
 
-     Fx = uh(1:nwlt,2)
-     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
-     user_Drhs(ng+1:2*ng) = user_Drhs(ng+1:2*ng)+ mu_art &
-          *(dDum(1:ng,1) +dDum(1:ng,2)) 
+!     Fx = uh(1:nwlt,2)
+!     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+!     user_Drhs(ng+1:2*ng) = user_Drhs(ng+1:2*ng)+ mu_art &
+!          *(dDum(1:ng,1) +dDum(1:ng,2)) 
 
-     Fx = uh(1:nwlt,3)
-     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
-     user_Drhs(2*ng+1:3*ng) = user_Drhs(2*ng+1:3*ng)+ mu_art &
-          *(dDum(1:ng,1) +dDum(1:ng,2)) 
+!     Fx = uh(1:nwlt,3)
+!     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+!     user_Drhs(2*ng+1:3*ng) = user_Drhs(2*ng+1:3*ng)+ mu_art &
+!          *(dDum(1:ng,1) +dDum(1:ng,2)) 
 
-     Fx = uh(1:nwlt,4)
-     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
-     user_Drhs(3*ng+1:4*ng) = user_Drhs(3*ng+1:4*ng)+ mu_art &
-          *(dDum(1:ng,1) +dDum(1:ng,2))  
+!     Fx = uh(1:nwlt,4)
+!     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+!     user_Drhs(3*ng+1:4*ng) = user_Drhs(3*ng+1:4*ng)+ mu_art &
+!          *(dDum(1:ng,1) +dDum(1:ng,2))  
 
      Fx = uh(1:nwlt,5)
      CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
@@ -1684,6 +1684,8 @@ CONTAINS
      CALL c_diff_fast (Ux, dUx, dDum, j_lev, ng, 1, 10,1,1,1)
      CALL c_diff_fast (Uy, dUy, dDum, j_lev, ng, 1, 10,1,1,1)
      CALL c_diff_fast (TT, dTT, dDum, j_lev, ng, 1, 10,1,1,1)
+     CALL c_diff_fast (kerg, dkerg, dDum, j_lev, ng, 1, 10,1,1,1)
+     CALL c_diff_fast (omega, domega, dDum, j_lev, ng, 1, 10,1,1,1)
 
      tau11 = 4.0_pr/3.0_pr*dUx(:,1)-2.0_pr/3.0_pr*dUy(:,2) 
      tau22 = -2.0_pr/3.0_pr*dUx(:,1)+4.0_pr/3.0_pr*dUy(:,2)
@@ -1857,12 +1859,13 @@ CONTAINS
      CALL c_diff_fast (Ux_b, dUx_b, dDum, j_lev, ng, 1, 10,1,1,1)
      CALL c_diff_fast (Uy_b, dUy_b, dDum, j_lev, ng, 1, 10,1,1,1)
      CALL c_diff_fast (TT_b, dTT_b, dDum, j_lev, ng, 1, 10,1,1,1)
+     CALL c_diff_fast (kerg_b, dkerg_b, dDum, j_lev, ng, 1, 10,1,1,1)
+     CALL c_diff_fast (omega_b, domega_b, dDum, j_lev, ng, 1, 10,1,1,1)
+
      CALL c_diff_fast (Ux, dUx, dDum, j_lev, ng, 1, 10,1,1,1)
      CALL c_diff_fast (Uy, dUy, dDum, j_lev, ng, 1, 10,1,1,1)
      CALL c_diff_fast (TT, dTT, dDum, j_lev, ng, 1, 10,1,1,1)
-     CALL c_diff_fast (kerg_b, dkerg_b, dDum, j_lev, ng, 1, 10,1,1,1)
      CALL c_diff_fast (kerg, dkerg, dDum, j_lev, ng, 1, 10,1,1,1)
-     CALL c_diff_fast (omega_b, domega_b, dDum, j_lev, ng, 1, 10,1,1,1)
      CALL c_diff_fast (omega, domega, dDum, j_lev, ng, 1, 10,1,1,1)
 
      tau11_b = 4.0_pr/3.0_pr*dUx_b(:,1)-2.0_pr/3.0_pr*dUy_b(:,2)
