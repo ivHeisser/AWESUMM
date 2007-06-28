@@ -753,8 +753,8 @@ END FUNCTION user_rhs
     LOGICAL , SAVE :: start = .TRUE.
     REAL (pr), DIMENSION (1:nwlt,6) :: S_ij 
     REAL (pr), DIMENSION (1:nwlt) :: Smod 
-    REAL (pr) :: total_resolved_diss, total_KE, Cf0
-    REAL (pr) :: lambda, uprime, duprime, Ret
+    REAL (pr) :: resolved_diss_av, KE_av, Cf0
+    REAL (pr) :: lambda, uprime, duprime, Ret, t_eddy_turnover
     
     !USER may define additional statistics ouutput here.
 
@@ -763,9 +763,9 @@ END FUNCTION user_rhs
        Smod = Smod+u(:,idim)**2
     END DO
     uprime =SQRT(SUM( dA*Smod)/sumdA/3.0_pr)
-    total_KE = 0.5_pr*SUM( dA*Smod)/sumdA
+    KE_av = 0.5_pr*SUM( dA*Smod)/sumdA
     CALL Sij( u(1:nwlt,1:dim) ,nwlt, S_ij(:,1:6), Smod, .FALSE. )
-    total_resolved_diss = SUM( dA*nu* Smod**2 )/sumdA
+    resolved_diss_av = SUM( dA*nu* Smod**2 )/sumdA
     Smod = 0.0_pr
     DO idim = 1,dim
        Smod = Smod+S_ij(:,idim)**2
@@ -773,10 +773,16 @@ END FUNCTION user_rhs
     duprime =SQRT(SUM( dA*Smod)/sumdA/3.0_pr)
     lambda = uprime/duprime
     Ret = uprime * lambda / nu
-    Cf0= 0.5*total_resolved_diss/total_KE
-    WRITE(*,'("Re_taylor=",E12.5)') Ret
-    WRITE(*,'("<DISS>=",E12.5," <KE>=",E12.5," <Cf>=",E12.5)') total_resolved_diss, total_KE, Cf0
-    PAUSE
+    t_eddy_turnover = uprime**2/resolved_diss_av
+
+    Cf0= 0.5*resolved_diss_av/KE_av
+    WRITE(*,'(" ")')
+    WRITE(*,'("****************** Turbulence Statistics on the Fly *******************")')
+    WRITE(*,'("*  Re_taylor=",E12.5," t_eddy_turnover=",E12.5," t=",E12.5," *")') Ret,t_eddy_turnover,t
+    WRITE(*,'("*  <DISS>=",E12.5," <KE>=",E12.5," <Cf>=",E12.5,12x,"*")') resolved_diss_av, KE_av, Cf0
+    WRITE(*,'("***********************************************************************")')
+    WRITE(*,'(" ")')
+    !PAUSE
 
   END SUBROUTINE user_stats
 
