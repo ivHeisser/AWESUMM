@@ -264,10 +264,13 @@ class Forest
 			    const int);
  public:
   void interpolate_to_box (const Value*const u, const int nwlt, const int add_var_marker,
-			   Node**, const int, float*,const int*const vars, const int vsize,
-			   const std::vector< float >&, const std::vector< std::vector<float> >&,
+			   Node**, float*,const int*const vars, const int vsize,
+			   const std::vector< float >& fxyz, const std::vector< std::vector<float> >&,
 			   int&, Value*);
-  void interpolate_to_box_h ();
+  void interpolate_to_box_h (const Value*const u, const Value*const du, const int nwlt, const int add_var_marker,
+			     Node**, float*, float*,const int*const vars, const int vsize,
+			     const std::vector< float >&, const std::vector< std::vector<float> >&,
+			     int&, Value*);
 #ifdef EBUG
  private:
   void print_box (Node**);

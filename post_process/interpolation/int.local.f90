@@ -44,9 +44,12 @@ PROGRAM int
        input_array_name, output_ren_name                !
   LOGICAL :: SINGLE_FILE, TRANSFORM_TO_REAL, &
        COORD_INTEGER, MAKE_TETRAHEDRA, &
-       CGNS_OUTPUT
+       CGNS_OUTPUT, &
+       SAVE_TREE, &                             ! whether to keep initialization tree or not
+       EXPAND_DATA                              ! whether to expand data to non-periodic grid
   INTEGER :: itmp                                    ! temporal variable
   REAL*8,ALLOCATABLE :: xx_c(:)                      ! coordinates to pass to C subroutines
+  REAL (pr), POINTER :: du(:,:,:), d2u(:,:,:)    ! derivative du(ie,nwlt,dim)
 
   INTEGER :: PREPROCESS_MODE                         ! mode: 0 - direct
   !                                                          1 - preprocess uniform grid,
@@ -109,17 +112,19 @@ PROGRAM int
      WRITE (*,'("MAXVAL(ABS(u_in (1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
   END DO
   
-
+  
   ! filter wavelet coefficients before the transform
   ! ( operates with indx_DB and u )
   CALL aux__1( n_var, prd, eps_filter, eps_num, eps_max_level )
-
+  
   ! perform inverse wavelet transform if required
   ! ( make all the required initializations;
   !   init_DB() will initialize it's own database according to gmake's DB parameter;
   !   c_wlt_trns_mask() will perform inverse transform;
-  !   DB_finalize() will clean the initialized database )
-  CALL aux_0 ( TRANSFORM_TO_REAL )
+  !   DB_finalize() will clean the initialized database if SAVE_TREE is false;
+  !   tree to be saved for DB=db_tree and non-periodic case
+  SAVE_TREE = (TYPE_DB.EQ.DB_TYPE_TREE_C).AND.ALL(prd(1:dim).EQ.0)
+  CALL aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE )
   
 
   WRITE (*,'("-------------------------------------------------")')
@@ -140,7 +145,8 @@ PROGRAM int
   ! initialize tree database
   ! ( this tree is the interpolation tree,
   !   differrent from the tree for the inverse transform )
-  CALL DB_declare_globals( mxyz, prd*0, j_mn, db_j_max, dim, n_var, n_var_i )
+  IF ( .NOT.SAVE_TREE ) &
+       CALL DB_declare_globals( mxyz, prd*0, j_mn, db_j_max, dim, n_var, n_var_i )
   
   ! write xx arrays into the database
   itmp = 0                                  ! xx(0:MAXVAL(nxyz),1:dim)
@@ -159,13 +165,20 @@ PROGRAM int
   !   DEBUG_FLAG=3 - predefined diagonal without reading from file
   !   DEBUG_FLAG=4 - no array, preprocess for rendering only
   CALL read_input_array( XSIZE, VAR_SIZE, xarray, farray, which_var, input_array_name, debug_flag )
-
   
-  ! add all significant nodes and make the data non-periodic
-  CALL aux_1( n_var, prd, eps_max_level, db_j_max, 0 )
+  
+  ! add all significant nodes;
+  ! make the data non-periodic if EXPAND_DATA is true;
+  ! filter high level nodes if required
+  ! ( uses indx_DB and visualization tree,
+  !   last argument: store function values (0) or iwlt number (1) inside visualization tree )
+  EXPAND_DATA = ANY(prd(1:dim).EQ.1)
+  IF ((.NOT.SAVE_TREE).OR.EXPAND_DATA) &
+       CALL aux_1 ( n_var, prd, eps_max_level, db_j_max, 0, EXPAND_DATA )
+  
   ! clear the memory after READ_SOLUTION
   CALL aux_2( scl, 0 )
-
+  
 
   ! the main subroutine
   ! INTERPOLATION_ORDER=0 - linear interpolation
@@ -178,7 +191,7 @@ PROGRAM int
        WRITE (*,'("Writing .ren file: ",A)') TRIM(output_ren_name)
 !!$  XSIZE = 1; xarray(:,1) = xarray(:,23)
 !!$  PRINT *, 'xarray(:,1)=', xarray(:,1)
-  CALL DB_interpolate(  u, nwlt, n_var, 0, &
+  CALL DB_interpolate(  u, nwlt, n_var, du, 0, &
        xarray, farray, dim, XSIZE, which_var, VAR_SIZE, &
        PREPROCESS_MODE, INTERPOLATION_ORDER, &
        variable_to_render, TRIM(output_ren_name), LEN(TRIM(output_ren_name)) )

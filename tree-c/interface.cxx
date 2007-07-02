@@ -326,6 +326,7 @@ void DB_AMR_CGNS_WRITE (const char* c, const int* const clen, const char* ft, co
   u         - u(1:nwlt, 1:n_var) - use that array if avm==1
   nwlt      - ...
   n_var     - ...
+  du        - du(1:n_var,1:nwlt,1:dim)
   avm       - 0-functions are stored in DB, 1-iwlt is stored in DB as integer
   x         - array of points, FORTRAN x(1:x_dim,1:x_size)
   f         - returned array of interpolated function values, FORTRAN f(1:vars_size,1:x_size)
@@ -341,7 +342,8 @@ void DB_AMR_CGNS_WRITE (const char* c, const int* const clen, const char* ft, co
   vtn       - name of the .ren file
   vtl       - length of the .ren file
   ----------------------------------------------------------------------*/
-void DB_INTERPOLATE (const Value*const u, const int*const nwlt, const int*const n_var, const int*const avm,
+void DB_INTERPOLATE (const Value*const u, const int*const nwlt, const int*const n_var,
+		     const Value*const du, const int*const avm,
 		     const Value*const x, Value *f, const int*const x_dim, const int* const x_size,
 		     const int*const vars, const int*const vars_size,
 		     const int* const mode, const int* const order,
@@ -369,31 +371,31 @@ void DB_INTERPOLATE (const Value*const u, const int*const nwlt, const int*const 
   
   switch (*mode) {
   case 0:
-    // slow direct interpolation
+    // slow direct interpolation (1-st order only)
     if ( *avm != 0 ) {
       fprintf (stderr, "direct interpolation Forest::interpolate\n%s",
 	       "has been designed for functions (not iwlt index) stored in DB\n");
       exit (1);
     }
     ::f->interpolate ( x, f, *x_size, vars, *vars_size, amr->xx, *order );
-  break;
+    break;
   case 1:
     // preprocess, then interpolate, grid assumed to be uniform
-    amr->interpolate ( u, *nwlt, *avm,
-		      x, f, *x_size, vars, *vars_size, true, *order );
+    amr->interpolate ( u, du, *nwlt, *avm,
+		       x, f, *x_size, vars, *vars_size, true, *order );
     break;
   case 2:
     // preprocess, then interpolate
-    amr->interpolate ( u, *nwlt, *avm,
-		      x, f, *x_size, vars, *vars_size, false, *order );
+    amr->interpolate ( u, du, *nwlt, *avm,
+		       x, f, *x_size, vars, *vars_size, false, *order );
     break;
   case 3: {
     // preprovess .res -> .ren for the volume renderer
     char* name=new char[*vtl+1];
     strncpy ( name, vtn, *vtl );
     name[*vtl]='\0';
-    amr->interpolate ( u, *nwlt, *avm,
-		      x, f, *x_size, vars, *vars_size, false, *order, name, *vtr-1 );
+    amr->interpolate ( u, du, *nwlt, *avm,
+		       x, f, *x_size, vars, *vars_size, false, *order, name, *vtr-1 );
     delete [] name;
     break;
   }

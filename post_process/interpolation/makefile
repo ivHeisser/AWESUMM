@@ -47,10 +47,11 @@ else
 endif
 
 #EXEC = $(TOP)$(dir ${CASE})/res2vis_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
-EXEC1 = int_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
+#EXEC1 = int_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 EXEC2 = int2_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 
-all: $(EXEC1) $(EXEC2)
+all: $(EXEC2)
+
 
 $(EXEC1) : $(OBJ) int.local.o
 	$(LINK) $(LINKFLAGS) $(OBJ) int.local.o $(LINKLIB) -o $(EXEC1)

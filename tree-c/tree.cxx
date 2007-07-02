@@ -270,12 +270,12 @@ Forest::Forest(const int* const x, const Global_variables* const gl, Memory_mana
   }
 #ifdef EBUG_SAFE
   int jjj;
-  printf ("  Forest has been initialized with %d trees on [ ",number_of_trees);
+  printf ("#  Forest has been initialized with %d trees on [ ",number_of_trees);
   for ( jjj=0; jjj<DIM_NUM; ++jjj) printf ("%d ", x[jjj]+1-PERIODIC[jjj]); printf ("] grid:\n");
-  printf ("  J_TREE = %d, J_MAX = %d\n", J_TREE, J_MAX);
-  printf ("  FINEST_MESH = [ ");
+  printf ("#  J_TREE = %d, J_MAX = %d\n", J_TREE, J_MAX);
+  printf ("#  FINEST_MESH = [ ");
   for ( jjj=0; jjj<DIM_NUM; ++jjj) printf ("%d ", FINEST_MESH[jjj]); printf ("]\n");
-  printf ("  PERIODIC = [ ");
+  printf ("#  PERIODIC = [ ");
   for ( jjj=0; jjj<DIM_NUM; ++jjj) printf ("%d ", PERIODIC[jjj]); printf ("]\n");
 #endif
 }
@@ -947,13 +947,21 @@ void Forest::interpolate (const Value*const x, Value* f, const int xsize, const 
     // set interpolation for the smallest bounding box
     if (order == 0)
       interpolate_to_box ( 0, 0, 0,
-			   box, side, f_tmp, vars, vsize, fxyz, xx,
+			   box, f_tmp, vars, vsize, fxyz, xx,
 			   iii, f );
     else
-      interpolate_to_box_h ();
-
+      interpolate_to_box ( 0, 0, 0,
+			   box, f_tmp, vars, vsize, fxyz, xx,
+			   iii, f );
+    
   } // of for (int ix=0; ix<xsize; ++ix)
-  
+
+  if (order != 0) {
+    printf ("WARNING !\nHigh order interpolation is not ready for the direct mode !\n");
+    printf ("Using linear interpolation instead.\n");
+  }
+
+
 #ifdef EBUG
   printf ("Forest::number_of_trees=%d\n",number_of_trees);
 #endif
@@ -962,19 +970,123 @@ void Forest::interpolate (const Value*const x, Value* f, const int xsize, const 
   delete [] f_tmp;
 }
 
+// dim-3rd order interpolation inside the box
+// assume that iwlt is stored in DB, i.e add_var_marker == 1
+void Forest::interpolate_to_box_h (const Value*const u,   // u(1:nwlt, 1:n_var)
+				   const Value*const du,  // du(1:n_var,1:nwlt,1:dim)
+				   const int nwlt,
+				   const int add_var_marker, // 0-functions, 1-iwlt stored in DB
+				   Node**box,
+				   float* f_tmp,                                   // [(g->LEAVES+1)*vsize]
+				   float* df_tmp,                                  // [(g->LEAVES+1)*vsize*g->DIM_NUM]
+				   const int*const vars,                           // vars(1:vsize)
+				   const int vsize,
+				   const std::vector< float >& fxyz,               // coordinate to interpolate into
+				   const std::vector< std::vector<float> >& xx,    // xx[dim][nxyz]
+				   int& iii,                                       // global index in f
+				   Value* f) {                                     // output values f(1:vsize,1:xsize)
+#ifdef EBUG1
+  printf ("interpolate_to_box_h () --------------- START ------------\n");
+#endif
+  // write temporary arrays f_tmp[] and df_tmp[]
+  // assume that iwlt are stored in DB
+  for (int nv=0; nv<vsize; ++nv)
+    for (int i=0; i<=g->LEAVES; ++i){
+      f_tmp[i + nv*(g->LEAVES+1)] =                                                // u -> f_tmp(1:2^dim, 1:vsize)
+	u[ box[i]->ival[IWLT_I_P] + nwlt * (vars[nv]-1) -1 ];                      //
+#ifdef EBUG1
+      printf ("f_tmp(node=%d,var=%d) = %f\n",i,nv,f_tmp[i + nv*(g->LEAVES+1)]);
+      printf ("df_tmp(node=%d,var=%d)(1:%d) =",i,nv,g->DIM_NUM);
+#endif
+      for (int dim=0; dim<g->DIM_NUM; ++dim) {
+	df_tmp[i + nv*(g->LEAVES+1) + dim*(g->LEAVES+1)*vsize] =                   // du -> df_tmp(1:2^dim, 1:vsize, 1:dim)
+	  du[ (vars[nv]-1) + (box[i]->ival[IWLT_I_P]-1)*vsize + dim*nwlt*vsize ];  //
+#ifdef EBUG1
+	printf (" %f",df_tmp[i + nv*(g->LEAVES+1) + dim*(g->LEAVES+1)*vsize]);
+#endif
+      }
+#ifdef EBUG1
+      printf ("\n");
+#endif
+    }
 
-void Forest::interpolate_to_box_h () {
-  printf ("Forest::interpolate_to_box_h is not ready\n");
-  exit (1);
+  // start dimension reduction
+  int max_num_interp = (g->LEAVES+1) >> 1;                // number of 1d interpolations required
+  for (int cur_dim=g->DIM_NUM-1; cur_dim>=0; --cur_dim) {
+#ifdef EBUG1
+    printf ("\ncurrent dimension=%d\n",cur_dim);
+#endif
+    
+    // perform the required 1d interpolations
+    for (int num_interp=0; num_interp<max_num_interp; ++num_interp) {  // overwrite first 2^{dim-1} values of f_tmp
+#ifdef EBUG1
+      printf ("\tinterpolation=%d\n",num_interp);
+#endif
+      float f_1, f_2, df_1, df_2;                              // F(1), F(2), F'(1), F'(2) for the interpolation
+      float x,s;                                               // coordinate x \in [0,s]
+      x = fxyz[cur_dim] - xx[cur_dim][box[0]->ii[cur_dim]];
+      s = xx[cur_dim][box[g->LEAVES]->ii[cur_dim]] - xx[cur_dim][box[0]->ii[cur_dim]];
+#ifdef EBUG1
+      printf ("x = %f\ts = %f\n",x,s);
+#endif
+      for (int vn=0; vn<vsize; ++vn) {
+	int index_f1 = num_interp + vn*(g->LEAVES+1);
+	f_1 = f_tmp[index_f1];                                                        // this will be overwritten by reduced box value
+	f_2 = f_tmp[index_f1 + max_num_interp];                                       // this will not be used after the reduction
+	int index_df1 = num_interp + vn*(g->LEAVES+1) + cur_dim*(g->LEAVES+1)*vsize;
+	df_1 = df_tmp[index_df1];
+	df_2 = df_tmp[index_df1 + max_num_interp];
+#ifdef EBUG1
+	printf ("\tf_1 = f_tmp[%d] = %f\n\tf_2 = f_tmp[%d] = %f\n",index_f1, f_1, index_f1+max_num_interp, f_2);
+	printf ("\tdf_1 = df_tmp[%d] = %f\n\tdf_2 = df_tmp[%d] = %f\n",index_df1, df_1, index_df1+max_num_interp, df_2);
+#endif
+	// interpolate function:
+	// (3rd order, F(1), F(2) and F'(1), F'(2) based)
+	f_tmp[ index_f1 ] =
+	  f_1 + df_1*x - (x*x/s/s)*( 3*(f_1-f_2) + s*(df_2+2*df_1) ) + (x*x*x/s/s/s)*( 2*(f_1-f_2) + s*(df_1+df_2) );
+	
+	/* (3rd order, F(1), F(2), F(0), F(2) based, where F(0) and F(2) are from central approximations of F'(1) and F'(2))
+	   f_1*( (x+s)*(s-x)*(3*s-2*x)/3/s/s/s ) +
+	   f_2*( x*(2*s-x)*(2*x+s)/3/s/s/s ) +
+	   x*(s-x)/3/s/s* ( df_1*(2*s-x) - df_2*(x+s) );
+	*/
+	/* (linear, F(1) and F(2) based) 
+	   f_tmp[ index_f1 ] = ((s-x)*f_1 + (x)*f_2)/s;
+	*/
+#ifdef EBUG1
+	printf ("\tinterpolated function f_tmp[%d] = %f\n",index_f1, f_tmp[ index_f1 ]);
+	printf ("\tinterpolated derivatives df_tmp:\n");
+#endif	
+	// interpolate derivatives (linear)
+	for (int ddim=0; ddim<cur_dim; ++ddim) {  // all the derivatives exept the one for the dimension cur_dim
+	  df_tmp[ num_interp + vn*(g->LEAVES+1) + ddim*(g->LEAVES+1)*vsize ] =
+	    ( (s-x) * df_tmp[ num_interp + vn*(g->LEAVES+1) + ddim*(g->LEAVES+1)*vsize ] +
+	      ( x ) * df_tmp[ num_interp + vn*(g->LEAVES+1) + ddim*(g->LEAVES+1)*vsize + max_num_interp] )/s;
+#ifdef EBUG1
+	  printf ("\t\t ddim=%d, df(x)[%d] & df(s-x)[%d] = ",ddim,num_interp + vn*(g->LEAVES+1) + ddim*(g->LEAVES+1)*vsize,
+		  num_interp + vn*(g->LEAVES+1) + ddim*(g->LEAVES+1)*vsize + max_num_interp);
+	  printf ("%f\n",df_tmp[ num_interp + vn*(g->LEAVES+1) + ddim*(g->LEAVES+1)*vsize ]);
+#endif
+	}
+      }
+    }
+    max_num_interp >>= 1;                       // update number of 1d interpolations required
+  }
+  
+  // write output values
+  for (int nvv=0; nvv<vsize; ++nvv, ++iii)
+    f[iii] = f_tmp[ nvv*(g->LEAVES+1) ];
+
+
+  // exit (1);
 }
 
-// linear interpolation inside the box
+// dim-linear interpolation inside the box
 // set output according to vars[vsize] into f_tmp[g->LEAVES+1]
 // add_var_marker: 0-functions stored in DB, 1-iwlt stored in DB
 void Forest::interpolate_to_box (const Value*const u, const int nwlt, const int add_var_marker,
-				 Node**box, const int side, float* f_tmp, const int*const vars, const int vsize,
-				 const std::vector< float >& fxyz,
-				 const std::vector< std::vector<float> >& xx,
+				 Node**box, float* f_tmp, const int*const vars, const int vsize,
+				 const std::vector< float >& fxyz, const std::vector< std::vector<float> >& xx,
 				 int& iii, Value* f) {
 #ifdef EBUG1
   printf ("interpolate_to_box () --------------- START ------------\n");
@@ -985,21 +1097,23 @@ void Forest::interpolate_to_box (const Value*const u, const int nwlt, const int 
     for (int dim=0; dim<g->DIM_NUM; ++dim)
       if ( (1<<dim) & i ) {
 	f_tmp[i] *=
-	  xx[dim][box[0]->ii[dim]] - xx[dim][box[0]->ii[dim]];             // i.e  (x)
+	  fxyz[dim] - xx[dim][box[0]->ii[dim]];             // i.e  (x)
 #ifdef EBUG1
-	printf ("\ti=%d, dim=%d, *= %f - %f = %f\n",i,dim,xx[dim][box[0]->ii[dim]],xx[dim][box[0]->ii[dim]],
-		xx[dim][box[0]->ii[dim]] - xx[dim][box[0]->ii[dim]]);
+	printf ("\ti=%d, dim=%d, *= %f - %f = %f\n",i,dim,xx[dim][box[0]->ii[dim]],fxyz[dim],
+		fxyz[dim] - xx[dim][box[0]->ii[dim]]);
 #endif
       }
       else {
 	f_tmp[i] *=
-	  xx[dim][box[g->LEAVES]->ii[dim]] - xx[dim][box[0]->ii[dim]];     // i.e. (s-x)
+	  xx[dim][box[g->LEAVES]->ii[dim]] - fxyz[dim];     // i.e. (s-x)
 #ifdef EBUG1
-	printf ("\ti=%d, dim=%d, *= %f - %f = %f\n",i,dim,xx[dim][box[g->LEAVES]->ii[dim]], xx[dim][box[0]->ii[dim]],
-		xx[dim][box[g->LEAVES]->ii[dim]] - xx[dim][box[0]->ii[dim]]);
+	printf ("\ti=%d, dim=%d, *= %f - %f = %f\n",i,dim,xx[dim][box[g->LEAVES]->ii[dim]], fxyz[dim],
+		xx[dim][box[g->LEAVES]->ii[dim]] - fxyz[dim]);
 #endif
       }
   }
+  // as a result of that we have (for 2D) f_tmp[4] ={ xy, (s-x)y, x(s-y), (s-x)(s-y) }
+  
 #ifdef EBUG1
   printf ("f_tmp = ");
   for (int i=0; i<=g->LEAVES; ++i)
@@ -1012,6 +1126,8 @@ void Forest::interpolate_to_box (const Value*const u, const int nwlt, const int 
   for (int dim=0; dim<g->DIM_NUM; ++dim)
     delta *=
       xx[dim][box[g->LEAVES]->ii[dim]] - xx[dim][box[0]->ii[dim]];
+  // as a result of that we have (for 2D) delta = s^2
+
 #ifdef EBUG1
   printf ("delta = %f\n",delta);
 #endif

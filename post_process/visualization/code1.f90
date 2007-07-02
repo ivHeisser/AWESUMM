@@ -106,7 +106,7 @@ PROGRAM res2vis
      DO i=1,n_var
         WRITE (*,'("MAXVAL(ABS(u_out(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
      END DO
-     PRINT *, 'SAVE_TREE=', SAVE_TREE
+     !PRINT *, 'SAVE_TREE=', SAVE_TREE
 
 
      ! find maximum level of the data to visualize

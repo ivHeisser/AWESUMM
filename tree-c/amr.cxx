@@ -20,7 +20,7 @@
 #include "cgnslib.h"     // for res2vis CGNS output
 #endif
 
-#define EBUG_AMR         // internal debugging flag
+//#define EBUG_AMR         // internal debugging flag
 
 /*
   Data will be written in VTK binary or ASCI
@@ -191,7 +191,8 @@ void AMR::write_amr_cgns (const char* c) {
   set_cells (0,0,2);                      // CGNS format
   
   int *isize = (int*) calloc ( 3*g->DIM_NUM, sizeof(int) );
-  for (int i=0; i<g->DIM_NUM; ++i) {
+  int i;
+  for ( i=0; i<g->DIM_NUM; ++i) {
     isize[3*i+0] = size;
     isize[3*i+1] = cells;
     isize[3*i+2] = 0;
@@ -1751,7 +1752,7 @@ void AMR::fill_record_vector () {
 // use renvar>=0 to write .ren file for the volume rendering for that variable
 // add_var_marker: 0-functions stored inside DB, 1-iwlt stored inside DB
 //------------------------------------------------------------------------------------------------------
-void AMR::interpolate (const Value*const u, const int nwlt, const int add_var_marker,
+void AMR::interpolate (const Value*const u, const Value*const du, const int nwlt, const int add_var_marker,
 		       const Value*const x, Value* f_out, const int xsize, const int*const vars, const int vsize,
 		       const bool grid_is_uniform, const int order, const char* renname, const int renvar)
 {
@@ -1903,7 +1904,13 @@ void AMR::interpolate (const Value*const u, const int nwlt, const int add_var_ma
     allocate_iblock = 0;
   Tll_tree *tll_tree = new Tll_tree( tll_info, tll_info_len, tll_cell, g->DIM_NUM, allocate_iblock );
   //  Node** box = new Node* [g->LEAVES+1];           // bounding box for a point
-  float* f_tmp = new float [g->LEAVES+1];             // temporal output for linear interpolation
+  float* f_tmp, *df_tmp;
+  if (order ==0)
+    f_tmp = new float [g->LEAVES+1];                  // temporal output for linear interpolation [2^{dim}-1]
+  else {
+    f_tmp = new float [(g->LEAVES+1)*vsize];               // temporal output for high order interpolation
+    df_tmp = new float [(g->LEAVES+1)*vsize*g->DIM_NUM];   // temporal output for high order interpolation
+  }
   int xyz[DIM_MAX];                                   // corresponding to fxyz integer coordinates
   std::vector< float > fxyz(g->DIM_NUM);              // real coordinates to interpolate into
 
@@ -2050,17 +2057,23 @@ void AMR::interpolate (const Value*const u, const int nwlt, const int add_var_ma
 	
 	// second variable to be deleted from f->interpolate_to_box()
 	if (order == 0)
-	  f->interpolate_to_box ( u, nwlt, add_var_marker, box, 0, f_tmp, vars, vsize, fxyz, xx,
+	  f->interpolate_to_box ( u, nwlt, add_var_marker, box, f_tmp, vars, vsize, fxyz, xx,
 				  iii, f_out );
 	else
-	  f->interpolate_to_box_h ();
+	  f->interpolate_to_box_h (u, du, nwlt, add_var_marker, box, f_tmp, df_tmp, vars, vsize, fxyz, xx,
+				   iii, f_out);
 	
 	
 	//exit (1);
       } // of for (int ixsize=0; ixsize<xsize; ++ixsize)
+      
+      delete [] f_tmp;
+      if (order != 0)
+	delete [] df_tmp;
+      
     } // of if (renvar < 0)
-
-
+  
+  
   // deallocate all the lists
   //  delete [] box;
   tll_cell.clear ();

@@ -188,7 +188,7 @@ CONTAINS
     IF (eps_max_level.GT.0) &
          j_max_to_consider = MIN( j_lev, eps_max_level )
 
-
+    
     ! add all the significant nodes
     DO j = 1, j_max_to_consider
        DO wlt_type = MIN(j-1,1),2**dim-1
@@ -251,6 +251,10 @@ CONTAINS
     j_max_to_consider = j_lev
     IF (eps_max_level.GT.0) &
          j_max_to_consider = MIN( j_lev, eps_max_level )
+
+    ! test for early termination
+    IF ((eps_filter.LE.0.0_pr).AND.(j_max_to_consider.GE.j_lev)) &
+         RETURN
 
     ! filter
     num = 0

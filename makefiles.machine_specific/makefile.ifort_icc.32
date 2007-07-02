@@ -11,7 +11,7 @@ ENDIENNESS = ENDIENNESS_SMALL
 FTAR =  cvzf
 
 # set flag to YES if we support NETCDF library on this machine (LEAVE NO SPACES)
-SUPPORT_HDF=NO #YES
+SUPPORT_HDF=YES
 HDFLIBDIR = /usr/local/netcdf/lib/
 HDFINC    = /usr/local/netcdf/include/
 
@@ -79,7 +79,7 @@ LINKLIB =	-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 #extra run time checks
 FFLAGS   =	-O0 -g   -fpp -w95 -extend_source -cm -tpp7 -xW -Vaxlib -cpp -check noarg_temp_created #-CB
 F77FLAGS =	-O0 -g   -w95 -w90 -cm -tpp7 -xW -cpp -check noarg_temp_created
-CCFLAG   =	-O0 -g   -DDATABASE_INTERFACE_LOWERCASE -DEBUG_SAFE #-DEBUG -DEBUG_READ -DEBUG_WRITE
+CCFLAG   =	-O0 -g	-DDATABASE_INTERFACE_LOWERCASE  -DDATABASE_APPEND_UNDERSCORE -DEBUG_SAFE #-DEBUG1 # -DEBUG_READ -DEBUG_WRITE
 #
 #just debugging
 #FFLAGS   =      -w95  -extend_source  -cm  -xW -O0  -g -cpp     
@@ -108,7 +108,7 @@ LIB_LAPACK =
 CLEANFLS =  *.o *.mod *.il  fft/*.o fft/*.mod fft/*.il
 
 # --- C tree ---
-NOUNDERSCORE = -assume nounderscore
+NOUNDERSCORE = # -assume nounderscore
 FFLAGS += $(NOUNDERSCORE)
 F77FLAGS += $(NOUNDERSCORE)
 # --- C tree ---

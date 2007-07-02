@@ -26,6 +26,7 @@
 ! by Alexei Vezolainen
 ! Jan 2007
 MODULE user_array_format
+  USE precision
   IMPLICIT NONE
   
   PUBLIC :: read_input_array, &       ! read user provided points to interpolate into
@@ -39,7 +40,8 @@ MODULE user_array_format
   PRIVATE :: input_test_only, &       ! predefined diagonal without reading from file, for developers only
        input_test_only_file           ! predefined diagonal with file writing/reading, for developers only
        
-  INTEGER, PRIVATE, PARAMETER :: SIZE_OF_TEST_ARRAY_FOR_INTERPOLATION = 50
+  INTEGER, PRIVATE, PARAMETER :: SIZE_OF_TEST_ARRAY_FOR_INTERPOLATION = 50   ! input_test_only() parameter
+  REAL(pr), PRIVATE, PARAMETER :: MARGIN = 0.15_pr                             ! input_test_only() parameter
 
 CONTAINS
 
@@ -189,9 +191,11 @@ CONTAINS
           xarray_local(j,i) = xx(0,j) + (xx(nxyz(j),j) - xx(0,j))*(i-1)/(1.0*(XSIZE_local-1))
        END DO
     END DO
+    WRITE (*,*) "input_test_only_file :------------------------"
     WRITE (*,'("VAR_SIZE=",I3,", XSIZE=",I8)') VAR_SIZE_local, XSIZE_local
     WRITE (*,*) 'which_var=', which_var_local
     WRITE (*,*) 'xarray=', xarray_local
+    WRITE (*,*) "----------------------------------------------"
 
     !
     ! this is an example how to do it in RES_IO format
@@ -244,9 +248,11 @@ CONTAINS
        WRITE (*,'("Cannot close the file: ",A)') TRIM(filename)
        STOP 1
     END IF
+    WRITE (*,*) "input_test_only_file :------------------------"
     WRITE (*,'("VAR_SIZE=",I3,", XSIZE=",I8)') VAR_SIZE, XSIZE
     WRITE (*,*) 'which_var=', which_var
     WRITE (*,*) 'xarray=', xarray
+    WRITE (*,*) "----------------------------------------------"
 
   END SUBROUTINE input_test_only_file
   ! ---------------------------------------------------------------------------
@@ -271,11 +277,13 @@ CONTAINS
     END DO
     DO i=1,XSIZE
        DO j=1,dim ! xx(0:nxyz(:),1:dim)
-          xarray(j,i) = xx(0,j) + (xx(nxyz(j),j) - xx(0,j))*(i-1)/(1.0*(XSIZE-1))
+          xarray(j,i) = xx(0,j) + MARGIN + (xx(nxyz(j),j) - xx(0,j) - 2*MARGIN)*(i-1)/(1.0*(XSIZE-1))
        END DO
     END DO
+    WRITE (*,*) "input_test_only :----------------------------"
     WRITE (*,*) 'which_var=', which_var
-    WRITE (*,*) 'xarray=', xarray  
+    WRITE (*,*) 'xarray=', xarray 
+    WRITE (*,*) "---------------------------------------------" 
   END SUBROUTINE input_test_only
   
 END MODULE user_array_format

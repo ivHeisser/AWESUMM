@@ -192,7 +192,7 @@ endif
 
 ifneq (,$(findstring YES,$(SUPPORT_HDF))) 
 READNETCDF	=	read_netcdf.o 
-NETCDFLINK	=	read_netcdf.o -I$(HDFINC) -L$(HDFLIBDIR) -L$(LIBJPEG) -lnetcdf -ljpeg -lz $(LIBS)
+NETCDFLINK	=	read_netcdf.o -I$(HDFINC) -L$(HDFLIBDIR) -lnetcdf -L$(LIBJPEG) -ljpeg -lz $(LIBS)
 else
 READNETCDF	=	read_netcdf_no_netcdf_lib.o
 NETCDFLINK	=	read_netcdf_no_netcdf_lib.o
