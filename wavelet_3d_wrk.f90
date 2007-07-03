@@ -5254,6 +5254,7 @@ CONTAINS
 !!$                      kk = 1 + SUM( (filter_support+ixyz1(1:dim))*i_p_f(0:dim-1) ) !how to convert 3-D coordinate to 1-D!
 !!$                      ixyz1(1:dim) = ixyz(1:dim)+ step*ixyz1(1:dim)
 !!$                      ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim) + prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
+!!$  POSSIBLE MODIFCATION using       CALL get_indices_by_coordinate(1,ZERO,j_lev,i1,1) !preparing iwrk
 !!$                      mask_loc(ii) = i_c( ixyz1(1), ixyz1(2), ixyz1(3) )
 !!$                      u_loc(ii)    = wrk( ixyz1(1), ixyz1(2), ixyz1(3) )
 !!$                      wf_loc(ii)   = wf(kk)
