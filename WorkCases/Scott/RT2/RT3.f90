@@ -519,7 +519,7 @@ MODULE random_spectra_init
      END DO
   END DO
 
-  CALL ftort(pp(1,:,:,:))
+  CALL ftort(pp(:,:,:))
 
   CALL ftort(uu(1,:,:,:))
   CALL ftort(uu(2,:,:,:))
