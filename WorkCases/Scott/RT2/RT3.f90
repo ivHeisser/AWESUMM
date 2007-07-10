@@ -563,15 +563,21 @@ MODULE random_spectra_init
      END DO
   END IF
   PRINT *,' in read_init iter = ', iter
-  IF( iter == -1 ) THEN
+!  PRINT *,'at 1'
+!  pause
+!  IF( iter == -1 ) THEN
      DEALLOCATE(uu)
      DEALLOCATE(pp)
-     DEALLOCATE(Ssums)
-     DEALLOCATE(espec)
-     DEALLOCATE(Cvals)
-     DEALLOCATE(kw)
+     DEALLOCATE(ppt)
+!     DEALLOCATE(Ssums)
+!     DEALLOCATE(espec)
+!     DEALLOCATE(Cvals)
+!     DEALLOCATE(kw)
      PRINT *,'DEALLOCATE(uu,Ssums,espec,Cvals) '
-  END IF
+!  END IF
+
+!  PRINT *,'at 1'
+!  pause
 
 
 !  WRITE(*,*) ' random u = ',uu
@@ -1004,22 +1010,22 @@ END DO
      END DO
   END IF
   PRINT *,' in read_init iter = ', iter
-  IF( iter == -1 ) THEN
+!  PRINT *,'at 2'
+!  pause 
+!  IF( iter == -1 ) THEN
      DEALLOCATE(uu)
-     DEALLOCATE(Ssums)
-     DEALLOCATE(espec)
-     DEALLOCATE(Cvals)
+!     DEALLOCATE(Ssums)
+!     DEALLOCATE(espec)
+!     DEALLOCATE(Cvals)
      DEALLOCATE(uunp)
-     DEALLOCATE(kw)
+!     DEALLOCATE(kw)
      PRINT *,'DEALLOCATE(uu,Ssums,espec,Cvals) '
-  END IF
+!  END IF
 
 
 !  WRITE(*,*) ' random u = ',uu
 
   END SUBROUTINE randspecY
-
-
 
 
   SUBROUTINE testfftblah(Nxyz_init,Lxyz_init,k0,ERAT,iter,u,nlocal,ieq)
@@ -1612,7 +1618,7 @@ IF (FILT) THEN
   DIFFthresh = 9999999999.0_pr
   peakchange = 0.1_pr
   mindelt = 999999999.0_pr
-  CALL randspecY(Nxyz_init,Lxyz_init,k0,k1,KMAX,iter,uuY,nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,DIFFcoef,DIFFthresh,peakchange,mindelt)
+  CALL randspecY(Nxyz_init,Lxyz_init,k0,k1,KMAX,jiter,uuY,nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,DIFFcoef,DIFFthresh,peakchange,mindelt)
 ELSE
   KMAX=(Nxyz_init(1)/4.0_pr)*SQRT(3.0_pr)
   mpow = 6.0_pr
@@ -1622,7 +1628,7 @@ ELSE
   DIFFcoef = bD_in(1)/Re/Sc
   DIFFthresh = 0.05_pr
   peakchange = 0.1_pr
-  mindelt = 0.001_pr
+  mindelt = 0.01_pr
   CALL randspecY(Nxyz_init,Lxyz_init,k0,k1,KMAX,jiter,uuY,nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,DIFFcoef,DIFFthresh,peakchange,mindelt)
 END IF
   Yspec(:,1) = uuY(:,1)
@@ -1664,7 +1670,7 @@ END IF
   IF (jiter==-1) THEN
      iter = -1
   END IF  
-
+  iter = -1
   END SUBROUTINE user_initial_conditions
 
 !--********************************  
