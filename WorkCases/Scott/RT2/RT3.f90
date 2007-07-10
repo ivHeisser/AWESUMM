@@ -1618,7 +1618,7 @@ ELSE
   mpow = 6.0_pr
   alph = 0.0_pr
   endDiffT = 9999999999.0_pr
-  tsteps = 9999999.0_pr 
+  tsteps = 9999999 
   DIFFcoef = bD_in(1)/Re/Sc
   DIFFthresh = 0.05_pr
   peakchange = 0.1_pr
