@@ -56,13 +56,13 @@ MODULE random_spectra_init
 
 
   ALLOCATE(uu(6,Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1))
-  ALLOCATE(pp(12,Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1))
+  ALLOCATE(pp(Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1))
   ALLOCATE(Ssums(2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))))
   ALLOCATE(espec(2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))))
   ALLOCATE(Cvals(6,2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))))
-  ALLOCATE(kx(Nxyz_init(1)+2))
-  ALLOCATE(ky(Nxyz_init(2)+1))
-  ALLOCATE(kz(Nxyz_init(3)+1))
+  ALLOCATE(kw(3,Nxyz_init(1)+2))
+!  ALLOCATE(ky(Nxyz_init(2)+1))
+!  ALLOCATE(kz(Nxyz_init(3)+1))
 
      IF(  MOD(MOD(Nxyz_init(1),nxyz(1)),2) /= 0 .or. &
           MOD(MOD(Nxyz_init(2),nxyz(2)),2) /= 0 .or. &
@@ -76,33 +76,33 @@ MODULE random_spectra_init
         stop
      END IF
  
-  kx(:)=0.0_pr
-  ky(:)=0.0_pr
-  kz(:)=0.0_pr
+  kw(1,:)=0.0_pr
+  kw(2,:)=0.0_pr
+  kw(3,:)=0.0_pr
 
   DO i=1,Nxyz_init(1)/2+1
-     kx(2*i-1)=REAL(i-1)!*pi2/Lxyz_init(1)
-     kx(2*i)=kx(2*i-1)
-!     kx(2*i-1)=pi2*(i-1)/NX
-!     kx(2*i)=kx(2*i-1)
+     kw(1,2*i-1)=REAL(i-1)!*pi2/Lxyz_init(1)
+     kw(1,2*i)=kw(1,2*i-1)
+!     kw(1,2*i-1)=pi2*(i-1)/NX
+!     kw(1,2*i)=kw(1,2*i-1)
   END DO
   DO j=1,Nxyz_init(2)/2
-     ky(j)=REAL(j-1)!*pi2/Lxyz_init(2)
-     ky(j+Nxyz_init(2)/2+1)=(REAL(j)-REAL(Nxyz_init(2))/2.0_pr)!*pi2/Lxyz_init(2)
-!     ky(j)=pi2*(j-1)/NY
-!     ky(j+NY/2+1)=pi2*(j-1-NY/2)/NY
+     kw(2,j)=REAL(j-1)!*pi2/Lxyz_init(2)
+     kw(2,j+Nxyz_init(2)/2+1)=(REAL(j)-REAL(Nxyz_init(2))/2.0_pr)!*pi2/Lxyz_init(2)
+!     kw(2,j)=pi2*(j-1)/NY
+!     kw(2,j+NY/2+1)=pi2*(j-1-NY/2)/NY
   END DO
-  ky(Nxyz_init(2)/2+1)=REAL(Nxyz_init(2))/2.0_pr!*pi2/Lxyz_init(2)
-!  ky(NY/2+1)=pi2*NY/2/NY
+  kw(2,Nxyz_init(2)/2+1)=REAL(Nxyz_init(2))/2.0_pr!*pi2/Lxyz_init(2)
+!  kw(2,NY/2+1)=pi2*NY/2/NY
   IF (dim == 3) THEN
   DO k=1,Nxyz_init(3)/2
-     kz(k)=REAL(k-1)!*pi2/Lxyz_init(3)
-     kz(k+Nxyz_init(3)/2+1)=(REAL(k)-REAL(Nxyz_init(3))/2.0_pr)!*pi2/Lxyz_init(3)
-!     kz(k)=pi2*(k-1)/NZ
-!     kz(k+NZ/2+1)=pi2*(k-1-NZ/2)/NZ
+     kw(3,k)=REAL(k-1)!*pi2/Lxyz_init(3)
+     kw(3,k+Nxyz_init(3)/2+1)=(REAL(k)-REAL(Nxyz_init(3))/2.0_pr)!*pi2/Lxyz_init(3)
+!     kw(3,k)=pi2*(k-1)/NZ
+!     kw(3,k+NZ/2+1)=pi2*(k-1-NZ/2)/NZ
   END DO
-  kz(Nxyz_init(3)/2+1)=REAL(Nxyz_init(3))/2.0_pr!*pi2/Lxyz_init(3)
-!  kz(NZ/2+1)=pi2*NZ/2/NZ
+  kw(3,Nxyz_init(3)/2+1)=REAL(Nxyz_init(3))/2.0_pr!*pi2/Lxyz_init(3)
+!  kw(3,NZ/2+1)=pi2*NZ/2/NZ
   END IF
 
   CALL RANDOM_SEED
@@ -213,18 +213,18 @@ MODULE random_spectra_init
   DO k=1,Nxyz_init(3)
      DO j=1,Nxyz_init(2)
         DO i=1,Nxyz_init(1)/2+1
-           kmagE2=kx(2*i-1)**2+ky(j)**2+kz(k)**2
+           kmagE2=kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2
            IF (kmagE2<0.00000001_pr) THEN
               kmagE2=9999999999.0_pr
            END IF
-           const=(kx(2*i-1)*uu(1,2*i-1,j,k)+ky(j)*uu(2,2*i-1,j,k)+kz(k)*uu(3,2*i-1,j,k))/kmagE2
-           uu(4,2*i-1,j,k)=const*kx(2*i-1)
-           uu(5,2*i-1,j,k)=const*ky(j)
-           uu(6,2*i-1,j,k)=const*kz(k)
-           const=(kx(2*i)*uu(1,2*i,j,k)+ky(j)*uu(2,2*i,j,k)+kz(k)*uu(3,2*i,j,k))/kmagE2
-           uu(4,2*i,j,k)=const*kx(2*i)
-           uu(5,2*i,j,k)=const*ky(j)
-           uu(6,2*i,j,k)=const*kz(k)
+           const=(kw(1,2*i-1)*uu(1,2*i-1,j,k)+kw(2,j)*uu(2,2*i-1,j,k)+kw(3,k)*uu(3,2*i-1,j,k))/kmagE2
+           uu(4,2*i-1,j,k)=const*kw(1,2*i-1)
+           uu(5,2*i-1,j,k)=const*kw(2,j)
+           uu(6,2*i-1,j,k)=const*kw(3,k)
+           const=(kw(1,2*i)*uu(1,2*i,j,k)+kw(2,j)*uu(2,2*i,j,k)+kw(3,k)*uu(3,2*i,j,k))/kmagE2
+           uu(4,2*i,j,k)=const*kw(1,2*i)
+           uu(5,2*i,j,k)=const*kw(2,j)
+           uu(6,2*i,j,k)=const*kw(3,k)
            uu(1,2*i,j,k)=uu(1,2*i,j,k)-uu(4,2*i,j,k)
            uu(2,2*i,j,k)=uu(2,2*i,j,k)-uu(5,2*i,j,k)
            uu(3,2*i,j,k)=uu(3,2*i,j,k)-uu(6,2*i,j,k)
@@ -299,7 +299,7 @@ MODULE random_spectra_init
   DO k=1,Nxyz_init(3)
      DO j=1,Nxyz_init(2)
         DO i=1,Nxyz_init(1)/2+1
-           kmag=SQRT(kx(2*i-1)**2+ky(j)**2+kz(k)**2)
+           kmag=SQRT(kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2)
            IF ((knum==1 .AND. kmag<=0.5_pr) .OR. (kmag>r-0.5_pr .AND. kmag<=r+0.5_pr)) THEN
               num=num+1
               DO m=1,6
@@ -338,7 +338,7 @@ MODULE random_spectra_init
   DO k=1,Nxyz_init(3)
      DO j=1,Nxyz_init(2)
         DO i=1,Nxyz_init(1)/2+1
-           kmag=SQRT(kx(2*i-1)**2+ky(j)**2+kz(k)**2)
+           kmag=SQRT(kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2)
            IF ((knum==1 .AND. kmag<=0.5_pr) .OR. (kmag>r-0.5_pr .AND. kmag<=r+0.5_pr)) THEN
               uu(1,2*i-1,j,k)=uu(1,2*i-1,j,k)*SQRT(espec(knum)*Cvals(1,knum))
               uu(1,2*i,j,k)=uu(1,2*i,j,k)*SQRT(espec(knum)*Cvals(1,knum))
@@ -415,47 +415,76 @@ MODULE random_spectra_init
 !  DO k=1,Nxyz_init(3)
 !     DO j=1,Nxyz_init(2)
 !        DO i=1,Nxyz_init(1)/2+1
-!          sumn(1)=sumn(1) + kx(2*i-1)*uu(1,2*i-1,j,k)+ky(j)*uu(2,2*i-1,j,k)+kz(k)*uu(3,2*i-1,j,k)
-!          sumn(2)=sumn(2) + kx(2*i)*uu(1,2*i,j,k)+ky(j)*uu(2,2*i,j,k)+kz(k)*uu(3,2*i,j,k)
+!          sumn(1)=sumn(1) + kw(1,2*i-1)*uu(1,2*i-1,j,k)+kw(2,j)*uu(2,2*i-1,j,k)+kw(3,k)*uu(3,2*i-1,j,k)
+!          sumn(2)=sumn(2) + kw(1,2*i)*uu(1,2*i,j,k)+kw(2,j)*uu(2,2*i,j,k)+kw(3,k)*uu(3,2*i,j,k)
 !        END DO
 !     END DO
 !  END DO
 !
 !  PRINT *, sumn(1),sumn(2)
 !pause
-
-
+  pp(:,:,:)=0.0_pr
+  ppt(:,:,:)=0.0_pr
+  DO m=1,12
   DO k=1,Nxyz_init(3)
      DO j=1,Nxyz_init(2)
         DO i=1,Nxyz_init(1)/2+1
-           pp(1,2*i,j,k) = kx(2*i-1)*uu(1,2*i-1,j,k) !S11 imag
-           pp(1,2*i-1,j,k) = -kx(2*i-1)*uu(1,2*i,j,k) !S11 real
-           pp(2,2*i,j,k) = ky(j)*uu(2,2*i-1,j,k) !S22 imag
-           pp(2,2*i-1,j,k) = -ky(j)*uu(2,2*i,j,k) !S22 real
-           pp(3,2*i,j,k) = kz(k)*uu(3,2*i-1,j,k) !S33 imag
-           pp(3,2*i-1,j,k) = -kz(k)*uu(3,2*i,j,k) !S33 real
-           pp(4,2*i,j,k) = 0.0_pr !R11 imag
-           pp(4,2*i-1,j,k) = 0.0_pr !R11 real
-           pp(5,2*i,j,k) = 0.0_pr !R22 imag
-           pp(5,2*i-1,j,k) = 0.0_pr !R22 real
-           pp(6,2*i,j,k) = 0.0_pr !R33 imag
-           pp(6,2*i-1,j,k) = 0.0_pr !R33 real
+          IF (m==1) THEN
+           ppt(2*i,j,k) = kw(1,2*i-1)*uu(1,2*i-1,j,k) !S11 imag
+           ppt(2*i-1,j,k) = -kw(1,2*i-1)*uu(1,2*i,j,k) !S11 real
+          ELSE IF (m==2) THEN
+           ppt(2*i,j,k) = kw(2,j)*uu(2,2*i-1,j,k) !S22 imag
+           ppt(2*i-1,j,k) = -kw(2,j)*uu(2,2*i,j,k) !S22 real
+          ELSE IF (m==3) THEN
+           ppt(2*i,j,k) = kw(3,k)*uu(3,2*i-1,j,k) !S33 imag
+           ppt(2*i-1,j,k) = -kw(3,k)*uu(3,2*i,j,k) !S33 real
+          ELSE IF (m==4) THEN
+           ppt(2*i,j,k) = 0.0_pr !R11 imag
+           ppt(2*i-1,j,k) = 0.0_pr !R11 real
+          ELSE IF (m==5) THEN
+           ppt(2*i,j,k) = 0.0_pr !R22 imag
+           ppt(2*i-1,j,k) = 0.0_pr !R22 real
+          ELSE IF (m==6) THEN
+           ppt(2*i,j,k) = 0.0_pr !R33 imag
+           ppt(2*i-1,j,k) = 0.0_pr !R33 real
 
-           pp(7,2*i,j,k) = 0.5_pr*(kx(2*i-1)*uu(2,2*i-1,j,k) + ky(j)*uu(1,2*i-1,j,k)) !S21 imag
-           pp(7,2*i-1,j,k) = -0.5_pr*(kx(2*i-1)*uu(2,2*i,j,k) + ky(j)*uu(1,2*i,j,k)) !S21 real
-           pp(8,2*i,j,k) = 0.5_pr*(kx(2*i-1)*uu(3,2*i-1,j,k) + kz(k)*uu(1,2*i-1,j,k)) !S31 imag
-           pp(8,2*i-1,j,k) = -0.5_pr*(kx(2*i-1)*uu(3,2*i,j,k) + kz(k)*uu(1,2*i,j,k)) !S31 real
-           pp(9,2*i,j,k) = 0.5_pr*(ky(j)*uu(3,2*i-1,j,k) + kz(k)*uu(2,2*i-1,j,k)) !S32 imag
-           pp(9,2*i-1,j,k) = -0.5_pr*(ky(j)*uu(3,2*i,j,k) + kz(k)*uu(2,2*i,j,k)) !S32 real
-           pp(10,2*i,j,k) = 0.5_pr*(kx(2*i-1)*uu(2,2*i-1,j,k) - ky(j)*uu(1,2*i-1,j,k)) !R21 imag
-           pp(10,2*i-1,j,k) = -0.5_pr*(kx(2*i-1)*uu(2,2*i,j,k) - ky(j)*uu(1,2*i,j,k)) !R21 real
-           pp(11,2*i,j,k) = 0.5_pr*(kx(2*i-1)*uu(3,2*i-1,j,k) - kz(k)*uu(1,2*i-1,j,k)) !R31 imag
-           pp(11,2*i-1,j,k) = -0.5_pr*(kx(2*i-1)*uu(3,2*i,j,k) - kz(k)*uu(1,2*i,j,k)) !R31 real
-           pp(12,2*i,j,k) = 0.5_pr*(ky(j)*uu(3,2*i-1,j,k) - kz(k)*uu(2,2*i-1,j,k)) !R32 imag
-           pp(12,2*i-1,j,k) = -0.5_pr*(ky(j)*uu(3,2*i,j,k) - kz(k)*uu(2,2*i,j,k)) !R32 real
+          ELSE IF (m==7) THEN
+           ppt(2*i,j,k) = 0.5_pr*(kw(1,2*i-1)*uu(2,2*i-1,j,k) + kw(2,j)*uu(1,2*i-1,j,k)) !S21 imag
+           ppt(2*i-1,j,k) = -0.5_pr*(kw(1,2*i-1)*uu(2,2*i,j,k) + kw(2,j)*uu(1,2*i,j,k)) !S21 real
+          ELSE IF (m==8) THEN
+           ppt(2*i,j,k) = 0.5_pr*(kw(1,2*i-1)*uu(3,2*i-1,j,k) + kw(3,k)*uu(1,2*i-1,j,k)) !S31 imag
+           ppt(2*i-1,j,k) = -0.5_pr*(kw(1,2*i-1)*uu(3,2*i,j,k) + kw(3,k)*uu(1,2*i,j,k)) !S31 real
+          ELSE IF (m==9) THEN
+           ppt(2*i,j,k) = 0.5_pr*(kw(2,j)*uu(3,2*i-1,j,k) + kw(3,k)*uu(2,2*i-1,j,k)) !S32 imag
+           ppt(2*i-1,j,k) = -0.5_pr*(kw(2,j)*uu(3,2*i,j,k) + kw(3,k)*uu(2,2*i,j,k)) !S32 real
+          ELSE IF (m==10) THEN
+           ppt(2*i,j,k) = 0.5_pr*(kw(1,2*i-1)*uu(2,2*i-1,j,k) - kw(2,j)*uu(1,2*i-1,j,k)) !R21 imag
+           ppt(2*i-1,j,k) = -0.5_pr*(kw(1,2*i-1)*uu(2,2*i,j,k) - kw(2,j)*uu(1,2*i,j,k)) !R21 real
+          ELSE IF (m==11) THEN
+           ppt(2*i,j,k) = 0.5_pr*(kw(1,2*i-1)*uu(3,2*i-1,j,k) - kw(3,k)*uu(1,2*i-1,j,k)) !R31 imag
+           ppt(2*i-1,j,k) = -0.5_pr*(kw(1,2*i-1)*uu(3,2*i,j,k) - kw(3,k)*uu(1,2*i,j,k)) !R31 real
+          ELSE 
+           ppt(2*i,j,k) = 0.5_pr*(kw(2,j)*uu(3,2*i-1,j,k) - kw(3,k)*uu(2,2*i-1,j,k)) !R32 imag
+           ppt(2*i-1,j,k) = -0.5_pr*(kw(2,j)*uu(3,2*i,j,k) - kw(3,k)*uu(2,2*i,j,k)) !R32 real
+          END IF
 
         END DO
      END DO
+  END DO
+   CALL ftort(ppt(:,:,:))
+  DO k=1,Nxyz_init(3)
+     DO j=1,Nxyz_init(2)
+        DO i=1,Nxyz_init(1)
+          IF (m==1 .OR. m==2 .OR. m==3) THEN
+             pp(i,j,k)=pp(i,j,k)-ppt(i,j,k)**2
+          ELSE IF (m==4 .OR. m==5 .OR. m==6) THEN
+             pp(i,j,k)=pp(i,j,k)-ppt(i,j,k)**2
+          ELSE IF (m==4 .OR. m==5 .OR. m==6) THEN
+
+
+        END DO
+     END DO
+  END DO
   END DO
 
   DO m=1,12
@@ -475,7 +504,7 @@ MODULE random_spectra_init
   DO k=1,Nxyz_init(3)
      DO j=1,Nxyz_init(2)
         DO i=1,Nxyz_init(1)/2+1
-           kmagE2=kx(2*i-1)**2+ky(j)**2+kz(k)**2           
+           kmagE2=kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2           
            IF (kmagE2<0.000000001_pr) THEN
               pp(1,2*i-1,j,k)=0.0_pr
               pp(1,2*i,j,k)=0.0_pr
@@ -590,7 +619,7 @@ MODULE random_spectra_init
 !  ALLOCATE(Ssums(2*MAX(Nxyz_init(1),Nxyz_init(2),Nxyz_init(3))))
 !  ALLOCATE(espec(2*MAX(Nxyz_init(1),Nxyz_init(2),Nxyz_init(3))))
 !  ALLOCATE(Cvals(6,2*MAX(Nxyz_init(1),Nxyz_init(2),Nxyz_init(3))))
-!  ALLOCATE(kx(Nxyz_init(1)+2))
+!  ALLOCATE(kw(1,Nxyz_init(1)+2))
 !  ALLOCATE(ky(Nxyz_init(2)+1))
 !  ALLOCATE(kz(Nxyz_init(3)+1))
 
@@ -602,9 +631,9 @@ MODULE random_spectra_init
   ALLOCATE(Ssums(2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))))
   ALLOCATE(espec(2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))))
   ALLOCATE(Cvals(6,2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))))
-  ALLOCATE(kx(Nxyz_init(1)+2))
-  ALLOCATE(ky(Nxyz_init(2)+1))
-  ALLOCATE(kz(Nxyz_init(3)+1))
+  ALLOCATE(kw(3,Nxyz_init(1)+2))
+!  ALLOCATE(ky(Nxyz_init(2)+1))
+!  ALLOCATE(kz(Nxyz_init(3)+1))
  
      IF(  MOD(MOD(Nxyz_init(1),nxyz(1)),2) /= 0 .or. &
           MOD(MOD(Nxyz_init(2),nxyz(2)),2) /= 0 .or. &
@@ -618,33 +647,33 @@ MODULE random_spectra_init
         stop
      END IF
  
-  kx(:)=0.0_pr
-  ky(:)=0.0_pr
-  kz(:)=0.0_pr
+  kw(1,:)=0.0_pr
+  kw(2,:)=0.0_pr
+  kw(3,:)=0.0_pr
 
   DO i=1,Nxyz_init(1)/2+1
-     kx(2*i-1)=REAL(i-1)!*pi2/Lxyz_init(1)
-     kx(2*i)=kx(2*i-1)
-!     kx(2*i-1)=pi2*(i-1)/NX
-!     kx(2*i)=kx(2*i-1)
+     kw(1,2*i-1)=REAL(i-1)!*pi2/Lxyz_init(1)
+     kw(1,2*i)=kw(1,2*i-1)
+!     kw(1,2*i-1)=pi2*(i-1)/NX
+!     kw(1,2*i)=kw(1,2*i-1)
   END DO
   DO j=1,Nxyz_init(2)/2
-     ky(j)=REAL(j-1)!*pi2/Lxyz_init(2)
-     ky(j+Nxyz_init(2)/2+1)=(REAL(j)-REAL(Nxyz_init(2))/2.0_pr)!*pi2/Lxyz_init(2)
-!     ky(j)=pi2*(j-1)/NY
-!     ky(j+NY/2+1)=pi2*(j-1-NY/2)/NY
+     kw(2,j)=REAL(j-1)!*pi2/Lxyz_init(2)
+     kw(2,j+Nxyz_init(2)/2+1)=(REAL(j)-REAL(Nxyz_init(2))/2.0_pr)!*pi2/Lxyz_init(2)
+!     kw(2,j)=pi2*(j-1)/NY
+!     kw(2,j+NY/2+1)=pi2*(j-1-NY/2)/NY
   END DO
-  ky(Nxyz_init(2)/2+1)=REAL(Nxyz_init(2))/2.0_pr!*pi2/Lxyz_init(2)
-!  ky(NY/2+1)=pi2*NY/2/NY
+  kw(2,Nxyz_init(2)/2+1)=REAL(Nxyz_init(2))/2.0_pr!*pi2/Lxyz_init(2)
+!  kw(2,NY/2+1)=pi2*NY/2/NY
   IF (dim == 3) THEN
   DO k=1,Nxyz_init(3)/2
-     kz(k)=REAL(k-1)!*pi2/Lxyz_init(3)
-     kz(k+Nxyz_init(3)/2+1)=(REAL(k)-REAL(Nxyz_init(3))/2.0_pr)!*pi2/Lxyz_init(3)
-!     kz(k)=pi2*(k-1)/NZ
-!     kz(k+NZ/2+1)=pi2*(k-1-NZ/2)/NZ
+     kw(3,k)=REAL(k-1)!*pi2/Lxyz_init(3)
+     kw(3,k+Nxyz_init(3)/2+1)=(REAL(k)-REAL(Nxyz_init(3))/2.0_pr)!*pi2/Lxyz_init(3)
+!     kw(3,k)=pi2*(k-1)/NZ
+!     kw(3,k+NZ/2+1)=pi2*(k-1-NZ/2)/NZ
   END DO
-  kz(Nxyz_init(3)/2+1)=REAL(Nxyz_init(3))/2.0_pr!*pi2/Lxyz_init(3)
-!  kz(NZ/2+1)=pi2*NZ/2/NZ
+  kw(3,Nxyz_init(3)/2+1)=REAL(Nxyz_init(3))/2.0_pr!*pi2/Lxyz_init(3)
+!  kw(3,NZ/2+1)=pi2*NZ/2/NZ
   END IF
 
   CALL RANDOM_SEED
@@ -782,7 +811,7 @@ MODULE random_spectra_init
   DO k=1,Nxyz_init(3)
      DO j=1,Nxyz_init(2)
         DO i=1,Nxyz_init(1)/2+1
-           kmag=SQRT(kx(2*i-1)**2+ky(j)**2+kz(k)**2)
+           kmag=SQRT(kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2)
            IF ((knum==1 .AND. kmag<=0.5_pr) .OR. (kmag>r-0.5_pr .AND. kmag<=r+0.5_pr)) THEN
               num=num+1
               DO m=1,6
@@ -818,7 +847,7 @@ MODULE random_spectra_init
      DO j=1,Nxyz_init(2)
         DO i=1,Nxyz_init(1)/2+1
            DO m=1,Nseq
-           kmag=SQRT(kx(2*i-1)**2+ky(j)**2+kz(k)**2)
+           kmag=SQRT(kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2)
            IF ((knum==1 .AND. kmag<=0.5_pr) .OR. (kmag>r-0.5_pr .AND. kmag<=r+0.5_pr)) THEN
               uu(m,2*i-1,j,k)=uu(1,2*i-1,j,k)*SQRT(espec(knum)*Cvals(1,knum))
               uu(m,2*i,j,k)=uu(1,2*i,j,k)*SQRT(espec(knum)*Cvals(1,knum))
@@ -876,7 +905,7 @@ MODULE random_spectra_init
      DO j=1,Nxyz_init(2)
         DO i=1,Nxyz_init(1)/2+1
            DO m=1,Nseq
-           kmagE2=kx(2*i-1)**2+ky(j)**2+kz(k)**2
+           kmagE2=kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2
            IF (SQRT(kmagE2)>KMAX) THEN
               uu(m,2*i-1,j,k)=uu(m,2*i-1,j,k)*(KMAX/SQRT(kmagE2))**mpow!0.0_pr
               uu(m,2*i,j,k)=uu(m,2*i,j,k)*(KMAX/SQRT(kmagE2))**mpow!0.0_pr
