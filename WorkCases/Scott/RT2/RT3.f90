@@ -531,16 +531,16 @@ MODULE random_spectra_init
   END IF !done reading in file for iter == 1
 
 
-!  IF (  nxyz(1) > Nxyz_init(1)  .or. &
-!       nxyz(2) > Nxyz_init(2)  .or. &
-!       nxyz(3) > Nxyz_init(3) ) THEN
+  IF (  nxyz(1) > Nxyz_init(1)  .or. &
+       nxyz(2) > Nxyz_init(2)  .or. &
+       nxyz(3) > Nxyz_init(3) ) THEN
 
      !
      ! we have used all the input data we can so set iter to -1
      ! (which will cause the memory to be deallocated below)
      !
-!     iter = -1
-!  ELSE
+     iter = -1
+  ELSE
 
 
      !
@@ -563,17 +563,17 @@ MODULE random_spectra_init
      END DO
 !  END IF
   PRINT *,' in read_init iter = ', iter
-!  IF( iter == -1 ) THEN
-!     DEALLOCATE(uu)
-!     DEALLOCATE(pp)
-!     DEALLOCATE(Ssums)
-!     DEALLOCATE(espec)
-!     DEALLOCATE(Cvals)
-!     DEALLOCATE(kx)
-!     DEALLOCATE(ky)
-!     DEALLOCATE(kz)
-!     PRINT *,'DEALLOCATE(uu,Ssums,espec,Cvals) '
-!  END IF
+  IF( iter == -1 ) THEN
+     DEALLOCATE(uu)
+     DEALLOCATE(pp)
+     DEALLOCATE(Ssums)
+     DEALLOCATE(espec)
+     DEALLOCATE(Cvals)
+     DEALLOCATE(kx)
+     DEALLOCATE(ky)
+     DEALLOCATE(kz)
+     PRINT *,'DEALLOCATE(uu,Ssums,espec,Cvals) '
+  END IF
 
 
 !  WRITE(*,*) ' random u = ',uu
@@ -975,16 +975,16 @@ END DO
   END IF !done reading in file for iter == 1
 
 
-!  IF (  nxyz(1) > Nxyz_init(1)  .or. &
-!       nxyz(2) > Nxyz_init(2)  .or. &
-!       nxyz(3) > Nxyz_init(3) ) THEN
+  IF (  nxyz(1) > Nxyz_init(1)  .or. &
+       nxyz(2) > Nxyz_init(2)  .or. &
+       nxyz(3) > Nxyz_init(3) ) THEN
 
      !
      ! we have used all the input data we can so set iter to -1
      ! (which will cause the memory to be deallocated below)
      !
      iter = -1
-!  ELSE
+  ELSE
 
 
      !
@@ -1006,17 +1006,17 @@ END DO
      END DO
 !  END IF
   PRINT *,' in read_init iter = ', iter
-!  IF( iter == -1 ) THEN
-!     DEALLOCATE(uu)
-!     DEALLOCATE(Ssums)
-!     DEALLOCATE(espec)
-!     DEALLOCATE(Cvals)
-!     DEALLOCATE(uunp)
-!     DEALLOCATE(kx)
-!     DEALLOCATE(ky)
-!     DEALLOCATE(kz)
-!     PRINT *,'DEALLOCATE(uu,Ssums,espec,Cvals) '
-!  END IF
+  IF( iter == -1 ) THEN
+     DEALLOCATE(uu)
+     DEALLOCATE(Ssums)
+     DEALLOCATE(espec)
+     DEALLOCATE(Cvals)
+     DEALLOCATE(uunp)
+     DEALLOCATE(kx)
+     DEALLOCATE(ky)
+     DEALLOCATE(kz)
+     PRINT *,'DEALLOCATE(uu,Ssums,espec,Cvals) '
+  END IF
 
 
 !  WRITE(*,*) ' random u = ',uu
@@ -1555,13 +1555,13 @@ WRITE (specnum,'(I1)') l
    
   END SUBROUTINE  user_exact_soln
 
-  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt)
+  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt,iter)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
-    INTEGER :: i, l, m, tsteps !TEST
+    INTEGER :: i, l, m, tstepsi, jiter !TEST
 
 ! 
 ! User defined variables
@@ -1570,7 +1570,7 @@ WRITE (specnum,'(I1)') l
     REAL (pr), DIMENSION (nlocal,Nspec) :: Yspec
     INTEGER, DIMENSION (3) :: Nxyz_init
     REAL (pr), DIMENSION (3) :: Lxyz_init
-    INTEGER, SAVE :: iter
+    INTEGER, INTENT (INOUT) :: iter
     REAL (pr) :: k0, ERAT, k1, KMAX, alph, mpow, endDiffT, DIFFthresh, DIFFcoef, peakchange, mindelt
     REAL (pr), DIMENSION(nlocal,dim) :: uu
     REAL (pr), DIMENSION(nlocal,Nspec-1) :: uuY
@@ -1592,8 +1592,8 @@ WRITE (specnum,'(I1)') l
   k0=6.0_pr
   ERAT=0.0_pr
   KMAX = 99999999999.0_pr!(Nxyz_init(1)/2.0_pr)*SQRT(3.0_pr)-2.0_pr !99999999999.0_pr
-  iter=iter+1
-
+!  iter=iter+1
+  jiter = iter
 
   CALL randspecU(Nxyz_init,Lxyz_init,k0,KMAX,ERAT,iter,uu,nlocal,dim,pdell)
 
@@ -1627,7 +1627,7 @@ ELSE
   DIFFthresh = 0.05_pr
   peakchange = 0.1_pr
   mindelt = 0.001_pr
-  CALL randspecY(Nxyz_init,Lxyz_init,k0,k1,KMAX,iter,uuY,nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,DIFFcoef,DIFFthresh,peakchange,mindelt)
+  CALL randspecY(Nxyz_init,Lxyz_init,k0,k1,KMAX,jiter,uuY,nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,DIFFcoef,DIFFthresh,peakchange,mindelt)
 END IF
   Yspec(:,1) = uuY(:,1)
   Yspec(:,2) = 1.0_pr-Yspec(:,1)
@@ -1664,6 +1664,11 @@ END IF
   u(:,dim+Nspec+2) = p(:)
 
     WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
+
+  IF (jiter==-1) THEN
+     iter = -1
+  END IF  
+
   END SUBROUTINE user_initial_conditions
 
 !--********************************  
