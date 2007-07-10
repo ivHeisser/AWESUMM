@@ -561,7 +561,7 @@ MODULE random_spectra_init
         u(i_arr(k),3) = uu(3,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1)
         pdel(i_arr(k)) = pp(offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1)   
      END DO
-!  END IF
+  END IF
   PRINT *,' in read_init iter = ', iter
   IF( iter == -1 ) THEN
      DEALLOCATE(uu)
@@ -569,9 +569,7 @@ MODULE random_spectra_init
      DEALLOCATE(Ssums)
      DEALLOCATE(espec)
      DEALLOCATE(Cvals)
-     DEALLOCATE(kx)
-     DEALLOCATE(ky)
-     DEALLOCATE(kz)
+     DEALLOCATE(kw)
      PRINT *,'DEALLOCATE(uu,Ssums,espec,Cvals) '
   END IF
 
@@ -1004,7 +1002,7 @@ END DO
         u(i_arr(k),m) = uu(m,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1)
        END DO
      END DO
-!  END IF
+  END IF
   PRINT *,' in read_init iter = ', iter
   IF( iter == -1 ) THEN
      DEALLOCATE(uu)
@@ -1012,9 +1010,7 @@ END DO
      DEALLOCATE(espec)
      DEALLOCATE(Cvals)
      DEALLOCATE(uunp)
-     DEALLOCATE(kx)
-     DEALLOCATE(ky)
-     DEALLOCATE(kz)
+     DEALLOCATE(kw)
      PRINT *,'DEALLOCATE(uu,Ssums,espec,Cvals) '
   END IF
 
