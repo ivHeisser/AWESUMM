@@ -25,13 +25,13 @@ MODULE random_spectra_init
   REAL (pr), INTENT (IN), DIMENSION (3)  :: Lxyz_init 
   REAL (pr), INTENT (IN)  :: k0
   REAL (pr), INTENT (IN) :: ERAT, KMAX
-  REAL (pr), ALLOCATABLE,DIMENSION (:) :: kx, ky, kz
+  REAL (pr), ALLOCATABLE,DIMENSION (:,:) :: kw
   REAL (pr), DIMENSION (7) :: sumn
   REAL (pr), DIMENSION (12) :: tempp
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: Ssums, espec 
   REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: Cvals
   REAL (pr), SAVE, ALLOCATABLE, DIMENSION (:,:,:,:) :: uu
-  REAL (pr), SAVE, ALLOCATABLE, DIMENSION (:,:,:,:) :: pp
+  REAL (pr), SAVE, ALLOCATABLE, DIMENSION (:,:,:) :: pp, ppt
   REAL (pr), DIMENSION (nlocal,ieq), INTENT (INOUT) :: u 
   REAL (pr), DIMENSION (nlocal), INTENT (INOUT) :: pdel
   REAL (pr) ::   pi2, kmagE2, const, r, kmag, volconst, const2
@@ -57,6 +57,7 @@ MODULE random_spectra_init
 
   ALLOCATE(uu(6,Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1))
   ALLOCATE(pp(Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1))
+  ALLOCATE(ppt(Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1))
   ALLOCATE(Ssums(2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))))
   ALLOCATE(espec(2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))))
   ALLOCATE(Cvals(6,2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))))
@@ -598,7 +599,7 @@ MODULE random_spectra_init
   REAL (pr), INTENT (IN), DIMENSION (3)  :: Lxyz_init 
   REAL (pr), INTENT (IN)  :: k0, DiffCoef, endDiffT, DIFFthresh, peakchange, mindelt
   REAL (pr), INTENT (IN) :: k1, KMAX, alph,mpow
-  REAL (pr), ALLOCATABLE,DIMENSION (:) :: kx, ky, kz
+  REAL (pr), ALLOCATABLE,DIMENSION (:,:) :: kw
   REAL (pr), DIMENSION (7) :: sumn
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: Ssums, espec 
   REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: Cvals
