@@ -479,39 +479,41 @@ MODULE random_spectra_init
           IF (m==1 .OR. m==2 .OR. m==3) THEN
              pp(i,j,k)=pp(i,j,k)-ppt(i,j,k)**2
           ELSE IF (m==4 .OR. m==5 .OR. m==6) THEN
-             pp(i,j,k)=pp(i,j,k)-ppt(i,j,k)**2
-          ELSE IF (m==4 .OR. m==5 .OR. m==6) THEN
-
-
+             pp(i,j,k)=pp(i,j,k)+ppt(i,j,k)**2
+          ELSE IF (m==7 .OR. m==8 .OR. m==9) THEN
+             pp(i,j,k)=pp(i,j,k)+2.0_pr*ppt(i,j,k)**2
+          ELSE 
+             pp(i,j,k)=pp(i,j,k)-2.0_pr*ppt(i,j,k)**2
+          END IF
         END DO
      END DO
   END DO
   END DO
 
-  DO m=1,12
-    CALL ftort(pp(m,:,:,:))
-  END DO
+!  DO m=1,12
+!    CALL ftort(pp(m,:,:,:))
+!  END DO
 
-  DO k=1,Nxyz_init(3)
-     DO j=1,Nxyz_init(2)
-        DO i=1,Nxyz_init(1)
-           pp(1,i,j,k)=-(SUM(pp(1:3,i,j,k)**2)-SUM(pp(4:6,i,j,k)**2)+2.0_pr*(SUM(pp(7:9,i,j,k)**2)-SUM(pp(10:12,i,j,k)**2)))
-        END DO
-     END DO
-  END DO
+!  DO k=1,Nxyz_init(3)
+!     DO j=1,Nxyz_init(2)
+!        DO i=1,Nxyz_init(1)
+!           pp(1,i,j,k)=-(SUM(pp(1:3,i,j,k)**2)-SUM(pp(4:6,i,j,k)**2)+2.0_pr*(SUM(pp(7:9,i,j,k)**2)-SUM(pp(10:12,i,j,k)**2)))
+!        END DO
+!     END DO
+!  END DO
 
-  CALL rtoft(pp(1,:,:,:))
+  CALL rtoft(pp(:,:,:))
 
   DO k=1,Nxyz_init(3)
      DO j=1,Nxyz_init(2)
         DO i=1,Nxyz_init(1)/2+1
            kmagE2=kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2           
            IF (kmagE2<0.000000001_pr) THEN
-              pp(1,2*i-1,j,k)=0.0_pr
-              pp(1,2*i,j,k)=0.0_pr
+              pp(2*i-1,j,k)=0.0_pr
+              pp(2*i,j,k)=0.0_pr
            ELSE
-              pp(1,2*i-1,j,k)=-pp(1,2*i-1,j,k)/kmagE2
-              pp(1,2*i,j,k)=-pp(1,2*i,j,k)/kmagE2
+              pp(2*i-1,j,k)=-pp(2*i-1,j,k)/kmagE2
+              pp(2*i,j,k)=-pp(2*i,j,k)/kmagE2
            END IF 
         END DO
      END DO
@@ -557,7 +559,7 @@ MODULE random_spectra_init
         u(i_arr(k),1) = uu(1,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1)
         u(i_arr(k),2) = uu(2,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1)
         u(i_arr(k),3) = uu(3,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1)
-        pdel(i_arr(k)) = pp(1,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1)   
+        pdel(i_arr(k)) = pp(offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1)   
      END DO
 !  END IF
   PRINT *,' in read_init iter = ', iter
