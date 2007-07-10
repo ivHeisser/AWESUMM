@@ -259,7 +259,7 @@ WRITE (specnum,'(I1)') l
 
   Yspec(:,:) = 0.0_pr!1.0e-10_pr
 DO m=-1000,1000 
-Yspec(:,1) = Yspec(:,1)+0.5_pr*(DERF(((4.0_pr*m+1.0_pr)*0.5_pr-x(:,2))/SQRT(4.0_pr*(bD_in(1)/Re/Sc)*0.01_pr))-DERF(((4.0_pr*m-1.0_pr)*0.5_pr-x(:,2))/SQRT(4.0_pr*(bD_in(1)/Re/Sc)*0.01_pr)))
+Yspec(:,1) = Yspec(:,1)+0.5_pr*(DERF(((4.0_pr*m+1.0_pr)*0.5_pr-x(:,2))/SQRT(4.0_pr*(bD_in(1)/Re/Sc)*0.1_pr))-DERF(((4.0_pr*m-1.0_pr)*0.5_pr-x(:,2))/SQRT(4.0_pr*(bD_in(1)/Re/Sc)*0.1_pr)))
 END DO
 !  DO i=1,size(x(:,2))
 !     IF (abs(x(i,2))<=0.5_pr) THEN

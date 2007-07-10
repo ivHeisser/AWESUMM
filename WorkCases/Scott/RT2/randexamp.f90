@@ -25,5 +25,14 @@
 		CALL RANDOM_NUMBER(HARVEST)
 		WRITE(*,*) ' Random numbers : ', HARVEST
 	END DO
-	END
+	
+
+CALL RANDOM_SEED
+
+                CALL RANDOM_NUMBER(HARVEST)
+                WRITE(*,*) ' Random numbers : ', HARVEST
+                CALL RANDOM_NUMBER(HARVEST)
+                WRITE(*,*) ' Random numbers : ', HARVEST
+
+END
 

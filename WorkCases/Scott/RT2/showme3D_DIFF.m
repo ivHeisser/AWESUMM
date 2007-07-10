@@ -1,5 +1,5 @@
 %function out = showme3D(fileName, figType, plotType, varName, time)
-function showme3D_DIFF(iter,promptme,t0,useit,t,doall,file)
+function showme3D_DIFF(iter,promptme,t0,useit,t,doall,file,plotem)
 local_dir = pwd
 if isunix
     pl = '/'
@@ -81,6 +81,7 @@ else
   j_max=20;
 end
 
+if plotem
 c_wlt_3d( ...
   file  ... %file,
 , j_range ...% j_range,
@@ -99,6 +100,8 @@ c_wlt_3d( ...
 , n0 ) % n0 
 %pause(0.1)
 %end
+end
+
 if doall
   [u,x,y,z,nx,ny,nz,dim] ...
       =  inter3d(file,eps,bounds,plot_component,j_max,station_num);
@@ -148,6 +151,7 @@ for m=-threshm:threshm
     ugrid=ugrid+1/2*rho*(erf(((4*m+1)*1/2-ystm')/sqrt(4*c2*t))-erf(((4*m-1)*1/2-ystm')/sqrt(4*c2*t)));
 end
 
+if plotem
 figure(2)
 plot(y,uexact, 'b')
 hold on
@@ -156,5 +160,15 @@ hold on
 plot(ystm,ugrid,'gx')
 hold off
 figure(3)
-plot(y,abs(     (uexact-u(:,fix(length(x)/2)))/max(abs(uexact))       ))
+plot(y,abs((uexact-u(:,fix(length(x)/2)))/max(abs(uexact))))
+title(strcat(num2str(max(abs((uexact-u(:,fix(length(x)/2)))/max(abs(uexact))))),strcat('......',num2str(max(abs((uexact-u(:,fix(length(x)/2)))))))))
+end 
+
+
+format long eng
+errs(1)=max(abs((uexact-u(:,fix(length(x)/2)))/max(abs(uexact))));
+errs(2)=max(abs((uexact-u(:,fix(length(x)/2)))./uexact));
+errs(3)=max(abs((uexact-u(:,fix(length(x)/2)))));
+errs
+
 end 
