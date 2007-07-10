@@ -1557,7 +1557,7 @@ WRITE (specnum,'(I1)') l
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
-    INTEGER :: i, l, m, tstepsi, jiter !TEST
+    INTEGER :: i, l, m, tsteps, jiter !TEST
 
 ! 
 ! User defined variables
