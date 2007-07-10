@@ -276,7 +276,7 @@ PROGRAM wavelet_transform
         ! WE call user_initial_conditions here, In user_initial_conditions we can see if we are doing a retart
         ! by looking at the logical flag IC_restart
         ! We use u_old (set to u in init_DB on restart) because below adapt_grid starts with u_old and puts new adapted data in u.
-        CALL user_initial_conditions( u_old , nwlt, n_var, t, scl, scl_fltwt)
+        CALL user_initial_conditions( u_old , nwlt, n_var, t, scl, scl_fltwt,iter)
         IF(sgsmodel /= 0) CALL SGS_initial_conditions (u_old, nwlt, n_var, t, scl, scl_fltwt)
     
 
