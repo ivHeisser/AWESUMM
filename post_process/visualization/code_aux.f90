@@ -18,7 +18,7 @@ MODULE code_aux
   PRIVATE :: expand, &                                             ! add periodic node as a non-periodic
        err_int                                                     ! print error message
   
-  INTEGER, PRIVATE, PARAMETER :: MAXLEN = 256                      ! maximum length of command line argument
+  INTEGER, PRIVATE, PARAMETER :: MAXLEN = 512                      ! maximum length of command line argument
   INTEGER, PRIVATE, PARAMETER :: id_sig = 1                        ! ID of significant node
   CHARACTER(LEN=*), PRIVATE, PARAMETER :: EPS_FMT = '(E15.10)'     ! format for the treshold conversion
   CHARACTER(LEN=*), PRIVATE, PARAMETER :: NUM_FMT = '(I5)'         ! format for the variable number conversion
@@ -153,6 +153,12 @@ CONTAINS
     DEALLOCATE (n_var_interpolate)
     DEALLOCATE (n_var_index)
     
+    IF (SAVE_TREE) THEN
+       PRINT *, 'aux_0: transform to real - done, tree still exists'
+    ELSE
+       PRINT *, 'aux_0: transform to real - done, tree has been destroyed'
+    END IF
+
   END SUBROUTINE aux_0
   !------------------------------------------------------------------------------------------------
   !------------------------------------------------------------------------------------------------
@@ -221,6 +227,8 @@ CONTAINS
        END DO
     END DO
 
+    PRINT *, 'aux_1: data writing to database - done'
+
   END SUBROUTINE aux_1
   !------------------------------------------------------------------------------------------------
   ! PUBLIC
@@ -278,6 +286,7 @@ CONTAINS
        END DO
     END DO
     WRITE (*,'("nwlt=",I7,", ",I7," nodes afer filtering")') nwlt, num
+    PRINT *, 'aux__1: coefficient filtering - done'
 
   END SUBROUTINE aux__1
 

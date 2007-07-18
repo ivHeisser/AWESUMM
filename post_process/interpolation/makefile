@@ -4,13 +4,10 @@ $(error Please define WLT_COMPILE_HOSTNAME)
 endif
 include $(TOP)makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 
-ifeq ($(SUPPORT_CGNS),YES)
-CCFLAG += -DEBU -DCGNS_LIB -I $(CGNSINC)
-LINKLIB += -L $(CGNSLIBDIR) -lcgns
-endif
 
-# stand alone interpolation requires USE_TLL_TREE
-CCFLAG += -DUSE_TLL_TREE
+# stand alone interpolation requires USE_TLL_TREE for AMR::interpolate ()
+# and PERIODIC_AMR to allow interpolation for periodic data
+CCFLAG += -DUSE_TLL_TREE -DPERIODIC_AMR
 
 # make global f90 files
 %.o : ../../%.f90
@@ -53,8 +50,8 @@ EXEC2 = int2_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 all: $(EXEC2)
 
 
-$(EXEC1) : $(OBJ) int.local.o
-	$(LINK) $(LINKFLAGS) $(OBJ) int.local.o $(LINKLIB) -o $(EXEC1)
+#$(EXEC1) : $(OBJ) int.local.o
+#	$(LINK) $(LINKFLAGS) $(OBJ) int.local.o $(LINKLIB) -o $(EXEC1)
 $(EXEC2) : $(OBJ) int2.local.o
 	$(LINK) $(LINKFLAGS) $(OBJ) int2.local.o $(LINKLIB) -o $(EXEC2)
 

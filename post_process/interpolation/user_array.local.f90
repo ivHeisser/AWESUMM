@@ -41,7 +41,7 @@ MODULE user_array_format
        input_test_only_file           ! predefined diagonal with file writing/reading, for developers only
        
   INTEGER, PRIVATE, PARAMETER :: SIZE_OF_TEST_ARRAY_FOR_INTERPOLATION = 50   ! input_test_only() parameter
-  REAL(pr), PRIVATE, PARAMETER :: MARGIN = 0.15_pr                             ! input_test_only() parameter
+  REAL(pr), PRIVATE, PARAMETER :: MARGIN = 0.0_pr                             ! input_test_only() parameter
 
 CONTAINS
 
@@ -280,6 +280,9 @@ CONTAINS
           xarray(j,i) = xx(0,j) + MARGIN + (xx(nxyz(j),j) - xx(0,j) - 2*MARGIN)*(i-1)/(1.0*(XSIZE-1))
        END DO
     END DO
+
+    xarray(2:3,:) = 0.0_pr
+
     WRITE (*,*) "input_test_only :----------------------------"
     WRITE (*,*) 'which_var=', which_var
     WRITE (*,*) 'xarray=', xarray 

@@ -36,21 +36,13 @@ PROGRAM int2
   ! ...                           xarray(:,:), farray(:,:), which_var(:), XSIZE, VAR_SIZE
   IMPLICIT NONE
   
-  INTEGER :: PREPROCESS_MODE                  ! mode: 0 - direct
-  !                                                   1 - preprocess uniform grid,
-  !                                                   2 - preprocess nonuniform grid
-  !                                                   3 - preprovess .res -> .ren for the volume renderer
   
-  INTEGER :: INTERPOLATION_ORDER              ! 0-linear, 1-3rd order Hermit
+  !----------------------------------------------------------------------------------------------------
+  INTEGER, PARAMETER :: ADD_VAR_MARKER = 1    ! 0-store variables in DB, 1-store iwlt index to DB
+  INTEGER, PARAMETER :: MAXLEN = 512          ! maximum length of command line argument
+  LOGICAL, PARAMETER :: ALLOW_PRD_AMR_TREE = .TRUE.      ! internal flag (amr.cxx PERIODIC_AMR makro)
+  !----------------------------------------------------------------------------------------------------
   
-  INTEGER :: debug_flag                       ! debug_flag: READ_INPUT_ARRAY in user_array.local.f90 for details
-  !                                                          ( 0 - user provided format, 1 - RES_IO format,
-  !                                                            2 - predefined diagonal with file writing/reading,
-  !                                                            3 - predefined diagonal without reading from file,
-  !                                                            4 - no array, preprocess for rendering only )
-  
-  INTEGER, PARAMETER :: ADD_VAR_MARKER = 1    ! 0-add variables to DB, 1-add index to DB
-  INTEGER, PARAMETER :: MAXLEN = 256          ! maximum length of command line argument
   
   REAL (pr), DIMENSION (:), POINTER :: scl       ! used in READ_SOLUTION
   INTEGER   :: i, j, iargc, &                    ! counters
@@ -60,7 +52,19 @@ PROGRAM int2
   REAL (pr) :: eps_filter                        ! treshold for the purposes of visualization
   INTEGER :: eps_num, &                          ! treshold is applied to that variable
        eps_max_level, &                          ! consider the wavelets up to that level
-       variable_to_render                        ! variable to put into .ren file
+       variable_to_render, &                     ! variable to put into .ren file
+       PREPROCESS_MODE                 ! mode: 0 - direct
+  !                                            1 - preprocess uniform grid,
+  !                                            2 - preprocess nonuniform grid
+  !                                            3 - preprovess .res -> .ren for the volume renderer
+  
+  INTEGER :: INTERPOLATION_ORDER, &    ! 0-linear, 1-3rd order Hermit
+       debug_flag                      ! debug_flag: READ_INPUT_ARRAY in user_array.local.f90 for details
+  !                                          ( 0 - user provided format, 1 - RES_IO format,
+  !                                            2 - predefined diagonal with file writing/reading,
+  !                                            3 - predefined diagonal without reading from file,
+  !                                            4 - no array, preprocess for rendering only )
+
   CHARACTER(LEN=MAXLEN) :: input_res_name, &     ! file names
        input_array_name, output_ren_name         !
   LOGICAL :: SINGLE_FILE, TRANSFORM_TO_REAL, &   ! logical flags
@@ -71,10 +75,7 @@ PROGRAM int2
   
   REAL*8,ALLOCATABLE :: xx_c(:)                  ! coordinates to pass to C subroutines
   REAL (pr), POINTER :: du(:,:,:), d2u(:,:,:)    ! derivative du(ie,nwlt,dim)
-  !REAL (pr) :: du(1:n_var,1:nwlt,1:dim),&
-  !     d2u(1:n_var,1:nwlt,1:dim)
-  LOGICAL :: TREE_EXISTS                         ! temporal marker
-
+  LOGICAL :: TREE_EXISTS                                 ! temporal marker
 
 
   IF( iargc() < 1 ) THEN
@@ -119,7 +120,7 @@ PROGRAM int2
   !   c_wlt_trns_mask() will perform inverse transform;
   !   DB_finalize() will clean the initialized database if SAVE_TREE is false;
   !   tree to be saved for DB=db_tree and non-periodic case
-  SAVE_TREE = (TYPE_DB.EQ.DB_TYPE_TREE_C).AND.ALL(prd(1:dim).EQ.0)
+  SAVE_TREE = (TYPE_DB.EQ.DB_TYPE_TREE_C).AND.( ALL(prd(1:dim).EQ.0).OR.ALLOW_PRD_AMR_TREE )
   CALL aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE )
   
   ! find first derivative
@@ -127,7 +128,7 @@ PROGRAM int2
   IF (INTERPOLATION_ORDER.EQ.1) THEN
      ALLOCATE ( du(1:n_var,1:nwlt,1:dim) )
      ALLOCATE ( d2u(1:n_var,1:nwlt,1:dim) )
-     CALL c_diff_fast (u, du, d2u, j_lev, nwlt, LOW_ORDER, 10, 1, 1, n_var)
+     CALL c_diff_fast (u, du, d2u, j_lev, nwlt, HIGH_ORDER, 10, 1, 1, n_var)
 !!$     DO i=1,n_var
 !!$        u(1:nwlt,i) = du(i,1:nwlt,1) ! u=du/dx
 !!$     END DO
@@ -149,6 +150,10 @@ PROGRAM int2
      db_j_max = db_j_max + 1
   END DO
   
+  !-----------------------------------------------------------------
+  !- DB_declare_globals() has to be used from inside the interpolation module
+  !- if and only if main code has not been compiled with db_tree
+  !-----------------------------------------------------------------
   ! initialize tree database
   ! ( this tree is the interpolation tree,
   !   differrent from the tree for the inverse transform )
@@ -198,7 +203,7 @@ PROGRAM int2
   ! filter high level nodes if required
   ! ( uses indx_DB and visualization tree,
   !   last argument: store function values (0) or iwlt number (1) inside visualization tree )
-  EXPAND_DATA = ANY(prd(1:dim).EQ.1)
+  EXPAND_DATA = ANY(prd(1:dim).EQ.1).AND..NOT.ALLOW_PRD_AMR_TREE
   IF ((.NOT.SAVE_TREE).OR.EXPAND_DATA) &
        CALL aux_1 ( n_var, prd, eps_max_level, db_j_max, ADD_VAR_MARKER, EXPAND_DATA )
 
@@ -244,6 +249,8 @@ PROGRAM int2
   IF (INTERPOLATION_ORDER.EQ.1) &
        DEALLOCATE ( du )
   CALL clean_input_array
+  IF (SAVE_TREE) &
+       CALL DB_finalize
   
 END PROGRAM int2
 

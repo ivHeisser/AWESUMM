@@ -28,7 +28,7 @@ PROGRAM res2vis
        eps_max_level                       ! consider the wavelets up to that level
   
   
-  INTEGER, PARAMETER :: MAXLEN = 256                    ! maximum length of command line argument
+  INTEGER, PARAMETER :: MAXLEN = 512                    ! maximum length of command line argument
   CHARACTER(LEN=FILE_NUM_LEN) :: file_num_str           ! generic file number
   CHARACTER(LEN=MAXLEN) :: input_file_name, &           ! file names
        output_file_name, generic_name, tmp              !
