@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'rt_run4.'
+file_gen = 'rt_run5.'
 dimension = 3		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
 IC_restart_station  = 0            #  ICrestart_station, after restart the next station number to use
@@ -63,7 +63,7 @@ BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
 time_integration_method = 1 # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 0.0000e+00   	#  tbeg  
-t_end = 1.00000e+01 	#  tend  
+t_end = 1.00000e+02 	#  tend  
 dt = 1.0000000e-06 	    #  dt
 dtmax = 1.0000000e-01 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
@@ -125,7 +125,7 @@ Pra = 1.0000000e+00       #  Pra: Prandtl Number
 Sc = 1.0000000e+00       #  Sc: Schmidt Number
 Fr = 1.0000000e+00       #  Fr: Froude Number
 Ma = 1.0000000e-01
-At = 1.0000000e-01
+At = 5.0000000e-01
 gamm = 1.4000000e+00
 rhobar = 1.0000000e+00
 KE = 5.0000000e-01 
