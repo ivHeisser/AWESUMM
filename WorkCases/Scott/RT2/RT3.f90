@@ -5,7 +5,7 @@ MODULE random_spectra_init
 
   CONTAINS
 
-  SUBROUTINE randspecU(Nxyz_init,Lxyz_init,k0,KMAX,ERAT,iter,u,nlocal,ieq,pdel,Tconst,Rrat,KE)
+  SUBROUTINE randspecU(Nxyz_init,Lxyz_init,k0,KMAX,ERAT,iter,u,nlocal,ieq,pdel,Tconst,Rrat,KE,rhobar)
 
   USE PRECISION
   USE pde
@@ -24,7 +24,7 @@ MODULE random_spectra_init
   INTEGER, INTENT (IN), DIMENSION (3)  :: Nxyz_init
   REAL (pr), INTENT (IN), DIMENSION (3)  :: Lxyz_init 
   REAL (pr), INTENT (IN)  :: k0
-  REAL (pr), INTENT (IN) :: ERAT, KMAX, Tconst , KE
+  REAL (pr), INTENT (IN) :: ERAT, KMAX, Tconst , KE, rhobar
   REAL (pr), ALLOCATABLE,DIMENSION (:,:) :: kw
   REAL (pr), DIMENSION (7) :: sumn
   REAL (pr), DIMENSION (12) :: tempp
@@ -386,6 +386,8 @@ MODULE random_spectra_init
   CALL ftort(uu(5,:,:,:))
   CALL ftort(uu(6,:,:,:))
 
+!PRINT *, MAXVAL(uu(4:6,:,:,:))
+!pause
 
   uu(1:3,:,:,:)=uu(1:3,:,:,:)+uu(4:6,:,:,:)
   sumn(1)=0.0_pr
@@ -423,8 +425,8 @@ MODULE random_spectra_init
 !  PRINT *, sumn(1),sumn(2)
 !pause
   uu(4,:,:,:)=0.0_pr
-  uu(5,:,:,:)=0.0_pr
   DO m=1,12
+  uu(5,:,:,:)=0.0_pr
   DO k=1,Nxyz_init(3)
      DO j=1,Nxyz_init(2)
         DO i=1,Nxyz_init(1)/2+1
@@ -472,13 +474,17 @@ MODULE random_spectra_init
   END DO
 
    CALL ftort(uu(5,:,:,:))
+
+!PRINT *, m, maxval(uu(5,1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3)))
+!pause
+
   DO k=1,Nxyz_init(3)
      DO j=1,Nxyz_init(2)
         DO i=1,Nxyz_init(1)
           IF (m==1 .OR. m==2 .OR. m==3) THEN
-             uu(4,i,j,k)=uu(4,i,j,k)-uu(5,i,j,k)**2
-          ELSE IF (m==4 .OR. m==5 .OR. m==6) THEN
              uu(4,i,j,k)=uu(4,i,j,k)+uu(5,i,j,k)**2
+          ELSE IF (m==4 .OR. m==5 .OR. m==6) THEN
+             uu(4,i,j,k)=uu(4,i,j,k)-uu(5,i,j,k)**2
           ELSE IF (m==7 .OR. m==8 .OR. m==9) THEN
              uu(4,i,j,k)=uu(4,i,j,k)+2.0_pr*uu(5,i,j,k)**2
           ELSE 
@@ -510,13 +516,13 @@ MODULE random_spectra_init
      DO j=1,Nxyz_init(2)
         DO i=1,Nxyz_init(1)/2+1
            kmagE2=kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2
-           IF (kmagE2<0.00000001_pr) THEN
-           uu(6,2*i-1,j,k)=0.0_pr
-           uu(6,2*i,j,k)=0.0_pr
-           ELSE 
-           uu(6,2*i-1,j,k)=-uu(6,2*i-1,j,k)/kmagE2
-           uu(6,2*i,j,k)=-uu(6,2*i,j,k)/kmagE2
-           END IF
+!           IF (kmagE2<0.00000001_pr) THEN
+!           uu(6,2*i-1,j,k)=0.0_pr
+!           uu(6,2*i,j,k)=0.0_pr
+!           ELSE 
+           uu(6,2*i-1,j,k)=-uu(6,2*i-1,j,k)*kmagE2
+           uu(6,2*i,j,k)=-uu(6,2*i,j,k)*kmagE2
+!           END IF
         END DO
      END DO
   END DO
@@ -583,8 +589,8 @@ MODULE random_spectra_init
               ELSE
                  num=k
               END IF
-              uu(6,2*i-1,j,k)=-uu(6,2*i-1,j,k)/kmagE2*kw(myindi,knum)*kw(myindj,num)
-              uu(6,2*i,j,k)=-uu(6,2*i,j,k)/kmagE2*kw(myindi,knum)*kw(myindj,num)
+              uu(6,2*i-1,j,k)=uu(6,2*i-1,j,k)/kmagE2*kw(myindi,knum)*kw(myindj,num)
+              uu(6,2*i,j,k)=uu(6,2*i,j,k)/kmagE2*kw(myindi,knum)*kw(myindj,num)
            END IF
         END DO
      END DO
@@ -703,11 +709,11 @@ tempp(8)=(tempp(11)-tempp(7)*tempp(6))/tempp(5)
 tempp(9)=(tempp(10)-tempp(7)*tempp(3)-tempp(8)*tempp(2))/tempp(1)
 tempp(1:3)=tempp(7:9)
 
-uu(6,:,:,:)=uu(4,:,:,:)
   uu(5,:,:,:)=0.0_pr
   DO myindi=1,3
-     DO k=1,Nxyz_init(3)
-        DO j=1,Nxyz_init(2)
+   uu(6,:,:,:)=uu(4,:,:,:)
+    DO k=1,Nxyz_init(3)
+       DO j=1,Nxyz_init(2)
           DO i=1,Nxyz_init(1)/2+1
 
               IF (myindi==1) THEN
@@ -759,7 +765,7 @@ uu(6,:,:,:)=uu(4,:,:,:)
   DO myindi=1,3
      DO k=1,Nxyz_init(3)
         DO j=1,Nxyz_init(2)
-          Do i=1,Nxyz_init(1)/2+1
+          DO i=1,Nxyz_init(1)/2+1
 
               IF (myindi==1) THEN
                  num=2*i-1
@@ -782,10 +788,25 @@ uu(6,:,:,:)=uu(4,:,:,:)
 
 !PRINT *,MAXVAL(uu(5,:,:,:))
 !pause
+
+!PRINT *, uu(5,1:2,1,1)
+!pause
+
   CALL ftort(uu(5,:,:,:))
   uu(4,:,:,:)=EXP(-uu(5,:,:,:))
 
+  const = 0.0_pr
+     DO k=1,Nxyz_init(3)
+        DO j=1,Nxyz_init(2)
+          DO i=1,Nxyz_init(1)
+             const = const + uu(4,i,j,k)
+          END DO
+        END DO
+     END DO
 
+  const=const/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3)
+  const=LOG(rhobar/const)
+  uu(4,:,:,:)=uu(4,:,:,:)*EXP(const)
 
 !  CALL ftort(uu(4,:,:,:))
 
@@ -1937,7 +1958,7 @@ END IF
   ERAT=0.0_pr
   KMAX = 99999999999.0_pr!(Nxyz_init(1)/2.0_pr)*SQRT(3.0_pr)-2.0_pr !99999999999.0_pr
 
-  CALL randspecU(Nxyz_init,Lxyz_init,k0,KMAX,ERAT,iter,u(:,2:dim+1),nlocal,dim,u(:,1),Tconst,uuY(1,:,:,:),KE)
+  CALL randspecU(Nxyz_init,Lxyz_init,k0,KMAX,ERAT,iter,u(:,2:dim+1),nlocal,dim,u(:,1),Tconst,uuY(1,:,:,:),KE,rhobar)
 
   DEALLOCATE(uuY)
 
@@ -1948,7 +1969,7 @@ END IF
 !  u(:,1) = p(:)/R(:)
 
   u(:,dim+Nspec+2) = pbar+u(:,1)*R(:)*Tconst  
-  u(:,1) = u(:,1)+1.0_pr
+!  u(:,1) = u(:,1)+1.0_pr
   DO i=1,Nspec-1  
   u(:,dim+2+i) = u(:,dim+2+i)*u(:,1)
   END DO
