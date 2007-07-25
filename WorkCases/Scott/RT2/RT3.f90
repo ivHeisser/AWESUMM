@@ -1912,7 +1912,7 @@ IF (FILT) THEN
   mindelt = 999999999.0_pr
   CALL randspecY(Nxyz_init,Lxyz_init,k0,k1,KMAX,jiter,u(:,dim+3),nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,DIFFcoef,DIFFthresh,peakchange,mindelt,uuY)
 ELSE
-  KMAX=(Nxyz_init(1)/4.0_pr)*SQRT(3.0_pr)
+  KMAX=(Nxyz_init(1)/4.0_pr)!*SQRT(3.0_pr)
   mpow = 6.0_pr
   alph = 0.0_pr
   endDiffT = 9999999999.0_pr
@@ -2946,7 +2946,7 @@ END IF
    REAL (pr) :: resolved_diss_av, Rek, KE_av, Cf0
    REAL (pr) :: lambda, uprime, duprime, Ret, t_eddy_turnover
    REAL (pr), DIMENSION (nwlt,2) :: utst
-   REAL (pr), DIMENSION (1:nwlt,dim) :: dv, d2v
+   REAL (pr), DIMENSION (nwlt,dim) :: uact
    INTEGER :: i
    REAL (pr) :: A, B
    REAL (pr) :: delxyz
@@ -2956,16 +2956,20 @@ END IF
    !USER may define additional statistics ouutput here.
 
    nu(:) = u(:,dim+3)/u(:,1)**2*(mu_in(1)-mu_in(2))+mu_in(2)/u(:,1) !viscosity
-    
+   
+   DO idim = 1,dim
+      uact(:,idim) = u(:,idim+1)/u(:,1)
+   END DO
+
    Smod = 0.0_pr
    DO idim = 1,dim
-      Smod = Smod+u(:,idim+1)**2
+      Smod = Smod+uact(:,idim)**2
    END DO
    uprime =SQRT(SUM( dA*Smod)/sumdA/3.0_pr)
    KE_av = 0.5_pr*SUM( dA*Smod)/sumdA
-   CALL Sij( u(1:nwlt,2:dim+1) ,nwlt, S_ij(:,1:6), Smod, .TRUE. )
-   resolved_diss_av = SUM( dA*MINVAL(nu(:))* Smod(:)**2 )/sumdA
-   Rek=(1.0_pr/delxyz*(MINVAL(nu(:))**3/resolved_diss_av)**0.25_pr)**2
+   CALL Sij( uact(1:nwlt,1:dim) ,nwlt, S_ij(:,1:6), Smod, .TRUE. )
+   resolved_diss_av = SUM( dA*nu(:)* Smod(:)**2 )/sumdA
+   Rek=(1.0_pr/delxyz*SUM(dA*(nu(:)**2/Smod(:)**2)**0.25_pr/sumdA))**2
    IF (Rek>MAXRek) THEN
       MAXRek=Rek
    END IF
