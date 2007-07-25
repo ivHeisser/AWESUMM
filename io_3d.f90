@@ -337,6 +337,14 @@ CONTAINS
   ! This is the only recommended format to use.
   ! Make sure that any RES_WRITE in save_solution_aux_1()
   ! has a correspondent RES_READ in read_solution_aux_1()
+  !
+  !!! ========= IMPORTANT FOR CODE DEVELOPERS ==================== 
+  ! NOTE, then this subroutine can be only called if and only if 
+  ! IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0),
+  ! the subroutine is called from main with do_restart = IC_restart,
+  ! thus, if do_restart=.FALSE., that means that it is initial condition from 
+  ! file in native format          
+  !===============================================================
   SUBROUTINE read_solution_aux_1( scl, do_restart, filename, do_read_all_vars, len_uvars, ierr )
     USE PRECISION
     USE pde                ! n_var, it, iwrite, dt
@@ -490,6 +498,15 @@ CONTAINS
        STOP 1
     END IF
 
+    IF( .NOT.do_restart .AND. j_mn_read /= j_mn) THEN
+	   WRITE(*,'("j_mn_read=",I2," j_mn=",I2)') j_mn_read, j_mn
+       PRINT*, 'Error: j_mn (from .res) /= j_mn (from .inp)'
+       PRINT*, 'j_mn (from .inp) is temporariry reset to  j_mn (from .res) '	     
+	   j_mn = j_mn_read
+	   PAUSE
+!       j_mn_init = MIN(j_mn_init,j_mn_read)
+    END IF
+ 
     !
     ! For post processing we are doing a restart but we do want to take the value of j_mx and j_mn 
     !  from the input.
@@ -959,8 +976,8 @@ CONTAINS
   SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
        scl_fltwt, &
        tend,cflmax,cflmin,dtwrite,  &
-       j_mn_loc, j_mx_loc,j_mn_init,  &
-       j_filt,ij_adj, adj_type )
+       j_mn_loc, j_mx_loc, &
+       j_filt, ij_adj, adj_type )
     USE PRECISION
     USE misc_vars
     USE wlt_vars
@@ -976,7 +993,7 @@ CONTAINS
     IMPLICIT NONE
     REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, tend,cflmax,cflmin,dtwrite
     INTEGER   , INTENT (INOUT) :: eps_adapt_steps 
-    INTEGER   , INTENT (INOUT) :: j_mn_loc, j_mx_loc,j_mn_init, j_filt
+    INTEGER   , INTENT (INOUT) :: j_mn_loc, j_mx_loc, j_filt
     !INTEGER   , INTENT (INOUT) :: IC_file_fmt
     INTEGER   , INTENT (INOUT), DIMENSION(-1:1) :: ij_adj, adj_type
     REAL (pr) :: diameter !diameter of an obstacle MV TO USER_INPUT
@@ -1067,6 +1084,7 @@ CONTAINS
 
     call input_integer ('J_MN',j_mn_loc,'stop', &
          ' J_MN')
+		 j_mn_evol = j_mn ! set j_mn_evol to j_mn value, since j_mn value will be reassigned doring IC
 
     call input_integer ('J_MX',j_mx_loc,'stop', &
          ' J_MX')
@@ -1382,7 +1400,7 @@ CONTAINS
   SUBROUTINE read_input_finalize(eps_init,eps_run,eps_adapt_steps, &
        scl_fltwt, &
        tend,cflmax,cflmin,dtwrite,  &
-       j_mn_loc, j_mx_loc,j_mn_init,  &
+       j_mn_loc, j_mx_loc, &
        j_filt,ij_adj, adj_type )
     USE PRECISION
     USE misc_vars
@@ -1395,7 +1413,7 @@ CONTAINS
     IMPLICIT NONE
     REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, tend,cflmax,cflmin,dtwrite
     INTEGER   , INTENT (INOUT) :: eps_adapt_steps 
-    INTEGER   , INTENT (INOUT) :: j_mn_loc, j_mx_loc,j_mn_init, j_filt
+    INTEGER   , INTENT (INOUT) :: j_mn_loc, j_mx_loc, j_filt
     INTEGER   , INTENT (INOUT), DIMENSION(-1:1) :: ij_adj, adj_type
     INTEGER ::  trnsf_type
     INTEGER ::  nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low 
@@ -1506,7 +1524,7 @@ CONTAINS
   !  
   ! do some basic checks on input values 
   !
-  SUBROUTINE check_inputs(scl_fltwt, leps,j_mn_loc, j_mx_loc,j_mn_init)
+  SUBROUTINE check_inputs(scl_fltwt, leps,j_mn_loc, j_mx_loc)
     USE precision
     USE share_consts
     USE pde
@@ -1517,7 +1535,7 @@ CONTAINS
     IMPLICIT NONE
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
     REAL (pr) , INTENT (IN) :: leps
-    INTEGER   , INTENT (IN) ::j_mn_loc, j_mx_loc,j_mn_init
+    INTEGER   , INTENT (IN) ::j_mn_loc, j_mx_loc
     INTEGER :: wlt_fmly, trnsf_type
     INTEGER :: idim
     LOGICAL :: badinp
@@ -1563,7 +1581,7 @@ CONTAINS
     IF( j_mn_loc > j_mn_init) THEN
        PRINT*, 'Error: j_mn > j_mn_init '
        PRINT*, 'Exiting...'
-       STOP 1
+ !      STOP 1
     END IF
     IF( j_mn_init > j_mx_loc) THEN
        PRINT*, 'Error: j_mn_init > j_mx '

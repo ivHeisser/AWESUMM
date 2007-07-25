@@ -81,8 +81,7 @@ BSC32=bscmake.exe
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /subsystem:console /debug /machine:I386 /pdbtype:sept
-# ADD LINK32 netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x11e1a300,0x11e1a300 /subsystem:console /debug /machine:I386 /libpath:"c:\dan\research\netcdf\lib"
-# SUBTRACT LINK32 /profile
+# ADD LINK32 netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x11e1a300,0x11e1a300 /subsystem:console /profile /debug /machine:I386 /libpath:"c:\dan\research\netcdf\lib"
 
 !ENDIF 
 
@@ -104,36 +103,8 @@ NODEP_F90_ADDIT=\
 # End Source File
 # Begin Source File
 
-SOURCE=..\fft\ch_resolution_fs.f90
-NODEP_F90_CH_RE=\
-	".\Debug\debug_vars.mod"\
-	".\Debug\precision.mod"\
-	
-# End Source File
-# Begin Source File
-
-SOURCE=..\TestCases\channel_compressible\channel_compressible.f90
-DEP_F90_CHANN=\
-<<<<<<< .mine
-	".\Debug\elliptic_mod.mod"\
-	".\Debug\elliptic_vars.mod"\
-	".\Debug\field.mod"\
-	".\Debug\input_file_reader.mod"\
-	".\Debug\io_3d_vars.mod"\
-	".\Debug\pde.mod"\
-	".\Debug\precision.mod"\
-	".\Debug\share_consts.mod"\
-	".\Debug\share_kry.mod"\
-	".\Debug\sizes.mod"\
-	".\Debug\util_mod.mod"\
-	".\Debug\util_vars.mod"\
-	".\Debug\vector_util_mod.mod"\
-	".\Debug\wavelet_filters_mod.mod"\
-	".\Debug\wlt_trns_mod.mod"\
-	".\Debug\wlt_trns_util_mod.mod"\
-	".\Debug\wlt_trns_vars.mod"\
-	".\Debug\wlt_vars.mod"\
-=======
+SOURCE=..\WorkCases\Dan\HomogeneousTurbulence\case_isoturb_new.f90
+NODEP_F90_CASE_=\
 	".\Release\elliptic_mod.mod"\
 	".\Release\elliptic_vars.mod"\
 	".\Release\fft_module.mod"\
@@ -156,26 +127,22 @@ DEP_F90_CHANN=\
 	".\Release\wlt_trns_util_mod.mod"\
 	".\Release\wlt_trns_vars.mod"\
 	".\Release\wlt_vars.mod"\
->>>>>>> .r80
 	
 # End Source File
 # Begin Source File
 
-SOURCE=..\TestCases\channel_compressible\channel_compressible.PARAMS.f90
+SOURCE=..\WorkCases\Dan\HomogeneousTurbulence\case_isoturb_new.PARAMS.f90
 # End Source File
 # Begin Source File
 
-<<<<<<< .mine
-=======
 SOURCE=..\fft\ch_resolution_fs.f90
-DEP_F90_CH_RE=\
+NODEP_F90_CH_RE=\
 	".\Release\debug_vars.mod"\
 	".\Release\precision.mod"\
 	
 # End Source File
 # Begin Source File
 
->>>>>>> .r80
 SOURCE=..\coord_mapping.f90
 # End Source File
 # Begin Source File
@@ -413,13 +380,9 @@ NODEP_F90_READ_I=\
 SOURCE=..\read_netcdf.f90
 DEP_F90_READ_N=\
 	"..\netcdf.inc"\
-<<<<<<< .mine
 	
 NODEP_F90_READ_N=\
-	".\Debug\debug_vars.mod"\
-=======
 	".\Release\debug_vars.mod"\
->>>>>>> .r80
 	
 # End Source File
 # Begin Source File
@@ -443,6 +406,7 @@ NODEP_F90_SGS_I=\
 	".\Release\util_mod.mod"\
 	".\Release\vector_util_mod.mod"\
 	".\Release\wavelet_filters_mod.mod"\
+	".\Release\wavelet_filters_vars.mod"\
 	
 # End Source File
 # Begin Source File
@@ -598,6 +562,7 @@ NODEP_F90_WLT_3=\
 	".\Release\io_3D.mod"\
 	".\Release\io_3D_vars.mod"\
 	".\Release\kry_mod.mod"\
+	".\Release\main_vars.mod"\
 	".\Release\misc_vars.mod"\
 	".\Release\pde.mod"\
 	".\Release\precision.mod"\
@@ -616,6 +581,13 @@ NODEP_F90_WLT_3=\
 	".\Release\wlt_trns_mod.mod"\
 	".\Release\wlt_trns_util_mod.mod"\
 	".\Release\wlt_vars.mod"\
+	
+# End Source File
+# Begin Source File
+
+SOURCE=..\wlt_3d_main_vars.f90
+DEP_F90_WLT_3D=\
+	".\Release\precision.mod"\
 	
 # End Source File
 # Begin Source File

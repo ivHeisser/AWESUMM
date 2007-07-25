@@ -2819,7 +2819,7 @@ CONTAINS
     END IF
     ! ----------------------------------
 
-    WRITE (*,'("ireg=",I1,", j_lev=",I3,", nwlt/old=",I8,"/",I8)') &
+    WRITE (*,'("ireg=",I2,", j_lev=",I3,", nwlt/old=",I8,"/",I8)') &
          ireg, j_lev, nwlt, nwlt_old
     !PAUSE
 
@@ -4638,25 +4638,34 @@ CONTAINS
   ! Initialize new Field data base
   !
   SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
-       j_lev_old, j_lev_a, j_mn_init, j_mn, j_mx, max_nxyz, nxyz_a, IC_from_restart_file)
+       j_lev_old, j_lev_a, j_mn_local, j_mx_local, max_nxyz, nxyz_a, IC_from_restart_file)
     USE precision
     USE pde
     USE share_consts
     USE field
+    USE wlt_vars                ! j_mn_init
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: j_mn, j_mx, j_mn_init, max_nxyz, nxyz_a(1:3) 
+    INTEGER, INTENT (IN) :: j_mn_local, j_mx_local, max_nxyz, nxyz_a(1:3) 
     INTEGER, INTENT (INOUT) :: j_lev_old, nwlt, nwlt_old, nwltj, nwltj_old, j_lev_a
     LOGICAL, INTENT (INOUT) :: new_grid
     LOGICAL, INTENT (IN)    ::  IC_from_restart_file ! true if restart or IC from restart file
-    INTEGER :: wlt_fmly, trnsf_type, ireg, j_mn_tmp, i! for temporary 
+    INTEGER :: wlt_fmly, trnsf_type, ireg, i! for temporary 
+    INTEGER :: ie, k, flag
+    LOGICAL :: mask(1:n_var) 
+
+    IF(IC_restart) THEN
+       flag = 1
+    ELSE
+       flag = 0
+    END IF
 
     !
     ! If we are restarting we use j_mn as the lowest level instead of j_mn_init.
     !
     IF((IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) ) THEN
-       j_mn_tmp = j_mn
+       j_mn = j_mn_local
     ELSE
-       j_mn_tmp = j_mn_init
+       j_mn = j_mn_init
     END IF
 
     CALL initialize_additional_nodes
@@ -4670,7 +4679,7 @@ CONTAINS
 
 
     CALL indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
-         j_lev_old, j_lev_a, j_mn_tmp, j_mx, ireg)
+         j_lev_old, j_lev_a, j_mn, j_mx, ireg)
     ! Note must call indices again with last arg 1 to initialize deriviatives
     ! for elliptic solver (analytic solution). This needs to be fixed to work
     ! in both cases.
@@ -4684,7 +4693,7 @@ CONTAINS
     !  (ii) u is saved in the order specific to database
 
 
-    CALL indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev_a, j_mn_tmp, j_mx, 1)
+    CALL indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev_a, j_mn, j_mx, 1)
 
     not_IC_restart: IF( .NOT. IC_from_restart_file )  THEN
        ! If not restarting 
@@ -4703,7 +4712,6 @@ CONTAINS
 
     ALLOCATE (   u_old(1:nwlt,1:n_var))
     u_old = u ! we start with u_old and then in adapt grid the adapted data will be put in u
-
 
     DO wlt_fmly = 0, n_wlt_fmly
        DO trnsf_type = 0,n_trnsf_type
@@ -4772,11 +4780,56 @@ CONTAINS
        WRITE (*,'(" ")')
     END IF
 
-!!$    DO i=1,nwlt
-!!$       WRITE (*,'(I4,X,E12.5,X,3(E12.5,X))') i,u(i,1), x(i,1:dim)
-!!$    END DO
-!!$    PAUSE
+!?????????????????????
 
+    IF(IC_from_restart_file ) THEN ! if restart or IC from restart file
+       !************ Inverse Wavelet Transform ****************
+       ! Do inverse wlt transform on n_var_interpolate variables (logical mask)
+       mask = n_var_interpolate(:,flag)
+       IF( BTEST(debug_level,2) ) THEN
+          PRINT *, 'before transform: j_lev=',j_lev,'j_lev_a=',j_lev_a,'mask', mask
+          DO ie=1,n_var
+             WRITE (*,'("MAXVAL(ABS(u_in(:,",I2,")))=",E17.10)') ie, MAXVAL(ABS(u_old(:,ie)))
+          END DO
+       END IF
+    
+       CALL c_wlt_trns_mask (u_old, u , n_var, mask ,mask, .FALSE., &
+            .TRUE., nwlt_old, nwlt, j_lev_old, j_lev, HIGH_ORDER, WLT_TRNS_INV, .TRUE., .TRUE.)
+       
+       IF( BTEST(debug_level,2) ) THEN
+!!$    PRINT *, 'u-u_old:', j_lev, j_lev_old, nwlt, nwlt_old
+!!$    IF(j_lev_old == j_lev .AND. nwlt_old == nwlt) THEN
+!!$       PRINT *, '|u - u_old|=',MAXVAL(ABS(u(1:nwlt,1)-u_old(1:nwlt,1)))
+!!$    END IF
+!!$    PAUSE
+          DO ie=1,n_var
+             WRITE (*,'("MAXVAL(ABS(u_out(:,",I2,")))=",E17.10)') ie, MAXVAL(ABS(u(:,ie)))
+          END DO
+       END IF
+    
+    END IF
+
+    IF(n_var_exact > 0) THEN
+       IF( ALLOCATED(u_ex) ) DEALLOCATE (u_ex)  
+       ALLOCATE   (u_ex(1:nwlt,1:n_var_exact)) 
+       u_ex = 0.0_pr
+    END IF
+    
+    IF( BTEST(debug_level,2) ) THEN
+       WRITE (*,'(" ")')
+       WRITE (*,'("==================== end of init_DB ================")')
+       WRITE (*,'("j_lev      = ", I6)') j_lev
+       WRITE (*,'("j_lev_a    = ", I6)') j_lev_a
+       WRITE (*,'("j_lev_old  = ", I6)') j_lev_old
+       PRINT *, 'new_grid =', new_grid
+       WRITE (*,'("=======================================================")')
+       WRITE (*,'(" ")')
+    END IF
+    
+    IF( BTEST(debug_level,0) ) &            ! set used in main global variable nwlt_p_ghost:
+         nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
+    
+    
 
   END SUBROUTINE init_DB
 

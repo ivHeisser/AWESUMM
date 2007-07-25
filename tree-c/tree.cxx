@@ -2276,7 +2276,7 @@ inline Node* Memory_management::allocate_node () {
   n->val = new Value [VAL_NUM];
   n->ival = new int [VAL_NUM_I];
   int i;
-  for ( i=0; i<VAL_NUM;   i++)  n->val [i] = 0;
+  for ( i=0; i<VAL_NUM;   i++)  n->val [i] = 0.0;
   for ( i=0; i<VAL_NUM_I; i++) n->ival [i] = 0;
   return n;
 }

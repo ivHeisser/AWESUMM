@@ -30,7 +30,7 @@ PROGRAM wavelet_interpolation
   
   ! inverse wavelet transform things
   LOGICAL :: new_grid
-  INTEGER :: j_lev_old, j_mn_init, j_filt
+  INTEGER :: j_lev_old, j_filt
 
   
   ! READ ARGUMENTS from stdin
@@ -141,7 +141,7 @@ PROGRAM wavelet_interpolation
      !--  inverse wavelet transform things
      !-------------------------------------------------------------------------------------------------     
      CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
-          j_lev_old, j_lev, j_mn_init, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE. )
+          j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE. )
      
      CALL set_weights()
 

@@ -1,3 +1,594 @@
+MODULE random_spectra_init
+  USE debug_vars
+  USE read_netcdf_mod
+  IMPLICIT NONE
+
+  CONTAINS
+
+  SUBROUTINE randspecU(Nxyz_init,Lxyz_init,k0,ERAT,iter,u,nlocal,ieq)
+
+  USE PRECISION
+  USE pde
+  USE share_consts
+  USE fft_module
+  USE ch_resolution
+  USE spectra_module
+  USE wlt_trns_mod
+  USE wlt_trns_util_mod
+  USE util_mod
+  USE sizes
+
+
+  IMPLICIT NONE
+  INTEGER :: i, j, k, knum, num, m
+  INTEGER, INTENT (IN), DIMENSION (3)  :: Nxyz_init
+  INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
+  INTEGER, INTENT (IN) :: nlocal, ieq
+  REAL (pr), INTENT (IN), DIMENSION (3)  :: Lxyz_init 
+  REAL (pr), INTENT (IN)  :: k0
+  REAL (pr), INTENT (IN) :: ERAT
+  REAL (pr), ALLOCATABLE,DIMENSION (:) :: kx, ky, kz
+  REAL (pr), DIMENSION (7) :: sumn
+  REAL (pr), ALLOCATABLE, DIMENSION (:) :: Ssums, espec 
+  REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: Cvals
+  REAL (pr), SAVE, ALLOCATABLE, DIMENSION (:,:,:,:) :: uu
+  REAL (pr), DIMENSION (nlocal,ieq), INTENT (INOUT) :: u 
+  REAL (pr) ::   pi2, kmagE2, const, r, kmag, volconst
+  INTEGER, DIMENSION (3)   :: offset
+  INTEGER :: nloc
+  INTEGER, DIMENSION(nwlt) ::  i_arr,deriv_lev_loc
+  INTEGER, DIMENSION(nwlt,1:dim) ::  indx_loc
+  pi=4.0_pr*atan(1.0_pr)
+  pi2=pi*2.0_pr
+  volconst=4.0_pr/3.0_pr*pi
+!  ALLOCATE(uu(6,Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1))
+!  ALLOCATE(Ssums(2*MAX(Nxyz_init(1),Nxyz_init(2),Nxyz_init(3))))
+!  ALLOCATE(espec(2*MAX(Nxyz_init(1),Nxyz_init(2),Nxyz_init(3))))
+!  ALLOCATE(Cvals(6,2*MAX(Nxyz_init(1),Nxyz_init(2),Nxyz_init(3))))
+!  ALLOCATE(kx(Nxyz_init(1)+2))
+!  ALLOCATE(ky(Nxyz_init(2)+1))
+!  ALLOCATE(kz(Nxyz_init(3)+1))
+
+  IF( iter == 1 ) THEN
+
+
+  ALLOCATE(uu(6,Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1))
+  ALLOCATE(Ssums(2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))))
+  ALLOCATE(espec(2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))))
+  ALLOCATE(Cvals(6,2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))))
+  ALLOCATE(kx(Nxyz_init(1)+2))
+  ALLOCATE(ky(Nxyz_init(2)+1))
+  ALLOCATE(kz(Nxyz_init(3)+1))
+
+
+
+     IF(  MOD(MOD(Nxyz_init(1),nxyz(1)),2) /= 0 .or. &
+          MOD(MOD(Nxyz_init(2),nxyz(2)),2) /= 0 .or. &
+          (dim == 3 .AND. MOD(MOD(Nxyz_init(3),nxyz(3)),2) /= 0 ))  THEN
+        PRINT *,'Error in randspec(), mod(mod(Nxyz_init,nxyz)),2) /= 0 '
+        PRINT *,' mod(mod(Nxyz_init,nxyz)) =', &
+             MOD(MOD(Nxyz_init(1),nxyz(1)),2), &
+             MOD(MOD(Nxyz_init(2),nxyz(2)),2), &
+             MOD(MOD(Nxyz_init(3),nxyz(3)),2)
+        PRINT *,' Exiting ... '
+        stop
+     END IF
+ 
+  kx(:)=0.0_pr
+  ky(:)=0.0_pr
+  kz(:)=0.0_pr
+
+  DO i=1,Nxyz_init(1)/2+1
+     kx(2*i-1)=REAL(i-1)*pi2/Lxyz_init(1)
+     kx(2*i)=kx(2*i-1)
+!     kx(2*i-1)=pi2*(i-1)/NX
+!     kx(2*i)=kx(2*i-1)
+  END DO
+  DO j=1,Nxyz_init(2)/2
+     ky(j)=REAL(j-1)*pi2/Lxyz_init(2)
+     ky(j+Nxyz_init(2)/2+1)=(REAL(j)-REAL(Nxyz_init(2))/2.0_pr)*pi2/Lxyz_init(2)
+!     ky(j)=pi2*(j-1)/NY
+!     ky(j+NY/2+1)=pi2*(j-1-NY/2)/NY
+  END DO
+  ky(Nxyz_init(2)/2+1)=REAL(Nxyz_init(2))/2.0_pr*pi2/Lxyz_init(2)
+!  ky(NY/2+1)=pi2*NY/2/NY
+  IF (dim == 3) THEN
+  DO k=1,Nxyz_init(3)/2
+     kz(k)=REAL(k-1)*pi2/Lxyz_init(3)
+     kz(k+Nxyz_init(3)/2+1)=(REAL(k)-REAL(Nxyz_init(3))/2.0_pr)*pi2/Lxyz_init(3)
+!     kz(k)=pi2*(k-1)/NZ
+!     kz(k+NZ/2+1)=pi2*(k-1-NZ/2)/NZ
+  END DO
+  kz(Nxyz_init(3)/2+1)=REAL(Nxyz_init(3))/2.0_pr*pi2/Lxyz_init(3)
+!  kz(NZ/2+1)=pi2*NZ/2/NZ
+  END IF
+
+  CALL RANDOM_SEED
+  CALL RANDOM_NUMBER(uu)
+
+  uu(:,:,:,:)=2.0_pr*uu(:,:,:,:)-1.0_pr
+
+!  uu(:,Nxyz_init(1)+1,:,:)=0.0_pr
+!  uu(:,Nxyz_init(1)+2,:,:)=0.0_pr
+!  uu(:,2,:,:)=0.0_pr
+!  uu(:,:,Nxyz_init(2)+1,:)=0.0_pr
+!  uu(:,:,:,Nxyz_init(3)+1)=0.0_pr
+
+  CALL init_fft(Nxyz_init(1),Nxyz_init(2),Nxyz_init(3),Lxyz_init(1),Lxyz_init(2),Lxyz_init(3),.TRUE.)
+!  PRINT *, 'GOT HERE'
+!stop
+ 
+!  PRINT *,'b4 transforms:',uu(1,:,:,:)
+
+
+  CALL ftort(uu(1,:,:,:))
+  CALL ftort(uu(2,:,:,:))
+  CALL ftort(uu(3,:,:,:))
+  CALL ftort(uu(4,:,:,:))
+  CALL ftort(uu(5,:,:,:))
+  CALL ftort(uu(6,:,:,:))
+
+!  PRINT *,'during trans',uu(1,:,:,:)
+
+  CALL rtoft(uu(1,:,:,:))
+  CALL rtoft(uu(2,:,:,:))
+  CALL rtoft(uu(3,:,:,:))
+  CALL rtoft(uu(4,:,:,:))
+  CALL rtoft(uu(5,:,:,:))
+  CALL rtoft(uu(6,:,:,:))
+
+  DO k=1,Nxyz_init(3)+1
+     DO j=1,Nxyz_init(2)+1
+        DO i=1,Nxyz_init(1)/2+1
+           kmagE2=kx(2*i-1)**2+ky(j)**2+kz(k)**2
+           IF (kmagE2==0.0_pr) THEN
+              kmagE2=9999999999.0_pr
+           END IF
+           const=(kx(i)*uu(1,2*i-1,j,k)+ky(j)*uu(2,2*i-1,j,k)+kz(k)*uu(3,2*i-1,j,k))/kmagE2
+           uu(4,2*i-1,j,k)=const*kx(i)
+           uu(5,2*i-1,j,k)=const*ky(j)
+           uu(6,2*i-1,j,k)=const*kz(k)
+           const=(kx(i)*uu(1,2*i,j,k)+ky(j)*uu(2,2*i,j,k)+kz(k)*uu(3,2*i,j,k))/kmagE2
+           uu(4,2*i,j,k)=const*kx(i)
+           uu(5,2*i,j,k)=const*ky(j)
+           uu(6,2*i,j,k)=const*kz(k)
+           uu(1,2*i,j,k)=uu(1,2*i,j,k)-uu(4,2*i,j,k)
+           uu(2,2*i,j,k)=uu(2,2*i,j,k)-uu(5,2*i,j,k)
+           uu(3,2*i,j,k)=uu(3,2*i,j,k)-uu(6,2*i,j,k)
+           uu(1,2*i-1,j,k)=uu(1,2*i-1,j,k)-uu(4,2*i-1,j,k)
+           uu(2,2*i-1,j,k)=uu(2,2*i-1,j,k)-uu(5,2*i-1,j,k)
+           uu(3,2*i-1,j,k)=uu(3,2*i-1,j,k)-uu(6,2*i-1,j,k)
+        END DO
+     END DO
+  END DO
+
+  CALL ftort(uu(1,:,:,:))
+  CALL ftort(uu(2,:,:,:))
+  CALL ftort(uu(3,:,:,:))
+  CALL ftort(uu(4,:,:,:))
+  CALL ftort(uu(5,:,:,:))
+  CALL ftort(uu(6,:,:,:))
+
+
+  sumn(:)=0.0_pr
+  DO k=1,Nxyz_init(3)
+     DO j=1,Nxyz_init(2)
+        DO i=1,Nxyz_init(1)
+           sumn(1)=sumn(1)+uu(1,i,j,k)**2+uu(2,i,j,k)**2+uu(3,i,j,k)**2
+           sumn(2)=sumn(2)+uu(4,i,j,k)**2+uu(5,i,j,k)**2+uu(6,i,j,k)**2
+        END DO
+     END DO
+  END DO
+  sumn(:)=sumn(:)/REAL(Nxyz_init(1)*Nxyz_init(2)*Nxyz_init(3))
+  DO k=1,Nxyz_init(3)
+     DO j=1,Nxyz_init(2)
+        DO i=1,Nxyz_init(1)
+           uu(1:3,i,j,k)=SQRT(1.0_pr/sumn(1))*uu(1:3,i,j,k)
+           uu(4:6,i,j,k)=SQRT(1.0_pr/sumn(2))*uu(4:6,i,j,k)
+        END DO
+     END DO
+  END DO
+!  uu(:,Nxyz_init(1)+1,:,:)=0.0_pr
+!  uu(:,Nxyz_init(1)+2,:,:)=0.0_pr
+!  uu(:,:,Nxyz_init(2)+1,:)=0.0_pr
+!  uu(:,:,:,Nxyz_init(3)+1)=0.0_pr
+
+  CALL rtoft(uu(1,:,:,:))
+  CALL rtoft(uu(2,:,:,:))
+  CALL rtoft(uu(3,:,:,:))
+  CALL rtoft(uu(4,:,:,:))
+  CALL rtoft(uu(5,:,:,:))
+  CALL rtoft(uu(6,:,:,:))
+
+  DO knum = 1,2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))
+    r=REAL(knum)
+    num=0
+    DO m=1,6
+       sumn(m)=0.0_pr
+    END DO
+  DO k=1,Nxyz_init(3)+1
+     DO j=1,Nxyz_init(2)+1
+        DO i=1,Nxyz_init(1)/2+1
+           kmag=SQRT(kx(2*i-1)**2+ky(j)**2+kz(k)**2)
+           IF ((knum==1 .AND. kmag<=0.5_pr) .OR. (kmag>r-0.5_pr .AND. kmag<=r+0.5_pr)) THEN
+              num=num+1
+              DO m=1,6
+                 sumn(m)=sumn(m)+uu(m,2*i-1,j,k)**2+uu(m,2*i,j,k)**2
+              END DO
+           END IF
+        END DO
+     END DO
+  END DO
+  sumn(7)=REAL(num)
+  DO m=1,7
+     IF (sumn(m)==0.0_pr) THEN
+        sumn(m)=9999999999
+     END IF
+  END DO
+  Ssums(knum)=sumn(7)
+  DO m=1,6
+     Cvals(m,knum)=2.0_pr*Ssums(knum)/(volconst*((r+0.5_pr)**3-(r-0.5_pr)**3)*sumn(m))
+  END DO 
+  IF (knum==1) THEN
+     DO m=1,6
+        Cvals(m,knum)=2.0_pr*Ssums(knum)/(volconst*((1.5_pr)**3)*sumn(m))
+     END DO
+  END IF
+!  espec(knum)=32.0_pr/3.0_pr*SQRT(2.0_pr/pi)*r**4/k0**5*EXP(-2*(r/k0)**2)
+  espec(knum)=r**4/k0**5*EXP(-2*(r/k0)**2)
+  END DO
+
+  DO knum = 1,2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))
+    r=REAL(knum)
+  DO k=1,Nxyz_init(3)+1
+     DO j=1,Nxyz_init(2)+1
+        DO i=1,Nxyz_init(1)/2+1
+           kmag=SQRT(kx(2*i-1)**2+ky(j)**2+kz(k)**2)
+           IF ((knum==1 .AND. kmag<=0.5_pr) .OR. (kmag>r-0.5_pr .AND. kmag<=r+0.5_pr)) THEN
+              uu(1,2*i-1,j,k)=uu(1,2*i-1,j,k)*SQRT(espec(knum)*Cvals(1,knum))
+              uu(1,2*i,j,k)=uu(1,2*i,j,k)*SQRT(espec(knum)*Cvals(1,knum))
+              uu(2,2*i-1,j,k)=uu(2,2*i-1,j,k)*SQRT(espec(knum)*Cvals(2,knum))
+              uu(2,2*i,j,k)=uu(2,2*i,j,k)*SQRT(espec(knum)*Cvals(2,knum))
+              uu(3,2*i-1,j,k)=uu(3,2*i-1,j,k)*SQRT(espec(knum)*Cvals(3,knum))
+              uu(3,2*i,j,k)=uu(3,2*i,j,k)*SQRT(espec(knum)*Cvals(3,knum))
+              uu(4,2*i-1,j,k)=uu(4,2*i-1,j,k)*SQRT(ERAT*espec(knum)*Cvals(4,knum))
+              uu(4,2*i,j,k)=uu(4,2*i,j,k)*SQRT(ERAT*espec(knum)*Cvals(4,knum))
+              uu(5,2*i-1,j,k)=uu(5,2*i-1,j,k)*SQRT(ERAT*espec(knum)*Cvals(5,knum))
+              uu(5,2*i,j,k)=uu(5,2*i,j,k)*SQRT(ERAT*espec(knum)*Cvals(5,knum))
+              uu(6,2*i-1,j,k)=uu(6,2*i-1,j,k)*SQRT(ERAT*espec(knum)*Cvals(6,knum))
+              uu(6,2*i,j,k)=uu(6,2*i,j,k)*SQRT(ERAT*espec(knum)*Cvals(6,knum))
+           END IF
+        END DO
+     END DO
+  END DO
+  END DO
+
+  CALL ftort(uu(1,:,:,:))
+  CALL ftort(uu(2,:,:,:))
+  CALL ftort(uu(3,:,:,:))
+  CALL ftort(uu(4,:,:,:))
+  CALL ftort(uu(5,:,:,:))
+  CALL ftort(uu(6,:,:,:))
+  END IF !done reading in file for iter == 1
+
+
+  IF(  nxyz(1) > Nxyz_init(1)  .or. &
+       nxyz(2) > Nxyz_init(2)  .or. &
+       nxyz(3) > Nxyz_init(3) ) THEN
+
+     !
+     ! we have used all the input data we can so set iter to -1
+     ! (which will cause the memory to be deallocated below)
+     !
+     iter = -1
+  ELSE
+
+
+     !
+     ! Calculate the offsets to put the data into the u array
+     !
+
+     offset(1:3) = Nxyz_init(1:dim)/nxyz(1:dim)
+
+     ! Save the field into the flat u array that will be used in the rest
+     ! of the code
+
+     !Assumes 3-D inital data field
+     CALL get_indices_and_coordinates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), (/1,j_lev/), &
+            j_lev, nloc, i_arr, indx_loc,deriv_lev_loc)
+     DO k = 1, nloc
+        u(i_arr(k),1) = (uu(1,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1)+uu(4,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1))/SQRT(1.0_pr+ERAT)
+        u(i_arr(k),2) = (uu(2,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1)+uu(5,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1))/SQRT(1.0_pr+ERAT)
+        u(i_arr(k),3) = (uu(3,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1)+uu(6,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1))/SQRT(1.0_pr+ERAT)
+     END DO
+  END IF
+  PRINT *,' in read_init iter = ', iter
+  IF( iter == -1 ) THEN
+     DEALLOCATE(uu)
+     DEALLOCATE(Ssums)
+     DEALLOCATE(espec)
+     DEALLOCATE(Cvals)
+     PRINT *,'DEALLOCATE(uu,Ssums,espec,Cvals) '
+  END IF
+
+
+!  WRITE(*,*) ' random u = ',uu
+
+  END SUBROUTINE randspecU
+
+
+  SUBROUTINE testfftblah(Nxyz_init,Lxyz_init,k0,ERAT,iter,u,nlocal,ieq)
+     
+  USE PRECISION
+  USE pde
+  USE share_consts
+  USE fft_module
+  USE ch_resolution
+  USE spectra_module
+  USE wlt_trns_mod
+  USE wlt_trns_util_mod
+  USE util_mod
+  USE sizes
+
+
+  IMPLICIT NONE
+  INTEGER :: i, j, k, knum, num, m
+  INTEGER, INTENT (IN), DIMENSION (3)  :: Nxyz_init
+  REAL (pr), INTENT (IN), DIMENSION (3)  :: Lxyz_init 
+  REAL (pr), INTENT (IN)  :: k0
+  REAL (pr), INTENT (IN) :: ERAT
+  INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
+  INTEGER, INTENT (IN) :: nlocal, ieq
+  REAL (pr), ALLOCATABLE,DIMENSION (:) :: kx, ky, kz
+  REAL (pr), DIMENSION (4) :: sumn
+  REAL (pr), ALLOCATABLE, DIMENSION (:) :: Ssums, espec 
+  REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: Cvals
+  REAL (pr), SAVE, ALLOCATABLE, DIMENSION (:,:,:,:) :: uu
+  REAL (pr), DIMENSION (nlocal,ieq), INTENT (INOUT) :: u 
+  REAL (pr) ::   pi2, kmagE2, const, r, kmag, volconst
+  INTEGER, DIMENSION (3)   :: offset
+  INTEGER :: nloc
+  INTEGER, DIMENSION(nwlt) ::  i_arr,deriv_lev_loc
+  INTEGER, DIMENSION(nwlt,1:dim) ::  indx_loc
+  pi=4.0_pr*atan(1.0_pr)
+  pi2=pi*2.0_pr
+  volconst=4.0_pr/3.0_pr*pi
+  
+
+  IF( iter == 1 ) THEN
+  
+  ALLOCATE(uu(4,Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1))
+  ALLOCATE(Ssums(2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))))
+  ALLOCATE(espec(2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))))
+  ALLOCATE(Cvals(3,2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))))
+  ALLOCATE(kx(Nxyz_init(1)+2))
+  ALLOCATE(ky(Nxyz_init(2)+1))
+  ALLOCATE(kz(Nxyz_init(3)+1))
+
+
+
+     IF(  MOD(MOD(Nxyz_init(1),nxyz(1)),2) /= 0 .or. &
+          MOD(MOD(Nxyz_init(2),nxyz(2)),2) /= 0 .or. &
+          (dim == 3 .AND. MOD(MOD(Nxyz_init(3),nxyz(3)),2) /= 0 ))  THEN
+        PRINT *,'Error in randspec(), mod(mod(Nxyz_init,nxyz)),2) /= 0 '
+        PRINT *,' mod(mod(Nxyz_init,nxyz)) =', &
+             MOD(MOD(Nxyz_init(1),nxyz(1)),2), &
+             MOD(MOD(Nxyz_init(2),nxyz(2)),2), &
+             MOD(MOD(Nxyz_init(3),nxyz(3)),2)
+        PRINT *,' Exiting ... '
+        stop
+     END IF
+ 
+  kx(:)=0.0_pr
+  ky(:)=0.0_pr
+  kz(:)=0.0_pr
+
+  DO i=1,Nxyz_init(1)/2+1
+     kx(2*i-1)=REAL(i-1)*pi2/Lxyz_init(1)
+     kx(2*i)=kx(2*i-1)
+!     kx(2*i-1)=pi2*(i-1)/NX
+!     kx(2*i)=kx(2*i-1)
+  END DO
+  DO j=1,Nxyz_init(2)/2
+     ky(j)=REAL(j-1)*pi2/Lxyz_init(2)
+     ky(j+Nxyz_init(2)/2+1)=(REAL(j)-REAL(Nxyz_init(2))/2.0_pr)*pi2/Lxyz_init(2)
+!     ky(j)=pi2*(j-1)/NY
+!     ky(j+NY/2+1)=pi2*(j-1-NY/2)/NY
+  END DO
+  ky(Nxyz_init(2)/2+1)=REAL(Nxyz_init(2))/2.0_pr*pi2/Lxyz_init(2)
+!  ky(NY/2+1)=pi2*NY/2/NY
+  IF (dim == 3) THEN
+  DO k=1,Nxyz_init(3)/2
+     kz(k)=REAL(k-1)*pi2/Lxyz_init(3)
+     kz(k+Nxyz_init(3)/2+1)=(REAL(k)-REAL(Nxyz_init(3))/2.0_pr)*pi2/Lxyz_init(3)
+!     kz(k)=pi2*(k-1)/NZ
+!     kz(k+NZ/2+1)=pi2*(k-1-NZ/2)/NZ
+  END DO
+  kz(Nxyz_init(3)/2+1)=REAL(Nxyz_init(3))/2.0_pr*pi2/Lxyz_init(3)
+!  kz(NZ/2+1)=pi2*NZ/2/NZ
+  END IF
+  CALL init_fft(Nxyz_init(1),Nxyz_init(2),Nxyz_init(3),Lxyz_init(1),Lxyz_init(2),Lxyz_init(3),.FALSE.)
+
+  uu(:,:,:,:)=0.0_pr
+  DO i=1,Nxyz_init(1)+2
+  DO j=1,Nxyz_init(2)+1
+  DO k=1,Nxyz_init(3)+1
+!     uu(1,i,j,k)=SIN(pi2*i/Nxyz_init(1))*SIN(pi2*j/Nxyz_init(2))*SIN(pi2*k/Nxyz_init(3))
+!     uu(1,i,j,k)=COS(pi2*i/Nxyz_init(1))*COS(pi2*j/Nxyz_init(2))*COS(pi2*k/Nxyz_init(3))
+!     uu(1,i,j,k)=COS(pi2*REAL(i-1)/REAL(Nxyz_init(1)))
+!     uu(1,i,j,k)=COS(pi2*REAL(i-1)/REAL(Nxyz_init(1)))
+!     IF (REAL(i-1)/REAL(Nxyz_init(1))<0.5) THEN
+!        uu(1,i,j,k)=REAL(i-1)/REAL(Nxyz_init(1))
+!     ELSE
+!        uu(1,i,j,k)=REAL(i-1)/REAL(Nxyz_init(1))-1.0_pr
+!     END IF
+     uu(1,i,j,k)=TANH((REAL(i-1)/REAL(Nxyz_init(1))-0.75_pr)*30.0_pr)-TANH((REAL(i-1)/REAL(Nxyz_init(1))-0.25_pr)*30.0_pr)
+
+  END DO
+  END DO
+  END DO
+ 
+!  CALL rtoft(uu(1,:,:,:))
+!  CALL rtoft(uu(2,:,:,:))
+!  CALL rtoft(uu(3,:,:,:))
+
+!  CALL ftort(uu(1,:,:,:))
+!  CALL ftort(uu(2,:,:,:))
+!  CALL ftort(uu(3,:,:,:))
+
+  sumn(:)=0.0_pr
+  DO k=1,Nxyz_init(3)
+     DO j=1,Nxyz_init(2)
+        DO i=1,Nxyz_init(1)
+           sumn(1)=sumn(1)+uu(1,i,j,k)**2+uu(2,i,j,k)**2+uu(3,i,j,k)**2
+        END DO
+     END DO
+  END DO
+  sumn(:)=sumn(:)/REAL(Nxyz_init(1)*Nxyz_init(2)*Nxyz_init(3))
+  DO k=1,Nxyz_init(3)
+     DO j=1,Nxyz_init(2)
+        DO i=1,Nxyz_init(1)
+!           uu(1:3,i,j,k)=SQRT(1.0_pr/sumn(1))*uu(1:3,i,j,k)
+        END DO
+     END DO
+  END DO
+!  uu(:,Nxyz_init(1)+1,:,:)=0.0_pr
+!  uu(:,Nxyz_init(1)+2,:,:)=0.0_pr
+!  uu(:,:,Nxyz_init(2)+1,:)=0.0_pr
+!  uu(:,:,:,Nxyz_init(3)+1)=0.0_pr
+
+!  CALL rtoft(uu(1,:,:,:))
+!  CALL rtoft(uu(2,:,:,:))
+!  CALL rtoft(uu(3,:,:,:))
+
+!  DO knum = 1,2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))
+!    r=REAL(knum)
+!    num=0
+!    DO m=1,4
+!       sumn(m)=0.0_pr
+!    END DO
+!  DO k=1,Nxyz_init(3)+1
+!     DO j=1,Nxyz_init(2)+1
+!        DO i=1,Nxyz_init(1)/2+1
+!           kmag=SQRT(kx(2*i-1)**2+ky(j)**2+kz(k)**2)
+!           IF ((knum==1 .AND. kmag<=0.5_pr) .OR. (kmag>r-0.5_pr .AND. kmag<=r+0.5_pr)) THEN
+!              num=num+1
+!              DO m=1,3
+!                 sumn(m)=sumn(m)+uu(m,2*i-1,j,k)**2+uu(m,2*i,j,k)**2
+!              END DO
+!           END IF
+!        END DO
+!     END DO
+!  END DO
+!  sumn(4)=REAL(num)
+!  DO m=1,4
+!     IF (sumn(m)==0.0_pr) THEN
+!        sumn(m)=9999999999
+!     END IF
+!  END DO
+!  Ssums(knum)=sumn(4)
+!  DO m=1,3
+!     Cvals(m,knum)=2.0_pr*Ssums(knum)/(volconst*((r+0.5_pr)**3-(r-0.5_pr)**3)*sumn(m))
+!  END DO 
+!  IF (knum==1) THEN
+!     DO m=1,3
+!        Cvals(m,knum)=2.0_pr*Ssums(knum)/(volconst*((1.5_pr)**3)*sumn(m))
+!     END DO
+!  END IF
+!  espec(knum)=32.0_pr/3.0_pr*SQRT(2.0_pr/pi)*r**4/k0**5*EXP(-2*(r/k0)**2)
+!  espec(knum)=1.0_pr
+!  END DO
+
+!  DO knum = 1,2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))
+!    r=REAL(knum)
+!  DO k=1,Nxyz_init(3)+1
+!     DO j=1,Nxyz_init(2)+1
+!        DO i=1,Nxyz_init(1)/2+1
+!           kmag=SQRT(kx(2*i-1)**2+ky(j)**2+kz(k)**2)
+!           IF ((knum==1 .AND. kmag<=0.5_pr) .OR. (kmag>r-0.5_pr .AND. kmag<=r+0.5_pr)) THEN
+!              uu(1,2*i-1,j,k)=uu(1,2*i-1,j,k)!*SQRT(espec(knum)*Cvals(1,knum))
+!              uu(1,2*i,j,k)=uu(1,2*i,j,k)!*SQRT(espec(knum)*Cvals(1,knum))
+!              uu(2,2*i-1,j,k)=uu(2,2*i-1,j,k)!*SQRT(espec(knum)*Cvals(2,knum))
+!              uu(2,2*i,j,k)=uu(2,2*i,j,k)!*SQRT(espec(knum)*Cvals(2,knum))
+!              uu(3,2*i-1,j,k)=uu(3,2*i-1,j,k)!*SQRT(espec(knum)*Cvals(3,knum))
+!              uu(3,2*i,j,k)=uu(3,2*i,j,k)!*SQRT(espec(knum)*Cvals(3,knum))
+!           END IF
+!        END DO
+!     END DO
+!  END DO
+!  END DO
+
+!  DO i=1,Nxyz_init(1)/2+1
+!     uu(4,2*i,:,:)=uu(1,2*i-1,:,:)*kx(2*i-1)
+!     uu(1,2*i-1,:,:)=-uu(1,2*i,:,:)*kx(2*i-1)
+!     uu(1,2*i,:,:)=uu(4,2*i,:,:)
+!  END DO
+!  DO k=1,Nxyz_init(3)+1
+!  DO j=1,Nxyz_init(2)+1
+!  DO i=1,Nxyz_init(1)/2+1
+!     uu(4,2*i,j,k)=uu(1,2*i-1,j,k)*ky(j)
+!     uu(1,2*i-1,j,k)=-uu(1,2*i,j,k)*ky(j)
+!     uu(1,2*i,j,k)=uu(4,2*i,j,k)
+!  END DO
+!  END DO  
+!  END DO
+
+!  CALL ftort(uu(1,:,:,:))
+!  CALL ftort(uu(2,:,:,:))
+!  CALL ftort(uu(3,:,:,:))
+  END IF !done reading in file for iter == 1
+
+
+  IF(  nxyz(1) > Nxyz_init(1)  .or. &
+       nxyz(2) > Nxyz_init(2)  .or. &
+       nxyz(3) > Nxyz_init(3) ) THEN
+
+     !
+     ! we have used all the input data we can so set iter to -1
+     ! (which will cause the memory to be deallocated below)
+     !
+     iter = -1
+  ELSE
+
+
+     !
+     ! Calculate the offsets to put the data into the u array
+     !
+
+     offset(1:3) = Nxyz_init(1:3)/nxyz(1:3)
+     
+     ! Save the field into the flat u array that will be used in the rest
+     ! of the code
+
+     !Assumes 3-D inital data field
+     CALL get_indices_and_coordinates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), (/1,j_lev/), &
+            j_lev, nloc, i_arr, indx_loc,deriv_lev_loc)
+     DO k = 1, nloc
+        u(i_arr(k),1) = (uu(1,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1))
+        u(i_arr(k),2) = (uu(2,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1))
+        u(i_arr(k),3) = (uu(3,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1))
+     END DO
+  END IF
+  PRINT *,' in read_init iter = ', iter
+  IF( iter == -1 ) THEN
+     DEALLOCATE(uu)
+     DEALLOCATE(Ssums)
+     DEALLOCATE(espec)
+     DEALLOCATE(Cvals)
+     PRINT *,'DEALLOCATE(uu,Ssums,espec,Cvals) '
+  END IF
+
+
+!  WRITE(*,*) ' random u = ',uu
+
+
+
+  END SUBROUTINE testfftblah
+
+
+
+END MODULE random_spectra_init
+
 MODULE user_case
   !
   ! Case isotropic decaying turbulence
@@ -142,6 +733,7 @@ CONTAINS
     n_var_interpolate(1:n_integrated,0) = .TRUE. 
 
     !Variables that need to be interpoleted to new adapted grid at each time step
+    n_var_interpolate(1:n_var_pressure,0) = .TRUE. 
     n_var_interpolate(1:n_var_pressure,1) = .TRUE. 
 
     !
@@ -252,9 +844,10 @@ CONTAINS
 
   END SUBROUTINE  user_exact_soln
 
-  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt)
+  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
+    INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
@@ -266,7 +859,11 @@ CONTAINS
     ! Initial conditions read from DNS data file whos name is supplied in the input file
     ! 
     !u = 0.0_pr !TESTING
-    ! u(1,:) = 1
+     u(:,n_var_pressure) = 1.0_pr
+
+!!$     u(:,1)=(sin(x(:,1))+2.0_pr*COS(16.0_pr*x(:,1)))*cos(8.0_pr*x(:,2))*(COS(2.0_pr*x(:,3)))
+!!$     u(:,2)=(COS(x(:,1))+2.0_pr*SIN(16.0_pr*x(:,1)))*cos(4.0_pr*x(:,2))*(SIN(2.0_pr*x(:,3)))
+!!$     u(:,3)=(sin(x(:,1))+2.0_pr*COS(16.0_pr*x(:,1)))*SIN(2.0_pr*x(:,2))*(COS(2.0_pr*x(:,3)))
 
   END SUBROUTINE user_initial_conditions
 
@@ -755,6 +1352,11 @@ END FUNCTION user_rhs
     REAL (pr), DIMENSION (1:nwlt) :: Smod 
     REAL (pr) :: resolved_diss_av, KE_av, Cf0
     REAL (pr) :: lambda, uprime, duprime, Ret, t_eddy_turnover
+	REAL (pr), DIMENSION (nwlt,2) :: utst
+    REAL (pr), DIMENSION (1:nwlt,dim) :: dv, d2v
+	INTEGER :: i
+	REAL (pr) :: A, B
+  
     
     !USER may define additional statistics ouutput here.
 
@@ -764,7 +1366,8 @@ END FUNCTION user_rhs
     END DO
     uprime =SQRT(SUM( dA*Smod)/sumdA/3.0_pr)
     KE_av = 0.5_pr*SUM( dA*Smod)/sumdA
-    CALL Sij( u(1:nwlt,1:dim) ,nwlt, S_ij(:,1:6), Smod, .FALSE. )
+    !CALL Sij( u(1:nwlt,1:dim) ,nwlt, S_ij(:,1:6), Smod, .FALSE. )
+	S_ij=1.0_pr
     resolved_diss_av = SUM( dA*nu* Smod**2 )/sumdA
     Smod = 0.0_pr
     DO idim = 1,dim
@@ -782,7 +1385,33 @@ END FUNCTION user_rhs
     WRITE(*,'("*  <DISS>=",E12.5," <KE>=",E12.5," <Cf>=",E12.5,12x,"*")') resolved_diss_av, KE_av, Cf0
     WRITE(*,'("***********************************************************************")')
     WRITE(*,'(" ")')
-    !PAUSE
+
+    ! Derivative in x
+	A=0.0_pr
+	B=1.0_pr
+	DO idim = 1, dim
+      utst(:,1)=A*sin(x(:,idim))+B
+	  CALL c_diff_fast (utst(:,1), dv, d2v, j_lev, nwlt ,1, 11, 1, 1, 1)
+      WRITE(*,'("idim=",I2," DIFF sin(x)):",$)') idim
+	  DO i=1,dim
+	     IF(i==idim) THEN
+   	        WRITE(*,'(1x,E12.5,$)')  MAXVAL(ABS(dv(:,i)-A*cos(x(:,idim))))
+         ELSE
+  	        WRITE(*,'(1x,E12.5,$)')  MAXVAL(ABS(dv(:,i)))
+         END IF
+      END DO
+	  WRITE(*,'(" ")')	
+      WRITE(*,'("idim=",I2," DIFF2 sin(x)):",$)') idim
+	  DO i=1,dim
+	     IF(i==idim) THEN
+   	        WRITE(*,'(1x,E12.5,$)')  MAXVAL(ABS(d2v(:,i)+A*sin(x(:,idim))))
+         ELSE
+  	        WRITE(*,'(1x,E12.5,$)')  MAXVAL(ABS(d2v(:,i)))
+         END IF
+      END DO
+	  WRITE(*,'(" ")')	
+    END DO
+    PAUSE
 
   END SUBROUTINE user_stats
 

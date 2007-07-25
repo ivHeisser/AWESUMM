@@ -2,9 +2,9 @@
 ! n_prdct - order for predict stage
 ! n_updt - order of update stage 
 ! n_diff - order of derivative operator
-! j_mx maxe wavelet level
-! j_mn min wavelet level
-! j_init min wavelet level during reading any initial data and intial grid adaptation
+! j_mx - maxe wavelet level
+! j_mn -min wavelet level
+! j_mn_init - min wavelet level during reading any initial data and intial grid adaptation
 ! j_lev - maximum level of resolution 
 ! J_full - level below which all grid points are present (not uses defined), for faster derivative calculation              
 ! dim - dimensionality of the problem, 2 or 3
@@ -37,8 +37,12 @@ MODULE wlt_vars
 ! Lines starting with !$ are only compiled if for openMP
 !$  USE OMP_LIB
   PUBLIC
-  INTEGER ::  n_diff
-  INTEGER ::  j_lev, j_lev_init, j_full, j_mn, j_mx, j_tree_root !, j_full_inside
+  INTEGER :: n_diff
+  INTEGER :: j_lev, j_full, j_mn, j_mx, j_tree_root !, j_full_inside
+  INTEGER :: j_mn_init ! serves as j_mn during grid adaptation for initial conditions
+  INTEGER :: j_mn_evol ! serves as j_mn during time evolution 
+  INTEGER :: j_lev_init ! initial level of resolution to start grid adaptation during IC 
+
   INTEGER ::  dim
   INTEGER, PARAMETER ::  nbhd = 1, n_df = 5, n_wlt_fmly = 1, n_trnsf_type = 1
   INTEGER, DIMENSION(0:n_wlt_fmly) :: n_prdct, n_updt

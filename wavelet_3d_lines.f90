@@ -4712,9 +4712,9 @@ END SUBROUTINE indices_db
 ! Initialize new Field data base
 !
 SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
-          & j_lev_old, j_lev_a, j_mn_init, j_mn, j_mx, max_nxyz, nxyz_a, IC_from_restart_file)
+          & j_lev_old, j_lev_a, j_mn, j_mx, max_nxyz, nxyz_a, IC_from_restart_file)
   IMPLICIT NONE
-  INTEGER, INTENT (IN) :: j_mn, j_mx, j_mn_init, max_nxyz, nxyz_a(1:3) 
+  INTEGER, INTENT (IN) :: j_mn, j_mx, max_nxyz, nxyz_a(1:3) 
   INTEGER, INTENT (INOUT) :: j_lev_old, nwlt, nwlt_old, nwltj, nwltj_old, j_lev_a
   LOGICAL, INTENT (INOUT) :: new_grid
   LOGICAL, INTENT (IN)    ::  IC_from_restart_file ! true if restart or IC from restart file

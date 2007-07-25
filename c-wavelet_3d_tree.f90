@@ -657,7 +657,8 @@ CONTAINS
     inum = 0
     inum1 = 0
     inum2 = 0
-    j_lev = MAX(1,j_mn-1)
+    !j_lev = MAX(1,j_mn-1) !OLEG: change
+    j_lev=1
     DO j = 1, j_mx
        DO wlt_type = MIN(j-1,1),2**dim - 1
           DO face_type = 0, 3**dim - 1
@@ -745,7 +746,8 @@ CONTAINS
          PRINT *, 'start adjacent_wlt_DB'
 
     inum = 0
-    DO j = j_mn, j_mx
+    DO j = 1, j_mx
+!OLEG: old    DO j = j_mn, j_mx
        DO wlt_type = MIN(j-1,1),2**dim-1
           DO face_type = 0, 3**dim - 1
              !---------- this deals with the fact that on the coarsest level Alexei still has multiple wavelet families
@@ -1624,6 +1626,9 @@ CONTAINS
     REAL (pr), DIMENSION (1:ihigh-ilow+1,1:nlocal,1:dim), INTENT (INOUT) :: du,d2u
     INTEGER  :: i, j
     INTEGER :: trnsf_type, wlt_fmly
+    INTEGER :: wlt_type, face_type, ii, id1
+    REAL (pr), DIMENSION (ihigh-ilow+1) :: c_diff
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1
 
 
     IF(INT(ID/10) /= 1 ) du = 0.0_pr
@@ -1634,9 +1639,81 @@ CONTAINS
 
     CALL  write_DB (u, nlocal, ilow, ihigh, j_in)
 
+    PRINT *, 'Checking active nodes sig list before transfrom'
+    LOOP_JJJ: DO j = 1, j_mx
+       DO wlt_type = MIN(j-1,1),2**dim - 1
+          DO face_type = 0, 3**dim - 1
+             CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
+             IF(ii > 0) THEN
+                DO WHILE(c_pointer /= 0)
+                   CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_diff )
+                   IF(ANY(ABS(c_diff-1.0_pr) > 1.0e-6_pr) ) THEN 
+                      CALL DB_get_id_by_pointer (c_pointer,id1)
+                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
+                      WRITE(*,'(I3,3I5,1x,E12.5)') id1,ixyz_DB,c_diff
+!!$                      PRINT *, 'c_diff:',j, wlt_type, face_type, ixyz_DB, c_pointer
+!!$                      PRINT *, 'id:',id1, c_diff
+                  END IF
+                   CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+                   c_pointer = c_pointer1
+                END DO
+             END IF
+          END DO
+       END DO
+    END DO LOOP_JJJ
+
     DO j = j_in,2,-1
        CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, 1)
     END DO
+!!$
+    ! WRONG results out ofg here
+    PRINT *, 'Checking active nodes sig list'
+    LOOP_J: DO j = 1, j_mx
+       DO wlt_type = MIN(j-1,1),2**dim - 1
+          DO face_type = 0, 3**dim - 1
+             CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
+             IF(ii > 0) THEN
+                DO WHILE(c_pointer /= 0)
+                   CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_diff )
+                   IF(ANY(ABS(c_diff) > 1.0e-6_pr) ) THEN 
+                      CALL DB_get_id_by_pointer (c_pointer,id1)
+                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
+                      WRITE(*,'(I3,3I5,1x,E12.5)') id1,ixyz_DB,c_diff
+!!$                      PRINT *, 'c_diff:',j, wlt_type, face_type, ixyz_DB, c_pointer
+!!$                      PRINT *, 'id:',id1, c_diff
+                  END IF
+                   CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+                   c_pointer = c_pointer1
+                END DO
+             END IF
+          END DO
+       END DO
+    END DO LOOP_J
+
+    PRINT *, 'Checking active nodes ghost list'
+    LOOP_JJ: DO j = 1, j_mx
+       DO wlt_type = MIN(j-1,1),2**dim - 1
+          DO face_type = 0, 3**dim - 1
+             CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_gho)
+             IF(ii > 0) THEN
+                DO WHILE(c_pointer /= 0)
+                   CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_diff )
+                   IF(ANY(ABS(c_diff) > 1.0e-6_pr) ) THEN 
+                      CALL DB_get_id_by_pointer (c_pointer,id1)
+                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
+                      WRITE(*,'(I3,3I5,1x,E12.5)') id1,ixyz_DB,c_diff
+!!$                      PRINT *, 'c_diff:',j, wlt_type, face_type, ixyz_DB, c_pointer
+!!$                      PRINT *, 'id:',id1, c_diff
+                  END IF
+                   CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_gho)
+                   c_pointer = c_pointer1
+                END DO
+             END IF
+          END DO
+       END DO
+    END DO LOOP_JJ
+
+    PAUSE!???????????????
 
 
     DO j = 1,MIN(j_in,j_lev)
@@ -1659,7 +1736,7 @@ CONTAINS
     INTEGER(pointer_pr) :: c_pointer, c_pointer1
     INTEGER  :: iloc, ii, ipm
     INTEGER  :: wlt_type, face_type, j, j_df, j_df_l, j_df_h
-    INTEGER :: idim, step, step_lev
+    INTEGER :: idim, step, step_lev, id
 
 !!$    PRINT *,'before du: ', jj, MINVAL(ABS(du)), MAXVAL(ABS(du))
     
@@ -1698,12 +1775,7 @@ CONTAINS
                          CALL DB_test_node(ixyz1_DB,j_mx,c_pointer1)
                          CALL DB_get_function_by_pointer( c_pointer1, ilow, ihigh, dc_diff )
                          c_diff(:) = c_diff(:) + wgh_df_DB(ipm,ixyz_DB(idim),jj,meth,order,idim) * dc_diff(:) 
-!!$                         IF(.NOT.(ABS(dc_diff(1)) < 1.0e6_pr) ) THEN 
-!!$                            PRINT *, 'dc_diff:',j, j_df, j_lev,ixyz2j_DB(ixyz1_DB(1:dim),j_mx), c_pointer1, ixyz1_DB, dc_diff
-!!$                            PAUSE
-!!$                         END IF
-!!$                         PRINT *, 'wlt_diff_aux_DB:', ipm, ixyz1_DB, 'wgh=', wgh_df_DB(ipm,ixyz_DB(idim),jj,meth,order,idim),  'c_diff=', c_diff(:), dc_diff(:) 
-                      END DO
+                       END DO
                       du(:,iloc,idim) = c_diff(:)
                    END DO
                 END DO

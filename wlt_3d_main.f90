@@ -74,7 +74,6 @@ PROGRAM wavelet_transform
   REAL (pr) ::  error, area, eps_init, eps_run
   INTEGER   :: eps_adapt_steps 
   INTEGER   :: j_lev_a,  j_lev_new, j_lev_old, j_filt
-  INTEGER   :: j_mn_init ! initial number of levels when setting up IC 
 
   INTEGER, DIMENSION(3) :: nxyz_a
   INTEGER   :: i, j, k,  ix, iy, idim ! dummy variables
@@ -112,8 +111,13 @@ PROGRAM wavelet_transform
   INTEGER :: ixyz(3) !test 
   INTEGER :: iix,iiy,iiz ,adddeltst, idtst(6) , methtst !test 
   LOGICAL :: foundtst !TEST
-  INTEGER :: i1(1), num1_tmp
+  INTEGER :: i1(1), num1_tmp, flag
 
+    !------------ arrays used for indx_DB --------------------
+    INTEGER :: j_df, wlt_type, face_type
+    INTEGER, DIMENSION(0:3) :: i_p
+    REAL (pr), ALLOCATABLE :: u_test(:,:)
+    !-----------   DB specific variables -------------------------------
 
 
 !!$  REAL (pr) :: r1, r2, ar1(3), ar2(3)
@@ -149,7 +153,6 @@ PROGRAM wavelet_transform
   !
   CALL read_command_line_input
 
-
   !
   ! Echo debug status
   !
@@ -161,7 +164,7 @@ PROGRAM wavelet_transform
   CALL read_input(eps_init,eps_run,eps_adapt_steps, &
        scl_fltwt, &
        tend,cflmax,cflmin,dtwrite,  &
-       j_mn, j_mx,j_mn_init, &
+       j_mn, j_mx, &
        j_filt,ij_adj, adj_type  )
 
   !
@@ -181,13 +184,13 @@ PROGRAM wavelet_transform
   CALL read_input_finalize(eps_init,eps_run,eps_adapt_steps, &
        scl_fltwt, &
        tend,cflmax,cflmin,dtwrite,  &
-       j_mn, j_mx,j_mn_init, &
+       j_mn, j_mx, &
        j_filt,ij_adj, adj_type  )
 
   !
   !check inputs
   ! 
-  CALL check_inputs(scl_fltwt, eps_run,j_mn, j_mx,j_mn_init )
+  CALL check_inputs(scl_fltwt, eps_run,j_mn, j_mx )
 
   iwrite = 0 ! initially set iwrite to 0, will be reset is needed below
 
@@ -225,6 +228,7 @@ PROGRAM wavelet_transform
      scaleCoeff = 1.0_pr
   END IF
 
+  iter = 0
   !--Timing
   CALL CPU_TIME (t1)
 
@@ -237,12 +241,16 @@ PROGRAM wavelet_transform
         PRINT *, 'Restarting from file:', TRIM(IC_filename)
         PRINT *, 'Next station number after restart will be: ', IC_restart_station
      END IF
+     IF(IC_restart) THEN
+        flag = 1
+     ELSE
+        flag = 0
+     END IF
      !
      ! Read in restart data
      ! data is read in field u(,)
      ! in wlt space.
      call read_solution( scl, IC_restart, IC_filename , DO_READ_ALL_VARS_FALSE)
-
 
      !j_lev_old = j_lev ! added DG I think this is correct
 
@@ -250,16 +258,6 @@ PROGRAM wavelet_transform
         PRINT *,' *******************************************************'
         PRINT *,' '
      END IF
-     !
-     ! Initialize the field database
-     !
-     CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
-          j_lev_old, j_lev, j_mn_init, j_mn, j_mx , MAXVAL(nxyz) , nxyz, &
-          (IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) )
-
-     !***********************************************************
-     !* Start grid adaptation criteria
-     !***********************************************************
 
      ! make sure that any log files exist, and if not create them.
      IF(imask_obstacle) THEN
@@ -287,52 +285,136 @@ PROGRAM wavelet_transform
      ENDIF
      CLOSE (12)
 
+     !
+     ! Initialize the field database
+     !
+     j_lev_a = j_lev ! j_lev taken from restart fil
 
-     IF( IC_restart ) THEN !we are doing a real restart 
+     CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
+          j_lev_old, j_lev_a, j_mn, j_mx , MAXVAL(nxyz) , nxyz, &
+          (IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) )
 
-        IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
-           !--Set up mask
-           IF(ALLOCATED(penal)) DEALLOCATE (penal)
-           ALLOCATE (penal(1:nwlt))
-           penal = user_chi(nwlt,0.0_pr)
+     !--Set weights for area/volume associated with each wlt collocation point
+     CALL set_weights()
+
+!!$     !************************************************************
+!!$     !* Inverse wavelet transfrom to physical space to modify IC
+!!$     !************************************************************
+!!$     DO i=1,n_var
+!!$        WRITE (*,'("MAXVAL(ABS(u_in(:),",I2,"))=",E12.5)') i, MAXVAL(ABS(u(:,i)))
+!!$     END DO
+!!$     
+!!$     CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
+!!$          nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)
+!!$
+!!$     DO i=1,n_var
+!!$        WRITE (*,'("MAXVAL(ABS(u_out(:),",I2,"))=",E12.5)') i, MAXVAL(ABS(u(:,i)))
+!!$     END DO
+     
+     IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
+        !--Set up mask
+        IF(ALLOCATED(penal)) DEALLOCATE (penal)
+        ALLOCATE (penal(1:nwlt))
+        penal = user_chi(nwlt,0.0_pr)
+     END IF
+     !
+     ! WE call user_initial_conditions here, In user_initial_conditions we can see if we are doing a retart
+     ! by looking at the logical flag IC_restart
+     ! We use u_old (set to u in init_DB on restart) because below adapt_grid starts with u_old and puts new adapted data in u.
+     CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
+     IF(sgsmodel /= 0) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
+
+     IF(print_SGS_stats .OR. sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, flag)
+     CALL user_stats(u, j_mn, flag)
+
+     !debug
+     PRINT *,'Field var stats, After user_initial_conditions'
+     DO i=1,n_var
+        WRITE(*,'(" MINMAX(u_i) ", A, 2(es15.8,1X) )' ) u_variable_names(i), MINVAL(u(:,i)),MAXVAL(u(:,i))
+        WRITE(*,'(" ")' )
+     END DO
+     !end debug 
+
+     IF(n_var_exact > 0) THEN
+        PRINT *,''
+        PRINT *,'===================================================='
+        PRINT *,'== Before adapting grid                           =='
+        CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,flag) .AND. n_var_interpolate(:,flag)) )
+     END IF
+     
+     !
+     !============ Additional variables to base grid adaptation
+     ! 
+     !
+     
+     IF( n_var_additional > 0 ) CALL user_additional_vars(t, flag ) 
+     
+     CALL user_scalar_vars( flag ) !update any user defined scalar variables
+     
+     CALL scales(flag,u, nwlt, n_var, n_var_adapt(:,flag),&
+          n_var_index(:), scl, scl_fltwt)
+
+     DO i=1,n_var
+        WRITE (*,'("MAXVAL(ABS(u_in(:),",I2,"))=",E12.5)') i, MAXVAL(ABS(u(:,i)))
+     END DO
+     
+     CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,flag), n_var_adapt(:,flag), .TRUE., .FALSE.,&
+          nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
+
+     DO i=1,n_var
+        WRITE (*,'("MAXVAL(ABS(u_out(:),",I2,"))=",E12.5)') i, MAXVAL(ABS(u(:,i)))
+     END DO
+     
+     !
+     ! re-allocate u_old array  (for wrk version)
+     !
+     IF ( TYPE_DB == DB_TYPE_WRK ) THEN
+        IF( nwlt /= nwlt_old ) THEN
+           IF( ASSOCIATED(u_old) ) DEALLOCATE (u_old)
+           ALLOCATE   (u_old(1:nwlt,1:n_var))
+           u_old = 0.0_pr
         END IF
-        !
-        ! WE call user_initial_conditions here, In user_initial_conditions we can see if we are doing a retart
-        ! by looking at the logical flag IC_restart
-        ! We use u_old (set to u in init_DB on restart) because below adapt_grid starts with u_old and puts new adapted data in u.
-        CALL user_initial_conditions( u_old , nwlt, n_var, t, scl, scl_fltwt)
-        IF(sgsmodel /= 0) CALL SGS_initial_conditions (u_old, nwlt, n_var, t, scl, scl_fltwt)
-
-
-        !debug
-        PRINT *,'Field var stats, After user_initial_conditions'
-        DO i=1,n_var
-           WRITE(*,'(" MINMAX(u_i) ", A, 2(es15.8,1X) )' ) u_variable_names(i), MINVAL(u(:,i)),MAXVAL(u(:,i))
-           WRITE(*,'(" ")' )
-        END DO
-        !end debug 
-
+        u_old = u
      END IF
 
-     j_lev_a = j_lev ! j_lev taken from restart file
+     !***********************************************************
+     !* Start grid adaptation criteria
+     !***********************************************************
 
      !
      ! Adapt to grid based on j_mn_init from the input file and j_lev from the
-     ! restart file.
+     ! restart file
      !
+     j_lev_old = j_lev
+     j_mn = j_mn_init
      CALL adapt_grid( 1  ,eps , j_lev_old, j_lev_a, j_mn_init, j_mx, nxyz_a, ij_adj,&
           adj_type, scl ,new_grid)
+
+
+     PRINT *,'Field var stats, After grid adaptation. (Interpolation to new grid)'
+     PRINT *, 'nwlt=',nwlt
+     DO i=1,n_var
+        !WRITE(*,'(" ||u_i||L2   ", A, es15.8)' ) u_variable_names(i), SQRT ( SUM( (u(:,i)**2)*dA )/ sumdA  )
+        WRITE(*,'(" MINMAX(u_i) ", A, 2(es15.8,1X) )' ) u_variable_names(i), MINVAL(u(:,i)),MAXVAL(u(:,i))
+        WRITE(*,'(" ")' )
+     END DO
 
      !--Set weights for area/volume associated with each wlt collocation point
      CALL set_weights()
 
      !
-     ! This call to scales is only necessary to set the internal var scl_old to the
-     ! current scales
+     !Check Exact Solution if it exists
      !
-     CALL scales(0,u(1:nwlt,1:n_var) , nwlt, n_var, n_var_adapt(:,1),  &
-          n_var_index(:),scl, scl_fltwt)
-
+     ! We only compare the actual variable that are being adapted to (those being interpolated to new grid each time though 
+     ! this loop)
+     !
+     IF(n_var_exact > 0) THEN
+        PRINT *,''
+        PRINT *,'===================================================='
+        PRINT *,'== After adapting grid                            =='
+        CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,flag) .AND. n_var_interpolate(:,flag)) )
+        !PRINT *, MAXVAL(u-u_ex), MINVAL(u-u_ex)
+     END IF
 
   ELSE
      ALLOCATE ( scl(1:n_var), scl_global(1:n_var) )
@@ -378,7 +460,7 @@ PROGRAM wavelet_transform
      !
      IF( .NOT. (IC_from_file .AND. IC_file_fmt == 0)  ) THEN
         CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
-             j_lev_old, j_lev_a, j_mn_init, j_mn, j_mx , MAXVAL(nxyz) , nxyz_a,&
+             j_lev_old, j_lev_a, j_mn, j_mx , MAXVAL(nxyz) , nxyz_a,&
              (IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)))
      ENDIF
      !*****************************************************************
@@ -390,13 +472,18 @@ PROGRAM wavelet_transform
      !--- Analytical Initial Conditions or IC from a data file
 
      !--Set weights for area/volume associated with each wlt collocation point
-
      CALL set_weights()
 
-     num1_tmp = 0 ! DEBUG number of adapt_grid calls
-
+     num1_tmp = 0     ! DEBUG number of adapt_grid calls
+ 
      DO WHILE (new_grid .AND. iter <= j_lev+2 .AND. iter /= -1)
         iter = iter+1
+
+        IF(iter == 1) THEN
+           j_mn = j_mn_init ! use j_mn_init during the first iteration
+        ELSE
+           j_mn = j_mn_evol ! use j_mn_evol afterward
+        END IF
 
         IF( IC_from_file .AND. IC_file_fmt /= 0 )THEN !IC from data file other then native restart format
 
@@ -420,7 +507,7 @@ PROGRAM wavelet_transform
         ! we always need to call user_initial_conditions so even when adapting to  intital data the other variables
         !   get filled in DG
         !
-        CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt)
+        CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
 !!$        PRINT *, u , nwlt, n_var, t, scl, scl_fltwt
 !!$        STOP 'in main'
 
@@ -525,7 +612,7 @@ PROGRAM wavelet_transform
         !
         IF ( TYPE_DB == DB_TYPE_WRK ) THEN
            IF( nwlt /= nwlt_old ) THEN
-              DEALLOCATE (u_old)
+              IF( ASSOCIATED(u_old) ) DEALLOCATE (u_old)
               ALLOCATE   (u_old(1:nwlt,1:n_var))
               u_old = 0.0_pr
            END IF
@@ -550,14 +637,8 @@ PROGRAM wavelet_transform
         ! adapt to new grid with values of u still in db from above
         ! inverse trans at end of adapt grid and get values back into u
         !
-
-        IF( iter == 1 ) THEN
-           CALL adapt_grid( 0  ,eps , j_lev_old, j_lev_a, j_mn_init, j_mx, nxyz_a, ij_adj,&
+        CALL adapt_grid( 0  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
                 adj_type, scl ,new_grid)
-        ELSE
-           CALL adapt_grid( 0  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
-                adj_type, scl ,new_grid)
-        END IF
         
         IF( BTEST(debug_level,0) ) THEN        ! print statistics from MAIN
            num1_tmp = num1_tmp + 1             ! number of adapt_grid calls
@@ -645,6 +726,7 @@ PROGRAM wavelet_transform
 
 
   END IF ! from IC or restart
+  j_mn = j_mn_evol ! resets j_mn to the right value of j_mn after IC\
 
   PRINT *,'End of Initial Conditions'
   CALL CPU_TIME (t2)
