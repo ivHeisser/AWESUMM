@@ -70,8 +70,8 @@ MODULE wlt_trns_mod
             update_db_from_u, update_u_from_db_noidices, weights, wlt_filt, &
             wlt_interpolate, c_wlt_trns_interp, c_wlt_trns_interp_setup, c_wlt_trns_interp_free, & 
             release_memory_DB, c_diff_fast_db, get_indices_by_coordinate,&
-            mdl_filt_EPSplus, indx, nbhd_wlt,&
-            max_filter! need this as public for convert_output (See if they break others..)
+            mdl_filt_EPSplus, indx, nbhd_wlt!,&
+            !max_filter! need this as public for convert_output (See if they break others..)
 
 CONTAINS
 
@@ -383,7 +383,129 @@ SUBROUTINE wlt_filt(u, nwlt, j_in, j_filt, regime)
    END IF
 END SUBROUTINE wlt_filt
 
-SUBROUTINE max_filter(u, j_in, nlocal, filter_type)
+SUBROUTINE max_filter_new(u, j_in, nlocal, filter_type)
+  USE precision
+  USE sizes
+  USE wlt_vars
+!  USE share_vars
+  IMPLICIT NONE
+  INTEGER, INTENT(IN) :: j_in, nlocal, filter_type
+  REAL (pr), DIMENSION (1:nlocal), INTENT (INOUT) :: u
+  REAL (pr), DIMENSION (1:nlocal) :: u_tmp
+  INTEGER :: i,ii,j,k,ibndr,ishift,idim
+  INTEGER :: ix,ix_l,ix_h,iix,iiy, xstep
+  INTEGER :: iy,iy_l,iy_h, ystep
+  INTEGER :: jx,jy,ly,lx
+  REAL :: sum_weights
+  REAL (pr), DIMENSION (-1:1,-1:1) :: filt_weight
+  LOGICAL :: check
+
+  INTEGER, DIMENSION (0:dim) :: i_p, i_p_nxyz
+  INTEGER, DIMENSION (1:dim) :: ixyz,iixyz,lxyz,jxyz, ixyz_l, ixyz_h, xyzstep
+  INTEGER :: j_df, wlt_type, face_type
+  INTEGER, DIMENSION(1:3**dim) :: i_nbhd
+  INTEGER, DIMENSION(1:dim,1:3**dim) :: ixyz_nbhd
+  INTEGER :: ZERO(1:dim), i1(1)
+
+  ZERO = 0
+  CALL get_indices_by_coordinate(1,ZERO,i1,1) !preparing iwrk
+
+  !---- Note, that u is assumed on level j_lev (highest level), i.e. j_in = j_lev
+  IF(j_in /= j_lev) THEN
+     PRINT *, 'ERROR: j_in /= j_lev'
+     STOP
+  END IF 
+
+  i_p(0) = 1
+  i_p_nxyz(0) = 1
+  DO i=1,dim
+     i_p_nxyz(i) = i_p_nxyz(i-1)*(1+nxyz(i))
+  END DO
+
+
+ DO j = 1,j_in-1
+    DO wlt_type = MIN(j-1,1),2**dim-1
+       DO face_type = 0, 3**dim - 1
+          DO j_df = j, j_in
+             DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                u(indx_DB(j_df,wlt_type,face_type,j)%p(k)%i)=0.0_pr
+             END DO
+          END DO
+       END DO
+    END DO
+ END DO
+ u_tmp =  u
+
+
+!!$ u_tmp = 0.0_pr
+!!$  testpoint: DO i=1,nlocal
+!!$        ixyz(1:dim) = indx(i,1:dim)
+!!$        jxyz=0
+!!$        DO idim=1,dim
+!!$           jxyz(idim) = ij2j(ixyz(idim), j_in)
+!!$        END DO
+!!$        j=MAXVAL(jxyz)
+!!$        IF(j==j_in .AND. MINVAL(ixyz(1:dim)) > 3 .AND. MINVAL(nxyz(1:dim) - ixyz(1:dim)) > 3) THEN
+!!$           WRITE(*,'("ixyz=",3(I8,1x))') ixyz(1:dim)
+!!$           WRITE(*,'("Do you want to test this point? (1/0)",$)')
+!!$           READ *, ii
+!!$           IF(ii == 1) THEN
+!!$              u_tmp(i)=1.0_pr
+!!$              ix = i
+!!$              print*, 'test point on level ',j, j_in
+!!$              exit testpoint
+!!$           END IF
+!!$        END IF
+!!$     END DO testpoint
+
+  !******************* Filtering  ******************************************
+
+ !---------- filtering only on level j=j_lev
+ DO j = 1, j_in
+    DO wlt_type = MIN(j-1,1),2**dim-1
+       DO face_type = 0, 3**dim - 1
+          DO j_df = j, j_in
+             DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+                ixyz(1:dim) = INT(MOD(ii-1,i_p_nxyz(1:dim))/i_p_nxyz(0:dim-1))
+                ! check if point on the boundary
+                ixyz_l=0; ixyz_h=0
+                ixyz_l(1:dim) = MAX(0,ixyz(1:dim)-1)
+                ixyz_h(1:dim) = MIN(ixyz(1:dim)+1, nxyz(1:dim))
+                ixyz_l(1:dim) = (1-prd(1:dim))*ixyz_l(1:dim) + prd(1:dim)*(ixyz(1:dim)-1)
+                ixyz_h(1:dim) = (1-prd(1:dim))*ixyz_h(1:dim) + prd(1:dim)*(ixyz(1:dim)+1)
+           
+                i_p(1:dim) = ( ixyz_h(1:dim) - ixyz_l(1:dim) ) + 1
+                DO ii=1,dim
+                   i_p(ii) = i_p(ii-1)*i_p(ii)
+                END DO
+
+                DO ii=1,i_p(dim)
+                   lxyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))+ixyz_l(1:dim)                 
+                   ixyz_nbhd(1:dim,ii)=(1-prd(1:dim))*lxyz(1:dim) &
+                        + prd(1:dim)*MOD(lxyz(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
+                END DO
+                CALL get_indices_by_coordinate(i_p(dim),ixyz_nbhd,i_nbhd,0)
+                u(i) = MAXVAL(u_tmp(i_nbhd(1:i_p(dim))),i_nbhd(1:i_p(dim))/=0)
+              END DO
+           END DO
+        END DO
+     END DO
+  END DO
+
+!!$  DO i=1,nlocal
+!!$     IF(u(i) > 0.0_pr) THEN
+!!$        PRINT *, 'ixyz=', indx(i,1:dim), u(i)
+!!$     END IF
+!!$  END DO
+
+  !******************** Cleaning iwrk ***************************************
+  CALL get_indices_by_coordinate(1,ZERO,i1,-1) !cleaning the iwrk
+  !**************************************************************************
+END SUBROUTINE max_filter_new
+
+SUBROUTINE max_filter_old(u, j_in, nlocal, filter_type)
   USE precision
   USE sizes
   USE wlt_vars
@@ -401,10 +523,6 @@ SUBROUTINE max_filter(u, j_in, nlocal, filter_type)
 
   INTEGER, DIMENSION (0:dim) :: i_p_prd, i_p
   INTEGER, DIMENSION (1:dim) :: ixyz,iixyz,lxyz,jxyz, ixyz_l, ixyz_h, xyzstep
-  REAL (pr), DIMENSION(:), ALLOCATABLE :: rwrk_tmp
-
-  ALLOCATE(rwrk_tmp(1:PRODUCT(nxyz(1:dim)+1)))
-  rwrk_tmp = 0.0_pr
 
   DO i=-1,1
      DO j=-1,1
@@ -432,10 +550,19 @@ SUBROUTINE max_filter(u, j_in, nlocal, filter_type)
   END DO
 
   DO i=1,nlocal
-!!$     wrk(indx(i,1),indx(i,2)) = ABS(u(i))
-     rwrk_tmp(1+DOT_PRODUCT(i_p_prd(0:dim-1),indx(i,1:dim)))=ABS(u(i))
-     rwrk(1+DOT_PRODUCT(i_p_prd(0:dim-1),indx(i,1:dim)))=0.0_pr
+        ixyz(1:dim) = indx(i,1:dim)
+        jxyz=0
+        DO idim=1,dim
+           jxyz(idim) = ij2j(ixyz(idim), j_in)
+        END DO
+        j=MAXVAL(jxyz)
+
+        !---------- filtering only on level j=j_lev
+        IF(j == j_in) THEN
+           rwrk(1+DOT_PRODUCT(i_p_prd(0:dim-1),indx(i,1:dim)))=ABS(u(i))
+        END IF
   END DO
+  u=0.0_pr
 
 !!$  testpoint: DO i=1,nlocal
 !!$        ixyz(1:dim) = indx(i,1:dim)
@@ -449,7 +576,7 @@ SUBROUTINE max_filter(u, j_in, nlocal, filter_type)
 !!$           WRITE(*,'("Do you want to test this point? (1/0)",$)')
 !!$           READ *, ii
 !!$           IF(ii == 1) THEN
-!!$              rwrk_tmp(1+DOT_PRODUCT(i_p_prd(0:dim-1),indx(i,1:dim)))=1.0_pr
+!!$              rwrk(1+DOT_PRODUCT(i_p_prd(0:dim-1),indx(i,1:dim)))=1.0_pr
 !!$              ix = i
 !!$              print*, 'test point on level ',j, j_in
 !!$              exit testpoint
@@ -461,103 +588,33 @@ SUBROUTINE max_filter(u, j_in, nlocal, filter_type)
 
   DO i=1,nlocal
         ixyz(1:dim) = indx(i,1:dim)
-        jxyz=0
-        DO idim=1,dim
-           jxyz(idim) = ij2j(ixyz(idim), j_in)
-        END DO
-        j=MAXVAL(jxyz)
 
-        !---------- filtering only on level j=j_lev
-        IF(j == j_in) THEN
-           ! check if point on the boundary
-           ixyz_l=0; ixyz_h=0
-           ixyz_l(1:dim) = MAX(0,ixyz(1:dim)-1)
-           ixyz_h(1:dim) = MIN(ixyz(1:dim)+1, nxyz(1:dim))
-           ixyz_l(1:dim) = (1-prd(1:dim))*ixyz_l(1:dim) + prd(1:dim)*(ixyz(1:dim)-1)
-           ixyz_h(1:dim) = (1-prd(1:dim))*ixyz_h(1:dim) + prd(1:dim)*(ixyz(1:dim)+1)
+        ! check if point on the boundary
+        ixyz_l=0; ixyz_h=0
+        ixyz_l(1:dim) = MAX(0,ixyz(1:dim)-1)
+        ixyz_h(1:dim) = MIN(ixyz(1:dim)+1, nxyz(1:dim))
+        ixyz_l(1:dim) = (1-prd(1:dim))*ixyz_l(1:dim) + prd(1:dim)*(ixyz(1:dim)-1)
+        ixyz_h(1:dim) = (1-prd(1:dim))*ixyz_h(1:dim) + prd(1:dim)*(ixyz(1:dim)+1)
            
+        i_p(0) = 1
+        i_p(1:dim) = ( ixyz_h(1:dim) - ixyz_l(1:dim) ) + 1
+        DO ii=1,dim
+           i_p(ii) = i_p(ii-1)*i_p(ii)
+        END DO
+        DO ii=1,i_p(dim)
+           lxyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))+ixyz_l(1:dim)                 
+           iixyz(1:dim)=(1-prd(1:dim))*lxyz(1:dim) &
+                + prd(1:dim)*MOD(lxyz(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
+           u(i) = MAX(u(i),rwrk(1+DOT_PRODUCT(i_p_prd(0:dim-1),iixyz(1:dim))))
+        END DO
 
-!!$IF (ALL(ixyz==(/5 , 4/)) ) THEN 
-!!$   PRINT*, 'ixyz,jxyz,j', ixyz, jxyz, j
-!!$   jxyz = (/3, 2/)
-!!$   j=3
-!!$end IF
-
-
-           i_p(0) = 1
-           i_p(1:dim) = ( ixyz_h(1:dim) - ixyz_l(1:dim) ) + 1
-           DO ii=1,dim
-              i_p(ii) = i_p(ii-1)*i_p(ii)
-           END DO
-!!$IF (ALL(ixyz==(/5 , 4/)) ) THEN
-!!$  PRINT*, 'ILOW---IHIGH', ixyz_l, ixyz_h
-!!$
-!!$END IF
-           DO ii=1,i_p(dim)
-              lxyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))+ixyz_l(1:dim)                 
-              iixyz(1:dim)=(1-prd(1:dim))*lxyz(1:dim) &
-                   + prd(1:dim)*MOD(lxyz(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
-!!$              rwrk(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz(1:dim))) = &
-!!$                   rwrk(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz(1:dim))) &
-!!$                   + rwrk(1+DOT_PRODUCT(i_p_prd(0:dim-1),iixyz(1:dim)))
-!              IF(rwrk(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz(1:dim))) > 0.0_pr) then
-!              end IF
-!!$              rwrk(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz(1:dim))) = &
-!!$                   MAX(rwrk(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz(1:dim))), &
-!!$                    rwrk(1+DOT_PRODUCT(i_p_prd(0:dim-1),iixyz(1:dim))))
-!!$                    IF (ALL(ixyz==(/5 , 4/)) ) THEN
-!!$                       PRINT*, 'ixyz, iixyz', ixyz, iixyz
-!!$                    END IF
-
-                       rwrk(1+DOT_PRODUCT(i_p_prd(0:dim-1),iixyz(1:dim))) = &
-                         MAX(rwrk(1+DOT_PRODUCT(i_p_prd(0:dim-1),iixyz(1:dim))),&
-                         rwrk_tmp(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz(1:dim))), &
-                         rwrk_tmp(1+DOT_PRODUCT(i_p_prd(0:dim-1),iixyz(1:dim))))
-                       
-!!$                    IF (rwrk(1+DOT_PRODUCT(i_p_prd(0:dim-1),iixyz(1:dim))) > 0.0_pr) THEN
-!!$                       print*, 'non-zero rwrk at: ', iixyz
-!!$                    END IF
-
-
-!!$                    rwrk(1+DOT_PRODUCT(i_p_prd(0:dim-1),iixyz(1:dim))) = &
-!!$                    MAX(rwrk_tmp(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz(1:dim))), &
-!!$                    rwrk_tmp(1+DOT_PRODUCT(i_p_prd(0:dim-1),iixyz(1:dim))))
-
-           END DO
-!!$IF (ALL(ixyz==(/5 , 4/)) ) THEN
-!!$ pause
-!!$END IF
-
-
-!!$           rwrk(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz(1:dim))) = &
-!!$                rwrk(1+DOT_PRODUCT(i_p_prd(0:dim-1),ixyz(1:dim)))&
-!!$                /REAL(DOT_PRODUCT((1+xyzstep(1:dim)),(1+xyzstep(1:dim))),pr)
-
-
-
-!!$           DO ly = iy_l, iy_h,2
-!!$              iiy=(1-iy_prd)*ly + iy_prd*MOD(ly+9*ny,ny)
-!!$              DO lx = ix_l, ix_h, 2
-!!$                 iix=(1-ix_prd)*lx + ix_prd*MOD(lx+9*nx,nx)
-!!$                 wrk(ix,iy) = wrk(ix,iy)+wrk(iix,iiy)
-!!$              END DO
-!!$           END DO
-!!$           wrk(ix,iy) = wrk(ix,iy)/REAL((1+xstep)*(1+ystep),pr)
-
-
-
-
-        END IF
   END DO
 
-!rwrk = rwrk_tmp
-
-  DO i=1,nlocal
-!     u(i) = wrk(indx(i,1),indx(i,2))
-     u(i) = rwrk(1+DOT_PRODUCT(i_p_prd(0:dim-1),indx(i,1:dim)))
-!     u(i) = rwrk_tmp(1+DOT_PRODUCT(i_p_prd(0:dim-1),indx(i,1:dim)))
-  END DO
-
+!!$  DO i=1,nlocal
+!!$     IF(u(i) > 0.0_pr) THEN
+!!$        PRINT *, 'ixyz=', indx(i,1:dim), u(i)
+!!$     END IF
+!!$  END DO
 
   !
   !******************** Cleaning wrk ***************************************
@@ -575,10 +632,10 @@ SUBROUTINE max_filter(u, j_in, nlocal, filter_type)
   END DO
 
   !**************************************************************************
-END SUBROUTINE max_filter
+END SUBROUTINE max_filter_old
 
 
-SUBROUTINE max_filter_old(u, j_in, nlocal, filter_type)
+SUBROUTINE max_filter_veryold(u, j_in, nlocal, filter_type)
   USE precision
   USE sizes
   USE wlt_vars
@@ -853,7 +910,7 @@ END IF
   END DO
 
   !**************************************************************************
-END SUBROUTINE max_filter_old
+END SUBROUTINE max_filter_veryold
 
 
 

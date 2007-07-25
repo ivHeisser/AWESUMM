@@ -745,8 +745,6 @@ a3=a4*(p2/p4)**((gamma-1)/(2*gamma))
   u(:,2) = rho*Uy
   u(:,3) = p(:)/(gamma-1.0_pr) + 0.5_pr*rho*Uy**2
 
-print*, 'nxyz, j_lev ', nxyz(1), j_lev
-pause
 
 
 ! Weak Shock tube problem

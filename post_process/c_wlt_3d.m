@@ -30,7 +30,7 @@ if isempty(mrkcl)
     mrkcl = 'r'
 end
 if isempty(mrksz)
-    mrksz = 1
+    mrksz = 0.5
 end
     
 
@@ -798,13 +798,13 @@ if( ifig == 3 )
              clf;
              sliceomatic(u)
          elseif(  strcmp(plot_type , 'plot'))	
-         %   set(cla,'nextplot','replace')
+            set(cla,'nextplot','replace')
             clf;
           %  l1=0.1;b1=0.1;w1=0.75;h1=0.75;
           %  ax1 = axes('position',[l1,b1,w1,h1]);
           %  set(ax1,'fontsize',16); 
         length(u),length(x)
-		plot(x,u,'.k','markersize',mrksz)
+		plot(x,u,'.r','markersize',6)
    	    umean = mean(u);
 	    ymax=max(u);
 	    du = 0.05*(ymax-umean);					      

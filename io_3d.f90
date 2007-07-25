@@ -1086,6 +1086,9 @@ SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
   sgsmodel = 0 !no SGS force by default
   call input_integer ('SGS_model',sgsmodel,'default', &
        ' sgsmodel  !0=no model, >0 chooses a sgs model')
+  hypermodel = 0 !no hyperbolic solver by default
+  call input_integer ('hypermodel',hypermodel,'default', &
+       ' hypermodel  !0=no module, >0 uses hyperbolic module')
 
 !*********************************************************************************
 !                       unused variables 

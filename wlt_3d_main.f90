@@ -152,6 +152,8 @@ PROGRAM wavelet_transform
 
   ! read inputs for SGS model
   IF(sgsmodel > 0) CALL SGS_read_input
+  ! read inputs for hyperbolic module
+  IF(hypermodel > 0) CALL hyper_read_input
 
   !
   ! Finalize reading of inputs.
@@ -178,13 +180,18 @@ PROGRAM wavelet_transform
   ELSE
      CALL SGS_setup(0)
   END IF
+  IF(hypermodel /= 0) THEN
+     CALL hyper_setup(0)
+  END IF
 
   CALL user_setup_pde
   
   IF(sgsmodel /=0) THEN
      CALL SGS_setup(1)
   END IF
-
+  IF(hypermodel /= 0) THEN
+     CALL hyper_setup(1)
+  END IF
   !
   ! Do some sanity checks to see that the code can solve the pde defined by the user
   !
@@ -418,8 +425,10 @@ PROGRAM wavelet_transform
         !============ Additional variables to base grid adaptation
         ! 
         !
-        
+        print*, 'before additional_vars '
         IF( n_var_additional > 0 ) CALL user_additional_vars(t, 0 ) 
+        IF( hypermodel > 0 ) CALL hyper_additional_vars(u,nwlt)
+        print*, 'after additional_vars '
         
         CALL user_scalar_vars( 0 ) !update any user defined scalar variables
         
@@ -792,8 +801,8 @@ print*, 't ', t, 'and iwrite ', iwrite
      !============ Additional variables to base grid adaptation put here, e.g. u(1:nwlt,ie+1)
      !
 
-	 IF( n_var_additional > 0 ) CALL user_additional_vars( t, 1 ) 
-
+     IF( n_var_additional > 0 ) CALL user_additional_vars( t, 1 ) 
+     IF ( hypermodel > 0 ) CALL hyper_additional_vars (u(1:nwlt,1:n_var),nwlt)
      CALL user_scalar_vars( 1) !update any user defined scalar variables
 
      CALL scales(1,u(1:nwlt,1:n_var) , nwlt, n_var, n_var_adapt(:,1),  &

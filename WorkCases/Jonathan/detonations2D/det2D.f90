@@ -171,10 +171,12 @@ CONTAINS
     v_back(1:nwlt,1:dim) = MAX(vMask(1:nwlt,1:dim), phiTemp(1:nwlt,1:dim))
 
     ! Non-conservative formulation
-    DO i=1,dim
-       v_for(1:nwlt,i) = visc(1:nwlt)
-       v_back(1:nwlt,i) = visc(1:nwlt)
-    END DO
+    IF(hyper_mode == 0) THEN
+       DO i=1,dim
+          v_for(1:nwlt,i) = visc(1:nwlt)
+          v_back(1:nwlt,i) = visc(1:nwlt)
+       END DO
+    END IF
 
 
   END SUBROUTINE set_diffusion
@@ -187,6 +189,7 @@ CONTAINS
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
+
 
     !--Go through all Boundary points that are specified
     i_p_face(0) = 1
@@ -202,11 +205,11 @@ CONTAINS
                 IF( face(idim) == -1  ) THEN                          ! min face (entire face) 
                    IF( min_wall_type(idim) ) THEN
                       v_back(iloc(1:nloc),idim) = 0.0_pr
-                      v_for(iloc(1:nloc),idim) = 0.0_pr
+!                      v_for(iloc(1:nloc),idim) = 0.0_pr
                    END IF
                 ELSE IF( face(idim) == 1  ) THEN                      ! max face (entire face) 
                    IF( max_wall_type(idim) ) THEN
-                      v_back(iloc(1:nloc),idim) = 0.0_pr
+!                      v_back(iloc(1:nloc),idim) = 0.0_pr
                       v_for(iloc(1:nloc),idim) = 0.0_pr
                    END IF
                 END IF
@@ -214,6 +217,9 @@ CONTAINS
           END IF
        END IF
     END DO
+
+
+
 
   END SUBROUTINE add_BC
 
@@ -675,12 +681,10 @@ CONTAINS
                    IF(ie == 2) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
                    ELSE IF(ie == n_var_energy) THEN
-                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
-                      du_tmp = 0.0_pr
-                      CALL c_diff_fast (F(1:nlocal,1), du_tmp, d2u_tmp, jlev, nlocal, meth, 10, 1, 1, 1)
-                      Lu(shift+iloc(1:nloc)) = Lu(shift+iloc(1:nloc)) - du_tmp(1,iloc(1:nloc),1)  !Neuman conditions
-                      
-!                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(iloc(1:nloc))/gamma/(gamma-1.0_pr) !rho*e=Tw/gamma/(gamma-1)
+!!$                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
+!!$                      du_tmp = 0.0_pr
+!!$                      CALL c_diff_fast (F(1:nlocal,1), du_tmp, d2u_tmp, jlev, nlocal, meth, 10, 1, 1, 1)
+!!$                      Lu(shift+iloc(1:nloc)) = Lu(shift+iloc(1:nloc)) - du_tmp(1,iloc(1:nloc),1)  !Neuman conditions
                    END IF
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
                    IF(ie == 2) THEN
@@ -694,7 +698,7 @@ CONTAINS
                 END IF
                 IF( face(2) == -1  ) THEN                          ! Ymin face (entire face) 
                    IF(ie == 3) THEN
-!!$                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
 !                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
                    ELSE IF(ie == n_var_energy) THEN
 !!$                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
@@ -704,7 +708,7 @@ CONTAINS
                    END IF
                 ELSE IF( face(2) == 1  ) THEN                      ! Ymax face (entire face) 
                    IF(ie == 3) THEN
-!                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - U_wall*u(iloc(1:nloc)) !rho*u=rho*Uw
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))
 !                   ELSE IF(ie >= 3 .AND. ie <= dim +1) THEN
  !                     Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
 !!$                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
@@ -755,7 +759,7 @@ CONTAINS
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
 !                      Lu_diag(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
                    ELSE IF(ie == n_var_energy) THEN
-                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)  !Neuman conditions
+!!$                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)  !Neuman conditions
                    END IF
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
                    IF(ie == 2 ) THEN
@@ -769,7 +773,7 @@ CONTAINS
                 END IF
                 IF( face(2) == -1  ) THEN                          ! Ymin face (entire face) 
                    IF(ie == 3) THEN
-!!$                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
 !                      Lu_diag(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
                    ELSE IF(ie == n_var_energy) THEN
 !!$                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
@@ -777,10 +781,7 @@ CONTAINS
                    END IF
                 ELSE IF( face(2) == 1  ) THEN                      ! Ymax face (entire face) 
                    IF(ie == 3 ) THEN
-!                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
-                   ELSE IF(ie >= 3 .AND. ie <= dim +1) THEN
-!                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
-!                      Lu_diag(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    ELSE IF(ie == n_var_energy) THEN
 !                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr
                    END IF
@@ -821,28 +822,24 @@ CONTAINS
                    IF(ie == 2) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr  !Dirichlet conditions
                    ELSE IF(ie == n_var_energy) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr !rho*e=gamma/(gamma-1)*Tw
+!!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr !rho*e=gamma/(gamma-1)*Tw
                    END IF
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
                    IF(ie == 2 ) THEN
 !                      rhs(shift+iloc(1:nloc)) = 0.0_pr
-                   ELSE IF(ie >= 3 .AND. ie <= dim +1) THEN
-!                      rhs(shift+iloc(1:nloc)) = 0.0_pr  !Dirichlet conditions
                    ELSE IF(ie == n_var_energy) THEN
 !                      rhs(shift+iloc(1:nloc)) = 0.0_pr
                    END IF
                 END IF
                 IF( face(2) == -1  ) THEN                          ! Ymin face (entire face) 
                    IF(ie == 3) THEN
-!                      rhs(shift+iloc(1:nloc)) = 0.0_pr  !Dirichlet conditions
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr  !Dirichlet conditions
                    ELSE IF(ie == n_var_energy) THEN
 !                      rhs(shift+iloc(1:nloc)) = 0.0_pr !rho*e=gamma/(gamma-1)*Tw
                    END IF
                 ELSE IF( face(2) == 1  ) THEN                      ! Ymax face (entire face) 
                    IF(ie == 3 ) THEN
-!                      rhs(shift+iloc(1:nloc)) = 0.0_pr
-                   ELSE IF(ie >= 3 .AND. ie <= dim +1) THEN
-!                      rhs(shift+iloc(1:nloc)) = 0.0_pr  !Dirichlet conditions
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr
                    ELSE IF(ie == n_var_energy) THEN
 !                      rhs(shift+iloc(1:nloc)) = 0.0_pr
                    END IF
@@ -1437,8 +1434,9 @@ CONTAINS
     We = w_e(u, u, nwlt, n_integrated, 0)
     u(:,n_var_reaction) = We*qHeat/(gamma-1.0_pr) !u(:,2)/u(:,1)
 !    u(:,n_var_temp) = u(:,n_var_fuel)/u(:,1) !u(:,n_var_pressure)/u(:,1) ! Temperature
-    CALL c_diff_fast(u(:,n_var_pressure), du, d2u, j_lev, nwlt, 0, 10, 1, 1, 1) 
-    u(:,n_var_temp) = du(:,1)!u(:,n_var_pressure)/u(:,1) ! Temperature
+!!$    CALL c_diff_fast(u(:,n_var_pressure), du, d2u, j_lev, nwlt, 0, 10, 1, 1, 1) 
+!!$    u(:,n_var_temp) = du(:,1)!u(:,n_var_pressure)/u(:,1) ! Temperature
+    u(:,n_var_temp) = u(:,n_var_pressure)/u(:,1) ! Temperature
     u(:,n_var_visc) = visc(:)
 
  

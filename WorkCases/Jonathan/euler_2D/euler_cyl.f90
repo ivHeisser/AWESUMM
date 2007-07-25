@@ -23,17 +23,19 @@ MODULE hyperbolic_solver
   REAL (pr) :: nu, hyper_mode, eps_high, eps_low
   REAL (pr) :: up_bound_l, up_bound_h
   INTEGER :: n_visc
+  INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_mtm
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: v_back, v_for
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: vMask
   REAL (pr), DIMENSION (:), ALLOCATABLE :: visc
-
+  INTEGER, DIMENSION (:), ALLOCATABLE :: min_wall_type, max_wall_type
 
 CONTAINS
 
 
-  SUBROUTINE hyper_pre_process (u,n,neq,c,n_var,low_bound,up_bound)
+  SUBROUTINE hyper_pre_process (u,n,neq,c,n_var,n_mom, low_bound,up_bound)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: n, neq, n_var
+    INTEGER, DIMENSION(dim), INTENT(IN) :: n_mom
     REAL (pr), DIMENSION (n,neq), INTENT(INOUT) :: u !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (n) :: c
     REAL (pr) :: low_bound, up_bound
@@ -44,6 +46,10 @@ CONTAINS
     up_bound_l = low_bound
     up_bound_h = up_bound
     n_visc = n_var
+
+    IF(ALLOCATED(n_var_mtm))DEALLOCATE(n_var_mtm)
+    ALLOCATE(n_var_mtm(1:dim))
+    n_var_mtm(1:dim) = n_mom
 
     IF(ALLOCATED(vMask)) DEALLOCATE(vMask)
     ALLOCATE(vMask(1:n,1:dim))
@@ -58,8 +64,27 @@ CONTAINS
 
     CALL set_diffusion(u, nwlt, neq, c)
 
+ !   CALL add_bc(nwlt, j_lev)
 
   END SUBROUTINE hyper_pre_process
+
+  SUBROUTINE read_hyper_vars ()
+    IMPLICIT NONE
+
+    IF(ALLOCATED(min_wall_type)) DEALLOCATE(min_wall_type)
+    ALLOCATE(min_wall_type(1:dim))
+    IF(ALLOCATED(max_wall_type)) DEALLOCATE(max_wall_type)
+    ALLOCATE(max_wall_type(1:dim))
+
+    call input_real ('eps_high',eps_high,'stop',' eps_high: error upper bound')
+    call input_real ('eps_low',eps_low,'stop',' eps_low: error lower bound')
+    call input_real ('hyper_mode',hyper_mode,'stop',' hyper_mode: hyper_mode used by hyperbolic solver')
+    call input_integer_vector ('min_wall_type',min_wall_type(1:dim),dim,'stop',&
+         ' min_wall_type: Specifies if using reflecting or evolutionary walls with hyperbolic solver')
+    call input_integer_vector ('max_wall_type',max_wall_type(1:dim),dim,'stop',&
+         ' max_wall_type: Specifies if using reflecting or evolutionary walls with hyperbolic solver')
+    
+  END SUBROUTINE read_hyper_vars
 
   SUBROUTINE set_diffusion (u, n, ieq, c) !--Set Localized diffusion
     IMPLICIT NONE
@@ -120,7 +145,7 @@ CONTAINS
     END DO
 
     visc = c
-    visc = MAX(SQRT(SUM(u(:,2:1+dim)**2,DIM=2)/u(:,1)**2)+visc, MAXVAL(visc)*vMask_loc)*vMask_loc
+    visc = MAX(SQRT(SUM(u(:,n_var_mtm(1:dim))**2,DIM=2)/u(:,1)**2)+visc, MAXVAL(visc)*vMask_loc)*vMask_loc
     visc = vMask_loc*MAXVAL(visc)
 
 
@@ -153,6 +178,44 @@ CONTAINS
 
 
   END SUBROUTINE set_diffusion
+
+  SUBROUTINE add_BC (nlocal, jlev)
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: jlev,nlocal
+    INTEGER :: ie, i, ii, idim, shift
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+
+    !--Go through all Boundary points that are specified
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+          IF(nloc > 0 ) THEN 
+             DO idim=1,dim
+                IF( face(idim) == -1  ) THEN                          ! min face (entire face) 
+                   IF( min_wall_type(idim) ) THEN
+                      v_back(iloc(1:nloc),idim) = 0.0_pr
+!                      v_for(iloc(1:nloc),idim) = 0.0_pr
+                   END IF
+                ELSE IF( face(idim) == 1  ) THEN                      ! max face (entire face) 
+                   IF( max_wall_type(idim) ) THEN
+!                      v_back(iloc(1:nloc),idim) = 0.0_pr
+                      v_for(iloc(1:nloc),idim) = 0.0_pr
+                   END IF
+                END IF
+             END DO
+          END IF
+       END IF
+    END DO
+
+  END SUBROUTINE add_BC
 
   SUBROUTINE hyper_post_process (u,n,neq,c)
     IMPLICIT NONE
@@ -230,7 +293,8 @@ SUBROUTINE hyperbolic(uh, ng, rhs)
      END DO
   ELSE ! Non-conservative formulation
      F(1:ng,1:n_integrated) = uh(1:ng,1:n_integrated)
-     CALL c_diff_fast(F(1:ng,1:n_integrated), du_back(1:n_integrated,1:ng,1:dim), d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 0, 01, n_integrated, 1, n_integrated) 
+     CALL c_diff_fast(F(1:ng,1:n_integrated), du_back(1:n_integrated,1:ng,1:dim), &
+          d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 0, 01, n_integrated, 1, n_integrated) 
 
      DO ieq=1,n_integrated
         DO idim=1,dim
@@ -284,6 +348,7 @@ END MODULE hyperbolic_solver
 
 
 
+
 MODULE user_case
   ! CASE 2/3 D Euler Equations
  
@@ -312,7 +377,8 @@ MODULE user_case
   !
   ! case specific variables
   !
-  INTEGER n_var_pressure, n_var_visc  ! start of pressure in u array
+  INTEGER n_var_pressure, n_var_visc, n_var_temp  ! start of pressure in u array
+  INTEGER, DIMENSION (:),  ALLOCATABLE :: n_var_mom
   REAL (pr) :: delta, gamma, xL, xR
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, esle Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhsdiag
@@ -350,14 +416,22 @@ CONTAINS
 
     n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
 
-    n_var_additional = 1+1 !pressure, visc
+    n_var_additional = 1+1+1 !pressure, visc, temp
     n_var = n_var_time_levels + n_var_additional !--Total number of variables
 
     n_var_exact = 0
 
+    IF(ALLOCATED(n_var_mom)) DEALLOCATE(n_var_mom)
+    ALLOCATE(n_var_mom(1:dim))
+
+    DO i=1,dim
+       n_var_mom(i) = 1+i;
+    END DO
+
     n_var_visc = n_var_time_levels + 1
 
     n_var_pressure  = n_var_time_levels + 2 !pressure
+    n_var_temp      = n_var_time_levels + 3 !temp
 
     !
     !--Allocate logical arrays 
@@ -391,8 +465,9 @@ CONTAINS
        WRITE (u_variable_names(3), u_variable_names_fmt) 'Energy  '
     END IF
 
-    WRITE (u_variable_names(3+dim), u_variable_names_fmt) 'visc'
-    WRITE (u_variable_names(4+dim), u_variable_names_fmt) 'Pressure'
+    WRITE (u_variable_names(n_var_visc), u_variable_names_fmt) 'visc'
+    WRITE (u_variable_names(n_var_pressure), u_variable_names_fmt) 'Pressure'
+    WRITE (u_variable_names(n_var_temp), u_variable_names_fmt) 'Temp'
 
           
 
@@ -563,10 +638,11 @@ CONTAINS
              F(:,i) = F(:,i) + 0.5_pr*uh(:,1+idim)**2/uh(:,1)
           END IF
        END DO
+!       F(:,i) = uh(:,2+dim)-F(:,i)
     END DO
 
 !!$    F = 0.0_pr
-!!$    F(:,2) = 0.5_pr*uh(:,2)**2/uh(:,1)
+!!$    F(:,2) = uh(:,2+dim)-0.5_pr*uh(:,3)**2/uh(:,1)
 
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
@@ -584,12 +660,10 @@ CONTAINS
                    IF(ie == 2) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
                    ELSE IF(ie == dim + 2) THEN
-                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
-                      du_tmp = 0.0_pr
-                      CALL c_diff_fast (F(1:nlocal,1), du_tmp, d2u_tmp, jlev, nlocal, meth, 10, 1, 1, 1)
-                      Lu(shift+iloc(1:nloc)) = Lu(shift+iloc(1:nloc)) - du_tmp(1,iloc(1:nloc),1)  !Neuman conditions
-                      
-!                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(iloc(1:nloc))/gamma/(gamma-1.0_pr) !rho*e=Tw/gamma/(gamma-1)
+!!$                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
+!!$                      du_tmp = 0.0_pr
+!!$                      CALL c_diff_fast (F(1:nlocal,1), du_tmp, d2u_tmp, jlev, nlocal, meth, 10, 1, 1, 1)
+!!$                      Lu(shift+iloc(1:nloc)) = Lu(shift+iloc(1:nloc)) - du_tmp(1,iloc(1:nloc),1)  !Neuman conditions
                    END IF
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
                    IF(ie == 2) THEN
@@ -603,13 +677,13 @@ CONTAINS
                 END IF
                 IF( face(2) == -1  ) THEN                          ! Ymin face (entire face) 
                    IF(ie == 3) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+!!$                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
 !!$                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
                    ELSE IF(ie == dim + 2) THEN
-                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
-                      du_tmp = 0.0_pr
-                      CALL c_diff_fast (F(1:nlocal,2), du_tmp, d2u_tmp, jlev, nlocal, meth, 10, 1, 1, 1)
-                      Lu(shift+iloc(1:nloc)) = Lu(shift+iloc(1:nloc)) - du_tmp(1,iloc(1:nloc),2)  !Neuman c!                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(iloc(1:nloc))/gamma/(gamma-1.0_pr) !rho*e=Tw/gamma/(gamma-1)
+!!$                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
+!!$                      du_tmp = 0.0_pr
+!!$                      CALL c_diff_fast (F(1:nlocal,2), du_tmp, d2u_tmp, jlev, nlocal, meth, 10, 1, 1, 1)
+!!$                      Lu(shift+iloc(1:nloc)) = Lu(shift+iloc(1:nloc)) - du_tmp(1,iloc(1:nloc),2)  !Neuman c!                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(iloc(1:nloc))/gamma/(gamma-1.0_pr) !rho*e=Tw/gamma/(gamma-1)
                    END IF
                 ELSE IF( face(2) == 1  ) THEN                      ! Ymax face (entire face) 
                    IF(ie == 3) THEN
@@ -664,7 +738,7 @@ CONTAINS
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
 !                      Lu_diag(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
                    ELSE IF(ie == dim + 2) THEN
-                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)  !Neuman conditions
+!!$                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)  !Neuman conditions
                    END IF
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
                    IF(ie == 2 ) THEN
@@ -678,10 +752,10 @@ CONTAINS
                 END IF
                 IF( face(2) == -1  ) THEN                          ! Ymin face (entire face) 
                    IF(ie == 3) THEN
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+!!$                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
 !                      Lu_diag(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
                    ELSE IF(ie == dim + 2) THEN
-                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
+!!$                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
 !                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr
                    END IF
                 ELSE IF( face(2) == 1  ) THEN                      ! Ymax face (entire face) 
@@ -732,7 +806,7 @@ CONTAINS
                    IF(ie == 2) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr  !Dirichlet conditions
                    ELSE IF(ie == dim + 2) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr !rho*e=gamma/(gamma-1)*Tw
+!!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr !rho*e=gamma/(gamma-1)*Tw
                    END IF
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
                    IF(ie == 2 ) THEN
@@ -745,9 +819,9 @@ CONTAINS
                 END IF
                 IF( face(2) == -1  ) THEN                          ! Ymin face (entire face) 
                    IF(ie == 3) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr  !Dirichlet conditions
+!!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr  !Dirichlet conditions
                    ELSE IF(ie == dim + 2) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr !rho*e=gamma/(gamma-1)*Tw
+!!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr !rho*e=gamma/(gamma-1)*Tw
                    END IF
                 ELSE IF( face(2) == 1  ) THEN                      ! Ymax face (entire face) 
                    IF(ie == 3 ) THEN
@@ -1266,9 +1340,11 @@ CONTAINS
   call input_real ('delta',delta,'stop',' delta: width of initial shock')
   call input_real ('gamma',gamma,'stop',' gamma: specific heat ratio')
 
-  call input_real ('eps_high',eps_high,'stop',' eps_high: error upper bound')
-  call input_real ('eps_low',eps_low,'stop',' eps_low: error lower bound')
-  call input_real ('hyper_mode',hyper_mode,'stop',' hyper_mode: hyper_mode used by hyperbolic solver')
+  CALL read_hyper_vars()
+
+!!$  call input_real ('eps_high',eps_high,'stop',' eps_high: error upper bound')
+!!$  call input_real ('eps_low',eps_low,'stop',' eps_low: error lower bound')
+!!$  call input_real ('hyper_mode',hyper_mode,'stop',' hyper_mode: hyper_mode used by hyperbolic solver')
 
   END SUBROUTINE user_read_input
 
@@ -1287,7 +1363,7 @@ CONTAINS
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     REAL (pr), DIMENSION (nwlt) :: u_mod
-    REAL (pr), DIMENSION (1,nwlt,dim) :: du, d2u
+    REAL (pr), DIMENSION (nwlt,dim) :: du, d2u
     REAL (pr), DIMENSION (nwlt) :: Fy, c
     INTEGER :: i,j,k,ie,meth
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
@@ -1296,7 +1372,7 @@ CONTAINS
     IF(.NOT. flag) THEN
        c = SQRT( gamma*(gamma-1.0_pr)* &
             ( u(:,dim+2)-0.5_pr*SUM(u(:,2:1+dim)**2,DIM=2)/u(:,1)) ) ! sound speed
-       CALL hyper_pre_process (u, nwlt, 1,c,n_var_visc,eps_low,eps_high)
+       CALL hyper_pre_process (u, nwlt, 1,c,n_var_visc,n_var_mom,eps_low,eps_high)
     END IF
 
     meth=1
@@ -1304,6 +1380,10 @@ CONTAINS
     u(:,n_var_pressure) = (gamma-1.0_pr)*( u(:,dim+2) &
       -0.5_pr*SUM(u(:,2:1+dim)**2,DIM=2)/u(:,1) ) ! pressure
     u(:,n_var_visc) = visc(:)
+    u(:,n_var_temp) = u(:,dim+2)-0.5_pr*u(:,3)**2/u(:,1)
+    CALL c_diff_fast(u(:,n_var_temp), du, d2u, j_lev, nwlt, 1, 10, 1, 1, 1) 
+    u(:,n_var_temp) = du(:,1)
+    
 
 !
 ! Caluculate additional field variables
@@ -1442,7 +1522,7 @@ CONTAINS
     c = SQRT( gamma*(gamma-1.0_pr)* &
          ( u(:,dim+2)-0.5_pr*SUM(u(:,2:1+dim)**2,DIM=2)/u(:,1)) ) ! pressure
 
-    CALL hyper_pre_process(u,nwlt,neq,c,n_var_visc,eps_low,eps_high)
+    CALL hyper_pre_process(u,nwlt,neq,c,n_var_visc,n_var_mom,eps_low,eps_high)
 
 
   END SUBROUTINE pre_time_step

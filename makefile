@@ -158,7 +158,7 @@ OBJ  	=       ${SHARED_OBJ} \
 		fft/fft_util.o additional_nodes.o \
 		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
-		sgs_incompressible.o elliptic_solve_3d.o \
+		sgs_incompressible.o hyperbolic.o elliptic_solve_3d.o \
 		$(CASE).o \
 		${EOBJ} io_3d.o default_util.o time_int_cn.o read_data_wray.o read_init.o \
 		time_int_krylov_3d.o wlt_3d_main.o 
