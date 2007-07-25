@@ -1220,13 +1220,13 @@ tempp(1:3)=tempp(7:9)
 
   uu(:,:,:,:)=uu(:,:,:,:)*(1.0_pr-2.0_pr*peakchange)+peakchange
 
-  uunp(:,:,:,:)=0.0_pr
   dell(:)=Lxyz_init(:)/REAL(Nxyz_init(:))
   delt=MIN(MAX(dell(1),dell(2),dell(3))**2/6.0_pr/DiffCoef,mindelt)
   curt = 0.0_pr
   titer = 0
   maxdiff = 10.0_pr
   DO WHILE (curt<endDiffT .AND. titer<tsteps .AND. maxdiff>DIFFthresh)
+  uunp(:,:,:,:)=0.0_pr
   DO k=1,Nxyz_init(3)
      DO j=1,Nxyz_init(2)
         DO i=1,Nxyz_init(1)
@@ -1638,7 +1638,7 @@ MODULE user_case
   ! case specific variables
   !
   INTEGER n_var_pressure  ! start of pressure in u array
-  REAL (pr) :: Re, Pra, Sc, Fr, Ru, At, Ma, gamm, rhobar, KE
+  REAL (pr) :: Re, Pra, Sc, Fr, Ru, At, Ma, gamm, rhobar, KE, MINRek, MAXRek
   REAL (pr), ALLOCATABLE, DIMENSION (:) ::  mu_in, kk_in, cp_in, MW_in  
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: bD_in, gr_in
   INTEGER :: Nspec
@@ -1920,7 +1920,7 @@ ELSE
   DIFFcoef = bD_in(1)/Re/Sc
   DIFFthresh = 0.05_pr
   peakchange = 0.1_pr
-  mindelt = 0.01_pr
+  mindelt = 0.001_pr
   CALL randspecY(Nxyz_init,Lxyz_init,k0,k1,KMAX,jiter,u(:,dim+3),nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,DIFFcoef,DIFFthresh,peakchange,mindelt,uuY)
 END IF
 
@@ -1962,6 +1962,11 @@ END IF
 
   DEALLOCATE(uuY)
 
+
+
+
+
+
 !  p(:) = 100000.0_pr
 !  p(:) = p(:) + 100000.0_pr
 !  PRINT *, MAXVAL(pdell)
@@ -1991,6 +1996,10 @@ END IF
      iter = -1
   END IF  
   iter = -1
+
+  MAXRek=0.0_pr
+  MINRek=9999999.0_pr
+
   END SUBROUTINE user_initial_conditions
 
 !--********************************  
@@ -2421,6 +2430,7 @@ END IF
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
     REAL (pr), DIMENSION (ng,dim+Nspec+1) :: v ! velocity components + temperature + Y
     REAL (pr), DIMENSION (ng) :: p, kk, mu, cp, R
+    REAL (pr) :: kolscale 
 !    REAL (pr), DIMENSION (ng,Nspec) :: enth
     !REAL (pr), DIMENSION (ng) :: p, mu, h1, h2, R, kk, cp, Y1, T 
     !REAL (pr), DIMENSION (Nspec**2) :: bD, gr
@@ -2514,6 +2524,13 @@ END IF
        END DO
     END IF
     
+    
+    !Checking Kolmogrov Microscale
+!    kolscale = 0.0_pr
+!    DO i=1,ng
+!       kolscale = kolscale + mu(i)/u_integrated(i,1)/REAL(ng)*(2.0_pr*(du(1,i,1)**2+du(2,i,2)**2+du(3,i,3)**2)-2.0_pr/3.0_pr*(du(1,i,1)+du(2,i,2)+du(3,i,3))**2 + (du(1,i,2)+du(2,i,1))**2+(du(1,i,3)+du(3,i,1))**2+(du(3,i,2)+du(2,i,3))**2)
+!    END DO
+
     user_rhs = 0.0_pr
     IF (GRAV) THEN    
       shift = (dim+1)*ng   
@@ -2894,17 +2911,90 @@ END IF
   !
   ! startup_flag - 0 when adapting to IC,then 1 inmain integration loop
   !
-  SUBROUTINE user_stats ( u ,j_mn, startup_flag)
-    IMPLICIT NONE
-    INTEGER , INTENT (IN) :: startup_flag
-    INTEGER , INTENT (IN) :: j_mn 
-    REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
+!  SUBROUTINE user_stats ( u ,j_mn, startup_flag)
+!    IMPLICIT NONE
+!    INTEGER , INTENT (IN) :: startup_flag
+!    INTEGER , INTENT (IN) :: j_mn 
+!    REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
 !
 ! Generate statisitics with variables previously defined in this module
 !
 
 
-  END SUBROUTINE user_stats
+!  END SUBROUTINE user_stats
+
+
+
+  SUBROUTINE user_stats ( u ,j_mn, startup_flag)
+!    USE misc_vars
+!    USE fft_module
+!    USE spectra_module
+   USE vector_util_mod
+   IMPLICIT NONE
+   REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
+   INTEGER , INTENT (IN) :: j_mn
+   INTEGER , INTENT (IN) :: startup_flag
+   CHARACTER (LEN=256)  :: filename
+   ! CHARACTER (LEN=256)             :: file_out
+   INTEGER outputfileUNIT, idim
+   REAL (pr) :: area !area of domain to normalize dA
+   REAL (pr) :: ttke
+   INTEGER count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask
+   LOGICAL , SAVE :: start = .TRUE.
+   REAL (pr), DIMENSION (1:nwlt,6) :: S_ij
+   REAL (pr), DIMENSION (1:nwlt) :: Smod, nu
+   REAL (pr) :: resolved_diss_av, Rek, KE_av, Cf0
+   REAL (pr) :: lambda, uprime, duprime, Ret, t_eddy_turnover
+   REAL (pr), DIMENSION (nwlt,2) :: utst
+   REAL (pr), DIMENSION (1:nwlt,dim) :: dv, d2v
+   INTEGER :: i
+   REAL (pr) :: A, B
+   REAL (pr) :: delxyz
+
+  delxyz=(xyzlimits(2,1)-xyzlimits(1,1))/REAL(mxyz(1)*2**(j_mx-1))
+  
+   !USER may define additional statistics ouutput here.
+
+   nu(:) = u(:,dim+3)/u(:,1)**2*(mu_in(1)-mu_in(2))+mu_in(2)/u(:,1) !viscosity
+    
+   Smod = 0.0_pr
+   DO idim = 1,dim
+      Smod = Smod+u(:,idim+1)**2
+   END DO
+   uprime =SQRT(SUM( dA*Smod)/sumdA/3.0_pr)
+   KE_av = 0.5_pr*SUM( dA*Smod)/sumdA
+   CALL Sij( u(1:nwlt,2:dim+1) ,nwlt, S_ij(:,1:6), Smod, .TRUE. )
+   resolved_diss_av = SUM( dA*MINVAL(nu(:))* Smod(:)**2 )/sumdA
+   Rek=(1.0_pr/delxyz*(MINVAL(nu(:))**3/resolved_diss_av)**0.25_pr)**2
+   IF (Rek>MAXRek) THEN
+      MAXRek=Rek
+   END IF
+   
+   IF (Rek<MINRek) THEN
+      MINRek=Rek
+   END IF
+
+   Smod = 0.0_pr
+   DO idim = 1,dim
+      Smod = Smod+S_ij(:,idim+1)**2
+   END DO
+   duprime =SQRT(SUM( dA*Smod)/sumdA/3.0_pr)
+   lambda = uprime/duprime
+   Ret = SQRT(SUM((uprime * lambda / nu)**2))/sumdA
+   t_eddy_turnover = uprime**2/resolved_diss_av
+
+!   Cf0= 0.5*resolved_diss_av/KE_av
+   WRITE(*,'(" ")')
+   WRITE(*,'("****************** Turbulence Statistics on the Fly*******************")')
+   WRITE(*,'("*  Re_taylor=",E12.5," t_eddy_turnover=",E12.5,"t=",E12.5," *")') Ret,t_eddy_turnover,t
+   WRITE(*,'("*  <DISS>=",E12.5," <KE>=,",E12.5," <Rek>=",E12.5," *")') resolved_diss_av, KE_av, Rek
+   WRITE(*,'("*  <MINRek>=",E12.5," <MAXRek>=,",E12.5," <Rekhalf>=",E12.5," *")') MINRek, MAXRek, Rek/(1.5_pr)**2
+   WRITE(*,'("***********************************************************************")')
+   WRITE(*,'(" ")')
+
+ END SUBROUTINE user_stats 
+
+
 
 
   SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift, itype)
