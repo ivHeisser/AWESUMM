@@ -112,6 +112,8 @@ PROGRAM wavelet_transform
   INTEGER :: iix,iiy,iiz ,adddeltst, idtst(6) , methtst !test 
   LOGICAL :: foundtst !TEST
 
+! Module Use Variables
+  REAL (pr), DIMENSION(:), ALLOCATABLE :: c_sound
 
   !
   ! initialize variables
@@ -427,7 +429,12 @@ PROGRAM wavelet_transform
         !
         print*, 'before additional_vars '
         IF( n_var_additional > 0 ) CALL user_additional_vars(t, 0 ) 
-        IF( hypermodel > 0 ) CALL hyper_additional_vars(u,nwlt)
+        IF( hypermodel > 0 ) THEN
+           IF(ALLOCATED(c_sound))DEALLOCATE(c_sound)
+           ALLOCATE(c_sound(1:nwlt))
+           c_sound = sound_speed(u(1:nwlt,1:n_integrated),n_integrated,nwlt)
+           CALL hyper_additional_vars(u,nwlt,n_var_mom,c_sound,0)
+        END IF
         print*, 'after additional_vars '
         
         CALL user_scalar_vars( 0 ) !update any user defined scalar variables
@@ -730,9 +737,19 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
 
      END IF
      !
+     ! Calculate any SGS model forcing
+     ! 
+     IF(hypermodel /= 0) THEN
+        IF(ALLOCATED(c_sound))DEALLOCATE(c_sound)
+        ALLOCATE(c_sound(1:nwlt))
+        c_sound = sound_speed(u(1:nwlt,1:n_integrated),n_integrated, nwlt)
+        CALL hyper_pre_process(u,nwlt,n_var,c_sound,n_var_mom)
+
+     END IF
+     !
      ! Pre-Time Step Calculations
      ! 
-     CALL pre_time_step (u(1:nwlt,1:n_integrated), nwlt, n_integrated)
+     CALL pre_time_step (u(1:nwlt,1:n_var), nwlt, n_var)
      !
      !  time advancement 
      !
@@ -802,7 +819,8 @@ print*, 't ', t, 'and iwrite ', iwrite
      !
 
      IF( n_var_additional > 0 ) CALL user_additional_vars( t, 1 ) 
-     IF ( hypermodel > 0 ) CALL hyper_additional_vars (u(1:nwlt,1:n_var),nwlt)
+     IF ( hypermodel > 0 ) CALL hyper_additional_vars &
+          (u(1:nwlt,1:n_var),nwlt,n_var_mom,u(1:nwlt,1)*0.0_pr,1)
      CALL user_scalar_vars( 1) !update any user defined scalar variables
 
      CALL scales(1,u(1:nwlt,1:n_var) , nwlt, n_var, n_var_adapt(:,1),  &

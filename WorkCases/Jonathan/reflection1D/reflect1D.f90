@@ -1071,9 +1071,6 @@ CONTAINS
   call input_real ('qHeat',qHeat,'stop',' qHeat: Heat of reaction')
   call input_real ('qDepos',qDepos,'stop',' qDepos: Magnitude of thermal deposition increase')
   call input_integer ('reactFlag',reactFlag,'stop',' reactFlag: Indicates if reaction should occur')
-
- ! CALL read_hyper_vars()
-
   END SUBROUTINE user_read_input
 
 
@@ -1096,13 +1093,6 @@ CONTAINS
     INTEGER :: i,j,k,ie,meth
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr) :: hhx
-    
-    IF(.NOT. flag) THEN
-       c = SQRT( gamma*(gamma-1.0_pr)* &
-            ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! sound speed
-       CALL hyper_pre_process (u, nwlt, 1,c,n_var_mom)
-    END IF
-
 !
 ! Calculate additional field variables
 !
@@ -1116,9 +1106,6 @@ CONTAINS
 !    u(:,n_var_temp) = u(:,n_var_fuel)/u(:,1) !u(:,n_var_pressure)/u(:,1) ! Temperature
     CALL c_diff_fast(u(:,n_var_pressure), du, d2u, j_lev, nwlt, 0, 10, 1, 1, 1) 
     u(:,n_var_temp) = du(:,1)!u(:,n_var_pressure)/u(:,1) ! Temperature
-
-    !CALL hyper_additional_vars (u,nwlt)
-   !u(:,n_var_visc) = visc(:)
 
    END SUBROUTINE user_additional_vars
 
@@ -1238,12 +1225,6 @@ CONTAINS
     REAL (pr), DIMENSION(nwlt) :: c, coef
     REAL (pr), DIMENSION (nwlt) :: mask, maskFor, maskBack,tempMask
     INTEGER :: i
-
-    c = SQRT( gamma*(gamma-1.0_pr)* &
-         ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
-
-    CALL hyper_pre_process(u,nwlt,neq,c,n_var_mom)
-
 
   END SUBROUTINE pre_time_step
 
@@ -1376,6 +1357,18 @@ FUNCTION heat_addition (n, t)
 heat_addition = 0.0_pr
 
 END FUNCTION heat_addition
+
+FUNCTION sound_speed (u, neq, nwlt)
+  IMPLICIT NONE
+  INTEGER, INTENT(IN) :: nwlt, neq
+  REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
+  REAL (pr), DIMENSION (nwlt) :: sound_speed
+
+  sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
+         ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
+
+
+END FUNCTION sound_speed
 
 
 !******************************************************************************************

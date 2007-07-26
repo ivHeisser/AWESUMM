@@ -39,7 +39,7 @@ cd(local_dir)
 % function pl = c_wlt_3d(file,j_range,eps,bounds,fig_type,plot_type,obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0)
  
 c_wlt_3d( ...
- 'reflect_cn2.' ... %file,
+ 'reflect_cn.' ... %file,
 , [ 0 20] ...% j_range,
 , 0.0 ...% eps,
 , [0]...% bounds,
@@ -50,7 +50,7 @@ c_wlt_3d( ...
 , 0 ...% el,
 , 0.9 ...% slev,
 , 'visc' ...% plot_comp,
-, 22 ...% station_num,
+, 6 ...% station_num,
 , 0 ...% fignum,
 , [0 0 0 2]...% x0,
 , [[0 1 1]' [0 1 -1]'] ) % n0 

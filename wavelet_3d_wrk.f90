@@ -383,7 +383,7 @@ SUBROUTINE wlt_filt(u, nwlt, j_in, j_filt, regime)
    END IF
 END SUBROUTINE wlt_filt
 
-SUBROUTINE max_filter_new(u, j_in, nlocal, filter_type)
+SUBROUTINE max_filter(u, j_in, nlocal, filter_type)
   USE precision
   USE sizes
   USE wlt_vars
@@ -503,7 +503,7 @@ SUBROUTINE max_filter_new(u, j_in, nlocal, filter_type)
   !******************** Cleaning iwrk ***************************************
   CALL get_indices_by_coordinate(1,ZERO,i1,-1) !cleaning the iwrk
   !**************************************************************************
-END SUBROUTINE max_filter_new
+END SUBROUTINE max_filter
 
 SUBROUTINE max_filter_old(u, j_in, nlocal, filter_type)
   USE precision

@@ -51,9 +51,13 @@ c_wlt_3d( ...
 , 0 ...% az,
 , 0 ...% el,
 , 0.9 ...% slev,
-, 'Pressure' ...% plot_comp,
-, 85 ...% station_num,
+, 'Temperature' ...% plot_comp,
+, 299 ...% station_num,
 , 0 ...% fignum,
 , [0 0 0 2]...% x0,
 , [[0 1 1]' [0 1 -1]'] ) % n0 
 
+%caxis([ 0 15])
+set(gca,'clim',[0 ,15])
+
+%colorbar
