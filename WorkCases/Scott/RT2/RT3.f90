@@ -3006,13 +3006,13 @@ END IF
    WRITE(*,'("***********************************************************************")')
    WRITE(*,'(" ")')
 
-   OPEN(unit=55,file="trials_KE_av5.txt",position="append")
+   OPEN(unit=55,file="KE_av_run1.txt",position="append")
    WRITE(55,*) KE_av
    CLOSE(55)
-   OPEN(unit=65,file="trials_diss5.txt",position="append")
+   OPEN(unit=65,file="diss_run1.txt",position="append")
    WRITE(65,*) resolved_diss_av
    CLOSE(65)
-   OPEN(unit=75,file="trials_time5.txt",position="append")
+   OPEN(unit=75,file="time_run1.txt",position="append")
    WRITE(75,*) t
    CLOSE(75)
 
@@ -3221,7 +3221,7 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   REAL (pr), DIMENSION (dim) :: cfl
   REAL (pr), DIMENSION(dim,nwlt) :: h_arr
 
-  use_default = .FALSE.
+  use_default = .TRUE.
 
   floor = 1e-12_pr
   cfl_out = floor
@@ -3229,7 +3229,7 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   CALL get_all_local_h (h_arr)
   
   DO i = 1, nwlt
-     cfl(1:dim) = ABS ( u(i,1:dim) * dt/h_arr(1:dim,i) )
+     cfl(1:dim) = ABS ( u(i,2:dim+1)/u(i,1) * dt/h_arr(1:dim,i) )
      cfl_out = MAX (cfl_out, MAXVAL(cfl))
   END DO
 
