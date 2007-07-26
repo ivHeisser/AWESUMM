@@ -105,7 +105,7 @@ MODULE random_spectra_init
 !  kw(3,NZ/2+1)=pi2*NZ/2/NZ
   END IF
 
-  SEED(1) = 12345
+  SEED(1) = 54321
   CALL RANDOM_SEED(PUT=SEED(1:1))
 !  CALL RANDOM_NUMBER(uu)
 

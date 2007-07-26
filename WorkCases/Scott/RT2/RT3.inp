@@ -30,8 +30,8 @@ coord_max = 6.2831853071796, 6.2831853071796, 6.2831853071796	#  XMAX, YMAX, ZMA
 coord_zone_min = -5e+00, -5e+00		# XMINzone, etc
 coord_zone_max = 5e+00, 5e+00		# XMAXzone, etc
 
-eps_init = 1.0000000e-6  	#  EPS used to adapt initial grid  
-eps_run = 1.0000000e-6  	#  EPS used in run  
+eps_init = 0.0000000e-2  	#  EPS used to adapt initial grid  
+eps_run = 0.0000000e-2  	#  EPS used in run  
 eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 Scale_Meth = 1             	# Scale_Meth !1- Linf, 2-L2
@@ -49,12 +49,12 @@ uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
-N_predict = 3             	#  N_predict
-N_update = 3             	#  N_update
-N_diff = 3             		#  N_diff
+N_predict = 2             	#  N_predict
+N_update = 2             	#  N_update
+N_diff = 2             		#  N_diff
 
 IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
-ADJ_type = 0,0,0	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
+ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
 
 BNDzone = F	  	#  BNDzone
 BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
