@@ -41,6 +41,7 @@ MODULE random_spectra_init
   INTEGER :: nloc
   INTEGER, DIMENSION(nwlt) ::  i_arr,deriv_lev_loc
   INTEGER, DIMENSION(nwlt,1:dim) ::  indx_loc
+  INTEGER, DIMENSION(1) :: SEED
   pi=4.0_pr*atan(1.0_pr)
   pi2=pi*2.0_pr
   volconst=4.0_pr/3.0_pr*pi
@@ -104,7 +105,8 @@ MODULE random_spectra_init
 !  kw(3,NZ/2+1)=pi2*NZ/2/NZ
   END IF
 
-  CALL RANDOM_SEED
+  SEED(1) = 12345
+  CALL RANDOM_SEED(PUT=SEED(1:1))
 !  CALL RANDOM_NUMBER(uu)
 
 !  uu(:,:,:,:)=2.0_pr*uu(:,:,:,:)-1.0_pr
@@ -909,6 +911,7 @@ tempp(1:3)=tempp(7:9)
   INTEGER :: nloc, titer
   INTEGER, DIMENSION(nwlt) ::  i_arr,deriv_lev_loc
   INTEGER, DIMENSION(nwlt,1:dim) ::  indx_loc
+  INTEGER, DIMENSION(1) :: SEED
   pi=4.0_pr*atan(1.0_pr)
   pi2=pi*2.0_pr
   volconst=4.0_pr/3.0_pr*pi
@@ -973,7 +976,8 @@ tempp(1:3)=tempp(7:9)
 !  kw(3,NZ/2+1)=pi2*NZ/2/NZ
   END IF
 
-  CALL RANDOM_SEED
+  SEED(1) = 12345
+  CALL RANDOM_SEED(PUT=SEED(1:1))
 !  CALL RANDOM_NUMBER(uu)
 
 !  uu(:,:,:,:)=2.0_pr*uu(:,:,:,:)-1.0_pr
@@ -3002,13 +3006,13 @@ END IF
    WRITE(*,'("***********************************************************************")')
    WRITE(*,'(" ")')
 
-   OPEN(unit=55,file="KE_av4.txt",position="append")
+   OPEN(unit=55,file="trials_KE_av5.txt",position="append")
    WRITE(55,*) KE_av
    CLOSE(55)
-   OPEN(unit=65,file="diss4.txt",position="append")
+   OPEN(unit=65,file="trials_diss5.txt",position="append")
    WRITE(65,*) resolved_diss_av
    CLOSE(65)
-   OPEN(unit=75,file="time4.txt",position="append")
+   OPEN(unit=75,file="trials_time5.txt",position="append")
    WRITE(75,*) t
    CLOSE(75)
 
