@@ -1918,7 +1918,7 @@ ELSE
   endDiffT = 9999999999.0_pr
   tsteps = 9999999 
   DIFFcoef = bD_in(1)/Re/Sc
-  DIFFthresh = 0.01_pr
+  DIFFthresh = 0.05_pr
   peakchange = 0.1_pr
   mindelt = 0.001_pr
   CALL randspecY(Nxyz_init,Lxyz_init,k0,k1,KMAX,jiter,u(:,dim+3),nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,DIFFcoef,DIFFthresh,peakchange,mindelt,uuY)
@@ -3002,12 +3002,15 @@ END IF
    WRITE(*,'("***********************************************************************")')
    WRITE(*,'(" ")')
 
-   OPEN(unit=55,file="KE_av3.txt",position="append")
+   OPEN(unit=55,file="KE_avpoo.txt",position="append")
    WRITE(55,*) KE_av
    CLOSE(55)
-   OPEN(unit=65,file="diss3.txt",position="append")
+   OPEN(unit=65,file="disspoo.txt",position="append")
    WRITE(65,*) resolved_diss_av
    CLOSE(65)
+   OPEN(unit=75,file="timepoo.txt",position="append")
+   WRITE(75,*) t
+   CLOSE(75)
 
 
 
