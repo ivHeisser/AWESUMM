@@ -1918,7 +1918,7 @@ ELSE
   endDiffT = 9999999999.0_pr
   tsteps = 9999999 
   DIFFcoef = bD_in(1)/Re/Sc
-  DIFFthresh = 0.05_pr
+  DIFFthresh = 0.01_pr
   peakchange = 0.1_pr
   mindelt = 0.001_pr
   CALL randspecY(Nxyz_init,Lxyz_init,k0,k1,KMAX,jiter,u(:,dim+3),nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,DIFFcoef,DIFFthresh,peakchange,mindelt,uuY)
@@ -1999,6 +1999,8 @@ END IF
 
   MAXRek=0.0_pr
   MINRek=9999999.0_pr
+ 
+!  u(:,1)=SIN(xx(1,:))
 
   END SUBROUTINE user_initial_conditions
 
@@ -2943,7 +2945,7 @@ END IF
    LOGICAL , SAVE :: start = .TRUE.
    REAL (pr), DIMENSION (1:nwlt,6) :: S_ij
    REAL (pr), DIMENSION (1:nwlt) :: Smod, nu
-   REAL (pr) :: resolved_diss_av, Rek, KE_av, Cf0
+   REAL (pr) :: resolved_diss_av, Rek, KE_av, Cf0, nuave
    REAL (pr) :: lambda, uprime, duprime, Ret, t_eddy_turnover
    REAL (pr), DIMENSION (nwlt,2) :: utst
    REAL (pr), DIMENSION (nwlt,dim) :: uact
@@ -2956,7 +2958,8 @@ END IF
    !USER may define additional statistics ouutput here.
 
    nu(:) = u(:,dim+3)/u(:,1)**2*(mu_in(1)-mu_in(2))+mu_in(2)/u(:,1) !viscosity
-   
+   nuave = SUM(dA*nu(:))/sumdA   
+
    DO idim = 1,dim
       uact(:,idim) = u(:,idim+1)/u(:,1)
    END DO
@@ -2968,8 +2971,11 @@ END IF
    uprime =SQRT(SUM( dA*Smod)/sumdA/3.0_pr)
    KE_av = 0.5_pr*SUM( dA*Smod)/sumdA
    CALL Sij( uact(1:nwlt,1:dim) ,nwlt, S_ij(:,1:6), Smod, .TRUE. )
-   resolved_diss_av = SUM( dA*nu(:)* Smod(:)**2 )/sumdA
-   Rek=(1.0_pr/delxyz*SUM(dA*(nu(:)**2/Smod(:)**2)**0.25_pr/sumdA))**2
+   
+   resolved_diss_av = SUM( dA*nuave/Re*Smod(:)**2 )/sumdA
+!   Rek=(1.0_pr/delxyz*SUM(dA*(nu(:)**2/Smod(:)**2)**0.25_pr)/sumdA)**2
+   Rek=(nuave**3/resolved_diss_av/Re**3)**0.25_pr
+
    IF (Rek>MAXRek) THEN
       MAXRek=Rek
    END IF
@@ -2984,17 +2990,26 @@ END IF
    END DO
    duprime =SQRT(SUM( dA*Smod)/sumdA/3.0_pr)
    lambda = uprime/duprime
-   Ret = SQRT(SUM((uprime * lambda / nu)**2))/sumdA
+   Ret = uprime * lambda / nuave
    t_eddy_turnover = uprime**2/resolved_diss_av
 
 !   Cf0= 0.5*resolved_diss_av/KE_av
    WRITE(*,'(" ")')
    WRITE(*,'("****************** Turbulence Statistics on the Fly*******************")')
-   WRITE(*,'("*  Re_taylor=",E12.5," t_eddy_turnover=",E12.5,"t=",E12.5," *")') Ret,t_eddy_turnover,t
-   WRITE(*,'("*  <DISS>=",E12.5," <KE>=,",E12.5," <Rek>=",E12.5," *")') resolved_diss_av, KE_av, Rek
-   WRITE(*,'("*  <MINRek>=",E12.5," <MAXRek>=,",E12.5," <Rekhalf>=",E12.5," *")') MINRek, MAXRek, Rek/(1.5_pr)**2
+   WRITE(*,'("*  Re_taylor=",E12.5," t_eddy_turnover=",E12.5," t=",E12.5," *")') Ret,t_eddy_turnover,t
+   WRITE(*,'("*  <DISS>=",E12.5," <KE>=,",E12.5," <deltaxyz>=",E12.5," *")') resolved_diss_av, KE_av, delxyz
+   WRITE(*,'("*  <MINetak>=",E12.5," <MAXetak>=,",E12.5," <Curetak>=",E12.5," *")') MINRek, MAXRek, Rek
    WRITE(*,'("***********************************************************************")')
    WRITE(*,'(" ")')
+
+   OPEN(unit=55,file="KE_av3.txt",position="append")
+   WRITE(55,*) KE_av
+   CLOSE(55)
+   OPEN(unit=65,file="diss3.txt",position="append")
+   WRITE(65,*) resolved_diss_av
+   CLOSE(65)
+
+
 
  END SUBROUTINE user_stats 
 
