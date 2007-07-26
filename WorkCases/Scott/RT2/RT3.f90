@@ -3006,13 +3006,13 @@ END IF
    WRITE(*,'("***********************************************************************")')
    WRITE(*,'(" ")')
 
-   OPEN(unit=55,file="KE_av_run1.txt",position="append")
+   OPEN(unit=55,file="KE_av_run2.txt",position="append")
    WRITE(55,*) KE_av
    CLOSE(55)
-   OPEN(unit=65,file="diss_run1.txt",position="append")
+   OPEN(unit=65,file="diss_run2.txt",position="append")
    WRITE(65,*) resolved_diss_av
    CLOSE(65)
-   OPEN(unit=75,file="time_run1.txt",position="append")
+   OPEN(unit=75,file="time_run2.txt",position="append")
    WRITE(75,*) t
    CLOSE(75)
 
