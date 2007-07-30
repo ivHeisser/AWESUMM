@@ -47,7 +47,7 @@ CONTAINS
   SUBROUTINE usage
     WRITE (*,'("Usage: compare_solns [FILE_1] [FILE_2] [FILE_OUT] [OPTIONS] [V1 U1 V2 U2 ...]")')
     WRITE (*,'("options:")')
-    WRITE (*,'("  -v VALUE          report verbose level (1-some, 0-minimum by default)")')
+    WRITE (*,'("  -v VALUE          report verbose level (0-default minimum, 1-some, 2-compare orders of wavelets)")')
     WRITE (*,'("  -g                do compare grids (do not - by default)")')
     WRITE (*,'("  -t VALUE          print warning if L1 norm exceeds VALUE")')
     WRITE (*,'("variables:")')
@@ -385,7 +385,9 @@ CONTAINS
        RETURN
     END IF
     
+    
     IF (variables) THEN
+       ! test for reasonable variable numbers
        IF (v1.GT.nvar1) THEN
           WRITE (REPORT_UNIT,'("ERROR: file 1: requested variable ",I5,", from ",I5)') v1,nvar1
           RETURN
@@ -394,9 +396,7 @@ CONTAINS
           WRITE (REPORT_UNIT,'("ERROR: file 2: requested variable ",I5,", from ",I5)') v2,nvar2
           RETURN
        END IF
-    END IF
-    
-    IF (variables) THEN
+       
        ! initialize norms and locations
        L1common = 0.0;  L11 = 0.0;  L12 = 0.0
        L2common = 0.0;  L21 = 0.0;  L22 = 0.0
@@ -405,8 +405,22 @@ CONTAINS
        Lmin1 = val1;  Lmin2 = val2
        Lmax1 = val1;  Lmax2 = val2
        imin1 = 0; imin2 = 0; imax1 = 0; imax2 = 0
+    ELSE
+       ! compare ordering of wavelets (flags "-v 2 -g")
+       IF (REPORT_VERB.EQ.2) THEN
+          IF (nwlt1.EQ.nwlt2) THEN
+             DO it=1,nwlt1
+                IF (indx_i1(it).NE.indx_i(it)) &
+                     WRITE (REPORT_UNIT,'("order warning at position ",I8,": ",I8,"<-->",I8)') &
+                     it, indx_i1(it), indx_i(it)
+             END DO
+          ELSE
+             WRITE (REPORT_UNIT,'("order warning: number of wavelets is different !")')
+          END IF
+       END IF
     END IF
     
+
     DO it=0,MIN(1,REPORT_VERB)
        IF (REPORT_VERB.GT.0) THEN
           IF (it.EQ.0) WRITE (REPORT_UNIT,'("nodes present in first grid only:")')

@@ -143,4 +143,5 @@ debug_zero_allocated_mem = T
 	debug_level = 0
 	diagnostics_elliptic =  F       #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
 	wlog = F
+        debug_force_wrk_wlt_order = T   # sort db_tree wavelets in db_wrk order (slow, use for debugging only)
 

@@ -1394,6 +1394,7 @@ CONTAINS
     USE share_consts
     USE tree_structure
     USE wlt_trns_util_mod
+    USE debug_vars
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: j_mn_local, j_mx_local, ireg
     INTEGER, INTENT (INOUT) :: nwlt_l, nwlt_old_l, j_lev_old, j_lev_a
@@ -1579,7 +1580,11 @@ CONTAINS
     !?????????????????????????  for testing only
     ! OLEG: note this block can be reactivated or made as an optional for identical ordering of grid points 
     ! for different databses.  This can be used for test suite.
-    IF(.TRUE.) THEN 
+    IF (debug_force_wrk_wlt_order) THEN
+       PRINT *, '-------------------------------------------------------'
+       PRINT *, 'WARNING: for testing only'
+       PRINT *, '( db_tree wavelet ordering set similar to db_wrk one )'
+       PRINT *, '-------------------------------------------------------'
        i_p_prd(0) = 1
        PRINT *, 'nwlt_before=', nwlt_l
        nwlt_l=0

@@ -20,7 +20,15 @@
 #include "cgnslib.h"     // for res2vis CGNS output
 #endif
 
-//#define EBUG_AMR         // internal debugging flag
+/* internal debugging flag:
+   define for additional output */
+//#define EBUG_AMR
+
+/* create_box_tree() internal flag:
+   define for inlined interpolation,
+   undefine for stand-alone visualization */
+//#define PERIODIC_AMR
+
 
 /*
   Data will be written in VTK binary or ASCI
@@ -56,7 +64,7 @@ AMR::AMR (Forest *f_, const Global_variables *g_ ) :
       char *byte = (char *) &word;
       IS_BIG_ENDIAN = ! byte[0];
 
-      // allocate xx
+      // allocate coordinates
       xx.resize(g->DIM_NUM);
       break;
     }
@@ -984,12 +992,14 @@ void AMR::create_box_tree (const bool flag) {
   if ((g->DIM_NUM != 2) && (g->DIM_NUM != 3))
     return;
   
+#ifndef PERIODIC_AMR
   // --- non-periodic mesh only
   if ( g->PERIODIC[0] == 1 || g->PERIODIC[1] == 1 ||
        (g->DIM_NUM == 3 && g->PERIODIC[2] == 1 ) ) {
     fprintf (stderr, "\nAMR::create_box_tree: periodic mesh - cells have not been created !\n");
     exit (1);
   }
+#endif
   
   // create boxes at tree root level and
   // insert them into list for consideration
@@ -1013,20 +1023,23 @@ void AMR::create_box_tree (const bool flag) {
 #endif                                                       //
       
       if (g->DIM_NUM == 2) {
+	
+#ifndef PERIODIC_AMR
 	// --- non-periodic version
 	int c1xy [2] = { P_(0) + b_s, P_(1)            };            // VKT order:
 	int c2xy [2] = { P_(0),            P_(1) + b_s };            //   2 3
-	int c3xy [2] = { P_(0) + b_s, P_(1) + b_s };                 //   0 1
-	
-// 	// --- periodic version
-// 	int c1xy [2] = { g->PERIODIC[0]    * (P_(0) + b_s)%g->FINEST_MESH[0] + 
-// 			 (1-g->PERIODIC[0])* (P_(0) + b_s),
-// 			 P_(1) };
-// 	int c2xy [2] = { P_(0),
-// 			 g->PERIODIC[0]    * (P_(1) + b_s)%g->FINEST_MESH[1] +
-// 			 (1-g->PERIODIC[0])* (P_(1) + b_s) };
-// 	int c3xy [2] = { c1xy[0], c2xy[1] };
-	
+	int c3xy [2] = { c1xy[0], c2xy[1] };                         //   0 1
+#else
+	// --- periodic version
+	int c1xy [2] = { g->PERIODIC[0]    * (P_(0) + b_s)%g->FINEST_MESH[0] + 
+			 (1-g->PERIODIC[0])* (P_(0) + b_s),
+			 P_(1) };
+	int c2xy [2] = { P_(0),
+			 g->PERIODIC[0]    * (P_(1) + b_s)%g->FINEST_MESH[1] +
+			 (1-g->PERIODIC[0])* (P_(1) + b_s) };
+	int c3xy [2] = { c1xy[0], c2xy[1] };
+#endif
+
 	c[1] = (Node*) f->test_by_coordinates( c1xy, g->J_MAX );
 	c[2] = (Node*) f->test_by_coordinates( c2xy, g->J_MAX );
 	c[3] = (Node*) f->test_by_coordinates( c3xy, g->J_MAX );
@@ -1038,6 +1051,8 @@ void AMR::create_box_tree (const bool flag) {
 	box_list.push_front ( Box(c[0],c[1],c[2],c[3]) );
 	
       } else {
+	
+#ifndef PERIODIC_AMR
 	// --- non-periodic version
 	int c1xy [3] = { P_(0) + b_s, P_(1)      , P_(2)       };   // VKT order:
 	int c2xy [3] = { P_(0)      , P_(1) + b_s, P_(2)       };   //   2 3
@@ -1045,30 +1060,31 @@ void AMR::create_box_tree (const bool flag) {
 	int c4xy [3] = { P_(0)      , P_(1)      , P_(2) + b_s };   //
 	int c5xy [3] = { P_(0) + b_s, P_(1)      , P_(2) + b_s };   //   6 7
 	int c6xy [3] = { P_(0)      , P_(1) + b_s, P_(2) + b_s };   //   4 5 (z>0)
-	int c7xy [3] = { P_(0) + b_s, P_(1) + b_s, P_(2) + b_s };   //
-	
-// 	// --- periodic version
-// 	int c1xy [3] = { g->PERIODIC[0]*(P_(0) + b_s)%g->FINEST_MESH[0] + (1-g->PERIODIC[0])*(P_(0) + b_s),
-// 			 P_(1),
-// 			 P_(2) };
-// 	int c2xy [3] = { P_(0),
-// 			 g->PERIODIC[1]*(P_(1) + b_s)%g->FINEST_MESH[1] + (1-g->PERIODIC[1])*(P_(1) + b_s),
-// 			 P_(2) };
-// 	int c3xy [3] = { c1xy[0],
-// 			 c2xy[1],
-// 			 P_(2) };
-// 	int c4xy [3] = { P_(0),
-// 			 P_(1),
-// 			 g->PERIODIC[2]*(P_(2) + b_s)%g->FINEST_MESH[2] + (1-g->PERIODIC[2])*(P_(2) + b_s) };
-// 	int c5xy [3] = { c1xy[0],
-// 			 P_(1),
-// 			 c4xy[2] };
-// 	int c6xy [3] = { P_(0),
-// 			 c2xy[1],
-// 			 c4xy[2] };
-// 	int c7xy [3] = { c1xy[0],
-// 			 c2xy[1],
-// 			 c4xy[2] };
+	int c7xy [3] = { c1xy[0]    , c2xy[1]    , c4xy[2]     };   //
+#else
+ 	// --- periodic version
+	int c1xy [3] = { g->PERIODIC[0]*(P_(0) + b_s)%g->FINEST_MESH[0] + (1-g->PERIODIC[0])*(P_(0) + b_s),
+			 P_(1),
+			 P_(2) };
+	int c2xy [3] = { P_(0),
+			 g->PERIODIC[1]*(P_(1) + b_s)%g->FINEST_MESH[1] + (1-g->PERIODIC[1])*(P_(1) + b_s),
+			 P_(2) };
+	int c3xy [3] = { c1xy[0],
+			 c2xy[1],
+			 P_(2) };
+	int c4xy [3] = { P_(0),
+			 P_(1),
+			 g->PERIODIC[2]*(P_(2) + b_s)%g->FINEST_MESH[2] + (1-g->PERIODIC[2])*(P_(2) + b_s) };
+	int c5xy [3] = { c1xy[0],
+			 P_(1),
+			 c4xy[2] };
+	int c6xy [3] = { P_(0),
+			 c2xy[1],
+			 c4xy[2] };
+	int c7xy [3] = { c1xy[0],
+			 c2xy[1],
+			 c4xy[2] };
+#endif
 
 	c[1] = (Node*) f->test_by_coordinates( c1xy, g->J_MAX );
 	c[2] = (Node*) f->test_by_coordinates( c2xy, g->J_MAX );
@@ -1156,19 +1172,18 @@ void AMR::create_box_tree (const bool flag) {
 	  Node* ar[19];
 	  
 	  if (g->DIM_NUM == 2) {
-	    // --- non-periodic version
- 	    //int a_xy [2] = { P_(0) + b_s     , P_(1)            };  // VTK order:
- 	    //int b_xy [2] = { P_(0)           , P_(1) + b_s      };  //   2 e 3
- 	    //int c_xy [2] = { P_(0) + b_s     , P_(1) + b_s      };  //   b c d
- 	    int d_xy [2] = { P_(0) + (b_s<<1), P_(1) + b_s      };    //   0 a 1
- 	    int e_xy [2] = { P_(0) + b_s     , P_(1) + (b_s<<1) };
 
-// 	    // --- periodic version
-// 	    int d_xy [2] = { g->PERIODIC[0]*(P_(0) + (b_s<<1))%g->FINEST_MESH[0] + (1-g->PERIODIC[0])*(P_(0) + (b_s<<1)),
-// 			     P_(1) + b_s      };
-// 	    int e_xy [2] = { P_(0) + b_s     ,
-// 			     g->PERIODIC[1]*(P_(1) + (b_s<<1))%g->FINEST_MESH[1] + (1-g->PERIODIC[1])*(P_(1) + (b_s<<1)) };
-	    
+#ifndef PERIODIC_AMR
+	    // --- non-periodic version                               // VTK order: 2 e 3
+ 	    int d_xy [2] = { P_(0) + (b_s<<1), P_(1) + b_s      };    //            b c d
+ 	    int e_xy [2] = { P_(0) + b_s     , P_(1) + (b_s<<1) };    //            0 a 1
+#else
+	    // --- periodic version
+	    int d_xy [2] = { g->PERIODIC[0]*(P_(0) + (b_s<<1))%g->FINEST_MESH[0] + (1-g->PERIODIC[0])*(P_(0) + (b_s<<1)),
+			     P_(1) + b_s      };
+	    int e_xy [2] = { P_(0) + b_s     ,
+			     g->PERIODIC[1]*(P_(1) + (b_s<<1))%g->FINEST_MESH[1] + (1-g->PERIODIC[1])*(P_(1) + (b_s<<1)) };
+#endif	    
 	    ar_size = 5;
 	    /*0 a*/  ar[0] = r->leaves[chi-2];
 	    /*1 b*/  ar[1] = r->leaves[chi-1];
@@ -1183,65 +1198,60 @@ void AMR::create_box_tree (const bool flag) {
 	    // 	  }
 	    //exit(1);
 	  } else {
+
+#ifndef PERIODIC_AMR
 	    // --- non-periodic version
-	    //int a1_ [3] = { P_(0) + b_s     , P_(1)           , P_(2)       };  // VTK order:
-	    //int a2_ [3] = { P_(0)           , P_(1) + b_s     , P_(2)       };  //  a1-a7 for
-	    //int a3_ [3] = { P_(0) + b_s     , P_(1) + b_s     , P_(2)       };  //  children of 0
-	    //int a4_ [3] = { P_(0)           , P_(1)           , P_(2) + b_s };  //  (7 new nodes)
-	    //int a5_ [3] = { P_(0) + b_s     , P_(1)           , P_(2) + b_s };  //
-	    //int a6_ [3] = { P_(0)           , P_(1) + b_s     , P_(2) + b_s };  //
-	    //int a7_ [3] = { P_(0) + b_s     , P_(1) + b_s     , P_(2) + b_s };  //
-	    int b120_ [3] = { P_(0) + b_s     , P_(1) + (b_s<<1), P_(2) };        //
-	    int b210_ [3] = { P_(0) + (b_s<<1), P_(1) + b_s     , P_(2) };        //  bABC, (A,B,C = 0,1,2)
-	    int b201_ [3] = { P_(0) + (b_s<<1), P_(1)           , P_(2) + b_s };   //  for all others
-	    int b021_ [3] = { P_(0)           , P_(1) + (b_s<<1), P_(2) + b_s };   //  (12 new nodes)
+	    int b120_ [3] = { P_(0) + b_s     , P_(1) + (b_s<<1), P_(2) };        // VTK order:
+	    int b210_ [3] = { P_(0) + (b_s<<1), P_(1) + b_s     , P_(2) };        //  a1-a7 for
+	    int b201_ [3] = { P_(0) + (b_s<<1), P_(1)           , P_(2) + b_s };   //  children of 0
+	    int b021_ [3] = { P_(0)           , P_(1) + (b_s<<1), P_(2) + b_s };   //  (7 new nodes)
 	    int b211_ [3] = { P_(0) + (b_s<<1), P_(1) + b_s     , P_(2) + b_s };   //
 	    int b121_ [3] = { P_(0) + b_s     , P_(1) + (b_s<<1), P_(2) + b_s };   //
 	    int b221_ [3] = { P_(0) + (b_s<<1), P_(1) + (b_s<<1), P_(2) + b_s };   //
-	    int b102_ [3] = { P_(0) + b_s     , P_(1)           , P_(2) + (b_s<<1) };  //
-	    int b012_ [3] = { P_(0)           , P_(1) + b_s     , P_(2) + (b_s<<1) };  //
-	    int b112_ [3] = { P_(0) + b_s,      P_(1) + b_s     , P_(2) + (b_s<<1) };  //
+	    int b102_ [3] = { P_(0) + b_s     , P_(1)           , P_(2) + (b_s<<1) };  //  bABC, (A,B,C = 0,1,2)
+	    int b012_ [3] = { P_(0)           , P_(1) + b_s     , P_(2) + (b_s<<1) };  //  for all others
+	    int b112_ [3] = { P_(0) + b_s,      P_(1) + b_s     , P_(2) + (b_s<<1) };  //  (12 new nodes)
 	    int b212_ [3] = { P_(0) + (b_s<<1), P_(1) + b_s     , P_(2) + (b_s<<1) };  //
 	    int b122_ [3] = { P_(0) + b_s,      P_(1) + (b_s<<1), P_(2) + (b_s<<1) };  //
-
-// 	    // --- periodic version
-// 	    int b120_ [3] = { P_(0) + b_s,
-// 			      g->PERIODIC[1]*(P_(1) + (b_s<<1))%g->FINEST_MESH[1]+(1-g->PERIODIC[1])*(P_(1) + (b_s<<1)), // b120_[1]
-// 			      P_(2) };
-// 	    int b210_ [3] = { g->PERIODIC[0]*(P_(0) + (b_s<<1))%g->FINEST_MESH[0]+(1-g->PERIODIC[0])*(P_(0) + (b_s<<1)), // b210_[0]
-// 			      P_(1) + b_s,
-// 			      P_(2) };
-// 	    int b201_ [3] = { b210_[0],
-// 			      P_(1),
-// 			      P_(2) + b_s };
-// 	    int b021_ [3] = { P_(0),
-// 			      b120_[1],
-// 			      P_(2) + b_s };
-// 	    int b211_ [3] = { b210_[0],
-// 			      P_(1) + b_s,
-// 			      P_(2) + b_s };
-// 	    int b121_ [3] = { P_(0) + b_s ,
-// 			      b120_[1],
-// 			      P_(2) + b_s };
-// 	    int b221_ [3] = { b210_[0],
-// 			      b120_[1],
-// 			      P_(2) + b_s };
-// 	    int b102_ [3] = { P_(0) + b_s,
-// 			      P_(1),
-// 			      g->PERIODIC[2]*(P_(2) + (b_s<<1))%g->FINEST_MESH[2]+(1-g->PERIODIC[2])*(P_(2) + (b_s<<1)) };  // b102_[2]
-// 	    int b012_ [3] = { P_(0),
-// 			      P_(1) + b_s,
-// 			      b102_[2] };
-// 	    int b112_ [3] = { P_(0) + b_s,
-// 			      P_(1) + b_s,
-// 			      b102_[2] };
-// 	    int b212_ [3] = { b210_[0],
-// 			      P_(1) + b_s,
-// 			      b102_[2] };
-// 	    int b122_ [3] = { P_(0) + b_s,
-// 			      b120_[1],
-// 			      b102_[2] };
-
+#else
+	    // --- periodic version
+	    int b120_ [3] = { P_(0) + b_s,
+			      g->PERIODIC[1]*(P_(1) + (b_s<<1))%g->FINEST_MESH[1]+(1-g->PERIODIC[1])*(P_(1) + (b_s<<1)), // b120_[1]
+			      P_(2) };
+	    int b210_ [3] = { g->PERIODIC[0]*(P_(0) + (b_s<<1))%g->FINEST_MESH[0]+(1-g->PERIODIC[0])*(P_(0) + (b_s<<1)), // b210_[0]
+			      P_(1) + b_s,
+			      P_(2) };
+	    int b201_ [3] = { b210_[0],
+			      P_(1),
+			      P_(2) + b_s };
+	    int b021_ [3] = { P_(0),
+			      b120_[1],
+			      P_(2) + b_s };
+	    int b211_ [3] = { b210_[0],
+			      P_(1) + b_s,
+			      P_(2) + b_s };
+	    int b121_ [3] = { P_(0) + b_s ,
+			      b120_[1],
+			      P_(2) + b_s };
+	    int b221_ [3] = { b210_[0],
+			      b120_[1],
+			      P_(2) + b_s };
+	    int b102_ [3] = { P_(0) + b_s,
+			      P_(1),
+			      g->PERIODIC[2]*(P_(2) + (b_s<<1))%g->FINEST_MESH[2]+(1-g->PERIODIC[2])*(P_(2) + (b_s<<1)) };  // b102_[2]
+	    int b012_ [3] = { P_(0),
+			      P_(1) + b_s,
+			      b102_[2] };
+	    int b112_ [3] = { P_(0) + b_s,
+			      P_(1) + b_s,
+			      b102_[2] };
+	    int b212_ [3] = { b210_[0],
+			      P_(1) + b_s,
+			      b102_[2] };
+	    int b122_ [3] = { P_(0) + b_s,
+			      b120_[1],
+			      b102_[2] };
+#endif
 	    ar_size = 19;
 	    /* 0  a1 */  ar[0] = r->leaves[chi-6];
 	    /* 1  a2 */  ar[1] = r->leaves[chi-5];
@@ -1270,10 +1280,6 @@ void AMR::create_box_tree (const bool flag) {
 
 
 	    if (g->DIM_NUM == 2) {                                                  // 4 new boxes in 2-D
-// 	      box_list.push_front ( Box(ar[2], ar[3]   , ar[4]   , it->p[3] ) );
-// 	      box_list.push_front ( Box(ar[1], ar[2]   , it->p[2], ar[4]    ) );
-// 	      box_list.push_front ( Box(ar[0], it->p[1], ar[2]   , ar[3]    ) );
-// 	      box_list.push_front ( Box(r    , ar[0]   , ar[1]   , ar[2]    ) );
 	      next_box_list.push_back ( Box(r    , ar[0]   , ar[1]   , ar[2]    ) );
 	      next_box_list.push_back ( Box(ar[0], it->p[1], ar[2]   , ar[3]    ) );
 	      next_box_list.push_back ( Box(ar[1], ar[2]   , it->p[2], ar[4]    ) );

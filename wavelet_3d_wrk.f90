@@ -465,6 +465,7 @@ CONTAINS
           END DO
 
        END IF
+       !PAUSE 'in c_diff_fast'
     END IF
 
   END SUBROUTINE c_diff_fast
@@ -512,11 +513,14 @@ CONTAINS
        END DO
     END DO
 
+    !PRINT *, 'j_in=', j_in, 'j_lev=', j_lev, 'j_full=', j_full
+
     !
     !---------- forward transform -----------------------------
     !
 !!$    DO j = j_in-1,2,-1 !@
     DO j = MIN(j_in,j_lev)-1,  MIN(j_in,j_full), -1 !@
+       !PRINT *, 'j=',j, 'calling c_wlt_trns_aux()'
        !
        ! Do the wlt transform for level j
        !

@@ -161,8 +161,9 @@ SUBROUTINE Sij( u, nlocal, s, smod, traceless )
 
   INTEGER, PARAMETER :: meth=1 ! used meth=1 to match calc_vort()
   INTEGER :: i
+  
 
-
+  
   ! du/dxi
   CALL c_diff_fast (u(:,1), du, d2u, j_lev, nlocal ,meth, 10, 1, 1, 1)
   

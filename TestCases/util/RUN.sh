@@ -60,7 +60,8 @@ for ta in $list_ta; do   # list of compilation targets
     cd=`echo $ca | \sed -e "s/\/.*//"`
     \mkdir -p "TestCases/${cd}/results"
 
-    cmd_run gmake WLT_COMPILE_HOSTNAME=$HOSTNAME DB=$da CASE=TestCases/$ca $ta
+    #cmd_run gmake WLT_COMPILE_HOSTNAME=$HOSTNAME DB=$da CASE=TestCases/$ca $ta
+    cmd_run gmake WLT_COMPILE_HOSTNAME=$WLT_COMPILE_HOSTNAME DB=$da CASE=TestCases/$ca $ta
     cr=$?
     if [ $cr -eq 0 ]; then
 	echo -ne "  [OK]    \t"

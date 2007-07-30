@@ -438,7 +438,7 @@ CONTAINS
     CALL RES_READ( it_2, n_integrated_tmp, 1_4 )
     CALL RES_READ( it_2, n_time_levels, 1_4 )
 
-    IF (.FALSE.) THEN
+    IF (.TRUE.) THEN
        PRINT *,'read_solution:'
        
        PRINT *, 'n_prdct=', n_prdct
@@ -462,7 +462,7 @@ CONTAINS
        PRINT *,'n_var_rst_file',n_var_rst_file
        PRINT *,'n_integrated_tmp',n_integrated_tmp
        PRINT *,'n_time_levels',n_time_levels
-       STOP 'io_3d.f90:419'
+       !PAUSE 'io_3d.f90:419'
     END IF
 
     IF(do_read_all_vars) THEN
@@ -597,9 +597,8 @@ CONTAINS
        IF( len_uvars <= card_n_var_save )THEN
           !ALLOCATE (u(1:nwlt,1:len_uvars))
        ELSE
-          PRINT *,'Error in read_solution(). Number of requested variables(',len_uvars,')'
-          PRINT *,'is greater then number of variables saved in this data'
-          PRINT *,'file (',card_n_var_save,'). Exiting ...' 
+          PRINT *,'WARNING: possible error. Number of requested variables (',len_uvars,')'
+          PRINT *,'is greater then number of variables saved in this data file (',card_n_var_save,')'
           !STOP 1
        END IF
     END IF
@@ -1270,6 +1269,11 @@ CONTAINS
     debug_c_diff_fast = 0 ! no debug printouts
     call input_integer ('debug_c_diff_fast',debug_c_diff_fast,'default', &
          'debug_c_diff_fast, 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast.')
+
+    debug_force_wrk_wlt_order = .FALSE. ! db_tree will use its own ordering of wavelets
+    call input_logical ('debug_force_wrk_wlt_order',debug_force_wrk_wlt_order,'default', &
+         'sort db_tree wavelets in db_wrk order (slow, use for debugging only)')
+
 
     !============================ additional nodes ========================================
     additional_nodes_active = .FALSE. ! default value

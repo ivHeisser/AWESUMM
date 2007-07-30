@@ -1042,17 +1042,15 @@ void Forest::interpolate_to_box_h (const Value*const u,   // u(1:nwlt, 1:n_var)
 #endif
 	// interpolate function:
 	// (3rd order, F(1), F(2) and F'(1), F'(2) based)
-	f_tmp[ index_f1 ] =
-	  f_1 + df_1*x - (x*x/s/s)*( 3*(f_1-f_2) + s*(df_2+2*df_1) ) + (x*x*x/s/s/s)*( 2*(f_1-f_2) + s*(df_1+df_2) );
+	f_tmp[ index_f1 ] =  f_1 + df_1*x - (x*x/s/s)*( 3*(f_1-f_2) + s*(df_2+2*df_1) ) + (x*x*x/s/s/s)*( 2*(f_1-f_2) + s*(df_1+df_2) );
 	
-	/* (3rd order, F(1), F(2), F(0), F(2) based, where F(0) and F(2) are from central approximations of F'(1) and F'(2))
-	   f_1*( (x+s)*(s-x)*(3*s-2*x)/3/s/s/s ) +
-	   f_2*( x*(2*s-x)*(2*x+s)/3/s/s/s ) +
-	   x*(s-x)/3/s/s* ( df_1*(2*s-x) - df_2*(x+s) );
-	*/
-	/* (linear, F(1) and F(2) based) 
-	   f_tmp[ index_f1 ] = ((s-x)*f_1 + (x)*f_2)/s;
-	*/
+	// (3rd order, F(1), F(2), F(0), F(2) based, where F(0) and F(2) are from central approximations of F'(1) and F'(2))
+	// f_tmp[ index_f1 ] =  f_1*( (x+s)*(s-x)*(3*s-2*x)/3/s/s/s ) +
+	// f_2*( x*(2*s-x)*(2*x+s)/3/s/s/s ) + x*(s-x)/3/s/s* ( df_1*(2*s-x) - df_2*(x+s) );
+	
+	// (linear, F(1) and F(2) based)
+	// f_tmp[ index_f1 ] = ((s-x)*f_1 + (x)*f_2)/s;
+	
 #ifdef EBUG1
 	printf ("\tinterpolated function f_tmp[%d] = %f\n",index_f1, f_tmp[ index_f1 ]);
 	printf ("\tinterpolated derivatives df_tmp:\n");

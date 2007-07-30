@@ -29,7 +29,7 @@ list_ta="\
 
 # testing the testing suite
 list_ca="SmallVortexArrayTest1/case_small_vortex_array EllipticTest1/case_elliptic_poisson"
-list_ta="int"
+list_ta="wlt_3d"
 #list_db="db_wrk db_lines"
 echo -e "!\n! RUN_lists.txt has been modified inside util/RUN_lists.txt !\n!"
 

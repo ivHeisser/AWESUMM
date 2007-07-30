@@ -1630,6 +1630,7 @@ CONTAINS
     REAL (pr), DIMENSION (ihigh-ilow+1) :: c_diff
     INTEGER(pointer_pr) :: c_pointer, c_pointer1
 
+    PRINT *, 'j_in=', j_in, 'j_lev=', j_lev, 'j_full=', j_full
 
     IF(INT(ID/10) /= 1 ) du = 0.0_pr
     IF(MOD(ID,10) /= 1 ) d2u = 0.0_pr
@@ -1663,6 +1664,7 @@ CONTAINS
     END DO LOOP_JJJ
 
     DO j = j_in,2,-1
+       PRINT *, 'j=',j, 'calling wlt_trns_aux_DB()'
        CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, 1)
     END DO
 !!$
@@ -1675,7 +1677,7 @@ CONTAINS
              IF(ii > 0) THEN
                 DO WHILE(c_pointer /= 0)
                    CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_diff )
-                   IF(ANY(ABS(c_diff) > 1.0e-6_pr) ) THEN 
+                   IF(ANY(ABS(c_diff) > 1.0e-6_pr).AND.j.NE.1 ) THEN 
                       CALL DB_get_id_by_pointer (c_pointer,id1)
                       CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                       WRITE(*,'(I3,3I5,1x,E12.5)') id1,ixyz_DB,c_diff

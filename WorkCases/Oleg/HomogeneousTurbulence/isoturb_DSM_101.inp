@@ -21,8 +21,8 @@ IC_from_file = T    # Do a new run with IC from a restart file
 IC_file_fmt = 0     # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
 
 #IC_filename = 'C:\Oleg_Vasilyev\Research\TURBULENCE_DATA\nc.0'    # initial field on laptop
-#IC_filename = 'data/nc.0.bin'    # initial field on laptop
-IC_filename = 'data/cdsm_101.db_wrk.0000.res'
+IC_filename = 'data/nc.0.res'    # initial field on laptop
+#IC_filename = 'data/cdsm_101.db_wrk.0000.res'
 
 Data_file_format = F    #  T = formatted, F = unformatted
 

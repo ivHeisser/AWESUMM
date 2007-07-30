@@ -1411,7 +1411,7 @@ END FUNCTION user_rhs
       END DO
 	  WRITE(*,'(" ")')	
     END DO
-    PAUSE
+    PAUSE 'in user_stats'
 
   END SUBROUTINE user_stats
 

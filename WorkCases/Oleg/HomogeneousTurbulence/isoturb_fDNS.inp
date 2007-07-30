@@ -20,9 +20,10 @@ IC_restart_station = 0             #  it_start, restart file number to use (NOT 
 IC_from_file = T    # Do a new run with IC from a restart file
 IC_file_fmt = 0     # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
 
-IC_filename = 'C:\Oleg_Vasilyev\Research\TURBULENCE_DATA\nc.0_IC_eps043.0000.res'    # initial field on laptop
+#IC_filename = 'C:\Oleg_Vasilyev\Research\TURBULENCE_DATA\nc.0_IC_eps043.0000.res'    # initial field on laptop
 #IC_filename = 'C:\Oleg_Vasilyev\Research\TURBULENCE_DATA\nc.0'    # initial field on laptop
 #IC_filename = 'nc.0.bin'    # initial field on laptop
+IC_filename = 'data/nc.0.res'
 Data_file_format = F    #  T = formatted, F = unformatted
 
 coord_min =  0.0, 0.0, 0.0 	                #  XMIN, YMIN, ZMIN, etc
@@ -86,6 +87,7 @@ eta = 1.0000000e-04 	#  eta, alpha
 theta = 0.0000000e+01 		#  theta (in degrees) (angle of 2D Burger's equation, ifn=3=> theta is angular velocity)
 theta1 = -4.5000000e+01 	#  theta1 (in degrees) (angle of 2D Burger's equation)
 
+debug_force_wrk_wlt_order = T
 debug_level = 15                #  debug
 debug_c_diff_fast = 1           # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
 diagnostics_elliptic =  F       #  diagnostics_elliptic: If T print full diagnostic for elliptic solver

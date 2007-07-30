@@ -27,6 +27,7 @@ MODULE debug_vars
   LOGICAL, PUBLIC :: debug_zero_allocated_mem ! if true, allocated memory is zeroed out, in some places				  
   LOGICAL   ,SAVE ::  debug_zero_db =.FALSE.  ! explicitly zero all db storage between use  
 
+  LOGICAL, PUBLIC :: debug_force_wrk_wlt_order ! sort db_tree wavelets in db_wrk order (slow, use for debugging only)
   
   PUBLIC :: experimental_feature_stop         ! print experimental warning and terminate
   
