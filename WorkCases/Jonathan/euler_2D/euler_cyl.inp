@@ -133,8 +133,8 @@ xR = 0.40000000000e-00  # xR: right boundary
 
 # Hyperbolic solver variables
 hypermodel = 1		# hypermodel: flag to turn on hyperbolic module
-eps_low = 1.00000e-03	# eps_low: lower bound error threshold
-eps_high = 1.0000e-00	# eps_high: upper bound error threshold
+eps_low = 1.00000e-04	# eps_low: lower bound error threshold
+eps_high = 1.0000e-03	# eps_high: upper bound error threshold
 hyper_mode = 1		# hyper_mode: 0 for non-conservative, 1 for conservative
 min_wall_type = 1,0,0	#  XMIN, YMIN, ZMIN - 1:reflecting wall, 0: evolutionary
 max_wall_type = 0,0,0	#  XMAX, YMAX, ZMAX - 1:reflecting wall, 0: evolutionary

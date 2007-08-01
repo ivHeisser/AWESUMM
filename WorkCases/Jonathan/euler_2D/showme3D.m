@@ -50,7 +50,7 @@ c_wlt_3d( ...
 , 0 ...% el,
 , 0.9 ...% slev,
 , 'visc' ...% plot_comp,
-, 0 ...% station_num,
+, 24 ...% station_num,
 , 0 ...% fignum,
 , [0 0 0 2]...% x0,
 , [[0 1 1]' [0 1 -1]'] ) % n0 
