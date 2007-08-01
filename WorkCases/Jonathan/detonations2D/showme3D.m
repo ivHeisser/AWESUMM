@@ -41,7 +41,8 @@ cd(local_dir)
 
 
 c_wlt_3d( ... 
- 'channel_0800b6.' ... %file,
+'channel_0725_030b2.' ... %file,
+...%'channel_0800b6.' ... %file,
 , [ 0 20] ...% j_range,
 , 0.0 ...% eps,
 , [0]...% bounds,
@@ -51,8 +52,8 @@ c_wlt_3d( ...
 , 0 ...% az,
 , 0 ...% el,
 , 0.9 ...% slev,
-, 'Temperature' ...% plot_comp,
-, 299 ...% station_num,
+, 'visc' ...% plot_comp,
+, 25 ...% station_num,
 , 0 ...% fignum,
 , [0 0 0 2]...% x0,
 , [[0 1 1]' [0 1 -1]'] ) % n0 

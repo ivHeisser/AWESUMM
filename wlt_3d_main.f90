@@ -737,7 +737,7 @@ PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_
 
      END IF
      !
-     ! Calculate any SGS model forcing
+     ! Calculate hyperbolic module variables
      ! 
      IF(hypermodel /= 0) THEN
         IF(ALLOCATED(c_sound))DEALLOCATE(c_sound)
