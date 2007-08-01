@@ -1,0 +1,5 @@
+# Microsoft Developer Studio Generated Dependency File, included by wlt_tree_c.mak
+
+..\read_netcdf.f90 : \
+	"..\netcdf.inc"\
+	
