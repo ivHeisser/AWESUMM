@@ -3,7 +3,9 @@
 ifndef WLT_COMPILE_HOSTNAME
 $(error Please define WLT_COMPILE_HOSTNAME)
 endif
-include ../makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
+#include ../makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
+include ../makefiles.machine_specific/makefile.ifort_gcc.64
+
 
 
 # Define rule to make .o and .cc.o files

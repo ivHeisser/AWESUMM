@@ -30,7 +30,8 @@ COMPLETED = NO
 ifndef WLT_COMPILE_HOSTNAME
 $(error Please define WLT_COMPILE_HOSTNAME)
 endif
-include makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
+#include makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
+include makefiles.machine_specific/makefile.ifort_gcc.64
 
 
 
@@ -176,7 +177,8 @@ OBJ  	=       ${SHARED_OBJ} \
 		fft/fft_util.o additional_nodes.o \
 		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
-		sgs_incompressible.o elliptic_solve_3d.o wlt_FWH.o \
+		sgs_incompressible.o hyperbolic.o \
+		elliptic_solve_3d.o wlt_FWH.o \
 		$(CASE).o $(COBJ_DB) \
 		${EOBJ} io.cc.o io_3d.o \
 		default_util.o time_int_cn.o read_data_wray.o read_init.o \
@@ -342,6 +344,7 @@ tar:
 		./util_3d.f90 ./shared_modules.f90 ./vector_util.f90 \
 		./time_int_krylov_3d.f90 ./wavelet_3d_wrk.f90 \
 		./user_elliptic_IC.f90 ./sgs_incompressible.f90  \
+		./hyperbolic.f90 \
 		./time_integration_meth2_aux.f90 ./time_integration_meth2.f90\
 		./user_case.f90 \
 		./case_isoturb.f90 ./case_vortex_array.f90 ./case_channel.f90 \

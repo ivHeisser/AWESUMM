@@ -119,6 +119,8 @@ PROGRAM wavelet_transform
     REAL (pr), ALLOCATABLE :: u_test(:,:)
     !-----------   DB specific variables -------------------------------
 
+! Module Use Variables
+  REAL (pr), DIMENSION(:), ALLOCATABLE :: c_sound
 
 !!$  REAL (pr) :: r1, r2, ar1(3), ar2(3)
 !!$  r1 = SQRT(2.0_pr)
@@ -177,6 +179,8 @@ PROGRAM wavelet_transform
 
   ! read inputs for SGS model
   IF(sgsmodel > 0) CALL SGS_read_input
+  ! read inputs for hyperbolic module
+  IF(hypermodel > 0) CALL hyper_read_input
 
   !
   ! Finalize reading of inputs.
@@ -203,11 +207,17 @@ PROGRAM wavelet_transform
   ELSE
      CALL SGS_setup(0)
   END IF
+  IF(hypermodel /= 0) THEN
+     CALL hyper_setup(0)
+  END IF
 
   CALL user_setup_pde
 
   IF(sgsmodel /=0) THEN
      CALL SGS_setup(1)
+  END IF
+  IF(hypermodel /= 0) THEN
+     CALL hyper_setup(1)
   END IF
 
   !
@@ -348,6 +358,12 @@ PROGRAM wavelet_transform
      !
      
      IF( n_var_additional > 0 ) CALL user_additional_vars(t, flag ) 
+     IF( hypermodel /= 0 ) THEN
+        IF(ALLOCATED(c_sound))DEALLOCATE(c_sound)
+        ALLOCATE(c_sound(1:nwlt))
+        c_sound = sound_speed(u(1:nwlt,1:n_integrated),n_integrated,nwlt)
+        CALL hyper_additional_vars(u,nwlt,n_var_mom,c_sound,0)
+     END IF
      
      CALL user_scalar_vars( flag ) !update any user defined scalar variables
      
@@ -543,6 +559,12 @@ PROGRAM wavelet_transform
         !
 
         IF( n_var_additional > 0 ) CALL user_additional_vars(t, 0 ) 
+        IF( hypermodel /= 0 ) THEN
+           IF(ALLOCATED(c_sound))DEALLOCATE(c_sound)
+           ALLOCATE(c_sound(1:nwlt))
+           c_sound = sound_speed(u(1:nwlt,1:n_integrated),n_integrated,nwlt)
+           CALL hyper_additional_vars(u,nwlt,n_var_mom,c_sound,0)
+        END IF
 
         CALL user_scalar_vars( 0 ) !update any user defined scalar variables
 
@@ -874,6 +896,16 @@ PROGRAM wavelet_transform
         END IF
 
      END IF
+     !
+     ! Calculate hyperbolic module variables
+     ! 
+     IF(hypermodel /= 0) THEN
+        IF(ALLOCATED(c_sound))DEALLOCATE(c_sound)
+        ALLOCATE(c_sound(1:nwlt))
+        c_sound = sound_speed(u(1:nwlt,1:n_integrated),n_integrated, nwlt)
+        CALL hyper_pre_process(u,nwlt,n_var,c_sound,n_var_mom)
+
+     END IF
 
 
      IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
@@ -949,6 +981,8 @@ PROGRAM wavelet_transform
      !
 
      IF( n_var_additional > 0 ) CALL user_additional_vars( t, 1 ) 
+     IF ( hypermodel > 0 ) CALL hyper_additional_vars &
+          (u(1:nwlt,1:n_var),nwlt,n_var_mom,u(1:nwlt,1)*0.0_pr,1)
 
      CALL user_scalar_vars( 1) !update any user defined scalar variables
 
