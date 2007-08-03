@@ -1456,11 +1456,11 @@ CONTAINS
     INTEGER  :: wlt_type, face_type
     INTEGER :: idim, step_lev, step, step2, inum
     INTEGER, DIMENSION(2*dim)::  ibch
-    REAL(pr) :: max_ug, min_ug, max_us, min_us, max_rm, max_ra, min_rm, min_ra
+!!$    REAL(pr) :: max_ug, min_ug, max_us, min_us, max_rm, max_ra, min_rm, min_ra
 
-    max_ug = 0.0_pr; max_us = 0.0_pr
-    min_ug = 0.0_pr; min_us = 0.0_pr
-    max_rm= 0.0_pr; max_ra= 0.0_pr; min_rm= 0.0_pr; min_ra= 0.0_pr;
+!!$    max_ug = 0.0_pr; max_us = 0.0_pr
+!!$    min_ug = 0.0_pr; min_us = 0.0_pr
+!!$    max_rm= 0.0_pr; max_ra= 0.0_pr; min_rm= 0.0_pr; min_ra= 0.0_pr;
 
     ibch(1:2*dim) = 0
     IF(trnsf_type == 1) ibch(1:2*dim) = ibc(1:2*dim)
@@ -1484,8 +1484,8 @@ CONTAINS
                          ixyz1_DB = ixyz_DB
                          CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
                          
-                         max_rm = MAX(max_rm,c_predict(1))
-                         min_rm = MIN(min_rm,c_predict(1))
+!!$                         max_rm = MAX(max_rm,c_predict(1))
+!!$                         min_rm = MIN(min_rm,c_predict(1))
 
                          i_l(idim) = lh_wlt(low_limit, predict_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
                          i_h(idim) = lh_wlt(high_limit,predict_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
@@ -1495,8 +1495,8 @@ CONTAINS
                             CALL DB_test_node(ixyz1_DB,j_mx,c_pointer1)
                             CALL DB_get_function_by_pointer( c_pointer1, ilow, ihigh, dc_predict )
 
-                            max_ra = MAX(max_ra,dc_predict(1))
-                            min_ra = MIN(min_ra,dc_predict(1))                           
+!!$                            max_ra = MAX(max_ra,dc_predict(1))
+!!$                            min_ra = MIN(min_ra,dc_predict(1))                           
                             
                             c_predict(:) = c_predict(:) &
                                  - wgh_DB(ixpm,ixyz_DB(idim),j,wlt_fmly,trnsf_type,idim) * dc_predict(:) 
@@ -1504,8 +1504,8 @@ CONTAINS
                          c_predict(:) = 0.5_pr*c_predict(:)
                          CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
 
-                         IF (min_ug > c_predict(1)) min_ug = c_predict(1)
-                         IF (max_ug < c_predict(1)) max_ug = c_predict(1)
+!!$                         IF (min_ug > c_predict(1)) min_ug = c_predict(1)
+!!$                         IF (max_ug < c_predict(1)) max_ug = c_predict(1)
 
                          CALL DB_get_next_type_level_node (wlt_type,jj,face_type,c_pointer,c_pointer1,list)
                          c_pointer = c_pointer1
@@ -1538,8 +1538,8 @@ CONTAINS
                          END DO
                          CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
 
-                         IF (min_us > c_predict(1)) min_us = c_predict(1)
-                         IF (max_us < c_predict(1)) max_us = c_predict(1)
+!!$                         IF (min_us > c_predict(1)) min_us = c_predict(1)
+!!$                         IF (max_us < c_predict(1)) max_us = c_predict(1)
 
                          CALL DB_get_next_type_level_node (wlt_type,jj,face_type,c_pointer,c_pointer1,list)
                          c_pointer = c_pointer1
@@ -1578,8 +1578,8 @@ CONTAINS
                          END DO
                          CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
 
-                         IF (min_us > c_predict(1)) min_us = c_predict(1)
-                         IF (max_us < c_predict(1)) max_us = c_predict(1)
+!!$                         IF (min_us > c_predict(1)) min_us = c_predict(1)
+!!$                         IF (max_us < c_predict(1)) max_us = c_predict(1)
 
                          CALL DB_get_next_type_level_node (wlt_type,jj,face_type,c_pointer,c_pointer1,list)
                          c_pointer = c_pointer1
@@ -1613,8 +1613,8 @@ CONTAINS
                          END DO
                          CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
 
-                         IF (min_ug > c_predict(1)) min_ug = c_predict(1)
-                         IF (max_ug < c_predict(1)) max_ug = c_predict(1)
+!!$                         IF (min_ug > c_predict(1)) min_ug = c_predict(1)
+!!$                         IF (max_ug < c_predict(1)) max_ug = c_predict(1)
 
                          CALL DB_get_next_type_level_node (wlt_type,jj,face_type,c_pointer,c_pointer1,list)
                          c_pointer = c_pointer1
@@ -1626,16 +1626,16 @@ CONTAINS
        END DO
     END IF
 
-    PRINT *, '  inside wlt_trns_aux_DB: flag=', flag
-    IF (flag < 0) THEN
-       PRINT *, '  min/max update_inv  =', min_us, max_us
-       PRINT *, '  min/max predict_inv =', min_ug, max_ug
-    ELSE
-       PRINT *, '  min/max predict =', min_ug, max_ug
-       PRINT *, '  min/max update  =', min_us, max_us
-       PRINT *, '   (prdct) GET main min/max = ', min_rm, max_rm
-       PRINT *, '   (prdct) GET aux  min/max = ', min_ra, max_ra
-    END IF
+!!$    PRINT *, '  inside wlt_trns_aux_DB: flag=', flag
+!!$    IF (flag < 0) THEN
+!!$       PRINT *, '  min/max update_inv  =', min_us, max_us
+!!$       PRINT *, '  min/max predict_inv =', min_ug, max_ug
+!!$    ELSE
+!!$       PRINT *, '  min/max predict =', min_ug, max_ug
+!!$       PRINT *, '  min/max update  =', min_us, max_us
+!!$       PRINT *, '   (prdct) GET main min/max = ', min_rm, max_rm
+!!$       PRINT *, '   (prdct) GET aux  min/max = ', min_ra, max_ra
+!!$    END IF
 
   END SUBROUTINE wlt_trns_aux_DB
 
@@ -1684,10 +1684,10 @@ CONTAINS
     INTEGER :: trnsf_type, wlt_fmly
     INTEGER :: wlt_type, face_type, ii, id1
     REAL (pr), DIMENSION (ihigh-ilow+1) :: c_diff
-    REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1) :: u_tmp
+!!$    REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1) :: u_tmp
     INTEGER(pointer_pr) :: c_pointer, c_pointer1
 
-    PRINT *, 'j_in=', j_in, 'j_lev=', j_lev, 'j_full=', j_full
+!!$    PRINT *, 'j_in=', j_in, 'j_lev=', j_lev, 'j_full=', j_full
 
     IF(INT(ID/10) /= 1 ) du = 0.0_pr
     IF(MOD(ID,10) /= 1 ) d2u = 0.0_pr
@@ -1696,7 +1696,7 @@ CONTAINS
     trnsf_type = 0
 
     CALL  write_DB (u, nlocal, ilow, ihigh, j_in)
-    CALL count_DB
+!!$    CALL count_DB
 
 !!$    PRINT *, 'Checking active nodes sig list before transfrom'
 !!$    LOOP_JJJ: DO j = 1, j_mx
@@ -1722,12 +1722,12 @@ CONTAINS
 !!$    END DO LOOP_JJJ
 
     DO j = j_in,2,-1
-       PRINT *, 'j=',j, 'calling wlt_trns_aux_DB(), ilow/ihigh=', ilow, ihigh
-       PRINT *, 'MIN/MAXVAL(ABS(u))=', MINVAL(ABS(u)), MAXVAL(ABS(u))
-       u_tmp = 0.0_pr
+!!$       PRINT *, 'j=',j, 'calling wlt_trns_aux_DB(), ilow/ihigh=', ilow, ihigh
+!!$       PRINT *, 'MIN/MAXVAL(ABS(u))=', MINVAL(ABS(u)), MAXVAL(ABS(u))
+!!$       u_tmp = 0.0_pr
        CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, 1)
-       CALL read_DB (u_tmp, nlocal, ilow, ihigh, j_in)
-       PRINT *, 'MIN/MAXVAL(ABS(u))=', MINVAL(ABS(u_tmp)), MAXVAL(ABS(u_tmp))
+!!$       CALL read_DB (u_tmp, nlocal, ilow, ihigh, j_in)
+!!$       PRINT *, 'MIN/MAXVAL(ABS(u))=', MINVAL(ABS(u_tmp)), MAXVAL(ABS(u_tmp))
     END DO
 !!$
     ! WRONG results out ofg here

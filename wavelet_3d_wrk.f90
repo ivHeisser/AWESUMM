@@ -500,9 +500,8 @@ CONTAINS
     INTEGER :: ibndr, ishift
     INTEGER :: wlt_fmly, trnsf_type, cntr
 
-    PRINT *, 'j_full set to 1'
-    j_full = 1
-    !wrk = 0.0_pr
+!!$    PRINT *, 'j_full set to 1'
+!!$    j_full = 1
 
     wlt_fmly = MOD(meth,2) 
     trnsf_type = 0
@@ -519,26 +518,26 @@ CONTAINS
        END DO
     END DO
 
-    PRINT *, 'j_in=', j_in, 'j_lev=', j_lev, 'j_full=', j_full
-    PRINT *, '# wrk values set:', cntr
+!!$    PRINT *, 'j_in=', j_in, 'j_lev=', j_lev, 'j_full=', j_full
+!!$    PRINT *, '# wrk values set:', cntr
 
     !
     !---------- forward transform -----------------------------
     !
 !!$    DO j = j_in-1,2,-1 !@
     DO j = MIN(j_in,j_lev)-1,  MIN(j_in,j_full), -1 !@
-       PRINT *, 'j=',j, 'calling c_wlt_trns_aux()'
+!!$       PRINT *, 'j=',j, 'calling c_wlt_trns_aux()'
        !
        ! Do the wlt transform for level j
        !
-       PRINT *, 'MIN/MAXVAL(ABS(wrk))=', MINVAL(ABS(wrk)), MAXVAL(ABS(wrk))
-       PRINT *, 'MIN/MAXVAL(u))=', MINVAL(ABS(u(:,do_ie))), MAXVAL(ABS(u(:,do_ie)))
+!!$       PRINT *, 'MIN/MAXVAL(ABS(wrk))=', MINVAL(ABS(wrk)), MAXVAL(ABS(wrk))
+!!$       PRINT *, 'MIN/MAXVAL(u))=', MINVAL(ABS(u(:,do_ie))), MAXVAL(ABS(u(:,do_ie)))
        call c_wlt_trns_aux(MAXVAL(nxyz), dim , j, j_lev, nxyz,&
             lvxyz_odd(:,:,wlt_fmly,trnsf_type),  nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), &
             lvxyz_even(:,:,wlt_fmly,trnsf_type), nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
             n_prdct, n_updt, wgh_prdct, wgh_updt, wlt_fmly, trnsf_type,  wrk ,jd, prd, WLT_TRNS_FWD )
-       PRINT *, 'MIN/MAXVAL(ABS(wrk))=', MINVAL(ABS(wrk)), MAXVAL(ABS(wrk))
-       PRINT *, 'MIN/MAXVAL(u))=', MINVAL(ABS(u(:,do_ie))), MAXVAL(ABS(u(:,do_ie)))
+!!$       PRINT *, 'MIN/MAXVAL(ABS(wrk))=', MINVAL(ABS(wrk)), MAXVAL(ABS(wrk))
+!!$       PRINT *, 'MIN/MAXVAL(u))=', MINVAL(ABS(u(:,do_ie))), MAXVAL(ABS(u(:,do_ie)))
     END DO
 
     !
@@ -3412,11 +3411,11 @@ CONTAINS
     INTEGER :: ixyz(3),ixyzp(3), ixyz2
     INTEGER :: idim, i
     REAL (pr) :: c_predict
-    REAL(pr) :: max_ug, min_ug, max_us, min_us, max_rm, max_ra, min_rm, min_ra
+!!$    REAL(pr) :: max_ug, min_ug, max_us, min_us, max_rm, max_ra, min_rm, min_ra
 
-    max_ug = 0.0_pr; max_us = 0.0_pr
-    min_ug = 0.0_pr; min_us = 0.0_pr
-    max_rm= 0.0_pr; max_ra= 0.0_pr; min_rm= 0.0_pr; min_ra= 0.0_pr;
+!!$    max_ug = 0.0_pr; max_us = 0.0_pr
+!!$    min_ug = 0.0_pr; min_us = 0.0_pr
+!!$    max_rm= 0.0_pr; max_ra= 0.0_pr; min_rm= 0.0_pr; min_ra= 0.0_pr;
 
     !PRINT *, wgh_updt
     !STOP '-----aa----'
@@ -3455,8 +3454,8 @@ CONTAINS
                 c_predict = c_predict + wgh_prdct(ixpm,ixyz(idim),j,wlt_fmly,trnsf_type,idim) * wrk(ixyzp(1),ixyzp(2),ixyzp(3))
 
                 
-                max_ra = MAX(max_ra,wrk(ixyzp(1),ixyzp(2),ixyzp(3)))
-                min_ra = MIN(min_ra,wrk(ixyzp(1),ixyzp(2),ixyzp(3)))
+!!$                max_ra = MAX(max_ra,wrk(ixyzp(1),ixyzp(2),ixyzp(3)))
+!!$                min_ra = MIN(min_ra,wrk(ixyzp(1),ixyzp(2),ixyzp(3)))
 
 !!$PRINT *,'wrkixpm,j,trnsf_type,idim',ixpm,j,trnsf_type,idim
 !!$WRITE(*,'("fwdodd    indx ",I3.3 ,",",I3.3,",",I3.3 ," wgh_prdct ",e15.6,", line(indx)", e15.6)')&
@@ -3464,8 +3463,8 @@ CONTAINS
              END DO
              wrk(ixyz(1),ixyz(2),ixyz(3)) = 0.5_pr*(wrk(ixyz(1),ixyz(2),ixyz(3)) - c_predict)
 
-             IF (min_ug > wrk(ixyz(1),ixyz(2),ixyz(3))) min_ug = wrk(ixyz(1),ixyz(2),ixyz(3))
-             IF (max_ug < wrk(ixyz(1),ixyz(2),ixyz(3))) max_ug = wrk(ixyz(1),ixyz(2),ixyz(3))
+!!$             IF (min_ug > wrk(ixyz(1),ixyz(2),ixyz(3))) min_ug = wrk(ixyz(1),ixyz(2),ixyz(3))
+!!$             IF (max_ug < wrk(ixyz(1),ixyz(2),ixyz(3))) max_ug = wrk(ixyz(1),ixyz(2),ixyz(3))
 
              !PRINT *, 'trns odd aftr', ixyz,  wrk(ixyz(1),ixyz(2),ixyz(3)),c_predict
           END DO
@@ -3492,8 +3491,8 @@ CONTAINS
                 ixyzp(idim) = (1-prd(idim))*ixyzp(idim)+prd(idim)*MOD(ixyzp(idim)+9*nxyz(idim),nxyz(idim))
                 c_predict = c_predict + wgh_updt(ixpm,ixyz(idim),j,wlt_fmly,trnsf_type,idim) * wrk(ixyzp(1),ixyzp(2),ixyzp(3))
 
-                max_ra = MAX(max_ra,wrk(ixyzp(1),ixyzp(2),ixyzp(3)))
-                min_ra = MIN(min_ra,wrk(ixyzp(1),ixyzp(2),ixyzp(3)))
+!!$                max_ra = MAX(max_ra,wrk(ixyzp(1),ixyzp(2),ixyzp(3)))
+!!$                min_ra = MIN(min_ra,wrk(ixyzp(1),ixyzp(2),ixyzp(3)))
 
 
 !!$WRITE(*,'("fwdeven    indx ",I3.3  ,",",I3.3,",",I3.3," wgh_updt ",f10.4,", line(indx)",f10.4 )')&
@@ -3502,8 +3501,8 @@ CONTAINS
              END DO
              wrk(ixyz(1),ixyz(2),ixyz(3)) = wrk(ixyz(1),ixyz(2),ixyz(3)) + c_predict
 
-             IF (min_us > wrk(ixyz(1),ixyz(2),ixyz(3))) min_us = wrk(ixyz(1),ixyz(2),ixyz(3))
-             IF (max_us < wrk(ixyz(1),ixyz(2),ixyz(3))) max_us = wrk(ixyz(1),ixyz(2),ixyz(3))
+!!$             IF (min_us > wrk(ixyz(1),ixyz(2),ixyz(3))) min_us = wrk(ixyz(1),ixyz(2),ixyz(3))
+!!$             IF (max_us < wrk(ixyz(1),ixyz(2),ixyz(3))) max_us = wrk(ixyz(1),ixyz(2),ixyz(3))
 
              !PRINT *, 'trns even aftr', ixyz, wrk(ixyz(1),ixyz(2),ixyz(3)), c_predict
           END DO
@@ -3612,16 +3611,16 @@ CONTAINS
        stop
     ENDIF
     !PRINT *,'LEAVING Entering c_wlt_trns_aux'
-    PRINT *,'  inside c_wlt_trns_aux: flag=',i_coef
-    IF (i_coef < 0) THEN
-       PRINT *, '  min/max update_inv  =', min_us, max_us
-       PRINT *, '  min/max predict_inv =', min_ug, max_ug
-    ELSE
-       PRINT *, '  min/max predict =', min_ug, max_ug
-       PRINT *, '  min/max update  =', min_us, max_us
-       PRINT *, '   (prdct) GET main min/max = ', min_rm, max_rm
-       PRINT *, '   (prdct) GET aux  min/max = ', min_ra, max_ra
-    END IF
+!!$    PRINT *,'  inside c_wlt_trns_aux: flag=',i_coef
+!!$    IF (i_coef < 0) THEN
+!!$       PRINT *, '  min/max update_inv  =', min_us, max_us
+!!$       PRINT *, '  min/max predict_inv =', min_ug, max_ug
+!!$    ELSE
+!!$       PRINT *, '  min/max predict =', min_ug, max_ug
+!!$       PRINT *, '  min/max update  =', min_us, max_us
+!!$       PRINT *, '   (prdct) GET main min/max = ', min_rm, max_rm
+!!$       PRINT *, '   (prdct) GET aux  min/max = ', min_ra, max_ra
+!!$    END IF
 
   END SUBROUTINE c_wlt_trns_aux
 
