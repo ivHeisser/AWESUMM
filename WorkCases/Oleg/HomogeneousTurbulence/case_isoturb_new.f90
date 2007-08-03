@@ -1366,8 +1366,10 @@ END FUNCTION user_rhs
     END DO
     uprime =SQRT(SUM( dA*Smod)/sumdA/3.0_pr)
     KE_av = 0.5_pr*SUM( dA*Smod)/sumdA
-    !CALL Sij( u(1:nwlt,1:dim) ,nwlt, S_ij(:,1:6), Smod, .FALSE. )
-	S_ij=1.0_pr
+
+    CALL Sij( u(1:nwlt,1:dim) ,nwlt, S_ij(:,1:6), Smod, .FALSE. )
+    !S_ij=1.0_pr
+
     resolved_diss_av = SUM( dA*nu* Smod**2 )/sumdA
     Smod = 0.0_pr
     DO idim = 1,dim
@@ -1385,6 +1387,7 @@ END FUNCTION user_rhs
     WRITE(*,'("*  <DISS>=",E12.5," <KE>=",E12.5," <Cf>=",E12.5,12x,"*")') resolved_diss_av, KE_av, Cf0
     WRITE(*,'("***********************************************************************")')
     WRITE(*,'(" ")')
+    PRINT *, 'Re_taylor=',Ret
 
     ! Derivative in x
 	A=0.0_pr

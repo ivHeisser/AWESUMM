@@ -288,7 +288,7 @@ PROGRAM wavelet_transform
      !
      ! Initialize the field database
      !
-     j_lev_a = j_lev ! j_lev taken from restart fil
+     j_lev_a = j_lev ! j_lev taken from restart file
 
      CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
           j_lev_old, j_lev_a, j_mn, j_mx , MAXVAL(nxyz) , nxyz, &
@@ -301,16 +301,16 @@ PROGRAM wavelet_transform
      !* Inverse wavelet transfrom to physical space to modify IC
      !************************************************************
      DO i=1,n_var
-        WRITE (*,'("MAXVAL(ABS(u_in(:),",I2,"))=",E12.5)') i, MAXVAL(ABS(u(:,i)))
+        WRITE (*,'("MAXVAL(ABS(u_in(:),",I2,"))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
      END DO
      
      CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
           nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)
 
      DO i=1,n_var
-        WRITE (*,'("MAXVAL(ABS(u_out(:),",I2,"))=",E12.5)') i, MAXVAL(ABS(u(:,i)))
+        WRITE (*,'("MAXVAL(ABS(u_out(:),",I2,"))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
      END DO
-     
+
      IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
         !--Set up mask
         IF(ALLOCATED(penal)) DEALLOCATE (penal)
@@ -330,7 +330,7 @@ PROGRAM wavelet_transform
      !debug
      PRINT *,'Field var stats, After user_initial_conditions'
      DO i=1,n_var
-        WRITE(*,'(" MINMAX(u_i) ", A, 2(es15.8,1X) )' ) u_variable_names(i), MINVAL(u(:,i)),MAXVAL(u(:,i))
+        WRITE(*,'(" MINMAX(u_i) ", A, 2(es22.15,1X) )' ) u_variable_names(i), MINVAL(u(:,i)),MAXVAL(u(:,i))
         WRITE(*,'(" ")' )
      END DO
      !end debug 
@@ -355,14 +355,14 @@ PROGRAM wavelet_transform
           n_var_index(:), scl, scl_fltwt)
 
      DO i=1,n_var
-        WRITE (*,'("MAXVAL(ABS(u_in(:),",I2,"))=",E12.5)') i, MAXVAL(ABS(u(:,i)))
+        WRITE (*,'("MAXVAL(ABS(u_in(:),",I2,"))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
      END DO
      
      CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,flag), n_var_adapt(:,flag), .TRUE., .FALSE.,&
           nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
 
      DO i=1,n_var
-        WRITE (*,'("MAXVAL(ABS(u_out(:),",I2,"))=",E12.5)') i, MAXVAL(ABS(u(:,i)))
+        WRITE (*,'("MAXVAL(ABS(u_out(:),",I2,"))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
      END DO
      
      !
@@ -395,7 +395,7 @@ PROGRAM wavelet_transform
      PRINT *, 'nwlt=',nwlt
      DO i=1,n_var
         !WRITE(*,'(" ||u_i||L2   ", A, es15.8)' ) u_variable_names(i), SQRT ( SUM( (u(:,i)**2)*dA )/ sumdA  )
-        WRITE(*,'(" MINMAX(u_i) ", A, 2(es15.8,1X) )' ) u_variable_names(i), MINVAL(u(:,i)),MAXVAL(u(:,i))
+        WRITE(*,'(" MINMAX(u_i) ", A, 2(es22.15,1X) )' ) u_variable_names(i), MINVAL(u(:,i)),MAXVAL(u(:,i))
         WRITE(*,'(" ")' )
      END DO
 
@@ -522,6 +522,7 @@ PROGRAM wavelet_transform
         ! what about the scales no model or cvs cases.. we still want the run time stats..
         IF(print_SGS_stats .OR. sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, 0)
         CALL user_stats(u, j_mn, 0)
+        pause
 
         !
         ! Check Exact Solution if it exists before adapting grid. This will always show zero in the case  

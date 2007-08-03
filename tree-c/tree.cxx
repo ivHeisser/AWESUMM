@@ -1399,7 +1399,8 @@ void Forest::clean_the_forest ()
     path_cindex [0] = 0;                                        // ...
     Node *node = path_node [0];
     if ( (path_node[0]->id == may_be_deleted_id) ||                 // treat tree roots
-	 (path_node[0]->id == intermediate_id) ) {
+	 (path_node[0]->id == intermediate_id) ||
+	 (path_node[0]->id == old_id) ) {
       if (path_node[0]->tlp != 0)
 	path_node[0]->tlp->tlp_node_exclude (path_node[0]);
       path_node[0]->id = intermediate_id;
@@ -1418,7 +1419,7 @@ void Forest::clean_the_forest ()
 	node = node->leaves [ci];
       } else {
 	if ( (totc == 0) && ((node->id == may_be_deleted_id)
-			     || (node->id == intermediate_id)) ) {
+			     || (node->id == intermediate_id)|| (node->id == old_id)) ) {
 #ifdef xgraphics
 	  XG->xclear_node (node->ii, node->my_level);
 #endif

@@ -1026,7 +1026,7 @@ CONTAINS
     INTEGER :: i, ii
     INTEGER :: idim, step, step2
     INTEGER, DIMENSION(2*dim)::  ibch
-    INTEGER  :: id 
+    INTEGER  :: id
 
 
     !Oleg: 04/06/2006 need to fix to accomodate wlt_fmly like it was done in wrk database
@@ -1100,13 +1100,14 @@ CONTAINS
     USE wlt_vars
     USE debug_vars
     IMPLICIT NONE
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1, c_pointer_tmp
     INTEGER :: j, j_d, jj, step_jj
     INTEGER :: wlt_type, face_type, list 
     INTEGER :: ii, ipm
     INTEGER :: idim
     INTEGER, DIMENSION(1:dim)::  jxyz
-    INTEGER  :: id, num
+    INTEGER  :: id, num, tmp_i(5)
+    REAL(pr) :: tmp_r(5)
     LOGICAL :: lchk
 
     CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list
@@ -1142,7 +1143,7 @@ CONTAINS
                             ixyz1_DB(idim) = (1-prd_DB(idim))*ipm+prd_DB(idim)*MOD(ipm+9*nxyz_DB(idim),nxyz_DB(idim))
                             ! if this point is active and this point is not the point ixyz(idim) that we are looking at
                             CALL DB_test_node ( ixyz1_DB, j_mx, c_pointer1 )
-                            IF(c_pointer1 > 0 .AND. ixyz1_DB(idim) /= ixyz_DB(idim) ) THEN
+                            IF(c_pointer1 /= 0 .AND. ixyz1_DB(idim) /= ixyz_DB(idim) ) THEN
                                CALL DB_get_id_by_pointer ( c_pointer1, id )
                                IF(IBITS(id,pos_sig,pos_adj-pos_sig+1) /= 0 ) lchk = .FALSE.
                             END IF
@@ -1159,7 +1160,21 @@ CONTAINS
                          DO ipm = MINVAL(lh_diff(:,1:2,low_limit ,jj,ixyz_DB(idim),idim)),MAXVAL(lh_diff(:,1:2,high_limit,jj,ixyz_DB(idim),idim))
                             ixyz1_DB(idim) = (1-prd_DB(idim))*(ixyz_DB(idim)+ipm*step_jj) &
                                  + prd_DB(idim)*MOD(ixyz_DB(idim)+ipm*step_jj+9*nxyz_DB(idim),nxyz_DB(idim))
+                            
+                            CALL DB_test_node ( ixyz1_DB, j_mx, c_pointer_tmp )
+                            
                             CALL set_id(ixyz1_DB,j_mx,pos_gho,beg_list)
+
+!!$                            IF (c_pointer_tmp.EQ.0) THEN
+!!$                               CALL DB_test_node ( ixyz1_DB, j_mx, c_pointer_tmp )
+!!$                               PRINT *, 'just added new ghost node:', ixyz1_DB
+!!$                               CALL DB_get_ifunction_by_pointer( c_pointer_tmp, nvarI_jD, nvarI_jD, tmp_i )
+!!$                               PRINT *, 'integers:', tmp_i
+!!$                               CALL DB_get_function_by_pointer( c_pointer_tmp, 1, 5, tmp_r )
+!!$                               PRINT *, 'reals:', tmp_r
+!!$                               PAUSE
+!!$                            END IF
+
                          END DO
                       END DO
                    END DO
@@ -1441,6 +1456,11 @@ CONTAINS
     INTEGER  :: wlt_type, face_type
     INTEGER :: idim, step_lev, step, step2, inum
     INTEGER, DIMENSION(2*dim)::  ibch
+    REAL(pr) :: max_ug, min_ug, max_us, min_us, max_rm, max_ra, min_rm, min_ra
+
+    max_ug = 0.0_pr; max_us = 0.0_pr
+    min_ug = 0.0_pr; min_us = 0.0_pr
+    max_rm= 0.0_pr; max_ra= 0.0_pr; min_rm= 0.0_pr; min_ra= 0.0_pr;
 
     ibch(1:2*dim) = 0
     IF(trnsf_type == 1) ibch(1:2*dim) = ibc(1:2*dim)
@@ -1463,6 +1483,10 @@ CONTAINS
                          CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                          ixyz1_DB = ixyz_DB
                          CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
+                         
+                         max_rm = MAX(max_rm,c_predict(1))
+                         min_rm = MIN(min_rm,c_predict(1))
+
                          i_l(idim) = lh_wlt(low_limit, predict_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
                          i_h(idim) = lh_wlt(high_limit,predict_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
                          DO ixpm = i_l(idim),i_h(idim)
@@ -1470,11 +1494,19 @@ CONTAINS
                             ixyz1_DB(idim) = (1-prd_DB(idim))*ixyz1_DB(idim) + prd_DB(idim)*MOD(ixyz1_DB(idim)+9*nxyz_DB(idim),nxyz_DB(idim))
                             CALL DB_test_node(ixyz1_DB,j_mx,c_pointer1)
                             CALL DB_get_function_by_pointer( c_pointer1, ilow, ihigh, dc_predict )
+
+                            max_ra = MAX(max_ra,dc_predict(1))
+                            min_ra = MIN(min_ra,dc_predict(1))                           
+                            
                             c_predict(:) = c_predict(:) &
                                  - wgh_DB(ixpm,ixyz_DB(idim),j,wlt_fmly,trnsf_type,idim) * dc_predict(:) 
                          END DO
                          c_predict(:) = 0.5_pr*c_predict(:)
                          CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
+
+                         IF (min_ug > c_predict(1)) min_ug = c_predict(1)
+                         IF (max_ug < c_predict(1)) max_ug = c_predict(1)
+
                          CALL DB_get_next_type_level_node (wlt_type,jj,face_type,c_pointer,c_pointer1,list)
                          c_pointer = c_pointer1
                       END DO
@@ -1505,6 +1537,10 @@ CONTAINS
                                  + wgh_DB(ixpm,ixyz_DB(idim),j,wlt_fmly,trnsf_type,idim) * dc_predict(:) 
                          END DO
                          CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
+
+                         IF (min_us > c_predict(1)) min_us = c_predict(1)
+                         IF (max_us < c_predict(1)) max_us = c_predict(1)
+
                          CALL DB_get_next_type_level_node (wlt_type,jj,face_type,c_pointer,c_pointer1,list)
                          c_pointer = c_pointer1
                       END DO
@@ -1529,6 +1565,7 @@ CONTAINS
                          ixyz1_DB = ixyz_DB
                          ! Find previous (i_l) and next (i_h) point in each direction
                          CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
+
                          i_l(idim) = lh_wlt(low_limit, update_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
                          i_h(idim) = lh_wlt(high_limit,update_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
                          DO ixpm = i_l(idim),i_h(idim)
@@ -1540,6 +1577,10 @@ CONTAINS
                                  - wgh_DB(ixpm,ixyz_DB(idim),j,wlt_fmly,trnsf_type,idim) * dc_predict(:) 
                          END DO
                          CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
+
+                         IF (min_us > c_predict(1)) min_us = c_predict(1)
+                         IF (max_us < c_predict(1)) max_us = c_predict(1)
+
                          CALL DB_get_next_type_level_node (wlt_type,jj,face_type,c_pointer,c_pointer1,list)
                          c_pointer = c_pointer1
                       END DO
@@ -1571,6 +1612,10 @@ CONTAINS
                                  + wgh_DB(ixpm,ixyz_DB(idim),j,wlt_fmly,trnsf_type,idim) * dc_predict(:) 
                          END DO
                          CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
+
+                         IF (min_ug > c_predict(1)) min_ug = c_predict(1)
+                         IF (max_ug < c_predict(1)) max_ug = c_predict(1)
+
                          CALL DB_get_next_type_level_node (wlt_type,jj,face_type,c_pointer,c_pointer1,list)
                          c_pointer = c_pointer1
                       END DO
@@ -1579,6 +1624,17 @@ CONTAINS
              END DO
           END DO predict_inv
        END DO
+    END IF
+
+    PRINT *, '  inside wlt_trns_aux_DB: flag=', flag
+    IF (flag < 0) THEN
+       PRINT *, '  min/max update_inv  =', min_us, max_us
+       PRINT *, '  min/max predict_inv =', min_ug, max_ug
+    ELSE
+       PRINT *, '  min/max predict =', min_ug, max_ug
+       PRINT *, '  min/max update  =', min_us, max_us
+       PRINT *, '   (prdct) GET main min/max = ', min_rm, max_rm
+       PRINT *, '   (prdct) GET aux  min/max = ', min_ra, max_ra
     END IF
 
   END SUBROUTINE wlt_trns_aux_DB
@@ -1628,6 +1684,7 @@ CONTAINS
     INTEGER :: trnsf_type, wlt_fmly
     INTEGER :: wlt_type, face_type, ii, id1
     REAL (pr), DIMENSION (ihigh-ilow+1) :: c_diff
+    REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1) :: u_tmp
     INTEGER(pointer_pr) :: c_pointer, c_pointer1
 
     PRINT *, 'j_in=', j_in, 'j_lev=', j_lev, 'j_full=', j_full
@@ -1639,83 +1696,88 @@ CONTAINS
     trnsf_type = 0
 
     CALL  write_DB (u, nlocal, ilow, ihigh, j_in)
+    CALL count_DB
 
-    PRINT *, 'Checking active nodes sig list before transfrom'
-    LOOP_JJJ: DO j = 1, j_mx
-       DO wlt_type = MIN(j-1,1),2**dim - 1
-          DO face_type = 0, 3**dim - 1
-             CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
-             IF(ii > 0) THEN
-                DO WHILE(c_pointer /= 0)
-                   CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_diff )
-                   IF(ANY(ABS(c_diff-1.0_pr) > 1.0e-6_pr) ) THEN 
-                      CALL DB_get_id_by_pointer (c_pointer,id1)
-                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
-                      WRITE(*,'(I3,3I5,1x,E12.5)') id1,ixyz_DB,c_diff
-!!$                      PRINT *, 'c_diff:',j, wlt_type, face_type, ixyz_DB, c_pointer
-!!$                      PRINT *, 'id:',id1, c_diff
-                  END IF
-                   CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
-                   c_pointer = c_pointer1
-                END DO
-             END IF
-          END DO
-       END DO
-    END DO LOOP_JJJ
+!!$    PRINT *, 'Checking active nodes sig list before transfrom'
+!!$    LOOP_JJJ: DO j = 1, j_mx
+!!$       DO wlt_type = MIN(j-1,1),2**dim - 1
+!!$          DO face_type = 0, 3**dim - 1
+!!$             CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
+!!$             IF(ii > 0) THEN
+!!$                DO WHILE(c_pointer /= 0)
+!!$                   CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_diff )
+!!$                   IF(ANY(ABS(c_diff-1.0_pr) > 1.0e-6_pr) ) THEN 
+!!$                      CALL DB_get_id_by_pointer (c_pointer,id1)
+!!$                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
+!!$                      WRITE(*,'(I3,3I5,1x,E12.5)') id1,ixyz_DB,c_diff
+!!$!                      PRINT *, 'c_diff:',j, wlt_type, face_type, ixyz_DB, c_pointer
+!!$!                      PRINT *, 'id:',id1, c_diff
+!!$                  END IF
+!!$                   CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+!!$                   c_pointer = c_pointer1
+!!$                END DO
+!!$             END IF
+!!$          END DO
+!!$       END DO
+!!$    END DO LOOP_JJJ
 
     DO j = j_in,2,-1
-       PRINT *, 'j=',j, 'calling wlt_trns_aux_DB()'
+       PRINT *, 'j=',j, 'calling wlt_trns_aux_DB(), ilow/ihigh=', ilow, ihigh
+       PRINT *, 'MIN/MAXVAL(ABS(u))=', MINVAL(ABS(u)), MAXVAL(ABS(u))
+       u_tmp = 0.0_pr
        CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, 1)
+       CALL read_DB (u_tmp, nlocal, ilow, ihigh, j_in)
+       PRINT *, 'MIN/MAXVAL(ABS(u))=', MINVAL(ABS(u_tmp)), MAXVAL(ABS(u_tmp))
     END DO
 !!$
     ! WRONG results out ofg here
-    PRINT *, 'Checking active nodes sig list'
-    LOOP_J: DO j = 1, j_mx
-       DO wlt_type = MIN(j-1,1),2**dim - 1
-          DO face_type = 0, 3**dim - 1
-             CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
-             IF(ii > 0) THEN
-                DO WHILE(c_pointer /= 0)
-                   CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_diff )
-                   IF(ANY(ABS(c_diff) > 1.0e-6_pr).AND.j.NE.1 ) THEN 
-                      CALL DB_get_id_by_pointer (c_pointer,id1)
-                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
-                      WRITE(*,'(I3,3I5,1x,E12.5)') id1,ixyz_DB,c_diff
-!!$                      PRINT *, 'c_diff:',j, wlt_type, face_type, ixyz_DB, c_pointer
-!!$                      PRINT *, 'id:',id1, c_diff
-                  END IF
-                   CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
-                   c_pointer = c_pointer1
-                END DO
-             END IF
-          END DO
-       END DO
-    END DO LOOP_J
+!!$    PRINT *, 'Checking active nodes sig list'
+!!$    LOOP_J: DO j = 1, j_mx
+!!$       DO wlt_type = MIN(j-1,1),2**dim - 1
+!!$          DO face_type = 0, 3**dim - 1
+!!$             CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
+!!$             IF(ii > 0) THEN
+!!$                DO WHILE(c_pointer /= 0)
+!!$                   CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_diff )
+!!$                   IF(ANY(ABS(c_diff) > 1.0e-6_pr).AND.j.NE.1 ) THEN 
+!!$                      CALL DB_get_id_by_pointer (c_pointer,id1)
+!!$                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
+!!$                      WRITE(*,'(I3,3I5,1x,E12.5)') id1,ixyz_DB,c_diff
+!!$!                      PRINT *, 'c_diff:',j, wlt_type, face_type, ixyz_DB, c_pointer
+!!$!                      PRINT *, 'id:',id1, c_diff
+!!$                  END IF
+!!$                   CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+!!$                   c_pointer = c_pointer1
+!!$                END DO
+!!$             END IF
+!!$          END DO
+!!$       END DO
+!!$    END DO LOOP_J
 
-    PRINT *, 'Checking active nodes ghost list'
-    LOOP_JJ: DO j = 1, j_mx
-       DO wlt_type = MIN(j-1,1),2**dim - 1
-          DO face_type = 0, 3**dim - 1
-             CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_gho)
-             IF(ii > 0) THEN
-                DO WHILE(c_pointer /= 0)
-                   CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_diff )
-                   IF(ANY(ABS(c_diff) > 1.0e-6_pr) ) THEN 
-                      CALL DB_get_id_by_pointer (c_pointer,id1)
-                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
-                      WRITE(*,'(I3,3I5,1x,E12.5)') id1,ixyz_DB,c_diff
-!!$                      PRINT *, 'c_diff:',j, wlt_type, face_type, ixyz_DB, c_pointer
-!!$                      PRINT *, 'id:',id1, c_diff
-                  END IF
-                   CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_gho)
-                   c_pointer = c_pointer1
-                END DO
-             END IF
-          END DO
-       END DO
-    END DO LOOP_JJ
-
-    PAUSE!???????????????
+!!$    PRINT *, 'Checking active nodes ghost list'
+!!$    LOOP_JJ: DO j = 1, j_mx
+!!$       DO wlt_type = MIN(j-1,1),2**dim - 1
+!!$          DO face_type = 0, 3**dim - 1
+!!$             CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_gho)
+!!$             IF(ii > 0) THEN
+!!$                DO WHILE(c_pointer /= 0)
+!!$                   CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_diff )
+!!$                   IF(ANY(ABS(c_diff) > 1.0e-6_pr) ) THEN 
+!!$                      CALL DB_get_id_by_pointer (c_pointer,id1)
+!!$                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
+!!$                      WRITE(*,'(I3,3I5,1x,E12.5)') id1,ixyz_DB,c_diff
+!!$!                      PRINT *, 'c_diff:',j, wlt_type, face_type, ixyz_DB, c_pointer
+!!$!                      PRINT *, 'id:',id1, c_diff
+!!$                  END IF
+!!$                   CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_gho)
+!!$                   c_pointer = c_pointer1
+!!$                END DO
+!!$             END IF
+!!$          END DO
+!!$       END DO
+!!$    END DO LOOP_JJ
+!!$
+!!$    PAUSE!???????????????
 
 
     DO j = 1,MIN(j_in,j_lev)

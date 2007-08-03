@@ -638,7 +638,7 @@ void DB_GET_FUNCTION_BY_POINTER (const P_SIZE*const p_in,
   
   if (*p_in == 0) {                                                 // return 0 vector if input pointer is 0
     for (int pos=*i_low-1; pos < *i_high; pos++)
-      *(f_out + pos - *i_low + 1) = 0.0;
+      *(f_out + pos - *i_low + 1) = (Value) 0.0;
 
   } else {                                                          // return function values
     

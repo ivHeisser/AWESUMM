@@ -498,7 +498,11 @@ CONTAINS
     REAL (pr), DIMENSION (1:nwlt,dim) :: duh,d2uh
     INTEGER :: i,j,idim
     INTEGER :: ibndr, ishift
-    INTEGER :: wlt_fmly, trnsf_type
+    INTEGER :: wlt_fmly, trnsf_type, cntr
+
+    PRINT *, 'j_full set to 1'
+    j_full = 1
+    !wrk = 0.0_pr
 
     wlt_fmly = MOD(meth,2) 
     trnsf_type = 0
@@ -506,29 +510,35 @@ CONTAINS
     DO i=1,lv_intrnl(j_in)
        wrk(indx(i,1),indx(i,2),indx(i,3)) = u(i,do_ie)
     END DO
+    cntr = lv_intrnl(j_in)
     DO ibndr=1,2*dim
        ishift = lv_bnd(2,ibndr,j_in)-lv_bnd(0,ibndr,1)
        DO i=lv_bnd(0,ibndr,1),lv_bnd(1,ibndr,j_in)
           wrk(indx(i,1),indx(i,2),indx(i,3)) = u(i+ishift,do_ie)
+          cntr = cntr + 1
        END DO
     END DO
 
-    !PRINT *, 'j_in=', j_in, 'j_lev=', j_lev, 'j_full=', j_full
+    PRINT *, 'j_in=', j_in, 'j_lev=', j_lev, 'j_full=', j_full
+    PRINT *, '# wrk values set:', cntr
 
     !
     !---------- forward transform -----------------------------
     !
 !!$    DO j = j_in-1,2,-1 !@
     DO j = MIN(j_in,j_lev)-1,  MIN(j_in,j_full), -1 !@
-       !PRINT *, 'j=',j, 'calling c_wlt_trns_aux()'
+       PRINT *, 'j=',j, 'calling c_wlt_trns_aux()'
        !
        ! Do the wlt transform for level j
        !
+       PRINT *, 'MIN/MAXVAL(ABS(wrk))=', MINVAL(ABS(wrk)), MAXVAL(ABS(wrk))
+       PRINT *, 'MIN/MAXVAL(u))=', MINVAL(ABS(u(:,do_ie))), MAXVAL(ABS(u(:,do_ie)))
        call c_wlt_trns_aux(MAXVAL(nxyz), dim , j, j_lev, nxyz,&
             lvxyz_odd(:,:,wlt_fmly,trnsf_type),  nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), &
             lvxyz_even(:,:,wlt_fmly,trnsf_type), nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
             n_prdct, n_updt, wgh_prdct, wgh_updt, wlt_fmly, trnsf_type,  wrk ,jd, prd, WLT_TRNS_FWD )
-
+       PRINT *, 'MIN/MAXVAL(ABS(wrk))=', MINVAL(ABS(wrk)), MAXVAL(ABS(wrk))
+       PRINT *, 'MIN/MAXVAL(u))=', MINVAL(ABS(u(:,do_ie))), MAXVAL(ABS(u(:,do_ie)))
     END DO
 
     !
@@ -627,7 +637,7 @@ CONTAINS
           END DO
        END DO
     END IF
-
+    wrk = 0.0_pr
 
   END SUBROUTINE c_diff_fast_wrk
 
@@ -3402,6 +3412,11 @@ CONTAINS
     INTEGER :: ixyz(3),ixyzp(3), ixyz2
     INTEGER :: idim, i
     REAL (pr) :: c_predict
+    REAL(pr) :: max_ug, min_ug, max_us, min_us, max_rm, max_ra, min_rm, min_ra
+
+    max_ug = 0.0_pr; max_us = 0.0_pr
+    min_ug = 0.0_pr; min_us = 0.0_pr
+    max_rm= 0.0_pr; max_ra= 0.0_pr; min_rm= 0.0_pr; min_ra= 0.0_pr;
 
     !PRINT *, wgh_updt
     !STOP '-----aa----'
@@ -3438,11 +3453,20 @@ CONTAINS
                 ixyzp(idim) = (ixyz2+ixpm)*2**(j_lev-j)
                 ixyzp(idim) = (1-prd(idim))*ixyzp(idim)+prd(idim)*MOD(ixyzp(idim)+9*nxyz(idim),nxyz(idim))
                 c_predict = c_predict + wgh_prdct(ixpm,ixyz(idim),j,wlt_fmly,trnsf_type,idim) * wrk(ixyzp(1),ixyzp(2),ixyzp(3))
+
+                
+                max_ra = MAX(max_ra,wrk(ixyzp(1),ixyzp(2),ixyzp(3)))
+                min_ra = MIN(min_ra,wrk(ixyzp(1),ixyzp(2),ixyzp(3)))
+
 !!$PRINT *,'wrkixpm,j,trnsf_type,idim',ixpm,j,trnsf_type,idim
 !!$WRITE(*,'("fwdodd    indx ",I3.3 ,",",I3.3,",",I3.3 ," wgh_prdct ",e15.6,", line(indx)", e15.6)')&
 !!$     ixyzp(1),ixyzp(2),ixyzp(3), wgh_prdct(ixpm,ixyz(idim),j,trnsf_type,idim), wrk(ixyzp(1),ixyzp(2),ixyzp(3))
              END DO
              wrk(ixyz(1),ixyz(2),ixyz(3)) = 0.5_pr*(wrk(ixyz(1),ixyz(2),ixyz(3)) - c_predict)
+
+             IF (min_ug > wrk(ixyz(1),ixyz(2),ixyz(3))) min_ug = wrk(ixyz(1),ixyz(2),ixyz(3))
+             IF (max_ug < wrk(ixyz(1),ixyz(2),ixyz(3))) max_ug = wrk(ixyz(1),ixyz(2),ixyz(3))
+
              !PRINT *, 'trns odd aftr', ixyz,  wrk(ixyz(1),ixyz(2),ixyz(3)),c_predict
           END DO
           !$OMP END PARALLEL DO
@@ -3468,11 +3492,19 @@ CONTAINS
                 ixyzp(idim) = (1-prd(idim))*ixyzp(idim)+prd(idim)*MOD(ixyzp(idim)+9*nxyz(idim),nxyz(idim))
                 c_predict = c_predict + wgh_updt(ixpm,ixyz(idim),j,wlt_fmly,trnsf_type,idim) * wrk(ixyzp(1),ixyzp(2),ixyzp(3))
 
+                max_ra = MAX(max_ra,wrk(ixyzp(1),ixyzp(2),ixyzp(3)))
+                min_ra = MIN(min_ra,wrk(ixyzp(1),ixyzp(2),ixyzp(3)))
+
+
 !!$WRITE(*,'("fwdeven    indx ",I3.3  ,",",I3.3,",",I3.3," wgh_updt ",f10.4,", line(indx)",f10.4 )')&
 !!$     ixyzp(1),ixyzp(2),ixyzp(3), wgh_updt(ixpm,ixyz(idim),j,trnsf_type,idim), wrk(ixyzp(1),ixyzp(2),ixyzp(3))  
 
              END DO
              wrk(ixyz(1),ixyz(2),ixyz(3)) = wrk(ixyz(1),ixyz(2),ixyz(3)) + c_predict
+
+             IF (min_us > wrk(ixyz(1),ixyz(2),ixyz(3))) min_us = wrk(ixyz(1),ixyz(2),ixyz(3))
+             IF (max_us < wrk(ixyz(1),ixyz(2),ixyz(3))) max_us = wrk(ixyz(1),ixyz(2),ixyz(3))
+
              !PRINT *, 'trns even aftr', ixyz, wrk(ixyz(1),ixyz(2),ixyz(3)), c_predict
           END DO
           !$OMP END PARALLEL DO
@@ -3580,6 +3612,17 @@ CONTAINS
        stop
     ENDIF
     !PRINT *,'LEAVING Entering c_wlt_trns_aux'
+    PRINT *,'  inside c_wlt_trns_aux: flag=',i_coef
+    IF (i_coef < 0) THEN
+       PRINT *, '  min/max update_inv  =', min_us, max_us
+       PRINT *, '  min/max predict_inv =', min_ug, max_ug
+    ELSE
+       PRINT *, '  min/max predict =', min_ug, max_ug
+       PRINT *, '  min/max update  =', min_us, max_us
+       PRINT *, '   (prdct) GET main min/max = ', min_rm, max_rm
+       PRINT *, '   (prdct) GET aux  min/max = ', min_ra, max_ra
+    END IF
+
   END SUBROUTINE c_wlt_trns_aux
 
   !
@@ -4497,6 +4540,8 @@ CONTAINS
     ! for elliptic solver (analytic solution). This needs to be fixed to work
     ! in both cases.
     
+    IF( BTEST(debug_level,2) ) PRINT *, 'COUNT(i_c), COUNT(i_d) = ', COUNT(i_c), COUNT(i_d)
+
     CALL indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_lev_a, j_mn, j_mx, 1)
     
     IF( BTEST(debug_level,2) ) THEN
@@ -4537,13 +4582,13 @@ CONTAINS
     END DO
     !
 
-    !WRITE (6,'("Before reonstruction check on ghost points, COUNT(i_d) = ", I10.10 )' ) COUNT(i_d)     
+    WRITE (6,'("Before reonstruction check on ghost points, COUNT(i_d) = ", I10.10 )' ) COUNT(i_d)     
     DO trnsf_type =0, 0
        DO wlt_fmly = 0, n_wlt_fmly   
           CALL reconstr_check (i_d, wlt_fmly, trnsf_type, nxyz_a, j_lev_a)
        END DO
     END DO
-    !WRITE (6,'("After  reonstruction check on ghost points, COUNT(i_d)  = ", I10.10 )' ) COUNT(i_d)
+    WRITE (6,'("After  reonstruction check on ghost points, COUNT(i_d)  = ", I10.10 )' ) COUNT(i_d)
     
     IF( BTEST(debug_level,2) ) THEN
        WRITE (*,'(" ")')
@@ -4793,7 +4838,7 @@ CONTAINS
        IF( BTEST(debug_level,2) ) THEN
           PRINT *, 'before transform: j_lev=',j_lev,'j_lev_a=',j_lev_a,'mask', mask
           DO ie=1,n_var
-             WRITE (*,'("MAXVAL(ABS(u_in(:,",I2,")))=",E17.10)') ie, MAXVAL(ABS(u_old(:,ie)))
+             WRITE (*,'("MAXVAL(ABS(u_in(:,",I2,")))=",E22.15)') ie, MAXVAL(ABS(u_old(:,ie)))
           END DO
        END IF
     
@@ -4807,7 +4852,8 @@ CONTAINS
 !!$    END IF
 !!$    PAUSE
           DO ie=1,n_var
-             WRITE (*,'("MAXVAL(ABS(u_out(:,",I2,")))=",E17.10)') ie, MAXVAL(ABS(u(:,ie)))
+             WRITE (*,'("MAXVAL(ABS(u_out(:,",I2,")))=",E22.15)') ie, MAXVAL(ABS(u(:,ie)))
+             WRITE (*,'("MINVAL(ABS(u_out(:,",I2,")))=",E22.15)') ie, MINVAL(ABS(u(:,ie)))
           END DO
        END IF
     
@@ -4833,8 +4879,6 @@ CONTAINS
     IF( BTEST(debug_level,0) ) &            ! set used in main global variable nwlt_p_ghost:
          nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
     
-    
-
   END SUBROUTINE init_DB
 
 

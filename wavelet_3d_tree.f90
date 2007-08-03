@@ -1108,17 +1108,20 @@ CONTAINS
        u_ex = 0.0_pr
     END IF
     
-!!$  PRINT *, 'before DB_update_DB'
-!!$  CALL count_DB           
+!  PRINT *, 'before DB_update_DB'
+!  CALL count_DB    
+    ! delete nodes with zero id from all link-lists (and from db if possible)       
     CALL DB_update_DB
-!!$  PRINT *, 'after DB_update_DB'
-!!$  CALL count_DB           
+!  PRINT *, 'after DB_update_DB'
+!  CALL count_DB         
+    ! sweep the given list and set function values to 0 and 0.0_pr  
     CALL clean_DB(list_gho,.TRUE.,.TRUE.)
-!!$  PRINT *, 'after clean_DB'
-!!$  CALL count_DB           
+!  PRINT *, 'after clean_DB'
+!  CALL count_DB           
+    ! set all id bits to zero excepting pos_old bit
     CALL clean_id_DB(list_gho)
-!!$  PRINT *, 'after clean_id_DB'
-!!$  CALL count_DB           
+!  PRINT *, 'after clean_id_DB'
+!  CALL count_DB           
 
     LOOP_J: DO j = 1, j_mx
        DO wlt_type = MIN(j-1,1),2**dim - 1
@@ -1151,7 +1154,7 @@ CONTAINS
 
     IF( BTEST(debug_level,0) ) &            ! set used in main global variable nwlt_p_ghost
          CALL count_DB( OUTPUT=.FALSE. )    ! without printing of output in count_DB
-    
+    CALL count_DB
   END SUBROUTINE adapt_grid
 
 
@@ -1185,7 +1188,7 @@ CONTAINS
     INTEGER :: flag, wlt_type, face_type, id, id1
     INTEGER(pointer_pr) :: c_pointer, c_pointer1
     REAL (pr), DIMENSION (n_var) :: c_diff
-	INTEGER :: ixyz(dim)
+    INTEGER :: ixyz(dim), nwlt_tmp
 
     IF(IC_restart) THEN
        flag = 1
@@ -1291,7 +1294,7 @@ CONTAINS
        IF ( BTEST(debug_level,2) ) THEN
           PRINT *, 'before transform: j_lev=',j_lev,'mask',mask
           DO i=1,n_var
-             WRITE (*,'("MAXVAL(ABS(u_in(:,",I2,")))=",E17.10)') i, MAXVAL(ABS(u(:,i)))
+             WRITE (*,'("MAXVAL(ABS(u_in(:,",I2,")))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
           END DO
        END IF
        
@@ -1303,7 +1306,7 @@ CONTAINS
     
        IF ( BTEST(debug_level,2) ) THEN
           DO i=1,n_var
-             WRITE (*,'("MAXVAL(ABS(u_out(:,",I2,")))=",E17.10)') i, MAXVAL(ABS(u(:,i)))
+             WRITE (*,'("MAXVAL(ABS(u_out(:,",I2,")))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
           END DO
        END IF
     END IF
@@ -1314,17 +1317,26 @@ CONTAINS
        u_ex = 0.0_pr
     END IF
     
-!!$  PRINT *, 'before DB_update_DB'
-!!$  CALL count_DB           
+  PRINT *, 'before DB_update_DB'
+  CALL count_DB           
+
+    ! delete nodes with zero id from all link-lists (and from db if possible)
     CALL DB_update_DB
-!!$  PRINT *, 'after DB_update_DB'
-!!$  CALL count_DB           
+
+  PRINT *, 'after DB_update_DB'
+  CALL count_DB           
+
+    ! sweep the given list and set function values to 0 and 0.0_pr
     CALL clean_DB(list_gho,.TRUE.,.TRUE.)
-!!$  PRINT *, 'after clean_DB'
-!!$  CALL count_DB           
+
+  PRINT *, 'after clean_DB'
+  CALL count_DB           
+
+    ! set all id bits to zero excepting pos_old bit
     CALL clean_id_DB(list_gho)
-!!$  PRINT *, 'after clean_id_DB'
-!!$  CALL count_DB           
+
+  PRINT *, 'after clean_id_DB'
+  CALL count_DB           
 
     LOOP_J: DO j = 1, j_mx
        DO wlt_type = MIN(j-1,1),2**dim - 1
@@ -1357,14 +1369,15 @@ CONTAINS
 
     IF( BTEST(debug_level,0) ) &            ! set used in main global variable nwlt_p_ghost
          CALL count_DB( OUTPUT=.FALSE. )    ! without printing of output in count_DB
-
-!!$
+    
+    nwlt_local = 0
     PRINT *, 'Checking active nodes'
     LOOP_JJ: DO j = 1, j_mx
        DO wlt_type = MIN(j-1,1),2**dim - 1
           DO face_type = 0, 3**dim - 1
              CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
              IF(ii > 0) THEN
+                nwlt_local = nwlt_local + ii
                 DO WHILE(c_pointer /= 0)
                    CALL DB_get_function_by_pointer( c_pointer, 1, n_var, c_diff )
                    !IF(ANY(ABS(c_diff) > 1.0e-6_pr) ) THEN 
@@ -1381,7 +1394,7 @@ CONTAINS
        END DO
     END DO LOOP_JJ
 
-    PAUSE!???????????????
+    !PAUSE!???????????????
 
 
   END SUBROUTINE init_DB
