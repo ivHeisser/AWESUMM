@@ -1217,7 +1217,6 @@ CONTAINS
        ireg = 0
     END IF
 
-
     CALL indices_tree (nwlt_old_local, nwlt_local, new_grid, j_lev_old, j_lev_a, j_mn, j_mx_l, ireg)
 
 !!$    IF ( IC_restart.OR. &
@@ -1285,6 +1284,10 @@ CONTAINS
     CALL DB_update_type_level
 !!$  PRINT *, 'after DB_update_type_level'
 !!$  CALL count_DB
+
+!    IF (debug_force_wrk_wlt_order) THEN
+!       CALL update_db_from_u(  u , nwlt_local ,n_var  , 1, n_var, 1  )
+!	END 
 
     IF(IC_from_restart_file ) THEN ! if restart or IC from restart file
        !************ Inverse Wavelet Transform ****************
@@ -1408,6 +1411,8 @@ CONTAINS
     USE tree_structure
     USE wlt_trns_util_mod
     USE debug_vars
+	USE pde
+	USE field
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: j_mn_local, j_mx_local, ireg
     INTEGER, INTENT (INOUT) :: nwlt_l, nwlt_old_l, j_lev_old, j_lev_a
@@ -1594,6 +1599,7 @@ CONTAINS
     ! OLEG: note this block can be reactivated or made as an optional for identical ordering of grid points 
     ! for different databses.  This can be used for test suite.
     IF (debug_force_wrk_wlt_order) THEN
+       !CALL update_db_from_u(  u , nwlt_l ,n_var  , 1, n_var, 1  )
        PRINT *, '-------------------------------------------------------'
        PRINT *, 'WARNING: for testing only'
        PRINT *, '( db_tree wavelet ordering set similar to db_wrk one )'
