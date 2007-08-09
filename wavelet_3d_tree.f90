@@ -293,7 +293,6 @@ CONTAINS
              ENDDO
           END DO
        END IF
-       PAUSE
     END IF
 
   END SUBROUTINE c_diff_fast
@@ -1411,8 +1410,8 @@ CONTAINS
     USE tree_structure
     USE wlt_trns_util_mod
     USE debug_vars
-	USE pde
-	USE field
+    USE pde
+    USE field
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: j_mn_local, j_mx_local, ireg
     INTEGER, INTENT (INOUT) :: nwlt_l, nwlt_old_l, j_lev_old, j_lev_a
@@ -1433,7 +1432,7 @@ CONTAINS
     INTEGER, DIMENSION(0:dim) :: i_p, i_p_prd, i_p_face, i_p_wlt
     LOGICAL, DIMENSION(:,:), ALLOCATABLE :: face_assigned
     !-----------   DB specific variables -------------------------------
-    INTEGER :: id,ierr, count
+    INTEGER :: id,ierr, count, i0
     INTEGER(pointer_pr) :: c_pointer, c_pointer1
     !------------------------------------------------------------------    
     
@@ -1482,7 +1481,6 @@ CONTAINS
        END DO
        PRINT *,'nxyz=',nxyz, 'nwlt=',nwlt_l, '#set_id=',count
        
-
        IF (ALLOCATED(h)) DEALLOCATE (h)
        IF (ALLOCATED(x)) DEALLOCATE (x)
        IF (ALLOCATED(Nwlt_lev)) DEALLOCATE (Nwlt_lev)
@@ -1543,63 +1541,52 @@ CONTAINS
     !
     ! ----- Setting nwlt, Nwlt_lev, and inverse mapping ----------------------
     !
-!    IF (ireg.NE.-1) THEN
-       ! fresh start:  iwlt numbering is assigned as we wish, e.g. in level/type order
-       ! restart case: iwlt numbering is read from the file,
-       nwlt_l = 0
-       Nwlt_lev = 0
-       !-------------- ALL internal points 
-       face_type = (3**dim - 1)/2
-       DO j = 1, j_mx
-          DO wlt_type = MIN(j-1,1),2**dim-1
-             CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
-             IF(ii > 0) THEN
-                DO WHILE(c_pointer /= 0)
-                   nwlt_l = nwlt_l + 1
-                   CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt_l ) ! setting indx for inverse mapping
-                   CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
-                   c_pointer = c_pointer1
-                END DO
-             END IF
-             Nwlt_lev(j,0) = Nwlt_lev(j,0)+ii !internal points only on level j
-             Nwlt_lev(j,1) = Nwlt_lev(j,1)+ii !all points on level j
-          END DO
+    nwlt_l = 0
+    Nwlt_lev = 0
+    !-------------- ALL internal points 
+    face_type = (3**dim - 1)/2
+    DO j = 1, j_mx
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
+          IF(ii > 0) THEN
+             DO WHILE(c_pointer /= 0)
+                nwlt_l = nwlt_l + 1
+                IF (ireg.NE.-1) CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt_l ) ! setting indx for inverse mapping
+                CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+                c_pointer = c_pointer1
+             END DO
+          END IF
+          Nwlt_lev(j,0) = Nwlt_lev(j,0)+ii !internal points only on level j
+          Nwlt_lev(j,1) = Nwlt_lev(j,1)+ii !all points on level j
        END DO
-       !------------- ALL face (exernal) points
-       DO j = 1, j_mx
-          DO face_type = 0, 3**dim - 1
-             IF( face_type /= (3**dim-1)/2 ) THEN
-                DO wlt_type = MIN(j-1,1),2**dim-1
-                   CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
-                   IF(ii > 0) THEN
-                      DO WHILE(c_pointer /= 0)
-                         nwlt_l = nwlt_l + 1
-                         CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt_l ) ! setting indx for inverse mapping
-                         CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
-                         c_pointer = c_pointer1
-                      END DO
-                   END IF
-                   Nwlt_lev(j,1) = Nwlt_lev(j,1)+ii !all points on level j
-                END DO
-             END IF
-          END DO
+    END DO
+    !------------- ALL face (exernal) points
+    DO j = 1, j_mx
+       DO face_type = 0, 3**dim - 1
+          IF( face_type /= (3**dim-1)/2 ) THEN
+             DO wlt_type = MIN(j-1,1),2**dim-1
+                CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
+                IF(ii > 0) THEN
+                   DO WHILE(c_pointer /= 0)
+                      nwlt_l = nwlt_l + 1
+                      IF (ireg.NE.-1) CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt_l ) ! setting indx for inverse mapping
+                      CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+                      c_pointer = c_pointer1
+                   END DO
+                END IF
+                Nwlt_lev(j,1) = Nwlt_lev(j,1)+ii !all points on level j
+             END DO
+          END IF
        END DO
-       DO j=2, j_mx
-          Nwlt_lev(j,:) = Nwlt_lev(j-1,:) + Nwlt_lev(j,:) !points on level j and below, (j,0) - internal, (j,1) - all 
-       END DO
-       
-       nwlt_intrnl = Nwlt_lev(j_lev,0)
-       nwlt_bnd = nwlt_l - Nwlt_lev(j_lev,0)
- !   END IF
-    !
-    ! END OF ----- Setting nwlt, Nwlt_lev, and inverse mapping ----------------------
-    !
+    END DO
+    DO j=2, j_mx
+       Nwlt_lev(j,:) = Nwlt_lev(j-1,:) + Nwlt_lev(j,:) !points on level j and below, (j,0) - internal, (j,1) - all 
+    END DO
+    
+    nwlt_intrnl = Nwlt_lev(j_lev,0)
+    nwlt_bnd = nwlt_l - Nwlt_lev(j_lev,0)
 
-    !?????????????????????????  for testing only
-    ! OLEG: note this block can be reactivated or made as an optional for identical ordering of grid points 
-    ! for different databses.  This can be used for test suite.
-    IF (debug_force_wrk_wlt_order) THEN
-       !CALL update_db_from_u(  u , nwlt_l ,n_var  , 1, n_var, 1  )
+    IF (debug_force_wrk_wlt_order .AND. ireg /= -1) THEN
        PRINT *, '-------------------------------------------------------'
        PRINT *, 'WARNING: for testing only'
        PRINT *, '( db_tree wavelet ordering set similar to db_wrk one )'
@@ -1631,7 +1618,6 @@ CONTAINS
        END DO
        PRINT *, 'nwlt_after=', nwlt_l
     END IF
-
     !
     !-------------- mesh reassignment ---------------------------
     !
@@ -1736,7 +1722,6 @@ CONTAINS
           !IF(BTEST(id,0) .OR. BTEST(id,1) ) PRINT *, ixyz(1:dim)
        END IF
     END DO
-    PAUSE
 
   END SUBROUTINE check_active_nodes
 
@@ -1994,7 +1979,7 @@ CONTAINS
     END IF !IF( Scale_Meth == 1 .OR. Scale_Meth == 2 ) THEN
     IF( ANY(dA < 0) ) THEN 
        PRINT *,'WARNING: dA is negative'
-       PAUSE
+       STOP
     END IF
     sumdA = sum(dA) ! calculate here to use in varies places
     PRINT *, 'A=',sumdA,PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))

@@ -46,6 +46,16 @@ MODULE random_spectra_init
   INTEGER, DIMENSION(nwlt,1:dim) ::  indx_loc
   INTEGER, DIMENSION(1) :: SEED
   INTEGER, DIMENSION(3) :: ONE
+
+  IF(dim /= 3) THEN
+     PRINT *, 'ERROR: this initialization assumes 3-D field and uses 3-D FFT'
+     STOP
+  END IF
+  IF(MAXVAL(grid(1:dim)) /= 0) THEN
+     PRINT *, 'ERROR: this initialization assumes uniform grid in all 3 directions'
+     STOP
+  END IF
+
   pi=4.0_pr*atan(1.0_pr)
   pi2=pi*2.0_pr
   volconst=4.0_pr/3.0_pr*pi
@@ -87,7 +97,7 @@ MODULE random_spectra_init
      DO k=1,Nxyz_init(3)+1
         DO j=1,Nxyz_init(2)+1
            DO i=1,Nxyz_init(1)+2
-              DO m=1,6
+              DO m=1,3
                  CALL RANDOM_NUMBER(const)
                  CALL RANDOM_NUMBER(const2)
                  uu(m,i,j,k)=SQRT(-2.0_pr*LOG(const))*SIN(2.0_pr*pi*const2)
@@ -105,76 +115,54 @@ MODULE random_spectra_init
               IF (kmagE2<0.00000001_pr) THEN
                  kmagE2=9999999999.0_pr
               END IF
-              const=(kxyz(1,2*i-1)*uu(1,2*i-1,j,k)+kxyz(2,j)*uu(2,2*i-1,j,k)+kxyz(3,k)*uu(3,2*i-1,j,k))/kmagE2
-              uu(4,2*i-1,j,k)=const*kxyz(1,2*i-1)
-              uu(5,2*i-1,j,k)=const*kxyz(2,j)
-              uu(6,2*i-1,j,k)=const*kxyz(3,k)
               const=(kxyz(1,2*i)*uu(1,2*i,j,k)+kxyz(2,j)*uu(2,2*i,j,k)+kxyz(3,k)*uu(3,2*i,j,k))/kmagE2
-              uu(4,2*i,j,k)=const*kxyz(1,2*i)
-              uu(5,2*i,j,k)=const*kxyz(2,j)
-              uu(6,2*i,j,k)=const*kxyz(3,k)
-              uu(1,2*i,j,k)=uu(1,2*i,j,k)-uu(4,2*i,j,k)
-              uu(2,2*i,j,k)=uu(2,2*i,j,k)-uu(5,2*i,j,k)
-              uu(3,2*i,j,k)=uu(3,2*i,j,k)-uu(6,2*i,j,k)
-              uu(1,2*i-1,j,k)=uu(1,2*i-1,j,k)-uu(4,2*i-1,j,k)
-              uu(2,2*i-1,j,k)=uu(2,2*i-1,j,k)-uu(5,2*i-1,j,k)
-              uu(3,2*i-1,j,k)=uu(3,2*i-1,j,k)-uu(6,2*i-1,j,k)
+              uu(1,2*i,j,k)=uu(1,2*i,j,k)-const*kxyz(1,2*i)
+              uu(2,2*i,j,k)=uu(2,2*i,j,k)-const*kxyz(2,j)
+              uu(3,2*i,j,k)=uu(3,2*i,j,k)-const*kxyz(3,k)
+              const=(kxyz(1,2*i-1)*uu(1,2*i-1,j,k)+kxyz(2,j)*uu(2,2*i-1,j,k)+kxyz(3,k)*uu(3,2*i-1,j,k))/kmagE2
+              uu(1,2*i-1,j,k)=uu(1,2*i-1,j,k)-const*kxyz(1,2*i-1)
+              uu(2,2*i-1,j,k)=uu(2,2*i-1,j,k)-const*kxyz(2,j)
+              uu(3,2*i-1,j,k)=uu(3,2*i-1,j,k)-const*kxyz(3,k)
            END DO
         END DO
      END DO
-     
      
      CALL ftort(uu(1,:,:,:))
      CALL ftort(uu(2,:,:,:))
      CALL ftort(uu(3,:,:,:))
-     CALL ftort(uu(4,:,:,:))
-     CALL ftort(uu(5,:,:,:))
-     CALL ftort(uu(6,:,:,:))
      
-     
-     sumn(:)=0.0_pr
+     sumn=0.0_pr
      DO k=1,Nxyz_init(3)
         DO j=1,Nxyz_init(2)
            DO i=1,Nxyz_init(1)
               sumn(1)=sumn(1)+uu(1,i,j,k)**2+uu(2,i,j,k)**2+uu(3,i,j,k)**2
-              sumn(2)=sumn(2)+uu(4,i,j,k)**2+uu(5,i,j,k)**2+uu(6,i,j,k)**2
            END DO
         END DO
      END DO
-     sumn(:)=sumn(:)/REAL(Nxyz_init(1)*Nxyz_init(2)*Nxyz_init(3))
+     sumn(1)=sumn(1)/REAL(PRODUCT(Nxyz_init(1:3)))
      DO k=1,Nxyz_init(3)
         DO j=1,Nxyz_init(2)
            DO i=1,Nxyz_init(1)
               uu(1:3,i,j,k)=SQRT(1.0_pr/sumn(1))*uu(1:3,i,j,k)
-              uu(4:6,i,j,k)=SQRT(1.0_pr/sumn(2))*uu(4:6,i,j,k)
            END DO
         END DO
      END DO
-     !  uu(:,Nxyz_init(1)+1,:,:)=0.0_pr
-     !  uu(:,Nxyz_init(1)+2,:,:)=0.0_pr
-     !  uu(:,:,Nxyz_init(2)+1,:)=0.0_pr
-     !  uu(:,:,:,Nxyz_init(3)+1)=0.0_pr
      
      CALL rtoft(uu(1,:,:,:))
      CALL rtoft(uu(2,:,:,:))
      CALL rtoft(uu(3,:,:,:))
-     CALL rtoft(uu(4,:,:,:))
-     CALL rtoft(uu(5,:,:,:))
-     CALL rtoft(uu(6,:,:,:))
      
      DO knum = 1,2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))
         r=REAL(knum)
         num=0
-        DO m=1,7
-           sumn(m)=0.0_pr
-        END DO
+        sumn=0.0_pr
         DO k=1,Nxyz_init(3)
            DO j=1,Nxyz_init(2)
               DO i=1,Nxyz_init(1)/2+1
                  kmag=SQRT(kxyz(1,2*i-1)**2+kxyz(2,j)**2+kxyz(3,k)**2)
                  IF ((knum==1 .AND. kmag<=0.5_pr) .OR. (kmag>r-0.5_pr .AND. kmag<=r+0.5_pr)) THEN
                     num=num+1
-                    DO m=1,6
+                    DO m=1,3
                        sumn(m)=sumn(m)+uu(m,2*i-1,j,k)**2+uu(m,2*i,j,k)**2
                     END DO
                  END IF
@@ -182,19 +170,18 @@ MODULE random_spectra_init
            END DO
         END DO
         sumn(1:3)=sumn(1)+sumn(2)+sumn(3)
-        sumn(4:6)=sumn(4)+sumn(5)+sumn(6)
         sumn(7)=REAL(num)
-        DO m=1,6
+        DO m=1,3
            IF (sumn(m)<0.0000001_pr) THEN
               sumn(m)=9999999999.0_pr
            END IF
         END DO
         !  Ssums(knum)=sumn(7)
-        DO m=1,6
+        DO m=1,3
            Cvals(m)=2.0_pr*sumn(7)/(volconst*((r+0.5_pr)**3-(r-0.5_pr)**3)*sumn(m))
         END DO
         IF (knum==1) THEN
-           DO m=1,6
+           DO m=1,3
               Cvals(m)=2.0_pr*sumn(7)/(volconst*((1.5_pr)**3)*sumn(m))
            END DO
         END IF
@@ -218,12 +205,6 @@ MODULE random_spectra_init
                     uu(2,2*i,j,k)=uu(2,2*i,j,k)*SQRT(espec*Cvals(2))
                     uu(3,2*i-1,j,k)=uu(3,2*i-1,j,k)*SQRT(espec*Cvals(3))
                     uu(3,2*i,j,k)=uu(3,2*i,j,k)*SQRT(espec*Cvals(3))
-                    uu(4,2*i-1,j,k)=uu(4,2*i-1,j,k)*SQRT(ERAT*espec*Cvals(4))
-                    uu(4,2*i,j,k)=uu(4,2*i,j,k)*SQRT(ERAT*espec*Cvals(4))
-                    uu(5,2*i-1,j,k)=uu(5,2*i-1,j,k)*SQRT(ERAT*espec*Cvals(5))
-                    uu(5,2*i,j,k)=uu(5,2*i,j,k)*SQRT(ERAT*espec*Cvals(5))
-                    uu(6,2*i-1,j,k)=uu(6,2*i-1,j,k)*SQRT(ERAT*espec*Cvals(6))
-                    uu(6,2*i,j,k)=uu(6,2*i,j,k)*SQRT(ERAT*espec*Cvals(6))
                  END IF
               END DO
            END DO
@@ -234,11 +215,8 @@ MODULE random_spectra_init
      CALL ftort(uu(1,:,:,:))
      CALL ftort(uu(2,:,:,:))
      CALL ftort(uu(3,:,:,:))
-     CALL ftort(uu(4,:,:,:))
-     CALL ftort(uu(5,:,:,:))
-     CALL ftort(uu(6,:,:,:))
      
-     uu(1:3,:,:,:)=uu(1:3,:,:,:)+uu(4:6,:,:,:)
+     uu(1:3,:,:,:)=uu(1:3,:,:,:)
      sumn(1)=0.0_pr
      DO k=1,Nxyz_init(3)
         DO j=1,Nxyz_init(2)
@@ -255,366 +233,8 @@ MODULE random_spectra_init
            END DO
         END DO
      END DO
-     
-     CALL rtoft(uu(1,:,:,:))
-     CALL rtoft(uu(2,:,:,:))
-     CALL rtoft(uu(3,:,:,:))
-     
-     uu(4,:,:,:)=0.0_pr
-     DO m=1,12
-        uu(5,:,:,:)=0.0_pr
-        DO k=1,Nxyz_init(3)
-           DO j=1,Nxyz_init(2)
-              DO i=1,Nxyz_init(1)/2+1
-                 IF (m==1) THEN
-                    uu(5,2*i,j,k) = kxyz(1,2*i-1)*uu(1,2*i-1,j,k) !S11 imag
-                    uu(5,2*i-1,j,k) = -kxyz(1,2*i-1)*uu(1,2*i,j,k) !S11 real
-                 ELSE IF (m==2) THEN
-                    uu(5,2*i,j,k) = kxyz(2,j)*uu(2,2*i-1,j,k) !S22 imag
-                    uu(5,2*i-1,j,k) = -kxyz(2,j)*uu(2,2*i,j,k) !S22 real
-                 ELSE IF (m==3) THEN
-                    uu(5,2*i,j,k) = kxyz(3,k)*uu(3,2*i-1,j,k) !S33 imag
-                    uu(5,2*i-1,j,k) = -kxyz(3,k)*uu(3,2*i,j,k) !S33 real
-                 ELSE IF (m==4) THEN
-                    uu(5,2*i,j,k) = 0.0_pr !R11 imag
-                    uu(5,2*i-1,j,k) = 0.0_pr !R11 real
-                 ELSE IF (m==5) THEN
-                    uu(5,2*i,j,k) = 0.0_pr !R22 imag
-                    uu(5,2*i-1,j,k) = 0.0_pr !R22 real
-                 ELSE IF (m==6) THEN
-                    uu(5,2*i,j,k) = 0.0_pr !R33 imag
-                    uu(5,2*i-1,j,k) = 0.0_pr !R33 real
-                 ELSE IF (m==7) THEN
-                    uu(5,2*i,j,k) = 0.5_pr*(kxyz(1,2*i-1)*uu(2,2*i-1,j,k) + kxyz(2,j)*uu(1,2*i-1,j,k)) !S21 imag
-                    uu(5,2*i-1,j,k) = -0.5_pr*(kxyz(1,2*i-1)*uu(2,2*i,j,k) + kxyz(2,j)*uu(1,2*i,j,k)) !S21 real
-                 ELSE IF (m==8) THEN
-                    uu(5,2*i,j,k) = 0.5_pr*(kxyz(1,2*i-1)*uu(3,2*i-1,j,k) + kxyz(3,k)*uu(1,2*i-1,j,k)) !S31 imag
-                    uu(5,2*i-1,j,k) = -0.5_pr*(kxyz(1,2*i-1)*uu(3,2*i,j,k) + kxyz(3,k)*uu(1,2*i,j,k)) !S31 real
-                 ELSE IF (m==9) THEN
-                    uu(5,2*i,j,k) = 0.5_pr*(kxyz(2,j)*uu(3,2*i-1,j,k) + kxyz(3,k)*uu(2,2*i-1,j,k)) !S32 imag
-                    uu(5,2*i-1,j,k) = -0.5_pr*(kxyz(2,j)*uu(3,2*i,j,k) + kxyz(3,k)*uu(2,2*i,j,k)) !S32 real
-                 ELSE IF (m==10) THEN
-                    uu(5,2*i,j,k) = 0.5_pr*(kxyz(1,2*i-1)*uu(2,2*i-1,j,k) - kxyz(2,j)*uu(1,2*i-1,j,k)) !R21 imag
-                    uu(5,2*i-1,j,k) = -0.5_pr*(kxyz(1,2*i-1)*uu(2,2*i,j,k) - kxyz(2,j)*uu(1,2*i,j,k)) !R21 real
-                 ELSE IF (m==11) THEN
-                    uu(5,2*i,j,k) = 0.5_pr*(kxyz(1,2*i-1)*uu(3,2*i-1,j,k) - kxyz(3,k)*uu(1,2*i-1,j,k)) !R31 imag
-                    uu(5,2*i-1,j,k) = -0.5_pr*(kxyz(1,2*i-1)*uu(3,2*i,j,k) - kxyz(3,k)*uu(1,2*i,j,k)) !R31 real
-                 ELSE 
-                    uu(5,2*i,j,k) = 0.5_pr*(kxyz(2,j)*uu(3,2*i-1,j,k) - kxyz(3,k)*uu(2,2*i-1,j,k)) !R32 imag
-                    uu(5,2*i-1,j,k) = -0.5_pr*(kxyz(2,j)*uu(3,2*i,j,k) - kxyz(3,k)*uu(2,2*i,j,k)) !R32 real
-                 END IF
-                 
-              END DO
-           END DO
-        END DO
-        
-        CALL ftort(uu(5,:,:,:))
-        
-        !PRINT *, m, maxval(uu(5,1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3)))
-        !pause
-        
-        DO k=1,Nxyz_init(3)
-           DO j=1,Nxyz_init(2)
-              DO i=1,Nxyz_init(1)
-                 IF (m==1 .OR. m==2 .OR. m==3) THEN
-                    uu(4,i,j,k)=uu(4,i,j,k)+uu(5,i,j,k)**2
-                 ELSE IF (m==4 .OR. m==5 .OR. m==6) THEN
-                    uu(4,i,j,k)=uu(4,i,j,k)-uu(5,i,j,k)**2
-                 ELSE IF (m==7 .OR. m==8 .OR. m==9) THEN
-                    uu(4,i,j,k)=uu(4,i,j,k)+2.0_pr*uu(5,i,j,k)**2
-                 ELSE 
-                    uu(4,i,j,k)=uu(4,i,j,k)-2.0_pr*uu(5,i,j,k)**2
-                 END IF
-              END DO
-           END DO
-        END DO
-     END DO
-     
-     uu(4,:,:,:)=-uu(4,:,:,:)/Tconst
-     uu(6,:,:,:)=Rrat(:,:,:)
-     
-     CALL rtoft(uu(6,:,:,:))
-     
-     DO k=1,Nxyz_init(3)
-        DO j=1,Nxyz_init(2)
-           DO i=1,Nxyz_init(1)/2+1
-              kmagE2=kxyz(1,2*i-1)**2+kxyz(2,j)**2+kxyz(3,k)**2
-              uu(6,2*i-1,j,k)=-uu(6,2*i-1,j,k)*kmagE2
-              uu(6,2*i,j,k)=-uu(6,2*i,j,k)*kmagE2
-           END DO
-        END DO
-     END DO
-
-     CALL ftort(uu(6,:,:,:))
-     uu(4,:,:,:)=uu(4,:,:,:)-uu(6,:,:,:)
-     CALL rtoft(uu(4,:,:,:))
-     
-     DO k=1,Nxyz_init(3)
-        DO j=1,Nxyz_init(2)
-           DO i=1,Nxyz_init(1)/2+1
-              kmagE2=kxyz(1,2*i-1)**2+kxyz(2,j)**2+kxyz(3,k)**2
-              IF (kmagE2<0.000000001_pr) THEN
-                 uu(4,2*i-1,j,k)=0.0_pr
-                 uu(4,2*i,j,k)=0.0_pr
-              ELSE
-                 uu(4,2*i-1,j,k)=-uu(4,2*i-1,j,k)/kmagE2
-                 uu(4,2*i,j,k)=-uu(4,2*i,j,k)/kmagE2
-              END IF
-           END DO
-        END DO
-     END DO
-     
-     tempp(:)=0.0_pr
-     DO m=1,9
-        uu(6,:,:,:)=1.0_pr/Rrat(:,:,:)
-        CALL rtoft(uu(6,:,:,:))
-        myindi=MOD(INT(REAL(m-1)/3.0_pr),3)+1
-        myindj=MOD(m-1,3)+1
-        DO k=1,Nxyz_init(3)
-           DO j=1,Nxyz_init(2)
-              DO i=1,Nxyz_init(1)/2+1
-                 kmagE2=kxyz(1,2*i-1)**2+kxyz(2,j)**2+kxyz(3,k)**2
-                 IF (kmagE2<0.000000001_pr) THEN
-                    uu(6,2*i-1,j,k)=0.0_pr
-                    uu(6,2*i,j,k)=0.0_pr
-                 ELSE
-                    IF (myindi==1) THEN
-                       knum=2*i-1
-                    ELSE IF (myindi==2) THEN
-                       knum=j
-                    ELSE 
-                       knum=k
-                    END IF
-                    IF (myindj==1) THEN
-                       num=2*i-1
-                    ELSE IF (myindj==2) THEN
-                       num=j
-                    ELSE
-                       num=k
-                    END IF
-                    uu(6,2*i-1,j,k)=uu(6,2*i-1,j,k)/kmagE2*kxyz(myindi,knum)*kxyz(myindj,num)
-                    uu(6,2*i,j,k)=uu(6,2*i,j,k)/kmagE2*kxyz(myindi,knum)*kxyz(myindj,num)
-                 END IF
-              END DO
-           END DO
-        END DO
-        CALL ftort(uu(6,:,:,:))
-        uu(6,:,:,:)=uu(6,:,:,:)*Rrat(:,:,:)
-        DO k=1,Nxyz_init(3)
-           DO j=1,Nxyz_init(2)
-              DO i=1,Nxyz_init(1)
-                 tempp(m)=tempp(m)+uu(6,i,j,k)
-              END DO
-           END DO
-        END DO
-        tempp(m)=tempp(m)/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3)
-     END DO
-     
-     DO myindj=1,3
-        uu(5,:,:,:)=0.0_pr
-        DO myindi=1,3
-           uu(6,:,:,:)=uu(4,:,:,:)
-           DO k=1,Nxyz_init(3)
-              DO j=1,Nxyz_init(2)
-                 DO i=1,Nxyz_init(1)/2+1
-                    
-                    IF (myindj==1) THEN
-                       knum=2*i-1
-                    ELSE IF (myindj==2) THEN
-                       knum=j
-                    ELSE 
-                       knum=k
-                    END IF
-                    IF (myindi==1) THEN
-                       num=2*i-1
-                    ELSE IF (myindi==2) THEN
-                       num=j
-                    ELSE
-                       num=k
-                    END IF
-                    
-                    const=kxyz(myindi,num)*uu(6,2*i-1,j,k)
-                    uu(6,2*i-1,j,k)=-kxyz(myindi,num)*uu(6,2*i,j,k)
-                    uu(6,2*i,j,k)=const
-                 END DO
-              END DO
-           END DO
-           
-           CALL ftort(uu(6,:,:,:))
-           uu(6,:,:,:)=uu(6,:,:,:)/Rrat(:,:,:)
-           CALL rtoft(uu(6,:,:,:))
-           
-           DO k=1,Nxyz_init(3)
-              DO j=1,Nxyz_init(2)
-                 DO i=1,Nxyz_init(1)/2+1
-                    
-                    IF (myindj==1) THEN
-                       knum=2*i-1
-                    ELSE IF (myindj==2) THEN
-                       knum=j
-                    ELSE 
-                       knum=k
-                    END IF
-                    IF (myindi==1) THEN
-                       num=2*i-1
-                    ELSE IF (myindi==2) THEN
-                       num=j
-                    ELSE
-                       num=k
-                    END IF
-                    
-                    kmagE2=kxyz(1,2*i-1)**2+kxyz(2,j)**2+kxyz(3,k)**2
-                    IF (kmagE2<0.00000000001_pr) THEN
-                       uu(6,2*i-1,j,k)=0.0_pr
-                       uu(6,2*i,j,k)=0.0_pr
-                    ELSE
-                       uu(6,2*i-1,j,k)=uu(6,2*i-1,j,k)*kxyz(myindj,knum)*kxyz(myindi,num)/kmagE2
-                       uu(6,2*i,j,k)=uu(6,2*i,j,k)*kxyz(myindj,knum)*kxyz(myindi,num)/kmagE2
-                    END IF
-                 END DO
-              END DO
-           END DO
-           
-           CALL ftort(uu(6,:,:,:))
-           
-           uu(5,:,:,:)=uu(5,:,:,:)+uu(6,:,:,:)*Rrat(:,:,:)
-        END DO
-        
-        DO k=1,Nxyz_init(3)
-           DO j=1,Nxyz_init(2)
-              DO i=1,Nxyz_init(1)
-                 
-                 tempp(myindj+9)=tempp(myindj+9)+uu(5,i,j,k)
-                 
-              END DO
-           END DO
-        END DO
-     END DO
-     
-     tempp(10:12)=tempp(10:12)/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3)
-     
-     const=tempp(4)/tempp(1)
-     tempp(5:6)=const*tempp(2:3)-tempp(5:6)
-     tempp(11)=const*tempp(10)-tempp(11)
-     const=tempp(7)/tempp(1)
-     tempp(8:9)=const*tempp(2:3)-tempp(8:9)
-     tempp(12)=const*tempp(10)-tempp(12)
-     const=tempp(8)/tempp(5)
-     tempp(9)=const*tempp(6)-tempp(9)
-     tempp(12)=const*tempp(11)-tempp(12)
-     tempp(7)=tempp(12)/tempp(9)
-     tempp(8)=(tempp(11)-tempp(7)*tempp(6))/tempp(5)
-     tempp(9)=(tempp(10)-tempp(7)*tempp(3)-tempp(8)*tempp(2))/tempp(1)
-     tempp(1:3)=tempp(7:9)
-     
-     uu(5,:,:,:)=0.0_pr
-     DO myindi=1,3
-        uu(6,:,:,:)=uu(4,:,:,:)
-        DO k=1,Nxyz_init(3)
-           DO j=1,Nxyz_init(2)
-              DO i=1,Nxyz_init(1)/2+1
-                 
-                 IF (myindi==1) THEN
-                    num=2*i-1
-                 ELSE IF (myindi==2) THEN
-                    num=j
-                 ELSE
-                    num=k
-                 END IF
-                 
-                 const=kxyz(myindi,num)*uu(6,2*i-1,j,k)
-                 uu(6,2*i-1,j,k)=-kxyz(myindi,num)*uu(6,2*i,j,k)
-                 uu(6,2*i,j,k)=const
-              END DO
-           END DO
-        END DO
-        
-        CALL ftort(uu(6,:,:,:))
-        uu(6,:,:,:)=uu(6,:,:,:)/Rrat(:,:,:)
-        CALL rtoft(uu(6,:,:,:))
-        
-        DO k=1,Nxyz_init(3)
-           DO j=1,Nxyz_init(2)
-              Do i=1,Nxyz_init(1)/2+1
-                 
-                 IF (myindi==1) THEN
-                    num=2*i-1
-                 ELSE IF (myindi==2) THEN
-                    num=j
-                 ELSE
-                    num=k
-                 END IF
-                 
-                 kmagE2=kxyz(1,2*i-1)**2+kxyz(2,j)**2+kxyz(3,k)**2
-                 IF (kmagE2>0.0000000001_pr) THEN
-                    uu(5,2*i,j,k)=uu(5,2*i,j,k)+uu(6,2*i-1,j,k)*kxyz(myindi,num)/kmagE2
-                    uu(5,2*i-1,j,k)=uu(5,2*i-1,j,k)-uu(6,2*i,j,k)*kxyz(myindi,num)/kmagE2
-                 END IF
-              END DO
-           END DO
-        END DO
-     END DO
-     
-     uu(4,:,:,:)=1/Rrat(:,:,:)
-     CALL rtoft(uu(4,:,:,:))
-     
-     !PRINT *, MAXVAL(uu(4,:,:,:))
-     !pause  
-     DO myindi=1,3
-        DO k=1,Nxyz_init(3)
-           DO j=1,Nxyz_init(2)
-              DO i=1,Nxyz_init(1)/2+1
-                 
-                 IF (myindi==1) THEN
-                    num=2*i-1
-                 ELSE IF (myindi==2) THEN
-                    num=j
-                 ELSE
-                    num=k
-                 END IF
-                 
-                 kmagE2=kxyz(1,2*i-1)**2+kxyz(2,j)**2+kxyz(3,k)**2
-                 IF (kmagE2>0.00001_pr) THEN
-                    
-                    uu(5,2*i,j,k)=uu(5,2*i,j,k)+uu(4,2*i-1,j,k)*kxyz(myindi,num)/kmagE2*tempp(myindi)
-                    uu(5,2*i-1,j,k)=uu(5,2*i-1,j,k)-uu(4,2*i,j,k)*kxyz(myindi,num)/kmagE2*tempp(myindi)
-                 END IF
-              END DO
-           END DO
-        END DO
-     END DO
-     
-     !PRINT *,MAXVAL(uu(5,:,:,:))
-     !pause
-     
-     !PRINT *, uu(5,1:2,1,1)
-     !pause
-     
-     CALL ftort(uu(5,:,:,:))
-     uu(4,:,:,:)=EXP(-uu(5,:,:,:))
-     
-     const = 0.0_pr
-     DO k=1,Nxyz_init(3)
-        DO j=1,Nxyz_init(2)
-           DO i=1,Nxyz_init(1)
-              const = const + uu(4,i,j,k)
-           END DO
-        END DO
-     END DO
-     
-     const=const/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3)
-     const=LOG(rhobar/const)
-     uu(4,:,:,:)=uu(4,:,:,:)*EXP(const)
-     
-     !  CALL ftort(uu(4,:,:,:))
-     
-     CALL ftort(uu(1,:,:,:))
-     CALL ftort(uu(2,:,:,:))
-     CALL ftort(uu(3,:,:,:))
-     
-     !PRINT *,MAXVAL(uu(4,:,:,:))
-     !pause
-     
+    
+ 
   END IF !done reading in file for iter == 1
 
 
@@ -646,7 +266,6 @@ MODULE random_spectra_init
         u(i_arr(k),1) = uu(1,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1)
         u(i_arr(k),2) = uu(2,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1)
         u(i_arr(k),3) = uu(3,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1)
-        pdel(i_arr(k)) = uu(4,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1)   
      END DO
   END IF
   PRINT *,' in read_init iter = ', iter
@@ -938,6 +557,7 @@ CONTAINS
 
     INTEGER :: i !TEST
 
+	!add or overtise teh values in the fileds
     IF ((IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) ) THEN 
     !
     ! Initial conditions read from DNS data file whos name is supplied in the input file
@@ -1474,33 +1094,6 @@ END FUNCTION user_rhs
     WRITE(*,'("***********************************************************************")')
     WRITE(*,'(" ")')
     PRINT *, 'Re_taylor=',Ret
-
-    ! Derivative in x
-	A=0.0_pr
-	B=1.0_pr
-	DO idim = 1, dim
-      utst(:,1)=A*sin(x(:,idim))+B
-	  CALL c_diff_fast (utst(:,1), dv, d2v, j_lev, nwlt ,1, 11, 1, 1, 1)
-      WRITE(*,'("idim=",I2," DIFF sin(x)):",$)') idim
-	  DO i=1,dim
-	     IF(i==idim) THEN
-   	        WRITE(*,'(1x,E12.5,$)')  MAXVAL(ABS(dv(:,i)-A*cos(x(:,idim))))
-         ELSE
-  	        WRITE(*,'(1x,E12.5,$)')  MAXVAL(ABS(dv(:,i)))
-         END IF
-      END DO
-	  WRITE(*,'(" ")')	
-      WRITE(*,'("idim=",I2," DIFF2 sin(x)):",$)') idim
-	  DO i=1,dim
-	     IF(i==idim) THEN
-   	        WRITE(*,'(1x,E12.5,$)')  MAXVAL(ABS(d2v(:,i)+A*sin(x(:,idim))))
-         ELSE
-  	        WRITE(*,'(1x,E12.5,$)')  MAXVAL(ABS(d2v(:,i)))
-         END IF
-      END DO
-	  WRITE(*,'(" ")')	
-    END DO
-    PAUSE 'in user_stats'
 
   END SUBROUTINE user_stats
 

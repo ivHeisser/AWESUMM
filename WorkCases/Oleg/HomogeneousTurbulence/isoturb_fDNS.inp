@@ -21,7 +21,7 @@ IC_from_file = T    # Do a new run with IC from a restart file
 IC_file_fmt = 0     # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
 
 #IC_filename = 'C:\Oleg_Vasilyev\Research\TURBULENCE_DATA\nc.0_IC_eps043.0000.res'    # initial field on laptop
-IC_filename = 'C:\Oleg_Vasilyev\Research\TURBULENCE_DATA\nc.0_IC_eps0_Jmx4.0000.res'    # initial field on laptop
+IC_filename = 'C:\Oleg_Vasilyev\Research\TURBULENCE_DATA\cfDNS.db_wrk.0003.res'    # initial field on laptop
 #IC_filename = 'C:\Oleg_Vasilyev\Research\TURBULENCE_DATA\nc.0.res'    # initial field on laptop
 #IC_filename = 'nc.0.bin'    # initial field on laptop
 #IC_filename = 'data/nc.0.res'
@@ -37,14 +37,13 @@ eps_init = 0.43  	#  (1.5 they match first adapt) EPS used to adapt initial grid
 eps_run =  0.43  	#  EPS used in run  
 eps_adapt_steps =  2    # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 eps_expl = 0.43         # eps_expl - threshold sed for explicit filtering
-
 Scale_Meth = 3             	# (3) Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
 scaleCoeff = 1 1 1 1 1 1 1 1
-j_mn_init = 2             	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_mn_init = 1             	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 4                  #  force j_lev == j_lev_init when initializing
 j_ICdatafile = 5             	#  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
-J_MN = 2             	#  J_MN
+J_MN = 3             	#  J_MN
 J_MX = 4             	#  J_MX
 J_FILT = 20            	#  J_FILT
 
@@ -88,8 +87,8 @@ eta = 1.0000000e-04 	#  eta, alpha
 theta = 0.0000000e+01 		#  theta (in degrees) (angle of 2D Burger's equation, ifn=3=> theta is angular velocity)
 theta1 = -4.5000000e+01 	#  theta1 (in degrees) (angle of 2D Burger's equation)
 
-debug_force_wrk_wlt_order = T
-debug_level = 15                #  debug
+debug_force_wrk_wlt_order = F
+debug_level = 0                #  debug
 debug_c_diff_fast = 0           # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
 diagnostics_elliptic =  F       #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
 GMRESflag = T              	#  GMRESflag

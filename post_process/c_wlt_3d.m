@@ -31,7 +31,7 @@ color_scheme = 0                                  % 0 standard, 1 - for vorticit
 % if mrkcl == []                                    % set marker color
 %    mrkcl = 'r'
 % end
-% if mrksz == []                                    % set marker size
+%stb if mrksz == []                                    % set marker size
 %   mrksz = 0.5
 % end
 

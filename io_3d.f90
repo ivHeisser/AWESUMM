@@ -502,8 +502,7 @@ CONTAINS
 	   WRITE(*,'("j_mn_read=",I2," j_mn=",I2)') j_mn_read, j_mn
        PRINT*, 'Error: j_mn (from .res) /= j_mn (from .inp)'
        PRINT*, 'j_mn (from .inp) is temporariry reset to  j_mn (from .res) '	     
-	   j_mn = j_mn_read
-	   PAUSE
+!	   j_mn = j_mn_read
 !       j_mn_init = MIN(j_mn_init,j_mn_read)
     END IF
  
