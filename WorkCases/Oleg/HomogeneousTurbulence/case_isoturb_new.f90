@@ -1,48 +1,43 @@
 MODULE random_spectra_init
-  USE debug_vars
-  USE read_netcdf_mod
-  USE wlt_vars
+  USE precision
   IMPLICIT NONE
   PRIVATE
-
-  INTEGER, DIMENSION(3) :: Nxyz_init
-  REAL (pr), DIMENSION (3) :: Lxyz_init
+  REAL (pr), PUBLIC:: k0, KMAX, KE
+    
+  PUBLIC :: randspecU
 
   CONTAINS
 
-  SUBROUTINE randspecU(k0,KMAX,ERAT,iter,u,nlocal,ieq,pdel,Tconst,Rrat,KE,rhobar)
+  SUBROUTINE randspecU(iter)
 
-  USE PRECISION
+  USE precision
   USE pde
   USE share_consts
   USE fft_module
-  USE ch_resolution
   USE spectra_module
   USE wlt_trns_mod
   USE wlt_trns_util_mod
   USE util_mod
   USE sizes
   USE io_3D_vars
+  USE share_consts
+  USE wlt_vars
+  USE field
+
 
   IMPLICIT NONE
   INTEGER, INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
-  INTEGER, INTENT (IN) :: nlocal, ieq
-  REAL (pr), INTENT (IN)  :: k0
-  REAL (pr), INTENT (IN) :: ERAT, KMAX, Tconst , KE, rhobar
-  REAL (pr), DIMENSION (nlocal,ieq), INTENT (INOUT) :: u 
-  REAL (pr), DIMENSION (nlocal), INTENT (INOUT) :: pdel
-  REAL (pr), DIMENSION (Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1), INTENT (IN) :: Rrat
   REAL (pr), ALLOCATABLE,DIMENSION (:,:) :: kxyz
   REAL (pr), DIMENSION (7) :: sumn
-  REAL (pr), DIMENSION (12) :: tempp
   REAL (pr) :: espec 
   REAL (pr), DIMENSION (6) :: Cvals
   REAL (pr), SAVE, ALLOCATABLE, DIMENSION (:,:,:,:) :: uu
   REAL (pr) ::   pi2, kmagE2, const, r, kmag, volconst, const2
-  INTEGER :: i, j, k, knum, num, m, myindi, myindj 
+  INTEGER, DIMENSION(3) :: Nxyz_init
+  INTEGER :: i, j, k, knum, num, m
   INTEGER, DIMENSION (3)   :: offset
-  INTEGER :: nloc, idim
-  INTEGER, DIMENSION(nwlt) ::  i_arr,deriv_lev_loc
+  INTEGER :: nloc,idim
+  INTEGER, DIMENSION(nwlt) ::  i_arr, deriv_lev_loc
   INTEGER, DIMENSION(nwlt,1:dim) ::  indx_loc
   INTEGER, DIMENSION(1) :: SEED
   INTEGER, DIMENSION(3) :: ONE
@@ -56,19 +51,17 @@ MODULE random_spectra_init
      STOP
   END IF
 
-  pi=4.0_pr*atan(1.0_pr)
+  ONE = 1
   pi2=pi*2.0_pr
   volconst=4.0_pr/3.0_pr*pi
 
   Nxyz_init = 1
   Nxyz_init(1:dim)=mxyz(1:dim)*2**(j_ICdatafile-1)
-  Lxyz_init = pi2
-  Lxyz_init(1:dim) =   xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
 
   IF( iter == 1 ) THEN
 
-     ALLOCATE(uu(6,Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1))
-     ALLOCATE(kxyz(3,MAXVAL(Nxyz_init)+2))
+     ALLOCATE(uu(Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1,3))
+     ALLOCATE(kxyz(MAXVAL(Nxyz_init)+2,3))
 
      IF( ANY(MOD(MOD(Nxyz_init(1:dim),nxyz(1:dim)),2*ONE(1:dim))/= 0 ) ) THEN 
         PRINT *,'Error in randspec(), mod(mod(Nxyz_init,nxyz)),2) /= 0 '
@@ -80,15 +73,15 @@ MODULE random_spectra_init
      kxyz=0.0_pr
      idim = 1  ! x-direction - real transfrom 
      DO i=1,Nxyz_init(idim)/2+1
-        kxyz(idim,2*i-1)=REAL(i-1)!*pi2/Lxyz_init(idim)
-        kxyz(idim,2*i)=kxyz(1,2*i-1)
+        kxyz(2*i-1,idim)=REAL(i-1)!*pi2/Lxyz_init(idim)
+        kxyz(2*i,idim)=kxyz(2*i-1,idim)
      END DO
      DO idim = 2, 3
         DO j=1,Nxyz_init(idim)/2
-           kxyz(idim,j)=REAL(j-1)!*pi2/Lxyz_init(idim)
-           kxyz(idim,j+Nxyz_init(idim)/2+1)=(REAL(j)-REAL(Nxyz_init(idim))/2.0_pr)!*pi2/Lxyz_init(idim)
+           kxyz(j,idim)=REAL(j-1)!*pi2/Lxyz_init(idim)
+           kxyz(j+Nxyz_init(idim)/2+1,idim)=(REAL(j)-REAL(Nxyz_init(idim))/2.0_pr)!*pi2/Lxyz_init(idim)
         END DO
-        kxyz(idim,Nxyz_init(idim)/2+1)=REAL(Nxyz_init(idim))/2.0_pr!*pi2/Lxyz_init(idim)
+        kxyz(Nxyz_init(idim)/2+1,idim)=REAL(Nxyz_init(idim))/2.0_pr!*pi2/Lxyz_init(idim)
      END DO
      
      SEED(1) = 54321
@@ -100,42 +93,44 @@ MODULE random_spectra_init
               DO m=1,3
                  CALL RANDOM_NUMBER(const)
                  CALL RANDOM_NUMBER(const2)
-                 uu(m,i,j,k)=SQRT(-2.0_pr*LOG(const))*SIN(2.0_pr*pi*const2)
+                 uu(i,j,k,m)=SQRT(-2.0_pr*LOG(const))*SIN(2.0_pr*pi*const2)
               END DO
            END DO
         END DO
      END DO
       
-     CALL init_fft(Nxyz_init(1),Nxyz_init(2),Nxyz_init(3),Lxyz_init(1),Lxyz_init(2),Lxyz_init(3),.FALSE.)
+     CALL init_fft(Nxyz_init(1),Nxyz_init(2),Nxyz_init(3),&
+                   xyzlimits(2,1)-xyzlimits(1,1),xyzlimits(2,2)-xyzlimits(1,2),&
+                   xyzlimits(2,3)-xyzlimits(1,3),.FALSE.)
      
      DO k=1,Nxyz_init(3)
         DO j=1,Nxyz_init(2)
            DO i=1,Nxyz_init(1)/2+1
-              kmagE2=kxyz(1,2*i-1)**2+kxyz(2,j)**2+kxyz(3,k)**2
+              kmagE2=kxyz(2*i-1,1)**2+kxyz(j,2)**2+kxyz(k,3)**2
               IF (kmagE2<0.00000001_pr) THEN
                  kmagE2=9999999999.0_pr
               END IF
-              const=(kxyz(1,2*i)*uu(1,2*i,j,k)+kxyz(2,j)*uu(2,2*i,j,k)+kxyz(3,k)*uu(3,2*i,j,k))/kmagE2
-              uu(1,2*i,j,k)=uu(1,2*i,j,k)-const*kxyz(1,2*i)
-              uu(2,2*i,j,k)=uu(2,2*i,j,k)-const*kxyz(2,j)
-              uu(3,2*i,j,k)=uu(3,2*i,j,k)-const*kxyz(3,k)
-              const=(kxyz(1,2*i-1)*uu(1,2*i-1,j,k)+kxyz(2,j)*uu(2,2*i-1,j,k)+kxyz(3,k)*uu(3,2*i-1,j,k))/kmagE2
-              uu(1,2*i-1,j,k)=uu(1,2*i-1,j,k)-const*kxyz(1,2*i-1)
-              uu(2,2*i-1,j,k)=uu(2,2*i-1,j,k)-const*kxyz(2,j)
-              uu(3,2*i-1,j,k)=uu(3,2*i-1,j,k)-const*kxyz(3,k)
+              const=(kxyz(2*i,1)*uu(2*i,j,k,1)+kxyz(j,2)*uu(2*i,j,k,2)+kxyz(k,3)*uu(2*i,j,k,3))/kmagE2
+              uu(2*i,j,k,1)=uu(2*i,j,k,1)-const*kxyz(2*i,1)
+              uu(2*i,j,k,2)=uu(2*i,j,k,2)-const*kxyz(j,2)
+              uu(2*i,j,k,3)=uu(2*i,j,k,3)-const*kxyz(k,3)
+              const=(kxyz(2*i-1,1)*uu(2*i-1,j,k,1)+kxyz(j,2)*uu(2*i-1,j,k,2)+kxyz(k,3)*uu(2*i-1,j,k,3))/kmagE2
+              uu(2*i-1,j,k,1)=uu(2*i-1,j,k,1)-const*kxyz(2*i-1,1)
+              uu(2*i-1,j,k,2)=uu(2*i-1,j,k,2)-const*kxyz(j,2)
+              uu(2*i-1,j,k,3)=uu(2*i-1,j,k,3)-const*kxyz(k,3)
            END DO
         END DO
      END DO
      
-     CALL ftort(uu(1,:,:,:))
-     CALL ftort(uu(2,:,:,:))
-     CALL ftort(uu(3,:,:,:))
+     CALL ftort(uu(:,:,:,1))
+     CALL ftort(uu(:,:,:,2))
+     CALL ftort(uu(:,:,:,3))
      
      sumn=0.0_pr
      DO k=1,Nxyz_init(3)
         DO j=1,Nxyz_init(2)
            DO i=1,Nxyz_init(1)
-              sumn(1)=sumn(1)+uu(1,i,j,k)**2+uu(2,i,j,k)**2+uu(3,i,j,k)**2
+              sumn(1)=sumn(1)+uu(i,j,k,1)**2+uu(i,j,k,2)**2+uu(i,j,k,3)**2
            END DO
         END DO
      END DO
@@ -143,27 +138,27 @@ MODULE random_spectra_init
      DO k=1,Nxyz_init(3)
         DO j=1,Nxyz_init(2)
            DO i=1,Nxyz_init(1)
-              uu(1:3,i,j,k)=SQRT(1.0_pr/sumn(1))*uu(1:3,i,j,k)
+              uu(i,j,k,1:3)=SQRT(1.0_pr/sumn(1))*uu(i,j,k,1:3)
            END DO
         END DO
      END DO
      
-     CALL rtoft(uu(1,:,:,:))
-     CALL rtoft(uu(2,:,:,:))
-     CALL rtoft(uu(3,:,:,:))
+     CALL rtoft(uu(:,:,:,1))
+     CALL rtoft(uu(:,:,:,2))
+     CALL rtoft(uu(:,:,:,3))
      
-     DO knum = 1,2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))
+     DO knum = 1,2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr),CEILING((REAL(Nxyz_init(2)))/2.0_pr),CEILING((REAL(Nxyz_init(3)))/2.0_pr))
         r=REAL(knum)
         num=0
         sumn=0.0_pr
         DO k=1,Nxyz_init(3)
            DO j=1,Nxyz_init(2)
               DO i=1,Nxyz_init(1)/2+1
-                 kmag=SQRT(kxyz(1,2*i-1)**2+kxyz(2,j)**2+kxyz(3,k)**2)
+                 kmag=SQRT(kxyz(2*i-1,1)**2+kxyz(j,2)**2+kxyz(k,3)**2)
                  IF ((knum==1 .AND. kmag<=0.5_pr) .OR. (kmag>r-0.5_pr .AND. kmag<=r+0.5_pr)) THEN
                     num=num+1
                     DO m=1,3
-                       sumn(m)=sumn(m)+uu(m,2*i-1,j,k)**2+uu(m,2*i,j,k)**2
+                       sumn(m)=sumn(m)+uu(2*i-1,j,k,m)**2+uu(2*i,j,k,m)**2
                     END DO
                  END IF
               END DO
@@ -192,19 +187,17 @@ MODULE random_spectra_init
         espec=r**4/k0**5*EXP(-2*(r/k0)**2)
         !  END DO
         
-        !  DO knum = 1,2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))
-        !    r=REAL(knum)
         DO k=1,Nxyz_init(3)
            DO j=1,Nxyz_init(2)
               DO i=1,Nxyz_init(1)/2+1
-                 kmag=SQRT(kxyz(1,2*i-1)**2+kxyz(2,j)**2+kxyz(3,k)**2)
+                 kmag=SQRT(kxyz(2*i-1,1)**2+kxyz(j,2)**2+kxyz(k,3)**2)
                  IF ((knum==1 .AND. kmag<=0.5_pr) .OR. (kmag>r-0.5_pr .AND. kmag<=r+0.5_pr)) THEN
-                    uu(1,2*i-1,j,k)=uu(1,2*i-1,j,k)*SQRT(espec*Cvals(1))
-                    uu(1,2*i,j,k)=uu(1,2*i,j,k)*SQRT(espec*Cvals(1))
-                    uu(2,2*i-1,j,k)=uu(2,2*i-1,j,k)*SQRT(espec*Cvals(2))
-                    uu(2,2*i,j,k)=uu(2,2*i,j,k)*SQRT(espec*Cvals(2))
-                    uu(3,2*i-1,j,k)=uu(3,2*i-1,j,k)*SQRT(espec*Cvals(3))
-                    uu(3,2*i,j,k)=uu(3,2*i,j,k)*SQRT(espec*Cvals(3))
+                    uu(2*i-1,j,k,1)=uu(2*i-1,j,k,1)*SQRT(espec*Cvals(1))
+                    uu(2*i,j,k,1)=uu(2*i,j,k,1)*SQRT(espec*Cvals(1))
+                    uu(2*i-1,j,k,2)=uu(2*i-1,j,k,2)*SQRT(espec*Cvals(2))
+                    uu(2*i,j,k,2)=uu(2*i,j,k,2)*SQRT(espec*Cvals(2))
+                    uu(2*i-1,j,k,3)=uu(2*i-1,j,k,3)*SQRT(espec*Cvals(3))
+                    uu(2*i,j,k,3)=uu(2*i,j,k,3)*SQRT(espec*Cvals(3))
                  END IF
               END DO
            END DO
@@ -212,16 +205,15 @@ MODULE random_spectra_init
      END DO
      
      
-     CALL ftort(uu(1,:,:,:))
-     CALL ftort(uu(2,:,:,:))
-     CALL ftort(uu(3,:,:,:))
+     CALL ftort(uu(:,:,:,1))
+     CALL ftort(uu(:,:,:,2))
+     CALL ftort(uu(:,:,:,3))
      
-     uu(1:3,:,:,:)=uu(1:3,:,:,:)
      sumn(1)=0.0_pr
      DO k=1,Nxyz_init(3)
         DO j=1,Nxyz_init(2)
            DO i=1,Nxyz_init(1)
-              sumn(1)=sumn(1)+uu(1,i,j,k)**2+uu(2,i,j,k)**2+uu(3,i,j,k)**2
+              sumn(1)=sumn(1)+uu(i,j,k,1)**2+uu(i,j,k,2)**2+uu(i,j,k,3)**2
            END DO
         END DO
      END DO
@@ -229,7 +221,7 @@ MODULE random_spectra_init
      DO k=1,Nxyz_init(3)
         DO j=1,Nxyz_init(2)
            DO i=1,Nxyz_init(1)
-              uu(1:3,i,j,k)=SQRT(1.0_pr/sumn(1))*uu(1:3,i,j,k)
+              uu(i,j,k,1:3)=SQRT(1.0_pr/sumn(1))*uu(i,j,k,1:3)
            END DO
         END DO
      END DO
@@ -263,30 +255,18 @@ MODULE random_spectra_init
      CALL get_indices_and_coordinates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), (/1,j_lev/), &
             j_lev, nloc, i_arr, indx_loc,deriv_lev_loc)
      DO k = 1, nloc
-        u(i_arr(k),1) = uu(1,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1)
-        u(i_arr(k),2) = uu(2,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1)
-        u(i_arr(k),3) = uu(3,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1)
+        u(i_arr(k),1) = uu(offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1,1)
+        u(i_arr(k),2) = uu(offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1,2)
+        u(i_arr(k),3) = uu(offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1,3)
      END DO
   END IF
   PRINT *,' in read_init iter = ', iter
 !  PRINT *,'at 1'
 !  pause
-!  IF( iter == -1 ) THEN
+  IF( iter == -1 ) THEN
      DEALLOCATE(uu)
-!     DEALLOCATE(pp)
-!     DEALLOCATE(ppt)
-!     DEALLOCATE(Ssums)
-!     DEALLOCATE(espec)
-!     DEALLOCATE(Cvals)
-!     DEALLOCATE(kxyz)
-     PRINT *,'DEALLOCATE(uu,Ssums,espec,Cvals) '
-!  END IF
-
-!  PRINT *,'at 1'
-!  pause
-
-
-!  WRITE(*,*) ' random u = ',uu
+     PRINT *,'DEALLOCATE(uu) '
+  END IF
 
   END SUBROUTINE randspecU
 
@@ -503,6 +483,7 @@ CONTAINS
   ! read variables from input file for this user case 
   !
   SUBROUTINE  user_read_input()
+    USE random_spectra_init
     IMPLICIT NONE
 
   call input_real ('nu',nu,'stop', &
@@ -520,6 +501,19 @@ CONTAINS
    Cf = 0.0_pr
    call input_real ('Cf',Cf,'default', &
        ' Cf: linear forcing coefficient')
+
+   k0 = 2.0_pr
+   call input_real ('k0',k0,'default', &
+       ' k0: wavenumber for the peak of the energy spectrum')
+   
+   Kmax=1.0_pr
+   call input_real ('Kmax',Kmax,'default', &
+       ' Kmax*K_Nyquist: wavenumber cut-off for spectrum initialization')
+   Kmax = Kmax*REAL(MINVAL(mxyz)*2**(J_ICdatafile-2),pr)
+
+   KE = 5.E2_pr
+   call input_real ('KE',KE,'default', &
+       ' KE: average kinetic energy')
 
   END SUBROUTINE  user_read_input
 
@@ -548,6 +542,7 @@ CONTAINS
   END SUBROUTINE  user_exact_soln
 
   SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
+    USE random_spectra_init
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
     INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
@@ -559,18 +554,15 @@ CONTAINS
 
 	!add or overtise teh values in the fileds
     IF ((IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) ) THEN 
-    !
-    ! Initial conditions read from DNS data file whos name is supplied in the input file
-    ! 
-    !u = 0.0_pr !TESTING
-     u(:,n_var_pressure) = 1.0_pr
+       !
+       ! Initial conditions read from DNS data file whos name is supplied in the input file
+       ! 
+       u(:,n_var_pressure) = 1.0_pr
+    ELSE
+       CALL randspecU(iter)
+       u(:,n_var_pressure) = 0.0_pr
+    END IF
 
-!!$     u(:,1)=(sin(x(:,1))+2.0_pr*COS(16.0_pr*x(:,1)))*cos(8.0_pr*x(:,2))*(COS(2.0_pr*x(:,3)))
-!!$     u(:,2)=(COS(x(:,1))+2.0_pr*SIN(16.0_pr*x(:,1)))*cos(4.0_pr*x(:,2))*(SIN(2.0_pr*x(:,3)))
-!!$     u(:,3)=(sin(x(:,1))+2.0_pr*COS(16.0_pr*x(:,1)))*SIN(2.0_pr*x(:,2))*(COS(2.0_pr*x(:,3)))
-
-	ELSE
-	END IF
   END SUBROUTINE user_initial_conditions
 
   ! Arguments
@@ -1060,9 +1052,6 @@ END FUNCTION user_rhs
     REAL (pr) :: lambda, uprime, duprime, Ret, t_eddy_turnover
 	REAL (pr), DIMENSION (nwlt,2) :: utst
     REAL (pr), DIMENSION (1:nwlt,dim) :: dv, d2v
-	INTEGER :: i
-	REAL (pr) :: A, B
-  
     
     !USER may define additional statistics ouutput here.
 
