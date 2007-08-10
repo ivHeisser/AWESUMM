@@ -1284,9 +1284,6 @@ CONTAINS
 !!$  PRINT *, 'after DB_update_type_level'
 !!$  CALL count_DB
 
-!    IF (debug_force_wrk_wlt_order) THEN
-!       CALL update_db_from_u(  u , nwlt_local ,n_var  , 1, n_var, 1  )
-!	END 
 
     IF(IC_from_restart_file ) THEN ! if restart or IC from restart file
        !************ Inverse Wavelet Transform ****************

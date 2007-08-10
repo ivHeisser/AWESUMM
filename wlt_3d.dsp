@@ -411,7 +411,8 @@ SOURCE=.\fft\fftpacktvms.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /f77rtl /optimize:0 /real_size:64
+# SUBTRACT F90 /check:bounds
 
 !ENDIF 
 

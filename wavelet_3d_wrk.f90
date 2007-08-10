@@ -991,7 +991,7 @@ CONTAINS
 
   END SUBROUTINE max_level
 
-  !
+  
   !************ Calculating Significant wavelets ***************************
   !
   ! coef - 1D adaptive array of wlt coefficients currently active
@@ -4411,9 +4411,9 @@ CONTAINS
     END DO
     PRINT *, 'in max_level after the cycle: j_lev_a=',j_lev_a
     j_lev_a = MAX (j_lev_a, j_mn-1) ! We set to j_mn-1 because a adjacent level is needed 1 above, added 5/22/03 DanG
-    j_lev_a = MIN (j_lev_a+1, j_mx)
+    j_lev_a = MIN (j_lev_a+1, j_mx, j_mx_adj)
     IF (j_lev_a <= j_lev .AND. j_lev_a < j_additional_nodes) THEN
-       j_lev_a = MIN( j_lev+1, j_additional_nodes, j_mx)
+       j_lev_a = MIN( j_lev+1, j_additional_nodes, j_mx, j_mx_adj)
     END IF
 
     i_c_init = .TRUE. ! tell significant_wlt() to redefine new grid for i_c if necessary

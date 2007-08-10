@@ -62,7 +62,6 @@ MODULE random_spectra_init
 
      ALLOCATE(uu(Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1,3))
      ALLOCATE(kxyz(MAXVAL(Nxyz_init)+2,3))
-
      IF( ANY(MOD(MOD(Nxyz_init(1:dim),nxyz(1:dim)),2*ONE(1:dim))/= 0 ) ) THEN 
         PRINT *,'Error in randspec(), mod(mod(Nxyz_init,nxyz)),2) /= 0 '
         PRINT *,' mod(mod(Nxyz_init,nxyz)) =', MOD(MOD(Nxyz_init(1:dim),nxyz(1:dim)),2*ONE(1:dim))
@@ -99,9 +98,10 @@ MODULE random_spectra_init
         END DO
      END DO
       
-     CALL init_fft(Nxyz_init(1),Nxyz_init(2),Nxyz_init(3),&
-                   xyzlimits(2,1)-xyzlimits(1,1),xyzlimits(2,2)-xyzlimits(1,2),&
-                   xyzlimits(2,3)-xyzlimits(1,3),.FALSE.)
+     CALL init_fft(Nxyz_init(1),Nxyz_init(2),Nxyz_init(3),pi2,pi2,pi2,.FALSE.)
+!     CALL init_fft(Nxyz_init(1),Nxyz_init(2),Nxyz_init(3),&
+!                   xyzlimits(2,1)-xyzlimits(1,1),xyzlimits(2,2)-xyzlimits(1,2),&
+!                   xyzlimits(2,3)-xyzlimits(1,3),.FALSE.)
      
      DO k=1,Nxyz_init(3)
         DO j=1,Nxyz_init(2)
@@ -118,14 +118,14 @@ MODULE random_spectra_init
               uu(2*i-1,j,k,1)=uu(2*i-1,j,k,1)-const*kxyz(2*i-1,1)
               uu(2*i-1,j,k,2)=uu(2*i-1,j,k,2)-const*kxyz(j,2)
               uu(2*i-1,j,k,3)=uu(2*i-1,j,k,3)-const*kxyz(k,3)
+
            END DO
         END DO
      END DO
-     
      CALL ftort(uu(:,:,:,1))
      CALL ftort(uu(:,:,:,2))
      CALL ftort(uu(:,:,:,3))
-     
+    
      sumn=0.0_pr
      DO k=1,Nxyz_init(3)
         DO j=1,Nxyz_init(2)
@@ -264,8 +264,8 @@ MODULE random_spectra_init
 !  PRINT *,'at 1'
 !  pause
   IF( iter == -1 ) THEN
-     DEALLOCATE(uu)
-     PRINT *,'DEALLOCATE(uu) '
+ 	    DEALLOCATE(uu)
+        PRINT *,'DEALLOCATE(uu) '
   END IF
 
   END SUBROUTINE randspecU
@@ -502,7 +502,7 @@ CONTAINS
    call input_real ('Cf',Cf,'default', &
        ' Cf: linear forcing coefficient')
 
-   k0 = 2.0_pr
+   k0 = 4.0_pr
    call input_real ('k0',k0,'default', &
        ' k0: wavenumber for the peak of the energy spectrum')
    
@@ -553,12 +553,14 @@ CONTAINS
     INTEGER :: i !TEST
 
 	!add or overtise teh values in the fileds
-    IF ((IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) ) THEN 
+    IF (IC_restart ) THEN !in the case of restart
+	   !if restarts - DO NOTHING
+    ELSE IF (IC_from_file) THEN  ! Initial conditions read from data file 
        !
-       ! Initial conditions read from DNS data file whos name is supplied in the input file
+	   ! Modify appropriate values
        ! 
        u(:,n_var_pressure) = 1.0_pr
-    ELSE
+    ELSE !initialization from random field
        CALL randspecU(iter)
        u(:,n_var_pressure) = 0.0_pr
     END IF

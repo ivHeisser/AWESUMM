@@ -229,6 +229,7 @@ PROGRAM wavelet_transform
   END IF
 
   iter = 0
+  j_mx_adj = MIN(j_ICdatafile,j_mx)
   !--Timing
   CALL CPU_TIME (t1)
 
@@ -304,13 +305,10 @@ PROGRAM wavelet_transform
         WRITE (*,'("MAXVAL(ABS(u_in(:),",I2,"))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
      END DO
      
-!     CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
-!          nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)
-
      DO i=1,n_var
         WRITE (*,'("MAXVAL(ABS(u_out(:),",I2,"))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
      END DO
-
+     !
      IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
         !--Set up mask
         IF(ALLOCATED(penal)) DEALLOCATE (penal)
@@ -704,9 +702,14 @@ PROGRAM wavelet_transform
 
 
         CLOSE(12)
+ 
+		IF(.NOT.(new_grid .AND. iter <= j_lev+2 .AND. iter /= -1) .AND. j_mx_adj < j_mx) THEN
+           new_grid = .TRUE.
+           iter = 1
+		   j_mx_adj = j_mx
+		END IF
         
-        IF( BTEST(debug_level,0) ) &
-             PAUSE
+        IF( BTEST(debug_level,0) ) PAUSE
 
      END DO
 
@@ -724,11 +727,14 @@ PROGRAM wavelet_transform
         CALL read_initial_data( u, nwlt , dim, &
              IC_filename, IC_file_fmt, iter ,j_ICdatafile)
      END IF
-
+     IF( iter /= -1) THEN
+        iter = -1
+        CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
+     END IF
 
   END IF ! from IC or restart
   j_mn = j_mn_evol ! resets j_mn to the right value of j_mn after IC\
-
+  j_mx_adj = j_mx
   PRINT *,'End of Initial Conditions'
   CALL CPU_TIME (t2)
   WRITE (6,'("CPU TIME (USING CPU_TIME) = ", es12.5)') t2 - t1
@@ -769,9 +775,6 @@ PROGRAM wavelet_transform
   END DO
   WRITE (UNIT=12,ADVANCE='YES', FMT='( 1x)')      
   CLOSE(12)
-
-
-
   !*************************************************************
   !  BEGIN TIME INTEGRATION LOOP
   !*************************************************************
