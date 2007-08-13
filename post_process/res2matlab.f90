@@ -3,7 +3,7 @@
 PROGRAM res2matlab
   USE precision
   USE share_consts
-  USE pde                  ! u_variable_names
+  USE pde                  ! u_variable_names, dt
   USE field                ! u
   USE wlt_trns_vars        ! indx_DB, xx
   USE sizes                ! nwlt
@@ -172,18 +172,19 @@ PROGRAM res2matlab
      !
      OPEN(1,FILE='wrk.dat',STATUS='UNKNOWN',FORM='UNFORMATTED')
      WRITE (1) dim, nxyz(dim), num
-     WRITE (1) bounds(1:dim*2)
+     WRITE (1) bounds(1:dim*2), t
 
      DO i=1,3
         CALL clean_write (num, xyz_stm(1,i), ZERO)
-        WRITE (1) xyz_stm(1:num,i)
+        WRITE (1) xyz_stm(1:num,i)                           ! xyz coordinates
      END DO
 
-     IF (dim.EQ.3) THEN
+     !IF (dim.EQ.3) THEN
         DO i=1,3
-           WRITE (1) index_stm(1:num,i)
+           WRITE (1) index_stm(1:num,i)                      ! wlt coefficients
         END DO
-     END IF
+     !END IF
+
 
      CLOSE(1)
 

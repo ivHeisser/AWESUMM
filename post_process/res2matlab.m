@@ -1,4 +1,4 @@
-function [xstm,ystm,zstm,stm_indx,dim,nz,xmin,xmax,ymin,ymax,zmin,zmax] ... 
+function [xstm,ystm,zstm,stm_indx,dim,nz,xmin,xmax,ymin,ymax,zmin,zmax,time] ... 
     = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,mode_int,x0,n0)
 
 % mode_int==0 <-> 'coeff'  zstm := cstm inside res2matlab.f90
@@ -42,7 +42,7 @@ dim = arr(1);
 nz = arr(2);
 stm_num = arr(3);
 dummyInteger = fread(fid,2,'int32');
-arr = fread(fid,dim*2,'double');           % bounds(1:dim*2)
+arr = fread(fid,dim*2+1,'double');           % bounds(1:dim*2), time
 xmin = arr(1);
 xmax = arr(2);
 ymin = arr(3);
@@ -50,10 +50,12 @@ ymax = arr(4);
 if dim == 3
   zmin = arr(5);
   zmax = arr(6);
+  time = arr(7);
 else
   zmin = 1;
   zmax = 1;
   nz = 1;
+  time = arr(5);
 end
 
 dummyInteger = fread(fid,2,'int32');
@@ -69,7 +71,7 @@ arr = fread(fid,stm_num,'double');         % xyz_stm(1:num,3)
 zstm = transpose(arr);
 
 
-if dim == 3
+%if dim == 3
   stm_indx(1:stm_num,1:dim) = 0.0;
   
   dummyInteger = fread(fid,2,'int32');
@@ -83,7 +85,7 @@ if dim == 3
   dummyInteger = fread(fid,2,'int32');
   arr = fread(fid,stm_num,'int32'); % index_stm(1:num,3)
   stm_indx(1:stm_num,3) = arr(1:stm_num);
-end
+%end
 
 clear arr
 status = fclose(fid);
@@ -97,8 +99,9 @@ end
 
 % mode_int==0 <-> 'coeff'  zstm := cstm inside res2matlab.f90
 % mode_int==1 <-> 'grid'   zstm := zstm inside res2matlab.f90
-istm=1;
-if dim == 3 & exist('x0') & exist('n0') % find the grid points between planes
+
+%if dim == 3 & exist('x0') & exist('n0') % find the grid points between planes
+if exist('x0') & exist('n0') % find the grid points between planes
   nplanes=size(n0,2);
   for i =1:nplanes
     n0(:,i)=n0(:,i)./norm(n0(:,i),2);

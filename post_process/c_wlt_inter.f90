@@ -3,9 +3,9 @@
 PROGRAM wavelet_interpolation
   USE precision
   USE share_consts
-  USE pde
+  USE pde                ! t
   USE wlt_trns_mod
-  USE io_3D ! read_solution_dim, read_solution, clean_write
+  USE io_3D              ! read_solution_dim, read_solution, clean_write
   USE field
   USE sizes
   USE misc_vars
@@ -24,12 +24,12 @@ PROGRAM wavelet_interpolation
   REAL (pr), DIMENSION (:,:), ALLOCATABLE, SAVE ::  xx_out
   INTEGER :: ix,jx,ix_l,ix_h,ixp,ixpm,ix_even,ix_odd,iz
   INTEGER :: iy,jy,iy_l,iy_h,iyp,iypm,iy_even,iy_odd
-!  CHARACTER (LEN=64) :: file_gen, file_cwlt
+  !  CHARACTER (LEN=64) :: file_gen, file_cwlt
   CHARACTER (LEN=4)    :: name
   CHARACTER (LEN=10)    :: epsname  
   CHARACTER (LEN=256)  :: outputfile
   INTEGER   :: idim!, dim
-!  LOGICAL :: form
+  !  LOGICAL :: form
   INTEGER   :: begin_station_num, end_station_num
   INTEGER   :: station_num !station # in saved solution file name
   !ie. test_iso_0001.res is station_num = 1
@@ -37,7 +37,7 @@ PROGRAM wavelet_interpolation
   INTEGER :: saved_vort  ! 1 if we saved vorticity in this file
   INTEGER :: mag ! 0 we do one component, >1 we find the magnitude
   INTEGER , DIMENSION(6)::  ibounds
-!  INTEGER :: nwlt_old !used to see if variables need to be reallocated between stations
+  !  INTEGER :: nwlt_old !used to see if variables need to be reallocated between stations
   REAL (pr), DIMENSION (6) :: bounds
   REAL(pr)       :: pi2
   REAL(pr)       :: the_tke,the_tdiss
@@ -45,10 +45,10 @@ PROGRAM wavelet_interpolation
   CHARACTER(LEN=FILE_NUM_LEN) :: file_num_str
   INTEGER :: wlt_fmly
 
-  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
   !Oleg: need to update this to deal with wlt_fmly
   wlt_fmly = 1 !temporarily fix, need to be read form the input variables
-  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
 
   ! make format for reading u_variable_names_fmt
@@ -57,17 +57,17 @@ PROGRAM wavelet_interpolation
   ! READ ARGUMENTS
   !----------- inputs
   OPEN(1,FILE='inp.dat',STATUS='OLD')
-    READ (1,'(A64)')    file_gen
+  READ (1,'(A64)')    file_gen
 
-    READ (1,*) leps, bounds,  j_out, begin_station_num, end_station_num
+  READ (1,*) leps, bounds,  j_out, begin_station_num, end_station_num
 
-    !READ (1,u_variable_names_fmt) plot_component
-    READ (1,*) plot_component
+  !READ (1,u_variable_names_fmt) plot_component
+  READ (1,*) plot_component
 
-    PRINT *, 'eps',leps, 'j_out',j_out,  'station_num',begin_station_num
+  PRINT *, 'eps',leps, 'j_out',j_out,  'station_num',begin_station_num
 
-    PRINT *, 'plot_component = ', plot_component
-    PRINT *, ' begin_station_num, end_station_num = ', begin_station_num, end_station_num
+  PRINT *, 'plot_component = ', plot_component
+  PRINT *, ' begin_station_num, end_station_num = ', begin_station_num, end_station_num
 
   CLOSE(1)
 
@@ -78,8 +78,8 @@ PROGRAM wavelet_interpolation
   !-- First open the first data file and find out if it is 3D or 2D  
   WRITE(file_num_str,FILE_NUM_FMT) begin_station_num
   CALL read_solution_dim(  &
-    'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' )
-!    'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//'.'//file_num_str//'.res' ) !Oleg: modified because it puts extra . and make it *..0001
+       'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' )
+  !    'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//'.'//file_num_str//'.res' ) !Oleg: modified because it puts extra . and make it *..0001
   PRINT *,'after  read_solution_dim , dim = ', dim
   !find magnitude of the velocity field
   IF( INDEX(plot_component,'magu') /= 0 ) THEN 
@@ -104,7 +104,7 @@ PROGRAM wavelet_interpolation
      u_variable_names(1) = plot_component
   END IF
 
-PRINT *,' u_variable_names ', u_variable_names
+  PRINT *,' u_variable_names ', u_variable_names
 
   !
   !-- Loop through each data file 
@@ -119,9 +119,9 @@ PRINT *,' u_variable_names ', u_variable_names
      !--------------------
      WRITE(file_num_str,FILE_NUM_FMT) begin_station_num
      CALL read_solution( scl, DO_RESTART_FALSE, &
-      'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' ,& 
-!      'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//'.'//file_num_str//'.res' ,& !Oleg: modified because it puts extra . and make it *..0001
-	  DO_READ_ALL_VARS_FALSE )
+          'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' ,& 
+          !      'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//'.'//file_num_str//'.res' ,& !Oleg: modified because it puts extra . and make it *..0001
+     DO_READ_ALL_VARS_FALSE )
      ! set j_out (the max level in the inverse transform) to j_lev 
      ! (the max level of the simulation)
      j_out = j_lev! MIN(j_out,j_lev)
@@ -132,9 +132,9 @@ PRINT *,' u_variable_names ', u_variable_names
 
      ALLOCATE( xx_out(0:MAXVAL(nxyz_out),1:dim) )
      ALLOCATE( u_out(0:nxyz_out(1)+1,0:nxyz_out(2),0:nxyz_out(3),3) )
-	 !IF( nwlt_old /= nwlt ) THEN
-	 !  IF( ALLOCATED(c) ) DEALLOCATE(c)
-	  ! ALLOCATE(     
+     !IF( nwlt_old /= nwlt ) THEN
+     !  IF( ALLOCATED(c) ) DEALLOCATE(c)
+     ! ALLOCATE(     
 
      !
      !-- set the real space coordinates for the interpolated field
@@ -183,21 +183,21 @@ PRINT *,' u_variable_names ', u_variable_names
           j_out, wlt_fmly, scl(1)*leps)
      IF( mag>0) THEN !calculate magnitude
         CALL c_wlt_trns_interp (u_out(:,:,:,2), u(1:nwlt,2), nxyz_out, nwlt, j_lev, &
-           j_out, wlt_fmly, scl(2)*leps)
+             j_out, wlt_fmly, scl(2)*leps)
         IF(dim==2)THEN
            u_out(:,:,:,1) = SQRT(u_out(:,:,:,1)**2 +u_out(:,:,:,2)**2   )
         ELSE !dim == 3
            CALL c_wlt_trns_interp (u_out(:,:,:,3), u(1:nwlt,3), nxyz_out, nwlt, j_lev, &
-           j_out, wlt_fmly, scl(3)*leps)
+                j_out, wlt_fmly, scl(3)*leps)
            u_out(:,:,:,1) = &
                 SQRT(u_out(:,:,:,1)**2 + u_out(:,:,:,2)**2 + u_out(:,:,:,3)**2)
         END IF
      END IF
 
-  !
-  !--------------- Unformatted output of real space data 
-  !
-  OPEN(1,FILE='wrk.dat',STATUS='UNKNOWN',FORM='UNFORMATTED')
+     !
+     !--------------- Unformatted output of real space data 
+     !
+     OPEN(1,FILE='wrk.dat',STATUS='UNKNOWN',FORM='UNFORMATTED')
      DO idim = 1,dim
         CALL clean_write (nxyz_out(idim)+1, xx_out(0,idim), 1.0e-12_pr)
      END DO
@@ -211,15 +211,17 @@ PRINT *,' u_variable_names ', u_variable_names
      END DO
 
      WRITE (1) u_out(ibounds(1):ibounds(2),ibounds(3):ibounds(4),ibounds(5):ibounds(6),1)
-PRINT *,' MIN/MAX VAL u_out : ', &
-     MINVAL( u_out(ibounds(1):ibounds(2),ibounds(3):ibounds(4),ibounds(5):ibounds(6),1)), &
-     MAXVAL( u_out(ibounds(1):ibounds(2),ibounds(3):ibounds(4),ibounds(5):ibounds(6),1))
-  CLOSE(1)
+     PRINT *,' MIN/MAX VAL u_out : ', &
+          MINVAL( u_out(ibounds(1):ibounds(2),ibounds(3):ibounds(4),ibounds(5):ibounds(6),1)), &
+          MAXVAL( u_out(ibounds(1):ibounds(2),ibounds(3):ibounds(4),ibounds(5):ibounds(6),1))
 
- 
+     WRITE (1) t
+     CLOSE(1)
+
+
      DEALLOCATE (u, xx, u_out, xx_out)
      CALL  c_wlt_trns_interp_free() !
-	  PRINT *, 'done'
+     PRINT *, 'done'
 
   END DO !loop through stations
 END PROGRAM wavelet_interpolation
