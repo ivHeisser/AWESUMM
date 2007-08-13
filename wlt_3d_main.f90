@@ -711,6 +711,7 @@ PROGRAM wavelet_transform
         
         IF( BTEST(debug_level,0) ) PAUSE
 
+        PAUSE
      END DO
 
      

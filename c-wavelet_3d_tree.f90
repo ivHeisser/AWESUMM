@@ -659,7 +659,7 @@ CONTAINS
     inum2 = 0
     !j_lev = MAX(1,j_mn-1) !OLEG: change
     j_lev=1
-    DO j = 1, j_mx
+    DO j = 1, j_mx_adj
        DO wlt_type = MIN(j-1,1),2**dim - 1
           DO face_type = 0, 3**dim - 1
              CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
@@ -695,9 +695,9 @@ CONTAINS
     END DO
 
 
-    j_lev = MIN (j_lev+1, j_mx)
+    j_lev = MIN (j_lev+1, j_mx, j_mx_adj)
     IF (j_lev <= j_lev_old .AND. j_lev < j_additional_nodes) THEN
-       j_lev = MIN( j_lev_old+1, j_additional_nodes, j_mx)
+       j_lev = MIN( j_lev_old+1, j_additional_nodes, j_mx, j_mx_adj)
     END IF
 
     IF ( BTEST(debug_level,3) ) &
@@ -746,8 +746,7 @@ CONTAINS
          PRINT *, 'start adjacent_wlt_DB'
 
     inum = 0
-    DO j = 1, j_mx
-!OLEG: old    DO j = j_mn, j_mx
+    DO j = 1, j_mx_adj
        DO wlt_type = MIN(j-1,1),2**dim-1
           DO face_type = 0, 3**dim - 1
              !---------- this deals with the fact that on the coarsest level Alexei still has multiple wavelet families
@@ -762,7 +761,7 @@ CONTAINS
                       !jadj =  1 -> level above
                       !jadj =  0 -> same level
                       !jadj = -1 -> level below
-                      DO jadj = MAX(-1,1-j),MIN(1,j_mx-j)
+                      DO jadj = MAX(-1,1-j),MIN(1,j_mx_adj-j)
                          step_adj = 2**(j_mx - j - jadj)
                          ixyz_shift(:) = MAX(0,-jadj)*ixyz_wlt_DB(:)*(step_adj/2)
                          ! Find previous (i_l) and next (i_h) point in each direction
