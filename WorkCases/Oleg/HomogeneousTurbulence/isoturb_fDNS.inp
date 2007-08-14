@@ -13,19 +13,21 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'fDNS.db_wrk.'
+file_gen = 'fDNS2.db_wrk.'
 dimension = 3		#  dim (2,3), # of dimensions
 IC_restart = F          	#  ICrestart
 IC_restart_station = 0             #  it_start, restart file number to use (NOT iteration!)
-IC_from_file = F    # Do a new run with IC from a restart file
+IC_from_file = T    # Do a new run with IC from a restart file
 IC_file_fmt = 0     # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
 
 #IC_filename = 'C:\Oleg_Vasilyev\Research\TURBULENCE_DATA\nc.0_IC_eps043.0000.res'    # initial field on laptop
-IC_filename = 'C:\Oleg_Vasilyev\Research\TURBULENCE_DATA\cfDNS.db_wrk.0003.res'    # initial field on laptop
+#IC_filename = 'C:\Oleg_Vasilyev\Research\TURBULENCE_DATA\cfDNS.db_wrk.0003.res'    # initial field on laptop
 #IC_filename = 'C:\Oleg_Vasilyev\Research\TURBULENCE_DATA\nc.0.res'    # initial field on laptop
 #IC_filename = 'nc.0.bin'    # initial field on laptop
 #IC_filename = 'data/nc.0.res'
+IC_filename = 'results/cfDNS.db_wrk.0000.res'
 Data_file_format = F    #  T = formatted, F = unformatted
+IC_adapt_grid = F  # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
 
 coord_min =  0.0, 0.0, 0.0 	                #  XMIN, YMIN, ZMIN, etc
 coord_max =  6.283185,6.283185,6.283185  	#  XMAX, YMAX, ZMAX, etc
@@ -33,18 +35,18 @@ coord_max =  6.283185,6.283185,6.283185  	#  XMAX, YMAX, ZMAX, etc
 coord_zone_min = -10, -10, -10,  # XMINzone, etc
 coord_zone_max = 10e+00 , 10e+00 , 10e+00 ,	# XMAXzone, etc
 
-eps_init = 0.43e-1  	#  (1.5 they match first adapt) EPS used to adapt initial grid  
-eps_run =  0.43e-1  	#  EPS used in run  
+eps_init = 0.1e-0  	#  (1.5 they match first adapt) EPS used to adapt initial grid  
+eps_run =  0.1e-0  	#  EPS used in run  
 eps_adapt_steps =  2    # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
-eps_expl = 0.43e-1         # eps_expl - threshold sed for explicit filtering
+eps_expl = 0.1e-0         # eps_expl - threshold sed for explicit filtering
 Scale_Meth = 3             	# (3) Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
 scaleCoeff = 1 1 1 1 1 1 1 1
 j_mn_init = 1             	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 2                  #  force j_lev == j_lev_init when initializing
-j_ICdatafile = 5             	#  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
-J_MN = 2             	#  J_MN
-J_MX = 4             	#  J_MX
+j_IC = 20             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
+J_MN = 1             	#  J_MN
+J_MX = 2             	#  J_MX
 J_FILT = 20            	#  J_FILT
 
 M_vector = 8,8,8	#  Mx, My, Mz 
@@ -157,7 +159,7 @@ SGS_TimeIntegrationType = 1     #  0 - explicit 1st order, 1 - semi-implicit 1st
 				#                8 - u > eps_explicit filter + adjecent zone 
 				#                9 - u > 2eps_explicit filter  
 				#               10 - u > 2eps_explicit filter + adjecent zone 
-mdl_filt_type_grid = 0             	# dyn mdl grid filter, 0 - 6 
+mdl_filt_type_grid = 3             	# dyn mdl grid filter, 0 - 6 
 mdl_filt_type_test = 5             	# dyn mdl test filter, 0 - 6
 lowpass_filt_type = 0   # 0 - volume averged, 1 - trapezoidal
 lowpass_filt_type_GRID = 0   # 0 - volume averged, 1 - trapezoidal

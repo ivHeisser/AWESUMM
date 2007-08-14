@@ -44,7 +44,7 @@ Weights_Meth =      0           # Weights_Meth, 0: dA=area/nwlt, 1: normal
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
 j_mn_init = 2             	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 2                  #  force j_lev == j_lev_init when initializing
-j_ICdatafile = 5             	#  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
+j_IC = 5             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_MN = 2             	#  J_MN
 J_MX = 4             	#  J_MX
 J_FILT = 20            	#  J_FILT

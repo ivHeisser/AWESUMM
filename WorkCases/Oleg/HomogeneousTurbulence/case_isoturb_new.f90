@@ -56,7 +56,7 @@ MODULE random_spectra_init
   volconst=4.0_pr/3.0_pr*pi
 
   Nxyz_init = 1
-  Nxyz_init(1:dim)=mxyz(1:dim)*2**(j_ICdatafile-1)
+  Nxyz_init(1:dim)=mxyz(1:dim)*2**(j_IC-1)
 
   IF( iter == 1 ) THEN
 
@@ -68,7 +68,7 @@ MODULE random_spectra_init
         PRINT *,' Exiting ... '
         STOP
      END IF
- 
+
      kxyz=0.0_pr
      idim = 1  ! x-direction - real transfrom 
      DO i=1,Nxyz_init(idim)/2+1
@@ -125,7 +125,6 @@ MODULE random_spectra_init
      CALL ftort(uu(:,:,:,1))
      CALL ftort(uu(:,:,:,2))
      CALL ftort(uu(:,:,:,3))
-    
      sumn=0.0_pr
      DO k=1,Nxyz_init(3)
         DO j=1,Nxyz_init(2)
@@ -146,7 +145,7 @@ MODULE random_spectra_init
      CALL rtoft(uu(:,:,:,1))
      CALL rtoft(uu(:,:,:,2))
      CALL rtoft(uu(:,:,:,3))
-     
+
      DO knum = 1,2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr),CEILING((REAL(Nxyz_init(2)))/2.0_pr),CEILING((REAL(Nxyz_init(3)))/2.0_pr))
         r=REAL(knum)
         num=0
@@ -186,7 +185,6 @@ MODULE random_spectra_init
         !  espec(knum)=32.0_pr/3.0_pr*SQRT(2.0_pr/pi)*r**4/k0**5*EXP(-2*(r/k0)**2)
         espec=r**4/k0**5*EXP(-2*(r/k0)**2)
         !  END DO
-        
         DO k=1,Nxyz_init(3)
            DO j=1,Nxyz_init(2)
               DO i=1,Nxyz_init(1)/2+1
@@ -203,7 +201,6 @@ MODULE random_spectra_init
            END DO
         END DO
      END DO
-     
      
      CALL ftort(uu(:,:,:,1))
      CALL ftort(uu(:,:,:,2))
@@ -509,7 +506,7 @@ CONTAINS
    Kmax=1.0_pr
    call input_real ('Kmax',Kmax,'default', &
        ' Kmax*K_Nyquist: wavenumber cut-off for spectrum initialization')
-   Kmax = Kmax*REAL(MINVAL(mxyz)*2**(J_ICdatafile-2),pr)
+   Kmax = Kmax*REAL(MINVAL(mxyz)*2**(j_IC-1)/2,pr)
 
    KE = 5.E2_pr
    call input_real ('KE',KE,'default', &
@@ -536,8 +533,6 @@ CONTAINS
 
 
     ! There is no exact solution
-
-
 
   END SUBROUTINE  user_exact_soln
 

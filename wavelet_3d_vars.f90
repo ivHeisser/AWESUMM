@@ -43,7 +43,7 @@ MODULE wlt_vars
   INTEGER :: j_mn_evol  ! serves as j_mn during time evolution 
   INTEGER :: j_lev_init ! initial level of resolution to start grid adaptation during IC 
   INTEGER :: j_mx_adj   ! to limit the level if we start from DATA file or 
-                        ! use fixed resolution IC with j_ICdatafile
+                        ! use fixed resolution IC with j_IC
 
   INTEGER ::  dim
   INTEGER, PARAMETER ::  nbhd = 1, n_df = 5, n_wlt_fmly = 1, n_trnsf_type = 1

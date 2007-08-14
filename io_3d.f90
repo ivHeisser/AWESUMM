@@ -498,12 +498,10 @@ CONTAINS
        STOP 1
     END IF
 
-    IF( .NOT.do_restart .AND. j_mn_read /= j_mn) THEN
-	   WRITE(*,'("j_mn_read=",I2," j_mn=",I2)') j_mn_read, j_mn
-       PRINT*, 'Error: j_mn (from .res) /= j_mn (from .inp)'
-       PRINT*, 'j_mn (from .inp) is temporariry reset to  j_mn (from .res) '	     
-!	   j_mn = j_mn_read
-!       j_mn_init = MIN(j_mn_init,j_mn_read)
+    IF( .NOT.do_restart .AND. j_mx < j_lev) THEN
+	   WRITE(*,'("j_mx=",I2,", j_lev=",I2)') j_mx, j_lev
+       PRINT*, 'Error: j_mx (from .inp) < j_lev (from .res)'
+       STOP 1
     END IF
  
     !
@@ -1025,6 +1023,10 @@ CONTAINS
     call input_integer ('IC_file_fmt',IC_file_fmt,'stop', &
          ' IC file format (0 - native restart file format, 1-netcdf, 2-A.Wray in fourier space, 3-simple binary) next line is IC filename')
 
+    IC_adapt_grid = .TRUE. 
+    call input_logical ('IC_adapt_grid',IC_adapt_grid,'default', &
+         ' IC_adapt_grid: if .FALSE., no grid addaptation is perfromed, activated if IC_from_File = .T. and IC_file_fmt = 0')
+
     call input_string ('IC_filename',IC_filename,'stop', &
          ' IC filename')
 
@@ -1074,8 +1076,8 @@ CONTAINS
     call input_integer ('j_mn_init',j_mn_init,'stop', &
          ' J_mn_init, force J_mn == J_INIT while adapting to inital conditions')
 
-    call input_integer ('j_ICdatafile',j_ICdatafile,'stop', &
-         ' J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used')
+    call input_integer ('j_IC',j_IC,'stop', &
+         ' J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used')
 
     call input_integer ('j_lev_init',j_lev_init,'stop', &
          ' j_lev_init, force j_lev == j_lev_init when initializing')

@@ -229,7 +229,7 @@ PROGRAM wavelet_transform
   END IF
 
   iter = 0
-  j_mx_adj = MIN(j_ICdatafile,j_mx)
+  j_mx_adj = MIN(j_IC,j_mx)
   !--Timing
   CALL CPU_TIME (t1)
 
@@ -298,17 +298,10 @@ PROGRAM wavelet_transform
      !--Set weights for area/volume associated with each wlt collocation point
      CALL set_weights()
 
-     !************************************************************
-     !* Inverse wavelet transfrom to physical space to modify IC
-     !************************************************************
      DO i=1,n_var
-        WRITE (*,'("MAXVAL(ABS(u_in(:),",I2,"))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
+        WRITE (*,'("MAXVAL(ABS(u(:),",I2,"))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
      END DO
-     
-     DO i=1,n_var
-        WRITE (*,'("MAXVAL(ABS(u_out(:),",I2,"))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
-     END DO
-     !
+
      IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
         !--Set up mask
         IF(ALLOCATED(penal)) DEALLOCATE (penal)
@@ -432,13 +425,11 @@ PROGRAM wavelet_transform
 
   IF( .NOT. IC_restart ) THEN !--Fresh start (possibly with a restart file as the IC )
 
-
      IF(imask_obstacle) THEN
         OPEN  (11, FILE = 'results/'//TRIM(file_gen)//'_drag', &
              FORM='formatted', STATUS='replace') 
         CLOSE (11)
      ENDIF
-
 
      !     OPEN  (13, FILE = 'results/'//TRIM(file_gen)//'_comp_rate', FORM='formatted', STATUS='replace') ; CLOSE (13)
 
@@ -491,7 +482,7 @@ PROGRAM wavelet_transform
            ! clear buffer once the intitial adapted grid is formed.
            !
            CALL read_initial_data( u, nwlt , n_var, &
-                IC_filename, IC_file_fmt, iter,j_ICdatafile)
+                IC_filename, IC_file_fmt, iter,j_IC)
 
         END IF
 
@@ -702,16 +693,15 @@ PROGRAM wavelet_transform
 
 
         CLOSE(12)
- 
-		IF(.NOT.(new_grid .AND. iter <= j_lev+2 .AND. iter /= -1) .AND. j_mx_adj < j_mx) THEN
+
+        IF(.NOT.(new_grid .AND. iter <= j_lev+2 .AND. iter /= -1) .AND. j_mx_adj < j_mx .AND. IC_adapt_grid) THEN
            new_grid = .TRUE.
            iter = 1
-		   j_mx_adj = j_mx
-		END IF
+           j_mx_adj = j_mx
+        END IF
         
         IF( BTEST(debug_level,0) ) PAUSE
 
-        PAUSE
      END DO
 
      
@@ -726,7 +716,7 @@ PROGRAM wavelet_transform
      IF( IC_from_file .AND. IC_file_fmt /= 0 .AND. iter /= -1) THEN
         iter = -1
         CALL read_initial_data( u, nwlt , dim, &
-             IC_filename, IC_file_fmt, iter ,j_ICdatafile)
+             IC_filename, IC_file_fmt, iter ,j_IC)
      END IF
      IF( iter /= -1) THEN
         iter = -1
