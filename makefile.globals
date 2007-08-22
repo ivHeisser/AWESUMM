@@ -1,0 +1,128 @@
+# GNU Makefile for wavelet collocation solver
+# (Must use gnu make)
+# This file sets all the machine specific variables to be used by all
+# the makefiles in the src tree. DG
+
+
+#
+# First look for setup lines for a specific machine by host name. Then if a specific
+# setup is not found then generic setup's for machines tyoes (OS and HARDWARE) are looked for
+#
+
+
+
+######################################################################################
+#
+### LINUX on i386
+#
+######################################################################################
+ 
+ifeq ($(COMPLETED),NO)
+ifneq (,$(findstring linux,$(HOSTTYPE)))
+# merge note, may need to check for hosttype i386 also or instead, DanG.
+COMPLETED = YES
+
+ENDIENNESS = ENDIENNESS_SMALL
+
+#tar flags
+FTAR =  cvzf
+# set flag to YES if we support the netcdf library on this machine
+# if we do not set it to NO
+SUPPORT_HDF =  NO #( YES or NO)
+
+
+HDFLIBDIR = /usr/local/hdf.4.1r5-linux/lib
+# Location of HDF library
+HDFINC    = /usr/local/hdf.4.1r5-linux/include
+# Location of HDF includes
+
+############################
+# ABSOFT COMPILER
+# tst = $(ABSOFT)
+ifdef tst
+#set the compiler name for ABSOFT compiler
+FC	=	/opt/absoft/bin/f90
+FC77    =       /opt/absoft/bin/f90
+# 
+# checks  -Rb -Rc -Rs -Rp
+# -B111 Validate FPU stack after procedure calls.
+# -s Force all program storage to be treated as static and initialized to zero.
+FFLAGS     =         -g     -O -cpu:p7 -B100    -lU77 
+#F77FLAGS   =         -g     -O -cpu:p7 -B100
+
+# temporary compiler files that need to be cleaned
+CLEANFLS =  *.o *.mod *.il  fft/*.o fft/*.mod fft/*.il
+
+# compiler flag to force real size  8 bytes
+RSIZE8 =  -N113 
+
+else # LINUX ifc INTEL compiler
+
+
+# Set compiler flags FFLAGS
+# LINUX ifc INTEL compiler
+ 
+#set the compiler name
+FC	=	ifc #use ifort?
+FC77    =       ifc #use ifort
+#
+# Flags for if8 compiler
+# need -Vaxlib to use getarg() to use command line args
+# debug + profile  -g   -p
+# -fast
+# -check noarg_temp_created # turn off run time warning every time a tmp array is created for a array subroutine argument
+#FFLAGS     =       -traceback -check format -check bounds -check noarg_temp_created -extend_source  -cm -tpp7   -g   -Vaxlib  
+#F77FLAGS   =       -traceback -check format -check bounds -check noarg_temp_created -extend_source  -cm -tpp7   -g   -Vaxlib  
+
+# ifc V 7.3
+#optimized with debugging
+#  
+##FFLAGS   =        -w95  -extend_source  -cm -tpp7 -xW  -O3  -g   -Vaxlib -cpp
+##F77FLAGS   =        -w95  -extend_source  -cm -tpp7 -xW -O3  -g   -Vaxlib -cpp
+#
+#optimized no debugging
+# 
+FFLAGS   =         -w95  -extend_source  -cm -tpp7 -xW -O3   -Vaxlib  -cpp -L/usr/oldLibs -lc-2.2.5
+F77FLAGS   =       -w95 -w90 -cm -tpp7 -xW -O3 -Vaxlib -cpp -L/usr/oldLibs -lc-2.2.5
+#
+#unoptimized with debugging
+# 
+#FFLAGS   =         -w95  -extend_source  -cm -tpp7 -xW -O0 -g  -Vaxlib  -cpp -L/usr/oldLibs -lc-2.2.5
+#F77FLAGS   =       -w95 -w90 -cm -tpp7 -xW -O0 -g -Vaxlib -cpp -L/usr/oldLibs -lc-2.2.5
+#
+#extra run time checks
+#FFLAGS   =      -w95  -extend_source  -cm  -xW -O0  -g -Vaxlib -CB -CA -CS -CV -cpp
+#F77FLAGS   =        -w95  -w90  -cm -tpp7 -xW -O0  -g   -CB -CA -CS -CV -cpp
+#
+#just debugging
+#FFLAGS   =      -w95  -extend_source  -cm  -xW -O0  -g -cpp
+#
+#debugging with profile output
+#FFLAGS   =      -w95  -extend_source  -cm  -xW -O0  -g -p -cpp   
+#
+#intel ifc compiler flags
+# -cm suppress all comment messages
+# -tpp7 optimizes for the Intel Pentium 4
+# -w95 Suppresses warning messages about  Fortran features which are deprecated or obsoleted in Fortran 95.
+# -extend_source allow long source lines (132 chars)
+# -xW make code for pentium 4
+#-nolib_inline 
+# -ip_no_inlining #no ip inline
+# compiler flag to force real size  8 bytes
+RSIZE8 =  -r8 
+
+
+# Lapack library if there is one for this machine
+LIB_LAPACK =
+
+
+
+# temporary compiler files that need to be cleaned
+CLEANFLS =  *.o *.mod *.il  fft/*.o fft/*.mod fft/*.il
+endif 
+endif 
+endif
+
+
+
+
