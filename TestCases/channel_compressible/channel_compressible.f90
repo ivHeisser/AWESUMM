@@ -195,7 +195,7 @@ CONTAINS
     !Couette flow
 
     !Temperature
-    u(:,dim+2) =  ( (T_top**(alpha+1)-1.0_pr)*x(:,2)+1.0_pr )**(1.0_pr/(1.0_pr+alpha))  
+    u(:,dim+2) =  ( (T_top**(alpha+1.0_pr)-1.0_pr)*x(:,2)+1.0_pr )**(1.0_pr/(1.0_pr+alpha))  
     !density
     u(:,1) = alpha/(1.0_pr + alpha) / u(:,dim+2) !based on mass conservation from IC
     !x component of velocity
@@ -299,8 +299,8 @@ CONTAINS
                    ELSE IF(ie >= 3 .AND. ie <= dim +1) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
 !!$                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
-                   ELSE IF(ie == dim + 2) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - T_top/gamma/(gamma-1.0_pr)*u(iloc(1:nloc)) !rho*e=gamma/(gamma-1)*Tw 
+                   ELSE IF(ie == dim + 2) THEN !e=gamma/(gamma-1)*Tw+Uw^2/2 
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - (T_top/gamma/(gamma-1.0_pr)+0.5_pr*U_wall**2)*u(iloc(1:nloc))
 !need to include velocity to find rho e
                    END IF
                 END IF

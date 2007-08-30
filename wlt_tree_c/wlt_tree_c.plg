@@ -6,32 +6,94 @@
 --------------------Configuration: wlt_tree_c - Win32 Debug--------------------
 </h3>
 <h3>Command Lines</h3>
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP4F.tmp" with contents
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP157.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\WorkCases\Oleg\HomogeneousTurbulence\case_isoturb_new.f90"
+/browser:"Debug/" /check:noflawed_pentium /compile_only /dbglibs /debug:none /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" 
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\shared_modules.f90"
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fft.interface.temperton.f90"
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fft.f90"
 ]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP50.tmp" with contents
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP158.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
+/browser:"Debug/" /check:noflawed_pentium /compile_only /dbglibs /debug:none /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:3 /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" 
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_vars.f90"
+]
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP159.tmp" with contents
+[
+/browser:"Debug/" /check:noflawed_pentium /compile_only /dbglibs /debug:none /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" 
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fft_util.f90"
+]
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP15A.tmp" with contents
+[
+/browser:"Debug/" /check:noflawed_pentium /compile_only /dbglibs /debug:none /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:3 /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" 
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\additional_nodes.f90"
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\elliptic_solve_3d_vars.f90"
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree_vars.f90"
+]
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP15B.tmp" with contents
+[
+/browser:"Debug/" /check:noflawed_pentium /compile_only /dbglibs /debug:none /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" 
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d.f90"
+]
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP15C.tmp" with contents
+[
+/browser:"Debug/" /check:noflawed_pentium /compile_only /dbglibs /debug:none /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:3 /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" 
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\c-wavelet_3d_tree.f90"
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wlt_3d_main_vars.f90"
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90"
+]
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP15D.tmp" with contents
+[
+/browser:"Debug/" /check:noflawed_pentium /compile_only /dbglibs /debug:none /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" 
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\elliptic_solve_3d.f90"
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\input_files_reader.f90"
+]
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP15E.tmp" with contents
+[
+/browser:"Debug/" /check:noflawed_pentium /compile_only /dbglibs /debug:none /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:3 /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" 
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_filters_vars.f90"
+]
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP15F.tmp" with contents
+[
+/browser:"Debug/" /check:noflawed_pentium /compile_only /dbglibs /debug:none /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" 
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\util_3d.f90"
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\vector_util.f90"
+]
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP160.tmp" with contents
+[
+/browser:"Debug/" /check:noflawed_pentium /compile_only /dbglibs /debug:none /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:3 /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" 
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_filters.f90"
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\WorkCases\Oleg\ns_test\ns_test.f90"
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\io_3d.f90"
+]
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP161.tmp" with contents
+[
+/browser:"Debug/" /check:noflawed_pentium /compile_only /dbglibs /debug:none /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" 
 "C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\default_util.f90"
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\ch_resolution_fs.f90"
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\read_data_wray.f90"
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\spectra.f90"
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\read_init.f90"
+]
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP162.tmp" with contents
+[
+/browser:"Debug/" /check:noflawed_pentium /compile_only /dbglibs /debug:none /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:3 /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" 
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\sgs_incompressible.f90"
+]
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP163.tmp" with contents
+[
+/browser:"Debug/" /check:noflawed_pentium /compile_only /dbglibs /debug:none /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" 
 "C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\time_int_cn.f90"
 "C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\time_int_krylov_3d.f90"
 "C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wlt_3d_main.f90"
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\reverse_endian.f"
 ]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP51.tmp" with contents
-[
-/browser:"Debug/" /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /f77rtl /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /real_size:64 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP52.tmp" with contents
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP164.tmp" with contents
 [
 netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x1dcd6500 /subsystem:console /incremental:no /pdb:"Debug/wlt_tree_c.pdb" /debug /machine:I386 /out:"Debug/wlt_tree_c.exe" /libpath:".." 
 .\Debug\additional_nodes.obj
 .\Debug\amr.obj
 ".\Debug\c-wavelet_3d_tree.obj"
-.\Debug\case_isoturb_new.obj
-.\Debug\case_isoturb_new.PARAMS.obj
 .\Debug\ch_resolution_fs.obj
 .\Debug\d1mach.obj
 .\Debug\debug_vars.obj
@@ -82,694 +144,61 @@ netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.
 .\Debug\wlt_3d_main_vars.obj
 .\Debug\zgetrf.obj
 .\Debug\zgetri.obj
+.\Debug\ns_test.PARAMS.obj
+.\Debug\ns_test.obj
 ]
-Creating command line "link.exe @C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP52.tmp"
+Creating command line "link.exe @C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP164.tmp"
 <h3>Output Window</h3>
 Compiling Fortran...
-case_isoturb_new.i90
+shared_modules.i90
+fft.interface.temperton.i90
+fft.i90
+Compiling Fortran...
+wavelet_3d_vars.i90
+Compiling Fortran...
+fft_util.i90
+Compiling Fortran...
+additional_nodes.i90
+elliptic_solve_3d_vars.i90
+wavelet_3d_tree_vars.i90
+Compiling Fortran...
+wavelet_3d.i90
+Compiling Fortran...
+c-wavelet_3d_tree.i90
+wlt_3d_main_vars.i90
+wavelet_3d_tree.i90
+Compiling Fortran...
+elliptic_solve_3d.i90
+input_files_reader.i90
+Compiling Fortran...
+wavelet_filters_vars.i90
+Compiling Fortran...
+util_3d.i90
+vector_util.i90
+Compiling Fortran...
+wavelet_filters.i90
+ns_test.i90
+io_3d.i90
 Compiling Fortran...
 default_util.i90
+ch_resolution_fs.i90
+read_data_wray.i90
+spectra.i90
+read_init.i90
+Compiling Fortran...
+sgs_incompressible.i90
+Compiling Fortran...
 time_int_cn.i90
 time_int_krylov_3d.i90
 wlt_3d_main.i90
-Compiling Fortran...
-fftpacktvms.i
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(232) : Warning: This name has not been given an explicit type.   [N]
-      DIMENSION A(N),WORK(N),TRIGS(N),IFAX(1)
-------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(275) : Warning: This name has not been given an explicit type.   [NFAX]
-      NFAX=IFAX(1)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(275) : Warning: This name has not been given an explicit type.   [IFAX]
-      NFAX=IFAX(1)
------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(276) : Warning: This name has not been given an explicit type.   [NX]
-      NX=N+1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(277) : Warning: This name has not been given an explicit type.   [NH]
-      NH=N/2
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(278) : Warning: This name has not been given an explicit type.   [INK]
-      INK=INC+INC
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(278) : Warning: This name has not been given an explicit type.   [INC]
-      INK=INC+INC
-----------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(279) : Warning: This name has not been given an explicit type.   [ISIGN]
-      IF (ISIGN.EQ.+1) GO TO 30
-----------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(282) : Warning: This name has not been given an explicit type.   [IGO]
-      IGO=50
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(284) : Warning: This name has not been given an explicit type.   [IBASE]
-      IBASE=INC+1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(285) : Warning: This name has not been given an explicit type.   [JBASE]
-      JBASE=1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(286) : Warning: This name has not been given an explicit type.   [L]
-      DO 20 L=1,LOT
-------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(286) : Warning: This name has not been given an explicit type.   [LOT]
-      DO 20 L=1,LOT
-----------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(287) : Warning: This name has not been given an explicit type.   [I]
-      I=IBASE
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(288) : Warning: This name has not been given an explicit type.   [J]
-      J=JBASE
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(290) : Warning: This name has not been given an explicit type.   [M]
-      DO 10 M=1,N
-------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(291) : Warning: This name has not been given an explicit type.   [WORK]
-      WORK(J)=A(I)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(291) : Warning: This name has not been given an explicit type.   [A]
-      WORK(J)=A(I)
---------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(295) : Warning: This name has not been given an explicit type.   [JUMP]
-      IBASE=IBASE+JUMP
-------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(306) : Warning: This name has not been given an explicit type.   [TRIGS]
-      CALL FFT99A(A,WORK,TRIGS,INC,JUMP,N,LOT)
--------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(313) : Warning: This name has not been given an explicit type.   [IA]
-      IA=INC+1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(314) : Warning: This name has not been given an explicit type.   [LA]
-      LA=1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(315) : Warning: This name has not been given an explicit type.   [K]
-      DO 80 K=1,NFAX
-------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(352) : Warning: This name has not been given an explicit type.   [IB]
-      IB=N*INC+1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(372) : Warning: This name has not been given an explicit type.   [N]
-      DIMENSION A(N),WORK(N),TRIGS(N)
-------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(377) : Warning: This name has not been given an explicit type.   [NH]
-      NH=N/2
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(378) : Warning: This name has not been given an explicit type.   [NX]
-      NX=N+1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(379) : Warning: This name has not been given an explicit type.   [INK]
-      INK=INC+INC
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(379) : Warning: This name has not been given an explicit type.   [INC]
-      INK=INC+INC
-----------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(382) : Warning: This name has not been given an explicit type.   [IA]
-      IA=1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(383) : Warning: This name has not been given an explicit type.   [IB]
-      IB=N*INC+1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(384) : Warning: This name has not been given an explicit type.   [JA]
-      JA=1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(385) : Warning: This name has not been given an explicit type.   [JB]
-      JB=2
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(387) : Warning: This name has not been given an explicit type.   [L]
-      DO 10 L=1,LOT
-------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(387) : Warning: This name has not been given an explicit type.   [LOT]
-      DO 10 L=1,LOT
-----------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(388) : Warning: This name has not been given an explicit type.   [WORK]
-      WORK(JA)=A(IA)+A(IB)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(388) : Warning: This name has not been given an explicit type.   [A]
-      WORK(JA)=A(IA)+A(IB)
----------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(390) : Warning: This name has not been given an explicit type.   [JUMP]
-      IA=IA+JUMP
-------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(397) : Warning: This name has not been given an explicit type.   [IABASE]
-      IABASE=2*INC+1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(398) : Warning: This name has not been given an explicit type.   [IBBASE]
-      IBBASE=(N-2)*INC+1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(399) : Warning: This name has not been given an explicit type.   [JABASE]
-      JABASE=3
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(400) : Warning: This name has not been given an explicit type.   [JBBASE]
-      JBBASE=N-1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(402) : Warning: This name has not been given an explicit type.   [K]
-      DO 30 K=3,NH,2
-------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(407) : Warning: This name has not been given an explicit type.   [C]
-      C=TRIGS(N+K)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(407) : Warning: This name has not been given an explicit type.   [TRIGS]
-      C=TRIGS(N+K)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(408) : Warning: This name has not been given an explicit type.   [S]
-      S=TRIGS(N+K+1)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(446) : Warning: This name has not been given an explicit type.   [N]
-      DIMENSION WORK(N),A(N),TRIGS(N)
----------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(451) : Warning: This name has not been given an explicit type.   [NH]
-      NH=N/2
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(452) : Warning: This name has not been given an explicit type.   [NX]
-      NX=N+1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(453) : Warning: This name has not been given an explicit type.   [INK]
-      INK=INC+INC
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(453) : Warning: This name has not been given an explicit type.   [INC]
-      INK=INC+INC
-----------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(456) : Warning: This name has not been given an explicit type.   [SCALE]
-      SCALE=1.0/FLOAT(N)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(457) : Warning: This name has not been given an explicit type.   [IA]
-      IA=1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(458) : Warning: This name has not been given an explicit type.   [IB]
-      IB=2
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(459) : Warning: This name has not been given an explicit type.   [JA]
-      JA=1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(460) : Warning: This name has not been given an explicit type.   [JB]
-      JB=N*INC+1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(462) : Warning: This name has not been given an explicit type.   [L]
-      DO 10 L=1,LOT
-------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(462) : Warning: This name has not been given an explicit type.   [LOT]
-      DO 10 L=1,LOT
-----------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(463) : Warning: This name has not been given an explicit type.   [A]
-      A(JA)=SCALE*(WORK(IA)+WORK(IB))
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(463) : Warning: This name has not been given an explicit type.   [WORK]
-      A(JA)=SCALE*(WORK(IA)+WORK(IB))
--------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(469) : Warning: This name has not been given an explicit type.   [JUMP]
-      JA=JA+JUMP
-------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(475) : Warning: This name has not been given an explicit type.   [IABASE]
-      IABASE=3
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(476) : Warning: This name has not been given an explicit type.   [IBBASE]
-      IBBASE=N-1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(477) : Warning: This name has not been given an explicit type.   [JABASE]
-      JABASE=2*INC+1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(478) : Warning: This name has not been given an explicit type.   [JBBASE]
-      JBBASE=(N-2)*INC+1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(480) : Warning: This name has not been given an explicit type.   [K]
-      DO 30 K=3,NH,2
-------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(485) : Warning: This name has not been given an explicit type.   [C]
-      C=TRIGS(N+K)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(485) : Warning: This name has not been given an explicit type.   [TRIGS]
-      C=TRIGS(N+K)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(486) : Warning: This name has not been given an explicit type.   [S]
-      S=TRIGS(N+K+1)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(525) : Warning: This name has not been given an explicit type.   [N]
-      DIMENSION A(N),WORK(N),TRIGS(N),IFAX(1)
-------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(570) : Warning: This name has not been given an explicit type.   [NFAX]
-      NFAX=IFAX(1)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(570) : Warning: This name has not been given an explicit type.   [IFAX]
-      NFAX=IFAX(1)
------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(571) : Warning: This name has not been given an explicit type.   [NX]
-      NX=N+1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(572) : Warning: This name has not been given an explicit type.   [NH]
-      NH=N/2
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(573) : Warning: This name has not been given an explicit type.   [INK]
-      INK=INC+INC
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(573) : Warning: This name has not been given an explicit type.   [INC]
-      INK=INC+INC
-----------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(574) : Warning: This name has not been given an explicit type.   [ISIGN]
-      IF (ISIGN.EQ.+1) GO TO 30
-----------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(577) : Warning: This name has not been given an explicit type.   [IGO]
-      IGO=50
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(579) : Warning: This name has not been given an explicit type.   [IBASE]
-      IBASE=1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(580) : Warning: This name has not been given an explicit type.   [JBASE]
-      JBASE=1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(581) : Warning: This name has not been given an explicit type.   [L]
-      DO 20 L=1,LOT
-------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(581) : Warning: This name has not been given an explicit type.   [LOT]
-      DO 20 L=1,LOT
-----------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(582) : Warning: This name has not been given an explicit type.   [I]
-      I=IBASE
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(583) : Warning: This name has not been given an explicit type.   [J]
-      J=JBASE
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(585) : Warning: This name has not been given an explicit type.   [M]
-      DO 10 M=1,N
-------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(586) : Warning: This name has not been given an explicit type.   [WORK]
-      WORK(J)=A(I)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(586) : Warning: This name has not been given an explicit type.   [A]
-      WORK(J)=A(I)
---------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(590) : Warning: This name has not been given an explicit type.   [JUMP]
-      IBASE=IBASE+JUMP
-------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(601) : Warning: This name has not been given an explicit type.   [TRIGS]
-      CALL FFT99A(A,WORK,TRIGS,INC,JUMP,N,LOT)
--------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(608) : Warning: This name has not been given an explicit type.   [IA]
-      IA=1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(609) : Warning: This name has not been given an explicit type.   [LA]
-      LA=1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(610) : Warning: This name has not been given an explicit type.   [K]
-      DO 80 K=1,NFAX
-------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(646) : Warning: This name has not been given an explicit type.   [IB]
-      IB=N*INC+1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(672) : Warning: This name has not been given an explicit type.   [MODE]
-      DATA MODE /3/
------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(673) : Warning: This name has not been given an explicit type.   [IFAX]
-      CALL FAX (IFAX, N, MODE)
-----------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(673) : Warning: This name has not been given an explicit type.   [N]
-      CALL FAX (IFAX, N, MODE)
-----------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(674) : Warning: This name has not been given an explicit type.   [I]
-      I = IFAX(1)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(681) : Warning: This name has not been given an explicit type.   [TRIGS]
-      CALL FFTRIG (TRIGS, N, MODE)
--------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(686) : Warning: This name has not been given an explicit type.   [NN]
-      NN=N
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(686) : Warning: This name has not been given an explicit type.   [N]
-      NN=N
----------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(687) : Warning: This name has not been given an explicit type.   [MODE]
-      IF (IABS(MODE).EQ.1) GO TO 10
----------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(691) : Warning: This name has not been given an explicit type.   [IFAX]
-      IFAX(1)=-99
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(693) : Warning: This name has not been given an explicit type.   [K]
-   10 K=1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(715) : Warning: This name has not been given an explicit type.   [L]
-   50 L=5
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(716) : Warning: This name has not been given an explicit type.   [INC]
-      INC=2
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(729) : Warning: This name has not been given an explicit type.   [NFAX]
-      NFAX=IFAX(1)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(732) : Warning: This name has not been given an explicit type.   [II]
-      DO 100 II=2,NFAX
--------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(733) : Warning: This name has not been given an explicit type.   [ISTOP]
-      ISTOP=NFAX+2-II
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(734) : Warning: This name has not been given an explicit type.   [I]
-      DO 90 I=2,ISTOP
-------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(736) : Warning: This name has not been given an explicit type.   [ITEM]
-      ITEM=IFAX(I)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(746) : Warning: This name has not been given an explicit type.   [PI]
-      PI=2.0*ASIN(1.0)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(747) : Warning: This name has not been given an explicit type.   [IMODE]
-      IMODE=IABS(MODE)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(747) : Warning: This name has not been given an explicit type.   [MODE]
-      IMODE=IABS(MODE)
------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(748) : Warning: This name has not been given an explicit type.   [NN]
-      NN=N
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(748) : Warning: This name has not been given an explicit type.   [N]
-      NN=N
----------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(750) : Warning: This name has not been given an explicit type.   [DEL]
-      DEL=(PI+PI)/FLOAT(NN)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(751) : Warning: This name has not been given an explicit type.   [L]
-      L=NN+NN
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(752) : Warning: This name has not been given an explicit type.   [I]
-      DO 10 I=1,L,2
-------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(753) : Warning: This name has not been given an explicit type.   [ANGLE]
-      ANGLE=0.5*FLOAT(I-1)*DEL
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(754) : Warning: This name has not been given an explicit type.   [TRIGS]
-      TRIGS(I)=COS(ANGLE)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(760) : Warning: This name has not been given an explicit type.   [NH]
-      NH=(NN+1)/2
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(762) : Warning: This name has not been given an explicit type.   [LA]
-      LA=NN+NN
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(786) : Warning: This name has not been given an explicit type.   [N]
-      DIMENSION A(N),B(N),C(N),D(N),TRIGS(N)
-------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(805) : Warning: This name has not been given an explicit type.   [SIN36]
-      DATA SIN36/0.587785252292473/,COS36/0.809016994374947/,
------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(805) : Warning: This name has not been given an explicit type.   [COS36]
-      DATA SIN36/0.587785252292473/,COS36/0.809016994374947/,
-------------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(806) : Warning: This name has not been given an explicit type.   [SIN72]
-     *     SIN72/0.951056516295154/,COS72/0.309016994374947/,
------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(806) : Warning: This name has not been given an explicit type.   [COS72]
-     *     SIN72/0.951056516295154/,COS72/0.309016994374947/,
-------------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(807) : Warning: This name has not been given an explicit type.   [SIN60]
-     *     SIN60/0.866025403784437/
------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(809) : Warning: This name has not been given an explicit type.   [M]
-      M=N/IFAC
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(809) : Warning: This name has not been given an explicit type.   [IFAC]
-      M=N/IFAC
-----------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(810) : Warning: This name has not been given an explicit type.   [IINK]
-      IINK=M*INC1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(810) : Warning: This name has not been given an explicit type.   [INC1]
-      IINK=M*INC1
--------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(811) : Warning: This name has not been given an explicit type.   [JINK]
-      JINK=LA*INC2
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(811) : Warning: This name has not been given an explicit type.   [LA]
-      JINK=LA*INC2
------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(811) : Warning: This name has not been given an explicit type.   [INC2]
-      JINK=LA*INC2
---------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(812) : Warning: This name has not been given an explicit type.   [JUMP]
-      JUMP=(IFAC-1)*JINK
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(813) : Warning: This name has not been given an explicit type.   [IBASE]
-      IBASE=0
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(814) : Warning: This name has not been given an explicit type.   [JBASE]
-      JBASE=0
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(815) : Warning: This name has not been given an explicit type.   [IGO]
-      IGO=IFAC-1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(821) : Warning: This name has not been given an explicit type.   [IA]
-   10 IA=1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(822) : Warning: This name has not been given an explicit type.   [JA]
-      JA=1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(823) : Warning: This name has not been given an explicit type.   [IB]
-      IB=IA+IINK
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(824) : Warning: This name has not been given an explicit type.   [JB]
-      JB=JA+JINK
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(825) : Warning: This name has not been given an explicit type.   [L]
-      DO 20 L=1,LA
-------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(826) : Warning: This name has not been given an explicit type.   [I]
-      I=IBASE
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(827) : Warning: This name has not been given an explicit type.   [J]
-      J=JBASE
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(829) : Warning: This name has not been given an explicit type.   [IJK]
-      DO 15 IJK=1,LOT
-------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(829) : Warning: This name has not been given an explicit type.   [LOT]
-      DO 15 IJK=1,LOT
-------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(830) : Warning: This name has not been given an explicit type.   [C]
-      C(JA+J)=A(IA+I)+A(IB+I)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(830) : Warning: This name has not been given an explicit type.   [A]
-      C(JA+J)=A(IA+I)+A(IB+I)
---------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(831) : Warning: This name has not been given an explicit type.   [D]
-      D(JA+J)=B(IA+I)+B(IB+I)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(831) : Warning: This name has not been given an explicit type.   [B]
-      D(JA+J)=B(IA+I)+B(IB+I)
---------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(834) : Warning: This name has not been given an explicit type.   [INC3]
-      I=I+INC3
-----------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(835) : Warning: This name has not been given an explicit type.   [INC4]
-      J=J+INC4
-----------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(841) : Warning: This name has not been given an explicit type.   [LA1]
-      LA1=LA+1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(843) : Warning: This name has not been given an explicit type.   [K]
-      DO 40 K=LA1,M,LA
-------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(844) : Warning: This name has not been given an explicit type.   [KB]
-      KB=K+K-2
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(845) : Warning: This name has not been given an explicit type.   [C1]
-      C1=TRIGS(KB+1)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(845) : Warning: This name has not been given an explicit type.   [TRIGS]
-      C1=TRIGS(KB+1)
----------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(846) : Warning: This name has not been given an explicit type.   [S1]
-      S1=TRIGS(KB+2)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(872) : Warning: This name has not been given an explicit type.   [IC]
-      IC=IB+IINK
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(873) : Warning: This name has not been given an explicit type.   [JC]
-      JC=JB+JINK
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(896) : Warning: This name has not been given an explicit type.   [KC]
-      KC=KB+KB
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(899) : Warning: This name has not been given an explicit type.   [C2]
-      C2=TRIGS(KC+1)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(900) : Warning: This name has not been given an explicit type.   [S2]
-      S2=TRIGS(KC+2)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(938) : Warning: This name has not been given an explicit type.   [ID]
-      ID=IC+IINK
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(939) : Warning: This name has not been given an explicit type.   [JD]
-      JD=JC+JINK
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(965) : Warning: This name has not been given an explicit type.   [KD]
-      KD=KC+KB
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(970) : Warning: This name has not been given an explicit type.   [C3]
-      C3=TRIGS(KD+1)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(971) : Warning: This name has not been given an explicit type.   [S3]
-      S3=TRIGS(KD+2)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1017) : Warning: This name has not been given an explicit type.   [IE]
-      IE=ID+IINK
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1018) : Warning: This name has not been given an explicit type.   [JE]
-      JE=JD+JINK
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1055) : Warning: This name has not been given an explicit type.   [KE]
-      KE=KD+KB
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1062) : Warning: This name has not been given an explicit type.   [C4]
-      C4=TRIGS(KE+1)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1063) : Warning: This name has not been given an explicit type.   [S4]
-      S4=TRIGS(KE+2)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1417) : Warning: This name has not been given an explicit type.   [NN]
-      NN = N+N
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1417) : Warning: This name has not been given an explicit type.   [N]
-      NN = N+N
------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1418) : Warning: This name has not been given an explicit type.   [INK]
-      INK=INC+INC
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1418) : Warning: This name has not been given an explicit type.   [INC]
-      INK=INC+INC
-----------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1419) : Warning: This name has not been given an explicit type.   [JUM]
-      JUM = JUMP+JUMP
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1419) : Warning: This name has not been given an explicit type.   [JUMP]
-      JUM = JUMP+JUMP
-------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1420) : Warning: This name has not been given an explicit type.   [NFAX]
-      NFAX=IFAX(1)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1420) : Warning: This name has not been given an explicit type.   [IFAX]
-      NFAX=IFAX(1)
------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1421) : Warning: This name has not been given an explicit type.   [JNK]
-      JNK = 2
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1422) : Warning: This name has not been given an explicit type.   [JST]
-      JST = 2
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1423) : Warning: This name has not been given an explicit type.   [ISIGN]
-      IF (ISIGN.GE.0) GO TO 30
-----------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1452) : Warning: This name has not been given an explicit type.   [IBASE]
-      IBASE = 1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1453) : Warning: This name has not been given an explicit type.   [ILAST]
-      ILAST = (N-1)*INK
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1454) : Warning: This name has not been given an explicit type.   [NH]
-      NH = N/2
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1455) : Warning: This name has not been given an explicit type.   [L]
-      DO 20 L=1,LOT
-------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1455) : Warning: This name has not been given an explicit type.   [LOT]
-      DO 20 L=1,LOT
-----------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1456) : Warning: This name has not been given an explicit type.   [I1]
-      I1 = IBASE+INK
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1457) : Warning: This name has not been given an explicit type.   [I2]
-      I2 = IBASE+ILAST
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1459) : Warning: This name has not been given an explicit type.   [M]
-      DO 10 M=1,NH
-------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1461) : Warning: This name has not been given an explicit type.   [HREAL]
-      HREAL = A(I1)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1461) : Warning: This name has not been given an explicit type.   [A]
-      HREAL = A(I1)
---------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1462) : Warning: This name has not been given an explicit type.   [HIMAG]
-      HIMAG = A(I1+1)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1485) : Warning: This name has not been given an explicit type.   [JBASE]
-      JBASE=1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1488) : Warning: This name has not been given an explicit type.   [WORK]
-      WORK(JBASE) = A(IBASE)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1490) : Warning: This name has not been given an explicit type.   [I]
-      I=IBASE+INK
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1491) : Warning: This name has not been given an explicit type.   [J]
-      J=JBASE+JST
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1511) : Warning: This name has not been given an explicit type.   [IGO]
-      IGO = 110
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1514) : Warning: This name has not been given an explicit type.   [LA]
-      LA=1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1515) : Warning: This name has not been given an explicit type.   [K]
-      DO 140 K=1,NFAX
--------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1518) : Warning: This name has not been given an explicit type.   [TRIGS]
-      CALL VPASSM(A(1),A(2),WORK(1),WORK(2),TRIGS,
---------------------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1559) : Warning: This name has not been given an explicit type.   [N]
-      CALL FACT(N,IFAX)
-----------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1559) : Warning: This name has not been given an explicit type.   [IFAX]
-      CALL FACT(N,IFAX)
-------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1560) : Warning: This name has not been given an explicit type.   [K]
-      K = IFAX(1)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1567) : Warning: This name has not been given an explicit type.   [TRIGS]
-      CALL CFTRIG (N, TRIGS)
-----------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1573) : Warning: This name has not been given an explicit type.   [N]
-      IF (N.GT.1) GO TO 10
-----------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1574) : Warning: This name has not been given an explicit type.   [IFAX]
-      IFAX(1) = 0
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1577) : Warning: This name has not been given an explicit type.   [NN]
-   10 NN=N
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1578) : Warning: This name has not been given an explicit type.   [K]
-      K=1
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1600) : Warning: This name has not been given an explicit type.   [L]
-   50 L=5
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1601) : Warning: This name has not been given an explicit type.   [MAX]
-      MAX = SQRT(FLOAT(NN))
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1602) : Warning: This name has not been given an explicit type.   [INC]
-      INC=2
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1622) : Warning: This name has not been given an explicit type.   [PI]
-      PI=2.0*ASIN(1.0)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1623) : Warning: This name has not been given an explicit type.   [DEL]
-      DEL=(PI+PI)/FLOAT(N)
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1623) : Warning: This name has not been given an explicit type.   [N]
-      DEL=(PI+PI)/FLOAT(N)
-------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1624) : Warning: This name has not been given an explicit type.   [L]
-      L=N+N
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1625) : Warning: This name has not been given an explicit type.   [I]
-      DO 10 I=1,L,2
-------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1626) : Warning: This name has not been given an explicit type.   [ANGLE]
-      ANGLE=0.5*FLOAT(I-1)*DEL
-------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f(1627) : Warning: This name has not been given an explicit type.   [TRIGS]
-      TRIGS(I)=COS(ANGLE)
-------^
+reverse_endian.i
 Linking...
 LINK : warning LNK4075: ignoring /EDITANDCONTINUE due to /INCREMENTAL:NO specification
 
 
 
 <h3>Results</h3>
-wlt_tree_c.exe - 0 error(s), 224 warning(s)
+wlt_tree_c.exe - 0 error(s), 1 warning(s)
 </pre>
 </body>
 </html>

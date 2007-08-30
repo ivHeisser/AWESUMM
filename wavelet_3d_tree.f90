@@ -77,20 +77,31 @@ CONTAINS
     LOGICAL, INTENT(IN) :: do_update_db_from_u_mask, do_update_u_from_db_mask
     REAL (pr), DIMENSION (1:nwlt_in,ie), INTENT (INOUT) :: u_in
     REAL (pr), DIMENSION (1:nwlt_out,ie), INTENT (INOUT) :: u_out
-    INTEGER :: i
-
+    REAL (pr), DIMENSION (1:nwlt_out,ie) :: u_tmp
+    INTEGER :: i, n_var_trns
+    INTEGER, DIMENSION(ie) :: i_var_trns
     !
     ! defaults to 
     ! do_update_db_from_u_mask = .true. , do_update_u_from_db_mask = .true.
 
-
+    n_var_trns = 0
     DO i = 1,ie
        IF( mask(i) .OR. (use_second_mask .AND. mask2(i)) ) THEN
-          IF (do_update_db_from_u_mask) CALL  write_DB (u_in(:,n_var_index(i)), nwlt_in, i, i, j_lev_in)
-          !PRINT *, 'j_lev_out=',j_lev_out, 'wlt_fmly=', wlt_fmly
-          CALL wlt_trns_DB (u_out(:,n_var_index(i)), nwlt_out, i, i, j_lev_out, wlt_fmly, flag, .FALSE.) !modify later with flag write_DB ....
+          n_var_trns = n_var_trns + 1
+          i_var_trns(n_var_trns) = n_var_index(i)
        END IF
     END DO
+    IF (do_update_db_from_u_mask) CALL  write_DB (u_in(:,i_var_trns(1:n_var_trns)), nwlt_in, 1, n_var_trns, j_lev_in)
+    CALL wlt_trns_DB (u_tmp(:,1:n_var_trns), nwlt_out, 1, n_var_trns, j_lev_out, wlt_fmly, flag, .FALSE.) !modify later with flag write_DB ....
+    DO i=1,n_var_trns
+       u_out(:,i_var_trns(i)) = u_tmp(:,i)
+    END DO
+!!$    DO i = 1,ie
+!!$          IF (do_update_db_from_u_mask) CALL  write_DB (u_in(:,n_var_index(i)), nwlt_in, i, i, j_lev_in)
+!!$          !PRINT *, 'j_lev_out=',j_lev_out, 'wlt_fmly=', wlt_fmly
+!!$          CALL wlt_trns_DB (u_out(:,n_var_index(i)), nwlt_out, i, i, j_lev_out, wlt_fmly, flag, .FALSE.) !modify later with flag write_DB ....
+!!$       END IF
+!!$    END DO
 
   END SUBROUTINE c_wlt_trns_mask
 

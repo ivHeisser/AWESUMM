@@ -61,7 +61,7 @@ CONTAINS
     n_var_additional = 1 !-- heat flux pressure
     n_var = n_var_time_levels + n_var_additional !--Total number of variables
 
-    n_var_exact = 1 !--One exact solution for u,v,w
+    n_var_exact = 2 !--One exact solution for u,v,w
 
     n_var_pressure  = n_var_time_levels + 1 !pressure
 

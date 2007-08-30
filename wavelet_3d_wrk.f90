@@ -4502,7 +4502,7 @@ CONTAINS
     !* Special Grid adaptation criteria within zone
     !***********************************************************
     
-    CALL zone_wlt (i_c,  nxyz_a, j_lev_a, j_mn)
+!    CALL zone_wlt (i_c,  nxyz_a, j_lev_a, j_mn)
     
     IF ( BTEST(debug_level,2) ) THEN
        WRITE (*,'(" ")')
@@ -4676,6 +4676,8 @@ CONTAINS
     END IF
     
     IF( BTEST(debug_level,0) ) &            ! set used in main global variable nwlt_p_ghost:
+         nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
+
          nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
     
   END SUBROUTINE adapt_grid
