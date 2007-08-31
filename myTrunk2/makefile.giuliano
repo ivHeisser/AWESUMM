@@ -1,0 +1,184 @@
+# GNU Makefile for wavelet collocation solver
+# (Must use gnu make)
+#
+
+# First, include the master makefile.  
+# This low-level makefile assumes that master.Makefile  
+# is two directories above the current directory.  
+TOP = .  
+
+#INSTEAD OF include ./makefile.globals
+ENDIENNESS = ENDIENNESS_SMALL
+FTAR =  cvzf
+FC      =   /opt/absoft/bin/f90
+FC77    =   /opt/absoft/bin/f90
+FFLAGS  =   -O3 -YEXT_NAMES=LCS -YCOM_NAMES=LCS -B108 -cpu:opteron -lU77
+#FFLAGS  =   -g -O2 -YEXT_NAMES=LCS -YCOM_NAMES=LCS -B108 -cpu:opteron -lU77
+SIZE8 =  -N113
+HDFLIBDIR = /opt/absoft/lib64
+HDFINC = /opt/absoft/f90inc64
+LIBJPEG = /usr/lib64
+SUPPORT_HDF =  YES 
+CLEANFLS =  *.o *.mod *.il  fft/*.o fft/*.mod fft/*.il
+#END INSTEAD OF include ./makefile.globals
+
+# Define rule to make f90 files
+%.o : %.f90
+	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
+.f.o            : 
+	$(FC77) $(F77FLAGS) -c $< -o $@
+
+# Define list of all object files to be made
+ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
+   EOBJ    =  endienness_small.o
+else
+   EOBJ    =  endienness_big.o 
+endif
+
+#
+# Set data structure to use.
+# uncomment on of the following lines
+#
+#DATA_STRUCT_SPECIFIC_WLT = db_lines.o wavelet_3d_lines.o
+DATA_STRUCT_SPECIFIC_WLT = 	wavelet_3d_wrk.o
+
+SHARED_OBJ =    shared_modules.o
+OBJ  	=       util_3d.o fft/fftpacktvms.o fft/fft.interface.temperton.o   fft/fft.o  \
+		fft/fft_util.o fft/spectra.o fft/ch_resolution_fs.o \
+		wavelet_3d.o   $(DATA_STRUCT_SPECIFIC_WLT)  \
+		vector_util.o user_case_db_defs.o
+
+# objects that come after user_case module
+OBJ2 =          read_init.o   \
+		elliptic_solve_3d.o  sgs_models_LDM.o \
+		default_util.o time_integration_meth2_aux.o time_integration_meth2.o   \
+		${EOBJ}  input_files_reader.o io_3d.o   \
+		time_int_krylov_3d.o  \
+		user_elliptic_IC.o \
+		gaussq.o dgamma.o r1mach.o d1mach.o \
+		wlt_3d_main_LDM.o 
+
+ifndef LIB_LAPACK
+LAPACK_OBJ = dgels.o zgetri.o zgetrf.o dgeev.o  dqag.o \
+		derfc.o derf.o  dqage.o needblas.o  dtrsm.o 
+endif
+
+
+ifneq (,$(findstring YES,$(SUPPORT_HDF))) 
+READNETCDF = read_netcdf.o 
+NETCDFLINK = read_netcdf.o \
+	-I$(HDFINC) $(HDFLIBDIR)/libmfhdf.a  \
+	$(HDFLIBDIR)/libudport.a $(HDFLIBDIR)/libdf.a \
+	$(LIBJPEG)/libjpeg.so.62.0.0 $(LIBJPEG)/libz.a \
+	$(HDFLIBDIR)/libV77.a $(LIBS)
+else
+READNETCDF = read_netcdf_no_netcdf_lib.o
+NETCDFLINK = read_netcdf_no_netcdf_lib.o
+endif
+
+#
+# Define case specific module to compile.
+# 
+CASE_MOD = case_isoturb_LDM.o
+#CASE_MOD = case_vortex_array.o
+#	wlt_3d
+
+
+wlt_3d : $(SHARED_OBJ) $(READNETCDF) $(OBJ)  $(CASE_MOD)  $(OBJ2)   $(LAPACK_OBJ)
+	echo 'LIB_LAPACK ' $(LIB_LAPACK)
+	$(FC) $(FFLAGS) $(SHARED_OBJ)  $(OBJ)  \
+	$(CASE_MOD)  $(OBJ2)  $(NETCDFLINK) \
+	$(LIB_LAPACK) $(LAPACK_OBJ) -o wlt_3d.out
+
+
+all: wlt_3d.out  isopost inter 
+
+read_netcdf.o: read_netcdf.f90
+	$(FC) -c $(FFLAGS)  -I$(HDFINC) $< -o $@
+
+# we link in a version of endienness_xxx.f90 that will return
+# the endienness of this machine
+ifneq (,$(findstring ENDIENNESS_BIG,$(ENDIENNESS)))
+endienness.o: endienness_big.f90
+	$(FC) -c $(FFLAGS) $< -o endienness.o
+else
+endienness.o: endienness_small.f90
+	$(FC) -c $(FFLAGS) $< -o endienness.o
+endif
+
+#time_integration_meth2.o: time_integration_meth2.f90
+#	$(FC) -c $(FFLAGS) -O3 $(FPPFLAGS) -I$(HDFINC) $< -o $@
+#else
+#wlt_3d.out : $(OBJ)  read_netcdf_no_netcdf_lib.o
+#	echo 'case that does not support netcdf'
+#	echo $(SUPPORT_HDF)
+#	$(FC) $(FFLAGS) $(OBJ)  read_netcdf_no_netcdf_lib.o -o wlt_3d.out
+#endif
+
+#$(OBJ): makefile
+
+fft/fftpacktvms.o: fft/fftpacktvms.f
+	$(FC77) $(F77FLAGS)  $(RSIZE8) fft/fftpacktvms.f -c -o fft/fftpacktvms.o
+
+
+# post processing for isotropic turbulence (D.G.)
+isopost:
+	(cd post_process/view_spectra ; gmake )
+
+# General postprocessing
+inter: 
+	(cd post_process ; gmake )
+
+clean:
+	@\rm   $(CLEANFLS); \
+	(cd post_process ; gmake clean) ;\
+	(cd post_process/view_spectra ; gmake clean)
+
+tartest:
+	echo $(FTAR)
+
+tar:
+	tar $(FTAR) ./wlt_3d.tar.gz \
+		$(TAR_MACHINE_SPECIFIC)  \
+		./wavelet_3d.f90 input_files_reader.f90 \
+		./db_lines.f90 ./user_case_db_defs.f90 \
+		./wavelet_3d_lines.f90 ./default_util.f90 \
+		./wlt_3d_main_LDM.f90  ./elliptic_solve_3d.f90  ./io_3d.f90  \
+		./util_3d.f90 ./shared_modules.f90 ./vector_util.f90 \
+		./time_int_krylov_3d.f90 ./wavelet_3d_wrk.f90 \
+		./user_elliptic_IC.f90 ./sgs_models_LDM.f90 \
+		./time_integration_meth2_aux.f90 ./time_integration_meth2.f90\
+		./user_case.f90 \
+		./case_isoturb_LDM.f90 ./case_vortex_array.f90 ./case_channel.f90 \
+		./case_sphere.f90 \
+		./read_netcdf.f90 ./read_netcdf_no_netcdf_lib.f90 \
+		./read_init.f90\
+		./user_case_stubs.f90 \
+		./dgels.f ./zgetri.f ./zgetrf.f ./dgeev.f \
+		./gaussq.f ./dqag.f ./d1mach.f \
+		./derfc.f ./derf.f ./dgamma.f ./dqage.f \
+		./needblas.f ./r1mach.f ./dtrsm.f \
+		./endienness_big.f90  \
+		./endienness_small.f90 \
+		./makefile ./makefile.globals ./post_process/makefile \
+		./poisson_3d_template.inp \
+		./post_process/c_wlt_3d.m  \
+		./post_process/c_wlt_3d_movie.m  \
+		./post_process/c_wlt_inter.f90    \
+		./post_process/inter3d.m \
+		./post_process/mycolorbar.m \
+		./post_process/mycontourf.m  \
+		./post_process/c_wlt_3d_isostats.m \
+		./post_process/vor_pal.m \
+		./post_process/view_spectra/c_wlt_turbstats.f90\
+		./post_process/view_spectra/makefile \
+		./fft/spectra.f90 \
+		./fft/ch_resolution_fs.f90 \
+		./fft/fftpacktvms.f \
+		./fft/fft.interface.temperton.f90   \
+		./fft/fft.f90  \
+		./fft/fft_util.f90 \
+		./read_data_wray.f90
+
+
+

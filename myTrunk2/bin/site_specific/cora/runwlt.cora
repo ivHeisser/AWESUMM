@@ -1,0 +1,107 @@
+#!/bin/csh -f
+# script to call qsub to run wlt job
+# Environment variables that are required
+# WLT_HOME       - location or top of wavelet code source tree
+# WLT_CASE_HOME  - location of case file we will run
+# WLT_CASE       - name of case we will run
+
+# run make for db_wrk
+#args run_name [db_wrk,db_lines] [makearg1={YES,NO}] [makearg2={YES,NO}]
+
+# special case, if first arg is clean
+#if( ${#argv} > 1 )then
+#  if( ${argv[1]} == "clean") then
+#    (cd ${WLT_HOME}; gmake  clean )
+#    exit
+#  endif 
+#endif 
+
+# check arguments
+if( ${#argv} < 2 ) then
+  echo  "Usage: " $0 " [job_name or clean][db_wrk,db_lines] [arguments to pass to makefile in var=XXX form] "
+  exit
+endif
+
+# add debug string to executable if it is required
+set DEBUG=''
+foreach st ( $argv )
+ if( $st == "DEBUG=YES") then
+   set DEBUG='_debug'
+ endif
+end
+
+# do gmake clean if the clean arg is given
+set CLEAN=''
+foreach st ( $argv )
+ if( $st == "clean") then
+   set CLEAN='YES'
+ endif
+end
+
+#
+# Build the queue submission script file.
+#
+setenv JOB_NAME $1
+setenv DB_TYPE  $2
+setenv MAKEARG1 $3
+setenv MAKEARG2 $4
+setenv MAKEARG3 $5
+
+
+
+
+# set executable name
+set EXE2=${WLT_CASE_HOME}/wlt_3d_${DB_TYPE}_${WLT_CASE}${DEBUG}.out
+set EXE=./${JOB_NAME}.exec
+# delete case specific executable. 
+# 
+rm -f  ${EXE} 
+
+#compile code
+if( ${CLEAN} == "YES") then
+   (cd ${WLT_HOME}; gmake  clean )
+endif
+(cd ${WLT_HOME};\
+   gmake DB=${DB_TYPE} $MAKEARG1 $MAKEARG2 $MAKEARG3 CASE=${WLT_CASE_HOME}/${WLT_CASE}   wlt_3d )
+
+cp ${EXE2} ${EXE}
+cp ${WLT_CASE_HOME}/${WLT_CASE}.f90 $1.casefile
+
+# creat the batch script file
+
+echo '#\!/bin/csh'                       > ${JOB_NAME}.qsub
+echo '# We want Sun Grid Engine to send mail when the job begins' >> ${JOB_NAME}.qsub
+echo '# and when it ends.'              >> ${JOB_NAME}.qsub
+echo '   #$ -M golds146@umn.edu'        >> ${JOB_NAME}.qsub
+echo '   #$ -m b,e'                     >> ${JOB_NAME}.qsub
+echo '# :Run the command in the current working directory' >> ${JOB_NAME}.qsub
+echo '#$ -cwd'                          >> ${JOB_NAME}.qsub
+echo '#$ -q coop.q'                     >> ${JOB_NAME}.qsub
+#echo '#$ -q coop.q@coop00.cora.nwra.com'  >> ${JOB_NAME}.qsub 
+
+echo 'echo "Current  Working Dir:"'     >> ${JOB_NAME}.qsub
+echo 'pwd'                              >> ${JOB_NAME}.qsub
+
+
+
+
+
+echo echo "wlt_HOME:" ${WLT_CASE_HOME} '>' ${JOB_NAME}.output >> ${JOB_NAME}.qsub 
+echo echo "JOB_NAME:" ${JOB_NAME} '>>' ${JOB_NAME}.output >> ${JOB_NAME}.qsub
+echo echo "Executable:" ${EXE} '>>' ${JOB_NAME}.output    >> ${JOB_NAME}.qsub
+
+echo date '>>' ${JOB_NAME}.output                         >> ${JOB_NAME}.qsub
+echo echo "Current  Working Dir:" '>>' ${JOB_NAME}.output >> ${JOB_NAME}.qsub
+echo pwd '>>'  ${JOB_NAME}.output                         >> ${JOB_NAME}.qsub
+echo echo " " '>>'  ${JOB_NAME}.output                    >> ${JOB_NAME}.qsub
+
+# Run simulation
+echo limit stacksize unlimited                          >> ${JOB_NAME}.qsub
+echo ${EXE} ${JOB_NAME}.inp '>>'  ${JOB_NAME}.output     >> ${JOB_NAME}.qsub
+
+
+
+echo SUBMISSION COMMAND: qsub  ${JOB_NAME}.qsub
+# submit job
+qsub  ${JOB_NAME}.qsub
+
