@@ -497,13 +497,7 @@ CONTAINS
        PRINT *, 'DG. Exiting ...'
        STOP 1
     END IF
-
-    IF( .NOT.do_restart .AND. j_mx < j_lev) THEN
-	   WRITE(*,'("j_mx=",I2,", j_lev=",I2)') j_mx, j_lev
-       PRINT*, 'Error: j_mx (from .inp) < j_lev (from .res)'
-       STOP 1
-    END IF
- 
+    
     !
     ! For post processing we are doing a restart but we do want to take the value of j_mx and j_mn 
     !  from the input.
@@ -513,6 +507,12 @@ CONTAINS
        j_mn = j_mn_read
     END IF
 
+    IF( .NOT.do_restart .AND. j_mx < j_lev) THEN
+       WRITE(*,'("j_mx=",I2,", j_lev=",I2)') j_mx, j_lev
+       PRINT*, 'Error: j_mx (from .inp) < j_lev (from .res)'
+       STOP 1
+    END IF
+    
 
     !
     ! In non-restart cases that the IC file is read from a restart file
