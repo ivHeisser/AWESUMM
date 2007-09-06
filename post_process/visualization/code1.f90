@@ -88,11 +88,10 @@ PROGRAM res2vis
         WRITE (*,'("MAXVAL(ABS(u_in (1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
      END DO
 
-
      ! filter wavelet coefficients before the transform
      ! ( operates with indx_DB and u )
      CALL aux__1 ( n_var, prd, eps_filter, eps_num, eps_max_level )
-     
+ 
      ! perform inverse wavelet transform if required
      ! ( make all the required initializations;
      !   init_DB() will initialize it's own database according to gmake's DB parameter;
@@ -100,8 +99,9 @@ PROGRAM res2vis
      !   DB_finalize() will clean the initialized database if SAVE_TREE is false;
      !   tree to be saved for DB=db_tree and non-periodic case
      SAVE_TREE = (TYPE_DB.EQ.DB_TYPE_TREE_C).AND.ALL(prd(1:dim).EQ.0)
+
      CALL aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE )
-     
+    
      WRITE (*,'("-------------------------------------------------")')
      DO i=1,n_var
         WRITE (*,'("MAXVAL(ABS(u_out(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))

@@ -46,7 +46,7 @@ CONTAINS
     USE wlt_trns_mod       ! init_DB(), c_wlt_trns_mask()
     USE field              ! u
     USE io_3D              ! read_solution()
-    USE wlt_vars           ! DB_TYPE_TREE_C,  maxval_n_updt
+    USE wlt_vars           ! DB_TYPE_TREE_C,  maxval_n_updt, j_mn
     USE wlt_trns_vars      ! TYPE_DB
     USE wlt_trns_util_mod  ! imp6
     LOGICAL, INTENT(IN) :: TRANSFORM_TO_REAL
@@ -70,6 +70,7 @@ CONTAINS
     END DO
 
     j_tree_root = j_mn                  ! db_tree related variable (normally set in read_input)
+    j_mn_init = j_mn                    ! to make sure j_mn will not change in init_DB
     
     !-----------------------------------------------------------
     !CALL read_input_finalize()
@@ -137,11 +138,10 @@ CONTAINS
        n_var_index(i) = i        
     END DO
 
-
     !-----------------------------------------------------------
     CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
-         j_lev_old, j_lev, j_mn, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE. )
-    
+         j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE. )
+
     CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
          nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)
     
