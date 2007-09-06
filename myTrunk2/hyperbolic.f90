@@ -490,7 +490,7 @@ SUBROUTINE hyperbolic(uh, ng, rhs)
   END IF
 END SUBROUTINE hyperbolic
 
-SUBROUTINE hyperbolic_diag(rhs, ng) ! Not working for Crank Nicolson
+SUBROUTINE hyperbolic_diag(rhs, ng)
   IMPLICIT NONE
   INTEGER :: ng, ieq,nb,i,ib, idim
   REAL (pr), DIMENSION (ng,n_integrated) :: uh
