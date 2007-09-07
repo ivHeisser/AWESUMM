@@ -233,14 +233,14 @@ WRITE (specnum,'(I1)') l
    
   END SUBROUTINE  user_exact_soln
 
-  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt)
+  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt,iter)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
     INTEGER :: i, l, m !TEST
-
+    INTEGER, INTENT (INOUT) :: iter
 ! 
 ! User defined variables
 !

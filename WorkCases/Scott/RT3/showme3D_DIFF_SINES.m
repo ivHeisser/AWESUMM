@@ -1,5 +1,5 @@
 %function out = showme3D(fileName, figType, plotType, varName, time)
-function showme3D_DIFF(iter,promptme,t0,useit,t,doall,file,plotem)
+function showme3D_DIFF_SINES(iter,promptme,t0,useit,t,doall,file,plotem)
 local_dir = pwd
 if isunix
     pl = '/'

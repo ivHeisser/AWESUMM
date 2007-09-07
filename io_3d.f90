@@ -501,7 +501,7 @@ CONTAINS
     IF( .NOT.do_restart .AND. j_mx < j_lev) THEN
 	   WRITE(*,'("j_mx=",I2,", j_lev=",I2)') j_mx, j_lev
        PRINT*, 'Error: j_mx (from .inp) < j_lev (from .res)'
-       STOP 1
+!       STOP 1
     END IF
  
     !

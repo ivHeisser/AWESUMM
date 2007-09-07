@@ -157,6 +157,7 @@ CONTAINS
                n_prdct, n_updt, wgh_prdct, wgh_updt, wlt_fmly, trnsf_type,  wrk ,jd, prd,i_coef )
 
        END DO
+
        DO i=1,nwlt_out
           u_out(i)=wrk(indx_out(i,1),indx_out(i,2),indx_out(i,3))
        END DO
@@ -203,6 +204,7 @@ CONTAINS
              END IF
           END DO
        END IF
+
        DO j = 1, j_out-1
 
           !
@@ -288,7 +290,7 @@ CONTAINS
 
     DO i = 1,ie
        IF( mask(i) .OR. (use_second_mask .AND. mask2(i)) ) THEN
-          PRINT *, MAXVAL(ABS(u_in(:,n_var_index(i))))
+!          PRINT *, MAXVAL(ABS(u_in(:,n_var_index(i))))
           IF(old2new) THEN
              CALL c_wlt_trns_wrk(u_in(1:nwlt_in,n_var_index(i)), u_out(1:nwlt_out,n_var_index(i)),&
                   indx_old, indx, nwlt_in, nwlt_out,&
@@ -298,7 +300,7 @@ CONTAINS
                   indx, indx, nwlt_in, nwlt_out,&
                   j_lev_in, j_lev_out, j_lev_in, j_lev_out, wlt_fmly, i_coef)
           END IF
-          PRINT *, MAXVAL(ABS(u_out(:,n_var_index(i))))
+!          PRINT *, MAXVAL(ABS(u_out(:,n_var_index(i))))
        END IF
     END DO
 
@@ -2656,7 +2658,6 @@ CONTAINS
 
        PRINT * ,'Total # of points in i_d mask after: ', &
             COUNT(i_d(0:mxyz(1)*2**(j_lev - 1) - prd(1),0:mxyz(2)*2**(j_lev - 1) - prd(2),0:mxyz(3)*2**(jd*(j_lev - 1)) - prd(3)))
-
     END IF
 
 
@@ -4502,7 +4503,7 @@ CONTAINS
     !* Special Grid adaptation criteria within zone
     !***********************************************************
     
-    CALL zone_wlt (i_c,  nxyz_a, j_lev_a, j_mn)
+!    CALL zone_wlt (i_c,  nxyz_a, j_lev_a, j_mn)
     
     IF ( BTEST(debug_level,2) ) THEN
        WRITE (*,'(" ")')
@@ -4643,6 +4644,7 @@ CONTAINS
           WRITE (*,'("MAXVAL(ABS(u_in(:,",I2,")))=",E17.10)') ie, MAXVAL(ABS(u_old(:,ie)))
        END DO
     END IF
+
     
     CALL c_wlt_trns_mask (u_old, u , n_var, mask ,mask, .FALSE., &
          .TRUE., nwlt_old, nwlt, j_lev_old, j_lev, HIGH_ORDER, WLT_TRNS_INV, .TRUE., .TRUE.)
@@ -4675,9 +4677,8 @@ CONTAINS
        WRITE (*,'(" ")')
     END IF
     
-    IF( BTEST(debug_level,0) ) &            ! set used in main global variable nwlt_p_ghost:
+!    IF( BTEST(debug_level,0) ) &            ! set used in main global variable nwlt_p_ghost:
          nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
-    
   END SUBROUTINE adapt_grid
 
 
@@ -4875,7 +4876,7 @@ CONTAINS
        WRITE (*,'(" ")')
     END IF
     
-    IF( BTEST(debug_level,0) ) &            ! set used in main global variable nwlt_p_ghost:
+!    IF( BTEST(debug_level,0) ) &            ! set used in main global variable nwlt_p_ghost:
          nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
     
   END SUBROUTINE init_DB

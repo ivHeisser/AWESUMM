@@ -29,7 +29,7 @@ function [u,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,plot_component,j,
      %------------------- reading unformated file
      % 
      ffl=  'wrk.dat';
-     fid = fopen(ffl,'rb','n'); % Original line
+     fid = fopen(ffl,'r'); % Original line
      dummyInteger = fread(fid,1,'int32');% read fortran record end/beginning 
      dim = fread(fid,1,'int32')  %read dim (plus begin/end record)
      dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 

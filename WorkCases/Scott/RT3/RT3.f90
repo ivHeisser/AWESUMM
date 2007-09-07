@@ -34,7 +34,7 @@ MODULE random_spectra_init
   REAL (pr) :: espec 
   REAL (pr), DIMENSION (6) :: Cvals
   REAL (pr), SAVE, ALLOCATABLE, DIMENSION (:,:,:,:) :: uu
-  REAL (pr), SAVE, ALLOCATABLE, DIMENSION (:,:,:) :: ww
+!  REAL (pr), SAVE, ALLOCATABLE, DIMENSION (:,:,:) :: ww
   REAL (pr), DIMENSION (nlocal,ieq), INTENT (INOUT) :: u 
   REAL (pr), DIMENSION (nlocal), INTENT (INOUT) :: pdel
   REAL (pr), DIMENSION (Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1), INTENT (IN) :: Rrat
@@ -60,8 +60,8 @@ MODULE random_spectra_init
   IF( iter == 1 ) THEN
 
   IF(ALLOCATED(uu)) DEALLOCATE(uu)
-  ALLOCATE(uu(6,Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1))
-  ALLOCATE(ww(Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1))
+  ALLOCATE(uu(Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1,6))
+!  ALLOCATE(ww(Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1))
 
 
 !  ALLOCATE(Ssums(2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))))
@@ -126,7 +126,7 @@ MODULE random_spectra_init
      DO m=1,6
         CALL RANDOM_NUMBER(const)
         CALL RANDOM_NUMBER(const2)
-        uu(m,i,j,k)=SQRT(-2.0_pr*LOG(const))*SIN(2.0_pr*pi*const2)
+        uu(i,j,k,m)=SQRT(-2.0_pr*LOG(const))*SIN(2.0_pr*pi*const2)
      END DO
   END DO 
   END DO
@@ -227,20 +227,20 @@ MODULE random_spectra_init
            IF (kmagE2<0.00000001_pr) THEN
               kmagE2=9999999999.0_pr
            END IF
-           const=(kw(1,2*i-1)*uu(1,2*i-1,j,k)+kw(2,j)*uu(2,2*i-1,j,k)+kw(3,k)*uu(3,2*i-1,j,k))/kmagE2
-           uu(4,2*i-1,j,k)=const*kw(1,2*i-1)
-           uu(5,2*i-1,j,k)=const*kw(2,j)
-           uu(6,2*i-1,j,k)=const*kw(3,k)
-           const=(kw(1,2*i)*uu(1,2*i,j,k)+kw(2,j)*uu(2,2*i,j,k)+kw(3,k)*uu(3,2*i,j,k))/kmagE2
-           uu(4,2*i,j,k)=const*kw(1,2*i)
-           uu(5,2*i,j,k)=const*kw(2,j)
-           uu(6,2*i,j,k)=const*kw(3,k)
-           uu(1,2*i,j,k)=uu(1,2*i,j,k)-uu(4,2*i,j,k)
-           uu(2,2*i,j,k)=uu(2,2*i,j,k)-uu(5,2*i,j,k)
-           uu(3,2*i,j,k)=uu(3,2*i,j,k)-uu(6,2*i,j,k)
-           uu(1,2*i-1,j,k)=uu(1,2*i-1,j,k)-uu(4,2*i-1,j,k)
-           uu(2,2*i-1,j,k)=uu(2,2*i-1,j,k)-uu(5,2*i-1,j,k)
-           uu(3,2*i-1,j,k)=uu(3,2*i-1,j,k)-uu(6,2*i-1,j,k)
+           const=(kw(1,2*i-1)*uu(2*i-1,j,k,1)+kw(2,j)*uu(2*i-1,j,k,2)+kw(3,k)*uu(2*i-1,j,k,3))/kmagE2
+           uu(2*i-1,j,k,4)=const*kw(1,2*i-1)
+           uu(2*i-1,j,k,5)=const*kw(2,j)
+           uu(2*i-1,j,k,6)=const*kw(3,k)
+           const=(kw(1,2*i)*uu(2*i,j,k,1)+kw(2,j)*uu(2*i,j,k,2)+kw(3,k)*uu(2*i,j,k,3))/kmagE2
+           uu(2*i,j,k,4)=const*kw(1,2*i)
+           uu(2*i,j,k,5)=const*kw(2,j)
+           uu(2*i,j,k,6)=const*kw(3,k)
+           uu(2*i,j,k,1)=uu(2*i,j,k,1)-uu(2*i,j,k,4)
+           uu(2*i,j,k,2)=uu(2*i,j,k,2)-uu(2*i,j,k,5)
+           uu(2*i,j,k,3)=uu(2*i,j,k,3)-uu(2*i,j,k,6)
+           uu(2*i-1,j,k,1)=uu(2*i-1,j,k,1)-uu(2*i-1,j,k,4)
+           uu(2*i-1,j,k,2)=uu(2*i-1,j,k,2)-uu(2*i-1,j,k,5)
+           uu(2*i-1,j,k,3)=uu(2*i-1,j,k,3)-uu(2*i-1,j,k,6)
         END DO
      END DO
   END DO
@@ -272,12 +272,12 @@ MODULE random_spectra_init
 
 !PRINT *,'BEFORE',MAXVAL(ww(:,:,:)),MAXVAL(uu(2,:,:,:)),MAXVAL(abs(ww(:,:,:)-uu(2,:,:,:)))
 !PAUSE
-  CALL ftort(uu(1,:,:,:))
-  CALL ftort(uu(2,:,:,:))
-  CALL ftort(uu(3,:,:,:))
-  CALL ftort(uu(4,:,:,:))
-  CALL ftort(uu(5,:,:,:))
-  CALL ftort(uu(6,:,:,:))
+  CALL ftort(uu(:,:,:,1))
+  CALL ftort(uu(:,:,:,2))
+  CALL ftort(uu(:,:,:,3))
+  CALL ftort(uu(:,:,:,4))
+  CALL ftort(uu(:,:,:,5))
+  CALL ftort(uu(:,:,:,6))
 
 
 !CALL ftort(ww(:,:,:))
@@ -288,8 +288,8 @@ MODULE random_spectra_init
   DO k=1,Nxyz_init(3)
      DO j=1,Nxyz_init(2)
         DO i=1,Nxyz_init(1)
-           sumn(1)=sumn(1)+uu(1,i,j,k)**2+uu(2,i,j,k)**2+uu(3,i,j,k)**2
-           sumn(2)=sumn(2)+uu(4,i,j,k)**2+uu(5,i,j,k)**2+uu(6,i,j,k)**2
+           sumn(1)=sumn(1)+uu(i,j,k,1)**2+uu(i,j,k,2)**2+uu(i,j,k,3)**2
+           sumn(2)=sumn(2)+uu(i,j,k,4)**2+uu(i,j,k,5)**2+uu(i,j,k,6)**2
         END DO
      END DO
   END DO
@@ -297,8 +297,8 @@ MODULE random_spectra_init
   DO k=1,Nxyz_init(3)
      DO j=1,Nxyz_init(2)
         DO i=1,Nxyz_init(1)
-           uu(1:3,i,j,k)=SQRT(1.0_pr/sumn(1))*uu(1:3,i,j,k)
-           uu(4:6,i,j,k)=SQRT(1.0_pr/sumn(2))*uu(4:6,i,j,k)
+           uu(i,j,k,1:3)=SQRT(1.0_pr/sumn(1))*uu(i,j,k,1:3)
+           uu(i,j,k,4:6)=SQRT(1.0_pr/sumn(2))*uu(i,j,k,4:6)
         END DO
      END DO
   END DO
@@ -307,12 +307,12 @@ MODULE random_spectra_init
 !  uu(:,:,Nxyz_init(2)+1,:)=0.0_pr
 !  uu(:,:,:,Nxyz_init(3)+1)=0.0_pr
 
-  CALL rtoft(uu(1,:,:,:))
-  CALL rtoft(uu(2,:,:,:))
-  CALL rtoft(uu(3,:,:,:))
-  CALL rtoft(uu(4,:,:,:))
-  CALL rtoft(uu(5,:,:,:))
-  CALL rtoft(uu(6,:,:,:))
+  CALL rtoft(uu(:,:,:,1))
+  CALL rtoft(uu(:,:,:,2))
+  CALL rtoft(uu(:,:,:,3))
+  CALL rtoft(uu(:,:,:,4))
+  CALL rtoft(uu(:,:,:,5))
+  CALL rtoft(uu(:,:,:,6))
 
  DO knum = 1,2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))
     r=REAL(knum)
@@ -327,7 +327,7 @@ MODULE random_spectra_init
            IF ((knum==1 .AND. kmag<=0.5_pr) .OR. (kmag>r-0.5_pr .AND. kmag<=r+0.5_pr)) THEN
               num=num+1
               DO m=1,6
-                 sumn(m)=sumn(m)+uu(m,2*i-1,j,k)**2+uu(m,2*i,j,k)**2
+                 sumn(m)=sumn(m)+uu(2*i-1,j,k,m)**2+uu(2*i,j,k,m)**2
               END DO
            END IF
         END DO
@@ -364,18 +364,18 @@ MODULE random_spectra_init
         DO i=1,Nxyz_init(1)/2+1
            kmag=SQRT(kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2)
            IF ((knum==1 .AND. kmag<=0.5_pr) .OR. (kmag>r-0.5_pr .AND. kmag<=r+0.5_pr)) THEN
-              uu(1,2*i-1,j,k)=uu(1,2*i-1,j,k)*SQRT(espec*Cvals(1))
-              uu(1,2*i,j,k)=uu(1,2*i,j,k)*SQRT(espec*Cvals(1))
-              uu(2,2*i-1,j,k)=uu(2,2*i-1,j,k)*SQRT(espec*Cvals(2))
-              uu(2,2*i,j,k)=uu(2,2*i,j,k)*SQRT(espec*Cvals(2))
-              uu(3,2*i-1,j,k)=uu(3,2*i-1,j,k)*SQRT(espec*Cvals(3))
-              uu(3,2*i,j,k)=uu(3,2*i,j,k)*SQRT(espec*Cvals(3))
-              uu(4,2*i-1,j,k)=uu(4,2*i-1,j,k)*SQRT(ERAT*espec*Cvals(4))
-              uu(4,2*i,j,k)=uu(4,2*i,j,k)*SQRT(ERAT*espec*Cvals(4))
-              uu(5,2*i-1,j,k)=uu(5,2*i-1,j,k)*SQRT(ERAT*espec*Cvals(5))
-              uu(5,2*i,j,k)=uu(5,2*i,j,k)*SQRT(ERAT*espec*Cvals(5))
-              uu(6,2*i-1,j,k)=uu(6,2*i-1,j,k)*SQRT(ERAT*espec*Cvals(6))
-              uu(6,2*i,j,k)=uu(6,2*i,j,k)*SQRT(ERAT*espec*Cvals(6))
+              uu(2*i-1,j,k,1)=uu(2*i-1,j,k,1)*SQRT(espec*Cvals(1))
+              uu(2*i,j,k,1)=uu(2*i,j,k,1)*SQRT(espec*Cvals(1))
+              uu(2*i-1,j,k,2)=uu(2*i-1,j,k,2)*SQRT(espec*Cvals(2))
+              uu(2*i,j,k,2)=uu(2*i,j,k,2)*SQRT(espec*Cvals(2))
+              uu(2*i-1,j,k,3)=uu(2*i-1,j,k,3)*SQRT(espec*Cvals(3))
+              uu(2*i,j,k,3)=uu(2*i,j,k,3)*SQRT(espec*Cvals(3))
+              uu(2*i-1,j,k,4)=uu(2*i-1,j,k,4)*SQRT(ERAT*espec*Cvals(4))
+              uu(2*i,j,k,4)=uu(2*i,j,k,4)*SQRT(ERAT*espec*Cvals(4))
+              uu(2*i-1,j,k,5)=uu(2*i-1,j,k,5)*SQRT(ERAT*espec*Cvals(5))
+              uu(2*i,j,k,5)=uu(2*i,j,k,5)*SQRT(ERAT*espec*Cvals(5))
+              uu(2*i-1,j,k,6)=uu(2*i-1,j,k,6)*SQRT(ERAT*espec*Cvals(6))
+              uu(2*i,j,k,6)=uu(2*i,j,k,6)*SQRT(ERAT*espec*Cvals(6))
            END IF
         END DO
      END DO
@@ -404,22 +404,22 @@ MODULE random_spectra_init
 !pause
 
 
-  CALL ftort(uu(1,:,:,:))
-  CALL ftort(uu(2,:,:,:))
-  CALL ftort(uu(3,:,:,:))
-  CALL ftort(uu(4,:,:,:))
-  CALL ftort(uu(5,:,:,:))
-  CALL ftort(uu(6,:,:,:))
+  CALL ftort(uu(:,:,:,1))
+  CALL ftort(uu(:,:,:,2))
+  CALL ftort(uu(:,:,:,3))
+  CALL ftort(uu(:,:,:,4))
+  CALL ftort(uu(:,:,:,5))
+  CALL ftort(uu(:,:,:,6))
 
 !PRINT *, MAXVAL(uu(4:6,:,:,:))
 !pause
 
-  uu(1:3,:,:,:)=uu(1:3,:,:,:)+uu(4:6,:,:,:)
+  uu(:,:,:,1:3)=uu(:,:,:,1:3)+uu(:,:,:,4:6)
   sumn(1)=0.0_pr
   DO k=1,Nxyz_init(3)
      DO j=1,Nxyz_init(2)
         DO i=1,Nxyz_init(1)
-           sumn(1)=sumn(1)+uu(1,i,j,k)**2+uu(2,i,j,k)**2+uu(3,i,j,k)**2
+           sumn(1)=sumn(1)+uu(i,j,k,1)**2+uu(i,j,k,2)**2+uu(i,j,k,3)**2
         END DO
      END DO
   END DO
@@ -427,7 +427,7 @@ MODULE random_spectra_init
   DO k=1,Nxyz_init(3)
      DO j=1,Nxyz_init(2)
         DO i=1,Nxyz_init(1)
-           uu(1:3,i,j,k)=SQRT(1.0_pr/sumn(1))*uu(1:3,i,j,k)
+           uu(i,j,k,1:3)=SQRT(1.0_pr/sumn(1))*uu(i,j,k,1:3)
         END DO
      END DO
   END DO
@@ -498,12 +498,12 @@ MODULE random_spectra_init
 !     END DO
 !  END DO
   tempp(:)=0.0_pr
-  uu(4,:,:,:)=0.0_pr
-  uu(6,:,:,:)=0.0_pr
+  uu(:,:,:,4)=0.0_pr
+  uu(:,:,:,6)=0.0_pr
   DO myindi=1,3
     DO myindj=1,myindi
-       uu(5,:,:,:)=uu(myindi,:,:,:)*uu(myindj,:,:,:)
-       CALL rtoft(uu(5,:,:,:))
+       uu(:,:,:,5)=uu(:,:,:,myindi)*uu(:,:,:,myindj)
+       CALL rtoft(uu(:,:,:,5))
        DO k=1,Nxyz_init(3)
           DO j=1,Nxyz_init(2)
              DO i=1,Nxyz_init(1)/2+1
@@ -523,19 +523,19 @@ MODULE random_spectra_init
                 END IF
                 kmagE2=kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2
                 IF (kmagE2 > 0.000000001_pr) THEN
-                   uu(5,2*i-1,j,k)=uu(5,2*i-1,j,k)*kw(myindi,knum)*kw(myindj,num)/kmagE2
-                   uu(5,2*i,j,k)=uu(5,2*i,j,k)*kw(myindi,knum)*kw(myindj,num)/kmagE2
+                   uu(2*i-1,j,k,5)=uu(2*i-1,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2
+                   uu(2*i,j,k,5)=uu(2*i,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2
                 ELSE
-                   uu(5,2*i-1,j,k)=0.0_pr
-                   uu(5,2*i,j,k)=0.0_pr
+                   uu(2*i-1,j,k,5)=0.0_pr
+                   uu(2*i,j,k,5)=0.0_pr
                 END IF
              END DO
           END DO 
        END DO
-       CALL ftort(uu(5,:,:,:))
-       uu(5,:,:,:)=-uu(5,:,:,:)/Tconst
-       uu(5,:,:,:)=uu(5,:,:,:)/Rrat(:,:,:)
-       CALL rtoft(uu(5,:,:,:))
+       CALL ftort(uu(:,:,:,5))
+       uu(:,:,:,5)=-uu(:,:,:,5)/Tconst
+       uu(:,:,:,5)=uu(:,:,:,5)/Rrat(:,:,:)
+       CALL rtoft(uu(:,:,:,5))
        DO k=1,Nxyz_init(3)
           DO j=1,Nxyz_init(2)
              DO i=1,Nxyz_init(1)/2+1
@@ -556,39 +556,39 @@ MODULE random_spectra_init
                 kmagE2=kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2
 
                 IF (kmagE2 > 0.000000001_pr) THEN
-                   uu(6,2*i,j,k)=uu(6,2*i,j,k)+uu(5,2*i-1,j,k)*kw(myindi,knum)/kmagE2     !Mij Imag
-                   uu(6,2*i-1,j,k)=uu(6,2*i-1,j,k)-uu(5,2*i,j,k)*kw(myindi,knum)/kmagE2     !Mij Real
+                   uu(2*i,j,k,6)=uu(2*i,j,k,6)+uu(2*i-1,j,k,5)*kw(myindi,knum)/kmagE2     !Mij Imag
+                   uu(2*i-1,j,k,6)=uu(2*i-1,j,k,6)-uu(2*i,j,k,5)*kw(myindi,knum)/kmagE2     !Mij Real
 
-                   uu(5,2*i-1,j,k)=uu(5,2*i-1,j,k)*kw(myindi,knum)*kw(myindj,num)/kmagE2
-                   uu(5,2*i,j,k)=uu(5,2*i,j,k)*kw(myindi,knum)*kw(myindj,num)/kmagE2
+                   uu(2*i-1,j,k,5)=uu(2*i-1,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2
+                   uu(2*i,j,k,5)=uu(2*i,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2
                    IF (myindi /= myindj) THEN
-                      uu(6,2*i,j,k)=uu(6,2*i,j,k)+uu(5,2*i-1,j,k)*kw(myindj,num)/kmagE2     !Mji Imag
-                      uu(6,2*i-1,j,k)=uu(6,2*i-1,j,k)-uu(5,2*i,j,k)*kw(myindj,num)/kmagE2     !Mji Real
+                      uu(2*i,j,k,6)=uu(2*i,j,k,6)+uu(2*i-1,j,k,5)*kw(myindj,num)/kmagE2     !Mji Imag
+                      uu(2*i-1,j,k,6)=uu(2*i-1,j,k,6)-uu(2*i,j,k,5)*kw(myindj,num)/kmagE2     !Mji Real
                    END IF
                 ELSE
-                   uu(5,2*i-1,j,k)=0.0_pr
-                   uu(5,2*i,j,k)=0.0_pr
+                   uu(2*i-1,j,k,5)=0.0_pr
+                   uu(2*i,j,k,5)=0.0_pr
                 END IF
 
             END DO
           END DO
        END DO
-       CALL ftort(uu(5,:,:,:))
-       uu(5,:,:,:)=uu(5,:,:,:)*Rrat(:,:,:)
+       CALL ftort(uu(:,:,:,5))
+       uu(:,:,:,5)=uu(:,:,:,5)*Rrat(:,:,:)
 
        IF (myindi==myindj) THEN
-          uu(4,:,:,:)=uu(4,:,:,:)+uu(5,:,:,:)
+          uu(:,:,:,4)=uu(:,:,:,4)+uu(:,:,:,5)
        ELSE
-          uu(4,:,:,:)=uu(4,:,:,:)+2.0_pr*uu(5,:,:,:)
+          uu(:,:,:,4)=uu(:,:,:,4)+2.0_pr*uu(:,:,:,5)
        END IF
     END DO
   END DO 
-  tempp(10:12)=SUM(uu(4,1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3)))/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3)  !A  
+  tempp(10:12)=SUM(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),4))/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3)  !A  
 
   PRINT *, 'A =   ', tempp(10)
   
-  uu(4,:,:,:)=Rrat(:,:,:)
-  CALL rtoft(uu(4,:,:,:))
+  uu(:,:,:,4)=Rrat(:,:,:)
+  CALL rtoft(uu(:,:,:,4))
   DO myindj=1,3
        DO k=1,Nxyz_init(3)
           DO j=1,Nxyz_init(2)
@@ -600,21 +600,21 @@ MODULE random_spectra_init
                 ELSE
                    num=k
                 END IF
-                uu(5,2*i,j,k)=uu(4,2*i-1,j,k)*kw(myindj,num) 
-                uu(5,2*i-1,j,k)=-uu(4,2*i,j,k)*kw(myindj,num)
+                uu(2*i,j,k,5)=uu(2*i-1,j,k,4)*kw(myindj,num) 
+                uu(2*i-1,j,k,5)=-uu(2*i,j,k,4)*kw(myindj,num)
              END DO
           END DO
        END DO
-       CALL ftort(uu(5,:,:,:))
-       uu(5,:,:,:)=-uu(5,:,:,:) 
-       tempp(9+myindj)=tempp(9+myindj)+SUM(uu(5,1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3)))/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3)  !Cj
+       CALL ftort(uu(:,:,:,5))
+       uu(:,:,:,5)=-uu(:,:,:,5) 
+       tempp(9+myindj)=tempp(9+myindj)+SUM(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3)  !Cj
  
-       PRINT *, 'j=', myindj, 'Cj=', SUM(uu(5,1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3)))/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3)
+       PRINT *, 'j=', myindj, 'Cj=', SUM(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3)
 
   END DO
 
-  uu(4,:,:,:)=1.0_pr/Rrat(:,:,:)
-  CALL rtoft(uu(4,:,:,:))
+  uu(:,:,:,4)=1.0_pr/Rrat(:,:,:)
+  CALL rtoft(uu(:,:,:,4))
   DO myindi=1,3
     DO myindj=1,myindi
        DO k=1,Nxyz_init(3)
@@ -637,21 +637,21 @@ MODULE random_spectra_init
                 kmagE2=kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2
 
                 IF (kmagE2 > 0.000000001_pr) THEN
-                   uu(5,2*i-1,j,k)=uu(4,2*i-1,j,k)*kw(myindi,knum)*kw(myindj,num)/kmagE2
-                   uu(5,2*i,j,k)=uu(4,2*i,j,k)*kw(myindi,knum)*kw(myindj,num)/kmagE2
+                   uu(2*i-1,j,k,5)=uu(2*i-1,j,k,4)*kw(myindi,knum)*kw(myindj,num)/kmagE2
+                   uu(2*i,j,k,5)=uu(2*i,j,k,4)*kw(myindi,knum)*kw(myindj,num)/kmagE2
                 ELSE
-                   uu(5,2*i-1,j,k)=0.0_pr
-                   uu(5,2*i,j,k)=0.0_pr
+                   uu(2*i-1,j,k,5)=0.0_pr
+                   uu(2*i,j,k,5)=0.0_pr
                 END IF
 
              END DO
           END DO
        END DO
-       CALL ftort(uu(5,:,:,:))
-       uu(5,:,:,:)=uu(5,:,:,:)*Rrat(:,:,:)
-       tempp((myindi-1)*3+myindj)=SUM(uu(5,1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3)))/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3) !Bij
+       CALL ftort(uu(:,:,:,5))
+       uu(:,:,:,5)=uu(:,:,:,5)*Rrat(:,:,:)
+       tempp((myindi-1)*3+myindj)=SUM(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3) !Bij
 
-       PRINT *, 'i=',myindi,'j=',myindj,'Bij=',SUM(uu(5,1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3)))/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3)
+       PRINT *, 'i=',myindi,'j=',myindj,'Bij=',SUM(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3)
 
     END DO
   END DO
@@ -691,8 +691,8 @@ MODULE random_spectra_init
 
 PRINT *, 'Xi =   ',tempp(1:3)
 
-  uu(4,:,:,:)=1.0_pr/Rrat(:,:,:)
-  CALL rtoft(uu(4,:,:,:))
+  uu(:,:,:,4)=1.0_pr/Rrat(:,:,:)
+  CALL rtoft(uu(:,:,:,4))
   DO myindi=1,3
        DO k=1,Nxyz_init(3)
           DO j=1,Nxyz_init(2)
@@ -707,11 +707,11 @@ PRINT *, 'Xi =   ',tempp(1:3)
                 kmagE2=kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2
 
                 IF (kmagE2 > 0.000000001_pr) THEN
-                   uu(6,2*i,j,k)=uu(6,2*i,j,k)+uu(4,2*i-1,j,k)*kw(myindi,knum)/kmagE2*tempp(myindi)     !Ni * Xi  Imag
-                   uu(6,2*i-1,j,k)=uu(6,2*i-1,j,k)-uu(4,2*i,j,k)*kw(myindi,knum)/kmagE2*tempp(myindi)    !Ni * Xi  Real
+                   uu(2*i,j,k,6)=uu(2*i,j,k,6)+uu(2*i-1,j,k,4)*kw(myindi,knum)/kmagE2*tempp(myindi)     !Ni * Xi  Imag
+                   uu(2*i-1,j,k,6)=uu(2*i-1,j,k,6)-uu(2*i,j,k,4)*kw(myindi,knum)/kmagE2*tempp(myindi)    !Ni * Xi  Real
                 ELSE
-                   uu(6,2*i,j,k)=0.0_pr
-                   uu(6,2*i-1,j,k)=0.0_pr 
+                   uu(2*i,j,k,6)=0.0_pr
+                   uu(2*i-1,j,k,6)=0.0_pr 
                 END IF
 
              END DO
@@ -719,30 +719,30 @@ PRINT *, 'Xi =   ',tempp(1:3)
        END DO
   END DO
 
-  uu(4,:,:,:)=LOG(Rrat(:,:,:))
-  CALL rtoft(uu(4,:,:,:))
-  uu(4,1,1,1)=0.0_pr     !Getting [ln(R)]'    i.e.  <ln(R)>=0
-  uu(4,2,1,1)=0.0_pr
+  uu(:,:,:,4)=LOG(Rrat(:,:,:))
+  CALL rtoft(uu(:,:,:,4))
+  uu(1,1,1,4)=0.0_pr     !Getting [ln(R)]'    i.e.  <ln(R)>=0
+  uu(2,1,1,4)=0.0_pr
 
-  CALL ftort(uu(6,:,:,:))    !Mij + Ni*Xi
-  CALL ftort(uu(4,:,:,:))    ![ln(R)]'
+  CALL ftort(uu(:,:,:,6))    !Mij + Ni*Xi
+  CALL ftort(uu(:,:,:,4))    ![ln(R)]'
 
-  PRINT *, 'MAX[abs(Mij+Ni*Xi)] = ',  MAXVAL(ABS(uu(6,1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3))))
-  PRINT *, 'MAX[abs([ln(R)]'')] = ',  MAXVAL(ABS(uu(4,1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3))))
-  PRINT *, 'MAX[abs((Mij+Ni*Xi)/[ln(R)]'')] = ',  MAXVAL(ABS(uu(6,1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3))/uu(4,1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3))))
-  PRINT *, 'MIN[[ln(R)]''-(Mij+Ni*Xi)] = ',  MINVAL(uu(4,1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3))-uu(6,1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3)))
+  PRINT *, 'MAX[abs(Mij+Ni*Xi)] = ',  MAXVAL(ABS(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),6)))
+  PRINT *, 'MAX[abs([ln(R)]'')] = ',  MAXVAL(ABS(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),4)))
+  PRINT *, 'MAX[abs((Mij+Ni*Xi)/[ln(R)]'')] = ',  MAXVAL(ABS(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),6)/uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),4)))
+  PRINT *, 'MIN[[ln(R)]''-(Mij+Ni*Xi)] = ',  MINVAL(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),4)-uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),6))
 
 
-  uu(6,:,:,:)=uu(6,:,:,:)+uu(4,:,:,:) !Mij + Ni*Xi + [ln(R)]'
+  uu(:,:,:,6)=uu(:,:,:,6)+uu(:,:,:,4) !Mij + Ni*Xi + [ln(R)]'
 
-  PRINT *, 'RHS MEAN = ',  SUM(uu(6,1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3)))/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3) 
+  PRINT *, 'RHS MEAN = ',  SUM(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),6))/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3) 
 
-  uu(5,:,:,:)=EXP(-uu(6,:,:,:))    ! EXP{[ln(rho)]'}
-  uu(4,:,:,:)=rhobar*uu(5,:,:,:)/SUM(uu(5,1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3)))*Nxyz_init(1)*Nxyz_init(2)*Nxyz_init(3)
+  uu(:,:,:,5)=EXP(-uu(:,:,:,6))    ! EXP{[ln(rho)]'}
+  uu(:,:,:,4)=rhobar*uu(:,:,:,5)/SUM(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))*Nxyz_init(1)*Nxyz_init(2)*Nxyz_init(3)
                                                                      !<rho>*EXP{[ln(rho)]'}/<EXP{[ln(rho)]'}>
 
-  PRINT *, 'MAXMIN rho*R',MAXVAL(uu(4,1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3))*Rrat(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3))),MINVAL(uu(4,1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3))*Rrat(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3)))
-  PRINT *, 'DIFF rho*R',MAXVAL(uu(4,1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3))*Rrat(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3)))-MINVAL(uu(4,1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3))*Rrat(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3)))
+  PRINT *, 'MAXMIN rho*R',MAXVAL(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),4)*Rrat(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3))),MINVAL(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),4)*Rrat(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3)))
+  PRINT *, 'DIFF rho*R',MAXVAL(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),4)*Rrat(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3)))-MINVAL(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),4)*Rrat(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3)))
 !PAUSE
 
 !  uu(5,:,:,:)=(Rrat(:,:,:))
@@ -1147,13 +1147,13 @@ PRINT *, 'Xi =   ',tempp(1:3)
      ! of the code
 
      !Assumes 3-D inital data field
-     CALL get_indices_and_cooridnates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), (/1,j_lev/), &
+     CALL get_indices_and_coordinates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), (/1,j_lev/), &
             j_lev, nloc, i_arr, indx_loc,deriv_lev_loc)
      DO k = 1, nloc
-        u(i_arr(k),1) = uu(1,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1)
-        u(i_arr(k),2) = uu(2,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1)
-        u(i_arr(k),3) = uu(3,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1)
-        pdel(i_arr(k)) = uu(4,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1)   
+        u(i_arr(k),1) = uu(offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1,1)
+        u(i_arr(k),2) = uu(offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1,2)
+        u(i_arr(k),3) = uu(offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1,3)
+        pdel(i_arr(k)) = uu(offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1,4)   
      END DO
   END IF
   PRINT *,' in read_init iter = ', iter
@@ -1205,7 +1205,7 @@ PRINT *, 'Xi =   ',tempp(1:3)
   REAL (pr) :: espec 
   REAL (pr), DIMENSION (6) :: Cvals
   REAL (pr), SAVE, ALLOCATABLE, DIMENSION (:,:,:,:) :: uunp
-  REAL (pr), DIMENSION(Nseq,Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1), INTENT (INOUT) :: uu 
+  REAL (pr), DIMENSION(Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1,Nseq), INTENT (INOUT) :: uu 
   REAL (pr), DIMENSION (nlocal,Nseq), INTENT (INOUT) :: u 
   REAL (pr) ::   pi2, kmagE2, const, r, kmag, volconst, const2, delt, curt, maxdiff
   INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
@@ -1232,7 +1232,7 @@ PRINT *, 'Xi =   ',tempp(1:3)
 
 !  ALLOCATE(uu(Nseq,Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1))
   IF(ALLOCATED(uunp)) DEALLOCATE(uunp)
-  ALLOCATE(uunp(Nseq,Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1))
+  ALLOCATE(uunp(Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1,Nseq))
 !  ALLOCATE(Ssums(2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))))
 !  ALLOCATE(espec(2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))))
 !  ALLOCATE(Cvals(6,2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))))
@@ -1287,14 +1287,13 @@ PRINT *, 'Xi =   ',tempp(1:3)
 !  CALL RANDOM_NUMBER(uu)
 
 !  uu(:,:,:,:)=2.0_pr*uu(:,:,:,:)-1.0_pr
-
   DO k=1,Nxyz_init(3)+1
   DO j=1,Nxyz_init(2)+1
   DO i=1,Nxyz_init(1)+2
      DO m=1,Nseq
         CALL RANDOM_NUMBER(const)
         CALL RANDOM_NUMBER(const2)
-        uu(m,i,j,k)=SQRT(-2.0_pr*LOG(const))*SIN(2.0_pr*pi*const2)
+        uu(i,j,k,m)=SQRT(-2.0_pr*LOG(const))*SIN(2.0_pr*pi*const2)
      END DO
   END DO 
   END DO
@@ -1407,11 +1406,10 @@ PRINT *, 'Xi =   ',tempp(1:3)
 !  uu(:,Nxyz_init(1)+2,:,:)=0.0_pr
 !  uu(:,:,Nxyz_init(2)+1,:)=0.0_pr
 !  uu(:,:,:,Nxyz_init(3)+1)=0.0_pr
-
   DO knum = 1,2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))
     r=REAL(knum)
     num=0
-    DO m=1,7
+    DO m=1,Nseq
        sumn(m)=0.0_pr
     END DO
   espec=0.0_pr
@@ -1421,26 +1419,25 @@ PRINT *, 'Xi =   ',tempp(1:3)
            kmag=SQRT(kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2)
            IF ((knum==1 .AND. kmag<=0.5_pr) .OR. (kmag>r-0.5_pr .AND. kmag<=r+0.5_pr)) THEN
               num=num+1
-              DO m=1,6
-                 sumn(m)=sumn(m)+uu(m,2*i-1,j,k)**2+uu(m,2*i,j,k)**2
+              DO m=1,Nseq
+                 sumn(m)=sumn(m)+uu(2*i-1,j,k,m)**2+uu(2*i,j,k,m)**2
               END DO
            END IF
         END DO
      END DO
   END DO
-  sumn(7)=REAL(num)
-  DO m=1,6
+  DO m=1,Nseq
      IF (sumn(m)<0.0000001_pr) THEN
         sumn(m)=999999999999.0_pr
      END IF
   END DO
 !  Ssums(knum)=sumn(7)
-  DO m=1,6
-     Cvals(m)=2.0_pr*sumn(7)/(volconst*((r+0.5_pr)**3-(r-0.5_pr)**3)*sumn(m))
+  DO m=1,Nseq
+     Cvals(m)=2.0_pr*REAL(num)/(volconst*((r+0.5_pr)**3-(r-0.5_pr)**3)*sumn(m))
   END DO 
   IF (knum==1) THEN
-     DO m=1,6
-        Cvals(m)=2.0_pr*sumn(7)/(volconst*((1.5_pr)**3)*sumn(m))
+     DO m=1,Nseq
+        Cvals(m)=2.0_pr*REAL(num)/(volconst*((1.5_pr)**3)*sumn(m))
      END DO
   END IF
   IF (r>=k0 .AND. r<=k1) THEN
@@ -1458,8 +1455,8 @@ PRINT *, 'Xi =   ',tempp(1:3)
            DO m=1,Nseq
            kmag=SQRT(kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2)
            IF ((knum==1 .AND. kmag<=0.5_pr) .OR. (kmag>r-0.5_pr .AND. kmag<=r+0.5_pr)) THEN
-              uu(m,2*i-1,j,k)=uu(1,2*i-1,j,k)*SQRT(espec*Cvals(1))
-              uu(m,2*i,j,k)=uu(1,2*i,j,k)*SQRT(espec*Cvals(1))
+              uu(2*i-1,j,k,m)=uu(2*i-1,j,k,m)*SQRT(espec*Cvals(m))
+              uu(2*i,j,k,m)=uu(2*i,j,k,m)*SQRT(espec*Cvals(m))
            END IF
            END DO
         END DO
@@ -1488,17 +1485,17 @@ PRINT *, 'Xi =   ',tempp(1:3)
 !pause
 
   DO m=1,Nseq
-  CALL ftort(uu(m,:,:,:))
+  CALL ftort(uu(:,:,:,m))
   END DO 
 
   DO k=1,Nxyz_init(3)
      DO j=1,Nxyz_init(2)
         DO i=1,Nxyz_init(1)
            DO m=1,Nseq
-           IF (uu(m,i,j,k)>0.0_pr) THEN
-             uu(m,i,j,k)=1.0_pr
+           IF (uu(i,j,k,m)>0.0_pr) THEN
+             uu(i,j,k,m)=1.0_pr
            ELSE
-             uu(m,i,j,k)=0.0_pr
+             uu(i,j,k,m)=0.0_pr
            END IF
            END DO
         END DO
@@ -1506,7 +1503,7 @@ PRINT *, 'Xi =   ',tempp(1:3)
   END DO
 
   DO m=1,Nseq
-  CALL rtoft(uu(m,:,:,:))
+  CALL rtoft(uu(:,:,:,m))
   END DO
  
   DO k=1,Nxyz_init(3)
@@ -1515,18 +1512,17 @@ PRINT *, 'Xi =   ',tempp(1:3)
            DO m=1,Nseq
            kmagE2=kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2
            IF (SQRT(kmagE2)>KMAX) THEN
-              uu(m,2*i-1,j,k)=uu(m,2*i-1,j,k)*(KMAX/SQRT(kmagE2))**mpow!0.0_pr
-              uu(m,2*i,j,k)=uu(m,2*i,j,k)*(KMAX/SQRT(kmagE2))**mpow!0.0_pr
+              uu(2*i-1,j,k,m)=uu(2*i-1,j,k,m)*(KMAX/SQRT(kmagE2))**mpow!0.0_pr
+              uu(2*i,j,k,m)=uu(2*i,j,k,m)*(KMAX/SQRT(kmagE2))**mpow!0.0_pr
            END IF
-           uu(m,2*i-1,j,k)=EXP(-alph*kmagE2)*uu(m,2*i-1,j,k)
-           uu(m,2*i,j,k)=EXP(-alph*kmagE2)*uu(m,2*i,j,k)
+           uu(2*i-1,j,k,m)=EXP(-alph*kmagE2)*uu(2*i-1,j,k,m)
+           uu(2*i,j,k,m)=EXP(-alph*kmagE2)*uu(2*i,j,k,m)
            END DO
         END DO
      END DO
   END DO
-
   DO m=1,Nseq
-  CALL ftort(uu(m,:,:,:))
+  CALL ftort(uu(:,:,:,m))
   END DO
 
   uu(:,:,:,:)=uu(:,:,:,:)*(1.0_pr-2.0_pr*peakchange)+peakchange
@@ -1543,25 +1539,25 @@ PRINT *, 'Xi =   ',tempp(1:3)
         DO i=1,Nxyz_init(1)
            DO m=1,Nseq
              IF (i==1) THEN
-               uunp(m,i,j,k)=uunp(m,i,j,k)+(uu(m,Nxyz_init(1),j,k)+uu(m,i+1,j,k)-2.0_pr*uu(m,i,j,k))/dell(1)**2
+               uunp(i,j,k,m)=uunp(i,j,k,m)+(uu(Nxyz_init(1),j,k,m)+uu(i+1,j,k,m)-2.0_pr*uu(i,j,k,m))/dell(1)**2
              ELSE IF (i==Nxyz_init(1)) THEN
-               uunp(m,i,j,k)=uunp(m,i,j,k)+(uu(m,i-1,j,k)+uu(m,1,j,k)-2.0_pr*uu(m,i,j,k))/dell(1)**2
+               uunp(i,j,k,m)=uunp(i,j,k,m)+(uu(i-1,j,k,m)+uu(1,j,k,m)-2.0_pr*uu(i,j,k,m))/dell(1)**2
              ELSE
-               uunp(m,i,j,k)=uunp(m,i,j,k)+(uu(m,i-1,j,k)+uu(m,i+1,j,k)-2.0_pr*uu(m,i,j,k))/dell(1)**2
+               uunp(i,j,k,m)=uunp(i,j,k,m)+(uu(i-1,j,k,m)+uu(i+1,j,k,m)-2.0_pr*uu(i,j,k,m))/dell(1)**2
              END IF
              IF (j==1) THEN
-               uunp(m,i,j,k)=uunp(m,i,j,k)+(uu(m,i,Nxyz_init(2),k)+uu(m,i,j+1,k)-2.0_pr*uu(m,i,j,k))/dell(2)**2
+               uunp(i,j,k,m)=uunp(i,j,k,m)+(uu(i,Nxyz_init(2),k,m)+uu(i,j+1,k,m)-2.0_pr*uu(i,j,k,m))/dell(2)**2
              ELSE IF (j==Nxyz_init(2)) THEN
-               uunp(m,i,j,k)=uunp(m,i,j,k)+(uu(m,i,j-1,k)+uu(m,i,1,k)-2.0_pr*uu(m,i,j,k))/dell(2)**2
+               uunp(i,j,k,m)=uunp(i,j,k,m)+(uu(i,j-1,k,m)+uu(i,1,k,m)-2.0_pr*uu(i,j,k,m))/dell(2)**2
              ELSE
-               uunp(m,i,j,k)=uunp(m,i,j,k)+(uu(m,i,j-1,k)+uu(m,i,j+1,k)-2.0_pr*uu(m,i,j,k))/dell(2)**2
+               uunp(i,j,k,m)=uunp(i,j,k,m)+(uu(i,j-1,k,m)+uu(i,j+1,k,m)-2.0_pr*uu(i,j,k,m))/dell(2)**2
              END IF
              IF (k==1) THEN
-               uunp(m,i,j,k)=uunp(m,i,j,k)+(uu(m,i,j,Nxyz_init(3))+uu(m,i,j,k+1)-2.0_pr*uu(m,i,j,k))/dell(3)**2
+               uunp(i,j,k,m)=uunp(i,j,k,m)+(uu(i,j,Nxyz_init(3),m)+uu(i,j,k+1,m)-2.0_pr*uu(i,j,k,m))/dell(3)**2
              ELSE IF (k==Nxyz_init(3)) THEN
-               uunp(m,i,j,k)=uunp(m,i,j,k)+(uu(m,i,j,k-1)+uu(m,i,j,1)-2.0_pr*uu(m,i,j,k))/dell(3)**2
+               uunp(i,j,k,m)=uunp(i,j,k,m)+(uu(i,j,k-1,m)+uu(i,j,1,m)-2.0_pr*uu(i,j,k,m))/dell(3)**2
              ELSE
-               uunp(m,i,j,k)=uunp(m,i,j,k)+(uu(m,i,j,k-1)+uu(m,i,j,k+1)-2.0_pr*uu(m,i,j,k))/dell(3)**2
+               uunp(i,j,k,m)=uunp(i,j,k,m)+(uu(i,j,k-1,m)+uu(i,j,k+1,m)-2.0_pr*uu(i,j,k,m))/dell(3)**2
              END IF
            END DO
         END DO
@@ -1570,11 +1566,10 @@ PRINT *, 'Xi =   ',tempp(1:3)
   uu(:,:,:,:)=uu(:,:,:,:)+uunp(:,:,:,:)*DiffCoef*delt
   curt=curt+delt
   titer = titer + 1
-  maxdiff = MAX(peakchange-MINVAL(uu(:,1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3))),MAXVAL(uu(:,1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3)))-1.0_pr+peakchange)/(1.0_pr-2.0_pr*peakchange)
+  maxdiff = MAX(peakchange-MINVAL(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),:)),MAXVAL(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),:))-1.0_pr+peakchange)/(1.0_pr-2.0_pr*peakchange)
 !  PRINT *, curt, delt, maxdiff, MINVAL(uu(:,1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3))), MAXVAL(uu(:,1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3)))
 !  pause 
 !  uunp(:,:,:,:)=uu(:,:,:,:) 
-
 
 !  DO k=1,Nxyz_init(3)
 !     DO j=1,Nxyz_init(2)
@@ -1630,12 +1625,12 @@ uunp(:,:,:,:)=uu(:,:,:,:)
      !Assumes 3-D inital data field
 !     CALL get_indices_and_cooridnates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), (/1,j_lev/), &
 !            j_lev, nloc, i_arr, indx_loc,deriv_lev_loc)
-     CALL get_indices_and_cooridnates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), (/1,j_lev/), &
+     CALL get_indices_and_coordinates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), (/1,j_lev/), &
             j_lev, nloc, i_arr, indx_loc,deriv_lev_loc)
 
      DO k = 1, nloc
        DO m=1,Nseq
-        u(i_arr(k),m) = uunp(m,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1)
+        u(i_arr(k),m) = uunp(offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1,m)
        END DO
      END DO
   END IF
@@ -1923,7 +1918,7 @@ uunp(:,:,:,:)=uu(:,:,:,:)
      ! of the code
 
      !Assumes 3-D inital data field
-     CALL get_indices_and_cooridnates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), (/1,j_lev/), &
+     CALL get_indices_and_coordinates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), (/1,j_lev/), &
             j_lev, nloc, i_arr, indx_loc,deriv_lev_loc)
      DO k = 1, nloc
         u(i_arr(k),1) = (uu(1,offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1))
@@ -1984,6 +1979,7 @@ MODULE user_case
   REAL (pr), ALLOCATABLE, DIMENSION (:) ::  mu_in, kk_in, cp_in, MW_in  
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: bD_in, gr_in
   INTEGER :: Nspec
+  CHARACTER (LEN=64)  ::  stat_filebase
  ! REAL (pr) :: Re, Pra, gamma, Sc, alpha, T_top, U_wall
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, esle Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
@@ -2011,7 +2007,7 @@ CONTAINS
   SUBROUTINE  user_setup_pde () 
     IMPLICIT NONE
     INTEGER :: i, l
-    CHARACTER(LEN=3) :: specnum
+    CHARACTER(LEN=8) :: specnum
     PRINT * ,''
     PRINT *, '**********************Setting up PDE*****************'
     PRINT * ,'CASE: Pre-RT diffusion mixing '
@@ -2052,8 +2048,8 @@ CONTAINS
        WRITE (u_variable_names(4), u_variable_names_fmt) 'Z-Momentum  '
        WRITE (u_variable_names(5), u_variable_names_fmt) 'E_Total  '
        DO l=1,Nspec-1      
-	  WRITE (specnum,'(I1)') l          
-          WRITE (u_variable_names(5+l), u_variable_names_fmt) 'Species_Scalar_'//specnum
+	  WRITE (specnum,'(I8)') l          
+          WRITE (u_variable_names(5+l), u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
        END DO
        WRITE (u_variable_names(5+Nspec), u_variable_names_fmt) 'Pressure  '
     ELSE IF(dim == 2) THEN
@@ -2063,7 +2059,7 @@ CONTAINS
        WRITE (u_variable_names(4), u_variable_names_fmt) 'E_Total  '
        DO l=1,Nspec-1
           WRITE (specnum,'(I1)') l
-          WRITE (u_variable_names(4+l), u_variable_names_fmt) 'Species_Scalar_'//specnum
+          WRITE (u_variable_names(4+l), u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
        END DO
        WRITE (u_variable_names(4+Nspec), u_variable_names_fmt) 'Pressure  '
     ELSE IF(dim == 1) THEN
@@ -2072,7 +2068,7 @@ CONTAINS
        WRITE (u_variable_names(3), u_variable_names_fmt) 'E_Total  '
        DO l=1,Nspec-1
           WRITE (specnum,'(I1)') l
-          WRITE (u_variable_names(3+l), u_variable_names_fmt) 'Species_Scalar_'//specnum
+          WRITE (u_variable_names(3+l), u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
        END DO
        WRITE (u_variable_names(3+Nspec), u_variable_names_fmt) 'Pressure  '
     END IF
@@ -2217,9 +2213,9 @@ CONTAINS
 ! Save pressure at initial condition
 !  u(:,dim+3) = p(:)
 
-  Nxyz_init(1)=mxyz(1)*2**(j_ICdatafile-1)
-  Nxyz_init(2)=mxyz(2)*2**(j_ICdatafile-1)
-  Nxyz_init(3)=mxyz(3)*2**(j_ICdatafile-1)
+  Nxyz_init(1)=mxyz(1)*2**(j_IC-1)
+  Nxyz_init(2)=mxyz(2)*2**(j_IC-1)
+  Nxyz_init(3)=mxyz(3)*2**(j_IC-1)
 !  Nxyz_init(3)=1
   Lxyz_init(1)=xyzlimits(2,1)-xyzlimits(1,1)
   Lxyz_init(2)=xyzlimits(2,2)-xyzlimits(1,2)
@@ -2239,7 +2235,7 @@ CONTAINS
 
 !  u(:,2:dim+1) = uu(:,:)
 
-  ALLOCATE(uuY(Nspec-1,Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1))
+  ALLOCATE(uuY(Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1,Nspec-1))
 
   k0=3.0_pr
   k1=5.0_pr
@@ -2268,7 +2264,7 @@ ELSE
   CALL randspecY(Nxyz_init,Lxyz_init,k0,k1,KMAX,jiter,u(:,dim+3),nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,DIFFcoef,DIFFthresh,peakchange,mindelt,uuY)
 END IF
 
-  uuY(1,1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3))=uuY(1,1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3))*Ru*(1.0/MW_in(1)-1.0_pr/MW_in(2))+Ru/MW_in(2)
+  uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1)=uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1)*Ru*(1.0/MW_in(1)-1.0_pr/MW_in(2))+Ru/MW_in(2)
 
 
 !  Yspec(:,1) = uuY(:,1)
@@ -2302,7 +2298,7 @@ END IF
   ERAT=0.0_pr
   KMAX = (Nxyz_init(1)/2.0_pr)
 
-  CALL randspecU(Nxyz_init,Lxyz_init,k0,KMAX,ERAT,iter,u(:,2:dim+1),nlocal,dim,u(:,1),Ru*Tconst,uuY(1,:,:,:),KE,rhobar)
+  CALL randspecU(Nxyz_init,Lxyz_init,k0,KMAX,ERAT,iter,u(:,2:dim+1),nlocal,dim,u(:,1),Ru*Tconst,uuY(:,:,:,1),KE,rhobar)
 
   DEALLOCATE(uuY)
 
@@ -2769,15 +2765,15 @@ END IF
 
     INTEGER :: i, j, l, ie, shift, nstp
     INTEGER, PARAMETER :: meth=1
-    REAL (pr), DIMENSION (MAX(ne,dim+Nspec+1),ng,dim) :: du, d2u
+    REAL (pr), DIMENSION (MAX(ne,dim+Nspec),ng,dim) :: du, d2u
     !
     ! User defined variables
     !
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
-    REAL (pr), DIMENSION (ng,dim+Nspec+1) :: v ! velocity components + temperature + Y
+    REAL (pr), DIMENSION (ng,dim+Nspec) :: v ! velocity components + temperature + Y
     REAL (pr) :: kk, mu, cp, R
     REAL (pr), DIMENSION (ng) :: p!, kk, mu, cp, R
-    REAL (pr) :: kolscale 
+   ! REAL (pr) :: kolscale 
 !    REAL (pr), DIMENSION (ng,Nspec) :: enth
     !REAL (pr), DIMENSION (ng) :: p, mu, h1, h2, R, kk, cp, Y1, T 
     !REAL (pr), DIMENSION (Nspec**2) :: bD, gr
@@ -2806,7 +2802,7 @@ END IF
 !       Yspec(:,l) = u_integrated(:,dim+2+l)/u_integrated(:,1) 
        v(:,dim+1+l) = u_integrated(:,dim+2+l)/u_integrated(:,1)
     END DO
-    v(:,dim+1+Nspec) = 1.0_pr - SUM(v(:,dim+2:dim+Nspec),DIM=2)
+!    v(:,dim+1+Nspec) = 1.0_pr - SUM(v(:,dim+2:dim+Nspec),DIM=2)
 !    kk(:)=0.0_pr
 !    mu(:)=0.0_pr
 !    cp(:)=0.0_pr
@@ -2823,10 +2819,12 @@ END IF
     DO nstp=1,ng
     cp=0.0_pr
     R=0.0_pr
-       DO l=1,Nspec
+       DO l=1,Nspec-1
           cp = cp + v(nstp,dim+1+l)*cp_in(l)
           R = R + Ru*v(nstp,dim+1+l)/MW_in(l)
        END DO
+       cp = cp + (1.0_pr-SUM(v(nstp,dim+2:dim+Nspec)))*cp_in(Nspec)
+       R = R + Ru*(1.0_pr-SUM(v(nstp,dim+2:dim+Nspec)))/MW_in(Nspec)
     p(nstp) = (u_integrated(nstp,dim+2)-0.5_pr*SUM(u_integrated(nstp,2:1+dim)**2)/u_integrated(nstp,1))/(cp/R-1.0_pr)! pressure
     v(nstp,dim+1) = p(nstp)/R/u_integrated(nstp,1)!Temperature
     END DO
@@ -2859,7 +2857,7 @@ END IF
 !       DO l=1,Nspec
 !          v(:,dim+1+l) = Yspec(:,l) ! Y
 !       END DO
-       CALL c_diff_fast(v, du(1:dim+Nspec+1,:,:), d2u(1:dim+Nspec+1,:,:), j_lev, ng, meth, 10, dim+Nspec+1, 1,dim+Nspec+1) ! du_i/dx_j & dT/dx_j
+       CALL c_diff_fast(v, du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j
        !mu(:) = v(:,dim+1)**alpha/Re  ! viscosity / thermal conductivity
        p(:) = du(1,:,1) !reuse of a variable
        DO i = 2, dim
@@ -2870,11 +2868,12 @@ END IF
        DO nstp=1,ng
           mu=0.0_pr
           kk=0.0_pr
-          DO l=1,Nspec
+          DO l=1,Nspec-1
              mu=mu+v(nstp,dim+1+l)*mu_in(l)
              kk=kk+v(nstp,dim+1+l)*kk_in(l)
-
           END DO
+             mu=mu+(1.0_pr-SUM(v(nstp,dim+2:dim+Nspec)))*mu_in(Nspec)
+             kk=kk+(1.0_pr-SUM(v(nstp,dim+2:dim+Nspec)))*kk_in(Nspec)
 
        DO j = 1, dim
           DO i = 1, dim
@@ -2886,9 +2885,11 @@ END IF
           END DO
                           ! (e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pr [ q_j = mu dT/dx_j ]
           F(nstp,dim+2,j) =  F(nstp,dim+2,j) + 2.0_pr/3.0_pr*mu/Re*p(nstp)*v(nstp,j) - kk/Re/Pra*du(dim+1,nstp,j)! mu(:)/Pra/(gamma-1.0_pr)*du(dim+1,:,j)
-          DO l=1,Nspec
+          DO l=1,Nspec-1
              F(nstp,dim+2,j) =  F(nstp,dim+2,j) - 1.0_pr/Re/Sc*u_integrated(nstp,1)*cp_in(l)*v(nstp,dim+1)*bD_in(l+Nspec*(j-1))*du(dim+1+l,nstp,j)
           END DO
+             F(nstp,dim+2,j) =  F(nstp,dim+2,j) + 1.0_pr/Re/Sc*u_integrated(nstp,1)*cp_in(Nspec)*v(nstp,dim+1)*bD_in(Nspec+Nspec*(j-1))*SUM(du(dim+2:dim+Nspec,nstp,j))
+
           DO l=1,Nspec-1
              F(nstp,dim+2+l,j) =  F(nstp,dim+2+l,j) - 1.0_pr/Re/Sc*u_integrated(nstp,1)*bD_in(l+Nspec*(j-1))*du(dim+1+l,nstp,j)
           END DO
@@ -2907,9 +2908,10 @@ END IF
     IF (GRAV) THEN    
       shift = (dim+1)*ng   
       DO j=1,dim
-         DO l=1,Nspec
+         DO l=1,Nspec-1
             user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)-1.0_pr/Fr**2*v(:,dim+1+l)*u_integrated(:,j+1)*gr_in(l+Nspec*(j-1))
          END DO
+         user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)-1.0_pr/Fr**2*(1.0_pr-SUM(v(:,dim+2:dim+Nspec),DIM=2))*u_integrated(:,j+1)*gr_in(Nspec+Nspec*(j-1))
       END DO
     END IF
     DO j = 1, dim
@@ -2920,9 +2922,10 @@ END IF
        END DO
        IF (GRAV) THEN      
           shift = (j)*ng
-          DO l=1,Nspec
+          DO l=1,Nspec-1
              user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - 1.0_pr/Fr**2*v(:,dim+1+l)*u_integrated(:,1)*gr_in(l+Nspec*(j-1))
           END DO
+          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - 1.0_pr/Fr**2*(1.0_pr-SUM(v(:,dim+2:dim+Nspec),DIM=2))*u_integrated(:,1)*gr_in(Nspec+Nspec*(j-1))
        END IF
     END DO
 
@@ -2939,12 +2942,12 @@ END IF
     REAL (pr), DIMENSION (n) :: user_Drhs
 
     INTEGER :: i, j, l, ie, shift, nstp
-    REAL (pr), DIMENSION (MAX(ne,dim+Nspec+1),ng,dim) :: du, d2u
+    REAL (pr), DIMENSION (MAX(ne,dim+Nspec),ng,dim) :: du, d2u
     !
     ! User defined variables
     !
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
-    REAL (pr), DIMENSION (ng,dim+Nspec+1) :: v, v_prev ! velocity components + temperature
+    REAL (pr), DIMENSION (ng,dim+Nspec) :: v, v_prev ! velocity components + temperature
    ! REAL (pr), DIMENSION (ng) :: p, mu, p_prev, mu_prev 
     REAL (pr) :: mu, R, kk, cp, mu_prev, R_prev, kk_prev, cp_prev
     REAL (pr), DIMENSION (ng) :: p, p_prev!, mu, R, kk, cp, p_prev, mu_prev, R_prev, kk_prev, cp_prev
@@ -2966,8 +2969,8 @@ END IF
        v_prev(:,dim+1+l) = u_prev(:,dim+2+l)/u_prev(:,1)
        v(:,dim+1+l) = u(:,dim+2+l)/u_prev(:,1) - u_prev(:,dim+2+l)*u(:,1)/u_prev(:,1)**2
     END DO
-    v_prev(:,dim+1+Nspec) = 1.0_pr - SUM(v_prev(:,dim+2:dim+Nspec),DIM=2)
-    v(:,dim+1+Nspec) = -SUM(v(:,dim+2:dim+Nspec),DIM=2)
+!    v_prev(:,dim+1+Nspec) = 1.0_pr - SUM(v_prev(:,dim+2:dim+Nspec),DIM=2)
+!    v(:,dim+1+Nspec) = -SUM(v(:,dim+2:dim+Nspec),DIM=2)
 !    kk(:)=0.0_pr
 !    mu(:)=0.0_pr
 !    cp(:)=0.0_pr
@@ -2991,12 +2994,16 @@ END IF
       cp_prev=0.0_pr
       R=0.0_pr
       R_prev=0.0_pr
-      DO l=1,Nspec
+      DO l=1,Nspec-1
          cp=cp+v(nstp,dim+1+l)*cp_in(l)
          cp_prev=cp_prev+v_prev(nstp,dim+1+l)*cp_in(l)
          R_prev = R_prev + Ru*v_prev(nstp,dim+1+l)/MW_in(l) !gas constant
          R = R + Ru*v(nstp,dim+1+l)/MW_in(l)
       END DO
+         cp=cp-SUM(v(nstp,dim+2:dim+Nspec))*cp_in(Nspec)
+         cp_prev=cp_prev+(1.0_pr-SUM(v_prev(nstp,dim+2:dim+Nspec)))*cp_in(Nspec)
+         R_prev = R_prev + Ru*(1.0_pr-SUM(v_prev(nstp,dim+2:dim+Nspec)))/MW_in(Nspec) !gas constant
+         R = R - Ru*SUM(v(nstp,dim+2:dim+Nspec))/MW_in(Nspec)
 
     p_prev(nstp) = (u_prev(nstp,dim+2)-0.5_pr*SUM(u_prev(nstp,2:1+dim)**2)/u_prev(nstp,1))/(cp_prev/R_prev-1.0_pr)! pressure
     p(nstp) = (u_prev(nstp,dim+2)-0.5_pr*SUM(u_prev(nstp,2:1+dim)**2)/u_prev(nstp,1))*(R/(cp_prev-R_prev)-R_prev*(cp-R)/(cp_prev-R_prev)**2)+(u(nstp,dim+2)+0.5_pr*SUM(u_prev(nstp,2:1+dim)**2)/u_prev(nstp,1)**2*u(nstp,1)-SUM(u_prev(nstp,2:1+dim)*u(nstp,2:1+dim))/u_prev(nstp,1))/(cp_prev/R_prev-1.0_pr)
@@ -3046,7 +3053,7 @@ END IF
           !v(:,dim+1+l) = u(:,dim+2+l)/u_prev(:,1)-u_prev(dim+2+l)*u(:,1)/u_prev(:,1)**2  ! Y1'
 !       END DO
       ! CALL c_diff_fast(v_prev, du_prev(1:dim+1,:,:), d2u_prev(1:dim+1,:,:), j_lev, ng, meth, 10, dim+1, 1, dim+1) ! du'_i/dx_j & dT'/dx_j
-       CALL c_diff_fast(v, du(1:dim+1+Nspec,:,:), d2u(1:dim+1+Nspec,:,:), j_lev, ng, meth, 10, dim+1+Nspec, 1, dim+1+Nspec) ! du'_i/dx_j & dT'/dx_j
+       CALL c_diff_fast(v, du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1, dim+Nspec) ! du'_i/dx_j & dT'/dx_j
       ! p_prev(:) = du_prev(1,:,1) !reuse of a variable
        p(:) = du(1,:,1) !reuse of a variable
        DO i = 2, dim
@@ -3065,6 +3072,11 @@ END IF
              mu_prev = mu_prev + v_prev(nstp,dim+1+l)*mu_in(l) !viscosity
              mu = mu + v(nstp,dim+1+l)*mu_in(l)
           END DO
+             kk_prev = kk_prev + (1.0_pr-SUM(v_prev(nstp,dim+2:dim+Nspec)))*kk_in(Nspec) !conductivity
+             kk = kk - SUM(v(nstp,dim+2:dim+Nspec))*kk_in(Nspec)
+             mu_prev = mu_prev + (1.0_pr-SUM(v_prev(nstp,dim+2:dim+Nspec)))*mu_in(Nspec) !viscosity
+             mu = mu - SUM(v(nstp,dim+2:dim+Nspec))*mu_in(Nspec)
+
        DO j = 1, dim
           DO i = 1, dim
              F(nstp,i+1,j) = F(nstp,i+1,j) - mu_prev/Re*(du(i,nstp,j)+du(j,nstp,i))!mu_prev(:)*( du(i,:,j)+du(j,:,i) )! rho*u_i*u_j - 2*mu*S_ij/Re  
@@ -3075,9 +3087,10 @@ END IF
           END DO
                           ! (e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pr [ q_j = mu dT/dx_j ]
           F(nstp,dim+2,j) =  F(nstp,dim+2,j) + 2.0_pr/3.0_pr/Re*mu_prev*p(nstp)*v_prev(nstp,j) - 1.0_pr/Re/Pra*kk_prev*du(dim+1,nstp,j)!- mu_prev(:)/Pra/(gamma-1.0_pr)*du(dim+1,:,j)
-          DO l=1,Nspec 
+          DO l=1,Nspec-1 
              F(nstp,dim+2,j) =  F(nstp,dim+2,j) - 1.0_pr/Re/Sc*bD_in(l+Nspec*(j-1))*u_prev(nstp,1)*du(dim+1+l,nstp,j)*cp_in(l)*v_prev(nstp,dim+1)
           END DO
+          F(nstp,dim+2,j) =  F(nstp,dim+2,j) + 1.0_pr/Re/Sc*bD_in(Nspec+Nspec*(j-1))*u_prev(nstp,1)*SUM(du(dim+2:dim+Nspec,nstp,j))*cp_in(Nspec)*v_prev(nstp,dim+1)
           DO l=1,Nspec-1
              F(nstp,dim+2+l,j) =  F(nstp,dim+2+l,j) - 1.0_pr/Re/Sc*bD_in(l+Nspec*(j-1))*u_prev(nstp,1)*du(dim+1+l,nstp,j)
           END DO
@@ -3087,7 +3100,7 @@ END IF
 
 
        ! mu'*(...)_prev
-       CALL c_diff_fast(v_prev, du(1:dim+1+Nspec,:,:), d2u(1:dim+1+Nspec,:,:), j_lev, ng, meth, 10, dim+1+Nspec, 1, dim+1+Nspec) ! du_i/dx_j & dT/dx_j
+       CALL c_diff_fast(v_prev, du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1, dim+Nspec) ! du_i/dx_j & dT/dx_j
        p(:) = du(1,:,1) !reuse of a variable
        DO i = 2, dim
           p(:) = p(:) + du(i,:,i) !du_i/dx_i
@@ -3104,6 +3117,10 @@ END IF
              mu_prev = mu_prev + v_prev(nstp,dim+1+l)*mu_in(l) !viscosity
              mu = mu + v(nstp,dim+1+l)*mu_in(l)
           END DO
+             kk_prev = kk_prev + (1.0_pr-SUM(v_prev(nstp,dim+2:dim+Nspec)))*kk_in(Nspec) !conductivity
+             kk = kk - SUM(v(nstp,dim+2:dim+Nspec))*kk_in(Nspec)
+             mu_prev = mu_prev + (1.0_pr-SUM(v_prev(nstp,dim+2:dim+Nspec)))*mu_in(Nspec) !viscosity
+             mu = mu - SUM(v(nstp,dim+2:dim+Nspec))*mu_in(Nspec)
 
        DO j = 1, dim
           DO i = 1, dim
@@ -3115,9 +3132,10 @@ END IF
           END DO
                           ! (e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pr [ q_j = mu dT/dx_j ]
           F(nstp,dim+2,j) =  F(nstp,dim+2,j) + 2.0_pr/3.0_pr/Re*mu_prev*p(nstp)*v(nstp,j) + 2.0_pr/3.0_pr/Re*mu*p(nstp)*v_prev(nstp,j) - 1.0_pr/Re/Pra*kk*du(dim+1,nstp,j)
-          DO l=1,Nspec
+          DO l=1,Nspec-1
              F(nstp,dim+2,j) =  F(nstp,dim+2,j) - 1.0_pr/Re/Sc*bD_in(l+Nspec*(j-1))*du(dim+1+l,nstp,j)*(u(nstp,1)*cp_in(l)*v_prev(nstp,dim+1)+u_prev(nstp,1)*cp_in(l)*v(nstp,dim+1))
           END DO 
+          F(nstp,dim+2,j) =  F(nstp,dim+2,j) + 1.0_pr/Re/Sc*bD_in(Nspec+Nspec*(j-1))*SUM(du(dim+2:dim+Nspec,nstp,j))*(u(nstp,1)*cp_in(Nspec)*v_prev(nstp,dim+1)+u_prev(nstp,1)*cp_in(Nspec)*v(nstp,dim+1))
           DO l=1,Nspec-1
              F(nstp,dim+2+l,j) =  F(nstp,dim+2+l,j) - 1.0_pr/Re/Sc*bD_in(l+Nspec*(j-1))*u(nstp,1)*du(dim+1+l,nstp,j)
           END DO 
@@ -3129,9 +3147,10 @@ END IF
    IF (GRAV) THEN
       shift = (dim+1)*ng
       DO j=1,dim
-         DO l=1,Nspec
+         DO l=1,Nspec-1
             user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng)-1.0_pr/Fr**2*gr_in(l+Nspec*(j-1))*(v_prev(:,dim+1+l)*u(:,j+1)+v(:,dim+1+l)*u_prev(:,j+1))
          END DO
+         user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng)-1.0_pr/Fr**2*gr_in(Nspec+Nspec*(j-1))*((1.0_pr-SUM(v_prev(:,dim+2:dim+Nspec),DIM=2))*u(:,j+1)-SUM(v(:,dim+2:dim+Nspec),DIM=2)*u_prev(:,j+1))
       END DO
    END IF
    DO j = 1, dim
@@ -3142,9 +3161,10 @@ END IF
        END DO
        IF (GRAV) THEN      
           shift = (j)*ng
-          DO l=1,Nspec        
+          DO l=1,Nspec-1        
              user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - 1.0_pr/Fr**2*gr_in(l+Nspec*(j-1))*(v_prev(:,dim+1+l)*u(:,1)+v(:,dim+1+l)*u_prev(:,1))
           END DO
+          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - 1.0_pr/Fr**2*gr_in(Nspec+Nspec*(j-1))*((1.0_pr-SUM(v_prev(:,dim+2:dim+Nspec),DIM=2))*u(:,1)-SUM(v(:,dim+2:dim+Nspec),DIM=2)*u_prev(:,1))
        END IF
     END DO
 
@@ -3351,7 +3371,7 @@ END IF
    REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
    INTEGER , INTENT (IN) :: j_mn
    INTEGER , INTENT (IN) :: startup_flag
-   CHARACTER (LEN=256)  :: filename
+!   CHARACTER (LEN=256)  :: filename
    ! CHARACTER (LEN=256)             :: file_out
    INTEGER outputfileUNIT, idim
    REAL (pr) :: area !area of domain to normalize dA
@@ -3418,13 +3438,14 @@ END IF
    WRITE(*,'("***********************************************************************")')
    WRITE(*,'(" ")')
 
-   OPEN(unit=55,file="Funrun_KE_av.txt",position="append")
+ 
+   OPEN(unit=55,file=TRIM(stat_filebase)//"_KE_av.txt",position="append")
    WRITE(55,*) KE_av
    CLOSE(55)
-   OPEN(unit=65,file="Funrun_diss.txt",position="append")
+   OPEN(unit=65,file=TRIM(stat_filebase)//"_diss.txt",position="append")
    WRITE(65,*) resolved_diss_av
    CLOSE(65)
-   OPEN(unit=75,file="Funrun_time.txt",position="append")
+   OPEN(unit=75,file=TRIM(stat_filebase)//"_time.txt",position="append")
    WRITE(75,*) t
    CLOSE(75)
 
@@ -3447,6 +3468,8 @@ END IF
     drag = 0.0_PR
     lift = 0.0_PR
 
+
+
     !
     ! There is no obstacle in flow
     !
@@ -3460,6 +3483,10 @@ END IF
   ! 
   SUBROUTINE user_read_input()
     IMPLICIT NONE
+    LOGICAL :: checkit
+    INTEGER :: myiter
+    CHARACTER(LEN=8):: numstrng
+    CHARACTER(LEN=64)::stat_filebase_temp
 
   call input_real ('Re',Re,'stop',' Re: Reynolds Number')
   call input_real ('Pra',Pra,'stop',' Pr: Prandtl Number')
@@ -3510,7 +3537,64 @@ END IF
 !  call input_real ('L_ref',L_ref,'stop','  L_ref: characteristic dimensional length')
 !  call input_real ('cp_ref',cp_ref,'stop','  cp_ref: characteristic dimensional specific heat')
 
+  call input_string ('stat_filebase',stat_filebase,'stop', 'base filename for statfiles')
 
+!  INQUIRE(FILE=TRIM(stat_filebase)//"_KE_av.txt",EXIST=checkit)
+!  IF (checkit) THEN
+!     PRINT *, 'FILE ALREADY EXISTS:',TRIM(stat_filebase)//"_KE_av.txt" 
+!     STOP
+!  END IF
+!  INQUIRE(FILE=TRIM(stat_filebase)//"_diss.txt",EXIST=checkit)
+!  IF (checkit) THEN
+!     PRINT *, 'FILE ALREADY EXISTS:',TRIM(stat_filebase)//"_diss.txt" 
+!     STOP
+!  END IF
+!  INQUIRE(FILE=TRIM(stat_filebase)//"_time.txt",EXIST=checkit)
+!  IF (checkit) THEN
+!     PRINT *, 'FILE ALREADY EXISTS:',TRIM(stat_filebase)//"_time.txt" 
+!     STOP
+!  END IF 
+  checkit=.TRUE.
+  myiter=0
+  stat_filebase_temp=stat_filebase
+  DO WHILE (checkit)
+    INQUIRE(FILE=TRIM(stat_filebase)//"_KE_av.txt",EXIST=checkit)
+    IF (checkit) THEN
+       myiter=myiter+1
+       PRINT *, 'FILE ALREADY EXISTS:  ',TRIM(stat_filebase)//"_KE_av.txt" 
+       WRITE (numstrng,'(I8)') myiter
+       stat_filebase=TRIM(stat_filebase_temp)//ADJUSTL(TRIM(numstrng))
+       PRINT *, 'USING:  ',TRIM(stat_filebase)//"_KE_av.txt"
+    END IF
+  END DO
+
+  checkit=.TRUE.
+  DO WHILE (checkit)
+    INQUIRE(FILE=TRIM(stat_filebase)//"_diss.txt",EXIST=checkit)
+    IF (checkit) THEN
+       myiter=myiter+1
+       PRINT *, 'FILE ALREADY EXISTS:  ',TRIM(stat_filebase)//"_diss.txt" 
+       WRITE (numstrng,'(I8)') myiter
+       stat_filebase=TRIM(stat_filebase_temp)//ADJUSTL(TRIM(numstrng))
+       PRINT *, 'USING:  ',TRIM(stat_filebase)//"_diss.txt"
+    END IF
+  END DO
+
+  checkit=.TRUE.
+  DO WHILE (checkit)
+    INQUIRE(FILE=TRIM(stat_filebase)//"_time.txt",EXIST=checkit)
+    IF (checkit) THEN
+       myiter=myiter+1
+       PRINT *, 'FILE ALREADY EXISTS:  ',TRIM(stat_filebase)//"_time.txt" 
+       WRITE (numstrng,'(I8)') myiter
+       stat_filebase=TRIM(stat_filebase_temp)//ADJUSTL(TRIM(numstrng))
+       PRINT *, 'USING:  ',TRIM(stat_filebase)//"_time.txt"
+    END IF
+  END DO
+
+
+  PRINT *, 'FINAL STAT BASE FILENAME:  ', TRIM(stat_filebase)
+!PAUSE
 
   gr_in(:) = 0.0_pr
   mu_in(:) = 1.0_pr
@@ -3645,8 +3729,9 @@ END IF
           ALLOCATE( scl_old(1:ne_local) )
           scl_old = 0.0_pr
        END IF
-    PRINT *, 'HERERERERERE'
-PAUSE   
+
+!    PRINT *, 'HERERERERERE'
+!PAUSE   
        floor = 1.e-12_pr
        scl   =1.0_pr
        !
@@ -3723,8 +3808,8 @@ PAUSE
        startup_init = .FALSE.
        !PRINT *,'TEST scl_old ', scl_old
     END IF ! use default
-   PRINT *, 'HERERERERE 2'
-  PAUSE 
+!   PRINT *, 'HERERERERE 2'
+!  PAUSE 
   END SUBROUTINE user_scales
 
 SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
