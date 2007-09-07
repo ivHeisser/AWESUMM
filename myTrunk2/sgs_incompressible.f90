@@ -14,6 +14,7 @@ MODULE SGS_incompressible
   USE wavelet_filters_vars
   USE wavelet_filters_mod
   USE spectra_module
+  USE wavelet_filters_mod
 
   INTEGER, PUBLIC :: n_var_SGS       ! number of addittional equations solved for SGS model
   INTEGER, PUBLIC :: n_var_Ilm       ! location of Ilm  in u array

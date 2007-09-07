@@ -20,6 +20,7 @@ MODULE hyperbolic_solver
   USE field
   USE input_file_reader
   USE additional_nodes
+  USE wavelet_filters_mod
 
   REAL (pr) :: nu, hyper_mode, eps_high, eps_low
   INTEGER :: n_visc
