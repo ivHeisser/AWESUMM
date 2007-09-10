@@ -327,7 +327,7 @@ CONTAINS
                 END IF
                 IF( face(2) == -1  ) THEN                          ! Ymin face (entire face) 
                    IF(ie == 3) THEN
-!!$                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
 !!$                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
                    ELSE IF(ie == dim + 2) THEN
 !!$                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
@@ -402,7 +402,7 @@ CONTAINS
                 END IF
                 IF( face(2) == -1  ) THEN                          ! Ymin face (entire face) 
                    IF(ie == 3) THEN
-!!$                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
 !                      Lu_diag(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
                    ELSE IF(ie == dim + 2) THEN
 !!$                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
@@ -469,7 +469,7 @@ CONTAINS
                 END IF
                 IF( face(2) == -1  ) THEN                          ! Ymin face (entire face) 
                    IF(ie == 3) THEN
-!!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr  !Dirichlet conditions
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr  !Dirichlet conditions
                    ELSE IF(ie == dim + 2) THEN
 !!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr !rho*e=gamma/(gamma-1)*Tw
                    END IF
