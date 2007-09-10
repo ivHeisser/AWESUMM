@@ -14,7 +14,7 @@ PROGRAM res2vis
   USE io_3D_vars                ! DO_READ_ALL_VARS_TRUE
   USE wlt_vars                  ! dim, j_lev, j_mx
   USE code_aux
-  !USE tree_structure
+  !USE debug_vars  ! debug_level
   IMPLICIT NONE
   
   REAL (pr), DIMENSION (:), POINTER :: scl               ! used in READ_SOLUTION
@@ -44,6 +44,8 @@ PROGRAM res2vis
   REAL*8,ALLOCATABLE :: xx_c(:)                         ! array to pass to C subroutines
   
   
+  !debug_level = 15
+
   !
   !-- Read command line arguments
   !
