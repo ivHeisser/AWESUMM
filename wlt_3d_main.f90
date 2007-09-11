@@ -229,7 +229,11 @@ PROGRAM wavelet_transform
   END IF
 
   iter = 0
+  IF (IC_restart) &                   ! for pure restart we don't
+       j_IC = j_mx                    ! want to change anything, so j_IC := j_mx
+
   j_mx_adj = MIN(j_IC,j_mx)
+
   !--Timing
   CALL CPU_TIME (t1)
 
