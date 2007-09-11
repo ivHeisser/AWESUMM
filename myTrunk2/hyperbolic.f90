@@ -203,6 +203,9 @@ CONTAINS
     ! Time average viscosity
     q_wght = 0.5_pr
     q_wght = 0.5_pr*MAXVAL(c*dt/MINVAL(hh))
+
+    print*, 'maxval(c)', maxval(c)
+    print*, 'minval(h)', minval(hh)
     print*, 'dt q_wght ', dt, q_wght
     If(ALLOCATED(visc)) visc(1:n) = (1.0_pr-q_wght)*MAX(0.0_pr*u(1:n,1),u(1:n,n_visc)) + q_wght*visc(1:n)
 

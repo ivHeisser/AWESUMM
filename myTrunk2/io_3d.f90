@@ -529,7 +529,7 @@ CONTAINS
     !
     ! Use dt from input file if we are doing a restart
     !
-    IF( do_restart ) THEN
+    IF( .NOT. do_restart ) THEN
        IF( dt /= dt_tmp) THEN
           PRINT *,''
           PRINT *,'***************************************************'

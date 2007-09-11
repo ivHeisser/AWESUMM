@@ -227,6 +227,7 @@ CONTAINS
     INTEGER :: i,k, dir
     REAL (pr), DIMENSION (nlocal) :: p,rho, Uy
 
+    IF (.NOT. IC_restart) THEN
        u(:,1) = -( TANH((SQRT(x(:,1)**2+x(:,2)**2)-xL)/delta) + TANH((SQRT(x(:,1)**2+x(:,2)**2)-xR)/delta))*0.5_pr*(1.0_pr-0.125_pr)+1.0_pr
 
        u(:,2) = 0.0_pr
@@ -234,9 +235,10 @@ CONTAINS
        p = -( tanh((sqrt(x(:,1)**2+x(:,2)**2)-xL)/delta) + tanh((sqrt(x(:,1)**2+x(:,2)**2)-xR)/delta))*.5*(1.0-0.1)+1.0_pr
        u(:,4) = p(:)/(gamma-1.0_pr) + 0.5_pr*u(:,2)**2/u(:,1) + 0.5_pr*u(:,3)**2/u(:,1)
 
+       
+       WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
 
-    WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
-
+    END IF
 
   END SUBROUTINE user_initial_conditions
 
