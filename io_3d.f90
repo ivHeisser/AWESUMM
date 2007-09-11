@@ -295,8 +295,8 @@ CONTAINS
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
     REAL (pr) ,  DIMENSION (:), POINTER :: scl
-    LOGICAL   , INTENT (IN) :: do_restart                      ! true if are called for restart
-    LOGICAL   , INTENT (IN) :: do_read_all_vars                ! if true read all vars
+    LOGICAL   , INTENT (IN) :: do_restart         ! true if is called for restart
+    LOGICAL   , INTENT (IN) :: do_read_all_vars   ! if true read all vars
     INTEGER :: len_uvars, ierr
 
 
@@ -317,7 +317,7 @@ CONTAINS
     !============== GENERAL SECTION END ===========================================================
 
     ! try reading in 02/01/2007 .res endian independent format
-    CALL read_solution_aux_1( scl, do_restart, filename, do_read_all_vars, len_uvars, ierr )
+    CALL read_solution_aux_1( scl, filename, do_read_all_vars, len_uvars, ierr )
     IF (ierr.EQ.0 ) &
          RETURN
 
@@ -342,10 +342,10 @@ CONTAINS
   ! NOTE, then this subroutine can be only called if and only if 
   ! IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0),
   ! the subroutine is called from main with do_restart = IC_restart,
-  ! thus, if do_restart=.FALSE., that means that it is initial condition from 
+  ! thus, if IC_restart=.FALSE., that means that it is initial condition from 
   ! file in native format          
   !===============================================================
-  SUBROUTINE read_solution_aux_1( scl, do_restart, filename, do_read_all_vars, len_uvars, ierr )
+  SUBROUTINE read_solution_aux_1( scl, filename, do_read_all_vars, len_uvars, ierr )
     USE PRECISION
     USE pde                ! n_var, it, iwrite, dt
     USE sizes
@@ -353,11 +353,10 @@ CONTAINS
     USE wlt_vars           ! dim, j_lev, j_mx
     USE wlt_trns_mod
     USE wlt_trns_vars      ! TYPE_DB, indx_DB, xx
-    USE io_3D_vars         ! IC_restart
+    USE io_3D_vars         ! IC_restart, IC_from_file
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
     REAL (pr), DIMENSION(:), POINTER :: scl
-    LOGICAL, INTENT(IN) :: do_restart            ! true if are called for restart
     LOGICAL, INTENT(IN) :: do_read_all_vars      ! if true read all vars
     INTEGER, INTENT(INOUT) :: len_uvars
     INTEGER, INTENT(OUT) :: ierr                 ! number of errors
@@ -472,7 +471,7 @@ CONTAINS
        u_variable_names = ''
     END IF
 
-    IF( do_restart .AND. (mxyz_tmp(1) /= mxyz(1) .OR. &
+    IF( IC_restart .AND. (mxyz_tmp(1) /= mxyz(1) .OR. &                  ! this is pure restart
          mxyz_tmp(2) /= mxyz(2) .OR. &
          mxyz_tmp(3) /= mxyz(3))  ) THEN
        PRINT *, 'Error, Attempt to restart with Mxyz different from '
@@ -488,7 +487,7 @@ CONTAINS
     ! Actually this is more restrictive than is necessary. It would work to have 
     ! j_mn(from input file) <= j_mn_read but to support this we need to change init_lines_db().
     !   
-    IF( do_restart .AND. ( j_mn /= j_mn_read .OR. j_mx /= j_mx_read) )THEN
+    IF( IC_restart .AND. ( j_mn /= j_mn_read .OR. j_mx /= j_mx_read) )THEN
        PRINT *, 'Error, Attempt to restart with j_mn or j_mx different from '
        PRINT *, 'restart file.'
        PRINT *, 'This is not currently supported.'
@@ -500,14 +499,14 @@ CONTAINS
     
     !
     ! For post processing we are doing a restart but we do want to take the value of j_mx and j_mn 
-    !  from the input.
+    !  from the input (IC_restart to be set to .FALSE. for postprocessing)
     !
     IF( j_mx == 0 ) THEN       ! j_mx = 0 in main before reading .inp file
        j_mx = j_mx_read
        j_mn = j_mn_read
     END IF
 
-    IF( .NOT.do_restart .AND. j_mx < j_lev) THEN
+    IF( .NOT.IC_restart .AND. j_mx < j_lev) THEN           ! it is restart as IC
        WRITE(*,'("j_mx=",I2,", j_lev=",I2)') j_mx, j_lev
        PRINT*, 'Error: j_mx (from .inp) < j_lev (from .res)'
        STOP 1
@@ -521,7 +520,7 @@ CONTAINS
 
     mxyz(1:3) =  mxyz_tmp(1:3)
     !DG CHANGE TO RESTART WITH DIFFERENT Mxyz:     !if we are doing restart we want to use the Mxyz values from the inp file
-    !DG CHANGE TO RESTART WITH DIFFERENT Mxyz:     IF(.NOT. do_restart ) mxyz(1:3) = mxyz_tmp(1:3)
+    !DG CHANGE TO RESTART WITH DIFFERENT Mxyz:     IF(.NOT. IC_restart ) mxyz(1:3) = mxyz_tmp(1:3)
 
     CALL RES_READ( rt_2, t, 1_4 )
     CALL RES_READ( rt_2, dt_tmp, 1_4 )
@@ -529,7 +528,9 @@ CONTAINS
     !
     ! Use dt from input file if we are doing a restart
     !
-    IF( do_restart ) THEN
+    IF( IC_restart ) THEN     ! pure restart
+       dt = dt_tmp
+    ELSE                      ! restart as IC
        IF( dt /= dt_tmp) THEN
           PRINT *,''
           PRINT *,'***************************************************'
@@ -538,8 +539,6 @@ CONTAINS
           PRINT *,'***************************************************'
           PRINT *,''
        END IF
-    ELSE
-       dt = dt_tmp
     END IF
 
     IF(ALLOCATED(xx) ) DEALLOCATE(xx)
@@ -559,7 +558,7 @@ CONTAINS
     END IF
     IF(allocated(u) ) DEALLOCATE(u)
 
-    IF( do_restart ) THEN
+    IF( IC_restart ) THEN
        IF( n_var > n_var_rst_file ) THEN
           PRINT *,' '
           PRINT *,'*************************************************************************'
@@ -647,7 +646,7 @@ CONTAINS
     WRITE(*,'( "Reading in iteration:", I3 ,",  t = ", E12.5 )') it, t
 
 
-    IF(do_restart ) THEN
+    IF(IC_restart ) THEN
        ! To restart we need all the velocities from the last
        ! n_time_levels
 
