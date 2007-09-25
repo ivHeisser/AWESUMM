@@ -32,7 +32,6 @@ CONTAINS
        END DO
 
        ZERO = 0
-       CALL get_indices_by_coordinate(1,ZERO,j_lev,i1,1) !preparing iwrk
        
        CALL FWH_save_time(u,nlocal, n_var_local, startup_flag)
     END IF

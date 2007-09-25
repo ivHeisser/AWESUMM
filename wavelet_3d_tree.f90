@@ -22,7 +22,6 @@ MODULE wlt_trns_mod
        c_wlt_trns_mask, &
        get_indices_by_coordinate,&
        init_DB, &
-       local_lowpass_filt, &
        mdl_filt_EPSplus, &
        release_memory_DB, &
        update_db_from_u, &
@@ -1999,41 +1998,6 @@ CONTAINS
   END SUBROUTINE weights
   
   
-  !
-  ! 
-  !**************************************************************************
-  !
-  ! Find local low-pass filtered u, vector version
-  ! Calls local_lowpass_filt_wrk  for each value in second arg of u
-  !
-  ! Arguments
-  !u, j_in, nlocal
-  !  dimensions of u are u(1:nlocal,1:ie) 
-  !  filtering is done on  u(1:nlocal,mn_var:mx_var)
-  SUBROUTINE local_lowpass_filt(u, j_in, nlocal, ie, mn_var, mx_var, filter_support, lowpassFilterType, tensorialFilt )
-    USE precision
-    USE sizes
-    IMPLICIT NONE
-    INTEGER, INTENT(IN) :: j_in, nlocal
-    INTEGER, INTENT(IN) :: ie ! number of dimensions of u(:,1:ie)  we are doing derivative for (forced to 1 for now)
-    INTEGER, INTENT(IN) ::  mn_var, mx_var   ! min and max of second index of u that we are doing the 1st derivatives for.
-    INTEGER, INTENT(IN) :: filter_support ! support of low-pass filter -filter_support:filter_support on thelocal scale
-    INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - volume averged, 1 - trapezoidal 
-    LOGICAL, INTENT(IN) :: tensorialFilt ! if .TRUE. uses tensorial filter for comparison with lines
-
-    INTEGER :: i
-    REAL (pr), DIMENSION (1:nlocal, ie), INTENT (INOUT) :: u
-
-    PRINT *, 'local_lowpass_filt() is not ready for db_tree'
-    STOP
-
-!!$  DO i = mn_var, mx_var
-!!$	CALL local_lowpass_filt_wrk(i, u, j_in, nlocal, ie, filter_support, lowpassFilterType, tensorialFilt )
-!!$  END DO
-
-  END SUBROUTINE local_lowpass_filt
-
-
   !************************** Auxliary functions that are DB specific
   !this subroutine uses working array iwrk.  It is not memory efficient this way, but in actual DBs it is more efficient.
   SUBROUTINE get_indices_by_coordinate(nvec,ixyz_vec,j_vec,i_vec,ireg)

@@ -554,9 +554,7 @@ PROGRAM wavelet_transform
 !!$           READ *, ixyz(i)
 !!$        END DO
 !!$        PRINT *, ixyz(1:dim)
-!!$        CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,i1(1), 1)
 !!$        CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,i1(1), 0)
-!!$        CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,i1(1),-1)
 !!$
 !!$        PRINT *, x(i1(1),:)
 !!$        u(i1(1),1)=1.0_pr

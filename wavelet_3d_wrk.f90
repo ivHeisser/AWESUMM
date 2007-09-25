@@ -70,7 +70,7 @@ MODULE wlt_trns_mod
   !===================================================================!
 
   PUBLIC :: adapt_grid, c_diff_fast, c_diff_diag, c_diff_diag_bnd, c_wlt_trns, c_wlt_trns_mask, &
-       init_DB, local_lowpass_filt, update_db_from_u, update_u_from_db, update_u_from_db_noidices,  weights, wlt_filt, wlt_interpolate, &
+       init_DB, update_db_from_u, update_u_from_db, update_u_from_db_noidices,  weights, wlt_filt, wlt_interpolate, &
        c_wlt_trns_interp, c_wlt_trns_interp_setup, c_wlt_trns_interp_free, & 
        release_memory_DB, c_diff_fast_db, get_indices_by_coordinate,&
        mdl_filt_EPSplus, &
@@ -1897,6 +1897,8 @@ CONTAINS
     LOGICAL, DIMENSION(:,:), ALLOCATABLE :: face_assigned
     !---------------------------------------------------------
     INTEGER j_full_tmp
+    INTEGER :: i1(1)
+
 
     IF (ireg == -1 ) THEN !Restart version
 
@@ -2722,6 +2724,9 @@ CONTAINS
           face_type_internal = SUM((face+1)*i_p_face(0:dim-1))
        END IF
        !
+       CALL get_indices_by_coordinate(1,ixyz,j_lev,i1,-1) !cleaning the iwrk
+       !
+       !
        ! seting up the indx_DB list
        !
        indx_DB(:,:,:,:)%length = 0
@@ -2835,6 +2840,9 @@ CONTAINS
     WRITE (*,'("ireg=",I2,", j_lev=",I3,", nwlt/old=",I8,"/",I8)') &
          ireg, j_lev, nwlt, nwlt_old
     !PAUSE
+
+    CALL get_indices_by_coordinate(1,ixyz,j_lev,i1,1) !preparing iwrk
+
 
   END SUBROUTINE indices
 
@@ -5094,7 +5102,6 @@ CONTAINS
        
        !Use machinerey of reconstruction check procedure
        
-       CALL get_indices_by_coordinate(1,ZERO,j_lev,i1,1) !preparing iwrk
        DO j = 2,j_lev
           step = 2**(j_lev-j)
           step2 = 2*step
@@ -5157,7 +5164,6 @@ CONTAINS
           
        END DO
        
-       CALL get_indices_by_coordinate(1,ZERO,j_lev,i1,-1) !cleaning the iwrk
     END IF !IF( Scale_Meth == 1 .OR. Scale_Meth == 2 ) THEN
     IF( ANY(dA < 0) ) PRINT *,'WARNING: dA is negative'
     
@@ -5165,391 +5171,8 @@ CONTAINS
     
     PRINT *, 'A=',sumdA,PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))
 !!$  PRINT *, 'finish claculating weights'
-  END SUBROUTINE weights
+  END SUBROUTINE weights  
   
-  
-  !
-  ! 
-  !**************************************************************************
-  !
-  ! Find local low-pass filtered u, vector version
-  ! Calls local_lowpass_filt_wrk  for each value in second arg of u
-  !
-  ! Arguments
-  !u, j_in, nlocal
-  !  dimensions of u are u(1:nlocal,1:ie) 
-  !  filtering is done on  u(1:nlocal,mn_var:mx_var)
-  SUBROUTINE local_lowpass_filt(u, j_in, nlocal, ie, mn_var, mx_var, filter_support, lowpassFilterType, tensorialFilt )
-    USE precision
-    USE sizes
-    IMPLICIT NONE
-    INTEGER, INTENT(IN) :: j_in, nlocal
-    INTEGER, INTENT(IN) :: ie ! number of dimensions of u(:,1:ie)  we are doing derivative for (forced to 1 for now)
-    INTEGER, INTENT(IN) ::  mn_var, mx_var   ! min and max of second index of u that we are doing the 1st derivatives for.
-    INTEGER, INTENT(IN) :: filter_support ! support of low-pass filter -filter_support:filter_support on thelocal scale
-    INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - volume averged, 1 - trapezoidal 
-    LOGICAL, INTENT(IN) :: tensorialFilt ! if .TRUE. uses tensorial filter for comparison with lines
-    
-    INTEGER :: i
-    REAL (pr), DIMENSION (1:nlocal, ie), INTENT (INOUT) :: u
-    
-    DO i = mn_var, mx_var
-       CALL local_lowpass_filt_wrk(i, u, j_in, nlocal, ie, filter_support, lowpassFilterType, tensorialFilt )
-    END DO
-    
-  END SUBROUTINE local_lowpass_filt
-  !
-  ! 
-  !**************************************************************************
-  !
-  ! Find local low-pass filterd u
-  !
-  !
-  ! Arguments
-  !u,, j_in, nlocal 
-  ! u -> comes in unfiltered -> comes out filtered
-!!!!!!!!! Important !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  !If fitler coefficeints are positive, filter is positive, since it does nto use wavelet transform to interpolate to
-  !ghost points.
-  SUBROUTINE local_lowpass_filt_wrk(do_ie, u, j_in, nlocal, ie, filter_support, lowpassFilterType, tensorialFilt )
-    USE precision
-    USE sizes
-    IMPLICIT NONE
-    INTEGER, INTENT(IN) :: j_in, nlocal
-    INTEGER, INTENT(IN) ::   ie  ! number of equations in u
-    INTEGER, INTENT(IN) :: do_ie ! which of the ie equations we will do the deriviative for
-    REAL (pr), DIMENSION (1:nlocal,ie), INTENT (INOUT) :: u
-    INTEGER, INTENT(IN) :: filter_support ! support of low-pass filter -filter_support:filter_support on thelocal scale
-    INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - top-hat volume averged, 1 - trapezoidal 
-    LOGICAL, INTENT(IN) :: tensorialFilt ! if .TRUE. uses tensorial filter for comparison with lines
-
-    REAL (pr), DIMENSION (1:nwlt) :: fuh
-    INTEGER :: i,j
-
-    INTEGER :: ibndr, ishift, trnsf_type
-
-    trnsf_type = 0
-
-    DO i=1,lv_intrnl(j_in)
-       wrk(indx(i,1),indx(i,2),indx(i,3)) = u(i,do_ie)
-    END DO
-    DO ibndr=1,2*dim
-       ishift = lv_bnd(2,ibndr,j_in)-lv_bnd(0,ibndr,1)
-       DO i=lv_bnd(0,ibndr,1),lv_bnd(1,ibndr,j_in)
-          wrk(indx(i,1),indx(i,2),indx(i,3)) = u(i+ishift,do_ie)
-       END DO
-    END DO
-    !
-    !---------- low pass filtering starting finest level  -----------------------------
-    !
-!!$    DO j = j_in-1,2,-1 !@
-    DO j = MIN(j_in,j_lev),  MIN(j_in,j_full), -1 !@
-       !
-       !----------------- Calculation of local lowpass filtered value ---------------
-       !
-       IF(j < j_in)  CALL local_lowpass_filt_aux_lines (fuh, lv, nlv, nwlt, j, filter_support, lowpassFilterType, tensorialFilt )
-
-       !calculate finest level filter
-       IF(j == j_in) CALL local_lowpass_filt_aux_lines (fuh, lvj, nlvj, nwltj, j, filter_support, lowpassFilterType, tensorialFilt )
-
-    END DO
-
-    !put result of the filtering calculations back into u
-    u(1:lv_intrnl(j_in),do_ie)=fuh(1:lv_intrnl(j_in))
-    DO ibndr=1,2*dim
-       u(lv_bnd(2,ibndr,j_in):lv_bnd(3,ibndr,j_in),do_ie)  = fuh(lv_bnd(0,ibndr,1):lv_bnd(1,ibndr,j_in))
-    END DO
-    !
-    !******************** Cleaning wrk ***************************************
-    !
-
-    DO i=1,nwlt
-       wrk(indx(i,1),indx(i,2),indx(i,3)) = 0.0_pr
-    END DO
-
-  END SUBROUTINE local_lowpass_filt_wrk
-
-  SUBROUTINE local_lowpass_filt_aux_lines (fu, lv_in, nlv_in, len_nlv, j_in, filter_support, lowpassFilterType, tensorialFilt )
-
-    USE precision
-    USE sizes
-    IMPLICIT NONE
-    INTEGER, INTENT(IN) :: len_nlv, j_in
-    INTEGER, DIMENSION (0:j_lev), INTENT (IN) :: lv_in
-    INTEGER, DIMENSION (1:4,1:len_nlv), INTENT (IN) :: nlv_in
-    REAL (pr), DIMENSION (1:nwlt),   INTENT (INOUT) :: fu
-    REAL (pr), DIMENSION (1:nwlt) :: fu_sum
-    INTEGER, INTENT(IN) :: filter_support ! support of low-pass filter -filter_support:filter_support on thelocal scale
-    INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - top-hat volume averged, 1 - trapezoidal 
-    LOGICAL, INTENT(IN) :: tensorialFilt ! if .TRUE. uses tensorial filter for comparison with lines
-    REAL (pr) :: wf_1d(-filter_support:filter_support)
-    REAL (pr) :: wf((2*filter_support+1)**dim), wf_loc((2*filter_support+1)**dim), u_loc((2*filter_support+1)**dim)
-    INTEGER :: n_lowpassfilt, lowpassfilt_shift 
-    INTEGER :: i_p(0:dim), i_p_f(0:dim), i_p_xyz(0:dim), i_l(dim), i_h(dim), ixyz(dim), ixyz1(3)
-    INTEGER :: step, i, ii, k, kk, idim
-    LOGICAL :: mask_loc((2*filter_support+1)**dim)
-
-    ixyz1 = 0 ! to ensure that it works with i_c(:,:,:), whihc is always 3-D
-
-    n_lowpassfilt = 2*filter_support+1
-    lowpassfilt_shift = filter_support+1
-
-    wf_1d = 0.0_pr
-    IF(lowpassFilterType == lowpassFilterType_TRAPEZOIDAL) THEN ! trapezoidal volume averaged filter
-       DO ii = -1,1
-          wf_1d(ii) = 1.0_pr/REAL(2*2**ABS(ii),pr) 
-       END DO
-    ELSE ! top-hat volume averaged filter with filter support filt_support
-       wf_1d(-filter_support:filter_support) = 1.0_pr / REAL(n_lowpassfilt,pr)
-    END IF
-
-    IF( tensorialFilt ) THEN !tensorial filter
-       PRINT *, 'Curently is not implemented'
-       PRINT *, 'If you need tensorial filters, then the only way to do it is to do sequantial filtering from i=1:dim'
-       STOP
-    ELSE	!volume filter
-       !--------------- global use ----------------------------------------
-       i_p(0) = 1
-       i_p_f(0) = 1
-       i_p_f(1:dim) = n_lowpassfilt
-       DO ii =1, dim
-          i_p_f(ii) = i_p_f(ii-1)*i_p_f(ii)
-       END DO
-
-       wf = 1.0_pr
-       DO ii = 1,i_p_f(dim)
-          ixyz(1:dim) = -filter_support + INT(MOD(ii-1,i_p_f(1:dim))/i_p_f(0:dim-1)) 
-          DO idim = 1, dim
-             wf(ii) = wf(ii)*wf_1d(ixyz(idim))
-          END DO
-       END DO
-
-       !---------------------------------------------------------------------------------------
-
-       step = 2**(j_lev-j_in)
-       !=============================== new way ==============================================
-!!$       i_p_xyz(0) = 1
-!!$       DO i=1,dim
-!!$          i_p_xyz(i) = i_p_xyz(i-1)*(1+nxyz(i))
-!!$       END DO
-!!$       !low-pass filtering at j_in level all the points at level of resolution j_in and below
-!!$       j_df = j_in
-!!$       DO j = 1, j_df
-!!$          DO wlt_type = MIN(j-1,1),2**dim-1
-!!$             DO face_type = 0, 3**dim - 1
-!!$                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
-!!$                   i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-!!$                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
-!!$                   ixyz(1:dim) = INT(MOD(ii-1,i_p_xyz(1:dim))/i_p_xyz(0:dim-1))
-!!$                   i_l = ixyz(1:dim) - filter_support*step
-!!$                   i_h = ixyz(1:dim) + filter_support*step
-!!$                   i_l = (1-prd(1:dim)) * MAX(0,i_l) + prd(1:dim) * i_l
-!!$                   i_h = (1-prd(1:dim)) * MIN(nxyz(1:dim),i_h) + prd(1:dim) * i_h
-!!$                   i_l = ( i_l-ixyz(1:dim) ) / step
-!!$                   i_h = ( i_h-ixyz(1:dim) ) / step
-!!$                   i_p(1:dim) = (i_h-i_l) + 1
-!!$                   DO ii =1, dim
-!!$                      i_p(ii) = i_p(ii-1)*i_p(ii)
-!!$                   END DO
-!!$                   DO ii = 1,i_p(dim)
-!!$                      ixyz1(1:dim) = i_l + INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1)) 
-!!$                      kk = 1 + SUM( (filter_support+ixyz1(1:dim))*i_p_f(0:dim-1) ) !how to convert 3-D coordinate to 1-D!
-!!$                      ixyz1(1:dim) = ixyz(1:dim)+ step*ixyz1(1:dim)
-!!$                      ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim) + prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
-!!$  POSSIBLE MODIFCATION using       CALL get_indices_by_coordinate(1,ZERO,j_lev,i1,1) !preparing iwrk
-!!$                      mask_loc(ii) = i_c( ixyz1(1), ixyz1(2), ixyz1(3) )
-!!$                      u_loc(ii)    = wrk( ixyz1(1), ixyz1(2), ixyz1(3) )
-!!$                      wf_loc(ii)   = wf(kk)
-!!$                   END DO
-!!$                   fu(i) = SUM( u_loc(1:i_p(dim)) * wf_loc(1:i_p(dim)), DIM = 1, MASK = mask_loc(1:i_p(dim)) ) &
-!!$                        / SUM( wf_loc(1:i_p(dim)), DIM = 1, MASK = mask_loc(1:i_p(dim)) ) 
-!!$                END DO
-!!$             END DO
-!!$          END DO
-!!$       END DO
-       !============================== OLD way =====================================================================
-       DO k = lv_in(j_in-1)+1, lv_in(j_in) 
-          i = nlv_in(1,k)
-          ixyz(1:dim)   = nlv_in(2:dim+1,k)
-          i_l = ixyz(1:dim) - filter_support*step
-          i_h = ixyz(1:dim) + filter_support*step
-          i_l = (1-prd(1:dim)) * MAX(0,i_l) + prd(1:dim) * i_l
-          i_h = (1-prd(1:dim)) * MIN(nxyz(1:dim),i_h) + prd(1:dim) * i_h
-          i_l = ( i_l-ixyz(1:dim) ) / step
-          i_h = ( i_h-ixyz(1:dim) ) / step
-          i_p(1:dim) = (i_h-i_l) + 1
-          DO ii =1, dim
-             i_p(ii) = i_p(ii-1)*i_p(ii)
-          END DO
-          DO ii = 1,i_p(dim)
-             ixyz1(1:dim) = i_l + INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1)) 
-             kk = 1 + SUM( (filter_support+ixyz1(1:dim))*i_p_f(0:dim-1) ) !how to convert 3-D coordinate to 1-D!
-             ixyz1(1:dim) = ixyz(1:dim)+ step*ixyz1(1:dim)
-             ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim) + prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
-             mask_loc(ii) = i_c( ixyz1(1), ixyz1(2), ixyz1(3) )
-             u_loc(ii)    = wrk( ixyz1(1), ixyz1(2), ixyz1(3) )
-             wf_loc(ii)   = wf(kk)
-          END DO
-          fu(i) = SUM( u_loc(1:i_p(dim)) * wf_loc(1:i_p(dim)), DIM = 1, MASK = mask_loc(1:i_p(dim)) ) &
-               / SUM( wf_loc(1:i_p(dim)), DIM = 1, MASK = mask_loc(1:i_p(dim)) ) 
-       END DO
-    END IF
-  END SUBROUTINE local_lowpass_filt_aux_lines
-
-!!!!!!!!!! Note this filter is non-positive, since it uses adaptive wavelet transfort
-  SUBROUTINE local_lowpass_filt_wrk_nonpositive(do_ie, u, j_in, nlocal, ie, filter_support, lowpassFilterType, tensorialFilt )
-    USE precision
-    USE sizes
-    IMPLICIT NONE
-    INTEGER, INTENT(IN) :: j_in, nlocal
-    INTEGER, INTENT(IN) ::   ie  ! number of equations in u
-    INTEGER, INTENT(IN) :: do_ie ! which of the ie equations we will do the deriviative for
-    REAL (pr), DIMENSION (1:nlocal,ie), INTENT (INOUT) :: u
-    INTEGER, INTENT(IN) :: filter_support ! support of low-pass filter -filter_support:filter_support on thelocal scale
-    INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - top-hat volume averged, 1 - trapezoidal 
-    LOGICAL, INTENT(IN) :: tensorialFilt ! if .TRUE. uses tensorial filter for comparison with lines
-
-    REAL (pr), DIMENSION (1:nwlt) :: fuh
-    INTEGER :: i,j
-    INTEGER :: wlt_fmly
-
-    INTEGER :: ibndr, ishift, trnsf_type
-
-    wlt_fmly = 1 ! need to be fixed and passed as a parameter
-    trnsf_type = 0
-
-    DO i=1,lv_intrnl(j_in)
-       wrk(indx(i,1),indx(i,2),indx(i,3)) = u(i,do_ie)
-    END DO
-    DO ibndr=1,2*dim
-       ishift = lv_bnd(2,ibndr,j_in)-lv_bnd(0,ibndr,1)
-       DO i=lv_bnd(0,ibndr,1),lv_bnd(1,ibndr,j_in)
-          wrk(indx(i,1),indx(i,2),indx(i,3)) = u(i+ishift,do_ie)
-       END DO
-    END DO
-    !
-    !---------- forward transform -----------------------------
-    !
-!!$    DO j = j_in-1,2,-1 !@
-    DO j = MIN(j_in,j_lev)-1,  MIN(j_in,j_full), -1 !@
-       !
-       ! Do the wlt transform for level j
-       !
-       call c_wlt_trns_aux(MAXVAL(nxyz), dim , j, j_lev, nxyz,&
-            lvxyz_odd(:,:,wlt_fmly,trnsf_type),  nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), &
-            lvxyz_even(:,:,wlt_fmly,trnsf_type), nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
-            n_prdct, n_updt, wgh_prdct, wgh_updt, wlt_fmly, trnsf_type,  wrk ,jd, prd, WLT_TRNS_FWD )
-
-    END DO
-
-    !
-    !----------------  inverse transform ----------------------
-    !
-!!$    DO j = 1,MIN(j_in,j_lev) !@
-    DO j = MIN(j_in,j_full),MIN(j_in,j_lev) !@
-
-       !
-       !----------------- Calculation of local lowpass filtered value ---------------
-       !
-       IF(j < j_in)  CALL local_lowpass_filt_aux (fuh, lv, nlv, nwlt, j, filter_support, lowpassFilterType, tensorialFilt )
-
-       !calculate finest level filter
-       IF(j == j_in) CALL local_lowpass_filt_aux (fuh, lvj, nlvj, nwltj, j, filter_support, lowpassFilterType, tensorialFilt )
-
-       !
-       !*********** inverse transform (ghost points are still zero) *********************
-       !        
-       IF( j < j_in ) THEN
-
-          call c_wlt_trns_aux(MAXVAL(nxyz), dim , j, j_lev, nxyz,&
-               lvxyz_odd(:,:,wlt_fmly,trnsf_type),  nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), &
-               lvxyz_even(:,:,wlt_fmly,trnsf_type), nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
-               n_prdct, n_updt, wgh_prdct, wgh_updt, wlt_fmly, trnsf_type,  wrk ,jd, prd, WLT_TRNS_INV )
-
-       END IF
-    END DO
-
-
-    !put result of the filtering calculations into fu
-    u(1:lv_intrnl(j_in),do_ie)=fuh(1:lv_intrnl(j_in))
-    DO ibndr=1,2*dim
-       u(lv_bnd(2,ibndr,j_in):lv_bnd(3,ibndr,j_in),do_ie)  = fuh(lv_bnd(0,ibndr,1):lv_bnd(1,ibndr,j_in))
-    END DO
-    !
-    !******************** Cleaning wrk ***************************************
-    !
-
-    DO i=1,nwlt
-       wrk(indx(i,1),indx(i,2),indx(i,3)) = 0.0_pr
-    END DO
-
-  END SUBROUTINE local_lowpass_filt_wrk_nonpositive
-
-  SUBROUTINE local_lowpass_filt_aux (fu, lv_in, nlv_in, len_nlv, j_in, filter_support,lowpassFilterType, tensorialFilt )
-
-    USE precision
-    USE sizes
-    IMPLICIT NONE
-    INTEGER, INTENT(IN) :: len_nlv, j_in
-    INTEGER, DIMENSION (0:j_lev), INTENT (IN) :: lv_in
-    INTEGER, DIMENSION (1:4,1:len_nlv), INTENT (IN) :: nlv_in
-    REAL (pr), DIMENSION (1:nwlt),   INTENT (INOUT) :: fu
-    INTEGER, INTENT(IN) :: filter_support ! support of low-pass filter -filter_support:filter_support on thelocal scale
-    INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - top-hat volume averged, 1 - trapezoidal 
-    LOGICAL, INTENT(IN) :: tensorialFilt ! if .TRUE. uses tensorial filter for comparison with lines
-
-    REAL (pr) :: wf(3**dim), wf_loc(3**dim), u_loc(3**dim)
-    INTEGER :: i_p(0:dim), i_p_f(0:dim), i_l(dim), i_h(dim), ixyz(dim), ixyz1(3)
-    INTEGER :: step, i, ii, k, kk
-    LOGICAL :: mask_loc(3**dim)
-
-    !--------------- global use ----------------------------------------
-    i_p(0) = 1
-    i_p_f(0) = 1
-    i_p_f(1:dim) = 3
-    DO ii =1, dim
-       i_p_f(ii) = i_p_f(ii-1)*i_p_f(ii)
-    END DO
-    ixyz1 = 0
-    IF(lowpassFilterType == lowpassFilterType_TRAPEZOIDAL) THEN ! trapezoidal volume averaged filter
-       DO ii = 1,i_p_f(dim)
-          ixyz1(1:dim) = -1 + INT(MOD(ii-1,i_p_f(1:dim))/i_p_f(0:dim-1)) 
-          wf(ii) = 1.0_pr/REAL(2**dim*PRODUCT(2**ABS(ixyz1(1:dim))),pr) 
-       END DO
-    ELSE ! box-type volume averaged filter
-       wf = 1.0_pr / REAL(3**dim,pr)
-    END IF
-    !---------------------------------------------------------------------------------------
-
-    step = 2**(j_lev-j_in)
-    DO k = lv_in(j_in-1)+1, lv_in(j_in)
-       i = nlv_in(1,k)
-       ixyz(1:dim)   = nlv_in(2:dim+1,k)
-       i_l = ixyz(1:dim) - step
-       i_h = ixyz(1:dim) + step
-       i_l = (1-prd(1:dim)) * MAX(0,i_l) + prd(1:dim) * i_l
-       i_h = (1-prd(1:dim)) * MIN(nxyz(1:dim),i_h) + prd(1:dim) * i_h
-       i_l = ( i_l-ixyz(1:dim) ) / step
-       i_h = ( i_h-ixyz(1:dim) ) / step
-       i_p(1:dim) = (i_h-i_l) + 1
-       DO ii =1, dim
-          i_p(ii) = i_p(ii-1)*i_p(ii)
-       END DO
-       DO ii = 1,i_p(dim)
-          ixyz1(1:dim) = i_l + INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1)) 
-          kk = 1 + SUM( (1+ixyz1(1:dim))*i_p_f(0:dim-1) ) !how to convert 3-D coordinate to 1-D!
-          ixyz1(1:dim) = ixyz(1:dim)+ step*ixyz1(1:dim)
-          ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim) + prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
-          mask_loc(ii) = i_c( ixyz1(1), ixyz1(2), ixyz1(3) )
-          u_loc(ii)    = wrk( ixyz1(1), ixyz1(2), ixyz1(3) )
-          wf_loc(ii)   = wf(kk)
-       END DO
-
-       fu(i) = SUM( u_loc(1:i_p(dim)) * wf_loc(1:i_p(dim)), DIM = 1, MASK = mask_loc(1:i_p(dim)) ) &
-            / SUM( wf_loc(1:i_p(dim)), DIM = 1, MASK = mask_loc(1:i_p(dim)) ) 
-
-    END DO
-  END SUBROUTINE local_lowpass_filt_aux
   !************************** Auxliary functions that are DB specific
   !this subroutine uses working array iwrk.  It is not memory efficient this way, but in actual DBs it is more efficient.
   SUBROUTINE get_indices_by_coordinate(nvec,ixyz_vec,j_vec,i_vec,ireg)
