@@ -68,8 +68,8 @@ LINK32=link.exe
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE F90 /check:bounds /compile_only /dbglibs /debug:full /nologo /traceback /warn:argument_checking /warn:nofileopt
-# ADD F90 /browser /check:noflawed_pentium /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /warn:argument_checking /warn:declarations /warn:nofileopt
-# SUBTRACT F90 /check:bounds /fpscomp:symbols /traceback /warn:unused
+# ADD F90 /browser /check:bounds /check:format /check:nopower /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt
+# SUBTRACT F90 /check:arg_temp_created /check:noflawed_pentium /check:overflow /check:underflow /fpscomp:symbols /warn:unused
 # ADD BASE CPP /nologo /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /GZ /c
 # ADD CPP /nologo /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /FR /YX /FD /GZ /c
 # ADD BASE RSC /l 0x409 /d "_DEBUG"
@@ -119,38 +119,6 @@ DEP_F90_C_WAV=\
 	".\Debug\wlt_trns_vars.mod"\
 	".\Debug\wlt_vars.mod"\
 	
-# End Source File
-# Begin Source File
-
-SOURCE=..\WorkCases\Oleg\HomogeneousTurbulence\case_isoturb_new.f90
-DEP_F90_CASE_=\
-	".\Debug\elliptic_mod.mod"\
-	".\Debug\elliptic_vars.mod"\
-	".\Debug\fft_module.mod"\
-	".\Debug\field.mod"\
-	".\Debug\input_file_reader.mod"\
-	".\Debug\io_3D_vars.mod"\
-	".\Debug\misc_vars.mod"\
-	".\Debug\pde.mod"\
-	".\Debug\precision.mod"\
-	".\Debug\SGS_incompressible.mod"\
-	".\Debug\share_consts.mod"\
-	".\Debug\share_kry.mod"\
-	".\Debug\sizes.mod"\
-	".\Debug\spectra_module.mod"\
-	".\Debug\util_mod.mod"\
-	".\Debug\util_vars.mod"\
-	".\Debug\vector_util_mod.mod"\
-	".\Debug\wavelet_filters_mod.mod"\
-	".\Debug\wlt_trns_mod.mod"\
-	".\Debug\wlt_trns_util_mod.mod"\
-	".\Debug\wlt_trns_vars.mod"\
-	".\Debug\wlt_vars.mod"\
-	
-# End Source File
-# Begin Source File
-
-SOURCE=..\WorkCases\Oleg\HomogeneousTurbulence\case_isoturb_new.PARAMS.f90
 # End Source File
 # Begin Source File
 
@@ -364,6 +332,36 @@ SOURCE=..\endienness_small.f90
 # End Source File
 # Begin Source File
 
+SOURCE=..\TestCases\euler_2D\euler_cyl.f90
+DEP_F90_EULER=\
+	".\Debug\additional_nodes.mod"\
+	".\Debug\elliptic_mod.mod"\
+	".\Debug\elliptic_vars.mod"\
+	".\Debug\field.mod"\
+	".\Debug\hyperbolic_solver.mod"\
+	".\Debug\input_file_reader.mod"\
+	".\Debug\io_3D_vars.mod"\
+	".\Debug\pde.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\share_consts.mod"\
+	".\Debug\share_kry.mod"\
+	".\Debug\sizes.mod"\
+	".\Debug\util_mod.mod"\
+	".\Debug\util_vars.mod"\
+	".\Debug\vector_util_mod.mod"\
+	".\Debug\wavelet_filters_mod.mod"\
+	".\Debug\wlt_trns_mod.mod"\
+	".\Debug\wlt_trns_util_mod.mod"\
+	".\Debug\wlt_trns_vars.mod"\
+	".\Debug\wlt_vars.mod"\
+	
+# End Source File
+# Begin Source File
+
+SOURCE=..\TestCases\euler_2D\euler_cyl.PARAMS.f90
+# End Source File
+# Begin Source File
+
 SOURCE=..\fft\fft.f90
 DEP_F90_FFT_F=\
 	".\Debug\debug_vars.mod"\
@@ -442,6 +440,29 @@ SOURCE=..\gaussq.f
 
 !ENDIF 
 
+# End Source File
+# Begin Source File
+
+SOURCE=..\hyperbolic.f90
+NODEP_F90_HYPER=\
+	".\Debug\additional_nodes.mod"\
+	".\Debug\field.mod"\
+	".\Debug\input_file_reader.mod"\
+	".\Debug\io_3D_vars.mod"\
+	".\Debug\pde.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\share_consts.mod"\
+	".\Debug\share_kry.mod"\
+	".\Debug\sizes.mod"\
+	".\Debug\util_mod.mod"\
+	".\Debug\util_vars.mod"\
+	".\Debug\vector_util_mod.mod"\
+	".\Debug\wavelet_filters_mod.mod"\
+	".\Debug\wlt_trns_mod.mod"\
+	".\Debug\wlt_trns_util_mod.mod"\
+	".\Debug\wlt_trns_vars.mod"\
+	".\Debug\wlt_vars.mod"\
+	
 # End Source File
 # Begin Source File
 
@@ -842,6 +863,7 @@ DEP_F90_WLT_3=\
 	".\Debug\elliptic_mod.mod"\
 	".\Debug\elliptic_vars.mod"\
 	".\Debug\field.mod"\
+	".\Debug\hyperbolic_solver.mod"\
 	".\Debug\io_3D.mod"\
 	".\Debug\io_3D_vars.mod"\
 	".\Debug\kry_mod.mod"\
@@ -881,6 +903,16 @@ SOURCE=..\wlt_3d_main_vars.f90
 DEP_F90_WLT_3D=\
 	".\Debug\precision.mod"\
 	
+
+!IF  "$(CFG)" == "wlt_tree_c - Win32 Release"
+
+!ELSEIF  "$(CFG)" == "wlt_tree_c - Win32 Debug"
+
+# ADD F90 /check:arg_temp_created /check:bounds /check:format /check:power /check:output_conversion /check:overflow /check:underflow /traceback
+# SUBTRACT F90 /check:noflawed_pentium
+
+!ENDIF 
+
 # End Source File
 # Begin Source File
 
