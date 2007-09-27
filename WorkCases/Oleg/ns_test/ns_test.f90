@@ -27,7 +27,6 @@ MODULE user_case
   ! case specific variables
   !
   INTEGER n_var_pressure, n_var_visc, n_var_temp  ! start of pressure in u array
-  INTEGER, DIMENSION (:),  ALLOCATABLE :: n_var_mom
   REAL (pr) :: Re, Pra, gamma, alpha, T_top, U_wall
   REAL (pr) :: delta, xL, xR
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, esle Euler
@@ -71,8 +70,8 @@ CONTAINS
 
     n_var_exact = 0
 
-    IF(ALLOCATED(n_var_mom)) DEALLOCATE(n_var_mom)
-    ALLOCATE(n_var_mom(1:dim))
+!    IF(ALLOCATED(n_var_mom)) DEALLOCATE(n_var_mom)
+!    ALLOCATE(n_var_mom(1:dim))
 
     DO i=1,dim
        n_var_mom(i) = 1+i;

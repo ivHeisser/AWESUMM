@@ -22,12 +22,11 @@ MODULE user_case
   USE input_file_reader
   USE additional_nodes
   USE hyperbolic_solver
-
   !
   ! case specific variables
   !
   INTEGER n_var_pressure, n_var_energy, n_var_visc, n_var_temp,n_var_den
-  INTEGER, DIMENSION (:),  ALLOCATABLE :: n_var_mom
+!  INTEGER, DIMENSION (:),  ALLOCATABLE :: n_var_mom
   REAL (pr) :: delta, gamma, xL, xR
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, esle Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhsdiag
@@ -70,8 +69,8 @@ CONTAINS
 
     n_var_exact = 0
 
-    IF(ALLOCATED(n_var_mom)) DEALLOCATE(n_var_mom)
-    ALLOCATE(n_var_mom(1:dim))
+!    IF(ALLOCATED(n_var_mom)) DEALLOCATE(n_var_mom)
+!    ALLOCATE(n_var_mom(1:dim))
 
     DO i=1,dim
        n_var_mom(i) = 1+i;
@@ -117,10 +116,9 @@ CONTAINS
 
     WRITE (u_variable_names(n_var_pressure), u_variable_names_fmt) 'Pressure'
     WRITE (u_variable_names(n_var_temp), u_variable_names_fmt) 'Temp'
-!    WRITE (u_variable_names(n_var_visc), u_variable_names_fmt) 'visc'
 
-    IF(ALLOCATED(n_var_mom)) DEALLOCATE(n_var_mom)
-    ALLOCATE(n_var_mom(1:dim))
+!!$    IF(ALLOCATED(n_var_mom)) DEALLOCATE(n_var_mom)
+!!$    ALLOCATE(n_var_mom(1:dim))
     
     DO i=1,dim
        n_var_mom(i) = 1+i;

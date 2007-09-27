@@ -21,15 +21,16 @@ MODULE hyperbolic_solver
   USE input_file_reader
   USE additional_nodes
   USE wavelet_filters_mod
-
+ 
   REAL (pr) :: nu, hyper_mode, eps_high, eps_low
   INTEGER :: n_visc
-  INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_mtm
+  INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_mom
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: v_back, v_for
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: vMask
   REAL (pr), DIMENSION (:), ALLOCATABLE :: visc
   INTEGER, DIMENSION (:), ALLOCATABLE :: min_wall_type, max_wall_type
   REAL (pr), DIMENSION(:), ALLOCATABLE :: c_sound 
+
  
 CONTAINS
 
@@ -51,9 +52,11 @@ CONTAINS
 
     IF(ireg == 0) THEN
        n_var_additional = 1
+       IF(ALLOCATED(n_var_mom))DEALLOCATE(n_var_mom)
+       ALLOCATE(n_var_mom(1:dim))
+	   n_var_mom = 0
     ELSE
        n_visc = n_var
-!       n_var_additional = n_var_additional+1
        WRITE (u_variable_names(n_visc), u_variable_names_fmt) 'visc'
        n_var_interpolate(1:n_visc,0) = .TRUE.  
        n_var_interpolate(1:n_visc,1) = .TRUE. 
@@ -86,19 +89,18 @@ CONTAINS
   !******************************** HYPERBOLIC MODULE ROUTINES ******************************
   !******************************************************************************************
 
-  SUBROUTINE hyper_pre_process (u,n,neq,c,n_mom)
+  SUBROUTINE hyper_pre_process (u,n,neq,c)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: n, neq
-    INTEGER, DIMENSION(dim), INTENT(IN) :: n_mom
     REAL (pr), DIMENSION (n,neq), INTENT(INOUT) :: u !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (n) :: c
     REAL (pr), DIMENSION (n,neq) :: uh
     REAL (pr), DIMENSION (n,dim) :: uMin, uMax
     INTEGER :: i
     
-    IF(ALLOCATED(n_var_mtm))DEALLOCATE(n_var_mtm)
-    ALLOCATE(n_var_mtm(1:dim))
-    n_var_mtm(1:dim) = n_mom
+!!$    IF(ALLOCATED(n_var_mtm))DEALLOCATE(n_var_mtm)
+!!$    ALLOCATE(n_var_mtm(1:dim))
+!!$    n_var_mtm(1:dim) = n_mom
 
     IF(ALLOCATED(vMask)) DEALLOCATE(vMask)
     ALLOCATE(vMask(1:n,1:dim))
@@ -117,15 +119,14 @@ CONTAINS
 
   END SUBROUTINE hyper_pre_process
 
-  SUBROUTINE hyper_additional_vars (u,nwlt,n_mom,c,flag)
+  SUBROUTINE hyper_additional_vars (u,nwlt,c,flag)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nwlt,flag
-    INTEGER, DIMENSION(dim), INTENT(IN) :: n_mom
     REAL (pr), DIMENSION (nwlt) :: c
     REAL (pr), DIMENSION (nwlt,n_var), INTENT(INOUT) :: u 
 
     IF(.NOT. flag) THEN
-       CALL hyper_pre_process (u, nwlt, n_var,c,n_mom)
+       CALL hyper_pre_process (u, nwlt, n_var,c)
     END IF
 
     u(1:nwlt,n_visc) = visc(1:nwlt)
@@ -190,8 +191,12 @@ CONTAINS
        vMask_loc(i) = MIN(vMask_loc(i),1.0_pr)
     END DO
 
+    IF(.NOT.ALLOCATED(n_var_mom) .OR. (ALLOCATED(n_var_mom) .AND. MAXVAL(ABS(n_var_mom)) == 0) ) THEN
+	   WRITE(*,'("ERROR: n_var_mom is either not allocated or not set up right")') 
+       STOP
+	END IF
     visc = c
-    visc = MAX(SQRT(SUM(u(:,n_var_mtm(1:dim))**2,DIM=2)/u(:,1)**2)+visc, MAXVAL(visc)*vMask_loc)*vMask_loc
+    visc = MAX(SQRT(SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)**2)+visc, MAXVAL(visc)*vMask_loc)*vMask_loc
     visc = vMask_loc*MAXVAL(visc)
 
 

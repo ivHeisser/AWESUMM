@@ -359,7 +359,7 @@ PROGRAM wavelet_transform
         IF(ALLOCATED(c_sound))DEALLOCATE(c_sound) 
         ALLOCATE(c_sound(1:nwlt))
         c_sound = user_sound_speed(u(1:nwlt,1:n_integrated),n_integrated,nwlt)
-        CALL hyper_additional_vars(u,nwlt,n_var_mom,c_sound,0)
+        CALL hyper_additional_vars(u,nwlt,c_sound,0)
      END IF
      
      CALL user_scalar_vars( flag ) !update any user defined scalar variables
@@ -561,7 +561,7 @@ PROGRAM wavelet_transform
            IF(ALLOCATED(c_sound))DEALLOCATE(c_sound)
            ALLOCATE(c_sound(1:nwlt))
            c_sound = user_sound_speed(u(1:nwlt,1:n_integrated),n_integrated,nwlt)
-           CALL hyper_additional_vars(u,nwlt,n_var_mom,c_sound,0)
+           CALL hyper_additional_vars(u,nwlt,c_sound,0)
         END IF
 
         CALL user_scalar_vars( 0 ) !update any user defined scalar variables
@@ -906,7 +906,7 @@ PROGRAM wavelet_transform
         IF(ALLOCATED(c_sound))DEALLOCATE(c_sound)
         ALLOCATE(c_sound(1:nwlt))
         c_sound = user_sound_speed(u(1:nwlt,1:n_integrated),n_integrated, nwlt)
-        CALL hyper_pre_process(u,nwlt,n_var,c_sound,n_var_mom)
+        CALL hyper_pre_process(u,nwlt,n_var,c_sound)
 
      END IF
 
@@ -985,7 +985,7 @@ PROGRAM wavelet_transform
      !
 
      IF( n_var_additional > 0 ) CALL user_additional_vars( t, 1 ) 
-     IF ( hypermodel > 0 ) CALL hyper_additional_vars(u(1:nwlt,1:n_var),nwlt,n_var_mom,u(1:nwlt,1)*0.0_pr,1)
+     IF ( hypermodel > 0 ) CALL hyper_additional_vars(u(1:nwlt,1:n_var),nwlt,u(1:nwlt,1)*0.0_pr,1)
 
      CALL user_scalar_vars( 1) !update any user defined scalar variables
 
