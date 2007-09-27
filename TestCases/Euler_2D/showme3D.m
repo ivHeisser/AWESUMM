@@ -7,7 +7,7 @@ else
     pl = '\';
 end
 global POSTPROCESS_DIR
-POSTPROCESS_DIR = '/home/jregele/work/projects/svn_wlt/myTrunk2/post_process'
+POSTPROCESS_DIR = '/home/jregele/work/projects/svn_wlt/trunk/post_process'
 %POSTPROCESS_DIR = 'D:\Oleg_Vasilyev\Research\FORTRAN\wlt_3d_DBs\post_process'
 %POSTPROCESS_DIR = [pwd pl '..' pl '..' pl 'post_process']
 
@@ -41,10 +41,10 @@ cd(local_dir)
 % function pl = c_wlt_3d(file,j_range,eps,bounds,fig_type,plot_type,obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0)
  
 c_wlt_3d( ...
- 'euler_restart.' ... %file,
+ 'euler_test2D.' ... %file,
 , [ 0 20] ...% j_range,
 , 0.0 ...% eps,
-, [0]...% bounds,
+, [0 0.1 0 0.2]...% bounds,
 , 'solution' ...% fig_type,
 , 'contour' ...% plot_type,
 , 'none' ...% obstacle,
@@ -52,7 +52,7 @@ c_wlt_3d( ...
 , 0 ...% el,
 , 0.9 ...% slev,
 , 'Density' ...% plot_comp,
-, 1 ...% station_num,
+, 2 ...% station_num,
 , 0 ...% fignum,
 , [0 0 0 2]...% x0,
 , [[0 1 1]' [0 1 -1]'] ) % n0 

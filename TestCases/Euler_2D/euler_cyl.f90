@@ -26,7 +26,7 @@ MODULE user_case
   !
   ! case specific variables
   !
-  INTEGER n_var_pressure, n_var_visc, n_var_temp  ! start of pressure in u array
+  INTEGER n_var_pressure, n_var_energy, n_var_visc, n_var_temp,n_var_den
   INTEGER, DIMENSION (:),  ALLOCATABLE :: n_var_mom
   REAL (pr) :: delta, gamma, xL, xR
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, esle Euler
@@ -114,10 +114,19 @@ CONTAINS
        WRITE (u_variable_names(3), u_variable_names_fmt) 'Energy  '
     END IF
 
+
     WRITE (u_variable_names(n_var_pressure), u_variable_names_fmt) 'Pressure'
     WRITE (u_variable_names(n_var_temp), u_variable_names_fmt) 'Temp'
 !    WRITE (u_variable_names(n_var_visc), u_variable_names_fmt) 'visc'
 
+    IF(ALLOCATED(n_var_mom)) DEALLOCATE(n_var_mom)
+    ALLOCATE(n_var_mom(1:dim))
+    
+    DO i=1,dim
+       n_var_mom(i) = 1+i;
+    END DO
+    n_var_den = 1
+    n_var_energy = 2+dim
           
 
     !
@@ -228,13 +237,24 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal) :: p,rho, Uy
 
     IF (.NOT. IC_restart) THEN
-       u(:,1) = -( TANH((SQRT(x(:,1)**2+x(:,2)**2)-xL)/delta) + TANH((SQRT(x(:,1)**2+x(:,2)**2)-xR)/delta))*0.5_pr*(1.0_pr-0.125_pr)+1.0_pr
+       
+!!$       u(:,1) = -( TANH((SQRT(x(:,1)**2+x(:,2)**2)-xL)/delta) + TANH((SQRT(x(:,1)**2+x(:,2)**2)-xR)/delta))*0.5_pr*(1.0_pr-0.125_pr)+1.0_pr
 
-       u(:,2) = 0.0_pr
-       u(:,3) = 0.0_pr
-       p = -( tanh((sqrt(x(:,1)**2+x(:,2)**2)-xL)/delta) + tanh((sqrt(x(:,1)**2+x(:,2)**2)-xR)/delta))*.5*(1.0-0.1)+1.0_pr
-       u(:,4) = p(:)/(gamma-1.0_pr) + 0.5_pr*u(:,2)**2/u(:,1) + 0.5_pr*u(:,3)**2/u(:,1)
+       u(:,1) = -( TANH((SQRT( SUM(x(:,1:dim)**2,DIM=2) )-xL)/delta) &
+            + TANH( (SQRT( SUM(x(:,1:dim)**2,DIM=2) )-xR)/delta) ) &
+            *0.5_pr*(1.0_pr-0.125_pr)+1.0_pr
 
+       u(:,n_var_mom(1:dim)) = 0.0_pr
+!!$       u(:,3) = 0.0_pr
+       p = -( TANH((SQRT( SUM(x(:,1:dim)**2,DIM=2) )-xL)/delta) &
+            + TANH( (SQRT( SUM(x(:,1:dim)**2,DIM=2) )-xR)/delta) ) &
+            *0.5_pr*(1.0-0.1)+1.0_pr
+!!$       p = -( tanh((sqrt(x(:,1)**2+x(:,2)**2)-xL)/delta) + tanh((sqrt(x(:,1)**2+x(:,2)**2)-xR)/delta))*.5*(1.0-0.1)+1.0_pr
+       
+!!$       u(:,4) = p(:)/(gamma-1.0_pr) + 0.5_pr*u(:,2)**2/u(:,1) + 0.5_pr*u(:,3)**2/u(:,1)
+       u(:,n_var_energy) = p(:)/(gamma-1.0_pr) + 0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)
+
+       print*,'xmax ', maxval(x(:,1)), 'ymax ', maxval(x(:,2))
        
        WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
 
@@ -748,24 +768,8 @@ CONTAINS
 
     !set up for arbitrary dimensionality
 
-    p(:) = (gamma-1.0_pr)*( u_integrated(:,dim+2)-0.5_pr*SUM(u_integrated(:,2:1+dim)**2,DIM=2)/u_integrated(:,1) ) ! pressure
+    p(:) = (gamma-1.0_pr)*( u_integrated(:,n_var_energy)-0.5_pr*SUM(u_integrated(:,n_var_mom(1:dim))**2,DIM=2)/u_integrated(:,1) ) ! pressure
 
-!!$!
-!!$!   1-D Euler Equations
-!!$    F(:,1,1) = u_integrated(:,2)
-!!$    F(:,2,1) = u_integrated(:,2)**2/u_integrated(:,1) + p(:)
-!!$    F(:,3,1) = 0.0_pr
-!!$    F(:,4,1) = (u_integrated(:,4)+p)*u_integrated(:,2)/u_integrated(:,1)
-    
-!!$    CALL c_diff_fast(F(1:ng,1:dim+2,1), du(1:dim+2,1:ng,1:dim), d2u(1:dim+2,1:ng,1:dim), j_lev, ng, 0, 10, dim+2,1,dim+2)
-!!$
-!!$    user_rhs = 0.0_pr
-!!$    DO i = 1, n_integrated
-!!$       shift=(i-1)*ng
-!!$       user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - du(i,1:ng,1)  ! -dF_ij/dx_j
-!!$    END DO
-!!$
-!!$
     !
     !--Form right hand side of Euler Equations
     !
@@ -777,12 +781,6 @@ CONTAINS
        F(:,j+1,j) = F(:,j+1,j) + p(:) ! rho*u_i^2+p
        F(:,dim+2,j) = ( u_integrated(:,dim+2) + p(:) )*u_integrated(:,j+1)/u_integrated(:,1) ! (e+p)*u_j
     END DO
-
-!
-! Make pure 1-D
-!
-!    F(:,3,1:dim) = 0.0_pr
-
 
     user_rhs = 0.0_pr
     DO j = 1, dim
@@ -823,9 +821,9 @@ CONTAINS
 
     !set up for arbitrary dimensionality
 
-    p_prev(:) = (gamma-1.0_pr)*( u_prev(:,dim+2)-0.5_pr*SUM(u_prev(:,2:1+dim)**2,DIM=2)/u_prev(:,1) ) ! pressure
-    p(:) = (gamma-1.0_pr)*( u(:,dim+2) - SUM(u_prev(:,2:1+dim)*u(:,2:1+dim),DIM=2)/u_prev(:,1) &
-                                + 0.5_pr*SUM(u_prev(:,2:1+dim)**2,DIM=2)/u_prev(:,1)**2*u(:,1) ) ! pressure
+    p_prev(:) = (gamma-1.0_pr)*( u_prev(:,dim+2)-0.5_pr*SUM(u_prev(:,n_var_mom(1:dim))**2,DIM=2)/u_prev(:,1) ) ! pressure
+    p(:) = (gamma-1.0_pr)*( u(:,dim+2) - SUM(u_prev(:,n_var_mom(1:dim))*u(:,n_var_mom(1:dim)),DIM=2)/u_prev(:,1) &
+                                + 0.5_pr*SUM(u_prev(:,n_var_mom(1:dim))**2,DIM=2)/u_prev(:,1)**2*u(:,1) ) ! pressure
 
 
 !!$    F(:,1,1) = u(:,2)
@@ -1025,8 +1023,8 @@ CONTAINS
 
     meth=1
 
-    u(:,n_var_pressure) = (gamma-1.0_pr)*( u(:,dim+2) &
-      -0.5_pr*SUM(u(:,2:1+dim)**2,DIM=2)/u(:,1) ) ! pressure
+    u(:,n_var_pressure) = (gamma-1.0_pr)*( u(:,n_var_energy) &
+      -0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1) ) ! pressure
 !    u(:,n_var_visc) = visc(:)
     u(:,n_var_temp) = u(:,dim+2)-0.5_pr*u(:,3)**2/u(:,1)
     CALL c_diff_fast(u(:,n_var_temp), du, d2u, j_lev, nwlt, 1, 10, 1, 1, 1) 
@@ -1088,7 +1086,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:ne_local), INTENT (INOUT) :: scl
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
     REAL (pr) :: floor, tmp
-    INTEGER :: ie, ie_index
+    INTEGER :: ie, ie_index,i
     REAL (pr) ,save, ALLOCATABLE, DIMENSION (:) :: scl_old
     LOGICAL  ,save :: startup_init = .TRUE.
 
@@ -1113,12 +1111,14 @@ CONTAINS
 !!$  END DO
 
   cmax   = MAXVAL(SQRT(gamma*(gamma-1.0_pr) * &
-                   (u(:,4)*u(:,1)-0.5d0*(u(:,2)**2+u(:,3)**2))/u(:,1)**2))
+                   (u(:,n_var_energy)*u(:,1)-0.5d0*SUM(u(:,n_var_mom(1:dim))**2,DIM=2))/u(:,1)**2))
 
   scl(1) = MAXVAL ( ABS( u(1:nwlt,1) ) )
-  scl(4) = MAXVAL ( ABS( u(1:nwlt,4) ) )
-  scl(2) = MAX(MAXVAL(scl(2:3)),cmax*scl(1))
-  scl(3) = scl(2)
+  scl(n_var_energy) = MAXVAL ( ABS( u(1:nwlt,n_var_energy) ) )
+  DO i=n_var_mom(1),n_var_mom(dim)
+     scl(i) = MAX(MAXVAL(scl(n_var_mom(1:dim))),cmax*scl(1))
+  END DO
+!!$  scl(3) = scl(2)
 
   scl_global = scl
 
@@ -1146,13 +1146,13 @@ CONTAINS
     cfl_out = floor
 
     c = SQRT( gamma*(gamma-1.0_pr)* &
-         ( u(:,dim+2)-0.5_pr*SUM(u(:,2:1+dim)**2,DIM=2)/u(:,1)) ) ! pressure
+         ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
 
     CALL get_all_local_h (h_arr)
     
 
     DO i = 1, dim
-       cfl(i) = MAXVAL( (ABS(u(:,1+i)/u(:,1))+c(:))* dt/h_arr(i,:) ) 
+       cfl(i) = MAXVAL( (ABS(u(:,n_var_mom(i))/u(:,1))+c(:))* dt/h_arr(i,:) ) 
 !!$       cfl(1) = dt/h_arr(1,i)
     END DO
     cfl_out = MAX (cfl_out, MAXVAL(cfl))
@@ -1194,7 +1194,7 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt) :: user_sound_speed
 
     user_sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
-           ( u(:,4)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
+           ( u(:,n_var_energy)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
 
   END FUNCTION user_sound_speed
 
