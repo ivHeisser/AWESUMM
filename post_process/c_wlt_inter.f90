@@ -125,17 +125,14 @@ PROGRAM wavelet_interpolation
      ! set j_out (the max level in the inverse transform) to j_lev 
      ! (the max level of the simulation)
      j_out = j_lev! MIN(j_out,j_lev)
-     nxyz_out(1:dim)=mxyz(1:dim)*2**(j_out-1)
-     IF( dim /= 3 ) THEN
-        nxyz_out(3) = 0
-     END IF
 
+     nxyz_out = 0
+     nxyz_out(1:dim)=mxyz(1:dim)*2**(j_out-1)
+     
      ALLOCATE( xx_out(0:MAXVAL(nxyz_out),1:dim) )
      ALLOCATE( u_out(0:nxyz_out(1)+1,0:nxyz_out(2),0:nxyz_out(3),3) )
-     !IF( nwlt_old /= nwlt ) THEN
-     !  IF( ALLOCATED(c) ) DEALLOCATE(c)
-     ! ALLOCATE(     
-
+     xx_out = 0.0_pr
+     
      !
      !-- set the real space coordinates for the interpolated field
      !
