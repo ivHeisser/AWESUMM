@@ -155,7 +155,7 @@ CONTAINS
 	   ! because of this i_arr is garbage. We ignore it and go through
 	   ! indx_loc directly because the order doesn't matter here.
 	   ! get levels 1 through j_lev
-       CALL get_indices_and_cooridnates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), &
+       CALL get_indices_and_coordinates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), &
             (/1,j_lev/), j_lev, nwlt, i_arr, indx_loc, deriv_lev_loc)
 
 

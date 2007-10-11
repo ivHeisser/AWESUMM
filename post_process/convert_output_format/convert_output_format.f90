@@ -2,14 +2,13 @@ MODULE local_share_vars
 
   INTEGER ,  PARAMETER  ::  vtk_format = 1
   INTEGER ,  PARAMETER  ::  amira_format = 2
-  CHARACTER (LEN=256)   ::   file_name2           !input command file name
+  CHARACTER (LEN=256)   ::  file_name2           !input command file name
 END MODULE local_share_vars
 
 PROGRAM convert_output_format
   USE precision
   USE local_share_vars
   USE share_consts
-  USE misc_vars
   USE pde
   USE sizes
   USE FFT_MODULE
@@ -19,10 +18,9 @@ PROGRAM convert_output_format
 !  USE write_amira_am
   USE write_field_mod
   USE write_vtk_mod
-  USE io_3D_vars
   USE io_3D
   USE wlt_trns_mod
-  USE wlt_trns_util_mod
+!  USE wlt_trns_util_mod
   USE vector_util_mod
   USE field
   IMPLICIT NONE

@@ -1,26 +1,15 @@
 #!/bin/sh
 # compilation of various targets
-TITLE="The testing suite for AWCM code developers"
+# for different data bases and test cases
+# (Cartesian product of list_db, list_ca, and list_ta)
+TITLE="The testing suite for the code developers"
 VERSION="061030"
-
-list_db="\
-	db_lines \
-	db_wrk"
-list_ca="\
-	SmallVortexArrayTest1/case_small_vortex_array \
-	EllipticTest1/case_elliptic_poisson \
-	channel_incompressible/case_channel_incompressible \
-	channel_compressible/channel_compressible"
-#list_ca="SmallVortexArrayTest1/case_small_vortex_array"
-#echo "DO NOT FORGET TO CHANGE IT"
-list_ta="\
-	wlt_3d \
-	inter \
-	convert \
-	spectrum \
-	spectrum_adaptive \
-	vis \
-	int"
+    
+# set output streams
+o1=/dev/null
+o2=/dev/null
+if [ "$1" ]; then o1=TestCases/$1; fi
+if [ "$2" ]; then o2=TestCases/$2; fi
 
 function err {
     echo -e "\tRun as \"sh TestCases/util/RUN.sh\" from the main directory or"
@@ -29,12 +18,6 @@ function err {
     echo -e "\tTwo optional parameters: output stream name, error stream name"
     exit 1
 }
-
-# set output streams
-o1=/dev/null
-o2=/dev/null
-if [ "$1" ]; then o1=TestCases/$1; fi
-if [ "$2" ]; then o2=TestCases/$2; fi
 
 function cmd_run() {
     echo "[-----" >> $o1
@@ -65,15 +48,20 @@ echo "#--------------------------"
 echo "#     compilation test [ TestCases/util/RUN.sh ]"
 echo "#--------------------------"
 
-for da in $list_db; do
-for ca in $list_ca; do
-for ta in $list_ta; do
+# source the lists
+source TestCases/util/RUN_lists.txt 1>>$o1 2>>$o2
+
+# compile all the targets
+for da in $list_db; do   # list of data bases
+for ca in $list_ca; do   # list of test cases
+cmd_run gmake clean
+for ta in $list_ta; do   # list of compilation targets
     
     cd=`echo $ca | \sed -e "s/\/.*//"`
     \mkdir -p "TestCases/${cd}/results"
 
-    cmd_run gmake clean
-    cmd_run gmake WLT_COMPILE_HOSTNAME=$HOSTNAME DB=$da CASE=TestCases/$ca $ta
+    #cmd_run gmake WLT_COMPILE_HOSTNAME=$HOSTNAME DB=$da CASE=TestCases/$ca $ta
+    cmd_run gmake WLT_COMPILE_HOSTNAME=$WLT_COMPILE_HOSTNAME DB=$da CASE=TestCases/$ca $ta
     cr=$?
     if [ $cr -eq 0 ]; then
 	echo -ne "  [OK]    \t"
@@ -84,5 +72,15 @@ for ta in $list_ta; do
 done
 done
 done
+
+# compile result comparator and clean the tree
+cd TestCases/util && gmake 1>/dev/null 2>/dev/null
+if [ $? -eq 0 ]; then
+    echo -ne "  [OK]    \t"
+else
+    echo -ne "  [FAILED]\t"
+fi
+echo -e "result file comparator"
+cd ../.. && gmake clean 1>/dev/null 2>/dev/null
 
 exit 0

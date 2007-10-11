@@ -60,16 +60,16 @@ CONTAINS
      TT(1:ng)  = press*gamma/rho
 
      Fx = uh(1:nwlt,2)
-     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+     !CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
      user_rhs(ng+1:2*ng) = user_rhs(ng+1:2*ng) -obstacle(1:ng)*Ux(1:ng)/nita
 
 
      Fx = uh(1:nwlt,3)
-     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+     !CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
      user_rhs(2*ng+1:3*ng) = user_rhs(2*ng+1:3*ng) -obstacle(1:ng)*Uy(1:ng)/nita
 
      Fx = uh(1:nwlt,4)
-     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+     !CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
      user_rhs(3*ng+1:4*ng) = user_rhs(3*ng+1:4*ng)- obstacle(1:ng)*(TT(1:ng)-1.0_pr)/nita 
    END SUBROUTINE Brinkman_rhs
 
@@ -99,40 +99,40 @@ CONTAINS
   REAL (pr), DIMENSION (ng) ::  Fx,obstacle
   REAL (pr), DIMENSION (ng,2) :: dFx, dDum
   REAL (pr), DIMENSION (ng,2) :: dUx_b, dUy_b  
-
-   obstacle = Brinkman_obstacle (nwlt)
-
-    IF ( TYPE_DB == DB_TYPE_WRK ) THEN
-       ! find 1st and 2nd deriviative of u and
-       CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
-!du(1:ne,:,:) = dub(1:ne,:,:) 
-       ! find only first deriviative  u_prev_timestep
-       CALL c_diff_fast(u_prev, du(ne+1:2*ne,:,:), du_dummy(1:ne,:,:), j_lev, ng, meth, 10, ne , 1, ne )
-
-    ELSE !db
-       ! Load u and u_prev_timestep in to db
-       ! update the db from u
-       ! u(:, mn_var:mx_var) -> db%u(db_offset:mx_var-mn_var+1)
-       ! db_offset = 1 
-       CALL update_db_from_u(  u       , ng ,ne  , 1, ne, 1  ) !Load u
-       CALL update_db_from_u(  u_prev , ng ,ne  , 1, ne, ne+1  ) !Load u_prev offset in db by ne+1
-
-       ! find 1st and 2nd deriviative of u and
-       ! find only first deriviativ e  u_prev_timestep
-       CALL c_diff_fast_db(du, d2u, j_lev, ng, meth, 11, 2*ne,&
-            1,   &  ! MIN(mn_varD,mn_varD2)
-            2*ne,&  ! MAX(mx_varD,mx_varD2)
-            1,   &  ! mn_varD  :   min variable in db that we are doing the 1st derivatives for.
-            2*ne,&  ! mn_varD  :   max variable in db that we are doing the 1st derivatives for.
-            1 ,  &  ! mn_varD2 :   min variable in db that we are doing the 2nd derivatives for.
-            dim   )  ! mn_varD2 :   max variable in db that we are doing the 2nd derivatives for.
-
-
-    END IF
-	!CALL c_diff_fast_db(du_b, du_b, j_lev, ng, meth, 10, ne, 1, ne) !find 1st derivative u_b
-
-
-
+  
+  obstacle = Brinkman_obstacle (nwlt)
+  
+  IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN
+     ! find 1st and 2nd deriviative of u and
+     CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
+     !du(1:ne,:,:) = dub(1:ne,:,:) 
+     ! find only first deriviative  u_prev_timestep
+     CALL c_diff_fast(u_prev, du(ne+1:2*ne,:,:), du_dummy(1:ne,:,:), j_lev, ng, meth, 10, ne , 1, ne )
+     
+  ELSE !db_lines
+     ! Load u and u_prev_timestep in to db
+     ! update the db from u
+     ! u(:, mn_var:mx_var) -> db%u(db_offset:mx_var-mn_var+1)
+     ! db_offset = 1 
+     CALL update_db_from_u(  u       , ng ,ne  , 1, ne, 1  ) !Load u
+     CALL update_db_from_u(  u_prev , ng ,ne  , 1, ne, ne+1  ) !Load u_prev offset in db by ne+1
+     
+     ! find 1st and 2nd deriviative of u and
+     ! find only first deriviativ e  u_prev_timestep
+     CALL c_diff_fast_db(du, d2u, j_lev, ng, meth, 11, 2*ne,&
+          1,   &  ! MIN(mn_varD,mn_varD2)
+          2*ne,&  ! MAX(mx_varD,mx_varD2)
+          1,   &  ! mn_varD  :   min variable in db that we are doing the 1st derivatives for.
+          2*ne,&  ! mn_varD  :   max variable in db that we are doing the 1st derivatives for.
+          1 ,  &  ! mn_varD2 :   min variable in db that we are doing the 2nd derivatives for.
+          dim   )  ! mn_varD2 :   max variable in db that we are doing the 2nd derivatives for.
+     
+     
+  END IF
+  !CALL c_diff_fast_db(du_b, du_b, j_lev, ng, meth, 10, ne, 1, ne) !find 1st derivative u_b
+  
+  
+  
   uh(1:ng,1:ne)=u(1:ng,1:ne)
   uh_b(1:ng,1:ne)=u_prev(1:ng,1:ne)
 
@@ -377,14 +377,14 @@ CONTAINS
   sigma_f = damping_f(ng)
 
 
-    IF ( TYPE_DB == DB_TYPE_WRK ) THEN
+    IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN
        ! find 1st and 2nd deriviative of u and
        CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
 !du(1:ne,:,:) = dub(1:ne,:,:) 
        ! find only first deriviative  u_prev_timestep
        CALL c_diff_fast(u_prev, du(ne+1:2*ne,:,:), du_dummy(1:ne,:,:), j_lev, ng, meth, 10, ne , 1, ne )
 
-    ELSE !db
+    ELSE !db_lines
        ! Load u and u_prev_timestep in to db
        ! update the db from u
        ! u(:, mn_var:mx_var) -> db%u(db_offset:mx_var-mn_var+1)
@@ -671,12 +671,12 @@ CONTAINS
     PRINT * ,'CASE VORTEX ARRAY '
     PRINT *, '*****************************************************'
 
-    n_integrated = dim + 2 
-    n_time_levels = 1  !--3 time levels
+    n_integrated = dim + 2 ! rho, rhou, rhov, (rhow), rhoE
+    n_time_levels = 1  !--3 time levels Obsolete, don't change
 
-    n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
+    n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels) Obsolete, don't change
 
-    n_var_additional = 2
+    n_var_additional = 2 ! Additional vars to carry, i.e. mask for obstacle, p
     n_var = n_var_time_levels + n_var_additional !--Total number of variables
 
     n_var_exact = 0
@@ -705,6 +705,7 @@ CONTAINS
        WRITE (u_variable_names(3), u_variable_names_fmt) 'Y-Momentum  '
        WRITE (u_variable_names(4), u_variable_names_fmt) 'Z-Momentum  '
        WRITE (u_variable_names(5), u_variable_names_fmt) 'E_Total  '
+       WRITE (u_variable_names(6), u_variable_names_fmt) 'Obstacle  '
        WRITE (u_variable_names(6), u_variable_names_fmt) 'Pressure  '
     ELSE IF(dim == 2) THEN
        WRITE (u_variable_names(1), u_variable_names_fmt) 'Rho  '
@@ -717,6 +718,7 @@ CONTAINS
        WRITE (u_variable_names(1), u_variable_names_fmt) 'Density_rho  '
        WRITE (u_variable_names(2), u_variable_names_fmt) 'X-Momentum  '
        WRITE (u_variable_names(3), u_variable_names_fmt) 'E_Total  '
+       WRITE (u_variable_names(4), u_variable_names_fmt) 'Obstacle  '
        WRITE (u_variable_names(4), u_variable_names_fmt) 'Pressure  '
     END IF
     !
@@ -735,7 +737,10 @@ CONTAINS
     n_var_adapt(1:n_integrated,1)     = .TRUE. !--After first time step adapt on 
     n_var_adapt(n_var_obstacle,1)     = .TRUE. !--After first time step adapt on 
 
+    ! Adapt on everything except the pressure
 
+
+    
     !--integrated variables at first time level
 
     !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
@@ -766,7 +771,7 @@ CONTAINS
     ! n1 is t_n-1 time step
     ! n2 is t_n-2 time step
     !
-    n0 = 1; n1 = n0+dim; n2 = n1+dim
+    n0 = 1; n1 = n0+dim; n2 = n1+dim ! obsolete
 
 
     !
@@ -777,9 +782,10 @@ CONTAINS
 
 
     !
-	! Setup a scaleCoeff array if we want to tweak the scaling of a variable
-	! ( if scaleCoeff < 1.0 then more points will be added to grid 
-	!
+    ! Setup a scaleCoeff array if we want to tweak the scaling of a variable
+    ! ( if scaleCoeff < 1.0 then more points will be added to grid 
+    ! Allows one to increase or decrease the sensitivity to a variable.
+    ! A small value increases the sensitivity.
     ALLOCATE ( scaleCoeff(1:n_var) )
     scaleCoeff = 1.0_pr
 
@@ -828,22 +834,26 @@ CONTAINS
    
 
   END SUBROUTINE  user_exact_soln
-
-  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt)
+  
+  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
+    INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
     INTEGER :: i 
-
-! 
-! User defined variables
-!
+    
+    ! 
+    ! User defined variables
+    !
     REAL (pr), DIMENSION (nlocal) :: p
-
-
+    
+    
     IF( .NOT. (IC_restart .OR. IC_from_file )) THEN
+       
+       ! 2D, rho, rho u, rho v, rho E initialized
+       
         u(:,1) = 1.0_pr +1.e-1_pr*EXP( -LOG(2.0_pr) * ((x(:,1)-0.0_pr)**2 + x(:,2)**2) / 0.04_pr )
         u(:,2) = Mach
         u(:,3) = 0.0_pr
@@ -874,6 +884,13 @@ CONTAINS
 
   END SUBROUTINE user_initial_conditions
 
+  ! Basic format for BC's
+  ! Lu = f
+  !  Specify
+  ! Lu in user_algebraic_BC
+  ! Diagonal of d(Lu)/du  in user_algebraic_BC_diag
+  ! f in user_algebraic_BC_rh
+
   SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth)
     !--Defines boundary condition type
     IMPLICIT NONE
@@ -891,8 +908,11 @@ CONTAINS
 
     !BC for both 2D and 3D cases
 
+    ! Neumann BC not fully functional for Krylov time integration
     !if Neuman BC are used, need to call 
     !CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
+
+    ! Inflow: Freund BC - supersonic INFLOW?????
 
     !--Go through all Boundary points that are specified
     i_p_face(0) = 1
@@ -933,10 +953,16 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
     
+    ! Provide Jacobian of user_algebraic_BC in Lu_diag
+
     !BC for both 2D and 3D cases
 
-    !if Neuman BC are used, need to call 
-    !CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 10)
+    !if Neuman BC are used, need to call  
+    ! du and d2u are the diagonals of the matrix operator to perform the desired
+    !  derivative operations
+    !CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 10) ! returns du
+    !CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 01) ! returns d2u
+    !CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 11) ! returns du & d2u
 
     i_p_face(0) = 1
     DO i=1,dim
@@ -1100,9 +1126,9 @@ CONTAINS
     !
 	! Find 2nd deriviative of u.  d( du ) 
     !
-	IF ( TYPE_DB == DB_TYPE_WRK ) THEN 
+	IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN 
 		CALL c_diff_fast(du, d2u, du_dummy, jlev, nlocal, meth2, 10, ne_local*dim, 1, ne_local*dim )
-	ELSE !db
+	ELSE !db_lines
 
 		! Load du  into db
 		DO ie=1,ne_local		
@@ -1239,6 +1265,8 @@ CONTAINS
     END DO
   END FUNCTION Laplace_diag
 
+  ! Define N-S for interior points
+
   FUNCTION user_rhs (u_integrated,p)
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
@@ -1269,7 +1297,7 @@ CONTAINS
      press(1:ng)   = (gamma-1.0_pr)*(e-0.5_pr*rho*(Ux**2+Uy**2))
      TT(1:ng)  = press*gamma/rho
      mu(1:ng)  = TT**0.76_pr
-     CALL c_diff_fast (Ux, dUx, dDum, j_lev, ng, 1, 10,1,1,1)
+     CALL c_diff_fast (Ux, dUx, dDum, j_lev, ng, 1, 10,1,1,1) ! Full derivative, dUx = d/dx(Ux)
      CALL c_diff_fast (Uy, dUy, dDum, j_lev, ng, 1, 10,1,1,1)
      CALL c_diff_fast (TT, dTT, dDum, j_lev, ng, 1, 10,1,1,1)
 
@@ -1281,14 +1309,14 @@ CONTAINS
 !     CALL c_diff_fast (tau12, dtau12, dDum, j_lev, ng, 1, 10,1,1,1)
 !     CALL c_diff_fast (tau22, dtau22, dDum, j_lev, ng, 1, 10,1,1,1)
 
-     Fx = -rho*Ux
+     Fx = -rho*Ux ! Fluxes
      Fy = -rho*Uy
      CALL c_diff_fast (Fx, dFx, dDum, j_lev, ng, 1, 10,1,1,1)
      CALL c_diff_fast (Fy, dFy, dDum, j_lev, ng, 1, 10,1,1,1)
      user_rhs(1:ng) = dFx(1:ng,1) + dFy(1:ng,2)
 
 
-     Fx = -rho*Ux**2-press+tau11/Re
+     Fx = -rho*Ux**2-press+tau11/Re ! Fluxes
      Fy = -rho*Ux*Uy+tau12/Re
         
      CALL c_diff_fast (Fx, dFx, dDum, j_lev, ng, 1, 10,1,1,1)
@@ -1317,10 +1345,10 @@ CONTAINS
 
      IF (Brinkman_active) CALL Brinkman_rhs(user_rhs, u_integrated)
      IF (Freund_active)   CALL Freund_rhs(user_rhs, u_integrated)
-
-    !--Set operator on boundaries
-    IF(SUM(nbnd) /= 0) CALL user_evolutionary_BC_rhs (user_rhs, ne, ng,j_lev)
-
+     
+     !--Set operator on boundaries
+     IF( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) CALL user_evolutionary_BC_rhs (user_rhs, ne, ng,j_lev)
+     
   END FUNCTION user_rhs
 
 
@@ -1353,7 +1381,7 @@ CONTAINS
 
 
 
-    IF ( TYPE_DB == DB_TYPE_WRK ) THEN
+    IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN
        ! find 1st and 2nd deriviative of u and
        CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
 !du(1:ne,:,:) = dub(1:ne,:,:) 
@@ -1462,11 +1490,11 @@ CONTAINS
 
      IF (Brinkman_active) CALL Brinkman_Drhs(user_Drhs, u, u_prev, meth)
      IF (Freund_active)   CALL Freund_Drhs(user_Drhs, u, u_prev, meth)
-
-    IF(SUM(nbnd) /= 0) CALL user_evolutionary_BC_Drhs (user_Drhs, ne, ng,j_lev)
-
-  END FUNCTION user_Drhs
-
+     
+     IF( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) CALL user_evolutionary_BC_Drhs (user_Drhs, ne, ng,j_lev)
+     
+   END FUNCTION user_Drhs
+   
   !
   ! Uses u_prev_timestep, which is global flat (1D ) array set in time_step_cn()
   !
@@ -1861,6 +1889,16 @@ SUBROUTINE  user_sgs_force (u_loc, nlocal)
 
 END SUBROUTINE  user_sgs_force
 
+  FUNCTION user_sound_speed (u, neq, nwlt)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nwlt, neq
+    REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
+    REAL (pr), DIMENSION (nwlt) :: user_sound_speed
+
+    !user_sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
+    !       ( u(:,4)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
+
+  END FUNCTION user_sound_speed
 
 END MODULE user_case
 

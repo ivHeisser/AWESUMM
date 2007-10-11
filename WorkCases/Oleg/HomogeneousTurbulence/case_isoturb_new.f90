@@ -1,8 +1,280 @@
+MODULE random_spectra_init
+  USE precision
+  IMPLICIT NONE
+  PRIVATE
+  REAL (pr), PUBLIC:: k0, KMAX, KE
+    
+  PUBLIC :: randspecU
+
+  CONTAINS
+
+  SUBROUTINE randspecU(iter)
+
+  USE precision
+  USE pde
+  USE share_consts
+  USE fft_module
+  USE spectra_module
+  USE wlt_trns_mod
+  USE wlt_trns_util_mod
+  USE util_mod
+  USE sizes
+  USE io_3D_vars
+  USE share_consts
+  USE wlt_vars
+  USE field
+
+
+  IMPLICIT NONE
+  INTEGER, INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
+  REAL (pr), ALLOCATABLE,DIMENSION (:,:) :: kxyz
+  REAL (pr), DIMENSION (7) :: sumn
+  REAL (pr) :: espec 
+  REAL (pr), DIMENSION (6) :: Cvals
+  REAL (pr), SAVE, ALLOCATABLE, DIMENSION (:,:,:,:) :: uu
+  REAL (pr) ::   pi2, kmagE2, const, r, kmag, volconst, const2
+  INTEGER, DIMENSION(3) :: Nxyz_init
+  INTEGER :: i, j, k, knum, num, m
+  INTEGER, DIMENSION (3)   :: offset
+  INTEGER :: nloc,idim
+  INTEGER, DIMENSION(nwlt) ::  i_arr, deriv_lev_loc
+  INTEGER, DIMENSION(nwlt,1:dim) ::  indx_loc
+  INTEGER, DIMENSION(1) :: SEED
+  INTEGER, DIMENSION(3) :: ONE
+
+  IF(dim /= 3) THEN
+     PRINT *, 'ERROR: this initialization assumes 3-D field and uses 3-D FFT'
+     STOP
+  END IF
+  IF(MAXVAL(grid(1:dim)) /= 0) THEN
+     PRINT *, 'ERROR: this initialization assumes uniform grid in all 3 directions'
+     STOP
+  END IF
+
+  ONE = 1
+  pi2=pi*2.0_pr
+  volconst=4.0_pr/3.0_pr*pi
+
+  Nxyz_init = 1
+  Nxyz_init(1:dim)=mxyz(1:dim)*2**(j_IC-1)
+
+  IF( iter == 1 ) THEN
+
+     ALLOCATE(uu(Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1,3))
+     ALLOCATE(kxyz(MAXVAL(Nxyz_init)+2,3))
+     IF( ANY(MOD(MOD(Nxyz_init(1:dim),nxyz(1:dim)),2*ONE(1:dim))/= 0 ) ) THEN 
+        PRINT *,'Error in randspec(), mod(mod(Nxyz_init,nxyz)),2) /= 0 '
+        PRINT *,' mod(mod(Nxyz_init,nxyz)) =', MOD(MOD(Nxyz_init(1:dim),nxyz(1:dim)),2*ONE(1:dim))
+        PRINT *,' Exiting ... '
+        STOP
+     END IF
+
+     kxyz=0.0_pr
+     idim = 1  ! x-direction - real transfrom 
+     DO i=1,Nxyz_init(idim)/2+1
+        kxyz(2*i-1,idim)=REAL(i-1)!*pi2/Lxyz_init(idim)
+        kxyz(2*i,idim)=kxyz(2*i-1,idim)
+     END DO
+     DO idim = 2, 3
+        DO j=1,Nxyz_init(idim)/2
+           kxyz(j,idim)=REAL(j-1)!*pi2/Lxyz_init(idim)
+           kxyz(j+Nxyz_init(idim)/2+1,idim)=(REAL(j)-REAL(Nxyz_init(idim))/2.0_pr)!*pi2/Lxyz_init(idim)
+        END DO
+        kxyz(Nxyz_init(idim)/2+1,idim)=REAL(Nxyz_init(idim))/2.0_pr!*pi2/Lxyz_init(idim)
+     END DO
+     
+     SEED(1) = 54321
+     CALL RANDOM_SEED(PUT=SEED(1:1))
+
+     DO k=1,Nxyz_init(3)+1
+        DO j=1,Nxyz_init(2)+1
+           DO i=1,Nxyz_init(1)+2
+              DO m=1,3
+                 CALL RANDOM_NUMBER(const)
+                 CALL RANDOM_NUMBER(const2)
+                 uu(i,j,k,m)=SQRT(-2.0_pr*LOG(const))*SIN(2.0_pr*pi*const2)
+              END DO
+           END DO
+        END DO
+     END DO
+      
+     CALL init_fft(Nxyz_init(1),Nxyz_init(2),Nxyz_init(3),pi2,pi2,pi2,.FALSE.)
+!     CALL init_fft(Nxyz_init(1),Nxyz_init(2),Nxyz_init(3),&
+!                   xyzlimits(2,1)-xyzlimits(1,1),xyzlimits(2,2)-xyzlimits(1,2),&
+!                   xyzlimits(2,3)-xyzlimits(1,3),.FALSE.)
+     
+     DO k=1,Nxyz_init(3)
+        DO j=1,Nxyz_init(2)
+           DO i=1,Nxyz_init(1)/2+1
+              kmagE2=kxyz(2*i-1,1)**2+kxyz(j,2)**2+kxyz(k,3)**2
+              IF (kmagE2<0.00000001_pr) THEN
+                 kmagE2=9999999999.0_pr
+              END IF
+              const=(kxyz(2*i,1)*uu(2*i,j,k,1)+kxyz(j,2)*uu(2*i,j,k,2)+kxyz(k,3)*uu(2*i,j,k,3))/kmagE2
+              uu(2*i,j,k,1)=uu(2*i,j,k,1)-const*kxyz(2*i,1)
+              uu(2*i,j,k,2)=uu(2*i,j,k,2)-const*kxyz(j,2)
+              uu(2*i,j,k,3)=uu(2*i,j,k,3)-const*kxyz(k,3)
+              const=(kxyz(2*i-1,1)*uu(2*i-1,j,k,1)+kxyz(j,2)*uu(2*i-1,j,k,2)+kxyz(k,3)*uu(2*i-1,j,k,3))/kmagE2
+              uu(2*i-1,j,k,1)=uu(2*i-1,j,k,1)-const*kxyz(2*i-1,1)
+              uu(2*i-1,j,k,2)=uu(2*i-1,j,k,2)-const*kxyz(j,2)
+              uu(2*i-1,j,k,3)=uu(2*i-1,j,k,3)-const*kxyz(k,3)
+
+           END DO
+        END DO
+     END DO
+     CALL ftort(uu(:,:,:,1))
+     CALL ftort(uu(:,:,:,2))
+     CALL ftort(uu(:,:,:,3))
+     sumn=0.0_pr
+     DO k=1,Nxyz_init(3)
+        DO j=1,Nxyz_init(2)
+           DO i=1,Nxyz_init(1)
+              sumn(1)=sumn(1)+uu(i,j,k,1)**2+uu(i,j,k,2)**2+uu(i,j,k,3)**2
+           END DO
+        END DO
+     END DO
+     sumn(1)=sumn(1)/REAL(PRODUCT(Nxyz_init(1:3)))
+     DO k=1,Nxyz_init(3)
+        DO j=1,Nxyz_init(2)
+           DO i=1,Nxyz_init(1)
+              uu(i,j,k,1:3)=SQRT(1.0_pr/sumn(1))*uu(i,j,k,1:3)
+           END DO
+        END DO
+     END DO
+     
+     CALL rtoft(uu(:,:,:,1))
+     CALL rtoft(uu(:,:,:,2))
+     CALL rtoft(uu(:,:,:,3))
+
+     DO knum = 1,2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr),CEILING((REAL(Nxyz_init(2)))/2.0_pr),CEILING((REAL(Nxyz_init(3)))/2.0_pr))
+        r=REAL(knum)
+        num=0
+        sumn=0.0_pr
+        DO k=1,Nxyz_init(3)
+           DO j=1,Nxyz_init(2)
+              DO i=1,Nxyz_init(1)/2+1
+                 kmag=SQRT(kxyz(2*i-1,1)**2+kxyz(j,2)**2+kxyz(k,3)**2)
+                 IF ((knum==1 .AND. kmag<=0.5_pr) .OR. (kmag>r-0.5_pr .AND. kmag<=r+0.5_pr)) THEN
+                    num=num+1
+                    DO m=1,3
+                       sumn(m)=sumn(m)+uu(2*i-1,j,k,m)**2+uu(2*i,j,k,m)**2
+                    END DO
+                 END IF
+              END DO
+           END DO
+        END DO
+        sumn(1:3)=sumn(1)+sumn(2)+sumn(3)
+        sumn(7)=REAL(num)
+        DO m=1,3
+           IF (sumn(m)<0.0000001_pr) THEN
+              sumn(m)=9999999999.0_pr
+           END IF
+        END DO
+        !  Ssums(knum)=sumn(7)
+        DO m=1,3
+           Cvals(m)=2.0_pr*sumn(7)/(volconst*((r+0.5_pr)**3-(r-0.5_pr)**3)*sumn(m))
+        END DO
+        IF (knum==1) THEN
+           DO m=1,3
+              Cvals(m)=2.0_pr*sumn(7)/(volconst*((1.5_pr)**3)*sumn(m))
+           END DO
+        END IF
+        IF (r>KMAX) THEN
+           Cvals(:)=0.0_pr
+        END IF
+        !  espec(knum)=32.0_pr/3.0_pr*SQRT(2.0_pr/pi)*r**4/k0**5*EXP(-2*(r/k0)**2)
+        espec=r**4/k0**5*EXP(-2*(r/k0)**2)
+        !  END DO
+        DO k=1,Nxyz_init(3)
+           DO j=1,Nxyz_init(2)
+              DO i=1,Nxyz_init(1)/2+1
+                 kmag=SQRT(kxyz(2*i-1,1)**2+kxyz(j,2)**2+kxyz(k,3)**2)
+                 IF ((knum==1 .AND. kmag<=0.5_pr) .OR. (kmag>r-0.5_pr .AND. kmag<=r+0.5_pr)) THEN
+                    uu(2*i-1,j,k,1)=uu(2*i-1,j,k,1)*SQRT(espec*Cvals(1))
+                    uu(2*i,j,k,1)=uu(2*i,j,k,1)*SQRT(espec*Cvals(1))
+                    uu(2*i-1,j,k,2)=uu(2*i-1,j,k,2)*SQRT(espec*Cvals(2))
+                    uu(2*i,j,k,2)=uu(2*i,j,k,2)*SQRT(espec*Cvals(2))
+                    uu(2*i-1,j,k,3)=uu(2*i-1,j,k,3)*SQRT(espec*Cvals(3))
+                    uu(2*i,j,k,3)=uu(2*i,j,k,3)*SQRT(espec*Cvals(3))
+                 END IF
+              END DO
+           END DO
+        END DO
+     END DO
+     
+     CALL ftort(uu(:,:,:,1))
+     CALL ftort(uu(:,:,:,2))
+     CALL ftort(uu(:,:,:,3))
+     
+     sumn(1)=0.0_pr
+     DO k=1,Nxyz_init(3)
+        DO j=1,Nxyz_init(2)
+           DO i=1,Nxyz_init(1)
+              sumn(1)=sumn(1)+uu(i,j,k,1)**2+uu(i,j,k,2)**2+uu(i,j,k,3)**2
+           END DO
+        END DO
+     END DO
+     sumn(1)=sumn(1)/REAL(Nxyz_init(1)*Nxyz_init(2)*Nxyz_init(3))/2.0_pr/KE
+     DO k=1,Nxyz_init(3)
+        DO j=1,Nxyz_init(2)
+           DO i=1,Nxyz_init(1)
+              uu(i,j,k,1:3)=SQRT(1.0_pr/sumn(1))*uu(i,j,k,1:3)
+           END DO
+        END DO
+     END DO
+    
+ 
+  END IF !done reading in file for iter == 1
+
+
+  IF (  nxyz(1) > Nxyz_init(1)  .or. &
+       nxyz(2) > Nxyz_init(2)  .or. &
+       nxyz(3) > Nxyz_init(3) ) THEN
+
+     !
+     ! we have used all the input data we can so set iter to -1
+     ! (which will cause the memory to be deallocated below)
+     !
+     iter = -1
+  ELSE
+
+
+     !
+     ! Calculate the offsets to put the data into the u array
+     !
+
+     offset(1:3) = Nxyz_init(1:dim)/nxyz(1:dim)
+
+     ! Save the field into the flat u array that will be used in the rest
+     ! of the code
+
+     !Assumes 3-D inital data field
+     CALL get_indices_and_coordinates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), (/1,j_lev/), &
+            j_lev, nloc, i_arr, indx_loc,deriv_lev_loc)
+     DO k = 1, nloc
+        u(i_arr(k),1) = uu(offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1,1)
+        u(i_arr(k),2) = uu(offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1,2)
+        u(i_arr(k),3) = uu(offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1,3)
+     END DO
+  END IF
+  PRINT *,' in read_init iter = ', iter
+!  PRINT *,'at 1'
+!  pause
+  IF( iter == -1 ) THEN
+ 	    DEALLOCATE(uu)
+        PRINT *,'DEALLOCATE(uu) '
+  END IF
+
+  END SUBROUTINE randspecU
+
+END MODULE random_spectra_init
+
 MODULE user_case
   !
   ! Case isotropic decaying turbulence
   ! Dan Goldstein 11/30/2004
   ! Updated for use with Crank Nicholson time integration format 3/10/2005, Dan Goldstein
+  ! Linear forcing 06/26/2007
 
   USE precision
   USE elliptic_vars
@@ -38,6 +310,8 @@ MODULE user_case
   INTEGER n_var_modVel     ! location of velocity magnitude
 
   LOGICAL   :: adaptMagVort, adaptNormS, adaptMagVel
+
+  REAL (pr) :: Cf
 
 CONTAINS
 
@@ -139,6 +413,7 @@ CONTAINS
     n_var_interpolate(1:n_integrated,0) = .TRUE. 
 
     !Variables that need to be interpoleted to new adapted grid at each time step
+    n_var_interpolate(1:n_var_pressure,0) = .TRUE. 
     n_var_interpolate(1:n_var_pressure,1) = .TRUE. 
 
     !
@@ -205,6 +480,7 @@ CONTAINS
   ! read variables from input file for this user case 
   !
   SUBROUTINE  user_read_input()
+    USE random_spectra_init
     IMPLICIT NONE
 
   call input_real ('nu',nu,'stop', &
@@ -218,6 +494,23 @@ CONTAINS
 
    call input_logical ('adaptMagVel',adaptMagVel,'stop', &
        '  adaptMagVel, Adapt on the magnitude of velocity')
+
+   Cf = 0.0_pr
+   call input_real ('Cf',Cf,'default', &
+       ' Cf: linear forcing coefficient')
+
+   k0 = 4.0_pr
+   call input_real ('k0',k0,'default', &
+       ' k0: wavenumber for the peak of the energy spectrum')
+   
+   Kmax=1.0_pr
+   call input_real ('Kmax',Kmax,'default', &
+       ' Kmax*K_Nyquist: wavenumber cut-off for spectrum initialization')
+   Kmax = Kmax*REAL(MINVAL(mxyz)*2**(j_IC-1)/2,pr)
+
+   KE = 5.E2_pr
+   call input_real ('KE',KE,'default', &
+       ' KE: average kinetic energy')
 
   END SUBROUTINE  user_read_input
 
@@ -241,25 +534,31 @@ CONTAINS
 
     ! There is no exact solution
 
-
-
   END SUBROUTINE  user_exact_soln
 
-  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt)
+  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
+    USE random_spectra_init
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
+    INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
 
     INTEGER :: i !TEST
 
-
-    !
-    ! Initial conditions read from DNS data file whos name is supplied in the input file
-    ! 
-    !u = 0.0_pr !TESTING
-    ! u(1,:) = 1
+	!add or overtise teh values in the fileds
+    IF (IC_restart ) THEN !in the case of restart
+	   !if restarts - DO NOTHING
+    ELSE IF (IC_from_file) THEN  ! Initial conditions read from data file 
+       !
+	   ! Modify appropriate values
+       ! 
+       u(:,n_var_pressure) = 1.0_pr
+    ELSE !initialization from random field
+       CALL randspecU(iter)
+       u(:,n_var_pressure) = 0.0_pr
+    END IF
 
   END SUBROUTINE user_initial_conditions
 
@@ -383,13 +682,13 @@ CONTAINS
    !
     ! Find 2nd deriviative of u.  d( du ) 
     !
-    IF ( TYPE_DB == DB_TYPE_WRK ) THEN
+    IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN
        DO ie = 1, ne_local
           CALL c_diff_fast(du(ie,1:nlocal,1:dim), &
                d2u((ie-1)*dim+1:ie*dim,1:nlocal,1:dim), du_dummy((ie-1)*dim+1:ie*dim,1:nlocal,1:dim), &
                jlev, nlocal, meth2, 10, dim, 1, dim )
        END DO
-    ELSE !db
+    ELSE !db_lines
 
        ! Load du  into db
        DO ie=1,ne_local		
@@ -555,7 +854,7 @@ CONTAINS
           shift=(ie-1)*ng
           !CALL c_diff_fast(u_integrated(shift+1:shift+ng), du, d2u, j_lev, ng, 1, 11, 1, 1, 1)
           user_rhs(shift+1:shift+ng) = - (u_integrated(:,1)+Umn(1))*du(ie,:,1) - &
-               (u_integrated(:,2)+Umn(2))*du(ie,:,2) + nu*SUM(d2u(ie,:,:),2) - dp(:,ie)
+               (u_integrated(:,2)+Umn(2))*du(ie,:,2) + nu*SUM(d2u(ie,:,:),2) - dp(:,ie) + Cf*u_integrated(:,ie)
        END DO
     ELSE IF (dim==3) THEN
        DO ie = 1, 3
@@ -563,7 +862,7 @@ CONTAINS
           !CALL c_diff_fast(u_integrated(shift+1:shift+ng), du, d2u, j_lev, nwlt, 1, 11, 1, 1, 1)
           user_rhs(shift+1:shift+ng) = - (u_integrated(:,1)+Umn(1))*du(ie,:,1) - (u_integrated(:,2)+Umn(2))*du(ie,:,2) - &
                (u_integrated(:,3)+Umn(3))*du(ie,:,3) &
-               + nu*SUM(d2u(ie,:,:),2) - dp(:,ie)
+               + nu*SUM(d2u(ie,:,:),2) - dp(:,ie) + Cf*u_integrated(:,ie)
 
           !PRINT *,'user_rhs ie MINMAX(user_rhs(shift+1:shift+ng))', ie, &
           !  MINVAL( user_rhs(shift+1:shift+ng)), MAXVAL(user_rhs(shift+1:shift+ng))
@@ -576,7 +875,6 @@ CONTAINS
 
 
     !--Set operator on boundaries
-	!Oleg this needs to be removed,. old feature
     IF(SUM(nbnd) /= 0) CALL user_algebraic_BC_rhs (user_rhs, ne, ng, j_lev)
   
 END FUNCTION user_rhs
@@ -598,14 +896,14 @@ END FUNCTION user_rhs
     REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
     !Find batter way to do this!! du_dummy with no storage..
 
-    IF ( TYPE_DB == DB_TYPE_WRK )THEN 
+    IF ( TYPE_DB .NE. DB_TYPE_LINES )THEN 
        ! find 1st and 2nd deriviative of u and
        CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
 
        ! find only first deriviativ e  u_prev_timestep
        CALL c_diff_fast(u_prev, du(ne+1:2*ne,:,:), du_dummy(1:ne,:,:), j_lev, ng, meth, 10, ne , 1, ne )
 
-    ELSE !db
+    ELSE !db_lines
 
        ! Load u and u_prev_timestep in to db
        ! update the db from u
@@ -639,7 +937,8 @@ END FUNCTION user_rhs
                nu*SUM(d2u(ie,:,:),2)
 
           !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
-          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - u(:,1)*du(ne+ie,:,1) - u(:,2)*du(ne+ie,:,2) 
+          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - u(:,1)*du(ne+ie,:,1) - u(:,2)*du(ne+ie,:,2) &
+                              + Cf*u(:,ie)
        END DO
     ELSE IF (dim==3) THEN
        DO ie = 1, 3
@@ -652,7 +951,7 @@ END FUNCTION user_rhs
 
           !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
           user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - u(:,1)*du(ne+ie,:,1) - u(:,2)*du(ne+ie,:,2) &
-               - u(:,3)*du(ne+ie,:,3)
+               - u(:,3)*du(ne+ie,:,3) + Cf*u(:,ie)
        END DO
        
        IF(sgsmodel /= 0) CALL SGS_Drhs (user_Drhs, u, u_prev, du, d2u, meth)
@@ -689,7 +988,7 @@ END FUNCTION user_rhs
 
           !CALL c_diff_diag(u(shift+1:shift+ng), du, d2u, j_lev, ng, meth, meth, 11)
           user_Drhs_diag(shift+1:shift+ng) = - (u_prev_timestep(1:ng)+Umn(1))*du(:,1) -&
-               (u_prev_timestep(ng+1:2*ng)+Umn(2))*du(:,2) + nu*SUM(d2u,2)
+               (u_prev_timestep(ng+1:2*ng)+Umn(2))*du(:,2) + nu*SUM(d2u,2) + Cf
 
           !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
           user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie,:,ie)
@@ -701,7 +1000,7 @@ END FUNCTION user_rhs
           !CALL c_diff_diag(u(shift+1:shift+ng), du, d2u, j_lev, ng, meth, meth, 11)
           user_Drhs_diag(shift+1:shift+ng) = - (u_prev_timestep(1:ng)+Umn(1))*du(:,1) -&
                (u_prev_timestep(ng+1:2*ng)+Umn(2))*du(:,2) - &
-               (u_prev_timestep(2*ng+1:3*ng)+Umn(3))*du(:,3) + nu*SUM(d2u,2)
+               (u_prev_timestep(2*ng+1:3*ng)+Umn(3))*du(:,3) + nu*SUM(d2u,2) + Cf
 
           !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
           user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie,:,ie)
@@ -732,19 +1031,55 @@ END FUNCTION user_rhs
 !    USE misc_vars
 !    USE fft_module
 !    USE spectra_module
+    USE vector_util_mod
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
     INTEGER , INTENT (IN) :: j_mn 
     INTEGER , INTENT (IN) :: startup_flag
     CHARACTER (LEN=256)  :: filename
     ! CHARACTER (LEN=256)             :: file_out
-    INTEGER outputfileUNIT
+    INTEGER outputfileUNIT, idim
     REAL (pr) :: area !area of domain to normalize dA
     REAL (pr) :: ttke
     INTEGER count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask
     LOGICAL , SAVE :: start = .TRUE.
-
+    REAL (pr), DIMENSION (1:nwlt,6) :: S_ij 
+    REAL (pr), DIMENSION (1:nwlt) :: Smod 
+    REAL (pr) :: resolved_diss_av, KE_av, Cf0
+    REAL (pr) :: lambda, uprime, duprime, Ret, t_eddy_turnover
+	REAL (pr), DIMENSION (nwlt,2) :: utst
+    REAL (pr), DIMENSION (1:nwlt,dim) :: dv, d2v
+    
     !USER may define additional statistics ouutput here.
+
+    Smod = 0.0_pr
+    DO idim = 1,dim
+       Smod = Smod+u(:,idim)**2
+    END DO
+    uprime =SQRT(SUM( dA*Smod)/sumdA/3.0_pr)
+    KE_av = 0.5_pr*SUM( dA*Smod)/sumdA
+
+    CALL Sij( u(1:nwlt,1:dim) ,nwlt, S_ij(:,1:6), Smod, .FALSE. )
+    !S_ij=1.0_pr
+
+    resolved_diss_av = SUM( dA*nu* Smod**2 )/sumdA
+    Smod = 0.0_pr
+    DO idim = 1,dim
+       Smod = Smod+S_ij(:,idim)**2
+    END DO
+    duprime =SQRT(SUM( dA*Smod)/sumdA/3.0_pr)
+    lambda = uprime/duprime
+    Ret = uprime * lambda / nu
+    t_eddy_turnover = uprime**2/resolved_diss_av
+
+    Cf0= 0.5*resolved_diss_av/KE_av
+    WRITE(*,'(" ")')
+    WRITE(*,'("****************** Turbulence Statistics on the Fly *******************")')
+    WRITE(*,'("*  Re_taylor=",E12.5," t_eddy_turnover=",E12.5," t=",E12.5," *")') Ret,t_eddy_turnover,t
+    WRITE(*,'("*  <DISS>=",E12.5," <KE>=",E12.5," <Cf>=",E12.5,12x,"*")') resolved_diss_av, KE_av, Cf0
+    WRITE(*,'("***********************************************************************")')
+    WRITE(*,'(" ")')
+    PRINT *, 'Re_taylor=',Ret
 
   END SUBROUTINE user_stats
 
@@ -796,7 +1131,7 @@ END FUNCTION user_rhs
        ! s(:,5) = s_13
        ! s(:,6) = s_23
        IF( adaptNormS ) THEN
-          CALL Sij( u(:,1:dim) ,nwlt, tmp(:,1:6), u(:,n_var_modSij) )
+          CALL Sij( u(:,1:dim) ,nwlt, tmp(:,1:6), u(:,n_var_modSij), .TRUE. )
        END IF
 
        ! Calculate the magnitude of velocity
@@ -960,6 +1295,19 @@ END FUNCTION user_rhs
     IF(sgsmodel /= 0) CALL sgs_force ( u, nlocal)
     
   END SUBROUTINE user_sgs_force
+
+  FUNCTION user_sound_speed (u, neq, nwlt)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nwlt, neq
+    REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
+    REAL (pr), DIMENSION (nwlt) :: user_sound_speed
+
+    !user_sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
+    !       ( u(:,4)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
+
+    user_sound_speed(:) = 0.0_pr
+
+  END FUNCTION user_sound_speed
 
 END MODULE user_case
 

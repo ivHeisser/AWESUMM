@@ -1,26 +1,50 @@
 # local test parameters
-#
 # this file is sourced by the scripts RUN*.sh, so
 # beware of syntax and comment what you need not
 
 # ------------------------------------------------------------------
 # perform "traditional testing" through RUN_2.sh for that test case
 # required: rules.inp, base.inp
-DO_RUN_2="yes"                 # perform the test
+DO_RUN_2="yes"                  # perform the test
+ DO_RESTART_2="yes"             # test restart
+ DO_RESTARTIC_2="yes"           # test restart as IC
+
+# 10 action markers (0/1) used in compare_results.sh called from RUN_2
+ COMPARE_RESULTS_2="1 1 1   1 0  1 0 0   1 0"
+# 1    (exact solution) compare saved good solution to full run
+# 2    (exact solution) compare saved good solution to restart
+# 3    (exact solution) compare saved good solution to restart from IC file in restart format
+# 4    (exact solution) compare full run to restart
+# 5    (exact solution) compare full run to restart from IC file in restart format
+# 6    (*.res file) compare saved good to full run, diff/comparator
+# 7    (*.res file) compare saved good to restart, diff/comparator
+# 8    (*.res file) compare saved good to restart from IC file in restart format, diff/comparator
+# 9    (*.res file) compare full run to restart, diff/comparator
+# 10   (*.res file) compare full run to restart from IC file in restart format, diff/comparator
+
+  DB_GOOD="db_wrk"               # good saved solution exists for that base
+  RES_GOOD=".0006.res"           # good saved results
+  L1_CT="1.0e-5"                 # L1 norm comparator treshold
+
+  # degrade accuracy while comparing exact solutions for db_tree
+  ALLOW_ACCURACY_CHANGE="yes"
+
+# action markers (0/1) used in compare_dbs.sh called from RUN_2
+ COMPARE_DBS_2="1 1 1 1"
+#      (exact solution) compare full runs
+#      (exact solution) compare restarts
+#      (exact solution) compare restarts from IC file in restart format
+#      (*.res file) compare full runs, diff/comparator
 
 
 # ------------------------------------------------------------------
 # perform "numerous testing" through RUN_3.sh for that test case
 # required: numerous_input_rules_parameters.txt, base.inp
 DO_RUN_3="yes"                 # perform the test
- DO_RUN_CASE="yes"              # test running
- DO_RESTART_CASE="yes"          # test restarting
-  RES_RESTART=".0002.res"        # point of restart
- MAX_SINGLE_RUN_TIME=500        # maximum run time for a process
- RUN_TIME_CHECK=2               # wait time granularity
- DO_COMPARE_EXACT="yes"         # run compare_results.sh with parameters:
- DO_COMPARE_DBS="yes"           # run compare_dbs.sh with parameters:
-  DB_GOOD="db_wrk"               # good saved solution exists for that base
-  RES_GOOD=".0006.res"           # good saved results
-  L1_CT="1.0e-3"                 # L1 norm comparator treshold
+ DO_RESTART_3="yes"             # test restarting
+ RES_RESTART_3=".0002.res"     # point of restart
+ MAX_SINGLE_RUN_TIME_3=900    # maximum run time for a process (in seconds)
+ RUN_TIME_CHECK_3=2           # wait time granularity
+ COMPARE_RESULTS_3="0 0 0   1 0  0 0 0   1 0"
+ COMPARE_DBS_3="1 1 0 1"
 

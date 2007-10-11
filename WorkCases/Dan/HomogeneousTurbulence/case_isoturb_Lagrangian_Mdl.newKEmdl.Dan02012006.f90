@@ -380,12 +380,13 @@ CONTAINS
 
   END SUBROUTINE  user_exact_soln
 
-  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt)
+  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
     USE precision
     USE pde
     USE share_consts
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
+    INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
@@ -410,12 +411,13 @@ CONTAINS
   END SUBROUTINE user_initial_conditions
 
 
-!  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl)
+!  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, iter)
 !    USE precision
 !    USE pde
 !    USE share_consts
 !    IMPLICIT NONE
 !    INTEGER, INTENT (IN) :: nlocal, ne_local
+!    INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
 !    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
 !   REAL (pr)  :: scl(1:n_var)
 !    REAL (pr), INTENT (IN) :: t_local
@@ -1448,7 +1450,7 @@ CONTAINS
        ! s(:,5) = s_13
        ! s(:,6) = s_23
 	   IF( adaptNormS ) THEN
-          CALL Sij( u(:,1:dim) ,nwlt, tmp(:,1:6) )
+          CALL Sij( u(:,1:dim) ,nwlt, tmp(:,1:6), .TRUE. )
        
           u(:,n_var_modSij) = SQRT( ( tmp(:,1)**2.0_pr + tmp(:,2)**2.0_pr + tmp(:,3)**2.0_pr)  + &
               2.0_pr*(tmp(:,6)**2.0_pr + tmp(:,5)**2.0_pr + tmp(:,6)**2.0_pr) )

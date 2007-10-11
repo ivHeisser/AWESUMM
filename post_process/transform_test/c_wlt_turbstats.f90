@@ -17,7 +17,7 @@ PROGRAM wavelet_transform_test
   REAL (pr), DIMENSION (:), POINTER :: scl
   INTEGER   :: i
   LOGICAL :: new_grid
-  INTEGER :: j_lev_old, j_mn_init, j_filt
+  INTEGER :: j_lev_old, j_filt
 
   INTEGER :: trnsf_type
   INTEGER ::  nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low 
@@ -137,7 +137,7 @@ PROGRAM wavelet_transform_test
   !-------------------------------------------------------------------------------------------------
   PRINT *, 'init_DB()----------------------------------------------------------------'
   CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
-       j_lev_old, j_lev, j_mn_init, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE. )
+       j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE. )
 
   PRINT *, 'c_wlt_trns_mask()--------------------------------------------------------'
   CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&

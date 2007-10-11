@@ -24,7 +24,9 @@ MODULE Brinkman_penalization
   USE additional_nodes
   USE wlt_FWH
 
-  REAL (pr) :: nita, delta_n, Re, k_init,omega_init
+  REAL (pr) :: Re, k_init, omega_init
+  REAL (pr), DIMENSION (2) :: cyl_shift, cyl_radius,cyl_center
+  REAL (pr):: delta_obstacle, nita
 
 CONTAINS
 
@@ -49,13 +51,13 @@ CONTAINS
   REAL (pr), DIMENSION (ng,2) :: dFx, dDum 
 
 ! for omega velue inside the obstacle
-  REAL (pr) ::  omega_wall
+  REAL (pr) ::  omega_wall, delta_n
 
   delta_n=MAX( (xyzlimits(2,1)-xyzlimits(1,1))/REAL(mxyz(1)*2**7,pr), (xyzlimits(2,2)-xyzlimits(1,2))/REAL(mxyz(2)*2**7,pr) )
 
   omega_wall =60.0_pr/0.075_pr/(Re*delta_n)**2 
 
-   obstacle = Brinkman_obstacle (nwlt)
+   obstacle = Brinkman_obstacle (nwlt, told)
 
    uh(1:ng,1:ne)=u_integrated(1:ng,1:ne)
      rho(1:ng) = uh(1:ng,1)
@@ -67,25 +69,35 @@ CONTAINS
      press(1:ng)   = (gamma-1.0_pr)*(e-0.5_pr*rho*(Ux**2+Uy**2)-rho*kerg)
      TT(1:ng)  = press*gamma/rho
 
+     ! x momentum
      Fx = uh(1:nwlt,2)
-     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+     !CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
      user_rhs(ng+1:2*ng) = user_rhs(ng+1:2*ng) -obstacle(1:ng)*Ux(1:ng)/nita
 
 
+     ! ng = number of grid points
+     ! The first equation is solved from 1 to ng (continuity) 
+     ! The 2nd equation is solved from ng+1 to 2*ng (x momentum)
+     ! The 3rd equation is solved from 2*ng+1 to 3*ng (y momentum)
+
+     ! y momentum
      Fx = uh(1:nwlt,3)
-     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+     !CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
      user_rhs(2*ng+1:3*ng) = user_rhs(2*ng+1:3*ng) -obstacle(1:ng)*Uy(1:ng)/nita
 
+     ! Energy
      Fx = uh(1:nwlt,4)
-     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+     !CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
      user_rhs(3*ng+1:4*ng) = user_rhs(3*ng+1:4*ng)- obstacle(1:ng)*(TT(1:ng)-1.0_pr)/nita 
 
+     ! k
      Fx = uh(1:nwlt,5)
-     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+     !CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
      user_rhs(4*ng+1:5*ng) = user_rhs(4*ng+1:5*ng)- obstacle(1:ng)*(kerg(1:ng)-k_init)/nita 
 
+     ! omega
      Fx = uh(1:nwlt,6)
-     CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
+     !CALL c_diff_fast (Fx, dFx, dDum, j_lev, nwlt, 1, 11,1,1,1)
      user_rhs(5*ng+1:6*ng) = user_rhs(5*ng+1:6*ng)- obstacle(1:ng)*(omega(1:ng)-omega_wall)/nita 
 
    END SUBROUTINE Brinkman_rhs
@@ -117,16 +129,16 @@ CONTAINS
   REAL (pr), DIMENSION (ng,2) :: dFx, dDum
   REAL (pr), DIMENSION (ng,2) :: dUx_b, dUy_b  
 
-   obstacle = Brinkman_obstacle (nwlt)
+   obstacle = Brinkman_obstacle (nwlt, told)
 
-    IF ( TYPE_DB == DB_TYPE_WRK ) THEN
+    IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN
        ! find 1st and 2nd deriviative of u and
        CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
 !du(1:ne,:,:) = dub(1:ne,:,:) 
        ! find only first deriviative  u_prev_timestep
        CALL c_diff_fast(u_prev, du(ne+1:2*ne,:,:), du_dummy(1:ne,:,:), j_lev, ng, meth, 10, ne , 1, ne )
 
-    ELSE !db
+    ELSE !db_lines
        ! Load u and u_prev_timestep in to db
        ! update the db from u
        ! u(:, mn_var:mx_var) -> db%u(db_offset:mx_var-mn_var+1)
@@ -219,7 +231,7 @@ CONTAINS
   REAL (pr), DIMENSION (ng) :: obstacle
 
 
-   obstacle = Brinkman_obstacle (nwlt)
+   obstacle = Brinkman_obstacle (nwlt, told)
 
 
     CALL c_diff_diag(du, du2,j_lev,ng,meth,meth,11)
@@ -248,29 +260,38 @@ CONTAINS
   END SUBROUTINE Brinkman_Drhs_diag
 
 
-!!$  FUNCTION user_obstacle (nlocal, t_local ) ! in future release
-  FUNCTION Brinkman_obstacle (nlocal)
+  FUNCTION Brinkman_obstacle (nlocal, t_local ) ! in future release
+!!$  FUNCTION Brinkman_obstacle (nlocal)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
-!!$    REAL (pr), INTENT (IN) :: t_local ! in future release
+    REAL (pr), INTENT (IN) :: t_local ! in future release
     REAL (pr), DIMENSION (nlocal) :: Brinkman_obstacle
+    REAL (pr) :: amp, omega_shed
 !
 !  Create field object here, 1 inside and 0 outside
 !
 
 !    user_obstacle = 0.0_pr
 
-   Brinkman_obstacle = 0.5_pr*(1.0_pr+TANH(-( SQRT(x(:,1)**2  &
-        + x(:,2)**2) - 0.5_pr)/1.0e-2_pr )) 
+!!$   Brinkman_obstacle = 0.5_pr*(1.0_pr+TANH(-( SQRT(x(:,1)**2  &
+!!$        + x(:,2)**2) - 0.5_pr)/1.0e-2_pr )) 
+!!$
+!!$!   Brinkman_obstacle = 0.5_pr*(1.0_pr+TANH(-( SQRT((x(:,1)-cyl_center(1))**2  &
+!!$!        + (x(:,2)-cyl_center(2))**2) - cyl_radius(1))/delta_obstacle )) 
+!!$
+!!$!        +0.5_pr*(1.0_pr+TANH(-( SQRT((x(:,1)-cyl_center(1)-cyl_shift(1))**2  &
+!!$!        + (x(:,2)-cyl_center(2)-cyl_shift(2))**2) - cyl_radius(2))/delta_obstacle ))
 
-!   Brinkman_obstacle = 0.5_pr*(1.0_pr+TANH(-( SQRT((x(:,1)-cyl_center(1))**2  &
-!        + (x(:,2)-cyl_center(2))**2) - cyl_radius(1))/delta_obstacle )) 
-
-!        +0.5_pr*(1.0_pr+TANH(-( SQRT((x(:,1)-cyl_center(1)-cyl_shift(1))**2  &
-!        + (x(:,2)-cyl_center(2)-cyl_shift(2))**2) - cyl_radius(2))/delta_obstacle ))
-
- END FUNCTION Brinkman_obstacle
-
+    amp = 0.1_pr*cyl_radius(1)
+    omega_shed = 100_pr
+    
+    Brinkman_obstacle = 0.5_pr*(1.0_pr+TANH(-( SQRT((x(:,1)-cyl_center(1))**2  &
+         + (x(:,2)-cyl_center(2)-amp*SIN(omega_shed*told))**2) - cyl_radius(1))/delta_obstacle ))  &
+         +0.5_pr*(1.0_pr+TANH(-( SQRT((x(:,1)-cyl_center(1)-cyl_shift(1))**2  &
+         + (x(:,2)-cyl_center(2)-cyl_shift(2))**2) - cyl_radius(2))/delta_obstacle ))
+    
+  END FUNCTION Brinkman_obstacle
+  
 
 END MODULE Brinkman_penalization
 
@@ -419,14 +440,14 @@ CONTAINS
   sigma_f = damping_f(ng)
 
 
-    IF ( TYPE_DB == DB_TYPE_WRK ) THEN
+    IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN
        ! find 1st and 2nd deriviative of u and
        CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
 !du(1:ne,:,:) = dub(1:ne,:,:) 
        ! find only first deriviative  u_prev_timestep
        CALL c_diff_fast(u_prev, du(ne+1:2*ne,:,:), du_dummy(1:ne,:,:), j_lev, ng, meth, 10, ne , 1, ne )
 
-    ELSE !db
+    ELSE !db_lines
        ! Load u and u_prev_timestep in to db
        ! update the db from u
        ! u(:, mn_var:mx_var) -> db%u(db_offset:mx_var-mn_var+1)
@@ -770,14 +791,14 @@ CONTAINS
 
    mu_art = art_vis (nwlt)
 
-    IF ( TYPE_DB == DB_TYPE_WRK ) THEN
+    IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN
        ! find 1st and 2nd deriviative of u and
        CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
 !du(1:ne,:,:) = dub(1:ne,:,:) 
        ! find only first deriviative  u_prev_timestep
        CALL c_diff_fast(u_prev, du(ne+1:2*ne,:,:), du_dummy(1:ne,:,:), j_lev, ng, meth, 10, ne , 1, ne )
 
-    ELSE !db
+    ELSE !db_lines
        ! Load u and u_prev_timestep in to db
        ! update the db from u
        ! u(:, mn_var:mx_var) -> db%u(db_offset:mx_var-mn_var+1)
@@ -887,11 +908,7 @@ MODULE user_case
   !
   INTEGER n_var_pressure  ! start of pressure in u array
   INTEGER n_var_obstacle  ! start of obstacle function in u array
-  REAL (pr) :: delta, radius
-  REAL (pr):: Pra, Prat, sigma
-  REAL (pr), DIMENSION (2) :: cyl_shift, cyl_radius,cyl_center
-  REAL (pr):: delta_obstacle
-
+  REAL (pr) :: Pra, Prat, sigma
   LOGICAL :: Brinkman_active, Freund_active
 
 
@@ -1082,9 +1099,10 @@ CONTAINS
 
   END SUBROUTINE  user_exact_soln
 
-  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt)
+  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
+    INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
@@ -1094,9 +1112,14 @@ CONTAINS
 ! User defined variables
 !
     REAL (pr), DIMENSION (nlocal) :: p
-
-    IF( .NOT. (IC_restart .OR. IC_from_file )) THEN
-
+    
+    IF( IC_from_file ) THEN
+       
+       u(:,5)=(1.e-3_pr*(1.e-5_pr + 0.5_pr * ( 1.0_pr+ &
+            TANH(-2.0_pr*( SQRT(x(:,1)**2+x(:,2)**2) -1.0_pr)))))
+       u(1:nwlt,6)=omega_init
+       
+    ELSE IF( .NOT. (IC_restart .OR. IC_from_file )) THEN
         u(:,1) = 1.0_pr 
         u(:,2) = Mach 
         u(:,3) = 0.0_pr 
@@ -1106,7 +1129,7 @@ CONTAINS
 
         u(:,4) = (u(:,2)**2+u(:,3)**2)/2.0_pr+1.0_pr/gamma/(gamma-1.0_pr)+u(:,5) 
 
-        u(:,n_var_obstacle) = initial_obstacle (nwlt)
+        u(:,n_var_obstacle) = Brinkman_obstacle (nwlt, told)
         
         u(:,n_var_pressure) = (gamma-1.0_pr)* (u(:,4) - 0.5_pr*(u(:,2)**2+u(:,3)**2)/u(:,1))
 
@@ -1355,9 +1378,9 @@ CONTAINS
     !
 	! Find 2nd deriviative of u.  d( du ) 
     !
-	IF ( TYPE_DB == DB_TYPE_WRK ) THEN 
+	IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN 
 		CALL c_diff_fast(du, d2u, du_dummy, jlev, nlocal, meth2, 10, ne_local*dim, 1, ne_local*dim )
-	ELSE !db
+	ELSE !db_lines
 
 		! Load du  into db
 		DO ie=1,ne_local		
@@ -1606,15 +1629,15 @@ CONTAINS
      IF (Brinkman_active) CALL Brinkman_rhs(user_rhs, u_integrated)
      IF (Freund_active)   CALL Freund_rhs(user_rhs, u_integrated)
      CALL art_vis_rhs(user_rhs, u_integrated)
-
-    !--Set operator on boundaries
-    IF(SUM(nbnd) /= 0) CALL user_evolutionary_BC_rhs (user_rhs, ne, ng,j_lev)
-
-  END FUNCTION user_rhs
-
-
-! find Jacobian of Right Hand Side of the problem
-  FUNCTION user_Drhs (u, u_prev, meth)
+     
+     !--Set operator on boundaries
+     IF( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) CALL user_evolutionary_BC_rhs (user_rhs, ne, ng,j_lev)
+     
+   END FUNCTION user_rhs
+   
+   
+   ! find Jacobian of Right Hand Side of the problem
+   FUNCTION user_Drhs (u, u_prev, meth)
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
 	!u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
@@ -1645,14 +1668,14 @@ CONTAINS
   REAL (pr), DIMENSION (nwlt,2) :: dkerg_b, domega_b, dkerg, domega
 
 
-    IF ( TYPE_DB == DB_TYPE_WRK ) THEN
+    IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN
        ! find 1st and 2nd deriviative of u and
        CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
 !du(1:ne,:,:) = dub(1:ne,:,:) 
        ! find only first deriviative  u_prev_timestep
        CALL c_diff_fast(u_prev, du(ne+1:2*ne,:,:), du_dummy(1:ne,:,:), j_lev, ng, meth, 10, ne , 1, ne )
 
-    ELSE !db
+    ELSE !db_lines
        ! Load u and u_prev_timestep in to db
        ! update the db from u
        ! u(:, mn_var:mx_var) -> db%u(db_offset:mx_var-mn_var+1)
@@ -1821,11 +1844,11 @@ CONTAINS
      IF (Freund_active)   CALL Freund_Drhs(user_Drhs, u, u_prev, meth)
      CALL art_vis_Drhs(user_Drhs, u, u_prev, meth)
 
-    IF(SUM(nbnd) /= 0) CALL user_evolutionary_BC_Drhs (user_Drhs, ne, ng,j_lev)
-
-  END FUNCTION user_Drhs
-
-
+     IF( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) CALL user_evolutionary_BC_Drhs (user_Drhs, ne, ng,j_lev)
+     
+   END FUNCTION user_Drhs
+   
+   
 
 
   !
@@ -1929,11 +1952,11 @@ CONTAINS
   END FUNCTION user_chi
 
 
-!!$  FUNCTION initial_obstacle (nlocal, t_local ) ! in future release
-  FUNCTION initial_obstacle (nlocal)
+  FUNCTION initial_obstacle (nlocal, t_local ) ! in future release
+!!$  FUNCTION initial_obstacle (nlocal)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
-!!$    REAL (pr), INTENT (IN) :: t_local ! in future release
+    REAL (pr), INTENT (IN) :: t_local ! in future release
     REAL (pr), DIMENSION (nlocal) :: initial_obstacle
 !
 !  Create field object here, 1 inside and 0 outside
@@ -2001,16 +2024,13 @@ CONTAINS
 
   call input_real ('Re',Re,'stop',' Re: Reynolds Number')
   call input_real ('gamma',gamma,'stop',' gamma: Specific Heat Ratio')
-  call input_real ('delta',delta,'stop',' delta: width of initial condition')
-  call input_real ('radius',radius,'stop',' radius: radius of initial condition')
+  !call input_real ('delta',delta,'stop',' delta: width of initial condition')
+  !call input_real ('radius',radius,'stop',' radius: radius of initial condition')
   call input_real ('Mach',Mach,'stop',' Mach Number')
   call input_real ('Pra',Pra,'stop',' Prantl Number')
   call input_real ('Prat',Prat,'stop',' turbulent Prantl Number')
   call input_real ('sigma',sigma,'stop',' turbulent model parameter')
   call input_real ('nita',nita,'stop',' penalization parameter')
-  call input_real_vector ('cyl_radius',cyl_radius(:),dim,'stop','  ')
-  call input_real_vector ('cyl_center',cyl_center(:),dim,'stop','  ')
-  call input_real ('delta_obstacle',delta_obstacle,'stop',' penalization parameter')
 
   Brinkman_active = .FALSE. ! default value
   call input_logical ('Brinkman_active',Brinkman_active,'default',' for brinlman penalization method')
@@ -2020,6 +2040,17 @@ CONTAINS
 
   call input_real ('k_init',k_init,'stop',' inflow turbulent kinetic energy')
   call input_real ('omega_init',omega_init,'stop',' inflow turbulent omega')
+
+  call input_real_vector ('cyl_radius',cyl_radius,2,'stop', &
+       ' radii of two cylinders')
+
+  call input_real_vector ('cyl_center',cyl_center,2,'stop', &
+       ' location of the center of the first cylinder')
+
+  call input_real_vector ('cyl_shift',cyl_shift,2,'stop', &
+       ' shift for the second cylinder relative to the first')
+
+  call input_real ('delta_obstacle',delta_obstacle,'stop',' penalization parameter')
 
   END SUBROUTINE user_read_input
 
@@ -2043,7 +2074,7 @@ CONTAINS
 ! Calculate pressure
 
 
-   u(:,n_var_obstacle) = initial_obstacle (nwlt)
+   u(:,n_var_obstacle) = Brinkman_obstacle (nwlt, told)
 
   u(:,n_var_pressure) = (gamma-1.0_pr)* (u(:,4) - 0.5_pr* (u(:,2)**2+u(:,3)**2)/u(:,1))
 
@@ -2236,6 +2267,16 @@ SUBROUTINE  user_sgs_force (u_loc, nlocal)
 
 END SUBROUTINE  user_sgs_force
 
+  FUNCTION user_sound_speed (u, neq, nwlt)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nwlt, neq
+    REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
+    REAL (pr), DIMENSION (nwlt) :: user_sound_speed
+
+    !user_sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
+    !       ( u(:,4)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
+
+  END FUNCTION user_sound_speed
 
 END MODULE user_case
 

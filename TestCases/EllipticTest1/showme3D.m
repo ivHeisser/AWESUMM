@@ -39,11 +39,11 @@ cd(local_dir)
 % function pl = c_wlt_3d(file,j_range,eps,bounds,fig_type,plot_type,obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0)
  
 c_wlt_3d( ...
- 'x.' ... %file,
+ 'case_elliptic_poisson.' ... %file,
 , [ 0 20] ...% j_range,
 , 0.0 ...% eps,
 , 0 ...% bounds,
-, 'solution' ...% fig_type,
+, 'coeff' ...% fig_type: 'solution' 'grid' 'coeff'
 , 'contour' ...% plot_type,
 , 'none' ...% obstacle,
 , 0 ...% az,

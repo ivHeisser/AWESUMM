@@ -10,8 +10,10 @@ LINKLIB += -L $(CGNSLIBDIR) -lcgns
 endif
 
 # Define rule to make f90 files
-%.o : ../../%.f90
+%.o : $(TOP)%.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
+%.cc.o : $(TOP)tree-c/%.cxx
+	$(CC) $(CCFLAG) -c $< -o $@
 
 # Define list of all object files to be made
 # fft_util.o
@@ -28,13 +30,18 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		additional_nodes.o \
 		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
                 wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
-		${EOBJ} io_3d.o \
+		${EOBJ} io.cc.o io_3d.o \
 		tree.cc.o interface.cc.o amr.cc.o code_aux.o code1.o
 
-EXEC = $(dir ${CASE})/res2vis_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
+EXEC = $(TOP)$(dir ${CASE})/res2vis_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 
+ifeq ($(LINK),$(FC))
+   LINKFLAGS:=${FFLAGS}
+else
+   LINKFLAGS:=${CCFLAG}
+endif
 res2vis : $(OBJ)
-	$(LINK) $(FFLAGS) $(OBJ) $(LINKLIB) -o $(EXEC)
+	$(LINK) $(LINKFLAGS) $(OBJ) $(LINKLIB) -o $(EXEC)
 
 
 $(OBJ): makefile
@@ -43,7 +50,7 @@ code_aux.o: code_aux.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
 code1.o: code1.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
-user_case.PARAMS.o: $(CASE).PARAMS.f90
+user_case.PARAMS.o: $(TOP)$(CASE).PARAMS.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
 user_case_stubs.o: $(TOP)user_case_stubs.f90
 	$(FC) $(FFLAGS) -c $(TOP)user_case_stubs.f90
@@ -54,19 +61,5 @@ tests:
 clean:
 	@\rm -rf $(CLEANFLS)
 distclean: clean
-	@\rm -rf  */*~  *~ *.vtk *.q *.xyz ParaViewTrace* TEST_LOGS/ results/
+	@\rm -rf $(EXEC) */*~  *~ *.vtk *.q *.xyz ParaViewTrace* TEST_LOGS/ results/
 
-# --- C tree ---
-#CDIR = $(TOP)tree-c/
-#tree.o: $(CDIR)tree.cc $(CDIR)$(XOBJ) $(CDIR)tree.h
-#	$(CC) $(CCFLAG) -c $(CDIR)tree.cc
-#interface.o: $(CDIR)interface.cc $(CDIR)$(XOBJ) $(CDIR)tree.h $(CDIR)interface.h $(CDIR)amr.h
-#	$(CC) $(CCFLAG) -c $(CDIR)interface.cc
-#xx.o: $(CDIR)xx.cc $(CDIR)xx.h
-#	$(CC) $(CCFLAG) -c $(CDIR)xx.cc
-#amr.o:  $(CDIR)tree.cc $(CDIR)interface.cc $(CDIR)amr.cc \
-#	$(CDIR)tree.h  $(CDIR)interface.h  $(CDIR)amr.h
-#	$(CC) $(CCFLAG) -c $(CDIR)amr.cc
-# --- C tree ---
-%.cc.o : $(TOP)tree-c/%.cc
-	$(CC) $(CCFLAG) -c $< -o $@

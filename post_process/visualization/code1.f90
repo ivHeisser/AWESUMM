@@ -1,5 +1,5 @@
-! Convert *.res file into VTK or PLOT3D format for
-! processing with ParaView, VisIt or other software
+! Convert *.res file into VTK, PLOT3D or CGNS format for
+! processing with ParaView, VisIt, Tecplot or other software.
 ! by Alexei Vezolainen
 ! Oct 2006
 PROGRAM res2vis
@@ -14,13 +14,13 @@ PROGRAM res2vis
   USE io_3D_vars                ! DO_READ_ALL_VARS_TRUE
   USE wlt_vars                  ! dim, j_lev, j_mx
   USE code_aux
+  !USE debug_vars  ! debug_level
   IMPLICIT NONE
   
   REAL (pr), DIMENSION (:), POINTER :: scl               ! used in READ_SOLUTION
   INTEGER   :: begin_station_num, end_station_num, &     ! generic numbers in *.res file name
        step_station_num, station_num, &                  ! 
        i, iargc, &
-       ierror, &                           ! status variable
        n_var_i, &                          ! number of integer variables
        db_j_max                            ! maximum level in the tree database
   REAL (pr) :: eps_filter                  ! treshold for the purposes of visualization
@@ -28,7 +28,7 @@ PROGRAM res2vis
        eps_max_level                       ! consider the wavelets up to that level
   
   
-  INTEGER, PARAMETER :: MAXLEN = 256                    ! maximum length of command line argument
+  INTEGER, PARAMETER :: MAXLEN = 512                    ! maximum length of command line argument
   CHARACTER(LEN=FILE_NUM_LEN) :: file_num_str           ! generic file number
   CHARACTER(LEN=MAXLEN) :: input_file_name, &           ! file names
        output_file_name, generic_name, tmp              !
@@ -36,17 +36,23 @@ PROGRAM res2vis
   LOGICAL :: VTK_OUTPUT, PLOT_3D_OUTPUT, &              !
        IS_BINARY, SINGLE_FILE, TRANSFORM_TO_REAL, &     !
        COORD_INTEGER, MAKE_TETRAHEDRA, &                !
-       CGNS_OUTPUT
+       CGNS_OUTPUT, &
+       SAVE_TREE, &                                     ! whether to keep initialization tree or not
+       EXPAND_DATA                                      ! whether to expand data to non-periodic grid
+  
   INTEGER :: itmp                                       ! temporal variable
   REAL*8,ALLOCATABLE :: xx_c(:)                         ! array to pass to C subroutines
   
   
-  
-  
+  !debug_level = 15
+
+  !
+  !-- Read command line arguments
+  !
   IF( iargc() < 2 ) THEN
-     CALL usage
+     CALL usage_res2vis
   ELSE
-     CALL read_file_type (VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, eps_filter, eps_num, &
+     CALL read_file_type_res2vis (VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, eps_filter, eps_num, &
           SINGLE_FILE, input_file_name, output_file_name, generic_name, &
           begin_station_num, end_station_num, step_station_num, &
           eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT)
@@ -57,6 +63,9 @@ PROGRAM res2vis
   !
   DO station_num = begin_station_num, end_station_num, step_station_num
      PRINT *, 'Process station_num ',station_num
+     
+     j_mx      = 0    ! must be zero so that in read_solution if it is still zero it will be
+     !                ! set to j_mx_read (from .res file) for post processing code.
      
      IF ( SINGLE_FILE ) THEN
         CALL read_solution( scl, DO_RESTART_FALSE, TRIM(input_file_name), DO_READ_ALL_VARS_TRUE )
@@ -80,28 +89,50 @@ PROGRAM res2vis
      DO i=1,n_var
         WRITE (*,'("MAXVAL(ABS(u_in (1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
      END DO
-     
+
+     ! filter wavelet coefficients before the transform
+     ! ( operates with indx_DB and u )
+     CALL aux__1 ( n_var, prd, eps_filter, eps_num, eps_max_level )
+ 
+     ! perform inverse wavelet transform if required
+     ! ( make all the required initializations;
+     !   init_DB() will initialize it's own database according to gmake's DB parameter;
+     !   c_wlt_trns_mask() will perform inverse transform;
+     !   DB_finalize() will clean the initialized database if SAVE_TREE is false;
+     !   tree to be saved for DB=db_tree and non-periodic case
+     SAVE_TREE = (TYPE_DB.EQ.DB_TYPE_TREE_C).AND.ALL(prd(1:dim).EQ.0)
+
+     CALL aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE )
+    
+     WRITE (*,'("-------------------------------------------------")')
+     DO i=1,n_var
+        WRITE (*,'("MAXVAL(ABS(u_out(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
+     END DO
+     !PRINT *, 'SAVE_TREE=', SAVE_TREE
+
+
+     ! find maximum level of the data to visualize
+     ! ( it may be different from j_mx )
      db_j_max = 1
      itmp = mxyz(1)
      DO WHILE (itmp.LT.nxyz(1))
         itmp = itmp * 2
         db_j_max = db_j_max + 1
      END DO
-
-
-     ! initialize tree database
-     CALL DB_declare_globals ( mxyz, prd*0, j_mn, db_j_max, dim, n_var, n_var_i, ierror )
-     ! filter wavelet coefficients before the transform
-     CALL aux__1 ( n_var, prd, eps_filter, eps_num, eps_max_level )
-     ! perform inverse wavelet transform if required
-     CALL aux_0 ( TRANSFORM_TO_REAL )
-
-     WRITE (*,'("-------------------------------------------------")')
-     DO i=1,n_var
-        WRITE (*,'("MAXVAL(ABS(u_out(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
-     END DO
-
      
+     ! initialize tree database for AMR building purposes, if required
+     ! ( this tree is the visualization tree,
+     !   differrent from the tree for the inverse transform )
+     
+     ! this is a bug. CGNS does not like using the old tree.
+     SAVE_TREE = .FALSE.! a temporary fix, although still a faint memory problem exists inside write_amr_cgns
+
+
+     IF ( .NOT.SAVE_TREE ) &
+          CALL DB_declare_globals ( mxyz, prd*0, j_mn, db_j_max, dim, n_var, n_var_i )
+     
+     ! set variable names and real coordinates
+     ! ( inside visualization tree )
      itmp = 0                                  ! xx(0:MAXVAL(nxyz),1:dim)
      IF (COORD_INTEGER) itmp = 1
      DO i=1,dim
@@ -112,13 +143,28 @@ PROGRAM res2vis
         CALL DB_amr_set_variable_name ( i, &
              TRIM(ADJUSTL(u_variable_names(i))), LEN(TRIM(ADJUSTL(u_variable_names(i)))) )
      END DO
+
+     !CALL clean_id_DB(list_sig)
      
-     
-     ! add all significant nodes and make the data non-periodic
-     CALL aux_1 ( n_var, prd, eps_max_level, db_j_max )
+     ! add all significant nodes;
+     ! make the data non-periodic if EXPAND_DATA is true;
+     ! filter high level nodes if required
+     ! ( uses indx_DB and visualization tree,
+     !   last argument: store function values (0) or iwlt number (1) inside visualization tree )
+     EXPAND_DATA = ANY(prd(1:dim).EQ.1)
+     IF ((.NOT.SAVE_TREE).OR.EXPAND_DATA) &
+          CALL aux_1 ( n_var, prd, eps_max_level, db_j_max, 0, EXPAND_DATA )
+
      ! clear the memory after READ_SOLUTION
-     CALL aux_2 ( scl )
-     ! make AMR by adding the missing nodes (with zero values)
+     ! ( last argument: store function values (0) or iwlt number (1) inside visualization tree
+     !   effects here as 0 - deallocate u, 1 - do not deallocate u )
+     CALL aux_2 ( scl, 0 )
+
+     ! make AMR by adding the missing nodes with zero values
+     ! ( interpolation into the added nodes is required
+     !   after the using of that subroutine;
+     !   currently, no such interpolation is available, so
+     !   the incomplete AMR cells are simply discarded )
      !CALL DB_make_amr
 
      IF (IS_BINARY) THEN
@@ -132,18 +178,20 @@ PROGRAM res2vis
         itmp = 0
      END IF
      
-     IF (VTK_OUTPUT) THEN
-        CALL DB_write_amr_comment ( TRIM(ADJUSTL(input_file_name)), LEN(TRIM(ADJUSTL(input_file_name))) )
-        CALL DB_amr_vtk_write ( TRIM(ADJUSTL(tmp)), LEN(TRIM(ADJUSTL(tmp))), asci_or_binary, itmp )
-     END IF
-     IF (PLOT_3D_OUTPUT) THEN
-        ! no comments or variable names seems
-        ! to be possible in PLOT3D files
-        CALL DB_amr_plot3d_write ( TRIM(ADJUSTL(tmp)), LEN(TRIM(ADJUSTL(tmp))), asci_or_binary, itmp )
-     END IF
-     IF (CGNS_OUTPUT) THEN
-        CALL DB_amr_cgns_write ( TRIM(ADJUSTL(tmp)), LEN(TRIM(ADJUSTL(tmp))), asci_or_binary, itmp  )
-     END IF
+     !CALL count_DB
+
+
+     ! write comment (will not have effect on PLOT3D files)
+     CALL DB_write_amr_comment ( TRIM(ADJUSTL(input_file_name)), LEN(TRIM(ADJUSTL(input_file_name))) )
+     
+     IF (VTK_OUTPUT) &
+          CALL DB_amr_vtk_write ( TRIM(ADJUSTL(tmp)), LEN(TRIM(ADJUSTL(tmp))), asci_or_binary, itmp )
+     
+     IF (PLOT_3D_OUTPUT) &
+          CALL DB_amr_plot3d_write ( TRIM(ADJUSTL(tmp)), LEN(TRIM(ADJUSTL(tmp))), asci_or_binary, itmp )
+     
+     IF (CGNS_OUTPUT) &
+          CALL DB_amr_cgns_write ( TRIM(ADJUSTL(tmp)), LEN(TRIM(ADJUSTL(tmp))), asci_or_binary, itmp  )
      
      
      ! clean the memory

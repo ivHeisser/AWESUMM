@@ -231,9 +231,10 @@ CONTAINS
 
   END SUBROUTINE  user_exact_soln
 
-  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt)
+  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
+    INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
@@ -364,9 +365,9 @@ CONTAINS
     !
 	! Find 2nd deriviative of u.  d( du ) 
     !
-	IF ( TYPE_DB == DB_TYPE_WRK ) THEN 
+	IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN 
 		CALL c_diff_fast(du, d2u, du_dummy, jlev, nlocal, meth2, 10, ne_local*dim, 1, ne_local*dim )
-	ELSE !db
+	ELSE !db_lines
 
 		! Load du  into db
 		DO ie=1,ne_local		
@@ -617,14 +618,14 @@ CONTAINS
 
 
 
-    IF ( TYPE_DB == DB_TYPE_WRK ) THEN
+    IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN
        ! find 1st and 2nd deriviative of u and
        CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
 !du(1:ne,:,:) = dub(1:ne,:,:) 
        ! find only first deriviative  u_prev_timestep
        CALL c_diff_fast(u_prev, du(ne+1:2*ne,:,:), du_dummy(1:ne,:,:), j_lev, ng, meth, 10, ne , 1, ne )
 
-    ELSE !db
+    ELSE !db_lines
        ! Load u and u_prev_timestep in to db
        ! update the db from u
        ! u(:, mn_var:mx_var) -> db%u(db_offset:mx_var-mn_var+1)
@@ -864,7 +865,6 @@ CONTAINS
        open(UNIT=89, FILE = 'results/grid_l.dat', STATUS = 'UNKNOWN', form="FORMATTED")
 
        ZERO = 0
-       CALL get_indices_by_coordinate(1,ZERO,i1,1) !preparing iwrk
        
        CALL FWH_save_time(u,startup_flag)
     END IF
@@ -887,10 +887,10 @@ IF (startup_flag > 0) THEN
 
     IF( additional_nodes_initialized  ) THEN
 
-     CALL get_indices_by_coordinate(n_bottom,ixyz_additional_nodes(1:2,1:n_bottom),i_bottom,0)
-     CALL get_indices_by_coordinate(n_right,ixyz_additional_nodes(1:2,n_bottom+1:n_bottom+n_right),i_right,0)
-     CALL get_indices_by_coordinate(n_top,ixyz_additional_nodes(1:2,n_bottom+n_right+1:n_bottom+n_right+n_top),i_top,0)
-     CALL get_indices_by_coordinate(n_left,ixyz_additional_nodes(1:2,n_bottom+n_right+n_top+1:n_additional_nodes),i_left,0)
+     CALL get_indices_by_coordinate(n_bottom,ixyz_additional_nodes(1:2,1:n_bottom),j_lev,i_bottom,0)
+     CALL get_indices_by_coordinate(n_right,ixyz_additional_nodes(1:2,n_bottom+1:n_bottom+n_right),j_lev,i_right,0)
+     CALL get_indices_by_coordinate(n_top,ixyz_additional_nodes(1:2,n_bottom+n_right+1:n_bottom+n_right+n_top),j_lev,i_top,0)
+     CALL get_indices_by_coordinate(n_left,ixyz_additional_nodes(1:2,n_bottom+n_right+n_top+1:n_additional_nodes),j_lev,i_left,0)
 
 
      DO j = 1, n_bottom

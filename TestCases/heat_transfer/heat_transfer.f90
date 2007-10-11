@@ -61,7 +61,7 @@ CONTAINS
     n_var_additional = 1 !-- heat flux pressure
     n_var = n_var_time_levels + n_var_additional !--Total number of variables
 
-    n_var_exact = 1 !--One exact solution for u,v,w
+    n_var_exact = 2 !--One exact solution for u,v,w
 
     n_var_pressure  = n_var_time_levels + 1 !pressure
 
@@ -187,9 +187,10 @@ CONTAINS
 
   END SUBROUTINE  user_exact_soln
 
-  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt)
+  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
+    INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
@@ -644,5 +645,15 @@ SUBROUTINE  user_sgs_force (u_loc, nlocal)
 
 END SUBROUTINE  user_sgs_force
 
+  FUNCTION user_sound_speed (u, neq, nwlt)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nwlt, neq
+    REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
+    REAL (pr), DIMENSION (nwlt) :: user_sound_speed
+
+    !user_sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
+    !       ( u(:,4)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
+
+  END FUNCTION user_sound_speed
 
 END MODULE user_case

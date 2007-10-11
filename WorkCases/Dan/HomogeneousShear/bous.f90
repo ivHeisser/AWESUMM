@@ -142,13 +142,14 @@ CONTAINS
     END IF
   END SUBROUTINE  user_exact_soln
   
-  SUBROUTINE user_initial_conditions (u, nwlt, ieq, t_local)
+  SUBROUTINE user_initial_conditions (u, nwlt, ieq, t_local, iter)
     USE precision
     USE pde
     USE share_consts
     USE share_vars
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nwlt, ieq
+    INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
     REAL (pr), DIMENSION (nwlt,ieq), INTENT (INOUT) :: u
     REAL (pr), INTENT (IN) :: t_local
     u(:,1) = 0.e-12_pr

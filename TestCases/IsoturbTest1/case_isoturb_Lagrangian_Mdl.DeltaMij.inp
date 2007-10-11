@@ -40,7 +40,7 @@ Scale_Meth = 2             	# Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
 scaleCoeff = 1 1 1 1 1 1 1 1
 j_mn_init = 3             	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_ICdatafile = 5             	#  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
+j_IC = 5             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_MN = 2             	#  J_MN
 J_MX = 4             	#  J_MX
 J_FILT = 20            	#  J_FILT

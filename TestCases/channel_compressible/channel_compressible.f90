@@ -195,7 +195,7 @@ CONTAINS
     !Couette flow
 
     !Temperature
-    u(:,dim+2) =  ( (T_top**(alpha+1)-1.0_pr)*x(:,2)+1.0_pr )**(1.0_pr/(1.0_pr+alpha))  
+    u(:,dim+2) =  ( (T_top**(alpha+1.0_pr)-1.0_pr)*x(:,2)+1.0_pr )**(1.0_pr/(1.0_pr+alpha))  
     !density
     u(:,1) = alpha/(1.0_pr + alpha) / u(:,dim+2) !based on mass conservation from IC
     !x component of velocity
@@ -215,9 +215,10 @@ CONTAINS
    
   END SUBROUTINE  user_exact_soln
 
-  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt)
+  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
+    INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
@@ -298,8 +299,9 @@ CONTAINS
                    ELSE IF(ie >= 3 .AND. ie <= dim +1) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
 !!$                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
-                   ELSE IF(ie == dim + 2) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - T_top/gamma/(gamma-1.0_pr)*u(iloc(1:nloc)) !rho*e=gamma/(gamma-1)*Tw
+                   ELSE IF(ie == dim + 2) THEN !e=gamma/(gamma-1)*Tw+Uw^2/2 
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - (T_top/gamma/(gamma-1.0_pr)+0.5_pr*U_wall**2)*u(iloc(1:nloc))
+!need to include velocity to find rho e
                    END IF
                 END IF
              END IF
@@ -473,9 +475,9 @@ CONTAINS
     !
 	! Find 2nd deriviative of u.  d( du ) 
     !
-	IF ( TYPE_DB == DB_TYPE_WRK ) THEN 
+	IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN 
 		CALL c_diff_fast(du, d2u, du_dummy, jlev, nlocal, meth2, 10, ne_local*dim, 1, ne_local*dim )
-	ELSE !db
+	ELSE !db_lines
 
 		! Load du  into db
 		DO ie=1,ne_local		
@@ -853,40 +855,18 @@ CONTAINS
        DO i = 1, dim ! (rho*u_i*u_j)'
           F(:,i+1,j) = u_prev(:,j+1)/u_prev(:,1)
        END DO
-       F(:,j+1,j) =  F(:,j+1,j) + u_prev(:,j+1)/u_prev(:,1) - (gamma-1.0_pr)*u_prev(:,j+1)/u_prev(:,1)
+       F(:,j+1,j) = F(:,j+1,j) + u_prev(:,j+1)/u_prev(:,1) - (gamma-1.0_pr)*u_prev(:,j+1)/u_prev(:,1)
        F(:,dim+2,j) = gamma*u_prev(:,j+1)/u_prev(:,1)
     END DO
-    
-    IF(NS) THEN 
-       DO i = 1, dim
-          v_prev(:,i) = u_prev(:,1+i) / u_prev(:,1) ! u_i
-       END DO
+
+    IF(NS) THEN !approximate diagonal viscous term
        p(:) = (gamma-1.0_pr)*( u_prev(:,dim+2)-0.5_pr*SUM(u_prev(:,2:1+dim)**2,DIM=2)/u_prev(:,1) ) ! pressure
        v_prev(:,dim+1) = gamma* p / u_prev(:,1)  ! T
        mu_prev(:) = v_prev(:,dim+1)**alpha/Re  ! viscosity / thermal conductivity
-       mu_T_prev(:) = alpha*v_prev(:,dim+1)**(alpha-1.0_pr)/Re*gamma*(gamma-1.0_pr)/u_prev(:,1)  ! dmu/dT * gamma*(gamma-1)/rho
-       ! mu_prev*(...)'
-       CALL c_diff_fast(v_prev(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, ng, meth, 10, dim, 1, dim) ! du_i/dx_j & d/dx_j
-       p(:) = du(1,:,1) !reuse of a variable
-       DO i = 2, dim
-          p(:) = p(:) + du(i,:,i) !du_i/dx_i
-       END DO
-       DO j = 1, dim
-          DO i = 1, dim
-             F(:,i+1,j) = F(:,i+1,j) + mu_T_prev(:)*u_prev(:,1+i)/u_prev(:,1)*( du(i,:,j)+du(j,:,i) ) 
-          END DO
-          F(:,j+1,j) = F(:,j+1,j) - 2.0_pr/3.0_pr*mu_T_prev(:)*u_prev(:,1+j)/u_prev(:,1)*p(:) 
-          DO i = 1, dim
-             F(:,dim+2,j) =  F(:,dim+2,j) - mu_T_prev(:)*( du(i,:,j)+du(j,:,i) )*v_prev(:,i) ! (e+p)*u_j - u_i*2*mu*S_ij/Re 
-          END DO
-                          ! (e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pr [ q_j = mu dT/dx_j ]
-          F(:,dim+2,j) =  F(:,dim+2,j) + 2.0_pr/3.0_pr*mu_T_prev(:)*p(:)*v_prev(:,j) 
-       END DO
     END IF
 
     user_Drhs_diag = 0.0_pr
     DO j = 1, dim
-       CALL c_diff_fast(F(:,1:dim+2,j), du(1:dim+2,:,:), d2u(1:dim+2,:,:), j_lev, ng, meth, 10, dim+2, 1, dim+2) ! du(i,:,k)=dF_ij/dx_k
        DO i = 1, dim+2
           shift=(i-1)*ng
           user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - F(:,i,j)*du_diag(:,j)
@@ -896,7 +876,7 @@ CONTAINS
              IF(i == j+1 ) user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) &
                                                          + 1.0_pr/3.0_pr*mu_prev(:)/u_prev(:,1)*d2u_diag(:,j)
              IF(i == dim+2 ) user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) &
-                                                                    + mu_prev(:)*gamma/Pra/u_prev(:,1)*d2u_diag(:,j)
+                                                                    + mu_prev(:)*gamma*(gamma-1.0_pr)/Pra/u_prev(:,1)*d2u_diag(:,j)
           END IF
        END DO
     END DO
@@ -1126,5 +1106,15 @@ SUBROUTINE  user_sgs_force (u_loc, nlocal)
 
 END SUBROUTINE  user_sgs_force
 
+  FUNCTION user_sound_speed (u, neq, nwlt)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nwlt, neq
+    REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
+    REAL (pr), DIMENSION (nwlt) :: user_sound_speed
+
+    !user_sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
+    !       ( u(:,4)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
+
+  END FUNCTION user_sound_speed
 
 END MODULE user_case

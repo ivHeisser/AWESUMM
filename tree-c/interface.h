@@ -30,9 +30,7 @@ extern "C"
     j_max  - maximum level of the mesh
     dim    - space dimension of the mesh (1,2,3,etc)
     f_num  - the size of function vector
-    if_num - the size of integer function vector    
-    Returns: ierror,
-    which should be 0 in case of normal initialization */
+    if_num - the size of integer function vector  */
   void DB_DECLARE_GLOBALS (const int* m, const int* p,
 			   const int* j_tree, const int* j_max,
 			   const int* dim, const int* f_num, const int* if_num);
@@ -45,7 +43,7 @@ extern "C"
     and all "ghost" are in another */
   void DB_UPDATE_TYPE_LEVEL ();
   /*----------------------------------------------------------------------
-    Move nodes with 0 id from sig/adj type-level list to ghost list */
+    Move nodes with 0 (or OLD) id from sig/adj type-level list to ghost list */
   void DB_MOVE_ZERO_SIG_TO_GHO ();
   /*----------------------------------------------------------------------
     Clean the nodes marked by ID==to_be_deleted */
@@ -157,45 +155,65 @@ extern "C"
   /*------------------------------------------------------------------------
     Set node ID
     p_in    - stored in FORTRAN pointer
-    id_in   - new ID for the node
-    ierror  - returned error: ierror=1 in case of success, -1 otherwise  */
-  void DB_SET_ID_BY_POINTER (const P_SIZE*const p_in, const int*const id_in, int* ierror);
+    id_in   - new ID for the node  */
+  void DB_SET_ID_BY_POINTER (const P_SIZE*const p_in, const int*const id_in);
   /*----------------------------------------------------------------------
     Get part of the vector of (real or integer) function values for the node
     p_in    - pointer to the node
     i_low   - starting index for the output vector [1:VAL_NUM]
     i_high  - ending index [1:VAL_NUM]
-    f_out   - returned vector of function values of size (i_high-i_low+1)
-    ierror  - returned error: ierror=1 in case of success, -1 otherwise  */
+    f_out   - returned vector of function values of size (i_high-i_low+1)  */
   void DB_GET_FUNCTION_BY_POINTER (const P_SIZE*const p_in, const int*const i_low, const int*const i_high,
-				   Value* f_out, int* ierror);
+				   Value* f_out);
   void DB_GET_IFUNCTION_BY_POINTER (const P_SIZE*const p_in, const int*const i_low, const int*const i_high,
-				    int* f_out, int* ierror);
+				    int* f_out);
   /*----------------------------------------------------------------------
     Set values for the part of the vector of function values [1:VAL_NUM]
     p_in    - pointer to the node
     i_low   - starting index for the output vector
     i_high  - ending index
-    f_in    - input vector of function values of size (i_high-i_low+!)
-    ierror  - returned error: ierror=1 in case of success, -1 otherwise  */
+    f_in    - input vector of function values of size (i_high-i_low+!) */
   void DB_SET_FUNCTION_BY_POINTER (const P_SIZE*const p_in, const int*const i_low, const int*const i_high,
-				   const Value*const f_in, int* ierror);
+				   const Value*const f_in);
   void DB_SET_IFUNCTION_BY_POINTER (const P_SIZE*const p_in, const int*const i_low, const int*const i_high,
-				    const int*const f_in, int* ierror);
+				    const int*const f_in);
   /*----------------------------------------------------------------------
     Interpolate function values to the given points.
+    u         - u(1:nwlt, 1:n_var) - use that array if avm==1
+    nwlt      - ...
+    n_var     - ...
+    du        - du(1:n_var,1:nwlt,1:dim)
+    avm       - 0-functions are stored in DB, 1-iwlt is stored in DB as integer
     x         - array of points, FORTRAN x(1:x_dim,1:x_size)
     f         - returned array of interpolated function values, FORTRAN f(1:n_var,1:x_size)
     x_dim     - first size of x array
     x_size    - second size of x and f arrays
     vars      - array of numbers of variables to interpolate for, FORTRAN vars(1:vars_size)
-    vars_size - length of the array of numbers of variables, first size of f array */
-  void DB_INTERPOLATE (const Value*const x, Value* f, const int*const x_dim, const int* const x_size,
-		       const int*const vars, const int*const vars_size);
+    vars_size - length of the array of numbers of variables, first size of f array
+    mode      - 0 - direct interpolation, good for small arrays of x ( general approach )
+    ...       - 1 - use preprocessing, good for large arrays ( uniform coordinates only )
+    ...       - 2 - use preprocessing, good for large arrays ( general approach )
+    order     - order of interpolation (0-linear)
+    vtr       - variable # to put into .ren file for the volume renderer
+    vtn       - name of the .ren file
+    vtl       - length of the .ren file  */
+  void DB_INTERPOLATE (const Value*const u, const int*const nwlt, const int*const n_var,
+		       const Value*const du, const int*const avm,
+		       const Value*const x, Value* f, const int*const x_dim, const int* const x_size,
+		       const int*const vars, const int*const vars_size,
+		       const int* const mode, const int* const order,
+		       const int* const vtr, const char*const vtn, const int* const vtl);
   
 
-
-
+  /*----------------------------------------------------------------------
+    Return 1 if node is in the list of significant/adjacent points,
+    return 0 otherwise. This function to be used from db_tree
+    indices subroutine to order wavelets similarly to db_wrk version.
+    p_in       - pointer to the node
+    out        - the returned output
+    ----------------------------------------------------------------------*/
+  void DB_TEST_IF_IN_SIG_LIST_BY_POINTER( const P_SIZE* p_in, int* out );
+  
 
 
 

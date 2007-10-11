@@ -380,12 +380,13 @@ CONTAINS
 
   END SUBROUTINE  user_exact_soln
 
-  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt)
+  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
     USE precision
     USE pde
     USE share_consts
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
+    INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
@@ -410,12 +411,13 @@ CONTAINS
   END SUBROUTINE user_initial_conditions
 
 
-!  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl)
+!  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, iter)
 !    USE precision
 !    USE pde
 !    USE share_consts
 !    IMPLICIT NONE
 !    INTEGER, INTENT (IN) :: nlocal, ne_local
+!    INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
 !    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
 !   REAL (pr)  :: scl(1:n_var)
 !    REAL (pr), INTENT (IN) :: t_local
@@ -525,9 +527,9 @@ CONTAINS
     !
     ! Find 2nd deriviative of u.  d( du ) 
     !
-    IF ( TYPE_DB == DB_TYPE_WRK ) THEN 
+    IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN 
        CALL c_diff_fast(du, d2u, du_dummy, jlev, nlocal, meth2, 10, ne_local*dim, 1, ne_local*dim )
-    ELSE !db
+    ELSE !db_lines
 
        ! Load du  into db
        DO ie=1,ne_local		
@@ -855,14 +857,14 @@ CONTAINS
     REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
     !Find batter way to do this!! du_dummy with no storage..
 
-    IF ( TYPE_DB == DB_TYPE_WRK )THEN 
+    IF ( TYPE_DB .NE. DB_TYPE_LINES )THEN 
        ! find 1st and 2nd deriviative of u and
        CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
 
        ! find only first deriviativ e  u_prev_timestep
        CALL c_diff_fast(u_prev, du(ne+1:2*ne,:,:), du_dummy(1:ne,:,:), j_lev, ng, meth, 10, ne , 1, ne )
 
-    ELSE !db
+    ELSE !db_lines
 
        ! Load u and u_prev_timestep in to db
        ! update the db from u
@@ -1945,7 +1947,7 @@ END SUBROUTINE user_cal_cfl
     CALL wlt_filt_wmask( L(:,4:6),3,u_g_mdl_gridfilt_mask)
 
     ! find Sij (based on grid filtered u)
-    CALL Sij( L(:,4:6),nwlt_local, s_ij )
+    CALL Sij( L(:,4:6),nwlt_local, s_ij, .TRUE. )
 
     ! find  ||S_gridfilt||
     DO i=1,nwlt_local
@@ -1973,7 +1975,7 @@ END SUBROUTINE user_cal_cfl
     CALL wlt_filt_wmask(L(:,1:3) ,3,u_g_mdl_testfilt_mask) 
 
     ! find Sij based on the test filtered  u
-    CALL Sij( L(:,1:3) ,nwlt_local, s_ij )
+    CALL Sij( L(:,1:3) ,nwlt_local, s_ij, .TRUE. )
 
     ! find  ||S>2eps|| (store it in Smod2 )
     DO i=1,nwlt_local
@@ -2133,7 +2135,7 @@ END SUBROUTINE user_cal_cfl
     IF( mdl_filt_type_grid /= 0 .AND. .NOT. DynSmodGridFilt ) THEN
        PRINT *,'smag_dyn() Recalculate Smod for eps+adj grid'
        ! find Sij based on u_in
-       CALL Sij( u_in(:,1:3),nwlt_local, s_ij )
+       CALL Sij( u_in(:,1:3),nwlt_local, s_ij, .TRUE. )
 
        ! find  ||S_gridfilt||
        DO i=1,nwlt_local
@@ -2248,7 +2250,7 @@ END SUBROUTINE user_cal_cfl
     CALL wlt_filt_wmask( L(:,4:6),3,u_g_mdl_gridfilt_mask)
 
     ! find Sij (based on grid filtered u)
-    CALL Sij( L(:,4:6),nwlt_local, s_ij )
+    CALL Sij( L(:,4:6),nwlt_local, s_ij, .TRUE. )
 
     ! find  ||S_gridfilt||
     DO i=1,nwlt_local
@@ -2276,7 +2278,7 @@ END SUBROUTINE user_cal_cfl
     CALL wlt_filt_wmask(L(:,1:3) ,3,u_g_mdl_testfilt_mask) 
 
     ! find Sij based on the test filtered  u
-    CALL Sij( L(:,1:3) ,nwlt_local, s_ij )
+    CALL Sij( L(:,1:3) ,nwlt_local, s_ij, .TRUE. )
 
     ! find  ||S_testfilt|| (store it in Smod2 )
     DO i=1,nwlt_local
@@ -2497,7 +2499,7 @@ END SUBROUTINE user_cal_cfl
     IF( mdl_filt_type_grid /= 0 .AND. .NOT. DynSmodGridFilt ) THEN
        PRINT *,'smag_dyn() Recalculate Smod for eps+adj grid'
        ! find Sij based on u_in
-       CALL Sij( u(:,1:3),nwlt_local, s_ij )
+       CALL Sij( u(:,1:3),nwlt_local, s_ij, .TRUE. )
        ! find  ||S_gridfilt||
        DO i=1,nwlt_local
           Smod(i) =  SQRT( &

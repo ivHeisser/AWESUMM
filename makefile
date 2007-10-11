@@ -53,7 +53,7 @@ else
 endif
 
 # Define rule to make C objects
-%.cc.o : tree-c/%.cc
+%.cc.o : tree-c/%.cxx
 	$(CC) $(CCFLAG) -c $< -o $@
 # C objects
 COBJ_DB =
@@ -74,7 +74,7 @@ endif
 
 # Tree DB
 ifeq ($(DB),db_tree)
-DATA_STRUCT_SPECIFIC_WLT = wavelet_3d_tree.o
+DATA_STRUCT_SPECIFIC_WLT = c-wavelet_3d_tree.o wavelet_3d_tree.o
 DATA_STRUCT_SPECIFIC_WLT_VARS = wavelet_3d_tree_vars.o
 COBJ_DB = tree.cc.o interface.cc.o amr.cc.o
 
@@ -170,23 +170,16 @@ FFT	=	fft/fft.interface.temperton.o fft/fft.o fft/spectra.o \
 VARS	=	wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
 		wavelet_filters_vars.o elliptic_solve_3d_vars.o \
 
-#  wlt_FWH.o  is only linked for wrk db version
-# until support for get_indices_by_coordinate() is added to db lines
-# Dan G.
-OBJ_wlt_FWH = 
-ifeq ($(DB),db_wrk)
-  OBJ_wlt_FWH = wlt_FWH.o
-endif
-
 OBJ  	=       ${SHARED_OBJ} \
 		$(CASE).PARAMS.o \
 		$(VARS) $(FFT) \
 		fft/fft_util.o additional_nodes.o \
 		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
-		sgs_incompressible.o elliptic_solve_3d.o  $(OBJ_wlt_FWH) \
+		sgs_incompressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
 		$(CASE).o $(COBJ_DB) \
-		${EOBJ} io_3d.o default_util.o time_int_cn.o read_data_wray.o read_init.o \
+		${EOBJ} io.cc.o io_3d.o \
+		default_util.o time_int_cn.o read_data_wray.o read_init.o \
 		time_int_krylov_3d.o wlt_3d_main.o 
 
 ifndef LIB_LAPACK
@@ -199,20 +192,24 @@ endif
 
 ifneq (,$(findstring YES,$(SUPPORT_HDF))) 
 READNETCDF	=	read_netcdf.o 
-NETCDFLINK	=	read_netcdf.o -I$(HDFINC) -L$(HDFLIBDIR) -L$(LIBJPEG) -lnetcdf -ljpeg -lz $(LIBS)
+NETCDFLINK	=	read_netcdf.o -I$(HDFINC) -L$(HDFLIBDIR) -lnetcdf -L$(LIBJPEG) -ljpeg -lz $(LIBS)
 else
 READNETCDF	=	read_netcdf_no_netcdf_lib.o
 NETCDFLINK	=	read_netcdf_no_netcdf_lib.o
 endif
 
-
+ifeq ($(LINK),$(FC))
+   LINKFLAGS:=${FFLAGS}
+else
+   LINKFLAGS:=${CCFLAG}
+endif
 
 wlt_3d : theDB theCase   ${SHARED_OBJ} $(READNETCDF) $(OBJ)     $(LAPACK_OBJ)
 	@echo '!!! check stack size (ulimit -s unlimited) !!!'
 	@echo 'endienness = ' $(ENDIENNESS)
 	@echo 'Compiling on ' $(COMPILE_MACHINE)
 	@echo 'OBJ =  ' $(OBJ)
-	$(LINK) $(FFLAGS)  $(OBJ) $(OBJ_ARC_SPECIFIC) $(NETCDFLINK) $(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC) $(LINKLIB)
+	$(LINK) $(LINKFLAGS)  $(OBJ) $(OBJ_ARC_SPECIFIC) $(NETCDFLINK) $(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC) $(LINKLIB)
 
 
 
@@ -261,7 +258,7 @@ fft/fftpacktvms.o: fft/fftpacktvms.f
 	$(FC77) $(F77FLAGS)  $(RSIZE8) fft/fftpacktvms.f -c -o fft/fftpacktvms.o
 
 
-# general postprocessing
+# general postprocessing for showme3D.m script
 inter: theDB
 	(cd post_process;  gmake "ENDIENNESS=$(ENDIENNESS)" \
 	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)"  \
@@ -284,19 +281,17 @@ spectrum_adaptive: theDB
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
 	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" )
 
-# volume rendering and other visualization
+# volume rendering, interpolation, other visualization (to be combined into single directory)
 vis: theDB
 	(cd  post_process/visualization; gmake "ENDIENNESS=$(ENDIENNESS)" \
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
         "DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
-	"CASE=$(CASE)" )
-# interpolation to an arbitrary point
+	"CASE=$(CASE)")
 int: theDB
 	(cd  post_process/interpolation; gmake "ENDIENNESS=$(ENDIENNESS)" \
-	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
-	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
-	"CASE=$(CASE)" )
-
+        "DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
+        "DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
+        "CASE=$(CASE)")
 
 # run verification test cases
 tests:
@@ -346,7 +341,7 @@ tar:
 		./wlt_3d_main.f90  ./wlt_3d_main_vars.f90 ./elliptic_solve_3d.f90  ./io_3d.f90  \
 		./util_3d.f90 ./shared_modules.f90 ./vector_util.f90 \
 		./time_int_krylov_3d.f90 ./wavelet_3d_wrk.f90 \
-		./user_elliptic_IC.f90 ./sgs_incompressible.f90  \
+		./user_elliptic_IC.f90 ./sgs_incompressible.f90 ./hyperbolic.f90 \
 		./time_integration_meth2_aux.f90 ./time_integration_meth2.f90\
 		./user_case.f90 \
 		./case_isoturb.f90 ./case_vortex_array.f90 ./case_channel.f90 \

@@ -32,8 +32,6 @@ SUBROUTINE read_initial_data( u, nlocal , ieq,  &
   CHARACTER (LEN = *) :: filename 
 
   REAL (pr) , SAVE, DIMENSION(:,:,:,:),ALLOCATABLE :: field_file_res
-  REAL*4 , SAVE, DIMENSION(:,:,:,:),ALLOCATABLE :: field_file_res_real4
-  LOGICAL    :: read_real4 !if true we read from the file as real 4
   !REAL (pr) :: field(nxyz_init(1)+2,nxyz_init(2)+1,nxyz_init(3)+1,3)
   REAL (pr) :: the_viscosity(1), pi2
   INTEGER   :: i, k
@@ -95,17 +93,6 @@ PRINT *,'nxyz_init ' , nxyz_init
 
         PRINT *,'Dims in file:  nxyz_init(1),nxyz_init(2),nxyz_init(3)', nxyz_init(1),nxyz_init(2),nxyz_init(3)
         CLOSE(1)
-    CASE( 4 ) ! simple binary file format for Dave Yuens plume data
-        PRINT *,'Reading in IC file in simple plume binary  format '
-        OPEN(FILE=TRIM(filename),STATUS='old',UNIT=1,FORM='UNFORMATTED')
-
-        !calculate initial non-adaptive resolution from levels and M
-        nxyz_init(1:2)=mxyz(1:2)*2**(j_init-1) 
-        nxyz_init(3)=mxyz(3)*2**(jd*(j_init-1))
-
-
-        PRINT *,'Dims from M and levels:  nxyz_init(1),nxyz_init(2),nxyz_init(3)', nxyz_init(1),nxyz_init(2),nxyz_init(3)
-        CLOSE(1)
      CASE DEFAULT 
         PRINT *,'Unknown IC file format type:',  file_fmt
         PRINT *,'Exiting ...'
@@ -139,9 +126,8 @@ PRINT *,'nxyz_init ' , nxyz_init
         PRINT *,' Exiting ... '
         stop
      END IF
-     PRINT *,'Allocating field_file_res array to temporarily hold the full data'
-     
 
+     ALLOCATE(field_file_res(nxyz_init(1)+2,nxyz_init(2)+1,nxyz_init(3)+1,3))
 
      !
      ! Alan Wrays file format is saved as Fourier Modes so we will need an FFT to 
@@ -168,9 +154,8 @@ PRINT *,'nxyz_init ' , nxyz_init
      ! 3 - simple binary format 
      SELECT CASE ( file_fmt )
      CASE( 1 )
-        ALLOCATE(field_file_res(nxyz_init(1)+2,nxyz_init(2)+1, &
-                                nxyz_init(3)+1, MIN(n_var,3)))
-
+        !filename = '/home/dan/data/rn10e.nc.029  '
+        !filename = '/home/dan/data/rn11i.nc.069  '
         CALL read_netcdf_field_real8(field_file_res(1:nxyz_init(1),1:nxyz_init(2),1:nxyz_init(3),1),&
              nxyz_init(1),nxyz_init(2),nxyz_init(3), &
              TRIM(filename)//' ','u',the_viscosity(1))
@@ -183,8 +168,6 @@ PRINT *,'nxyz_init ' , nxyz_init
 
 
      CASE( 2 ) !Alan Wrays file format
-        ALLOCATE(field_file_res(nxyz_init(1)+2,nxyz_init(2)+1, &
-                                nxyz_init(3)+1, MIN(n_var,3)))
         CALL read_data_wray(TRIM(filename)//' ',&
              field_file_res(:,:,:,1),field_file_res(:,:,:,2),field_file_res(:,:,:,3),&
              nxyz_init(1),nxyz_init(2),nxyz_init(3),the_viscosity(1))
@@ -206,8 +189,6 @@ PRINT *,'nxyz_init ' , nxyz_init
 
 
      CASE( 3 ) ! simple binary file format
-        ALLOCATE(field_file_res(nxyz_init(1)+2,nxyz_init(2)+1, &
-                                nxyz_init(3)+1, MIN(n_var,3)))
         !filename = '/home/dan/data/rn10e.nc.029.bin'
         OPEN(FILE=TRIM(filename),STATUS='old',UNIT=1,FORM='UNFORMATTED')
 
@@ -222,21 +203,6 @@ PRINT *,'nxyz_init ' , nxyz_init
         READ(1) field_file_res(1:nxyz_init(1),1:nxyz_init(2),1:nxyz_init(3),2)
         READ(1) field_file_res(1:nxyz_init(1),1:nxyz_init(2),1:nxyz_init(3),3)
 		!in progress! IF( .NOT. big_endien() ) CALL reverse_endian_real( field_file_res, 3*nxyz_init(1)*nxyz_init(2)*nxyz_init(3) )
-     CASE( 4 ) ! simple binary file format for Dave Yuens plume date
-        
-                PRINT *,'opening as stream..'
-        ALLOCATE(field_file_res_real4(nxyz_init(1)+2,nxyz_init(2)+1, &
-                                      nxyz_init(3)+1, MIN(n_var,3)))
-        OPEN(FILE=TRIM(filename),STATUS='old',UNIT=1,FORM='binary',ACCESS='sequential')
-        
-        PRINT *,'READING DATA', nxyz_init, size(field_file_res(1:nxyz_init(1),1:nxyz_init(2),1:nxyz_init(3),1))
-        !READ(1) field_file_res_real4(1:nxyz_init(1)+1,1:nxyz_init(2)+1,1:nxyz_init(3)+1,1)
-        READ(1) field_file_res_real4(1:nxyz_init(1)+1,1:nxyz_init(2)+1,1,1)
- 
-        PRINT *,'FIRST Data Point ', field_file_res_real4(1,1,1,1)
-        PRINT *,'DONE READING DATA'
-        
-
      END SELECT
 
      ! Set nu from the input file 
@@ -269,24 +235,13 @@ PRINT *,'nxyz_init ' , nxyz_init
      ! of the code
 
      !Assumes 3-D inital data field
-     CALL get_indices_and_cooridnates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), (/1,j_lev/), &
+     CALL get_indices_and_coordinates_by_types ( (/0,2**dim-1/), (/0,3**dim-1/), (/1,j_lev/), &
 	    j_lev, nloc, i_arr, indx_loc,deriv_lev_loc)
-PRINT *,'putting in u'
-     IF( file_fmt == 4 ) THEN
-        DO k = 1, nloc
-           DO i = 1,MIN(n_var,3)
-           u(i_arr(k),i) = real(field_file_res_real4(offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1,i),pr) 
-           END DO
-        END DO
-     ELSE
-        DO k = 1, nloc
-           DO i = 1,MIN(n_var,3)
-           u(i_arr(k),i) = field_file_res(offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1,i) 
-           END DO
-        !u(i_arr(k),2) = field_file_res(offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1,2) 
-        !u(i_arr(k),3) = field_file_res(offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1,3) 
-        END DO
-     END IF
+     DO k = 1, nloc
+        u(i_arr(k),1) = field_file_res(offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1,1) 
+        u(i_arr(k),2) = field_file_res(offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1,2) 
+        u(i_arr(k),3) = field_file_res(offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1,3) 
+     END DO
   END IF
   
   DO i=1,dim
@@ -304,8 +259,7 @@ PRINT *,'putting in u'
   !
 PRINT *,' in read_init iter = ', iter
   IF( iter == -1 ) THEN
-     IF(ALLOCATED(field_file_res)) DEALLOCATE(field_file_res)
-     IF(ALLOCATED(field_file_res_real4))  DEALLOCATE(field_file_res_real4)
+     DEALLOCATE(field_file_res)
 PRINT *,'DEALLOCATE(field_file_res) '
   END IF
 END SUBROUTINE read_initial_data

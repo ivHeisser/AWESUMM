@@ -36,6 +36,7 @@ SUBROUTINE kry_time_step (u, p,  nwlt_in, ddt, t_local)
   LOGICAL                                      :: ireturn
   LOGICAL, PARAMETER                           :: l2=.TRUE.
 
+  told = t_local
   nttl = nwlt_in*n_integrated
 
   IF (ALLOCATED(u_prev_timestep)) DEALLOCATE(u_prev_timestep)
@@ -107,16 +108,16 @@ SUBROUTINE kry_time_step (u, p,  nwlt_in, ddt, t_local)
         err = tau_p(n_grid) * MAXVAL(ABS(zsum_err - RESHAPE( Kry_rhs(u_prev_timestep+u_tau(:,n_grid),p), (/nttl/) ) )) !--Linf error
      END IF
 
-     IF (err<tol .OR. t_local-t_begin < t_adapt) THEN
+     IF (err<tol3 .OR. t_local-t_begin < t_adapt) THEN
         u = u_prev_timestep + u_tau(:,n_grid)
         t_local = t_local + tau_p(n_grid)
-        IF (err<tol/4.0_pr .AND. t_local-t_begin >= t_adapt) THEN !--Assume third-order error (verified)
+        IF (err<tol3/4.0_pr .AND. t_local-t_begin >= t_adapt) THEN !--Assume third-order error (verified)
            ddt = MIN(dtmax,tau_p(n_grid) * 1.5_pr)
         ELSE
            ddt = tau_p(n_grid)
         END IF
         ireturn = .FALSE.
-     ELSE IF(err>=tol .AND. t_local-t_begin >= t_adapt) THEN
+     ELSE IF(err>=tol3 .AND. t_local-t_begin >= t_adapt) THEN
         ddt = ddt * 0.75_pr !--Decrease error by 1/2 assuming third-order error
         ireturn = .TRUE.
         m = m+1

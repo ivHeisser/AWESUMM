@@ -68,7 +68,7 @@ LINK32=link.exe
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE F90 /check:bounds /compile_only /debug:full /include:"Debug/" /nologo /traceback /warn:argument_checking /warn:nofileopt
-# ADD F90 /check:bounds /compile_only /debug:partial /fpp /include:"Debug/" /nologo /optimize:0 /real_size:64 /traceback /warn:argument_checking /warn:nofileopt
+# ADD F90 /check:bounds /compile_only /debug:partial /define:"_MSC_VER" /fpp /include:"Debug/" /nodefine /nologo /optimize:0 /real_size:64 /traceback /warn:argument_checking /warn:nofileopt
 # ADD BASE CPP /nologo /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /GZ /c
 # ADD CPP /nologo /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /GZ /c
 # ADD BASE RSC /l 0x409 /d "_DEBUG"
@@ -94,6 +94,7 @@ LINK32=link.exe
 
 SOURCE=..\..\additional_nodes.f90
 NODEP_F90_ADDIT=\
+	".\Release\debug_vars.mod"\
 	".\Release\precision.mod"\
 	".\Release\wlt_vars.mod"\
 	
@@ -101,18 +102,6 @@ NODEP_F90_ADDIT=\
 # Begin Source File
 
 SOURCE=.\c_wlt_turbstats.f90
-NODEP_F90_C_WLT=\
-	".\Release\FFT_MODULE.mod"\
-	".\Release\field.mod"\
-	".\Release\io_3D.mod"\
-	".\Release\pde.mod"\
-	".\Release\precision.mod"\
-	".\Release\share_consts.mod"\
-	".\Release\sizes.mod"\
-	".\Release\SPECTRA_MODULE.mod"\
-	".\Release\turbulence_statistics.mod"\
-	".\Release\wlt_trns_mod.mod"\
-	
 
 !IF  "$(CFG)" == "stats_isoturb - Win32 Release"
 
@@ -147,6 +136,7 @@ SOURCE=..\..\endienness_small.f90
 
 SOURCE=..\..\fft\fft.f90
 NODEP_F90_FFT_F=\
+	".\Release\debug_vars.mod"\
 	".\Release\fft_interface_module.mod"\
 	".\Release\precision.mod"\
 	
@@ -164,6 +154,7 @@ NODEP_F90_FFT_F=\
 
 SOURCE=..\..\fft\fft.interface.temperton.f90
 NODEP_F90_FFT_I=\
+	".\Release\debug_vars.mod"\
 	".\Release\precision.mod"\
 	
 
@@ -180,6 +171,7 @@ NODEP_F90_FFT_I=\
 
 SOURCE=..\..\fft\fft_util.f90
 NODEP_F90_FFT_U=\
+	".\Release\debug_vars.mod"\
 	".\Release\FFT_MODULE.mod"\
 	".\Release\precision.mod"\
 	".\Release\wlt_vars.mod"\
@@ -212,6 +204,7 @@ SOURCE=..\..\fft\fftpacktvms.f
 
 SOURCE=..\..\input_files_reader.f90
 NODEP_F90_INPUT=\
+	".\Release\debug_vars.mod"\
 	".\Release\precision.mod"\
 	
 
@@ -229,6 +222,7 @@ NODEP_F90_INPUT=\
 SOURCE=..\..\io_3d.f90
 NODEP_F90_IO_3D=\
 	".\Release\additional_nodes.mod"\
+	".\Release\debug_vars.mod"\
 	".\Release\elliptic_vars.mod"\
 	".\Release\endianness_mod.mod"\
 	".\Release\field.mod"\
@@ -238,11 +232,9 @@ NODEP_F90_IO_3D=\
 	".\Release\pde.mod"\
 	".\Release\penalization.mod"\
 	".\Release\precision.mod"\
-	".\Release\SGS_incompressible.mod"\
 	".\Release\share_consts.mod"\
 	".\Release\share_kry.mod"\
 	".\Release\sizes.mod"\
-	".\Release\user_case.mod"\
 	".\Release\wavelet_filters_vars.mod"\
 	".\Release\wlt_trns_mod.mod"\
 	".\Release\wlt_trns_util_mod.mod"\
@@ -280,6 +272,7 @@ SOURCE=..\..\shared_modules.f90
 
 SOURCE=..\..\fft\spectra.f90
 NODEP_F90_SPECT=\
+	".\Release\debug_vars.mod"\
 	".\Release\FFT_MODULE.mod"\
 	
 
@@ -295,10 +288,6 @@ NODEP_F90_SPECT=\
 # Begin Source File
 
 SOURCE=.\turb_stats.f90
-NODEP_F90_TURB_=\
-	".\Release\FFT_MODULE.mod"\
-	".\Release\precision.mod"\
-	
 
 !IF  "$(CFG)" == "stats_isoturb - Win32 Release"
 
@@ -317,6 +306,7 @@ SOURCE=..\..\user_case_stubs.f90
 
 SOURCE=..\..\wavelet_3d.f90
 NODEP_F90_WAVEL=\
+	".\Release\debug_vars.mod"\
 	".\Release\precision.mod"\
 	".\Release\sizes.mod"\
 	".\Release\util_vars.mod"\
@@ -345,13 +335,16 @@ NODEP_F90_WAVELE=\
 SOURCE=..\..\wavelet_3d_wrk.f90
 NODEP_F90_WAVELET=\
 	".\Release\additional_nodes.mod"\
+	".\Release\debug_vars.mod"\
 	".\Release\field.mod"\
 	".\Release\io_3D_vars.mod"\
+	".\Release\main_vars.mod"\
 	".\Release\pde.mod"\
 	".\Release\precision.mod"\
 	".\Release\share_consts.mod"\
 	".\Release\sizes.mod"\
 	".\Release\util_vars.mod"\
+	".\Release\wavelet_filters_vars.mod"\
 	".\Release\wlt_trns_util_mod.mod"\
 	".\Release\wlt_trns_vars.mod"\
 	".\Release\wlt_vars.mod"\

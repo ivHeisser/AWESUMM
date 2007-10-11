@@ -24,6 +24,7 @@ The directory contains:
 	3) RUN.sh
 	   RUN_2.sh
 	   RUN_3.sh
+	   RUN_lists.txt
 
 	The testing suite for AWCM code developers.
 

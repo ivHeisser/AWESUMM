@@ -412,12 +412,13 @@ CONTAINS
 
   END SUBROUTINE  user_exact_soln
 
-  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt)
+  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
     USE precision
     USE pde
     USE share_consts
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
+    INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
@@ -440,12 +441,13 @@ CONTAINS
   END SUBROUTINE user_initial_conditions
 
 
-!  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl)
+!  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, iter)
 !    USE precision
 !    USE pde
 !    USE share_consts
 !    IMPLICIT NONE
 !    INTEGER, INTENT (IN) :: nlocal, ne_local
+!    INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
 !    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
 !   REAL (pr)  :: scl(1:n_var)
 !    REAL (pr), INTENT (IN) :: t_local
@@ -1487,7 +1489,7 @@ PRINT *,'user_stats(), start = ', start
        ! s(:,5) = s_13
        ! s(:,6) = s_23
 	   IF( adaptNormS ) THEN
-          CALL Sij( u(:,1:dim) ,nwlt, tmp(:,1:6) )
+          CALL Sij( u(:,1:dim) ,nwlt, tmp(:,1:6), .TRUE. )
        
           u(:,n_var_modSij) = SQRT( ( tmp(:,1)**2.0_pr + tmp(:,2)**2.0_pr + tmp(:,3)**2.0_pr)  + &
               2.0_pr*(tmp(:,6)**2.0_pr + tmp(:,5)**2.0_pr + tmp(:,6)**2.0_pr) )
@@ -1811,7 +1813,7 @@ END SUBROUTINE user_cal_cfl
     !
     ALLOCATE(s_ij(1:nlocal,6))
     ALLOCATE(twoSijSij(1:nlocal))
-    CALL Sij( u(1:nlocal,1:dim) ,nlocal, s_ij(:,1:6) )
+    CALL Sij( u(1:nlocal,1:dim) ,nlocal, s_ij(:,1:6), .TRUE. )
 
     DO i=1,nlocal
        twoSijSij(i) =  2.0_pr *(  s_ij(i,1)*s_ij(i,1) + s_ij(i,2)*s_ij(i,2) + s_ij(i,3)*s_ij(i,3) ) + &
@@ -1965,7 +1967,7 @@ END SUBROUTINE user_cal_cfl
        IF(  DynSmodGridFiltS ) THEN
           du(1,1:nlocal,1:dim) = u(1:nlocal,1:dim)
           CALL wlt_filt_wmask( du(1,:,1:dim),dim,u_g_mdl_gridfilt_mask)
-          CALL Sij( du(1,:,:),nlocal, s_ij(:,1:6) )
+          CALL Sij( du(1,:,:),nlocal, s_ij(:,1:6), .TRUE. )
        END IF
        !find d ( nu*Sij)/dx_j
        CALL c_diff_fast(nu_t(:)*s_ij(:,1), du, d2u, j_lev, nlocal, deriv_meth_sgs, 10, 1, 1, 1) !d s_11/dx_i
@@ -2033,7 +2035,7 @@ END SUBROUTINE user_cal_cfl
 
     smagcoef = 1.0
 
-    CALL Sij( u,nwlt_local, s )
+    CALL Sij( u,nwlt_local, s, .TRUE. )
 
     SijSij = 0.0_pr
     DO i=1,nwlt_local
@@ -2137,7 +2139,7 @@ END SUBROUTINE user_cal_cfl
     CALL wlt_filt_wmask( L(:,4:6),3,u_g_mdl_gridfilt_mask)
 
     ! find Sij (based on grid filtered u)
-    CALL Sij( L(:,4:6),nwlt_local, s_ij )
+    CALL Sij( L(:,4:6),nwlt_local, s_ij, .TRUE. )
 
     ! find  ||S_gridfilt||
     DO i=1,nwlt_local
@@ -2165,7 +2167,7 @@ END SUBROUTINE user_cal_cfl
     CALL wlt_filt_wmask(L(:,1:3) ,3,u_g_mdl_testfilt_mask) 
 
     ! find Sij based on the test filtered  u
-    CALL Sij( L(:,1:3) ,nwlt_local, s_ij )
+    CALL Sij( L(:,1:3) ,nwlt_local, s_ij, .TRUE. )
 
     ! find  ||S>2eps|| (store it in Smod2 )
     DO i=1,nwlt_local
@@ -2329,7 +2331,7 @@ END SUBROUTINE user_cal_cfl
     IF( mdl_filt_type_grid /= 0 .AND. .NOT. DynSmodGridFilt ) THEN
        PRINT *,'smag_dyn() Recalculate Smod for eps+adj grid'
        ! find Sij based on u_in
-       CALL Sij( u_in(:,1:3),nwlt_local, s_ij )
+       CALL Sij( u_in(:,1:3),nwlt_local, s_ij, .TRUE. )
 
        ! find  ||S_gridfilt||
        DO i=1,nwlt_local
@@ -2444,7 +2446,7 @@ END SUBROUTINE user_cal_cfl
     CALL wlt_filt_wmask( L(:,4:6),3,u_g_mdl_gridfilt_mask)
 
     ! find Sij (based on grid filtered u)
-    CALL Sij( L(:,4:6),nwlt_local, s_ij )
+    CALL Sij( L(:,4:6),nwlt_local, s_ij, .TRUE. )
 
     ! find  ||S_gridfilt||
     DO i=1,nwlt_local
@@ -2472,7 +2474,7 @@ END SUBROUTINE user_cal_cfl
     CALL wlt_filt_wmask(L(:,1:3) ,3,u_g_mdl_testfilt_mask) 
 
     ! find Sij based on the test filtered  u
-    CALL Sij( L(:,1:3) ,nwlt_local, s_ij )
+    CALL Sij( L(:,1:3) ,nwlt_local, s_ij, .TRUE. )
 
     ! find  ||S_testfilt|| (store it in Smod2 )
     DO i=1,nwlt_local
@@ -2693,7 +2695,7 @@ END SUBROUTINE user_cal_cfl
     IF( mdl_filt_type_grid /= 0 .AND. .NOT. DynSmodGridFilt ) THEN
        PRINT *,'smag_dyn() Recalculate Smod for eps+adj grid'
        ! find Sij based on u_in
-       CALL Sij( u(:,1:3),nwlt_local, s_ij )
+       CALL Sij( u(:,1:3),nwlt_local, s_ij, .TRUE. )
        ! find  ||S_gridfilt||
        DO i=1,nwlt_local
           Smod(i) =  SQRT( &
@@ -2880,6 +2882,18 @@ END SUBROUTINE user_cal_cfl
     !  nu_t(:) =  Cs * Smod(:)
 
   END SUBROUTINE smag_dyn_Meneveau
+
+  FUNCTION user_sound_speed (u, neq, nwlt)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nwlt, neq
+    REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
+    REAL (pr), DIMENSION (nwlt) :: user_sound_speed
+
+    !user_sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
+    !       ( u(:,4)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
+
+  END FUNCTION user_sound_speed
+
 END MODULE user_case
 
 

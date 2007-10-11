@@ -2,9 +2,9 @@
 ! n_prdct - order for predict stage
 ! n_updt - order of update stage 
 ! n_diff - order of derivative operator
-! j_mx maxe wavelet level
-! j_mn min wavelet level
-! j_init min wavelet level during reading any initial data and intial grid adaptation
+! j_mx - maxe wavelet level
+! j_mn -min wavelet level
+! j_mn_init - min wavelet level during reading any initial data and intial grid adaptation
 ! j_lev - maximum level of resolution 
 ! J_full - level below which all grid points are present (not uses defined), for faster derivative calculation              
 ! dim - dimensionality of the problem, 2 or 3
@@ -30,14 +30,21 @@
 ! j_mx maxe wavelet level
 ! j_mn min wavelet level
 ! j_init min wavelet level during reading any initial data and intial grid adaptation
+! j_tree_root - OPTIONAL: level of the tree roots for db_tree
 !*********************************************************
 MODULE wlt_vars
   USE precision
 ! Lines starting with !$ are only compiled if for openMP
 !$  USE OMP_LIB
   PUBLIC
-  INTEGER ::  n_diff
-  INTEGER ::  j_lev, j_lev_init, j_full, j_mn, j_mx
+  INTEGER :: n_diff
+  INTEGER :: j_lev, j_full, j_mn, j_mx, j_tree_root !, j_full_inside
+  INTEGER :: j_mn_init  ! serves as j_mn during grid adaptation for initial conditions
+  INTEGER :: j_mn_evol  ! serves as j_mn during time evolution 
+  INTEGER :: j_lev_init ! initial level of resolution to start grid adaptation during IC 
+  INTEGER :: j_mx_adj   ! to limit the level if we start from DATA file or 
+  !                     ! use fixed resolution IC with j_IC
+
   INTEGER ::  dim
   INTEGER, PARAMETER ::  nbhd = 1, n_df = 5, n_wlt_fmly = 1, n_trnsf_type = 1
   INTEGER, DIMENSION(0:n_wlt_fmly) :: n_prdct, n_updt
@@ -62,8 +69,8 @@ MODULE wlt_vars
   INTEGER, PARAMETER :: WLT_TRNS_INV = -1        ! FLAG inverse wlt transform
   INTEGER, PARAMETER :: WLT_TRNS_INV_wGHOST = -2 ! FLAG inverse wlt transform using ghost points
   !-------------------------------------------------------- 
-  INTEGER, PARAMETER :: DB_TYPE_LINES = 1,         & ! define DB type lines
-                        DB_TYPE_WRK = 2,           & ! define DB type wrk
+  INTEGER, PARAMETER :: DB_TYPE_WRK = 1,           & ! define DB type wrk
+                        DB_TYPE_LINES = 2,         & ! define DB type lines
                         DB_TYPE_TREE_C = 3,        & ! define DB type tree based on C/C++
                         DB_TYPE_TREE_F = 4,        & ! define DB type tree basedon FORTRAN
                         DB_TYPE_TREE_F_VIRTUAL = 5   ! define DB type virtual tree based on FORTRAN
@@ -91,6 +98,4 @@ MODULE wlt_vars
   INTEGER, DIMENSION (:), ALLOCATABLE :: lv_intrnl
   INTEGER, DIMENSION (:,:,:), ALLOCATABLE :: lv_bnd
 
-  !--- variables used by lowpass_filter
-  INTEGER :: j_mn_DB, j_mx_DB
 END MODULE wlt_vars

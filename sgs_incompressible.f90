@@ -590,6 +590,7 @@ CONTAINS
   ! weights and model filters have been setup for first loop when this routine is called.
   !
   SUBROUTINE sgs_model_setup( nlocal )
+    USE wlt_trns_vars      ! indx_DB
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     INTEGER, SAVE :: nlocal_last = 0
@@ -660,7 +661,7 @@ CONTAINS
     LOGICAL,   SAVE :: init_flag = .TRUE. !true if we are initializing the model
 
     !debug
-    IF( debug_level >= 1 ) THEN
+    IF( BTEST(debug_level,1) ) THEN
        WRITE(*,'(A)') "  "
        WRITE(*,'(A)') "Debug In sgs_force()" 
        DO i=1,n_integrated
@@ -681,7 +682,7 @@ CONTAINS
     ! Find total resolved diss even if we are not using a model
     !
 
-    CALL Sij( u(1:nlocal,1:dim) ,nlocal, tau_ij(:,1:6), nu_t )
+    CALL Sij( u(1:nlocal,1:dim) ,nlocal, tau_ij(:,1:6), nu_t, .TRUE. )
     !now tau_ij -> S_ij
     ! nu_t = SQRT( twoSijSij )
 
@@ -798,7 +799,7 @@ CONTAINS
        CALL mdl_filt_by_type(L(:,4:6),3,GRIDfilter)
        !OLD syntax-CALL wlt_filt_wmask( L(:,4:6),3,u_g_mdl_gridfilt_mask)
        ! find Sij (based on grid filtered u) & ||S_gridfilt||
-       CALL Sij( L(:,4:6),nlocal, s_ij, Smod )
+       CALL Sij( L(:,4:6),nlocal, s_ij, Smod, .TRUE. )
     END IF
 
     ! find ||S_gridfilt|| Sij_gridfilt (6 components)
@@ -821,7 +822,7 @@ CONTAINS
     !OLD syntax-CALL wlt_filt_wmask(L(:,1:3) ,3,u_g_mdl_testfilt_mask) 
 
     ! find Sij based on the test filtered  u
-    CALL Sij( L(:,1:3) ,nlocal, SM, Smod2 )
+    CALL Sij( L(:,1:3) ,nlocal, SM, Smod2, .TRUE. )
     ! now SM is S_ij
     ! Smod2 is ||S_testfilt||
 
@@ -958,7 +959,7 @@ CONTAINS
     INTEGER :: i, ie
 
     !debug
-    IF( debug_level >= 1 ) THEN
+    IF( BTEST(debug_level,1) ) THEN
        WRITE(*,'(A)') "  "
        WRITE(*,'(A)') "Debug In sgs_LDM_model()" 
        DO i=1,dim
@@ -1408,7 +1409,7 @@ CONTAINS
 
 
     !debug
-    IF( debug_level >= 1 ) THEN
+    IF( BTEST(debug_level,1) ) THEN
        WRITE(*,'(A)') "  "
        WRITE(*,'(A)') "Debug In sgs_LDM_model()" 
        DO i=1,n_integrated
@@ -1896,7 +1897,7 @@ CONTAINS
        !OLD syntax-CALL wlt_filt_wmask( L(:,4:6),3,u_g_mdl_gridfilt_mask)
        
        ! find Sij (based on grid filtered u)
-       CALL Sij( L(:,4:6),nlocal, S, Smod )
+       CALL Sij( L(:,4:6),nlocal, S, Smod, .TRUE. )
        ! now Smod is  ||S_gridfilt||
     END IF
 
@@ -1922,7 +1923,7 @@ CONTAINS
     !
     ! find rate-of-strain (based on test filtered u)
     !
-    CALL Sij( L(:,1:3), nlocal, S2, Smod2 )
+    CALL Sij( L(:,1:3), nlocal, S2, Smod2, .TRUE. )
 
     !========================== Lij ==========================
     !
