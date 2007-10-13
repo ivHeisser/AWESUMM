@@ -216,7 +216,6 @@ CONTAINS
     REAL (pr), INTENT (IN) ::  t_local
     REAL (pr), DIMENSION (nlocal,n_var_exact), INTENT (INOUT) :: u
     LOGICAL , INTENT (IN) :: l_n_var_exact_soln(n_var)
-    INTEGER :: i
 
     !WRITE( *,'( "in user_exact_soln t_local, nwlt " , f30.20, 1x , i8.8 )' ) t_local , nlocal
    
@@ -231,7 +230,7 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
-    INTEGER :: i,k, dir
+    INTEGER :: k
     REAL (pr), DIMENSION (nlocal) :: p,rho, Uy
 
     IF (.NOT. IC_restart) THEN
@@ -520,7 +519,6 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal) :: dp
     REAL (pr), DIMENSION (nlocal) :: f
 
-    INTEGER :: i
     INTEGER, PARAMETER :: ne = 1
     INTEGER, DIMENSION(ne) :: clip 
 
@@ -1009,7 +1007,7 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt) :: u_mod
     REAL (pr), DIMENSION (nwlt,dim) :: du, d2u
     REAL (pr), DIMENSION (nwlt) :: Fy, c
-    INTEGER :: i,j,k,ie,meth
+    INTEGER :: j,k,ie,meth
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr) :: hhx
     
@@ -1163,7 +1161,6 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt,neq), INTENT(INOUT) :: u
     REAL (pr), DIMENSION(nwlt) :: c, coef
     REAL (pr), DIMENSION (nwlt) :: mask, maskFor, maskBack,tempMask
-    INTEGER :: i
 
 !!$    c = SQRT( gamma*(gamma-1.0_pr)* &
 !!$         ( u(:,dim+2)-0.5_pr*SUM(u(:,2:1+dim)**2,DIM=2)/u(:,1)) ) ! pressure
@@ -1179,8 +1176,6 @@ CONTAINS
     INTEGER, INTENT (IN) :: n, neq
     REAL (pr), INTENT (IN) :: dt
     REAL (pr), DIMENSION (n,neq), INTENT(INOUT) :: u
-    REAL (pr), DIMENSION (n,neq) :: uh, uh_old
-    REAL (pr), DIMENSION(nwlt) :: c
 
 
   END SUBROUTINE post_time_step

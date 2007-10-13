@@ -8,10 +8,7 @@ MODULE hyperbolic_solver
   USE wavelet_filters_mod
   USE wlt_trns_mod
   USE wlt_trns_vars
-  USE wlt_trns_util_mod
   USE io_3d_vars
-  USE util_mod
-  USE util_vars
   USE share_consts
   USE pde
   USE sizes
@@ -19,19 +16,22 @@ MODULE hyperbolic_solver
   USE vector_util_mod
   USE field
   USE input_file_reader
-  USE additional_nodes
   USE wavelet_filters_mod
+  IMPLICIT NONE
+  PRIVATE
  
   REAL (pr) :: nu, hyper_mode, eps_high, eps_low
   INTEGER :: n_visc
-  INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_mom
+  INTEGER, DIMENSION(:), ALLOCATABLE, PUBLIC :: n_var_mom
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: v_back, v_for
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: vMask
   REAL (pr), DIMENSION (:), ALLOCATABLE :: visc
   INTEGER, DIMENSION (:), ALLOCATABLE :: min_wall_type, max_wall_type
-  REAL (pr), DIMENSION(:), ALLOCATABLE :: c_sound 
+  REAL (pr), DIMENSION(:), ALLOCATABLE, PUBLIC :: c_sound 
 
- 
+  PUBLIC :: hyper_read_input, hyper_setup, hyper_additional_vars, hyper_pre_process, &
+            hyperbolic, hyperbolic_diag
+
 CONTAINS
 
   !
@@ -44,7 +44,6 @@ CONTAINS
   SUBROUTINE  hyper_setup (ireg) 
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: ireg
-    INTEGER :: i
     PRINT * ,''
     PRINT *, '************** Setting up hyperbolic module ****************'
     PRINT * ,' Hyperbolic module'
@@ -94,9 +93,6 @@ CONTAINS
     INTEGER, INTENT (IN) :: n, neq
     REAL (pr), DIMENSION (n,neq), INTENT(INOUT) :: u !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (n) :: c
-    REAL (pr), DIMENSION (n,neq) :: uh
-    REAL (pr), DIMENSION (n,dim) :: uMin, uMax
-    INTEGER :: i
     
 !!$    IF(ALLOCATED(n_var_mtm))DEALLOCATE(n_var_mtm)
 !!$    ALLOCATE(n_var_mtm(1:dim))
@@ -137,14 +133,11 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT (IN)  :: n, ieq
     REAL (pr), DIMENSION (n, ieq), INTENT (IN) :: u
-    REAL (pr), DIMENSION (n,2) :: du, d2u
-    INTEGER :: i,j,k,ie
-    INTEGER :: ix,iy, nx_loc, ny_loc
+    INTEGER :: i
     ! --------------- Viscosity Modifications ------------------------
-    INTEGER :: i_adj, adj_type 
-    REAL (pr), DIMENSION (n) :: uTemp, Fy, r_p, vMask_loc
-    REAL (pr) :: scl_visc, q_wght, gama
-    INTEGER :: iTemp1, iTemp2
+    INTEGER :: adj_type 
+    REAL (pr), DIMENSION (n) :: uTemp, vMask_loc
+    REAL (pr) :: q_wght
     REAL (pr), DIMENSION(n) :: c
     REAL (pr), DIMENSION (dim,n) :: h_arr
     REAL (pr), DIMENSION (dim) :: hh
@@ -196,6 +189,8 @@ CONTAINS
        STOP
 	END IF
     visc = c
+	!NOTE:  if used for non-conserved variables or other purposes, need to be twicked
+	!       the form below assumes that u(:,1)=density and u(:,n_var_mom) is momentum
     visc = MAX(SQRT(SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)**2)+visc, MAXVAL(visc)*vMask_loc)*vMask_loc
     visc = vMask_loc*MAXVAL(visc)
 
@@ -209,10 +204,8 @@ CONTAINS
     q_wght = 0.5_pr
     q_wght = 0.5_pr*MAXVAL(c*dt/MINVAL(hh))
 
-    print*, 'maxval(c)', maxval(c)
-    print*, 'minval(h)', minval(hh)
     print*, 'dt q_wght ', dt, q_wght
-   If(ALLOCATED(visc)) visc(1:n) = (1.0_pr-q_wght)*MAX(0.0_pr*u(1:n,1),u(1:n,n_visc)) + q_wght*visc(1:n)
+    IF(ALLOCATED(visc)) visc(1:n) = (1.0_pr-q_wght)*MAX(0.0_pr*u(1:n,1),u(1:n,n_visc)) + q_wght*visc(1:n)
 
     DO i=1,dim
        vMask(1:nwlt,i) = visc(1:nwlt)
@@ -235,7 +228,7 @@ CONTAINS
   SUBROUTINE add_BC (nlocal, jlev)
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev,nlocal
-    INTEGER :: ie, i, ii, idim, shift
+    INTEGER :: i, idim
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
@@ -246,6 +239,9 @@ CONTAINS
     DO i=1,dim
        i_p_face(i) = i_p_face(i-1)*3
     END DO
+	!NOTE: this conditions are not perfect, since they overrde each other and do not distinguish 
+	!      between corners, edges, faces.  This can be modified in the future to make it more flexible
+	!      using face_type information.  In this ces the input will hae to be modified.
     DO face_type = 0, 3**dim - 1
        face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
        IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
@@ -290,14 +286,11 @@ CONTAINS
     INTEGER, INTENT (IN) :: n, neq
     REAL (pr), DIMENSION (n,neq), INTENT(INOUT) :: u !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (n), INTENT(IN) :: c
-    REAL (pr), DIMENSION (n,neq) :: uh, u_new
-    REAL (pr), DIMENSION (neq,n,dim) :: du, d2u 
+    REAL (pr), DIMENSION (n,neq) :: u_new
     REAL (pr), DIMENSION (neq,ng,dim) :: du_back, du_for
     REAL (pr), DIMENSION (n) :: coef
-    INTEGER :: i, ieq
     INTEGER :: meth
-    REAL (pr), DIMENSION(dim,n) :: h_arr
-    REAL (pr), DIMENSION (n) :: Fy,highpass,delta_k, mask
+    REAL (pr), DIMENSION (n) :: highpass,delta_k, mask
 
 
     
@@ -309,9 +302,8 @@ CONTAINS
     REAL (pr), DIMENSION (n, dim), INTENT (IN) :: phiFlux
     REAL (pr), DIMENSION (n, dim), INTENT (OUT) :: newPhi
     REAL (pr), DIMENSION (n,dim) :: du, d2u
-    INTEGER :: i,j,k,ie,meth
+    INTEGER :: i
     REAL (pr), DIMENSION(dim,n) :: h_arr
-    REAL (pr), DIMENSION (n,dim) :: hhx
 
     CALL get_all_local_h (h_arr)
 
@@ -341,20 +333,13 @@ SUBROUTINE hyper_filter(u, j_in, nlocal, filter_type)
   INTEGER, INTENT(IN) :: j_in, nlocal, filter_type
   REAL (pr), DIMENSION (1:nlocal), INTENT (INOUT) :: u
   REAL (pr), DIMENSION (1:nlocal) :: u_tmp
-  INTEGER :: i,ii,j,k,ibndr,ishift,idim
-  INTEGER :: ix,ix_l,ix_h,iix,iiy, xstep
-  INTEGER :: iy,iy_l,iy_h, ystep
-  INTEGER :: jx,jy,ly,lx
-  REAL :: sum_weights
-  REAL (pr), DIMENSION (-1:1,-1:1) :: filt_weight
-  LOGICAL :: check
+  INTEGER :: i,ii,j,k
 
   INTEGER, DIMENSION (0:dim) :: i_p, i_p_nxyz
-  INTEGER, DIMENSION (1:dim) :: ixyz,iixyz,lxyz,jxyz, ixyz_l, ixyz_h, xyzstep
+  INTEGER, DIMENSION (1:dim) :: ixyz,lxyz, ixyz_l, ixyz_h
   INTEGER :: j_df, wlt_type, face_type
   INTEGER, DIMENSION(1:3**dim) :: i_nbhd
   INTEGER, DIMENSION(1:dim,1:3**dim) :: ixyz_nbhd
-  INTEGER :: ZERO(1:dim), i1(1)
   REAL(pr), DIMENSION(1:3**dim) :: v_tmp
 
   u = ABS(u)
@@ -460,11 +445,11 @@ END SUBROUTINE hyper_filter
 
 SUBROUTINE hyperbolic(uh, ng, rhs)
   IMPLICIT NONE
-  INTEGER :: ng, ieq,nb,i,ib,idim
+  INTEGER :: ng, ieq,idim
   REAL (pr), DIMENSION (ng,n_integrated) :: uh
   REAL (pr), DIMENSION (ng*n_integrated), INTENT (INOUT) :: rhs
   REAL (pr), DIMENSION (ng,n_integrated) :: F
-  REAL (pr), DIMENSION (n_integrated,ng,dim) :: du, du_back, du_for, d2u
+  REAL (pr), DIMENSION (n_integrated,ng,dim) :: du_back, du_for, d2u
   INTEGER :: shift
   REAL (pr), DIMENSION(dim,ng) :: h_arr
   REAL (pr), DIMENSION(dim) :: hhx
@@ -503,10 +488,8 @@ END SUBROUTINE hyperbolic
 
 SUBROUTINE hyperbolic_diag(rhs, ng)
   IMPLICIT NONE
-  INTEGER :: ng, ieq,nb,i,ib, idim
-  REAL (pr), DIMENSION (ng,n_integrated) :: uh
+  INTEGER :: ng, ieq, idim
   REAL (pr), DIMENSION (ng*n_integrated), INTENT (INOUT) :: rhs
-  REAL (pr), DIMENSION (ng,n_integrated) :: F
   REAL (pr), DIMENSION (ng,dim) :: du_back, du_for, d2u
   INTEGER :: shift
 
