@@ -554,7 +554,7 @@ CONTAINS
        !
 	   ! Modify appropriate values
        ! 
-       u(:,n_var_pressure) = 1.0_pr
+       !u(:,n_var_pressure) = 1.0_pr
     ELSE !initialization from random field
        CALL randspecU(iter)
        u(:,n_var_pressure) = 0.0_pr
@@ -835,6 +835,7 @@ CONTAINS
     INTEGER, PARAMETER :: meth=1
     REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ng,dim)     :: dp
+    REAL (pr), DIMENSION (ng,dim)     :: u_filt
 
     !PRINT *,'user_rhs MINMAX(p) ', MINVAL( p), MAXVAL(dp)
      dp(1:ng,1:dim) = grad (p, ng, j_lev, meth+2)
@@ -854,7 +855,7 @@ CONTAINS
           shift=(ie-1)*ng
           !CALL c_diff_fast(u_integrated(shift+1:shift+ng), du, d2u, j_lev, ng, 1, 11, 1, 1, 1)
           user_rhs(shift+1:shift+ng) = - (u_integrated(:,1)+Umn(1))*du(ie,:,1) - &
-               (u_integrated(:,2)+Umn(2))*du(ie,:,2) + nu*SUM(d2u(ie,:,:),2) - dp(:,ie) + Cf*u_integrated(:,ie)
+               (u_integrated(:,2)+Umn(2))*du(ie,:,2) + nu*SUM(d2u(ie,:,:),2) - dp(:,ie)
        END DO
     ELSE IF (dim==3) THEN
        DO ie = 1, 3
@@ -862,12 +863,23 @@ CONTAINS
           !CALL c_diff_fast(u_integrated(shift+1:shift+ng), du, d2u, j_lev, nwlt, 1, 11, 1, 1, 1)
           user_rhs(shift+1:shift+ng) = - (u_integrated(:,1)+Umn(1))*du(ie,:,1) - (u_integrated(:,2)+Umn(2))*du(ie,:,2) - &
                (u_integrated(:,3)+Umn(3))*du(ie,:,3) &
-               + nu*SUM(d2u(ie,:,:),2) - dp(:,ie) + Cf*u_integrated(:,ie)
+               + nu*SUM(d2u(ie,:,:),2) - dp(:,ie)
 
           !PRINT *,'user_rhs ie MINMAX(user_rhs(shift+1:shift+ng))', ie, &
           !  MINVAL( user_rhs(shift+1:shift+ng)), MAXVAL(user_rhs(shift+1:shift+ng))
 
        END DO
+
+       IF(Cf /= 0.0_pr) THEN
+           u_filt(:,1:dim) = u_integrated(:,1:dim) 
+          IF(sgsmodel == 0) THEN !filtered Linear forcing only for DNS and CVS case
+             CALL mdl_filt_by_type(u_filt(:,1:dim),dim,TESTfilter)
+          END IF
+          DO ie = 1, dim
+             shift=(ie-1)*ng
+             user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + Cf*u_filt(:,ie)
+          END DO
+       END IF
 
        IF(sgsmodel /= 0) CALL SGS_rhs (user_rhs, u_integrated, du, d2u)
 
@@ -895,6 +907,7 @@ END FUNCTION user_rhs
     REAL (pr), DIMENSION (ne  ,ng,dim) :: d2u ! 2nd derivatives for u 
     REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
     !Find batter way to do this!! du_dummy with no storage..
+    REAL (pr), DIMENSION (ng,dim)     :: u_filt
 
     IF ( TYPE_DB .NE. DB_TYPE_LINES )THEN 
        ! find 1st and 2nd deriviative of u and
@@ -937,8 +950,7 @@ END FUNCTION user_rhs
                nu*SUM(d2u(ie,:,:),2)
 
           !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
-          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - u(:,1)*du(ne+ie,:,1) - u(:,2)*du(ne+ie,:,2) &
-                              + Cf*u(:,ie)
+          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - u(:,1)*du(ne+ie,:,1) - u(:,2)*du(ne+ie,:,2)
        END DO
     ELSE IF (dim==3) THEN
        DO ie = 1, 3
@@ -951,9 +963,20 @@ END FUNCTION user_rhs
 
           !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
           user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - u(:,1)*du(ne+ie,:,1) - u(:,2)*du(ne+ie,:,2) &
-               - u(:,3)*du(ne+ie,:,3) + Cf*u(:,ie)
+               - u(:,3)*du(ne+ie,:,3)
        END DO
        
+       IF(Cf /= 0.0_pr) THEN
+           u_filt(:,1:dim) = u(:,1:dim) 
+          IF(sgsmodel == 0) THEN !filtered Linear forcing only for DNS and CVS case
+             CALL mdl_filt_by_type(u_filt(:,1:dim),dim,TESTfilter)
+          END IF
+          DO ie = 1, dim
+             shift=(ie-1)*ng
+             user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + Cf*u_filt(:,ie)
+          END DO
+       END IF
+
        IF(sgsmodel /= 0) CALL SGS_Drhs (user_Drhs, u, u_prev, du, d2u, meth)
 
     END IF
@@ -988,7 +1011,7 @@ END FUNCTION user_rhs
 
           !CALL c_diff_diag(u(shift+1:shift+ng), du, d2u, j_lev, ng, meth, meth, 11)
           user_Drhs_diag(shift+1:shift+ng) = - (u_prev_timestep(1:ng)+Umn(1))*du(:,1) -&
-               (u_prev_timestep(ng+1:2*ng)+Umn(2))*du(:,2) + nu*SUM(d2u,2) + Cf
+               (u_prev_timestep(ng+1:2*ng)+Umn(2))*du(:,2) + nu*SUM(d2u,2)
 
           !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
           user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie,:,ie)
@@ -1000,12 +1023,18 @@ END FUNCTION user_rhs
           !CALL c_diff_diag(u(shift+1:shift+ng), du, d2u, j_lev, ng, meth, meth, 11)
           user_Drhs_diag(shift+1:shift+ng) = - (u_prev_timestep(1:ng)+Umn(1))*du(:,1) -&
                (u_prev_timestep(ng+1:2*ng)+Umn(2))*du(:,2) - &
-               (u_prev_timestep(2*ng+1:3*ng)+Umn(3))*du(:,3) + nu*SUM(d2u,2) + Cf
+               (u_prev_timestep(2*ng+1:3*ng)+Umn(3))*du(:,3) + nu*SUM(d2u,2)
 
           !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
           user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie,:,ie)
 
        END DO
+       IF(Cf /= 0.0_pr) THEN
+          DO ie = 1, dim
+             shift=(ie-1)*ng
+             user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) + Cf  ! not exactly right for filtered linear forcing
+          END DO
+       END IF
        IF(sgsmodel /= 0) CALL SGS_Drhs_diag (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
     END IF
   END FUNCTION user_Drhs_diag
@@ -1031,6 +1060,7 @@ END FUNCTION user_rhs
 !    USE misc_vars
 !    USE fft_module
 !    USE spectra_module
+    USE wlt_vars
     USE vector_util_mod
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
@@ -1046,7 +1076,7 @@ END FUNCTION user_rhs
     REAL (pr), DIMENSION (1:nwlt,6) :: S_ij 
     REAL (pr), DIMENSION (1:nwlt) :: Smod 
     REAL (pr) :: resolved_diss_av, KE_av, Cf0
-    REAL (pr) :: lambda, uprime, duprime, Ret, t_eddy_turnover
+    REAL (pr) :: lambda, uprime, duprime, Ret, t_eddy_turnover, eta
 	REAL (pr), DIMENSION (nwlt,2) :: utst
     REAL (pr), DIMENSION (1:nwlt,dim) :: dv, d2v
     
@@ -1071,15 +1101,17 @@ END FUNCTION user_rhs
     lambda = uprime/duprime
     Ret = uprime * lambda / nu
     t_eddy_turnover = uprime**2/resolved_diss_av
-
+    eta = (nu**3/resolved_diss_av)**0.25_pr
     Cf0= 0.5*resolved_diss_av/KE_av
     WRITE(*,'(" ")')
     WRITE(*,'("****************** Turbulence Statistics on the Fly *******************")')
-    WRITE(*,'("*  Re_taylor=",E12.5," t_eddy_turnover=",E12.5," t=",E12.5," *")') Ret,t_eddy_turnover,t
+    WRITE(*,'("*  Re_taylor=",E12.5," eta/h=",E12.5,25x," *")') &
+                  Ret,eta/maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr))
+    WRITE(*,'("*  t_eddy_turnover=",E12.5," t=",E12.5,23x," *")') &
+                  t_eddy_turnover,t
     WRITE(*,'("*  <DISS>=",E12.5," <KE>=",E12.5," <Cf>=",E12.5,12x,"*")') resolved_diss_av, KE_av, Cf0
     WRITE(*,'("***********************************************************************")')
     WRITE(*,'(" ")')
-    PRINT *, 'Re_taylor=',Ret
 
   END SUBROUTINE user_stats
 
