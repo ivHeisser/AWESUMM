@@ -8,10 +8,14 @@ $(error Please define WLT_COMPILE_HOSTNAME)
 endif
 include $(TOP)makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 
+# Set DB related flags
+FFLAGS += $(DBEXTRAFLAG)
+CCFLAG += $(DBEXTRAFLAG)
+
 # Define rule to make .o and .cc.o files
 %.o : $(TOP)%.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
-%.cc.o : $(TOP)tree-c/%.cxx
+%.cc.o : $(TOP)C++/%.cxx
 	$(CC) $(CCFLAG) -c $< -o $@
 %.local.o : %.local.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
@@ -32,8 +36,10 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
 		${EOBJ} io.cc.o io_3d.o \
-		tree.cc.o interface.cc.o  tll_tree.cc.o amr.cc.o \
+		tll_tree.cc.o \
                 fft1.o wlt_xxx.o parameters.local.o ft_aux.o turb_stats.local.o bins.o
+#		tree.cc.o interface.cc.o  tll_tree.cc.o amr.cc.o
+
 ifeq ($(LINK),$(FC))
    LINKFLAGS:=${FFLAGS}
 else

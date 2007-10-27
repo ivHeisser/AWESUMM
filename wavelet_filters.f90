@@ -1,213 +1,949 @@
 !
-! wavelet filterign routines
+! wavelet filtering routines
 !
 MODULE wavelet_filters_mod
 
-USE precision
-USE debug_vars
-USE pde
-USE sizes
-USE wlt_vars
-USE wlt_trns_mod
-USE wlt_trns_util_mod
-USE wavelet_filters_vars
+  USE precision
+  USE debug_vars
+  USE pde
+  USE sizes
+  USE wlt_vars
+  USE wlt_trns_mod
+  USE wlt_trns_util_mod
+  USE wavelet_filters_vars
+
+  !------------------------------
+  ! simplified tree
+  TYPE tree_node
+     INTEGER :: iwlt             ! index in u(1:nwlt) array, or 0 if node not present
+     INTEGER :: ptr              ! pointer to the node's children, or 0 if not present
+  END TYPE tree_node
+  
+  TYPE group_of_nodes_of_one_level
+     TYPE(tree_node), ALLOCATABLE :: arr(:)            ! space for the nodes
+     INTEGER :: arr_len                                ! ALLOCATED LENGTH OF ARR(:)
+     INTEGER :: prev_len                               ! CUMULATIVE LENGTH OF PREVIOUSLY ALLOCATED SPACE
+     TYPE(group_of_nodes_of_one_level), POINTER :: tptr! next chunk of the tree
+  END TYPE group_of_nodes_of_one_level
+  TYPE(group_of_nodes_of_one_level), PRIVATE, TARGET :: tree   ! the tree
+
+  INTEGER, PRIVATE :: j_min, j_max,                    & ! j_mn, j_lev
+       QUAD,                                           & ! 2**dim
+       total_arr_len                                     ! TOTAL ALLOCATED LENGTH
+  INTEGER, PRIVATE, ALLOCATABLE ::   beg_index(:),     & ! GLOBAL START INDEX OF THAT LEVEL
+       lnwlt(:),                                       & ! counter of nwlt for that level
+       fil_len(:),                                     & ! counter of filled nodes
+       fnz_len(:)                                        ! counter of filled by nonzero nodes only
+
+  TYPE group_of_nodes_of_one_level_ptr
+     TYPE(group_of_nodes_of_one_level), POINTER :: tptr
+  END TYPE group_of_nodes_of_one_level_ptr
+  TYPE(group_of_nodes_of_one_level_ptr), ALLOCATABLE :: info_lev(:)  ! WHICH TREE HAS THAT LEVEL NODES
+  INTEGER, PRIVATE, ALLOCATABLE :: info_len(:)                       ! CUMULATIVE LENGTH OF THAT TREE
+
+  LOGICAL, PRIVATE :: OPTIMIZE_NO = .FALSE., OPTIMIZE_YES = .TRUE.     ! flags
+  
+  PRIVATE :: tree_set_iwlt,    & ! set tree()%arr()%iwlt
+       tree_get_iwlt,          & ! get tree()%arr()%iwlt
+       tree_set_ptr,           & ! set tree()%arr()%ptr
+       tree_get_ptr,           & ! get tree()%arr()%ptr
+       tree_allocate,          & ! initial tree allocation
+       tree_deallocate,        & ! delete tree completely
+       tree_stat,              & ! tree statistics
+       tree_allocate_level,    & ! allocate level of the tree ( .GT.j_mn )
+       tree_locate_node,       & ! get exact node location inside the tree
+       tree_round_to_allocate    ! round to power of 2
+  ! simplified tree
+  !------------------------------
 
 CONTAINS
+  !-------------------------------------------------------------------------------------------
+  ! PRIVATE tree related functions:
+  !----------------------------------------------
+  FUNCTION tree_round_to_allocate( num )
+    INTEGER, INTENT(IN) :: num
+    INTEGER :: tree_round_to_allocate
+    
+    tree_round_to_allocate = 64                  ! number of nodes to allocate
+    DO WHILE( tree_round_to_allocate.LT.num )
+       tree_round_to_allocate = tree_round_to_allocate * 2
+    END DO
 
-!
-! u is passed in real space
-! GridTest_filt: 0 - grid level filter, 1 - test level filter
-!
-SUBROUTINE mdl_filt_by_type(u_in,ne_local,GridTest_filt)
-  IMPLICIT NONE
-  INTEGER,    INTENT (IN) :: ne_local, GridTest_filt
-  REAL (pr), DIMENSION (1:nwlt,1:ne_local) , INTENT (INOUT) :: u_in
+  END FUNCTION tree_round_to_allocate
+  !----------------------------------------------
+  SUBROUTINE tree_locate_node( tree_, local_index )
+    ! get exact node location inside the tree as tree_%arr(local_index)
+    TYPE(group_of_nodes_of_one_level), INTENT(INOUT), POINTER :: tree_
+    INTEGER, INTENT(INOUT) :: local_index
+    
+    DO WHILE( local_index.GT.tree_%arr_len )         ! if index exceed arr(:) size
+       local_index = local_index - &                          ! ammend local_index
+            tree_%arr_len + beg_index(level) - &              ! beg_index is global
+            tree_%prev_len - 1
+       tree_ => tree_%tptr                           ! step to the next tree arr(:)
+    END DO
+    
+  END SUBROUTINE tree_locate_node
+  !----------------------------------------------
+  FUNCTION tree_get_iwlt( level, index )
+    ! get tree(level)%arr(index)%iwlt
+    INTEGER, INTENT(IN) :: level, index
+    INTEGER :: tree_get_iwlt
+    TYPE(group_of_nodes_of_one_level), POINTER :: tree_
+    INTEGER :: local_index
+    
+    tree_ => info_lev(level)%tptr                    ! at that tree that level starts
+    local_index = index                              ! index from the beginning of the level, local
+    CALL tree_locate_node( tree_, local_index )      ! find actual location of the node
+    tree_get_iwlt =  tree_%arr(local_index)%iwlt
+
+  END FUNCTION tree_get_iwlt
+  !----------------------------------------------
+  FUNCTION tree_get_ptr( level, index )
+    ! get tree(level)%arr(index)%ptr
+    INTEGER, INTENT(IN) :: level, index
+    INTEGER :: tree_get_ptr
+    TYPE(group_of_nodes_of_one_level), POINTER :: tree_
+    INTEGER :: local_index
+    
+    tree_ => info_lev(level)%tptr                    ! at that tree that level starts
+    local_index = index                              ! index from the beginning of the level, local
+    CALL tree_locate_node( tree_, local_index )      ! find actual location of the node
+    tree_get_ptr = tree_%arr(local_index)%ptr
+
+  END FUNCTION tree_get_ptr
+  !----------------------------------------------
+  SUBROUTINE tree_stat( j1, j2 )
+    ! tree statistics
+    INTEGER, INTENT(IN) :: j1, j2 ! j_mn, j_lev
+    INTEGER :: j, tree_size
+    TYPE(group_of_nodes_of_one_level), POINTER :: tree_
+    
+    WRITE (*,'("TREE STATISTICS: ",I2,":",I2)') j1, j2
+    WRITE (*,'("level: allocated:    filled:   nonzero:      nwlt:")')   ! statistics by level
+    DO j=j1,j2
+       IF ( lnwlt(j).GT.0 ) &
+            WRITE (*,'(I6X,4(XXXI8))') j, &
+            info_lev(j)%tptr%arr_len, fil_len(j), fnz_len(j), lnwlt(j)
+    END DO
+    WRITE (*,'("total ",4(XXXI8))') &
+         total_arr_len, SUM(fil_len(j1:j2)), SUM(fnz_len(j1:j2)), SUM(lnwlt(j1:j2))
+    tree_ => tree  ! current tree
+    tree_size = 0  ! total tree size
+    j = 1          ! current tree number
+    WRITE (*,'("tree:    arr_len:  prev_len:")')                                    ! statistics by tree
+    DO WHILE( ASSOCIATED(tree_) )
+       WRITE (*,'(I5,4X,I8,3X,I8)') j, tree_%arr_len, tree_%prev_len
+       tree_size = tree_size + tree_%arr_len
+       j = j + 1
+       tree_ => tree_%tptr
+    END DO
+    WRITE (*,'("total:   ",I8,", total_arr_len=",I8)') tree_size, total_arr_len
+    WRITE (*,'("beg_index=",'//CHAR(ICHAR('0')+j2-j1+2)//'(I6,X))') beg_index(j1:j2+1)
+    WRITE (*,'(" ")')
+
+  END SUBROUTINE tree_stat
+  !----------------------------------------------
+  SUBROUTINE tree_set_iwlt ( level, index, iwlt )
+    ! set tree(level)%arr(index)%iwlt
+    INTEGER, INTENT(IN) :: level, index, iwlt
+    TYPE(group_of_nodes_of_one_level), POINTER :: tree_
+    INTEGER :: local_index
+    
+    tree_ => info_lev(level)%tptr                    ! at that tree that level starts
+    local_index = index                              ! index from the beginning of the level, local
+    CALL tree_locate_node( tree_, local_index )      ! find actual location of the node
+    tree_%arr(local_index)%iwlt = iwlt
+    
+  END SUBROUTINE tree_set_iwlt
+  !----------------------------------------------
+  SUBROUTINE tree_set_ptr ( level, index, ptr )
+    ! set tree(level)%arr(index)%ptr
+    INTEGER, INTENT(IN) :: level, index, ptr
+    TYPE(group_of_nodes_of_one_level), POINTER :: tree_
+    INTEGER :: local_index
+    
+    tree_ => info_lev(level)%tptr                    ! at that tree that level starts
+    local_index = index                              ! index from the beginning of the level, local
+    CALL tree_locate_node( tree_, local_index )      ! find actual location of the node
+    tree_%arr(local_index)%ptr = ptr
+
+  END SUBROUTINE tree_set_ptr
+  !----------------------------------------------
+  SUBROUTINE tree_allocate_extension( tree_, num )
+    ! allocate tree_ extension for extra num nodes
+    ! and return the pointer to the new tree
+    TYPE(group_of_nodes_of_one_level), POINTER :: tree_
+    INTEGER, INTENT(IN) :: num
+    INTEGER :: nwlt_2
+    TYPE(tree_node) :: zero_node
+    
+    nwlt_2 = tree_round_to_allocate( num )
+    
+    ALLOCATE( tree_%tptr )
+    ALLOCATE( tree_%tptr%arr(nwlt_2) )
+    zero_node%iwlt = 0
+    zero_node%ptr = 0
+    tree_%tptr%arr(:) = zero_node                        ! clean the allocated array
+    tree_%tptr%arr_len = nwlt_2                          ! and set internal
+    tree_%tptr%prev_len = tree_%arr_len + tree_%prev_len ! tree parameters
+    NULLIFY( tree_%tptr%tptr )                           ! ...
+    total_arr_len = total_arr_len + nwlt_2               ! set global allocation length
+    PRINT *, 'allocated tree extension of length', tree_%tptr%arr_len
+
+  END SUBROUTINE tree_allocate_extension
+  !----------------------------------------------
+  SUBROUTINE tree_allocate_level( j, num, opt_flag )
+    ! allocate level of the tree
+    INTEGER, INTENT(IN) :: j, &         ! level to allocate
+         num                            ! number of nodes in index_DB at that level
+    LOGICAL, INTENT(IN) :: opt_flag     ! .TRUE. for j .NE. j_mn
+    TYPE(group_of_nodes_of_one_level), POINTER :: tree_
+    INTEGER :: old_total_arr_len
+    
+    IF ( opt_flag ) THEN
+       ! for any level .NE. j_mn
+       IF ( ASSOCIATED(info_lev(j)%tptr) ) RETURN        ! do nothing if already allocated
+       info_lev(j)%tptr => info_lev(j-1)%tptr
+       IF ( total_arr_len.GE.beg_index(j)+num+1 ) RETURN !  or if it is enough space
+       ! find in which tree level j starts
+       tree_ => info_lev(j-1)%tptr                      ! tree of the previous level
+       DO WHILE( ASSOCIATED(tree_%tptr) )               ! find the last tree which has
+          tree_ => tree_%tptr                           !  no extensions to it
+       END DO                                           ! tree_ is such a tree
+       ! allocate extension
+       old_total_arr_len = total_arr_len
+       CALL tree_allocate_extension( tree_, 1+num+beg_index(j)-total_arr_len )
+       ! set info_lev(j)
+       IF ( beg_index(j).LE.old_total_arr_len ) THEN
+          info_lev(j)%tptr => tree_       ! level j starts at old tree
+       ELSE
+          info_lev(j)%tptr => tree_%tptr  ! ... at new tree
+       END IF
+       
+
+    ELSE
+       ! for level j_mn only, num is the regular grid number of nodes
+       fil_len(j) = num
+       fnz_len(j) = num
+       beg_index(j) = 1
+       beg_index(j+1) = num+1
+       info_lev(j)%tptr => tree      ! level j_mn stored in the main tree
+       info_len(j) = tree%arr_len    ! and its length has been already set in tree_allocate
+    END IF
+
+  END SUBROUTINE tree_allocate_level
+  !----------------------------------------------
+  SUBROUTINE tree_set_ptr_iwlt( level, index, ptr, iwlt )
+    ! set tree(level)%arr(index)%ptr and tree(level)%arr(index)%iwlt
+    ! for j_mn level only (without boundary testing)
+    INTEGER, INTENT(IN) :: level, index, ptr, iwlt
+
+    tree%arr(index)%ptr = ptr
+    tree%arr(index)%iwlt = iwlt
+
+  END SUBROUTINE tree_set_ptr_iwlt
+  !----------------------------------------------
+  SUBROUTINE tree_allocate( j1, j2, nwlt )
+    ! initial tree allocation
+    INTEGER, INTENT(IN) :: j1, j2, &   ! j_mn, j_lev
+         nwlt                          ! total number of wavelets
+    INTEGER :: nwlt_2, &   ! allocated space
+         i                 ! counter
+    TYPE(tree_node) :: zero_node
+    
+    nwlt_2 = 64
+    DO WHILE( nwlt_2.LT.nwlt )
+       nwlt_2 = nwlt_2 * 2
+    END DO
+    
+    ALLOCATE( lnwlt(j1:j2), fil_len(j1:j2), fnz_len(j1:j2), &
+         beg_index(j1:j2+1), tree%arr(nwlt_2) )
+    
+    tree%arr_len = nwlt_2     ! allocated length of arr(:)
+    tree%prev_len = 0         ! previously allocated space
+    NULLIFY( tree%tptr )      ! reset tree extension pointer
+    zero_node%iwlt = 0
+    zero_node%ptr = 0
+    tree%arr(:) = zero_node   ! clean the allocated array
+
+    lnwlt(j1:j2) = 0          ! nwlt for that level
+    fil_len(j1:j2) = 0        ! filled by all the nodes
+    fnz_len(j1:j2) = 0        ! filled by nonzero nodes only
+
+    j_min = j1                    ! set globals
+    j_max = j2
+    total_arr_len = tree%arr_len  ! total allocated space
+    
+    ALLOCATE( info_lev(j1:j2), info_len(j1:j2) ) ! set tree info
+    DO i=j1,j2
+       NULLIFY( info_lev(i)%tptr )
+       info_len(i) = 0
+    END DO
+    PRINT *, 'allocated main tree of length', tree%arr_len
+
+  END SUBROUTINE tree_allocate
+  !----------------------------------------------
+  SUBROUTINE tree_deallocate
+    ! deallocate tree completely
+    TYPE(group_of_nodes_of_one_level), POINTER :: nexttree
+    
+    nexttree => tree%tptr                    ! set next pointer
+    DEALLOCATE( lnwlt, beg_index, &          ! deallocate main tree
+         fil_len, fnz_len, tree%arr )        ! ...
+    PRINT *, 'deallocated: main tree of length',tree%arr_len
+    tree%arr_len = 0                         ! ...
+
+    DO WHILE( ASSOCIATED(nexttree) )         ! deallocate tree extensions
+       DEALLOCATE( nexttree%arr )
+       PRINT *, 'deallocated: tree extension of length',nexttree%arr_len
+       nexttree => nexttree%tptr
+       DEALLOCATE( nexttree )
+    END DO
+    total_arr_len = 0                        ! reset globals
+    j_min = 0
+    j_max = 0
+    DEALLOCATE( info_lev, info_len )
+    
+  END SUBROUTINE tree_deallocate
+  !----------------------------------------------
+  
+  !-------------------------------------------------------------------------------------------
+  SUBROUTINE interpolate ( u, du, nwlt, n_var, &
+       x_size, x, interpolation_order, var_size, var, res )
+    ! Database independent interpolation into array of points x(1:dim,1:x_size),
+    ! where dim is the dimension and x_size is the number of points.
+    ! Order of interpolation is to be provided (0-nearliest, 1-linear, etc).
+    ! Result is to be returned as res(1:nvar,1:x_size),
+    ! where var_size is the number of variables to interpolate for, whose global
+    ! numbers (1..n_var) are to be provided in the array variables(1:var_size).
+    USE wlt_trns_vars    ! indx_DB
+    INTEGER, INTENT (IN) :: nwlt, n_var, x_size, var_size   ! sizes
+    INTEGER, INTENT (IN) :: interpolation_order             ! order: 0, 1, 3
+    REAL(pr), INTENT(IN) :: u(1:nwlt, 1:n_var)              ! function
+    REAL(pr), INTENT(IN) :: du(1:n_var,1:nwlt,1:dim)        ! derivatives
+    REAL(pr), INTENT (IN) :: x(1:dim,1:x_size)              ! points to interpolate into
+    INTEGER, INTENT (IN) :: var(1:var_size)                 ! variables to interpolate for
+    REAL(pr), INTENT (OUT) :: res(1:var_size,1:x_size)      ! interpolation result
+
+    INTEGER :: box(2**dim), box_coord(2**dim), box_j(2**dim), &       ! bounding box
+         box_tmp(2**dim), box_coord_tmp(2**dim), box_j_tmp(2**dim), & !
+         point_number, &
+         ONE(1:dim), &          ! constant
+         i_index_jl(dim), &     ! index of low corner of the bounding box
+         i_index(dim), &        !
+         dd, &                  ! size of the box
+         i, j, k, j_df, &       ! counters
+         wlt_type, face_type, &
+         num, errnum, chi
+    LOGICAL :: box_not_complete
+    
+
+    INTEGER :: i_p(0:dim), i_pj(0:dim), i_pjj(0:dim), i_pjm(0:dim), &
+         ii, ixyz(dim), ixyz_jl(dim), &
+         box_marker, j_search, loc_search, node_wlt_type, &
+         powscale(dim)                       ! 1,2,4 <--> z,y,x
+    REAL(pr) :: rel_x(dim), rel_dx(dim), &
+         ubox(var_size,2**dim), &            ! box of u values
+         dubox(var_size,2**dim,dim)          ! box of du values
+    LOGICAL :: box_complete                  ! true if all box nodes exist
+
+    LOGICAL, PARAMETER :: V1 = .TRUE., &    ! DEBUG
+         V2 = .TRUE., V3 = .TRUE. !.TRUE.
+
+    !===================================================
+    ! test input
+    !===================================================
+    errnum = 0
+    IF ((interpolation_order.GT.3).OR.(interpolation_order.LT.0)) THEN
+       PRINT *, 'ERROR: interpolation order should be 0,1,or 3'
+       errnum = errnum + 1
+    END IF
+    IF (ANY(var.GT.n_var)) THEN
+       PRINT *, 'ERROR: variable numbers should not be greater than n_var'
+       errnum = errnum + 1
+    END IF
+    IF (errnum.NE.0) STOP 'wavelet_filters.f90: interpolate()'
+
+    IF (V2) PRINT *, 'mxyz=',mxyz, 'nxyz=',nxyz
+    IF (V2) PRINT *, 'prd=',prd
+    IF (V2) PRINT *, 'j_mn=',j_mn,'j_lev=',j_lev
+    !===================================================
+    ! set constants
+    !===================================================
+    QUAD = 2**dim
+    ONE = 1
+    i_p(0) = 1                          ! i_p <--> nxyz <--> j_lev
+    DO i=1,dim
+       i_p(i) = i_p(i-1)*(1+nxyz(i))
+       powscale(i) = 2**(dim-i)
+    END DO
+    
+    i_pjm(0) = 1                         ! i_pjm <--> j_mn
+    DO i=1,dim
+       i_pjm(i) = i_pjm(i-1)*(1+nxyz(i)/2**(j_lev-j_mn))
+    END DO
+
+    i_pjj(0) = 1                         ! i_pjj <--> j
+    i_pj(0:dim) = i_pjm(0:dim)           ! i_pj  <--> j_mn, j_search
+
+    !===================================================
+    ! set tree
+    !===================================================
+    CALL tree_allocate( j_mn, j_lev, Nwlt_lev(j_lev,1) )  ! initial tree allocation
+    
+    ! build AMR tree from index_DB
+    ! allocate space for j_mn (regular grid)
+    lnwlt(j_mn) = PRODUCT(mxyz(1:dim)*2**(j_mn-1)+ONE(1:dim)-prd(1:dim))
+    CALL tree_allocate_level( j_mn, lnwlt(j_mn), OPTIMIZE_NO ) ! allocate space for j_mn level
+
+    ! fill tree at j_mn level
+    DO j = 1, j_mn
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_lev
+                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                   ! set tree nodes at j_mn according to their 1D coordinate
+                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz    ! 1D index on j_lev level
+                   ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1)) ! 3D coord on j_lev
+                   ixyz = ixyz / 2**(j_lev-j_mn)                        ! 3D coord on j_mn
+                   ii = 1+SUM(ixyz(1:dim)*i_pjm(0:dim-1))               ! 1D coord on j_mn
+                   
+                   CALL tree_set_ptr_iwlt( j_mn, ii, 0, indx_DB(j_df,wlt_type,face_type,j)%p(k)%i )
+                   
+                   IF (V2) WRITE(*,'(A,'//CHAR(ICHAR('0')+dim)//'(I6,X),X,A,I6,X,A,I6,X,A,I6)') &
+                        'ixyz=',ixyz,'ii=',ii,'indx_DB%ii=',indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz,&
+                        'indx_DB%iwlt=',indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
+
+    CALL tree_stat( j_mn, j_mn ) ! compute tree statistics
+    
+    ! build the rest of the tree
+    DO j=j_mn+1, j_lev
+       ! set i_pjj constant:
+       ! i_p   <--> nxyz <--> j_lev
+       ! i_pjm <--> nxyz <--> j_mn
+       ! i_pjj <--> nxyz <--> j
+       DO i=1,dim
+          i_pjj(i) = i_pjj(i-1)*(1+nxyz(i)/2**(j_lev-j))
+       END DO
+       ! count the nodes of the level to allocate
+       lnwlt(j) = Nwlt_lev(j,1) - Nwlt_lev(j-1,1)
+       
+       CALL tree_allocate_level( j, lnwlt(j), OPTIMIZE_YES )      ! allocate space for the next level
+       
+       ! fill tree at j level
+       num = 1                                 ! running index of the node group to be written
+       DO wlt_type = 1,2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_lev
+                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                   ! set tree nodes at j in random order
+                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz       ! 1D index on j_lev level
+                   ixyz_jl(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1)) ! 3D coord on j_lev
 
 
-  IF(GridTest_filt ==  GRIDfilter) THEN ! Grid-level filter
-     IF(mdl_filt_type_grid == MDL_FILT_LPlocal) THEN
-       CALL local_lowpass_filt( u_in(:,1:ne_local), j_lev, nwlt, ne_local, 1, ne_local, &
-                                lowpassfilt_support_GRID, lowpass_filt_type_GRID, tensorial_filt )
-     ELSE
-        CALL wlt_filt_wmask( u_in(:,1:ne_local),ne_local,u_g_mdl_gridfilt_mask)
-     END IF
-  ELSE IF(GridTest_filt == TESTfilter) THEN ! Test-level filter
-     IF(mdl_filt_type_test == MDL_FILT_LPlocal) THEN
-       CALL local_lowpass_filt( u_in(:,1:ne_local), j_lev, nwlt, ne_local, 1, ne_local, &
-                                lowpassfilt_support_TEST, lowpass_filt_type_TEST, tensorial_filt )
+                   IF (V2) WRITE(*,'("ixyz=",'//CHAR(ICHAR('0')+dim)//'(I6,X),"indx_DB%ii=",I6,", indx_DB%iwlt=",I6)' ) &
+                        ixyz_jl, &
+                        indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz, &
+                        indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+
+                   ixyz = ixyz_jl / 2**(j_lev-j_mn)                        ! 3D coord on j_mn
+                   ii = 1+SUM(ixyz(1:dim)*i_pjm(0:dim-1))                  ! 1D coord on j_mn
+                   ! search for the direct parent of the node of level j
+                   ! through the already created tree starting from j_mn;
+                   ! current level - j_search, current index - ii
+                   j_search = j_mn
+                   IF (V1) WRITE (*,'(A,'//CHAR(ICHAR('0')+dim)//'(I3,X),A,'//CHAR(ICHAR('0')+dim)//'(I3,X),A,I4,A,I3)') &
+                        'START SEARCH FOR',ixyz_jl, ',ixyz=',ixyz,&
+                        ',from ii=',ii,' of wlt_type=',wlt_type
+                   DO WHILE( j_search.LT.j )
+                      IF ( tree_get_ptr( j_search, ii ).NE.0 ) THEN
+                         ! some parent of the node with some children
+                         IF (j_search+1.EQ.j) THEN
+                            ! this is the direct parent of the node to be added
+                            ! write that newly created child
+                            IF (tree_get_iwlt(j_search+1, tree_get_ptr( j_search, ii )+wlt_type).NE.0) THEN
+                               PRINT *, j_search+1, tree_get_ptr( j_search, ii )+wlt_type, tree_get_iwlt(j_search+1, tree_get_ptr( j_search, ii )+wlt_type), indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                               STOP 'iwlt has been set already!'
+                            END IF
+                            CALL tree_set_iwlt( j_search+1, tree_get_ptr( j_search, ii )+wlt_type, indx_DB(j_df,wlt_type,face_type,j)%p(k)%i )
+                            ! count that nonzero node added
+                            fnz_len(j_search+1) = fnz_len(j_search+1) + 1
+                            IF (V1) PRINT *, '  added (1) to tree level/wlt_type',j_search+1,wlt_type,&
+                                 'at',tree_get_ptr( j_search, ii )+wlt_type
+                            EXIT
+                         ELSE
+                            IF (V1) PRINT *,'-------------------'
+                            IF (V1) PRINT *,'j_search=', j_search
+                            ! this is some parent, so we should walk along the tree
+                            ! to find the direct parent of the node;
+                            ! compute child index of the node of level j_search+1:
+                            ixyz_jl = ixyz_jl - ixyz*2**(j_lev-j_search) ! rel to root coord at j_lev
+                            ixyz = ixyz_jl / 2**(j_lev-j_search-1)
+                            IF (V1) PRINT *,'new ixyz_jl=',ixyz_jl
+                            IF (V1) PRINT *,'new ixyz   =',ixyz
+                            node_wlt_type = SUM(ixyz(1:dim)*powscale(1:dim))
+                            IF (V1) PRINT *, 'node_wlt_type =', node_wlt_type
+                            ! set the index of the next level node - possible parent
+                            ii = tree_get_ptr( j_search, ii ) + node_wlt_type
+                            IF (V1) PRINT *,'new ii=',ii
+                            !PAUSE '***'
+                            ! step to the next tree level
+                            j_search = j_search + 1
+                         END IF
+                      ELSE
+                         ! some parent of the node without childen
+                         IF (j_search+1.EQ.j) THEN
+                            ! this is the direct parent of the node to be added
+                            ! set pointer to its new children
+                            CALL tree_set_ptr( j_search, ii, num )
+                            IF (V1) WRITE (*,'("  adding at",I3,"(at",I3,")")') num,num+wlt_type
+                            ! propagate parent data as child[0]
+                            CALL tree_set_iwlt( j_search+1, num, tree_get_iwlt( j_search, ii ) )
+                            ! write that newly created child
+                            CALL tree_set_iwlt( j_search+1, num+wlt_type, indx_DB(j_df,wlt_type,face_type,j)%p(k)%i )
+                            ! repoint running index to the next free space
+                            num = num + QUAD
+                            ! count that newly created child addition
+                            fnz_len(j_search+1) = fnz_len(j_search+1) + 1
+                            IF (V1) PRINT *, '  added (2) to tree level/wlt_type',j_search+1,wlt_type
+                         ELSE
+                            IF (V1) PRINT *, '  skipped non-AMR node'
+                         END IF
+                         ! otherwise, if (j_search+1.NE.j), there is an attempt to add
+                         ! a non-AMR node of some higher level without all its parents;
+                         ! we are not considering such nodes for interpolation purposes
+                         EXIT
+                      END IF
+                   END DO
+                   !IF (j.GT.j_mn+1) PAUSE 'going to the next node'
+
+                END DO
+             END DO
+          END DO
+       END DO
+       fil_len(j) = num-1                      ! count filled space
+       beg_index(j+1) = beg_index(j) + num - 1 ! set beg_index for the next level
+
+       
+       WRITE (*,'("level",I3,", added space for nodes:",I8)') j, num
+       CALL tree_stat( j_mn, j ) ! compute tree statistics
+    END DO
+
+
+    IF (V3) THEN
+       PRINT *, 'NO INTERPOLATION HAS BEEN PERFORMED'
+       CALL tree_deallocate
+       RETURN
+    END IF
+
+    IF (V2) PAUSE 'START INTERPOLATION'
+    IF (V2) PRINT *, 'i_pjm=',i_pjm
+
+    !===================================================
+    ! interpolate
+    !===================================================
+    DO point_number=1,x_size
+       ! find respective integer coordinates (.LE. nxyz)
+       CALL get_xx_index( x(1:dim,point_number), i_index_jl )
+       ! adjust integer coordinates to be \in \[0,nxyz\)
+       DO idim=1,dim
+          i_index_jl(idim) = MIN(i_index_jl(idim),nxyz(idim)-1) ! index at j_lev <--> nxyz
+       END DO
+       IF (V2) PRINT *, 'x=',x(1:dim,point_number),'ix_jl=',i_index_jl(1:dim)    ! 1..nxyz
+       ! set box at j_mn level
+       i_index = i_index_jl / 2**(j_lev-j_mn)          ! index at j_mn level;
+       IF (V2) PRINT *, 'i_index=',i_index
+       box(1) = 1+SUM(i_index(1:dim)*i_pjm(0:dim-1))   ! one dimensional box
+       box(2) = box(1) + 1                             !  at j_mn level
+       box_marker = 2                                  ! box(2**dim) filled until that point
+       DO idim=2,dim                                   ! as ii, ii+1
+          DO i=1,box_marker                                 ! ii,ii+1,ii+X,ii+1+X
+             box( box_marker+i ) = box( i ) + i_pjm(idim-1)    ! etc.
+          END DO
+          box_marker = box_marker * 2
+       END DO
+       ! -------------------------
+       ! search for a smaller box
+       j_search = j_mn      ! this will be the level of the box
+       ! box                ! indices in tree(box_j())%arr(:)
+       box_coord = box      ! 1D coord at j_search
+       box_j = j_mn         ! levels of the nodes
+       i_pjj = i_pjm        ! to equalize treatment of level j_mn nodes
+       IF (V2) WRITE (*,'("initial box[",'//CHAR(ICHAR('0')+2**dim)//'I5"] at j=",'//CHAR(ICHAR('0')+2**dim)//'I2)') &
+            box, box_j
+       !CYCLE
+       DO WHILE( j_search.LT.j_lev )
+          ! i_pjj <--> nxyz <--> j_search+1
+          ! i_pj <--> nxyz <--> j_search
+          DO i=1,dim
+             i_pjj(i) = i_pjj(i-1)*(1+nxyz(i)/2**(j_lev-j_search-1))
+             i_pj(i) = i_pj(i-1)*(1+nxyz(i)/2**(j_lev-j_search))
+          END DO
+          IF (V2) PRINT *, 'i_pjj=',i_pjj
+          IF (V2) PRINT *, 'i_pj =',i_pj
+          i_index = i_index_jl / 2**(j_lev-j_search-1)               ! index at j_search+1 level
+          IF (V2) PRINT *, 'i_index=',i_index                                !  of the lower box corner
+          box_coord_tmp(1) = 1+SUM(i_index(1:dim)*i_pjj(0:dim-1))    ! one dimensional box
+          box_coord_tmp(2) = box_coord_tmp(1) + 1                    !  at j_search+1 level
+          box_marker = 2
+          DO idim=2,dim                                                            ! as ii, ii+1
+             DO i=1,box_marker                                                     ! ii,ii+1,ii+X,ii+1+X
+                box_coord_tmp( box_marker+i ) = box_coord_tmp( i ) + i_pjj(idim-1) ! etc.
+             END DO
+             box_marker = box_marker * 2
+          END DO
+          ! box_coord contains 1D coordinates at j_search level
+          ! and box_cord_tmp ... at j_search+1 level;
+          ! coordinates are to be replaced by index in tree(box_j())%arr(:)
+          box_complete = .TRUE.
+          i_loop: DO i=1,2**dim
+             ! tree walk for each node of the box:
+             ! get 3D coordinates for box_coord_tmp(i)
+             i_index(1:dim) = INT(MOD(box_coord_tmp(i)-1,i_pjj(1:dim))/i_pjj(0:dim-1))
+             ! get root 1D coordinate for box_coord_tmp(i) and its child index
+             ixyz = i_index / 2
+             ii = 1+SUM(ixyz(1:dim)*i_pj(0:dim-1))
+             chi = SUM(MOD(i_index(1:dim),2)*powscale(1:dim))
+             IF (V2) PRINT *, 'chi=',chi,'ii=',ii
+             IF (V2) WRITE (*, '("box_coord_tmp ",I1," [",'//CHAR(ICHAR('0')+2**dim)//'(I6,X),"] is child ",I1," of root #",I2," [",'//CHAR(ICHAR('0')+2**dim)//'(I6,X),"]")') &
+                  i, i_index, chi, ii, ixyz
+             ! for each root find its level and index in tree(:)%arr(:)
+             ! box_coord(:) has 1D coordinates at j_search level,
+             ! box(:) and box_j(:) have indices and levels in tree(:)%arr(:)
+             k_loop: DO k=1,2**dim
+                IF (ii.EQ.box_coord(k)) THEN
+                   IF (V2) PRINT *, ' transfer to indices: FOUND box_coord(k)/box(k) =',box_coord(k),box(k)
+                   IF (V2) PRINT *, ' tree(box_j(k))%arr( box(k) )%iwlt=',tree_get_iwlt( box_j(k), box(k) )
+                   IF (V2) PRINT *, ' tree(box_j(k))%arr( box(k) )%ptr=',tree_get_ptr( box_j(k), box(k) )
+                   ! box(k) is the index in tree(box_j(k))%arr(:),
+                   ! where box_j(k) <= j_search
+                   ! so we can set box_tmp (box at level j_search+1) as index in tree(j_search+1)%arr(:)
+                   IF ( tree_get_ptr( j_search, box(k) ).EQ.0 ) THEN
+                      ! either it is the same node, or the node does not exist
+                      IF ( chi.NE.0 ) THEN
+                         box_complete = .FALSE.     ! there is no such child
+                         EXIT i_loop
+                      ELSE
+                         box_tmp(i) = box(i)
+                         box_j_tmp(i) = box_j(i)
+                         EXIT k_loop
+                      END IF
+                   ! ----- PROBLEM is HERE with corner nodes --------
+
+                     ELSE
+                        ! this will be a node of j_search+1 level
+                        box_tmp(i) = tree_get_ptr( j_search, box(k) ) + chi
+                        box_j_tmp(i) = j_search+1
+                        EXIT k_loop
+                     END IF
+                END IF
+             END DO k_loop
+             ! test if the node (at its level, which might be j_search+1 or less) exists
+             IF ( tree_get_iwlt( box_j_tmp(i), box_tmp(i) ).EQ.0 ) THEN
+                box_complete = .FALSE.
+                EXIT i_loop
+             END IF
+             ! process the next node of the box at j_search+1 level
+          END DO i_loop
+
+          IF (V2) WRITE (*,'("box_coord_tmp[",'//CHAR(ICHAR('0')+2**dim)//'I5"] at j=",I2)') box_coord_tmp,j_search+1
+          IF (V2) WRITE (*,'("      box_tmp[",'//CHAR(ICHAR('0')+2**dim)//'I5"] at j=",I2)') box_tmp,j_search+1
+
+          IF (box_complete) THEN
+             j_search = j_search + 1
+             IF (V2) PRINT *, 'box_tmp is complete'
+             box_coord = box_coord_tmp        ! 1D coordinates at j_search+1 level
+             box_j = box_j_tmp
+             box = box_tmp                    ! indices in tree(box_j())%arr(:)
+          ELSE
+             ! incomplete box_tmp, box is the final box, terminate search
+             !j_search = j_search + 1
+             IF (V2) PRINT *, 'box_tmp is not complete'
+             EXIT
+          END IF
+          ! continue to the next level
+       END DO
+       ! finish search for a smaller box
+       ! -------------------------    
+
+
+       IF (V2) WRITE (*,'("FINAL BOX (coord)  [",'//CHAR(ICHAR('0')+QUAD)//'I5"], j_search=",I2)') box_coord,j_search
+       IF (V2) WRITE (*,'("FINAL BOX (indices)[",'//CHAR(ICHAR('0')+QUAD)//'I5"] at j=",'//CHAR(ICHAR('0')+2**dim)//'I2)')&
+            box,box_j
+       ! convert box to iwlt indices
+       DO i=1,2**dim
+          box(i) = tree_get_iwlt( box_j(i), box(i) )
+       END DO
+       IF (V2) WRITE (*,'("FINAL BOX (iwlt)   [",'//CHAR(ICHAR('0')+2**dim)//'I5"]")') box
+       ! set i_pjj <--> j_search
+       DO i=1,dim
+          i_pjj(i) = i_pjj(i-1)*(1+nxyz(i)/2**(j_lev-j_search))
+       END DO
+       IF (V2) PRINT *, 'i_pjj=',i_pjj
+       ! set box size, box corner coordinates(at j_lev), and
+       ! relative to box corner point coordinate \in \[0,1\]
+       ixyz(1:dim) = (INT(MOD(box_coord(1)-1,i_pjj(1:dim))/i_pjj(0:dim-1)))*2**(j_lev-j_search)       ! (0,0,...)
+       ixyz_jl(1:dim) = (INT(MOD(box_coord(QUAD)-1,i_pjj(1:dim))/i_pjj(0:dim-1)))*2**(j_lev-j_search) ! (1,1,...)
+       IF (V2) WRITE (*, '("corner coordinates:",'//CHAR(ICHAR('0')+QUAD)//'I4,X,'//CHAR(ICHAR('0')+QUAD)//'I4)') &
+            ixyz, ixyz_jl
+       DO idim=1,dim
+          rel_dx(idim) = xx(ixyz_jl(idim),idim) - xx(ixyz(idim),idim)
+          rel_x(idim) = x(idim,point_number) - xx(ixyz(idim),idim)
+          !PRINT *,'dim=',idim,'xx=',xx(i_index(idim),idim)
+       END DO
+       rel_x(1:dim) = rel_x(1:dim) / rel_dx(1:dim)
+       IF (V2) PRINT *,'rel_x=',rel_x
+       IF (V2) PAUSE
+
+       ! write output
+       IF (interpolation_order.EQ.0) THEN
+          !-----------------------
+          ! 0 order interpolation
+          !-----------------------
+          DO i=1,var_size
+             res(i,point_number) = u( box(1), var(i) )
+          END DO
+
+       ELSE IF (interpolation_order.EQ.1) THEN
+          !-----------------------
+          ! 1 order interpolation
+          !-----------------------
+          ! write box of u values
+          DO i=1,2**dim
+             DO ivar=1,var_size
+                ubox(ivar,i) = u( box(i), var(ivar) )
+             END DO
+          END DO
+          CALL interpolate_to_box_1( ubox, res(1,point_number), var_size, var, rel_x )
+          
+       ELSE
+          ! write box of u and du values (rescaled to \[0,1\])
+          DO i=1,2**dim
+             DO ivar=1,var_size
+                ubox(ivar,i) = u( box(i), var(ivar) )
+                dubox(ivar,i,1:dim) = du( var(ivar), box(i), 1:dim ) * rel_dx(1:dim)
+             END DO
+          END DO
+          !-----------------------
+          ! 3 order interpolation
+          !-----------------------
+          CALL interpolate_to_box_3( ubox, dubox, res(1,point_number), var_size, var, rel_x )
+       END IF
+       ! process next point
+    END DO
+    
+    !===================================================
+    ! delete tree
+    !===================================================
+    CALL tree_deallocate
+    
+  END SUBROUTINE interpolate
+
+
+
+
+  !-------------------------------------------------------------------------------------------
+  !
+  ! u is passed in real space
+  ! GridTest_filt: 0 - grid level filter, 1 - test level filter
+  !
+  SUBROUTINE mdl_filt_by_type(u_in,ne_local,GridTest_filt)
+    IMPLICIT NONE
+    INTEGER,    INTENT (IN) :: ne_local, GridTest_filt
+    REAL (pr), DIMENSION (1:nwlt,1:ne_local) , INTENT (INOUT) :: u_in
+
+    
+    IF(GridTest_filt ==  GRIDfilter) THEN ! Grid-level filter
+       IF(mdl_filt_type_grid == MDL_FILT_LPlocal) THEN
+          CALL local_lowpass_filt( u_in(:,1:ne_local), j_lev, nwlt, ne_local, 1, ne_local, &
+               lowpassfilt_support_GRID, lowpass_filt_type_GRID, tensorial_filt )
+       ELSE
+          CALL wlt_filt_wmask( u_in(:,1:ne_local),ne_local,u_g_mdl_gridfilt_mask)
+       END IF
+    ELSE IF(GridTest_filt == TESTfilter) THEN ! Test-level filter
+       IF(mdl_filt_type_test == MDL_FILT_LPlocal) THEN
+          CALL local_lowpass_filt( u_in(:,1:ne_local), j_lev, nwlt, ne_local, 1, ne_local, &
+               lowpassfilt_support_TEST, lowpass_filt_type_TEST, tensorial_filt )
 	  PRINT *, 'mdl_filt_by_type=local_lowpass'
-     ELSE
-        CALL wlt_filt_wmask( u_in(:,1:ne_local),ne_local,u_g_mdl_testfilt_mask)
-     END IF
-  END IF
+       ELSE
+          CALL wlt_filt_wmask( u_in(:,1:ne_local),ne_local,u_g_mdl_testfilt_mask)
+       END IF
+    END IF
 
-END SUBROUTINE mdl_filt_by_type
+  END SUBROUTINE mdl_filt_by_type
 
 
-SUBROUTINE wlt_filt_wmask(u,ie,mask)
-  IMPLICIT NONE
-  INTEGER,    INTENT (IN) :: ie
-  REAL (pr), DIMENSION (1:nwlt,1:ie) , INTENT (INOUT) :: u
-  REAL (PR), DIMENSION (1:nwlt)      ,INTENT (IN) :: mask
+  SUBROUTINE wlt_filt_wmask(u,ie,mask)
+    IMPLICIT NONE
+    INTEGER,    INTENT (IN) :: ie
+    REAL (pr), DIMENSION (1:nwlt,1:ie) , INTENT (INOUT) :: u
+    REAL (PR), DIMENSION (1:nwlt)      ,INTENT (IN) :: mask
 
-  INTEGER i
+    INTEGER i
 
-PRINT *,'wlt_filt_wmask(), nwlt = ',  nwlt
-PRINT *,'wlt_filt_wmask(), ie = ',  ie
-PRINT *,'wlt_filt_wmask(), sum(mask) = ',  sum(mask)
+    PRINT *,'wlt_filt_wmask(), nwlt = ',  nwlt
+    PRINT *,'wlt_filt_wmask(), ie = ',  ie
+    PRINT *,'wlt_filt_wmask(), sum(mask) = ',  sum(mask)
 
-  CALL c_wlt_trns (u, ie, 1, ie, HIGH_ORDER, WLT_TRNS_FWD)
+    CALL c_wlt_trns (u, ie, 1, ie, HIGH_ORDER, WLT_TRNS_FWD)
 
-  DO i = 1, ie
-     u(:,i) = u(:,i)*mask
-  END DO
-     
-  CALL c_wlt_trns (u,  ie, 1, ie, HIGH_ORDER, WLT_TRNS_INV)
+    DO i = 1, ie
+       u(:,i) = u(:,i)*mask
+    END DO
 
-END SUBROUTINE wlt_filt_wmask
-!
-! setup the model filter masks. (only called if we are using a sgs model)
-! u - filed components in wlt space
-! nwlt number of active wlts
-!
-! u
-! scl
-! type_grid   - type of grid filter
-! type_test   _ type of test filter
-!   - defined types: 
-!         MDL_FILT_NONE         - 0: no filter (mask all 1.0_pr)
-!         MDL_FILT_EPS          - 1:  u > eps filter
-!         MDL_FILT_2EPS         - 2:  u > 2eps filter
-!         MDL_FILT_jm1          - 3:  retain all collocation pts up to level j-1 (LES)
-!         MDL_FILT_jm2          - 4:  retain all collocation pts up to level j-2 (LES)
-!         MDL_FILT_2EPSplus     - 5:  u > 2eps filter + adjecent zone 
-!         MDL_FILT_LPlocal      - 6:  u > local low-pass filter
-!         MDL_FILT_EPSexpl      - 7   u > eps_explicit filter  
-!         MDL_FILT_EPSexplplus  - 8   u > eps_explicit filter + adjecent zone 
-!         MDL_FILT_2EPSexpl     - 9   u > 2eps_explicit filter  
-!         MDL_FILT_2EPSexplplus - 10  u > 2eps_explicit filter + adjecent zone 
-!
-! 
-SUBROUTINE  make_mdl_filts( u , n_filt, scl , type_grid, type_test) 
-  IMPLICIT NONE
-  INTEGER  , INTENT(IN) :: type_grid, type_test, n_filt
-  REAL (pr), DIMENSION (1:nwlt,1:n_filt) , INTENT (IN) :: u
-  REAL (pr), DIMENSION (1:n_var), INTENT (IN) :: scl
+    CALL c_wlt_trns (u,  ie, 1, ie, HIGH_ORDER, WLT_TRNS_INV)
 
-  INTEGER ie,i
-  REAL (pr), DIMENSION (1:nwlt,1:n_filt)  :: utmp
-  INTEGER ,SAVE :: nwlt_saved = -1 ! set to -1 so masks get allocated on first call
-  LOGICAL :: check
+  END SUBROUTINE wlt_filt_wmask
+  !
+  ! setup the model filter masks. (only called if we are using a sgs model)
+  ! u - filed components in wlt space
+  ! nwlt number of active wlts
+  !
+  ! u
+  ! scl
+  ! type_grid   - type of grid filter
+  ! type_test   _ type of test filter
+  !   - defined types: 
+  !         MDL_FILT_NONE         - 0: no filter (mask all 1.0_pr)
+  !         MDL_FILT_EPS          - 1:  u > eps filter
+  !         MDL_FILT_2EPS         - 2:  u > 2eps filter
+  !         MDL_FILT_jm1          - 3:  retain all collocation pts up to level j-1 (LES)
+  !         MDL_FILT_jm2          - 4:  retain all collocation pts up to level j-2 (LES)
+  !         MDL_FILT_2EPSplus     - 5:  u > 2eps filter + adjecent zone 
+  !         MDL_FILT_LPlocal      - 6:  u > local low-pass filter
+  !         MDL_FILT_EPSexpl      - 7   u > eps_explicit filter  
+  !         MDL_FILT_EPSexplplus  - 8   u > eps_explicit filter + adjecent zone 
+  !         MDL_FILT_2EPSexpl     - 9   u > 2eps_explicit filter  
+  !         MDL_FILT_2EPSexplplus - 10  u > 2eps_explicit filter + adjecent zone 
+  !
+  ! 
+  SUBROUTINE  make_mdl_filts( u , n_filt, scl , type_grid, type_test) 
+    IMPLICIT NONE
+    INTEGER  , INTENT(IN) :: type_grid, type_test, n_filt
+    REAL (pr), DIMENSION (1:nwlt,1:n_filt) , INTENT (IN) :: u
+    REAL (pr), DIMENSION (1:n_var), INTENT (IN) :: scl
 
-PRINT *,' top make_mdl_filts nwlt =' , nwlt
+    INTEGER ie,i
+    REAL (pr), DIMENSION (1:nwlt,1:n_filt)  :: utmp
+    INTEGER ,SAVE :: nwlt_saved = -1 ! set to -1 so masks get allocated on first call
+    LOGICAL :: check
+
+    PRINT *,' top make_mdl_filts nwlt =' , nwlt
+
+    !
+    ! Allocate masks if necessary
+    !
+
+    IF( nwlt /= nwlt_saved ) THEN
+       IF( ALLOCATED(u_g_mdl_gridfilt_mask)) DEALLOCATE(u_g_mdl_gridfilt_mask)
+       IF( ALLOCATED(u_g_mdl_testfilt_mask)) DEALLOCATE(u_g_mdl_testfilt_mask)
+       ALLOCATE(u_g_mdl_gridfilt_mask(1:nwlt))
+       ALLOCATE(u_g_mdl_testfilt_mask(1:nwlt))
+       nwlt_saved = nwlt
+    END IF
+    IF( .NOT. ALLOCATED(u_g_mdl_gridfilt_mask)) ALLOCATE(u_g_mdl_gridfilt_mask(1:nwlt))
+    IF( .NOT. ALLOCATED(u_g_mdl_testfilt_mask)) ALLOCATE(u_g_mdl_testfilt_mask(1:nwlt))
+
+
+    u_g_mdl_gridfilt_mask = 0.0_pr
+    u_g_mdl_testfilt_mask = 0.0_pr
+
+    utmp(:,1:n_filt) = u(:,1:n_filt) !save a tmp copy of u
+
+    CALL c_wlt_trns (utmp(1:nwlt,1:n_filt), n_filt, 1, n_filt, HIGH_ORDER, WLT_TRNS_FWD)
+
+    ! grid filter
+
+    CALL mdl_filt( u_g_mdl_gridfilt_mask, utmp(1:nwlt,1:n_filt) , scl(1:n_filt) , n_filt, type_grid )
+
+    ! test filter
+    CALL mdl_filt( u_g_mdl_testfilt_mask, utmp(1:nwlt,1:n_filt) , scl(1:n_filt) , n_filt, type_test )
+
+    PRINT *, 'in make_mdl_filts, SUM(u_g_mdl_gridfilt_mask) = ', SUM(u_g_mdl_gridfilt_mask(1:nwlt))
+    PRINT *, 'in make_mdl_filts, SUM(u_g_mdl_testfilt_mask) = ', SUM(u_g_mdl_testfilt_mask(1:nwlt))
+    PRINT *, 'nwlt, nwlt_saved',nwlt, nwlt_saved
+
+  END SUBROUTINE make_mdl_filts
 
   !
-  ! Allocate masks if necessary
+  ! set the mdl filt mask
+  ! u - in wlt space
+  ! scl
+  ! type - type of filter
   !
+  SUBROUTINE mdl_filt( filt_mask, u , scl , n_filt, type) 
+    USE wlt_trns_vars      ! indx_DB
+    IMPLICIT NONE
+    INTEGER  , INTENT(IN) :: n_filt, type
+    REAL (pr), DIMENSION (1:nwlt,1:n_filt) , INTENT (IN) :: u
+    REAL (pr), DIMENSION (1:n_filt), INTENT (IN) :: scl
+    REAL (pr), DIMENSION (1:nwlt) , INTENT (INOUT) :: filt_mask
 
-  IF( nwlt /= nwlt_saved ) THEN
-     IF( ALLOCATED(u_g_mdl_gridfilt_mask)) DEALLOCATE(u_g_mdl_gridfilt_mask)
-     IF( ALLOCATED(u_g_mdl_testfilt_mask)) DEALLOCATE(u_g_mdl_testfilt_mask)
-     ALLOCATE(u_g_mdl_gridfilt_mask(1:nwlt))
-     ALLOCATE(u_g_mdl_testfilt_mask(1:nwlt))
-     nwlt_saved = nwlt
-  END IF
-  IF( .NOT. ALLOCATED(u_g_mdl_gridfilt_mask)) ALLOCATE(u_g_mdl_gridfilt_mask(1:nwlt))
-  IF( .NOT. ALLOCATED(u_g_mdl_testfilt_mask)) ALLOCATE(u_g_mdl_testfilt_mask(1:nwlt))
-
-
-u_g_mdl_gridfilt_mask = 0.0_pr
-u_g_mdl_testfilt_mask = 0.0_pr
-
-utmp(:,1:n_filt) = u(:,1:n_filt) !save a tmp copy of u
-
-CALL c_wlt_trns (utmp(1:nwlt,1:n_filt), n_filt, 1, n_filt, HIGH_ORDER, WLT_TRNS_FWD)
-
-! grid filter
-
-CALL mdl_filt( u_g_mdl_gridfilt_mask, utmp(1:nwlt,1:n_filt) , scl(1:n_filt) , n_filt, type_grid )
-
-! test filter
-CALL mdl_filt( u_g_mdl_testfilt_mask, utmp(1:nwlt,1:n_filt) , scl(1:n_filt) , n_filt, type_test )
-
-PRINT *, 'in make_mdl_filts, SUM(u_g_mdl_gridfilt_mask) = ', SUM(u_g_mdl_gridfilt_mask(1:nwlt))
-PRINT *, 'in make_mdl_filts, SUM(u_g_mdl_testfilt_mask) = ', SUM(u_g_mdl_testfilt_mask(1:nwlt))
-PRINT *, 'nwlt, nwlt_saved',nwlt, nwlt_saved
-
-END SUBROUTINE make_mdl_filts
-
-!
-! set the mdl filt mask
-! u - in wlt space
-! scl
-! type - type of filter
-!
-SUBROUTINE mdl_filt( filt_mask, u , scl , n_filt, type) 
-  USE wlt_trns_vars      ! indx_DB
-  IMPLICIT NONE
-  INTEGER  , INTENT(IN) :: n_filt, type
-  REAL (pr), DIMENSION (1:nwlt,1:n_filt) , INTENT (IN) :: u
-  REAL (pr), DIMENSION (1:n_filt), INTENT (IN) :: scl
-  REAL (pr), DIMENSION (1:nwlt) , INTENT (INOUT) :: filt_mask
-
-  REAL (pr), DIMENSION (1:n_filt) :: m
-  INTEGER :: ie,i, j_out 
-  INTEGER :: j, jflt, j_df, wlt_type, face_type, k
+    REAL (pr), DIMENSION (1:n_filt) :: m
+    INTEGER :: ie,i, j_out 
+    INTEGER :: j, jflt, j_df, wlt_type, face_type, k
 
 
-  filt_mask(:) = 0.0_pr
-  ! no filter
-  IF( type == MDL_FILT_NONE ) THEN
-     filt_mask(:) = 1.0_pr 
-  ! eps or 2eps filter
-  ELSE IF( type == MDL_FILT_EPS .or. type == MDL_FILT_2EPS .or. &
-           type == MDL_FILT_EPSexpl .or. type == MDL_FILT_2EPSexpl) THEN
-     IF( type == MDL_FILT_EPS ) THEN 
-        m = eps*scl
-        PRINT *,'m = eps*scl = ', m
-     ELSE IF( type == MDL_FILT_2EPS )  THEN 
-        m = 2.0_pr * eps*scl
-        PRINT *,'m = 2 * eps*scl = ', m
-     ELSE IF( type == MDL_FILT_EPSexpl )  THEN
-        m = eps_expl*scl
-        PRINT *,'m = eps_expl*scl = ', m
-     ELSE IF( type == MDL_FILT_2EPSexpl )  THEN
-        m = 2.0_pr*eps_expl*scl
-        PRINT *,'m = 2*eps_expl*scl = ', m
-     END IF
-     DO i = 1, nwlt
-        IF( ANY(ABS(u(i,1:dim)) >= m) ) filt_mask(i) = 1.0_pr
-     END DO
-  ELSE IF( type ==  MDL_FILT_jm1 .OR. type ==  MDL_FILT_jm2 ) THEN
-     IF( type ==  MDL_FILT_jm1) jflt = j_lev-1 ! LES level filter at j-1
-     IF( type ==  MDL_FILT_jm2) jflt = j_lev-2 ! LES level filter at j-2
-     DO j = 1, jflt
-        DO wlt_type = MIN(j-1,1),2**dim-1
-           DO face_type = 0, 3**dim - 1
-              DO j_df = j, j_lev
-                 DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
-                   filt_mask(indx_DB(j_df,wlt_type,face_type,j)%p(k)%i) = 1.0_pr
-                 END DO
-              END DO
-           END DO
-        END DO
-     END DO
-  ELSE IF( type ==  MDL_FILT_2EPSplus ) THEN
-     CALL mdl_filt_EPSplus( filt_mask, u, scl, 2.0_pr*eps, dim)
-  ELSE IF( type ==  MDL_FILT_EPSexplplus ) THEN
-     CALL mdl_filt_EPSplus( filt_mask, u, scl, eps_expl, dim)
-  ELSE IF( type ==  MDL_FILT_2EPSexplplus ) THEN
-     CALL mdl_filt_EPSplus( filt_mask, u, scl, 2.0_pr*eps_expl, dim)
-  ELSE IF( type ==  MDL_FILT_LPlocal ) THEN
-     !This option is achieve my different subroutine: local_lowpass_filt
-  ELSE
-     ! ERROR
-     PRINT *,' Error in mdl_filt(), unknown filt type :', type
-     PRINT *,' Exiting....'
-     stop
-  END IF
- 
-END SUBROUTINE mdl_filt
+    filt_mask(:) = 0.0_pr
+    ! no filter
+    IF( type == MDL_FILT_NONE ) THEN
+       filt_mask(:) = 1.0_pr 
+       ! eps or 2eps filter
+    ELSE IF( type == MDL_FILT_EPS .or. type == MDL_FILT_2EPS .or. &
+         type == MDL_FILT_EPSexpl .or. type == MDL_FILT_2EPSexpl) THEN
+       IF( type == MDL_FILT_EPS ) THEN 
+          m = eps*scl
+          PRINT *,'m = eps*scl = ', m
+       ELSE IF( type == MDL_FILT_2EPS )  THEN 
+          m = 2.0_pr * eps*scl
+          PRINT *,'m = 2 * eps*scl = ', m
+       ELSE IF( type == MDL_FILT_EPSexpl )  THEN
+          m = eps_expl*scl
+          PRINT *,'m = eps_expl*scl = ', m
+       ELSE IF( type == MDL_FILT_2EPSexpl )  THEN
+          m = 2.0_pr*eps_expl*scl
+          PRINT *,'m = 2*eps_expl*scl = ', m
+       END IF
+       DO i = 1, nwlt
+          IF( ANY(ABS(u(i,1:dim)) >= m) ) filt_mask(i) = 1.0_pr
+       END DO
+    ELSE IF( type ==  MDL_FILT_jm1 .OR. type ==  MDL_FILT_jm2 ) THEN
+       IF( type ==  MDL_FILT_jm1) jflt = j_lev-1 ! LES level filter at j-1
+       IF( type ==  MDL_FILT_jm2) jflt = j_lev-2 ! LES level filter at j-2
+       DO j = 1, jflt
+          DO wlt_type = MIN(j-1,1),2**dim-1
+             DO face_type = 0, 3**dim - 1
+                DO j_df = j, j_lev
+                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                      filt_mask(indx_DB(j_df,wlt_type,face_type,j)%p(k)%i) = 1.0_pr
+                   END DO
+                END DO
+             END DO
+          END DO
+       END DO
+    ELSE IF( type ==  MDL_FILT_2EPSplus ) THEN
+       CALL mdl_filt_EPSplus( filt_mask, u, scl, 2.0_pr*eps, dim)
+    ELSE IF( type ==  MDL_FILT_EPSexplplus ) THEN
+       CALL mdl_filt_EPSplus( filt_mask, u, scl, eps_expl, dim)
+    ELSE IF( type ==  MDL_FILT_2EPSexplplus ) THEN
+       CALL mdl_filt_EPSplus( filt_mask, u, scl, 2.0_pr*eps_expl, dim)
+    ELSE IF( type ==  MDL_FILT_LPlocal ) THEN
+       !This option is achieve my different subroutine: local_lowpass_filt
+    ELSE
+       ! ERROR
+       PRINT *,' Error in mdl_filt(), unknown filt type :', type
+       PRINT *,' Exiting....'
+       stop
+    END IF
+
+  END SUBROUTINE mdl_filt
 
   !
   ! Find local low-pass filtered u, vector version
@@ -322,7 +1058,7 @@ END SUBROUTINE mdl_filt
           END DO
        END DO
     END IF
-    
+
     u_local(:,mn_var:mx_var) = fuh(:,mn_var:mx_var)
 
     ixyz = 0

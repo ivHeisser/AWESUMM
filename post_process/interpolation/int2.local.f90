@@ -34,6 +34,11 @@ PROGRAM int2
   USE code_aux                  ! read_file_type(), aux__1(), aux_0(), aux_1(), aux_2()
   USE user_array_format         ! read_input_array(), clean_input_array(),
   ! ...                           xarray(:,:), farray(:,:), which_var(:), XSIZE, VAR_SIZE
+
+#if (TREE_VERSION == 2)
+  USE tree_database_f      ! use Fortran database instead of C/C++ tree
+#endif
+
   IMPLICIT NONE
   
   

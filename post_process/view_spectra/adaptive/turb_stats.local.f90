@@ -48,7 +48,7 @@ CONTAINS
     REAL (pr) :: tke,  int_length
     REAL (pr) :: utmp, vtmp, wtmp
     REAL (pr) :: umag, mag, wmag, smag
-    REAL (pr) :: pi, pi2, div1
+    REAL (pr) :: pi_local, pi2, div1
     REAL (pr) :: temp, time
     REAL (pr) :: beta, gradient
 
@@ -103,8 +103,8 @@ CONTAINS
     !
     !   define mathematical constants
     !
-    pi=4.0_pr*atan(1.0_pr)
-    pi2=2.0_pr*pi
+    pi_local=4.0_pr*atan(1.0_pr)
+    pi2=2.0_pr*pi_local
 
     ! 
     ! 
@@ -283,8 +283,8 @@ CONTAINS
          write(*,'(''* Dissipation length scale: '', e12.5,32x,''*'')') ldiss
     
     !     Integral length scale
-    !int_length = pi/(2.0_pr*uprime**2) * (e11_1 + e12_1 + e13_1) / 3.0_pr
-    int_length = pi/(2.0_pr*uprime**2) * (e1_sum) / 3.0_pr
+    !int_length = pi_local/(2.0_pr*uprime**2) * (e11_1 + e12_1 + e13_1) / 3.0_pr
+    int_length = pi_local/(2.0_pr*uprime**2) * (e1_sum) / 3.0_pr
 
     if( print_stats ) &
          write(*,'(''* Integral length scale: '', e12.5,35x,''*'')') int_length

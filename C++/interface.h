@@ -14,7 +14,11 @@
 #include "lowercase.h"
 #endif
 
+#if TREE_VERSION == 1
+#include "tree1.h"
+#else
 #include "tree.h"
+#endif
 
 extern "C" 
 {
@@ -162,11 +166,20 @@ extern "C"
     p_in    - pointer to the node
     i_low   - starting index for the output vector [1:VAL_NUM]
     i_high  - ending index [1:VAL_NUM]
-    f_out   - returned vector of function values of size (i_high-i_low+1)  */
+    f_out   - returned vector of function values of size (i_high-i_low+1)
+    
+    NOTE: DB_get_function_by_pointer() assumes nonzero pointer
+    and will crash for zero pointer in normal operational mode,
+    it returns zero values for zero pointer in DEBUG_SAFE mode only.
+    If zero pointers are expected in normal operational mode,
+    use DB_get_function_by_jmax_coordinates() instead of the pair
+    DB_test_node & DB_get_function_by_pointer (e.g. in wlt_trns_aux_DB) */
   void DB_GET_FUNCTION_BY_POINTER (const P_SIZE*const p_in, const int*const i_low, const int*const i_high,
 				   Value* f_out);
   void DB_GET_IFUNCTION_BY_POINTER (const P_SIZE*const p_in, const int*const i_low, const int*const i_high,
 				    int* f_out);
+  void DB_GET_FUNCTION_BY_JMAX_COORDINATES (const int*const x, const int*const i_low, const int*const i_high,
+					    Value* f_out);
   /*----------------------------------------------------------------------
     Set values for the part of the vector of function values [1:VAL_NUM]
     p_in    - pointer to the node

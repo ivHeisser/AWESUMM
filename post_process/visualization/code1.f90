@@ -15,6 +15,11 @@ PROGRAM res2vis
   USE wlt_vars                  ! dim, j_lev, j_mx
   USE code_aux
   !USE debug_vars  ! debug_level
+
+#if (TREE_VERSION == 2)
+    USE tree_database_f      ! use Fortran database instead of C/C++ tree
+#endif
+
   IMPLICIT NONE
   
   REAL (pr), DIMENSION (:), POINTER :: scl               ! used in READ_SOLUTION

@@ -1,6 +1,11 @@
-MODULE tree_structure 
+MODULE db_tree
   USE precision
   USE wlt_trns_vars
+
+#if (TREE_VERSION == 2)
+    USE tree_database_f      ! use Fortran database instead of C/C++ tree
+#endif
+
   IMPLICIT NONE
   PRIVATE
   REAL(pr), DIMENSION(:), ALLOCATABLE :: fvec
@@ -406,7 +411,13 @@ CONTAINS
     USE wlt_vars
     USE wlt_trns_vars       ! indx_DB
     IMPLICIT NONE
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
+#elif (TREE_VERSION == 2)
+    TYPE(node), POINTER :: c_pointer, c_pointer1      ! (Fortran's native pointer)
+#endif
+
     INTEGER  :: i, j, j_df, j_lv
     INTEGER, DIMENSION(dim) :: wlt, face
     INTEGER, DIMENSION(0:dim) :: i_p_face, i_p_wlt
@@ -455,12 +466,23 @@ CONTAINS
           DO face_type = 0, 3**dim - 1
              CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
              IF(ii > 0) THEN
-                DO WHILE(c_pointer /= 0)
+                
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+                DO WHILE (c_pointer /= 0)
                    CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_jD, nvarI_jD, j_df )
                    indx_DB(j_df,wlt_type,face_type,j)%length = indx_DB(j_df,wlt_type,face_type,j)%length + 1
                    CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                    c_pointer = c_pointer1
                 END DO
+#elif (TREE_VERSION == 2)
+                DO WHILE(ASSOCIATED(c_pointer))
+                   !CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_jD, nvarI_jD, j_df )
+                   j_df = c_pointer%ival(nvarI_jD)
+                   indx_DB(j_df,wlt_type,face_type,j)%length = indx_DB(j_df,wlt_type,face_type,j)%length + 1
+                   CALL DB_get_next_type_level_node ( c_pointer )
+                END DO
+#endif
+                
              END IF
           END DO
        END DO
@@ -495,7 +517,9 @@ CONTAINS
           DO face_type = 0, 3**dim - 1
              CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
              IF(ii > 0) THEN
-                DO WHILE(c_pointer /= 0)
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+                DO WHILE (c_pointer /= 0)
                    CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_jD, iaux(nvarI_nwlt:nvarI_jD) )
                    CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                    ixyz = ixyz_DB/2**(j_mx-j_lev)
@@ -508,6 +532,21 @@ CONTAINS
                    CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                    c_pointer = c_pointer1
                 END DO
+#elif (TREE_VERSION == 2)
+                DO WHILE(ASSOCIATED(c_pointer))
+                   CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_jD, iaux(nvarI_nwlt:nvarI_jD) )
+                   CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
+                   ixyz = ixyz_DB/2**(j_mx-j_lev)
+                   j_df = iaux(nvarI_jD)
+                   indx_DB(j_df,wlt_type,face_type,j)%length = indx_DB(j_df,wlt_type,face_type,j)%length + 1
+                   indx_DB(j_df,wlt_type,face_type,j)%p(indx_DB(j_df,wlt_type,face_type,j)%length)%nptr => c_pointer
+                   indx_DB(j_df,wlt_type,face_type,j)%p(indx_DB(j_df,wlt_type,face_type,j)%length)%i = iaux(nvarI_nwlt)
+                   indx_DB(j_df,wlt_type,face_type,j)%p(indx_DB(j_df,wlt_type,face_type,j)%length)%ixyz = &
+                        1+SUM(ixyz(1:dim)*i_p(0:dim-1)) ! index on j_lev level
+                   CALL DB_get_next_type_level_node (c_pointer)
+                END DO
+#endif
+                
              END IF
           END DO
        END DO
@@ -533,7 +572,13 @@ CONTAINS
     USE wlt_vars
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: ixyz_loc(1:dim),j,pos,loc_list
-    INTEGER(pointer_pr) :: c_pointer
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+    INTEGER(pointer_pr) :: c_pointer                  ! pointer to node of tree structure (integer in C/C++)
+#elif (TREE_VERSION == 2)
+    TYPE(node), POINTER :: c_pointer                  ! (Fortran's native pointer)
+#endif
+
     INTEGER  :: ierr
 
 !!$    PRINT *, 'here 0'
@@ -561,7 +606,13 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ilow, ihigh, j_in
     REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1), INTENT (IN) :: u
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
+#elif (TREE_VERSION == 2)
+    TYPE(node), POINTER :: c_pointer, c_pointer1      ! (Fortran's native pointer)
+#endif
+
     INTEGER :: j_df, wlt_type, face_type, iloc
     INTEGER  :: j, i_type
     REAL (pr), DIMENSION (1:ihigh-ilow+1) :: testval
@@ -579,7 +630,13 @@ CONTAINS
           DO face_type = 0, 3**dim - 1
              DO j_df = j, j_lev
                 DO i_type = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
                    c_pointer = indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%nptr
+#elif (TREE_VERSION == 2)
+                   c_pointer => indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%nptr
+#endif
+                   
                    iloc = indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%i + indx_DB(j_in,wlt_type,face_type,j)%shift
 !!$                   IF(c_pointer == c_pointer1) THEN
 !!$                      PRINT *, 'u:', nlocal, indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%i, indx_DB(j_in,wlt_type,face_type,j)%shift, iloc, u(iloc,1:ihigh-ilow+1)
@@ -608,7 +665,13 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ilow, ihigh, j_in
     REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1), INTENT (INOUT) :: u
-    INTEGER(pointer_pr) :: c_pointer
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+    INTEGER(pointer_pr) :: c_pointer                  ! pointer to node of tree structure (integer in C/C++)
+#elif (TREE_VERSION == 2)
+    TYPE(node), POINTER :: c_pointer                       ! (Fortran's native pointer)
+#endif
+
     INTEGER :: j_df, wlt_type, face_type, iloc
     INTEGER  :: j, i_type
 
@@ -617,7 +680,13 @@ CONTAINS
           DO face_type = 0, 3**dim - 1
              DO j_df = j, j_lev
                 DO i_type = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
                    c_pointer = indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%nptr
+#elif (TREE_VERSION == 2)
+                   c_pointer => indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%nptr
+#endif
+
                    iloc = indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%i + indx_DB(j_in,wlt_type,face_type,j)%shift
                    CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, u(iloc,1:ihigh-ilow+1) )
                 END DO
@@ -646,7 +715,13 @@ CONTAINS
     INTEGER, INTENT (IN) :: ilow, ihigh, j_lev_old
     REAL (pr), DIMENSION(1:ihigh-ilow+1), INTENT (IN) :: leps
     LOGICAL, DIMENSION(1:ihigh-ilow+1), INTENT (IN) :: var_adapt
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
+#elif (TREE_VERSION == 2)
+    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
+#endif
+
     INTEGER :: j, inum, inum1, inum2,  ii
     INTEGER  :: id
     INTEGER  :: wlt_type, face_type, lnxyz(1:dim)
@@ -664,7 +739,13 @@ CONTAINS
           DO face_type = 0, 3**dim - 1
              CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
              IF(ii > 0) THEN
-                DO WHILE(c_pointer /= 0)
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+                DO WHILE (c_pointer /= 0)
+#elif (TREE_VERSION == 2)
+                DO WHILE(ASSOCIATED(c_pointer))
+#endif
+
                    CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, fvec(ilow:ihigh) )
                    CALL DB_get_id_by_pointer ( c_pointer, id )
                    IF( ANY(ABS(fvec(ilow:ihigh)) >= leps .AND. var_adapt) ) THEN
@@ -686,9 +767,15 @@ CONTAINS
                    END IF
                    inum2 = inum2 +1
                    CALL DB_set_id_by_pointer ( c_pointer, id )
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
                    CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                    c_pointer = c_pointer1
+#elif (TREE_VERSION == 2)
+                   CALL DB_get_next_type_level_node (c_pointer)
+#endif
                 END DO
+
              END IF
           END DO
        END DO
@@ -736,7 +823,13 @@ CONTAINS
     USE debug_vars
     IMPLICIT NONE
     INTEGER, DIMENSION (-1:1), INTENT(IN) :: ij_adj, adj_type
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
+#elif (TREE_VERSION == 2)
+    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
+#endif
+
     INTEGER :: inum,j,step,step_adj
     INTEGER :: wlt_type, face_type, i, ii, jadj
     INTEGER :: idim
@@ -753,7 +846,13 @@ CONTAINS
              ixyz_wlt_DB(:) = MIN(1,j-1)*IBITS(wlt_type,ivec(:)-1,1) + (1-MIN(1,j-1))
              CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
              IF(ii > 0) THEN
-                DO WHILE(c_pointer /= 0)
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+                DO WHILE (c_pointer /= 0)
+#elif (TREE_VERSION == 2)
+                DO WHILE(ASSOCIATED(c_pointer))
+#endif
+
                    CALL DB_get_id_by_pointer ( c_pointer, id )
                    IF(BTEST(id,pos_sig)) THEN
                       inum = inum + 1
@@ -795,9 +894,15 @@ CONTAINS
                          END IF
                       END DO
                    END IF
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
                    CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                    c_pointer = c_pointer1
+#elif (TREE_VERSION == 2)
+                   CALL DB_get_next_type_level_node (c_pointer)
+#endif
                 END DO
+
              END IF
           END DO
        END DO
@@ -841,7 +946,12 @@ CONTAINS
          ixyz(1:dim), ixyz1(1:dim), nxyz_out(1:dim), &
          i_p(0:dim), i_p_cube(0:dim), ierr, face_type, wlt_type
     LOGICAL :: check, check1(1:dim)
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1, c_pointer2
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1, c_pointer2   ! pointer to node of tree structure (integer in C/C++)
+#elif (TREE_VERSION == 2)
+    TYPE(node), POINTER :: c_pointer, c_pointer1, c_pointer2        ! (Fortran's native pointer)
+#endif
     
     
     ! that feature is experimental, warn the user and terminate the program
@@ -866,7 +976,13 @@ CONTAINS
           DO face_type = 0, 3**dim - 1
              CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
              IF(ii > 0) THEN
-                DO WHILE(c_pointer /= 0)
+                
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+                DO WHILE (c_pointer /= 0)
+#elif (TREE_VERSION == 2)
+                DO WHILE(ASSOCIATED(c_pointer))
+#endif
+
                    
                    CALL DB_get_coordinates_by_pointer( c_pointer, ixyz )
                    ixyz = ixyz / 2**(j_mx-j_out)
@@ -898,10 +1014,16 @@ CONTAINS
                             ixyz1(1:dim) = i_l + INT(MOD(m-1,i_p_cube(1:dim))/i_p_cube(0:dim-1))*step_j
                             ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim)+prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz_out(1:dim),nxyz_out(1:dim))
                             CALL DB_test_node( ixyz1(:), j_out, c_pointer1 )
-                            IF (c_pointer1 /= 0) THEN
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+                            IF (c_pointer1 /= 0) THEN           ! integer C/C++ pointer
+#elif (TREE_VERSION == 2)
+                            IF(ASSOCIATED(c_pointer1)) THEN ! Fortran's native pointer
+#endif
                                CALL DB_get_id_by_pointer ( c_pointer1, id1 )
                                IF((BTEST(id1,pos_sig).OR.BTEST(id1,pos_adj)) .AND. ixyz2j_DB(ixyz1(1:dim),j_out) == j ) check = .TRUE.
                             END IF
+
                          END DO
                          IF(check) THEN
                             DO m = 1,i_p_cube(dim)
@@ -914,9 +1036,14 @@ CONTAINS
                       END IF
                    END IF
 
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
                    CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer2,list_sig)
                    c_pointer = c_pointer2
+#elif (TREE_VERSION == 2)
+                   CALL DB_get_next_type_level_node (c_pointer)
+#endif
                 END DO
+
              END IF
           END DO
        END DO
@@ -937,7 +1064,13 @@ CONTAINS
     USE debug_vars
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: j_out,j_zone
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
+#elif (TREE_VERSION == 2)
+    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
+#endif
+
     INTEGER :: wlt_type, face_type
     INTEGER  :: i, ii, j, idim, step, id, ixyz(1:dim), &
          num1,    &          ! total number of points tested
@@ -958,7 +1091,13 @@ CONTAINS
           DO face_type = 0, 3**dim - 1
              CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
              IF(ii > 0) THEN
-                DO WHILE(c_pointer /= 0)
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+                DO WHILE (c_pointer /= 0)
+#elif (TREE_VERSION == 2)
+                DO WHILE(ASSOCIATED(c_pointer))
+#endif
+
                    CALL DB_get_id_by_pointer ( c_pointer, id )
 
                    check = BTEST(id,pos_sig).OR.BTEST(id,pos_adj)
@@ -982,9 +1121,14 @@ CONTAINS
                       END IF
                    END IF
 
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
                    CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                    c_pointer = c_pointer1
+#elif (TREE_VERSION == 2)
+                   CALL DB_get_next_type_level_node (c_pointer)
+#endif
                 END DO
+
              END IF
           END DO
        END DO
@@ -1019,7 +1163,13 @@ CONTAINS
     USE debug_vars
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: wlt_fmly, trnsf_type, pos_l, pos_h
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
+#elif (TREE_VERSION == 2)
+    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
+#endif
+
     INTEGER :: j
     INTEGER :: wlt_type, face_type, list 
     INTEGER :: i, ii
@@ -1052,7 +1202,13 @@ CONTAINS
              ixyz_wlt_DB(:) = IBITS(wlt_type,ivec(:)-1,1)
              CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list)
              IF(ii > 0) THEN
-                DO WHILE(c_pointer /= 0)
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+                DO WHILE (c_pointer /= 0)
+#elif (TREE_VERSION == 2)
+                DO WHILE(ASSOCIATED(c_pointer))
+#endif
+
                    CALL DB_get_id_by_pointer ( c_pointer, id )
                    IF(IBITS(id,pos_l,pos_h-pos_l+1) /= 0 ) THEN  
                       CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
@@ -1081,9 +1237,15 @@ CONTAINS
                          CALL set_id(ixyz1_DB,j_mx,pos_h,end_list)
                       END DO
                    END IF
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
                    CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list)
                    c_pointer = c_pointer1
+#elif (TREE_VERSION == 2)
+                   CALL DB_get_next_type_level_node (c_pointer)
+#endif
                 END DO
+
              END IF
           END DO
        END DO
@@ -1099,7 +1261,13 @@ CONTAINS
     USE wlt_vars
     USE debug_vars
     IMPLICIT NONE
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1, c_pointer_tmp
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1, c_pointer_tmp   ! pointer to node of tree structure (integer in C/C++)
+#elif (TREE_VERSION == 2)
+    TYPE(node), POINTER :: c_pointer, c_pointer1, c_pointer_tmp        ! (Fortran's native pointer)
+#endif
+
     INTEGER :: j, j_d, jj, step_jj
     INTEGER :: wlt_type, face_type, list 
     INTEGER :: ii, ipm
@@ -1125,7 +1293,13 @@ CONTAINS
 
              IF(ii > 0) THEN
                 num = num + ii
-                DO WHILE(c_pointer /= 0)
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+                DO WHILE (c_pointer /= 0)
+#elif (TREE_VERSION == 2)
+                DO WHILE(ASSOCIATED(c_pointer))
+#endif
+
                    CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                    !--------------- find corresponding level of derivative
                    jxyz = j_lev+1
@@ -1142,15 +1316,27 @@ CONTAINS
                             ixyz1_DB(idim) = (1-prd_DB(idim))*ipm+prd_DB(idim)*MOD(ipm+9*nxyz_DB(idim),nxyz_DB(idim))
                             ! if this point is active and this point is not the point ixyz(idim) that we are looking at
                             CALL DB_test_node ( ixyz1_DB, j_mx, c_pointer1 )
-                            IF(c_pointer1 /= 0 .AND. ixyz1_DB(idim) /= ixyz_DB(idim) ) THEN
+                            
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+                            IF( c_pointer1 /= 0 .AND. ixyz1_DB(idim) /= ixyz_DB(idim) )  THEN           ! integer C/C++ pointer
+#elif (TREE_VERSION == 2)
+                            IF( ASSOCIATED(c_pointer1) .AND. ixyz1_DB(idim) /= ixyz_DB(idim) ) THEN ! Fortran's native pointer
+#endif                      
                                CALL DB_get_id_by_pointer ( c_pointer1, id )
                                IF(IBITS(id,pos_sig,pos_adj-pos_sig+1) /= 0 ) lchk = .FALSE.
                             END IF
+
                          END DO
                       END DO
                    END DO
                    j_d = MAXVAL(jxyz(:))
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
                    CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_jD, nvarI_jD, j_d ) ! setting integer in DB to correspond to derivative level
+#elif (TREE_VERSION == 2)
+                   c_pointer%ival( nvarI_jD ) = j_d
+#endif
+
                    !num = num + 1
                    DO jj = j, j_d  
                       step_jj  = 2**(j_mx-jj)
@@ -1177,9 +1363,15 @@ CONTAINS
                          END DO
                       END DO
                    END DO
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
                    CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list)
                    c_pointer = c_pointer1
+#elif (TREE_VERSION == 2)
+                   CALL DB_get_next_type_level_node (c_pointer)
+#endif
                 END DO
+
              END IF
           END DO
        END DO
@@ -1199,7 +1391,13 @@ CONTAINS
     IMPLICIT NONE
     LOGICAL, INTENT(IN), OPTIONAL :: OUTPUT                  ! if TRUE(default), print output
     LOGICAL :: DO_OUTPUT
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
+#elif (TREE_VERSION == 2)
+    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
+#endif
+
     INTEGER :: ii,j,inum,inum1,inum2,&
          i_total, &    ! total number of nodes in the list
          inum4, &
@@ -1229,7 +1427,14 @@ CONTAINS
              DO face_type = 0, 3**dim - 1
                 CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list)
                 IF(ii > 0) THEN
-                   DO WHILE(c_pointer /= 0)
+                   !PRINT *, wlt_type,j,face_type,ii
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+                   DO WHILE (c_pointer /= 0)
+#elif (TREE_VERSION == 2)
+                   DO WHILE(ASSOCIATED(c_pointer))
+#endif
+
                       CALL DB_get_id_by_pointer ( c_pointer, id )
                       IF(BTEST(id,pos_sig)) inum  = inum  + 1
                       IF(BTEST(id,pos_adj)) inum1 = inum1 + 1
@@ -1243,9 +1448,15 @@ CONTAINS
                       ELSE
                          i_new = i_new + 1
                       END IF
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
                       CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list)
                       c_pointer = c_pointer1
+#elif (TREE_VERSION == 2)
+                      CALL DB_get_next_type_level_node (c_pointer)
+#endif
                    END DO
+
                 END IF
              END DO
           END DO
@@ -1274,7 +1485,13 @@ CONTAINS
     USE debug_vars
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: list
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
+#elif (TREE_VERSION == 2)
+    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
+#endif
+
     INTEGER :: ii,j
     INTEGER :: wlt_type, face_type
     REAL (pr), DIMENSION (1:NvecR_DB) :: u_clean
@@ -1288,12 +1505,22 @@ CONTAINS
           DO face_type = 0, 3**dim - 1
              CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list)
              IF(ii > 0) THEN
-                DO WHILE(c_pointer /= 0)
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+                DO WHILE (c_pointer /= 0)
                    IF(Rvec_clean)  CALL DB_set_function_by_pointer( c_pointer, 1, NvecR_DB, u_clean )
                    IF(Ivec_clean) CALL DB_set_ifunction_by_pointer( c_pointer, 1, NvecI_DB, i_clean )
                    CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list)
                    c_pointer = c_pointer1
                 END DO
+#elif (TREE_VERSION == 2)
+                DO WHILE(ASSOCIATED(c_pointer))
+                   IF(Rvec_clean)  CALL DB_set_function_by_pointer( c_pointer, 1, NvecR_DB, u_clean )
+                   IF(Ivec_clean) CALL DB_set_ifunction_by_pointer( c_pointer, 1, NvecI_DB, i_clean )
+                   CALL DB_get_next_type_level_node (c_pointer)
+                END DO
+#endif
+                
              END IF
           END DO
        END DO
@@ -1312,7 +1539,13 @@ CONTAINS
     USE debug_vars
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: list
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
+#elif (TREE_VERSION == 2)
+    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
+#endif
+
     INTEGER :: ii,j
     INTEGER  :: id 
     INTEGER :: wlt_type, face_type
@@ -1322,7 +1555,13 @@ CONTAINS
           DO face_type = 0, 3**dim - 1
              CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list)
              IF(ii > 0) THEN
-                DO WHILE(c_pointer /= 0)
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+                DO WHILE (c_pointer /= 0)
+#elif (TREE_VERSION == 2)
+                DO WHILE(ASSOCIATED(c_pointer))
+#endif
+
                    CALL DB_get_id_by_pointer ( c_pointer, id )
                    IF (BTEST(id,pos_old)) THEN
                       id = IBSET(0,pos_old)
@@ -1330,9 +1569,15 @@ CONTAINS
                       id = 0
                    END IF
                    CALL DB_set_id_by_pointer ( c_pointer, id )
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
                    CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list)
                    c_pointer = c_pointer1
+#elif (TREE_VERSION == 2)
+                   CALL DB_get_next_type_level_node (c_pointer)
+#endif
                 END DO
+
              END IF
           END DO
        END DO
@@ -1352,7 +1597,13 @@ CONTAINS
 
     INTEGER, INTENT (IN) :: pos_high
     INTEGER :: i, id, pos, i_num1, i_num2, j
-    INTEGER(pointer_pr) :: c_pointer
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+    INTEGER(pointer_pr) :: c_pointer                  ! pointer to node of tree structure (integer in C/C++)
+#elif (TREE_VERSION == 2)
+    TYPE(node), POINTER :: c_pointer                       ! (Fortran's native pointer)
+#endif
+
 
 
 !!$  PRINT *, 'START COMPARE_DB'
@@ -1450,16 +1701,17 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: j, ilow, ihigh, wlt_fmly, trnsf_type, list, flag
     REAL (pr), DIMENSION (ihigh-ilow+1) :: c_predict, dc_predict
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
+#elif (TREE_VERSION == 2)
+    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
+#endif
+
     INTEGER  :: ii, jj, ixpm
     INTEGER  :: wlt_type, face_type
     INTEGER :: idim, step_lev, step, step2, inum
     INTEGER, DIMENSION(2*dim)::  ibch
-!!$    REAL(pr) :: max_ug, min_ug, max_us, min_us, max_rm, max_ra, min_rm, min_ra
-
-!!$    max_ug = 0.0_pr; max_us = 0.0_pr
-!!$    min_ug = 0.0_pr; min_us = 0.0_pr
-!!$    max_rm= 0.0_pr; max_ra= 0.0_pr; min_rm= 0.0_pr; min_ra= 0.0_pr;
 
     ibch(1:2*dim) = 0
     IF(trnsf_type == 1) ibch(1:2*dim) = ibc(1:2*dim)
@@ -1477,38 +1729,42 @@ CONTAINS
                    ixyz_wlt_DB(:) = IBITS(wlt_type,ivec(:)-1,1)
                    CALL DB_get_initial_type_level_node (wlt_type,jj,face_type,ii,c_pointer,list)
                    IF(ixyz_wlt_DB(idim) == 1 .AND. ii > 0) THEN ! odd points in idim-direction
-                      DO WHILE(c_pointer /= 0)
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+                      DO WHILE (c_pointer /= 0)
+#elif (TREE_VERSION == 2)
+                      DO WHILE(ASSOCIATED(c_pointer))
+#endif
+
                          inum = inum + 1
                          CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                          ixyz1_DB = ixyz_DB
                          CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
                          
-!!$                         max_rm = MAX(max_rm,c_predict(1))
-!!$                         min_rm = MIN(min_rm,c_predict(1))
 
                          i_l(idim) = lh_wlt(low_limit, predict_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
                          i_h(idim) = lh_wlt(high_limit,predict_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
                          DO ixpm = i_l(idim),i_h(idim)
                             ixyz1_DB(idim) = ixpm * step2 + ixyz_DB(idim) + step
                             ixyz1_DB(idim) = (1-prd_DB(idim))*ixyz1_DB(idim) + prd_DB(idim)*MOD(ixyz1_DB(idim)+9*nxyz_DB(idim),nxyz_DB(idim))
-                            CALL DB_test_node(ixyz1_DB,j_mx,c_pointer1)
-                            CALL DB_get_function_by_pointer( c_pointer1, ilow, ihigh, dc_predict )
+!!$                            CALL DB_test_node(ixyz1_DB,j_mx,c_pointer1)                             !here pointer can be ZERO
+!!$                            CALL DB_get_function_by_pointer( c_pointer1, ilow, ihigh, dc_predict )  !here pointer can be ZERO
+                            CALL DB_get_function_by_jmax_coordinates(ixyz1_DB,ilow, ihigh, dc_predict)
 
-!!$                            max_ra = MAX(max_ra,dc_predict(1))
-!!$                            min_ra = MIN(min_ra,dc_predict(1))                           
-                            
                             c_predict(:) = c_predict(:) &
                                  - wgh_DB(ixpm,ixyz_DB(idim),j,wlt_fmly,trnsf_type,idim) * dc_predict(:) 
                          END DO
                          c_predict(:) = 0.5_pr*c_predict(:)
                          CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
 
-!!$                         IF (min_ug > c_predict(1)) min_ug = c_predict(1)
-!!$                         IF (max_ug < c_predict(1)) max_ug = c_predict(1)
-
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
                          CALL DB_get_next_type_level_node (wlt_type,jj,face_type,c_pointer,c_pointer1,list)
                          c_pointer = c_pointer1
+#elif (TREE_VERSION == 2)
+                         CALL DB_get_next_type_level_node (c_pointer)
+#endif
                       END DO
+
                    END IF
                 END DO
              END DO
@@ -1520,7 +1776,13 @@ CONTAINS
                    ixyz_wlt_DB(:) = MAX(0,jj+1-j)*IBITS(wlt_type,ivec(:)-1,1) ! points on levels coarser thatn j are of 0 type
                    CALL DB_get_initial_type_level_node (wlt_type,jj,face_type,ii,c_pointer,list)   
                    IF(ixyz_wlt_DB(idim) == 0 .AND. ii > 0) THEN ! even points in idim-direction
-                      DO WHILE(c_pointer /= 0)
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+                      DO WHILE (c_pointer /= 0)
+#elif (TREE_VERSION == 2)
+                      DO WHILE(ASSOCIATED(c_pointer))
+#endif
+
                          inum = inum + 1
                          CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                          ixyz1_DB = ixyz_DB
@@ -1530,19 +1792,23 @@ CONTAINS
                          DO ixpm = i_l(idim),i_h(idim)
                             ixyz1_DB(idim) = ixpm * step2 + ixyz_DB(idim) + step
                             ixyz1_DB(idim) = (1-prd_DB(idim))*ixyz1_DB(idim) + prd_DB(idim)*MOD(ixyz1_DB(idim)+9*nxyz_DB(idim),nxyz_DB(idim))
-                            CALL DB_test_node(ixyz1_DB,j_mx,c_pointer1)                          
-                            CALL DB_get_function_by_pointer( c_pointer1, ilow, ihigh, dc_predict )
+!!$                            CALL DB_test_node(ixyz1_DB,j_mx,c_pointer1)                            !here pointer can be ZERO
+!!$                            CALL DB_get_function_by_pointer( c_pointer1, ilow, ihigh, dc_predict ) !here pointer can be ZERO
+                            CALL DB_get_function_by_jmax_coordinates(ixyz1_DB,ilow, ihigh, dc_predict )
+
                             c_predict(:) = c_predict(:) &
                                  + wgh_DB(ixpm,ixyz_DB(idim),j,wlt_fmly,trnsf_type,idim) * dc_predict(:) 
                          END DO
                          CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
 
-!!$                         IF (min_us > c_predict(1)) min_us = c_predict(1)
-!!$                         IF (max_us < c_predict(1)) max_us = c_predict(1)
-
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
                          CALL DB_get_next_type_level_node (wlt_type,jj,face_type,c_pointer,c_pointer1,list)
                          c_pointer = c_pointer1
+#elif (TREE_VERSION == 2)
+                         CALL DB_get_next_type_level_node (c_pointer)
+#endif
                       END DO
+
                    END IF
                 END DO
              END DO
@@ -1558,7 +1824,13 @@ CONTAINS
                    ixyz_wlt_DB(:) = MAX(0,jj+1-j)*IBITS(wlt_type,ivec(:)-1,1) ! points on levels coarser thatn j are of 0 type
                    CALL DB_get_initial_type_level_node (wlt_type,jj,face_type,ii,c_pointer,list)   
                    IF(ixyz_wlt_DB(idim) == 0 .AND. ii > 0) THEN ! even points in idim-direction
-                      DO WHILE(c_pointer /= 0)
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+                      DO WHILE (c_pointer /= 0)
+#elif (TREE_VERSION == 2)
+                      DO WHILE(ASSOCIATED(c_pointer))
+#endif
+
                          inum = inum + 1
                          CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                          ixyz1_DB = ixyz_DB
@@ -1569,20 +1841,25 @@ CONTAINS
                          i_h(idim) = lh_wlt(high_limit,update_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
                          DO ixpm = i_l(idim),i_h(idim)
                             ixyz1_DB(idim) = ixpm * step2 + ixyz_DB(idim) + step
+                            ! next line is the slowest
                             ixyz1_DB(idim) = (1-prd_DB(idim))*ixyz1_DB(idim) + prd_DB(idim)*MOD(ixyz1_DB(idim)+9*nxyz_DB(idim),nxyz_DB(idim))
-                            CALL DB_test_node(ixyz1_DB,j_mx,c_pointer1)                          
-                            CALL DB_get_function_by_pointer( c_pointer1, ilow, ihigh, dc_predict )
+!!$                            CALL DB_test_node(ixyz1_DB,j_mx,c_pointer1)                            !here pointer can be ZERO
+!!$                            CALL DB_get_function_by_pointer( c_pointer1, ilow, ihigh, dc_predict ) !here pointer can be ZERO
+                            CALL DB_get_function_by_jmax_coordinates(ixyz1_DB,ilow, ihigh, dc_predict)
+
                             c_predict(:) = c_predict(:) &
                                  - wgh_DB(ixpm,ixyz_DB(idim),j,wlt_fmly,trnsf_type,idim) * dc_predict(:) 
                          END DO
                          CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
 
-!!$                         IF (min_us > c_predict(1)) min_us = c_predict(1)
-!!$                         IF (max_us < c_predict(1)) max_us = c_predict(1)
-
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
                          CALL DB_get_next_type_level_node (wlt_type,jj,face_type,c_pointer,c_pointer1,list)
                          c_pointer = c_pointer1
+#elif (TREE_VERSION == 2)
+                         CALL DB_get_next_type_level_node (c_pointer)
+#endif
                       END DO
+
                    END IF
                 END DO
              END DO
@@ -1594,7 +1871,13 @@ CONTAINS
                    ixyz_wlt_DB(:) = IBITS(wlt_type,ivec(:)-1,1)
                    CALL DB_get_initial_type_level_node (wlt_type,jj,face_type,ii,c_pointer,list)
                    IF(ixyz_wlt_DB(idim) == 1 .AND. ii > 0) THEN ! odd points in idim-direction
-                      DO WHILE(c_pointer /= 0)
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+                      DO WHILE (c_pointer /= 0)
+#elif (TREE_VERSION == 2)
+                      DO WHILE(ASSOCIATED(c_pointer))
+#endif
+
                          inum = inum + 1
                          CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                          ixyz1_DB = ixyz_DB
@@ -1604,20 +1887,25 @@ CONTAINS
                          i_h(idim) = lh_wlt(high_limit,predict_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
                          DO ixpm = i_l(idim),i_h(idim)
                             ixyz1_DB(idim) = ixpm * step2 + ixyz_DB(idim) + step
+                            ! next line is the slowest
                             ixyz1_DB(idim) = (1-prd_DB(idim))*ixyz1_DB(idim) + prd_DB(idim)*MOD(ixyz1_DB(idim)+9*nxyz_DB(idim),nxyz_DB(idim))
-                            CALL DB_test_node(ixyz1_DB,j_mx,c_pointer1)
-                            CALL DB_get_function_by_pointer( c_pointer1, ilow, ihigh, dc_predict )
+!!$                            CALL DB_test_node(ixyz1_DB,j_mx,c_pointer1)                             !here pointer can be ZERO
+!!$                            CALL DB_get_function_by_pointer( c_pointer1, ilow, ihigh, dc_predict )  !here pointer can be ZERO
+                            CALL DB_get_function_by_jmax_coordinates(ixyz1_DB,ilow, ihigh, dc_predict)
+
                             c_predict(:) = c_predict(:) &
                                  + wgh_DB(ixpm,ixyz_DB(idim),j,wlt_fmly,trnsf_type,idim) * dc_predict(:) 
                          END DO
                          CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
 
-!!$                         IF (min_ug > c_predict(1)) min_ug = c_predict(1)
-!!$                         IF (max_ug < c_predict(1)) max_ug = c_predict(1)
-
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
                          CALL DB_get_next_type_level_node (wlt_type,jj,face_type,c_pointer,c_pointer1,list)
                          c_pointer = c_pointer1
+#elif (TREE_VERSION == 2)
+                         CALL DB_get_next_type_level_node (c_pointer)
+#endif
                       END DO
+
                    END IF
                 END DO
              END DO
@@ -1646,7 +1934,13 @@ CONTAINS
     INTEGER, INTENT(IN) :: ilow, ihigh
     INTEGER :: j, wlt_fmly, trnsf_type, list, flag
     REAL (pr), DIMENSION (ihigh-ilow+1) :: c_predict, dc_predict
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
+#elif (TREE_VERSION == 2)
+    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
+#endif
+
     INTEGER  :: ii, jj, ixpm
     INTEGER  :: wlt_type, face_type
     INTEGER :: idim, step_lev, step, step2, inum
@@ -1657,7 +1951,9 @@ CONTAINS
           DO face_type = 0, 3**dim - 1
              ixyz_wlt_DB(:) = IBITS(wlt_type,ivec(:)-1,1)
              CALL DB_get_initial_type_level_node (wlt_type,jj,face_type,ii,c_pointer,list_sig)
-             DO WHILE(c_pointer /= 0)
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+             DO WHILE (c_pointer /= 0)
                 CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                 CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
                 CALL DB_test_node(ixyz_DB,j_mx,c_pointer1)
@@ -1666,6 +1962,17 @@ CONTAINS
                 CALL DB_get_next_type_level_node (wlt_type,jj,face_type,c_pointer,c_pointer1,list_sig)
                 c_pointer = c_pointer1
              END DO
+#elif (TREE_VERSION == 2)
+             DO WHILE(ASSOCIATED(c_pointer))
+                CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
+                CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
+                CALL DB_test_node(ixyz_DB,j_mx,c_pointer1)
+                IF(dim == 2) WRITE(*,'(i2,i2,"ixyz=",2(i3,1x),e12.5)') ilow,ihigh,ixyz_DB,c_predict
+                IF(dim ==3 ) WRITE(*,'(i2,i2,"ixyz=",3(i3,1x),e12.5)') ilow,ihigh,ixyz_DB,c_predict
+                CALL DB_get_next_type_level_node (c_pointer)
+             END DO
+#endif
+
           END DO
        END DO
     END DO
@@ -1684,7 +1991,13 @@ CONTAINS
     INTEGER :: wlt_type, face_type, ii, id1
     REAL (pr), DIMENSION (ihigh-ilow+1) :: c_diff
 !!$    REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1) :: u_tmp
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
+#elif (TREE_VERSION == 2)
+    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
+#endif
+
 
 !!$    PRINT *, 'j_in=', j_in, 'j_lev=', j_lev, 'j_full=', j_full
 
@@ -1796,7 +2109,13 @@ CONTAINS
     INTEGER, INTENT (IN) :: jj, j_in, nlocal,  ilow, ihigh, meth, order
     REAL (pr), DIMENSION (1:ihigh-ilow+1,1:nlocal,1:dim), INTENT (INOUT) :: du
     REAL (pr), DIMENSION (ihigh-ilow+1) :: c_diff, dc_diff
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
+#elif (TREE_VERSION == 2)
+    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
+#endif
+
     INTEGER  :: iloc, ii, ipm
     INTEGER  :: wlt_type, face_type, j, j_df, j_df_l, j_df_h
     INTEGER :: idim, step, step_lev, id
@@ -1824,7 +2143,13 @@ CONTAINS
           DO face_type = 0, 3**dim - 1
              DO j_df = j_df_l, j_df_h
                 DO ii = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
                    c_pointer = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%nptr
+#elif (TREE_VERSION == 2)
+                   c_pointer => indx_DB(j_df,wlt_type,face_type,j)%p(ii)%nptr
+#endif
+
                    iloc = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i + indx_DB(j_in,wlt_type,face_type,j)%shift
                    CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                    DO idim = 1,dim
@@ -1835,8 +2160,11 @@ CONTAINS
                       DO ipm = i_l(idim),i_h(idim)
                          ixyz1_DB(idim) = (1-prd_DB(idim))*(ixyz_DB(idim)+ipm*step) &
                               + prd_DB(idim)*MOD(ixyz_DB(idim)+ipm*step+9*nxyz_DB(idim),nxyz_DB(idim))
-                         CALL DB_test_node(ixyz1_DB,j_mx,c_pointer1)
-                         CALL DB_get_function_by_pointer( c_pointer1, ilow, ihigh, dc_diff )
+
+!!$                         CALL DB_test_node(ixyz1_DB,j_mx,c_pointer1)                           !here pointer can be ZERO
+!!$                         CALL DB_get_function_by_pointer( c_pointer1, ilow, ihigh, dc_diff )   !here pointer can be ZERO
+                         CALL DB_get_function_by_jmax_coordinates(ixyz1_DB,ilow, ihigh, dc_diff)
+
                          c_diff(:) = c_diff(:) + wgh_df_DB(ipm,ixyz_DB(idim),jj,meth,order,idim) * dc_diff(:) 
                        END DO
                       du(:,iloc,idim) = c_diff(:)
@@ -1856,7 +2184,13 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, j_in, meth, meth1, order
     REAL (pr), DIMENSION (1:nlocal,dim),   INTENT (INOUT) :: du
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
+#elif (TREE_VERSION == 2)
+    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
+#endif
+
     INTEGER  :: iD
     INTEGER  :: wlt_type, face_type, j, jj, j_df, j_df_l, j_df_h
     INTEGER :: idim, step, step_lev, ixyz(dim), ipm, ii, iloc
@@ -1878,7 +2212,13 @@ CONTAINS
              DO face_type = 0, 3**dim - 1
                 DO j_df = j_df_l, j_df_h
                    DO ii = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
                       c_pointer = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%nptr
+#elif (TREE_VERSION == 2)
+                      c_pointer => indx_DB(j_df,wlt_type,face_type,j)%p(ii)%nptr
+#endif
+
                       iloc = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i + indx_DB(j_in,wlt_type,face_type,j)%shift
                       CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                       IF(order < 3) THEN
@@ -1941,7 +2281,13 @@ CONTAINS
     INTEGER, DIMENSION(dim,0:1) :: i_k
     REAL (pr), DIMENSION(dim) :: lxyz
     REAL (pr) :: shft(dim,0:1), dAh
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
+#elif (TREE_VERSION == 2)
+    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
+#endif
+
     INTEGER :: wlt_type, face_type
     INTEGER :: step, id
     LOGICAL :: check, check_cube
@@ -1966,10 +2312,18 @@ CONTAINS
           DO face_type = 0, 3**dim - 1
              CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,loc_list)
              IF(ii > 0) THEN
-                DO WHILE(c_pointer /= 0)
-                   !go through all the nodes on the grid
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+                DO WHILE (c_pointer /= 0)
                    CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                    CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i ) 
+#elif (TREE_VERSION == 2)
+                DO WHILE(ASSOCIATED(c_pointer))
+                   CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
+                   i = c_pointer%ival( nvarI_nwlt )
+#endif
+
+                   !go through all the nodes on the grid
                    DO case = 0,2**dim-1
                       loop_j: DO jj = j_lev, j, -1
                          step = 2**(j_mx-jj)
@@ -1993,12 +2347,18 @@ CONTAINS
                                   ixyz1_DB(idim)=i_k(idim,ixyz_wlt_DB(idim))
                                END DO
                                CALL DB_test_node(ixyz1_DB(:),j_mx,c_pointer1)
-                               IF(c_pointer1 == 0 ) THEN
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+                               IF( c_pointer1 == 0 )  THEN                ! integer C/C++ pointer
+#elif (TREE_VERSION == 2)
+                               IF( .NOT.ASSOCIATED(c_pointer1) ) THEN ! Fortran's native pointer
+#endif                      
                                   check_cube = .FALSE.
                                ELSE
                                   CALL DB_get_id_by_pointer ( c_pointer1, id )
                                   IF(IBITS(id,pos_sig,pos_h-pos_sig+1) == 0 ) check_cube = .FALSE.
                                END IF
+
                             END DO
                             IF(check_cube) THEN
                                dAh=1.0_pr
@@ -2011,9 +2371,15 @@ CONTAINS
                          END IF
                       END DO loop_j
                    END DO
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
                    CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,loc_list)
                    c_pointer = c_pointer1
+#elif (TREE_VERSION == 2)
+                   CALL DB_get_next_type_level_node (c_pointer)
+#endif
                 END DO
+
              END IF
           END DO
        END DO
@@ -2030,7 +2396,13 @@ CONTAINS
     USE share_consts
     IMPLICIT NONE
     INTEGER :: j, wlt_type, face_type, ii, id, ixyz(dim)
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
+#elif (TREE_VERSION == 2)
+    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
+#endif
+
 
     PRINT *, 'Checking active nodes'
     LOOP_J: DO j = 1, j_mx
@@ -2038,7 +2410,9 @@ CONTAINS
           DO face_type = 0, 3**dim - 1
              CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
              IF(ii > 0) THEN
-                DO WHILE(c_pointer /= 0)
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+                DO WHILE (c_pointer /= 0)
                    CALL DB_get_id_by_pointer (c_pointer,id)
                    IF(.NOT.BTEST(id,pos_old)) THEN
                       CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
@@ -2047,6 +2421,17 @@ CONTAINS
                    CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                    c_pointer = c_pointer1
                 END DO
+#elif (TREE_VERSION == 2)
+                DO WHILE(ASSOCIATED(c_pointer))
+                   CALL DB_get_id_by_pointer (c_pointer,id)
+                   IF(.NOT.BTEST(id,pos_old)) THEN
+                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                      PRINT *, id, ixyz(1:dim)
+                   END IF
+                   CALL DB_get_next_type_level_node (c_pointer)
+                END DO
+#endif
+
              END IF
           END DO
        END DO
@@ -2061,7 +2446,13 @@ CONTAINS
     USE additional_nodes
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: j_out
-    INTEGER(pointer_pr) :: c_pointer
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+    INTEGER(pointer_pr) :: c_pointer                  ! pointer to node of tree structure (integer in C/C++)
+#elif (TREE_VERSION == 2)
+    TYPE(node), POINTER :: c_pointer                       ! (Fortran's native pointer)
+#endif
+
     INTEGER  :: ierr, i
 
     IF(additional_nodes_active) THEN 
@@ -2076,7 +2467,7 @@ CONTAINS
 
   END SUBROUTINE add_nodes_DB
 
-END MODULE tree_structure
+END MODULE db_tree
 
 
 

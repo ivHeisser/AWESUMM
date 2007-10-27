@@ -18,7 +18,12 @@
 #define NETINET_PRESENT_AMR     // instead of _NETINET_IN_H flag, which can
 #include <netinet/in.h>         // vary (e.g. _NETINET_IN_H_ for IBM)
 #endif                      // ------
+
+#if (TREE_VERSION == 1)
+#include "tree1.h"
+#else
 #include "tree.h"
+#endif
 
 /* -------------------------------------------------------------------------- */
 /*   Define "SIMPLE_AMR" in order to ignore incomplete cells                  */

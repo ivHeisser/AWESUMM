@@ -4,6 +4,11 @@
 ! Oct 2006
 MODULE code_aux
   USE precision
+
+#if (TREE_VERSION == 2)
+    USE tree_database_f      ! use Fortran database instead of C/C++ tree
+#endif
+
   IMPLICIT NONE
   
   PUBLIC :: aux__1, &                         ! filter wavelet coefficients before the transform
@@ -184,7 +189,13 @@ CONTAINS
          i_p(0:dim), i, xyz(1:dim), ierror, &
          xyz_e(1:dim), j_max_to_consider
     REAL*8 :: f_in(1:n_var)                                           ! single node function values
-    INTEGER*4 :: c_ptr                                                ! C style node pointer
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+    INTEGER*4 :: c_ptr                                ! C style node pointer
+#elif (TREE_VERSION == 2)
+    TYPE(node_ptr) :: c_ptr                           ! (Fortran's native pointer)
+#endif
+
 
     ! initialize i_p array for 1d into 3d coordinate transform
     i_p(0) = 1
@@ -211,13 +222,22 @@ CONTAINS
                    IF (var_add_mode.EQ.0) &
                         f_in(1:n_var) = u(iwlt,1:n_var)
                    
-                   CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, id_sig, .TRUE. )
+                   CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, id_sig, 1 )
                    
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
                    IF (var_add_mode.EQ.0) THEN
                       CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in )
                    ELSE IF (var_add_mode.EQ.1) THEN
                       CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, iwlt )
                    END IF
+#elif (TREE_VERSION == 2)
+                   IF (var_add_mode.EQ.0) THEN
+                      c_ptr%ptr%val(1:n_var) = f_in(1:n_var)
+                   ELSE IF (var_add_mode.EQ.1) THEN
+                      c_ptr%ptr%ival(1) = iwlt
+                   END IF
+#endif
+
                    
                    IF ( EXPAND_DATA .AND. ANY(xyz(1:dim).EQ.0) ) THEN ! some non-periodic nodes might need to be added
                       xyz_e(1:dim) = xyz(1:dim)
@@ -658,8 +678,14 @@ CONTAINS
     INTEGER, INTENT(IN) :: iwlt, n_var, &
          xyz(1:dim), prd_old(1:dim), db_j_max, var_add_mode
     REAL*8 :: f_in(1:n_var)
-    INTEGER*4 :: c_ptr
     INTEGER :: ierror, i, xyz_e(1:dim)
+
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+    INTEGER*4 :: c_ptr                                ! C style node pointer
+#elif (TREE_VERSION == 2)
+    TYPE(node_ptr) :: c_ptr                           ! (Fortran's native pointer)
+#endif
+
     
     DO i=1,dim
        IF ( (xyz(i).EQ.0).AND.(prd_old(i).EQ.1) ) THEN
@@ -668,13 +694,21 @@ CONTAINS
 
           IF (var_add_mode.EQ.0) &
                f_in(1:n_var) = u(iwlt,1:n_var)
-          CALL DB_add_node ( xyz_e, db_j_max, ierror, c_ptr, id_sig, .TRUE. )
+          CALL DB_add_node ( xyz_e, db_j_max, ierror, c_ptr, id_sig, 1 )
 
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
           IF (var_add_mode.EQ.0) THEN
              CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in )
           ELSE IF (var_add_mode.EQ.1) THEN
              CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, iwlt )
           END IF
+#elif (TREE_VERSION == 2)
+          IF (var_add_mode.EQ.0) THEN
+             c_ptr%ptr%val (1:n_var) = f_in(1:n_var)
+          ELSE IF (var_add_mode.EQ.1) THEN
+             c_ptr%ptr%ival(1) = iwlt
+          END IF
+#endif
 
           IF ( ANY(xyz_e(1:dim).EQ.0) ) &
                CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max, var_add_mode )

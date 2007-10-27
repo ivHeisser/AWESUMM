@@ -9,7 +9,7 @@ include ../makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 # Define rule to make .o and .cc.o files
 %.o :: ../%.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@ 
-%.cc.o : ../tree-c/%.cxx
+%.cc.o : ../C++/%.cxx
 	$(CC) $(CCFLAG) -c $< -o $@
 
 # Define list of all object files to be made
@@ -47,15 +47,13 @@ clean:
 	(cd view_spectra && gmake clean); \
 	(cd visualization && gmake clean); \
 	(cd interpolation && gmake clean); \
-	(cd convert_output_format && gmake clean); \
-	(cd transform_test && gmake clean)
+	(cd convert_output_format && gmake clean)
 distclean:
 	@\rm -rf $(CLEANFLS) *~ c_wlt_inter.out res2matlab.out; \
 	(cd view_spectra && gmake distclean); \
 	(cd visualization && gmake distclean); \
 	(cd interpolation && gmake distclean); \
-	(cd convert_output_format && gmake distclean); \
-	(cd transform_test && gmake distclean)
+	(cd convert_output_format && gmake distclean)
 
 
 # What is going on in the following directories ?

@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <string>
 #include "amr.h"
+
 #ifdef USE_TLL_TREE
 #include "tll_tree.h"    // for AMR::interpolate ()
 #endif
@@ -242,7 +243,7 @@ void AMR::write_amr_cgns (const char* c) {
 
   for ( i=0; i<g->VAL_NUM+g->VAL_NUM_I; ++i) {
     int index_field;
-    if (cg_field_write( index_file, index_base, index_zone, index_solution, RealSingle, data_names[i].c_str(), variables, &index_field ))
+    if (cg_field_write( index_file, index_base, index_zone, index_solution, RealSingle, data_names[i].c_str(), &variables[size*i], &index_field ))
       cg_error_exit();
   }
   
@@ -944,7 +945,7 @@ void AMR::set_cells (FILE *file, const bool binary, const int format) {
 	exit(1);
       }
 #endif
-      tll_cell.reserve ( final_box_list.size ()*(g->LEAVES+1) );
+      tll_cell.reserve ( final_box_list.size ()*(g->TYPES_NUM) );
       for ( it = final_box_list.begin (); it != final_box_list.end (); ++it ) {
 	if (g->DIM_NUM == 3) {
 	  tll_cell.push_back ( it->p[0]->vid );
@@ -1150,17 +1151,30 @@ void AMR::create_box_tree (const bool flag) {
       {
 	Node *r = it->p[0];
 	
-	int chi =                             // index of the central child to test
-	  g->LEAVES *                         //  one level difference with the root
-	  (lev - r->level + 1) - 1;
 	
 	//printf ( "box (%d %d ) - \n",r->ii[0],r->ii[1]); //,r->ii[2] );
+	
+#if (TREE_VERSION == 1)
+	int chi = (g->TYPES_NUM-1);
+	bool  bisect_the_box =
+	  ( ( r->ptr ) &&                                     // if has children
+	    ( r->ptr+chi ) &&                                 // if there is a central child
+	    ( ( (r->ptr+chi)->id & significant_id ) ||        //  which is significant
+	      ( (r->ptr+chi)->id & id_of_added_amr ) )        //  or added
+	    );                                                //  then, bisect the box
+#else
+	int chi =                             // index of the central child to test
+	  (g->TYPES_NUM-1) *                  //  one level difference with the root
+	  (lev - r->level + 1) - 1;
 	bool  bisect_the_box =
 	  ( ( r->num_leaves > chi ) &&                        // if there are enough leaves
 	    ( r->leaves[chi] ) &&                             // if there is a central child
 	    ( ( r->leaves[chi]->id & significant_id ) ||      //  which is significant
 	      ( r->leaves[chi]->id & id_of_added_amr ) )      //  or added
 	    );                                                //  then, bisect the box
+#endif
+
+
 	if ( bisect_the_box ) {
 	  //printf ("bisected to :");
 #ifndef P_                                                   //
@@ -1185,9 +1199,17 @@ void AMR::create_box_tree (const bool flag) {
 			     g->PERIODIC[1]*(P_(1) + (b_s<<1))%g->FINEST_MESH[1] + (1-g->PERIODIC[1])*(P_(1) + (b_s<<1)) };
 #endif	    
 	    ar_size = 5;
+
+#if (TREE_VERSION == 1)
+	    /*0 a*/  ar[0] = r->ptr + chi-2;
+	    /*1 b*/  ar[1] = r->ptr + chi-1;
+	    /*2 c*/  ar[2] = r->ptr + chi;
+#else
 	    /*0 a*/  ar[0] = r->leaves[chi-2];
 	    /*1 b*/  ar[1] = r->leaves[chi-1];
 	    /*2 c*/  ar[2] = r->leaves[chi];
+#endif
+
 	    /*3 d*/  ar[3] = (Node*) f->test_by_coordinates ( d_xy, g->J_MAX );
 	    /*4 e*/  ar[4] = (Node*) f->test_by_coordinates ( e_xy, g->J_MAX );
 	    
@@ -1253,6 +1275,16 @@ void AMR::create_box_tree (const bool flag) {
 			      b102_[2] };
 #endif
 	    ar_size = 19;
+
+#if (TREE_VERSION ==1)
+	    /* 0  a1 */  ar[0] = r->ptr + chi-6;
+	    /* 1  a2 */  ar[1] = r->ptr + chi-5;
+	    /* 2  a3 */  ar[2] = r->ptr + chi-4;
+	    /* 3  a4 */  ar[3] = r->ptr + chi-3;
+	    /* 4  a5 */  ar[4] = r->ptr + chi-2;
+	    /* 5  a6 */  ar[5] = r->ptr + chi-1;
+	    /* 6  a7 */  ar[6] = r->ptr + chi;
+#else
 	    /* 0  a1 */  ar[0] = r->leaves[chi-6];
 	    /* 1  a2 */  ar[1] = r->leaves[chi-5];
 	    /* 2  a3 */  ar[2] = r->leaves[chi-4];
@@ -1260,6 +1292,8 @@ void AMR::create_box_tree (const bool flag) {
 	    /* 4  a5 */  ar[4] = r->leaves[chi-2];
 	    /* 5  a6 */  ar[5] = r->leaves[chi-1];
 	    /* 6  a7 */  ar[6] = r->leaves[chi];
+#endif
+
 	    /* 7  b120 */  ar[7] = (Node*) f->test_by_coordinates ( b120_, g->J_MAX );
 	    /* 8  b210 */  ar[8] = (Node*) f->test_by_coordinates ( b210_, g->J_MAX );
 	    /* 9  b201 */  ar[9] = (Node*) f->test_by_coordinates ( b201_, g->J_MAX );
@@ -1464,10 +1498,16 @@ void AMR::set_points_plot3d (const int action_flag, float*xyz, float*var, Node**
       if (f->found_nonzero_child_link (node,ci,ilow,totc)) {
 	
 	main_index ++;
-	path_node [main_index] = node->leaves [ci];
 	path_cindex [main_index-1] = ci+1;
 	path_cindex [main_index]   = 0;
+
+#if (TREE_VERSION == 1)
+	path_node [main_index] = node->ptr + ci;
+	node = node->ptr + ci;
+#else
+	path_node [main_index] = node->leaves [ci];
 	node = node->leaves [ci];
+#endif
 	
 	if ( ( node->id & significant_id ) ||
 	     ( node->id & id_of_added_amr ) )
@@ -1554,10 +1594,16 @@ void AMR::set_points (FILE *file, const bool binary, const int val_index) {
       if (f->found_nonzero_child_link (node,ci,ilow,totc)) {
 	
 	main_index ++;
-	path_node [main_index] = node->leaves [ci];
 	path_cindex [main_index-1] = ci+1;
 	path_cindex [main_index]   = 0;
+	
+#if (TREE_VERSION == 1)
+	path_node [main_index] = node->ptr + ci;
+	node = node->ptr + ci;
+#else
+	path_node [main_index] = node->leaves [ci];
 	node = node->leaves [ci];
+#endif
 	
 	if ( ( node->id & significant_id ) ||
 	     ( node->id & id_of_added_amr ) )
@@ -1713,10 +1759,16 @@ void AMR::fill_record_vector () {
 	if (f->found_nonzero_child_link (node,ci,ilow,totc)) {
 	  
 	  main_index ++;
-	  path_node [main_index] = node->leaves [ci];
 	  path_cindex [main_index-1] = ci+1;
 	  path_cindex [main_index]   = 0;
+	  
+#if (TREE_VERSION == 1)
+	  path_node [main_index] = node->ptr + ci;
+	  node = node->ptr + ci;
+#else
+	  path_node [main_index] = node->leaves [ci];
 	  node = node->leaves [ci];
+#endif
 	  
 	  if ( ( node->id & significant_id ) ||
 	       ( node->id & id_of_added_amr ) )
