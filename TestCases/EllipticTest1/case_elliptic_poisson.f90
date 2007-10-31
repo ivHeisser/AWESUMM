@@ -1207,7 +1207,7 @@ CONTAINS
 
     ! perform interpolation for different orders
     ! and write XMGR file ordered by the first coordinate
-    DO interpolation_order = 0,0
+    DO interpolation_order = 0,2
        CALL interpolate( u, du, nwlt, n_var, &
             x_size, points, interpolation_order, var_size, var, res )
        DO j=1, n_var

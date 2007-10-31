@@ -11,6 +11,7 @@ MODULE wavelet_filters_mod
   USE wlt_trns_mod
   USE wlt_trns_util_mod
   USE wavelet_filters_vars
+  IMPLICIT NONE
 
   !------------------------------
   ! simplified tree
@@ -18,12 +19,12 @@ MODULE wavelet_filters_mod
      INTEGER :: iwlt             ! index in u(1:nwlt) array, or 0 if node not present
      INTEGER :: ptr              ! pointer to the node's children, or 0 if not present
   END TYPE tree_node
-  
-  TYPE group_of_nodes_of_one_level
-     TYPE(tree_node), ALLOCATABLE :: arr(:)            ! space for the nodes
-     INTEGER :: arr_len                                ! ALLOCATED LENGTH OF ARR(:)
-     INTEGER :: prev_len                               ! CUMULATIVE LENGTH OF PREVIOUSLY ALLOCATED SPACE
-     TYPE(group_of_nodes_of_one_level), POINTER :: tptr! next chunk of the tree
+
+  TYPE group_of_nodes_of_one_level                     !size, integer*4
+     TYPE(tree_node), ALLOCATABLE :: arr(:)            !36     ! space for the nodes
+     INTEGER :: arr_len                                !4      ! ALLOCATED LENGTH OF ARR(:)
+     INTEGER :: prev_len                               !4      ! CUMULATIVE LENGTH OF PREVIOUSLY ALLOCATED SPACE
+     TYPE(group_of_nodes_of_one_level), POINTER :: tptr!4      ! next chunk of the tree
   END TYPE group_of_nodes_of_one_level
   TYPE(group_of_nodes_of_one_level), PRIVATE, TARGET :: tree   ! the tree
 
@@ -38,21 +39,24 @@ MODULE wavelet_filters_mod
   TYPE group_of_nodes_of_one_level_ptr
      TYPE(group_of_nodes_of_one_level), POINTER :: tptr
   END TYPE group_of_nodes_of_one_level_ptr
-  TYPE(group_of_nodes_of_one_level_ptr), ALLOCATABLE :: info_lev(:)  ! WHICH TREE HAS THAT LEVEL NODES
-  INTEGER, PRIVATE, ALLOCATABLE :: info_len(:)                       ! CUMULATIVE LENGTH OF THAT TREE
+  TYPE(group_of_nodes_of_one_level_ptr),PRIVATE,ALLOCATABLE :: info_lev(:)  ! WHICH TREE HAS THAT LEVEL NODES
+  INTEGER, PRIVATE, ALLOCATABLE :: info_len(:)                              ! CUMULATIVE LENGTH OF THAT TREE
 
-  LOGICAL, PRIVATE :: OPTIMIZE_NO = .FALSE., OPTIMIZE_YES = .TRUE.     ! flags
+  LOGICAL, PRIVATE, PARAMETER :: OPTIMIZE_NO = .FALSE., OPTIMIZE_YES = .TRUE.     ! flags
+  LOGICAL, PRIVATE, PARAMETER :: V1 = .FALSE., V2 = .FALSE., V3 = .FALSE.
+!!$  LOGICAL, PARAMETER :: V1 = .TRUE., V2 = .TRUE., V3 = .TRUE.
   
   PRIVATE :: tree_set_iwlt,    & ! set tree()%arr()%iwlt
        tree_get_iwlt,          & ! get tree()%arr()%iwlt
        tree_set_ptr,           & ! set tree()%arr()%ptr
        tree_get_ptr,           & ! get tree()%arr()%ptr
        tree_allocate,          & ! initial tree allocation
-       tree_deallocate,        & ! delete tree completely
-       tree_stat,              & ! tree statistics
        tree_allocate_level,    & ! allocate level of the tree ( .GT.j_mn )
+       tree_allocate_extension,& ! allocate tree extension
+       tree_deallocate,        & ! delete tree completely
+       tree_stat,              & ! output tree statistics
        tree_locate_node,       & ! get exact node location inside the tree
-       tree_round_to_allocate    ! round to power of 2
+       tree_round_to_allocate    ! round to a nice allocatable number
   ! simplified tree
   !------------------------------
 
@@ -61,26 +65,47 @@ CONTAINS
   ! PRIVATE tree related functions:
   !----------------------------------------------
   FUNCTION tree_round_to_allocate( num )
+    ! round num to some reasonable number for arr(:) allocation
     INTEGER, INTENT(IN) :: num
     INTEGER :: tree_round_to_allocate
     
-    tree_round_to_allocate = 64                  ! number of nodes to allocate
-    DO WHILE( tree_round_to_allocate.LT.num )
-       tree_round_to_allocate = tree_round_to_allocate * 2
-    END DO
+!!$    tree_round_to_allocate = 64                  ! number of nodes to allocate
+!!$    DO WHILE( tree_round_to_allocate.LT.num )
+!!$       tree_round_to_allocate = tree_round_to_allocate * 2
+!!$    END DO
+!!$    tree_round_to_allocate = tree_round_to_allocate * 2
+
+    tree_round_to_allocate = (num/32)*32 + 32
 
   END FUNCTION tree_round_to_allocate
   !----------------------------------------------
-  SUBROUTINE tree_locate_node( tree_, local_index )
-    ! get exact node location inside the tree as tree_%arr(local_index)
+  SUBROUTINE tree_locate_node( tree_, lindex, cl )
+    ! get exact node location inside the tree as tree_%arr(lindex)
     TYPE(group_of_nodes_of_one_level), INTENT(INOUT), POINTER :: tree_
-    INTEGER, INTENT(INOUT) :: local_index
+    INTEGER, INTENT(INOUT) :: lindex   ! index from level beginning
+    INTEGER, INTENT(IN) :: cl          ! level of the node
+    INTEGER :: li_tmp, requested
     
-    DO WHILE( local_index.GT.tree_%arr_len )         ! if index exceed arr(:) size
-       local_index = local_index - &                          ! ammend local_index
-            tree_%arr_len + beg_index(level) - &              ! beg_index is global
-            tree_%prev_len - 1
-       tree_ => tree_%tptr                           ! step to the next tree arr(:)
+    li_tmp = lindex
+    DO WHILE( lindex.GT.tree_%arr_len )         ! if index exceed arr(:) size
+       lindex = lindex - &                          ! lindex is from tree beginning
+            tree_%arr_len
+       IF (.NOT.ASSOCIATED(tree_%tptr)) THEN
+          ! need to allocate extension
+          ! so far, out of lnwlt nodes fnz_len occupied fil_len space
+          ! thus we estimate the space required for the rest of the nodes:
+          requested = ((1+lnwlt(cl)-fnz_len(cl))*fil_len(cl))/fnz_len(cl)
+          WRITE (*,'(" fil_len(j)=",I8,", fnz_len(j)=",I8,", lnwlt(j)=",I8,", requested",I8)') &
+               fil_len(cl), fnz_len(cl), lnwlt(cl), requested
+          
+          IF (requested.LT.tree_%arr_len/4) &              ! bias requested to 25% of previous tree
+               requested = (requested+tree_%arr_len/4)/2   ! ...
+          CALL tree_allocate_extension( tree_, &
+               tree_round_to_allocate(requested) )
+          tree_ => tree_%tptr                           ! step to the next tree arr(:)
+       ELSE
+          tree_ => tree_%tptr                           ! step to the next tree arr(:)
+       END IF
     END DO
     
   END SUBROUTINE tree_locate_node
@@ -90,41 +115,58 @@ CONTAINS
     INTEGER, INTENT(IN) :: level, index
     INTEGER :: tree_get_iwlt
     TYPE(group_of_nodes_of_one_level), POINTER :: tree_
-    INTEGER :: local_index
+    INTEGER :: lindex
     
     tree_ => info_lev(level)%tptr                    ! at that tree that level starts
-    local_index = index                              ! index from the beginning of the level, local
-    CALL tree_locate_node( tree_, local_index )      ! find actual location of the node
-    tree_get_iwlt =  tree_%arr(local_index)%iwlt
+    !local_index = index + beg_index(level) - 1               ! index - from the beginning of the level
+    lindex = index-1+beg_index(level) - tree_%prev_len        ! lindex - from tree beginning
+    CALL tree_locate_node( tree_, lindex, level )             ! find actual location of the node
+    tree_get_iwlt =  tree_%arr(lindex)%iwlt
 
   END FUNCTION tree_get_iwlt
   !----------------------------------------------
   FUNCTION tree_get_ptr( level, index )
     ! get tree(level)%arr(index)%ptr
+    ! %ptr is local, i.e starts from the beginning of level
     INTEGER, INTENT(IN) :: level, index
     INTEGER :: tree_get_ptr
     TYPE(group_of_nodes_of_one_level), POINTER :: tree_
-    INTEGER :: local_index
+    INTEGER :: lindex
     
     tree_ => info_lev(level)%tptr                    ! at that tree that level starts
-    local_index = index                              ! index from the beginning of the level, local
-    CALL tree_locate_node( tree_, local_index )      ! find actual location of the node
-    tree_get_ptr = tree_%arr(local_index)%ptr
+    !local_index = index + beg_index(level) - 1               ! index - from the beginning of the level
+    lindex = index-1+beg_index(level) - tree_%prev_len        ! lindex - from tree beginning
+    CALL tree_locate_node( tree_, lindex, level )             ! find actual location of the node
+    tree_get_ptr = tree_%arr(lindex)%ptr
 
   END FUNCTION tree_get_ptr
   !----------------------------------------------
   SUBROUTINE tree_stat( j1, j2 )
     ! tree statistics
     INTEGER, INTENT(IN) :: j1, j2 ! j_mn, j_lev
-    INTEGER :: j, tree_size
+    INTEGER :: j, tree_size, count_nonzero(j1:j2,1:2), i, local_index
     TYPE(group_of_nodes_of_one_level), POINTER :: tree_
     
+    count_nonzero(j1:j2,1:2) = 0
     WRITE (*,'("TREE STATISTICS: ",I2,":",I2)') j1, j2
     WRITE (*,'("level: allocated:    filled:   nonzero:      nwlt:")')   ! statistics by level
     DO j=j1,j2
        IF ( lnwlt(j).GT.0 ) &
             WRITE (*,'(I6X,4(XXXI8))') j, &
             info_lev(j)%tptr%arr_len, fil_len(j), fnz_len(j), lnwlt(j)
+       ! count nonzero nodes of that level directly
+       IF (V3) WRITE (*, ADVANCE='NO', FMT='(A)') '(iwlt, ptr)='
+       tree_ => info_lev(j)%tptr
+       DO i = 1, beg_index(j+1)-beg_index(j)                ! i - from level beginning
+          local_index = i-1+beg_index(j)-tree_%prev_len     ! local_index - from tree beginning
+          CALL tree_locate_node( tree_, local_index, j )
+          IF (tree_%arr(local_index)%iwlt.GT.0) count_nonzero(j,1) = count_nonzero(j,1) + 1
+          IF (tree_%arr(local_index)%ptr.GT.0) count_nonzero(j,2) = count_nonzero(j,2) + 1
+          IF (V3) &
+               WRITE (*, ADVANCE='NO', FMT='("(",I4,X,I4,")")' ) &
+               tree_%arr(local_index)%iwlt, tree_%arr(local_index)%ptr
+       END DO
+       WRITE (*, ADVANCE='YES', FMT='(" ")')
     END DO
     WRITE (*,'("total ",4(XXXI8))') &
          total_arr_len, SUM(fil_len(j1:j2)), SUM(fnz_len(j1:j2)), SUM(lnwlt(j1:j2))
@@ -140,6 +182,8 @@ CONTAINS
     END DO
     WRITE (*,'("total:   ",I8,", total_arr_len=",I8)') tree_size, total_arr_len
     WRITE (*,'("beg_index=",'//CHAR(ICHAR('0')+j2-j1+2)//'(I6,X))') beg_index(j1:j2+1)
+    WRITE (*,'("nonzero iwlt =",'//CHAR(ICHAR('0')+j2-j1+2)//'(I6,X))') count_nonzero(j1:j2,1)
+    WRITE (*,'("nonzero ptr  =",'//CHAR(ICHAR('0')+j2-j1+2)//'(I6,X))') count_nonzero(j1:j2,2)
     WRITE (*,'(" ")')
 
   END SUBROUTINE tree_stat
@@ -148,12 +192,20 @@ CONTAINS
     ! set tree(level)%arr(index)%iwlt
     INTEGER, INTENT(IN) :: level, index, iwlt
     TYPE(group_of_nodes_of_one_level), POINTER :: tree_
-    INTEGER :: local_index
+    INTEGER :: lindex
     
-    tree_ => info_lev(level)%tptr                    ! at that tree that level starts
-    local_index = index                              ! index from the beginning of the level, local
-    CALL tree_locate_node( tree_, local_index )      ! find actual location of the node
-    tree_%arr(local_index)%iwlt = iwlt
+    tree_ => info_lev(level)%tptr                      ! at that tree that level starts
+    !local_index = index + beg_index(level) - 1        ! index - from the beginning of the level
+    lindex = index-1+beg_index(level) - tree_%prev_len ! lindex - from tree beginning
+    CALL tree_locate_node( tree_, lindex, level )      ! find actual location of the node
+
+    IF (tree_%arr(lindex)%iwlt.NE.0) THEN              ! DEBUG
+       WRITE (*, '("level=",I2,", index,lindex=",I4,X,I4,", new_iwlt,old_iwlt=",I4,X,I4)') &
+            level,index,lindex,iwlt,tree_%arr(lindex)%iwlt
+       STOP 'iwlt has been set already!'
+    END IF
+    
+    tree_%arr(lindex)%iwlt = iwlt
     
   END SUBROUTINE tree_set_iwlt
   !----------------------------------------------
@@ -161,24 +213,29 @@ CONTAINS
     ! set tree(level)%arr(index)%ptr
     INTEGER, INTENT(IN) :: level, index, ptr
     TYPE(group_of_nodes_of_one_level), POINTER :: tree_
-    INTEGER :: local_index
+    INTEGER :: lindex
     
-    tree_ => info_lev(level)%tptr                    ! at that tree that level starts
-    local_index = index                              ! index from the beginning of the level, local
-    CALL tree_locate_node( tree_, local_index )      ! find actual location of the node
-    tree_%arr(local_index)%ptr = ptr
+    tree_ => info_lev(level)%tptr                      ! at that tree that level starts
+    !local_index = index + beg_index(level) - 1        ! index - from the beginning of the level
+    lindex = index-1+beg_index(level) - tree_%prev_len ! lindex - from tree beginning
+    CALL tree_locate_node( tree_, lindex, level )      ! find actual location of the node
+
+    IF (tree_%arr(lindex)%ptr.NE.0) THEN               ! DEBUG
+       WRITE (*, '("level=",I2,", index,lindex=",I4,X,I4,", new_ptr, old_ptr =",I4,X,I4)') &
+            level,index,lindex,ptr,tree_%arr(lindex)%ptr
+       STOP 'ptr has been set already!'
+    END IF
+    
+    tree_%arr(lindex)%ptr = ptr
 
   END SUBROUTINE tree_set_ptr
   !----------------------------------------------
-  SUBROUTINE tree_allocate_extension( tree_, num )
+  SUBROUTINE tree_allocate_extension( tree_, nwlt_2 )
     ! allocate tree_ extension for extra num nodes
     ! and return the pointer to the new tree
     TYPE(group_of_nodes_of_one_level), POINTER :: tree_
-    INTEGER, INTENT(IN) :: num
-    INTEGER :: nwlt_2
+    INTEGER, INTENT(IN) :: nwlt_2
     TYPE(tree_node) :: zero_node
-    
-    nwlt_2 = tree_round_to_allocate( num )
     
     ALLOCATE( tree_%tptr )
     ALLOCATE( tree_%tptr%arr(nwlt_2) )
@@ -190,6 +247,7 @@ CONTAINS
     NULLIFY( tree_%tptr%tptr )                           ! ...
     total_arr_len = total_arr_len + nwlt_2               ! set global allocation length
     PRINT *, 'allocated tree extension of length', tree_%tptr%arr_len
+    !PAUSE
 
   END SUBROUTINE tree_allocate_extension
   !----------------------------------------------
@@ -199,13 +257,27 @@ CONTAINS
          num                            ! number of nodes in index_DB at that level
     LOGICAL, INTENT(IN) :: opt_flag     ! .TRUE. for j .NE. j_mn
     TYPE(group_of_nodes_of_one_level), POINTER :: tree_
-    INTEGER :: old_total_arr_len
+    INTEGER :: old_total_arr_len, requested
     
     IF ( opt_flag ) THEN
        ! for any level .NE. j_mn
-       IF ( ASSOCIATED(info_lev(j)%tptr) ) RETURN        ! do nothing if already allocated
+       PRINT *, 'allocating level',j,'num=',num,'total_arr_len=',total_arr_len, &
+            'beg_index(j)=',beg_index(j), 'beg_index(j-1)=',beg_index(j-1)
+       ! already allocated Nwlt_lev(j-1,1) for levels 1:j-1
+       ! and these nodes are occupying beg_index(j)-1 space,
+       ! empty space is total_arr_len-beg_index(j)+1,
+       ! so the space required for new num nodes to be:
+       ! (beg_index(j)-1)/Nwlt_lev(j-1,1) * num
+       
+       IF ( ASSOCIATED(info_lev(j)%tptr) ) THEN
+          PRINT *, 'already allocated, exiting'
+          RETURN        ! do nothing if already allocated
+       END IF
        info_lev(j)%tptr => info_lev(j-1)%tptr
-       IF ( total_arr_len.GE.beg_index(j)+num+1 ) RETURN !  or if it is enough space
+       IF ( (beg_index(j)-1)*num/Nwlt_lev(j-1,1) .LE. total_arr_len-beg_index(j)+1 ) THEN
+          PRINT *, 'it is enough space, exiting'
+          RETURN !  or if it is enough space
+       END IF
        ! find in which tree level j starts
        tree_ => info_lev(j-1)%tptr                      ! tree of the previous level
        DO WHILE( ASSOCIATED(tree_%tptr) )               ! find the last tree which has
@@ -213,15 +285,20 @@ CONTAINS
        END DO                                           ! tree_ is such a tree
        ! allocate extension
        old_total_arr_len = total_arr_len
-       CALL tree_allocate_extension( tree_, 1+num+beg_index(j)-total_arr_len )
+
+       requested = (beg_index(j)-1)*num/Nwlt_lev(j-1,1) +beg_index(j)-total_arr_len
+       IF (requested.LT.tree_%arr_len/4) &              ! bias requested to 25% of previous tree
+            requested = (requested+tree_%arr_len/4)/2   ! ...
+       WRITE (*,'("requested",I8)') requested           ! .GT. 0
+       CALL tree_allocate_extension( tree_, tree_round_to_allocate(requested) )
+       
        ! set info_lev(j)
        IF ( beg_index(j).LE.old_total_arr_len ) THEN
           info_lev(j)%tptr => tree_       ! level j starts at old tree
        ELSE
           info_lev(j)%tptr => tree_%tptr  ! ... at new tree
        END IF
-       
-
+            
     ELSE
        ! for level j_mn only, num is the regular grid number of nodes
        fil_len(j) = num
@@ -231,7 +308,6 @@ CONTAINS
        info_lev(j)%tptr => tree      ! level j_mn stored in the main tree
        info_len(j) = tree%arr_len    ! and its length has been already set in tree_allocate
     END IF
-
   END SUBROUTINE tree_allocate_level
   !----------------------------------------------
   SUBROUTINE tree_set_ptr_iwlt( level, index, ptr, iwlt )
@@ -252,10 +328,7 @@ CONTAINS
          i                 ! counter
     TYPE(tree_node) :: zero_node
     
-    nwlt_2 = 64
-    DO WHILE( nwlt_2.LT.nwlt )
-       nwlt_2 = nwlt_2 * 2
-    END DO
+    nwlt_2 = tree_round_to_allocate( nwlt )
     
     ALLOCATE( lnwlt(j1:j2), fil_len(j1:j2), fnz_len(j1:j2), &
          beg_index(j1:j2+1), tree%arr(nwlt_2) )
@@ -281,24 +354,26 @@ CONTAINS
        info_len(i) = 0
     END DO
     PRINT *, 'allocated main tree of length', tree%arr_len
+    !PAUSE
 
   END SUBROUTINE tree_allocate
   !----------------------------------------------
   SUBROUTINE tree_deallocate
     ! deallocate tree completely
-    TYPE(group_of_nodes_of_one_level), POINTER :: nexttree
+    TYPE(group_of_nodes_of_one_level), POINTER :: nexttree, nexttree_
     
     nexttree => tree%tptr                    ! set next pointer
     DEALLOCATE( lnwlt, beg_index, &          ! deallocate main tree
          fil_len, fnz_len, tree%arr )        ! ...
     PRINT *, 'deallocated: main tree of length',tree%arr_len
     tree%arr_len = 0                         ! ...
-
+    
     DO WHILE( ASSOCIATED(nexttree) )         ! deallocate tree extensions
        DEALLOCATE( nexttree%arr )
        PRINT *, 'deallocated: tree extension of length',nexttree%arr_len
-       nexttree => nexttree%tptr
+       nexttree_ => nexttree%tptr
        DEALLOCATE( nexttree )
+       nexttree => nexttree_
     END DO
     total_arr_len = 0                        ! reset globals
     j_min = 0
@@ -334,22 +409,23 @@ CONTAINS
          i_index(dim), &        !
          dd, &                  ! size of the box
          i, j, k, j_df, &       ! counters
-         wlt_type, face_type, &
-         num, errnum, chi
+         wlt_type, &
+         errnum, chi, &
+         face_type(0:3**dim-1), &   ! array of face types
+         ftc                        ! counter in face types(:)
     LOGICAL :: box_not_complete
     
 
     INTEGER :: i_p(0:dim), i_pj(0:dim), i_pjj(0:dim), i_pjm(0:dim), &
          ii, ixyz(dim), ixyz_jl(dim), &
          box_marker, j_search, loc_search, node_wlt_type, &
-         powscale(dim)                       ! 1,2,4 <--> z,y,x
+         powscale(dim),                    & ! 1,2,4 <--> z,y,x
+         ivar, idim
     REAL(pr) :: rel_x(dim), rel_dx(dim), &
          ubox(var_size,2**dim), &            ! box of u values
          dubox(var_size,2**dim,dim)          ! box of du values
     LOGICAL :: box_complete                  ! true if all box nodes exist
 
-    LOGICAL, PARAMETER :: V1 = .TRUE., &    ! DEBUG
-         V2 = .TRUE., V3 = .TRUE. !.TRUE.
 
     !===================================================
     ! test input
@@ -373,7 +449,7 @@ CONTAINS
     !===================================================
     QUAD = 2**dim
     ONE = 1
-    i_p(0) = 1                          ! i_p <--> nxyz <--> j_lev
+    i_p(0) = 1                           ! i_p <--> nxyz <--> j_lev
     DO i=1,dim
        i_p(i) = i_p(i-1)*(1+nxyz(i))
        powscale(i) = 2**(dim-i)
@@ -387,6 +463,12 @@ CONTAINS
     i_pjj(0) = 1                         ! i_pjj <--> j
     i_pj(0:dim) = i_pjm(0:dim)           ! i_pj  <--> j_mn, j_search
 
+    DO ftc=0,3**dim-1                    ! set array of face types
+       face_type(ftc) = ftc              ! in a way that internal
+    END DO                               ! points come first
+    face_type(0) = (3**dim-1)/2          ! ...
+    face_type((3**dim-1)/2) = 0           ! ...
+
     !===================================================
     ! set tree
     !===================================================
@@ -399,21 +481,21 @@ CONTAINS
 
     ! fill tree at j_mn level
     DO j = 1, j_mn
-       DO wlt_type = MIN(j-1,1),2**dim-1
-          DO face_type = 0, 3**dim - 1
+       DO ftc = 0, 3**dim - 1
+          DO wlt_type = MIN(j-1,1),2**dim-1
              DO j_df = j, j_lev
-                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                DO k = 1, indx_DB(j_df,wlt_type,face_type(ftc),j)%length
                    ! set tree nodes at j_mn according to their 1D coordinate
-                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz    ! 1D index on j_lev level
+                   ii = indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%ixyz    ! 1D index on j_lev level
                    ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1)) ! 3D coord on j_lev
                    ixyz = ixyz / 2**(j_lev-j_mn)                        ! 3D coord on j_mn
                    ii = 1+SUM(ixyz(1:dim)*i_pjm(0:dim-1))               ! 1D coord on j_mn
                    
-                   CALL tree_set_ptr_iwlt( j_mn, ii, 0, indx_DB(j_df,wlt_type,face_type,j)%p(k)%i )
+                   CALL tree_set_ptr_iwlt( j_mn, ii, 0, indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%i )
                    
                    IF (V2) WRITE(*,'(A,'//CHAR(ICHAR('0')+dim)//'(I6,X),X,A,I6,X,A,I6,X,A,I6)') &
-                        'ixyz=',ixyz,'ii=',ii,'indx_DB%ii=',indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz,&
-                        'indx_DB%iwlt=',indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                        'ixyz=',ixyz,'ii=',ii,'indx_DB%ii=',indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%ixyz,&
+                        'indx_DB%iwlt=',indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%i
                 END DO
              END DO
           END DO
@@ -437,20 +519,20 @@ CONTAINS
        CALL tree_allocate_level( j, lnwlt(j), OPTIMIZE_YES )      ! allocate space for the next level
        
        ! fill tree at j level
-       num = 1                                 ! running index of the node group to be written
-       DO wlt_type = 1,2**dim-1
-          DO face_type = 0, 3**dim - 1
+       fil_len(j) = 0                                 ! running index of the node group to be written is (fil_len+1)
+       DO ftc = 0, 3**dim - 1                         ! treat internal points first
+          DO wlt_type = 1,2**dim-1
              DO j_df = j, j_lev
-                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                DO k = 1, indx_DB(j_df,wlt_type,face_type(ftc),j)%length
                    ! set tree nodes at j in random order
-                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz       ! 1D index on j_lev level
+                   ii = indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%ixyz       ! 1D index on j_lev level
                    ixyz_jl(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1)) ! 3D coord on j_lev
 
 
                    IF (V2) WRITE(*,'("ixyz=",'//CHAR(ICHAR('0')+dim)//'(I6,X),"indx_DB%ii=",I6,", indx_DB%iwlt=",I6)' ) &
                         ixyz_jl, &
-                        indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz, &
-                        indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                        indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%ixyz, &
+                        indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%i
 
 
                    ixyz = ixyz_jl / 2**(j_lev-j_mn)                        ! 3D coord on j_mn
@@ -468,13 +550,12 @@ CONTAINS
                          IF (j_search+1.EQ.j) THEN
                             ! this is the direct parent of the node to be added
                             ! write that newly created child
-                            IF (tree_get_iwlt(j_search+1, tree_get_ptr( j_search, ii )+wlt_type).NE.0) THEN
-                               PRINT *, j_search+1, tree_get_ptr( j_search, ii )+wlt_type, tree_get_iwlt(j_search+1, tree_get_ptr( j_search, ii )+wlt_type), indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-                               STOP 'iwlt has been set already!'
-                            END IF
-                            CALL tree_set_iwlt( j_search+1, tree_get_ptr( j_search, ii )+wlt_type, indx_DB(j_df,wlt_type,face_type,j)%p(k)%i )
+                            ! add nonzero node
+                            CALL tree_set_iwlt( j_search+1, &
+                                 tree_get_ptr( j_search, ii )+wlt_type, &
+                                 indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%i )
                             ! count that nonzero node added
-                            fnz_len(j_search+1) = fnz_len(j_search+1) + 1
+                            fnz_len(j) = fnz_len(j) + 1
                             IF (V1) PRINT *, '  added (1) to tree level/wlt_type',j_search+1,wlt_type,&
                                  'at',tree_get_ptr( j_search, ii )+wlt_type
                             EXIT
@@ -502,16 +583,16 @@ CONTAINS
                          IF (j_search+1.EQ.j) THEN
                             ! this is the direct parent of the node to be added
                             ! set pointer to its new children
-                            CALL tree_set_ptr( j_search, ii, num )
-                            IF (V1) WRITE (*,'("  adding at",I3,"(at",I3,")")') num,num+wlt_type
+                            CALL tree_set_ptr( j_search, ii, fil_len(j)+1 )
+                            IF (V1) WRITE (*,'("  adding at",I3,"(at",I3,")")') fil_len(j)+1, fil_len(j)+1+wlt_type
                             ! propagate parent data as child[0]
-                            CALL tree_set_iwlt( j_search+1, num, tree_get_iwlt( j_search, ii ) )
+                            CALL tree_set_iwlt( j_search+1, fil_len(j)+1, tree_get_iwlt( j_search, ii ) )
                             ! write that newly created child
-                            CALL tree_set_iwlt( j_search+1, num+wlt_type, indx_DB(j_df,wlt_type,face_type,j)%p(k)%i )
+                            CALL tree_set_iwlt( j_search+1, fil_len(j)+1+wlt_type, indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%i )
                             ! repoint running index to the next free space
-                            num = num + QUAD
+                            fil_len(j) = fil_len(j) + QUAD
                             ! count that newly created child addition
-                            fnz_len(j_search+1) = fnz_len(j_search+1) + 1
+                            fnz_len(j) = fnz_len(j) + 1
                             IF (V1) PRINT *, '  added (2) to tree level/wlt_type',j_search+1,wlt_type
                          ELSE
                             IF (V1) PRINT *, '  skipped non-AMR node'
@@ -528,11 +609,9 @@ CONTAINS
              END DO
           END DO
        END DO
-       fil_len(j) = num-1                      ! count filled space
-       beg_index(j+1) = beg_index(j) + num - 1 ! set beg_index for the next level
-
+       beg_index(j+1) = beg_index(j) + fil_len(j) ! set beg_index for the next level
        
-       WRITE (*,'("level",I3,", added space for nodes:",I8)') j, num
+       WRITE (*,'(" level",I3,", added space for nodes:",I8)') j, fil_len(j)
        CALL tree_stat( j_mn, j ) ! compute tree statistics
     END DO
 
