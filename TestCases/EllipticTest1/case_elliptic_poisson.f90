@@ -1155,7 +1155,7 @@ CONTAINS
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt, n_var), INTENT (IN) :: u
     REAL (pr), DIMENSION (n_var, nwlt, dim) :: du, d2u
-    INTEGER, PARAMETER :: x_size = 50                  ! number of points to interpolate into
+    INTEGER, PARAMETER :: x_size = 50000                  ! number of points to interpolate into
     REAL(pr) :: points(dim,x_size)
     INTEGER :: var(1:n_var)                           ! interpolate for all variables
     REAL (pr) :: res(1:n_var,1:x_size)                ! result of the interpolation
@@ -1165,7 +1165,8 @@ CONTAINS
     CHARACTER*(*), PARAMETER :: filename = 'int.agr'  ! ...
     INTEGER, SAVE :: set_counter = 0
     REAL(pr), PARAMETER :: MARGIN = 0.3_pr            ! margin
-    
+    REAL (4)  :: t0(0:2), t1(0:2)
+
     ! set output file for debugging
     IF (BEEN_HERE) THEN
        ! open file for appending
@@ -1208,8 +1209,10 @@ CONTAINS
     ! perform interpolation for different orders
     ! and write XMGR file ordered by the first coordinate
     DO interpolation_order = 0,2
+       CALL CPU_TIME( t0(interpolation_order) )
        CALL interpolate( u, du, nwlt, n_var, &
             x_size, points, interpolation_order, var_size, var, res )
+       CALL CPU_TIME( t1(interpolation_order) )
        DO j=1, n_var
           DO i=1,x_size
              WRITE (iunit,'(2(E12.5,X))') points(1,i), res(j,i)
@@ -1223,6 +1226,9 @@ CONTAINS
     ! close XMGR file
     CLOSE (iunit)
     WRITE (*, '("   DEBUG: 0,1,3 order interpolation sets written ",I5," times")') set_counter
+    DO interpolation_order = 0,2
+       WRITE (*, '("CALL interpolate (USING CPU_TIME) = ", es12.5)') t1(interpolation_order) - t0(interpolation_order)
+    END DO
     PAUSE
     
     

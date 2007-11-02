@@ -81,7 +81,7 @@ PROGRAM int2
   REAL*8,ALLOCATABLE :: xx_c(:)                  ! coordinates to pass to C subroutines
   REAL (pr), POINTER :: du(:,:,:), d2u(:,:,:)    ! derivative du(ie,nwlt,dim)
   LOGICAL :: TREE_EXISTS                                 ! temporal marker
-
+  REAL*4 :: t_1, t0, t1, t2
 
   IF( iargc() < 1 ) THEN
      CALL usage_int
@@ -171,8 +171,8 @@ PROGRAM int2
      WRITE (*,'("strange ADD_VAR_MARKER:",I4)') ADD_VAR_MARKER
      STOP 1
   END IF
+  CALL CPU_TIME( t_1 )
   IF ( .NOT.SAVE_TREE ) CALL DB_declare_globals( mxyz, prd*0, j_mn, db_j_max, dim, itmp, n_var_i )
-
 
 
   !-----------------------------------------------------------------
@@ -207,10 +207,11 @@ PROGRAM int2
   ! make the data non-periodic if EXPAND_DATA is true;
   ! filter high level nodes if required
   ! ( uses indx_DB and visualization tree,
-  !   last argument: store function values (0) or iwlt number (1) inside visualization tree )
+  !   fifth argument: store function values (0) or iwlt number (1) inside visualization tree
+  !   seventh argument: store level as integer ival[0] - used in res2vis                     )
   EXPAND_DATA = ANY(prd(1:dim).EQ.1).AND..NOT.ALLOW_PRD_AMR_TREE
   IF ((.NOT.SAVE_TREE).OR.EXPAND_DATA) &
-       CALL aux_1 ( n_var, prd, eps_max_level, db_j_max, ADD_VAR_MARKER, EXPAND_DATA )
+       CALL aux_1 ( n_var, prd, eps_max_level, db_j_max, ADD_VAR_MARKER, EXPAND_DATA, .FALSE. )
 
   
   ! clear the memory after READ_SOLUTION
@@ -235,11 +236,12 @@ PROGRAM int2
   ! PREPROCESS_MODE=1     - preprocess (uniform grid only)
   ! PREPROCESS_MODE=2     - preprocess (all grid types)
   ! PREPROCESS_MODE=3     - .res -> .ren for the volume renderer for the variable # VARIABLE_TO_RENDER  
+  CALL CPU_TIME( t0 )
   CALL DB_interpolate( u, nwlt, n_var, du, ADD_VAR_MARKER, &
        xarray, farray, dim, XSIZE, which_var, VAR_SIZE, &
        PREPROCESS_MODE, INTERPOLATION_ORDER, &
        variable_to_render, TRIM(output_ren_name), LEN(TRIM(output_ren_name)) )
-  
+  CALL CPU_TIME( t1 )
   
 
   IF ((PREPROCESS_MODE.NE.3).AND.(debug_flag.NE.4)) THEN
@@ -248,6 +250,8 @@ PROGRAM int2
      DO i=1,XSIZE
         WRITE (*,'(E12.5,X,100E12.5)') xarray(1,i), farray(1,i)
      END DO
+     WRITE (*, '("CALL DB_interpolate (USING CPU_TIME) = ", es12.5)') t1-t0
+     WRITE (*, '("all preprocessing   (USING CPU_TIME) = ", es12.5)') t0-t_1
   END IF
   
   DEALLOCATE (xx_c)

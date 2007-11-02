@@ -60,17 +60,21 @@ PROGRAM wavelet_interpolation
   PRINT *, 'eps_sim',eps_sim 
   PRINT *, 'eps_post',eps_post 
 
-
- 
- 
+  
+  ! IC_restart is assumed to be known so it is not passed as a parameter into new
+  ! endien independent format read_solution_aux...
+  ! It is a parameter for read_solution for backward compatibility only.
+  IC_restart = .FALSE.
+  
+  
   !
   !-- Loop through each data file 
   !
   DO station_num = begin_station_num, end_station_num
      PRINT *, 'Process station_num ',station_num
      !-----------------------------------------------------------
-     WRITE(file_num_str,FILE_NUM_FMT) station_num 	  
-     CALL read_solution( scl, DO_RESTART_FALSE, &
+     WRITE(file_num_str,FILE_NUM_FMT) station_num
+     CALL read_solution( scl, IC_restart, &
           'results/c'//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//'.'//file_num_str//'.res',&
 	  DO_READ_ALL_VARS_TRUE )
      n_var = SIZE(u_variable_names(:))

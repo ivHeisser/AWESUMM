@@ -162,9 +162,9 @@ CONTAINS
     DEALLOCATE (n_var_index)
     
     IF (SAVE_TREE) THEN
-       PRINT *, 'aux_0: transform to real - done, tree still exists'
+       PRINT *, 'aux_0: transform to real - done, the database still exists'
     ELSE
-       PRINT *, 'aux_0: transform to real - done, tree has been destroyed'
+       PRINT *, 'aux_0: transform to real - done, the database has been destroyed'
     END IF
 
   END SUBROUTINE aux_0
@@ -173,7 +173,7 @@ CONTAINS
   ! PUBLIC
   ! add all significant nodes and make the data non-periodic
   ! assumes that indx_DB has been initialized (through read_solution)
-  SUBROUTINE aux_1 (n_var, prd_old, eps_max_level, db_j_max, var_add_mode, EXPAND_DATA)
+  SUBROUTINE aux_1 (n_var, prd_old, eps_max_level, db_j_max, var_add_mode, EXPAND_DATA, ADD_LEVEL)
     USE wlt_vars                  ! dim, j_lev
     USE sizes                     ! nwlt
     USE field                     ! u
@@ -184,11 +184,13 @@ CONTAINS
          eps_max_level, &                                             ! max level to use
          db_j_max, &                                                  ! j_max for the tree database
          var_add_mode                                                 ! 0 - add variables, 1 - index
-    LOGICAL, INTENT(IN) :: EXPAND_DATA                                ! make data non-periodic
+    LOGICAL, INTENT(IN) :: EXPAND_DATA, &                             ! make data non-periodic
+         ADD_LEVEL                                                    ! add level as integer coordinate
     INTEGER :: j, wlt_type, face_type, j_df, kk, ii, iwlt, &
          i_p(0:dim), i, xyz(1:dim), ierror, &
          xyz_e(1:dim), j_max_to_consider
     REAL*8 :: f_in(1:n_var)                                           ! single node function values
+    INTEGER :: lev_stat(1:j_lev)                                      ! number of points at each level
 
 #if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
     INTEGER*4 :: c_ptr                                ! C style node pointer
@@ -202,6 +204,7 @@ CONTAINS
     DO i=1,dim
        i_p(i) = i_p(i-1)*(1+nxyz(i))
     END DO
+    lev_stat(1:j_lev) = 0
 
     ! find maximum level to consider
     j_max_to_consider = j_lev
@@ -230,18 +233,26 @@ CONTAINS
                    ELSE IF (var_add_mode.EQ.1) THEN
                       CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, iwlt )
                    END IF
+                   IF (ADD_LEVEL) THEN
+                      CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, j )
+                      lev_stat(j) = lev_stat(j) + 1
+                   END IF
 #elif (TREE_VERSION == 2)
                    IF (var_add_mode.EQ.0) THEN
                       c_ptr%ptr%val(1:n_var) = f_in(1:n_var)
                    ELSE IF (var_add_mode.EQ.1) THEN
                       c_ptr%ptr%ival(1) = iwlt
                    END IF
+                   IF (ADD_LEVEL) THEN
+                      c_ptr%ptr%ival(1) = j
+                      lev_stat(j) = lev_stat(j) + 1
+                   END IF
 #endif
-
+                   
                    
                    IF ( EXPAND_DATA .AND. ANY(xyz(1:dim).EQ.0) ) THEN ! some non-periodic nodes might need to be added
                       xyz_e(1:dim) = xyz(1:dim)
-                      CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max, var_add_mode )
+                      CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max, var_add_mode, j, ADD_LEVEL )
                    END IF
                    
                 END DO
@@ -251,7 +262,10 @@ CONTAINS
     END DO
 
     PRINT *, 'aux_1: data writing to database - done'
-
+    IF (ADD_LEVEL) &
+         WRITE (*,'(A,I3,A,'//CHAR(ICHAR('0')+j_lev)//'I8)') &
+         ' number of nodes at levels 1:', j_lev, ' is', lev_stat(1:j_lev)
+    
   END SUBROUTINE aux_1
   !------------------------------------------------------------------------------------------------
   ! PUBLIC
@@ -346,6 +360,7 @@ CONTAINS
     WRITE (*,'("                         (wavelet coefficients are displayed by default)")')
     WRITE (*,'("  -i                     use integer space coordinates, according to the mesh")')
     WRITE (*,'("                         (coordinates are real by default)")')
+    WRITE (*,'("  -g                     output wavelet level as an additional variable")')
     WRITE (*,'("Output formats:")')
     WRITE (*,'("  -v                     VTK file (default)")')
     WRITE (*,'("  -p                     plot3D files")')
@@ -435,13 +450,13 @@ CONTAINS
   SUBROUTINE read_file_type_res2vis (VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, eps_filter, eps_num, &
        SINGLE_FILE, input_file_name, output_file_name, generic_name, &
        begin_station_num, end_station_num, step_station_num, &
-       eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT)
+       eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL)
     USE precision
 #ifdef _MSC_VER
     USE DFLIB
 #endif
     LOGICAL, INTENT (INOUT) :: VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, SINGLE_FILE, &
-         TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT
+         TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL
     REAL(pr), INTENT (INOUT) :: eps_filter
     INTEGER, INTENT(INOUT) :: eps_num, begin_station_num, end_station_num, step_station_num, &
          eps_max_level
@@ -466,6 +481,7 @@ CONTAINS
     TRANSFORM_TO_REAL = .FALSE.       ! show wavelet coefficients only
     COORD_INTEGER = .FALSE.           ! coordinates are real
     MAKE_TETRAHEDRA = .FALSE.         ! tetrahedra will be written
+    ADD_LEVEL = .FALSE.               ! level is not an additional variable
     ! default values -------
 
     i = 1
@@ -481,6 +497,7 @@ CONTAINS
              IF ( tmp(j:j).EQ.'a' ) IS_BINARY = .FALSE.
              IF ( tmp(j:j).EQ.'t' ) TRANSFORM_TO_REAL = .TRUE.
              IF ( tmp(j:j).EQ.'r' ) MAKE_TETRAHEDRA = .TRUE.
+             IF ( tmp(j:j).EQ.'g' ) ADD_LEVEL = .TRUE.
              IF ( tmp(j:j).EQ.'e' ) THEN
                 i = i + 1
                 CALL getarg( i, tmp )
@@ -672,11 +689,12 @@ CONTAINS
   !------------------------------------------------------------------------------------------------
   ! PRIVATE
   ! add some non-periodic nodes
-  RECURSIVE SUBROUTINE expand ( iwlt, n_var, xyz, prd_old, db_j_max, var_add_mode )
+  RECURSIVE SUBROUTINE expand ( iwlt, n_var, xyz, prd_old, db_j_max, var_add_mode, j, ADD_LEVEL )
     USE wlt_vars                                             ! dim
     USE field                                                ! u
     INTEGER, INTENT(IN) :: iwlt, n_var, &
-         xyz(1:dim), prd_old(1:dim), db_j_max, var_add_mode
+         xyz(1:dim), prd_old(1:dim), db_j_max, var_add_mode, j
+    LOGICAL, INTENT(IN) :: ADD_LEVEL
     REAL*8 :: f_in(1:n_var)
     INTEGER :: ierror, i, xyz_e(1:dim)
 
@@ -702,16 +720,18 @@ CONTAINS
           ELSE IF (var_add_mode.EQ.1) THEN
              CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, iwlt )
           END IF
+          IF (ADD_LEVEL) CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, j )
 #elif (TREE_VERSION == 2)
           IF (var_add_mode.EQ.0) THEN
              c_ptr%ptr%val (1:n_var) = f_in(1:n_var)
           ELSE IF (var_add_mode.EQ.1) THEN
              c_ptr%ptr%ival(1) = iwlt
           END IF
+          IF (ADD_LEVEL) c_ptr%ptr%ival(1) = j
 #endif
 
           IF ( ANY(xyz_e(1:dim).EQ.0) ) &
-               CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max, var_add_mode )
+               CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max, var_add_mode, j, ADD_LEVEL )
        END IF
     END DO
   END SUBROUTINE expand
