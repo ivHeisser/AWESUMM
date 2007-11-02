@@ -81,7 +81,7 @@ CONTAINS
   !----------------------------------------------
   SUBROUTINE tree_locate_node( tree_, lindex, cl )
     ! get exact node location inside the tree as tree_%arr(lindex)
-    TYPE(group_of_nodes_of_one_level), INTENT(INOUT), POINTER :: tree_
+    TYPE(group_of_nodes_of_one_level), POINTER :: tree_
     INTEGER, INTENT(INOUT) :: lindex   ! index from level beginning
     INTEGER, INTENT(IN) :: cl          ! level of the node
     INTEGER :: li_tmp, requested

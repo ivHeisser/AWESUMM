@@ -756,7 +756,7 @@ CONTAINS
        END IF
        hess_last = hess(j+1,j) ! save last error criterion
 
-       WRITE (*,'("GMRES it = ",I4 ," Err = ",  es21.11 )') j, hess(j+1,j)
+       IF(diagnostics_elliptic) WRITE (*,'("GMRES it = ",I4 ," Err = ",  es21.11 )') j, hess(j+1,j)
        j = j+1
     END DO
     e1 = 0.0_pr ; e1(1) = beta_loc

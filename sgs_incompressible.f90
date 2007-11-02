@@ -103,7 +103,7 @@ CONTAINS
        ELSE
           n_var_SGS = 0
        END IF          
-    ELSE      
+    ELSE     
        IF(sgsmodel <= sgsmodel_GDM) mdl_form = 0 
        IF( sgsmodel == sgsmodel_LDM ) THEN
           n_var_Ilm       = n_integrated - 1
@@ -671,7 +671,8 @@ CONTAINS
        WRITE(*,'(A)') "  "
     ENDIF
 
-    IF(  IC_restart ) init_flag = .FALSE.
+    !OLEG: functionality, lit IC_init flag needs to be added here, so we can initialise these
+    IF(  IC_restart .OR. IC_from_file) init_flag = .FALSE.
 
     deriv_meth_sgs = 1  ! define deriviative method to use (see c_diff_fast )
 

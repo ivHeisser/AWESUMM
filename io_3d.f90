@@ -356,7 +356,7 @@ CONTAINS
     USE io_3D_vars         ! IC_restart, IC_from_file
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
-    REAL (pr), DIMENSION(:), POINTER :: scl
+    REAL (pr), DIMENSION(:), POINTER :: scl, scl_rst_file
     LOGICAL, INTENT(IN) :: do_read_all_vars      ! if true read all vars
     INTEGER, INTENT(INOUT) :: len_uvars
     INTEGER, INTENT(OUT) :: ierr                 ! number of errors
@@ -634,17 +634,16 @@ CONTAINS
     END DO
 
     !read the scl array for this time step
-    IF( .NOT. ASSOCIATED(scl)            ) ALLOCATE ( scl(1:n_var_rst_file))  ! 04/03/2006: Oleg's change
-    IF( .NOT. ASSOCIATED(scl_global)     ) ALLOCATE ( scl_global(1:n_var_rst_file))  ! 04/03/2006: Oleg's change
+    ALLOCATE ( scl_rst_file(1:n_var_rst_file))  ! 04/03/2006: Oleg's change
+    IF( .NOT. ASSOCIATED(scl)            ) ALLOCATE ( scl(1:n_var))  ! 04/03/2006: Oleg's change
+    IF( .NOT. ASSOCIATED(scl_global)     ) ALLOCATE ( scl_global(1:n_var))  ! 04/03/2006: Oleg's change
     IF( .NOT. ALLOCATED(n_var_wlt_fmly) ) ALLOCATE ( n_var_wlt_fmly(1:n_var_rst_file) )  ! 04/03/2006: Oleg's change
 
     num_4 = n_var_rst_file
-    CALL RES_READ( rt_2, scl, num_4 )                ! scl(1:n_var_rst_file)
-    scl_global = scl
+    CALL RES_READ( rt_2, scl_rst_file, num_4 )                ! scl(1:n_var_rst_file)
     CALL RES_READ( it_2, n_var_wlt_fmly, num_4 )     ! n_var_wlt_fmly(1:n_var_rst_file)
 
     WRITE(*,'( "Reading in iteration:", I3 ,",  t = ", E12.5 )') it, t
-
 
     IF(IC_restart ) THEN
        ! To restart we need all the velocities from the last
@@ -663,7 +662,8 @@ CONTAINS
              IF(INDEX(u_variable_names( ie2 ), &
                   TRIM(ADJUSTL(tmp_name_str)) ) /= 0 ) THEN
                 num_4 = nwlt
-                CALL RES_READ( rt_2, u(1,u_slot), num_4 )
+                CALL RES_READ( rt_2, u(1,ie2), num_4 )
+                scl(ie2) = scl_rst_file(u_slot)
                 ie_found(ie2) = .TRUE.
                 found = .TRUE.
                 PRINT *, 'Reading var: ', tmp_name_str
@@ -676,6 +676,7 @@ CONTAINS
              PRINT *, 'Skipping var  : ', tmp_name_str
           END IF
        END DO
+       scl_global = scl
        DO ie = 1,  n_var
           IF(  n_var_req_restart(ie) .AND. .NOT. ie_found(ie) ) THEN
              PRINT *, 'Error restarting, required restart variable: ', u_variable_names(ie)
@@ -683,7 +684,7 @@ CONTAINS
              STOP 1
           END IF
        END DO
-
+       
     ELSE !not restart
        ! This check is not necessary. It does not take into account additional variables
        ! that were saved

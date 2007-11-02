@@ -298,8 +298,7 @@ CONTAINS
                   indx, indx, nwlt_in, nwlt_out,&
                   j_lev_in, j_lev_out, j_lev_in, j_lev_out, wlt_fmly, i_coef)
           END IF
-          PRINT *, MAXVAL(ABS(u_out(:,n_var_index(i))))
-       END IF
+        END IF
     END DO
 
   END SUBROUTINE c_wlt_trns_mask
@@ -4666,7 +4665,7 @@ CONTAINS
        END DO
     END IF
     
-    if(n_var_exact > 0) THEN
+    IF(n_var_exact > 0) THEN
        IF( ALLOCATED(u_ex) ) DEALLOCATE (u_ex)  
        ALLOCATE   (u_ex(1:nwlt,1:n_var_exact)) 
        u_ex = 0.0_pr
