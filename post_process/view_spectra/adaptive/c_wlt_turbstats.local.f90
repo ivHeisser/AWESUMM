@@ -12,6 +12,7 @@ PROGRAM wavelet_interpolation
   USE ft_aux
   USE util_mod                ! set_weights()
   USE wlt_trns_vars           ! indx_DB
+  USE wlt_trns_util_mod  ! imp6
   IMPLICIT NONE
 
   REAL (pr), DIMENSION (:), POINTER :: scl
@@ -26,11 +27,14 @@ PROGRAM wavelet_interpolation
   INTEGER        :: e1d_num                ! ...
   REAL(pr)       :: viscosity
   CHARACTER(LEN=FILE_NUM_LEN) :: file_num_str
-  INTEGER :: wlt_fmly
   
   ! inverse wavelet transform things
   LOGICAL :: new_grid
   INTEGER :: j_lev_old, j_filt
+  INTEGER :: trnsf_type
+  INTEGER :: nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low 
+  INTEGER :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high
+  INTEGER :: i_h_inp, i_l_inp
 
   
   ! READ ARGUMENTS from stdin
@@ -59,7 +63,7 @@ PROGRAM wavelet_interpolation
   PRINT *, 'file_gen: ',file_gen
   PRINT *, 'eps_sim',eps_sim 
   PRINT *, 'eps_post',eps_post 
-
+  
   
   ! IC_restart is assumed to be known so it is not passed as a parameter into new
   ! endien independent format read_solution_aux...
@@ -78,10 +82,75 @@ PROGRAM wavelet_interpolation
           'results/c'//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//'.'//file_num_str//'.res',&
 	  DO_READ_ALL_VARS_TRUE )
      n_var = SIZE(u_variable_names(:))
+
+
+     !----------------------------------------------------------------!
+     ! |------------------------------------------------------------| !
+     ! | NOTE: All this initialization is required for stand-alone  | !
+     ! |       wavelet transform and is the same as in res2vis.     | !
+     ! |       It could be nice to create a separate subroutine     | !
+     ! |       for that initialization sometimes.                   | !
+     ! |------------------------------------------------------------| !
+     !----------------------------------------------------------------!
+
      !-----------------------------------------------------------
      ! CALL read_input(...)
      maxval_n_updt = maxval(n_updt)
      maxval_n_prdct = maxval(n_prdct)
+     n_diff = 1
+     DO i=1,dim
+        xyzlimits(1,i) = xx(0,i)
+        xyzlimits(2,i) = xx(nxyz(i),i)
+     END DO
+     
+     j_tree_root = j_mn                  ! db_tree related variable (normally set in read_input)
+     j_mn_init = j_mn                    ! to make sure j_mn will not change in init_DB
+     
+     !-----------------------------------------------------------
+     !CALL read_input_finalize()
+     i_h_inp = 123456
+     i_l_inp = 111111
+     !**************** Predefeine maximum assymetry allowed ***********************************
+     DO trnsf_type = 0, n_trnsf_type !0 - regular, 1 - inernal
+        n_assym_prdct(:,trnsf_type)     = MAX(0*n_prdct,n_prdct)!0 !  N_assym_prdct for regualr wavelet transform       %
+        n_assym_prdct_bnd(:,trnsf_type) = MAX(0*n_prdct,n_prdct)!1 !  N_assym_prdct_bnd for regualr wavelet transform   % 
+        n_assym_updt(:,trnsf_type)      = 0!MAX(0*n_updt, n_updt)!0 !  N_assym_updt for regualr wavelet transform        %
+        n_assym_updt_bnd(:,trnsf_type)  = 0!MAX(0*n_updt, n_updt)!1 !  N_assym_updt_bnd for regualr wavelet transform    %
+     END DO
+     nd_assym_high        = 0!MAX(0,n_diff)!0 !  Nd_assym_high                                     %
+     nd_assym_bnd_high    = 1!MAX(1,n_diff)!1 !  Nd_assym_bnd_high                                 %
+     nd2_assym_high       = 0!MAX(0,n_diff) !  Nd2_assym_high                                    %
+     nd2_assym_bnd_high   = 2!MAX(2,n_diff) !  Nd2_assym_bnd_high                                %
+     nd_assym_low         = 0!2*n_diff +3 !  Nd_assym_low                                      %
+     nd_assym_bnd_low     = 1!2*n_diff +3 !  Nd_assym_bnd_low                                  %
+     nd2_assym_low        = 0!2*n_diff +3 !  Nd2_assym_low                                     %
+     nd2_assym_bnd_low    = 2!2*n_diff +3 !  Nd2_assym_bnd_low                                 %
+     !**********************************************************************************
+     
+     nd_assym =     (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
+     nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/) 
+     nd2_assym =    (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
+     nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/) 
+     
+     nbnd = 0
+     ibnd=imp6(i_h_inp)
+     ibc=imp6(i_l_inp)
+     IF(prd(1) == 1) THEN
+        ibc(1)=0
+        ibc(2)=0
+        grid(1)=0
+     END IF
+     IF(prd(2) == 1) THEN
+        ibc(3)=0
+        ibc(4)=0
+        grid(2)=0
+     END IF
+     IF(prd(3) == 1) THEN
+        ibc(5)=0
+        ibc(6)=0
+        grid(3)=0
+     END IF
+     
      !-----------------------------------------------------------
      ! CALL check_inputs(...)
      jd = 1
@@ -102,10 +171,14 @@ PROGRAM wavelet_interpolation
      DO i=1,n_var        
         n_var_index(i) = i        
      END DO
-     !-----------------------------------------------------------
-     wlt_fmly = 1 !temporarily fix, need to be read form the input variables
-     !-----------------------------------------------------------
+     
+     !-----------------------------------------------------------!
+     ! |-------------------------------------------------------| !
+     ! | END OF WAVELET TRANSFORM VARIABLES INITIALIZATION     | !
+     ! |-------------------------------------------------------| !
+     !-----------------------------------------------------------!
 
+     
      PRINT *,' MAXVAL(ABS(u(1:nwlt,1))) = ', MAXVAL(ABS(u(1:nwlt,1)))
      PRINT *,' MAXVAL(ABS(u(1:nwlt,2))) = ', MAXVAL(ABS(u(1:nwlt,2)))
      PRINT *,' MAXVAL(ABS(u(1:nwlt,3))) = ', MAXVAL(ABS(u(1:nwlt,3)))
@@ -149,7 +222,10 @@ PROGRAM wavelet_interpolation
      
      CALL set_weights()
 
-     CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
+     ! this is conditioned by non-updated init_DB subroutine for db_lines,
+     ! as soon as it is updated, inverse transform to be removed for all the databases
+     IF (TYPE_DB.EQ.DB_TYPE_LINES) &
+          CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
           nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)
      !-------------------------------------------------------------------------------------------------
      !--  inverse wavelet transform things

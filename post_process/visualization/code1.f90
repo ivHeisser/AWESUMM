@@ -52,7 +52,10 @@ PROGRAM res2vis
   CHARACTER (LEN=u_variable_name_len) , DIMENSION(:), ALLOCATABLE :: u_variable_names_tmp
   
   !debug_level = 15
+  IC_restart = .FALSE. ! global, is is used directly in new read_solution_aux...
+  !                    !  in old read_solution it has to be passed as an argument
 
+  
   !
   !-- Read command line arguments
   !
@@ -64,22 +67,24 @@ PROGRAM res2vis
           begin_station_num, end_station_num, step_station_num, &
           eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL)
   END IF
-
+  
   !
   !-- Loop through each data file
   !
+  
   DO station_num = begin_station_num, end_station_num, step_station_num
+     
      PRINT *, 'Process station_num ',station_num
      
      j_mx      = 0    ! must be zero so that in read_solution if it is still zero it will be
      !                ! set to j_mx_read (from .res file) for post processing code.
      
      IF ( SINGLE_FILE ) THEN
-        CALL read_solution( scl, DO_RESTART_FALSE, TRIM(input_file_name), DO_READ_ALL_VARS_TRUE )
+        CALL read_solution( scl, IC_restart, TRIM(input_file_name), DO_READ_ALL_VARS_TRUE )
         tmp = TRIM(output_file_name)
      ELSE
         WRITE(file_num_str,FILE_NUM_FMT) station_num
-        CALL read_solution( scl, DO_RESTART_FALSE, &
+        CALL read_solution( scl, IC_restart, &
              TRIM(input_file_name)// &
              generic_name(1:INDEX(generic_name//' ' , ' ')-1)//file_num_str//'.res',&
              DO_READ_ALL_VARS_TRUE )
@@ -91,7 +96,8 @@ PROGRAM res2vis
      n_var_i = 0                           ! all the variables considered to be real
      IF (ADD_LEVEL) n_var_i = 1            ! level is added as integer
      
-     ALLOCATE( u_variable_names_tmp(n_var+n_var_i) )
+     IF( .NOT.ALLOCATED(u_variable_names_tmp) ) &
+          ALLOCATE( u_variable_names_tmp(n_var+n_var_i) )
      u_variable_names_tmp(:) = ' '
      u_variable_names_tmp(1:n_var) = u_variable_names(1:n_var)
      IF (ADD_LEVEL) THEN
@@ -228,7 +234,7 @@ PROGRAM res2vis
           CALL DB_finalize
      
   END DO
-  DEALLOCATE (xx_c)
+  DEALLOCATE (xx_c, u_variable_names_tmp)
   
 END PROGRAM res2vis
 

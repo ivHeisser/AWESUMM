@@ -534,6 +534,11 @@ CONTAINS
        output_file_name = TRIM(name(3))
        READ( UNIT=name(4), FMT=NUM_FMT, ERR=3 ) begin_station_num
        READ( UNIT=name(5), FMT=NUM_FMT, ERR=3 ) end_station_num
+       IF (begin_station_num.GT.end_station_num) THEN
+          WRITE (*,'("Error: first station should not be greater than the last one")')
+          WRITE (*,'(" ")')
+          CALL usage_res2vis
+       END IF
        IF (name_counter.EQ.6) &
             READ( UNIT=name(6), FMT=NUM_FMT, ERR=3 ) step_station_num
     ELSE

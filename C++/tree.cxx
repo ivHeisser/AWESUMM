@@ -290,19 +290,24 @@ Forest::Forest(const int* const x, const Global_variables* const gl, Memory_mana
 
 Forest::~Forest()
 {
-  for (int i=0; i<this->number_of_trees; i++) {
-    if ( trees[i] ) {
-      delete trees[i];     // delete each tree separately
-      trees[i] = 0;
-    }
-  }
-  delete[] trees;          // delete array of pointers to trees
+  printf ("#  WARNING: ~Forest() to be fixed\n");
 
-  delete[] opt1_factor;
-  delete[] PERIODIC;
-  delete[] FINEST_MESH;
-  delete[] index_on_finest_mesh;
-  delete[] zero_val;
+  //delete_the_forest();     // delete as much nodes as possible
+  //                       //  through depth first tree search
+
+//   for (int i=0; i<this->number_of_trees; i++) {
+//     if ( trees[i] ) {
+//       delete trees[i];     // delete each tree separately
+//       trees[i] = 0;
+//     }
+//   }
+//   delete[] trees;          // delete array of pointers to trees
+
+//   delete[] opt1_factor;
+//   delete[] PERIODIC;
+//   delete[] FINEST_MESH;
+//   delete[] index_on_finest_mesh;
+//   delete[] zero_val;
 }
 
 // // Add a child to an existing parent
@@ -1534,6 +1539,65 @@ void Forest::clean_the_forest ()
   }                                                          // for each tree ----------------------
 }
 
+//------------------------------------------------------------------------------------------------------
+// depth first pass
+// All the nodes will be deleted from tlp lists and be deleted completely, if possible.
+// Tree roots will be deleted from tlp lists only.
+//------------------------------------------------------------------------------------------------------
+void Forest::delete_the_forest ()
+{
+  
+  //print_info(1);
+
+  int depth = g->J_MAX - g->J_TREE + 1;                      // max path length
+  vector <Node*> path_node (depth, (Node*) 0);               // current path
+  vector <int>   path_cindex (depth,  0);                    // current child index
+  
+  for (int si=0; si < number_of_trees; ++si ) {              // for each tree ----------------------
+    printf ("#  tree number %d\n",si);
+    int main_index = 0;                                        // to which position path_...[] is filled
+    path_node   [0] = trees[si]->get_root();                    // initialize path's beginning
+    path_cindex [0] = 0;                                        // ...
+    Node *node = path_node [0];
+    
+    
+    while (true) {                                  // the main cycle ===============================
+      int ilow = path_cindex [main_index];
+      int ci;
+      int totc = 0;
+      if (found_nonzero_child_link (node,ci,ilow,totc)) {
+	main_index ++;
+	path_node [main_index] = node->leaves [ci];
+	path_cindex [main_index-1] = ci+1;
+	path_cindex [main_index]   = 0;
+	node = node->leaves [ci];
+	//printf ("$ path_node[%d] : %d %d\n",main_index,node->ii[0],node->ii[1]);
+      } else {
+	//printf ("here1: node=%x, totc=%d, main_index=%d\n", node,totc,main_index);
+	if (( totc == 0 )&&( main_index > 0 )) {
+	  //printf ("$ deallocate %x [%d %d], main_index=%d ",node,node->ii[0],node->ii[1],main_index);
+	  //printf ("of parent %x [%d %d]\n",path_node[main_index-1],path_node[main_index-1]->ii[0],path_node[main_index-1]->ii[1]);
+	  m->deallocate_node (node);                                                  // delete node
+	  path_node [main_index-1] -> leaves [path_cindex[main_index-1]-1] = NULL;    // inform parent
+	}
+	//printf ("here: main_index=%d\n",main_index);
+	main_index --;
+	if (main_index < 0) break;
+
+	path_node   [main_index+1] = NULL;
+	path_cindex [main_index+1] = 0;
+	node = path_node [main_index];
+	//printf ("here2: node=%x\n", node);
+      }
+    }                                               // the main cycle ===============================
+    
+    for (int i=1; i< depth; i++) {                              // clear the path
+      path_node   [i] = NULL;                                   // ...
+      path_cindex [i] = 0;                                      // ...
+    }
+  }                                                          // for each tree ----------------------
+}
+
 
 //------------------------------------------------------------------------------------------------------
 // returns true if node has some children
@@ -1546,19 +1610,23 @@ bool Forest::found_nonzero_child_link (const Node* node, int& link_index,
   for (i = 0; i < node->num_leaves; ++i)
     total_children += (bool) node->leaves[i];
 
+  //printf ("tots=%d, ",total_children);
+
   for (i = lower_limit_index; i < node->num_leaves; ++i) {        // leaves[0 ... num_leaves-1]
     if (node->leaves[i] != 0) {
       link_index = i;
+      //printf ("TRUE\n");
       return true;
     }
   }
+  //printf ("FALSE\n");
   return false;
 }
 
 
 //------------------------------------------------------------------------------------------------------
 //------------------------------------------------------------------------------------------------------
-void Forest::print_info ()
+void Forest::print_info (bool verb)
 {
 #ifdef EBUG_SAFE
   std::cout << "Database info: (tree)\n";
@@ -1574,10 +1642,20 @@ void Forest::print_info ()
   vector <int> num_linked_nodes (depth, 0);    // ... without intermediate ones
   
   for (int si=0; si < number_of_trees; si++ ) {              // for each tree ----------------------
+    //if (si==80) verb = 1; else verb = 0;
+    if (verb) printf ("#  tree number %d\n",si);
+    
     int main_index = 0;                                        // to which position path_...[] is filled
     path_node   [0] = trees[si]->get_root();                    // initialize path's beginning
     path_cindex [0] = 0;                                        // ...
     Node *node = path_node [0];
+    if (verb) {
+      printf ("$ root_node[%d] : %d %d is %x\n",main_index,node->ii[0],node->ii[1],node);
+      printf ("$  leaves: [ ");
+      for(int i=0; i<node->num_leaves; ++i)
+	printf ("%x ",node->leaves[i]);
+      printf ("]\n");
+    }
 
     while (true) {                                  // the main cycle ===============================
       int ilow = path_cindex [main_index];
@@ -1589,6 +1667,13 @@ void Forest::print_info ()
 	path_cindex [main_index-1] = ci+1;
 	path_cindex [main_index]   = 0;
 	node = node->leaves [ci];
+	if (verb) {
+	  printf ("$ path_node[%d] : %d %d is %x\n",main_index,node->ii[0],node->ii[1],node);
+	  printf ("$  leaves: [ ");
+	  for(int i=0; i<node->num_leaves; ++i)
+	    printf ("%x ",node->leaves[i]);
+	  printf ("]\n");
+	}
       } else {
 
 	num_nodes [ node->level ] ++;
@@ -1596,7 +1681,10 @@ void Forest::print_info ()
 	  num_linked_nodes [ node->level ] ++;
 	
 	main_index --;
-	if (main_index < 0) break;	
+	if (main_index < 0) break;
+	if (verb) printf ("$ node %x [%d %d], main_index=%d ",node,node->ii[0],node->ii[1],main_index+1);
+	if (verb) printf ("of parent %x [%d %d]\n",path_node[main_index],
+			  path_node[main_index]->ii[0],path_node[main_index]->ii[1]);
 	path_node   [main_index+1] = 0;
 	path_cindex [main_index+1] = 0;
 	node = path_node [main_index];

@@ -281,8 +281,9 @@ class Forest
   void reshuffle ();
   void test_tlp (Type_level*);
   void clean_the_forest ();
+  void delete_the_forest ();
 
-  void print_info ();
+  void print_info (bool verb=0);
 
   void make_amr ();
 /*   void make_amr_noadd (); */

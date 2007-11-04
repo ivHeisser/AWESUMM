@@ -985,14 +985,16 @@ CONTAINS
              call c_wlt_trns_aux_xxx( N, dim , j, j_in, nxyz, &
                   lvxyz_odd(:,:,wlt_fmly,trnsf_type), nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), &
                   lvxyz_even(:,:,wlt_fmly,trnsf_type), nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
-                  n_prdct(wlt_fmly), n_updt(wlt_fmly), wgh_prdct, wgh_updt, wlt_fmly, trnsf_type, x ,jd_local, prd, i_coef )
+                  n_prdct(wlt_fmly), n_updt(wlt_fmly), wgh_prdct, wgh_updt, wlt_fmly, trnsf_type, &
+                  x_local ,jd_local, prd, i_coef )
           END DO
        ELSE                  ! inverse transform
           DO j = 1, j_out-1
              call c_wlt_trns_aux_xxx( N, 1 , j, j_out, &
                   nxyz,lvxyz_odd(:,:,wlt_fmly,trnsf_type), nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), &
                   lvxyz_even(:,:,wlt_fmly,trnsf_type), nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
-                  n_prdct(wlt_fmly), n_updt(wlt_fmly), wgh_prdct, wgh_updt, wlt_fmly, trnsf_type, x ,jd_local, prd, i_coef )
+                  n_prdct(wlt_fmly), n_updt(wlt_fmly), wgh_prdct, wgh_updt, wlt_fmly, trnsf_type, &
+                  x_local ,jd_local, prd, i_coef )
           END DO
        END IF
 
