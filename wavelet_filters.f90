@@ -1123,7 +1123,13 @@ CONTAINS
                          ixyz1(1:dim) = ixyz(1:dim)+ step*ixyz1(1:dim)
                          ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim) + prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
                          CALL get_indices_by_coordinate(1,ixyz1(:),j_lev,i1(1),0)
-                         mask_loc(ii) = LOGICAL( i1(1) > 0) 
+						 !IF(i1(1) == 0 .OR. i1(1) > nwlt) THEN
+						 !	PRINT *, 'i1=',i1(1), ' nwlt=',nwlt
+						 !END	IF	
+						 IF(i1(1) > nwlt) THEN
+						    i1(1) = 0 !OLEG: temporariy fix  
+					     END IF
+                         mask_loc(ii) = LOGICAL( i1(1) > 0 ) 
                          u_loc(ii,mn_var:mx_var)    = u_local(MAX(ONE,i1(1)), mn_var:mx_var) ! if i1 = 0, assign u(1) value, but do not use it in sum
                          wf_loc(ii)   = wf(kk)
                       END DO

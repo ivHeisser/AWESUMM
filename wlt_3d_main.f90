@@ -753,8 +753,6 @@ PROGRAM wavelet_transform
         iter = -1
         CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
      END IF
-
-     PAUSE
   END IF ! from IC or restart
   j_mn = j_mn_evol ! resets j_mn to the right value of j_mn after IC\
   j_mx_adj = j_mx
@@ -831,8 +829,6 @@ PROGRAM wavelet_transform
   CALL set_weights()
 
   CALL CPU_TIME (t6) ! for timing written to _log file
-
- PAUSE
   DO WHILE (t < tend)
      CALL CPU_TIME (t3)
      it = it + 1
@@ -1179,8 +1175,7 @@ PROGRAM wavelet_transform
 
      first_loop_after_restart = .FALSE. ! reset flag
      first_time_integration_iter = .FALSE. ! reset flag
-
-     PAUSE 
+ 
      !
      ! The following call is needed on unpatched absoft compiler to make it release memory
      !

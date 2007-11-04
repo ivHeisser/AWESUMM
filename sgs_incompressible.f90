@@ -672,7 +672,8 @@ CONTAINS
     ENDIF
 
     !OLEG: functionality, lit IC_init flag needs to be added here, so we can initialise these
-    IF(  IC_restart .OR. IC_from_file) init_flag = .FALSE.
+!    IF(  IC_restart .OR. IC_from_file) init_flag = .FALSE. !if the same model is used for IC_from_file
+    IF(  IC_restart ) init_flag = .FALSE.
 
     deriv_meth_sgs = 1  ! define deriviative method to use (see c_diff_fast )
 

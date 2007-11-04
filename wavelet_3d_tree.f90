@@ -1622,7 +1622,10 @@ CONTAINS
        ALLOCATE( h(1:j_lev,1:dim), x(1:nwlt_l,1:dim), Nwlt_lev(1:j_mx_local,0:1) )
        x = 0.0_pr
        h = 0.0_pr
-       
+
+       ! ------------ define new grid coordinates ---------------------------------
+       CALL set_xx (xx(0:MAXVAL(nxyz(1:dim)),1:dim),h(1:j_lev,1:dim),nxyz(1:dim),MAXVAL(nxyz(1:dim)),j_lev)
+      
        j_lev_old=j_lev
        nwlt_old_l = nwlt_l
 
