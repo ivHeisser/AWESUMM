@@ -831,7 +831,7 @@ void DB_FINALIZE ()
 //   printf ("          memory leaks might occur!\n");
 
   delete amr;           // OK
-  delete f;             // OK, through stack
+  delete f;             // OK, tree roots are deleted through stack
 #ifdef xgraphics
   delete XG;            // OK
 #endif

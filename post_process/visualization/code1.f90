@@ -14,7 +14,7 @@ PROGRAM res2vis
   USE io_3D_vars                ! DO_READ_ALL_VARS_TRUE
   USE wlt_vars                  ! dim, j_lev, j_mx
   USE code_aux
-  !USE debug_vars  ! debug_level
+  USE debug_vars  ! debug_level
 
 #if (TREE_VERSION == 2)
     USE tree_database_f      ! use Fortran database instead of C/C++ tree
@@ -51,7 +51,7 @@ PROGRAM res2vis
 
   CHARACTER (LEN=u_variable_name_len) , DIMENSION(:), ALLOCATABLE :: u_variable_names_tmp
   
-  !debug_level = 15
+  debug_level = 0 !15
   IC_restart = .FALSE. ! global, is is used directly in new read_solution_aux...
   !                    !  in old read_solution it has to be passed as an argument
 
@@ -131,7 +131,6 @@ PROGRAM res2vis
      DO i=1,n_var
         WRITE (*,'("MAXVAL(ABS(u_out(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
      END DO
-     !PRINT *, 'SAVE_TREE=', SAVE_TREE
 
 
      ! find maximum level of the data to visualize

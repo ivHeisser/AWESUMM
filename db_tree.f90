@@ -106,10 +106,21 @@ CONTAINS
 
     NvecR_DB = nvec
     PRINT *, j_mn, j_mx, dim, NvecR_DB
+    
+    ! test if previously allocated - for multiple init_DB calls in post-processing
+    IF(.NOT.ALLOCATED(mxyz_DB)) ALLOCATE(mxyz_DB(1:dim))
+    IF(.NOT.ALLOCATED(nxyz_DB)) ALLOCATE(nxyz_DB(1:dim))
+    IF(.NOT.ALLOCATED(prd_DB))  ALLOCATE(prd_DB(1:dim))
+    IF(.NOT.ALLOCATED(ixyz_DB)) ALLOCATE(ixyz_DB(1:dim))
+    IF(.NOT.ALLOCATED(ixyz1_DB)) ALLOCATE(ixyz1_DB(1:dim))
+    IF(.NOT.ALLOCATED(ixyz_wlt_DB)) ALLOCATE(ixyz_wlt_DB(1:dim))
+    IF(.NOT.ALLOCATED(ixyz_shift)) ALLOCATE(ixyz_shift(1:dim))
+    IF(.NOT.ALLOCATED(ivec)) ALLOCATE(ivec(1:dim))
+    IF(.NOT.ALLOCATED(fvec)) ALLOCATE(fvec(1:NvecR_DB))
+    IF(.NOT.ALLOCATED(i_l)) ALLOCATE(i_l(1:dim))
+    IF(.NOT.ALLOCATED(i_h)) ALLOCATE(i_h(1:dim))
+    IF(.NOT.ALLOCATED(i_p)) ALLOCATE(i_p(0:dim))
 
-    ALLOCATE(mxyz_DB(1:dim),nxyz_DB(1:dim), prd_DB(1:dim))
-    ALLOCATE(ixyz_DB(1:dim), ixyz1_DB(1:dim), ixyz_wlt_DB(1:dim), ixyz_shift(1:dim))
-    ALLOCATE(ivec(1:dim), fvec(1:NvecR_DB), i_l(1:dim), i_h(1:dim), i_p(0:dim))
     mxyz_DB = mxyz
     prd_DB  = prd
     nxyz_DB = mxyz_DB * 2**(j_mx-1)

@@ -134,15 +134,15 @@ CONTAINS
     !-----------------------------------------------------------
     !  CALL alloc_variable_mappings
     !  CALL map_veloc_timesteps
-    ALLOCATE (n_var_adapt(1:n_var,0:1))
-    ALLOCATE (n_var_interpolate(1:n_var,0:1))
-    ALLOCATE (n_var_index(1:n_var))
+    IF(.NOT.ALLOCATED(n_var_adapt) )       ALLOCATE (n_var_adapt(1:n_var,0:1))
+    IF(.NOT.ALLOCATED(n_var_interpolate) ) ALLOCATE (n_var_interpolate(1:n_var,0:1))
+    IF(.NOT.ALLOCATED(n_var_index) )       ALLOCATE (n_var_index(1:n_var))
     n_var_adapt(:,0) = .TRUE.
     n_var_interpolate(:,0) = .TRUE.
     DO i=1,n_var        
        n_var_index(i) = i        
     END DO
-
+    
     !-----------------------------------------------------------
     CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
          j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE. )
@@ -153,8 +153,10 @@ CONTAINS
          CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
          nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)
     
-    IF (.NOT.SAVE_TREE ) &          ! make sure the tree used for the transform does not interfere 
-         CALL DB_finalize           !  with the tree which will be used for visualization
+    ! make sure the tree used for the transform does not interfere 
+    !  with the tree which will be used for visualization
+    IF ((TYPE_DB.EQ.DB_TYPE_TREE_C).AND.(.NOT.SAVE_TREE )) & 
+         CALL DB_finalize
     !-----------------------------------------------------------
 
     DEALLOCATE (n_var_adapt)

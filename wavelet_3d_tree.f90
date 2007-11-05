@@ -1287,7 +1287,7 @@ CONTAINS
     ELSE
        j_mn = j_mn_init
     END IF
-
+    
     CALL init_DB_tree(j_tree_root,n_var_db) !use max_dim in the future
 
     CALL initialize_additional_nodes

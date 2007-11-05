@@ -309,13 +309,13 @@ CONTAINS
        PRINT *,'But they are mutually exclusive.. Exiting....'
        STOP 1
     END IF
-    PRINT *, 'here'
+    
     IF (ALLOCATED(u_variable_names)) THEN
        len_uvars = SIZE(u_variable_names(:))
     ELSE
        len_uvars = 0
     END IF
-    PRINT *,'len_uvars ', len_uvars
+    !PRINT *,'len_uvars ', len_uvars
 
     PRINT *, '**********************************************'
     PRINT *, 'Reading Solution file:',TRIM(filename)

@@ -122,10 +122,11 @@ class Node
 
   int *ival;                 // integer function values
   Type_level* tlp;           // The type-level list the node belongs to
-  union {
-    int tlp_index;           // index in level - wavelet type - facetype tlp array
-    int vid;                 // VTK point number (for visualization only)
-  };
+  //union {         // NOTE: union causes problems with DB_finalize calling tlp_exclude
+  //                // we may introduce flag not to use tlp at all for stand-alone visualization
+  int tlp_index;           // index in level - wavelet type - facetype tlp array
+  int vid;                 // VTK point number (for visualization only)
+  //};
   ID id;                     // significance ID
   Node **leaves;             // array of pointers to node's children
   int num_leaves;            // maximum number of leaves
@@ -146,10 +147,10 @@ class Node
   inline void set_element_of_ivalue_vector (const int& pos, const int& val_in) { ival [pos] = val_in; }
   inline Value* get_values () { return val; }
   inline int* get_ivalues () { return ival; }
-  inline void set_tlp (Type_level* q) { tlp=q; }
   inline Type_level* get_tlp () { return tlp; }
 
   void move_node (Node*, int*, Value*, int*, int, int, int, Memory_management*);
+  inline void set_tlp (Type_level* q) { tlp=q; }
 };
 
 
@@ -214,10 +215,28 @@ class Type_level
   void tlp_node_include_b (Node*);          // include node into tlp list (back)
   void tlp_node_exclude (Node*);            // exclude node from tlp list
   
+  inline void decr_tlp_number_of_elements(int i) {
+#ifdef EBUG_SAFE
+    test_index( i, "decr_tlp_number_of_elements()" );
+#endif
+    tlp_number_of_elements[i] --;
+  }
+  inline void incr_tlp_number_of_elements(int i) {
+#ifdef EBUG_SAFE
+    test_index( i, "incr_tlp_number_of_elements()" );
+#endif
+    tlp_number_of_elements[i] ++;
+  }
+  inline int get_tlp_number_of_elements(int i) {
+#ifdef EBUG_SAFE
+    test_index( i, "get_tlp_number_of_elements()" );
+#endif
+    return tlp_number_of_elements[i];
+  }
   inline int tlp_index                      // 1D index <--> (face_type,type,level)
     (const int face_type, const int type, const int level)
     {
-#ifdef DEBUG_SAFE
+#ifdef EBUG_SAFE
       if ((level<1) || (level > g->J_MAX) || (type<0)) {
 	std::cout << "  DEBUG: error in Type_level::tlp_index( type="
 		  << type << ", level=" << level << " )"
@@ -225,10 +244,20 @@ class Type_level
 		  << std::endl;
 	exit(1);
       }
+      test_index( face_type + type*pow3 + (level-1) * pow4, "tlp_index()" );
 #endif
       return face_type + type*pow3 + (level-1) * pow4;
     }
   inline int get_pow3 () {return pow3;}
+#ifdef EBUG_SAFE
+ private:
+  inline void test_index(int i, char* str) {
+    if (i>=tlp_number_of_elements.size()) {
+      printf ("%s: index %d exceeds size %d",str,i,tlp_number_of_elements.size());
+      exit(1);
+    }
+  }
+#endif
 };
 
 /*-----------------------------------------------------------------------------------------*/
@@ -283,7 +312,7 @@ class Forest
   void clean_the_forest ();
   void delete_the_forest ();
 
-  void print_info (bool verb=0);
+  void print_info (bool verb=0, int print_tree_number=-1);
 
   void make_amr ();
 /*   void make_amr_noadd (); */
