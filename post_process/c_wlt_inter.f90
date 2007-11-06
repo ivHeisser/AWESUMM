@@ -104,7 +104,8 @@ PROGRAM wavelet_interpolation
      u_variable_names(1) = plot_component
   END IF
 
-  PRINT *,' u_variable_names ', u_variable_names
+  PRINT *,' u_variable_names ', u_variable_names;
+  n_var = SIZE(u_variable_names)
 
   !
   !-- Loop through each data file 
@@ -118,7 +119,8 @@ PROGRAM wavelet_interpolation
 
      !--------------------
      WRITE(file_num_str,FILE_NUM_FMT) begin_station_num
-     CALL read_solution( scl, DO_RESTART_FALSE, &
+     IC_restart = .FALSE.
+     CALL read_solution( scl, IC_restart, &
           'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' ,& 
           !      'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//'.'//file_num_str//'.res' ,& !Oleg: modified because it puts extra . and make it *..0001
      DO_READ_ALL_VARS_FALSE )
