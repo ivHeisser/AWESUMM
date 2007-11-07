@@ -1191,7 +1191,7 @@ CONTAINS
     INTEGER, INTENT (INOUT) :: j_lev_old, nwlt_local, nwlt_old_local, nwltj, nwltj_old, j_lev_a
     LOGICAL, INTENT (INOUT) :: new_grid
     LOGICAL, INTENT (IN)    ::  IC_from_restart_file ! true if restart or IC from restart file
-    INTEGER :: wlt_fmly, trnsf_type, ireg, i, j_mn
+    INTEGER :: wlt_fmly, trnsf_type, ireg, i, j_mn_local
     LOGICAL :: mask(1:n_var) 
     INTEGER :: ii, j, ie, k
     INTEGER :: flag, wlt_type, face_type, id, id1
@@ -1205,12 +1205,12 @@ CONTAINS
        flag = 0
     END IF
     !
-    ! If we are restarting we use j_mn as the lowest level instead of j_mn_init.
+    ! If we are restarting we use j_mn_local as the lowest level instead of j_mn_init.
     !
     IF((IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) ) THEN
-       j_mn = j_mn_l
+       j_mn_local = j_mn_l
     ELSE
-       j_mn = j_mn_init
+       j_mn_local = j_mn_init
     END IF
 
     CALL init_DB_tree(j_tree_root,n_var_db) !use max_dim in the future
@@ -1226,7 +1226,7 @@ CONTAINS
        ireg = 0
     END IF
 
-    CALL indices_tree (nwlt_old_local, nwlt_local, new_grid, j_lev_old, j_lev_a, j_mn, j_mx_l, ireg)
+    CALL indices_tree (nwlt_old_local, nwlt_local, new_grid, j_lev_old, j_lev_a, j_mn_local, j_mx_l, ireg)
 
 !!$    IF ( IC_restart.OR. &
 !!$         (IC_from_file .AND. IC_file_fmt == 0).OR. &

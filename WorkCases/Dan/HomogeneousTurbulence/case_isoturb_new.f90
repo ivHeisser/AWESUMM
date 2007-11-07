@@ -39,7 +39,7 @@ MODULE random_spectra_init
   INTEGER :: nloc,idim
   INTEGER, DIMENSION(nwlt) ::  i_arr, deriv_lev_loc
   INTEGER, DIMENSION(nwlt,1:dim) ::  indx_loc
-  INTEGER, DIMENSION(1) :: SEED
+  INTEGER, ALLOCATABLE,DIMENSION(:) :: SEED
   INTEGER, DIMENSION(3) :: ONE
 
   IF(dim /= 3) THEN
@@ -83,8 +83,11 @@ MODULE random_spectra_init
         kxyz(Nxyz_init(idim)/2+1,idim)=REAL(Nxyz_init(idim))/2.0_pr!*pi2/Lxyz_init(idim)
      END DO
      
-     SEED(1) = 54321
-     CALL RANDOM_SEED(PUT=SEED(1:1))
+     CALL RANDOM_SEED(SIZE=j)
+     ALLOCATE(SEED(1:j))
+     SEED(1:j) = 54321
+     CALL RANDOM_SEED(PUT=SEED(1:j))
+     DEALLOCATE(SEED)
 
      DO k=1,Nxyz_init(3)+1
         DO j=1,Nxyz_init(2)+1
@@ -554,7 +557,6 @@ CONTAINS
        !
 	   ! Modify appropriate values
        ! 
-       u(:,n_var_pressure) = 1.0_pr
     ELSE !initialization from random field
        CALL randspecU(iter)
        u(:,n_var_pressure) = 0.0_pr

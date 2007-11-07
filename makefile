@@ -46,14 +46,14 @@ ifeq ($(FIX_LFCR),YES)
 
 else
 
-%.o : %.f90 # theParameters
+%.o : %.f90 makefile makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)# theParameters
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
-.f.o : # theParameters
+.f.o : makefile makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)# theParameters
 	$(FC77) $(F77FLAGS) -c $< -o $@
 endif
 
 # Define rule to make C objects
-%.cc.o : tree-c/%.cxx
+%.cc.o : tree-c/%.cxx makefile makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 	$(CC) $(CCFLAG) -c $< -o $@
 # C objects
 COBJ_DB =
