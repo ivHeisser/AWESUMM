@@ -430,8 +430,12 @@ P_SIZE Forest::test_by_coordinates (const int x[], const int xlevel)
   }
 #endif
 
-  return trees[index_in_tree_array]->
+  return
+    trees[index_in_tree_array]->
     test_by_coordinates_1 (index_on_finest_mesh);
+  
+  //printf ("Forest::test_by_coordinates(): [%d %d] -> %d\n",x[0],x[1],bool(res));
+  //return res;
 }
 void Forest::get_function_by_jmax_coordinates (const int* const x,
 					       const int*const i_low, const int*const i_high,
@@ -1695,7 +1699,12 @@ void Forest::print_info (bool verb, int print_tree_number)
 	}
       } else {
 
+	if (node->level == 0) {
+	  printf ("node [%d %d] ",node->ii[0],node->ii[1]);
+	}
+
 	num_nodes [ node->level ] ++;
+	
 	if (node->id != intermediate_id)
 	  num_linked_nodes [ node->level ] ++;
 	

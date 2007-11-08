@@ -61,11 +61,13 @@ CC_OBJ = tree.cc.o interface.cc.o amr.cc.o
 #
 
 # Tree DB (Fortran, variable size nodes)
+# TREE_VERSION=2 - allocatable arrays inside tree node
+# TREE_VERSION=3 - sizes are fixed in user_case_db module
 ifeq ($(DB),db_treef)
 CC_OBJ =
 DATA_STRUCT_SPECIFIC_WLT = db_tree.o wavelet_3d_tree.o
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o db_tree_f.o wavelet_3d_tree_vars.o
-DBEXTRAFLAG = -DTREE_VERSION=2
+DBEXTRAFLAG = -DTREE_VERSION=3
 theDB:
 	@echo 'DB is defined: ' $(DB)
 else

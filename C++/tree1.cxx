@@ -386,8 +386,12 @@ P_SIZE Forest::test_by_coordinates (const int x[], const int xlevel)
   }
 #endif
 
-  return trees[index_in_tree_array]->
+  return
+    trees[index_in_tree_array]->
     test_by_coordinates_1 (index_on_finest_mesh);
+  
+  //printf ("Forest::test_by_coordinates(): [%d %d] -> %d\n",x[0],x[1],bool(res));
+  //return res;
 }
 void Forest::get_function_by_jmax_coordinates (const int* const x,
 					       const int*const i_low, const int*const i_high,
@@ -1043,13 +1047,6 @@ void Forest::clean_the_forest ()
 #ifdef EBUG_MM
       printf ("$ set to intermediate_id root node %d %d\n",node->ii[0],node->ii[1]);
 #endif
-      int tmp1, tmp2;
-      if (!found_nonzero_child_link (node,tmp1,0,tmp2)) { // let's call it here, otherwise it still has
-#ifdef EBUG_MM
- 	printf ("$ continue\n");
-#endif
- 	continue;                                         // to be called inside while cycle
-      }
     }
     
     while (true) {                                  // the main cycle ===============================
@@ -1066,7 +1063,7 @@ void Forest::clean_the_forest ()
 	printf ("$ path_node[%d] : %d %d\n",main_index,node->ii[0],node->ii[1]);
 #endif
       } else {
-	if ( (totc == 0) &&                                                                  // no children at all
+	if ( ( totc == 0 ) && ( main_index > 0 ) &&                                                                  // no children at all
 	     ((node->id == may_be_deleted_id)||(node->id == intermediate_id)||(node->id == old_id)) ) { //&& // right ID
 	     //(main_index != 0) ) {                                                           // not a tree root
 // #ifdef xgraphics
@@ -1093,7 +1090,7 @@ void Forest::clean_the_forest ()
 	}
 	
 	main_index --;
-	if (main_index < 1) break;  // changed to 1 in order not to deallocate tree roots
+	if (main_index < 0) break;
 
 	path_node   [main_index+1] = NULL;
 	path_cindex [main_index+1] = 0;
@@ -1138,7 +1135,7 @@ bool Forest::found_nonzero_child_link (const Node* node, int& link_index,
 
 //------------------------------------------------------------------------------------------------------
 //------------------------------------------------------------------------------------------------------
-void Forest::print_info ()
+void Forest::print_info (bool verb, int print_tree_number)
 {
 #ifdef EBUG_SAFE
   std::cout << "Database info: (tree)\n";
@@ -1154,10 +1151,27 @@ void Forest::print_info ()
   vector <int> num_linked_nodes (depth, 0);    // ... without intermediate ones
   
   for (int si=0; si < number_of_trees; si++ ) {              // for each tree ----------------------
+    if (verb) {
+      printf ("num_nodes[0:%d] = [ ",depth-1);
+      for (int j=0; j<depth; ++j)
+	printf ("%d ",num_nodes[j]);
+      printf ("]\n");
+    }
+    if (si==print_tree_number) verb = 1; else verb = 0;
+    if (verb) printf ("#  tree number %d\n",si);
+    
     int main_index = 0;                                        // to which position path_...[] is filled
     path_node   [0] = trees[si]->get_root();                    // initialize path's beginning
     path_cindex [0] = 0;                                        // ...
     Node *node = path_node [0];
+    if (verb) {
+      printf ("$ root_node[%d] : %d %d is %x\n",main_index,node->ii[0],node->ii[1],node);
+      printf ("$  leaves: [ ");
+      if (node->ptr)
+	for(int i=0; i<g->TYPES_NUM; ++i)
+	  printf ("%x ",node->ptr+i);
+      printf ("]\n");
+    }
 
     while (true) {                                  // the main cycle ===============================
       int ilow = path_cindex [main_index];
@@ -1169,16 +1183,32 @@ void Forest::print_info ()
 	path_cindex [main_index-1] = ci+1;
 	path_cindex [main_index]   = 0;
 	node = node->ptr + ci;
+	if (verb) {
+	  printf ("$ path_node[%d] : %d %d is %x\n",main_index,node->ii[0],node->ii[1],node);
+	  printf ("$  leaves: [ ");
+	  if (node->ptr)
+	    for(int i=0; i<g->TYPES_NUM; ++i)
+	      printf ("%x ",node->ptr+i);
+	  printf ("]\n");
+	}
       } else {
 
 	int node_level = find_node_tree_level (node->ii);
+	if (node_level == 0) {
+	  printf ("node [%d %d] ",node->ii[0],node->ii[1]);
+	}
 
-	num_nodes [ node_level ] ++;
+	if (node_level == main_index)
+	  num_nodes [ node_level ] ++;
+
 	if (node->id != intermediate_id)
 	  num_linked_nodes [ node_level ] ++;
 	
 	main_index --;
-	if (main_index < 0) break;	
+	if (main_index < 0) break;
+	if (verb) printf ("$ node %x [%d %d], main_index=%d ",node,node->ii[0],node->ii[1],main_index+1);
+	if (verb) printf ("of parent %x [%d %d]\n",path_node[main_index],
+			  path_node[main_index]->ii[0],path_node[main_index]->ii[1]);	
 	path_node   [main_index+1] = 0;
 	path_cindex [main_index+1] = 0;
 	node = path_node [main_index];

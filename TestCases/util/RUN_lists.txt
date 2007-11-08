@@ -16,6 +16,8 @@ list_db="\
 list_ca="\
 	SmallVortexArrayTest1/case_small_vortex_array \
 	EllipticTest1/case_elliptic_poisson \
+	Euler_2D/euler_cyl \
+	heat_transfer/heat_transfer \
 	channel_incompressible/case_channel_incompressible \
 	channel_compressible/channel_compressible"
 
@@ -29,8 +31,8 @@ list_ta="\
 	int"
 
 # testing the testing suite
-list_ca="SmallVortexArrayTest1/case_small_vortex_array EllipticTest1/case_elliptic_poisson"
+#list_ca="SmallVortexArrayTest1/case_small_vortex_array EllipticTest1/case_elliptic_poisson"
 list_ta="wlt_3d vis"
-list_db="db_wrk db_tree" # db_tree1 db_treef"
+list_db="db_wrk db_lines db_tree" # db_tree1 db_treef"
 echo -e "!\n! RUN_lists.txt has been modified inside util/RUN_lists.txt !\n!"
 

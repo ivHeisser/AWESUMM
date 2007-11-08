@@ -3,6 +3,9 @@
 !
 MODULE db_tree_vars
   USE precision
+#if (TREE_VERSION == 3)
+  USE user_case_db
+#endif
   IMPLICIT NONE
   
   !---------------------------------------------------------
@@ -22,16 +25,22 @@ MODULE db_tree_vars
   !---------------------------------------------------------
   ! db_treef ( Fortran 90 tree )
   !---------------------------------------------------------
-#elif (TREE_VERSION == 2)
+#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
   ! Fortran's native pointers are passed between the code and the database
   TYPE node_ptr
      TYPE(node), POINTER :: ptr
   END TYPE node_ptr
   
   TYPE node
-     REAL(pr), POINTER :: val(:)             ! function values
-     INTEGER, POINTER :: ival(:)             ! integer function values
-     INTEGER, POINTER :: ii(:)               ! coordinates: ix, iy, iz
+#if (TREE_VERSION == 2)
+     REAL(pr), POINTER :: val(:)        ! function values
+     INTEGER, POINTER :: ival(:)        ! integer function values
+     INTEGER, POINTER :: ii(:)          ! coordinates: ix, iy, iz
+#else
+     REAL(pr) :: val(n_var_db)          ! function values
+     INTEGER :: ival(n_ivar_db)         ! integer function values
+     INTEGER :: ii(max_dim)             ! coordinates: ix, iy, iz
+#endif
      INTEGER :: id                           ! significance ID
      TYPE(node_ptr), POINTER :: leaves(:)       ! node's children
      TYPE(node), POINTER :: next_tlp, prev_tlp  ! type-level pointers

@@ -50,8 +50,8 @@ typedef double Value;           // precision of function values (REAL*8)
 /*-----------------------------------------------------------------------------------------*/
 /*  Various optimization parameters                                                        */
 /*-----------------------------------------------------------------------------------------*/
-#define childclustering_MM            // Memory management style
-//#define system_MM            // Memory management style
+//#define childclustering_MM            // Memory management style
+#define system_MM            // Memory management style
 //#define EBUG_MM                     // DEBUG Memory management operations
 
 #define DIM_MAX 4                     // Maximum possible dimension
@@ -157,10 +157,10 @@ class Node
 #endif
   
   Type_level* tlp;                // The type-level list the node belongs to
-  union {
-    int tlp_index;                // index in level - wavelet type - facetype tlp array
-    int vid;                      // VTK point number (for visualization only)
-  };
+  //  union {
+  int tlp_index;                // index in level - wavelet type - facetype tlp array
+  int vid;                      // VTK point number (for visualization only)
+  //  };
   Node* next_tlp;                 // type-level pointers to the previous list element
   Node* prev_tlp;                 // type-level pointers to the next list element
 
@@ -319,7 +319,7 @@ class Forest
   void reshuffle ();
   void test_tlp (Type_level*);
   void clean_the_forest ();
-  void print_info ();
+  void print_info (bool verb=0, int print_tree_number=0);
   int find_node_tree_level (int*);  // 0 .. J_MAX-J_TREE
   void make_amr ();
   inline int get_stat_nnodes () const { return stat_nnodes; }

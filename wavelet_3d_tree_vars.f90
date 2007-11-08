@@ -10,7 +10,7 @@ MODULE wlt_trns_vars
      INTEGER :: i                                   ! location in 1...nwlt index 
 #if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
      INTEGER(pointer_pr) :: nptr                    ! pointer to node of tree structure (integer in C/C++)
-#elif (TREE_VERSION == 2)
+#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
      TYPE(node), POINTER :: nptr                    ! (Fortran's native pointer)
 #endif
   END TYPE indx_list_DB
@@ -33,7 +33,7 @@ MODULE wlt_trns_vars
   
 #if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
   INTEGER ,PARAMETER, PUBLIC :: TYPE_DB = DB_TYPE_TREE_C ! so main knows which db module is being used.
-#elif (TREE_VERSION == 2)
+#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
   INTEGER ,PARAMETER, PUBLIC :: TYPE_DB = DB_TYPE_TREE_F
 #endif
 

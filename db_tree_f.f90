@@ -68,7 +68,6 @@ MODULE tree_database_f
   !
   ! Global variables
   !
-  INTEGER, PRIVATE, PARAMETER :: DIM_MAX = 4        ! maximum dimension
   INTEGER, PRIVATE :: DIM_NUM                       ! dimension of the domain
   INTEGER, PRIVATE :: VAL_NUM                       ! number of real function values
   INTEGER, PRIVATE :: VAL_NUM_I                     ! number of integer function values
@@ -76,8 +75,15 @@ MODULE tree_database_f
   INTEGER, PRIVATE :: J_TREE                        ! from that level trees are growing
   INTEGER, PRIVATE :: LEAVES                        ! number of leaves of -1 level, 2**dim-1
   INTEGER, PRIVATE :: TYPES_NUM                     ! number of types (4,8,etc), 2**dim
+
+#if (TREE_VERSION == 2)
+  INTEGER, PRIVATE, PARAMETER :: DIM_MAX = 4        ! maximum dimension
   INTEGER, PRIVATE :: FINEST_MESH (DIM_MAX)         ! m_x * 2^{J_max-1}
   INTEGER, PRIVATE :: PERIODIC (DIM_MAX)            ! periodic boundary conditions marker
+#else
+  INTEGER, PRIVATE :: FINEST_MESH (max_dim)         ! m_x * 2^{J_max-1}
+  INTEGER, PRIVATE :: PERIODIC (max_dim)            ! periodic boundary conditions marker
+#endif
   !
   ! Forest internal variables
   !
@@ -95,7 +101,13 @@ MODULE tree_database_f
   
   INTEGER, PRIVATE :: x_space                       ! coarse grid spacing
   INTEGER, PRIVATE :: number_of_trees               ! number of trees
+
+#if (TREE_VERSION == 2)
   INTEGER, PRIVATE :: gopt1_factor (DIM_MAX)
+#else
+  INTEGER, PRIVATE :: gopt1_factor (max_dim)
+#endif
+
   !
   ! Control parameters
   !
@@ -220,6 +232,7 @@ CONTAINS
        PRINT *, 'use 0,1,2 for direct or preprocessed (uniform or nonuniform)'
        STOP 'in db_interpolate'
     END IF
+    f = 0.0_pr ! to avoid compiler warning
     
   END SUBROUTINE db_interpolate
 
@@ -935,9 +948,12 @@ CONTAINS
        new_child =>  current_root%leaves(leaf_index)%ptr
        IF (.NOT.ASSOCIATED(new_child)) THEN                      !add the new child ----------------
           ALLOCATE (new_child)
+
+#if (TREE_VERSION == 2)
           ALLOCATE (new_child%ii(DIM_NUM))
           NULLIFY (new_child%val)
-          NULLIFY (new_child%ival)
+          NULLIFY (new_child%ival)   
+#endif
           NULLIFY (new_child%next_tlp, new_child%prev_tlp)
 
           nodes_created = nodes_created + 1
@@ -953,8 +969,12 @@ CONTAINS
           IF (summ_bin.EQ.0) THEN                              ! it's the target node !!!
              new_child%id = id_in                                                     !  set ID
              ptr => new_child
+
+#if (TREE_VERSION == 2)
              ALLOCATE (new_child%val(VAL_NUM))                                        ! values
              ALLOCATE (new_child%ival(VAL_NUM_I))
+#endif
+
              new_child%val(:) = 0.0_pr
              new_child%ival(:) = 0
              CALL set_type_level (new_child, ft, t, l)
@@ -983,8 +1003,12 @@ CONTAINS
           IF (summ_bin.EQ.0) THEN                                 ! it's the target node !!!
              IF (new_child%id.EQ.intermediate_id) THEN                       ! an intermediate
                 CALL set_type_level (new_child, ft, t, l)
+
+#if (TREE_VERSION == 2)
                 ALLOCATE (new_child%val(VAL_NUM))                                        ! values
                 ALLOCATE (new_child%ival(VAL_NUM_I))
+#endif
+
                 new_child%val(:) = 0.0_pr
                 new_child%ival(:) = 0
                 new_child%id = id_in                                                     !  ID
@@ -1051,12 +1075,31 @@ CONTAINS
     INTEGER :: i, products(0:dim), &
          i_tmp, j, coord(dim), k
     
+#if (TREE_VERSION == 2)
     ! test maximum dimension DIM_MAX
-    IF (dim.GE.DIM_MAX) THEN
-       WRITE(*,'("Maximum dimension DIM_MAX=",I1," is smaller than the requested dimension dim=",I1)') DIM_MAX, dim
+    IF (dim.GT.DIM_MAX) THEN
+       WRITE(*,'("Maximum dimension DIM_MAX=",I1," is smaller than the requested dimension ",I1)') DIM_MAX, dim
        WRITE (*,'("Please increase the parameter DIM_MAX at db_tree_f.f90:60 and recompile")')
+       STOP 'in db_declare_globals'
+    END IF
+#else
+    ! test parameters from user_case_db module
+    IF (dim.GT.max_dim) THEN
+       WRITE(*,'("Maximum dimension max_dim=",I1," is smaller than the requested dimension ",I1)') max_dim, dim
+       WRITE (*,'("Please increase the parameter max_dim in user_case_db module and recompile")')
        STOP 1
     END IF
+    IF (f_num.GT.n_var_db) THEN
+       WRITE(*,'("Maximum number of real variables n_var_db=",I1," is smaller than the requested ",I1)') n_var_db, f_num
+       WRITE (*,'("Please increase the parameter n_var_db in user_case_db module and recompile")')
+       STOP 'in db_declare_globals'
+    END IF
+    IF (if_num.GT.n_ivar_db) THEN
+       WRITE(*,'("Maximum number of integer variables n_ivar_db=",I1," is smaller than the requested ",I1)') n_ivar_db, if_num
+       WRITE (*,'("Please increase the parameter n_ivar_db in user_case_db module and recompile")')
+       STOP 'in db_declare_globals'
+    END IF
+#endif
     
     ! Initialize Globals
     J_TREE = jtree
@@ -1167,11 +1210,14 @@ CONTAINS
     END SELECT list_type
     ptr%sig = 0
     
+#if (TREE_VERSION == 2)
     IF (ASSOCIATED(ptr%val)) &               ! values
          DEALLOCATE (ptr%val, ptr%ival)      ! ivalues
+    DEALLOCATE (ptr%ii)                      ! coord
+#endif
+
     IF (ptr%num_leaves.NE.0) &
          DEALLOCATE (ptr%leaves)             ! leaves
-    DEALLOCATE (ptr%ii)                      ! coord
     DEALLOCATE (ptr)                         ! the node itself
     
   END SUBROUTINE delete_node
@@ -1359,9 +1405,12 @@ CONTAINS
     !ALLOCATE (root)                                 ! allocate the space
     root => trees(treenum)%root
 
+#if (TREE_VERSION == 2)
     ALLOCATE (root%ii(DIM_NUM))
     ALLOCATE (root%val(VAL_NUM))
     ALLOCATE (root%ival(VAL_NUM_I))
+#endif
+    
     root%ii(:) = coord(:)
     root%val(:) = 0.0_pr
     root%ival(:) = 0
