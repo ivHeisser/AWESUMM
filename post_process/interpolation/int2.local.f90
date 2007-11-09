@@ -35,7 +35,7 @@ PROGRAM int2
   USE user_array_format         ! read_input_array(), clean_input_array(),
   ! ...                           xarray(:,:), farray(:,:), which_var(:), XSIZE, VAR_SIZE
 
-#if (TREE_VERSION == 2)
+#if ((TREE_VERSION == 2) || (TREE_VERSION == 3))
   USE tree_database_f      ! use Fortran database instead of C/C++ tree
 #endif
 

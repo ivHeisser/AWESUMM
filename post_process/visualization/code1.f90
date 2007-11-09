@@ -16,7 +16,7 @@ PROGRAM res2vis
   USE code_aux
   USE debug_vars  ! debug_level
 
-#if (TREE_VERSION == 2)
+#if ((TREE_VERSION == 2) || (TREE_VERSION == 3))
     USE tree_database_f      ! use Fortran database instead of C/C++ tree
 #endif
 

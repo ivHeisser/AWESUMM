@@ -1,3 +1,21 @@
+!-------------------------------------------------------!
+! define whether to use C or Fortran style node pointer !
+#ifdef TREE_NODE_POINTER_STYLE_C
+#undef TREE_NODE_POINTER_STYLE_C
+#endif
+#ifdef TREE_NODE_POINTER_STYLE_F
+#undef TREE_NODE_POINTER_STYLE_F
+#endif
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#define TREE_NODE_POINTER_STYLE_C
+#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#define TREE_NODE_POINTER_STYLE_F
+#else
+#error Please define correct TREE_VERSION
+#endif
+! define whether to use C or Fortran style node pointer !
+!-------------------------------------------------------!
+
 ! tree
 MODULE wlt_trns_mod
   USE wlt_trns_vars
@@ -146,9 +164,9 @@ CONTAINS
     REAL (pr), DIMENSION (1:nwlt), INTENT (INOUT) :: u
     INTEGER :: i, j, ii, iwlt, ierr, face_type, wlt_type, ixyz(1:dim)
     
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
-#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#elif defined TREE_NODE_POINTER_STYLE_F
     TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
 #endif
 
@@ -164,13 +182,13 @@ CONTAINS
                 CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
                 IF(ii > 0) THEN
 
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#ifdef TREE_NODE_POINTER_STYLE_C
                    DO WHILE(c_pointer /= 0)              ! integer C/C++
                       CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, u_clean )
                       CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                       c_pointer = c_pointer1
                    END DO
-#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#elif defined TREE_NODE_POINTER_STYLE_F
                    DO WHILE(ASSOCIATED(c_pointer))   ! Fortran's pointer
                       CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, u_clean )
                       CALL DB_get_next_type_level_node (c_pointer)
@@ -189,7 +207,7 @@ CONTAINS
                 CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
                 IF(ii > 0) THEN
 
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#ifdef TREE_NODE_POINTER_STYLE_C
                    DO WHILE(c_pointer /= 0)             ! C/C++ integer
                       CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, iwlt )
                       IF ( COUNT (xyzzone(1,1:dim) > x(iwlt,1:dim)) + &
@@ -198,7 +216,7 @@ CONTAINS
                       CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                       c_pointer = c_pointer1
                    END DO
-#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#elif defined TREE_NODE_POINTER_STYLE_F
                    DO WHILE(ASSOCIATED(c_pointer))  ! Fortran's pointer
                       iwlt = c_pointer%ival( nvarI_nwlt )
                       IF ( COUNT (xyzzone(1,1:dim) > x(iwlt,1:dim)) + &
@@ -234,9 +252,9 @@ CONTAINS
     INTEGER :: i, iwlt, j, wlt_type, face_type, ii, j_lev_tmp, id
     LOGICAL, DIMENSION(1:ne_local) :: var_array
 
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
-#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#elif defined TREE_NODE_POINTER_STYLE_F
     TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
 #endif
 
@@ -259,7 +277,7 @@ CONTAINS
              CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
              IF(ii > 0) THEN
 
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#ifdef TREE_NODE_POINTER_STYLE_C
                 DO WHILE(c_pointer /= 0)             ! C/C++ integer
                    CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, iwlt )
                    CALL DB_get_id_by_pointer( c_pointer, id )
@@ -268,7 +286,7 @@ CONTAINS
                    CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                    c_pointer = c_pointer1
                 END DO
-#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#elif defined TREE_NODE_POINTER_STYLE_F
                 DO WHILE(ASSOCIATED(c_pointer))  ! Fortran's pointer
                    iwlt = c_pointer%ival( nvarI_nwlt )
                    CALL DB_get_id_by_pointer( c_pointer, id )
@@ -941,9 +959,9 @@ CONTAINS
     INTEGER :: i, ii, j, ie, k, nwlt_new
     INTEGER :: wlt_type, face_type, id, id1
 
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
-#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#elif defined TREE_NODE_POINTER_STYLE_F
     TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
 #endif
 
@@ -1196,7 +1214,7 @@ CONTAINS
              CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
              IF(ii > 0) THEN
 
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#ifdef TREE_NODE_POINTER_STYLE_C
                 DO WHILE(c_pointer /= 0)             ! C/C++ integer
                    CALL DB_get_id_by_pointer (c_pointer,id)
                    id1=IBSET(id,pos_old)
@@ -1204,7 +1222,7 @@ CONTAINS
                    CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                    c_pointer = c_pointer1
                 END DO
-#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#elif defined TREE_NODE_POINTER_STYLE_F
                 DO WHILE(ASSOCIATED(c_pointer))  ! Fortran's pointer
                    CALL DB_get_id_by_pointer (c_pointer,id)
                    id1=IBSET(id,pos_old)
@@ -1265,9 +1283,9 @@ CONTAINS
     INTEGER :: ii, j, ie, k
     INTEGER :: flag, wlt_type, face_type, id, id1
 
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
-#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#elif defined TREE_NODE_POINTER_STYLE_F
     TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
 #endif
 
@@ -1436,7 +1454,7 @@ CONTAINS
              CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
              IF(ii > 0) THEN
                 
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#ifdef TREE_NODE_POINTER_STYLE_C
                 DO WHILE(c_pointer /= 0)             ! C/C++ integer
                    CALL DB_get_id_by_pointer (c_pointer,id)
                    id1=IBSET(id,pos_old)
@@ -1444,7 +1462,7 @@ CONTAINS
                    CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                    c_pointer = c_pointer1
                 END DO
-#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#elif defined TREE_NODE_POINTER_STYLE_F
                 DO WHILE(ASSOCIATED(c_pointer))  ! Fortran's pointer
                    CALL DB_get_id_by_pointer (c_pointer,id)
                    id1=IBSET(id,pos_old)
@@ -1482,7 +1500,7 @@ CONTAINS
 !!$             IF(ii > 0) THEN
 !!$                nwlt_local = nwlt_local + ii
 !!$                
-!!$#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+!!$#ifdef TREE_NODE_POINTER_STYLE_C
 !!$                DO WHILE(c_pointer /= 0)             ! C/C++ integer
 !!$                   CALL DB_get_function_by_pointer( c_pointer, 1, n_var, c_diff )
 !!$                   !IF(ANY(ABS(c_diff) > 1.0e-6_pr) ) THEN 
@@ -1494,7 +1512,7 @@ CONTAINS
 !!$                   CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
 !!$                   c_pointer = c_pointer1
 !!$                END DO
-!!$#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+!!$#elif defined TREE_NODE_POINTER_STYLE_F
 !!$                DO WHILE(ASSOCIATED(c_pointer%ptr))  ! Fortran's pointer
 !!$                   CALL DB_get_function_by_pointer( c_pointer, 1, n_var, c_diff )
 !!$                   !IF(ANY(ABS(c_diff) > 1.0e-6_pr) ) THEN 
@@ -1548,9 +1566,9 @@ CONTAINS
     !-----------   DB specific variables -------------------------------
     INTEGER :: id,ierr, count, i0
 
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
-#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#elif defined TREE_NODE_POINTER_STYLE_F
     TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
 #endif
 
@@ -1566,13 +1584,13 @@ CONTAINS
                 CALL DB_get_initial_type_level_node( wlt_type, j, face_type, ii, c_pointer, list_sig )
                 IF(ii > 0) THEN
 
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#ifdef TREE_NODE_POINTER_STYLE_C
                    DO WHILE(c_pointer /= 0)             ! C/C++ integer
                       CALL DB_set_id_by_pointer( c_pointer, id )
                       CALL DB_get_next_type_level_node( wlt_type, j, face_type, c_pointer, c_pointer1, list_sig )
                       c_pointer = c_pointer1
                    END DO
-#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#elif defined TREE_NODE_POINTER_STYLE_F
                    DO WHILE(ASSOCIATED(c_pointer))  ! Fortran's pointer
                       CALL DB_set_id_by_pointer( c_pointer, id )
                       CALL DB_get_next_type_level_node( c_pointer )
@@ -1603,9 +1621,9 @@ CONTAINS
                       count = count + 1
                       CALL DB_add_node( ixyz, j_lev, ierr, c_pointer, idp(pos_sig)+idp(pos_old), end_list )
 
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#ifdef TREE_NODE_POINTER_STYLE_C
                       CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i ) ! setting indx for inverse mapping
-#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#elif defined TREE_NODE_POINTER_STYLE_F
                       c_pointer%ival( nvarI_nwlt ) = i
 #endif
 
@@ -1654,13 +1672,13 @@ CONTAINS
                 CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
                 IF(ii > 0) THEN
 
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#ifdef TREE_NODE_POINTER_STYLE_C
                    DO WHILE(c_pointer /= 0)             ! C/C++ integer
                       CALL DB_set_id_by_pointer ( c_pointer, id )
                       CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                       c_pointer = c_pointer1
                    END DO
-#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#elif defined TREE_NODE_POINTER_STYLE_F
                    DO WHILE(ASSOCIATED(c_pointer))  ! Fortran's pointer
                       CALL DB_set_id_by_pointer ( c_pointer, id )
                       CALL DB_get_next_type_level_node ( c_pointer )
@@ -1697,14 +1715,14 @@ CONTAINS
           CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
           IF(ii > 0) THEN
 
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#ifdef TREE_NODE_POINTER_STYLE_C
              DO WHILE(c_pointer /= 0)             ! C/C++ integer
                 nwlt_l = nwlt_l + 1
                 IF (ireg.NE.-1) CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt_l ) ! setting indx for inverse mapping
                 CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                 c_pointer = c_pointer1
              END DO
-#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#elif defined TREE_NODE_POINTER_STYLE_F
              DO WHILE(ASSOCIATED(c_pointer))  ! Fortran's pointer
                 nwlt_l = nwlt_l + 1
                 IF (ireg.NE.-1) c_pointer%ival( nvarI_nwlt ) = nwlt_l  ! setting indx for inverse mapping
@@ -1725,14 +1743,14 @@ CONTAINS
                 CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
                 IF(ii > 0) THEN
 
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#ifdef TREE_NODE_POINTER_STYLE_C
                    DO WHILE(c_pointer /= 0)             ! C/C++ integer
                       nwlt_l = nwlt_l + 1
                       IF (ireg.NE.-1) CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt_l ) ! setting indx for inverse mapping
                       CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                       c_pointer = c_pointer1
                    END DO
-#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#elif defined TREE_NODE_POINTER_STYLE_F
                    DO WHILE(ASSOCIATED(c_pointer))  ! Fortran's pointer
                       nwlt_l = nwlt_l + 1
                       IF (ireg.NE.-1) c_pointer%ival( nvarI_nwlt ) = nwlt_l  ! setting indx for inverse mapping
@@ -1772,7 +1790,7 @@ CONTAINS
              IF(MAXVAL(MOD(ixyz(1:dim),2)) == 1 .OR. j==1 ) THEN
                 CALL DB_test_node(ixyz(:),j,c_pointer)
 
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#ifdef TREE_NODE_POINTER_STYLE_C
                 IF(c_pointer /= 0) THEN                  ! C/C++ integer
                    CALL DB_test_if_in_sig_list_by_pointer( c_pointer, ii )
                    IF (ii.NE.0) THEN
@@ -1781,7 +1799,7 @@ CONTAINS
                       CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt_l ) ! setting indx for inverse mapping
                    END IF
                 END IF
-#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#elif defined TREE_NODE_POINTER_STYLE_F
                 IF (ASSOCIATED(c_pointer)) THEN      ! Fortran's pointer
                    CALL DB_test_if_in_sig_list_by_pointer( c_pointer, ii )
                    IF (ii.NE.0) THEN
@@ -1822,7 +1840,7 @@ CONTAINS
              CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
              IF(ii > 0) THEN
 
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#ifdef TREE_NODE_POINTER_STYLE_C
                 DO WHILE(c_pointer /= 0)             ! C/C++ integer
                    CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i ) ! indx for inverse mapping
                    CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
@@ -1832,7 +1850,7 @@ CONTAINS
                    CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                    c_pointer = c_pointer1
                 END DO
-#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#elif defined TREE_NODE_POINTER_STYLE_F
                 DO WHILE(ASSOCIATED(c_pointer))  ! Fortran's pointer
                    i = c_pointer%ival( nvarI_nwlt )                                     ! indx for inverse mapping
                    CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
@@ -1858,7 +1876,7 @@ CONTAINS
                 CALL DB_get_initial_type_level_node (wlt_type,j,face_type,ii,c_pointer,list_sig)
                 IF(ii > 0) THEN
                    
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#ifdef TREE_NODE_POINTER_STYLE_C
                    DO WHILE(c_pointer /= 0)             ! C/C++ integer
                       CALL DB_get_id_by_pointer (c_pointer,id)
                       IF(.NOT.BTEST(id,pos_old)) THEN
@@ -1868,7 +1886,7 @@ CONTAINS
                       CALL DB_get_next_type_level_node (wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                       c_pointer = c_pointer1
                    END DO
-#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#elif defined TREE_NODE_POINTER_STYLE_F
                    DO WHILE(ASSOCIATED(c_pointer))  ! Fortran's pointer
                       CALL DB_get_id_by_pointer (c_pointer,id)
                       IF(.NOT.BTEST(id,pos_old)) THEN
@@ -1912,9 +1930,9 @@ CONTAINS
     IMPLICIT NONE
     INTEGER :: i, j, id, ixyz(3), i_p_prd(0:dim)
 
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer                  ! pointer to node of tree structure (integer in C/C++)
-#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#elif defined TREE_NODE_POINTER_STYLE_F
     TYPE(node), POINTER :: c_pointer                       ! (Fortran's native pointer)
 #endif
 
@@ -1929,9 +1947,9 @@ CONTAINS
        ixyz(1:dim) = INT(MOD(i-1,i_p_prd(1:dim))/i_p_prd(0:dim-1))
        CALL DB_test_node(ixyz(:),j_lev,c_pointer)
 
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#ifdef TREE_NODE_POINTER_STYLE_C
        IF(c_pointer /= 0) THEN                  ! C/C++ integer
-#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#elif defined TREE_NODE_POINTER_STYLE_F
        IF (ASSOCIATED(c_pointer)) THEN      ! Fortran's pointer
 #endif
           CALL DB_get_id_by_pointer ( c_pointer, id )
@@ -2045,9 +2063,9 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: iveclocal, dir, ixyz1, wlt, i_l, i_h
     INTEGER, DIMENSION(dim,1) :: ZERO
 
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer                  ! pointer to node of tree structure (integer in C/C++)
-#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#elif defined TREE_NODE_POINTER_STYLE_F
     TYPE(node), POINTER :: c_pointer                       ! (Fortran's native pointer)
 #endif
 
@@ -2084,9 +2102,9 @@ CONTAINS
              DO j_df = j, j_lev
                 DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
 
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#ifdef TREE_NODE_POINTER_STYLE_C
                    c_pointer = indx_DB(j_df,wlt_type,face_type,j)%p(k)%nptr
-#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#elif defined TREE_NODE_POINTER_STYLE_F
                    c_pointer => indx_DB(j_df,wlt_type,face_type,j)%p(k)%nptr
 #endif
 
@@ -2143,9 +2161,9 @@ CONTAINS
                 DO j_df = j, j_lev
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
 
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#ifdef TREE_NODE_POINTER_STYLE_C
                       c_pointer = indx_DB(j_df,wlt_type,face_type,j)%p(k)%nptr
-#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#elif defined TREE_NODE_POINTER_STYLE_F
                       c_pointer => indx_DB(j_df,wlt_type,face_type,j)%p(k)%nptr
 #endif
 
@@ -2242,9 +2260,9 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: ixyz
     INTEGER, DIMENSION(0:dim) :: i_p
 
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer                  ! pointer to node of tree structure (integer in C/C++)
-#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#elif defined TREE_NODE_POINTER_STYLE_F
     TYPE(node), POINTER :: c_pointer                       ! (Fortran's native pointer)
 #endif
 
@@ -2254,9 +2272,9 @@ CONTAINS
        DO i = 1,nvec
           CALL DB_test_node(ixyz_vec(:,i),j_vec,c_pointer)
           
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#ifdef TREE_NODE_POINTER_STYLE_C
           IF(c_pointer == 0) THEN                  ! C/C++ integer
-#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#elif defined TREE_NODE_POINTER_STYLE_F
           IF (.NOT.ASSOCIATED(c_pointer)) THEN      ! Fortran's pointer
 #endif
              i_vec(i) = 0
@@ -2294,3 +2312,15 @@ END MODULE wlt_trns_mod
 ! End wavelet transform subroutines
 !**************************************************************************
 
+
+
+!-------------------------------------------------------!
+! define whether to use C or Fortran style node pointer !
+#ifdef TREE_NODE_POINTER_STYLE_C
+#undef TREE_NODE_POINTER_STYLE_C
+#endif
+#ifdef TREE_NODE_POINTER_STYLE_F
+#undef TREE_NODE_POINTER_STYLE_F
+#endif
+! define whether to use C or Fortran style node pointer !
+!-------------------------------------------------------!

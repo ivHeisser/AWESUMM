@@ -129,10 +129,10 @@ CCFLAG += $(DBEXTRAFLAG)
 FFLAGS += $(DBEXTRAFLAG)
 
 #
-# identify machine/compiler parameters set in makefile.globals
+# identify machine/compiler parameters set in makefiles.machine_specific/makefile...
 theParameters:
 	@echo '##########################################'
-	@echo ' Prameters set in makefile.globals        '
+	@echo ' Prameters set in makefile.$(WLT_COMPILE_HOSTNAME) '
 	@echo 'COMPILE_MACHINE = ' $(COMPILE_MACHINE)
 	@echo 'ENDIENNESS      = ' $(ENDIENNESS)
 	@echo 'FTAR            = ' $(FTAR)
@@ -343,7 +343,7 @@ tar:
 		./needblas.f ./r1mach.f ./dtrsm.f \
 		./endienness_big.f90  \
 		./endienness_small.f90 \
-		./makefile ./makefile.globals ./post_process/makefile \
+		./makefile ./post_process/makefile \
 		./poisson_3d_template.inp \
 		./post_process/c_wlt_3d.m  \
 		./post_process/c_wlt_3d_movie.m  \

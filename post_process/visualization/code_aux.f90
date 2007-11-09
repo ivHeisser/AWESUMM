@@ -1,3 +1,21 @@
+!-------------------------------------------------------!
+! define whether to use C or Fortran style node pointer !
+#ifdef TREE_NODE_POINTER_STYLE_C
+#undef TREE_NODE_POINTER_STYLE_C
+#endif
+#ifdef TREE_NODE_POINTER_STYLE_F
+#undef TREE_NODE_POINTER_STYLE_F
+#endif
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#define TREE_NODE_POINTER_STYLE_C
+#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#define TREE_NODE_POINTER_STYLE_F
+#else
+#error Please define correct TREE_VERSION
+#endif
+! define whether to use C or Fortran style node pointer !
+!-------------------------------------------------------!
+
 ! auxiliary subroutines in FORTRAN
 ! related to res2vis and int codes
 ! by Alexei Vezolainen
@@ -5,7 +23,7 @@
 MODULE code_aux
   USE precision
 
-#if (TREE_VERSION == 2)
+#if ((TREE_VERSION == 2) || (TREE_VERSION == 3))
     USE tree_database_f      ! use Fortran database instead of C/C++ tree
 #endif
 
@@ -180,7 +198,7 @@ CONTAINS
     USE sizes                     ! nwlt
     USE field                     ! u
     USE wlt_trns_vars             ! indx_DB
-
+    USE db_tree_vars              ! node pointers
     INTEGER, INTENT(IN) :: n_var, &                                   ! number of variables
          prd_old(1:dim), &                                            ! *.res file periodicity
          eps_max_level, &                                             ! max level to use
@@ -194,10 +212,10 @@ CONTAINS
     REAL*8 :: f_in(1:n_var)                                           ! single node function values
     INTEGER :: lev_stat(1:j_lev)                                      ! number of points at each level
 
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
-    INTEGER*4 :: c_ptr                                ! C style node pointer
-#elif (TREE_VERSION == 2)
-    TYPE(node_ptr) :: c_ptr                           ! (Fortran's native pointer)
+#ifdef TREE_NODE_POINTER_STYLE_C
+    INTEGER(pointer_pr) :: c_ptr                                ! C style node pointer
+#elif defined TREE_NODE_POINTER_STYLE_F
+    TYPE(node), POINTER :: c_ptr                           ! (Fortran's native pointer)
 #endif
 
 
@@ -229,7 +247,7 @@ CONTAINS
                    
                    CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, id_sig, 1 )
                    
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#ifdef TREE_NODE_POINTER_STYLE_C
                    IF (var_add_mode.EQ.0) THEN
                       CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in )
                    ELSE IF (var_add_mode.EQ.1) THEN
@@ -239,14 +257,14 @@ CONTAINS
                       CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, j )
                       lev_stat(j) = lev_stat(j) + 1
                    END IF
-#elif (TREE_VERSION == 2)
+#elif defined TREE_NODE_POINTER_STYLE_F
                    IF (var_add_mode.EQ.0) THEN
-                      c_ptr%ptr%val(1:n_var) = f_in(1:n_var)
+                      c_ptr%val(1:n_var) = f_in(1:n_var)
                    ELSE IF (var_add_mode.EQ.1) THEN
-                      c_ptr%ptr%ival(1) = iwlt
+                      c_ptr%ival(1) = iwlt
                    END IF
                    IF (ADD_LEVEL) THEN
-                      c_ptr%ptr%ival(1) = j
+                      c_ptr%ival(1) = j
                       lev_stat(j) = lev_stat(j) + 1
                    END IF
 #endif
@@ -699,16 +717,17 @@ CONTAINS
   RECURSIVE SUBROUTINE expand ( iwlt, n_var, xyz, prd_old, db_j_max, var_add_mode, j, ADD_LEVEL )
     USE wlt_vars                                             ! dim
     USE field                                                ! u
+    USE db_tree_vars                                         ! node pointers
     INTEGER, INTENT(IN) :: iwlt, n_var, &
          xyz(1:dim), prd_old(1:dim), db_j_max, var_add_mode, j
     LOGICAL, INTENT(IN) :: ADD_LEVEL
     REAL*8 :: f_in(1:n_var)
     INTEGER :: ierror, i, xyz_e(1:dim)
 
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
-    INTEGER*4 :: c_ptr                                ! C style node pointer
-#elif (TREE_VERSION == 2)
-    TYPE(node_ptr) :: c_ptr                           ! (Fortran's native pointer)
+#ifdef TREE_NODE_POINTER_STYLE_C
+    INTEGER(pointer_pr) :: c_ptr                                ! C style node pointer
+#elif defined TREE_NODE_POINTER_STYLE_F
+    TYPE(node), POINTER :: c_ptr                                ! (Fortran's native pointer)
 #endif
 
     
@@ -721,20 +740,20 @@ CONTAINS
                f_in(1:n_var) = u(iwlt,1:n_var)
           CALL DB_add_node ( xyz_e, db_j_max, ierror, c_ptr, id_sig, 1 )
 
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#ifdef TREE_NODE_POINTER_STYLE_C
           IF (var_add_mode.EQ.0) THEN
              CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in )
           ELSE IF (var_add_mode.EQ.1) THEN
              CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, iwlt )
           END IF
           IF (ADD_LEVEL) CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, j )
-#elif (TREE_VERSION == 2)
+#elif defined TREE_NODE_POINTER_STYLE_F
           IF (var_add_mode.EQ.0) THEN
-             c_ptr%ptr%val (1:n_var) = f_in(1:n_var)
+             c_ptr%val (1:n_var) = f_in(1:n_var)
           ELSE IF (var_add_mode.EQ.1) THEN
-             c_ptr%ptr%ival(1) = iwlt
+             c_ptr%ival(1) = iwlt
           END IF
-          IF (ADD_LEVEL) c_ptr%ptr%ival(1) = j
+          IF (ADD_LEVEL) c_ptr%ival(1) = j
 #endif
 
           IF ( ANY(xyz_e(1:dim).EQ.0) ) &
@@ -744,3 +763,15 @@ CONTAINS
   END SUBROUTINE expand
 
 END MODULE code_aux
+
+
+!-------------------------------------------------------!
+! define whether to use C or Fortran style node pointer !
+#ifdef TREE_NODE_POINTER_STYLE_C
+#undef TREE_NODE_POINTER_STYLE_C
+#endif
+#ifdef TREE_NODE_POINTER_STYLE_F
+#undef TREE_NODE_POINTER_STYLE_F
+#endif
+! define whether to use C or Fortran style node pointer !
+!-------------------------------------------------------!
