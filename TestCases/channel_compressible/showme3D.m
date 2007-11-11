@@ -9,7 +9,7 @@ end
 global POSTPROCESS_DIR
 %POSTPROCESS_DIR = '/home/vasilyev/wlt_3d_DBs_Jonathan/post_process'
 %POSTPROCESS_DIR = 'D:\Oleg_Vasilyev\Research\FORTRAN\wlt_3d_DBs\post_process'
-POSTPROCESS_DIR = [pwd pl '..' pl '..' pl 'post_process']
+POSTPROCESS_DIR = [pwd pl '..' pl '..' pl '..' pl 'post_process']
 
 path(path,POSTPROCESS_DIR)
 path(path,[POSTPROCESS_DIR pl 'sliceomatic'])
@@ -46,13 +46,13 @@ c_wlt_3d( ...
 , 0.0 ...% eps,
 , [0]...% bounds,
 , 'solution' ...% fig_type,
-, 'surf' ...% plot_type,
+, 'contour' ...% plot_type,
 , 'none' ...% obstacle,
 , 0 ...% az,
 , 0 ...% el,
 , 0.9 ...% slev,
-, 'X-Momentum' ...% plot_comp,
-, 8 ...% station_num,
+, 'eta' ...% plot_comp,
+, 9 ...% station_num,
 , 0 ...% fignum,
 , [0 0 0 2]...% x0,
 , [[0 1 1]' [0 1 -1]'] ) % n0 
