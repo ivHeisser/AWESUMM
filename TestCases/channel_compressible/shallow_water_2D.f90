@@ -750,8 +750,8 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   CALL get_all_local_h (h_arr)
   
   DO i = 1, nwlt
-     !cfl(1:dim) = (ABS ( u(i,2:dim+1) ) + SQRT(u(:,n_var_eta))  )* dt/h_arr(1:dim,i) !gravity wave CFL
-     cfl(1:dim) = ABS ( u(i,2:dim+1) ) * dt/h_arr(1:dim,i) !convective CFL
+     cfl(1:dim) = (ABS ( u(i,2:dim+1) ) + SQRT(u(:,n_var_eta))  )* dt/h_arr(1:dim,i) !gravity wave CFL
+     !cfl(1:dim) = ABS ( u(i,2:dim+1) ) * dt/h_arr(1:dim,i) !convective CFL
      cfl_out = MAX (cfl_out, MAXVAL(cfl))
   END DO
 

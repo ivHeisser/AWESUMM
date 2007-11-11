@@ -1,5 +1,6 @@
 %function out = showme3D(fileName, figType, plotType, varName, time)
 
+function showme3D(varName,st_num)
 local_dir = pwd
 if isunix
     pl = '/'
@@ -41,7 +42,7 @@ cd(local_dir)
 % function pl = c_wlt_3d(file,j_range,eps,bounds,fig_type,plot_type,obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0)
  
 c_wlt_3d( ...
- 'euler_test.' ... %file,
+ 'shallow_water_2d.' ... %file,
 , [ 0 20] ...% j_range,
 , 0.0 ...% eps,
 , [0]...% bounds,
@@ -51,8 +52,8 @@ c_wlt_3d( ...
 , 0 ...% az,
 , 0 ...% el,
 , 0.9 ...% slev,
-, 'eta' ...% plot_comp,
-, 9 ...% station_num,
+, varName ...% plot_comp,
+, st_num ...% station_num,
 , 0 ...% fignum,
 , [0 0 0 2]...% x0,
 , [[0 1 1]' [0 1 -1]'] ) % n0 
