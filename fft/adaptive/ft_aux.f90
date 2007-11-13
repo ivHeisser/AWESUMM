@@ -56,6 +56,9 @@ CONTAINS
     REAL(pr) :: e1(1:3), mult              !   <--> e11(1), etc
     REAL(pr) :: rndu(1:dim-1)
     
+
+
+
     IF ( .NOT. DO_1D ) THEN
        e1_sum = 0.0_pr
        RETURN
@@ -553,9 +556,9 @@ CONTAINS
     USE field
     USE wlt_trns_vars
     INTEGER, INTENT(IN) :: k_size                         ! length of k(:)
+    INTEGER, INTENT(IN) :: ie_size                        ! length of ie(:)
     INTEGER, INTENT(IN) :: k(1:dim, 1:k_size)             ! kx(1), ky(1), kx(2), ky(2), ...
     COMPLEX, INTENT(OUT) :: res(1:ie_size,1:k_size)       ! FT result
-    INTEGER, INTENT(IN) :: ie_size                        ! length of ie(:)
     INTEGER, INTENT(IN) :: ie(1:ie_size)                  ! array of variables to compute FFT for
     INTEGER :: ie_cur, k_cur                              ! current index
     INTEGER :: nn, j, wlt_type, face_type, j_df, kk, ios

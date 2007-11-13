@@ -13,6 +13,8 @@ PROGRAM wavelet_interpolation
   USE util_mod                ! set_weights()
   USE wlt_trns_vars           ! indx_DB
   USE wlt_trns_util_mod  ! imp6
+  USE input_file_reader
+  USE spectrum_parameters
   IMPLICIT NONE
 
   REAL (pr), DIMENSION (:), POINTER :: scl
@@ -39,32 +41,47 @@ PROGRAM wavelet_interpolation
   
   ! READ ARGUMENTS from stdin
   !----------- inputs
-  PRINT *,'Base input file name:'
-  READ (*,'(A64)')    file_gen
-  PRINT *,'begin_station_num:'
-  READ (*,*)   begin_station_num
-  PRINT *,'end_station_num:'
-  READ (*,*)   end_station_num
-  PRINT *,'eps_post:'
-  READ (*,*)   eps_post
-  PRINT *,'eps_sim:'
-  READ (*,*)   eps_sim
-  PRINT *,'viscosity'
-  READ (*,*)   viscosity
-!!$
-!!$  ! DEBUG
-!!$  file_gen='db_wrk'
-!!$  begin_station_num=5
-!!$  end_station_num=6
-!!$  eps_post=0.1
-!!$  eps_sim=0.1
-!!$  viscosity=0.1
+  CALL read_command_line_input
 
-  PRINT *, 'file_gen: ',file_gen
-  PRINT *, 'eps_sim',eps_sim 
-  PRINT *, 'eps_post',eps_post 
+  CALL start_reader(TRIM(file_name))      ! initialize general file reader
+
+  CALL input_string ('file_name',file_gen,'stop', &
+         '  base file name')
+
+  CALL input_integer ('begin_station_num',begin_station_num,'stop', &
+         '  begin_station_num')
+
+  CALL input_integer ('end_station_num',end_station_num,'stop', &
+         '  end_station_num')
+
+  CALL input_real ('eps_post',eps_post,'stop', &
+         '  post-processing threshold value')
+
+  CALL input_real ('eps_sim',eps_sim,'stop', &
+         '  simulation threshold value')
+
+  CALL input_real ('viscosity',viscosity,'stop', &
+         '  viscosity')  
+
+  NUMBER_OF_BINS = MINVAL(nxyz)/2
+  CALL input_integer ('NUMBER_OF_BINS',NUMBER_OF_BINS,'default', &
+         '  # of shells in wavenumber space')
+
+  MIN_POINTS_PER_BIN = 100
+  CALL input_integer ('MIN_POINTS_PER_BIN',MIN_POINTS_PER_BIN,'default', &
+         '  minimum # of points in wavenumber space per shell')
+
+  MAX_POINTS_PER_BIN = 50000
+  CALL input_integer ('MAX_POINTS_PER_BIN',MAX_POINTS_PER_BIN,'default', &
+         '  maximum # of points in wavenumber space per shell')
+
+  PERCENT_OF_POINTS_PER_BIN_TO_USE = 1.0_pr
+  CALL input_real ('PERCENT_OF_POINTS_PER_BIN',PERCENT_OF_POINTS_PER_BIN_TO_USE,'default', &
+         '  percentage of points in a shell if between MIN and MAX_POINTS_PER_BIN')
+
   
-  
+  CALL stop_reader           ! clean reader's memory
+
   ! IC_restart is assumed to be known so it is not passed as a parameter into new
   ! endien independent format read_solution_aux...
   ! It is a parameter for read_solution for backward compatibility only.

@@ -75,6 +75,30 @@ Package=<4>
 
 ###############################################################################
 
+Project: "stats_isoturb adaptive"=".\stats_isoturb adaptive\stats_isoturb adaptive.dsp" - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "stats_time_average"=.\stats_time_average\stats_time_average.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
 Project: "wlt_3d"=.\wlt_3d.dsp - Package Owner=<4>
 
 Package=<5>
@@ -87,7 +111,7 @@ Package=<4>
 
 ###############################################################################
 
-Project: "wlt_3d_dblines"=.\TestCases\EllipticTest1\wlt_3d_dblines\wlt_3d_dblines.dsp - Package Owner=<4>
+Project: "wlt_3d_dblines"=.\wlt_3d_dblines\wlt_3d_dblines.dsp - Package Owner=<4>
 
 Package=<5>
 {{{

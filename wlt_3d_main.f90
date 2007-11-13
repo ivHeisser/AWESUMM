@@ -1176,6 +1176,9 @@ PROGRAM wavelet_transform
      first_loop_after_restart = .FALSE. ! reset flag
      first_time_integration_iter = .FALSE. ! reset flag
  
+     IF( BTEST(debug_level,0) ) THEN        ! print statistics from MAIN
+        PAUSE
+	 END IF
      !
      ! The following call is needed on unpatched absoft compiler to make it release memory
      !

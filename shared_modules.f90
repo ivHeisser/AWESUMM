@@ -140,6 +140,15 @@ MODULE share_consts
   PUBLIC
   REAL (pr) :: pi
 END MODULE share_consts
+
+! kry_l   is the linear Krylov dimension kry_l is normally taken quite large (e.g. 15 or 20).  
+! kry_m   is the Krylov dimension used to solve the nonlinear part of the propagator.  
+!         Edwards et al. found empirically that small dimensions (e.g. kry_m=2) are optimal, 
+!         but that could depend on the type on nonlinear operator.
+! j_it    is the number of functional iterations used to solve (3.30) in Edwards et al.  
+!         Again, they find j_it = 2 is optimal.  One could also test for convergence 
+!         (i.e. iterating until the error is less than tolerance).
+! n_grid  is number of points used to evaluate time integral of nonlinear part.
 MODULE share_kry
   !--Needs DGEEV, ZGETRF, ZGETRI from LAPACK
   USE precision
