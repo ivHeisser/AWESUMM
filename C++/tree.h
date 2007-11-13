@@ -78,7 +78,7 @@ class Memory_management
   
   inline void deallocate_node (Node*);
   inline Node* allocate_node ();
-  Memory_management (const int&, const int&, const int&);
+  Memory_management (const int&, const int&, const int&, const int&, const int&);
   ~Memory_management ();
 };
 
@@ -117,28 +117,29 @@ class Node
   int storage_array_marker;
 #endif
  public:
-  Type_level* tlp;           // The type-level list the node belongs to
   Value *val;                // function values
-  int *ival;                 // integer function values
-  
   int *ii;                   // coordinates: ix, iy, iz
-  ID id;                     // significance ID
-  int vid;                   // VTK point number (for visualization only)
 
+  int *ival;                 // integer function values
+  Type_level* tlp;           // The type-level list the node belongs to
+  //union {         // NOTE: union causes problems with DB_finalize calling tlp_exclude
+  //                // we may introduce flag not to use tlp at all for stand-alone visualization
+  int tlp_index;           // index in level - wavelet type - facetype tlp array
+  int vid;                 // VTK point number (for visualization only)
+  //};
+  ID id;                     // significance ID
   Node **leaves;             // array of pointers to node's children
+  int num_leaves;            // maximum number of leaves
   Node* next_tlp;            // type-level pointers to the previous list element
   Node* prev_tlp;            // type-level pointers to the next list element
   int level;                 // internal level (root internal level is 0)
-  int num_leaves;            // maximum number of leaves
-  int my_type;               // type of that node for the external node's level,
-  int my_level;              // which is stored here
 
  public:
   Node ();
   Node (const ID id_in, const int DIM_NUM, const int coord_in[]);
   ~Node ();
 
-  void set_type_level (const int& J_TREE, const int& J_MAX, const int& DIM_NUM);
+  //void set_type_level (const int& J_TREE, const int& J_MAX, const int& DIM_NUM);
   void set_value_vector (const int& VAL_NUM, const int& VAL_NUM_I);
   void rearrange_leaves (const int&, const int&);
   
@@ -146,10 +147,10 @@ class Node
   inline void set_element_of_ivalue_vector (const int& pos, const int& val_in) { ival [pos] = val_in; }
   inline Value* get_values () { return val; }
   inline int* get_ivalues () { return ival; }
-  inline void set_tlp (Type_level* q) { tlp=q; }
   inline Type_level* get_tlp () { return tlp; }
 
   void move_node (Node*, int*, Value*, int*, int, int, int, Memory_management*);
+  inline void set_tlp (Type_level* q) { tlp=q; }
 };
 
 
@@ -171,6 +172,7 @@ class Tree
   ~Tree ();
   int add_by_coordinates (const int[], Node*&, const int&, const bool);
   P_SIZE test_by_coordinates_1 (const int[]);
+  Value* test_by_coordinates_nonzero (const int* const);
   
   inline Node* get_root () { return root; }
   
@@ -185,12 +187,87 @@ class Tree
 
 
 /*-----------------------------------------------------------------------------------------*/
+/*  Type-level link system:                                                                */
+/*   nodes are organized into link-lists                                                   */
+/*   according to their wavelet types and levels                                           */
+/*-----------------------------------------------------------------------------------------*/
+class Type_level
+{
+ private:
+  const Global_variables* g;                    // pointer to global variables
+  int pow3;                                     // 3^dim
+  int pow4;                                     // 3^dim * 2^dim
+ public:
+  vector <Node*> tlp_begin;                     // first elements of type-level list
+  vector <Node*> tlp_end;                       // current last element of the list
+  vector <int> tlp_number_of_elements;          // number of elements in the list
+  
+  Type_level (const Global_variables* glob) // initialize the above vectors
+    : g(glob), pow3(1) {
+    for (int dim=0; dim<g->DIM_NUM; ++dim)
+      pow3 *= 3;
+    pow4 = pow3*g->TYPES_NUM;
+    tlp_begin.             resize (g->J_MAX * pow4, (Node*) 0);
+    tlp_end.               resize (g->J_MAX * pow4, (Node*) 0);
+    tlp_number_of_elements.resize (g->J_MAX * pow4,         0);
+  }
+  void tlp_node_include_f (Node*);          // include node into tlp list (front)
+  void tlp_node_include_b (Node*);          // include node into tlp list (back)
+  void tlp_node_exclude (Node*);            // exclude node from tlp list
+  
+  inline void decr_tlp_number_of_elements(int i) {
+#ifdef EBUG_SAFE
+    test_index( i, "decr_tlp_number_of_elements()" );
+#endif
+    tlp_number_of_elements[i] --;
+  }
+  inline void incr_tlp_number_of_elements(int i) {
+#ifdef EBUG_SAFE
+    test_index( i, "incr_tlp_number_of_elements()" );
+#endif
+    tlp_number_of_elements[i] ++;
+  }
+  inline int get_tlp_number_of_elements(int i) {
+#ifdef EBUG_SAFE
+    test_index( i, "get_tlp_number_of_elements()" );
+#endif
+    return tlp_number_of_elements[i];
+  }
+  inline int tlp_index                      // 1D index <--> (face_type,type,level)
+    (const int face_type, const int type, const int level)
+    {
+#ifdef EBUG_SAFE
+      if ((level<1) || (level > g->J_MAX) || (type<0)) {
+	std::cout << "  DEBUG: error in Type_level::tlp_index( type="
+		  << type << ", level=" << level << " )"
+		  << std::endl << "  wrong type or level value"
+		  << std::endl;
+	exit(1);
+      }
+      test_index( face_type + type*pow3 + (level-1) * pow4, "tlp_index()" );
+#endif
+      return face_type + type*pow3 + (level-1) * pow4;
+    }
+  inline int get_pow3 () {return pow3;}
+#ifdef EBUG_SAFE
+ private:
+  inline void test_index(int i, char* str) {
+    if (i>=tlp_number_of_elements.size()) {
+      printf ("%s: index %d exceeds size %d",str,i,tlp_number_of_elements.size());
+      exit(1);
+    }
+  }
+#endif
+};
+
+/*-----------------------------------------------------------------------------------------*/
 /*  Forest class                                                                           */
 /*-----------------------------------------------------------------------------------------*/
 class Forest
 {
  public:
-  vector <Type_level> f_sig_adj, f_gho, f_del;        // Type-level information lists
+  Type_level f_sig, f_gho;        // Type-level information lists
+  Value* zero_val;                // Array of zero values
   
   Forest (const int*const, const Global_variables*const, Memory_management*);
   ~Forest ();
@@ -201,6 +278,10 @@ class Forest
   Node* get_next_type_level_node (const int, const int, const int, const Node*, const int);
   void interpolate (const Value*const, Value*, const int, const int*const, const int,
 		    const vector< vector<float> >&, const int);
+
+  void get_function_by_jmax_coordinates (const int* const x,
+					 const int*const i_low, const int*const i_high,
+					 Value* f_out);
 
   //  void add_locally(const int[], Node*&, const int&, const int&, const bool);
 
@@ -229,7 +310,10 @@ class Forest
   void reshuffle ();
   void test_tlp (Type_level*);
   void clean_the_forest ();
-  void print_info ();
+  void delete_the_forest ();
+
+  void print_info (bool verb=0, int print_tree_number=-1);
+
   void make_amr ();
 /*   void make_amr_noadd (); */
   inline int get_stat_nnodes () const { return stat_nnodes; }
@@ -271,6 +355,7 @@ class Forest
 			     Node**, float*, float*,const int*const vars, const int vsize,
 			     const std::vector< float >&, const std::vector< std::vector<float> >&,
 			     int&, Value*);
+  void set_type_level (Node*);
 #ifdef EBUG
  private:
   void print_box (Node**);
@@ -281,46 +366,5 @@ class Forest
 #endif
 };
 
-
-/*-----------------------------------------------------------------------------------------*/
-/*  Type-level link system:                                                                */
-/*   nodes are organized into link-lists                                                   */
-/*   according to their wavelet types and levels                                           */
-/*-----------------------------------------------------------------------------------------*/
-class Type_level
-{
- private:
-  const Global_variables* g;                    // pointer to global variables
- public:
-  vector <Node*> tlp_begin;                     // first elements of type-level list
-  vector <Node*> tlp_end;                       // current last element of the list
-  vector <int> tlp_number_of_elements;          // number of elements in the list
-  
-  Type_level (const Global_variables* glob) // initialize the above vectors
-    : g(glob) {
-    tlp_begin.             resize (g->TYPES_NUM * g->J_MAX, (Node*) 0);
-    tlp_end.               resize (g->TYPES_NUM * g->J_MAX, (Node*) 0);
-    tlp_number_of_elements.resize (g->TYPES_NUM * g->J_MAX,         0);
-  }
-  void tlp_node_include_f (Node*);          // include node into tlp list (front)
-  void tlp_node_include_b (Node*);          // include node into tlp list (back)
-  void tlp_node_exclude (Node*);            // exclude node from tlp list
-  
-  inline int tlp_index                      // 1D index <--> (type,level)
-    (const int type, const int level)
-    {
-#ifdef DEBUG_SAFE
-      if ((level<1) || (level > g->J_MAX) || (type<0)) {
-	std::cout << "  DEBUG: error in Type_level::tlp_index( type="
-		  << type << ", level=" << level << " )"
-		  << std::endl << "  wrong type or level value"
-		  << std::endl;
-	exit(1);
-      }
-#endif
-      return type + (level-1) * g->TYPES_NUM;
-    }
-  
-};
 
 #endif /* DATABASE_TREE_H */

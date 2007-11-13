@@ -1,0 +1,354 @@
+/*----------------------------------------------------------------*/
+/*     Tree Structured Database                                   */
+/*                                                                */
+/*     Developed by Alexei Vezolainen                             */
+/*                                                                */
+/*     Please respect all the time and work                       */
+/*     that went into the development of the code.                */
+/*                                                                */
+/*----------------------------------------------------------------*/
+#ifndef DATABASE_TREE_H
+#define DATABASE_TREE_H
+
+#define MIN(a,b) (((a)<(b)) ? (a) : (b))
+
+#ifdef PTR_LONGLONG                         //  P_SIZE should be equal to pointer size
+typedef unsigned long long int  P_SIZE;     //  integer*8
+#else                                       //
+typedef unsigned long int P_SIZE;           //  integer*4 on 32 bits, integer*8 on 64 bits
+#endif                                      //
+
+#ifdef EBUG_SAFE
+#include <iostream>
+#endif
+
+#include <vector>
+using std::vector;
+
+// Clean ID values: ghost, significant, additional, etc.
+// IDs also can be mixed, e.g. significant+adjacent, etc.
+// ID is intermediate for the nodes which are not in link lists
+// and used only for mantaining the tree structure
+typedef int ID;
+const ID may_be_deleted_id = 0;     /* 0000 0000 */
+const ID significant_id = 1;        /* 0000 0001 */
+const ID adjacent_id = 2;           /* 0000 0010 */
+const ID ghost_id = 4;              /* 0000 0100 */
+const ID old_id = 8;                /* 0000 1000 */
+
+const ID id_of_added_amr = 16;       // ID of additional AMR nodes
+const ID id_of_bisected_amr = 32;    // ID of an AMR node, whose cell has been bisected
+const ID intermediate_id = 64;       // ID of internal to tree structure node
+const bool front_of_added = false;   // will add all AMR nodes like that
+
+
+typedef double Value;           // precision of function values (REAL*8)
+#define IWLT_I_P 0              // iwlt stored as ival[IWLT_I_P] for amr::interpolate
+
+
+
+/*-----------------------------------------------------------------------------------------*/
+/*  Various optimization parameters                                                        */
+/*-----------------------------------------------------------------------------------------*/
+//#define childclustering_MM            // Memory management style
+#define system_MM            // Memory management style
+//#define EBUG_MM                     // DEBUG Memory management operations
+
+#define DIM_MAX 4                     // Maximum possible dimension
+#define FIX_COORD_DATABASE_TREE                   // Static coordinate array Node.ii[]
+#define FIX_FINEST_MESH_DATABASE_TREE             // Static Global_variables and Forest.FINEST_MESH
+#define FIX_OPT1_FACTOR_DATABASE_TREE             // Static Forest.opt1_factor
+#define FIX_INDEX_ON_FINEST_MESH_DATABASE_TREE    // Static Forest.index_on_finest_mesh
+//#define FIX_DIM_LOOPS_DATABASE_TREE          // Set loops limits to 0:DIM_MAX
+/*-----------------------------------------------------------------------------------------*/
+/*  Global memory management class                                                         */
+/*-----------------------------------------------------------------------------------------*/
+/* system_MM          -(OK)-  at the will of the operator new                              */
+/* dynamicarray_MM         -  put nodes into huge array of a fixed size                     */
+/* childclustering_MM -(OK)-  cluster parent with its children                              */
+class Node;
+typedef unsigned long pointer_t;
+class Memory_management
+{
+ private:
+  int DIM_NUM, VAL_NUM, VAL_NUM_I,   // ... local copy of Global DIM_NUM, etc
+    QUAD;                            // ... == 2**DIM_NUM
+#ifdef dynamicarray_MM
+/*   int NODES_IN_CHUNK;            // log2 of maximum number of nodes in a single chunk of memory */
+/*   Node* node;                        // internal storage */
+/*   int* ii;                           // ... */
+/*   Value* val;                        // ... */
+/*   int* ival;                         // ... */
+/*   int running_edge_filled;      // the next after the last filled element of the internal storage */
+/*   int running_edge_free;        // the next after the last element of free array */
+/*   int* free;    */                      // internal list of free storage
+#endif
+#ifdef childclustering_MM
+  bool IS_ODD;  // == (J_MAX - J_TREE + 1) & 1
+#endif
+ public:
+  
+  inline void deallocate_node (Node*);
+  inline void deallocate_nodes (Node*);
+  inline Node* allocate_node ();
+  inline Node* allocate_nodes ();
+  ~Memory_management ();
+  Memory_management (const int&, const int&, const int&, const int&, const int&);
+#ifdef childclustering_MM
+  inline void deallocate_nodes (Node*, const int&);
+  inline Node* allocate_nodes (const int&, Node*&, const int root_ch_index=0);
+#endif
+ private:
+  inline Node* allocate_group_of_nodes (const int&);
+};
+
+
+
+/*-----------------------------------------------------------------------------------------*/
+/*  Global_variables class                                                                 */
+/*-----------------------------------------------------------------------------------------*/
+class Global_variables
+{
+ public:
+#ifndef FIX_FINEST_MESH_DATABASE_TREE
+  int* FINEST_MESH;            // m_x * 2^{J_max-1}
+#else
+  int FINEST_MESH[DIM_MAX];
+#endif
+  int* PERIODIC;               // periodic boundary conditions marker
+  int DIM_NUM;                 // number of space dimensions (1 or more)
+  int VAL_NUM;                 // number of real function values
+  int VAL_NUM_I;               // number of integer function values
+  int J_MAX;                   // max level
+  int J_TREE;                  // from that level trees are growing
+  int TYPES_NUM;               // number of wavelet types (4,8,etc)
+  
+  Global_variables (const int*&, const int*&,
+		    const int&, const int&,
+		    const int&, const int&,
+		    const int&);               // initialize
+  ~Global_variables ();
+};
+
+
+
+
+/*-----------------------------------------------------------------------------------------*/
+/*  Node class (octal tree node (Node) and node_data (Node_data)                           */
+/*-----------------------------------------------------------------------------------------*/
+/* class Node */
+/* { */
+/*   Node* ptr;              // pointer to the other node */
+/*   Node_data* data_ptr;    // pointer to the node's data */
+/* }; */
+
+
+class Type_level;
+class Node
+{
+ public:
+  Node* ptr;              // pointer to the other nodes
+  int data_ptr;           // if data has been assigned
+  Value *val;                // function values
+#ifndef FIX_COORD_DATABASE_TREE
+  int *ii;                   // coordinates: ix, iy, iz
+#else
+  int ii[DIM_MAX];
+#endif
+  
+  Type_level* tlp;                // The type-level list the node belongs to
+  //  union {
+  int tlp_index;                // index in level - wavelet type - facetype tlp array
+  int vid;                      // VTK point number (for visualization only)
+  //  };
+  Node* next_tlp;                 // type-level pointers to the previous list element
+  Node* prev_tlp;                 // type-level pointers to the next list element
+
+  int *ival;                 // integer function values
+  ID id;                     // significance ID
+
+ public:
+  Node ();
+  ~Node ();
+  
+  inline void set_element_of_value_vector (const int& pos, const Value& val_in) { val [pos] = val_in; }
+  inline void set_element_of_ivalue_vector (const int& pos, const int& val_in) { ival [pos] = val_in; }
+  inline Value* get_values () { return val; }
+  inline int* get_ivalues () { return ival; }
+  inline void set_tlp (Type_level* q) { tlp=q; }
+  inline Type_level* get_tlp () { return tlp; }
+
+  void move_node (Node*, int*, Value*, int*, int, int, int, Memory_management*);
+};
+
+
+
+
+
+/*-----------------------------------------------------------------------------------------*/
+/*  Tree class                                                                             */
+/*-----------------------------------------------------------------------------------------*/
+class Forest;
+class Tree
+{
+ private:
+  int DIM_NUM, J_MAX, J_TREE, VAL_NUM, VAL_NUM_I, QUAD;   // ... local copy of Global DIM_NUM, etc
+ public:
+  int tsize,                                  // ... largest spacing (in finest_mesh units)
+    tsize_pos;                                // ...
+  
+  Tree (Node*, const int, const Global_variables*, Forest*, Memory_management*);
+  ~Tree ();
+  int add_by_coordinates (const int[], Node*&, const int&, const bool);
+  P_SIZE test_by_coordinates_1 (const int[]);
+  Value* test_by_coordinates_nonzero (const int* const);
+  
+  inline Node* get_root () { return root; }
+  
+  void reshuffle (Node*);
+
+ private:
+  Forest *f;
+  const Global_variables *g;
+  Memory_management *m;
+  Node *root;                      // root of the tree
+};
+
+/*-----------------------------------------------------------------------------------------*/
+/*  Type-level link system:                                                                */
+/*   nodes are organized into link-lists                                                   */
+/*   according to their wavelet types and levels                                           */
+/*-----------------------------------------------------------------------------------------*/
+class Type_level
+{
+ private:
+  const Global_variables* g;                    // pointer to global variables
+  int pow3;                                     // 3^dim
+  int pow4;                                     // 3^dim * 2^dim
+ public:
+  vector <Node*> tlp_begin;                     // first elements of type-level list
+  vector <Node*> tlp_end;                       // current last element of the list
+  vector <int> tlp_number_of_elements;          // number of elements in the list
+  
+  Type_level (const Global_variables* glob)     // initialize the above vectors
+    : g(glob), pow3(1) {
+    for (int dim=0; dim<g->DIM_NUM; ++dim)
+      pow3 *= 3;
+    pow4 = pow3*g->TYPES_NUM;
+    tlp_begin.             resize (g->J_MAX * pow4, (Node*) 0);
+    tlp_end.               resize (g->J_MAX * pow4, (Node*) 0);
+    tlp_number_of_elements.resize (g->J_MAX * pow4,         0);
+  }
+  void tlp_node_include_f (Node*);              // include node into tlp list (front)
+  void tlp_node_include_b (Node*);              // include node into tlp list (back)
+  void tlp_node_exclude (Node*);                // exclude node from tlp list
+  
+  inline int tlp_index                          // 1D index <--> (face_type,type,level)
+    (const int face_type, const int type, const int level)
+    {
+#ifdef DEBUG_SAFE
+      if ((level<1) || (level > g->J_MAX) || (type<0)) {
+	std::cout << "  DEBUG: error in Type_level::tlp_index( type="
+		  << type << ", level=" << level << " )"
+		  << std::endl << "  wrong type or level value"
+		  << std::endl;
+	exit(1);
+      }
+#endif
+      return face_type + type*pow3 + (level-1) * pow4;
+    }
+  inline int get_pow3 () {return pow3;}
+};
+
+
+/*-----------------------------------------------------------------------------------------*/
+/*  Forest class                                                                           */
+/*-----------------------------------------------------------------------------------------*/
+class Forest
+{
+ private:
+#ifndef FIX_INDEX_ON_FINEST_MESH_DATABASE_TREE
+  int *index_on_finest_mesh;                               // ... local buffer for finest coordinates
+#else
+  int index_on_finest_mesh[DIM_MAX];
+#endif
+#ifndef FIX_OPT1_FACTOR_DATABASE_TREE
+  int *opt1_factor;                                        // ... optimized factor array
+#else
+  int opt1_factor[DIM_MAX];
+#endif
+  int x_space_pos;                                         // 2^x_space_pos = tree roots spacing
+
+ public:
+  Type_level f_sig, f_gho;        // Type-level information lists
+  Value* zero_val;                // Array of zero values
+ private:
+  int DIM_NUM, J_MAX, J_TREE, VAL_NUM, VAL_NUM_I, QUAD, *PERIODIC;     // local copies of Global variables
+#ifndef FIX_FINEST_MESH_DATABASE_TREE
+  int* FINEST_MESH;
+#else
+  int FINEST_MESH[DIM_MAX];
+#endif
+  int x_space;                    // ... spacing in the grid of tree roots
+  const Global_variables *g;
+  Memory_management *m;
+  int number_of_trees;            // size of trees[]
+  Tree **trees;                   // trees[] contains the trees of the forest
+  int stat_nnodes;                // total number of nodes to visualize
+  
+ private:
+  void bisect_amr_cell (Node*, const int, const int);
+  void add_central_amr_nodes ();
+  void add_central_amr_nodes_aux (Node* node, int *coord, int *delta, vector <bool> &ch_typev, vector <bool> &mask);
+  void join_sig_path_for_amr ();
+  void get_coord_by_child_index (const Node*, const int, int[]);
+  void make_amr_box (const int, Node**, const std::vector< int >&, const std::vector< int >&);
+  bool search_smallest_amr (Node**, int&, const std::vector< float >&, const std::vector< std::vector<float> >&, const int);
+  
+ public:
+  Forest (const int*const, const Global_variables*const, Memory_management*);
+  ~Forest ();
+  
+  int add_by_coordinates (const int[], const int, Node*&, const int&, const bool);
+  P_SIZE test_by_coordinates (const int[], const int);
+  Node* get_initial_type_level_node (const int, const int, const int, int*, const int);
+  Node* get_next_type_level_node (const int, const int, const int, const Node*, const int);
+  void get_function_by_jmax_coordinates
+    (const int* const x, const int*const i_low, const int*const i_high, Value* f_out);
+
+  void reshuffle ();
+  void test_tlp (Type_level*);
+  void clean_the_forest ();
+  void print_info (bool verb=0, int print_tree_number=0);
+  int find_node_tree_level (int*);  // 0 .. J_MAX-J_TREE
+  void make_amr ();
+  inline int get_stat_nnodes () const { return stat_nnodes; }
+  void count_nodes_to_visualize ();
+  inline int get_number_of_trees () const { return number_of_trees; }
+  inline Tree** get_trees () const { return trees; }
+  inline int get_x_space () const { return x_space; }
+  bool found_nonzero_child_link (const Node*, int&, const int&, int&);
+  void interpolate (const Value*const, Value*, const int, const int*const, const int,
+		    const vector< vector<float> >&, const int);
+  void interpolate_to_box (const Value*const u, const int nwlt, const int add_var_marker,
+			   Node**, float*,const int*const vars, const int vsize,
+			   const std::vector< float >& fxyz, const std::vector< std::vector<float> >&,
+			   int&, Value*);
+  void interpolate_to_box_h (const Value*const u, const Value*const du, const int nwlt, const int add_var_marker,
+			     Node**, float*, float*,const int*const vars, const int vsize,
+			     const std::vector< float >&, const std::vector< std::vector<float> >&,
+			     int&, Value*);
+  void set_type_level (Node*);
+  
+
+#ifdef EBUG
+ private:
+  void print_box (Node**);
+ public:
+  int test_amr_box
+    (Node**, const int, const std::vector< float >&, const std::vector< std::vector<float> >&, const bool verb=0);
+#endif
+};
+
+
+#endif /* DATABASE_TREE_H */

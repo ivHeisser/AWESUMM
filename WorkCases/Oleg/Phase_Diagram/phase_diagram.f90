@@ -1,28 +1,28 @@
-MODULE user_case_db
-
-  !
-  ! n_var_db must be set to
-  !   Count( Union (n_var_adapt, n_var_interpolate))
-  ! This is the total number of variable that either are used for adaptation
-  ! criteria or need to be interpolated to new grid at each time step
-  ! or that are needed for vector derivatives.
-  !
-  INTEGER , PARAMETER :: n_var_db =  10  !3d
-  !INTEGER , PARAMETER :: n_var_db = 5   !2d
-
-
-
-END MODULE user_case_db
 MODULE user_case
 !
 ! Case elliptic poisson 
   USE precision
-  USE wlt_vars
   USE elliptic_vars
-  USE wlt_trns_mod
+  USE elliptic_mod
+  USE field
+  USE input_file_reader
+  USE io_3D_vars
+  USE pde
+  USE share_consts
+  USE share_kry
+  USE sizes
+  USE util_mod
+  USE util_vars
+  USE vector_util_mod
+  USE wavelet_filters_mod
+  USE wlt_vars
   USE wlt_trns_vars
+  USE wlt_trns_mod
   USE wlt_trns_util_mod
-
+  USE misc_vars
+  USE fft_module
+  USE spectra_module
+  USE SGS_incompressible
   !
   ! case specific variables
   !
@@ -56,11 +56,6 @@ CONTAINS
   !
   !
   SUBROUTINE  user_setup_pde () 
-    USE precision
-    USE wlt_vars
-    USE share_consts
-    USE pde
-    USE util_mod
     IMPLICIT NONE
     INTEGER :: i
 
@@ -183,11 +178,6 @@ CONTAINS
   ! read variables from input file for this user case 
   !
   SUBROUTINE  user_read_input()
-    USE precision
-    USE share_consts
-    USE pde
-    USE util_mod
-	USE input_file_reader
     IMPLICIT NONE
 
 
@@ -216,9 +206,6 @@ CONTAINS
   !                            find the exact solution
   SUBROUTINE  user_exact_soln (u, nlocal,  t_local, l_n_var_exact_soln)  
     USE precision
-	USE util_vars
-    USE share_consts
-    USE pde
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) ::  t_local
@@ -229,11 +216,6 @@ CONTAINS
   END SUBROUTINE  user_exact_soln
 
   SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
-    USE precision
-    USE pde
-    USE util_vars
-    USE share_consts
-    USE elliptic_mod
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
     INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
@@ -320,9 +302,6 @@ CONTAINS
   !--******************************** 
   SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth)
     !--Defines boundary condition type
-    USE precision
-    USE share_consts
-    USE pde
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu
@@ -341,9 +320,6 @@ CONTAINS
 
   SUBROUTINE user_algebraic_BC_diag (Lu, nlocal, ne_local, jlev, meth)
     !--Defines boundary condition type
-    USE precision
-    USE share_consts
-    USE pde
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu
@@ -361,9 +337,6 @@ CONTAINS
 
   SUBROUTINE user_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
     !--Sets rhs for boundary conditions
-    USE precision
-    USE share_consts
-    USE pde
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: ne_local, nlocal, jlev
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: rhs
@@ -376,12 +349,6 @@ CONTAINS
   END SUBROUTINE user_algebraic_BC_rhs
 
   FUNCTION user_rhs (u_integrated,p)
-    USE precision
-    USE sizes
-    USE pde
-    USE share_kry
-	USE vector_util_mod
-	USE field
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: p
@@ -391,9 +358,6 @@ CONTAINS
 
   ! find Jacobian of Right Hand Side of the problem
   FUNCTION user_Drhs (u, u_prev_timestep_loc, meth)
-    USE share_kry
-    USE precision
-    USE pde
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
 	!u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
@@ -407,9 +371,6 @@ CONTAINS
   ! Uses u_prev_timestep, which is global flat (1D ) array set in time_step_cn()
   !
   FUNCTION user_Drhs_diag (meth)
-    USE share_kry
-    USE precision
-    USE pde
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (n) :: user_Drhs_diag
@@ -418,10 +379,6 @@ CONTAINS
 
   SUBROUTINE user_project (u, p, nlocal, meth)
     !--Makes u divergence free
-    USE precision
-    USE pde
-    USE vector_util_mod
-    USE elliptic_mod
     IMPLICIT NONE
 
     INTEGER, INTENT (IN) :: meth, nlocal
@@ -431,17 +388,13 @@ CONTAINS
   END SUBROUTINE user_project
 
   FUNCTION user_chi (nlocal, t_local )
-    USE precision
-    USE pde
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
     REAL (pr), DIMENSION (nlocal) :: user_chi
 
+    user_chi = 0.0_pr
   END FUNCTION user_chi
-
-
-  
 !
 ! Calculate any statitics
 !
@@ -449,11 +402,7 @@ CONTAINS
 !
 !
 SUBROUTINE user_stats ( u ,j_mn, startup_flag)
-  USE precision
-  USE pde
-  USE sizes
-  USE fft_module
-  USE spectra_module
+  USE vector_util_mod
   IMPLICIT NONE
   REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
   INTEGER , INTENT (IN) :: j_mn 
@@ -461,13 +410,8 @@ SUBROUTINE user_stats ( u ,j_mn, startup_flag)
 
 END SUBROUTINE user_stats
 
-
-
   SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift, itype)
     !--Calculates drag and lift on obstacle using penalization formula
-    USE precision
-    USE pde
-    USE share_consts
     IMPLICIT NONE
 
     INTEGER, INTENT (IN) :: itype, n
@@ -475,10 +419,14 @@ END SUBROUTINE user_stats
     REAL (pr), DIMENSION (dim), INTENT (INOUT) :: force
     REAL (pr), INTENT (OUT) :: drag, lift
     REAL (pr), DIMENSION (n,dim) :: u
+    drag = 0.0_PR
+    lift = 0.0_PR
+
+    !
+    ! There is no obstacle in flow
+    !
 
   END SUBROUTINE user_cal_force
-
-
 
   !
   ! calculate any additional variables
@@ -489,19 +437,9 @@ END SUBROUTINE user_stats
   ! These additiona variables are calculated and left in real space.
   !
   SUBROUTINE user_additional_vars( t_local, flag )
-    USE PRECISION
-    USE share_consts
-    USE pde
-    USE sizes
-    USE share_kry
-    USE field
-    USE wlt_trns_mod
-    USE vector_util_mod
     IMPLICIT NONE
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
-
-
 
   END SUBROUTINE user_additional_vars
 
@@ -513,15 +451,8 @@ END SUBROUTINE user_stats
   ! flag  - 0 calledwhile adapting to IC, 1 - called in main time integration loop
   !
   SUBROUTINE user_scalar_vars( flag )
-    USE PRECISION
-    USE share_consts
-    USE pde
-    USE sizes
-    USE share_kry
     IMPLICIT NONE
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
-
-
 
   END SUBROUTINE user_scalar_vars
 
@@ -531,18 +462,21 @@ END SUBROUTINE user_stats
   ! Note the order of the components in the scl array
   ! correspond to u_tn, v_tn, w_tn, u_tn-1, v_tn-1, w_tn-1, u_tn-2, v_tn-2, w_tn-2
   ! 
-  SUBROUTINE user_scales(use_default, u, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
+  SUBROUTINE user_scales(flag, use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
        scl, scl_fltwt) !add
-    USE precision
-    USE pde
     IMPLICIT NONE
+    INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
     LOGICAL , INTENT(INOUT) :: use_default
     INTEGER, INTENT (IN) :: nlocal, ne_local
-    REAL (pr), DIMENSION (1:nlocal,1:ne_local), INTENT (IN) :: u
+    REAL (pr), DIMENSION (1:nlocal,1:ne_local), INTENT (IN) :: u_loc
     LOGICAL , INTENT (IN) :: l_n_var_adapt(ne_local)
     INTEGER , INTENT (IN) :: l_n_var_adapt_index(1:ne_local)
     REAL (pr), DIMENSION (1:ne_local), INTENT (INOUT) :: scl
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
+    REAL (pr) :: floor, tmp
+    INTEGER :: ie, ie_index
+    REAL (pr) ,save, ALLOCATABLE, DIMENSION (:) :: scl_old
+    LOGICAL  ,save :: startup_init = .TRUE.
 
     !
     ! Ignore the output of this routine and use default scales routine
@@ -552,9 +486,6 @@ END SUBROUTINE user_stats
   END SUBROUTINE user_scales
 
   SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
-    USE precision
-    USE sizes
-    USE pde
     IMPLICIT NONE
     LOGICAL , INTENT(INOUT) :: use_default
     REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -565,12 +496,6 @@ END SUBROUTINE user_stats
   END SUBROUTINE user_cal_cfl
 
   SUBROUTINE  user_sgs_force ( u, nlocal)
-    USE precision
-
-    USE pde
-    USE vector_util_mod
-    USE util_mod
-    !USE field
     IMPLICIT NONE
 
     INTEGER,                         INTENT (IN) :: nlocal
@@ -639,6 +564,8 @@ END SUBROUTINE user_stats
 
     !user_sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
     !       ( u(:,4)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
+
+    user_sound_speed(:) = 0.0_pr
 
   END FUNCTION user_sound_speed
 

@@ -11,7 +11,12 @@
 #include <iostream>
 #include <string.h>
 
+#if (TREE_VERSION == 1)
+#include "tree1.h"
+#else
 #include "tree.h"
+#endif
+
 #include "interface.h"
 #include "amr.h"
 
@@ -61,6 +66,8 @@ AMR *amr;
 //   }
 // } // of extern "C"
 
+// DEBUG only, does not need to be included into lowercase.h
+#define DB_PRINT_INFO db_print_info_
 extern "C" void DB_PRINT_INFO () {
 #ifdef EBUG_SAFE
   f->print_info ();
@@ -79,7 +86,7 @@ void DB_TEST_IF_IN_SIG_LIST_BY_POINTER( const P_SIZE* p_in, int* out ) {
   
   *out = 0;
   Node* n = (Node*) *p_in;
-  if ( n->get_tlp() == & f->f_sig_adj [f->calc_face_type_index (n->ii)] )
+  if ( n->get_tlp() == & f->f_sig )
     *out = 1;
 }
 
@@ -122,7 +129,7 @@ void DB_WRITE_DB ()
   long int total_nodes_position = ofile.tellp ();
   ofile.write ((char*) &total_nodes, sizeof(int));              // write total number of nodes
 
-  for (short int facetype=0; facetype < f->f_sig_adj.size(); facetype++)
+  for (short int facetype=0; facetype < f->f_sig.get_pow3(); facetype++)
     for (short int type=0; type < g->TYPES_NUM; type ++)
       for (short int level=1; level <= g->J_MAX; level++) {
 	int num = 0;
@@ -248,6 +255,10 @@ void DB_AMR_SET_VARIABLE_NAME (const int* nvar, const char* c, const int* const 
   char* name=new char[*clen+1];
   strncpy ( name, c, *clen );
   name[*clen]='\0';
+  
+  for (int i=0; i<*clen; ++i)  // substitute spaces inside the variable name
+    if (name[i]==' ')          // (VTK will not take spaces, for example)
+      name[i] = '_';
   
   amr->set_point_data_names ( *nvar, name );
   delete [] name;
@@ -418,79 +429,71 @@ void DB_UPDATE_DB ()
 /*----------------------------------------------------------------------
   Redistribute the nodes in type-level lists to make sure that all "significant"
   or "adjacent" are in one list (sig) and all "ghost" are in another (gho).
-  The nodes which are none of the above will be deleted from the lists.
+  The nodes which are none of the above will be deleted from the lists (not roots - in old version)
   ----------------------------------------------------------------------*/
 void DB_UPDATE_TYPE_LEVEL ()
-{ 
-  for (short int face_type=0; face_type < f->f_sig_adj.size(); face_type++)
-    { // ---- face_type ----
+{
+  short int vindex,                                         // 1D index in tlp array
+    vindexmax = g->TYPES_NUM*g->J_MAX*f->f_sig.get_pow3();  //  of size max_type X max_level
+  
+  for ( vindex=0; vindex < vindexmax; vindex ++) { // ---- cycle tlp vector ----
+    // first elements in the lists before any amendments
+    Node *current_in_sig_list = f->f_sig.tlp_begin [vindex];
+    Node *current_in_gho_list = f->f_gho.tlp_begin [vindex];
+    Node *next_current;
+    
+    // (1) sweep through all the nodes in sig_adj list
+    while (0 != current_in_sig_list) {
+      next_current = current_in_sig_list->next_tlp;
       
-      short int vindex,                                // 1D index in tlp array
-	vindexmax = g->TYPES_NUM*g->J_MAX;             //  of size max_type X max_level
-      
-      for ( vindex=0; vindex < vindexmax; vindex ++) { // ---- cycle tlp vector ----
-	// first elements in the lists before any amendments
-	Node *current_in_sig_list = f->f_sig_adj[face_type].tlp_begin [vindex];
-	Node *current_in_gho_list = f->f_gho[face_type].tlp_begin [vindex];
-	Node *next_current;
-	
-	// (1) sweep through all the nodes in sig_adj list
-	while (0 != current_in_sig_list) {
-	  next_current = current_in_sig_list->next_tlp;
-	  
-	  if ((current_in_sig_list->id & significant_id)
-	      || (current_in_sig_list->id & adjacent_id)) {
-	    // do nothing
-	  } else {
-	    if (current_in_sig_list->id & ghost_id) {
-	      // put the node into gho list (front)
-	      f->f_sig_adj[face_type].tlp_node_exclude (current_in_sig_list);
-	      f->f_gho[face_type].tlp_node_include_f (current_in_sig_list);
-	    } else {
-	      // exclude it from all the lists
-	      // put it into del list
-	      if (current_in_sig_list->level != 0) {
-		f->f_sig_adj[face_type].tlp_node_exclude (current_in_sig_list);
-		////////f->f_del[face_type].tlp_node_include_b (current_in_sig_list);
-	      }
-	    }
-	  }
-	  current_in_sig_list = next_current;
+      if ((current_in_sig_list->id & significant_id)
+	  || (current_in_sig_list->id & adjacent_id)) {
+	// do nothing
+      } else {
+	if (current_in_sig_list->id & ghost_id) {
+	  // put the node into gho list (front)
+	  f->f_sig.tlp_node_exclude (current_in_sig_list);
+	  f->f_gho.tlp_node_include_f (current_in_sig_list);
+	} else {
+	  // exclude it from all the lists
+	  // put it into del list
+	  //if (current_in_sig_list->level != 0)
+	  f->f_sig.tlp_node_exclude (current_in_sig_list);
 	}
-	//} // ---- cycle tlp vector ----
-	
-	
-	//      for ( vindex=0; vindex < vindexmax; vindex ++) {
-	//Node *current_in_sig_list = f->f_sig_adj[face_type].tlp_begin [vindex];
-	//Node *current_in_gho_list = f->f_gho[face_type].tlp_begin [vindex];
-	//Node *next_current;
-	
-	// (2) sweep through the nodes of gho list
-	while (0 != current_in_gho_list) {
-	  next_current = current_in_gho_list->next_tlp;
-	  
-	  if ((current_in_gho_list->id & significant_id)
-	      || (current_in_gho_list->id & adjacent_id)) {
-	    // put it into sig_adj list (front)
-	    f->f_gho[face_type].tlp_node_exclude (current_in_gho_list);
-	    f->f_sig_adj[face_type].tlp_node_include_f (current_in_gho_list);
-	  } else {
-	    if (current_in_gho_list->id & ghost_id) {
-	      // do nothing
-	    } else {
-	      // exclude it from all the lists
-	      // put it into del list
-	      if (current_in_gho_list->level != 0) {
-		f->f_gho[face_type].tlp_node_exclude (current_in_gho_list);
-		////////f->f_del[face_type].tlp_node_include_b (current_in_gho_list);
-	      }
-	    }
-	  }
-	  current_in_gho_list = next_current;
-	}
-      } // ---- cycle tlp vector ----
+      }
+      current_in_sig_list = next_current;
+    }
+    //} // ---- cycle tlp vector ----
+    
+    
+    //      for ( vindex=0; vindex < vindexmax; vindex ++) {
+    //Node *current_in_sig_list = f->f_sig_adj[face_type].tlp_begin [vindex];
+    //Node *current_in_gho_list = f->f_gho[face_type].tlp_begin [vindex];
+    //Node *next_current;
+    
+    // (2) sweep through the nodes of gho list
+    while (0 != current_in_gho_list) {
+      next_current = current_in_gho_list->next_tlp;
       
-    } // ---- face_type ----
+      if ((current_in_gho_list->id & significant_id)
+	  || (current_in_gho_list->id & adjacent_id)) {
+	// put it into sig_adj list (front)
+	f->f_gho.tlp_node_exclude (current_in_gho_list);
+	f->f_sig.tlp_node_include_f (current_in_gho_list);
+      } else {
+	if (current_in_gho_list->id & ghost_id) {
+	  // do nothing
+	} else {
+	  // exclude it from all the lists
+	  // put it into del list
+	  //if (current_in_gho_list->level != 0)
+	  f->f_gho.tlp_node_exclude (current_in_gho_list);
+	}
+      }
+      current_in_gho_list = next_current;
+    }
+  } // ---- cycle tlp vector ----
+  
   
 // #ifdef EBUG_SAFE
 //   {
@@ -521,26 +524,24 @@ void DB_UPDATE_TYPE_LEVEL ()
   ----------------------------------------------------------------------*/
 void DB_MOVE_ZERO_SIG_TO_GHO ()
 {
+  int vindexmax = g->TYPES_NUM*g->J_MAX*f->f_sig.get_pow3();
   
-  for (int face_type=0; face_type < f->f_sig_adj.size(); face_type++) {
+  for (int vindex=0; vindex < vindexmax; ++vindex) {  // ---- 1D index in tlp vector ----
+    // first elements in the lists before any amendments
+    Node *current_in_sig_list = f->f_sig.tlp_begin [vindex];
+    Node *next_current;
     
-    for (int vindex=0; vindex < g->TYPES_NUM*g->J_MAX; vindex ++) { // ---- 1D index in tlp vector ----
-      // first elements in the lists before any amendments
-      Node *current_in_sig_list = f->f_sig_adj[face_type].tlp_begin [vindex];
-      Node *next_current;
+    while (0 != current_in_sig_list) {                         // sweep through all the nodes in sig_adj list
+      next_current = current_in_sig_list->next_tlp;
       
-      while (0 != current_in_sig_list) {                         // sweep through all the nodes in sig_adj list
-	next_current = current_in_sig_list->next_tlp;
-	
-	if ((current_in_sig_list->id == may_be_deleted_id) ||       // put the node into gho list
-	    (current_in_sig_list->id == old_id)) {
-	  f->f_sig_adj[face_type].tlp_node_exclude (current_in_sig_list);
-	  f->f_gho[face_type].tlp_node_include_b (current_in_sig_list);
-	}
-	current_in_sig_list = next_current;
+      if ((current_in_sig_list->id == may_be_deleted_id) ||       // put the node into gho list
+	  (current_in_sig_list->id == old_id)) {
+	f->f_sig.tlp_node_exclude (current_in_sig_list);
+	f->f_gho.tlp_node_include_b (current_in_sig_list);
       }
-    }                                                               // ---- 1D index in tlp vector ----
-  }
+      current_in_sig_list = next_current;
+    }
+  }                                                               // ---- 1D index in tlp vector ----
 }
 
 /*----------------------------------------------------------------------
@@ -629,28 +630,38 @@ void DB_SET_IFUNCTION_BY_POINTER (const P_SIZE*const p_in,
   
   Returns: f_out
   [vector of function values of size (i_high-i_low+1) ]
-  If p_in == 0, return 0 vector of function values
+  If p_in == 0, return 0 vector of function values (DEBUG_SAFE only)
   ----------------------------------------------------------------------*/
 void DB_GET_FUNCTION_BY_POINTER (const P_SIZE*const p_in,
 				 const int*const i_low, const int*const i_high,
 				 Value* f_out)
 {
-  
+#ifdef EBUG_SAFE
   if (*p_in == 0) {                                                 // return 0 vector if input pointer is 0
     for (int pos=*i_low-1; pos < *i_high; pos++)
       *(f_out + pos - *i_low + 1) = (Value) 0.0;
-
+    printf ("WARNING: DB_get_function_by_pointer()\n");
+    printf ("DEBUG_SAFE forces zeroes into the function values for a zero pointer\n");
   } else {                                                          // return function values
-    
+#endif
+    // ----- normal operational mode ------
     Value* vals = ((Node*) *p_in)->get_values();
     for (int pos=*i_low-1; pos < *i_high; pos++)
       *(f_out + pos - *i_low + 1) = vals [pos];
+#ifdef EBUG_SAFE
   }
+#endif
 
 
 #ifdef monitor
   access ((Node*) *p_in);
 #endif
+}
+void DB_GET_FUNCTION_BY_JMAX_COORDINATES (const int*const x,
+					  const int*const i_low, const int*const i_high,
+					  Value* f_out)
+{
+  f->get_function_by_jmax_coordinates (x, i_low, i_high, f_out);
 }
 
 void DB_GET_IFUNCTION_BY_POINTER (const P_SIZE*const p_in,
@@ -691,12 +702,11 @@ void DB_SET_ID_BY_POINTER (const P_SIZE*const p_in, const int*const id_in)
 
   if ((id & adjacent_id) || (id & significant_id)) {        // if ID is changed to sig/adj
     Type_level *node_tlp = node->get_tlp(),                 // ...
-      *sig_tlp = &f->f_sig_adj                              // ...
-      [f->calc_face_type_index (node->ii)];                 // ...
+      *sig_tlp = &f->f_sig;                                 // ...
     
     if ( node_tlp != sig_tlp ) {                            // and if node was not in sig_adj list
       if (node_tlp == 0) {
-	node->set_type_level (g->J_TREE, g->J_MAX, g->DIM_NUM);
+	f->set_type_level (node);
       } else {
 	node_tlp->tlp_node_exclude (node);                  // than move it into 
       }
@@ -738,9 +748,11 @@ void DB_GET_ID_BY_POINTER (const P_SIZE*const p_in, int* id_out)
   --------------------------------------------------------------------------*/
 void DB_GET_COORDINATES_BY_POINTER (const P_SIZE*const p_in, int *x)
 {
-  for (int i=0; i<g->DIM_NUM; i++)
+  for (int i=0; i<g->DIM_NUM; ++i)
     *(x+i) = ((Node*) *p_in)->ii [i];
-
+  
+//   memcpy( x ,(((Node*) *p_in)->ii), sizeof(int)*g->DIM_NUM );
+  
   
 #ifdef monitor
   access ((Node*) *p_in);
@@ -819,7 +831,7 @@ void DB_FINALIZE ()
 //   printf ("          memory leaks might occur!\n");
 
   delete amr;           // OK
-  delete f;             // OK, through stack
+  delete f;             // OK, tree roots are deleted through stack
 #ifdef xgraphics
   delete XG;            // OK
 #endif
@@ -844,25 +856,27 @@ void DB_DECLARE_GLOBALS (const int* m, const int* p,
 			 const int* f_num, const int* if_num)
 {
   g = new Global_variables (m, p, *j_tree, *j_max, *f_num, *if_num, *dim);
-  ::m = new Memory_management (*dim, *f_num, *if_num);
-
-#ifdef xgraphics
-  {
-    int rad = 8;
+  ::m = new Memory_management( *dim, *f_num, *if_num,   // system_MM
+			       *j_tree, *j_max );       // childclustering_MM
+  
+  
+// #ifdef xgraphics
+//   {
+//     int rad = 8;
     
-    XG = new (Xgraphics) (g->FINEST_MESH[0]*rad,  // x-resolution
-			  g->FINEST_MESH[1]*rad,  // y-resolution
-			  true,                        // filled
-			  rad,                         // radius
-			  g->J_MAX);                   // number of colors
+//     XG = new (Xgraphics) (g->FINEST_MESH[0]*rad,  // x-resolution
+// 			  g->FINEST_MESH[1]*rad,  // y-resolution
+// 			  true,                        // filled
+// 			  rad,                         // radius
+// 			  g->J_MAX);                   // number of colors
     
-    XG->xprint_mesh (g->FINEST_MESH[0],
-		     g->FINEST_MESH[1],
-		     g->J_MAX,
-		     g->J_TREE);                   // print mesh at root level
-    XG->xprint_scale (g->J_MAX);                   // print colored scale
-  }
-#endif
+//     XG->xprint_mesh (g->FINEST_MESH[0],
+// 		     g->FINEST_MESH[1],
+// 		     g->J_MAX,
+// 		     g->J_TREE);                   // print mesh at root level
+//     XG->xprint_scale (g->J_MAX);                   // print colored scale
+//   }
+// #endif
   
   int *x = new int [*dim];                         // find grid dimensions
   for (int i=0; i<*dim; i++)                       // at the level of

@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'phase_diagram_2D.'
+file_gen = 'phase_diagram_3D.'
 dimension = 3		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
 IC_restart_station  = 4            #  ICrestart_station, after restart the next station number to use
@@ -37,15 +37,17 @@ coord_zone_max =  10e+06 , 10e+06 , 10e+06 ,	# XMAXzone, etc
 
 eps_init = 1.e-2  	#  (1.5 they match first adapt) EPS used to adapt initial grid  
 eps_run =  1.e-2  	#  EPS used in run  
+eps_expl = 1.e-2       # eps_expl - threshold sed for explicit filtering
 eps_adapt_steps =  2            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 Scale_Meth = 1             	# Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
 scaleCoeff = 1 1 1 1 1 1 1 1
 j_mn_init = 2             	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_IC = 5             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICe-1) is used
+j_lev_init = 2
+j_IC = 10             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICe-1) is used
 J_MN = 2             	#  J_MN
-J_MX = 10             	#  J_MX
+J_MX = 5             	#  J_MX
 J_FILT = 20            	#  J_FILT
 
 M_vector = 2,2,2	#  Mx, My, Mz 
@@ -88,6 +90,9 @@ theta1 = -4.5000000e+01 	#  theta1 (in degrees) (angle of 2D Burger's equation)
 GMRESflag = T              	#  GMRESflag
 BiCGSTABflag = F              	#  BiCGSTABflag
 
+Jacoby_correction = T           # Jacoby_correction
+multigrid_correction = T        # multigrid_correction
+GMRES_correction  = T           # GMRES_correction 
 kry_p = 2			#  kry_p
 kry_p_coarse = 100           	#  kry_p_coarse
 len_bicgstab = 6             	#  len_bicgstab
@@ -96,9 +101,10 @@ len_iter = 3             	#  len_iter
 
 W0 = 1.0000000e+00 	#  W0 underrelaxation factor for inner V-cycle
 W1 = 1.0000000e+00 	#  W1 underrelaxation factor on the finest level
-W2 = 0.6666667e+00 	#  W2 underrelaxation factor for weighted Jacoby (inner points)
+W2 = 0.6000000e+00 	#  W2 underrelaxation factor for weighted Jacoby (inner points)
 W3 = 1.0000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary points)
-W4 = 1.0000000e-00 	#  W4 underrelaxation factor for weighted Jacoby (boundary points)
+W_min = 1.00000e-02	#  W_min correcton factor 
+W_max = 1.00000e-00 	#  W_max correction factor 
 
 obstacle = F              	# imask !TRUE  - there is an obstacle defined
 itime = 3   	           	# itime ! 0- Euler first-order, 1- Rotational first-order, 2- Second-order, 3-Semi-implicit second-order

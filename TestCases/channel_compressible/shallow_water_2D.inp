@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'euler_test.'
+file_gen = 'shallow_water_2d.'
 dimension = 2		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
 IC_restart_station  = 0            #  ICrestart_station, after restart the next station number to use
@@ -29,8 +29,8 @@ IC_filename = ''
 
 Data_file_format = F    #  T = formatted, F = unformatted
 
-coord_min = 0.0, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
-coord_max = 3.0, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
+coord_min = 0.0,-0.5, 0.0	#  XMIN, YMIN, ZMIN, etc
+coord_max = 1.0, 0.5, 0.0	#  XMAX, YMAX, ZMAX, etc
 
 coord_zone_min = -5e+00, -5e+00		# XMINzone, etc
 coord_zone_max = 5e+00, 5e+00		# XMAXzone, etc
@@ -39,24 +39,24 @@ eps_init = 1.0000000e-3  	#  EPS used to adapt initial grid
 eps_run = 1.0000000e-3  	#  EPS used in run  
 eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
-Scale_Meth = 1             	# Scale_Meth !1- Linf, 2-L2
+Scale_Meth = 3             	# Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
-j_mn_init = 3             	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 3             	#  starts adapting IC by having all the points on this level of resolution
-j_IC = 5             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
-J_MN = 3             	#  J_MN
-J_MX = 6             	#  J_MX
+j_mn_init = 5             	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init = 5             	#  starts adapting IC by having all the points on this level of resolution
+j_IC = 20             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
+J_MN = 5             	#  J_MN
+J_MX = 5             	#  J_MX
 J_FILT = 20            	#  J_FILT
 
 M_vector = 4,4	#  Mx, etc
-periodic = 1,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
+periodic = 0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
-N_predict = 2             	#  N_predict
-N_update = 2             	#  N_update
-N_diff = 2             		#  N_diff
+N_predict = 3             	#  N_predict
+N_update = 0             	#  N_update
+N_diff = 3             		#  N_diff
 
 IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
 ADJ_type = 0,0,0	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
@@ -68,15 +68,15 @@ BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
 time_integration_method = 1 # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 0.0000e+00   	#  tbeg  
-t_end = 2.00000e+00 	#  tend  
-dt = 1.0000000e-06 	    #  dt
-dtmax = 1.0000000e-01 	#  dtmax
+t_end = 1.00000e+02 	#  tend  
+dt = 1.0000000e-04 	    #  dt
+dtmax = 1.0000000e+01 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-02 	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e-00 	#  dtwrite 1.0000000e-02 
 t_adapt = 0.0      # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 1.0000000e-00 	#  cflmax
-cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
+cflmax = 0.7500000e-00 	#  cflmax
+cflmin = 0.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 
 Zero_Mean = F           #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
 eta = 1.0000000e-04 	#  eta
@@ -125,10 +125,9 @@ Pressure_force = 0,0,0		#  Pressure forcing term in x-dr
 
 SGS_model = 0             	#  SGS model, 0=none, 1- fixed parameter Smagorinski
 
-Re = 1.0000000e+01       #  Re: Reynolds Number
-Pra = 1.0000000e+00       #  Pra: Prandtl Number
-gamma = 1.4000000e+00     #  gamma: Specific Heat Ratio
-alpha = 0.760000e-00     #  delta: width of initial condition
-T_top =  1.00000001e-00     #  delta: width of initial condition
-U_wall = 1.00000000e-01     #  delta: width of initial condition
+Re    = 0.3600000e+02    #  Re: Reynolds Number
+Fr    = 0.1111111e+00    #  Fr: Froude Number
+Af    = 0.4000000e-00    #  Af: amplitude of double-gyre forcing
+alpha = 1.0000000e+00    #  alpha: length ratio
+beta  = 0.3000000e-00    #  beta: coefficient of vertical stratification of rotaion
 

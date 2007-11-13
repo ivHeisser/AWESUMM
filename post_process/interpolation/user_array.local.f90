@@ -41,7 +41,7 @@ MODULE user_array_format
        input_test_only_file           ! predefined diagonal with file writing/reading, for developers only
        
   INTEGER, PRIVATE, PARAMETER :: SIZE_OF_TEST_ARRAY_FOR_INTERPOLATION = 50   ! input_test_only() parameter
-  REAL(pr), PRIVATE, PARAMETER :: MARGIN = 0.0_pr                             ! input_test_only() parameter
+  REAL(pr), PRIVATE, PARAMETER :: MARGIN = 0.3_pr                             ! input_test_only() parameter
 
 CONTAINS
 
@@ -281,7 +281,7 @@ CONTAINS
        END DO
     END DO
 
-    xarray(2:3,:) = 0.0_pr
+    !xarray(2:3,:) = 0.0_pr
 
     WRITE (*,*) "input_test_only :----------------------------"
     WRITE (*,*) 'which_var=', which_var

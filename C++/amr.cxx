@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <string>
 #include "amr.h"
+
 #ifdef USE_TLL_TREE
 #include "tll_tree.h"    // for AMR::interpolate ()
 #endif
@@ -242,7 +243,7 @@ void AMR::write_amr_cgns (const char* c) {
 
   for ( i=0; i<g->VAL_NUM+g->VAL_NUM_I; ++i) {
     int index_field;
-    if (cg_field_write( index_file, index_base, index_zone, index_solution, RealSingle, data_names[i].c_str(), variables, &index_field ))
+    if (cg_field_write( index_file, index_base, index_zone, index_solution, RealSingle, data_names[i].c_str(), &variables[size*i], &index_field ))
       cg_error_exit();
   }
   
@@ -309,13 +310,13 @@ void AMR::write_amr_plot3d (const char* c, const char* ft) {
   printf ("files %s.[xyz,q] ... ",c);
   fflush (stdout);
   
-  printf ("points & data ... ");
-  fflush (stdout);
   // count the number of points
   set_points_plot3d (0);
 #ifdef EBUG_AMR
-  printf ("(%d) ",size);
+  printf ("%d ",size);
 #endif
+  printf ("points & data ... ");
+  fflush (stdout);
   
   // allocate all the required variables
   float *arrayf = (float*) calloc ( size*3, sizeof(float) );
@@ -362,13 +363,13 @@ void AMR::write_amr_plot3d (const char* c, const char* ft) {
   
   
 
-  printf ("cells ... ");
-  fflush (stdout);
   // compute and write connectivity information
   set_cells (f2, is_binary, 1);                     // in PLOT3D format
 #ifdef EBUG_AMR
-  printf ("(%d) ",cells);
+  printf ("%d ",cells);
 #endif
+  printf ("cells ... ");
+  fflush (stdout);
 
   // set grid file header
   int hf[3];
@@ -522,16 +523,16 @@ void AMR::write_amr (const char* c, const char* file_type) {
   fpos_t points_pos, end_pos, cells_pos;
   fgetpos (f,&points_pos);
   
-  printf ("points ... ");
-  fflush (stdout);
   if (COORD_INTEGER)
     fprintf (f,  "POINTS %10d int\n", size);              // Assume integer coordinates
   else
     fprintf (f,  "POINTS %10d float\n", size);            // Assume real coordinates
   set_points (f, is_binary);                              // write VTK points, set size
 #ifdef EBUG_AMR
-  printf ("(%d) ",size);
+  printf ("%d ",size);
 #endif
+  printf ("points ... ");
+  fflush (stdout);
   fgetpos (f,&end_pos);
   fsetpos (f,&points_pos);
   if (COORD_INTEGER)
@@ -553,8 +554,6 @@ void AMR::write_amr (const char* c, const char* file_type) {
     else
       MULT = 9;             // VTK_VOXEL
   
-  printf ("cells ... ");
-  fflush (stdout);
   fprintf (f,  "\nCELLS %10d %10d\n", cells, MULT*cells);
   set_cells (f, is_binary);                               // write VTK cells, count them
   fgetpos (f,&end_pos);
@@ -562,8 +561,10 @@ void AMR::write_amr (const char* c, const char* file_type) {
   fprintf (f,  "\nCELLS %10d %10d\n", cells, MULT*cells);    // print actual number of cells
   fsetpos (f,&end_pos);                                      // continue
 #ifdef EBUG_AMR
-  printf ("(%d) ",cells);
+  printf ("%d ",cells);
 #endif
+  printf ("cells ... ");
+  fflush (stdout);
 
   printf ("data ... ");
   fflush (stdout);
@@ -673,7 +674,11 @@ void AMR::set_cells (FILE *file, const bool binary, const int format) {
     create_box_tree(1);                                  // compute tll_info
   else
     create_box_tree();                                   // create boxes, set AMR::cells
-  
+
+//   int a=0;
+//   for ( it = final_box_list.begin (); it != final_box_list.end (); ++it, ++a );
+//   printf ("a=%d\n",a); exit(1);
+
   switch (format) {
   case 0:                      // VTK format
     
@@ -944,7 +949,7 @@ void AMR::set_cells (FILE *file, const bool binary, const int format) {
 	exit(1);
       }
 #endif
-      tll_cell.reserve ( final_box_list.size ()*(g->LEAVES+1) );
+      tll_cell.reserve ( final_box_list.size ()*(g->TYPES_NUM) );
       for ( it = final_box_list.begin (); it != final_box_list.end (); ++it ) {
 	if (g->DIM_NUM == 3) {
 	  tll_cell.push_back ( it->p[0]->vid );
@@ -987,6 +992,10 @@ void AMR::set_cells (FILE *file, const bool binary, const int format) {
 // flag == 0 by default
 // flag == 1 for call from AMR::interpolate
 void AMR::create_box_tree (const bool flag) {
+
+#ifdef EBUG_AMR
+  f->print_info(1,0);//printf("STOP: in AMR::create_box_tree\n");exit(1);
+#endif
 
   // called from 2-3D section only
   if ((g->DIM_NUM != 2) && (g->DIM_NUM != 3))
@@ -1049,7 +1058,9 @@ void AMR::create_box_tree (const bool flag) {
 	  AMR::cells ++;
 	
 	box_list.push_front ( Box(c[0],c[1],c[2],c[3]) );
-	
+#ifdef EBUG_AMR
+	printf ( "root box (%d %d ) - \n",c[0]->ii[0],c[0]->ii[1]);
+#endif
       } else {
 	
 #ifndef PERIODIC_AMR
@@ -1135,6 +1146,9 @@ void AMR::create_box_tree (const bool flag) {
   
   int tll_info_level = 0;                     // current first index of tll_info[][]
 
+#ifdef EBUG_AMR
+  printf ("finished root level boxes: %d\n",cells);
+#endif
 
   // sweep the list for each level of possible subdivision
   // and bisect each box if necessary
@@ -1142,27 +1156,44 @@ void AMR::create_box_tree (const bool flag) {
     b_s       // if the current box to be bisected
       >>= 1;  // this will be the size of its child
     
-    //printf ("lev=%d\n",lev);
-    
+#ifdef EBUG_AMR
+    printf ("lev=%d, b_s=%d\n",lev,b_s);
+#endif    
+
     it = box_list.begin ();
     bool something_bisected = false;
     while ( it != box_list.end () )
       {
 	Node *r = it->p[0];
 	
+#ifdef EBUG_AMR
+	printf ( "box (%d %d ) - \n",r->ii[0],r->ii[1]); //,r->ii[2] );
+#endif
+#if (TREE_VERSION == 1)
+	int chi = (g->TYPES_NUM-1);
+	bool  bisect_the_box =
+	  ( ( r->ptr ) &&                                     // if has children
+	    ( r->ptr+chi ) &&                                 // if there is a central child
+	    ( ( (r->ptr+chi)->id & significant_id ) ||        //  which is significant
+	      ( (r->ptr+chi)->id & id_of_added_amr ) )        //  or added
+	    );                                                //  then, bisect the box
+#else
 	int chi =                             // index of the central child to test
-	  g->LEAVES *                         //  one level difference with the root
+	  (g->TYPES_NUM-1) *                  //  one level difference with the root
 	  (lev - r->level + 1) - 1;
-	
-	//printf ( "box (%d %d ) - \n",r->ii[0],r->ii[1]); //,r->ii[2] );
 	bool  bisect_the_box =
 	  ( ( r->num_leaves > chi ) &&                        // if there are enough leaves
 	    ( r->leaves[chi] ) &&                             // if there is a central child
 	    ( ( r->leaves[chi]->id & significant_id ) ||      //  which is significant
 	      ( r->leaves[chi]->id & id_of_added_amr ) )      //  or added
 	    );                                                //  then, bisect the box
+#endif
+
+
 	if ( bisect_the_box ) {
-	  //printf ("bisected to :");
+#ifdef EBUG_AMR
+ 	  printf ("bisected to :");
+#endif
 #ifndef P_                                                   //
 #define P_(a) ( r->ii[(a)] )                                 // Some typing acceleration
 #else                                                        //
@@ -1185,18 +1216,45 @@ void AMR::create_box_tree (const bool flag) {
 			     g->PERIODIC[1]*(P_(1) + (b_s<<1))%g->FINEST_MESH[1] + (1-g->PERIODIC[1])*(P_(1) + (b_s<<1)) };
 #endif	    
 	    ar_size = 5;
+
+#if (TREE_VERSION == 1)
+	    // before processing children we should descend to the node of the correct level,
+	    //  since 'r' is the upper representation of the box corner node (with id and coordinates)
+	    //  and the required ar[] might be direct child of another representation (with intermediate id)
+	    // So, find such representation that 'b_s' is the distance to its children
+	    int x_level = f->find_node_tree_level (r->ii);   // node's level
+	    int x_b_s = f->get_x_space () >> (x_level+1);    // b_s at node's child level
+	    Node *rr = r;
+	    //printf ("x_level=%d, x_b_s=%d, b_s=%d\n",x_level,x_b_s,b_s);
+	    while (x_b_s > b_s) {
+	      x_b_s >>= 1;
+	      rr = rr->ptr;
+	      if (rr == 0) break;
+	    }
+	    if ((rr)&&(rr->ptr)) {
+	      ar[0] = rr->ptr + chi-2;
+	      ar[1] = rr->ptr + chi-1;
+	      ar[2] = rr->ptr + chi;
+	    } else
+	      ar[0] = ar[1] = ar[2] = 0;
+#else
 	    /*0 a*/  ar[0] = r->leaves[chi-2];
 	    /*1 b*/  ar[1] = r->leaves[chi-1];
 	    /*2 c*/  ar[2] = r->leaves[chi];
+#endif
+
 	    /*3 d*/  ar[3] = (Node*) f->test_by_coordinates ( d_xy, g->J_MAX );
 	    /*4 e*/  ar[4] = (Node*) f->test_by_coordinates ( e_xy, g->J_MAX );
 	    
-	    // 	  for (int i=0; i<ar_size; ++i) {
-	    // 	    printf (" %x: ", ar[i]);
-	    // 	    if (ar[i]) printf ("%d %d, id=%d\n",ar[i]->ii[0],ar[i]->ii[1], ar[i]->id);
-	    // 	    else printf ("\n");
-	    // 	  }
+#ifdef EBUG_AMR
+	    //printf ("chi=%d\n",chi);
+	    for (int i=0; i<ar_size; ++i) {
+	      //printf (" %x: ", ar[i]);
+	      if (ar[i]) printf ("%d %d, id=%d\n",ar[i]->ii[0],ar[i]->ii[1], ar[i]->id);
+	      else printf ("\n");
+	    }
 	    //exit(1);
+#endif
 	  } else {
 
 #ifndef PERIODIC_AMR
@@ -1253,6 +1311,32 @@ void AMR::create_box_tree (const bool flag) {
 			      b102_[2] };
 #endif
 	    ar_size = 19;
+
+#if (TREE_VERSION ==1)
+	    // before processing children we should descend to the node of the correct level,
+	    //  since 'r' is the upper representation of the box corner node (with id and coordinates)
+	    //  and the required ar[] might be direct child of another representation (with intermediate id)
+	    // So, find such representation that 'b_s' is the distance to its children
+	    int x_level = f->find_node_tree_level (r->ii);   // node's level
+	    int x_b_s = f->get_x_space () >> (x_level+1);    // b_s at node's child level
+	    Node *rr = r;
+	    //printf ("x_level=%d, x_b_s=%d, b_s=%d\n",x_level,x_b_s,b_s);
+	    while (x_b_s > b_s) {
+	      x_b_s >>= 1;
+	      rr = rr->ptr;
+	      if (rr == 0) break;
+	    }
+	    if ((rr)&&(rr->ptr)) {
+	      /* 0  a1 */  ar[0] = rr->ptr + chi-6;
+	      /* 1  a2 */  ar[1] = rr->ptr + chi-5;
+	      /* 2  a3 */  ar[2] = rr->ptr + chi-4;
+	      /* 3  a4 */  ar[3] = rr->ptr + chi-3;
+	      /* 4  a5 */  ar[4] = rr->ptr + chi-2;
+	      /* 5  a6 */  ar[5] = rr->ptr + chi-1;
+	      /* 6  a7 */  ar[6] = rr->ptr + chi;
+	    } else
+	      ar[0] = ar[1] = ar[2] = ar[3] = ar[4] = ar[5] = ar[6] = 0;
+#else
 	    /* 0  a1 */  ar[0] = r->leaves[chi-6];
 	    /* 1  a2 */  ar[1] = r->leaves[chi-5];
 	    /* 2  a3 */  ar[2] = r->leaves[chi-4];
@@ -1260,6 +1344,8 @@ void AMR::create_box_tree (const bool flag) {
 	    /* 4  a5 */  ar[4] = r->leaves[chi-2];
 	    /* 5  a6 */  ar[5] = r->leaves[chi-1];
 	    /* 6  a7 */  ar[6] = r->leaves[chi];
+#endif
+
 	    /* 7  b120 */  ar[7] = (Node*) f->test_by_coordinates ( b120_, g->J_MAX );
 	    /* 8  b210 */  ar[8] = (Node*) f->test_by_coordinates ( b210_, g->J_MAX );
 	    /* 9  b201 */  ar[9] = (Node*) f->test_by_coordinates ( b201_, g->J_MAX );
@@ -1401,8 +1487,15 @@ bool AMR::test_presence_and_significance (Node* n[], int length) {
 #ifdef SIMPLE_AMR
   // show incomplete AMR cells
   for ( int i=0; i<length; ++i )
-    if ( (n[i] == 0) || ( ! (n[i]->id & significant_id) ) )
+    if ( (n[i] == 0) || ( ! (n[i]->id & significant_id) ) ) {
+#ifdef EBUG_AMR
+      printf ("AMR::test_presence and significance()= TRUE\n");
+#endif
       return true;
+    }
+#ifdef EBUG_AMR
+  printf ("AMR::test_presence and significance()= FALSE\n");
+#endif
   return false;
 #else
   // db_make_amr assumed to run before, so all the cells are complete
@@ -1464,10 +1557,16 @@ void AMR::set_points_plot3d (const int action_flag, float*xyz, float*var, Node**
       if (f->found_nonzero_child_link (node,ci,ilow,totc)) {
 	
 	main_index ++;
-	path_node [main_index] = node->leaves [ci];
 	path_cindex [main_index-1] = ci+1;
 	path_cindex [main_index]   = 0;
+
+#if (TREE_VERSION == 1)
+	path_node [main_index] = node->ptr + ci;
+	node = node->ptr + ci;
+#else
+	path_node [main_index] = node->leaves [ci];
 	node = node->leaves [ci];
+#endif
 	
 	if ( ( node->id & significant_id ) ||
 	     ( node->id & id_of_added_amr ) )
@@ -1554,10 +1653,16 @@ void AMR::set_points (FILE *file, const bool binary, const int val_index) {
       if (f->found_nonzero_child_link (node,ci,ilow,totc)) {
 	
 	main_index ++;
-	path_node [main_index] = node->leaves [ci];
 	path_cindex [main_index-1] = ci+1;
 	path_cindex [main_index]   = 0;
+	
+#if (TREE_VERSION == 1)
+	path_node [main_index] = node->ptr + ci;
+	node = node->ptr + ci;
+#else
+	path_node [main_index] = node->leaves [ci];
 	node = node->leaves [ci];
+#endif
 	
 	if ( ( node->id & significant_id ) ||
 	     ( node->id & id_of_added_amr ) )
@@ -1713,10 +1818,16 @@ void AMR::fill_record_vector () {
 	if (f->found_nonzero_child_link (node,ci,ilow,totc)) {
 	  
 	  main_index ++;
-	  path_node [main_index] = node->leaves [ci];
 	  path_cindex [main_index-1] = ci+1;
 	  path_cindex [main_index]   = 0;
+	  
+#if (TREE_VERSION == 1)
+	  path_node [main_index] = node->ptr + ci;
+	  node = node->ptr + ci;
+#else
+	  path_node [main_index] = node->leaves [ci];
 	  node = node->leaves [ci];
+#endif
 	  
 	  if ( ( node->id & significant_id ) ||
 	       ( node->id & id_of_added_amr ) )
@@ -1881,13 +1992,13 @@ void AMR::interpolate (const Value*const u, const Value*const du, const int nwlt
     printf ("\n");
     if (i == jmax) {  // printf whole tll_cell once
       printf ("\ntll_cell = [ ");
-      for (int ji=0; ji<tll_cell.size()/(g->LEAVES+1); ++ji) {
+      for (int ji=0; ji<tll_cell.size()/g->TYPES_NUM; ++ji) {
 	printf ("(#%d ",ji);
-	for (int jj=0; jj<=g->LEAVES; ++jj) {
-	  printf ("%d ",tll_cell[ji*(g->LEAVES+1)+jj]);
+	for (int jj=0; jj<g->TYPES_NUM; ++jj) {
+	  printf ("%d ",tll_cell[ji*g->TYPES_NUM+jj]);
 	  printf ("{.");
 	  for (int in=0; in<g->DIM_NUM; ++in)
-	    printf ("%d.",narray[tll_cell[ji*(g->LEAVES+1)+jj]]->ii[in]);
+	    printf ("%d.",narray[tll_cell[ji*g->TYPES_NUM+jj]]->ii[in]);
 	  printf ("}");
 	}
 	printf (")");
@@ -1909,13 +2020,13 @@ void AMR::interpolate (const Value*const u, const Value*const du, const int nwlt
   if (renvar >= 0)
     allocate_iblock = 0;
   Tll_tree *tll_tree = new Tll_tree( tll_info, tll_info_len, tll_cell, g->DIM_NUM, allocate_iblock );
-  //  Node** box = new Node* [g->LEAVES+1];           // bounding box for a point
+  //  Node** box = new Node* [g->TYPES_NUM];           // bounding box for a point
   float* f_tmp, *df_tmp;
   if (order ==0)
-    f_tmp = new float [g->LEAVES+1];                  // temporal output for linear interpolation [2^{dim}-1]
+    f_tmp = new float [g->TYPES_NUM];                  // temporal output for linear interpolation [2^{dim}-1]
   else {
-    f_tmp = new float [(g->LEAVES+1)*vsize];               // temporal output for high order interpolation
-    df_tmp = new float [(g->LEAVES+1)*vsize*g->DIM_NUM];   // temporal output for high order interpolation
+    f_tmp = new float [g->TYPES_NUM*vsize];               // temporal output for high order interpolation
+    df_tmp = new float [g->TYPES_NUM*vsize*g->DIM_NUM];   // temporal output for high order interpolation
   }
   int xyz[DIM_MAX];                                   // corresponding to fxyz integer coordinates
   std::vector< float > fxyz(g->DIM_NUM);              // real coordinates to interpolate into
@@ -1934,7 +2045,7 @@ void AMR::interpolate (const Value*const u, const Value*const du, const int nwlt
     fwrite ( &g->DIM_NUM, sizeof(int), 1, fren );           //  dim
     fwrite ( namrt, sizeof(int), g->DIM_NUM, fren );        //  mxyz[dim]
     fwrite ( &nolt, sizeof(int), 1, fren );                 //  tree_length
-    fwrite ( &cells, sizeof(int), 1, fren );                //  data_length/(LEAVES+1)
+    fwrite ( &cells, sizeof(int), 1, fren );                //  data_length/TYPES_NUM
     fwrite ( &jmax, sizeof(int), 1, fren );                 //  jmax
     fwrite ( tll_tree->cell, sizeof(Tll), nolt, fren );     //  tree[tree_length]
     float* fdata = new float [tll_cell.size()];
@@ -2027,13 +2138,13 @@ void AMR::interpolate (const Value*const u, const Value*const du, const int nwlt
 	
 	
 #ifdef EBUG
-	printf ("\tdata index  %d <-> %d\n",ci,tll_tree->iblock [ci*(g->LEAVES+1)]);
+	printf ("\tdata index  %d <-> %d\n",ci,tll_tree->iblock [ci*g->TYPES_NUM]);
 #endif
 	Node* box[1<<DIM_MAX];
-	for (int i=0; i<=g->LEAVES; ++i) {
-	  box[i] = narray [ tll_tree->iblock [ci*(g->LEAVES+1) + i] ];
+	for (int i=0; i<g->TYPES_NUM; ++i) {
+	  box[i] = narray [ tll_tree->iblock [ci*g->TYPES_NUM + i] ];
 #ifdef EBUG
-	  printf ("/%d+%d/",tll_tree->iblock [ci*(g->LEAVES+1) + i], box[i]->ii[0]);
+	  printf ("/%d+%d/",tll_tree->iblock [ci*g->TYPES_NUM + i], box[i]->ii[0]);
 #endif
 	}
 	
@@ -2041,19 +2152,19 @@ void AMR::interpolate (const Value*const u, const Value*const du, const int nwlt
 #ifdef EBUG
 	printf ("\n");
 	printf ("box: [ ");
-	for (int i=0; i<=g->LEAVES; ++i) {
+	for (int i=0; i<g->TYPES_NUM; ++i) {
 	  printf ("( ");
 	  for (int dim=0; dim<g->DIM_NUM; ++dim)
 	    printf ("%d ",box[i]->ii[dim]);
 	  printf (")");
 	}
 	printf ("]\n");
-	for (int i=0; i<=g->LEAVES; ++i)
+	for (int i=0; i<g->TYPES_NUM; ++i)
 	  printf ("%d ",box[i]->ival[IWLT_I_P]);
 	printf ("\n");
 	printf ("f->test_amr_node=%d\n",f->test_amr_box ( box, box[1]->ii[0]-box[0]->ii[0], fxyz, xx, true));
 	printf ("u(1:%d,1) = [ ",nwlt);
-// 	 for (int i=0; i<=g->LEAVES; ++i) {
+// 	 for (int i=0; i<g->TYPES_NUM; ++i) {
 // 	  if (
 // 	  printf ("%f ",u[box[i]->ival[IWLT_I_P]]);
 // 	}

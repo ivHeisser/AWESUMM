@@ -14,7 +14,12 @@ PROGRAM res2vis
   USE io_3D_vars                ! DO_READ_ALL_VARS_TRUE
   USE wlt_vars                  ! dim, j_lev, j_mx
   USE code_aux
-  !USE debug_vars  ! debug_level
+  USE debug_vars  ! debug_level
+
+#if ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+    USE tree_database_f      ! use Fortran database instead of C/C++ tree
+#endif
+
   IMPLICIT NONE
   
   REAL (pr), DIMENSION (:), POINTER :: scl               ! used in READ_SOLUTION
@@ -38,14 +43,19 @@ PROGRAM res2vis
        COORD_INTEGER, MAKE_TETRAHEDRA, &                !
        CGNS_OUTPUT, &
        SAVE_TREE, &                                     ! whether to keep initialization tree or not
-       EXPAND_DATA                                      ! whether to expand data to non-periodic grid
+       EXPAND_DATA, &                                   ! whether to expand data to non-periodic grid
+       ADD_LEVEL                                        ! add level as another integer
   
   INTEGER :: itmp                                       ! temporal variable
   REAL*8,ALLOCATABLE :: xx_c(:)                         ! array to pass to C subroutines
-  
-  
-  !debug_level = 15
 
+  CHARACTER (LEN=u_variable_name_len) , DIMENSION(:), ALLOCATABLE :: u_variable_names_tmp
+  
+  debug_level = 0 !15
+  IC_restart = .FALSE. ! global, is is used directly in new read_solution_aux...
+  !                    !  in old read_solution it has to be passed as an argument
+
+  
   !
   !-- Read command line arguments
   !
@@ -55,24 +65,26 @@ PROGRAM res2vis
      CALL read_file_type_res2vis (VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, eps_filter, eps_num, &
           SINGLE_FILE, input_file_name, output_file_name, generic_name, &
           begin_station_num, end_station_num, step_station_num, &
-          eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT)
+          eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL)
   END IF
-
+  
   !
   !-- Loop through each data file
   !
+  
   DO station_num = begin_station_num, end_station_num, step_station_num
+     
      PRINT *, 'Process station_num ',station_num
      
      j_mx      = 0    ! must be zero so that in read_solution if it is still zero it will be
      !                ! set to j_mx_read (from .res file) for post processing code.
      
      IF ( SINGLE_FILE ) THEN
-        CALL read_solution( scl, DO_RESTART_FALSE, TRIM(input_file_name), DO_READ_ALL_VARS_TRUE )
+        CALL read_solution( scl, IC_restart, TRIM(input_file_name), DO_READ_ALL_VARS_TRUE )
         tmp = TRIM(output_file_name)
      ELSE
         WRITE(file_num_str,FILE_NUM_FMT) station_num
-        CALL read_solution( scl, DO_RESTART_FALSE, &
+        CALL read_solution( scl, IC_restart, &
              TRIM(input_file_name)// &
              generic_name(1:INDEX(generic_name//' ' , ' ')-1)//file_num_str//'.res',&
              DO_READ_ALL_VARS_TRUE )
@@ -82,9 +94,20 @@ PROGRAM res2vis
      
      n_var = SIZE(u_variable_names(:))     !
      n_var_i = 0                           ! all the variables considered to be real
+     IF (ADD_LEVEL) n_var_i = 1            ! level is added as integer
+     
+     IF( .NOT.ALLOCATED(u_variable_names_tmp) ) &
+          ALLOCATE( u_variable_names_tmp(n_var+n_var_i) )
+     u_variable_names_tmp(:) = ' '
+     u_variable_names_tmp(1:n_var) = u_variable_names(1:n_var)
+     IF (ADD_LEVEL) THEN
+        WRITE (u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
+        WRITE (u_variable_names_tmp(n_var+1), u_variable_names_fmt) 'Level   '
+     END IF
+     
      IF (.NOT.ALLOCATED(xx_c)) &
           ALLOCATE(xx_c(0:MAXVAL(nxyz(1:dim))))
-
+     
      WRITE (*,'("-------------------------------------------------")')
      DO i=1,n_var
         WRITE (*,'("MAXVAL(ABS(u_in (1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
@@ -108,7 +131,6 @@ PROGRAM res2vis
      DO i=1,n_var
         WRITE (*,'("MAXVAL(ABS(u_out(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
      END DO
-     !PRINT *, 'SAVE_TREE=', SAVE_TREE
 
 
      ! find maximum level of the data to visualize
@@ -124,8 +146,19 @@ PROGRAM res2vis
      ! ( this tree is the visualization tree,
      !   differrent from the tree for the inverse transform )
      
+
+     !--------------------------------------------------------------------------------------------------------
      ! this is a bug. CGNS does not like using the old tree.
-     SAVE_TREE = .FALSE.! a temporary fix, although still a faint memory problem exists inside write_amr_cgns
+     SAVE_TREE = .FALSE.
+     ! a temporary fix, although still a faint memory problem exists inside write_amr_cgns
+     ! NOTE: adding level as integer variable happens in aux_1, so it will not occur for SAVE_TREE=.TRUE.,
+     !       so a special subroutine will be required for that case as soon as that bug be fixed
+     IF (SAVE_TREE.AND.ADD_LEVEL) THEN
+        WRITE (*,'("------------------------------------------------------------------------------")')
+        WRITE (*,'("--WARNING, ADD_LEVEL implies .NOT.SAVE_TREE, check code1.f90:150 for details--")')
+        WRITE (*,'("------------------------------------------------------------------------------")')
+     END IF
+     !--------------------------------------------------------------------------------------------------------
 
 
      IF ( .NOT.SAVE_TREE ) &
@@ -139,9 +172,9 @@ PROGRAM res2vis
         xx_c(0:nxyz(i)) = xx(0:nxyz(i),i)
         CALL DB_amr_set_coordinates ( itmp, nxyz(i), i, xx_c )
      END DO
-     DO i=1,n_var
+     DO i=1,n_var+n_var_i
         CALL DB_amr_set_variable_name ( i, &
-             TRIM(ADJUSTL(u_variable_names(i))), LEN(TRIM(ADJUSTL(u_variable_names(i)))) )
+             TRIM(ADJUSTL(u_variable_names_tmp(i))), LEN(TRIM(ADJUSTL(u_variable_names_tmp(i)))) )
      END DO
 
      !CALL clean_id_DB(list_sig)
@@ -150,10 +183,11 @@ PROGRAM res2vis
      ! make the data non-periodic if EXPAND_DATA is true;
      ! filter high level nodes if required
      ! ( uses indx_DB and visualization tree,
-     !   last argument: store function values (0) or iwlt number (1) inside visualization tree )
+     !   fifth argument: store function values (0) or iwlt number (1) inside visualization tree
+     !   seventh argument: store level as integer ival[0] - used in res2vis                     )
      EXPAND_DATA = ANY(prd(1:dim).EQ.1)
      IF ((.NOT.SAVE_TREE).OR.EXPAND_DATA) &
-          CALL aux_1 ( n_var, prd, eps_max_level, db_j_max, 0, EXPAND_DATA )
+          CALL aux_1 ( n_var, prd, eps_max_level, db_j_max, 0, EXPAND_DATA, ADD_LEVEL )
 
      ! clear the memory after READ_SOLUTION
      ! ( last argument: store function values (0) or iwlt number (1) inside visualization tree
@@ -199,7 +233,7 @@ PROGRAM res2vis
           CALL DB_finalize
      
   END DO
-  DEALLOCATE (xx_c)
+  DEALLOCATE (xx_c, u_variable_names_tmp)
   
 END PROGRAM res2vis
 

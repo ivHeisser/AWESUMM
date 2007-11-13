@@ -298,8 +298,7 @@ CONTAINS
                   indx, indx, nwlt_in, nwlt_out,&
                   j_lev_in, j_lev_out, j_lev_in, j_lev_out, wlt_fmly, i_coef)
           END IF
-          PRINT *, MAXVAL(ABS(u_out(:,n_var_index(i))))
-       END IF
+        END IF
     END DO
 
   END SUBROUTINE c_wlt_trns_mask
@@ -4666,7 +4665,7 @@ CONTAINS
        END DO
     END IF
     
-    if(n_var_exact > 0) THEN
+    IF(n_var_exact > 0) THEN
        IF( ALLOCATED(u_ex) ) DEALLOCATE (u_ex)  
        ALLOCATE   (u_ex(1:nwlt,1:n_var_exact)) 
        u_ex = 0.0_pr
@@ -5248,7 +5247,55 @@ CONTAINS
 
   END SUBROUTINE release_memory_DB
 
-
+  
+!!$  !-------------------------------------------------------------------------------------------
+!!$  SUBROUTINE DB_interpolate_wrk (u, du, nwlt, n_var, &
+!!$       x_size, x, interpolation_order, var_size, var, res )
+!!$    ! Interpolation into array of points x(1:dim,1:x_size),
+!!$    ! where dim is the dimension and x_size is the number of points.
+!!$    ! Order of interpolation is to be provided (0-nearliest, 1-linear, etc).
+!!$    ! Result is to be returned as res(1:nvar,1:x_size),
+!!$    ! where var_size is the number of variables to interpolate for, whose global
+!!$    ! numbers (1..n_var) are to be provided in the array variables(1:var_size).
+!!$    INTEGER, INTENT (IN) :: nwlt, n_var, x_size, var_size   ! sizes
+!!$    INTEGER, INTENT (IN) :: interpolation_order             ! order: 0, 1, 3
+!!$    REAL(pr), INTENT(IN) :: u(1:nwlt, 1:n_var)              ! function
+!!$    REAL(pr), INTENT(IN) :: du(1:n_var,1:nwlt,1:dim)        ! derivatives
+!!$    REAL(pr), INTENT (IN) :: x(1:dim,1:x_size)              ! points to interpolate into
+!!$    INTEGER, INTENT (IN) :: var(1:var_size)                 ! variables to interpolate for
+!!$    REAL(pr), INTENT (OUT) :: res(1:var_size,1:x_size)      ! interpolation result
+!!$    INTEGER :: box(2**dim), &   ! bounding box
+!!$         point_number, &
+!!$         low_index(dim), &      ! index of low corner of the bounding box
+!!$         dd, &                  ! size of the box
+!!$         i,j,k
+!!$         
+!!$    LOGICAL :: box_not_complete
+!!$    
+!!$    DO point_number=1,x_size
+!!$       ! find index coordinates of the lower corner of the bounding box for each point
+!!$       CALL get_xx_index( x, low_index )
+!!$
+!!$       ! find complete box starting from j_lev level
+!!$       dd = 1
+!!$       box_not_complete = .TRUE.
+!!$       DO WHILE (box_not_complete)    ! test all larger boxes
+!!$          box_not_complete = .FALSE.
+!!$          DO i=1,2**dim               ! sweep box points
+!!$             coord = low_index
+!!$             DO j=1,dim
+!!$                
+!!$             END DO
+!!$          END DO
+!!$          dx = dx*2
+!!$       END DO
+!!$       
+!!$    END DO
+!!$    PRINT *, i_c
+!!$    STOP
+!!$    
+!!$  END SUBROUTINE DB_interpolate_wrk
+  
 END MODULE wlt_trns_mod
 !**************************************************************************
 ! End wavelet transform subroutines

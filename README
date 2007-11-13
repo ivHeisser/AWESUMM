@@ -14,6 +14,9 @@ To compile the code,
 	1) the appropriate databases to use:
 		db_wrk
 		db_lines
+		db_tree
+		db_tree1
+		db_treef (wlt_3d ONLY)
 	2) the appropriate cases to use:
 		TestCases/SmallVortexArrayTest1/case_small_vortex_array
 		TestCases/EllipticTest1/case_elliptic_poisson
@@ -27,6 +30,7 @@ To compile the code,
 		spectrum
 		spectrum_adaptive
 		vis
+		int
 		...
 
 To clean the object files only,

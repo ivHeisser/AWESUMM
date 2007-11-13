@@ -5,11 +5,11 @@
 
 
 /* --------------------- UNCLUDE PARTS --------------------- */
-#include"headvas.c"
-#include"lohpvas.c"
-#include"gausvas.c"
-#include"mdhpvas.c"
-#include"procvas.c"
+#include"headvas.cxx"
+#include"lohpvas.cxx"
+#include"gausvas.cxx"
+#include"mdhpvas.cxx"
+#include"procvas.cxx"
 /* --------------------- UNCLUDE PARTS --------------------- */
 
 

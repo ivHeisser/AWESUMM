@@ -48,7 +48,7 @@ CONTAINS
     REAL (pr) :: tke,  int_length
     REAL (pr) :: utmp, vtmp, wtmp
     REAL (pr) :: umag, mag, wmag, smag
-    REAL (pr) :: pi, pi2, div1
+    REAL (pr) :: pi_local, pi2, div1
     REAL (pr) :: temp, time
     REAL (pr) :: beta, gradient
 
@@ -90,21 +90,13 @@ CONTAINS
     INTEGER :: outputfileUNIT, count, ie_arr(1:dim), k_size
     INTEGER, ALLOCATABLE :: kav(:,:)
     COMPLEX, ALLOCATABLE :: res(:,:)
-    
-
-!!$    ! -----------------------------------------------------------------------------------------------------------
-!!$    ! -----------------------------------------------------------------------------------------------------------
-!!$    ! Please provide the correct variables for derivatives computing
-!!$    REAL (pr), ALLOCATABLE, DIMENSION (:,:,:) :: du, d2u
-!!$    INTEGER :: meth
-!!$    ! -----------------------------------------------------------------------------------------------------------
-!!$    ! -----------------------------------------------------------------------------------------------------------
+    REAL (pr), ALLOCATABLE :: du(:,:,:), d2u(:,:,:)
 
     !
     !   define mathematical constants
     !
-    pi=4.0_pr*atan(1.0_pr)
-    pi2=2.0_pr*pi
+    pi_local=4.0_pr*atan(1.0_pr)
+    pi2=2.0_pr*pi_local
 
     ! 
     ! 
@@ -188,20 +180,15 @@ CONTAINS
     !     -----------------------------------------
     !     calculate derivative statistics
     !     -----------------------------------------
-!!$    ! -----------------------------------------------------------------------------------------------------------
-!!$    ! -----------------------------------------------------------------------------------------------------------
-!!$    ! Please provide the correct subroutines for derivatives computing
+    ! -----------------------------------------------------------------------------------------------------------
+    ! -----------------------------------------------------------------------------------------------------------
 !!$    ALLOCATE ( du(1,nwlt,dim), d2u(1,nwlt,dim) )
-!!$    meth = 2
-!!$    IF ( TYPE_DB == DB_TYPE_WRK )THEN 
-!!$       CALL c_diff_fast( u, du(:,:,:), d2u(:,:,:), &           ! find 1st and 2nd deriviative of u
-!!$            j_lev, nwlt, meth, 11, &                           !
-!!$            1 , &                                              ! I have no idea what is this
-!!$            1,3 )                                              ! for variables 1..3 of u(:,1:3)
-!!$       
-!!$    ELSE !db
-!!$       
-!!$    END IF
+!!$    CALL c_diff_fast (u, du, d2u, j_lev, nwlt, HIGH_ORDER, 10, n_var, 1, n_var)
+!!$    DO i=1,n_var
+!!$       WRITE (*,'("   MAXVAL(ABS(u(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
+!!$       WRITE (*,'("   MAXVAL(ABS(du(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(du(i,1:nwlt,1:dim)))
+!!$    END DO
+    PRINT *, 'WARNING: initialization required for c_diff_fast. SKIPPING derivatives ...'
 
     ssdpvc = 0.0_pr
     scdpvc = 0.0_pr
@@ -230,9 +217,8 @@ CONTAINS
 !!$       END DO
 !!$    END DO
 !!$    DEALLOCATE ( du, d2u )
-!!$    ! Please provide the correct subroutines for derivatives computing
-!!$    ! -----------------------------------------------------------------------------------------------------------
-!!$    ! -----------------------------------------------------------------------------------------------------------
+    ! -----------------------------------------------------------------------------------------------------------
+    ! -----------------------------------------------------------------------------------------------------------
 
     duprime = sqrt(ssdpvc/3.0_pr)
     dduprime = sqrt(ssddpvc/3.0_pr)
@@ -283,8 +269,8 @@ CONTAINS
          write(*,'(''* Dissipation length scale: '', e12.5,32x,''*'')') ldiss
     
     !     Integral length scale
-    !int_length = pi/(2.0_pr*uprime**2) * (e11_1 + e12_1 + e13_1) / 3.0_pr
-    int_length = pi/(2.0_pr*uprime**2) * (e1_sum) / 3.0_pr
+    !int_length = pi_local/(2.0_pr*uprime**2) * (e11_1 + e12_1 + e13_1) / 3.0_pr
+    int_length = pi_local/(2.0_pr*uprime**2) * (e1_sum) / 3.0_pr
 
     if( print_stats ) &
          write(*,'(''* Integral length scale: '', e12.5,35x,''*'')') int_length

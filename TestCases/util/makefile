@@ -7,7 +7,7 @@ include $(TOP)makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 # Define rule to make f90 files
 %.o :: $(TOP)%.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
-%.cc.o : $(TOP)tree-c/%.cxx
+%.cc.o : $(TOP)C++/%.cxx
 	$(CC) $(CCFLAG) -c $< -o $@
 
 

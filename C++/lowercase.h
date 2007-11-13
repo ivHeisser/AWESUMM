@@ -27,6 +27,7 @@
 #define DB_DECLARE_GLOBALS db_declare_globals_
 #define DB_FINALIZE db_finalize_
 #define DB_GET_COORDINATES_BY_POINTER db_get_coordinates_by_pointer_
+#define DB_GET_FUNCTION_BY_JMAX_COORDINATES db_get_function_by_jmax_coordinates_
 #define DB_GET_FUNCTION_BY_POINTER db_get_function_by_pointer_
 #define DB_GET_ID_BY_POINTER db_get_id_by_pointer_
 #define DB_GET_IFUNCTION_BY_POINTER db_get_ifunction_by_pointer_
@@ -62,6 +63,7 @@
 #define DB_DECLARE_GLOBALS db_declare_globals
 #define DB_FINALIZE db_finalize
 #define DB_GET_COORDINATES_BY_POINTER db_get_coordinates_by_pointer
+#define DB_GET_FUNCTION_BY_JMAX_COORDINATES db_get_function_by_jmax_coordinates
 #define DB_GET_FUNCTION_BY_POINTER db_get_function_by_pointer
 #define DB_GET_ID_BY_POINTER db_get_id_by_pointer
 #define DB_GET_IFUNCTION_BY_POINTER db_get_ifunction_by_pointer

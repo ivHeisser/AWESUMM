@@ -20,6 +20,7 @@ SUPPORT_CGNS=YES
 CGNSLIBDIR = /usr/local/cgnslib_2.4/lib/
 CGNSINC = /usr/local/cgnslib_2.4/include/
 
+
 ############################
 # ABSOFT COMPILER
 # tst = $(ABSOFT)
@@ -61,26 +62,33 @@ LINKLIB =	-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 #FFLAGS     =       -traceback -check format -check bounds -check noarg_temp_created -extend_source  -cm -tpp7   -g   -Vaxlib  
 #F77FLAGS   =       -traceback -check format -check bounds -check noarg_temp_created -extend_source  -cm -tpp7   -g   -Vaxlib  
 
+LOCAL_COMPILE_MODE=3
 # ifc V 7.3
-#optimized without debugging
-# FFLAGS   =	-O3   -fpp -w95  -extend_source  -cm -tpp7 -xW  -Vaxlib -cpp
-# F77FLAGS =	-O3   -w95 -w90  -cm -tpp7 -xW -cpp -Vaxlib
-# CCFLAG   =	-O3   -DDATABASE_INTERFACE_LOWERCASE  -DDATABASE_APPEND_UNDERSCORE
-#
-#optimize, debug, profile
-# FFLAGS   =	-O3 -pg   -fpp -w95 -extend_source -cm -tpp7 -Vaxlib -cpp
-# F77FLAGS =	-O3 -pg   -w95 -w90 -cm -tpp7 -Vaxlib -cpp
-# CCFLAG   =	-O3 -pg   -unroll3 -tpp7 -DDATABASE_INTERFACE_LOWERCASE
-#
-#unoptimized with debugging
-#FFLAGS   =         -w95  -extend_source  -cm -tpp7  -O0 -g   -Vaxlib  -C -cpp 
-#F77FLAGS   =       -w95 -w90 -cm -tpp7   -g -tpp7 -O0 -Vaxlib -C -cpp
-#
-#extra run time checks
- FFLAGS   =	-O0 -g   -fpp -w95 -extend_source -cm -tpp7 -xW -Vaxlib -cpp -check noarg_temp_created #-CB
- F77FLAGS =	-O0 -g   -w95 -w90 -cm -tpp7 -xW -cpp -check noarg_temp_created
- CCFLAG   =	-O0 -g	-DDATABASE_INTERFACE_LOWERCASE  -DDATABASE_APPEND_UNDERSCORE -DEBUG_SAFE #-DEBUG1 # -DEBUG_READ -DEBUG_WRITE
-
+ifeq ($(LOCAL_COMPILE_MODE),0)
+  #optimized without debugging
+  FFLAGS   =	-O3   -fpp -w95  -extend_source  -cm -tpp7 -xW  -Vaxlib -cpp
+  F77FLAGS =	-O3   -w95 -w90  -cm -tpp7 -xW -cpp -Vaxlib
+  CCFLAG   =	-O3   -unroll3 -tpp7 -DDATABASE_INTERFACE_LOWERCASE  -DDATABASE_APPEND_UNDERSCORE
+else
+ifeq ($(LOCAL_COMPILE_MODE),1)
+  #optimize, debug, profile
+  FFLAGS   =	-O3 -g -pg   -fpp -w95 -extend_source -cm -tpp7 -Vaxlib -cpp
+  F77FLAGS =	-O3 -g -pg   -w95 -w90 -cm -tpp7 -Vaxlib -cpp
+  CCFLAG   =	-O3 -g -pg   -unroll3 -tpp7 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
+else
+ifeq ($(LOCAL_COMPILE_MODE),2)
+  #unoptimized with debugging
+  FFLAGS   =    -w95  -extend_source  -cm -tpp7  -O0 -g   -Vaxlib  -C -cpp 
+  F77FLAGS =    -w95 -w90 -cm -tpp7   -g -tpp7 -O0 -Vaxlib -C -cpp
+  CCFLAG   =    -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -DEBUG_SAFE
+else
+ifeq ($(LOCAL_COMPILE_MODE),3)
+  #extra run time checks
+  FFLAGS   =	-O0 -g   -fpp -w95 -extend_source -cm -tpp7 -xW -Vaxlib -cpp -check noarg_temp_created 
+  F77FLAGS =	-O0 -g   -w95 -w90 -cm -tpp7 -xW -cpp -check noarg_temp_created
+  CCFLAG   =	-O0 -g	-DDATABASE_INTERFACE_LOWERCASE  -DDATABASE_APPEND_UNDERSCORE -DEBUG_SAFE #-DEBUG1 # -DEBUG_READ -DEBUG_WRITE
+else
+  $(error wrong LOCAL_COMPILE_MODE marker)
 #just debugging
 #FFLAGS   =      -w95  -extend_source  -cm  -xW -O0  -g -cpp     
 #
@@ -96,6 +104,11 @@ LINKLIB =	-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 #-nolib_inline 
 # -ip_no_inlining #no ip inline
 # compiler flag to force real size  8 bytes
+endif
+endif
+endif
+endif
+
 RSIZE8 =  -r8 
 
 
