@@ -2,15 +2,16 @@
 # (Must use gnu make)
 #
 # Calling arguments:
-# DB  which database routines to use
-# CASE which case to link to
+# DB   - which database routines to use
+# CASE - which case to link to
+# NP   - number of processors to use: 1(default), many otherwise.
 #
 # Example call:
-# gmake DB=db_wrk CASE=case_isoturb_timeint_cn wlt_3d
-# gmake DB=db_wrk CASE=case_isoturb_Lagrangian_Mdl wlt_3d
-# gmake DB=db_lines CASE=case_isoturb_timeint_cn wlt_3d
-# With Debuging turned on
-# gmake DB=db_lines CASE=case_isoturb_Lagrangian_Mdl.DeltaMij DEBUG=YES wlt_3d
+#   gmake DB=db_wrk CASE=TestCases/EllipticTest1/case_elliptic_poisson wlt_3d
+#   gmake DB=db_lines CASE=WorkCases/NASA/dns_module wlt_3d
+#   gmake DB=db_tree CASE=TestCases/SmallVortexArrayTest1/case_small_vortex_array NP=2_or_more wlt_3d
+# With Debuging turned on:
+#   gmake DB=db_lines CASE=case_isoturb_Lagrangian_Mdl.DeltaMij DEBUG=YES wlt_3d
 #
 # Running Test Cases:
 # gmake tests
@@ -50,11 +51,13 @@ endif
 %.cc.o : C++/%.cxx
 	$(CC) $(CCFLAG) -c $< -o $@
 
-# database related flags to be passed to the makefiles in subdirectories
+# Database related flags to be passed to the makefiles in subdirectories
 #  db_tree is the default one for visualization and other postprocessing
-#  which will initialize db_tree regardless of the main database used
+#  which will initialize db_tree regardless of the main database used.
+# Providing NP=1 as gmake parameter will set the default single processor mode.
 DBEXTRAFLAG =
 CC_OBJ = tree.cc.o interface.cc.o amr.cc.o
+MULTIPROC = 0
 
 #
 # Get data structure type compiling from command line arg
@@ -85,6 +88,12 @@ ifeq ($(DB),db_tree)
 CC_OBJ = tree.cc.o interface.cc.o amr.cc.o
 DATA_STRUCT_SPECIFIC_WLT = db_tree.o wavelet_3d_tree.o $(CC_OBJ)
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o wavelet_3d_tree_vars.o
+
+ifdef NP
+ifneq ($(NP),1)
+MULTIPROC=1
+endif
+endif
 theDB:
 	@echo 'DB is defined: ' $(DB)
 else
@@ -124,7 +133,11 @@ endif
 endif
 endif
 
-# set DB related flags
+# set DB related flag DBEXTRAFLAG and set MPI library link path
+ifeq ($(MULTIPROC),1)
+FFLAGS += -DMULTIPROC $(MPIINC)
+LINKLIB += $(MPILIB)
+endif
 CCFLAG += $(DBEXTRAFLAG)
 FFLAGS += $(DBEXTRAFLAG)
 
@@ -183,7 +196,7 @@ OBJ  	=       ${SHARED_OBJ} \
 		$(CASE).o \
 		${EOBJ} io.cc.o io_3d.o \
 		default_util.o time_int_cn.o read_data_wray.o read_init.o \
-		time_int_krylov_3d.o wlt_3d_main.o 
+		time_int_krylov_3d.o parallel.o wlt_3d_main.o 
 
 ifndef LIB_LAPACK
 LAPACK_OBJ = zgetri.o zgetrf.o  r1mach.o needblas.o gaussq.o dtrsm.o \
@@ -282,7 +295,7 @@ vis: theDB
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
         "DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
 	"CASE=$(CASE)" \
-	"DBEXTRAFLAG=$(DBEXTRAFLAG)" "CC_OBJ=$(CC_OBJ)")
+	"DBEXTRAFLAG=$(DBEXTRAFLAG)" "CC_OBJ=$(CC_OBJ)" "MULTIPROC=$(MULTIPROC)")
 int: theDB
 	(cd  post_process/interpolation; gmake "ENDIENNESS=$(ENDIENNESS)" \
         "DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \

@@ -38,7 +38,7 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		${EOBJ} io.cc.o io_3d.o \
 		tll_tree.cc.o \
                 fft1.o wlt_xxx.o parameters.local.o ft_aux.o turb_stats.local.o bins.o
-#		tree.cc.o interface.cc.o  tll_tree.cc.o amr.cc.o
+
 
 ifeq ($(LINK),$(FC))
    LINKFLAGS:=${FFLAGS}
@@ -46,8 +46,13 @@ else
    LINKFLAGS:=${CCFLAG}
 endif
 
-c_wlt_turbstats.$(DB).out : $(OBJ)  c_wlt_turbstats.local.o
-	$(LINK) $(LINKFLAGS) $(OBJ) c_wlt_turbstats.local.o $(LINKLIB) -o c_wlt_turbstats.$(DB).out
+
+EXEC = $(TOP)$(dir ${CASE})/c_wlt_turbstats_adaptive_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
+
+all: $(OBJ)  c_wlt_turbstats.local.o
+	$(LINK) $(LINKFLAGS) $(OBJ) c_wlt_turbstats.local.o $(LINKLIB) -o $(EXEC)
+
+
 
 user_case.PARAMS.o: $(TOP)$(CASE).PARAMS.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
@@ -69,5 +74,5 @@ ft_aux.o: $(TOP)fft/adaptive/ft_aux.f90 parameters.local.o
 clean:
 	@\rm -rf $(CLEANFLS)
 distclean: clean
-	@\rm -rf  c_wlt_turbstats.*.out *~ test_in/*~
+	@\rm -rf  *~ test_in/*~
 

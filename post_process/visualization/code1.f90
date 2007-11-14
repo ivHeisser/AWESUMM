@@ -14,7 +14,8 @@ PROGRAM res2vis
   USE io_3D_vars                ! DO_READ_ALL_VARS_TRUE
   USE wlt_vars                  ! dim, j_lev, j_mx
   USE code_aux
-  USE debug_vars  ! debug_level
+  USE debug_vars                ! debug_level
+  USE parallel                  ! MPI related subroutines
 
 #if ((TREE_VERSION == 2) || (TREE_VERSION == 3))
     USE tree_database_f      ! use Fortran database instead of C/C++ tree
@@ -56,9 +57,10 @@ PROGRAM res2vis
   !                    !  in old read_solution it has to be passed as an argument
 
   
-  !
-  !-- Read command line arguments
-  !
+  CALL parallel_init
+
+  ! Read command line arguments
+  ! MPI: Each processor will read the same input files
   IF( iargc() < 2 ) THEN
      CALL usage_res2vis
   ELSE
@@ -68,17 +70,17 @@ PROGRAM res2vis
           eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL)
   END IF
   
-  !
-  !-- Loop through each data file
-  !
   
+  ! Loop through each data file
   DO station_num = begin_station_num, end_station_num, step_station_num
      
-     PRINT *, 'Process station_num ',station_num
+     IF (par_rank.EQ.0) &
+          PRINT *, 'Process station_num ',station_num
      
      j_mx      = 0    ! must be zero so that in read_solution if it is still zero it will be
      !                ! set to j_mx_read (from .res file) for post processing code.
      
+     ! MPI: Each processor will read the same input files
      IF ( SINGLE_FILE ) THEN
         CALL read_solution( scl, IC_restart, TRIM(input_file_name), DO_READ_ALL_VARS_TRUE )
         tmp = TRIM(output_file_name)
@@ -234,6 +236,7 @@ PROGRAM res2vis
      
   END DO
   DEALLOCATE (xx_c, u_variable_names_tmp)
+  CALL parallel_finalize
   
 END PROGRAM res2vis
 

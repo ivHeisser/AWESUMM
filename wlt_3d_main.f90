@@ -58,6 +58,7 @@ PROGRAM wavelet_transform
   USE read_netcdf_mod
   USE field
   USE default_mod
+  USE parallel              ! MPI related subroutines
   !USE db_mod !TEST ONLY
   !the following directive is necessary on unpatched absoft compiler so it will release memory.
   ! See also call release_cache() at end of main loop
@@ -114,12 +115,12 @@ PROGRAM wavelet_transform
   LOGICAL :: foundtst !TEST
   INTEGER :: i1(1), num1_tmp, flag
 
-    !------------ arrays used for indx_DB --------------------
-    INTEGER :: j_df, wlt_type, face_type
-    INTEGER, DIMENSION(0:3) :: i_p
-    REAL (pr), ALLOCATABLE :: u_test(:,:)
-    !-----------   DB specific variables -------------------------------
-
+  !------------ arrays used for indx_DB --------------------
+  INTEGER :: j_df, wlt_type, face_type
+  INTEGER, DIMENSION(0:3) :: i_p
+  REAL (pr), ALLOCATABLE :: u_test(:,:)
+  !-----------   DB specific variables -------------------------------
+  
 !!$  REAL (pr) :: r1, r2, ar1(3), ar2(3)
 !!$  r1 = SQRT(2.0_pr)
 !!$  r2 = 0.5_pr * r1
@@ -137,10 +138,9 @@ PROGRAM wavelet_transform
 !!$  STOP
 
 
- OPEN(1,file='test.dat',STATUS="UNKNOWN",FORM="UNFORMATTED")
- tmp = sqrt(2.0_pr)
- write(1) tmp
- CLOSE(1)
+  ! initialize parallel module
+  CALL parallel_init
+
 
   !
   ! initialize variables
@@ -1175,10 +1175,10 @@ PROGRAM wavelet_transform
 
      first_loop_after_restart = .FALSE. ! reset flag
      first_time_integration_iter = .FALSE. ! reset flag
- 
+     
      IF( BTEST(debug_level,0) ) THEN        ! print statistics from MAIN
         PAUSE
-	 END IF
+     END IF
      !
      ! The following call is needed on unpatched absoft compiler to make it release memory
      !
@@ -1208,6 +1208,7 @@ PROGRAM wavelet_transform
   DEALLOCATE (u, x)
 
   CALL release_memory_DB
+  CALL parallel_finalize
 
 END PROGRAM wavelet_transform
 
