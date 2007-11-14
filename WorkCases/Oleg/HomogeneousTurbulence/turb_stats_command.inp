@@ -1,14 +1,14 @@
 #   General input format
 file_name 		= 'SCALES_LDM_Nu0.14.test.db_tree'  # base input file name
 begin_station_num 	= 0
-end_station_num		= 0
+end_station_num		= 3
 eps_post 		= 0.0
 eps_sim	 		= 0.43
 viscosity 		= 0.140
 Kmax			= 1
 
 #  For use by daptive spectra calculation
-NUMBER_OF_BINS = 64              # of shells in wavenumber space'
+NUMBER_OF_BINS = 1024              # of shells in wavenumber space'
 MIN_POINTS_PER_BIN = 10         #  minimum # of points in wavenumber space per shell
 MAX_POINTS_PER_BIN = 5000        #  maximum # of points in wavenumber space per shell
 PERCENT_OF_POINTS_PER_BIN = 0.05  # percentage of points in wavenumber space per shell
