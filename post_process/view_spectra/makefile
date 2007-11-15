@@ -45,11 +45,13 @@ endif
 
 
 EXEC = $(TOP)$(dir ${CASE})/c_wlt_turbstats_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
+EXEC2 = $(TOP)$(dir ${CASE})/c_wlt_turbstats_time_average_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 
-all: $(OBJ) c_wlt_turbstats.local.o
+all: c_wlt_turbstats c_wlt_turbstats_time_average
+c_wlt_turbstats: $(OBJ) c_wlt_turbstats.local.o
 	$(LINK) $(LINKFLAGS) $(OBJ) c_wlt_turbstats.local.o $(LINKLIB) -o $(EXEC)
-
-
+c_wlt_turbstats_time_average: $(OBJ) stats_timeavg.local.o
+	$(LINK) $(LINKFLAGS) $(OBJ) stats_timeavg.local.o $(LINKLIB) -o $(EXEC2)
 
 #c_wlt_turbstats.levfilt.out: $(OBJ) c_wlt_turbstats.levfilt.o
 #	$(LINK) $(LINKFLAGS) $(OBJ) c_wlt_turbstats.levfilt.o $(LINKLIB) -o c_wlt_turbstats.levfilt.out
