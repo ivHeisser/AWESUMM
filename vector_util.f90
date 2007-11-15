@@ -153,57 +153,41 @@ SUBROUTINE Sij( u, nlocal, s, smod, traceless )
   INTEGER,    INTENT (IN) :: nlocal
   REAL (pr), DIMENSION (1:nlocal,1:dim) , INTENT (IN) :: u
   LOGICAL :: traceless
-  REAL (pr), DIMENSION (1:nlocal,6) , INTENT (OUT):: s
+  REAL (pr), DIMENSION (1:nlocal,2*dim) , INTENT (OUT):: s
   REAL (pr), DIMENSION (1:nlocal) , INTENT (OUT):: smod
 
-  REAL (pr), DIMENSION (1:nlocal,dim) ::du, d2u
+  REAL (pr), DIMENSION (dim,1:nlocal,dim) ::du, d2u
   REAL (pr), DIMENSION (1:nlocal) :: trace
 
   INTEGER, PARAMETER :: meth=1 ! used meth=1 to match calc_vort()
-  INTEGER :: i
+  INTEGER :: i,j,k, idim
   
 
-  
-  ! du/dxi
-  CALL c_diff_fast (u(:,1), du, d2u, j_lev, nlocal ,meth, 10, 1, 1, 1)
-  
-  s(:,1) = du(:,1) ! s_11
-  s(:,4) = du(:,2) ! s_12
-  IF(dim==3) s(:,5) = du(:,3) ! s_13
+  ! dui/dxj
+  CALL c_diff_fast (u, du, d2u, j_lev, nlocal ,meth, 10, dim, 1, dim)
 
-  ! dv/dxi
-  CALL c_diff_fast (u(:,2), du, d2u, j_lev, nlocal ,meth, 10, 1, 1, 1)
+  k = 0
+  DO i = 1, dim
+     s(:,i) = du(i,:,i) ! s_ii
+	 DO j = i+1, dim
+		k= k + 1
+		s(:,k) = 0.5_pr * ( du(i,:,j) + du(j,:,i) ) ! 0.5* (s_ij + s_ji)
+     END DO
+  END DO
   
-  s(:,2) = du(:,2) ! s_22
-  s(:,4) = 0.5_pr * ( s(:,4) + du(:,1) ) ! 0.5* (s_12 + s_21)
-  IF(dim==3) s(:,6) = du(:,3) ! s_23
- 
-  ! dw/dxi
-  IF(dim==3) THEN
-     CALL c_diff_fast (u(:,3), du, d2u, j_lev, nlocal ,meth, 10, 1, 1, 1)
-  
-     s(:,3) = du(:,3) ! s_33
-     s(:,5) = 0.5_pr * ( s(:,5) + du(:,1) ) ! 0.5* (s_13 + s_31)
-     s(:,6) = 0.5_pr * ( s(:,6) + du(:,2) ) ! 0.5* (s_23 + s_32)
-  END IF
-
-
   !
   ! Subtract trace 
   ! only makes sense in dim=3 case
   !
-  IF(traceless) THEN	
-     DO i=1,nlocal
-        trace(i) = (s(i,1) + s(i,2) + s(i,3)) /3.0_pr
-        s(i,1:3) = s(i,1:3) - trace(i)
-     END DO
+  IF(traceless) THEN
+     Smod = SUM( s(:,1:dim), DIM=2 ) / REAL(dim,pr) ! trace
+     DO idim = 1, dim	
+        s(:,idim) = s(:,idim) - Smod ! makes it traceless
+	 END DO
   END IF
 
-  DO i=1,nlocal
-     Smod(i) =  SQRT( &
-          2.0_pr *( s(i,1)*s(i,1) + s(i,2)*s(i,2) + s(i,3)*s(i,3) ) + &
-          4.0_pr *( s(i,4)*s(i,4) + s(i,5)*s(i,5) + s(i,6)*s(i,6) ) )
-  END DO
+  Smod =  SQRT( 2.0_pr*SUM( s(:,1:dim)**2, DIM=2) + &
+	                  4.0_pr*SUM( s(:,dim+1:2*dim)**2, DIM=2) )
  
   !debug
   IF( BTEST(debug_level,1) ) THEN

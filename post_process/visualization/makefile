@@ -13,6 +13,12 @@ endif
 FFLAGS += $(DBEXTRAFLAG)
 CCFLAG += $(DBEXTRAFLAG)
 
+# Set MPI related flags
+ifeq ($(MULTIPROC),1)
+FFLAGS += -DMULTIPROC $(MPIINC)
+LINKLIB += $(MPILIB)
+endif
+
 # Define rule to make f90 files
 %.o : $(TOP)%.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
@@ -34,7 +40,7 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		additional_nodes.o \
 		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
                 wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
-		${EOBJ} io.cc.o io_3d.o \
+		parallel.o ${EOBJ} io.cc.o io_3d.o \
 		$(CC_OBJ) db_tree_vars.o code_aux.o code1.o
 
 EXEC = $(TOP)$(dir ${CASE})/res2vis_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out

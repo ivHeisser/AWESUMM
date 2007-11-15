@@ -1,7 +1,6 @@
 MODULE spectra_module
   USE debug_vars
 
-
 CONTAINS
 
   !
@@ -126,6 +125,7 @@ CONTAINS
   !
   SUBROUTINE print_spectra2(u,v,w,afilename,n1,n2,n3,the_tke,the_tdiss)
     USE fft_module
+	USE wlt_vars
     IMPLICIT NONE
 
     INTEGER           , INTENT(IN)    :: n1,n2,n3
@@ -151,6 +151,7 @@ CONTAINS
     DO j = 1,max_waven
        WRITE (spectrafile,*) j,' ',enrg(j),' ',diss(j)
     ENDDO
+
     CLOSE(spectrafile)
 
   END SUBROUTINE print_spectra2

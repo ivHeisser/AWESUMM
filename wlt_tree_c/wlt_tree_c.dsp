@@ -70,7 +70,7 @@ LINK32=link.exe
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE F90 /check:bounds /compile_only /dbglibs /debug:full /nologo /traceback /warn:argument_checking /warn:nofileopt
-# ADD F90 /browser /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt
+# ADD F90 /browser /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt
 # SUBTRACT F90 /check:arg_temp_created /check:noflawed_pentium /check:overflow /check:underflow /fpscomp:symbols /warn:unused
 # ADD BASE CPP /nologo /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /GZ /c
 # ADD CPP /nologo /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /FR /YX /FD /GZ /c
@@ -192,6 +192,7 @@ NODEP_F90_DB_TR=\
 SOURCE=..\db_tree_vars.f90
 DEP_F90_DB_TRE=\
 	".\Debug\precision.mod"\
+	".\Debug\user_case_db.mod"\
 	
 # End Source File
 # Begin Source File
@@ -664,16 +665,8 @@ SOURCE=..\fft\spectra.f90
 DEP_F90_SPECT=\
 	".\Debug\debug_vars.mod"\
 	".\Debug\fft_module.mod"\
+	".\Debug\wlt_vars.mod"\
 	
-
-!IF  "$(CFG)" == "wlt_tree_c - Win32 Release"
-
-!ELSEIF  "$(CFG)" == "wlt_tree_c - Win32 Debug"
-
-# ADD F90 /optimize:0
-
-!ENDIF 
-
 # End Source File
 # Begin Source File
 

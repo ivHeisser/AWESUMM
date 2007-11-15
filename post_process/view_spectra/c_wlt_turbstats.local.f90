@@ -13,6 +13,7 @@ PROGRAM wavelet_interpolation
   USE misc_vars
   USE io_3D_vars
   USE wlt_vars
+  USE input_file_reader
   IMPLICIT NONE
 
   !--Wavelet transform variables
@@ -48,32 +49,30 @@ PROGRAM wavelet_interpolation
 
   ! READ ARGUMENTS from stdin
   !----------- inputs
-  PRINT *,'Base input file name:'
-  READ (*,'(A64)')    file_gen
-  PRINT *,'begin_station_num:'
-  READ (*,*)   begin_station_num
-  PRINT *,'end_station_num:'
-  READ (*,*)   end_station_num
-  PRINT *,'eps_post:'
-  READ (*,*)   eps_post
-  PRINT *,'eps_sim:'
-  READ (*,*)   eps_sim
-  PRINT *,'viscosity'
-  READ (*,*)   viscosity
-!!$
-!!$  ! DEBUG
-!!$  !file_gen='small2'
-!!$  file_gen='tst669.gdm.db_wrk'
-!!$  begin_station_num=0
-!!$  end_station_num=0
-!!$  eps_post=0.0
-!!$  eps_sim=0.1
-!!$  viscosity=0.1
+ 
+  CALL read_command_line_input
 
-  PRINT *, 'file_gen: ',file_gen
-  PRINT *, 'eps_sim',eps_sim 
-  PRINT *, 'eps_post',eps_post 
+  call start_reader(TRIM(file_name))      ! initialize general file reader
 
+  call input_string ('file_name',file_gen,'stop', &
+         '  base file name')
+
+  call input_integer ('begin_station_num',begin_station_num,'stop', &
+         '  begin_station_num')
+
+  call input_integer ('end_station_num',end_station_num,'stop', &
+         '  end_station_num')
+
+  call input_real ('eps_post',eps_post,'stop', &
+         '  post-processing threshold value')
+
+  call input_real ('eps_sim',eps_sim,'stop', &
+         '  simulation threshold value')
+
+  call input_real ('viscosity',viscosity,'stop', &
+         '  viscosity')
+
+  call stop_reader           ! clean reader's memory
   !
   !-- First open the first data file and find out if it is 3D or 2D
   PRINT *,'FILE_NUM_FMT',FILE_NUM_FMT

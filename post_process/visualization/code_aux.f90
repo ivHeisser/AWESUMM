@@ -295,6 +295,7 @@ CONTAINS
     USE sizes                     ! nwlt
     USE field                     ! u
     USE wlt_trns_vars             ! indx_DB
+    USE parallel
 
     INTEGER, INTENT(IN) :: n_var, &                                   ! number of variables
          prd_old(1:dim)                                               ! *.res file periodicity
@@ -306,9 +307,12 @@ CONTAINS
          j_max_to_consider
 
     IF (eps_num.GT.n_var) THEN
-       WRITE (*,'("Requested treshold for the variable ",I5)') eps_num
-       WRITE (*,'("although the total number of variables is ",I5)') n_var
-       WRITE (*,'("Terminating ...")')
+       IF (par_rank.EQ.0) THEN
+          WRITE (*,'("Requested treshold for the variable ",I5)') eps_num
+          WRITE (*,'("although the total number of variables is ",I5)') n_var
+          WRITE (*,'("Terminating ...")')
+       END IF
+       CALL parallel_finalize
        STOP 1
     END IF
 
@@ -373,36 +377,41 @@ CONTAINS
   ! PUBLIC
   ! print usage message
   SUBROUTINE usage_res2vis
-    WRITE (*,'("Usage: res2vis [OPTIONS] [IN_FILE] [OUT_FILE]")')
-    WRITE (*,'("       res2vis [OPTIONS] [IN_DIR] [IN_FILE] [OUT_DIR] [STATION_BEGIN] [STATION_END] [STEP]")')
-    WRITE (*,'("Data options:")')
-    WRITE (*,'("  -t                     apply inverse wavelet transform to show the data values")')
-    WRITE (*,'("                         (wavelet coefficients are displayed by default)")')
-    WRITE (*,'("  -i                     use integer space coordinates, according to the mesh")')
-    WRITE (*,'("                         (coordinates are real by default)")')
-    WRITE (*,'("  -g                     output wavelet level as an additional variable")')
-    WRITE (*,'("Output formats:")')
-    WRITE (*,'("  -v                     VTK file (default)")')
-    WRITE (*,'("  -p                     plot3D files")')
-    WRITE (*,'("  -c                     CGNS file")')
-    WRITE (*,'("Additional output formats:")')
-    WRITE (*,'("  -a                     VTK, plot3D: the output file is ASCII (binary by default)")')
-    WRITE (*,'("  -r                     VTK, CGNS:   use tetrahedra (blocks will be written by default)")')
-    WRITE (*,'("Additional filtering, before the transform:")')
-    WRITE (*,'("  -e  threshold_value  number_of_variable_for_threshold")')
-    WRITE (*,'("  -l  maximum_level_to_use")')
-    WRITE (*,'("Files:")')
-    WRITE (*,'("  input_result_file  output_filename")')
-    WRITE (*,'("  input_directory  generic_input_filename  output_directory  first_station  last_station  step")')
-    WRITE (*,'("Example:")')
-    WRITE (*,'("  res2vis -vpa -e 0.15 4 ../res/input.0001.res  out")')
-    WRITE (*,'("    produce both VTK and plot3D ASCII files (out.vtk, out.q, out.xyz)")')
-    WRITE (*,'("    and the data will be filtered by applying the threshold 0.15 ")')
-    WRITE (*,'("    to the variable number 4 of the result file,")')
-    WRITE (*,'("  res2vis res/ in. ./ 0 6 3 -t")')
-    WRITE (*,'("    writes data as VTK files (in.0000.vtk, in.0003.vtk, in.0006.vtk)")')
-    WRITE (*,'("    into the current directory for each of the input file from the directory ./res/")')
-    WRITE (*,'("    (in.0000.res, in.0003.res, in.0006.res) ")')
+    USE parallel
+    IF (par_rank.EQ.0) THEN
+       WRITE (*,'("Usage: res2vis [OPTIONS] [IN_FILE] [OUT_FILE]")')
+       WRITE (*,'("       res2vis [OPTIONS] [IN_DIR] [IN_FILE] [OUT_DIR] [STATION_BEGIN] [STATION_END] [STEP]")')
+       WRITE (*,'("       [mpirun -np [N_PROC]] res2vis ...")')
+       WRITE (*,'("Data options:")')
+       WRITE (*,'("  -t                     apply inverse wavelet transform to show the data values")')
+       WRITE (*,'("                         (wavelet coefficients are displayed by default)")')
+       WRITE (*,'("  -i                     use integer space coordinates, according to the mesh")')
+       WRITE (*,'("                         (coordinates are real by default)")')
+       WRITE (*,'("  -g                     output wavelet level as an additional variable")')
+       WRITE (*,'("Output formats:")')
+       WRITE (*,'("  -v                     VTK file (default)")')
+       WRITE (*,'("  -p                     plot3D files")')
+       WRITE (*,'("  -c                     CGNS file")')
+       WRITE (*,'("Additional output formats:")')
+       WRITE (*,'("  -a                     VTK, plot3D: the output file is ASCII (binary by default)")')
+       WRITE (*,'("  -r                     VTK, CGNS:   use tetrahedra (blocks will be written by default)")')
+       WRITE (*,'("Additional filtering, before the transform:")')
+       WRITE (*,'("  -e  threshold_value  number_of_variable_for_threshold")')
+       WRITE (*,'("  -l  maximum_level_to_use")')
+       WRITE (*,'("Files:")')
+       WRITE (*,'("  input_result_file  output_filename")')
+       WRITE (*,'("  input_directory  generic_input_filename  output_directory  first_station  last_station  step")')
+       WRITE (*,'("Example:")')
+       WRITE (*,'("  res2vis -vpa -e 0.15 4 ../res/input.0001.res  out")')
+       WRITE (*,'("    produce both VTK and plot3D ASCII files (out.vtk, out.q, out.xyz)")')
+       WRITE (*,'("    and the data will be filtered by applying the threshold 0.15 ")')
+       WRITE (*,'("    to the variable number 4 of the result file,")')
+       WRITE (*,'("  res2vis res/ in. ./ 0 6 3 -t")')
+       WRITE (*,'("    writes data as VTK files (in.0000.vtk, in.0003.vtk, in.0006.vtk)")')
+       WRITE (*,'("    into the current directory for each of the input file from the directory ./res/")')
+       WRITE (*,'("    (in.0000.res, in.0003.res, in.0006.res) ")')
+    END IF
+    CALL parallel_finalize
     STOP 1
   END SUBROUTINE usage_res2vis
   
@@ -411,55 +420,59 @@ CONTAINS
   ! PUBLIC
   ! print usage message
   SUBROUTINE usage_int
-    WRITE (*,'("Usage: int [OPTIONS] [.RES_FILE] [.REN_FILE]")')
-    WRITE (*,'("Data options:")')
-    WRITE (*,'("  -w                   do not apply inverse transform, show coefficients only")')
-    WRITE (*,'("                         (the default is to show the real values after the inverse transform)")')
-    WRITE (*,'("  -i                   use integer space coordinates, according to the mesh")')
-    WRITE (*,'("                         (coordinates are real by default)")')
-    WRITE (*,'("")')
-    WRITE (*,'("  -p MODE              preprocessing mode:")')
-    WRITE (*,'("                         0 - direct, no preprocessing")')
-    WRITE (*,'("                         1 - preprocess uniform grid")')
-    WRITE (*,'("                         2 - preprocess nonuniform grid")')
-    WRITE (*,'("                         3 - (default MODE) preprovess .res -> .ren for the volume renderer")')
-    WRITE (*,'("")')
-    WRITE (*,'("  -v NUM               create .ren file for that variable:")')
-    WRITE (*,'("                         .ren file is created for a single scalar variable")')
-    WRITE (*,'("                         default value of NUM is 1")')
-    WRITE (*,'("")')
-    WRITE (*,'("  -o ORDER             interpolation order:")')
-    WRITE (*,'("                         0 - (default ORDER) linear")')
-    WRITE (*,'("                         1 - 3-rd order")')
-    WRITE (*,'("                         ")')
-    WRITE (*,'("  -d FLAG              user provided input flag:")')
-    WRITE (*,'("                         0 - user provided format")')
-    WRITE (*,'("                         1 - RES_IO format")')
-    WRITE (*,'("                         2 - dedug: predefined diagonal with array file writing/reading")')
-    WRITE (*,'("                         3 - debug: predefined diagonal without using array file")')
-    WRITE (*,'("                         4 - (default FLAG) no input, preprocess for rendering only")')
-    WRITE (*,'("")')
-    WRITE (*,'("  -f ARRAY_FILE        filename for the user provided array of points to interpolate into")')
-    WRITE (*,'("")')
-    WRITE (*,'("Additional options:")')
-    WRITE (*,'("  -e EPSILON NUM       threshold filtering, before the transform:")')
-    WRITE (*,'("                         EPSILON - real threshold value")')
-    WRITE (*,'("                         NUM     - number of the variable to threshold for")')
-    WRITE (*,'("  -l LEVEL             maximum level filtering, before the transform:")')
-    WRITE (*,'("                         LEVEL   - the maximum level to use")')
-    WRITE (*,'("")')
-    WRITE (*,'("Example:")')
-    WRITE (*,'("  int -e 0.15 4 ../res/input.0001.res out.ren -v 2")')
-    WRITE (*,'("    The data will be filtered by applying the threshold 0.15 to the")')
-    WRITE (*,'("    variable #4 of .res file. For the variable #2 create out.ren")')
-    WRITE (*,'("    file for the future use with volume renderer.")')
-    WRITE (*,'("    ")')
-    WRITE (*,'("  int ../res/input.0001.res -p 2 -d 1 -f array.dat")')
-    WRITE (*,'("    Interpolate the real values for the variables and into the points")')
-    WRITE (*,'("    as given in the file array.dat written in RES_IO format.")')
-    WRITE (*,'("    Preprocess data before the interpolation for the")')
-    WRITE (*,'("    general case of nonuniform grid.")')
-    WRITE (*,'("    ")')
+    USE parallel
+    IF (par_rank.EQ.0) THEN
+       WRITE (*,'("Usage: int [OPTIONS] [.RES_FILE] [.REN_FILE]")')
+       WRITE (*,'("Data options:")')
+       WRITE (*,'("  -w                   do not apply inverse transform, show coefficients only")')
+       WRITE (*,'("                         (the default is to show the real values after the inverse transform)")')
+       WRITE (*,'("  -i                   use integer space coordinates, according to the mesh")')
+       WRITE (*,'("                         (coordinates are real by default)")')
+       WRITE (*,'("")')
+       WRITE (*,'("  -p MODE              preprocessing mode:")')
+       WRITE (*,'("                         0 - direct, no preprocessing")')
+       WRITE (*,'("                         1 - preprocess uniform grid")')
+       WRITE (*,'("                         2 - preprocess nonuniform grid")')
+       WRITE (*,'("                         3 - (default MODE) preprovess .res -> .ren for the volume renderer")')
+       WRITE (*,'("")')
+       WRITE (*,'("  -v NUM               create .ren file for that variable:")')
+       WRITE (*,'("                         .ren file is created for a single scalar variable")')
+       WRITE (*,'("                         default value of NUM is 1")')
+       WRITE (*,'("")')
+       WRITE (*,'("  -o ORDER             interpolation order:")')
+       WRITE (*,'("                         0 - (default ORDER) linear")')
+       WRITE (*,'("                         1 - 3-rd order")')
+       WRITE (*,'("                         ")')
+       WRITE (*,'("  -d FLAG              user provided input flag:")')
+       WRITE (*,'("                         0 - user provided format")')
+       WRITE (*,'("                         1 - RES_IO format")')
+       WRITE (*,'("                         2 - dedug: predefined diagonal with array file writing/reading")')
+       WRITE (*,'("                         3 - debug: predefined diagonal without using array file")')
+       WRITE (*,'("                         4 - (default FLAG) no input, preprocess for rendering only")')
+       WRITE (*,'("")')
+       WRITE (*,'("  -f ARRAY_FILE        filename for the user provided array of points to interpolate into")')
+       WRITE (*,'("")')
+       WRITE (*,'("Additional options:")')
+       WRITE (*,'("  -e EPSILON NUM       threshold filtering, before the transform:")')
+       WRITE (*,'("                         EPSILON - real threshold value")')
+       WRITE (*,'("                         NUM     - number of the variable to threshold for")')
+       WRITE (*,'("  -l LEVEL             maximum level filtering, before the transform:")')
+       WRITE (*,'("                         LEVEL   - the maximum level to use")')
+       WRITE (*,'("")')
+       WRITE (*,'("Example:")')
+       WRITE (*,'("  int -e 0.15 4 ../res/input.0001.res out.ren -v 2")')
+       WRITE (*,'("    The data will be filtered by applying the threshold 0.15 to the")')
+       WRITE (*,'("    variable #4 of .res file. For the variable #2 create out.ren")')
+       WRITE (*,'("    file for the future use with volume renderer.")')
+       WRITE (*,'("    ")')
+       WRITE (*,'("  int ../res/input.0001.res -p 2 -d 1 -f array.dat")')
+       WRITE (*,'("    Interpolate the real values for the variables and into the points")')
+       WRITE (*,'("    as given in the file array.dat written in RES_IO format.")')
+       WRITE (*,'("    Preprocess data before the interpolation for the")')
+       WRITE (*,'("    general case of nonuniform grid.")')
+       WRITE (*,'("    ")')
+    END IF
+    CALL parallel_finalize
     STOP 1
   END SUBROUTINE usage_int
 

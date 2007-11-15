@@ -359,6 +359,7 @@ CONTAINS
     USE wlt_trns_mod
     USE wlt_trns_vars      ! TYPE_DB, indx_DB, xx
     USE io_3D_vars         ! IC_restart, IC_from_file
+    USE parallel           ! par_size
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
     REAL (pr), DIMENSION(:), POINTER :: scl, scl_rst_file
@@ -418,6 +419,12 @@ CONTAINS
     num_4 = n_wlt_fmly_tmp + 1                       ! the arrays are (0:n_wlt_fmly_tmp)
     CALL RES_READ( it_2, n_prdct, num_4 )            ! ...
     CALL RES_READ( it_2, n_updt, num_4 )             ! ...
+    IF (par_size.GT.1) THEN  ! SET N_UPDT=0 FOR
+       n_updt = 0            ! PARALLEL CODE
+       PRINT *,'-----------------------------------------'
+       PRINT *,'-- WARNING: n_updt=0 for parallel code --'
+       PRINT *,'-----------------------------------------'
+    END IF
     CALL RES_READ( it_2, n_assym_prdct, num_4 )      ! the arrays are (0:n_wlt_fmly_tmp,0) ( (0,0), (1,0), (2,0), ... )
     CALL RES_READ( it_2, n_assym_updt, num_4 )       ! ...
     CALL RES_READ( it_2, n_assym_prdct_bnd, num_4 )  ! ...
@@ -989,6 +996,7 @@ CONTAINS
     USE penalization
     USE input_file_reader
     USE wavelet_filters_vars
+    USE parallel                      ! par_size
     IMPLICIT NONE
     REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, tend,cflmax,cflmin,dtwrite
     INTEGER   , INTENT (INOUT) :: eps_adapt_steps 
@@ -1133,7 +1141,14 @@ CONTAINS
 
     call input_integer ('N_update_low_order',n_updt(0),'default', &
          ' N_update Low_order (default is to match N_update High_orde) ')
-
+    
+    IF (par_size.GT.1) THEN  ! SET N_UPDT=0 FOR
+       n_updt = 0            ! PARALLEL CODE
+       PRINT *,'-----------------------------------------'
+       PRINT *,'-- WARNING: n_updt=0 for parallel code --'
+       PRINT *,'-----------------------------------------'
+    END IF
+    
     maxval_n_updt = maxval(n_updt)
 
     call input_integer ('N_diff',n_diff,'stop', &
@@ -1962,6 +1977,7 @@ CONTAINS
     USE wlt_trns_mod
     USE wlt_trns_vars
     USE io_3D_vars         ! IC_restart
+    USE parallel           ! par_size
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
     REAL (pr), DIMENSION(:), POINTER :: scl
@@ -2044,6 +2060,13 @@ CONTAINS
             j_mn_read, j_mx_read, j_lev, nwlt, it, iwrite,&
             n_var_rst_file, n_integrated_tmp, n_time_levels
 
+       IF (par_size.GT.1) THEN  ! SET N_UPDT=0 FOR
+          n_updt = 0            ! PARALLEL CODE
+          PRINT *,'-----------------------------------------'
+          PRINT *,'-- WARNING: n_updt=0 for parallel code --'
+          PRINT *,'-----------------------------------------'
+       END IF
+       
        PRINT *,'read_solution:'
        PRINT *,'j_mn_read ',j_mn_read
        PRINT *,'j_mx_read',j_mx_read

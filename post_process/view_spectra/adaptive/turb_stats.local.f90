@@ -123,28 +123,10 @@ CONTAINS
     ! For some reason the compression does not always calculate correctly.
     ! some times it says 0.00 compression when it is not??
     
-    sspvc = 0.0_pr
-    scpvc = 0.0_pr
-    sfpvc = 0.0_pr
-
-    DO j = 1, j_lev
-       DO wlt_type = MIN(j-1,1),2**dim-1
-          DO face_type = 0, 3**dim - 1
-             DO j_df = j, j_lev
-                DO kk = 1, indx_DB(j_df,wlt_type,face_type,j)%length            ! sweep through all wavelets
-                   
-                   iwlt = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%i            ! wavelet number
-                   
-                   sspvc = sspvc + SUM( u(iwlt,1:dim)**2 ) * dA(iwlt)
-                   scpvc = scpvc + SUM( u(iwlt,1:dim)**3 ) * dA(iwlt)
-                   sfpvc = sfpvc + SUM( u(iwlt,1:dim)**4 ) * dA(iwlt)
-                   
-                END DO
-             END DO
-          END DO
-       END DO
-    END DO
-
+    sspvc = SUM( SUM( u(:,1:dim)**2, DIM=2 ) * dA ) / sumdA
+    scpvc = SUM( SUM( u(:,1:dim)**3, DIM=2 ) * dA ) / sumdA 
+    sfpvc = SUM( SUM( u(:,1:dim)**4, DIM=2 ) * dA ) / sumdA
+    
     tke = 0.5_pr * sspvc
     uprime = SQRT( sspvc/ 3.0_pr )
     skew_u = scpvc/ ( 3.0_pr * uprime**3 )
@@ -169,26 +151,17 @@ CONTAINS
             uprime, skew_u, kurt_u
     END IF
     
-    !     -----------------------------------------
-    !     calucalte 1D spectrum of velocity squared
-    !     -----------------------------------------
-    CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
-         nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
-    CALL compute_1d_spectrum( e1_sum, e1d_total, e1d_num )
-    
-    
-    !     -----------------------------------------
+
     !     calculate derivative statistics
     !     -----------------------------------------
     ! -----------------------------------------------------------------------------------------------------------
     ! -----------------------------------------------------------------------------------------------------------
-!!$    ALLOCATE ( du(1,nwlt,dim), d2u(1,nwlt,dim) )
-!!$    CALL c_diff_fast (u, du, d2u, j_lev, nwlt, HIGH_ORDER, 10, n_var, 1, n_var)
+    ALLOCATE ( du(n_var,nwlt,dim), d2u(n_var,nwlt,dim) )
+    CALL c_diff_fast (u, du, d2u, j_lev, nwlt, HIGH_ORDER, 11, n_var, 1, n_var)
 !!$    DO i=1,n_var
 !!$       WRITE (*,'("   MAXVAL(ABS(u(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
 !!$       WRITE (*,'("   MAXVAL(ABS(du(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(du(i,1:nwlt,1:dim)))
 !!$    END DO
-    PRINT *, 'WARNING: initialization required for c_diff_fast. SKIPPING derivatives ...'
 
     ssdpvc = 0.0_pr
     scdpvc = 0.0_pr
@@ -196,27 +169,24 @@ CONTAINS
     ssddpvc = 0.0_pr
     scddpvc = 0.0_pr
     sfddpvc = 0.0_pr
+    DO i = 1, dim
+       ssdpvc = ssdpvc + SUM( du(i,:,i)**2 * dA ) / sumdA
+       scdpvc = scdpvc + SUM( du(i,:,i)**3 * dA ) / sumdA
+       sfdpvc = sfdpvc + SUM( du(i,:,i)**4 * dA ) / sumdA
+       
+       ssddpvc = ssddpvc + SUM( d2u(i,:,i)**2 * dA ) / sumdA
+       scddpvc = scddpvc + SUM( d2u(i,:,i)**3 * dA ) / sumdA
+       sfddpvc = sfddpvc + SUM( d2u(i,:,i)**4 * dA ) / sumdA
+    END DO
+    
+    ediss = 0.0_pr
+    DO i = 1, dim
+       DO j = 1, dim
+          ediss = ediss + SUM( du(i,:,j)*du(i,:,j) * dA ) / sumdA
+       END DO
+    END DO
 
-!!$    DO j = 1, j_lev
-!!$       DO wlt_type = MIN(j-1,1),2**dim-1
-!!$          DO face_type = 0, 3**dim - 1
-!!$             DO j_df = j, j_lev
-!!$                DO kk = 1, indx_DB(j_df,wlt_type,face_type,j)%length            ! sweep through all wavelets
-!!$                   iwlt = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%i            ! wavelet number
-!!$                   
-!!$                   ssdpvc = ssdpvc + SUM( du(1,iwlt,1:dim)**2 ) * dA(iwlt)
-!!$                   scdpvc = scdpvc + SUM( du(1,iwlt,1:dim)**3 ) * dA(iwlt)
-!!$                   sfdpvc = sfdpvc + SUM( du(1,iwlt,1:dim)**4 ) * dA(iwlt)
-!!$                   
-!!$                   ssddpvc = ssddpvc + SUM( d2u(1,iwlt,1:dim)**2 ) * dA(iwlt)
-!!$                   scddpvc = scddpvc + SUM( d2u(1,iwlt,1:dim)**3 ) * dA(iwlt)
-!!$                   sfddpvc = sfddpvc + SUM( d2u(1,iwlt,1:dim)**4 ) * dA(iwlt)
-!!$                END DO
-!!$             END DO
-!!$          END DO
-!!$       END DO
-!!$    END DO
-!!$    DEALLOCATE ( du, d2u )
+    DEALLOCATE ( du, d2u )
     ! -----------------------------------------------------------------------------------------------------------
     ! -----------------------------------------------------------------------------------------------------------
 
@@ -229,8 +199,18 @@ CONTAINS
     skew_ddu = scddpvc/(3.0_pr)/dduprime**3
     kurt_ddu = sfddpvc/(3.0_pr)/dduprime**4
     
-    ediss = vis * diss_total * 2.0_pr
+    ediss = vis * ediss 
 
+    !------------------------------------------------------------------------------------
+    !     calucalte 1D spectrum of velocity
+    !------------------------------------------------------------------------------------
+    CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
+         nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
+    CALL compute_1d_spectrum( e1_sum, e1d_total, e1d_num )
+    !------------------------------------------------------------------------------------
+    
+    
+    !     -----------------------------------------
     IF ( print_stats ) THEN
        WRITE(*,'(''* duprime, skew_du, kurt_du: '', 3(1x, e12.5),4x,''*'')')  &
             duprime, skew_du, kurt_du

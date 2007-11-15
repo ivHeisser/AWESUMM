@@ -38,7 +38,7 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		additional_nodes.o \
 		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
                 wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
-		${EOBJ} io.cc.o io_3d.o \
+		parallel.o ${EOBJ} io.cc.o io_3d.o \
 		tll_tree.cc.o \
 		$(CC_OBJ) code_aux.o user_array.local.o
 ifeq ($(LINK),$(FC))
@@ -47,9 +47,9 @@ else
    LINKFLAGS:=${CCFLAG}
 endif
 
-#EXEC = $(TOP)$(dir ${CASE})/res2vis_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
+
 #EXEC1 = int_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
-EXEC2 = int2_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
+EXEC2 = $(TOP)$(dir ${CASE})/int2_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 
 all: $(EXEC2)
 
@@ -74,4 +74,4 @@ tests:
 clean:
 	@\rm -rf $(CLEANFLS)
 distclean: clean
-	@\rm -rf int_*.out int2_*.out */*~  *~ *.vtk *.q *.xyz ParaViewTrace* TEST_LOGS/ results/
+	@\rm -rf  */*~  *~  TEST_LOGS/ results/

@@ -835,9 +835,8 @@ CONTAINS
     INTEGER, PARAMETER :: meth=1
     REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ng,dim)     :: dp
-    REAL (pr), DIMENSION (ng,dim)     :: u_filt
 
-    !PRINT *,'user_rhs MINMAX(p) ', MINVAL( p), MAXVAL(dp)
+   !PRINT *,'user_rhs MINMAX(p) ', MINVAL( p), MAXVAL(dp)
      dp(1:ng,1:dim) = grad (p, ng, j_lev, meth+2)
 
     !PRINT *,'user_rhs MINMAX(dp) ', MINVAL( dp), MAXVAL(dp)
@@ -863,23 +862,12 @@ CONTAINS
           !CALL c_diff_fast(u_integrated(shift+1:shift+ng), du, d2u, j_lev, nwlt, 1, 11, 1, 1, 1)
           user_rhs(shift+1:shift+ng) = - (u_integrated(:,1)+Umn(1))*du(ie,:,1) - (u_integrated(:,2)+Umn(2))*du(ie,:,2) - &
                (u_integrated(:,3)+Umn(3))*du(ie,:,3) &
-               + nu*SUM(d2u(ie,:,:),2) - dp(:,ie)
+               + nu*SUM(d2u(ie,:,:),2) - dp(:,ie) + Cf*u_integrated(:,ie)
 
           !PRINT *,'user_rhs ie MINMAX(user_rhs(shift+1:shift+ng))', ie, &
           !  MINVAL( user_rhs(shift+1:shift+ng)), MAXVAL(user_rhs(shift+1:shift+ng))
 
        END DO
-
-       IF(Cf /= 0.0_pr) THEN
-           u_filt(:,1:dim) = u_integrated(:,1:dim) 
-          IF(sgsmodel == 0) THEN !filtered Linear forcing only for DNS and CVS case
-             CALL mdl_filt_by_type(u_filt(:,1:dim),dim,TESTfilter)
-          END IF
-          DO ie = 1, dim
-             shift=(ie-1)*ng
-             user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + Cf*u_filt(:,ie)
-          END DO
-       END IF
 
        IF(sgsmodel /= 0) CALL SGS_rhs (user_rhs, u_integrated, du, d2u)
 
@@ -907,7 +895,6 @@ END FUNCTION user_rhs
     REAL (pr), DIMENSION (ne  ,ng,dim) :: d2u ! 2nd derivatives for u 
     REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
     !Find batter way to do this!! du_dummy with no storage..
-    REAL (pr), DIMENSION (ng,dim)     :: u_filt
 
     IF ( TYPE_DB .NE. DB_TYPE_LINES )THEN 
        ! find 1st and 2nd deriviative of u and
@@ -963,20 +950,9 @@ END FUNCTION user_rhs
 
           !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
           user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - u(:,1)*du(ne+ie,:,1) - u(:,2)*du(ne+ie,:,2) &
-               - u(:,3)*du(ne+ie,:,3)
+               - u(:,3)*du(ne+ie,:,3) + Cf*u(:,ie)
        END DO
        
-       IF(Cf /= 0.0_pr) THEN
-           u_filt(:,1:dim) = u(:,1:dim) 
-          IF(sgsmodel == 0) THEN !filtered Linear forcing only for DNS and CVS case
-             CALL mdl_filt_by_type(u_filt(:,1:dim),dim,TESTfilter)
-          END IF
-          DO ie = 1, dim
-             shift=(ie-1)*ng
-             user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + Cf*u_filt(:,ie)
-          END DO
-       END IF
-
        IF(sgsmodel /= 0) CALL SGS_Drhs (user_Drhs, u, u_prev, du, d2u, meth)
 
     END IF
@@ -1026,15 +1002,9 @@ END FUNCTION user_rhs
                (u_prev_timestep(2*ng+1:3*ng)+Umn(3))*du(:,3) + nu*SUM(d2u,2)
 
           !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
-          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie,:,ie)
+          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie,:,ie) + Cf
 
        END DO
-       IF(Cf /= 0.0_pr) THEN
-          DO ie = 1, dim
-             shift=(ie-1)*ng
-             user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) + Cf  ! not exactly right for filtered linear forcing
-          END DO
-       END IF
        IF(sgsmodel /= 0) CALL SGS_Drhs_diag (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
     END IF
   END FUNCTION user_Drhs_diag
