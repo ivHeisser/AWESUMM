@@ -5,7 +5,9 @@
 !
 MODULE parallel
   IMPLICIT NONE
+#ifdef MULTIPROC
   INCLUDE 'mpif.h'                  ! MPI subroutines
+#endif
 
   PUBLIC :: parallel_init,        & ! initialize module
        parallel_finalize            ! deallocate the module
