@@ -21,7 +21,8 @@ endif
 OBJ  	=  	shared_modules.o wlt_3d_main_vars.o debug_vars.o \
 		wavelet_filters_vars.o wavelet_3d_vars.o wavelet_3d_wrk_vars.o \
 		additional_nodes.o io_3d_vars.o wavelet_3d.o wavelet_3d_wrk.o \
-		user_case_stubs.o elliptic_solve_3d_vars.o ${EOBJ} input_files_reader.o \
+		user_case_stubs.o elliptic_solve_3d_vars.o \
+		parallel.o ${EOBJ} input_files_reader.o \
 		io.cc.o io_3d.o 
 
 ifeq ($(LINK),$(FC))

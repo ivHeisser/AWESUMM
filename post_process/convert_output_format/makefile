@@ -44,7 +44,8 @@ OBJ	=	shared_modules.o wlt_3d_main_vars.o debug_vars.o \
 		fft.interface.temperton.o fft.o  fftpacktvms.o \
 		additional_nodes.o \
 		wavelet_3d.o $(DATA_STRUCT_SPECIFIC_WLT) \
-		vector_util.o user_case_stubs.o input_files_reader.o ${EOBJ} \
+		vector_util.o user_case_stubs.o input_files_reader.o \
+		parallel.o ${EOBJ} \
 		io_3d.o \
 		write_vtk_format.o write_raw_data.o  vtkXMLWriter-Golds.o
 

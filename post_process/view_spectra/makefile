@@ -31,7 +31,7 @@ OBJ	=	user_case_stubs.o user_case.PARAMS.o \
 		additional_nodes.o \
 		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
-		${EOBJ} io.cc.o io_3d.o \
+		parallel.o ${EOBJ} io.cc.o io_3d.o \
 		tll_tree.cc.o \
 		fft.interface.temperton.o fft.o fft_util.o \
 		turb_stats.local.o spectra.o fftpacktvms.o

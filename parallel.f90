@@ -53,11 +53,14 @@ CONTAINS
   !-----------------------------------------------------------
   SUBROUTINE parallel_init
     ! initialize module
+    INTEGER :: number_of_domains
     
     CALL MPI_INIT(ierror)
     CALL MPI_COMM_SIZE(MPI_COMM_WORLD, par_size, ierror)
     CALL MPI_COMM_RANK(MPI_COMM_WORLD, par_rank, ierror)
-
+    ! initial distribution of trees among processors
+    number_of_domains = par_size
+    
 
   END SUBROUTINE parallel_init
   

@@ -194,9 +194,9 @@ OBJ  	=       ${SHARED_OBJ} \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
 		sgs_incompressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
 		$(CASE).o \
-		${EOBJ} io.cc.o io_3d.o \
+		parallel.o ${EOBJ} io.cc.o io_3d.o \
 		default_util.o time_int_cn.o read_data_wray.o read_init.o \
-		time_int_krylov_3d.o parallel.o wlt_3d_main.o 
+		time_int_krylov_3d.o wlt_3d_main.o 
 
 ifndef LIB_LAPACK
 LAPACK_OBJ = zgetri.o zgetrf.o  r1mach.o needblas.o gaussq.o dtrsm.o \

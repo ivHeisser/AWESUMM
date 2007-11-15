@@ -20,7 +20,8 @@ ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
 else
    EOBJ    =  endienness_big.o 
 endif
-OBJ  	=     	shared_modules.o   wavelet_3d.o wavelet_3d_wrk.o input_files_reader.o io_3d.o \
+OBJ  	=     	shared_modules.o   wavelet_3d.o wavelet_3d_wrk.o input_files_reader.o \
+		parallel.o io_3d.o \
 		  vector_util.o  write_amira_psi_format.o \
 		 write_amira_am_format.o  ${EOBJ}
 
