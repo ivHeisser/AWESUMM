@@ -295,8 +295,8 @@ CONTAINS
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
     REAL (pr) ,  DIMENSION (:), POINTER :: scl
-    LOGICAL   , INTENT (IN) :: do_restart                      ! true if are called for restart
-    LOGICAL   , INTENT (IN) :: do_read_all_vars                ! if true read all vars
+    LOGICAL   , INTENT (IN) :: do_restart         ! true if is called for restart
+    LOGICAL   , INTENT (IN) :: do_read_all_vars   ! if true read all vars
     INTEGER :: len_uvars, ierr
 
 
@@ -309,7 +309,12 @@ CONTAINS
        PRINT *,'But they are mutually exclusive.. Exiting....'
        STOP 1
     END IF
-    len_uvars = SIZE(u_variable_names(:))
+    
+    IF (ALLOCATED(u_variable_names)) THEN
+       len_uvars = SIZE(u_variable_names(:))
+    ELSE
+       len_uvars = 0
+    END IF
     !PRINT *,'len_uvars ', len_uvars
 
     PRINT *, '**********************************************'
@@ -317,7 +322,7 @@ CONTAINS
     !============== GENERAL SECTION END ===========================================================
 
     ! try reading in 02/01/2007 .res endian independent format
-    CALL read_solution_aux_1( scl, do_restart, filename, do_read_all_vars, len_uvars, ierr )
+    CALL read_solution_aux_1( scl, filename, do_read_all_vars, len_uvars, ierr )
     IF (ierr.EQ.0 ) &
          RETURN
 
@@ -342,10 +347,10 @@ CONTAINS
   ! NOTE, then this subroutine can be only called if and only if 
   ! IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0),
   ! the subroutine is called from main with do_restart = IC_restart,
-  ! thus, if do_restart=.FALSE., that means that it is initial condition from 
+  ! thus, if IC_restart=.FALSE., that means that it is initial condition from 
   ! file in native format          
   !===============================================================
-  SUBROUTINE read_solution_aux_1( scl, do_restart, filename, do_read_all_vars, len_uvars, ierr )
+  SUBROUTINE read_solution_aux_1( scl, filename, do_read_all_vars, len_uvars, ierr )
     USE PRECISION
     USE pde                ! n_var, it, iwrite, dt
     USE sizes
@@ -353,11 +358,11 @@ CONTAINS
     USE wlt_vars           ! dim, j_lev, j_mx
     USE wlt_trns_mod
     USE wlt_trns_vars      ! TYPE_DB, indx_DB, xx
-    USE io_3D_vars         ! IC_restart
+    USE io_3D_vars         ! IC_restart, IC_from_file
+    USE parallel           ! par_size
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
-    REAL (pr), DIMENSION(:), POINTER :: scl
-    LOGICAL, INTENT(IN) :: do_restart            ! true if are called for restart
+    REAL (pr), DIMENSION(:), POINTER :: scl, scl_rst_file
     LOGICAL, INTENT(IN) :: do_read_all_vars      ! if true read all vars
     INTEGER, INTENT(INOUT) :: len_uvars
     INTEGER, INTENT(OUT) :: ierr                 ! number of errors
@@ -414,6 +419,12 @@ CONTAINS
     num_4 = n_wlt_fmly_tmp + 1                       ! the arrays are (0:n_wlt_fmly_tmp)
     CALL RES_READ( it_2, n_prdct, num_4 )            ! ...
     CALL RES_READ( it_2, n_updt, num_4 )             ! ...
+    IF (par_size.GT.1) THEN  ! SET N_UPDT=0 FOR
+       n_updt = 0            ! PARALLEL CODE
+       PRINT *,'-----------------------------------------'
+       PRINT *,'-- WARNING: n_updt=0 for parallel code --'
+       PRINT *,'-----------------------------------------'
+    END IF
     CALL RES_READ( it_2, n_assym_prdct, num_4 )      ! the arrays are (0:n_wlt_fmly_tmp,0) ( (0,0), (1,0), (2,0), ... )
     CALL RES_READ( it_2, n_assym_updt, num_4 )       ! ...
     CALL RES_READ( it_2, n_assym_prdct_bnd, num_4 )  ! ...
@@ -472,7 +483,7 @@ CONTAINS
        u_variable_names = ''
     END IF
 
-    IF( do_restart .AND. (mxyz_tmp(1) /= mxyz(1) .OR. &
+    IF( IC_restart .AND. (mxyz_tmp(1) /= mxyz(1) .OR. &                  ! this is pure restart
          mxyz_tmp(2) /= mxyz(2) .OR. &
          mxyz_tmp(3) /= mxyz(3))  ) THEN
        PRINT *, 'Error, Attempt to restart with Mxyz different from '
@@ -488,7 +499,7 @@ CONTAINS
     ! Actually this is more restrictive than is necessary. It would work to have 
     ! j_mn(from input file) <= j_mn_read but to support this we need to change init_lines_db().
     !   
-    IF( do_restart .AND. ( j_mn /= j_mn_read .OR. j_mx /= j_mx_read) )THEN
+    IF( IC_restart .AND. ( j_mn /= j_mn_read .OR. j_mx /= j_mx_read) )THEN
        PRINT *, 'Error, Attempt to restart with j_mn or j_mx different from '
        PRINT *, 'restart file.'
        PRINT *, 'This is not currently supported.'
@@ -497,22 +508,22 @@ CONTAINS
        PRINT *, 'DG. Exiting ...'
        STOP 1
     END IF
-
-    IF( .NOT.do_restart .AND. j_mx < j_lev) THEN
-	   WRITE(*,'("j_mx=",I2,", j_lev=",I2)') j_mx, j_lev
-       PRINT*, 'Error: j_mx (from .inp) < j_lev (from .res)'
-!       STOP 1
-    END IF
- 
+    
     !
     ! For post processing we are doing a restart but we do want to take the value of j_mx and j_mn 
-    !  from the input.
+    !  from the input (IC_restart to be set to .FALSE. for postprocessing)
     !
     IF( j_mx == 0 ) THEN       ! j_mx = 0 in main before reading .inp file
        j_mx = j_mx_read
        j_mn = j_mn_read
     END IF
 
+    IF( .NOT.IC_restart .AND. j_mx < j_lev) THEN           ! it is restart as IC
+       WRITE(*,'("j_mx=",I2,", j_lev=",I2)') j_mx, j_lev
+       PRINT*, 'Error: j_mx (from .inp) < j_lev (from .res)'
+       STOP 1
+    END IF
+    
 
     !
     ! In non-restart cases that the IC file is read from a restart file
@@ -521,7 +532,7 @@ CONTAINS
 
     mxyz(1:3) =  mxyz_tmp(1:3)
     !DG CHANGE TO RESTART WITH DIFFERENT Mxyz:     !if we are doing restart we want to use the Mxyz values from the inp file
-    !DG CHANGE TO RESTART WITH DIFFERENT Mxyz:     IF(.NOT. do_restart ) mxyz(1:3) = mxyz_tmp(1:3)
+    !DG CHANGE TO RESTART WITH DIFFERENT Mxyz:     IF(.NOT. IC_restart ) mxyz(1:3) = mxyz_tmp(1:3)
 
     CALL RES_READ( rt_2, t, 1_4 )
     CALL RES_READ( rt_2, dt_tmp, 1_4 )
@@ -529,7 +540,9 @@ CONTAINS
     !
     ! Use dt from input file if we are doing a restart
     !
-    IF( do_restart ) THEN
+    IF( IC_restart ) THEN     ! pure restart
+       dt = dt_tmp
+    ELSE                      ! restart as IC
        IF( dt /= dt_tmp) THEN
           PRINT *,''
           PRINT *,'***************************************************'
@@ -538,8 +551,6 @@ CONTAINS
           PRINT *,'***************************************************'
           PRINT *,''
        END IF
-    ELSE
-       dt = dt_tmp
     END IF
 
     IF(ALLOCATED(xx) ) DEALLOCATE(xx)
@@ -559,7 +570,7 @@ CONTAINS
     END IF
     IF(allocated(u) ) DEALLOCATE(u)
 
-    IF( do_restart ) THEN
+    IF( IC_restart ) THEN
        IF( n_var > n_var_rst_file ) THEN
           PRINT *,' '
           PRINT *,'*************************************************************************'
@@ -635,19 +646,18 @@ CONTAINS
     END DO
 
     !read the scl array for this time step
-    IF( .NOT. ASSOCIATED(scl)            ) ALLOCATE ( scl(1:n_var_rst_file))  ! 04/03/2006: Oleg's change
-    IF( .NOT. ASSOCIATED(scl_global)     ) ALLOCATE ( scl_global(1:n_var_rst_file))  ! 04/03/2006: Oleg's change
+    ALLOCATE ( scl_rst_file(1:n_var_rst_file))  ! 04/03/2006: Oleg's change
+    IF( .NOT. ASSOCIATED(scl)            ) ALLOCATE ( scl(1:n_var))  ! 04/03/2006: Oleg's change
+    IF( .NOT. ASSOCIATED(scl_global)     ) ALLOCATE ( scl_global(1:n_var))  ! 04/03/2006: Oleg's change
     IF( .NOT. ALLOCATED(n_var_wlt_fmly) ) ALLOCATE ( n_var_wlt_fmly(1:n_var_rst_file) )  ! 04/03/2006: Oleg's change
-
+    scl = 1.0_pr
     num_4 = n_var_rst_file
-    CALL RES_READ( rt_2, scl, num_4 )                ! scl(1:n_var_rst_file)
-    scl_global = scl
+    CALL RES_READ( rt_2, scl_rst_file, num_4 )                ! scl(1:n_var_rst_file)
     CALL RES_READ( it_2, n_var_wlt_fmly, num_4 )     ! n_var_wlt_fmly(1:n_var_rst_file)
 
     WRITE(*,'( "Reading in iteration:", I3 ,",  t = ", E12.5 )') it, t
 
-
-    IF(do_restart ) THEN
+    IF(IC_restart ) THEN
        ! To restart we need all the velocities from the last
        ! n_time_levels
 
@@ -664,7 +674,8 @@ CONTAINS
              IF(INDEX(u_variable_names( ie2 ), &
                   TRIM(ADJUSTL(tmp_name_str)) ) /= 0 ) THEN
                 num_4 = nwlt
-                CALL RES_READ( rt_2, u(1,u_slot), num_4 )
+                CALL RES_READ( rt_2, u(1,ie2), num_4 )
+                scl(ie2) = scl_rst_file(u_slot)
                 ie_found(ie2) = .TRUE.
                 found = .TRUE.
                 PRINT *, 'Reading var: ', tmp_name_str
@@ -677,6 +688,7 @@ CONTAINS
              PRINT *, 'Skipping var  : ', tmp_name_str
           END IF
        END DO
+       scl_global = scl
        DO ie = 1,  n_var
           IF(  n_var_req_restart(ie) .AND. .NOT. ie_found(ie) ) THEN
              PRINT *, 'Error restarting, required restart variable: ', u_variable_names(ie)
@@ -684,7 +696,7 @@ CONTAINS
              STOP 1
           END IF
        END DO
-
+       
     ELSE !not restart
        ! This check is not necessary. It does not take into account additional variables
        ! that were saved
@@ -766,8 +778,6 @@ CONTAINS
        END IF
     END IF
     IF(ALLOCATED(u_dummy) ) DEALLOCATE ( u_dummy )
-
-
 
     ! close .res file
     ! check tree-c/io.h for details
@@ -986,6 +996,7 @@ CONTAINS
     USE penalization
     USE input_file_reader
     USE wavelet_filters_vars
+    USE parallel                      ! par_size
     IMPLICIT NONE
     REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, tend,cflmax,cflmin,dtwrite
     INTEGER   , INTENT (INOUT) :: eps_adapt_steps 
@@ -1130,7 +1141,14 @@ CONTAINS
 
     call input_integer ('N_update_low_order',n_updt(0),'default', &
          ' N_update Low_order (default is to match N_update High_orde) ')
-
+    
+    IF (par_size.GT.1) THEN  ! SET N_UPDT=0 FOR
+       n_updt = 0            ! PARALLEL CODE
+       PRINT *,'-----------------------------------------'
+       PRINT *,'-- WARNING: n_updt=0 for parallel code --'
+       PRINT *,'-----------------------------------------'
+    END IF
+    
     maxval_n_updt = maxval(n_updt)
 
     call input_integer ('N_diff',n_diff,'stop', &
@@ -1348,7 +1366,11 @@ CONTAINS
     call input_integer ('SGS_model',sgsmodel,'default', &
          ' sgsmodel  !0=no model, >0 chooses a sgs model')
 
-    !*********************************************************************************
+    hypermodel = 0 !no hyperbolic solver by default
+    call input_integer ('hypermodel',hypermodel,'default', &
+         ' hypermodel  !0=no module, >0 uses hyperbolic module')
+ 
+   !*********************************************************************************
     !                       unused variables 
     !*********************************************************************************
     imask_obstacle = .FALSE.
@@ -1955,6 +1977,7 @@ CONTAINS
     USE wlt_trns_mod
     USE wlt_trns_vars
     USE io_3D_vars         ! IC_restart
+    USE parallel           ! par_size
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
     REAL (pr), DIMENSION(:), POINTER :: scl
@@ -2037,6 +2060,13 @@ CONTAINS
             j_mn_read, j_mx_read, j_lev, nwlt, it, iwrite,&
             n_var_rst_file, n_integrated_tmp, n_time_levels
 
+       IF (par_size.GT.1) THEN  ! SET N_UPDT=0 FOR
+          n_updt = 0            ! PARALLEL CODE
+          PRINT *,'-----------------------------------------'
+          PRINT *,'-- WARNING: n_updt=0 for parallel code --'
+          PRINT *,'-----------------------------------------'
+       END IF
+       
        PRINT *,'read_solution:'
        PRINT *,'j_mn_read ',j_mn_read
        PRINT *,'j_mx_read',j_mx_read

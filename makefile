@@ -2,22 +2,20 @@
 # (Must use gnu make)
 #
 # Calling arguments:
-# DB  which database routines to use
-# CASE which case to link to
+# DB   - which database routines to use
+# CASE - which case to link to
+# NP   - number of processors to use: 1(default), many otherwise.
 #
 # Example call:
-# gmake DB=db_wrk CASE=case_isoturb_timeint_cn wlt_3d
-# gmake DB=db_wrk CASE=case_isoturb_Lagrangian_Mdl wlt_3d
-# gmake DB=db_lines CASE=case_isoturb_timeint_cn wlt_3d
-# With Debuging turned on
-# gmake DB=db_lines CASE=case_isoturb_Lagrangian_Mdl.DeltaMij DEBUG=YES wlt_3d
+#   gmake DB=db_wrk CASE=TestCases/EllipticTest1/case_elliptic_poisson wlt_3d
+#   gmake DB=db_lines CASE=WorkCases/NASA/dns_module wlt_3d
+#   gmake DB=db_tree CASE=TestCases/SmallVortexArrayTest1/case_small_vortex_array NP=2_or_more wlt_3d
+# With Debuging turned on:
+#   gmake DB=db_lines CASE=case_isoturb_Lagrangian_Mdl.DeltaMij DEBUG=YES wlt_3d
 #
 # Running Test Cases:
-# gmake run_tests
+# gmake tests
 #
-# First, include the master makefile.  
-# This low-level makefile assumes that master.Makefile  
-# is two directories above the current directory.  
 TOP = .  
 
 # defaults
@@ -36,16 +34,13 @@ include makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 
 # Define rule to make .f90 and .f files
 ifeq ($(FIX_LFCR),YES)
-
 %.o : %.f90
 	dos2unix $<
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
 .f.o  : 
 	dos2unix $<
 	$(FC77) $(F77FLAGS) -c $< -o $@
-
 else
-
 %.o : %.f90 # theParameters
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
 .f.o : # theParameters
@@ -53,57 +48,74 @@ else
 endif
 
 # Define rule to make C objects
-%.cc.o : tree-c/%.cxx
+%.cc.o : C++/%.cxx
 	$(CC) $(CCFLAG) -c $< -o $@
-# C objects
-COBJ_DB =
 
-# Define list of all object files to be made
-ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
-   EOBJ    =  endienness_small.o
-   @echo 'endienness = ' $(ENDIENNESS)
-else
-   EOBJ    =  endienness_big.o 
-   @echo 'endienness = ' $(ENDIENNESS)
-endif
-
+# Database related flags to be passed to the makefiles in subdirectories
+#  db_tree is the default one for visualization and other postprocessing
+#  which will initialize db_tree regardless of the main database used.
+# Providing NP=1 as gmake parameter will set the default single processor mode.
+DBEXTRAFLAG =
+CC_OBJ = tree.cc.o interface.cc.o amr.cc.o
+MULTIPROC = 0
 
 #
-# Get data structure type compiling for from command line arg
+# Get data structure type compiling from command line arg
 #
 
-# Tree DB
-ifeq ($(DB),db_tree)
-DATA_STRUCT_SPECIFIC_WLT = c-wavelet_3d_tree.o wavelet_3d_tree.o
-DATA_STRUCT_SPECIFIC_WLT_VARS = wavelet_3d_tree_vars.o
-COBJ_DB = tree.cc.o interface.cc.o amr.cc.o
-
+# Tree DB (Fortran, variable size nodes)
+# TREE_VERSION=2 - allocatable arrays inside tree node
+# TREE_VERSION=3 - sizes are fixed in user_case_db module
+ifeq ($(DB),db_treef)
+CC_OBJ =
+DATA_STRUCT_SPECIFIC_WLT = db_tree.o wavelet_3d_tree.o
+DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o db_tree_f.o wavelet_3d_tree_vars.o
+DBEXTRAFLAG = -DTREE_VERSION=3
 theDB:
 	@echo 'DB is defined: ' $(DB)
 else
+# Tree DB (C++ quad tree with fixed size nodes)
+ifeq ($(DB),db_tree1)
+CC_OBJ = tree1.cc.o interface.cc.o amr.cc.o
+DATA_STRUCT_SPECIFIC_WLT = db_tree.o wavelet_3d_tree.o $(CC_OBJ)
+DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o wavelet_3d_tree_vars.o
+DBEXTRAFLAG = -DTREE_VERSION=1
+theDB:
+	@echo 'DB is defined: ' $(DB)
+else
+# Tree DB (C++ variable size nodes)
+ifeq ($(DB),db_tree)
+CC_OBJ = tree.cc.o interface.cc.o amr.cc.o
+DATA_STRUCT_SPECIFIC_WLT = db_tree.o wavelet_3d_tree.o $(CC_OBJ)
+DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o wavelet_3d_tree_vars.o
 
+ifdef NP
+ifneq ($(NP),1)
+MULTIPROC=1
+endif
+endif
+theDB:
+	@echo 'DB is defined: ' $(DB)
+else
 # Lines DB
 ifeq ($(DB),db_lines)
 DATA_STRUCT_SPECIFIC_WLT =  db_lines_V2_frontend.o   wavelet_3d_lines.o
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_lines_vars.o db_lines_V2_backend.o wavelet_3d_lines_vars.o
-theDB: 
+theDB:
 	@echo 'DB is defined: ' $(DB)
 else
-
 # Pseudo Lines DB
 ifeq ($(DB),pseudo_db_lines)
 DATA_STRUCT_SPECIFIC_WLT = db_lines.o wavelet_3d_lines.o
 DATA_STRUCT_SPECIFIC_WLT_VARS = wavelet_3d_lines_vars.o
-theDB: 
+theDB:
 	@echo 'DB is defined: ' $(DB)
 else
-
 # working array version
 ifeq ($(DB),db_wrk)
 DATA_STRUCT_SPECIFIC_WLT = wavelet_3d_wrk.o
 DATA_STRUCT_SPECIFIC_WLT_VARS = wavelet_3d_wrk_vars.o
-
-theDB: 
+theDB:
 	@echo 'DB is defined: ' $(DB)
 	@echo 'OBJ =  ' $(OBJ)
 	@echo 'TEST_CASE_NAM =  ' $(TEST_CASE_NAME)
@@ -111,15 +123,37 @@ theDB:
 	@echo 'TEST_OUT  =  ' $(TEST_OUT)
 	@echo 'EXEC  =  ' $(EXEC)
 	@echo 'CASE  =  ' $(CASE)
-
 else
 theDB:
-	$(error 'DB is not correctly defined. DB types: db_tree, db_lines, db_wrk')
+	$(error 'DB is not correctly defined. DB types: db_tree, db_lines, db_wrk, etc ...')
+endif
+endif
+endif
+endif
+endif
+endif
 
+# set DB related flag DBEXTRAFLAG and set MPI library link path
+ifeq ($(MULTIPROC),1)
+FFLAGS += -DMULTIPROC $(MPIINC)
+LINKLIB += $(MPILIB)
 endif
-endif
-endif
-endif
+CCFLAG += $(DBEXTRAFLAG)
+FFLAGS += $(DBEXTRAFLAG)
+
+#
+# identify machine/compiler parameters set in makefiles.machine_specific/makefile...
+theParameters:
+	@echo '##########################################'
+	@echo ' Prameters set in makefile.$(WLT_COMPILE_HOSTNAME) '
+	@echo 'COMPILE_MACHINE = ' $(COMPILE_MACHINE)
+	@echo 'ENDIENNESS      = ' $(ENDIENNESS)
+	@echo 'FTAR            = ' $(FTAR)
+	@echo 'FC              = ' $(FC)
+	@echo 'FC77            = ' $(FC77)
+	@echo 'LIB_LAPACK      = ' $(LIB_LAPACK)
+	@echo '##########################################'
+	@echo ' '
 
 #
 # set executable name based on DB and CASE
@@ -135,34 +169,16 @@ EXEC = $(dir ${CASE})/wlt_3d_${DB}_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 
 SHARED_OBJ =    shared_modules.o wlt_3d_main_vars.o debug_vars.o
 
-#
-# identify machine/compiler parameters set in makefile.globals
-theParameters:
-	@echo '##########################################'
-	@echo ' Prameters set in makefile.globals        '
-	@echo 'COMPILE_MACHINE = ' $(COMPILE_MACHINE)
-	@echo 'ENDIENNESS      = ' $(ENDIENNESS) 
-	@echo 'FTAR            = ' $(FTAR) 
-	@echo 'FC              = ' $(FC)
-	@echo 'FC77            = ' $(FC77)
-	@echo 'LIB_LAPACK      = ' $(LIB_LAPACK)
-	@echo '##########################################'
-	@echo ' '
 
+# Define list of all object files to be made
+ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
+   EOBJ    =  endienness_small.o
+   @echo 'endienness = ' $(ENDIENNESS)
+else
+   EOBJ    =  endienness_big.o  
+   @echo 'endienness = ' $(ENDIENNESS)
+endif
 # to be used in future: reverse_endian.o 
-OBJ  	=        ${EOBJ}  fft/fftpacktvms.o fft/fft.interface.temperton.o \
-		fft/fft.o  \
-		wavelet_3d_vars.o  fft/fft_util.o fft/spectra.o fft/ch_resolution_fs.o \
-		  elliptic_solve_3d_vars.o io_3d_vars.o coord_mapping.o $(CASE).PARAMS.o \
-		 $(DATA_STRUCT_SPECIFIC_WLT_VARS) wavelet_3d.o \
-		 additional_nodes.o \
-		 $(DATA_STRUCT_SPECIFIC_WLT)   \
-		elliptic_solve_3d.o vector_util.o input_files_reader.o \
-		 wavelet_filters_vars.o \
-		util_3d.o wavelet_filters.o  $(CASE).o \
-		io_3d.o default_util.o  read_data_wray.o \
-		read_init.o time_int_cn.o time_int_krylov_3d.o \
-		wlt_3d_main.o 
 
 FFT	=	fft/fft.interface.temperton.o fft/fft.o fft/spectra.o \
 		fft/ch_resolution_fs.o fft/fftpacktvms.o
@@ -176,9 +192,9 @@ OBJ  	=       ${SHARED_OBJ} \
 		fft/fft_util.o additional_nodes.o \
 		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
-		sgs_incompressible.o elliptic_solve_3d.o wlt_FWH.o \
-		$(CASE).o $(COBJ_DB) \
-		${EOBJ} io.cc.o io_3d.o \
+		sgs_incompressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
+		$(CASE).o \
+		parallel.o ${EOBJ} io.cc.o io_3d.o \
 		default_util.o time_int_cn.o read_data_wray.o read_init.o \
 		time_int_krylov_3d.o wlt_3d_main.o 
 
@@ -213,7 +229,7 @@ wlt_3d : theDB theCase   ${SHARED_OBJ} $(READNETCDF) $(OBJ)     $(LAPACK_OBJ)
 
 
 
-all: wlt_3d.out  isopost inter spectrum
+all: wlt_3d inter convert spectrum spectrum_adaptive vis int
 
 
 
@@ -243,71 +259,54 @@ endienness.o: endienness_small.f90
 	$(FC) -c $(FFLAGS) $< -o endienness.o
 endif
 
-#time_integration_meth2.o: time_integration_meth2.f90
-#	$(FC) -c $(FFLAGS) -O3 $(FPPFLAGS) -I$(HDFINC) $< -o $@
-#else
-#wlt_3d.out : $(OBJ)  read_netcdf_no_netcdf_lib.o
-#	echo 'case that does not support netcdf'
-#	echo $(SUPPORT_HDF)
-#	$(FC) $(FFLAGS) $(OBJ)  read_netcdf_no_netcdf_lib.o -o wlt_3d.out
-#endif
-
 #$(OBJ): makefile
 
 fft/fftpacktvms.o: fft/fftpacktvms.f
 	$(FC77) $(F77FLAGS)  $(RSIZE8) fft/fftpacktvms.f -c -o fft/fftpacktvms.o
 
 
-# general postprocessing for showme3D.m script
+# nonadaptive matlab postprocessing for showme3D.m script (will use db_wrk)
 inter: theDB
-	(cd post_process;  gmake "ENDIENNESS=$(ENDIENNESS)" \
-	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)"  \
-	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" )
+	(cd post_process;  gmake "ENDIENNESS=$(ENDIENNESS)")
 
 # postprocessing to convert output data to different graphics file formats
 convert: theDB
 	(cd post_process/convert_output_format; gmake "ENDIENNESS=$(ENDIENNESS)" \
 	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
-	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" )
+	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
+	"DBEXTRAFLAG=$(DBEXTRAFLAG)")
 
 # spectrum computing
 spectrum: theDB
 	(cd  post_process/view_spectra; gmake "ENDIENNESS=$(ENDIENNESS)" \
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
 	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
-	"CASE=$(CASE)" )
+	"CASE=$(CASE)" \
+	"DBEXTRAFLAG=$(DBEXTRAFLAG)" )
 spectrum_adaptive: theDB
 	(cd  post_process/view_spectra/adaptive; gmake "ENDIENNESS=$(ENDIENNESS)" \
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
-	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" )
+	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
+	"DBEXTRAFLAG=$(DBEXTRAFLAG)" )
 
 # volume rendering, interpolation, other visualization (to be combined into single directory)
 vis: theDB
 	(cd  post_process/visualization; gmake "ENDIENNESS=$(ENDIENNESS)" \
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
         "DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
-	"CASE=$(CASE)")
+	"CASE=$(CASE)" \
+	"DBEXTRAFLAG=$(DBEXTRAFLAG)" "CC_OBJ=$(CC_OBJ)" "MULTIPROC=$(MULTIPROC)")
 int: theDB
 	(cd  post_process/interpolation; gmake "ENDIENNESS=$(ENDIENNESS)" \
         "DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
         "DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
-        "CASE=$(CASE)")
+        "CASE=$(CASE)" \
+	"DBEXTRAFLAG=$(DBEXTRAFLAG)" "CC_OBJ=$(CC_OBJ)")
 
 # run verification test cases
 tests:
 	@(cd TestCases && gmake tests); \
 	(cd post_process && gmake tests)
-
-# -------- TO BE DELETED ---------
-# test "stand alone" version of wavelet transform
-test_stand_alone: theDB
-	(cd  post_process/transform_test && gmake "ENDIENNESS=$(ENDIENNESS)" \
-	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
-	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
-	"DB=$(DB)" )
-# -------- TO BE DELETED ---------
-
-
 
 
 #########################################################################################################
@@ -341,7 +340,7 @@ tar:
 		./wlt_3d_main.f90  ./wlt_3d_main_vars.f90 ./elliptic_solve_3d.f90  ./io_3d.f90  \
 		./util_3d.f90 ./shared_modules.f90 ./vector_util.f90 \
 		./time_int_krylov_3d.f90 ./wavelet_3d_wrk.f90 \
-		./user_elliptic_IC.f90 ./sgs_incompressible.f90  \
+		./user_elliptic_IC.f90 ./sgs_incompressible.f90 ./hyperbolic.f90 \
 		./time_integration_meth2_aux.f90 ./time_integration_meth2.f90\
 		./user_case.f90 \
 		./case_isoturb.f90 ./case_vortex_array.f90 ./case_channel.f90 \
@@ -357,7 +356,7 @@ tar:
 		./needblas.f ./r1mach.f ./dtrsm.f \
 		./endienness_big.f90  \
 		./endienness_small.f90 \
-		./makefile ./makefile.globals ./post_process/makefile \
+		./makefile ./post_process/makefile \
 		./poisson_3d_template.inp \
 		./post_process/c_wlt_3d.m  \
 		./post_process/c_wlt_3d_movie.m  \

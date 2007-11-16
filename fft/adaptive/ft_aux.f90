@@ -56,6 +56,9 @@ CONTAINS
     REAL(pr) :: e1(1:3), mult              !   <--> e11(1), etc
     REAL(pr) :: rndu(1:dim-1)
     
+
+
+
     IF ( .NOT. DO_1D ) THEN
        e1_sum = 0.0_pr
        RETURN
@@ -553,9 +556,9 @@ CONTAINS
     USE field
     USE wlt_trns_vars
     INTEGER, INTENT(IN) :: k_size                         ! length of k(:)
+    INTEGER, INTENT(IN) :: ie_size                        ! length of ie(:)
     INTEGER, INTENT(IN) :: k(1:dim, 1:k_size)             ! kx(1), ky(1), kx(2), ky(2), ...
     COMPLEX, INTENT(OUT) :: res(1:ie_size,1:k_size)       ! FT result
-    INTEGER, INTENT(IN) :: ie_size                        ! length of ie(:)
     INTEGER, INTENT(IN) :: ie(1:ie_size)                  ! array of variables to compute FFT for
     INTEGER :: ie_cur, k_cur                              ! current index
     INTEGER :: nn, j, wlt_type, face_type, j_df, kk, ios
@@ -850,11 +853,11 @@ CONTAINS
   SUBROUTINE set_table_aux
     USE wlt_xxx
     USE wlt_trns_util_mod
-    REAL(pr), ALLOCATABLE :: x(:)
+    REAL(pr), ALLOCATABLE :: x_local(:)
     REAL (pr), DIMENSION (:,:,:,:,:,:), ALLOCATABLE :: wgh_updt, wgh_prdct
     INTEGER, DIMENSION (:,:,:,:), ALLOCATABLE :: lvxyz_odd,lvxyz_even
     INTEGER, DIMENSION (:,:,:,:,:), ALLOCATABLE :: nlvxyz_odd,nlvxyz_even
-    INTEGER :: N, M, i_coef, wlt_fmly, trnsf_type, jd, j_in, j_out, j
+    INTEGER :: N, M, i_coef, wlt_fmly, trnsf_type, jd_local, j_in, j_out, j
     INTEGER , DIMENSION(6)::  ibch
     LOGICAL, DIMENSION (:), ALLOCATABLE :: i_c
     INTEGER :: idim, JJ, IDIM_, ios, D, ix, ix_even, ix_odd, ix_l, ix_h, ixpm
@@ -873,11 +876,11 @@ CONTAINS
     
     IF (ALLOCATED (PSI)) DEALLOCATE (PSI)
     IF (ALLOCATED (PHI)) DEALLOCATE (PHI)
-    ALLOCATE( PSI(2:j_lev,1:N), PHI(1:j_lev,1:N), x(0:N), STAT=ios )
+    ALLOCATE( PSI(2:j_lev,1:N), PHI(1:j_lev,1:N), x_local(0:N), STAT=ios )
     CALL test_alloc (ios, 'PSI,PHI,x in set_table_aux')
     PSI = (0.0D0, 0.0D0)
     PHI = (0.0D0, 0.0D0)
-    x = 0.0_pr
+    x_local = 0.0_pr
 
     ALLOCATE( wgh_updt(-2*MAXVAL(n_updt):2*MAXVAL(n_updt),0:MAXVAL(nxyz),j_lev-1,0:n_wlt_fmly,0:n_trnsf_type,1:3), STAT=ios )
     CALL test_alloc (ios, 'wgh_updt in set_table_aux')
@@ -890,7 +893,7 @@ CONTAINS
     nxyz(1:dim) = 1; nxyz(1) = N
     mxyz(1:dim) = 1; mxyz(1) = M
     prd(1:dim) = 1
-    jd = 0
+    jd_local = 0
     dim = 1
     nwlt = N-1
     j_in = j_lev        !  Forward transform is done from level j_in to  1
@@ -940,13 +943,13 @@ CONTAINS
     DO trnsf_type = 0,n_trnsf_type
        DO wlt_fmly = 0, n_wlt_fmly   
           CALL accel_size_xxx( lvxyz_odd(:,:,wlt_fmly,trnsf_type),lvxyz_even(:,:,wlt_fmly,trnsf_type), &
-               nxyz,mxyz,n_prdct,n_updt,prd,trnsf_type,ibc,j_lev,i_c,jd,dim )
+               nxyz,mxyz,n_prdct,n_updt,prd,trnsf_type,ibc,j_lev,i_c,jd_local,dim )
           CALL accel_indices_xxx( lvxyz_odd(:,:,wlt_fmly,trnsf_type),lvxyz_even(:,:,wlt_fmly,trnsf_type), &
                nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type),nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
                nxyz,mxyz,n_prdct(wlt_fmly),n_updt(wlt_fmly),&
                n_assym_prdct(wlt_fmly,trnsf_type),n_assym_updt(wlt_fmly,trnsf_type), &
                n_assym_prdct_bnd(wlt_fmly,trnsf_type),n_assym_updt_bnd(wlt_fmly,trnsf_type), &
-               prd,trnsf_type,ibc,j_lev,i_c,jd,dim )
+               prd,trnsf_type,ibc,j_lev,i_c,jd_local,dim )
        END DO
     END DO
 
@@ -955,8 +958,8 @@ CONTAINS
     trnsf_type = 0
     
     DO JJ=1,j_lev                           ! compute phi of the level JJ
-       x = 0.0_pr
-       x( N-2**(j_lev-JJ) ) = 1.0_pr
+       x_local = 0.0_pr
+       x_local( N-2**(j_lev-JJ) ) = 1.0_pr
        
        DO j=1,j_lev-1
           D = 2**(j_lev-j-1)
@@ -965,43 +968,45 @@ CONTAINS
              DO ixpm = -2*MAXVAL(n_prdct), 2*MAXVAL(n_prdct)
                 ix_even = 2*ix*D + 2*D*ixpm
                 ix_even = MOD( ix_even-1+N*MAXVAL(n_prdct), N ) + 1
-                x(ix_odd) = x(ix_odd) + x(ix_even) * wgh_updt(ixpm,0,1,1,1,1)
+                x_local(ix_odd) = x_local(ix_odd) + x_local(ix_even) * wgh_updt(ixpm,0,1,1,1,1)
              END DO
           END DO
        END DO
        
        ix = 2**(j_lev-JJ)
-       PHI( JJ,1:ix ) = x( N-ix+1:N )
-       PHI( JJ,ix+1:N ) = x( 1:N-ix )
+       PHI( JJ,1:ix ) = x_local( N-ix+1:N )
+       PHI( JJ,ix+1:N ) = x_local( 1:N-ix )
     END DO
     
     
     DO JJ=2,j_lev                           ! compute psi of the level JJ
-       x = 0.0_pr;
-       x( N-2**(j_lev-JJ) ) = 1.0_pr
+       x_local = 0.0_pr;
+       x_local( N-2**(j_lev-JJ) ) = 1.0_pr
        
        IF (i_coef == 1) THEN ! direct transform
           DO j = 1, j_lev-1
              call c_wlt_trns_aux_xxx( N, dim , j, j_in, nxyz, &
                   lvxyz_odd(:,:,wlt_fmly,trnsf_type), nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), &
                   lvxyz_even(:,:,wlt_fmly,trnsf_type), nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
-                  n_prdct(wlt_fmly), n_updt(wlt_fmly), wgh_prdct, wgh_updt, wlt_fmly, trnsf_type, x ,jd, prd, i_coef )
+                  n_prdct(wlt_fmly), n_updt(wlt_fmly), wgh_prdct, wgh_updt, wlt_fmly, trnsf_type, &
+                  x_local ,jd_local, prd, i_coef )
           END DO
        ELSE                  ! inverse transform
           DO j = 1, j_out-1
              call c_wlt_trns_aux_xxx( N, 1 , j, j_out, &
                   nxyz,lvxyz_odd(:,:,wlt_fmly,trnsf_type), nlvxyz_odd(:,:,:,wlt_fmly,trnsf_type), &
                   lvxyz_even(:,:,wlt_fmly,trnsf_type), nlvxyz_even(:,:,:,wlt_fmly,trnsf_type), &
-                  n_prdct(wlt_fmly), n_updt(wlt_fmly), wgh_prdct, wgh_updt, wlt_fmly, trnsf_type, x ,jd, prd, i_coef )
+                  n_prdct(wlt_fmly), n_updt(wlt_fmly), wgh_prdct, wgh_updt, wlt_fmly, trnsf_type, &
+                  x_local ,jd_local, prd, i_coef )
           END DO
        END IF
 
        ix = 2**(j_lev-JJ)-1
-       PSI( JJ,1:ix ) = x( N-ix:N-1 )
-       PSI( JJ,ix+1:N ) = x( 0:N-ix-1 )
+       PSI( JJ,1:ix ) = x_local( N-ix:N-1 )
+       PSI( JJ,ix+1:N ) = x_local( 0:N-ix-1 )
     END DO
     
-    DEALLOCATE ( x, wgh_prdct, wgh_updt, lvxyz_odd, lvxyz_even, nlvxyz_odd, nlvxyz_even, i_c, &
+    DEALLOCATE ( x_local, wgh_prdct, wgh_updt, lvxyz_odd, lvxyz_even, nlvxyz_odd, nlvxyz_even, i_c, &
          STAT=ios )
     CALL test_alloc (ios, 'deallocating in set_table_aux_1')
     
