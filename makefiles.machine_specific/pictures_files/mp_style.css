@@ -1,0 +1,116 @@
+body {
+background-color:#000000;
+background-image: url(mp_images/mp_background.gif);
+background-repeat:repeat;
+margin:0;
+}
+
+a {
+color:#FFF380;
+font-family:Arial;
+font-size:12px;
+text-decoration:underline;
+}
+
+#additionalinfo1 {
+color:#FFF380;
+font-family:Arial;
+font-size:12px;
+margin-right:24px;
+text-align:right;
+}
+
+#additionalinfo2 {
+color:#FFF380;
+font-family:Arial;
+font-size:12px;
+padding-top:12px;
+text-align:left;
+}
+
+#addressinformation1 {
+color:#FFF380;
+font-family:Arial;
+font-size:12px;
+margin-right:24px;
+text-align:right;
+}
+
+#addressinformation2 {
+color:#FFF380;
+font-family:Arial;
+font-size:12px;
+margin-right:24px;
+text-align:right;
+}
+
+#companyname1 {
+color:#FFF380;
+font-family:Arial;
+font-size:24px;
+text-align:left;
+}
+
+#container {
+margin-top:20px;
+margin-bottom:20px;
+}
+
+#content {
+background:#4E7C41;
+border:6px solid #FFF380;
+color:#000000;
+font-family:Arial;
+font-size:12px;
+padding:10px;
+text-align:left;
+}
+
+#menu {
+background:#000000;
+}
+
+#menu a {
+background:#000000;
+border-left:6px solid #000000;
+color:#FFF380;
+display:block;
+font-family:Arial;
+font-size:12px;
+font-weight:bold;
+padding:10px;
+text-decoration:none;
+}
+
+#menu a:hover {
+background:#4E7C41;
+border-left:6px solid #FFF380;
+color:#FFF380;
+font-family:Arial;
+font-size:12px;
+text-decoration:none;
+}
+
+.slideshow {
+background:#4E7C41;
+color:#000000;
+font-family:Arial;
+font-size:12px;
+}
+
+.small3 {font-size:10px}
+.small3v {font-size:10px}
+.small3va {font-size:10px}
+.small4 {font-size:10px;text-decoration:underline}
+.small4:hover {font-size:10px;text-decoration:underline}
+.small4v {font-size:11px}
+.small4va {font-size:11px}
+.small5v {font-size:10px;text-decoration:none}
+.small5va {font-size:10px;text-decoration:none}
+.small5va:hover {text-decoration:underline}
+.button {border-color:gray;background-color:#cecece;color:black;}
+.button2{font-size:11px;background-color:#e9e9e9;color:#333333;}
+.button3 {font-family:verdana,arial,geneva,helvetica,sans-serif;font-size:11px;color:#31312D;padding:2px;background-color:#E9E9E9;border-style:solid;border-width:2px;border-color:#D4D0C8 #404040 #404040 #D4D0C8;}
+.titles {font-size:16px;font-weight:bold}
+a.fslinks {font-size:11px;text-decoration: none}
+a.fslinks:hover {text-decoration:underline;}

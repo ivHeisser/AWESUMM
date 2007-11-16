@@ -1,0 +1,162 @@
+<html><head>
+
+
+<script language="JavaScript">
+var ie4b = (document.all) ? true : false;
+var ns4b = (document.layers) ? true : false;
+var ns6b = (document.getElementById && !document.all) ? true : false;
+
+function hidelayer(lay) {
+if (ie4b) {document.all[lay].style.visibility = "hidden";}
+if (ns4b) {document.layers[lay].visibility = "hide";}
+if (ns6b) {document.getElementById([lay]).style.display = "none";}
+}
+function showlayer(lay) {
+if (ie4b) {document.all[lay].style.visibility = "visible";}
+if (ns4b) {document.layers[lay].visibility = "show";}
+if (ns6b) {document.getElementById([lay]).style.display = "block";}
+}
+
+function writetolayer(lay,txt) {
+if (ie4b) {
+document.all[lay].innerHTML = txt;
+}
+if (ns4b) {
+document[lay].document.write(txt);
+document[lay].document.close();
+}
+if (ns6b) {
+over = document.getElementById([lay]);
+range = document.createRange();
+range.setStartBefore(over);
+domfrag = range.createContextualFragment(txt);
+while (over.hasChildNodes()) {
+over.removeChild(over.lastChild);
+}
+over.appendChild(domfrag);
+   }
+}
+
+function go(pageURL){
+location.href = pageURL.options[pageURL.selectedIndex].value
+}
+
+function go1(pageURL){
+imageframe1.location.href = pageURL.options[pageURL.selectedIndex].value
+}
+
+function go2(pageURL){
+imageframe2.location.href = pageURL.options[pageURL.selectedIndex].value
+}
+
+function displayWindow(url, width, height) {
+var Win = window.open(url,"displayWindow",'width=' + width + ',height=' + height + ',top=0,left=0,resizable=0,scrollbars=no,menubar=no,status=no' );
+}
+
+function displayWindow2(url, width, height, scrollbars) {
+var Win = window.open(url,"displayWindow",'width=' + width + ',height=' + height + ',top=0,left=0,resizable=0,scrollbars=' + scrollbars + ',menubar=no,status=no' );
+}
+
+function displayWindow3(url, width, height) {
+var Win3 = window.open(url,"displayWindow3",'width=' + width + ',height=' + height + ',top=0,left=0,resizable=0,scrollbars=no,menubar=no,status=no' );
+}
+</script>
+<script language="JavaScript">
+function orderpkg(whichbox) {
+with (whichbox.form) {
+if (isNaN(whichbox.value)) { 
+whichbox.value = 0
+whichbox.focus();
+}
+whichbox.value = Math.abs(whichbox.value);
+var dec = whichbox.value.indexOf('.', 1)
+if (dec > 0) { 
+alert('No decimal places allowed!');
+whichbox.focus();
+}
+return(whichbox.value);
+   }
+}
+
+function format(num) {
+	num = eval(num);
+	num *= 100;
+	num = Math.round(num)/100;
+	
+	if (num - Math.floor(num) == 0) {
+		num = num + ".00";
+		} else {
+		string = num.toString();
+		parts = string.split(".");
+		cents = parts[1];
+		if (cents.length == 1) {
+			num = num + "0";
+			}
+	}
+	
+	return num;
+}
+</script>
+<script language="JavaScript">
+var upload=0;
+
+function uploadCompleted(s)
+{
+	upload = document.rup.getUploadStatus();
+	if(upload==1)
+	{
+	window.location="http:///mp_client/cu_upload2.asp";
+	}
+	return true;
+	
+}
+</script><script language="JavaScript">
+<!--
+//Disable right mouse click Script
+//By Maximus (maximus@nsimail.com)
+//For full source code, visit http://www.dynamicdrive.com
+
+var message="Function Disabled!";
+///////////////////////////////////
+function clickIE() {if (document.all) {alert(message);return false;}}
+function clickNS(e) {if
+(document.layers||(document.getElementById&&!document.all)) {
+if (e.which==2||e.which==3) {alert(message);return false;}}}
+if (document.layers)
+{document.captureEvents(Event.MOUSEDOWN);document.onmousedown=clickNS;}
+else{document.onmouseup=clickNS;document.oncontextmenu=clickIE;}
+
+document.oncontextmenu=new Function("return false")
+// -->
+</script>
+<script language="JavaScript1.2"> 
+  
+function disableselect(e){
+return false
+} 
+  
+function reEnable(){
+return true
+} 
+  
+//if IE4+
+document.onselectstart=new Function ("return false") 
+  
+//if NS6
+if (window.sidebar){
+document.onmousedown=disableselect
+document.onclick=reEnable
+}
+</script>
+<link rel="alternate" media="print" href="http://www.viewmyimages.com/mp_includes/noprint.html">
+<style type="text/css">
+@media print {
+	.nonprintable {display:none;}
+}
+</style></head><body bgcolor="#4e7c41" marginheight="0" marginwidth="0">
+<div style="position: absolute; z-index: 12; right: 0%; left: 0%; top: 0px;"><img src="imageframe_data/_MG_0446f.jpg" id="vimage" class="nonprintable" height="400" width="600"></div>
+
+<div style="position: absolute; z-index: 12; right: 0%; left: 0%; top: 0px;"><img src="pictures_files/pixel_002.gif" galleryimg="no" height="400" width="600"></div>
+
+
+	</body></html>
