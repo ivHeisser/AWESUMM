@@ -16,6 +16,7 @@ and external processors used by showme3D.m script:
 To build external processors:
 	make
 
-To use Matlab visualization, execute showme3D script
-from the correspondent test case directory.
+The codes are to be compiled with db_wrk since Matlab operates
+on nonadaptive aray anyway. In order to use Matlab visualization
+execute showme3D script from the correspondent test case directory.
 

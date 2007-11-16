@@ -13,6 +13,7 @@ PROGRAM wavelet_interpolation
   USE misc_vars
   USE io_3D_vars
   USE wlt_vars
+  USE input_file_reader
   IMPLICIT NONE
 
   !--Wavelet transform variables
@@ -48,32 +49,30 @@ PROGRAM wavelet_interpolation
 
   ! READ ARGUMENTS from stdin
   !----------- inputs
-  PRINT *,'Base input file name:'
-  READ (*,'(A64)')    file_gen
-  PRINT *,'begin_station_num:'
-  READ (*,*)   begin_station_num
-  PRINT *,'end_station_num:'
-  READ (*,*)   end_station_num
-  PRINT *,'eps_post:'
-  READ (*,*)   eps_post
-  PRINT *,'eps_sim:'
-  READ (*,*)   eps_sim
-  PRINT *,'viscosity'
-  READ (*,*)   viscosity
-!!$
-!!$  ! DEBUG
-!!$  !file_gen='small2'
-!!$  file_gen='tst669.gdm.db_wrk'
-!!$  begin_station_num=0
-!!$  end_station_num=0
-!!$  eps_post=0.0
-!!$  eps_sim=0.1
-!!$  viscosity=0.1
+ 
+  CALL read_command_line_input
 
-  PRINT *, 'file_gen: ',file_gen
-  PRINT *, 'eps_sim',eps_sim 
-  PRINT *, 'eps_post',eps_post 
+  call start_reader(TRIM(file_name))      ! initialize general file reader
 
+  call input_string ('file_name',file_gen,'stop', &
+         '  base file name')
+
+  call input_integer ('begin_station_num',begin_station_num,'stop', &
+         '  begin_station_num')
+
+  call input_integer ('end_station_num',end_station_num,'stop', &
+         '  end_station_num')
+
+  call input_real ('eps_post',eps_post,'stop', &
+         '  post-processing threshold value')
+
+  call input_real ('eps_sim',eps_sim,'stop', &
+         '  simulation threshold value')
+
+  call input_real ('viscosity',viscosity,'stop', &
+         '  viscosity')
+
+  call stop_reader           ! clean reader's memory
   !
   !-- First open the first data file and find out if it is 3D or 2D
   PRINT *,'FILE_NUM_FMT',FILE_NUM_FMT
@@ -96,7 +95,8 @@ PROGRAM wavelet_interpolation
   WRITE (u_variable_names(1), u_variable_names_fmt) 'Velocity_u_@t  '
   WRITE (u_variable_names(2), u_variable_names_fmt) 'Velocity_v_@t  '
   IF( dim == 3 ) WRITE (u_variable_names(3), u_variable_names_fmt) 'Velocity_w_@t  '
-
+  ! set n_var - it will be the size of scl(:) allocated within read_solution
+  n_var = 3
  
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
   !Oleg: need to update this to deal with wlt_fmly
@@ -111,8 +111,12 @@ PROGRAM wavelet_interpolation
      PRINT *, 'Process station_num ',station_num
     !--------------------
 
-     WRITE(file_num_str,FILE_NUM_FMT) station_num 	  
-     CALL read_solution( scl, .FALSE., &
+     WRITE(file_num_str,FILE_NUM_FMT) station_num
+     ! IC_restart is assumed to be known so it is not passed as a parameter into new
+     ! endien independent format read_solution_aux...
+     ! It is a parameter for read_solution for backward compatibility only.
+     IC_restart = .FALSE.
+     CALL read_solution( scl, IC_restart, &
           'results/c'//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//'.'//file_num_str//'.res',&
 	  DO_READ_ALL_VARS_FALSE )
       !Oleg: possible error with '..'
@@ -126,7 +130,7 @@ PROGRAM wavelet_interpolation
      ELSE
         nxyz_out(3) = 0
      END IF
-
+     
      ALLOCATE( xx_out(0:MAXVAL(nxyz_out),1:dim) )
      ALLOCATE( u_out(0:nxyz_out(1)+1,0:nxyz_out(2),0:nxyz_out(3),3) )     
 
@@ -153,15 +157,15 @@ PROGRAM wavelet_interpolation
         END DO
      END DO
 
-PRINT *,' MAXVAL(ABS(u(1:nwlt,1))) = ', MAXVAL(ABS(u(1:nwlt,1)))
-PRINT *,' MAXVAL(ABS(u(1:nwlt,2))) = ', MAXVAL(ABS(u(1:nwlt,2)))
-PRINT *,' MAXVAL(ABS(u(1:nwlt,3))) = ', MAXVAL(ABS(u(1:nwlt,3)))
- 
+     PRINT *,' MAXVAL(ABS(u(1:nwlt,1))) = ', MAXVAL(ABS(u(1:nwlt,1)))
+     PRINT *,' MAXVAL(ABS(u(1:nwlt,2))) = ', MAXVAL(ABS(u(1:nwlt,2)))
+     PRINT *,' MAXVAL(ABS(u(1:nwlt,3))) = ', MAXVAL(ABS(u(1:nwlt,3)))
+     
      !
      !-------- setting weights for wavelet transform
      !
      CALL c_wlt_trns_interp_setup(j_out, nxyz_out, MAXVAL(nxyz_out), xx_out )
-
+     
 
      !
      !-- Interpolate to full grid based on epsilon. If epsilon is greater then the
@@ -171,12 +175,12 @@ PRINT *,' MAXVAL(ABS(u(1:nwlt,3))) = ', MAXVAL(ABS(u(1:nwlt,3)))
      CALL c_wlt_trns_interp (u_out(:,:,:,1), u(1:nwlt,1), nxyz_out, nwlt, j_lev, j_out, wlt_fmly, scl(1)*eps_post)
      CALL c_wlt_trns_interp (u_out(:,:,:,2), u(1:nwlt,2), nxyz_out, nwlt, j_lev, j_out, wlt_fmly, scl(2)*eps_post)
      CALL c_wlt_trns_interp (u_out(:,:,:,3), u(1:nwlt,3), nxyz_out, nwlt, j_lev, j_out, wlt_fmly, scl(3)*eps_post)
-
-
-PRINT *,' MAXVAL(ABS(u_out(:,:,:,1))) = ', MAXVAL(ABS(u_out(:,:,:,1)))
-PRINT *,' MAXVAL(ABS(u_out(:,:,:,2))) = ', MAXVAL(ABS(u_out(:,:,:,2)))
-PRINT *,' MAXVAL(ABS(u_out(:,:,:,3))) = ', MAXVAL(ABS(u_out(:,:,:,3)))
-
+     
+     
+     PRINT *,' MAXVAL(ABS(u_out(:,:,:,1))) = ', MAXVAL(ABS(u_out(:,:,:,1)))
+     PRINT *,' MAXVAL(ABS(u_out(:,:,:,2))) = ', MAXVAL(ABS(u_out(:,:,:,2)))
+     PRINT *,' MAXVAL(ABS(u_out(:,:,:,3))) = ', MAXVAL(ABS(u_out(:,:,:,3)))
+     
      ! initialize fft's
      ! Last arg true is to zero oddball points in fft.
      pi2 = 8.0D0 *atan(1.0D0 )

@@ -104,7 +104,8 @@ PROGRAM wavelet_interpolation
      u_variable_names(1) = plot_component
   END IF
 
-  PRINT *,' u_variable_names ', u_variable_names
+  PRINT *,' u_variable_names ', u_variable_names;
+  n_var = SIZE(u_variable_names)
 
   !
   !-- Loop through each data file 
@@ -118,24 +119,22 @@ PROGRAM wavelet_interpolation
 
      !--------------------
      WRITE(file_num_str,FILE_NUM_FMT) begin_station_num
-     CALL read_solution( scl, DO_RESTART_FALSE, &
+     IC_restart = .FALSE.
+     CALL read_solution( scl, IC_restart, &
           'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' ,& 
           !      'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//'.'//file_num_str//'.res' ,& !Oleg: modified because it puts extra . and make it *..0001
      DO_READ_ALL_VARS_FALSE )
      ! set j_out (the max level in the inverse transform) to j_lev 
      ! (the max level of the simulation)
      j_out = j_lev! MIN(j_out,j_lev)
-     nxyz_out(1:dim)=mxyz(1:dim)*2**(j_out-1)
-     IF( dim /= 3 ) THEN
-        nxyz_out(3) = 0
-     END IF
 
+     nxyz_out = 0
+     nxyz_out(1:dim)=mxyz(1:dim)*2**(j_out-1)
+     
      ALLOCATE( xx_out(0:MAXVAL(nxyz_out),1:dim) )
      ALLOCATE( u_out(0:nxyz_out(1)+1,0:nxyz_out(2),0:nxyz_out(3),3) )
-     !IF( nwlt_old /= nwlt ) THEN
-     !  IF( ALLOCATED(c) ) DEALLOCATE(c)
-     ! ALLOCATE(     
-
+     xx_out = 0.0_pr
+     
      !
      !-- set the real space coordinates for the interpolated field
      !

@@ -45,7 +45,7 @@ MODULE turbulence_statistics
       REAL (pr) :: tke,  int_length
       REAL (pr) :: utmp, vtmp, wtmp
       REAL (pr) :: umag, mag, wmag, smag
-      REAL (pr) :: pi, pi2, div1
+      REAL (pr) :: pi_local, pi2, div1
       REAL (pr) :: temp, time
       REAL (pr) :: beta, gradient
 
@@ -104,8 +104,8 @@ MODULE turbulence_statistics
       !
       !   define mathematical constants
       !
-      pi=4.0_pr*atan(1.0_pr)
-      pi2=2.0_pr*pi
+      pi_local=4.0_pr*atan(1.0_pr)
+      pi2=2.0_pr*pi_local
       !
       !-------------------------------------------------
       !
@@ -331,7 +331,7 @@ MODULE turbulence_statistics
 
       !     Integral length scale
 
-      int_length = pi/(2.0_pr*uprime**2) * (e11(1) + e12(1) + e13(1)) / 3.0_pr
+      int_length = pi_local/(2.0_pr*uprime**2) * (e11(1) + e12(1) + e13(1)) / 3.0_pr
 
       if( print_stats ) &
            write(*,'(''* Integral length scale: '', e12.5,35x,''*'')') int_length

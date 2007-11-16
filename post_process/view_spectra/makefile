@@ -4,10 +4,14 @@ $(error Please define WLT_COMPILE_HOSTNAME)
 endif
 include $(TOP)makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 
+# Set DB related flags
+FFLAGS += $(DBEXTRAFLAG)
+CCFLAG += $(DBEXTRAFLAG)
+
 # Define rule to make .o ans .cc.o files
 %.o : $(TOP)%.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
-%.cc.o : $(TOP)tree-c/%.cxx
+%.cc.o : $(TOP)C++/%.cxx
 	$(CC) $(CCFLAG) -c $< -o $@
 %.local.o: %.local.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
@@ -27,8 +31,8 @@ OBJ	=	user_case_stubs.o user_case.PARAMS.o \
 		additional_nodes.o \
 		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
-		${EOBJ} io.cc.o io_3d.o \
-		tree.cc.o interface.cc.o  tll_tree.cc.o amr.cc.o \
+		parallel.o ${EOBJ} io.cc.o io_3d.o \
+		tll_tree.cc.o \
 		fft.interface.temperton.o fft.o fft_util.o \
 		turb_stats.local.o spectra.o fftpacktvms.o
 
@@ -38,10 +42,16 @@ else
    LINKFLAGS:=${CCFLAG}
 endif
 
-all: c_wlt_turbstats.out
 
-c_wlt_turbstats.out: $(OBJ) c_wlt_turbstats.local.o
-	$(LINK) $(LINKFLAGS) $(OBJ) c_wlt_turbstats.local.o $(LINKLIB) -o c_wlt_turbstats.out
+
+EXEC = $(TOP)$(dir ${CASE})/c_wlt_turbstats_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
+EXEC2 = $(TOP)$(dir ${CASE})/c_wlt_turbstats_time_average_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
+
+all: c_wlt_turbstats c_wlt_turbstats_time_average
+c_wlt_turbstats: $(OBJ) c_wlt_turbstats.local.o
+	$(LINK) $(LINKFLAGS) $(OBJ) c_wlt_turbstats.local.o $(LINKLIB) -o $(EXEC)
+c_wlt_turbstats_time_average: $(OBJ) stats_timeavg.local.o
+	$(LINK) $(LINKFLAGS) $(OBJ) stats_timeavg.local.o $(LINKLIB) -o $(EXEC2)
 
 #c_wlt_turbstats.levfilt.out: $(OBJ) c_wlt_turbstats.levfilt.o
 #	$(LINK) $(LINKFLAGS) $(OBJ) c_wlt_turbstats.levfilt.o $(LINKLIB) -o c_wlt_turbstats.levfilt.out
@@ -77,6 +87,6 @@ clean:
 	(cd adaptive/ && gmake clean)
 
 distclean:
-	@\rm -rf $(CLEANFLS) c_wlt_turbstats.out c_wlt_turbstats.levfilt.out adaptive/TEST_LOGS; \
+	@\rm -rf $(CLEANFLS)  adaptive/TEST_LOGS; \
 	(cd adaptive/ && gmake distclean)
 
