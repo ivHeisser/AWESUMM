@@ -57,11 +57,9 @@ SUBROUTINE cal_vort (u, w, nlocal)
   USE precision
   IMPLICIT NONE
   INTEGER, INTENT (IN) :: nlocal  
-  REAL (pr), DIMENSION (nlocal,dim) :: u, du1, du2, d2u
+  REAL (pr), DIMENSION (nlocal,dim) :: u
   REAL (pr), DIMENSION (nlocal,3-MOD(dim,3)), INTENT (OUT) :: w 
   INTEGER, PARAMETER :: meth=1
-
-
 
   w = curl ( u , nlocal, j_lev, meth)
 END SUBROUTINE cal_vort
@@ -88,10 +86,7 @@ FUNCTION curl ( f, nlocal, jlev, meth)
 	 !
      CALL c_diff_fast (f(:,1:dim), df, d2f, jlev, nlocal,meth, 10, dim, 1, dim)
 
-	 !CALL c_diff_fast (f(:,2), df, d2f, jlev, nlocal,meth, 10, 1, 1, 1)
-     curl(:,1) = df(2,:,1)
-     !CALL c_diff_fast (f(:,1), df, d2f, jlev, nlocal,meth, 10, 1, 1, 1)
-     curl(:,1) = curl(:,1) - df(1,:,2)
+      curl(:,1) = df(2,:,1) - df(1,:,2)
   ELSE IF(dim==3) THEN
 
      !
@@ -100,15 +95,9 @@ FUNCTION curl ( f, nlocal, jlev, meth)
 	 !
      CALL c_diff_fast (f(:,1:dim), df, d2f, jlev, nlocal,meth, 10, dim, 1, dim)
 
-     !CALL c_diff_fast (f(:,1), df, d2f, jlev, nlocal,meth, 10, 1, 1, 1)
-     curl(:,2) =    df(1,:,3)
-     curl(:,3) =  - df(1,:,2)
-     !CALL c_diff_fast (f(:,2), df, d2f, jlev, nlocal,meth, 10, 1, 1, 1)
-     curl(:,1) =  - df(2,:,3)   
-     curl(:,3) = curl(:,3) + df(2,:,1)
-     !CALL c_diff_fast (f(:,3), df, d2f, jlev, nlocal,meth, 10, 1, 1, 1)
-     curl(:,1) = curl(:,1) + df(3,:,2)
-     curl(:,2) = curl(:,2) - df(3,:,1)
+     curl(:,1) =  df(3,:,2) - df(2,:,3)   
+     curl(:,2) =  df(1,:,3) - df(3,:,1)
+     curl(:,3) =  df(2,:,1) - df(1,:,2)
   END IF
 END FUNCTION curl
 
@@ -152,12 +141,11 @@ SUBROUTINE Sij( u, nlocal, s, smod, traceless )
   IMPLICIT NONE
   INTEGER,    INTENT (IN) :: nlocal
   REAL (pr), DIMENSION (1:nlocal,1:dim) , INTENT (IN) :: u
-  LOGICAL :: traceless
+  LOGICAL, INTENT(IN) :: traceless
   REAL (pr), DIMENSION (1:nlocal,2*dim) , INTENT (OUT):: s
   REAL (pr), DIMENSION (1:nlocal) , INTENT (OUT):: smod
 
   REAL (pr), DIMENSION (dim,1:nlocal,dim) ::du, d2u
-  REAL (pr), DIMENSION (1:nlocal) :: trace
 
   INTEGER, PARAMETER :: meth=1 ! used meth=1 to match calc_vort()
   INTEGER :: i,j,k, idim
@@ -171,7 +159,7 @@ SUBROUTINE Sij( u, nlocal, s, smod, traceless )
      s(:,i) = du(i,:,i) ! s_ii
 	 DO j = i+1, dim
 		k= k + 1
-		s(:,k) = 0.5_pr * ( du(i,:,j) + du(j,:,i) ) ! 0.5* (s_ij + s_ji)
+		s(:,dim+k) = 0.5_pr * ( du(i,:,j) + du(j,:,i) ) ! 0.5* (dui/dxj + dui/dxi)
      END DO
   END DO
   
@@ -193,7 +181,7 @@ SUBROUTINE Sij( u, nlocal, s, smod, traceless )
   IF( BTEST(debug_level,1) ) THEN
     WRITE(*,'(A)') "  "
     WRITE(*,'(A)') "Debug In Sij()" 
-    DO i=1,6
+    DO i=1,2*dim
       WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(sij) = ", MINVAL(s(:,i)),MAXVAL(s(:,i))
     END DO
     WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(Smod) = ", MINVAL(Smod(:)),MAXVAL(Smod(:))

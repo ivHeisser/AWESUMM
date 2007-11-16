@@ -6,59 +6,7 @@
 --------------------Configuration: wlt_tree_c - Win32 Debug--------------------
 </h3>
 <h3>Command Lines</h3>
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPC3.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\vector_util.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPC4.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\sgs_incompressible.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\elliptic_solve_3d_vars.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPC5.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\elliptic_solve_3d.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPC6.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\WorkCases\Oleg\HomogeneousTurbulence\case_isoturb_new.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPC7.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fft_util.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPC8.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\io_3d.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPC9.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\default_util.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPCA.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\hyperbolic.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPCB.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\ch_resolution_fs.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\read_data_wray.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\read_init.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\time_int_cn.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\time_int_krylov_3d.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wlt_3d_main.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\reverse_endian.f"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPCC.tmp" with contents
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPFD.tmp" with contents
 [
 netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x1dcd6500 /subsystem:console /incremental:no /pdb:"Debug/wlt_tree_c.pdb" /debug /machine:I386 /out:"Debug/wlt_tree_c.exe" /libpath:".." 
 .\Debug\additional_nodes.obj
@@ -94,6 +42,7 @@ netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.
 .\Debug\io_3d.obj
 .\Debug\io_3d_vars.obj
 .\Debug\needblas.obj
+.\Debug\parallel.obj
 .\Debug\r1mach.obj
 .\Debug\read_data_wray.obj
 .\Debug\read_init.obj
@@ -101,6 +50,7 @@ netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.
 .\Debug\reverse_endian.obj
 .\Debug\sgs_incompressible.obj
 .\Debug\shared_modules.obj
+.\Debug\spectra.obj
 .\Debug\time_int_cn.obj
 .\Debug\time_int_krylov_3d.obj
 .\Debug\tree.obj
@@ -116,35 +66,9 @@ netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.
 .\Debug\wlt_3d_main_vars.obj
 .\Debug\zgetrf.obj
 .\Debug\zgetri.obj
-.\Debug\spectra.obj
 ]
-Creating command line "link.exe @C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPCC.tmp"
+Creating command line "link.exe @C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPFD.tmp"
 <h3>Output Window</h3>
-Compiling Fortran...
-vector_util.i90
-Compiling Fortran...
-sgs_incompressible.i90
-elliptic_solve_3d_vars.i90
-Compiling Fortran...
-elliptic_solve_3d.i90
-Compiling Fortran...
-case_isoturb_new.i90
-Compiling Fortran...
-fft_util.i90
-Compiling Fortran...
-io_3d.i90
-Compiling Fortran...
-default_util.i90
-Compiling Fortran...
-hyperbolic.i90
-Compiling Fortran...
-ch_resolution_fs.i90
-read_data_wray.i90
-read_init.i90
-time_int_cn.i90
-time_int_krylov_3d.i90
-wlt_3d_main.i90
-reverse_endian.i
 Linking...
 LINK : warning LNK4075: ignoring /EDITANDCONTINUE due to /INCREMENTAL:NO specification
 

@@ -309,7 +309,8 @@ MODULE user_case
   INTEGER n_var_modSij    ! location of modulus of Sij
   INTEGER n_var_modVel     ! location of velocity magnitude
 
-  LOGICAL   :: adaptMagVort, adaptNormS, adaptMagVel
+  LOGICAL :: adaptMagVort, adaptNormS, adaptMagVel
+  LOGICAL ::  saveMagVort, saveNormS
 
   REAL (pr) :: Cf
 
@@ -356,11 +357,11 @@ CONTAINS
 
     n_var_pressure  = n_integrated + 1 !pressure
 
-    IF( adaptMagVort ) THEN
+    IF( adaptMagVort .or. saveMagVort ) THEN
        n_var_additional = n_var_additional +1
        n_var_modvort    = n_integrated + n_var_additional ! (wi.wi)^0.5vorticity magnitude
     END IF
-    IF( adaptNormS ) THEN
+    IF( adaptNormS .OR. saveNormS) THEN
        n_var_additional = n_var_additional +1
        n_var_modSij     = n_integrated + n_var_additional ! (SijSij)^0.5
     END IF
@@ -388,8 +389,8 @@ CONTAINS
     IF( dim >= 2 ) WRITE (u_variable_names(2), u_variable_names_fmt) 'Velocity_v_@t  '
     IF( dim >= 3 ) WRITE (u_variable_names(3), u_variable_names_fmt) 'Velocity_w_@t  '
     WRITE (u_variable_names(n_var_pressure), u_variable_names_fmt) 'Pressure  '
-    IF( adaptMagVort ) WRITE (u_variable_names(n_var_modvort), u_variable_names_fmt) '|Wij|  '
-    IF( adaptNormS )   WRITE (u_variable_names(n_var_modSij), u_variable_names_fmt)  '|Sij|  '
+    IF( adaptMagVort .OR. saveMagVort) WRITE (u_variable_names(n_var_modvort), u_variable_names_fmt) '|Wij|  '
+    IF( adaptNormS .OR. saveNormS)   WRITE (u_variable_names(n_var_modSij), u_variable_names_fmt)  '|Sij|  '
     !
     ! setup logical variable mapping arrays
     ! This defined which variables are used for adaptation, Which need to be interpololated to the new grid at 
@@ -436,6 +437,9 @@ CONTAINS
     !
     n_var_save(1:n_var_pressure) = .TRUE. ! save all for restarting code
 
+    IF( saveMagVort ) n_var_save(n_var_modvort)  = .TRUE.
+    IF( saveNormS )   n_var_save(n_var_modSij)  = .TRUE.
+    
     !
     !--Time level counters for NS integration
     !   Used for integration meth2
@@ -494,6 +498,14 @@ CONTAINS
 
    call input_logical ('adaptMagVel',adaptMagVel,'stop', &
        '  adaptMagVel, Adapt on the magnitude of velocity')
+
+   saveMagVort = .FALSE.
+   call input_logical ('saveMagVort',saveMagVort,'default', &
+       '  if .TRUE. adds and saves magnitude of vorticity')
+
+   saveNormS = .FALSE.
+   call input_logical ('saveNormS',saveNormS,'default', &
+       '  if .TRUE. adds and saves magnitude of strain rate')
 
    Cf = 0.0_pr
    call input_real ('Cf',Cf,'default', &
@@ -1115,13 +1127,13 @@ END FUNCTION user_rhs
     IMPLICIT NONE
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
-    REAL(pr) tmp(nwlt,6) !tmp for vorticity
+    REAL(pr) tmp(nwlt,2*dim) !tmp for vorticity
 
     
-    IF( flag == 1 ) THEN ! only in main time int loop, not initial adaptation
+    IF( flag == 1 .OR. adaptMagVort .OR. saveMagVort .OR. adaptNormS .OR. saveNormS) THEN ! only in main time int loop, not initial adaptation
        ! Calculate the magnitude vorticity
-       IF( adaptMagVort ) THEN 
-          CALL cal_vort (u(:,n0:n0+dim-1), tmp(:,1:3), nwlt)
+       IF( adaptMagVort .OR. saveMagVort ) THEN 
+          CALL cal_vort (u(:,n0:n0+dim-1), tmp(:,1:dim), nwlt)
           u(:,n_var_modvort) = SQRT(tmp(:,1)**2.0_pr + tmp(:,2)**2.0_pr + tmp(:,3)**2.0_pr )
        END IF
 
@@ -1132,8 +1144,9 @@ END FUNCTION user_rhs
        ! s(:,4) = s_12
        ! s(:,5) = s_13
        ! s(:,6) = s_23
-       IF( adaptNormS ) THEN
-          CALL Sij( u(:,1:dim) ,nwlt, tmp(:,1:6), u(:,n_var_modSij), .TRUE. )
+
+       IF( adaptNormS .OR. saveNormS) THEN
+          CALL Sij( u(:,1:dim) ,nwlt, tmp(:,1:2*dim), u(:,n_var_modSij), .TRUE. )
        END IF
 
        ! Calculate the magnitude of velocity

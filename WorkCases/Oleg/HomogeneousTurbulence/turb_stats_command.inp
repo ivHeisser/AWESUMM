@@ -9,6 +9,6 @@ Kmax			= 1
 
 #  For use by daptive spectra calculation
 NUMBER_OF_BINS = 1024              # of shells in wavenumber space'
-MIN_POINTS_PER_BIN = 10         #  minimum # of points in wavenumber space per shell
+MIN_POINTS_PER_BIN = 250         #  minimum # of points in wavenumber space per shell
 MAX_POINTS_PER_BIN = 5000        #  maximum # of points in wavenumber space per shell
-PERCENT_OF_POINTS_PER_BIN = 0.05  # percentage of points in wavenumber space per shell
+PERCENT_OF_POINTS_PER_BIN = 2.0  # percentage of points in wavenumber space per shell

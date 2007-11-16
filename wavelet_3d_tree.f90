@@ -261,6 +261,7 @@ CONTAINS
     
     var_array = .TRUE.
     j_lev_tmp = j_lev
+	!OLEG: need to work with ALEXEI to allow setting IDs, but not modifying list
     CALL significant_wlt_DB (scl(1:ne_local)*leps, var_array, 1, ne_local, j_lev_tmp)
     IF (j_lev_tmp.NE.j_lev) THEN
        PRINT *, 'looks like some error: j_lev should not change here.'
