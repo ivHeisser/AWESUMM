@@ -55,7 +55,7 @@ global mrkcl mrksz
 mrkcl = [1,0,0]
 mrksz = 1
 
-figure(1) 
+%figure(1) 
 
 %iter=100
 
@@ -179,7 +179,8 @@ plot_component='Species_Scalar_1'
 %end
 %end
 
-figure(1)
+%figure(1)
+subplot(2,2,1)
 Yscal=u(1:end-1,1:end-1,1:end-1)./rho;
 aveY=sum(Yscal(:))/(length(x)-1)/(length(y)-1)/(length(z)-1)
 maxY=max(Yscal(:))
@@ -212,7 +213,7 @@ maxbin=max(bins)
 bins=bins/dell/length(Yscal(:));
 plot(xvals(1:end-1),bins,plotparam,'LineWidth',LW)
 hold on
-plot(2*aveY-xvals(1:end-1),bins,'b','LineWidth',1)
+%plot(2*aveY-xvals(1:end-1),bins,'b','LineWidth',1)
 hold off
 
 size(bins)
@@ -222,9 +223,10 @@ f=1.01./(1.111-0.5*xvals(1:end-1));
 another=bins'.*(1.111-0.2*xvals(1:end-1)).^2/1.01;
 
 
+title('Y','FontSize',18)
 
-figure(10)
-plot(f,another)
+%figure(10)
+%plot(f,another)
 
 %surf(x(1:end-1),y(1:end-1),Yscal(:,:,5))
 %midway=0.0;
@@ -263,7 +265,8 @@ plot(f,another)
 dYscals=Yscal;
 dYscals(:,:,:)=0.0;
 midway=0.0;
-figure(2)
+%figure(2)
+subplot(2,2,2)
 bins(:)=0;
 delx=2*pi/(length(x)-1);
 dYscals(2:length(x)-2,:,:)=(Yscal(3:length(x)-1,:,:)-Yscal(1:length(x)-3,:,:))/2/delx;
@@ -293,6 +296,7 @@ minbin=min(bins)
 maxbin=max(bins)
 bins=bins/dell/length(Yscal(:));
 semilogy(xvals(1:end-1),bins,plotparam,'LineWidth',LW)
+title('dY/dx','FontSize',18)
 %plot(xvals(1:end-1),bins)
 %xvals(bins==0)
 %pause
@@ -300,7 +304,8 @@ semilogy(xvals(1:end-1),bins,plotparam,'LineWidth',LW)
 
 dYscals(:,:,:)=0.0;
 midway=0.0;
-figure(3)
+%figure(3)
+subplot(2,2,3)
 bins(:)=0;
 dely=2*pi/(length(y)-1);
 dYscals(:,2:length(y)-2,:)=(Yscal(:,3:length(y)-1,:)-Yscal(:,1:length(y)-3,:))/2/dely;
@@ -330,12 +335,14 @@ minbin=min(bins)
 maxbin=max(bins)
 bins=bins/dell/length(Yscal(:));
 semilogy(xvals(1:end-1),bins,plotparam,'LineWidth',LW)
+title('dY/dy','FontSize',18)
 %plot(xvals(1:end-1),bins)
 
 
 dYscals(:,:,:)=0.0;
 midway=0.0;
-figure(4)
+%figure(4)
+subplot(2,2,4)
 bins(:)=0;
 delz=2*pi/(length(z)-1);
 dYscals(:,:,2:length(z)-2)=(Yscal(:,:,3:length(z)-1)-Yscal(:,:,1:length(z)-3))/2/delz;
@@ -365,6 +372,7 @@ minbin=min(bins)
 maxbin=max(bins)
 bins=bins/dell/length(Yscal(:));
 semilogy(xvals(1:end-1),bins,plotparam,'LineWidth',LW)
+title('dY/dz','FontSize',18)
 %plot(xvals(1:end-1),bins)
 
 

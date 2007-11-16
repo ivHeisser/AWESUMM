@@ -827,7 +827,6 @@ PROGRAM wavelet_transform
      PRINT *,'eps = ', eps
 
 
-
      !
      ! Setup up any model filter masks needed 
      !
@@ -886,7 +885,8 @@ PROGRAM wavelet_transform
      
      !
      !  time advancement 
-     !
+    
+!
      IF( time_integration_method == TIME_INT_Meth2  ) THEN
 
 !!$! Oleg: next  line commentd because the code uses lv_*
