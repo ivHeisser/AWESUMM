@@ -67,17 +67,16 @@ END SUBROUTINE cal_vort
 FUNCTION curl ( f, nlocal, jlev, meth)
   USE precision
   USE pde
+  USE share_consts
+  USE util_vars
   IMPLICIT NONE
 
   INTEGER,                           INTENT (IN) :: nlocal, jlev, meth
-  REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: f
+  REAL (pr), DIMENSION (nlocal,dim), INTENT (INOUT) :: f
   REAL (pr), DIMENSION (nlocal,3-MOD(dim,3))   :: curl !curl of f
                                                        ! if dim=2 then w(1), dim==3 then w(1:3)
   INTEGER :: idim
   REAL (pr), DIMENSION (dim,nlocal,dim) :: df , d2f
-
-
-
 
   IF(dim==2) THEN
      !

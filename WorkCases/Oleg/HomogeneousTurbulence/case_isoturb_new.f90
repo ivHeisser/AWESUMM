@@ -417,6 +417,8 @@ CONTAINS
     n_var_interpolate(1:n_var_pressure,0) = .TRUE. 
     n_var_interpolate(1:n_var_pressure,1) = .TRUE. 
 
+    IF( saveMagVort ) n_var_interpolate(n_var_modvort,:) = .TRUE. 
+    IF( saveNormS )   n_var_interpolate(n_var_modSij,:) = .TRUE.
     !
     ! setup which components we have an exact solution for
 
