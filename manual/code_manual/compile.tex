@@ -49,8 +49,9 @@ directory regardless of which case file executable you are creating.
 There are three arguments that must be passed to gmake in order for 
 it to know what to do. First of all, the compiler needs to know 
 which database to use
-for storing the data. As of now, the main database in use is
-\verb|db_wrk|, but \verb|db_tree| and \verb|db_lines| will be available soon. The
+for storing the data. As of now, two main databases in use are
+\verb|db_wrk| and \verb|db_tree| (\verb|db_lines| will be available soon;
+the databases \verb|db_tree1| and \verb|db_treef| are for developers only). The
 next argument is which case you are going to run. Since the
 compilation is done from the source directory, the path to the
 case file needs to be specified and the executable will be placed
@@ -63,8 +64,10 @@ to your computer. Under the source directory is a subdirectory called
 different makefiles all in the form \verb|makefile.some_name|. The makefile
 in the source directory references the makefiles in this directory through
 the use of an environment variable \verb|WLT_COMPILE_HOSTNAME|. You will
-need to create an environment variable called \verb|WLT_COMPILE_HOSTNAME|
-and set it equal to your \verb|some_name|. You will also need to copy one of
+need to set an environment variable \verb|WLT_COMPILE_HOSTNAME|
+to your \verb|some_name| (e.g. `export WLT\_COMPILE\_HOSTNAME = some\_name'
+in \verb|bash|, or `setenv WLT\_COMPILE\_HOSTNAME some\_name' in \verb|cshell|).
+You will also need to copy one of
 the makefiles in the \verb|makefiles.machine_specific| directory that is
 similar to your computer's configuration and rename the file
 \verb|makefile.some_name|. Make sure to make any changes necessary to 
@@ -120,7 +123,8 @@ be used as an argument. The input files are located in the
 It should be noted at this time that during the compilation
 step an important file was overlooked, which is the 
 \verb|case_elliptic_poisson.PARAMS.f90| file. Inside this file are two
-parameters needed by the database in order to construct the databases
+parameters needed by \verb|db_lines| and \verb|db_treef|
+database in order to construct the databases
 size and dimensions. If this file is absent the compiler will fail.
 However, a run time error can occur if the parameters are not set
 large enough to handle the input file's dimensions and number of 
@@ -140,9 +144,13 @@ changing this file.
 Once you have succesfully run the test case from within the test case
 directory, the output files will be stored in the results subdirectory.
 The output files have the file extension \verb|.res|. In order to view 
-the output files in MATLAB, the post-process file \verb|c_wlt_inter.f90| 
-needs to be compiled. From the source directory compile all the needed 
+the output files in MATLAB, the post-process codes \verb|c_wlt_inter.out| 
+and \verb|res2matlab.out| needs to be compiled.
+From the source directory compile all the needed 
 files with the target \verb|inter| using the command 
 \verb|gmake DB=db_wrk inter|. The executable created is located in the
 \verb|post_process| directory. 
-
+Since matlab uses regular grid the matlab related post-processing
+codes will use regular grid also. Thus, \verb|db_wrk| is the only database
+to compile matlab related post-processing with. Another visualization
+tool, \verb|res2vis|, is available for large datasets on adaptive grids.
