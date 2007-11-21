@@ -1,8 +1,8 @@
 MODULE SGS_incompressible
   !
   ! SGS models for isotropic decaying turbulence
-  ! Oleg Vasilyev 08/17/2006
-
+  ! Boulder, 21 november 2007
+  !
   USE precision
   USE input_file_reader
   USE io_3D_vars
@@ -27,14 +27,13 @@ MODULE SGS_incompressible
   REAL (PR) :: sgsmodel_coef1 ! first model coefficient for model set by sgsmodel (see above)
   REAL (pr) :: LDMtheta !time constant for Langrangian model
   REAL (pr), DIMENSION (:) , ALLOCATABLE :: delta, nuI, one_T
-  REAL (pr), DIMENSION (:) , ALLOCATABLE :: nuK, kprod_coeff
+  REAL (pr), DIMENSION (:) , ALLOCATABLE :: nuK, kprod_coeff, eps_sgs
   REAL (pr) :: CI !CI, langrangian model diffusion scale coefficient
   REAL (pr) :: C_eps_sgs, C_nu_art_k, delta_L2weight
   LOGICAL :: adaptIlm, adaptImm, adaptk, SpaceTimeAvg, deltaMij
-  !OLD syntax-LOGICAL :: LijLowPassFilter  ! .T. - low pass, .F. - wavelet threshold filter
   LOGICAL :: print_SGS_stats   ! if true SGS stats will be printed
   REAL (pr) :: alpha_k         ! portion of the SGS kinetic energy
-  INTEGER :: Ceps_model        ! 0 - fixed coefficeint, 1 - dynamic Bardina-like scaling, 2 - dynamic Germano like scaling
+  INTEGER :: Ceps_model        ! 0 - fixed coefficient, 1 - dynamic Bardina-like scaling, 2 - dynamic Germano-like scaling
 
 
 
@@ -48,6 +47,10 @@ MODULE SGS_incompressible
   LOGICAL :: DynSmodGridFiltS !if true S is based on grid filt in tauij = -2 nu_t Sij
   LOGICAL :: DynMdlFiltLijLast ! if true Lij=(ugrid ugrid - u_test u_test )_test
                              ! else  Lij=(ugrid ugrid)_test - u_test u_test 
+
+!---------------------------------   Ksgs based models  -----------------------------------------
+  REAL (pr) :: total_Ksgs
+
 !------------------------------------------------------------------------------------------------
 
 ! Adaptive eps
@@ -103,7 +106,7 @@ CONTAINS
        ELSE
           n_var_SGS = 0
        END IF          
-    ELSE     
+    ELSE      
        IF(sgsmodel <= sgsmodel_GDM) mdl_form = 0 
        IF( sgsmodel == sgsmodel_LDM ) THEN
           n_var_Ilm       = n_integrated - 1
@@ -248,7 +251,7 @@ CONTAINS
            '  adaptK, Adapt on sgs kinetic energy k')
       
       call input_real ('C_eps_sgs',C_eps_sgs,'stop', &
-           '  C_eps_sgs, ksgs dissipation prescribed coefficient')
+           '  C_eps_sgs, ksgs dissipation prescribed or max coefficient')
 
       call input_real ('C_nu_art_k',C_nu_art_k,'stop', &
            '  C_nu_art_k, ksgs artificial dissipation coefficient')
@@ -454,7 +457,6 @@ CONTAINS
             (xyzlimits(2,3)- xyzlimits(1,3)) 
 
        ttke = 0.5_pr * SUM( (dA(:)/area)*(u(:,1)**2 + u(:,2)**2 + u(:,3)**2 ))
-       
  
        IF(sgsmodel >= sgsmodel_DSM .AND. sgsmodel <= sgsmodel_LDKMG) tSGSke=sum(u(:,n_var_K)*dA)/sumdA
 
@@ -480,6 +482,18 @@ CONTAINS
        IF(sgsmodel <= sgsmodel_LDM) PRINT *,' Smagorinsky Mdl. Coeff. Cs = ', Cs
        PRINT *,' total_resolved_diss = ',total_resolved_diss
        PRINT *,' total_sgs_diss = ',total_sgs_diss
+!
+! percentage of SGS dissipation
+!
+       IF((total_resolved_diss+total_sgs_diss) /= 0.0) THEN
+          Psgs_diss = 100._pr*total_sgs_diss/(total_resolved_diss+total_sgs_diss)
+!!$          PRINT *,' Psgs_diss = ', Psgs_diss
+       ENDIF
+       IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
+          total_Ksgs = SUM((dA(:)/sumdA)*u(:,n_var_k))
+       ELSE
+          total_Ksgs = 0.0_pr
+       END IF
 
        PRINT *,' # points on grid filt mask = ', count_u_g_mdl_gridfilt_mask
        PRINT *,' # points on test filt mask = ', count_u_g_mdl_testfilt_mask
@@ -490,16 +504,15 @@ CONTAINS
        OPEN (UNIT = outputfileUNIT, FILE =filename, STATUS='unknown',&
             POSITION='APPEND')
        PRINT *,'SGS_stats(), start = ', start 
-	   IF( start ) THEN
-       write(UNIT=outputfileUNIT,ADVANCE='YES', FMT='( a )' ) &
-            '% Time tke Cs total_resolved_diss total_sgs_diss count_u_g_mdl_gridfilt_mask count_u_g_mdl_testfilt_mask '
-            
-	   END IF
-	   start = .FALSE.
-	   write(UNIT=outputfileUNIT,ADVANCE='YES' , &
-            FMT='(  5(e15.7 , '' '') , 2(i15 , '' ''))' ) &
-            t, ttke, Cs  , total_resolved_diss , total_sgs_diss ,&
-            count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask
+       IF( start ) THEN
+             write(UNIT=outputfileUNIT,ADVANCE='YES', FMT='( a )' ) &
+            '% Time tke Cs total_resolved_diss total_sgs_diss count_u_g_mdl_gridfilt_mask count_u_g_mdl_testfilt_mask Psgs_diss total_Ksgs '
+       END IF
+       start = .FALSE.
+       write(UNIT=outputfileUNIT,ADVANCE='YES' , &
+            FMT='(  5(e15.7 , '' '') , 2(i15 , '' ''), 2(e15.7 , '' ''))' ) &
+            t, ttke, Cs, total_resolved_diss, total_sgs_diss, &
+            count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask, Psgs_diss, total_Ksgs
        CLOSE(UNIT = outputfileUNIT)
     END IF
 
@@ -590,7 +603,7 @@ CONTAINS
   ! weights and model filters have been setup for first loop when this routine is called.
   !
   SUBROUTINE sgs_model_setup( nlocal )
-    USE wlt_trns_vars      ! indx_DB
+    USE wlt_trns_vars      ! indx_DB 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     INTEGER, SAVE :: nlocal_last = 0
@@ -613,7 +626,9 @@ CONTAINS
           IF( ALLOCATED(nuK) ) DEALLOCATE( nuK )
           ALLOCATE( nuK(1:nlocal) )
           IF ( ALLOCATED(kprod_coeff)) DEALLOCATE(kprod_coeff)
-          ALLOCATE( kprod_coeff(1:nlocal) )
+          ALLOCATE( kprod_coeff(1:nlocal) ); kprod_coeff = 0.0_pr
+          IF ( ALLOCATED(eps_sgs)) DEALLOCATE(eps_sgs)
+          ALLOCATE( eps_sgs(1:nlocal) )
        END IF
     END IF
     sgs_mdl_force = 0.0_pr ! setting SGS force to zero for different SGS_TimeIntegrationType
@@ -1675,7 +1690,7 @@ CONTAINS
 
 
   !****************************************************************************************
-  !*                Kintetic Energy Based Models (DSM, LKM, LDKMB, LDKMG)                 *
+  !*                Kintetic Energy Based Models (5:DSM, 6:LKM, 7:LDKMB, 8:LDKMG)
   !****************************************************************************************
 
   ! Common subroutines:
@@ -1684,38 +1699,29 @@ CONTAINS
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (n), INTENT(INOUT) :: user_rhs
     REAL (pr), DIMENSION (ne,ng,dim), INTENT(INOUT) :: du, d2u
-
     INTEGER :: ie, shift, i
     INTEGER, PARAMETER :: meth=1
-
-    !Note: derivatives are passed to take adantage of vector wavelet transform.  
-    !They can be done in this subroutine as well.
-
+    !
+    !Note: derivatives are passed to take adantage of vector wavelet transform
+    !They can be done in this subroutine as well
+    !
     ie = n_var_K
     shift=(n_var_K-1)*ng
-
     IF( mdl_form == 0 ) THEN  ! explicit formulation
-       ! sgs_mdl_force(:,n_var_k) = - ( eps_sgs(:) - tauijsij(:) ) 
-       ! Ksgs
-       !
+       ! sgs_mdl_force(:,n_var_k) = tauijsij(:) 
        user_rhs(shift+1:shift+ng) = - u_integrated(:,1)*du(ie,:,1) - u_integrated(:,2)*du(ie,:,2) - &
-            u_integrated(:,3)*du(ie,:,3) + nu*SUM(d2u(ie,:,:),2) + sgs_mdl_force(:,ie) 
+            u_integrated(:,3)*du(ie,:,3) + nu*SUM(d2u(ie,:,:),2) - eps_sgs(:) + sgs_mdl_force(:,ie) 
     ELSE IF( mdl_form == 1 ) THEN  ! implicit formulation
        ! sgs_mdl_force(:,n_var_k) =  0.0_pr 
-       ! Ksgs
-       !
        user_rhs(shift+1:shift+ng) = - u_integrated(:,1)*du(ie,:,1) - u_integrated(:,2)*du(ie,:,2) - &
             u_integrated(:,3)*du(ie,:,3) + nu*SUM(d2u(ie,:,:),2) - &
-            C_eps_sgs/delta(:)*MAX(0.0_pr,u_integrated(:,ie))**(1.5_pr) - kprod_coeff(:)*u_integrated(:,ie)
+            eps_sgs(:)*MAX(0.0_pr,u_integrated(:,ie))**(1.5_pr) - kprod_coeff(:)*u_integrated(:,ie)
     ELSE IF ( mdl_form == 2 ) THEN  ! hybrid formulation (implicitly only eps_sgs) + artificial diffusion
        ! sgs_mdl_force(:,n_var_k) =  tauijsij(:)
-       ! Ksgs
-       !
        user_rhs(shift+1:shift+ng) = - u_integrated(:,1)*du(ie,:,1) - u_integrated(:,2)*du(ie,:,2) - &
             u_integrated(:,3)*du(ie,:,3) + ( nu + nuK(:) )*SUM(d2u(ie,:,:),2) - &
-            C_eps_sgs/delta(:)*MAX(0.0_pr,u_integrated(:,ie))**(1.5_pr) + sgs_mdl_force(:,ie)
+            eps_sgs(:)*MAX(0.0_pr,u_integrated(:,ie))**(1.5_pr) + sgs_mdl_force(:,ie)
     END IF
-
   END SUBROUTINE Ksgs_rhs
 
   ! find Jacobian of Right Hand Side of the problem
@@ -1737,28 +1743,22 @@ CONTAINS
     shift=(n_var_K-1)*ng
 
     IF( mdl_form == 0 ) THEN  ! explicit formulation
-       ! sgs_mdl_force(:,n_var_k) = - ( eps_sgs(:) - tauijsij(:) ) 
-       ! Ksgs
-       !
+       ! sgs_mdl_force(:,n_var_k) =  tauijsij(:) 
        user_Drhs(shift+1:shift+ng) = - u_prev(:,1)*du(ie,:,1) - u_prev(:,2)*du(ie,:,2) &
             - u_prev(:,3)*du(ie,:,3) - u(:,1)*du(ne+ie,:,1) - u(:,2)*du(ne+ie,:,2) - u(:,3)*du(ne+ie,:,3) &
             + nu*SUM(d2u(ie,:,:),2)
     ELSE IF( mdl_form == 1 ) THEN  ! implicit formulation
        ! sgs_mdl_force(:,n_var_k) =  0.0_pr 
-       ! Ksgs
-       !
        user_Drhs(shift+1:shift+ng) = - u_prev(:,1)*du(ie,:,1) - u_prev(:,2)*du(ie,:,2) &
             - u_prev(:,3)*du(ie,:,3) - u(:,1)*du(ne+ie,:,1) - u(:,2)*du(ne+ie,:,2) - u(:,3)*du(ne+ie,:,3) &
             + nu*SUM(d2u(ie,:,:),2) - kprod_coeff(:) * u(:,n_var_k) &
-            - 1.5_pr*C_eps_sgs/delta(:)*MAX(0.0_pr,u_prev(:,n_var_k))**(1.0_pr/2.0_pr) * u(:,n_var_k)
+            - 1.5_pr*eps_sgs(:)*MAX(0.0_pr,u_prev(:,n_var_k))**(0.5_pr) * u(:,n_var_k)
     ELSE IF ( mdl_form == 2 ) THEN  ! hybrid formulation (implicitly only eps_sgs) + artificial diffusion
        ! sgs_mdl_force(:,n_var_k) =  tauijsij(:)
-       ! Ksgs
-       !
        user_Drhs(shift+1:shift+ng) = - u_prev(:,1)*du(ie,:,1) - u_prev(:,2)*du(ie,:,2) &
             - u_prev(:,3)*du(ie,:,3) - u(:,1)*du(ne+ie,:,1) - u(:,2)*du(ne+ie,:,2) - u(:,3)*du(ne+ie,:,3) &
             + ( nu + nuK(:) )*SUM(d2u(ie,:,:),2) &
-            - 1.5_pr*C_eps_sgs/delta(:)*MAX(0.0_pr,u_prev(:,n_var_k))**(1.0_pr/2.0_pr) * u(:,n_var_k)
+            - 1.5_pr*eps_sgs(:)*MAX(0.0_pr,u_prev(:,n_var_k))**(0.5_pr) * u(:,n_var_k)
     END IF
 
   END SUBROUTINE Ksgs_Drhs
@@ -1779,81 +1779,92 @@ CONTAINS
     shift=(n_var_K-1)*ng
 
    IF( mdl_form == 0 ) THEN  ! explicit formulation
-       ! sgs_mdl_force(:,n_var_k) = - ( eps_sgs(:) - tauijsij(:) ) 
-       ! Ksgs
-       !
+       ! sgs_mdl_force(:,n_var_k) = tauijsij(:) 
       user_Drhs_diag(shift+1:shift+ng) = - u_prev_timestep(1:ng)*du(:,1) - u_prev_timestep(ng+1:2*ng)*du(:,2) &
            - u_prev_timestep(2*ng+1:3*ng)*du(:,3) + nu*SUM(d2u,2)
     ELSE IF( mdl_form == 1 ) THEN  ! implicit formulation
        ! sgs_mdl_force(:,n_var_k) =  0.0_pr 
-       ! Ksgs
-       !
        user_Drhs_diag(shift+1:shift+ng) = - u_prev_timestep(1:ng)*du(:,1) - u_prev_timestep(ng+1:2*ng)*du(:,2) &
             - u_prev_timestep(2*ng+1:3*ng)*du(:,3) + nu*SUM(d2u,2) &
-            - 1.5_pr*C_eps_sgs/delta(:)*MAX(0.0_pr,u_prev_timestep(shift+1:shift+ng))**(1.0_pr/2.0_pr) - kprod_coeff(:)
+            - 1.5_pr*eps_sgs(:)*MAX(0.0_pr,u_prev_timestep(shift+1:shift+ng))**(0.5_pr) - kprod_coeff(:)
     ELSE IF ( mdl_form == 2 ) THEN  ! hybrid formulation (implicitly only eps_sgs) + artificial diffusion
        ! sgs_mdl_force(:,n_var_k) =  tauijsij(:)
-       ! Ksgs
-       !
        user_Drhs_diag(shift+1:shift+ng) = - u_prev_timestep(1:ng)*du(:,1) - u_prev_timestep(ng+1:2*ng)*du(:,2) &
             - u_prev_timestep(2*ng+1:3*ng)*du(:,3) + ( nu + nuK(:) )*SUM(d2u,2) &
-            - 1.5_pr*C_eps_sgs/delta(:)*MAX(0.0_pr,u_prev_timestep(shift+1:shift+ng))**(1.0_pr/2.0_pr)
+            - 1.5_pr*eps_sgs(:)*MAX(0.0_pr,u_prev_timestep(shift+1:shift+ng))**(0.5_pr)
     END IF
 
   END SUBROUTINE Ksgs_Drhs_diag
 
+  !
   ! Modeling of Kinetic Energy Dissipation
-  SUBROUTINE Ksgs_dissipation(u_in, SM, S, S2, L, SMmod, Smod, Smod2, trace, eps_sgs, ttke, nlocal, init_flag ) 
+  !
+  SUBROUTINE Ksgs_dissipation(u_in,SM,S,S2,L,SMmod,Smod,Smod2,trace,W,W2,Wmod,Wmod2,ttke,nlocal,init_flag) 
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: nlocal
     LOGICAL, INTENT (IN) :: init_flag !true if we are initializing the model
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_in
     REAL (pr), DIMENSION (1:nlocal,6), INTENT (INOUT) :: SM, S, S2, L
-    REAL (pr), DIMENSION (1:nlocal), INTENT (INOUT) :: SMmod, Smod, Smod2, trace, eps_sgs 
+    REAL (pr), DIMENSION (1:nlocal,3), INTENT (INOUT) :: W, W2
+    REAL (pr), DIMENSION (1:nlocal), INTENT (INOUT) :: SMmod, Smod, Smod2, trace, Wmod, Wmod2 
     REAL (PR), INTENT(INOUT) :: ttke
 
-    !===================== EPSsgs ================================ 
+    IF (Ceps_model == 1) THEN !Bardina-like scaling
 
-    IF(Ceps_model == 1) THEN !Bardina like scaling
-       SM(:,1) = Smod(:)**2  ! ||Sbar||^2
+       PRINT *, 'Bardina-like model for Ksgs_dissipation: max C_eps_sgs=', C_eps_sgs
+       SM(:,1) = Smod(:)**2 + Wmod(:)**2  ! ||Sbar||^2 + ||Wbar||^2 = 2 Sbarij Sbarij + 2Wbarij Wbarij
        CALL mdl_filt_by_type(SM(:,1),1,TESTfilter)
-!!$       !OLD syntax-
-!!$       IF (LijLowPassFilter) THEN  !testfilt ||S||^2
-!!$          CALL local_lowpass_filt( SM(:,1), j_lev, nlocal, 1, 1, 1, &
-!!$               lowpassfilt_support_TEST,lowpass_filt_type_TEST, tensorial_filt )
-!!$       ELSE
-!!$          CALL wlt_filt_wmask(SM(:,1:3),1,u_g_mdl_testfilt_mask) 
-!!$       END IF
-       SM(:,1) = nu*(SM(:,1)-Smod2(:)**2)
-       eps_sgs(:) =  Mcoeff*(2.0_pr*u_in(:,n_var_k)/trace(:))**1.5_pr
-    ELSE IF(Ceps_model == 2) THEN !Germano like scaling
-       SM(:,1) = Smod(:)**2  ! ||Sbar||^2
-       SM(:,2) = u_in(:,n_var_k) ! Ksgs
-       SM(:,3) = u_in(:,n_var_k)**1.5_pr/delta(:) ! Ksgs^(3/2)/Delta
-       
+       SM(:,1) = MAX( 0.0_pr, 0.5_pr*nu*(SM(:,1)-Smod2(:)**2-Wmod2(:)**2) )
+       SM(:,2) = MAX( 0.0_pr, 0.5_pr*trace(:))**1.5_pr                  ! Ktest^(3/2)
+       ! clipping eps_sgs = C_eps/delta
+       WHERE( C_eps_sgs*SM(:,2) < SM(:,1)*Mcoeff*delta(:) )
+           eps_sgs = C_eps_sgs/delta(:)  ! maximum allowable coefficient
+       ELSEWHERE
+           eps_sgs = Mcoeff*SM(:,1)/SM(:,2)
+       END WHERE
+       PRINT *, 'MINMAX dyn C_eps =', MINVAL(eps_sgs*delta), MAXVAL(eps_sgs*delta) 
+       IF( mdl_form == 0 ) THEN  !explicit formulation
+          eps_sgs(:) = eps_sgs * MAX(0.0_pr,u_in(:,n_var_k))**(1.5_pr)
+!       ELSE                      ! implicit formulation
+!          eps_sgs(:) = eps_sgs(:)
+       END IF
+
+    ELSE IF (Ceps_model == 2) THEN !Germano-like scaling
+
+       PRINT *, 'Germano-like model for Ksgs_dissipation: max C_eps_sgs=', C_eps_sgs
+       SM(:,1) = Smod(:)**2 + Wmod(:)**2        ! ||Sbar||^2 + ||Wbar||^2 = 2 Sbarij Sbarij + 2Wbarij Wbarij
+       SM(:,2) = MAX( 0.0_pr, u_in(:,n_var_k) ) ! Ksgs
+       SM(:,3) = SM(:,2)**(1.5_pr)/delta(:)     ! Ksgs^(3/2)/Delta
        CALL mdl_filt_by_type(SM(:,1:3),3,TESTfilter)
-!!$       !OLD syntax-
-!!$       IF (LijLowPassFilter) THEN  !testfilt ||S||^2
-!!$          CALL local_lowpass_filt( SM(:,1:3), j_lev, nlocal, 3, 1, 3, &
-!!$               lowpassfilt_support_TEST,lowpass_filt_type_TEST, tensorial_filt )
-!!$       ELSE
-!!$          CALL wlt_filt_wmask(SM(:,1:3),3,u_g_mdl_testfilt_mask) 
-!!$       END IF
        
-       SM(:,2) = MAX(SM(:,2),0.0_pr) ! setting hat(Ksgs) >= 0  
-       SM(:,1) = nu*(SM(:,1)-Smod2(:)**2)
-       SM(:,2) = (SM(:,2)+0.5_pr*trace(:))**1.5_pr/Mcoeff/Delta - SM(:,3)
-       
-       PRINT *, '# of places where Ceps is very large:', COUNT( ABS(SM(:,3)) <= 0.1_pr*C_eps_sgs*ABS(SM(:,2)))
-       WHERE( ABS(SM(:,2) ) <= 0.01_pr*C_eps_sgs*ABS(SM(:,1)) )
-          eps_sgs = C_eps_sgs
+       SM(:,1) = 0.5_pr*nu*(SM(:,1)-Smod2(:)**2-Wmod2(:)**2)    !eps_rts
+       SM(:,2) = MAX( 0.0_pr, (SM(:,2)+0.5_pr*trace(:)) )**1.5_pr / (Mcoeff*Delta) - SM(:,3)
+
+       ! clipping eps_sgs = C_eps
+       WHERE( C_eps_sgs*ABS(SM(:,2)) < ABS(SM(:,1)) )
+          eps_sgs = C_eps_sgs ! maximum allowable coefficient
        ELSEWHERE
           eps_sgs = SM(:,1)/SM(:,2)
        END WHERE
-       eps_sgs(:) =  MAX(eps_sgs,0.0_pr)*(MAX(0.0_pr,u_in(:,n_var_k))**(1.5_pr))/delta(:)
+       PRINT *, 'MINMAX dyn C_eps =', MINVAL(eps_sgs), MAXVAL(eps_sgs) 
+       IF( mdl_form == 0 ) THEN  ! explicit formulation
+          eps_sgs(:) =  MAX(eps_sgs,0.0_pr)*(MAX(0.0_pr,u_in(:,n_var_k))**(1.5_pr))/delta(:)
+       ELSE                      ! implicit formulation
+          eps_sgs(:) =  MAX(eps_sgs,0.0_pr)/delta(:)
+       END IF
+
     ELSE
-       eps_sgs(:) = C_eps_sgs*(MAX(0.0_pr,u_in(:,n_var_k))**(1.5_pr))/delta(:)
+
+       PRINT *, 'no model for Ksgs_dissipation: prescribed C_eps_sgs=', C_eps_sgs
+       IF( mdl_form == 0 ) THEN  ! explicit formulation
+          eps_sgs(:) = C_eps_sgs*(MAX(0.0_pr,u_in(:,n_var_k))**(1.5_pr))/delta(:)
+       ELSE
+          eps_sgs(:) = C_eps_sgs/delta(:)
+       END IF
+
     END IF
+
+    PRINT *,'dyn eps_sgs =', MINVAL(eps_sgs), MAXVAL(eps_sgs), SUM(dA*eps_sgs(:))/sumdA 
 
   END SUBROUTINE Ksgs_dissipation
 
@@ -1865,7 +1876,8 @@ CONTAINS
     REAL (pr), DIMENSION (1:nlocal,6), INTENT (INOUT) :: tau_ij
     REAL (pr), DIMENSION (1:nlocal), INTENT (INOUT) :: nu_t ! dynamic Smagorinsky coeffient
     REAL (pr), DIMENSION (1:nlocal,6) :: S, S2, L 
-    REAL (pr), DIMENSION (1:nlocal) :: Smod, Smod2, trace, eps_sgs
+    REAL (pr), DIMENSION (1:nlocal,3) :: W, W2 
+    REAL (pr), DIMENSION (1:nlocal) :: Smod, Smod2, trace, Wmod, Wmod2
     REAL (pr) :: rescale_tau_ij, eps_scale
     REAL (pr) :: ttke, ttKsgs, trace_ave
     INTEGER :: i
@@ -1886,21 +1898,18 @@ CONTAINS
     PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)
  
     !================== Sbar_ij and ||Sbar|| ==========================
+    !================== Wbar_ij and ||Wbar|| ==========================
     L(:,4:6) = u_in(:,1:3)  
     IF(mdl_filt_type_grid == 0) THEN
        !Sij are alredy calculated if no additional filtering is done
        S = tau_ij
        Smod = nu_t
     ELSE
-       !
-       ! grid filter u_in, Save it in L(:,4:6)
-       !
+	   ! grid filter u_in, save it in L(:,4:6)
        CALL mdl_filt_by_type(L(:,4:6),3,GRIDfilter)
-       !OLD syntax-CALL wlt_filt_wmask( L(:,4:6),3,u_g_mdl_gridfilt_mask)
-       
-       ! find Sij (based on grid filtered u)
-       CALL Sij( L(:,4:6),nlocal, S, Smod, .TRUE. )
-       ! now Smod is  ||S_gridfilt||
+       ! find Sij & Wij (based on grid filtered u)
+       CALL Sij( L(:,4:6),nlocal, S, Smod, .TRUE. )       ! now Smod is  ||S_gridfilt||
+       CALL Wij( L(:,4:6),nlocal, W, Wmod )       ! now Wmod is  ||W_gridfilt||
     END IF
 
     !================== Sbarhat_ij and ||Sbarhat|| ==========================
@@ -1912,20 +1921,12 @@ CONTAINS
                             !not as one that contains the effect of both
 
     CALL mdl_filt_by_type(L(:,1:3),3,TESTfilter)
-!!$    !OLD syntax-
-!!$    IF ( LijLowPassFilter ) THEN 
-!!$       !explicit test lowpass_filtering (does it work as test filter?) 
-!!$       CALL local_lowpass_filt( L(:,1:3), j_lev, nlocal, 3, 1, 3, &
-!!$                                  lowpassfilt_support_TEST,lowpass_filt_type_TEST, tensorial_filt )
-!!$    ELSE
-!!$       !explicit test twoeps_wlt_filtering
-!!$       CALL wlt_filt_wmask( L(:,1:3), 3, u_g_mdl_testfilt_mask ) 
-!!$    END IF
     
     !
-    ! find rate-of-strain (based on test filtered u)
+    ! find rate-of-strain and rate-of-rotation based on test-filtered u
     !
     CALL Sij( L(:,1:3), nlocal, S2, Smod2, .TRUE. )
+    CALL Wij( L(:,1:3), nlocal, W2, Wmod2 )
 
     !========================== Lij ==========================
     !
@@ -1942,15 +1943,6 @@ CONTAINS
     !
     IF( .NOT. DynMdlFiltLijLast ) THEN
        CALL mdl_filt_by_type(tau_ij(:,1:6),6,TESTfilter)
-!!$       !OLD syntax-
-!!$       IF (LijLowPassFilter) THEN
-!!$          !explicit test lowpass_filtering 
-!!$          CALL local_lowpass_filt( tau_ij(:,1:6), j_lev, nlocal, 6, 1, 6, &
-!!$                                  lowpassfilt_support_TEST,lowpass_filt_type_TEST, tensorial_filt )
-!!$       ELSE
-!!$          !explicit test twoeps_wlt_filtering
-!!$          CALL wlt_filt_wmask(tau_ij(:,1:6),6,u_g_mdl_testfilt_mask) !testfilt Lij
-!!$       END IF
     END IF
     !
     ! find Lij, Note that u_test is in L(:,1:3)
@@ -1968,46 +1960,37 @@ CONTAINS
     IF ( DynMdlFiltLijLast ) THEN
        PRINT *, 'STOPPING!'; STOP
        CALL mdl_filt_by_type(L(:,1:6),6,TESTfilter)
-!!$       !OLD syntax-
-!!$       IF (LijLowPassFilter) THEN !testfilter Lij
-!!$          CALL local_lowpass_filt( L(:,1:6), j_lev, nlocal, 6, 1, 6, &
-!!$                                  lowpassfilt_support_TEST,lowpass_filt_type_TEST, tensorial_filt )
-!!$       ELSE
-!!$          CALL wlt_filt_wmask(L(:,1:6),6,u_g_mdl_testfilt_mask) !testfilt Lij
-!!$       END IF
     END IF
     
     !================ Calculating other quantities  =============
     !
     ! kinetic energy (based on unfiltered u_in)
     !
-    ttke = 0.5_pr * SUM( (dA(:)/sumdA)*(u_in(:,1)**2+u_in(:,2)**2+u_in(:,3)**2) )
+    ttke = 0.5_pr * SUM((dA(:)/sumdA)*SUM(u_in(:,1:dim)**2,DIM=2))
     print *, 'resolved KE =', ttke
     !
     ! artificial diffusion coefficient for k evolution
     !
     nuK(:) = C_nu_art_k*delta(:)**2*Smod(:)
     PRINT *,'MINMAX nuK', MINVAL( nuK(:) ), MAXVAL( nuK(:) )
-
-    trace = L(:,1) + L(:,2) + L(:,3) ! Lii
+    trace = SUM(L(:,1:dim),DIM=2) ! Lii
     PRINT *,'Lii(), MINMAXVAL(trace(Lij)) =', MINVAL(trace), MAXVAL(trace)
     PRINT *,'no.times trace<0', COUNT(trace(:) < 0.0_pr)
     trace_ave = SUM(dA*trace(:))/sumdA
     print *, 'sgs_Kbased_model: Lii_ave=', trace_ave
-
     !
     ! initialization for Ksgs
     !
     IF( init_flag ) THEN
        u_in(:,n_var_k) = 0.5_pr*trace(:)
        PRINT *,'no.times Ksgs<0', COUNT(u_in(:,n_var_k) < 0.0_pr)
-       u_in(:,n_var_k) = ABS( u_in(:,n_var_k) )
+       u_in(:,n_var_k) = MAX(0.0_pr,u_in(:,n_var_k))
        ttKsgs = SUM( (dA(:)/sumdA)*u_in(:,n_var_k) )
-       PRINT *, 'total Ksgs =', ttKsgs, ttKsgs/ttke
-       u_in(:,n_var_k) = u_in(:,n_var_k)/ttKsgs*( eps**2*ttke )
+       PRINT *, 'total Ksgs ALTERED=', ttKsgs, ttKsgs/ttke
+       IF( eps > 0.0_pr ) u_in(:,n_var_k) = u_in(:,n_var_k)/ttKsgs*( eps**2*ttke )
        IF( alpha_k > 0.0_pr) THEN 
-          !rescaling, so Ksgs has prescribed value
-          IF(ttKsgs > 0.0_pr) THEN
+          !rescaling, so Ksgs has prescribed value = alpha_k*(ttke+Ksgs)
+          IF( ttKsgs > 0.0_pr) THEN
              u_in(:,n_var_k) = u_in(:,n_var_k)*( alpha_k*ttke/((1._pr-alpha_k)*ttKsgs) )
           ELSE
              PRINT *, 'ERROR: total Ksgs=0'
@@ -2015,24 +1998,24 @@ CONTAINS
           END IF
        END IF
        PRINT *, '....... initialized Ksgs to a its average'
-       ttKsgs = SUM(dA*u_in(:,n_var_k))/sumdA
-       print *, 'average Ksgs=', ttKsgs, ttKsgs/ttke
     END IF
+    ttKsgs = SUM(dA*u_in(:,n_var_k))/sumdA
+    print *, 'average Ksgs and Ksgs/Kres=', ttKsgs, ttKsgs/ttke
 
-    CALL Ksgs_dissipation(u_in, tau_ij, S, S2, L, nu_t, Smod, Smod2, trace, eps_sgs, ttke, nlocal, init_flag ) 
+    CALL Ksgs_dissipation(u_in,tau_ij,S,S2,L,nu_t,Smod,Smod2,trace,W,W2,Wmod,Wmod2,ttke,nlocal,init_flag) 
 
     !==================================================================================!
     !                   select differnet Ksgs-based models                             !
     !==================================================================================!
     !
     SELECT CASE (sgsmodel)
-    CASE (sgsmodel_DSM )!Ksgs based models
+    CASE (sgsmodel_DSM )  !dynamic structure model
        CALL sgs_DSM_model(u_in, tau_ij, S, S2, L, nu_t, Smod, Smod2, trace, nlocal) 
-    CASE (sgsmodel_LKM) !"static" k-based eddy-viscosity model (LKM)
+    CASE (sgsmodel_LKM)   !"static" k-based eddy-viscosity model (LKM)
        CALL sgs_LKM_model(u_in, tau_ij, S, S2, L, nu_t, Smod, Smod2, trace, nlocal) 
-    CASE (sgsmodel_LDKMB) !dynamic k-based eddy-viscosity model based Bardina scaling (LDKMB)
+    CASE (sgsmodel_LDKMB) !dynamic k-based eddy-viscosity model based Bardina scaling (LDKM-B)
        CALL sgs_LDKMB_model(u_in, tau_ij, S, S2, L, nu_t, Smod, Smod2, trace, nlocal) 
-    CASE (sgsmodel_LDKMG) !dynamic k-based eddy-viscosity model based on Geramno identity (LDKMG)
+    CASE (sgsmodel_LDKMG) !dynamic k-based eddy-viscosity model based on Geramno identity (LDKM-G)
        CALL sgs_LDKMG_model(u_in, tau_ij, S, S2, L, nu_t, Smod, Smod2, trace, nlocal) 
     CASE DEFAULT
        PRINT *, 'Error, Unknown model type in sgs_Kbased_model(), sgsmodel = ', sgsmodel
@@ -2078,7 +2061,7 @@ CONTAINS
     !
 
     IF( mdl_form == 0 ) THEN  ! explicit formulation
-       sgs_mdl_force(:,n_var_k) = - ( eps_sgs(:) - smod(:) ) 
+       sgs_mdl_force(:,n_var_k) =  smod(:)  
     ELSE IF( mdl_form == 1 ) THEN  ! implicit formulation
        sgs_mdl_force(:,n_var_k) =  0.0_pr 
     ELSE IF ( mdl_form == 2 ) THEN  ! hybrid formulation (implicitly only eps_sgs) + artificial diffusion
@@ -2122,9 +2105,16 @@ CONTAINS
        IF (trace(i) .le. 0.0_pr) THEN
          tau_ij(i,:) =  0.0_pr
        ELSE
-         tau_ij(i,:) = -2.0_pr*u_in(i,n_var_k)*L(i,:)/trace(i)
+         tau_ij(i,:) = -2.0_pr*L(i,:)/trace(i)
        ENDIF  
-    ENDDO
+    END DO
+
+    kprod_coeff(:) =    -(  tau_ij(:,1)*S(:,1) + tau_ij(:,2)*S(:,2) + tau_ij(:,3)*S(:,3) + &
+         2.0_pr *( tau_ij(:,4)*S(:,4) + tau_ij(:,5)*S(:,5) + tau_ij(:,6)*S(:,6)) )
+
+    DO i = 1, 6
+         tau_ij(:,i) = u_in(:,n_var_k) * tau_ij(:,i)
+    END DO
 
    END SUBROUTINE sgs_DSM_model
 
@@ -2173,7 +2163,7 @@ CONTAINS
     END IF
     !
     ! find S2=sigma_ij and Smod2=||sigma_ij|| (based on test filtered S_ij)
-    ! Giuliano: Note that |sigma_ij||^2 = 2 sigma_ij sigma_ij, this 2 is missed in the code and now corrected
+    ! note that |sigma_ij||^2 = 2 sigma_ij sigma_ij
     !
     DO i = 1, nlocal
        ! \hat{\Delta} = Mcoeff \Delta
@@ -2215,11 +2205,11 @@ CONTAINS
        nu_t(1:nlocal) = tau_ij(1:nlocal,2)/ tau_ij(1:nlocal,1) !Note 2 is factored into tau_ij(:,1)=2 sigma_ij sigme_ij
     END WHERE
     !nu_t is C_nu now
-    PRINT *, 'LDKMB: C_nu', MINVAL(  nu_t(:) ), MAXVAL(  nu_t(:) )
-    print *, 'LDKMB: C_nu_ave=', SUM(dA* nu_t(:))/sumdA
+    PRINT *, 'LDKMB: C_nu', MINVAL( nu_t(:) ), MAXVAL( nu_t(:) )
+    print *, 'LDKMB: C_nu_ave=', SUM(dA*nu_t(:))/sumdA
     !
     nu_t(:) = nu_t(:)*delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))
-    PRINT *, 'LDKMB: nu', MINVAL(  nu_t(:) ), MAXVAL(  nu_t(:) )
+    PRINT *, 'LDKMB: nu', MINVAL( nu_t(:) ), MAXVAL( nu_t(:) )
     DO i = 1, 6
       tau_ij(:,i) = 2.0_pr*nu_t(:)*S(:,i)
     ENDDO
@@ -2277,19 +2267,11 @@ CONTAINS
     ! test filter Ksgs^1/2 Sij_gridfilt 
     !
     CALL mdl_filt_by_type(tau_ij(:,1:6),6,TESTfilter)
-    !OLD syntax-CALL wlt_filt_wmask(tau_ij,6,u_g_mdl_testfilt_mask)
 
     ! now tau_ij == ( Ksgs^1/2 Sij_gridfilt )_testfilt or ( delta Ksgs^1/2 Sij_gridfilt )_testfilt depending on deltaMij
 
     nu_t(:) = u_in(:,n_var_k) ! Ksgs
     CALL mdl_filt_by_type(nu_t(:),1,TESTfilter)
-!!$       !OLD syntax-
-!!$       IF (LijLowPassFilter) THEN  !testfilt ||S||^2
-!!$          CALL local_lowpass_filt( nu_t(:), j_lev, nlocal, 1, 1, 1, &
-!!$               lowpassfilt_support_TEST,lowpass_filt_type_TEST, tensorial_filt )
-!!$       ELSE
-!!$          CALL wlt_filt_wmask(nu_t(:),1,u_g_mdl_testfilt_mask) 
-!!$       END IF
        !now nu_t is (Ksgs)_testfilt
 
     !
