@@ -72,7 +72,7 @@ FUNCTION curl ( f, nlocal, jlev, meth)
   IMPLICIT NONE
 
   INTEGER,                           INTENT (IN) :: nlocal, jlev, meth
-  REAL (pr), DIMENSION (nlocal,dim), INTENT (INOUT) :: f
+  REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: f
   REAL (pr), DIMENSION (nlocal,3-MOD(dim,3))   :: curl !curl of f
                                                        ! if dim=2 then w(1), dim==3 then w(1:3)
   INTEGER :: idim
@@ -135,7 +135,7 @@ END FUNCTION cross_prod
 ! s(:,6) = s_23
 !
 ! smon(:) == ||S||
-SUBROUTINE Sij( u, nlocal, s, smod, traceless ) 
+SUBROUTINE Sij( u, nlocal, s, smod, traceless) 
   USE precision
   IMPLICIT NONE
   INTEGER,    INTENT (IN) :: nlocal
@@ -191,5 +191,46 @@ SUBROUTINE Sij( u, nlocal, s, smod, traceless )
 END SUBROUTINE Sij
 
 
+!
+! Calculate 3 unique components of Wij
+!
+! return result in s
+! w(:,1) = W23=-0.5*curl(u)_1
+! w(:,2) = W31=-0.5*curl(u)_2
+! w(:,3) = W12=-0.5*curl(u)_3
+!
+! Wmod(:) == ||W||
+SUBROUTINE Wij( u, nlocal, W, Wmod) 
+  USE precision
+  IMPLICIT NONE
+  INTEGER,    INTENT (IN) :: nlocal
+  REAL (pr), DIMENSION (1:nlocal,1:dim) , INTENT (IN) :: u
+  REAL (pr), DIMENSION (1:nlocal,dim) , INTENT (OUT):: W
+  REAL (pr), DIMENSION (1:nlocal) , INTENT (OUT):: Wmod
+
+  INTEGER, PARAMETER :: meth=1 ! used meth=1 to match calc_vort()
+  INTEGER :: i
+  
+
+  w = curl ( u , nlocal, j_lev, meth)
+
+  w= -0.5_pr*w
+
+
+  Wmod =  2.0_pr * SQRT( SUM( w(:,1:dim)**2, DIM=2) ) 
+ 
+  !debug
+  IF( BTEST(debug_level,1) ) THEN
+    WRITE(*,'(A)') "  "
+    WRITE(*,'(A)') "Debug In Wij()" 
+    DO i=1,dim
+      WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(Wij) = ", MINVAL(W(:,i)),MAXVAL(W(:,i))
+    END DO
+    WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(Wmod) = ", MINVAL(Wmod(:)),MAXVAL(Wmod(:))
+    WRITE(*,'(A)') "END Debug In Wij()"
+    WRITE(*,'(A)') "  "
+  ENDIF
+
+END SUBROUTINE Wij
 
 END MODULE vector_util_mod
