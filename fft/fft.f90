@@ -18,8 +18,8 @@ use precision
 !
 !     wave number arrays
 !
-      real*8 , save, dimension(:), Allocatable ::  fac1, fac2, fac3
-      real*8 , save, dimension(:), Allocatable :: fsq1, fsq2, fsq3
+      real (8) , dimension(:), Allocatable ::  fac1, fac2, fac3
+      real (8) , dimension(:), Allocatable :: fsq1, fsq2, fsq3
      
  
   logical zero_oddball! module flag to zero oddball location
@@ -112,8 +112,8 @@ contains
 
       !include 'utg_f90.inc'
 
-      real*8 hx, hy, hz
-      real*8 pi2, fx, fy, fz
+      real (8) :: hx, hy, hz
+      real (8) :: pi2, fx, fy, fz
 
  
 
@@ -186,8 +186,8 @@ contains
     implicit none
 
 
-    real*8 , TARGET :: ersatz(n1pp,n2p,n3p)
-    real*8 , dimension(:,:,:),POINTER :: ersatz_ptr
+    real (8) , TARGET :: ersatz(n1pp,n2p,n3p)
+!    real (8) , dimension(:,:,:),POINTER :: ersatz_ptr
 
 
         !call the actual transform 
@@ -232,8 +232,8 @@ contains
 
 
 
-          real*8 , TARGET :: ersatz(n1pp,n2p,n3p)
-          real*8 ,dimension(:,:,:),POINTER :: ersatz_ptr
+          real (8) , TARGET :: ersatz(n1pp,n2p,n3p)
+!          real (8) ,dimension(:,:,:),POINTER :: ersatz_ptr
  
 
           !call flushwrite('status' ,'Entering ftort()')
@@ -259,10 +259,8 @@ contains
         ersatz(n1pp,:,:) = 0.0D0
         ersatz(:,n2p,:) = 0.0D0    
         ersatz(:,:,n3p) = 0.0D0
-!
-!
-	return
-	end subroutine
+
+     end subroutine ftort
 
 
 
@@ -283,7 +281,7 @@ subroutine test_fft()
   real(pr)  u(n1pp,n2p,n3p), u2(n1pp,n2p,n3p)
   real(pr) pi2
   integer i,j,k,wavenum
-  character*3 wavenumstr
+  character (len=3) :: wavenumstr
   real(pr) ,PARAMETER :: max_error = 1e-11
   real(pr) error
 
@@ -667,11 +665,11 @@ end subroutine  tke
 ! w_result
 subroutine curl_ip_fft(u,v,w)
 implicit none
-REAL*8 u(n1+2,n2+1,n3+1)
-REAL*8 v(n1+2,n2+1,n3+1)
-REAL*8 w(n1+2,n2+1,n3+1)
+REAL (8) :: u(n1+2,n2+1,n3+1)
+REAL (8) v(n1+2,n2+1,n3+1)
+REAL (8) w(n1+2,n2+1,n3+1)
 
-real*8 ur,ui,vr,vi,wr,wi
+real (8) :: ur,ui,vr,vi,wr,wi
 integer i,j,k
 
 

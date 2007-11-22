@@ -153,8 +153,8 @@ CONTAINS
     n_var_exact = MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
 
     !
-	! Setup a scaleCoeff array if we want to tweak the scaling of a variable
-	! ( if scaleCoeff < 1.0 then more points will be added to grid 
+    ! Setup a scaleCoeff array if we want to tweak the scaling of a variable
+    ! ( if scaleCoeff < 1.0 then more points will be added to grid 
 	!
     ALLOCATE ( scaleCoeff(1:n_var) )
     scaleCoeff = 1.0_pr
@@ -407,13 +407,8 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: u
 
-    REAL (pr), DIMENSION (nlocal) :: dp
-    REAL (pr), DIMENSION (nlocal) :: f
-
     INTEGER :: i
     INTEGER, PARAMETER :: ne = 1
-    INTEGER, DIMENSION(ne) :: clip 
-
     !no projection for shallow water flow
 
   END SUBROUTINE user_project
@@ -432,8 +427,7 @@ CONTAINS
     ! User defined variables
     !
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
-    REAL (pr), DIMENSION (ng,dim+1) :: v ! velocity components + temperature
-    REAL (pr), DIMENSION (ng) :: p, mu 
+    REAL (pr), DIMENSION (ng) :: p 
 
     !set up for arbitrary dimensionality
     
@@ -483,8 +477,7 @@ CONTAINS
     REAL (pr), DIMENSION (ng,ne) :: u, u_prev
     REAL (pr), DIMENSION (n) :: user_Drhs
 
-    INTEGER :: i, j, ie, shift
-    REAL (pr), DIMENSION (MAX(ne,dim+2),ng,dim) :: du, d2u
+    INTEGER :: ie
     !
     ! User defined variables
     !
@@ -504,16 +497,12 @@ CONTAINS
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (n) :: user_Drhs_diag
 
-    INTEGER :: i,j, ie, shift
-    REAL (pr), DIMENSION (ng,dim) :: du_diag, d2u_diag
-    REAL (pr), DIMENSION (MAX(ne,dim+2),ng,dim) :: du, d2u
+    INTEGER :: ie, shift
 !
 ! User defined variables
 !
-    REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
     REAL (pr), DIMENSION (ng,ne) :: u_prev
-    REAL (pr), DIMENSION (ng,dim+2) :: v_prev ! velocity components + temperature
-    REAL (pr), DIMENSION (ng) :: mu_prev, mu_T_prev, p 
+    REAL (pr), DIMENSION (ng) :: p 
 
     user_Drhs_diag = 1.0_pr
 

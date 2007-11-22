@@ -20,8 +20,8 @@ CONTAINS
     !
     !     general stuff
     !
-    REAL (pr) pi, pi2, time
-    REAL (pr) temp2, normFactor
+    REAL (pr) pi, pi2
+    REAL (pr) temp2
 
 
     !
@@ -60,8 +60,7 @@ CONTAINS
                 ENDIF
 
                 !
-		!
-		temp2 = u(i,j,k)**2  + v(i,j,k)**2 + w(i,j,k)**2
+                temp2 = u(i,j,k)**2  + v(i,j,k)**2 + w(i,j,k)**2
 
 
                 enrg(krad) = enrg(krad) + mult*temp2
@@ -100,7 +99,6 @@ CONTAINS
 
     REAL (pr)  enrg(n1+2), diss(n1+2)
     INTEGER spectrafile, max_waven,j
-    LOGICAL ex,op
 
     CALL spectra(u,v,w,max_waven, enrg,diss,n1,n2,n3)
 
@@ -125,7 +123,7 @@ CONTAINS
   !
   SUBROUTINE print_spectra2(u,v,w,afilename,n1,n2,n3,the_tke,the_tdiss)
     USE fft_module
-	USE wlt_vars
+    USE wlt_vars
     IMPLICIT NONE
 
     INTEGER           , INTENT(IN)    :: n1,n2,n3
@@ -135,7 +133,7 @@ CONTAINS
 
     REAL (pr)  ::  enrg(n1+2), diss(n1+2)
     INTEGER :: spectrafile, max_waven,j
-    LOGICAL :: ex,op
+
     CALL spectra(u,v,w,max_waven, enrg,diss,n1,n2,n3)
 
     the_tke   = SUM(enrg)

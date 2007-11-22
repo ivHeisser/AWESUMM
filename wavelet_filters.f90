@@ -21,7 +21,7 @@ MODULE wavelet_filters_mod
   END TYPE tree_node
 
   TYPE group_of_nodes_of_one_level                     !size, integer*4
-     TYPE(tree_node), ALLOCATABLE :: arr(:)            !36     ! space for the nodes
+     TYPE(tree_node), DIMENSION(:), ALLOCATABLE :: arr !36     ! space for the nodes
      INTEGER :: arr_len                                !4      ! ALLOCATED LENGTH OF ARR(:)
      INTEGER :: prev_len                               !4      ! CUMULATIVE LENGTH OF PREVIOUSLY ALLOCATED SPACE
      TYPE(group_of_nodes_of_one_level), POINTER :: tptr!4      ! next chunk of the tree
@@ -152,7 +152,7 @@ CONTAINS
     WRITE (*,'("level: allocated:    filled:   nonzero:      nwlt:")')   ! statistics by level
     DO j=j1,j2
        IF ( lnwlt(j).GT.0 ) &
-            WRITE (*,'(I6X,4(XXXI8))') j, &
+            WRITE (*,'(I6X,4(3X,I8))') j, &
             info_lev(j)%tptr%arr_len, fil_len(j), fnz_len(j), lnwlt(j)
        ! count nonzero nodes of that level directly
        IF (V3) WRITE (*, ADVANCE='NO', FMT='(A)') '(iwlt, ptr)='
@@ -163,12 +163,12 @@ CONTAINS
           IF (tree_%arr(local_index)%iwlt.GT.0) count_nonzero(j,1) = count_nonzero(j,1) + 1
           IF (tree_%arr(local_index)%ptr.GT.0) count_nonzero(j,2) = count_nonzero(j,2) + 1
           IF (V3) &
-               WRITE (*, ADVANCE='NO', FMT='("(",I4,X,I4,")")' ) &
+               WRITE (*, ADVANCE='NO', FMT='("(",I4,1X,I4,")")' ) &
                tree_%arr(local_index)%iwlt, tree_%arr(local_index)%ptr
        END DO
        WRITE (*, ADVANCE='YES', FMT='(" ")')
     END DO
-    WRITE (*,'("total ",4(XXXI8))') &
+    WRITE (*,'("total ",4(3X,I8))') &
          total_arr_len, SUM(fil_len(j1:j2)), SUM(fnz_len(j1:j2)), SUM(lnwlt(j1:j2))
     tree_ => tree  ! current tree
     tree_size = 0  ! total tree size
@@ -200,7 +200,7 @@ CONTAINS
     CALL tree_locate_node( tree_, lindex, level )      ! find actual location of the node
 
     IF (tree_%arr(lindex)%iwlt.NE.0) THEN              ! DEBUG
-       WRITE (*, '("level=",I2,", index,lindex=",I4,X,I4,", new_iwlt,old_iwlt=",I4,X,I4)') &
+       WRITE (*, '("level=",I2,", index,lindex=",I4,1X,I4,", new_iwlt,old_iwlt=",I4,1X,I4)') &
             level,index,lindex,iwlt,tree_%arr(lindex)%iwlt
        STOP 'iwlt has been set already!'
     END IF
@@ -221,7 +221,7 @@ CONTAINS
     CALL tree_locate_node( tree_, lindex, level )      ! find actual location of the node
 
     IF (tree_%arr(lindex)%ptr.NE.0) THEN               ! DEBUG
-       WRITE (*, '("level=",I2,", index,lindex=",I4,X,I4,", new_ptr, old_ptr =",I4,X,I4)') &
+       WRITE (*, '("level=",I2,", index,lindex=",I4,1X,I4,", new_ptr, old_ptr =",I4,1X,I4)') &
             level,index,lindex,ptr,tree_%arr(lindex)%ptr
        STOP 'ptr has been set already!'
     END IF
@@ -407,18 +407,15 @@ CONTAINS
          ONE(1:dim), &          ! constant
          i_index_jl(dim), &     ! index of low corner of the bounding box
          i_index(dim), &        !
-         dd, &                  ! size of the box
          i, j, k, j_df, &       ! counters
          wlt_type, &
          errnum, chi, &
          face_type(0:3**dim-1), &   ! array of face types
-         ftc                        ! counter in face types(:)
-    LOGICAL :: box_not_complete
-    
+         ftc                        ! counter in face types(:)    
 
     INTEGER :: i_p(0:dim), i_pj(0:dim), i_pjj(0:dim), i_pjm(0:dim), &
          ii, ixyz(dim), ixyz_jl(dim), &
-         box_marker, j_search, loc_search, node_wlt_type, &
+         box_marker, j_search, node_wlt_type, &
          powscale(dim),                    & ! 1,2,4 <--> z,y,x
          ivar, idim
     REAL(pr) :: rel_x(dim), rel_dx(dim), &
@@ -850,7 +847,7 @@ CONTAINS
        IF(mdl_filt_type_test == MDL_FILT_LPlocal) THEN
           CALL local_lowpass_filt( u_in(:,1:ne_local), j_lev, nwlt, ne_local, 1, ne_local, &
                lowpassfilt_support_TEST, lowpass_filt_type_TEST, tensorial_filt )
-	  PRINT *, 'mdl_filt_by_type=local_lowpass'
+          PRINT *, 'mdl_filt_by_type=local_lowpass'
        ELSE
           CALL wlt_filt_wmask( u_in(:,1:ne_local),ne_local,u_g_mdl_testfilt_mask)
        END IF
@@ -909,10 +906,8 @@ CONTAINS
     REAL (pr), DIMENSION (1:nwlt,1:n_filt) , INTENT (IN) :: u
     REAL (pr), DIMENSION (1:n_var), INTENT (IN) :: scl
 
-    INTEGER ie,i
     REAL (pr), DIMENSION (1:nwlt,1:n_filt)  :: utmp
     INTEGER ,SAVE :: nwlt_saved = -1 ! set to -1 so masks get allocated on first call
-    LOGICAL :: check
 
     PRINT *,' top make_mdl_filts nwlt =' , nwlt
 
@@ -966,7 +961,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:nwlt) , INTENT (INOUT) :: filt_mask
 
     REAL (pr), DIMENSION (1:n_filt) :: m
-    INTEGER :: ie,i, j_out 
+    INTEGER :: i
     INTEGER :: j, jflt, j_df, wlt_type, face_type, k
 
 
@@ -1075,7 +1070,7 @@ CONTAINS
        PRINT *, 'Curently is not implemented'
        PRINT *, 'If you need tensorial filters, then the only way to do it is to do sequantial filtering from i=1:dim'
        STOP
-    ELSE	!volume filter
+    ELSE    !volume filter
        !--------------- global use ----------------------------------------
        i_p(0) = 1
        i_p_f(0) = 1

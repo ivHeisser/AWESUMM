@@ -451,7 +451,7 @@ CONTAINS
        DO i = 1,mx_var-mn_var+1
           DO idim = 1,dim
              WRITE(*,'( "minmax du(",i2.2,":,",i2.2,") ", 2(G20.12,1X) )') &
-  	          i,idim,MINVAL(du(i,:,idim)),MAXVAL(du(i,:,idim)) !debug 
+                     i,idim,MINVAL(du(i,:,idim)),MAXVAL(du(i,:,idim)) !debug 
           ENDDO
        END DO
 
@@ -858,7 +858,7 @@ CONTAINS
     INTEGER, DIMENSION (1:4*dim,1:len_nlv,0:n_df), INTENT (IN) :: nlvD_in
     REAL (pr), DIMENSION (1:nwlt,dim),   INTENT (INOUT) :: du
     REAL (pr), DIMENSION (-2*n_diff-1:2*n_diff+1,0:max_nxyz,j_lev,0:n_df,1:3), INTENT (IN) :: wghd_in
-    INTEGER :: i,k,ix,iy,iz,iD,nD,idim 
+    INTEGER :: i,k,iD,nD,idim 
     INTEGER :: ih,ix_l,ix_h,l,nxj,ixl
     INTEGER, DIMENSION (dim) :: ixyz
     iD = 0
@@ -1014,12 +1014,7 @@ CONTAINS
     INTEGER, DIMENSION(3) :: nxyz_out
     REAL (pr), INTENT (IN) :: leps
     REAL (pr), DIMENSION (1:nwlt), INTENT (IN) :: coef
-    INTEGER :: i,inum,idenom, idim
-    REAL (pr) :: dx
-
-    !PRINT *,'significant_wlt() indx = ', indx
-
-
+    INTEGER :: i, inum, idenom
     IF(i_c_init) THEN
        nxyz_out(1) = mxyz(1)*2**(j_out-1)
        nxyz_out(2) = mxyz(2)*2**(j_out-1)
@@ -1097,8 +1092,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:nwlt) :: coef
     REAL (pr), INTENT (IN) :: leps
     REAL (pr):: eps_bnd
-    LOGICAL :: check, check1(1:dim)
-
+ 
     PRINT *,'Entering adjacent_wlt() j_in, j_out =', j_in, j_out
     eps_bnd = 0.1_pr*leps
     nxyz_out(1) = mxyz(1)*2**(j_out-1)
@@ -1463,10 +1457,10 @@ CONTAINS
     INTEGER, INTENT (IN) :: j_out
     INTEGER, DIMENSION(1:3), INTENT (IN) :: nxyz_out
     LOGICAL, DIMENSION (0:nxyz_out(1),0:nxyz_out(2),0:jd*nxyz_out(3)), INTENT (INOUT) :: i_mask
-    INTEGER :: i, j, ix, iy, iz, lx, ly, lz 
+    INTEGER :: i, j 
     !----------------- BNDzone variables
-    INTEGER :: j_bnd, jj, ii, k, m,  idim, step(1:dim), step_j, step_jj, ncheck, num
-    INTEGER :: n_BNDzone, s(0:1), i_l(dim), i_h(dim), jxyz(1:dim), face(1:dim), wlt(1:dim), ZERO(1:dim)
+    INTEGER :: ii, m,  idim, step_j, num
+    INTEGER :: n_BNDzone, s(0:1), i_l(dim), i_h(dim), face(1:dim), wlt(1:dim), ZERO(1:dim)
     INTEGER, DIMENSION(3) :: ixyz, ixyz1                     !this is hardwired, only for DB_wrk
     INTEGER, DIMENSION(0:dim) :: i_p, i_p_cube
     LOGICAL :: check, check1(1:dim)
@@ -1887,8 +1881,7 @@ CONTAINS
     INTEGER :: jxyz(3), jxyz_max, ixyz(3), ixyz2
     INTEGER , DIMENSION(6)::  ibch
     INTEGER :: idim
-    REAL (pr) :: dxyz(dim)
-    !------------ arrays used for indx_DB --------------------
+     !------------ arrays used for indx_DB --------------------
     INTEGER :: j_df, j_lv, wlt_type, face_type, ishift, ibndr
     INTEGER :: face_dim, face_val
     INTEGER, DIMENSION(dim) :: wlt, face, ivec
@@ -2851,7 +2844,7 @@ CONTAINS
     USE util_vars
     USE share_consts
     IMPLICIT NONE
-    INTEGER :: i, j, ixyz(3), i_p_prd(0:dim)
+    INTEGER :: i, ixyz(3), i_p_prd(0:dim)
 
     i_p_prd(0)=1
     i_p_prd(1:dim) = nxyz(1:dim)+1-prd(1:dim)
@@ -2862,8 +2855,7 @@ CONTAINS
        ixyz(1:dim) = INT(MOD(i-1,i_p_prd(1:dim))/i_p_prd(0:dim-1))
        IF(i_c(ixyz(1),ixyz(2),ixyz(3))) PRINT *, ixyz(1:dim)
     END DO
-    PAUSE
-
+ 
   END SUBROUTINE check_active_nodes
 
   !
@@ -2892,9 +2884,7 @@ CONTAINS
     INTEGER, DIMENSION (1:3) :: ixyz, ixyz1, shift1, shift2
 
     INTEGER :: j,k,l,meth,nD
-    INTEGER :: ix,ix_l,ix_h,ixp,ixpm
-    INTEGER :: iy,iy_l,iy_h,iyp,iypm
-    INTEGER :: iz,iz_l,iz_h,izp,izpm
+    INTEGER :: ix,ix_l,ix_h,ixpm
     INTEGER :: idim
 
     DO j = 1, j_lev
@@ -4184,10 +4174,10 @@ CONTAINS
     INTEGER :: i, k, ii, j, ix, ix_l, ix_h , ix_odd, ix_even, idim, ixpm
 
     !------------ arrays used for indx_DB --------------------
-    INTEGER :: j_df, j_lv, wlt_type, face_type, ishift, ibndr
+    INTEGER :: j_df, wlt_type, face_type
     INTEGER :: face_dim, face_val
-    INTEGER, DIMENSION(dim) :: wlt, face, ivec
-    INTEGER, DIMENSION(0:dim) :: i_p, i_p_face, i_p_wlt
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(0:dim) :: i_p, i_p_face
     LOGICAL, DIMENSION(:,:), ALLOCATABLE :: face_assigned
     !---------------------------------------------------------
 
@@ -4397,7 +4387,7 @@ CONTAINS
     INTEGER :: wlt_fmly, trnsf_type
     !  LOGICAL :: startup ! true is we are inthe startup part of the code.
     LOGICAL :: mask(1:n_var) ! 
-    INTEGER :: ie, k
+    INTEGER :: ie
 
     !***********************************************************
     !* Start grid adaptation criteria
@@ -4706,8 +4696,8 @@ CONTAINS
     INTEGER, INTENT (INOUT) :: j_lev_old, nwlt, nwlt_old, nwltj, nwltj_old, j_lev_a
     LOGICAL, INTENT (INOUT) :: new_grid
     LOGICAL, INTENT (IN)    ::  IC_from_restart_file ! true if restart or IC from restart file
-    INTEGER :: wlt_fmly, trnsf_type, ireg, i! for temporary 
-    INTEGER :: ie, k, flag
+    INTEGER :: wlt_fmly, trnsf_type, ireg
+    INTEGER :: ie, flag
     LOGICAL :: mask(1:n_var) 
 
     IF(IC_restart) THEN
@@ -5188,7 +5178,7 @@ CONTAINS
     IF(j_vec /= j_lev) THEN !in wrk_DB j_vec is assumed to be j_lev
        WRITE(*,'("ERROR in SUBROUTINE get_indices_by_coordinate: j_vec /= j_lev")')
        STOP
-    END	IF
+    END  IF
 
     i_p(0) = 1
     DO i=1,dim
@@ -5243,7 +5233,7 @@ CONTAINS
     !            wgh_updt, wgh_prdct, wgh_df, wgh_d2f,  wgh_updt_interp, wgh_prdct_interp, &
          !            h )
 
-    DEALLOCATE (	xx, Nwlt_lev, indx_DB)
+    DEALLOCATE ( xx, Nwlt_lev, indx_DB)
 
   END SUBROUTINE release_memory_DB
 

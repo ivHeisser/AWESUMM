@@ -71,7 +71,7 @@ LINK32=link.exe
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE F90 /check:bounds /compile_only /debug:full /include:"Debug/" /nologo /traceback /warn:argument_checking /warn:nofileopt
-# ADD F90 /browser /check:noflawed_pentium /compile_only /dbglibs /debug:none /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:3 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt
+# ADD F90 /browser /check:noflawed_pentium /compile_only /dbglibs /debug:none /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:3 /stand:none /traceback /warn:argument_checking /warn:declarations /warn:errors /warn:nofileopt
 # SUBTRACT F90 /assume:underscore /check:arg_temp_created /check:bounds /check:format /check:output_conversion /check:overflow /check:underflow /fpscomp:filesfromcmd /fpscomp:ioformat /fpscomp:ldio_spacing /warn:nouninitialized /warn:unused /winapp
 # ADD BASE CPP /nologo /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /GZ /c
 # ADD CPP /nologo /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /FR /YX /FD /GZ /c
@@ -128,7 +128,7 @@ SOURCE=.\d1mach.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -173,7 +173,7 @@ SOURCE=.\derf.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -186,7 +186,7 @@ SOURCE=.\derfc.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -199,7 +199,8 @@ SOURCE=.\dgamma.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none /warn:nouninitialized /warn:nousage
+# SUBTRACT F90 /warn:declarations /warn:nouncalled
 
 !ENDIF 
 
@@ -212,7 +213,7 @@ SOURCE=.\dgeev.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -225,7 +226,7 @@ SOURCE=.\dgels.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -238,7 +239,7 @@ SOURCE=.\dqag.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -251,7 +252,7 @@ SOURCE=.\dqage.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -264,7 +265,7 @@ SOURCE=.\dtrsm.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -288,7 +289,7 @@ DEP_F90_ELLIP=\
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -326,7 +327,7 @@ DEP_F90_FFT_F=\
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -377,8 +378,8 @@ SOURCE=.\fft\fftpacktvms.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /f77rtl /optimize:0 /real_size:64
-# SUBTRACT F90 /check:bounds
+# ADD F90 /f77rtl /optimize:0 /real_size:64 /stand:none /warn:nouncalled /warn:nouninitialized /warn:nousage
+# SUBTRACT F90 /check:bounds /warn:declarations
 
 !ENDIF 
 
@@ -391,7 +392,8 @@ SOURCE=.\gaussq.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none /warn:nouncalled /warn:nouninitialized /warn:nousage
+# SUBTRACT F90 /warn:declarations
 
 !ENDIF 
 
@@ -427,7 +429,7 @@ DEP_F90_INPUT=\
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -448,6 +450,7 @@ DEP_F90_IO_3D=\
 	".\Debug\input_file_reader.mod"\
 	".\Debug\io_3D_vars.mod"\
 	".\Debug\misc_vars.mod"\
+	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\penalization.mod"\
 	".\Debug\precision.mod"\
@@ -460,6 +463,15 @@ DEP_F90_IO_3D=\
 	".\Debug\wlt_trns_vars.mod"\
 	".\Debug\wlt_vars.mod"\
 	
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+# ADD F90 /stand:none
+
+!ENDIF 
+
 # End Source File
 # Begin Source File
 
@@ -473,10 +485,17 @@ SOURCE=.\needblas.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
+# End Source File
+# Begin Source File
+
+SOURCE=.\parallel.f90
+NODEP_F90_PARAL=\
+	".\Debug\mpif.h"\
+	
 # End Source File
 # Begin Source File
 
@@ -486,7 +505,8 @@ SOURCE=.\r1mach.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none /warn:nouncalled /warn:nouninitialized /warn:nousage
+# SUBTRACT F90 /warn:declarations
 
 !ENDIF 
 
@@ -567,7 +587,7 @@ DEP_F90_REVER=\
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -613,6 +633,15 @@ DEP_F90_SHALL=\
 	".\Debug\wlt_trns_vars.mod"\
 	".\Debug\wlt_vars.mod"\
 	
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+# ADD F90 /stand:none
+
+!ENDIF 
+
 # End Source File
 # Begin Source File
 
@@ -637,6 +666,7 @@ SOURCE=.\fft\spectra.f90
 DEP_F90_SPECT=\
 	".\Debug\debug_vars.mod"\
 	".\Debug\fft_module.mod"\
+	".\Debug\wlt_vars.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
@@ -720,7 +750,7 @@ DEP_F90_UTIL_=\
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -732,6 +762,8 @@ DEP_F90_VECTO=\
 	".\Debug\debug_vars.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
+	".\Debug\share_consts.mod"\
+	".\Debug\util_vars.mod"\
 	".\Debug\wlt_trns_mod.mod"\
 	".\Debug\wlt_vars.mod"\
 	
@@ -761,7 +793,7 @@ DEP_F90_WAVEL=\
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -797,7 +829,7 @@ DEP_F90_WAVELET=\
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -823,6 +855,16 @@ DEP_F90_WAVELET_F=\
 	".\Debug\wlt_trns_vars.mod"\
 	".\Debug\wlt_vars.mod"\
 	
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+# ADD F90 /stand:none
+# SUBTRACT F90 /warn:unused
+
+!ENDIF 
+
 # End Source File
 # Begin Source File
 
@@ -846,6 +888,7 @@ DEP_F90_WLT_3=\
 	".\Debug\kry_mod.mod"\
 	".\Debug\main_vars.mod"\
 	".\Debug\misc_vars.mod"\
+	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\read_init_mod.mod"\
@@ -889,7 +932,7 @@ SOURCE=.\zgetrf.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 
@@ -902,7 +945,7 @@ SOURCE=.\zgetri.f
 
 !ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none
 
 !ENDIF 
 

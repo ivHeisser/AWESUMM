@@ -32,14 +32,12 @@ CONTAINS
 
     INTEGER, DIMENSION(ne_local)                           :: noclip
     INTEGER, PARAMETER                     :: j_up = 0, j_down = 1
-    INTEGER             :: i, ii1, ii2, ii3, j, jj, jjj, jmin, jmax, j0, k, kk, m, ie, mh, repeart_corrections
+    INTEGER             :: j, jmin, jmax, k, m, ie, repeart_corrections
     INTEGER,   DIMENSION (j_lev)           :: iclip
     REAL (pr), DIMENSION (nlocal, ne_local,j_lev) :: res, v
     REAL (pr), DIMENSION (ne_local)              :: error, scl_u, scl_f, scl_local, tolh
     REAL (pr)                              :: floor_rhs
-    REAL (pr), DIMENSION (nlocal, ne_local) :: res_old, res_new
     REAL (pr), DIMENSION (ne_local) :: w_correction
-    REAL (pr), DIMENSION (nlocal,j_lev) :: dA_local
     INTERFACE
        FUNCTION Lulocal (jlev, u, nlocal, ne_local, meth)
          USE precision
@@ -441,11 +439,10 @@ CONTAINS
     REAL (pr), INTENT (IN)  :: tol
 
     INTEGER :: i, ie, shift
-    REAL (pr) :: alpha, b1, error, error_scale, norm, omega1, ro, ro_old, floor
+    REAL (pr) :: alpha, b1, error, error_scale, omega1, ro, ro_old, floor
     REAL (pr) :: minmax_error_scale(0:1) 
     REAL (pr), DIMENSION (nlocal*ne_local) :: diag, p, res, res0, s1, t_local, v
     INTEGER :: iclip
-    INTEGER itmp !debugging
 
     INTERFACE
        FUNCTION Lulocal (jlev, u, nlocal, ne_local, meth)
@@ -640,7 +637,7 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: jlev, kry, nlocal, ne_local, meth
     INTEGER, DIMENSION(ne_local), INTENT(IN):: clip
-    INTEGER :: i, j, info, lwork, kryh, ntotal, ie, shift
+    INTEGER :: i, j, info, kryh, ntotal, ie, shift
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN) :: b_loc
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: psi
     REAL (pr), DIMENSION (nlocal*ne_local) :: w, res
@@ -795,11 +792,8 @@ CONTAINS
     REAL (pr), DIMENSION (1:nlocal*ne_local), INTENT (INOUT) :: u
     REAL (pr), DIMENSION (1:nlocal*ne_local), INTENT (IN) :: f
     REAL (pr), DIMENSION (1:nlocal*ne_local)              :: res
-    REAL (pr) :: cu_predict, cf_predict, a, ax, ay, d
-    INTEGER :: i,j,jj,k,kk,ie,shift
-    INTEGER :: ix,nx_l,nx_h,ix_even,ix_odd,ixp,ixpm,ix_l,ix_h
-    INTEGER :: iy,ny_l,ny_h,iy_even,iy_odd,iyp,iypm,iy_l,iy_h
-    INTEGER :: ibndr, istep, ishift, iclip
+    INTEGER :: i,k,ie,shift
+    INTEGER :: iclip
     REAL (pr), DIMENSION (nlocal*ne_local) :: Lulocal_diag_tmp
     LOGICAL, PARAMETER :: print_diag_Jacoby = .FALSE.
     INTERFACE

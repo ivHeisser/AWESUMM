@@ -87,7 +87,7 @@ CONTAINS
     REAL(pr), INTENT(OUT) :: res(var_size)    ! interpolation result
     INTEGER, INTENT (IN) :: var(1:var_size)   ! variables to interpolate for
     REAL(pr), INTENT(IN) :: rel_x(dim)        ! relative to box corner coordinate \in \[0,1\]
-    INTEGER :: i, ivar, idim, box_marker          ! counters
+    INTEGER :: i, idim, box_marker          ! counters
 
 
     ! shrink each dimension of ubox
@@ -113,9 +113,8 @@ CONTAINS
          res(var_size)                                  ! interpolation result
     INTEGER, INTENT (IN) :: var(1:var_size)    ! variables to interpolate for
     REAL(pr), INTENT(IN) :: rel_x(dim)         ! relative to box corner coordinate \in \[0,1\]
-    INTEGER :: i, ivar, idim, jdim, box_marker      ! counters
-    REAL(pr) :: f_1, f_2, df_1, df_2, &             ! tmp
-         x_2(dim), x_3(dim)
+    INTEGER :: i, idim, jdim, box_marker      ! counters
+    REAL(pr) :: x_2(dim), x_3(dim)
     
 
     x_2(1:dim) = rel_x(1:dim)*rel_x(1:dim)    ! x^2
@@ -464,7 +463,7 @@ CONTAINS
     INTEGER, INTENT(IN) :: nlocal, ne
     REAL(pr), DIMENSION(nlocal, ne) :: ulocal
     INTEGER, DIMENSION (dim)   :: ixyz
-    INTEGER :: i, k, ii, j, j_df, wlt_type, face_type, idim
+    INTEGER :: i, k, ii, j, j_df, wlt_type, face_type
     INTEGER, DIMENSION(0:dim) :: i_p
     
     i_p(0) = 1

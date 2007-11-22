@@ -44,8 +44,7 @@ FUNCTION grad (f, nlocal, jlev, meth)
   REAL (pr), DIMENSION (nlocal), INTENT (IN) :: f
   REAL (pr), DIMENSION (nlocal,dim)          :: grad
 
-  INTEGER :: idim
-  REAL (pr), DIMENSION (nlocal, dim) :: df, d2f
+  REAL (pr), DIMENSION (nlocal, dim) :: d2f
 !df unused variable !!
 
 
@@ -74,15 +73,14 @@ FUNCTION curl ( f, nlocal, jlev, meth)
   INTEGER,                           INTENT (IN) :: nlocal, jlev, meth
   REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: f
   REAL (pr), DIMENSION (nlocal,3-MOD(dim,3))   :: curl !curl of f
-                                                       ! if dim=2 then w(1), dim==3 then w(1:3)
-  INTEGER :: idim
-  REAL (pr), DIMENSION (dim,nlocal,dim) :: df , d2f
+                                                       ! if dim=2 then w(1), dim==3 then w(1:3)  REAL (pr), DIMENSION (dim,nlocal,dim) :: df , d2f
+  REAL (pr), DIMENSION (dim,nlocal,dim) :: df, d2f
 
   IF(dim==2) THEN
      !
      ! find first derivative
-	 ! (second deriviative not done so pass df twice as a place filler for d2f)
-	 !
+     ! (second deriviative not done so pass df twice as a place filler for d2f)
+     !
      CALL c_diff_fast (f(:,1:dim), df, d2f, jlev, nlocal,meth, 10, dim, 1, dim)
 
       curl(:,1) = df(2,:,1) - df(1,:,2)
@@ -90,8 +88,8 @@ FUNCTION curl ( f, nlocal, jlev, meth)
 
      !
      ! find first derivative
-	 ! (second deriviative not done so pass df twice as a place filler for d2f)
-	 !
+     ! (second deriviative not done so pass df twice as a place filler for d2f)
+     !
      CALL c_diff_fast (f(:,1:dim), df, d2f, jlev, nlocal,meth, 10, dim, 1, dim)
 
      curl(:,1) =  df(3,:,2) - df(2,:,3)   
@@ -156,9 +154,9 @@ SUBROUTINE Sij( u, nlocal, s, smod, traceless)
   k = 0
   DO i = 1, dim
      s(:,i) = du(i,:,i) ! s_ii
-	 DO j = i+1, dim
-		k= k + 1
-		s(:,dim+k) = 0.5_pr * ( du(i,:,j) + du(j,:,i) ) ! 0.5* (dui/dxj + dui/dxi)
+     DO j = i+1, dim
+        k= k + 1
+        s(:,dim+k) = 0.5_pr * ( du(i,:,j) + du(j,:,i) ) ! 0.5* (dui/dxj + dui/dxi)
      END DO
   END DO
   
@@ -170,11 +168,11 @@ SUBROUTINE Sij( u, nlocal, s, smod, traceless)
      Smod = SUM( s(:,1:dim), DIM=2 ) / REAL(dim,pr) ! trace
      DO idim = 1, dim	
         s(:,idim) = s(:,idim) - Smod ! makes it traceless
-	 END DO
+     END DO
   END IF
 
   Smod =  SQRT( 2.0_pr*SUM( s(:,1:dim)**2, DIM=2) + &
-	                  4.0_pr*SUM( s(:,dim+1:2*dim)**2, DIM=2) )
+                4.0_pr*SUM( s(:,dim+1:2*dim)**2, DIM=2) )
  
   !debug
   IF( BTEST(debug_level,1) ) THEN

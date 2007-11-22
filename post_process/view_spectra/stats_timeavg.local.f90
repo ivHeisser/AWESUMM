@@ -10,7 +10,7 @@ CONTAINS
 
   IMPLICIT NONE
  
-  INTEGER :: Nit, k, it, s0
+  INTEGER :: Nit, k, it, s0, status
   INTEGER :: Kmax, begin_station_num, end_station_num  
   INTEGER, DIMENSION(:), ALLOCATABLE :: Kmax_arr
   REAL (pr) :: s1, s2
@@ -45,9 +45,10 @@ CONTAINS
  
       READ(1,*)  
       k=0
-      DO WHILE( .NOT. EOF(1) )
-          read(1,*) s0, s1, s2
-          k = k + 1
+      status = 0
+      DO WHILE( status == 0 )
+          read(1,*, IOSTAT = status) s0, s1, s2
+          IF (status == 0) k = k+1 
       END DO
 	  Kmax_arr(it-begin_station_num+1) = k
       CLOSE(1)
@@ -63,7 +64,7 @@ CONTAINS
       READ(1,'(A256)') file_name 
       DO k=1, Kmax_arr(it-begin_station_num+1)
           read(1,*) s0, s1, s2
-		  spectra(k,1) = spectra(k,1) + s1
+          spectra(k,1) = spectra(k,1) + s1
           spectra(k,2) = spectra(k,2) + s2
       END DO
       CLOSE(1)

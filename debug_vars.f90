@@ -25,7 +25,7 @@ MODULE debug_vars
 
   LOGICAL, PUBLIC :: flag_timing              ! add extra timing calls
   LOGICAL, PUBLIC :: debug_zero_allocated_mem ! if true, allocated memory is zeroed out, in some places				  
-  LOGICAL   ,SAVE ::  debug_zero_db =.FALSE.  ! explicitly zero all db storage between use  
+  LOGICAL  ::  debug_zero_db =.FALSE.  ! explicitly zero all db storage between use  
 
   LOGICAL, PUBLIC :: debug_force_wrk_wlt_order ! sort db_tree wavelets in db_wrk order (slow, use for debugging only)
   
@@ -37,7 +37,7 @@ CONTAINS
   ! print warning that the current feature is experimental
   !  and terminate 
   SUBROUTINE experimental_feature_stop (call_parent_name)
-    CHARACTER*(*), INTENT(IN) :: call_parent_name
+    CHARACTER (*), INTENT(IN) :: call_parent_name
     
     WRITE (*,'("---------------------- WARNING ----------------------")')
     WRITE (*,'("         The current feature is experimental         ")')
