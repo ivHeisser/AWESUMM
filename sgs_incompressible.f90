@@ -126,7 +126,7 @@ CONTAINS
           WRITE (u_variable_names(n_var_Ilm), u_variable_names_fmt) 'Ilm            '
           WRITE (u_variable_names(n_var_Imm), u_variable_names_fmt) 'Imm            '
        ELSE IF( sgsmodel_DSM <= sgsmodel .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
-          WRITE (u_variable_names(n_var_K), u_variable_names_fmt) 'SGS energy K   '
+          WRITE (u_variable_names(n_var_K), u_variable_names_fmt)   'Ksgs           '
        END IF
        !
        ! setup logical variable mapping arrays
@@ -137,6 +137,14 @@ CONTAINS
        IF( sgsmodel == sgsmodel_LDM .AND. adaptImm  ) n_var_adapt(n_var_Imm ,1)  = .TRUE. !adapt on Imm
        IF( ( sgsmodel_DSM <= sgsmodel .AND. sgsmodel <= sgsmodel_LDKMG) .AND. adaptK ) n_var_adapt(n_var_K ,1)  = .TRUE. !adapt on k too
        
+       !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
+       IF( sgsmodel == sgsmodel_LDM )   THEN
+          n_var_interpolate(n_var_Ilm,:) = .TRUE. 
+          n_var_interpolate(n_var_Imm,:) = .TRUE. 
+       ELSE IF( sgsmodel_DSM <= sgsmodel .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
+          n_var_interpolate(n_var_K,:) = .TRUE. 
+       END IF
+
        ! if we are doign the lagrangian model then we want to restart with the Ilm and Imm scalars,
        ! but if we are starting  from an IC file we do nto want to require Ilm Imm from that file
        IF( sgsmodel == sgsmodel_LDM .AND. IC_restart ) THEN
@@ -150,6 +158,12 @@ CONTAINS
        !
        ! setup which variables we will save the solution
        !
+       IF( sgsmodel == sgsmodel_LDM )   THEN
+          n_var_save(n_var_Ilm) = .TRUE. 
+          n_var_save(n_var_Imm) = .TRUE. 
+       ELSE IF( sgsmodel_DSM <= sgsmodel .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
+          n_var_save(n_var_K) = .TRUE. 
+       END IF
           
        ! Setup a scaleCoeff array of we want to tweak the scaling of a variable
        ! ( if scaleCoeff < 1.0 then more points will be added to grid 
@@ -1909,8 +1923,8 @@ CONTAINS
        CALL mdl_filt_by_type(L(:,4:6),3,GRIDfilter)
        ! find Sij & Wij (based on grid filtered u)
        CALL Sij( L(:,4:6),nlocal, S, Smod, .TRUE. )       ! now Smod is  ||S_gridfilt||
-       CALL Wij( L(:,4:6),nlocal, W, Wmod )       ! now Wmod is  ||W_gridfilt||
-    END IF
+     END IF
+     CALL Wij( L(:,4:6),nlocal, W, Wmod )       ! now Wmod is  ||W_gridfilt||
 
     !================== Sbarhat_ij and ||Sbarhat|| ==========================
     ! 

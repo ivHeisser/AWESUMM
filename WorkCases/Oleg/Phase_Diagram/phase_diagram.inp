@@ -47,7 +47,7 @@ j_mn_init = 2             	#  J_mn_init force J_mn == J_INIT while adapting to I
 j_lev_init = 2
 j_IC = 10             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICe-1) is used
 J_MN = 2             	#  J_MN
-J_MX = 5             	#  J_MX
+J_MX = 9             	#  J_MX
 J_FILT = 20            	#  J_FILT
 
 M_vector = 2,2,2	#  Mx, My, Mz 

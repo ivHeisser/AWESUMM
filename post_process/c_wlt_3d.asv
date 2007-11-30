@@ -1,6 +1,6 @@
 % plot output from poisson_3d.out
 %
-%
+%e
 % args:
 %    file       output file namestm
 %    j_range    = [j_min j_max] (range of levels to plot )
@@ -31,7 +31,7 @@ color_scheme = 0                                  % 0 standard, 1 - for vorticit
 % if mrkcl == []                                    % set marker color
 %    mrkcl = 'r'
 % end
-%stbgrid if mrksz == []                                    % set marker size
+%stb if mrksz == []                                    % set marker size
 %   mrksz = 0.5
 % end
 

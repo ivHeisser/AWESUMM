@@ -2152,7 +2152,7 @@ CONTAINS
        !--------------------------------------------------------------------------------
        !Use machinerey of reconstruction check procedure
        
-       CALL get_indices_by_coordinate(1,ZERO,j_lev,i1,1) !preparing iwrk
+       !CALL get_indices_by_coordinate(1,ZERO,j_lev,i1,1) !preparing iwrk
        DO j = 2,j_lev
           step = 2**(j_lev-j)
           step2 = 2*step
@@ -2229,8 +2229,7 @@ CONTAINS
           END DO
           !--------------------------------------------------------------------------------
        END DO
-       
-       CALL get_indices_by_coordinate(1,ZERO,j_lev,i1,-1) !cleaning the iwrk
+       !CALL get_indices_by_coordinate(1,ZERO,j_lev,i1,-1) !cleaning the iwrk
     END IF !IF( Scale_Meth == 1 .OR. Scale_Meth == 2 ) THEN
     IF( ANY(dA < 0) ) THEN 
        PRINT *,'WARNING: dA is negative'
