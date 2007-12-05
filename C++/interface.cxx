@@ -75,6 +75,8 @@ extern "C" void DB_PRINT_INFO () {
 #endif
 }
 
+
+
 /*----------------------------------------------------------------------
   Return 1 if node is in the list of significant/adjacent points,
   return 0 otherwise. This function to be used from db_tree
@@ -90,140 +92,140 @@ void DB_TEST_IF_IN_SIG_LIST_BY_POINTER( const P_SIZE* p_in, int* out ) {
     *out = 1;
 }
 
-/*----------------------------------------------------------------------
-  Write the database into the file
-  ----------------------------------------------------------------------*/
-void DB_WRITE_DB ()
-{
-  const char filename[] = "db_tree.dat";
+// /*----------------------------------------------------------------------
+//   Write the database into the file
+//   ----------------------------------------------------------------------*/
+// void DB_WRITE_DB ()
+// {
+//   const char filename[] = "db_tree.dat";
   
-  std::ofstream ofile (filename, std::ios::out|std::ios::binary);
-  if (!ofile) {
-    std::cout << "ERROR: while writing the file " << filename << "\n";
-    exit (1);
-  } else {
-    std::cout << "writing ... ";
-  }
-  // write start marker
-  const char start[] = "%tree_db";
-  ofile.write (start, 8*sizeof(char));
-  // write global variables
-  ofile.write ((char*) &g->DIM_NUM, sizeof(int));               // dimension
-  ofile.write ((char*) &g->J_TREE, sizeof(int));                // j_tree
-  ofile.write ((char*) &g->J_MAX, sizeof(int));                 // j_max
-  ofile.write ((char*) &g->VAL_NUM, sizeof(int));               // f_num
-  ofile.write ((char*) &g->VAL_NUM_I, sizeof(int));             // if_num
-  int *m = new int [g->DIM_NUM];
-  int *p = new int [g->DIM_NUM];
-  int factor = 1 << (g->J_MAX-1);
-  for (int i=0; i<g->DIM_NUM; i++) {
-    m[i] = g->FINEST_MESH[i] / factor;
-    p[i] = g->PERIODIC[i];
-  }
-  ofile.write ((char*) m, g->DIM_NUM *sizeof(int));             // m[]
-  ofile.write ((char*) p, g->DIM_NUM *sizeof(int));             // p[]
-  delete [] m;
-  delete [] p;
-  // write all the nodes
-  int total_nodes = 0;
-  long int total_nodes_position = ofile.tellp ();
-  ofile.write ((char*) &total_nodes, sizeof(int));              // write total number of nodes
+//   std::ofstream ofile (filename, std::ios::out|std::ios::binary);
+//   if (!ofile) {
+//     std::cout << "ERROR: while writing the file " << filename << "\n";
+//     exit (1);
+//   } else {
+//     std::cout << "writing ... ";
+//   }
+//   // write start marker
+//   const char start[] = "%tree_db";
+//   ofile.write (start, 8*sizeof(char));
+//   // write global variables
+//   ofile.write ((char*) &g->DIM_NUM, sizeof(int));               // dimension
+//   ofile.write ((char*) &g->J_TREE, sizeof(int));                // j_tree
+//   ofile.write ((char*) &g->J_MAX, sizeof(int));                 // j_max
+//   ofile.write ((char*) &g->VAL_NUM, sizeof(int));               // f_num
+//   ofile.write ((char*) &g->VAL_NUM_I, sizeof(int));             // if_num
+//   int *m = new int [g->DIM_NUM];
+//   int *p = new int [g->DIM_NUM];
+//   int factor = 1 << (g->J_MAX-1);
+//   for (int i=0; i<g->DIM_NUM; i++) {
+//     m[i] = g->FINEST_MESH[i] / factor;
+//     p[i] = g->PERIODIC[i];
+//   }
+//   ofile.write ((char*) m, g->DIM_NUM *sizeof(int));             // m[]
+//   ofile.write ((char*) p, g->DIM_NUM *sizeof(int));             // p[]
+//   delete [] m;
+//   delete [] p;
+//   // write all the nodes
+//   int total_nodes = 0;
+//   long int total_nodes_position = ofile.tellp ();
+//   ofile.write ((char*) &total_nodes, sizeof(int));              // write total number of nodes
 
-  for (short int facetype=0; facetype < f->f_sig.get_pow3(); facetype++)
-    for (short int type=0; type < g->TYPES_NUM; type ++)
-      for (short int level=1; level <= g->J_MAX; level++) {
-	int num = 0;
-	Node *next_node, *first_node =
-	  f->get_initial_type_level_node (type, level, facetype, &num, 3);
-	total_nodes += num;
-	while (first_node != 0) {
-	  // write the node's data ------
-	  int id = first_node->id;
-	  ofile.write ((char*) first_node->ii, g->DIM_NUM *sizeof(int));  // coord []
-	  ofile.write ((char*) &id, sizeof(ID));                                          // ID
-	  // ----------------------------
-	  next_node =
-	    f->get_next_type_level_node (type, level, facetype, first_node, 3);
-	  first_node = next_node;
-	}
-      }
-  // write end marker
-  ofile.write (start, 8*sizeof(char));
-  // update total number of nodes
-  ofile.seekp (total_nodes_position);
-  ofile.write ((char*) &total_nodes, sizeof(int));
-  ofile.close ();
-  std::cout << "done. " << total_nodes << " nodes\n";
-  std::cout.flush ();
-}
+//   for (short int facetype=0; facetype < f->f_sig.get_pow3(); facetype++)
+//     for (short int type=0; type < g->TYPES_NUM; type ++)
+//       for (short int level=1; level <= g->J_MAX; level++) {
+// 	int num = 0;
+// 	Node *next_node, *first_node =
+// 	  f->get_initial_type_level_node (type, level, facetype, &num, 3);
+// 	total_nodes += num;
+// 	while (first_node != 0) {
+// 	  // write the node's data ------
+// 	  int id = first_node->id;
+// 	  ofile.write ((char*) first_node->ii, g->DIM_NUM *sizeof(int));  // coord []
+// 	  ofile.write ((char*) &id, sizeof(ID));                                          // ID
+// 	  // ----------------------------
+// 	  next_node =
+// 	    f->get_next_type_level_node (type, level, facetype, first_node, 3);
+// 	  first_node = next_node;
+// 	}
+//       }
+//   // write end marker
+//   ofile.write (start, 8*sizeof(char));
+//   // update total number of nodes
+//   ofile.seekp (total_nodes_position);
+//   ofile.write ((char*) &total_nodes, sizeof(int));
+//   ofile.close ();
+//   std::cout << "done. " << total_nodes << " nodes\n";
+//   std::cout.flush ();
+// }
 
-/*----------------------------------------------------------------------
-  Read the database from the file and initialize the database
-  ----------------------------------------------------------------------*/
-void DB_READ_DB()
-{
+// /*----------------------------------------------------------------------
+//   Read the database from the file and initialize the database
+//   ----------------------------------------------------------------------*/
+// void DB_READ_DB()
+// {
 
-  const char filename[] = "db_tree.dat";
+//   const char filename[] = "db_tree.dat";
   
-  std::ifstream ifile (filename, std::ios::in|std::ios::binary);
-  if (!ifile) {
-    std::cout << "ERROR: while reading the file " << filename << "\n";
-    exit (1);
-  } else {
-    std::cout << "reading ... ";
-  }
-  // read start marker
-  char start[] = "%tree_db";
-  ifile.read (start, 8*sizeof(char));
-  if (!ifile.good()) {
-    std::cout << "ERROR: while reading start marker from the file " << filename << "\n";
-    exit (1);
-  }
-  // read global variables
-  int dim, j_tree, j_max, val, ival, *p, *m;
-  ifile.read ((char*) &dim, sizeof(int));                // dimension
-  ifile.read ((char*) &j_tree, sizeof(int));             // j_tree
-  ifile.read ((char*) &j_max, sizeof(int));              // j_max
-  ifile.read ((char*) &val, sizeof(int));                // f_num
-  ifile.read ((char*) &ival, sizeof(int));               // if_num
-  p = new int [dim];
-  m = new int [dim];
-  ifile.read ((char*) m, dim*sizeof(int));               // m[]
-  ifile.read ((char*) p, dim*sizeof(int));               // p[]
-  // initialize the database
-//   cout << dim << " " << j_tree << " " << j_max << " " << val << " " << ival << "\n";
-//   for (int i=0; i<dim; i++) cout << m[i] << " " << p[i] << "\n";
-  DB_DECLARE_GLOBALS (m, p, &j_tree, &j_max, &dim, &val, &ival);
-  delete [] p;
-  int total_nodes;
-  ifile.read ((char*) &total_nodes, sizeof(int));   // total number of nodes
-  std::cout << total_nodes << " nodes ... ";
-  ID id;
-  for (int i = 0; i < total_nodes; i++) {
-    ifile.read ((char*) m, dim*sizeof(int));  // coord []
-    if (!ifile.good()) {
-      std::cout << "ERROR: while reading node " << i << "\n";
-      exit (1);
-    }
-    ifile.read ((char*) &id, sizeof(ID));     // ID
-    if (!ifile.good()) {
-      std::cout << "ERROR: while reading node " << i << "\n";
-      exit (1);
-    }
-//     std::cout <<"#"<<i<<" "<<m[0]<<" "<<m[1]<< " "<<id<<"\n";
-    // add the node to the database
-    Node *a;
-    f->add_by_coordinates (m, j_max, a, id, 0);
-  }
-  delete [] m;
-  std::cout << " done.\n";
+//   std::ifstream ifile (filename, std::ios::in|std::ios::binary);
+//   if (!ifile) {
+//     std::cout << "ERROR: while reading the file " << filename << "\n";
+//     exit (1);
+//   } else {
+//     std::cout << "reading ... ";
+//   }
 //   // read start marker
+//   char start[] = "%tree_db";
 //   ifile.read (start, 8*sizeof(char));
-//   cout << "*" << start << "*\n";
+//   if (!ifile.good()) {
+//     std::cout << "ERROR: while reading start marker from the file " << filename << "\n";
+//     exit (1);
+//   }
+//   // read global variables
+//   int dim, j_tree, j_max, val, ival, *p, *m;
+//   ifile.read ((char*) &dim, sizeof(int));                // dimension
+//   ifile.read ((char*) &j_tree, sizeof(int));             // j_tree
+//   ifile.read ((char*) &j_max, sizeof(int));              // j_max
+//   ifile.read ((char*) &val, sizeof(int));                // f_num
+//   ifile.read ((char*) &ival, sizeof(int));               // if_num
+//   p = new int [dim];
+//   m = new int [dim];
+//   ifile.read ((char*) m, dim*sizeof(int));               // m[]
+//   ifile.read ((char*) p, dim*sizeof(int));               // p[]
+//   // initialize the database
+// //   cout << dim << " " << j_tree << " " << j_max << " " << val << " " << ival << "\n";
+// //   for (int i=0; i<dim; i++) cout << m[i] << " " << p[i] << "\n";
+//   DB_DECLARE_GLOBALS (m, p, &j_tree, &j_max, &dim, &val, &ival);
+//   delete [] p;
+//   int total_nodes;
+//   ifile.read ((char*) &total_nodes, sizeof(int));   // total number of nodes
+//   std::cout << total_nodes << " nodes ... ";
+//   ID id;
+//   for (int i = 0; i < total_nodes; i++) {
+//     ifile.read ((char*) m, dim*sizeof(int));  // coord []
+//     if (!ifile.good()) {
+//       std::cout << "ERROR: while reading node " << i << "\n";
+//       exit (1);
+//     }
+//     ifile.read ((char*) &id, sizeof(ID));     // ID
+//     if (!ifile.good()) {
+//       std::cout << "ERROR: while reading node " << i << "\n";
+//       exit (1);
+//     }
+// //     std::cout <<"#"<<i<<" "<<m[0]<<" "<<m[1]<< " "<<id<<"\n";
+//     // add the node to the database
+//     Node *a;
+//     f->add_by_coordinates (m, j_max, a, id, 0);
+//   }
+//   delete [] m;
+//   std::cout << " done.\n";
+// //   // read start marker
+// //   ifile.read (start, 8*sizeof(char));
+// //   cout << "*" << start << "*\n";
 
-  ifile.close ();
-  std::cout.flush ();
-}
+//   ifile.close ();
+//   std::cout.flush ();
+// }
 
 /*----------------------------------------------------------------------
   Extend the grid to an AMR grid by adding extra nodes
@@ -434,7 +436,7 @@ void DB_UPDATE_DB ()
 void DB_UPDATE_TYPE_LEVEL ()
 {
   short int vindex,                                         // 1D index in tlp array
-    vindexmax = g->TYPES_NUM*g->J_MAX*f->f_sig.get_pow3();  //  of size max_type X max_level
+    vindexmax = g->TYPES_NUM*g->J_MAX*f->f_sig.get_pow3()* g->par_size;
   
   for ( vindex=0; vindex < vindexmax; vindex ++) { // ---- cycle tlp vector ----
     // first elements in the lists before any amendments
@@ -463,13 +465,7 @@ void DB_UPDATE_TYPE_LEVEL ()
       }
       current_in_sig_list = next_current;
     }
-    //} // ---- cycle tlp vector ----
     
-    
-    //      for ( vindex=0; vindex < vindexmax; vindex ++) {
-    //Node *current_in_sig_list = f->f_sig_adj[face_type].tlp_begin [vindex];
-    //Node *current_in_gho_list = f->f_gho[face_type].tlp_begin [vindex];
-    //Node *next_current;
     
     // (2) sweep through the nodes of gho list
     while (0 != current_in_gho_list) {
@@ -524,10 +520,11 @@ void DB_UPDATE_TYPE_LEVEL ()
   ----------------------------------------------------------------------*/
 void DB_MOVE_ZERO_SIG_TO_GHO ()
 {
-  int vindexmax = g->TYPES_NUM*g->J_MAX*f->f_sig.get_pow3();
+  int vindexmax = g->TYPES_NUM*g->J_MAX*f->f_sig.get_pow3()* g->par_size;
   
+  int num = 0;
   for (int vindex=0; vindex < vindexmax; ++vindex) {  // ---- 1D index in tlp vector ----
-    // first elements in the lists before any amendments
+    // first elements in the list before any amendments
     Node *current_in_sig_list = f->f_sig.tlp_begin [vindex];
     Node *next_current;
     
@@ -538,10 +535,12 @@ void DB_MOVE_ZERO_SIG_TO_GHO ()
 	  (current_in_sig_list->id == old_id)) {
 	f->f_sig.tlp_node_exclude (current_in_sig_list);
 	f->f_gho.tlp_node_include_b (current_in_sig_list);
+	num ++;
       }
       current_in_sig_list = next_current;
     }
   }                                                               // ---- 1D index in tlp vector ----
+  printf ("DB_move_zero_sig_to_gho: moved %d nodes\n",num);
 }
 
 /*----------------------------------------------------------------------
@@ -551,11 +550,11 @@ void DB_MOVE_ZERO_SIG_TO_GHO ()
   [which is the number of nodes in the list]
   [the pointer to the first node]
   ----------------------------------------------------------------------*/
-void DB_GET_INITIAL_TYPE_LEVEL_NODE (const int*const type, const int*const level, const int*const facetype,
+void DB_GET_INITIAL_TYPE_LEVEL_NODE (const int*const proc, const int*const type, const int*const level, const int*const facetype,
 				     int* num, P_SIZE* ptr, const int*const marker)
 {
   Node* first_node =
-    f->get_initial_type_level_node (*type, *level, *facetype, num, *marker);
+    f->get_initial_type_level_node (*proc, *type, *level, *facetype, num, *marker);
   *ptr = (P_SIZE) first_node;
 
 #ifdef monitor
@@ -571,13 +570,13 @@ void DB_GET_INITIAL_TYPE_LEVEL_NODE (const int*const type, const int*const level
   [which is the pointer to the next node from the list
   of the nodes of given type and level, or 0 for the last element]
   ----------------------------------------------------------------------*/
-void DB_GET_NEXT_TYPE_LEVEL_NODE (const int*const type, const int*const level, const int*const facetype,
+void DB_GET_NEXT_TYPE_LEVEL_NODE (const int*const proc, const int*const type, const int*const level, const int*const facetype,
 				  const P_SIZE* previous_element, P_SIZE* next_element,
 				  const int*const marker)
 {
   Node *previous_node, *next_node;
   previous_node = (Node*) *previous_element;
-  next_node = f->get_next_type_level_node (*type, *level, *facetype, previous_node, *marker);
+  next_node = f->get_next_type_level_node (*proc, *type, *level, *facetype, previous_node, *marker);
   *next_element = (P_SIZE) next_node;
 
 
@@ -706,7 +705,13 @@ void DB_SET_ID_BY_POINTER (const P_SIZE*const p_in, const int*const id_in)
     
     if ( node_tlp != sig_tlp ) {                            // and if node was not in sig_adj list
       if (node_tlp == 0) {
-	f->set_type_level (node);
+	
+	printf ("ERROR: in DB_set_id_by_pointer()\nplease contact the developers\n");
+	exit(1);
+	//f->set_type_level (node); // - UNCOMMENT THIS !!!!!! --------------------
+
+
+
       } else {
 	node_tlp->tlp_node_exclude (node);                  // than move it into 
       }
@@ -822,6 +827,19 @@ void DB_ADD_NODE (const int*const x, const int*const level,
 #endif
 }
 
+
+/*----------------------------------------------------------------------
+  Return processor's rank the node belongs to.
+  x[dim] - coordinates, in the units corresponding to node's level
+  level  - the level
+  
+  Returns: proc
+  ----------------------------------------------------------------------*/
+void DB_GET_PROC_BY_COORDINATES (const int* const x, const int *const level, int* proc)
+{
+  *proc = f->get_proc_by_coordinates(x, *level);
+}
+
 /*----------------------------------------------------------------------
   Cleans the memory occupied by the database, completely
   ----------------------------------------------------------------------*/
@@ -848,14 +866,17 @@ void DB_FINALIZE ()
   dim    - space dimension of the mesh (1,2,3,etc)
   f_num  - the size of real function vector
   if_num - the size of integer function vector
-  
+  p_size - total number of processors
+  p_rank - rank of the current processor
+  proc   - which processor each tree belongs to
   ----------------------------------------------------------------------*/
 void DB_DECLARE_GLOBALS (const int* m, const int* p,
 			 const int* j_tree, const int* j_max,
 			 const int* dim,
-			 const int* f_num, const int* if_num)
+			 const int* f_num, const int* if_num,
+			 const int* p_size, const int* p_rank, const int*const procs)
 {
-  g = new Global_variables (m, p, *j_tree, *j_max, *f_num, *if_num, *dim);
+  g = new Global_variables (m, p, *j_tree, *j_max, *f_num, *if_num, *dim, *p_size, *p_rank);
   ::m = new Memory_management( *dim, *f_num, *if_num,   // system_MM
 			       *j_tree, *j_max );       // childclustering_MM
   
@@ -882,7 +903,7 @@ void DB_DECLARE_GLOBALS (const int* m, const int* p,
   for (int i=0; i<*dim; i++)                       // at the level of
     x[i] = m[i] << (*j_tree-1);                    // the tree roots
 
-  f = new Forest(x,g,::m);
+  f = new Forest(x,g,::m,procs);
   delete [] x;
   
   amr = new AMR (f,g);

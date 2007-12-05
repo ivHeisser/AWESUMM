@@ -35,12 +35,14 @@ to be a better solution, CGNS format.
 Usage: res2vis [OPTIONS] [IN_FILE] [OUT_FILE]
        res2vis [OPTIONS] [IN_DIR] [IN_FILE] [OUT_DIR] [STATION_BEGIN] \
                [STATION_END] [STEP]
+       [mpirun -np [N_PROC]] res2vis ...
 Data options:
   -t               apply inverse wavelet transform to show the data values
                    (wavelet coefficients are displayed by default)
   -i               use integer space coordinates, according to the mesh
                    (coordinates are real by default)
   -g               output wavelet level as an additional variable
+  -d               output domain number as an additional variable
 Output formats:
   -v               VTK file (default)
   -p               plot3D files

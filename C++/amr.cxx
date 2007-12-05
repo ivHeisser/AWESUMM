@@ -1016,14 +1016,22 @@ void AMR::create_box_tree (const bool flag) {
   int b_s = f->get_x_space ();                                    // tree size
   Node* c [8];                                                    // box corners, 2 or 3-D
   for ( int i = f->get_number_of_trees()-1; i >= 0; --i ) {
-    c[0] = (f->get_trees())[i]->get_root();                       // node 0 or the box
-    if ( (c[0]->ii[0] != g->FINEST_MESH[0]) &&
-	 (c[0]->ii[1] != g->FINEST_MESH[1]) &&
-	 (   (g->DIM_NUM == 2) ||
-	     ( (g->DIM_NUM == 3) &&
-	       (c[0]->ii[2] != g->FINEST_MESH[2]) )
-	     )
+    
+    c[0] = (f->get_trees())[i]->get_root();                   // node 0 or the box:
+    int  c0c[3] = { c[0]->ii[0], c[0]->ii[1], 0 };            // node c[0] coordinates
+    int upl[3] = { g->FINEST_MESH[0], g->FINEST_MESH[1], 1 }; // upper domain limits
+    if (g->DIM_NUM == 3) {
+      c0c[2] = c[0]->ii[2];
+      upl[2] = g->FINEST_MESH[2];
+    }
+    
+    if ( (c0c[0] != upl[0]) &&      // node c[0]:
+	 (c0c[1] != upl[1]) &&      // 1) is not the tree root laying on the upper boundary
+	 (c0c[2] != upl[2]) &&      // 2) belongs to the current processor
+	 //(f->get_processor_of_the_node(c[0]) == g->par_rank)             // assumes node's tlp_index set
+	 (f->get_proc_by_coordinates (c0c, g->J_MAX) == g->par_rank)       // assumes nothing
 	 ) {
+      
       
 #ifndef P_                                                   //
 #define P_(a) ( c[0]->ii[(a)] )                              // Some typing acceleration

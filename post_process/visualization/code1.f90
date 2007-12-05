@@ -45,29 +45,41 @@ PROGRAM res2vis
        CGNS_OUTPUT, &
        SAVE_TREE, &                                     ! whether to keep initialization tree or not
        EXPAND_DATA, &                                   ! whether to expand data to non-periodic grid
-       ADD_LEVEL                                        ! add level as another integer
+       ADD_LEVEL, &                                     ! add level as another integer
+       ADD_DOMAIN                                       ! add domain as another integer
   
-  INTEGER :: itmp                                       ! temporal variable
+  INTEGER :: itmp, &                                    ! temporal variable
+       i_level, i_domain                                ! integer position of level/domain
   REAL*8,ALLOCATABLE :: xx_c(:)                         ! array to pass to C subroutines
-
+  LOGICAL :: verb_read                                  ! verbouse .res file reading
+  
   CHARACTER (LEN=u_variable_name_len) , DIMENSION(:), ALLOCATABLE :: u_variable_names_tmp
   
-  debug_level = 0 !15
+  debug_level = 0!31
   IC_restart = .FALSE. ! global, is is used directly in new read_solution_aux...
   !                    !  in old read_solution it has to be passed as an argument
-
+  verb_read = .FALSE.  ! do not use verbouse reading
   
   CALL parallel_init
+  IF (par_rank.EQ.0) &
+       verb_read = .TRUE.
+  
+!!$  IF (par_rank.NE.0) THEN
+!!$     CALL parallel_finalize
+!!$     STOP
+!!$  END IF
+
 
   ! Read command line arguments
-  ! MPI: Each processor will read the same input files
+  ! MPI: Each processor will read the same input and write its own output
   IF( iargc() < 2 ) THEN
      CALL usage_res2vis
   ELSE
      CALL read_file_type_res2vis (VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, eps_filter, eps_num, &
           SINGLE_FILE, input_file_name, output_file_name, generic_name, &
           begin_station_num, end_station_num, step_station_num, &
-          eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL)
+          eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
+          ADD_DOMAIN)
   END IF
   
   
@@ -76,49 +88,67 @@ PROGRAM res2vis
      
      IF (par_rank.EQ.0) &
           PRINT *, 'Process station_num ',station_num
-     
+
      j_mx      = 0    ! must be zero so that in read_solution if it is still zero it will be
      !                ! set to j_mx_read (from .res file) for post processing code.
      
      ! MPI: Each processor will read the same input files
      IF ( SINGLE_FILE ) THEN
-        CALL read_solution( scl, IC_restart, TRIM(input_file_name), DO_READ_ALL_VARS_TRUE )
+        CALL read_solution( scl, IC_restart, TRIM(input_file_name), DO_READ_ALL_VARS_TRUE, VERB=verb_read )
         tmp = TRIM(output_file_name)
      ELSE
         WRITE(file_num_str,FILE_NUM_FMT) station_num
         CALL read_solution( scl, IC_restart, &
              TRIM(input_file_name)// &
              generic_name(1:INDEX(generic_name//' ' , ' ')-1)//file_num_str//'.res',&
-             DO_READ_ALL_VARS_TRUE )
+             DO_READ_ALL_VARS_TRUE, VERB=verb_read )
         tmp = TRIM(output_file_name)// &
              generic_name(1:INDEX(generic_name//' ' , ' ')-1)//file_num_str
      END IF
      
+     
      n_var = SIZE(u_variable_names(:))     !
      n_var_i = 0                           ! all the variables considered to be real
-     IF (ADD_LEVEL) n_var_i = 1            ! level is added as integer
+     i_level = 0
+     i_domain = 0
+     IF (ADD_LEVEL) THEN
+        n_var_i = n_var_i + 1  ! level is added as integer
+        i_level = 1
+     END IF
+     IF (ADD_DOMAIN) THEN
+        n_var_i = n_var_i + 1 ! domain is added as integer
+        i_domain = i_level + 1
+     END IF
      
      IF( .NOT.ALLOCATED(u_variable_names_tmp) ) &
           ALLOCATE( u_variable_names_tmp(n_var+n_var_i) )
      u_variable_names_tmp(:) = ' '
      u_variable_names_tmp(1:n_var) = u_variable_names(1:n_var)
+     
      IF (ADD_LEVEL) THEN
         WRITE (u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
-        WRITE (u_variable_names_tmp(n_var+1), u_variable_names_fmt) 'Level   '
+        WRITE (u_variable_names_tmp(n_var+i_level), u_variable_names_fmt) 'Level   '
+     END IF
+     IF (ADD_DOMAIN) THEN
+        WRITE (u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
+        WRITE (u_variable_names_tmp(n_var+i_domain), u_variable_names_fmt) 'Domain  '
      END IF
      
-     IF (.NOT.ALLOCATED(xx_c)) &
-          ALLOCATE(xx_c(0:MAXVAL(nxyz(1:dim))))
+     IF (.NOT.ALLOCATED(xx_c)) ALLOCATE( xx_c(0:MAXVAL(nxyz(1:dim))) )
      
-     WRITE (*,'("-------------------------------------------------")')
-     DO i=1,n_var
-        WRITE (*,'("MAXVAL(ABS(u_in (1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
-     END DO
-
+     IF (par_rank.EQ.0) THEN
+        WRITE (*,'("------------------------------------ proc #", I5)') par_rank
+        DO i=1,n_var
+           WRITE (*,'("MAXVAL(ABS(u_in (1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
+        END DO
+     END IF
+     
+     
      ! filter wavelet coefficients before the transform
      ! ( operates with indx_DB and u )
      CALL aux__1 ( n_var, prd, eps_filter, eps_num, eps_max_level )
  
+     
      ! perform inverse wavelet transform if required
      ! ( make all the required initializations;
      !   init_DB() will initialize it's own database according to gmake's DB parameter;
@@ -127,12 +157,21 @@ PROGRAM res2vis
      !   tree to be saved for DB=db_tree and non-periodic case
      SAVE_TREE = (TYPE_DB.EQ.DB_TYPE_TREE_C).AND.ALL(prd(1:dim).EQ.0)
 
+     
+
      CALL aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE )
     
-     WRITE (*,'("-------------------------------------------------")')
-     DO i=1,n_var
-        WRITE (*,'("MAXVAL(ABS(u_out(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
-     END DO
+     !IF (par_rank.EQ.0) THEN
+        WRITE (*,'("------------------------------------ proc #", I5)') par_rank
+        DO i=1,n_var
+           WRITE (*,'("MAXVAL(ABS(u_out(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
+        END DO
+     !END IF
+
+
+!!$        CALL parallel_finalize; STOP
+!!$
+
 
 
      ! find maximum level of the data to visualize
@@ -155,7 +194,7 @@ PROGRAM res2vis
      ! a temporary fix, although still a faint memory problem exists inside write_amr_cgns
      ! NOTE: adding level as integer variable happens in aux_1, so it will not occur for SAVE_TREE=.TRUE.,
      !       so a special subroutine will be required for that case as soon as that bug be fixed
-     IF (SAVE_TREE.AND.ADD_LEVEL) THEN
+     IF (SAVE_TREE.AND.(ADD_LEVEL.OR.ADD_DOMAIN)) THEN
         WRITE (*,'("------------------------------------------------------------------------------")')
         WRITE (*,'("--WARNING, ADD_LEVEL implies .NOT.SAVE_TREE, check code1.f90:150 for details--")')
         WRITE (*,'("------------------------------------------------------------------------------")')
@@ -163,8 +202,10 @@ PROGRAM res2vis
      !--------------------------------------------------------------------------------------------------------
 
 
+
      IF ( .NOT.SAVE_TREE ) &
-          CALL DB_declare_globals ( mxyz, prd*0, j_mn, db_j_max, dim, n_var, n_var_i )
+          CALL DB_declare_globals ( mxyz, prd*0, j_tree_root, db_j_max, dim, n_var, n_var_i, &
+          par_size, par_rank, par_proc_tree )
      
      ! set variable names and real coordinates
      ! ( inside visualization tree )
@@ -179,7 +220,6 @@ PROGRAM res2vis
              TRIM(ADJUSTL(u_variable_names_tmp(i))), LEN(TRIM(ADJUSTL(u_variable_names_tmp(i)))) )
      END DO
 
-     !CALL clean_id_DB(list_sig)
      
      ! add all significant nodes;
      ! make the data non-periodic if EXPAND_DATA is true;
@@ -189,7 +229,7 @@ PROGRAM res2vis
      !   seventh argument: store level as integer ival[0] - used in res2vis                     )
      EXPAND_DATA = ANY(prd(1:dim).EQ.1)
      IF ((.NOT.SAVE_TREE).OR.EXPAND_DATA) &
-          CALL aux_1 ( n_var, prd, eps_max_level, db_j_max, 0, EXPAND_DATA, ADD_LEVEL )
+          CALL aux_1 ( n_var, prd, eps_max_level, db_j_max, 0, EXPAND_DATA, ADD_LEVEL, ADD_DOMAIN )
 
      ! clear the memory after READ_SOLUTION
      ! ( last argument: store function values (0) or iwlt number (1) inside visualization tree

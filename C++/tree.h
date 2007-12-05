@@ -59,9 +59,9 @@ typedef unsigned long pointer_t;
 class Memory_management
 {
  private:
-  int DIM_NUM, VAL_NUM, VAL_NUM_I;   // ... local copy of Global DIM_NUM, LEAVES
+  const int DIM_NUM, VAL_NUM, VAL_NUM_I;   // ... local copy of Global DIM_NUM, LEAVES
 #ifdef dynamicarray_MM
-  int NODES_IN_CHUNK;            // log2 of maximum number of nodes in a single chunk of memory
+  const int NODES_IN_CHUNK;            // log2 of maximum number of nodes in a single chunk of memory
   Node* node;                        // internal storage
   int* ii;                           // ...
   Value* val;                        // ...
@@ -88,20 +88,22 @@ class Memory_management
 class Global_variables
 {
  public:
-  int* FINEST_MESH;            // m_x * 2^{J_max-1}
-  int* PERIODIC;               // periodic boundary conditions marker
-  int DIM_NUM;                 // number of space dimensions (1 or more)
-  int LEAVES;                  // number of leaves of -1 level
-  int VAL_NUM;                 // number of real function values
-  int VAL_NUM_I;               // number of integer function values
-  int J_MAX;                   // max level
-  int J_TREE;                  // from that level trees are growing
-  int TYPES_NUM;               // number of types (4,8,etc)
+  int* FINEST_MESH;          // m_x * 2^{J_max-1}
+  int* PERIODIC;             // periodic boundary conditions marker
+  const int DIM_NUM,         // number of space dimensions (1 or more)
+    LEAVES,                  // number of leaves of -1 level
+    VAL_NUM,                 // number of real function values
+    VAL_NUM_I,               // number of integer function values
+    J_MAX,                   // max level
+    J_TREE,                  // from that level trees are growing
+    TYPES_NUM,               // number of types (4,8,etc)
+    
+    par_rank,                // rank of the processor
+    par_size;                // total number of the processors
   
   Global_variables (const int*&, const int*&,
-		    const int&, const int&,
-		    const int&, const int&,
-		    const int&);               // initialize
+		    const int&, const int&, const int&,
+		    const int&, const int&, const int&, const int&);
   ~Global_variables ();
 };
 
@@ -139,7 +141,6 @@ class Node
   Node (const ID id_in, const int DIM_NUM, const int coord_in[]);
   ~Node ();
 
-  //void set_type_level (const int& J_TREE, const int& J_MAX, const int& DIM_NUM);
   void set_value_vector (const int& VAL_NUM, const int& VAL_NUM_I);
   void rearrange_leaves (const int&, const int&);
   
@@ -165,16 +166,17 @@ class Tree
   int DIM_NUM, LEAVES, J_MAX, J_TREE, VAL_NUM, VAL_NUM_I;   // ... local copy of Global DIM_NUM, LEAVES
   
  public:
-  int tsize,                                  // ... largest spacing (in finest_mesh units)
+  int tsize,                                  // largest spacing (in finest_mesh units)
     tsize_pos;                                // ...
   
-  Tree (Node*, const int, const Global_variables*, Forest*, Memory_management*);
+  Tree (Node*, const int, const Global_variables*, Forest*, Memory_management*, const int&);
   ~Tree ();
-  int add_by_coordinates (const int[], Node*&, const int&, const bool);
+  int add_by_coordinates (const int[], Node*&, const int&, const int);
   P_SIZE test_by_coordinates_1 (const int[]);
   Value* test_by_coordinates_nonzero (const int* const);
   
-  inline Node* get_root () { return root; }
+  inline Node* get_root () const { return root; }
+  inline int get_proc () const { return proc; }
   
   void reshuffle (Node*);
 
@@ -183,6 +185,7 @@ class Tree
   const Global_variables *g;
   Memory_management *m;
   Node *root;                      // root of the tree
+  int proc;                        // which processor current tree belongs to
 };
 
 
@@ -194,26 +197,52 @@ class Tree
 class Type_level
 {
  private:
-  const Global_variables* g;                    // pointer to global variables
-  int pow3;                                     // 3^dim
-  int pow4;                                     // 3^dim * 2^dim
+  const Global_variables* const g;
+  int pow3,                                     // FACETYPE_NUM                      (3^dim)
+    pow4,                                       // FACETYPE_NUM * TYPES_NUM          (3^dim * 2^dim)
+    pow5;                                       // FACETYPE_NUM * TYPES_NUM * J_MAX
  public:
   vector <Node*> tlp_begin;                     // first elements of type-level list
   vector <Node*> tlp_end;                       // current last element of the list
   vector <int> tlp_number_of_elements;          // number of elements in the list
   
-  Type_level (const Global_variables* glob) // initialize the above vectors
+  Type_level (const Global_variables* const glob)
     : g(glob), pow3(1) {
     for (int dim=0; dim<g->DIM_NUM; ++dim)
       pow3 *= 3;
     pow4 = pow3*g->TYPES_NUM;
-    tlp_begin.             resize (g->J_MAX * pow4, (Node*) 0);
-    tlp_end.               resize (g->J_MAX * pow4, (Node*) 0);
-    tlp_number_of_elements.resize (g->J_MAX * pow4,         0);
+    pow5 = pow4*g->J_MAX;
+    tlp_begin.             resize (pow5 * g->par_size, (Node*) 0);
+    tlp_end.               resize (pow5 * g->par_size, (Node*) 0);
+    tlp_number_of_elements.resize (pow5 * g->par_size,         0);
+    // hence the total number of link-lists is
+    // J_MAX * TYPES_NUM * FACETYPES_NUM * PAR_SIZE
+    //
   }
   void tlp_node_include_f (Node*);          // include node into tlp list (front)
   void tlp_node_include_b (Node*);          // include node into tlp list (back)
   void tlp_node_exclude (Node*);            // exclude node from tlp list
+  
+
+  inline int tlp_index                      // 1D index <--> (face_type,type,level)
+    (const int& face_type, const int& type, const int& level, const int& proc)
+    {
+#ifdef EBUG_SAFE
+      if ( (level<1) || (level > g->J_MAX) || (type<0) || (type>=g->TYPES_NUM) ||
+	   (proc<0) || (proc>=g->par_size) || (face_type<0) || (face_type>=pow3) ) {
+	std::cout << "  DEBUG: error in Type_level::tlp_index( type="
+		  << type << ", level=" << level << ", face_type=" << face_type
+		  << ", proc=" << proc << " )"
+		  << std::endl << "  wrong parameter value" << std::endl;
+	exit(1);
+      }
+      test_index( face_type + type*pow3 + (level-1)*pow4 + proc*pow5, "tlp_index()" );
+#endif
+      return face_type + type*pow3 + (level-1)*pow4 + proc*pow5;
+    }
+
+  inline int get_pow3 () const {return pow3;}
+  inline int get_pow5 () const {return pow5;}
   
   inline void decr_tlp_number_of_elements(int i) {
 #ifdef EBUG_SAFE
@@ -233,22 +262,7 @@ class Type_level
 #endif
     return tlp_number_of_elements[i];
   }
-  inline int tlp_index                      // 1D index <--> (face_type,type,level)
-    (const int face_type, const int type, const int level)
-    {
-#ifdef EBUG_SAFE
-      if ((level<1) || (level > g->J_MAX) || (type<0)) {
-	std::cout << "  DEBUG: error in Type_level::tlp_index( type="
-		  << type << ", level=" << level << " )"
-		  << std::endl << "  wrong type or level value"
-		  << std::endl;
-	exit(1);
-      }
-      test_index( face_type + type*pow3 + (level-1) * pow4, "tlp_index()" );
-#endif
-      return face_type + type*pow3 + (level-1) * pow4;
-    }
-  inline int get_pow3 () {return pow3;}
+  
 #ifdef EBUG_SAFE
  private:
   inline void test_index(int i, char* str) {
@@ -269,13 +283,25 @@ class Forest
   Type_level f_sig, f_gho;        // Type-level information lists
   Value* zero_val;                // Array of zero values
   
-  Forest (const int*const, const Global_variables*const, Memory_management*);
+  Forest (const int*const, const Global_variables*const, Memory_management*, const int*const);
   ~Forest ();
+
+
+  // parallel related functions --------------
+  int get_proc_by_coordinates (const int[], const int) const;
+  inline bool get_processor_of_the_node (const Node* const n) const
+    {
+      // return the node's processor based on its tlp index,
+      // assumes that tlp index has been set for the node by f->set_type_level()
+      return n->tlp_index / f_sig.get_pow5();
+    }
+  
+  // -----------------------------------------
 
   int add_by_coordinates (const int[], const int, Node*&, const int&, const bool);
   P_SIZE test_by_coordinates (const int[], const int);
-  Node* get_initial_type_level_node (const int, const int, const int, int*, const int);
-  Node* get_next_type_level_node (const int, const int, const int, const Node*, const int);
+  Node* get_initial_type_level_node (const int&, const int&, const int&, const int&, int*, const int&);
+  Node* get_next_type_level_node (const int&, const int&, const int&, const int&, const Node*, const int&);
   void interpolate (const Value*const, Value*, const int, const int*const, const int,
 		    const vector< vector<float> >&, const int);
 
@@ -324,12 +350,15 @@ class Forest
   bool found_nonzero_child_link (const Node*, int&, const int&, int&);
   
  private:
-  int DIM_NUM, J_MAX, J_TREE, VAL_NUM, VAL_NUM_I,
-    *PERIODIC, *FINEST_MESH;                               // ... local copies of Global variables
-  int *opt1_factor;                                        // ... optimized factor array
-  int *index_on_finest_mesh;                               // ... local buffer for finest coordinates
-  int x_space_pos;                // ...
-  int x_space;                    // ... spacing in the grid of tree roots
+  const int DIM_NUM, J_MAX, J_TREE, VAL_NUM, VAL_NUM_I,
+    par_rank,
+    par_size;
+  
+  int *PERIODIC, *FINEST_MESH,                           // ... local copies of Global variables
+    *opt1_factor,                                        // ... optimized factor array
+    *index_on_finest_mesh;                               // ... local buffer for finest coordinates
+  int x_space_pos,                // ...
+    x_space;                      // ... spacing in the grid of tree roots
   const Global_variables *g;
   Memory_management *m;
   int number_of_trees;
@@ -355,7 +384,7 @@ class Forest
 			     Node**, float*, float*,const int*const vars, const int vsize,
 			     const std::vector< float >&, const std::vector< std::vector<float> >&,
 			     int&, Value*);
-  void set_type_level (Node*);
+  void set_type_level (Node*, const int&);
 #ifdef EBUG
  private:
   void print_box (Node**);

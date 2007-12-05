@@ -72,12 +72,15 @@ CONTAINS
     USE wlt_vars           ! DB_TYPE_TREE_C,  maxval_n_updt, j_mn
     USE wlt_trns_vars      ! TYPE_DB
     USE wlt_trns_util_mod  ! imp6
+    USE parallel           ! par_rank
     LOGICAL, INTENT(IN) :: TRANSFORM_TO_REAL
     LOGICAL, INTENT(INOUT) :: SAVE_TREE
     INTEGER   :: i
     LOGICAL :: new_grid
     INTEGER :: j_lev_old, j_filt
     
+    j_tree_root = j_mn                   ! db_tree related variable (normally set in read_input)
+
     IF (.NOT.TRANSFORM_TO_REAL) THEN
        SAVE_TREE = .FALSE.               ! the tree has not been saved
        RETURN
@@ -92,7 +95,6 @@ CONTAINS
        xyzlimits(2,i) = xx(nxyz(i),i)
     END DO
 
-    j_tree_root = j_mn                  ! db_tree related variable (normally set in read_input)
     j_mn_init = j_mn                    ! to make sure j_mn will not change in init_DB
     
     !-----------------------------------------------------------
@@ -181,10 +183,12 @@ CONTAINS
     DEALLOCATE (n_var_interpolate)
     DEALLOCATE (n_var_index)
     
-    IF (SAVE_TREE) THEN
-       PRINT *, 'aux_0: transform to real - done, the database still exists'
-    ELSE
-       PRINT *, 'aux_0: transform to real - done, the database has been destroyed'
+    IF (par_rank.EQ.0) THEN
+       IF (SAVE_TREE) THEN
+          PRINT *, 'aux_0: transform to real - done, the database still exists'
+       ELSE
+          PRINT *, 'aux_0: transform to real - done, the database has been destroyed'
+       END IF
     END IF
 
   END SUBROUTINE aux_0
@@ -193,31 +197,46 @@ CONTAINS
   ! PUBLIC
   ! add all significant nodes and make the data non-periodic
   ! assumes that indx_DB has been initialized (through read_solution)
-  SUBROUTINE aux_1 (n_var, prd_old, eps_max_level, db_j_max, var_add_mode, EXPAND_DATA, ADD_LEVEL)
+  SUBROUTINE aux_1 (n_var, prd_old, eps_max_level, db_j_max, var_add_mode, EXPAND_DATA, &
+       ADD_LEVEL, ADD_DOMAIN)
     USE wlt_vars                  ! dim, j_lev
     USE sizes                     ! nwlt
     USE field                     ! u
     USE wlt_trns_vars             ! indx_DB
     USE db_tree_vars              ! node pointers
+    USE parallel                  ! par_size
     INTEGER, INTENT(IN) :: n_var, &                                   ! number of variables
          prd_old(1:dim), &                                            ! *.res file periodicity
          eps_max_level, &                                             ! max level to use
          db_j_max, &                                                  ! j_max for the tree database
          var_add_mode                                                 ! 0 - add variables, 1 - index
-    LOGICAL, INTENT(IN) :: EXPAND_DATA, &                             ! make data non-periodic
-         ADD_LEVEL                                                    ! add level as integer coordinate
+    LOGICAL, INTENT(IN) :: EXPAND_DATA                                ! make data non-periodic
+    LOGICAL, INTENT(IN), OPTIONAL :: ADD_LEVEL,                     & ! add level as integer coordinate
+         ADD_DOMAIN                                                   ! add domain as integer coordinate
     INTEGER :: j, wlt_type, face_type, j_df, kk, ii, iwlt, &
          i_p(0:dim), i, xyz(1:dim), ierror, &
-         xyz_e(1:dim), j_max_to_consider
+         xyz_e(1:dim), j_max_to_consider, domain, proc
     REAL*8 :: f_in(1:n_var)                                           ! single node function values
-    INTEGER :: lev_stat(1:j_lev)                                      ! number of points at each level
-
+    INTEGER :: lev_stat(1:j_lev), dom_stat(0:par_size-1)              ! number of points at each level, domain
+    INTEGER :: i_level, i_domain                                      ! integer variables positions
+    
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_ptr                                ! C style node pointer
 #elif defined TREE_NODE_POINTER_STYLE_F
     TYPE(node), POINTER :: c_ptr                           ! (Fortran's native pointer)
 #endif
-
+    
+    
+    ! set integer variable numbers
+    i_level = 0
+    i_domain = 0
+    IF (PRESENT(ADD_LEVEL)) THEN
+       IF (ADD_LEVEL) i_level = 1
+    END IF
+    IF (PRESENT(ADD_DOMAIN)) THEN
+       IF(ADD_DOMAIN) i_domain = i_level + 1
+    END IF
+    
 
     ! initialize i_p array for 1d into 3d coordinate transform
     i_p(0) = 1
@@ -225,7 +244,8 @@ CONTAINS
        i_p(i) = i_p(i-1)*(1+nxyz(i))
     END DO
     lev_stat(1:j_lev) = 0
-
+    dom_stat(0:par_size-1) = 0
+    
     ! find maximum level to consider
     j_max_to_consider = j_lev
     IF (eps_max_level.GT.0) &
@@ -239,9 +259,15 @@ CONTAINS
              DO j_df = j, j_lev
                 DO kk = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                    ii = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%ixyz           ! 1D coordinate
-                   iwlt = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%i            ! wavelet number
                    xyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))          ! 3D coordinate \in [0..N-1]
+                   !CALL DB_get_proc_by_coordinates ( xyz, db_j_max, domain )    ! processor the node belongs to
+                   !IF (domain.EQ.par_rank.OR.j.LE.j_tree_root.OR..TRUE.) THEN
+                   !
+                   ! We can add all the nodes for all the domains here,
+                   ! AMR::create_box_tree() will add only those boxes
+                   ! which lowest corner belongs to the current processor
                    
+                   iwlt = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%i         ! wavelet number
                    IF (var_add_mode.EQ.0) &
                         f_in(1:n_var) = u(iwlt,1:n_var)
                    
@@ -253,9 +279,14 @@ CONTAINS
                    ELSE IF (var_add_mode.EQ.1) THEN
                       CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, iwlt )
                    END IF
-                   IF (ADD_LEVEL) THEN
-                      CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, j )
+                   IF (i_level.GT.0) THEN
+                      CALL DB_set_ifunction_by_pointer ( c_ptr, i_level, i_level, j )
                       lev_stat(j) = lev_stat(j) + 1
+                   END IF
+                   IF (i_domain.GT.0) THEN
+                      CALL DB_get_proc_by_coordinates ( xyz, db_j_max, domain )    ! processor the node belongs to
+                      CALL DB_set_ifunction_by_pointer ( c_ptr, i_domain, i_domain, domain )
+                      dom_stat(domain) = dom_stat(domain) + 1
                    END IF
 #elif defined TREE_NODE_POINTER_STYLE_F
                    IF (var_add_mode.EQ.0) THEN
@@ -263,28 +294,38 @@ CONTAINS
                    ELSE IF (var_add_mode.EQ.1) THEN
                       c_ptr%ival(1) = iwlt
                    END IF
-                   IF (ADD_LEVEL) THEN
-                      c_ptr%ival(1) = j
+                   IF (i_level.GT.0) THEN
+                      c_ptr%ival(i_level) = j
                       lev_stat(j) = lev_stat(j) + 1
+                   END IF
+                   IF (i_domain.GT.0) THEN
+                      CALL DB_get_proc_by_coordinates ( xyz, db_j_max, domain );
+                      c_ptr%ival(i_domain) = domain
+                      dom_stat(domain) = dom_stat(domain) + 1
                    END IF
 #endif
                    
                    
                    IF ( EXPAND_DATA .AND. ANY(xyz(1:dim).EQ.0) ) THEN ! some non-periodic nodes might need to be added
                       xyz_e(1:dim) = xyz(1:dim)
-                      CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max, var_add_mode, j, ADD_LEVEL )
+                      CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max, var_add_mode, j, i_level, i_domain )
                    END IF
                    
+                   !END IF ! of adding the nodes of the current domain
                 END DO
              END DO
           END DO
        END DO
     END DO
-
+    
+    
     PRINT *, 'aux_1: data writing to database - done'
-    IF (ADD_LEVEL) &
+    IF (i_level.GT.0) &
          WRITE (*,'(A,I3,A,'//CHAR(ICHAR('0')+j_lev)//'I8)') &
          ' number of nodes at levels 1:', j_lev, ' is', lev_stat(1:j_lev)
+    IF (i_domain.GT.0) &
+         WRITE (*,'(A,I3,A,'//CHAR(ICHAR('0')+par_size)//'I8)') &
+         ' number of nodes at domain 0:', par_size-1, ' is', dom_stat(0:par_size-1)
     
   END SUBROUTINE aux_1
   !------------------------------------------------------------------------------------------------
@@ -295,14 +336,14 @@ CONTAINS
     USE sizes                     ! nwlt
     USE field                     ! u
     USE wlt_trns_vars             ! indx_DB
-    USE parallel
+    USE parallel                  ! par_rank
 
     INTEGER, INTENT(IN) :: n_var, &                                   ! number of variables
          prd_old(1:dim)                                               ! *.res file periodicity
     REAL(pr), INTENT (IN) :: eps_filter                               ! treshold value
     INTEGER, INTENT(IN) :: eps_num, &                                 !  for that variable
          eps_max_level                                                ! filter all above that level
-    INTEGER :: j, wlt_type, face_type, j_df, kk, iwlt, &
+    INTEGER :: proc, j, wlt_type, face_type, j_df, kk, iwlt, &
          i, num, &
          j_max_to_consider
 
@@ -340,15 +381,16 @@ CONTAINS
                    ELSE
                       num = num + 1
                    END IF                                            ! ---- additional filtering ----
-
+                   
                 END DO
              END DO
           END DO
        END DO
     END DO
+    
     WRITE (*,'("nwlt=",I7,", ",I7," nodes afer filtering")') nwlt, num
     PRINT *, 'aux__1: coefficient filtering - done'
-
+    
   END SUBROUTINE aux__1
 
   !------------------------------------------------------------------------------------------------
@@ -377,7 +419,7 @@ CONTAINS
   ! PUBLIC
   ! print usage message
   SUBROUTINE usage_res2vis
-    USE parallel
+    USE parallel  ! par_rank
     IF (par_rank.EQ.0) THEN
        WRITE (*,'("Usage: res2vis [OPTIONS] [IN_FILE] [OUT_FILE]")')
        WRITE (*,'("       res2vis [OPTIONS] [IN_DIR] [IN_FILE] [OUT_DIR] [STATION_BEGIN] [STATION_END] [STEP]")')
@@ -388,6 +430,7 @@ CONTAINS
        WRITE (*,'("  -i                     use integer space coordinates, according to the mesh")')
        WRITE (*,'("                         (coordinates are real by default)")')
        WRITE (*,'("  -g                     output wavelet level as an additional variable")')
+       WRITE (*,'("  -d                     output domain number as an additional variable")')
        WRITE (*,'("Output formats:")')
        WRITE (*,'("  -v                     VTK file (default)")')
        WRITE (*,'("  -p                     plot3D files")')
@@ -420,7 +463,7 @@ CONTAINS
   ! PUBLIC
   ! print usage message
   SUBROUTINE usage_int
-    USE parallel
+    USE parallel   ! par_rank
     IF (par_rank.EQ.0) THEN
        WRITE (*,'("Usage: int [OPTIONS] [.RES_FILE] [.REN_FILE]")')
        WRITE (*,'("Data options:")')
@@ -483,13 +526,16 @@ CONTAINS
   SUBROUTINE read_file_type_res2vis (VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, eps_filter, eps_num, &
        SINGLE_FILE, input_file_name, output_file_name, generic_name, &
        begin_station_num, end_station_num, step_station_num, &
-       eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL)
+       eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
+       ADD_DOMAIN)
     USE precision
 #ifdef _MSC_VER
-    USE DFLIB
+    USE DFLIB         ! getarg()
 #endif
+    USE parallel      ! par_rank_str
     LOGICAL, INTENT (INOUT) :: VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, SINGLE_FILE, &
-         TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL
+         TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
+         ADD_DOMAIN
     REAL(pr), INTENT (INOUT) :: eps_filter
     INTEGER, INTENT(INOUT) :: eps_num, begin_station_num, end_station_num, step_station_num, &
          eps_max_level
@@ -515,6 +561,7 @@ CONTAINS
     COORD_INTEGER = .FALSE.           ! coordinates are real
     MAKE_TETRAHEDRA = .FALSE.         ! tetrahedra will be written
     ADD_LEVEL = .FALSE.               ! level is not an additional variable
+    ADD_DOMAIN = .FALSE.              ! processor's rank as an additional variable
     ! default values -------
 
     i = 1
@@ -531,6 +578,7 @@ CONTAINS
              IF ( tmp(j:j).EQ.'t' ) TRANSFORM_TO_REAL = .TRUE.
              IF ( tmp(j:j).EQ.'r' ) MAKE_TETRAHEDRA = .TRUE.
              IF ( tmp(j:j).EQ.'g' ) ADD_LEVEL = .TRUE.
+             IF ( tmp(j:j).EQ.'d' ) ADD_DOMAIN = .TRUE.
              IF ( tmp(j:j).EQ.'e' ) THEN
                 i = i + 1
                 CALL getarg( i, tmp )
@@ -584,6 +632,10 @@ CONTAINS
     IF ((.NOT.VTK_OUTPUT).AND.(.NOT.PLOT_3D_OUTPUT).AND.(.NOT.CGNS_OUTPUT)) &
          VTK_OUTPUT = .TRUE.
     ! default values -------
+
+    ! each processor writes one output file
+    tmp = TRIM(output_file_name)//TRIM(par_rank_str)
+    output_file_name = TRIM(tmp)
 
     RETURN
 1   WRITE (*,'("Error: strange treshold value")')
@@ -727,22 +779,23 @@ CONTAINS
   !------------------------------------------------------------------------------------------------
   ! PRIVATE
   ! add some non-periodic nodes
-  RECURSIVE SUBROUTINE expand ( iwlt, n_var, xyz, prd_old, db_j_max, var_add_mode, j, ADD_LEVEL )
+  RECURSIVE SUBROUTINE expand ( iwlt, n_var, xyz, prd_old, db_j_max, var_add_mode, j, i_level, i_domain )
     USE wlt_vars                                             ! dim
     USE field                                                ! u
     USE db_tree_vars                                         ! node pointers
+    !USE parallel                                             ! par_size
     INTEGER, INTENT(IN) :: iwlt, n_var, &
-         xyz(1:dim), prd_old(1:dim), db_j_max, var_add_mode, j
-    LOGICAL, INTENT(IN) :: ADD_LEVEL
+         xyz(1:dim), prd_old(1:dim), db_j_max, var_add_mode, &
+         j, i_level, i_domain
     REAL*8 :: f_in(1:n_var)
-    INTEGER :: ierror, i, xyz_e(1:dim)
-
+    INTEGER :: ierror, i, xyz_e(1:dim), domain
+    
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_ptr                                ! C style node pointer
 #elif defined TREE_NODE_POINTER_STYLE_F
     TYPE(node), POINTER :: c_ptr                                ! (Fortran's native pointer)
 #endif
-
+    
     
     DO i=1,dim
        IF ( (xyz(i).EQ.0).AND.(prd_old(i).EQ.1) ) THEN
@@ -759,18 +812,26 @@ CONTAINS
           ELSE IF (var_add_mode.EQ.1) THEN
              CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, iwlt )
           END IF
-          IF (ADD_LEVEL) CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, j )
+          IF (i_level.GT.0) CALL DB_set_ifunction_by_pointer ( c_ptr, i_level, i_level, j )
+          IF (i_domain.GT.0) THEN
+             CALL DB_get_proc_by_coordinates ( xyz_e, db_j_max, domain )
+             CALL DB_set_ifunction_by_pointer ( c_ptr, i_domain, i_domain, domain )
+          END IF
 #elif defined TREE_NODE_POINTER_STYLE_F
           IF (var_add_mode.EQ.0) THEN
              c_ptr%val (1:n_var) = f_in(1:n_var)
           ELSE IF (var_add_mode.EQ.1) THEN
              c_ptr%ival(1) = iwlt
           END IF
-          IF (ADD_LEVEL) c_ptr%ival(1) = j
+          IF (i_level.GT.0) c_ptr%ival(i_level) = j
+          IF (i_domain.GT.0) THEN
+             CALL DB_get_proc_by_coordinates ( xyz_e, db_j_max, domain )
+             c_ptr%ival(i_domain) = domain
+          END IF
 #endif
 
           IF ( ANY(xyz_e(1:dim).EQ.0) ) &
-               CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max, var_add_mode, j, ADD_LEVEL )
+               CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max, var_add_mode, j, i_level, i_domain )
        END IF
     END DO
   END SUBROUTINE expand

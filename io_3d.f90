@@ -289,24 +289,36 @@ CONTAINS
   !
   !ie test_iso_0001.res is stattion_num = 1
   !
-  SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars )
+  SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars, VERB )
     USE PRECISION   ! (pr)
     USE pde         ! u_variable_names
+    USE parallel
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
     REAL (pr) ,  DIMENSION (:), POINTER :: scl
     LOGICAL   , INTENT (IN) :: do_restart         ! true if is called for restart
     LOGICAL   , INTENT (IN) :: do_read_all_vars   ! if true read all vars
+    LOGICAL, INTENT(IN), OPTIONAL :: VERB         ! verbouse reading
+    LOGICAL :: verb_                               ! ...
     INTEGER :: len_uvars, ierr
 
 
 
     !============== GENERAL SECTION BEGIN =========================================================
+    ! set verbouse reading flag (default - do print output, for backward compatibility)
+    verb_ = .TRUE.
+    IF (PRESENT(VERB)) verb_ = VERB
+    
     ! Check arguments make sense
     IF( do_read_all_vars .AND. do_restart )THEN
-       PRINT *,'Error calling  read_solution()'
-       PRINT *,'do_read_all_vars==TRUE and do_restart==TRUE,'
-       PRINT *,'But they are mutually exclusive.. Exiting....'
+       IF (par_rank.EQ.0) THEN
+          PRINT *,'Error calling  read_solution()'
+          PRINT *,'do_read_all_vars==TRUE and do_restart==TRUE,'
+          PRINT *,'But they are mutually exclusive.. Exiting....'
+       END IF
+#ifdef MULTIPROC
+       CALL parallel_finalize
+#endif
        STOP 1
     END IF
     
@@ -316,13 +328,15 @@ CONTAINS
        len_uvars = 0
     END IF
     !PRINT *,'len_uvars ', len_uvars
-
-    PRINT *, '**********************************************'
-    PRINT *, 'Reading Solution file:',TRIM(filename)
+    
+    IF (verb_) THEN
+       PRINT *, '**********************************************'
+       PRINT *, 'Reading Solution file:',TRIM(filename)
+    END IF
     !============== GENERAL SECTION END ===========================================================
 
     ! try reading in 02/01/2007 .res endian independent format
-    CALL read_solution_aux_1( scl, filename, do_read_all_vars, len_uvars, ierr )
+    CALL read_solution_aux_1( scl, filename, do_read_all_vars, len_uvars, ierr, verb_ )
     IF (ierr.EQ.0 ) &
          RETURN
 
@@ -350,7 +364,7 @@ CONTAINS
   ! thus, if IC_restart=.FALSE., that means that it is initial condition from 
   ! file in native format          
   !===============================================================
-  SUBROUTINE read_solution_aux_1( scl, filename, do_read_all_vars, len_uvars, ierr )
+  SUBROUTINE read_solution_aux_1( scl, filename, do_read_all_vars, len_uvars, ierr, verb )
     USE PRECISION
     USE pde                ! n_var, it, iwrite, dt
     USE sizes
@@ -366,6 +380,7 @@ CONTAINS
     LOGICAL, INTENT(IN) :: do_read_all_vars      ! if true read all vars
     INTEGER, INTENT(INOUT) :: len_uvars
     INTEGER, INTENT(OUT) :: ierr                 ! number of errors
+    LOGICAL, INTENT(IN) :: verb                  ! verbouse reading
     INTEGER (4) :: ierr_4, num_4
     CHARACTER (LEN=2) :: it_2, rt_2                               ! default types for RES_READ
     CHARACTER (LEN=VERSION_STRING_LENGTH) :: version_string       ! I/O version in .res file
@@ -395,14 +410,17 @@ CONTAINS
     CALL RES_READ( 'i4', num_4, 1_4 )                   ! version string length
     CALL RES_READ( 'i1', version_string, num_4 )        ! version string
 
-    ! if you need, include version control
-    PRINT *, version_string(1:num_4)
+    ! if required, include version control here
+    IF( verb ) PRINT *, version_string(1:num_4)
 
     CALL RES_READ( it_2, dim, 1_4 )
     CALL RES_READ( it_2, n_wlt_fmly_tmp, 1_4 )
 
     IF(n_wlt_fmly_tmp > n_wlt_fmly) THEN
        WRITE(*,'("ERROR: n_wlt_fmly_tmp > n_wlt_fmly")')
+#ifdef MULTIPROC
+       CALL parallel_finalize
+#endif
        STOP 1
     END IF
 
@@ -419,12 +437,18 @@ CONTAINS
     num_4 = n_wlt_fmly_tmp + 1                       ! the arrays are (0:n_wlt_fmly_tmp)
     CALL RES_READ( it_2, n_prdct, num_4 )            ! ...
     CALL RES_READ( it_2, n_updt, num_4 )             ! ...
-    IF (par_size.GT.1) THEN  ! SET N_UPDT=0 FOR
-       n_updt = 0            ! PARALLEL CODE
-       PRINT *,'-----------------------------------------'
-       PRINT *,'-- WARNING: n_updt=0 for parallel code --'
-       PRINT *,'-----------------------------------------'
+    
+    IF ( (par_size.GT.1).AND.(MAXVAL(n_updt).NE.0) ) THEN          ! SET N_UPDT=0 FOR
+       n_updt = 0                                                  ! PARALLEL CODE
+       IF (par_rank.EQ.0) THEN
+          PRINT *,' '
+          PRINT *,'------------------------------------------------'
+          PRINT *,'-- WARNING: n_updt set to 0 for parallel code --'
+          PRINT *,'------------------------------------------------'
+          PRINT *,' '
+       END IF
     END IF
+    
     CALL RES_READ( it_2, n_assym_prdct, num_4 )      ! the arrays are (0:n_wlt_fmly_tmp,0) ( (0,0), (1,0), (2,0), ... )
     CALL RES_READ( it_2, n_assym_updt, num_4 )       ! ...
     CALL RES_READ( it_2, n_assym_prdct_bnd, num_4 )  ! ...
@@ -449,15 +473,15 @@ CONTAINS
     CALL RES_READ( it_2, n_integrated_tmp, 1_4 )
     CALL RES_READ( it_2, n_time_levels, 1_4 )
 
-    IF (.TRUE.) THEN
-       PRINT *,'read_solution:'
+    IF (verb) THEN
+       WRITE (*,'("# read_solution: proc #",I5)') par_rank
        
-       PRINT *, 'n_prdct=', n_prdct
-       PRINT *, 'n_updt =', n_updt
-       PRINT *, 'n_assym_prdct(:,0)    =', n_assym_prdct(0:n_wlt_fmly_tmp,0)
-       PRINT *, 'n_assym_updt(:,0)     =', n_assym_updt(0:n_wlt_fmly_tmp,0)
-       PRINT *, 'n_assym_prdct_bnd(:,0)=', n_assym_prdct_bnd(0:n_wlt_fmly_tmp,0)
-       PRINT *, 'n_assym_updt_bnd(:,0) =', n_assym_updt_bnd(0:n_wlt_fmly_tmp,0)
+!!$       PRINT *, 'n_prdct=', n_prdct
+!!$       PRINT *, 'n_updt =', n_updt
+!!$       PRINT *, 'n_assym_prdct(:,0)    =', n_assym_prdct(0:n_wlt_fmly_tmp,0)
+!!$       PRINT *, 'n_assym_updt(:,0)     =', n_assym_updt(0:n_wlt_fmly_tmp,0)
+!!$       PRINT *, 'n_assym_prdct_bnd(:,0)=', n_assym_prdct_bnd(0:n_wlt_fmly_tmp,0)
+!!$       PRINT *, 'n_assym_updt_bnd(:,0) =', n_assym_updt_bnd(0:n_wlt_fmly_tmp,0)
        
        PRINT *, 'nxyz=',nxyz(1:dim)
        PRINT *, 'mxyz=',mxyz_tmp(1:dim)
@@ -468,12 +492,12 @@ CONTAINS
        PRINT *,'j_mx_read',j_mx_read
        PRINT *,'j_lev',j_lev
        PRINT *,'nwlt',nwlt
-       PRINT *,'it',it
-       PRINT *,'iwrite',iwrite
-       PRINT *,'n_var_rst_file',n_var_rst_file
-       PRINT *,'n_integrated_tmp',n_integrated_tmp
-       PRINT *,'n_time_levels',n_time_levels
-       !PAUSE 'io_3d.f90:419'
+!!$       PRINT *,'it',it
+!!$       PRINT *,'iwrite',iwrite
+!!$       PRINT *,'n_var_rst_file',n_var_rst_file
+!!$       PRINT *,'n_integrated_tmp',n_integrated_tmp
+!!$       PRINT *,'n_time_levels',n_time_levels
+!!$       !PAUSE 'io_3d.f90:419'
     END IF
 
     IF(do_read_all_vars) THEN
@@ -492,6 +516,9 @@ CONTAINS
        PRINT *, 'Mxyz from restart file:' ,mxyz_tmp
        PRINT *, 'This is not currently supported. No reason'
        PRINT *, 'it can be supported in the future. DG. Exiting ...'
+#ifdef MULTIPROC
+       CALL parallel_finalize
+#endif
        STOP 1
     END IF
 
@@ -506,6 +533,9 @@ CONTAINS
        PRINT *, 'This can be done currently by using the restart file as the IC file by setting:' 
        PRINT *, 'IC_from_file = T and IC_restart = F'
        PRINT *, 'DG. Exiting ...'
+#ifdef MULTIPROC
+       CALL parallel_finalize
+#endif
        STOP 1
     END IF
     
@@ -521,6 +551,9 @@ CONTAINS
     IF( .NOT.IC_restart .AND. j_mx < j_lev) THEN           ! it is restart as IC
        WRITE(*,'("j_mx=",I2,", j_lev=",I2)') j_mx, j_lev
        PRINT*, 'Error: j_mx (from .inp) < j_lev (from .res)'
+#ifdef MULTIPROC
+       CALL parallel_finalize
+#endif
        STOP 1
     END IF
     
@@ -544,15 +577,17 @@ CONTAINS
        dt = dt_tmp
     ELSE                      ! restart as IC
        IF( dt /= dt_tmp) THEN
-          PRINT *,''
-          PRINT *,'***************************************************'
-          PRINT *,'Restarting using dt from input file:',dt
-          PRINT *,'Not using dt from restart file:', dt_tmp
-          PRINT *,'***************************************************'
-          PRINT *,''
+          IF( verb ) THEN
+             PRINT *,''
+             PRINT *,'***************************************************'
+             PRINT *,'Restarting using dt from input file:',dt
+             PRINT *,'Not using dt from restart file:', dt_tmp
+             PRINT *,'***************************************************'
+             PRINT *,''
+          END IF
        END IF
     END IF
-
+    
     IF(ALLOCATED(xx) ) DEALLOCATE(xx)
     ALLOCATE (xx(0:MAXVAL(nxyz),1:dim))
     IF(.NOT.ALLOCATED(indx_DB)) THEN
@@ -571,7 +606,7 @@ CONTAINS
     IF(allocated(u) ) DEALLOCATE(u)
 
     IF( IC_restart ) THEN
-       IF( n_var > n_var_rst_file ) THEN
+       IF( (n_var > n_var_rst_file).AND.(verb) ) THEN
           PRINT *,' '
           PRINT *,'*************************************************************************'
           PRINT *,'Restarting with n_var > n_var in restart file! Caution this might be wrong!'
@@ -579,20 +614,27 @@ CONTAINS
           PRINT *,' '
        END IF
        IF( n_var < n_var_rst_file ) THEN
-          PRINT *,' '
-          PRINT *,'*************************************************************************'
-          IF(IC_restart) THEN
+          IF( verb ) THEN
+             PRINT *,' '
+             PRINT *,'*************************************************************************'
+          END IF
+          IF( IC_restart ) THEN
              PRINT *,'Restart with n_var <  n_var in restart file! This is not supported. Exiting...'
              PRINT *,'*************************************************************************'
              PRINT *,' '
+#ifdef MULTIPROC
+             CALL parallel_finalize
+#endif
              STOP 1
           ELSE
-             PRINT *,'WARNING: Restart with n_var <  n_var in restart file! Possible Error !!!'
-             PRINT *,'*************************************************************************'
-             PRINT *,' '
+             IF( verb ) THEN
+                PRINT *,'WARNING: Restart with n_var <  n_var in restart file! Possible Error !!!'
+                PRINT *,'*************************************************************************'
+                PRINT *,' '
+             END IF
           END IF
        END IF
-       IF( n_integrated_tmp /= n_integrated) THEN
+       IF( (n_integrated_tmp /= n_integrated).AND.(verb) ) THEN
           PRINT *,' '
           PRINT *,'*************************************************************************'
           PRINT *,'Restart with n_integrated /= n_integrated in restart file! Possible Error !!!'
@@ -605,13 +647,14 @@ CONTAINS
        IF( len_uvars <= card_n_var_save )THEN
           !ALLOCATE (u(1:nwlt,1:len_uvars))
        ELSE
-          PRINT *,'WARNING: possible error. Number of requested variables (',len_uvars,')'
-          PRINT *,'is greater then number of variables saved in this data file (',card_n_var_save,')'
-          !STOP 1
+          IF( verb ) THEN
+             PRINT *,'WARNING: possible error. Number of requested variables (',len_uvars,')'
+             PRINT *,'is greater then number of variables saved in this data file (',card_n_var_save,')'
+          END IF
        END IF
     END IF
     u = 0.0_pr 
-
+    
     DO idim = 1,dim
        num_4 = nxyz(idim) + 1                          ! xx(0:nxyz(idim),1:dim)
        CALL RES_READ( rt_2, xx(0,idim), num_4 )
@@ -655,7 +698,8 @@ CONTAINS
     CALL RES_READ( rt_2, scl_rst_file, num_4 )                ! scl(1:n_var_rst_file)
     CALL RES_READ( it_2, n_var_wlt_fmly, num_4 )     ! n_var_wlt_fmly(1:n_var_rst_file)
 
-    WRITE(*,'( "Reading in iteration:", I3 ,",  t = ", E12.5 )') it, t
+
+    IF( verb ) WRITE(*,'( "Reading in iteration:", I3 ,",  t = ", E12.5 )') it, t
 
     IF(IC_restart ) THEN
        ! To restart we need all the velocities from the last
@@ -678,14 +722,14 @@ CONTAINS
                 scl(ie2) = scl_rst_file(u_slot)
                 ie_found(ie2) = .TRUE.
                 found = .TRUE.
-                PRINT *, 'Reading var: ', tmp_name_str
+                IF( verb ) PRINT *, 'Reading var: ', tmp_name_str
                 exit ! exit loop
              END IF
           END DO
           IF( .NOT. found ) THEN
              num_4 = nwlt
              CALL RES_READ( rt_2, u_dummy, num_4 )
-             PRINT *, 'Skipping var  : ', tmp_name_str
+             IF( verb ) PRINT *, 'Skipping var  : ', tmp_name_str
           END IF
        END DO
        scl_global = scl
@@ -693,6 +737,9 @@ CONTAINS
           IF(  n_var_req_restart(ie) .AND. .NOT. ie_found(ie) ) THEN
              PRINT *, 'Error restarting, required restart variable: ', u_variable_names(ie)
              PRINT *, 'not found in restart file. Exiting...'
+#ifdef MULTIPROC
+             CALL parallel_finalize
+#endif
              STOP 1
           END IF
        END DO
@@ -737,20 +784,22 @@ CONTAINS
 
           IF( found ) THEN
              IF(u_slot /= i .AND. .NOT. do_read_all_vars ) THEN
-                WRITE(*,'("i=",I8," u_slot=",I8)') i,u_slot
-                WRITE(*,'("WARNING: SUBROUTINE read_solution - possible error u_slot /= i")') 
+                IF( verb ) THEN
+                   WRITE(*,'("i=",I8," u_slot=",I8)') i,u_slot
+                   WRITE(*,'("WARNING: SUBROUTINE read_solution - possible error u_slot /= i")') 
+                END IF
              END IF
              IF( do_read_all_vars ) THEN
                 u_slot = num_found ! if getting all the vars we just put it in the next slot
              ELSE
                 u_slot = i !put var in same place as its name in u_variable_names
              END IF
-             PRINT *, 'Reading var: ', tmp_name_str , i
+             IF( verb ) PRINT *, 'Reading var: ', tmp_name_str , i
           ELSE
              !Not found so we need to read over this var
              !
              u_slot = len_uvars
-             PRINT *, 'Skipping var: ', tmp_name_str
+             IF( verb ) PRINT *, 'Skipping var: ', tmp_name_str
           END IF
           num_4 = nwlt
           CALL RES_READ( rt_2, u(1,u_slot), num_4 )
@@ -770,24 +819,30 @@ CONTAINS
           !PRINT *,' num_found ', num_found
           !PRINT *,' len_uvars ', len_uvars
        END DO
-
+       
        !check that we got all the variables requested
        IF( .NOT. done .AND. IC_restart ) THEN
           PRINT *,'Error in reading in some variables. Exiting ...'
+#ifdef MULTIPROC
+          CALL parallel_finalize
+#endif
           STOP 1
        END IF
     END IF
     IF(ALLOCATED(u_dummy) ) DEALLOCATE ( u_dummy )
-
+    
     ! close .res file
     ! check tree-c/io.h for details
     CALL RES_CLOSE( ierr_4 )
     IF (ierr_4.NE.0_4) THEN
        WRITE (*,'("Cannot close the file: ",A)') TRIM(filename)
        WRITE (*,'("terminating ...")')
+#ifdef MULTIPROC
+       CALL parallel_finalize
+#endif
        STOP 1
     END IF
-
+    
 
   END SUBROUTINE read_solution_aux_1
 
@@ -822,6 +877,7 @@ CONTAINS
   ! 02/01/2007 format
   SUBROUTINE  read_solution_dim_aux_1( filename, ierr )
     USE wlt_vars       ! dim
+    USE parallel
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename                   ! .res file name
     INTEGER, INTENT(OUT) :: ierr                                  ! number of errors
@@ -856,6 +912,9 @@ CONTAINS
     IF (ierr_4.NE.0_4) THEN
        WRITE (*,'("Cannot close the file: ",A)') TRIM(filename)
        WRITE (*,'("terminating ...")')
+#ifdef MULTIPROC
+       CALL parallel_finalize
+#endif
        STOP 1
     END IF
   END SUBROUTINE  read_solution_dim_aux_1
@@ -1769,6 +1828,7 @@ CONTAINS
   ! check if filename had no blanks on the end,
   ! add "XXXX.res" to the generic filename
   SUBROUTINE open_file_aux (filename, it, unit, isec, form, append, file_out)
+    USE parallel
     CHARACTER (LEN=*), INTENT (IN) :: filename
     INTEGER, INTENT (IN) :: it, unit, isec
     LOGICAL, INTENT (IN) :: form, append
@@ -1777,7 +1837,7 @@ CONTAINS
 
     IF (isec == 1) THEN
        write(it_string,'(I4.4)') it
-       file_out = TRIM(ADJUSTL(filename))//it_string//'.res'
+       file_out = TRIM(ADJUSTL(filename))//it_string//TRIM(par_rank_str)//'.res'
     ELSE IF(isec == 0) THEN
        file_out = TRIM(ADJUSTL(filename))//'.res'
     END IF

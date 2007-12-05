@@ -45,14 +45,14 @@ in order to append second underscore to MPI functions.
 
 To compile parallel version of the code, follow the single processor
 compilation procedure \ref{subsec:compile}. The only database to be used in
-parallel mode is \verb|db_tree|. Set an optional parameter \verb|NP| equal
-to anything except 1, e.g.
+parallel mode is \verb|db_tree|. An optional parameter \verb|MP|
+has to be defined, e.g.
 \begin{tabbing}
-  \hspace{12pt} \= gmake CASE=\dots DB=db\_tree NP=many [target],
+  \hspace{12pt} \= gmake CASE=\dots DB=db\_tree MP=many [target],
 \end{tabbing}
 where \verb|[target]| can be \verb|wlt_3d| or \verb|vis| to compile
 parallel versions of wavelet based code or res2vis visualization tool.
-Setting \verb|NP=1|, or not providing \verb|NP| at all will result in a
+Not providing parameter \verb|MP| will result in a
 single processor code compilation.
 Similarly, a sequential code will be produced for any database except
 \verb|db_tree|.
@@ -71,5 +71,5 @@ Throughout the code, parallel related things are surrounded either by
 total number of processors, or by preprocessor statement \verb|#ifdef MULTIPROC|.
 
 \subsection{Parallel Visualization}
-\subsection{Domain Subdivision}
+\subsection{Domain Decomposition}
 \subsection{Load Balancing}

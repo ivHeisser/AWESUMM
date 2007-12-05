@@ -34,10 +34,15 @@ extern "C"
     j_max  - maximum level of the mesh
     dim    - space dimension of the mesh (1,2,3,etc)
     f_num  - the size of function vector
-    if_num - the size of integer function vector  */
+    if_num - the size of integer function vector
+    p_size - total number of processors
+    p_rank - rank of the current processor
+    proc   - which processor each tree belongs to */
   void DB_DECLARE_GLOBALS (const int* m, const int* p,
 			   const int* j_tree, const int* j_max,
-			   const int* dim, const int* f_num, const int* if_num);
+			   const int* dim, const int* f_num, const int* if_num,
+			   const int* p_size, const int* p_rank, const int*const procs);
+
   /*----------------------------------------------------------------------
     Cleans the memory occupied by database */
   void DB_FINALIZE ();
@@ -141,6 +146,12 @@ extern "C"
   void DB_ADD_NODE (const int*const x, const int*const level, int* out, P_SIZE* ptr,
 		    const int*const id_in, const int*const front);
   /*----------------------------------------------------------------------
+    Return processor's rank the node belongs to.
+    x[dim] - coordinates, in the units corresponding to node's level
+    level  - the level
+    proc   - returned processor's rank */
+  void DB_GET_PROC_BY_COORDINATES (const int* const x, const int *const level, int* proc);
+  /*----------------------------------------------------------------------
     Test the presence of a node
     x[dim] - coordinates, in the units corresponding to node's level
     level  - the level
@@ -237,6 +248,7 @@ extern "C"
   
   /*----------------------------------------------------------------------
     Access to the nodes of the given type and level.
+    proc     - rank of the processor
     type     - node type (1:2^dim)
     level    - node level (1:j_max)
     facetype - node face type (1:3^dim)
@@ -247,10 +259,11 @@ extern "C"
     ...         4 (del only)
     num      - returned number of nodes in the list
     ptr      - returned pointer to the first node in the list */
-  void DB_GET_INITIAL_TYPE_LEVEL_NODE (const int*const type, const int*const level, const int*const facetype,
+  void DB_GET_INITIAL_TYPE_LEVEL_NODE (const int*const proc, const int*const type, const int*const level, const int*const facetype,
 				       int* num, P_SIZE* ptr, const int*const marker);
   /*----------------------------------------------------------------------
     Access to the nodes of the given type and level.
+    proc             - rank of the processor
     type             - node type (1:2^dim)
     level            - node level (1:j_max)
     facetype         - node face type (1:3^dim)
@@ -262,9 +275,11 @@ extern "C"
     next_element     - returned the pointer to the next node from the list
     ...                  of the nodes of given type and level,
     ...                  or NULL for the last element] */
-  void DB_GET_NEXT_TYPE_LEVEL_NODE (const int*const type, const int*const level, const int*const facetype,
+  void DB_GET_NEXT_TYPE_LEVEL_NODE (const int*const proc, const int*const type, const int*const level, const int*const facetype,
 				    const P_SIZE* previous_element, P_SIZE* next_element,
 				    const int*const marker);
   
+
+
 }
 #endif /* DATABASE_INTERFACE_H */
