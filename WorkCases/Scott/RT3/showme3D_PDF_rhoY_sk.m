@@ -1,5 +1,5 @@
 %function out = showme3D(fileName, figType, plotType, varName, time)
-function [x,y,Yscal,mass,intPDF]=showme3D_PDF_Y(iter,file,plotparam,LW)
+function [x,y,Yscal,mass,intPDF]=showme3D_PDF_Y(iter,file,plotparam,LW,Nbins)
 local_dir = pwd
 if isunix
     pl = '/'
@@ -193,7 +193,7 @@ Yscal=u(1:end-1,1:end-1,1:end-1);%./rho;
 aveY=sum(Yscal(:))/(length(x)-1)/(length(y)-1)/(length(z)-1)
 maxY=max(Yscal(:))
 [minY,inds]=min(Yscal(:))
-Nbins=101;
+%Nbins=101;
 midway=0.6;
 bins=zeros(Nbins,1);
 avalu=min(Yscal(:));

@@ -166,7 +166,7 @@ MODULE random_spectra_init
   CALL rtoft(uu(:,:,:,5))
   CALL rtoft(uu(:,:,:,6))
 
- DO knum = 1,2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))
+ DO knum = 1,2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr),CEILING((REAL(Nxyz_init(2)))/2.0_pr),CEILING((REAL(Nxyz_init(3)))/2.0_pr))
     r=REAL(knum)
     num=0
     DO m=1,7
@@ -705,7 +705,7 @@ PRINT *, 'Xi =   ',tempp(1:3)
   CALL rtoft(uu(:,:,:,5))
   CALL rtoft(uu(:,:,:,6))
 
- DO knum = 1,2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))
+ DO knum = 1,2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr),CEILING((REAL(Nxyz_init(2)))/2.0_pr),CEILING((REAL(Nxyz_init(3)))/2.0_pr))
     r=REAL(knum)
     num=0
     DO m=1,7
@@ -1282,7 +1282,7 @@ PRINT *, 'Xi =   ',tempp(1:3)
   CALL rtoft(uu(:,:,:,5))
   CALL rtoft(uu(:,:,:,6))
 
- DO knum = 1,2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))
+ DO knum = 1,2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr),CEILING((REAL(Nxyz_init(2)))/2.0_pr),CEILING((REAL(Nxyz_init(3)))/2.0_pr))
     r=REAL(knum)
     num=0
     DO m=1,7
@@ -1487,6 +1487,7 @@ PRINT *, 'Xi =   ',tempp(1:3)
 
        PRINT *, 'j= ', myindi, 'Aj= ', tempp(9+myindi)
   END DO 
+
 
   DO myindi=1,3
     DO myindj=1,myindi
@@ -1726,7 +1727,7 @@ PRINT *, 'Xi =   ',tempp(1:3)
   END DO
 
   CALL init_fft(Nxyz_init(1),Nxyz_init(2),Nxyz_init(3),Lxyz_init(1),Lxyz_init(2),Lxyz_init(3),.FALSE.)
-  DO knum = 1,2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr*pi2/Lxyz_init(1)),CEILING((REAL(Nxyz_init(2)))/2.0_pr*pi2/Lxyz_init(2)),CEILING((REAL(Nxyz_init(3)))/2.0_pr*pi2/Lxyz_init(3)))
+  DO knum = 1,2*MAX(CEILING((REAL(Nxyz_init(1))+1.0_pr)/2.0_pr),CEILING((REAL(Nxyz_init(2)))/2.0_pr),CEILING((REAL(Nxyz_init(3)))/2.0_pr))
     r=REAL(knum)
     num=0
     DO m=1,Nseq
@@ -1956,7 +1957,7 @@ MODULE user_case
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, esle Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
   LOGICAL, PARAMETER :: GRAV=.FALSE. ! if GRAV=.TRUE. - inclue gravity
-  LOGICAL, PARAMETER :: FILT=.FALSE. ! if FILT=.TRUE. - use filter for scalar IC; if FILT=.FALSE. - use high-wavelength damper with diffusion  
+  LOGICAL :: myFILT ! if myFILT=.TRUE. - use filter for scalar IC; if myFILT=.FALSE. - use high-wavelength damper with diffusion  
 
 
 CONTAINS
@@ -2191,10 +2192,10 @@ CONTAINS
   k0=3.0_pr
   k1=5.0_pr
 
-IF (FILT) THEN 
+IF (myFILT) THEN 
   KMAX=9999999999999.0_pr!3.0_pr*(Nxyz_init(1)/8.0_pr)*SQRT(3.0_pr)!(Nxyz_init(1)/4.0_pr)*SQRT(3.0_pr)
   mpow = 0.0_pr!6.0_pr
-  alph = 1.0_pr/((Nxyz_init(1)/4.0_pr)*1.5_pr)**2!*SQRT(3.0_pr))**2
+  alph = 4.0_pr/((Nxyz_init(1)/4.0_pr)*1.5_pr)**2!*SQRT(3.0_pr))**2
   endDiffT = 0.0_pr 
   tsteps = 0  
   DIFFcoef = bD_in(1)/Re/Sc
@@ -2219,8 +2220,11 @@ END IF
      CALL randspecf(Nxyz_init,Lxyz_init,k0,k1,KMAX,jiter,u(:,dim+3),nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,DIFFcoef,mindelt,uuY)
      u(:,dim+3)=u(:,dim+3)*MW_in(1)
      uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1)=uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1)*MW_in(1)
+  ELSEIF (initmeth.eq.4) THEN
+     CALL randspecf(Nxyz_init,Lxyz_init,k0,k1,KMAX,jiter,u(:,dim+3),nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,DIFFcoef,mindelt,uuY)
+     uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1)=Ru/(MW_in(2)-uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1)*(MW_in(2)-MW_in(1))) !R
   ELSE
-     PRINT *,'ERROR with initialization method number: MUST BE 1, 2, or 3... EXITING...'
+     PRINT *,'ERROR with initialization method number: MUST BE 1, 2, 3, or 4... EXITING...'
      STOP
   END IF
 
@@ -2243,8 +2247,13 @@ PRINT *, 'Tconst=', Tconst
      CALL randspecUrho(Nxyz_init,Lxyz_init,k0,KMAX,ERAT,iter,u(:,2:dim+1),nlocal,dim,u(:,dim+3),Ru*Tconst,uuY(:,:,:,1),KE,rhobar,1.0_pr/(1.0_pr/MW_in(1)-1.0_pr/MW_in(2)),MW_in(2))
   ELSEIF (initmeth.eq.3) THEN
      CALL randspecUrhoY(Nxyz_init,Lxyz_init,k0,KMAX,ERAT,iter,u(:,2:dim+1),nlocal,dim,u(:,1),Ru*Tconst,uuY(:,:,:,1),KE,rhobar,1.0_pr/(1.0_pr/MW_in(1)-1.0_pr/MW_in(2)),MW_in(2))
+  ELSEIF (initmeth.eq.4) THEN
+     CALL randspecUY(Nxyz_init,Lxyz_init,k0,KMAX,ERAT,iter,u(:,2:dim+1),nlocal,dim,u(:,1),Ru*Tconst,uuY(:,:,:,1),KE,rhobar)
+     DO i=1,Nspec-1  
+        u(:,dim+2+i) = u(:,1)/(1.0_pr-MW_in(2)/MW_in(1)*(1.0_pr-1.0_pr/u(:,dim+2+i)))
+     END DO
   ELSE
-     PRINT *,'ERROR with initialization method number: MUST BE 1, 2, or 3... EXITING...'
+     PRINT *,'ERROR with initialization method number: MUST BE 1, 2, 3, or 4... EXITING...'
      STOP
   END IF
 
@@ -2268,7 +2277,12 @@ PRINT *, 'Tconst=', Tconst
 
   MAXRek=0.0_pr
   MINRek=9999999.0_pr
-PAUSE 
+ 
+!do i=1,7
+! PRINT *, 'MAXMIN values for variable ',i,': ', MAXVAL(u(:,i)),MINVAL(u(:,i)) 
+!end do
+!pause
+
   END SUBROUTINE user_initial_conditions
 
 !--********************************  
@@ -3473,6 +3487,7 @@ PAUSE
   call input_logical ('same_filename',same_filename,'stop', 'logical: T use filegen for stat_filebase')
 
   call input_logical ('erase_old',erase_old,'stop', 'logical: T write over existing stat_filebase')
+  call input_logical ('myFILT',myFILT,'stop', 'myFILT: T to use gaussian filter, F do mpower filter with diffusion')
 
 IF (same_filename) THEN
    stat_filebase=file_gen(1:LEN_TRIM(file_gen)-1)
@@ -3556,6 +3571,7 @@ END IF
   PRINT *, 'Effective Atwood number: ', At
   At=At*(1.0_pr/(1.0_pr-2.0_pr*peakchange))
   PRINT *, 'Applied Atwood number: ', At
+  IF (DIFFthresh .LT. 0.0)  DIFFthresh = peakchange/2.0_pr
   gr_in(:) = 0.0_pr
   mu_in(:) = 1.0_pr
   kk_in(:) = 1.0_pr
@@ -3862,5 +3878,17 @@ SUBROUTINE  user_sgs_force (u_loc, nlocal)
 
 END SUBROUTINE  user_sgs_force
 
+  FUNCTION user_sound_speed (u, neq, nwlt)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nwlt, neq
+    REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
+    REAL (pr), DIMENSION (nwlt) :: user_sound_speed
+
+    !user_sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
+    !       ( u(:,4)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
+
+    user_sound_speed(:) = 0.0_pr
+
+  END FUNCTION user_sound_speed
 
 END MODULE user_case

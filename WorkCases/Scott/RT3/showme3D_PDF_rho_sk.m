@@ -1,5 +1,5 @@
 %function out = showme3D(fileName, figType, plotType, varName, time)
-function [x,y,Yscal]=showme3D_PDF_Y(iter,file,plotparam,LW)
+function [x,y,Yscal]=showme3D_PDF_Y(iter,file,plotparam,LW,Nbins)
 local_dir = pwd
 if isunix
     pl = '/'
@@ -246,7 +246,7 @@ Yscal=rho;
 aveY=sum(Yscal(:))/(length(x)-1)/(length(y)-1)/(length(z)-1)
 maxY=max(Yscal(:))
 [minY,inds]=min(Yscal(:))
-Nbins=101;
+%Nbins=101;
 midway=0.5;
 bins=zeros(Nbins,1);
 avalu=min(Yscal(:));
@@ -274,7 +274,6 @@ maxbin=max(bins)
 bins=bins/dell/length(Yscal(:));
 plot(xvals(1:end-1),bins,plotparam,'LineWidth',LW)
 title('rho','FontSize',18)
-
 
 
 %f=1.01./(1.111-0.5*xvals(1:end-1));
