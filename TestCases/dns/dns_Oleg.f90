@@ -865,7 +865,6 @@ CONTAINS
        open(UNIT=89, FILE = 'results/grid_l.dat', STATUS = 'UNKNOWN', form="FORMATTED")
 
        ZERO = 0
-       CALL get_indices_by_coordinate(1,ZERO,j_lev,i1,1) !preparing iwrk
        
        CALL FWH_save_time(u,startup_flag)
     END IF

@@ -258,11 +258,12 @@ CONTAINS
        
        
        WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
+       !END IF
+       !
+       ! Set Mean flow
+       !
+       Umn = 0.0_pr
     END IF
-    !
-    ! Set Mean flow
-    !
-    Umn = 0.0_pr
     
   END SUBROUTINE user_initial_conditions
   
@@ -917,5 +918,16 @@ CONTAINS
     
   END SUBROUTINE  user_sgs_force
   
+  FUNCTION user_sound_speed (u, neq, nwlt)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nwlt, neq
+    REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
+    REAL (pr), DIMENSION (nwlt) :: user_sound_speed
+
+    !user_sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
+    !       ( u(:,4)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
+
+    user_sound_speed = 0.0_pr      ! not used, for compiler only
+  END FUNCTION user_sound_speed
   
 END MODULE user_case

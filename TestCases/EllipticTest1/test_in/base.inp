@@ -149,4 +149,4 @@ y_patches = -2., -2., -1., -1., 3., 3., 2.,  2. #  y-coordinates for additioanl 
 	wlog = F             	 	#  wlog
 	debug_c_diff_fast = 0
         debug_force_wrk_wlt_order = F   # sort db_tree wavelets in db_wrk order (slow, use for debugging only)
-
+#	debug_test_interpolation = T	# test database independent interpolation inside usercase
