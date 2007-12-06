@@ -20,7 +20,7 @@ CONTAINS
   ! additional_points(n_nodes, ixyz_nodes)
   SUBROUTINE initialize_additional_nodes
     IMPLICIT NONE
-    INTEGER :: i, ip, idim
+    INTEGER :: i, ip
 
     additional_nodes_initialized = .FALSE.
     !----------------- points hardwired here, in future release will be input parameters
@@ -45,7 +45,7 @@ CONTAINS
   SUBROUTINE add_additional_nodes ( j_out )
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: j_out
-    INTEGER :: i, ip, k, l, Ntotal , idim, step, nxyz_out(1:dim)
+    INTEGER :: i, ip, k, l, idim, step, nxyz_out(1:dim)
     INTEGER :: ONE(1:dim)
 
 !!$    PRINT *,'add_additional_nodes: j_out=',j_out

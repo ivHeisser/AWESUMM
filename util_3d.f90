@@ -192,8 +192,6 @@ SUBROUTINE set_weights()
   USE wlt_trns_mod
   IMPLICIT NONE
   INTEGER :: j
-  CHARACTER (LEN=4)   :: it_string !TEST ONLY
-  CHARACTER (LEN=256) :: file_out !TEST ONLY
 
     !--Set weights for area/volume associated with each wlt collocation point
     IF(ALLOCATED(dA)) DEALLOCATE (dA)
@@ -203,28 +201,28 @@ SUBROUTINE set_weights()
     CALL weights
 
     PRINT *,'TEST sum dA = ', sum(dA)
-	DO j =1, j_lev
-		WRITE(*,'(" TEST sum dA_(",I2,")=",E12.5)') j, SUM(dA_level(1:Nwlt_lev(j,1),j))
-	END	DO
+    DO j =1, j_lev
+       WRITE(*,'(" TEST sum dA_(",I2,")=",E12.5)') j, SUM(dA_level(1:Nwlt_lev(j,1),j))
+    END DO
     PRINT *,'TEST area = ', PRODUCT(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))
     PRINT *,'TEST sum dA/area = ', sum(dA)/PRODUCT(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))
 
     !TEST ONLY
-	!write(it_string,'(I4.4)') it
-	!file_out=TRIM(file_cwlt)//it_string//'.dA'
+    !write(it_string,'(I4.4)') it
+    !file_out=TRIM(file_cwlt)//it_string//'.dA'
     !OPEN (111, FILE=file_out, STATUS='UNKNOWN',FORM='FORMATTED')
-	!do j=1,nwlt
-	!   WRITE(111,'(I5,1X,F30.20)') j,dA(j)
-	!end do
-	!CLOSE(111)
+    !do j=1,nwlt
+    !   WRITE(111,'(I5,1X,F30.20)') j,dA(j)
+    !end do
+    !CLOSE(111)
     !TEST ONLY
-	!write(it_string,'(I4.4)') it
-	!file_out=TRIM(file_cwlt)//it_string//'.dA_low'
+    !write(it_string,'(I4.4)') it
+    !file_out=TRIM(file_cwlt)//it_string//'.dA_low'
     !OPEN (111, FILE=file_out, STATUS='UNKNOWN',FORM='FORMATTED')
-	!do j=1,nwlt
-	!   WRITE(111,'(I5,1X,F20.8)') j,dA(j)
-	!end do
-	!CLOSE(111)
+    !do j=1,nwlt
+    !   WRITE(111,'(I5,1X,F20.8)') j,dA(j)
+    !end do
+    !CLOSE(111)
 END SUBROUTINE set_weights
 
 !!$  SUBROUTINE resolved_stats ( u ,j_mn, startup_flag)

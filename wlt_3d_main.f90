@@ -36,6 +36,7 @@ PROGRAM wavelet_transform
   USE sizes
   USE user_case
   USE SGS_incompressible
+  USE hyperbolic_solver
   !  USE wlt_trns_mod
 
   !  USE fft_module !testing only DG
@@ -57,6 +58,7 @@ PROGRAM wavelet_transform
   USE read_netcdf_mod
   USE field
   USE default_mod
+  USE parallel              ! MPI related subroutines
   !USE db_mod !TEST ONLY
   !the following directive is necessary on unpatched absoft compiler so it will release memory.
   ! See also call release_cache() at end of main loop
@@ -113,13 +115,12 @@ PROGRAM wavelet_transform
   LOGICAL :: foundtst !TEST
   INTEGER :: i1(1), num1_tmp, flag
 
-    !------------ arrays used for indx_DB --------------------
-    INTEGER :: j_df, wlt_type, face_type
-    INTEGER, DIMENSION(0:3) :: i_p
-    REAL (pr), ALLOCATABLE :: u_test(:,:)
-    !-----------   DB specific variables -------------------------------
-
-
+  !------------ arrays used for indx_DB --------------------
+  INTEGER :: j_df, wlt_type, face_type
+  INTEGER, DIMENSION(0:3) :: i_p
+  REAL (pr), ALLOCATABLE :: u_test(:,:)
+  !-----------   DB specific variables -------------------------------
+  
 !!$  REAL (pr) :: r1, r2, ar1(3), ar2(3)
 !!$  r1 = SQRT(2.0_pr)
 !!$  r2 = 0.5_pr * r1
@@ -137,6 +138,8 @@ PROGRAM wavelet_transform
 !!$  STOP
 
 
+  ! initialize parallel module
+  CALL parallel_init
 
 
   !
@@ -177,6 +180,9 @@ PROGRAM wavelet_transform
 
   ! read inputs for SGS model
   IF(sgsmodel > 0) CALL SGS_read_input
+  ! read inputs for hyperbolic module
+  IF(hypermodel > 0) CALL hyper_read_input
+
 
   !
   ! Finalize reading of inputs.
@@ -203,12 +209,19 @@ PROGRAM wavelet_transform
   ELSE
      CALL SGS_setup(0)
   END IF
+  IF(hypermodel /= 0) THEN
+     CALL hyper_setup(0)
+  END IF
 
   CALL user_setup_pde
 
   IF(sgsmodel /=0) THEN
      CALL SGS_setup(1)
   END IF
+  IF(hypermodel /= 0) THEN
+     CALL hyper_setup(1)
+  END IF
+
 
   !
   ! Do some sanity checks to see that the code can solve the pde defined by the user
@@ -229,7 +242,11 @@ PROGRAM wavelet_transform
   END IF
 
   iter = 0
+  IF (IC_restart) &                   ! for pure restart we don't
+       j_IC = j_mx                    ! want to change anything, so j_IC := j_mx
+
   j_mx_adj = MIN(j_IC,j_mx)
+
   !--Timing
   CALL CPU_TIME (t1)
 
@@ -339,6 +356,14 @@ PROGRAM wavelet_transform
      !
      
      IF( n_var_additional > 0 ) CALL user_additional_vars(t, flag ) 
+     IF( hypermodel /= 0 ) THEN
+	    !NOTE: arrays allocation could be modified, once the stuctrue of the code reorganized such that
+		!      there is no mutual use of hyperbolic and user_case modules
+        IF(ALLOCATED(c_sound))DEALLOCATE(c_sound) 
+        ALLOCATE(c_sound(1:nwlt))
+        c_sound = user_sound_speed(u(1:nwlt,1:n_integrated),n_integrated,nwlt)
+        CALL hyper_additional_vars(u,nwlt,c_sound,0)
+     END IF
      
      CALL user_scalar_vars( flag ) !update any user defined scalar variables
      
@@ -348,7 +373,7 @@ PROGRAM wavelet_transform
      DO i=1,n_var
         WRITE (*,'("MAXVAL(ABS(u_in(:),",I2,"))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
      END DO
-     
+
      CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,flag), n_var_adapt(:,flag), .TRUE., .FALSE.,&
           nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)
 
@@ -533,6 +558,14 @@ PROGRAM wavelet_transform
         !
 
         IF( n_var_additional > 0 ) CALL user_additional_vars(t, 0 ) 
+        IF( hypermodel /= 0 ) THEN
+  	       !NOTE: arrays allocation could be modified, once the stuctrue of the code reorganized such that
+		   !      there is no mutual use of hyperbolic and user_case modules
+           IF(ALLOCATED(c_sound))DEALLOCATE(c_sound)
+           ALLOCATE(c_sound(1:nwlt))
+           c_sound = user_sound_speed(u(1:nwlt,1:n_integrated),n_integrated,nwlt)
+           CALL hyper_additional_vars(u,nwlt,c_sound,0)
+        END IF
 
         CALL user_scalar_vars( 0 ) !update any user defined scalar variables
 
@@ -550,9 +583,7 @@ PROGRAM wavelet_transform
 !!$           READ *, ixyz(i)
 !!$        END DO
 !!$        PRINT *, ixyz(1:dim)
-!!$        CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,i1(1), 1)
 !!$        CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,i1(1), 0)
-!!$        CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,i1(1),-1)
 !!$
 !!$        PRINT *, x(i1(1),:)
 !!$        u(i1(1),1)=1.0_pr
@@ -699,7 +730,8 @@ PROGRAM wavelet_transform
            iter = 1
            j_mx_adj = j_mx
         END IF
-        
+       
+ 
         IF( BTEST(debug_level,0) ) PAUSE
 
      END DO
@@ -722,7 +754,6 @@ PROGRAM wavelet_transform
         iter = -1
         CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
      END IF
-
   END IF ! from IC or restart
   j_mn = j_mn_evol ! resets j_mn to the right value of j_mn after IC\
   j_mx_adj = j_mx
@@ -799,7 +830,6 @@ PROGRAM wavelet_transform
   CALL set_weights()
 
   CALL CPU_TIME (t6) ! for timing written to _log file
-
   DO WHILE (t < tend)
      CALL CPU_TIME (t3)
      it = it + 1
@@ -825,6 +855,7 @@ PROGRAM wavelet_transform
         eps = eps + (eps_run - eps_init)/ eps_adapt_steps
      END IF
      PRINT *,'eps = ', eps
+
 
 
      !
@@ -868,6 +899,19 @@ PROGRAM wavelet_transform
         END IF
 
      END IF
+     !
+     ! Calculate hyperbolic module variables
+     ! 
+     IF(hypermodel /= 0) THEN
+	    !NOTE: arrays allocation could be modified, once the stuctrue of the code reorganized such that
+		!      there is no mutual use of hyperbolic and user_case modules
+        IF(ALLOCATED(c_sound))DEALLOCATE(c_sound)
+        ALLOCATE(c_sound(1:nwlt))
+        c_sound = user_sound_speed(u(1:nwlt,1:n_integrated),n_integrated, nwlt)
+        CALL hyper_pre_process(u,nwlt,n_var,c_sound)
+
+     END IF
+
 
 
      IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
@@ -885,8 +929,7 @@ PROGRAM wavelet_transform
      
      !
      !  time advancement 
-    
-!
+     !
      IF( time_integration_method == TIME_INT_Meth2  ) THEN
 
 !!$! Oleg: next  line commentd because the code uses lv_*
@@ -944,6 +987,7 @@ PROGRAM wavelet_transform
      !
 
      IF( n_var_additional > 0 ) CALL user_additional_vars( t, 1 ) 
+     IF ( hypermodel > 0 ) CALL hyper_additional_vars(u(1:nwlt,1:n_var),nwlt,u(1:nwlt,1)*0.0_pr,1)
 
      CALL user_scalar_vars( 1) !update any user defined scalar variables
 
@@ -1132,7 +1176,10 @@ PROGRAM wavelet_transform
 
      first_loop_after_restart = .FALSE. ! reset flag
      first_time_integration_iter = .FALSE. ! reset flag
-
+     
+     IF( BTEST(debug_level,0) ) THEN        ! print statistics from MAIN
+        PAUSE
+     END IF
      !
      ! The following call is needed on unpatched absoft compiler to make it release memory
      !
@@ -1162,6 +1209,7 @@ PROGRAM wavelet_transform
   DEALLOCATE (u, x)
 
   CALL release_memory_DB
+  CALL parallel_finalize
 
 END PROGRAM wavelet_transform
 

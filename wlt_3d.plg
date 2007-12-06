@@ -6,11 +6,101 @@
 --------------------Configuration: wlt_3d - Win32 Debug--------------------
 </h3>
 <h3>Command Lines</h3>
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPBEE.tmp" with contents
+[
+/browser:"Debug/" /check:noflawed_pentium /compile_only /dbglibs /debug:none /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:declarations /warn:errors /warn:nofileopt /module:"Debug/" /object:"Debug/" 
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\derfc.f"
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\derf.f"
+]
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPBEF.tmp" with contents
+[
+kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib netcdf.lib /nologo /stack:0x3b9aca00 /subsystem:console /incremental:yes /pdb:"Debug/wlt_3d.pdb" /debug /machine:I386 /out:"Debug/wlt_3d.exe" 
+.\Debug\additional_nodes.obj
+.\Debug\ch_resolution_fs.obj
+.\Debug\d1mach.obj
+.\Debug\debug_vars.obj
+.\Debug\default_util.obj
+.\Debug\derf.obj
+.\Debug\derfc.obj
+.\Debug\dgamma.obj
+.\Debug\dgeev.obj
+.\Debug\dgels.obj
+.\Debug\dqag.obj
+.\Debug\dqage.obj
+.\Debug\dtrsm.obj
+.\Debug\elliptic_solve_3d.obj
+.\Debug\elliptic_solve_3d_vars.obj
+.\Debug\endienness_small.obj
+.\Debug\fft.obj
+.\Debug\fft.interface.temperton.obj
+.\Debug\fft_util.obj
+.\Debug\fftpacktvms.obj
+.\Debug\gaussq.obj
+.\Debug\hyperbolic.obj
+.\Debug\input_files_reader.obj
+.\Debug\io.obj
+.\Debug\io_3d.obj
+.\Debug\io_3d_vars.obj
+.\Debug\needblas.obj
+.\Debug\r1mach.obj
+.\Debug\read_data_wray.obj
+.\Debug\read_init.obj
+.\Debug\read_netcdf.obj
+.\Debug\reverse_endian.obj
+.\Debug\sgs_incompressible.obj
+.\Debug\shallow_water_2D.obj
+.\Debug\shallow_water_2D.PARAMS.obj
+.\Debug\shared_modules.obj
+.\Debug\spectra.obj
+.\Debug\time_int_cn.obj
+.\Debug\time_int_krylov_3d.obj
+.\Debug\util_3d.obj
+.\Debug\vector_util.obj
+.\Debug\wavelet_3d.obj
+.\Debug\wavelet_3d_vars.obj
+.\Debug\wavelet_3d_wrk.obj
+.\Debug\wavelet_3d_wrk_vars.obj
+.\Debug\wavelet_filters.obj
+.\Debug\wavelet_filters_vars.obj
+.\Debug\wlt_3d_main.obj
+.\Debug\wlt_3d_main_vars.obj
+.\Debug\zgetrf.obj
+.\Debug\zgetri.obj
+.\netcdf.lib
+.\Debug\parallel.obj
+]
+Creating command line "link.exe @C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPBEF.tmp"
+<h3>Output Window</h3>
+Compiling Fortran...
+derfc.i
+C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\derfc.f(172) : Error: This name has not been given an explicit type.   [NTERF]
+      DATA NTERF, NTERFC, NTERC2, XSML, XMAX, SQEPS / 3*0, 3*0.D0 /
+-----------^
+C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\derfc.f(172) : Error: This name has not been given an explicit type.   [NTERFC]
+      DATA NTERF, NTERFC, NTERC2, XSML, XMAX, SQEPS / 3*0, 3*0.D0 /
+------------------^
+C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\derfc.f(172) : Error: This name has not been given an explicit type.   [NTERC2]
+      DATA NTERF, NTERFC, NTERC2, XSML, XMAX, SQEPS / 3*0, 3*0.D0 /
+--------------------------^
+C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\derfc.f(175) : Error: This name has not been given an explicit type.   [ETA]
+      ETA = 0.1*SNGL(D1MACH(3))
+------^
+C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\derfc.f(176) : Error: This name has not been given an explicit type.   [INITDS]
+      NTERF = INITDS (ERFCS, 21, ETA)
+--------------^
+derf.i
+C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\derf.f(51) : Error: This name has not been given an explicit type.   [NTERF]
+      DATA NTERF, XBIG, SQEPS / 0, 2*0.D0 /
+-----------^
+C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\derf.f(54) : Error: This name has not been given an explicit type.   [INITDS]
+      NTERF = INITDS (ERFCS, 21, 0.1*SNGL(D1MACH(3)))
+--------------^
+Error executing df.exe.
 
 
 
 <h3>Results</h3>
-wlt_3d.exe - 0 error(s), 0 warning(s)
+wlt_3d.exe - 7 error(s), 0 warning(s)
 </pre>
 </body>
 </html>

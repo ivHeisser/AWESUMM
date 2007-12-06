@@ -41,7 +41,7 @@ MODULE wlt_trns_mod
 !===================================================================!
 
   PUBLIC :: adapt_grid, c_diff_fast, c_diff_fast_db, c_diff_diag, c_diff_diag_bnd, c_wlt_trns, c_wlt_trns_mask, &
-            init_DB,  update_db_from_u, update_u_from_db_noidices,  weights,  wlt_interpolate, local_lowpass_filt, &
+            init_DB,  update_db_from_u, update_u_from_db_noidices,  weights,  wlt_interpolate, &
 			release_memory_db, mdl_filt_EPSplus, &
 	get_indices_by_coordinate, &
        c_wlt_trns_interp, &
@@ -5318,27 +5318,6 @@ SUBROUTINE release_memory_DB
 
 END SUBROUTINE release_memory_DB
 
-SUBROUTINE local_lowpass_filt(u, j_in, nlocal, ie, mn_var, mx_var, filter_support,lowpassFilterType, tensorialFilt )
-  IMPLICIT NONE
-  INTEGER, INTENT(IN) :: j_in, nlocal
-  INTEGER, INTENT(IN) :: ie ! number of dimensions of u(:,1:ie)  we are doing derivative for (forced to 1 for now)
-  INTEGER, INTENT(IN) ::  mn_var, mx_var   ! min and max of second index of u that we are doing the 1st derivatives for.
-  INTEGER, INTENT(IN) :: filter_support ! support of low-pass filter -filter_support:filter_support on thelocal scale
-  INTEGER :: i
-  REAL (pr), DIMENSION (1:nlocal, ie), INTENT (IN) :: u
-  INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - volume averged, 1 - trapezoidal 
-  LOGICAL, INTENT(IN) :: tensorialFilt ! if .TRUE. uses tensorial filter for comparison with lines
-
-
-  PRINT *,'ERROR local_lowpass_filt(), not defined for lined db version of code..yet'
-  Print *,'Exiting..'
-  STOP
-
-  !DO i = mn_var, mx_var
-!	CALL local_lowpass_filt_wrk(i, u, fu , j_in, nlocal, ie)
-  !END DO
-
-END SUBROUTINE local_lowpass_filt
 
 SUBROUTINE mdl_filt_EPSplus( filt_mask, u_in, scl, leps, ne_local) 
   USE precision

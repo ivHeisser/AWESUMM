@@ -47,6 +47,7 @@ C
       INTEGER RIGHT(2)
       INTEGER DIVER(2)
       INTEGER LOG10(2)
+	INTEGER i
 C
       REAL RMACH(5)
 C

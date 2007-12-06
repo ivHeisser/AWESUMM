@@ -42,7 +42,7 @@ MODULE io_3D
   ! in order to utilize that version information.
 
 
-  INTEGER, PRIVATE ,SAVE:: i_l_inp , i_h_inp             ! i_l and i_h that are read in from input file
+  INTEGER, PRIVATE :: i_l_inp , i_h_inp             ! i_l and i_h that are read in from input file
 CONTAINS
 
 
@@ -70,7 +70,7 @@ CONTAINS
     PRINT *, 'save_solution:'
     DO i=1,n_var
        WRITE (*,'(I4,A,F15.5,A,3(F15.5,1X) )') &
-	    i,' scl=',scl(i),' COEFminmax=',MINVAL(u(1:nwlt,i)),MAXVAL(u(1:nwlt,i)),MAXVAL(ABS(u(1:nwlt,i)))
+              i,' scl=',scl(i),' COEFminmax=',MINVAL(u(1:nwlt,i)),MAXVAL(u(1:nwlt,i)),MAXVAL(ABS(u(1:nwlt,i)))
     END DO
 
     ! Note for backwards compatibilty we set save_vort == 0. Vorticity is now saved as an additional 
@@ -828,7 +828,6 @@ CONTAINS
     INTEGER (4) :: ierr_4, num_4
     CHARACTER (LEN=2) :: it_2, rt_2                               ! default types for RES_READ
     CHARACTER (LEN=VERSION_STRING_LENGTH) :: version_string       ! I/O version in .res file
-    CHARACTER , DIMENSION(:), ALLOCATABLE  :: header2
 
     ! open .res file for reading
     ! check tree-c/io.h for details
@@ -871,7 +870,6 @@ CONTAINS
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
     CHARACTER , DIMENSION(:), ALLOCATABLE  :: header2
-    CHARACTER (LEN=4) ::  name
     LOGICAL   ::  form
     INTEGER   ::  hdr_len !length of actual header in the file
     INTEGER   ::  version ! file format version number
@@ -1003,10 +1001,6 @@ CONTAINS
     INTEGER   , INTENT (INOUT) :: j_mn_loc, j_mx_loc, j_filt
     !INTEGER   , INTENT (INOUT) :: IC_file_fmt
     INTEGER   , INTENT (INOUT), DIMENSION(-1:1) :: ij_adj, adj_type
-    REAL (pr) :: diameter !diameter of an obstacle MV TO USER_INPUT
-
-
-
 
 100 FORMAT (D16.7,T26, A) !format to echo real data
 101 FORMAT (I10,T26, A) !format to echo integer data
@@ -1095,7 +1089,7 @@ CONTAINS
 
     call input_integer ('J_MN',j_mn_loc,'stop', &
          ' J_MN')
-		 j_mn_evol = j_mn ! set j_mn_evol to j_mn value, since j_mn value will be reassigned doring IC
+         j_mn_evol = j_mn ! set j_mn_evol to j_mn value, since j_mn value will be reassigned doring IC
 
     call input_integer ('J_MX',j_mx_loc,'stop', &
          ' J_MX')
@@ -1545,7 +1539,7 @@ CONTAINS
        STOP 1
     END IF
 
-  END	SUBROUTINE read_command_line_input
+  END SUBROUTINE read_command_line_input
 
   !--------------------------------------------------------------------------------------------
   !  
@@ -1563,7 +1557,7 @@ CONTAINS
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
     REAL (pr) , INTENT (IN) :: leps
     INTEGER   , INTENT (IN) ::j_mn_loc, j_mx_loc
-    INTEGER :: wlt_fmly, trnsf_type
+    INTEGER :: wlt_fmly
     INTEGER :: idim
     LOGICAL :: badinp
     REAL (pr) :: ZERO
@@ -1729,8 +1723,6 @@ CONTAINS
     REAL (pr), INTENT (IN) :: tol   
     REAL (pr), DIMENSION (n), INTENT (INOUT) :: f
 
-    INTEGER :: i
-
     WHERE (ABS(f) < tol) f = 0.0_pr   
 
   END SUBROUTINE clean_write
@@ -1834,12 +1826,10 @@ CONTAINS
     REAL (pr), DIMENSION (1:n_var) , INTENT (IN) :: scl
     INTEGER , INTENT (IN) :: it_local !current iteration
 
-    INTEGER :: wlt_fmly 
-    INTEGER :: idim, ie, i, ii
+    INTEGER :: idim, ie
     INTEGER :: j, j_df, wlt_type, face_type
 
     REAL, PARAMETER :: marge = 1e-3_pr
-    CHARACTER (LEN=u_variable_name_len ) :: tmpname
     CHARACTER (LEN=hdr_buf_len) :: header !file header with ascii info
 
 
@@ -1985,7 +1975,6 @@ CONTAINS
     LOGICAL, INTENT(IN) :: do_read_all_vars      ! if true read all vars
     INTEGER, INTENT(INOUT) :: len_uvars
 
-    CHARACTER (LEN=4) ::  name
     CHARACTER , DIMENSION(:), ALLOCATABLE  :: header2
     INTEGER   ::  hdr_len !length of actual header in the file
     INTEGER   :: card_n_var_save !number of field variables saved in file
@@ -1993,7 +1982,7 @@ CONTAINS
     INTEGER   :: idim, ie,ie2,i
     INTEGER   ::  u_slot, num_found
     INTEGER   :: mxyz_tmp(1:3)
-    LOGICAL   :: ok_flag, form, done, found, ie_found(1:n_var)
+    LOGICAL   :: form, done, found, ie_found(1:n_var)
     INTEGER   :: n_var_rst_file, n_integrated_tmp
     REAL (pr) , DIMENSION(:), ALLOCATABLE   :: u_dummy
     INTEGER   :: j, j_df, wlt_type, face_type

@@ -18,12 +18,6 @@ subroutine ch_resolution_fs( u_old, u_new, n1_old,n2_old,n3_old, n1_new,n2_new,n
   integer n1_old, n2_old, n3_old, n1_new, n2_new, n3_new
   real(pr) u_new(n1_new+2,n2_new+1,n3_new+1), u_old(n1_old+2,n2_old+1,n3_old+1)
 
-  integer i,j,k, nchk
-  logical bad_dim
-
-
-
-
   u_new = 0.0_pr 
 
   if(  n1_new > n1_old ) then

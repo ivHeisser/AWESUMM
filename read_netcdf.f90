@@ -17,17 +17,16 @@ SUBROUTINE read_netcdf_field_real8(field, dim1, dim2, dim3, filename,fieldname,t
 
   INCLUDE 'netcdf.inc' 
   INTEGER dim1, dim2, dim3 
-  REAL*8 field(dim1,dim2,dim3) 
+  REAL(8) field(dim1,dim2,dim3) 
 
   CHARACTER (*) filename, fieldname 
-  REAL*8 the_viscosity
+  REAL(8) the_viscosity
 
-!tmp
-real*4 viss
+  real(4) viss
 
   !     usual stuff 
 
-  INTEGER i, j, k 
+  INTEGER j, k 
   INTEGER cdfid, id, rcode 
   INTEGER start(3), SIZE(3) 
 
@@ -91,7 +90,7 @@ SUBROUTINE write_netcdf_error_to_stderr( status , routinename )
   CHARACTER (*) routinename 
 
   INTEGER  error_status
-  CHARACTER*80 error_message 
+  CHARACTER (len=80) error_message 
 
 !not in windows version??!   INTERFACE
 !not in windows version??!      FUNCTION hestringf(status , error_message)

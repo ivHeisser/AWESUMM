@@ -118,13 +118,14 @@ MODULE pde
   INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_wlt_fmly ! wavelet transform family for each variable
 
   INTEGER ,PARAMETER :: u_variable_name_len = 32
-  INTEGER   ::  Scale_Meth !1- Linf, 2-L2
+  INTEGER   ::  Scale_Meth !1- Linf, 2-L2 vector, 3 - L2 in physical space 
   INTEGER   ::  Weights_Meth ! # Weights_Meth, 0: dA=area/nwlt, 1: normal
   CHARACTER (LEN=u_variable_name_len) , DIMENSION(:), ALLOCATABLE :: u_variable_names
   CHARACTER (LEN=u_variable_name_len) ::  tmp_name_str
   CHARACTER (LEN=10)  u_variable_names_fmt 
 
   INTEGER :: sgsmodel ! 0=no model, 1=fixed parameter smagorinski
+  INTEGER :: hypermodel ! 0=no hyperbolic module, 1=user hyperbolic module
   REAL (pr), DIMENSION (:,:) , ALLOCATABLE :: sgs_mdl_force
   REAL (pr) :: total_KE ! calculated in resolved_stats()
 END MODULE pde
@@ -139,6 +140,15 @@ MODULE share_consts
   PUBLIC
   REAL (pr) :: pi
 END MODULE share_consts
+
+! kry_l   is the linear Krylov dimension kry_l is normally taken quite large (e.g. 15 or 20).  
+! kry_m   is the Krylov dimension used to solve the nonlinear part of the propagator.  
+!         Edwards et al. found empirically that small dimensions (e.g. kry_m=2) are optimal, 
+!         but that could depend on the type on nonlinear operator.
+! j_it    is the number of functional iterations used to solve (3.30) in Edwards et al.  
+!         Again, they find j_it = 2 is optimal.  One could also test for convergence 
+!         (i.e. iterating until the error is less than tolerance).
+! n_grid  is number of points used to evaluate time integral of nonlinear part.
 MODULE share_kry
   !--Needs DGEEV, ZGETRF, ZGETRI from LAPACK
   USE precision
