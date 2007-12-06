@@ -40,11 +40,13 @@ RSC=rc.exe
 # PROP Use_Debug_Libraries 0
 # PROP Output_Dir "Release"
 # PROP Intermediate_Dir "Release"
+# PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE F90 /compile_only /nologo /warn:nofileopt
-# ADD F90 /compile_only /nologo /warn:nofileopt
+# ADD F90 /browser /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:none /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Release/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /warn:unused
+# SUBTRACT F90 /check:noflawed_pentium /warn:nouncalled
 # ADD BASE CPP /nologo /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /c
-# ADD CPP /nologo /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /c
+# ADD CPP /nologo /MLd /W3 /Gm /Gi /GX /ZI /D "WIN32" /D "NDEBUG" /D "_CONSOLE" /D "_MBCS" /FR /YX /FD /c
 # ADD BASE RSC /l 0x409 /d "NDEBUG"
 # ADD RSC /l 0x409 /d "NDEBUG"
 BSC32=bscmake.exe
@@ -52,7 +54,7 @@ BSC32=bscmake.exe
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /subsystem:console /machine:I386
-# ADD LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /subsystem:console /machine:I386
+# ADD LINK32 netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x1dcd6500 /subsystem:console /debug /machine:I386 /libpath:".."
 
 !ELSEIF  "$(CFG)" == "wlt_tree_c - Win32 Debug"
 
@@ -68,10 +70,10 @@ LINK32=link.exe
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE F90 /check:bounds /compile_only /dbglibs /debug:full /nologo /traceback /warn:argument_checking /warn:nofileopt
-# ADD F90 /browser /check:bounds /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt
-# SUBTRACT F90 /fpscomp:symbols /warn:unused
+# ADD F90 /browser /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt
+# SUBTRACT F90 /check:arg_temp_created /check:noflawed_pentium /check:overflow /check:underflow /fpscomp:symbols /warn:unused
 # ADD BASE CPP /nologo /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /GZ /c
-# ADD CPP /nologo /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /FR /YX /FD /GZ /c
+# ADD CPP /nologo /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /FR /YX /FD /GZ /c
 # ADD BASE RSC /l 0x409 /d "_DEBUG"
 # ADD RSC /l 0x409 /d "_DEBUG"
 BSC32=bscmake.exe
@@ -102,23 +104,7 @@ DEP_F90_ADDIT=\
 # End Source File
 # Begin Source File
 
-SOURCE="..\tree-c\amr.cxx"
-# End Source File
-# Begin Source File
-
-SOURCE="..\c-wavelet_3d_tree.f90"
-DEP_F90_C_WAV=\
-	".\Debug\additional_nodes.mod"\
-	".\Debug\debug_vars.mod"\
-	".\Debug\io_3D_vars.mod"\
-	".\Debug\precision.mod"\
-	".\Debug\share_consts.mod"\
-	".\Debug\sizes.mod"\
-	".\Debug\util_vars.mod"\
-	".\Debug\wlt_trns_util_mod.mod"\
-	".\Debug\wlt_trns_vars.mod"\
-	".\Debug\wlt_vars.mod"\
-	
+SOURCE="..\C++\amr.cxx"
 # End Source File
 # Begin Source File
 
@@ -177,10 +163,38 @@ SOURCE=..\d1mach.f
 
 !ELSEIF  "$(CFG)" == "wlt_tree_c - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none /warn:nouninitialized /warn:nousage
+# SUBTRACT F90 /warn:declarations
 
 !ENDIF 
 
+# End Source File
+# Begin Source File
+
+SOURCE=..\db_tree.f90
+DEP_F90_DB_TR=\
+	".\Debug\additional_nodes.mod"\
+	".\Debug\debug_vars.mod"\
+	".\Debug\io_3D_vars.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\share_consts.mod"\
+	".\Debug\sizes.mod"\
+	".\Debug\util_vars.mod"\
+	".\Debug\wlt_trns_util_mod.mod"\
+	".\Debug\wlt_trns_vars.mod"\
+	".\Debug\wlt_vars.mod"\
+	
+NODEP_F90_DB_TR=\
+	".\Debug\tree_database_f.mod"\
+	
+# End Source File
+# Begin Source File
+
+SOURCE=..\db_tree_vars.f90
+DEP_F90_DB_TRE=\
+	".\Debug\precision.mod"\
+	".\Debug\user_case_db.mod"\
+	
 # End Source File
 # Begin Source File
 
@@ -222,7 +236,8 @@ SOURCE=..\derf.f
 
 !ELSEIF  "$(CFG)" == "wlt_tree_c - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none /warn:nouninitialized /warn:nousage
+# SUBTRACT F90 /warn:declarations
 
 !ENDIF 
 
@@ -235,7 +250,8 @@ SOURCE=..\derfc.f
 
 !ELSEIF  "$(CFG)" == "wlt_tree_c - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none /warn:nouninitialized /warn:nousage
+# SUBTRACT F90 /warn:declarations
 
 !ENDIF 
 
@@ -248,7 +264,8 @@ SOURCE=..\dgamma.f
 
 !ELSEIF  "$(CFG)" == "wlt_tree_c - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none /warn:nouninitialized /warn:nousage
+# SUBTRACT F90 /warn:declarations
 
 !ENDIF 
 
@@ -261,7 +278,8 @@ SOURCE=..\dgeev.f
 
 !ELSEIF  "$(CFG)" == "wlt_tree_c - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none /warn:nouninitialized /warn:nousage
+# SUBTRACT F90 /warn:declarations
 
 !ENDIF 
 
@@ -274,7 +292,8 @@ SOURCE=..\dgels.f
 
 !ELSEIF  "$(CFG)" == "wlt_tree_c - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none /warn:nouninitialized /warn:nousage
+# SUBTRACT F90 /warn:declarations
 
 !ENDIF 
 
@@ -287,7 +306,8 @@ SOURCE=..\dqag.f
 
 !ELSEIF  "$(CFG)" == "wlt_tree_c - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none /warn:nouninitialized /warn:nousage
+# SUBTRACT F90 /warn:declarations
 
 !ENDIF 
 
@@ -300,7 +320,8 @@ SOURCE=..\dqage.f
 
 !ELSEIF  "$(CFG)" == "wlt_tree_c - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none /warn:nouninitialized /warn:nousage
+# SUBTRACT F90 /warn:declarations
 
 !ENDIF 
 
@@ -313,7 +334,8 @@ SOURCE=..\dtrsm.f
 
 !ELSEIF  "$(CFG)" == "wlt_tree_c - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none /warn:nouninitialized /warn:nousage
+# SUBTRACT F90 /warn:declarations
 
 !ENDIF 
 
@@ -422,10 +444,12 @@ SOURCE=..\fft\fftpacktvms.f
 
 !IF  "$(CFG)" == "wlt_tree_c - Win32 Release"
 
+# ADD F90 /real_size:64
+
 !ELSEIF  "$(CFG)" == "wlt_tree_c - Win32 Debug"
 
-# ADD F90 /f77rtl /optimize:0 /real_size:64
-# SUBTRACT F90 /check:bounds
+# ADD F90 /f77rtl /optimize:0 /real_size:64 /stand:none /warn:nouninitialized /warn:nousage
+# SUBTRACT F90 /check:bounds /warn:declarations
 
 !ENDIF 
 
@@ -438,10 +462,30 @@ SOURCE=..\gaussq.f
 
 !ELSEIF  "$(CFG)" == "wlt_tree_c - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none /warn:nouninitialized /warn:nousage
+# SUBTRACT F90 /warn:declarations
 
 !ENDIF 
 
+# End Source File
+# Begin Source File
+
+SOURCE=..\hyperbolic.f90
+DEP_F90_HYPER=\
+	".\Debug\field.mod"\
+	".\Debug\input_file_reader.mod"\
+	".\Debug\io_3D_vars.mod"\
+	".\Debug\pde.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\share_consts.mod"\
+	".\Debug\share_kry.mod"\
+	".\Debug\sizes.mod"\
+	".\Debug\vector_util_mod.mod"\
+	".\Debug\wavelet_filters_mod.mod"\
+	".\Debug\wlt_trns_mod.mod"\
+	".\Debug\wlt_trns_vars.mod"\
+	".\Debug\wlt_vars.mod"\
+	
 # End Source File
 # Begin Source File
 
@@ -462,11 +506,11 @@ DEP_F90_INPUT=\
 # End Source File
 # Begin Source File
 
-SOURCE="..\tree-c\interface.cxx"
+SOURCE="..\C++\interface.cxx"
 # End Source File
 # Begin Source File
 
-SOURCE="..\tree-c\io.cxx"
+SOURCE="..\C++\io.cxx"
 # End Source File
 # Begin Source File
 
@@ -480,6 +524,7 @@ DEP_F90_IO_3D=\
 	".\Debug\input_file_reader.mod"\
 	".\Debug\io_3D_vars.mod"\
 	".\Debug\misc_vars.mod"\
+	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\penalization.mod"\
 	".\Debug\precision.mod"\
@@ -505,10 +550,18 @@ SOURCE=..\needblas.f
 
 !ELSEIF  "$(CFG)" == "wlt_tree_c - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none /warn:nouninitialized /warn:nousage
+# SUBTRACT F90 /warn:declarations
 
 !ENDIF 
 
+# End Source File
+# Begin Source File
+
+SOURCE=..\parallel.f90
+NODEP_F90_PARAL=\
+	".\Debug\mpif.h"\
+	
 # End Source File
 # Begin Source File
 
@@ -518,7 +571,8 @@ SOURCE=..\r1mach.f
 
 !ELSEIF  "$(CFG)" == "wlt_tree_c - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none /warn:nouninitialized /warn:nousage
+# SUBTRACT F90 /warn:declarations
 
 !ENDIF 
 
@@ -576,15 +630,7 @@ SOURCE=..\read_netcdf.f90
 DEP_F90_READ_N=\
 	"..\netcdf.inc"\
 	
-
-!IF  "$(CFG)" == "wlt_tree_c - Win32 Release"
-
-!ELSEIF  "$(CFG)" == "wlt_tree_c - Win32 Debug"
-
 # ADD F90 /iface:default
-
-!ENDIF 
-
 # End Source File
 # Begin Source File
 
@@ -597,7 +643,8 @@ DEP_F90_REVER=\
 
 !ELSEIF  "$(CFG)" == "wlt_tree_c - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none /warn:nouninitialized /warn:nousage
+# SUBTRACT F90 /warn:declarations
 
 !ENDIF 
 
@@ -639,16 +686,8 @@ SOURCE=..\fft\spectra.f90
 DEP_F90_SPECT=\
 	".\Debug\debug_vars.mod"\
 	".\Debug\fft_module.mod"\
+	".\Debug\wlt_vars.mod"\
 	
-
-!IF  "$(CFG)" == "wlt_tree_c - Win32 Release"
-
-!ELSEIF  "$(CFG)" == "wlt_tree_c - Win32 Debug"
-
-# ADD F90 /optimize:0
-
-!ENDIF 
-
 # End Source File
 # Begin Source File
 
@@ -705,11 +744,7 @@ DEP_F90_TIME_I=\
 # End Source File
 # Begin Source File
 
-SOURCE="..\tree-c\tll_tree.cxx"
-# End Source File
-# Begin Source File
-
-SOURCE="..\tree-c\tree.cxx"
+SOURCE="..\C++\tree.cxx"
 # End Source File
 # Begin Source File
 
@@ -742,6 +777,8 @@ DEP_F90_VECTO=\
 	".\Debug\debug_vars.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
+	".\Debug\share_consts.mod"\
+	".\Debug\util_vars.mod"\
 	".\Debug\wlt_trns_mod.mod"\
 	".\Debug\wlt_vars.mod"\
 	
@@ -781,6 +818,7 @@ DEP_F90_WAVEL=\
 SOURCE=..\wavelet_3d_tree.f90
 DEP_F90_WAVELE=\
 	".\Debug\additional_nodes.mod"\
+	".\Debug\db_tree.mod"\
 	".\Debug\debug_vars.mod"\
 	".\Debug\field.mod"\
 	".\Debug\io_3D_vars.mod"\
@@ -789,18 +827,21 @@ DEP_F90_WAVELE=\
 	".\Debug\precision.mod"\
 	".\Debug\share_consts.mod"\
 	".\Debug\sizes.mod"\
-	".\Debug\tree_structure.mod"\
 	".\Debug\user_case_db.mod"\
 	".\Debug\util_vars.mod"\
 	".\Debug\wlt_trns_util_mod.mod"\
 	".\Debug\wlt_trns_vars.mod"\
 	".\Debug\wlt_vars.mod"\
 	
+NODEP_F90_WAVELE=\
+	".\Debug\tree_database_f.mod"\
+	
 # End Source File
 # Begin Source File
 
 SOURCE=..\wavelet_3d_tree_vars.f90
 DEP_F90_WAVELET=\
+	".\Debug\db_tree_vars.mod"\
 	".\Debug\wlt_vars.mod"\
 	
 # End Source File
@@ -842,11 +883,13 @@ DEP_F90_WLT_3=\
 	".\Debug\elliptic_mod.mod"\
 	".\Debug\elliptic_vars.mod"\
 	".\Debug\field.mod"\
+	".\Debug\hyperbolic_solver.mod"\
 	".\Debug\io_3D.mod"\
 	".\Debug\io_3D_vars.mod"\
 	".\Debug\kry_mod.mod"\
 	".\Debug\main_vars.mod"\
 	".\Debug\misc_vars.mod"\
+	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\read_init_mod.mod"\
@@ -881,6 +924,16 @@ SOURCE=..\wlt_3d_main_vars.f90
 DEP_F90_WLT_3D=\
 	".\Debug\precision.mod"\
 	
+
+!IF  "$(CFG)" == "wlt_tree_c - Win32 Release"
+
+!ELSEIF  "$(CFG)" == "wlt_tree_c - Win32 Debug"
+
+# ADD F90 /check:arg_temp_created /check:bounds /check:format /check:power /check:output_conversion /check:overflow /check:underflow /traceback
+# SUBTRACT F90 /check:noflawed_pentium
+
+!ENDIF 
+
 # End Source File
 # Begin Source File
 
@@ -890,7 +943,8 @@ SOURCE=..\zgetrf.f
 
 !ELSEIF  "$(CFG)" == "wlt_tree_c - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none /warn:nouninitialized /warn:nousage
+# SUBTRACT F90 /warn:declarations
 
 !ENDIF 
 
@@ -903,7 +957,8 @@ SOURCE=..\zgetri.f
 
 !ELSEIF  "$(CFG)" == "wlt_tree_c - Win32 Debug"
 
-# ADD F90 /optimize:0
+# ADD F90 /optimize:0 /stand:none /warn:nouninitialized /warn:nousage
+# SUBTRACT F90 /warn:declarations
 
 !ENDIF 
 
@@ -914,27 +969,19 @@ SOURCE=..\zgetri.f
 # PROP Default_Filter "h;hpp;hxx;hm;inl;fi;fd"
 # Begin Source File
 
-SOURCE="..\tree-c\amr.h"
+SOURCE="..\C++\amr.h"
 # End Source File
 # Begin Source File
 
-SOURCE="..\tree-c\interface.h"
+SOURCE="..\C++\interface.h"
 # End Source File
 # Begin Source File
 
-SOURCE="..\tree-c\io.h"
+SOURCE="..\C++\io.h"
 # End Source File
 # Begin Source File
 
-SOURCE="..\tree-c\lowercase.h"
-# End Source File
-# Begin Source File
-
-SOURCE="..\tree-c\tll_tree.h"
-# End Source File
-# Begin Source File
-
-SOURCE="..\tree-c\tree.h"
+SOURCE="..\C++\tree.h"
 # End Source File
 # End Group
 # Begin Group "Resource Files"
