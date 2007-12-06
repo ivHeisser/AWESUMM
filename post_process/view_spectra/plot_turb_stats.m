@@ -4,13 +4,15 @@ global POSTPROCESS_DIR
 global lw
 global lspec 
 global compression_flag
+global file_num
+Ntotal = [256^3, 256^3, 512^3, 1024^3]
 % 
 compression_flag = logical(0);
 usegrid = 1 %put grid on all plots
 % for scaling tke plots
 %if( Ntotal == 128^3 )
-    maxtke = 850.55  % nc.0 DNS file
-    maxdiss = 0.65342E+04   % nc.0 DNS file
+    maxtke = 500  % nc.0 DNS file
+    maxdiss = 0.2455519E+04   % nc.0 DNS file
 
     %elseif( Ntotal == 256^3 )
  %    maxtke =  494.404 % nc.0 DNS file
@@ -119,7 +121,7 @@ fprintf('Base file name: %s \n', spectrafile )
  %   end
  %end
  
- %
+ %c
  % Biuld spectra is not there Olny if .turbstats file exists. This is an
  %  indicator that the postprocessing has been done..
  %
@@ -199,7 +201,7 @@ if( exist( [ spectrafile 'turbstats'] ) )
     % compression
     %if(plotnum>1) ;hold on;end
     if compression_flag
-        plot(fstat(:,1),100.0* (1.0-fstat(:,7)/Ntotal),[lclr ],'LineWidth',lw)
+        plot(fstat(:,1),100.0* (1.0-fstat(:,7)/Ntotal(file_num)),[lclr ],'LineWidth',lw)
         axis([0 max_x_axis 99.5 100]);
     else
         plot(fstat(:,1),fstat(:,7),[lclr ],'LineWidth',lw)
@@ -228,25 +230,20 @@ if( exist( [ spectrafile 'turbstats'] ) )
     end
         %%%%%%%%%%%%%%%%%
     % scl
-    setup_fig(fig+4,'Thresh. Scale')
+    setup_fig(fig+4,'Taylor Microscale Reynolds number')
     %if(plotnum == 1) ;clf;hold off;end    
     if(plotnum>1) ;hold on;end
-    plot(fstat(:,1),fstat(:,4),[lclr ]); hold on
-    plot(fstat(:,1),fstat(:,5),[lclr ])
-    plot(fstat(:,1),fstat(:,6),[lclr ])
-    axis([0 max_x_axis 0 100]);
+    plot(fstat(:,1),fstat(:,30),[lclr ]); 
+    axis auto
+    set(gca,'xlim',[0 max_x_axis]);
     if(usegrid) grid on; end;
-    title('Scale for threshold')
-    ylabel('Scale');
+    title('Taylor Microscale Reynolds number')
+    ylabel('Re_\lambda');
     xlabel('time ');
     if(plotnum>1)
         add2legend(legendstr);
-        add2legend(legendstr);
-        add2legend(legendstr);
     else
         legend(legendstr);
-        add2legend(legendstr);
-        add2legend(legendstr);
     end
     %%%%%%%%%%%%%%%%%
     % Skewness of velocity
@@ -289,12 +286,12 @@ if( exist( [ spectrafile '_log'] ) )
         if fstat(1,5) < 1.0 % already compression
             plot(fstat(:,1),100.0* fstat(:,5),[lclr_rts ],'LineWidth',lw)
         else % col 5 is nwlt
-            plot(fstat(:,1),100.0* (1.0-fstat(:,5)/Ntotal),[lclr_rts ],'LineWidth',lw)
+            plot(fstat(:,1),100.0* (1.0-fstat(:,5)/Ntotal(file_num)),[lclr_rts ],'LineWidth',lw)
         end
         axis([0 max_x_axis 99.5 100]);
     else
         if fstat(1,5) < 1.0 % already compression
-            plot(fstat(:,1),fstat(:,5)*Ntotal,[lclr_rts ],'LineWidth',lw)
+            plot(fstat(:,1),fstat(:,5)*Ntotal(file_num),[lclr_rts ],'LineWidth',lw)
         else % col 5 is nwlt
             plot(fstat(:,1),fstat(:,5),[lclr_rts ],'LineWidth',lw)
         end
