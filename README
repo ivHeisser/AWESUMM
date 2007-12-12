@@ -11,7 +11,7 @@ First,
 
 To compile the code,
 	gmake  DB=[database]  CASE=[casename] [target] \
-	       [NP=[processors]] [CASEMAKE=1]
+	       [MP=1] [CASEMAKE=1]
 	1) the appropriate databases to use:
 		db_wrk
 		db_lines
@@ -33,9 +33,7 @@ To compile the code,
 		vis
 		int
 		...
-	4) the appropriate processors (optional parameter):
-		NP=1		     - default single processor mode
-		NP=any_other_string  - multiple processor MPI mode
+	4) define MP to compile multiple processor MPI code
 
 	5) define CASEMAKE to include makefile.case_specific from CASE directiry
 	   into the main makefile

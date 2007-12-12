@@ -105,22 +105,24 @@ CONTAINS
   !-----------------------------------------------------------
   ! distribute trees between processors
   ! (several methods available)
-  SUBROUTINE parallel_domain_decompose( METH )
+  SUBROUTINE parallel_domain_decompose( METH, VERB )
     USE wlt_vars                                   ! dim, j_lev, j_mx
-    INTEGER, INTENT(IN), OPTIONAL :: METH
+    INTEGER, INTENT(IN), OPTIONAL :: METH, VERB
 
     INTEGER :: number_of_trees, ONE(dim), &
-         i, number_of_fat_trees
+         i, number_of_fat_trees, verb_level
     INTEGER, ALLOCATABLE :: num_per_proc(:)          ! number of trees per processor
     CHARACTER, PARAMETER :: IFMT = 'I5'              ! format of integers for debugging
     
-    
+    verb_level = 0
+    IF (PRESENT(VERB)) verb_level = VERB
+
     ONE(1:dim) = 1
     number_of_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) + ONE(1:dim) - prd(1:dim) )
     ALLOCATE( par_proc_tree(1:number_of_trees) ) ! one domain number per one tree number
     number_of_fat_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) )
     
-    IF (.TRUE..OR.par_rank.EQ.0) &
+    IF ((verb_level.GE.2).OR.(par_rank.EQ.0.AND.verb_level.GE.1)) &
          WRITE (*,'("# ",'//IFMT//'," trees to distribute between ",'//IFMT//'," processors")') &
          number_of_trees, par_size
     
@@ -144,7 +146,7 @@ CONTAINS
     END IF
     
     ! print decomposition statistics
-    IF (.TRUE..OR.par_rank.EQ.0) THEN
+    IF ((verb_level.GE.2).OR.(par_rank.EQ.0.AND.verb_level.GE.1)) THEN
        ALLOCATE( num_per_proc(0:par_size-1) )
        num_per_proc(0:par_size-1) = 0
        DO i=1,number_of_trees
@@ -155,8 +157,15 @@ CONTAINS
           WRITE (*,ADVANCE='NO',FMT='('//IFMT//')') &
                num_per_proc(i)
        END DO
+       WRITE (*,'(" ")')
        DEALLOCATE( num_per_proc )
     END IF
+
+!!$    ! j_mn=2 3  4   5
+!!$    !      8 32 128 512
+!!$    par_proc_tree = 1
+!!$    par_proc_tree(2) = 0
+
 
   END SUBROUTINE parallel_domain_decompose
   
@@ -274,13 +283,18 @@ CONTAINS
 #else
   SUBROUTINE parallel_init
     par_rank_str = ''
+    ! this is to shut up compiler warnings only
+    ! par_proc_tree is not to be used in single processor mode
+    ALLOCATE( par_proc_tree(1) )
+    par_proc_tree = 0
   END SUBROUTINE parallel_init
 
-  SUBROUTINE parallel_domain_decompose( METH )
-    INTEGER, INTENT(IN), OPTIONAL :: METH
+  SUBROUTINE parallel_domain_decompose( METH, VERB )
+    INTEGER, INTENT(IN), OPTIONAL :: METH, VERB
   END SUBROUTINE parallel_domain_decompose
 
   SUBROUTINE parallel_finalize
+    IF (ALLOCATED(par_proc_tree)) DEALLOCATE( par_proc_tree )
   END SUBROUTINE parallel_finalize
 #endif
 END MODULE parallel

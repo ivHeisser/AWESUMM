@@ -85,7 +85,7 @@ if [ "$DO_RUN_2" = "yes" ]; then
 	    echo -e "  [SKIPPED]\trun:           ${da}\t > results/...RUNTEST.output"
 	else
 	    if [ -s ./wlt_3d_${da}_${cn}.out -a -f results/${cn}_${da}.inp ]; then
-		./wlt_3d_${da}_${cn}.out results/${cn}_${da}.inp > results/${cn}_${da}.RUNTEST.output
+		time ./wlt_3d_${da}_${cn}.out results/${cn}_${da}.inp > results/${cn}_${da}.RUNTEST.output
 		ps=$?
 	    else
 		ps=1
