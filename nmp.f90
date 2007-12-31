@@ -110,8 +110,23 @@ PROGRAM NMP
   ! copy u
   ALLOCATE( u_tmp(1:nwlt,1:n_var) )
   u_tmp(1:nwlt,1:n_var) = u(1:nwlt,1:n_var)
-  
 
+!!$  OPEN(UNIT=333,FILE='nmp_rdebug'//par_rank_str)
+!!$  DO j = 1, j_lev
+!!$     DO wlt_type = MIN(j-1,1),2**dim-1
+!!$        DO face_type = 0, 3**dim - 1
+!!$           DO j_df = j, j_lev
+!!$              DO k=1,indx_DB_tmp(j_df,wlt_type,face_type,j)%length
+!!$                 !WRITE (333,'(4(I3,X),I4,",",I6,", ",E12.5)') j,wlt_type,face_type,j_df,num_4, &
+!!$                 WRITE (333,*) indx_DB_tmp(j_df,wlt_type,face_type,j)%p(k)%ixyz, &
+!!$                      u(indx_DB_tmp(j_df,wlt_type,face_type,j)%p(k)%i,:)
+!!$              END DO
+!!$           END DO
+!!$        END DO
+!!$     END DO
+!!$  END DO
+!!$  CLOSE(333)
+  
   ! 1D coordinate conversion
   ALLOCATE (i_p(0:dim), i_pt(0:dim), ixyz(1:dim))
   i_p(0) = 1
@@ -148,9 +163,9 @@ PROGRAM NMP
                     
                     IF (par_proc_tree(ii).EQ.out_num) THEN                    ! this node to be written
                        nwlt_tmp = nwlt_tmp + 1
-                       u_tmp(nwlt_tmp,1:n_var) = u( indx_DB_tmp(j_df,wlt_type,face_type,j)%p(k)%i, 1:n_var )
+                       u(nwlt_tmp,1:n_var) = u_tmp( indx_DB_tmp(j_df,wlt_type,face_type,j)%p(k)%i, 1:n_var )
                        length = length + 1
-                       indx_DB(j_df,wlt_type,face_type,j)%p(length)%i    = indx_DB_tmp(j_df,wlt_type,face_type,j)%p(k)%i
+                       indx_DB(j_df,wlt_type,face_type,j)%p(length)%i    = nwlt_tmp
                        indx_DB(j_df,wlt_type,face_type,j)%p(length)%ixyz = indx_DB_tmp(j_df,wlt_type,face_type,j)%p(k)%ixyz
                     END IF
                  END DO
@@ -161,6 +176,22 @@ PROGRAM NMP
         END DO
      END DO
      
+!!$     OPEN(UNIT=333,FILE='nmp_rdebug-0'//par_rank_str)
+!!$     DO j = 1, j_lev
+!!$        DO wlt_type = MIN(j-1,1),2**dim-1
+!!$           DO face_type = 0, 3**dim - 1
+!!$              DO j_df = j, j_lev
+!!$                 DO k=1,indx_DB(j_df,wlt_type,face_type,j)%length
+!!$                    !WRITE (333,'(4(I3,X),I4,",",I6,", ",E12.5)') j,wlt_type,face_type,j_df,num_4, &
+!!$                    WRITE (333,*) indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz, &
+!!$                         u(indx_DB(j_df,wlt_type,face_type,j)%p(k)%i,:)
+!!$                 END DO
+!!$              END DO
+!!$           END DO
+!!$        END DO
+!!$     END DO
+!!$     CLOSE(333)
+!!$     STOP
 
      ! save output file
      out_str = ''

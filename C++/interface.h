@@ -117,9 +117,16 @@ extern "C"
     c      - variable name
     clen   - length of the variable name */
   void DB_AMR_SET_VARIABLE_NAME (const int* nvar, const char* c, const int* const clen);
+  /*----------------------------------------------------------------------
+    Count/write boundary nodes for the requested trees
+    tree_num      - array of (tree number, direction) pairs
+    tree_num_size - size
+    out_num       - returned array - number of nodes in each tree
+    nodes         - returned array - 1D coordinates of the boundary nodes
+    values        - returned array - function values of the boundary nodes */
+  void DB_COUNT_TREE_NODES (const int*const tree_num, const int*const tree_num_size, int* out_num);
+  void DB_WRITE_TREE_NODES (const int*const tree_num, const int*const tree_num_size, int* out_num, int* nodes, Value* values);
   
-
-
 
 
 

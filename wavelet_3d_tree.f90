@@ -1380,16 +1380,19 @@ CONTAINS
 
 
 #ifdef MULTIPROC
-    ! leave only the nodes of the current processor inside list_sig
-    CALL clean_id_DB (list_sig, 0, par_rank-1)
-    CALL clean_id_DB (list_sig, par_rank+1, par_size-1)
-    CALL DB_move_zero_sig_to_gho
-    IF( BTEST(debug_level,4) ) THEN
-       WRITE (*,'("=======================================================")')
-       PRINT *, 'after cleaning outside nodes, par_rank=',par_rank
-       CALL count_DB
-       WRITE (*,'("=======================================================")')
-    END IF
+!!$    ! leave only the nodes of the current processor inside list_sig
+!!$    CALL clean_id_DB (list_sig, 0, par_rank-1)
+!!$    CALL clean_id_DB (list_sig, par_rank+1, par_size-1)
+!!$    CALL clean_DB (list_all, .TRUE., .TRUE., 0, par_rank-1)
+!!$    CALL clean_DB (list_all, .TRUE., .TRUE., par_rank+1, par_size-1)
+!!$    CALL DB_update_DB
+!!$    CALL DB_move_zero_sig_to_gho
+!!$    IF( BTEST(debug_level,4) ) THEN
+!!$       WRITE (*,'("=======================================================")')
+!!$       PRINT *, 'after cleaning outside nodes, par_rank=',par_rank
+!!$       CALL count_DB
+!!$       WRITE (*,'("=======================================================")')
+!!$    END IF
     ! add nodes which are required for the transform inside the current processor
     ! (some of these nodes may belong to other processors)
     DO trnsf_type =0, 0
@@ -1403,9 +1406,13 @@ CONTAINS
        CALL count_DB
        WRITE (*,'("=======================================================")')
     END IF
+    ! make list and request the required nodes
+    ! (provide the mask which variables are required)
+    CALL make_list_and_request (n_var_interpolate(1,flag), n_var)
 #endif
 
 !!$    CALL clean_DB(list_gho,.TRUE.,.TRUE.)
+!!$    id = 0; wlt_fmly = 0
 !!$    DO proc = 0, par_size-1
 !!$       DO j = 1, j_mx
 !!$          DO wlt_type = MIN(j-1,1),2**dim - 1
@@ -1413,9 +1420,13 @@ CONTAINS
 !!$                CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
 !!$                IF(ii > 0) THEN
 !!$                   DO WHILE (is_ok(c_pointer))
-!!$                      
-!!$                      CALL DB_set_function_by_pointer (c_pointer, 1, 1, 10.0_pr )
-!!$
+!!$                      IF (proc.EQ.par_rank) THEN
+!!$                         CALL DB_set_function_by_pointer (c_pointer, 1, 1, 0.0_pr )
+!!$                         wlt_fmly = wlt_fmly + 1
+!!$                      ELSE
+!!$                         CALL DB_set_function_by_pointer (c_pointer, 1, 1, 10.0_pr )
+!!$                         id = id + 1
+!!$                      END IF
 !!$                      CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
 !!$                      c_pointer = c_pointer1                      
 !!$                   END DO
@@ -1424,12 +1435,10 @@ CONTAINS
 !!$          END DO
 !!$       END DO
 !!$    END DO
-!!$    CALL read_DB(u,nwlt_local,1,n_var,j_lev)
+!!$    PRINT *, 'points to transfer -',id,'self -',wlt_fmly
+!!$    !CALL read_DB(u,nwlt_local,1,n_var,j_lev)
 !!$    RETURN
-    !????????????????????????????????
-    
-!!$  PRINT *, 'before DB_update_type_level'
-!!$  CALL count_DB
+
     CALL DB_update_type_level
     IF ( BTEST(debug_level,4) ) THEN
        PRINT *, 'after DB_update_type_level'
@@ -1440,8 +1449,8 @@ CONTAINS
     IF(IC_from_restart_file ) THEN ! if restart or IC from restart file
        !************ Inverse Wavelet Transform ****************
        ! Do inverse wlt transform on n_var_interpolate variables (logical mask)
-       ! (use nodes of all the processors (since some of the added during the reconstruction
-       !  check nodes may belong to other processors)
+       ! (use nodes of all the processors (since some were added during the reconstruction
+       !  and may belong to other processors)
        mask = n_var_interpolate(:,flag)
        
        IF ( BTEST(debug_level,2) ) THEN

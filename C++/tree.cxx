@@ -438,6 +438,7 @@ P_SIZE Forest::test_by_coordinates (const int x[], const int xlevel)
     exit (1);
   }
 #endif
+  
 
   return
     trees[index_in_tree_array]->
@@ -445,6 +446,15 @@ P_SIZE Forest::test_by_coordinates (const int x[], const int xlevel)
   
   //printf ("Forest::test_by_coordinates(): [%d %d] -> %d\n",x[0],x[1],bool(res));
   //return res;
+}
+Node* Forest::get_root_by_jmax_coordinates (const int x[]) {
+  int index_in_tree_array = 0;
+  int dim = DIM_NUM;
+  do {
+    dim--;
+    index_in_tree_array += opt1_factor [dim] * ( x[dim] >> x_space_pos );
+  } while (dim);
+  return trees[index_in_tree_array]->get_root();
 }
 void Forest::get_function_by_jmax_coordinates (const int* const x,
 					       const int*const i_low, const int*const i_high,
@@ -1619,6 +1629,82 @@ void Forest::clean_the_forest ()
   }                                                          // for each tree ----------------------
 }
 
+// this subroutine is required by parallel res2vis
+// count significant boundary nodes for the given tree numbers and return out_num (for out_nodes == 0)
+// write out_nodes and out_vals (for out_nodes != 0)
+// t_num - t_num_size pairs of (tree number, direction)
+// direction: 1,2,4, ... - which boundary
+void Forest::count_tree_nodes (const int*const t_num, const int t_num_size, int* out_num, int* out_nodes, Value* out_vals) {
+  
+  int depth = g->J_MAX - g->J_TREE + 1;                      // max path length
+  vector <Node*> path_node (depth, (Node*) 0);               // current path
+  vector <int>   path_cindex (depth,  0);                    // current child index
+  int out_count = 0, i_p[DIM_MAX+1], i, ii, iii;
+  i_p[0] = 1;
+  for ( i=1; i<=g->DIM_NUM; ++i ) {
+    i_p[i] = i_p[i-1] * (g->FINEST_MESH[i-1] + 1);  // FINEST_MESH is mxyz*2**j_max
+    //                                                // so it will be non-periodic Fortran's i_p(0:dim)
+    //printf ("i_p[%d]=%d\n",i,i_p[i]);
+  }
+
+  
+  for ( i=0; i<t_num_size; ++i ) {  // for each tree t_num[i] (Fortran's numbering)
+    if (!out_nodes) out_num[i] = 0;    // reset in counting mode only
+    bool verb=1;
+    if (i!=-1) verb = 0;
+    if (verb) printf ("#  tree number %d, dir=%d\n",t_num[2*i],t_num[2*i+1]);
+    
+    int main_index = 0;                                        // to which position path_...[] is filled
+    path_node   [0] = trees[t_num[2*i]-1]->get_root();         // initialize path's beginning
+    path_cindex [0] = 0;       // 0-x, 1-y, 3-z, i.e. direction-1
+    Node *node = path_node [0];
+    
+    
+    while (true) {                                  // the main cycle ===============================
+      int ilow = path_cindex [main_index];
+      int ci;
+      int direction = t_num[2*i+1];
+      if (verb) printf ("# node,ci,ilow,direction = %x, %d, %d, %d\n",node,ci,ilow,direction);
+      if (found_nonzero_child_link_bnd (node,ci,ilow,direction)) {
+	main_index ++;
+	path_node [main_index] = node->leaves [ci];
+	path_cindex [main_index-1] = ci+1;
+	path_cindex [main_index]   = 0;
+	node = node->leaves [ci];
+	if (verb) printf ("$ path_node[%d] : %d %d\n",main_index,node->ii[0],node->ii[1]);
+      } else {
+	if (node->id & significant_id) {
+	  if (out_nodes) {               // writing mode	    
+	    out_nodes[out_count] = 1;
+	    for ( ii=0; ii<g->DIM_NUM; ++ii )
+	      out_nodes[out_count] += node->ii[ii] * i_p[ii];
+	    for ( ii=out_count*g->VAL_NUM, iii=0; iii<g->VAL_NUM; ++ii, ++iii )
+	      out_vals[ii] = node->val[iii];
+	    if (verb) printf (" node [%d %d] <--> %d\n",node->ii[0],node->ii[1],out_nodes[out_count]);
+	    out_count ++;
+	  } else {                       // counting mode
+	    ++out_num[i];
+	  }
+	}
+
+	main_index --;
+	if (main_index < 0) break;
+	
+	path_node   [main_index+1] = NULL;
+	path_cindex [main_index+1] = 0;
+	node = path_node [main_index];
+	if (verb) printf ("here2: node=%x\n", node);
+      }
+    }                                               // the main cycle ===============================
+    
+    for ( ii=1; ii< depth; ii++) {                              // clear the path
+      path_node   [ii] = NULL;                                   // ...
+      path_cindex [ii] = 0;                                      // ...
+    }
+  }                                    // for each tree t_num[i]
+}
+
+
 //------------------------------------------------------------------------------------------------------
 // depth first pass
 // All the nodes will be deleted from tlp lists and be deleted completely, if possible.
@@ -1690,13 +1776,34 @@ bool Forest::found_nonzero_child_link (const Node* node, int& link_index,
   int i;
   for (i = 0; i < node->num_leaves; ++i)
     total_children += (bool) node->leaves[i];
-
+  
   //printf ("tots=%d, ",total_children);
-
+  
   for (i = lower_limit_index; i < node->num_leaves; ++i) {        // leaves[0 ... num_leaves-1]
     if (node->leaves[i] != 0) {
       link_index = i;
       //printf ("TRUE\n");
+      return true;
+    }
+  }
+  //printf ("FALSE\n");
+  return false;
+}
+// consider only boundary nodes
+bool Forest::found_nonzero_child_link_bnd (const Node* node, int& link_index,
+					   const int& lower_limit_index, int& direction)
+{
+  // direction - 1,2,4 for x,y,z etc.
+  int i;  
+  for (i = lower_limit_index; i < node->num_leaves; ++i) {
+    // pass array leaves[0 ... num_leaves-1] through positions:
+    // 0,1,3, 7,8,10, etc for 3D
+    //direction *= 2;
+    //if (direction>=g->LEAVES+1) direction = 1;
+    if ( !(direction & ((i%g->LEAVES)+1))                  // (2D) OK for dir=1,2, 3-gives root only
+	 && (node->leaves[i] != 0) ) {
+      link_index = i;
+      //printf ("TRUE: ci=%d\n",i);
       return true;
     }
   }

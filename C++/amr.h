@@ -64,7 +64,8 @@ class Box {                      // 2-3D VTK cell
   Node* p[8];
   
   Box (Node* p0, Node* p1, Node* p2, Node* p3) {
-    p[0]=p0; p[1]=p1; p[2]=p2; p[3]=p3; }
+    p[0]=p0; p[1]=p1; p[2]=p2; p[3]=p3;
+    p[4]=0; p[5]=0; p[6]=0; p[7]=0; }
   
   Box (Node* p0, Node* p1, Node* p2, Node* p3,
        Node* p4, Node* p5, Node* p6, Node* p7) {
@@ -111,7 +112,9 @@ class AMR {
 
   inline float get_fcoord (int*, int);      // transform integer coordinates into float (for Forest::interpolate)
   //  inline std::vector< std::vector<float> >& get_xx () { return &xx; }
-  std::vector< std::vector<float> > xx;           // similar to xx FORTRAN coordinates
+  //std::vector< std::vector<float> > xx;           // similar to xx FORTRAN coordinates
+  float* xx[DIM_MAX];
+
  private:
   bool IS_BIG_ENDIAN;                       // if the system big endian
   bool COORD_INTEGER;                       // coordinates will be integer grid values
@@ -141,7 +144,7 @@ class AMR {
   void create_box_tree (const bool flag=0);
   void set_point_data (FILE*, const bool);                         // write point data
   void vtk_print_point_data (Node*, FILE*, const bool, const int);
-  inline float FloatSwap( float );
+  inline float FloatSwap( const float& );
 #ifndef NETINET_PRESENT_AMR // netinet/in.h has not been included
   inline int htonl( int );
 #endif
@@ -153,13 +156,9 @@ class AMR {
   std::vector <Record>::iterator itr;   // 1D record iterator
   void fill_record_vector ();           // 1D record writer
   
-  inline float get_coord (int*, int);             // transform integer coordinates into required format
-  //float* xx [DIM_MAX];                            // similar to xx FORTRAN coordinates
-  //int nxyz[DIM_MAX];                              // similar to nxyz
-  int* ielem;                                     // CGNS connectivity
+  inline float get_coord (const int*const, const int&);      // transform integer coordinates into required format
 
-  //void arrange_xx_tree ();              // transforms xx into xx_tree for a quick search
-
+  int* ielem;                              // CGNS connectivity
   int locate_in_array (const float&, const std::vector<float>&, const int&);
 };
 

@@ -792,6 +792,7 @@ CONTAINS
        END DO
     END DO
 
+
     !read the scl array for this time step
     ALLOCATE ( scl_rst_file(1:n_var_rst_file))  ! 04/03/2006: Oleg's change
     IF( .NOT. ASSOCIATED(scl)            ) ALLOCATE ( scl(1:n_var))  ! 04/03/2006: Oleg's change
@@ -961,6 +962,21 @@ CONTAINS
        STOP 1
     END IF
     
+!!$    OPEN(UNIT=333,FILE='rdebug'//par_rank_str)
+!!$    DO j = 1, j_lev
+!!$       DO wlt_type = MIN(j-1,1),2**dim-1
+!!$          DO face_type = 0, 3**dim - 1
+!!$             DO j_df = j, j_lev
+!!$                DO num_4=1,indx_DB(j_df,wlt_type,face_type,j)%length
+!!$                   !WRITE (333,'(4(I3,X),I4,",",I6,", ",E12.5)') j,wlt_type,face_type,j_df,num_4, &
+!!$                   WRITE (333,*) indx_DB(j_df,wlt_type,face_type,j)%p(num_4)%ixyz, &
+!!$                        u(indx_DB(j_df,wlt_type,face_type,j)%p(num_4)%i,:)
+!!$                END DO
+!!$             END DO
+!!$          END DO
+!!$       END DO
+!!$    END DO
+!!$    CLOSE(333)
 
   END SUBROUTINE read_solution_aux_1
 

@@ -24,6 +24,7 @@
 #define DB_AMR_SET_COORDINATES db_amr_set_coordinates_
 #define DB_AMR_SET_VARIABLE_NAME db_amr_set_variable_name_
 #define DB_AMR_VTK_WRITE db_amr_vtk_write_
+#define DB_COUNT_TREE_NODES db_count_tree_nodes_
 #define DB_DECLARE_GLOBALS db_declare_globals_
 #define DB_FINALIZE db_finalize_
 #define DB_GET_COORDINATES_BY_POINTER db_get_coordinates_by_pointer_
@@ -46,6 +47,7 @@
 #define DB_UPDATE_DB db_update_db_
 #define DB_UPDATE_TYPE_LEVEL db_update_type_level_
 #define DB_WRITE_AMR_COMMENT db_write_amr_comment_
+#define DB_WRITE_TREE_NODES db_write_tree_nodes_
 #define RES_OPEN res_open_
 #define RES_WRITE res_write_
 #define RES_READ res_read_
@@ -59,6 +61,7 @@
 #define DB_AMR_SET_COORDINATES db_amr_set_coordinates
 #define DB_AMR_SET_VARIABLE_NAME db_amr_set_variable_name
 #define DB_AMR_VTK_WRITE db_amr_vtk_write
+#define DB_COUNT_TREE_NODES db_count_tree_nodes
 #define DB_DECLARE_GLOBALS db_declare_globals
 #define DB_FINALIZE db_finalize
 #define DB_GET_COORDINATES_BY_POINTER db_get_coordinates_by_pointer
@@ -81,6 +84,7 @@
 #define DB_UPDATE_DB db_update_db
 #define DB_UPDATE_TYPE_LEVEL db_update_type_level
 #define DB_WRITE_AMR_COMMENT db_write_amr_comment
+#define DB_WRITE_TREE_NODES db_write_tree_nodes
 #define RES_OPEN res_open
 #define RES_WRITE res_write
 #define RES_READ res_read

@@ -76,6 +76,20 @@ extern "C" void DB_PRINT_INFO () {
 }
 
 
+/*----------------------------------------------------------------------
+  Count/write boundary nodes for the requested trees
+  tree_num      - array of (tree number, direction) pairs
+  tree_num_size - size
+  out_num       - returned array - number of nodes in each tree
+  nodes         - returned array - 1D coordinates of the boundary nodes
+  values        - returned array - function values of the boundary nodes
+  ----------------------------------------------------------------------*/
+void DB_COUNT_TREE_NODES (const int*const tree_num, const int*const tree_num_size, int* out_num) {
+  f->count_tree_nodes (tree_num, *tree_num_size, out_num, 0, 0);           // count tree nodes
+}
+void DB_WRITE_TREE_NODES (const int*const tree_num, const int*const tree_num_size, int* out_num, int* nodes, Value* values) {
+  f->count_tree_nodes (tree_num, *tree_num_size, out_num, nodes, values);  // write 1D coordinate and values
+}
 
 /*----------------------------------------------------------------------
   Return 1 if node is in the list of significant/adjacent points,
@@ -390,7 +404,10 @@ void DB_INTERPOLATE (const Value*const u, const int*const nwlt, const int*const 
 	       "has been designed for functions (not iwlt index) stored in DB\n");
       exit (1);
     }
-    ::f->interpolate ( x, f, *x_size, vars, *vars_size, amr->xx, *order );
+    
+    printf ("STOP: in DB_interpolate\n");
+    exit(1);
+    //::f->interpolate ( x, f, *x_size, vars, *vars_size, amr->xx, *order );
     break;
   case 1:
     // preprocess, then interpolate, grid assumed to be uniform
@@ -521,7 +538,7 @@ void DB_UPDATE_TYPE_LEVEL ()
 void DB_MOVE_ZERO_SIG_TO_GHO ()
 {
   int vindexmax = g->TYPES_NUM*g->J_MAX*f->f_sig.get_pow3()* g->par_size;
-  
+
   int num = 0;
   for (int vindex=0; vindex < vindexmax; ++vindex) {  // ---- 1D index in tlp vector ----
     // first elements in the list before any amendments
@@ -540,7 +557,7 @@ void DB_MOVE_ZERO_SIG_TO_GHO ()
       current_in_sig_list = next_current;
     }
   }                                                               // ---- 1D index in tlp vector ----
-  printf ("DB_move_zero_sig_to_gho: moved %d nodes\n",num);
+  //  printf ("DB_move_zero_sig_to_gho: moved %d nodes\n",num);
 }
 
 /*----------------------------------------------------------------------

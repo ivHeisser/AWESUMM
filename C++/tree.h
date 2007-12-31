@@ -288,6 +288,7 @@ class Forest
 
 
   // parallel related functions --------------
+  void count_tree_nodes (const int*const, const int, int*, int*, Value*);
   int get_proc_by_coordinates (const int[], const int) const;
   inline bool get_processor_of_the_node (const Node* const n) const
     {
@@ -300,6 +301,7 @@ class Forest
 
   int add_by_coordinates (const int[], const int, Node*&, const int&, const bool);
   P_SIZE test_by_coordinates (const int[], const int);
+  Node* get_root_by_jmax_coordinates (const int []);
   Node* get_initial_type_level_node (const int&, const int&, const int&, const int&, int*, const int&);
   Node* get_next_type_level_node (const int&, const int&, const int&, const int&, const Node*, const int&);
   void interpolate (const Value*const, Value*, const int, const int*const, const int,
@@ -348,6 +350,7 @@ class Forest
   inline Tree** get_trees () const { return trees; }
   inline int get_x_space () const { return x_space; }
   bool found_nonzero_child_link (const Node*, int&, const int&, int&);
+  bool found_nonzero_child_link_bnd (const Node*, int&, const int&, int&);
   
  private:
   const int DIM_NUM, J_MAX, J_TREE, VAL_NUM, VAL_NUM_I,

@@ -205,6 +205,9 @@ CONTAINS
     USE wlt_trns_vars             ! indx_DB
     USE db_tree_vars              ! node pointers
     USE parallel                  ! par_size
+#ifdef MULTIPROC
+    USE db_tree                   ! request_boundary_nodes()
+#endif
     INTEGER, INTENT(IN) :: n_var, &                                   ! number of variables
          prd_old(1:dim), &                                            ! *.res file periodicity
          eps_max_level, &                                             ! max level to use
@@ -215,10 +218,12 @@ CONTAINS
          ADD_DOMAIN                                                   ! add domain as integer coordinate
     INTEGER :: j, wlt_type, face_type, j_df, kk, ii, iwlt, &
          i_p(0:dim), i, xyz(1:dim), ierror, &
-         xyz_e(1:dim), j_max_to_consider, domain, proc
+         xyz_e(1:dim), j_max_to_consider, domain, proc, add_size
     REAL*8 :: f_in(1:n_var)                                           ! single node function values
     INTEGER :: lev_stat(1:j_lev), dom_stat(0:par_size-1)              ! number of points at each level, domain
     INTEGER :: i_level, i_domain                                      ! integer variables positions
+    INTEGER, POINTER :: add_coord(:)  ! 1D coord of boundary nodes from other processors
+    REAL(pr), POINTER :: add_u(:,:)   ! u value of boundary nodes from other processors (1:n_var,iwlt)
     
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_ptr                                ! C style node pointer
@@ -252,7 +257,8 @@ CONTAINS
          j_max_to_consider = MIN( j_lev, eps_max_level )
 
     
-    ! add all the significant nodes
+    ! ---------------------------------------------------------------------------------
+    ! add all the significant nodes of the current processor (stored in indx_DB)
     DO j = 1, j_max_to_consider
        DO wlt_type = MIN(j-1,1),2**dim-1
           DO face_type = 0, 3**dim - 1
@@ -268,6 +274,7 @@ CONTAINS
                    ! which lowest corner belongs to the current processor
                    
                    iwlt = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%i         ! wavelet number
+
                    IF (var_add_mode.EQ.0) &
                         f_in(1:n_var) = u(iwlt,1:n_var)
                    
@@ -299,7 +306,7 @@ CONTAINS
                       lev_stat(j) = lev_stat(j) + 1
                    END IF
                    IF (i_domain.GT.0) THEN
-                      CALL DB_get_proc_by_coordinates ( xyz, db_j_max, domain );
+                      CALL DB_get_proc_by_coordinates ( xyz, db_j_max, domain )
                       c_ptr%ival(i_domain) = domain
                       dom_stat(domain) = dom_stat(domain) + 1
                    END IF
@@ -317,15 +324,74 @@ CONTAINS
           END DO
        END DO
     END DO
-    
-    
-    PRINT *, 'aux_1: data writing to database - done'
+    ! ---------------------------------------------------------------------------------
+    ! request unknown number of boundary nodes from other processors
+#ifdef MULTIPROC
+    CALL request_boundary_nodes( add_coord, add_u, add_size, n_var, j_max_to_consider )
+#else
+    ! db_wrk and others do not have that subroutine
+    add_size = 0
+#endif
+    ! add boundary nodes to the current database
+    ! (with zero level)
+    DO iwlt=1,add_size
+       xyz(1:dim) = INT(MOD(add_coord(iwlt)-1,i_p(1:dim))/i_p(0:dim-1))          ! 3D coordinate \in [0..N-1]
+       
+       IF (var_add_mode.EQ.0) &
+            f_in(1:n_var) = add_u(1:n_var,iwlt)
+       
+       CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, id_sig, 1 )
+       
+#ifdef TREE_NODE_POINTER_STYLE_C
+       IF (var_add_mode.EQ.0) THEN
+          CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in )
+       ELSE IF (var_add_mode.EQ.1) THEN
+          CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, iwlt )
+       END IF
+!!$       IF (i_level.GT.0) THEN
+!!$          CALL DB_set_ifunction_by_pointer ( c_ptr, i_level, i_level, j )
+!!$          lev_stat(j) = lev_stat(j) + 1
+!!$       END IF
+       IF (i_domain.GT.0) THEN
+          CALL DB_get_proc_by_coordinates ( xyz, db_j_max, domain )    ! processor the node belongs to
+          CALL DB_set_ifunction_by_pointer ( c_ptr, i_domain, i_domain, domain )
+          dom_stat(domain) = dom_stat(domain) + 1
+       END IF
+#elif defined TREE_NODE_POINTER_STYLE_F
+       IF (var_add_mode.EQ.0) THEN
+          c_ptr%val(1:n_var) = f_in(1:n_var)
+       ELSE IF (var_add_mode.EQ.1) THEN
+          c_ptr%ival(1) = iwlt
+       END IF
+!!$       IF (i_level.GT.0) THEN
+!!$          c_ptr%ival(i_level) = j
+!!$          lev_stat(j) = lev_stat(j) + 1
+!!$       END IF
+       IF (i_domain.GT.0) THEN
+          CALL DB_get_proc_by_coordinates ( xyz, db_j_max, domain )
+          c_ptr%ival(i_domain) = domain
+          dom_stat(domain) = dom_stat(domain) + 1
+       END IF
+#endif
+!!$       IF ( EXPAND_DATA .AND. ANY(xyz(1:dim).EQ.0) ) THEN ! some non-periodic nodes might need to be added
+!!$          xyz_e(1:dim) = xyz(1:dim)
+!!$          CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max, var_add_mode, j, i_level, i_domain )
+!!$       END IF       
+    END DO
+    ! delete boundary nodes
+    IF (ASSOCIATED(add_coord)) DEALLOCATE( add_coord )
+    IF (ASSOCIATED(add_u)) DEALLOCATE( add_u )
+
+
+    !PRINT *, 'aux_1: data writing to database - done'
     IF (i_level.GT.0) &
          WRITE (*,'(A,I3,A,'//CHAR(ICHAR('0')+j_lev)//'I8)') &
          ' number of nodes at levels 1:', j_lev, ' is', lev_stat(1:j_lev)
     IF (i_domain.GT.0) &
          WRITE (*,'(A,I3,A,'//CHAR(ICHAR('0')+par_size)//'I8)') &
          ' number of nodes at domain 0:', par_size-1, ' is', dom_stat(0:par_size-1)
+    IF (add_size.GT.0) &
+         WRITE (*,'(" number of boundary nodes:",I8)') add_size
     
   END SUBROUTINE aux_1
   !------------------------------------------------------------------------------------------------
@@ -453,6 +519,14 @@ CONTAINS
        WRITE (*,'("    writes data as VTK files (in.0000.vtk, in.0003.vtk, in.0006.vtk)")')
        WRITE (*,'("    into the current directory for each of the input file from the directory ./res/")')
        WRITE (*,'("    (in.0000.res, in.0003.res, in.0006.res) ")')
+       WRITE (*,'("Parallel example:")')
+       WRITE (*,'("  mpirun -np 2 res2vis in.0001 out")')
+       WRITE (*,'("    each processor write its own VTK file (out.p0.vtk, out.p1.vtk)")')
+       WRITE (*,'("    each processor read its own input (in.0001.p0.res, in.0001.p1.res)")')
+       WRITE (*,'("  mpirun -np 2 res2vis res/ in. ./ 0 6 6 -t")')
+       WRITE (*,'("    two processors write: in.0000.p0.vtk, in.0000.p0.vtk, in.0000.p1.vtk, in.0006.p1.vtk")')
+       WRITE (*,'("    into the current directory for each of the input file from the directory ./res/")')
+       WRITE (*,'("    (in.0000.p0.res, in.0006.p0.res, in.0000.p1.res, in.0006.p1.res) ")')
     END IF
     CALL parallel_finalize
     STOP 1

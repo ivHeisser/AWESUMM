@@ -65,8 +65,14 @@ AMR::AMR (Forest *f_, const Global_variables *g_ ) :
       char *byte = (char *) &word;
       IS_BIG_ENDIAN = ! byte[0];
 
+      // check DIM_MAX
+      if (g->DIM_NUM > DIM_MAX) {
+	printf ("Parameter DIM_MAX=%d seems to be smaller than the dimension of the problem %d\n",DIM_MAX,g->DIM_NUM);
+	exit(1);
+      }
       // allocate coordinates
-      xx.resize(g->DIM_NUM);
+      // xx.resize(g->DIM_NUM);
+      for ( i=0; i<g->DIM_NUM; ++i) xx[i] = 0;
       break;
     }
   default:
@@ -76,8 +82,8 @@ AMR::AMR (Forest *f_, const Global_variables *g_ ) :
 
 //-----------------------------------------------------------------------------------
 AMR::~AMR () {
-  //  for (int i=0; i<g->DIM_NUM; ++i)
-  //    delete [] xx[i];
+  for (int i=0; i<g->DIM_NUM; ++i)
+    delete [] xx[i];
   if (ielem)
     delete [] ielem;
 }
@@ -93,15 +99,12 @@ void AMR::set_coord_vector (const int len_, const int dim_, const Value* xx_) {
 	     dim_,g->DIM_NUM);
     exit (1);
   }
-  xx[dim_-1].resize (len_+1);
+  
+  if (xx[dim_-1]) delete [] xx[dim_-1];
+  
+  xx[dim_-1] = new float [len_+1];
   for (int i=0; i<len_+1; ++i)
     xx[dim_-1][i] = (float) xx_[i];
-
-  //   nxyz[dim_-1] = len_+1;                   // <--> nxyz(dim) + 1
-  //   xx[dim_-1] = new float [len_+1];         // <--> xx(0:nxyz(dim))
-  //   int i;
-  //   for ( i=0; i<len_+1; ++i)
-  //     xx[dim_-1][i] = (float) xx_[i];        // set AMR::xx array
 }
 
 //-----------------------------------------------------------------------------------
@@ -121,7 +124,7 @@ void AMR::set_coord_vector (const int len_, const int dim_, const Value* xx_) {
 //-----------------------------------------------------------------------------------
 // transform integer coordinates into required format,
 // a replacement for node->ii[i] statement
-inline float AMR::get_coord (int*ii, int i) {
+inline float AMR::get_coord (const int* const ii, const int& i) {
   if (COORD_INTEGER)
     return (float) ii[i];
   else
@@ -630,7 +633,7 @@ void AMR::set_point_data_names (const int nvar, char* name) {
 
 //-----------------------------------------------------------------------------------
 // Float htonl() function
-inline float AMR::FloatSwap( float f ) {
+inline float AMR::FloatSwap( const float& f ) {
   union {
     float f;
     unsigned char b[4];
@@ -675,9 +678,13 @@ void AMR::set_cells (FILE *file, const bool binary, const int format) {
   else
     create_box_tree();                                   // create boxes, set AMR::cells
 
-//   int a=0;
-//   for ( it = final_box_list.begin (); it != final_box_list.end (); ++it, ++a );
-//   printf ("a=%d\n",a); exit(1);
+#ifdef EBUG_AMR
+  int a=0;
+  for ( it = final_box_list.begin (); it != final_box_list.end (); ++it, ++a ){
+    printf ("box: [%d %d] - [%d %d]",it->p[0]->ii[0],it->p[0]->ii[1],it->p[3]->ii[0],it->p[3]->ii[1]);
+  }
+  printf ("AMR::set_cells: a=%d\n",a); //exit(0);
+#endif  
 
   switch (format) {
   case 0:                      // VTK format
@@ -698,7 +705,7 @@ void AMR::set_cells (FILE *file, const bool binary, const int format) {
 	    0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0};
 
 	
-	if (g->DIM_NUM == 3) 
+	if (g->DIM_NUM == 3) {
 	  if (IS_TETRAHEDRA) {                              // six VTK_TETRA cells
 	    point_index [4] = P_(5);                        // for each 3D box
 	    point_index [5] = htonl(4);
@@ -735,7 +742,7 @@ void AMR::set_cells (FILE *file, const bool binary, const int format) {
 	    point_index [8] = P_(7);
 	    fwrite (point_index, sizeof(int), 9, file);
 	  }
-	else
+	} else {
 	  if (IS_TETRAHEDRA) {                             // two VTK_TRIANGLE cell
 	    point_index [0] = htonl(3);                    // for each 2D box
 	    point_index [4] = htonl(3);
@@ -746,7 +753,7 @@ void AMR::set_cells (FILE *file, const bool binary, const int format) {
 	  } else {                                         // one VTK_PIXEL cell
 	    fwrite (point_index, sizeof(int), 5, file);    // for each 2D box
 	  }
-	
+	}
 #undef P_                                                    // Some typing acceleration
 	
       }
@@ -782,7 +789,7 @@ void AMR::set_cells (FILE *file, const bool binary, const int format) {
       }
 #undef P_                                                    // Some typing acceleration
     
-    
+
     // write cell types
     {
       fprintf (file,  "\nCELL_TYPES %d\n", cells);
@@ -1024,6 +1031,10 @@ void AMR::create_box_tree (const bool flag) {
       c0c[2] = c[0]->ii[2];
       upl[2] = g->FINEST_MESH[2];
     }
+
+#ifdef EBUG_AMR
+    printf ("tree %d, tree_rank=%d, par_rank=%d\n",i,f->get_proc_by_coordinates (c0c, g->J_MAX),g->par_rank);
+#endif
     
     if ( (c0c[0] != upl[0]) &&      // node c[0]:
 	 (c0c[1] != upl[1]) &&      // 1) is not the tree root laying on the upper boundary
@@ -1031,7 +1042,6 @@ void AMR::create_box_tree (const bool flag) {
 	 //(f->get_processor_of_the_node(c[0]) == g->par_rank)             // assumes node's tlp_index set
 	 (f->get_proc_by_coordinates (c0c, g->J_MAX) == g->par_rank)       // assumes nothing
 	 ) {
-      
       
 #ifndef P_                                                   //
 #define P_(a) ( c[0]->ii[(a)] )                              // Some typing acceleration
@@ -1057,9 +1067,13 @@ void AMR::create_box_tree (const bool flag) {
 	int c3xy [2] = { c1xy[0], c2xy[1] };
 #endif
 
-	c[1] = (Node*) f->test_by_coordinates( c1xy, g->J_MAX );
-	c[2] = (Node*) f->test_by_coordinates( c2xy, g->J_MAX );
-	c[3] = (Node*) f->test_by_coordinates( c3xy, g->J_MAX );
+// 	c[1] = (Node*) f->test_by_coordinates( c1xy, g->J_MAX );
+// 	c[2] = (Node*) f->test_by_coordinates( c2xy, g->J_MAX );
+// 	c[3] = (Node*) f->test_by_coordinates( c3xy, g->J_MAX );
+	// use get_root_by_jmax_coordinates() since test_by_coordinates() returns zero for intermediate nodes
+	c[1] = f->get_root_by_jmax_coordinates( c1xy );
+	c[2] = f->get_root_by_jmax_coordinates( c2xy );
+	c[3] = f->get_root_by_jmax_coordinates( c3xy );
 	if (IS_TETRAHEDRA)
 	  AMR::cells += 2;
 	else
@@ -1067,7 +1081,10 @@ void AMR::create_box_tree (const bool flag) {
 	
 	box_list.push_front ( Box(c[0],c[1],c[2],c[3]) );
 #ifdef EBUG_AMR
-	printf ( "root box (%d %d ) - \n",c[0]->ii[0],c[0]->ii[1]);
+	printf ( "root box [%x %x %x %x]\n",c[0],c[1], c[2],c[3]);
+	printf ("\t(%d %d)(%d %d)(%d %d)(%d %d)\n",c[0]->ii[0],c[0]->ii[1], 
+		c1xy[0],c1xy[1], c2xy[0],c2xy[1], c3xy[0],c3xy[1] );
+	//printf ( "root box (%d %d ) - \n",c[0]->ii[0],c[0]->ii[1]);
 #endif
       } else {
 	
@@ -1123,6 +1140,8 @@ void AMR::create_box_tree (const bool flag) {
       
     }
   }
+  
+
   
   //   for (it = box_list.begin (); it != box_list.end (); ++it)
   //     printf ( "box (%d %d %d)",it->p[0]->ii[0],it->p[0]->ii[1],it->p[0]->ii[2] );
@@ -1487,6 +1506,7 @@ void AMR::create_box_tree (const bool flag) {
   //     it++;
   //   }
   final_box_list.splice ( final_box_list.end(), box_list );
+
 }
 
 //-----------------------------------------------------------------------------------
@@ -1534,30 +1554,35 @@ void AMR::set_points_plot3d (const int action_flag, float*xyz, float*var, Node**
     path_node   [0] = (f->get_trees())[si]->get_root();
     path_cindex [0] = 0;
     Node *node = path_node [0];
-    switch (action_flag) {
-    case 0:
-      node->vid = size;                   // set node's VTK point number
-      size++;                             // count that point
-      break;
-    case 1:
-      xyz [node->vid]           = get_coord ( node->ii,0 );     // write coordinates
-      xyz [node->vid+size]      = get_coord ( node->ii,1 );
-      if (g->DIM_NUM == 3)
-	xyz [node->vid+size+size] = get_coord ( node->ii,2 );
-      
-      int i;
-      for ( i=0; i<g->VAL_NUM; ++i)                     // write variables
-	var [node->vid + size*i] = node->val[i];
-      for ( i=0; i<g->VAL_NUM_I; ++i)
-	var [node->vid + size*(i+g->VAL_NUM)] = (float) node->ival[i];
-      break;
-    case 2:
-      nodes [node->vid] = node;
-      break;
-    case 3:
-      inodes [node->vid] = node->ival[IWLT_I_P]; // iwlt stored as an integer variable
-      break;
+
+    // added in order to count only significant tree roots
+    if ( ( node->id & significant_id )||( node->id & id_of_added_amr ) ) {
+      switch (action_flag) {
+      case 0:
+	node->vid = size;                   // set node's VTK point number
+	size++;                             // count that point
+	break;
+      case 1:
+	xyz [node->vid]           = get_coord ( node->ii,0 );     // write coordinates
+	xyz [node->vid+size]      = get_coord ( node->ii,1 );
+	if (g->DIM_NUM == 3)
+	  xyz [node->vid+size+size] = get_coord ( node->ii,2 );
+	
+	int i;
+	for ( i=0; i<g->VAL_NUM; ++i)                     // write variables
+	  var [node->vid + size*i] = node->val[i];
+	for ( i=0; i<g->VAL_NUM_I; ++i)
+	  var [node->vid + size*(i+g->VAL_NUM)] = (float) node->ival[i];
+	break;
+      case 2:
+	nodes [node->vid] = node;
+	break;
+      case 3:
+	inodes [node->vid] = node->ival[IWLT_I_P]; // iwlt stored as an integer variable
+	break;
+      }
     }
+
     while (true) {
       int ilow = path_cindex [main_index];
       int ci;
@@ -1646,13 +1671,16 @@ void AMR::set_points (FILE *file, const bool binary, const int val_index) {
     path_node   [0] = (f->get_trees())[si]->get_root();
     path_cindex [0] = 0;
     Node *node = path_node [0];
-    if ( val_index < 0 ) {
-      node->vid = size;                   // set node's VTK point number
-      size++;                             // count that point
-      vtk_print_point (node,file,binary); // print this point to VTK file
-      
-    } else                                // print point's data to VTK file
-      vtk_print_point_data (node,file,binary,val_index);
+
+    // added in order to count only significant tree roots
+    if ( ( node->id & significant_id )||( node->id & id_of_added_amr ) ) {
+      if ( val_index < 0 ) {
+	node->vid = size;                   // set node's VTK point number
+	size++;                             // count that point
+	vtk_print_point (node,file,binary); // print this point to VTK file
+      } else                                // print point's data to VTK file
+	vtk_print_point_data (node,file,binary,val_index);
+    }
     
     while (true) {
       int ilow = path_cindex [main_index];
@@ -1815,7 +1843,9 @@ void AMR::fill_record_vector () {
       path_node   [0] = (f->get_trees())[si]->get_root();
       path_cindex [0] = 0;
       Node *node = path_node [0];
-      {
+
+      // added in order to count only significant tree roots
+      if ( ( node->id & significant_id )||( node->id & id_of_added_amr ) ) {
 	rec.push_back (Record (node->ii[0],node));
       }
       
