@@ -309,7 +309,8 @@ MODULE user_case
   INTEGER n_var_modSij    ! location of modulus of Sij
   INTEGER n_var_modVel     ! location of velocity magnitude
 
-  LOGICAL   :: adaptMagVort, adaptNormS, adaptMagVel
+  LOGICAL :: adaptMagVort, adaptNormS, adaptMagVel
+  LOGICAL ::  saveMagVort, saveNormS
 
   REAL (pr) :: Cf
 
@@ -356,11 +357,11 @@ CONTAINS
 
     n_var_pressure  = n_integrated + 1 !pressure
 
-    IF( adaptMagVort ) THEN
+    IF( adaptMagVort .or. saveMagVort ) THEN
        n_var_additional = n_var_additional +1
        n_var_modvort    = n_integrated + n_var_additional ! (wi.wi)^0.5vorticity magnitude
     END IF
-    IF( adaptNormS ) THEN
+    IF( adaptNormS .OR. saveNormS) THEN
        n_var_additional = n_var_additional +1
        n_var_modSij     = n_integrated + n_var_additional ! (SijSij)^0.5
     END IF
@@ -388,8 +389,8 @@ CONTAINS
     IF( dim >= 2 ) WRITE (u_variable_names(2), u_variable_names_fmt) 'Velocity_v_@t  '
     IF( dim >= 3 ) WRITE (u_variable_names(3), u_variable_names_fmt) 'Velocity_w_@t  '
     WRITE (u_variable_names(n_var_pressure), u_variable_names_fmt) 'Pressure  '
-    IF( adaptMagVort ) WRITE (u_variable_names(n_var_modvort), u_variable_names_fmt) '|Wij|  '
-    IF( adaptNormS )   WRITE (u_variable_names(n_var_modSij), u_variable_names_fmt)  '|Sij|  '
+    IF( adaptMagVort .OR. saveMagVort) WRITE (u_variable_names(n_var_modvort), u_variable_names_fmt) '|Wij|  '
+    IF( adaptNormS .OR. saveNormS)   WRITE (u_variable_names(n_var_modSij), u_variable_names_fmt)  '|Sij|  '
     !
     ! setup logical variable mapping arrays
     ! This defined which variables are used for adaptation, Which need to be interpololated to the new grid at 
@@ -416,6 +417,8 @@ CONTAINS
     n_var_interpolate(1:n_var_pressure,0) = .TRUE. 
     n_var_interpolate(1:n_var_pressure,1) = .TRUE. 
 
+    IF( saveMagVort ) n_var_interpolate(n_var_modvort,:) = .TRUE. 
+    IF( saveNormS )   n_var_interpolate(n_var_modSij,:) = .TRUE.
     !
     ! setup which components we have an exact solution for
 
@@ -436,6 +439,9 @@ CONTAINS
     !
     n_var_save(1:n_var_pressure) = .TRUE. ! save all for restarting code
 
+    IF( saveMagVort ) n_var_save(n_var_modvort)  = .TRUE.
+    IF( saveNormS )   n_var_save(n_var_modSij)  = .TRUE.
+    
     !
     !--Time level counters for NS integration
     !   Used for integration meth2
@@ -494,6 +500,14 @@ CONTAINS
 
    call input_logical ('adaptMagVel',adaptMagVel,'stop', &
        '  adaptMagVel, Adapt on the magnitude of velocity')
+
+   saveMagVort = .FALSE.
+   call input_logical ('saveMagVort',saveMagVort,'default', &
+       '  if .TRUE. adds and saves magnitude of vorticity')
+
+   saveNormS = .FALSE.
+   call input_logical ('saveNormS',saveNormS,'default', &
+       '  if .TRUE. adds and saves magnitude of strain rate')
 
    Cf = 0.0_pr
    call input_real ('Cf',Cf,'default', &
@@ -554,7 +568,7 @@ CONTAINS
        !
 	   ! Modify appropriate values
        ! 
-       u(:,n_var_pressure) = 1.0_pr
+       !u(:,n_var_pressure) = 1.0_pr
     ELSE !initialization from random field
        CALL randspecU(iter)
        u(:,n_var_pressure) = 0.0_pr
@@ -836,7 +850,7 @@ CONTAINS
     REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ng,dim)     :: dp
 
-    !PRINT *,'user_rhs MINMAX(p) ', MINVAL( p), MAXVAL(dp)
+   !PRINT *,'user_rhs MINMAX(p) ', MINVAL( p), MAXVAL(dp)
      dp(1:ng,1:dim) = grad (p, ng, j_lev, meth+2)
 
     !PRINT *,'user_rhs MINMAX(dp) ', MINVAL( dp), MAXVAL(dp)
@@ -854,7 +868,7 @@ CONTAINS
           shift=(ie-1)*ng
           !CALL c_diff_fast(u_integrated(shift+1:shift+ng), du, d2u, j_lev, ng, 1, 11, 1, 1, 1)
           user_rhs(shift+1:shift+ng) = - (u_integrated(:,1)+Umn(1))*du(ie,:,1) - &
-               (u_integrated(:,2)+Umn(2))*du(ie,:,2) + nu*SUM(d2u(ie,:,:),2) - dp(:,ie) + Cf*u_integrated(:,ie)
+               (u_integrated(:,2)+Umn(2))*du(ie,:,2) + nu*SUM(d2u(ie,:,:),2) - dp(:,ie)
        END DO
     ELSE IF (dim==3) THEN
        DO ie = 1, 3
@@ -937,8 +951,7 @@ END FUNCTION user_rhs
                nu*SUM(d2u(ie,:,:),2)
 
           !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
-          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - u(:,1)*du(ne+ie,:,1) - u(:,2)*du(ne+ie,:,2) &
-                              + Cf*u(:,ie)
+          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - u(:,1)*du(ne+ie,:,1) - u(:,2)*du(ne+ie,:,2)
        END DO
     ELSE IF (dim==3) THEN
        DO ie = 1, 3
@@ -988,7 +1001,7 @@ END FUNCTION user_rhs
 
           !CALL c_diff_diag(u(shift+1:shift+ng), du, d2u, j_lev, ng, meth, meth, 11)
           user_Drhs_diag(shift+1:shift+ng) = - (u_prev_timestep(1:ng)+Umn(1))*du(:,1) -&
-               (u_prev_timestep(ng+1:2*ng)+Umn(2))*du(:,2) + nu*SUM(d2u,2) + Cf
+               (u_prev_timestep(ng+1:2*ng)+Umn(2))*du(:,2) + nu*SUM(d2u,2)
 
           !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
           user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie,:,ie)
@@ -1000,10 +1013,10 @@ END FUNCTION user_rhs
           !CALL c_diff_diag(u(shift+1:shift+ng), du, d2u, j_lev, ng, meth, meth, 11)
           user_Drhs_diag(shift+1:shift+ng) = - (u_prev_timestep(1:ng)+Umn(1))*du(:,1) -&
                (u_prev_timestep(ng+1:2*ng)+Umn(2))*du(:,2) - &
-               (u_prev_timestep(2*ng+1:3*ng)+Umn(3))*du(:,3) + nu*SUM(d2u,2) + Cf
+               (u_prev_timestep(2*ng+1:3*ng)+Umn(3))*du(:,3) + nu*SUM(d2u,2)
 
           !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
-          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie,:,ie)
+          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie,:,ie) + Cf
 
        END DO
        IF(sgsmodel /= 0) CALL SGS_Drhs_diag (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
@@ -1031,6 +1044,7 @@ END FUNCTION user_rhs
 !    USE misc_vars
 !    USE fft_module
 !    USE spectra_module
+    USE wlt_vars
     USE vector_util_mod
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
@@ -1046,7 +1060,7 @@ END FUNCTION user_rhs
     REAL (pr), DIMENSION (1:nwlt,6) :: S_ij 
     REAL (pr), DIMENSION (1:nwlt) :: Smod 
     REAL (pr) :: resolved_diss_av, KE_av, Cf0
-    REAL (pr) :: lambda, uprime, duprime, Ret, t_eddy_turnover
+    REAL (pr) :: lambda, uprime, duprime, Ret, t_eddy_turnover, eta
 	REAL (pr), DIMENSION (nwlt,2) :: utst
     REAL (pr), DIMENSION (1:nwlt,dim) :: dv, d2v
     
@@ -1071,15 +1085,17 @@ END FUNCTION user_rhs
     lambda = uprime/duprime
     Ret = uprime * lambda / nu
     t_eddy_turnover = uprime**2/resolved_diss_av
-
+    eta = (nu**3/resolved_diss_av)**0.25_pr
     Cf0= 0.5*resolved_diss_av/KE_av
     WRITE(*,'(" ")')
     WRITE(*,'("****************** Turbulence Statistics on the Fly *******************")')
-    WRITE(*,'("*  Re_taylor=",E12.5," t_eddy_turnover=",E12.5," t=",E12.5," *")') Ret,t_eddy_turnover,t
+    WRITE(*,'("*  Re_taylor=",E12.5," eta/h=",E12.5,25x," *")') &
+                  Ret,eta/maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr))
+    WRITE(*,'("*  t_eddy_turnover=",E12.5," t=",E12.5,23x," *")') &
+                  t_eddy_turnover,t
     WRITE(*,'("*  <DISS>=",E12.5," <KE>=",E12.5," <Cf>=",E12.5,12x,"*")') resolved_diss_av, KE_av, Cf0
     WRITE(*,'("***********************************************************************")')
     WRITE(*,'(" ")')
-    PRINT *, 'Re_taylor=',Ret
 
   END SUBROUTINE user_stats
 
@@ -1113,13 +1129,13 @@ END FUNCTION user_rhs
     IMPLICIT NONE
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
-    REAL(pr) tmp(nwlt,6) !tmp for vorticity
+    REAL(pr) tmp(nwlt,2*dim) !tmp for vorticity
 
     
-    IF( flag == 1 ) THEN ! only in main time int loop, not initial adaptation
+    IF( flag == 1 .OR. adaptMagVort .OR. saveMagVort .OR. adaptNormS .OR. saveNormS) THEN ! only in main time int loop, not initial adaptation
        ! Calculate the magnitude vorticity
-       IF( adaptMagVort ) THEN 
-          CALL cal_vort (u(:,n0:n0+dim-1), tmp(:,1:3), nwlt)
+       IF( adaptMagVort .OR. saveMagVort ) THEN 
+          CALL cal_vort (u(:,n0:n0+dim-1), tmp(:,1:dim), nwlt)
           u(:,n_var_modvort) = SQRT(tmp(:,1)**2.0_pr + tmp(:,2)**2.0_pr + tmp(:,3)**2.0_pr )
        END IF
 
@@ -1130,8 +1146,9 @@ END FUNCTION user_rhs
        ! s(:,4) = s_12
        ! s(:,5) = s_13
        ! s(:,6) = s_23
-       IF( adaptNormS ) THEN
-          CALL Sij( u(:,1:dim) ,nwlt, tmp(:,1:6), u(:,n_var_modSij), .TRUE. )
+
+       IF( adaptNormS .OR. saveNormS) THEN
+          CALL Sij( u(:,1:dim) ,nwlt, tmp(:,1:2*dim), u(:,n_var_modSij), .TRUE. )
        END IF
 
        ! Calculate the magnitude of velocity
@@ -1164,10 +1181,10 @@ END FUNCTION user_rhs
   ! Note the order of the components in the scl array
   ! correspond to u_tn, v_tn, w_tn, u_tn-1, v_tn-1, w_tn-1, u_tn-2, v_tn-2, w_tn-2
   ! 
-  SUBROUTINE user_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
+  SUBROUTINE user_scales(flag, use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
        scl, scl_fltwt) !add
     IMPLICIT NONE
-	INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
+    INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
     LOGICAL , INTENT(INOUT) :: use_default
     INTEGER, INTENT (IN) :: nlocal, ne_local
     REAL (pr), DIMENSION (1:nlocal,1:ne_local), INTENT (IN) :: u_loc
