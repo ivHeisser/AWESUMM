@@ -36,6 +36,10 @@ MODULE user_case
   !  REAL(pr)  :: xp
 
   LOGICAL :: divgrad
+
+  ! debug flag to be read from .inp file to test database independent interpolation
+  LOGICAL, PRIVATE :: test_interpolate
+
 CONTAINS
 
   !
@@ -187,6 +191,10 @@ CONTAINS
 !!$
 !!$   call input_logical ('clip_Cs', clip_Cs, 'stop', &
 !!$       ' clip_Cs ! clip Cs if true')
+    
+    test_interpolate = .FALSE.
+    call input_logical ('debug_test_interpolation',test_interpolate,'default', &
+         ' test database independent interpolation inside usercase')
 
   END SUBROUTINE  user_read_input
 
@@ -336,6 +344,7 @@ CONTAINS
             + (xp(:,1)**2/nu_loc(1)**2+xp(:,2)**2/nu_loc(2)**2+xp(:,3)**2/nu_loc(3)**2-1.0_pr/nu_loc(1)-1.0_pr/nu_loc(2)-1.0_pr/nu_loc(3) ) &
             * exp(-0.5_pr*( xp(:,1)**2/nu_loc(1) + xp(:,2)**2/nu_loc(2)  + xp(:,3)**2/nu_loc(3)) ) 
     END IF
+
     !--------- Dirichlet boundary conditions -------------------- 
     IF(Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0)) THEN
        nb = Nwlt_lev(j_lev,0)
@@ -350,8 +359,6 @@ CONTAINS
                + exp(-0.5_pr*( xp(nb+1:nlocal,1)**2/nu_loc(1)+xp(nb+1:nlocal,2)**2/nu_loc(2)+xp(nb+1:nlocal,3)**2/nu_loc(3) ) )
        END IF
     END IF
-
-
 
     CALL Linsolve (u(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_u)  !
     !PRINT *, 'u=',u(:,1:ne_local), 'f=',f(:,1:ne_local) , 'nlocal=', nlocal, 'ne_local=',ne_local
@@ -638,9 +645,9 @@ CONTAINS
 !!$       CALL c_diff_fast (x(:,2)**2, du, d2u, jlev, nlocal, meth, 01, ne_local, 1, ne_local)
 !!$       PRINT *,'Laplace ', MINVAL(ABS(d2u(1,:,2))), MAXVAL(ABS(d2u(1,:,2))), SQRT(SUM(ABS(d2u(1,:,2))*ABS(d2u(1,:,2))))!TESTDG
 !!$       PAUSE
+   
        CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 01, ne_local, 1, ne_local)
     END IF
-
     DO ie = 1, ne_local
        shift=(ie-1)*nlocal
 
@@ -701,9 +708,10 @@ CONTAINS
   END FUNCTION Laplace
 
   FUNCTION Laplace_diag (jlev,  nlocal, ne_local, meth)
+    USE precision
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
-    REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace_diag
+    REAL (pr), DIMENSION (1:nlocal*ne_local) :: Laplace_diag
 
     INTEGER :: i, ii, ie, shift, meth1, meth2
     REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
@@ -724,13 +732,12 @@ CONTAINS
           !ERROR while entering the subroutine'
           CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 11)
        END IF
-!!$       PRINT *, 'du=',du
-!!$       PRINT *, 'd2u=',d2u
-!!$       STOP 'in Laplace_diag'
-
-       Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = d2u(1:Nwlt_lev(jlev,0),1) + d2u(1:Nwlt_lev(jlev,0),2)
-       IF (dim==3) Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = &
-            Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0))+d2u(1:Nwlt_lev(jlev,0),3)
+       
+       Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = d2u(1:Nwlt_lev(jlev,0),1)
+       DO i=2,dim
+          Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = &
+               Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) + d2u(1:Nwlt_lev(jlev,0),i)
+       END DO
 
        !--Boundary points
        i_p_face(0) = 1
@@ -955,6 +962,10 @@ CONTAINS
     INTEGER , INTENT (IN) :: startup_flag
     INTEGER , INTENT (IN) :: j_mn 
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
+
+    ! debug: test database independent interpolation
+    IF (test_interpolate) CALL user_interpolate (u)
+
   END SUBROUTINE user_stats
 
   !
@@ -1134,4 +1145,98 @@ CONTAINS
 
   END FUNCTION user_sound_speed
 
+
+
+  !-----------------------------------------------------------------------------------
+  SUBROUTINE user_interpolate ( u )
+    ! This is an example of database independent interpolation subroutine usage;
+    ! predefined number of points and stack allocation has been used for that example
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt, n_var), INTENT (IN) :: u
+    REAL (pr), DIMENSION (n_var, nwlt, dim) :: du, d2u
+    INTEGER, PARAMETER :: x_size = 50000                  ! number of points to interpolate into
+    REAL(pr) :: points(dim,x_size)
+    INTEGER :: var(1:n_var)                           ! interpolate for all variables
+    REAL (pr) :: res(1:n_var,1:x_size)                ! result of the interpolation
+    INTEGER :: i, j, interpolation_order, var_size
+    LOGICAL, SAVE :: BEEN_HERE = .FALSE.              ! file initialization flag
+    INTEGER, PARAMETER :: iunit = 91                  ! ...
+    CHARACTER*(*), PARAMETER :: filename = 'int.agr'  ! ...
+    INTEGER, SAVE :: set_counter = 0
+    REAL(pr), PARAMETER :: MARGIN = 0.3_pr            ! margin
+    REAL (4)  :: t0(0:2), t1(0:2)
+
+    ! set output file for debugging
+    IF (BEEN_HERE) THEN
+       ! open file for appending
+       OPEN (UNIT=iunit, FILE=filename, FORM='formatted', STATUS='old', POSITION='append', ERR=1)
+    ELSE
+       ! create new file
+       ! and write XMGR header
+       OPEN (UNIT=iunit, FILE=filename, FORM='formatted', STATUS='unknown', ERR=1)
+       WRITE (iunit,'("@g0 hidden false")')
+       BEEN_HERE = .TRUE.
+    END IF
+
+    
+    ! compute first derivatives to be passed to interpolate()
+    ! for 2.5 order interpolation
+    CALL c_diff_fast (u, du, d2u, j_lev, nwlt, HIGH_ORDER, 10, n_var, 1, n_var)
+    DO i=1,n_var
+       WRITE (*,'("   MAXVAL(ABS(u(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
+       WRITE (*,'("   MAXVAL(ABS(du(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(du(i,1:nwlt,1:dim)))
+    END DO
+    
+
+    ! interpolate for all n_var variables,
+    ! set var_size and var(:) respectively
+    var_size = n_var
+    DO i=1,n_var
+       var(i) = i
+    END DO
+
+
+    ! predefine points to interpolate into
+    ! diagonal has been used for that example
+    DO i=1,x_size
+       DO j=1,dim ! xx(0:nxyz(:),1:dim)
+          points(j,i) = MARGIN + xx(0,j) + (xx(nxyz(j),j) - xx(0,j) - 2*MARGIN)*(i-1)/(1.0*(x_size-1))
+       END DO
+    END DO
+
+
+    ! perform interpolation for different orders
+    ! and write XMGR file ordered by the first coordinate
+    DO interpolation_order = 0,2
+       CALL CPU_TIME( t0(interpolation_order) )
+       CALL interpolate( u, du, nwlt, n_var, &
+            x_size, points, interpolation_order, var_size, var, res )
+       CALL CPU_TIME( t1(interpolation_order) )
+       DO j=1, n_var
+          DO i=1,x_size
+             WRITE (iunit,'(2(E12.5,X))') points(1,i), res(j,i)
+          END DO
+          WRITE (iunit,'("&")')
+       END DO
+    END DO
+    set_counter = set_counter + 1
+    
+    
+    ! close XMGR file
+    CLOSE (iunit)
+    WRITE (*, '("   DEBUG: 0,1,3 order interpolation sets written ",I5," times")') set_counter
+    DO interpolation_order = 0,2
+       WRITE (*, '("CALL interpolate (USING CPU_TIME) = ", es12.5)') t1(interpolation_order) - t0(interpolation_order)
+    END DO
+    PAUSE
+    
+    
+    ! error handling
+    RETURN
+1   PRINT *, 'ERROR while opening file:', filename
+    STOP 'in user_interpolate'
+    
+  END SUBROUTINE user_interpolate
+  
+  
 END MODULE user_case

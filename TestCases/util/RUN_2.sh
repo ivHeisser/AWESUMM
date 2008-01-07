@@ -84,16 +84,26 @@ if [ "$DO_RUN_2" = "yes" ]; then
 	if [ -s results/${cn}_${da}.RUNTEST.output ]; then
 	    echo -e "  [SKIPPED]\trun:           ${da}\t > results/...RUNTEST.output"
 	else
-	    ./wlt_3d_${da}_${cn}.out results/${cn}_${da}.inp > results/${cn}_${da}.RUNTEST.output
-	    print_status $? "run:           ${da}\t > results/...RUNTEST.output"
+	    if [ -s ./wlt_3d_${da}_${cn}.out -a -f results/${cn}_${da}.inp ]; then
+		time ./wlt_3d_${da}_${cn}.out results/${cn}_${da}.inp > results/${cn}_${da}.RUNTEST.output
+		ps=$?
+	    else
+		ps=1
+	    fi
+	    print_status $ps "run:           ${da}\t > results/...RUNTEST.output"
 	fi
 	
 	if [ "$DO_RESTART_2" = "yes" ]; then
 	if [ -s results/${cn}_${da}_restart.RUNTEST.output ]; then
 	    echo -e "  [SKIPPED]\trestart:       ${da}\t > results/...restart.RUNTEST.output"
 	else
-	    ./wlt_3d_${da}_${cn}.out results/${cn}_${da}_restart.inp > results/${cn}_${da}_restart.RUNTEST.output
-	    print_status $? "restart:       ${da}\t > results/...restart.RUNTEST.output"
+	    if [ -s ./wlt_3d_${da}_${cn}.out -a -f results/${cn}_${da}_restart.inp ]; then
+		./wlt_3d_${da}_${cn}.out results/${cn}_${da}_restart.inp > results/${cn}_${da}_restart.RUNTEST.output
+		ps=$?
+	    else
+		ps=1
+	    fi
+	    print_status $ps "restart:       ${da}\t > results/...restart.RUNTEST.output"
 	fi
 	fi
 	
@@ -101,8 +111,13 @@ if [ "$DO_RUN_2" = "yes" ]; then
 	if [ -s results/${cn}_${da}_IC_as_restart.RUNTEST.output ]; then
 	    echo -e "  [SKIPPED]\trestart as IC: ${da}\t > results/...IC_as_restart.RUNTEST.output"
 	else
-	    ./wlt_3d_${da}_${cn}.out results/${cn}_${da}_IC_as_restart.inp > results/${cn}_${da}_IC_as_restart.RUNTEST.output
-	    print_status $? "restart as IC: ${da}\t > results/...IC_as_restart.RUNTEST.output"
+	    if [ -s ./wlt_3d_${da}_${cn}.out -a -f results/${cn}_${da}_IC_as_restart.inp ]; then
+		./wlt_3d_${da}_${cn}.out results/${cn}_${da}_IC_as_restart.inp > results/${cn}_${da}_IC_as_restart.RUNTEST.output
+		ps=$?
+	    else
+		ps=1
+	    fi
+	    print_status $ps "restart as IC: ${da}\t > results/...IC_as_restart.RUNTEST.output"
 	fi
 	fi
 	
