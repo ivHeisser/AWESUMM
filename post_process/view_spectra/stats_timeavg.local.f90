@@ -1,0 +1,90 @@
+MODULE time_average
+
+CONTAINS
+  SUBROUTINE spectra_avg    
+  USE precision
+  USE io_3D
+  USE misc_vars
+  USE io_3D_vars
+  USE input_file_reader
+
+  IMPLICIT NONE
+ 
+  INTEGER :: Nit, k, it, s0, status
+  INTEGER :: Kmax, begin_station_num, end_station_num  
+  INTEGER, DIMENSION(:), ALLOCATABLE :: Kmax_arr
+  REAL (pr) :: s1, s2
+  REAL(pr), DIMENSION(:,:), ALLOCATABLE :: spectra
+  CHARACTER(LEN=FILE_NUM_LEN) :: file_num_str  
+    
+    
+    ! READ ARGUMENTS from stdin
+    !----------- inputs
+    CALL read_command_line_input
+    
+    call start_reader(TRIM(file_name))      ! initialize general file reader
+    
+    call input_string ('file_name',file_gen,'stop', &
+         '  base file name')
+    
+    call input_integer ('Kmax',Kmax,'stop', &
+           '  maximum wavenumber for which spectrum is computed')
+ 
+    call input_integer ('begin_station_num',begin_station_num,'stop', &
+         '  begin_station_num')
+    
+    call input_integer ('end_station_num',end_station_num,'stop', &
+         '  end_station_num')
+
+	Nit = end_station_num-begin_station_num+1
+	ALLOCATE(Kmax_arr(Nit))
+    
+   DO it = begin_station_num, end_station_num
+	  WRITE(file_num_str,FILE_NUM_FMT) it  
+      OPEN(1,file='results/'//TRIM(file_gen)//'.'//file_num_str//'.spectra',STATUS='OLD')
+ 
+      READ(1,*)  
+      k=0
+      status = 0
+      DO WHILE( status == 0 )
+          read(1,*, IOSTAT = status) s0, s1, s2
+          IF (status == 0) k = k+1 
+      END DO
+	  Kmax_arr(it-begin_station_num+1) = k
+      CLOSE(1)
+    END DO
+    Kmax = MAX(Kmax,MAXVAL(Kmax_arr))
+	ALLOCATE(spectra(Kmax,2))
+    spectra(:,:) = 0.0
+    
+    DO it = begin_station_num, end_station_num
+	  WRITE(file_num_str,FILE_NUM_FMT) it  
+      OPEN(1,file='results/'//TRIM(file_gen)//'.'//file_num_str//'.spectra',STATUS='OLD')
+ 
+      READ(1,'(A256)') file_name 
+      DO k=1, Kmax_arr(it-begin_station_num+1)
+          read(1,*) s0, s1, s2
+          spectra(k,1) = spectra(k,1) + s1
+          spectra(k,2) = spectra(k,2) + s2
+      END DO
+      CLOSE(1)
+    END DO
+   
+    OPEN(1,file='results/'//TRIM(file_gen)//'.avg.spectra',STATUS='UNKNOWN')
+    WRITE(1,*) TRIM(file_name)
+    DO k = 1, Kmax
+       WRITE (1,*) k,' ',spectra(k,1)/REAL(Nit,pr),' ',spectra(k,2)/REAL(Nit,pr)
+    END DO
+    CLOSE(1)
+    
+    
+  END SUBROUTINE spectra_avg
+  
+END MODULE time_average
+
+
+PROGRAM averages
+  USE time_average
+  CALL spectra_avg
+END PROGRAM averages
+
