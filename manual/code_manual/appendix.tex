@@ -91,14 +91,15 @@ may need to be installed to fully utilize capabilities of the code,
 e.g. HDF, CGNS, or LAPACK libraries.
 
 \subsubsection{PC/Linux, gcc, icc, ifort}
-A typical machine specific file is makefile.scales.colorado.edu.
+A typical machine specific file is makefile.ifort\_icc.32, where
+name extensions indicate compilers and machine architecture (32 or 64 bit).
 Problems might occur with C and Fortran linking. A correct library has to be
 provided as \verb|LINKLIB|. It can be something like /usr/lib/libstdc++.so.5,
 or similar, depending on the system/compiler. Additionally, Fortran compiler
 has to be informed not to attach underscores to the function names.
 
 \subsubsection{IBM Power4/AIX, xlc, xlf}
-A typical machine specific file is makefile.regatta.msi.umn.edu
+A typical machine specific file is makefile.ifort\_gcc.64
 In addition to providing a correct library for linking
 C and Fortran functions and dealing with underscores a special flag
 \verb|-DDATABASE_INTERFACE_LOWERCASE| might need to be used.

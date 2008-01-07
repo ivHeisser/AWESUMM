@@ -4,7 +4,7 @@ MODULE fft_util
 ! this module  has routines related to the fft that are not library specific
 !
     USE PRECISION
-	USE debug_vars
+    USE debug_vars
     USE wlt_vars
     USE fft_module
 
@@ -52,9 +52,9 @@ CONTAINS
 SUBROUTINE div_free_proj(u,v,w,u_out,v_out,w_out)
     IMPLICIT NONE
 
-    REAL*8 u(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),v(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),w(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
-    REAL*8 u_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),v_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),w_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
-    REAL*8 ksq
+    REAL(8) u(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),v(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),w(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
+    REAL(8) u_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),v_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),w_out(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
+    REAL(8) ksq
    INTEGER i,j,k
 
 !$OMP PARALLEL DO SHARED(u,v,w,fac1,fac2,fac3) PRIVATE(i,j,k,ksq)
@@ -91,9 +91,9 @@ END SUBROUTINE div_free_proj
 SUBROUTINE div_free_proj_ip(u,v,w)
     IMPLICIT NONE
 
-    REAL*8 u(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),v(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),w(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
-    REAL*8 utmp,vtmp,wtmp
-    REAL*8 ksq
+    REAL(8) u(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),v(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1),w(nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
+    REAL(8) utmp,vtmp,wtmp
+    REAL(8) ksq
    INTEGER i,j,k
 
 !$OMP PARALLEL DO SHARED(u,v,w,fac1,fac2,fac3) PRIVATE(i,j,k,ksq,utmp,vtmp,wtmp)
@@ -130,9 +130,9 @@ END SUBROUTINE div_free_proj_ip
 SUBROUTINE div_free_proj_fld_ip(u)
     IMPLICIT NONE
 
-    REAL*8 u(1:3,nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
-    REAL*8 utmp,vtmp,wtmp
-    REAL*8 ksq
+    REAL(8) u(1:3,nxyz(1)+2,nxyz(2)+1,nxyz(3)+1)
+    REAL(8) utmp,vtmp,wtmp
+    REAL(8) ksq
    INTEGER i,j,k
 print*,'nxyz in div_free_proj_fld_ip ', nxyz
 
