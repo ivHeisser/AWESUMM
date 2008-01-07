@@ -10,24 +10,33 @@ First,
            and the main directory makefile
 
 To compile the code,
-	gmake  DB=[database]  CASE=[casename]  [target]
+	gmake  DB=[database]  CASE=[casename] [target] \
+	       [MP=1] [CASEMAKE=1]
 	1) the appropriate databases to use:
 		db_wrk
 		db_lines
+		db_tree
+		db_tree1		! not currently supported due
+		db_treef (wlt_3d ONLY)	! to the parallel code development
 	2) the appropriate cases to use:
 		TestCases/SmallVortexArrayTest1/case_small_vortex_array
 		TestCases/EllipticTest1/case_elliptic_poisson
 		TestCases/channel_incompressible/case_channel_incompressible
 		TestCases/channel_compressible/channel_compressible
 		...
-	3) the appropriate targets;
+	3) the appropriate targets:
 		wlt_3d
 		inter
 		convert
 		spectrum
 		spectrum_adaptive
 		vis
+		int
 		...
+	4) define MP to compile multiple processor MPI code
+
+	5) define CASEMAKE to include makefile.case_specific from CASE directiry
+	   into the main makefile
 
 To clean the object files only,
 	gmake clean

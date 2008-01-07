@@ -5,7 +5,7 @@ MODULE wlt_trns_vars
   TYPE, PUBLIC :: indx_list_DB
      INTEGER :: ixyz ! points to global contracted coordinate on wrk array
      INTEGER :: i    ! location in 1...nwlt index 
-	                 ! think how to add pointer to DB here and make it PRIVITE
+                     ! think how to add pointer to DB here and make it PRIVITE
   END TYPE indx_list_DB
   ! one cell of j_df x FACE x LEVEL x j matrix
   TYPE, PUBLIC :: indx_type_DB 

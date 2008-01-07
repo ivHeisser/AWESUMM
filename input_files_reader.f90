@@ -15,21 +15,21 @@ MODULE input_file_reader
   LOGICAL, PRIVATE, PARAMETER  :: overwrite_similar = .TRUE.   ! if similar entries are found in the file, use the last one
   LOGICAL, PRIVATE, PARAMETER  :: verbose = .TRUE.             ! print on screen while reading the data from file
   LOGICAL, PRIVATE, PARAMETER  :: name_case_sensitive = .TRUE. ! variable name is case-sensitive
-  CHARACTER*(*), PRIVATE, PARAMETER :: output_real_format = 'E14.7'            !  ... with such formats
-  CHARACTER*(*), PRIVATE, PARAMETER :: output_int_format = 'I8'                !  ...
-  CHARACTER*(*), PRIVATE, PARAMETER :: comment_start_position = '50'   ! comments will start from that position
-!  CHARACTER*(*), PRIVATE, PARAMETER :: vector_comment_format = 'T70'  ! recommended for some MS' compilers
-  CHARACTER*(*), PRIVATE, PARAMETER :: vector_comment_format = '10X'  ! recommended for IBM PC,SP, or SGI
-  CHARACTER*(*), PRIVATE, PARAMETER :: input_real_format = 'E14.7'         ! input formats; sometimes 'E' and 'I' work also,
-  CHARACTER*(*), PRIVATE, PARAMETER :: input_int_format = 'I8'             ! although some compilers don't like 'E'
+  CHARACTER (LEN=*), PRIVATE, PARAMETER :: output_real_format = 'E14.7'            !  ... with such formats
+  CHARACTER (LEN=*), PRIVATE, PARAMETER :: output_int_format = 'I8'                !  ...
+  CHARACTER (LEN=*), PRIVATE, PARAMETER :: comment_start_position = '50'   ! comments will start from that position
+!  CHARACTER (LEN=*), PRIVATE, PARAMETER :: vector_comment_format = 'T70'  ! recommended for some MS' compilers
+  CHARACTER (LEN=*), PRIVATE, PARAMETER :: vector_comment_format = '10X'  ! recommended for IBM PC,SP, or SGI
+  CHARACTER (LEN=*), PRIVATE, PARAMETER :: input_real_format = 'E14.7'         ! input formats; sometimes 'E' and 'I' work also,
+  CHARACTER (LEN=*), PRIVATE, PARAMETER :: input_int_format = 'I8'             ! although some compilers don't like 'E'
 
   INTEGER, PRIVATE, PARAMETER   :: MAX_NAME_LENGTH = 64                ! variable name
   INTEGER, PRIVATE, PARAMETER   :: MAX_VALUE_LENGTH = 128              ! variable value(s)
   INTEGER, PRIVATE, PARAMETER   :: MAX_LINE_LENGTH = 256               ! input file line
   INTEGER, PRIVATE, PARAMETER   :: UNIT_NUMBER = 12345                 ! filename unit number
-  CHARACTER*(*), PRIVATE, PARAMETER :: char_set = &            ! allowed characters in var.names
+  CHARACTER (LEN=*), PRIVATE, PARAMETER :: char_set = &            ! allowed characters in var.names
        'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_'
-  CHARACTER*(*), PRIVATE, PARAMETER :: num_set = &             ! allowed numbers in var.values
+  CHARACTER (LEN=*), PRIVATE, PARAMETER :: num_set = &             ! allowed numbers in var.values
        '0123456789.dDeE+-"' // "'"
   INTEGER, PRIVATE, PARAMETER   :: HASH_LENGTH = 64              ! hash table size - choose optimal
   LOGICAL (KIND=1), PRIVATE     :: module_initialized = .FALSE.  ! initialize test marker - don't change
@@ -45,14 +45,13 @@ MODULE input_file_reader
 CONTAINS
   !-----------------------------------------------------------------
   SUBROUTINE input_real_vector (name_in, out_value, dim, key, comment)
-    CHARACTER*(*), INTENT(IN) :: name_in
+    CHARACTER (LEN=*), INTENT(IN) :: name_in
     CHARACTER (LEN=MAX_NAME_LENGTH) :: name
     INTEGER, INTENT(IN) :: dim                ! vector length
     REAL (pr), INTENT(OUT) :: out_value (1:dim)
-    CHARACTER*(*), INTENT(IN) :: key                !'stop' or 'default' marker
-    CHARACTER*(*), INTENT(IN), OPTIONAL :: comment  ! to be printed at the end of the line
+    CHARACTER (LEN=*), INTENT(IN) :: key                !'stop' or 'default' marker
+    CHARACTER (LEN=*), INTENT(IN), OPTIONAL :: comment  ! to be printed at the end of the line
     CHARACTER (LEN=MAX_VALUE_LENGTH) :: val, c_val
-    INTEGER :: last_pos, E_pos
     INTEGER :: i, & ! dimension
          cb_pos,  & ! beginning of value field
          ce_pos     ! end of value field
@@ -94,11 +93,11 @@ CONTAINS
   END SUBROUTINE input_real_vector
   !-----------------------------------------------------------------
   SUBROUTINE input_real (name_in, out_value, key, comment)
-    CHARACTER*(*), INTENT(IN) :: name_in
+    CHARACTER (LEN=*), INTENT(IN) :: name_in
     CHARACTER (LEN=MAX_NAME_LENGTH) :: name
     REAL (pr), INTENT(OUT) :: out_value
-    CHARACTER*(*), INTENT(IN) :: key                !'stop' or 'default' marker
-    CHARACTER*(*), INTENT(IN), OPTIONAL :: comment  ! to be printed at the end of the line
+    CHARACTER (LEN=*), INTENT(IN) :: key                !'stop' or 'default' marker
+    CHARACTER (LEN=*), INTENT(IN), OPTIONAL :: comment  ! to be printed at the end of the line
     CHARACTER (LEN=MAX_VALUE_LENGTH) :: val
 
     name = ADJUSTL(name_in)                           ! remove left spaces
@@ -121,7 +120,7 @@ CONTAINS
   END SUBROUTINE input_real
   !-----------------------------------------------------------------
   SUBROUTINE dot_add (val,name_in)                            ! add decimal dot to the
-    CHARACTER*(*), INTENT(IN) :: name_in                      ! number, if necessary
+    CHARACTER (LEN=*), INTENT(IN) :: name_in                      ! number, if necessary
     CHARACTER (LEN=MAX_VALUE_LENGTH),INTENT(INOUT) :: val
     INTEGER :: last_pos, E_pos
 
@@ -147,12 +146,12 @@ CONTAINS
   END SUBROUTINE dot_add
   !-----------------------------------------------------------------
   SUBROUTINE input_integer_vector (name_in, out_value, dim, key, comment)
-    CHARACTER*(*), INTENT(IN) :: name_in
+    CHARACTER (LEN=*), INTENT(IN) :: name_in
     CHARACTER (LEN=MAX_NAME_LENGTH) :: name
     INTEGER, INTENT(IN) :: dim                ! vector length
     INTEGER, INTENT(OUT) :: out_value(1:dim)
-    CHARACTER*(*), INTENT(IN) :: key                !'stop' or 'default' marker
-    CHARACTER*(*), INTENT(IN), OPTIONAL :: comment  ! to be printed at the end of the line
+    CHARACTER (LEN=*), INTENT(IN) :: key                !'stop' or 'default' marker
+    CHARACTER (LEN=*), INTENT(IN), OPTIONAL :: comment  ! to be printed at the end of the line
     CHARACTER (LEN=MAX_VALUE_LENGTH) :: val
     INTEGER :: i, & ! dimension
          cb_pos,  & ! beginning of value field
@@ -194,13 +193,12 @@ CONTAINS
   END SUBROUTINE input_integer_vector
   !-----------------------------------------------------------------
   SUBROUTINE input_integer (name_in, out_value, key, comment)
-    CHARACTER*(*), INTENT(IN) :: name_in
+    CHARACTER (LEN=*), INTENT(IN) :: name_in
     CHARACTER (LEN=MAX_NAME_LENGTH) :: name
     INTEGER, INTENT(OUT) :: out_value
-    CHARACTER*(*), INTENT(IN) :: key                !'stop' or 'default' marker
-    CHARACTER*(*), INTENT(IN), OPTIONAL :: comment  ! to be printed at the end of the line
+    CHARACTER (LEN=*), INTENT(IN) :: key                !'stop' or 'default' marker
+    CHARACTER (LEN=*), INTENT(IN), OPTIONAL :: comment  ! to be printed at the end of the line
     CHARACTER (LEN=MAX_VALUE_LENGTH) :: val
-    INTEGER :: lpos, rpos
 
     name = ADJUSTL(name_in)                           ! remove left spaces
     IF (.NOT.locate (name, val, key) ) RETURN                        ! get value string
@@ -221,11 +219,11 @@ CONTAINS
   END SUBROUTINE input_integer
   !-----------------------------------------------------------------
   SUBROUTINE input_logical (name_in, out_value, key, comment)
-    CHARACTER*(*), INTENT(IN) :: name_in
+    CHARACTER (LEN=*), INTENT(IN) :: name_in
     CHARACTER (LEN=MAX_NAME_LENGTH) :: name
     LOGICAL, INTENT(OUT) :: out_value
-    CHARACTER*(*), INTENT(IN) :: key                !'stop' or 'default' marker
-    CHARACTER*(*), INTENT(IN), OPTIONAL :: comment  ! to be printed at the end of the line
+    CHARACTER (LEN=*), INTENT(IN) :: key                !'stop' or 'default' marker
+    CHARACTER (LEN=*), INTENT(IN), OPTIONAL :: comment  ! to be printed at the end of the line
     CHARACTER (LEN=MAX_VALUE_LENGTH) :: val
     INTEGER :: lpos, rpos
     CHARACTER (LEN=1) :: output_printed             ! 'T' or 'F' - for the output only
@@ -280,11 +278,11 @@ CONTAINS
   END SUBROUTINE input_logical
   !-----------------------------------------------------------------
   SUBROUTINE input_string (name_in, out_value, key, comment)
-    CHARACTER*(*), INTENT(IN) :: name_in
+    CHARACTER (LEN=*), INTENT(IN) :: name_in
     CHARACTER (LEN=MAX_NAME_LENGTH) :: name
-    CHARACTER*(*), INTENT(OUT) :: out_value
-    CHARACTER*(*), INTENT(IN) :: key                !'stop' or 'default' marker
-    CHARACTER*(*), INTENT(IN), OPTIONAL :: comment  ! to be printed at the end of the line
+    CHARACTER (LEN=*), INTENT(OUT) :: out_value
+    CHARACTER (LEN=*), INTENT(IN) :: key                !'stop' or 'default' marker
+    CHARACTER (LEN=*), INTENT(IN), OPTIONAL :: comment  ! to be printed at the end of the line
     CHARACTER (LEN=MAX_VALUE_LENGTH) :: val
     INTEGER :: pos
 
@@ -319,10 +317,10 @@ CONTAINS
   END SUBROUTINE input_string
   !-----------------------------------------------------------------
   LOGICAL*1 FUNCTION locate (name_in, val, key)  ! TRUE if table entry is found
-    CHARACTER *(*), INTENT(IN) :: name_in        ! string for the name
+    CHARACTER (LEN=*), INTENT(IN) :: name_in        ! string for the name
     CHARACTER (LEN=MAX_NAME_LENGTH) :: name
-    CHARACTER*(*), INTENT(IN) :: key             !'stop' or 'default' marker
-    CHARACTER *(*), INTENT(OUT) :: val           ! string for the values
+    CHARACTER (LEN=*), INTENT(IN) :: key             !'stop' or 'default' marker
+    CHARACTER (LEN=*), INTENT(OUT) :: val           ! string for the values
     TYPE (var), POINTER :: p
     
     if (.NOT.module_initialized) call error (1,'')    ! test initialization
@@ -368,7 +366,7 @@ CONTAINS
   END SUBROUTINE stop_reader
   !-----------------------------------------------------------------
   SUBROUTINE put_into_table (name, val)
-    CHARACTER*(*), INTENT(IN) :: name, val
+    CHARACTER (LEN=*), INTENT(IN) :: name, val
     TYPE (var), POINTER :: p
     
     p => hash_table (hash_calculate(name))                      ! current insert position
@@ -392,7 +390,7 @@ CONTAINS
   END SUBROUTINE put_into_table
   !-----------------------------------------------------------------
   INTEGER FUNCTION hash_calculate (name)
-    CHARACTER*(*), INTENT(IN) :: name
+    CHARACTER (LEN=*), INTENT(IN) :: name
     INTEGER i
     
     hash_calculate = 0
@@ -405,7 +403,7 @@ CONTAINS
   !-----------------------------------------------------------------
   SUBROUTINE error (in, name)                                  ! some error handling
     integer, intent(in) :: in
-    character*(*) :: name
+    CHARACTER (LEN=*) :: name
 
     select case (in)
     case (1)
@@ -422,7 +420,7 @@ CONTAINS
   END SUBROUTINE error
   !-----------------------------------------------------------------
   SUBROUTINE start_reader (filename)
-    CHARACTER*(*), INTENT(IN) :: filename              ! filename to be read
+    CHARACTER (LEN=*), INTENT(IN) :: filename              ! filename to be read
     CHARACTER (LEN=MAX_LINE_LENGTH) :: fline           ! whole single line of the file
     CHARACTER (LEN=MAX_NAME_LENGTH) :: vname           ! name string
     CHARACTER (LEN=MAX_VALUE_LENGTH) :: vval           ! value string
@@ -477,8 +475,8 @@ CONTAINS
   END SUBROUTINE start_reader
   !-----------------------------------------------------------------
   SUBROUTINE to_upper (name_in, name)
-    CHARACTER*(*), INTENT(IN)  :: name_in    ! input string
-    CHARACTER*(*), INTENT(OUT) :: name       ! upper case output, sometimes
+    CHARACTER (LEN=*), INTENT(IN)  :: name_in    ! input string
+    CHARACTER (LEN=*), INTENT(OUT) :: name       ! upper case output, sometimes
     INTEGER i
     
     name = name_in                     ! case sensitive case

@@ -10,8 +10,7 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, PARAMETER :: prread = SELECTED_REAL_KIND (4)    
     INTEGER, INTENT(INOUT) :: nx_out, ny_out, nz_out
-	INTEGER (prread) :: timestep, nx, ny, nz, nc, numr, numc
-    INTEGER :: i,j,k, xskip, mz1, x, y, z
+    INTEGER (prread) :: timestep, nx, ny, nz, nc, numr, numc
     !INTEGER , INTENT (IN) :: n1,n2,n3
     REAL (prread) :: time, viscos
     REAL (prread), DIMENSION(40) :: junk1
@@ -29,9 +28,9 @@ CONTAINS
       READ(1,rec=1) nx,ny,nz,nc,numr,numc, viscos, junk1(40), timestep, time
     CLOSE(1) 
     viscosity = REAL(viscos,pr)
-	nx_out = nx ! pass back with default integer precision
-	ny_out = ny
-	nz_out = nz
+    nx_out = nx ! pass back with default integer precision
+    ny_out = ny
+    nz_out = nz
 
 END SUBROUTINE read_data_wray_dims
 

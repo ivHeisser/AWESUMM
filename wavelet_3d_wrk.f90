@@ -298,8 +298,7 @@ CONTAINS
                   indx, indx, nwlt_in, nwlt_out,&
                   j_lev_in, j_lev_out, j_lev_in, j_lev_out, wlt_fmly, i_coef)
           END IF
-          PRINT *, MAXVAL(ABS(u_out(:,n_var_index(i))))
-       END IF
+        END IF
     END DO
 
   END SUBROUTINE c_wlt_trns_mask
@@ -452,7 +451,7 @@ CONTAINS
        DO i = 1,mx_var-mn_var+1
           DO idim = 1,dim
              WRITE(*,'( "minmax du(",i2.2,":,",i2.2,") ", 2(G20.12,1X) )') &
-  	          i,idim,MINVAL(du(i,:,idim)),MAXVAL(du(i,:,idim)) !debug 
+                     i,idim,MINVAL(du(i,:,idim)),MAXVAL(du(i,:,idim)) !debug 
           ENDDO
        END DO
 
@@ -859,7 +858,7 @@ CONTAINS
     INTEGER, DIMENSION (1:4*dim,1:len_nlv,0:n_df), INTENT (IN) :: nlvD_in
     REAL (pr), DIMENSION (1:nwlt,dim),   INTENT (INOUT) :: du
     REAL (pr), DIMENSION (-2*n_diff-1:2*n_diff+1,0:max_nxyz,j_lev,0:n_df,1:3), INTENT (IN) :: wghd_in
-    INTEGER :: i,k,ix,iy,iz,iD,nD,idim 
+    INTEGER :: i,k,iD,nD,idim 
     INTEGER :: ih,ix_l,ix_h,l,nxj,ixl
     INTEGER, DIMENSION (dim) :: ixyz
     iD = 0
@@ -1015,12 +1014,7 @@ CONTAINS
     INTEGER, DIMENSION(3) :: nxyz_out
     REAL (pr), INTENT (IN) :: leps
     REAL (pr), DIMENSION (1:nwlt), INTENT (IN) :: coef
-    INTEGER :: i,inum,idenom, idim
-    REAL (pr) :: dx
-
-    !PRINT *,'significant_wlt() indx = ', indx
-
-
+    INTEGER :: i, inum, idenom
     IF(i_c_init) THEN
        nxyz_out(1) = mxyz(1)*2**(j_out-1)
        nxyz_out(2) = mxyz(2)*2**(j_out-1)
@@ -1098,8 +1092,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:nwlt) :: coef
     REAL (pr), INTENT (IN) :: leps
     REAL (pr):: eps_bnd
-    LOGICAL :: check, check1(1:dim)
-
+ 
     PRINT *,'Entering adjacent_wlt() j_in, j_out =', j_in, j_out
     eps_bnd = 0.1_pr*leps
     nxyz_out(1) = mxyz(1)*2**(j_out-1)
@@ -1464,10 +1457,10 @@ CONTAINS
     INTEGER, INTENT (IN) :: j_out
     INTEGER, DIMENSION(1:3), INTENT (IN) :: nxyz_out
     LOGICAL, DIMENSION (0:nxyz_out(1),0:nxyz_out(2),0:jd*nxyz_out(3)), INTENT (INOUT) :: i_mask
-    INTEGER :: i, j, ix, iy, iz, lx, ly, lz 
+    INTEGER :: i, j 
     !----------------- BNDzone variables
-    INTEGER :: j_bnd, jj, ii, k, m,  idim, step(1:dim), step_j, step_jj, ncheck, num
-    INTEGER :: n_BNDzone, s(0:1), i_l(dim), i_h(dim), jxyz(1:dim), face(1:dim), wlt(1:dim), ZERO(1:dim)
+    INTEGER :: ii, m,  idim, step_j, num
+    INTEGER :: n_BNDzone, s(0:1), i_l(dim), i_h(dim), face(1:dim), wlt(1:dim), ZERO(1:dim)
     INTEGER, DIMENSION(3) :: ixyz, ixyz1                     !this is hardwired, only for DB_wrk
     INTEGER, DIMENSION(0:dim) :: i_p, i_p_cube
     LOGICAL :: check, check1(1:dim)
@@ -1888,8 +1881,7 @@ CONTAINS
     INTEGER :: jxyz(3), jxyz_max, ixyz(3), ixyz2
     INTEGER , DIMENSION(6)::  ibch
     INTEGER :: idim
-    REAL (pr) :: dxyz(dim)
-    !------------ arrays used for indx_DB --------------------
+     !------------ arrays used for indx_DB --------------------
     INTEGER :: j_df, j_lv, wlt_type, face_type, ishift, ibndr
     INTEGER :: face_dim, face_val
     INTEGER, DIMENSION(dim) :: wlt, face, ivec
@@ -2030,7 +2022,7 @@ CONTAINS
        IF (ALLOCATED(lv)) DEALLOCATE (lv)
        ALLOCATE(nlv(1:4,1:nwlt)  ,nlvD(1:4*dim,1:nwlt,0:n_df)  ,lv(0:j_lev))
 
-       wgh_updt = 0.0_pr;       wgh_prdct = 0.0_pr
+        wgh_updt = 0.0_pr;       wgh_prdct = 0.0_pr
        wgh_df = 0.0_pr;         wgh_d2f = 0.0_pr
        
        nlv = 0
@@ -2724,7 +2716,7 @@ CONTAINS
           face_type_internal = SUM((face+1)*i_p_face(0:dim-1))
        END IF
        !
-       CALL get_indices_by_coordinate(1,ixyz,j_lev,i1,-1) !cleaning the iwrk
+       CALL get_indices_by_coordinate(1,ixyz,j_lev_old,i1,-1) !cleaning the iwrk
        !
        !
        ! seting up the indx_DB list
@@ -2852,7 +2844,7 @@ CONTAINS
     USE util_vars
     USE share_consts
     IMPLICIT NONE
-    INTEGER :: i, j, ixyz(3), i_p_prd(0:dim)
+    INTEGER :: i, ixyz(3), i_p_prd(0:dim)
 
     i_p_prd(0)=1
     i_p_prd(1:dim) = nxyz(1:dim)+1-prd(1:dim)
@@ -2863,8 +2855,7 @@ CONTAINS
        ixyz(1:dim) = INT(MOD(i-1,i_p_prd(1:dim))/i_p_prd(0:dim-1))
        IF(i_c(ixyz(1),ixyz(2),ixyz(3))) PRINT *, ixyz(1:dim)
     END DO
-    PAUSE
-
+ 
   END SUBROUTINE check_active_nodes
 
   !
@@ -2893,9 +2884,7 @@ CONTAINS
     INTEGER, DIMENSION (1:3) :: ixyz, ixyz1, shift1, shift2
 
     INTEGER :: j,k,l,meth,nD
-    INTEGER :: ix,ix_l,ix_h,ixp,ixpm
-    INTEGER :: iy,iy_l,iy_h,iyp,iypm
-    INTEGER :: iz,iz_l,iz_h,izp,izpm
+    INTEGER :: ix,ix_l,ix_h,ixpm
     INTEGER :: idim
 
     DO j = 1, j_lev
@@ -4185,10 +4174,10 @@ CONTAINS
     INTEGER :: i, k, ii, j, ix, ix_l, ix_h , ix_odd, ix_even, idim, ixpm
 
     !------------ arrays used for indx_DB --------------------
-    INTEGER :: j_df, j_lv, wlt_type, face_type, ishift, ibndr
+    INTEGER :: j_df, wlt_type, face_type
     INTEGER :: face_dim, face_val
-    INTEGER, DIMENSION(dim) :: wlt, face, ivec
-    INTEGER, DIMENSION(0:dim) :: i_p, i_p_face, i_p_wlt
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(0:dim) :: i_p, i_p_face
     LOGICAL, DIMENSION(:,:), ALLOCATABLE :: face_assigned
     !---------------------------------------------------------
 
@@ -4398,7 +4387,7 @@ CONTAINS
     INTEGER :: wlt_fmly, trnsf_type
     !  LOGICAL :: startup ! true is we are inthe startup part of the code.
     LOGICAL :: mask(1:n_var) ! 
-    INTEGER :: ie, k
+    INTEGER :: ie
 
     !***********************************************************
     !* Start grid adaptation criteria
@@ -4666,7 +4655,7 @@ CONTAINS
        END DO
     END IF
     
-    if(n_var_exact > 0) THEN
+    IF(n_var_exact > 0) THEN
        IF( ALLOCATED(u_ex) ) DEALLOCATE (u_ex)  
        ALLOCATE   (u_ex(1:nwlt,1:n_var_exact)) 
        u_ex = 0.0_pr
@@ -4707,8 +4696,8 @@ CONTAINS
     INTEGER, INTENT (INOUT) :: j_lev_old, nwlt, nwlt_old, nwltj, nwltj_old, j_lev_a
     LOGICAL, INTENT (INOUT) :: new_grid
     LOGICAL, INTENT (IN)    ::  IC_from_restart_file ! true if restart or IC from restart file
-    INTEGER :: wlt_fmly, trnsf_type, ireg, i! for temporary 
-    INTEGER :: ie, k, flag
+    INTEGER :: wlt_fmly, trnsf_type, ireg
+    INTEGER :: ie, flag
     LOGICAL :: mask(1:n_var) 
 
     IF(IC_restart) THEN
@@ -5186,10 +5175,10 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: ixyz
     INTEGER, DIMENSION(0:dim) :: i_p
 
-    IF(j_vec /= j_lev) THEN !in wrk_DB j_vec is assumed to be j_lev
+    IF(j_vec /= j_lev .AND. ireg .NE. -1) THEN !in wrk_DB j_vec is assumed to be j_lev
        WRITE(*,'("ERROR in SUBROUTINE get_indices_by_coordinate: j_vec /= j_lev")')
        STOP
-    END	IF
+    END  IF
 
     i_p(0) = 1
     DO i=1,dim
@@ -5204,6 +5193,10 @@ CONTAINS
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
                       ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
                       ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
+					  IF(ii > size(iwrk)) THEN
+						 PRINT *, 'ERROR1: ii=',ii,size(iwrk)
+						 STOP
+					  END IF
                       iwrk(ii) = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
                    END DO
                 END DO
@@ -5215,19 +5208,25 @@ CONTAINS
           kk = 1+SUM(ixyz_vec(1:dim,i)*i_p(0:dim-1)) ! index on j_lev level
           i_vec(i) = iwrk(kk)
        END DO
-    ELSE IF(ireg == -1) THEN !cleaning iwrk
-       DO j = 1, j_lev
+    ELSE IF(ireg == -1 .AND. j_vec == j_lev) THEN !cleaning iwrk
+       DO j = 1, j_vec
           DO wlt_type = MIN(j-1,1),2**dim-1
              DO face_type = 0, 3**dim - 1
-                DO j_df = j, j_lev
+                DO j_df = j, j_vec
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
                       ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+					  IF(ii > size(iwrk)) THEN
+						 PRINT *, 'ERROR2: ii=',ii,size(iwrk), j, j_vec, j_lev
+						 STOP
+					  END IF
                       iwrk(ii) = 0
                    END DO
                 END DO
              END DO
           END DO
        END DO
+    ELSE IF(ireg == -1 .AND. j_vec /= j_lev) THEN !cleaning iwrk
+	   iwrk = 0
     END IF
 
   END SUBROUTINE get_indices_by_coordinate
@@ -5244,11 +5243,59 @@ CONTAINS
     !            wgh_updt, wgh_prdct, wgh_df, wgh_d2f,  wgh_updt_interp, wgh_prdct_interp, &
          !            h )
 
-    DEALLOCATE (	xx, Nwlt_lev, indx_DB)
+    DEALLOCATE ( xx, Nwlt_lev, indx_DB)
 
   END SUBROUTINE release_memory_DB
 
-
+  
+!!$  !-------------------------------------------------------------------------------------------
+!!$  SUBROUTINE DB_interpolate_wrk (u, du, nwlt, n_var, &
+!!$       x_size, x, interpolation_order, var_size, var, res )
+!!$    ! Interpolation into array of points x(1:dim,1:x_size),
+!!$    ! where dim is the dimension and x_size is the number of points.
+!!$    ! Order of interpolation is to be provided (0-nearliest, 1-linear, etc).
+!!$    ! Result is to be returned as res(1:nvar,1:x_size),
+!!$    ! where var_size is the number of variables to interpolate for, whose global
+!!$    ! numbers (1..n_var) are to be provided in the array variables(1:var_size).
+!!$    INTEGER, INTENT (IN) :: nwlt, n_var, x_size, var_size   ! sizes
+!!$    INTEGER, INTENT (IN) :: interpolation_order             ! order: 0, 1, 3
+!!$    REAL(pr), INTENT(IN) :: u(1:nwlt, 1:n_var)              ! function
+!!$    REAL(pr), INTENT(IN) :: du(1:n_var,1:nwlt,1:dim)        ! derivatives
+!!$    REAL(pr), INTENT (IN) :: x(1:dim,1:x_size)              ! points to interpolate into
+!!$    INTEGER, INTENT (IN) :: var(1:var_size)                 ! variables to interpolate for
+!!$    REAL(pr), INTENT (OUT) :: res(1:var_size,1:x_size)      ! interpolation result
+!!$    INTEGER :: box(2**dim), &   ! bounding box
+!!$         point_number, &
+!!$         low_index(dim), &      ! index of low corner of the bounding box
+!!$         dd, &                  ! size of the box
+!!$         i,j,k
+!!$         
+!!$    LOGICAL :: box_not_complete
+!!$    
+!!$    DO point_number=1,x_size
+!!$       ! find index coordinates of the lower corner of the bounding box for each point
+!!$       CALL get_xx_index( x, low_index )
+!!$
+!!$       ! find complete box starting from j_lev level
+!!$       dd = 1
+!!$       box_not_complete = .TRUE.
+!!$       DO WHILE (box_not_complete)    ! test all larger boxes
+!!$          box_not_complete = .FALSE.
+!!$          DO i=1,2**dim               ! sweep box points
+!!$             coord = low_index
+!!$             DO j=1,dim
+!!$                
+!!$             END DO
+!!$          END DO
+!!$          dx = dx*2
+!!$       END DO
+!!$       
+!!$    END DO
+!!$    PRINT *, i_c
+!!$    STOP
+!!$    
+!!$  END SUBROUTINE DB_interpolate_wrk
+  
 END MODULE wlt_trns_mod
 !**************************************************************************
 ! End wavelet transform subroutines

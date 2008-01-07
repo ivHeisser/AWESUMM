@@ -58,6 +58,7 @@ PROGRAM wavelet_transform
   USE read_netcdf_mod
   USE field
   USE default_mod
+  USE parallel              ! MPI related subroutines
   !USE db_mod !TEST ONLY
   !the following directive is necessary on unpatched absoft compiler so it will release memory.
   ! See also call release_cache() at end of main loop
@@ -114,12 +115,12 @@ PROGRAM wavelet_transform
   LOGICAL :: foundtst !TEST
   INTEGER :: i1(1), num1_tmp, flag
 
-    !------------ arrays used for indx_DB --------------------
-    INTEGER :: j_df, wlt_type, face_type
-    INTEGER, DIMENSION(0:3) :: i_p
-    REAL (pr), ALLOCATABLE :: u_test(:,:)
-    !-----------   DB specific variables -------------------------------
-
+  !------------ arrays used for indx_DB --------------------
+  INTEGER :: j_df, wlt_type, face_type
+  INTEGER, DIMENSION(0:3) :: i_p
+  REAL (pr), ALLOCATABLE :: u_test(:,:)
+  !-----------   DB specific variables -------------------------------
+  
 !!$  REAL (pr) :: r1, r2, ar1(3), ar2(3)
 !!$  r1 = SQRT(2.0_pr)
 !!$  r2 = 0.5_pr * r1
@@ -137,6 +138,8 @@ PROGRAM wavelet_transform
 !!$  STOP
 
 
+  ! initialize parallel module
+  CALL parallel_init
 
 
   !
@@ -370,7 +373,7 @@ PROGRAM wavelet_transform
      DO i=1,n_var
         WRITE (*,'("MAXVAL(ABS(u_in(:),",I2,"))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
      END DO
-     
+
      CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,flag), n_var_adapt(:,flag), .TRUE., .FALSE.,&
           nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)
 
@@ -750,7 +753,6 @@ PROGRAM wavelet_transform
         iter = -1
         CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
      END IF
-
   END IF ! from IC or restart
   j_mn = j_mn_evol ! resets j_mn to the right value of j_mn after IC\
   j_mx_adj = j_mx
@@ -827,7 +829,6 @@ PROGRAM wavelet_transform
   CALL set_weights()
 
   CALL CPU_TIME (t6) ! for timing written to _log file
-
   DO WHILE (t < tend)
      CALL CPU_TIME (t3)
      it = it + 1
@@ -1174,7 +1175,10 @@ PROGRAM wavelet_transform
 
      first_loop_after_restart = .FALSE. ! reset flag
      first_time_integration_iter = .FALSE. ! reset flag
-
+     
+     IF( BTEST(debug_level,0) ) THEN        ! print statistics from MAIN
+        PAUSE
+     END IF
      !
      ! The following call is needed on unpatched absoft compiler to make it release memory
      !
@@ -1204,6 +1208,7 @@ PROGRAM wavelet_transform
   DEALLOCATE (u, x)
 
   CALL release_memory_DB
+  CALL parallel_finalize
 
 END PROGRAM wavelet_transform
 
