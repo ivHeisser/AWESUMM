@@ -15,11 +15,11 @@ MODULE spectrum_parameters
   ! Some values to be used in TRB_STATS are precomputed in PRINT_SPECTRA_A, so turning shell
   ! spectra computing off will affect some statistics produced by TRB_STATS
   !
-  LOGICAL, PARAMETER, PUBLIC  :: DO_SHELL_SPECTRA = .TRUE.                  ! turns on/off shell spectra computing
-  INTEGER, PARAMETER, PUBLIC  :: NUMBER_OF_BINS = 100                        ! power of two (other value is OK too)
-  REAL(pr), PARAMETER, PUBLIC :: PERCENT_OF_POINTS_PER_BIN_TO_USE = 0.001_pr  ! 10 looks OK
-  INTEGER, PARAMETER, PUBLIC  :: MIN_POINTS_PER_BIN = 5                     ! 10 or so looks OK
-  INTEGER, PARAMETER, PUBLIC  :: MAX_POINTS_PER_BIN = 50000                 !
+  LOGICAL, PARAMETER, PUBLIC  :: DO_SHELL_SPECTRA = .TRUE.                    ! turns on/off shell spectra computing
+  INTEGER, PUBLIC  :: NUMBER_OF_BINS != 64                         ! power of two (other value is OK too)
+  REAL(pr), PUBLIC :: PERCENT_OF_POINTS_PER_BIN_TO_USE != 1.0_pr   ! 10 looks OK
+  INTEGER, PUBLIC  :: MIN_POINTS_PER_BIN != 100                     ! 10 or so looks OK
+  INTEGER, PUBLIC  :: MAX_POINTS_PER_BIN != 50000                   !
   ! --- DEBUG parameters ---
   ! Most probably they should be left as they are unless you are
   ! testing some new statistics and would like to speed up

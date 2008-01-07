@@ -199,6 +199,7 @@ SUBROUTINE write_structured_vtk( u_out, nwlt_loc, nxyz_out, max_nxyz,  xx_out,it
   USE precision
   USE share_consts
   USE wlt_trns_util_mod
+  USE wlt_vars ! prd
   IMPLICIT NONE
   INTEGER  ,                                   INTENT(IN) :: nwlt_loc , nxyz_out(1:3) ! dim,
   INTEGER  ,                                   INTENT(IN) :: it, j_out

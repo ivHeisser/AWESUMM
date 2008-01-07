@@ -5,6 +5,10 @@ endif
 include $(TOP)makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 
 
+# Set DB related flags
+FFLAGS += $(DBEXTRAFLAG)
+CCFLAG += $(DBEXTRAFLAG)
+
 # stand alone interpolation requires USE_TLL_TREE for AMR::interpolate ()
 # and PERIODIC_AMR to allow interpolation for periodic data
 CCFLAG += -DUSE_TLL_TREE -DPERIODIC_AMR
@@ -13,7 +17,7 @@ CCFLAG += -DUSE_TLL_TREE -DPERIODIC_AMR
 %.o : ../../%.f90
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
 # make global C++ files
-%.cc.o : $(TOP)tree-c/%.cxx
+%.cc.o : $(TOP)C++/%.cxx
 	$(CC) $(CCFLAG) -c $< -o $@
 # make local f90 files
 %.local.o : %.local.f90
@@ -34,18 +38,18 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		additional_nodes.o \
 		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
                 wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
-		${EOBJ} io.cc.o io_3d.o \
-		tree.cc.o interface.cc.o  tll_tree.cc.o amr.cc.o \
-		code_aux.o user_array.local.o
+		parallel.o ${EOBJ} io.cc.o io_3d.o \
+		tll_tree.cc.o \
+		$(CC_OBJ) code_aux.o user_array.local.o
 ifeq ($(LINK),$(FC))
    LINKFLAGS:=${FFLAGS}
 else
    LINKFLAGS:=${CCFLAG}
 endif
 
-#EXEC = $(TOP)$(dir ${CASE})/res2vis_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
+
 #EXEC1 = int_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
-EXEC2 = int2_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
+EXEC2 = $(TOP)$(dir ${CASE})/int2_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 
 all: $(EXEC2)
 
@@ -70,4 +74,4 @@ tests:
 clean:
 	@\rm -rf $(CLEANFLS)
 distclean: clean
-	@\rm -rf int_*.out int2_*.out */*~  *~ *.vtk *.q *.xyz ParaViewTrace* TEST_LOGS/ results/
+	@\rm -rf  */*~  *~  TEST_LOGS/ results/
