@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'myproject_At8.'
+file_gen = 'testing_nx128_A8_M0001_Y.'
 dimension = 3		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
 IC_restart_station  = 0            #  ICrestart_station, after restart the next station number to use
@@ -44,7 +44,7 @@ J_MN = 1           	#  J_MN
 J_MX = 1            	#  J_MX
 J_FILT = 20            	#  J_FILT
 
-M_vector = 64,64,64 	#  Mx, etc
+M_vector = 128,128,128	#  Mx, etc
 periodic = 1,1,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
@@ -125,7 +125,7 @@ Re = 1.0000000e+01       #  Re: Reynolds Number
 Pra = 1.0000000e+00       #  Pra: Prandtl Number
 Sc = 1.0000000e+00       #  Sc: Schmidt Number
 Fr = 1.0000000e+00       #  Fr: Froude Number
-Ma = 1.0000000e-01
+Ma = 1.0000000e-04
 At = 8.0000000e-01
 gamm = 1.4000000e+00
 rhobar = 1.0000000e+00
@@ -135,16 +135,18 @@ Ru = 1.0000000e+00       # Ru: universal gas constant
 
 Nspec = 2		#  Nsp: number of species
 
-miin = 1.0000000e-04
-peakchange = 7.0000000e-02  # peakchange: offset from 0 and 1 for double delta PDF of f
-initmeth = 3          # initmeth: symmetric initialization method, 1=Y,2=rho,3=rhoY,4=MoleFraction
+miin = 1.0000000e-04   # initial Mi values
+peakchange = 1.0000000e-04  # peakchange: offset from 0 and 1 for double delta PDF of f
+initmeth = 1          # initmeth: symmetric initialization method, 1=Y,2=rho,3=rhoY,4=MoleFraction
 DIFFthresh = -1.0000000e-02   # DIFFthresh:  do diffusion until within DIFFthresh of peak, set negative if want to use default = peakchange/2
+alphcoef = 16.0000000e00 # alphcoef:  alph for Gaussian Filter = alphcoef/(kmax)^2
 
-stat_filebase = 'myProj_At8'
+stat_filebase = 'testing'
 same_filename = T  #use filegen for stat_filebase
 erase_old = T  #write over existing stat_filebase
 
 myFILT = T # T for gaussian filter in fourier space, F for mpower filter followed by diffusion
+Drhsdefault = T  # T to use simple default Drhs, F to use custom Drhs
 
 #***************************************************************************************
 #  FILTER TYPES INPUTS

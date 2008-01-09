@@ -52,8 +52,8 @@ LINKLIB =	/usr/lib64/libstdc++.so.6
 #  F77FLAGS   =       -w95 -w90 -cm -tpp7 -xT -O5 -Vaxlib -cpp
 #  CCFLAG   =         -DDATABASE_INTERFACE_LOWERCASE
 
-FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -tpp7 -xT -O2  -Vaxlib -cpp
-F77FLAGS =      -w95 -w90  -cm -tpp7 -xT -O2 -Vaxlib -cpp
+FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -tpp7 -xT -O3  -Vaxlib -cpp
+F77FLAGS =      -w95 -w90  -cm -tpp7 -xT -O3 -Vaxlib -cpp
 CCFLAG   =      -O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  #-DEBUG_SAFE -DEBUG
 
 ##

@@ -1948,7 +1948,7 @@ MODULE user_case
   ! case specific variables
   !
   INTEGER n_var_pressure  ! start of pressure in u array
-  REAL (pr) :: Re, Pra, Sc, Fr, Ru, At, gamm, rhobar, KE, MINRek, MAXRek
+  REAL (pr) :: Re, Pra, Sc, Fr, Ru, At, gamm, rhobar, KE, MINRek, MAXRek,alphcoef
   REAL (pr), ALLOCATABLE, DIMENSION (:) ::  mu_in, kk_in, cp_in, MW_in  
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: bD_in, gr_in
   INTEGER :: Nspec, initmeth
@@ -1957,7 +1957,7 @@ MODULE user_case
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, esle Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
   LOGICAL, PARAMETER :: GRAV=.FALSE. ! if GRAV=.TRUE. - inclue gravity
-  LOGICAL :: myFILT ! if myFILT=.TRUE. - use filter for scalar IC; if myFILT=.FALSE. - use high-wavelength damper with diffusion  
+  LOGICAL :: myFILT,Drhsdefault ! if myFILT=.TRUE. - use filter for scalar IC; if myFILT=.FALSE. - use high-wavelength damper with diffusion  
 
 
 CONTAINS
@@ -2195,7 +2195,8 @@ CONTAINS
 IF (myFILT) THEN 
   KMAX=9999999999999.0_pr!3.0_pr*(Nxyz_init(1)/8.0_pr)*SQRT(3.0_pr)!(Nxyz_init(1)/4.0_pr)*SQRT(3.0_pr)
   mpow = 0.0_pr!6.0_pr
-  alph = 4.0_pr/((Nxyz_init(1)/4.0_pr)*1.5_pr)**2!*SQRT(3.0_pr))**2
+!  alph = 1.5_pr/((Nxyz_init(1)/4.0_pr)*1.5_pr)**2!*SQRT(3.0_pr))**2
+  alph = alphcoef*4.0_pr/3.0_pr/(Nxyz_init(1))**2
   endDiffT = 0.0_pr 
   tsteps = 0  
   DIFFcoef = bD_in(1)/Re/Sc
@@ -2883,54 +2884,31 @@ PRINT *, 'Tconst=', Tconst
     REAL (pr), DIMENSION (n) :: user_Drhs
 
     INTEGER :: i, j, l, ie, shift, nstp
-    REAL (pr), DIMENSION (MAX(ne,dim+Nspec),ng,dim) :: du, d2u
+    REAL (pr), ALLOCATABLE, DIMENSION (:,:,:) :: du, d2u
     !
     ! User defined variables
     !
-    REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
-    REAL (pr), DIMENSION (ng,dim+Nspec) :: v, v_prev ! velocity components + temperature
-   ! REAL (pr), DIMENSION (ng) :: p, mu, p_prev, mu_prev 
+    REAL (pr), ALLOCATABLE, DIMENSION (:,:,:) :: F
+    REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: v, v_prev ! velocity components + temperature
     REAL (pr) :: mu, R, kk, cp, mu_prev, R_prev, kk_prev, cp_prev
-    REAL (pr), DIMENSION (ng) :: p, p_prev!, mu, R, kk, cp, p_prev, mu_prev, R_prev, kk_prev, cp_prev
-    !REAL (pr), DIMENSION (ng,Nspec) ::  enth, enth_prev
-    !REAL (pr), DIMENSION (Nspec**2) :: bD, gr
+    REAL (pr), ALLOCATABLE, DIMENSION (:) :: p, p_prev!, mu, R, kk, cp, p_prev, mu_prev, R_prev, kk_prev, cp_prev
 
- 
+    REAL (pr), DIMENSION (ng) :: scalar
+    REAL (pr) :: delta = 1.0e-7_pr
 
-    !bD(1)=bD11
-    !bD(2)=bD12
-    !bD(3)=bD21
-    !bD(4)=bD22
-    !gr(1)=gr11
-    !gr(2)=gr12
-    !gr(3)=gr21
-    !gr(4)=gr22
+   IF (Drhsdefault) THEN
+     user_Drhs = ( user_rhs(u_prev + delta * u,scalar) - user_rhs(u_prev,scalar) ) / delta
+   ELSE
+    ALLOCATE(du(MAX(ne,dim+Nspec),ng,dim),d2u(MAX(ne,dim+Nspec),ng,dim))
+    ALLOCATE(F(ng,n_integrated,dim))
+    ALLOCATE(v(ng,dim+Nspec),v_prev(ng,dim+Nspec))
+    ALLOCATE(p(ng),p_prev(ng))
 
     DO l=1,Nspec-1
        v_prev(:,dim+1+l) = u_prev(:,dim+2+l)/u_prev(:,1)
        v(:,dim+1+l) = u(:,dim+2+l)/u_prev(:,1) - u_prev(:,dim+2+l)*u(:,1)/u_prev(:,1)**2
     END DO
-!    v_prev(:,dim+1+Nspec) = 1.0_pr - SUM(v_prev(:,dim+2:dim+Nspec),DIM=2)
-!    v(:,dim+1+Nspec) = -SUM(v(:,dim+2:dim+Nspec),DIM=2)
-!    kk(:)=0.0_pr
-!    mu(:)=0.0_pr
-!    cp(:)=0.0_pr
-!    R(:)=0.0_pr
-!    kk_prev(:)=0.0_pr
-!    mu_prev(:)=0.0_pr
-!    cp_prev(:)=0.0_pr
-!    R_prev(:)=0.0_pr
-!    DO l=1,Nspec
-!       kk_prev(:) = kk_prev(:) + v_prev(:,dim+1+l)*kk_in(l) !conductivity
-!       kk(:) = kk(:) + v(:,dim+1+l)*kk_in(l)
-!       mu_prev(:) = mu_prev(:) + v_prev(:,dim+1+l)*mu_in(l) !viscosity
-!       mu(:) = mu(:) + v(:,dim+1+l)*mu_in(l)
-!       cp_prev(:) = cp_prev(:) + v_prev(:,dim+1+l)*cp_in(l) !specific heat
-!       cp(:) = cp(:) + v(:,dim+1+l)*cp_in(l)
-!       R_prev(:) = R_prev(:) + Ru*v_prev(:,dim+1+l)/MW_in(l) !gas constant
-!       R(:) = R(:) + Ru*v(:,dim+1+l)/MW_in(l)
-!    END DO
-   DO nstp=1,ng
+    DO nstp=1,ng
       cp=0.0_pr
       cp_prev=0.0_pr
       R=0.0_pr
@@ -2954,15 +2932,7 @@ PRINT *, 'Tconst=', Tconst
    END DO
 
 
-    !DO l=1,Nspec
-    !   enth_prev(:,l) = cp_in(l)*T_prev(:)
-    !   enth(:,l) = cp_in(l)*T(:)
-    !END DO
-
-    !p_prev(:) = (gamma-1.0_pr)*( u_prev(:,dim+2)-0.5_pr*SUM(u_prev(:,2:1+dim)**2,DIM=2)/u_prev(:,1) ) ! pressure
-    !p(:) = (gamma-1.0_pr)*( u(:,dim+2) - SUM(u_prev(:,2:1+dim)*u(:,2:1+dim),DIM=2)/u_prev(:,1) &
-    !                            + 0.5_pr*SUM(u_prev(:,2:1+dim)**2,DIM=2)/u_prev(:,1)**2*u(:,1) ) ! pressure
-    !
+   !
     !--Form right hand side of Euler Equations
     !
     DO j = 1, dim
@@ -2985,21 +2955,10 @@ PRINT *, 'Tconst=', Tconst
           v_prev(:,i) = u_prev(:,1+i) / u_prev(:,1) ! u_i
           v(:,i) = u(:,1+i) / u_prev(:,1) - u_prev(:,1+i) / u_prev(:,1)**2 * u(:,1) ! u'_i
        END DO
-       !v_prev(:,dim+1) = T_prev(:)  ! T
-       !v(:,dim+1) = T(:)  ! T'
-!       DO l=1,Nspec
-          !v_prev(:,dim+1+l) = Yspec_prev(:,l)  ! Y1
-          !v(:,dim+1+l) = Yspec(:,l)  ! Y1'
-          !v_prev(:,dim+1+l) = u_prev(:,dim+2+l)/u_prev(:,1)  ! Y1
-          !v(:,dim+1+l) = u(:,dim+2+l)/u_prev(:,1)-u_prev(dim+2+l)*u(:,1)/u_prev(:,1)**2  ! Y1'
-!       END DO
-      ! CALL c_diff_fast(v_prev, du_prev(1:dim+1,:,:), d2u_prev(1:dim+1,:,:), j_lev, ng, meth, 10, dim+1, 1, dim+1) ! du'_i/dx_j & dT'/dx_j
        CALL c_diff_fast(v, du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1, dim+Nspec) ! du'_i/dx_j & dT'/dx_j
-      ! p_prev(:) = du_prev(1,:,1) !reuse of a variable
        p(:) = du(1,:,1) !reuse of a variable
        DO i = 2, dim
           p(:) = p(:) + du(i,:,i) !du'_i/dx_i
-         ! p_prev(:) = p_prev(:) + du_prev(i,:,i) !du'_i/dx_i
        END DO
 
        DO nstp=1,ng
@@ -3108,6 +3067,12 @@ PRINT *, 'Tconst=', Tconst
           user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - 1.0_pr/Fr**2*gr_in(Nspec+Nspec*(j-1))*((1.0_pr-SUM(v_prev(:,dim+2:dim+Nspec),DIM=2))*u(:,1)-SUM(v(:,dim+2:dim+Nspec),DIM=2)*u_prev(:,1))
        END IF
     END DO
+
+    DEALLOCATE(du,d2u)
+    DEALLOCATE(F)
+    DEALLOCATE(v,v_prev)
+    DEALLOCATE(p,p_prev)
+   END IF
 
   END FUNCTION user_Drhs
 
@@ -3454,6 +3419,7 @@ PRINT *, 'Tconst=', Tconst
   call input_real ('miin',miin,'stop',' miin: initial Mi values')
   call input_real ('peakchange',peakchange,'stop',' peakchange: how far offset to put peaks')
   call input_real ('DIFFthresh',DIFFthresh,'stop',' DIFFthresh: do diffusion until thresh from peak')
+  call input_real ('alphcoef',alphcoef,'stop', 'alphcoef: alph=alphcoef/kmax')
 
   call input_integer ('initmeth',initmeth,'stop','  initmeth: symmetric initialization method')
 !  call input_real_vector ('gr_in',gr_in,Nspec*dim,'stop','  gr_in: gravity coeffients (i,j:species,xyz)')
@@ -3488,6 +3454,8 @@ PRINT *, 'Tconst=', Tconst
 
   call input_logical ('erase_old',erase_old,'stop', 'logical: T write over existing stat_filebase')
   call input_logical ('myFILT',myFILT,'stop', 'myFILT: T to use gaussian filter, F do mpower filter with diffusion')
+  call input_logical ('Drhsdefault',Drhsdefault,'stop', 'Drhsdefault: T to use simple defualt Drhs, F do custom Drhs')
+
 
 IF (same_filename) THEN
    stat_filebase=file_gen(1:LEN_TRIM(file_gen)-1)
