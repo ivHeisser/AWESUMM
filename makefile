@@ -2,14 +2,15 @@
 # (Must use gnu make)
 #
 # Calling arguments:
-# DB   - which database routines to use
-# CASE - which case to link to
-# NP   - number of processors to use: 1(default), many otherwise.
+# DB       - required - which database routines to use
+# CASE     - required - which case to link to
+# MP       - optional - define to use multiple processors: (one - default)
+# CASEMAKE - optional - define to include makefile.case_specific from CASE directiry
 #
 # Example call:
 #   gmake DB=db_wrk CASE=TestCases/EllipticTest1/case_elliptic_poisson wlt_3d
 #   gmake DB=db_lines CASE=WorkCases/NASA/dns_module wlt_3d
-#   gmake DB=db_tree CASE=TestCases/SmallVortexArrayTest1/case_small_vortex_array NP=2_or_more wlt_3d
+#   gmake DB=db_tree CASE=TestCases/SmallVortexArrayTest1/case_small_vortex_array MP=yes wlt_3d
 # With Debuging turned on:
 #   gmake DB=db_lines CASE=case_isoturb_Lagrangian_Mdl.DeltaMij DEBUG=YES wlt_3d
 #
@@ -30,6 +31,11 @@ $(error Please define WLT_COMPILE_HOSTNAME)
 endif
 include makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 
+#
+# define case specific makefile parameters, define CASEMAKE flag to use them
+ifdef CASEMAKE
+include $(dir ${CASE})makefile.case_specific
+endif
 
 
 # Define rule to make .f90 and .f files
@@ -54,9 +60,11 @@ endif
 # Database related flags to be passed to the makefiles in subdirectories
 #  db_tree is the default one for visualization and other postprocessing
 #  which will initialize db_tree regardless of the main database used.
-# Providing NP=1 as gmake parameter will set the default single processor mode.
+# Defining MP, e.g. as MP=1, will set multiple processor mode.
 DBEXTRAFLAG =
 CC_OBJ = tree.cc.o interface.cc.o amr.cc.o
+NMP_OBJ =
+NMP_OUT =
 MULTIPROC = 0
 
 #
@@ -89,10 +97,8 @@ CC_OBJ = tree.cc.o interface.cc.o amr.cc.o
 DATA_STRUCT_SPECIFIC_WLT = db_tree.o wavelet_3d_tree.o $(CC_OBJ)
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o wavelet_3d_tree_vars.o
 
-ifdef NP
-ifneq ($(NP),1)
+ifdef MP
 MULTIPROC=1
-endif
 endif
 theDB:
 	@echo 'DB is defined: ' $(DB)
@@ -133,10 +139,13 @@ endif
 endif
 endif
 
-# set DB related flag DBEXTRAFLAG and set MPI library link path
+# set DB related flag DBEXTRAFLAG, MPI library link path
+# set flags to compile NtoMonP tool together with parallel wlt_3d
 ifeq ($(MULTIPROC),1)
-FFLAGS += -DMULTIPROC $(MPIINC)
+FFLAGS += -DMULTIPROC $(MPIFLAGS) $(MPIINC)
 LINKLIB += $(MPILIB)
+NMP_OBJ = nmp_aux.o nmp.o
+NMP_OUT = nmp
 endif
 CCFLAG += $(DBEXTRAFLAG)
 FFLAGS += $(DBEXTRAFLAG)
@@ -164,6 +173,7 @@ else
   DEBUG_STR = 
 endif
 EXEC = $(dir ${CASE})/wlt_3d_${DB}_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
+EXEC2 = $(dir ${CASE})/NtoMonP_${DB}_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 
 #ifeq "$(VERSION)" "PROFILE"
 
@@ -190,13 +200,14 @@ OBJ  	=       ${SHARED_OBJ} \
 		$(CASE).PARAMS.o \
 		$(VARS) $(FFT) \
 		fft/fft_util.o additional_nodes.o \
-		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
+		wavelet_3d.o coord_mapping.o parallel.o $(DATA_STRUCT_SPECIFIC_WLT) \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
 		sgs_incompressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
 		$(CASE).o \
-		parallel.o ${EOBJ} io.cc.o io_3d.o \
+		${EOBJ} io.cc.o io_3d.o \
 		default_util.o time_int_cn.o read_data_wray.o read_init.o \
-		time_int_krylov_3d.o wlt_3d_main.o 
+		time_int_krylov_3d.o
+WLT3D_OBJ = wlt_3d_main.o
 
 ifndef LIB_LAPACK
 LAPACK_OBJ = zgetri.o zgetrf.o  r1mach.o needblas.o gaussq.o dtrsm.o \
@@ -220,17 +231,15 @@ else
    LINKFLAGS:=${CCFLAG}
 endif
 
-wlt_3d : theDB theCase   ${SHARED_OBJ} $(READNETCDF) $(OBJ)     $(LAPACK_OBJ)
-	@echo '!!! check stack size (ulimit -s unlimited) !!!'
-	@echo 'endienness = ' $(ENDIENNESS)
-	@echo 'Compiling on ' $(COMPILE_MACHINE)
-	@echo 'OBJ =  ' $(OBJ)
-	$(LINK) $(LINKFLAGS)  $(OBJ) $(OBJ_ARC_SPECIFIC) $(NETCDFLINK) $(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC) $(LINKLIB)
-
-
-
 all: wlt_3d inter convert spectrum spectrum_adaptive vis int
+wlt_3d: wlt_3d_ $(NMP_OUT)
 
+wlt_3d_ : theDB theCase   ${SHARED_OBJ} $(READNETCDF) $(OBJ) $(WLT3D_OBJ) $(LAPACK_OBJ)
+	@echo '!!! check stack size (ulimit -s unlimited) !!!'
+	$(LINK) $(LINKFLAGS)  $(OBJ) $(WLT3D_OBJ) $(OBJ_ARC_SPECIFIC) $(NETCDFLINK) $(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC) $(LINKLIB)
+
+nmp: theDB theCase ${SHARED_OBJ}  $(READNETCDF) $(OBJ) $(NMP_OBJ) $(LAPACK_OBJ)
+	$(LINK) $(LINKFLAGS)  $(OBJ) $(NMP_OBJ) $(OBJ_ARC_SPECIFIC) $(NETCDFLINK) $(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC2) $(LINKLIB)
 
 
 #
@@ -248,9 +257,7 @@ endif
 read_netcdf.o: read_netcdf.f90
 	$(FC) -c $(FFLAGS)  -I$(HDFINC) $< -o $@
 
-#
-# we link in a version of endienness_xxx.f90 that will return
-# the endienness of this machine
+# we link in a version of endienness_xxx.f90 that will return the endienness of this machine
 ifneq (,$(findstring ENDIENNESS_BIG,$(ENDIENNESS)))
 endienness.o: endienness_big.f90
 	$(FC) -c $(FFLAGS) $< -o endienness.o

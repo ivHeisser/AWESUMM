@@ -2022,7 +2022,7 @@ CONTAINS
        IF (ALLOCATED(lv)) DEALLOCATE (lv)
        ALLOCATE(nlv(1:4,1:nwlt)  ,nlvD(1:4*dim,1:nwlt,0:n_df)  ,lv(0:j_lev))
 
-       wgh_updt = 0.0_pr;       wgh_prdct = 0.0_pr
+        wgh_updt = 0.0_pr;       wgh_prdct = 0.0_pr
        wgh_df = 0.0_pr;         wgh_d2f = 0.0_pr
        
        nlv = 0
@@ -2716,7 +2716,7 @@ CONTAINS
           face_type_internal = SUM((face+1)*i_p_face(0:dim-1))
        END IF
        !
-       CALL get_indices_by_coordinate(1,ixyz,j_lev,i1,-1) !cleaning the iwrk
+       CALL get_indices_by_coordinate(1,ixyz,j_lev_old,i1,-1) !cleaning the iwrk
        !
        !
        ! seting up the indx_DB list
@@ -5175,7 +5175,7 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: ixyz
     INTEGER, DIMENSION(0:dim) :: i_p
 
-    IF(j_vec /= j_lev) THEN !in wrk_DB j_vec is assumed to be j_lev
+    IF(j_vec /= j_lev .AND. ireg .NE. -1) THEN !in wrk_DB j_vec is assumed to be j_lev
        WRITE(*,'("ERROR in SUBROUTINE get_indices_by_coordinate: j_vec /= j_lev")')
        STOP
     END  IF
@@ -5193,6 +5193,10 @@ CONTAINS
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
                       ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
                       ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
+					  IF(ii > size(iwrk)) THEN
+						 PRINT *, 'ERROR1: ii=',ii,size(iwrk)
+						 STOP
+					  END IF
                       iwrk(ii) = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
                    END DO
                 END DO
@@ -5204,19 +5208,25 @@ CONTAINS
           kk = 1+SUM(ixyz_vec(1:dim,i)*i_p(0:dim-1)) ! index on j_lev level
           i_vec(i) = iwrk(kk)
        END DO
-    ELSE IF(ireg == -1) THEN !cleaning iwrk
-       DO j = 1, j_lev
+    ELSE IF(ireg == -1 .AND. j_vec == j_lev) THEN !cleaning iwrk
+       DO j = 1, j_vec
           DO wlt_type = MIN(j-1,1),2**dim-1
              DO face_type = 0, 3**dim - 1
-                DO j_df = j, j_lev
+                DO j_df = j, j_vec
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
                       ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+					  IF(ii > size(iwrk)) THEN
+						 PRINT *, 'ERROR2: ii=',ii,size(iwrk), j, j_vec, j_lev
+						 STOP
+					  END IF
                       iwrk(ii) = 0
                    END DO
                 END DO
              END DO
           END DO
        END DO
+    ELSE IF(ireg == -1 .AND. j_vec /= j_lev) THEN !cleaning iwrk
+	   iwrk = 0
     END IF
 
   END SUBROUTINE get_indices_by_coordinate

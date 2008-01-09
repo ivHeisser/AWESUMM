@@ -344,6 +344,7 @@ CONTAINS
             + (xp(:,1)**2/nu_loc(1)**2+xp(:,2)**2/nu_loc(2)**2+xp(:,3)**2/nu_loc(3)**2-1.0_pr/nu_loc(1)-1.0_pr/nu_loc(2)-1.0_pr/nu_loc(3) ) &
             * exp(-0.5_pr*( xp(:,1)**2/nu_loc(1) + xp(:,2)**2/nu_loc(2)  + xp(:,3)**2/nu_loc(3)) ) 
     END IF
+
     !--------- Dirichlet boundary conditions -------------------- 
     IF(Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0)) THEN
        nb = Nwlt_lev(j_lev,0)
@@ -358,8 +359,6 @@ CONTAINS
                + exp(-0.5_pr*( xp(nb+1:nlocal,1)**2/nu_loc(1)+xp(nb+1:nlocal,2)**2/nu_loc(2)+xp(nb+1:nlocal,3)**2/nu_loc(3) ) )
        END IF
     END IF
-
-
 
     CALL Linsolve (u(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_u)  !
     !PRINT *, 'u=',u(:,1:ne_local), 'f=',f(:,1:ne_local) , 'nlocal=', nlocal, 'ne_local=',ne_local
@@ -646,9 +645,9 @@ CONTAINS
 !!$       CALL c_diff_fast (x(:,2)**2, du, d2u, jlev, nlocal, meth, 01, ne_local, 1, ne_local)
 !!$       PRINT *,'Laplace ', MINVAL(ABS(d2u(1,:,2))), MAXVAL(ABS(d2u(1,:,2))), SQRT(SUM(ABS(d2u(1,:,2))*ABS(d2u(1,:,2))))!TESTDG
 !!$       PAUSE
+   
        CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 01, ne_local, 1, ne_local)
     END IF
-
     DO ie = 1, ne_local
        shift=(ie-1)*nlocal
 
@@ -709,9 +708,10 @@ CONTAINS
   END FUNCTION Laplace
 
   FUNCTION Laplace_diag (jlev,  nlocal, ne_local, meth)
+    USE precision
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
-    REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace_diag
+    REAL (pr), DIMENSION (1:nlocal*ne_local) :: Laplace_diag
 
     INTEGER :: i, ii, ie, shift, meth1, meth2
     REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
@@ -732,13 +732,12 @@ CONTAINS
           !ERROR while entering the subroutine'
           CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 11)
        END IF
-!!$       PRINT *, 'du=',du
-!!$       PRINT *, 'd2u=',d2u
-!!$       STOP 'in Laplace_diag'
-
-       Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = d2u(1:Nwlt_lev(jlev,0),1) + d2u(1:Nwlt_lev(jlev,0),2)
-       IF (dim==3) Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = &
-            Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0))+d2u(1:Nwlt_lev(jlev,0),3)
+       
+       Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = d2u(1:Nwlt_lev(jlev,0),1)
+       DO i=2,dim
+          Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = &
+               Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) + d2u(1:Nwlt_lev(jlev,0),i)
+       END DO
 
        !--Boundary points
        i_p_face(0) = 1

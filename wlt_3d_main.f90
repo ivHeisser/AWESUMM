@@ -730,8 +730,7 @@ PROGRAM wavelet_transform
            iter = 1
            j_mx_adj = j_mx
         END IF
-       
- 
+        
         IF( BTEST(debug_level,0) ) PAUSE
 
      END DO

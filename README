@@ -10,13 +10,14 @@ First,
            and the main directory makefile
 
 To compile the code,
-	gmake  DB=[database]  CASE=[casename]  [NP=[processors]] [target]
+	gmake  DB=[database]  CASE=[casename] [target] \
+	       [MP=1] [CASEMAKE=1]
 	1) the appropriate databases to use:
 		db_wrk
 		db_lines
 		db_tree
-		db_tree1
-		db_treef (wlt_3d ONLY)
+		db_tree1		! not currently supported due
+		db_treef (wlt_3d ONLY)	! to the parallel code development
 	2) the appropriate cases to use:
 		TestCases/SmallVortexArrayTest1/case_small_vortex_array
 		TestCases/EllipticTest1/case_elliptic_poisson
@@ -32,9 +33,10 @@ To compile the code,
 		vis
 		int
 		...
-	4) the appropriate processors (optional parameter):
-		NP=1		     - default single processor mode
-		NP=any_other_string  - multiple processor MPI mode
+	4) define MP to compile multiple processor MPI code
+
+	5) define CASEMAKE to include makefile.case_specific from CASE directiry
+	   into the main makefile
 
 To clean the object files only,
 	gmake clean

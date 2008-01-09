@@ -43,9 +43,9 @@ LOCAL_COMPILE_MODE=3
 
 ifeq ($(LOCAL_COMPILE_MODE),0)
   #optimized without debugging
-  FFLAGS   =	-O3   -fpp -w95  -extend_source  -cm -tpp7 -xW  -Vaxlib -cpp
-  F77FLAGS =	-O3   -w95 -w90  -cm -tpp7 -xW -cpp -Vaxlib
-  CCFLAG   =	-O3   -unroll3 -tpp7 -DDATABASE_INTERFACE_LOWERCASE  -DDATABASE_APPEND_UNDERSCORE
+  FFLAGS   =	-O3 -ipo0  -fpp -w95  -extend_source -xW  -Vaxlib 
+  F77FLAGS =	-O3 -ipo0  -w95 -w90  -xW -Vaxlib
+  CCFLAG   =	-O3 -ipo0  -unroll3 -xW -DDATABASE_INTERFACE_LOWERCASE  -DDATABASE_APPEND_UNDERSCORE
 else
 ifeq ($(LOCAL_COMPILE_MODE),1)
   #optimize, debug, profile
@@ -61,9 +61,10 @@ ifeq ($(LOCAL_COMPILE_MODE),2)
 else
 ifeq ($(LOCAL_COMPILE_MODE),3)
   #extra run time checks
-  FFLAGS   =	-O0 -g   -fpp -w95 -extend_source -cm -tpp7 -xW -Vaxlib -cpp -check noarg_temp_created 
-  F77FLAGS =	-O0 -g   -w95 -w90 -cm -tpp7 -xW -cpp -check noarg_temp_created
-  CCFLAG   =	-O0 -g	-DDATABASE_INTERFACE_LOWERCASE  -DDATABASE_APPEND_UNDERSCORE -DEBUG_SAFE #-DEBUG1 # -DEBUG_READ -DEBUG_WRITE
+  FFLAGS   =	-O0 -g -fpp -traceback -check all -fpstkchk -check noarg_temp_created #-fpe:0
+  F77FLAGS =	-O0 -g -traceback -check all -fpstkchk -check noarg_temp_created #-fpe:0
+  CCFLAG   =	-O0 -g	-DDATABASE_INTERFACE_LOWERCASE  -DDATABASE_APPEND_UNDERSCORE -DEBUG_SAFE -traceback #-DEBUG_AMR
+		#-DEBUG1 # -DEBUG_READ -DEBUG_WRITE
 else
   $(error wrong LOCAL_COMPILE_MODE marker)
 endif
@@ -81,6 +82,6 @@ CLEANFLS =  *.o *.mod *.il  fft/*.o fft/*.mod fft/*.il
 
 # --- underscore related things ---
 NOUNDERSCORE = # -assume nounderscore
-FFLAGS += $(NOUNDERSCORE) $(MPIFLAGS)
-F77FLAGS += $(NOUNDERSCORE) $(MPIFLAGS)
+FFLAGS += $(NOUNDERSCORE)
+F77FLAGS += $(NOUNDERSCORE)
 # --- underscore related things ---

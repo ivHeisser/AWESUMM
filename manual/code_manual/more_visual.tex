@@ -30,17 +30,19 @@ plot3D files on some architectures, so use ASCII plot3D or, which seems
 to be a better solution, CGNS format.
 
 % complete manual of res2vis
-\subsubsection{complete manual of res2vis}
+\subsubsection{Complete manual of res2vis}
 \begin{verbatim}
 Usage: res2vis [OPTIONS] [IN_FILE] [OUT_FILE]
        res2vis [OPTIONS] [IN_DIR] [IN_FILE] [OUT_DIR] [STATION_BEGIN] \
                [STATION_END] [STEP]
+       [mpirun -np [N_PROC]] res2vis ...
 Data options:
   -t               apply inverse wavelet transform to show the data values
                    (wavelet coefficients are displayed by default)
   -i               use integer space coordinates, according to the mesh
                    (coordinates are real by default)
   -g               output wavelet level as an additional variable
+  -d               output domain number as an additional variable
 Output formats:
   -v               VTK file (default)
   -p               plot3D files
@@ -75,6 +77,22 @@ will writes data as VTK files (in.0000.vtk, in.0003.vtk, in.0006.vtk)
   res2vis res/ in. ./ 0 6 3 -t
 \end{tabbing}
     
+Parallel example of single (per processor) file processing:
+\begin{tabbing}
+  \hspace{12pt} \= mpirun -np 2 res2vis in.0001 out
+\end{tabbing}
+Each processor reads its own input (in.0001.p0.res, in.0001.p1.res) and writes
+its own VTK file (out.p0.vtk, out.p1.vtk)
+
+Parallel example of multiple file processing: for the command
+\begin{tabbing}
+  \hspace{12pt} \= mpirun -np 2 res2vis res/ in. ./ 0 6 6 -t
+\end{tabbing}
+two processors write files in.0000.p0.vtk, in.0000.p0.vtk, in.0000.p1.vtk, and in.0006.p1.vtk
+    into the current directory for each of the input files from the directory ./res/
+    (in.0000.p0.res, in.0006.p0.res, in.0000.p1.res, in.0006.p1.res).
+
+
 
 % end of complete manual of res2vis
 

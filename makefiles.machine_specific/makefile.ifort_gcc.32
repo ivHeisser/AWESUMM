@@ -92,6 +92,6 @@ CLEANFLS =  *.o *.mod *.il  fft/*.o fft/*.mod fft/*.il
 
 # --- underscore related things ---
 NOUNDERSCORE = -assume nounderscore
-FFLAGS += $(NOUNDERSCORE) $(MPIFLAGS)
-F77FLAGS += $(NOUNDERSCORE) $(MPIFLAGS)
+FFLAGS += $(NOUNDERSCORE)
+F77FLAGS += $(NOUNDERSCORE)
 # --- underscore related things ---
