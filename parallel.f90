@@ -98,10 +98,10 @@ CONTAINS
   !-----------------------------------------------------------
   ! perform global summation
   ! LOGICAL - inform other processors on the status of the grid
-  SUBROUTINE parallel_global_sum (LOGICAL, INTEGER, REAL, REALMAXVAL)
+  SUBROUTINE parallel_global_sum (LOGICAL, INTEGER, REAL, REALMAXVAL, INTEGERMAXVAL)
     USE precision
     LOGICAL, INTENT(INOUT), OPTIONAL :: LOGICAL
-    INTEGER, INTENT(INOUT), OPTIONAL :: INTEGER
+    INTEGER, INTENT(INOUT), OPTIONAL :: INTEGER, INTEGERMAXVAL
     REAL(pr), INTENT(INOUT), OPTIONAL :: REAL, REALMAXVAL
     LOGICAL :: status_recv
     INTEGER :: ierror, istatus_recv
@@ -126,6 +126,12 @@ CONTAINS
        WRITE (DU,*) 'I will send :',INTEGER, 'Reduction result :',istatus_recv
 #endif
        INTEGER = istatus_recv
+    ELSE IF (PRESENT(INTEGERMAXVAL)) THEN
+       CALL MPI_ALLREDUCE ( INTEGERMAXVAL, istatus_recv, 1, MPI_INTEGER, MPI_MAX, MPI_COMM_WORLD, ierror)
+#ifdef COMMDEBUG
+       WRITE (DU,*) 'I will send :',INTEGERMAXVAL, 'Reduction result :',istatus_recv
+#endif
+       INTEGERMAXVAL = istatus_recv
     ELSE IF (PRESENT(REAL)) THEN
        CALL MPI_ALLREDUCE ( REAL, rstatus_recv, 1, MPI_DOUBLE_PRECISION, MPI_SUM, MPI_COMM_WORLD, ierror)
 #ifdef COMMDEBUG

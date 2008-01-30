@@ -1188,7 +1188,6 @@ CONTAINS
 #endif
 
 
-
     CALL indices_DB (par_rank, par_rank)
 
     !CALL DB_PRINT_INFO

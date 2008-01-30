@@ -829,6 +829,12 @@ CONTAINS
        END DO
     END DO
 
+
+#ifdef MULTIPROC
+    CALL parallel_global_sum (INTEGERMAXVAL=j_lev)
+#endif
+
+
     j_lev = MIN (j_lev+1, j_mx, j_mx_adj)
     IF (j_lev <= j_lev_old .AND. j_lev < j_additional_nodes) THEN
        j_lev = MIN( j_lev_old+1, j_additional_nodes, j_mx, j_mx_adj)
@@ -1511,6 +1517,7 @@ CONTAINS
     TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
 #endif
 
+    INTEGER, PARAMETER :: ML=3
     INTEGER :: ii,j,inum,inum1,inum2,&
          i_total, &    ! total number of nodes in the list
          inum4, &
@@ -1522,7 +1529,10 @@ CONTAINS
          list ,    &
          wlt_type, &
          face_type, &
-         proc, proc_l, proc_h
+         proc, proc_l, proc_h, &
+         ig_sig(ML), ig_adj(ML), ig_gho(ML), &   ! sum across all
+         ig_adjonly(ML), ig_ghoonly(ML), &       ! the processors
+         ig_old(ML), ig_new(ML)                  ! (for each link-list)
     
     DO_OUTPUT = .TRUE.                                      ! set default value for DO_OUTPUT
     IF ( PRESENT(OUTPUT) ) DO_OUTPUT = OUTPUT
@@ -1604,19 +1614,51 @@ CONTAINS
                 END IF
              END IF
              IF (do_file) THEN
-                WRITE( UNIT=FILE, FMT='("Nsig=",I8," Nadj=",I8," Ngho=",I8,/,"Ntree=",I8," Ntot=",I8," Nadj_only=",I8," Ngho_only=",I8)') &
-                     inum, inum1, inum2, i_tree, i_total, inum4, inum5
-                WRITE( UNIT=FILE, FMT='("old = ",I8,", new = ",I8)') i_old, i_new
+                IF (inum.NE.0.OR.inum1.NE.0.OR.inum2.NE.0.OR.i_tree.NE.0.OR.i_total.NE.0.OR.inum4.NE.0.OR.inum5.NE.0) THEN
+                   WRITE( UNIT=FILE, FMT='(" sig=",I8,", adj=",I8,", gho=",I8,/,", tree=",I8,", tot=",I8,", adj_only=",I8,", gho_only=",I8)') &
+                        inum, inum1, inum2, i_tree, i_total, inum4, inum5
+                   WRITE( UNIT=FILE, FMT='(" old = ",I8,", new = ",I8)') i_old, i_new
+                END IF
              ELSE
                 WRITE( *, '("Nsig=",I8," Nadj=",I8," Ngho=",I8,/,"Ntree=",I8," Ntot=",I8," Nadj_only=",I8," Ngho_only=",I8)') &
                      inum, inum1, inum2, i_tree, i_total, inum4, inum5
                 WRITE( *, '("old = ",I8,", new = ",I8)') i_old, i_new
              END IF
           END IF
+          IF (proc.EQ.par_rank) THEN
+             ig_sig(list) = inum
+             ig_adj(list) = inum1
+             ig_gho(list) = inum2
+             ig_adjonly(list) = inum4
+             ig_ghoonly(list) = inum5
+             ig_old(list) = i_old
+             ig_new(list) = i_new
+          END IF
        END DO
     END DO
     
     nwlt_p_ghost = i_total !store total # total active wavelets plus ghost points
+    
+#ifdef MULTIPROC
+    IF (par_size.GT.1.AND.do_file) THEN
+       DO list = list_sig,maxlist_
+          CALL parallel_global_sum (INTEGER=ig_sig(list))
+          CALL parallel_global_sum (INTEGER=ig_adj(list))
+          CALL parallel_global_sum (INTEGER=ig_gho(list))
+          CALL parallel_global_sum (INTEGER=ig_adjonly(list))
+          CALL parallel_global_sum (INTEGER=ig_ghoonly(list))
+          CALL parallel_global_sum (INTEGER=ig_old(list))
+          CALL parallel_global_sum (INTEGER=ig_new(list))
+       END DO
+       WRITE( UNIT=FILE, FMT='(" +--list_sig-------------------------------------------")')
+       WRITE( UNIT=FILE, FMT='(" |  sig=",I8,", adj=",I8,", gho=",I8,/," |  old =",I8,", new=",I8,", adj_only=",I8,", gho_only=",I8)') &
+            ig_sig(1), ig_adj(1), ig_gho(1), ig_old(1), ig_new(1), ig_adjonly(1), ig_ghoonly(1)
+       WRITE( UNIT=FILE, FMT='(" +--list_gho-------------------------------------------")')
+       WRITE( UNIT=FILE, FMT='(" |  sig=",I8,", adj=",I8,", gho=",I8,/," |  old =",I8,", new=",I8,", adj_only=",I8,", gho_only=",I8)') &
+            ig_sig(2), ig_adj(2), ig_gho(2), ig_old(2), ig_new(2), ig_adjonly(2), ig_ghoonly(2)
+       WRITE( UNIT=FILE, FMT='(" +-----------------------------------------------------")')   
+    END IF
+#endif
     
   END SUBROUTINE count_DB
 

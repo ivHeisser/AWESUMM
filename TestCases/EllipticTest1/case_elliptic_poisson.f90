@@ -361,7 +361,7 @@ CONTAINS
        END IF
     END IF
 
-    IF (par_size.EQ.1.AND..TRUE.) THEN
+    IF (par_size.EQ.1.AND..FALSE.) THEN
        CALL Linsolve (u(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_u)  !
        !PRINT *, 'u=',u(:,1:ne_local), 'f=',f(:,1:ne_local) , 'nlocal=', nlocal, 'ne_local=',ne_local
        !PAUSE 'in user_initial_conditions'
