@@ -288,6 +288,7 @@ class Forest
 
 
   // parallel related functions --------------
+  inline int get_proc () const { return par_rank; }
   void count_tree_nodes (const int*const, const int, int*, int*, Value*);
   int get_proc_by_coordinates (const int[], const int) const;
   inline bool get_processor_of_the_node (const Node* const n) const
@@ -338,7 +339,7 @@ class Forest
   void reshuffle ();
   void test_tlp (Type_level*);
   void clean_the_forest ();
-  void delete_the_forest ();
+  void delete_the_forest (int proc_to_exempt=-1);
 
   void print_info (bool verb=0, int print_tree_number=-1);
 

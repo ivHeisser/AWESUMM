@@ -437,6 +437,16 @@ void DB_INTERPOLATE (const Value*const u, const int*const nwlt, const int*const 
 }
 
 /*----------------------------------------------------------------------
+  Delete nodes marked as if from other processors from link lists
+  ----------------------------------------------------------------------*/
+void DB_CLEAN_OTHER_PROC_NODES () {
+  f->delete_the_forest (f->get_proc());
+}
+#define DB_CLEAN_ALL_PROC_NODES db_clean_all_proc_nodes_
+extern "C" void DB_CLEAN_ALL_PROC_NODES () {
+  f->delete_the_forest ();
+}
+/*----------------------------------------------------------------------
   Clean the nodes marked by ID==to_be_deleted
   ----------------------------------------------------------------------*/
 void DB_UPDATE_DB ()

@@ -36,7 +36,8 @@ MODULE code_aux
        usage_res2vis, &                       ! print usage message (res2vis)
        read_file_type_res2vis, &              ! read command line parameters (res2vis)
        usage_int, &                           ! print usage message (int, int2)
-       read_file_type_int                     ! read command line parameters (int, int2)
+       read_file_type_int, &                  ! read command line parameters (int, int2)
+       aux_init_vis_db                        ! initialize visualization tree (if required)
   
   PRIVATE :: expand, &                                             ! add periodic node as a non-periodic
        err_int                                                     ! print error message
@@ -57,6 +58,60 @@ MODULE code_aux
   INTEGER, PRIVATE :: i_h_inp, i_l_inp, wlt_fmly
 
 CONTAINS
+  !------------------------------------------------------------------------------------------------
+  !------------------------------------------------------------------------------------------------
+  ! PUBLIC
+  ! initialize visualization tree (if required)
+  SUBROUTINE aux_init_vis_db ( db_j_max, n_var, n_var_i, TRANSFORM_TO_REAL, SAVE_TREE )
+  USE wlt_vars                  ! dim, j_lev, j_mx
+    USE parallel                ! par_size
+    INTEGER, INTENT(IN) :: db_j_max, n_var, n_var_i
+    LOGICAL, INTENT(IN) :: SAVE_TREE, TRANSFORM_TO_REAL
+    INTEGER, ALLOCATABLE :: par_proc_tree_nonprd(:)
+    INTEGER :: nprd_num_of_trees, ONE(dim), i_p(0:dim), i_p_nprd(0:dim), &
+         xyz_nprd(dim), i, i_nprd, xyz(dim), t_max_coord(dim)
+    
+    IF ( SAVE_TREE ) RETURN
+    
+    IF (.NOT.TRANSFORM_TO_REAL) CALL parallel_domain_decompose ! normally it is done in init_DB
+    
+    IF ( ALL(prd(1:dim).EQ.0).OR.par_size.EQ.1 ) THEN
+       ! domain decomposition is performed for nonperiodic prd()
+       ! similar to nonperiodic visualization tree
+       CALL DB_declare_globals ( mxyz, prd*0, j_tree_root, db_j_max, dim, n_var, n_var_i, &
+            par_size, par_rank, par_proc_tree )
+    ELSE
+       ! periodicity of the domain decomposition differs
+       ! from one of nonperiodic visualization tree
+       ONE(1:dim) = 1
+       nprd_num_of_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) + ONE(1:dim) )
+       ALLOCATE( par_proc_tree_nonprd(1:nprd_num_of_trees) )
+       i_p(0) = 1
+       i_p_nprd(0) = 1
+       DO i=1,dim
+          i_p(i) = i_p(i-1)*( mxyz(i)*2**(j_tree_root-1) + 1 - prd(i) )
+          i_p_nprd(i) = i_p_nprd(i-1)*( mxyz(i)*2**(j_tree_root-1) + 1 )
+          t_max_coord(i) =  mxyz(i)*2**(j_tree_root-1)
+       END DO
+       DO i_nprd=1,nprd_num_of_trees
+          xyz_nprd(1:dim) = INT(MOD(i_nprd-1,i_p_nprd(1:dim))/i_p_nprd(0:dim-1))
+          xyz(1:dim) = MOD( xyz_nprd(1:dim) + t_max_coord(1:dim), t_max_coord(1:dim) )
+          i = 1+SUM(xyz(1:dim)*i_p(0:dim-1))
+          par_proc_tree_nonprd(i_nprd) = par_proc_tree(i)
+          !IF (par_rank.EQ.0) WRITE(*,'("i_nprd=",I3,X,2I3,", i=",I3,X,2I3)') i_nprd, xyz_nprd, i, xyz
+       END DO
+       CALL DB_declare_globals ( mxyz, prd*0, j_tree_root, db_j_max, dim, n_var, n_var_i, &
+            par_size, par_rank, par_proc_tree_nonprd )
+       DEALLOCATE (par_proc_tree_nonprd)
+!!$       ONE = prd
+!!$       prd = 0
+!!$       IF (ALLOCATED(par_proc_tree)) DEALLOCATE (par_proc_tree)
+!!$       CALL parallel_domain_decompose
+!!$       CALL DB_declare_globals ( mxyz, prd*0, j_tree_root, db_j_max, dim, n_var, n_var_i, &
+!!$            par_size, par_rank, par_proc_tree )
+!!$       prd = ONE
+    END IF
+  END SUBROUTINE aux_init_vis_db
   !------------------------------------------------------------------------------------------------
   !------------------------------------------------------------------------------------------------
   ! PUBLIC
@@ -217,14 +272,15 @@ CONTAINS
     LOGICAL, INTENT(IN), OPTIONAL :: ADD_LEVEL,                     & ! add level as integer coordinate
          ADD_DOMAIN                                                   ! add domain as integer coordinate
     INTEGER :: j, wlt_type, face_type, j_df, kk, ii, iwlt, &
-         i_p(0:dim), i, xyz(1:dim), ierror, &
+         i_p(0:dim), i_pm(0:dim), i, xyz(1:dim), ierror, &
          xyz_e(1:dim), j_max_to_consider, domain, proc, add_size
     REAL*8 :: f_in(1:n_var)                                           ! single node function values
     INTEGER :: lev_stat(1:j_lev), dom_stat(0:par_size-1)              ! number of points at each level, domain
     INTEGER :: i_level, i_domain                                      ! integer variables positions
     INTEGER, POINTER :: add_coord(:)  ! 1D coord of boundary nodes from other processors
     REAL(pr), POINTER :: add_u(:,:)   ! u value of boundary nodes from other processors (1:n_var,iwlt)
-    
+    LOGICAL :: var_mask(n_var)
+
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_ptr                                ! C style node pointer
 #elif defined TREE_NODE_POINTER_STYLE_F
@@ -245,8 +301,10 @@ CONTAINS
 
     ! initialize i_p array for 1d into 3d coordinate transform
     i_p(0) = 1
+    i_pm(0) = 1
     DO i=1,dim
-       i_p(i) = i_p(i-1)*(1+nxyz(i))
+       i_p(i) = i_p(i-1)*(1+nxyz(i))                     ! <--> j_lev
+       i_pm(i) = i_pm(i-1)*(1+mxyz(i)*2**(db_j_max-1))   ! <--> db_j_max
     END DO
     lev_stat(1:j_lev) = 0
     dom_stat(0:par_size-1) = 0
@@ -254,7 +312,7 @@ CONTAINS
     ! find maximum level to consider
     j_max_to_consider = j_lev
     IF (eps_max_level.GT.0) &
-         j_max_to_consider = MIN( j_lev, eps_max_level )
+         j_max_to_consider = MAX( j_tree_root, MIN( j_lev, eps_max_level ) )
 
     
     ! ---------------------------------------------------------------------------------
@@ -265,8 +323,9 @@ CONTAINS
              DO j_df = j, j_lev
                 DO kk = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                    ii = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%ixyz           ! 1D coordinate
-                   xyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))          ! 3D coordinate \in [0..N-1]
-                   !CALL DB_get_proc_by_coordinates ( xyz, db_j_max, domain )    ! processor the node belongs to
+                   xyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))          ! 3D coordinate \in [0..N-1] at j_lev
+                   xyz(1:dim) = xyz(1:dim)/2**(j_lev-db_j_max)                  ! ... at db_j_max
+                   !CALL DB_get_proc_by_coordinates ( xyz, db_j_max, domain )   ! processor the node belongs to
                    !IF (domain.EQ.par_rank.OR.j.LE.j_tree_root.OR..TRUE.) THEN
                    !
                    ! We can add all the nodes for all the domains here,
@@ -324,6 +383,11 @@ CONTAINS
           END DO
        END DO
     END DO
+!!$    ! ---------------------------------------------------------------------------------
+!!$    ! nodes added by EXPAND() may belong to other processors
+!!$    var_mask(1:n_var) = .TRUE.
+!!$    CALL make_list_and_request( var_mask, n_var )
+
     ! ---------------------------------------------------------------------------------
     ! request unknown number of boundary nodes from other processors
 #ifdef MULTIPROC
@@ -335,7 +399,7 @@ CONTAINS
     ! add boundary nodes to the current database
     ! (with zero level)
     DO iwlt=1,add_size
-       xyz(1:dim) = INT(MOD(add_coord(iwlt)-1,i_p(1:dim))/i_p(0:dim-1))          ! 3D coordinate \in [0..N-1]
+       xyz(1:dim) = INT(MOD(add_coord(iwlt)-1,i_pm(1:dim))/i_pm(0:dim-1))        ! 3D coordinate \in [0..N-1]
        
        IF (var_add_mode.EQ.0) &
             f_in(1:n_var) = add_u(1:n_var,iwlt)
@@ -426,7 +490,7 @@ CONTAINS
     ! find maximum level to consider
     j_max_to_consider = j_lev
     IF (eps_max_level.GT.0) &
-         j_max_to_consider = MIN( j_lev, eps_max_level )
+         j_max_to_consider = MAX( j_tree_root, MIN( j_lev, eps_max_level ) )
 
     ! test for early termination
     IF ((eps_filter.LE.0.0_pr).AND.(j_max_to_consider.GE.j_lev)) &
@@ -857,7 +921,7 @@ CONTAINS
     USE wlt_vars                                             ! dim
     USE field                                                ! u
     USE db_tree_vars                                         ! node pointers
-    !USE parallel                                             ! par_size
+    USE parallel                                             ! par_size
     INTEGER, INTENT(IN) :: iwlt, n_var, &
          xyz(1:dim), prd_old(1:dim), db_j_max, var_add_mode, &
          j, i_level, i_domain
@@ -879,6 +943,9 @@ CONTAINS
           IF (var_add_mode.EQ.0) &
                f_in(1:n_var) = u(iwlt,1:n_var)
           CALL DB_add_node ( xyz_e, db_j_max, ierror, c_ptr, id_sig, 1 )
+
+          CALL DB_get_proc_by_coordinates ( xyz_e, db_j_max, domain )
+          PRINT *, par_rank, 'added expanded node', xyz_e, 'domain',domain
 
 #ifdef TREE_NODE_POINTER_STYLE_C
           IF (var_add_mode.EQ.0) THEN

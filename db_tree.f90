@@ -102,7 +102,8 @@ MODULE db_tree
        zone_wlt_DB,            &
        is_ok,                  & ! tests if node pointer is valid
        make_list_and_request,  & ! make list of the nodes to request from other processors
-       request_boundary_nodes    ! request unknown number of boundary nodes from other processors
+       request_boundary_nodes, & ! request unknown number of boundary nodes from other processors
+       make_list_and_inform      ! make list of the nodes and send them to other processors
   
 !!!!!!!!!!!!!!!! once interface functions are written, these need to be replaced by interface functions
 !!!!!!!!!!!!!!!! also variable declared public need to be set proivite and nouse for them in main program.
@@ -448,13 +449,13 @@ CONTAINS
 !!$
 !!$  END SUBROUTINE initialize_indices_DB
 
-  SUBROUTINE indices_DB
+  SUBROUTINE indices_DB (proc_l, proc_h)
     USE sizes
     USE wlt_vars
     USE wlt_trns_vars       ! indx_DB
     USE parallel            ! par_size
     IMPLICIT NONE
-
+    INTEGER, INTENT(IN), OPTIONAL :: proc_l, proc_h   ! for processors [proc_l, proc_h]
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
 #elif defined TREE_NODE_POINTER_STYLE_F
@@ -465,8 +466,15 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: wlt, face
     INTEGER, DIMENSION(0:dim) :: i_p_face, i_p_wlt
     INTEGER :: step_DB, wlt_type, face_type, ibndr, ishift, ii
-    INTEGER :: iaux(nvarI_nwlt:nvarI_jD)
+    INTEGER :: iaux(nvarI_nwlt:nvarI_jD), proc_l_, proc_h_
     INTEGER, DIMENSION(dim) :: ixyz
+
+    
+    proc_l_ = 0
+    proc_h_ = par_size-1
+    IF (PRESENT(proc_l)) proc_l_ = proc_l
+    IF (PRESENT(proc_h)) proc_h_ = proc_h
+    
 
     ! creatig forward and backward mapping, in future has to go thrhough wavelt families and levels to create DB own indx.
     step_DB = 2**(j_mx-j_lev)
@@ -504,7 +512,7 @@ CONTAINS
     !
     ! seting up the indx_DB list
     !
-    DO proc = 0, par_size-1
+    DO proc = proc_l_, proc_h_
        DO j = 1, j_lev
           DO wlt_type = MIN(j-1,1),2**dim-1
              DO face_type = 0, 3**dim - 1
@@ -554,7 +562,7 @@ CONTAINS
 
     !--------------- assigning indx_DB
     indx_DB(:,:,:,:)%length = 0
-    DO proc = 0, par_size-1
+    DO proc = proc_l_, proc_h_
        DO j = 1, j_mx
           DO wlt_type = MIN(j-1,1),2**dim-1
              DO face_type = 0, 3**dim - 1
@@ -739,7 +747,7 @@ CONTAINS
   !============================================
 
 
-  SUBROUTINE significant_wlt_DB (leps, var_adapt, ilow, ihigh, j_lev_old)
+  SUBROUTINE significant_wlt_DB (leps, var_adapt, ilow, ihigh, j_lev_old, proc_l, proc_h)
     USE precision
     USE wlt_vars
     USE wlt_trns_util_mod   ! set xx
@@ -747,6 +755,7 @@ CONTAINS
     USE debug_vars
     USE parallel            ! par_size
     IMPLICIT NONE
+    INTEGER, INTENT(IN), OPTIONAL :: proc_l, proc_h   ! for processors [proc_l, proc_h]
     INTEGER, INTENT (IN) :: ilow, ihigh, j_lev_old
     REAL (pr), DIMENSION(1:ihigh-ilow+1), INTENT (IN) :: leps
     LOGICAL, DIMENSION(1:ihigh-ilow+1), INTENT (IN) :: var_adapt
@@ -759,17 +768,22 @@ CONTAINS
 
     INTEGER :: j, inum, inum1, inum2,  ii
     INTEGER  :: id, proc
-    INTEGER  :: wlt_type, face_type, lnxyz(1:dim)
+    INTEGER  :: wlt_type, face_type, lnxyz(1:dim), proc_l_, proc_h_
 
     IF ( BTEST(debug_level,3) ) &
          PRINT *,'start significant_DB: leps:',leps
+
+    proc_l_ = 0
+    proc_h_ = par_size-1
+    IF (PRESENT(proc_l)) proc_l_ = proc_l
+    IF (PRESENT(proc_h)) proc_h_ = proc_h
 
     inum = 0
     inum1 = 0
     inum2 = 0
     !j_lev = MAX(1,j_mn-1) !OLEG: change
     j_lev=1
-    DO proc = 0, par_size-1
+    DO proc = proc_l_, proc_h_
        DO j = 1, j_mx_adj
           DO wlt_type = MIN(j-1,1),2**dim - 1
              DO face_type = 0, 3**dim - 1
@@ -850,30 +864,39 @@ CONTAINS
   ! j_mn             -
   ! j_mx             -
 
-  SUBROUTINE adjacent_wlt_DB (ij_adj, adj_type)
+  SUBROUTINE adjacent_wlt_DB (ij_adj, adj_type, proc_l, proc_h)
     USE precision
     USE wlt_vars
     USE debug_vars
     USE parallel            ! par_size
     IMPLICIT NONE
     INTEGER, DIMENSION (-1:1), INTENT(IN) :: ij_adj, adj_type
+    INTEGER, INTENT(IN), OPTIONAL :: proc_l, proc_h   ! for processors [proc_l, proc_h]
 
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
 #elif defined TREE_NODE_POINTER_STYLE_F
     TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
 #endif
-
-    INTEGER :: inum,j,step,step_adj
-    INTEGER :: wlt_type, face_type, i, ii, jadj
-    INTEGER :: idim
-    INTEGER  :: id, proc
-
+    
+    INTEGER :: inum,j,step,step_adj, proc_l_, proc_h_, cproc, &
+         wlt_type, face_type, i, ii, jadj, ixyz(dim), idim,   &
+         id, proc, i_p(0:dim), size_node, num, num_recv
+!!$    INTEGER, ALLOCATABLE :: nodebuffer(:)             ! store 1D node index
+!!$    INTEGER, POINTER :: nodebuffer_recv(:)
+    
     IF ( BTEST(debug_level,3) ) &
          PRINT *, 'start adjacent_wlt_DB'
 
+    i_p(0) = 1
+
+    proc_l_ = 0
+    proc_h_ = par_size-1
+    IF (PRESENT(proc_l)) proc_l_ = proc_l
+    IF (PRESENT(proc_h)) proc_h_ = proc_h
+
     inum = 0
-    DO proc = 0, par_size-1
+    DO proc = proc_l_, proc_h_
        DO j = 1, j_mx_adj
           DO wlt_type = MIN(j-1,1),2**dim-1
              DO face_type = 0, 3**dim - 1
@@ -946,8 +969,8 @@ CONTAINS
 !!$       PRINT *, ' Code to do BNDzone is not updated for 3D yet.'
 !!$       STOP
 !!$    ENDIF
-
-    !---------- include all points  j<= j_mn ------------------
+    
+    ! include all points j<= j_mn (belonging to current processor)
     step = 2**(j_mx - j_mn)
     i_p(1:dim) = INT((nxyz_DB(:)-prd_DB(:))/step) + 1
     DO i =1, dim
@@ -955,9 +978,23 @@ CONTAINS
     END DO
     DO i = 1,i_p(dim)
        ixyz_DB = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step
-       CALL set_id(ixyz_DB,j_mx,pos_adj,beg_list)
+       CALL DB_get_proc_by_coordinates (ixyz_DB, j_mx, cproc)
+       IF (cproc.EQ.par_rank) &
+            CALL set_id(ixyz_DB,j_mx,pos_adj,beg_list)
     END DO
 
+    
+    ! --- WARNING ---
+    ! we might not need synchronization right here
+    ! it could be done after the reconstruction check only
+    ! --- WARNING ---
+#ifdef MULTIPROC
+    ! start from j_mn+1 since j_mn and lower levels has been added anyway
+    CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
+    ! clean nodes marked as from other processors
+    CALL DB_clean_other_proc_nodes
+#endif
+    
     IF ( BTEST(debug_level,3) ) &
          PRINT *, 'finish adjacent_wlt_DB'
     
@@ -1107,6 +1144,10 @@ CONTAINS
          num2,    &          ! all points j <= j_zone
          num1p               ! ajacent points set
     LOGICAL :: check
+
+    IF ( BTEST(debug_level,3) ) &
+         PRINT *, 'starting zone_wlt_DB'
+
     !---------- include all points inside of the zone ------------------
 
 !!$    PRINT *, 'in zone_wlt_DB: j_out=',j_out, 'j_zone=',j_zone
@@ -1116,7 +1157,7 @@ CONTAINS
     num1 = 0
     num2 = 0
     num1p = 0
-    DO proc = 0, par_size-1
+    DO proc = par_rank, par_rank
        DO j = 1,j_out
           DO wlt_type = MIN(1,j-1),2**dim-1
              DO face_type = 0, 3**dim - 1
@@ -1144,6 +1185,7 @@ CONTAINS
                                id = 0
                             END IF
                             CALL DB_set_id_by_pointer ( c_pointer, id )
+                            PRINT *, 'set ID to',id,' at',ixyz
                          END IF
                       END IF
                       
@@ -1169,8 +1211,11 @@ CONTAINS
     END DO
     DO i = 1,i_p(dim)
        ixyz = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step
-       CALL set_id(ixyz,j_mx,pos_adj,end_list)
-       num2 = num2 + 1
+       CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
+       IF (proc.EQ.par_rank) THEN
+          CALL set_id(ixyz,j_mx,pos_adj,end_list)
+          num2 = num2 + 1
+       END IF
     END DO
     
     !CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list
@@ -1179,28 +1224,29 @@ CONTAINS
        PRINT *, 'ajacent points set            =', num1p
        PRINT *, 'all points j <= j_zone        =', num2
        PRINT *, 'total number of points tested =', num1
-       PRINT *, 'in zone_wlt_DB'
+       PRINT *, 'finish zone_wlt_DB'
     END IF
     
   END SUBROUTINE zone_wlt_DB
   
-  SUBROUTINE reconstr_check_DB (wlt_fmly, trnsf_type, pos_l, pos_h, proc_l, proc_h)
+  SUBROUTINE reconstr_check_DB (wlt_fmly, trnsf_type, pos_l, pos_h, proc_l, proc_h, TEST)
     USE precision
     USE wlt_vars
     USE debug_vars
     USE parallel       ! par_size
     IMPLICIT NONE
+    LOGICAL, INTENT(IN), OPTIONAL :: TEST
     INTEGER, INTENT (IN) :: wlt_fmly, trnsf_type, pos_l, pos_h
     INTEGER, INTENT(IN), OPTIONAL :: proc_l, proc_h              ! for processors [proc_l, proc_h]
     
 #ifdef TREE_NODE_POINTER_STYLE_C
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1, c_tmp      ! pointer to node of tree structure (integer in C/C++)
 #elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
+    TYPE(node), POINTER :: c_pointer, c_pointer1, c_tmp           ! (Fortran's native pointer)
 #endif
     
     INTEGER :: j, wlt_type, face_type, list, proc, &
-         proc_l_, proc_h_
+         proc_l_, proc_h_, cproc, id_tmp, nproc
     INTEGER :: i, ii
     INTEGER :: idim, step, step2
     INTEGER, DIMENSION(2*dim)::  ibch
@@ -1229,6 +1275,19 @@ CONTAINS
     IF (PRESENT(proc_l)) proc_l_ = proc_l
     IF (PRESENT(proc_h)) proc_h_ = proc_h
     
+
+!!$    IF (PRESENT(TEST)) THEN
+!!$       CALL DB_clean_other_proc_nodes
+!!$       PRINT *, 'list=',list, 'pos_h=',pos_h, 'par_rank=',par_rank
+!!$       ixyz1_DB(1)=64; ixyz1_DB(2)=64
+!!$       CALL DB_get_proc_by_coordinates (ixyz1_DB,j_mx, nproc)
+!!$       CALL DB_test_node (ixyz1_DB,j_mx,c_tmp)
+!!$       CALL DB_get_id_by_pointer (c_tmp, id_tmp)
+!!$       PRINT *, c_tmp, id_tmp,ixyz1_DB, nproc
+!!$       CALL count_DB
+!!$       STOP
+!!$    END IF
+
     DO proc = proc_l_, proc_h_
        DO j = j_mx,2,-1
           step  = 2**(j_mx-j)
@@ -1244,6 +1303,10 @@ CONTAINS
                       CALL DB_get_id_by_pointer ( c_pointer, id )
                       IF(IBITS(id,pos_l,pos_h-pos_l+1) /= 0 ) THEN  
                          CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
+
+
+                         IF(PRESENT(TEST)) PRINT *, ' ixyz_DB=', ixyz_DB
+
                          ! Find previous (i_l) and next (i_h) point in each direction
                          !--------- first goes along the lines
                          DO idim = 1,dim
@@ -1256,6 +1319,12 @@ CONTAINS
                                ixyz1_DB(idim) = i
                                ixyz1_DB(:) = (1-prd_DB(:))*ixyz1_DB(:) + prd_DB(:)*MOD(ixyz1_DB(:)+9*nxyz_DB(:),nxyz_DB(:))
                                CALL set_id(ixyz1_DB,j_mx,pos_h,end_list)
+                               CALL DB_get_proc_by_coordinates (ixyz1_DB,j_mx, nproc)
+                               IF (PRESENT(TEST).AND.par_rank.NE.nproc) THEN
+                                  CALL DB_test_node (ixyz1_DB,j_mx,c_tmp)
+                                  CALL DB_get_id_by_pointer (c_tmp, id_tmp)
+                                  PRINT *, id_tmp,ixyz1_DB
+                               END IF
                             END DO
                          END DO
                          !--------- then goes in the volume
@@ -1267,6 +1336,12 @@ CONTAINS
                             ixyz1_DB = i_l + INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step2
                             ixyz1_DB(:) = (1-prd_DB(:))*ixyz1_DB(:) + prd_DB(:)*MOD(ixyz1_DB(:)+9*nxyz_DB(:),nxyz_DB(:))
                             CALL set_id(ixyz1_DB,j_mx,pos_h,end_list)
+                            CALL DB_get_proc_by_coordinates (ixyz1_DB,j_mx, nproc)
+                            IF (PRESENT(TEST).AND.par_rank.NE.nproc) THEN
+                               CALL DB_test_node (ixyz1_DB,j_mx,c_tmp)
+                               CALL DB_get_id_by_pointer (c_tmp, id_tmp)
+                               PRINT *, id_tmp,ixyz1_DB
+                            END IF
                          END DO
                       END IF
                       
@@ -1289,12 +1364,13 @@ CONTAINS
 
   END SUBROUTINE reconstr_check_DB
 
-  SUBROUTINE add_ghost_DB
+  SUBROUTINE add_ghost_DB (proc_l, proc_h)
     USE precision
     USE wlt_vars
     USE debug_vars
     USE parallel           ! par_size
     IMPLICIT NONE
+    INTEGER, INTENT(IN), OPTIONAL :: proc_l, proc_h              ! for processors [proc_l, proc_h]
 
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1, c_pointer_tmp   ! pointer to node of tree structure (integer in C/C++)
@@ -1303,7 +1379,7 @@ CONTAINS
 #endif
 
     INTEGER :: j, j_d, jj, step_jj
-    INTEGER :: wlt_type, face_type, list, proc
+    INTEGER :: wlt_type, face_type, list, proc, proc_l_, proc_h_
     INTEGER :: ii, ipm
     INTEGER :: idim
     INTEGER, DIMENSION(1:dim)::  jxyz
@@ -1317,9 +1393,14 @@ CONTAINS
     IF ( BTEST(debug_level,3) ) &
          PRINT *, 'starting add_ghost_DB','j_lev=',j_lev
 
+    proc_l_ = 0
+    proc_h_ = par_size-1
+    IF (PRESENT(proc_l)) proc_l_ = proc_l
+    IF (PRESENT(proc_h)) proc_h_ = proc_h
+
     num = 0
     list = list_sig
-    DO proc = 0, par_size-1
+    DO proc = proc_l_, proc_h_
        DO j = 1,j_lev
           DO face_type = 0, 3**dim - 1
              DO wlt_type = MIN(1,j-1),2**dim-1
@@ -1411,16 +1492,19 @@ CONTAINS
     END IF
     
   END SUBROUTINE add_ghost_DB
-
-  SUBROUTINE count_DB( OUTPUT )
+  
+  SUBROUTINE count_DB( OUTPUT, MAXLIST, FILE )
     USE precision
     USE wlt_vars
     USE sizes
     USE parallel           ! par_size
     IMPLICIT NONE
     LOGICAL, INTENT(IN), OPTIONAL :: OUTPUT                  ! if TRUE(default), print output
-    LOGICAL :: DO_OUTPUT
-
+    INTEGER, INTENT(IN), OPTIONAL :: MAXLIST                 ! maximum list number to print
+    INTEGER, INTENT(IN), OPTIONAL :: FILE                    ! output to file unit
+    LOGICAL :: DO_OUTPUT, do_file
+    INTEGER :: maxlist_
+    
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
 #elif defined TREE_NODE_POINTER_STYLE_F
@@ -1438,13 +1522,24 @@ CONTAINS
          list ,    &
          wlt_type, &
          face_type, &
-         proc
+         proc, proc_l, proc_h
     
     DO_OUTPUT = .TRUE.                                      ! set default value for DO_OUTPUT
     IF ( PRESENT(OUTPUT) ) DO_OUTPUT = OUTPUT
-
-    DO proc = 0, par_size-1
-       DO list = list_sig,list_all!,list_all-list_sig
+    maxlist_ = list_all
+    IF (PRESENT(MAXLIST)) maxlist_ = MAXLIST
+    do_file = .FALSE.
+    IF (PRESENT(FILE)) do_file = .TRUE.
+    
+    proc_l = 0                                 ! default - statistics for all processor nodes
+    proc_h = par_size-1                        ! ...
+    IF (.NOT.DO_OUTPUT) THEN                   ! this is to compute number of ghosts
+       proc_l = par_rank                       ! (used in debugging from main)
+       proc_h = par_rank
+    END IF
+    
+    DO proc = proc_l, proc_h
+       DO list = list_sig,maxlist_
           inum = 0
           inum1 = 0
           inum2 = 0
@@ -1490,15 +1585,33 @@ CONTAINS
           END DO
           IF (DO_OUTPUT) THEN
              IF(list == list_sig) THEN
-                WRITE(*,'("DB info: list_sig, proc=",I8)') proc
+                IF (do_file) THEN
+                   WRITE( UNIT=FILE, FMT='("DB info: list_sig, proc=",I8)') proc
+                ELSE
+                   WRITE( *, '("DB info: list_sig, proc=",I8)') proc
+                END IF
              ELSE IF(list == list_gho) THEN
-                WRITE(*,'("DB info: list_gho, proc=",I8)') proc
+                IF (do_file) THEN
+                   WRITE( UNIT=FILE, FMT='("DB info: list_gho, proc=",I8)') proc
+                ELSE
+                   WRITE( *, '("DB info: list_gho, proc=",I8)') proc
+                END IF
              ELSE
-                WRITE(*,'("DB info: list_all, proc=",I8)') proc
+                IF (do_file) THEN
+                   WRITE( UNIT=FILE, FMT='("DB info: list_all, proc=",I8)') proc
+                ELSE
+                   WRITE( *, '("DB info: list_all, proc=",I8)') proc
+                END IF
              END IF
-             WRITE(*,'("Nsig=",I8," Nadj=",I8," Ngho=",I8,/,"Ntree=",I8," Ntot=",I8," Nadj_only=",I8," Ngho_only=",I8)') &
-                  inum, inum1, inum2, i_tree, i_total, inum4, inum5
-             WRITE(*,'("old = ",I8,", new = ",I8)') i_old, i_new
+             IF (do_file) THEN
+                WRITE( UNIT=FILE, FMT='("Nsig=",I8," Nadj=",I8," Ngho=",I8,/,"Ntree=",I8," Ntot=",I8," Nadj_only=",I8," Ngho_only=",I8)') &
+                     inum, inum1, inum2, i_tree, i_total, inum4, inum5
+                WRITE( UNIT=FILE, FMT='("old = ",I8,", new = ",I8)') i_old, i_new
+             ELSE
+                WRITE( *, '("Nsig=",I8," Nadj=",I8," Ngho=",I8,/,"Ntree=",I8," Ntot=",I8," Nadj_only=",I8," Ngho_only=",I8)') &
+                     inum, inum1, inum2, i_tree, i_total, inum4, inum5
+                WRITE( *, '("old = ",I8,", new = ",I8)') i_old, i_new
+             END IF
           END IF
        END DO
     END DO
@@ -2514,6 +2627,7 @@ CONTAINS
   SUBROUTINE add_nodes_DB (j_out)
     USE precision
     USE additional_nodes
+    USE parallel           ! par_rank
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: j_out
 
@@ -2523,18 +2637,20 @@ CONTAINS
     TYPE(node), POINTER :: c_pointer                       ! (Fortran's native pointer)
 #endif
 
-    INTEGER  :: ierr, i
+    INTEGER  :: ierr, i, cproc
 
     IF(additional_nodes_active) THEN 
        CALL add_additional_nodes ( j_out )
        !---------- include all points specified by user ------------------
        IF( n_additional_nodes > 0 .AND. ALLOCATED(ixyz_additional_nodes) ) THEN
           DO i = 1, n_additional_nodes
-             CALL DB_add_node( ixyz_additional_nodes(1:dim,i), j_out, ierr, c_pointer, idp(pos_adj), beg_list )
+             CALL DB_get_proc_by_coordinates( ixyz_additional_nodes(1:dim,i), j_out, cproc )
+             IF (cproc.EQ.par_rank) &
+                  CALL DB_add_node( ixyz_additional_nodes(1:dim,i), j_out, ierr, c_pointer, idp(pos_adj), beg_list )
           END DO
        END IF
     END IF
-
+    
   END SUBROUTINE add_nodes_DB
 
   
@@ -2556,8 +2672,101 @@ CONTAINS
 
   END FUNCTION is_ok
 
-
-
+  !---------------------------------------------------------------------------------------------
+  ! make list of the nodes and send them to other processors
+  ! (this subroutine is empty for sequential code)
+  SUBROUTINE make_list_and_inform (j_mn_start, list, pos)
+    USE parallel                          ! procbuffer(1:par_size)
+    USE wlt_vars                          ! j_mx
+    INTEGER, INTENT(IN) :: j_mn_start, &  ! count nodes starting with that level
+         list,                         &  ! use nodes from that list
+         pos                              ! ID of newly added nodes
+#ifdef MULTIPROC
+#ifdef TREE_NODE_POINTER_STYLE_C
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
+#elif defined TREE_NODE_POINTER_STYLE_F
+    TYPE(node), POINTER :: c_pointer, c_pointer1      ! (Fortran's native pointer)
+#endif
+    INTEGER :: proc, j, wlt_type, face_type, ii, &
+         i_p(0:dim), size_node, num, num_recv, &
+         ixyz(dim), i
+    INTEGER, ALLOCATABLE :: nodebuffer(:)             ! store 1D node index
+    INTEGER, POINTER :: nodebuffer_recv(:)
+    
+    ! count the nodes to send to the other processors (j_mn_start-1 and lower levels has been added anyway)
+    procbuffer(0:par_size-1) = 0
+    DO proc = 0, par_size-1
+       IF (proc.NE.par_rank) THEN
+          DO j = j_mn_start, j_mx
+             DO wlt_type = MIN(j-1,1),2**dim - 1
+                DO face_type = 0, 3**dim - 1
+                   CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list)
+                   IF(ii > 0) THEN
+                      DO WHILE (is_ok(c_pointer))
+                         procbuffer(proc) = procbuffer(proc) + 1
+#ifdef TREE_NODE_POINTER_STYLE_C
+                         CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list)
+                         c_pointer = c_pointer1  
+#elif defined TREE_NODE_POINTER_STYLE_F
+                         CALL DB_get_next_type_level_node (c_pointer)
+#endif                    
+                      END DO
+                   END IF
+                END DO
+             END DO
+          END DO
+       END IF
+    END DO
+    ! allocate space and write 1D global index for nodes to send
+    size_node = SUM( procbuffer(0:par_size-1) )
+    ALLOCATE( nodebuffer(size_node) )
+    i_p(0) = 1
+    DO j=1,dim
+       i_p(j) = i_p(j-1)*(mxyz(j)*2**(j_mx-1) + 1)
+    END DO
+    num = 0
+    DO proc = 0, par_size-1
+       IF (proc.NE.par_rank) THEN
+          DO j = j_mn_start, j_mx
+             DO wlt_type = MIN(j-1,1),2**dim - 1
+                DO face_type = 0, 3**dim - 1
+                   CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list)
+                   IF(ii > 0) THEN
+                      DO WHILE (is_ok(c_pointer))
+                         num = num + 1
+                         CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                         nodebuffer(num) = 1+SUM(ixyz(1:dim)*i_p(0:dim-1))
+!!!$                               PRINT *, 'ixyz=',ixyz,'index=',nodebuffer(num)
+!!!$                               PRINT *, 'back=', INT(MOD(nodebuffer(num)-1,i_p(1:dim))/i_p(0:dim-1))
+#ifdef TREE_NODE_POINTER_STYLE_C
+                         CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list)
+                         c_pointer = c_pointer1  
+#elif defined TREE_NODE_POINTER_STYLE_F
+                         CALL DB_get_next_type_level_node (c_pointer)
+#endif                    
+                      END DO
+                   END IF
+                END DO
+             END DO
+          END DO
+       END IF
+    END DO
+!!!$    PRINT *, 'proc',par_rank,'size=',num,'procbuffer=',procbuffer
+    ! transfer the data
+    ! (nodebuffer_recv(:) will be allocated inside)
+    CALL parallel_comm_adj (nodebuffer, procbuffer, num, nodebuffer_recv, num_recv)
+    ! set ID for the obtained nodes
+    DO i = 1, num_recv
+       ixyz(1:dim) = INT(MOD(nodebuffer_recv(i)-1,i_p(1:dim))/i_p(0:dim-1))
+       !PRINT *, nodebuffer_recv(i), ixyz(1:dim)
+       CALL set_id( ixyz, j_mx, pos, beg_list )
+    END DO
+    ! clean the buffers
+    IF (num_recv.NE.0) DEALLOCATE( nodebuffer_recv )
+    DEALLOCATE( nodebuffer ) 
+    
+#endif    
+  END SUBROUTINE make_list_and_inform
 
   !---------------------------------------------------------------------------------------------
   ! make list of the nodes and request given variables from other processors
@@ -2613,7 +2822,7 @@ CONTAINS
 
     i_p(0) = 1
     DO j=1,dim
-       i_p(j) = i_p(j-1)*(nxyz(j) + 1)
+       i_p(j) = i_p(j-1)*(mxyz(j)*2**(j_mx-1) + 1)
     END DO
     num = 0
     DO proc = 0, par_size-1
@@ -2628,7 +2837,7 @@ CONTAINS
                          CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
                          num = num + 1
                          nodebuffer(num) = 1+SUM(ixyz(1:dim)*i_p(0:dim-1))
-                         
+
 #ifdef TREE_NODE_POINTER_STYLE_C
                          CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                          c_pointer = c_pointer1  

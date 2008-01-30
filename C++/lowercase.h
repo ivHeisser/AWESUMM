@@ -24,6 +24,7 @@
 #define DB_AMR_SET_COORDINATES db_amr_set_coordinates_
 #define DB_AMR_SET_VARIABLE_NAME db_amr_set_variable_name_
 #define DB_AMR_VTK_WRITE db_amr_vtk_write_
+#define DB_CLEAN_OTHER_PROC_NODES db_clean_other_proc_nodes_
 #define DB_COUNT_TREE_NODES db_count_tree_nodes_
 #define DB_DECLARE_GLOBALS db_declare_globals_
 #define DB_FINALIZE db_finalize_
@@ -61,6 +62,7 @@
 #define DB_AMR_SET_COORDINATES db_amr_set_coordinates
 #define DB_AMR_SET_VARIABLE_NAME db_amr_set_variable_name
 #define DB_AMR_VTK_WRITE db_amr_vtk_write
+#define DB_CLEAN_OTHER_PROC_NODES db_clean_other_proc_nodes
 #define DB_COUNT_TREE_NODES db_count_tree_nodes
 #define DB_DECLARE_GLOBALS db_declare_globals
 #define DB_FINALIZE db_finalize

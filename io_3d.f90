@@ -11,7 +11,8 @@ MODULE io_3D
        read_input_finalize,           &
        read_solution,                 &  ! read .res file
        read_solution_dim,             &  ! get dimension from .res file
-       save_solution                     ! write .res file
+       save_solution,                 &  ! write .res file
+       error_opening                     ! terminate program due to file opening error
 
 
   PRIVATE :: open_file_aux,           &  ! add "XXXX.res" to the generic filename
@@ -45,9 +46,21 @@ MODULE io_3D
   INTEGER, PRIVATE :: i_l_inp , i_h_inp             ! i_l and i_h that are read in from input file
 CONTAINS
 
-
   !--------------------------------------------------------------------------------------------
   ! PUBLIC
+  ! terminate program due to file opening error
+  SUBROUTINE error_opening( fn )
+    USE parallel
+    CHARACTER (LEN=*), INTENT(IN) :: fn
+    
+    PRINT *,' Error opening file : ', TRIM(fn)
+    PRINT *,' (check if writable directory exist)'
+    CALL parallel_finalize
+    STOP 1
+  END SUBROUTINE error_opening
+  !--------------------------------------------------------------------------------------------
+  ! PUBLIC
+  ! write .res file
   SUBROUTINE  save_solution( nlocal, ieq, scl, it_local, VERB, NAME, EXACT )
     USE pde                ! n_var   
     USE field              ! u 
@@ -531,9 +544,9 @@ CONTAINS
        n_updt = 0                                                  ! PARALLEL CODE
        IF (par_rank.EQ.0) THEN
           PRINT *,' '
-          PRINT *,'--------------------------------------------------'
-          PRINT *,'-- WARNING: n_updt reset to 0 for parallel code --'
-          PRINT *,'--------------------------------------------------'
+          PRINT *,'-----------------------------------------------------'
+          PRINT *,'-- WARNING: n_updt reset to ZERO for parallel code --'
+          PRINT *,'-----------------------------------------------------'
           PRINT *,' '
        END IF
     END IF
@@ -1174,7 +1187,7 @@ CONTAINS
        scl_fltwt, &
        tend,cflmax,cflmin,dtwrite,  &
        j_mn_loc, j_mx_loc, &
-       j_filt, ij_adj, adj_type )
+       j_filt, ij_adj, adj_type, VERB )
     USE PRECISION
     USE misc_vars
     USE wlt_vars
@@ -1194,17 +1207,22 @@ CONTAINS
     INTEGER   , INTENT (INOUT) :: j_mn_loc, j_mx_loc, j_filt
     !INTEGER   , INTENT (INOUT) :: IC_file_fmt
     INTEGER   , INTENT (INOUT), DIMENSION(-1:1) :: ij_adj, adj_type
-
+    LOGICAL, INTENT(IN), OPTIONAL :: VERB
+    LOGICAL :: verb_
+    
 100 FORMAT (D16.7,T26, A) !format to echo real data
 101 FORMAT (I10,T26, A) !format to echo integer data
 102 FORMAT (L3,T26, A) !format to echo logical data
 103 FORMAT (A,'  ', A) !format to echo logical data
-
-
-
-    PRINT*,'Reading input file:',TRIM(file_name)
-    PRINT*,'********************************************************************'
-    call start_reader(TRIM(file_name))      ! initialize general file reader
+    
+    
+    ! set default verbouse level
+    verb_ = .FALSE.
+    IF (PRESENT(VERB)) verb_ = VERB
+    
+    IF (verb_) PRINT*,'Reading input file:',TRIM(file_name)
+    IF (verb_) PRINT*,'********************************************************************'
+    call start_reader(TRIM(file_name), VERB=verb_)      ! initialize general file reader
 
     call input_string ('file_gen',file_gen,'stop', &
          '  base file name')
@@ -1329,11 +1347,11 @@ CONTAINS
     call input_integer ('N_update_low_order',n_updt(0),'default', &
          ' N_update Low_order (default is to match N_update High_orde) ')
     
-    IF (par_size.GT.1) THEN  ! SET N_UPDT=0 FOR
+    IF ((par_size.GT.1).AND.(MAXVAL(n_updt).NE.0)) THEN  ! SET N_UPDT=0 FOR
        n_updt = 0            ! PARALLEL CODE
-       PRINT *,'-----------------------------------------'
-       PRINT *,'-- WARNING: n_updt=0 for parallel code --'
-       PRINT *,'-----------------------------------------'
+       PRINT *,'-----------------------------------------------------'
+       PRINT *,'-- WARNING: n_updt reset to ZERO for parallel code --'
+       PRINT *,'-----------------------------------------------------'
     END IF
     
     maxval_n_updt = maxval(n_updt)
@@ -1615,7 +1633,7 @@ CONTAINS
        scl_fltwt, &
        tend,cflmax,cflmin,dtwrite,  &
        j_mn_loc, j_mx_loc, &
-       j_filt,ij_adj, adj_type )
+       j_filt,ij_adj, adj_type, VERB )
     USE PRECISION
     USE misc_vars
     USE wlt_vars
@@ -1629,19 +1647,26 @@ CONTAINS
     INTEGER   , INTENT (INOUT) :: eps_adapt_steps 
     INTEGER   , INTENT (INOUT) :: j_mn_loc, j_mx_loc, j_filt
     INTEGER   , INTENT (INOUT), DIMENSION(-1:1) :: ij_adj, adj_type
-    INTEGER ::  trnsf_type
-    INTEGER ::  nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low 
-    INTEGER ::  nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high 
-
-
-
+    LOGICAL, INTENT(IN), OPTIONAL :: VERB
+    LOGICAL :: verb_
+    INTEGER ::  trnsf_type, &
+         nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low, &
+         nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high 
+    
+    
+    ! set default verbouse level
+    verb_ = .FALSE.
+    IF (PRESENT(VERB)) verb_ = VERB
+    
     call stop_reader           ! clean reader's memory
-
-    PRINT*,'********************************************************************'
-    PRINT*,'Done Reading input file:',TRIM(file_name)
-    PRINT*,''
-    PRINT*,''
-
+    
+    IF (verb_) THEN
+       PRINT*,'********************************************************************'
+       PRINT*,'Done Reading input file:',TRIM(file_name)
+       PRINT*,''
+       PRINT*,''
+    END IF
+    
 
     !**************** Predefeine maximum assymetry allowed ***********************************
     DO trnsf_type = 0, n_trnsf_type !0 - regular, 1 - inernal
@@ -1668,7 +1693,7 @@ CONTAINS
     nbnd = 0
     ibnd=imp6(i_h_inp)
     ibc=imp6(i_l_inp)
-    PRINT *,'ibnd:',ibnd,'ibc:',ibc
+    !PRINT *,'ibnd:',ibnd,'ibc:',ibc
     tol =MAX(1.e-3_pr*eps_run,1.e-12_pr)
     IF(prd(1) == 1) THEN
        ibc(1)=0
@@ -1711,6 +1736,7 @@ CONTAINS
   SUBROUTINE read_command_line_input
     USE PRECISION
     USE misc_vars
+    USE parallel
 #ifdef _MSC_VER
     USE DFLIB
 #endif
@@ -1721,14 +1747,17 @@ CONTAINS
 #else
     INTEGER(4) :: i
 #endif
-
+    
     ! Use the first argument as the input file name if is exists
     IF( iargc() >= 1 ) THEN
        i = 1
        CALL getarg( i, file_name )
     ELSE
-       PRINT *,' Error, base input file name must be specified as first argument.'
-       PRINT *,' Exiting...'
+       IF (par_rank.EQ.0) THEN
+          PRINT *,' Error, base input file name must be specified as first argument.'
+          PRINT *,' Exiting...'
+       END IF
+       CALL parallel_finalize
        STOP 1
     END IF
 
@@ -2243,11 +2272,11 @@ CONTAINS
             j_mn_read, j_mx_read, j_lev, nwlt, it, iwrite,&
             n_var_rst_file, n_integrated_tmp, n_time_levels
 
-       IF (par_size.GT.1) THEN  ! SET N_UPDT=0 FOR
+       IF ((par_size.GT.1).AND.(MAXVAL(n_updt).NE.0)) THEN  ! SET N_UPDT=0 FOR
           n_updt = 0            ! PARALLEL CODE
-          PRINT *,'-----------------------------------------'
-          PRINT *,'-- WARNING: n_updt=0 for parallel code --'
-          PRINT *,'-----------------------------------------'
+          PRINT *,'-----------------------------------------------------'
+          PRINT *,'-- WARNING: n_updt reset to ZERO for parallel code --'
+          PRINT *,'-----------------------------------------------------'
        END IF
        
        PRINT *,'read_solution:'

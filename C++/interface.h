@@ -126,9 +126,9 @@ extern "C"
     values        - returned array - function values of the boundary nodes */
   void DB_COUNT_TREE_NODES (const int*const tree_num, const int*const tree_num_size, int* out_num);
   void DB_WRITE_TREE_NODES (const int*const tree_num, const int*const tree_num_size, int* out_num, int* nodes, Value* values);
-  
-
-
+  /*----------------------------------------------------------------------
+    Delete nodes marked as if from other processors from link lists */
+  void DB_CLEAN_OTHER_PROC_NODES ();
 
   
 

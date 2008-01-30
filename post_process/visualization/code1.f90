@@ -200,10 +200,6 @@ PROGRAM res2vis
         db_j_max = db_j_max + 1
      END DO
      
-     ! initialize tree database for AMR building purposes, if required
-     ! ( this tree is the visualization tree,
-     !   differrent from the tree for the inverse transform )
-     
 
      !--------------------------------------------------------------------------------------------------------
      ! this is a bug. CGNS does not like using the old tree.
@@ -218,26 +214,23 @@ PROGRAM res2vis
      END IF
      !--------------------------------------------------------------------------------------------------------
      
-!!$     
+
      ! --- WARNING ---
      ! this is a bug to be fixed soon
      IF (par_size.GT.1.AND.ANY(prd(1:dim).EQ.1)) THEN
-        PRINT *, 'This is a BUG! Not currently working for periodic in parallel.'
+        IF (par_rank.EQ.0) THEN
+           PRINT *, '-----------------------------------------------------------------'
+           PRINT *, '  This is a BUG! Not currently working for periodic in parallel  '
+           PRINT *, '-----------------------------------------------------------------'
+        END IF
         CALL parallel_finalize; STOP
      END IF
-!!$
-!!$     IF (par_rank.NE.0) THEN
-!!$        CALL parallel_finalize
-!!$        PRINT *, 'terminated in main: proc',par_rank
-!!$        STOP
-!!$     END IF
 
-!!$     CALL parallel_finalize; STOP
-     IF ( .NOT.SAVE_TREE ) THEN
-        IF (.NOT.TRANSFORM_TO_REAL) CALL parallel_domain_decompose ! normally it is done in init_DB
-        CALL DB_declare_globals ( mxyz, prd*0, j_tree_root, db_j_max, dim, n_var, n_var_i, &
-             par_size, par_rank, par_proc_tree )
-     END IF
+     
+     ! initialize tree database for AMR building purposes, if required
+     ! ( this tree is the visualization tree,
+     !   differrent from the tree for the inverse transform )
+     CALL aux_init_vis_db( db_j_max, n_var, n_var_i, TRANSFORM_TO_REAL, SAVE_TREE )
      
      ! set variable names and real coordinates
      ! ( inside visualization tree )
@@ -252,8 +245,8 @@ PROGRAM res2vis
              TRIM(ADJUSTL(u_variable_names_tmp(i))), LEN(TRIM(ADJUSTL(u_variable_names_tmp(i)))) )
      END DO
 
-     !CALL DB_print_info
-!!$     CALL parallel_finalize; STOP
+
+
      
      ! add all significant nodes;
      ! make the data non-periodic if EXPAND_DATA is true;
@@ -288,13 +281,6 @@ PROGRAM res2vis
         itmp = 0
      END IF
      
-
-
-!!$     IF (par_rank.NE.0) THEN
-!!$        CALL parallel_finalize
-!!$        PRINT *, 'terminated in main: proc',par_rank
-!!$        STOP
-!!$     END IF
 
 
 

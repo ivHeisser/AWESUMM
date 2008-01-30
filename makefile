@@ -231,7 +231,7 @@ else
    LINKFLAGS:=${CCFLAG}
 endif
 
-all: wlt_3d inter convert spectrum spectrum_adaptive vis int
+all: wlt_3d vis #inter convert spectrum spectrum_adaptive int
 wlt_3d: wlt_3d_ $(NMP_OUT)
 
 wlt_3d_ : theDB theCase   ${SHARED_OBJ} $(READNETCDF) $(OBJ) $(WLT3D_OBJ) $(LAPACK_OBJ)
