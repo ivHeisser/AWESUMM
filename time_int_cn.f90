@@ -309,9 +309,9 @@ CONTAINS
     !--Set operator on boundaries
     IF(MINVAL(ABS(prd)) == 0) THEN
        CALL user_algebraic_BC (Lcn, u, nlocal, ne_local, jlev, meth)
-       PRINT *, 'in Lcn after user_algebraic_BC:'
-       PRINT *, '  MINMAX(Lcn)=', MINVAL(Lcn), MAXVAL(Lcn)
-       PRINT *, '  MINMAX(u)=', MINVAL(u), MAXVAL(u)
+!!$       PRINT *, 'in Lcn after user_algebraic_BC:'
+!!$       PRINT *, '  MINMAX(Lcn)=', MINVAL(Lcn), MAXVAL(Lcn)
+!!$       PRINT *, '  MINMAX(u)=', MINVAL(u), MAXVAL(u)
     END IF
 
   END FUNCTION Lcn
