@@ -211,9 +211,18 @@ CONTAINS
 !
     REAL (pr), DIMENSION (nlocal) :: p
 
-  u(:,n_var_eta) = 1.0_pr
-  u(:,n_var_Ux:n_var_Uy) = 1.0e-10_pr
-  u(:,n_var_Fx) = Af*cos(2.0_pr*pi*x(:,2)) ! dummy variable
+    IF (IC_restart ) THEN !in the case of restart
+	   !if restarts - DO NOTHING
+    ELSE IF (IC_from_file) THEN  ! Initial conditions read from data file 
+       !
+	   ! Modify appropriate values
+       ! 
+       !u(:,n_var_pressure) = 1.0_pr
+    ELSE !initialization from random field
+       u(:,n_var_eta) = 1.0_pr
+       u(:,n_var_Ux:n_var_Uy) = 1.0e-10_pr
+       u(:,n_var_Fx) = Af*cos(2.0_pr*pi*x(:,2)) ! dummy variable
+    END IF
   
   WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
 
@@ -456,8 +465,8 @@ CONTAINS
     DO j = 1, dim
        CALL c_diff_fast(F(:,:,j), du, d2u, j_lev, ng, meth, 11, dim+1, 1, dim+1) ! du(i,:,k)=dF_ij/dx_k
        user_rhs(shift(1)+1:shift(1)+ng) = user_rhs(shift(1)+1:shift(1)+ng) - du(2,:,j)  ! -dF_ij/dx_j
-       user_rhs(shift(j+1)+1:shift(j+1)+ng) = user_rhs(shift(j+1)+j:shift(j+1)+ng) - du(1,:,j)   !d eta/d x_j
-       DO i=i,dim
+       user_rhs(shift(j+1)+1:shift(j+1)+ng) = user_rhs(shift(j+1)+j:shift(j+1)+ng) - du(1,:,j)   !d eta/d x_j'
+       DO i=1,dim
           user_rhs(shift(j+1)+1:shift(j+1)+ng) = user_rhs(shift(j+1)+1:shift(j+1)+ng) &
                - u_integrated(:,i+1)*du(3,:,i)  & !-u_i d u_j/d x_i
                + d2u(3,:,i)/Re/Fr ! 1/(Re Fr) d^2u_j/d x_i^2
@@ -481,17 +490,63 @@ CONTAINS
     INTEGER, INTENT(IN) :: meth
 	!u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
     REAL (pr), DIMENSION (ng,ne) :: u, u_prev
-    REAL (pr), DIMENSION (n) :: user_Drhs
+    REAL (pr), DIMENSION (n) :: user_Drhs, user_Drhs_h
 
-    INTEGER :: i, j, ie, shift
-    REAL (pr), DIMENSION (MAX(ne,dim+2),ng,dim) :: du, d2u
+    INTEGER :: i, j, ie
+    INTEGER :: shift(n_integrated)
     !
     ! User defined variables
     !
     REAL (pr), DIMENSION (ng) :: scalar
-    REAL (pr) :: delta = 1.0e-7_pr
-    
-    user_Drhs = ( user_rhs(u_prev + delta * u,scalar) - user_rhs(u_prev,scalar) ) / delta
+    REAL (pr) :: delta = 1.0e-4_pr
+    REAL (pr), DIMENSION (MAX(ne,dim+1),ng,dim) :: du, d2u, du_prev, d2u_prev
+    REAL (pr), DIMENSION (ng,n_integrated,dim) :: F, F_prev
+    DO i = 1, dim+1
+       shift(i)=(i-1)*ng
+    END DO
+    scalar = 0.0_pr
+
+    DO j = 1, dim
+       F(:,1,j) = u(:,1)! eta !redundunt definition for convinience
+       F(:,2,j) = u_prev(:,1)*u(:,j+1) ! eta*u_j
+       F(:,3,j) = u(:,j+1) ! u_j
+    END DO
+
+    DO j = 1, dim
+       F_prev(:,1,j) = u_prev(:,1)! eta !redundunt definition for convinience
+       F_prev(:,2,j) = u(:,1)*u_prev(:,j+1) ! eta*u_j
+       F_prev(:,3,j) = u_prev(:,j+1) ! u_j
+    END DO
+
+    user_Drhs = 0.0_pr
+    DO j = 1, dim
+       CALL c_diff_fast(F(:,:,j), du, d2u, j_lev, ng, meth, 11, dim+1, 1, dim+1) ! du(i,:,k)=dF_ij/dx_k       
+       CALL c_diff_fast(F_prev(:,:,j), du_prev, d2u_prev, j_lev, ng, meth, 11, dim+1, 1, dim+1) 
+       user_Drhs(shift(1)+1:shift(1)+ng) = user_Drhs(shift(1)+1:shift(1)+ng) - du(2,:,j) - du_prev(2, :, j)! -dF_ij/dx_j
+       user_Drhs(shift(j+1)+1:shift(j+1)+ng) = user_Drhs(shift(j+1)+j:shift(j+1)+ng) - du(1,:,j)   !d eta/d x_j'
+       DO i=1,dim
+          user_Drhs(shift(j+1)+1:shift(j+1)+ng) = user_Drhs(shift(j+1)+1:shift(j+1)+ng) &
+               - u(:,i+1)*du_prev(3,:,i) -u_prev(:,i+1)*du(3,:,i) & 
+               + d2u(3,:,i)/Re/Fr ! 1/(Re Fr) d^2u_j/d x_i^2
+       END DO
+    END DO
+    !FORCING
+    user_Drhs(shift(2)+1:shift(2)+ng) = user_Drhs(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
+                                     - alpha*(1._pr+beta*x(:,2))*u(:,3) ! -alpha*f*v
+
+    user_Drhs(shift(3)+1:shift(3)+ng) = user_Drhs(shift(3)+1:shift(3)+ng) &           !RHS of dv/dt
+                                     + alpha*(1._pr+beta*x(:,2))*u(:,2)  ! +alpha*f*u
+
+
+
+!!$    
+!!$   user_Drhs_h = ( user_rhs(u_prev + delta * u,scalar) - user_rhs(u_prev,scalar) ) / delta
+!!$
+!!$   DO ie = 1, dim+1
+!!$      PRINT *, 'DRHS_error:', ie, MAXVAL(ABS(user_Drhs(shift(ie)+1:shift(ie)+ng)-user_Drhs_h(shift(ie)+1:shift(ie)+ng))) 
+!!$   END DO
+!!$
+!!$   user_Drhs = ( user_rhs(u_prev + delta * u,scalar) - user_rhs(u_prev,scalar) ) / delta
 
   END FUNCTION user_Drhs
 
@@ -525,14 +580,14 @@ CONTAINS
     END DO
     PRINT *, 'Fr', (1.0_pr/Re/Fr)
     CALL c_diff_fast (u_prev, du, d2u, j_lev, ng, meth, 10, ne, 1, ne)
-PRINT *, 'HERE111', 'ne_local', ne
-    CALL c_diff_diag (du_diag, d2u_diag, j_lev, ng, meth, meth, -11)
-PRINT *, 'HERE222'
+!PRINT *, 'HERE111', 'ne_local', ne
+    CALL c_diff_diag (du_diag, d2u_diag, j_lev, ng, meth, meth, 11)
+!PRINT *, 'HERE222'
 
-    user_Drhs_diag = 1.0_pr
+!    user_Drhs_diag = 1.0_pr
    ! DO i = 1, dim+2
       ! shift = (i-1)*ng
-PRINT *, 'HERE3333'
+!PRINT *, 'HERE3333'
        user_Drhs_diag(1:ng) = -u_prev(1:ng, 2)*du_diag(1:ng, 1)-u_prev(1:ng,3)*du_diag(1:ng,2)
 
        user_Drhs_diag(ng+1:2*ng) = -du(2, 1:ng,1)-u_prev(1:ng, 2)*du_diag(1:ng, 1)-u_prev(1:ng, 3)*du_diag(1:ng, 2)+(d2u_diag(1:ng, 1)+d2u_diag(1:ng, 2))/Re/Fr
@@ -685,7 +740,7 @@ PRINT *, 'HERE3333'
           scl_old = 0.0_pr
        END IF
        
-       floor = 1.e-12_pr
+       floor = 1.e-09_pr
        scl   =1.0_pr
        scl_mean = 0.0_pr
        scl_mean(1) = 1.0_pr
@@ -732,7 +787,7 @@ PRINT *, 'HERE3333'
        DO ie=1,ne_local
           IF(l_n_var_adapt(ie)) THEN
              !this is done if one of the variable is exactly zero inorder not to adapt to the nois
-             IF(scl(ie) .le. floor) scl(ie)=1.0_pr 
+             IF(scl(ie) .le. floor) scl(ie)=1.0e-2_pr
              tmp = scl(ie)
              ! temporally filter scl
              IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
@@ -777,6 +832,8 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
      !cfl(1:dim) = ABS ( u(i,2:dim+1) ) * dt/h_arr(1:dim,i) !convective CFL
      cfl_out = MAX (cfl_out, MAXVAL(cfl))
   END DO
+
+PRINT *, 'CFL=',cfl_out
 
 END SUBROUTINE user_cal_cfl
 
