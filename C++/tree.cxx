@@ -75,7 +75,7 @@ Global_variables::~Global_variables () {
 /*--------------------------------------------------------------------------------------------*/
 // default empty node
 Node::Node() :
-  ii(0), val(0), ival(0), num_leaves(0), level(0), id(may_be_deleted_id), leaves(0),
+  ii(0), val(0), ival(0), num_leaves(0), level(0), id(zero_id), leaves(0),
   tlp(0)
 {}
 
@@ -581,8 +581,14 @@ Node* Forest::get_next_type_level_node ( const int& proc,
 // Include the node into the correspondent type-level system at the end of the queue
 void Type_level::tlp_node_include_b (Node* node)
 {
-  //printf ("tlp_node_include_b \t%d%d\n%",node->ii[0],node->ii[1]);
-  
+#ifdef EBUG_SAFE
+  if (node->get_tlp()) {
+    printf ("tlp_node_include_b: [%d %d](%d) %s\n%",node->ii[0],node->ii[1],node->id,
+	    "seems to be in some list already");
+    exit(1);
+  }
+#endif
+
   int index = node->tlp_index;     // index in Forest tlp arrays which has been
   //                               //  already set by set_type_level()
 
@@ -609,7 +615,13 @@ void Type_level::tlp_node_include_b (Node* node)
 // Include the node into the correspondent type-level system at the front of the queue
 void Type_level::tlp_node_include_f (Node* node)
 {
-  //printf ("tlp_node_include_f \t%d\t%d\n%",node->ii[0],node->ii[1]);
+#ifdef EBUG_SAFE
+  if (node->get_tlp()) {
+    printf ("tlp_node_include_f: [%d %d](%d) %s\n%",node->ii[0],node->ii[1],node->id,
+	    "seems to be in some list already");
+    exit(1);
+  }
+#endif
 
   int index = node->tlp_index;     // index in Forest tlp arrays
   //                               //  already set by set_type_level()
@@ -722,14 +734,17 @@ int Tree::add_by_coordinates (const int index_on_finest_mesh [],
   } while (dim);
   if (summ_bin == 0) {   // --- this is a tree root, which might be in any list and might have any ID -------
     the_node = root;
+    //    if ( (root->id == intermediate_id) || (root->id == zero_id) ) {  // 'new' root to be added
     if (root->id == intermediate_id) {  // 'new' root to be added
       root->id = id_in;
       
+      //      if (root->get_tlp()) root->get_tlp()->tlp_node_exclude(root);
       //
       // WE DO NOT NEED THIS CALL
       //f->set_type_level (root, proc);
       //
-
+      
+      
       Type_level *the_list = & f->f_gho;
       if ((id_in & significant_id) || (id_in & adjacent_id))
 	the_list = & f->f_sig;
@@ -742,7 +757,7 @@ int Tree::add_by_coordinates (const int index_on_finest_mesh [],
 	the_list -> tlp_node_include_b (root);
 	break;
       }
-
+      
       return 1;
     } else {                            // roots are already in some list (or maybe not)
       root->id |= id_in;
@@ -1454,6 +1469,7 @@ P_SIZE Tree::test_by_coordinates_1 (const int index_on_finest_mesh [])
     summ |= opt_rel_coord [dim];
   } while (dim);
   if (summ == 0) {               // --- it is the root -----------------
+    //    if ((root->id == intermediate_id) || (root->id == zero_id))
     if (root->id == intermediate_id)
       return (P_SIZE) 0;
     else
@@ -1571,7 +1587,7 @@ void Forest::clean_the_forest ()
     path_node   [0] = trees[si]->get_root();                    // initialize path's beginning
     path_cindex [0] = 0;                                        // ...
     Node *node = path_node [0];
-    if ( (path_node[0]->id == may_be_deleted_id) ||                 // treat tree roots
+    if ( (path_node[0]->id == zero_id) ||                 // treat tree roots
 	 (path_node[0]->id == intermediate_id) ||
 	 (path_node[0]->id == old_id) ) {
       if (path_node[0]->tlp != 0)
@@ -1605,7 +1621,7 @@ void Forest::clean_the_forest ()
 	//num_nodes++;
 	//printf ("here1: node=%x, totc=%d, main_index=%d\n", node,totc,main_index);
 	if ( ( totc == 0 ) && ( main_index > 0 ) &&
-	     ( (node->id == may_be_deleted_id)||(node->id == intermediate_id)||(node->id == old_id) )
+	     ( (node->id == zero_id)||(node->id == intermediate_id)||(node->id == old_id) )
 	     ) {
 #ifdef xgraphics
 	  XG->xclear_node (node->ii, node->my_level);
@@ -1775,7 +1791,7 @@ void Forest::delete_the_forest (int proc_to_exempt)
       if ( trees[si]->get_root()->get_tlp() )
 	//if (verb) printf ("\texcluding node %x [%d %d]\n",trees[si]->get_root(),trees[si]->get_root()->ii[0],trees[si]->get_root()->ii[1]);
 	trees[si]->get_root()->get_tlp()->tlp_node_exclude (trees[si]->get_root());
-      trees[si]->get_root()->id = 0;
+      trees[si]->get_root()->id = intermediate_id;
       for ( i=0; i<g->VAL_NUM; ++i)
 	trees[si]->get_root()->val[i] = 0.0;
       for ( i=0; i<g->VAL_NUM_I; ++i)
@@ -1836,7 +1852,7 @@ bool Forest::found_nonzero_child_link_bnd (const Node* node, int& link_index,
 void Forest::print_info (bool verb, int print_tree_number)
 {
 #ifdef EBUG_SAFE
-  std::cout << "Database info: (tree)\n";
+  std::cout << "Database info: (tree) at processor" << par_rank << "\n";
   if (trees==NULL) {                                         // there are no trees -----------------
     cout << " There are no trees\n";
     return;
@@ -1928,7 +1944,7 @@ void Forest::print_info (bool verb, int print_tree_number)
     
     for (int proc_num=0; proc_num<par_size; ++ proc_num)
       {
-	cout << "Database info: (link-lists) [processor #" << proc_num <<"]\n";
+	cout << "Database info: (link-lists) [processor #" << proc_num <<"] at "<<par_rank<<"\n";
 	int num_sigvt = 0, num_ghovt = 0, num_delvt = 0,
 	  facetype, type, level;
 	for ( facetype=0; facetype < f_sig.get_pow3(); facetype++)
@@ -1950,7 +1966,10 @@ void Forest::print_info (bool verb, int print_tree_number)
 	      for ( level=1; level <= g->J_MAX; level++)  { // ---
 		int num = 0, count = 0;
 		Node* c_ptr = get_initial_type_level_node (proc_num, type, level, facetype, &num, marker);
+		if (c_ptr) printf ("\n(%d,%d,%d):",type, level, facetype);
 		while (c_ptr != 0) {
+		  printf ("-[%d,%d](%d)",c_ptr->ii[0],c_ptr->ii[1],c_ptr->id);
+		  fflush (stdout);
 		  count ++;
 		  Node *next_node = get_next_type_level_node (proc_num, type, level, facetype, c_ptr, marker);
 		  c_ptr = next_node;
@@ -2227,7 +2246,7 @@ void Forest::add_central_amr_nodes () {
 //       }
 
 //       if ( not_ok )                                                    // clear the significance
-// 	c->leaves[chi]->id = may_be_deleted_id;                        //  of the central node
+// 	c->leaves[chi]->id = zero_id;                        //  of the central node
 //     }
 //   }
 //   printf ("stop\n");
@@ -2283,7 +2302,7 @@ void Forest::join_sig_path_for_amr () {
     path_cindex [0] = 0;                                        // ...
     Node *node = path_node [0];
     if ( (node->id == intermediate_id) ||                           // treat tree roots
-	 (node->id == may_be_deleted_id) ) {
+	 (node->id == zero_id) ) {
       trees[si]->
 	add_by_coordinates( node->ii, tmp,                          // add root as a normal node
 			    id_of_added_amr, front_of_added );

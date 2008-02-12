@@ -32,6 +32,7 @@
 #define DB_GET_FUNCTION_BY_JMAX_COORDINATES db_get_function_by_jmax_coordinates_
 #define DB_GET_FUNCTION_BY_POINTER db_get_function_by_pointer_
 #define DB_GET_ID_BY_POINTER db_get_id_by_pointer_
+#define DB_GET_ID_BY_JMAX_COORD db_get_id_by_jmax_coord_
 #define DB_GET_IFUNCTION_BY_POINTER db_get_ifunction_by_pointer_
 #define DB_GET_INITIAL_TYPE_LEVEL_NODE db_get_initial_type_level_node_
 #define DB_GET_NEXT_TYPE_LEVEL_NODE db_get_next_type_level_node_
@@ -40,6 +41,7 @@
 #define DB_MAKE_AMR db_make_amr_
 #define DB_MAKE_AMR_NOADD db_make_amr_noadd_
 #define DB_MOVE_ZERO_SIG_TO_GHO db_move_zero_sig_to_gho_
+#define DB_REMOVE_FROM_LIST_BY_POINTER db_remove_from_list_by_pointer_
 #define DB_SET_FUNCTION_BY_POINTER db_set_function_by_pointer_
 #define DB_SET_ID_BY_POINTER db_set_id_by_pointer_
 #define DB_SET_IFUNCTION_BY_POINTER db_set_ifunction_by_pointer_
@@ -70,6 +72,7 @@
 #define DB_GET_FUNCTION_BY_JMAX_COORDINATES db_get_function_by_jmax_coordinates
 #define DB_GET_FUNCTION_BY_POINTER db_get_function_by_pointer
 #define DB_GET_ID_BY_POINTER db_get_id_by_pointer
+#define DB_GET_ID_BY_JMAX_COORD db_get_id_by_jmax_coord
 #define DB_GET_IFUNCTION_BY_POINTER db_get_ifunction_by_pointer
 #define DB_GET_INITIAL_TYPE_LEVEL_NODE db_get_initial_type_level_node
 #define DB_GET_NEXT_TYPE_LEVEL_NODE db_get_next_type_level_node
@@ -78,6 +81,7 @@
 #define DB_MAKE_AMR db_make_amr
 #define DB_MAKE_AMR_NOADD db_make_amr_noadd
 #define DB_MOVE_ZERO_SIG_TO_GHO db_move_zero_sig_to_gho
+#define DB_REMOVE_FROM_LIST_BY_POINTER db_remove_from_list_by_pointer
 #define DB_SET_FUNCTION_BY_POINTER db_set_function_by_pointer
 #define DB_SET_ID_BY_POINTER db_set_id_by_pointer
 #define DB_SET_IFUNCTION_BY_POINTER db_set_ifunction_by_pointer

@@ -59,7 +59,7 @@ PROGRAM wavelet_transform
   USE field
   USE default_mod
   USE parallel              ! MPI related subroutines
-  !USE db_mod !TEST ONLY
+  USE db_tree !TEST ONLY
   !the following directive is necessary on unpatched absoft compiler so it will release memory.
   ! See also call release_cache() at end of main loop
 
@@ -112,7 +112,7 @@ PROGRAM wavelet_transform
   INTEGER :: io_status
   !  REAL (pr) :: pi2 !testing only DG
 
-!!$  INTEGER :: ixyz(3) !test 
+  INTEGER :: ixyz(3) !test 
 !!$  INTEGER :: iix,iiy,iiz ,adddeltst, idtst(6) , methtst !test 
 !!$  LOGICAL :: foundtst !TEST
   INTEGER :: i1(1), num1_tmp, flag, &
@@ -581,16 +581,17 @@ PROGRAM wavelet_transform
         ! we do fwd transform on interpolate and adapt variables
         !
         !debugging
-!        u = 0.0_pr
-!        DO i=1,dim
-!           WRITE(*,'("ixyz(",I1,")=",$)') i
-!           READ *, ixyz(i)
-!        END DO
-!        PRINT *, ixyz(1:dim)
-!        CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,i1(1), 0)
-!
-!        PRINT *, x(i1(1),:)
-!        u(i1(1),1)=1.0_pr
+!!$        u = 0.0_pr
+!!$        DO i=1,dim
+!!$           WRITE(*,'("ixyz(",I1,")=",$)') i
+!!$           READ *, ixyz(i)
+!!$        END DO
+!!$        ixyz = 1
+!!$        PRINT *, ixyz(1:dim)
+!!$        CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,i1(1), 0)
+!!$
+!!$        PRINT *, x(i1(1),:)
+!!$        u(i1(1),1)=1.0_pr
 !
 !        !TEST
 !        DO i = 1,n_var
@@ -602,8 +603,11 @@ PROGRAM wavelet_transform
 !!$        CALL update_db_from_u(  u , nwlt ,n_var  , 1, n_var , 1 )
 !!$        DO i=1,n_var
 !!$           WRITE (*,'("MAXVAL(ABS(u_in(:),",I2,"))=",E12.5)') i, MAXVAL(ABS(u(:,i)))
-!!$        END DO
-        
+!!$        END DO        
+!!$        CALL count_DB(.TRUE.,2,6, VERB=.TRUE.)
+
+
+
         CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
              nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
 
@@ -747,6 +751,7 @@ PROGRAM wavelet_transform
            j_mx_adj = j_mx
         END IF
         
+        !CALL parallel_finalize; STOP 'main: 751'
         IF( BTEST(debug_level,0) ) PAUSE
 
      END DO

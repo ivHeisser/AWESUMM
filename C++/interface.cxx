@@ -70,7 +70,7 @@ AMR *amr;
 #define DB_PRINT_INFO db_print_info_
 extern "C" void DB_PRINT_INFO () {
 #ifdef EBUG_SAFE
-  f->print_info ();
+  f->print_info (true);
   std::cout.flush ();
 #endif
 }
@@ -541,6 +541,14 @@ void DB_UPDATE_TYPE_LEVEL ()
 // #endif
 }
 
+/*----------------------------------------------------------------------
+  Remove the node from its link-list
+  ----------------------------------------------------------------------*/
+void DB_REMOVE_FROM_LIST_BY_POINTER (P_SIZE* p_in) {
+  Node* node = (Node*) *p_in;
+  if (node->get_tlp())
+    node->get_tlp()->tlp_node_exclude (node);
+}
 
 /*----------------------------------------------------------------------
   Move points with ZERO (or OLD) ID from sig list to gho
@@ -558,7 +566,7 @@ void DB_MOVE_ZERO_SIG_TO_GHO ()
     while (0 != current_in_sig_list) {                         // sweep through all the nodes in sig_adj list
       next_current = current_in_sig_list->next_tlp;
       
-      if ((current_in_sig_list->id == may_be_deleted_id) ||       // put the node into gho list
+      if ((current_in_sig_list->id == zero_id) ||       // put the node into gho list
 	  (current_in_sig_list->id == old_id)) {
 	f->f_sig.tlp_node_exclude (current_in_sig_list);
 	f->f_gho.tlp_node_include_b (current_in_sig_list);
@@ -771,6 +779,22 @@ void DB_GET_ID_BY_POINTER (const P_SIZE*const p_in, int* id_out)
 #endif
 }
 
+
+/*----------------------------------------------------------------------
+  Get node ID
+  x[dim] - coordinates at j_max level
+  
+  Returns: id_out
+  [which is -1 if node does not exist]
+  ----------------------------------------------------------------------*/
+void DB_GET_ID_BY_JMAX_COORD (const int*const x, int* id_out)
+{
+  *id_out = -1;
+  P_SIZE ptr = f->test_by_coordinates (x, g->J_MAX);
+  if (ptr)
+    *id_out = ((Node*) ptr)->id;
+}
+
 /*--------------------------------------------------------------------------
   Get vector of coordinates
   p_in   -  stored in FORTRAN pointer
@@ -821,7 +845,7 @@ void DB_TEST_NODE (const int*const x, const int*const level,
 //   x[dim] - coordinates, in the units corresponding to node's level
 //   level  - the level
 //   Will not delete: 1) tree root, 2) node with children,
-//   3) any node which ID != may_be_deleted_id.
+//   3) any node which ID != zero_id.
 //   Returns: out
 //   [which is the number of nodes deleted]
 //   ----------------------------------------------------------------------*/

@@ -31,7 +31,7 @@ using std::vector;
 // ID is intermediate for the nodes which are not in link lists
 // and used only for mantaining the tree structure
 typedef int ID;
-const ID may_be_deleted_id = 0;     /* 0000 0000 */
+const ID zero_id = 0;               /* 0000 0000 */
 const ID significant_id = 1;        /* 0000 0001 */
 const ID adjacent_id = 2;           /* 0000 0010 */
 const ID ghost_id = 4;              /* 0000 0100 */
@@ -41,7 +41,7 @@ const ID id_of_added_amr = 16;       // ID of additional AMR nodes
 const ID id_of_bisected_amr = 32;    // ID of an AMR node, whose cell has been bisected
 const ID intermediate_id = 64;       // ID of internal to tree structure node
 const bool front_of_added = false;   // will add all AMR nodes like that
-
+#define may_be_deleted_id 0
 
 typedef double Value;           // precision of function values (REAL*8)
 #define IWLT_I_P 0              // iwlt stored as ival[IWLT_I_P] for amr::interpolate

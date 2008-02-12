@@ -46,7 +46,7 @@ MODULE parallel
 
   
   ! DEBUG: local output inside communicators
-  !#define COMMDEBUG
+#define COMMDEBUG
 
 
 CONTAINS
@@ -98,9 +98,9 @@ CONTAINS
   !-----------------------------------------------------------
   ! perform global summation
   ! LOGICAL - inform other processors on the status of the grid
-  SUBROUTINE parallel_global_sum (LOGICAL, INTEGER, REAL, REALMAXVAL, INTEGERMAXVAL)
+  SUBROUTINE parallel_global_sum (LOGICALOR, INTEGER, REAL, REALMAXVAL, INTEGERMAXVAL)
     USE precision
-    LOGICAL, INTENT(INOUT), OPTIONAL :: LOGICAL
+    LOGICAL, INTENT(INOUT), OPTIONAL :: LOGICALOR
     INTEGER, INTENT(INOUT), OPTIONAL :: INTEGER, INTEGERMAXVAL
     REAL(pr), INTENT(INOUT), OPTIONAL :: REAL, REALMAXVAL
     LOGICAL :: status_recv
@@ -114,12 +114,12 @@ CONTAINS
     
     
     
-    IF (PRESENT(LOGICAL)) THEN
-       CALL MPI_ALLREDUCE ( LOGICAL, status_recv, 1, MPI_LOGICAL, MPI_LAND, MPI_COMM_WORLD, ierror)
+    IF (PRESENT(LOGICALOR)) THEN
+       CALL MPI_ALLREDUCE ( LOGICALOR, status_recv, 1, MPI_LOGICAL, MPI_LOR, MPI_COMM_WORLD, ierror)
 #ifdef COMMDEBUG
-       WRITE (DU,*) 'I will send :',LOGICAL, 'Reduction result :',status_recv
+       WRITE (DU,*) 'I will send :',LOGICALOR, 'Reduction result :',status_recv
 #endif
-       LOGICAL = status_recv
+       LOGICALOR = status_recv
     ELSE IF (PRESENT(INTEGER)) THEN
        CALL MPI_ALLREDUCE ( INTEGER, istatus_recv, 1, MPI_INTEGER, MPI_SUM, MPI_COMM_WORLD, ierror)
 #ifdef COMMDEBUG
@@ -154,7 +154,7 @@ CONTAINS
   !
   !-----------------------------------------------------------
   ! send given nodes to other processors and receive some unknown number of nodes
-  ! (required for adjacent)
+  ! (required for adjacent and ghosts)
   ! nodebuffer_recv(:) of size num_recv will be allocated inside
   SUBROUTINE parallel_comm_adj (nodebuffer, procbuffer, num, &
        nodebuffer_recv, num_recv)
@@ -432,22 +432,26 @@ CONTAINS
   !-----------------------------------------------------------
   ! communicate to other processors to get the required nodes
   ! (required for wavelet transform)
-  SUBROUTINE parallel_comm (index_to_recv, value_to_recv, var_to_recv, size_node, size_var, n_var)
+  SUBROUTINE parallel_comm (index_to_recv, value_to_recv, ivalue_to_recv, var_to_recv, size_node, size_var, n_var, mode)
     USE precision
     USE wlt_vars       ! dim, j_lev, j_mx, nxyz
+    INTEGER, INTENT(IN) :: mode                   ! transfer: 0-real, 1-IDs
     INTEGER, INTENT(IN) :: size_node, size_var, & ! array sizes
          n_var                                    ! total number of variables (global n_var)
     INTEGER, INTENT(IN) :: index_to_recv(1:size_node)            ! 1D coord of the nodes to request
     REAL(pr), INTENT(OUT) :: value_to_recv(1:size_var*size_node) ! values to request
+    INTEGER, INTENT(OUT) :: ivalue_to_recv(1:size_var*size_node) ! integer values to request
     LOGICAL, INTENT(IN) :: var_to_recv(1:n_var)                  ! which variables to request
     INTEGER :: ierror, proc, i, k, kk, &     ! counters
          ixyz(1:dim), i_p(0:dim), &
          pbs(0:par_size-1), &
          number_of_nodes_to_send, &
          sdispl(0:par_size-1), rdispl(0:par_size-1)  ! send/recv displacements
-    INTEGER, ALLOCATABLE :: index_to_send(:)                     ! 1D coord to send
+    INTEGER, ALLOCATABLE :: index_to_send(:), &                  ! 1D coord to send
+         ivalue_to_send(:)                                       ! integer values to send
     REAL(pr), ALLOCATABLE :: value_to_send(:)                    ! values to send
     REAL(pr) :: val_tmp(1:n_var)            ! temporal value storage
+    INTEGER :: id                           ! ID
 #ifdef COMMDEBUG
     INTEGER, PARAMETER :: DU = 555
 #endif
@@ -469,7 +473,11 @@ CONTAINS
     ! space for nodes to be sent to other processors
     number_of_nodes_to_send = SUM(pbs(0:par_size-1))
     ALLOCATE( index_to_send(number_of_nodes_to_send) )
-    ALLOCATE( value_to_send(number_of_nodes_to_send*size_var) )
+    IF (mode.EQ.0) THEN
+       ALLOCATE( value_to_send(number_of_nodes_to_send*size_var) )
+    ELSE IF (mode.EQ.1) THEN
+       ALLOCATE( ivalue_to_send(number_of_nodes_to_send*size_var) )
+    END IF
     
     ! Redistribure 1D index among the processors
     sdispl(0) = 0
@@ -487,7 +495,7 @@ CONTAINS
          MPI_COMM_WORLD, ierror )
 
 
-
+    
     ! Fill the function values vector with the values requested by other processors:
     ! The values are expected to be written as (1:size_var,1:size_node)
     ! coordinate conversion
@@ -498,47 +506,89 @@ CONTAINS
 #ifdef COMMDEBUG
     WRITE (DU,*) 'i_p=',i_p
 #endif
+    
+    IF (mode.EQ.0) THEN !=================================================================
 
-    ! running index in value_to_send(:)
-    kk = 0
-    DO i=1,number_of_nodes_to_send
-       ixyz(1:dim) = INT(MOD(index_to_send(i)-1,i_p(1:dim))/i_p(0:dim-1))
-       CALL DB_get_function_by_jmax_coordinates( ixyz, 1, n_var, val_tmp )
+       ! running index in value_to_send(:)
+       kk = 0
+       DO i=1,number_of_nodes_to_send
+          ixyz(1:dim) = INT(MOD(index_to_send(i)-1,i_p(1:dim))/i_p(0:dim-1))
+          CALL DB_get_function_by_jmax_coordinates( ixyz, 1, n_var, val_tmp )
 #ifdef COMMDEBUG
-       WRITE (DU,*) 'ii=',index_to_send(i),'ixyz=',ixyz,'f=',val_tmp
+          WRITE (DU,*) 'ii=',index_to_send(i),'ixyz=',ixyz,'f=',val_tmp
 #endif
-       DO k=1,n_var
-          IF (var_to_recv(k)) THEN
-             kk = kk + 1
-             value_to_send(kk) = val_tmp(k)
-          END IF
+          DO k=1,n_var
+             IF (var_to_recv(k)) THEN
+                kk = kk + 1
+                value_to_send(kk) = val_tmp(k)
+             END IF
+          END DO
        END DO
-    END DO
-    
+       
 #ifdef COMMDEBUG
-    WRITE (DU,*) 'proc', par_rank,'index_to_send of size',SUM(pbs(0:par_size-1)),'=',index_to_send, &
-         'value_to_send=', value_to_send
+       WRITE (DU,*) 'proc', par_rank,'index_to_send of size',SUM(pbs(0:par_size-1)),'=',index_to_send, &
+            'value_to_send=', value_to_send
 #endif
-    
-    ! Redistribute function values among the processors
-    CALL MPI_ALLTOALLV( value_to_send,       & ! values the current processor will send to others
-         pbs*size_var,                       &
-         rdispl*size_var,                    &
-         MPI_DOUBLE_PRECISION,               &
-         value_to_recv,                      & ! values the current processor receive
-         procbuffer*size_var,                &
-         sdispl*size_var,                    &
-         MPI_DOUBLE_PRECISION,               &
-         MPI_COMM_WORLD, ierror )
-    
-    
+       
+       ! Redistribute function values among the processors
+       CALL MPI_ALLTOALLV( value_to_send,       & ! values the current processor will send to others
+            pbs*size_var,                       &
+            rdispl*size_var,                    &
+            MPI_DOUBLE_PRECISION,               &
+            value_to_recv,                      & ! values the current processor receive
+            procbuffer*size_var,                &
+            sdispl*size_var,                    &
+            MPI_DOUBLE_PRECISION,               &
+            MPI_COMM_WORLD, ierror )
+       
+       
 #ifdef COMMDEBUG
-    WRITE (DU,*) 'proc', par_rank,'value_to_recv=',value_to_recv
-    CLOSE(DU)
+       WRITE (DU,*) 'proc', par_rank,'value_to_recv=',value_to_recv
+       CLOSE(DU)
 #endif
-
-    DEALLOCATE( index_to_send, value_to_send )
-
+    ELSE IF (mode.EQ.1) THEN !============================================================
+       
+       DO i=1,number_of_nodes_to_send
+          ixyz(1:dim) = INT(MOD(index_to_send(i)-1,i_p(1:dim))/i_p(0:dim-1))
+!!$          WRITE (*,*) 'ixyz=',ixyz, par_rank
+          CALL DB_get_id_by_jmax_coord( ixyz, id )
+#ifdef COMMDEBUG
+          WRITE (DU,*) 'ii=',index_to_send(i),'ixyz=',ixyz,'ID=',id
+#endif
+!!$          WRITE (*,*) 'ixyz=',ixyz,'ID=',id, par_rank
+          ivalue_to_send(i) = id
+       END DO
+       
+#ifdef COMMDEBUG
+       WRITE (DU,*) 'proc', par_rank,'index_to_send of size',SUM(pbs(0:par_size-1)),'=',index_to_send, &
+            'ivalue_to_send=', ivalue_to_send
+#endif
+       
+       ! Redistribute function values among the processors
+       CALL MPI_ALLTOALLV( ivalue_to_send,       & ! values the current processor will send to others
+            pbs*size_var,                        &
+            rdispl*size_var,                     &
+            MPI_INTEGER,                         &
+            ivalue_to_recv,                      & ! values the current processor receive
+            procbuffer*size_var,                 &
+            sdispl*size_var,                     &
+            MPI_INTEGER,                         &
+            MPI_COMM_WORLD, ierror )
+       
+       
+#ifdef COMMDEBUG
+       WRITE (DU,*) 'proc', par_rank,'ivalue_to_recv=',ivalue_to_recv
+       CLOSE(DU)
+#endif
+    END IF !==============================================================================
+    
+    DEALLOCATE( index_to_send )
+    IF (mode.EQ.0) THEN
+       DEALLOCATE( value_to_send )
+    ELSE IF (mode.EQ.1) THEN
+       DEALLOCATE( ivalue_to_send )
+    END IF
+    
   END SUBROUTINE parallel_comm
 
   !-----------------------------------------------------------
@@ -546,9 +596,13 @@ CONTAINS
   SUBROUTINE parallel_init
     CHARACTER (LEN=par_LENSTR1) :: tmp_str
     
+    PRINT *,'parallel_init'
     CALL MPI_INIT(ierror)
+    PRINT *, 'MPI_INIT=',ierror
     CALL MPI_COMM_SIZE(MPI_COMM_WORLD, par_size, ierror)
+    PRINT *, 'MPI_COMM_SIZE=',ierror
     CALL MPI_COMM_RANK(MPI_COMM_WORLD, par_rank, ierror)
+    PRINT *, 'MPI_COMM_RANK=',ierror
 
     par_rank_str = ''       ! default extension for single processor mode
     IF (par_size.GT.1) THEN

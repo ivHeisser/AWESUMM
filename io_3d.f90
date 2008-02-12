@@ -2277,6 +2277,7 @@ CONTAINS
           PRINT *,'-----------------------------------------------------'
           PRINT *,'-- WARNING: n_updt reset to ZERO for parallel code --'
           PRINT *,'-----------------------------------------------------'
+          PAUSE
        END IF
        
        PRINT *,'read_solution:'

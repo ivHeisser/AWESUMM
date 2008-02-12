@@ -106,6 +106,7 @@ CONTAINS
     INTEGER :: i, n_var_trns, trnsf_type
     INTEGER, DIMENSION(ie) :: i_var_trns
     LOGICAL :: var_mask(ie)
+
     !
     ! defaults to 
     ! do_update_db_from_u_mask = .true. , do_update_u_from_db_mask = .true.
@@ -122,30 +123,42 @@ CONTAINS
 #ifdef MULTIPROC
     ! add nodes which are required for the transform inside the current processor
     ! (some of these nodes may belong to other processors)
+!!$       WRITE (*,'("=======================================================")')
+!!$       PRINT *, 'before adding neighbours in c_wlt_trns_mask at proc', par_rank
+!!$       CALL count_DB( MAXLIST=list_gho)
+!!$       WRITE (*,'("=======================================================")')
     DO trnsf_type =0, 0
        ! --- WARNING ---
        ! do we have to call it for all transform types ?
        ! --- WARNING ---
-       CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj, par_rank, par_rank)
+       CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)!, TEST=.TRUE.)!, par_rank, par_rank)
     END DO
 !!$    IF( BTEST(debug_level,4) ) THEN
 !!$       WRITE (*,'("=======================================================")')
 !!$       PRINT *, 'after adding neighbours in c_wlt_trns_mask at proc', par_rank
-!!$       CALL count_DB
+!!$       CALL count_DB( MAXLIST=list_gho)
 !!$       WRITE (*,'("=======================================================")')
 !!$    END IF
     var_mask = .FALSE.
     var_mask(1:n_var_trns) = .TRUE.
     ! make list and request the required nodes
     ! (provide the mask which variables are required)
-    CALL make_list_and_request (var_mask, ie)
+    CALL make_list_and_request (var_mask, ie, list_sig, j_mx)
 #endif
+
+!!$    CALL DB_print_info
+!!$    CALL count_DB(.TRUE.,2,6, VERB=.TRUE.)
 
     CALL wlt_trns_DB (u_tmp(:,1:n_var_trns), nwlt_out, 1, n_var_trns, j_lev_out, wlt_fmly, flag, .FALSE.) !modify later with flag write_DB ....
     DO i=1,n_var_trns
        u_out(:,i_var_trns(i)) = u_tmp(:,i)
     END DO
 
+
+!!$    !CALL DB_print_info
+!!$    CALL count_DB(.TRUE.,2,6, VERB=.TRUE.)
+!!$    WRITE (*,'("MAXVAL(ABS(u_out(:),",I2,"))=",E12.5)') i, MAXVAL(ABS(u_out(:,1)))
+!!$    CALL parallel_finalize; STOP
 
     ! --- WARNING ---
     ! we might not need this cleaning here
@@ -973,7 +986,7 @@ CONTAINS
   ! arguments
   ! flag  - 0 = in startup code, 1 in main loop
   !***********************************************************
-  !#define ADAPT_GRIDDEBUG
+#define ADAPT_GRIDDEBUG
   SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
        adj_type, scl ,new_grid)
     USE precision
@@ -1020,7 +1033,7 @@ CONTAINS
        WRITE (DU,*) 'entering ADAPT_GRID: j_lev=',j_lev,'j_lev_a=',j_lev_a,'j_lev_old=',j_lev_old, 'proc=',par_rank
        WRITE (DU,*) 'nwlt=',nwlt
        WRITE (DU,*) 'n_var_adapt=',n_var_adapt
-       CALL count_DB (MAXLIST=list_gho, FILE=DU)
+       CALL count_DB (MAXLIST=list_gho, FILE=DU, VERB=.TRUE.)
     END IF
 #endif
 
@@ -1031,6 +1044,7 @@ CONTAINS
     CALL significant_wlt_DB (scl(1:n_var)*leps, n_var_adapt(1:n_var,flag), 1, n_var, j_lev_old, par_rank, par_rank)
 
 
+    !CALL DB_PRINT_INFO
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
@@ -1044,10 +1058,10 @@ CONTAINS
     END IF
 #endif
 
-
     CALL adjacent_wlt_DB (ij_adj, adj_type, par_rank, par_rank)
 
 
+    !CALL DB_PRINT_INFO
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
@@ -1101,6 +1115,7 @@ CONTAINS
     CALL zone_wlt_DB (j_lev,j_mn)
     
     
+    !CALL DB_PRINT_INFO
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
@@ -1116,7 +1131,7 @@ CONTAINS
     !------------- Performing a reconstruction check  ----------
     DO trnsf_type =0,n_trnsf_type
        DO wlt_fmly = 0, n_wlt_fmly
-          CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj, par_rank, par_rank)
+          CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)!, par_rank, par_rank)
        END DO
     END DO
 
@@ -1130,13 +1145,13 @@ CONTAINS
     CALL DB_clean_other_proc_nodes
 #endif
     
-    !---WARNING---
-    ! do we need this? 
-    ! it will be done in add_ghost_DB anyway
-    ! move zero (or old) id from sig_list to ghost
-    CALL DB_MOVE_ZERO_SIG_TO_GHO
+    
+    ! indices_tree() will be sweeping through sig list
+    ! so, move zero (or old) id from sig_list to ghost
+    CALL DB_move_zero_sig_to_gho
     
 
+    !CALL DB_PRINT_INFO
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
@@ -1153,7 +1168,6 @@ CONTAINS
 
 
 
-
     ! Note must call indices again with last arg 1 to initialize deriviatives
     ! for elliptic solver (analytic solution). This needs to be fixed to work
     ! in both cases.
@@ -1165,7 +1179,7 @@ CONTAINS
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
        WRITE (DU,'("==================== after indices_tree =======")')
-       CALL count_DB (MAXLIST=list_gho, FILE=DU)
+       CALL count_DB (MAXLIST=list_gho, FILE=DU)!, VERB=.TRUE.)
        WRITE (DU,*) 'after indices, j_lev    =',j_lev
        WRITE (DU,*) 'after indices, j_lev_a  =',j_lev_a
        WRITE (DU,*) 'after indices, j_lev_old=',j_lev_old
@@ -1176,27 +1190,30 @@ CONTAINS
     END IF
 #endif
 
-
-    CALL add_ghost_DB (par_rank, par_rank)
-
-
+    
+    ! add ghosts (parallel version requires some preparation and cleaning)
+    CALL DB_move_zero_sig_to_gho    
+    !CALL DB_PRINT_INFO
 #ifdef MULTIPROC
-    ! synchronize ghosts
-    CALL make_list_and_inform (1, list_gho, pos_gho)
-    ! clean nodes marked as from other processors
-    CALL DB_clean_other_proc_nodes
+    CALL add_ghost_DB_parallel_antea
+#endif
+    CALL add_ghost_DB
+#ifdef MULTIPROC
+    CALL add_ghost_DB_parallel_postea
 #endif
 
 
-    CALL indices_DB (par_rank, par_rank)
-
     !CALL DB_PRINT_INFO
 
+    CALL indices_DB (par_rank, par_rank)
+
+
+    !CALL DB_PRINT_INFO
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
        WRITE (DU,'("==================== after add_ghost ==================")')
-       CALL count_DB (MAXLIST=list_gho, FILE=DU)
+       CALL count_DB (MAXLIST=list_gho, FILE=DU) !, VERB=.TRUE.)
        WRITE (DU,'("j_lev=",I3)') j_lev
        WRITE (DU,'("j_lev_a=",I3)') j_lev_a
        WRITE (DU,'("j_lev_old=",I3)') j_lev_old
@@ -1204,14 +1221,14 @@ CONTAINS
        WRITE (DU,'(" ")')
     END IF
 #endif
-
+    
 
     !
     !------------- Performing a reconstruction check  ----------
     !
     DO trnsf_type =0,0
        DO wlt_fmly = 0, n_wlt_fmly   
-          CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_gho, par_rank, par_rank)
+          CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_gho)!, par_rank, par_rank)
 !!$     PRINT *,'wlt_fmly=',wlt_fmly,'trnsf_type=',trnsf_type
 !!$     CALL COUNT_DB
        END DO
@@ -1219,8 +1236,9 @@ CONTAINS
 
 
 #ifdef MULTIPROC
-    ! synchronize ghosts
-    CALL make_list_and_inform (1, list_gho, pos_gho)
+    ! synchronize ghosts (they may be added to all the lists)
+    ! so, search list_all and add required nodes as ghosts
+    CALL make_list_and_inform (1, list_all, pos_gho)
     ! clean nodes marked as from other processors
     CALL DB_clean_other_proc_nodes
 #endif
@@ -1280,12 +1298,12 @@ CONTAINS
     ! (some of these nodes may belong to other processors)
     DO trnsf_type =0, 0
        DO wlt_fmly = 0, n_wlt_fmly
-          CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj, par_rank, par_rank)
+          CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)!, par_rank, par_rank)
        END DO
     END DO
     ! make list and request the required nodes
     ! (provide the mask which variables are required)
-    CALL make_list_and_request (n_var_interpolate(1,flag), n_var)
+    CALL make_list_and_request (n_var_interpolate(1,flag), n_var, list_sig, j_mx)
 #endif
 
 !!$    CALL DB_PRINT_INFO
@@ -1341,25 +1359,19 @@ CONTAINS
     CALL DB_clean_other_proc_nodes
 #endif
     
+    
 
-!  PRINT *, 'before DB_update_DB'
-!  CALL count_DB    
+
     ! delete nodes with zero id from all link-lists (and from db if possible)       
     CALL DB_update_DB
-!  PRINT *, 'after DB_update_DB'
-!  CALL count_DB         
+
     ! sweep the given list and set function values to 0 and 0.0_pr  
     CALL clean_DB(list_gho,.TRUE.,.TRUE.)
-!  PRINT *, 'after clean_DB'
-!  CALL count_DB           
+    
     ! set all id bits to zero excepting pos_old bit
     CALL clean_id_DB(list_gho)
     
 
-#ifdef ADAPT_GRIDDEBUG
-    WRITE (DU,'("after clean_id_DB")')
-    CALL count_DB (MAXLIST=list_gho, FILE=DU)
-#endif
 
 
 
@@ -1405,12 +1417,21 @@ CONTAINS
        WRITE (DU,*) 'new_grid=', new_grid
        WRITE (DU,'("=======================================================")')
        WRITE (DU,'(" ")')
+       !CALL DB_print_info
     END IF
 #endif
 
+    ! MOVED in front of DB_update_DB
     IF( BTEST(debug_level,0) ) &            ! set used in main global variable nwlt_p_ghost
          CALL count_DB( OUTPUT=.FALSE. )    ! without printing of output in count_DB
     
+    
+!!$    ! delete nodes with zero id from all link-lists (and from db if possible)
+!!$    ! we need it here to clean ghost list (with all the points' IDs set to zero already)
+!!$    CALL DB_update_DB
+!!$
+!!$    CALL DB_print_info
+
 
 #ifdef ADAPT_GRIDDEBUG
     CLOSE (DU)
@@ -1425,7 +1446,7 @@ CONTAINS
   !
   ! Initialize new Field data base
   !
-  !#define INIT_DBDEBUG
+#define INIT_DBDEBUG
   SUBROUTINE init_DB (nwlt_old_local, nwlt_local, nwltj_old, nwltj, new_grid,&
        j_lev_old, j_lev_a, j_mn_l, j_mx_l, max_nxyz, nxyz_a, IC_from_restart_file)
     USE precision
@@ -1505,14 +1526,17 @@ CONTAINS
 !!$    ! (iii) it looks like other subroutines assume db_wrk ordering of U
 
 
-
-    CALL add_ghost_DB (par_rank, par_rank)
-    !---WARNING---
-    ! ghosts are not currently distributed among processors, derivatives will not work
-    ! in addition, setup of ghosts may be quite wrong for parallel case
-    ! this will partially cancel some wrongly placed ghosts:
-    CALL DB_clean_other_proc_nodes
-    !---WARNING---
+    
+    ! add ghosts (parallel version requires some preparation and cleaning)
+    CALL DB_move_zero_sig_to_gho
+#ifdef MULTIPROC
+    CALL add_ghost_DB_parallel_antea
+#endif
+    CALL add_ghost_DB
+#ifdef MULTIPROC
+    CALL add_ghost_DB_parallel_postea
+#endif
+    
 
     CALL indices_DB (par_rank, par_rank)
 
@@ -1573,7 +1597,7 @@ CONTAINS
        ! (some of these nodes may belong to other processors)
        DO trnsf_type =0, 0
           DO wlt_fmly = 0, n_wlt_fmly
-             CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj, par_rank, par_rank)
+             CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)!, par_rank, par_rank)
           END DO
        END DO
 #ifdef INIT_DBDEBUG
@@ -1586,7 +1610,7 @@ CONTAINS
 #endif
        ! make list and request the required nodes
        ! (provide the mask which variables are required)
-       CALL make_list_and_request (n_var_interpolate(1,flag), n_var)
+       CALL make_list_and_request (n_var_interpolate(1,flag), n_var, list_sig, j_mx)
 #endif
        !************ Inverse Wavelet Transform ****************
        ! Do inverse wlt transform on n_var_interpolate variables (logical mask)
@@ -2059,9 +2083,11 @@ CONTAINS
           END DO
        END DO LOOP_J
     END IF
+
+    !PRINT *, 'proc=',par_rank,'new_grid=',new_grid
     ! inform other processors about the status of the grid
 #ifdef MULTIPROC
-    CALL parallel_global_sum (LOGICAL=new_grid)
+    CALL parallel_global_sum (LOGICALOR=new_grid)
 #endif
 
 
@@ -2083,6 +2109,7 @@ CONTAINS
          par_rank,ireg, j_lev, nwlt_l, nwlt_old_l
     !PRINT *, 'proc=',par_rank,'Nwlt_lev=',Nwlt_lev
     !CALL check_active_nodes
+    !PAUSE
     
   END SUBROUTINE indices_tree
 
@@ -2235,7 +2262,7 @@ CONTAINS
 #elif defined TREE_NODE_POINTER_STYLE_F
     TYPE(node), POINTER :: c_pointer, c_pointer1      ! (Fortran's native pointer)
 #endif
-    INTEGER, PARAMETER :: nvarI_wgh = 1               ! position to store dA inside the database
+    INTEGER, PARAMETER :: nvarI_wgh = 2               ! position to store dA inside the database
     INTEGER, ALLOCATABLE :: nodebuffer(:)             ! store 1D node index
     REAL(pr), ALLOCATABLE :: valuebuffer(:)           ! values to transfer
     INTEGER, POINTER :: nodebuffer_recv(:)
