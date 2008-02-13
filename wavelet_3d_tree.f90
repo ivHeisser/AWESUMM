@@ -146,8 +146,11 @@ CONTAINS
     CALL make_list_and_request (var_mask, ie, list_sig, j_mx)
 #endif
 
-!!$    CALL DB_print_info
-!!$    CALL count_DB(.TRUE.,2,6, VERB=.TRUE.)
+!!$    IF (par_rank.EQ.0) THEN
+!!$       CALL DB_print_info
+!!$       CALL count_DB(.TRUE.,2,6, VERB=.TRUE.)
+!!$    END IF
+!!$    WRITE (*,'("MAXVAL(ABS(u_in(:),",I2,"))=",E12.5)') i, MAXVAL(ABS(u_tmp(:,1)))
 
     CALL wlt_trns_DB (u_tmp(:,1:n_var_trns), nwlt_out, 1, n_var_trns, j_lev_out, wlt_fmly, flag, .FALSE.) !modify later with flag write_DB ....
     DO i=1,n_var_trns
@@ -156,7 +159,9 @@ CONTAINS
 
 
 !!$    !CALL DB_print_info
-!!$    CALL count_DB(.TRUE.,2,6, VERB=.TRUE.)
+!!$    IF (par_rank.EQ.0) THEN
+!!$       CALL count_DB(.TRUE.,2,6, VERB=.TRUE.)
+!!$    END IF
 !!$    WRITE (*,'("MAXVAL(ABS(u_out(:),",I2,"))=",E12.5)') i, MAXVAL(ABS(u_out(:,1)))
 !!$    CALL parallel_finalize; STOP
 
@@ -1201,8 +1206,30 @@ CONTAINS
 #ifdef MULTIPROC
     CALL add_ghost_DB_parallel_postea
 #endif
-
-
+    
+!!$    IF (par_rank.EQ.1) THEN
+!!$       DO proc = 0,0 !0, par_size-1
+!!$          DO j = 1, j_mx
+!!$             DO wlt_type = MIN(j-1,1),2**dim - 1
+!!$                DO face_type = 0, 3**dim - 1
+!!$                   CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list_gho)
+!!$                   IF(ii > 0) THEN
+!!$                      
+!!$                      DO WHILE (is_ok(c_pointer))
+!!$                         CALL DB_get_coordinates_by_pointer (c_pointer,ixyz)
+!!$                         CALL DB_get_id_by_pointer (c_pointer,id)
+!!$                         PRINT *,'ixyz(2,1)',ixyz(2),ixyz(1),'id',id
+!!$
+!!$                         CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_gho)
+!!$                         c_pointer = c_pointer1
+!!$                      END DO
+!!$                      
+!!$                   END IF
+!!$                END DO
+!!$             END DO
+!!$          END DO
+!!$       END DO
+!!$    END IF
     !CALL DB_PRINT_INFO
 
     CALL indices_DB (par_rank, par_rank)

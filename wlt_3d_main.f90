@@ -676,6 +676,12 @@ PROGRAM wavelet_transform
            CALL parallel_global_sum (INTEGER=nwlt_global)
            CALL parallel_global_sum (INTEGER=nwlt_p_ghost_global)
 #endif
+
+!!$           IF (nwlt_p_ghost_global.GT.900) THEN
+!!$              CALL parallel_finalize
+!!$              STOP 'main:682'
+!!$           END IF
+
            IF (par_rank.EQ.0) THEN
               WRITE (6, '(" ")')
               WRITE (6, '("********************************************************************************")')

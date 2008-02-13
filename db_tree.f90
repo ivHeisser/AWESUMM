@@ -1483,7 +1483,11 @@ CONTAINS
                       j_d = j_d_old
                    END IF
                    
-                   
+!!$                   IF (par_rank.EQ.1) PRINT *,'coord',ixyz_DB,'j_d',j_d
+!!$                   IF (ixyz_DB(1).EQ.0.AND.ixyz_DB(2).EQ.16) THEN
+!!$                      PRINT *, 'SIG POINT:',ixyz_DB,j_d,par_rank
+!!$
+!!$                   END IF
                    !num = num + 1
                    DO jj = j, j_d  
                       step_jj  = 2**(j_mx-jj)
@@ -1493,16 +1497,20 @@ CONTAINS
                             ixyz1_DB(idim) = (1-prd_DB(idim))*(ixyz_DB(idim)+ipm*step_jj) &
                                  + prd_DB(idim)*MOD(ixyz_DB(idim)+ipm*step_jj+9*nxyz_DB(idim),nxyz_DB(idim))
                             
-                            !IF (ixyz1_DB(1).EQ.28.AND.ixyz1_DB(2).EQ.4) THEN
-!!$                         !      PRINT *,'set_id(gho) to',ixyz1_DB
-                            !   CALL DB_test_node ( ixyz1_DB, j_mx, c_pointer1 )
-                            !   id_tmp=-1
-                            !   IF (is_ok(c_pointer1)) &
-                            !        CALL DB_get_id_by_pointer (c_pointer1, id_tmp)
-!!$                         !      PRINT *, 'c_pointer,id',c_pointer1,id_tmp
-                            !END IF
+!!$                            IF (ixyz1_DB(1).EQ.0.AND.ixyz1_DB(2).EQ.15) THEN
+!!$                               PRINT *,'set_id(gho) to',ixyz1_DB,'of',ixyz_DB
+!!$                               CALL DB_test_node ( ixyz1_DB, j_mx, c_pointer1 )
+!!$                               id_tmp=-1
+!!$                               IF (is_ok(c_pointer1)) &
+!!$                                    CALL DB_get_id_by_pointer (c_pointer1, id_tmp)
+!!$                               PRINT *, 'c_pointer,id',c_pointer1,id_tmp
+!!$                            END IF
                             CALL set_id(ixyz1_DB,j_mx,pos_gho,beg_list)
-                            
+!!$                            IF (ixyz1_DB(1).EQ.0.AND.ixyz1_DB(2).EQ.15) THEN
+!!$                               CALL DB_test_node ( ixyz1_DB, j_mx, c_pointer1 )
+!!$                               CALL db1(c_pointer1)
+!!$                               CALL parallel_finalize; STOP
+!!$                            END IF
                          END DO
                       END DO
                    END DO
@@ -1524,7 +1532,7 @@ CONTAINS
        PRINT *, '# of set ifunctions:', num
        PRINT *, 'finish add_ghost_DB'
     END IF
-    
+        
   END SUBROUTINE add_ghost_DB
 
   !----------------------------------------------------------------------------------
@@ -1630,8 +1638,18 @@ CONTAINS
        END DO
     END DO
     
+!!$    PRINT *, par_rank,'$$2'
+!!$    ixyz1_DB(1)=0;ixyz1_DB(2)=15
+!!$    CALL DB_test_node ( ixyz1_DB, j_mx, c_pointer1 )
+!!$    IF (is_ok(c_pointer1)) CALL db1(c_pointer1)
+
     ! get IDs of the nodes added as old from other processors (to complete j_d calculations)
     CALL make_list_and_request( tmp_mask, tmp_mask_size, list_gho, j_lev, IDMODE=.TRUE. )
+
+!!$    PRINT *, par_rank,'$$3'
+!!$    ixyz1_DB(1)=0;ixyz1_DB(2)=15
+!!$    CALL DB_test_node ( ixyz1_DB, j_mx, c_pointer1 )
+!!$    IF (is_ok(c_pointer1)) CALL db1(c_pointer1)
 
   END SUBROUTINE add_ghost_DB_parallel_antea
   
@@ -1653,7 +1671,7 @@ CONTAINS
     INTEGER :: i, j, j_d, jj, step_jj, &
          wlt_type, face_type, proc, &
          ii, ipm, idim, jxyz(dim), ixyz(dim), &
-         id, tmp_i(5), i_p(0:dim), size_node, num, num_recv
+         id, tmp_i(5), i_p(0:dim), size_node, num, num_recv, maxlevel
     
     REAL(pr) :: tmp_r(5)
     LOGICAL :: lchk
@@ -1661,11 +1679,13 @@ CONTAINS
     INTEGER, ALLOCATABLE :: nodebuffer(:)             ! store 1D node index
     INTEGER, POINTER :: nodebuffer_recv(:)
     
+    maxlevel = j_mx
+
     ! count ghost nodes to send to the other processors
     procbuffer(0:par_size-1) = 0
     DO proc = 0, par_size-1
        IF (proc.NE.par_rank) THEN
-          DO j = 1, j_lev
+          DO j = 1, maxlevel
              DO wlt_type = MIN(j-1,1),2**dim - 1
                 DO face_type = 0, 3**dim - 1
                    CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list)
@@ -1697,7 +1717,7 @@ CONTAINS
     num = 0
     DO proc = 0, par_size-1
        IF (proc.NE.par_rank) THEN
-          DO j = 1, j_lev
+          DO j = 1, maxlevel
              DO wlt_type = MIN(j-1,1),2**dim - 1
                 DO face_type = 0, 3**dim - 1
                    CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list)
@@ -1708,7 +1728,9 @@ CONTAINS
                             num = num + 1
                             CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
                             nodebuffer(num) = 1+SUM(ixyz(1:dim)*i_p(0:dim-1))
-!!$                            PRINT *, 'ixyz=',ixyz,'index=',nodebuffer(num)
+!!$                            IF (ixyz(1).EQ.0.AND.ixyz(2).EQ.15) THEN
+!!$                               PRINT *, '@@ ixyz=',ixyz,'index=',nodebuffer(num)
+!!$                            END IF
 !!$                            PRINT *, 'back=', INT(MOD(nodebuffer(num)-1,i_p(1:dim))/i_p(0:dim-1))
                          END IF
 #ifdef TREE_NODE_POINTER_STYLE_C

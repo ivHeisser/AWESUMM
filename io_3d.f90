@@ -24,7 +24,8 @@ MODULE io_3D
        save_solution_aux_0,           &  ! obsolete 01/31/2007 format, do NOT edit, for backward compatibility only
        save_solution_aux_1,           &  ! 02/01/2007 format
        serious_warning_message,       &  ! warning if the format is obsolete
-       set_default_types                 ! find the storage size of default integer and real
+       set_default_types,             &  ! find the storage size of default integer and real
+       set_zero_n_updt_for_multiproc
 
 
   INTEGER, PRIVATE :: i_default                          ! default INTEGER for RES_READ/WRITE
@@ -499,7 +500,7 @@ CONTAINS
     ! --- WARNING ---
     ! n_wlt_fmly is currently a parameter in wavelet_3d_vars.f90
     ! as soon as it will be changed some IF(exact) to be introduced
-    ! here, maybe with n_uptd(:) and other arrays re-allocation
+    ! here, maybe with n_updt(:) and other arrays re-allocation
     !
     IF (exact.AND.(n_wlt_fmly_tmp.NE.n_wlt_fmly)) THEN
        WRITE (*,'("exact read requested: n_wlt_fmly_tmp != n_wlt_fmly")')
@@ -539,17 +540,7 @@ CONTAINS
     ! --- WARNING ---
     ! n_updt transformation is required if we want
     ! to read data with nonzero one in parallel code
-    !
-    IF ( (par_size.GT.1).AND.(MAXVAL(n_updt).NE.0) ) THEN          ! SET N_UPDT=0 FOR
-       n_updt = 0                                                  ! PARALLEL CODE
-       IF (par_rank.EQ.0) THEN
-          PRINT *,' '
-          PRINT *,'-----------------------------------------------------'
-          PRINT *,'-- WARNING: n_updt reset to ZERO for parallel code --'
-          PRINT *,'-----------------------------------------------------'
-          PRINT *,' '
-       END IF
-    END IF
+    CALL set_zero_n_updt_for_multiproc
     
     CALL RES_READ( it_2, n_assym_prdct, num_4 )      ! the arrays are (0:n_wlt_fmly_tmp,0) ( (0,0), (1,0), (2,0), ... )
     CALL RES_READ( it_2, n_assym_updt, num_4 )       ! ...
@@ -1346,13 +1337,11 @@ CONTAINS
 
     call input_integer ('N_update_low_order',n_updt(0),'default', &
          ' N_update Low_order (default is to match N_update High_orde) ')
-    
-    IF ((par_size.GT.1).AND.(MAXVAL(n_updt).NE.0)) THEN  ! SET N_UPDT=0 FOR
-       n_updt = 0            ! PARALLEL CODE
-       PRINT *,'-----------------------------------------------------'
-       PRINT *,'-- WARNING: n_updt reset to ZERO for parallel code --'
-       PRINT *,'-----------------------------------------------------'
-    END IF
+
+    ! --- WARNING ---
+    ! n_updt transformation is required if we want
+    ! to read data with nonzero one in parallel code
+    CALL set_zero_n_updt_for_multiproc
     
     maxval_n_updt = maxval(n_updt)
 
@@ -2271,14 +2260,11 @@ CONTAINS
             grid(1:dim),&
             j_mn_read, j_mx_read, j_lev, nwlt, it, iwrite,&
             n_var_rst_file, n_integrated_tmp, n_time_levels
-
-       IF ((par_size.GT.1).AND.(MAXVAL(n_updt).NE.0)) THEN  ! SET N_UPDT=0 FOR
-          n_updt = 0            ! PARALLEL CODE
-          PRINT *,'-----------------------------------------------------'
-          PRINT *,'-- WARNING: n_updt reset to ZERO for parallel code --'
-          PRINT *,'-----------------------------------------------------'
-          PAUSE
-       END IF
+       
+       ! --- WARNING ---
+       ! n_updt transformation is required if we want
+       ! to read data with nonzero one in parallel code
+       CALL set_zero_n_updt_for_multiproc
        
        PRINT *,'read_solution:'
        PRINT *,'j_mn_read ',j_mn_read
@@ -2594,5 +2580,36 @@ CONTAINS
        STOP 1
     END IF
   END SUBROUTINE set_default_types
-
+  
+  !--------------------------------------------------------------------------------------------
+  ! PRIVATE
+  ! serial: do nothing
+  ! parallel: if run on several processors: set n_updt to zero, issue warning
+  !           single processor run: issue warning
+  SUBROUTINE set_zero_n_updt_for_multiproc
+#ifdef MULTIPROC
+    USE wlt_vars ! n_updt
+    USE parallel ! par_size
+    
+    IF ( MAXVAL(n_updt).NE.0 ) THEN            ! SET N_UPDT=0 FOR
+       IF (par_size.GT.1) n_updt = 0           ! PARALLEL CODE
+       IF (par_rank.EQ.0) THEN
+          PRINT *,' '
+          IF (par_size.GT.1) THEN
+             PRINT *,'-----------------------------------------------------'
+             PRINT *,'-- WARNING: n_updt reset to ZERO for parallel code --'
+             PRINT *,'-----------------------------------------------------'
+          ELSE
+             PRINT *,'------------------------------------------------------------------'
+             PRINT *,'-- WARNING: n_updt > ZERO for parallel code on single processor --'
+             PRINT *,'------------------------------------------------------------------'
+          END IF
+          PRINT *,' '
+       END IF
+       PRINT *,'   This pause is really necessary for parallel code development !'
+       PAUSE
+    END IF
+#endif
+  END SUBROUTINE set_zero_n_updt_for_multiproc
+  
 END MODULE io_3D

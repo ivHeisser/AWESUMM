@@ -725,6 +725,13 @@ Tree::Tree (Node* new_root,
 int Tree::add_by_coordinates (const int index_on_finest_mesh [],
 			      Node*& the_node, const int& id_in, const int front_tll_marker)
 {
+//   bool verb = false;
+//   if ((index_on_finest_mesh[0]==0)&&(index_on_finest_mesh[1]==15)) {
+//     printf ("add_by_coordinates: node 0 15\n");
+//     verb=true;
+//   }
+
+
   unsigned int dim = DIM_NUM, summ_bin = 0;
   int opt_rel_coord [DIM_MAX];
   do {
@@ -903,6 +910,7 @@ int Tree::add_by_coordinates (const int index_on_finest_mesh [],
 		
 	      }
 	    }
+// 	    if (verb) printf ("we are here, node tlp=%x\n",the_node->get_tlp());
 	    return nodes_created;
 	  }
 	}
