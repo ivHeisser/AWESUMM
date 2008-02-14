@@ -991,7 +991,7 @@ CONTAINS
   ! arguments
   ! flag  - 0 = in startup code, 1 in main loop
   !***********************************************************
-#define ADAPT_GRIDDEBUG
+!#define ADAPT_GRIDDEBUG
   SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
        adj_type, scl ,new_grid)
     USE precision
@@ -1473,7 +1473,7 @@ CONTAINS
   !
   ! Initialize new Field data base
   !
-#define INIT_DBDEBUG
+!#define INIT_DBDEBUG
   SUBROUTINE init_DB (nwlt_old_local, nwlt_local, nwltj_old, nwltj, new_grid,&
        j_lev_old, j_lev_a, j_mn_l, j_mx_l, max_nxyz, nxyz_a, IC_from_restart_file)
     USE precision

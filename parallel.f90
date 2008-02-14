@@ -46,7 +46,7 @@ MODULE parallel
 
   
   ! DEBUG: local output inside communicators
-#define COMMDEBUG
+!#define COMMDEBUG
 
 
 CONTAINS
