@@ -3267,7 +3267,7 @@ CONTAINS
           END DO
        END IF
     END DO
-    IF (par_rank.EQ.0) WRITE (*,*) 'proc',par_rank,'make_list_and_request: wrote values:',num
+!!$    IF (par_rank.EQ.0) WRITE (*,*) 'proc',par_rank,'make_list_and_request: wrote values:',num
 
     ! clean the buffers
     DEALLOCATE( nodebuffer, valuebuffer, ivaluebuffer )

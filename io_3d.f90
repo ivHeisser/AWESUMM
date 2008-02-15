@@ -163,10 +163,10 @@ CONTAINS
        CALL open_file_aux (file_cwlt, it_local, 1, 1,datafile_formatted,.FALSE.,res_file_out)
     END IF
 
-
+    
     IF (verb.GE.1) THEN
        PRINT *, '**********************************************'
-       PRINT *, 'Saving Solution file:', TRIM(res_file_out)
+       PRINT *, 'Saving Solution file: ', TRIM(res_file_out)
        DO i=1,n_var
           WRITE (*,'(I4,A,F15.5,A,3(F15.5,1X) )') &
                i,' scl=',scl(i),' COEFminmax=',MINVAL(u(1:nlocal,i)),MAXVAL(u(1:nlocal,i)),MAXVAL(ABS(u(1:nlocal,i)))
@@ -1631,6 +1631,8 @@ CONTAINS
     USE share_kry
     USE pde
     USE input_file_reader
+    USE io_3d_vars            ! file_name_log
+    USE parallel              ! par_rank
     IMPLICIT NONE
     REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, tend,cflmax,cflmin,dtwrite
     INTEGER   , INTENT (INOUT) :: eps_adapt_steps 
@@ -1706,6 +1708,7 @@ CONTAINS
     file_dfwlt = 'results/df'//TRIM(file_gen)
     file_nwlt  = 'results/n'//TRIM(file_gen)
     file_conv  = 'results/conv'//TRIM(file_gen)
+    file_name_log = 'results/'//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_log'
 
     ! set eps to eps init to begin with
     eps = eps_init

@@ -19,7 +19,7 @@ MODULE sizes
   REAL (pr) :: told
 END MODULE sizes
 
-!************* miscelaneous shaed variables, like filenames
+!************* miscelaneous shared variables, like filenames
 MODULE misc_vars
   PUBLIC
   INTEGER :: timescl ! global time scaling, set to 1.0 by default

@@ -596,13 +596,9 @@ CONTAINS
   SUBROUTINE parallel_init
     CHARACTER (LEN=par_LENSTR1) :: tmp_str
     
-    PRINT *,'parallel_init'
     CALL MPI_INIT(ierror)
-    PRINT *, 'MPI_INIT=',ierror
     CALL MPI_COMM_SIZE(MPI_COMM_WORLD, par_size, ierror)
-    PRINT *, 'MPI_COMM_SIZE=',ierror
     CALL MPI_COMM_RANK(MPI_COMM_WORLD, par_rank, ierror)
-    PRINT *, 'MPI_COMM_RANK=',ierror
 
     par_rank_str = ''       ! default extension for single processor mode
     IF (par_size.GT.1) THEN
