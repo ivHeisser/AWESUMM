@@ -5,9 +5,9 @@ global lw
 global lspec 
 global compression_flag
 global file_num
-Ntotal = [256^3, 256^3, 512^3, 1024^3]
+Ntotal = [256^3, 256^3, 256^3, 256^3, 256^3]
 % 
-compression_flag = logical(0);
+compression_flag = logical(1);
 usegrid = 1 %put grid on all plots
 % for scaling tke plots
 %if( Ntotal == 128^3 )
@@ -75,13 +75,13 @@ lclr = lspec(plotnum,:);
 lclr_rts = [lspec(plotnum,1:1), ':'];
 
 % color for presentation
-if logical(0)
+if logical(1)
     if(plotnum==1) ;lclr = 'k--';end
     if(plotnum==2) ;lclr = 'r--';end
-    if(plotnum==3) ;lclr = 'b--';end
-    if(plotnum==4) ;lclr = 'g--';end
-    if(plotnum==5) ;lclr = 'k-.';end
-    if(plotnum==6) ;lclr = 'r-.';end
+    if(plotnum==3) ;lclr = 'b-.';end
+    if(plotnum==4) ;lclr = 'g- ';end
+    if(plotnum==5) ;lclr = 'm: ';end
+    if(plotnum==6) ;lclr = 'k--';end
     if(plotnum==7) ;lclr = 'b-.';end
     if(plotnum==8) ;lclr = 'g-.';end
     if(plotnum==9) ;lclr = 'k';end
@@ -202,7 +202,7 @@ if( exist( [ spectrafile 'turbstats'] ) )
     %if(plotnum>1) ;hold on;end
     if compression_flag
         plot(fstat(:,1),100.0* (1.0-fstat(:,7)/Ntotal(file_num)),[lclr ],'LineWidth',lw)
-        axis([0 max_x_axis 99.5 100]);
+        axis([0 max_x_axis 99.4 100]);
     else
         plot(fstat(:,1),fstat(:,7),[lclr ],'LineWidth',lw)
         axis auto
@@ -214,7 +214,7 @@ if( exist( [ spectrafile 'turbstats'] ) )
     %title('Compression ')
     if compression_flag
         ylabel('% compression (discarded points)');
-        set(gca,'Ylim',[99.5 100])
+        set(gca,'Ylim',[99.4 100])
     else
         ylabel('# of grid points points');
     end
@@ -226,7 +226,7 @@ if( exist( [ spectrafile 'turbstats'] ) )
      end
      set(gcf,'Position',[0 0   600 500])
     if compression_flag
-        set(gca,'Ylim',[99.5 100])
+        set(gca,'Ylim',[99.4 100])
     end
         %%%%%%%%%%%%%%%%%
     % scl
@@ -288,7 +288,7 @@ if( exist( [ spectrafile '_log'] ) )
         else % col 5 is nwlt
             plot(fstat(:,1),100.0* (1.0-fstat(:,5)/Ntotal(file_num)),[lclr_rts ],'LineWidth',lw)
         end
-        axis([0 max_x_axis 99.5 100]);
+        axis([0 max_x_axis 99.4 100]);
     else
         if fstat(1,5) < 1.0 % already compression
             plot(fstat(:,1),fstat(:,5)*Ntotal(file_num),[lclr_rts ],'LineWidth',lw)

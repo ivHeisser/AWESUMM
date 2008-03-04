@@ -42,6 +42,7 @@ CONTAINS
   !
   !
   SUBROUTINE  hyper_setup (ireg) 
+    USE PDE
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: ireg
     PRINT * ,''
@@ -59,7 +60,7 @@ CONTAINS
        WRITE (u_variable_names(n_visc), u_variable_names_fmt) 'visc'
        n_var_interpolate(1:n_visc,0) = .TRUE.  
        n_var_interpolate(1:n_visc,1) = .TRUE. 
-
+	   IF(.NOT.ANY(n_var_hyper)) n_var_hyper(1:n_integrated) = .TRUE. 
     END IF
 
   END SUBROUTINE hyper_setup
@@ -130,6 +131,7 @@ CONTAINS
   END SUBROUTINE hyper_additional_vars
 
   SUBROUTINE set_diffusion (u, n, ieq, c) !--Set Localized diffusion
+	USE PDE
     IMPLICIT NONE
     INTEGER, INTENT (IN)  :: n, ieq
     REAL (pr), DIMENSION (n, ieq), INTENT (IN) :: u
@@ -166,16 +168,16 @@ CONTAINS
 
     uTemp = 0.0_pr
 
-    DO i=1,n_integrated
-       visc(1:n)=u(1:n,i)
-       CALL c_wlt_trns (visc, 1, 1, 1, 1, 1)
+    DO i=1,n_var
+	   IF(n_var_hyper(i)) THEN
+          visc(1:n)=u(1:n,i)
+          CALL c_wlt_trns (visc, 1, 1, 1, 1, 1)
 
-
-       ! Try volume filter
-       vMask_loc = ABS(visc)
-       CALL hyper_filter(vMask_loc, j_lev, n, 1)
-       uTemp = MAX(uTemp,(vMask_loc-eps_low*scl_global(i))/((eps_high-eps_low)*scl_global(i)))
-
+          ! Try volume filter
+          vMask_loc = ABS(visc)
+          CALL hyper_filter(vMask_loc, j_lev, n, 1)
+          uTemp = MAX(uTemp,(vMask_loc-eps_low*scl_global(i))/((eps_high-eps_low)*scl_global(i)))
+        END IF
     END DO
     vMask_loc = ABS(uTemp)
     

@@ -165,6 +165,14 @@ CONTAINS
     n_var_save = .FALSE. !intialize 
     n_var_save(1:n_var) = .TRUE. ! save all for restarting code
 
+	!OPTIONAL: set up variables useed for calculation of numerical viscosity
+    IF( hypermodel /= 0 ) THEN
+       n_var_hyper = .FALSE.
+	   n_var_hyper(n_var) = .TRUE.
+	!   n_var_hyper(1:n_integrated) = .TRUE
+	END IF
+
+
     !
     !--Time level counters for NS integration
     !   Used for integration meth2

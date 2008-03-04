@@ -88,7 +88,7 @@ manual_spectra(RUN_spectra_file,fig_num,RUN_legend_str,last,do_k5_3,minspec_x, m
      else
          last = 1;
      end
-%     manual_spectra(RUN5_spectra_file,fig_num,RUN5_legend_str,last,do_k5_3,minspec_x, maxspec_x, minspec, maxspec,maxw,plotDir, plotfilename,lspec(8,:),1)
+     manual_spectra(RUN5_spectra_file,fig_num,RUN5_legend_str,last,do_k5_3,minspec_x, maxspec_x, minspec, maxspec,maxw,plotDir, plotfilename,lspec(8,:),1)
      figure(fig_num);hold on;
  end
 
@@ -99,7 +99,7 @@ manual_spectra(RUN_spectra_file,fig_num,RUN_legend_str,last,do_k5_3,minspec_x, m
  end
 
 %Add_Spectral_DNS_spectra(station,fig,full_spectra_file,filt_spectra_file,legend_str)
-%Add_Spectral_DNS_spectra(fig_num,DNSfull_spectra_file,DNSfilt_spectra_file1,DNSfilt_spectra_file2,DNSlegend_str)
+Add_Spectral_DNS_spectra(fig_num,DNSfull_spectra_file,DNSfilt_spectra_file1,DNSfilt_spectra_file2,DNSlegend_str)
 
 set(gca,'FontSize',24); %24 good for including in 2 col tex output
 set(gca,'FontName','Times')

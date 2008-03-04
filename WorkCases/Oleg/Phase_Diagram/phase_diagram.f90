@@ -28,6 +28,7 @@ MODULE user_case
   !
   INTEGER n_var_vorticity ! start of vorticity in u array
   INTEGER n_var_pressure  ! start of pressure in u array
+  INTEGER n_var_phase     ! start phase in u array
   !
   !--------------- variables for phase-diagrpam calculation
   !
@@ -65,6 +66,7 @@ CONTAINS
     PRINT *, '*****************************************************'
 
     n_integrated = 3 ! dim
+	n_var_phase = 3
     n_time_levels = 1  !--# time levels
 
     n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
@@ -160,6 +162,7 @@ CONTAINS
 	!
     ALLOCATE ( scaleCoeff(1:n_var) )
     scaleCoeff = 1.0_pr
+    scaleCoeff(n_var_phase) = 1.0e1_pr
 
     PRINT *, 'n_integrated = ',n_integrated 
     PRINT *, 'n_time_levels = ',n_time_levels

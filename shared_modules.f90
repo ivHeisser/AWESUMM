@@ -112,6 +112,10 @@ MODULE pde
   LOGICAL, DIMENSION(:), ALLOCATABLE ::  n_var_req_restart  ! Logical map into Variables in u(,)
                                                             ! that are required for a restart from a result file
 														  
+  LOGICAL, DIMENSION(:), ALLOCATABLE :: n_var_hyper       ! Logical map into Variables in u(,)
+                                                            ! that should be used for calculation of numerical
+															! viscosity if hypermodel == 1 
+
   ! These are indices that map the locations of variables at each time step 
   INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_index
 

@@ -441,6 +441,13 @@ CONTAINS
 
     IF( saveMagVort ) n_var_save(n_var_modvort)  = .TRUE.
     IF( saveNormS )   n_var_save(n_var_modSij)  = .TRUE.
+
+	!OPTIONAL: set up variables useed for calculation of numerical viscosity
+    !IF( hypermodel /= 0 ) THEN
+    !   n_var_hyper = .FALSE.
+	!   n_var_hyper(1:n_integrated) = .TRUE
+	!END IF
+
     
     !
     !--Time level counters for NS integration
