@@ -110,8 +110,8 @@ CONTAINS
     INTEGER, PARAMETER :: DU = 555
     OPEN (UNIT=DU,FILE='debug.parallel_global_sum'//par_rank_str)      
     WRITE (DU,*) '--- debug'//TRIM(par_rank_str)//' ---'
+    PRINT *, 'parallel_global_sum()'
 #endif
-    
     
     
     IF (PRESENT(LOGICALOR)) THEN
@@ -165,6 +165,7 @@ CONTAINS
     INTEGER :: buff(0:par_size-1), sdispl(0:par_size-1), rdispl(0:par_size-1), proc
 #ifdef COMMDEBUG
     INTEGER, PARAMETER :: DU = 555
+    PRINT *,'parallel_comm_adj()'
 #endif
     
     ! Each processor informs the others how many nodes it wants to send them
@@ -220,6 +221,7 @@ CONTAINS
     INTEGER :: buff(0:par_size-1), sdispl(0:par_size-1), rdispl(0:par_size-1), proc
 #ifdef COMMDEBUG
     INTEGER, PARAMETER :: DU = 555
+    PRINT *, 'parallel_comm_wgh()'
 #endif
     
     ! Each processor informs the others how many trees it wants to send them
@@ -272,7 +274,7 @@ CONTAINS
   ! communicate to other processors to get the unknown number of boundary nodes
   ! (required for res2vis visualization)
   ! add_index(:) and add_u(:,:) will be allocated inside
-  SUBROUTINE parallel_comm_bnd( add_index, add_u, add_size, tree_to_recv, tr_size, buff, n_var )
+  SUBROUTINE parallel_comm_bnd ( add_index, add_u, add_size, tree_to_recv, tr_size, buff, n_var )
     USE precision
     USE wlt_vars       ! dim, j_lev, j_mx, nxyz
     INTEGER, POINTER :: add_index(:)  ! 1D coord of boundary nodes from other processors
@@ -289,6 +291,7 @@ CONTAINS
     REAL(pr), ALLOCATABLE :: value_to_send(:,:)
 #ifdef COMMDEBUG
     INTEGER, PARAMETER :: DU = 555
+    PRINT *, 'parallel_comm_bnd()'
 #endif
     
     ! Each processor informs the others how many trees it wants from them
@@ -454,6 +457,7 @@ CONTAINS
     INTEGER :: id                           ! ID
 #ifdef COMMDEBUG
     INTEGER, PARAMETER :: DU = 555
+    PRINT *, 'parallel_comm()'
 #endif
     
     ! Each processor has to inform all the others how many nodes it wants from them

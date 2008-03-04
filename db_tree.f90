@@ -170,7 +170,7 @@ CONTAINS
     CALL parallel_domain_decompose
     
     ! initialize the database, inform it about the decomposition
-    CALL DB_declare_globals ( mxyz_DB, prd_DB, j_tree_root, j_mx, dim, NvecR_DB+1, NvecI_DB, &
+    CALL DB_declare_globals ( mxyz_DB, prd_DB, j_tree_root, j_mx, dim, NvecR_DB, NvecI_DB, &
          par_size, par_rank, par_proc_tree )
     
 
@@ -1654,13 +1654,14 @@ CONTAINS
   END SUBROUTINE add_ghost_DB_parallel_antea
   
   ! synchronize ghosts and clean nodes marked as from other processors
-  SUBROUTINE add_ghost_DB_parallel_postea
+  SUBROUTINE add_ghost_DB_parallel_postea( CLEAN )
     USE precision
     USE wlt_vars
     USE debug_vars
     USE parallel           ! par_size
     IMPLICIT NONE
     
+    LOGICAL, INTENT(IN), OPTIONAL :: CLEAN ! clean other processor lists, TRUE by default
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1, c_pointer_tmp   ! pointer to node of tree structure (integer in C/C++)
 #elif defined TREE_NODE_POINTER_STYLE_F
@@ -1674,11 +1675,13 @@ CONTAINS
          id, tmp_i(5), i_p(0:dim), size_node, num, num_recv, maxlevel
     
     REAL(pr) :: tmp_r(5)
-    LOGICAL :: lchk
+    LOGICAL :: lchk, do_clean
     
     INTEGER, ALLOCATABLE :: nodebuffer(:)             ! store 1D node index
     INTEGER, POINTER :: nodebuffer_recv(:)
     
+    do_clean = .TRUE.
+    IF (PRESENT( CLEAN )) do_clean = CLEAN
     maxlevel = j_mx
 
     ! count ghost nodes to send to the other processors
@@ -1760,8 +1763,10 @@ CONTAINS
     IF (num_recv.NE.0) DEALLOCATE( nodebuffer_recv )
     DEALLOCATE( nodebuffer ) 
     
-    ! clean nodes marked as from other processors
-    CALL DB_clean_other_proc_nodes
+    
+    IF (do_clean) &
+         ! clean nodes marked as from other processors
+         CALL DB_clean_other_proc_nodes
     
   END SUBROUTINE add_ghost_DB_parallel_postea
 #endif
@@ -1776,6 +1781,7 @@ CONTAINS
     LOGICAL, INTENT(IN), OPTIONAL :: OUTPUT                  ! if TRUE(default), print output
     INTEGER, INTENT(IN), OPTIONAL :: MAXLIST                 ! maximum list number to print
     INTEGER, INTENT(IN), OPTIONAL :: FILE                    ! output to file unit
+    !INTEGER, INTENT(IN), OPTIONAL :: PROC                    ! print for that processor only
     LOGICAL, INTENT(IN), OPTIONAL :: VERB                    ! print all nodes
     LOGICAL :: DO_OUTPUT, do_file
     INTEGER :: maxlist_, itmp
@@ -1843,8 +1849,10 @@ CONTAINS
                             CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
                             CALL DB_get_function_by_pointer (c_pointer,1,1,rtmp)
                             CALL DB_get_ifunction_by_pointer (c_pointer,1,1,itmp)
-                            WRITE (UNIT=FILE, FMT='(A,'//CHAR(ICHAR('0')+dim)//'I4,A,I4,A,E12.5)') &
-                                 'ixyz=', ixyz, ', id=', id,', f(1)=',rtmp
+                            WRITE (UNIT=FILE, FMT='(A,'//CHAR(ICHAR('0')+dim)//'I4,A,4I1,A,E12.5)') &
+                                 'ixyz=', ixyz, ', id= ', &
+                                 IBITS(id,3,1),IBITS(id,2,1),IBITS(id,1,1),IBITS(id,0,1), &
+                                 ', f(1)=',rtmp
                          END IF
 
                          IF(BTEST(id,pos_sig)) inum  = inum  + 1
@@ -2078,16 +2086,16 @@ CONTAINS
     IMPLICIT NONE
 
     INTEGER, INTENT (IN) :: pos_high
-    INTEGER :: i, id, pos, i_num1, i_num2, j
-
-#ifdef TREE_NODE_POINTER_STYLE_C
-    INTEGER(pointer_pr) :: c_pointer                  ! pointer to node of tree structure (integer in C/C++)
-#elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER :: c_pointer                       ! (Fortran's native pointer)
-#endif
-
-
-
+!!$    INTEGER :: i, id, pos, i_num1, i_num2, j
+!!$
+!!$#ifdef TREE_NODE_POINTER_STYLE_C
+!!$    INTEGER(pointer_pr) :: c_pointer                  ! pointer to node of tree structure (integer in C/C++)
+!!$#elif defined TREE_NODE_POINTER_STYLE_F
+!!$    TYPE(node), POINTER :: c_pointer                       ! (Fortran's native pointer)
+!!$#endif
+!!$
+!!$
+!!$
 !!$  PRINT *, 'START COMPARE_DB'
 !!$  PAUSE
 !!$
@@ -2152,7 +2160,7 @@ CONTAINS
     LOGICAL, INTENT (IN) :: update_db_from_u
     REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1), INTENT (INOUT) :: ulocal
     INTEGER  :: j
-    INTEGER  :: trnsf_type, list
+    INTEGER  :: trnsf_type
     !!INTEGER :: step_in
     INTEGER, DIMENSION(2*dim)::  ibch
 
@@ -2162,18 +2170,17 @@ CONTAINS
     trnsf_type = 0 !internal(1)/external (0) wavelet transform, internal does not include boundary points.
     ibch(1:2*dim) = 0
     IF(trnsf_type == 1) ibch(1:2*dim) = ibc(1:2*dim)
-    list = list_sig
     !!step_in = 2**(j_mx - j_in)
 
     IF( update_db_from_u ) CALL  write_DB (ulocal(1:nlocal,1:ihigh-ilow+1), nlocal, ilow, ihigh, j_in)
 
     IF (flag > 0) THEN       ! forward transform
        DO j = j_in,2,-1
-          CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list, flag)
+          CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, flag)
        END DO
     ELSE IF (flag < 0) THEN  ! inverse transform
        DO j = 2,j_in
-          CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list, flag)
+          CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, flag)
        END DO
     END IF
 
@@ -2309,10 +2316,10 @@ CONTAINS
        DO idim = dim,1,-1 ! transform along idim direction
           inum = 0
           !****** UPDATE STAGE ****** 
-          update_inv: DO proc = 0, par_size-1
-             DO jj = 1,j ! need to change to 1,j inneweer version
-                DO wlt_type = MIN(jj-1,1),2**dim-1
-                   DO face_type = 0, 3**dim - 1
+          update_inv: DO jj = 1,j ! need to change to 1,j inneweer version
+             DO wlt_type = MIN(jj-1,1),2**dim-1
+                DO face_type = 0, 3**dim - 1
+                   DO proc = 0, par_size-1
                       ixyz_wlt_DB(:) = MAX(0,jj+1-j)*IBITS(wlt_type,ivec(:)-1,1) ! points on levels coarser thatn j are of 0 type
                       CALL DB_get_initial_type_level_node (proc, wlt_type, jj, face_type, ii, c_pointer, list)   
                       IF(ixyz_wlt_DB(idim) == 0 .AND. ii > 0) THEN ! even points in idim-direction
@@ -2360,10 +2367,10 @@ CONTAINS
           END DO update_inv
           !****** PREDICT STAGE ****** 
 !!$          PRINT *, 'predict_inv, jj=',j,'idim=',idim,'-----------------------'
-          predict_inv: DO proc = 0, par_size-1!par_rank, par_rank!0, par_size-1!
-             DO jj = j,j
-                DO wlt_type = 1,2**dim-1
-                   DO face_type = 0, 3**dim - 1
+          predict_inv: DO jj = j,j
+             DO wlt_type = 1,2**dim-1
+                DO face_type = 0, 3**dim - 1
+                   DO proc = 0, par_size-1
                       ixyz_wlt_DB(:) = IBITS(wlt_type,ivec(:)-1,1)
                       CALL DB_get_initial_type_level_node (proc, wlt_type, jj, face_type, ii, c_pointer, list)
                       IF(ixyz_wlt_DB(idim) == 1 .AND. ii > 0) THEN ! odd points in idim-direction
@@ -2489,6 +2496,7 @@ CONTAINS
   SUBROUTINE wlt_diff_DB (u, du, d2u, j_in, nlocal, ilow, ihigh, meth, id)
     USE precision
     USE wlt_vars
+    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: j_in, nlocal,  ilow, ihigh, meth, id
     REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1), INTENT (IN) :: u
@@ -2497,13 +2505,27 @@ CONTAINS
     INTEGER :: trnsf_type, wlt_fmly
     INTEGER :: wlt_type, face_type, ii, id1
     REAL (pr), DIMENSION (ihigh-ilow+1) :: c_diff
-!!$    REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1) :: u_tmp
+    REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1) :: u_tmp
+    LOGICAL :: var_mask(ihigh-ilow+1)
 
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
 #elif defined TREE_NODE_POINTER_STYLE_F
     TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
 #endif
+
+
+
+#ifdef MULTIPROC
+    ! the nodes have been already added in init_DB or in adapt_grid
+    ! all what we need is value synchronization
+    var_mask = .TRUE.
+    ! make list and request the required nodes
+    ! (provide the mask which variables are required)
+    CALL make_list_and_request (var_mask, ihigh-ilow+1, list_sig, j_in)
+!!$    CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
+#endif
+
 
 
 !!$    PRINT *, 'j_in=', j_in, 'j_lev=', j_lev, 'j_full=', j_full
@@ -2514,9 +2536,12 @@ CONTAINS
     wlt_fmly = MOD(meth,2) 
     trnsf_type = 0
 
-    CALL  write_DB (u, nlocal, ilow, ihigh, j_in)
-!!$    CALL count_DB
+    ! moved to upper c_diff_fast()
+!!$    CALL  write_DB (u, nlocal, ilow, ihigh, j_in)
 
+!!$    PRINT *, '============ in wlt_diff_DB =================='
+!!$    CALL count_DB (MAXLIST=list_gho)
+!!$    CALL count_DB
 !!$    PRINT *, 'Checking active nodes sig list before transfrom'
 !!$    LOOP_JJJ: DO proc = 0, par_size-1
 !!$       DO j = 1, j_mx
@@ -2550,7 +2575,11 @@ CONTAINS
 !!$       CALL read_DB (u_tmp, nlocal, ilow, ihigh, j_in)
 !!$       PRINT *, 'MIN/MAXVAL(ABS(u))=', MINVAL(ABS(u_tmp)), MAXVAL(ABS(u_tmp))
     END DO
-!!$
+
+!!$    IF (MAXVAL(ABS(u_tmp)).GT.0) THEN
+!!$       PAUSE 'terminating'; CALL parallel_finalize; STOP
+!!$    END IF
+
     ! WRONG results out ofg here
 !!$    PRINT *, 'Checking active nodes sig list'
 !!$    DO proc = 0, par_size-1
@@ -2603,7 +2632,12 @@ CONTAINS
 !!$    END DO
 !!$
 !!$    PAUSE!???????????????
-
+    
+!!$    PRINT *, 'j_in=',j,'j_lev=',j_lev
+#ifdef MULTIPROC
+    CALL make_list_and_request (var_mask, ihigh-ilow+1, list_gho, j_in)
+!!$    CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
+#endif
 
     DO j = 1,MIN(j_in,j_lev)
        IF( j >= 2  ) CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_all, -1)
@@ -2618,6 +2652,7 @@ CONTAINS
   SUBROUTINE wlt_diff_aux_DB (du, jj, j_in, nlocal, ilow, ihigh, meth, order)
     USE precision
     USE wlt_trns_vars     ! indx_DB
+    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: jj, j_in, nlocal,  ilow, ihigh, meth, order
     REAL (pr), DIMENSION (1:ihigh-ilow+1,1:nlocal,1:dim), INTENT (INOUT) :: du
@@ -2631,7 +2666,7 @@ CONTAINS
 
     INTEGER  :: iloc, ii, ipm
     INTEGER  :: wlt_type, face_type, j, j_df, j_df_l, j_df_h
-    INTEGER :: idim, step, step_lev, id
+    INTEGER :: idim, step, step_lev, id, cproc
 
 !!$    PRINT *,'before du: ', jj, MINVAL(ABS(du)), MAXVAL(ABS(du))
     
@@ -2673,7 +2708,11 @@ CONTAINS
                       DO ipm = i_l(idim),i_h(idim)
                          ixyz1_DB(idim) = (1-prd_DB(idim))*(ixyz_DB(idim)+ipm*step) &
                               + prd_DB(idim)*MOD(ixyz_DB(idim)+ipm*step+9*nxyz_DB(idim),nxyz_DB(idim))
-
+                         
+!!$                         CALL DB_get_proc_by_coordinates( ixyz1_DB, j_mx, cproc )
+!!$                         IF (cproc.NE.par_rank) THEN
+!!$                            PRINT *, 'wlt_diff_aux_DB requested nonlocal node',ixyz1_DB, idim
+!!$                         END IF
 !!$                         CALL DB_test_node(ixyz1_DB,j_mx,c_pointer1)                           !here pointer can be ZERO
 !!$                         CALL DB_get_function_by_pointer( c_pointer1, ilow, ihigh, dc_diff )   !here pointer can be ZERO
                          CALL DB_get_function_by_jmax_coordinates(ixyz1_DB,ilow, ihigh, dc_diff)
@@ -3235,7 +3274,7 @@ CONTAINS
                             CALL DB_get_next_type_level_node (c_pointer)
 #endif                    
                          ELSE IF (mode.EQ.1) THEN
-                            ! transfer IDs mode (zero corresponds to an absent node)
+                            ! transfer IDs mode (ID_of_nonpresent_node corresponds to an absent node)
                             ! these nodes were marked as old in add_ghost_DB_paralle_antea(),
                             ! so we set they real IDs now
                             num = num + 1

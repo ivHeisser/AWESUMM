@@ -945,7 +945,7 @@ CONTAINS
           CALL DB_add_node ( xyz_e, db_j_max, ierror, c_ptr, id_sig, 1 )
 
           CALL DB_get_proc_by_coordinates ( xyz_e, db_j_max, domain )
-          PRINT *, par_rank, 'added expanded node', xyz_e, 'domain',domain
+!!$          PRINT *, par_rank, 'added expanded node', xyz_e, 'domain',domain
 
 #ifdef TREE_NODE_POINTER_STYLE_C
           IF (var_add_mode.EQ.0) THEN

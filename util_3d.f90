@@ -215,8 +215,10 @@ CONTAINS
 #endif
        IF (par_rank.EQ.0) WRITE(*,'(" TEST sum dA_(",I2,")=",E12.5)') j, sum_dA_level_global
     END DO
-    IF (par_rank.EQ.0) PRINT *,'TEST area = ', PRODUCT(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))
-    IF (par_rank.EQ.0) PRINT *,'TEST sum dA/area = ', sum_dA_global/PRODUCT(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))
+    IF (par_rank.EQ.0) THEN
+       PRINT *,'TEST area = ', PRODUCT(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))
+       PRINT *,'TEST sum dA/area = ', sum_dA_global/PRODUCT(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))
+    END IF
     
     !TEST ONLY
     !write(it_string,'(I4.4)') it

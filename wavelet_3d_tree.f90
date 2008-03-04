@@ -386,44 +386,89 @@ CONTAINS
     USE wlt_vars    ! dim
     USE db_tree 
     USE debug_vars
+    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: j_in, nlocal, meth, id
     INTEGER, INTENT(IN) :: ie ! number of dimensions of u(:,1:ie)  we are doing derivative for (forced to 1 for now)
     INTEGER, INTENT(IN) ::  mn_var, mx_var   ! min and max of second index of u that we are doing the 1st derivatives for.
     !  INTEGER, INTENT(IN) ::  mn_varD2, mx_varD2 ! min and max of second index of u that we are doing the 2nd derivatives for.
-    INTEGER :: i, idim
+    INTEGER :: i, idim, wlt_fmly, trnsf_type
     REAL (pr), DIMENSION (1:nlocal, ie), INTENT (IN) :: u
     REAL (pr), DIMENSION (ie, 1:nlocal,dim), INTENT (INOUT) :: du,d2u
+    LOGICAL :: var_mask(ie)
 
     IF( debug_c_diff_fast>=1) THEN
-       PRINT *,'c_diff_fast() enter' !debug
+       PRINT *,'    c_diff_fast() enter ===' !debug
        DO i = 1,ie
-          WRITE(*,'( "minmax u(:,",i2.2,") ", 2(G20.12,1X) )') &
+          WRITE(*,'( "     minmax u(:,",i2.2,") ", 2(G20.12,1X) )') &
                i, MINVAL(u(:,i)),MAXVAL(u(:,i)) !debug 
        END DO
     END IF
 
-    !Need to make  make vector derivative 
-!!$     CALL wlt_diff_DB (u, du, d2u, j_in, nlocal, mn_var, mx_var, meth, id)
-    CALL wlt_diff_DB (u, du, d2u, j_in, nlocal, 1, ie, meth, id)
 
+    !Need to make  make vector derivative 
+!!$     CALL wlt_diff_DB (u, du, d2u, j_in, nlocal, mn_var, mx_var, meth, id)    
+    CALL  write_DB (u, nlocal, 1, ie, j_in) ! moved from inside wlt_diff_DB()
+
+
+!!$#ifdef MULTIPROC
+!!$    ! add nodes which are required for the transform inside the current processor
+!!$    ! (some of these nodes may belong to other processors)
+!!$    WRITE (*,'("=======================================================")')
+!!$    PRINT *, 'before adding neighbours in c_wlt_trns_mask at proc', par_rank
+!!$    CALL count_DB( MAXLIST=list_gho )
+!!$    WRITE (*,'("=======================================================")')
+!!$    trnsf_type = 0             ! from inside wlt_diff_DB()
+!!$    wlt_fmly = MOD(meth,2)     ! from inside wlt_diff_DB()
+!!$    CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)!, TEST=.TRUE.)!, par_rank, par_rank)
+!!$    CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_gho, pos_gho)
+!!$    WRITE (*,'("=======================================================")')
+!!$    PRINT *, 'after adding neighbours in c_wlt_trns_mask at proc', par_rank
+!!$    WRITE (*,'("=======================================================")')
+
+
+!!$    ! the nodes have been already added in init_DB or in adapt_grid
+!!$    ! all what we need is value synchronization
+!!$    var_mask = .TRUE.
+!!$    ! make list and request the required nodes
+!!$    ! (provide the mask which variables are required)
+!!$    CALL make_list_and_request (var_mask, ie, list_sig, j_in)
+!!$    CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
+!!$#endif
+    ! ----- the above portion moved inside wlt_diff_DB -----
+    
+    CALL wlt_diff_DB (u, du, d2u, j_in, nlocal, 1, ie, meth, id)
+    
+!!$#ifdef MULTIPROC
+!!$    CALL DB_clean_other_proc_nodes
+!!$#endif
+
+    
     IF( debug_c_diff_fast>=1) THEN
-       PRINT *,'c_diff_fast()' !debug
        DO i = 1,mx_var-mn_var+1
           DO idim = 1,dim
-             WRITE(*,'( "minmax du(",i2.2,":,",i2.2,") ", 2(G20.12,1X) )') &
+             WRITE(*,'( "     minmax du(",i2.2,":,",i2.2,") ", 2(G20.12,1X) )') &
   	          i,idim,MINVAL(du(i,:,idim)),MAXVAL(du(i,:,idim)) !debug 
-          ENDDO
+          END DO
        END DO
        IF(MOD(id,10) == 1 ) THEN ! du2 was calculated, so print it out also
           DO i = 1,mx_var-mn_var+1
              DO idim = 1,dim
-                WRITE(*,'( "minmax d2u(",i2.2,":,",i2.2,") ", 2(G20.12,1X) )') &
+                WRITE(*,'( "     minmax d2u(",i2.2,":,",i2.2,") ", 2(G20.12,1X) )') &
                      i,idim,MINVAL(d2u(i,:,idim)),MAXVAL(d2u(i,:,idim)) !debug 
              ENDDO
           END DO
        END IF
+       PRINT *,'    c_diff_fast() exit ===' !debug
     END IF
+
+!!$    IF (MAXVAL(d2u(1,:,1)).GT.0.0_pr) THEN
+!!$       PAUSE !'terminating'; CALL parallel_finalize; STOP
+!!$    ELSE
+!!$       PAUSE
+!!$    END IF
+!!$    PAUSE
+
 
   END SUBROUTINE c_diff_fast
   
@@ -536,17 +581,34 @@ CONTAINS
     INTEGER :: ibndr
     INTEGER :: ishift,jmin,jmax
     INTEGER :: ii ! component being worked on
+    LOGICAL :: var_mask(ie)
 
+    var_mask = .TRUE.
+
+!!$    PRINT *,'=== in wlt_interpolate ==='
+!!$    CALL count_DB( MAXLIST=list_gho )
 
 !!!!!!!Need to make vector operation
     DO i = 1,ie
-       IF(j_out > j_in) CALL  write_DB (0.0_pr*u(1:Nwlt_lev(j_out,1),i), Nwlt_lev(j_out,1), i, i, j_out)
-       CALL wlt_trns_DB (u(1:Nwlt_lev(j_in,1),i), Nwlt_lev(j_in,1), i, i, j_in, wlt_fmly, WLT_TRNS_FWD, .TRUE.) 
-       CALL wlt_trns_DB (u(1:Nwlt_lev(j_out,1),i), Nwlt_lev(j_out,1), i, i, j_out, wlt_fmly, WLT_TRNS_INV, .FALSE.) 
+       
+       IF(j_out > j_in) THEN
+          CALL  write_DB (0.0_pr*u(1:Nwlt_lev(j_out,1),i), Nwlt_lev(j_out,1), i, i, j_out)
+#ifdef MULTIPROC
+          CALL make_list_and_request (var_mask, ie, list_sig, j_out)
+#endif
+       END IF
+       
+       ! taken from inside wlt_trns_DB (and setting update_db_from_u flag to FALSE)
+       CALL write_DB (u(1:Nwlt_lev(j_in,1),i), Nwlt_lev(j_in,1), i, i, j_in)
+#ifdef MULTIPROC
+       CALL make_list_and_request (var_mask, ie, list_sig, j_in)
+#endif
+       CALL wlt_trns_DB (u(1:Nwlt_lev(j_in,1),i), Nwlt_lev(j_in,1), i, i, j_in, wlt_fmly, WLT_TRNS_FWD, .FALSE.)
+       CALL wlt_trns_DB (u(1:Nwlt_lev(j_out,1),i), Nwlt_lev(j_out,1), i, i, j_out, wlt_fmly, WLT_TRNS_INV, .FALSE.)
     END DO
-
+    
   END SUBROUTINE wlt_interpolate
-
+  
 
   !**************************************************************************
   ! Version of  wavelet transform used to do an inverse transform 
@@ -991,7 +1053,7 @@ CONTAINS
   ! arguments
   ! flag  - 0 = in startup code, 1 in main loop
   !***********************************************************
-!#define ADAPT_GRIDDEBUG
+#define ADAPT_GRIDDEBUG
   SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
        adj_type, scl ,new_grid)
     USE precision
@@ -1473,7 +1535,7 @@ CONTAINS
   !
   ! Initialize new Field data base
   !
-!#define INIT_DBDEBUG
+#define INIT_DBDEBUG
   SUBROUTINE init_DB (nwlt_old_local, nwlt_local, nwltj_old, nwltj, new_grid,&
        j_lev_old, j_lev_a, j_mn_l, j_mx_l, max_nxyz, nxyz_a, IC_from_restart_file)
     USE precision
@@ -1561,9 +1623,18 @@ CONTAINS
 #endif
     CALL add_ghost_DB
 #ifdef MULTIPROC
-    CALL add_ghost_DB_parallel_postea
+    CALL add_ghost_DB_parallel_postea ( CLEAN=.FALSE. )
 #endif
     
+#ifdef INIT_DBDEBUG
+    IF( BTEST(debug_level,2) ) THEN
+       WRITE (DU,'(" ")')
+       WRITE (DU,'("================= init_DB: after add_ghosts_DB ========")')
+       CALL count_DB (MAXLIST=list_gho, FILE=DU)
+       WRITE (DU,'("j_lev=",I3)') j_lev
+       WRITE (DU,'(" ")')
+    END IF
+#endif
 
     CALL indices_DB (par_rank, par_rank)
 
@@ -1586,25 +1657,54 @@ CONTAINS
     u_old = u ! we start with u_old and then in adapt grid the adapted data will be put in u
     
     
-    
-    !*** do a reconstruction check after indices if we are restarting ****
-    IF(IC_from_restart_file ) THEN
+
+#ifdef MULTIPROC
+    ! this is required for c_diff_fast(), which may be called right after
+    ! init_DB() in user_initial_conditions(), before adapt_grid()
+    !
+    ! add nodes which are required for the transform inside the current processor
+    ! (some of these nodes may belong to other processors)
+    DO trnsf_type =0, 0
+       DO wlt_fmly = 0, n_wlt_fmly
+          CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)
+       END DO
+    END DO
+    ! value synchronization will be done directly in c_diff_fast(),
+    ! after the value of u is known
+#ifdef INIT_DBDEBUG
+    IF( BTEST(debug_level,4) ) THEN
+       WRITE (DU,'("=======================================================")')
+       WRITE (DU,*) 'after adding neighbours in init_DB at proc', par_rank
+       CALL count_DB (MAXLIST=list_gho, FILE=DU)
+       WRITE (DU,'(" ")')
+    END IF
+#endif
+#endif
+
+
+    !
+    ! reconstruction check if restarting or in multiprocessor mode, which is
+    ! required for c_diff_fast()
+    IF( IC_from_restart_file.OR.par_size.GT.1 ) THEN
        DO trnsf_type =0, 0
           DO wlt_fmly = 0, n_wlt_fmly   
              CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_gho, pos_gho)
-             !---WARNING---
-             ! ghosts are not currently distributed among processors, derivatives will not work
           END DO
        END DO
+#ifdef MULTIPROC
+       ! synchronize ghosts (they may be added to all the lists)
+       ! so, search list_all and add required nodes as ghosts
+       CALL make_list_and_inform (1, list_all, pos_gho)
+!!$       ! clean nodes marked as from other processors
+!!$       CALL DB_clean_other_proc_nodes
+#endif
     END IF
     
 #ifdef INIT_DBDEBUG
     IF( BTEST(debug_level,2) ) THEN
-       WRITE (DU,'(" ")')
-       WRITE (DU,'("==================== at the end of init_DB ============")')
+       WRITE (DU,'("=== init_DB: after indices_DB and reconstruction check ghosts ==")')
        CALL count_DB (MAXLIST=list_gho, FILE=DU)
        WRITE (DU,'("j_lev=",I3)') j_lev
-       WRITE (DU,'("=======================================================")')
        WRITE (DU,'(" ")')
     END IF
 #endif
@@ -1615,6 +1715,7 @@ CONTAINS
     IF ( BTEST(debug_level,4) ) THEN
        WRITE (DU,*) 'after DB_update_type_level'
        CALL count_DB (MAXLIST=list_gho, FILE=DU)
+       WRITE (DU,'(" ")')
     END IF
 #endif    
     
@@ -1632,7 +1733,7 @@ CONTAINS
           WRITE (DU,'("=======================================================")')
           WRITE (DU,*) 'after adding neighbours in init_DB at proc', par_rank
           CALL count_DB (MAXLIST=list_gho, FILE=DU)
-          WRITE (DU,'("=======================================================")')
+          WRITE (DU,'(" ")')
        END IF
 #endif
        ! make list and request the required nodes
@@ -1689,6 +1790,7 @@ CONTAINS
        WRITE (DU,'("=======================================================")')
        WRITE (DU,'("after DB_update_DB")')
        CALL count_DB (MAXLIST=list_gho, FILE=DU)
+       WRITE (DU,'(" ")')
     END IF
 #endif
     
@@ -1711,6 +1813,7 @@ CONTAINS
        WRITE (DU,'("=======================================================")')
        WRITE (DU,'("after clean_id_DB")')
        CALL count_DB (MAXLIST=list_gho, FILE=DU)
+       WRITE (DU,'(" ")')
     END IF
 #endif
     
@@ -1746,7 +1849,7 @@ CONTAINS
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
        WRITE (DU,'("==================== end of init_DB ================")')
-       CALL count_DB (MAXLIST=list_gho, FILE=DU)
+       CALL count_DB (MAXLIST=list_gho, FILE=DU, VERB=.TRUE.)
        WRITE (DU,'("j_lev      = ", I6)') j_lev
        WRITE (DU,'("j_lev_a    = ", I6)') j_lev_a
        WRITE (DU,'("j_lev_old  = ", I6)') j_lev_old
@@ -2260,7 +2363,7 @@ CONTAINS
   END SUBROUTINE c_diff_fast_db
 
   
-  !#define WEIGHTSDEBUG
+!#define WEIGHTSDEBUG
   SUBROUTINE weights 
     !--Calculates weights for volume integration based on the Trapezoid
     !--integration rule (second-order accurate).
@@ -2282,14 +2385,14 @@ CONTAINS
     INTEGER :: i1(1), ii, jj, j_df, wlt_type, face_type, dir_type, step, step2, iloc, nproc, &
          ierr, i_p(0:dim), i_p_cube(0:dim), &
          iveclocal(dim), dir(dim), ixyz1(dim), wlt(dim), i_l(dim), i_h(dim), &
-         ZERO(dim,1), num, proc, size_node, num_recv
+         ZERO(dim,1), num, proc, size_node, num_recv, nwlt_global
 
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
 #elif defined TREE_NODE_POINTER_STYLE_F
     TYPE(node), POINTER :: c_pointer, c_pointer1      ! (Fortran's native pointer)
 #endif
-    INTEGER, PARAMETER :: nvarI_wgh = 2               ! position to store dA inside the database
+    INTEGER, PARAMETER :: nvarI_wgh = 1               ! position to store dA inside the database
     INTEGER, ALLOCATABLE :: nodebuffer(:)             ! store 1D node index
     REAL(pr), ALLOCATABLE :: valuebuffer(:)           ! values to transfer
     INTEGER, POINTER :: nodebuffer_recv(:)
@@ -2304,9 +2407,10 @@ CONTAINS
     CALL count_DB (MAXLIST=list_gho, FILE=DU)
 #endif
 #ifdef MULTIPROC
-    CALL  DB_clean_other_proc_nodes
+    ! nullify real entries on other processor nodes
+!!$    CALL  DB_clean_other_proc_nodes
     !CALL  DB_clean_all_proc_nodes
-    !CALL clean_DB(list_sig,.TRUE.,.FALSE.)
+    CALL clean_DB(list_sig,.TRUE.,.FALSE.)
 #endif
     
 #ifdef WEIGHTSDEBUG
@@ -2321,7 +2425,7 @@ CONTAINS
                       CALL DB_get_function_by_pointer( c_pointer, nvarI_wgh, nvarI_wgh, tmp_wgh )
                       CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
                       CALL DB_get_id_by_pointer ( c_pointer, ii )
-                      WRITE (DU,'(A,2I3,X,A,E12.5,A,I3)') 'ixyz=', ixyz,', f=', tmp_wgh, ', id=', ii
+                      WRITE (DU,'(A,'//CHAR(ICHAR('0')+dim)//'I3,X,A,E12.5,A,I3)') 'ixyz=', ixyz,', f=', tmp_wgh, ', id=', ii
 #ifdef TREE_NODE_POINTER_STYLE_C
                       CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                       c_pointer = c_pointer1  
@@ -2346,25 +2450,40 @@ CONTAINS
        IF (is_ok(c_pointer)) THEN
           CALL DB_get_function_by_pointer( c_pointer, nvarI_wgh, nvarI_wgh, tmp_wgh )
           CALL DB_get_id_by_pointer ( c_pointer, ii )
-          WRITE (DU,'(A,2I3,X,A,E12.5,A,I3,A,I3)') 'ixyz=', ixyz, ', f=', tmp_wgh, ', id=', ii, ', belongs to',nproc
+          WRITE (DU,'(A,'//CHAR(ICHAR('0')+dim)//'I3,X,A,E12.5,A,I3,A,I3)') 'ixyz=', ixyz, ', f=', tmp_wgh, ', id=', ii, ', belongs to',nproc
        END IF
     END DO
     WRITE (DU,'("=======================================================")')
 #endif
 
-    
+    !=============================================================================================
     IF( Weights_Meth ==   0  ) THEN ! # Weights_Meth, 0: dA=area/nwlt, 1: normal
-       WRITE(*,'(A)')  " "
-       WRITE(*,'(A)')  "************************************************************"
-       WRITE(*,'(A,I3)')  'Setting dA = area/nwlt for Weights Method = ',Weights_Meth
-       WRITE(*,'(A)')  "************************************************************"
-       WRITE(*,'(A)')  " "
-       dA = PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))/nwlt
+       !==========================================================================================
+       IF (par_rank.EQ.0) THEN
+          WRITE(*,'(A)')  " "
+          WRITE(*,'(A)')  "************************************************************"
+          WRITE(*,'(A,I3)')  'Setting dA = area/nwlt for Weights Method = ',Weights_Meth
+          WRITE(*,'(A)')  "************************************************************"
+          WRITE(*,'(A)')  " "
+       END IF
+       
+       nwlt_global = nwlt
+#ifdef MULTIPROC
+       CALL parallel_global_sum (INTEGER=nwlt_global)
+#endif
+       dA = PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))/nwlt_global
        dA_level = 0.0_pr
        DO j = 1, j_lev
-          dA_level(1:Nwlt_lev(j,1),j) = PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))/Nwlt_lev(j,1)
+          nwlt_global = Nwlt_lev(j,1)
+#ifdef MULTIPROC
+          CALL parallel_global_sum (INTEGER=nwlt_global)
+#endif
+          dA_level(1:Nwlt_lev(j,1),j) = PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))/nwlt_global
        END DO
+
+       !==========================================================================================
     ELSE
+       !==========================================================================================
        ZERO = 0
        dA = 0.0_pr
        i_k = 0
@@ -2416,7 +2535,7 @@ CONTAINS
                       END IF
                    END DO
 #ifdef WEIGHTSDEBUG
-                   WRITE (DU,'(A,I1,A,2I3,A,I3,A,E12.5)') 'j=',j,', ixyz=',ixyz*2**(j_mx-j_lev),', i=',i,', dA(i)=',dA(i)
+                   WRITE (DU,'(A,I1,A,'//CHAR(ICHAR('0')+dim)//'I3,A,I3,A,E12.5)') 'j=',j,', ixyz=',ixyz*2**(j_mx-j_lev),', i=',i,', dA(i)=',dA(i)
 #endif
                 END DO
              END DO
@@ -2463,7 +2582,7 @@ CONTAINS
                          END IF
                       END DO
 #ifdef WEIGHTSDEBUG
-                      WRITE (DU,'(A,I2,A,2I4,A,I3,A,E12.5)') &
+                      WRITE (DU,'(A,I2,A,'//CHAR(ICHAR('0')+dim)//'I4,A,I3,A,E12.5)') &
                            'j=',j,', ixyz=',ixyz*2**(j_mx-j_lev),', i=',i,', dA(i)=',dA(i)
 #endif
 
@@ -2486,7 +2605,7 @@ CONTAINS
                          
                          CALL DB_get_proc_by_coordinates (ixyz1(:), j_lev, nproc)
 #ifdef WEIGHTSDEBUG
-                         WRITE (DU,'(A,2I3,2(A,I3))') 'ixyz1=',ixyz1,', j_lev=',j_lev,', nproc=',nproc
+                         WRITE (DU,'(A,'//CHAR(ICHAR('0')+dim)//'I3,2(A,I3))') 'ixyz1=',ixyz1,', j_lev=',j_lev,', nproc=',nproc
 #endif
                          IF (nproc.EQ.par_rank) THEN
                             CALL DB_test_node (ixyz1(:), j_lev, c_pointer)
@@ -2498,7 +2617,7 @@ CONTAINS
                             IF (is_ok(c_pointer)) THEN ! normal behaviour of a local node
                                dA(i1(1)) = dA(i1(1)) - dA(i)/i_p_cube(dim)
                             ELSE                       ! it would give an error in old code
-                               WRITE (*,'(A,2I3,A)') 'ixyz1=',ixyz1*2**(j_mx-j_lev),' -- node not present'
+                               WRITE (*,'(A,'//CHAR(ICHAR('0')+dim)//'I3,A)') 'ixyz1=',ixyz1*2**(j_mx-j_lev),' -- node not present'
                                CALL parallel_finalize; STOP 'in weights'
                             END IF
                          ELSE                          ! node from another processor written to sig list
@@ -2510,7 +2629,7 @@ CONTAINS
                             tmp_wgh = tmp_wgh - dA(i)/i_p_cube(dim)
                             CALL DB_set_function_by_pointer( c_pointer, nvarI_wgh, nvarI_wgh, tmp_wgh )
 #ifdef WEIGHTSDEBUG
-                            WRITE (DU,'(A,2I3,A,I2,A,E12.5)') '  wrote ',ixyz1*2**(j_mx-j_lev),' to #',nproc,' as', tmp_wgh
+                            WRITE (DU,'(A,'//CHAR(ICHAR('0')+dim)//'I3,A,I2,A,E12.5)') '  wrote ',ixyz1*2**(j_mx-j_lev),' to #',nproc,' as', tmp_wgh
 #endif
                          END IF
                       END DO
@@ -2613,8 +2732,8 @@ CONTAINS
        ! clean the buffers
        IF (num_recv.NE.0) DEALLOCATE( nodebuffer_recv, valuebuffer_recv)
        DEALLOCATE( nodebuffer, valuebuffer)
-       ! clean nodes marked as from other processors
-       CALL DB_clean_other_proc_nodes
+!!$       ! clean nodes marked as from other processors
+!!$       CALL DB_clean_other_proc_nodes
 #endif
        
        
@@ -2634,17 +2753,25 @@ CONTAINS
              END DO
           END DO
        END DO
-       !-------------------------------------------------------------------------------
        
+#ifdef MULTIPROC
+       ! nullify real entries on other processor nodes
+       CALL clean_DB(list_sig,.TRUE.,.FALSE.)
+#endif
+       !==========================================================================================
     END IF !IF( Scale_Meth == 1 .OR. Scale_Meth == 2 ) THEN
+    !=============================================================================================
+    
+    !-------------------------------------------------------------------------------
+    !-------------------------------------------------------------------------------
     IF( ANY(dA < 0) ) THEN 
        PRINT *,'WARNING: dA is negative'
        !STOP
     END IF
     
-    sumdA = sum(dA)           ! calculate here to use in varies places
+    sumdA = sum(dA)           ! calculate here to use in varies places (local)
+    sumdAglobal = sumdA       !                                        (global)
     
-    sumdAglobal = sumdA  
 #ifdef MULTIPROC
     CALL parallel_global_sum (REAL=sumdAglobal)
 #endif
@@ -2668,11 +2795,13 @@ CONTAINS
 #ifdef WEIGHTSDEBUG
     WRITE (DU,'("=======================================================")')
     WRITE (DU,*) 'finish calculating weights at proc', par_rank
-    CALL count_DB (MAXLIST=list_gho, FILE=DU)
+    CALL count_DB (MAXLIST=list_gho, FILE=DU, VERB=.TRUE.)
     WRITE (DU,'("=======================================================")')
     CLOSE (DU)
 #undef WEIGHTSDEBUG
 #endif
+    !-------------------------------------------------------------------------------
+    !-------------------------------------------------------------------------------
 
   END SUBROUTINE weights
   

@@ -59,7 +59,7 @@ PROGRAM wavelet_transform
   USE field
   USE default_mod
   USE parallel              ! MPI related subroutines
-  USE db_tree !TEST ONLY
+  !USE db_tree !TEST ONLY
   !the following directive is necessary on unpatched absoft compiler so it will release memory.
   ! See also call release_cache() at end of main loop
 
@@ -269,7 +269,7 @@ PROGRAM wavelet_transform
      ! Read in restart data
      ! data is read in field u(,)
      ! in wlt space.
-     call read_solution( scl, IC_restart, IC_filename , DO_READ_ALL_VARS_FALSE)
+     call read_solution( scl, IC_restart, IC_filename, DO_READ_ALL_VARS_FALSE)
 
      !j_lev_old = j_lev ! added DG I think this is correct
 
@@ -353,8 +353,8 @@ PROGRAM wavelet_transform
      
      IF( n_var_additional > 0 ) CALL user_additional_vars(t, flag ) 
      IF( hypermodel /= 0 ) THEN
-	    !NOTE: arrays allocation could be modified, once the stuctrue of the code reorganized such that
-		!      there is no mutual use of hyperbolic and user_case modules
+        !NOTE: arrays allocation could be modified, once the stuctrue of the code reorganized such that
+        !      there is no mutual use of hyperbolic and user_case modules
         IF(ALLOCATED(c_sound))DEALLOCATE(c_sound) 
         ALLOCATE(c_sound(1:nwlt))
         c_sound = user_sound_speed(u(1:nwlt,1:n_integrated),n_integrated,nwlt)
@@ -483,7 +483,6 @@ PROGRAM wavelet_transform
 
      !--Set weights for area/volume associated with each wlt collocation point
      CALL set_weights()
-     
 
      num1_tmp = 0     ! DEBUG number of adapt_grid calls
  
@@ -790,7 +789,9 @@ PROGRAM wavelet_transform
        WRITE (6,'("CPU TIME (USING CPU_TIME) at #0:", es12.5,", sum:",es12.5)') &
        t12, t12_global
 
-  !CALL parallel_finalize; STOP 'main: 740'
+#ifdef MULTIPROC
+  pause 'terminating'; CALL parallel_finalize; STOP 'main: 794'
+#endif
   !*****************************************************************
   !*  End of Adapt wavelet grid to initial conditions section      *
   !*****************************************************************

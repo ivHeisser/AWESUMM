@@ -20,6 +20,7 @@ CONTAINS
     USE elliptic_vars
     USE util_vars
     USE pde
+    USE parallel
     IMPLICIT NONE
 
     INTEGER,                          INTENT (IN)    :: nlocal, ne_local
@@ -57,9 +58,15 @@ CONTAINS
          REAL (pr), DIMENSION (nlocal*ne_local) :: Lulocal_diag
        END FUNCTION Lulocal_diag
     END INTERFACE
-
     
-    IF(diagnostics_elliptic) PRINT *,'Linsolve: solve Lu(u)=f '
+    INTEGER ::nlocal_global, m_global
+    REAL(pr) :: tmp1, tmp2, tmp3, sumdA_global
+    
+    IF(diagnostics_elliptic) THEN
+       PRINT *,' '
+       PRINT *,'------------------------'
+       PRINT *,'Linsolve: solve Lu(u)=f '
+    END IF
     
     v = 0.0_pr
 
@@ -74,10 +81,17 @@ CONTAINS
     !  
     !--Solve problem Lu(u)=f
     DO ie = 1, ne_local  !L2-norm
-       scl_f(ie) =  SQRT(SUM(f(:,ie)**2*dA))
-       scl_u(ie) =  SQRT(SUM(u(:,ie)**2*dA))
+       tmp1 = SUM(f(:,ie)**2*dA)
+       tmp2 = SUM(u(:,ie)**2*dA)
+#ifdef MULTIPROC
+       CALL parallel_global_sum( REAL=tmp1 )
+       CALL parallel_global_sum( REAL=tmp2 )
+#endif
+       scl_f(ie) =  SQRT( tmp1 )
+       scl_u(ie) =  SQRT( tmp2 )
     END DO
     scl_local = MAX(scl_u,scl_f)
+
     IF( PRESENT(SCL) ) scl_local = MAX(scl_local, SCL)
     WHERE( scl_local < floor_rhs ) scl_local = 1.0_pr ! if scl_local is small, it becomes absolute error
     
@@ -87,25 +101,54 @@ CONTAINS
     jmin = 1
     jmax = j_lev
     
-    IF(diagnostics_elliptic) PRINT *,'Initial iterative solver'
-    
-    !PRINT *, jmax, kry_p, nlocal, ne_local, HIGH_ORDER, clip
-    !PRINT *, MINVAL(u), MAXVAL(u), MINVAL(f), MAXVAL(f)
-    !PAUSE  'in Linsolve before gmres'
+    IF(diagnostics_elliptic) THEN
+       PRINT *,'Initial iterative solver'
+       PRINT *, jmax, kry_p, nlocal, ne_local, HIGH_ORDER, clip
+       PRINT *, MINVAL(u), MAXVAL(u), MINVAL(f), MAXVAL(f)
+       !PAUSE  'in Linsolve before gmres'
+    END IF
+
     CALL gmres (jmax, kry_p, nlocal, ne_local, HIGH_ORDER, clip, u, f, Lulocal, Lulocal_diag)
-    !PRINT *, MINVAL(u), MAXVAL(u), MINVAL(f), MAXVAL(f)
-    !PAUSE  'in Linsolve after gmres'
+
+    IF(diagnostics_elliptic) THEN
+       PRINT *, 'MIN/MAX(u)=',MINVAL(u), MAXVAL(u), 'MIN/MAX(f)=',MINVAL(f), MAXVAL(f)
+       !PAUSE  'in Linsolve after gmres'
+    END IF
     
     res(:,:,j_lev) = f - RESHAPE( Lulocal (j_lev, u, nlocal, ne_local, HIGH_ORDER), (/nlocal, ne_local/) ) 
-    !PRINT *, 'u=',u
+
+
+    sumdA_global = sumdA
+#ifdef MULTIPROC
+    CALL parallel_global_sum( REAL=sumdA_global )
+#endif
     
+
+    IF(diagnostics_elliptic) THEN
+       nlocal_global = nlocal
+       tmp1 = SUM(SUM(res(:,:,j_lev)**2,DIM=2))
+       tmp2 = MAXVAL(ABS(res(:,:,j_lev)))
+       tmp3 = SUM(SUM(res(:,:,j_lev)**2,DIM=2)*dA)
+#ifdef MULTIPROC
+       CALL parallel_global_sum( INTEGER=nlocal_global )
+       CALL parallel_global_sum( REAL=tmp1 )
+       CALL parallel_global_sum( REALMAXVAL=tmp2 )
+       CALL parallel_global_sum( REAL=tmp3 )
+#endif
+       
+       PRINT *, 'after exactsolver: ||res||=', SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), &
+            tmp2, SQRT( tmp3/sumdA_global )
+    END IF
     
-    IF(diagnostics_elliptic) &
-         PRINT *, 'after exactsolver: ||res||=', SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2))/REAL(nlocal*ne_local,pr)), &
-         MAXVAL (ABS(res(:,:,j_lev))),SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2)*dA)/sumdA)
-    
+
+
     DO ie = 1, ne_local
-       error(ie) = SQRT(SUM(res(:,ie,j_lev)**2*dA)/sumdA) !--l2 error
+       tmp1 = SUM(res(:,ie,j_lev)**2*dA)
+#ifdef MULTIPROC
+       CALL parallel_global_sum( REAL=tmp1 )
+#endif
+
+       error(ie) = SQRT( tmp1/sumdA_global ) !--l2 error
 !!$     error(ie) = MAXVAL(ABS(res(:,ie,j_lev))) !L_infty error
     END DO
 
@@ -115,7 +158,9 @@ CONTAINS
     IF (wlog) WRITE (6,'("Initial error = ", es21.10)') error
     IF (wlog) WRITE (6,'("scl_local = ", es21.10)') scl_local
     IF (wlog) WRITE (6,'("absolute tol = ", es21.10," (stopping criteria)")') tolh
-    
+
+
+
     DO WHILE ( ANY(error > tolh) .AND. k <= 50 )  !Oleg:  I do not like fixing # of iterations
        IF (wlog) WRITE (6,'("----------------------- V-cycle Iteration ", i3, " (",i1,") -----------------------")') k, repeart_corrections 
        !-- Down V-cycle ----------------------------------------------------------------------------------------------------
@@ -133,9 +178,18 @@ CONTAINS
           
           !PRINT *, 'res1:', MINVAL(ABS(res(1:m,1:ne_local,j-1))), MAXVAL(ABS(res(1:m,1:ne_local,j-1)))
           
-          IF(diagnostics_elliptic) &
-               PRINT *, 'j=',j,' ||res||=',SQRT(SUM(SUM(res(1:m,1:ne_local,j-1)**2,DIM=2))/REAL(m*ne_local,pr)), &
-               MAXVAL (ABS(res(1:m,1:ne_local,j-1)))
+          IF(diagnostics_elliptic) THEN
+             m_global = m
+             tmp1 = SUM(SUM(res(1:m,1:ne_local,j-1)**2,DIM=2))
+             tmp2 = MAXVAL (ABS(res(1:m,1:ne_local,j-1)))
+#ifdef MULTIPROC
+             CALL parallel_global_sum( INTEGER=m_global )
+             CALL parallel_global_sum( REAL=tmp1 )
+             CALL parallel_global_sum( REALMAXVAL=tmp2 )
+#endif
+   
+             PRINT *, 'j=',j,' ||res||=', SQRT( tmp1/REAL(m_global*ne_local,pr) ), tmp2
+          END IF
           
 !!$        IF(diagnostics_elliptic) PRINT *, 'Low pass filtering'
 !!$        CALL local_lowpass_filt(res(1:m,1:ne_local,j-1), j, m, ne_local, 1, ne_local )
@@ -144,7 +198,7 @@ CONTAINS
           CALL wlt_interpolate(res(1:nlocal,1:ne_local,j-1), ne_local,  1, ne_local, j, j-1, nlocal, LOW_ORDER, INTERNAL) !original 
 !!$        CALL wlt_interpolate(res(1:nlocal,1:ne_local,j-1), ne_local,  1, ne_local, j, j-1, nlocal, LOW_ORDER, NORMAL) 
           
-!!$          PRINT *, 'res=', MAXVAL(res), MINVAL(res)
+          IF(diagnostics_elliptic) PRINT *, 'after wlt_interpolate() MIN/MAX(res)=', MINVAL(res), MAXVAL(res)
           
        END DO
        
@@ -162,28 +216,38 @@ CONTAINS
        
        IF(diagnostics_elliptic) THEN
           res(1:m,1:ne_local,j) = res(1:m,1:ne_local,j) - RESHAPE (Lulocal (j, v(1:m,1:ne_local,j), m, ne_local, LOW_ORDER), (/m, ne_local/) )
-          PRINT *, 'j=',j,' ||res||=',SQRT(SUM(SUM(res(1:m,1:ne_local,j)**2,DIM=2))/REAL(m*ne_local,pr)), &
-               MAXVAL (ABS(res(1:m,1:ne_local,j)))
+          m_global = m
+          tmp1 = SUM(SUM(res(1:m,1:ne_local,j)**2,DIM=2))
+          tmp2 = MAXVAL (ABS(res(1:m,1:ne_local,j)))
+#ifdef MULTIPROC
+          CALL parallel_global_sum( INTEGER=m_global )
+          CALL parallel_global_sum( REAL=tmp1 )
+          CALL parallel_global_sum( REALMAXVAL=tmp2 )
+#endif
+          
+          PRINT *, 'j=',j,' ||res||=', SQRT( tmp1/REAL(m_global*ne_local,pr) ), tmp2
        END IF
+
        !-- Up V-cycle ------------------
        IF(diagnostics_elliptic) THEN
           PRINT *,'Up V-cycle'
           DO j = jmin+1, jmax
              PRINT *, 'j, Nwlt_lev(j,1), nlocal', j, Nwlt_lev(j,1), nlocal
           END DO
+!!$          PRINT *, 'interpolate here1:', 'res',v(:,1:ne_local,:)
+!!$          DO j = 1, j_lev
+!!$             print *, 'before:', j, MINVAL(v(:,1:ne_local,j)), MAXVAL(v(:,1:ne_local,j))
+!!$          END DO
+!!$          PRINT *, '=================================================='
        END IF
-       
-!!$       PRINT *, 'interpolate here1:', 'res',v(:,1:ne_local,:)
-!!$       DO jjj = 1, j_lev
-!!$          print *, 'before:', jjj, v(:,1:ne_local,jjj)
-!!$       END DO
-!!$       PRINT *, '=================================================='
        
        DO j = jmin+1, jmax
           m  = Nwlt_lev(j,1) ! OLEG: modified to be DB neutral
           CALL wlt_interpolate(v(:,1:ne_local,j-1), ne_local, 1, ne_local, j-1, j, nlocal, LOW_ORDER, NORMAL)
-          !PRINT * ,'UPV after interp j = ', j
-          !PRINT * ,' v(1:10,1:ne_local,j-1) ', v(1:10,1:ne_local,j-1)
+          IF(diagnostics_elliptic) THEN
+             PRINT * ,'UPV after interp j = ', j
+             PRINT * ,'MIN/MAX(v(:,1:ne_local,j-1))=', MINVAL(v(:,1:ne_local,j-1)), MAXVAL(v(:,1:ne_local,j-1))
+          END IF
           
           !PRINT *,'before Jacoby: j=', j, 'jmin=', jmin
           !PRINT *,'before Jacoby: v(1:m,1:ne_local,j-1)=', v(1:m,1:ne_local,j-1)
@@ -221,6 +285,7 @@ CONTAINS
                'res=', MAXVAL(res(1:m,1:ne_local,j)), MINVAL(res(1:m,1:ne_local,j))
           
           CALL Jacoby (v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), j, m, ne_local, len_iter, LOW_ORDER, clip, Lulocal, Lulocal_diag)
+
           IF(diagnostics_elliptic) &
                PRINT *,'after Jacoby: v=', MINVAL(v(1:m,1:ne_local,j)), MAXVAL(v(1:m,1:ne_local,j)), &
                'res=', MAXVAL(res(1:m,1:ne_local,j)), MINVAL(res(1:m,1:ne_local,j))
@@ -231,20 +296,34 @@ CONTAINS
           res(1:m,1:ne_local,j) = res(1:m,1:ne_local,j) - RESHAPE (Lulocal (j, v(1:m,1:ne_local,j), m, ne_local, LOW_ORDER), (/m, ne_local/) )
 
           IF(diagnostics_elliptic) THEN
-             PRINT *, 'j=', j, ' ||res||=', SQRT(SUM(SUM(res(1:m,1:ne_local,j)**2,DIM=2))/REAL(m*ne_local,pr)), &
-                  MAXVAL (ABS(res(1:m,1:ne_local,j))), ' m=', m
+             m_global = m
+             tmp1 = SUM(SUM(res(1:m,1:ne_local,j)**2,DIM=2))
+             tmp2 = MAXVAL (ABS(res(1:m,1:ne_local,j)))
+#ifdef MULTIPROC
+             CALL parallel_global_sum( INTEGER=m_global )
+             CALL parallel_global_sum( REAL=tmp1 )
+             CALL parallel_global_sum( REALMAXVAL=tmp2 )
+#endif
+             
+             PRINT *, 'j=', j, ' ||res||=', SQRT( tmp1/REAL(m_global*ne_local,pr) ), &
+                  tmp2, ' m=', m
           END IF
           
        END DO
+
        
        IF(multigrid_correction) res(:,:,j_lev-1) = f - RESHAPE(Lulocal (j_lev, u, nlocal, ne_local, HIGH_ORDER), (/m, ne_local/) )
        
        u = u + w1 * v(:,:,jmax) 
+
        
        IF(multigrid_correction) THEN
           res(:,:,j_lev) = f - RESHAPE(Lulocal (j_lev, u, nlocal, ne_local, HIGH_ORDER), (/m, ne_local/) )
+
           IF(diagnostics_elliptic) PRINT *, 'update after multi-grid'
           CALL correction_factor (res(1:m,:,j_lev-1), res(1:m,:,j_lev), dA_level(1:m,j_lev), w_min*w1, w_max*w1, w_correction, m, ne_local)
+
+
           DO ie =1, ne_local
              u(1:m,ie) = u(1:m,ie) + (w_correction(ie)-w1) * v(1:m,ie,jmax) 
           END DO
@@ -267,6 +346,7 @@ CONTAINS
 
        res(:,:,j_lev) = f - RESHAPE(Lulocal (j_lev, u, nlocal, ne_local, HIGH_ORDER), (/nlocal, ne_local/) )
 
+
 !!$       DO ie = 1, ne_local
 !!$          PRINT *,res(:,ie,j_lev)
 !!$          PRINT *,dA
@@ -274,19 +354,34 @@ CONTAINS
 !!$       END DO
        
        DO ie = 1, ne_local
-          error(ie) = SQRT(SUM(res(:,ie,j_lev)**2*dA)/sumdA) !--l2 error
+          tmp1 = SUM(res(:,ie,j_lev)**2*dA)
+#ifdef MULTIPROC
+          CALL parallel_global_sum( REAL=tmp1 )
+#endif
+          error(ie) = SQRT( tmp1/sumdA_global )     !--l2 error
 !!$        error(ie) = MAXVAL(ABS(res(:,ie,j_lev))) !L_infty error
        END DO
 
-       IF(diagnostics_elliptic .OR. .TRUE.) &
-            PRINT *, 'before exact solver: ||res||=', &
-            SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2))/REAL(nlocal*ne_local,pr)), MAXVAL (ABS(res(:,:,j_lev))), &
-            SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2)*dA)/sumdA)
+       IF(diagnostics_elliptic) THEN
+          nlocal_global = nlocal
+          tmp1 = SUM(SUM(res(:,:,j_lev)**2,DIM=2))
+          tmp2 = MAXVAL (ABS(res(:,:,j_lev)))
+          tmp3 = SUM(SUM(res(:,:,j_lev)**2,DIM=2)*dA)
+#ifdef MULTIPROC
+          CALL parallel_global_sum( INTEGER=nlocal_global )
+          CALL parallel_global_sum( REAL=tmp1 )
+          CALL parallel_global_sum( REALMAXVAL=tmp2 )
+          CALL parallel_global_sum( REAL=tmp3 )
+#endif
+
+          PRINT *, 'before exact solver: ||res||=', &
+               SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), tmp2, &
+               SQRT( tmp3/sumdA_global )
+       END IF
        
        !--------- Exact Solver ---------
        
        IF(diagnostics_elliptic) PRINT *,'Exact iterative Solver'
-       
        IF(GMRES_correction .AND. kry_p > 0  )  THEN
           v(:,:,j_lev) = u         
           res(:,:,j_lev-1 ) = res(:,:,j_lev ) 
@@ -298,9 +393,22 @@ CONTAINS
 
        res(:,:,j_lev) = f - RESHAPE(Lulocal (j_lev, u, nlocal, ne_local, HIGH_ORDER), (/nlocal, ne_local/) )
 
-       IF(diagnostics_elliptic) PRINT *, 'After exact solver: ||res||=', &
-            SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2))/REAL(nlocal*ne_local,pr)), MAXVAL (ABS(res(:,:,j_lev))),&
-            SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2)*dA)/sumdA)
+       IF(diagnostics_elliptic) THEN
+          nlocal_global = nlocal
+          tmp1 = SUM(SUM(res(:,:,j_lev)**2,DIM=2))
+          tmp2 = MAXVAL (ABS(res(:,:,j_lev)))
+          tmp3 = SUM(SUM(res(:,:,j_lev)**2,DIM=2)*dA)
+#ifdef MULTIPROC
+          CALL parallel_global_sum( INTEGER=nlocal_global )
+          CALL parallel_global_sum( REAL=tmp1 )
+          CALL parallel_global_sum( REALMAXVAL=tmp2 )
+          CALL parallel_global_sum( REAL=tmp3 )
+#endif
+          
+          PRINT *, 'After exact solver: ||res||=', &
+               SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), tmp2, &
+               SQRT( tmp3/sumdA_global )
+       END IF
 
        IF(GMRES_correction) THEN
           IF(diagnostics_elliptic) PRINT *, 'GMRES correction'
@@ -326,31 +434,59 @@ CONTAINS
 !!$           END DO
 !!$        END IF
           res(:,:,j_lev) = f - RESHAPE(Lulocal (j_lev, u, nlocal, ne_local, HIGH_ORDER), (/nlocal, ne_local/) )
-          IF(diagnostics_elliptic) PRINT *, 'After GMRES correction: ||res||=', &
-               SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2))/REAL(nlocal*ne_local,pr)), MAXVAL (ABS(res(:,:,j_lev))),&
-               SQRT(SUM(SUM(res(:,:,j_lev)**2,DIM=2)*dA)/sumdA)
+
+          IF(diagnostics_elliptic) THEN
+             tmp1 = SUM(SUM(res(:,:,j_lev)**2,DIM=2))
+             tmp2 = MAXVAL (ABS(res(:,:,j_lev)))
+             tmp3 = SUM(SUM(res(:,:,j_lev)**2,DIM=2)*dA)
+#ifdef MULTIPROC
+             CALL parallel_global_sum( REAL=tmp1 )
+             CALL parallel_global_sum( REALMAXVAL=tmp2 )
+             CALL parallel_global_sum( REAL=tmp3 )
+#endif
+             
+             PRINT *, 'After GMRES correction: ||res||=', &
+                  SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), tmp2, &
+                  SQRT( tmp3/sumdA_global )
+          END IF
+          
           IF (ALL(w_correction==w_min) ) THEN
              repeart_corrections = repeart_corrections + 1
           ELSE
              repeart_corrections = 0
           END IF
+#ifdef MULTIPROC
+          CALL parallel_global_sum( INTEGERMAXVAL=repeart_corrections )
+#endif
+
        END IF
 
        !OLEG: I put this change to stabilize solutoin when f = 0 and initial guess is 0
        DO ie = 1, ne_local  !L2-norm
-          scl_u(ie) =  SQRT(SUM(u(:,ie)**2*dA))
+          tmp1 = SUM(u(:,ie)**2*dA)
+#ifdef MULTIPROC
+          CALL parallel_global_sum( REAL=tmp1 )
+#endif
+          scl_u(ie) =  SQRT( tmp1 )
        END DO
        scl_local = MAX(scl_u,scl_f)
        IF( PRESENT(SCL) ) scl_local = MAX(scl_local, SCL)
        WHERE( scl_local < floor_rhs ) scl_local = 1.0_pr ! if scl_local is small, it becomes absolute error
        tolh = tol * scl_local
-       IF(diagnostics_elliptic) PRINT *, 'scl_u=',scl_u
-       IF(diagnostics_elliptic) PRINT *, 'scl_f=',scl_f
-       IF(diagnostics_elliptic .AND. PRESENT(SCL) ) PRINT *, 'SCL=',SCL
-       IF(diagnostics_elliptic) PRINT *, 'scl_local=',scl_local
+       
+       IF(diagnostics_elliptic) THEN
+          PRINT *, 'scl_u=',scl_u
+          PRINT *, 'scl_f=',scl_f
+          IF( PRESENT(SCL) ) PRINT *, 'SCL=',SCL
+          PRINT *, 'scl_local=',scl_local
+       END IF
        
        DO ie = 1, ne_local
-          error(ie) = SQRT(SUM(res(:,ie,j_lev)**2*dA)/sumdA) !--l2 error
+          tmp1 = SUM(res(:,ie,j_lev)**2*dA)
+#ifdef MULTIPROC
+          CALL parallel_global_sum( REAL=tmp1 )
+#endif
+          error(ie) = SQRT( tmp1/sumdA_global )     !--l2 error
 !!$        error(ie) = MAXVAL(ABS(res(:,ie,j_lev))) !L_infty error
        END DO
        IF (wlog) WRITE (6,'("      After V-cycle", i4, ": relative L2 residue = ",20(es21.11,1x))') k,error/scl_local !was es11.4 format DG
@@ -360,6 +496,8 @@ CONTAINS
           WRITE(*,'("WARNING: the iterations stopped converging, and started diverging")')
           k =k + 100
        END IF
+
+
     END DO
     WRITE (6,'(" ")')
   END SUBROUTINE Linsolve
@@ -367,6 +505,7 @@ CONTAINS
   SUBROUTINE correction_factor (res_old, res_new, dA_local, w_min, w_max, w_correction, nlocal, ne_local)
     !-- correction factor for U_new = U_old  + w * dU
     USE precision
+    USE parallel
     IMPLICIT NONE
 
     INTEGER,                          INTENT (IN) :: nlocal, ne_local
@@ -378,15 +517,23 @@ CONTAINS
     REAL (pr) :: Rold_Rold, Rnew_Rnew, dR_dR, dR_Rold, sumdA_local
     INTEGER :: ie
 
-    sumdA_local = SUM(dA_local)
-    IF(diagnostics_elliptic) PRINT *, 'correction_factor: sum dA=',sumdA_local
+!!$    sumdA_local = SUM(dA_local)
+    IF(diagnostics_elliptic) PRINT *, '    correction_factor()'!: sum dA=',sumdA_local
     del_res = res_new - res_old
     DO ie =1, ne_local
        dR_dR = DOT_PRODUCT(del_res(:,ie),del_res(:,ie))
        dR_Rold = DOT_PRODUCT(del_res(:,ie),res_old(:,ie))
+#ifdef MULTIPROC
+       CALL parallel_global_sum( REAL=dR_dR )
+       CALL parallel_global_sum( REAL=dR_Rold )
+#endif
        IF(diagnostics_elliptic) THEN
           Rold_Rold = DOT_PRODUCT(res_old(:,ie),res_old(:,ie))
           Rnew_Rnew = DOT_PRODUCT(res_new(:,ie),res_new(:,ie))
+#ifdef MULTIPROC
+       CALL parallel_global_sum( REAL=Rold_Rold )
+       CALL parallel_global_sum( REAL=Rnew_Rnew )
+#endif
        END IF
 !!$     dR_dR = DOT_PRODUCT(del_res(:,ie),del_res(:,ie)*dA_local(:))/sumdA_local
 !!$     dR_Rold = DOT_PRODUCT(del_res(:,ie),res_old(:,ie)*dA_local(:))/sumdA_local
@@ -396,13 +543,13 @@ CONTAINS
 !!$     END IF
        w_correction(ie) = -dR_Rold/dR_dR
        IF(diagnostics_elliptic) THEN
-          WRITE(*,'("w_correction=",E12.5," res: ",3(E12.5,1x))') &
+          WRITE(*,'("     w_correction=",E12.5," res: ",3(E12.5,1x))') &
                w_correction(ie), SQRT(Rold_Rold), SQRT(Rnew_Rnew), &
                SQRT(ABS(Rold_Rold+2.0_pr*w_correction(ie)*dR_Rold+w_correction(ie)**2*dR_dR)) 
        END IF
        w_correction(ie) = MIN(w_max,MAX(w_min, -dR_Rold/dR_dR ))
        IF(diagnostics_elliptic) THEN
-          WRITE(*,'("w_correction=",E12.5," res: ",3(E12.5,1x))') &
+          WRITE(*,'("     w_correction=",E12.5," res: ",3(E12.5,1x))') &
                w_correction(ie), SQRT(Rold_Rold), SQRT(Rnew_Rnew), &
                SQRT(ABS(Rold_Rold+2.0_pr*w_correction(ie)*dR_Rold+w_correction(ie)**2*dR_dR)) 
        END IF
@@ -629,11 +776,14 @@ CONTAINS
 
   END SUBROUTINE BiCGSTAB
 
+
+!#define DEBUG_GMRES
   SUBROUTINE gmres (jlev, kry, nlocal, ne_local, meth, clip, psi, b_loc, Lulocal, Lulocal_diag)
     !--Solves a linear system of the form Apsi = b, using initial guess psi0 
     USE precision
     USE elliptic_vars
     USE pde
+    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: jlev, kry, nlocal, ne_local, meth
     INTEGER, DIMENSION(ne_local), INTENT(IN):: clip
@@ -650,6 +800,8 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal*ne_local) :: Lulocal_diag_tmp ! local result of Lulocal_diag
     !  REAL (pr), DIMENSION (nlocal*ne_local) :: Lulocal_tmp ! temp array
     INTEGER :: iclip
+    INTEGER :: nlocal_global
+    REAL(pr) :: tmp1, tmp2, tmp3
 
     INTERFACE 
        FUNCTION Lulocal (jlev, u, nlocal, ne_local, meth)
@@ -673,46 +825,81 @@ CONTAINS
 
     iclip = i_clip(jlev)
 
-    ntotal = nlocal*ne_local
 
     DO ie=1, ne_local
        shift=(ie-1)*nlocal
        !clipping the solution for ie variable
        IF(clip(ie) == 1) psi(shift+1:ie*nlocal)= psi(shift+1:ie*nlocal)-psi(shift+iclip) 
     END DO
-
-    scl_local =  MAX(SQRT(SUM(psi(:)**2)/REAL(nlocal*ne_local,pr)),SQRT(SUM(b_loc(:)**2)/REAL(nlocal*ne_local,pr)),1.e-12_pr)
-
-    kryh = MIN(kry,ntotal)
+    
+    nlocal_global = nlocal
+    tmp1 = SUM(psi(:)**2)
+    tmp2 = SUM(b_loc(:)**2)
+#ifdef MULTIPROC
+    CALL parallel_global_sum( INTEGER=nlocal_global )
+    CALL parallel_global_sum( REAL=tmp1 )
+    CALL parallel_global_sum( REAL=tmp2 )
+#endif
+    
+    scl_local =  MAX(SQRT(tmp1/REAL(nlocal_global*ne_local,pr)),SQRT(tmp2/REAL(nlocal_global*ne_local,pr)),1.e-12_pr)
+    
+    ntotal = nlocal*ne_local
+    !kryh = MIN(kry,ntotal)
+    kryh = kry
     hess_last = HUGE(hess_last) !set hass_last to max possile value
+    
+    
+#ifdef DEBUG_GMRES
+    PRINT *, '=========== gmres==============='
+    PRINT *, 'scl_local=',scl_local,'kryh=',kryh,'hess_last=',hess_last
+#endif
 
     !
     ! Call Lulocal_diag once and store result 
     !
     Lulocal_diag_tmp = Lulocal_diag(jlev, nlocal, ne_local, meth)
+
+
+
+#ifdef DEBUG_GMRES
     !  Lulocal_tmp = Lulocal (jlev, psi, nlocal, ne_local, meth) !TEST
     !Lulocal_diag_tmp = 1.0_pr
-    !PRINT *,'gmres Lulocal_diag_tmp', MINVAL(Lulocal_diag_tmp), MAXVAL(Lulocal_diag_tmp), SQRT(SUM(Lulocal_diag_tmp*Lulocal_diag_tmp))!TESTDG
+    PRINT *,'gmres Lulocal_diag_tmp', MINVAL(Lulocal_diag_tmp), MAXVAL(Lulocal_diag_tmp)
+    !, SQRT(SUM(Lulocal_diag_tmp*Lulocal_diag_tmp))!TESTDG
     !PRINT *,'gmres ', MINVAL(Lulocal_tmp), MAXVAL(Lulocal_tmp), SQRT(SUM(Lulocal_tmp*Lulocal_tmp))!TESTDG
-    !PRINT *,'gmres ', MINVAL(b_loc), MAXVAL(b_loc), SQRT(SUM(b_loc*b_loc))!TESTDG
-
+    PRINT *,'gmres b_loc', MINVAL(b_loc), MAXVAL(b_loc) !, SQRT(SUM(b_loc*b_loc))!TESTDG
     !PRINT *, 'calling Lulocal_diag() from gmres(), meth = ', meth
     !PRINT *, 'MINMAX(b_loc=)', MINVAL(b_loc), MAXVAL(b_loc)
+#endif
+
 
     res = 0.0_pr
 
     res = ( b_loc - Lulocal (jlev, psi, nlocal, ne_local, meth) ) / Lulocal_diag_tmp
 
+
+#ifdef DEBUG_GMRES
     !PRINT *, res
     !PAUSE 'in gmres'
     !PRINT *, b_loc
-
-    !PRINT *,'gmres res=', MINVAL(res), MAXVAL(res), SQRT(SUM(res*res))!TESTDG
-
+    PRINT *,'gmres res=', MINVAL(res), MAXVAL(res)!, SQRT(SUM(res*res))!TESTDG
     !TESTDG  PRINT *,'TEST L2norm psi(:,ie) (real space, in gmres )1 ' , SUM( psi(:)**2 )
     !PRINT *,'gmres ', MINVAL(res), MAXVAL(res), SQRT(SUM(res*res))!TESTDG
-    beta_loc = SQRT (DOT_PRODUCT (res, res))
-    !WRITE(*,'("beta_loc = ", e21.11 )') beta_loc !TESTDG
+#endif
+
+
+
+    tmp1 = DOT_PRODUCT (res, res)
+#ifdef MULTIPROC
+    CALL parallel_global_sum( REAL=tmp1 )
+#endif
+    beta_loc = SQRT ( tmp1 )
+
+
+#ifdef DEBUG_GMRES
+    WRITE(*,'("beta_loc = ", e21.11 )') beta_loc !TESTDG
+#endif
+
 
     hess = 0.0_pr
     w    = 0.0_pr
@@ -733,15 +920,31 @@ CONTAINS
 
        w = Lulocal(jlev, v(:,j), nlocal, ne_local, meth) / Lulocal_diag_tmp
 
-       !PRINT *,'gmres ', MINVAL(w), MAXVAL(w), SQRT(SUM(w*w))!TESTDG
+
+#ifdef DEBUG_GMRES
+       PRINT *,'    gmres w', MINVAL(w), MAXVAL(w), SQRT(SUM(w*w))!TESTDG
        !PRINT *,'TEST gmres j, w', j,w
+#endif
+
+
        DO i = 1, j
-          hess (i,j) = DOT_PRODUCT (v(:,i), w) 
-          !PRINT *,'TEST gmres i, v(:,i)',i, v(:,i)
+          hess (i,j) = DOT_PRODUCT (v(:,i), w)
+#ifdef MULTIPROC
+          CALL parallel_global_sum( REAL=hess (i,j) )
+#endif
+
+#ifdef DEBUG_GMRES
+          PRINT *,'    TEST gmres i, v(:,i)',i, MINVAL(v(:,i)), MAXVAL(v(:,i))
+#endif
+          
           w = w - v(:,i) * hess(i,j) 
        END DO
-
-       hess(j+1,j) = SQRT (DOT_PRODUCT (w, w))
+       
+       tmp1 = DOT_PRODUCT (w, w)
+#ifdef MULTIPROC
+       CALL parallel_global_sum( REAL=tmp1 )
+#endif
+       hess(j+1,j) = SQRT ( tmp1 )
 
        !OLD IF(hess(j+1,j) > 1.e-12_pr )  THEN
        IF(hess(j+1,j) > tol_gmres * scl_local .AND. .NOT. ( tol_gmres_stop_if_larger .AND. hess(j+1,j) > hess_last)  )  THEN
@@ -755,17 +958,27 @@ CONTAINS
 
        IF(diagnostics_elliptic) WRITE (*,'("GMRES it = ",I4 ," Err = ",  es21.11 )') j, hess(j+1,j)
        j = j+1
+
     END DO
     e1 = 0.0_pr ; e1(1) = beta_loc
     
+    
+#ifdef DEBUG_GMRES
     !PRINT *,'gmres before DGLES kryh, info', kryh, info
-    !PRINT *,'gmres before DGLES hess ', hess
-    !PRINT *,'gmres before DGLES e1 ', e1
-    !PRINT *,'gmres before DGLES work ', work
+    PRINT *,'    gmres before DGLES hess ', hess
+    PRINT *,'    gmres before DGLES e1 ', e1
+    PRINT *,'    gmres before DGLES work ', par_rank, MINVAL(work), MAXVAL(work)
+#endif
+
     
     CALL DGELS ('N', kryh+1, kryh, 1, hess, kry+1, e1, kry+1, work, kry+(kry+1)*32, info)
+
     
-    !PRINT *,'gmres after  DGLES e1(1:kryh) ,', e1(1:kryh)
+#ifdef DEBUG_GMRES
+    PRINT *,'    gmres after  DGLES e1(1:kryh) ,', e1(1:kryh)
+#endif
+
+
 
     IF (info /=0) WRITE (6,'(i3)') info
     psi = psi + MATMUL (v(:,1:kryh), e1(1:kryh))  
@@ -777,14 +990,20 @@ CONTAINS
     END DO
 
   END SUBROUTINE gmres
+#ifdef DEBUG_GMRES
+#undef DEBUG_GMRES
+#endif
+
   !
   !**************************************************************************
   !
+!#define DEBUG_JACOBY
   SUBROUTINE Jacoby(u, f, jlev, nlocal, ne_local, len, meth, clip, Lulocal, Lulocal_diag)
     USE precision
     USE sizes
     USE elliptic_vars
     USE share_consts
+    USE parallel
     IMPLICIT NONE
 !!$     END IF
     INTEGER, INTENT(IN) :: nlocal, ne_local, jlev, len, meth
@@ -796,6 +1015,7 @@ CONTAINS
     INTEGER :: iclip
     REAL (pr), DIMENSION (nlocal*ne_local) :: Lulocal_diag_tmp
     LOGICAL, PARAMETER :: print_diag_Jacoby = .FALSE.
+    LOGICAL :: update_bnd_points
     INTERFACE
 !!$     SUBROUTINE wlt_projection(u, j_in, j_out, nlocal, type)
 !!$       USE precision
@@ -827,10 +1047,11 @@ CONTAINS
 
     iclip = i_clip(jlev)
 
-!!$    WRITE (*,'( "Entering Jacoby MinMAxVAL u ", 2(es15.7), " " )') MINVAL(u) , MAXVAL(u)
-!!$    WRITE (*,'( "Entering Jacoby MinMAxVAL f ", 2(es15.7), " " )') MINVAL(f) , MAXVAL(f)
-!!$    PRINT *, 'nlocal=',nlocal,'len=',len
+#ifdef DEBUG_JACOBY
+    WRITE (*,'( "Entering Jacoby MinMAxVAL u ", 2(es15.7), " " )') MINVAL(u) , MAXVAL(u)
+    WRITE (*,'( "Entering Jacoby MinMAxVAL f ", 2(es15.7), " " )') MINVAL(f) , MAXVAL(f)
 !!$    PRINT *, 'u=', u
+#endif
 
     !
     ! call Lulocal_diag once anc save result
@@ -844,11 +1065,13 @@ CONTAINS
        IF(clip(ie) == 1) u(shift+1:ie*nlocal)= u(shift+1:ie*nlocal)-u(shift+iclip) 
     END DO
 
-!!$    PRINT *, 'u0:', MINVAL(ABS(u)), MAXVAL(ABS(u))
-!!$
-!!$    PRINT *, 'MINMAX_diag', jlev, nlocal, Nwlt_lev(jlev,1),MINVAL(ABS(Lulocal_diag_tmp)),MAXVAL(ABS(Lulocal_diag_tmp))
-!!$    WRITE (*,'( "1 MinMAxVAL u ", 2(es15.7), " " )') MINVAL(u) , MAXVAL(u)
-!!$    !PAUSE
+    
+#ifdef DEBUG_JACOBY
+    PRINT *, 'nlocal=',nlocal,'len=',len
+    PRINT *, 'u0:', MINVAL(ABS(u)), MAXVAL(ABS(u))
+    PRINT *, 'MINMAX_diag', jlev, nlocal, Nwlt_lev(jlev,1),MINVAL(ABS(Lulocal_diag_tmp)),MAXVAL(ABS(Lulocal_diag_tmp))
+    WRITE (*,'( "1 MinMAxVAL u ", 2(es15.7), " " )') MINVAL(u) , MAXVAL(u)
+#endif
 
     DO k = 1,len
 
@@ -870,8 +1093,16 @@ CONTAINS
 
 !!$       WRITE (*,'( "k=",I3,", MinMAxVAL u ", 2(es15.7), " " )') k,MINVAL(u) , MAXVAL(u)
 
-       ! updating booundary points
-       IF( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) THEN
+#ifdef DEBUG_JACOBY
+       PRINT *, 'Nwlt_lev(j_lev,0:1)=',Nwlt_lev(j_lev,0:1)
+#endif
+
+       ! updating boundary points
+       update_bnd_points = ( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) )
+#ifdef MULTIPROC
+       CALL parallel_global_sum ( LOGICALOR=update_bnd_points )
+#endif
+       IF( update_bnd_points ) THEN
           DO i = 1, 2
              !PRINT *, 'calling Lulocal_diag() 1 from Jacoby(), meth = ', meth
 
@@ -899,6 +1130,7 @@ CONTAINS
                 IF(clip(ie) == 1) u(shift+1:ie*nlocal)= u(shift+1:ie*nlocal)-u(shift+iclip) 
              END DO
 
+#ifdef DEBUG_JACOBY
              IF(print_diag_Jacoby) THEN
                 PRINT *, 'k,i=',k,i
                 DO ie=1, ne_local
@@ -912,7 +1144,7 @@ CONTAINS
                    PRINT *,' '
                 END DO
              END IF
-
+#endif
 
           END DO
        END IF
@@ -925,14 +1157,15 @@ CONTAINS
 !!$     END IF
 
     END DO
-!!$    WRITE (*,'( "LEAVING Jacoby MinMAxVAL u ", 2(es15.7), " " )') MINVAL(u) , MAXVAL(u)
-!!$    WRITE (*,'( "LEAVING Jacoby MinMAxVAL f ", 2(es15.7), " " )') MINVAL(f) , MAXVAL(f)
+
+#ifdef DEBUG_JACOBY
+    WRITE (*,'( "LEAVING Jacoby MinMAxVAL u ", 2(es15.7), " " )') MINVAL(u) , MAXVAL(u)
+    WRITE (*,'( "LEAVING Jacoby MinMAxVAL f ", 2(es15.7), " " )') MINVAL(f) , MAXVAL(f)
 !!$    PRINT *, 'U=', u
-
+#undef DEBUG_JACOBY
+#endif
+    
   END SUBROUTINE Jacoby
-
-
-
 
   !--********************************
   !--End subroutines for Lu(u)=f solver

@@ -1233,9 +1233,14 @@ CONTAINS
     IC_adapt_grid = .TRUE. 
     call input_logical ('IC_adapt_grid',IC_adapt_grid,'default', &
          ' IC_adapt_grid: if .FALSE., no grid addaptation is perfromed, activated if IC_from_File = .T. and IC_file_fmt = 0')
+    
 
-    call input_string ('IC_filename',IC_filename,'stop', &
-         ' IC filename')
+    call input_string ('IC_filename',IC_filename,'stop', 'name of the file to restart with')
+#ifdef MULTIPROC
+    ! insert processor string into restart filename before .res extension
+    IC_filename = ADJUSTL(IC_filename)
+    IC_filename = IC_filename(1:LEN_TRIM(IC_filename)-4)//TRIM(par_rank_str)//'.res'
+#endif
 
     call input_integer ('IC_restart_station',IC_restart_station,'stop', &
          ' IC_restart_station, after restart the next station number to use')
