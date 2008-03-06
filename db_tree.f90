@@ -426,6 +426,7 @@ CONTAINS
                               + prd_DB(idim)*MOD(i+ipm*step+9*nxyz_DB(idim),nxyz_DB(idim))
                          wgh_df_DB(ipm,i,j,meth,order,idim) = &
                               diff_wgh(ipm, i, i_l(idim), i_h(idim), step, prd_DB(idim), nxyz_DB(idim), xx_DB(0:nxyz_DB(idim),idim), h_DB(j,idim), order)
+
                       END DO
                    END DO
                 END DO
@@ -433,7 +434,6 @@ CONTAINS
           END DO
        END DO
     END IF
-
 
   END SUBROUTINE setup_lh_bounds_DB
 
@@ -1005,17 +1005,18 @@ CONTAINS
             CALL set_id(ixyz_DB,j_mx,pos_adj,beg_list)
     END DO
 
-    
-    ! --- WARNING ---
-    ! we might not need synchronization right here
-    ! it could be done after the reconstruction check only
-    ! --- WARNING ---
-#ifdef MULTIPROC
-    ! start from j_mn+1 since j_mn and lower levels has been added anyway
-    CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
-    ! clean nodes marked as from other processors
-    CALL DB_clean_other_proc_nodes
-#endif
+!!$    ! moved to upper level subroutine
+!!$    
+!!$    ! --- WARNING ---
+!!$    ! we might not need synchronization right here
+!!$    ! it could be done after the reconstruction check only
+!!$    ! --- WARNING ---
+!!$#ifdef MULTIPROC
+!!$    ! start from j_mn+1 since j_mn and lower levels has been added anyway
+!!$    CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
+!!$    ! clean nodes marked as from other processors
+!!$    CALL DB_clean_other_proc_nodes
+!!$#endif
     
     IF ( BTEST(debug_level,3) ) &
          PRINT *, 'finish adjacent_wlt_DB'
@@ -2748,6 +2749,7 @@ CONTAINS
     INTEGER :: idim, step, step_lev, ixyz(dim), ipm, ii, iloc
     INTEGER, PARAMETER :: first_order = 1
 
+!!$    PRINT *, 'in =',du,'wgh_df_DB=',wgh_df_DB
     
     DO jj = 1,MIN(j_in,j_lev)
        step_lev  = 2**(j_mx-j_lev)
@@ -2776,6 +2778,7 @@ CONTAINS
                       IF(order < 3) THEN
                          DO idim = 1,dim
                             du(iloc,idim) = wgh_df_DB(0,ixyz_DB(idim),jj,meth,order,idim)
+!!$                            PRINT *,' du()=',du(iloc,idim),ixyz_DB(idim),jj,meth,order,idim
                          END DO
                       ELSE IF(order == 3) THEN
                          DO idim = 1,dim
@@ -2796,6 +2799,8 @@ CONTAINS
           END DO
        END DO
     END DO
+
+!!$    PRINT *,'out=',du
 
   END SUBROUTINE diff_diag_aux_DB
 

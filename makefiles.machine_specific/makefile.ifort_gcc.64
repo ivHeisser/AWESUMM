@@ -80,8 +80,8 @@ LINKLIB =	-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 #F77FLAGS   =       -w95 -w90 -cm -tpp7 -O1 -Vaxlib -cpp
 #CCFLAG   =	-O3 -unroll3 -tpp7
 
-FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -tpp7 -xW -O3  -Vaxlib -cpp  
-F77FLAGS =	-w95 -w90  -cm -tpp7 -xW -O3  -cpp 
+FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -tpp7 -xW -Vaxlib -O2
+F77FLAGS =	-fpp -w95 -w90  -cm -tpp7 -xW -O3
 CCFLAG   =	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 #
 #unoptimized with debugging

@@ -383,10 +383,10 @@ CONTAINS
 !!$    PRINT *, '-----------------------------------------------------------------------------'
 !!$#endif
 
-#ifdef MULTIPROC    
-    WRITE (*,'("in user_initial_conditions: min/max U:",E12.5,X,E12.5," at",I3)') MINVAL(u), MAXVAL(u), par_rank
-    PAUSE 'terminating'; CALL parallel_finalize; STOP 'in user_initial_conditions: 386'
-#endif
+!!$#ifdef MULTIPROC    
+!!$    WRITE (*,'("in user_initial_conditions: min/max U:",E12.5,X,E12.5," at",I3)') MINVAL(u), MAXVAL(u), par_rank
+!!$    PAUSE 'terminating'; CALL parallel_finalize; STOP 'in user_initial_conditions: 386'
+!!$#endif
 
   END SUBROUTINE user_initial_conditions
 
@@ -750,6 +750,7 @@ CONTAINS
           Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = &
                Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) + d2u(1:Nwlt_lev(jlev,0),i)
        END DO
+
 
        !--Boundary points
        i_p_face(0) = 1

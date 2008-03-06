@@ -265,6 +265,9 @@ CONTAINS
 
   END FUNCTION wgh
 
+  ! ------------------------------------------------------------------------
+  ! this function has problems if compiled with ifort9.1.036 -O3 on 64 bit
+  ! (ipm, i, i_l(idim), i_h(idim), step, prd_DB(idim), nxyz_DB(idim), xx_DB(0:nxyz_DB(idim),idim), h_DB(j,idim), order)
   FUNCTION diff_wgh (k, i, i_l, i_h, istep, i_prd, nx, x, h, order)
     USE precision
     IMPLICIT NONE

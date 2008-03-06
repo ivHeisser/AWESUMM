@@ -411,29 +411,14 @@ CONTAINS
     CALL  write_DB (u, nlocal, 1, ie, j_in) ! moved from inside wlt_diff_DB()
 
 
+    IF( debug_c_diff_fast>=2) CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
+
 !!$#ifdef MULTIPROC
 !!$    ! add nodes which are required for the transform inside the current processor
 !!$    ! (some of these nodes may belong to other processors)
-!!$    WRITE (*,'("=======================================================")')
-!!$    PRINT *, 'before adding neighbours in c_wlt_trns_mask at proc', par_rank
-!!$    CALL count_DB( MAXLIST=list_gho )
-!!$    WRITE (*,'("=======================================================")')
-!!$    trnsf_type = 0             ! from inside wlt_diff_DB()
-!!$    wlt_fmly = MOD(meth,2)     ! from inside wlt_diff_DB()
-!!$    CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)!, TEST=.TRUE.)!, par_rank, par_rank)
-!!$    CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_gho, pos_gho)
-!!$    WRITE (*,'("=======================================================")')
-!!$    PRINT *, 'after adding neighbours in c_wlt_trns_mask at proc', par_rank
-!!$    WRITE (*,'("=======================================================")')
-
-
 !!$    ! the nodes have been already added in init_DB or in adapt_grid
 !!$    ! all what we need is value synchronization
-!!$    var_mask = .TRUE.
 !!$    ! make list and request the required nodes
-!!$    ! (provide the mask which variables are required)
-!!$    CALL make_list_and_request (var_mask, ie, list_sig, j_in)
-!!$    CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
 !!$#endif
     ! ----- the above portion moved inside wlt_diff_DB -----
     
@@ -498,8 +483,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:nwlt,dim) :: duh,d2uh
     INTEGER :: j
     INTEGER :: ibndr
-
-
+    
     !
     !----------------  inverse transform ----------------------
     !
@@ -523,6 +507,7 @@ CONTAINS
        IF(MOD(-ID,10) == 1 .AND. ID < 0) THEN
           CALL diff_diag_aux_DB ( d2u, Nwlt_lev(j,1), j, meth, meth1, 3)
        END IF
+
     END DO
 
   END SUBROUTINE c_diff_diag
@@ -1053,8 +1038,8 @@ CONTAINS
   ! arguments
   ! flag  - 0 = in startup code, 1 in main loop
   !***********************************************************
-#define ADAPT_GRIDDEBUG
-  SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
+!#define ADAPT_GRIDDEBUG
+  SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, ij_adj, &
        adj_type, scl ,new_grid)
     USE precision
     USE share_consts
@@ -1124,8 +1109,19 @@ CONTAINS
        WRITE (DU,'(" ")')
     END IF
 #endif
-
+    
     CALL adjacent_wlt_DB (ij_adj, adj_type, par_rank, par_rank)
+    
+    ! --- WARNING ---
+    ! we might not need synchronization right here
+    ! it could be done after the reconstruction check only
+    ! --- WARNING ---
+#ifdef MULTIPROC
+    ! start from j_mn+1 since j_mn and lower levels has been added anyway
+    CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
+!!$    ! clean nodes marked as from other processors
+!!$    CALL DB_clean_other_proc_nodes
+#endif
 
 
     !CALL DB_PRINT_INFO
@@ -1202,19 +1198,18 @@ CONTAINS
        END DO
     END DO
 
-    
-
-    
+        
 #ifdef MULTIPROC
     ! start from j_mn+1 since j_mn and lower levels has been added anyway in adjacent_DB
     CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
-    ! clean nodes marked as from other processors
-    CALL DB_clean_other_proc_nodes
+!!$    ! clean nodes marked as from other processors
+!!$    CALL DB_clean_other_proc_nodes
 #endif
     
     
     ! indices_tree() will be sweeping through sig list
     ! so, move zero (or old) id from sig_list to ghost
+    ! (for all the processors)
     CALL DB_move_zero_sig_to_gho
     
 
@@ -1266,33 +1261,15 @@ CONTAINS
 #endif
     CALL add_ghost_DB
 #ifdef MULTIPROC
-    CALL add_ghost_DB_parallel_postea
+    CALL add_ghost_DB_parallel_postea ( CLEAN=.FALSE. )
 #endif
-    
-!!$    IF (par_rank.EQ.1) THEN
-!!$       DO proc = 0,0 !0, par_size-1
-!!$          DO j = 1, j_mx
-!!$             DO wlt_type = MIN(j-1,1),2**dim - 1
-!!$                DO face_type = 0, 3**dim - 1
-!!$                   CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list_gho)
-!!$                   IF(ii > 0) THEN
-!!$                      
-!!$                      DO WHILE (is_ok(c_pointer))
-!!$                         CALL DB_get_coordinates_by_pointer (c_pointer,ixyz)
-!!$                         CALL DB_get_id_by_pointer (c_pointer,id)
-!!$                         PRINT *,'ixyz(2,1)',ixyz(2),ixyz(1),'id',id
-!!$
-!!$                         CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_gho)
-!!$                         c_pointer = c_pointer1
-!!$                      END DO
-!!$                      
-!!$                   END IF
-!!$                END DO
-!!$             END DO
-!!$          END DO
-!!$       END DO
-!!$    END IF
-    !CALL DB_PRINT_INFO
+    ! --- WARNING ---
+    ! we might not have to inform others about ghosts and
+    ! the only reason of that is the conformity with serial version
+    ! currently ghosts values will be requested in c_diff_fast
+    ! --- WARNING ---
+
+
 
     CALL indices_DB (par_rank, par_rank)
 
@@ -1328,8 +1305,8 @@ CONTAINS
     ! synchronize ghosts (they may be added to all the lists)
     ! so, search list_all and add required nodes as ghosts
     CALL make_list_and_inform (1, list_all, pos_gho)
-    ! clean nodes marked as from other processors
-    CALL DB_clean_other_proc_nodes
+!!$    ! clean nodes marked as from other processors
+!!$    CALL DB_clean_other_proc_nodes
 #endif
 
 
@@ -1443,10 +1420,10 @@ CONTAINS
     END IF
 
     
-#ifdef MULTIPROC
-    ! clean nodes marked as from other processors
-    CALL DB_clean_other_proc_nodes
-#endif
+!!$#ifdef MULTIPROC
+!!$    ! clean nodes marked as from other processors
+!!$    CALL DB_clean_other_proc_nodes
+!!$#endif
     
     
 
@@ -1535,7 +1512,7 @@ CONTAINS
   !
   ! Initialize new Field data base
   !
-#define INIT_DBDEBUG
+!#define INIT_DBDEBUG
   SUBROUTINE init_DB (nwlt_old_local, nwlt_local, nwltj_old, nwltj, new_grid,&
        j_lev_old, j_lev_a, j_mn_l, j_mx_l, max_nxyz, nxyz_a, IC_from_restart_file)
     USE precision
@@ -2046,7 +2023,7 @@ CONTAINS
        END DO
     END DO
     
-    !------------- ALL face (exernal) points
+    !------------- ALL face (external) points
     DO proc = par_rank, par_rank !0, par_size-1
        DO j = 1, j_mx
           DO face_type = 0, 3**dim - 1
@@ -2214,8 +2191,8 @@ CONTAINS
        END DO LOOP_J
     END IF
 
-    !PRINT *, 'proc=',par_rank,'new_grid=',new_grid
-    ! inform other processors about the status of the grid
+
+    ! synchronize status of the grid
 #ifdef MULTIPROC
     CALL parallel_global_sum (LOGICALOR=new_grid)
 #endif

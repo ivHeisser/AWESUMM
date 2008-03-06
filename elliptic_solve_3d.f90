@@ -139,6 +139,7 @@ CONTAINS
        PRINT *, 'after exactsolver: ||res||=', SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), &
             tmp2, SQRT( tmp3/sumdA_global )
     END IF
+!!$    PAUSE 'at 142'
     
 
 
@@ -158,7 +159,6 @@ CONTAINS
     IF (wlog) WRITE (6,'("Initial error = ", es21.10)') error
     IF (wlog) WRITE (6,'("scl_local = ", es21.10)') scl_local
     IF (wlog) WRITE (6,'("absolute tol = ", es21.10," (stopping criteria)")') tolh
-
 
 
     DO WHILE ( ANY(error > tolh) .AND. k <= 50 )  !Oleg:  I do not like fixing # of iterations
@@ -497,9 +497,10 @@ CONTAINS
           k =k + 100
        END IF
 
-
+!!$       PAUSE 'in Linsolve'
     END DO
     WRITE (6,'(" ")')
+
   END SUBROUTINE Linsolve
   
   SUBROUTINE correction_factor (res_old, res_new, dA_local, w_min, w_max, w_correction, nlocal, ne_local)

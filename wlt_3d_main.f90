@@ -169,7 +169,7 @@ PROGRAM wavelet_transform
        scl_fltwt, &
        tend,cflmax,cflmin,dtwrite,  &
        j_mn, j_mx, &
-       j_filt,ij_adj, adj_type, VERB=(par_rank.EQ.0) )
+       j_filt,ij_adj, adj_type, VERB=.FALSE.)!(par_rank.EQ.0) )
 
   
   ! Read in any input variables needed by the user case module
@@ -192,7 +192,7 @@ PROGRAM wavelet_transform
        scl_fltwt, &
        tend,cflmax,cflmin,dtwrite,  &
        j_mn, j_mx, &
-       j_filt,ij_adj, adj_type, VERB=(par_rank.EQ.0)  )
+       j_filt,ij_adj, adj_type, VERB=.FALSE.)!(par_rank.EQ.0)  )
 
   !
   !check inputs
@@ -607,7 +607,7 @@ PROGRAM wavelet_transform
 
         
         DO i=1,n_var
-           WRITE (*,'("MAXVAL(ABS(u_out(:),",I2,"))=",E12.5)') i, MAXVAL(ABS(u(:,i)))
+           WRITE (*,'("MAXVAL(ABS(u_out(:),",I2,"))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
         END DO
 
 !!$        !        PRINT *, 'error=',MAXVAL(ABS(u-u_ex))
@@ -789,9 +789,9 @@ PROGRAM wavelet_transform
        WRITE (6,'("CPU TIME (USING CPU_TIME) at #0:", es12.5,", sum:",es12.5)') &
        t12, t12_global
 
-#ifdef MULTIPROC
-  pause 'terminating'; CALL parallel_finalize; STOP 'main: 794'
-#endif
+!!$#ifdef MULTIPROC
+!!$  pause 'terminating'; CALL parallel_finalize; STOP 'main: 794'
+!!$#endif
   !*****************************************************************
   !*  End of Adapt wavelet grid to initial conditions section      *
   !*****************************************************************
