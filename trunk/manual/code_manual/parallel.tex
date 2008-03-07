@@ -1,0 +1,107 @@
+\clearpage
+\section{Parallel Processing (under development)}
+\label{subsec:parallel}
+
+Adaptive wavelet based code as well as res2vis visualization tool
+can be run on several processors using MPI library.
+Input/output ideology is the following: if we are using $N$ processors
+we expect to read single .inp file and, if necessary, $N$ .res files.
+The code running on $N$ processors will produce $N$ output files
+(.res, .log, .vtk, or others). An extension will be added to output files
+to indicate the processor number that file has been written by
+(p1, p2, p3, etc).
+A special tool exists to transform
+input/output files from a given number of processors to another.
+
+\subsection{NtoMonP Transformation Tool}
+This tool has been designed to transform
+input/output files from a given number of processors to another,
+for example, the data stored in result files case.001.p0.res, case.001.p1.res,
+case.001.p2.res, case.001.p3.res (created by wavelet based code on four processors)
+could be rearranged by NtoMonP tool into a single .res file as well as into
+any required number of .res files.
+Type \verb|./NtoMonP| for a complete manual.
+Being a parallel code also, NtoMonP tool can be run on several processors.
+It should be noted that it is up to the user to make sure the system has enough
+memory to handle files transformation in case of $N > M$ (e.g. transforming
+multiple files into a single file).
+
+If adaptive wavelet based code is compiled in parallel mode,
+this tool will be also created and can be found in the case directory
+together with the wavelet based code.
+
+
+\subsubsection{Complete manual of NtoMonP}
+
+{\em NOTE: currently NtoMonP tool has to be run on a single processor only !}
+
+
+\begin{verbatim}
+Usage: NtoMonP [-v VERB] [-i IN_NUM] IN_FILE [-o OUT_NUM] [OUT_FILE]
+  -i IN_NUM           input number of files
+  -o OUT_NUM          output number of files
+  -v VERB             read/save_solution verbosity level: 0,1,2
+  IN_FILE             base input filename (without .res extension)
+  OUT_FILE            base output filename (without .res extension)
+Example:
+  NtoMonP -o 3 in out
+    produce files out.p0.res, out.p1.res, out.p2.res from single \
+    input file in.res
+  NtoMonP -i 2 -o 3 in out
+    produce files out.p0.res, out.p1.res, out.p2.res
+    from two input files in.p0.res, in.p1.res
+\end{verbatim}
+
+
+\subsection{Compilation, Execution and Visualization}
+Compilation of the parallel version of the code is quite similar to that of
+the single processor (\ref{subsec:compile}). First of all, MPI library has
+to be installed and the corresponding paths are to be defined in machine
+specific makefiles. An example could be found in makefile.ifort\_icc.32 file.
+The second issue is also related to MPI library. Depending on the
+settings during MPI library compilation underscores may be appended to
+MPI functions names - use \verb|nm| to figure out what exactly is happening
+and set MPIFLAGS respectively. Examine the file parallel.f90 for
+possible values for MPIFLAGS: use flag -DDATABASE\_MPI\_APPEND\_UNDERSCORE
+in order to append an underscore to MPI functions
+(e.g. for the use with pgi compilers) or flag -DDATABASE\_MPI\_APPEND\_UNDERSCORE2
+in order to append second underscore to MPI functions.
+
+To compile parallel version of the code, follow the single processor
+compilation procedure (\ref{subsec:compile}). The only database to be used in
+parallel mode is \verb|db_tree|. An optional parameter \verb|MP|
+has to be defined (to be nonzero), e.g.
+\begin{tabbing}
+  \hspace{12pt} \= gmake CASE=\dots DB=db\_tree MP=many [target],
+\end{tabbing}
+where \verb|[target]| can be \verb|wlt_3d| or \verb|vis| to compile
+parallel versions of wavelet based code or res2vis visualization tool.
+Not providing parameter \verb|MP| will result in a
+single processor code compilation.
+Similarly, a sequential code will be produced for any database except
+\verb|db_tree|.
+
+To execute parallel version of the code, use \verb|mpirun| script provided
+by MPI library, e.g.
+\begin{tabbing}
+  \hspace{12pt} \= mpirun -np N ./c\_wlt\_3d.out input.inp,
+\end{tabbing}
+where \verb|N| is the number of processors to use.
+
+In order to visualize parallel data the visualization tool res2vis (\ref{subsec:res2vis})
+has to be compiled (similarly to the main code compilation, use \verb|db_tree|
+database and define \verb|MP|)
+and executed in parallel (by using \verb|mpirun| script). Check res2vis complete
+manual for details(\ref{subsec:res2vis}).
+
+
+
+\subsection{Parallel Code Structure}
+For simplicity, we keep all the parallel related subroutines in parallel.f90 file.
+Throughout the code, parallel related things are surrounded either by
+\verb|IF(par_size.GT.1)| statement, where \verb|par_size| is a global variable -
+the total number of processors, or by preprocessor statement \verb|#ifdef MULTIPROC|.
+
+
+\subsection{Domain Decomposition}
+\subsection{Load Balancing}

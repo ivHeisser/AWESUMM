@@ -1,0 +1,101 @@
+!************** Variables defining wavelet transfrom and derivative calculations
+! n_prdct - order for predict stage
+! n_updt - order of update stage 
+! n_diff - order of derivative operator
+! j_mx - maxe wavelet level
+! j_mn -min wavelet level
+! j_mn_init - min wavelet level during reading any initial data and intial grid adaptation
+! j_lev - maximum level of resolution 
+! J_full - level below which all grid points are present (not uses defined), for faster derivative calculation              
+! dim - dimensionality of the problem, 2 or 3
+! nbhd - parameter for finding nearest points, used for derivative calculations
+! n_df - the code has n_df+1 families of derivateives (upwind, downwind, central) * (low and high order) 
+!        low order is used for V-cycle in elliptic solver
+! mxyz(3) - # of points on the coarsest level in corresponding directions
+! nxyz(3) - # of points at the finest level at coresponding directions
+! prd(3) - 0 - non-periodic, 1 -periodic - in corresponding directions
+! grid(3) - 0 -uniform grid, 1 - non-uniform grid in correspondign directions
+! n_assym_**** - maximum assymetry allowed in the interpolation stencil for inner points 
+!               ( used to reduce order of near boundary wlts)
+! n_assym_****_bnd - maximum assymetry allowed in the interpolation stencil for boundary points
+!                   ( used to reduce order of boundary wlts)
+! nd_assym_*** - the same for derivative calcualtion
+! upwind, downwind - vectors of dimension n_df+1 that define derivative operators, i.e. upwind and downwind biased 
+! ibnd - defines the order of the boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax), e.g. 132465
+! nbnd - # of points on each boundary
+! ibc - denotes wheter boundary algebraic or evolution type (not in use curently)
+! xyzlimits(2,3)  - x,y,z domain min-max limits
+! xyzzone(2,3)  - x, y, z, min-max limits where grid refinement is allowed, 
+!                 outside of this zone the gird is uniform set to j_mn level.
+! j_mx maxe wavelet level
+! j_mn min wavelet level
+! j_init min wavelet level during reading any initial data and intial grid adaptation
+! j_tree_root - OPTIONAL: level of the tree roots for db_tree
+!*********************************************************
+MODULE wlt_vars
+  USE precision
+! Lines starting with !$ are only compiled if for openMP
+!$  USE OMP_LIB
+  PUBLIC
+  INTEGER :: n_diff
+  INTEGER :: j_lev, j_full, j_mn, j_mx, j_tree_root !, j_full_inside
+  INTEGER :: j_mn_init  ! serves as j_mn during grid adaptation for initial conditions
+  INTEGER :: j_mn_evol  ! serves as j_mn during time evolution 
+  INTEGER :: j_lev_init ! initial level of resolution to start grid adaptation during IC 
+  INTEGER :: j_mx_adj   ! to limit the level if we start from DATA file or 
+  !                     ! use fixed resolution IC with j_IC
+
+  INTEGER ::  dim
+  INTEGER, PARAMETER ::  nbhd = 1, n_df = 5, n_wlt_fmly = 1, n_trnsf_type = 1
+  INTEGER, DIMENSION(0:n_wlt_fmly) :: n_prdct, n_updt
+  INTEGER                          :: maxval_n_prdct, maxval_n_updt !defined as maxval(n_prdct),maxval(n_updt) in io_3d:read_input()
+  INTEGER, DIMENSION(3) :: mxyz, prd, grid     ! Oleg: dimensionality should not be hardwired
+  INTEGER, DIMENSION(0:n_wlt_fmly,0:n_trnsf_type) ::  n_assym_prdct, n_assym_updt,n_assym_prdct_bnd,n_assym_updt_bnd
+  INTEGER, DIMENSION(0:n_df) ::  nd_assym, nd_assym_bnd, nd2_assym, nd2_assym_bnd
+  INTEGER, DIMENSION(0:n_df) ::  upwind = (/0,0,1,1,0,0/), downwind = (/0,0,0,0,1,1/) !Note if upwind=1, downwind=0 or vise versa
+  INTEGER, DIMENSION(0:n_wlt_fmly) ::  wlt_upwind = (/0,0/), wlt_downwind = (/0,0/) !Note if upwind=1, downwind=0 or vise versa
+  LOGICAL :: BNDzone
+  ! OLEG: need to make flexible dimension and not hardwired
+  INTEGER , DIMENSION(6)::  ibnd, nbnd, ibc   ! Oleg: dimensionality should not be hardwired
+  REAL (pr)  :: eps      ! threshold epsilon   
+  REAL (pr)  :: eps_expl ! threshold epsilon for explicit wavelet filtering 
+  REAL (pr), DIMENSION (:), ALLOCATABLE :: scaleCoeff
+  REAL (pr), DIMENSION (2,3) :: xyzlimits,xyzzone     ! Oleg: dimensionality should not be hardwired
+  !--------------------------------------------------------
+                                                 ! LOW_ORDER flag is now input at run time to match old functionality
+  INTEGER, PARAMETER :: LOW_ORDER  = 0           ! FLAG - low order wavelet trnsform and derivative order (0 or 1)
+  INTEGER, PARAMETER :: HIGH_ORDER = 1           ! FLAG - high order wavelet trnsform and derivative order
+  INTEGER, PARAMETER :: WLT_TRNS_FWD = 1         ! FLAG forward wlt transform
+  INTEGER, PARAMETER :: WLT_TRNS_INV = -1        ! FLAG inverse wlt transform
+  INTEGER, PARAMETER :: WLT_TRNS_INV_wGHOST = -2 ! FLAG inverse wlt transform using ghost points
+  !-------------------------------------------------------- 
+  INTEGER, PARAMETER :: DB_TYPE_WRK = 1,           & ! define DB type wrk
+                        DB_TYPE_LINES = 2,         & ! define DB type lines
+                        DB_TYPE_TREE_C = 3,        & ! define DB type tree based on C/C++
+                        DB_TYPE_TREE_F = 4,        & ! define DB type tree basedon FORTRAN
+                        DB_TYPE_TREE_F_VIRTUAL = 5   ! define DB type virtual tree based on FORTRAN
+ !-------------------------------------------------------- 
+  INTEGER, PARAMETER :: INTERNAL = 1, NORMAL = 0     ! wavelet transfer type
+  !------------------- need to be moved out to wavelet_3d_wrk, but fft does not work
+  INTEGER, PUBLIC ::  jd
+  INTEGER, DIMENSION(3), PUBLIC :: nxyz
+  ! ----------- variables common to all DBs ------------------------------------
+  INTEGER, DIMENSION (:,:), ALLOCATABLE, PUBLIC :: Nwlt_lev ! used in all DBs
+                                                       ! Nwlt_lev(j,0) - # of internal points on level j and below  
+                                                       ! Nwlt_lev(j,1) - # of all (internal and boundary) points on level j and below 
+  INTEGER, PUBLIC :: face_type_internal                ! # for internal face_type
+    ! parameters used in calling c_wlt_trns_mask
+  LOGICAL, PARAMETER, PUBLIC :: DO_UPDATE_DB_FROM_U = .TRUE. 
+  LOGICAL, PARAMETER, PUBLIC :: DO_UPDATE_U_FROM_DB = .TRUE.
+  LOGICAL, PARAMETER, PUBLIC :: DO_NOT_UPDATE_DB_FROM_U = .FALSE. 
+  LOGICAL, PARAMETER, PUBLIC :: DO_NOT_UPDATE_U_FROM_DB = .FALSE.
+  REAL (pr), DIMENSION (:,:), ALLOCATABLE, PUBLIC :: h
+  REAL (pr), DIMENSION (:,:), ALLOCATABLE, PUBLIC :: xx
+  !--- variables used by add_nodes
+  INTEGER :: n_add_nodes
+  INTEGER, DIMENSION(:,:), ALLOCATABLE :: ixyz_add_nodes
+
+  INTEGER, DIMENSION (:), ALLOCATABLE :: lv_intrnl
+  INTEGER, DIMENSION (:,:,:), ALLOCATABLE :: lv_bnd
+
+END MODULE wlt_vars
