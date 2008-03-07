@@ -115,8 +115,10 @@ CONTAINS
     IF( dim >= 2 ) WRITE (u_variable_names(2), u_variable_names_fmt) 'Velocity_v_@t  '
     IF( dim >= 3 ) WRITE (u_variable_names(3), u_variable_names_fmt) 'Velocity_w_@t  '
     WRITE (u_variable_names(n_var_pressure), u_variable_names_fmt) 'Pressure  '
+    IF( n_var_mask /= 0 ) WRITE (u_variable_names(n_var_mask), u_variable_names_fmt) 'obstacle_@t  '
     IF( adaptMagVort .OR. saveMagVort) WRITE (u_variable_names(n_var_modvort), u_variable_names_fmt) '|Wij|  '
     IF( adaptNormS .OR. saveNormS)   WRITE (u_variable_names(n_var_modSij), u_variable_names_fmt)  '|Sij|  '
+
     !
     ! setup logical variable mapping arrays
     ! This defined which variables are used for adaptation, Which need to be interpololated to the new grid at 
@@ -127,11 +129,13 @@ CONTAINS
     ! setup which components we will base grid adaptation on.
     ! Adapt on the 3 velocity components
     !
-    n_var_adapt(1:dim,0) = .TRUE. !--Initially adapt on integrated variables at first time level
+    n_var_adapt = .FALSE. !--Initially adapt on integrated variables at first time level
+    n_var_adapt(n_var_mask,0) = .TRUE.
+
     !eventually adapt to mdl variables    n_var_adapt(1:dim+2,1) = .TRUE. !--After first time step adapt on  velocity and Ilm and Imm
 
     n_var_adapt(1:dim,1) = .TRUE. !--After first time step adapt on  velocity
-    n_var_adapt(n_var_mask,:) = .TRUE. !--Adapt on mask
+    n_var_adapt(n_var_mask,1) = .TRUE. !--Adapt on mask
 
     IF( adaptMagVort ) n_var_adapt(n_var_modvort,1)  = .TRUE.
     IF( adaptNormS )   n_var_adapt(n_var_modSij,1 )  = .TRUE.
@@ -164,7 +168,7 @@ CONTAINS
     !
     ! setup which variables we will save the solution
     !
-    n_var_save(1:n_var_pressure) = .TRUE. ! save all for restarting code
+    n_var_save(1:n_var_mask) = .TRUE. ! save all for restarting code
 
     IF( saveMagVort ) n_var_save(n_var_modvort)  = .TRUE.
     IF( saveNormS )   n_var_save(n_var_modSij)  = .TRUE.
@@ -272,7 +276,11 @@ CONTAINS
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
 
-    INTEGER :: i !TEST
+    INTEGER :: i,ie !TEST
+
+    INTEGER, DIMENSION(1) :: SEED
+    REAL (pr) ::   Uprime=1.0e-3_pr
+    REAL (pr) ::   Umean,U2mean
 
 	!add or overtise teh values in the fileds
     IF (IC_restart ) THEN !in the case of restart
@@ -284,7 +292,18 @@ CONTAINS
        !u(:,n_var_pressure) = 1.0_pr
     ELSE !initialization from random field
 !!$       CALL randspecU(iter)
-       u = 1.0e-10_pr
+       SEED(1) = 54321
+       CALL RANDOM_SEED(PUT=SEED(1:1))
+       U2mean = 0.0_pr
+       DO ie = 1,dim
+          DO i=1,nwlt
+             CALL RANDOM_NUMBER(u(i,ie))
+          END DO
+          Umean = SUM(u(:,ie)*dA)/sumdA 
+          u(:,ie) = u(:,ie) - Umean
+          U2mean = U2mean+SUM(u(:,ie)**2*dA)/sumdA 
+       END DO
+       u(:,1:dim) = Uprime/SQRT(U2mean/3.0_pr)*u(:,1:dim)
     END IF
 
   END SUBROUTINE user_initial_conditions
@@ -559,7 +578,7 @@ CONTAINS
     REAL (pr), DIMENSION (ng), INTENT(IN) :: p
     REAL (pr), DIMENSION (n) :: user_rhs
 
-    INTEGER :: ie, shift, i
+    INTEGER :: ie, ie1, shift, i
     INTEGER, PARAMETER :: meth=1
     REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ng,dim)     :: dp
@@ -576,27 +595,15 @@ CONTAINS
     !PRINT *,'user_rhs MINMAX(du) ', MINVAL( du), MAXVAL(du)
 
     !--Form right hand side of Navier-Stokes equations
-    IF (dim==2) THEN
-       PRINT *,'Dim=2 not yet supported in this case...Exiting...'
-       STOP
-       DO ie = 1, 2
-          shift=(ie-1)*ng
-          !CALL c_diff_fast(u_integrated(shift+1:shift+ng), du, d2u, j_lev, ng, 1, 11, 1, 1, 1)
-          user_rhs(shift+1:shift+ng) = - (u_integrated(:,1)+Umn(1))*du(ie,:,1) - &
-               (u_integrated(:,2)+Umn(2))*du(ie,:,2) + nu*SUM(d2u(ie,:,:),2) - dp(:,ie) 
+    DO ie = 1, dim
+       shift=(ie-1)*ng
+       user_rhs(shift+1:shift+ng) = nu*SUM(d2u(ie,:,:),2) - dp(:,ie) 
+       DO ie1 = 1,dim
+          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - (u_integrated(:,ie1)+Umn(ie1))*du(ie,:,ie1) 
        END DO
-    ELSE IF (dim==3) THEN
-       DO ie = 1, 3
-          shift=(ie-1)*ng
-          !CALL c_diff_fast(u_integrated(shift+1:shift+ng), du, d2u, j_lev, nwlt, 1, 11, 1, 1, 1)
-          user_rhs(shift+1:shift+ng) = - (u_integrated(:,1)+Umn(1))*du(ie,:,1) - (u_integrated(:,2)+Umn(2))*du(ie,:,2) - &
-               (u_integrated(:,3)+Umn(3))*du(ie,:,3) &
-               + nu*SUM(d2u(ie,:,:),2) - dp(:,ie) 
-       END DO
+    END DO
 
-       IF(sgsmodel /= 0) CALL SGS_rhs (user_rhs, u_integrated, du, d2u)
-
-    END IF
+    IF(sgsmodel /= 0) CALL SGS_rhs (user_rhs, u_integrated, du, d2u)
 
     IF(imask_obstacle) THEN
        DO ie = 1, dim
@@ -621,7 +628,7 @@ CONTAINS
     REAL (pr), DIMENSION (ng,ne) :: u, u_prev
     REAL (pr), DIMENSION (n) :: user_Drhs
 
-    INTEGER :: ie, shift
+    INTEGER :: ie, ie1, shift
     REAL (pr), DIMENSION (2*ne,ng,dim) :: du  ! 1st derivatives for u (in du(1:ne,:,:)) and u_prev_timestep (in du(ne+1:2*ne,:,:))
     REAL (pr), DIMENSION (ne  ,ng,dim) :: d2u ! 2nd derivatives for u 
     REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
@@ -658,36 +665,19 @@ CONTAINS
     !CALL c_diff_fast_db(du_b, du_b, j_lev, ng, meth, 10, ne, 1, ne) !find 1st derivative u_b
 
     !--Form right hand side of Navier--Stokes equations
-    IF (dim==2) THEN
-       DO ie = 1, 2
-          shift=(ie-1)*ng
-
-          !CALL c_diff_fast(u(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 11, 1, 1, 1)
-          user_Drhs(shift+1:shift+ng) = - (u_prev(:,1)+Umn(1))*du(ie,:,1) - &
-               (u_prev(:,2)+Umn(2))*du(ie,:,2) + &
-               nu*SUM(d2u(ie,:,:),2)
-
-          !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
-          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - u(:,1)*du(ne+ie,:,1) - u(:,2)*du(ne+ie,:,2)
+    DO ie = 1, dim
+       shift=(ie-1)*ng
+       
+       user_Drhs(shift+1:shift+ng) =  nu*SUM(d2u(ie,:,:),2)
+       DO ie1 = 1, dim
+          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - (u_prev(:,ie1)+Umn(ie1))*du(ie,:,ie1) & 
+                                                                    - u(:,ie1)*du(ne+ie,:,ie1) 
        END DO
-    ELSE IF (dim==3) THEN
-       DO ie = 1, 3
-          shift=(ie-1)*ng
-
-          !CALL c_diff_fast(u(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 11, 1, 1, 1)
-          user_Drhs(shift+1:shift+ng) = - (u_prev(:,1)+Umn(1))*du(ie,:,1) - &
-               (u_prev(:,2)+Umn(2))*du(ie,:,2) &
-               - (u_prev(:,3)+Umn(3))*du(ie,:,3) + nu*SUM(d2u(ie,:,:),2)
-
-          !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
-          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - u(:,1)*du(ne+ie,:,1) - u(:,2)*du(ne+ie,:,2) &
-               - u(:,3)*du(ne+ie,:,3) 
-       END DO
+    END DO
        
 
-       IF(sgsmodel /= 0) CALL SGS_Drhs (user_Drhs, u, u_prev, du, d2u, meth)
+    IF(sgsmodel /= 0) CALL SGS_Drhs (user_Drhs, u, u_prev, du, d2u, meth)
 
-    END IF
 
     IF(imask_obstacle) THEN
        DO ie = 1, dim
@@ -709,7 +699,7 @@ CONTAINS
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (n) :: user_Drhs_diag
 
-    INTEGER :: ie, shift,shiftIlm,shiftImm
+    INTEGER :: ie, ie1, shift,shiftIlm,shiftImm
     REAL (pr), DIMENSION (ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ne,ng,dim) :: du_prev_timestep
     REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
@@ -723,32 +713,15 @@ CONTAINS
     CALL c_diff_diag(du, d2u, j_lev, ng, meth, meth, 11)
 
     !--Form right hand side of Navier--Stokes equations
-    IF (dim==2) THEN
-       DO ie = 1, 2
-          shift=(ie-1)*ng
-
-          !CALL c_diff_diag(u(shift+1:shift+ng), du, d2u, j_lev, ng, meth, meth, 11)
-          user_Drhs_diag(shift+1:shift+ng) = - (u_prev_timestep(1:ng)+Umn(1))*du(:,1) -&
-               (u_prev_timestep(ng+1:2*ng)+Umn(2))*du(:,2) + nu*SUM(d2u,2)
-
-          !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
-          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie,:,ie)
+    DO ie = 1, dim
+       shift=(ie-1)*ng
+       user_Drhs_diag(shift+1:shift+ng) = nu*SUM(d2u,2) - du_prev_timestep(ie,:,ie)
+       DO ie1 = 1, dim
+          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - (u_prev_timestep(1:ng)+Umn(ie1))*du(:,ie1)
        END DO
-    ELSE IF (dim==3) THEN
-       DO ie = 1, 3
-          shift=(ie-1)*ng
-          !PRINT *,'CAlling c_diff_diag from user_Drhs_diag()'
-          !CALL c_diff_diag(u(shift+1:shift+ng), du, d2u, j_lev, ng, meth, meth, 11)
-          user_Drhs_diag(shift+1:shift+ng) = - (u_prev_timestep(1:ng)+Umn(1))*du(:,1) -&
-               (u_prev_timestep(ng+1:2*ng)+Umn(2))*du(:,2) - &
-               (u_prev_timestep(2*ng+1:3*ng)+Umn(3))*du(:,3) + nu*SUM(d2u,2)
-
-          !CALL c_diff_fast(u_prev_timestep(shift+1:shift+ng), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
-          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie,:,ie)
-
-       END DO
-       IF(sgsmodel /= 0) CALL SGS_Drhs_diag (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
-    END IF
+    END DO
+    
+    IF(sgsmodel /= 0) CALL SGS_Drhs_diag (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
 
     IF(imask_obstacle) THEN
        DO ie = 1, dim
@@ -797,39 +770,53 @@ CONTAINS
     REAL (pr), DIMENSION (1:nwlt) :: Smod 
     REAL (pr) :: resolved_diss_av, KE_av, Cf0
     REAL (pr) :: lambda, uprime, duprime, Ret, t_eddy_turnover, eta
-	REAL (pr), DIMENSION (nwlt,2) :: utst
+    REAL (pr), DIMENSION (nwlt,2) :: utst
     REAL (pr), DIMENSION (1:nwlt,dim) :: dv, d2v
+    !================= OBSTACLE ====================
+    REAL (pr)                       :: drag, lift
+    REAL (pr), DIMENSION (dim)      :: force
+    !==============================================
     
     !USER may define additional statistics ouutput here.
 
-    Smod = 0.0_pr
-    DO idim = 1,dim
-       Smod = Smod+u(:,idim)**2
-    END DO
-    uprime =SQRT(SUM( dA*Smod)/sumdA/3.0_pr)
-    KE_av = 0.5_pr*SUM( dA*Smod)/sumdA
-
-    CALL Sij( u(1:nwlt,1:dim) ,nwlt, S_ij(:,1:6), Smod, .FALSE. )
-    !S_ij=1.0_pr
-
-    resolved_diss_av = SUM( dA*nu* Smod**2 )/sumdA
-    Smod = 0.0_pr
-    DO idim = 1,dim
-       Smod = Smod+S_ij(:,idim)**2
-    END DO
-    duprime =SQRT(SUM( dA*Smod)/sumdA/3.0_pr)
-    lambda = uprime/duprime
-    Ret = uprime * lambda / nu
-    t_eddy_turnover = uprime**2/resolved_diss_av
-    eta = (nu**3/resolved_diss_av)**0.25_pr
-    Cf0= 0.5*resolved_diss_av/KE_av
     WRITE(*,'(" ")')
     WRITE(*,'("****************** Turbulence Statistics on the Fly *******************")')
-    WRITE(*,'("*  Re_taylor=",E12.5," eta/h=",E12.5,25x," *")') &
-                  Ret,eta/maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr))
-    WRITE(*,'("*  t_eddy_turnover=",E12.5," t=",E12.5,23x," *")') &
-                  t_eddy_turnover,t
-    WRITE(*,'("*  <DISS>=",E12.5," <KE>=",E12.5," <Cf>=",E12.5,12x,"*")') resolved_diss_av, KE_av, Cf0
+
+!!$    Smod = 0.0_pr
+!!$    DO idim = 1,dim
+!!$       Smod = Smod+u(:,idim)**2
+!!$    END DO
+!!$    uprime =SQRT(SUM( dA*Smod)/sumdA/3.0_pr)
+!!$    KE_av = 0.5_pr*SUM( dA*Smod)/sumdA
+!!$
+!!$    CALL Sij( u(1:nwlt,1:dim) ,nwlt, S_ij(:,1:6), Smod, .FALSE. )
+!!$    !S_ij=1.0_pr
+!!$
+!!$    resolved_diss_av = SUM( dA*nu* Smod**2 )/sumdA
+!!$    Smod = 0.0_pr
+!!$    DO idim = 1,dim
+!!$       Smod = Smod+S_ij(:,idim)**2
+!!$    END DO
+!!$    duprime =SQRT(SUM( dA*Smod)/sumdA/3.0_pr)
+!!$    lambda = uprime/duprime
+!!$    Ret = uprime * lambda / nu
+!!$    t_eddy_turnover = uprime**2/resolved_diss_av
+!!$    eta = (nu**3/resolved_diss_av)**0.25_pr
+!!$    Cf0= 0.5*resolved_diss_av/KE_av
+!!$    WRITE(*,'("*  Re_taylor=",E12.5," eta/h=",E12.5,25x," *")') &
+!!$                  Ret,eta/maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr))
+!!$    WRITE(*,'("*  t_eddy_turnover=",E12.5," t=",E12.5,23x," *")') &
+!!$                  t_eddy_turnover,t
+!!$    WRITE(*,'("*  <DISS>=",E12.5," <KE>=",E12.5," <Cf>=",E12.5,12x,"*")') resolved_diss_av, KE_av, Cf0
+
+    IF (imask_obstacle) THEN !--Calculate force
+       CALL user_cal_force (u(:,1:dim), nwlt, t, force, drag, lift)
+       WRITE (6,'("Drag = ", es9.2, 1x, "Lift = ", es9.2)') drag, lift
+       OPEN  (11, FILE = 'results/'//TRIM(file_gen)//'_drag', FORM='formatted', STATUS='old', POSITION='append')
+       WRITE (11,'(3(es15.8,1x))') t, drag, lift
+       CLOSE (11)
+    END IF
+
     WRITE(*,'("***********************************************************************")')
     WRITE(*,'(" ")')
 
@@ -846,13 +833,21 @@ CONTAINS
     REAL (pr), DIMENSION (dim), INTENT (INOUT) :: force
     REAL (pr), INTENT (OUT) :: drag, lift
     REAL (pr), DIMENSION (n,dim) :: u
+    REAL (pr) :: A
+
+    IF(dim == 3) THEN
+       A = pi * R_obst**2
+    ELSE IF(dim == 2) THEN
+       A = 2.0_pr* R_obst
+    ELSE
+       A = 1.0_pr
+    END IF
    
     DO ie = 1, dim
-       force(ie) = SUM(penal/eta_chi*(u(:,ie)+Umn(ie))*dA) / (0.5_pr * pi*R_obst**2 * SUM(Umn**2))
+       force(ie) = SUM(penal/eta_chi*(u(:,ie)+Umn(ie))*dA) / (0.5_pr * A * SUM(Umn(1:dim)**2))
     END DO
 
     drag = force(1) ; lift = force(2)
-    WRITE(6,'("drag = ", es11.4,1x,"lift = ",es11.4)') drag, lift
     
   END SUBROUTINE user_cal_force
 

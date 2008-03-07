@@ -14,7 +14,7 @@
 #------------------------------------------------------------------#
 
 file_gen = 'CVS0.1_Nu0.09.db_tree.'
-dimension = 3		#  dim (2,3), # of dimensions
+dimension = 2		#  dim (2,3), # of dimensions
 IC_restart = F          	#  ICrestart
 IC_restart_station = 0             #  it_start, restart file number to use (NOT iteration!)
 IC_from_file = F    # Do a new run with IC from a restart file
@@ -35,18 +35,18 @@ coord_max =  7.5,  7.5,  7.5   	#  XMAX, YMAX, ZMAX, etc
 coord_zone_min = -10, -10, -10,  # XMINzone, etc
 coord_zone_max = 10e+00 , 10e+00 , 10e+00 ,	# XMAXzone, etc
 
-eps_init = 0.2e-0  	#  (1.5 they match first adapt) EPS used to adapt initial grid  
-eps_run =  0.2e-0  	#  EPS used in run  
+eps_init = 1.0e-2  	#  (1.5 they match first adapt) EPS used to adapt initial grid  
+eps_run =  1.0e-2  	#  EPS used in run  
 eps_adapt_steps =  2    # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
-eps_expl = 0.1e-0         # eps_expl - threshold sed for explicit filtering
+eps_expl = 1.0e-2         # eps_expl - threshold sed for explicit filtering
 Scale_Meth = 3             	# (3) Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
 scaleCoeff = 1 1 1 1 1 1 1 1
 j_mn_init = 2             	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 5                  #  force j_lev == j_lev_init when initializing
-j_IC = 4             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
+j_lev_init = 4                  #  force j_lev == j_lev_init when initializing
+j_IC = 5             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_MN = 2             	#  J_MN
-J_MX = 5             	#  J_MX
+J_MX = 8             	#  J_MX
 J_FILT = 20            	#  J_FILT
 
 M_vector = 8,8,8	#  Mx, My, Mz 
@@ -72,10 +72,10 @@ time_integration_method = 2 # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 t_begin = 0.0000    	#  tbeg  0.2500000e+00
 t_end =   2.0        	#  tend  0.2600000e+00
 dt = 5.0000000e-04 	    #  dt
-dtmax = 1.0000000e-02 	#  dtmax
+dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-03 #  dtwrite 1.0000000e-02 
-t_adapt = 2.0e+4        # when t > t_adapt use an adaptive time step if possible
+t_adapt = 0.0e+4        # when t > t_adapt use an adaptive time step if possible
 
 # cfl = 1.0000000e-00 	#  cfl
 cflmax = 1.0000000e-00 	#  cflmax
@@ -190,6 +190,9 @@ tensorial_filt = F      # if .TRUE. uses tensorial filter for comparison with li
 adaptMagVort = F    # Adapt on the magnitude of vorticity
 adaptNormS   = F    # Adapt on the L2 of Sij
 adaptMagVel  = F    # Adapt on the magnitude of velocity
+
+saveMagVort = T    # Save the magnitude of vorticity
+saveNormS   = T    # Save the L2 of Sij
 
 #-------------- Smagorinsky-based model ------
 
