@@ -169,7 +169,7 @@ PROGRAM wavelet_transform
        scl_fltwt, &
        tend,cflmax,cflmin,dtwrite,  &
        j_mn, j_mx, &
-       j_filt,ij_adj, adj_type, VERB=.FALSE.)!(par_rank.EQ.0) )
+       j_filt,ij_adj, adj_type, VERB=(par_rank.EQ.0) )
 
   
   ! Read in any input variables needed by the user case module
@@ -192,7 +192,7 @@ PROGRAM wavelet_transform
        scl_fltwt, &
        tend,cflmax,cflmin,dtwrite,  &
        j_mn, j_mx, &
-       j_filt,ij_adj, adj_type, VERB=.FALSE.)!(par_rank.EQ.0)  )
+       j_filt,ij_adj, adj_type, VERB=(par_rank.EQ.0) )
 
   !
   !check inputs
@@ -214,7 +214,7 @@ PROGRAM wavelet_transform
      CALL hyper_setup(0)
   END IF
 
-  CALL user_setup_pde
+  CALL user_setup_pde( VERB=(par_rank.EQ.0) )
 
   IF(sgsmodel /=0) THEN
      CALL SGS_setup(1)

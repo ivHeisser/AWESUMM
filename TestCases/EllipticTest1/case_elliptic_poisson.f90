@@ -57,14 +57,21 @@ CONTAINS
   !
   !
   !
-  SUBROUTINE  user_setup_pde () 
+  SUBROUTINE  user_setup_pde ( VERB ) 
     IMPLICIT NONE
+    LOGICAL, OPTIONAL :: VERB         ! print debug info
+    LOGICAL :: do_verb
     INTEGER :: i
-
-    PRINT * ,''
-    PRINT *, '**********************Setting up PDE*****************'
-    PRINT * ,'CASE Elliptic '
-    PRINT *, '*****************************************************'
+    
+    do_verb = .TRUE.
+    IF (PRESENT(VERB)) do_verb = VERB
+    
+    IF (do_verb) THEN
+       PRINT * ,''
+       PRINT *, '**********************Setting up PDE*****************'
+       PRINT * ,'CASE Elliptic '
+       PRINT *, '*****************************************************'
+    END IF
 
     n_integrated = 1 ! dim
     n_time_levels = 1  !--# time levels
@@ -161,16 +168,18 @@ CONTAINS
     ALLOCATE ( scaleCoeff(1:n_var), Umn(1:n_var) )
     scaleCoeff = 1.0_pr
 
-    PRINT *, 'n_integrated = ',n_integrated 
-    PRINT *, 'n_time_levels = ',n_time_levels
-    PRINT *, 'n_var_time_levels = ',n_var_time_levels 
-    PRINT *, 'n_var = ',n_var 
-    PRINT *, 'n_var_exact = ',n_var_exact 
-    PRINT *, '*******************Variable Names*******************'
-    DO i = 1,n_var
-       WRITE (*, u_variable_names_fmt) u_variable_names(i)
-    END DO
-    PRINT *, '****************************************************'
+    IF (do_verb) THEN
+       PRINT *, 'n_integrated = ',n_integrated 
+       PRINT *, 'n_time_levels = ',n_time_levels
+       PRINT *, 'n_var_time_levels = ',n_var_time_levels 
+       PRINT *, 'n_var = ',n_var 
+       PRINT *, 'n_var_exact = ',n_var_exact 
+       PRINT *, '*******************Variable Names*******************'
+       DO i = 1,n_var
+          WRITE (*, u_variable_names_fmt) u_variable_names(i)
+       END DO
+       PRINT *, '****************************************************'
+    END IF
 
   END SUBROUTINE  user_setup_pde
 

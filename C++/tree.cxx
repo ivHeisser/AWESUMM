@@ -255,15 +255,18 @@ Forest::Forest (const int* const x,
   trees = new Tree* [number_of_trees];               /* populate the forest */
   for (int si=0; si<number_of_trees; si++)
     {  
-      //Node *a = new Node (significant_id, DIM_NUM, coord);   // create significant root
-      Node *a = new Node (intermediate_id, DIM_NUM, coord);  // tree root
       
+      Node *a = new Node (intermediate_id, DIM_NUM, coord);  // tree root      
       int a_proc = par_rank;                                 // set processor number to
       if (par_size > 1) a_proc = procs[si];                  //  which the root belongs
       
-      set_type_level ( a, a_proc );
-      //f_sig.tlp_node_include_b (a);                          // include it into tlp system
+//       if (!g->par_rank) {
+// 	printf ("### tree %d: [ ",si+1);
+// 	for ( i=0; i<DIM_NUM; ++i) printf ("%d ",coord[i]);
+// 	printf ("] \t-> proc %d\n",a_proc);
+//       }
       
+      set_type_level ( a, a_proc );
       a->set_value_vector (VAL_NUM, VAL_NUM_I);
       trees[si] = new Tree (a,x_space,g,this,mm,a_proc);  // grow tree from that root
       
@@ -275,7 +278,7 @@ Forest::Forest (const int* const x,
       for ( i=0; i<DIM_NUM-1; i++) {                     // upgrade the highest bits
 	if (coord[i] == x_space * (x[i]+1-PERIODIC[i]) ) {
 	  coord[i] = 0;
-	coord[i+1] += x_space;
+	  coord[i+1] += x_space;
 	}
       }
     }
@@ -286,14 +289,16 @@ Forest::Forest (const int* const x,
     zero_val[i] = 0;
 
 #ifdef EBUG_SAFE
-  int jjj;
-  printf ("#  Forest has been initialized with %d trees on [ ",number_of_trees);
-  for ( jjj=0; jjj<DIM_NUM; ++jjj) printf ("%d ", x[jjj]+1-PERIODIC[jjj]); printf ("] grid:\n");
-  printf ("#  J_TREE = %d, J_MAX = %d\n", J_TREE, J_MAX);
-  printf ("#  FINEST_MESH = [ ");
-  for ( jjj=0; jjj<DIM_NUM; ++jjj) printf ("%d ", FINEST_MESH[jjj]); printf ("]\n");
-  printf ("#  PERIODIC = [ ");
-  for ( jjj=0; jjj<DIM_NUM; ++jjj) printf ("%d ", PERIODIC[jjj]); printf ("]\n");
+  if (!g->par_rank) {
+    int jjj;
+    printf ("#  Forest has been initialized with %d trees on [ ",number_of_trees);
+    for ( jjj=0; jjj<DIM_NUM; ++jjj) printf ("%d ", x[jjj]+1-PERIODIC[jjj]); printf ("] grid:\n");
+    printf ("#  J_TREE = %d, J_MAX = %d\n", J_TREE, J_MAX);
+    printf ("#  FINEST_MESH = [ ");
+    for ( jjj=0; jjj<DIM_NUM; ++jjj) printf ("%d ", FINEST_MESH[jjj]); printf ("]\n");
+    printf ("#  PERIODIC = [ ");
+    for ( jjj=0; jjj<DIM_NUM; ++jjj) printf ("%d ", PERIODIC[jjj]); printf ("]\n");
+  }
 #endif
 }
 
