@@ -772,14 +772,14 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt,1:dim), INTENT (IN) :: u
   END SUBROUTINE user_stats
 
-  SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift, itype)
+  SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift)
     !--Calculates drag and lift on obstacle using penalization formula
     USE precision
     USE pde
     USE share_vars
     USE share_consts
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: itype, n
+    INTEGER, INTENT (IN) :: n
     REAL (pr), INTENT (IN) :: t_local
     REAL (pr), DIMENSION (dim), INTENT (INOUT) :: force
     REAL (pr), INTENT (OUT) :: drag, lift

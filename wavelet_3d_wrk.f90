@@ -2824,7 +2824,7 @@ CONTAINS
        DO j=1,j_lev
           PRINT *,'j=',j,'lv(j)=',lv(j),'Nwlt_lev(j,0:1)=',Nwlt_lev(j,0:1)
        END DO
-       PRINT *, 'ERROR: j_full=', j_full, 'j_full_tmp=',j_full_tmp
+       PRINT *, 'WARNING: j_full=', j_full, 'j_full_tmp=',j_full_tmp
        !PAUSE !STOP
     END IF
     ! ----------------------------------

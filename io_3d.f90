@@ -1395,8 +1395,8 @@ CONTAINS
     call input_logical ('Zero_Mean',zero_mean,'stop', &
          '  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing')
 
-    call input_real ('eta',eta,'stop', &
-         ' eta ')
+    call input_real ('eta_chi',eta_chi,'stop', &
+         ' eta_chi ')
 
     call input_logical ('GMRESflag',GMRESflag,'stop', &
          ' GMRESflag')
@@ -1436,9 +1436,6 @@ CONTAINS
 
     call input_real ('W_max',w_max ,'stop', &
          ' w_max !correction factor')
-
-    call input_integer ('itime',itime,'stop', &
-         ' itime ! 0- Euler first-order, 1- Rotational first-order, 2- Second-order, 3-Semi-implicit second-order')
 
     call input_real ('tol1',tol1,'stop', &
          '  tol1    ! used to set tolerence for non-solenoidal half-step')
@@ -1569,12 +1566,20 @@ CONTAINS
     call input_integer ('hypermodel',hypermodel,'default', &
          ' hypermodel  !0=no module, >0 uses hyperbolic module')
  
-   !*********************************************************************************
+    !*********************************************************************************
     !                       unused variables 
     !*********************************************************************************
     imask_obstacle = .FALSE.
-!!$  call input_logical ('obstacle',imask_obstacle,'stop', &
-!!$       ' imask_obstacle! TRUE - there is an obstacle defined')
+    call input_logical ('obstacle',imask_obstacle,'default', &
+       ' imask_obstacle! TRUE - there is an obstacle defined')
+
+    read_geometry = .FALSE.
+    call input_logical ('read_geometry',read_geometry,'default', &
+       ' read_geometry! TRUE - the geometry for the obstacle is read from IGS geometry file')
+
+    IF(read_geometry) &
+	   call input_string ('file_geom',file_geom,'stop',' file_geom! geometry file name in local directory geometry')
+
 !!$ 
 !!$  call input_real ('u0',u0,'stop', &
 !!$       ' u0 :  imposed mean flow')

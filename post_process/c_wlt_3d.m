@@ -35,8 +35,8 @@ color_scheme = 0                                  % 0 standard, 1 - for vorticit
 %   mrksz = 0.5
 % end
 
-mrkcl = 'r'
-mrksz = 0.5
+mrkcl = 'k'
+mrksz = 1.0
 
 
 if size(j_range,2) == 1                           % set j_min and j_max
