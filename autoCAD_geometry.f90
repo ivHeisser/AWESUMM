@@ -1069,10 +1069,10 @@ MODULE threedobject
                    isect3d5(k) = 0
                    isect3d6(k) = 0
                 ELSE
-                   WRITE (UNIT=33,FMT='(E16.9,1x,E16.9,1x,E16.9, &
-                   & 1x,I2,1x,I2,1x,I2,1x,I2,1x,I2,1x,I2,1x,I7)') &
-                   xp(1,k),xp(2,k),xp(3,k),isect3d(k),isect3d2(k), &
-                   isect3d3(k),isect3d4(k),isect3d5(k),isect3d6(k),k
+                   WRITE(UNIT=33,FMT=&
+                        '(E16.9,1x,E16.9,1x,E16.9,1x,I2,1x,I2,1x,I2,1x,I2,1x,I2,1x,I2,1x,I7)') &
+                        xp(1,k),xp(2,k),xp(3,k),isect3d(k),isect3d2(k),&
+                        isect3d3(k),isect3d4(k),isect3d5(k),isect3d6(k),k
                    EXIT
                 END IF
              ELSE
@@ -1091,9 +1091,8 @@ MODULE threedobject
 !                          i5+1) THEN
 ! !                                IF (isect3d3(k)==2*i4+1 &
 ! !                                .AND. isect3d4(k)==2*i5+1) THEN
-!                             WRITE (UNIT=29,FMT='(E16.9,1x,E16.9,1x, &
-!                             & E16.9,1x,I2,1x,I2,1x,I2,1x,I2,1x, &
-!                             & I2,1x,I2)') xp(k),yp(k),zp(k),isect3d(k), &
+!                             WRITE (UNIT=29,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,I2,1x,I2,1x,I2,1x,I2,1x,I2,1x,I2)') &
+!                             xp(k),yp(k),zp(k),isect3d(k), &
 !                             isect3d2(k),isect3d3(k),isect3d4(k), &
 !                             isect3d5(k),isect3d6(k)
 !                          END IF
@@ -1198,8 +1197,8 @@ MODULE threedobject
                       isect3(k) = 0
                       isect4(k) = 0
                    ELSE
-                      WRITE (UNIT=33,FMT='(E16.9,1x,E16.9,1x,E16.9, &
-                      & 1x,I2,1x,I2,1x,I2,1x,I2,1x,I2,1x,I2,1x,I7)') &
+                      WRITE (UNIT=33,FMT=&
+                           '(E16.9,1x,E16.9,1x,E16.9,1x,I2,1x,I2,1x,I2,1x,I2,1x,I2,1x,I2,1x,I7)') &
                       xp(1,k),xp(2,k),xp(3,k),isect3d(k),isect3d2(k), &
                       isect3d3(k),isect3d4(k),isect3d5(k),isect3d6(k),k
                       EXIT
@@ -1226,9 +1225,8 @@ MODULE threedobject
 !                          i5+1) THEN
 ! !                                IF (isect3d3(k)==2*i4+1 &
 ! !                                .AND. isect3d4(k)==2*i5+1) THEN
-!                             WRITE (UNIT=29,FMT='(E16.9,1x,E16.9,1x, &
-!                             & E16.9,1x,I2,1x,I2,1x,I2,1x,I2,1x, &
-!                             & I2,1x,I2)') xp(k),yp(k),zp(k),isect3d(k), &
+!                             WRITE (UNIT=29,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,I2,1x,I2,1x,I2,1x,I2,1x,I2,1x,I2)') &
+!                             xp(k),yp(k),zp(k),isect3d(k), &
 !                             isect3d2(k),isect3d3(k),isect3d4(k), &
 !                             isect3d5(k),isect3d6(k)
 !                          END IF
@@ -1250,8 +1248,7 @@ MODULE threedobject
              WRITE (UNIT=30,FMT='(E12.5,1x,E12.5,1x,E12.5,1x,I10)') &
              xp(1,k),xp(2,k),xp(3,k),k
              DO l=1,isect3d(k)
-                WRITE (UNIT=30,FMT='(E12.5,1x,E12.5,1x, &
-                & E12.5,1x,E12.5,1x,E12.5,1x,E12.5)') &
+                WRITE (UNIT=30,FMT='(E12.5,1x,E12.5,1x,E12.5,1x,E12.5,1x,E12.5,1x,E12.5)') &
                 xisect1(k,l),xisect2(k,l),yisect1(k,l), &
                 yisect2(k,l),zisect1(k,l),zisect2(k,l)
                 i3 = k
@@ -1261,8 +1258,7 @@ MODULE threedobject
              WRITE (UNIT=30,FMT='(E12.5,1x,E12.5,1x,E12.5,1x,I10)') &
              xp(1,k),xp(2,k),xp(3,k),k
              DO l=1,isect3d2(k)
-                WRITE (UNIT=30,FMT='(E12.5,1x,E12.5,1x, &
-                & E12.5,1x,E12.5,1x,E12.5,1x,E12.5)') &
+                WRITE (UNIT=30,FMT='(E12.5,1x,E12.5,1x,E12.5,1x,E12.5,1x,E12.5,1x,E12.5)') &
                 xisect1(k,l),xisect2(k,l),yisect1(k,l), &
                 yisect2(k,l),zisect1(k,l),zisect2(k,l)
                 i3 = k
@@ -1272,8 +1268,7 @@ MODULE threedobject
              WRITE (UNIT=30,FMT='(E12.5,1x,E12.5,1x,E12.5,1x,I10)') &
              xp(1,k),xp(2,k),xp(3,k),k
              DO l=1,isect3d3(k)
-                WRITE (UNIT=30,FMT='(E12.5,1x,E12.5,1x, &
-                & E12.5,1x,E12.5,1x,E12.5,1x,E12.5)') &
+                WRITE (UNIT=30,FMT='(E12.5,1x,E12.5,1x,E12.5,1x,E12.5,1x,E12.5,1x,E12.5)') &
                 xisect1(k,l),xisect2(k,l),yisect1(k,l), &
                 yisect2(k,l),zisect1(k,l),zisect2(k,l)
                 i3 = k
@@ -1283,8 +1278,7 @@ MODULE threedobject
              WRITE (UNIT=30,FMT='(E12.5,1x,E12.5,1x,E12.5,1x,I10)') &
              xp(1,k),xp(2,k),xp(3,k),k
              DO l=1,isect3d4(k)
-                WRITE (UNIT=30,FMT='(E12.5,1x,E12.5,1x, &
-                & E12.5,1x,E12.5,1x,E12.5,1x,E12.5)') &
+                WRITE (UNIT=30,FMT='(E12.5,1x,E12.5,1x,E12.5,1x,E12.5,1x,E12.5,1x,E12.5)') &
                 xisect1(k,l),xisect2(k,l),yisect1(k,l), &
                 yisect2(k,l),zisect1(k,l),zisect2(k,l)
                 i3 = k
@@ -1294,8 +1288,7 @@ MODULE threedobject
              WRITE (UNIT=30,FMT='(E12.5,1x,E12.5,1x,E12.5,1x,I10)') &
              xp(1,k),xp(2,k),xp(3,k),k
              DO l=1,isect3d5(k)
-                WRITE (UNIT=30,FMT='(E12.5,1x,E12.5,1x, &
-                & E12.5,1x,E12.5,1x,E12.5,1x,E12.5)') &
+                WRITE (UNIT=30,FMT='(E12.5,1x,E12.5,1x,E12.5,1x,E12.5,1x,E12.5,1x,E12.5)') &
                 xisect1(k,l),xisect2(k,l),yisect1(k,l), &
                 yisect2(k,l),zisect1(k,l),zisect2(k,l)
                 i3 = k
@@ -1305,8 +1298,7 @@ MODULE threedobject
              WRITE (UNIT=30,FMT='(E12.5,1x,E12.5,1x,E12.5,1x,I10)') &
              xp(1,k),xp(2,k),xp(3,k),k
              DO l=1,isect3d6(k)
-                WRITE (UNIT=30,FMT='(E12.5,1x,E12.5,1x, &
-                & E12.5,1x,E12.5,1x,E12.5,1x,E12.5)') &
+                WRITE (UNIT=30,FMT='(E12.5,1x,E12.5,1x,E12.5,1x,E12.5,1x,E12.5,1x,E12.5)') &
                 xisect1(k,l),xisect2(k,l),yisect1(k,l), &
                 yisect2(k,l),zisect1(k,l),zisect2(k,l)
              END DO
@@ -1319,8 +1311,7 @@ MODULE threedobject
        IF (wrt_flag .AND. tie==0) THEN
           DO k=1,n1
              IF (lp(k)) THEN
-                WRITE (UNIT=29,FMT='(E16.9,1x,E16.9,1x,E16.9, &
-                & 1x,I2,1x,I2,1x,I2,1x,I2,1x,I2,1x,I2,1x,I7)') &
+                WRITE (UNIT=29,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,I2,1x,I2,1x,I2,1x,I2,1x,I2,1x,I2,1x,I7)') &
                 xp(1,k),xp(2,k),xp(3,k),isect3d(k),isect3d2(k), &
                 isect3d3(k),isect3d4(k),isect3d5(k),isect3d6(k),k
              END IF
@@ -5392,16 +5383,13 @@ MODULE threedobject
                (t3**2*t4-t3*t4**2)-t2**2*(t3**3*t4-t3*t4**3)+t2*(t3**3*t4**2- &
                t4**3*t3**2))))
                n529 = n529 + 1
-               WRITE (bsplinecoeff(n529)%l,FMT='(E16.9,1X,E16.9,1X,E16.9, &
-               & 1X,E16.9,1X,E16.9,1X,E16.9)') &
+               WRITE (bsplinecoeff(n529)%l,FMT='(E16.9,1X,E16.9,1X,E16.9,1X,E16.9,1X,E16.9,1X,E16.9)') &
                       axarr(q235),bxarr(q235),cxarr(q235),dxarr(q235),t1,t4
                n529 = n529 + 1
-               WRITE (bsplinecoeff(n529)%l,FMT='(E16.9,1X,E16.9,1X,E16.9, &
-               & 1X,E16.9,1X,E16.9,1X,E16.9)') &
+               WRITE (bsplinecoeff(n529)%l,FMT='(E16.9,1X,E16.9,1X,E16.9,1X,E16.9,1X,E16.9,1X,E16.9)') &
                       ayarr(q235),byarr(q235),cyarr(q235),dyarr(q235),t1,t4
                n529 = n529 + 1
-               WRITE (bsplinecoeff(n529)%l,FMT='(E16.9,1X,E16.9,1X,E16.9, &
-               & 1X,E16.9,1X,E16.9,1X,E16.9)') &
+               WRITE (bsplinecoeff(n529)%l,FMT='(E16.9,1X,E16.9,1X,E16.9,1X,E16.9,1X,E16.9,1X,E16.9)') &
                       azarr(q235),bzarr(q235),czarr(q235),dzarr(q235),t1,t4
             END IF
             IF (k==3) THEN
@@ -5414,8 +5402,7 @@ MODULE threedobject
                    dyarr(q235)
                    zredun = azarr(q235)*t**3+bzarr(q235)*t**2+czarr(q235)*t+ &
                    dzarr(q235)
-                   WRITE (bsplinedata(tracking2)%l,FMT='(F7.3,1X,F7.3,1X, &
-                   & F7.3)') xredun,yredun,zredun
+                   WRITE (bsplinedata(tracking2)%l,FMT='(F7.3,1X,F7.3,1X,F7.3)') xredun,yredun,zredun
                    tracking2=tracking2+1
                 END DO
             END IF
@@ -5548,14 +5535,11 @@ MODULE threedobject
                       PRINT *,l,' ',r254(69:72),' 3966'
                    END IF
                    IF (tie>0 .AND. analyzing) THEN
-                      WRITE (polynomialdata2(tracking)%l,FMT='(E16.9,1x, &
-                      & E16.9,1x,E16.9,1x,E16.9,1x,A10)') &
+                      WRITE (polynomialdata2(tracking)%l,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,E16.9,1x,A10)') &
                       x(1,l),x(2,l),B1(1),B1(2),'horizontal'
-                      WRITE (polynomialdata2(tracking+1)%l,FMT='(E16.9,1x, &
-                      & E16.9,1x,E16.9,1x,E16.9)') &
+                      WRITE (polynomialdata2(tracking+1)%l,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,E16.9)') &
                       REAL(y1)-r/3.0_pr,REAL(y2)-r/3.0_pr,REAL(y3)-r/3.0_pr,D
-                      WRITE (polynomialdata2(tracking+2)%l,FMT='(E16.9,1x, &
-                      & E16.9)') knot(q236(k)),knot(q236(k+1))
+                      WRITE (polynomialdata2(tracking+2)%l,FMT='(E16.9,1x,E16.9)') knot(q236(k)),knot(q236(k+1))
                       WRITE (polynomialdata2(tracking+3)%l,FMT='(E16.9)') maxz
                       tracking=tracking+4
                    END IF
@@ -5572,14 +5556,11 @@ MODULE threedobject
                       PRINT *,l,' ',r254(69:72),' 3991'
                    END IF
                    IF (tie>0 .AND. analyzing) THEN
-                      WRITE (polynomialdata2(tracking)%l,FMT='(E16.9,1x, &
-                      & E16.9,1x,E16.9,1x,E16.9,1x,A10)') &
+                      WRITE (polynomialdata2(tracking)%l,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,E16.9,1x,A10)') &
                       x(1,l),x(2,l),B2(1),B2(2),'horizontal'
-                      WRITE (polynomialdata2(tracking+1)%l,FMT='(E16.9,1x, &
-                      & E16.9,1x,E16.9,1x,E16.9)') &
+                      WRITE (polynomialdata2(tracking+1)%l,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,E16.9)') &
                       REAL(y1)-r/3.0_pr,REAL(y2)-r/3.0_pr,REAL(y3)-r/3.0_pr,D
-                      WRITE (polynomialdata2(tracking+2)%l,FMT='(E16.9,1x, &
-                      & E16.9)') knot(q236(k)),knot(q236(k+1))
+                      WRITE (polynomialdata2(tracking+2)%l,FMT='(E16.9,1x,E16.9)') knot(q236(k)),knot(q236(k+1))
                       WRITE (polynomialdata2(tracking+3)%l,FMT='(E16.9)') maxz
                       tracking=tracking+4
                    END IF
@@ -5596,14 +5577,11 @@ MODULE threedobject
                       PRINT *,l,' ',r254(69:72),' 4016'
                    END IF
                    IF (tie>0 .AND. analyzing) THEN
-                      WRITE (polynomialdata2(tracking)%l,FMT='(E16.9,1x, &
-                      & E16.9,1x,E16.9,1x,E16.9,1x,A10)') &
+                      WRITE (polynomialdata2(tracking)%l,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,E16.9,1x,A10)') &
                       x(1,l),x(2,l),B3(1),B3(2),'horizontal'
-                      WRITE (polynomialdata2(tracking+1)%l,FMT='(E16.9,1x, &
-                      & E16.9,1x,E16.9,1x,E16.9)') &
+                      WRITE (polynomialdata2(tracking+1)%l,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,E16.9)') &
                       REAL(y1)-r/3.0_pr,REAL(y2)-r/3.0_pr,REAL(y3)-r/3.0_pr,D
-                      WRITE (polynomialdata2(tracking+2)%l,FMT='(E16.9,1x, &
-                      & E16.9)') knot(q236(k)),knot(q236(k+1))
+                      WRITE (polynomialdata2(tracking+2)%l,FMT='(E16.9,1x,E16.9)') knot(q236(k)),knot(q236(k+1))
                       WRITE (polynomialdata2(tracking+3)%l,FMT='(E16.9)') maxz
                       tracking=tracking+4
                    END IF
@@ -5789,14 +5767,11 @@ MODULE threedobject
                       PRINT *,l,' ',r254(69:72),' 4175'
                    END IF
                    IF (tie>0 .AND. analyzing) THEN
-                      WRITE (polynomialdata2(tracking)%l,FMT='(E16.9,1x, &
-                      & E16.9,1x,E16.9,1x,E16.9,1x,A10)') &
+                      WRITE (polynomialdata2(tracking)%l,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,E16.9,1x,A10)') &
                       x(1,l),x(2,l),B1(1),B1(2),'vertical'
-                      WRITE (polynomialdata2(tracking+1)%l,FMT='(E16.9,1x, &
-                      & E16.9,1x,E16.9,1x,E16.9)') &
+                      WRITE (polynomialdata2(tracking+1)%l,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,E16.9)') &
                       REAL(y1)-r/3.0_pr,REAL(y2)-r/3.0_pr,REAL(y3)-r/3.0_pr,D
-                      WRITE (polynomialdata2(tracking+2)%l,FMT='(E16.9,1x, &
-                      & E16.9)') knot(q236(k)),knot(q236(k+1))
+                      WRITE (polynomialdata2(tracking+2)%l,FMT='(E16.9,1x,E16.9)') knot(q236(k)),knot(q236(k+1))
                       WRITE (polynomialdata2(tracking+3)%l,FMT='(E16.9)') maxz
                       tracking=tracking+4
                    END IF
@@ -5813,14 +5788,11 @@ MODULE threedobject
                       PRINT *,l,' ',r254(69:72),' 4200'
                    END IF
                    IF (tie>0 .AND. analyzing) THEN
-                      WRITE (polynomialdata2(tracking)%l,FMT='(E16.9,1x, &
-                      & E16.9,1x,E16.9,1x,E16.9,1x,A10)') &
+                      WRITE (polynomialdata2(tracking)%l,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,E16.9,1x,A10)') &
                       x(1,l),x(2,l),B2(1),B2(2),'vertical'
-                      WRITE (polynomialdata2(tracking+1)%l,FMT='(E16.9,1x, &
-                      & E16.9,1x,E16.9,1x,E16.9)') &
+                      WRITE (polynomialdata2(tracking+1)%l,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,E16.9)') &
                       REAL(y1)-r/3.0_pr,REAL(y2)-r/3.0_pr,REAL(y3)-r/3.0_pr,D
-                      WRITE (polynomialdata2(tracking+2)%l,FMT='(E16.9,1x, &
-                      & E16.9)') knot(q236(k)),knot(q236(k+1))
+                      WRITE (polynomialdata2(tracking+2)%l,FMT='(E16.9,1x,E16.9)') knot(q236(k)),knot(q236(k+1))
                       WRITE (polynomialdata2(tracking+3)%l,FMT='(E16.9)') maxz
                       tracking=tracking+4
                    END IF
@@ -5837,14 +5809,11 @@ MODULE threedobject
                       PRINT *,l,' ',r254(69:72),' 4225'
                    END IF
                    IF (tie>0 .AND. analyzing) THEN
-                      WRITE (polynomialdata2(tracking)%l,FMT='(E16.9,1x, &
-                      & E16.9,1x,E16.9,1x,E16.9,1x,A10)') &
+                      WRITE (polynomialdata2(tracking)%l,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,E16.9,1x,A10)') &
                       x(1,l),x(2,l),B3(1),B3(2),'vertical'
-                      WRITE (polynomialdata2(tracking+1)%l,FMT='(E16.9,1x, &
-                      & E16.9,1x,E16.9,1x,E16.9)') &
+                      WRITE (polynomialdata2(tracking+1)%l,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,E16.9)') &
                       REAL(y1)-r/3.0_pr,REAL(y2)-r/3.0_pr,REAL(y3)-r/3.0_pr,D
-                      WRITE (polynomialdata2(tracking+2)%l,FMT='(E16.9,1x, &
-                      & E16.9)') knot(q236(k)),knot(q236(k+1))
+                      WRITE (polynomialdata2(tracking+2)%l,FMT='(E16.9,1x,E16.9)') knot(q236(k)),knot(q236(k+1))
                       WRITE (polynomialdata2(tracking+3)%l,FMT='(E16.9)') maxz
                       tracking=tracking+4
                    END IF
@@ -7425,12 +7394,12 @@ MODULE threedobject
           ! Quadratic equation of line intersection
           p1=(DOT_PRODUCT(negd,delta)+((DOT_PRODUCT(d,delta))**2- &
           (d(1)**2+d(2)**2+d(3)**2)*((delta(1)**2+delta(2)**2+delta(3)**2)- &
-          (xi2-xi1)**2-(yi2-yi1)**2))**(1.0_pr/2.0_pr))/&
-          &(d(1)**2+d(2)**2+d(3)**2)
+          (xi2-xi1)**2-(yi2-yi1)**2))**(1.0_pr/2.0_pr))/ &
+          (d(1)**2+d(2)**2+d(3)**2)
           p2=(DOT_PRODUCT(negd,delta)-((DOT_PRODUCT(d,delta))**2- &
           (d(1)**2+d(2)**2+d(3)**2)*((delta(1)**2+delta(2)**2+delta(3)**2)- &
           (xi2-xi1)**2-(yi2-yi1)**2))**(1.0_pr/2.0_pr))/&
-          &(d(1)**2+d(2)**2+d(3)**2)
+           (d(1)**2+d(2)**2+d(3)**2)
 
           IF (ABS(xi2-xi3)<=tol22 .AND. ABS(yi2-yi3)<=tol22 .AND. geom==0) THEN
              ! IGES data corresponds to circle
@@ -7579,12 +7548,12 @@ MODULE threedobject
           ! Quadratic equation of line intersection
           p1=(DOT_PRODUCT(negd,delta)+((DOT_PRODUCT(d,delta))**2- &
           (d(1)**2+d(2)**2+d(3)**2)*((delta(1)**2+delta(2)**2+delta(3)**2)- &
-          (xi2-xi1)**2-(yi2-yi1)**2))**(1.0_pr/2.0_pr))/&
-          &(d(1)**2+d(2)**2+d(3)**2)
+          (xi2-xi1)**2-(yi2-yi1)**2))**(1.0_pr/2.0_pr))/ &
+          (d(1)**2+d(2)**2+d(3)**2)
           p2=(DOT_PRODUCT(negd,delta)-((DOT_PRODUCT(d,delta))**2- &
           (d(1)**2+d(2)**2+d(3)**2)*((delta(1)**2+delta(2)**2+delta(3)**2)- &
-          (xi2-xi1)**2-(yi2-yi1)**2))**(1.0_pr/2.0_pr))/&
-          &(d(1)**2+d(2)**2+d(3)**2)
+          (xi2-xi1)**2-(yi2-yi1)**2))**(1.0_pr/2.0_pr))/ &
+          (d(1)**2+d(2)**2+d(3)**2)
 
 
           IF (ABS(xi2-xi3)<=tol22 .AND. ABS(yi2-yi3)<=tol22) THEN
@@ -7792,12 +7761,12 @@ MODULE threedobject
           IF (gamma > 0) THEN
              p1=(DOT_PRODUCT(negd,delta)+((DOT_PRODUCT(d,delta))**2- &
              (d(1)**2+d(2)**2+d(3)**2)*((delta(1)**2+delta(2)**2+delta(3)**2)- &
-             (xi2-xi1)**2-(yi2-yi1)**2))**(1.0_pr/2.0_pr))/&
-             &(d(1)**2+d(2)**2+d(3)**2)
+             (xi2-xi1)**2-(yi2-yi1)**2))**(1.0_pr/2.0_pr))/ &
+             (d(1)**2+d(2)**2+d(3)**2)
              p2=(DOT_PRODUCT(negd,delta)-((DOT_PRODUCT(d,delta))**2- &
              (d(1)**2+d(2)**2+d(3)**2)*((delta(1)**2+delta(2)**2+delta(3)**2)- &
-             (xi2-xi1)**2-(yi2-yi1)**2))**(1.0_pr/2.0_pr))/&
-             &(d(1)**2+d(2)**2+d(3)**2)
+             (xi2-xi1)**2-(yi2-yi1)**2))**(1.0_pr/2.0_pr))/ &
+             (d(1)**2+d(2)**2+d(3)**2)
              ! IGES data corresponds to circle
              IF (analyzingcircle) THEN
                    PRINT *,'p1 ',ATAN2(d(2)*p1+Xr(2)-yi1,d(1)*p1+Xr(1)-xi1), &
@@ -7979,12 +7948,12 @@ MODULE threedobject
           IF (gamma > 0) THEN
              p1=(DOT_PRODUCT(negd,delta)+((DOT_PRODUCT(d,delta))**2- &
              (d(1)**2+d(2)**2+d(3)**2)*((delta(1)**2+delta(2)**2+delta(3)**2)- &
-             (xi2-xi1)**2-(yi2-yi1)**2))**(1.0_pr/2.0_pr))/&
-             &(d(1)**2+d(2)**2+d(3)**2)
+             (xi2-xi1)**2-(yi2-yi1)**2))**(1.0_pr/2.0_pr))/ &
+             (d(1)**2+d(2)**2+d(3)**2)
              p2=(DOT_PRODUCT(negd,delta)-((DOT_PRODUCT(d,delta))**2- &
              (d(1)**2+d(2)**2+d(3)**2)*((delta(1)**2+delta(2)**2+delta(3)**2)- &
-             (xi2-xi1)**2-(yi2-yi1)**2))**(1.0_pr/2.0_pr))/&
-             &(d(1)**2+d(2)**2+d(3)**2)
+             (xi2-xi1)**2-(yi2-yi1)**2))**(1.0_pr/2.0_pr))/ &
+             (d(1)**2+d(2)**2+d(3)**2)
              ! IGES data corresponds to circle
              IF (analyzingcircle) THEN
                    PRINT *,'p1 ',ATAN2(d(2)*p1+Xr(2)-yi1,d(1)*p1+Xr(1)-xi1), &
@@ -8092,8 +8061,7 @@ MODULE threedobject
 
 124 ALLOCATE (data_lines(num_data), par_lines(num_par))     !allocate
     ALLOCATE (table(par_i))
-    WRITE (inoroutdata(1)%l,FMT='(I2,1X,I2,1X,I2,1X,I2,1X,I7,1X,E16.9,1X, &
-    & E16.9)') 0,0,0,0,0,0.0,0.0
+    WRITE (inoroutdata(1)%l,FMT='(I2,1X,I2,1X,I2,1X,I2,1X,I7,1X,E16.9,1X,E16.9)') 0,0,0,0,0,0.0,0.0
     data_lines_size = num_data
     par_lines_size = num_par
     table_size = par_i
