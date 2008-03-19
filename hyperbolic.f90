@@ -122,7 +122,7 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt) :: c
     REAL (pr), DIMENSION (nwlt,n_var), INTENT(INOUT) :: u 
 
-    IF(.NOT. flag) THEN
+    IF(flag.EQ.0) THEN
        CALL hyper_pre_process (u, nwlt, n_var,c)
     END IF
 
@@ -251,12 +251,12 @@ CONTAINS
           IF(nloc > 0 ) THEN 
              DO idim=1,dim
                 IF( face(idim) == -1  ) THEN                          ! min face (entire face) 
-                   IF( min_wall_type(idim) ) THEN
+                   IF( min_wall_type(idim).NE.0 ) THEN
                       v_back(iloc(1:nloc),idim) = 0.0_pr
 !                      v_for(iloc(1:nloc),idim) = 0.0_pr
                    END IF
                 ELSE IF( face(idim) == 1  ) THEN                      ! max face (entire face) 
-                   IF( max_wall_type(idim) ) THEN
+                   IF( max_wall_type(idim).NE.0 ) THEN
 !                      v_back(iloc(1:nloc),idim) = 0.0_pr
                       v_for(iloc(1:nloc),idim) = 0.0_pr
                    END IF

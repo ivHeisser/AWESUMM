@@ -190,13 +190,13 @@ else
 endif
 # to be used in future: reverse_endian.o 
 
-FFT	=	fft/fft.interface.temperton.o fft/fft.o fft/spectra.o \
+FFT     =	fft/fft.interface.temperton.o fft/fft.o fft/spectra.o \
 		fft/ch_resolution_fs.o fft/fftpacktvms.o
 
-VARS	=	wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
-		wavelet_filters_vars.o elliptic_solve_3d_vars.o \
+VARS    =	wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
+		wavelet_filters_vars.o elliptic_solve_3d_vars.o 
 
-OBJ  	=       ${SHARED_OBJ} \
+OBJ     =       ${SHARED_OBJ} \
 		$(CASE).PARAMS.o \
 		$(VARS) $(FFT) \
 		fft/fft_util.o autoCAD_geometry.o additional_nodes.o \

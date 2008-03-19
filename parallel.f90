@@ -4,6 +4,9 @@
 ! single processor, i.e. MULTIPROC undefined
 !
 MODULE parallel
+#ifdef MULTIPROC
+  USE user_case_db                  ! use defined there max_dim for domain_split()
+#endif
   IMPLICIT NONE
 #ifdef MULTIPROC
   INCLUDE 'mpif.h'                  ! MPI subroutines
@@ -29,7 +32,9 @@ MODULE parallel
   !=========================!
 #ifdef MULTIPROC
   INTEGER, PUBLIC :: par_rank,                   & ! processor's number \in [0..par_size-1]
-       par_size                                    ! total number of processors
+       par_size,                                 & ! total number of processors
+       domain_split(max_dim),                    & ! 0 - do not split that direction
+       dim_index(max_dim)                          ! split direction order (default 3,2,1)
   
   
   INTEGER, PRIVATE :: ierror                    !
@@ -340,8 +345,8 @@ CONTAINS
 #ifdef COMMDEBUG
     OPEN (UNIT=DU,FILE='debug.parallel_comm_bnd'//par_rank_str)      
     WRITE (DU,*) '--- debug'//TRIM(par_rank_str)//' ---'
-    WRITE (DU,*) 'I want trees     = ', buff
-    WRITE (DU,*) 'others want trees= ', buff1
+    WRITE (DU,*) 'I want so many trees     = ', buff
+    WRITE (DU,*) 'others want so many trees= ', buff1
     WRITE (DU,*) 'I want trees     =',recv_buff
     WRITE (DU,*) 'others want trees=',send_buff
     WRITE (DU,*) 'in which num_nodes=',num_nodes,'total=',SUM(num_nodes)
@@ -629,22 +634,23 @@ CONTAINS
   ! (several methods available)
   SUBROUTINE parallel_domain_decompose( METH, VERB )
     USE wlt_vars                                   ! dim, j_lev, j_mx
-    INTEGER, INTENT(IN), OPTIONAL :: METH, VERB
-
+    INTEGER, INTENT(IN), OPTIONAL :: METH
+    LOGICAL, INTENT(IN), OPTIONAL :: VERB
     INTEGER :: number_of_trees, ONE(dim), &
-         i, number_of_fat_trees, verb_level
+         i, number_of_fat_trees
+    LOGICAL :: do_verb
     INTEGER, ALLOCATABLE :: num_per_proc(:)          ! number of trees per processor
     CHARACTER, PARAMETER :: IFMT = 'I5'              ! format of integers for debugging
     
-    verb_level = 0
-    IF (PRESENT(VERB)) verb_level = VERB
+    do_verb = .FALSE.
+    IF (PRESENT(VERB)) do_verb = VERB
 
     ONE(1:dim) = 1
     number_of_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) + ONE(1:dim) - prd(1:dim) )
     ALLOCATE( par_proc_tree(1:number_of_trees) ) ! one domain number per one tree number
     number_of_fat_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) )
-
-    IF ((verb_level.GE.2).OR.(par_rank.EQ.0.AND.verb_level.GE.1)) &
+    
+    IF (do_verb) &
          WRITE (*,'("# ",'//IFMT//'," trees to distribute between ",'//IFMT//'," processors")') &
          number_of_trees, par_size
     
@@ -668,15 +674,15 @@ CONTAINS
           CALL parallel_domain_decompose_1( par_proc_tree, number_of_trees )
        ELSE
           ! complex pow(1/dim) based distribution
-          CALL parallel_domain_decompose_2( par_proc_tree, number_of_trees )
+          CALL parallel_domain_decompose_2( par_proc_tree, number_of_trees, do_verb )
        END IF
     ELSE
        ! complex pow(1/dim) based distribution
-       CALL parallel_domain_decompose_2( par_proc_tree, number_of_trees )
+       CALL parallel_domain_decompose_2( par_proc_tree, number_of_trees, do_verb )
     END IF
     
     ! print decomposition statistics
-    IF ((verb_level.GE.2).OR.(par_rank.EQ.0.AND.verb_level.GE.1)) THEN
+    IF (do_verb) THEN
        ALLOCATE( num_per_proc(0:par_size-1) )
        num_per_proc(0:par_size-1) = 0
        DO i=1,number_of_trees
@@ -690,6 +696,10 @@ CONTAINS
        DO i=0,par_size-1
           WRITE (*,ADVANCE='NO',FMT='('//IFMT//')') &
                num_per_proc(i)
+          IF (num_per_proc(i).EQ.0) THEN
+             PRINT *,'some processor has been assigned zero trees'
+             CALL parallel_finalize; STOP
+          END IF
        END DO
        WRITE (*,'(" ")')
        DEALLOCATE( num_per_proc )
@@ -703,39 +713,56 @@ CONTAINS
 !!$    par_proc_tree(1:7) = 0; par_proc_tree(10) = 0;
 
 
-#ifdef COMMDEBUG
-    !IF (par_rank.EQ.0) PRINT *, 'par_proc_tree of size',SIZE(par_proc_tree),'==',par_proc_tree
-    STOP 'in parallel_domain_decompose'
-#endif
+!!$#ifdef COMMDEBUG
+!!$    !IF (par_rank.EQ.0) PRINT *, 'par_proc_tree of size',SIZE(par_proc_tree),'==',par_proc_tree
+    IF (par_rank.EQ.0) PRINT *,'domain_split=',domain_split
+    CALL parallel_finalize; STOP !'in parallel_domain_decompose'
+!!$#endif
 
   END SUBROUTINE parallel_domain_decompose
   
   !-----------------------------------------------------------
   ! complex pow(1/dim) based distribution
-  SUBROUTINE parallel_domain_decompose_2( proc_to_tree, proc_to_tree_len )
+  SUBROUTINE parallel_domain_decompose_2( proc_to_tree, proc_to_tree_len, do_verb )
     USE wlt_vars                                   ! dim, j_lev, j_mx
     INTEGER, INTENT(IN) :: proc_to_tree_len
+    LOGICAL, INTENT(IN) :: do_verb
     INTEGER, INTENT(INOUT) :: proc_to_tree(proc_to_tree_len)
-    INTEGER :: bin_limits(dim*2), i, ii, xlen, field, tmp
-    LOGICAL :: do_verb
+    INTEGER :: bin_limits(dim*2), i, ii, iii, xlen, field
     
-    do_verb = .FALSE.
-!!$#ifdef COMMDEBUG
-!!$    do_verb=.TRUE.
-!!$    DO tmp=1,10
-!!$       PRINT *, 'par_size=',tmp
-!!$       !j_tree_root = 1
-!!$       par_size=tmp
-!!$#endif
-       
-       ! array of trees has been saved in the database in fortrans (x,y,z) order,
-       ! so the division of the last dimension dim on nproc^(1/dim) slabs goes first
-       ! we could also chose another, not zyx, order in our divisions
-       proc_to_tree = -1
-       bin_limits = 0
-
-       CALL parallel_subdivide_bin( dim, 0, par_size-1, bin_limits, proc_to_tree_len, proc_to_tree, VERB=do_verb )
-       
+    ! test if some dimension are dividable and reset domain_split() if necessary
+    IF (par_size.GT.1.AND.ALL(domain_split(1:dim).EQ.0)) THEN
+       IF (par_rank.EQ.0) THEN
+          WRITE (*,'("  ----------------------------------------------------")')
+          WRITE (*,'("   WARNING! domain_split is zero, does it mean we are")')
+          WRITE (*,'("   using only one processor out of all the available?")')
+          WRITE (*,'("   All the values of domain_split were reset to 1")')
+          WRITE (*,'("  ----------------------------------------------------")')
+          domain_split = 1
+       END IF
+    END IF
+    
+    ! array of trees has been saved in the database in fortrans (x,y,z) order,
+    ! so the division of the last dimension dim on nproc^(1/dim) slabs goes first by default
+    ! If domain splitting is prohibited, such direction should go first for
+    ! all the processors to participate in the final division
+    ii = dim                  ! zeroes go here
+    iii = 1                   ! ones go here
+    DO i=1,dim
+       IF (domain_split(i).EQ.0) THEN
+          dim_index(ii) = i
+          ii = ii - 1
+       ELSE
+          dim_index(iii) = i
+          iii = iii + 1
+       END IF
+    END DO
+    proc_to_tree = -1
+    bin_limits = 0
+    
+    CALL parallel_subdivide_bin( dim, 0, par_size-1, bin_limits, proc_to_tree_len, proc_to_tree)!, VERB=do_verb )
+    
+    IF (do_verb) THEN
        xlen = mxyz(dim)*2**(j_tree_root-1) + 1 - prd(dim) ! length in x-direstion
        ii = 0
        field = CEILING( LOG(REAL(par_size+1,pr))/LOG(10.0_pr) ) + 1
@@ -747,19 +774,14 @@ CONTAINS
           WRITE (*,'(I'//CHAR(ICHAR('0')+field)//')', ADVANCE='NO') proc_to_tree(ii)
           IF (MOD(ii,xlen).EQ.0) WRITE (*,'(" ")')
        END DO
-
-!!$#ifdef COMMDEBUG
-!!$       PAUSE
-!!$    END DO
-!!$#endif
-
+    END IF
     
   END SUBROUTINE parallel_domain_decompose_2
   !-----------------------------------------------------------
-  RECURSIVE SUBROUTINE parallel_subdivide_bin( dim_to_divide, first_proc, last_proc, &
+  RECURSIVE SUBROUTINE parallel_subdivide_bin( dim_to_div, first_proc, last_proc, &
        bin_limits, proc_to_tree_len, proc_to_tree, VERB )
     USE wlt_vars                             ! dim, j_lev, j_mx
-    INTEGER, INTENT(IN) :: dim_to_divide, &  ! dimension to divide
+    INTEGER, INTENT(IN) :: dim_to_div,    &  ! dimension to divide will be dim_index(dim_to_div)
          first_proc, last_proc,           &  ! available processor numbers
          bin_limits(dim*2),               &  ! low/high bin limits for each dimension
          proc_to_tree_len
@@ -767,7 +789,7 @@ CONTAINS
     LOGICAL, OPTIONAL :: VERB
     LOGICAL :: do_verb
     INTEGER, ALLOCATABLE :: lower_dimension_bin(:)
-    INTEGER :: i, j, trees_in_dim, trees_per_proc, &
+    INTEGER :: i, j, trees_in_dim, trees_per_proc, trees_per_bin, &
          number_of_bins, proc_num, proc_per_bin, trees_left, &
          first_proc_new, last_proc_new, bin_limits_new(dim*2), &
          tmp1, tmp2, i_p(0:dim), i_pg(0:dim), ixyz(dim), ii
@@ -781,21 +803,21 @@ CONTAINS
             ', tree limits=',bin_limits
     END IF
 
-    IF (dim_to_divide.EQ.0) THEN ! bin_limits(:) has been completed
+    IF (dim_to_div.EQ.0) THEN ! bin_limits(:) has been completed
        i_p(0) = 1
        i_pg(0) = 1
        DO i=1,dim
           i_p(i) = i_p(i-1)*( bin_limits(2*i) - bin_limits(2*i-1) + 1 )
           i_pg(i) = i_pg(i-1)*( mxyz(i)*2**(j_tree_root-1) + 1 - prd(i) )
        END DO
-       IF (do_verb) PRINT *,'i_p=',i_p,'i_pg=',i_pg
+!!$       IF (do_verb) PRINT *,'i_p=',i_p,'i_pg=',i_pg
        DO i = 1,i_p(dim)
           ixyz = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))
           DO j=1,dim
              ixyz(j) = ixyz(j) + bin_limits(2*j-1)
           END DO
           ii = 1+SUM(ixyz(1:dim)*i_pg(0:dim-1))
-          IF (do_verb) PRINT *,'ixyz=',ixyz,'ii=',ii
+!!$          IF (do_verb) PRINT *,'ixyz=',ixyz,'ii=',ii
           IF (ii.GT.proc_to_tree_len) THEN
              PRINT *, 'ii index is greater than number of trees'
              CALL parallel_finalize; STOP
@@ -812,10 +834,13 @@ CONTAINS
        ! number of available processors
        proc_num = last_proc - first_proc + 1
        ! number of trees in that dimension
-       trees_in_dim = mxyz(dim_to_divide)*2**(j_tree_root-1) + 1 - prd(dim_to_divide)
+       trees_in_dim = mxyz(dim_index(dim_to_div))*2**(j_tree_root-1) + 1 - prd(dim_index(dim_to_div))
        ! subdivide current dimension so many times
-       number_of_bins = NINT( EXP(LOG(REAL(proc_num))/REAL(dim_to_divide)) )
+       ! (if allowed by domain_split)
+       number_of_bins = MIN(  NINT( EXP(LOG(REAL(proc_num))/REAL(dim_to_div)) ), trees_in_dim )
+       IF (domain_split(dim_index(dim_to_div)).EQ.0) number_of_bins = 1
        proc_per_bin = proc_num / number_of_bins
+       trees_per_bin = trees_in_dim / number_of_bins
        trees_per_proc = trees_in_dim / proc_num
               
        ALLOCATE( lower_dimension_bin(1:number_of_bins*2) )
@@ -824,17 +849,21 @@ CONTAINS
        !                                2-number of trees per that bin
        DO i=1,number_of_bins
           lower_dimension_bin (2*i-1) = proc_per_bin
-          lower_dimension_bin (2*i) = trees_per_proc*proc_per_bin
+          lower_dimension_bin (2*i) = trees_per_bin
        END DO
        ! backward filling will take care of non-fat trees on upper boundaries
        DO i=number_of_bins,number_of_bins-proc_num+proc_per_bin*number_of_bins+1,-1
           lower_dimension_bin (2*i-1) = lower_dimension_bin (2*i-1) + 1
-          lower_dimension_bin (2*i) = lower_dimension_bin (2*i) + trees_per_proc
+          !lower_dimension_bin (2*i) = lower_dimension_bin (2*i) + trees_per_proc
        END DO
-       trees_left = trees_in_dim - trees_per_proc*proc_num ! <proc_num
-       IF (do_verb) PRINT *,'   number_of_bins=',number_of_bins,'proc_per_bin=',proc_per_bin, &
-            'trees_in_dim=',trees_in_dim,'trees_per_proc=',trees_per_proc, &
-            'trees_left=',trees_left
+       trees_left = trees_in_dim - trees_per_bin*number_of_bins
+       IF (do_verb) THEN
+          PRINT *,'   dim=           ',dim_index(dim_to_div), 'number_of_bins=',number_of_bins
+          PRINT *,'   proc_per_bin=  ',proc_per_bin,  'trees_in_dim=  ',trees_in_dim
+          PRINT *,'   trees_per_proc=',trees_per_proc,'trees_per_bin= ',trees_per_bin
+          PRINT *,'   trees_left=    ',trees_left
+          PRINT *,'   lower_dimension_bin(:)=',lower_dimension_bin
+       END IF
        IF (trees_left.GT.0) THEN
           trees_left_loop:DO i=number_of_bins,1,-1 !per each bin
              DO j=1,lower_dimension_bin (2*i-1)    !per each processor
@@ -855,16 +884,17 @@ CONTAINS
           !PRINT *,    '   tot:     ',tmp1,tmp2
        END IF
        
+
        ! set processor limits: first_proc, last_proc and slab limits (first/last tree)
        first_proc_new = first_proc
-       bin_limits_new (dim_to_divide*2-1) = 0
+       bin_limits_new (dim_index(dim_to_div)*2-1) = 0
        DO i=1,number_of_bins
           last_proc_new = first_proc_new + lower_dimension_bin (2*i-1) - 1
-          bin_limits_new (dim_to_divide*2) = bin_limits_new (dim_to_divide*2-1) + lower_dimension_bin (2*i) - 1
-          CALL parallel_subdivide_bin( dim_to_divide-1, first_proc_new, last_proc_new, &
+          bin_limits_new (dim_index(dim_to_div)*2) = bin_limits_new (dim_index(dim_to_div)*2-1) + lower_dimension_bin (2*i) - 1
+          CALL parallel_subdivide_bin( dim_to_div-1, first_proc_new, last_proc_new, &
                bin_limits_new, proc_to_tree_len, proc_to_tree, VERB=do_verb )
           first_proc_new = last_proc_new + 1
-          bin_limits_new (dim_to_divide*2-1) = bin_limits_new (dim_to_divide*2) + 1
+          bin_limits_new (dim_index(dim_to_div)*2-1) = bin_limits_new (dim_index(dim_to_div)*2) + 1
        END DO
        DEALLOCATE (lower_dimension_bin)
     END IF
@@ -968,7 +998,8 @@ CONTAINS
   END SUBROUTINE parallel_init
 
   SUBROUTINE parallel_domain_decompose( METH, VERB )
-    INTEGER, INTENT(IN), OPTIONAL :: METH, VERB
+    INTEGER, INTENT(IN), OPTIONAL :: METH
+    LOGICAL, INTENT(IN), OPTIONAL :: VERB
   END SUBROUTINE parallel_domain_decompose
 
   SUBROUTINE parallel_finalize

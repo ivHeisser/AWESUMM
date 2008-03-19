@@ -1395,8 +1395,8 @@ CONTAINS
     call input_logical ('Zero_Mean',zero_mean,'stop', &
          '  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing')
 
-    call input_real ('eta_chi',eta_chi,'stop', &
-         ' eta_chi ')
+    eta_chi = 0.0_pr ! default value of penalization parameter
+    call input_real ('eta_chi',eta_chi,'default')
 
     call input_logical ('GMRESflag',GMRESflag,'stop', &
          ' GMRESflag')
@@ -1619,6 +1619,14 @@ CONTAINS
 !!$  call input_real_vector ('Pressure_force',Pforce(1:dim),dim,'stop', &
 !!$       ' Pforce(1) !pressure forcing term in x,y,z-dir')
     !*********************************************************************************
+
+#ifdef MULTIPROC
+    ! flag to allow domain splitting in the given directions
+    ! (nonzero - allow, 0 - do not split that direction)
+    ! the only usage of that flag occurs in domain decomposition
+    domain_split = 1
+    call input_integer_vector ('domain_split',domain_split,dim,'default')
+#endif
 
   END SUBROUTINE read_input
 
@@ -2619,6 +2627,9 @@ CONTAINS
           END IF
           PRINT *,' '
        END IF
+!!$       IF (par_rank.NE.0) THEN
+!!$          CALL parallel_finalize; STOP
+!!$       END IF
        PRINT *,'   This pause is really necessary for parallel code development !'
        PAUSE
     END IF

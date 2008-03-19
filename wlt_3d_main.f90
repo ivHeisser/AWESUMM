@@ -456,16 +456,18 @@ PROGRAM wavelet_transform
      !     OPEN  (13, FILE = 'results/'//TRIM(file_gen)//'_comp_rate', FORM='formatted', STATUS='replace') ; CLOSE (13)
 
      !OLD INIT_GRID     !-------------------------------------------------------------
-     PRINT *,'at indices'
-     PRINT *,'nwlt_old', nwlt_old
-     PRINT *,'nwlt', nwlt
-     PRINT *,' nwltj_old', nwltj_old
-     PRINT *,' nwltj', nwltj
-     !PRINT *,' new_grid', new_grid
-     PRINT *,' j_lev_old',  j_lev_old
-     PRINT *,'j_lev_a ,',j_lev_a
-     PRINT *,' j_mn_init', j_mn_init
-     PRINT *,' j_mx', j_mx
+     IF (par_rank.EQ.0) THEN
+        PRINT *,'at indices'
+        PRINT *,'nwlt_old', nwlt_old
+        PRINT *,'nwlt', nwlt
+        PRINT *,' nwltj_old', nwltj_old
+        PRINT *,' nwltj', nwltj
+        !PRINT *,' new_grid', new_grid
+        PRINT *,' j_lev_old',  j_lev_old
+        PRINT *,'j_lev_a ,',j_lev_a
+        PRINT *,' j_mn_init', j_mn_init
+        PRINT *,' j_mx', j_mx
+     END IF
      !
      ! Initialize the field database if we are not using a native restart file for the IC
      !

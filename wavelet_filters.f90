@@ -21,7 +21,7 @@ MODULE wavelet_filters_mod
   END TYPE tree_node
 
   TYPE group_of_nodes_of_one_level                     !size, integer*4
-     TYPE(tree_node), DIMENSION(:), ALLOCATABLE :: arr !36     ! space for the nodes
+     TYPE(tree_node), DIMENSION(:), POINTER :: arr     !36     ! space for the nodes
      INTEGER :: arr_len                                !4      ! ALLOCATED LENGTH OF ARR(:)
      INTEGER :: prev_len                               !4      ! CUMULATIVE LENGTH OF PREVIOUSLY ALLOCATED SPACE
      TYPE(group_of_nodes_of_one_level), POINTER :: tptr!4      ! next chunk of the tree

@@ -1064,9 +1064,7 @@ CONTAINS
     LOGICAL :: mask(1:n_var) ! 
     INTEGER :: i, ii, j, ie, k, nwlt_new
     INTEGER :: wlt_type, face_type, id, id1, proc, ixyz(dim)
-#ifdef ADAPT_GRIDDEBUG
-    INTEGER, PARAMETER :: DU = 554
-#endif
+    INTEGER, PARAMETER :: DU = 554, DU2 = 553
 
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
@@ -1260,14 +1258,14 @@ CONTAINS
     CALL add_ghost_DB_parallel_antea
 #endif
     CALL add_ghost_DB
+
 #ifdef MULTIPROC
-    CALL add_ghost_DB_parallel_postea ( CLEAN=.FALSE. )
-#endif
     ! --- WARNING ---
-    ! we might not have to inform others about ghosts and
+    ! it seems that we might not have to inform others about ghosts and
     ! the only reason of that is the conformity with serial version
     ! currently ghosts values will be requested in c_diff_fast
-    ! --- WARNING ---
+    IF( BTEST(debug_level,0) ) CALL add_ghost_DB_parallel_postea ( CLEAN=.FALSE. )
+#endif
 
 
 
@@ -1498,6 +1496,11 @@ CONTAINS
 !!$
 !!$    CALL DB_print_info
 
+    
+    OPEN (UNIT=DU2, FILE='debug.short_adapt_grid'//par_rank_str,POSITION='APPEND')
+    CALL count_DB (MAXLIST=list_gho, FILE=DU2)
+    CLOSE (DU2)
+    
 
 #ifdef ADAPT_GRIDDEBUG
     CLOSE (DU)
@@ -1534,7 +1537,7 @@ CONTAINS
     INTEGER, INTENT (INOUT) :: j_lev_old, nwlt_local, nwlt_old_local, nwltj, nwltj_old, j_lev_a
     LOGICAL, INTENT (INOUT) :: new_grid
     LOGICAL, INTENT (IN)    ::  IC_from_restart_file ! true if restart or IC from restart file
-    INTEGER :: wlt_fmly, trnsf_type, ireg, i, j_mn
+    INTEGER :: wlt_fmly, trnsf_type, ireg, i, jmn
     LOGICAL :: mask(1:n_var) 
     INTEGER :: ii, j, ie, k
     INTEGER :: flag, wlt_type, face_type, id, id1, proc
@@ -1559,12 +1562,12 @@ CONTAINS
        flag = 0
     END IF
     !
-    ! If we are restarting we use j_mn as the lowest level instead of j_mn_init.
+    ! If we are restarting we use jmn as the lowest level instead of j_mn_init.
     !
     IF((IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) ) THEN
-       j_mn = j_mn_l
+       jmn = j_mn_l
     ELSE
-       j_mn = j_mn_init
+       jmn = j_mn_init
     END IF
     
     CALL init_DB_tree( n_var_db ) !use max_dim in the future
@@ -1580,7 +1583,7 @@ CONTAINS
        ireg = 0
     END IF
 
-    CALL indices_tree (nwlt_old_local, nwlt_local, new_grid, j_lev_old, j_lev_a, j_mn, j_mx_l, ireg)
+    CALL indices_tree (nwlt_old_local, nwlt_local, new_grid, j_lev_old, j_lev_a, jmn, j_mx_l, ireg)
 
 !!$    IF ( IC_restart.OR. &
 !!$         (IC_from_file .AND. IC_file_fmt == 0).OR. &
@@ -1600,7 +1603,11 @@ CONTAINS
 #endif
     CALL add_ghost_DB
 #ifdef MULTIPROC
-    CALL add_ghost_DB_parallel_postea ( CLEAN=.FALSE. )
+    ! --- WARNING ---
+    ! it seems that we might not have to inform others about ghosts and
+    ! the only reason of that is the conformity with serial version
+    ! currently ghosts values will be requested in c_diff_fast
+    IF( BTEST(debug_level,0) ) CALL add_ghost_DB_parallel_postea ( CLEAN=.FALSE. )
 #endif
     
 #ifdef INIT_DBDEBUG

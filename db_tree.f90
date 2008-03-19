@@ -133,7 +133,6 @@ CONTAINS
     INTEGER  :: i
 
     NvecR_DB = nvec
-    PRINT *, j_mn, j_mx, dim, NvecR_DB
     
     ! test if previously allocated - for multiple init_DB calls in post-processing
     IF(.NOT.ALLOCATED(mxyz_DB)) ALLOCATE(mxyz_DB(1:dim))
@@ -167,20 +166,21 @@ CONTAINS
     ! (j_tree_root will be used in domain decomposition to find the number of trees,
     !   optional integer argument meth - method of decomposition,
     !   par_size, par_rank - set in parallel_init(), par_proc_tree - in domain decomposition)
-    CALL parallel_domain_decompose (VERB=1)
+    CALL parallel_domain_decompose (VERB=(par_rank.EQ.0))
     
     ! initialize the database, inform it about the decomposition
     CALL DB_declare_globals ( mxyz_DB, prd_DB, j_tree_root, j_mx, dim, NvecR_DB, NvecI_DB, &
          par_size, par_rank, par_proc_tree )
     !CALL parallel_finalize; STOP 'in init_DB_tree: 175'
 
-    WRITE(*,'("database is initialized: j_mn =",I3," j_mx =",I3," dim =",I2," NvecR =",I2," NvecI =",I2)') &
-         j_mn,j_mx,dim,NvecR_DB,NvecI_DB
-    WRITE(*,'("mxyz =(",10(I4,$))') mxyz_DB ; WRITE(*,'(" )")')
-    WRITE(*,'("Nxyz =(",10(I8,$))') nxyz_DB ; WRITE(*,'(" )")')
-    WRITE(*,'("prd =(",10(I2,$))') prd_DB ; WRITE(*,'(" )")')
-
-
+    IF (par_rank.EQ.0) THEN
+       WRITE(*,'("database is initialized: j_mn =",I3," j_mx =",I3," dim =",I2," NvecR =",I2," NvecI =",I2)') &
+            j_mn,j_mx,dim,NvecR_DB,NvecI_DB
+       WRITE(*,'("mxyz =(",10(I4,$))') mxyz_DB ; WRITE(*,'(" )")')
+       WRITE(*,'("Nxyz =(",10(I8,$))') nxyz_DB ; WRITE(*,'(" )")')
+       WRITE(*,'("prd =(",10(I2,$))') prd_DB ; WRITE(*,'(" )")')
+    END IF
+    
     CALL setup_lh_bounds_DB
     ! set flag for the first call of significant_DB from adapt_grid
     first_call_of_sig_adapt = .TRUE.
@@ -1005,18 +1005,6 @@ CONTAINS
             CALL set_id(ixyz_DB,j_mx,pos_adj,beg_list)
     END DO
 
-!!$    ! moved to upper level subroutine
-!!$    
-!!$    ! --- WARNING ---
-!!$    ! we might not need synchronization right here
-!!$    ! it could be done after the reconstruction check only
-!!$    ! --- WARNING ---
-!!$#ifdef MULTIPROC
-!!$    ! start from j_mn+1 since j_mn and lower levels has been added anyway
-!!$    CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
-!!$    ! clean nodes marked as from other processors
-!!$    CALL DB_clean_other_proc_nodes
-!!$#endif
     
     IF ( BTEST(debug_level,3) ) &
          PRINT *, 'finish adjacent_wlt_DB'
@@ -3335,8 +3323,10 @@ CONTAINS
          i_pt(0:dim), iveclocal(1:dim), &
          t_coord(1:dim), t2_coord(1:dim), t_max(1:dim), &
          number_of_trees_to_request, tn
-    INTEGER, ALLOCATABLE :: tmp(:), tree_to_recv(:) ! trees to receive (keep face direction)
-    INTEGER :: prbuff(0:par_size-1)                 ! number of trees to receive from each processor
+    INTEGER, ALLOCATABLE :: tmp(:), &
+         tree_to_recv(:), tree_to_recv_sorted(:)       ! trees to receive (keep face direction)
+    INTEGER :: prbuff(0:par_size-1), &                 ! number of trees to receive from each processor
+         startbuff(0:par_size-1), cbuff(0:par_size-1)  ! tmp storage for sorting
     
     ! nothing to do in serial mode
     IF (par_size.EQ.1) THEN
@@ -3350,8 +3340,7 @@ CONTAINS
        t_max(i) = mxyz(i)*2**(j_tree_root-1) - prd(i)
        iveclocal(i) = i-1
     END DO
-
-!!$    IF (par_rank.EQ.0) PRINT *, 'i_pt=',i_pt,'iveclocal=',iveclocal
+!!$    PRINT *, 'i_pt=',i_pt,'iveclocal=',iveclocal
     
     ! pass through the processor trees and mark ones to receive
     ALLOCATE( tmp(1:SIZE(par_proc_tree)) )
@@ -3370,8 +3359,8 @@ CONTAINS
           END DO
        END IF
     END DO
+!!$    PRINT *,'tmp=',tmp, 'SUM(tmp)=', SUM(tmp)
     
-!!$    IF (par_rank.EQ.0)  PRINT *,'tmp=',tmp
     ! SUM (tmp) gives maximum possible number of trees to receive
     ALLOCATE( tree_to_recv(1:2*SUM(tmp)) )
     tree_to_recv = 0                           ! array of pairs (tree number, direction)
@@ -3391,15 +3380,14 @@ CONTAINS
                    !IF (dir_type.EQ.dim**2-1)
                    tree_to_recv(tn) = ii
                    tree_to_recv(tn+1) = dir_type
+!!$                   PRINT *, 'tree_to_recv/dir=',tree_to_recv(tn),tree_to_recv(tn+1)
                    tn = tn + 2
                 END IF
              END IF
           END DO
        END IF
     END DO
-
-!!$    IF (par_rank.EQ.0)  PRINT *,'tree_to_recv=',tree_to_recv,'tn=',tn
-    
+!!$    PRINT *,'tree_to_recv=',tree_to_recv,'tn=',tn
 
     ! --- WARNING ---
     ! we may want to sort tree_to_recv() directions
@@ -3421,17 +3409,31 @@ CONTAINS
        END IF
     END DO
     
-!!$    IF (par_rank.EQ.0)  PRINT *,'tree_to_recv=',tree_to_recv,'number_of_trees_to_request=',number_of_trees_to_request
-
+    ! sort trees by their processor number
+    ALLOCATE( tree_to_recv_sorted(tn-1) )
+    startbuff(0) = 1
+    DO i=1,par_size-1
+       startbuff(i) = startbuff(i-1) + prbuff(i-1)
+    END DO
+    cbuff = 0
+    DO i=1,tn-1,2
+       ii = startbuff (par_proc_tree (tree_to_recv(i))) + cbuff (par_proc_tree (tree_to_recv(i)))
+       cbuff (par_proc_tree (tree_to_recv(i))) = cbuff (par_proc_tree (tree_to_recv(i))) + 1
+       tree_to_recv_sorted(2*ii-1) = tree_to_recv(i)
+       tree_to_recv_sorted(2*ii)   = tree_to_recv(i+1)
+    END DO
+!!$    PRINT *,'tree_to_recv_sorted=',tree_to_recv_sorted,'number_of_trees_to_request=',number_of_trees_to_request, &
+!!$         'prbuff=',prbuff
+    
     
     ! transfer the data
     CALL parallel_comm_bnd( add_coord, add_u, add_size,      & ! to be allocated
-         tree_to_recv,                                       & ! trees to request (tree number,direction)
+         tree_to_recv_sorted,                                & ! trees to request (tree number,direction)
          number_of_trees_to_request,                         & ! number of pairs
          prbuff,                                             & ! per processor number of trees to request
          var_size )                                            ! n_var
 
-    DEALLOCATE( tree_to_recv, tmp )
+    DEALLOCATE( tree_to_recv_sorted, tree_to_recv, tmp )
 #else    
     add_size = 0
 #endif
