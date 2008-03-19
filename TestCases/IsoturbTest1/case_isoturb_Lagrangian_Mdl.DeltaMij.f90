@@ -89,12 +89,13 @@ CONTAINS
   !
   !
   !
-  SUBROUTINE  user_setup_pde () 
+   SUBROUTINE  user_setup_pde ( VERB ) 
     USE precision
     USE share_consts
     USE pde
     USE util_mod
     IMPLICIT NONE
+    LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i
 
     PRINT * ,''

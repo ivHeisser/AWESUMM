@@ -15,13 +15,14 @@ CONTAINS
   ! n_integrated     ! first n_integrated eqns will be acted on for time integration
   ! n_var_additional ! 
   ! n_var
-  SUBROUTINE  user_setup_pde () 
+  SUBROUTINE  user_setup_pde ( VERB ) 
     USE precision
     USE share_vars
     USE share_consts
     USE pde
     USE util_mod
     IMPLICIT NONE
+    LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i
     PRINT * ,''
 
