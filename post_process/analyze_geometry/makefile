@@ -24,7 +24,7 @@ else
    EOBJ    =  endienness_big.o 
 endif
 
-OBJ	=	autoCAD_geometry.o
+OBJ	= shared_modules.o autoCAD_geometry.o analyze_geometry.local.o
 
 ifeq ($(LINK),$(FC))
    LINKFLAGS:=${FFLAGS}
@@ -34,8 +34,8 @@ endif
 
 EXEC = analyze_geometry.out
 
-all: $(OBJ) analyze_geometry.o 
-	$(LINK) $(LINKFLAGS) $(OBJ) $(LINKLIB) -o $(EXEC)
+all: $(OBJ)
+	$(LINK) $(LINKFLAGS) $(OBJ) -o $(EXEC) $(LINKLIB)
 
 $(OBJ): makefile
 
@@ -43,4 +43,4 @@ clean:
 	@\rm  -rf $(CLEANFLS)
 
 distclean:
-	@\rm -rf $(CLEANFLS)  analyze_geometry.out
+	@\rm -rf $(CLEANFLS)  $(EXEC)
