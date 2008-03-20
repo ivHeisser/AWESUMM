@@ -1,5 +1,6 @@
 function threedimenin(name,geom2)
 %close all
+global POSTPROCESS_DIR
 if geom2==1
     %close all;
     plot_geometry(name,geom2);
@@ -7,7 +8,11 @@ end
 hold on;
 tol=1e-12;
 res=0;
-slash = '\';
+if isunix
+    slash = '/';
+else
+    slash = '\';
+end
 file = [name '.igs']
 fid = fopen(['temp' slash 'temp.nfo'],'w');
 fprintf(fid,'%s\n',file);
@@ -23,7 +28,11 @@ fprintf(fid,'%i\n',bound);
 fclose(fid);
 if geom2==23
 else
-    dos(['start debug\threedobject.exe' ' '])
+    if isunix
+        eval(['!' POSTPROCESS_DIR slash 'analyze_geometry.out'])
+    else
+        dos(['start debug\analyze_geoetry.exe' ' '])
+    end
 end
 pause
 arr=load(['geometry' '\' 'inorout3d.txt']);

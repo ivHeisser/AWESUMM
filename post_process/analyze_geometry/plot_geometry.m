@@ -1,5 +1,6 @@
 %geom(0/1) - 0 plots outside points, 1 plots outline of the object
 function plot_geometry(geom_case,geom)
+global POSTPROCESS_DIR
 TRUE = logical(1);
 FALSE = logical(0);
 check=TRUE;
@@ -25,7 +26,8 @@ while check
     if isunix 
         disp('UNIX');
         if 1==geom
-            !xterm &
+            %!xterm &
+            eval(['!' POSTPROCESS_DIR slash 'analyze_geometry.out'])
         end              
     else
         disp('WINDOWS');
