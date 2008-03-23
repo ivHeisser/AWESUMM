@@ -25,7 +25,7 @@ else
 endif
 
 OBJ	= shared_modules.o autoCAD_geometry.o analyze_geometry.local.o
-OBJ2D	= shared_modules.o autoCAD_geometry2D.o analyze_geometry.2D.local.o
+OBJ2D	= shared_modules.o autoCAD_geometry.2D.local.o analyze_geometry.2D.local.o
 
 ifeq ($(LINK),$(FC))
    LINKFLAGS:=${FFLAGS}
@@ -34,12 +34,14 @@ else
 endif
 
 EXEC = analyze_geometry.out
-EXEC2D = analyze_geometry.out
+EXEC2D = analyze_geometry.2D.out
+
+all: 3D 2D
 
 2D: $(OBJ2D)
 	$(LINK) $(LINKFLAGS) $(OBJ2D) -o $(EXEC2D) $(LINKLIB)
 
-all: $(OBJ)
+3D: $(OBJ)
 	$(LINK) $(LINKFLAGS) $(OBJ) -o $(EXEC) $(LINKLIB)
 
 $(OBJ2D): makefile

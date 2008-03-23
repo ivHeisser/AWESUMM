@@ -26,7 +26,7 @@ function plot_geometry(geom_case,geom)
        check = TRUE;
        if isunix
            disp('UNIX');
-           ANALYZE_GEOM = 'analyze_geometry_2d.out';
+           ANALYZE_GEOM = 'analyze_geometry.2d.out';
        else
            disp('WINDOWS');
            disp('Open Dos Window and Run Program')
