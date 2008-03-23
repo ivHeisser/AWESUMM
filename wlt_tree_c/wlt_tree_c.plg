@@ -6,208 +6,28 @@
 --------------------Configuration: wlt_tree_c - Win32 Debug--------------------
 </h3>
 <h3>Command Lines</h3>
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP197.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\shared_modules.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP198.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\debug_vars.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP199.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fft.interface.temperton.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fft.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP19A.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_vars.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP19B.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fft_util.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP19C.tmp" with contents
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1A7.tmp" with contents
 [
 /browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
 "C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\parallel.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP19D.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\input_files_reader.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP19E.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\TestCases\autoCAD_geometry\case_geometry.PARAMS.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree_vars.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree_vars.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP19F.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1A0.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\additional_nodes.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\io_3d_vars.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1A1.tmp" with contents
-[
-/browser:"Debug/" /check:arg_temp_created /check:bounds /check:format /check:power /check:output_conversion /check:overflow /check:underflow /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wlt_3d_main_vars.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1A2.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1A3.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\vector_util.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1A4.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_filters_vars.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1A5.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\util_3d.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1A6.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\elliptic_solve_3d_vars.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1A7.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\elliptic_solve_3d.f90"
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\TestCases\autoCAD_geometry\case_geometry.f90"
 ]
 Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1A8.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_filters.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\TestCases\autoCAD_geometry\case_geometry.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1A9.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:nofileopt /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\zgetri.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\zgetrf.f"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1AA.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\endienness_small.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1AB.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\io_3d.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1AC.tmp" with contents
-[
 /browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
 "C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\default_util.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1AD.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:default /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\read_netcdf.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1AE.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\spectra.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\sgs_incompressible.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1AF.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
 "C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\time_int_cn.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\ch_resolution_fs.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\read_data_wray.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\read_init.f90"
 "C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\time_int_krylov_3d.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1B0.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\hyperbolic.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1B1.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
 "C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wlt_3d_main.f90"
 ]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1B2.tmp" with contents
-[
-/nologo /MLd /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /FR"Debug/" /Fp"Debug/wlt_tree_c.pch" /YX /Fo"Debug/" /Fd"Debug/" /FD /GZ /c 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\C++\tree.cxx"
-]
-Creating command line "cl.exe @C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1B2.tmp" 
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1B3.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:nofileopt /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\reverse_endian.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\r1mach.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\needblas.f"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1B4.tmp" with contents
-[
-/nologo /MLd /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /FR"Debug/" /Fp"Debug/wlt_tree_c.pch" /YX /Fo"Debug/" /Fd"Debug/" /FD /GZ /c 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\C++\interface.cxx"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\C++\io.cxx"
-]
-Creating command line "cl.exe @C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1B4.tmp" 
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1B5.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:nofileopt /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\gaussq.f"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1B6.tmp" with contents
-[
-/browser:"Debug/" /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /f77rtl /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /real_size:64 /stand:none /traceback /warn:argument_checking /warn:nofileopt /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1B7.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:nofileopt /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dtrsm.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dqage.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dqag.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgels.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgeev.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\derfc.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\derf.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\d1mach.f"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1B8.tmp" with contents
-[
-/nologo /MLd /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /FR"Debug/" /Fp"Debug/wlt_tree_c.pch" /YX /Fo"Debug/" /Fd"Debug/" /FD /GZ /c 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\C++\amr.cxx"
-]
-Creating command line "cl.exe @C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1B8.tmp" 
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1B9.tmp" with contents
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1A9.tmp" with contents
 [
 netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x1dcd6500 /subsystem:console /incremental:no /pdb:"Debug/wlt_tree_c.pdb" /debug /machine:I386 /out:"Debug/wlt_tree_c.exe" /libpath:".." 
 .\Debug\additional_nodes.obj
 .\Debug\amr.obj
+.\Debug\autoCAD_geometry.obj
+.\Debug\case_geometry.obj
+.\Debug\case_geometry.PARAMS.obj
 .\Debug\ch_resolution_fs.obj
 .\Debug\d1mach.obj
 .\Debug\db_tree.obj
@@ -261,287 +81,28 @@ netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.
 .\Debug\wlt_3d_main_vars.obj
 .\Debug\zgetrf.obj
 .\Debug\zgetri.obj
-.\Debug\case_geometry.PARAMS.obj
-.\Debug\case_geometry.obj
-.\Debug\autoCAD_geometry.obj
 ]
-Creating command line "link.exe @C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1B9.tmp"
+Creating command line "link.exe @C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1A9.tmp"
 <h3>Output Window</h3>
 Compiling Fortran...
-shared_modules.i90
-Compiling Fortran...
-debug_vars.i90
-Compiling Fortran...
-fft.interface.temperton.i90
-fft.i90
-Compiling Fortran...
-wavelet_3d_vars.i90
-Compiling Fortran...
-fft_util.i90
-Compiling Fortran...
 autoCAD_geometry.i90
-parallel.i90
-Compiling Fortran...
-input_files_reader.i90
-Compiling Fortran...
-case_geometry.PARAMS.i90
-db_tree_vars.i90
-wavelet_3d_tree_vars.i90
-Compiling Fortran...
-wavelet_3d.i90
-Compiling Fortran...
-additional_nodes.i90
-io_3d_vars.i90
-Compiling Fortran...
-wlt_3d_main_vars.i90
-Compiling Fortran...
-db_tree.i90
-wavelet_3d_tree.i90
-Compiling Fortran...
-vector_util.i90
-Compiling Fortran...
-wavelet_filters_vars.i90
-Compiling Fortran...
-util_3d.i90
-Compiling Fortran...
-elliptic_solve_3d_vars.i90
-Compiling Fortran...
-elliptic_solve_3d.i90
-Compiling Fortran...
-wavelet_filters.i90
 case_geometry.i90
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\TestCases\autoCAD_geometry\case_geometry.f90(1127) : Warning: The return value of this FUNCTION has not been defined.   [USER_SOUND_SPEED]
+C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\TestCases\autoCAD_geometry\case_geometry.f90(1128) : Warning: The return value of this FUNCTION has not been defined.   [USER_SOUND_SPEED]
   FUNCTION user_sound_speed (u, neq, nwlt)
 -----------^
 Compiling Fortran...
-zgetri.i
-zgetrf.i
-Compiling Fortran...
-endienness_small.i90
-Compiling Fortran...
-io_3d.i90
-Compiling Fortran...
 default_util.i90
-Compiling Fortran...
-read_netcdf.i90
-Compiling Fortran...
-spectra.i90
-sgs_incompressible.i90
-Compiling Fortran...
 time_int_cn.i90
-ch_resolution_fs.i90
-read_data_wray.i90
-read_init.i90
 time_int_krylov_3d.i90
-Compiling Fortran...
-hyperbolic.i90
-Compiling Fortran...
 wlt_3d_main.i90
-Compiling...
-tree.cxx
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.h(298) : warning C4800: 'int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(155) : warning C4805: '|=' : unsafe mix of type 'bool' and type 'int' in operation
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(155) : warning C4805: '|' : unsafe mix of type 'bool' and type 'int' in operation
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(155) : warning C4800: 'int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(808) : warning C4800: 'int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(1368) : warning C4554: '&' : check operator precedence for possible error; use parentheses to clarify precedence
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(1416) : warning C4800: 'int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(1417) : warning C4800: 'int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(1457) : warning C4800: 'int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(1497) : warning C4800: 'int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(1544) : warning C4800: 'int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(1821) : warning C4800: 'class Node *' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(2093) : warning C4800: 'int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(2114) : warning C4800: 'int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(2167) : warning C4101: 'tmp' : unreferenced local variable
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(2418) : warning C4101: 'tmp' : unreferenced local variable
-Compiling Fortran...
-reverse_endian.i
-r1mach.i
-needblas.i
-Compiling...
-interface.cxx
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.h(298) : warning C4800: 'int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\program files\microsoft visual studio\vc98\include\vector(48) : warning C4786: '??0?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QAE@IABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@1@ABV?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@1@@Z' : identifier was truncated to '255' characters in the browser information
-        c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(127) : see reference to class template instantiation 'std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > >' being compiled
-c:\program files\microsoft visual studio\vc98\include\vector(61) : warning C4786: '??0?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QAE@PBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@1@0ABV?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@1@@Z' : identifier was truncated to '255' characters in the browser information
-        c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(127) : see reference to class template instantiation 'std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > >' being compiled
-c:\program files\microsoft visual studio\vc98\include\vector(103) : warning C4786: '?rbegin@?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QAE?AV?$reverse_iterator@PAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V12@AAV12@PAV12@H@2@XZ' : identifier was truncated to '255' characters in the browser information
-        c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(127) : see reference to class template instantiation 'std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > >' being compiled
-c:\program files\microsoft visual studio\vc98\include\vector(105) : warning C4786: '?rbegin@?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QBE?AV?$reverse_iterator@PBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V12@ABV12@PBV12@H@2@XZ' : identifier was truncated to '255' characters in the browser information
-        c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(127) : see reference to class template instantiation 'std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > >' being compiled
-c:\program files\microsoft visual studio\vc98\include\vector(107) : warning C4786: '?rend@?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QAE?AV?$reverse_iterator@PAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V12@AAV12@PAV12@H@2@XZ' : identifier was truncated to '255' characters in the browser information
-        c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(127) : see reference to class template instantiation 'std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > >' being compiled
-c:\program files\microsoft visual studio\vc98\include\vector(108) : warning C4786: '?rend@?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QBE?AV?$reverse_iterator@PBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V12@ABV12@PBV12@H@2@XZ' : identifier was truncated to '255' characters in the browser information
-        c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(127) : see reference to class template instantiation 'std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > >' being compiled
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(105) : warning C4800: 'const int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(108) : warning C4800: 'const int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\interface.cxx(881) : warning C4800: 'const int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\program files\microsoft visual studio\vc98\include\utility(21) : warning C4786: 'std::reverse_iterator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > const *,std::basic_string<char,std::char_traits<char>,std::allocator<char> >,std::basic_string<char,std::char_traits<char>,std::allocator<char> > const &,std::basic_string<char,std::char_traits<char>,std::allocator<char> > const *,int>' : identifier was truncated to '255' characters in the debug information
-c:\program files\microsoft visual studio\vc98\include\utility(21) : warning C4786: 'std::reverse_iterator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > *,std::basic_string<char,std::char_traits<char>,std::allocator<char> >,std::basic_string<char,std::char_traits<char>,std::allocator<char> > &,std::basic_string<char,std::char_traits<char>,std::allocator<char> > *,int>' : identifier was truncated to '255' characters in the debug information
-io.cxx
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(236) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(237) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(242) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(243) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(303) : warning C4800: 'int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(330) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(331) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(335) : warning C4244: 'argument' : conversion from '__int64' to 'long', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(339) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(341) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(347) : warning C4244: 'argument' : conversion from '__int64' to 'long', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(377) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(379) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(381) : warning C4244: 'argument' : conversion from '__int64' to 'long', possible loss of data
-Compiling Fortran...
-gaussq.i
-Compiling Fortran...
-fftpacktvms.i
-Compiling Fortran...
-dtrsm.i
-dqage.i
-dqag.i
-dgels.i
-dgeev.i
-dgamma.i
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(94) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-      if (x.eq.0.d0) call seteru (14hdgamma  x is 0, 14, 4, 2)
-----------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(96) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  31hdgamma  x is a negative integer, 31, 4, 2)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(98) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1 seteru ( 51hdgamma answ lt half precsn bcs x ~ negative integer,
-----------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(103) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  54hdgamma  x is so close to 0.0 that the result overflows,
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(120) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
- 50   if (x.gt.xmax) call seteru (32hdgamma  x so big gamma overflows,
-----------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(124) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-      if (x.lt.xmin) call seteru (35hdgamma  x so small gamma underflows
-----------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(132) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  61hdgamma  answer lt half precision, x too near negative integer
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(137) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  31hdgamma  x is a negative integer, 31, 4, 2)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(179) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  29halog    x is zero or negative, 29, 1, 2)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(210) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-      if (n.lt.1) call seteru (28hcsevl   number of terms le 0, 28, 2,2)
--------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(211) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-      if (n.gt.1000) call seteru (31hcsevl   number of terms gt 1000,
-----------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(214) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  25hcsevl   x outside (-1,+1), 25, 1, 1)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(256) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-      call seteru (27hd9gaml  unable to find xmin, 27, 1, 2)
--------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(269) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-      call seteru (27hd9gaml  unable to find xmax, 27, 2, 2)
--------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(315) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
- 10   if (x.lt.10.d0) call seteru (23hd9lgmc  x must be ge 10, 23, 1, 2)
------------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(324) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-      call seteru (34hd9lgmc  x so big d9lgmc underflows, 34, 2, 0)
--------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(353) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  31hd9pak   packed number overflows, 31, 1, 2)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(368) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
- 40   call seteru (32hd9pak   packed number underflows, 32, 1, 0)
--------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(413) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-      if (n.lt.1) call seteru (28hdcsevl  number of terms le 0, 28, 2,2)
--------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(414) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-      if (n.gt.1000) call seteru (31hdcsevl  number of terms gt 1000,
-----------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(417) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  25hdcsevl  x outside (-1,+1), 25, 1, 1)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(490) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  31hdexp    x so big dexp overflows, 31, 2, 2)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(509) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
- 20   call seteru (34hdexp    x so small dexp underflows, 34, 1, 0)
--------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(557) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
- 50   call seteru (68hdint    dabs(x) may be too big to be represented a
--------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(605) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  29hdlog    x is zero or negative, 29, 1, 2)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(672) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  42hdsin    no precision because abs(x) is big, 42, 2, 2)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(674) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  54hdsin    answer lt half precision because abs(x) is big,
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(722) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
- 20   if (x.lt.0.d0) call seteru (21hdsqrt   x is negative, 21, 1, 1)
-----------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(841) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  35hinitds  number of coefficients lt 1, 35, 2, 2)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(850) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
- 20   if (i.eq.nos) call seteru (28hinitds  eta may be too small, 28,
----------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(871) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  35hinits   number of coefficients lt 1, 35, 2, 2)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(880) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
- 20   if (i.eq.nos) call seteru (28hinits   eta may be too small, 28,
----------------------------------^
-derfc.i
-derf.i
-d1mach.i
-Compiling...
-amr.cxx
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.h(298) : warning C4800: 'int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\program files\microsoft visual studio\vc98\include\vector(48) : warning C4786: '??0?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QAE@IABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@1@ABV?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@1@@Z' : identifier was truncated to '255' characters in the browser information
-        c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(127) : see reference to class template instantiation 'std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > >' being compiled
-c:\program files\microsoft visual studio\vc98\include\vector(61) : warning C4786: '??0?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QAE@PBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@1@0ABV?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@1@@Z' : identifier was truncated to '255' characters in the browser information
-        c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(127) : see reference to class template instantiation 'std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > >' being compiled
-c:\program files\microsoft visual studio\vc98\include\vector(103) : warning C4786: '?rbegin@?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QAE?AV?$reverse_iterator@PAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V12@AAV12@PAV12@H@2@XZ' : identifier was truncated to '255' characters in the browser information
-        c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(127) : see reference to class template instantiation 'std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > >' being compiled
-c:\program files\microsoft visual studio\vc98\include\vector(105) : warning C4786: '?rbegin@?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QBE?AV?$reverse_iterator@PBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V12@ABV12@PBV12@H@2@XZ' : identifier was truncated to '255' characters in the browser information
-        c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(127) : see reference to class template instantiation 'std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > >' being compiled
-c:\program files\microsoft visual studio\vc98\include\vector(107) : warning C4786: '?rend@?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QAE?AV?$reverse_iterator@PAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V12@AAV12@PAV12@H@2@XZ' : identifier was truncated to '255' characters in the browser information
-        c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(127) : see reference to class template instantiation 'std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > >' being compiled
-c:\program files\microsoft visual studio\vc98\include\vector(108) : warning C4786: '?rend@?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QBE?AV?$reverse_iterator@PBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V12@ABV12@PBV12@H@2@XZ' : identifier was truncated to '255' characters in the browser information
-        c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(127) : see reference to class template instantiation 'std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > >' being compiled
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(105) : warning C4800: 'const int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(108) : warning C4800: 'const int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.cxx(1545) : warning C4101: 'coord' : unreferenced local variable
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.cxx(1544) : warning C4101: 'tmp' : unreferenced local variable
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.cxx(1546) : warning C4101: 'delta' : unreferenced local variable
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.cxx(1662) : warning C4101: 'coord' : unreferenced local variable
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.cxx(1661) : warning C4101: 'tmp' : unreferenced local variable
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.cxx(1663) : warning C4101: 'delta' : unreferenced local variable
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.cxx(1833) : warning C4101: 'tmp' : unreferenced local variable
-c:\program files\microsoft visual studio\vc98\include\vector(39) : warning C4786: 'std::reverse_iterator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > const *,std::basic_string<char,std::char_traits<char>,std::allocator<char> >,std::basic_string<char,std::char_traits<char>,std::allocator<char> > const &,std::basic_string<char,std::char_traits<char>,std::allocator<char> > const *,int>' : identifier was truncated to '255' characters in the debug information
-        c:\program files\microsoft visual studio\vc98\include\vector(39) : while compiling class-template member function '__thiscall std::vector<std::basic_string<char,std::char_traits<char>,std::allocator<char> >,std::allocator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > > >::std::vector<std::basic_string<char,std::char_traits<char>,std::allocator<char> >,std::allocator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > > >(const std::allocator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > > &)'
-c:\program files\microsoft visual studio\vc98\include\vector(39) : warning C4786: 'std::reverse_iterator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > *,std::basic_string<char,std::char_traits<char>,std::allocator<char> >,std::basic_string<char,std::char_traits<char>,std::allocator<char> > &,std::basic_string<char,std::char_traits<char>,std::allocator<char> > *,int>' : identifier was truncated to '255' characters in the debug information
-        c:\program files\microsoft visual studio\vc98\include\vector(39) : while compiling class-template member function '__thiscall std::vector<std::basic_string<char,std::char_traits<char>,std::allocator<char> >,std::allocator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > > >::std::vector<std::basic_string<char,std::char_traits<char>,std::allocator<char> >,std::allocator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > > >(const std::allocator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > > &)'
-c:\program files\microsoft visual studio\vc98\include\vector(39) : warning C4786: 'std::vector<std::basic_string<char,std::char_traits<char>,std::allocator<char> >,std::allocator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > > >::vector<std::basic_string<char,std::char_traits<char>,std::allocator<char> >,std::allocator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > > >' : identifier was truncated to '255' characters in the debug information
-c:\program files\microsoft visual studio\vc98\include\vector(60) : warning C4786: 'std::vector<std::basic_string<char,std::char_traits<char>,std::allocator<char> >,std::allocator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > > >::~vector<std::basic_string<char,std::char_traits<char>,std::allocator<char> >,std::allocator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > > >' : identifier was truncated to '255' characters in the debug information
 Linking...
 LINK : warning LNK4075: ignoring /EDITANDCONTINUE due to /INCREMENTAL:NO specification
-Debug/wlt_tree_c.exe : warning LNK4084: total image size 680374272 exceeds max (268435456); image may not run
+Debug/wlt_tree_c.exe : warning LNK4084: total image size 680382464 exceeds max (268435456); image may not run
 
 
 
 <h3>Results</h3>
-wlt_tree_c.exe - 0 error(s), 97 warning(s)
+wlt_tree_c.exe - 0 error(s), 3 warning(s)
 </pre>
 </body>
 </html>

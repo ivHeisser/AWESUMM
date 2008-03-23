@@ -343,7 +343,7 @@ CONTAINS
       lg = .FALSE.
    END DO
 
-   CALL initgeom(dim,file_geom)
+   CALL initgeom(dim,file_geom,0)
 
    wrt_flag = .TRUE.
    CALL surface(xg,dim,nlocal,lg,wrt_flag,file_geom)!lp=.FALSE. -> point out, lp=.TRUE. -> point in

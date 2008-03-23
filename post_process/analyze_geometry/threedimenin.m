@@ -2,7 +2,6 @@ function threedimenin(name,geom2)
 %close all
 global POSTPROCESS_DIR
 if geom2==1
-    %close all;
     plot_geometry(name,geom2);
 end
 hold on;
@@ -26,15 +25,13 @@ bound=0;
 fid = fopen([file '.splinebound'],'w');
 fprintf(fid,'%i\n',bound);
 fclose(fid);
-if geom2==23
+if isunix
+    ANALYZE_GEOM = 'analyze_geometry.out';
 else
-    if isunix
-        eval(['!' POSTPROCESS_DIR slash 'analyze_geometry.out'])
-    else
-        dos(['start debug\analyze_geoetry.exe' ' '])
-    end
+    ANALYZE_GEOM = ['Debug' slash 'analyze_geometry.exe'];
 end
-pause
+eval(['!' POSTPROCESS_DIR slash ANALYZE_GEOM ' ' name '.igs'])
+
 arr=load(['geometry' '\' 'inorout3d.txt']);
 if ~isempty(arr)
     sz=size(arr(:,1));
