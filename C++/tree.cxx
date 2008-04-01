@@ -211,7 +211,7 @@ void Node::set_value_vector (const int& VAL_NUM, const int& VAL_NUM_I)
 // x[]+1 (non periodic), or x[] (periodic) gives the number of point on edge, from which trees will grow
 // procs[number_of_trees] - to which processor each tree belong (not defined for single processor case)
 Forest::Forest (const int* const x,
-		const Global_variables* const gl,
+		Global_variables* gl,
 		Memory_management* mm,
 		const int*const procs )
   :  g(gl), m(mm),
@@ -231,7 +231,6 @@ Forest::Forest (const int* const x,
 
   x_space = FINEST_MESH[0] / x[0];                       // ... coarse grid spacing
   x_space_pos = J_MAX - J_TREE;                          // ...
-
 
   this->number_of_trees = 1;
   for ( dim=0; dim<DIM_NUM; ++dim) {
@@ -705,14 +704,17 @@ void Type_level::tlp_node_exclude (Node* node)
 /*--------------------------------------------------------------------------------------------*/
 Tree::Tree (Node* new_root,
 	    const int s,                 // ... max number of points on edge in the finest_mesh system
-	    const Global_variables* gl,
+	    Global_variables* gl,
 	    Forest* forest,
 	    Memory_management* mm, const int& proc_) :
-  proc(proc_),
-  root(new_root), tsize(s), tsize_pos(0), g(gl), f(forest), m(mm),
-  DIM_NUM(gl->DIM_NUM), LEAVES(gl->LEAVES), J_MAX(gl->J_MAX), J_TREE(gl->J_TREE),
-  VAL_NUM(gl->VAL_NUM), VAL_NUM_I(gl->VAL_NUM_I)
+  proc(proc_), root(new_root)
 {
+  // static members re-initialization
+  f = forest;
+  g = gl;
+  m = mm;
+  tsize = s;
+
   while ( tsize != 0 ) {
     tsize >>= 1;
     tsize_pos ++;
@@ -737,7 +739,7 @@ int Tree::add_by_coordinates (const int index_on_finest_mesh [],
 //   }
 
 
-  unsigned int dim = DIM_NUM, summ_bin = 0;
+  unsigned int dim = g->DIM_NUM, summ_bin = 0;
   int opt_rel_coord [DIM_MAX];
   do {
     dim --;
@@ -807,7 +809,7 @@ int Tree::add_by_coordinates (const int index_on_finest_mesh [],
       int summ = 0;
       bool path [DIM_MAX];
       summ_bin = 0;
-      dim = DIM_NUM;
+      dim = g->DIM_NUM;
       do {
 	dim --;
 	path [dim] = (bool)(opt_rel_coord [dim] & current_size);
@@ -818,13 +820,13 @@ int Tree::add_by_coordinates (const int index_on_finest_mesh [],
       } while (dim);
       
       if (summ == 0) {                                                        // it is a higher order leaf
-	leaf_index += LEAVES;
+	leaf_index += g->LEAVES;
 	current_size >>= 1;
 	current_root_level ++;
 	continue;
       }
       if (current_root->num_leaves <= leaf_index)
-	current_root->rearrange_leaves (LEAVES, leaf_index);
+	current_root->rearrange_leaves (g->LEAVES, leaf_index);
       leaf_index += summ - 1;
       
       Node* new_child =  current_root->leaves [leaf_index];
@@ -837,7 +839,7 @@ int Tree::add_by_coordinates (const int index_on_finest_mesh [],
 	  
 	  new_child->level = current_root_level + 1;                                   // set internal level
 	  
-	  dim = DIM_NUM;
+	  dim = g->DIM_NUM;
 	  do {                                                                         // set coordinates
 	    dim --;
 	    new_child->ii [dim] = ( current_root->ii [dim] +
@@ -1473,7 +1475,7 @@ void Forest::make_amr_box (const int tree_number, Node**box,
 
 P_SIZE Tree::test_by_coordinates_1 (const int index_on_finest_mesh [])
 {
-  int dim = DIM_NUM,
+  int dim = g->DIM_NUM,
     summ = 0;
   int opt_rel_coord [DIM_MAX];
   do {
@@ -1494,7 +1496,7 @@ P_SIZE Tree::test_by_coordinates_1 (const int index_on_finest_mesh [])
   int leaf_index = 0;                                                                // leaf index, where the next root should be
   while (true) {
     if (current_root->num_leaves == 0) { return (P_SIZE) 0; }
-    dim = DIM_NUM;
+    dim = g->DIM_NUM;
     summ = 0;
     int summ_bin = 0;
     do {
@@ -1504,7 +1506,7 @@ P_SIZE Tree::test_by_coordinates_1 (const int index_on_finest_mesh [])
       summ_bin |= opt_rel_coord [dim];
     } while (dim);
     if (summ == 0) {
-      leaf_index += LEAVES;
+      leaf_index += g->LEAVES;
       current_size >>= 1;
       continue;
     }
@@ -1522,7 +1524,7 @@ P_SIZE Tree::test_by_coordinates_1 (const int index_on_finest_mesh [])
 
 Value* Tree::test_by_coordinates_nonzero (const int * const index_on_finest_mesh)
 {
-  int dim = DIM_NUM, summ = 0, opt_rel_coord [DIM_MAX];
+  int dim = g->DIM_NUM, summ = 0, opt_rel_coord [DIM_MAX];
   do {
     dim --;
     opt_rel_coord [dim] = index_on_finest_mesh [dim] - root->ii [dim];               // relative coordinates
@@ -1541,7 +1543,7 @@ Value* Tree::test_by_coordinates_nonzero (const int * const index_on_finest_mesh
 
   while (true) {
     if (current_root->num_leaves == 0) return f->zero_val;
-    dim = DIM_NUM;
+    dim = g->DIM_NUM;
     summ = 0;
     int summ_bin = 0;
     do {
@@ -1551,7 +1553,7 @@ Value* Tree::test_by_coordinates_nonzero (const int * const index_on_finest_mesh
       summ_bin |= opt_rel_coord [dim];
     } while (dim);
     if (summ == 0) {
-      leaf_index += LEAVES;
+      leaf_index += g->LEAVES;
       current_size >>= 1;
       continue;
     }

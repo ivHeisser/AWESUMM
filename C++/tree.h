@@ -162,14 +162,11 @@ class Node
 class Forest;
 class Tree
 {
- private:
-  int DIM_NUM, LEAVES, J_MAX, J_TREE, VAL_NUM, VAL_NUM_I;   // ... local copy of Global DIM_NUM, LEAVES
-  
  public:
-  int tsize,                                  // largest spacing (in finest_mesh units)
-    tsize_pos;                                // ...
+  static int tsize;                           // largest spacing (in finest_mesh units)
+  static int tsize_pos;                       // ...
   
-  Tree (Node*, const int, const Global_variables*, Forest*, Memory_management*, const int&);
+  Tree (Node*, const int, Global_variables*, Forest*, Memory_management*, const int&);
   ~Tree ();
   int add_by_coordinates (const int[], Node*&, const int&, const int);
   P_SIZE test_by_coordinates_1 (const int[]);
@@ -181,9 +178,9 @@ class Tree
   void reshuffle (Node*);
 
  private:
-  Forest *f;
-  const Global_variables *g;
-  Memory_management *m;
+  static Forest *f;
+  static Global_variables *g;
+  static Memory_management *m;
   Node *root;                      // root of the tree
   int proc;                        // which processor current tree belongs to
 };
@@ -283,7 +280,7 @@ class Forest
   Type_level f_sig, f_gho;        // Type-level information lists
   Value* zero_val;                // Array of zero values
   
-  Forest (const int*const, const Global_variables*const, Memory_management*, const int*const);
+  Forest (const int*const, Global_variables*, Memory_management*, const int*const);
   ~Forest ();
 
 
@@ -363,7 +360,7 @@ class Forest
     *index_on_finest_mesh;                               // ... local buffer for finest coordinates
   int x_space_pos,                // ...
     x_space;                      // ... spacing in the grid of tree roots
-  const Global_variables *g;
+  Global_variables *g;
   Memory_management *m;
   int number_of_trees;
   Tree **trees;                   // the trees of the forest be stored here

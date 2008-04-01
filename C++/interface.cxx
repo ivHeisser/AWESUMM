@@ -25,10 +25,17 @@
 Xgraphics * XG;
 #endif
 
+// ---------------------------- global variables
 Global_variables *g;
 Forest *f;
 Memory_management *m;
 AMR *amr;
+// ---------------------------- static members
+Forest* Tree::f = 0;
+Global_variables* Tree::g = 0;
+Memory_management* Tree::m = 0;
+int Tree::tsize = 0, Tree::tsize_pos = 0;
+
 
 // //#define monitor
 // #ifdef monitor

@@ -107,7 +107,9 @@ MODULE db_tree
   
 #ifdef MULTIPROC
   PUBLIC :: add_ghost_DB_parallel_antea, &
-       add_ghost_DB_parallel_postea
+       add_ghost_DB_parallel_postea,     &
+       make_lists_for_communications,    &   ! the first part of make_list_and_request()
+       request_known_list                    ! and the second part of it
 #endif
 
 !!!!!!!!!!!!!!!! once interface functions are written, these need to be replaced by interface functions
@@ -2506,15 +2508,19 @@ CONTAINS
 
 
 #ifdef MULTIPROC
-    ! the nodes have been already added in init_DB or in adapt_grid
-    ! all what we need is value synchronization
+    ! The nodes have been already added in init_DB or in adapt_grid
+    ! all what we need is value synchronization in sig list
+    ! to be able to make forward transform on sig nodes.
+    ! The list of significant nodes marked as from other processors
+    ! (whose values to be received from the others)
+    ! and the list of the nodes whose values to be sent to others
+    ! have been already created in make_lists_for_communications()
     var_mask = .TRUE.
     ! make list and request the required nodes
     ! (provide the mask which variables are required)
-    CALL make_list_and_request (var_mask, ihigh-ilow+1, list_sig, j_in)
-!!$    CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
+!!$    CALL make_list_and_request (var_mask, ihigh-ilow+1, list_sig, j_in)
+    CALL request_known_list (var_mask, ihigh-ilow+1, list_sig, j_in)
 #endif
-
 
 
 !!$    PRINT *, 'j_in=', j_in, 'j_lev=', j_lev, 'j_full=', j_full
@@ -2524,37 +2530,11 @@ CONTAINS
 
     wlt_fmly = MOD(meth,2) 
     trnsf_type = 0
-
+    
     ! moved to upper c_diff_fast()
-!!$    CALL  write_DB (u, nlocal, ilow, ihigh, j_in)
+    ! CALL  write_DB (u, nlocal, ilow, ihigh, j_in)
 
-!!$    PRINT *, '============ in wlt_diff_DB =================='
-!!$    CALL count_DB (MAXLIST=list_gho)
-!!$    CALL count_DB
-!!$    PRINT *, 'Checking active nodes sig list before transfrom'
-!!$    LOOP_JJJ: DO proc = 0, par_size-1
-!!$       DO j = 1, j_mx
-!!$          DO wlt_type = MIN(j-1,1),2**dim - 1
-!!$             DO face_type = 0, 3**dim - 1
-!!$                CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
-!!$                IF(ii > 0) THEN
-!!$                   DO WHILE(c_pointer /= 0)
-!!$                      CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_diff )
-!!$                      IF(ANY(ABS(c_diff-1.0_pr) > 1.0e-6_pr) ) THEN 
-!!$                         CALL DB_get_id_by_pointer (c_pointer,id1)
-!!$                         CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
-!!$                         WRITE(*,'(I3,3I5,1x,E12.5)') id1,ixyz_DB,c_diff
-!!$!                      PRINT *, 'c_diff:',j, wlt_type, face_type, ixyz_DB, c_pointer
-!!$!                      PRINT *, 'id:',id1, c_diff
-!!$                      END IF
-!!$                      CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
-!!$                      c_pointer = c_pointer1
-!!$                   END DO
-!!$                END IF
-!!$             END DO
-!!$          END DO
-!!$       END DO
-!!$    END DO LOOP_JJJ
+
 
     DO j = j_in,2,-1
 !!$       PRINT *, 'j=',j, 'calling wlt_trns_aux_DB(), ilow/ihigh=', ilow, ihigh
@@ -2569,62 +2549,16 @@ CONTAINS
 !!$       PAUSE 'terminating'; CALL parallel_finalize; STOP
 !!$    END IF
 
-    ! WRONG results out ofg here
-!!$    PRINT *, 'Checking active nodes sig list'
-!!$    DO proc = 0, par_size-1
-!!$    LOOP_J: DO j = 1, j_mx
-!!$       DO wlt_type = MIN(j-1,1),2**dim - 1
-!!$          DO face_type = 0, 3**dim - 1
-!!$             CALL DB_get_initial_type_level_node (proc, wlt_type,j,face_type,ii,c_pointer,list_sig)
-!!$             IF(ii > 0) THEN
-!!$                DO WHILE(c_pointer /= 0)
-!!$                   CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_diff )
-!!$                   IF(ANY(ABS(c_diff) > 1.0e-6_pr).AND.j.NE.1 ) THEN 
-!!$                      CALL DB_get_id_by_pointer (c_pointer,id1)
-!!$                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
-!!$                      WRITE(*,'(I3,3I5,1x,E12.5)') id1,ixyz_DB,c_diff
-!!$!                      PRINT *, 'c_diff:',j, wlt_type, face_type, ixyz_DB, c_pointer
-!!$!                      PRINT *, 'id:',id1, c_diff
-!!$                  END IF
-!!$                   CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
-!!$                   c_pointer = c_pointer1
-!!$                END DO
-!!$             END IF
-!!$          END DO
-!!$       END DO
-!!$    END DO LOOP_J
-!!$    END DO
 
-!!$    PRINT *, 'Checking active nodes ghost list'
-!!$    DO proc = 0, par_size-1
-!!$    LOOP_JJ: DO j = 1, j_mx
-!!$       DO wlt_type = MIN(j-1,1),2**dim - 1
-!!$          DO face_type = 0, 3**dim - 1
-!!$             CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list_gho)
-!!$             IF(ii > 0) THEN
-!!$                DO WHILE(c_pointer /= 0)
-!!$                   CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_diff )
-!!$                   IF(ANY(ABS(c_diff) > 1.0e-6_pr) ) THEN 
-!!$                      CALL DB_get_id_by_pointer (c_pointer,id1)
-!!$                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
-!!$                      WRITE(*,'(I3,3I5,1x,E12.5)') id1,ixyz_DB,c_diff
-!!$!                      PRINT *, 'c_diff:',j, wlt_type, face_type, ixyz_DB, c_pointer
-!!$!                      PRINT *, 'id:',id1, c_diff
-!!$                  END IF
-!!$                   CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_gho)
-!!$                   c_pointer = c_pointer1
-!!$                END DO
-!!$             END IF
-!!$          END DO
-!!$       END DO
-!!$    END DO LOOP_JJ
-!!$    END DO
-!!$
-!!$    PAUSE!???????????????
+
     
-!!$    PRINT *, 'j_in=',j,'j_lev=',j_lev
 #ifdef MULTIPROC
-    CALL make_list_and_request (var_mask, ihigh-ilow+1, list_gho, j_in)
+    ! some ghosts marked as from other processors could be in sig list at some
+    ! processor, so they value has been changed after the forward transform
+    ! and has to be updated before the inverse transform on ghost nodes
+!!$    CALL make_list_and_request (var_mask, ihigh-ilow+1, list_gho, j_in)
+    CALL request_known_list (var_mask, ihigh-ilow+1, list_sig, j_in)
+    CALL request_known_list (var_mask, ihigh-ilow+1, list_gho, j_in)
 !!$    CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
 #endif
 
@@ -3039,6 +2973,278 @@ CONTAINS
 
   END FUNCTION is_ok
 
+
+
+#ifdef MULTIPROC
+  !---------------------------------------------------------------------------------------------
+  ! set list of significant nodes marked as from other processors
+  ! (whose values to be received from the others)
+  ! and set list of the nodes whose values to be sent to others
+  SUBROUTINE make_lists_for_communications
+    USE parallel                       ! procbuffer, etc.
+    USE wlt_vars                       ! j_mx
+    USE pde                            ! n_var
+    
+#ifdef TREE_NODE_POINTER_STYLE_C
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1, c_pointer2      ! pointer to node of tree structure (integer in C/C++)
+#elif defined TREE_NODE_POINTER_STYLE_F
+    TYPE(node), POINTER :: c_pointer, c_pointer1, c_pointer2      ! (Fortran's native pointer)
+#endif
+    INTEGER :: proc, j, wlt_type, face_type, ii, &
+         num, ixyz(dim), i_p(0:dim),  &
+         kk, size_node_to_recv, size_node_to_recv_gho, list
+    
+    
+    IF (.NOT.ALLOCATED(procbuffer_to_recv) ) THEN
+       ALLOCATE (procbuffer_to_recv(j_mx,0:par_size-1))
+       ALLOCATE (procbuffer_to_send(j_mx,0:par_size-1))
+       ALLOCATE (procbuffer_to_recv_gho(j_mx,0:par_size-1))
+       ALLOCATE (procbuffer_to_send_gho(j_mx,0:par_size-1))
+       procbuffer_to_recv = 0
+       procbuffer_to_send = 0
+       procbuffer_to_recv_gho = 0
+       procbuffer_to_send_gho = 0
+    END IF
+
+    
+    ! set maximum numbers of nodes to request from other processors (for all levels)
+    list = list_sig
+    procbuffer_to_recv = 0
+    DO proc = 0, par_size-1
+       IF (proc.NE.par_rank) THEN
+          DO j = 1, j_mx
+             DO wlt_type = MIN(j-1,1),2**dim - 1
+                DO face_type = 0, 3**dim - 1
+                   CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list)
+                   IF(ii > 0) THEN
+                      DO WHILE (is_ok(c_pointer))
+                         
+                         procbuffer_to_recv(j,proc) = procbuffer_to_recv(j,proc) + 1
+                         
+#ifdef TREE_NODE_POINTER_STYLE_C
+                         CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list)
+                         c_pointer = c_pointer1  
+#elif defined TREE_NODE_POINTER_STYLE_F
+                         CALL DB_get_next_type_level_node (c_pointer)
+#endif                    
+                      END DO
+                   END IF
+                END DO
+             END DO
+          END DO
+       END IF
+    END DO
+    list = list_gho
+    procbuffer_to_recv_gho = 0
+    DO proc = 0, par_size-1
+       IF (proc.NE.par_rank) THEN
+          DO j = 1, j_mx
+             DO wlt_type = MIN(j-1,1),2**dim - 1
+                DO face_type = 0, 3**dim - 1
+                   CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list)
+                   IF(ii > 0) THEN
+                      DO WHILE (is_ok(c_pointer))
+                         
+                         procbuffer_to_recv_gho(j,proc) = procbuffer_to_recv_gho(j,proc) + 1
+                         
+#ifdef TREE_NODE_POINTER_STYLE_C
+                         CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list)
+                         c_pointer = c_pointer1  
+#elif defined TREE_NODE_POINTER_STYLE_F
+                         CALL DB_get_next_type_level_node (c_pointer)
+#endif                    
+                      END DO
+                   END IF
+                END DO
+             END DO
+          END DO
+       END IF
+    END DO
+    
+
+    ! allocate space for the nodes to request from other processors
+    size_node_to_recv = SUM( procbuffer_to_recv(1:j_mx,0:par_size-1) )
+    IF ( ALLOCATED(nodebuffer_to_recv) .AND. SIZE(nodebuffer_to_recv).LT.size_node_to_recv ) THEN
+       DEALLOCATE( nodebuffer_to_recv )
+       DEALLOCATE( valuebuffer_to_recv )
+    END IF
+    IF ( .NOT.ALLOCATED(nodebuffer_to_recv) ) THEN
+       ALLOCATE( nodebuffer_to_recv(size_node_to_recv) )
+       ALLOCATE( valuebuffer_to_recv(size_node_to_recv*n_var) )
+       nodebuffer_to_recv = 0
+       valuebuffer_to_recv = 0.0_pr
+    END IF
+    size_node_to_recv_gho = SUM( procbuffer_to_recv_gho(1:j_mx,0:par_size-1) )
+    IF ( ALLOCATED(nodebuffer_to_recv_gho) .AND. SIZE(nodebuffer_to_recv_gho).LT.size_node_to_recv_gho ) THEN
+       DEALLOCATE( nodebuffer_to_recv_gho )
+       DEALLOCATE( valuebuffer_to_recv_gho )
+       DEALLOCATE( boolbuffer_to_recv )
+    END IF
+    IF ( .NOT.ALLOCATED(nodebuffer_to_recv_gho) ) THEN
+       ALLOCATE( nodebuffer_to_recv_gho(size_node_to_recv_gho) )
+       ALLOCATE( valuebuffer_to_recv_gho(size_node_to_recv_gho*n_var) )
+       ALLOCATE( boolbuffer_to_recv(size_node_to_recv_gho) )
+       nodebuffer_to_recv_gho = 0
+       valuebuffer_to_recv_gho = 0.0_pr
+       boolbuffer_to_recv = .FALSE.
+    END IF
+
+
+    ! write 1D global index for the nodes to request from other processors
+    i_p(0) = 1
+    DO j=1,dim
+       i_p(j) = i_p(j-1)*(mxyz(j)*2**(j_mx-1) + 1)
+    END DO
+    list = list_sig
+    num = 0
+    DO proc = 0, par_size-1
+       IF (proc.NE.par_rank) THEN
+          DO j = 1, j_mx
+             DO wlt_type = MIN(j-1,1),2**dim - 1
+                DO face_type = 0, 3**dim - 1
+                   CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list)
+                   IF(ii > 0) THEN
+                      DO WHILE (is_ok(c_pointer))
+
+                         CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                         num = num + 1
+                         nodebuffer_to_recv(num) = 1+SUM(ixyz(1:dim)*i_p(0:dim-1))
+                         
+#ifdef TREE_NODE_POINTER_STYLE_C
+                         CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list)
+                         c_pointer = c_pointer1  
+#elif defined TREE_NODE_POINTER_STYLE_F
+                         CALL DB_get_next_type_level_node (c_pointer)
+#endif                    
+                      END DO
+                   END IF
+                END DO
+             END DO
+          END DO
+       END IF
+    END DO
+    list = list_gho
+    num = 0
+    DO proc = 0, par_size-1
+       IF (proc.NE.par_rank) THEN
+          DO j = 1, j_mx
+             DO wlt_type = MIN(j-1,1),2**dim - 1
+                DO face_type = 0, 3**dim - 1
+                   CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list)
+                   IF(ii > 0) THEN
+                      DO WHILE (is_ok(c_pointer))
+
+                         CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                         num = num + 1
+                         nodebuffer_to_recv_gho(num) = 1+SUM(ixyz(1:dim)*i_p(0:dim-1))
+                         
+#ifdef TREE_NODE_POINTER_STYLE_C
+                         CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list)
+                         c_pointer = c_pointer1  
+#elif defined TREE_NODE_POINTER_STYLE_F
+                         CALL DB_get_next_type_level_node (c_pointer)
+#endif                    
+                      END DO
+                   END IF
+                END DO
+             END DO
+          END DO
+       END IF
+    END DO
+
+
+    ! transfer 1D index for significant nodes
+    ! (nodebuffer/valuebuffer _to_send are allocated inside)
+    CALL parallel_comm_mlfc
+    
+    ! transfer 1D index for ghosts to find out which
+    ! of them are significant at other processors
+    ! (boolbuffer_to_send is allocated inside)
+    CALL parallel_comm_mlfc_gho
+
+    
+  END SUBROUTINE make_lists_for_communications
+
+  !---------------------------------------------------------------------------------------------
+  ! request given variables from other processors
+  SUBROUTINE request_known_list ( var, var_size, list, maxlev )
+    USE parallel                       ! procbuffer(1:par_size)
+    USE wlt_vars                       ! j_mx
+    INTEGER, INTENT(IN) :: var_size, &                ! n_var
+         list, maxlev                                 ! use that list up to that level
+    LOGICAL, INTENT(IN) :: var(1:var_size)            ! which variables to transfer
+    
+#ifdef TREE_NODE_POINTER_STYLE_C
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1, c_pointer2      ! pointer to node of tree structure (integer in C/C++)
+#elif defined TREE_NODE_POINTER_STYLE_F
+    TYPE(node), POINTER :: c_pointer, c_pointer1, c_pointer2      ! (Fortran's native pointer)
+#endif
+    INTEGER :: proc, j, wlt_type, face_type, ii, num, &
+         size_node, active_var, kk, &
+         tpbr(0:par_size-1), startnum
+    REAL(pr), POINTER :: valuebuffer_to_recv_ptr(:)
+    
+    
+    ! numbers of nodes to request from other processors have been set in
+    ! make_lists_for_communications as procbuffer_to_send/recv(lev,proc)
+    ! and 1D index of that nodes have been stored in nodebuffer_to_send/recv(:)
+    ! buffers for transfer values have been allocated as valuebuffer_to_send/recv(:)
+    
+    
+    ! transfer the data (assuming var_size = n_var)
+    IF (list.EQ.list_sig) THEN
+       CALL parallel_comm_rkl ( var, maxlev )
+       tpbr(0:par_size-1) = SUM( procbuffer_to_recv(1:j_mx,0:par_size-1), DIM=1 )*var_size
+       valuebuffer_to_recv_ptr => valuebuffer_to_recv
+    ELSE
+       CALL parallel_comm_rkl_gho ( var, maxlev )
+       tpbr(0:par_size-1) = SUM( procbuffer_to_recv_gho(1:j_mx,0:par_size-1), DIM=1 )*var_size
+       valuebuffer_to_recv_ptr => valuebuffer_to_recv_gho
+    END IF
+    
+
+    ! write the obtained values
+    startnum = 1
+    DO proc = 0, par_size-1
+       IF (proc.NE.par_rank) THEN
+          num = startnum
+          
+          DO j = 1, maxlev
+             DO wlt_type = MIN(j-1,1),2**dim - 1
+                DO face_type = 0, 3**dim - 1
+                   CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list)
+                   IF(ii > 0) THEN
+                      DO WHILE (is_ok(c_pointer))
+                         
+                         ! transfer real function values mode
+                         DO kk=1,var_size
+                            IF (var(kk)) THEN
+                               !PRINT *, 'writen obtained value', num, valuebuffer_to_recv(num)
+                               CALL DB_set_function_by_pointer( c_pointer, kk, kk, valuebuffer_to_recv_ptr(num) )
+                               num = num + 1
+                            END IF
+                         END DO
+
+#ifdef TREE_NODE_POINTER_STYLE_C
+                         CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list)
+                         c_pointer = c_pointer1  
+#elif defined TREE_NODE_POINTER_STYLE_F
+                         CALL DB_get_next_type_level_node (c_pointer)
+#endif                         
+                      END DO
+                   END IF
+                END DO
+             END DO
+          END DO
+          
+          startnum = startnum + tpbr(proc) !*var_size
+       END IF
+    END DO
+
+  END SUBROUTINE request_known_list
+#endif
+
+
   !---------------------------------------------------------------------------------------------
   ! make list of the nodes and send them to other processors
   ! (this subroutine is empty for sequential code)
@@ -3138,14 +3344,14 @@ CONTAINS
   !---------------------------------------------------------------------------------------------
   ! make list of the nodes and request given variables from other processors
   ! (this subroutine is empty for sequential code)
-  SUBROUTINE make_list_and_request( var, var_size, list, maxlev, IDMODE )
+  SUBROUTINE make_list_and_request( var, var_size, list, maxlev, IDMODE, ACT )
     USE parallel                       ! procbuffer(1:par_size)
     USE wlt_vars                       ! j_mx
     INTEGER, INTENT(IN) :: var_size, &                ! n_var
          list, maxlev                                 ! use that list up to that level
     
     LOGICAL, INTENT(IN) :: var(1:var_size)            ! which variables to transfer
-    LOGICAL, OPTIONAL, INTENT(IN) :: IDMODE           ! transfer IDs instead of real function values
+    LOGICAL, OPTIONAL, INTENT(IN) :: IDMODE, ACT      ! transfer IDs instead of real function values
 #ifdef MULTIPROC
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1, c_pointer2      ! pointer to node of tree structure (integer in C/C++)
@@ -3160,6 +3366,11 @@ CONTAINS
          size_node, active_var, kk, &
          mode                                         ! transfer: 0-real, 1-ID
     INTEGER, PARAMETER :: ID_of_nonpresent_node = -1  ! mark non-present nodes with that ID in parallel_comm
+
+    IF (PRESENT(ACT)) THEN
+       !DEALLOCATE( nodebuffer, valuebuffer, ivaluebuffer )
+       RETURN
+    END IF
 
     mode = 0
     IF (PRESENT(IDMODE)) mode = 1
@@ -3190,6 +3401,9 @@ CONTAINS
           END DO
        END IF
     END DO
+
+ 
+
     ! allocate space and write 1D global index for that nodes to request
     size_node = SUM( procbuffer(0:par_size-1) )
     active_var = COUNT( var(1:var_size) )

@@ -26,10 +26,14 @@ MODULE wlt_trns_mod
 
   IMPLICIT NONE
   PRIVATE
-
-  INTEGER :: maxval_nxyz ! defined when nxyz is calculated, Needed because some complier do not support intrinsics in declarations
+  ! defined when nxyz is calculated, Needed because some complier do not support intrinsics in declarations
+  INTEGER :: maxval_nxyz
   LOGICAL :: i_c_init    ! tell significant_wlt() to redefine xx if necessary
 
+  ! DEBUG:
+!!$#define ADAPT_GRIDDEBUG
+!!$#define INIT_DBDEBUG
+!!$#define WEIGHTSDEBUG
 
   !==========================================================================================================================
 
@@ -424,9 +428,6 @@ CONTAINS
     
     CALL wlt_diff_DB (u, du, d2u, j_in, nlocal, 1, ie, meth, id)
     
-!!$#ifdef MULTIPROC
-!!$    CALL DB_clean_other_proc_nodes
-!!$#endif
 
     
     IF( debug_c_diff_fast>=1) THEN
@@ -446,14 +447,8 @@ CONTAINS
        END IF
        PRINT *,'    c_diff_fast() exit ===' !debug
     END IF
-
-!!$    IF (MAXVAL(d2u(1,:,1)).GT.0.0_pr) THEN
-!!$       PAUSE !'terminating'; CALL parallel_finalize; STOP
-!!$    ELSE
-!!$       PAUSE
-!!$    END IF
-!!$    PAUSE
-
+    
+    IF( debug_c_diff_fast>=1) PAUSE
 
   END SUBROUTINE c_diff_fast
   
@@ -1038,7 +1033,6 @@ CONTAINS
   ! arguments
   ! flag  - 0 = in startup code, 1 in main loop
   !***********************************************************
-!#define ADAPT_GRIDDEBUG
   SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, ij_adj, &
        adj_type, scl ,new_grid)
     USE precision
@@ -1117,8 +1111,6 @@ CONTAINS
 #ifdef MULTIPROC
     ! start from j_mn+1 since j_mn and lower levels has been added anyway
     CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
-!!$    ! clean nodes marked as from other processors
-!!$    CALL DB_clean_other_proc_nodes
 #endif
 
 
@@ -1198,10 +1190,10 @@ CONTAINS
 
         
 #ifdef MULTIPROC
-    ! start from j_mn+1 since j_mn and lower levels has been added anyway in adjacent_DB
+    ! all current processor nodes marked as from other processors
+    ! will be added to other processors as adjacent
+    ! start from j_mn+1 since j_mn and lower levels have been added anyway in adjacent_DB
     CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
-!!$    ! clean nodes marked as from other processors
-!!$    CALL DB_clean_other_proc_nodes
 #endif
     
     
@@ -1293,20 +1285,16 @@ CONTAINS
     DO trnsf_type =0,0
        DO wlt_fmly = 0, n_wlt_fmly   
           CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_gho)!, par_rank, par_rank)
-!!$     PRINT *,'wlt_fmly=',wlt_fmly,'trnsf_type=',trnsf_type
-!!$     CALL COUNT_DB
        END DO
     END DO
 
-
-#ifdef MULTIPROC
-    ! synchronize ghosts (they may be added to all the lists)
-    ! so, search list_all and add required nodes as ghosts
-    CALL make_list_and_inform (1, list_all, pos_gho)
-!!$    ! clean nodes marked as from other processors
-!!$    CALL DB_clean_other_proc_nodes
-#endif
-
+    
+!!$#ifdef MULTIPROC
+!!$    ! synchronize ghosts (they may be added to all the lists)
+!!$    ! so, search list_all and add required nodes as ghosts
+!!$    IF( BTEST(debug_level,0) ) CALL make_list_and_inform (1, list_all, pos_gho)
+!!$#endif
+    
 
 #ifdef ADAPT_GRIDDEBUG
     IF ( BTEST(debug_level,2) ) THEN
@@ -1418,15 +1406,10 @@ CONTAINS
     END IF
 
     
-!!$#ifdef MULTIPROC
-!!$    ! clean nodes marked as from other processors
-!!$    CALL DB_clean_other_proc_nodes
-!!$#endif
-    
     
 
 
-    ! delete nodes with zero id from all link-lists (and from db if possible)       
+    ! delete nodes with zero (or old) id from all link-lists (and from db if possible)       
     CALL DB_update_DB
 
     ! sweep the given list and set function values to 0 and 0.0_pr  
@@ -1436,8 +1419,12 @@ CONTAINS
     CALL clean_id_DB(list_gho)
     
 
-
-
+#ifdef MULTIPROC
+    ! set list of significant nodes marked as from other processors
+    ! (whose values to be received from the others)
+    ! and set list of the nodes whose values to be sent to others
+    CALL make_lists_for_communications
+#endif
 
 
 
@@ -1485,28 +1472,23 @@ CONTAINS
     END IF
 #endif
 
-    ! MOVED in front of DB_update_DB
-    IF( BTEST(debug_level,0) ) &            ! set used in main global variable nwlt_p_ghost
-         CALL count_DB( OUTPUT=.FALSE. )    ! without printing of output in count_DB
+    
+    ! set used in main global variable nwlt_p_ghost
+    ! without printing of output in count_DB
+    IF( BTEST(debug_level,0) ) CALL count_DB( OUTPUT=.FALSE. )
     
     
-!!$    ! delete nodes with zero id from all link-lists (and from db if possible)
-!!$    ! we need it here to clean ghost list (with all the points' IDs set to zero already)
-!!$    CALL DB_update_DB
-!!$
-!!$    CALL DB_print_info
 
-    
     OPEN (UNIT=DU2, FILE='debug.short_adapt_grid'//par_rank_str,POSITION='APPEND')
     CALL count_DB (MAXLIST=list_gho, FILE=DU2)
     CLOSE (DU2)
     
 
+
 #ifdef ADAPT_GRIDDEBUG
     CLOSE (DU)
 #undef ADAPT_GRIDDEBUG
 #endif
-    
 
   END SUBROUTINE adapt_grid
 
@@ -1515,8 +1497,7 @@ CONTAINS
   !
   ! Initialize new Field data base
   !
-!#define INIT_DBDEBUG
-  SUBROUTINE init_DB (nwlt_old_local, nwlt_local, nwltj_old, nwltj, new_grid,&
+  SUBROUTINE init_DB (nwlt_old_local, nwlt_local, nwltj_old, nwltj, new_grid, &
        j_lev_old, j_lev_a, j_mn_l, j_mx_l, max_nxyz, nxyz_a, IC_from_restart_file)
     USE precision
     USE user_case_db            ! max_dim, n_var_db
@@ -1675,13 +1656,11 @@ CONTAINS
              CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_gho, pos_gho)
           END DO
        END DO
-#ifdef MULTIPROC
-       ! synchronize ghosts (they may be added to all the lists)
-       ! so, search list_all and add required nodes as ghosts
-       CALL make_list_and_inform (1, list_all, pos_gho)
-!!$       ! clean nodes marked as from other processors
-!!$       CALL DB_clean_other_proc_nodes
-#endif
+!!$#ifdef MULTIPROC
+!!$       ! synchronize ghosts (they may be added to all the lists)
+!!$       ! so, search list_all and add required nodes as ghosts
+!!$       IF( BTEST(debug_level,0) ) CALL make_list_and_inform (1, list_all, pos_gho)
+!!$#endif
     END IF
     
 #ifdef INIT_DBDEBUG
@@ -1800,7 +1779,20 @@ CONTAINS
        WRITE (DU,'(" ")')
     END IF
 #endif
+
+
+
     
+#ifdef MULTIPROC
+    ! set list of significant nodes marked as from other processors
+    ! (whose values to be received from the others)
+    ! and set list of the nodes whose values to be sent to others
+    CALL make_lists_for_communications
+#endif
+
+
+
+
     LOOP_J: DO proc = par_rank, par_rank
        DO j = 1, j_mx
           DO wlt_type = MIN(j-1,1),2**dim - 1
@@ -1845,8 +1837,9 @@ CONTAINS
 #undef INIT_DBDEBUG
 #endif
     
-    IF( BTEST(debug_level,0) ) &            ! set used in main global variable nwlt_p_ghost
-         CALL count_DB( OUTPUT=.FALSE. )    ! without printing of output in count_DB
+    ! set used in main global variable nwlt_p_ghost
+    ! without printing of output in count_DB
+    IF( BTEST(debug_level,0) ) CALL count_DB( OUTPUT=.FALSE. )
     
   END SUBROUTINE init_DB
   
@@ -2347,7 +2340,6 @@ CONTAINS
   END SUBROUTINE c_diff_fast_db
 
   
-!#define WEIGHTSDEBUG
   SUBROUTINE weights 
     !--Calculates weights for volume integration based on the Trapezoid
     !--integration rule (second-order accurate).

@@ -371,31 +371,23 @@ CONTAINS
     END IF
     
     
-!!$#ifndef MULTIPROC
-!!$    !PRINT *, 'u=',u(:,1:ne_local), 'f=',f(:,1:ne_local), 'nlocal=', nlocal, 'ne_local=',ne_local, 'par_rank=', par_rank
-    !CALL Linsolve (u(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_u)  !
-!!$    !PRINT *, 'u=',u(:,1:ne_local), 'f=',f(:,1:ne_local), 'nlocal=', nlocal, 'ne_local=',ne_local, 'par_rank=', par_rank
-!!$    !PAUSE 'in user_initial_conditions'
-!!$#else
-    IF( dim == 1 ) THEN
-       u(:,1) = 1.0_pr + exp(-0.5_pr*(x(:,1)-x0_loc(1))**2/nu_loc(0))&
-            +exp(-0.5_pr*xp(:,1)**2/nu_loc(1))
-    ELSE IF( dim == 2 ) THEN
-       u(:,1) = 1.0_pr + exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2)/nu_loc(0)) &
-            +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)))
-    ELSE IF( dim == 3 ) THEN
-       u(:,1) = 1.0_pr +exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2+  (x(:,3)-x0_loc(3))**2)/nu_loc(0))&
-            +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)+xp(:,3)**2/nu_loc(3)))
-    END IF
-    PRINT *, '-----------------------------------------------------------------------------'
-    PRINT *, '-- WARNING: Linsolve NOT USED in user_initial_conditions for parallel code --'
-    PRINT *, '-----------------------------------------------------------------------------'
-!!$#endif
 
-!!$#ifdef MULTIPROC    
-!!$    WRITE (*,'("in user_initial_conditions: min/max U:",E12.5,X,E12.5," at",I3)') MINVAL(u), MAXVAL(u), par_rank
-!!$    PAUSE 'terminating'; CALL parallel_finalize; STOP 'in user_initial_conditions: 386'
-!!$#endif
+    CALL Linsolve (u(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_u)  !
+
+!!$    IF( dim == 1 ) THEN
+!!$       u(:,1) = 1.0_pr + exp(-0.5_pr*(x(:,1)-x0_loc(1))**2/nu_loc(0))&
+!!$            +exp(-0.5_pr*xp(:,1)**2/nu_loc(1))
+!!$    ELSE IF( dim == 2 ) THEN
+!!$       u(:,1) = 1.0_pr + exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2)/nu_loc(0)) &
+!!$            +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)))
+!!$    ELSE IF( dim == 3 ) THEN
+!!$       u(:,1) = 1.0_pr +exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2+  (x(:,3)-x0_loc(3))**2)/nu_loc(0))&
+!!$            +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)+xp(:,3)**2/nu_loc(3)))
+!!$    END IF
+!!$    PRINT *, '-----------------------------------------------------------------------------'
+!!$    PRINT *, '-- WARNING: Linsolve NOT USED in user_initial_conditions for parallel code --'
+!!$    PRINT *, '-----------------------------------------------------------------------------'
+
 
   END SUBROUTINE user_initial_conditions
 
