@@ -61,7 +61,7 @@ N_update = 0           	#  N_update
 N_diff = 1            	#  N_diff
 
 IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
-ADJ_type = 1,1,1        #  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
+ADJ_type = 0,0,0        #  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
 
 BNDzone = F	  	#  BNDzone
 BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)

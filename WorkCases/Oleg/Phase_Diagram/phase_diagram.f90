@@ -28,6 +28,7 @@ MODULE user_case
   !
   INTEGER n_var_vorticity ! start of vorticity in u array
   INTEGER n_var_pressure  ! start of pressure in u array
+  INTEGER n_var_phase     ! start phase in u array
   !
   !--------------- variables for phase-diagrpam calculation
   !
@@ -55,8 +56,9 @@ CONTAINS
   !
   !
   !
-  SUBROUTINE  user_setup_pde () 
+  SUBROUTINE  user_setup_pde ( VERB ) 
     IMPLICIT NONE
+    LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i
 
     PRINT * ,''
@@ -65,6 +67,7 @@ CONTAINS
     PRINT *, '*****************************************************'
 
     n_integrated = 3 ! dim
+	n_var_phase = 3
     n_time_levels = 1  !--# time levels
 
     n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
@@ -160,6 +163,7 @@ CONTAINS
 	!
     ALLOCATE ( scaleCoeff(1:n_var) )
     scaleCoeff = 1.0_pr
+    scaleCoeff(n_var_phase) = 1.0e1_pr
 
     PRINT *, 'n_integrated = ',n_integrated 
     PRINT *, 'n_time_levels = ',n_time_levels
@@ -410,11 +414,11 @@ SUBROUTINE user_stats ( u ,j_mn, startup_flag)
 
 END SUBROUTINE user_stats
 
-  SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift, itype)
+  SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift)
     !--Calculates drag and lift on obstacle using penalization formula
     IMPLICIT NONE
 
-    INTEGER, INTENT (IN) :: itype, n
+    INTEGER, INTENT (IN) :: n
     REAL (pr), INTENT (IN) :: t_local
     REAL (pr), DIMENSION (dim), INTENT (INOUT) :: force
     REAL (pr), INTENT (OUT) :: drag, lift

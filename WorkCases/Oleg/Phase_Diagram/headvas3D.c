@@ -122,7 +122,7 @@ char sa[250];
 /* krug - Num of cycle of minimization */
 /* nras - Num of cycle with OK results */
 /* ynload - TD base loaded Y(1)/N(0) */
-int krug,nraz,ynload=0;
+int nraz,ynload=0;
 
 /* MODE.T3H */
 /* mcmax - Number of calculated parameters An */

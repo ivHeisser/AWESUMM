@@ -1,6 +1,7 @@
 %function out = showme3D(fileName, figType, plotType, varName, time)
 
-function showme3D(varName,st_num)
+function showme3D(st_num)
+st_num=10
 local_dir = pwd
 if isunix
     pl = '/'
@@ -40,7 +41,7 @@ cd(local_dir)
 %
 %
 % function pl = c_wlt_3d(file,j_range,eps,bounds,fig_type,plot_type,obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0)
- 
+%subplot(2, 2, 1)
 c_wlt_3d( ...
  'shallow_water_2d.' ... %file,
 , [ 0 20] ...% j_range,
@@ -52,8 +53,48 @@ c_wlt_3d( ...
 , 0 ...% az,
 , 0 ...% el,
 , 0.9 ...% slev,
-, varName ...% plot_comp,
+, 'eta' ...% plot_comp,
 , st_num ...% station_num,
 , 0 ...% fignum,
 , [0 0 0 2]...% x0,
 , [[0 1 1]' [0 1 -1]'] ) % n0 
+% title('eta')
+% 
+% 
+% subplot(2, 2, 2)
+% c_wlt_3d( ...
+%  'shallow_water_2d.' ... %file,
+% , [ 0 20] ...% j_range,
+% , 0.0 ...% eps,
+% , [0]...% bounds,
+% , 'solution' ...% fig_type,
+% , 'contour' ...% plot_type,
+% , 'none' ...% obstacle,
+% , 0 ...% az,
+% , 0 ...% el,
+% , 0.9 ...% slev,
+% , 'Ux' ...% plot_comp,
+% , st_num ...% station_num,
+% , 0 ...% fignum,
+% , [0 0 0 2]...% x0,
+% , [[0 1 1]' [0 1 -1]'] ) % n0 
+% title('Ux')
+% 
+% subplot(2, 2, 3)
+% c_wlt_3d( ...
+%  'shallow_water_2d.' ... %file,
+% , [ 0 20] ...% j_range,
+% , 0.0 ...% eps,
+% , [0]...% bounds,
+% , 'solution' ...% fig_type,
+% , 'contour' ...% plot_type,
+% , 'none' ...% obstacle,
+% , 0 ...% az,
+% , 0 ...% el,
+% , 0.9 ...% slev,
+% , 'Uy' ...% plot_comp,
+% , st_num ...% station_num,
+% , 0 ...% fignum,
+% , [0 0 0 2]...% x0,
+% , [[0 1 1]' [0 1 -1]'] ) % n0 
+% title('Uy')
