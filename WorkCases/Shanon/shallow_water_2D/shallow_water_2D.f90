@@ -111,11 +111,10 @@ CONTAINS
 
     !
     ! setup which components we will base grid adaptation on.
-    !
-    n_var_adapt = .FALSE. !intialize
-    n_var_adapt(1:n_var_pressure,0)     = .TRUE. !--Initially adapted variables at first time level
+    !    n_var_adapt = .FALSE. !intialize
+    n_var_adapt(1:n_integrated,0)     = .TRUE. !--Initially adapted variables at first time level
 
-    n_var_adapt(1:n_var_pressure,1)     = .TRUE. !--After first time step adapt on 
+    n_var_adapt(1:n_integrated,1)     = .TRUE. !--After first time step adapt on 
 
     !--integrated variables at first time level
 
@@ -136,7 +135,7 @@ CONTAINS
     ! setup which variables we will save the solution
     !
     n_var_save = .FALSE. !intialize 
-    n_var_save(1:n_var_pressure) = .TRUE. ! save all for restarting code
+    n_var_save(1:n_integrated) = .TRUE. ! save all for restarting code
 
     !
     !--Time level counters for NS integration
@@ -219,6 +218,9 @@ CONTAINS
        ! 
        !u(:,n_var_pressure) = 1.0_pr
     ELSE !initialization from random field
+!    PRINT *, 'Size Size Size', SIZE(x(:,1)), SIZE(u(:,n_var_eta))
+!    PAUSE
+!       u(:,n_var_eta) = 1.0_pr+0.1_pr*exp(-x(:,1)**2/0.001_pr)                !Use for reflecting wave case
        u(:,n_var_eta) = 1.0_pr
        u(:,n_var_Ux:n_var_Uy) = 1.0e-10_pr
        u(:,n_var_Fx) = Af*cos(2.0_pr*pi*x(:,2)) ! dummy variable
@@ -273,11 +275,11 @@ CONTAINS
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( ALL( ABS(face) == (/1,0/) )  ) THEN     ! left & ringt faces
+                IF( ALL( ABS(face) == (/1,0/) )  ) THEN     ! left & right faces
                    IF(ie == n_var_Ux) THEN !Ux
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions (no slip)
                    ELSE IF(ie == n_var_Uy) THEN !Uy
-                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
+                      Lu(shift+iloc(1:nloc)) =  u(shift+iloc(1:nloc))  !Dirichlet conditions (no slip)
                    END IF
                 ELSE IF( ALL( ABS(face) == (/0,1/) )  ) THEN     ! bottom & top faces
                    IF(ie == n_var_Ux) THEN !Ux
@@ -285,7 +287,7 @@ CONTAINS
                    ELSE IF(ie == n_var_Uy) THEN !Uy
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
                    END IF
-                ELSE IF( ALL( ABS(face) == (/1,1/) )  ) THEN     ! conners
+                ELSE IF( ALL( ABS(face) == (/1,1/) )  ) THEN     ! corners
                    IF(ie == n_var_Ux) THEN !Ux
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
                    ELSE IF(ie == n_var_Uy) THEN !Uy
@@ -329,11 +331,11 @@ CONTAINS
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( ALL( ABS(face) == (/1,0/) )  ) THEN     ! left & ringt faces
+                IF( ALL( ABS(face) == (/1,0/) )  ) THEN     ! left & right faces
                    IF(ie == n_var_Ux) THEN !Ux
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    ELSE IF(ie == n_var_Uy) THEN !Uy
-                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)  !Neuman conditions
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !Dirichlet conditions
                    END IF
                 ELSE IF( ALL( ABS(face) == (/0,1/) )  ) THEN     ! bottom & top faces
                    IF(ie == n_var_Ux) THEN !Ux
@@ -433,16 +435,32 @@ CONTAINS
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
     REAL (pr), DIMENSION (n) :: user_rhs
 
-    INTEGER :: i, j, ie
+    INTEGER :: i, j, ie, k
     INTEGER :: shift(n_integrated)
     INTEGER, PARAMETER :: meth=1
     REAL (pr), DIMENSION (MAX(ne,dim+1),ng,dim) :: du, d2u
     !
     ! User defined variables
     !
-    REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
+    REAL (pr), DIMENSION (ng,n_integrated,dim) :: G
+    REAL (pr), DIMENSION (ng,n_integrated) :: F
     REAL (pr), DIMENSION (ng,dim+1) :: v ! velocity components + temperature
     REAL (pr), DIMENSION (ng) :: p, mu 
+    REAL (pr), DIMENSION (ng) :: X_pen
+    REAL (pr) :: x01_pen, x02_pen, delta_pen, eta_pen, porosity_pen
+
+
+    !Define Xpen for Brinkman
+    x01_pen=-0.5_pr
+    x02_pen=0.5_pr
+    delta_pen=1.0e-2_pr
+    eta_pen=1.0e-2_pr
+    porosity_pen=1.0e-2_pr
+!    DO k = 1, ng
+!    X_pen(1+(k-1)*ng:k*ng)=0.25_pr*(tanh((x(:,1)-x01_pen)/delta_pen)+tanh((x(:,1)-x02_pen)/delta_pen))**2
+!    END DO
+
+    X_pen=0.25_pr*(tanh((x(:,1)-x01_pen)/delta_pen)+tanh((x(:,1)-x02_pen)/delta_pen))**2
 
     !set up for arbitrary dimensionality
     
@@ -456,29 +474,73 @@ CONTAINS
     !
     !--Form right hand side of Euler Equations
     !
-    DO j = 1, dim
-       F(:,1,j) = u_integrated(:,1)! eta !redundunt definition for convinience
-       F(:,2,j) = u_integrated(:,1)*u_integrated(:,j+1) ! eta*u_j
-       F(:,3,j) = u_integrated(:,j+1) ! u_j
-    END DO
+       F(:,1) = u_integrated(:,1)! eta !redundunt definition for convinience
+       F(:,2) = u_integrated(:,2)/u_integrated(:,1) ! u
+       F(:,3) = u_integrated(:,3)/u_integrated(:,1) ! v
     user_rhs = 0.0_pr
+
+    G=0.0_pr
     DO j = 1, dim
-       CALL c_diff_fast(F(:,:,j), du, d2u, j_lev, ng, meth, 11, dim+1, 1, dim+1) ! du(i,:,k)=dF_ij/dx_k
-       user_rhs(shift(1)+1:shift(1)+ng) = user_rhs(shift(1)+1:shift(1)+ng) - du(2,:,j)  ! -dF_ij/dx_j
-       user_rhs(shift(j+1)+1:shift(j+1)+ng) = user_rhs(shift(j+1)+j:shift(j+1)+ng) - du(1,:,j)   !d eta/d x_j'
-       DO i=1,dim
-          user_rhs(shift(j+1)+1:shift(j+1)+ng) = user_rhs(shift(j+1)+1:shift(j+1)+ng) &
-               - u_integrated(:,i+1)*du(3,:,i)  & !-u_i d u_j/d x_i
-               + d2u(3,:,i)/Re/Fr ! 1/(Re Fr) d^2u_j/d x_i^2
-       END DO
+       CALL c_diff_fast(F, du, d2u, j_lev, ng, meth, 10, dim+1, 1, dim+1) ! du(i,:,k)=dF_ij/dx_k
+       G(:, 1, j) = -u_integrated(:, j+1)
+       G(:, 2, j) = -u_integrated(:, 2)*F(:,j+1) + (1.0_pr/Re)*F(:,1)*du(2, :, j)
+       G(:, 3, j) = -u_integrated(:, 3)*F(:,j+1) + (1.0_pr/Re)*F(:,1)*du(3, :, j)
+    END DO
+
+    G(:, 2, 1) = G(:, 2, 1) - u_integrated(:,1)**2
+    G(:, 3, 2) = G(:, 3, 2) - u_integrated(:,1)**2
+
+
+    DO j = 1, dim
+       CALL c_diff_fast(G(:,:,j), du, d2u, j_lev, ng, meth, 10, dim+1, 1, dim+1)
+       user_rhs(shift(1)+1:shift(1)+ng) = user_rhs(shift(1)+1:shift(1)+ng) + du(1,:,j)*(1.0_pr+(1.0_pr/porosity_pen-1.0_pr)*X_pen)
+       user_rhs(shift(2)+1:shift(2)+ng) = user_rhs(shift(2)+1:shift(2)+ng) + du(2,:,j)
+       user_rhs(shift(3)+1:shift(3)+ng) = user_rhs(shift(3)+1:shift(3)+ng) + du(3,:,j)
     END DO
     !FORCING
     user_rhs(shift(2)+1:shift(2)+ng) = user_rhs(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
-                                     - alpha*(1._pr+beta*x(:,2))*u_integrated(:,3)& ! -alpha*f*v
-                                     + Af*cos(2.0_pr*pi*x(:,2))                     ! + Fx
+                                     + (alpha)*(1.0_pr+beta*x(:,2))*u_integrated(:,3)& ! +alpha*eta*f*v
+                                     + Af*F(:,1)*cos(2.0_pr*pi*x(:,2))*(1-X_pen) &          ! + Fx
+                                     -(X_pen/eta_pen)*F(:,2)             ! Penalization
 
     user_rhs(shift(3)+1:shift(3)+ng) = user_rhs(shift(3)+1:shift(3)+ng) &           !RHS of dv/dt
-                                     + alpha*(1._pr+beta*x(:,2))*u_integrated(:,2)  ! +alpha*f*u
+                                     -(alpha)*(1.0_pr+beta*x(:,2))*u_integrated(:,2)& ! -alpha*eta*f*u
+                                     -(X_pen/eta_pen)*F(:,3)              ! Penalization
+
+
+!!$    !--Form right hand side of Euler Equations
+!!$    !
+!!$    DO j = 1, dim
+!!$       F(:,1,j) = u_integrated(:,1)! eta !redundunt definition for convinience
+!!$       F(:,2,j) = u_integrated(:,1)*u_integrated(:,j+1) ! eta*u_j
+!!$       F(:,3,j) = u_integrated(:,j+1) ! u_j
+!!$    END DO
+!!$    user_rhs = 0.0_pr
+!!$    DO j = 1, dim
+!!$       CALL c_diff_fast(F(:,:,j), du, d2u, j_lev, ng, meth, 11, dim+1, 1, dim+1) ! du(i,:,k)=dF_ij/dx_k
+!!$      !user_rhs(shift(1)+1:shift(1)+ng) = user_rhs(shift(1)+1:shift(1)+ng) - du(2,:,j)  ! -dF_ij/dx_j       
+!!$       user_rhs(shift(1)+1:shift(1)+ng) = user_rhs(shift(1)+1:shift(1)+ng) - (1_pr+(1/porosity_pen-1)*X_pen)*du(2,:,j)  ! -dF_ij/dx_j  !Brinkman
+!!$       user_rhs(shift(j+1)+1:shift(j+1)+ng) = user_rhs(shift(j+1)+j:shift(j+1)+ng) - du(1,:,j)   !d eta/d x_j'
+!!$       DO i=1,dim
+!!$          user_rhs(shift(j+1)+1:shift(j+1)+ng) = user_rhs(shift(j+1)+1:shift(j+1)+ng) &
+!!$               - u_integrated(:,i+1)*du(3,:,i)  & !-u_i d u_j/d x_i
+!!$               + d2u(3,:,i)/Re/Fr ! 1/(Re Fr) d^2u_j/d x_i^2
+!!$       END DO
+!!$    END DO
+!!$    !FORCING
+!!$    user_rhs(shift(2)+1:shift(2)+ng) = user_rhs(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
+!!$                                     - alpha*(1._pr+beta*x(:,2))*u_integrated(:,3)& ! -alpha*f*v
+!!$                                     !+ Af*cos(2.0_pr*pi*x(:,2))*(1-X_pen) &          ! + Fx
+!!$                                     -(X_pen/eta_pen)*u_integrated(:,2)             ! Penalization
+!!$
+!!$    user_rhs(shift(3)+1:shift(3)+ng) = user_rhs(shift(3)+1:shift(3)+ng) &           !RHS of dv/dt
+!!$                                     + alpha*(1._pr+beta*x(:,2))*u_integrated(:,2)& ! +alpha*f*u
+!!$                                     -(X_pen/eta_pen)*u_integrated(:,3)              ! Penalization
+
+
+
+
+
     
     !---------------- Algebraic BC are set up in user_algebraic_BC and they autmatically overwrite evolution BC
 
@@ -499,43 +561,61 @@ CONTAINS
     !
     REAL (pr), DIMENSION (ng) :: scalar
     REAL (pr) :: delta = 1.0e-4_pr
-    REAL (pr), DIMENSION (MAX(ne,dim+1),ng,dim) :: du, d2u, du_prev, d2u_prev
-    REAL (pr), DIMENSION (ng,n_integrated,dim) :: F, F_prev
+    REAL (pr), DIMENSION (MAX(ne,dim+1),ng,dim) :: du, d2u, dv, d2v, du_G, d2u_G
+    REAL (pr), DIMENSION (ng,n_integrated,dim) :: F    
+    REAL (pr), DIMENSION (ng,2,dim) :: G 
+    REAL (pr), DIMENSION (ng) :: X_pen
+    REAL (pr) :: x01_pen, x02_pen, delta_pen, eta_pen, porosity_pen
+    
+    !Define Xpen for Brinkman
+    x01_pen=-0.5_pr
+    x02_pen=0.5_pr
+    delta_pen=1.0e-2_pr
+    eta_pen=1.0e-2_pr
+    porosity_pen=1.0e-2_pr
+
+    X_pen=0.25_pr*(tanh((x(:,1)-x01_pen)/delta_pen)+tanh((x(:,1)-x02_pen)/delta_pen))**2
+
     DO i = 1, dim+1
        shift(i)=(i-1)*ng
     END DO
     scalar = 0.0_pr
 
     DO j = 1, dim
-       F(:,1,j) = u(:,1)! eta !redundunt definition for convinience
-       F(:,2,j) = u_prev(:,1)*u(:,j+1) ! eta*u_j
-       F(:,3,j) = u(:,j+1) ! u_j
+       F(:,1,j) = u(:, j+1)/u_prev(:,1)   ! (eta*ui)'/eta_b
+       F(:,2,j) = u_prev(:, j+1)*u(:,1)/u_prev(:,1)**2 ! (eta*ui)_b*eta'/eta_b^2
+       F(:,3,j) = u_prev(:,j+1)/u_prev(:,1) ! (eta*ui)_b/eta_b
     END DO
 
+    CALL c_diff_fast(F(:,:,1), du, d2u, j_lev, ng, meth, 10, dim+1, 1, dim+1) 
+    CALL c_diff_fast(F(:,:,2), dv, d2v, j_lev, ng, meth, 10, dim+1, 1, dim+1) 
     DO j = 1, dim
-       F_prev(:,1,j) = u_prev(:,1)! eta !redundunt definition for convinience
-       F_prev(:,2,j) = u(:,1)*u_prev(:,j+1) ! eta*u_j
-       F_prev(:,3,j) = u_prev(:,j+1) ! u_j
+       G(:,1,j) = -2.0_pr*u(:,j+1)*u_prev(:, j+1)/u_prev(:,1)+u_prev(:, j+1)**2*u(:,1)/u_prev(:,1)**2 - 2.0_pr*u(:,1)*u_prev(:,1)
+       G(:,2,j) = -u(:, 2)*u_prev(:, 3)/u_prev(:, 1) - u_prev(:, 2)*u(:, 3)/u_prev(:,1) + u_prev(:, 2)*u_prev(:, 3)*u(:,1)/u_prev(:, 1)**2
     END DO
+    G(:,1,1)=G(:,1,1) + (1/Re)*(u_prev(:,1)*du(1, :, 1) - u_prev(:,1)*du(2, :, 1) + u(:,1)*du(3, :, 1))
+    G(:,1,2)=G(:,1,2) + (1/Re)*(u_prev(:,1)*dv(1, :, 2) - u_prev(:,1)*dv(2, :, 2) + u(:,1)*dv(3, :, 2))
+    G(:,2,1)=G(:,2,1) + (1/Re)*(u_prev(:,1)*du(1, :, 2) - u_prev(:,1)*du(2, :, 2) + u(:,1)*du(3, :, 2))
+    G(:,2,2)=G(:,2,2) + (1/Re)*(u_prev(:,1)*dv(1, :, 1) - u_prev(:,1)*dv(2, :, 1) + u(:,1)*dv(3, :, 1))
+
 
     user_Drhs = 0.0_pr
-    DO j = 1, dim
-       CALL c_diff_fast(F(:,:,j), du, d2u, j_lev, ng, meth, 11, dim+1, 1, dim+1) ! du(i,:,k)=dF_ij/dx_k       
-       CALL c_diff_fast(F_prev(:,:,j), du_prev, d2u_prev, j_lev, ng, meth, 11, dim+1, 1, dim+1) 
-       user_Drhs(shift(1)+1:shift(1)+ng) = user_Drhs(shift(1)+1:shift(1)+ng) - du(2,:,j) - du_prev(2, :, j)! -dF_ij/dx_j
-       user_Drhs(shift(j+1)+1:shift(j+1)+ng) = user_Drhs(shift(j+1)+j:shift(j+1)+ng) - du(1,:,j)   !d eta/d x_j'
-       DO i=1,dim
-          user_Drhs(shift(j+1)+1:shift(j+1)+ng) = user_Drhs(shift(j+1)+1:shift(j+1)+ng) &
-               - u(:,i+1)*du_prev(3,:,i) -u_prev(:,i+1)*du(3,:,i) & 
-               + d2u(3,:,i)/Re/Fr ! 1/(Re Fr) d^2u_j/d x_i^2
-       END DO
-    END DO
+    CALL c_diff_fast(u, du, d2u, j_lev, ng, meth, 10, dim+1, 1, dim+1)
+    CALL c_diff_fast(G(:,:,1), du_G, d2u_G, j_lev, ng, meth, 10, dim+1, 1, dim+1) 
+    user_Drhs(shift(1)+1:shift(1)+ng) = -(du(2, :, 1)+du(3, :, 2))*(1_pr+(1/porosity_pen-1)*X_pen)  
+    user_Drhs(shift(2)+1:shift(2)+ng) = du_G(1, :, 1) + du_G(2, :, 2)
+    CALL c_diff_fast(G(:,:,2), du_G, d2u_G, j_lev, ng, meth, 10, dim+1, 1, dim+1) 
+    user_Drhs(shift(3)+1:shift(3)+ng) = du_G(2, :, 1) + du_G(1, :, 2)
     !FORCING
     user_Drhs(shift(2)+1:shift(2)+ng) = user_Drhs(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
-                                     - alpha*(1._pr+beta*x(:,2))*u(:,3) ! -alpha*f*v
+                                     + alpha*(1._pr+beta*x(:,2))*u(:,3) &  ! -alpha*f*v
+                                     + Af*u(:, 1)*cos(2.0_pr*pi*x(:,2))*(1-X_pen) &          ! + Fx
+                                     -(X_pen/eta_pen)*(u(:, 2)/u_prev(:,1)-u_prev(:, 2)*u(:, 1)/u_prev(:,1)**2)              ! Penalization
+
 
     user_Drhs(shift(3)+1:shift(3)+ng) = user_Drhs(shift(3)+1:shift(3)+ng) &           !RHS of dv/dt
-                                     + alpha*(1._pr+beta*x(:,2))*u(:,2)  ! +alpha*f*u
+                                     - alpha*(1._pr+beta*x(:,2))*u(:,2) & ! +alpha*f*u
+                                     -(X_pen/eta_pen)*(u(:, 3)/u_prev(:,1)-u_prev(:, 3)*u(:, 1)/u_prev(:,1)**2)              ! Penalization
 
 
 
@@ -570,7 +650,19 @@ CONTAINS
     REAL (pr), DIMENSION (ng,ne) :: u_prev
     REAL (pr), DIMENSION (ng,dim+2) :: v_prev ! velocity components + temperature
     REAL (pr), DIMENSION (ng) :: mu_prev, mu_T_prev, p 
-   
+    REAL (pr), DIMENSION (ng) :: X_pen
+    REAL (pr) :: x01_pen, x02_pen, delta_pen, eta_pen, porosity_pen
+    
+    !Define Xpen for Brinkman
+    x01_pen=-0.5_pr
+    x02_pen=0.5_pr
+    delta_pen=1.0e-2_pr
+    eta_pen=1.0e-2_pr
+    porosity_pen=1.0e-2_pr
+
+    X_pen=0.25_pr*(tanh((x(:,1)-x01_pen)/delta_pen)+tanh((x(:,1)-x02_pen)/delta_pen))**2
+
+
 !   PRINT *, 'HERE'
  
     ! Create u_prev from u_prev_timestep
@@ -578,8 +670,8 @@ CONTAINS
        shift=(ie-1)*ng
        u_prev(1:ng,ie) = u_prev_timestep(shift+1:shift+ng)
     END DO
-    PRINT *, 'Fr', (1.0_pr/Re/Fr)
-    CALL c_diff_fast (u_prev, du, d2u, j_lev, ng, meth, 10, ne, 1, ne)
+!    PRINT *, 'Fr', (1.0_pr/Re/Fr)
+!    CALL c_diff_fast (u_prev, du, d2u, j_lev, ng, meth, 10, ne, 1, ne)
 !PRINT *, 'HERE111', 'ne_local', ne
     CALL c_diff_diag (du_diag, d2u_diag, j_lev, ng, meth, meth, 11)
 !PRINT *, 'HERE222'
@@ -588,11 +680,14 @@ CONTAINS
    ! DO i = 1, dim+2
       ! shift = (i-1)*ng
 !PRINT *, 'HERE3333'
-       user_Drhs_diag(1:ng) = -u_prev(1:ng, 2)*du_diag(1:ng, 1)-u_prev(1:ng,3)*du_diag(1:ng,2)
+       user_Drhs_diag(1:ng) = 0.0_pr
 
-       user_Drhs_diag(ng+1:2*ng) = -du(2, 1:ng,1)-u_prev(1:ng, 2)*du_diag(1:ng, 1)-u_prev(1:ng, 3)*du_diag(1:ng, 2)+(d2u_diag(1:ng, 1)+d2u_diag(1:ng, 2))/Re/Fr
+       user_Drhs_diag(ng+1:2*ng) = -2.0_pr*u_prev(:, 2)/u_prev(:, 1)*du_diag(:, 1) + (1.0_pr/Re)*u_prev(:,1)*(d2u_diag(:, 1)+d2u_diag(:, 2))-u_prev(:, 3)/u_prev(:, 1)*du_diag(:, 2) &
+                                     -X_pen/eta_pen/u_prev(:,1)         ! Penalization
 
-       user_Drhs_diag(2*ng+1:3*ng) =-du(3, 1:ng,2)-u_prev(1:ng, 2)*du_diag(1:ng, 1)-u_prev(1:ng, 3)*du_diag(1:ng, 2)+(d2u_diag(1:ng, 1)+d2u_diag(1:ng, 2))/Re/Fr   
+       user_Drhs_diag(2*ng+1:3*ng) = -u_prev(:, 2)/u_prev(:, 1)*du_diag(:, 1) + (1.0_pr/Re)*u_prev(:,1)*(d2u_diag(:, 1)+d2u_diag(:, 2)) -2.0_pr*u_prev(:, 3)/u_prev(:, 1)*du_diag(:, 2) &
+                                     -X_pen/eta_pen/u_prev(:,1)              ! Penalization
+
 
 
    END FUNCTION user_Drhs_diag

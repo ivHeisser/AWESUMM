@@ -1,5 +1,5 @@
 %function out = showme3D(fileName, figType, plotType, varName, time)
-function showme3DNEW(iter,file)
+function showme3DNEW(file, iter)
 local_dir = pwd
 if isunix
     pl = '/'
@@ -78,49 +78,57 @@ else
   j_max=20;
 end
 
-
+j_max=5;
   [eta,x,y,z,nx,ny,nz,dim] ...
       =  inter3d(file,eps,bounds,plot_component,j_max,station_num);
   
   plot_component='Ux' 
   
-  [u,x,y,z,nx,ny,nz,dim] ...
+  [etau,x,y,z,nx,ny,nz,dim] ...
       =  inter3d(file,eps,bounds,plot_component,j_max,station_num);
-  
+  u=etau./eta;
   plot_component='Uy' 
   
-  [v,x,y,z,nx,ny,nz,dim] ...
+  [etav,x,y,z,nx,ny,nz,dim] ...
       =  inter3d(file,eps,bounds,plot_component,j_max,station_num);
-  
+  v=etav./eta;
 close all
-space=10;
+space=15;
 cntnum=50;
+%scrsz = get(0,'ScreenSize');
+%figure('Position',[1 scrsz(4) scrsz(3) scrsz(4)])
 figure
+whitebg([1 1 1])
+set(gcf, 'Color', 'w')
 
 subplot(2, 2, 1)
 
 mycontourf(x, y, eta, cntnum)
-
-title('Eta', 'fontsize', 16, 'fontweight', 'b')
+%shading interp
+title('Eta, Sea Surface Height', 'fontsize', 16, 'fontweight', 'b')
 xlabel('x', 'fontsize', 14, 'fontweight', 'b')
 ylabel('y', 'fontsize', 14, 'fontweight', 'b')
-colorbar
+%axis([-0.5 0.5 -0.5 0.5 0.995 1.075 0.995 1.075])
+%colormap winter
+%colorbar
 
 subplot(2, 2, 2)
 
 mycontourf(x, y, u, cntnum)
 hold on
-colorbar
+%colorbar
 quiver(x(1:space:end)', y(1:space:end)', u(1:space:end,1:space:end), v(1:space:end,1:space:end), 'k', 'Linewidth', 1, 'MaxHeadSize', 2)
-title('Velocity Vector Plot, U Contour Plot', 'fontsize', 16, 'fontweight', 'b')
+title('X-Component of Velocity', 'fontsize', 16, 'fontweight', 'b')
 xlabel('x', 'fontsize', 14, 'fontweight', 'b')
 ylabel('y', 'fontsize', 14, 'fontweight', 'b')
-hold off
+%hold off
+%colormap jet
+
 subplot(2, 2, 3)
 
 mycontourf(x, y, v, cntnum)
 hold on
-colorbar
+%colorbar
 quiver(x(1:space:end)', y(1:space:end)', u(1:space:end,1:space:end), v(1:space:end,1:space:end), 'k', 'Linewidth', 1, 'MaxHeadSize', 2)
 title('Velocity Vector Plot, V Contour Plot', 'fontsize', 16, 'fontweight', 'b')
 xlabel('x', 'fontsize', 14, 'fontweight', 'b')
@@ -130,13 +138,19 @@ hold off
 subplot(2, 2, 4)
 
 [xstm,ystm,zstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time] ...
-      = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,1,x0,n0);
-  
+    = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,1,x0,n0);
+
 plot(xstm,ystm,'o','MarkerEdgeColor',mrkcl,'MarkerFaceColor',mrkcl,'Markersize',mrksz);
-      set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
-      
+set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
+
 title('Grid', 'fontsize', 16, 'fontweight', 'b')
 xlabel('x', 'fontsize', 14, 'fontweight', 'b')
 ylabel('y', 'fontsize', 14, 'fontweight', 'b')
   
+
+
+%saveas(gcf, 'CASE4.eps')
+%print -depsc CASE4
+
+
 end
