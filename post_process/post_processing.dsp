@@ -103,22 +103,6 @@ DEP_F90_ADDIT=\
 # End Source File
 # Begin Source File
 
-SOURCE=.\c_wlt_inter.f90
-DEP_F90_C_WLT=\
-	".\Debug\field.mod"\
-	".\Debug\io_3D.mod"\
-	".\Debug\io_3D_vars.mod"\
-	".\Debug\misc_vars.mod"\
-	".\Debug\pde.mod"\
-	".\Debug\precision.mod"\
-	".\Debug\share_consts.mod"\
-	".\Debug\sizes.mod"\
-	".\Debug\wlt_trns_mod.mod"\
-	".\Debug\wlt_vars.mod"\
-	
-# End Source File
-# Begin Source File
-
 SOURCE=..\debug_vars.f90
 # End Source File
 # Begin Source File
@@ -156,6 +140,7 @@ DEP_F90_IO_3D=\
 	".\Debug\input_file_reader.mod"\
 	".\Debug\io_3D_vars.mod"\
 	".\Debug\misc_vars.mod"\
+	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\penalization.mod"\
 	".\Debug\precision.mod"\
@@ -172,6 +157,33 @@ DEP_F90_IO_3D=\
 # Begin Source File
 
 SOURCE=..\io_3d_vars.f90
+# End Source File
+# Begin Source File
+
+SOURCE=..\parallel.f90
+DEP_F90_PARAL=\
+	".\Debug\precision.mod"\
+	".\Debug\wlt_vars.mod"\
+	
+NODEP_F90_PARAL=\
+	".\Debug\mpif.h"\
+	
+# End Source File
+# Begin Source File
+
+SOURCE=.\res2matlab.f90
+DEP_F90_RES2M=\
+	".\Debug\field.mod"\
+	".\Debug\io_3D.mod"\
+	".\Debug\io_3D_vars.mod"\
+	".\Debug\misc_vars.mod"\
+	".\Debug\pde.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\share_consts.mod"\
+	".\Debug\sizes.mod"\
+	".\Debug\wlt_trns_vars.mod"\
+	".\Debug\wlt_vars.mod"\
+	
 # End Source File
 # Begin Source File
 
