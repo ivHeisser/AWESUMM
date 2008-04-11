@@ -57,14 +57,21 @@ CONTAINS
   !
   !
   !
-  SUBROUTINE  user_setup_pde () 
+  SUBROUTINE  user_setup_pde ( VERB ) 
     IMPLICIT NONE
+    LOGICAL, OPTIONAL :: VERB         ! print debug info
+    LOGICAL :: do_verb
     INTEGER :: i
-
-    PRINT * ,''
-    PRINT *, '**********************Setting up PDE*****************'
-    PRINT * ,'CASE Elliptic '
-    PRINT *, '*****************************************************'
+    
+    do_verb = .TRUE.
+    IF (PRESENT(VERB)) do_verb = VERB
+    
+    IF (do_verb) THEN
+       PRINT * ,''
+       PRINT *, '**********************Setting up PDE*****************'
+       PRINT * ,'CASE Elliptic '
+       PRINT *, '*****************************************************'
+    END IF
 
     n_integrated = 1 ! dim
     n_time_levels = 1  !--# time levels
@@ -161,16 +168,18 @@ CONTAINS
     ALLOCATE ( scaleCoeff(1:n_var), Umn(1:n_var) )
     scaleCoeff = 1.0_pr
 
-    PRINT *, 'n_integrated = ',n_integrated 
-    PRINT *, 'n_time_levels = ',n_time_levels
-    PRINT *, 'n_var_time_levels = ',n_var_time_levels 
-    PRINT *, 'n_var = ',n_var 
-    PRINT *, 'n_var_exact = ',n_var_exact 
-    PRINT *, '*******************Variable Names*******************'
-    DO i = 1,n_var
-       WRITE (*, u_variable_names_fmt) u_variable_names(i)
-    END DO
-    PRINT *, '****************************************************'
+    IF (do_verb) THEN
+       PRINT *, 'n_integrated = ',n_integrated 
+       PRINT *, 'n_time_levels = ',n_time_levels
+       PRINT *, 'n_var_time_levels = ',n_var_time_levels 
+       PRINT *, 'n_var = ',n_var 
+       PRINT *, 'n_var_exact = ',n_var_exact 
+       PRINT *, '*******************Variable Names*******************'
+       DO i = 1,n_var
+          WRITE (*, u_variable_names_fmt) u_variable_names(i)
+       END DO
+       PRINT *, '****************************************************'
+    END IF
 
   END SUBROUTINE  user_setup_pde
 
@@ -208,7 +217,7 @@ CONTAINS
   ! t          - time of current time step 
   ! l_n_var_exact_soln_index - index into the elements of u for which we need to 
   !                            find the exact solution
-  SUBROUTINE  user_exact_soln (u, nlocal,  t_local, l_n_var_exact_soln)  
+  SUBROUTINE  user_exact_soln (u, nlocal,  t_local, l_n_var_exact_soln)
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) ::  t_local
@@ -266,11 +275,12 @@ CONTAINS
             +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)+xp(:,3)**2/nu_loc(3)))
     END IF
 
-    WRITE (*, '("in user_exact_soln min/max U:", E12.5,X,E12.5)')  MINVAL(u), MAXVAL(u)
+    !WRITE (*, '("in user_exact_soln min/max U:", E12.5,X,E12.5)')  MINVAL(u), MAXVAL(u)
 
   END SUBROUTINE  user_exact_soln
 
   SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
+    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
     INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
@@ -359,10 +369,11 @@ CONTAINS
                + exp(-0.5_pr*( xp(nb+1:nlocal,1)**2/nu_loc(1)+xp(nb+1:nlocal,2)**2/nu_loc(2)+xp(nb+1:nlocal,3)**2/nu_loc(3) ) )
        END IF
     END IF
+    
+    
 
     CALL Linsolve (u(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_u)  !
-    !PRINT *, 'u=',u(:,1:ne_local), 'f=',f(:,1:ne_local) , 'nlocal=', nlocal, 'ne_local=',ne_local
-    !PAUSE 'in user_initial_conditions'
+
 !!$    IF( dim == 1 ) THEN
 !!$       u(:,1) = 1.0_pr + exp(-0.5_pr*(x(:,1)-x0_loc(1))**2/nu_loc(0))&
 !!$            +exp(-0.5_pr*xp(:,1)**2/nu_loc(1))
@@ -373,8 +384,10 @@ CONTAINS
 !!$       u(:,1) = 1.0_pr +exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2+  (x(:,3)-x0_loc(3))**2)/nu_loc(0))&
 !!$            +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)+xp(:,3)**2/nu_loc(3)))
 !!$    END IF
+!!$    PRINT *, '-----------------------------------------------------------------------------'
+!!$    PRINT *, '-- WARNING: Linsolve NOT USED in user_initial_conditions for parallel code --'
+!!$    PRINT *, '-----------------------------------------------------------------------------'
 
-    WRITE (*,'("in user_initial_conditions: min/max U:",E12.5,X,E12.5)') MINVAL(u), MAXVAL(u)
 
   END SUBROUTINE user_initial_conditions
 
@@ -739,6 +752,7 @@ CONTAINS
                Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) + d2u(1:Nwlt_lev(jlev,0),i)
        END DO
 
+
        !--Boundary points
        i_p_face(0) = 1
        DO i=1,dim
@@ -976,11 +990,11 @@ CONTAINS
   !
   ! These additiona variables are calculated and left in real space.
   !
-  SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift, itype)
+  SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift)
     !--Calculates drag and lift on obstacle using penalization formula
     IMPLICIT NONE
 
-    INTEGER, INTENT (IN) :: itype, n
+    INTEGER, INTENT (IN) :: n
     REAL (pr), INTENT (IN) :: t_local
     REAL (pr), DIMENSION (dim), INTENT (INOUT) :: force
     REAL (pr), INTENT (OUT) :: drag, lift

@@ -50,8 +50,9 @@ CONTAINS
   !
   !
   !
-  SUBROUTINE  user_setup_pde () 
+  SUBROUTINE  user_setup_pde ( VERB ) 
     IMPLICIT NONE
+    LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i
 
     PRINT * ,''
@@ -164,6 +165,14 @@ CONTAINS
     !
     n_var_save = .FALSE. !intialize 
     n_var_save(1:n_var) = .TRUE. ! save all for restarting code
+
+	!OPTIONAL: set up variables useed for calculation of numerical viscosity
+    IF( hypermodel /= 0 ) THEN
+       n_var_hyper = .FALSE.
+	   n_var_hyper(n_var) = .TRUE.
+	!   n_var_hyper(1:n_integrated) = .TRUE
+	END IF
+
 
     !
     !--Time level counters for NS integration
@@ -955,11 +964,11 @@ CONTAINS
   END SUBROUTINE user_stats
 
 
-  SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift, itype)
+  SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift)
     !--Calculates drag and lift on obstacle using penalization formula
     IMPLICIT NONE
 
-    INTEGER, INTENT (IN) :: itype, n
+    INTEGER, INTENT (IN) :: n
     REAL (pr), INTENT (IN) :: t_local
     REAL (pr), DIMENSION (dim), INTENT (INOUT) :: force
     REAL (pr), INTENT (OUT) :: drag, lift
