@@ -126,9 +126,9 @@ extern "C"
     values        - returned array - function values of the boundary nodes */
   void DB_COUNT_TREE_NODES (const int*const tree_num, const int*const tree_num_size, int* out_num);
   void DB_WRITE_TREE_NODES (const int*const tree_num, const int*const tree_num_size, int* out_num, int* nodes, Value* values);
-  
-
-
+  /*----------------------------------------------------------------------
+    Delete nodes marked as if from other processors from link lists */
+  void DB_CLEAN_OTHER_PROC_NODES ();
 
   
 
@@ -179,6 +179,11 @@ extern "C"
     p_in    - stored in FORTRAN pointer
     id_in   - new ID for the node  */
   void DB_SET_ID_BY_POINTER (const P_SIZE*const p_in, const int*const id_in);
+  /*----------------------------------------------------------------------
+    Get node ID
+    x[dim] - coordinates at j_max level
+    id_out  - returned integer node ID, which is -1 if node does not exist */
+  void DB_GET_ID_BY_JMAX_COORD (const int*const x, int* id_out);
   /*----------------------------------------------------------------------
     Get part of the vector of (real or integer) function values for the node
     p_in    - pointer to the node
@@ -245,7 +250,12 @@ extern "C"
     ----------------------------------------------------------------------*/
   void DB_TEST_IF_IN_SIG_LIST_BY_POINTER( const P_SIZE* p_in, int* out );
   
-
+  /*----------------------------------------------------------------------
+    Remove the node from its link-list
+    p_in       - pointer to the node
+    ----------------------------------------------------------------------*/
+  void DB_REMOVE_FROM_LIST_BY_POINTER (P_SIZE* p_in);
+  
 
 
 

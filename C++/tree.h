@@ -31,7 +31,7 @@ using std::vector;
 // ID is intermediate for the nodes which are not in link lists
 // and used only for mantaining the tree structure
 typedef int ID;
-const ID may_be_deleted_id = 0;     /* 0000 0000 */
+const ID zero_id = 0;               /* 0000 0000 */
 const ID significant_id = 1;        /* 0000 0001 */
 const ID adjacent_id = 2;           /* 0000 0010 */
 const ID ghost_id = 4;              /* 0000 0100 */
@@ -41,7 +41,7 @@ const ID id_of_added_amr = 16;       // ID of additional AMR nodes
 const ID id_of_bisected_amr = 32;    // ID of an AMR node, whose cell has been bisected
 const ID intermediate_id = 64;       // ID of internal to tree structure node
 const bool front_of_added = false;   // will add all AMR nodes like that
-
+#define may_be_deleted_id 0
 
 typedef double Value;           // precision of function values (REAL*8)
 #define IWLT_I_P 0              // iwlt stored as ival[IWLT_I_P] for amr::interpolate
@@ -162,14 +162,11 @@ class Node
 class Forest;
 class Tree
 {
- private:
-  int DIM_NUM, LEAVES, J_MAX, J_TREE, VAL_NUM, VAL_NUM_I;   // ... local copy of Global DIM_NUM, LEAVES
-  
  public:
-  int tsize,                                  // largest spacing (in finest_mesh units)
-    tsize_pos;                                // ...
+  static int tsize;                           // largest spacing (in finest_mesh units)
+  static int tsize_pos;                       // ...
   
-  Tree (Node*, const int, const Global_variables*, Forest*, Memory_management*, const int&);
+  Tree (Node*, const int, Global_variables*, Forest*, Memory_management*, const int&);
   ~Tree ();
   int add_by_coordinates (const int[], Node*&, const int&, const int);
   P_SIZE test_by_coordinates_1 (const int[]);
@@ -181,9 +178,9 @@ class Tree
   void reshuffle (Node*);
 
  private:
-  Forest *f;
-  const Global_variables *g;
-  Memory_management *m;
+  static Forest *f;
+  static Global_variables *g;
+  static Memory_management *m;
   Node *root;                      // root of the tree
   int proc;                        // which processor current tree belongs to
 };
@@ -283,11 +280,12 @@ class Forest
   Type_level f_sig, f_gho;        // Type-level information lists
   Value* zero_val;                // Array of zero values
   
-  Forest (const int*const, const Global_variables*const, Memory_management*, const int*const);
+  Forest (const int*const, Global_variables*, Memory_management*, const int*const);
   ~Forest ();
 
 
   // parallel related functions --------------
+  inline int get_proc () const { return par_rank; }
   void count_tree_nodes (const int*const, const int, int*, int*, Value*);
   int get_proc_by_coordinates (const int[], const int) const;
   inline bool get_processor_of_the_node (const Node* const n) const
@@ -338,7 +336,7 @@ class Forest
   void reshuffle ();
   void test_tlp (Type_level*);
   void clean_the_forest ();
-  void delete_the_forest ();
+  void delete_the_forest (int proc_to_exempt=-1);
 
   void print_info (bool verb=0, int print_tree_number=-1);
 
@@ -362,7 +360,7 @@ class Forest
     *index_on_finest_mesh;                               // ... local buffer for finest coordinates
   int x_space_pos,                // ...
     x_space;                      // ... spacing in the grid of tree roots
-  const Global_variables *g;
+  Global_variables *g;
   Memory_management *m;
   int number_of_trees;
   Tree **trees;                   // the trees of the forest be stored here

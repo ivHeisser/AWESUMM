@@ -11,9 +11,9 @@ MODULE input_file_reader
        input_string,      input_logical,         & ! of the reader
        input_integer,     input_real,            & !
        input_integer_vector, input_real_vector     !
-
+  
+  LOGICAL, PRIVATE  :: verbose ! print on screen while reading the data from file (set by start_reader() optional parameter VERB)
   LOGICAL, PRIVATE, PARAMETER  :: overwrite_similar = .TRUE.   ! if similar entries are found in the file, use the last one
-  LOGICAL, PRIVATE, PARAMETER  :: verbose = .TRUE.             ! print on screen while reading the data from file
   LOGICAL, PRIVATE, PARAMETER  :: name_case_sensitive = .TRUE. ! variable name is case-sensitive
   CHARACTER (LEN=*), PRIVATE, PARAMETER :: output_real_format = 'E14.7'            !  ... with such formats
   CHARACTER (LEN=*), PRIVATE, PARAMETER :: output_int_format = 'I8'                !  ...
@@ -419,13 +419,18 @@ CONTAINS
 
   END SUBROUTINE error
   !-----------------------------------------------------------------
-  SUBROUTINE start_reader (filename)
-    CHARACTER (LEN=*), INTENT(IN) :: filename              ! filename to be read
+  SUBROUTINE start_reader (filename, VERB)
+    CHARACTER (LEN=*), INTENT(IN) :: filename          ! filename to be read
+    LOGICAL, OPTIONAL, INTENT(IN) :: VERB              ! verbose level
     CHARACTER (LEN=MAX_LINE_LENGTH) :: fline           ! whole single line of the file
     CHARACTER (LEN=MAX_NAME_LENGTH) :: vname           ! name string
     CHARACTER (LEN=MAX_VALUE_LENGTH) :: vval           ! value string
     CHARACTER (LEN=MAX_NAME_LENGTH) :: name_upper      ! name to be placed into hash table
     INTEGER posnb, posne, poseq, l_end, pos, pose
+    
+    verbose = .FALSE.
+    IF (PRESENT(VERB)) verbose = VERB
+
 
     if (.NOT.module_initialized) call initialize_hash_table
     

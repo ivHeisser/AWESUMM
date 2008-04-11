@@ -43,7 +43,7 @@ PROGRAM wavelet_transform
 
 
   USE io_3D
-  USe io_3D_vars
+  USE io_3D_vars                    ! UNIT_LOG, file_name_log
   USE wlt_trns_mod
   USE wlt_trns_util_mod
   USE kry_mod
@@ -59,13 +59,15 @@ PROGRAM wavelet_transform
   USE field
   USE default_mod
   USE parallel              ! MPI related subroutines
-  !USE db_mod !TEST ONLY
+  !USE db_tree !TEST ONLY
   !the following directive is necessary on unpatched absoft compiler so it will release memory.
   ! See also call release_cache() at end of main loop
 
   !DIR$ NAME (release_cache="_f90a_free_all")
 
   !  USE test_routines
+
+
   IMPLICIT NONE
 
   !--Wavelet transform variables
@@ -93,7 +95,7 @@ PROGRAM wavelet_transform
   INTEGER   :: i_exact, ii
   REAL (pr) :: tend
   REAL (4)  :: t0, t1, t2, t3, t4, t5, t6
-  REAL (pr) :: dl,dl1, cfl, cflmax, cflmin,  ddt, dtwrite
+  REAL (pr) :: dl,dl1, cfl, cflmax, cflmin,  ddt, dtwrite, t12, t12_global
   REAL (pr) :: drag, lift
   REAL (pr), DIMENSION (:), ALLOCATABLE :: force
 
@@ -101,7 +103,7 @@ PROGRAM wavelet_transform
   REAL (pr) :: sumUU(1:3) !debugging only
 
   REAL  (pr) :: tmp ! TEST ONLY
-  CHARACTER (LEN=64) :: Nom_fichier
+!!$  CHARACTER (LEN=64) :: Nom_fichier
   CHARACTER (10)             :: name
 
   INTEGER :: card_n_var_save,  nwlt_read, save_vort
@@ -111,16 +113,18 @@ PROGRAM wavelet_transform
   !  REAL (pr) :: pi2 !testing only DG
 
   INTEGER :: ixyz(3) !test 
-  INTEGER :: iix,iiy,iiz ,adddeltst, idtst(6) , methtst !test 
-  LOGICAL :: foundtst !TEST
-  INTEGER :: i1(1), num1_tmp, flag
-
-  !------------ arrays used for indx_DB --------------------
-  INTEGER :: j_df, wlt_type, face_type
-  INTEGER, DIMENSION(0:3) :: i_p
-  REAL (pr), ALLOCATABLE :: u_test(:,:)
-  !-----------   DB specific variables -------------------------------
+!!$  INTEGER :: iix,iiy,iiz ,adddeltst, idtst(6) , methtst !test 
+!!$  LOGICAL :: foundtst !TEST
+  INTEGER :: i1(1), num1_tmp, flag, &
+       nwlt_global,                 & ! nwlt across all the processors
+       nwlt_p_ghost_global            ! nwlt_p_ghost across all the processors
   
+!!$  !------------ arrays used for indx_DB --------------------
+!!$  INTEGER :: j_df, wlt_type, face_type
+!!$  INTEGER, DIMENSION(0:3) :: i_p
+!!$  REAL (pr), ALLOCATABLE :: u_test(:,:)
+!!$  !-----------   DB specific variables -------------------------------
+!!$  
 !!$  REAL (pr) :: r1, r2, ar1(3), ar2(3)
 !!$  r1 = SQRT(2.0_pr)
 !!$  r2 = 0.5_pr * r1
@@ -137,45 +141,44 @@ PROGRAM wavelet_transform
 !!$  
 !!$  STOP
 
-
+  
   ! initialize parallel module
   CALL parallel_init
-
-
-  !
+  
+  
   ! initialize variables
-  !
   j_lev_old = 0
   j_lev_a   = 0
   j_mx      = 0    ! must be zero so that in read_solution if it is still zero it will be
   !                ! set to j_mx_read (from .res file) for post processing code.
   j_mn      = 0
 
-  !
+ 
+
   ! Read in command line arguments
-  !
   CALL read_command_line_input
 
   !
   ! Echo debug status
   !
   IF(debug_zero_db) WRITE(*,'(/,A,/)') " >>>>>>>>>>>>>>>debug_zero_db = TRUE <<<<<<<<<<<<<<<<<<<<"
-  !
-  ! Read input file parameters
-  ! case_wlt.inp
-  !
+  
+  ! Read .inp input parameters file
+  ! (use optional argument VERB for verbose reading)
   CALL read_input(eps_init,eps_run,eps_adapt_steps, &
        scl_fltwt, &
        tend,cflmax,cflmin,dtwrite,  &
        j_mn, j_mx, &
-       j_filt,ij_adj, adj_type  )
+       j_filt,ij_adj, adj_type, VERB=(par_rank.EQ.0) )
 
-  !
+  
   ! Read in any input variables needed by the user case module
-  PRINT *, ' '
-  PRINT *, '********************************************************************'
-  PRINT *, '*  Inputs read by user case                                        *'
-  PRINT *, '********************************************************************'
+  IF (par_rank.EQ.0) THEN
+     PRINT *, ' '
+     PRINT *, '********************************************************************'
+     PRINT *, '*  Inputs read by user case                                        *'
+     PRINT *, '********************************************************************'
+  END IF
   CALL user_read_input		                    
 
   ! read inputs for SGS model
@@ -184,14 +187,12 @@ PROGRAM wavelet_transform
   IF(hypermodel > 0) CALL hyper_read_input
 
 
-  !
-  ! Finalize reading of inputs.
-  !
+  ! Finalize reading of inputs
   CALL read_input_finalize(eps_init,eps_run,eps_adapt_steps, &
        scl_fltwt, &
        tend,cflmax,cflmin,dtwrite,  &
        j_mn, j_mx, &
-       j_filt,ij_adj, adj_type  )
+       j_filt,ij_adj, adj_type, VERB=(par_rank.EQ.0) )
 
   !
   !check inputs
@@ -204,7 +205,7 @@ PROGRAM wavelet_transform
   !
   ! Setup any parameters specific to the pde being solved 
   !
-  IF(sgsmodel == 0) THEN
+  IF (sgsmodel == 0) THEN
      n_var_SGS = 0
   ELSE
      CALL SGS_setup(0)
@@ -213,7 +214,7 @@ PROGRAM wavelet_transform
      CALL hyper_setup(0)
   END IF
 
-  CALL user_setup_pde
+  CALL user_setup_pde( VERB=(par_rank.EQ.0) )
 
   IF(sgsmodel /=0) THEN
      CALL SGS_setup(1)
@@ -268,7 +269,7 @@ PROGRAM wavelet_transform
      ! Read in restart data
      ! data is read in field u(,)
      ! in wlt space.
-     call read_solution( scl, IC_restart, IC_filename , DO_READ_ALL_VARS_FALSE)
+     call read_solution( scl, IC_restart, IC_filename, DO_READ_ALL_VARS_FALSE)
 
      !j_lev_old = j_lev ! added DG I think this is correct
 
@@ -280,28 +281,23 @@ PROGRAM wavelet_transform
      ! make sure that any log files exist, and if not create them.
      IF(imask_obstacle) THEN
         file_name = 'results/'//TRIM(file_gen)//'_drag'
-        OPEN  (11, FILE = file_name , &
+        OPEN  (11, FILE = file_name, &
              FORM='formatted', STATUS='old', IOSTAT=io_status) 
-        IF( io_status /= 0 ) OPEN  (11, FILE = file_name , &
+        IF( io_status /= 0 ) OPEN  (11, FILE = file_name, &
              FORM='formatted', STATUS='new', IOSTAT=io_status)
-        IF( io_status /= 0 ) THEN
-           PRINT *,' Error opening output file : ', file_name , 'Exiting...'
-           STOP
-        ENDIF
+        IF( io_status /= 0 ) CALL error_opening(file_name)
         CLOSE (11)
      END IF
-
+     
+     
+     
      !********* Open _log file*******************
-     file_name = 'results/'//TRIM(file_gen)//'_log'
-     OPEN  (12, FILE = file_name,  &
-          FORM='formatted', STATUS='old', IOSTAT=io_status) 
-     IF( io_status /= 0 ) OPEN  (12, FILE = file_name,  &
-          FORM='formatted', STATUS='new', IOSTAT=io_status)
-     IF( io_status /= 0 ) THEN
-        PRINT *,' Error opening output file : ', file_name , 'Exiting...'
-        STOP
-     ENDIF
-     CLOSE (12)
+     OPEN  (UNIT=UNIT_LOG, FILE=file_name_log, FORM='formatted', STATUS='old', IOSTAT=io_status) 
+     IF( io_status /= 0 ) OPEN  (UNIT=UNIT_LOG, FILE=file_name_log, FORM='formatted', STATUS='new', IOSTAT=io_status)
+     IF( io_status /= 0 ) CALL error_opening(file_name_log)
+     CLOSE (UNIT_LOG)
+
+
 
      !
      ! Initialize the field database
@@ -357,8 +353,8 @@ PROGRAM wavelet_transform
      
      IF( n_var_additional > 0 ) CALL user_additional_vars(t, flag ) 
      IF( hypermodel /= 0 ) THEN
-	    !NOTE: arrays allocation could be modified, once the stuctrue of the code reorganized such that
-		!      there is no mutual use of hyperbolic and user_case modules
+        !NOTE: arrays allocation could be modified, once the stuctrue of the code reorganized such that
+        !      there is no mutual use of hyperbolic and user_case modules
         IF(ALLOCATED(c_sound))DEALLOCATE(c_sound) 
         ALLOCATE(c_sound(1:nwlt))
         c_sound = user_sound_speed(u(1:nwlt,1:n_integrated),n_integrated,nwlt)
@@ -438,37 +434,40 @@ PROGRAM wavelet_transform
   END IF
 
   !********* Write header for stats _log file*******************
-  OPEN  (12, FILE = 'results/'//TRIM(file_gen)//'_log',  FORM='formatted', &
-       STATUS='replace')  
-  WRITE (UNIT=12,ADVANCE='NO', &
+  OPEN (UNIT=UNIT_LOG, FILE=file_name_log,  FORM='formatted', STATUS='replace', IOSTAT=io_status)
+  IF (io_status.NE.0) CALL error_opening (file_name_log)
+  
+  WRITE (UNIT=UNIT_LOG, ADVANCE='NO', &
        FMT='("% t, dt, loop_cpu_time , j_lev, nwlt, nxyz(1), nxyz(2), nxyz(3), eps ")')
   DO i = 1,j_mx
      WRITE(name ,FMT='( i3.3 )' ) i
-     WRITE (UNIT=12,ADVANCE='NO', FMT='(", active_pts_3dlvl_", A, " ")') TRIM(name)
+     WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(", active_pts_3dlvl_", A, " ")') TRIM(name)
   END DO
-  CLOSE (12)
+  CLOSE (UNIT_LOG)
 
   IF( .NOT. IC_restart ) THEN !--Fresh start (possibly with a restart file as the IC )
 
      IF(imask_obstacle) THEN
-        OPEN  (11, FILE = 'results/'//TRIM(file_gen)//'_drag', &
-             FORM='formatted', STATUS='replace') 
+        OPEN  (11, FILE = 'results/'//TRIM(file_gen)//'_drag', FORM='formatted', STATUS='replace', IOSTAT=io_status)
+        IF (io_status.NE.0) CALL error_opening ('results/'//TRIM(file_gen)//'_drag')
         CLOSE (11)
      ENDIF
 
      !     OPEN  (13, FILE = 'results/'//TRIM(file_gen)//'_comp_rate', FORM='formatted', STATUS='replace') ; CLOSE (13)
 
      !OLD INIT_GRID     !-------------------------------------------------------------
-     PRINT *,'at indices'
-     PRINT *,'nwlt_old', nwlt_old
-     PRINT *,'nwlt', nwlt
-     PRINT *,' nwltj_old', nwltj_old
-     PRINT *,' nwltj', nwltj
-     !PRINT *,' new_grid', new_grid
-     PRINT *,' j_lev_old',  j_lev_old
-     PRINT *,'j_lev_a ,',j_lev_a
-     PRINT *,' j_mn_init', j_mn_init
-     PRINT *,' j_mx', j_mx
+     IF (par_rank.EQ.0) THEN
+        PRINT *,'at indices'
+        PRINT *,'nwlt_old', nwlt_old
+        PRINT *,'nwlt', nwlt
+        PRINT *,' nwltj_old', nwltj_old
+        PRINT *,' nwltj', nwltj
+        !PRINT *,' new_grid', new_grid
+        PRINT *,' j_lev_old',  j_lev_old
+        PRINT *,'j_lev_a ,',j_lev_a
+        PRINT *,' j_mn_init', j_mn_init
+        PRINT *,' j_mx', j_mx
+     END IF
      !
      ! Initialize the field database if we are not using a native restart file for the IC
      !
@@ -480,7 +479,6 @@ PROGRAM wavelet_transform
      !*****************************************************************
      !*        Adapt wavelet grid to initial conditions               *
      !*****************************************************************
-
 
      iter = 0 ; iter_max = 100 ; new_grid = .TRUE. ; it = 0 ; t = t_begin 
      !--- Analytical Initial Conditions or IC from a data file
@@ -510,7 +508,7 @@ PROGRAM wavelet_transform
                 IC_filename, IC_file_fmt, iter,j_IC)
 
         END IF
-
+        
         IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
            !--Set up mask
            IF(ALLOCATED(penal)) DEALLOCATE (penal)
@@ -522,8 +520,6 @@ PROGRAM wavelet_transform
         !   get filled in DG
         !
         CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
-!!$        PRINT *, u , nwlt, n_var, t, scl, scl_fltwt
-!!$        STOP 'in main'
 
         IF(sgsmodel /= 0) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
 
@@ -546,9 +542,11 @@ PROGRAM wavelet_transform
         ! this loop)
         !
         IF(n_var_exact > 0) THEN
-           PRINT *,''
-           PRINT *,'===================================================='
-           PRINT *,'== Before adapting grid                           =='
+           IF (par_rank.EQ.0) THEN
+              PRINT *,''
+              PRINT *,'===================================================='
+              PRINT *,'== Before adapting grid                           =='
+           END IF
            CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,0) .AND. n_var_interpolate(:,0)) )
         END IF
 
@@ -568,9 +566,11 @@ PROGRAM wavelet_transform
         END IF
 
         CALL user_scalar_vars( 0 ) !update any user defined scalar variables
-
-        CALL scales(0,u, nwlt, n_var, n_var_adapt(:,0),&
-             n_var_index(:), scl, scl_fltwt)
+        
+        ! --- WARNING ---
+        ! do we have to have global scales(:) ?
+        ! --- WARNING ---
+        CALL scales (0, u, nwlt, n_var, n_var_adapt(:,0), n_var_index(:), scl, scl_fltwt)
 
         !
         !************ Forward Wavelet Transform ****************
@@ -582,36 +582,37 @@ PROGRAM wavelet_transform
 !!$           WRITE(*,'("ixyz(",I1,")=",$)') i
 !!$           READ *, ixyz(i)
 !!$        END DO
+!!$        ixyz = 1
 !!$        PRINT *, ixyz(1:dim)
 !!$        CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,i1(1), 0)
 !!$
 !!$        PRINT *, x(i1(1),:)
 !!$        u(i1(1),1)=1.0_pr
+!
+!        !TEST
+!        DO i = 1,n_var
+!        tmp = SUM(u(:,i)*u(:,i))
+!        IF( tmp > 0.0_pr) WRITE(*,'( "before trns u(:,",i1,") ",es30.20 )') i, SQRT(tmp)
+!        END DO
+!        !END TEST
 
-!!$        !TEST
-!!$        DO i = 1,n_var
-!!$        tmp = SUM(u(:,i)*u(:,i))
-!!$        IF( tmp > 0.0_pr) WRITE(*,'( "before trns u(:,",i1,") ",es30.20 )') i, SQRT(tmp)
-!!$        END DO
-!!$        !END TEST
 !!$        CALL update_db_from_u(  u , nwlt ,n_var  , 1, n_var , 1 )
+!!$        DO i=1,n_var
+!!$           WRITE (*,'("MAXVAL(ABS(u_in(:),",I2,"))=",E12.5)') i, MAXVAL(ABS(u(:,i)))
+!!$        END DO        
+!!$        CALL count_DB(.TRUE.,2,6, VERB=.TRUE.)
 
-        DO i=1,n_var
-           WRITE (*,'("MAXVAL(ABS(u_in(:),",I2,"))=",E12.5)') i, MAXVAL(ABS(u(:,i)))
-        END DO
-        
+
+
         CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
              nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
-        
-!!$        DO i=1,nwlt
-!!$           WRITE (*,'(3(E30.24,X))') (i,1:dim)
-!!$        END DO
-!!$        STOP
 
+        
         DO i=1,n_var
-           WRITE (*,'("MAXVAL(ABS(u_out(:),",I2,"))=",E12.5)') i, MAXVAL(ABS(u(:,i)))
+           WRITE (*,'("MAXVAL(ABS(u_out(:),",I2,"))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
         END DO
-        !        PRINT *, 'error=',MAXVAL(ABS(u-u_ex))
+
+!!$        !        PRINT *, 'error=',MAXVAL(ABS(u-u_ex))
 !!$        !TEST
 !!$        CALL update_u_from_db(  u_ex , nwlt ,n_var  , 1, n_var , 1 )
 !!$
@@ -643,7 +644,6 @@ PROGRAM wavelet_transform
 
         !--Save the solution at the most recent time step
         CALL save_solution(nwlt, n_var, scl, 0)
-        !STOP 'in main after save_solution'
 
         !************ Analyzing wavelet coefficients ***************
         !*        Start grid adaptation criteria                   *
@@ -658,23 +658,41 @@ PROGRAM wavelet_transform
         ! adapt to new grid with values of u still in db from above
         ! inverse trans at end of adapt grid and get values back into u
         !
+
         CALL adapt_grid( 0  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
                 adj_type, scl ,new_grid)
         
+
+
         IF( BTEST(debug_level,0) ) THEN        ! print statistics from MAIN
            num1_tmp = num1_tmp + 1             ! number of adapt_grid calls
-           WRITE (6, '(" ")')
-           WRITE (6, '("********************************************************************************")')
-           WRITE (6, &
-                '("* j_lev = ", i3, " nwlt  = ", i10,"(% = ", f10.4, ") nxyz = (",i6,",",i6,",",i6,")")') &
-                j_lev, nwlt, wlt_comp(nwlt), nxyz(1:3)
-           WRITE (6, &
-                '("*    nwlt + nghost  = ", i10,"(% = ", f10.4, ")" )') &
-                nwlt_p_ghost, wlt_comp(nwlt_p_ghost)
-           WRITE (6, '("********************************************************************************")')
-           WRITE (6, '(" ")')
+           nwlt_global = nwlt                  ! will be nwlt across all the processors
+           nwlt_p_ghost_global = nwlt_p_ghost
+#ifdef MULTIPROC
+           CALL parallel_global_sum (INTEGER=nwlt_global)
+           CALL parallel_global_sum (INTEGER=nwlt_p_ghost_global)
+#endif
+
+!!$           IF (nwlt_p_ghost_global.GT.900) THEN
+!!$              CALL parallel_finalize
+!!$              STOP 'main:682'
+!!$           END IF
+
+           IF (par_rank.EQ.0) THEN
+              WRITE (6, '(" ")')
+              WRITE (6, '("********************************************************************************")')
+              WRITE (6, &
+                   '("* j_lev = ", i3, " nwlt  = ", i10,"(% = ", f10.4, ") nxyz = (",i6,",",i6,",",i6,")")') &
+                   j_lev, nwlt_global, wlt_comp(nwlt_global), nxyz(1:3)
+              WRITE (6, &
+                   '("*    nwlt + nghost  = ", i10,"(% = ", f10.4, ")" )') &
+                   nwlt_p_ghost_global, wlt_comp(nwlt_p_ghost_global)
+              WRITE (6, '("********************************************************************************")')
+              WRITE (6, '(" ")')
+           END IF
         END IF
-        
+
+
         !-- Update weights for area/volume associated with each wlt collocation point
         CALL set_weights()
 
@@ -683,7 +701,7 @@ PROGRAM wavelet_transform
         !   WRITE(*,'("before Check_Exact_Soln MAXVAL(ABS(u(1:",i6,",",i2,")) = ", f15.7 )' ) nwlt, i, MAXVAL(ABS(u(1:nwlt,i)))
         !END DO
         !PRINT *,'before Check_Exact_Soln MAXVAL(ABS(u)) ',MAXVAL(ABS(u)) 
-        IF(n_var_exact > 0) PRINT *,'before Check_Exact_Soln MAXVAL(ABS(u_ex)) ',MAXVAL(ABS(u_ex)) 
+        IF(n_var_exact > 0.AND.par_rank.EQ.0) PRINT *,'before Check_Exact_Soln MAXVAL(ABS(u_ex)) ',MAXVAL(ABS(u_ex)) 
 
         !
         !Check Exact Solution if it exists
@@ -692,38 +710,42 @@ PROGRAM wavelet_transform
         ! this loop)
         !
         IF(n_var_exact > 0) THEN
-           PRINT *,''
-           PRINT *,'===================================================='
-           PRINT *,'== After adapting grid                            =='
+           IF (par_rank.EQ.0) THEN
+              PRINT *,''
+              PRINT *,'===================================================='
+              PRINT *,'== After adapting grid                            =='
+           END IF
            CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,0) .AND. n_var_interpolate(:,0)) )
            !PRINT *, MAXVAL(u-u_ex), MINVAL(u-u_ex)
         END IF
-        !STOP
 
+        
         !
         ! Write to log file during initial adaptation
         !
-        OPEN  (UNIT=12, FILE = 'results/'//TRIM(file_gen)//'_log',  FORM='formatted', STATUS='UNKNOWN',POSITION='append')
+        OPEN (UNIT=UNIT_LOG, FILE=file_name_log, FORM='formatted', STATUS='UNKNOWN', POSITION='append', IOSTAT=io_status)
+        IF (io_status.NE.0) CALL error_opening (file_name_log)
+
         ! IF you change what is written to the log file MAKE SURE you change the log file 
         ! header above. (Search up for LogFileHeader)
-        WRITE (UNIT=12,ADVANCE='NO', &
+        WRITE (UNIT=UNIT_LOG,ADVANCE='NO', &
              FMT='(i3,1x,  2(es10.4,1x),i2,1x,i7,1x,3(i8,1x),es10.4 )') &
              -iter, 0.0, 0.0 , j_lev, nwlt, nxyz(1), nxyz(2), nxyz(3),eps
 
         !
         ! save # of active pts on each level
         !
-        WRITE (UNIT=12,ADVANCE='NO', FMT='( 1x,i15,1x)') Nwlt_lev(1,1)
+        WRITE (UNIT=UNIT_LOG,ADVANCE='NO', FMT='( 1x,i15,1x)') Nwlt_lev(1,1)
         DO i = 2,j_lev
-           WRITE (UNIT=12,ADVANCE='NO', FMT='( 1x,i15,1x)') Nwlt_lev(i,1)- Nwlt_lev(i-1,1)
+           WRITE (UNIT=UNIT_LOG,ADVANCE='NO', FMT='( 1x,i15,1x)') Nwlt_lev(i,1)- Nwlt_lev(i-1,1)
         END DO
         DO i = j_lev+1,j_mx
-           WRITE (UNIT=12,ADVANCE='NO', FMT='( 1x,i15,1x)') 0
+           WRITE (UNIT=UNIT_LOG,ADVANCE='NO', FMT='( 1x,i15,1x)') 0
         END DO
-        WRITE (UNIT=12,ADVANCE='YES', FMT='( 1x)')
+        WRITE (UNIT=UNIT_LOG,ADVANCE='YES', FMT='( 1x)')
 
 
-        CLOSE(12)
+        CLOSE(UNIT_LOG)
 
         IF(.NOT.(new_grid .AND. iter <= j_lev+2 .AND. iter /= -1) .AND. j_mx_adj < j_mx .AND. IC_adapt_grid) THEN
            new_grid = .TRUE.
@@ -731,12 +753,13 @@ PROGRAM wavelet_transform
            j_mx_adj = j_mx
         END IF
         
+        !CALL parallel_finalize; STOP 'main: 751'
         IF( BTEST(debug_level,0) ) PAUSE
 
      END DO
 
      
-     IF( BTEST(debug_level,0) ) &                                      ! print statistics from MAIN
+     IF( BTEST(debug_level,0).AND.par_rank.EQ.0 ) &                    ! print statistics from MAIN
           PRINT *, 'DEBUG: number of adapt_grid call is ', num1_tmp    !
      
      
@@ -756,10 +779,21 @@ PROGRAM wavelet_transform
   END IF ! from IC or restart
   j_mn = j_mn_evol ! resets j_mn to the right value of j_mn after IC\
   j_mx_adj = j_mx
-  PRINT *,'End of Initial Conditions'
+  IF (par_rank.EQ.0) PRINT *,'End of Initial Conditions'
   CALL CPU_TIME (t2)
-  WRITE (6,'("CPU TIME (USING CPU_TIME) = ", es12.5)') t2 - t1
+  
+  t12 = t2 - t1
+  t12_global = t12
+#ifdef MULTIPROC
+  CALL parallel_global_sum (REAL=t12_global)
+#endif
+  IF (par_rank.EQ.0) &
+       WRITE (6,'("CPU TIME (USING CPU_TIME) at #0:", es12.5,", sum:",es12.5)') &
+       t12, t12_global
 
+!!$#ifdef MULTIPROC
+!!$  pause 'terminating'; CALL parallel_finalize; STOP 'main: 794'
+!!$#endif
   !*****************************************************************
   !*  End of Adapt wavelet grid to initial conditions section      *
   !*****************************************************************
@@ -775,31 +809,33 @@ PROGRAM wavelet_transform
         IF( .NOT. (n_var_interpolate(ie,0) .OR. n_var_adapt(ie,0)) ) u(:,ie) = 0.0_pr
      END IF
   END DO
-
+  
   !********* Save stats to _log file after last adapt, before first time integration loop *******************
-  OPEN  (UNIT=12, FILE = 'results/'//TRIM(file_gen)//'_log',  FORM='formatted', STATUS='UNKNOWN',POSITION='append')
+  OPEN  (UNIT=UNIT_LOG, FILE=file_name_log, FORM='formatted', STATUS='UNKNOWN', POSITION='append', IOSTAT=io_status)
+  IF (io_status.NE.0) CALL error_opening (file_name_log)
+
   ! IF you change what is written to the log file MAKE SURE you change the log file 
   ! header above. (Search up for LogFileHeader)
   t5 = 0.0 ! initialize timer
-  WRITE (UNIT=12,ADVANCE='NO', &
+  WRITE (UNIT=UNIT_LOG, ADVANCE='NO', &
        FMT='(3(es10.4,1x),i2,1x,i7,1x,3(i8,1x),es10.4  )') &
        t, dt, t5 , j_lev, nwlt, nxyz(1), nxyz(2), nxyz(3), eps
   !
   ! save # of active pts on each level
   !
-  WRITE (UNIT=12,ADVANCE='NO', FMT='( 1x,i15,1x)') Nwlt_lev(1,1)
+  WRITE (UNIT=UNIT_LOG,ADVANCE='NO', FMT='( 1x,i15,1x)') Nwlt_lev(1,1)
   DO i = 2,j_lev
-     WRITE (UNIT=12,ADVANCE='NO', FMT='( 1x,i15,1x)') Nwlt_lev(i,1)- Nwlt_lev(i-1,1)
+     WRITE (UNIT=UNIT_LOG,ADVANCE='NO', FMT='( 1x,i15,1x)') Nwlt_lev(i,1)- Nwlt_lev(i-1,1)
   END DO
   DO i = j_lev+1,j_mx
-     WRITE (UNIT=12,ADVANCE='NO', FMT='( 1x,i15,1x)') 0
+     WRITE (UNIT=UNIT_LOG,ADVANCE='NO', FMT='( 1x,i15,1x)') 0
   END DO
-  WRITE (UNIT=12,ADVANCE='YES', FMT='( 1x)')      
-  CLOSE(12)
+  WRITE (UNIT=UNIT_LOG,ADVANCE='YES', FMT='( 1x)')      
+  CLOSE(UNIT_LOG)
   !*************************************************************
   !  BEGIN TIME INTEGRATION LOOP
   !*************************************************************
-  WRITE (6,'("Start Time Integration"/)')
+  IF (par_rank.EQ.0) WRITE (6,'("Start Time Integration"/)')
   new_grid = .TRUE.
 
   !PAUSE 
@@ -1072,29 +1108,31 @@ PROGRAM wavelet_transform
      END IF
 
      !********* Save stats to _log file*******************
-     OPEN  (UNIT=12, FILE = 'results/'//TRIM(file_gen)//'_log',  FORM='formatted', STATUS='UNKNOWN',POSITION='append')
+     OPEN  (UNIT=UNIT_LOG, FILE=file_name_log,  FORM='formatted', STATUS='UNKNOWN', POSITION='append',IOSTAT=io_status)
+     IF (io_status.NE.0) CALL error_opening (file_name_log)
+
      ! IF you change what is written to the log file MAKE SURE you change the log file 
      ! header above. (Search up for LogFileHeader)
      ! time is since top of main loop for first iteration,
      ! then for iter>1 it is the real loop time from this point.
      !
      CALL CPU_TIME (t5)  
-     WRITE (UNIT=12,ADVANCE='NO', &
+     WRITE (UNIT=UNIT_LOG,ADVANCE='NO', &
           FMT='(3(es10.4,1x),i2,1x,i7,1x,3(i8,1x),es10.4 )') &
           t, dt, t5-t3, j_lev, nwlt, nxyz(1), nxyz(2), nxyz(3),eps
      CALL CPU_TIME (t6)
      !
      ! save # of active pts on each level
      !
-     WRITE (UNIT=12,ADVANCE='NO', FMT='( 1x,i15,1x)') Nwlt_lev(1,1)
+     WRITE (UNIT=UNIT_LOG,ADVANCE='NO', FMT='( 1x,i15,1x)') Nwlt_lev(1,1)
      DO i = 2,j_lev
-        WRITE (UNIT=12,ADVANCE='NO', FMT='( 1x,i15,1x)') Nwlt_lev(i,1)- Nwlt_lev(i-1,1)
+        WRITE (UNIT=UNIT_LOG,ADVANCE='NO', FMT='( 1x,i15,1x)') Nwlt_lev(i,1)- Nwlt_lev(i-1,1)
      END DO
      DO i = j_lev+1,j_mx
-        WRITE (UNIT=12,ADVANCE='NO', FMT='( 1x,i15,1x)') 0
+        WRITE (UNIT=UNIT_LOG,ADVANCE='NO', FMT='( 1x,i15,1x)') 0
      END DO
-     WRITE (UNIT=12,ADVANCE='YES', FMT='( 1x)')
-     CLOSE (12)
+     WRITE (UNIT=UNIT_LOG,ADVANCE='YES', FMT='( 1x)')
+     CLOSE (UNIT_LOG)
 
 
      !************ Analyzing wavelet coefficients ***************
@@ -1202,7 +1240,12 @@ PROGRAM wavelet_transform
   CLOSE(3)
 
   CALL CPU_TIME (t2)
-  WRITE (6,'("CPU TIME (USING CPU_TIME) = ", es12.5)') t2 - t1
+  
+  t12 = t2 - t1
+#ifdef MULTIPROC
+  CALL parallel_global_sum (REAL=t12)
+#endif
+  IF (par_rank.EQ.0) WRITE (6,'("CPU TIME (USING CPU_TIME) = ", es12.5)') t12
 
   IF(n_var_exact > 0) DEALLOCATE (u_ex)
   DEALLOCATE (u, x)

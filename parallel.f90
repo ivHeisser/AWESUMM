@@ -4,6 +4,10 @@
 ! single processor, i.e. MULTIPROC undefined
 !
 MODULE parallel
+#ifdef MULTIPROC
+  USE user_case_db                  ! use defined there max_dim for domain_split()
+  USE precision
+#endif
   IMPLICIT NONE
 #ifdef MULTIPROC
   INCLUDE 'mpif.h'                  ! MPI subroutines
@@ -12,9 +16,12 @@ MODULE parallel
   PUBLIC :: parallel_init,        & ! initialize module
        parallel_finalize,         & ! deallocate the module
        parallel_domain_decompose, & ! distribute domain among processors
-       parallel_comm                ! get nodes from other processors
+       parallel_comm,             & ! (wavelet transform)
+       parallel_comm_bnd,         & ! (res2vis boundary nodes)
+       parallel_comm_wgh,         & ! (weights)
+       parallel_comm_adj,         & ! (adjacent_wlt_DB)
+       parallel_global_sum          ! (indices_tree, etc)
 
-  
   INTEGER, ALLOCATABLE :: par_proc_tree(:), &      ! to which processor each tree belongs
        procbuffer(:)                               ! buffers of length of number of processors
 
@@ -25,14 +32,39 @@ MODULE parallel
   ! PARALLEL MODE VARIABLES !
   !=========================!
 #ifdef MULTIPROC
-  INTEGER, PUBLIC :: par_rank,                   & ! processor's number \in [0..par_size-1]
-       par_size                                    ! total number of processors
+  PUBLIC
+  INTEGER :: par_rank,                           & ! processor's number \in [0..par_size-1]
+       par_size,                                 & ! total number of processors
+       domain_split(max_dim),                    & ! 0 - do not split that direction
+       dim_index(max_dim)!                       & ! split direction order (default 3,2,1)
   
+  INTEGER, ALLOCATABLE :: nodebuffer_to_send(:), & ! 1D index of nodes to be sent
+       nodebuffer_to_recv(:),                    & ! and received from other processors
+       procbuffer_to_send(:,:),                  & ! number of such nodes (lev,proc)
+       procbuffer_to_recv(:,:),                  &
+       nodebuffer_to_send_gho(:),                &
+       nodebuffer_to_recv_gho(:),                &
+       procbuffer_to_send_gho(:,:),              &
+       procbuffer_to_recv_gho(:,:)
+       
+  REAL(pr), ALLOCATABLE, TARGET :: valuebuffer_to_recv(:), &  ! values to transfer
+       valuebuffer_to_send(:),                     &
+       valuebuffer_to_recv_gho(:),                 &
+       valuebuffer_to_send_gho(:)
+
+  LOGICAL, ALLOCATABLE :: boolbuffer_to_recv(:), &
+       boolbuffer_to_send(:)
   
+  PUBLIC :: parallel_comm_mlfc,               & ! make_lists_for_communications() - sig
+       parallel_comm_mlfc_gho,                & ! make_lists_for_communications() - gho
+       parallel_comm_rkl,                     & ! request_known_list()
+       parallel_comm_rkl_gho
+
   INTEGER, PRIVATE :: ierror                    !
   PRIVATE :: parallel_domain_decompose_1,     & ! fair fat tree distribution
        parallel_domain_decompose_10,          & ! simple, based on tree (fat tree) number only
-       parallel_domain_decompose_2              ! 
+       parallel_domain_decompose_2,           & ! 
+       parallel_subdivide_bin
 
 #else
   !=======================!
@@ -41,8 +73,17 @@ MODULE parallel
   INTEGER, PARAMETER, PUBLIC :: par_rank = 0, par_size = 1
 #endif
 
-
-
+  
+  ! DEBUG: local output inside communicators
+!!$#define COMMDEBUG_comm_mlfc_gho
+!!$#define COMMDEBUG_comm_mlfc
+!!$#define COMMDEBUG_comm_rkl
+!!$#define COMMDEBUG_comm_rkl_gho
+!!$#define COMMDEBUG_comm
+!!$#define COMMDEBUG_global_sum
+!!$#define COMMDEBUG_comm_adj
+!!$#define COMMDEBUG_comm_wgh
+!!$#define COMMDEBUG_comm_bnd
 
 CONTAINS
   !===========================!
@@ -72,6 +113,7 @@ CONTAINS
 #define MPI_FINALIZE MPI_FINALIZE_
 #define MPI_ALLTOALL MPI_ALLTOALL_
 #define MPI_ALLTOALLV MPI_ALLTOALLV_
+#define MPI_ALLREDUCE MPI_ALLREDUCE_
 !#define MPI_ISEND MPI_ISEND_
 !#define MPI_IRECV MPI_IRECV_
 #endif
@@ -84,15 +126,624 @@ CONTAINS
 #define MPI_FINALIZE MPI_FINALIZE__
 #define MPI_ALLTOALL MPI_ALLTOALL__
 #define MPI_ALLTOALLV MPI_ALLTOALLV__
+#define MPI_ALLREDUCE MPI_ALLREDUCE__
 !#define MPI_ISEND MPI_ISEND__
 !#define MPI_IRECV MPI_IRECV__
 #endif
+  !
+  !
+  !-----------------------------------------------------------
+  ! data transfer for make_lists_for_communications() - gho
+  SUBROUTINE parallel_comm_mlfc_gho
+    USE precision
+    USE wlt_vars       ! dim, j_lev, j_mx, nxyz
+    USE pde            ! n_var
+    INTEGER :: ierror, proc, i, k, kk, &     ! counters
+         ixyz(1:dim), i_p(0:dim), id, &
+         pbs(0:par_size-1), pbr(0:par_size-1), &
+         number_of_nodes_to_send, &
+         sdispl(0:par_size-1), rdispl(0:par_size-1)  ! send/recv displacements
+    INTEGER, PARAMETER :: pos_sig  = 0, pos_adj  = 1 ! similar to db_tree !
+#ifdef COMMDEBUG_comm_mlfc_gho
+    INTEGER, PARAMETER :: DU = 555
+    
+    PRINT *, 'parallel_comm_mlfc()'
+    OPEN (UNIT=DU,FILE='debug.parallel_comm_mlfc_gho'//par_rank_str)
+    WRITE (DU,*) 'par_rank =', par_rank
+    WRITE (DU,*) 'number of nodes to request from other processors:'
+    DO i=1,j_mx
+       WRITE (DU,*) '   j, procbuffer_to_recv_gho = ', i, procbuffer_to_recv_gho(i,0:par_size-1)
+    END DO
+    WRITE (DU,*) '   nodebuffer_to_recv_gho = ', nodebuffer_to_recv_gho
+#endif
+
+    ! Each processor has to inform all the others how many nodes it wants from them
+    pbr = j_mx
+    sdispl(0) = 0
+    DO proc=1, par_size-1
+       sdispl(proc) = sdispl(proc-1) + j_mx
+    END DO
+    CALL MPI_ALLTOALLV( procbuffer_to_recv_gho,  &
+         pbr,                                &
+         sdispl, MPI_INTEGER,                &
+         procbuffer_to_send_gho,             &
+         pbr,                                &
+         sdispl, MPI_INTEGER,                &
+         MPI_COMM_WORLD, ierror )
+    
+    ! The total numbers of nodes to receive/send are pbr/pbs (0:par_size-1)
+    pbr(0:par_size-1) = SUM( procbuffer_to_recv_gho(1:j_mx,0:par_size-1), DIM=1 )
+    pbs(0:par_size-1) = SUM( procbuffer_to_send_gho(1:j_mx,0:par_size-1), DIM=1 )
+#ifdef COMMDEBUG_comm_mlfc_gho
+    WRITE (DU,*) '   procbuffer_to_recv_gho = ',procbuffer_to_recv_gho
+    WRITE (DU,*) '   procbuffer_to_send_gho = ',procbuffer_to_send_gho
+    WRITE (DU,*) '   pbr=',pbr(0:par_size-1)
+    WRITE (DU,*) '   pbs=',pbs(0:par_size-1)
+#endif
+    
+    
+    ! Allocate space for nodes to be sent to other processors (for j_mx)
+    number_of_nodes_to_send = SUM(pbs(0:par_size-1))
+    IF (ALLOCATED(nodebuffer_to_send_gho) .AND. SIZE(nodebuffer_to_send_gho).LT.number_of_nodes_to_send ) THEN
+       DEALLOCATE( nodebuffer_to_send_gho )
+       DEALLOCATE( valuebuffer_to_send_gho )
+       DEALLOCATE( boolbuffer_to_send )
+    END IF
+    IF (.NOT.ALLOCATED(nodebuffer_to_send_gho) ) THEN
+       ALLOCATE( nodebuffer_to_send_gho(number_of_nodes_to_send) )
+       ALLOCATE( valuebuffer_to_send_gho(number_of_nodes_to_send*n_var) )
+       ALLOCATE( boolbuffer_to_send(number_of_nodes_to_send) )
+       nodebuffer_to_send_gho = 0
+       valuebuffer_to_send_gho = 0.0_pr
+       boolbuffer_to_send = .FALSE.
+    END IF
+
+
+    ! Redistribure 1D index among the processors
+    sdispl(0) = 0
+    rdispl(0) = 0
+    DO proc=1, par_size-1
+       sdispl(proc) = sdispl(proc-1) + pbr(proc-1)
+       rdispl(proc) = rdispl(proc-1) + pbs(proc-1)
+    END DO
+    CALL MPI_ALLTOALLV( nodebuffer_to_recv_gho,  &
+         pbr,                                &
+         sdispl, MPI_INTEGER,                &
+         nodebuffer_to_send_gho,             &
+         pbs,                                &
+         rdispl, MPI_INTEGER,                &
+         MPI_COMM_WORLD, ierror )
+    
+
+    i_p(0) = 1
+    DO i=1,dim
+       i_p(i) = i_p(i-1)*(mxyz(i)*2**(j_mx-1) + 1)
+    END DO
+
+    ! Find out which of the requested ghosts are significant and inform other processors
+    DO i=1,number_of_nodes_to_send
+       ixyz(1:dim) = INT(MOD(nodebuffer_to_send(i)-1,i_p(1:dim))/i_p(0:dim-1))
+       CALL DB_get_id_by_jmax_coord( ixyz, id )
+       IF (BTEST(id,pos_sig).OR.BTEST(id,pos_adj)) THEN
+          boolbuffer_to_send(i) = .TRUE.
+       END IF
+    END DO
+    CALL MPI_ALLTOALLV( boolbuffer_to_send,  &
+         pbs,                                &
+         rdispl, MPI_LOGICAL,                &
+         boolbuffer_to_recv,                 &
+         pbr,                                &
+         sdispl, MPI_LOGICAL,                &
+         MPI_COMM_WORLD, ierror )
+    
+    PRINT *, '##comm_mlfc_gho', COUNT(boolbuffer_to_send), number_of_nodes_to_send
+    
+#ifdef COMMDEBUG_comm_mlfc_gho
+    WRITE (DU,*) '   nodebuffer_to_send_gho = ', nodebuffer_to_send_gho, 'of size',SIZE(nodebuffer_to_send_gho)
+    WRITE (DU,*) '   boolbuffer_to_send = ', boolbuffer_to_send
+    WRITE (DU,*) '   boolbuffer_to_recv = ', boolbuffer_to_recv
+#endif
+    
+    
+
+#ifdef COMMDEBUG_comm_mlfc_gho
+    CLOSE(DU)
+#endif
+    
+
+
+  END SUBROUTINE parallel_comm_mlfc_gho
+  
+  !
+  !
+  !-----------------------------------------------------------
+  ! data transfer for make_lists_for_communications() - sig
+  SUBROUTINE parallel_comm_mlfc
+    USE precision
+    USE wlt_vars       ! dim, j_lev, j_mx, nxyz
+    USE pde            ! n_var
+    INTEGER :: ierror, proc, i, k, kk, &     ! counters
+         pbs(0:par_size-1), pbr(0:par_size-1), &
+         number_of_nodes_to_send, &
+         sdispl(0:par_size-1), rdispl(0:par_size-1)  ! send/recv displacements
+#ifdef COMMDEBUG_comm_mlfc
+    INTEGER, PARAMETER :: DU = 555
+    
+    PRINT *, 'parallel_comm_mlfc()'
+    OPEN (UNIT=DU,FILE='debug.parallel_comm_mlfc'//par_rank_str)
+    WRITE (DU,*) 'par_rank =', par_rank
+    WRITE (DU,*) 'number of nodes to request from other processors:'
+    DO i=1,j_mx
+       WRITE (DU,*) '   j, procbuffer_to_recv = ', i, procbuffer_to_recv(i,0:par_size-1)
+    END DO
+    WRITE (DU,*) '   nodebuffer_to_recv = ', nodebuffer_to_recv
+#endif
+
+    ! Each processor has to inform all the others how many nodes it wants from them
+    pbr = j_mx
+    sdispl(0) = 0
+    DO proc=1, par_size-1
+       sdispl(proc) = sdispl(proc-1) + j_mx
+    END DO
+    CALL MPI_ALLTOALLV( procbuffer_to_recv,  & ! 1D index of the nodes the current processor wants from others
+         pbr,                                & ! number of such nodes ...
+         sdispl, MPI_INTEGER,                & ! displacements ...
+         procbuffer_to_send,                 & ! 1D index of the nodes the current processor has to send
+         pbr,                                & ! number of such nodes ...
+         sdispl, MPI_INTEGER,                & ! displacements ...
+         MPI_COMM_WORLD, ierror )
+    
+    ! The total numbers of nodes to receive/send are pbr/pbs (0:par_size-1)
+    pbr(0:par_size-1) = SUM( procbuffer_to_recv(1:j_mx,0:par_size-1), DIM=1 )
+    pbs(0:par_size-1) = SUM( procbuffer_to_send(1:j_mx,0:par_size-1), DIM=1 )
+#ifdef COMMDEBUG_comm_mlfc
+    WRITE (DU,*) '   procbuffer_to_recv = ',procbuffer_to_recv
+    WRITE (DU,*) '   procbuffer_to_send = ',procbuffer_to_send
+    WRITE (DU,*) '   pbr=',pbr(0:par_size-1)
+    WRITE (DU,*) '   pbs=',pbs(0:par_size-1)
+#endif
+    
+    
+    ! Allocate space for nodes to be sent to other processors (for j_mx)
+    number_of_nodes_to_send = SUM(pbs(0:par_size-1))
+    IF (ALLOCATED(nodebuffer_to_send) .AND. SIZE(nodebuffer_to_send).LT.number_of_nodes_to_send ) THEN
+       DEALLOCATE( nodebuffer_to_send )
+       DEALLOCATE( valuebuffer_to_send )
+    END IF
+    IF (.NOT.ALLOCATED(nodebuffer_to_send) ) THEN
+       ALLOCATE( nodebuffer_to_send(number_of_nodes_to_send) )
+       ALLOCATE( valuebuffer_to_send(number_of_nodes_to_send*n_var) )
+       nodebuffer_to_send = 0
+       valuebuffer_to_send = 0.0_pr
+    END IF
+
+
+    ! Redistribure 1D index among the processors
+    sdispl(0) = 0
+    rdispl(0) = 0
+    DO proc=1, par_size-1
+       sdispl(proc) = sdispl(proc-1) + pbr(proc-1)
+       rdispl(proc) = rdispl(proc-1) + pbs(proc-1)
+    END DO
+    CALL MPI_ALLTOALLV( nodebuffer_to_recv,  & ! 1D index of the nodes the current processor wants from others
+         pbr,                                & ! number of such nodes ...
+         sdispl, MPI_INTEGER,                & ! displacements ...
+         nodebuffer_to_send,                 & ! 1D index of the nodes the current processor has to send
+         pbs,                                & ! number of such nodes ...
+         rdispl, MPI_INTEGER,                & ! displacements ...
+         MPI_COMM_WORLD, ierror )
+    
+#ifdef COMMDEBUG_comm_mlfc
+    WRITE (DU,*) '   nodebuffer_to_send = ', nodebuffer_to_send, 'of size',SIZE(nodebuffer_to_send)
+    WRITE (DU,*) '   valuebuffer_to_send = ', valuebuffer_to_send, 'of size',SIZE(valuebuffer_to_send)
+    CLOSE(DU)
+#endif
+    
+  END SUBROUTINE parallel_comm_mlfc
+  
+  !
+  !-----------------------------------------------------------
+  ! data transfer for request_known_list()
+  ! though 1D index and function values have been allocated for all
+  ! the levels, we transfer only the nodes up to j_in
+  SUBROUTINE parallel_comm_rkl( var_to_recv, j_in )
+    USE precision
+    USE wlt_vars       ! dim, j_lev, j_mx, nxyz
+    USE pde            ! n_var
+    INTEGER, INTENT(IN) :: j_in                        ! request nodes un to that level
+    LOGICAL, INTENT(IN) :: var_to_recv(1:n_var)        ! which variables to request
+    INTEGER :: ierror, proc, i, k, kk, &               ! counters
+         ixyz(1:dim), i_p(0:dim), &
+         pbs(0:par_size-1), pbr(0:par_size-1), &
+         tpbs(0:par_size-1), tpbr(0:par_size-1), &
+         sdispl(0:par_size-1), rdispl(0:par_size-1), & ! send/recv displacements
+         anvar,                                      & ! number of active variables
+         starti, startkk                               ! proc record begins
+    REAL(pr) :: val_tmp(1:n_var)                       ! temporal value storage
+#ifdef COMMDEBUG_comm_rkl
+    INTEGER, PARAMETER :: DU = 555
+    PRINT *, 'parallel_comm_rkl()'
+
+    OPEN (UNIT=DU,FILE='debug.parallel_comm_rkl'//par_rank_str)    
+    WRITE (DU,*) 'proc = ', par_rank, ', j_in = ', j_in
+#endif
+    
+    ! numbers of nodes to request from other processors have been set in
+    ! make_lists_for_communications as procbuffer_to_send/recv(lev,proc)
+    ! and 1D index of that nodes have been stored in nodebuffer_to_send/recv(:)
+    ! buffers for transfer values have been allocated as valuebuffer_to_send/recv(:)
+    
+    
+    ! Fill the function values vector with the values requested by other processors:
+    ! The values are expected to be written as (1:size_var,1:size_node)
+    ! coordinate conversion
+    i_p(0) = 1
+    DO i=1,dim
+       i_p(i) = i_p(i-1)*(mxyz(i)*2**(j_mx-1) + 1)
+    END DO
+
+    ! The total numbers of nodes to receive/send are tpbr/tpbs (0:par_size-1)
+    pbr(0:par_size-1) = SUM( procbuffer_to_recv(1:j_in,0:par_size-1), DIM=1 )
+    pbs(0:par_size-1) = SUM( procbuffer_to_send(1:j_in,0:par_size-1), DIM=1 )
+    tpbr(0:par_size-1) = SUM( procbuffer_to_recv(1:j_mx,0:par_size-1), DIM=1 )
+    tpbs(0:par_size-1) = SUM( procbuffer_to_send(1:j_mx,0:par_size-1), DIM=1 )
+    sdispl(0) = 0
+    rdispl(0) = 0
+    DO proc=1, par_size-1
+       sdispl(proc) = sdispl(proc-1) + tpbr(proc-1)
+       rdispl(proc) = rdispl(proc-1) + tpbs(proc-1)
+    END DO
+
+    ! kk - running index in valuebuffer_to_send(:)
+    ! i - in nodebuffer_to_send(:)
+    ! valuebuffers have been allocated for n_var, we send active variables only
+    anvar = COUNT( var_to_recv(1:n_var) )
+
+    starti = 1
+    startkk = 1
+    DO proc=0, par_size-1
+       kk = startkk
+       DO i=starti, starti+pbs(proc)-1
+          ixyz(1:dim) = INT(MOD(nodebuffer_to_send(i)-1,i_p(1:dim))/i_p(0:dim-1))
+          CALL DB_get_function_by_jmax_coordinates( ixyz, 1, n_var, val_tmp )
+#ifdef COMMDEBUG_comm_rkl
+          WRITE (DU,*) 'ii=',nodebuffer_to_send(i),'ixyz=',ixyz,'f=',val_tmp
+#endif
+          DO k=1,n_var
+             IF (var_to_recv(k)) THEN
+                valuebuffer_to_send(kk) = val_tmp(k)
+                kk = kk + 1
+             END IF
+          END DO
+       END DO
+       starti = starti + tpbs(proc)
+       startkk = startkk + tpbs(proc)*n_var
+    END DO
+    
+#ifdef COMMDEBUG_comm_rkl
+    WRITE (DU,*) '   nodebuffer_to_send = ', nodebuffer_to_send,'of size',SIZE(nodebuffer_to_send)
+    WRITE (DU,*) '   valuebuffer_to_send = ', valuebuffer_to_send,'of size',SIZE(valuebuffer_to_send)
+    WRITE (DU,*) '   anvar = ', anvar*anvar
+    WRITE (DU,*) '   pbr*anvar = ', pbr*anvar, ', tpbr = ', tpbr
+    WRITE (DU,*) '   pbs*anvar = ', pbs*anvar, ', tpbs = ', tpbs
+    WRITE (DU,*) '   rdispl*anvar = ', rdispl*anvar
+    WRITE (DU,*) '   sdispl*anvar = ', sdispl*anvar
+    WRITE (DU,*) '  *valuebuffer_to_recv = ', valuebuffer_to_recv,'of size',SIZE(valuebuffer_to_recv)
+#endif
+    !PAUSE 'in parallel_comm_rkl'
+
+
+    ! Redistribute function values among the processors
+    CALL MPI_ALLTOALLV( valuebuffer_to_send, & ! values the current processor will send to others
+         pbs*anvar,                          &
+         rdispl*anvar,                       &
+         MPI_DOUBLE_PRECISION,               &
+         valuebuffer_to_recv,                & ! values the current processor receives
+         pbr*anvar,                          &
+         sdispl*anvar,                       &
+         MPI_DOUBLE_PRECISION,               &
+         MPI_COMM_WORLD, ierror )
+    
+    
+#ifdef COMMDEBUG_comm_rkl
+    WRITE (DU,*) '   valuebuffer_to_recv = ',valuebuffer_to_recv
+    CLOSE(DU)
+#endif
+    !PAUSE 'in parallel_comm_rkl'
+
+  END SUBROUTINE parallel_comm_rkl
+  
+  SUBROUTINE parallel_comm_rkl_gho( var_to_recv, j_in )
+    USE precision
+    USE wlt_vars       ! dim, j_lev, j_mx, nxyz
+    USE pde            ! n_var
+    INTEGER, INTENT(IN) :: j_in                        ! request nodes un to that level
+    LOGICAL, INTENT(IN) :: var_to_recv(1:n_var)        ! which variables to request
+    INTEGER :: ierror, proc, i, k, kk, &               ! counters
+         ixyz(1:dim), i_p(0:dim), &
+         pbs(0:par_size-1), pbr(0:par_size-1), &
+         tpbs(0:par_size-1), tpbr(0:par_size-1), &
+         sdispl(0:par_size-1), rdispl(0:par_size-1), & ! send/recv displacements
+         anvar,                                      & ! number of active variables
+         starti, startkk                               ! proc record begins
+    REAL(pr) :: val_tmp(1:n_var)                       ! temporal value storage
+#ifdef COMMDEBUG_comm_rkl
+    INTEGER, PARAMETER :: DU = 555
+    PRINT *, 'parallel_comm_rkl_gho()'
+
+    OPEN (UNIT=DU,FILE='debug.parallel_comm_rkl_gho'//par_rank_str)    
+    WRITE (DU,*) 'proc = ', par_rank, ', j_in = ', j_in
+#endif
+    
+    ! numbers of nodes to request from other processors have been set in
+    ! make_lists_for_communications as procbuffer_to_send/recv(lev,proc)
+    ! and 1D index of that nodes have been stored in nodebuffer_to_send/recv(:)
+    ! buffers for transfer values have been allocated as valuebuffer_to_send/recv(:)
+    
+    
+    ! Fill the function values vector with the values requested by other processors:
+    ! The values are expected to be written as (1:size_var,1:size_node)
+    ! coordinate conversion
+    i_p(0) = 1
+    DO i=1,dim
+       i_p(i) = i_p(i-1)*(mxyz(i)*2**(j_mx-1) + 1)
+    END DO
+
+    ! The total numbers of nodes to receive/send are tpbr/tpbs (0:par_size-1)
+    pbr(0:par_size-1) = SUM( procbuffer_to_recv_gho(1:j_in,0:par_size-1), DIM=1 )
+    pbs(0:par_size-1) = SUM( procbuffer_to_send_gho(1:j_in,0:par_size-1), DIM=1 )
+    tpbr(0:par_size-1) = SUM( procbuffer_to_recv_gho(1:j_mx,0:par_size-1), DIM=1 )
+    tpbs(0:par_size-1) = SUM( procbuffer_to_send_gho(1:j_mx,0:par_size-1), DIM=1 )
+    sdispl(0) = 0
+    rdispl(0) = 0
+    DO proc=1, par_size-1
+       sdispl(proc) = sdispl(proc-1) + tpbr(proc-1)
+       rdispl(proc) = rdispl(proc-1) + tpbs(proc-1)
+    END DO
+
+    ! kk - running index in valuebuffer_to_send(:)
+    ! i - in nodebuffer_to_send(:)
+    ! valuebuffers have been allocated for n_var, we send active variables only
+    anvar = COUNT( var_to_recv(1:n_var) )
+
+    starti = 1
+    startkk = 1
+    DO proc=0, par_size-1
+       kk = startkk
+       DO i=starti, starti+pbs(proc)-1
+          IF (boolbuffer_to_send(i)) THEN
+             ixyz(1:dim) = INT(MOD(nodebuffer_to_send_gho(i)-1,i_p(1:dim))/i_p(0:dim-1))
+             CALL DB_get_function_by_jmax_coordinates( ixyz, 1, n_var, val_tmp )
+          ELSE
+             val_tmp = 0.0_pr
+          END IF
+#ifdef COMMDEBUG_comm_rkl
+          WRITE (DU,*) 'ii=',nodebuffer_to_send_gho(i),'ixyz=',ixyz,'f=',val_tmp
+#endif
+          DO k=1,n_var
+             IF (var_to_recv(k)) THEN
+                valuebuffer_to_send_gho(kk) = val_tmp(k)
+                kk = kk + 1
+             END IF
+          END DO
+       END DO
+       starti = starti + tpbs(proc)
+       startkk = startkk + tpbs(proc)*n_var
+    END DO
+    
+#ifdef COMMDEBUG_comm_rkl
+    WRITE (DU,*) '   nodebuffer_to_send = ', nodebuffer_to_send_gho,'of size',SIZE(nodebuffer_to_send_gho)
+    WRITE (DU,*) '   valuebuffer_to_send = ', valuebuffer_to_send_gho,'of size',SIZE(valuebuffer_to_send_gho)
+    WRITE (DU,*) '   anvar = ', anvar*anvar
+    WRITE (DU,*) '   pbr*anvar = ', pbr*anvar, ', tpbr = ', tpbr
+    WRITE (DU,*) '   pbs*anvar = ', pbs*anvar, ', tpbs = ', tpbs
+    WRITE (DU,*) '   rdispl*anvar = ', rdispl*anvar
+    WRITE (DU,*) '   sdispl*anvar = ', sdispl*anvar
+    WRITE (DU,*) '  *valuebuffer_to_recv = ', valuebuffer_to_recv_gho,'of size',SIZE(valuebuffer_to_recv_gho)
+#endif
+    !PAUSE 'in parallel_comm_rkl'
+
+
+    ! Redistribute function values among the processors
+    CALL MPI_ALLTOALLV( valuebuffer_to_send_gho, & ! values the current processor will send to others
+         pbs*anvar,                          &
+         rdispl*anvar,                       &
+         MPI_DOUBLE_PRECISION,               &
+         valuebuffer_to_recv_gho,                & ! values the current processor receives
+         pbr*anvar,                          &
+         sdispl*anvar,                       &
+         MPI_DOUBLE_PRECISION,               &
+         MPI_COMM_WORLD, ierror )
+    
+    
+#ifdef COMMDEBUG_comm_rkl
+    WRITE (DU,*) '   valuebuffer_to_recv = ',valuebuffer_to_recv_gho
+    CLOSE(DU)
+#endif
+    !PAUSE 'in parallel_comm_rkl'
+
+  END SUBROUTINE parallel_comm_rkl_gho
+  
+  !-----------------------------------------------------------
+  ! perform global summation
+  ! LOGICAL - inform other processors on the status of the grid
+  SUBROUTINE parallel_global_sum (LOGICALOR, INTEGER, REAL, REALMAXVAL, INTEGERMAXVAL)
+    USE precision
+    LOGICAL, INTENT(INOUT), OPTIONAL :: LOGICALOR
+    INTEGER, INTENT(INOUT), OPTIONAL :: INTEGER, INTEGERMAXVAL
+    REAL(pr), INTENT(INOUT), OPTIONAL :: REAL, REALMAXVAL
+    LOGICAL :: status_recv
+    INTEGER :: ierror, istatus_recv
+    REAL(pr) :: rstatus_recv
+#ifdef COMMDEBUG_global_sum
+    INTEGER, PARAMETER :: DU = 555
+    OPEN (UNIT=DU,FILE='debug.parallel_global_sum'//par_rank_str)      
+    WRITE (DU,*) '--- debug'//TRIM(par_rank_str)//' ---'
+    PRINT *, 'parallel_global_sum()'
+#endif
+    
+    
+    IF (PRESENT(LOGICALOR)) THEN
+       CALL MPI_ALLREDUCE ( LOGICALOR, status_recv, 1, MPI_LOGICAL, MPI_LOR, MPI_COMM_WORLD, ierror)
+#ifdef COMMDEBUG_global_sum
+       WRITE (DU,*) 'I will send :',LOGICALOR, 'Reduction result :',status_recv
+#endif
+       LOGICALOR = status_recv
+    ELSE IF (PRESENT(INTEGER)) THEN
+       CALL MPI_ALLREDUCE ( INTEGER, istatus_recv, 1, MPI_INTEGER, MPI_SUM, MPI_COMM_WORLD, ierror)
+#ifdef COMMDEBUG_global_sum
+       WRITE (DU,*) 'I will send :',INTEGER, 'Reduction result :',istatus_recv
+#endif
+       INTEGER = istatus_recv
+    ELSE IF (PRESENT(INTEGERMAXVAL)) THEN
+       CALL MPI_ALLREDUCE ( INTEGERMAXVAL, istatus_recv, 1, MPI_INTEGER, MPI_MAX, MPI_COMM_WORLD, ierror)
+#ifdef COMMDEBUG_global_sum
+       WRITE (DU,*) 'I will send :',INTEGERMAXVAL, 'Reduction result :',istatus_recv
+#endif
+       INTEGERMAXVAL = istatus_recv
+    ELSE IF (PRESENT(REAL)) THEN
+       CALL MPI_ALLREDUCE ( REAL, rstatus_recv, 1, MPI_DOUBLE_PRECISION, MPI_SUM, MPI_COMM_WORLD, ierror)
+#ifdef COMMDEBUG_global_sum
+       WRITE (DU,*) 'I will send :',REAL, 'Reduction result :',rstatus_recv
+#endif
+       REAL = rstatus_recv
+    ELSE IF (PRESENT(REALMAXVAL)) THEN
+       CALL MPI_ALLREDUCE ( REALMAXVAL, rstatus_recv, 1, MPI_DOUBLE_PRECISION, MPI_MAX, MPI_COMM_WORLD, ierror)
+#ifdef COMMDEBUG_global_sum
+       WRITE (DU,*) 'I will send :',REALMAXVAL, 'Reduction result :',rstatus_recv
+#endif
+       REALMAXVAL = rstatus_recv
+    END IF
+
+    
+#ifdef COMMDEBUG_global_sum
+    CLOSE (DU)
+#endif
+  END SUBROUTINE parallel_global_sum
+  !
+  !-----------------------------------------------------------
+  ! send given nodes to other processors and receive some unknown number of nodes
+  ! (required for adjacent and ghosts)
+  ! nodebuffer_recv(:) of size num_recv will be allocated inside
+  SUBROUTINE parallel_comm_adj (nodebuffer, procbuffer, num, &
+       nodebuffer_recv, num_recv)
+    USE precision
+    INTEGER, INTENT(IN) :: num, nodebuffer(num), procbuffer(0:par_size-1)
+    INTEGER, INTENT(OUT) :: num_recv
+    INTEGER, POINTER :: nodebuffer_recv(:)
+    INTEGER :: buff(0:par_size-1), sdispl(0:par_size-1), rdispl(0:par_size-1), proc
+#ifdef COMMDEBUG_comm_adj
+    INTEGER, PARAMETER :: DU = 555
+    PRINT *,'parallel_comm_adj()'
+#endif
+    
+    ! Each processor informs the others how many nodes it wants to send them
+    CALL MPI_ALLTOALL( procbuffer, 1, MPI_INTEGER, buff, 1, MPI_INTEGER, &
+         MPI_COMM_WORLD, ierror )
+    
+#ifdef COMMDEBUG_comm_adj
+    OPEN (UNIT=DU,FILE='debug.parallel_comm_adj'//par_rank_str)      
+    WRITE (DU,*) '--- debug'//TRIM(par_rank_str)//' ---'
+    WRITE (DU,*) 'I want to send', procbuffer
+    WRITE (DU,*) 'I will receive', buff,' total=',SUM(buff(0:par_size-1))
+#endif
+    
+    ! space for the nodes to be received from other processors
+    num_recv = SUM(buff(0:par_size-1))
+    ALLOCATE( nodebuffer_recv(num_recv) )
+    
+    ! Redistribure 1D index and values among the processors
+    sdispl(0) = 0
+    rdispl(0) = 0
+    DO proc=1, par_size-1
+       sdispl(proc) = sdispl(proc-1) + procbuffer(proc-1)
+       rdispl(proc) = rdispl(proc-1) + buff(proc-1)
+    END DO
+
+#ifdef COMMDEBUG_comm_adj
+    WRITE (DU,*) 'rdispl=',rdispl,'sdispl=',sdispl
+    WRITE (DU,*) 'I want to send the values:',nodebuffer
+#endif
+    
+    CALL MPI_ALLTOALLV( nodebuffer, procbuffer, sdispl, MPI_INTEGER, &
+         nodebuffer_recv, buff, rdispl, MPI_INTEGER, MPI_COMM_WORLD, ierror )
+    
+#ifdef COMMDEBUG_comm_adj
+    WRITE (DU,*) 'received values:',nodebuffer_recv
+    CLOSE (DU)
+#endif
+
+  END SUBROUTINE parallel_comm_adj
+  !
+  !-----------------------------------------------------------
+  ! send given nodes to other processors and receive some unknown number of nodes
+  ! (required for weights)
+  ! nodebuffer_recv(:) and valuebuffer_recv(:) of size num_recv will be allocated inside
+  SUBROUTINE parallel_comm_wgh (nodebuffer, valuebuffer, procbuffer, num, &
+       nodebuffer_recv, valuebuffer_recv, num_recv)
+    USE precision
+    INTEGER, INTENT(IN) :: num, nodebuffer(num), procbuffer(0:par_size-1)
+    REAL(pr), INTENT(IN) :: valuebuffer(num)
+    INTEGER, INTENT(OUT) :: num_recv
+    INTEGER, POINTER :: nodebuffer_recv(:)
+    REAL(pr), POINTER :: valuebuffer_recv(:)
+    INTEGER :: buff(0:par_size-1), sdispl(0:par_size-1), rdispl(0:par_size-1), proc
+#ifdef COMMDEBUG_comm_wgh
+    INTEGER, PARAMETER :: DU = 555
+    PRINT *, 'parallel_comm_wgh()'
+#endif
+    
+    ! Each processor informs the others how many trees it wants to send them
+    CALL MPI_ALLTOALL( procbuffer, 1, MPI_INTEGER, buff, 1, MPI_INTEGER, &
+         MPI_COMM_WORLD, ierror )
+
+#ifdef COMMDEBUG_comm_wgh
+    OPEN (UNIT=DU,FILE='debug.parallel_comm_wgh'//par_rank_str)      
+    WRITE (DU,*) '--- debug'//TRIM(par_rank_str)//' ---'
+    WRITE (DU,*) 'I want to send', procbuffer
+    WRITE (DU,*) 'I will receive', buff,' total=',SUM(buff(0:par_size-1))
+#endif
+    
+    ! space for the nodes to be received from other processors
+    num_recv = SUM(buff(0:par_size-1))
+    ALLOCATE( nodebuffer_recv(num_recv), valuebuffer_recv(num_recv) )
+    
+    ! ---WARNING ---
+    ! it cound be combined into a single mpi_type
+    ! we also don't have to use global communications
+    ! isend/recv could be more optimal
+    ! ---WARNING ---
+    
+    ! Redistribure 1D index and values among the processors
+    sdispl(0) = 0
+    rdispl(0) = 0
+    DO proc=1, par_size-1
+       sdispl(proc) = sdispl(proc-1) + procbuffer(proc-1)
+       rdispl(proc) = rdispl(proc-1) + buff(proc-1)
+    END DO
+
+#ifdef COMMDEBUG_comm_wgh
+    WRITE (DU,*) 'rdispl=',rdispl,'sdispl=',sdispl
+    WRITE (DU,*) 'I want to send the values:',nodebuffer, valuebuffer
+#endif
+    
+    CALL MPI_ALLTOALLV( nodebuffer, procbuffer, sdispl, MPI_INTEGER, &
+         nodebuffer_recv, buff, rdispl, MPI_INTEGER, MPI_COMM_WORLD, ierror )
+    CALL MPI_ALLTOALLV( valuebuffer, procbuffer, sdispl, MPI_DOUBLE_PRECISION, &
+         valuebuffer_recv, buff, rdispl, MPI_DOUBLE_PRECISION, MPI_COMM_WORLD, ierror )
+    
+#ifdef COMMDEBUG_comm_wgh
+    WRITE (DU,*) 'received values:',nodebuffer_recv, valuebuffer_recv
+    CLOSE (DU)
+#endif
+
+  END SUBROUTINE parallel_comm_wgh
   !
   !-----------------------------------------------------------
   ! communicate to other processors to get the unknown number of boundary nodes
   ! (required for res2vis visualization)
   ! add_index(:) and add_u(:,:) will be allocated inside
-  SUBROUTINE parallel_comm_bnd( add_index, add_u, add_size, tree_to_recv, tr_size, buff, n_var )
+  SUBROUTINE parallel_comm_bnd ( add_index, add_u, add_size, tree_to_recv, tr_size, buff, n_var )
     USE precision
     USE wlt_vars       ! dim, j_lev, j_mx, nxyz
     INTEGER, POINTER :: add_index(:)  ! 1D coord of boundary nodes from other processors
@@ -107,7 +758,10 @@ CONTAINS
          buff3(0:par_size-1), hs, hs1, hsa
     INTEGER, ALLOCATABLE :: recv_buff(:), send_buff(:), num_nodes(:), index_to_send(:)
     REAL(pr), ALLOCATABLE :: value_to_send(:,:)
-    INTEGER, PARAMETER :: DU = 556
+#ifdef COMMDEBUG_comm_bnd
+    INTEGER, PARAMETER :: DU = 555
+    PRINT *, 'parallel_comm_bnd()'
+#endif
     
     ! Each processor informs the others how many trees it wants from them
     CALL MPI_ALLTOALL( buff, 1, MPI_INTEGER, buff1, 1, MPI_INTEGER, &
@@ -151,14 +805,15 @@ CONTAINS
     ALLOCATE( num_nodes(SUM(buff1(0:par_size-1))) )
     CALL DB_count_tree_nodes( send_buff, SUM(buff1(0:par_size-1)), num_nodes )
     
-    OPEN(UNIT=DU,FILE='debug'//par_rank_str)      
+#ifdef COMMDEBUG_comm_bnd
+    OPEN (UNIT=DU,FILE='debug.parallel_comm_bnd'//par_rank_str)      
     WRITE (DU,*) '--- debug'//TRIM(par_rank_str)//' ---'
-    WRITE (DU,*) 'I want trees     = ', buff
-    WRITE (DU,*) 'others want trees= ', buff1
+    WRITE (DU,*) 'I want so many trees     = ', buff
+    WRITE (DU,*) 'others want so many trees= ', buff1
     WRITE (DU,*) 'I want trees     =',recv_buff
     WRITE (DU,*) 'others want trees=',send_buff
     WRITE (DU,*) 'in which num_nodes=',num_nodes,'total=',SUM(num_nodes)
-    
+#endif
 
     ! Eeach processor gets the number of nodes it want from the others
     CALL MPI_ALLTOALLV( num_nodes,     & ! number of nodes in each tree others want from the current processor
@@ -169,10 +824,11 @@ CONTAINS
          sdispl, MPI_INTEGER,          & !
          MPI_COMM_WORLD, ierror )
     
+#ifdef COMMDEBUG_comm_bnd
     WRITE (DU,*) 'So, now I want nodes:', recv_buff(1:hs),'total=',SUM(recv_buff(1:hs))
     WRITE (DU,*) 'buff = ', buff
     WRITE (DU,*) 'buff1= ', buff1
-    !CLOSE(DU); CALL parallel_finalize; STOP
+#endif
     
 
     ! The nodes the processor will receive
@@ -183,9 +839,9 @@ CONTAINS
     ALLOCATE( index_to_send(size_to_send), value_to_send(1:n_var,size_to_send) )
     CALL DB_write_tree_nodes( send_buff, SUM(buff1(0:par_size-1)), num_nodes, index_to_send, value_to_send )
     
+#ifdef COMMDEBUG_comm_bnd
     WRITE (DU,*) 'I will send index=',index_to_send !,'and values=',value_to_send
-
-
+#endif
     
     ! Eeach processor gets 1D index it wanted from the others
     buff2(0:par_size-1) = 0 ! number of nodes the current processor wants from the others
@@ -209,17 +865,19 @@ CONTAINS
        rdispl(proc) = rdispl(proc-1) + buff3(proc-1)
     END DO
 
+#ifdef COMMDEBUG_comm_bnd
     WRITE (DU,*) 'I will receive nodes:', buff2, 'SIZE(add_index)=', SIZE(add_index)
     WRITE (DU,*) 'I will send nodes:   ', buff3, 'SIZE(index_to_send)=', SIZE(index_to_send)
     WRITE (DU,*) 'sdispl=',sdispl(0:par_size-1)
     WRITE (DU,*) 'rdispl=',rdispl(0:par_size-1)
+#endif
 
     CALL MPI_ALLTOALLV( index_to_send, buff3, rdispl, MPI_INTEGER, &
          add_index, buff2, sdispl, MPI_INTEGER, MPI_COMM_WORLD, ierror )
     
-    
+#ifdef COMMDEBUG_comm_bnd
     WRITE (DU,*) 'my received 1D index:',add_index
-    
+#endif    
     
     ! Eeach processor gets values it wanted from the others
     CALL MPI_ALLTOALLV( value_to_send,       & ! values the current processor will send to others
@@ -232,8 +890,10 @@ CONTAINS
          MPI_DOUBLE_PRECISION,               &
          MPI_COMM_WORLD, ierror )
     
-!!$    WRITE (DU,*) 'my received values:', add_u
+#ifdef COMMDEBUG_comm_bnd
+    WRITE (DU,*) 'my received values:', add_u
     CLOSE (DU)
+#endif
 
     DEALLOCATE (send_buff, recv_buff, num_nodes, index_to_send, value_to_send)
     ! add_index() and add_u() have to remain allocated after that subroutine
@@ -244,23 +904,30 @@ CONTAINS
   !-----------------------------------------------------------
   ! communicate to other processors to get the required nodes
   ! (required for wavelet transform)
-  SUBROUTINE parallel_comm (index_to_recv, value_to_recv, var_to_recv, size_node, size_var, n_var)
+  SUBROUTINE parallel_comm (index_to_recv, value_to_recv, ivalue_to_recv, var_to_recv, size_node, size_var, n_var, mode)
     USE precision
     USE wlt_vars       ! dim, j_lev, j_mx, nxyz
+    INTEGER, INTENT(IN) :: mode                   ! transfer: 0-real, 1-IDs
     INTEGER, INTENT(IN) :: size_node, size_var, & ! array sizes
          n_var                                    ! total number of variables (global n_var)
     INTEGER, INTENT(IN) :: index_to_recv(1:size_node)            ! 1D coord of the nodes to request
     REAL(pr), INTENT(OUT) :: value_to_recv(1:size_var*size_node) ! values to request
+    INTEGER, INTENT(OUT) :: ivalue_to_recv(1:size_var*size_node) ! integer values to request
     LOGICAL, INTENT(IN) :: var_to_recv(1:n_var)                  ! which variables to request
     INTEGER :: ierror, proc, i, k, kk, &     ! counters
          ixyz(1:dim), i_p(0:dim), &
          pbs(0:par_size-1), &
          number_of_nodes_to_send, &
          sdispl(0:par_size-1), rdispl(0:par_size-1)  ! send/recv displacements
-    INTEGER, ALLOCATABLE :: index_to_send(:)                     ! 1D coord to send
+    INTEGER, ALLOCATABLE :: index_to_send(:), &                  ! 1D coord to send
+         ivalue_to_send(:)                                       ! integer values to send
     REAL(pr), ALLOCATABLE :: value_to_send(:)                    ! values to send
     REAL(pr) :: val_tmp(1:n_var)            ! temporal value storage
+    INTEGER :: id                           ! ID
+#ifdef COMMDEBUG_comm
     INTEGER, PARAMETER :: DU = 555
+    PRINT *, 'parallel_comm()'
+#endif
     
     ! Each processor has to inform all the others how many nodes it wants from them
     ! The numbers of nodes to receive are procbuffer(0:par_size-1)
@@ -269,16 +936,21 @@ CONTAINS
          MPI_COMM_WORLD, ierror )
     
     
-    OPEN(UNIT=DU,FILE='debug'//par_rank_str)    
+#ifdef COMMDEBUG_comm
+    OPEN (UNIT=DU,FILE='debug.parallel_comm'//par_rank_str)    
     WRITE (DU,*) 'proc', par_rank,'procbuffer = ', procbuffer
     WRITE (DU,*) 'proc', par_rank,'pbs= ', pbs
     WRITE (DU,*) 'proc', par_rank,'index_to_recv',size_node,'=',index_to_recv
-    
+#endif
 
     ! space for nodes to be sent to other processors
     number_of_nodes_to_send = SUM(pbs(0:par_size-1))
     ALLOCATE( index_to_send(number_of_nodes_to_send) )
-    ALLOCATE( value_to_send(number_of_nodes_to_send*size_var) )
+    IF (mode.EQ.0) THEN
+       ALLOCATE( value_to_send(number_of_nodes_to_send*size_var) )
+    ELSE IF (mode.EQ.1) THEN
+       ALLOCATE( ivalue_to_send(number_of_nodes_to_send*size_var) )
+    END IF
     
     ! Redistribure 1D index among the processors
     sdispl(0) = 0
@@ -296,51 +968,106 @@ CONTAINS
          MPI_COMM_WORLD, ierror )
 
 
-    WRITE (DU,*) 'proc', par_rank,'index_to_send',SUM(pbs(0:par_size-1)),'=',index_to_send
-
+    
     ! Fill the function values vector with the values requested by other processors:
     ! The values are expected to be written as (1:size_var,1:size_node)
     ! coordinate conversion
     i_p(0) = 1
     DO i=1,dim
-       i_p(i) = i_p(i-1)*(nxyz(i) + 1)
+       i_p(i) = i_p(i-1)*(mxyz(i)*2**(j_mx-1) + 1)
     END DO
-    ! running index in value_to_send(:)
-    kk = 0
-    DO i=1,number_of_nodes_to_send
-       ixyz(1:dim) = INT(MOD(index_to_send(i)-1,i_p(1:dim))/i_p(0:dim-1))
-       CALL DB_get_function_by_jmax_coordinates( ixyz, 1, n_var, val_tmp )
-!!$       WRITE (DU,*) 'ii=',index_to_send(i),'ixyz=',ixyz,'f=',val_tmp
-       DO k=1,n_var
-          IF (var_to_recv(k)) THEN
-             kk = kk + 1
-             value_to_send(kk) = val_tmp(k)
-          END IF
+#ifdef COMMDEBUG_comm
+    WRITE (DU,*) 'i_p=',i_p
+#endif
+    
+    IF (mode.EQ.0) THEN !=================================================================
+
+       ! running index in value_to_send(:)
+       kk = 0
+       DO i=1,number_of_nodes_to_send
+          ixyz(1:dim) = INT(MOD(index_to_send(i)-1,i_p(1:dim))/i_p(0:dim-1))
+          CALL DB_get_function_by_jmax_coordinates( ixyz, 1, n_var, val_tmp )
+#ifdef COMMDEBUG_comm
+          WRITE (DU,*) 'ii=',index_to_send(i),'ixyz=',ixyz,'f=',val_tmp
+#endif
+          DO k=1,n_var
+             IF (var_to_recv(k)) THEN
+                kk = kk + 1
+                value_to_send(kk) = val_tmp(k)
+             END IF
+          END DO
        END DO
-    END DO
+       
+#ifdef COMMDEBUG_comm
+       WRITE (DU,*) 'proc', par_rank,'index_to_send of size',SUM(pbs(0:par_size-1)),'=',index_to_send, &
+            'value_to_send=', value_to_send
+#endif
+       
+       ! Redistribute function values among the processors
+       CALL MPI_ALLTOALLV( value_to_send,       & ! values the current processor will send to others
+            pbs*size_var,                       &
+            rdispl*size_var,                    &
+            MPI_DOUBLE_PRECISION,               &
+            value_to_recv,                      & ! values the current processor receive
+            procbuffer*size_var,                &
+            sdispl*size_var,                    &
+            MPI_DOUBLE_PRECISION,               &
+            MPI_COMM_WORLD, ierror )
+       
+       
+#ifdef COMMDEBUG_comm
+       WRITE (DU,*) 'proc', par_rank,'value_to_recv=',value_to_recv
+       CLOSE(DU)
+#endif
+    ELSE IF (mode.EQ.1) THEN !============================================================
+       
+       DO i=1,number_of_nodes_to_send
+          ixyz(1:dim) = INT(MOD(index_to_send(i)-1,i_p(1:dim))/i_p(0:dim-1))
+!!$          WRITE (*,*) 'ixyz=',ixyz, par_rank
+          CALL DB_get_id_by_jmax_coord( ixyz, id )
+#ifdef COMMDEBUG_comm
+          WRITE (DU,*) 'ii=',index_to_send(i),'ixyz=',ixyz,'ID=',id
+#endif
+!!$          WRITE (*,*) 'ixyz=',ixyz,'ID=',id, par_rank
+          ivalue_to_send(i) = id
+       END DO
+       
+#ifdef COMMDEBUG_comm
+       WRITE (DU,*) 'proc', par_rank,'index_to_send of size',SUM(pbs(0:par_size-1)),'=',index_to_send, &
+            'ivalue_to_send=', ivalue_to_send
+#endif
+       
+       ! Redistribute function values among the processors
+       CALL MPI_ALLTOALLV( ivalue_to_send,       & ! values the current processor will send to others
+            pbs*size_var,                        &
+            rdispl*size_var,                     &
+            MPI_INTEGER,                         &
+            ivalue_to_recv,                      & ! values the current processor receive
+            procbuffer*size_var,                 &
+            sdispl*size_var,                     &
+            MPI_INTEGER,                         &
+            MPI_COMM_WORLD, ierror )
+       
+       
+#ifdef COMMDEBUG_comm
+       WRITE (DU,*) 'proc', par_rank,'ivalue_to_recv=',ivalue_to_recv
+       CLOSE(DU)
+#endif
+    END IF !==============================================================================
     
-    ! Redistribute function values among the processors
-    CALL MPI_ALLTOALLV( value_to_send,       & ! values the current processor will send to others
-         pbs*size_var,                       &
-         rdispl*size_var,                    &
-         MPI_DOUBLE_PRECISION,               &
-         value_to_recv,                      & ! values the current processor receive
-         procbuffer*size_var,                &
-         sdispl*size_var,                    &
-         MPI_DOUBLE_PRECISION,               &
-         MPI_COMM_WORLD, ierror )
+    DEALLOCATE( index_to_send )
+    IF (mode.EQ.0) THEN
+       DEALLOCATE( value_to_send )
+    ELSE IF (mode.EQ.1) THEN
+       DEALLOCATE( ivalue_to_send )
+    END IF
     
-    
-    CLOSE(DU)
-
-
-    DEALLOCATE( index_to_send, value_to_send )
-
   END SUBROUTINE parallel_comm
 
   !-----------------------------------------------------------
   ! initialize module
   SUBROUTINE parallel_init
+    USE wlt_vars                           ! dim, j_lev, j_mx, nxyz
     CHARACTER (LEN=par_LENSTR1) :: tmp_str
     
     CALL MPI_INIT(ierror)
@@ -356,7 +1083,6 @@ CONTAINS
     
     ALLOCATE( procbuffer(0:par_size-1) )
 
-
     RETURN
     ! errors
 1   PRINT *, ' internal error in parallel.f90:parallel_init(), proc=',par_rank
@@ -371,55 +1097,72 @@ CONTAINS
   ! (several methods available)
   SUBROUTINE parallel_domain_decompose( METH, VERB )
     USE wlt_vars                                   ! dim, j_lev, j_mx
-    INTEGER, INTENT(IN), OPTIONAL :: METH, VERB
-
+    INTEGER, INTENT(IN), OPTIONAL :: METH
+    LOGICAL, INTENT(IN), OPTIONAL :: VERB
     INTEGER :: number_of_trees, ONE(dim), &
-         i, number_of_fat_trees, verb_level
+         i, number_of_fat_trees
+    LOGICAL :: do_verb
     INTEGER, ALLOCATABLE :: num_per_proc(:)          ! number of trees per processor
     CHARACTER, PARAMETER :: IFMT = 'I5'              ! format of integers for debugging
     
-    verb_level = 0
-    IF (PRESENT(VERB)) verb_level = VERB
+    do_verb = .FALSE.
+    IF (PRESENT(VERB)) do_verb = VERB
 
     ONE(1:dim) = 1
     number_of_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) + ONE(1:dim) - prd(1:dim) )
     ALLOCATE( par_proc_tree(1:number_of_trees) ) ! one domain number per one tree number
     number_of_fat_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) )
     
-    IF ((verb_level.GE.2).OR.(par_rank.EQ.0.AND.verb_level.GE.1)) &
+    IF (do_verb) &
          WRITE (*,'("# ",'//IFMT//'," trees to distribute between ",'//IFMT//'," processors")') &
          number_of_trees, par_size
     
+    IF (par_size.EQ.1) THEN ! single processor shortcut
+       par_proc_tree = 0
+       RETURN
+    END IF
+!!$    PRINT *, '  ----------------------------------------------------------'
+!!$    PRINT *, '  WARNING, intrusion into parallel_domain_decompose() at 655'
+!!$    PRINT *, '  ----------------------------------------------------------'
+
     IF (PRESENT(METH)) THEN
        IF (METH.EQ.10) THEN
-          ! simple, based on tree number only
+          ! simple based on tree number only
           CALL parallel_domain_decompose_10( par_proc_tree, number_of_trees )
        ELSE IF (METH.EQ.11) THEN
-          ! simple, based on fat tree number only
+          ! simple based on fat tree number only
           CALL parallel_domain_decompose_10( par_proc_tree, number_of_trees,  number_of_fat_trees )
-       ELSE IF (METH.EQ.2) THEN
-          ! more rounded subdomains than in simple case
-          CALL parallel_domain_decompose_2( par_proc_tree )
-       ELSE
-          ! default decomposition
+       ELSE IF (METH.EQ.12) THEN
+          ! simple fair fat tree distribution
           CALL parallel_domain_decompose_1( par_proc_tree, number_of_trees )
+       ELSE
+          ! complex pow(1/dim) based distribution
+          CALL parallel_domain_decompose_2( par_proc_tree, number_of_trees, do_verb )
        END IF
     ELSE
-       ! fair fat tree distribution
-       CALL parallel_domain_decompose_1( par_proc_tree, number_of_trees )
+       ! complex pow(1/dim) based distribution
+       CALL parallel_domain_decompose_2( par_proc_tree, number_of_trees, do_verb )
     END IF
     
     ! print decomposition statistics
-    IF ((verb_level.GE.2).OR.(par_rank.EQ.0.AND.verb_level.GE.1)) THEN
+    IF (do_verb) THEN
        ALLOCATE( num_per_proc(0:par_size-1) )
        num_per_proc(0:par_size-1) = 0
        DO i=1,number_of_trees
+          IF (par_proc_tree(i).GE.par_size.OR.par_proc_tree(i).LT.0) THEN
+             PRINT *,'wrong par_proc_tree at location',i,'which is',par_proc_tree(i)
+             CALL parallel_finalize; STOP
+          END IF
           num_per_proc(par_proc_tree(i)) = num_per_proc(par_proc_tree(i)) + 1
        END DO
        WRITE (*,'("# Domain decomposition: trees per processor")')
        DO i=0,par_size-1
           WRITE (*,ADVANCE='NO',FMT='('//IFMT//')') &
                num_per_proc(i)
+          IF (num_per_proc(i).EQ.0) THEN
+             PRINT *,'some processor has been assigned zero trees'
+             CALL parallel_finalize; STOP
+          END IF
        END DO
        WRITE (*,'(" ")')
        DEALLOCATE( num_per_proc )
@@ -433,50 +1176,194 @@ CONTAINS
 !!$    par_proc_tree(1:7) = 0; par_proc_tree(10) = 0;
 
 
-    IF (par_rank.EQ.0) PRINT *, 'par_proc_tree of size',SIZE(par_proc_tree),'==',par_proc_tree
+!!$    !IF (par_rank.EQ.0) PRINT *, 'par_proc_tree of size',SIZE(par_proc_tree),'==',par_proc_tree
+!!$    IF (par_rank.EQ.0) PRINT *,'domain_split=',domain_split
+!!$    CALL parallel_finalize; STOP !'in parallel_domain_decompose'
 
   END SUBROUTINE parallel_domain_decompose
   
   !-----------------------------------------------------------
-  ! more rounded subdomains than in simple case
-  SUBROUTINE parallel_domain_decompose_2( proc_to_tree )
-    INTEGER, INTENT(INOUT) :: proc_to_tree(:)
-!!$    USE wlt_vars      ! dim, j_lev, j_mx
-!!$    INTEGER :: number_of_trees,               & ! total number of the trees
-!!$         number_of_trees_count,               & ! trees to consider for decomposition
-!!$         idim, idim_bins, ONE(1:dim),         &
-!!$         rest
-!!$         
-!!$    INTEGER, ALLOCATABLE :: assigned_proc(:), & ! size - number of trees
-!!$         assigned_limits(:,:,:),              & ! domain boundaries for each dimension
-!!$         bins(:)                                ! weight counters
-!!$    
-!!$    ONE = 1
-!!$    number_of_trees = PRODUCT( (mxyz(1:dim)+ONE-prd(1:dim))*2**j_tree_root )
-!!$    number_of_trees_count = PRODUCT( (mxyz(1:dim))*2**j_tree_root )
-!!$    ! allocate: one domain number per one tree number
-!!$    ALLOCATE( assigned_proc(number_of_trees) )
-!!$    ! number of bins cannot be greater than par_size
-!!$    ALLOCATE( bins(1:par_size) )
-!!$    PRINT *, 'number of trees =', number_of_trees, number_of_trees_count, 'par_size =', par_size
-!!$    DO idim=dim,1,-1
-!!$       idim_bins = INT(par_size**(1.0_pr/REAL(dim,pr)))        ! number of bins for that dimension
-!!$       PRINT *, 'idim_bins', idim_bins
-!!$       bins(1:idim_bins) = number_of_trees_count / idim_bins   ! regular distribution
-!!$       rest = MOD( number_of_trees_count, idim_bins )
-!!$       bins(1:rest) = bins(1:rest) + 1                         !  and the remainder
-!!$       IF (SUM(bins(1:idim_bins)).NE.number_of_trees_count) THEN
-!!$          PRINT *,'ERROR 1'; STOP
-!!$       END IF
-!!$       
-!!$
-!!$       
-!!$    END DO
-!!$
-!!$    DEALLOCATE( assigned_proc, bins )
-
+  ! complex pow(1/dim) based distribution
+  SUBROUTINE parallel_domain_decompose_2( proc_to_tree, proc_to_tree_len, do_verb )
+    USE wlt_vars                                   ! dim, j_lev, j_mx
+    INTEGER, INTENT(IN) :: proc_to_tree_len
+    LOGICAL, INTENT(IN) :: do_verb
+    INTEGER, INTENT(INOUT) :: proc_to_tree(proc_to_tree_len)
+    INTEGER :: bin_limits(dim*2), i, ii, iii, xlen, field
+    
+    ! test if some dimension are dividable and reset domain_split() if necessary
+    IF (par_size.GT.1.AND.ALL(domain_split(1:dim).EQ.0)) THEN
+       IF (par_rank.EQ.0) THEN
+          WRITE (*,'("  ----------------------------------------------------")')
+          WRITE (*,'("   WARNING! domain_split is zero, does it mean we are")')
+          WRITE (*,'("   using only one processor out of all the available?")')
+          WRITE (*,'("   All the values of domain_split were reset to 1")')
+          WRITE (*,'("  ----------------------------------------------------")')
+          domain_split = 1
+       END IF
+    END IF
+    
+    ! array of trees has been saved in the database in fortrans (x,y,z) order,
+    ! so the division of the last dimension dim on nproc^(1/dim) slabs goes first by default
+    ! If domain splitting is prohibited, such direction should go first for
+    ! all the processors to participate in the final division
+    ii = dim                  ! zeroes go here
+    iii = 1                   ! ones go here
+    DO i=1,dim
+       IF (domain_split(i).EQ.0) THEN
+          dim_index(ii) = i
+          ii = ii - 1
+       ELSE
+          dim_index(iii) = i
+          iii = iii + 1
+       END IF
+    END DO
+    proc_to_tree = -1
+    bin_limits = 0
+    
+    CALL parallel_subdivide_bin( dim, 0, par_size-1, bin_limits, proc_to_tree_len, proc_to_tree)!, VERB=do_verb )
+    
+    IF (do_verb) THEN
+       xlen = mxyz(dim)*2**(j_tree_root-1) + 1 - prd(dim) ! length in x-direstion
+       ii = 0
+       field = CEILING( LOG(REAL(par_size+1,pr))/LOG(10.0_pr) ) + 1
+       WRITE (*,'(" +-> X")')
+       WRITE (*,'(" | proc_to_tree:")')
+       WRITE (*,'(" Y")')
+       DO WHILE(ii.LT.proc_to_tree_len)
+          ii = ii + 1
+          WRITE (*,'(I'//CHAR(ICHAR('0')+field)//')', ADVANCE='NO') proc_to_tree(ii)
+          IF (MOD(ii,xlen).EQ.0) WRITE (*,'(" ")')
+       END DO
+    END IF
+    
   END SUBROUTINE parallel_domain_decompose_2
+  !-----------------------------------------------------------
+  RECURSIVE SUBROUTINE parallel_subdivide_bin( dim_to_div, first_proc, last_proc, &
+       bin_limits, proc_to_tree_len, proc_to_tree, VERB )
+    USE wlt_vars                             ! dim, j_lev, j_mx
+    INTEGER, INTENT(IN) :: dim_to_div,    &  ! dimension to divide will be dim_index(dim_to_div)
+         first_proc, last_proc,           &  ! available processor numbers
+         bin_limits(dim*2),               &  ! low/high bin limits for each dimension
+         proc_to_tree_len
+    INTEGER, INTENT(INOUT) :: proc_to_tree(proc_to_tree_len)
+    LOGICAL, OPTIONAL :: VERB
+    LOGICAL :: do_verb
+    INTEGER, ALLOCATABLE :: lower_dimension_bin(:)
+    INTEGER :: i, j, trees_in_dim, trees_per_proc, trees_per_bin, &
+         number_of_bins, proc_num, proc_per_bin, trees_left, &
+         first_proc_new, last_proc_new, bin_limits_new(dim*2), &
+         tmp1, tmp2, i_p(0:dim), i_pg(0:dim), ixyz(dim), ii
+    
+    do_verb = .FALSE.
+    IF (PRESENT(VERB)) do_verb = VERB
 
+    IF (do_verb) THEN
+       WRITE (*,'(" ")')
+       WRITE (*,'(A,2I3,A,'//CHAR(ICHAR('0')+2*dim)//'I3)') 'CALL: proc limits=',first_proc, last_proc, &
+            ', tree limits=',bin_limits
+    END IF
+
+    IF (dim_to_div.EQ.0) THEN ! bin_limits(:) has been completed
+       i_p(0) = 1
+       i_pg(0) = 1
+       DO i=1,dim
+          i_p(i) = i_p(i-1)*( bin_limits(2*i) - bin_limits(2*i-1) + 1 )
+          i_pg(i) = i_pg(i-1)*( mxyz(i)*2**(j_tree_root-1) + 1 - prd(i) )
+       END DO
+!!$       IF (do_verb) PRINT *,'i_p=',i_p,'i_pg=',i_pg
+       DO i = 1,i_p(dim)
+          ixyz = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))
+          DO j=1,dim
+             ixyz(j) = ixyz(j) + bin_limits(2*j-1)
+          END DO
+          ii = 1+SUM(ixyz(1:dim)*i_pg(0:dim-1))
+!!$          IF (do_verb) PRINT *,'ixyz=',ixyz,'ii=',ii
+          IF (ii.GT.proc_to_tree_len) THEN
+             PRINT *, 'ii index is greater than number of trees'
+             CALL parallel_finalize; STOP
+          END IF
+          IF (proc_to_tree(ii).NE.-1) THEN
+             PRINT *, 'already assigned to', proc_to_tree (ii), first_proc
+             CALL parallel_finalize; STOP
+          END IF
+          proc_to_tree (ii) = first_proc
+       END DO
+    ELSE
+       ! propagate slab limits from the previous dimension
+       bin_limits_new = bin_limits
+       ! number of available processors
+       proc_num = last_proc - first_proc + 1
+       ! number of trees in that dimension
+       trees_in_dim = mxyz(dim_index(dim_to_div))*2**(j_tree_root-1) + 1 - prd(dim_index(dim_to_div))
+       ! subdivide current dimension so many times
+       ! (if allowed by domain_split)
+       number_of_bins = MIN(  NINT( EXP(LOG(REAL(proc_num))/REAL(dim_to_div)) ), trees_in_dim )
+       IF (domain_split(dim_index(dim_to_div)).EQ.0) number_of_bins = 1
+       proc_per_bin = proc_num / number_of_bins
+       trees_per_bin = trees_in_dim / number_of_bins
+       trees_per_proc = trees_in_dim / proc_num
+              
+       ALLOCATE( lower_dimension_bin(1:number_of_bins*2) )
+       ! distribute processors through the subdivisions
+       ! fields in lower_dimension_bin: 1-number of processors per that bin
+       !                                2-number of trees per that bin
+       DO i=1,number_of_bins
+          lower_dimension_bin (2*i-1) = proc_per_bin
+          lower_dimension_bin (2*i) = trees_per_bin
+       END DO
+       ! backward filling will take care of non-fat trees on upper boundaries
+       DO i=number_of_bins,number_of_bins-proc_num+proc_per_bin*number_of_bins+1,-1
+          lower_dimension_bin (2*i-1) = lower_dimension_bin (2*i-1) + 1
+          !lower_dimension_bin (2*i) = lower_dimension_bin (2*i) + trees_per_proc
+       END DO
+       trees_left = trees_in_dim - trees_per_bin*number_of_bins
+       IF (do_verb) THEN
+          PRINT *,'   dim=           ',dim_index(dim_to_div), 'number_of_bins=',number_of_bins
+          PRINT *,'   proc_per_bin=  ',proc_per_bin,  'trees_in_dim=  ',trees_in_dim
+          PRINT *,'   trees_per_proc=',trees_per_proc,'trees_per_bin= ',trees_per_bin
+          PRINT *,'   trees_left=    ',trees_left
+          PRINT *,'   lower_dimension_bin(:)=',lower_dimension_bin
+       END IF
+       IF (trees_left.GT.0) THEN
+          trees_left_loop:DO i=number_of_bins,1,-1 !per each bin
+             DO j=1,lower_dimension_bin (2*i-1)    !per each processor
+                lower_dimension_bin (2*i) = lower_dimension_bin (2*i) + 1
+                trees_left = trees_left - 1
+                IF (trees_left.EQ.0) EXIT trees_left_loop
+             END DO
+          END DO trees_left_loop
+       END IF
+       
+       ! DEBUG
+       IF (do_verb) THEN
+          !tmp1=0; tmp2=0
+          DO i=1,number_of_bins
+             PRINT *, '   bin (p,t)', lower_dimension_bin (2*i-1), lower_dimension_bin (2*i)
+             !tmp1=tmp1+lower_dimension_bin (2*i-1); tmp2=tmp2+lower_dimension_bin (2*i)
+          END DO
+          !PRINT *,    '   tot:     ',tmp1,tmp2
+       END IF
+       
+
+       ! set processor limits: first_proc, last_proc and slab limits (first/last tree)
+       first_proc_new = first_proc
+       bin_limits_new (dim_index(dim_to_div)*2-1) = 0
+       DO i=1,number_of_bins
+          last_proc_new = first_proc_new + lower_dimension_bin (2*i-1) - 1
+          bin_limits_new (dim_index(dim_to_div)*2) = bin_limits_new (dim_index(dim_to_div)*2-1) + lower_dimension_bin (2*i) - 1
+          CALL parallel_subdivide_bin( dim_to_div-1, first_proc_new, last_proc_new, &
+               bin_limits_new, proc_to_tree_len, proc_to_tree, VERB=do_verb )
+          first_proc_new = last_proc_new + 1
+          bin_limits_new (dim_index(dim_to_div)*2-1) = bin_limits_new (dim_index(dim_to_div)*2) + 1
+       END DO
+       DEALLOCATE (lower_dimension_bin)
+    END IF
+    
+
+    
+  END SUBROUTINE parallel_subdivide_bin
+  
   !-----------------------------------------------------------
   ! fair fat tree distribution
   SUBROUTINE parallel_domain_decompose_1( proc_to_tree, number_of_trees )
@@ -552,6 +1439,16 @@ CONTAINS
 #else
   SUBROUTINE parallel_comm
   END SUBROUTINE parallel_comm
+  SUBROUTINE parallel_comm_wgh
+  END SUBROUTINE parallel_comm_wgh
+  SUBROUTINE parallel_comm_bnd
+  END SUBROUTINE parallel_comm_bnd
+  SUBROUTINE parallel_comm_adj
+  END SUBROUTINE parallel_comm_adj
+  SUBROUTINE parallel_test_new_grid
+  END SUBROUTINE parallel_test_new_grid
+  SUBROUTINE parallel_global_sum
+  END SUBROUTINE parallel_global_sum
 
   SUBROUTINE parallel_init
     par_rank_str = ''
@@ -562,11 +1459,13 @@ CONTAINS
   END SUBROUTINE parallel_init
 
   SUBROUTINE parallel_domain_decompose( METH, VERB )
-    INTEGER, INTENT(IN), OPTIONAL :: METH, VERB
+    INTEGER, INTENT(IN), OPTIONAL :: METH
+    LOGICAL, INTENT(IN), OPTIONAL :: VERB
   END SUBROUTINE parallel_domain_decompose
 
   SUBROUTINE parallel_finalize
     IF (ALLOCATED(par_proc_tree)) DEALLOCATE( par_proc_tree )
   END SUBROUTINE parallel_finalize
 #endif
+  
 END MODULE parallel

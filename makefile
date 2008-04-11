@@ -190,16 +190,16 @@ else
 endif
 # to be used in future: reverse_endian.o 
 
-FFT	=	fft/fft.interface.temperton.o fft/fft.o fft/spectra.o \
+FFT     =	fft/fft.interface.temperton.o fft/fft.o fft/spectra.o \
 		fft/ch_resolution_fs.o fft/fftpacktvms.o
 
-VARS	=	wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
-		wavelet_filters_vars.o elliptic_solve_3d_vars.o \
+VARS    =	wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
+		wavelet_filters_vars.o elliptic_solve_3d_vars.o 
 
-OBJ  	=       ${SHARED_OBJ} \
+OBJ     =       ${SHARED_OBJ} \
 		$(CASE).PARAMS.o \
 		$(VARS) $(FFT) \
-		fft/fft_util.o additional_nodes.o \
+		fft/fft_util.o autoCAD_geometry.o additional_nodes.o \
 		wavelet_3d.o coord_mapping.o parallel.o $(DATA_STRUCT_SPECIFIC_WLT) \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
 		sgs_incompressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
@@ -231,8 +231,8 @@ else
    LINKFLAGS:=${CCFLAG}
 endif
 
-all: wlt_3d inter convert spectrum spectrum_adaptive vis int
-wlt_3d: wlt_3d_ $(NMP_OUT)
+all: wlt_3d vis $(NMP_OUT) #inter convert spectrum spectrum_adaptive int
+wlt_3d: wlt_3d_  #$(NMP_OUT)
 
 wlt_3d_ : theDB theCase   ${SHARED_OBJ} $(READNETCDF) $(OBJ) $(WLT3D_OBJ) $(LAPACK_OBJ)
 	@echo '!!! check stack size (ulimit -s unlimited) !!!'
