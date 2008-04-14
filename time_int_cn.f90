@@ -55,7 +55,7 @@ CONTAINS
        ALLOCATE (penal(1:nwlt_in))
        penal = user_chi(nwlt_in,t_local)
        !--Set up mask for error calculation (exclude obstacle)
-       err_mask = 1.0_pr-eta*user_chi(nwlt_in,t_local)
+       err_mask = 1.0_pr-user_chi(nwlt_in,t_local)
     END IF
 
     !--Allocate array for velocity at previous time step
@@ -136,7 +136,7 @@ CONTAINS
     END IF
 
     IF (imask_obstacle .AND. dt_fix) THEN !--Calculate force
-       CALL user_cal_force (u_force, nwlt_in, t, force, drag, lift, 0)
+       CALL user_cal_force (u_force, nwlt_in, t, force, drag, lift)
        WRITE (6,'("Drag = ", es9.2, 1x, "Lift = ", es9.2)') drag, lift
        OPEN  (11, FILE = TRIM(file_gen)//'_drag', FORM='formatted', STATUS='old', POSITION='append')
        WRITE (11,'(3(es15.8,1x))') t, drag, lift

@@ -11,7 +11,8 @@ MODULE io_3D
        read_input_finalize,           &
        read_solution,                 &  ! read .res file
        read_solution_dim,             &  ! get dimension from .res file
-       save_solution                     ! write .res file
+       save_solution,                 &  ! write .res file
+       error_opening                     ! terminate program due to file opening error
 
 
   PRIVATE :: open_file_aux,           &  ! add "XXXX.res" to the generic filename
@@ -23,7 +24,8 @@ MODULE io_3D
        save_solution_aux_0,           &  ! obsolete 01/31/2007 format, do NOT edit, for backward compatibility only
        save_solution_aux_1,           &  ! 02/01/2007 format
        serious_warning_message,       &  ! warning if the format is obsolete
-       set_default_types                 ! find the storage size of default integer and real
+       set_default_types,             &  ! find the storage size of default integer and real
+       set_zero_n_updt_for_multiproc
 
 
   INTEGER, PRIVATE :: i_default                          ! default INTEGER for RES_READ/WRITE
@@ -45,9 +47,21 @@ MODULE io_3D
   INTEGER, PRIVATE :: i_l_inp , i_h_inp             ! i_l and i_h that are read in from input file
 CONTAINS
 
-
   !--------------------------------------------------------------------------------------------
   ! PUBLIC
+  ! terminate program due to file opening error
+  SUBROUTINE error_opening( fn )
+    USE parallel
+    CHARACTER (LEN=*), INTENT(IN) :: fn
+    
+    PRINT *,' Error opening file : ', TRIM(fn)
+    PRINT *,' (check if writable directory exist)'
+    CALL parallel_finalize
+    STOP 1
+  END SUBROUTINE error_opening
+  !--------------------------------------------------------------------------------------------
+  ! PUBLIC
+  ! write .res file
   SUBROUTINE  save_solution( nlocal, ieq, scl, it_local, VERB, NAME, EXACT )
     USE pde                ! n_var   
     USE field              ! u 
@@ -149,10 +163,10 @@ CONTAINS
        CALL open_file_aux (file_cwlt, it_local, 1, 1,datafile_formatted,.FALSE.,res_file_out)
     END IF
 
-
+    
     IF (verb.GE.1) THEN
        PRINT *, '**********************************************'
-       PRINT *, 'Saving Solution file:', TRIM(res_file_out)
+       PRINT *, 'Saving Solution file: ', TRIM(res_file_out)
        DO i=1,n_var
           WRITE (*,'(I4,A,F15.5,A,3(F15.5,1X) )') &
                i,' scl=',scl(i),' COEFminmax=',MINVAL(u(1:nlocal,i)),MAXVAL(u(1:nlocal,i)),MAXVAL(ABS(u(1:nlocal,i)))
@@ -486,7 +500,7 @@ CONTAINS
     ! --- WARNING ---
     ! n_wlt_fmly is currently a parameter in wavelet_3d_vars.f90
     ! as soon as it will be changed some IF(exact) to be introduced
-    ! here, maybe with n_uptd(:) and other arrays re-allocation
+    ! here, maybe with n_updt(:) and other arrays re-allocation
     !
     IF (exact.AND.(n_wlt_fmly_tmp.NE.n_wlt_fmly)) THEN
        WRITE (*,'("exact read requested: n_wlt_fmly_tmp != n_wlt_fmly")')
@@ -526,17 +540,7 @@ CONTAINS
     ! --- WARNING ---
     ! n_updt transformation is required if we want
     ! to read data with nonzero one in parallel code
-    !
-    IF ( (par_size.GT.1).AND.(MAXVAL(n_updt).NE.0) ) THEN          ! SET N_UPDT=0 FOR
-       n_updt = 0                                                  ! PARALLEL CODE
-       IF (par_rank.EQ.0) THEN
-          PRINT *,' '
-          PRINT *,'--------------------------------------------------'
-          PRINT *,'-- WARNING: n_updt reset to 0 for parallel code --'
-          PRINT *,'--------------------------------------------------'
-          PRINT *,' '
-       END IF
-    END IF
+    CALL set_zero_n_updt_for_multiproc
     
     CALL RES_READ( it_2, n_assym_prdct, num_4 )      ! the arrays are (0:n_wlt_fmly_tmp,0) ( (0,0), (1,0), (2,0), ... )
     CALL RES_READ( it_2, n_assym_updt, num_4 )       ! ...
@@ -1174,7 +1178,7 @@ CONTAINS
        scl_fltwt, &
        tend,cflmax,cflmin,dtwrite,  &
        j_mn_loc, j_mx_loc, &
-       j_filt, ij_adj, adj_type )
+       j_filt, ij_adj, adj_type, VERB )
     USE PRECISION
     USE misc_vars
     USE wlt_vars
@@ -1194,17 +1198,22 @@ CONTAINS
     INTEGER   , INTENT (INOUT) :: j_mn_loc, j_mx_loc, j_filt
     !INTEGER   , INTENT (INOUT) :: IC_file_fmt
     INTEGER   , INTENT (INOUT), DIMENSION(-1:1) :: ij_adj, adj_type
-
+    LOGICAL, INTENT(IN), OPTIONAL :: VERB
+    LOGICAL :: verb_
+    
 100 FORMAT (D16.7,T26, A) !format to echo real data
 101 FORMAT (I10,T26, A) !format to echo integer data
 102 FORMAT (L3,T26, A) !format to echo logical data
 103 FORMAT (A,'  ', A) !format to echo logical data
-
-
-
-    PRINT*,'Reading input file:',TRIM(file_name)
-    PRINT*,'********************************************************************'
-    call start_reader(TRIM(file_name))      ! initialize general file reader
+    
+    
+    ! set default verbouse level
+    verb_ = .FALSE.
+    IF (PRESENT(VERB)) verb_ = VERB
+    
+    IF (verb_) PRINT*,'Reading input file:',TRIM(file_name)
+    IF (verb_) PRINT*,'********************************************************************'
+    call start_reader(TRIM(file_name), VERB=verb_)      ! initialize general file reader
 
     call input_string ('file_gen',file_gen,'stop', &
          '  base file name')
@@ -1224,9 +1233,14 @@ CONTAINS
     IC_adapt_grid = .TRUE. 
     call input_logical ('IC_adapt_grid',IC_adapt_grid,'default', &
          ' IC_adapt_grid: if .FALSE., no grid addaptation is perfromed, activated if IC_from_File = .T. and IC_file_fmt = 0')
+    
 
-    call input_string ('IC_filename',IC_filename,'stop', &
-         ' IC filename')
+    call input_string ('IC_filename',IC_filename,'stop', 'name of the file to restart with')
+#ifdef MULTIPROC
+    ! insert processor string into restart filename before .res extension
+    IC_filename = ADJUSTL(IC_filename)
+    IC_filename = IC_filename(1:LEN_TRIM(IC_filename)-4)//TRIM(par_rank_str)//'.res'
+#endif
 
     call input_integer ('IC_restart_station',IC_restart_station,'stop', &
          ' IC_restart_station, after restart the next station number to use')
@@ -1328,13 +1342,11 @@ CONTAINS
 
     call input_integer ('N_update_low_order',n_updt(0),'default', &
          ' N_update Low_order (default is to match N_update High_orde) ')
-    
-    IF (par_size.GT.1) THEN  ! SET N_UPDT=0 FOR
-       n_updt = 0            ! PARALLEL CODE
-       PRINT *,'-----------------------------------------'
-       PRINT *,'-- WARNING: n_updt=0 for parallel code --'
-       PRINT *,'-----------------------------------------'
-    END IF
+
+    ! --- WARNING ---
+    ! n_updt transformation is required if we want
+    ! to read data with nonzero one in parallel code
+    CALL set_zero_n_updt_for_multiproc
     
     maxval_n_updt = maxval(n_updt)
 
@@ -1383,8 +1395,8 @@ CONTAINS
     call input_logical ('Zero_Mean',zero_mean,'stop', &
          '  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing')
 
-    call input_real ('eta',eta,'stop', &
-         ' eta ')
+    eta_chi = 0.0_pr ! default value of penalization parameter
+    call input_real ('eta_chi',eta_chi,'default')
 
     call input_logical ('GMRESflag',GMRESflag,'stop', &
          ' GMRESflag')
@@ -1424,9 +1436,6 @@ CONTAINS
 
     call input_real ('W_max',w_max ,'stop', &
          ' w_max !correction factor')
-
-    call input_integer ('itime',itime,'stop', &
-         ' itime ! 0- Euler first-order, 1- Rotational first-order, 2- Second-order, 3-Semi-implicit second-order')
 
     call input_real ('tol1',tol1,'stop', &
          '  tol1    ! used to set tolerence for non-solenoidal half-step')
@@ -1557,12 +1566,20 @@ CONTAINS
     call input_integer ('hypermodel',hypermodel,'default', &
          ' hypermodel  !0=no module, >0 uses hyperbolic module')
  
-   !*********************************************************************************
+    !*********************************************************************************
     !                       unused variables 
     !*********************************************************************************
     imask_obstacle = .FALSE.
-!!$  call input_logical ('obstacle',imask_obstacle,'stop', &
-!!$       ' imask_obstacle! TRUE - there is an obstacle defined')
+    call input_logical ('obstacle',imask_obstacle,'default', &
+       ' imask_obstacle! TRUE - there is an obstacle defined')
+
+    read_geometry = .FALSE.
+    call input_logical ('read_geometry',read_geometry,'default', &
+       ' read_geometry! TRUE - the geometry for the obstacle is read from IGS geometry file')
+
+    IF(read_geometry) &
+	   call input_string ('file_geom',file_geom,'stop',' file_geom! geometry file name in local directory geometry')
+
 !!$ 
 !!$  call input_real ('u0',u0,'stop', &
 !!$       ' u0 :  imposed mean flow')
@@ -1603,6 +1620,14 @@ CONTAINS
 !!$       ' Pforce(1) !pressure forcing term in x,y,z-dir')
     !*********************************************************************************
 
+#ifdef MULTIPROC
+    ! flag to allow domain splitting in the given directions
+    ! (nonzero - allow, 0 - do not split that direction)
+    ! the only usage of that flag occurs in domain decomposition
+    domain_split = 1
+    call input_integer_vector ('domain_split',domain_split,dim,'default')
+#endif
+
   END SUBROUTINE read_input
 
 
@@ -1615,7 +1640,7 @@ CONTAINS
        scl_fltwt, &
        tend,cflmax,cflmin,dtwrite,  &
        j_mn_loc, j_mx_loc, &
-       j_filt,ij_adj, adj_type )
+       j_filt,ij_adj, adj_type, VERB )
     USE PRECISION
     USE misc_vars
     USE wlt_vars
@@ -1624,24 +1649,33 @@ CONTAINS
     USE share_kry
     USE pde
     USE input_file_reader
+    USE io_3d_vars            ! file_name_log
+    USE parallel              ! par_rank
     IMPLICIT NONE
     REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, tend,cflmax,cflmin,dtwrite
     INTEGER   , INTENT (INOUT) :: eps_adapt_steps 
     INTEGER   , INTENT (INOUT) :: j_mn_loc, j_mx_loc, j_filt
     INTEGER   , INTENT (INOUT), DIMENSION(-1:1) :: ij_adj, adj_type
-    INTEGER ::  trnsf_type
-    INTEGER ::  nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low 
-    INTEGER ::  nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high 
-
-
-
+    LOGICAL, INTENT(IN), OPTIONAL :: VERB
+    LOGICAL :: verb_
+    INTEGER ::  trnsf_type, &
+         nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low, &
+         nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high 
+    
+    
+    ! set default verbouse level
+    verb_ = .FALSE.
+    IF (PRESENT(VERB)) verb_ = VERB
+    
     call stop_reader           ! clean reader's memory
-
-    PRINT*,'********************************************************************'
-    PRINT*,'Done Reading input file:',TRIM(file_name)
-    PRINT*,''
-    PRINT*,''
-
+    
+    IF (verb_) THEN
+       PRINT*,'********************************************************************'
+       PRINT*,'Done Reading input file:',TRIM(file_name)
+       PRINT*,''
+       PRINT*,''
+    END IF
+    
 
     !**************** Predefeine maximum assymetry allowed ***********************************
     DO trnsf_type = 0, n_trnsf_type !0 - regular, 1 - inernal
@@ -1668,7 +1702,7 @@ CONTAINS
     nbnd = 0
     ibnd=imp6(i_h_inp)
     ibc=imp6(i_l_inp)
-    PRINT *,'ibnd:',ibnd,'ibc:',ibc
+    !PRINT *,'ibnd:',ibnd,'ibc:',ibc
     tol =MAX(1.e-3_pr*eps_run,1.e-12_pr)
     IF(prd(1) == 1) THEN
        ibc(1)=0
@@ -1692,6 +1726,7 @@ CONTAINS
     file_dfwlt = 'results/df'//TRIM(file_gen)
     file_nwlt  = 'results/n'//TRIM(file_gen)
     file_conv  = 'results/conv'//TRIM(file_gen)
+    file_name_log = 'results/'//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_log'
 
     ! set eps to eps init to begin with
     eps = eps_init
@@ -1711,6 +1746,7 @@ CONTAINS
   SUBROUTINE read_command_line_input
     USE PRECISION
     USE misc_vars
+    USE parallel
 #ifdef _MSC_VER
     USE DFLIB
 #endif
@@ -1721,14 +1757,17 @@ CONTAINS
 #else
     INTEGER(4) :: i
 #endif
-
+    
     ! Use the first argument as the input file name if is exists
     IF( iargc() >= 1 ) THEN
        i = 1
        CALL getarg( i, file_name )
     ELSE
-       PRINT *,' Error, base input file name must be specified as first argument.'
-       PRINT *,' Exiting...'
+       IF (par_rank.EQ.0) THEN
+          PRINT *,' Error, base input file name must be specified as first argument.'
+          PRINT *,' Exiting...'
+       END IF
+       CALL parallel_finalize
        STOP 1
     END IF
 
@@ -2242,13 +2281,11 @@ CONTAINS
             grid(1:dim),&
             j_mn_read, j_mx_read, j_lev, nwlt, it, iwrite,&
             n_var_rst_file, n_integrated_tmp, n_time_levels
-
-       IF (par_size.GT.1) THEN  ! SET N_UPDT=0 FOR
-          n_updt = 0            ! PARALLEL CODE
-          PRINT *,'-----------------------------------------'
-          PRINT *,'-- WARNING: n_updt=0 for parallel code --'
-          PRINT *,'-----------------------------------------'
-       END IF
+       
+       ! --- WARNING ---
+       ! n_updt transformation is required if we want
+       ! to read data with nonzero one in parallel code
+       CALL set_zero_n_updt_for_multiproc
        
        PRINT *,'read_solution:'
        PRINT *,'j_mn_read ',j_mn_read
@@ -2564,5 +2601,39 @@ CONTAINS
        STOP 1
     END IF
   END SUBROUTINE set_default_types
-
+  
+  !--------------------------------------------------------------------------------------------
+  ! PRIVATE
+  ! serial: do nothing
+  ! parallel: if run on several processors: set n_updt to zero, issue warning
+  !           single processor run: issue warning
+  SUBROUTINE set_zero_n_updt_for_multiproc
+#ifdef MULTIPROC
+    USE wlt_vars ! n_updt
+    USE parallel ! par_size
+    
+    IF ( MAXVAL(n_updt).NE.0 ) THEN            ! SET N_UPDT=0 FOR
+       IF (par_size.GT.1) n_updt = 0           ! PARALLEL CODE
+       IF (par_rank.EQ.0) THEN
+          PRINT *,' '
+          IF (par_size.GT.1) THEN
+             PRINT *,'-----------------------------------------------------'
+             PRINT *,'-- WARNING: n_updt reset to ZERO for parallel code --'
+             PRINT *,'-----------------------------------------------------'
+          ELSE
+             PRINT *,'------------------------------------------------------------------'
+             PRINT *,'-- WARNING: n_updt > ZERO for parallel code on single processor --'
+             PRINT *,'------------------------------------------------------------------'
+          END IF
+          PRINT *,' '
+       END IF
+!!$       IF (par_rank.NE.0) THEN
+!!$          CALL parallel_finalize; STOP
+!!$       END IF
+       PRINT *,'   This pause is really necessary for parallel code development !'
+       PAUSE
+    END IF
+#endif
+  END SUBROUTINE set_zero_n_updt_for_multiproc
+  
 END MODULE io_3D

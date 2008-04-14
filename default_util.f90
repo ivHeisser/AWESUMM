@@ -9,7 +9,7 @@ MODULE default_mod
        place_pt_wlt_space,         &
        scales
 
-  CHARACTER (LEN=*) , PRIVATE, PARAMETER :: Err_FMT = 'e12.5' !'e21.11' 
+  CHARACTER (LEN=*) , PRIVATE, PARAMETER :: Err_FMT = 'e21.11' !'e12.5' !'e21.11' 
 CONTAINS
 
   !
@@ -24,6 +24,7 @@ CONTAINS
     USE util_vars
     USE pde
     USE user_case
+    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
     INTEGER, INTENT (IN) :: nwlt_loc, ieq
@@ -32,8 +33,8 @@ CONTAINS
     INTEGER , INTENT (IN) :: l_n_var_adapt_index(1:ieq)
     REAL (pr), DIMENSION (1:ieq), INTENT (INOUT) :: scl
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
-    REAL (pr) :: floor, tmp
-    INTEGER :: ie, ie_index
+    REAL (pr) :: floor, tmp, sumdA_global
+    INTEGER :: ie, ie_index, nwlt_global
     REAL (pr) ,save, ALLOCATABLE, DIMENSION (:) :: scl_old
     LOGICAL  ,save :: startup_init = .TRUE.
     LOGICAL :: use_default = .TRUE.
@@ -51,7 +52,7 @@ CONTAINS
 
 
     IF( use_default ) THEN
-       WRITE (*,'("Using default Scales() routine, Scale_Meth = ", i3 )' ) Scale_Meth 
+       IF (par_rank.EQ.0) WRITE (*,'("Using default Scales() routine, Scale_Meth = ", i3 )' ) Scale_Meth 
 
        floor = 1.e-12_pr
        scl   =1.0_pr
@@ -60,27 +61,48 @@ CONTAINS
              ie_index = l_n_var_adapt_index(ie)
              IF( Scale_Meth == 1 ) THEN ! Use Linf scale
                 scl(ie)= MAXVAL ( ABS( u_loc(1:nwlt_loc,ie_index) ) )
+#ifdef MULTIPROC
+                CALL parallel_global_sum (REALMAXVAL=scl(ie))
+#endif
              ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
-                scl(ie)= SQRT ( SUM( (u_loc(1:nwlt_loc,ie_index)**2) )/nwlt_loc  )
+                !scl(ie)= SQRT ( SUM( (u_loc(1:nwlt_loc,ie_index)**2) )/nwlt_loc  )
+                scl(ie)= SUM( (u_loc(1:nwlt_loc,ie_index)**2) )
+                nwlt_global = nwlt_loc
+#ifdef MULTIPROC
+                CALL parallel_global_sum (REAL=scl(ie))
+                CALL parallel_global_sum (INTEGER=nwlt_global)
+#endif
+                scl(ie)= SQRT ( scl(ie)/nwlt_global )
              ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
-                scl(ie)= SQRT ( SUM( (u_loc(1:nwlt_loc,ie_index)**2)*dA )/ sumdA  )
+                !scl(ie)= SQRT ( SUM( (u_loc(1:nwlt_loc,ie_index)**2)*dA )/ sumdA  )
+                scl(ie)= SUM( (u_loc(1:nwlt_loc,ie_index)**2)*dA )
+                sumdA_global = sumdA
+#ifdef MULTIPROC
+                CALL parallel_global_sum (REAL=scl(ie))
+                CALL parallel_global_sum (REAL=sumdA_global)
+#endif
+                scl(ie) = SQRT ( scl(ie)/sumdA_global )
              ELSE
-                PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
-                PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
-                PRINT *, 'Exiting ...'
-                stop
+                IF (par_rank.EQ.0) THEN
+                   PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
+                   PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
+                   PRINT *, 'Exiting ...'
+                END IF
+                CALL parallel_finalize; STOP
              END IF
              IF(scl(ie) .le. floor) scl(ie)=1.0_pr !Shouldn't this just set it to floor????
              tmp = scl(ie)
              ! temporally filter scl
              IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
-
+             
              ! multiply scale coefficient read in from input file
              scl = scaleCoeff * scl
-
-             WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )' ) &
-                  ie, scl(ie), scaleCoeff(ie)
-             WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+             
+             IF (par_rank.EQ.0) THEN
+                WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )' ) &
+                     ie, scl(ie), scaleCoeff(ie)
+                WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+             END IF
           END IF
        END DO
        scl_old = scl !save scl for this time step
@@ -88,10 +110,10 @@ CONTAINS
        !PRINT *,'TEST scl_old ', scl_old
 
     ELSE
-       WRITE (*,'("Using user_Scales() routine, Scale_Meth = ", i3 )' ) Scale_Meth 
-
+       IF (par_rank.EQ.0) WRITE (*,'("Using user_Scales() routine, Scale_Meth = ", i3 )' ) Scale_Meth 
+       
     END IF ! IF( use_default ) 
-
+    
     scl_global(1:n_var) = scl  !copies to global scl array (module PDE) that can be used from other subrouthines 
 
   END SUBROUTINE scales
@@ -142,31 +164,30 @@ CONTAINS
     USE user_case
     USE io_3D
     USE misc_vars
+    USE parallel
     IMPLICIT NONE
     REAL (pr), INTENT (IN) ::  t_local
     REAL (pr), DIMENSION (nwlt,n_var), INTENT (IN) :: u_loc
     REAL (pr), DIMENSION (nwlt,n_var_exact), INTENT (INOUT) :: u_ex_loc
     REAL (pr), INTENT (IN) ::scl(1:n_var)
-    REAL (pr)              :: L2err, Linferr
-    REAL (pr)              :: error_scale
+    REAL (pr)  :: L2err, Linferr, sumdA_global, &
+         L2error_scale, Linferror_scale, relL2err, relLinferr
     LOGICAL , INTENT (IN) :: l_n_var_exact_soln(1:n_var)
     LOGICAL , SAVE :: start = .TRUE.
     INTEGER :: i_exact, ie, i
-
+    
     IF( n_var_exact > 0 ) THEN 
-
-       !
+       
        ! Call the case specific exact solution routine
-       !
        call user_exact_soln(u_ex_loc, nwlt, t_local, l_n_var_exact_soln )
-
-
-       !
-       ! Log error results
-       CALL open_file('results/'//TRIM(file_gen)//'err.exact.soln', it, 13, 1, .TRUE., .TRUE.)
-       CALL open_file('results/'//TRIM(file_gen)//'err.exact.soln_HighPrec', it, 14, 1, .TRUE., .TRUE.)
-
-       IF( start ) THEN
+       
+       ! Log error results on zero processor only
+       IF (par_rank.EQ.0) THEN
+          CALL open_file('results/'//TRIM(file_gen)//'err.exact.soln', it, 13, 1, .TRUE., .TRUE.)
+          CALL open_file('results/'//TRIM(file_gen)//'err.exact.soln_HighPrec', it, 14, 1, .TRUE., .TRUE.)
+       END IF
+       
+       IF( start.AND.par_rank.EQ.0 ) THEN
           WRITE(13,'("% time iteration ")',ADVANCE='NO')
           WRITE(14,'("% time iteration ")',ADVANCE='NO') !HighPrec
           i_exact = 0
@@ -180,73 +201,105 @@ CONTAINS
           WRITE(13,'(" ")') !finish line
           WRITE(14,'(" ")') !finish line !HighPrec
        END IF
-
-       WRITE(13,'(E12.5,1x,I10,1x,3(E12.5,1x) )',ADVANCE='NO') t,it
-       WRITE(14,'(E12.5,1x,I10,1x,3(E12.5,1x) )',ADVANCE='NO') t,it !HighPrec
-       !
-       ! Print out the results of comparing to the exact solution
-       !
-
-       PRINT *,'== Compare Result to User Provided Exact Solution =='
-       PRINT *,'===================================================='
-
+       
+       
+       IF (par_rank.EQ.0) THEN
+          WRITE(13,'(E12.5,1x,I10,1x,3(E12.5,1x) )',ADVANCE='NO') t,it
+          WRITE(14,'(E12.5,1x,I10,1x,3(E12.5,1x) )',ADVANCE='NO') t,it !HighPrec
+          
+          ! Print out the results of comparing to the exact solution
+          PRINT *,'== Compare Result to User Provided Exact Solution =='
+          PRINT *,'===================================================='
+       END IF
+       
+       
+       sumdA_global = sumdA
+#ifdef MULTIPROC
+       CALL parallel_global_sum (REAL=sumdA_global)
+#endif
+       
+       
        i_exact = 0
        DO ie = 1,n_var
           i_exact = i_exact + 1
           IF( l_n_var_exact_soln(ie)  ) THEN
-
-             L2err = SQRT (DOT_PRODUCT ( &
+             
+             Linferr = MAXVAL (ABS (u_loc(1:nwlt,n_var_index(ie)) - u_ex_loc(1:nwlt,i_exact)))
+             L2err = DOT_PRODUCT ( &
                   u_loc(1:nwlt,n_var_index(ie))-u_ex_loc(1:nwlt,i_exact), &
-                  (u_loc(1:nwlt,n_var_index(ie))-u_ex_loc(1:nwlt,i_exact))*dA(1:nwlt)))/sumdA
-             Linferr = MAXVAL (ABS (u_loc(1:nwlt,n_var_index(ie))- &
-                  u_ex_loc(1:nwlt,i_exact)))
-
-
-             WRITE (6, '("ie=",i2," L2 error   = ",'//Err_FMT//'," scl = ",'//Err_FMT//')') &
-                  n_var_index(ie) &
-                  , L2err , scl(ie)
-             WRITE (6, '(6x,"Linf error = ", '//Err_FMT//'/)') Linferr
-
-
-             WRITE(13,'(2(E12.5,1x) )',ADVANCE='NO') L2err , Linferr !write to log file
-             WRITE(14,'(2(E20.10,1x) )',ADVANCE='NO') L2err , Linferr !HighPrec
-
+                  (u_loc(1:nwlt,n_var_index(ie))-u_ex_loc(1:nwlt,i_exact))*dA(1:nwlt) )
+             
+#ifdef MULTIPROC
+             CALL parallel_global_sum (REALMAXVAL=Linferr)
+             CALL parallel_global_sum (REAL=L2err)
+#endif
+             L2err = SQRT( L2err )/sumdA_global
+             
+             
+             IF (par_rank.EQ.0) THEN
+                WRITE (6, '("ie=",i2," L2 error   = ",'//Err_FMT//'," scl = ",'//Err_FMT//')') &
+                     n_var_index(ie), L2err , scl(ie)
+                WRITE (6, '(6x,"Linf error = ", '//Err_FMT//'/)') Linferr
+                
+                WRITE(13,'(2(E12.5,1x) )',ADVANCE='NO') L2err , Linferr !write to log file
+                WRITE(14,'(2(E20.10,1x) )',ADVANCE='NO') L2err , Linferr !HighPrec
+             END IF
           END IF
        END DO
+
+
 
 
        i_exact = 0
        DO ie = 1,n_var
           i_exact = i_exact + 1
           IF( l_n_var_exact_soln(ie)  ) THEN
-
+             
              ! now find relative error
-             !--L2 error 
-             error_scale = SUM(u_ex_loc(:,n_var_index(ie))**2.0_pr*dA)
-             IF( error_scale == 0.0_pr ) error_scale = 1.0_pr
-             WRITE (6, '("ie=",i2," Rel. L2  error   = ", '//Err_FMT//'," scl = ",'//Err_FMT//')') &
-                  n_var_index(ie) &
-                  ,SQRT(SUM( (u_loc(:,n_var_index(ie))-u_ex_loc(:,i_exact))**2.0_pr*dA)/error_scale) &
-                  , scl(ie)
-             !--Linf error
-             error_scale = MAXVAL( ABS(u_ex_loc(:,n_var_index(ie))))
-             IF( error_scale == 0.0_pr ) error_scale = 1.0_pr
-             WRITE (6, '(6x,"Rel. Linf error  = ", '//Err_FMT//'/)') &
-                  MAXVAL( ABS( u_loc(:,n_var_index(ie))-u_ex_loc(:,i_exact)))/ error_scale
+             L2error_scale = SUM(u_ex_loc(:,n_var_index(ie))**2.0_pr*dA) !--L2 error 
+             Linferror_scale = MAXVAL( ABS(u_ex_loc(:,n_var_index(ie)))) !--Linf error
+             
+             relL2err = SUM( (u_loc(:,n_var_index(ie))-u_ex_loc(:,i_exact))**2.0_pr*dA )
+             relLinferr = MAXVAL( ABS( u_loc(:,n_var_index(ie))-u_ex_loc(:,i_exact)))
+
+#ifdef MULTIPROC
+             CALL parallel_global_sum (REAL=L2error_scale)
+             CALL parallel_global_sum (REAL=relL2err)
+             CALL parallel_global_sum (REALMAXVAL=Linferror_scale)
+             CALL parallel_global_sum (REALMAXVAL=relLinferr)
+#endif
+
+             IF( L2error_scale == 0.0_pr ) L2error_scale = 1.0_pr
+             IF( Linferror_scale == 0.0_pr ) Linferror_scale = 1.0_pr
+
+             relL2err = SQRT(relL2err/L2error_scale)
+             relLinferr = relLinferr/Linferror_scale
+
+             IF (par_rank.EQ.0) THEN
+                WRITE (6, '("ie=",i2," Rel. L2  error   = ", '//Err_FMT//'," scl = ",'//Err_FMT//')') &
+                     n_var_index(ie), relL2err, scl(ie)
+                
+                WRITE (6, '(6x,"Rel. Linf error  = ", '//Err_FMT//'/)') relLinferr
+             END IF
+
 
           END IF
        END DO
-       WRITE(13,'(" ")') !finish line
-       WRITE(14,'(" ")') !finish line !HighPrec
-       PRINT *,'===================================================='
-
-       CLOSE (13) !close log file
-       CLOSE (14) !close log file !HighPrec
+       
+       
+       IF (par_rank.EQ.0) THEN
+          WRITE(13,'(" ")') !finish line
+          WRITE(14,'(" ")') !finish line !HighPrec
+          PRINT *,'===================================================='
+          
+          CLOSE (13) !close log file
+          CLOSE (14) !close log file !HighPrec
+       END IF
+       
        start = .FALSE.
-
-
+       
     END IF
-
+    
   END SUBROUTINE Check_Exact_Soln
 
 
