@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'testing_nx128_A8_M0001_Y.'
+file_gen = 'testing.'
 dimension = 3		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
 IC_restart_station  = 0            #  ICrestart_station, after restart the next station number to use
@@ -44,7 +44,7 @@ J_MN = 1           	#  J_MN
 J_MX = 1            	#  J_MX
 J_FILT = 20            	#  J_FILT
 
-M_vector = 128,128,128	#  Mx, etc
+M_vector = 64,64,64	#  Mx, etc
 periodic = 1,1,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
@@ -136,8 +136,8 @@ Ru = 1.0000000e+00       # Ru: universal gas constant
 Nspec = 2		#  Nsp: number of species
 
 miin = 1.0000000e-04   # initial Mi values
-peakchange = 1.0000000e-04  # peakchange: offset from 0 and 1 for double delta PDF of f
-initmeth = 1          # initmeth: symmetric initialization method, 1=Y,2=rho,3=rhoY,4=MoleFraction
+peakchange = 2.0000000e-04  # peakchange: offset from 0 and 1 for double delta PDF of f
+initmeth = 4          # initmeth: symmetric initialization method, 1=Y,2=rho,3=rhoY,4=MoleFraction
 DIFFthresh = -1.0000000e-02   # DIFFthresh:  do diffusion until within DIFFthresh of peak, set negative if want to use default = peakchange/2
 alphcoef = 16.0000000e00 # alphcoef:  alph for Gaussian Filter = alphcoef/(kmax)^2
 
