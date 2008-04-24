@@ -60,6 +60,10 @@ CONTAINS
        WRITE (u_variable_names(n_visc), u_variable_names_fmt) 'visc'
        n_var_interpolate(1:n_visc,0) = .TRUE.  
        n_var_interpolate(1:n_visc,1) = .TRUE. 
+	   IF(.NOT.ALLOCATED(n_var_hyper)) THEN
+		  WRITE(*,'("ERROR: n_var_hyper is not allocated in user case")')
+		  STOP
+	   END IF
 	   IF(.NOT.ANY(n_var_hyper)) n_var_hyper(1:n_integrated) = .TRUE. 
     END IF
 

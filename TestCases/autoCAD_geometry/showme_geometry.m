@@ -1,4 +1,4 @@
-global POSTPROCESS_DIR local_dir
+global POSTPROCESS_DIR local_dir line_clr
 local_dir = pwd;
 if isunix
     pl = '/';
@@ -12,7 +12,8 @@ POSTPROCESS_DIR = [pwd pl '..' pl '..' pl 'post_process' pl 'analyze_geometry']
 
 path(path,POSTPROCESS_DIR)
 clear pl
-cd(local_dir)
+cd(local_dir) 
 
+line_clr = 'r';
 GEOMETRY_PLOT_TYPE = 1 %0 - only points inside, 1 - contour and points inside
-threedimenin('torpedo_2D',GEOMETRY_PLOT_TYPE)
+threedimenin('clean_airfoil',GEOMETRY_PLOT_TYPE)

@@ -168,6 +168,8 @@ CONTAINS
 
 	!OPTIONAL: set up variables useed for calculation of numerical viscosity
     IF( hypermodel /= 0 ) THEN
+	   IF(ALLOCATED(n_var_hyper)) DEALLOCATE(n_var_hyper)
+	   ALLOCATE(n_var_hyper(1:n_var))
        n_var_hyper = .FALSE.
 	   n_var_hyper(n_var) = .TRUE.
 	!   n_var_hyper(1:n_integrated) = .TRUE

@@ -162,7 +162,7 @@ CONTAINS
 
     IF (geom==0) THEN
        OPEN (UNIT=29,FILE='temp'//slash//TRIM(file_name) //'.gbx')
-       READ (UNIT=29,FMT='(F16.10,1x,F16.10,1x,F16.10,1x,F16.10)') xmin2,ymin2,xmax2,ymax2
+       READ (UNIT=29,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,E16.9)') xmin2,ymin2,xmax2,ymax2
        CLOSE (UNIT=29)
     END IF
 
@@ -245,7 +245,7 @@ CONTAINS
     CLOSE (UNIT=28)
 
     OPEN (UNIT=29,FILE='temp'//slash//TRIM(file_name) //'.gbx')
-    WRITE (UNIT=29,FMT='(F16.10,1x,F16.10,1x,F16.10,1x,F16.10)') xmin2-tol*ABS(xmin2),ymin2-tol*ABS(ymin2), &
+    WRITE (UNIT=29,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,E16.9)') xmin2-tol*ABS(xmin2),ymin2-tol*ABS(ymin2), &
            xmax2+tol*ABS(xmax2),ymax2+tol*ABS(ymax2)
     CLOSE (UNIT=29)
 
@@ -253,7 +253,7 @@ CONTAINS
 
 101 FORMAT (A80)
 104 FORMAT (I3)
-105 FORMAT(I2,1X,I2,1X,I2,1X,I2,1X,I7,1X,F16.12,1X,F16.12)
+105 FORMAT(I2,1X,I2,1X,I2,1X,I2,1X,I7,1X,E16.9,1X,E16.9)
 
   END SUBROUTINE surface
 
@@ -1053,8 +1053,8 @@ CONTAINS
    END IF
 101 FORMAT(A80)
 103 FORMAT(I80)
-104 FORMAT(F16.12,1X,F16.12,1X,I2,1X,I2,1X,I2,1X,I2,1X,I1,1X,I7)
-105 FORMAT(I2,1X,I2,1X,I2,1X,I2,1X,I7,1X,F16.12,1X,F16.12)
+104 FORMAT(E16.9,1X,E16.9,1X,I2,1X,I2,1X,I2,1X,I2,1X,I1,1X,I7)
+105 FORMAT(I2,1X,I2,1X,I2,1X,I2,1X,I7,1X,E16.9,1X,E16.9)
   END SUBROUTINE bound
 
   SUBROUTINE surfplane(r,file_name,pnt,normal,direction,P,xp,yp,n)
@@ -1460,7 +1460,7 @@ CONTAINS
              END IF
              IF (Sum4/=0) THEN
                 n523 = n523+1
-                WRITE(bsplinesurfdata(n523)%l,FMT='(F16.12,1x,F16.12,1x,F16.12,1x,F4.2,1x,F4.2)') Sum1/Sum4,Sum2/Sum4,Sum3/Sum4,t,s
+                WRITE(bsplinesurfdata(n523)%l,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,F4.2,1x,F4.2)') Sum1/Sum4,Sum2/Sum4,Sum3/Sum4,t,s
 !                WRITE (UNIT=28,FMT='(A80)') bsplinesurfdata(n523)%l
              END IF
           END DO
@@ -1483,7 +1483,7 @@ CONTAINS
 232 i=i
 101 FORMAT (A80)
 102 FORMAT (I80)
-103 FORMAT (F14.9,1x,F14.9,1x,F14.9)
+103 FORMAT (E14.7,1x,E14.7,1x,E14.7)
   END SUBROUTINE bsplinesurf
 
   SUBROUTINE bsplinec(r,P,xp,yp,isect,isect2,isect3,isect4,tie,n1,geom,zinitial,initialize)
@@ -1650,7 +1650,7 @@ CONTAINS
           Sum4=Sum4+weight(i+1)*basis(i+1)
           temp=temp+basis(i+1)
        END DO
-       WRITE (bsplinedata2(i10+1)%l,FMT='(F16.12,1x,F16.12,1x,F16.12)') Sum1/Sum4,Sum2/Sum4,t
+       WRITE (bsplinedata2(i10+1)%l,FMT='(E16.9,1x,E16.9,1x,E16.9)') Sum1/Sum4,Sum2/Sum4,t
        IF (xmax<Sum1/Sum4) THEN
           xmax=Sum1/Sum4
        END IF
@@ -2061,12 +2061,12 @@ CONTAINS
                          xstore1(1)=B1(1)
                       END IF
                       IF (tie>0 .OR. analyzing) THEN
-                         WRITE (polynomialdata2(tracking)%l2,FMT='(F16.10,1x,F16.10,1x,F16.10,1x,F16.10,1x,A10)') &
+                         WRITE (polynomialdata2(tracking)%l2,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,E16.9,1x,A10)') &
                          x(l),y(l),B1(1),B1(2),'horizontal'
-                         WRITE (polynomialdata2(tracking+1)%l2,FMT='(F16.10,1x,F16.10,1x,F16.10,1x,F16.10)') &
+                         WRITE (polynomialdata2(tracking+1)%l2,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,E16.9)') &
                          REAL(y1)-r/3.0_pr,REAL(y2)-r/3.0_pr,REAL(y3)-r/3.0_pr,D
-                         WRITE (polynomialdata2(tracking+2)%l2,FMT='(F16.10,1x,F16.10)') knot(q236(k)),knot(q236(k+1))
-                         WRITE (polynomialdata2(tracking+3)%l2,FMT='(F16.10)') maxz
+                         WRITE (polynomialdata2(tracking+2)%l2,FMT='(E16.9,1x,E16.9)') knot(q236(k)),knot(q236(k+1))
+                         WRITE (polynomialdata2(tracking+3)%l2,FMT='(E16.9)') maxz
                          tracking=tracking+4
                       END IF
                    END IF
@@ -2080,12 +2080,12 @@ CONTAINS
                          xstore1(2)=B2(1)
                       END IF
                       IF (tie>0 .OR. analyzing) THEN
-                         WRITE (polynomialdata2(tracking)%l2,FMT='(F16.10,1x,F16.10,1x,F16.10,1x,F16.10,1x,A10)') &
+                         WRITE (polynomialdata2(tracking)%l2,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,E16.9,1x,A10)') &
                          x(l),y(l),B2(1),B2(2),'horizontal'
-                         WRITE (polynomialdata2(tracking+1)%l2,FMT='(F16.10,1x,F16.10,1x,F16.10,1x,F16.10)') &
+                         WRITE (polynomialdata2(tracking+1)%l2,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,E16.9)') &
                          REAL(y1)-r/3.0_pr,REAL(y2)-r/3.0_pr,REAL(y3)-r/3.0_pr,D
-                         WRITE (polynomialdata2(tracking+2)%l2,FMT='(F16.10,1x,F16.10)') knot(q236(k)),knot(q236(k+1))
-                         WRITE (polynomialdata2(tracking+3)%l2,FMT='(F16.10)') maxz
+                         WRITE (polynomialdata2(tracking+2)%l2,FMT='(E16.9,1x,E16.9)') knot(q236(k)),knot(q236(k+1))
+                         WRITE (polynomialdata2(tracking+3)%l2,FMT='(E16.9)') maxz
                          tracking=tracking+4
                       END IF
                    END IF
@@ -2099,12 +2099,12 @@ CONTAINS
                          xstore1(3)=B3(1)
                       END IF
                       IF (tie>0 .OR. analyzing) THEN
-                         WRITE (polynomialdata2(tracking)%l2,FMT='(F16.10,1x,F16.10,1x,F16.10,1x,F16.10,1x,A10)') &
+                         WRITE (polynomialdata2(tracking)%l2,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,E16.9,1x,A10)') &
                          x(l),y(l),B3(1),B3(2),'horizontal'
-                         WRITE (polynomialdata2(tracking+1)%l2,FMT='(F16.10,1x,F16.10,1x,F16.10,1x,F16.10)') &
+                         WRITE (polynomialdata2(tracking+1)%l2,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,E16.9)') &
                          REAL(y1)-r/3.0_pr,REAL(y2)-r/3.0_pr,REAL(y3)-r/3.0_pr,D
-                         WRITE (polynomialdata2(tracking+2)%l2,FMT='(F16.10,1x,F16.10)') knot(q236(k)),knot(q236(k+1))
-                         WRITE (polynomialdata2(tracking+3)%l2,FMT='(F16.10)') maxz
+                         WRITE (polynomialdata2(tracking+2)%l2,FMT='(E16.9,1x,E16.9)') knot(q236(k)),knot(q236(k+1))
+                         WRITE (polynomialdata2(tracking+3)%l2,FMT='(E16.9)') maxz
                          tracking=tracking+4
                       END IF
                    END IF
@@ -2184,12 +2184,12 @@ CONTAINS
                          ystore1(1)=B1(2)
                       END IF
                       IF (tie>0 .OR. analyzing) THEN
-                         WRITE (polynomialdata2(tracking)%l2,FMT='(F16.10,1x,F16.10,1x,F16.10,1x,F16.10,1x,A10)') &
+                         WRITE (polynomialdata2(tracking)%l2,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,E16.9,1x,A10)') &
                          x(l),y(l),B1(1),B1(2),'vertical'
-                         WRITE (polynomialdata2(tracking+1)%l2,FMT='(F16.10,1x,F16.10,1x,F16.10,1x,F16.10)') &
+                         WRITE (polynomialdata2(tracking+1)%l2,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,E16.9)') &
                          REAL(y1)-r/3.0_pr,REAL(y2)-r/3.0_pr,REAL(y3)-r/3.0_pr,D
-                         WRITE (polynomialdata2(tracking+2)%l2,FMT='(F16.10,1x,F16.10)') knot(q236(k)),knot(q236(k+1))
-                         WRITE (polynomialdata2(tracking+3)%l2,FMT='(F16.10)') maxz
+                         WRITE (polynomialdata2(tracking+2)%l2,FMT='(E16.9,1x,E16.9)') knot(q236(k)),knot(q236(k+1))
+                         WRITE (polynomialdata2(tracking+3)%l2,FMT='(E16.9)') maxz
                          tracking=tracking+4
                       END IF
                    END IF
@@ -2203,12 +2203,12 @@ CONTAINS
                          ystore1(2)=B2(2)
                       END IF
                       IF (tie>0 .OR. analyzing) THEN
-                         WRITE (polynomialdata2(tracking)%l2,FMT='(F16.10,1x,F16.10,1x,F16.10,1x,F16.10,1x,A10)') &
+                         WRITE (polynomialdata2(tracking)%l2,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,E16.9,1x,A10)') &
                          x(l),y(l),B2(1),B2(2),'vertical'
-                         WRITE (polynomialdata2(tracking+1)%l2,FMT='(F16.10,1x,F16.10,1x,F16.10,1x,F16.10)') &
+                         WRITE (polynomialdata2(tracking+1)%l2,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,E16.9)') &
                          REAL(y1)-r/3.0_pr,REAL(y2)-r/3.0_pr,REAL(y3)-r/3.0_pr,D
-                         WRITE (polynomialdata2(tracking+2)%l2,FMT='(F16.10,1x,F16.10)') knot(q236(k)),knot(q236(k+1))
-                         WRITE (polynomialdata2(tracking+3)%l2,FMT='(F16.10)') maxz
+                         WRITE (polynomialdata2(tracking+2)%l2,FMT='(E16.9,1x,E16.9)') knot(q236(k)),knot(q236(k+1))
+                         WRITE (polynomialdata2(tracking+3)%l2,FMT='(E16.9)') maxz
                          tracking=tracking+4
                       END IF
                    END IF
@@ -2222,12 +2222,12 @@ CONTAINS
                          ystore1(3)=B3(2)
                       END IF
                       IF (tie>0 .OR. analyzing) THEN
-                         WRITE (polynomialdata2(tracking)%l2,FMT='(F16.10,1x,F16.10,1x,F16.10,1x,F16.10,1x,A10)') &
+                         WRITE (polynomialdata2(tracking)%l2,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,E16.9,1x,A10)') &
                          x(l),y(l),B3(1),B3(2),'vertical'
-                         WRITE (polynomialdata2(tracking+1)%l2,FMT='(F16.10,1x,F16.10,1x,F16.10,1x,F16.10)') &
+                         WRITE (polynomialdata2(tracking+1)%l2,FMT='(E16.9,1x,E16.9,1x,E16.9,1x,E16.9)') &
                          REAL(y1)-r/3.0_pr,REAL(y2)-r/3.0_pr,REAL(y3)-r/3.0_pr,D
-                         WRITE (polynomialdata2(tracking+2)%l2,FMT='(F16.10,1x,F16.10)') knot(q236(k)),knot(q236(k+1))
-                         WRITE (polynomialdata2(tracking+3)%l2,FMT='(F16.10)') maxz
+                         WRITE (polynomialdata2(tracking+2)%l2,FMT='(E16.9,1x,E16.9)') knot(q236(k)),knot(q236(k+1))
+                         WRITE (polynomialdata2(tracking+3)%l2,FMT='(E16.9)') maxz
                          tracking=tracking+4
                       END IF
                    END IF
@@ -2425,8 +2425,8 @@ CONTAINS
 
     IF (linedatapoint>1 .AND. z==zinitial .AND. extrude==0) THEN
        DO i=1,linedatapoint-2,2
-          READ(linedata(i)%l,FMT='(F19.15,1x,F19.15)') oldbox(1,1),oldbox(1,2)
-          READ(linedata(i+1)%l,FMT='(F19.15,1x,F19.15)') oldbox(2,1),oldbox(2,2)
+          READ(linedata(i)%l,FMT='(E19.12,1x,E19.12)') oldbox(1,1),oldbox(1,2)
+          READ(linedata(i+1)%l,FMT='(E19.12,1x,E19.12)') oldbox(2,1),oldbox(2,2)
           IF (box(1,1)==oldbox(2,1) .AND. box(2,1)==oldbox(1,1) .AND. box(1,2)==oldbox(2,2) &
               .AND. box(2,2)==oldbox(1,2)) THEN
              extrude = 1
@@ -2434,8 +2434,8 @@ CONTAINS
        END DO
     END IF
     IF (z==zinitial .AND. extrude==0) THEN
-       WRITE (linedata(linedatapoint)%l,FMT='(F19.15,1x,F19.15)') box(1,1),box(1,2)
-       WRITE (linedata(linedatapoint+1)%l,FMT='(F19.15,1x,F19.15)') box(2,1),box(2,2)
+       WRITE (linedata(linedatapoint)%l,FMT='(E19.12,1x,E19.12)') box(1,1),box(1,2)
+       WRITE (linedata(linedatapoint+1)%l,FMT='(E19.12,1x,E19.12)') box(2,1),box(2,2)
        linedatapoint = linedatapoint+2
     END IF
 
@@ -2942,9 +2942,9 @@ CONTAINS
           ts1=ts1+2.0_pr*pi
        END IF
        n525=n525+1
-       WRITE(cirarcdata(n525)%l,FMT='(F16.12,1x,F16.12)') ts1,ts2
+       WRITE(cirarcdata(n525)%l,FMT='(E16.9,1x,E16.9)') ts1,ts2
        DO i=1,n525
-          READ(cirarcdata(i)%l,FMT='(F16.12,1x,F16.12)')tstore1,tstore2
+          READ(cirarcdata(i)%l,FMT='(E16.9,1x,E16.9)')tstore1,tstore2
           IF (ABS(ts1-tstore1-pi)<tol2 .AND. ABS(ts2-tstore2-pi)<tol2) THEN
              IF (analyzing) THEN
                 PRINT *,'it is a full circle'
@@ -2953,9 +2953,9 @@ CONTAINS
              ts2 = tstore2+pi
           END IF
        END DO
-       WRITE(cirarcdata(n525)%l,FMT='(F16.12,1x,F16.12)') ts1,ts2
+       WRITE(cirarcdata(n525)%l,FMT='(E16.9,1x,E16.9)') ts1,ts2
        DO i=1,n525
-          READ(cirarcdata(i)%l,FMT='(F16.12,1x,F16.12)')tstore1,tstore2
+          READ(cirarcdata(i)%l,FMT='(E16.9,1x,E16.9)')tstore1,tstore2
           IF (ABS(ts1-tstore1)<tol2 .AND. ABS(ts2-tstore2)<tol2 .AND. i<n525 .OR. &
               ABS(ts1-tstore1-2*pi)<tol2 .AND. ABS(ts2-tstore2-2*pi)<tol2 .AND. i<n525) THEN
              zi=1e12
@@ -2982,9 +2982,9 @@ CONTAINS
           ts1=ts1+2.0_pr*pi
        END IF
        n525=n525+1
-       WRITE(cirarcdata(n525)%l,FMT='(F16.12,1x,F16.12)') ts1,ts2
+       WRITE(cirarcdata(n525)%l,FMT='(E16.9,1x,E16.9)') ts1,ts2
        DO i=1,n525
-          READ(cirarcdata(i)%l,FMT='(F16.12,1x,F16.12)')tstore1,tstore2
+          READ(cirarcdata(i)%l,FMT='(E16.9,1x,E16.9)')tstore1,tstore2
           IF (ABS(ts1-tstore1-pi)<tol2 .AND. ABS(ts2-tstore2-pi)<tol2) THEN
              IF (analyzing) THEN
                 PRINT *,'it is a full circle'
@@ -2993,9 +2993,9 @@ CONTAINS
              ts2 = tstore2+pi
           END IF
        END DO
-       WRITE(cirarcdata(n525)%l,FMT='(F16.12,1x,F16.12)') ts1,ts2
+       WRITE(cirarcdata(n525)%l,FMT='(E16.9,1x,E16.9)') ts1,ts2
        DO i=1,n525
-          READ(cirarcdata(i)%l,FMT='(F16.12,1x,F16.12)')tstore1,tstore2
+          READ(cirarcdata(i)%l,FMT='(E16.9,1x,E16.9)')tstore1,tstore2
           IF (ABS(ts1-tstore1)<tol2 .AND. ABS(ts2-tstore2)<tol2 .AND. i<n525 .OR. &
               ABS(ts1-tstore1-2*pi)<tol2 .AND. ABS(ts2-tstore2-2*pi)<tol2 .AND. i<n525) THEN
              zi=1e12
@@ -3331,13 +3331,13 @@ CONTAINS
        PRINT *,'conicarc 3866 ',P
     END IF
 
-    READ (bsplinesurfdata(1)%l,IOSTAT=ios,FMT='(F16.12,1x,F16.12,1x,F16.12)') x,y,zstore
+    READ (bsplinesurfdata(1)%l,IOSTAT=ios,FMT='(E16.9,1x,E16.9,1x,E16.9)') x,y,zstore
     IF (initialize==0) THEN
-       READ (bsplinesurfdata(1)%l,IOSTAT=ios,FMT='(F16.12,1x,F16.12,1x,F16.12)') x,y,zinitial
+       READ (bsplinesurfdata(1)%l,IOSTAT=ios,FMT='(E16.9,1x,E16.9,1x,E16.9)') x,y,zinitial
        initialize=1
     END IF
-    READ (bsplinesurfdata(2)%l,IOSTAT=ios,FMT='(F16.12,1x,F16.12,1x,F16.12)') x1,y1,zstore
-    READ (bsplinesurfdata(3)%l,IOSTAT=ios,FMT='(F16.12,1x,F16.12,1x,F16.12)') x2,y2,zstore
+    READ (bsplinesurfdata(2)%l,IOSTAT=ios,FMT='(E16.9,1x,E16.9,1x,E16.9)') x1,y1,zstore
+    READ (bsplinesurfdata(3)%l,IOSTAT=ios,FMT='(E16.9,1x,E16.9,1x,E16.9)') x2,y2,zstore
 
     ! Ray in x-direction
 
@@ -3543,7 +3543,7 @@ CONTAINS
               bsplinedata2(MAX_VECTOR_LENGTH+1),bsplinedata(datasize), bsplinedata3(datasize),&
               polynomialdata2(datasize),redun(num_par),trimline2(datasize),cutdata(datasize))     !allocate
     ALLOCATE (table(par_i))
-    WRITE (inoroutdata(1)%l,FMT='(I2,1X,I2,1X,I2,1X,I2,1X,I7,1X,F16.12,1X,F16.12)') 0,0,0,0,0,0.0,0.0
+    WRITE (inoroutdata(1)%l,FMT='(I2,1X,I2,1X,I2,1X,I2,1X,I7,1X,E16.9,1X,E16.9)') 0,0,0,0,0,0.0,0.0
     data_lines_size = num_data
     par_lines_size = num_par
     table_size = par_i

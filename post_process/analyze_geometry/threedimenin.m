@@ -25,7 +25,7 @@ bound=0;
 fid = fopen([file '.splinebound'],'w');
 fprintf(fid,'%i\n',bound);
 fclose(fid);
-if isunix
+if isunix 
     ANALYZE_GEOM = 'analyze_geometry.out';
 else
     ANALYZE_GEOM = ['Debug' slash 'analyze_geometry.exe'];

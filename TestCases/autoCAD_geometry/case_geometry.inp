@@ -12,8 +12,8 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'geometry.3D.'
-dimension = 3		#  dim (2,3), # of dimensions
+file_gen = 'iced_airfoil.'
+dimension = 2		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
 IC_restart_station  = 4            #  ICrestart_station, after restart the next station number to use
 
@@ -29,14 +29,14 @@ IC_filename = 'results/celliptic.tst1.dan.0000.res'
 
 Data_file_format = F    #  T = formatted, F = unformatted
 
-coord_min =  -1.0, -0.2, -0.2 	                #  XMIN, YMIN, ZMIN, etc
-coord_max =   1.0,  0.2,  0.2		 	#  XMAX, YMAX, ZMAX, etc
+coord_min =  -1.0e2, -0.40e2, -0.40e2 	                #  XMIN, YMIN, ZMIN, etc
+coord_max =   1.0e2,  0.40e2,  0.40e2		 	#  XMAX, YMAX, ZMAX, etc
 
-coord_zone_min = -10e+00, -10e+00, -10e+00,  # XMINzone, etc
-coord_zone_max =  10e+00 , 10e+00 , 10e+00 ,	# XMAXzone, etc
+coord_zone_min = -10e+08, -10e+08, -10e+08,  # XMINzone, etc
+coord_zone_max =  10e+08 , 10e+08 , 10e+08 ,	# XMAXzone, etc
 
-eps_init = 2.e-2  	#  (1.5 they match first adapt) EPS used to adapt initial grid  
-eps_run =  2.e-2  	#  EPS used in run  
+eps_init = 1.e-2  	#  (1.5 they match first adapt) EPS used to adapt initial grid  
+eps_run =  1.e-2  	#  EPS used in run  
 eps_adapt_steps =  2            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 Scale_Meth = 1             	# Scale_Meth !1- Linf, 2-L2
@@ -62,7 +62,7 @@ N_update_low_order = 0  # N_update_low_order
 N_diff = 2             	#  N_diff
 
 IJ_ADJ = 0,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
-ADJ_type = 0,0,0        #  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
+ADJ_type = 1,1,1        #  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
 
 BNDzone = F	  	#  BNDzone
 BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
@@ -114,7 +114,7 @@ W_max = 1.00000e-00 	#  W_max correction factor
 
 obstacle = F            # imask_obstacle !TRUE  - there is an obstacle defined
 read_geometry = T       # TRUE - the geomtry for the obstacle is read from IGS geometry file
-file_geom = 'torpedo_2D_3Dview_lines.IGS'     # geometry file name in local directory geometry
+file_geom = 'iced_airfoil.IGS'     # geometry file name in local directory geometry
 
 diameter = 1.0		#  d diameter of cylinder as an obstacle
 k_star = 8.7400000e+00 	#  k_star

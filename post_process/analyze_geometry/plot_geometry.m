@@ -1,6 +1,6 @@
 %geom(0/1) - 0 plots outside points, 1 plots outline of the object
 function plot_geometry(geom_case,geom)
-   global local_dir POSTPROCESS_DIR
+   global local_dir POSTPROCESS_DIR line_clr
    TRUE = logical(1);
    FALSE = logical(0);
    check=TRUE;
@@ -25,13 +25,13 @@ function plot_geometry(geom_case,geom)
        fclose(fid);
        check = TRUE;
        if isunix
-           disp('UNIX');
+           disp('UNIX'); 
            ANALYZE_GEOM = 'analyze_geometry.2d.out';
        else
            disp('WINDOWS');
            disp('Open Dos Window and Run Program')
            %dos(['start debug\twodobject.exe' ' ' geom_case]);
-           ANALYZE_GEOM = ['analyze_geometry_2d' slash 'debug' slash 'analyze_geometry_2d.exe'];
+           ANALYZE_GEOM = ['debug' slash 'analyze_geometry_2d.exe'];
        end
        eval(['!' POSTPROCESS_DIR slash ANALYZE_GEOM ' ' geom_case ])
 
@@ -64,7 +64,7 @@ function plot_geometry(geom_case,geom)
                x=arr(:,1);
                y=arr(:,2);
                hold on
-               plot(x,y,'o','MarkerEdgeColor','r','MarkerFaceColor',r','MarkerSize',2);
+               plot(x,y,'o','MarkerEdgeColor',line_clr,'MarkerFaceColor',line_clr,'MarkerSize',2);
                xlabel('x')
                ylabel('y')
                daspect([1 1 1])
@@ -75,7 +75,7 @@ function plot_geometry(geom_case,geom)
                x=arr(:,1);
                y=arr(:,2);
                hold on;
-               plot(x,y,'o','MarkerEdgeColor','r','MarkerFaceColor','r','MarkerSize',2);
+               plot(x,y,'o','MarkerEdgeColor',line_clr,'MarkerFaceColor',line_clr,'MarkerSize',2);
                xlabel('x')
                ylabel('y')
                daspect([1 1 1])
@@ -87,7 +87,7 @@ function plot_geometry(geom_case,geom)
                y=arr(:,2);
                hold on;
 
-               plot(x,y,'o','MarkerEdgeColor','r','MarkerFaceColor','r','MarkerSize',2);
+               plot(x,y,'o','MarkerEdgeColor',line_clr,'MarkerFaceColor',line_clr,'MarkerSize',2);
                xlabel('x')
                ylabel('y')
                daspect([1 1 1])
