@@ -2711,7 +2711,7 @@ CONTAINS
                             du(iloc,idim) = 0.0_pr
                             DO ipm = i_l(idim),i_h(idim)
                                du(iloc,idim) = du(iloc,idim) + wgh_df_DB( ipm,ixyz_DB(idim),jj,meth, first_order,idim)* &
-                                            wgh_df_DB(i_h(idim)+i_l(idim)-ipm,ixyz_DB(idim),jj,meth1,first_order,idim)
+                                                               wgh_df_DB(-ipm,ixyz_DB(idim),jj,meth1,first_order,idim)
                             END DO
                          END DO
                       END IF
