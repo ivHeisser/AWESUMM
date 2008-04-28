@@ -60,6 +60,10 @@ CONTAINS
        WRITE (u_variable_names(n_visc), u_variable_names_fmt) 'visc'
        n_var_interpolate(1:n_visc,0) = .TRUE.  
        n_var_interpolate(1:n_visc,1) = .TRUE. 
+	   IF(.NOT.ALLOCATED(n_var_hyper)) THEN
+	      ALLOCATE(n_var_hyper(1:n_var))
+         n_var_hyper = .FALSE.
+	   END IF
 	   IF(.NOT.ANY(n_var_hyper)) n_var_hyper(1:n_integrated) = .TRUE. 
     END IF
 

@@ -78,7 +78,7 @@ else
   j_max=20;
 end
 
-j_max=5;
+%j_max=5;
   [eta,x,y,z,nx,ny,nz,dim] ...
       =  inter3d(file,eps,bounds,plot_component,j_max,station_num);
   
