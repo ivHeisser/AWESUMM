@@ -244,8 +244,9 @@ CONTAINS
     ELSE !initialization from random field
 !    PRINT *, 'Size Size Size', SIZE(x(:,1)), SIZE(u(:,n_var_eta))
 !    PAUSE
-!       u(:,n_var_eta) = 1.0_pr+0.1_pr*exp(-x(:,1)**2/0.001_pr)                !Use for reflecting wave case
+
        u = 0.0_pr
+!       u(:,n_var_eta) = 1.0_pr+0.1_pr*exp(-x(:,1)**2/0.001_pr)                !Use for reflecting wave case
        u(:,n_var_eta) = 1.0_pr
        u(:,n_var_Ux:n_var_Uy) = 1.0e-10_pr
        u(:,n_var_Fx) = Af*cos(2.0_pr*pi*x(:,2)) ! dummy variable
@@ -483,9 +484,11 @@ CONTAINS
     delta_pen=1.0e-2_pr
     eta_pen=1.0e-2_pr
     porosity_pen=1.0e-2_pr
+
 !    DO k = 1, ng
 !    X_pen(1+(k-1)*ng:k*ng)=0.25_pr*(tanh((x(:,1)-x01_pen)/delta_pen)+tanh((x(:,1)-x02_pen)/delta_pen))**2
 !    END DO
+
 
 
   
@@ -499,6 +502,8 @@ CONTAINS
     DO i = 1, dim+1
        shift(i)=(i-1)*ng
     END DO
+
+
     !
     !--Form right hand side of Euler Equations
     !
@@ -521,19 +526,22 @@ CONTAINS
 
     DO j = 1, dim
        CALL c_diff_fast(G(:,:,j), du, d2u, j_lev, ng, meth, 10, dim+1, 1, dim+1)
-       user_rhs(shift(1)+1:shift(1)+ng) = user_rhs(shift(1)+1:shift(1)+ng) + du(1,:,j)*(1.0_pr+(1.0_pr/porosity_pen-1.0_pr)*mask_local)
+
+       user_rhs(shift(1)+1:shift(1)+ng) = user_rhs(shift(1)+1:shift(1)+ng) + du(1,:,j)*(1.0_pr+(1.0_pr/porosity_pen-1.0_pr)*u(:,n_var_mask))
+
        user_rhs(shift(2)+1:shift(2)+ng) = user_rhs(shift(2)+1:shift(2)+ng) + du(2,:,j)
        user_rhs(shift(3)+1:shift(3)+ng) = user_rhs(shift(3)+1:shift(3)+ng) + du(3,:,j)
     END DO
     !FORCING
     user_rhs(shift(2)+1:shift(2)+ng) = user_rhs(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
                                      + (alpha)*(1.0_pr+beta*x(:,2))*u_integrated(:,3)& ! +alpha*eta*f*v
-                                     + Af*F(:,1)*cos(2.0_pr*pi*x(:,2))*(1-mask_local) &          ! + Fx
-                                     -(mask_local/eta_pen)*F(:,2)             ! Penalization
+                                     + Af*F(:,1)*cos(2.0_pr*pi*x(:,2))*(1-u(:,n_var_mask)) &          ! + Fx
+                                     -(u(:,n_var_mask)/eta_pen)*F(:,2)             ! Penalization
 
     user_rhs(shift(3)+1:shift(3)+ng) = user_rhs(shift(3)+1:shift(3)+ng) &           !RHS of dv/dt
                                      -(alpha)*(1.0_pr+beta*x(:,2))*u_integrated(:,2)& ! -alpha*eta*f*u
-                                     -(mask_local/eta_pen)*F(:,3)              ! Penalization
+                                     -(u(:,n_var_mask)/eta_pen)*F(:,3)              ! Penalization
+
 
 
 !!$    !--Form right hand side of Euler Equations
@@ -577,6 +585,9 @@ CONTAINS
     CALL hyperbolic(u_integrated, ng, user_rhs)
   END IF
 
+
+
+
   END FUNCTION user_rhs
 
 ! find Jacobian of Right Hand Side of the problem
@@ -614,6 +625,9 @@ CONTAINS
     END DO
     scalar = 0.0_pr
 
+
+
+
     DO j = 1, dim
        F(:,1,j) = u_prime(:, j+1)/u_prev(:,1)   ! (eta*ui)'/eta_b
        F(:,2,j) = u_prev(:, j+1)*u_prime(:,1)/u_prev(:,1)**2 ! (eta*ui)_b*eta'/eta_b^2
@@ -635,20 +649,20 @@ CONTAINS
     user_Drhs = 0.0_pr
     CALL c_diff_fast(u_prime, du, d2u, j_lev, ng, meth, 10, dim+1, 1, dim+1)
     CALL c_diff_fast(G(:,:,1), du_G, d2u_G, j_lev, ng, meth, 10, dim+1, 1, dim+1) 
-    user_Drhs(shift(1)+1:shift(1)+ng) = -(du(2, :, 1)+du(3, :, 2))*(1_pr+(1/porosity_pen-1)*mask_local)  
+    user_Drhs(shift(1)+1:shift(1)+ng) = -(du(2, :, 1)+du(3, :, 2))*(1_pr+(1/porosity_pen-1)*u(:,n_var_mask))  
     user_Drhs(shift(2)+1:shift(2)+ng) = du_G(1, :, 1) + du_G(2, :, 2)
     CALL c_diff_fast(G(:,:,2), du_G, d2u_G, j_lev, ng, meth, 10, dim+1, 1, dim+1) 
     user_Drhs(shift(3)+1:shift(3)+ng) = du_G(2, :, 1) + du_G(1, :, 2)
     !FORCING
     user_Drhs(shift(2)+1:shift(2)+ng) = user_Drhs(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
                                      + alpha*(1._pr+beta*x(:,2))*u_prime(:,3) &  ! -alpha*f*v
-                                     + Af*u_prime(:, 1)*cos(2.0_pr*pi*x(:,2))*(1-mask_local) &          ! + Fx
-                                     -(mask_local/eta_pen)*(u_prime(:, 2)/u_prev(:,1)-u_prev(:, 2)*u_prime(:, 1)/u_prev(:,1)**2)              ! Penalization
+                                     + Af*u_prime(:, 1)*cos(2.0_pr*pi*x(:,2))*(1-u(:,n_var_mask)) &          ! + Fx
+                                     -(u(:,n_var_mask)/eta_pen)*(u_prime(:, 2)/u_prev(:,1)-u_prev(:, 2)*u_prime(:, 1)/u_prev(:,1)**2)              ! Penalization
 
 
     user_Drhs(shift(3)+1:shift(3)+ng) = user_Drhs(shift(3)+1:shift(3)+ng) &           !RHS of dv/dt
                                      - alpha*(1._pr+beta*x(:,2))*u_prime(:,2) & ! +alpha*f*u
-                                     -(mask_local/eta_pen)*(u_prime(:, 3)/u_prev(:,1)-u_prev(:, 3)*u_prime(:, 1)/u_prev(:,1)**2)              ! Penalization
+                                     -(u(:,n_var_mask)/eta_pen)*(u_prime(:, 3)/u_prev(:,1)-u_prev(:, 3)*u_prime(:, 1)/u_prev(:,1)**2)              ! Penalization
 !PRINT *, 'Ok to here 2'
 !PAUSE
 
@@ -662,9 +676,16 @@ CONTAINS
 !!$
 !!$   user_Drhs = ( user_rhs(u_prev + delta * u,scalar) - user_rhs(u_prev,scalar) ) / delta
 
+
+
+
+
   IF (hypermodel==1) THEN
     CALL hyperbolic(u, ng, user_Drhs)
   END IF
+
+
+
 
   END FUNCTION user_Drhs
 
@@ -691,6 +712,9 @@ CONTAINS
 !    REAL (pr), DIMENSION (ng) :: X_pen
     REAL (pr) :: x01_pen, x02_pen, delta_pen, eta_pen, porosity_pen
     
+
+
+
     !Define Xpen for Brinkman
     x01_pen=-0.5_pr
     x02_pen=0.5_pr
@@ -721,14 +745,20 @@ CONTAINS
        user_Drhs_diag(1:ng) = 0.0_pr
 
        user_Drhs_diag(ng+1:2*ng) = -2.0_pr*u_prev(:, 2)/u_prev(:, 1)*du_diag(:, 1) + (1.0_pr/Re)*u_prev(:,1)*(d2u_diag(:, 1)+d2u_diag(:, 2))-u_prev(:, 3)/u_prev(:, 1)*du_diag(:, 2) &
-                                     -mask_local/eta_pen/u_prev(:,1)         ! Penalization
+                                     -u(:,n_var_mask)/eta_pen/u_prev(:,1)         ! Penalization
 
        user_Drhs_diag(2*ng+1:3*ng) = -u_prev(:, 2)/u_prev(:, 1)*du_diag(:, 1) + (1.0_pr/Re)*u_prev(:,1)*(d2u_diag(:, 1)+d2u_diag(:, 2)) -2.0_pr*u_prev(:, 3)/u_prev(:, 1)*du_diag(:, 2) &
-                                     -mask_local/eta_pen/u_prev(:,1)              ! Penalization
+                                     -u(:,n_var_mask)/eta_pen/u_prev(:,1)              ! Penalization
+
+
+
 
   IF (hypermodel==1) THEN
    CALL hyperbolic_diag(user_Drhs_diag, ng)
   END IF
+
+
+
 
    END FUNCTION user_Drhs_diag
 
@@ -832,7 +862,7 @@ CONTAINS
     ELSE
        ALLOCATE(mask_local(nwlt))
     END IF
-    u(:,n_var_mask) = 0.25_pr*(tanh((x(:,1)-x01_pen)/delta_pen)+tanh((x(:,1)-x02_pen)/delta_pen))**2
+    u(:,n_var_mask) = 0.25_pr*(tanh((x(:,1)-x01_pen)/delta_pen)+tanh((x(:,1)-x02_pen)/delta_pen))**2.0_pr
     mask_local = u(:,n_var_mask)
 !PRINT *, 'Ok to here 222', MAXVAL(u(:, n_var_mask))
 !PAUSE

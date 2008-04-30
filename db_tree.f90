@@ -850,9 +850,9 @@ CONTAINS
 #endif
 
 
-    j_lev = MIN (j_lev+1, j_mx, j_mx_adj)
+    j_lev = MAX( j_mn, MIN (j_lev+1, j_mx, j_mx_adj) )
     IF (j_lev <= j_lev_old .AND. j_lev < j_additional_nodes) THEN
-       j_lev = MIN( j_lev_old+1, j_additional_nodes, j_mx, j_mx_adj)
+       j_lev = MAX(j_mn, MIN( j_lev_old+1, j_additional_nodes, j_mx, j_mx_adj))
     END IF
 
     IF ( BTEST(debug_level,3) ) &
@@ -2700,8 +2700,8 @@ CONTAINS
                       IF(order < 3) THEN
                          DO idim = 1,dim
                             du(iloc,idim) = wgh_df_DB(0,ixyz_DB(idim),jj,meth,order,idim)
-!!$                            PRINT *,' du()=',du(iloc,idim),ixyz_DB(idim),jj,meth,order,idim
-                         END DO
+                            !PRINT *,' du()=',du(iloc,idim),ixyz_DB(idim),jj,meth,order,idim
+                          END DO
                       ELSE IF(order == 3) THEN
                          DO idim = 1,dim
                             i_l(idim)  = MAX(lh_diff(meth, first_order, low_limit,  jj, ixyz_DB(idim), idim), &

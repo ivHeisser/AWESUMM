@@ -93,7 +93,7 @@ end
       =  inter3d(file,eps,bounds,plot_component,j_max,station_num);
   v=etav./eta;
 close all
-space=15;
+space=12;
 cntnum=50;
 %scrsz = get(0,'ScreenSize');
 %figure('Position',[1 scrsz(4) scrsz(3) scrsz(4)])
