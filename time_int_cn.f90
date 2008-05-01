@@ -22,6 +22,7 @@ CONTAINS
     USE util_vars
     USE pde
     USE share_consts
+    USE parallel
     IMPLICIT NONE
 
     INTEGER,                         INTENT (IN)    :: nwlt_in
@@ -42,6 +43,12 @@ CONTAINS
 
     REAL (pr) :: err2(1:n_integrated),err3(1:n_integrated),err4(1:n_integrated)  !TEST
     INTEGER :: ierr !TEST
+
+
+    PRINT *, 'time_adv_cn (), nwlt_in,t_local = ', nwlt_in, t_local
+    PRINT *,'MIN/MAX(u)=',MINVAL(u),MAXVAL(u)
+    PRINT *,'MIN/MAX(p)=',MINVAL(p),MAXVAL(p)
+    !PAUSE
 
     told = t_local
     n = nwlt_in * n_integrated
@@ -81,6 +88,9 @@ CONTAINS
              u_big = u_small_1
              dt_fix = .FALSE.
           END IF
+
+
+          !PAUSE 'terminating'; CALL parallel_finalize; STOP
 
           !--Calculate solution with time step dt
           !p = p_b
@@ -134,6 +144,8 @@ CONTAINS
        CALL time_step_cn (u, u, du, p, u_force, nwlt_in)
        t_local = t_local + dt
     END IF
+    PRINT *, 'dt=',dt
+    !PAUSE 'after time_step_cn: 148'; !CALL parallel_finalize; STOP
 
     IF (imask_obstacle .AND. dt_fix) THEN !--Calculate force
        CALL user_cal_force (u_force, nwlt_in, t, force, drag, lift)
@@ -167,6 +179,7 @@ CONTAINS
     USE share_consts
     USE user_case
     USE SGS_incompressible
+    USE parallel
     IMPLICIT NONE
 
     INTEGER,                         INTENT (IN)   :: nwlt_in
@@ -179,6 +192,7 @@ CONTAINS
     INTEGER, DIMENSION (n_integrated) :: clip
     INTEGER                         :: ie, shift
     INTEGER, PARAMETER              :: meth=1
+    REAL(pr) :: tmp1, sumdA_global
 
     clip = 0
     !--Save old velocity in shared variable
@@ -251,22 +265,31 @@ CONTAINS
     ! u_out = u_out + du
 
 
-    !PRINT *, 'in time_step_cn before user_project:'
-    !PRINT *, 'MINMAX(u_out)=', MINVAL(u_out), MAXVAL(u_out)
-    !PRINT *, 'MINMAX(p)=', MINVAL(p), MAXVAL(p)
+    PRINT *, 'in time_step_cn before user_project:'
+    PRINT *, 'MINMAX(u_out)=', MINVAL(u_out), MAXVAL(u_out)
+    PRINT *, 'MINMAX(p)=', MINVAL(p), MAXVAL(p)
 
     CALL user_project (u_out, p, nwlt_in, meth)
-    !PRINT *, 'in time_step_cn after user_project:'
-    !PRINT *, 'MINMAX(u_out)=', MINVAL(u_out), MAXVAL(u_out)
-    !PRINT *, 'MINMAX(p)=', MINVAL(p), MAXVAL(p)
+    PRINT *, 'in time_step_cn after user_project:'
+    PRINT *, 'MINMAX(u_out)=', MINVAL(u_out), MAXVAL(u_out)
+    PRINT *, 'MINMAX(p)=', MINVAL(p), MAXVAL(p)
     !PAUSE 'in time_step_cn'
 
+
+    sumdA_global = sumdA
+#ifdef MULTIPROC
+       CALL parallel_global_sum( REAL=sumdA_global )
+#endif
     !
     !--Ensure u has zero mean
     !
     IF( zero_mean ) THEN
        DO ie = 1, dim
-          u_out(:,ie) = u_out(:,ie) - SUM(u_out(:,ie)*dA)/sumdA
+          tmp1 = SUM(u_out(:,ie)*dA)
+#ifdef MULTIPROC
+          CALL parallel_global_sum( REAL=tmp1 )
+#endif
+          u_out(:,ie) = u_out(:,ie) - tmp1/sumdA_global
        END DO
     END IF
   END SUBROUTINE time_step_cn

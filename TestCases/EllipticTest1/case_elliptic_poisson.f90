@@ -280,7 +280,6 @@ CONTAINS
   END SUBROUTINE  user_exact_soln
 
   SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
-    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
     INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
@@ -384,9 +383,9 @@ CONTAINS
 !!$       u(:,1) = 1.0_pr +exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2+  (x(:,3)-x0_loc(3))**2)/nu_loc(0))&
 !!$            +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)+xp(:,3)**2/nu_loc(3)))
 !!$    END IF
-!!$    PRINT *, '-----------------------------------------------------------------------------'
-!!$    PRINT *, '-- WARNING: Linsolve NOT USED in user_initial_conditions for parallel code --'
-!!$    PRINT *, '-----------------------------------------------------------------------------'
+!!$    PRINT *, '-----------------------------------------------------------'
+!!$    PRINT *, '-- WARNING: Linsolve NOT USED in user_initial_conditions --'
+!!$    PRINT *, '-----------------------------------------------------------'
 
 
   END SUBROUTINE user_initial_conditions

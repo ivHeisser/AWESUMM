@@ -70,6 +70,9 @@ PROGRAM wavelet_transform
 
   IMPLICIT NONE
 
+  LOGICAL, PARAMETER :: DEBUG_TS = .FALSE.!.TRUE.
+
+
   !--Wavelet transform variables
 
   REAL (pr), DIMENSION (:), POINTER :: scl
@@ -221,6 +224,15 @@ PROGRAM wavelet_transform
   END IF
   IF(hypermodel /= 0) THEN
      CALL hyper_setup(1)
+  END IF
+
+
+
+  IF (DEBUG_TS) THEN
+     debug_level = 0
+     PRINT *, '----------------------------------------------'
+     PRINT *, 'WARNING, debug_level reset to zero in main:229'
+     PRINT *, '----------------------------------------------'
   END IF
 
 
@@ -624,6 +636,8 @@ PROGRAM wavelet_transform
 !!$        STOP
 !!$        !END TEST
 
+
+
         !
         ! DEBUGGING, Place a single point in wlt space
         ! 
@@ -673,10 +687,6 @@ PROGRAM wavelet_transform
            CALL parallel_global_sum (INTEGER=nwlt_p_ghost_global)
 #endif
 
-!!$           IF (nwlt_p_ghost_global.GT.900) THEN
-!!$              CALL parallel_finalize
-!!$              STOP 'main:682'
-!!$           END IF
 
            IF (par_rank.EQ.0) THEN
               WRITE (6, '(" ")')
@@ -753,8 +763,9 @@ PROGRAM wavelet_transform
            j_mx_adj = j_mx
         END IF
         
-        !CALL parallel_finalize; STOP 'main: 751'
-        IF( BTEST(debug_level,0) ) PAUSE
+        IF (.NOT.DEBUG_TS) THEN
+           IF( BTEST(debug_level,0) ) PAUSE
+        END IF
 
      END DO
 
@@ -791,9 +802,6 @@ PROGRAM wavelet_transform
        WRITE (6,'("CPU TIME (USING CPU_TIME) at #0:", es12.5,", sum:",es12.5)') &
        t12, t12_global
 
-!!$#ifdef MULTIPROC
-!!$  pause 'terminating'; CALL parallel_finalize; STOP 'main: 794'
-!!$#endif
   !*****************************************************************
   !*  End of Adapt wavelet grid to initial conditions section      *
   !*****************************************************************
@@ -863,7 +871,7 @@ PROGRAM wavelet_transform
 
   !--Set weights for area/volume associated with each wlt collocation point
   CALL set_weights()
-
+  
   CALL CPU_TIME (t6) ! for timing written to _log file
   DO WHILE (t < tend)
      CALL CPU_TIME (t3)
@@ -892,6 +900,13 @@ PROGRAM wavelet_transform
      PRINT *,'eps = ', eps
 
 
+
+     IF (DEBUG_TS) THEN
+        debug_level = 31
+        PRINT *, '--------------------------------------------'
+        PRINT *, 'WARNING, debug_level reset to 31 in main:899'
+        PRINT *, '--------------------------------------------'
+     END IF
 
      !
      ! Setup up any model filter masks needed 
@@ -934,19 +949,19 @@ PROGRAM wavelet_transform
         END IF
 
      END IF
+
      !
      ! Calculate hyperbolic module variables
      ! 
      IF(hypermodel /= 0) THEN
-	    !NOTE: arrays allocation could be modified, once the stuctrue of the code reorganized such that
-		!      there is no mutual use of hyperbolic and user_case modules
+        !NOTE: arrays allocation could be modified, once the stuctrue of the code reorganized such that
+        !      there is no mutual use of hyperbolic and user_case modules
         IF(ALLOCATED(c_sound))DEALLOCATE(c_sound)
         ALLOCATE(c_sound(1:nwlt))
         c_sound = user_sound_speed(u(1:nwlt,1:n_integrated),n_integrated, nwlt)
         CALL hyper_pre_process(u,nwlt,n_var,c_sound)
-
      END IF
-
+     
 
 
      IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
@@ -1002,7 +1017,7 @@ PROGRAM wavelet_transform
      !end debug  
 
      !--Calculate cfl
-     CALL cal_cfl (u(:,1:n_integrated), cfl) 
+     CALL cal_cfl (u(:,1:n_integrated), cfl)
      PRINT *,'CFL = ', cfl
      IF (cfl>cflmax) THEN !--Limit time step
         PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , dt * cflmax/cfl
@@ -1015,7 +1030,6 @@ PROGRAM wavelet_transform
         !END IF
         cfl = cflmax
      END IF
-
 
      !
      !============ Additional variables to base grid adaptation put here, e.g. u(1:nwlt,ie+1)
@@ -1033,6 +1047,7 @@ PROGRAM wavelet_transform
         WRITE (*,'(I4,A,F15.5,A,3(F15.5,1X) )') &
              i,' scl=',scl(i),' Uminmax=',MINVAL(u(1:nwlt,i)),MAXVAL(u(1:nwlt,i)),MAXVAL(ABS(u(1:nwlt,i)))
      END DO
+     PAUSE 'in main 1050'
 
      !WRITE(6,'("It = ",i6," t = ",e12.5," nwlt = ",i8, " (% = ", f10.4 ,")" )') &
      !     it,timescl*t,nwlt , wlt_comp()  !to stdout
@@ -1242,10 +1257,14 @@ PROGRAM wavelet_transform
   CALL CPU_TIME (t2)
   
   t12 = t2 - t1
+  t12_global = t12
 #ifdef MULTIPROC
-  CALL parallel_global_sum (REAL=t12)
+  CALL parallel_global_sum (REAL=t12_global)
 #endif
-  IF (par_rank.EQ.0) WRITE (6,'("CPU TIME (USING CPU_TIME) = ", es12.5)') t12
+  IF (par_rank.EQ.0) &
+       WRITE (6,'("CPU TIME (USING CPU_TIME) at #0:", es12.5,", sum:",es12.5)') &
+       t12, t12_global
+  
 
   IF(n_var_exact > 0) DEALLOCATE (u_ex)
   DEALLOCATE (u, x)

@@ -61,6 +61,11 @@ PROGRAM res2vis
   !                    !  in old read_solution it has to be passed as an argument
   verb_read = 0        ! do not use verbouse reading
   debug = .NOT..FALSE.
+
+  ! WARNING: in future we may save domain decomposition in .res file instead of recomputing
+#ifdef MULTIPROC
+  domain_split = 1
+#endif
   
   CALL parallel_init
 !!$  IF (par_rank.EQ.0) &

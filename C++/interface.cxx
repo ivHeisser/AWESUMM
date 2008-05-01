@@ -450,7 +450,7 @@ void DB_INTERPOLATE (const Value*const u, const int*const nwlt, const int*const 
 }
 
 /*----------------------------------------------------------------------
-  Delete nodes marked as if from other processors from link lists
+  Delete nodes marked as if from other processors from link lists and db
   ----------------------------------------------------------------------*/
 void DB_CLEAN_OTHER_PROC_NODES () {
   f->delete_the_forest (f->get_proc());
@@ -460,7 +460,7 @@ extern "C" void DB_CLEAN_ALL_PROC_NODES () {
   f->delete_the_forest ();
 }
 /*----------------------------------------------------------------------
-  Clean the nodes marked by ID==to_be_deleted
+  Clean the nodes marked by ID==to_be_deleted from link lists and db
   ----------------------------------------------------------------------*/
 void DB_UPDATE_DB ()
 {
@@ -809,7 +809,13 @@ void DB_GET_ID_BY_JMAX_COORD (const int*const x, int* id_out)
   if (ptr)
     *id_out = ((Node*) ptr)->id;
 }
-
+void DB_GET_ID_BY_JMAX_COORD_OR_ZERO (const int*const x, int* id_out)
+{
+  *id_out = 0;
+  P_SIZE ptr = f->test_by_coordinates (x, g->J_MAX);
+  if (ptr)
+    *id_out = ((Node*) ptr)->id;
+}
 /*--------------------------------------------------------------------------
   Get vector of coordinates
   p_in   -  stored in FORTRAN pointer

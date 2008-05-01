@@ -109,7 +109,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:nwlt_out,ie) :: u_tmp
     INTEGER :: i, n_var_trns, trnsf_type
     INTEGER, DIMENSION(ie) :: i_var_trns
-    LOGICAL :: var_mask(ie)
+    LOGICAL :: var_mask(n_var)
 
     !
     ! defaults to 
@@ -123,38 +123,25 @@ CONTAINS
        END IF
     END DO
     IF (do_update_db_from_u_mask) CALL  write_DB (u_in(:,i_var_trns(1:n_var_trns)), nwlt_in, 1, n_var_trns, j_lev_in)
-
+    
+    
 #ifdef MULTIPROC
-    ! add nodes which are required for the transform inside the current processor
-    ! (some of these nodes may belong to other processors)
-!!$       WRITE (*,'("=======================================================")')
-!!$       PRINT *, 'before adding neighbours in c_wlt_trns_mask at proc', par_rank
-!!$       CALL count_DB( MAXLIST=list_gho)
-!!$       WRITE (*,'("=======================================================")')
-    DO trnsf_type =0, 0
-       ! --- WARNING ---
-       ! do we have to call it for all transform types ?
-       ! --- WARNING ---
-       CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)!, TEST=.TRUE.)!, par_rank, par_rank)
-    END DO
-!!$    IF( BTEST(debug_level,4) ) THEN
-!!$       WRITE (*,'("=======================================================")')
-!!$       PRINT *, 'after adding neighbours in c_wlt_trns_mask at proc', par_rank
-!!$       CALL count_DB( MAXLIST=list_gho)
-!!$       WRITE (*,'("=======================================================")')
-!!$    END IF
+!!$    ! add nodes which are required for the transform inside the current processor
+!!$    ! (some of these nodes may belong to other processors)
+!!$    DO trnsf_type =0, 0
+!!$       ! --- WARNING ---
+!!$       ! do we have to call it for all transform types ?
+!!$       ! --- WARNING ---
+!!$       CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)!, TEST=.TRUE.)!, par_rank, par_rank)
+!!$    END DO
     var_mask = .FALSE.
     var_mask(1:n_var_trns) = .TRUE.
-    ! make list and request the required nodes
+    ! request the required nodes from lists already created in init_DB or adapt_grid
     ! (provide the mask which variables are required)
-    CALL make_list_and_request (var_mask, ie, list_sig, j_mx)
+    CALL request_known_list (var_mask, n_var_trns, list_sig, j_mx)
+!!$    CALL make_list_and_request (var_mask, ie, list_sig, j_mx)
 #endif
 
-!!$    IF (par_rank.EQ.0) THEN
-!!$       CALL DB_print_info
-!!$       CALL count_DB(.TRUE.,2,6, VERB=.TRUE.)
-!!$    END IF
-!!$    WRITE (*,'("MAXVAL(ABS(u_in(:),",I2,"))=",E12.5)') i, MAXVAL(ABS(u_tmp(:,1)))
 
     CALL wlt_trns_DB (u_tmp(:,1:n_var_trns), nwlt_out, 1, n_var_trns, j_lev_out, wlt_fmly, flag, .FALSE.) !modify later with flag write_DB ....
     DO i=1,n_var_trns
@@ -162,27 +149,12 @@ CONTAINS
     END DO
 
 
-!!$    !CALL DB_print_info
-!!$    IF (par_rank.EQ.0) THEN
-!!$       CALL count_DB(.TRUE.,2,6, VERB=.TRUE.)
-!!$    END IF
-!!$    WRITE (*,'("MAXVAL(ABS(u_out(:),",I2,"))=",E12.5)') i, MAXVAL(ABS(u_out(:,1)))
-!!$    CALL parallel_finalize; STOP
-
-    ! --- WARNING ---
-    ! we might not need this cleaning here
-    ! --- WARNING ---
 #ifdef MULTIPROC
-    CALL DB_clean_other_proc_nodes
+    ! delete nodes marked as from other processors from link lists and db
+    ! (we might not need this cleaning here every time)
+    CALL DB_clean_other_proc_nodes 
 #endif
 
-
-!!$    DO i = 1,ie
-!!$          IF (do_update_db_from_u_mask) CALL  write_DB (u_in(:,n_var_index(i)), nwlt_in, i, i, j_lev_in)
-!!$          !PRINT *, 'j_lev_out=',j_lev_out, 'wlt_fmly=', wlt_fmly
-!!$          CALL wlt_trns_DB (u_out(:,n_var_index(i)), nwlt_out, i, i, j_lev_out, wlt_fmly, flag, .FALSE.) !modify later with flag write_DB ....
-!!$       END IF
-!!$    END DO
 
   END SUBROUTINE c_wlt_trns_mask
 
@@ -415,7 +387,10 @@ CONTAINS
     CALL  write_DB (u, nlocal, 1, ie, j_in) ! moved from inside wlt_diff_DB()
 
 
-    IF( debug_c_diff_fast>=2) CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
+    IF( debug_c_diff_fast>=2) THEN
+       PRINT *, 'in c_diff_fast before wlt_diff_DB'
+       CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
+    END IF
 
 !!$#ifdef MULTIPROC
 !!$    ! add nodes which are required for the transform inside the current processor
@@ -427,7 +402,6 @@ CONTAINS
     ! ----- the above portion moved inside wlt_diff_DB -----
     
     CALL wlt_diff_DB (u, du, d2u, j_in, nlocal, 1, ie, meth, id)
-    
 
     
     IF( debug_c_diff_fast>=1) THEN
@@ -448,7 +422,7 @@ CONTAINS
        PRINT *,'    c_diff_fast() exit ===' !debug
     END IF
     
-    IF( debug_c_diff_fast>=1) PAUSE
+    IF( debug_c_diff_fast>=3) PAUSE
 
   END SUBROUTINE c_diff_fast
   
@@ -548,44 +522,51 @@ CONTAINS
   ! trnsf_type = 0 - regular transform
   ! trnsf_type = 1 - internal transform and along boundaries  
   !
-  SUBROUTINE wlt_interpolate(u, ie,  mn_var,mx_var, j_in, j_out, nlocal, wlt_fmly, trnsf_type)
+  SUBROUTINE wlt_interpolate(u_local, ie,  mn_var,mx_var, j_in, j_out, nlocal, wlt_fmly, trnsf_type)
     USE precision
     USE sizes
     USE share_consts
     USE db_tree
+    USE pde            ! n_var
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: nlocal, j_in, j_out, wlt_fmly, trnsf_type,ie, mn_var,mx_var
-    REAL (pr), DIMENSION (1:nlocal,ie), INTENT (INOUT) :: u
+    REAL (pr), DIMENSION (1:nlocal,ie), INTENT (INOUT) :: u_local
     INTEGER , DIMENSION(6)::  ibch
     INTEGER :: i,j
     INTEGER :: ibndr
     INTEGER :: ishift,jmin,jmax
     INTEGER :: ii ! component being worked on
-    LOGICAL :: var_mask(ie)
+    LOGICAL :: var_mask(n_var)
 
-    var_mask = .TRUE.
-
-!!$    PRINT *,'=== in wlt_interpolate ==='
-!!$    CALL count_DB( MAXLIST=list_gho )
+    !PRINT *, 'ie/n_var=',ie,n_var,'j_in/j_out=',j_in, j_out, 'size(u_local)=',size(u_local)
+    !PAUSE '1 in wlt_interpolate'
 
 !!!!!!!Need to make vector operation
     DO i = 1,ie
        
+       var_mask = .FALSE.
+       var_mask(i) = .TRUE.
+
+
        IF(j_out > j_in) THEN
-          CALL  write_DB (0.0_pr*u(1:Nwlt_lev(j_out,1),i), Nwlt_lev(j_out,1), i, i, j_out)
+          CALL  write_DB (0.0_pr*u_local(1:Nwlt_lev(j_out,1),i), Nwlt_lev(j_out,1), i, i, j_out)
 #ifdef MULTIPROC
-          CALL make_list_and_request (var_mask, ie, list_sig, j_out)
+          CALL request_known_list (var_mask, ie, list_sig, j_out)
 #endif
        END IF
+       !PAUSE '2 in wlt_interpolate'
        
        ! taken from inside wlt_trns_DB (and setting update_db_from_u flag to FALSE)
-       CALL write_DB (u(1:Nwlt_lev(j_in,1),i), Nwlt_lev(j_in,1), i, i, j_in)
+       CALL write_DB (u_local(1:Nwlt_lev(j_in,1),i), Nwlt_lev(j_in,1), i, i, j_in)
 #ifdef MULTIPROC
-       CALL make_list_and_request (var_mask, ie, list_sig, j_in)
+       CALL request_known_list (var_mask, ie, list_sig, j_in)
 #endif
-       CALL wlt_trns_DB (u(1:Nwlt_lev(j_in,1),i), Nwlt_lev(j_in,1), i, i, j_in, wlt_fmly, WLT_TRNS_FWD, .FALSE.)
-       CALL wlt_trns_DB (u(1:Nwlt_lev(j_out,1),i), Nwlt_lev(j_out,1), i, i, j_out, wlt_fmly, WLT_TRNS_INV, .FALSE.)
+       CALL wlt_trns_DB (u_local(1:Nwlt_lev(j_in,1),i), Nwlt_lev(j_in,1), i, i, j_in, wlt_fmly, WLT_TRNS_FWD, .FALSE.)
+       CALL wlt_trns_DB (u_local(1:Nwlt_lev(j_out,1),i), Nwlt_lev(j_out,1), i, i, j_out, wlt_fmly, WLT_TRNS_INV, .FALSE.)
+       !PAUSE '3 in wlt_interpolate'
     END DO
+
+    !PAUSE 'leaving wlt_interpolate'
     
   END SUBROUTINE wlt_interpolate
   
@@ -830,16 +811,16 @@ CONTAINS
     IMPLICIT NONE
     INTEGER , INTENT(IN) :: j_out, nxyz_out(1:3), max_nxyz_out
     REAL (pr) , INTENT(IN) ::  xx_out(0:max_nxyz_out,1:dim)
-    INTEGER :: wlt_fmly
-    INTEGER :: i, k, ii, j, ix, ix_l, ix_h , ix_odd, ix_even, idim, ixpm
-
-    !------------ arrays used for indx_DB --------------------
-    INTEGER :: j_df, j_lv, wlt_type, face_type, ishift, ibndr
-    INTEGER :: face_dim, face_val
-    INTEGER, DIMENSION(dim) :: wlt, face, ivec
-    INTEGER, DIMENSION(0:dim) :: i_p, i_p_face, i_p_wlt
-    LOGICAL, DIMENSION(:,:), ALLOCATABLE :: face_assigned
-    !---------------------------------------------------------
+!!$    INTEGER :: wlt_fmly
+!!$    INTEGER :: i, k, ii, j, ix, ix_l, ix_h , ix_odd, ix_even, idim, ixpm
+!!$
+!!$    !------------ arrays used for indx_DB --------------------
+!!$    INTEGER :: j_df, j_lv, wlt_type, face_type, ishift, ibndr
+!!$    INTEGER :: face_dim, face_val
+!!$    INTEGER, DIMENSION(dim) :: wlt, face, ivec
+!!$    INTEGER, DIMENSION(0:dim) :: i_p, i_p_face, i_p_wlt
+!!$    LOGICAL, DIMENSION(:,:), ALLOCATABLE :: face_assigned
+!!$    !---------------------------------------------------------
 
     PRINT *, 'c_wlt_trns_interp_setup() is not ready for db_tree'
     STOP
@@ -1066,6 +1047,18 @@ CONTAINS
     TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
 #endif
 
+!!$    INTEGER :: i1(3),ixyzq(3)
+!!$    IF (j_lev.EQ.6) THEN
+!!$       !CALL clean_DB(list_sig,.TRUE.,.TRUE.)
+!!$       CALL clean_id_DB(list_sig)
+!!$       u = 0.0_pr
+!!$       ixyzq(1:dim) = 31
+!!$       CALL get_indices_by_coordinate(1,ixyzq(1:dim),j_mx,i1(1), 0)
+!!$       u(i1(1),1)=1.0_pr
+!!$       CALL update_db_from_u(  u , nwlt ,n_var  , 1, n_var , 1 )
+!!$       PAUSE 'XXXX'
+!!$    END IF
+    
     
     !***********************************************************
     !* Start grid adaptation criteria
@@ -1077,7 +1070,7 @@ CONTAINS
        WRITE (DU,*) 'entering ADAPT_GRID: j_lev=',j_lev,'j_lev_a=',j_lev_a,'j_lev_old=',j_lev_old, 'proc=',par_rank
        WRITE (DU,*) 'nwlt=',nwlt
        WRITE (DU,*) 'n_var_adapt=',n_var_adapt
-       CALL count_DB (MAXLIST=list_gho, FILE=DU, VERB=.TRUE.)
+       CALL count_DB (MAXLIST=list_gho, FILE=DU)!, VERB=.TRUE.)
     END IF
 #endif
 
@@ -1093,7 +1086,7 @@ CONTAINS
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
        WRITE (DU,'("==================== after significant ================")')
-       CALL count_DB (MAXLIST=list_gho, FILE=DU)
+       CALL count_DB (MAXLIST=list_gho, FILE=DU)!, VERB=.TRUE.)
        WRITE (DU,'("j_lev=",I3)') j_lev
        WRITE (DU,'("j_lev_a=",I3)') j_lev_a
        WRITE (DU,'("j_lev_old=",I3)') j_lev_old
@@ -1119,7 +1112,7 @@ CONTAINS
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
        WRITE (DU,'("==================== after adjacent ===================")')
-       CALL count_DB (MAXLIST=list_gho, FILE=DU)
+       CALL count_DB (MAXLIST=list_gho, FILE=DU)!, VERB=.TRUE.)
        WRITE (DU,'("j_lev=",I3)') j_lev
        WRITE (DU,'("j_lev_a=",I3)') j_lev_a
        WRITE (DU,'("j_lev_old=",I3)') j_lev_old
@@ -1208,7 +1201,7 @@ CONTAINS
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
        WRITE (DU,'("==================== after reconstruction_check =======")')
-       CALL count_DB (MAXLIST=list_gho, FILE=DU)
+       CALL count_DB (MAXLIST=list_gho, FILE=DU)!, VERB=.TRUE.)
        WRITE (DU,'("j_lev=",I3)') j_lev
        WRITE (DU,'("j_lev_a=",I3)') j_lev_a
        WRITE (DU,'("j_lev_old=",I3)') j_lev_old
@@ -1269,7 +1262,7 @@ CONTAINS
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
        WRITE (DU,'("==================== after add_ghost ==================")')
-       CALL count_DB (MAXLIST=list_gho, FILE=DU) !, VERB=.TRUE.)
+       CALL count_DB (MAXLIST=list_gho, FILE=DU)!, VERB=.TRUE.)
        WRITE (DU,'("j_lev=",I3)') j_lev
        WRITE (DU,'("j_lev_a=",I3)') j_lev_a
        WRITE (DU,'("j_lev_old=",I3)') j_lev_old
@@ -1283,7 +1276,7 @@ CONTAINS
     !------------- Performing a reconstruction check  ----------
     !
     DO trnsf_type =0,0
-       DO wlt_fmly = 0, n_wlt_fmly   
+       DO wlt_fmly = 0, n_wlt_fmly
           CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_gho)!, par_rank, par_rank)
        END DO
     END DO
@@ -1300,7 +1293,7 @@ CONTAINS
     IF ( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
        WRITE (DU,'("============== after reconstruction_check ghost =======")')
-       CALL count_DB (MAXLIST=list_gho, FILE=DU)
+       CALL count_DB (MAXLIST=list_gho, FILE=DU)!, VERB=.TRUE.)
        WRITE (DU,'("j_lev    =",I3)') j_lev
        WRITE (DU,'("j_lev_a  =",I3)') j_lev_a
        WRITE (DU,'("j_lev_old=",I3)') j_lev_old
@@ -1423,7 +1416,7 @@ CONTAINS
     ! set list of significant nodes marked as from other processors
     ! (whose values to be received from the others)
     ! and set list of the nodes whose values to be sent to others
-    CALL make_lists_for_communications
+    CALL make_lists_for_communications (.TRUE.)
 #endif
 
 
@@ -1473,15 +1466,18 @@ CONTAINS
 #endif
 
     
-    ! set used in main global variable nwlt_p_ghost
-    ! without printing of output in count_DB
-    IF( BTEST(debug_level,0) ) CALL count_DB( OUTPUT=.FALSE. )
+    ! number of ghosts will be different for parallel code
+    ! (external ghosts are not propagated to their processors)
+!!$    ! set used in main global variable nwlt_p_ghost
+!!$    ! without printing of output in count_DB
+!!$    IF( BTEST(debug_level,0) ) CALL count_DB( OUTPUT=.FALSE. )
     
     
-
-    OPEN (UNIT=DU2, FILE='debug.short_adapt_grid'//par_rank_str,POSITION='APPEND')
-    CALL count_DB (MAXLIST=list_gho, FILE=DU2)
-    CLOSE (DU2)
+    IF( BTEST(debug_level,2) ) THEN
+       OPEN (UNIT=DU2, FILE='debug.short_adapt_grid'//par_rank_str,POSITION='APPEND')
+       CALL count_DB (MAXLIST=list_gho, FILE=DU2)
+       CLOSE (DU2)
+    END IF
     
 
 
@@ -1787,7 +1783,7 @@ CONTAINS
     ! set list of significant nodes marked as from other processors
     ! (whose values to be received from the others)
     ! and set list of the nodes whose values to be sent to others
-    CALL make_lists_for_communications
+    CALL make_lists_for_communications (.TRUE.)
 #endif
 
 
@@ -1836,10 +1832,12 @@ CONTAINS
     CLOSE (DU)
 #undef INIT_DBDEBUG
 #endif
-    
-    ! set used in main global variable nwlt_p_ghost
-    ! without printing of output in count_DB
-    IF( BTEST(debug_level,0) ) CALL count_DB( OUTPUT=.FALSE. )
+
+    ! number of ghosts will be different for parallel code
+    ! (external ghosts are not propagated to their processors)
+!!$    ! set used in main global variable nwlt_p_ghost
+!!$    ! without printing of output in count_DB
+!!$    IF( BTEST(debug_level,0) ) CALL count_DB( OUTPUT=.FALSE. )
     
   END SUBROUTINE init_DB
   
@@ -2377,60 +2375,61 @@ CONTAINS
     INTEGER, PARAMETER :: DU = 553
 #endif
 
-#ifdef WEIGHTSDEBUG
-    OPEN (UNIT=DU, FILE='debug.weights'//par_rank_str)
-    WRITE (DU,*) 'proc=',par_rank
-    CALL count_DB (MAXLIST=list_gho, FILE=DU)
-#endif
 #ifdef MULTIPROC
     ! nullify real entries on other processor nodes
-!!$    CALL  DB_clean_other_proc_nodes
-    !CALL  DB_clean_all_proc_nodes
+    ! (function at nvarI_wgh will store hanging out weights)
     CALL clean_DB(list_sig,.TRUE.,.FALSE.)
 #endif
-    
+
 #ifdef WEIGHTSDEBUG
-    WRITE (DU,*) 'link-list:'
-    DO proc = 0, par_size-1
-       DO j = 1, j_mx
-          DO wlt_type = MIN(j-1,1),2**dim - 1
-             DO face_type = 0, 3**dim - 1
-                CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
-                IF(ii > 0) THEN
-                   DO WHILE (is_ok(c_pointer))
-                      CALL DB_get_function_by_pointer( c_pointer, nvarI_wgh, nvarI_wgh, tmp_wgh )
-                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
-                      CALL DB_get_id_by_pointer ( c_pointer, ii )
-                      WRITE (DU,'(A,'//CHAR(ICHAR('0')+dim)//'I3,X,A,E12.5,A,I3)') 'ixyz=', ixyz,', f=', tmp_wgh, ', id=', ii
-#ifdef TREE_NODE_POINTER_STYLE_C
-                      CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
-                      c_pointer = c_pointer1  
-#elif defined TREE_NODE_POINTER_STYLE_F
-                      CALL DB_get_next_type_level_node (c_pointer)
-#endif                    
-                   END DO
-                END IF
-             END DO
-          END DO
-       END DO
-    END DO
-    WRITE (DU,*) 'nonadaptive array:'
-    i_p(0) = 1
-    DO i =1, dim
-       i_p(i) = i_p(i-1)*(mxyz(i)*2**(j_mx-1)+1)
-    END DO
-    DO i = 1,i_p(dim)
-       ixyz = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))
-       CALL DB_get_proc_by_coordinates (ixyz, j_mx, nproc)
-       CALL DB_test_node (ixyz, j_mx, c_pointer)
-       IF (is_ok(c_pointer)) THEN
-          CALL DB_get_function_by_pointer( c_pointer, nvarI_wgh, nvarI_wgh, tmp_wgh )
-          CALL DB_get_id_by_pointer ( c_pointer, ii )
-          WRITE (DU,'(A,'//CHAR(ICHAR('0')+dim)//'I3,X,A,E12.5,A,I3,A,I3)') 'ixyz=', ixyz, ', f=', tmp_wgh, ', id=', ii, ', belongs to',nproc
-       END IF
-    END DO
-    WRITE (DU,'("=======================================================")')
+    OPEN (UNIT=DU, FILE='debug.weights'//par_rank_str)
+    WRITE (DU,*) 'proc=',par_rank, 'lists in the beginning:'
+    CALL count_DB (MAXLIST=list_gho, FILE=DU, VERB=.TRUE.)
+    !PAUSE 'in the beginnning of weights'
 #endif
+    
+!!$#ifdef WEIGHTSDEBUG
+!!$    WRITE (DU,*) 'link-list:'
+!!$    DO proc = 0, par_size-1
+!!$       DO j = 1, j_mx
+!!$          DO wlt_type = MIN(j-1,1),2**dim - 1
+!!$             DO face_type = 0, 3**dim - 1
+!!$                CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
+!!$                IF(ii > 0) THEN
+!!$                   DO WHILE (is_ok(c_pointer))
+!!$                      CALL DB_get_function_by_pointer( c_pointer, nvarI_wgh, nvarI_wgh, tmp_wgh )
+!!$                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+!!$                      CALL DB_get_id_by_pointer ( c_pointer, ii )
+!!$                      WRITE (DU,'(A,'//CHAR(ICHAR('0')+dim)//'I3,X,A,E12.5,A,I3)') 'ixyz=', ixyz,', f=', tmp_wgh, ', id=', ii
+!!$#ifdef TREE_NODE_POINTER_STYLE_C
+!!$                      CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+!!$                      c_pointer = c_pointer1  
+!!$#elif defined TREE_NODE_POINTER_STYLE_F
+!!$                      CALL DB_get_next_type_level_node (c_pointer)
+!!$#endif                    
+!!$                   END DO
+!!$                END IF
+!!$             END DO
+!!$          END DO
+!!$       END DO
+!!$    END DO
+!!$    WRITE (DU,*) 'nonadaptive array:'
+!!$    i_p(0) = 1
+!!$    DO i =1, dim
+!!$       i_p(i) = i_p(i-1)*(mxyz(i)*2**(j_mx-1)+1)
+!!$    END DO
+!!$    DO i = 1,i_p(dim)
+!!$       ixyz = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))
+!!$       CALL DB_get_proc_by_coordinates (ixyz, j_mx, nproc)
+!!$       CALL DB_test_node (ixyz, j_mx, c_pointer)
+!!$       IF (is_ok(c_pointer)) THEN
+!!$          CALL DB_get_function_by_pointer( c_pointer, nvarI_wgh, nvarI_wgh, tmp_wgh )
+!!$          CALL DB_get_id_by_pointer ( c_pointer, ii )
+!!$          WRITE (DU,'(A,'//CHAR(ICHAR('0')+dim)//'I3,X,A,E12.5,A,I3,A,I3)') 'ixyz=', ixyz, ', f=', tmp_wgh, ', id=', ii, ', belongs to',nproc
+!!$       END IF
+!!$    END DO
+!!$    WRITE (DU,'("=======================================================")')
+!!$#endif
 
     !=============================================================================================
     IF( Weights_Meth ==   0  ) THEN ! # Weights_Meth, 0: dA=area/nwlt, 1: normal
