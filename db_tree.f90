@@ -406,8 +406,6 @@ CONTAINS
           END DO
        END DO
     END IF
-    
-    
     !----------------- setup weights for derivatives
     !    lh_diff(meth,diff(1/2),low_limit/high_limit(0/1),j,ix_idim,idim)
     
@@ -2230,7 +2228,6 @@ CONTAINS
                                CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                                ixyz1_DB = ixyz_DB
                                CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
-                               PRINT *, 'trns odd  bfr', ixyz_DB/2**(j_mx-j_lev), c_predict
                                
                                i_l(idim) = lh_wlt(low_limit, predict_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
                                i_h(idim) = lh_wlt(high_limit,predict_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
@@ -2243,7 +2240,6 @@ CONTAINS
                                   
                                   CALL DB_get_function_by_jmax_coordinates(ixyz1_DB,ilow, ihigh, dc_predict) ! 0 if node not present
 !!$                               IF (par_rank.EQ.0) PRINT *, '  $$1', ixyz1_DB, dc_predict(1)
-                                  PRINT *, '  GET ',ixyz1_DB/2**(j_mx-j_lev), dc_predict
                                   
                                   c_predict(:) = c_predict(:) &
                                        - wgh_DB(ixpm,ixyz_DB(idim),j,wlt_fmly,trnsf_type,idim) * dc_predict(:) 
@@ -2251,7 +2247,7 @@ CONTAINS
                                c_predict(:) = 0.5_pr*c_predict(:)
                                CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
 !!$                            IF (par_rank.EQ.0) PRINT *, '  $$1', 'set to',c_predict
-                               PRINT *, 'trns odd aftr', ixyz_DB/2**(j_mx-j_lev), c_predict
+                               
 #ifdef TREE_NODE_POINTER_STYLE_C
                                CALL DB_get_next_type_level_node (proc, wlt_type, jj, face_type, c_pointer, c_pointer1, list)
                                c_pointer = c_pointer1
@@ -2282,7 +2278,6 @@ CONTAINS
                             CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                             ixyz1_DB = ixyz_DB
                             CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
-                            PRINT *, 'trns even  bfr', ixyz_DB/2**(j_mx-j_lev), c_predict
 
                             i_l(idim) = lh_wlt(low_limit, update_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
                             i_h(idim) = lh_wlt(high_limit,update_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
@@ -2295,7 +2290,6 @@ CONTAINS
 
                                CALL DB_get_function_by_jmax_coordinates(ixyz1_DB,ilow, ihigh, dc_predict ) ! 0 if node not present
 !!$                               IF (par_rank.EQ.0) PRINT *,'     $2',ixyz1_DB,dc_predict(1)
-                               PRINT *, '  GET ',ixyz1_DB/2**(j_mx-j_lev), dc_predict
                                
                                c_predict(:) = c_predict(:) &
                                     + wgh_DB(ixpm,ixyz_DB(idim),j,wlt_fmly,trnsf_type,idim) * dc_predict(:) 
@@ -2309,7 +2303,6 @@ CONTAINS
 #elif defined TREE_NODE_POINTER_STYLE_F
                             CALL DB_get_next_type_level_node (c_pointer)
 #endif
-                            PRINT *, 'trns even aftr', ixyz_DB/2**(j_mx-j_lev), c_predict
                          END DO
                          
                       END IF
@@ -2354,7 +2347,7 @@ CONTAINS
 !!$                                  IF (id.EQ.123) STOP 'id is 123'
 !!$                               END IF !@@@
                                CALL DB_get_function_by_jmax_coordinates(ixyz1_DB,ilow, ihigh, dc_predict) ! 0 if node not present
-                                  
+                               
                                c_predict(:) = c_predict(:) &
                                     - wgh_DB(ixpm,ixyz_DB(idim),j,wlt_fmly,trnsf_type,idim) * dc_predict(:) 
                             END DO
