@@ -365,36 +365,6 @@ SOURCE=..\endienness_small.f90
 # End Source File
 # Begin Source File
 
-SOURCE=..\TestCases\Euler_2D\euler_cyl.f90
-DEP_F90_EULER=\
-	".\Debug\additional_nodes.mod"\
-	".\Debug\elliptic_mod.mod"\
-	".\Debug\elliptic_vars.mod"\
-	".\Debug\field.mod"\
-	".\Debug\hyperbolic_solver.mod"\
-	".\Debug\input_file_reader.mod"\
-	".\Debug\io_3d_vars.mod"\
-	".\Debug\pde.mod"\
-	".\Debug\precision.mod"\
-	".\Debug\share_consts.mod"\
-	".\Debug\share_kry.mod"\
-	".\Debug\sizes.mod"\
-	".\Debug\util_mod.mod"\
-	".\Debug\util_vars.mod"\
-	".\Debug\vector_util_mod.mod"\
-	".\Debug\wavelet_filters_mod.mod"\
-	".\Debug\wlt_trns_mod.mod"\
-	".\Debug\wlt_trns_util_mod.mod"\
-	".\Debug\wlt_trns_vars.mod"\
-	".\Debug\wlt_vars.mod"\
-	
-# End Source File
-# Begin Source File
-
-SOURCE=..\TestCases\Euler_2D\euler_cyl.PARAMS.f90
-# End Source File
-# Begin Source File
-
 SOURCE=..\fft\fft.f90
 DEP_F90_FFT_F=\
 	".\Debug\debug_vars.mod"\
@@ -681,6 +651,35 @@ DEP_F90_SGS_I=\
 	".\Debug\wavelet_filters_vars.mod"\
 	".\Debug\wlt_trns_vars.mod"\
 	
+# End Source File
+# Begin Source File
+
+SOURCE=..\..\branches\shanon\WorkCases\Shanon\shallow_water_2D\shallow_water_2D.f90
+DEP_F90_SHALL=\
+	".\Debug\elliptic_mod.mod"\
+	".\Debug\elliptic_vars.mod"\
+	".\Debug\field.mod"\
+	".\Debug\hyperbolic_solver.mod"\
+	".\Debug\input_file_reader.mod"\
+	".\Debug\io_3d_vars.mod"\
+	".\Debug\pde.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\share_consts.mod"\
+	".\Debug\share_kry.mod"\
+	".\Debug\sizes.mod"\
+	".\Debug\util_mod.mod"\
+	".\Debug\util_vars.mod"\
+	".\Debug\vector_util_mod.mod"\
+	".\Debug\wavelet_filters_mod.mod"\
+	".\Debug\wlt_trns_mod.mod"\
+	".\Debug\wlt_trns_util_mod.mod"\
+	".\Debug\wlt_trns_vars.mod"\
+	".\Debug\wlt_vars.mod"\
+	
+# End Source File
+# Begin Source File
+
+SOURCE=..\..\branches\shanon\WorkCases\Shanon\shallow_water_2D\shallow_water_2D.PARAMS.f90
 # End Source File
 # Begin Source File
 

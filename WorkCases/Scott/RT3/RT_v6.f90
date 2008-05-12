@@ -2892,35 +2892,34 @@ CONTAINS
   k0=3.0_pr
   k1=5.0_pr
 
-IF (myFILT) THEN 
-  KMAX=9999999999999.0_pr!3.0_pr*(Nxyz_init(1)/8.0_pr)*SQRT(3.0_pr)!(Nxyz_init(1)/4.0_pr)*SQRT(3.0_pr)
-  mpow = 0.0_pr!6.0_pr
-!  alph = 1.5_pr/((Nxyz_init(1)/4.0_pr)*1.5_pr)**2!*SQRT(3.0_pr))**2
-  alph = alphcoef*4.0_pr/3.0_pr/(Nxyz_init(1))**2
-  endDiffT = 0.0_pr 
-  tsteps = 0  
-  DIFFcoef = bD_in(1)/Re/Sc
-  mindelt = 999999999.0_pr
-ELSE
-  KMAX=(Nxyz_init(1)/4.0_pr)!*SQRT(3.0_pr)
-  mpow = 6.0_pr
-  alph = 0.0_pr
-  endDiffT = 9999999999.0_pr
-  tsteps = 9999999 
-  DIFFcoef = bD_in(1)/Re/Sc
-  mindelt = 0.001_pr
-END IF
+  IF (myFILT) THEN 
+     KMAX=9999999999999.0_pr!3.0_pr*(Nxyz_init(1)/8.0_pr)*SQRT(3.0_pr)!(Nxyz_init(1)/4.0_pr)*SQRT(3.0_pr)
+     mpow = 0.0_pr!6.0_pr
+     alph = alphcoef*4.0_pr/dim/(Nxyz_init(1))**2
+     endDiffT = 0.0_pr 
+     tsteps = 0  
+     DIFFcoef = bD_in(1)/Re/Sc
+     mindelt = 999999999.0_pr
+  ELSE
+     KMAX=(Nxyz_init(1)/4.0_pr)!*SQRT(3.0_pr)
+     mpow = 6.0_pr
+     alph = 0.0_pr
+     endDiffT = 9999999999.0_pr
+     tsteps = 9999999 
+     DIFFcoef = bD_in(1)/Re/Sc
+     mindelt = 0.001_pr
+  END IF
   IF (initmeth.eq.1) THEN
      CALL randspecf(Nxyz_init,Lxyz_init,k0,k1,KMAX,jiter,u(:,dim+3),nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,DIFFcoef,mindelt,uuY(:,:,:,2:Nspec))
      IF (iter.eq.1) uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1)   &
                       =uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),2)*Ru*(1.0/MW_in(1)-1.0_pr/MW_in(2))+Ru/MW_in(2) !R
   ELSEIF (initmeth.eq.2) THEN
      CALL randspecf(Nxyz_init,Lxyz_init,k0,k1,KMAX,jiter,u(:,1),nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,DIFFcoef,mindelt,uuY(:,:,:,2:Nspec))
-     u(:,1)=u(:,1)*(MW_in(1)-MW_in(2))+MW_in(2)
+     IF (jiter.gt.0) u(:,1)=u(:,1)*(MW_in(1)-MW_in(2))+MW_in(2)
      IF (iter.eq.1) uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1)=uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),2)*(MW_in(1)-MW_in(2))+MW_in(2)
   ELSEIF (initmeth.eq.3) THEN
      CALL randspecf(Nxyz_init,Lxyz_init,k0,k1,KMAX,jiter,u(:,dim+3),nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,DIFFcoef,mindelt,uuY(:,:,:,2:Nspec))
-     u(:,dim+3)=u(:,dim+3)*MW_in(1)
+     IF (jiter.gt.0)u(:,dim+3)=u(:,dim+3)*MW_in(1)
      IF (iter.eq.1) uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1)=uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),2)*MW_in(1)
   ELSEIF (initmeth.eq.4) THEN
      CALL randspecf(Nxyz_init,Lxyz_init,k0,k1,KMAX,jiter,u(:,dim+3),nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,DIFFcoef,mindelt,uuY(:,:,:,2:Nspec))
@@ -2932,23 +2931,27 @@ END IF
                       =Ru/(MW_in(2)-uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),2)*(MW_in(2)-MW_in(1))) !R
      IF (iter.eq.1) Rbar=SUM(1.0_pr/uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1))/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3)  !<1/R>
      IF (iter.eq.1) uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1)=rhobar/uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1)/Rbar  !rho 
-     u(:,1)=rhobar/(Ru/(MW_in(2)-u(:,dim+3)*(MW_in(2)-MW_in(1))))/Rbar  !rho
+     IF (jiter.gt.0)u(:,1)=rhobar/(Ru/(MW_in(2)-u(:,dim+3)*(MW_in(2)-MW_in(1))))/Rbar  !rho
      DO i=1,Nspec-1
         IF (iter.eq.1) uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1+i)=uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1)     &
                        /(1.0_pr-MW_in(2)/MW_in(1)*(1.0_pr-1.0_pr/uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1+i))) !Y
-        u(:,dim+2+i)=u(:,1)/(1.0_pr-MW_in(2)/MW_in(1)*(1.0_pr-1.0_pr/u(:,dim+2+i)))  !rhoY
+        IF (jiter.gt.0)u(:,dim+2+i)=u(:,1)/(1.0_pr-MW_in(2)/MW_in(1)*(1.0_pr-1.0_pr/u(:,dim+2+i)))  !rhoY
      END DO  
   ELSE
      PRINT *,'ERROR with initialization method number: MUST BE 1, 2, 3, 4, or 5... EXITING...'
      STOP
   END IF
 
+  IF (jiter==-1) THEN
+     iter = -1
+  END IF  
+
   gamm0=SUM(gamm(1:Nspec))/REAL(Nspec)
   pbar=KE/Ma**2/gamm0*rhobar
   Tconst=pbar/Ru/rhobar
 
-PRINT *, 'pbar=', pbar
-PRINT *, 'Tbar=', Tconst
+  PRINT *, 'pbar=', pbar
+  PRINT *, 'Tbar=', Tconst
 
   k0=6.0_pr
   ERAT=0.0_pr
@@ -2957,7 +2960,7 @@ PRINT *, 'Tbar=', Tconst
   IF (initmeth.eq.1) THEN
      CALL randspecUY(Nxyz_init,Lxyz_init,k0,KMAX,ERAT,iter,u(:,2:dim+1),nlocal,dim,u(:,1),Ru*Tconst,uuY(:,:,:,1))
      DO i=1,Nspec-1  
-        u(:,dim+2+i) = u(:,dim+2+i)*u(:,1)
+        IF (iter.gt.0) u(:,dim+2+i) = u(:,dim+2+i)*u(:,1)
      END DO
   ELSEIF (initmeth.eq.2) THEN
      CALL randspecUrho(Nxyz_init,Lxyz_init,k0,KMAX,ERAT,iter,u(:,2:dim+1),nlocal,dim,u(:,dim+3),Ru*Tconst,uuY(:,:,:,1))
@@ -2966,7 +2969,7 @@ PRINT *, 'Tbar=', Tconst
   ELSEIF (initmeth.eq.4) THEN
      CALL randspecUY(Nxyz_init,Lxyz_init,k0,KMAX,ERAT,iter,u(:,2:dim+1),nlocal,dim,u(:,1),Ru*Tconst,uuY(:,:,:,1))
      DO i=1,Nspec-1  
-        u(:,dim+2+i) = u(:,1)/(1.0_pr-MW_in(2)/MW_in(1)*(1.0_pr-1.0_pr/u(:,dim+2+i)))
+        IF (iter.gt.0) u(:,dim+2+i) = u(:,1)/(1.0_pr-MW_in(2)/MW_in(1)*(1.0_pr-1.0_pr/u(:,dim+2+i)))
      END DO
   ELSEIF (initmeth.eq.5) THEN
      CALL randspecUXcomp(Nxyz_init,Lxyz_init,k0,KMAX,ERAT,iter,u(:,2:dim+1),nlocal,dim,u(:,dim+2+Nspec),uuY(:,:,:,1),uuY(:,:,:,2:Nspec),pbar)
@@ -2976,30 +2979,30 @@ PRINT *, 'Tbar=', Tconst
   END IF
 
   IF (ALLOCATED(uuY)) DEALLOCATE(uuY)
-  DO i=1,dim
-     u(:,i+1)=u(:,i+1)*u(:,1)
-  END DO
-  DO i=1,nlocal
-     cp=u(i,dim+3)/u(i,1)*(cp_in(1)-cp_in(2))+cp_in(2)
-     R=u(i,dim+3)/u(i,1)*Ru*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+Ru/MW_in(2)
-     IF (initmeth.ne.5) u(i,dim+Nspec+2) = u(i,1)*R*Tconst  
-     u(i,dim+2) = u(i,dim+Nspec+2)*(cp/R-1.0_pr)+0.5_pr*SUM(u(i,2:dim+1)**2)/u(i,1)
-     ! Save pressure at initial condition
-  END DO
+  IF (iter.gt.0) THEN
+     DO i=1,dim
+        u(:,i+1)=u(:,i+1)*u(:,1)
+     END DO
+     DO i=1,nlocal
+        cp=u(i,dim+3)/u(i,1)*(cp_in(1)-cp_in(2))+cp_in(2)
+        R=u(i,dim+3)/u(i,1)*Ru*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+Ru/MW_in(2)
+        IF (initmeth.ne.5) u(i,dim+Nspec+2) = u(i,1)*R*Tconst  
+        u(i,dim+2) = u(i,dim+Nspec+2)*(cp/R-1.0_pr)+0.5_pr*SUM(u(i,2:dim+1)**2)/u(i,1)
+        ! Save pressure at initial condition
+     END DO
+  END IF
 
   WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
 
-  IF (jiter==-1) THEN
-     iter = -1
-  END IF  
 
   MAXRek=0.0_pr
   MINRek=9999999.0_pr
  
-!do i=1,7
-! PRINT *, 'MAXMIN values for variable ',i,': ', MAXVAL(u(:,i)),MINVAL(u(:,i)) 
-!end do
-!pause
+  !do i=1,7
+  !   WRITE(*,'("MAXMIN values for variable ",I5,": ", E12.5,E12.5)') &
+  !                     i, MAXVAL(u(:,i)), MINVAL(u(:,i)) 
+  !end do
+  !pause
 
   END SUBROUTINE user_initial_conditions
 
@@ -4254,8 +4257,6 @@ END IF
           scl_old = 0.0_pr
        END IF
 
-!    PRINT *, 'HERERERERERE'
-!PAUSE   
        floor = 1.e-12_pr
        scl   =1.0_pr
        !
@@ -4332,8 +4333,6 @@ END IF
        startup_init = .FALSE.
        !PRINT *,'TEST scl_old ', scl_old
     END IF ! use default
-!   PRINT *, 'HERERERERE 2'
-!  PAUSE 
   END SUBROUTINE user_scales
 
 SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)

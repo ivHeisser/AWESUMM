@@ -69,6 +69,7 @@ CONTAINS
     END IF
     
     v = 0.0_pr
+    res = 0.0_pr
 
     noclip = 0
     floor_rhs = 1.e-12_pr
@@ -160,6 +161,10 @@ CONTAINS
     IF (wlog) WRITE (6,'("scl_local = ", es21.10)') scl_local
     IF (wlog) WRITE (6,'("absolute tol = ", es21.10," (stopping criteria)")') tolh
 
+    IF(diagnostics_elliptic) THEN
+       PRINT *, 'MIN/MAX(u)=',MINVAL(u), MAXVAL(u), 'MIN/MAX(f)=',MINVAL(f), MAXVAL(f)
+       !PAUSE  'in Linsolve before V-cycle'
+    END IF
 
     DO WHILE ( ANY(error > tolh) .AND. k <= 50 )  !Oleg:  I do not like fixing # of iterations
        IF (wlog) WRITE (6,'("----------------------- V-cycle Iteration ", i3, " (",i1,") -----------------------")') k, repeart_corrections 
@@ -193,12 +198,16 @@ CONTAINS
           
 !!$        IF(diagnostics_elliptic) PRINT *, 'Low pass filtering'
 !!$        CALL local_lowpass_filt(res(1:m,1:ne_local,j-1), j, m, ne_local, 1, ne_local )
-!!$        IF(diagnostics_elliptic) PRINT *, 'j=',j,' ||res||=',SQRT(SUM(SUM(res(1:m,1:ne_local,j-1)**2,DIM=2))/REAL(m*ne_local,pr)), MAXVAL (ABS(res(1:m,1:ne_local,j-1)))
+!!$          IF(diagnostics_elliptic) PRINT *, 'j=',j,' ||res||=',SQRT(SUM(SUM(res(1:m,1:ne_local,j-1)**2,DIM=2))/REAL(m*ne_local,pr)), MAXVAL (ABS(res(1:m,1:ne_local,j-1)))
+!!$          IF(diagnostics_elliptic) PRINT *, 'j=',j, &
+!!$               'res=',res(1:nlocal,1:ne_local,j-1), 'ne_local/nlocal=', ne_local, nlocal
+!!$          PRINT *,'SIZE(res)=',SIZE(res)
           
           CALL wlt_interpolate(res(1:nlocal,1:ne_local,j-1), ne_local,  1, ne_local, j, j-1, nlocal, LOW_ORDER, INTERNAL) !original 
 !!$        CALL wlt_interpolate(res(1:nlocal,1:ne_local,j-1), ne_local,  1, ne_local, j, j-1, nlocal, LOW_ORDER, NORMAL) 
           
-          IF(diagnostics_elliptic) PRINT *, 'after wlt_interpolate() MIN/MAX(res)=', MINVAL(res), MAXVAL(res)
+          IF(diagnostics_elliptic) PRINT *, 'after wlt_interpolate() MIN/MAX(res(:,:,j-1))=', &
+               MINVAL(res(1:nlocal,1:ne_local,j-1)), MAXVAL(res(1:nlocal,1:ne_local,j-1))
           
        END DO
        
@@ -211,6 +220,8 @@ CONTAINS
 !!$     CALL BiCGSTAB (j, m, ne_local, len_bicgstab_coarse, low_order, clip, tol_gmres, v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), Lulocal, Lulocal_diag, SCL=scl_local)
 !!$     CALL Jacoby (v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), j, m, ne_local, len_iter, LOW_ORDER, clip, Lulocal, Lulocal_diag)
        
+       !PRINT *, j, kry_p_coarse, 'm/ne_local=',m, ne_local, LOW_ORDER, clip, v(1:m,1:ne_local,j), res(1:m,1:ne_local,j)
+
        CALL gmres (j, kry_p_coarse, m, ne_local, LOW_ORDER, clip, v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), Lulocal, Lulocal_diag)
        
        
@@ -312,10 +323,19 @@ CONTAINS
        END DO
 
        
+       IF(diagnostics_elliptic) THEN
+          PRINT *, 'MIN/MAX(u)=',MINVAL(u), MAXVAL(u), 'MIN/MAX(f)=',MINVAL(f), MAXVAL(f)
+          !PAUSE  'in Linsolve after V-cycle 1'
+       END IF
+
        IF(multigrid_correction) res(:,:,j_lev-1) = f - RESHAPE(Lulocal (j_lev, u, nlocal, ne_local, HIGH_ORDER), (/m, ne_local/) )
        
        u = u + w1 * v(:,:,jmax) 
 
+       IF(diagnostics_elliptic) THEN
+          PRINT *, 'MIN/MAX(u)=',MINVAL(u), MAXVAL(u), 'MIN/MAX(f)=',MINVAL(f), MAXVAL(f)
+          !PAUSE  'in Linsolve after V-cycle 2'
+       END IF
        
        IF(multigrid_correction) THEN
           res(:,:,j_lev) = f - RESHAPE(Lulocal (j_lev, u, nlocal, ne_local, HIGH_ORDER), (/m, ne_local/) )
@@ -379,17 +399,34 @@ CONTAINS
                SQRT( tmp3/sumdA_global )
        END IF
        
+
+       IF(diagnostics_elliptic) THEN
+          PRINT *, 'MIN/MAX(u)=',MINVAL(u), MAXVAL(u), 'MIN/MAX(f)=',MINVAL(f), MAXVAL(f)
+          !PAUSE  'in Linsolve before exact solver'
+       END IF
+
        !--------- Exact Solver ---------
        
-       IF(diagnostics_elliptic) PRINT *,'Exact iterative Solver'
+       IF(diagnostics_elliptic) PRINT *,'Exact iterative Solver, kry_p=', kry_p
        IF(GMRES_correction .AND. kry_p > 0  )  THEN
           v(:,:,j_lev) = u         
           res(:,:,j_lev-1 ) = res(:,:,j_lev ) 
        END IF
 
+       IF(diagnostics_elliptic) THEN
+          PRINT *, 'MIN/MAX(u)=',MINVAL(u), MAXVAL(u), 'MIN/MAX(f)=',MINVAL(f), MAXVAL(f)
+          !PAUSE  'in Linsolve before GMRES correction 0'
+       END IF
+
        IF( kry_p > 0) THEN
           CALL gmres (j_lev, kry_p, nlocal, ne_local, HIGH_ORDER, clip, u, f, Lulocal, Lulocal_diag)
        END IF
+
+       IF(diagnostics_elliptic) THEN
+          PRINT *, 'MIN/MAX(u)=',MINVAL(u), MAXVAL(u), 'MIN/MAX(f)=',MINVAL(f), MAXVAL(f)
+          !PAUSE  'in Linsolve before GMRES correction 1'
+       END IF
+
 
        res(:,:,j_lev) = f - RESHAPE(Lulocal (j_lev, u, nlocal, ne_local, HIGH_ORDER), (/nlocal, ne_local/) )
 
@@ -408,6 +445,11 @@ CONTAINS
           PRINT *, 'After exact solver: ||res||=', &
                SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), tmp2, &
                SQRT( tmp3/sumdA_global )
+       END IF
+
+       IF(diagnostics_elliptic) THEN
+          PRINT *, 'MIN/MAX(u)=',MINVAL(u), MAXVAL(u), 'MIN/MAX(f)=',MINVAL(f), MAXVAL(f)
+          !PAUSE  'in Linsolve before GMRES correction'
        END IF
 
        IF(GMRES_correction) THEN
@@ -459,6 +501,11 @@ CONTAINS
           CALL parallel_global_sum( INTEGERMAXVAL=repeart_corrections )
 #endif
 
+       END IF
+
+       IF(diagnostics_elliptic) THEN
+          PRINT *, 'MIN/MAX(u)=',MINVAL(u), MAXVAL(u), 'MIN/MAX(f)=',MINVAL(f), MAXVAL(f)
+          !PAUSE  'in Linsolve after GMRES correction'
        END IF
 
        !OLEG: I put this change to stabilize solutoin when f = 0 and initial guess is 0
@@ -578,6 +625,7 @@ CONTAINS
     USE precision
     USE elliptic_vars
     USE util_vars
+    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN)        :: jlev, nlocal, ne_local, len, meth
     INTEGER, DIMENSION(ne_local), INTENT(IN):: clip
@@ -591,6 +639,8 @@ CONTAINS
     REAL (pr) :: minmax_error_scale(0:1) 
     REAL (pr), DIMENSION (nlocal*ne_local) :: diag, p, res, res0, s1, t_local, v
     INTEGER :: iclip
+    REAL(pr) :: tmp1, tmp2, tmp3, sumdA_global
+    LOGICAL :: tmpl
 
     INTERFACE
        FUNCTION Lulocal (jlev, u, nlocal, ne_local, meth)
@@ -623,11 +673,11 @@ CONTAINS
     !END DO
 
     IF(diagnostics_elliptic) PRINT *, 'calling Lulocal_diag() from BiCGSTAB(), meth = ', meth
-    !PRINT *,'MINMAX(f)',MINVAL(f),MAXVAL(f)
-    !PRINT *,'MINMAX(u)',MINVAL(u),MAXVAL(u)
+    PRINT *,'MINMAX(f)',MINVAL(f),MAXVAL(f)
+    PRINT *,'MINMAX(u)',MINVAL(u),MAXVAL(u)
 
     diag = Lulocal_diag(jlev, nlocal, ne_local, meth)
-    !PRINT *, 'MINMAX(diag)=', MINVAL(diag), MAXVAL(diag)
+    PRINT *, 'MINMAX(diag)=', MINVAL(diag), MAXVAL(diag)
 
 
     DO ie=1, ne_local
@@ -637,10 +687,17 @@ CONTAINS
     END DO
 
     res = 0.0_pr
-    !PRINT *, jlev, MINVAL(u), MAXVAL(u), nlocal, ne_local, meth
+    PRINT *, jlev, MINVAL(u), MAXVAL(u), nlocal, ne_local, meth
     res = (f - Lulocal (jlev, u, nlocal, ne_local, meth) )/diag
-    !PRINT *,'MINMAX(res)',MINVAL(res),MAXVAL(res)
+    PRINT *,'MINMAX(res)',MINVAL(res),MAXVAL(res)
     !PAUSE ' in BiCGSTAB after Lcn'
+
+
+    sumdA_global = sumdA
+#ifdef MULTIPROC
+    CALL parallel_global_sum( REAL=sumdA_global )
+#endif
+
 
     res0 = res
 
@@ -661,20 +718,34 @@ CONTAINS
           shift = (ie-1) * nlocal
           !original    error = error + SUM((diag(shift+1:shift+nlocal)*res(shift+1:shift+nlocal))**2*dA)
 !!$        error_scale = MAX( SUM((f(shift+1:shift+nlocal))**2*dA), SUM((diag(shift+1:shift+nlocal)*u(shift+1:shift+nlocal))**2*dA) )
-          error_scale = SUM( u(shift+1:shift+nlocal)**2*dA )/sumdA
+
+          tmp1 = SUM( u(shift+1:shift+nlocal)**2*dA )
+#ifdef MULTIPROC
+          CALL parallel_global_sum( REAL=tmp1 )
+#endif
+          error_scale = tmp1/sumdA_global
+
           !use of optional scaling argument.  Need to ensure since one variable can be exactly zer like in Poiseulle flow
           IF( PRESENT(SCL) ) error_scale = MAX(error_scale, SCL(ie)**2)
           minmax_error_scale(0) = MIN(minmax_error_scale(0),error_scale)
           minmax_error_scale(1) = MAX(minmax_error_scale(1),error_scale)
 !!$        error = error + SUM((diag(shift+1:shift+nlocal)*res(shift+1:shift+nlocal))**2*dA)/ error_scale
           !note res is already normalized by diag, so it measures error in u
-          error = error + SUM(res(shift+1:shift+nlocal)**2*dA)/ error_scale 
+
+          tmp1 = SUM(res(shift+1:shift+nlocal)**2*dA)
+#ifdef MULTIPROC
+          CALL parallel_global_sum( REAL=tmp1 )
+#endif
+          error = error + tmp1/ error_scale 
+
        END DO
        error = SQRT(error/REAL(ne_local))
        !PRINT *,'Using Relative Error'
+
        IF(diagnostics_elliptic) &
             WRITE (6,'("BICGSTAB iteration ",i3,1x," l2 error = ",es11.4," min_error_scale= ",es11.4," max_error_scale= ",es11.4)') &
             i, error, minmax_error_scale
+       !PAUSE
        
        !IF ( ALL( errors(1:ne_local) <= tol * error_scales(1:ne_local) ) .OR. i==len) EXIT
        IF ( error <= tol .OR. i==len) EXIT
@@ -708,7 +779,10 @@ CONTAINS
 
 
        ro = DOT_PRODUCT (res0, res) 
-       !PRINT *,'ro ', ro
+#ifdef MULTIPROC
+       CALL parallel_global_sum( REAL=ro )
+#endif
+       PRINT *,'ro ', ro
 
        !!DO itmp=1,n
        !!   ro = ro + res(itmp) * res0(itmp)
@@ -719,7 +793,7 @@ CONTAINS
        !PRINT *,'b1',b1
 
        p = res + b1 * (p - omega1 * v)
-       !PRINT *,'MINMAX(p)',MINVAL(p),MAXVAL(p)
+       PRINT *,'MINMAX(p)',MINVAL(p),MAXVAL(p)
 
        DO ie=1, ne_local
           shift=(ie-1)*nlocal
@@ -729,22 +803,29 @@ CONTAINS
        END DO
 
        v = Lulocal (jlev, p, nlocal, ne_local, meth)/diag
-       !PRINT *, 'MINMAX(v)=', MINVAL(v), MAXVAL(v)
+       PRINT *, 'MINMAX(v)=', MINVAL(v), MAXVAL(v)
        !PAUSE 'in BiCGSTAB after Lcn'
 
        !**** note if v = 0, then p is null space of operator Lulocal
        !PRINT *,'MINMAX(v)',MINVAL(v),MAXVAL(v)
 
-       alpha = ro / DOT_PRODUCT (res0, v)
-       !PRINT *,'alpha ', alpha
+       tmp1 = DOT_PRODUCT (res0, v)
+#ifdef MULTIPROC
+       CALL parallel_global_sum( REAL=tmp1 )
+#endif
+       alpha = ro / tmp1
+       PRINT *,'alpha ', alpha
 
        s1 = res - alpha * v
-       !PRINT *,'MINMAX(s1)',MINVAL(s1),MAXVAL(s1)
+       PRINT *,'MINMAX(s1)',MINVAL(s1),MAXVAL(s1)
+       PRINT *,'MINMAX(res)',MINVAL(res),MAXVAL(res)
+       PRINT *,'MINMAX(v)',MINVAL(v),MAXVAL(v)
        !PRINT *,'MINMAX(s1(1:nlocal) ', MINVAL(s1(1:nlocal)), MAXVAL(s1(1:nlocal))
        !PRINT *,'MINMAX(s1(nlocal+1:2*nlocal) ', MINVAL(s1(nlocal+1:2*nlocal)), MAXVAL(s1(nlocal+1:2*nlocal))
        !PRINT *,'MINMAX(s1(2*nlocal+1:3*nlocal) ', MINVAL(s1(2*nlocal+1:3*nlocal)), MAXVAL(s1(2*nlocal+1:3*nlocal))
        !PRINT *,'MINMAX(s1(3*nlocal+1:4*nlocal) ', MINVAL(s1(3*nlocal+1:4*nlocal)), MAXVAL(s1(3*nlocal+1:4*nlocal))
        !PRINT *,'MINMAX(s1(4*nlocal+1:5*nlocal) ', MINVAL(s1(4*nlocal+1:5*nlocal)), MAXVAL(s1(4*nlocal+1:5*nlocal))
+       !PAUSE
 
        DO ie=1, ne_local
           shift=(ie-1)*nlocal
@@ -754,17 +835,28 @@ CONTAINS
        END DO
 
        t_local = Lulocal (jlev, s1, nlocal, ne_local, meth)/diag
-       !PRINT *,'MINMAX(t_local)',MINVAL(t_local),MAXVAL(t_local)
+       PRINT *,'MINMAX(t_local)',MINVAL(t_local),MAXVAL(t_local)
+       !PAUSE
 
-       IF(MAXVAL(ABS(t_local)) >= floor) THEN
-          omega1 = DOT_PRODUCT (t_local, s1) / DOT_PRODUCT (t_local, t_local)
+       tmpl = (MAXVAL(ABS(t_local)) >= floor)
+#ifdef MULTIPROC
+       CALL parallel_global_sum( LOGICALOR=tmpl )
+#endif
+       IF (tmpl) THEN
+          tmp1 = DOT_PRODUCT (t_local, s1)
+          tmp2 = DOT_PRODUCT (t_local, t_local)
+#ifdef MULTIPROC
+       CALL parallel_global_sum( REAL=tmp1 )
+       CALL parallel_global_sum( REAL=tmp2 )
+#endif
+          omega1 = tmp1 / tmp2
        ELSE
           omega1 = 0.0_pr
        END IF
-       !PRINT *,'omega1 ',omega1
+       PRINT *,'omega1 ',omega1
 
        u = u + alpha*p + omega1*s1
-       !PRINT *,'MINMAX(u)',MINVAL(u),MAXVAL(u)
+       PRINT *,'MINMAX(u)',MINVAL(u),MAXVAL(u)
        res = s1 - omega1 * t_local
     END DO
 
@@ -826,6 +918,8 @@ CONTAINS
 
     iclip = i_clip(jlev)
 
+    !PRINT *, 'gmres 0: MIN/MAX(psi)=',MINVAL(psi),MAXVAL(psi)
+    !PRINT *,'ne_local=',ne_local,'iclip=',iclip,'clip=',clip
 
     DO ie=1, ne_local
        shift=(ie-1)*nlocal
@@ -833,6 +927,8 @@ CONTAINS
        IF(clip(ie) == 1) psi(shift+1:ie*nlocal)= psi(shift+1:ie*nlocal)-psi(shift+iclip) 
     END DO
     
+    !PRINT *, 'gmres 1: MIN/MAX(psi)=',MINVAL(psi),MAXVAL(psi)
+
     nlocal_global = nlocal
     tmp1 = SUM(psi(:)**2)
     tmp2 = SUM(b_loc(:)**2)
@@ -878,6 +974,7 @@ CONTAINS
 
     res = ( b_loc - Lulocal (jlev, psi, nlocal, ne_local, meth) ) / Lulocal_diag_tmp
 
+    !PRINT *, 'gmres 2: MIN/MAX(psi)=',MINVAL(psi),MAXVAL(psi)
 
 #ifdef DEBUG_GMRES
     !PRINT *, res
@@ -968,7 +1065,7 @@ CONTAINS
     !PRINT *,'gmres before DGLES kryh, info', kryh, info
     PRINT *,'    gmres before DGLES hess ', hess
     PRINT *,'    gmres before DGLES e1 ', e1
-    PRINT *,'    gmres before DGLES work ', par_rank, MINVAL(work), MAXVAL(work)
+    !PRINT *,'    gmres before DGLES work ', par_rank, MINVAL(work), MAXVAL(work)
 #endif
 
     
@@ -982,13 +1079,16 @@ CONTAINS
 
 
     IF (info /=0) WRITE (6,'(i3)') info
+    !PRINT *, 'gmres 3: MIN/MAX(psi)=',MINVAL(psi),MAXVAL(psi)
     psi = psi + MATMUL (v(:,1:kryh), e1(1:kryh))  
+    !PRINT *, 'gmres 4: MIN/MAX(psi)=',MINVAL(psi),MAXVAL(psi)
     
     DO ie=1, ne_local
        shift=(ie-1)*nlocal
        !clipping the solution for ie variable
        IF(clip(ie) == 1) psi(shift+1:ie*nlocal)= psi(shift+1:ie*nlocal)-psi(shift+iclip) 
     END DO
+    !PRINT *, 'gmres 5: MIN/MAX(psi)=',MINVAL(psi),MAXVAL(psi)
 
   END SUBROUTINE gmres
 #ifdef DEBUG_GMRES

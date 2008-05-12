@@ -15,6 +15,7 @@ CONTAINS
 !--Begin Krylov time step subroutines
 !--************************************************************************
 SUBROUTINE kry_time_step (u, p,  nwlt_in, ddt, t_local)
+  USE parallel
   IMPLICIT NONE
   
   INTEGER, INTENT (IN) :: nwlt_in
@@ -35,6 +36,7 @@ SUBROUTINE kry_time_step (u, p,  nwlt_in, ddt, t_local)
   INTEGER, PARAMETER :: meth = 1
   LOGICAL                                      :: ireturn
   LOGICAL, PARAMETER                           :: l2=.TRUE.
+  REAL(pr) :: tmp1, tmp2, tmp3
 
   told = t_local
   nttl = nwlt_in*n_integrated
@@ -46,16 +48,27 @@ SUBROUTINE kry_time_step (u, p,  nwlt_in, ddt, t_local)
   n = nttl
   ne = n_integrated
   ng = nttl/ne
-  mod_Ub = SQRT (DOT_PRODUCT (u_prev_timestep, u_prev_timestep))
 
+  mod_Ub = DOT_PRODUCT (u_prev_timestep, u_prev_timestep)
+#ifdef MULTIPROC
+  CALL parallel_global_sum( REAL=mod_Ub )
+#endif
+  mod_Ub = SQRT (mod_Ub)
+  
+  
   !--Generate orthonormal basis for Krylov subspace v and approximate operator h
   rhs_U = Kry_rhs (u_prev_timestep,p)
- !rhs of the equation
-  mod_rhs_U = SQRT (DOT_PRODUCT (rhs_U, rhs_U)) 
-
- !routine arnoldi calls Drhs()
+  !rhs of the equation
+  mod_rhs_U = DOT_PRODUCT (rhs_U, rhs_U)
+#ifdef MULTIPROC
+  CALL parallel_global_sum( REAL=mod_rhs_U )
+  IF (par_size.GT.1) PRINT *, '!!!   WARNING - kry_time_step is not parallel   !!!'
+#endif
+  mod_rhs_U = SQRT (mod_rhs_U)
+  
+  !routine arnoldi calls Drhs()
   CALL arnoldi (kry_l, rhs_U, mod_rhs_U, v, hess)  
-
+  
   m = 1	
   ireturn = .TRUE.			
   DO WHILE (ireturn)
