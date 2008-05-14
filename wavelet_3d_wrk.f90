@@ -3415,7 +3415,7 @@ CONTAINS
 !!$    min_ug = 0.0_pr; min_us = 0.0_pr
 !!$    max_rm= 0.0_pr; max_ra= 0.0_pr; min_rm= 0.0_pr; min_ra= 0.0_pr;
 
-    PRINT *,'inside c_wlt_trns_aux'
+!!$    PRINT *,'inside c_wlt_trns_aux'
     !PRINT *, wgh_updt
     !STOP '-----aa----'
 
@@ -3437,7 +3437,7 @@ CONTAINS
              ixyz2 = ixyz(idim)  !save the value from nlvxyz_odd(idim,idim,i) to use below
              ixyz(idim)=nlvxyz_odd(4,idim,i)!ix_odd the point in wrk ( in the curent direction idim)
 
-             PRINT *, 'trns odd  bfr', ixyz, wrk(ixyz(1),ixyz(2),ixyz(3))
+!!$             PRINT *, 'trns odd  bfr', ixyz, wrk(ixyz(1),ixyz(2),ixyz(3))
              ! that we will do predict for
              ix_l=nlvxyz_odd(5,idim,i) 
              ix_h=nlvxyz_odd(6,idim,i)
@@ -3451,7 +3451,7 @@ CONTAINS
                 ixyzp(idim) = (ixyz2+ixpm)*2**(j_lev-j)
                 ixyzp(idim) = (1-prd(idim))*ixyzp(idim)+prd(idim)*MOD(ixyzp(idim)+9*nxyz(idim),nxyz(idim))
                 c_predict = c_predict + wgh_prdct(ixpm,ixyz(idim),j,wlt_fmly,trnsf_type,idim) * wrk(ixyzp(1),ixyzp(2),ixyzp(3))
-                PRINT *, '  GET ',ixyzp(1),ixyzp(2),ixyzp(3), wrk(ixyzp(1),ixyzp(2),ixyzp(3))
+!!$                PRINT *, '  GET ',ixyzp(1),ixyzp(2),ixyzp(3), wrk(ixyzp(1),ixyzp(2),ixyzp(3))
 
                 
 !!$                max_ra = MAX(max_ra,wrk(ixyzp(1),ixyzp(2),ixyzp(3)))
@@ -3466,7 +3466,8 @@ CONTAINS
 !!$             IF (min_ug > wrk(ixyz(1),ixyz(2),ixyz(3))) min_ug = wrk(ixyz(1),ixyz(2),ixyz(3))
 !!$             IF (max_ug < wrk(ixyz(1),ixyz(2),ixyz(3))) max_ug = wrk(ixyz(1),ixyz(2),ixyz(3))
 
-             PRINT *, 'trns odd aftr', ixyz,  wrk(ixyz(1),ixyz(2),ixyz(3)) !,c_predict
+!!$             PRINT *, 'trns odd aftr', ixyz,  wrk(ixyz(1),ixyz(2),ixyz(3)) !,c_predict
+!!$             PRINT *, ' '
           END DO
           !$OMP END PARALLEL DO
           !!CALL CPU_TIME (t1)
@@ -3481,7 +3482,7 @@ CONTAINS
              ixyz2 = ixyz(idim)  !save the value from nlvxyz_even(idim,idim,i) to use below
              ixyz(idim)=nlvxyz_even(4,idim,i)!ix_even the point in wrk ( in the curent direction idim)
              ! that we will do update for
-             PRINT *, 'trns even  bfr', ixyz, wrk(ixyz(1),ixyz(2),ixyz(3))
+!!$             PRINT *, 'trns even  bfr', ixyz, wrk(ixyz(1),ixyz(2),ixyz(3))
              ix_l=nlvxyz_even(5,idim,i)
              ix_h=nlvxyz_even(6,idim,i)
              c_predict = 0.0_pr
@@ -3490,7 +3491,7 @@ CONTAINS
                 ixyzp(idim) = (2*(ixyz2+ixpm)+1)*2**(j_lev-1-j)
                 ixyzp(idim) = (1-prd(idim))*ixyzp(idim)+prd(idim)*MOD(ixyzp(idim)+9*nxyz(idim),nxyz(idim))
                 c_predict = c_predict + wgh_updt(ixpm,ixyz(idim),j,wlt_fmly,trnsf_type,idim) * wrk(ixyzp(1),ixyzp(2),ixyzp(3))
-                PRINT *, '  GET ',ixyzp(1),ixyzp(2),ixyzp(3), wrk(ixyzp(1),ixyzp(2),ixyzp(3))
+!!$                PRINT *, '  GET ',ixyzp(1),ixyzp(2),ixyzp(3), wrk(ixyzp(1),ixyzp(2),ixyzp(3))
 
 !!$                max_ra = MAX(max_ra,wrk(ixyzp(1),ixyzp(2),ixyzp(3)))
 !!$                min_ra = MIN(min_ra,wrk(ixyzp(1),ixyzp(2),ixyzp(3)))
@@ -3505,7 +3506,8 @@ CONTAINS
 !!$             IF (min_us > wrk(ixyz(1),ixyz(2),ixyz(3))) min_us = wrk(ixyz(1),ixyz(2),ixyz(3))
 !!$             IF (max_us < wrk(ixyz(1),ixyz(2),ixyz(3))) max_us = wrk(ixyz(1),ixyz(2),ixyz(3))
 
-             PRINT *, 'trns even aftr', ixyz, wrk(ixyz(1),ixyz(2),ixyz(3)) !, c_predict
+!!$             PRINT *, 'trns even aftr', ixyz, wrk(ixyz(1),ixyz(2),ixyz(3)) !, c_predict
+!!$             PRINT *, ' '
           END DO
           !$OMP END PARALLEL DO
           !!CALL CPU_TIME (t1)
@@ -3874,7 +3876,7 @@ CONTAINS
     INTEGER :: ishift,jmin,jmax
     INTEGER :: ii ! component being worked on
 
-    PRINT *,'j_in/j_out=',j_in, j_out,'nlocal=',nlocal
+!!$    PRINT *,'j_in/j_out=',j_in, j_out,'nlocal=',nlocal
 
     DO ii = mn_var,mx_var
        ibch = 0
@@ -3893,7 +3895,7 @@ CONTAINS
        jmin = MIN(j_in,j_out)
        jmax = MAX(j_in,j_out)
 
-       PRINT *,'1: MIN/MAXVAL(u)=', MINVAL(wrk), MAXVAL(wrk)
+!!$       PRINT *,'1: MIN/MAXVAL(u)=', MINVAL(wrk), MAXVAL(wrk)
 
        !
        !---------- forward transform -----------------------------
@@ -3905,7 +3907,7 @@ CONTAINS
                n_prdct , n_updt , wgh_prdct, wgh_updt, wlt_fmly, trnsf_type,  wrk ,jd, prd, WLT_TRNS_FWD )
        END DO
 
-       PRINT *,'2: MIN/MAXVAL(u)=', MINVAL(wrk), MAXVAL(wrk)
+!!$       PRINT *,'2: MIN/MAXVAL(u)=', MINVAL(wrk), MAXVAL(wrk)
        !
        !----------------  inverse transform ----------------------
        !
@@ -3916,7 +3918,7 @@ CONTAINS
                n_prdct , n_updt , wgh_prdct, wgh_updt, wlt_fmly, trnsf_type,  wrk ,jd, prd, WLT_TRNS_INV )
        END DO
 
-       PRINT *,'3: MIN/MAXVAL(u)=', MINVAL(wrk), MAXVAL(wrk)
+!!$       PRINT *,'3: MIN/MAXVAL(u)=', MINVAL(wrk), MAXVAL(wrk)
 
        DO i=1,lv_intrnl(j_out)
           u(i,ii) = wrk(indx(i,1),indx(i,2),indx(i,3)) 
@@ -3942,8 +3944,8 @@ CONTAINS
        !**************************************************************************
     END DO
 
-    PRINT *,'3.5: MIN/MAXVAL(u)=', MINVAL(u), MAXVAL(u)
-    PAUSE 'leaving wlt_interpolate'
+!!$    PRINT *,'3.5: MIN/MAXVAL(u)=', MINVAL(u), MAXVAL(u)
+!!$    PAUSE 'leaving wlt_interpolate'
 
   END SUBROUTINE wlt_interpolate
 

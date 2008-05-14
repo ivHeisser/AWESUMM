@@ -107,7 +107,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:nwlt_in,ie), INTENT (INOUT) :: u_in
     REAL (pr), DIMENSION (1:nwlt_out,ie), INTENT (INOUT) :: u_out
     REAL (pr), DIMENSION (1:nwlt_out,ie) :: u_tmp
-    INTEGER :: i, n_var_trns, trnsf_type
+    INTEGER :: i, n_var_trns
     INTEGER, DIMENSION(ie) :: i_var_trns
     LOGICAL :: var_mask(n_var)
 
@@ -126,14 +126,6 @@ CONTAINS
     
     
 #ifdef MULTIPROC
-!!$    ! add nodes which are required for the transform inside the current processor
-!!$    ! (some of these nodes may belong to other processors)
-!!$    DO trnsf_type =0, 0
-!!$       ! --- WARNING ---
-!!$       ! do we have to call it for all transform types ?
-!!$       ! --- WARNING ---
-!!$       CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)!, TEST=.TRUE.)!, par_rank, par_rank)
-!!$    END DO
     var_mask = .FALSE.
     var_mask(1:n_var_trns) = .TRUE.
     ! request the required nodes from lists already created in init_DB or adapt_grid
@@ -143,7 +135,7 @@ CONTAINS
 #endif
 
 
-    CALL wlt_trns_DB (u_tmp(:,1:n_var_trns), nwlt_out, 1, n_var_trns, j_lev_out, wlt_fmly, flag, .FALSE.) !modify later with flag write_DB ....
+    CALL wlt_trns_DB (u_tmp(:,1:n_var_trns), nwlt_out, 1, n_var_trns, j_lev_out, wlt_fmly, NORMAL, flag, .FALSE.)
     DO i=1,n_var_trns
        u_out(:,i_var_trns(i)) = u_tmp(:,i)
     END DO
@@ -177,8 +169,9 @@ CONTAINS
     INTEGER, INTENT(IN) :: mn_var,mx_var, ie
     REAL (pr), DIMENSION (1:nwlt,ie), INTENT (INOUT) :: u
     INTEGER :: i
+    INTEGER, PARAMETER :: trnsf_type = NORMAL
 
-    CALL wlt_trns_DB (u(1:nwlt,mn_var:mx_var), nwlt, mn_var, mx_var, j_lev, wlt_fmly, flag, .TRUE.)
+    CALL wlt_trns_DB (u(1:nwlt,mn_var:mx_var), nwlt, mn_var, mx_var, j_lev, wlt_fmly, trnsf_type, flag, .TRUE.)
     
   END SUBROUTINE c_wlt_trns
 
@@ -519,8 +512,8 @@ CONTAINS
 
   !
   !**************************************************************************
-  ! trnsf_type = 0 - regular transform
-  ! trnsf_type = 1 - internal transform and along boundaries  
+  ! trnsf_type = 0 = NORMAL - regular transform
+  ! trnsf_type = 1 = INTERNAL - internal transform and along boundaries  
   !
   SUBROUTINE wlt_interpolate(u_local, ie,  mn_var,mx_var, j_in, j_out, nlocal, wlt_fmly, trnsf_type)
     USE precision
@@ -534,14 +527,15 @@ CONTAINS
     INTEGER , DIMENSION(6)::  ibch
     INTEGER :: i,j
     INTEGER :: ibndr
-    INTEGER :: ishift,jmin,jmax
+    INTEGER :: ishift,jmin
     INTEGER :: ii ! component being worked on
     LOGICAL :: var_mask(n_var)
 
-    PRINT *, 'j_in/j_out=',j_in, j_out,'nlocal=',nlocal
+!!$    PRINT *, 'j_in/j_out=',j_in, j_out,'nlocal=',nlocal
     !PAUSE '1 in wlt_interpolate'
 
-
+    jmin = MIN (j_in, j_out)
+    
 !!!!!!!Need to make vector operation
     DO i = 1,ie
        
@@ -565,20 +559,88 @@ CONTAINS
        CALL request_known_list (var_mask, ie, list_sig, j_in)
 #endif
 
-       PRINT *,'1: MIN/MAXVAL(u)=', MINVAL(u_local), MAXVAL(u_local)
+!!$       PRINT *,'1: MIN/MAXVAL(u)=', MINVAL(u_local), MAXVAL(u_local)
 
-       CALL wlt_trns_DB (u_local(1:Nwlt_lev(j_in,1),i), Nwlt_lev(j_in,1), i, i, j_in, wlt_fmly, WLT_TRNS_FWD, .FALSE.)
-       PRINT *,'2: MIN/MAXVAL(u)=', MINVAL(u_local), MAXVAL(u_local)
+       DO j = j_in, jmin+1, -1
+          CALL wlt_trns_aux_DB (j, i, i, wlt_fmly, trnsf_type, list_sig, WLT_TRNS_FWD)
+       END DO
+       CALL  read_DB (u_local(1:Nwlt_lev(j_in,1),i), Nwlt_lev(j_in,1), i, i, j_in)
+       !CALL wlt_trns_DB (u_local(1:Nwlt_lev(j_in,1),i), Nwlt_lev(j_in,1), i, i, j_in, wlt_fmly, trnsf_type, WLT_TRNS_FWD, .FALSE.)
 
-       CALL wlt_trns_DB (u_local(1:Nwlt_lev(j_out,1),i), Nwlt_lev(j_out,1), i, i, j_out, wlt_fmly, WLT_TRNS_INV, .FALSE.)
-       PRINT *,'3: MIN/MAXVAL(u)=', MINVAL(u_local), MAXVAL(u_local)
+!!$       PRINT *,'2: MIN/MAXVAL(u)=', MINVAL(u_local), MAXVAL(u_local)
+
+       DO j = jmin+1, j_out
+          CALL wlt_trns_aux_DB (j, i, i, wlt_fmly, trnsf_type, list_sig, WLT_TRNS_INV)
+       END DO
+       CALL  read_DB (u_local(1:Nwlt_lev(j_out,1),i), Nwlt_lev(j_out,1), i, i, j_out)
+       !CALL wlt_trns_DB (u_local(1:Nwlt_lev(j_out,1),i), Nwlt_lev(j_out,1), i, i, j_out, wlt_fmly, trnsf_type, WLT_TRNS_INV, .FALSE.)
+
+!!$       PRINT *,'3: MIN/MAXVAL(u)=', MINVAL(u_local), MAXVAL(u_local)
        !PAUSE '3 in wlt_interpolate'
+       !FORMAT wlt_trns_DB (ulocal, nlocal, ilow, ihigh, j_in, wlt_fmly, trnsf_type, flag, update_db_from_u)
     END DO
 
-    PAUSE 'leaving wlt_interpolate'
+!!$    PAUSE 'leaving wlt_interpolate'
     
   END SUBROUTINE wlt_interpolate
   
+!!$  SUBROUTINE wlt_interpolate(u_local, ie,  mn_var,mx_var, j_in, j_out, nlocal, wlt_fmly, trnsf_type)
+!!$    USE precision
+!!$    USE sizes
+!!$    USE share_consts
+!!$    USE db_tree
+!!$    USE pde            ! n_var
+!!$    IMPLICIT NONE
+!!$    INTEGER, INTENT(IN) :: nlocal, j_in, j_out, wlt_fmly, trnsf_type,ie, mn_var,mx_var
+!!$    REAL (pr), DIMENSION (1:nlocal,ie), INTENT (INOUT) :: u_local
+!!$    INTEGER , DIMENSION(6)::  ibch
+!!$    INTEGER :: i,j
+!!$    INTEGER :: ibndr
+!!$    INTEGER :: ishift,jmin,jmax
+!!$    INTEGER :: ii ! component being worked on
+!!$    LOGICAL :: var_mask(n_var)
+!!$
+!!$    PRINT *, 'j_in/j_out=',j_in, j_out,'nlocal=',nlocal
+!!$    !PAUSE '1 in wlt_interpolate'
+!!$
+!!$
+!!$!!!!!!!Need to make vector operation
+!!$    DO i = 1,ie
+!!$       
+!!$#ifdef MULTIPROC
+!!$       var_mask = .FALSE.
+!!$       var_mask(i) = .TRUE.
+!!$#endif
+!!$
+!!$
+!!$       IF(j_out > j_in) THEN
+!!$          CALL  write_DB (0.0_pr*u_local(1:Nwlt_lev(j_out,1),i), Nwlt_lev(j_out,1), i, i, j_out)
+!!$#ifdef MULTIPROC
+!!$          CALL request_known_list (var_mask, ie, list_sig, j_out)
+!!$#endif
+!!$       END IF
+!!$       !PAUSE '2 in wlt_interpolate'
+!!$       
+!!$       ! taken from inside wlt_trns_DB (and setting update_db_from_u flag to FALSE)
+!!$       CALL write_DB (u_local(1:Nwlt_lev(j_in,1),i), Nwlt_lev(j_in,1), i, i, j_in)
+!!$#ifdef MULTIPROC
+!!$       CALL request_known_list (var_mask, ie, list_sig, j_in)
+!!$#endif
+!!$
+!!$       PRINT *,'1: MIN/MAXVAL(u)=', MINVAL(u_local), MAXVAL(u_local)
+!!$
+!!$       CALL wlt_trns_DB (u_local(1:Nwlt_lev(j_in,1),i), Nwlt_lev(j_in,1), i, i, j_in, wlt_fmly, trnsf_type, WLT_TRNS_FWD, .FALSE.)
+!!$       PRINT *,'2: MIN/MAXVAL(u)=', MINVAL(u_local), MAXVAL(u_local)
+!!$
+!!$       CALL wlt_trns_DB (u_local(1:Nwlt_lev(j_out,1),i), Nwlt_lev(j_out,1), i, i, j_out, wlt_fmly, trnsf_type, WLT_TRNS_INV, .FALSE.)
+!!$       PRINT *,'3: MIN/MAXVAL(u)=', MINVAL(u_local), MAXVAL(u_local)
+!!$       !PAUSE '3 in wlt_interpolate'
+!!$    END DO
+!!$
+!!$    PAUSE 'leaving wlt_interpolate'
+!!$    
+!!$  END SUBROUTINE wlt_interpolate
+!!$  
 
   !**************************************************************************
   ! Version of  wavelet transform used to do an inverse transform 
@@ -992,7 +1054,7 @@ CONTAINS
     
     DO i = 1,n_var !modify later with flag write_DB ....
        IF( mask(i) ) THEN
-          CALL wlt_trns_DB (u(:,n_var_index(i)), nwlt, i, i, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_NOT_UPDATE_DB_FROM_U)
+          CALL wlt_trns_DB (u(:,n_var_index(i)), nwlt, i, i, j_lev, HIGH_ORDER, NORMAL, WLT_TRNS_INV, DO_NOT_UPDATE_DB_FROM_U)
        END IF
     END DO
     
@@ -1335,7 +1397,7 @@ CONTAINS
        
        DO i = 1,n_var !modify later with flag write_DB ....
           IF( mask(i) ) THEN
-             CALL wlt_trns_DB (u(:,n_var_index(i)), nwlt_local, i, i, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_NOT_UPDATE_DB_FROM_U)
+             CALL wlt_trns_DB (u(:,n_var_index(i)), nwlt_local, i, i, j_lev, HIGH_ORDER, NORMAL, WLT_TRNS_INV, DO_NOT_UPDATE_DB_FROM_U)
           END IF
        END DO
     

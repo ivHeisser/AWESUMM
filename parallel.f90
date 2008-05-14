@@ -1217,7 +1217,7 @@ CONTAINS
     proc_to_tree = -1
     bin_limits = 0
     
-    CALL parallel_subdivide_bin( dim, 0, par_size-1, bin_limits, proc_to_tree_len, proc_to_tree, VERB=do_verb )
+    CALL parallel_subdivide_bin( dim, 0, par_size-1, bin_limits, proc_to_tree_len, proc_to_tree) !, VERB=do_verb )
     
     IF (do_verb) THEN
        xlen = mxyz(dim)*2**(j_tree_root-1) + 1 - prd(dim) ! length in x-direstion
