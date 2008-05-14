@@ -98,6 +98,7 @@ MODULE db_tree
        weights_DB,             &
        wlt_diff_DB,            &
        wlt_trns_DB,            &
+       wlt_trns_aux_DB,        &
        write_DB,               &
        zone_wlt_DB,            &
        is_ok,                  & ! tests if node pointer is valid
@@ -406,6 +407,8 @@ CONTAINS
           END DO
        END DO
     END IF
+    
+    
     !----------------- setup weights for derivatives
     !    lh_diff(meth,diff(1/2),low_limit/high_limit(0/1),j,ix_idim,idim)
     
@@ -1198,7 +1201,7 @@ CONTAINS
                                id = 0
                             END IF
                             CALL DB_set_id_by_pointer ( c_pointer, id )
-                            PRINT *, 'set ID to',id,' at',ixyz
+                            !PRINT *, 'set ID to',id,' at',ixyz
                          END IF
                       END IF
                       
@@ -2142,23 +2145,22 @@ CONTAINS
   !*          SUBROUTINES for wavelet transform                      *
   !*******************************************************************
 
-  SUBROUTINE wlt_trns_DB (ulocal, nlocal, ilow, ihigh, j_in, wlt_fmly, flag, update_db_from_u)
+  SUBROUTINE wlt_trns_DB (ulocal, nlocal, ilow, ihigh, j_in, wlt_fmly, trnsf_type, flag, update_db_from_u)
     USE precision
     USE wlt_vars
     USE parallel
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nlocal, ilow, ihigh, j_in, wlt_fmly, flag
+    INTEGER, INTENT (IN) :: nlocal, ilow, ihigh, j_in, wlt_fmly, &
+         trnsf_type, &       ! NORMAL/INTERNAL transform, internal does not include boundary points
+         flag
     LOGICAL, INTENT (IN) :: update_db_from_u
     REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1), INTENT (INOUT) :: ulocal
     INTEGER  :: j
-    INTEGER  :: trnsf_type
     !!INTEGER :: step_in
     INTEGER, DIMENSION(2*dim)::  ibch
 
 !!$    IF (par_rank.EQ.0) PRINT *, 'lh_wlt=',lh_wlt; CALL parallel_finalize; STOP
 
-
-    trnsf_type = 0 !internal(1)/external (0) wavelet transform, internal does not include boundary points.
     ibch(1:2*dim) = 0
     IF(trnsf_type == 1) ibch(1:2*dim) = ibc(1:2*dim)
     !!step_in = 2**(j_mx - j_in)
@@ -2193,12 +2195,20 @@ CONTAINS
 #elif defined TREE_NODE_POINTER_STYLE_F
     TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
 #endif
-
-    INTEGER  :: ii, jj, ixpm, id
+    
+    INTEGER  :: ii, jj, ixpm, id, i_p_face(0:dim), face(dim)
     INTEGER  :: wlt_type, face_type, proc, proc_l_, proc_h_
     INTEGER :: idim, step_lev, step, step2
     INTEGER, DIMENSION(2*dim)::  ibch
     
+    ! this is to be moved outside ------
+    i_p_face(0) = 1
+    DO idim=1,dim
+       i_p_face(idim) = i_p_face(idim-1)*3
+    END DO
+    ! this is to be moved outside ------
+
+
     proc_l_ = 0; proc_h_ = par_size-1
     IF (PRESENT(proc_l)) THEN
        proc_l_ = proc_l
@@ -2210,6 +2220,7 @@ CONTAINS
     step_lev = 2**(j_mx - j_lev)
     step  = 2**(j_mx-j)
     step2 = 2*step
+!!$    PRINT *, 'in wlt_trns_aux_DB: ibch=',ibch(1:2*dim)
 
     IF (flag > 0) THEN       ! forward transform
        DO idim = 1,dim ! transform along idim direction
@@ -2228,6 +2239,7 @@ CONTAINS
                                CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                                ixyz1_DB = ixyz_DB
                                CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
+!!$                               PRINT *, 'trns odd  bfr', ixyz_DB/2**(j_mx-j_lev), c_predict
                                
                                i_l(idim) = lh_wlt(low_limit, predict_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
                                i_h(idim) = lh_wlt(high_limit,predict_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
@@ -2240,6 +2252,7 @@ CONTAINS
                                   
                                   CALL DB_get_function_by_jmax_coordinates(ixyz1_DB,ilow, ihigh, dc_predict) ! 0 if node not present
 !!$                               IF (par_rank.EQ.0) PRINT *, '  $$1', ixyz1_DB, dc_predict(1)
+!!$                                  PRINT *, '  GET ',ixyz1_DB/2**(j_mx-j_lev), dc_predict
                                   
                                   c_predict(:) = c_predict(:) &
                                        - wgh_DB(ixpm,ixyz_DB(idim),j,wlt_fmly,trnsf_type,idim) * dc_predict(:) 
@@ -2247,7 +2260,8 @@ CONTAINS
                                c_predict(:) = 0.5_pr*c_predict(:)
                                CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
 !!$                            IF (par_rank.EQ.0) PRINT *, '  $$1', 'set to',c_predict
-                               
+!!$                               PRINT *, 'trns odd aftr', ixyz_DB/2**(j_mx-j_lev), c_predict
+!!$                               PRINT *, ' '
 #ifdef TREE_NODE_POINTER_STYLE_C
                                CALL DB_get_next_type_level_node (proc, wlt_type, jj, face_type, c_pointer, c_pointer1, list)
                                c_pointer = c_pointer1
@@ -2267,47 +2281,62 @@ CONTAINS
           !****** UPDATE STAGE ****** 
           update: DO jj = 1,j ! need to change to 1,j inneweer version
              DO wlt_type = MIN(jj-1,1),2**dim-1
-                DO face_type = 0, 3**dim - 1
-                   DO proc = proc_l_, proc_h_ !0, par_size-1
-                      ixyz_wlt_DB(:) = MAX(0,jj+1-j)*IBITS(wlt_type,ivec(:)-1,1) ! points on levels coarser thatn j are of 0 type
-                      CALL DB_get_initial_type_level_node (proc, wlt_type, jj, face_type, ii, c_pointer, list)   
-                      IF(ixyz_wlt_DB(idim) == 0 .AND. ii > 0) THEN ! even points in idim-direction
-                         
-                         DO WHILE (is_ok(c_pointer))
-                            
-                            CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
-                            ixyz1_DB = ixyz_DB
-                            CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
+                ixyz_wlt_DB(:) = MAX(0,jj+1-j)*IBITS(wlt_type,ivec(:)-1,1) ! points on levels coarser thatn j are of 0 type
+!!$                PRINT *, 'wlt_type/ixyz_wlt_DB=',wlt_type, ixyz_wlt_DB(:)
 
-                            i_l(idim) = lh_wlt(low_limit, update_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
-                            i_h(idim) = lh_wlt(high_limit,update_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
+                IF (ixyz_wlt_DB(idim) == 0) THEN                           ! even points in idim-direction
+                   DO face_type = 0, 3**dim - 1
+                      face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+!!$                      PRINT *, 'face_type=', face_type,'face=', face
+                      
+                      IF ( (face(idim).EQ.-1.AND.ibch(2*idim-1).EQ.1).OR. &     ! left algebraic bc, skips points
+                           (face(idim).EQ.1.AND.ibch(2*idim).EQ.1) ) CYCLE      ! right ...
+
+                      DO proc = proc_l_, proc_h_ !0, par_size-1
+                         CALL DB_get_initial_type_level_node (proc, wlt_type, jj, face_type, ii, c_pointer, list)   
+                         IF (ii > 0) THEN
+
+                            DO WHILE (is_ok(c_pointer))
+
+                               CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
+                               ixyz1_DB = ixyz_DB
+                               CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
+!!$                               PRINT *, 'trns even  bfr', ixyz_DB/2**(j_mx-j_lev), c_predict
+
+                               i_l(idim) = lh_wlt(low_limit, update_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
+                               i_h(idim) = lh_wlt(high_limit,update_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
 
 !!$                            IF (par_rank.EQ.0) PRINT *,'   $2',ixyz_DB,c_predict(1), i_l(idim), i_h(idim)
 
-                            DO ixpm = i_l(idim),i_h(idim)
-                               ixyz1_DB(idim) = ixpm * step2 + ixyz_DB(idim) + step
-                               ixyz1_DB(idim) = (1-prd_DB(idim))*ixyz1_DB(idim) + prd_DB(idim)*MOD(ixyz1_DB(idim)+9*nxyz_DB(idim),nxyz_DB(idim))
+                               DO ixpm = i_l(idim),i_h(idim)
+                                  ixyz1_DB(idim) = ixpm * step2 + ixyz_DB(idim) + step
+                                  ixyz1_DB(idim) = (1-prd_DB(idim))*ixyz1_DB(idim) + prd_DB(idim)*MOD(ixyz1_DB(idim)+9*nxyz_DB(idim),nxyz_DB(idim))
 
-                               CALL DB_get_function_by_jmax_coordinates(ixyz1_DB,ilow, ihigh, dc_predict ) ! 0 if node not present
+                                  CALL DB_get_function_by_jmax_coordinates(ixyz1_DB,ilow, ihigh, dc_predict ) ! 0 if node not present
 !!$                               IF (par_rank.EQ.0) PRINT *,'     $2',ixyz1_DB,dc_predict(1)
-                               
-                               c_predict(:) = c_predict(:) &
-                                    + wgh_DB(ixpm,ixyz_DB(idim),j,wlt_fmly,trnsf_type,idim) * dc_predict(:) 
-                            END DO
-                            CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
+!!$                                  PRINT *, '  GET ',ixyz1_DB/2**(j_mx-j_lev), dc_predict
+
+                                  c_predict(:) = c_predict(:) &
+                                       + wgh_DB(ixpm,ixyz_DB(idim),j,wlt_fmly,trnsf_type,idim) * dc_predict(:) 
+                               END DO
+                               CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
 !!$                               IF (par_rank.EQ.0) PRINT *,'     $2', 'set to',c_predict(1)
-                            
+
 #ifdef TREE_NODE_POINTER_STYLE_C
-                            CALL DB_get_next_type_level_node (proc, wlt_type, jj, face_type, c_pointer, c_pointer1, list)
-                            c_pointer = c_pointer1
+                               CALL DB_get_next_type_level_node (proc, wlt_type, jj, face_type, c_pointer, c_pointer1, list)
+                               c_pointer = c_pointer1
 #elif defined TREE_NODE_POINTER_STYLE_F
-                            CALL DB_get_next_type_level_node (c_pointer)
+                               CALL DB_get_next_type_level_node (c_pointer)
 #endif
-                         END DO
-                         
-                      END IF
+!!$                               PRINT *, 'trns even aftr', ixyz_DB/2**(j_mx-j_lev), c_predict
+!!$                               PRINT *, ' '
+                            END DO
+
+                         END IF
+                      END DO
+
                    END DO
-                END DO
+                END IF
              END DO
           END DO update
 #endif
@@ -2320,50 +2349,57 @@ CONTAINS
           !****** UPDATE STAGE ****** 
           update_inv: DO jj = 1,j ! need to change to 1,j inneweer version
              DO wlt_type = MIN(jj-1,1),2**dim-1
-                DO face_type = 0, 3**dim - 1
-                   DO proc = proc_l_, proc_h_ !0, par_size-1
-                      ixyz_wlt_DB(:) = MAX(0,jj+1-j)*IBITS(wlt_type,ivec(:)-1,1) ! points on levels coarser thatn j are of 0 type
-                      CALL DB_get_initial_type_level_node (proc, wlt_type, jj, face_type, ii, c_pointer, list)   
-                      IF(ixyz_wlt_DB(idim) == 0 .AND. ii > 0) THEN ! even points in idim-direction
-                         
-                         DO WHILE (is_ok(c_pointer))
-                            
-                            CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
-                            ixyz1_DB = ixyz_DB
-                            ! Find previous (i_l) and next (i_h) point in each direction
-                            CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
+                ixyz_wlt_DB(:) = MAX(0,jj+1-j)*IBITS(wlt_type,ivec(:)-1,1) ! points on levels coarser thatn j are of 0 type
+                IF (ixyz_wlt_DB(idim) == 0) THEN                           ! even points in idim-direction
+                   DO face_type = 0, 3**dim - 1
+                      face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+                      
+                      IF ( (face(idim).EQ.-1.AND.ibch(2*idim-1).EQ.1).OR. &     ! left algebraic bc, skips points
+                           (face(idim).EQ.1.AND.ibch(2*idim).EQ.1) ) CYCLE      ! right ...
+                      
+                      DO proc = proc_l_, proc_h_ !0, par_size-1
+                         CALL DB_get_initial_type_level_node (proc, wlt_type, jj, face_type, ii, c_pointer, list)   
+                         IF (ii > 0) THEN
+
+                            DO WHILE (is_ok(c_pointer))
+
+                               CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
+                               ixyz1_DB = ixyz_DB
+                               ! Find previous (i_l) and next (i_h) point in each direction
+                               CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
 !!$                            CALL DB_set_id_by_pointer (c_pointer, 123)!@@@
-                            
-                            i_l(idim) = lh_wlt(low_limit, update_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
-                            i_h(idim) = lh_wlt(high_limit,update_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
-                            DO ixpm = i_l(idim),i_h(idim)
-                               ixyz1_DB(idim) = ixpm * step2 + ixyz_DB(idim) + step
-                               ! next line is the slowest
-                               ixyz1_DB(idim) = (1-prd_DB(idim))*ixyz1_DB(idim) + prd_DB(idim)*MOD(ixyz1_DB(idim)+9*nxyz_DB(idim),nxyz_DB(idim))
+
+                               i_l(idim) = lh_wlt(low_limit, update_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
+                               i_h(idim) = lh_wlt(high_limit,update_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
+                               DO ixpm = i_l(idim),i_h(idim)
+                                  ixyz1_DB(idim) = ixpm * step2 + ixyz_DB(idim) + step
+                                  ! next line is the slowest
+                                  ixyz1_DB(idim) = (1-prd_DB(idim))*ixyz1_DB(idim) + prd_DB(idim)*MOD(ixyz1_DB(idim)+9*nxyz_DB(idim),nxyz_DB(idim))
 !!$
 !!$                               CALL DB_test_node (ixyz1_DB,j_mx,c_pointer1) !@@@
 !!$                               IF (is_ok(c_pointer)) THEN
 !!$                                  CALL DB_get_id_by_pointer (c_pointer1,id)
 !!$                                  IF (id.EQ.123) STOP 'id is 123'
 !!$                               END IF !@@@
-                               CALL DB_get_function_by_jmax_coordinates(ixyz1_DB,ilow, ihigh, dc_predict) ! 0 if node not present
-                               
-                               c_predict(:) = c_predict(:) &
-                                    - wgh_DB(ixpm,ixyz_DB(idim),j,wlt_fmly,trnsf_type,idim) * dc_predict(:) 
-                            END DO
-                            CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
-                            
+                                  CALL DB_get_function_by_jmax_coordinates(ixyz1_DB,ilow, ihigh, dc_predict) ! 0 if node not present
+
+                                  c_predict(:) = c_predict(:) &
+                                       - wgh_DB(ixpm,ixyz_DB(idim),j,wlt_fmly,trnsf_type,idim) * dc_predict(:) 
+                               END DO
+                               CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
+
 #ifdef TREE_NODE_POINTER_STYLE_C
-                            CALL DB_get_next_type_level_node (proc,wlt_type,jj,face_type,c_pointer,c_pointer1,list)
-                            c_pointer = c_pointer1
+                               CALL DB_get_next_type_level_node (proc,wlt_type,jj,face_type,c_pointer,c_pointer1,list)
+                               c_pointer = c_pointer1
 #elif defined TREE_NODE_POINTER_STYLE_F
-                            CALL DB_get_next_type_level_node (c_pointer)
+                               CALL DB_get_next_type_level_node (c_pointer)
 #endif
-                         END DO
-                         
-                      END IF
+                            END DO
+
+                         END IF
+                      END DO
                    END DO
-                END DO
+                END IF
              END DO
           END DO update_inv
 #endif

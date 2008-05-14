@@ -56,7 +56,7 @@ PROGRAM res2vis
   
   CHARACTER (LEN=u_variable_name_len) , DIMENSION(:), ALLOCATABLE :: u_variable_names_tmp
   
-  debug_level =  0!31
+  debug_level =  0     !31
   IC_restart = .FALSE. ! global, is is used directly in new read_solution_aux...
   !                    !  in old read_solution it has to be passed as an argument
   verb_read = 0        ! do not use verbouse reading
