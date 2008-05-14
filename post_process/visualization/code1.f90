@@ -143,8 +143,12 @@ PROGRAM res2vis
         i_domain = i_level + 1
      END IF
      
-     IF( .NOT.ALLOCATED(u_variable_names_tmp) ) &
-          ALLOCATE( u_variable_names_tmp(n_var+n_var_i) )
+     ! allow changes in number of variables (n_var+n_var_i)
+     IF (ALLOCATED(u_variable_names_tmp)) THEN
+        IF (n_var+n_var_i.GT.SIZE(u_variable_names_tmp)) DEALLOCATE (u_variable_names_tmp)
+     END IF
+     IF (.NOT.ALLOCATED(u_variable_names_tmp)) ALLOCATE (u_variable_names_tmp(n_var+n_var_i))
+     
      u_variable_names_tmp(:) = ' '
      u_variable_names_tmp(1:n_var) = u_variable_names(1:n_var)
      
@@ -157,7 +161,11 @@ PROGRAM res2vis
         WRITE (u_variable_names_tmp(n_var+i_domain), u_variable_names_fmt) 'Domain  '
      END IF
      
-     IF (.NOT.ALLOCATED(xx_c)) ALLOCATE( xx_c(0:MAXVAL(nxyz(1:dim))) )
+     ! allow changes in grid length (nxyz)
+     IF (ALLOCATED(xx_c)) THEN
+        IF (MAXVAL(nxyz(1:dim)).GT.SIZE(xx_c)) DEALLOCATE (xx_c)
+     END IF
+     IF (.NOT.ALLOCATED(xx_c)) ALLOCATE (xx_c(0:MAXVAL(nxyz(1:dim))))
      
      IF (par_rank.EQ.0.AND.debug) THEN
         WRITE (*,'("------------------------------------ proc #", I5)') par_rank
