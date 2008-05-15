@@ -1047,7 +1047,7 @@ PROGRAM wavelet_transform
         WRITE (*,'(I4,A,F15.5,A,3(F15.5,1X) )') &
              i,' scl=',scl(i),' Uminmax=',MINVAL(u(1:nwlt,i)),MAXVAL(u(1:nwlt,i)),MAXVAL(ABS(u(1:nwlt,i)))
      END DO
-     PAUSE 'in main 1050'
+     !PAUSE 'in main 1050'
 
      !WRITE(6,'("It = ",i6," t = ",e12.5," nwlt = ",i8, " (% = ", f10.4 ,")" )') &
      !     it,timescl*t,nwlt , wlt_comp()  !to stdout

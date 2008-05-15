@@ -667,30 +667,35 @@ CONTAINS
 
   END SUBROUTINE update_DB
 
-  SUBROUTINE write_DB (u, nlocal, ilow, ihigh, j_in)
+  SUBROUTINE write_DB (u, nlocal, ilow, ihigh, j_in, JMIN, ZERO)
     USE precision
     USE wlt_trns_vars     ! indx_DB
     USE debug_vars
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ilow, ihigh, j_in
     REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1), INTENT (IN) :: u
-
+    LOGICAL, INTENT(IN), OPTIONAL :: ZERO                               ! if present, treat u as zero
+    INTEGER, INTENT(IN), OPTIONAL :: JMIN                               ! start from that level
+    
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
 #elif defined TREE_NODE_POINTER_STYLE_F
     TYPE(node), POINTER :: c_pointer, c_pointer1      ! (Fortran's native pointer)
 #endif
-
+    
     INTEGER :: j_df, wlt_type, face_type, iloc
-    INTEGER  :: j, i_type
+    INTEGER  :: j, i_type, jminl
     REAL (pr), DIMENSION (1:ihigh-ilow+1) :: tmp_u    ! temporal extract from u (to shut up compiler warning)
     
-
-    DO j = 1, j_in
+    IF (PRESENT(ZERO)) tmp_u = 0.0_pr
+    jminl = 1;
+    IF (PRESENT(JMIN)) jminl = JMIN
+    
+    DO j = jminl, j_in
        DO wlt_type = MIN(j-1,1),2**dim-1
           DO face_type = 0, 3**dim - 1
              DO j_df = j, j_lev
-                DO i_type = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                DO i_type = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                    
 #ifdef TREE_NODE_POINTER_STYLE_C
                    c_pointer = indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%nptr
@@ -698,9 +703,11 @@ CONTAINS
                    c_pointer => indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%nptr
 #endif
                    
-                   iloc = indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%i + indx_DB(j_in,wlt_type,face_type,j)%shift
-
-                   tmp_u = u(iloc,1:ihigh-ilow+1)
+                   IF (.NOT.PRESENT(ZERO)) THEN
+                      iloc = indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%i + indx_DB(j_in,wlt_type,face_type,j)%shift
+                      tmp_u = u(iloc,1:ihigh-ilow+1)
+                   END IF
+                   
                    CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, tmp_u )
                 END DO
              END DO
