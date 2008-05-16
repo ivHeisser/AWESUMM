@@ -56,8 +56,9 @@ CONTAINS
   !
   !
   !
-  SUBROUTINE  user_setup_pde () 
+  SUBROUTINE  user_setup_pde ( VERB ) 
     IMPLICIT NONE
+    LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i
 
     PRINT * ,''
@@ -872,7 +873,7 @@ CONTAINS
        ! Calculate the magnitude vorticity
        IF( adaptMagVort .OR. saveMagVort ) THEN 
           CALL cal_vort (u(:,n0:n0+dim-1), tmp(:,1:dim), nwlt)
-          u(:,n_var_modvort) = SQRT(tmp(:,1)**2.0_pr + tmp(:,2)**2.0_pr + tmp(:,3)**2.0_pr )
+          u(:,n_var_modvort) = SQRT(SUM(tmp(:,1:3-MOD(dim,3))**2.0_pr,DIM=2) )
        END IF
 
        ! Calculate the magnitude of Sij (sqrt(SijSij) )
@@ -889,7 +890,7 @@ CONTAINS
 
        ! Calculate the magnitude of velocity
        IF( adaptMagVel ) THEN 
-          u(:,n_var_modvel) = 0.5_pr*(u(:,1)**2.0_pr + u(:,2)**2.0_pr + u(:,3)**2.0_pr )
+          u(:,n_var_modvel) = 0.5_pr*SUM(u(:,1:dim)**2.0_pr,DIM=2)
        END IF
 
     END IF
