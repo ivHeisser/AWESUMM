@@ -1435,15 +1435,13 @@ CONTAINS
 
     PRINT *, 'Adjacent_wlt before include j<= j_mn , COUNT(i_c) = ', COUNT(i_c) , j_out, j_mn
 
-    IF(ie_loc == n_var_loc)THEN
-       DO lz = 0, nxyz_out(3) - prd(3), 2**(j_out-j_mn)
-          DO ly = 0, nxyz_out(2) - prd(2), 2**(j_out-j_mn)
-             DO lx = 0, nxyz_out(1) - prd(1), 2**(j_out-j_mn)
-                i_c(lx,ly,lz) = .TRUE.
-             END DO
+    DO lz = 0, nxyz_out(3) - prd(3), 2**(j_out-j_mn)
+       DO ly = 0, nxyz_out(2) - prd(2), 2**(j_out-j_mn)
+          DO lx = 0, nxyz_out(1) - prd(1), 2**(j_out-j_mn)
+             i_c(lx,ly,lz) = .TRUE.
           END DO
        END DO
-    END IF
+    END DO
     PRINT *,'leaving adjacent_wlt() COUNT(i_c) j_in, j_out =', COUNT(i_c), j_in, j_out
 
   END SUBROUTINE adjacent_wlt
