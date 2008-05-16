@@ -636,8 +636,6 @@ PROGRAM wavelet_transform
 !!$        STOP
 !!$        !END TEST
 
-
-
         !
         ! DEBUGGING, Place a single point in wlt space
         ! 
@@ -686,7 +684,6 @@ PROGRAM wavelet_transform
            CALL parallel_global_sum (INTEGER=nwlt_global)
            CALL parallel_global_sum (INTEGER=nwlt_p_ghost_global)
 #endif
-
 
            IF (par_rank.EQ.0) THEN
               WRITE (6, '(" ")')
@@ -961,15 +958,20 @@ PROGRAM wavelet_transform
         c_sound = user_sound_speed(u(1:nwlt,1:n_integrated),n_integrated, nwlt)
         CALL hyper_pre_process(u,nwlt,n_var,c_sound)
      END IF
-     
 
-
-     IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
+     IF (imask_obstacle) THEN  
         !--Set up mask
-        IF(ALLOCATED(penal)) DEALLOCATE (penal)
-        ALLOCATE (penal(1:nwlt))
+        IF(ALLOCATED(penal) ) THEN
+           IF(size(penal) /= nwlt) THEN 
+              DEALLOCATE(penal)
+              ALLOCATE(penal(nwlt))
+           END IF
+        ELSE
+           ALLOCATE(penal(nwlt))
+        END IF
         penal = user_chi(nwlt,t)
      END IF
+
 
 !!$     PRINT *, '!'
 !!$     PRINT *, '!  WARNING !'

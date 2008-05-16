@@ -38,7 +38,6 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt_in,n_integrated) :: du, u_big, u_small_1, u_small_2
     REAL (pr), DIMENSION (nwlt,dim) ::  u_force
     !  REAL (pr), PARAMETER            :: t_adapt =  2e-02_pr !moved to share_kry, read in as input parameter
-    REAL (pr), DIMENSION (:), ALLOCATABLE :: err_mask
     LOGICAL                         :: dt_fix
 
     REAL (pr) :: err2(1:n_integrated),err3(1:n_integrated),err4(1:n_integrated)  !TEST
@@ -54,16 +53,6 @@ CONTAINS
     n = nwlt_in * n_integrated
     ne = n_integrated
     ng = nwlt_in
-
-    IF(ALLOCATED(err_mask)) DEALLOCATE (err_mask); ALLOCATE (err_mask(1:nwlt_in));err_mask = 1.0_pr
-    IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
-       !--Set up mask
-       IF(ALLOCATED(penal)) DEALLOCATE (penal)
-       ALLOCATE (penal(1:nwlt_in))
-       penal = user_chi(nwlt_in,t_local)
-       !--Set up mask for error calculation (exclude obstacle)
-       err_mask = 1.0_pr-user_chi(nwlt_in,t_local)
-    END IF
 
     !--Allocate array for velocity at previous time step
     IF (ALLOCATED(u_prev_timestep)) DEALLOCATE(u_prev_timestep) 
@@ -89,6 +78,8 @@ CONTAINS
              dt_fix = .FALSE.
           END IF
 
+          !!! Oleg: Important - once moving obstacle is considered, we need to decide if we need to update penal at the final location.
+          IF(.NOT. stationary_obstacle) penal(:) = user_chi(nwlt_in,t_local + 2.0_pr*dt) !for moving or deformable
 
           !PAUSE 'terminating'; CALL parallel_finalize; STOP
 
@@ -106,17 +97,17 @@ CONTAINS
 
           !--Calculate error
           IF (imask_obstacle) THEN
-             !           err = SQRT(SUM(SUM((u_big-u_small_2)**2,2)*dA*err_mask))/2.0_pr !--L2 error
+             !           err = SQRT(SUM(SUM((u_big-u_small_2)**2,2)*dA*(1.0_pr-penal)))/2.0_pr !--L2 error
              !normalized by area as per Nicholas suggestion 02072005
-             err = SQRT(SUM(SUM((u_big-u_small_2)**2,2)*dA*err_mask))/(SUM(dA*err_mask)*2.0_pr) !--L2 error
+             err = SQRT(SUM(SUM((u_big-u_small_2)**2,2)*dA*(1.0_pr-penal)))/(SUM(dA*(1.0_pr-penal))*2.0_pr) !--L2 error
           ELSE
-             !original  err = SQRT(SUM(SUM((u_big-u_small_2)**2,2)*dA*err_mask))/(SUM(dA*err_mask)*6.0_pr) !--L2 error
-             !err = SQRT(SUM(SUM((u_big-u_small_2/MAX(ABS(u_big),tol3))**2,2)*dA*err_mask))/(SUM(dA*err_mask)*6.0_pr) !--L2 error
+             !original  err = SQRT(SUM(SUM((u_big-u_small_2)**2,2)*dA))/(SUM(dA)*6.0_pr) !--L2 error
+             !err = SQRT(SUM(SUM((u_big-u_small_2/MAX(ABS(u_big),tol3))**2,2)*dA))/(SUM(dA)*6.0_pr) !--L2 error
 
              DO ierr =1,n_integrated
-                err4(ierr) = MAX(SUM(dA*err_mask)*scl_global(ierr)**2,SUM(u_small_2(:,ierr)**2.0_pr*dA*err_mask))
+                err4(ierr) = MAX(SUM(dA)*scl_global(ierr)**2,SUM(u_small_2(:,ierr)**2.0_pr*dA))
                 err3(ierr) = &
-                     SQRT(SUM( (u_big(:,ierr)-u_small_2(:,ierr))**2*dA*err_mask)/MAX(SUM(dA*err_mask)*scl_global(ierr)**2,SUM(u_small_2(:,ierr)**2*dA*err_mask))) !--L2 error 
+                     SQRT(SUM( (u_big(:,ierr)-u_small_2(:,ierr))**2*dA)/MAX(SUM(dA)*scl_global(ierr)**2,SUM(u_small_2(:,ierr)**2*dA))) !--L2 error 
                 PRINT *,'Relative error ', ierr ,  err3(ierr),  err4(ierr)
              END DO
              err = MAXVAL( err3 )
@@ -139,6 +130,8 @@ CONTAINS
           dt_fix = .FALSE.
        END IF
     ELSE !--Non-adaptive time step
+       !!! Oleg: Important - once moving obstacle is considered, we need to decide if we need to update penal at the final location.
+       IF(.NOT. stationary_obstacle) penal(:) = user_chi(nwlt_in,t_local + dt) !for moving or deformable
        PRINT *,'---------------------------Non-adaptive time step ----------------------------'
        du = 0.0_pr
        CALL time_step_cn (u, u, du, p, u_force, nwlt_in)
