@@ -681,7 +681,7 @@ CONTAINS
     IF(imask_obstacle) THEN
        DO ie = 1, dim
           shift=(ie-1)*ng
-          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - penal/eta_chi*u(:,ie)
+          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - 2.0_pr * penal/eta_chi*u(:,ie)
        END DO
     END IF
 
@@ -725,7 +725,7 @@ CONTAINS
     IF(imask_obstacle) THEN
        DO ie = 1, dim
           shift=(ie-1)*ng
-          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - penal/eta_chi
+          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - 2.0_pr * penal/eta_chi
        END DO
     END IF
 
@@ -760,18 +760,7 @@ CONTAINS
     INTEGER , INTENT (IN) :: j_mn 
     INTEGER , INTENT (IN) :: startup_flag
     CHARACTER (LEN=256)  :: filename
-    ! CHARACTER (LEN=256)             :: file_out
-    INTEGER outputfileUNIT, idim
-    REAL (pr) :: area !area of domain to normalize dA
-    REAL (pr) :: ttke
-    INTEGER count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask
-    LOGICAL , SAVE :: start = .TRUE.
-    REAL (pr), DIMENSION (1:nwlt,6) :: S_ij 
-    REAL (pr), DIMENSION (1:nwlt) :: Smod 
-    REAL (pr) :: resolved_diss_av, KE_av, Cf0
-    REAL (pr) :: lambda, uprime, duprime, Ret, t_eddy_turnover, eta
-    REAL (pr), DIMENSION (nwlt,2) :: utst
-    REAL (pr), DIMENSION (1:nwlt,dim) :: dv, d2v
+
     !================= OBSTACLE ====================
     REAL (pr)                       :: drag, lift
     REAL (pr), DIMENSION (dim)      :: force
@@ -781,33 +770,6 @@ CONTAINS
 
     WRITE(*,'(" ")')
     WRITE(*,'("****************** Turbulence Statistics on the Fly *******************")')
-
-!!$    Smod = 0.0_pr
-!!$    DO idim = 1,dim
-!!$       Smod = Smod+u(:,idim)**2
-!!$    END DO
-!!$    uprime =SQRT(SUM( dA*Smod)/sumdA/3.0_pr)
-!!$    KE_av = 0.5_pr*SUM( dA*Smod)/sumdA
-!!$
-!!$    CALL Sij( u(1:nwlt,1:dim) ,nwlt, S_ij(:,1:6), Smod, .FALSE. )
-!!$    !S_ij=1.0_pr
-!!$
-!!$    resolved_diss_av = SUM( dA*nu* Smod**2 )/sumdA
-!!$    Smod = 0.0_pr
-!!$    DO idim = 1,dim
-!!$       Smod = Smod+S_ij(:,idim)**2
-!!$    END DO
-!!$    duprime =SQRT(SUM( dA*Smod)/sumdA/3.0_pr)
-!!$    lambda = uprime/duprime
-!!$    Ret = uprime * lambda / nu
-!!$    t_eddy_turnover = uprime**2/resolved_diss_av
-!!$    eta = (nu**3/resolved_diss_av)**0.25_pr
-!!$    Cf0= 0.5*resolved_diss_av/KE_av
-!!$    WRITE(*,'("*  Re_taylor=",E12.5," eta/h=",E12.5,25x," *")') &
-!!$                  Ret,eta/maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr))
-!!$    WRITE(*,'("*  t_eddy_turnover=",E12.5," t=",E12.5,23x," *")') &
-!!$                  t_eddy_turnover,t
-!!$    WRITE(*,'("*  <DISS>=",E12.5," <KE>=",E12.5," <Cf>=",E12.5,12x,"*")') resolved_diss_av, KE_av, Cf0
 
     IF (imask_obstacle) THEN !--Calculate force
        CALL user_cal_force (u(:,1:dim), nwlt, t, force, drag, lift)
@@ -871,8 +833,12 @@ CONTAINS
     IF( flag == 1 .OR. adaptMagVort .OR. saveMagVort .OR. adaptNormS .OR. saveNormS) THEN ! only in main time int loop, not initial adaptation
        ! Calculate the magnitude vorticity
        IF( adaptMagVort .OR. saveMagVort ) THEN 
-          CALL cal_vort (u(:,n0:n0+dim-1), tmp(:,1:dim), nwlt)
-          u(:,n_var_modvort) = SQRT(SUM(tmp(:,1:3-MOD(dim,3))**2.0_pr,DIM=2) )
+          CALL cal_vort (u(:,n0:n0+dim-1), tmp(:,1:3-MOD(dim,3)), nwlt)
+          IF (dim==2) THEN
+             u(:,n_var_modvort) = tmp(:,1)
+          ELSE
+             u(:,n_var_modvort) = SQRT(SUM(tmp(:,1:3-MOD(dim,3))**2, 2))
+          END IF
        END IF
 
        ! Calculate the magnitude of Sij (sqrt(SijSij) )
