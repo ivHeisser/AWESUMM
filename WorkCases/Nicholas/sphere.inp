@@ -16,32 +16,34 @@
 file_gen   = 'sphere2d_Re550_work.'
 
 dimension  = 2		 							#  dimensions
-nu      	 = 1.818182e-03    		#  viscosity
+nu      	 = 1.818182e-03    				#  viscosity
 
 t_begin		 = 0.00e+00    				#  tbeg
 t_end   	 = 3.50e+00     			#  tend
+t_adapt    = 0.00e+04       			# when t > t_adapt use an adaptive time step if possible
+dt         = 5.00e-04 	        #  dt
 dtwrite 	 = 1.00e-01 					#  dtwrite
 
-coord_min  = -2.5, -2.5, -2.5		#  XMIN, YMIN, ZMIN, etc
-coord_max  =  2.5,  2.5,  2.5 	#  XMAX, YMAX, ZMAX, etc
+coord_min  = -10.0, -10.0, -10.0		#  XMIN, YMIN, ZMIN, etc
+coord_max  =  10.0,  10.0,  10.0 	#  XMAX, YMAX, ZMAX, etc
 
-M_vector 	 = 8, 8, 8	  				#  Mx, My, Mz 
-J_MN 			 = 6         					#  J_MN
-J_MX 			 = 6         					#  J_MX
-j_IC 			 = 6             			#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
+M_vector 	 = 32, 32, 32	  				#  Mx, My, Mz 
+J_MN 			 = 1         					#  J_MN
+J_MX 			 = 5         					#  J_MX
+j_IC 			 = 5             			#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 j_mn_init  = 2             			#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 4                  #  force j_lev == j_lev_init when initializing
+j_lev_init = 2                  #  force j_lev == j_lev_init when initializing
 
 periodic 	 = 1,1,1							#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform 	 = 0,0,0							#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
-tol1 			 = 1.00e-06 					#  tol1 used to set tolerence for non-solenoidal half-step
-tol2 			 = 1.00e-02 					#  tol2 used to set tolerence for solenoidal half-step
-tol3 			 = 1.00e-02    				#  used to set tolerence for time step
+tol1 			 = 1.00e-05 					#  tol1 used to set tolerence for non-solenoidal half-step
+tol2 			 = 1.00e-03 					#  tol2 used to set tolerence for solenoidal half-step
+tol3 			 = 1.00e-03    				#  used to set tolerence for time step
 
-eps_init 	 = 1.00e-04  					#  (1.5 they match first adapt) EPS used to adapt initial grid  
-eps_run 	 = 1.00e-04  					#  EPS used in run  
-eta_chi 	 = 1.00e-03 					#  eta_chi
+eps_init 	 = 1.00e-05  					#  (1.5 they match first adapt) EPS used to adapt initial grid  
+eps_run 	 = 1.00e-05  					#  EPS used in run  
+eta_chi 	 = 1.00e-04 					#  eta_chi
 
 #***************************************************************************************
 IC_filename 				= 'results/cfDNS2.db_wrk.0094.res'
@@ -53,8 +55,8 @@ Data_file_format 		= F    #  T = formatted, F = unformatted
 IC_adapt_grid 			= F    # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
 #***************************************************************************************
 
-coord_zone_min = -10.0, -10.0, -10.0,  # XMINzone, etc
-coord_zone_max = 10.0 , 10.0 , 10.0 ,	# XMAXzone, etc
+coord_zone_min = -10.0, -10.0, -10.0  # XMINzone, etc
+coord_zone_max = 10.0 , 10.0 , 10.0	# XMAXzone, etc
 
 eps_adapt_steps =  2    # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 eps_expl = 1.0e-4         # eps_expl - threshold sed for explicit filtering
@@ -79,11 +81,8 @@ BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
 
 time_integration_method = 2 # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 
-dt = 1.0000000e-05 	    #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-
-t_adapt = 0.0e+4        # when t > t_adapt use an adaptive time step if possible
 
 # cfl = 1.0000000e-00 	#  cfl
 cflmax = 1.0000000e-00 	#  cflmax

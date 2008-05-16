@@ -140,14 +140,6 @@ CONTAINS
     PRINT *, 'dt=',dt
     !PAUSE 'after time_step_cn: 148'; !CALL parallel_finalize; STOP
 
-    IF (imask_obstacle .AND. dt_fix) THEN !--Calculate force
-       CALL user_cal_force (u_force, nwlt_in, t, force, drag, lift)
-       WRITE (6,'("Drag = ", es9.2, 1x, "Lift = ", es9.2)') drag, lift
-       OPEN  (11, FILE = 'results/'//TRIM(file_gen)//'_drag', FORM='formatted', STATUS='old', POSITION='append')
-       WRITE (11,'(3(es15.8,1x))') t, drag, lift
-       CLOSE (11)
-    END IF
-
     ! setup intial mapping for location of variables in field array u
     CALL map_veloc_timesteps
 

@@ -749,7 +749,7 @@ CONTAINS
   ! startup_flag - 0 when adapting to IC,then 1 inmain integration loop
   !
   !
-  SUBROUTINE user_stats ( u ,j_mn, startup_flag)
+  SUBROUTINE user_stats (u , j_mn, startup_flag)
 !    USE misc_vars
 !    USE fft_module
 !    USE spectra_module
