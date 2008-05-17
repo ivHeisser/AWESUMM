@@ -945,6 +945,7 @@ CONTAINS
                       IF(BTEST(id,pos_sig)) THEN
                          inum = inum + 1
                          CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
+!!$                         PRINT *, 'working pt ', ixyz_DB
                          !jadj =  1 -> level above
                          !jadj =  0 -> same level
                          !jadj = -1 -> level below
@@ -967,6 +968,7 @@ CONTAINS
                                      ixyz1_DB(idim) = i
                                      ixyz1_DB(:) = (1-prd_DB(:))*ixyz1_DB + prd_DB(:)*MOD(ixyz1_DB(:)+9*nxyz_DB(:),nxyz_DB(:))
                                      CALL set_id(ixyz1_DB,j_mx,pos_adj,beg_list)
+!!$                                     write (*,'( "add pt:", 3I4)') ixyz1_DB
                                   END DO
                                END DO
                             ELSE IF(adj_type(jadj) == 1) THEN !more conservative
@@ -978,6 +980,7 @@ CONTAINS
                                   ixyz1_DB = i_l + INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step_adj
                                   ixyz1_DB(:) = (1-prd_DB(:))*ixyz1_DB(:) + prd_DB(:)*MOD(ixyz1_DB(:)+9*nxyz_DB(:),nxyz_DB(:))
                                   CALL set_id(ixyz1_DB,j_mx,pos_adj,beg_list)
+!!$                                  write (*,'( "add pt:", 3I4)') ixyz1_DB
                                END DO
                             END IF
                          END DO
@@ -1208,7 +1211,7 @@ CONTAINS
                                id = 0
                             END IF
                             CALL DB_set_id_by_pointer ( c_pointer, id )
-                            PRINT *, 'set ID to',id,' at',ixyz
+!!$                            PRINT *, 'set ID to',id,' at',ixyz
                          END IF
                       END IF
                       

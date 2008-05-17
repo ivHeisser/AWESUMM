@@ -31,7 +31,7 @@ MODULE wlt_trns_mod
   LOGICAL :: i_c_init    ! tell significant_wlt() to redefine xx if necessary
 
   ! DEBUG:
-!!$#define ADAPT_GRIDDEBUG
+#define ADAPT_GRIDDEBUG
 !!$#define INIT_DBDEBUG
 !!$#define WEIGHTSDEBUG
 
@@ -550,7 +550,7 @@ CONTAINS
 #endif
     
     
-    jmin = MIN (j_in, j_out) + 1
+    jmin = MIN (j_in, j_out) + 1 
     
     
     DO j = j_in, jmin, -1
@@ -702,7 +702,7 @@ CONTAINS
     LOGICAL :: mask(1:n_var) ! 
     INTEGER :: i, ii, j, ie, k, nwlt_new
     INTEGER :: wlt_type, face_type, id, id1, proc, ixyz(dim)
-    INTEGER, PARAMETER :: DU = 554, DU2 = 553
+    INTEGER, PARAMETER :: DU = 6, DU2 = 553
 
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
@@ -727,7 +727,7 @@ CONTAINS
     !* Start grid adaptation criteria
     !***********************************************************
 #ifdef ADAPT_GRIDDEBUG
-    OPEN (UNIT=DU, FILE='debug.adapt_grid'//par_rank_str)
+!!$    OPEN (UNIT=DU, FILE='debug.adapt_grid'//par_rank_str)
     IF ( BTEST(debug_level,2) ) THEN
        WRITE (DU,*) 'proc=',par_rank
        WRITE (DU,*) 'entering ADAPT_GRID: j_lev=',j_lev,'j_lev_a=',j_lev_a,'j_lev_old=',j_lev_old, 'proc=',par_rank
@@ -736,7 +736,7 @@ CONTAINS
        CALL count_DB (MAXLIST=list_gho, FILE=DU)!, VERB=.TRUE.)
     END IF
 #endif
-
+    
 
     j_lev_old = j_lev
     nwlt_old = nwlt
@@ -782,6 +782,7 @@ CONTAINS
        WRITE (DU,'("=======================================================")')
        WRITE (DU,'(" ")')
     END IF
+!!$    PAUSE 'in adapt_grid after adjacent_wlt_DB'
 #endif
 
     CALL add_nodes_DB (j_lev)
@@ -2035,7 +2036,7 @@ CONTAINS
     INTEGER, POINTER :: nodebuffer_recv(:)
     REAL(pr), POINTER :: valuebuffer_recv(:)
 #ifdef WEIGHTSDEBUG
-    INTEGER, PARAMETER :: DU = 553
+    INTEGER, PARAMETER :: DU = 6 !553
 #endif
 
 #ifdef MULTIPROC
@@ -2045,7 +2046,7 @@ CONTAINS
 #endif
 
 #ifdef WEIGHTSDEBUG
-    OPEN (UNIT=DU, FILE='debug.weights'//par_rank_str)
+!!$    OPEN (UNIT=DU, FILE='debug.weights'//par_rank_str)
     WRITE (DU,*) 'proc=',par_rank, 'lists in the beginning:'
     CALL count_DB (MAXLIST=list_gho, FILE=DU, VERB=.TRUE.)
     !PAUSE 'in the beginnning of weights'
@@ -2179,7 +2180,24 @@ CONTAINS
              END DO
           END DO
        END DO
-
+       
+       jj = 1
+       DO wlt_type = MIN(jj-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = jj, j_lev
+                DO ii = 1, indx_DB(j_df,wlt_type,face_type,jj)%length  
+                   i = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i
+                   iloc = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i + indx_DB(j,wlt_type,face_type,jj)%shift
+                   dA_level(iloc,j)=dA(i)
+!!$                      PRINT *, 'iloc,j,i,dA(i)',iloc,j,i,dA(i)
+                END DO
+             END DO
+          END DO
+       END DO
+       
+!!$       PRINT *, 'after level 1, dA_level = ', dA_level
+!!$       PRINT *, 'dA=',dA
+       
        !--------------------------------------------------------------------------------
        !Use machinerey of reconstruction check procedure
        DO j = 2,j_lev
@@ -2243,17 +2261,18 @@ CONTAINS
                          
                          CALL DB_get_proc_by_coordinates (ixyz1(:), j_lev, nproc)
 #ifdef WEIGHTSDEBUG
-                         WRITE (DU,'(A,'//CHAR(ICHAR('0')+dim)//'I3,2(A,I3))') 'ixyz1=',ixyz1,', j_lev=',j_lev,', nproc=',nproc
+                         WRITE (DU,'(A,'//CHAR(ICHAR('0')+dim)//'I3,2(A,I3))') '  ixyz1=',ixyz1,', j_lev=',j_lev !,', nproc=',nproc
 #endif
                          IF (nproc.EQ.par_rank) THEN
                             CALL DB_test_node (ixyz1(:), j_lev, c_pointer)
                             CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i1 )
 #ifdef WEIGHTSDEBUG
-                            WRITE (DU,*) 'previous tmp_wgh=',dA(i1(1))
-                            WRITE (DU,'(A,I3)') 'wrote locally to i1(1)=',i1(1)
+!!$                            WRITE (DU,*) '   previous tmp_wgh=',dA(i1(1))
+!!$                            WRITE (DU,'(A,I3)') '    wrote locally to i1(1)=',i1(1)
 #endif
                             IF (is_ok(c_pointer)) THEN ! normal behaviour of a local node
                                dA(i1(1)) = dA(i1(1)) - dA(i)/i_p_cube(dim)
+!!$                               WRITE (DU,*) '   i1,dA(i1)=',i1,dA(i1)
                             ELSE                       ! it would give an error in old code
                                WRITE (*,'(A,'//CHAR(ICHAR('0')+dim)//'I3,A)') 'ixyz1=',ixyz1*2**(j_mx-j_lev),' -- node not present'
                                CALL parallel_finalize; STOP 'in weights'
@@ -2262,12 +2281,12 @@ CONTAINS
                             CALL DB_add_node (ixyz1(:), j_lev, ierr, c_pointer, idp(pos_adj), end_list)
                             CALL DB_get_function_by_pointer( c_pointer, nvarI_wgh, nvarI_wgh, tmp_wgh )
 #ifdef WEIGHTSDEBUG
-                            WRITE (DU,*) 'previous tmp_wgh=',tmp_wgh
+                            WRITE (DU,*) '   previous tmp_wgh=',tmp_wgh
 #endif
                             tmp_wgh = tmp_wgh - dA(i)/i_p_cube(dim)
                             CALL DB_set_function_by_pointer( c_pointer, nvarI_wgh, nvarI_wgh, tmp_wgh )
 #ifdef WEIGHTSDEBUG
-                            WRITE (DU,'(A,'//CHAR(ICHAR('0')+dim)//'I3,A,I2,A,E12.5)') '  wrote ',ixyz1*2**(j_mx-j_lev),' to #',nproc,' as', tmp_wgh
+                            WRITE (DU,'(A,'//CHAR(ICHAR('0')+dim)//'I3,A,I2,A,E12.5)') '    wrote ',ixyz1*2**(j_mx-j_lev),' to #',nproc,' as', tmp_wgh
 #endif
                          END IF
                       END DO
@@ -2275,6 +2294,22 @@ CONTAINS
                 END DO
              END DO
           END DO
+
+          DO jj = 1, j
+             DO wlt_type = MIN(jj-1,1),2**dim-1
+                DO face_type = 0, 3**dim - 1
+                   DO j_df = jj, j_lev
+                      DO ii = 1, indx_DB(j_df,wlt_type,face_type,jj)%length  
+                         i = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i
+                         iloc = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i + indx_DB(j,wlt_type,face_type,jj)%shift
+                         dA_level(iloc,j)=dA(i)
+!!$                         PRINT *, 'iloc,j,i,dA(i)',iloc,j,i,dA(i)
+                      END DO
+                   END DO
+                END DO
+             END DO
+          END DO
+          
        END DO
        
        ! --- WARNING ---
@@ -2375,22 +2410,23 @@ CONTAINS
 #endif
        
        
-       !----------------- Calculate integration weights by level ----------------------
-       DO j = 1,j_lev
-          DO jj = 1, j
-             DO wlt_type = MIN(jj-1,1),2**dim-1
-                DO face_type = 0, 3**dim - 1
-                   DO j_df = jj, j_lev
-                      DO ii = 1, indx_DB(j_df,wlt_type,face_type,jj)%length  
-                         i = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i
-                         iloc = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i + indx_DB(j,wlt_type,face_type,jj)%shift
-                         dA_level(iloc,j)=dA(i)
-                      END DO
-                   END DO
-                END DO
-             END DO
-          END DO
-       END DO
+!!$       !----------------- Calculate integration weights by level ----------------------
+!!$       DO j = 1,j_lev
+!!$          DO jj = 1, j
+!!$             DO wlt_type = MIN(jj-1,1),2**dim-1
+!!$                DO face_type = 0, 3**dim - 1
+!!$                   DO j_df = jj, j_lev
+!!$                      DO ii = 1, indx_DB(j_df,wlt_type,face_type,jj)%length  
+!!$                         i = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i
+!!$                         iloc = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i + indx_DB(j,wlt_type,face_type,jj)%shift
+!!$                         dA_level(iloc,j)=dA(i)
+!!$                         PRINT *, 'iloc,j,i,dA(i)',iloc,j,i,dA(i)
+!!$                      END DO
+!!$                   END DO
+!!$                END DO
+!!$             END DO
+!!$          END DO
+!!$       END DO
        
 #ifdef MULTIPROC
        ! nullify real entries on other processor nodes
