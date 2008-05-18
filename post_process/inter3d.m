@@ -1,4 +1,4 @@
-function [u,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,plot_component,j,station_num)
+function [u,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,plot_component,j_range,station_num)
      global POSTPROCESS_DIR
      OUTPUT_MODE = 1;
      if isunix
@@ -16,14 +16,14 @@ function [u,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,plot_component,j,
      fprintf(fid,'%s\n',file);
      
      fprintf(fid,'%12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %7i %7i %7i %7i %7i \n',...
-	     eps,bounds,j,station_num,station_num,OUTPUT_MODE);
+	     eps,bounds,j_range(1), j_range(2),station_num,station_num,OUTPUT_MODE);
      fprintf(fid,'%s\n',plot_component);
      status = fclose(fid);
      
      eval(['!' POSTPROCESS_DIR slsh WLT_INTERPOLATION])
      
      if isunix
-       %!\rm inp.dat
+       !\rm inp.dat
      else
        %delete('inp.dat')
      end
