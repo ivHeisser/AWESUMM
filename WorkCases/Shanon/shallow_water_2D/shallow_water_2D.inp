@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'shallow_water_2d_CASE12.'
+file_gen = 'shallow_water_2d_CASE17.'
 dimension = 2		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
 IC_restart_station  = 0            #  ICrestart_station, after restart the next station number to use
@@ -30,7 +30,7 @@ IC_filename = 'results/cshallow_water_2d_CASE11.0060.res'
 
 Data_file_format = F    #  T = formatted, F = unformatted
 
-coord_min = -0.75,-0.5, 0.0	#  XMIN, YMIN, ZMIN, etc
+coord_min = -0.5,-0.5, 0.0	#  XMIN, YMIN, ZMIN, etc
 coord_max = 0.75, 0.5, 0.0	#  XMAX, YMAX, ZMAX, etc
 
 coord_zone_min = -5e+00, -5e+00		# XMINzone, etc
@@ -46,11 +46,11 @@ j_mn_init = 2             	#  J_mn_init force J_mn == J_INIT while adapting to I
 j_lev_init = 8             	#  starts adapting IC by having all the points on this level of resolution
 j_IC = 20             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_MN = 2             	#  J_MN
-J_MX =  8          	#  J_MX
+J_MX =  7          	#  J_MX
 J_FILT = 20            	#  J_FILT
 
-M_vector = 12,8	#  Mx, etc
-periodic = 0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
+M_vector = 10,8	#  Mx, etc
+periodic = 0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
@@ -127,10 +127,10 @@ Pressure_force = 0,0,0		#  Pressure forcing term in x-dr
 SGS_model = 0             	#  SGS model, 0=none, 1- fixed parameter Smagorinski
 
 Re    = 0.3600000e+04    #  Re: Reynolds Number
-Fr    = 0.1111111e+00    #  Fr: Froude Number
-Af    = 4.0000000e-03    #  Af: amplitude of double-gyre forcing
-alpha = 0.0100000e-00    #  1/R0: Rossby Number
-beta  = 0.3000000e-00    #  beta: coefficient of vertical stratification of rotaion
+Fr    = 0.00  #0.1111111e+00    #  Fr: Froude Number
+Af    = 0.00  #4.0000000e-03    #  Af: amplitude of double-gyre forcing
+alpha = 0.00  #0.0100000e-00    #  1/R0: Rossby Number
+beta  = 0.00  #0.3000000e-00    #  beta: coefficient of vertical stratification of rotaion
 
 
 # Hyperbolic solver variables
@@ -141,3 +141,11 @@ hyper_mode = 1  	# hyper_mode: 0 for non-conservative, 1 for conservative
 min_wall_type = 1,1,0	#  XMIN, YMIN, ZMIN - 1:reflecting wall, 0: evolutionary
 max_wall_type = 1,1,0	#  XMAX, YMAX, ZMAX - 1:reflecting wall, 0: evolutionary
 
+# Brinkman Penalization Parameters
+x01_pen=-0.5
+x02_pen=0.5
+delta_pen=1.0e-2
+eta_pen=1.0e-2
+porosity_pen=1.0e-2
+const1_pen = 0.0
+const2_pen = 1.0 

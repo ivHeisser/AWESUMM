@@ -18,7 +18,7 @@ PROGRAM wavelet_interpolation
   REAL (pr), SAVE,DIMENSION (:,:), POINTER :: c
   REAL (pr), DIMENSION (:), POINTER , SAVE :: scl
   REAL (pr), SAVE ::  leps, dx, dy
-  INTEGER   ::  j_out!,frm 
+  INTEGER   ::  j_out, j_min_in, j_max_in
   INTEGER   ::  nxyz_out(1:3) !, nxyz(1:3)
   INTEGER   :: i, j, k,  ie 
   REAL (pr), DIMENSION (:,:), ALLOCATABLE, SAVE ::  xx_out
@@ -59,12 +59,12 @@ PROGRAM wavelet_interpolation
   OPEN(1,FILE='inp.dat',STATUS='OLD')
   READ (1,'(A64)')    file_gen
 
-  READ (1,*) leps, bounds,  j_out, begin_station_num, end_station_num
+  READ (1,*) leps, bounds,  j_min_in, j_max_in, begin_station_num, end_station_num
 
   !READ (1,u_variable_names_fmt) plot_component
   READ (1,*) plot_component
 
-  PRINT *, 'eps',leps, 'j_out',j_out,  'station_num',begin_station_num
+  PRINT *, 'eps',leps, 'j_min_in/j_max_in', j_min_in, j_max_in
 
   PRINT *, 'plot_component = ', plot_component
   PRINT *, ' begin_station_num, end_station_num = ', begin_station_num, end_station_num

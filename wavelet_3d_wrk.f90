@@ -1136,7 +1136,8 @@ CONTAINS
           END IF
           j = MAX( jx, jy )
           if( DIM == 3 )  j = MAX( j, jz )
-          !PRINT *, 'working pt ', ix,iy,iz
+!!$          PRINT *, 'working pt ', ix,iy,iz
+!!$          PRINT *, 'j,j_mn', j,j_mn
           !PRINT *, 'levels ', jx,jy,jz
           !PRINT *, 'j_out = ', j_out ,' j = ', j
 
@@ -1198,25 +1199,25 @@ CONTAINS
                       i_c(ix,iy,lzh) = .TRUE.
                       !PRINT *, ix +   iy*64    +   lzh *64*64   ,ix,iy,lzh ,j_out                 
 
-                      !write(*,'( ''add same level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
-                      !     ix,iy,lzh,&
-                           !     ij2j(ix , j_out),ij2j(iy , j_out),ij2j(lzh , j_out)
+!!$                      write(*,'( ''add same level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
+!!$                           ix,iy,lzh,&
+!!$                           ij2j(ix , j_out),ij2j(iy , j_out),ij2j(lzh , j_out)
                    END DO
                    DO ly = iy_l, iy_h, ij_step
                       lyh=(1-prd(2))*ly + prd(2)*MOD(ly+9*nxyz_out(2),nxyz_out(2))
                       !PRINT *, ix +   lyh*64    +   iz *64*64   ,ix,lyh,iz ,j_out                 
                       i_c(ix,lyh,iz) = .TRUE.
-                      !write(*,'( ''add same level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
-                      !     ix,lyh,iz,&
-                           !     ij2j(ix , j_out),ij2j(lyh , j_out),ij2j(iz , j_out)
+!!$                      write(*,'( ''add same level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
+!!$                           ix,lyh,iz,&
+!!$                           ij2j(ix , j_out),ij2j(lyh , j_out),ij2j(iz , j_out)
                    END DO
                    DO lx = ix_l, ix_h, ij_step
                       lxh=(1-prd(1))*lx + prd(1)*MOD(lx+9*nxyz_out(1),nxyz_out(1))
                       !PRINT *, lxh +   iy*64    +   iz *64*64   ,lxh,iy,iz ,j_out                 
                       i_c(lxh,iy,iz) = .TRUE.
-                      !write(*,'( ''add same level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
-                      !     lxh,iy,iz,&
-                           !     ij2j(lxh , j_out),ij2j(iy , j_out),ij2j(iz , j_out)
+!!$                      write(*,'( ''add same level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
+!!$                           lxh,iy,iz,&
+!!$                           ij2j(lxh , j_out),ij2j(iy , j_out),ij2j(iz , j_out)
                    END DO
                 ELSE IF(adj_type(0) == 1) THEN !more conservative
                    DO lz = iz_l, iz_h, ij_step
@@ -1228,9 +1229,9 @@ CONTAINS
                             i_c(lxh,lyh,lzh) = .TRUE.
                             !PRINT *, lxh +   lyh*64    +   lzh *64*64   ,lxh,lyh,lzh ,j_out                 
 
-                            !write(*,'( ''add same level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
-                            !     lxh,lyh,lzh,&
-                                 !     ij2j(lxh , j_out),ij2j(lyh , j_out),ij2j(lzh , j_out)
+!!$                            write(*,'( ''add same level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
+!!$                                 lxh,lyh,lzh,&
+!!$                                 ij2j(lxh , j_out),ij2j(lyh , j_out),ij2j(lzh , j_out)
                          END DO
                       END DO
                    END DO
@@ -1321,9 +1322,9 @@ CONTAINS
                          lxh=(1-prd(1))*lx + prd(1)*MOD(lx+9*nxyz_out(1),nxyz_out(1))
                          i_c(lxh,lyh,lzh) = .TRUE.
                          !PRINT *, lxh +   lyh*64    +   lzh *64*64   ,lxh,lyh,lzh ,j_out                 
-                         !write(*,'( ''add level below pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
-                         !     lxh,lyh,lzh,&
-                              !     ij2j(lxh , j_out),ij2j(lyh , j_out),ij2j(lzh , j_out)
+!!$                         write(*,'( ''add level below pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
+!!$                              lxh,lyh,lzh,&
+!!$                              ij2j(lxh , j_out),ij2j(lyh , j_out),ij2j(lzh , j_out)
                       END DO
                    END DO
                 END DO
@@ -1386,25 +1387,25 @@ CONTAINS
                       lxh=(1-prd(1))*lx + prd(1)*MOD(lx+9*nxyz_out(1),nxyz_out(1))
                       i_c(lxh,iy,iz) = .TRUE.
                       !PRINT *, lxh +   iy*64    +   iz *64*64   ,lxh,iy,iz ,j_out                 
-                      !write(*,'( ''add above level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
-                      !     lxh,iy,iz,&
-                           !     ij2j(lxh , j_out),ij2j(iy , j_out),ij2j(iz , j_out)
+!!$                      write(*,'( ''add above level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
+!!$                           lxh,iy,iz,&
+!!$                           ij2j(lxh , j_out),ij2j(iy , j_out),ij2j(iz , j_out)
                    END DO
                    DO ly = iy_l, iy_h, ij_step
                       lyh=(1-prd(2))*ly + prd(2)*MOD(ly+9*nxyz_out(2),nxyz_out(2))
                       i_c(ix,lyh,iz) = .TRUE.
                       !PRINT *, ix +   lyh*64    +   iz *64*64   ,ix,lyh,iz ,j_out                 
-                      !write(*,'( ''add above level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
-                      !    ix,lyh,iz,&
-                           !    ij2j(ix , j_out),ij2j(lyh , j_out),ij2j(iz , j_out)
+!!$                      write(*,'( ''add above level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
+!!$                           ix,lyh,iz,&
+!!$                           ij2j(ix , j_out),ij2j(lyh , j_out),ij2j(iz , j_out)
                    END DO
                    DO lz = iz_l, iz_h, ij_step
                       lzh=(1-prd(3))*lz + prd(3)*MOD(lz+9*nxyz_out(3),nxyz_out(3))
                       i_c(ix,iy,lzh) = .TRUE.
                       !PRINT *, ix +   iy*64    +   lzh *64*64   ,ix,iy,lzh ,j_out                 
-                      !write(*,'( ''add above level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
-                      !     ix,iy,lzh,&
-                           !     ij2j(ix , j_out),ij2j(iy , j_out),ij2j(lzh , j_out)
+!!$                      write(*,'( ''add above level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
+!!$                           ix,iy,lzh,&
+!!$                           ij2j(ix , j_out),ij2j(iy , j_out),ij2j(lzh , j_out)
                    END DO
                 ELSE IF (adj_type(1) == 1) THEN !more conservative
                    DO lz = iz_l, iz_h, ij_step
@@ -1415,9 +1416,9 @@ CONTAINS
                             lxh=(1-prd(1))*lx + prd(1)*MOD(lx+9*nxyz_out(1),nxyz_out(1))
                             i_c(lxh,lyh,lzh) = .TRUE.
                             !PRINT *, lxh +   lyh*64    +   lzh *64*64   ,lxh,lyh,lzh ,j_out                 
-                            !write(*,'( ''add level above pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
-                            !     lxh,lyh,lzh,&
-                            !     ij2j(lxh , j_out),ij2j(lyh , j_out),ij2j(lzh , j_out)
+!!$                            write(*,'( ''add level above pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
+!!$                                 lxh,lyh,lzh,&
+!!$                                 ij2j(lxh , j_out),ij2j(lyh , j_out),ij2j(lzh , j_out)
                          END DO
                       END DO
                    END DO
@@ -1434,16 +1435,15 @@ CONTAINS
     !
 
     PRINT *, 'Adjacent_wlt before include j<= j_mn , COUNT(i_c) = ', COUNT(i_c) , j_out, j_mn
+    PRINT *, 'ie_loc/n_var_loc', ie_loc, n_var_loc
 
-    IF(ie_loc == n_var_loc)THEN
-       DO lz = 0, nxyz_out(3) - prd(3), 2**(j_out-j_mn)
-          DO ly = 0, nxyz_out(2) - prd(2), 2**(j_out-j_mn)
-             DO lx = 0, nxyz_out(1) - prd(1), 2**(j_out-j_mn)
-                i_c(lx,ly,lz) = .TRUE.
-             END DO
+    DO lz = 0, nxyz_out(3) - prd(3), 2**(j_out-j_mn)
+       DO ly = 0, nxyz_out(2) - prd(2), 2**(j_out-j_mn)
+          DO lx = 0, nxyz_out(1) - prd(1), 2**(j_out-j_mn)
+             i_c(lx,ly,lz) = .TRUE.
           END DO
        END DO
-    END IF
+    END DO
     PRINT *,'leaving adjacent_wlt() COUNT(i_c) j_in, j_out =', COUNT(i_c), j_in, j_out
 
   END SUBROUTINE adjacent_wlt
@@ -2405,6 +2405,7 @@ CONTAINS
           END DO
        END DO
        !PRINT *,'TEST 4 COUNT(i_c) ',  COUNT(i_c), nwlt
+
 
        !
        !-------- setting weights for derivatives calculation
@@ -3414,6 +3415,7 @@ CONTAINS
 !!$    min_ug = 0.0_pr; min_us = 0.0_pr
 !!$    max_rm= 0.0_pr; max_ra= 0.0_pr; min_rm= 0.0_pr; min_ra= 0.0_pr;
 
+!!$    PRINT *,'inside c_wlt_trns_aux'
     !PRINT *, wgh_updt
     !STOP '-----aa----'
 
@@ -3435,7 +3437,7 @@ CONTAINS
              ixyz2 = ixyz(idim)  !save the value from nlvxyz_odd(idim,idim,i) to use below
              ixyz(idim)=nlvxyz_odd(4,idim,i)!ix_odd the point in wrk ( in the curent direction idim)
 
-             !PRINT *, 'trns odd  bfr', ixyz, wrk(ixyz(1),ixyz(2),ixyz(3))
+!!$             PRINT *, 'trns odd  bfr', ixyz, wrk(ixyz(1),ixyz(2),ixyz(3))
              ! that we will do predict for
              ix_l=nlvxyz_odd(5,idim,i) 
              ix_h=nlvxyz_odd(6,idim,i)
@@ -3449,6 +3451,7 @@ CONTAINS
                 ixyzp(idim) = (ixyz2+ixpm)*2**(j_lev-j)
                 ixyzp(idim) = (1-prd(idim))*ixyzp(idim)+prd(idim)*MOD(ixyzp(idim)+9*nxyz(idim),nxyz(idim))
                 c_predict = c_predict + wgh_prdct(ixpm,ixyz(idim),j,wlt_fmly,trnsf_type,idim) * wrk(ixyzp(1),ixyzp(2),ixyzp(3))
+!!$                PRINT *, '  GET ',ixyzp(1),ixyzp(2),ixyzp(3), wrk(ixyzp(1),ixyzp(2),ixyzp(3))
 
                 
 !!$                max_ra = MAX(max_ra,wrk(ixyzp(1),ixyzp(2),ixyzp(3)))
@@ -3463,7 +3466,8 @@ CONTAINS
 !!$             IF (min_ug > wrk(ixyz(1),ixyz(2),ixyz(3))) min_ug = wrk(ixyz(1),ixyz(2),ixyz(3))
 !!$             IF (max_ug < wrk(ixyz(1),ixyz(2),ixyz(3))) max_ug = wrk(ixyz(1),ixyz(2),ixyz(3))
 
-             !PRINT *, 'trns odd aftr', ixyz,  wrk(ixyz(1),ixyz(2),ixyz(3)),c_predict
+!!$             PRINT *, 'trns odd aftr', ixyz,  wrk(ixyz(1),ixyz(2),ixyz(3)) !,c_predict
+!!$             PRINT *, ' '
           END DO
           !$OMP END PARALLEL DO
           !!CALL CPU_TIME (t1)
@@ -3478,7 +3482,7 @@ CONTAINS
              ixyz2 = ixyz(idim)  !save the value from nlvxyz_even(idim,idim,i) to use below
              ixyz(idim)=nlvxyz_even(4,idim,i)!ix_even the point in wrk ( in the curent direction idim)
              ! that we will do update for
-             !PRINT *, 'trns even  bfr', ixyz, wrk(ixyz(1),ixyz(2),ixyz(3))
+!!$             PRINT *, 'trns even  bfr', ixyz, wrk(ixyz(1),ixyz(2),ixyz(3))
              ix_l=nlvxyz_even(5,idim,i)
              ix_h=nlvxyz_even(6,idim,i)
              c_predict = 0.0_pr
@@ -3487,6 +3491,7 @@ CONTAINS
                 ixyzp(idim) = (2*(ixyz2+ixpm)+1)*2**(j_lev-1-j)
                 ixyzp(idim) = (1-prd(idim))*ixyzp(idim)+prd(idim)*MOD(ixyzp(idim)+9*nxyz(idim),nxyz(idim))
                 c_predict = c_predict + wgh_updt(ixpm,ixyz(idim),j,wlt_fmly,trnsf_type,idim) * wrk(ixyzp(1),ixyzp(2),ixyzp(3))
+!!$                PRINT *, '  GET ',ixyzp(1),ixyzp(2),ixyzp(3), wrk(ixyzp(1),ixyzp(2),ixyzp(3))
 
 !!$                max_ra = MAX(max_ra,wrk(ixyzp(1),ixyzp(2),ixyzp(3)))
 !!$                min_ra = MIN(min_ra,wrk(ixyzp(1),ixyzp(2),ixyzp(3)))
@@ -3501,7 +3506,8 @@ CONTAINS
 !!$             IF (min_us > wrk(ixyz(1),ixyz(2),ixyz(3))) min_us = wrk(ixyz(1),ixyz(2),ixyz(3))
 !!$             IF (max_us < wrk(ixyz(1),ixyz(2),ixyz(3))) max_us = wrk(ixyz(1),ixyz(2),ixyz(3))
 
-             !PRINT *, 'trns even aftr', ixyz, wrk(ixyz(1),ixyz(2),ixyz(3)), c_predict
+!!$             PRINT *, 'trns even aftr', ixyz, wrk(ixyz(1),ixyz(2),ixyz(3)) !, c_predict
+!!$             PRINT *, ' '
           END DO
           !$OMP END PARALLEL DO
           !!CALL CPU_TIME (t1)
@@ -3870,6 +3876,8 @@ CONTAINS
     INTEGER :: ishift,jmin,jmax
     INTEGER :: ii ! component being worked on
 
+!!$    PRINT *,'j_in/j_out=',j_in, j_out,'nlocal=',nlocal
+
     DO ii = mn_var,mx_var
        ibch = 0
        IF(trnsf_type == 1) ibch = ibc
@@ -3886,6 +3894,9 @@ CONTAINS
 
        jmin = MIN(j_in,j_out)
        jmax = MAX(j_in,j_out)
+
+!!$       PRINT *,'1: MIN/MAXVAL(u)=', MINVAL(wrk), MAXVAL(wrk)
+
        !
        !---------- forward transform -----------------------------
        !
@@ -3896,6 +3907,7 @@ CONTAINS
                n_prdct , n_updt , wgh_prdct, wgh_updt, wlt_fmly, trnsf_type,  wrk ,jd, prd, WLT_TRNS_FWD )
        END DO
 
+!!$       PRINT *,'2: MIN/MAXVAL(u)=', MINVAL(wrk), MAXVAL(wrk)
        !
        !----------------  inverse transform ----------------------
        !
@@ -3906,6 +3918,7 @@ CONTAINS
                n_prdct , n_updt , wgh_prdct, wgh_updt, wlt_fmly, trnsf_type,  wrk ,jd, prd, WLT_TRNS_INV )
        END DO
 
+!!$       PRINT *,'3: MIN/MAXVAL(u)=', MINVAL(wrk), MAXVAL(wrk)
 
        DO i=1,lv_intrnl(j_out)
           u(i,ii) = wrk(indx(i,1),indx(i,2),indx(i,3)) 
@@ -3930,6 +3943,9 @@ CONTAINS
        END DO
        !**************************************************************************
     END DO
+
+!!$    PRINT *,'3.5: MIN/MAXVAL(u)=', MINVAL(u), MAXVAL(u)
+!!$    PAUSE 'leaving wlt_interpolate'
 
   END SUBROUTINE wlt_interpolate
 
@@ -4467,7 +4483,7 @@ CONTAINS
        WRITE (*,'("=======================================================")')
        WRITE (*,'(" ")')
     END IF
-    !PAUSE
+!!$    PAUSE 'in adapt_grid after adjacent_wlt'
     
     CALL add_nodes (i_c,  nxyz_a, j_lev_a)
 
@@ -4499,7 +4515,7 @@ CONTAINS
     !* Special Grid adaptation criteria within zone
     !***********************************************************
     
-!    CALL zone_wlt (i_c,  nxyz_a, j_lev_a, j_mn)
+    CALL zone_wlt (i_c,  nxyz_a, j_lev_a, j_mn)
     
     IF ( BTEST(debug_level,2) ) THEN
        WRITE (*,'(" ")')
@@ -5078,6 +5094,9 @@ CONTAINS
                          dA(i) = dA(i) + dAh/2**dim
                       END IF
                    END DO
+
+!!$                   WRITE (*,'(A,I1,A,'//CHAR(ICHAR('0')+dim)//'I3,A,I3,A,E12.5)') 'j=',j,', ixyz=',ixyz*2**(j_mx-j_lev),', i=',i,', dA(i)=',dA(i)
+                   
                 END DO
              END DO
           END DO
@@ -5088,6 +5107,8 @@ CONTAINS
        DO ibndr=1,2*dim
           dA_level(lv_bnd(2,ibndr,j):lv_bnd(3,ibndr,j),j)  = dA(lv_bnd(0,ibndr,1):lv_bnd(1,ibndr,j))
        END DO
+!!$       PRINT *, 'after level 1, dA_level = ', dA_level
+!!$       PRINT *, 'dA=',dA
        
        !Use machinerey of reconstruction check procedure
        
@@ -5121,6 +5142,10 @@ CONTAINS
                             dA(i) = dA(i) + dAh/2**dim
                          END IF
                       END DO
+
+!!$                      WRITE (*,'(A,I2,A,'//CHAR(ICHAR('0')+dim)//'I4,A,I3,A,E12.5)') &
+!!$                           'j=',j,', ixyz=',ixyz*2**(j_mx-j_lev),', i=',i,', dA(i)=',dA(i)
+
                       IF(dA(i) <= 0.0_pr) PRINT *, i,'after dA=',dA(i)
                       i_l(:) = MAX(ixyz(:)-step,ZERO(:,1))
                       i_h(:) = MIN(i_l(:)+step2,nxyz(:)) 
@@ -5139,6 +5164,8 @@ CONTAINS
                          ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim) + prd(1:dim)*MOD(ixyz1(:)+9*nxyz(1:dim),nxyz(1:dim))
                          CALL get_indices_by_coordinate(1,ixyz1(:),j_lev,i1(1),0)
                          dA(i1(1)) = dA(i1(1)) - dA(i)/i_p_cube(dim)
+!!$                         WRITE (*,'(A,'//CHAR(ICHAR('0')+dim)//'I3,2(A,I3))') '  ixyz1=',ixyz1,', j_lev=',j_lev
+!!$                         WRITE (*,*) '   i1,dA(i1)=',i1,dA(i1)
                       END DO
                    END DO
                 END DO

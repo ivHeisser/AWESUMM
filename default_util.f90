@@ -127,6 +127,7 @@ CONTAINS
     USE sizes
     USE pde
     USE user_case
+    USE parallel
     IMPLICIT NONE
     REAL (pr),                                INTENT (INOUT) :: cfl_out
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_loc
@@ -150,6 +151,10 @@ CONTAINS
           cfl_out = MAX (cfl_out, MAXVAL(cfl))
        END DO
     END IF ! IF( use_default )
+
+#ifdef MULTIPROC
+    CALL parallel_global_sum( REALMAXVAL=cfl_out )
+#endif
 
   END SUBROUTINE cal_cfl
 
@@ -312,6 +317,7 @@ CONTAINS
     USE pde
     USE user_case
     USE user_case_db         ! n_var_db
+    USE parallel             ! par_rank
     IMPLICIT NONE
     INTEGER chk_n_var_db, i
 
@@ -348,7 +354,7 @@ CONTAINS
     ! n_var_db is set as a parameter in user_case_db_defs.f90
     ! so that the u array in the db node can be statically allocated to the right length
     !
-    IF( n_var > n_var_db ) THEN
+    IF( n_var > n_var_db .AND. par_rank.EQ.0 ) THEN
        PRINT *, ''
        PRINT *, '*******************************************************************************'
        PRINT *, 'Error n_var > n_var_db'
@@ -368,7 +374,7 @@ CONTAINS
     ! There is a reason this can happen because the derivatives can use more data_base slots then the
     ! total number of variables. But if this is not the case then memory is just being wasted'
     !
-    IF( n_var < n_var_db ) THEN
+    IF( n_var < n_var_db .AND. par_rank.EQ.0 ) THEN
        PRINT *, ''
        PRINT *, '*******************************************************************************'
        PRINT *, 'Warning, Possible error, n_var < n_var_db'

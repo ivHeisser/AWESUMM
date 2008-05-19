@@ -176,6 +176,7 @@ CONTAINS
 
     ! open .res file for writing
     ! check tree-c/io.h for details
+    ierr_4 = 0
     CALL RES_OPEN( 'w', TRIM(res_file_out), LEN(TRIM(res_file_out)), ierr_4 )
     IF (ierr_4.NE.0_4) THEN
        WRITE (*,'("Cannot open the file: ",A)') TRIM(res_file_out)

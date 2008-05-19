@@ -33,6 +33,7 @@
 #define DB_GET_FUNCTION_BY_POINTER db_get_function_by_pointer_
 #define DB_GET_ID_BY_POINTER db_get_id_by_pointer_
 #define DB_GET_ID_BY_JMAX_COORD db_get_id_by_jmax_coord_
+#define DB_GET_ID_BY_JMAX_COORD_OR_ZERO db_get_id_by_jmax_coord_or_zero_
 #define DB_GET_IFUNCTION_BY_POINTER db_get_ifunction_by_pointer_
 #define DB_GET_INITIAL_TYPE_LEVEL_NODE db_get_initial_type_level_node_
 #define DB_GET_NEXT_TYPE_LEVEL_NODE db_get_next_type_level_node_
@@ -73,6 +74,7 @@
 #define DB_GET_FUNCTION_BY_POINTER db_get_function_by_pointer
 #define DB_GET_ID_BY_POINTER db_get_id_by_pointer
 #define DB_GET_ID_BY_JMAX_COORD db_get_id_by_jmax_coord
+#define DB_GET_ID_BY_JMAX_COORD_OR_ZERO db_get_id_by_jmax_coord_or_zero
 #define DB_GET_IFUNCTION_BY_POINTER db_get_ifunction_by_pointer
 #define DB_GET_INITIAL_TYPE_LEVEL_NODE db_get_initial_type_level_node
 #define DB_GET_NEXT_TYPE_LEVEL_NODE db_get_next_type_level_node

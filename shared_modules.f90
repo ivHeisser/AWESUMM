@@ -75,6 +75,7 @@ MODULE pde
   LOGICAL   :: wlog
   LOGICAL   :: imask_obstacle ! TRUE - there is an obstacle defined
   LOGICAL   :: read_geometry  ! TRUE - the geometry is defined by geometry file defined in 
+  LOGICAL   :: stationary_obstacle ! TRUE - if obstacle does not move and does not deform in time
   INTEGER   :: it
   REAL (pr) :: tol1, tol2
   REAL (pr) :: tol3 ! used to set tolerance for time step
@@ -187,6 +188,7 @@ MODULE pde_unused
   LOGICAL   :: wlog
   LOGICAL   :: ICrestart
   LOGICAL   :: imask_obstacle ! TRUE - there is an obstacle defined
+  INTEGER   :: itime ! Order of time integration used in meth2 routines
   INTEGER   :: lch, nb
   REAL (pr) :: b, b_star,  k0, k_star, mass, m_star
   REAL (pr) :: dtcfl, dtforce, energy

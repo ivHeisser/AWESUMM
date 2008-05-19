@@ -6,25 +6,14 @@
 --------------------Configuration: post_processing - Win32 Debug--------------------
 </h3>
 <h3>Command Lines</h3>
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP8B.tmp" with contents
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP22D.tmp" with contents
 [
-/check:bounds /compile_only /debug:none /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:3 /traceback /warn:argument_checking /warn:nofileopt /module:"Debug/" /object:"Debug/" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_vars.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\additional_nodes.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\elliptic_solve_3d_vars.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\input_files_reader.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\parallel.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_wrk_vars.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_filters_vars.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wlt_3d_main_vars.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_wrk.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\io_3d.f90"
+/check:bounds /compile_only /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
 "C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\post_process\res2matlab.f90"
 ]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP8C.tmp" with contents
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP22E.tmp" with contents
 [
-kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x3b9aca00 /subsystem:console /incremental:no /pdb:"Debug/post_processing.pdb" /debug /machine:I386 /out:"Debug/post_processing.exe" /pdbtype:sept 
+kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x3b9aca00 /subsystem:console /incremental:no /pdb:"Debug/res2matlab.pdb" /debug /machine:I386 /out:"Debug/res2matlab.exe" /pdbtype:sept 
 .\Debug\additional_nodes.obj
 .\Debug\debug_vars.obj
 .\Debug\elliptic_solve_3d_vars.obj
@@ -34,6 +23,7 @@ kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32
 .\Debug\io_3d.obj
 .\Debug\io_3d_vars.obj
 .\Debug\parallel.obj
+.\Debug\res2matlab.obj
 .\Debug\shared_modules.obj
 .\Debug\user_case_stubs.obj
 .\Debug\wavelet_3d.obj
@@ -42,22 +32,10 @@ kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32
 .\Debug\wavelet_3d_wrk_vars.obj
 .\Debug\wavelet_filters_vars.obj
 .\Debug\wlt_3d_main_vars.obj
-.\Debug\res2matlab.obj
 ]
-Creating command line "link.exe @C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP8C.tmp"
+Creating command line "link.exe @C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP22E.tmp"
 <h3>Output Window</h3>
 Compiling Fortran...
-wavelet_3d_vars.i90
-additional_nodes.i90
-elliptic_solve_3d_vars.i90
-input_files_reader.i90
-parallel.i90
-wavelet_3d_wrk_vars.i90
-wavelet_3d.i90
-wavelet_filters_vars.i90
-wlt_3d_main_vars.i90
-wavelet_3d_wrk.i90
-io_3d.i90
 res2matlab.i90
 Linking...
 LINK : warning LNK4075: ignoring /EDITANDCONTINUE due to /INCREMENTAL:NO specification
@@ -66,7 +44,7 @@ LINK : warning LNK4098: defaultlib "LIBCD" conflicts with use of other libs; use
 
 
 <h3>Results</h3>
-post_processing.exe - 0 error(s), 2 warning(s)
+res2matlab.exe - 0 error(s), 2 warning(s)
 </pre>
 </body>
 </html>

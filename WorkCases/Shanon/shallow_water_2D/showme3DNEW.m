@@ -79,21 +79,21 @@ else
 end
 
 %j_max=5;
-  [eta,x,y,z,nx,ny,nz,dim] ...
-      =  inter3d(file,eps,bounds,plot_component,j_max,station_num);
+  [eta,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,plot_component,j_range,station_num);
   
   plot_component='Ux' 
   
-  [etau,x,y,z,nx,ny,nz,dim] ...
-      =  inter3d(file,eps,bounds,plot_component,j_max,station_num);
+  [etau,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,plot_component,j_range,station_num);
   u=etau./eta;
   plot_component='Uy' 
   
-  [etav,x,y,z,nx,ny,nz,dim] ...
-      =  inter3d(file,eps,bounds,plot_component,j_max,station_num);
+  [etav,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,plot_component,j_range,station_num);
   v=etav./eta;
 close all
-space=12;
+space=25;
 cntnum=50;
 %scrsz = get(0,'ScreenSize');
 %figure('Position',[1 scrsz(4) scrsz(3) scrsz(4)])

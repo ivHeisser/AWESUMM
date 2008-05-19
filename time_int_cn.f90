@@ -22,6 +22,7 @@ CONTAINS
     USE util_vars
     USE pde
     USE share_consts
+    USE parallel
     IMPLICIT NONE
 
     INTEGER,                         INTENT (IN)    :: nwlt_in
@@ -37,26 +38,21 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt_in,n_integrated) :: du, u_big, u_small_1, u_small_2
     REAL (pr), DIMENSION (nwlt,dim) ::  u_force
     !  REAL (pr), PARAMETER            :: t_adapt =  2e-02_pr !moved to share_kry, read in as input parameter
-    REAL (pr), DIMENSION (:), ALLOCATABLE :: err_mask
     LOGICAL                         :: dt_fix
 
     REAL (pr) :: err2(1:n_integrated),err3(1:n_integrated),err4(1:n_integrated)  !TEST
     INTEGER :: ierr !TEST
 
+
+    PRINT *, 'time_adv_cn (), nwlt_in,t_local = ', nwlt_in, t_local
+    PRINT *,'MIN/MAX(u)=',MINVAL(u),MAXVAL(u)
+    PRINT *,'MIN/MAX(p)=',MINVAL(p),MAXVAL(p)
+    !PAUSE
+
     told = t_local
     n = nwlt_in * n_integrated
     ne = n_integrated
     ng = nwlt_in
-
-    IF(ALLOCATED(err_mask)) DEALLOCATE (err_mask); ALLOCATE (err_mask(1:nwlt_in));err_mask = 1.0_pr
-    IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
-       !--Set up mask
-       IF(ALLOCATED(penal)) DEALLOCATE (penal)
-       ALLOCATE (penal(1:nwlt_in))
-       penal = user_chi(nwlt_in,t_local)
-       !--Set up mask for error calculation (exclude obstacle)
-       err_mask = 1.0_pr-user_chi(nwlt_in,t_local)
-    END IF
 
     !--Allocate array for velocity at previous time step
     IF (ALLOCATED(u_prev_timestep)) DEALLOCATE(u_prev_timestep) 
@@ -82,6 +78,11 @@ CONTAINS
              dt_fix = .FALSE.
           END IF
 
+          !!! Oleg: Important - once moving obstacle is considered, we need to decide if we need to update penal at the final location.
+          IF(.NOT. stationary_obstacle) penal(:) = user_chi(nwlt_in,t_local + 2.0_pr*dt) !for moving or deformable
+
+          !PAUSE 'terminating'; CALL parallel_finalize; STOP
+
           !--Calculate solution with time step dt
           !p = p_b
           p = 0.5_pr*(p+p_b)
@@ -96,17 +97,17 @@ CONTAINS
 
           !--Calculate error
           IF (imask_obstacle) THEN
-             !           err = SQRT(SUM(SUM((u_big-u_small_2)**2,2)*dA*err_mask))/2.0_pr !--L2 error
+             !           err = SQRT(SUM(SUM((u_big-u_small_2)**2,2)*dA*(1.0_pr-penal)))/2.0_pr !--L2 error
              !normalized by area as per Nicholas suggestion 02072005
-             err = SQRT(SUM(SUM((u_big-u_small_2)**2,2)*dA*err_mask))/(SUM(dA*err_mask)*2.0_pr) !--L2 error
+             err = SQRT(SUM(SUM((u_big-u_small_2)**2,2)*dA*(1.0_pr-penal)))/(SUM(dA*(1.0_pr-penal))*2.0_pr) !--L2 error
           ELSE
-             !original  err = SQRT(SUM(SUM((u_big-u_small_2)**2,2)*dA*err_mask))/(SUM(dA*err_mask)*6.0_pr) !--L2 error
-             !err = SQRT(SUM(SUM((u_big-u_small_2/MAX(ABS(u_big),tol3))**2,2)*dA*err_mask))/(SUM(dA*err_mask)*6.0_pr) !--L2 error
+             !original  err = SQRT(SUM(SUM((u_big-u_small_2)**2,2)*dA))/(SUM(dA)*6.0_pr) !--L2 error
+             !err = SQRT(SUM(SUM((u_big-u_small_2/MAX(ABS(u_big),tol3))**2,2)*dA))/(SUM(dA)*6.0_pr) !--L2 error
 
              DO ierr =1,n_integrated
-                err4(ierr) = MAX(SUM(dA*err_mask)*scl_global(ierr)**2,SUM(u_small_2(:,ierr)**2.0_pr*dA*err_mask))
+                err4(ierr) = MAX(SUM(dA)*scl_global(ierr)**2,SUM(u_small_2(:,ierr)**2.0_pr*dA))
                 err3(ierr) = &
-                     SQRT(SUM( (u_big(:,ierr)-u_small_2(:,ierr))**2*dA*err_mask)/MAX(SUM(dA*err_mask)*scl_global(ierr)**2,SUM(u_small_2(:,ierr)**2*dA*err_mask))) !--L2 error 
+                     SQRT(SUM( (u_big(:,ierr)-u_small_2(:,ierr))**2*dA)/MAX(SUM(dA)*scl_global(ierr)**2,SUM(u_small_2(:,ierr)**2*dA))) !--L2 error 
                 PRINT *,'Relative error ', ierr ,  err3(ierr),  err4(ierr)
              END DO
              err = MAXVAL( err3 )
@@ -129,19 +130,15 @@ CONTAINS
           dt_fix = .FALSE.
        END IF
     ELSE !--Non-adaptive time step
+       !!! Oleg: Important - once moving obstacle is considered, we need to decide if we need to update penal at the final location.
+       IF(.NOT. stationary_obstacle) penal(:) = user_chi(nwlt_in,t_local + dt) !for moving or deformable
        PRINT *,'---------------------------Non-adaptive time step ----------------------------'
        du = 0.0_pr
        CALL time_step_cn (u, u, du, p, u_force, nwlt_in)
        t_local = t_local + dt
     END IF
-
-    IF (imask_obstacle .AND. dt_fix) THEN !--Calculate force
-       CALL user_cal_force (u_force, nwlt_in, t, force, drag, lift)
-       WRITE (6,'("Drag = ", es9.2, 1x, "Lift = ", es9.2)') drag, lift
-       OPEN  (11, FILE = TRIM(file_gen)//'_drag', FORM='formatted', STATUS='old', POSITION='append')
-       WRITE (11,'(3(es15.8,1x))') t, drag, lift
-       CLOSE (11)
-    END IF
+    PRINT *, 'dt=',dt
+    !PAUSE 'after time_step_cn: 148'; !CALL parallel_finalize; STOP
 
     ! setup intial mapping for location of variables in field array u
     CALL map_veloc_timesteps
@@ -167,6 +164,7 @@ CONTAINS
     USE share_consts
     USE user_case
     USE SGS_incompressible
+    USE parallel
     IMPLICIT NONE
 
     INTEGER,                         INTENT (IN)   :: nwlt_in
@@ -179,6 +177,7 @@ CONTAINS
     INTEGER, DIMENSION (n_integrated) :: clip
     INTEGER                         :: ie, shift
     INTEGER, PARAMETER              :: meth=1
+    REAL(pr) :: tmp1, sumdA_global
 
     clip = 0
     !--Save old velocity in shared variable
@@ -251,22 +250,31 @@ CONTAINS
     ! u_out = u_out + du
 
 
-    !PRINT *, 'in time_step_cn before user_project:'
-    !PRINT *, 'MINMAX(u_out)=', MINVAL(u_out), MAXVAL(u_out)
-    !PRINT *, 'MINMAX(p)=', MINVAL(p), MAXVAL(p)
+    PRINT *, 'in time_step_cn before user_project:'
+    PRINT *, 'MINMAX(u_out)=', MINVAL(u_out), MAXVAL(u_out)
+    PRINT *, 'MINMAX(p)=', MINVAL(p), MAXVAL(p)
 
     CALL user_project (u_out, p, nwlt_in, meth)
-    !PRINT *, 'in time_step_cn after user_project:'
-    !PRINT *, 'MINMAX(u_out)=', MINVAL(u_out), MAXVAL(u_out)
-    !PRINT *, 'MINMAX(p)=', MINVAL(p), MAXVAL(p)
+    PRINT *, 'in time_step_cn after user_project:'
+    PRINT *, 'MINMAX(u_out)=', MINVAL(u_out), MAXVAL(u_out)
+    PRINT *, 'MINMAX(p)=', MINVAL(p), MAXVAL(p)
     !PAUSE 'in time_step_cn'
 
+
+    sumdA_global = sumdA
+#ifdef MULTIPROC
+       CALL parallel_global_sum( REAL=sumdA_global )
+#endif
     !
     !--Ensure u has zero mean
     !
     IF( zero_mean ) THEN
        DO ie = 1, dim
-          u_out(:,ie) = u_out(:,ie) - SUM(u_out(:,ie)*dA)/sumdA
+          tmp1 = SUM(u_out(:,ie)*dA)
+#ifdef MULTIPROC
+          CALL parallel_global_sum( REAL=tmp1 )
+#endif
+          u_out(:,ie) = u_out(:,ie) - tmp1/sumdA_global
        END DO
     END IF
   END SUBROUTINE time_step_cn

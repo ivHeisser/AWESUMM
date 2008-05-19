@@ -1,6 +1,6 @@
 % plot output from poisson_3d.out
 %
-%e
+%
 % args:
 %    file       output file namestm
 %    j_range    = [j_min j_max] (range of levels to plot )
@@ -35,13 +35,24 @@ color_scheme = 0                                  % 0 standard, 1 - for vorticit
 %   mrksz = 0.5
 % end
 
-mrkcl = 'r'
-mrksz = 0.5
+mrkcl = 'k'
+mrksz = 1.0
 
 
 if size(j_range,2) == 1                           % set j_min and j_max
   j_min=j_range;
   j_max=j_range;
+elseif size(j_range,2) == 2  
+  j_min=j_range(1);
+  j_max=j_range(2);
+else
+  j_min=0;
+  j_max=20;
+end
+
+if size(station_range,2) == 1                           % set j_min and j_max
+  j_min=station_range;
+  j_max=station_range;
 elseif size(j_range,2) == 2  
   j_min=j_range(1);
   j_max=j_range(2);
@@ -244,7 +255,7 @@ end %if( strcmp(fig_type , 'grid') )
 if( strcmp(fig_type , 'solution') )
   
   [u,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,plot_component,j_max,station_num);
+      =  inter3d(file,eps,bounds,plot_component,[j_min,j_max],station_num);
   
   fprintf('time = %12.8f\n', time);     % 6/7/07 addition
   

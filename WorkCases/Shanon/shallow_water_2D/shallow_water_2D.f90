@@ -18,6 +18,7 @@ MODULE user_case
   USE vector_util_mod
   USE field
   USE input_file_reader
+  USE additional_nodes
   USE hyperbolic_solver
 
   !
@@ -29,7 +30,8 @@ MODULE user_case
   INTEGER :: n_var_Fx   ! start of Fx in u array
   INTEGER :: n_var_pressure   ! start of pressure in u array
   INTEGER :: n_var_mask   ! Brinkman Penalization Mask
-  REAL (pr) :: Re, Fr, Af, alpha, beta
+  INTEGER :: n_var_visc   ! For Hyperbolic solver...not sure if needed
+  REAL (pr) :: Re, Fr, Af, alpha, beta, x01_pen, x02_pen, delta_pen, eta_pen, porosity_pen, const1_pen, const2_pen
   REAL (pr), ALLOCATABLE, DIMENSION(:) :: mask_local 
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, esle Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
@@ -71,10 +73,15 @@ CONTAINS
 
     n_var_exact = dim + 1
 
+    DO i=1,dim
+       n_var_mom(i) = 1+i;
+    END DO
+
+
     n_var_eta  = 1
     n_var_Ux   = 2
     n_var_Uy   = 3
-    n_var_Fx  = n_var_time_levels + 1 !pressure - dummy variable in this case
+    n_var_Fx  = 4 !n_var_time_levels + 1 !pressure - dummy variable in this case
     n_var_pressure = n_var_Fx
     n_var_mask = n_var_pressure +1
     !
@@ -117,6 +124,8 @@ CONTAINS
     ! each time step, which are saved, and for which we have an exect solutiuon we want to check at each time step
     !
 
+
+
     !
     ! setup which components we will base grid adaptation on.
         n_var_adapt = .FALSE. !intialize
@@ -144,12 +153,9 @@ CONTAINS
     ! setup which variables we will save the solution
     !
     n_var_save = .FALSE. !intialize 
-    n_var_save(1:n_integrated) = .TRUE. ! save all for restarting code
-    n_var_save(n_var_mask) = .TRUE.
+    n_var_save(1:n_var) = .TRUE. ! save all for restarting code
+!    n_var_save(n_var_mask) = .TRUE.
 
-    DO i=1,dim
-       n_var_mom(i) = 1+i;
-    END DO
 
    IF( hypermodel /= 0 ) THEN
 	   IF(ALLOCATED(n_var_hyper)) DEALLOCATE(n_var_hyper)
@@ -246,8 +252,8 @@ CONTAINS
 !    PAUSE
 
        u = 0.0_pr
-!       u(:,n_var_eta) = 1.0_pr+0.1_pr*exp(-x(:,1)**2/0.001_pr)                !Use for reflecting wave case
-       u(:,n_var_eta) = 1.0_pr
+       u(:,n_var_eta) = 1.0_pr+0.1_pr*exp(-x(:,1)**2/0.001_pr)                !Use for reflecting wave case
+!       u(:,n_var_eta) = 1.0_pr
        u(:,n_var_Ux:n_var_Uy) = 1.0e-10_pr
        u(:,n_var_Fx) = Af*cos(2.0_pr*pi*x(:,2)) ! dummy variable
        u(:,n_var_mask) = 1.0_pr
@@ -474,16 +480,19 @@ CONTAINS
     REAL (pr), DIMENSION (ng,dim+1) :: v ! velocity components + temperature
     REAL (pr), DIMENSION (ng) :: p, mu 
 !    REAL (pr), DIMENSION (ng) :: X_pen
-    REAL (pr) :: x01_pen, x02_pen, delta_pen, eta_pen, porosity_pen
+!    REAL (pr) :: x01_pen, x02_pen, delta_pen, eta_pen, porosity_pen
 !PRINT *, 'Ok to here'
 !PAUSE
 
+!PRINT *, 'Variable names ....... ', u_variable_names
+!PAUSE
+
     !Define Xpen for Brinkman
-    x01_pen=-0.5_pr
-    x02_pen=0.5_pr
-    delta_pen=1.0e-2_pr
-    eta_pen=1.0e-2_pr
-    porosity_pen=1.0e-2_pr
+!!$    x01_pen=-0.5_pr
+!!$    x02_pen=0.5_pr
+!!$    delta_pen=1.0e-2_pr
+!!$    eta_pen=1.0e-2_pr
+!!$    porosity_pen=1.0e-2_pr
 
 !    DO k = 1, ng
 !    X_pen(1+(k-1)*ng:k*ng)=0.25_pr*(tanh((x(:,1)-x01_pen)/delta_pen)+tanh((x(:,1)-x02_pen)/delta_pen))**2
@@ -609,14 +618,14 @@ CONTAINS
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F    
     REAL (pr), DIMENSION (ng,2,dim) :: G 
 !    REAL (pr), DIMENSION (ng) :: X_pen
-    REAL (pr) :: x01_pen, x02_pen, delta_pen, eta_pen, porosity_pen
-    
-    !Define Xpen for Brinkman
-    x01_pen=-0.5_pr
-    x02_pen=0.5_pr
-    delta_pen=1.0e-2_pr
-    eta_pen=1.0e-2_pr
-    porosity_pen=1.0e-2_pr
+!!$    REAL (pr) :: x01_pen, x02_pen, delta_pen, eta_pen, porosity_pen
+!!$    
+!!$    !Define Xpen for Brinkman
+!!$    x01_pen=-0.5_pr
+!!$    x02_pen=0.5_pr
+!!$    delta_pen=1.0e-2_pr
+!!$    eta_pen=1.0e-2_pr
+!!$    porosity_pen=1.0e-2_pr
 !!$
 !!$    X_pen=0.25_pr*(tanh((x(:,1)-x01_pen)/delta_pen)+tanh((x(:,1)-x02_pen)/delta_pen))**2
 
@@ -709,18 +718,18 @@ CONTAINS
     REAL (pr), DIMENSION (ng,ne) :: u_prev
     REAL (pr), DIMENSION (ng,dim+2) :: v_prev ! velocity components + temperature
     REAL (pr), DIMENSION (ng) :: mu_prev, mu_T_prev, p 
-!    REAL (pr), DIMENSION (ng) :: X_pen
-    REAL (pr) :: x01_pen, x02_pen, delta_pen, eta_pen, porosity_pen
+!!$!    REAL (pr), DIMENSION (ng) :: X_pen
+!!$    REAL (pr) :: x01_pen, x02_pen, delta_pen, eta_pen, porosity_pen
     
 
 
-
-    !Define Xpen for Brinkman
-    x01_pen=-0.5_pr
-    x02_pen=0.5_pr
-    delta_pen=1.0e-2_pr
-    eta_pen=1.0e-2_pr
-    porosity_pen=1.0e-2_pr
+!!$
+!!$    !Define Xpen for Brinkman
+!!$    x01_pen=-0.5_pr
+!!$    x02_pen=0.5_pr
+!!$    delta_pen=1.0e-2_pr
+!!$    eta_pen=1.0e-2_pr
+!!$    porosity_pen=1.0e-2_pr
 
 !    X_pen=0.25_pr*(tanh((x(:,1)-x01_pen)/delta_pen)+tanh((x(:,1)-x02_pen)/delta_pen))**2
 
@@ -841,12 +850,12 @@ CONTAINS
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     REAL (pr), DIMENSION (ng) :: X_pen
-    REAL (pr) :: x01_pen, x02_pen, delta_pen, eta_pen, porosity_pen
-    x01_pen=-0.5_pr
-    x02_pen=0.5_pr
-    delta_pen=1.0e-2_pr
-    eta_pen=1.0e-2_pr
-    porosity_pen=1.0e-2_pr
+!!$    REAL (pr) :: x01_pen, x02_pen, delta_pen, eta_pen, porosity_pen
+!!$    x01_pen=-0.5_pr
+!!$    x02_pen=0.5_pr
+!!$    delta_pen=1.0e-2_pr
+!!$    eta_pen=1.0e-2_pr
+!!$    porosity_pen=1.0e-2_pr
 
 
 ! Caluculate additional field variables
@@ -862,7 +871,7 @@ CONTAINS
     ELSE
        ALLOCATE(mask_local(nwlt))
     END IF
-    u(:,n_var_mask) = 0.25_pr*(tanh((x(:,1)-x01_pen)/delta_pen)+tanh((x(:,1)-x02_pen)/delta_pen))**2.0_pr
+    u(:,n_var_mask) = 0.25_pr*(const1_pen*tanh((x(:,1)-x01_pen)/delta_pen)+const2_pen*tanh((x(:,1)-x02_pen)/delta_pen))**2.0_pr
     mask_local = u(:,n_var_mask)
 !PRINT *, 'Ok to here 222', MAXVAL(u(:, n_var_mask))
 !PAUSE

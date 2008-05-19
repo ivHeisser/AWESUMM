@@ -81,8 +81,8 @@ CONTAINS
        CALL DB_declare_globals ( mxyz, prd*0, j_tree_root, db_j_max, dim, n_var, n_var_i, &
             par_size, par_rank, par_proc_tree )
     ELSE
-       ! periodicity of the domain decomposition differs
-       ! from one of nonperiodic visualization tree
+       ! periodicity of the domain decomposition, PAR_PROC_TREE, differs
+       ! from one of nonperiodic visualization tree, stored in the DB
        ONE(1:dim) = 1
        nprd_num_of_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) + ONE(1:dim) )
        ALLOCATE( par_proc_tree_nonprd(1:nprd_num_of_trees) )
@@ -100,9 +100,18 @@ CONTAINS
           par_proc_tree_nonprd(i_nprd) = par_proc_tree(i)
           !IF (par_rank.EQ.0) WRITE(*,'("i_nprd=",I3,X,2I3,", i=",I3,X,2I3)') i_nprd, xyz_nprd, i, xyz
        END DO
+!!$       IF (par_rank.EQ.0) THEN
+!!$          PRINT *, 'par_proc_tree of size',SIZE(par_proc_tree)
+!!$          WRITE(*,'(8I3)') par_proc_tree
+!!$          PRINT *, 'par_proc_tree_nonprd of size',SIZE(par_proc_tree_nonprd)
+!!$          WRITE(*,'(9I3)') par_proc_tree_nonprd
+!!$       END IF
        CALL DB_declare_globals ( mxyz, prd*0, j_tree_root, db_j_max, dim, n_var, n_var_i, &
             par_size, par_rank, par_proc_tree_nonprd )
        DEALLOCATE (par_proc_tree_nonprd)
+
+!!$       IF (par_rank.EQ.0) PRINT *, 'par_proc_tree=', par_proc_tree,'of size',SIZE(par_proc_tree)
+!!$       CALL parallel_finalize; STOP
 !!$       ONE = prd
 !!$       prd = 0
 !!$       IF (ALLOCATED(par_proc_tree)) DEALLOCATE (par_proc_tree)

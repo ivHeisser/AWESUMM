@@ -184,6 +184,7 @@ extern "C"
     x[dim] - coordinates at j_max level
     id_out  - returned integer node ID, which is -1 if node does not exist */
   void DB_GET_ID_BY_JMAX_COORD (const int*const x, int* id_out);
+  void DB_GET_ID_BY_JMAX_COORD_OR_ZERO (const int*const x, int* id_out);
   /*----------------------------------------------------------------------
     Get part of the vector of (real or integer) function values for the node
     p_in    - pointer to the node
