@@ -222,10 +222,6 @@ CONTAINS
        PRINT *,'TEST sum dA/area = ', sum_dA_global/PRODUCT(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))
     END IF
     
-!!$    DO j=1,nwlt
-!!$       PRINT *, dA_level(j,:)
-!!$    END DO
-!!$    PAUSE 'in set_weights'
     !TEST ONLY
     !write(it_string,'(I4.4)') it
     !file_out=TRIM(file_cwlt)//it_string//'.dA'
