@@ -76,7 +76,10 @@ FUNCTION curl ( f, nlocal, jlev, meth)
                                                        ! if dim=2 then w(1), dim==3 then w(1:3)  REAL (pr), DIMENSION (dim,nlocal,dim) :: df , d2f
   REAL (pr), DIMENSION (dim,nlocal,dim) :: df, d2f
 
-  IF(dim==2) THEN
+  IF(dim==1) THEN
+      PRINT *, 'ERROR: curl is not defined in one dimension'
+	  STOP
+  ELSE IF(dim==2) THEN
      !
      ! find first derivative
      ! (second deriviative not done so pass df twice as a place filler for d2f)
@@ -145,7 +148,7 @@ SUBROUTINE Sij( u, nlocal, s, smod, traceless)
   REAL (pr), DIMENSION (dim,1:nlocal,dim) ::du, d2u
 
   INTEGER, PARAMETER :: meth=1 ! used meth=1 to match calc_vort()
-  INTEGER :: i,j,k, idim
+  INTEGER :: i,j,k, idim, nS
   
 
   ! dui/dxj
@@ -159,7 +162,7 @@ SUBROUTINE Sij( u, nlocal, s, smod, traceless)
         s(:,dim+k) = 0.5_pr * ( du(i,:,j) + du(j,:,i) ) ! 0.5* (dui/dxj + dui/dxi)
      END DO
   END DO
-  
+  nS = k
   !
   ! Subtract trace 
   ! only makes sense in dim=3 case
@@ -172,13 +175,13 @@ SUBROUTINE Sij( u, nlocal, s, smod, traceless)
   END IF
 
   Smod =  SQRT( 2.0_pr*SUM( s(:,1:dim)**2, DIM=2) + &
-                4.0_pr*SUM( s(:,dim+1:2*dim)**2, DIM=2) )
+                4.0_pr*SUM( s(:,dim+1:nS)**2, DIM=2) )
  
   !debug
   IF( BTEST(debug_level,1) ) THEN
     WRITE(*,'(A)') "  "
     WRITE(*,'(A)') "Debug In Sij()" 
-    DO i=1,2*dim
+    DO i=1,nS
       WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(sij) = ", MINVAL(s(:,i)),MAXVAL(s(:,i))
     END DO
     WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(Smod) = ", MINVAL(Smod(:)),MAXVAL(Smod(:))

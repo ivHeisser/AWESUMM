@@ -1567,12 +1567,13 @@ CONTAINS
     call input_integer ('hypermodel',hypermodel,'default', &
          ' hypermodel  !0=no module, >0 uses hyperbolic module')
  
-    !*********************************************************************************
-    !                       unused variables 
-    !*********************************************************************************
     imask_obstacle = .FALSE.
     call input_logical ('obstacle',imask_obstacle,'default', &
        ' imask_obstacle! TRUE - there is an obstacle defined')
+
+    stationary_obstacle = .TRUE.
+    call input_logical ('stationary_obstacle',stationary_obstacle,'default', &
+       ' stationary_obstacle! TRUE - if obstacle does not move and does not deform in time')
 
     read_geometry = .FALSE.
     call input_logical ('read_geometry',read_geometry,'default', &
@@ -1580,6 +1581,10 @@ CONTAINS
 
     IF(read_geometry) &
 	   call input_string ('file_geom',file_geom,'stop',' file_geom! geometry file name in local directory geometry')
+
+    !*********************************************************************************
+    !                       unused variables 
+    !*********************************************************************************
 
 !!$ 
 !!$  call input_real ('u0',u0,'stop', &

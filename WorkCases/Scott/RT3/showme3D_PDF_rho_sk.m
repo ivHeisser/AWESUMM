@@ -103,7 +103,7 @@ end
 %end
 
 
-  [u,x,y,z,nx,ny,nz,dim] ...
+  [u,x,y,z,nx,ny,nz,dim,tm] ...
       =  inter3d(file,eps,bounds,plot_component,j_max,station_num);
 
 rho=u(1:end-1,1:end-1,1:end-1);
@@ -112,10 +112,11 @@ maxrho=max(rho(:))
 minrho=min(rho(:))
 
 plot_component='Species_Scalar_1'
-
+8888888888888
 %if doall
-  [u,x,y,z,nx,ny,nz,dim] ...
+  [u,x,y,z,nx,ny,nz,dim,tm] ...
       =  inter3d(file,eps,bounds,plot_component,j_max,station_num);
+  tm
 %[xstm,ystm,zstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax] ...
  %     = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,1,x0,n0);
 

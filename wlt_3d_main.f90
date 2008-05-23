@@ -636,8 +636,6 @@ PROGRAM wavelet_transform
 !!$        STOP
 !!$        !END TEST
 
-
-
         !
         ! DEBUGGING, Place a single point in wlt space
         ! 
@@ -686,7 +684,6 @@ PROGRAM wavelet_transform
            CALL parallel_global_sum (INTEGER=nwlt_global)
            CALL parallel_global_sum (INTEGER=nwlt_p_ghost_global)
 #endif
-
 
            IF (par_rank.EQ.0) THEN
               WRITE (6, '(" ")')
@@ -961,15 +958,20 @@ PROGRAM wavelet_transform
         c_sound = user_sound_speed(u(1:nwlt,1:n_integrated),n_integrated, nwlt)
         CALL hyper_pre_process(u,nwlt,n_var,c_sound)
      END IF
-     
 
-
-     IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
+     IF (imask_obstacle) THEN  
         !--Set up mask
-        IF(ALLOCATED(penal)) DEALLOCATE (penal)
-        ALLOCATE (penal(1:nwlt))
+        IF(ALLOCATED(penal) ) THEN
+           IF(size(penal) /= nwlt) THEN 
+              DEALLOCATE(penal)
+              ALLOCATE(penal(nwlt))
+           END IF
+        ELSE
+           ALLOCATE(penal(nwlt))
+        END IF
         penal = user_chi(nwlt,t)
      END IF
+
 
 !!$     PRINT *, '!'
 !!$     PRINT *, '!  WARNING !'
@@ -1047,7 +1049,7 @@ PROGRAM wavelet_transform
         WRITE (*,'(I4,A,F15.5,A,3(F15.5,1X) )') &
              i,' scl=',scl(i),' Uminmax=',MINVAL(u(1:nwlt,i)),MAXVAL(u(1:nwlt,i)),MAXVAL(ABS(u(1:nwlt,i)))
      END DO
-     PAUSE 'in main 1050'
+!     PAUSE 'in main 1050'
 
      !WRITE(6,'("It = ",i6," t = ",e12.5," nwlt = ",i8, " (% = ", f10.4 ,")" )') &
      !     it,timescl*t,nwlt , wlt_comp()  !to stdout
@@ -1188,11 +1190,11 @@ PROGRAM wavelet_transform
      WRITE (6, '("* j_lev       = ", i2    )') j_lev
      WRITE (6, '("* nwlt        = ", i10," (% = ",f10.4, ")" )')  nwlt, wlt_comp(nwlt)
      WRITE (6, '("* nwlt+nghost = ", i10," (% = ",f10.4, ")" )') &
-          nwlt_p_ghost, wlt_comp(nwlt_p_ghost)
+          nwlt_p_ghost+nwlt, wlt_comp(nwlt_p_ghost+nwlt)
      WRITE (6, '("* nxyz        = (", i4,",",i4,",",i4,")")') nxyz(1:3)
      WRITE (6, '("* cpu         = ", es8.2 )') t4-t3
      WRITE (6, '("* cpu/nwlt    = ", es8.2 )') (t4-t3) / real(nwlt)
-     WRITE (6, '("* cpu/nwlt+nghost = ", es8.2 )') (t4-t3) / real(nwlt_p_ghost)
+     WRITE (6, '("* cpu/nwlt+nghost = ", es8.2 )') (t4-t3) / real(nwlt_p_ghost+nwlt)
      WRITE (6, '("********************************************************************************")')
      PRINT *,''
 

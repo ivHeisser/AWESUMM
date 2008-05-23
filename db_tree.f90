@@ -667,30 +667,35 @@ CONTAINS
 
   END SUBROUTINE update_DB
 
-  SUBROUTINE write_DB (u, nlocal, ilow, ihigh, j_in)
+  SUBROUTINE write_DB (u, nlocal, ilow, ihigh, j_in, JMIN, ZERO)
     USE precision
     USE wlt_trns_vars     ! indx_DB
     USE debug_vars
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ilow, ihigh, j_in
     REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1), INTENT (IN) :: u
-
+    LOGICAL, INTENT(IN), OPTIONAL :: ZERO                               ! if present, treat u as zero
+    INTEGER, INTENT(IN), OPTIONAL :: JMIN                               ! start from that level
+    
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
 #elif defined TREE_NODE_POINTER_STYLE_F
     TYPE(node), POINTER :: c_pointer, c_pointer1      ! (Fortran's native pointer)
 #endif
-
+    
     INTEGER :: j_df, wlt_type, face_type, iloc
-    INTEGER  :: j, i_type
+    INTEGER  :: j, i_type, jminl
     REAL (pr), DIMENSION (1:ihigh-ilow+1) :: tmp_u    ! temporal extract from u (to shut up compiler warning)
     
-
-    DO j = 1, j_in
+    IF (PRESENT(ZERO)) tmp_u = 0.0_pr
+    jminl = 1;
+    IF (PRESENT(JMIN)) jminl = JMIN
+    
+    DO j = jminl, j_in
        DO wlt_type = MIN(j-1,1),2**dim-1
           DO face_type = 0, 3**dim - 1
              DO j_df = j, j_lev
-                DO i_type = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                DO i_type = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                    
 #ifdef TREE_NODE_POINTER_STYLE_C
                    c_pointer = indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%nptr
@@ -698,9 +703,11 @@ CONTAINS
                    c_pointer => indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%nptr
 #endif
                    
-                   iloc = indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%i + indx_DB(j_in,wlt_type,face_type,j)%shift
-
-                   tmp_u = u(iloc,1:ihigh-ilow+1)
+                   IF (.NOT.PRESENT(ZERO)) THEN
+                      iloc = indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%i + indx_DB(j_in,wlt_type,face_type,j)%shift
+                      tmp_u = u(iloc,1:ihigh-ilow+1)
+                   END IF
+                   
                    CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, tmp_u )
                 END DO
              END DO
@@ -938,6 +945,7 @@ CONTAINS
                       IF(BTEST(id,pos_sig)) THEN
                          inum = inum + 1
                          CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
+!!$                         PRINT *, 'working pt ', ixyz_DB
                          !jadj =  1 -> level above
                          !jadj =  0 -> same level
                          !jadj = -1 -> level below
@@ -960,6 +968,7 @@ CONTAINS
                                      ixyz1_DB(idim) = i
                                      ixyz1_DB(:) = (1-prd_DB(:))*ixyz1_DB + prd_DB(:)*MOD(ixyz1_DB(:)+9*nxyz_DB(:),nxyz_DB(:))
                                      CALL set_id(ixyz1_DB,j_mx,pos_adj,beg_list)
+!!$                                     write (*,'( "add pt:", 3I4)') ixyz1_DB
                                   END DO
                                END DO
                             ELSE IF(adj_type(jadj) == 1) THEN !more conservative
@@ -971,6 +980,7 @@ CONTAINS
                                   ixyz1_DB = i_l + INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step_adj
                                   ixyz1_DB(:) = (1-prd_DB(:))*ixyz1_DB(:) + prd_DB(:)*MOD(ixyz1_DB(:)+9*nxyz_DB(:),nxyz_DB(:))
                                   CALL set_id(ixyz1_DB,j_mx,pos_adj,beg_list)
+!!$                                  write (*,'( "add pt:", 3I4)') ixyz1_DB
                                END DO
                             END IF
                          END DO
@@ -1201,7 +1211,7 @@ CONTAINS
                                id = 0
                             END IF
                             CALL DB_set_id_by_pointer ( c_pointer, id )
-                            !PRINT *, 'set ID to',id,' at',ixyz
+!!$                            PRINT *, 'set ID to',id,' at',ixyz
                          END IF
                       END IF
                       

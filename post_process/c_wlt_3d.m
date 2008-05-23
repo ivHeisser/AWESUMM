@@ -242,9 +242,9 @@ end %if( strcmp(fig_type , 'grid') )
 % required variables:
 %  u,x,y,z,nx,ny,nz,dim
 if( strcmp(fig_type , 'solution') )
-  
+
   [u,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,plot_component,j_max,station_num);
+      =  inter3d(file,eps,bounds,plot_component,[j_min,j_max],station_num);
   
   fprintf('time = %12.8f\n', time);     % 6/7/07 addition
   

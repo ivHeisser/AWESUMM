@@ -200,6 +200,7 @@ CONTAINS
     ALLOCATE (dA(1:nwlt))
     IF(ALLOCATED(dA_level)) DEALLOCATE (dA_level)
     ALLOCATE (dA_level(1:nwlt,1:j_lev))
+    
     CALL weights
     
     sum_dA_global = SUM(dA)
@@ -210,6 +211,7 @@ CONTAINS
     
     DO j =1, j_lev
        sum_dA_level_global = SUM(dA_level(1:Nwlt_lev(j,1),j))
+!!$       PRINT *,'j, Nwlt_lev(j,1)=', j, Nwlt_lev(j,1)
 #ifdef MULTIPROC
        CALL parallel_global_sum (REAL=sum_dA_level_global)
 #endif
