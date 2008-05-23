@@ -9,12 +9,13 @@ end
 global POSTPROCESS_DIR
 %POSTPROCESS_DIR = '/home/vasilyev/wlt_3d_DBs_Jonathan/post_process'
 %POSTPROCESS_DIR = 'D:\Oleg_Vasilyev\Research\FORTRAN\wlt_3d_DBs\post_process'
-POSTPROCESS_DIR = [pwd pl '..' pl '..' pl '..' pl 'post_process']
+POSTPROCESS_DIR = [pwd pl '..' pl '..' pl '..' pl '..' pl 'post_process']
 
 path(path,POSTPROCESS_DIR)
 path(path,[POSTPROCESS_DIR pl 'sliceomatic'])
 clear pl
 cd(local_dir)
+cd('..')
 
 % plot output from poisson_3d.out
 %
@@ -52,7 +53,7 @@ iter=1000
 
 
 
-file='rt_3.'
+file='test.'
 eps=0.0 
 bounds=[0]
 plot_component='Species_Scalar_1' 
@@ -61,7 +62,7 @@ station_num= iter
 
 
 c_wlt_3d( ...
- 'rt_3.' ... %file,
+ 'test.' ... %file,
 , [0 20] ...% j_range,
 , 0.0 ...% eps,
 , [0]...% bounds,
@@ -87,9 +88,10 @@ pause(0.1)
 
 
 
-  [u,x,y,z,nx,ny,nz,dim] ...
-      =  inter3d(file,eps,bounds,plot_component,j_max,station_num);
+  [u,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,plot_component,[j_min,j_max],station_num);
   
+cd('mfiles')
   if ( dim == 2 )&((strcmp(plot_type,'isosurface'))|(strcmp(plot_type,'slice')))
     plot_type = 'surf';
   end
@@ -166,4 +168,9 @@ pause(0.1)
       if( nz ~= 1 ) 
 	pause;
       end
+      
     end
+  end
+  
+
+    

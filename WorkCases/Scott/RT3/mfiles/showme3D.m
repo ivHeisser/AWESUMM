@@ -9,12 +9,13 @@ end
 global POSTPROCESS_DIR
 %POSTPROCESS_DIR = '/home/vasilyev/wlt_3d_DBs_Jonathan/post_process'
 %POSTPROCESS_DIR = 'D:\Oleg_Vasilyev\Research\FORTRAN\wlt_3d_DBs\post_process'
-POSTPROCESS_DIR = [pwd pl '..' pl '..' pl '..' pl 'post_process']
+POSTPROCESS_DIR = [pwd pl '..' pl '..' pl '..' pl '..' pl 'post_process']
 
 path(path,POSTPROCESS_DIR)
 path(path,[POSTPROCESS_DIR pl 'sliceomatic'])
 clear pl
 cd(local_dir)
+cd('..')
 
 % plot output from poisson_3d.out
 %
@@ -53,7 +54,7 @@ iter=0
 
 
 c_wlt_3d( ...
- 'rt_DIFF5.' ... %file,
+ 'test.' ... %file,
 , [0 20] ...% j_range,
 , 0.0 ...% eps,
 , [0]...% bounds,
@@ -63,10 +64,12 @@ c_wlt_3d( ...
 , 0 ...% az,
 , 90 ...% el,
 , 0.9 ...% slev,
-, 'X-Momentum' ...% plot_comp,
+, 'Density_rho' ...% plot_comp,
 , iter ...% station_num,
 , 1 ...% fignum,
 , [0 0 0 2]...% x0,
 , [[0 1 1]' [0 1 -1]'] ) % n0 
 pause(0.1)
 %end
+
+cd('mfiles')

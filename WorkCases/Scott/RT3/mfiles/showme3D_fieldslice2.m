@@ -9,12 +9,13 @@ end
 global POSTPROCESS_DIR
 %POSTPROCESS_DIR = '/home/vasilyev/wlt_3d_DBs_Jonathan/post_process'
 %POSTPROCESS_DIR = 'D:\Oleg_Vasilyev\Research\FORTRAN\wlt_3d_DBs\post_process'
-POSTPROCESS_DIR = [pwd pl '..' pl '..' pl '..' pl 'post_process']
+POSTPROCESS_DIR = [pwd pl '..' pl '..' pl '..' pl '..' pl 'post_process']
 
 path(path,POSTPROCESS_DIR)
 path(path,[POSTPROCESS_DIR pl 'sliceomatic'])
 clear pl
 cd(local_dir)
+cd('..')
 
 % plot output from poisson_3d.out
 %
@@ -83,9 +84,9 @@ else
   j_max=20;
 end
 
-  [u,x,y,z,nx,ny,nz,dim] ...
-      =  inter3d(file,eps,bounds,plot_component,j_max,station_num);
-
+  [u,x,y,z,nx,ny,nz,dim,tme] ...
+      =  inter3d(file,eps,bounds,plot_component,[j_min,j_max],station_num);
+cd('mfiles')
 rho=u(1:end,1:end,zplane);
 
 contourf(x,y,rho);

@@ -9,12 +9,13 @@ end
 global POSTPROCESS_DIR
 %POSTPROCESS_DIR = '/home/vasilyev/wlt_3d_DBs_Jonathan/post_process'
 %POSTPROCESS_DIR = 'D:\Oleg_Vasilyev\Research\FORTRAN\wlt_3d_DBs\post_process'
-POSTPROCESS_DIR = [pwd pl '..' pl '..' pl '..' pl 'post_process']
+POSTPROCESS_DIR = [pwd pl '..' pl '..' pl '..' pl '..' pl 'post_process']
 
 path(path,POSTPROCESS_DIR)
 path(path,[POSTPROCESS_DIR pl 'sliceomatic'])
 clear pl
 cd(local_dir)
+cd('..')
 
 % plot output from poisson_3d.out
 %
@@ -103,7 +104,8 @@ end
 
 %if doall
   [u,x,y,z,nx,ny,nz,dim,tme] ...
-      =  inter3d(file,eps,bounds,plot_component,j_max,station_num);
+      =  inter3d(file,eps,bounds,plot_component,[j_min,j_max],station_num);
+  cd('mfiles')
 %[xstm,ystm,zstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax] ...
  %     = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,1,x0,n0);
 
@@ -246,4 +248,5 @@ errs(1)=max(err(:))/max(abs(uexact(:)));
 errs(2)=max(err(:));
 errs
 close all
+
 end
