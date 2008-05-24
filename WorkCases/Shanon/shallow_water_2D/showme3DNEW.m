@@ -77,73 +77,78 @@ else
   j_min=0;
   j_max=20;
 end
+j_range = [j_min, j_max];
+%j_range = [3, 3];
 
-%j_max=5;
   [eta,x,y,z,nx,ny,nz,dim,time] ...
       =  inter3d(file,eps,bounds,plot_component,j_range,station_num);
-  
+ 
+
   plot_component='Ux' 
   
   [etau,x,y,z,nx,ny,nz,dim,time] ...
       =  inter3d(file,eps,bounds,plot_component,j_range,station_num);
   u=etau./eta;
+
   plot_component='Uy' 
   
   [etav,x,y,z,nx,ny,nz,dim,time] ...
       =  inter3d(file,eps,bounds,plot_component,j_range,station_num);
   v=etav./eta;
+
 close all
-space=25;
+space=100;
 cntnum=50;
-%scrsz = get(0,'ScreenSize');
+scrsz = get(0,'ScreenSize');
 %figure('Position',[1 scrsz(4) scrsz(3) scrsz(4)])
 figure
 whitebg([1 1 1])
 set(gcf, 'Color', 'w')
+% 
+% subplot(1, 2, 1)
+% 
+% surf(x, y, eta)
+% %cntnum)
+% shading interp
+% title('Eta, Sea Surface Height', 'fontsize', 16, 'fontweight', 'b')
+% xlabel('x', 'fontsize', 14, 'fontweight', 'b')
+% ylabel('y', 'fontsize', 14, 'fontweight', 'b')
+% axis equal
+% %colormap winter
+% colorbar
 
-subplot(2, 2, 1)
-
-mycontourf(x, y, eta, cntnum)
-%shading interp
-title('Eta, Sea Surface Height', 'fontsize', 16, 'fontweight', 'b')
-xlabel('x', 'fontsize', 14, 'fontweight', 'b')
-ylabel('y', 'fontsize', 14, 'fontweight', 'b')
-%axis([-0.5 0.5 -0.5 0.5 0.995 1.075 0.995 1.075])
-%colormap winter
-%colorbar
-
-subplot(2, 2, 2)
+subplot(1, 2, 1)
 
 mycontourf(x, y, u, cntnum)
 hold on
 %colorbar
 quiver(x(1:space:end)', y(1:space:end)', u(1:space:end,1:space:end), v(1:space:end,1:space:end), 'k', 'Linewidth', 1, 'MaxHeadSize', 2)
-title('X-Component of Velocity', 'fontsize', 16, 'fontweight', 'b')
+title('Horizontal Velocity, u', 'fontsize', 16, 'fontweight', 'b')
 xlabel('x', 'fontsize', 14, 'fontweight', 'b')
 ylabel('y', 'fontsize', 14, 'fontweight', 'b')
 %hold off
 %colormap jet
 
-subplot(2, 2, 3)
+%subplot(2, 2, 3)
 
-mycontourf(x, y, v, cntnum)
-hold on
-%colorbar
-quiver(x(1:space:end)', y(1:space:end)', u(1:space:end,1:space:end), v(1:space:end,1:space:end), 'k', 'Linewidth', 1, 'MaxHeadSize', 2)
-title('Velocity Vector Plot, V Contour Plot', 'fontsize', 16, 'fontweight', 'b')
-xlabel('x', 'fontsize', 14, 'fontweight', 'b')
-ylabel('y', 'fontsize', 14, 'fontweight', 'b')
-hold off
+% mycontourf(x, y, v, cntnum)
+% hold on
+% %colorbar
+% quiver(x(1:space:end)', y(1:space:end)', u(1:space:end,1:space:end), v(1:space:end,1:space:end), 'k', 'Linewidth', 1, 'MaxHeadSize', 2)
+% title('Velocity Vector Plot, V Contour Plot', 'fontsize', 16, 'fontweight', 'b')
+% xlabel('x', 'fontsize', 14, 'fontweight', 'b')
+% ylabel('y', 'fontsize', 14, 'fontweight', 'b')
+% hold off
 
-subplot(2, 2, 4)
+subplot(1, 2, 2)
 
 [xstm,ystm,zstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time] ...
-    = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,1,x0,n0);
+    = res2matlab(file,eps,bounds,plot_component,j_range(1),j_range(2),station_num,1,x0,n0);
 
 plot(xstm,ystm,'o','MarkerEdgeColor',mrkcl,'MarkerFaceColor',mrkcl,'Markersize',mrksz);
 set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
 
-title('Grid', 'fontsize', 16, 'fontweight', 'b')
+title('Adaptive Grid', 'fontsize', 16, 'fontweight', 'b')
 xlabel('x', 'fontsize', 14, 'fontweight', 'b')
 ylabel('y', 'fontsize', 14, 'fontweight', 'b')
   

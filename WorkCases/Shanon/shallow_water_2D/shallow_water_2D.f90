@@ -18,8 +18,9 @@ MODULE user_case
   USE vector_util_mod
   USE field
   USE input_file_reader
-  USE additional_nodes
-  USE hyperbolic_solver
+!  USE additional_nodes
+!  USE hyperbolic_solver
+
 
   !
   ! case specific variables
@@ -30,7 +31,7 @@ MODULE user_case
   INTEGER :: n_var_Fx   ! start of Fx in u array
   INTEGER :: n_var_pressure   ! start of pressure in u array
   INTEGER :: n_var_mask   ! Brinkman Penalization Mask
-  INTEGER :: n_var_visc   ! For Hyperbolic solver...not sure if needed
+!  INTEGER :: n_var_visc   ! For Hyperbolic solver...not sure if needed
   REAL (pr) :: Re, Fr, Af, alpha, beta, x01_pen, x02_pen, delta_pen, eta_pen, porosity_pen, const1_pen, const2_pen
   REAL (pr), ALLOCATABLE, DIMENSION(:) :: mask_local 
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, esle Euler
@@ -69,14 +70,14 @@ CONTAINS
     n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
 
     n_var_additional = n_var_additional + 1+1 !pressure, temp
+
     n_var = n_var_time_levels + n_var_additional !--Total number of variables
 
     n_var_exact = dim + 1
 
-    DO i=1,dim
-       n_var_mom(i) = 1+i;
-    END DO
-
+!    DO i=1,dim
+!       n_var_mom(i) = 1+i;
+!    END DO
 
     n_var_eta  = 1
     n_var_Ux   = 2
@@ -157,13 +158,13 @@ CONTAINS
 !    n_var_save(n_var_mask) = .TRUE.
 
 
-   IF( hypermodel /= 0 ) THEN
-	   IF(ALLOCATED(n_var_hyper)) DEALLOCATE(n_var_hyper)
-	   ALLOCATE(n_var_hyper(1:n_var))
-       n_var_hyper = .FALSE.
-	   n_var_hyper(n_var_mask) = .TRUE.
-	   n_var_hyper(1:n_integrated) = .TRUE.
-	END IF
+!!$   IF( hypermodel /= 0 ) THEN
+!!$	   IF(ALLOCATED(n_var_hyper)) DEALLOCATE(n_var_hyper)
+!!$	   ALLOCATE(n_var_hyper(1:n_var))
+!!$       n_var_hyper = .FALSE.
+!!$	   n_var_hyper(n_var_mask) = .TRUE.
+!!$	   n_var_hyper(1:n_integrated) = .TRUE.
+!!$	END IF
 
 
 
@@ -252,8 +253,8 @@ CONTAINS
 !    PAUSE
 
        u = 0.0_pr
-       u(:,n_var_eta) = 1.0_pr+0.1_pr*exp(-x(:,1)**2/0.001_pr)                !Use for reflecting wave case
-!       u(:,n_var_eta) = 1.0_pr
+!       u(:,n_var_eta) = 1.0_pr+0.1_pr*exp(-x(:,1)**2/0.001_pr)                !Use for reflecting wave case
+       u(:,n_var_eta) = 1.0_pr
        u(:,n_var_Ux:n_var_Uy) = 1.0e-10_pr
        u(:,n_var_Fx) = Af*cos(2.0_pr*pi*x(:,2)) ! dummy variable
        u(:,n_var_mask) = 1.0_pr
@@ -590,9 +591,9 @@ CONTAINS
     
     !---------------- Algebraic BC are set up in user_algebraic_BC and they autmatically overwrite evolution BC
 
-  IF (hypermodel==1) THEN
-    CALL hyperbolic(u_integrated, ng, user_rhs)
-  END IF
+!!$  IF (hypermodel==1) THEN
+!!$    CALL hyperbolic(u_integrated, ng, user_rhs)
+!!$  END IF
 
 
 
@@ -664,8 +665,8 @@ CONTAINS
     user_Drhs(shift(3)+1:shift(3)+ng) = du_G(2, :, 1) + du_G(1, :, 2)
     !FORCING
     user_Drhs(shift(2)+1:shift(2)+ng) = user_Drhs(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
-                                     + alpha*(1._pr+beta*x(:,2))*u_prime(:,3) &  ! -alpha*f*v
-                                     + Af*u_prime(:, 1)*cos(2.0_pr*pi*x(:,2))*(1-u(:,n_var_mask)) &          ! + Fx
+                                     + alpha*(1.0_pr+beta*x(:,2))*u_prime(:,3) &  ! -alpha*f*v
+                                     + Af*u_prime(:, 1)*cos(2.0_pr*pi*x(:,2))*(1.0_pr-u(:,n_var_mask)) &          ! + Fx
                                      -(u(:,n_var_mask)/eta_pen)*(u_prime(:, 2)/u_prev(:,1)-u_prev(:, 2)*u_prime(:, 1)/u_prev(:,1)**2)              ! Penalization
 
 
@@ -689,9 +690,9 @@ CONTAINS
 
 
 
-  IF (hypermodel==1) THEN
-    CALL hyperbolic(u, ng, user_Drhs)
-  END IF
+!!$  IF (hypermodel==1) THEN
+!!$    CALL hyperbolic(u, ng, user_Drhs)
+!!$  END IF
 
 
 
@@ -762,9 +763,9 @@ CONTAINS
 
 
 
-  IF (hypermodel==1) THEN
-   CALL hyperbolic_diag(user_Drhs_diag, ng)
-  END IF
+!!$  IF (hypermodel==1) THEN
+!!$   CALL hyperbolic_diag(user_Drhs_diag, ng)
+!!$  END IF
 
 
 
@@ -832,6 +833,14 @@ CONTAINS
     call input_real ('Af',Af,'stop',' Af: amplitude of double-gyre forcing')
     call input_real ('alpha',alpha,'stop',' alpha: length ratio')
     call input_real ('beta',beta,'stop',' beta: coefficient of vertical stratification of rotaion')
+    call input_real ('x01_pen',x01_pen,'stop',' x01: location of penalization')
+    call input_real ('x02_pen',x02_pen,'stop',' x02: location of penalization')
+    call input_real ('delta_pen',delta_pen,'stop',' delta_pen: width of jump')
+    call input_real ('eta_pen',eta_pen,'stop',' eta_pen')
+    call input_real ('porosity_pen',porosity_pen,'stop',' porosity_pen')
+    call input_real ('const1_pen',const1_pen,'stop',' const1_pen')
+    call input_real ('const2_pen',const2_pen,'stop',' const2_pen')
+
 
   END SUBROUTINE user_read_input
 
