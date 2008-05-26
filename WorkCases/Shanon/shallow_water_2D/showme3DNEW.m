@@ -97,8 +97,8 @@ j_range = [j_min, j_max];
   v=etav./eta;
 
 close all
-space=100;
-cntnum=50;
+space=70;
+cntnum=100;
 scrsz = get(0,'ScreenSize');
 %figure('Position',[1 scrsz(4) scrsz(3) scrsz(4)])
 figure
