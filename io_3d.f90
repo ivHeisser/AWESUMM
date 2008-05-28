@@ -1,4 +1,3 @@
-!note that this module still usel lv_intrnl and lv_bnd
 MODULE io_3D
   USE precision
   IMPLICIT NONE
@@ -16,6 +15,7 @@ MODULE io_3D
 
 
   PRIVATE :: open_file_aux,           &  ! add "XXXX.res" to the generic filename
+       assign_string_to_string,       &  ! assign string='some_string' with checking
        read_solution_aux_0,           &  ! obsolete 01/31/2007 format, do NOT edit, for backward compatibility only
        read_solution_aux_1,           &  ! 02/01/2007 format
        read_solution_dim_aux_0,       &  ! obsolete 01/31/2007 format, do NOT edit, for backward compatibility only
@@ -26,7 +26,8 @@ MODULE io_3D
        serious_warning_message,       &  ! warning if the format is obsolete
        set_default_types,             &  ! find the storage size of default integer and real
        set_zero_n_updt_for_multiproc
-
+  
+  LOGICAL, PRIVATE, PARAMETER :: ok_to_pause = .FALSE.   ! turn on/off pauses inside io_3D module
 
   INTEGER, PRIVATE :: i_default                          ! default INTEGER for RES_READ/WRITE
   REAL(pr), PRIVATE :: r_default                         ! default REAL for RES_READ/WRITE
@@ -1254,9 +1255,11 @@ CONTAINS
     call input_real_vector ('coord_max',xyzlimits(2,:),dim,'stop', &
          '  XMAX, YMAX, ZMAX, etc')
 
-    call input_real_vector ('coord_zone_min',xyzzone(1,:),dim,'stop', &
+    xyzzone(1,:) = -1.0e12 ! default zone outside of which only j_mn points are kept
+    xyzzone(2,:) =  1.0e12
+    call input_real_vector ('coord_zone_min',xyzzone(1,:),dim,'default', &
          '  XMINzone, etc, Resolution is fized OUTSIDE the zone.')
-    call input_real_vector ('coord_zone_max',xyzzone(2,:),dim,'stop', &
+    call input_real_vector ('coord_zone_max',xyzzone(2,:),dim,'default', &
          '  XMAXzone, etc, Resolution is fized OUTSIDE the zone.')
 
     call input_real ('eps_init',eps_init,'stop', &
@@ -1732,8 +1735,9 @@ CONTAINS
     file_dfwlt = 'results/df'//TRIM(file_gen)
     file_nwlt  = 'results/n'//TRIM(file_gen)
     file_conv  = 'results/conv'//TRIM(file_gen)
+    file_name_drag = 'results/'//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_drag'
     file_name_log = 'results/'//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_log'
-
+    
     ! set eps to eps init to begin with
     eps = eps_init
 
@@ -2016,12 +2020,32 @@ CONTAINS
 
     IF (isec == 1) THEN
        write(it_string,'(I4.4)') it
-       file_out = TRIM(ADJUSTL(filename))//it_string//TRIM(par_rank_str)//'.res'
+       CALL assign_string_to_string (file_out, TRIM(ADJUSTL(filename))//it_string//TRIM(par_rank_str)//'.res', &
+            'generic file name')
     ELSE IF(isec == 0) THEN
-       file_out = TRIM(ADJUSTL(filename))//'.res'
+       CALL assign_string_to_string (file_out, TRIM(ADJUSTL(filename))//'.res', 'generic file name')
     END IF
-  END SUBROUTINE open_file_aux
 
+  END SUBROUTINE open_file_aux
+  
+  !--------------------------------------------------------------------------------------------
+  ! PRIVATE
+  ! assign L_STR = R_STR with boundary checking and print error message regarding ERR_STR
+  SUBROUTINE assign_string_to_string (l_str,r_str,err_str)
+    USE parallel
+    CHARACTER (LEN=*), INTENT (IN) :: r_str, err_str
+    CHARACTER (LEN=*), INTENT (INOUT) :: l_str
+    
+    IF (LEN(l_str).GE.LEN(r_str)) THEN
+       l_str = r_str
+    ELSE
+       WRITE (*,'(4A,2(A,I4))') ' ', err_str,' is too long: writing "', TRIM(r_str), &
+            ' of length ', LEN(TRIM(r_str)), &
+            ' into a string of length ', LEN(l_str)
+       CALL parallel_finalize; STOP 1
+    END IF
+    
+  END SUBROUTINE assign_string_to_string
 
   !--------------------------------------------------------------------------------------------
   ! PRIVATE
@@ -2037,9 +2061,6 @@ CONTAINS
     WRITE (*,*) '*******************************************************'
     WRITE (*,*) '*******************************************************'
     WRITE (*,*) ' '
-    !WRITE (*,*) 'When finished, PRESS ENTER'
-    !WRITE (*,*) ' '
-    !PAUSE
   END SUBROUTINE serious_warning_message
 
 
@@ -2633,11 +2654,10 @@ CONTAINS
           END IF
           PRINT *,' '
        END IF
-!!$       IF (par_rank.NE.0) THEN
-!!$          CALL parallel_finalize; STOP
-!!$       END IF
-       PRINT *,'   This pause is really necessary for parallel code development !'
-       PAUSE
+       IF (ok_to_pause) THEN
+          PRINT *,'   This pause is really necessary for parallel code development !'
+          PAUSE
+       END IF
     END IF
 #endif
   END SUBROUTINE set_zero_n_updt_for_multiproc

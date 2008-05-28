@@ -44,9 +44,11 @@ CONTAINS
     INTEGER :: ierr !TEST
 
 
+#ifdef MULTIPROC
     PRINT *, 'time_adv_cn (), nwlt_in,t_local = ', nwlt_in, t_local
     PRINT *,'MIN/MAX(u)=',MINVAL(u),MAXVAL(u)
     PRINT *,'MIN/MAX(p)=',MINVAL(p),MAXVAL(p)
+#endif
     !PAUSE
 
     told = t_local
@@ -137,7 +139,9 @@ CONTAINS
        CALL time_step_cn (u, u, du, p, u_force, nwlt_in)
        t_local = t_local + dt
     END IF
+#ifdef MULTIPROC
     PRINT *, 'dt=',dt
+#endif
     !PAUSE 'after time_step_cn: 148'; !CALL parallel_finalize; STOP
 
     ! setup intial mapping for location of variables in field array u
@@ -250,15 +254,20 @@ CONTAINS
     ! u_out = u_out + du
 
 
+#ifdef MULTIPROC
     PRINT *, 'in time_step_cn before user_project:'
     PRINT *, 'MINMAX(u_out)=', MINVAL(u_out), MAXVAL(u_out)
     PRINT *, 'MINMAX(p)=', MINVAL(p), MAXVAL(p)
+#endif
 
     CALL user_project (u_out, p, nwlt_in, meth)
+
+#ifdef MULTIPROC
     PRINT *, 'in time_step_cn after user_project:'
     PRINT *, 'MINMAX(u_out)=', MINVAL(u_out), MAXVAL(u_out)
     PRINT *, 'MINMAX(p)=', MINVAL(p), MAXVAL(p)
     !PAUSE 'in time_step_cn'
+#endif
 
 
     sumdA_global = sumdA
@@ -317,9 +326,13 @@ CONTAINS
     !--Set operator on boundaries
     IF(MINVAL(ABS(prd)) == 0) THEN
        CALL user_algebraic_BC (Lcn, u, nlocal, ne_local, jlev, meth)
+
+#ifdef MULTIPROC
        PRINT *, 'in Lcn after user_algebraic_BC:'
        PRINT *, '  MINMAX(Lcn)=', MINVAL(Lcn), MAXVAL(Lcn)
        PRINT *, '  MINMAX(u)=', MINVAL(u), MAXVAL(u)
+#endif
+
     END IF
 
   END FUNCTION Lcn

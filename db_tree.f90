@@ -1174,7 +1174,7 @@ CONTAINS
     IF ( BTEST(debug_level,3) ) &
          PRINT *, 'starting zone_wlt_DB'
 
-    !---------- include all points inside of the zone ------------------
+    !---------- exclude points outside of the zone ------------------
 
 !!$    PRINT *, 'in zone_wlt_DB: j_out=',j_out, 'j_zone=',j_zone
 !!$    PRINT *, 'xx=',xx, 'length(xx)=',SIZE(xx(:,1))
