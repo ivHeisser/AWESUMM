@@ -14,7 +14,9 @@
 
 // debugging makros:
 // EBUG, EBUG_WRITE, EBUG_READ
-
+// #define EBUG
+// #define EBUG_WRITE
+// #define EBUG_READ
 
 awcm_res_io *awcm_res_io_ptr = 0;
 
@@ -428,7 +430,7 @@ void RES_WRITE (const unsigned char*c, const void*d, const i32_t*n) {
       {
 	awcm_res_io_ptr->add_header ('c', *n, fwrite ( d, sizeof(i8_t), *n, awcm_res_io_ptr->f));
 #ifdef EBUG_WRITE
-	printf ("\tc %d\n", (i32_t) *(i8_t*) d);
+	printf ("\tc[%d] %d\n", *n, (i32_t) *(i8_t*) d);
 #endif
 	return;
       }
@@ -436,7 +438,7 @@ void RES_WRITE (const unsigned char*c, const void*d, const i32_t*n) {
       {
 	awcm_res_io_ptr->add_header ('s', *n, fwrite ( d, sizeof(i16_t), *n, awcm_res_io_ptr->f));
 #ifdef EBUG_WRITE
-	printf ("\ts %d\n", *(i16_t*) d);
+	printf ("\ts[%d] %d\n", *n, *(i16_t*) d);
 #endif
 	return;
       }
@@ -459,7 +461,7 @@ void RES_WRITE (const unsigned char*c, const void*d, const i32_t*n) {
       {
 	awcm_res_io_ptr->add_header ('l', *n, fwrite ( d, sizeof(i64_t), *n, awcm_res_io_ptr->f));
 #ifdef EBUG_WRITE
-	printf ("\tl %ld\n", static_cast<i32_t>(*(i64_t*) d));
+	printf ("\tl[%d] %ld\n", *n, static_cast<i32_t>(*(i64_t*) d));
 #endif
 	return;
       }
@@ -473,7 +475,7 @@ void RES_WRITE (const unsigned char*c, const void*d, const i32_t*n) {
       {
 	awcm_res_io_ptr->add_header ('f', *n, fwrite ( d, sizeof(r32_t), *n, awcm_res_io_ptr->f));
 #ifdef EBUG_WRITE
-	printf ("\tf %e\n", *(r32_t*) d);
+	printf ("\tf[%d] %e\n", *n, *(r32_t*) d);
 #endif
 	return;
       }
@@ -481,7 +483,7 @@ void RES_WRITE (const unsigned char*c, const void*d, const i32_t*n) {
       {
 	awcm_res_io_ptr->add_header ('d', *n, fwrite ( d, sizeof(r64_t), *n, awcm_res_io_ptr->f));
 #ifdef EBUG_WRITE
-	printf ("\td %e\n", *(r64_t*) d);
+	printf ("\td[%d] %e\n", *n, *(r64_t*) d);
 #endif
 	return;
       }

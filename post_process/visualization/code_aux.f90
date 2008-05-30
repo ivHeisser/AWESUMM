@@ -345,8 +345,8 @@ CONTAINS
                    IF (var_add_mode.EQ.0) &
                         f_in(1:n_var) = u(iwlt,1:n_var)
                    
-                   PRINT *, 'ii=',ii
-                   PRINT *, 'xyz=',xyz
+!!$                   PRINT *, 'ii=',ii
+!!$                   PRINT *, 'xyz=',xyz
                    CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, id_sig, 1 )
                    
 #ifdef TREE_NODE_POINTER_STYLE_C

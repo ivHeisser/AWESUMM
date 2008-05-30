@@ -123,6 +123,7 @@ CONTAINS
     ALLOCATE (n_var_index(1:n_var))
     ALLOCATE (n_var_req_restart(1:n_var))
     ALLOCATE (n_var_wlt_fmly(1:n_var))
+    n_var_wlt_fmly = 0
     n_var_adapt = .FALSE. ;n_var_interpolate = .FALSE. ; n_var_exact_soln = .FALSE. ; n_var_save = .FALSE.
     n_var_req_restart = .TRUE. ! require all by default
     n_var_index = 0 

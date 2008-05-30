@@ -778,7 +778,9 @@ CONTAINS
        DO wlt_type = MIN(j-1,1),2**dim-1
           DO face_type = 0, 3**dim - 1
              DO j_df = j, j_lev
+
                 CALL RES_READ( it_2, indx_DB(j_df,wlt_type,face_type,j)%length, 1_4 )
+
                 IF( indx_DB(j_df,wlt_type,face_type,j)%length  /= indx_DB(j_df,wlt_type,face_type,j)%real_length ) THEN
                    ! eventually make smarter allocation algorithm, so 
                    ! if the size is bigger, increasie it by 25% and if smaller than 50% decrease by 25%
@@ -802,25 +804,25 @@ CONTAINS
        END DO
     END DO
 
-    IF (test_sane) THEN
-       ii = PRODUCT(nxyz(1:dim)) ! max possible %ixyz, and nwlt is max possible for %i
-       DO j = 1, j_lev
-          DO wlt_type = MIN(j-1,1),2**dim-1
-             DO face_type = 0, 3**dim - 1
-                DO j_df = j, j_lev
-                   DO i=1,indx_DB(j_df,wlt_type,face_type,j)%length
-
-                      num_4 = indx_DB(j_df,wlt_type,face_type,j)%length
-                      CALL RES_READ( it_2, indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%i,    num_4 )
-                      CALL RES_READ( it_2, indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%ixyz, num_4 )
-
-
-                   END DO
-                END DO
-             END DO
-          END DO
-       END DO
-    END IF
+!!$    IF (test_sane) THEN
+!!$       ii = PRODUCT(nxyz(1:dim)) ! max possible %ixyz, and nwlt is max possible for %i
+!!$       DO j = 1, j_lev
+!!$          DO wlt_type = MIN(j-1,1),2**dim-1
+!!$             DO face_type = 0, 3**dim - 1
+!!$                DO j_df = j, j_lev
+!!$                   DO i=1,indx_DB(j_df,wlt_type,face_type,j)%length
+!!$
+!!$                      num_4 = indx_DB(j_df,wlt_type,face_type,j)%length
+!!$                      CALL RES_READ( it_2, indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%i,    num_4 )
+!!$                      CALL RES_READ( it_2, indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%ixyz, num_4 )
+!!$
+!!$
+!!$                   END DO
+!!$                END DO
+!!$             END DO
+!!$          END DO
+!!$       END DO
+!!$    END IF
 
     !read the scl array for this time step
     ALLOCATE ( scl_rst_file(1:n_var_rst_file))  ! 04/03/2006: Oleg's change
