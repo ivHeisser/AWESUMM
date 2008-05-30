@@ -352,7 +352,7 @@ CONTAINS
   ! a stand-alone application to read exactly what is inside .res file,
   ! without making assumptions if it is a restart or initial condition.
   ! In a stand alone application we don't care, we need exact data.
-  SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars, VERB, EXACT )
+  SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars, VERB, EXACT, TEST )
     USE PRECISION   ! (pr)
     USE pde         ! u_variable_names
     USE io_3D_vars  ! IC_restart
@@ -364,9 +364,10 @@ CONTAINS
     LOGICAL   , INTENT (IN) :: do_read_all_vars   ! if true read all vars
     INTEGER, INTENT(IN), OPTIONAL :: VERB         ! verbouse reading
     LOGICAL, INTENT(IN), OPTIONAL :: EXACT        ! write without any assumptions
+    LOGICAL, INTENT(IN), OPTIONAL :: TEST         ! test values for saneness
     INTEGER :: verb_level,                      & ! 0, 1, 2
          len_uvars, ierr
-    LOGICAL :: do_exact, read_all_vars    
+    LOGICAL :: do_exact, read_all_vars, test_sane
     
     
     !============== GENERAL SECTION BEGIN =========================================================
@@ -375,6 +376,8 @@ CONTAINS
     do_exact = .FALSE.                        ! default - allow assumptions while reading
     IF (PRESENT(EXACT)) do_exact = EXACT
     read_all_vars = do_read_all_vars          ! default - pass flags as they are
+    test_sane = .FALSE.
+    IF (PRESENT(TEST)) test_sane = TEST       ! default - do not test values for being sane
 
     IF (do_exact) THEN
        IF (ALLOCATED(u_variable_names)) DEALLOCATE (u_variable_names)  ! no assumptions
@@ -412,7 +415,7 @@ CONTAINS
     !============== GENERAL SECTION END ===========================================================
 
     ! try reading in 02/01/2007 .res endian independent format
-    CALL read_solution_aux_1( scl, filename, read_all_vars, len_uvars, ierr, verb_level, do_exact )
+    CALL read_solution_aux_1( scl, filename, read_all_vars, len_uvars, ierr, verb_level, do_exact, test_sane )
     IF (ierr.EQ.0 ) &
          RETURN
 
@@ -445,7 +448,7 @@ CONTAINS
   ! without making assumptions if it is a restart or initial condition.
   ! In a stand alone application we don't care, we need exact data.
   !===============================================================
-  SUBROUTINE read_solution_aux_1( scl, filename, do_read_all_vars, len_uvars, ierr, verb, exact )
+  SUBROUTINE read_solution_aux_1( scl, filename, do_read_all_vars, len_uvars, ierr, verb, exact, test_sane )
     USE PRECISION
     USE pde                ! n_var, it, iwrite, dt
     USE sizes
@@ -463,13 +466,14 @@ CONTAINS
     INTEGER, INTENT(OUT) :: ierr                 ! number of errors
     INTEGER, INTENT(IN) :: verb                  ! verbouse reading (0,1,2)
     LOGICAL, INTENT(IN) :: exact                 ! read without assumptions
+    LOGICAL, INTENT(IN) :: test_sane             ! test values for saneness
     INTEGER (4) :: ierr_4, num_4
     CHARACTER (LEN=2) :: it_2, rt_2                               ! default types for RES_READ
     CHARACTER (LEN=VERSION_STRING_LENGTH) :: version_string       ! I/O version in .res file
     INTEGER   :: n_wlt_fmly_tmp, j_mn_read, j_mx_read,    &
          n_var_rst_file, n_integrated_tmp, mxyz_tmp(1:3), &
          j, j_df, wlt_type, face_type, card_n_var_save,   &
-         save_vort, idim, ie, ie2, u_slot, num_found, i
+         save_vort, idim, ie, ie2, u_slot, num_found, i, ii
     REAL (pr) :: dt_tmp
     REAL (pr), DIMENSION(:), ALLOCATABLE   :: u_dummy
     LOGICAL :: done, found, ie_found(1:n_var)
@@ -798,6 +802,25 @@ CONTAINS
        END DO
     END DO
 
+    IF (test_sane) THEN
+       ii = PRODUCT(nxyz(1:dim)) ! max possible %ixyz, and nwlt is max possible for %i
+       DO j = 1, j_lev
+          DO wlt_type = MIN(j-1,1),2**dim-1
+             DO face_type = 0, 3**dim - 1
+                DO j_df = j, j_lev
+                   DO i=1,indx_DB(j_df,wlt_type,face_type,j)%length
+
+                      num_4 = indx_DB(j_df,wlt_type,face_type,j)%length
+                      CALL RES_READ( it_2, indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%i,    num_4 )
+                      CALL RES_READ( it_2, indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%ixyz, num_4 )
+
+
+                   END DO
+                END DO
+             END DO
+          END DO
+       END DO
+    END IF
 
     !read the scl array for this time step
     ALLOCATE ( scl_rst_file(1:n_var_rst_file))  ! 04/03/2006: Oleg's change
@@ -1456,7 +1479,8 @@ CONTAINS
     call input_logical ('tol_gmres_stop_if_larger',tol_gmres_stop_if_larger,'stop', &
          ' If true stop iterating in gmres solver if error of last iteration was smaller ')  
 
-    call input_logical ('wlog',wlog,'stop', &
+    wlog = .FALSE.
+    call input_logical ('wlog',wlog,'default', &
          ' wlog: If T log wavelet stats')
 
     diagnostics_elliptic = .FALSE.  !default
@@ -2020,10 +2044,12 @@ CONTAINS
 
     IF (isec == 1) THEN
        write(it_string,'(I4.4)') it
-       CALL assign_string_to_string (file_out, TRIM(ADJUSTL(filename))//it_string//TRIM(par_rank_str)//'.res', &
-            'generic file name')
+       file_out = TRIM(ADJUSTL(filename))//it_string//TRIM(par_rank_str)//'.res'
+!!$       CALL assign_string_to_string (file_out, TRIM(ADJUSTL(filename))//it_string//TRIM(par_rank_str)//'.res', &
+!!$            'generic file name')
     ELSE IF(isec == 0) THEN
-       CALL assign_string_to_string (file_out, TRIM(ADJUSTL(filename))//'.res', 'generic file name')
+       file_out = TRIM(ADJUSTL(filename))//'.res'
+!!$       CALL assign_string_to_string (file_out, TRIM(ADJUSTL(filename))//'.res', 'generic file name')
     END IF
 
   END SUBROUTINE open_file_aux
