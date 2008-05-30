@@ -59,7 +59,7 @@ PROGRAM res2vis
   debug_level =  0     !31
   IC_restart = .FALSE. ! global, is is used directly in new read_solution_aux...
   !                    !  in old read_solution it has to be passed as an argument
-  verb_read = 0        ! do not use verbouse reading
+  verb_read = 2        ! do not use verbouse reading
   debug = .NOT..FALSE.
 
   ! WARNING: in future we may save domain decomposition in .res file instead of recomputing
