@@ -19,7 +19,7 @@ MODULE user_case
   USE field
   USE input_file_reader
   USE additional_nodes
-!  USE hyperbolic_solver
+  USE hyperbolic_solver
 
 
   !
@@ -75,9 +75,12 @@ CONTAINS
 
     n_var_exact = dim + 1
 
-!!$    DO i=1,dim
-!!$       n_var_mom(i) = 1+i;
-!!$    END DO
+
+    IF(imask_obstacle) THEN
+       DO i=1,dim
+          n_var_mom(i) = 1+i;
+       END DO
+    END IF
 
     n_var_eta  = 1
     n_var_Ux   = 2
@@ -104,20 +107,17 @@ CONTAINS
        WRITE (u_variable_names(2), u_variable_names_fmt) 'Ux  '
        WRITE (u_variable_names(3), u_variable_names_fmt) 'Uy  '
        WRITE (u_variable_names(4), u_variable_names_fmt) 'Uz  '
-       WRITE (u_variable_names(5), u_variable_names_fmt) 'Pressure  '
-       WRITE (u_variable_names(6), u_variable_names_fmt) 'Mask  '       
     ELSE IF(dim == 2) THEN
        WRITE (u_variable_names(1), u_variable_names_fmt) 'eta  '
        WRITE (u_variable_names(2), u_variable_names_fmt) 'Ux  '
        WRITE (u_variable_names(3), u_variable_names_fmt) 'Uy  '
-       WRITE (u_variable_names(4), u_variable_names_fmt) 'Pressure  '
-       WRITE (u_variable_names(5), u_variable_names_fmt) 'Mask  '
     ELSE IF(dim == 1) THEN
        WRITE (u_variable_names(1), u_variable_names_fmt) 'eta  '
        WRITE (u_variable_names(2), u_variable_names_fmt) 'Ux  '
-       WRITE (u_variable_names(3), u_variable_names_fmt) 'Pressure  '
-       WRITE (u_variable_names(4), u_variable_names_fmt) 'Mask  '
     END IF
+    IF(hypermodel == 1) WRITE (u_variable_names(dim+2), u_variable_names_fmt) 'visc '
+    WRITE (u_variable_names(n_var_pressure), u_variable_names_fmt) 'Pressure  '
+    WRITE (u_variable_names(n_var_mask), u_variable_names_fmt) 'Mask  '       
 
     !
     ! setup logical variable mapping arrays
@@ -131,10 +131,10 @@ CONTAINS
     ! setup which components we will base grid adaptation on.
         n_var_adapt = .FALSE. !intialize
       n_var_adapt(1:n_integrated,0)     = .TRUE. !--Initially adapted variables at first time level
-     n_var_adapt(n_var_mask,0) = .TRUE.              !   
+     n_var_adapt(n_var_mask,0) = .FALSE.              !   
 
     n_var_adapt(1:n_integrated,1)     = .TRUE. !--After first time step adapt on 
-    n_var_adapt(n_var_mask,1) = .TRUE.              !
+    n_var_adapt(n_var_mask,1) = .FALSE.              !
 
     !--integrated variables at first time level
 
@@ -162,13 +162,13 @@ CONTAINS
     n_var_save(n_var_mask) = .TRUE.
 
 
-!!$   IF( hypermodel /= 0 ) THEN
-!!$	   IF(ALLOCATED(n_var_hyper)) DEALLOCATE(n_var_hyper)
-!!$	   ALLOCATE(n_var_hyper(1:n_var))
-!!$       n_var_hyper = .FALSE.
-!!$	   n_var_hyper(n_var_mask) = .TRUE.
-!!$	   n_var_hyper(1:n_integrated) = .TRUE.
-!!$	END IF
+   IF( hypermodel /= 0 ) THEN
+      IF(ALLOCATED(n_var_hyper)) DEALLOCATE(n_var_hyper)
+      ALLOCATE(n_var_hyper(1:n_var))
+      n_var_hyper = .FALSE.
+      n_var_hyper(n_var_mask) = .TRUE.
+      n_var_hyper(1:n_integrated) = .TRUE.
+   END IF
 
 
 
@@ -183,7 +183,7 @@ CONTAINS
 
     !
     ! Set the maximum number of components for which we have an exact solution
-    !   n_var_exact = MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
+    n_var_exact = MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
 
     !
 	! Setup a scaleCoeff array if we want to tweak the scaling of a variable
@@ -261,6 +261,8 @@ CONTAINS
        u(:,n_var_Ux:n_var_Uy) = 1.0e-10_pr
        u(:,n_var_Fx) = Af*cos(2.0_pr*pi*x(:,2)) ! dummy variable
        !u(:,n_var_mask) = 1.0_pr
+!u(:,n_var_mask) = (1.0_pr-tanh((SQRT(0.33_pr*(x(:,1)-x01_pen)**2+0.125_pr*x(:,2)**2)-0.2_pr+0.11_pr*x(:,1)*x(:,2))/delta_pen))/2.0_pr+(1.0_pr-tanh((SQRT(0.5_pr*(x(:,1)-x02_pen)**2+0.125_pr*x(:,2)**2)-0.15_pr+0.25_pr*x(:,1)*x(:,2))/delta_pen))/2.0_pr
+
        u(:,n_var_mask) = 0.25_pr*(const1_pen*tanh((x(:,1)-x01_pen)/delta_pen)+const2_pen*tanh((x(:,1)-x02_pen)/delta_pen))**2.0_pr
 !PRINT *, 'MASKCHECK1', n_var, n_var_mask, MAXVAL(u(:,n_var_mask)), MINVAL(u(:,n_var_mask))
 !PAUSE
@@ -470,6 +472,7 @@ CONTAINS
   END SUBROUTINE user_project
 
   FUNCTION user_rhs (u_integrated,scalar)
+    USE penalization
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
@@ -494,7 +497,7 @@ CONTAINS
 !PRINT *, 'Variable names ....... ', u_variable_names
 !PAUSE
 
-     IF( n_var_additional > 0 ) CALL user_additional_vars( t, 1 ) 
+!!$     IF( n_var_additional > 0 ) CALL user_additional_vars( t, 1 ) 
 
     !Define Xpen for Brinkman
 !!$    x01_pen=-0.5_pr
@@ -545,21 +548,30 @@ CONTAINS
     DO j = 1, dim
        CALL c_diff_fast(G(:,:,j), du, d2u, j_lev, ng, meth, 10, dim+1, 1, dim+1)
 
-       user_rhs(shift(1)+1:shift(1)+ng) = user_rhs(shift(1)+1:shift(1)+ng) + du(1,:,j)*(1.0_pr+(1.0_pr/porosity_pen-1.0_pr)*mask_local(:))
-
+       user_rhs(shift(1)+1:shift(1)+ng) = user_rhs(shift(1)+1:shift(1)+ng) + du(1,:,j)
+       IF(imask_obstacle) THEN
+          user_rhs(shift(1)+1:shift(1)+ng) = user_rhs(shift(1)+1:shift(1)+ng) + du(1,:,j)*(1.0_pr/porosity_pen-1.0_pr)*penal
+       END IF
        user_rhs(shift(2)+1:shift(2)+ng) = user_rhs(shift(2)+1:shift(2)+ng) + du(2,:,j)
        user_rhs(shift(3)+1:shift(3)+ng) = user_rhs(shift(3)+1:shift(3)+ng) + du(3,:,j)
     END DO
     !FORCING
     user_rhs(shift(2)+1:shift(2)+ng) = user_rhs(shift(2)+1:shift(2)+ng) &            !RHS of du/dt
                                      + (alpha)*(1.0_pr+beta*x(:,2))*u_integrated(:,3) & ! +alpha*eta*f*v
-                                     + Af*F(:,1)*cos(2.0_pr*pi*x(:,2))*(1.0_pr-mask_local(:)) &          ! + Fx
-                                     -(mask_local(:)/eta_pen)*F(:,2)             ! Penalization
+                                     + Af*F(:,1)*cos(2.0_pr*pi*x(:,2))               ! + Fx
 
     user_rhs(shift(3)+1:shift(3)+ng) = user_rhs(shift(3)+1:shift(3)+ng) &           !RHS of dv/dt
-                                     -(alpha)*(1.0_pr+beta*x(:,2))*u_integrated(:,2) & ! -alpha*eta*f*u
-                                     -(mask_local(:)/eta_pen)*F(:,3)              ! Penalization
+                                     -(alpha)*(1.0_pr+beta*x(:,2))*u_integrated(:,2)  ! -alpha*eta*f*u
 
+
+    IF(imask_obstacle) THEN
+       user_rhs(shift(2)+1:shift(2)+ng) = user_rhs(shift(2)+1:shift(2)+ng) &            !RHS of du/dt
+                                     - Af*F(:,1)*cos(2.0_pr*pi*x(:,2))*penal            ! - Fx*penal
+       DO ie = 2, dim+1
+          user_rhs(shift(ie)+1:shift(ie)+ng) = user_rhs(shift(ie)+1:shift(ie)+ng) &
+                                             -penal/eta_pen*F(:,ie)             ! Penalization
+       END DO
+    END IF
 
 
 !!$    !--Form right hand side of Euler Equations
@@ -599,12 +611,12 @@ CONTAINS
     
     !---------------- Algebraic BC are set up in user_algebraic_BC and they autmatically overwrite evolution BC
 !!$
-!!$  IF (hypermodel==1) THEN
-!!$    CALL hyperbolic(u_integrated, ng, user_rhs)
-!!$  END IF
+  IF (hypermodel==1) THEN
+    CALL hyperbolic(u_integrated, ng, user_rhs)
+  END IF
 
 !PRINT *, 'MASKCHECK', n_var, n_var_mask, MAXVAL(u(:,n_var_mask)), MINVAL(u(:,n_var_mask))
-!PRINT *, 'MASKCHECK', n_var, n_var_mask, MAXVAL(mask_local(:)), MINVAL(mask_local(:))
+!PRINT *, 'MASKCHECK', n_var, n_var_mask, MAXVAL(penal), MINVAL(penal)
 !PAUSE
 
 
@@ -612,6 +624,7 @@ CONTAINS
 
 ! find Jacobian of Right Hand Side of the problem
   FUNCTION user_Drhs (u_prime, u_prev, meth)
+    USE penalization
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
 	!u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
@@ -669,20 +682,33 @@ CONTAINS
     user_Drhs = 0.0_pr
     CALL c_diff_fast(u_prime, du, d2u, j_lev, ng, meth, 10, dim+1, 1, dim+1)
     CALL c_diff_fast(G(:,:,1), du_G, d2u_G, j_lev, ng, meth, 10, dim+1, 1, dim+1) 
-    user_Drhs(shift(1)+1:shift(1)+ng) = -(du(2, :, 1)+du(3, :, 2))*(1.0_pr+(1.0_pr/porosity_pen-1.0_pr)*mask_local(:))  
+    user_Drhs(shift(1)+1:shift(1)+ng) = -(du(2, :, 1)+du(3, :, 2))
+    IF(imask_obstacle) THEN
+       user_Drhs(shift(1)+1:shift(1)+ng) = user_Drhs(shift(1)+1:shift(1)+ng) -(du(2, :, 1)+du(3, :, 2))*(1.0_pr/porosity_pen-1.0_pr)*penal 
+    END IF
+ 
     user_Drhs(shift(2)+1:shift(2)+ng) = du_G(1, :, 1) + du_G(2, :, 2)
     CALL c_diff_fast(G(:,:,2), du_G, d2u_G, j_lev, ng, meth, 10, dim+1, 1, dim+1) 
     user_Drhs(shift(3)+1:shift(3)+ng) = du_G(2, :, 1) + du_G(1, :, 2)
     !FORCING
     user_Drhs(shift(2)+1:shift(2)+ng) = user_Drhs(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
                                      + alpha*(1.0_pr+beta*x(:,2))*u_prime(:,3) &  ! -alpha*f*v
-                                     + Af*u_prime(:, 1)*cos(2.0_pr*pi*x(:,2))*(1.0_pr-mask_local(:)) &          ! + Fx
-                                     -(mask_local(:)/eta_pen)*(u_prime(:, 2)/u_prev(:,1)-u_prev(:, 2)*u_prime(:, 1)/u_prev(:,1)**2)              ! Penalization
+                                     + Af*u_prime(:, 1)*cos(2.0_pr*pi*x(:,2))          ! + Fx
 
 
     user_Drhs(shift(3)+1:shift(3)+ng) = user_Drhs(shift(3)+1:shift(3)+ng) &           !RHS of dv/dt
-                                     - alpha*(1.0_pr+beta*x(:,2))*u_prime(:,2) & ! +alpha*f*u
-                                     -(mask_local(:)/eta_pen)*(u_prime(:, 3)/u_prev(:,1)-u_prev(:, 3)*u_prime(:, 1)/u_prev(:,1)**2)              ! Penalization
+                                     - alpha*(1.0_pr+beta*x(:,2))*u_prime(:,2)  ! +alpha*f*u
+
+
+    IF(imask_obstacle) THEN
+       user_Drhs(shift(2)+1:shift(2)+ng) = user_Drhs(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
+                                     - Af*u_prime(:, 1)*cos(2.0_pr*pi*x(:,2))*penal           ! - Fx*penal
+       DO ie = 2, dim+1
+          user_Drhs(shift(ie)+1:shift(ie)+ng) = user_Drhs(shift(ie)+1:shift(ie)+ng) &
+                                     -(penal/eta_pen)*(u_prime(:, ie)/u_prev(:,1)-u_prev(:, ie)*u_prime(:, 1)/u_prev(:,1)**2)            ! Penalization
+       END DO
+    END IF
+
 !PRINT *, 'MASKCHECK', n_var, n_var_mask, MAXVAL(u(:,n_var_mask)), MINVAL(u(:,n_var_mask))
 !PAUSE
 
@@ -701,13 +727,13 @@ CONTAINS
 
 
 
-!!$  IF (hypermodel==1) THEN
-!!$    CALL hyperbolic(u, ng, user_Drhs)
-!!$  END IF
+  IF (hypermodel==1) THEN
+    CALL hyperbolic(u, ng, user_Drhs)
+  END IF
 
 
 !PRINT *, 'MASKCHECK', n_var, n_var_mask, MAXVAL(u(:,n_var_mask)), MINVAL(u(:,n_var_mask))
-!PRINT *, 'MASKCHECK', n_var, n_var_mask, MAXVAL(mask_local(:)), MINVAL(mask_local(:))
+!PRINT *, 'MASKCHECK', n_var, n_var_mask, MAXVAL(penal), MINVAL(penal)
 !PAUSE
 
 
@@ -718,9 +744,9 @@ CONTAINS
   ! Uses u_prev_timestep, which is global flat (1D ) array set in time_step_cn()
   !
   FUNCTION user_Drhs_diag (meth)
+    USE penalization
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
-
     REAL (pr), DIMENSION (n) :: user_Drhs_diag
 
     INTEGER :: i,j, ie, shift, jlev, nlocal, ne_local
@@ -751,7 +777,7 @@ CONTAINS
 !DO i=1,n_var_mask
 !PRINT *, 'MASKCHECK_diag', i,n_var, n_var_mask, MAXVAL(u(:,i)), MINVAL(u(:,i))
 !END DO
-!PRINT *, 'MASKCHECK mask_local ', i,n_var, n_var_mask, MAXVAL(mask_local(:)), MINVAL(mask_local(:))
+!PRINT *, 'MASKCHECK penal ', i,n_var, n_var_mask, MAXVAL(penal), MINVAL(penal)
 !PAUSE
 !   PRINT *, 'HERE'
  
@@ -772,22 +798,27 @@ CONTAINS
 !PRINT *, 'HERE3333'
        user_Drhs_diag(1:ng) = 0.0_pr
 
-       user_Drhs_diag(ng+1:2*ng) = -2.0_pr*u_prev(:, 2)/u_prev(:, 1)*du_diag(:, 1) + (1.0_pr/Re)*u_prev(:,1)*(d2u_diag(:, 1)+d2u_diag(:, 2))-u_prev(:, 3)/u_prev(:, 1)*du_diag(:, 2) &
-                                     -mask_local(:)/eta_pen/u_prev(:,1)         ! Penalization
+       user_Drhs_diag(ng+1:2*ng) = -2.0_pr*u_prev(:, 2)/u_prev(:, 1)*du_diag(:, 1) + (1.0_pr/Re)*u_prev(:,1)*(d2u_diag(:, 1)+d2u_diag(:, 2))-u_prev(:, 3)/u_prev(:, 1)*du_diag(:, 2) 
 
-       user_Drhs_diag(2*ng+1:3*ng) = -u_prev(:, 2)/u_prev(:, 1)*du_diag(:, 1) + (1.0_pr/Re)*u_prev(:,1)*(d2u_diag(:, 1)+d2u_diag(:, 2)) -2.0_pr*u_prev(:, 3)/u_prev(:, 1)*du_diag(:, 2) &
-                                     -mask_local(:)/eta_pen/u_prev(:,1)              ! Penalization
+       user_Drhs_diag(2*ng+1:3*ng) = -u_prev(:, 2)/u_prev(:, 1)*du_diag(:, 1) + (1.0_pr/Re)*u_prev(:,1)*(d2u_diag(:, 1)+d2u_diag(:, 2)) -2.0_pr*u_prev(:, 3)/u_prev(:, 1)*du_diag(:, 2) 
+
+    IF(imask_obstacle) THEN
+       DO ie = 2, dim+1
+          shift=(ie-1)*ng
+          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) &
+                                     -penal/eta_pen/u_prev(:,1)            ! Penalization
+       END DO
+    END IF
 
 
-
-
-!!$  IF (hypermodel==1) THEN
-!!$   CALL hyperbolic_diag(user_Drhs_diag, ng)
-!!$  END IF
+!!$
+  IF (hypermodel==1) THEN
+   CALL hyperbolic_diag(user_Drhs_diag, ng)
+  END IF
 
 
 !PRINT *, 'MASKCHECK', n_var, n_var_mask, MAXVAL(u(:,n_var_mask)), MINVAL(u(:,n_var_mask))
-!PRINT *, 'MASKCHECK', n_var, n_var_mask, MAXVAL(mask_local(:)), MINVAL(mask_local(:))
+!PRINT *, 'MASKCHECK', n_var, n_var_mask, MAXVAL(penal), MINVAL(penal)
 !!PAUSE
 
 
@@ -801,7 +832,7 @@ CONTAINS
 !
 !  Create field object here, 1 inside and 0 outside
 !
-    user_chi = 0.0_pr
+    user_chi = 0.25_pr*(const1_pen*tanh((x(:,1)-x01_pen)/delta_pen)+const2_pen*tanh((x(:,1)-x02_pen)/delta_pen))**2.0_pr
   END FUNCTION user_chi
 
 
@@ -825,6 +856,7 @@ CONTAINS
 
   SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift)
     !--Calculates drag and lift on obstacle using penalization formula
+    USE penalization
     IMPLICIT NONE
 
     INTEGER, INTENT (IN) :: n
@@ -893,16 +925,9 @@ CONTAINS
 !PRINT *, 'Ok to here 111'
 !PAUSE
     u(:,n_var_Fx) = Af*cos(2.0_pr*pi*x(:,2)) ! dummy variable
-    IF(ALLOCATED(mask_local) ) THEN
-       IF(size(mask_local) /= nwlt) THEN 
-          DEALLOCATE(mask_local)
-          ALLOCATE(mask_local(nwlt))
-       END IF
-    ELSE
-       ALLOCATE(mask_local(nwlt))
-    END IF
-    u(:,n_var_mask) = 0.25_pr*(const1_pen*tanh((x(:,1)-x01_pen)/delta_pen)+const2_pen*tanh((x(:,1)-x02_pen)/delta_pen))**2.0_pr
-mask_local = u(:,n_var_mask)
+    u(:,n_var_mask) = user_chi (nwlt, t_local )
+
+!u(:,n_var_mask) = (1.0_pr-tanh((SQRT(0.33_pr*(x(:,1)-x01_pen)**2+0.125_pr*x(:,2)**2)-0.2_pr+0.11_pr*x(:,1)*x(:,2))/delta_pen))/2.0_pr+(1.0_pr-tanh((SQRT(0.5_pr*(x(:,1)-x02_pen)**2+0.125_pr*x(:,2)**2)-0.15_pr+0.25_pr*x(:,1)*x(:,2))/delta_pen))/2.0_pr
 !PRINT *, 'Ok to here 222', MAXVAL(u(:, n_var_mask))
 !PAUSE
   END SUBROUTINE user_additional_vars
