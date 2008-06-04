@@ -87,7 +87,7 @@ PROGRAM NMP
   par_rank = 0
   par_size = out_proc_num
   j_tree_root = j_mn
-  CALL parallel_domain_decompose( VERB=verb_level )
+  CALL parallel_domain_decompose( VERB=(par_rank.EQ.0) )
 
   
   ! copy indx_DB() up to j_lev

@@ -289,16 +289,13 @@ PROGRAM wavelet_transform
         PRINT *,' *******************************************************'
         PRINT *,' '
      END IF
-
+     
      ! make sure that any log files exist, and if not create them.
      IF(imask_obstacle) THEN
-        file_name = 'results/'//TRIM(file_gen)//'_drag'
-        OPEN  (11, FILE = file_name, &
-             FORM='formatted', STATUS='old', IOSTAT=io_status) 
-        IF( io_status /= 0 ) OPEN  (11, FILE = file_name, &
-             FORM='formatted', STATUS='new', IOSTAT=io_status)
+        OPEN  (UNIT=UNIT_DRAG, FILE = file_name_drag, FORM='formatted', STATUS='old', IOSTAT=io_status) 
+        IF( io_status /= 0 ) OPEN  (UNIT=UNIT_DRAG, FILE = file_name_drag, FORM='formatted', STATUS='new', IOSTAT=io_status)
         IF( io_status /= 0 ) CALL error_opening(file_name)
-        CLOSE (11)
+        CLOSE (UNIT_DRAG)
      END IF
      
      
@@ -460,9 +457,9 @@ PROGRAM wavelet_transform
   IF( .NOT. IC_restart ) THEN !--Fresh start (possibly with a restart file as the IC )
 
      IF(imask_obstacle) THEN
-        OPEN  (11, FILE = 'results/'//TRIM(file_gen)//'_drag', FORM='formatted', STATUS='replace', IOSTAT=io_status)
-        IF (io_status.NE.0) CALL error_opening ('results/'//TRIM(file_gen)//'_drag')
-        CLOSE (11)
+        OPEN  (UNIT=UNIT_DRAG, FILE=file_name_drag, FORM='formatted', STATUS='replace', IOSTAT=io_status)
+        IF (io_status.NE.0) CALL error_opening (file_name_drag)
+        CLOSE (UNIT_DRAG)
      ENDIF
 
      !     OPEN  (13, FILE = 'results/'//TRIM(file_gen)//'_comp_rate', FORM='formatted', STATUS='replace') ; CLOSE (13)
@@ -1178,27 +1175,33 @@ PROGRAM wavelet_transform
 
      IF (wlog) WRITE (6, '("t= ", es8.2, " dt= ", es8.2, " cpu= ", es8.2, " j_lev= ", i2, " nwlt= ", i10/)') &
           t, dt, t4-t3, j_lev, nwlt
-     !PAUSE 'in main'
 
 
-     PRINT *,''
-     WRITE (6, '("********************************************************************************")')
-
-     WRITE (6, '("* It          = ",i6     )') it  
-     WRITE (6, '("* t           = ", es9.2 )') timescl*t
-     WRITE (6, '("* dt          = ", es9.2 )') timescl*dt
-     WRITE (6, '("* j_lev       = ", i2    )') j_lev
-     WRITE (6, '("* nwlt        = ", i10," (% = ",f10.4, ")" )')  nwlt, wlt_comp(nwlt)
-     WRITE (6, '("* nwlt+nghost = ", i10," (% = ",f10.4, ")" )') &
-          nwlt_p_ghost+nwlt, wlt_comp(nwlt_p_ghost+nwlt)
-     WRITE (6, '("* nxyz        = (", i4,",",i4,",",i4,")")') nxyz(1:3)
-     WRITE (6, '("* cpu         = ", es8.2 )') t4-t3
-     WRITE (6, '("* cpu/nwlt    = ", es8.2 )') (t4-t3) / real(nwlt)
-     WRITE (6, '("* cpu/nwlt+nghost = ", es8.2 )') (t4-t3) / real(nwlt_p_ghost+nwlt)
-     WRITE (6, '("********************************************************************************")')
-     PRINT *,''
-
-
+     IF( BTEST(debug_level,0) ) THEN        ! print statistics from MAIN
+        nwlt_global = nwlt                  ! will be nwlt across all the processors
+        nwlt_p_ghost_global = nwlt_p_ghost
+#ifdef MULTIPROC
+        CALL parallel_global_sum (INTEGER=nwlt_global)
+        CALL parallel_global_sum (INTEGER=nwlt_p_ghost_global)
+#endif
+        IF (par_rank.EQ.0) THEN
+           PRINT *,''
+           WRITE (6, '("********************************************************************************")')
+           WRITE (6, '("* It          = ",i6     )') it  
+           WRITE (6, '("* t           = ", es9.2 )') timescl*t
+           WRITE (6, '("* dt          = ", es9.2 )') timescl*dt
+           WRITE (6, '("* j_lev       = ", i2    )') j_lev
+           WRITE (6, '("* nwlt        = ", i10," (% = ",f10.4, ")" )')  nwlt_global, wlt_comp(nwlt_global)
+           WRITE (6, '("* nwlt+nghost = ", i10," (% = ",f10.4, ")" )') &
+                nwlt_p_ghost, wlt_comp(nwlt_p_ghost)
+           WRITE (6, '("* nxyz        = (", i4,",",i4,",",i4,")")') nxyz(1:3)
+           WRITE (6, '("* cpu         = ", es8.2 )') t4-t3
+           WRITE (6, '("* cpu/nwlt    = ", es8.2 )') (t4-t3) / real(nwlt_global)
+           WRITE (6, '("* cpu/nwlt+nghost = ", es8.2 )') (t4-t3) / real(nwlt_p_ghost)
+           WRITE (6, '("********************************************************************************")')
+           PRINT *,''
+        END IF
+     END IF
 
 
      !--Update weights for area/volume associated with each wlt collocation point

@@ -10,11 +10,11 @@ MODULE debug_vars
   !   1  - light debug statements, Things common to all dbs, solvers
   !   2  - db specific debug statements, solver specific debug statements
   ! 
-  ! it is a bit flag in db_wrk/db_tree:
-  !   1  - print statistics from MAIN
-  !   2  - print statistics from vector utilities and sgs_incompressible module
-  !   4  - print statistics after each internal subroutine call from ADAPT_GRID
-  !   8  - print info inside DB specific subroutines
+  ! it is a bit flag in db_wrk/db_tree to print statistics:
+  !   debug_level=1  - from MAIN                                                  ]   ]   ]
+  !   debug_level=2  - from vector utilities and sgs_incompressible module        ] 3 ]   ]
+  !   debug_level=4  - after each internal subroutine call from ADAPT_GRID            ] 7 ]
+  !   debug_level=8  - inside DB specific subroutines (write_DB, significant_DB, etc)     ] 15
 
   
   INTEGER, PUBLIC :: debug_c_diff_fast
@@ -27,7 +27,7 @@ MODULE debug_vars
   LOGICAL, PUBLIC :: debug_zero_allocated_mem ! if true, allocated memory is zeroed out, in some places				  
   LOGICAL  ::  debug_zero_db =.FALSE.  ! explicitly zero all db storage between use  
 
-  LOGICAL, PUBLIC :: debug_force_wrk_wlt_order ! sort db_tree wavelets in db_wrk order (slow, use for debugging only)
+  LOGICAL, PUBLIC :: debug_force_wrk_wlt_order ! sort db_tree wavelets in db_wrk order (slow, periodic, use for debugging only)
   
   PUBLIC :: experimental_feature_stop         ! print experimental warning and terminate
   

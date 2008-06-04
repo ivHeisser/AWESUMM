@@ -1,5 +1,7 @@
 %function out = showme3D(fileName, figType, plotType, varName, time)
 
+function showme3D(plot_comp)
+
 local_dir = pwd
 if isunix
     pl = '/'
@@ -64,12 +66,16 @@ c_wlt_3d( ...
 , 0 ...% az,
 , 90 ...% el,
 , 0.9 ...% slev,
-, 'Density_rho' ...% plot_comp,
+, plot_comp ...% plot_comp,
 , iter ...% station_num,
 , 1 ...% fignum,
 , [0 0 0 2]...% x0,
 , [[0 1 1]' [0 1 -1]'] ) % n0 
 pause(0.1)
 %end
+
+
+%, 'Species_Scalar_1' ...% plot_comp,
+
 
 cd('mfiles')

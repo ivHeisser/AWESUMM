@@ -1171,8 +1171,8 @@ CONTAINS
 !!$    par_proc_tree(1:7) = 0; par_proc_tree(10) = 0;
 
 
-!!$    !IF (par_rank.EQ.0) PRINT *, 'par_proc_tree of size',SIZE(par_proc_tree),'==',par_proc_tree
-    IF (par_rank.EQ.0) PRINT *,'domain_split=',domain_split
+!!$    IF (par_rank.EQ.0) PRINT *, 'par_proc_tree of size',SIZE(par_proc_tree),'==',par_proc_tree
+!!$    IF (par_rank.EQ.0) PRINT *,'domain_split=',domain_split
     !IF (par_rank.EQ.0) PAUSE
 !!$    CALL parallel_finalize; STOP !'in parallel_domain_decompose'
 
@@ -1220,7 +1220,7 @@ CONTAINS
     CALL parallel_subdivide_bin( dim, 0, par_size-1, bin_limits, proc_to_tree_len, proc_to_tree) !, VERB=do_verb )
     
     IF (do_verb) THEN
-       xlen = mxyz(dim)*2**(j_tree_root-1) + 1 - prd(dim) ! length in x-direstion
+       xlen = mxyz(1)*2**(j_tree_root-1) + 1 - prd(1) ! length in x-direstion
        ii = 0
        field = CEILING( LOG(REAL(par_size+1,pr))/LOG(10.0_pr) ) + 1
        WRITE (*,'(" +-> X")')
@@ -1268,11 +1268,14 @@ CONTAINS
           i_p(i) = i_p(i-1)*( bin_limits(2*i) - bin_limits(2*i-1) + 1 )
           i_pg(i) = i_pg(i-1)*( mxyz(i)*2**(j_tree_root-1) + 1 - prd(i) )
        END DO
+       IF (do_verb) WRITE (*,'(2(A,'//CHAR(ICHAR('0')+dim+1)//'I3))') 'WRITING: i_p =',i_p,', i_pg =',i_pg
        DO i = 1,i_p(dim)
           ixyz = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))
           DO j=1,dim
              ixyz(j) = ixyz(j) + bin_limits(2*j-1)
           END DO
+          !PRINT *, '  ixyz=',INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1)), '-->', ixyz
+          
           ii = 1+SUM(ixyz(1:dim)*i_pg(0:dim-1))
           IF (ii.GT.proc_to_tree_len) THEN
              PRINT *, 'ii index is greater than number of trees'

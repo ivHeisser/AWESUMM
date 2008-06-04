@@ -59,7 +59,7 @@ PROGRAM res2vis
   debug_level =  0     !31
   IC_restart = .FALSE. ! global, is is used directly in new read_solution_aux...
   !                    !  in old read_solution it has to be passed as an argument
-  verb_read = 0        ! do not use verbouse reading
+  verb_read = 2        ! do not use verbouse reading
   debug = .NOT..FALSE.
 
   ! WARNING: in future we may save domain decomposition in .res file instead of recomputing
@@ -68,15 +68,6 @@ PROGRAM res2vis
 #endif
   
   CALL parallel_init
-!!$  IF (par_rank.EQ.0) &
-!!$       verb_read = 1
-  
-!!$  IF (par_rank.EQ.0) THEN
-!!$     CALL parallel_finalize
-!!$     STOP
-!!$  END IF
-
-
 
   ! --- WARNING ---
   ! Each processor assumed to have an access to the command line arguments
@@ -116,7 +107,7 @@ PROGRAM res2vis
            tmp = TRIM(input_file_name)
         END IF
 
-        CALL read_solution( scl, IC_restart, TRIM(tmp), DO_READ_ALL_VARS_TRUE, VERB=verb_read )
+        CALL read_solution( scl, IC_restart, TRIM(tmp), DO_READ_ALL_VARS_TRUE, VERB=verb_read, TEST=.TRUE. )
         tmp = TRIM(output_file_name)
      ELSE
         WRITE(file_num_str,FILE_NUM_FMT) station_num

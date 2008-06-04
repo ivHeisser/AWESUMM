@@ -29,8 +29,8 @@ MODULE wlt_trns_mod
   ! defined when nxyz is calculated, Needed because some complier do not support intrinsics in declarations
   INTEGER :: maxval_nxyz
   LOGICAL :: i_c_init    ! tell significant_wlt() to redefine xx if necessary
-
-  ! DEBUG:
+  
+  ! in addition to debug_level, define ADAPT_GRIDDEBUG, INIT_DBDEBUG, or WEIGHTSDEBUG
 !!$#define ADAPT_GRIDDEBUG
 !!$#define INIT_DBDEBUG
 !!$#define WEIGHTSDEBUG
@@ -822,7 +822,7 @@ CONTAINS
     !***********************************************************
 
     
-    !CALL zone_wlt_DB (j_lev,j_mn)
+    CALL zone_wlt_DB (j_lev,j_mn)
     
     
     !CALL DB_PRINT_INFO

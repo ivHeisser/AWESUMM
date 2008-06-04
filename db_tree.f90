@@ -686,6 +686,7 @@ CONTAINS
     INTEGER :: j_df, wlt_type, face_type, iloc
     INTEGER  :: j, i_type, jminl
     REAL (pr), DIMENSION (1:ihigh-ilow+1) :: tmp_u    ! temporal extract from u (to shut up compiler warning)
+!!$    INTEGER :: ixyz(3)
     
     IF (PRESENT(ZERO)) tmp_u = 0.0_pr
     jminl = 1;
@@ -706,6 +707,8 @@ CONTAINS
                    IF (.NOT.PRESENT(ZERO)) THEN
                       iloc = indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%i + indx_DB(j_in,wlt_type,face_type,j)%shift
                       tmp_u = u(iloc,1:ihigh-ilow+1)
+!!$                      CALL DB_get_coordinates_by_pointer (c_pointer, ixyz, j_mx)
+!!$                      PRINT *, 'iloc', iloc, tmp_u, ixyz(1:dim)
                    END IF
                    
                    CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, tmp_u )
@@ -755,7 +758,7 @@ CONTAINS
 
                    iloc = indx_DB(j_df,wlt_type,face_type,j)%p(i_type)%i + indx_DB(j_in,wlt_type,face_type,j)%shift
                    CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, tmp_u )
-                   u(iloc,1:ihigh-ilow+1) = tmp_u
+                   u(iloc,1:ihigh-ilow+1) = tmp_u(1:ihigh-ilow+1)
                 END DO
              END DO
           END DO
@@ -1174,7 +1177,7 @@ CONTAINS
     IF ( BTEST(debug_level,3) ) &
          PRINT *, 'starting zone_wlt_DB'
 
-    !---------- include all points inside of the zone ------------------
+    !---------- exclude points outside of the zone ------------------
 
 !!$    PRINT *, 'in zone_wlt_DB: j_out=',j_out, 'j_zone=',j_zone
 !!$    PRINT *, 'xx=',xx, 'length(xx)=',SIZE(xx(:,1))
@@ -2574,8 +2577,7 @@ CONTAINS
     CALL request_known_list (var_mask, ihigh-ilow+1, list_sig, j_in)
 #endif
 
-
-
+    
     IF(INT(ID/10) /= 1 ) du = 0.0_pr
     IF(MOD(ID,10) /= 1 ) d2u = 0.0_pr
 
@@ -2694,6 +2696,7 @@ CONTAINS
                          CALL DB_get_function_by_jmax_coordinates(ixyz1_DB,ilow, ihigh, dc_diff)
 
                          c_diff(:) = c_diff(:) + wgh_df_DB(ipm,ixyz_DB(idim),jj,meth,order,idim) * dc_diff(:) 
+!!$                         PRINT *, 'dc_diff=', ixyz1_DB,ilow, ihigh, dc_diff !'wgh_df_DB=',wgh_df_DB(ipm,ixyz_DB(idim),jj,meth,order,idim)
                        END DO
                       du(:,iloc,idim) = c_diff(:)
                    END DO
@@ -2703,6 +2706,7 @@ CONTAINS
        END DO
     END DO
 !!$    PRINT *,'after du: ', jj, MINVAL(ABS(du)), MAXVAL(ABS(du))
+!!$    PAUSE
 
   END SUBROUTINE wlt_diff_aux_DB
 

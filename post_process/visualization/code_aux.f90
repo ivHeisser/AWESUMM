@@ -323,7 +323,6 @@ CONTAINS
     IF (eps_max_level.GT.0) &
          j_max_to_consider = MAX( j_tree_root, MIN( j_lev, eps_max_level ) )
 
-    
     ! ---------------------------------------------------------------------------------
     ! add all the significant nodes of the current processor (stored in indx_DB)
     DO j = 1, j_max_to_consider
@@ -346,6 +345,8 @@ CONTAINS
                    IF (var_add_mode.EQ.0) &
                         f_in(1:n_var) = u(iwlt,1:n_var)
                    
+!!$                   PRINT *, 'ii=',ii
+!!$                   PRINT *, 'xyz=',xyz
                    CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, id_sig, 1 )
                    
 #ifdef TREE_NODE_POINTER_STYLE_C

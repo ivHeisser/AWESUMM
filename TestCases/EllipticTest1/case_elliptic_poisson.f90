@@ -369,7 +369,6 @@ CONTAINS
        END IF
     END IF
     
-    
 
     CALL Linsolve (u(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_u)  !
 
@@ -1155,6 +1154,7 @@ CONTAINS
 
     !user_sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
     !       ( u(:,4)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
+    user_sound_speed = 0.0_pr
 
   END FUNCTION user_sound_speed
 
