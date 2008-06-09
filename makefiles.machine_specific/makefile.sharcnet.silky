@@ -4,14 +4,10 @@
 #
 ######################################################################################
 
-COMPILE_MACHINE= scales.colorado.edu
-ENDIENNESS = ENDIENNESS_SMALL
+# Lapack library
+LIB_LAPACK =
 
-#tar flags
-FTAR =  cvzf
-# set flag to YES if we support the netcdf library on this machine
-# if we do not set it to NO (LEAVE NO SPACES)
-
+# set flag to YES if we support the netcdf library on this machine (LEAVE NO SPACES)
 SUPPORT_HDF=NO
 HDFLIBDIR = /usr/local/hdf.4.1r5-linux/lib
 HDFINC    = /usr/local/hdf.4.1r5-linux/include
@@ -24,7 +20,7 @@ CGNSINC = /usr/local/cgnslib/include/
 # MPI library (standard compilation)
 MPIINC  =       -I/usr/include/
 MPILIB  =        -w90 -FR -132 -O2 -ftz -fpe0 -L/usr/lib -lmpi -lcxa
-MPIFLAGS=       -DDATABASE_MPI_APPEND_UNDERSCORE
+MPIFLAGS=       -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 
 ############################
@@ -39,18 +35,13 @@ F77FLAGS =	-fpp -w95 -w90 -cm -O2
 CCFLAG   =	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 
 
-# compiler flag to force real size  8 bytes
+# compiler flag to force real size  8 bytes (required for F77 fft files)
 RSIZE8 =  -r8 
 
-
-# Lapack library if there is one for this machine
-LIB_LAPACK =
 
 
 # temporary compiler files that need to be cleaned
 CLEANFLS =  *.o *.mod *.il  fft/*.o fft/*.mod fft/*.il
 
-
-NOUNDERSCORE = #-assume nounderscore
-FFLAGS += $(NOUNDERSCORE)
-F77FLAGS += $(NOUNDERSCORE)
+#tar flags
+FTAR =  cvzf

@@ -415,6 +415,11 @@ CONTAINS
        PRINT *,'    c_diff_fast() exit ===' !debug
     END IF
     
+    IF( debug_c_diff_fast>=2) THEN
+       PRINT *, 'in c_diff_fast before wlt_diff_DB'
+       CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
+    END IF
+
     IF( debug_c_diff_fast>=3) PAUSE
 
   END SUBROUTINE c_diff_fast
@@ -455,19 +460,19 @@ CONTAINS
        !----------------- Calculation of first derivative ---------------
        !
        IF(INT(ABS(ID)/10) == 1) THEN
-          CALL diff_diag_aux_DB ( du, Nwlt_lev(j,1), j, meth, meth, 1)
+          CALL diff_diag_aux_DB ( du, nlocal, j, meth, meth, 1) !Nwlt_lev(j,1)
        END IF
        !
        !----------------- Calculation of second derivative D^2 ---------------
        !
        IF(MOD(ID,10) == 1 .AND. ID > 0) THEN
-          CALL diff_diag_aux_DB ( d2u, Nwlt_lev(j,1), j, meth, meth, 2)
+          CALL diff_diag_aux_DB ( d2u, nlocal, j, meth, meth, 2) !Nwlt_lev(j,1)
        END IF
        !
        !----------------- Calculation of second derivative DD ---------------
        !
        IF(MOD(-ID,10) == 1 .AND. ID < 0) THEN
-          CALL diff_diag_aux_DB ( d2u, Nwlt_lev(j,1), j, meth, meth1, 3)
+          CALL diff_diag_aux_DB ( d2u, nlocal, j, meth, meth1, 3) !Nwlt_lev(j,1)
        END IF
 
     END DO
@@ -1508,6 +1513,7 @@ CONTAINS
 
   SUBROUTINE indices_tree (nwlt_old_l, nwlt_l, new_grid, j_lev_old, j_lev_a, j_mn_local, j_mx_local, ireg)
     USE precision
+    USE sizes             ! nwlt
     USE wlt_vars          ! dim
     USE user_case_db      ! max_dim, n_var_db
     USE util_vars
@@ -2126,7 +2132,7 @@ CONTAINS
        ZERO = 0
        dA = 0.0_pr
        i_k = 0
-       lxyz(:) = xyzlimits(2,:)-xyzlimits(1,:)
+       lxyz(1:dim) = xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
        i_p(0) = 1
        i_p_cube(0) = 1
        DO i=1,dim
@@ -2249,8 +2255,8 @@ CONTAINS
                       i_l(:) = MAX(ixyz(:)-step,ZERO(:,1))
                       i_h(:) = MIN(i_l(:)+step2,nxyz(:)) 
                       i_l(:) = MAX(i_h(:)-step2,ZERO(:,1))
-                      i_l(:) = (1-prd(:))*i_l(:) + prd(:)*( ixyz - step )
-                      i_h(:) = (1-prd(:))*i_h(:) + prd(:)*( ixyz + step )
+                      i_l(1:dim) = (1-prd(1:dim))*i_l(1:dim) + prd(1:dim)*( ixyz - step )
+                      i_h(1:dim) = (1-prd(1:dim))*i_h(1:dim) + prd(1:dim)*( ixyz + step )
                       i_l(:) = ixyz(:) + ( i_l(:) - ixyz(:) ) * wlt(:)
                       i_h(:) = ixyz(:) + ( i_h(:) - ixyz(:) ) * wlt(:)
                       !getting i based on location

@@ -4,9 +4,9 @@
 !
 
 MODULE wlt_trns_util_mod
-  USE debug_vars
-  USE sizes
-  USE util_vars
+!!$  USE debug_vars
+!!$  USE sizes
+!!$  USE util_vars
   IMPLICIT NONE
 
   !TEST

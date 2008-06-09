@@ -4,14 +4,10 @@
 #
 ######################################################################################
 
-COMPILE_MACHINE= scales.colorado.edu
-ENDIENNESS = ENDIENNESS_SMALL
+# Lapack library
+LIB_LAPACK =
 
-#tar flags
-FTAR =  cvzf
-# set flag to YES if we support the netcdf library on this machine
-# if we do not set it to NO (LEAVE NO SPACES)
-
+# set flag to YES if we support the netcdf library on this machine (LEAVE NO SPACES)
 SUPPORT_HDF=NO
 HDFLIBDIR = /usr/local/hdf.4.1r5-linux/lib
 HDFINC    = /usr/local/hdf.4.1r5-linux/include
@@ -24,41 +20,16 @@ CGNSINC = /usr/local/cgnslib/include/
 # MPI library (standard compilation)
 MPIINC  =       -I/usr/local/lam-7.1.4/include/
 MPILIB  =        -pthread -L/usr/local/lam-7.1.4/lib/ -llammpio -llamf77mpi -lmpi -llam -lutil -ldl
-MPIFLAGS=       -DDATABASE_MPI_APPEND_UNDERSCORE
+MPIFLAGS=       -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 
 ############################
-# ABSOFT COMPILER
-# tst = $(ABSOFT)
-ifdef tst
-#set the compiler name for ABSOFT compiler
-FC	=	/opt/absoft/bin/f90
-FC77    =       /opt/absoft/bin/f90
-# 
-# checks  -Rb -Rc -Rs -Rp
-# -B111 Validate FPU stack after procedure calls.
-# -s Force all program storage to be treated as static and initialized to zero.
-FFLAGS     =         -g     -O -cpu:p7 -B100    -lU77 
-#F77FLAGS   =         -g     -O -cpu:p7 -B100
-
-# temporary compiler files that need to be cleaned
-CLEANFLS =  *.o *.mod *.il  fft/*.o fft/*.mod fft/*.il
-
-# compiler flag to force real size  8 bytes
-RSIZE8 =  -N113 
-
-else # LINUX ifc INTEL compiler
-
-
-# Set compiler flags FFLAGS
-# LINUX ifc INTEL compiler
- 
-#set the compiler name
 FC	=	ifort 
 FC77    =       $(FC)
 CC	=	c++
 LINK	=	$(FC)
 LINKLIB =	-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
+
 #
 # Flags for if8 compiler
 # need -Vaxlib to use getarg() to use command line args
@@ -109,21 +80,14 @@ CCFLAG   =	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 # -xW make code for pentium 4
 #-nolib_inline 
 # -ip_no_inlining #no ip inline
-# compiler flag to force real size  8 bytes
+
+# compiler flag to force real size  8 bytes (required for F77 fft files)
 RSIZE8 =  -r8 
-
-
-# Lapack library if there is one for this machine
-LIB_LAPACK =
 
 
 
 # temporary compiler files that need to be cleaned
 CLEANFLS =  *.o *.mod *.il  fft/*.o fft/*.mod fft/*.il
 
-# --- C tree ---
-NOUNDERSCORE = #-assume nounderscore
-FFLAGS += $(NOUNDERSCORE)
-F77FLAGS += $(NOUNDERSCORE)
-# --- C tree ---
-endif 
+#tar flags
+FTAR =  cvzf

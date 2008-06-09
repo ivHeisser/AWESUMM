@@ -3,6 +3,24 @@
 ### AIX on IBM Power 3/4
 #
 ######################################################################################
+
+# Lapack library
+LIB_LAPACK =
+
+# set flag to YES if we support the netcdf library on this machine (LEAVE NO SPACES)
+SUPPORT_HDF=NO
+HDFLIBDIR = /usr/local/hdf-4.1.2/lib
+HDFINC    = /usr/local/hdf-4.1.2/include
+
+# CGNS library has been compiled with "--with-fortran=LOWERCASE --enable-lfs --enable-64bit"
+SUPPORT_CGNS=YES
+CGNSLIBDIR = $(HOME)/local/cgnslib-64/lib/
+CGNSINC = $(HOME)/local/cgnslib-64/include/
+
+
+
+
+############################
 #Add a few flags specific to the power 4 (regatta machine at MSI)
 
 FFLAGSP4 =  -qtune=pwr4 -qarch=pwr4
@@ -13,7 +31,7 @@ F77FLAGSP4 =  -qtune=pwr4 -qarch=pwr4
 
 # Set compiler flags FFLAGS
 # IBM sp 
-ENDIENNESS = ENDIENNESS_BIG
+
 ##FIX_LFCR = YES
 #set the compiler name
 ##FC	=	xlf95
@@ -133,35 +151,10 @@ endif
 # compiler flag to force real size  8 bytes
 RSIZE8 = -qrealsize=8
 
-#tar flags
-FTAR = cvf 
-
-# Lapack library if there is one for this machine
-LIB_LAPACK =
-
-# set flag to YES if we support the netcdf library on this machine
-# if we do not set it to NO
-
-SUPPORT_HDF=NO
-HDFLIBDIR = /usr/local/hdf-4.1.2/lib
-# Location of HDF library
-HDFINC    = /usr/local/hdf-4.1.2/include
-# Location of HDF includes
-
-# CGNS library has been compiled with "--with-fortran=LOWERCASE --enable-lfs --enable-64bit"
-SUPPORT_CGNS=YES
-CGNSLIBDIR = $(HOME)/local/cgnslib-64/lib/
-CGNSINC = $(HOME)/local/cgnslib-64/include/
-
-
 
 
 # temporary compiler files that need to be cleaned
 CLEANFLS =  *.o *.mod  *.lst fft/*.o fft/*.mod fft/*.lst 
 
-# --- C tree ---
-NOUNDERSCORE = 
-FFLAGS += $(NOUNDERSCORE)
-F77FLAGS += $(NOUNDERSCORE)
-# --- C tree ---
-
+#tar flags
+FTAR = cvf 
