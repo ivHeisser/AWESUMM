@@ -375,9 +375,7 @@ CONTAINS
     END IF
 
 
-    !Need to make  make vector derivative 
-!!$     CALL wlt_diff_DB (u, du, d2u, j_in, nlocal, mn_var, mx_var, meth, id)    
-    CALL  write_DB (u, nlocal, 1, ie, j_in) ! moved from inside wlt_diff_DB()
+    CALL  write_DB (u, nlocal, 1, ie, j_in)
 
 
     IF( debug_c_diff_fast>=2) THEN
@@ -385,14 +383,6 @@ CONTAINS
        CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
     END IF
 
-!!$#ifdef MULTIPROC
-!!$    ! add nodes which are required for the transform inside the current processor
-!!$    ! (some of these nodes may belong to other processors)
-!!$    ! the nodes have been already added in init_DB or in adapt_grid
-!!$    ! all what we need is value synchronization
-!!$    ! make list and request the required nodes
-!!$#endif
-    ! ----- the above portion moved inside wlt_diff_DB -----
     
     CALL wlt_diff_DB (u, du, d2u, j_in, nlocal, 1, ie, meth, id)
 
@@ -551,7 +541,7 @@ CONTAINS
     ! index in u array will be computed from indx_DB inside write_DB
     CALL write_DB (u, nlocal, 1, ie, j_in)
 #ifdef MULTIPROC
-    CALL request_known_list (var_mask, ie, list_sig, j_in)
+    CALL request_known_list (var_mask, ie, list_sig, MAX(j_in,j_out))
 #endif
     
     

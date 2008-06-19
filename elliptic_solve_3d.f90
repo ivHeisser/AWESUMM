@@ -14,6 +14,10 @@ MODULE elliptic_mod
   USE LOCAL_MATH
 #endif
 
+!!$ DEBUG
+!!$#define DEBUG_GMRES
+!!$#define DEBUG_JACOBY
+
 CONTAINS
 
   !--**********************************    
@@ -260,10 +264,16 @@ CONTAINS
        
        DO j = jmin+1, jmax
           m  = Nwlt_lev(j,1) ! OLEG: modified to be DB neutral
+          IF(diagnostics_elliptic) &
+               PRINT * ,'before wlt_interp MIN/MAX(v(:,1:ne_local,j-1))=', &
+               MINVAL(v(:,1:ne_local,j-1)), MAXVAL(v(:,1:ne_local,j-1))
+
           CALL wlt_interpolate(v(:,1:ne_local,j-1), ne_local, 1, ne_local, j-1, j, nlocal, LOW_ORDER, NORMAL)
+          
           IF(diagnostics_elliptic) THEN
              PRINT * ,'UPV after interp j = ', j
              PRINT * ,'MIN/MAX(v(:,1:ne_local,j-1))=', MINVAL(v(:,1:ne_local,j-1)), MAXVAL(v(:,1:ne_local,j-1))
+             PRINT * ,'--------------------'
           END IF
           
           !PRINT *,'before Jacoby: j=', j, 'jmin=', jmin
@@ -881,7 +891,6 @@ CONTAINS
   END SUBROUTINE BiCGSTAB
 
 
-!!$#define DEBUG_GMRES
   SUBROUTINE gmres (jlev, kry, nlocal, ne_local, meth, clip, psi, b_loc, Lulocal, Lulocal_diag)
     !--Solves a linear system of the form Apsi = b, using initial guess psi0 
     USE precision
@@ -1128,7 +1137,6 @@ CONTAINS
   !
   !**************************************************************************
   !
-!#define DEBUG_JACOBY
   SUBROUTINE Jacoby(u, f, jlev, nlocal, ne_local, len, meth, clip, Lulocal, Lulocal_diag)
     USE precision
     USE sizes

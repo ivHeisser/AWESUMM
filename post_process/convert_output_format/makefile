@@ -25,12 +25,6 @@ endif
 
 # Define list of all object files to be made
 #
-ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
-   EOBJ    =  endienness_small.o
-else
-   EOBJ    =  endienness_big.o 
-endif
-
 OBJ  	=     	shared_modules.o fft.interface.temperton.o fft.o  fftpacktvms.o \
 				wavelet_3d_vars.o additional_nodes.o io_3d_vars.o \
                 $(DATA_STRUCT_SPECIFIC_WLT_VARS) wavelet_3d.o $(DATA_STRUCT_SPECIFIC_WLT) \
@@ -45,7 +39,7 @@ OBJ	=	shared_modules.o wlt_3d_main_vars.o debug_vars.o \
 		additional_nodes.o \
 		wavelet_3d.o $(DATA_STRUCT_SPECIFIC_WLT) \
 		vector_util.o user_case_stubs.o input_files_reader.o \
-		parallel.o ${EOBJ} \
+		parallel.o \
 		io_3d.o \
 		write_vtk_format.o write_raw_data.o  vtkXMLWriter-Golds.o
 

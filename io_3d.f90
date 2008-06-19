@@ -193,7 +193,6 @@ CONTAINS
 
     version_string = 'VERSION=1 @'                    ! for each string, save its length before
     num_4 = LEN(TRIM(version_string))                 !  saving the string itself
-
     CALL RES_WRITE( 'i4', num_4, 1_4 )                ! here we save string's length
     CALL RES_WRITE( 'i1', version_string, num_4 )     ! here we save the string
     CALL RES_WRITE( it_2, dim, 1_4 )
@@ -2108,7 +2107,6 @@ CONTAINS
     USE wlt_trns_vars      ! TYPE_DB, indx_DB, xx
     USE sizes              ! nwlt
     USE misc_vars          ! datafile_formatted, file_cwlt
-    USE endianness_mod
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: nlocal, ieq, save_vort
     REAL (pr), DIMENSION (1:n_var) , INTENT (IN) :: scl
@@ -2126,13 +2124,7 @@ CONTAINS
     !make header
     ! data starts with @ so header must not contain @ except as its 
     ! last  character DG.
-    header = ' '
-
-    IF( big_endien() ) THEN
-       header = 'ENDIENNESS=BIG  '
-    ELSE
-       header = 'ENDIENNESS=SMALL  '
-    ENDIF
+    header = 'ENDIENNESS=ANY  '
 
 
 

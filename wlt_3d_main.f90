@@ -766,7 +766,7 @@ PROGRAM wavelet_transform
      
      IF( BTEST(debug_level,0).AND.par_rank.EQ.0 ) &                    ! print statistics from MAIN
           PRINT *, 'DEBUG: number of adapt_grid call is ', num1_tmp    !
-     
+!!$     PAUSE
      
      !
      ! release memory of initial data buffer if it hasn't already been done
@@ -785,6 +785,9 @@ PROGRAM wavelet_transform
   j_mn = j_mn_evol ! resets j_mn to the right value of j_mn after IC\
   j_mx_adj = j_mx
   IF (par_rank.EQ.0) PRINT *,'End of Initial Conditions'
+
+!!$  PAUSE; CALL parallel_finalize; STOP
+
   CALL CPU_TIME (t2)
   
   t12 = t2 - t1

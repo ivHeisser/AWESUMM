@@ -19,7 +19,6 @@ SUBROUTINE read_initial_data( u, nlocal , ieq,  &
   USE fft_module
   USE ch_resolution
   USE spectra_module
-  USE endianness_mod
   USE wlt_trns_mod
   USE wlt_trns_util_mod
   USE util_mod

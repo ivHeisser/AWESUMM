@@ -1,0 +1,50 @@
+######################################################################################
+#
+### palu, pgi compilers
+#
+######################################################################################
+
+# Lapack library
+LIB_LAPACK =
+
+# set flag to YES if we support the netcdf library on this machine (LEAVE NO SPACES)
+SUPPORT_HDF=NO
+HDFLIBDIR = /usr/local/hdf.4.1r5-linux/lib
+HDFINC    = /usr/local/hdf.4.1r5-linux/include
+
+# CGNS library has been compiled on scales with "--with-fortran=LOWERCASE --enable-lfs"
+SUPPORT_CGNS=NO #YES
+CGNSLIBDIR = /usr/local/cgnslib/lib/
+CGNSINC = /usr/local/cgnslib/include/
+
+#  MPI library
+MPIINC  =
+MPILIB  =
+MPIFLAGS= -DMULTIPROC      #-DDATABASE_MPI_APPEND_UNDERSCORE
+
+
+############################
+FC	=	ftn #pgf90
+FC77    =       ftn #pgf77
+CC	=	CC #pgCC
+LINK	=	$(FC)
+LINKLIB =	-lC -lstd
+
+CMNFLGS = -g -O0 -Mpreprocess --target=catamount
+
+FFLAGS   = $(CMNFLGS) -DPTR_INTEGER8   #-w95  -extend_source  -cm -tpp7 -xW -Vaxlib -cpp -check noarg_temp_created #-CB 
+F77FLAGS = $(CMNFLGS)                  #-w95 -w90  -cm -tpp7 -xW -cpp -check noarg_temp_created
+CCFLAG   = $(CMNFLGS) -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE #-DEBUG_SAFE
+
+# compiler flag to force real size  8 bytes (required for F77 fft files)
+RSIZE8 =  -r8 
+
+
+
+
+# temporary compiler files that need to be cleaned
+CLEANFLS =  *.o *.mod *.il  fft/*.o fft/*.mod fft/*.il
+
+#tar flags
+FTAR = cvf
+
