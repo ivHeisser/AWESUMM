@@ -1,11 +1,9 @@
-function showsol(myplot_comp,file,iter)
+function showsol(myplot_comp,file,iter,yoffset,mytitle)
 %
 %--------------- Solution---------------------------------------------------
 %
 % required variables:
 %  u,x,y,z,nx,ny,nz,dim
-
-
 
 local_dir = pwd
 if isunix
@@ -137,7 +135,13 @@ cd('mfiles')
     end
   end 
   
-  
+    xmin=min(x);
+    xmax=max(x);
+    ymin=min(y)+yoffset;
+    ymax=max(y)-yoffset;
+    ybeg=fix(yoffset/(max(y)-min(y))*length(y));
+    yend=length(y)-fix(yoffset/(max(y)-min(y))*length(y));
+    
   if( strcmp(plot_type  , 'surf'))
     if( nz ~= 1 ) % if nz ~=1 we assume dim == 3
       zmin=min(min(min(u)));
@@ -150,8 +154,8 @@ cd('mfiles')
       zmin = zmin -1;
       zmax= zmax +1;
     end
-    zmin=min(min(min(u)));
-    zmax=max(max(max(u)));
+    zmin=min(min(min(u(ybeg:yend,:,:))));
+    zmax=max(max(max(u(ybeg:yend,:,:))));
     
     for zslice = 1:nz
       set(cla,'nextplot','replace')
@@ -168,16 +172,17 @@ cd('mfiles')
       %set(ax2,'fontsize',16);
       set(gcf,'renderer','zbuffer');
       set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax],'zlim',[zmin,zmax]);
-      set(gca,'PlotBoxAspectRatio',[1 1 1])
+      set(gca,'PlotBoxAspectRatio',[1 3 1])
+      set(gca,'FontSize',16)
       %set(gca,'View',[40 30])
       %colorbar(ax2,'peer',ax1);
-      mycolorbar('vert');
+      colorbar('vert','FontSize',16);
       zlabel('solution')
       if( nz ~= 1 )
 	title(['Solution, zSlice =' , num2str(zslice) ])
 	fprintf('zSlice = %d (hit <CR> for next active Zslice )\n', zslice );            
       else
-	title(['Solution' ])
+	title(mytitle,'FontSize',18)
       end
       %xlabel('x')
       %ylabel('y')
@@ -319,4 +324,6 @@ cd('mfiles')
   
   hold off
   
+minsol=min(min(u))
+maxsol=max(max(u))
 

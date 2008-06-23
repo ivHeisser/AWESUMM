@@ -1,5 +1,5 @@
 %function out = showme3D(fileName, figType, plotType, varName, time)
-function [x,y,Yscal]=showme3D_PDF_Y(iter,file,plotparam,LW,Nbins,myfignum)
+function [x,y,Yscal]=showme3D_PDF_Y(iter,file,plotparam,LW,Nbins,myfignum,slogyit,dlogyit)
 local_dir = pwd
 if isunix
     pl = '/'
@@ -274,7 +274,11 @@ bvalu
 minbin=min(bins)
 maxbin=max(bins)
 bins=bins/dell/length(Yscal(:));
-plot(xvals(1:end-1),bins,plotparam,'LineWidth',LW)
+if slogyit==1
+    semilogy(xvals(1:end-1),bins,plotparam,'LineWidth',LW)
+else
+    plot(xvals(1:end-1),bins,plotparam,'LineWidth',LW)
+end
 title('rho','FontSize',18)
 
 
@@ -354,7 +358,11 @@ bvalu
 minbin=min(bins)
 maxbin=max(bins)
 bins=bins/dell/length(Yscal(:));
-semilogy(xvals(1:end-1),bins,plotparam,'LineWidth',LW)
+if dlogyit==1
+    semilogy(xvals(1:end-1),bins,plotparam,'LineWidth',LW)
+else
+    plot(xvals(1:end-1),bins,plotparam,'LineWidth',LW)
+end
 title('d(rho)/dx','FontSize',18)
 %plot(xvals(1:end-1),bins)
 

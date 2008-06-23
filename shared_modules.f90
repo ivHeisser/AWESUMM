@@ -31,6 +31,7 @@ MODULE misc_vars
   CHARACTER (LEN=4)   ::  it_string !string version of current iteration
   LOGICAL :: datafile_formatted ! set formated vs unformattred writes.
 END MODULE misc_vars
+
 MODULE util_vars
   USE precision
   PUBLIC

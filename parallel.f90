@@ -1098,7 +1098,6 @@ CONTAINS
          i, number_of_fat_trees
     LOGICAL :: do_verb
     INTEGER, ALLOCATABLE :: num_per_proc(:)          ! number of trees per processor
-    CHARACTER, PARAMETER :: IFMT = 'I5'              ! format of integers for debugging
     
     do_verb = .FALSE.
     IF (PRESENT(VERB)) do_verb = VERB
@@ -1109,7 +1108,7 @@ CONTAINS
     number_of_fat_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) )
     
     IF (do_verb) &
-         WRITE (*,'("# ",'//IFMT//'," trees to distribute between ",'//IFMT//'," processors")') &
+         WRITE (*,'("# ",I5," trees to distribute between ",I5," processors")') &
          number_of_trees, par_size
     
     IF (par_size.EQ.1) THEN ! single processor shortcut
@@ -1152,7 +1151,7 @@ CONTAINS
        END DO
        WRITE (*,'("# Domain decomposition: trees per processor")')
        DO i=0,par_size-1
-          WRITE (*,ADVANCE='NO',FMT='('//IFMT//')') &
+          WRITE (*,ADVANCE='NO',FMT='(I5)') &
                num_per_proc(i)
           IF (num_per_proc(i).EQ.0) THEN
              PRINT *,'some processor has been assigned zero trees'

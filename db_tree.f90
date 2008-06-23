@@ -17,7 +17,7 @@
 !-------------------------------------------------------!
 MODULE db_tree
   USE precision
-  USE wlt_trns_vars
+!!$  USE wlt_trns_vars
 
 #if ((TREE_VERSION == 2) || (TREE_VERSION == 3))
     USE tree_database_f      ! use Fortran database instead of C/C++ tree
@@ -151,8 +151,8 @@ CONTAINS
     IF(.NOT.ALLOCATED(i_h)) ALLOCATE(i_h(1:dim))
     IF(.NOT.ALLOCATED(i_p)) ALLOCATE(i_p(0:dim))
 
-    mxyz_DB = mxyz
-    prd_DB  = prd
+    mxyz_DB(1:dim) = mxyz(1:dim)
+    prd_DB(1:dim)  = prd(1:dim)
     nxyz_DB = mxyz_DB * 2**(j_mx-1)
     !------------- node id classes -----------------
     DO i = 0,14
@@ -195,6 +195,7 @@ CONTAINS
     USE wlt_vars
     USE share_consts
     USE wlt_trns_util_mod
+    USE debug_vars
 !!$    USE parallel
     IMPLICIT NONE
     INTEGER  :: i, i1, j, jj, ipm 
@@ -638,6 +639,7 @@ CONTAINS
 
   SUBROUTINE set_id(ixyz_loc,j,pos,loc_list)
     USE wlt_vars
+    USE db_tree_vars ! pointer
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: ixyz_loc(1:dim),j,pos,loc_list
 
@@ -778,6 +780,7 @@ CONTAINS
   SUBROUTINE significant_wlt_DB (leps, var_adapt, ilow, ihigh, j_lev_old, proc_l, proc_h)
     USE precision
     USE wlt_vars
+    USE db_tree_vars        ! pointer
     USE wlt_trns_util_mod   ! set xx
     USE additional_nodes
     USE debug_vars
@@ -901,6 +904,7 @@ CONTAINS
   SUBROUTINE adjacent_wlt_DB (ij_adj, adj_type, proc_l, proc_h)
     USE precision
     USE wlt_vars
+    USE db_tree_vars        ! pointer
     USE debug_vars
     USE parallel            ! par_size
     IMPLICIT NONE
@@ -1034,8 +1038,10 @@ CONTAINS
   !************ Calculating bnd_zone wavelets ***************************
   !
   SUBROUTINE bnd_zone_DB (j_out)
-    USE debug_vars     ! experimental_feature_stop
-    USE parallel       ! par_size
+    USE wlt_vars            ! n_prdct
+    USE db_tree_vars        ! pointer
+    USE debug_vars          ! experimental_feature_stop
+    USE parallel            ! par_size
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: j_out
     INTEGER :: i, j, ix, iy, iz, lx, ly, lz
@@ -1156,6 +1162,7 @@ CONTAINS
   SUBROUTINE zone_wlt_DB (j_out,j_zone)
     USE precision
     USE wlt_vars
+    USE db_tree_vars        ! pointer
     USE debug_vars
     USE parallel            ! par_size
     IMPLICIT NONE
@@ -1261,8 +1268,9 @@ CONTAINS
   SUBROUTINE reconstr_check_DB (wlt_fmly, trnsf_type, pos_l, pos_h, proc_l, proc_h, TEST)
     USE precision
     USE wlt_vars
+    USE db_tree_vars        ! pointer
     USE debug_vars
-    USE parallel       ! par_size
+    USE parallel            ! par_size
     IMPLICIT NONE
     LOGICAL, INTENT(IN), OPTIONAL :: TEST
     INTEGER, INTENT (IN) :: wlt_fmly, trnsf_type, pos_l, pos_h
@@ -1401,6 +1409,7 @@ CONTAINS
   SUBROUTINE add_ghost_DB
     USE precision
     USE wlt_vars
+    USE db_tree_vars       ! pointer
     USE debug_vars
     USE parallel           ! par_size
     IMPLICIT NONE
@@ -1783,7 +1792,8 @@ CONTAINS
     USE precision
     USE wlt_vars
     USE sizes
-    USE parallel           ! par_size
+    USE db_tree_vars        ! pointer
+    USE parallel            ! par_size
     IMPLICIT NONE
     LOGICAL, INTENT(IN), OPTIONAL :: OUTPUT                  ! if TRUE(default), print output
     INTEGER, INTENT(IN), OPTIONAL :: MAXLIST                 ! maximum list number to print
@@ -1960,7 +1970,8 @@ CONTAINS
     USE precision
     USE wlt_vars
     USE debug_vars
-    USE parallel           ! par_size
+    USE db_tree_vars        ! pointer
+    USE parallel            ! par_size
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: list
     LOGICAL, INTENT(IN) :: Rvec_clean,Ivec_clean
@@ -2024,7 +2035,8 @@ CONTAINS
     USE precision
     USE wlt_vars
     USE debug_vars
-    USE parallel       ! par_size
+    USE db_tree_vars        ! pointer
+    USE parallel            ! par_size
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: list
     INTEGER, INTENT(IN), OPTIONAL :: proc_l, proc_h ! for processors [proc_l, proc_h]
@@ -2197,7 +2209,8 @@ CONTAINS
   SUBROUTINE wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list, flag, proc_l, proc_h)
     USE precision
     USE wlt_vars
-    USE parallel       ! par_size
+    USE db_tree_vars        ! pointer
+    USE parallel            ! par_size
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: j, ilow, ihigh, wlt_fmly, trnsf_type, list, flag
     INTEGER, INTENT(IN), OPTIONAL :: proc_l, proc_h
@@ -2487,7 +2500,8 @@ CONTAINS
   SUBROUTINE test_DB_values( ilow, ihigh )
     USE precision
     USE wlt_vars
-    USE parallel       ! par_size
+    USE db_tree_vars        ! pointer
+    USE parallel            ! par_size
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: ilow, ihigh
     INTEGER :: j, wlt_fmly, trnsf_type, list, flag
@@ -2541,7 +2555,8 @@ CONTAINS
     USE precision
     USE wlt_vars
     USE parallel
-    USE pde            ! n_var
+    USE db_tree_vars        ! pointer
+    USE pde                 ! n_var
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: j_in, nlocal,  ilow, ihigh, meth, id
     REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1), INTENT (IN) :: u
@@ -2584,12 +2599,7 @@ CONTAINS
     wlt_fmly = MOD(meth,2) 
     trnsf_type = 0
     
-    ! moved to upper c_diff_fast()
-    ! CALL  write_DB (u, nlocal, ilow, ihigh, j_in)
 
-
- 
-!#ifndef MULTIPROC
     DO j = j_in,2,-1
        !PRINT *, 'j=',j, 'calling wlt_trns_aux_DB(), ilow/ihigh=', ilow, ihigh
        !PRINT *, 'MIN/MAXVAL(ABS(u))=', MINVAL(ABS(u)), MAXVAL(ABS(u))
@@ -2598,21 +2608,7 @@ CONTAINS
        !CALL read_DB (u_tmp, nlocal, ilow, ihigh, j_in)
        !PRINT *, 'MIN/MAXVAL(ABS(u))=', MINVAL(ABS(u_tmp)), MAXVAL(ABS(u_tmp))
     END DO
-!#endif
 
-
-    
-!!$#ifdef MULTIPROC
-!!$    ! some ghosts marked as from other processors could be in sig list at some
-!!$    ! processor, so they value has been changed after the forward transform
-!!$    ! and has to be updated before the inverse transform on ghost nodes
-!!$    !CALL make_list_and_request (var_mask, ihigh-ilow+1, list_gho, j_in)
-!!$    CALL request_known_list (var_mask, ihigh-ilow+1, list_sig, j_in)
-!!$    CALL request_known_list (var_mask, ihigh-ilow+1, list_gho, j_in)
-!!$    ! we may need to be adding ghosts to the nodes on all the processors in add_ghosts(),
-!!$    ! thus ghosts will include sig/adj points and we need only list_gho above
-!!$    !CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
-!!$#endif
     
     DO j = 1,MIN(j_in,j_lev)
        IF( j >= 2  ) CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_all, -1)
@@ -2629,6 +2625,7 @@ CONTAINS
 
   SUBROUTINE wlt_diff_aux_DB (du, jj, j_in, nlocal, ilow, ihigh, meth, order)
     USE precision
+    USE wlt_vars          ! dim
     USE wlt_trns_vars     ! indx_DB
     USE parallel
     IMPLICIT NONE
@@ -2648,13 +2645,6 @@ CONTAINS
 
 !!$    PRINT *,'before du: ', jj, MINVAL(ABS(du)), MAXVAL(ABS(du))
     
-!!$    ixyz1_DB=(/128,128/)
-!!$    PRINT *, 'nxyz_DB=',nxyz_DB
-!!$    CALL DB_test_node(ixyz1_DB,j_mx,c_pointer1)
-!!$    PRINT *, 'pointer=',c_pointer1
-!!$    CALL DB_get_function_by_pointer( c_pointer1, ilow, ihigh, dc_diff )
-!!$    PRINT *, 'dc_diff=', dc_diff
-!!$    IF(dc_diff(1) == 1.0_pr/0.0_pr) PRINT *, dc_diff
     step_lev  = 2**(j_mx-j_lev)
     step  = 2**(j_mx-jj)
     IF( jj < j_in) THEN
@@ -2712,6 +2702,7 @@ CONTAINS
 
   SUBROUTINE diff_diag_aux_DB ( du, nlocal, j_in, meth, meth1, order)
     USE precision
+    USE wlt_vars          ! dim
     USE wlt_trns_vars     ! indx_DB
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, j_in, meth, meth1, order
@@ -2808,7 +2799,8 @@ CONTAINS
     !--loc_list - list of points (significant, adjacent, ghost) used for calculation
     USE precision
     USE wlt_vars
-    USE parallel       ! par_size
+    USE db_tree_vars        ! pointer
+    USE parallel            ! par_size
     IMPLICIT NONE
 
     INTEGER, INTENT(IN) :: nlocal, loc_list, pos_h
@@ -2932,7 +2924,9 @@ CONTAINS
     USE precision
     USE util_vars
     USE share_consts
-    USE parallel          ! par_size
+    USE wlt_vars            ! j_mx, dim
+    USE db_tree_vars        ! pointer
+    USE parallel            ! par_size
     IMPLICIT NONE
     INTEGER :: j, wlt_type, face_type, ii, id, ixyz(dim), proc
 
@@ -2985,7 +2979,8 @@ CONTAINS
   SUBROUTINE add_nodes_DB (j_out)
     USE precision
     USE additional_nodes
-    USE parallel           ! par_rank
+    USE db_tree_vars        ! pointer
+    USE parallel            ! par_rank
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: j_out
 
@@ -3015,6 +3010,7 @@ CONTAINS
   !---------------------------------------------------------------------------------------------
   ! test if node pointer is valid
   FUNCTION is_ok( c_pointer )
+    USE db_tree_vars        ! pointer
     IMPLICIT NONE
     LOGICAL :: is_ok
     

@@ -142,7 +142,7 @@ endif
 # set DB related flag DBEXTRAFLAG, MPI library link path
 # set flags to compile NtoMonP tool together with parallel wlt_3d
 ifeq ($(MULTIPROC),1)
-FFLAGS += -DMULTIPROC $(MPIFLAGS) $(MPIINC)
+FFLAGS += $(MPIFLAGS) $(MPIINC)
 LINKLIB += $(MPILIB)
 NMP_OBJ = nmp_aux.o nmp.o
 NMP_OUT = nmp
@@ -155,8 +155,6 @@ FFLAGS += $(DBEXTRAFLAG)
 theParameters:
 	@echo '##########################################'
 	@echo ' Prameters set in makefile.$(WLT_COMPILE_HOSTNAME) '
-	@echo 'COMPILE_MACHINE = ' $(COMPILE_MACHINE)
-	@echo 'ENDIENNESS      = ' $(ENDIENNESS)
 	@echo 'FTAR            = ' $(FTAR)
 	@echo 'FC              = ' $(FC)
 	@echo 'FC77            = ' $(FC77)
@@ -181,15 +179,6 @@ SHARED_OBJ =    shared_modules.o wlt_3d_main_vars.o debug_vars.o
 
 
 # Define list of all object files to be made
-ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
-   EOBJ    =  endienness_small.o
-   @echo 'endienness = ' $(ENDIENNESS)
-else
-   EOBJ    =  endienness_big.o  
-   @echo 'endienness = ' $(ENDIENNESS)
-endif
-# to be used in future: reverse_endian.o 
-
 FFT     =	fft/fft.interface.temperton.o fft/fft.o fft/spectra.o \
 		fft/ch_resolution_fs.o fft/fftpacktvms.o
 
@@ -199,12 +188,12 @@ VARS    =	wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
 OBJ     =       ${SHARED_OBJ} \
 		$(CASE).PARAMS.o \
 		$(VARS) $(FFT) \
-		fft/fft_util.o autoCAD_geometry.o additional_nodes.o \
+		fft/fft_util.o $(LOCALMATH) autoCAD_geometry.o additional_nodes.o \
 		wavelet_3d.o coord_mapping.o parallel.o $(DATA_STRUCT_SPECIFIC_WLT) \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
 		sgs_incompressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
 		$(CASE).o \
-		${EOBJ} io.cc.o io_3d.o \
+		io.cc.o io_3d.o \
 		default_util.o time_int_cn.o read_data_wray.o read_init.o \
 		time_int_krylov_3d.o
 WLT3D_OBJ = wlt_3d_main.o
@@ -257,15 +246,6 @@ endif
 read_netcdf.o: read_netcdf.f90
 	$(FC) -c $(FFLAGS)  -I$(HDFINC) $< -o $@
 
-# we link in a version of endienness_xxx.f90 that will return the endienness of this machine
-ifneq (,$(findstring ENDIENNESS_BIG,$(ENDIENNESS)))
-endienness.o: endienness_big.f90
-	$(FC) -c $(FFLAGS) $< -o endienness.o
-else
-endienness.o: endienness_small.f90
-	$(FC) -c $(FFLAGS) $< -o endienness.o
-endif
-
 #$(OBJ): makefile
 
 fft/fftpacktvms.o: fft/fftpacktvms.f
@@ -274,37 +254,37 @@ fft/fftpacktvms.o: fft/fftpacktvms.f
 
 # nonadaptive matlab postprocessing for showme3D.m script (will use db_wrk)
 inter: theDB
-	(cd post_process;  gmake "ENDIENNESS=$(ENDIENNESS)")
+	(cd post_process;  gmake)
 
 # postprocessing to convert output data to different graphics file formats
 convert: theDB
-	(cd post_process/convert_output_format; gmake "ENDIENNESS=$(ENDIENNESS)" \
+	(cd post_process/convert_output_format; gmake \
 	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
 	"DBEXTRAFLAG=$(DBEXTRAFLAG)")
 
 # spectrum computing
 spectrum: theDB
-	(cd  post_process/view_spectra; gmake "ENDIENNESS=$(ENDIENNESS)" \
+	(cd  post_process/view_spectra; gmake \
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
 	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
 	"CASE=$(CASE)" \
 	"DBEXTRAFLAG=$(DBEXTRAFLAG)" )
 spectrum_adaptive: theDB
-	(cd  post_process/view_spectra/adaptive; gmake "ENDIENNESS=$(ENDIENNESS)" \
+	(cd  post_process/view_spectra/adaptive; gmake \
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
 	"DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
 	"DBEXTRAFLAG=$(DBEXTRAFLAG)" )
 
 # volume rendering, interpolation, other visualization (to be combined into single directory)
 vis: theDB
-	(cd  post_process/visualization; gmake "ENDIENNESS=$(ENDIENNESS)" \
+	(cd  post_process/visualization; gmake \
 	"DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
         "DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
 	"CASE=$(CASE)" \
 	"DBEXTRAFLAG=$(DBEXTRAFLAG)" "CC_OBJ=$(CC_OBJ)" "MULTIPROC=$(MULTIPROC)")
 int: theDB
-	(cd  post_process/interpolation; gmake "ENDIENNESS=$(ENDIENNESS)" \
+	(cd  post_process/interpolation; gmake \
         "DATA_STRUCT_SPECIFIC_WLT=$(DATA_STRUCT_SPECIFIC_WLT)" \
         "DATA_STRUCT_SPECIFIC_WLT_VARS=$(DATA_STRUCT_SPECIFIC_WLT_VARS)" \
         "CASE=$(CASE)" \
@@ -361,8 +341,6 @@ tar:
 		./gaussq.f ./dqag.f ./d1mach.f \
 		./derfc.f ./derf.f ./dgamma.f ./dqage.f \
 		./needblas.f ./r1mach.f ./dtrsm.f \
-		./endienness_big.f90  \
-		./endienness_small.f90 \
 		./makefile ./post_process/makefile \
 		./poisson_3d_template.inp \
 		./post_process/c_wlt_3d.m  \
@@ -381,8 +359,7 @@ tar:
 		./fft/fft.interface.temperton.f90   \
 		./fft/fft.f90  \
 		./fft/fft_util.f90 \
-		./read_data_wray.f90 \
-		./reverse_endian.f 
+		./read_data_wray.f90 
 
 #
 # fix dos linefeed/return -> linefeed to compile correctly on unix

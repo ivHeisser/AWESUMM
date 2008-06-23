@@ -1227,7 +1227,7 @@ CONTAINS
        CALL CPU_TIME( t1(interpolation_order) )
        DO j=1, n_var
           DO i=1,x_size
-             WRITE (iunit,'(2(E12.5,X))') points(1,i), res(j,i)
+             WRITE (iunit,'(2(E12.5,1X))') points(1,i), res(j,i)
           END DO
           WRITE (iunit,'("&")')
        END DO

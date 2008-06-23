@@ -152,7 +152,7 @@ CONTAINS
     WRITE (*,'("level: allocated:    filled:   nonzero:      nwlt:")')   ! statistics by level
     DO j=j1,j2
        IF ( lnwlt(j).GT.0 ) &
-            WRITE (*,'(I6,X,4(3X,I8))') j, &
+            WRITE (*,'(I6,1X,4(3X,I8))') j, &
             info_lev(j)%tptr%arr_len, fil_len(j), fnz_len(j), lnwlt(j)
        ! count nonzero nodes of that level directly
        IF (V3) WRITE (*, ADVANCE='NO', FMT='(A)') '(iwlt, ptr)='
