@@ -2786,11 +2786,12 @@ CONTAINS
 
     n_var_pressure  = n_var_time_levels + 1 !pressure
 
- !***********Variable orders, ensure 1:dim+1+Nspec are density, velocity(dim), energy, species(Nspec-1)**************
+!***********Variable orders, ensure 1:dim+1+Nspec are density, velocity(dim), energy, species(Nspec-1)**************
     IF (ALLOCATED(nvel)) DEALLOCATE(nvel)
     IF (ALLOCATED(nspc)) DEALLOCATE(nspc)
 
     ALLOCATE(nvel(dim),nspc(Nspec-1))
+
     nden = 1
     DO i=1,dim 
        nvel(i) = i+1
@@ -2800,6 +2801,18 @@ CONTAINS
        nspc(i) = dim+2+i
     END DO
     nprs = dim+2+Nspec
+
+!    nden = dim+Nspec+1
+!    DO i=1,dim 
+!       nvel(i) = i
+!    END DO
+!    neng = dim+Nspec
+!    DO i=1,Nspec-1
+!       nspc(i) = dim+i
+!    END DO
+!    nprs = dim+2+Nspec
+!******************************************************************************************************************
+
     !
     !--Allocate logical arrays 
     !  Must be done after setting number of different types of variables
@@ -2812,39 +2825,16 @@ CONTAINS
     !  user_setup_pde()
     !
     ! In integrated variables (3D)
-    IF( dim == 3 ) THEN
-       WRITE (u_variable_names(1), u_variable_names_fmt) 'Density_rho  '
-       WRITE (u_variable_names(2), u_variable_names_fmt) 'X-Momentum  '
-       WRITE (u_variable_names(3), u_variable_names_fmt) 'Y-Momentum  '
-       WRITE (u_variable_names(4), u_variable_names_fmt) 'Z-Momentum  '
-       WRITE (u_variable_names(5), u_variable_names_fmt) 'E_Total  '
-       DO l=1,Nspec-1      
-	  WRITE (specnum,'(I8)') l          
-          WRITE (u_variable_names(5+l), u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
-       END DO
-       WRITE (u_variable_names(5+Nspec), u_variable_names_fmt) 'Pressure  '
-    ELSE IF(dim == 2) THEN
-       WRITE (u_variable_names(1), u_variable_names_fmt) 'Density_rho  '
-       WRITE (u_variable_names(2), u_variable_names_fmt) 'X-Momentum  '
-       WRITE (u_variable_names(3), u_variable_names_fmt) 'Y-Momentum  '
-       WRITE (u_variable_names(4), u_variable_names_fmt) 'E_Total  '
-       DO l=1,Nspec-1
-          WRITE (specnum,'(I1)') l
-          WRITE (u_variable_names(4+l), u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
-       END DO
-       WRITE (u_variable_names(4+Nspec), u_variable_names_fmt) 'Pressure  '
-    ELSE IF(dim == 1) THEN
-       WRITE (u_variable_names(1), u_variable_names_fmt) 'Density_rho  '
-       WRITE (u_variable_names(2), u_variable_names_fmt) 'X-Momentum  '
-       WRITE (u_variable_names(3), u_variable_names_fmt) 'E_Total  '
-       DO l=1,Nspec-1
-          WRITE (specnum,'(I1)') l
-          WRITE (u_variable_names(3+l), u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
-       END DO
-       WRITE (u_variable_names(3+Nspec), u_variable_names_fmt) 'Pressure  '
-    END IF
-!******************************************************************************************************************
-
+    WRITE (u_variable_names(nden), u_variable_names_fmt) 'Density_rho  '
+    WRITE (u_variable_names(nvel(1)), u_variable_names_fmt) 'X-Momentum  '
+    WRITE (u_variable_names(nvel(2)), u_variable_names_fmt) 'Y-Momentum  '
+    IF (dim.eq.3) WRITE (u_variable_names(nvel(3)), u_variable_names_fmt) 'Z-Momentum  '
+    WRITE (u_variable_names(neng), u_variable_names_fmt) 'E_Total  '
+    DO l=1,Nspec-1      
+       WRITE (specnum,'(I8)') l          
+       WRITE (u_variable_names(nspc(l)), u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
+    END DO
+    WRITE (u_variable_names(nprs), u_variable_names_fmt) 'Pressure  '
     !
     ! setup logical variable mapping arrays
     ! This defined which variables are used for adaptation, Which need to be interpololated to the new grid at 
@@ -3056,9 +3046,8 @@ CONTAINS
   KMAX = (Nxyz_init(1)/2.0_pr)
   myiter=1
   IF (ReEta .AND. iter.eq.1) myiter=ReEtaIters+1
-
      DO bigi=1,myiter
-        IF (initmeth.eq.1) THEN
+       IF (initmeth.eq.1) THEN
            CALL randspecUY(Nxyz_init,Lxyz_init,k0,KMAX,ERAT,iter,u(:,nvel(1):nvel(dim)),nlocal,dim,u(:,nden),Ru*Tconst,uuY(:,:,:,1))
            IF (iter.gt.0 .OR. j_lev.le.J_IC) THEN
               DO i=1,Nspec-1  
@@ -3107,17 +3096,17 @@ CONTAINS
         END IF
      END DO
 
-  IF (ALLOCATED(uuY)) DEALLOCATE(uuY)
-  IF (iter.gt.0 .OR. j_lev.le.J_IC) THEN
-     DO i=1,nlocal
-        cp=u(i,nspc(1))/u(i,nden)*(cp_in(1)-cp_in(2))+cp_in(2)
-        R=u(i,nspc(1))/u(i,nden)*Ru*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+Ru/MW_in(2)
-        IF (initmeth.ne.5) u(i,nprs) = u(i,nden)*R*Tconst  
-        u(i,neng) = u(i,nprs)*(cp/R-1.0_pr)+0.5_pr*SUM(u(i,nvel(1):nvel(dim))**2)/u(i,nden)
-        ! Save pressure at initial condition
-     END DO
+     IF (ALLOCATED(uuY)) DEALLOCATE(uuY)
+     IF (iter.gt.0 .OR. j_lev.le.J_IC) THEN
+        DO i=1,nlocal
+           cp=u(i,nspc(1))/u(i,nden)*(cp_in(1)-cp_in(2))+cp_in(2)
+           R=u(i,nspc(1))/u(i,nden)*Ru*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+Ru/MW_in(2)
+           IF (initmeth.ne.5) u(i,nprs) = u(i,nden)*R*Tconst  
+           u(i,neng) = u(i,nprs)*(cp/R-1.0_pr)+0.5_pr*SUM(u(i,nvel(1):nvel(dim))**2)/u(i,nden)
+           ! Save pressure at initial condition
+        END DO
+     END IF
   END IF
- END IF
 
   WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
 

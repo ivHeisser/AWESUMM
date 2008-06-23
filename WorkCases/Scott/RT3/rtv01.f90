@@ -91,6 +91,19 @@ CONTAINS
        nspc(i) = dim+2+i
     END DO
     nprs = dim+2+Nspec
+
+
+    nden = dim+Nspec+1
+    DO i=1,dim 
+       nvel(i) = i
+    END DO
+    neng = dim+Nspec
+    DO i=1,Nspec-1
+       nspc(i) = dim+i
+    END DO
+    nprs = dim+2+Nspec
+
+
     !
     !--Allocate logical arrays 
     !  Must be done after setting number of different types of variables
@@ -544,7 +557,7 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u
 
-    INTEGER :: ie, i, ii, shift
+    INTEGER :: ie, i, ii, shift, denshift
     !REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du, d2u !uncomment if Neuman BC are used, need to call 
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
@@ -558,6 +571,7 @@ CONTAINS
     !CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
+       denshift = nlocal*(nden-1)
        !--Go through all Boundary points that are specified
        i_p_face(0) = 1
        DO i=1,dim
@@ -573,18 +587,18 @@ CONTAINS
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
 !                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
                    ELSE IF(ie == neng) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(iloc(1:nloc))*Tconst*(cpbot-Rbot) !rho*e=rho*T_0*(cp-R)
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*Tconst*(cpbot-Rbot) !rho*e=rho*T_0*(cp-R)
                    ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspec-1)) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(iloc(1:nloc))*Ybot !rho*Y=rho*Y_bot
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*Ybot !rho*Y=rho*Y_bot
                    END IF
                 ELSE IF( face(2) == 1  ) THEN                      ! Ymax face (entire face) 
                    IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
 !                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
                    ELSE IF(ie == neng) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(iloc(1:nloc))*Tconst*(cptop-Rtop) !rho*e=rho*T_0*(cp-R)
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*Tconst*(cptop-Rtop) !rho*e=rho*T_0*(cp-R)
                    ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspec-1)) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(iloc(1:nloc))*Ytop !rho*Y=rho*Y_bot
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*Ytop !rho*Y=rho*Y_bot
                    END IF
                 END IF
              END IF
