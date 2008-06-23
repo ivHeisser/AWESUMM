@@ -18,11 +18,6 @@ CCFLAG += $(DBEXTRAFLAG)
 
 # Define list of all object files to be made
 # fft_util.o
-ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
-   EOBJ    =  endienness_small.o
-else
-   EOBJ    =  endienness_big.o 
-endif
 
 OBJ	= shared_modules.o autoCAD_geometry.o analyze_geometry.local.o
 OBJ2D	= shared_modules.o autoCAD_geometry.2D.local.o analyze_geometry.2D.local.o
