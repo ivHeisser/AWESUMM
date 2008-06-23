@@ -4,11 +4,8 @@
 #
 ######################################################################################
 
-COMPILE_MACHINE=
-ENDIENNESS = ENDIENNESS_SMALL
-
-#tar flags
-FTAR =  cvzf
+# Lapack library
+LIB_LAPACK =
 
 # set flag to YES if we support NETCDF library on this machine (LEAVE NO SPACES)
 SUPPORT_HDF=NO
@@ -23,16 +20,10 @@ CGNSINC = /usr/local/cgnslib_2.4/include/
 # MPI library (standard compilation)
 MPIINC	=	-I/opt/sharcnet/mpich2/mpich2-1.0.5p4-pgi/include
 MPILIB	=	-L/opt/sharcnet/mpich2/mpich2-1.0.5p4-pgi/lib -lmpichf90 -lmpich -lpthread -lrt -L/opt/sharcnet/pgi/linux86-64/6.1/lib -L/usr/lib64 -L/usr/lib/gcc/x86_64-redhat-linux/3.4.6/  -L/opt/sharcnet/pgi/linux86-64/6.1/lib -lpgf90 -lpgf90_rpm1 -lpgf902 -lpgf90rtl -lpgftnrtl -lc -lnspgc -lpgc -lm -lgcc -lc -lgcc -rpath /opt/sharcnet/mpich2/mpich2-1.0.5p4-pgi/lib
-MPIFLAGS=	#-DDATABASE_MPI_APPEND_UNDERSCORE
+MPIFLAGS=	-DMULTIPROC
 
-# Lapack library if there is one for this machine
-LIB_LAPACK =
 
-######################################################################################
-# Set compiler flags FFLAGS
-# LINUX ifc INTEL compiler
- 
-#set the compiler names
+############################
 FC	=	pgf90 #mpif90 #pathf90
 FC77    =       pgf77 #$(FC)
 CC	=	pgCC #pathCC
@@ -72,7 +63,7 @@ endif
 endif
 endif
 
-# compiler flag to force real size  8 bytes
+# compiler flag to force real size  8 bytes (required for F77 fft files)
 RSIZE8 =  -r8 
 
 
@@ -80,8 +71,5 @@ RSIZE8 =  -r8
 # temporary compiler files that need to be cleaned
 CLEANFLS =  *.o *.mod *.il  fft/*.o fft/*.mod fft/*.il
 
-# --- underscore related things ---
-NOUNDERSCORE = # -assume nounderscore
-FFLAGS += $(NOUNDERSCORE)
-F77FLAGS += $(NOUNDERSCORE)
-# --- underscore related things ---
+#tar flags
+FTAR =  cvzf
