@@ -32,7 +32,7 @@ MODULE user_case
   INTEGER :: n_var_pressure   ! start of pressure in u array
   INTEGER :: n_var_mask   ! Brinkman Penalization Mask
   INTEGER :: n_var_visc   ! For Hyperbolic solver...not sure if needed
-  REAL (pr) :: Re, Fr, Af, alpha, beta, x01_pen, x02_pen, delta_pen, eta_pen, porosity_pen, const1_pen, const2_pen
+  REAL (pr) :: Re, Fr, Af, alpha, beta, x01_pen, x02_pen, delta_pen,delta_penF, eta_pen, porosity_pen, const1_pen, const2_pen
   REAL (pr), ALLOCATABLE, DIMENSION(:) :: mask_local 
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, esle Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
@@ -76,7 +76,7 @@ CONTAINS
     n_var_exact = dim + 1
 
 
-    IF(imask_obstacle) THEN
+    IF(hypermodel==1) THEN
        DO i=1,dim
           n_var_mom(i) = 1+i;
        END DO
@@ -131,7 +131,7 @@ CONTAINS
     ! setup which components we will base grid adaptation on.
         n_var_adapt = .FALSE. !intialize
       n_var_adapt(1:n_integrated,0)     = .TRUE. !--Initially adapted variables at first time level
-     n_var_adapt(n_var_mask,0) = .FALSE.              !   
+     n_var_adapt(n_var_mask,0) = .TRUE.              !   
 
     n_var_adapt(1:n_integrated,1)     = .TRUE. !--After first time step adapt on 
     n_var_adapt(n_var_mask,1) = .FALSE.              !
@@ -321,7 +321,7 @@ CONTAINS
                    IF(ie == n_var_Ux) THEN !Ux
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions (no slip)
                    ELSE IF(ie == n_var_Uy) THEN !Uy
-                      Lu(shift+iloc(1:nloc)) =  u(shift+iloc(1:nloc))  !Dirichlet conditions (no slip)
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions (no slip)
                    END IF
                 ELSE IF( ALL( ABS(face) == (/0,1/) )  ) THEN     ! bottom & top faces
                    IF(ie == n_var_Ux) THEN !Ux
@@ -488,7 +488,7 @@ CONTAINS
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: G
     REAL (pr), DIMENSION (ng,n_integrated) :: F
     REAL (pr), DIMENSION (ng,dim+1) :: v ! velocity components + temperature
-    REAL (pr), DIMENSION (ng) :: p, mu 
+    REAL (pr), DIMENSION (ng) :: p, mu, penal_force
 !    REAL (pr), DIMENSION (ng) :: X_pen
 !    REAL (pr) :: x01_pen, x02_pen, delta_pen, eta_pen, porosity_pen
 !PRINT *, 'Ok to here'
@@ -513,7 +513,7 @@ CONTAINS
 
 
   
-!    X_pen=0.25_pr*(tanh((x(:,1)-x01_pen)/delta_pen)+tanh((x(:,1)-x02_pen)/delta_pen))**2
+!    X_pen=0.25_pr*(tanh((x(:,1)-x01_pen)/delta_pen+tanh((x(:,1)-x02_pen)/delta_pen))**2
   !set up for arbitrary dimensionality
     
     IF(dim /= 2) THEN
@@ -543,7 +543,8 @@ CONTAINS
 
     G(:, 2, 1) = G(:, 2, 1) - u_integrated(:,1)**2
     G(:, 3, 2) = G(:, 3, 2) - u_integrated(:,1)**2
-
+!PRINT *, 'HERE1', MAXVAL(u_integrated(:,1))
+!PAUSE
 
     DO j = 1, dim
        CALL c_diff_fast(G(:,:,j), du, d2u, j_lev, ng, meth, 10, dim+1, 1, dim+1)
@@ -560,18 +561,30 @@ CONTAINS
                                      + (alpha)*(1.0_pr+beta*x(:,2))*u_integrated(:,3) & ! +alpha*eta*f*v
                                      + Af*F(:,1)*cos(2.0_pr*pi*x(:,2))               ! + Fx
 
+
     user_rhs(shift(3)+1:shift(3)+ng) = user_rhs(shift(3)+1:shift(3)+ng) &           !RHS of dv/dt
                                      -(alpha)*(1.0_pr+beta*x(:,2))*u_integrated(:,2)  ! -alpha*eta*f*u
 
 
+    penal_force = 0.25_pr*(const1_pen*tanh((x(:,1)-x01_pen)/delta_penF)+const2_pen*tanh((x(:,1)-x02_pen)/delta_penF))**2.0_pr
+
+!PRINT *, 'HERE Penal_force1',  MAXVAL(ABS(penal_force - penal)), SIZE(penal),  SIZE(penal_force)
+!PAUSE
+
+!PRINT *, 'HERE2', MAXVAL(user_rhs)
+!PAUSE
+
     IF(imask_obstacle) THEN
        user_rhs(shift(2)+1:shift(2)+ng) = user_rhs(shift(2)+1:shift(2)+ng) &            !RHS of du/dt
-                                     - Af*F(:,1)*cos(2.0_pr*pi*x(:,2))*penal            ! - Fx*penal
+                                     - Af*F(:,1)*cos(2.0_pr*pi*x(:,2))*penal           ! - Fx*penal
+
        DO ie = 2, dim+1
           user_rhs(shift(ie)+1:shift(ie)+ng) = user_rhs(shift(ie)+1:shift(ie)+ng) &
                                              -penal/eta_pen*F(:,ie)             ! Penalization
        END DO
     END IF
+!PRINT *, 'HERE3', Af, alpha, beta
+!PAUSE
 
 
 !!$    !--Form right hand side of Euler Equations
@@ -641,7 +654,7 @@ CONTAINS
     REAL (pr), DIMENSION (MAX(ne,dim+1),ng,dim) :: du, d2u, dv, d2v, du_G, d2u_G
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F    
     REAL (pr), DIMENSION (ng,2,dim) :: G 
-!    REAL (pr), DIMENSION (ng) :: X_pen
+    REAL (pr), DIMENSION (ng) :: penal_force
 !!$    REAL (pr) :: x01_pen, x02_pen, delta_pen, eta_pen, porosity_pen
 !!$    
 !!$    !Define Xpen for Brinkman
@@ -700,9 +713,15 @@ CONTAINS
                                      - alpha*(1.0_pr+beta*x(:,2))*u_prime(:,2)  ! +alpha*f*u
 
 
+
+    penal_force = 0.25_pr*(const1_pen*tanh((x(:,1)-x01_pen)/delta_penF)+const2_pen*tanh((x(:,1)-x02_pen)/delta_penF))**2.0_pr
+
+!PRINT *, 'HERE Penal_force2',  MAXVAL(ABS(penal_force - penal)), SIZE(penal),  SIZE(penal_force)
+!PAUSE
     IF(imask_obstacle) THEN
        user_Drhs(shift(2)+1:shift(2)+ng) = user_Drhs(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
                                      - Af*u_prime(:, 1)*cos(2.0_pr*pi*x(:,2))*penal           ! - Fx*penal
+
        DO ie = 2, dim+1
           user_Drhs(shift(ie)+1:shift(ie)+ng) = user_Drhs(shift(ie)+1:shift(ie)+ng) &
                                      -(penal/eta_pen)*(u_prime(:, ie)/u_prev(:,1)-u_prev(:, ie)*u_prime(:, 1)/u_prev(:,1)**2)            ! Penalization
@@ -992,7 +1011,7 @@ CONTAINS
        floor = 1.0e-09_pr
        scl   =1.0_pr
        scl_mean = 0.0_pr
-       scl_mean(1) = 1.0_pr
+       !scl_mean(1) = 1.0_pr
        !
        ! Calculate scl per component
        !

@@ -1,5 +1,6 @@
 %function out = showme3D(fileName, figType, plotType, varName, time)
 function showme3DNEW(file, iter)
+close all
 local_dir = pwd
 if isunix
     pl = '/'
@@ -49,7 +50,7 @@ cd(local_dir)
 
 
 global mrkcl mrksz
-mrkcl = [1,0,0]
+mrkcl = [0,0,0]
 mrksz = 1
 
 %figure(1) 
@@ -96,28 +97,28 @@ j_range = [j_min, j_max];
       =  inter3d(file,eps,bounds,plot_component,j_range,station_num);
   v=etav./eta;
 
-close all
-space=70;
+%close all
+space=10;
 cntnum=100;
-scrsz = get(0,'ScreenSize');
-%figure('Position',[1 scrsz(4) scrsz(3) scrsz(4)])
+scrsz = get(0,'ScreenSize')
+%figure('Position',[1 scrsz(4)/2 scrsz(3)/4 scrsz(4)/2])
 figure
 whitebg([1 1 1])
 set(gcf, 'Color', 'w')
 % 
-% subplot(1, 2, 1)
-% 
-% surf(x, y, eta)
-% %cntnum)
-% shading interp
-% title('Eta, Sea Surface Height', 'fontsize', 16, 'fontweight', 'b')
-% xlabel('x', 'fontsize', 14, 'fontweight', 'b')
-% ylabel('y', 'fontsize', 14, 'fontweight', 'b')
-% axis equal
-% %colormap winter
-% colorbar
+%subplot(2, 1, 1)
+subplot(2, 2, 1)
 
-subplot(1, 2, 1)
+mycontourf(x, y, eta, cntnum)
+%shading interp
+title('Eta, Sea Surface Height', 'fontsize', 16, 'fontweight', 'b')
+xlabel('x', 'fontsize', 14, 'fontweight', 'b')
+ylabel('y', 'fontsize', 14, 'fontweight', 'b')
+%axis([min(x), max(x) min(y), max(y), 0.99, 1.05])
+%colormap winter
+%colorbar
+
+subplot(2, 2, 2)
 
 mycontourf(x, y, u, cntnum)
 hold on
@@ -126,21 +127,22 @@ quiver(x(1:space:end)', y(1:space:end)', u(1:space:end,1:space:end), v(1:space:e
 title('Horizontal Velocity, u', 'fontsize', 16, 'fontweight', 'b')
 xlabel('x', 'fontsize', 14, 'fontweight', 'b')
 ylabel('y', 'fontsize', 14, 'fontweight', 'b')
-%hold off
-%colormap jet
+hold off
+colormap jet
 
-%subplot(2, 2, 3)
+subplot(2, 2, 3)
 
-% mycontourf(x, y, v, cntnum)
-% hold on
-% %colorbar
-% quiver(x(1:space:end)', y(1:space:end)', u(1:space:end,1:space:end), v(1:space:end,1:space:end), 'k', 'Linewidth', 1, 'MaxHeadSize', 2)
-% title('Velocity Vector Plot, V Contour Plot', 'fontsize', 16, 'fontweight', 'b')
-% xlabel('x', 'fontsize', 14, 'fontweight', 'b')
-% ylabel('y', 'fontsize', 14, 'fontweight', 'b')
-% hold off
+mycontourf(x, y, v, cntnum)
+hold on
+%colorbar
+quiver(x(1:space:end)', y(1:space:end)', u(1:space:end,1:space:end), v(1:space:end,1:space:end), 'k', 'Linewidth', 1, 'MaxHeadSize', 2)
+title('Horizontal Velocity, u', 'fontsize', 16, 'fontweight', 'b')
+xlabel('x', 'fontsize', 14, 'fontweight', 'b')
+ylabel('y', 'fontsize', 14, 'fontweight', 'b')
+hold off
 
-subplot(1, 2, 2)
+subplot(2, 2, 4)
+%subplot(2, 1, 2)
 
 [xstm,ystm,zstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time] ...
     = res2matlab(file,eps,bounds,plot_component,j_range(1),j_range(2),station_num,1,x0,n0);
