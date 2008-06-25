@@ -1054,6 +1054,7 @@ END FUNCTION user_rhs
 !    USE spectra_module
     USE wlt_vars
     USE vector_util_mod
+    USE parallel
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
     INTEGER , INTENT (IN) :: j_mn 
@@ -1071,25 +1072,49 @@ END FUNCTION user_rhs
     REAL (pr) :: lambda, uprime, duprime, Ret, t_eddy_turnover, eta
 	REAL (pr), DIMENSION (nwlt,2) :: utst
     REAL (pr), DIMENSION (1:nwlt,dim) :: dv, d2v
+    REAL(pr) :: tmp1, sumdA_global
     
     !USER may define additional statistics ouutput here.
+
+    sumdA_global = sumdA
+#ifdef MULTIPROC
+    CALL parallel_global_sum( REAL=sumdA_global )
+#endif
+
 
     Smod = 0.0_pr
     DO idim = 1,dim
        Smod = Smod+u(:,idim)**2
     END DO
-    uprime =SQRT(SUM( dA*Smod)/sumdA/3.0_pr)
-    KE_av = 0.5_pr*SUM( dA*Smod)/sumdA
+    
+    tmp1 = SUM( dA*Smod )
+#ifdef MULTIPROC
+    CALL parallel_global_sum( REAL=tmp1 )
+#endif
+    
+    uprime =SQRT( tmp1/sumdA_global/3.0_pr)
+    KE_av = 0.5_pr*tmp1/sumdA_global
 
     CALL Sij( u(1:nwlt,1:dim) ,nwlt, S_ij(:,1:6), Smod, .FALSE. )
     !S_ij=1.0_pr
-
-    resolved_diss_av = SUM( dA*nu* Smod**2 )/sumdA
+    
+    tmp1 = SUM( dA*nu* Smod**2 )
+#ifdef MULTIPROC
+    CALL parallel_global_sum( REAL=tmp1 )
+#endif
+    
+    resolved_diss_av = tmp1/sumdA_global
     Smod = 0.0_pr
     DO idim = 1,dim
        Smod = Smod+S_ij(:,idim)**2
     END DO
-    duprime =SQRT(SUM( dA*Smod)/sumdA/3.0_pr)
+    
+    tmp1 = SUM( dA*Smod )
+#ifdef MULTIPROC
+    CALL parallel_global_sum( REAL=tmp1 )
+#endif
+    
+    duprime =SQRT( tmp1/sumdA_global/3.0_pr)
     lambda = uprime/duprime
     Ret = uprime * lambda / nu
     t_eddy_turnover = uprime**2/resolved_diss_av

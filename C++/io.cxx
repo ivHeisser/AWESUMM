@@ -105,6 +105,7 @@ namespace testing_only {
     printf ("sizeof(int16_t)= %d\n",sizeof(int16_t));
     printf ("sizeof(int32_t)= %d\n",sizeof(int32_t));
     printf ("sizeof(int64_t)= %d\n",sizeof(int64_t));
+    printf ("sizeof(void*)= %d\n",sizeof(void*));
   }
 }
 #endif

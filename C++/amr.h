@@ -14,7 +14,8 @@
 #include <iterator>
 #include <vector>
 #include <list>
-#ifndef _MSC_VER            // it is not MSVC compiler ------
+
+#if ! defined (_MSC_VER) && ! defined (NETINET_NO)           // it is not MSVC compiler
 #define NETINET_PRESENT_AMR     // instead of _NETINET_IN_H flag, which can
 #include <netinet/in.h>         // vary (e.g. _NETINET_IN_H_ for IBM)
 #endif                      // ------
