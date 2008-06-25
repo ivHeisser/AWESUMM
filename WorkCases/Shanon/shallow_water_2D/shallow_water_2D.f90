@@ -576,7 +576,7 @@ CONTAINS
 
     IF(imask_obstacle) THEN
        user_rhs(shift(2)+1:shift(2)+ng) = user_rhs(shift(2)+1:shift(2)+ng) &            !RHS of du/dt
-                                     - Af*F(:,1)*cos(2.0_pr*pi*x(:,2))*penal           ! - Fx*penal
+                                     - Af*F(:,1)*cos(2.0_pr*pi*x(:,2))*penal_force           ! - Fx*penal
 
        DO ie = 2, dim+1
           user_rhs(shift(ie)+1:shift(ie)+ng) = user_rhs(shift(ie)+1:shift(ie)+ng) &
@@ -720,7 +720,7 @@ CONTAINS
 !PAUSE
     IF(imask_obstacle) THEN
        user_Drhs(shift(2)+1:shift(2)+ng) = user_Drhs(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
-                                     - Af*u_prime(:, 1)*cos(2.0_pr*pi*x(:,2))*penal           ! - Fx*penal
+                                     - Af*u_prime(:, 1)*cos(2.0_pr*pi*x(:,2))*penal_force           ! - Fx*penal
 
        DO ie = 2, dim+1
           user_Drhs(shift(ie)+1:shift(ie)+ng) = user_Drhs(shift(ie)+1:shift(ie)+ng) &
@@ -908,6 +908,7 @@ CONTAINS
     call input_real ('x01_pen',x01_pen,'stop',' x01: location of penalization')
     call input_real ('x02_pen',x02_pen,'stop',' x02: location of penalization')
     call input_real ('delta_pen',delta_pen,'stop',' delta_pen: width of jump')
+    call input_real ('delta_penF',delta_penF,'stop',' delta_pen: width of jump')
     call input_real ('eta_pen',eta_pen,'stop',' eta_pen')
     call input_real ('porosity_pen',porosity_pen,'stop',' porosity_pen')
     call input_real ('const1_pen',const1_pen,'stop',' const1_pen')
