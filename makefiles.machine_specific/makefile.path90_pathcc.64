@@ -4,11 +4,8 @@
 #
 ######################################################################################
 
-COMPILE_MACHINE=
-ENDIENNESS = ENDIENNESS_SMALL
-
-#tar flags
-FTAR =  cvzf
+# Lapack library if there is one for this machine
+LIB_LAPACK =
 
 # set flag to YES if we support NETCDF library on this machine (LEAVE NO SPACES)
 SUPPORT_HDF=NO
@@ -23,16 +20,10 @@ CGNSINC = /usr/local/cgnslib_2.4/include/
 # MPI library (standard compilation)
 MPIINC	=	-I/opt/hpmpi/include
 MPILIB	=	 -pthread -L/opt/hpmpi/lib/linux_amd64 -lmpi
-MPIFLAGS=	-DDATABASE_MPI_APPEND_UNDERSCORE
+MPIFLAGS=	-DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
-# Lapack library if there is one for this machine
-LIB_LAPACK =
 
-######################################################################################
-# Set compiler flags FFLAGS
-# LINUX ifc INTEL compiler
- 
-#set the compiler names
+############################
 FC	=	pathf90
 FC77    =       $(FC)
 CC	=	pathCC
@@ -73,7 +64,7 @@ endif
 endif
 endif
 
-# compiler flag to force real size  8 bytes
+# compiler flag to force real size  8 bytes (required for F77 fft files)
 RSIZE8 =  -r8 
 
 
@@ -81,8 +72,5 @@ RSIZE8 =  -r8
 # temporary compiler files that need to be cleaned
 CLEANFLS =  *.o *.mod *.il  fft/*.o fft/*.mod fft/*.il
 
-# --- underscore related things ---
-NOUNDERSCORE = # -assume nounderscore
-FFLAGS += $(NOUNDERSCORE)
-F77FLAGS += $(NOUNDERSCORE)
-# --- underscore related things ---
+#tar flags
+FTAR =  cvzf
