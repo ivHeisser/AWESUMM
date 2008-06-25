@@ -1,5 +1,5 @@
 \clearpage
-\section{Parallel Processing (under development)}
+\section{Parallel Processing}
 \label{subsec:parallel}
 
 Adaptive wavelet based code as well as res2vis visualization tool
@@ -9,7 +9,7 @@ we expect to read single .inp file and, if necessary, $N$ .res files.
 The code running on $N$ processors will produce $N$ output files
 (.res, .log, .vtk, or others). An extension will be added to output files
 to indicate the processor number that file has been written by
-(p1, p2, p3, etc).
+(p0, p1, p2, etc).
 A special tool exists to transform
 input/output files from a given number of processors to another.
 
@@ -104,7 +104,98 @@ the total number of processors, or by preprocessor statement \verb|#ifdef MULTIP
 
 
 \subsection{Domain Decomposition}
-Rectangular $d$-dimensional computational domain has to be distributed
-among a given number of processors, $N$.
+We have implemented a geometric domain decomposition based on the number
+of active wavelets inside each of the sub-domains. In short, a
+rectangular $d$-dimensional computational domain has to be distributed
+among a given number, $N$, of processors for a given set of active wavelets.
+First of all, the domain is subdivided perpendicular to the first axis on
+rounded to the nearest integer $\sqrt[d]{N}$ sub-domains.
+The available $N$ processors are distributed among these sub-domain according
+to the number of active wavelets inside each of the sub-domains.
+Then, the first step is repeated, i.e. each of the previously obtained
+sub-domains is subdivided perpendicular to the second axis on rounded
+to the nearest integer $\sqrt[d-1]{N'}$ number of sub-sub-domains,
+where $N'$ is the number of processors previously assigned to that
+particular sub-domain. This recursion steps are repeated $d$ times and
+results in a quite balanced decomposition of the initial domain.
+An example of decomposition of 2-D square domain is presented at Fig. \ref{domdec}.
+%\begin{floatingfigure}[r]{3.3in}
+\begin{figure}[htbp]
+        \centering
+        \includegraphics[width=4in]{fig/domdec.eps}
+        \caption[]{Decomposition of $8\times 8$ domain of trees
+		for different number of processors $N$. First subdivision occurs
+		perpendicular to the vertical axis on $\sqrt{N}$ sub-domains.}
+	\label{domdec}
+\end{figure}
+%\end{floatingfigure}
+
+User can provide decomposition control vector through input (.inp) file, e.g.
+\begin{tabbing}
+	\hspace{12pt} \= \verb|domain_split = 0,1,0|
+\end{tabbing}
+where zeroes are used to prevent domain subdivision in these
+directions. For example, the above mentioned vector (0,1,0) will force domain
+decomposition into slabs perpendicular to y-axis. Vector of zeroes prohibits
+domain subdivision in all the directions, which seems to be strange for
+a parallel application; therefore it is ignored by the code (reset to unities).
+
+
 
 \subsection{Load Balancing}
+\begin{center}
+\dots under development \dots
+
+\dots under development \dots
+
+\dots under development \dots
+\end{center}
+
+
+\subsection{Performance}
+\begin{center}
+\dots under development \dots
+
+\dots under development \dots
+
+\dots under development \dots
+\end{center}
+
+Current parallel implementation of the code with static geometric domain decomposition has been tested
+1) on a single node with 4 Xeon processors and 4G of shared memory,
+2) on NUMA (non-uniform memory access) shared memory system with 128 Itanium2 processors,
+3) on a cluster of 267 4$\times$Opteron nodes interconnected by Myrinet 2g network.
+The results are presented in the table for different number
+of processors $N$.
+Efficiency is measured relative to a perfect application
+which would run $N$ times faster and utilize $N$ times less memory on $N$ processors.
+
+\begin{center}
+\begin{tabular}{ l l l l l }
+	\hline
+	System & N	& Time, s	& Memory	& Time / Memory Efficiency, \%	\\
+	\hline
+1 node,			& 1	& 530	& 	& 100 /	100\\
+4$\times$Xeon,		& 2	& 279	& 	& 95 /	\\
+shared			& 3	& 232	& 	& 76 /	\\
+			& 4	& 181	& 	& 73 /	\\
+	\hline
+1 node,			& 1	& 1094	&	& 100 / 100	\\
+128$\times$Itanium2,	& 8	& 184	&	& 74 /	\\
+NUMA, shared		&	& 	&	&	\\
+        		&	& 	&	&	\\
+	\hline
+267 nodes,		& 1	& 	&	& 100 / 100	\\
+4$\times$Opteron,	& 	& 	&	& 	\\
+Myrinet			& 	& 	&	& 	\\
+			& 	& 	&	& 	\\
+	\hline
+\end{tabular}
+\end{center}
+
+The above results are obtained for the elliptic solver test case.
+The corresponding input file, where \verb|N_update=0| has been additionally set
+to eliminate update stage of wavelet transform, is
+\begin{tabbing}
+	\hspace{12pt} \= \verb|TestCases/EllipticTest1/test_in/base.inp|
+\end{tabbing}

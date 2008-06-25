@@ -123,6 +123,7 @@ CONTAINS
     ALLOCATE (n_var_index(1:n_var))
     ALLOCATE (n_var_req_restart(1:n_var))
     ALLOCATE (n_var_wlt_fmly(1:n_var))
+    n_var_wlt_fmly = 0
     n_var_adapt = .FALSE. ;n_var_interpolate = .FALSE. ; n_var_exact_soln = .FALSE. ; n_var_save = .FALSE.
     n_var_req_restart = .TRUE. ! require all by default
     n_var_index = 0 
@@ -222,10 +223,6 @@ CONTAINS
        PRINT *,'TEST sum dA/area = ', sum_dA_global/PRODUCT(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))
     END IF
     
-!!$    DO j=1,nwlt
-!!$       PRINT *, dA_level(j,:)
-!!$    END DO
-!!$    PAUSE 'in set_weights'
     !TEST ONLY
     !write(it_string,'(I4.4)') it
     !file_out=TRIM(file_cwlt)//it_string//'.dA'

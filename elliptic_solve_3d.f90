@@ -2,11 +2,17 @@
 !--Subroutines to solve Lu(u)=f
 !--**********************************
 
+
 MODULE elliptic_mod
   USE debug_vars  
   USE wlt_trns_mod
   USE wlt_vars
   USE elliptic_vars
+
+#ifdef OLOCAL_MATMUL
+#define MATMUL(A,B) (LMATMUL(A,B,SIZE(A,DIM=1),SIZE(A,DIM=2),SIZE(B)))
+  USE LOCAL_MATH
+#endif
 
 CONTAINS
 
@@ -112,7 +118,7 @@ CONTAINS
     CALL gmres (jmax, kry_p, nlocal, ne_local, HIGH_ORDER, clip, u, f, Lulocal, Lulocal_diag)
 
     IF(diagnostics_elliptic) THEN
-       PRINT *, 'MIN/MAX(u)=',MINVAL(u), MAXVAL(u), 'MIN/MAX(f)=',MINVAL(f), MAXVAL(f)
+       PRINT *, 'after gmres MIN/MAX(u)=',MINVAL(u), MAXVAL(u), 'MIN/MAX(f)=',MINVAL(f), MAXVAL(f)
        !PAUSE  'in Linsolve after gmres'
     END IF
     
@@ -672,26 +678,31 @@ CONTAINS
     !   PRINT *,' MINMAX(u) itmp+1 ', MINVAL(u(itmp*nlocal+1:(1+itmp)*nlocal)),MAXVAL(u(itmp*nlocal+1:(1+itmp)*nlocal))
     !END DO
 
-    IF(diagnostics_elliptic) PRINT *, 'calling Lulocal_diag() from BiCGSTAB(), meth = ', meth
-    PRINT *,'MINMAX(f)',MINVAL(f),MAXVAL(f)
-    PRINT *,'MINMAX(u)',MINVAL(u),MAXVAL(u)
+    IF(diagnostics_elliptic) THEN
+       PRINT *, 'calling Lulocal_diag() from BiCGSTAB(), meth = ', meth
+       PRINT *,'MINMAX(f)',MINVAL(f),MAXVAL(f)
+       PRINT *,'MINMAX(u)',MINVAL(u),MAXVAL(u)
+    END IF
 
     diag = Lulocal_diag(jlev, nlocal, ne_local, meth)
-    PRINT *, 'MINMAX(diag)=', MINVAL(diag), MAXVAL(diag)
-
-
+    
+    IF(diagnostics_elliptic) PRINT *, 'MINMAX(diag)=', MINVAL(diag), MAXVAL(diag)
+    
+    
     DO ie=1, ne_local
        shift=(ie-1)*nlocal
        !clipping the solution for ie variable
        IF(clip(ie) == 1) u(shift+1:ie*nlocal)= u(shift+1:ie*nlocal)-u(shift+iclip) 
     END DO
-
+    
     res = 0.0_pr
-    PRINT *, jlev, MINVAL(u), MAXVAL(u), nlocal, ne_local, meth
-    res = (f - Lulocal (jlev, u, nlocal, ne_local, meth) )/diag
-    PRINT *,'MINMAX(res)',MINVAL(res),MAXVAL(res)
-    !PAUSE ' in BiCGSTAB after Lcn'
+    IF(diagnostics_elliptic) PRINT *, jlev, MINVAL(u), MAXVAL(u), nlocal, ne_local, meth
 
+    res = (f - Lulocal (jlev, u, nlocal, ne_local, meth) )/diag
+
+    IF(diagnostics_elliptic) PRINT *,'MINMAX(res)',MINVAL(res),MAXVAL(res)
+    !PAUSE ' in BiCGSTAB after Lcn'
+    
 
     sumdA_global = sumdA
 #ifdef MULTIPROC
@@ -782,7 +793,7 @@ CONTAINS
 #ifdef MULTIPROC
        CALL parallel_global_sum( REAL=ro )
 #endif
-       PRINT *,'ro ', ro
+!!$       PRINT *,'ro ', ro
 
        !!DO itmp=1,n
        !!   ro = ro + res(itmp) * res0(itmp)
@@ -793,7 +804,7 @@ CONTAINS
        !PRINT *,'b1',b1
 
        p = res + b1 * (p - omega1 * v)
-       PRINT *,'MINMAX(p)',MINVAL(p),MAXVAL(p)
+!!$       PRINT *,'MINMAX(p)',MINVAL(p),MAXVAL(p)
 
        DO ie=1, ne_local
           shift=(ie-1)*nlocal
@@ -803,7 +814,7 @@ CONTAINS
        END DO
 
        v = Lulocal (jlev, p, nlocal, ne_local, meth)/diag
-       PRINT *, 'MINMAX(v)=', MINVAL(v), MAXVAL(v)
+!!$       PRINT *, 'MINMAX(v)=', MINVAL(v), MAXVAL(v)
        !PAUSE 'in BiCGSTAB after Lcn'
 
        !**** note if v = 0, then p is null space of operator Lulocal
@@ -814,12 +825,12 @@ CONTAINS
        CALL parallel_global_sum( REAL=tmp1 )
 #endif
        alpha = ro / tmp1
-       PRINT *,'alpha ', alpha
+!!$       PRINT *,'alpha ', alpha
 
        s1 = res - alpha * v
-       PRINT *,'MINMAX(s1)',MINVAL(s1),MAXVAL(s1)
-       PRINT *,'MINMAX(res)',MINVAL(res),MAXVAL(res)
-       PRINT *,'MINMAX(v)',MINVAL(v),MAXVAL(v)
+!!$       PRINT *,'MINMAX(s1)',MINVAL(s1),MAXVAL(s1)
+!!$       PRINT *,'MINMAX(res)',MINVAL(res),MAXVAL(res)
+!!$       PRINT *,'MINMAX(v)',MINVAL(v),MAXVAL(v)
        !PRINT *,'MINMAX(s1(1:nlocal) ', MINVAL(s1(1:nlocal)), MAXVAL(s1(1:nlocal))
        !PRINT *,'MINMAX(s1(nlocal+1:2*nlocal) ', MINVAL(s1(nlocal+1:2*nlocal)), MAXVAL(s1(nlocal+1:2*nlocal))
        !PRINT *,'MINMAX(s1(2*nlocal+1:3*nlocal) ', MINVAL(s1(2*nlocal+1:3*nlocal)), MAXVAL(s1(2*nlocal+1:3*nlocal))
@@ -835,7 +846,7 @@ CONTAINS
        END DO
 
        t_local = Lulocal (jlev, s1, nlocal, ne_local, meth)/diag
-       PRINT *,'MINMAX(t_local)',MINVAL(t_local),MAXVAL(t_local)
+!!$       PRINT *,'MINMAX(t_local)',MINVAL(t_local),MAXVAL(t_local)
        !PAUSE
 
        tmpl = (MAXVAL(ABS(t_local)) >= floor)
@@ -853,10 +864,10 @@ CONTAINS
        ELSE
           omega1 = 0.0_pr
        END IF
-       PRINT *,'omega1 ',omega1
+!!$       PRINT *,'omega1 ',omega1
 
        u = u + alpha*p + omega1*s1
-       PRINT *,'MINMAX(u)',MINVAL(u),MAXVAL(u)
+!!$       PRINT *,'MINMAX(u)',MINVAL(u),MAXVAL(u)
        res = s1 - omega1 * t_local
     END DO
 
@@ -870,7 +881,7 @@ CONTAINS
   END SUBROUTINE BiCGSTAB
 
 
-!#define DEBUG_GMRES
+!!$#define DEBUG_GMRES
   SUBROUTINE gmres (jlev, kry, nlocal, ne_local, meth, clip, psi, b_loc, Lulocal, Lulocal_diag)
     !--Solves a linear system of the form Apsi = b, using initial guess psi0 
     USE precision
@@ -918,8 +929,10 @@ CONTAINS
 
     iclip = i_clip(jlev)
 
-    !PRINT *, 'gmres 0: MIN/MAX(psi)=',MINVAL(psi),MAXVAL(psi)
-    !PRINT *,'ne_local=',ne_local,'iclip=',iclip,'clip=',clip
+#ifdef DEBUG_GMRES
+    PRINT *, 'gmres 0: MIN/MAX(psi)=',MINVAL(psi),MAXVAL(psi)
+    PRINT *,'ne_local=',ne_local,'iclip=',iclip,'clip=',clip
+#endif
 
     DO ie=1, ne_local
        shift=(ie-1)*nlocal
@@ -927,7 +940,9 @@ CONTAINS
        IF(clip(ie) == 1) psi(shift+1:ie*nlocal)= psi(shift+1:ie*nlocal)-psi(shift+iclip) 
     END DO
     
-    !PRINT *, 'gmres 1: MIN/MAX(psi)=',MINVAL(psi),MAXVAL(psi)
+#ifdef DEBUG_GMRES
+    PRINT *, 'gmres 1: MIN/MAX(psi)=',MINVAL(psi),MAXVAL(psi)
+#endif
 
     nlocal_global = nlocal
     tmp1 = SUM(psi(:)**2)
@@ -965,6 +980,7 @@ CONTAINS
     !, SQRT(SUM(Lulocal_diag_tmp*Lulocal_diag_tmp))!TESTDG
     !PRINT *,'gmres ', MINVAL(Lulocal_tmp), MAXVAL(Lulocal_tmp), SQRT(SUM(Lulocal_tmp*Lulocal_tmp))!TESTDG
     PRINT *,'gmres b_loc', MINVAL(b_loc), MAXVAL(b_loc) !, SQRT(SUM(b_loc*b_loc))!TESTDG
+    PRINT *, 'gmres 1.1: MIN/MAX(psi)=',MINVAL(psi),MAXVAL(psi)
     !PRINT *, 'calling Lulocal_diag() from gmres(), meth = ', meth
     !PRINT *, 'MINMAX(b_loc=)', MINVAL(b_loc), MAXVAL(b_loc)
 #endif
@@ -974,13 +990,13 @@ CONTAINS
 
     res = ( b_loc - Lulocal (jlev, psi, nlocal, ne_local, meth) ) / Lulocal_diag_tmp
 
-    !PRINT *, 'gmres 2: MIN/MAX(psi)=',MINVAL(psi),MAXVAL(psi)
 
 #ifdef DEBUG_GMRES
     !PRINT *, res
     !PAUSE 'in gmres'
     !PRINT *, b_loc
     PRINT *,'gmres res=', MINVAL(res), MAXVAL(res)!, SQRT(SUM(res*res))!TESTDG
+    PRINT *, 'gmres 2: MIN/MAX(psi)=',MINVAL(psi),MAXVAL(psi)
     !TESTDG  PRINT *,'TEST L2norm psi(:,ie) (real space, in gmres )1 ' , SUM( psi(:)**2 )
     !PRINT *,'gmres ', MINVAL(res), MAXVAL(res), SQRT(SUM(res*res))!TESTDG
 #endif
@@ -1063,8 +1079,8 @@ CONTAINS
     
 #ifdef DEBUG_GMRES
     !PRINT *,'gmres before DGLES kryh, info', kryh, info
-    PRINT *,'    gmres before DGLES hess ', hess
-    PRINT *,'    gmres before DGLES e1 ', e1
+    !PRINT *,'    gmres before DGLES hess ', hess
+    !PRINT *,'    gmres before DGLES e1 ', e1
     !PRINT *,'    gmres before DGLES work ', par_rank, MINVAL(work), MAXVAL(work)
 #endif
 
@@ -1079,16 +1095,30 @@ CONTAINS
 
 
     IF (info /=0) WRITE (6,'(i3)') info
-    !PRINT *, 'gmres 3: MIN/MAX(psi)=',MINVAL(psi),MAXVAL(psi)
-    psi = psi + MATMUL (v(:,1:kryh), e1(1:kryh))  
-    !PRINT *, 'gmres 4: MIN/MAX(psi)=',MINVAL(psi),MAXVAL(psi)
+
+#ifdef DEBUG_GMRES
+    PRINT *, 'gmres 3: MIN/MAX(psi)=',MINVAL(psi),MAXVAL(psi)
+    PRINT *, 'gmres 3: MIN/MAX(v)=',MINVAL(v),MAXVAL(v)
+    PRINT *, 'gmres 3: MIN/MAX(e1)=',MINVAL(e1),MAXVAL(e1)
+#endif
+
+    psi = psi + MATMUL (v(1:nlocal*ne_local,1:kryh), e1(1:kryh))
+
+#ifdef DEBUG_GMRES
+    PRINT *, 'gmres 4: MIN/MAX(psi)=',MINVAL(psi),MAXVAL(psi)
+    PRINT *, 'gmres 3: MIN/MAX(v)=',MINVAL(v),MAXVAL(v)
+    PRINT *, 'gmres 3: MIN/MAX(e1)=',MINVAL(e1),MAXVAL(e1)
+#endif
+
     
     DO ie=1, ne_local
        shift=(ie-1)*nlocal
        !clipping the solution for ie variable
        IF(clip(ie) == 1) psi(shift+1:ie*nlocal)= psi(shift+1:ie*nlocal)-psi(shift+iclip) 
     END DO
-    !PRINT *, 'gmres 5: MIN/MAX(psi)=',MINVAL(psi),MAXVAL(psi)
+#ifdef DEBUG_GMRES
+    PRINT *, 'gmres 5: MIN/MAX(psi)=',MINVAL(psi),MAXVAL(psi)
+#endif
 
   END SUBROUTINE gmres
 #ifdef DEBUG_GMRES

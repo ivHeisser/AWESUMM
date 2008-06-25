@@ -280,7 +280,6 @@ CONTAINS
   END SUBROUTINE  user_exact_soln
 
   SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
-    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
     INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
@@ -370,7 +369,6 @@ CONTAINS
        END IF
     END IF
     
-    
 
     CALL Linsolve (u(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_u)  !
 
@@ -384,9 +382,9 @@ CONTAINS
 !!$       u(:,1) = 1.0_pr +exp(-0.5_pr*((x(:,1)-x0_loc(1))**2+(x(:,2)-x0_loc(2))**2+  (x(:,3)-x0_loc(3))**2)/nu_loc(0))&
 !!$            +exp(-0.5_pr*(xp(:,1)**2/nu_loc(1)+xp(:,2)**2/nu_loc(2)+xp(:,3)**2/nu_loc(3)))
 !!$    END IF
-!!$    PRINT *, '-----------------------------------------------------------------------------'
-!!$    PRINT *, '-- WARNING: Linsolve NOT USED in user_initial_conditions for parallel code --'
-!!$    PRINT *, '-----------------------------------------------------------------------------'
+!!$    PRINT *, '-----------------------------------------------------------'
+!!$    PRINT *, '-- WARNING: Linsolve NOT USED in user_initial_conditions --'
+!!$    PRINT *, '-----------------------------------------------------------'
 
 
   END SUBROUTINE user_initial_conditions
@@ -1156,6 +1154,7 @@ CONTAINS
 
     !user_sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
     !       ( u(:,4)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
+    user_sound_speed = 0.0_pr
 
   END FUNCTION user_sound_speed
 
@@ -1228,7 +1227,7 @@ CONTAINS
        CALL CPU_TIME( t1(interpolation_order) )
        DO j=1, n_var
           DO i=1,x_size
-             WRITE (iunit,'(2(E12.5,X))') points(1,i), res(j,i)
+             WRITE (iunit,'(2(E12.5,1X))') points(1,i), res(j,i)
           END DO
           WRITE (iunit,'("&")')
        END DO

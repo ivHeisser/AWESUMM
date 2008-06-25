@@ -1,5 +1,4 @@
 function [u,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,plot_component,j_range,station_num)
-file
      global POSTPROCESS_DIR
      OUTPUT_MODE = 1;
      if isunix

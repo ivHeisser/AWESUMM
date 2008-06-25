@@ -447,7 +447,7 @@ CONTAINS
   END SUBROUTINE SGS_Drhs_diag
 
   SUBROUTINE SGS_stats ( u ,j_mn, startup_flag)
-!    USE misc_vars
+    USE util_vars        ! dA
 !    USE fft_module
 !    USE spectra_module
     IMPLICIT NONE
@@ -678,6 +678,7 @@ CONTAINS
   !          j_lev from wlt_vars module,
   !
   SUBROUTINE  sgs_force ( u, nlocal)
+    USE util_vars        ! dA
     IMPLICIT NONE
 
     INTEGER,                         INTENT (IN) :: nlocal
@@ -976,8 +977,9 @@ CONTAINS
   !  Cs - Cs = the Averaged Dynamic Coeff (For either sgsmodel case)
   !  sgsmodel_coef1 - Cs is multiplied by sgsmodel_coef1 (if sgsmodel_coef1 /= 0.0)
   !
+  !comiing in: tau_ij <- Sij, nu_t <- twoSijSij
   SUBROUTINE sgs_GDM_model( u_in, tau_ij, nu_t,  nlocal) 
-    !comiing in: tau_ij <- Sij, nu_t <- twoSijSij
+    USE util_vars        ! dA
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: nlocal
     REAL (pr), DIMENSION (1:nlocal,dim), INTENT (IN) :: u_in
@@ -1423,7 +1425,8 @@ CONTAINS
   !  sgsmodel_coef1 - Cs is multiplied by sgsmodel_coef1 (if sgsmodel_coef1 /= 0.0)
   !  u(:,n_var) field variables, uvw, Ilm, Imm, pressure
   !
-  SUBROUTINE sgs_LDM_model(u_in,  tau_ij, nu_t,  nlocal, init_flag ) 
+  SUBROUTINE sgs_LDM_model(u_in,  tau_ij, nu_t,  nlocal, init_flag )
+    USE util_vars        ! dA 
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: nlocal
     LOGICAL, INTENT (IN) :: init_flag !true if we are initializing the model
@@ -1814,6 +1817,7 @@ CONTAINS
   ! Modeling of Kinetic Energy Dissipation
   !
   SUBROUTINE Ksgs_dissipation(u_in,SM,S,S2,L,SMmod,Smod,Smod2,trace,W,W2,Wmod,Wmod2,ttke,nlocal,init_flag) 
+    USE util_vars        ! dA
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: nlocal
     LOGICAL, INTENT (IN) :: init_flag !true if we are initializing the model
@@ -1883,6 +1887,7 @@ CONTAINS
   END SUBROUTINE Ksgs_dissipation
 
   SUBROUTINE sgs_Kbased_model(u_in,  tau_ij, nu_t,  nlocal, init_flag ) 
+    USE util_vars        ! dA
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: nlocal
     LOGICAL, INTENT (IN) :: init_flag !true if we are initializing the model
@@ -2163,6 +2168,7 @@ CONTAINS
   !****************************************************************************************
 
  SUBROUTINE sgs_LDKMB_model(u_in, tau_ij, S, S2, L, nu_t, Smod, Smod2, trace, nlocal) 
+    USE util_vars        ! dA
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: nlocal
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_in
@@ -2234,7 +2240,8 @@ CONTAINS
   !*    SGS Dynamic eddy-viscosity model based on Ksgs scaling  (dynamic coeffcients)     *
   !*    Dynamic model based on Germano-identity dynamic procedure (LDKMG)                 *
   !****************************************************************************************
- SUBROUTINE sgs_LDKMG_model(u_in, tau_ij, S, S2, L, nu_t, Smod, Smod2, trace, nlocal) 
+ SUBROUTINE sgs_LDKMG_model(u_in, tau_ij, S, S2, L, nu_t, Smod, Smod2, trace, nlocal)
+    USE util_vars        ! dA 
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: nlocal
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_in

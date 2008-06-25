@@ -142,7 +142,7 @@ endif
 # set DB related flag DBEXTRAFLAG, MPI library link path
 # set flags to compile NtoMonP tool together with parallel wlt_3d
 ifeq ($(MULTIPROC),1)
-FFLAGS += -DMULTIPROC $(MPIFLAGS) $(MPIINC)
+FFLAGS += $(MPIFLAGS) $(MPIINC)
 LINKLIB += $(MPILIB)
 NMP_OBJ = nmp_aux.o nmp.o
 NMP_OUT = nmp
@@ -155,8 +155,6 @@ FFLAGS += $(DBEXTRAFLAG)
 theParameters:
 	@echo '##########################################'
 	@echo ' Prameters set in makefile.$(WLT_COMPILE_HOSTNAME) '
-	@echo 'COMPILE_MACHINE = ' $(COMPILE_MACHINE)
-	@echo 'ENDIENNESS      = ' $(ENDIENNESS)
 	@echo 'FTAR            = ' $(FTAR)
 	@echo 'FC              = ' $(FC)
 	@echo 'FC77            = ' $(FC77)
@@ -199,7 +197,7 @@ VARS    =	wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
 OBJ     =       ${SHARED_OBJ} \
 		$(CASE).PARAMS.o \
 		$(VARS) $(FFT) \
-		fft/fft_util.o autoCAD_geometry.o additional_nodes.o \
+		fft/fft_util.o $(LOCALMATH) autoCAD_geometry.o additional_nodes.o \
 		wavelet_3d.o coord_mapping.o parallel.o $(DATA_STRUCT_SPECIFIC_WLT) \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
 		sgs_incompressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \

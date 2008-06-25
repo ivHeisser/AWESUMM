@@ -48,15 +48,22 @@ CONTAINS
   !
   !
   !
-  SUBROUTINE  user_setup_pde ( VERB ) 
+  SUBROUTINE  user_setup_pde ( VERB )
+    USE parallel
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
+    LOGICAL :: do_verb
     INTEGER :: i
 
-    PRINT * ,''
-    PRINT *, '**********************Setting up PDE*****************'
-    PRINT * ,'CASE VORTEX ARRAY '
-    PRINT *, '*****************************************************'
+    do_verb = .TRUE.
+    IF (PRESENT(VERB)) do_verb = VERB
+    
+    IF (do_verb) THEN
+       PRINT * ,''
+       PRINT *, '**********************Setting up PDE*****************'
+       PRINT * ,'CASE VORTEX ARRAY '
+       PRINT *, '*****************************************************'
+    END IF
 
     n_integrated = dim
     n_time_levels = 1  !--3 time levels
@@ -109,7 +116,7 @@ CONTAINS
        WRITE (u_variable_names(5), u_variable_names_fmt) 'Vorticity_v  '
     ELSE
        PRINT *, 'this dimensionality has not been setup: dim=',dim
-       STOP 'in user_setup_pde'
+       CALL parallel_finalize; STOP 'in user_setup_pde'
     END IF
 
 
@@ -183,16 +190,18 @@ CONTAINS
 
     Umn = 0.0_pr !set up here if mean quantities anre not zero and used in scales or equation
 
-    PRINT *, 'n_integrated = ',n_integrated 
-    PRINT *, 'n_time_levels = ',n_time_levels
-    PRINT *, 'n_var_time_levels = ',n_var_time_levels 
-    PRINT *, 'n_var = ',n_var 
-    PRINT *, 'n_var_exact = ',n_var_exact 
-    PRINT *, '*******************Variable Names*******************'
-    DO i = 1,n_var
-       WRITE (*, u_variable_names_fmt) u_variable_names(i)
-    END DO
-    PRINT *, '****************************************************'
+    IF (do_verb) THEN
+       PRINT *, 'n_integrated = ',n_integrated 
+       PRINT *, 'n_time_levels = ',n_time_levels
+       PRINT *, 'n_var_time_levels = ',n_var_time_levels 
+       PRINT *, 'n_var = ',n_var 
+       PRINT *, 'n_var_exact = ',n_var_exact 
+       PRINT *, '*******************Variable Names*******************'
+       DO i = 1,n_var
+          WRITE (*, u_variable_names_fmt) u_variable_names(i)
+       END DO
+       PRINT *, '****************************************************'
+    END IF
 
   END SUBROUTINE  user_setup_pde
 
@@ -206,7 +215,8 @@ CONTAINS
   ! t          - time of current time step 
   ! l_n_var_exact_soln_index - index into the elements of u for which we need to 
   !                            find the exact solution
-  SUBROUTINE  user_exact_soln (u, nlocal,  t_local, l_n_var_exact_soln)  
+  SUBROUTINE  user_exact_soln (u, nlocal,  t_local, l_n_var_exact_soln)
+    USE parallel
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) ::  t_local
@@ -216,7 +226,7 @@ CONTAINS
     
     IF ((dim.NE.2).AND.(dim.NE.3)) THEN
        PRINT *, 'this dimensionality has not been setup: dim=',dim
-       STOP 'in user_exact_soln'
+       CALL parallel_finalize; STOP 'in user_exact_soln'
     END IF
 
     !u component of velocity
@@ -234,6 +244,7 @@ CONTAINS
   END SUBROUTINE  user_exact_soln
 
   SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
+    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
     INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
@@ -248,7 +259,7 @@ CONTAINS
 
        IF ((dim.NE.2).AND.(dim.NE.3)) THEN
           PRINT *, 'this dimensionality has not been setup: dim=',dim
-          STOP 'in user_initial_conditions'
+          CALL parallel_finalize; STOP 'in user_initial_conditions'
        END IF
        
        u(:,1) = -COS(x(:,1))*SIN(x(:,2))*EXP(-2.0_pr*t_local)
@@ -360,6 +371,7 @@ CONTAINS
     ! Find 2nd deriviative of u.  d( du ) 
     !
     IF ( TYPE_DB .NE. DB_TYPE_LINES ) THEN 
+       d2u = 0.0_pr
        CALL c_diff_fast(du, d2u, du_dummy, jlev, nlocal, meth2, 10, ne_local*dim, 1, ne_local*dim )
        
     ELSE !db_lines
@@ -499,6 +511,7 @@ CONTAINS
 
 
   FUNCTION user_rhs (u_integrated,p)
+    USE parallel
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: p
@@ -532,7 +545,7 @@ CONTAINS
        END DO
     ELSE
        PRINT *, 'this dimensionality has not been setup: dim=',dim
-       STOP 'in user_rhs'
+       CALL parallel_finalize; STOP 'in user_rhs'
     END IF
 
     !--Set operator on boundaries
@@ -543,6 +556,7 @@ CONTAINS
 
   ! find Jacobian of Right Hand Side of the problem
   FUNCTION user_Drhs (u, u_prev_timestep_loc, meth)
+    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
 	!u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
@@ -623,7 +637,7 @@ CONTAINS
        END DO
     ELSE
        PRINT *, 'this dimensionality has not been setup: dim=',dim
-       STOP 'in user_Drhs'
+       CALL parallel_finalize; STOP 'in user_Drhs'
     END IF
   END FUNCTION user_Drhs
 
@@ -632,6 +646,7 @@ CONTAINS
   ! Uses u_prev_timestep, which is global flat (1D ) array set in time_step_cn()
   !
   FUNCTION user_Drhs_diag (meth)
+    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (n) :: user_Drhs_diag
@@ -674,7 +689,7 @@ CONTAINS
        END DO
     ELSE
        PRINT *, 'this dimensionality has not been setup: dim=',dim
-       STOP 'in user_Drhs_diag'
+       CALL parallel_finalize; STOP 'in user_Drhs_diag'
     END IF
   END FUNCTION user_Drhs_diag
 
@@ -699,15 +714,21 @@ CONTAINS
     f = div(u(:,1:dim),nlocal,j_lev,meth+4)
     clip = 1
     scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
+    PRINT *, '===================================================================='
     PRINT *, 'in user_project before Linsolve:'
     PRINT *, 'scl_p=',scl_p
     PRINT *, 'MINMAX(f)=', MINVAL(f), MAXVAL(f)
+    PRINT *, 'MINMAX(p)=', MINVAL(p), MAXVAL(p)
+    PRINT *, 'MINMAX(dp)=', MINVAL(dp), MAXVAL(dp)
     !PAUSE 'in user_project'
 
-    dp = 0.0_pr
-
-    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
+    CALL Linsolve (dp, f, tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
     !    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)  !old without scaling
+    PRINT *, 'in user_project after Linsolve:'
+    PRINT *, 'MINMAX(p)=', MINVAL(p), MAXVAL(p)
+    PRINT *, 'MINMAX(dp)=', MINVAL(dp), MAXVAL(dp)
+    PRINT *, '===================================================================='
+
     u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth+2)
     p = p + dp/dt
   END SUBROUTINE user_project

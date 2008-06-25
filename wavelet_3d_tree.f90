@@ -29,9 +29,9 @@ MODULE wlt_trns_mod
   ! defined when nxyz is calculated, Needed because some complier do not support intrinsics in declarations
   INTEGER :: maxval_nxyz
   LOGICAL :: i_c_init    ! tell significant_wlt() to redefine xx if necessary
-
-  ! DEBUG:
-#define ADAPT_GRIDDEBUG
+  
+  ! in addition to debug_level, define ADAPT_GRIDDEBUG, INIT_DBDEBUG, or WEIGHTSDEBUG
+!!$#define ADAPT_GRIDDEBUG
 !!$#define INIT_DBDEBUG
 !!$#define WEIGHTSDEBUG
 
@@ -415,6 +415,11 @@ CONTAINS
        PRINT *,'    c_diff_fast() exit ===' !debug
     END IF
     
+    IF( debug_c_diff_fast>=2) THEN
+       PRINT *, 'in c_diff_fast before wlt_diff_DB'
+       CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
+    END IF
+
     IF( debug_c_diff_fast>=3) PAUSE
 
   END SUBROUTINE c_diff_fast
@@ -455,19 +460,19 @@ CONTAINS
        !----------------- Calculation of first derivative ---------------
        !
        IF(INT(ABS(ID)/10) == 1) THEN
-          CALL diff_diag_aux_DB ( du, Nwlt_lev(j,1), j, meth, meth, 1)
+          CALL diff_diag_aux_DB ( du, nlocal, j, meth, meth, 1) !Nwlt_lev(j,1)
        END IF
        !
        !----------------- Calculation of second derivative D^2 ---------------
        !
        IF(MOD(ID,10) == 1 .AND. ID > 0) THEN
-          CALL diff_diag_aux_DB ( d2u, Nwlt_lev(j,1), j, meth, meth, 2)
+          CALL diff_diag_aux_DB ( d2u, nlocal, j, meth, meth, 2) !Nwlt_lev(j,1)
        END IF
        !
        !----------------- Calculation of second derivative DD ---------------
        !
        IF(MOD(-ID,10) == 1 .AND. ID < 0) THEN
-          CALL diff_diag_aux_DB ( d2u, Nwlt_lev(j,1), j, meth, meth1, 3)
+          CALL diff_diag_aux_DB ( d2u, nlocal, j, meth, meth1, 3) !Nwlt_lev(j,1)
        END IF
 
     END DO
@@ -1508,6 +1513,7 @@ CONTAINS
 
   SUBROUTINE indices_tree (nwlt_old_l, nwlt_l, new_grid, j_lev_old, j_lev_a, j_mn_local, j_mx_local, ireg)
     USE precision
+    USE sizes             ! nwlt
     USE wlt_vars          ! dim
     USE user_case_db      ! max_dim, n_var_db
     USE util_vars
@@ -2126,7 +2132,7 @@ CONTAINS
        ZERO = 0
        dA = 0.0_pr
        i_k = 0
-       lxyz(:) = xyzlimits(2,:)-xyzlimits(1,:)
+       lxyz(1:dim) = xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
        i_p(0) = 1
        i_p_cube(0) = 1
        DO i=1,dim
@@ -2138,7 +2144,9 @@ CONTAINS
 #ifdef WEIGHTSDEBUG
        WRITE (DU,*) 'i_p=',i_p
 #endif
-       !first go through coarse levels and assign areas to coarse levels only
+       ! first go through coarse levels and assign areas to coarse levels only
+       ! (first level weights, dA and dA_level, do not require synchronization
+       !  in multiprocessor case)
        j = 1
        step = 2**(j_lev-j)
        DO wlt_type = MIN(j-1,1),2**dim-1
@@ -2181,22 +2189,23 @@ CONTAINS
           END DO
        END DO
        
-       jj = 1
-       DO wlt_type = MIN(jj-1,1),2**dim-1
+       DO wlt_type = MIN(j-1,1),2**dim-1
           DO face_type = 0, 3**dim - 1
-             DO j_df = jj, j_lev
-                DO ii = 1, indx_DB(j_df,wlt_type,face_type,jj)%length  
-                   i = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i
-                   iloc = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i + indx_DB(j,wlt_type,face_type,jj)%shift
+             DO j_df = j, j_lev
+                DO ii = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   i = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i
+                   iloc = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i + indx_DB(j,wlt_type,face_type,j)%shift
                    dA_level(iloc,j)=dA(i)
-!!$                      PRINT *, 'iloc,j,i,dA(i)',iloc,j,i,dA(i)
+
+#ifdef WEIGHTSDEBUG
+                   ixyz(1:dim) = INT(MOD(indx_DB(j_df,wlt_type,face_type,j)%p(ii)%ixyz-1,i_p(1:dim))/i_p(0:dim-1))
+                   WRITE (*,'(A,I3,A,I3,E12.5,2I3)') 'iloc=',iloc,', i,dA(i)=',i,dA(i),ixyz
+#endif
                 END DO
              END DO
           END DO
        END DO
        
-!!$       PRINT *, 'after level 1, dA_level = ', dA_level
-!!$       PRINT *, 'dA=',dA
        
        !--------------------------------------------------------------------------------
        !Use machinerey of reconstruction check procedure
@@ -2239,15 +2248,15 @@ CONTAINS
                       END DO
 #ifdef WEIGHTSDEBUG
                       WRITE (DU,'(A,I2,A,'//CHAR(ICHAR('0')+dim)//'I4,A,I3,A,E12.5)') &
-                           'j=',j,', ixyz=',ixyz*2**(j_mx-j_lev),', i=',i,', dA(i)=',dA(i)
+                           'j=',j,', ixyz=',ixyz*2**(j_mx-j_lev),', i=',i,', initial dA(i)=',dA(i)
 #endif
 
                       IF(dA(i) <= 0.0_pr) PRINT *, i,'after dA=',dA(i)
                       i_l(:) = MAX(ixyz(:)-step,ZERO(:,1))
                       i_h(:) = MIN(i_l(:)+step2,nxyz(:)) 
                       i_l(:) = MAX(i_h(:)-step2,ZERO(:,1))
-                      i_l(:) = (1-prd(:))*i_l(:) + prd(:)*( ixyz - step )
-                      i_h(:) = (1-prd(:))*i_h(:) + prd(:)*( ixyz + step )
+                      i_l(1:dim) = (1-prd(1:dim))*i_l(1:dim) + prd(1:dim)*( ixyz - step )
+                      i_h(1:dim) = (1-prd(1:dim))*i_h(1:dim) + prd(1:dim)*( ixyz + step )
                       i_l(:) = ixyz(:) + ( i_l(:) - ixyz(:) ) * wlt(:)
                       i_h(:) = ixyz(:) + ( i_h(:) - ixyz(:) ) * wlt(:)
                       !getting i based on location
@@ -2267,8 +2276,7 @@ CONTAINS
                             CALL DB_test_node (ixyz1(:), j_lev, c_pointer)
                             CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i1 )
 #ifdef WEIGHTSDEBUG
-!!$                            WRITE (DU,*) '   previous tmp_wgh=',dA(i1(1))
-!!$                            WRITE (DU,'(A,I3)') '    wrote locally to i1(1)=',i1(1)
+                            WRITE (DU,*) '   previous tmp_wgh=',dA(i1(1))
 #endif
                             IF (is_ok(c_pointer)) THEN ! normal behaviour of a local node
                                dA(i1(1)) = dA(i1(1)) - dA(i)/i_p_cube(dim)
@@ -2277,6 +2285,10 @@ CONTAINS
                                WRITE (*,'(A,'//CHAR(ICHAR('0')+dim)//'I3,A)') 'ixyz1=',ixyz1*2**(j_mx-j_lev),' -- node not present'
                                CALL parallel_finalize; STOP 'in weights'
                             END IF
+#ifdef WEIGHTSDEBUG
+                            WRITE (DU,'(A,I3,A,E12.5)') '    wrote locally to i1(1)=',i1(1),', dA=',dA(i1(1))
+#endif
+
                          ELSE                          ! node from another processor written to sig list
                             CALL DB_add_node (ixyz1(:), j_lev, ierr, c_pointer, idp(pos_adj), end_list)
                             CALL DB_get_function_by_pointer( c_pointer, nvarI_wgh, nvarI_wgh, tmp_wgh )
@@ -2294,6 +2306,103 @@ CONTAINS
                 END DO
              END DO
           END DO
+          
+          ! --------- dA has to be synchronized for multiprocessor case to ensure dA_level correctness after each level ---------
+#ifdef MULTIPROC
+          ! weights to be substracted from nodes of other processors stored in sig list at nvarI_wgh
+          ! count these nodes to inform the other processors (up to the current level j)
+          procbuffer(0:par_size-1) = 0
+          DO proc = 0, par_size-1
+             IF (proc.NE.par_rank) THEN
+                DO jj = 1, j
+                   DO wlt_type = MIN(jj-1,1),2**dim - 1
+                      DO face_type = 0, 3**dim - 1
+                         CALL DB_get_initial_type_level_node (proc,wlt_type,jj,face_type,ii,c_pointer,list_sig)
+                         IF(ii > 0) THEN
+                            DO WHILE (is_ok(c_pointer))
+                               procbuffer(proc) = procbuffer(proc) + 1
+#ifdef TREE_NODE_POINTER_STYLE_C
+                               CALL DB_get_next_type_level_node (proc,wlt_type,jj,face_type,c_pointer,c_pointer1,list_sig)
+                               c_pointer = c_pointer1  
+#elif defined TREE_NODE_POINTER_STYLE_F
+                               CALL DB_get_next_type_level_node (c_pointer)
+#endif                    
+                            END DO
+                         END IF
+                      END DO
+                   END DO
+                END DO
+             END IF
+          END DO
+          ! allocate space and write 1D global index and weights for nodes to send
+          size_node = SUM( procbuffer(0:par_size-1) )
+          ALLOCATE( nodebuffer(size_node) )
+          ALLOCATE( valuebuffer(size_node) )
+          i_p(0) = 1
+          DO jj=1,dim
+             i_p(jj) = i_p(jj-1)*(mxyz(jj)*2**(j_mx-1) + 1)
+          END DO
+          num = 0
+          DO proc = 0, par_size-1
+             IF (proc.NE.par_rank) THEN
+                DO jj = 1, j
+                   DO wlt_type = MIN(jj-1,1),2**dim - 1
+                      DO face_type = 0, 3**dim - 1
+                         CALL DB_get_initial_type_level_node (proc,wlt_type,jj,face_type,ii,c_pointer,list_sig)
+                         IF(ii > 0) THEN
+                            DO WHILE (is_ok(c_pointer))
+                               num = num + 1
+                               CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                               nodebuffer(num) = 1+SUM(ixyz(1:dim)*i_p(0:dim-1))
+!!$                               PRINT *, 'ixyz=',ixyz,'index=',nodebuffer(num)
+!!$                               PRINT *, 'back=', INT(MOD(nodebuffer(num)-1,i_p(1:dim))/i_p(0:dim-1))
+                               CALL DB_get_function_by_pointer ( c_pointer, nvarI_wgh, nvarI_wgh, valuebuffer(num) )
+#ifdef TREE_NODE_POINTER_STYLE_C
+                               CALL DB_get_next_type_level_node (proc,wlt_type,jj,face_type,c_pointer,c_pointer1,list_sig)
+                               c_pointer = c_pointer1  
+#elif defined TREE_NODE_POINTER_STYLE_F
+                               CALL DB_get_next_type_level_node (c_pointer)
+#endif                    
+                            END DO
+                         END IF
+                      END DO
+                   END DO
+                END DO
+             END IF
+          END DO
+!!$       PRINT *, 'proc',par_rank,'size=',num,'procbuffer=',procbuffer
+!!$       DO jj=1,num
+!!$          WRITE (*,'(A,2I4,A,E12.5)') &
+!!$               'nodebuffer=',INT(MOD(nodebuffer(jj)-1,i_p(1:dim))/i_p(0:dim-1)),', valuebuffer=',valuebuffer(jj)
+!!$       END DO
+          ! transfer the data
+          ! (nodebuffer_recv(:) and valuebuffer_recv(:) will be allocated inside)
+          CALL parallel_comm_wgh (nodebuffer, valuebuffer, procbuffer, num, &
+               nodebuffer_recv, valuebuffer_recv, num_recv)
+          ! write the obtained values
+!!$       PRINT *, 'proc',par_rank,'num_recv=',num_recv
+          DO i = 1, num_recv
+             ixyz(1:dim) = INT(MOD(nodebuffer_recv(i)-1,i_p(1:dim))/i_p(0:dim-1))
+             CALL DB_test_node ( ixyz, j_mx, c_pointer )
+             CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, ii )
+             IF (ii.NE.0) THEN
+!!$             PRINT *, 'adding',ixyz
+                dA(ii) = dA(ii) + valuebuffer_recv(i)
+             ELSE
+                PRINT *, 'proc=',par_rank,': node',ixyz, 'does not exist'
+                CALL parallel_finalize; STOP 1
+             END IF
+          END DO
+          ! clean the buffers
+          IF (num_recv.NE.0) DEALLOCATE( nodebuffer_recv, valuebuffer_recv)
+          DEALLOCATE( nodebuffer, valuebuffer)
+!!$       ! clean nodes marked as from other processors
+!!$       CALL DB_clean_other_proc_nodes
+          
+          ! nullify real entries on other processor nodes
+          CALL clean_DB(list_sig,.TRUE.,.FALSE.)
+#endif
+          ! ---------------------------------------------------------------------------------------------------------------------
 
           DO jj = 1, j
              DO wlt_type = MIN(jj-1,1),2**dim-1
@@ -2303,7 +2412,11 @@ CONTAINS
                          i = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i
                          iloc = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i + indx_DB(j,wlt_type,face_type,jj)%shift
                          dA_level(iloc,j)=dA(i)
-!!$                         PRINT *, 'iloc,j,i,dA(i)',iloc,j,i,dA(i)
+
+#ifdef WEIGHTSDEBUG
+                         ixyz(1:dim) = INT(MOD(indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%ixyz-1,i_p(1:dim))/i_p(0:dim-1))
+                         WRITE (*,'(A,3I3,E12.5,2I3)') 'iloc,j,i,dA(i)',iloc,j,i,dA(i),ixyz
+#endif
                       END DO
                    END DO
                 END DO
@@ -2312,126 +2425,7 @@ CONTAINS
           
        END DO
        
-       ! --- WARNING ---
-       ! it is quite similar to make_list_and_request()
-       ! so in future we may call that appropriately modified
-       ! subroutine instead of the following:
-#ifdef MULTIPROC
-       ! weights to be substracted from nodes of other processors stored in sig list at nvarI_wgh
-       ! count these nodes to inform the other processors
-       procbuffer(0:par_size-1) = 0
-       DO proc = 0, par_size-1
-          IF (proc.NE.par_rank) THEN
-             DO j = 1, j_lev
-                DO wlt_type = MIN(j-1,1),2**dim - 1
-                   DO face_type = 0, 3**dim - 1
-                      CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
-                      IF(ii > 0) THEN
-                         DO WHILE (is_ok(c_pointer))
-                            procbuffer(proc) = procbuffer(proc) + 1
-#ifdef TREE_NODE_POINTER_STYLE_C
-                            CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
-                            c_pointer = c_pointer1  
-#elif defined TREE_NODE_POINTER_STYLE_F
-                            CALL DB_get_next_type_level_node (c_pointer)
-#endif                    
-                         END DO
-                      END IF
-                   END DO
-                END DO
-             END DO
-          END IF
-       END DO
-       ! allocate space and write 1D global index and weights for nodes to send
-       size_node = SUM( procbuffer(0:par_size-1) )
-       ALLOCATE( nodebuffer(size_node) )
-       ALLOCATE( valuebuffer(size_node) )
-       i_p(0) = 1
-       DO j=1,dim
-          i_p(j) = i_p(j-1)*(mxyz(j)*2**(j_mx-1) + 1)
-       END DO
-!!$          PRINT *, 'i_p=',i_p
-       num = 0
-       DO proc = 0, par_size-1
-          IF (proc.NE.par_rank) THEN
-             DO j = 1, j_lev
-                DO wlt_type = MIN(j-1,1),2**dim - 1
-                   DO face_type = 0, 3**dim - 1
-                      CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
-                      IF(ii > 0) THEN
-                         DO WHILE (is_ok(c_pointer))
-                            num = num + 1
-                            CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
-                            nodebuffer(num) = 1+SUM(ixyz(1:dim)*i_p(0:dim-1))
-!!$                               PRINT *, 'ixyz=',ixyz,'index=',nodebuffer(num)
-!!$                               PRINT *, 'back=', INT(MOD(nodebuffer(num)-1,i_p(1:dim))/i_p(0:dim-1))
-                            CALL DB_get_function_by_pointer ( c_pointer, nvarI_wgh, nvarI_wgh, valuebuffer(num) )
-#ifdef TREE_NODE_POINTER_STYLE_C
-                            CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
-                            c_pointer = c_pointer1  
-#elif defined TREE_NODE_POINTER_STYLE_F
-                            CALL DB_get_next_type_level_node (c_pointer)
-#endif                    
-                         END DO
-                      END IF
-                   END DO
-                END DO
-             END DO
-          END IF
-       END DO
-!!$       PRINT *, 'proc',par_rank,'size=',num,'procbuffer=',procbuffer
-!!$       DO j=1,num
-!!$          WRITE (*,'(A,2I4,A,E12.5)') &
-!!$               'nodebuffer=',INT(MOD(nodebuffer(j)-1,i_p(1:dim))/i_p(0:dim-1)),', valuebuffer=',valuebuffer(j)
-!!$       END DO
-       ! transfer the data
-       ! (nodebuffer_recv(:) and valuebuffer_recv(:) will be allocated inside)
-       CALL parallel_comm_wgh (nodebuffer, valuebuffer, procbuffer, num, &
-            nodebuffer_recv, valuebuffer_recv, num_recv)
-       ! write the obtained values
-!!$       PRINT *, 'proc',par_rank,'num_recv=',num_recv
-       DO i = 1, num_recv
-          ixyz(1:dim) = INT(MOD(nodebuffer_recv(i)-1,i_p(1:dim))/i_p(0:dim-1))
-          CALL DB_test_node ( ixyz, j_mx, c_pointer )
-          CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, ii )
-          IF (ii.NE.0) THEN
-!!$             PRINT *, 'adding',ixyz
-             dA(ii) = dA(ii) + valuebuffer_recv(i)
-          ELSE
-             PRINT *, 'proc=',par_rank,': node',ixyz, 'does not exist'
-             CALL parallel_finalize; STOP 1
-          END IF
-       END DO
-       ! clean the buffers
-       IF (num_recv.NE.0) DEALLOCATE( nodebuffer_recv, valuebuffer_recv)
-       DEALLOCATE( nodebuffer, valuebuffer)
-!!$       ! clean nodes marked as from other processors
-!!$       CALL DB_clean_other_proc_nodes
-#endif
        
-       
-!!$       !----------------- Calculate integration weights by level ----------------------
-!!$       DO j = 1,j_lev
-!!$          DO jj = 1, j
-!!$             DO wlt_type = MIN(jj-1,1),2**dim-1
-!!$                DO face_type = 0, 3**dim - 1
-!!$                   DO j_df = jj, j_lev
-!!$                      DO ii = 1, indx_DB(j_df,wlt_type,face_type,jj)%length  
-!!$                         i = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i
-!!$                         iloc = indx_DB(j_df,wlt_type,face_type,jj)%p(ii)%i + indx_DB(j,wlt_type,face_type,jj)%shift
-!!$                         dA_level(iloc,j)=dA(i)
-!!$                         PRINT *, 'iloc,j,i,dA(i)',iloc,j,i,dA(i)
-!!$                      END DO
-!!$                   END DO
-!!$                END DO
-!!$             END DO
-!!$          END DO
-!!$       END DO
-       
-#ifdef MULTIPROC
-       ! nullify real entries on other processor nodes
-       CALL clean_DB(list_sig,.TRUE.,.FALSE.)
-#endif
        !==========================================================================================
     END IF !IF( Scale_Meth == 1 .OR. Scale_Meth == 2 ) THEN
     !=============================================================================================

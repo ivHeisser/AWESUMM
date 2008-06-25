@@ -1,4 +1,3 @@
-!note that this module still usel lv_intrnl and lv_bnd
 MODULE io_3D
   USE precision
   IMPLICIT NONE
@@ -16,6 +15,7 @@ MODULE io_3D
 
 
   PRIVATE :: open_file_aux,           &  ! add "XXXX.res" to the generic filename
+       assign_string_to_string,       &  ! assign string='some_string' with checking
        read_solution_aux_0,           &  ! obsolete 01/31/2007 format, do NOT edit, for backward compatibility only
        read_solution_aux_1,           &  ! 02/01/2007 format
        read_solution_dim_aux_0,       &  ! obsolete 01/31/2007 format, do NOT edit, for backward compatibility only
@@ -26,7 +26,8 @@ MODULE io_3D
        serious_warning_message,       &  ! warning if the format is obsolete
        set_default_types,             &  ! find the storage size of default integer and real
        set_zero_n_updt_for_multiproc
-
+  
+  LOGICAL, PRIVATE, PARAMETER :: ok_to_pause = .FALSE.   ! turn on/off pauses inside io_3D module
 
   INTEGER, PRIVATE :: i_default                          ! default INTEGER for RES_READ/WRITE
   REAL(pr), PRIVATE :: r_default                         ! default REAL for RES_READ/WRITE
@@ -351,7 +352,7 @@ CONTAINS
   ! a stand-alone application to read exactly what is inside .res file,
   ! without making assumptions if it is a restart or initial condition.
   ! In a stand alone application we don't care, we need exact data.
-  SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars, VERB, EXACT )
+  SUBROUTINE  read_solution( scl, do_restart, filename, do_read_all_vars, VERB, EXACT, TEST )
     USE PRECISION   ! (pr)
     USE pde         ! u_variable_names
     USE io_3D_vars  ! IC_restart
@@ -363,9 +364,10 @@ CONTAINS
     LOGICAL   , INTENT (IN) :: do_read_all_vars   ! if true read all vars
     INTEGER, INTENT(IN), OPTIONAL :: VERB         ! verbouse reading
     LOGICAL, INTENT(IN), OPTIONAL :: EXACT        ! write without any assumptions
+    LOGICAL, INTENT(IN), OPTIONAL :: TEST         ! test values for saneness
     INTEGER :: verb_level,                      & ! 0, 1, 2
          len_uvars, ierr
-    LOGICAL :: do_exact, read_all_vars    
+    LOGICAL :: do_exact, read_all_vars, test_sane
     
     
     !============== GENERAL SECTION BEGIN =========================================================
@@ -374,6 +376,8 @@ CONTAINS
     do_exact = .FALSE.                        ! default - allow assumptions while reading
     IF (PRESENT(EXACT)) do_exact = EXACT
     read_all_vars = do_read_all_vars          ! default - pass flags as they are
+    test_sane = .FALSE.
+    IF (PRESENT(TEST)) test_sane = TEST       ! default - do not test values for being sane
 
     IF (do_exact) THEN
        IF (ALLOCATED(u_variable_names)) DEALLOCATE (u_variable_names)  ! no assumptions
@@ -411,7 +415,7 @@ CONTAINS
     !============== GENERAL SECTION END ===========================================================
 
     ! try reading in 02/01/2007 .res endian independent format
-    CALL read_solution_aux_1( scl, filename, read_all_vars, len_uvars, ierr, verb_level, do_exact )
+    CALL read_solution_aux_1( scl, filename, read_all_vars, len_uvars, ierr, verb_level, do_exact, test_sane )
     IF (ierr.EQ.0 ) &
          RETURN
 
@@ -444,7 +448,7 @@ CONTAINS
   ! without making assumptions if it is a restart or initial condition.
   ! In a stand alone application we don't care, we need exact data.
   !===============================================================
-  SUBROUTINE read_solution_aux_1( scl, filename, do_read_all_vars, len_uvars, ierr, verb, exact )
+  SUBROUTINE read_solution_aux_1( scl, filename, do_read_all_vars, len_uvars, ierr, verb, exact, test_sane )
     USE PRECISION
     USE pde                ! n_var, it, iwrite, dt
     USE sizes
@@ -462,13 +466,14 @@ CONTAINS
     INTEGER, INTENT(OUT) :: ierr                 ! number of errors
     INTEGER, INTENT(IN) :: verb                  ! verbouse reading (0,1,2)
     LOGICAL, INTENT(IN) :: exact                 ! read without assumptions
+    LOGICAL, INTENT(IN) :: test_sane             ! test values for saneness
     INTEGER (4) :: ierr_4, num_4
     CHARACTER (LEN=2) :: it_2, rt_2                               ! default types for RES_READ
     CHARACTER (LEN=VERSION_STRING_LENGTH) :: version_string       ! I/O version in .res file
     INTEGER   :: n_wlt_fmly_tmp, j_mn_read, j_mx_read,    &
          n_var_rst_file, n_integrated_tmp, mxyz_tmp(1:3), &
          j, j_df, wlt_type, face_type, card_n_var_save,   &
-         save_vort, idim, ie, ie2, u_slot, num_found, i
+         save_vort, idim, ie, ie2, u_slot, num_found, i, ii
     REAL (pr) :: dt_tmp
     REAL (pr), DIMENSION(:), ALLOCATABLE   :: u_dummy
     LOGICAL :: done, found, ie_found(1:n_var)
@@ -773,7 +778,9 @@ CONTAINS
        DO wlt_type = MIN(j-1,1),2**dim-1
           DO face_type = 0, 3**dim - 1
              DO j_df = j, j_lev
+
                 CALL RES_READ( it_2, indx_DB(j_df,wlt_type,face_type,j)%length, 1_4 )
+
                 IF( indx_DB(j_df,wlt_type,face_type,j)%length  /= indx_DB(j_df,wlt_type,face_type,j)%real_length ) THEN
                    ! eventually make smarter allocation algorithm, so 
                    ! if the size is bigger, increasie it by 25% and if smaller than 50% decrease by 25%
@@ -797,6 +804,25 @@ CONTAINS
        END DO
     END DO
 
+!!$    IF (test_sane) THEN
+!!$       ii = PRODUCT(nxyz(1:dim)) ! max possible %ixyz, and nwlt is max possible for %i
+!!$       DO j = 1, j_lev
+!!$          DO wlt_type = MIN(j-1,1),2**dim-1
+!!$             DO face_type = 0, 3**dim - 1
+!!$                DO j_df = j, j_lev
+!!$                   DO i=1,indx_DB(j_df,wlt_type,face_type,j)%length
+!!$
+!!$                      num_4 = indx_DB(j_df,wlt_type,face_type,j)%length
+!!$                      CALL RES_READ( it_2, indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%i,    num_4 )
+!!$                      CALL RES_READ( it_2, indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%ixyz, num_4 )
+!!$
+!!$
+!!$                   END DO
+!!$                END DO
+!!$             END DO
+!!$          END DO
+!!$       END DO
+!!$    END IF
 
     !read the scl array for this time step
     ALLOCATE ( scl_rst_file(1:n_var_rst_file))  ! 04/03/2006: Oleg's change
@@ -1254,9 +1280,11 @@ CONTAINS
     call input_real_vector ('coord_max',xyzlimits(2,:),dim,'stop', &
          '  XMAX, YMAX, ZMAX, etc')
 
-    call input_real_vector ('coord_zone_min',xyzzone(1,:),dim,'stop', &
+    xyzzone(1,:) = -1.0e12 ! default zone outside of which only j_mn points are kept
+    xyzzone(2,:) =  1.0e12
+    call input_real_vector ('coord_zone_min',xyzzone(1,:),dim,'default', &
          '  XMINzone, etc, Resolution is fized OUTSIDE the zone.')
-    call input_real_vector ('coord_zone_max',xyzzone(2,:),dim,'stop', &
+    call input_real_vector ('coord_zone_max',xyzzone(2,:),dim,'default', &
          '  XMAXzone, etc, Resolution is fized OUTSIDE the zone.')
 
     call input_real ('eps_init',eps_init,'stop', &
@@ -1453,7 +1481,8 @@ CONTAINS
     call input_logical ('tol_gmres_stop_if_larger',tol_gmres_stop_if_larger,'stop', &
          ' If true stop iterating in gmres solver if error of last iteration was smaller ')  
 
-    call input_logical ('wlog',wlog,'stop', &
+    wlog = .FALSE.
+    call input_logical ('wlog',wlog,'default', &
          ' wlog: If T log wavelet stats')
 
     diagnostics_elliptic = .FALSE.  !default
@@ -1567,12 +1596,13 @@ CONTAINS
     call input_integer ('hypermodel',hypermodel,'default', &
          ' hypermodel  !0=no module, >0 uses hyperbolic module')
  
-    !*********************************************************************************
-    !                       unused variables 
-    !*********************************************************************************
     imask_obstacle = .FALSE.
     call input_logical ('obstacle',imask_obstacle,'default', &
        ' imask_obstacle! TRUE - there is an obstacle defined')
+
+    stationary_obstacle = .TRUE.
+    call input_logical ('stationary_obstacle',stationary_obstacle,'default', &
+       ' stationary_obstacle! TRUE - if obstacle does not move and does not deform in time')
 
     read_geometry = .FALSE.
     call input_logical ('read_geometry',read_geometry,'default', &
@@ -1580,6 +1610,10 @@ CONTAINS
 
     IF(read_geometry) &
 	   call input_string ('file_geom',file_geom,'stop',' file_geom! geometry file name in local directory geometry')
+
+    !*********************************************************************************
+    !                       unused variables 
+    !*********************************************************************************
 
 !!$ 
 !!$  call input_real ('u0',u0,'stop', &
@@ -1727,8 +1761,9 @@ CONTAINS
     file_dfwlt = 'results/df'//TRIM(file_gen)
     file_nwlt  = 'results/n'//TRIM(file_gen)
     file_conv  = 'results/conv'//TRIM(file_gen)
+    file_name_drag = 'results/'//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_drag'
     file_name_log = 'results/'//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_log'
-
+    
     ! set eps to eps init to begin with
     eps = eps_init
 
@@ -2012,11 +2047,33 @@ CONTAINS
     IF (isec == 1) THEN
        write(it_string,'(I4.4)') it
        file_out = TRIM(ADJUSTL(filename))//it_string//TRIM(par_rank_str)//'.res'
+!!$       CALL assign_string_to_string (file_out, TRIM(ADJUSTL(filename))//it_string//TRIM(par_rank_str)//'.res', &
+!!$            'generic file name')
     ELSE IF(isec == 0) THEN
        file_out = TRIM(ADJUSTL(filename))//'.res'
+!!$       CALL assign_string_to_string (file_out, TRIM(ADJUSTL(filename))//'.res', 'generic file name')
     END IF
-  END SUBROUTINE open_file_aux
 
+  END SUBROUTINE open_file_aux
+  
+  !--------------------------------------------------------------------------------------------
+  ! PRIVATE
+  ! assign L_STR = R_STR with boundary checking and print error message regarding ERR_STR
+  SUBROUTINE assign_string_to_string (l_str,r_str,err_str)
+    USE parallel
+    CHARACTER (LEN=*), INTENT (IN) :: r_str, err_str
+    CHARACTER (LEN=*), INTENT (INOUT) :: l_str
+    
+    IF (LEN(l_str).GE.LEN(r_str)) THEN
+       l_str = r_str
+    ELSE
+       WRITE (*,'(4A,2(A,I4))') ' ', err_str,' is too long: writing "', TRIM(r_str), &
+            ' of length ', LEN(TRIM(r_str)), &
+            ' into a string of length ', LEN(l_str)
+       CALL parallel_finalize; STOP 1
+    END IF
+    
+  END SUBROUTINE assign_string_to_string
 
   !--------------------------------------------------------------------------------------------
   ! PRIVATE
@@ -2032,9 +2089,6 @@ CONTAINS
     WRITE (*,*) '*******************************************************'
     WRITE (*,*) '*******************************************************'
     WRITE (*,*) ' '
-    !WRITE (*,*) 'When finished, PRESS ENTER'
-    !WRITE (*,*) ' '
-    !PAUSE
   END SUBROUTINE serious_warning_message
 
 
@@ -2628,11 +2682,10 @@ CONTAINS
           END IF
           PRINT *,' '
        END IF
-!!$       IF (par_rank.NE.0) THEN
-!!$          CALL parallel_finalize; STOP
-!!$       END IF
-       PRINT *,'   This pause is really necessary for parallel code development !'
-       PAUSE
+       IF (ok_to_pause) THEN
+          PRINT *,'   This pause is really necessary for parallel code development !'
+          PAUSE
+       END IF
     END IF
 #endif
   END SUBROUTINE set_zero_n_updt_for_multiproc
