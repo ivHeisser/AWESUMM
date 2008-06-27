@@ -894,9 +894,13 @@ CONTAINS
 !PRINT *, 'HERE3333'
        user_Drhs_diag(1:ng) = 0.0_pr
 
-       user_Drhs_diag(ng+1:2*ng) = -2.0_pr*u_prev(:, 2)/u_prev(:, 1)*du_diag(:, 1) + (1.0_pr/Re)*(d2u_diag(:, 1)+d2u_diag(:, 2))-u_prev(:, 3)/u_prev(:, 1)*du_diag(:, 2) !+ (1.0_pr/Re)*u_prev(:,1)*(d2u_diag(:, 1)+d2u_diag(:, 2))-u_prev(:, 3)/u_prev(:, 1)*du_diag(:, 2) 
+       user_Drhs_diag(ng+1:2*ng) = -2.0_pr*u_prev(:, 2)/u_prev(:, 1)*du_diag(:, 1) &
+! + (1.0_pr/Re)*(d2u_diag(:, 1)+d2u_diag(:, 2))-u_prev(:, 3)/u_prev(:, 1)*du_diag(:, 2) 
++ (1.0_pr/Re)*u_prev(:,1)*(d2u_diag(:, 1)+d2u_diag(:, 2))-u_prev(:, 3)/u_prev(:, 1)*du_diag(:, 2) 
 
-       user_Drhs_diag(2*ng+1:3*ng) = -u_prev(:, 2)/u_prev(:, 1)*du_diag(:, 1) + (1.0_pr/Re)*(d2u_diag(:, 1)+d2u_diag(:, 2)) -2.0_pr*u_prev(:, 3)/u_prev(:, 1)*du_diag(:, 2) !+ (1.0_pr/Re)*u_prev(:,1)*(d2u_diag(:, 1)+d2u_diag(:, 2)) -2.0_pr*u_prev(:, 3)/u_prev(:, 1)*du_diag(:, 2) 
+       user_Drhs_diag(2*ng+1:3*ng) = -u_prev(:, 2)/u_prev(:, 1)*du_diag(:, 1)&
+!+ (1.0_pr/Re)*(d2u_diag(:, 1)+d2u_diag(:, 2)) -2.0_pr*u_prev(:, 3)/u_prev(:, 1)*du_diag(:, 2) 
++ (1.0_pr/Re)*u_prev(:,1)*(d2u_diag(:, 1)+d2u_diag(:, 2)) -2.0_pr*u_prev(:, 3)/u_prev(:, 1)*du_diag(:, 2) 
 
     IF(imask_obstacle) THEN
        DO ie = 2, dim+1
