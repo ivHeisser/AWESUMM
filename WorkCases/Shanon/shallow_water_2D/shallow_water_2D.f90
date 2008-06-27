@@ -528,17 +528,17 @@ CONTAINS
     !
     !--Form right hand side of Euler Equations
     !
-       F(:,1) = u_integrated(:,1)! eta !redundunt definition for convinience
-       F(:,2) = u_integrated(:,2)/u_integrated(:,1) ! u
-       F(:,3) = u_integrated(:,3)/u_integrated(:,1) ! v
+    F(:,1) = u_integrated(:,1)! eta !redundunt definition for convinience
+    F(:,2) = u_integrated(:,2)/u_integrated(:,1) ! u
+    F(:,3) = u_integrated(:,3)/u_integrated(:,1) ! v
     user_rhs = 0.0_pr
 
     G=0.0_pr
+    CALL c_diff_fast(F, du, d2u, j_lev, ng, meth, 11, dim+1, 1, dim+1) ! du(i,:,k)=dF_ij/dx_k
     DO j = 1, dim
-       CALL c_diff_fast(F, du, d2u, j_lev, ng, meth, 11, dim+1, 1, dim+1) ! du(i,:,k)=dF_ij/dx_k
        G(:, 1, j) = -u_integrated(:, j+1)
-       G(:, 2, j) = -u_integrated(:, 2)*F(:,j+1) !+ (1.0_pr/Re)*F(:,1)*du(2, :, j)
-       G(:, 3, j) = -u_integrated(:, 3)*F(:,j+1) !+ (1.0_pr/Re)*F(:,1)*du(3, :, j)
+       G(:, 2, j) = -u_integrated(:, 2)*F(:,j+1) + (1.0_pr/Re)*F(:,1)*du(2, :, j)
+       G(:, 3, j) = -u_integrated(:, 3)*F(:,j+1) + (1.0_pr/Re)*F(:,1)*du(3, :, j)
     END DO
 
     G(:, 2, 1) = G(:, 2, 1) - u_integrated(:,1)**2
@@ -553,8 +553,8 @@ CONTAINS
        IF(imask_obstacle) THEN
           user_rhs(shift(1)+1:shift(1)+ng) = user_rhs(shift(1)+1:shift(1)+ng) + du2(1,:,j)*(1.0_pr/porosity_pen-1.0_pr)*penal
        END IF
-       user_rhs(shift(2)+1:shift(2)+ng) = user_rhs(shift(2)+1:shift(2)+ng) + du2(2,:,j) + (1.0_pr/Re)*d2u(2, :, j)
-       user_rhs(shift(3)+1:shift(3)+ng) = user_rhs(shift(3)+1:shift(3)+ng) + du2(3,:,j) + (1.0_pr/Re)*d2u(3, :, j)
+       user_rhs(shift(2)+1:shift(2)+ng) = user_rhs(shift(2)+1:shift(2)+ng) + du2(2,:,j) !+ (1.0_pr/Re)*d2u(2, :, j)
+       user_rhs(shift(3)+1:shift(3)+ng) = user_rhs(shift(3)+1:shift(3)+ng) + du2(3,:,j) !+ (1.0_pr/Re)*d2u(3, :, j)
     END DO
     !FORCING
     user_rhs(shift(2)+1:shift(2)+ng) = user_rhs(shift(2)+1:shift(2)+ng) &            !RHS of du/dt
@@ -651,7 +651,7 @@ CONTAINS
     !
     REAL (pr), DIMENSION (ng) :: scalar
     REAL (pr) :: delta = 1.0e-4_pr
-    REAL (pr), DIMENSION (2,ng,dim) :: du_FG, d2u_FG, d2u_FG_1
+    REAL (pr), DIMENSION (2,ng,dim) :: du_G, d2u_G, du_F, d2u_F
     REAL (pr), DIMENSION (dim+1,ng,dim) :: du, d2u
      REAL (pr), DIMENSION (ng,2,dim) :: G, F
 !    REAL (pr), DIMENSION (ng,dim) :: G_temp
@@ -678,10 +678,12 @@ CONTAINS
        F(:,2, j) = u_prev(:, j+1)/u_prev(:,1)
     END DO
 
+  
+
     DO j = 1, dim
-    CALL c_diff_fast(F(:,:,j), du_FG, d2u_FG, j_lev, ng, meth, 11, dim, 1, dim) 
-       G(:,1,j) = -2.0_pr*u_prime(:,j+1)*u_prev(:, j+1)/u_prev(:,1)+u_prev(:, j+1)**2*u_prime(:,1)/u_prev(:,1)**2 - 2.0_pr*u_prime(:,1)*u_prev(:,1)!+(1.0_pr/Re)*(u_prev(:,1)*du_FG(1, :, j)+u_prime(:,1)*du_FG(2, :, j))
-       G(:,2,j) = -u_prime(:, 2)*u_prev(:, 3)/u_prev(:, 1) - u_prev(:, 2)*u_prime(:, 3)/u_prev(:,1) + u_prev(:, 2)*u_prev(:, 3)*u_prime(:,1)/u_prev(:, 1)**2!+(1.0_pr/Re)*(u_prev(:,1)*du_FG(1, :, 3-j)+u_prime(:,1)*du_FG(2, :, 3-j))
+       CALL c_diff_fast(F(:,:,j), du_F, d2u_F, j_lev, ng, meth, 10, dim, 1, dim) 
+       G(:,1,j) = -2.0_pr*u_prime(:,j+1)*u_prev(:, j+1)/u_prev(:,1)+u_prev(:, j+1)**2*u_prime(:,1)/u_prev(:,1)**2 - 2.0_pr*u_prime(:,1)*u_prev(:,1)+(1.0_pr/Re)*(u_prev(:,1)*du_F(1, :, j)+u_prime(:,1)*du_F(2, :, j))
+       G(:,2,j) = -u_prime(:, 2)*u_prev(:, 3)/u_prev(:, 1) - u_prev(:, 2)*u_prime(:, 3)/u_prev(:,1) + u_prev(:, 2)*u_prev(:, 3)*u_prime(:,1)/u_prev(:, 1)**2+(1.0_pr/Re)*(u_prev(:,1)*du_F(1, :, 3-j)+u_prime(:,1)*du_F(2, :, 3-j))
     END DO
 
     user_Drhs = 0.0_pr
@@ -690,7 +692,7 @@ CONTAINS
 
  
     CALL c_diff_fast(u_prime, du, d2u, j_lev, ng, meth, 10, dim+1, 1, dim+1)
-    CALL c_diff_fast(G(:,:,1), du_FG, d2u_FG_1, j_lev, ng, meth, 10, dim, 1, dim) 
+    CALL c_diff_fast(G(:,:,1), du_G, d2u_G, j_lev, ng, meth, 10, dim, 1, dim) 
     
 
     user_Drhs(shift(1)+1:shift(1)+ng) = -(du(2, :, 1)+du(3, :, 2))
@@ -699,11 +701,14 @@ CONTAINS
        user_Drhs(shift(1)+1:shift(1)+ng) = user_Drhs(shift(1)+1:shift(1)+ng) -(du(2, :, 1)+du(3, :, 2))*(1.0_pr/porosity_pen-1.0_pr)*penal 
     END IF
 
-    user_Drhs(shift(2)+1:shift(2)+ng) = du_FG(1, :, 1) + du_FG(2, :, 2)+(1.0_pr/Re)*(d2u_FG(1, :, j)+d2u_FG(2, :, j))
-    CALL c_diff_fast(G(:,:,2), du_FG, d2u_FG, j_lev, ng, meth, 10, dim, 1, dim) 
-!    CALL c_diff_fast(G_temp(:,2), du_G_temp, d2u_G_temp, j_lev, ng, meth, 01, 1, 1, 1) 
-    user_Drhs(shift(3)+1:shift(3)+ng) = du_FG(2, :, 1) + du_FG(1, :, 2) +(1.0_pr/Re)*(d2u_FG(1, :, 3-j)+d2u_FG(2, :, 3-j))
-    !FORCING
+
+!   CALL c_diff_fast(F(:,:,1), du_F, d2u_F, j_lev, ng, meth, 01, dim, 1, dim) 
+    user_Drhs(shift(2)+1:shift(2)+ng) = du_G(1, :, 1) + du_G(2, :, 2)!+(1.0_pr/Re)*(d2u_F(1, :, 1)+d2u_F(2, :, 1)+d2u_F(1, :, 2)+d2u_F(2, :, 2))
+    CALL c_diff_fast(G(:,:,2), du_G, d2u_G, j_lev, ng, meth, 10, dim, 1, dim) 
+
+
+!    CALL c_diff_fast(F(:,:,2), du_F, d2u_F, j_lev, ng, meth, 01, dim, 1, dim) 
+    user_Drhs(shift(3)+1:shift(3)+ng) = du_G(2, :, 1) + du_G(1, :, 2) !+(1.0_pr/Re)*(d2u_F(1, :, 1)+d2u_F(2, :, 1)+d2u_F(1, :, 2)+d2u_F(2, :, 2))    !FORCING
     user_Drhs(shift(2)+1:shift(2)+ng) = user_Drhs(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
                                      + alpha*(1.0_pr+beta*x(:,2))*u_prime(:,3) &  ! -alpha*f*v
                                      + Af*u_prime(:, 1)*cos(2.0_pr*pi*x(:,2))          ! + Fx
