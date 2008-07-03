@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'shallow_water_2d_diffusionterm.'
+file_gen = 'shallow_water_2d_dg.'
 dimension = 2		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
 IC_restart_station  = 0            #  ICrestart_station, after restart the next station number to use
@@ -122,7 +122,7 @@ Pressure_force = 0,0,0		#  Pressure forcing term in x-dr
 
 SGS_model = 0             	#  SGS model, 0=none, 1- fixed parameter Smagorinski
 
-Re    = 1.0000000e+02    #  Re: Reynolds Number
+Re    = 0.2000000e+03    #  Re: Reynolds Number
 Fr    = 0.1111111e+00    #  Fr: Froude Number
 Af    = 4.0000000e-03    #  Af: amplitude of double-gyre forcing
 alpha = 0.100000e-00    #  1/R0: Rossby Number
@@ -142,7 +142,7 @@ max_wall_type = 1,1,0	#  XMAX, YMAX, ZMAX - 1:reflecting wall, 0: evolutionary
 obstacle = T              	# imask !TRUE  - there is an obstacle defined
 x01_pen=-0.5
 x02_pen=0.5
-delta_pen=1.0e-5
+delta_pen=1.0e-2
 delta_penF = 1.0e-1
 eta_pen=1.0e-2
 porosity_pen=1.0e-2

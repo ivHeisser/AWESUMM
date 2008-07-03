@@ -256,8 +256,8 @@ CONTAINS
 !    PAUSE
 
        u = 0.0_pr
-       u(:,n_var_eta) = 1.0_pr+0.1_pr*exp(-x(:,1)**2/0.001_pr)                !Use for reflecting wave case
-!       u(:,n_var_eta) = 1.0_pr
+!       u(:,n_var_eta) = 1.0_pr+0.1_pr*exp(-x(:,1)**2/0.001_pr)                !Use for reflecting wave case
+       u(:,n_var_eta) = 1.0_pr
        u(:,n_var_Ux:n_var_Uy) = 1.0e-10_pr
        u(:,n_var_Fx) = Af*cos(2.0_pr*pi*x(:,2)) ! dummy variable
        !u(:,n_var_mask) = 1.0_pr
@@ -576,7 +576,11 @@ CONTAINS
 
     IF(imask_obstacle) THEN
        user_rhs(shift(2)+1:shift(2)+ng) = user_rhs(shift(2)+1:shift(2)+ng) &            !RHS of du/dt
-                                     - Af*F(:,1)*cos(2.0_pr*pi*x(:,2))*penal_force           ! - Fx*penal
+                                     - Af*F(:,1)*cos(2.0_pr*pi*x(:,2))*penal_force &           ! - Fx*penal
+                                     - (alpha)*(1.0_pr+beta*x(:,2))*u_integrated(:,3)*penal_force  ! +alpha*eta*f*v
+
+    user_rhs(shift(3)+1:shift(3)+ng) = user_rhs(shift(3)+1:shift(3)+ng) &           !RHS of dv/dt
+                                     +(alpha)*(1.0_pr+beta*x(:,2))*u_integrated(:,2)*penal_force  ! -alpha*eta*f*u
 
        DO ie = 2, dim+1
           user_rhs(shift(ie)+1:shift(ie)+ng) = user_rhs(shift(ie)+1:shift(ie)+ng) &
@@ -727,8 +731,11 @@ CONTAINS
 !PAUSE
     IF(imask_obstacle) THEN
        user_Drhs(shift(2)+1:shift(2)+ng) = user_Drhs(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
-                                     - Af*u_prime(:, 1)*cos(2.0_pr*pi*x(:,2))*penal_force           ! - Fx*penal
+                                     - Af*u_prime(:, 1)*cos(2.0_pr*pi*x(:,2))*penal_force&           ! - Fx*penal
+                                     - alpha*(1.0_pr+beta*x(:,2))*u_prime(:,3)*penal_force   ! -alpha*f*v
 
+    user_Drhs(shift(3)+1:shift(3)+ng) = user_Drhs(shift(3)+1:shift(3)+ng) &           !RHS of dv/dt
+                                     + alpha*(1.0_pr+beta*x(:,2))*u_prime(:,2)*penal_force  ! +alpha*f*u
        DO ie = 2, dim+1
           user_Drhs(shift(ie)+1:shift(ie)+ng) = user_Drhs(shift(ie)+1:shift(ie)+ng) &
                                      -(penal/eta_pen)*(u_prime(:, ie)/u_prev(:,1)-u_prev(:, ie)*u_prime(:, 1)/u_prev(:,1)**2)            ! Penalization

@@ -1,6 +1,6 @@
 %function out = showme3D(fileName, figType, plotType, varName, time)
 function showme3DNEW(file, iter)
-close all
+ close all
 local_dir = pwd
 if isunix
     pl = '/'
@@ -98,7 +98,7 @@ j_range = [j_min, j_max];
   v=etav./eta;
 
 %close all
-space=10;
+space=20;
 cntnum=100;
 scrsz = get(0,'ScreenSize')
 %figure('Position',[1 scrsz(4)/2 scrsz(3)/4 scrsz(4)/2])
