@@ -111,7 +111,7 @@ if( strcmp(fig_type , 'coeff') )
   
   fprintf('time = %12.8f\n', time); % 6/7/07 addition
   
-  figure(fignum)
+  %figure(fignum)
   if(dim == 3 )
     plotdim = 3;
     for zslice = 1:nz

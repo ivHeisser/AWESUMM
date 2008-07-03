@@ -16,4 +16,4 @@ cd(local_dir)
 
 line_clr = 'r';
 GEOMETRY_PLOT_TYPE = 1 %0 - only points inside, 1 - contour and points inside
-threedimenin('clean_airfoil',GEOMETRY_PLOT_TYPE)
+threedimenin('simp',GEOMETRY_PLOT_TYPE)

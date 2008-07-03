@@ -36,10 +36,10 @@ PROGRAM main
   file_name = TRIM(geometry_name)
   PRINT*,'Using input file:', TRIM(file_name)
   count = 0
-  xmin = -0.8
-  xmax =  0.8
-  ymin = -0.25
-  ymax =  0.25
+  xmin = -0.0
+  xmax =  0.6
+  ymin = -0.0
+  ymax =  0.6
   zmin = -0.25
   zmax =  0.25
   nx   =  16

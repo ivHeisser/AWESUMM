@@ -1718,7 +1718,8 @@ CONTAINS
     nwlt_intrnl = Nwlt_lev(j_lev,0)
     nwlt_bnd = nwlt_l - Nwlt_lev(j_lev,0)
 
-    IF (debug_force_wrk_wlt_order .AND. ireg /= -1 .AND. par_size.EQ.1) THEN
+    !* IMPORTANT - works only prd(1:dim)=1, does not reorder if at least one direction is non-periodic
+    IF (debug_force_wrk_wlt_order .AND. MINVAL(prd(1:dim)) == 1 .AND. ireg /= -1 .AND. par_size.EQ.1) THEN
        PRINT *, '-------------------------------------------------------'
        PRINT *, 'WARNING: for testing only'
        PRINT *, '( db_tree wavelet ordering set similar to db_wrk one )'

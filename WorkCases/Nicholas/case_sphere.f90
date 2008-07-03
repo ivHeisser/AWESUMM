@@ -297,6 +297,7 @@ CONTAINS
        DO ie = 1,dim
           DO i=1,nwlt
              CALL RANDOM_NUMBER(u(i,ie))
+			 !u(i,ie) = 0.1_pr*(-1.0_pr)**(i) ! to test if wrk and tree are identical, deterministic IC
           END DO
           Umean = SUM(u(:,ie)*dA)/sumdA 
           u(:,ie) = u(:,ie) - Umean

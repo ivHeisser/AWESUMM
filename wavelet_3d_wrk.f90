@@ -4528,6 +4528,7 @@ CONTAINS
     
     !
     !------------- Performing a reconstruction check  ----------
+    PRINT *, shape(i_c)
     
     DO trnsf_type =0,n_trnsf_type
        DO wlt_fmly = 0, n_wlt_fmly   

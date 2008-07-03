@@ -745,7 +745,7 @@ MODULE threedobject
     in4r=0
     gtie = 0
     gtie3 = 0
-    gtiegt = 3
+    gtiegt = 4
     gtielt = 1
     gtiergt = 2
     gtierlt = 1
