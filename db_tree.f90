@@ -315,19 +315,19 @@ CONTAINS
                    ii_l = (1-prd_DB(idim))*MAX(MIN(ii_l,ZERO),-ONE*i/step_jj) + prd_DB(idim)*(-nDD)
                    ii_h = (1-prd_DB(idim))*MIN(MAX(ii_h,ZERO),ONE*(nxyz_DB(idim)-i)/step_jj) + prd_DB(idim)*(nDD)
                    WHERE ( ii_l+ii_h == 0)                                           ! the middle of the domain
-                      ii_l = ii_l+downwind
-                      ii_h = ii_h-upwind
+                      ii_l = ii_l+forward_bias
+                      ii_h = ii_h-backward_bias
                    ELSEWHERE (ii_l+ii_h < 0 .AND. ii_h > 0)        ! the right boundary
-                      !swapping the upwind <-> downwind 
+                      !swapping the backward_bias <-> forward_bias 
                       ii_l = MIN(MAX(ii_l,-ii_h-nd_assym,-ONE*i/step_jj),ii_h-ONE)           
-                      ii_l = ii_l+upwind !swapping the rigth boundary only
-                      ii_h = ii_h-downwind
+                      ii_l = ii_l+backward_bias !swapping the rigth boundary only
+                      ii_h = ii_h-forward_bias
                    ELSEWHERE (ii_l+ii_h < 0 .AND. ii_h == 0)                         ! right on the right boundary
                       ii_l = MIN(MAX(ii_l,-nd_assym_bnd,-ONE*i/step_jj),ii_h-ONE)
                    ELSEWHERE (ii_l+ii_h > 0 .AND. ii_l < 0 )       !  the left boundary
                       ii_h = MAX(MIN(ii_h,-ii_l+nd_assym,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+ONE)
-                      ii_l = ii_l+downwind
-                      ii_h = ii_h-upwind
+                      ii_l = ii_l+forward_bias
+                      ii_h = ii_h-backward_bias
                    ELSEWHERE (ii_l+ii_h > 0 .AND. ii_l == 0 )                        ! right on the left boundary
                       ii_h = MAX(MIN(ii_h,nd_assym_bnd,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+ONE)    !comment if do not want reduce the order of derivative 
                    END WHERE

@@ -13,13 +13,14 @@ MODULE user_elliptic_IC_mod
 CONTAINS
 
 
-FUNCTION Lu (jlev, u, nlocal, ne, meth)   
+FUNCTION Lu (jlev, u, nlocal, ne, order)   
   USE precision
   USE sizes
   USE pde
   IMPLICIT NONE
-  INTEGER, INTENT (IN) :: jlev, nlocal, ne, meth
-  INTEGER :: i, ii, ie, shift, meth1, meth2
+  INTEGER, INTENT (IN) :: jlev, nlocal, ne, order
+  INTEGER :: i, ii, ie, shift
+  INTEGER :: meth_central, meth_backward, meth_forward 
   REAL (pr), DIMENSION (nlocal*ne), INTENT (INOUT) :: u
   REAL (pr), DIMENSION (nlocal*ne) :: Lu
   REAL (pr), DIMENSION (nlocal,dim) :: du, d2u !, dum
@@ -29,8 +30,10 @@ FUNCTION Lu (jlev, u, nlocal, ne, meth)
   INTEGER, DIMENSION(dim) :: face
   INTEGER, DIMENSION(nwlt) :: iloc
   
-  meth1 = meth + 2
-  meth2 = meth + 4
+
+  meth_central  = order + BIASING_NONE
+  meth_backward = order + BIASING_BACKWARD
+  meth_forward  = order + BIASING_FORWARD
 
   DO ie=1,ne
      shift=(ie-1)*nlocal
@@ -42,17 +45,17 @@ FUNCTION Lu (jlev, u, nlocal, ne, meth)
      !--- Internal points 
 
 !--- div(grad) 
-!!$     CALL c_diff_fast (u(shift+1:shift+nlocal), du, d2u, jlev, nlocal, meth1, 10)
-!!$     CALL c_diff_fast (du(1:nlocal,1), d2u, dum, jlev, nlocal, meth2, 10)
+!!$     CALL c_diff_fast (u(shift+1:shift+nlocal), du, d2u, jlev, nlocal, meth_backward, 10)
+!!$     CALL c_diff_fast (du(1:nlocal,1), d2u, dum, jlev, nlocal, meth_forward, 10)
 !!$     Lu(shift+1:shift+Nwlt_lev(jlev,0))=d2u(1:Nwlt_lev(jlev,0),1) 
-!!$     CALL c_diff_fast (du(1:nlocal,2), d2u, dum, jlev, nlocal, meth2, 10)
+!!$     CALL c_diff_fast (du(1:nlocal,2), d2u, dum, jlev, nlocal, meth_forward, 10)
 !!$     Lu(shift+1:shift+Nwlt_lev(jlev,0))=Lu(shift+1:shift+Nwlt_lev(jlev,0)) + d2u(1:Nwlt_lev(jlev,0),2)
 !--- Laplacian
 
-!NOTE this looks like the last arg must be changed to -01 to get the upwind then downwind version
+!NOTE this looks like the last arg must be changed to -01 to get the backward_bias then forward_bias version
 ! of the second derivative
 !
-     CALL c_diff_fast (u(shift+1:shift+nlocal), du, d2u, jlev, nlocal, meth, 01, 1, 1, 1)
+     CALL c_diff_fast (u(shift+1:shift+nlocal), du, d2u, jlev, nlocal, order, 01, 1, 1, 1)
      Lu(shift+1:shift+Nwlt_lev(jlev,0))= d2u(1:Nwlt_lev(jlev,0),1) + d2u(1:Nwlt_lev(jlev,0),2)
      IF (dim==3) THEN
         Lu(shift+1:shift+Nwlt_lev(jlev,0))= Lu(shift+1:shift+Nwlt_lev(jlev,0)) + d2u(1:Nwlt_lev(jlev,0),3)
@@ -92,13 +95,14 @@ FUNCTION Lu (jlev, u, nlocal, ne, meth)
   END DO
 END FUNCTION Lu
 
-FUNCTION Lu_diag (jlev, u, nlocal, ne, meth)
+FUNCTION Lu_diag (jlev, u, nlocal, ne, order)
   USE precision
   USE sizes
   USE pde
   IMPLICIT NONE
-  INTEGER, INTENT (IN) :: jlev, nlocal, ne, meth
-  INTEGER :: i, ii, ie, shift, meth1, meth2
+  INTEGER, INTENT (IN) :: jlev, nlocal, ne, order
+  INTEGER :: meth_central, meth_backward, meth_forward 
+  INTEGER :: i, ii, ie, shift
   REAL (pr), DIMENSION (nlocal*ne), INTENT (INOUT) :: u
   REAL (pr), DIMENSION (nlocal*ne) :: Lu_diag
   REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
@@ -107,16 +111,16 @@ FUNCTION Lu_diag (jlev, u, nlocal, ne, meth)
   INTEGER, DIMENSION(dim) :: face
   INTEGER, DIMENSION(nwlt) :: iloc
 
-  meth1 = meth + 2
-  meth2 = meth + 4
-
+  meth_central  = order + BIASING_NONE
+  meth_backward = order + BIASING_BACWARD
+  meth_forward  = order + BIASING_FORWARD
  
 
   DO ie=1,ne
      shift=(ie-1)*nlocal
 
 !!$     IF(SUM(nbnd) > 0 .AND. BCtype == 1) THEN !--- Neuman
-!!$        CALL c_diff_diag_bnd(u(shift+1:shift+nlocal), du, d2u, jlev, nlocal, meth)
+!!$        CALL c_diff_diag_bnd(u(shift+1:shift+nlocal), du, d2u, jlev, nlocal, order)
 !!$        Lu_diag(shift+1:shift+Nwlt_lev(jlev,0))=du(1:Nwlt_lev(jlev,0),1) + du(1:Nwlt_lev(jlev,0),2)
 !!$     ELSE
 !!$        Lu_diag(shift+1:shift+Nwlt_lev(jlev,0)) = 0.0_pr
@@ -124,11 +128,11 @@ FUNCTION Lu_diag (jlev, u, nlocal, ne, meth)
 
      !************* Calculate derivatives *******
 !--- div(grad) 
-!!$     CALL c_diff_diag (u(shift+1:shift+nlocal), du, d2u, jlev, nlocal, meth1, meth2, -11)
+!!$     CALL c_diff_diag (u(shift+1:shift+nlocal), du, d2u, jlev, nlocal, meth_backward, meth_forward, -11)
 !!$     Lu_diag(shift+1:shift+Nwlt_lev(jlev,0))=d2u(1:Nwlt_lev(jlev,0),1) + d2u(1:Nwlt_lev(jlev,0),2)
 !--- Laplacian
 PRINT *,'CAlling c_diff_diag from Lu_diag()'
-     CALL c_diff_diag (du, d2u, jlev, nlocal, meth, meth, 01)
+     CALL c_diff_diag (du, d2u, jlev, nlocal, order, order, 01)
      Lu_diag(shift+1:shift+Nwlt_lev(jlev,0))=d2u(1:Nwlt_lev(jlev,0),1) + d2u(1:Nwlt_lev(jlev,0),2)
      IF( dim == 3) THEN
         Lu_diag(shift+1:shift+Nwlt_lev(jlev,0))= &

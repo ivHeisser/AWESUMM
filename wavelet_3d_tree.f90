@@ -343,7 +343,7 @@ CONTAINS
   !    11 - do first and secont derivative
   !    01 - do second derivative
   !    if ID > 0 then the second derivative is central difference D_central
-  !    if ID < 0 then the second derivative is D_upwind followed by D_downwind
+  !    if ID < 0 then the second derivative is D_backward_bias followed by D_forward_bias
   ! meth  - order of the method, high low,
   !
   !  dimensions of u are u(1:nlocal,1:ie) 
@@ -427,7 +427,7 @@ CONTAINS
   !    11 - do first and secont derivative
   !    01 - do second derivative
   !    if ID > 0 then the second derivative is central difference D_central
-  !    if ID < 0 then the second derivative is D_upwind followed by D_downwind
+  !    if ID < 0 then the second derivative is D_backward_bias followed by D_forward_bias
   !
   SUBROUTINE c_diff_diag( du, d2u, j_in, nlocal, meth, meth1, ID)
     USE precision
@@ -1975,7 +1975,7 @@ CONTAINS
   !    11 - do first and secont derivative
   !    01 - do second derivative
   !    if ID > 0 then the second derivative is central difference D_central
-  !    if ID < 0 then the second derivative is D_upwind followed by D_downwind
+  !    if ID < 0 then the second derivative is D_backward_bias followed by D_forward_bias
   ! meth  - order of the method, high low,
   !
   !  dimensions of u are u(1:nlocal,1:ie) 

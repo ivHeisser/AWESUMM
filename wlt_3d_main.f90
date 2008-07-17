@@ -67,7 +67,6 @@ PROGRAM wavelet_transform
 
   !  USE test_routines
 
-
   IMPLICIT NONE
 
   LOGICAL, PARAMETER :: DEBUG_TS = .FALSE.!.TRUE.
@@ -144,7 +143,6 @@ PROGRAM wavelet_transform
 !!$  
 !!$  STOP
 
-  
   ! initialize parallel module
   CALL parallel_init
   

@@ -337,17 +337,17 @@ END SUBROUTINE c_wlt_trns_interp_setup
              ix_l=(1-prd(idim))*MAX(MIN(ix_l,0),-ix/2**(j_mx_db-j)) + prd(idim)*(-nD)
 			 ix_h=(1-prd(idim))*MIN(MAX(ix_h,0),(nxyz_out(idim)-ix)/2**(j_mx_db-j)) + prd(idim)*(nD)
              IF       (ix_l+ix_h == 0) THEN                                        ! the middle of the domain
-                ix_l = ix_l+downwind(meth)
-                ix_h = ix_h-upwind(meth)
-             ELSE IF  (ix_l+ix_h < 0 .AND. upwind(meth)==1 .AND. ix_h > 0) THEN    ! the right boundary
+                ix_l = ix_l+forward_bias(meth)
+                ix_h = ix_h-backward_bias(meth)
+             ELSE IF  (ix_l+ix_h < 0 .AND. backward_bias(meth)==1 .AND. ix_h > 0) THEN    ! the right boundary
                 ix_l = MAX(ix_l,-ix_h-nd_assym(meth),-ix/2**(j_mx_db-j))
-             ELSE IF  (ix_l+ix_h < 0 .AND. downwind(meth)==1 .AND. ix_h > 0) THEN  !  the right boundary
+             ELSE IF  (ix_l+ix_h < 0 .AND. forward_bias(meth)==1 .AND. ix_h > 0) THEN  !  the right boundary
                 ix_l = MAX(-ix_h+1,-ix/2**(j_mx_db-j))
              ELSE IF  (ix_l+ix_h < 0 .AND. ix_h == 0) THEN                         ! right on the right boundary
                 ix_l = MAX(ix_l,-nd_assym_bnd(meth),-ix/2**(j_mx_db-j))
-             ELSE IF  (ix_l+ix_h > 0 .AND. upwind(meth)==1 .AND. ix_l < 0) THEN    !  the left boundary
+             ELSE IF  (ix_l+ix_h > 0 .AND. backward_bias(meth)==1 .AND. ix_l < 0) THEN    !  the left boundary
                 ix_h = MIN(-ix_l-1,(nxyz_out(idim)-ix)/2**(j_mx_db-j))
-             ELSE IF  (ix_l+ix_h > 0 .AND. downwind(meth)==1 .AND. ix_l < 0 ) THEN !  the left boundary
+             ELSE IF  (ix_l+ix_h > 0 .AND. forward_bias(meth)==1 .AND. ix_l < 0 ) THEN !  the left boundary
                 ix_h = MIN(ix_h,-ix_l+nd_assym(meth),(nxyz_out(idim)-ix)/2**(j_mx_db-j))!WRONG?
              ELSE IF  (ix_l+ix_h > 0 .AND. ix_l == 0 ) THEN                        ! right on the left boundary
                 ix_h = MIN(ix_h,nd_assym_bnd(meth),(nxyz_out(idim)-ix)/2**(j_mx_db-j)) !WRONG?  !comment if do not want reduce the order of derivative 
@@ -3201,7 +3201,7 @@ END SUBROUTINE adapt_grid
 !    11 - do first and secont derivative
 !    01 - do second derivative
 !    if ID > 0 then the second derivative is central difference D_central
-!    if ID < 0 then the second derivative is D_upwind followed by D_downwind
+!    if ID < 0 then the second derivative is D_backward_bias followed by D_forward_bias
 ! meth  - order of the method, high low,
 !
 !  dimensions of u are u(1:nlocal,1:ie) 
@@ -3278,7 +3278,7 @@ END SUBROUTINE c_diff_fast
 !    11 - do first and secont derivative
 !    01 - do second derivative
 !    if ID > 0 then the second derivative is central difference D_central
-!    if ID < 0 then the second derivative is D_upwind followed by D_downwind
+!    if ID < 0 then the second derivative is D_backward_bias followed by D_forward_bias
 ! meth  - order of the method, high low,
 !
 !  dimensions of u are u(1:nlocal,1:ie) 
@@ -3444,7 +3444,7 @@ END SUBROUTINE c_diff_fast_db
 !    11 - do first and secont derivative
 !    01 - do second derivative
 !    if ID > 0 then the second derivative is central difference D_central
-!    if ID < 0 then the second derivative is D_upwind followed by D_downwind
+!    if ID < 0 then the second derivative is D_backward_bias followed by D_forward_bias
 !
 SUBROUTINE c_diff_diag( du, d2u, j_in, nlocal, meth, meth1, ID)
   IMPLICIT NONE
@@ -4646,17 +4646,17 @@ SUBROUTINE indices_db (nwlt_old, nwlt, nwltj_old, nwltj, new_grid, j_lev_old, j_
                 ix_l=(1-prd(idim))*MAX(MIN(ix_l,0),-ih) + prd(idim)*(-nD)
                 ix_h=(1-prd(idim))*MIN(MAX(ix_h,0),mxyz(idim)*2**(j-1)-ih) + prd(idim)*(nD)
                 IF       (ix_l+ix_h == 0) THEN                                        ! the middle of the domain
-                   ix_l = ix_l+downwind(meth)
-                   ix_h = ix_h-upwind(meth)
-                ELSE IF  (ix_l+ix_h < 0 .AND. upwind(meth)==1 .AND. ix_h > 0) THEN    ! the right boundary
+                   ix_l = ix_l+forward_bias(meth)
+                   ix_h = ix_h-backward_bias(meth)
+                ELSE IF  (ix_l+ix_h < 0 .AND. backward_bias(meth)==1 .AND. ix_h > 0) THEN    ! the right boundary
                    ix_l = MAX(ix_l,-ix_h-nd_assym(meth),-ih)
-                ELSE IF  (ix_l+ix_h < 0 .AND. downwind(meth)==1 .AND. ix_h > 0) THEN  !  the right boundary
+                ELSE IF  (ix_l+ix_h < 0 .AND. forward_bias(meth)==1 .AND. ix_h > 0) THEN  !  the right boundary
                    ix_l = MAX(-ix_h+1,-ih)
                 ELSE IF  (ix_l+ix_h < 0 .AND. ix_h == 0) THEN                         ! right on the right boundary
                    ix_l = MAX(ix_l,-nd_assym_bnd(meth),-ih)
-                ELSE IF  (ix_l+ix_h > 0 .AND. upwind(meth)==1 .AND. ix_l < 0) THEN    !  the left boundary
+                ELSE IF  (ix_l+ix_h > 0 .AND. backward_bias(meth)==1 .AND. ix_l < 0) THEN    !  the left boundary
                    ix_h = MIN(-ix_l-1,mxyz(idim)*2**(j-1)-ih)
-                ELSE IF  (ix_l+ix_h > 0 .AND. downwind(meth)==1 .AND. ix_l < 0 ) THEN !  the left boundary
+                ELSE IF  (ix_l+ix_h > 0 .AND. forward_bias(meth)==1 .AND. ix_l < 0 ) THEN !  the left boundary
                    ix_h = MIN(ix_h,-ix_l+nd_assym(meth),mxyz(idim)*2**(j-1)-ih)
                 ELSE IF  (ix_l+ix_h > 0 .AND. ix_l == 0 ) THEN                        ! right on the left boundary
                    ix_h = MIN(ix_h,nd_assym_bnd(meth),mxyz(idim)*2**(j-1)-ih)             !comment if do not want reduce the order of derivative 

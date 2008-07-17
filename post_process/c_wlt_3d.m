@@ -302,6 +302,8 @@ if( strcmp(fig_type , 'solution') )
       view(az,el);
       % for vorticity to look nice use :    vor_pal;
       %  wmax = max(max(abs(u(:,:,zslice))))
+      zmin
+      zmax
       caxis([zmin zmax]);
       %ax2 = axes('position',[l1+w1+0.02,b1+0.02,0.03,h1*0.92]);
       %set(ax2,'fontsize',16);
