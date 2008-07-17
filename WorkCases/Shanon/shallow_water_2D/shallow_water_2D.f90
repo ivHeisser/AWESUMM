@@ -942,6 +942,14 @@ CONTAINS
 !  Create field object here, 1 inside and 0 outside
 !
     user_chi = 0.25_pr*(const1_pen*tanh((x(:,1)-x01_pen)/delta_pen)+const2_pen*tanh((x(:,1)-x02_pen)/delta_pen))**2.0_pr
+
+ !   WHERE ((x(:,1).GE.0.5) .OR. (x(:,1).LE.-0.5))
+!	user_chi = 1.0
+!    ELSEWHERE
+!	user_chi = 0.0
+!    END WHERE
+
+
   END FUNCTION user_chi
 
 
