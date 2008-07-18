@@ -9,7 +9,7 @@ MODULE io_3D
        read_input,                    &
        read_input_finalize,           &
        read_solution,                 &  ! read .res file
-       read_solution_dim,             &  ! get dimension from .res file
+       read_solution_dim,             &  ! get dimension and number of processors from .res file
        save_solution,                 &  ! write .res file
        error_opening                     ! terminate program due to file opening error
 
@@ -25,7 +25,7 @@ MODULE io_3D
        save_solution_aux_1,           &  ! 02/01/2007 format
        serious_warning_message,       &  ! warning if the format is obsolete
        set_default_types,             &  ! find the storage size of default integer and real
-       set_zero_n_updt_for_multiproc
+       set_zero_n_updt_for_multiproc     ! set n_updt to zero
   
   LOGICAL, PRIVATE, PARAMETER :: ok_to_pause = .FALSE.   ! turn on/off pauses inside io_3D module
 
@@ -102,7 +102,7 @@ CONTAINS
 
     
     IF( datafile_formatted ) THEN
-       CALL clean_write (dim*(MAXVAL(nxyz)+1), xx(0:MAXVAL(nxyz),1:dim), 1.0e-12_pr)
+       CALL clean_write (dim*(MAXVAL(nxyz(1:dim))+1), xx(0:MAXVAL(nxyz(1:dim)),1:dim), 1.0e-12_pr)
        CALL clean_write (nlocal*ieq, u(1:nlocal,1:ieq), 1.0e-12_pr)
     END IF
     !============== GENERAL SECTION END ===========================================================
@@ -196,8 +196,13 @@ CONTAINS
     CALL RES_WRITE( 'i4', num_4, 1_4 )                ! here we save string's length
     CALL RES_WRITE( 'i1', version_string, num_4 )     ! here we save the string
     CALL RES_WRITE( it_2, dim, 1_4 )
-    CALL RES_WRITE( it_2, n_wlt_fmly, 1_4 )
 
+!!$    CALL RES_WRITE( it_2, par_size, 1_4 )             ! save total number of processors (non-MPI 1)
+!!$    num_4 = SIZE(par_proc_tree)                       !  and the domain decomposition vector
+!!$    CALL RES_WRITE( it_2, num_4, 1_4 )                !  (non-MPI par_proc_tree(1)==0)
+!!$    CALL RES_WRITE( it_2, par_proc_tree, num_4 )      !  ...
+
+    CALL RES_WRITE( it_2, n_wlt_fmly, 1_4 )
     num_4 = n_wlt_fmly + 1                            ! the arrays are (0:n_wlt_fmly)
     CALL RES_WRITE( it_2, n_prdct, num_4 )            ! ...
     CALL RES_WRITE( it_2, n_updt, num_4 )             ! ...
@@ -456,6 +461,7 @@ CONTAINS
     USE wlt_trns_mod
     USE wlt_trns_vars      ! TYPE_DB, indx_DB, xx
     USE io_3D_vars         ! IC_restart, IC_from_file
+    USE debug_vars         ! test_alloc
     USE parallel           ! par_size
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
@@ -476,6 +482,7 @@ CONTAINS
     REAL (pr) :: dt_tmp
     REAL (pr), DIMENSION(:), ALLOCATABLE   :: u_dummy
     LOGICAL :: done, found, ie_found(1:n_var)
+    INTEGER :: alloc_stat                                ! allocation status
 
     ! open .res file for reading
     ! check tree-c/io.h for details
@@ -499,6 +506,27 @@ CONTAINS
     IF( verb.GE.1 ) PRINT *, version_string(1:num_4)
 
     CALL RES_READ( it_2, dim, 1_4 )
+
+
+    IF (version_string(1:num_4) .EQ. 'VERSION=2 @') THEN
+       ! file has been written after the addition of NtoM transform to the main code
+       ! (for old files of 'VERSION=1 @' use the standalone NtoMonP tool)
+       CALL RES_READ( it_2, IC_par_size, 1_4 )                          ! par_size of .res file
+       CALL RES_READ( 'i4', num_4, 1_4 )                                ! length of par_proc_tree(:)
+       ALLOCATE( IC_par_proc_tree(num_4), STAT=alloc_stat )
+       CALL test_alloc( alloc_stat, ' in read_solution_aux_1', num_4 )
+       CALL RES_READ( it_2, IC_par_proc_tree, num_4 )                   ! ...
+    ELSE
+       IF (par_rank.EQ.0) THEN
+          WRITE (*,'(" ")')
+          WRITE (*,'(" WARNING: The file does not contain the total number of processors it was created by.")')
+          WRITE (*,'("          I assume the number is the same as I am using right now: ",I8)') par_size
+          WRITE (*,'(" ")')
+       END IF
+       IC_par_size = par_size
+    END IF
+
+
     CALL RES_READ( it_2, n_wlt_fmly_tmp, 1_4 )
 
     !
@@ -576,6 +604,7 @@ CONTAINS
        WRITE (*,'("# read_solution: proc #",I5)') par_rank
        IF (verb.GE.2) THEN
           PRINT *, 'dim=', dim
+          PRINT *, 'IC_par_size=',IC_par_size
           PRINT *, 'n_wlt_fmly=', n_wlt_fmly_tmp
           PRINT *, 'n_prdct(:)            =', n_prdct(0:n_wlt_fmly_tmp)
           PRINT *, 'n_updt(:)             =', n_updt(0:n_wlt_fmly_tmp)
@@ -610,7 +639,8 @@ CONTAINS
     IF(do_read_all_vars.OR.exact) THEN
        len_uvars = n_var_rst_file
        n_var = n_var_rst_file
-       ALLOCATE (u_variable_names(1:len_uvars) )
+       ALLOCATE (u_variable_names(1:len_uvars), STAT=alloc_stat)
+       CALL test_alloc( alloc_stat, 'u_variable_names in read_solution_aux_1', len_uvars )
        u_variable_names = ''
     END IF
 
@@ -702,9 +732,13 @@ CONTAINS
     END IF
     
     IF(ALLOCATED(xx) ) DEALLOCATE(xx)
-    ALLOCATE (xx(0:MAXVAL(nxyz),1:dim))
+    ALLOCATE (xx(0:MAXVAL(nxyz(1:dim)),1:dim), STAT=alloc_stat)
+    CALL test_alloc( alloc_stat, 'xx in read_solution_aux_1', (MAXVAL(nxyz(1:dim))+1)*dim )
+    
     IF(.NOT.ALLOCATED(indx_DB)) THEN
-       ALLOCATE(indx_DB(1:j_mx,0:2**dim-1,0:3**dim-1,1:j_mx))
+       ALLOCATE(indx_DB(1:j_mx,0:2**dim-1,0:3**dim-1,1:j_mx), STAT=alloc_stat)
+       CALL test_alloc( alloc_stat, 'indx_DB in read_solution_aux_1',j_mx*(2**dim)*(3**dim)*j_mx )
+
        DO j = 1, j_mx
           DO wlt_type = MIN(j-1,1),2**dim - 1
              DO face_type = 0, 3**dim - 1
@@ -754,9 +788,11 @@ CONTAINS
           PRINT *,'*************************************************************************'
           PRINT *,' '
        END IF
-       ALLOCATE (u(1:nwlt,n_var), u_dummy(1:nwlt)) 
+       ALLOCATE (u(1:nwlt,n_var), u_dummy(1:nwlt), STAT=alloc_stat)
+       CALL test_alloc( alloc_stat, 'u in read_solution_aux_1', nwlt*(n_var+1) )
     ELSE
-       ALLOCATE (u(1:nwlt,1:len_uvars))
+       ALLOCATE (u(1:nwlt,1:len_uvars), STAT=alloc_stat)
+       CALL test_alloc( alloc_stat, 'u in read_solution_aux_1', nwlt*n_var )
        IF( len_uvars <= card_n_var_save )THEN
           !ALLOCATE (u(1:nwlt,1:len_uvars))
        ELSE
@@ -782,14 +818,15 @@ CONTAINS
 
                 IF( indx_DB(j_df,wlt_type,face_type,j)%length  /= indx_DB(j_df,wlt_type,face_type,j)%real_length ) THEN
                    ! eventually make smarter allocation algorithm, so 
-                   ! if the size is bigger, increasie it by 25% and if smaller than 50% decrease by 25%
+                   ! if the size is bigger, increase it by 25% and if smaller than 50% decrease by 25%
                    ! or something like this 
                    IF (indx_DB(j_df,wlt_type,face_type,j)%real_length > 0) THEN
                       DEALLOCATE(indx_DB(j_df,wlt_type,face_type,j)%p)
                       indx_DB(j_df,wlt_type,face_type,j)%real_length = 0
                    END IF
                    IF (indx_DB(j_df,wlt_type,face_type,j)%length  > 0) THEN
-                      ALLOCATE(indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length))
+                      ALLOCATE(indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length), STAT=alloc_stat)
+                      CALL test_alloc( alloc_stat, 'indx_DB()%p in read_solution_aux_1', indx_DB(j_df,wlt_type,face_type,j)%length )
                       indx_DB(j_df,wlt_type,face_type,j)%real_length = indx_DB(j_df,wlt_type,face_type,j)%length
                    END IF
                 END IF
@@ -824,10 +861,22 @@ CONTAINS
 !!$    END IF
 
     !read the scl array for this time step
-    ALLOCATE ( scl_rst_file(1:n_var_rst_file))  ! 04/03/2006: Oleg's change
-    IF( .NOT. ASSOCIATED(scl)            ) ALLOCATE ( scl(1:n_var))  ! 04/03/2006: Oleg's change
-    IF( .NOT. ASSOCIATED(scl_global)     ) ALLOCATE ( scl_global(1:n_var))  ! 04/03/2006: Oleg's change
-    IF( .NOT. ALLOCATED(n_var_wlt_fmly) ) ALLOCATE ( n_var_wlt_fmly(1:n_var_rst_file) )  ! 04/03/2006: Oleg's change
+    ALLOCATE ( scl_rst_file(1:n_var_rst_file), STAT=alloc_stat)  ! 04/03/2006: Oleg's change
+    CALL test_alloc( alloc_stat, 'scl_rst_file in read_solution_aux_1', n_var_rst_file)
+    
+    IF( .NOT. ASSOCIATED(scl)            ) THEN
+       ALLOCATE ( scl(1:n_var), STAT=alloc_stat)  ! 04/03/2006: Oleg's change
+       CALL test_alloc( alloc_stat, 'scl in read_solution_aux_1', n_var )
+    END IF
+    IF( .NOT. ASSOCIATED(scl_global)     ) THEN
+       ALLOCATE ( scl_global(1:n_var), STAT=alloc_stat)  ! 04/03/2006: Oleg's change
+       CALL test_alloc( alloc_stat, 'scl_global in read_solution_aux_1', n_var )
+    END IF
+    IF( .NOT. ALLOCATED(n_var_wlt_fmly) ) THEN
+       ALLOCATE ( n_var_wlt_fmly(1:n_var_rst_file), STAT=alloc_stat )  ! 04/03/2006: Oleg's change
+       CALL test_alloc( alloc_stat, 'n_var_wlt_fmly in read_solution_aux_1', n_var_rst_file )
+    END IF
+    
     scl = 1.0_pr
     num_4 = n_var_rst_file
     CALL RES_READ( rt_2, scl_rst_file, num_4 )                ! scl(1:n_var_rst_file)
@@ -1089,13 +1138,15 @@ CONTAINS
   SUBROUTINE  read_solution_dim_aux_0( filename )
     USE PRECISION
     USE sizes
-    USE wlt_vars   ! dim
+    USE wlt_vars           ! dim
+    USE debug_vars         ! test_alloc
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
     CHARACTER , DIMENSION(:), ALLOCATABLE  :: header2
     LOGICAL   ::  form
     INTEGER   ::  hdr_len !length of actual header in the file
     INTEGER   ::  version ! file format version number
+    INTEGER :: alloc_stat
 
     !read in header and see if this file is formatted or unformatted.
     OPEN (10, FILE = filename, FORM='formatted', STATUS='old')
@@ -1114,7 +1165,8 @@ CONTAINS
        ! record header
        hdr_len = hdr_len -4
        PRINT *,'READING Data file header, hdr_len = ', hdr_len
-       ALLOCATE(header2(hdr_len))
+       ALLOCATE(header2(hdr_len), STAT=alloc_stat)
+       CALL test_alloc( alloc_stat, 'header2 in read_solution_dim_aux_0', hdr_len )
        READ (10) header2
        READ (10) dim
        DEALLOCATE (header2)
@@ -1212,7 +1264,7 @@ CONTAINS
     USE pde
     USE share_kry
     USE elliptic_vars
-    USE debug_vars
+    USE debug_vars                    ! test_alloc
     USE additional_nodes
     USE penalization
     USE input_file_reader
@@ -1226,6 +1278,7 @@ CONTAINS
     INTEGER   , INTENT (INOUT), DIMENSION(-1:1) :: ij_adj, adj_type
     LOGICAL, INTENT(IN), OPTIONAL :: VERB
     LOGICAL :: verb_
+    INTEGER :: alloc_stat
     
 100 FORMAT (D16.7,T26, A) !format to echo real data
 101 FORMAT (I10,T26, A) !format to echo integer data
@@ -1525,7 +1578,10 @@ CONTAINS
     IF(additional_nodes_active) THEN
        call input_integer ('j_additional_nodes',j_additional_nodes,'stop',' j_additional_nodes')
        call input_integer ('n_additional_patches',n_additional_patches,'stop',' n_additional_patches')
-       ALLOCATE(x_additional_vec(n_additional_patches,1:dim))
+       
+       ALLOCATE(x_additional_vec(n_additional_patches,1:dim), STAT=alloc_stat)
+       CALL test_alloc( alloc_stat, 'x_additional_vec in read_input', n_additional_patches*dim )
+
        call input_real_vector ('x_patches', x_additional_vec(:,1),n_additional_patches,'stop',&
             ' x-coordinates for additioanl patches')
        call input_real_vector ('y_patches', x_additional_vec(:,2),n_additional_patches,'stop',&
@@ -1655,11 +1711,27 @@ CONTAINS
     !*********************************************************************************
 
 #ifdef MULTIPROC
-    ! flag to allow domain splitting in the given directions
+    ! flag to allow domain splitting in the given directions (x,y,z,etc)
     ! (nonzero - allow, 0 - do not split that direction)
     ! the only usage of that flag occurs in domain decomposition
     domain_split = 1
     call input_integer_vector ('domain_split',domain_split,dim,'default')
+    ! flag to suggest number of splitting  (x,y,z,etc) directions
+    ! instead of (3D example)  nproc^(1/3), ^(1/2), etc. for z,y,x
+    ! (nonzero - suggestion, 0 - compute)
+    ! the only usage of that flag occurs in domain decomposition
+    ! normally, the last division is computed, i.e. for domain_split = 0
+    ! the value of domain_div(1) will be ignored
+    domain_div = 0
+    call input_integer_vector ('domain_div',domain_div,dim,'default')
+    ! flag to terminate execution of the program
+    ! inside the domain decompoisition subroutine
+    ! (use it to choose the optimal values of domain_split and domain_div)
+    domain_debug = .FALSE.
+    call input_logical ('domain_debug',domain_debug,'default')
+    ! flag to set domain decomposition method, see the manual
+    domain_meth = 0
+    call input_integer ('domain_meth',domain_meth,'default')
 #endif
 
   END SUBROUTINE read_input
@@ -2246,6 +2318,7 @@ CONTAINS
     USE wlt_vars
     USE wlt_trns_mod
     USE wlt_trns_vars
+    USE debug_vars         ! test_alloc
     USE io_3D_vars         ! IC_restart
     USE parallel           ! par_size
     IMPLICIT NONE
@@ -2270,7 +2343,8 @@ CONTAINS
     REAL (pr) :: dt_tmp
     INTEGER   :: n_wlt_fmly_tmp
     INTEGER   ::  version ! file format version number
-
+    INTEGER :: alloc_stat
+    
     !read in header and see if this file is formatted or unformatted.
     OPEN (10, FILE = filename, FORM='formatted', STATUS='old')
 
@@ -2310,7 +2384,8 @@ CONTAINS
        ! record header
        hdr_len = hdr_len -4
        PRINT *,'READING Data file header, hdr_len = ', hdr_len
-       ALLOCATE(header2(hdr_len))
+       ALLOCATE(header2(hdr_len), STAT=alloc_stat)
+       CALL test_alloc( alloc_stat, 'header2 in read_solution_aux_0', hdr_len )
        READ (10) header2
        !PRINT *,'Data file header: '
        !PRINT *, header2
@@ -2348,7 +2423,8 @@ CONTAINS
           len_uvars = n_var_rst_file
           n_var = n_var_rst_file
           ! -- Allocate u_variable_names array 
-          ALLOCATE (u_variable_names(1:len_uvars) )
+          ALLOCATE (u_variable_names(1:len_uvars), STAT=alloc_stat)
+          CALL test_alloc( alloc_stat, 'u_variable_names in read_solution_aux_0', len_uvars )
        END IF
 
        IF( do_restart .AND. (mxyz_tmp(1) /= mxyz(1) .OR. &
@@ -2415,9 +2491,11 @@ CONTAINS
 
 
        IF(ALLOCATED(xx) ) DEALLOCATE(xx)
-       ALLOCATE (xx(0:MAXVAL(nxyz),1:dim))
+       ALLOCATE (xx(0:MAXVAL(nxyz),1:dim), STAT=alloc_stat)
+       CALL test_alloc( alloc_stat, 'xx in read_solution_aux_0', (MAXVAL(nxyz)+1)*dim )
        IF(.NOT.ALLOCATED(indx_DB)) THEN
-          ALLOCATE(indx_DB(1:j_mx,0:2**dim-1,0:3**dim-1,1:j_mx))
+          ALLOCATE(indx_DB(1:j_mx,0:2**dim-1,0:3**dim-1,1:j_mx), STAT=alloc_stat)
+          CALL test_alloc( alloc_stat, 'indx_DB in read_solution_aux_0', j_mx*(2**dim)*(3**dim)*j_mx )
           DO j = 1, j_mx
              DO wlt_type = MIN(j-1,1),2**dim - 1
                 DO face_type = 0, 3**dim - 1
@@ -2459,9 +2537,11 @@ CONTAINS
              PRINT *,'*************************************************************************'
              PRINT *,' '
           END IF
-          ALLOCATE (u(1:nwlt,n_var), u_dummy(1:nwlt)) 
+          ALLOCATE (u(1:nwlt,n_var), u_dummy(1:nwlt), STAT=alloc_stat) 
+          CALL test_alloc( alloc_stat, 'u in read_solution_aux_0', nwlt*(n_var+1) )
        ELSE
-          ALLOCATE (u(1:nwlt,1:len_uvars))
+          ALLOCATE (u(1:nwlt,1:len_uvars), STAT=alloc_stat)
+          CALL test_alloc( alloc_stat, 'u in read_solution_aux_0', nwlt*n_var )
           IF( len_uvars <= card_n_var_save )THEN
              !ALLOCATE (u(1:nwlt,1:len_uvars))
           ELSE
@@ -2489,7 +2569,8 @@ CONTAINS
                          indx_DB(j_df,wlt_type,face_type,j)%real_length = 0
                       END IF
                       IF (indx_DB(j_df,wlt_type,face_type,j)%length  > 0) THEN
-                         ALLOCATE(indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length))
+                         ALLOCATE(indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length), STAT=alloc_stat)
+                         CALL test_alloc( alloc_stat, 'indx_DB()%p in read_solution_aux_0', indx_DB(j_df,wlt_type,face_type,j)%length )
                          indx_DB(j_df,wlt_type,face_type,j)%real_length = indx_DB(j_df,wlt_type,face_type,j)%length
                       END IF
                    END IF
@@ -2502,9 +2583,18 @@ CONTAINS
           END DO
        END DO
        !read the scl array for this time step
-       IF( .NOT. ASSOCIATED(scl)            ) ALLOCATE ( scl(1:n_var_rst_file))  ! 04/03/2006: Oleg's change
-       IF( .NOT. ASSOCIATED(scl_global)     ) ALLOCATE ( scl_global(1:n_var_rst_file))  ! 04/03/2006: Oleg's change
-       IF( .NOT. ALLOCATED(n_var_wlt_fmly) ) ALLOCATE ( n_var_wlt_fmly(1:n_var_rst_file) )  ! 04/03/2006: Oleg's change
+       IF( .NOT. ASSOCIATED(scl)            ) THEN
+          ALLOCATE ( scl(1:n_var_rst_file), STAT=alloc_stat)  ! 04/03/2006: Oleg's change
+          CALL test_alloc( alloc_stat, 'scl in read_solution_aux_0', n_var_rst_file )
+       END IF
+       IF( .NOT. ASSOCIATED(scl_global)     ) THEN
+          ALLOCATE ( scl_global(1:n_var_rst_file), STAT=alloc_stat)  ! 04/03/2006: Oleg's change
+          CALL test_alloc( alloc_stat, 'scl_global in read_solution_aux_0', n_var_rst_file )
+       END IF
+       IF( .NOT. ALLOCATED(n_var_wlt_fmly) ) THEN
+          ALLOCATE ( n_var_wlt_fmly(1:n_var_rst_file), STAT=alloc_stat )  ! 04/03/2006: Oleg's change
+          CALL test_alloc( alloc_stat, 'n_var_wlt_fmly in read_solution_aux_0', n_var_rst_file )
+       END IF
        READ (10)  scl(1:n_var_rst_file); scl_global = scl
        READ (10)  n_var_wlt_fmly(1:n_var_rst_file)  ! 04/03/2006: Oleg's change
 
@@ -2681,5 +2771,6 @@ CONTAINS
     END IF
 #endif
   END SUBROUTINE set_zero_n_updt_for_multiproc
+  
   
 END MODULE io_3D

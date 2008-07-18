@@ -1028,8 +1028,7 @@ void Forest::interpolate (const Value*const x, Value* f, const int xsize, const 
   
   for (int ix=0; ix<xsize; ++ix) {    
     
-    int tree_number = 0,
-      factor = 1;
+    int tree_number = 0;
     
     // locate the tree point belongs to
     for ( dim=0; dim<g->DIM_NUM; ++dim, ++ii ) {
@@ -2171,7 +2170,7 @@ void Forest::add_central_amr_nodes_aux (Node* node, int *coord, int *delta, vect
 //   leaves will be bisected first
 //  Set total number of tree nodes to be visualized: stat_nnodes
 void Forest::add_central_amr_nodes () {
-  Node *tmp;
+
   int *coord = new int [DIM_NUM];
   int *delta = new int [DIM_NUM];
   vector <bool> ch_typev (DIM_NUM); // binary representation of ch_type
@@ -2422,7 +2421,7 @@ void Forest::join_sig_path_for_amr () {
 void Forest::count_nodes_to_visualize () {
   
   stat_nnodes = 0;          // total number of nodes to visualize
-  Node *tmp;
+
   int *coord = new int [DIM_NUM];
   int *delta = new int [DIM_NUM];
   
@@ -2610,7 +2609,8 @@ void Node::move_node (Node* n_new, int* ii_new, Value* val_new, int* ival_new,
 //=====================================================================================================
 #ifdef childclustering_MM
 //=====================================================================================================
-Memory_management::Memory_management (const int& dim, const int& f_num, const int& if_num) :
+Memory_management::Memory_management (const int& dim, const int& f_num, const int& if_num,
+				      const int& a_tmp, const int& b_tmp) :
   DIM_NUM(dim), VAL_NUM(f_num), VAL_NUM_I(if_num)
 {}
 
@@ -2627,7 +2627,8 @@ Memory_management::~Memory_management () {
 #endif
 #ifdef dynamicarray_MM
 //=====================================================================================================
-Memory_management::Memory_management (const int& dim, const int& f_num, const int& if_num) :
+Memory_management::Memory_management (const int& dim, const int& f_num, const int& if_num,
+				      const int& a_tmp, const int& b_tmp) :
   DIM_NUM(dim), VAL_NUM(f_num), VAL_NUM_I(if_num), NODES_IN_CHUNK(20),
   running_edge_free(0), running_edge_filled(0)
 {
