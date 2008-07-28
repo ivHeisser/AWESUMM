@@ -35,7 +35,7 @@ MODULE user_case
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
   LOGICAL :: GRAV, doicdiff 
-  LOGICAL :: myFILT,Drhsdefault,oddball,ReEta 
+  LOGICAL :: myFILT,Drhsdefault,oddball,ReEta, useLinsolve
   LOGICAL :: mystart = .TRUE.
 
 CONTAINS
@@ -77,11 +77,12 @@ CONTAINS
 
     n_var_pressure  = n_var_time_levels + 1 !pressure
 
- !***********Variable orders, ensure 1:dim+1+Nspec are density, velocity(dim), energy, species(Nspec-1)**************
+!***********Variable orders, ensure 1:dim+1+Nspec are density, velocity(dim), energy, species(Nspec-1)**************
     IF (ALLOCATED(nvel)) DEALLOCATE(nvel)
     IF (ALLOCATED(nspc)) DEALLOCATE(nspc)
 
     ALLOCATE(nvel(dim),nspc(Nspec-1))
+
     nden = 1
     DO i=1,dim 
        nvel(i) = i+1
@@ -92,18 +93,16 @@ CONTAINS
     END DO
     nprs = dim+2+Nspec
 
-
-    nden = dim+Nspec+1
-    DO i=1,dim 
-       nvel(i) = i
-    END DO
-    neng = dim+Nspec
-    DO i=1,Nspec-1
-       nspc(i) = dim+i
-    END DO
-    nprs = dim+2+Nspec
-
-
+!    nden = dim+Nspec+1
+!    DO i=1,dim 
+!       nvel(i) = i
+!    END DO
+!    neng = dim+Nspec
+!    DO i=1,Nspec-1
+!       nspc(i) = dim+i
+!    END DO
+!    nprs = dim+2+Nspec
+!******************************************************************************************************************
     !
     !--Allocate logical arrays 
     !  Must be done after setting number of different types of variables
@@ -116,39 +115,16 @@ CONTAINS
     !  user_setup_pde()
     !
     ! In integrated variables (3D)
-    IF( dim == 3 ) THEN
-       WRITE (u_variable_names(1), u_variable_names_fmt) 'Density_rho  '
-       WRITE (u_variable_names(2), u_variable_names_fmt) 'X-Momentum  '
-       WRITE (u_variable_names(3), u_variable_names_fmt) 'Y-Momentum  '
-       WRITE (u_variable_names(4), u_variable_names_fmt) 'Z-Momentum  '
-       WRITE (u_variable_names(5), u_variable_names_fmt) 'E_Total  '
-       DO l=1,Nspec-1      
-	  WRITE (specnum,'(I8)') l          
-          WRITE (u_variable_names(5+l), u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
-       END DO
-       WRITE (u_variable_names(5+Nspec), u_variable_names_fmt) 'Pressure  '
-    ELSE IF(dim == 2) THEN
-       WRITE (u_variable_names(1), u_variable_names_fmt) 'Density_rho  '
-       WRITE (u_variable_names(2), u_variable_names_fmt) 'X-Momentum  '
-       WRITE (u_variable_names(3), u_variable_names_fmt) 'Y-Momentum  '
-       WRITE (u_variable_names(4), u_variable_names_fmt) 'E_Total  '
-       DO l=1,Nspec-1
-          WRITE (specnum,'(I1)') l
-          WRITE (u_variable_names(4+l), u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
-       END DO
-       WRITE (u_variable_names(4+Nspec), u_variable_names_fmt) 'Pressure  '
-    ELSE IF(dim == 1) THEN
-       WRITE (u_variable_names(1), u_variable_names_fmt) 'Density_rho  '
-       WRITE (u_variable_names(2), u_variable_names_fmt) 'X-Momentum  '
-       WRITE (u_variable_names(3), u_variable_names_fmt) 'E_Total  '
-       DO l=1,Nspec-1
-          WRITE (specnum,'(I1)') l
-          WRITE (u_variable_names(3+l), u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
-       END DO
-       WRITE (u_variable_names(3+Nspec), u_variable_names_fmt) 'Pressure  '
-    END IF
-!**********************************************************************************************************************
-
+    WRITE (u_variable_names(nden), u_variable_names_fmt) 'Density_rho  '
+    WRITE (u_variable_names(nvel(1)), u_variable_names_fmt) 'X-Momentum  '
+    WRITE (u_variable_names(nvel(2)), u_variable_names_fmt) 'Y-Momentum  '
+    IF (dim.eq.3) WRITE (u_variable_names(nvel(3)), u_variable_names_fmt) 'Z-Momentum  '
+    WRITE (u_variable_names(neng), u_variable_names_fmt) 'E_Total  '
+    DO l=1,Nspec-1      
+       WRITE (specnum,'(I8)') l          
+       WRITE (u_variable_names(nspc(l)), u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
+    END DO
+    WRITE (u_variable_names(nprs), u_variable_names_fmt) 'Pressure  '
     !
     ! setup logical variable mapping arrays
     ! This defined which variables are used for adaptation, Which need to be interpololated to the new grid at 
@@ -287,12 +263,12 @@ CONTAINS
      IF (doicdiff) THEN 
         u(:,nspc(1))=peakchange
         DO i=1,nlocal
-           IF (x(i,2)-Lxyz(2)/2.0_pr-Amp*DCOS(x(i,1)*2.0_pr*pi/Lxyz(1)) .gt. 0.0) u(i,nspc(1))=1.0-peakchange
+           IF (x(i,2)-Lxyz(2)/2.0_pr-Amp*DCOS(x(i,1)*2.0_pr*pi/Lxyz(1)) .gt. 0.0_pr) u(i,nspc(1))=1.0_pr-peakchange
         END DO
    
         delxyz(:)=(xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_mx-1),pr)  !delxyz=L/N in every direction
         diffdt=Dfac/2.0_pr/(SUM(1.0_pr/delxyz(:)**2))
-        difft=4.0*alphcoef/(SUM(1.0_pr/delxyz(:)**2)) 
+        difft=4.0_pr*alphcoef/(SUM(1.0_pr/delxyz(:)**2)) 
         !difft=4.0*alphcoef/SUM(REAL(mxyz(:)*2**(j_mx-1),pr)**2) 
         Nt=CEILING(difft/diffdt)
         tstp=0
@@ -328,7 +304,7 @@ CONTAINS
 
      Ytop=1.0_pr/(1.0_pr-MW_in(2)/MW_in(1)*(1.0_pr-1.0_pr/(1.0_pr-peakchange)))   !MAXVAL(u(:,dim+3))
      Ybot=1.0_pr/(1.0_pr-MW_in(2)/MW_in(1)*(1.0_pr-1.0_pr/peakchange))            !MINVAL(u(:,dim+3))
-     Ynot=0.5_pr
+     Ynot=1.0_pr/(1.0_pr+MW_in(2)/MW_in(1))  !X=1/2
      cptop = Ytop*(cp_in(1)-cp_in(2))+cp_in(2)
      cpbot = Ybot*(cp_in(1)-cp_in(2))+cp_in(2)
      cpnot = Ynot*(cp_in(1)-cp_in(2))+cp_in(2)
@@ -336,7 +312,7 @@ CONTAINS
      Rbot = Ru*(Ybot*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+1.0_pr/MW_in(2))
      Rnot = Ru*(Ynot*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+1.0_pr/MW_in(2))
      Pnot = rhobar*Tconst*Rnot
-     Ptop = Pnot*DEXP(-gr_in(Nspec+1)/Rtop/Tconst/Fr**2*Lxyz(2)/2.0_pr) !so that [rho*R]_middle = rhobar
+     Ptop = Pnot*DEXP(-gr_in(Nspec+1)/Rtop/Tconst/Fr**2*Lxyz(2)/2.0_pr) !so that [rho*R]_middle = rhobar*Rnot
      PRINT *, '::::::::::::::::::::::::In IC, boundary values::::::::::::::::::::::::'
      WRITE (*,'(" :: Y__top =", E12.5,  "  Y__mid =", E12.5,  "  Y__bot =", E12.5," ::")') Ytop,Ynot,Ybot
      WRITE (*,'(" :: cp_top =", E12.5,  "  cp_mid =", E12.5,  "  cp_bot =", E12.5," ::")') cptop,cpnot,cpbot
@@ -345,7 +321,7 @@ CONTAINS
      PRINT *, '::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::'
 
      DO i=1,nlocal   !INITIAL GUESS FOR ln[rho*R]
-        IF (x(i,2)-Lxyz(2)/2.0_pr-Amp*DCOS(x(i,1)*2.0_pr*pi/Lxyz(1)) .gt. 0.0)  THEN
+        IF (x(i,2)-Lxyz(2)/2.0_pr-Amp*DCOS(x(i,1)*2.0_pr*pi/Lxyz(1)) .gt. 0.0_pr)  THEN
            u(i,nden) = gr_in(Nspec+1)*(xyzlimits(2,2)-x(i,2))/Fr**2/Tconst/Rtop + DLOG(Ptop/Tconst) !g/R_1/T_0/Fr^2*(y_top-y)+ln(rho*R)_top
         ELSE
            myy=Lxyz(2)/2.0_pr+Amp*DCOS(x(i,1)*2.0_pr*pi/Lxyz(1))  !g/R_1/T_0/Fr^2*(y_top-y_mid) + g/R_2/T_0/Fr^2*(y_mid-y) + ln(rho*R)_top
@@ -353,7 +329,12 @@ CONTAINS
         END IF
      END DO
 
-     CALL my_hydropress(u(:,nspc(1):nspc(Nspec-1)),u(:,nden),nlocal) !rho
+     IF (useLinsolve) THEN
+        CALL my_hydropress(u(:,nspc(1):nspc(Nspec-1)),u(:,nden),nlocal) !rho
+     ELSE
+        u(:,nden)=DEXP(u(:,nden))/u(:,nvel(1)) !rho
+     END IF 
+
      u(:,nprs) = u(:,nden)*u(:,nvel(1))*Tconst !P=rho*R*T
      u(:,neng)=u(:,nprs)*(u(:,nvel(2))/u(:,nvel(1))-1.0_pr) !rhoE=P*(cp/R-1)
      DO i=1,Nspec-1
@@ -373,7 +354,7 @@ CONTAINS
   !pause
      Ytop=1.0_pr/(1.0_pr-MW_in(2)/MW_in(1)*(1.0_pr-1.0_pr/(1.0_pr-peakchange)))   !MAXVAL(u(:,dim+3))
      Ybot=1.0_pr/(1.0_pr-MW_in(2)/MW_in(1)*(1.0_pr-1.0_pr/peakchange))            !MINVAL(u(:,dim+3))
-     Ynot=0.5_pr
+     Ynot=1.0_pr/(1.0_pr+MW_in(2)/MW_in(1))  !X=1/2
      cptop = Ytop*(cp_in(1)-cp_in(2))+cp_in(2)
      cpbot = Ybot*(cp_in(1)-cp_in(2))+cp_in(2)
      cpnot = Ynot*(cp_in(1)-cp_in(2))+cp_in(2)
@@ -381,7 +362,7 @@ CONTAINS
      Rbot = Ru*(Ybot*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+1.0_pr/MW_in(2))
      Rnot = Ru*(Ynot*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+1.0_pr/MW_in(2))
      Pnot = rhobar*Tconst*Rnot
-     Ptop = Pnot*DEXP(-gr_in(Nspec+1)/Rtop/Tconst/Fr**2*Lxyz(2)/2.0_pr) !so that [rho*R]_middle = rhobar
+     Ptop = Pnot*DEXP(-gr_in(Nspec+1)/Rtop/Tconst/Fr**2*Lxyz(2)/2.0_pr) 
      PRINT *, '::::::::::::::::::::::::In IC, boundary values::::::::::::::::::::::::'
      WRITE (*,'(": Y__top =", E12.5,  "  Y__mid =", E12.5,  "  Y__bot =", E12.5," :")') Ytop,Ynot,Ybot
      WRITE (*,'(": cp_top =", E12.5,  "  cp_mid =", E12.5,  "  cp_bot =", E12.5," :")') cptop,cpnot,cpbot
@@ -1326,7 +1307,7 @@ CONTAINS
    lambda = uprime/duprime  !RMS(|u|)/RMS(S_ii)
    Ret = uprime * lambda / nuave   !Taylor-scale Reynolds number
    t_eddy_turnover = uprime**2/resolved_diss_av !large eddy turnover time
-   Cf0= 0.5*resolved_diss_av/KE_av
+   Cf0= 0.5_pr*resolved_diss_av/KE_av
 
    WRITE(*,'(" ")')
    WRITE(*,'("************************ Turbulence Statistics on the Fly **************************")')
@@ -1447,6 +1428,7 @@ CONTAINS
     call input_logical ('ReEta',ReEta,'stop', 'ReEta: T to use Re such that eta/deltaxyz<1, F to use input Re')
     call input_logical ('GRAV',GRAV,'stop', 'GRAV: T to include body force terms, F to ingore them')
     call input_logical ('doicdiff',doicdiff,'stop', 'doicdiff: T to diffuse IC, F to use TANH')
+    call input_logical ('useLinsolve',useLinsolve,'stop', 'useLinsolve: T to use my_hydropress in IC, F to use analytic approximation')
 
     IF (same_filename) THEN
        stat_filebase='stats/'//file_gen(1:LEN_TRIM(file_gen)-1)
@@ -1511,7 +1493,7 @@ CONTAINS
     PRINT *, 'Effective Atwood number: ', At
     At=At*(1.0_pr/(1.0_pr-2.0_pr*peakchange))
     PRINT *, 'Applied Atwood number: ', At
-    IF (DIFFthresh .LT. 0.0)  DIFFthresh = peakchange/2.0_pr
+    IF (DIFFthresh .LT. 0.0_pr)  DIFFthresh = peakchange/2.0_pr
     gr_in(:) = 0.0_pr  !g's by species, then dimension
     gr_in(Nspec+1:2*Nspec) = 1.0_pr
     mu_in(:) = 1.0_pr

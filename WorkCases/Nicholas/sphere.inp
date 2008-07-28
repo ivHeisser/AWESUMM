@@ -95,7 +95,7 @@ theta = 0.0000000e+01 		#  theta (in degrees) (angle of 2D Burger's equation, if
 theta1 = -4.5000000e+01 	#  theta1 (in degrees) (angle of 2D Burger's equation)
 
 debug_force_wrk_wlt_order = T
-debug_level = 0                #  debug
+debug_level = 31                #  debug
 debug_c_diff_fast = 0           # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
 diagnostics_elliptic =  F       #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
 GMRESflag = T              	#  GMRESflag

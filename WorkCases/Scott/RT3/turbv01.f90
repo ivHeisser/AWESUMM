@@ -4,17 +4,19 @@ MODULE random_spectra_init
   USE precision
   IMPLICIT NONE
 
-  REAL(pr) :: Ma,miin,peakchange,DIFFthresh
+  REAL(pr) :: Ma,miin,peakchange,DIFFthresh, kpk, klo, khi, ERAT
   REAL (pr), ALLOCATABLE, DIMENSION (:) ::  mu_in, kk_in, cp_in, MW_in, gamm  
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: bD_in, gr_in
   INTEGER n_var_pressure  ! start of pressure in u array
-  REAL (pr) :: Re, Pra, Sc, Fr, Ru, At, rhobar, KE, MINeta, MAXeta,alphcoef,deletarat,myrat
+  REAL (pr) :: Re, Pra, Sc, Fr, Ru, At, rhobar, KE, KErand, MINeta, MAXeta,alphcoef,deletarat,myrat
+  REAL (pr) :: pbar, Tconst
   INTEGER :: Nspec, initmeth, rndsd1, rndsd2, ReEtaIters, ReMeth
   CHARACTER (LEN=64)  ::  stat_filebase
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, esle Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
   LOGICAL, PARAMETER :: GRAV=.FALSE. ! if GRAV=.TRUE. - inclue gravity
-  LOGICAL :: myFILT,Drhsdefault,oddball,ReEta ! if myFILT=.TRUE. - use filter for scalar IC; if myFILT=.FALSE. - use high-wavelength damper with diffusion  
+  LOGICAL :: myFILT,Drhsdefault,oddball,ReEta,dozeroord ! if myFILT=.TRUE. - use filter for scalar IC; if myFILT=.FALSE. - use high-wavelength damper with diffusion  
+  LOGICAL :: checkdivg, mydebug
   LOGICAL :: mystart = .TRUE.
   INTEGER :: nden, neng, nprs
   INTEGER, ALLOCATABLE :: nvel(:),nspc(:) 
@@ -22,7 +24,7 @@ MODULE random_spectra_init
   CONTAINS
 
 
-  SUBROUTINE randspecUXcomp(Nxyz_init,Lxyz_init,k0,KMAX,ERAT,iter,u,nlocal,ieq,pdel,Rrat,Yin,pbar)
+  SUBROUTINE randspecUXcomp(Nxyz_init,Lxyz_init,KMAX,iter,u,nlocal,ieq,pdel,Rrat,Yin)
 
   USE pde
   USE share_consts
@@ -39,17 +41,17 @@ MODULE random_spectra_init
   INTEGER :: i, j, k, knum, num, m, myindi, myindj, myindk, curp, endp, bp, bpm, totpts, checkpts
   INTEGER, INTENT (IN), DIMENSION (3)  :: Nxyz_init
   REAL (pr), INTENT (IN), DIMENSION (3)  :: Lxyz_init 
-  REAL (pr), INTENT (INOUT)  :: k0, pbar
-  REAL (pr), INTENT (IN) :: ERAT, KMAX
+  REAL (pr), INTENT (IN) :: KMAX
   REAL (pr), ALLOCATABLE, DIMENSION (:,:), SAVE :: kw
+  REAL (pr), ALLOCATABLE, DIMENSION (:,:,:,:) :: mycheckers
   REAL (pr), DIMENSION (7) :: sumn
-  REAL (pr), DIMENSION (12) :: tempp
+  REAL (pr), DIMENSION (12) :: tempp, tempp2
   REAL (pr) :: espec, mu, KEnew 
   REAL (pr), DIMENSION (6) :: Cvals
   REAL (pr), SAVE, ALLOCATABLE, DIMENSION (:,:,:,:) :: uu
   REAL (pr), DIMENSION (nlocal,ieq), INTENT (INOUT) :: u 
   REAL (pr), DIMENSION (nlocal), INTENT (INOUT) :: pdel
-  REAL (pr), DIMENSION (Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1), INTENT (IN) :: Rrat
+  REAL (pr), DIMENSION (Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1), INTENT (INOUT) :: Rrat
   REAL (pr), DIMENSION (Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1,Nspec-1), INTENT (IN) :: Yin
   REAL (pr) ::   pi2, kmagE2, const, r, kmag, volconst, const2
   INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
@@ -60,6 +62,14 @@ MODULE random_spectra_init
   INTEGER, DIMENSION(nwlt,1:dim) ::  indx_loc
   INTEGER, DIMENSION(1) :: SEED
   LOGICAL :: wetru
+
+
+!XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+   !OPEN(unit=85,file="densitycheck.txt")
+   !WRITE(85,*) Rrat(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3))
+   !CLOSE(85)
+   !STOP
+!XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 
   pi=4.0_pr*atan(1.0_pr)
   pi2=pi*2.0_pr
@@ -72,7 +82,12 @@ MODULE random_spectra_init
   ALLOCATE(uu(Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1,6))
   IF(ALLOCATED(kw)) DEALLOCATE(kw)
   ALLOCATE(kw(3,MAXVAL(Nxyz_init(:))+2))
-
+!XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+  IF (mydebug) THEN
+     IF (ALLOCATED(mycheckers)) DEALLOCATE(mycheckers)
+     ALLOCATE(mycheckers(Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1,6))
+  END IF
+!XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 
      IF(  MOD(MOD(Nxyz_init(1),nxyz(1)),2) /= 0 .or. &
           MOD(MOD(Nxyz_init(2),nxyz(2)),2) /= 0 .or. &
@@ -108,6 +123,12 @@ MODULE random_spectra_init
      kw(3,Nxyz_init(3)/2+1)=REAL(Nxyz_init(3),pr)/2.0_pr!*pi2/Lxyz_init(3)
   END IF
 
+!Initialize FFT
+  CALL init_fft(Nxyz_init(1),Nxyz_init(2),Nxyz_init(3),Lxyz_init(1),Lxyz_init(2),Lxyz_init(3),oddball)
+
+ IF (dozeroord) THEN
+  uu(:,:,:,1:3)=0.0_pr
+ ELSE
   SEED(1) = rndsd2
   CALL RANDOM_SEED(PUT=SEED(1:1))
 
@@ -141,9 +162,6 @@ MODULE random_spectra_init
      totpts=totpts+checkpts
   END DO
   WRITE(*,'("IN SPECTRAL INITIALIZATION: TOTAL POINTS INITIALIZED:",I12," TOTAL POINTS=",I12)') totpts,(Nxyz_init(1)+2)*(Nxyz_init(2)+1)*(Nxyz_init(3)+1)
-
-!Initialize FFT
-  CALL init_fft(Nxyz_init(1),Nxyz_init(2),Nxyz_init(3),Lxyz_init(1),Lxyz_init(2),Lxyz_init(3),oddball)
 
 !Spliting velocity into solenoidal(div(u)=0) and dilatational(curl(u)=0) parts
   DO k=1,Nxyz_init(3)
@@ -244,7 +262,7 @@ MODULE random_spectra_init
   IF (r>KMAX) THEN
      Cvals(:)=0.0_pr
   END IF
-  espec=r**4/k0**5*EXP(-2.0_pr*(r/k0)**2) !spectrum to be imposed
+  espec=r**4/kpk**5*EXP(-2.0_pr*(r/kpk)**2) !spectrum to be imposed
 
   DO k=1,Nxyz_init(3)
      DO j=1,Nxyz_init(2)
@@ -269,12 +287,46 @@ MODULE random_spectra_init
   END DO
  END DO
 
+  const=0.0_pr
+  !Ensure solenoidal velocity is divergence free
+  DO k=1,Nxyz_init(3)
+     DO j=1,Nxyz_init(2)
+        DO i=1,Nxyz_init(1)/2+1
+           kmagE2=kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2
+           IF (kmagE2<0.00000001_pr) THEN
+              kmagE2=9999999999.0_pr
+           END IF
+           const=MAX(const,ABS((kw(1,2*i-1)*uu(2*i-1,j,k,1)+kw(2,j)*uu(2*i-1,j,k,2)+kw(3,k)*uu(2*i-1,j,k,3))/kmagE2))
+           const=MAX(const,ABS((kw(1,2*i  )*uu(2*i  ,j,k,1)+kw(2,j)*uu(2*i  ,j,k,2)+kw(3,k)*uu(2*i  ,j,k,3))/kmagE2))
+        END DO
+     END DO
+  END DO
+  PRINT *, 'TESTING SOLENOIDAL VELOCITY: MAX(ABS(du^s_i/dx_i)) = ', const
+  const=0.0_pr
+  !Ensure solenoidal velocity is divergence free
+  DO k=1,Nxyz_init(3)
+     DO j=1,Nxyz_init(2)
+        DO i=1,Nxyz_init(1)/2+1
+           kmagE2=kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2
+           IF (kmagE2<0.00000001_pr) THEN
+              kmagE2=9999999999.0_pr
+           END IF
+           const=MAX(const,ABS((kw(1,2*i-1)*uu(2*i-1,j,k,4)+kw(2,j)*uu(2*i-1,j,k,5)+kw(3,k)*uu(2*i-1,j,k,6))/kmagE2))
+           const=MAX(const,ABS((kw(1,2*i  )*uu(2*i  ,j,k,4)+kw(2,j)*uu(2*i  ,j,k,5)+kw(3,k)*uu(2*i  ,j,k,6))/kmagE2))
+        END DO
+     END DO
+  END DO
+  PRINT *, 'ALSO DILATATIONAL VELOCITY : MAX(ABS(du^d_i/dx_i)) = ', const
+
   CALL ftort(uu(:,:,:,1))
   CALL ftort(uu(:,:,:,2))
   CALL ftort(uu(:,:,:,3))
   CALL ftort(uu(:,:,:,4))
   CALL ftort(uu(:,:,:,5))
   CALL ftort(uu(:,:,:,6))
+
+  PRINT *, 'B4 SUM and RESCALE - MAXABS SOLENOIDAL: ', MAXVAL(ABS(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1:3)))
+  PRINT *, 'B4 SUM and RESCALE - MAXABS DILATATION: ', MAXVAL(ABS(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),4:6)))
 
   uu(:,:,:,1:3)=uu(:,:,:,1:3)+uu(:,:,:,4:6) !Add together solenoidal and dilatational parts
   sumn(1)=0.0_pr
@@ -285,7 +337,7 @@ MODULE random_spectra_init
         END DO
      END DO
   END DO
-  sumn(1)=sumn(1)/REAL(Nxyz_init(1)*Nxyz_init(2)*Nxyz_init(3),pr)/2.0_pr/KE !Getting ratio of average value of kinetic energy to imposed KE
+  sumn(1)=sumn(1)/REAL(Nxyz_init(1)*Nxyz_init(2)*Nxyz_init(3),pr)/2.0_pr/KErand !Getting ratio of average value of kinetic energy to imposed KE
   DO k=1,Nxyz_init(3)
      DO j=1,Nxyz_init(2)
         DO i=1,Nxyz_init(1)
@@ -293,6 +345,7 @@ MODULE random_spectra_init
         END DO
      END DO
   END DO
+ END IF  !not dozeroord
 
   !Must add dilatational velocity
   DO myindj=1,3
@@ -318,12 +371,59 @@ MODULE random_spectra_init
      DO k=1,Nxyz_init(3)
         DO j=1,Nxyz_init(2)
            DO i=1,Nxyz_init(1)
-              const=SUM(Yin(i,j,k,1:Nspec-1)*bD_in((myindj-1)*Nspec+1:myindj*Nspec))+(1.0_pr-SUM(Yin(i,j,k,1:Nspec-1)))*bD_in(myindj*Nspec)   !D
+              const=SUM(Yin(i,j,k,1:Nspec-1)*bD_in(1:Nspec-1))+(1.0_pr-SUM(Yin(i,j,k,1:Nspec-1)))*bD_in(Nspec)   !D
               uu(i,j,k,3+myindj)=uu(i,j,k,3+myindj)*const/Re/Sc   !D/Re/Sc * d[ln(rho)]/dx_j
            END DO
         END DO
      END DO
   END DO
+
+  IF (checkdivg) THEN
+  CALL rtoft(uu(:,:,:,1))
+  CALL rtoft(uu(:,:,:,2))
+  CALL rtoft(uu(:,:,:,3))
+  CALL rtoft(uu(:,:,:,4))
+  CALL rtoft(uu(:,:,:,5))
+  CALL rtoft(uu(:,:,:,6))
+  const=0.0_pr
+  !Ensure solenoidal velocity is divergence free
+  DO k=1,Nxyz_init(3)
+     DO j=1,Nxyz_init(2)
+        DO i=1,Nxyz_init(1)/2+1
+           kmagE2=kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2
+           IF (kmagE2<0.00000001_pr) THEN
+              kmagE2=9999999999.0_pr
+           END IF
+           const=MAX(const,ABS((kw(1,2*i-1)*uu(2*i-1,j,k,1)+kw(2,j)*uu(2*i-1,j,k,2)+kw(3,k)*uu(2*i-1,j,k,3))/kmagE2))
+           const=MAX(const,ABS((kw(1,2*i  )*uu(2*i  ,j,k,1)+kw(2,j)*uu(2*i  ,j,k,2)+kw(3,k)*uu(2*i  ,j,k,3))/kmagE2))
+        END DO
+     END DO
+  END DO
+  PRINT *, 'TESTING RANDOM VELOCITY : MAX(ABS(du^r_i/dx_i)) = ', const
+  const=0.0_pr
+  !Ensure solenoidal velocity is divergence free
+  DO k=1,Nxyz_init(3)
+     DO j=1,Nxyz_init(2)
+        DO i=1,Nxyz_init(1)/2+1
+           kmagE2=kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2
+           IF (kmagE2<0.00000001_pr) THEN
+              kmagE2=9999999999.0_pr
+           END IF
+           const=MAX(const,ABS((kw(1,2*i-1)*uu(2*i-1,j,k,4)+kw(2,j)*uu(2*i-1,j,k,5)+kw(3,k)*uu(2*i-1,j,k,6))/kmagE2))
+           const=MAX(const,ABS((kw(1,2*i  )*uu(2*i  ,j,k,4)+kw(2,j)*uu(2*i  ,j,k,5)+kw(3,k)*uu(2*i  ,j,k,6))/kmagE2))
+        END DO
+     END DO
+  END DO
+  PRINT *, 'AND ALSO MIXING VELOCITY: MAX(ABS(du^m_i/dx_i)) = ', const
+  CALL ftort(uu(:,:,:,1))
+  CALL ftort(uu(:,:,:,2))
+  CALL ftort(uu(:,:,:,3))
+  CALL ftort(uu(:,:,:,4))
+  CALL ftort(uu(:,:,:,5))
+  CALL ftort(uu(:,:,:,6))
+  END IF
+  PRINT *, 'MAXABS RANDOM: ', MAXVAL(ABS(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1:3)))
+  PRINT *, 'MAXABS MIXING: ', MAXVAL(ABS(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),4:6)))
 
   uu(:,:,:,1:3)=uu(:,:,:,1:3)+uu(:,:,:,4:6) !Add together solenoidal and dilatational parts
          !  actual <KE> will be greater than KE, but dilatatational part should be small
@@ -338,9 +438,11 @@ MODULE random_spectra_init
   END DO
   KEnew=KEnew/REAL(Nxyz_init(1)*Nxyz_init(2)*Nxyz_init(3),pr)/2.0_pr !Getting actual <KE>
 
+  PRINT *, 'Old <KE>=',KE,' Old pbar=',pbar,' Old Tbar=',Tconst
   pbar=pbar/KE*KEnew
+  Tconst=Tconst/KE*KEnew
   KE=KEnew
-  PRINT *, 'New <KE>=',KE,' New pbar=',pbar
+  PRINT *, 'New <KE>=',KE,' New pbar=',pbar,' New Tbar=',Tconst
 
 !Done with velocity, moving on to the termodynamic variables
 
@@ -431,8 +533,8 @@ MODULE random_spectra_init
              END DO
           END DO 
        END DO
-       CALL ftort(uu(:,:,:,4))
-       uu(:,:,:,4)=uu(:,:,:,4)/Rrat(:,:,:)   !1/rho*dtau_ij/dx_j
+       CALL ftort(uu(:,:,:,4))  !dtau_ij/dx_j
+       IF (NOT(dozeroord)) uu(:,:,:,4)=uu(:,:,:,4)/Rrat(:,:,:)   !1/rho*dtau_ij/dx_j
 
        uu(:,:,:,5)=uu(:,:,:,myindi)
        CALL rtoft(uu(:,:,:,5))
@@ -453,9 +555,67 @@ MODULE random_spectra_init
           END DO 
        END DO
        CALL ftort(uu(:,:,:,5))
-       uu(:,:,:,5)=uu(:,:,:,5)*uu(:,:,:,myindj)   !u_j*du_i/dx_j
+       IF (dozeroord) THEN
+          uu(:,:,:,5)=uu(:,:,:,5)*uu(:,:,:,myindj)*Rrat(:,:,:)   !rho*u_j*du_i/dx_j
+       ELSE
+          uu(:,:,:,5)=uu(:,:,:,5)*uu(:,:,:,myindj)   !u_j*du_i/dx_j
+       END IF
 
-       uu(:,:,:,4)=-uu(:,:,:,4)/Re+uu(:,:,:,5)   !  -(  -[u_j*du_i/dx_j] + 1/Re*[1/rho*dtau_ij/dx_j] )
+       uu(:,:,:,4)=-uu(:,:,:,4)/Re+uu(:,:,:,5)   
+                   !  -(  -[u_j*du_i/dx_j] + 1/Re*[1/rho*dtau_ij/dx_j] ) or  -(  -[rho*u_j*du_i/dx_j] + 1/Re*[dtau_ij/dx_j] ) 
+
+       IF (dozeroord) THEN
+          uu(:,:,:,5)=Rrat(:,:,:)*uu(:,:,:,myindj)
+          CALL rtoft(uu(:,:,:,5))
+          DO k=1,Nxyz_init(3)
+             DO j=1,Nxyz_init(2)
+                DO i=1,Nxyz_init(1)/2+1
+                   IF (myindj==1) THEN
+                      knum=2*i-1
+                   ELSE IF (myindj==2) THEN
+                      knum=j
+                   ELSE
+                      knum=k
+                   END IF
+                   const=uu(2*i,j,k,5)*kw(myindj,knum)   ! drho*u_j/dx_j
+                   uu(2*i,j,k,5)=uu(2*i-1,j,k,5)*kw(myindj,knum)
+                   uu(2*i-1,j,k,5)=-const
+                END DO
+             END DO 
+          END DO
+          CALL ftort(uu(:,:,:,5))
+          uu(:,:,:,5)=uu(:,:,:,5)/Rrat(:,:,:)  !1/rho*drho*u_j/dx_j
+          CALL rtoft(uu(:,:,:,5))
+          DO k=1,Nxyz_init(3)
+             DO j=1,Nxyz_init(2)
+                DO i=1,Nxyz_init(1)/2+1
+                   IF (myindi==1) THEN
+                      knum=2*i-1
+                   ELSE IF (myindi==2) THEN
+                      knum=j
+                   ELSE
+                      knum=k
+                   END IF
+                   const=uu(2*i,j,k,5)*kw(myindi,knum)   ! d/dx_i[ 1/rho * drho*u_j/dx_j ]
+                   uu(2*i,j,k,5)=uu(2*i-1,j,k,5)*kw(myindi,knum)
+                   uu(2*i-1,j,k,5)=-const
+                END DO
+             END DO 
+          END DO
+          CALL ftort(uu(:,:,:,5))
+          DO k=1,Nxyz_init(3)
+             DO j=1,Nxyz_init(2)
+                DO i=1,Nxyz_init(1)
+                   const=SUM(Yin(i,j,k,1:Nspec-1)*bD_in(1:Nspec-1))+(1.0_pr-SUM(Yin(i,j,k,1:Nspec-1)))*bD_in(Nspec)   !D
+                   uu(i,j,k,5)=uu(i,j,k,5)*const/Re/Sc*Rrat(i,j,k)   !D/Re/Sc*rho * d/dx_i[ 1/rho * drho*u_j/dx_j ]
+                END DO
+             END DO
+          END DO
+
+          uu(:,:,:,4)=uu(:,:,:,4)+uu(:,:,:,5)  !adding on first term to g
+                   ! -(  -[rho*u_j*du_i/dx_j] + 1/Re*[dtau_ij/dx_j] - D/Re/Sc*rho * d/dx_i[ 1/rho * drho*u_j/dx_j ] ) 
+       END IF
+
        CALL rtoft(uu(:,:,:,4))
        DO k=1,Nxyz_init(3)
           DO j=1,Nxyz_init(2)
@@ -469,7 +629,7 @@ MODULE random_spectra_init
                 END IF
                 kmagE2=kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2
                 IF (kmagE2 > 0.000000001_pr) THEN
-                   const=uu(2*i,j,k,4)*kw(myindi,knum)/kmagE2  !first part of g=F^-1[1/k^2 F(S)]
+                   const=uu(2*i,j,k,4)*kw(myindi,knum)/kmagE2  !first part of g=F^-1[-1/k^2 F(S)]=P if dozeroord
                    uu(2*i,j,k,4)=uu(2*i-1,j,k,4)*kw(myindi,knum)/kmagE2  
                    uu(2*i-1,j,k,4)=-const
                 ELSE
@@ -480,7 +640,7 @@ MODULE random_spectra_init
           END DO 
        END DO
        CALL ftort(uu(:,:,:,4))
-       IF (myindi.eq.myindj) THEN  !Needed this to save on memory
+       IF (myindi.eq.myindj .AND. NOT(dozeroord)) THEN  !Needed this to save on memory
           uu(:,:,:,5)=Rrat(:,:,:)*uu(:,:,:,myindi)
           CALL rtoft(uu(:,:,:,5))
           DO k=1,Nxyz_init(3)
@@ -503,7 +663,7 @@ MODULE random_spectra_init
           DO k=1,Nxyz_init(3)
              DO j=1,Nxyz_init(2)
                 DO i=1,Nxyz_init(1)
-                   const=SUM(Yin(i,j,k,1:Nspec-1)*bD_in((myindj-1)*Nspec+1:myindj*Nspec))+(1.0_pr-SUM(Yin(i,j,k,1:Nspec-1)))*bD_in(myindj*Nspec)   !D
+                   const=SUM(Yin(i,j,k,1:Nspec-1)*bD_in(1:Nspec-1))+(1.0_pr-SUM(Yin(i,j,k,1:Nspec-1)))*bD_in(Nspec)   !D
                    uu(i,j,k,5)=-uu(i,j,k,5)*const/Re/Sc/Rrat(i,j,k)   !-D/Re/Sc/rho * d[rho*u_i]/dx_i
                 END DO
              END DO
@@ -513,7 +673,77 @@ MODULE random_spectra_init
        uu(:,:,:,6)=uu(:,:,:,6)+uu(:,:,:,4)   !g (in real space)
     END DO
   END DO
-  
+
+
+!XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX 
+  IF (checkdivg) THEN
+     uu(:,:,:,4)=uu(:,:,:,6) !g
+     CALL rtoft(uu(:,:,:,4))
+     DO k=1,Nxyz_init(3)
+        DO j=1,Nxyz_init(2)
+           DO i=1,Nxyz_init(1)/2+1
+              kmagE2=kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2
+              uu(2*i-1,j,k,4)=-uu(2*i-1,j,k,4)*kmagE2
+              uu(2*i  ,j,k,4)=-uu(2*i  ,j,k,4)*kmagE2
+           END DO
+        END DO
+     END DO
+     CALL ftort(uu(:,:,:,4))
+     PRINT *, 'LAPLACIAN OF g:   MAXMINAVG(d^2 g/dx_i dx_i) = '
+     PRINT *, MAXVAL(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),4))
+     PRINT *, MINVAL(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),4))
+     PRINT *, SUM(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),4))/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3)
+     IF (mydebug) mycheckers(:,:,:,1)=uu(:,:,:,4)
+     IF (mydebug) mycheckers(:,:,:,4)=uu(:,:,:,6)
+     IF (mydebug) THEN
+        uu(:,:,:,5)=0.0_pr
+        DO myindi=1,3
+           uu(:,:,:,4)=uu(:,:,:,6) !g
+           CALL rtoft(uu(:,:,:,4))
+           DO k=1,Nxyz_init(3)
+              DO j=1,Nxyz_init(2)
+                 DO i=1,Nxyz_init(1)/2+1
+                    IF (myindi==1) THEN
+                       knum=2*i-1
+                    ELSE IF (myindi==2) THEN
+                       knum=j
+                    ELSE
+                       knum=k
+                    END IF
+                    const          = uu(2*i-1,j,k,4)*kw(myindi,knum) !dg/dx_i
+                    uu(2*i-1,j,k,4)=-uu(2*i  ,j,k,4)*kw(myindi,knum)
+                    uu(2*i  ,j,k,4)= const
+                 END DO
+              END DO
+           END DO
+           CALL ftort(uu(:,:,:,4))
+           uu(:,:,:,4)=uu(:,:,:,4)*Rrat(:,:,:)  ! rho*dg/dx_i
+           CALL rtoft(uu(:,:,:,4))
+           DO k=1,Nxyz_init(3)
+              DO j=1,Nxyz_init(2)
+                 DO i=1,Nxyz_init(1)/2+1
+                    IF (myindi==1) THEN
+                       knum=2*i-1
+                    ELSE IF (myindi==2) THEN
+                       knum=j
+                    ELSE
+                       knum=k
+                    END IF
+                    const          = uu(2*i-1,j,k,4)*kw(myindi,knum)
+                    uu(2*i-1,j,k,4)=-uu(2*i  ,j,k,4)*kw(myindi,knum)
+                    uu(2*i  ,j,k,4)= const
+                 END DO
+              END DO
+           END DO
+           CALL ftort(uu(:,:,:,4))
+           uu(:,:,:,5)=uu(:,:,:,5) + uu(:,:,:,4)  ! d/dx_i [rho * dg/dx_i]
+        END DO
+        mycheckers(:,:,:,6)=uu(:,:,:,5)
+     END IF
+  END IF
+!XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX 
+ 
+  IF (NOT(dozeroord)) THEN
   uu(:,:,:,4)=uu(:,:,:,6)  ! g
   CALL rtoft(uu(:,:,:,4))  ! g^
   uu(:,:,:,6)=0.0_pr
@@ -564,28 +794,27 @@ MODULE random_spectra_init
   END DO 
 
   DO myindi=1,3
-  uu(:,:,:,5)=uu(:,:,:,6)  ! G^
-       DO k=1,Nxyz_init(3) 
-          DO j=1,Nxyz_init(2)
-             DO i=1,Nxyz_init(1)/2+1
-                IF (myindi==1) THEN
-                   knum=2*i-1
-                ELSE IF (myindi==2) THEN
-                   knum=j
-                ELSE
-                   knum=k
-                END IF
-                const=uu(2*i-1,j,k,5)*kw(myindi,knum)   ! (dG/dx_i)^
-                uu(2*i-1,j,k,5)=-uu(2*i,j,k,5)*kw(myindi,knum)
-                uu(2*i,j,k,5)=const
-             END DO
-          END DO 
-       END DO
-       CALL ftort(uu(:,:,:,5))
-       uu(:,:,:,5)=uu(:,:,:,5)/Rrat(:,:,:)   ! 1/rho*dG/dx_i
-       tempp(9+myindi)=-SUM(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3)  !RHS_j=-<1/rho*dG/dx_i>
-
-       PRINT *, 'j= ', myindi, 'RHS_j= ', tempp(9+myindi)
+     uu(:,:,:,5)=uu(:,:,:,6)  ! G^
+     DO k=1,Nxyz_init(3) 
+        DO j=1,Nxyz_init(2)
+           DO i=1,Nxyz_init(1)/2+1
+              IF (myindi==1) THEN
+                 knum=2*i-1
+              ELSE IF (myindi==2) THEN
+                 knum=j
+              ELSE
+                 knum=k
+              END IF
+              const=uu(2*i-1,j,k,5)*kw(myindi,knum)   ! (dG/dx_i)^
+              uu(2*i-1,j,k,5)=-uu(2*i,j,k,5)*kw(myindi,knum)
+              uu(2*i,j,k,5)=const
+           END DO
+        END DO 
+     END DO
+     CALL ftort(uu(:,:,:,5))
+     uu(:,:,:,5)=uu(:,:,:,5)/Rrat(:,:,:)   ! 1/rho*dG/dx_i
+     tempp(9+myindi)=-SUM(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3)  !RHS_j=-<1/rho*dG/dx_i>
+     PRINT *, 'j= ', myindi, 'RHS_j= ', tempp(9+myindi)
   END DO 
 
   DO myindi=1,3
@@ -630,10 +859,11 @@ MODULE random_spectra_init
   tempp(2)=tempp(4) !B21=B12
   tempp(3)=tempp(7) !B31=B13
   tempp(6)=tempp(8) !B32=B23
-  !tempp(10:12)=-tempp(10:12) !-(Aj)
   tempp(1)=tempp(1)-1.0_pr !B11-1
   tempp(5)=tempp(5)-1.0_pr !B22-1
   tempp(9)=tempp(9)-1.0_pr !B33-1
+
+  tempp2=tempp
 
   const=tempp(4)/tempp(1)
   tempp(5:6)=const*tempp(2:3)-tempp(5:6)
@@ -644,11 +874,28 @@ MODULE random_spectra_init
   const=tempp(8)/tempp(5)
   tempp(9)=const*tempp(6)-tempp(9)
   tempp(12)=const*tempp(11)-tempp(12)
-  tempp(7)=tempp(12)/tempp(9)
-  tempp(8)=(tempp(11)-tempp(7)*tempp(6))/tempp(5)
-  tempp(9)=(tempp(10)-tempp(7)*tempp(3)-tempp(8)*tempp(2))/tempp(1)
+  tempp(9)=tempp(12)/tempp(9)
+  tempp(8)=(tempp(11)-tempp(9)*tempp(6))/tempp(5)
+  tempp(7)=(tempp(10)-tempp(9)*tempp(3)-tempp(8)*tempp(2))/tempp(1)
   tempp(1:3)=tempp(7:9)      !Mi
   PRINT *, 'Mi =   ',tempp(1:3)
+
+!XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+  IF (mydebug) THEN
+     PRINT *, ' '
+     PRINT *, '!@#$%^&**&^%$#@! IN MYDEBUGGING !@#$%^&**&^%$#@!'
+     PRINT *, 'MATRIX:'
+     PRINT *, tempp2(1:3),tempp2(10)
+     PRINT *, tempp2(4:6),tempp2(11)
+     PRINT *, tempp2(7:9),tempp2(12)
+     PRINT *, 'THESE SHOULD ALL BE ZERO'
+     PRINT *, 'j=1',tempp2(1)*tempp(1)+tempp2(2)*tempp(2)+tempp2(3)*tempp(3)-tempp2(10)
+     PRINT *, 'j=2',tempp2(4)*tempp(1)+tempp2(5)*tempp(2)+tempp2(6)*tempp(3)-tempp2(11)
+     PRINT *, 'j=3',tempp2(7)*tempp(1)+tempp2(8)*tempp(2)+tempp2(9)*tempp(3)-tempp2(12)
+     PRINT *, '!@#$%^&**&^%$#@!!@#$%^&**&^%$#@!!@#$%^&**&^%$#@!'
+     PRINT *, ' '
+  END IF
+!XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 
   uu(:,:,:,5)=Rrat(:,:,:)
   CALL rtoft(uu(:,:,:,5))
@@ -675,12 +922,463 @@ MODULE random_spectra_init
           END DO
        END DO
   END DO
-
   CALL ftort(uu(:,:,:,6))    !G + Qi*Mi = p'
+  END IF  !extra work for not dozeroord
 
   PRINT *, 'MAX[abs(G+Qi*Mi)] = MAX[p'']',  MAXVAL(ABS(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),6)))
   PRINT *, '<p> = ', pbar
   uu(:,:,:,6) = uu(:,:,:,6)+pbar 
+
+
+!XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+  IF (checkdivg) THEN
+  CALL rtoft(uu(:,:,:,1))
+  CALL rtoft(uu(:,:,:,2))
+  CALL rtoft(uu(:,:,:,3))
+  const=0.0_pr
+  DO k=1,Nxyz_init(3)
+     DO j=1,Nxyz_init(2)
+        DO i=1,Nxyz_init(1)/2+1
+           kmagE2=kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2
+           IF (kmagE2<0.00000001_pr) THEN
+              kmagE2=9999999999.0_pr
+           END IF
+           const=MAX(const,ABS((kw(1,2*i-1)*uu(2*i-1,j,k,1)+kw(2,j)*uu(2*i-1,j,k,2)+kw(3,k)*uu(2*i-1,j,k,3))/kmagE2))
+           const=MAX(const,ABS((kw(1,2*i  )*uu(2*i  ,j,k,1)+kw(2,j)*uu(2*i  ,j,k,2)+kw(3,k)*uu(2*i  ,j,k,3))/kmagE2))
+        END DO
+     END DO
+  END DO
+  PRINT *, 'VELOCITY : MAX(ABS(du_i/dx_i)) = ', const
+  CALL ftort(uu(:,:,:,1))
+  CALL ftort(uu(:,:,:,2))
+  CALL ftort(uu(:,:,:,3))
+  PRINT *, 'MAXABS VELOCITY: ', MAXVAL(ABS(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1:3)))
+
+  uu(:,:,:,5)=0.0_pr
+  DO myindi=1,3
+  uu(:,:,:,4)=uu(:,:,:,6) !Pressure
+  CALL rtoft(uu(:,:,:,4))
+  DO k=1,Nxyz_init(3)
+     DO j=1,Nxyz_init(2)
+        DO i=1,Nxyz_init(1)/2+1
+                IF (myindi==1) THEN
+                   knum=2*i-1
+                ELSE IF (myindi==2) THEN
+                   knum=j
+                ELSE
+                   knum=k
+                END IF
+           const          = uu(2*i-1,j,k,4)*kw(myindi,knum) !dp/dx_i
+           uu(2*i-1,j,k,4)=-uu(2*i  ,j,k,4)*kw(myindi,knum)
+           uu(2*i  ,j,k,4)= const
+        END DO
+     END DO
+  END DO
+  CALL ftort(uu(:,:,:,4))
+  uu(:,:,:,4)=uu(:,:,:,4)/Rrat(:,:,:)  ! 1/rho*dp/dx_i
+  CALL rtoft(uu(:,:,:,4))
+  DO k=1,Nxyz_init(3)
+     DO j=1,Nxyz_init(2)
+        DO i=1,Nxyz_init(1)/2+1
+                IF (myindi==1) THEN
+                   knum=2*i-1
+                ELSE IF (myindi==2) THEN
+                   knum=j
+                ELSE
+                   knum=k
+                END IF
+           const          = uu(2*i-1,j,k,4)*kw(myindi,knum)
+           uu(2*i-1,j,k,4)=-uu(2*i  ,j,k,4)*kw(myindi,knum)
+           uu(2*i  ,j,k,4)= const
+        END DO
+     END DO
+  END DO
+  CALL ftort(uu(:,:,:,4))
+  uu(:,:,:,5)=uu(:,:,:,5) + uu(:,:,:,4)  ! d/dx_i [1/rho * dp/dx_i]
+  END DO
+  PRINT *, 'CHECKING WITH EQUATION:  MAXMINAVG(d/dx_i[1/rho * dp/dx_i]) = '
+  PRINT *, MAXVAL(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))
+  PRINT *, MINVAL(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))
+  PRINT *, SUM(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3)
+  IF (mydebug) mycheckers(:,:,:,2)=uu(:,:,:,5)
+
+  uu(:,:,:,4)=uu(:,:,:,6) !Pressure
+  CALL rtoft(uu(:,:,:,4))
+  DO k=1,Nxyz_init(3)
+     DO j=1,Nxyz_init(2)
+        DO i=1,Nxyz_init(1)/2+1
+           kmagE2=kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2
+           uu(2*i-1,j,k,4)=-uu(2*i-1,j,k,4)*kmagE2
+           uu(2*i  ,j,k,4)=-uu(2*i  ,j,k,4)*kmagE2
+        END DO
+     END DO
+  END DO
+  CALL ftort(uu(:,:,:,4))
+  PRINT *, 'LAPLACIAN OF PRESSURE:   MAXMINAVG(d^2 p/dx_i dx_i) = '
+  PRINT *, MAXVAL(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),4))
+  PRINT *, MINVAL(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),4))
+  PRINT *, SUM(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),4))/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3)
+  IF (mydebug) mycheckers(:,:,:,3)=uu(:,:,:,4)
+
+  IF (mydebug) THEN
+     PRINT *, ' '
+     PRINT *, '!@#$%^&**&^%$#@! IN MYDEBUGGING !@#$%^&**&^%$#@!'
+
+  !mycheckers(:,:,:,3)=d^2 p/dx_i dx_i
+  !mycheckers(:,:,:,2)=d/dx_i[1/rho * dp/dx_i]
+  !mycheckers(:,:,:,6)=d/dx_i [rho * dg/dx_i]
+  !mycheckers(:,:,:,1)=d^2 g/dx_i dx_i
+  !mycheckers(:,:,:,4)=g
+  !uu(:,:,:,6)        =p
+
+  DO myindi=1,3
+  uu(:,:,:,4)=mycheckers(:,:,:,4) !g
+  uu(:,:,:,5)=uu(:,:,:,6) !p
+  CALL rtoft(uu(:,:,:,4))
+  CALL rtoft(uu(:,:,:,5))
+  DO k=1,Nxyz_init(3)
+     DO j=1,Nxyz_init(2)
+        DO i=1,Nxyz_init(1)/2+1
+                IF (myindi==1) THEN
+                   knum=2*i-1
+                ELSE IF (myindi==2) THEN
+                   knum=j
+                ELSE
+                   knum=k
+                END IF
+           const          = uu(2*i-1,j,k,4)*kw(myindi,knum) !dg/dx_i
+           uu(2*i-1,j,k,4)=-uu(2*i  ,j,k,4)*kw(myindi,knum)
+           uu(2*i  ,j,k,4)= const
+           const          = uu(2*i-1,j,k,5)*kw(myindi,knum) !dp/dx_i
+           uu(2*i-1,j,k,5)=-uu(2*i  ,j,k,5)*kw(myindi,knum)
+           uu(2*i  ,j,k,5)= const
+        END DO
+     END DO
+  END DO
+  CALL ftort(uu(:,:,:,4))
+  CALL ftort(uu(:,:,:,5))
+  mycheckers(:,:,:,5)=ABS(uu(:,:,:,5)/Rrat(:,:,:)-uu(:,:,:,4)-tempp(myindi))
+     PRINT *, 'MAXDIFF,MINDIFF,RMSDIFF (1/rho*dp/dx_i)-(dg/dx_i+M_i) for i=',myindi
+     PRINT *, MAXVAL(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))
+     PRINT *, MINVAL(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))
+     PRINT *, SQRT(SUM(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5)**2)/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3))
+  END DO
+     
+     mycheckers(:,:,:,5)=ABS(mycheckers(:,:,:,1)-mycheckers(:,:,:,3))
+     PRINT *, 'MAXDIFF,MINDIFF,RMSDIFF (d^2 g/dx_i dx_i) - (d^2 p/dx_i dx_i)= '
+     PRINT *, MAXVAL(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))
+     PRINT *, MINVAL(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))
+     PRINT *, SQRT(SUM(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5)**2)/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3))
+
+     mycheckers(:,:,:,5)=ABS(Rrat(:,:,:)*mycheckers(:,:,:,1)-mycheckers(:,:,:,3))
+     PRINT *, 'MAXDIFF,MINDIFF,RMSDIFF (rho*d^2 g/dx_i dx_i) - (d^2 p/dx_i dx_i)= '
+     PRINT *, MAXVAL(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))
+     PRINT *, MINVAL(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))
+     PRINT *, SQRT(SUM(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5)**2)/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3))
+
+     mycheckers(:,:,:,5)=ABS(mycheckers(:,:,:,2)-mycheckers(:,:,:,1))
+     PRINT *, 'MAXDIFF,MINDIFF,RMSDIFF (d^2 g/dx_i dx_i) - (d/dx_i[1/rho * dp/dx_i])= '
+     PRINT *, MAXVAL(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))
+     PRINT *, MINVAL(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))
+     PRINT *, SQRT(SUM(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5)**2)/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3))
+     mycheckers(:,:,:,2)=Rrat(:,:,:)*mycheckers(:,:,:,1)-mycheckers(:,:,:,3)
+
+     mycheckers(:,:,:,5)=ABS(mycheckers(:,:,:,3)-mycheckers(:,:,:,6))
+     PRINT *, 'MAXDIFF,MINDIFF,RMSDIFF (d^2 p/dx_i dx_i)-(d/dx_i[rho*dg/dx_i])= '
+     PRINT *, MAXVAL(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))
+     PRINT *, MINVAL(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))
+     PRINT *, SQRT(SUM(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5)**2)/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3))
+
+  uu(:,:,:,5)=0.0_pr
+  DO myindi=1,3
+  uu(:,:,:,4)=Rrat(:,:,:) !rho
+  CALL rtoft(uu(:,:,:,4))
+  DO k=1,Nxyz_init(3)
+     DO j=1,Nxyz_init(2)
+        DO i=1,Nxyz_init(1)/2+1
+                IF (myindi==1) THEN
+                   knum=2*i-1
+                ELSE IF (myindi==2) THEN
+                   knum=j
+                ELSE
+                   knum=k
+                END IF
+           const          = uu(2*i-1,j,k,4)*kw(myindi,knum) !drho/dx_i
+           uu(2*i-1,j,k,4)=-uu(2*i  ,j,k,4)*kw(myindi,knum)
+           uu(2*i  ,j,k,4)= const
+        END DO
+     END DO
+  END DO
+  CALL ftort(uu(:,:,:,4))
+  uu(:,:,:,5)=uu(:,:,:,5) + uu(:,:,:,4)*tempp(myindi)  ! M_i * drho/dx_i
+  END DO
+  mycheckers(:,:,:,6)=mycheckers(:,:,:,6)+uu(:,:,:,5)
+     
+     mycheckers(:,:,:,5)=ABS(mycheckers(:,:,:,3)-mycheckers(:,:,:,6))
+     PRINT *, 'MAXDIFF,MINDIFF,RMSDIFF (d^2 p/dx_i dx_i)-(d/dx_i[rho*dg/dx_i]+M_i*drho/dx_i)= '
+     PRINT *, MAXVAL(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))
+     PRINT *, MINVAL(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))
+     PRINT *, SQRT(SUM(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5)**2)/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3))
+
+  uu(:,:,:,5)=0.0_pr
+  DO myindi=1,3
+  uu(:,:,:,4)=Rrat(:,:,:) !rho
+  CALL rtoft(uu(:,:,:,4))
+  DO k=1,Nxyz_init(3)
+     DO j=1,Nxyz_init(2)
+        DO i=1,Nxyz_init(1)/2+1
+                IF (myindi==1) THEN
+                   knum=2*i-1
+                ELSE IF (myindi==2) THEN
+                   knum=j
+                ELSE
+                   knum=k
+                END IF
+           const          = uu(2*i-1,j,k,4)*kw(myindi,knum) !drho/dx_i
+           uu(2*i-1,j,k,4)=-uu(2*i  ,j,k,4)*kw(myindi,knum)
+           uu(2*i  ,j,k,4)= const
+        END DO
+     END DO
+  END DO
+  CALL ftort(uu(:,:,:,4))
+  mycheckers(:,:,:,5)=uu(:,:,:,4)
+  uu(:,:,:,4)=mycheckers(:,:,:,4) !g
+  CALL rtoft(uu(:,:,:,4))
+  DO k=1,Nxyz_init(3)
+     DO j=1,Nxyz_init(2)
+        DO i=1,Nxyz_init(1)/2+1
+                IF (myindi==1) THEN
+                   knum=2*i-1
+                ELSE IF (myindi==2) THEN
+                   knum=j
+                ELSE
+                   knum=k
+                END IF
+           const          = uu(2*i-1,j,k,4)*kw(myindi,knum) !drho/dx_i
+           uu(2*i-1,j,k,4)=-uu(2*i  ,j,k,4)*kw(myindi,knum)
+           uu(2*i  ,j,k,4)= const
+        END DO
+     END DO
+  END DO
+  CALL ftort(uu(:,:,:,4))
+     PRINT *, 'MAXDIFF,MINDIFF,RMSDIFF (dg/dx_i) for i=',myindi
+     PRINT *, MAXVAL(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),4))
+     PRINT *, MINVAL(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),4))
+     PRINT *, SQRT(SUM(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),4)**2)/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3))
+  uu(:,:,:,5)=uu(:,:,:,5) + mycheckers(:,:,:,5)*(uu(:,:,:,4)+tempp(myindi))  ! M_i * drho/dx_i
+  END DO
+     
+     mycheckers(:,:,:,1)=uu(:,:,:,5)
+     mycheckers(:,:,:,5)=ABS(mycheckers(:,:,:,1))     
+     PRINT *, 'MAXDIFF,MINDIFF,RMSDIFF (drho/dx_i dg/dx_i)+(drho/dx_i M_i)= '
+     PRINT *, MAXVAL(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))
+     PRINT *, MINVAL(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))
+     PRINT *, SQRT(SUM(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5)**2)/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3))
+
+  uu(:,:,:,5)=0.0_pr
+  DO myindi=1,3
+  uu(:,:,:,4)=Rrat(:,:,:) !rho
+  CALL rtoft(uu(:,:,:,4))
+  DO k=1,Nxyz_init(3)
+     DO j=1,Nxyz_init(2)
+        DO i=1,Nxyz_init(1)/2+1
+                IF (myindi==1) THEN
+                   knum=2*i-1
+                ELSE IF (myindi==2) THEN
+                   knum=j
+                ELSE
+                   knum=k
+                END IF
+           const          = uu(2*i-1,j,k,4)*kw(myindi,knum) !drho/dx_i
+           uu(2*i-1,j,k,4)=-uu(2*i  ,j,k,4)*kw(myindi,knum)
+           uu(2*i  ,j,k,4)= const
+        END DO
+     END DO
+  END DO
+  CALL ftort(uu(:,:,:,4))
+     PRINT *, 'MAXDIFF,MINDIFF,RMSDIFF (drho/dx_i) for i=',myindi
+     PRINT *, MAXVAL(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),4))
+     PRINT *, MINVAL(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),4))
+     PRINT *, SQRT(SUM(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),4)**2)/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3))
+  mycheckers(:,:,:,5)=uu(:,:,:,4)
+  uu(:,:,:,4)=uu(:,:,:,6) !p
+  CALL rtoft(uu(:,:,:,4))
+  DO k=1,Nxyz_init(3)
+     DO j=1,Nxyz_init(2)
+        DO i=1,Nxyz_init(1)/2+1
+                IF (myindi==1) THEN
+                   knum=2*i-1
+                ELSE IF (myindi==2) THEN
+                   knum=j
+                ELSE
+                   knum=k
+                END IF
+           const          = uu(2*i-1,j,k,4)*kw(myindi,knum) 
+           uu(2*i-1,j,k,4)=-uu(2*i  ,j,k,4)*kw(myindi,knum)
+           uu(2*i  ,j,k,4)= const
+        END DO
+     END DO
+  END DO
+  CALL ftort(uu(:,:,:,4))
+     PRINT *, 'MAXDIFF,MINDIFF,RMSDIFF (dp/dx_i) for i=',myindi
+     PRINT *, MAXVAL(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),4))
+     PRINT *, MINVAL(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),4))
+     PRINT *, SQRT(SUM(uu(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),4)**2)/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3))
+  uu(:,:,:,5)=uu(:,:,:,5) + mycheckers(:,:,:,5)*uu(:,:,:,4)/Rrat(:,:,:) 
+  END DO
+
+     mycheckers(:,:,:,3)=uu(:,:,:,5)   
+     mycheckers(:,:,:,5)=ABS(mycheckers(:,:,:,3))     
+     PRINT *, 'MAXDIFF,MINDIFF,RMSDIFF (1/rho*drho/dx_i dp/dx_i)= '
+     PRINT *, MAXVAL(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))
+     PRINT *, MINVAL(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))
+     PRINT *, SQRT(SUM(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5)**2)/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3))
+
+     mycheckers(:,:,:,5)=ABS(mycheckers(:,:,:,2)+mycheckers(:,:,:,1))     
+     PRINT *, 'MAXDIFF,MINDIFF,RMSDIFF (rho*d^2g/dx_idx_i-d^2p/dx_idx_i+dg/dx_i*drho/dx_i+M_i*drho/dx_i)= '
+     PRINT *, MAXVAL(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))
+     PRINT *, MINVAL(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))
+     PRINT *, SQRT(SUM(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5)**2)/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3))
+
+     mycheckers(:,:,:,5)=ABS(mycheckers(:,:,:,2)+mycheckers(:,:,:,3))     
+     PRINT *, 'MAXDIFF,MINDIFF,RMSDIFF (rho*d^2g/dx_idx_i-d^2p/dx_idx_i+1/rho*drho/dx_i*dp/dx_i)= '
+     PRINT *, MAXVAL(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))
+     PRINT *, MINVAL(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))
+     PRINT *, SQRT(SUM(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5)**2)/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3))
+
+     mycheckers(:,:,:,5)=ABS(mycheckers(:,:,:,3)-mycheckers(:,:,:,1))     
+     PRINT *, 'MAXDIFF,MINDIFF,RMSDIFF (dg/dx_i*drho/dx_i+M_i*drho/dx_i-1/rho*drho/dx_i dp/dx_i)= '
+     PRINT *, MAXVAL(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))
+     PRINT *, MINVAL(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5))
+     PRINT *, SQRT(SUM(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),5)**2)/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3))
+
+   !OPEN(unit=75,file="gcheck.txt")
+   !WRITE(75,*) mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),4)
+   !CLOSE(75)
+   !STOP
+
+   DO k=1,Nxyz_init(3)
+   DO j=1,Nxyz_init(2)
+   DO i=1,Nxyz_init(1)
+   !   mycheckers(i,j,k,4)=SIN(30.0_pr*xx(i,1))+COS(2.0_pr*xx(j,2))+SIN(3.0_pr*xx(k,3))
+   !   Rrat(i,j,k)=SIN(3.0_pr*xx(i,1))+SIN(5.0_pr*xx(j,2))+COS(8.0_pr*xx(k,3))
+   END DO
+   END DO
+   END DO
+
+  uu(:,:,:,4)=mycheckers(:,:,:,4) !g
+  CALL rtoft(uu(:,:,:,4))
+  DO k=1,Nxyz_init(3)
+     DO j=1,Nxyz_init(2)
+        DO i=1,Nxyz_init(1)/2+1
+           kmagE2=kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2
+           uu(2*i-1,j,k,4)=-uu(2*i-1,j,k,4)*kmagE2
+           uu(2*i  ,j,k,4)=-uu(2*i  ,j,k,4)*kmagE2
+        END DO
+     END DO
+  END DO
+  CALL ftort(uu(:,:,:,4))
+  mycheckers(:,:,:,3)=uu(:,:,:,4)*Rrat(:,:,:) !rho*d^2g/dx_idx_i
+
+  uu(:,:,:,5)=0.0_pr
+  DO myindi=1,3
+  uu(:,:,:,4)=Rrat(:,:,:) !rho
+  CALL rtoft(uu(:,:,:,4))
+  DO k=1,Nxyz_init(3)
+     DO j=1,Nxyz_init(2)
+        DO i=1,Nxyz_init(1)/2+1
+                IF (myindi==1) THEN
+                   knum=2*i-1
+                ELSE IF (myindi==2) THEN
+                   knum=j
+                ELSE
+                   knum=k
+                END IF
+           const          = uu(2*i-1,j,k,4)*kw(myindi,knum) !drho/dx_i
+           uu(2*i-1,j,k,4)=-uu(2*i  ,j,k,4)*kw(myindi,knum)
+           uu(2*i  ,j,k,4)= const
+        END DO
+     END DO
+  END DO
+  CALL ftort(uu(:,:,:,4))
+  mycheckers(:,:,:,5)=uu(:,:,:,4)
+  uu(:,:,:,4)=mycheckers(:,:,:,4) !g
+  CALL rtoft(uu(:,:,:,4))
+  DO k=1,Nxyz_init(3)
+     DO j=1,Nxyz_init(2)
+        DO i=1,Nxyz_init(1)/2+1
+                IF (myindi==1) THEN
+                   knum=2*i-1
+                ELSE IF (myindi==2) THEN
+                   knum=j
+                ELSE
+                   knum=k
+                END IF
+           const          = uu(2*i-1,j,k,4)*kw(myindi,knum) !dg/dx_i
+           uu(2*i-1,j,k,4)=-uu(2*i  ,j,k,4)*kw(myindi,knum)
+           uu(2*i  ,j,k,4)= const
+        END DO
+     END DO
+  END DO
+  CALL ftort(uu(:,:,:,4))
+  uu(:,:,:,5)=uu(:,:,:,5) + mycheckers(:,:,:,5)*uu(:,:,:,4)  ! dg/dx_i*drho/dx_i
+  END DO
+  mycheckers(:,:,:,3)=mycheckers(:,:,:,3)+uu(:,:,:,5)
+
+  uu(:,:,:,5)=0.0_pr
+  DO myindi=1,3
+  uu(:,:,:,4)=mycheckers(:,:,:,4) !g
+  CALL rtoft(uu(:,:,:,4))
+  DO k=1,Nxyz_init(3)
+     DO j=1,Nxyz_init(2)
+        DO i=1,Nxyz_init(1)/2+1
+                IF (myindi==1) THEN
+                   knum=2*i-1
+                ELSE IF (myindi==2) THEN
+                   knum=j
+                ELSE
+                   knum=k
+                END IF
+           const          = uu(2*i-1,j,k,4)*kw(myindi,knum) !dg/dx_i
+           uu(2*i-1,j,k,4)=-uu(2*i  ,j,k,4)*kw(myindi,knum)
+           uu(2*i  ,j,k,4)= const
+        END DO
+     END DO
+  END DO
+  CALL ftort(uu(:,:,:,4))
+  uu(:,:,:,4)=uu(:,:,:,4)*Rrat(:,:,:)  ! rho*dg/dx_i
+  CALL rtoft(uu(:,:,:,4))
+  DO k=1,Nxyz_init(3)
+     DO j=1,Nxyz_init(2)
+        DO i=1,Nxyz_init(1)/2+1
+                IF (myindi==1) THEN
+                   knum=2*i-1
+                ELSE IF (myindi==2) THEN
+                   knum=j
+                ELSE
+                   knum=k
+                END IF
+           const          = uu(2*i-1,j,k,4)*kw(myindi,knum)
+           uu(2*i-1,j,k,4)=-uu(2*i  ,j,k,4)*kw(myindi,knum)
+           uu(2*i  ,j,k,4)= const
+        END DO
+     END DO
+  END DO
+  CALL ftort(uu(:,:,:,4))
+  uu(:,:,:,5)=uu(:,:,:,5) + uu(:,:,:,4)  ! d/dx_i [rho * dg/dx_i]
+  END DO
+  mycheckers(:,:,:,3)=mycheckers(:,:,:,3)-uu(:,:,:,5)
+     PRINT *, 'MAXDIFF,MINDIFF,RMSDIFF (dg/dx_i*drho/dx_i+rho*d^2g/dx_idx_i-d/dx_i[rho*dg/dx_i])= '
+     PRINT *, MAXVAL(ABS(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),3)))
+     PRINT *, MINVAL(ABS(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),3)))
+     PRINT *, SQRT(SUM(ABS(mycheckers(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),3))**2)/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3))
+     
+     PRINT *, '!@#$%^&**&^%$#@!!@#$%^&**&^%$#@!!@#$%^&**&^%$#@!'
+     PRINT *, ' '     
+  END IF
+  END IF
+!  STOP !change Rrat back to IN from INOUT
+!XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 
   END IF !done reading in file for iter == 1
 
@@ -724,7 +1422,7 @@ MODULE random_spectra_init
 
   END SUBROUTINE randspecUXcomp
 
-  SUBROUTINE randspecUY(Nxyz_init,Lxyz_init,k0,KMAX,ERAT,iter,u,nlocal,ieq,pdel,Tconst,Rrat)
+  SUBROUTINE randspecUY(Nxyz_init,Lxyz_init,KMAX,iter,u,nlocal,ieq,pdel,Rrat)
 
 !  USE PRECISION
   USE pde
@@ -742,8 +1440,7 @@ MODULE random_spectra_init
   INTEGER :: i, j, k, knum, num, m, myindi, myindj, curp, endp, bp, bpm, totpts, checkpts 
   INTEGER, INTENT (IN), DIMENSION (3)  :: Nxyz_init
   REAL (pr), INTENT (IN), DIMENSION (3)  :: Lxyz_init 
-  REAL (pr), INTENT (IN)  :: k0
-  REAL (pr), INTENT (IN) :: ERAT, KMAX, Tconst
+  REAL (pr), INTENT (IN) :: KMAX
   REAL (pr), ALLOCATABLE, DIMENSION (:,:), SAVE :: kw
   REAL (pr), DIMENSION (7) :: sumn
   REAL (pr), DIMENSION (12) :: tempp
@@ -940,7 +1637,7 @@ MODULE random_spectra_init
   IF (r>KMAX) THEN
      Cvals(:)=0.0_pr
   END IF
-  espec=r**4/k0**5*EXP(-2*(r/k0)**2)
+  espec=r**4/kpk**5*EXP(-2*(r/kpk)**2)
 
   DO k=1,Nxyz_init(3)
      DO j=1,Nxyz_init(2)
@@ -982,7 +1679,7 @@ MODULE random_spectra_init
         END DO
      END DO
   END DO
-  sumn(1)=sumn(1)/REAL(Nxyz_init(1)*Nxyz_init(2)*Nxyz_init(3),pr)/2.0_pr/KE
+  sumn(1)=sumn(1)/REAL(Nxyz_init(1)*Nxyz_init(2)*Nxyz_init(3),pr)/2.0_pr/KErand
   DO k=1,Nxyz_init(3)
      DO j=1,Nxyz_init(2)
         DO i=1,Nxyz_init(1)
@@ -1028,7 +1725,7 @@ MODULE random_spectra_init
           END DO 
        END DO
        CALL ftort(uu(:,:,:,5))
-       uu(:,:,:,5)=-uu(:,:,:,5)/Tconst
+       uu(:,:,:,5)=-uu(:,:,:,5)/Ru/Tconst
        uu(:,:,:,5)=uu(:,:,:,5)/Rrat(:,:,:)
        CALL rtoft(uu(:,:,:,5))
        DO k=1,Nxyz_init(3)
@@ -1271,7 +1968,7 @@ PRINT *, 'Xi =   ',tempp(1:3)
   END SUBROUTINE randspecUY
 
 
-  SUBROUTINE randspecUrhoY(Nxyz_init,Lxyz_init,k0,KMAX,ERAT,iter,u,nlocal,ieq,pdel,Tconst,Rrat)
+  SUBROUTINE randspecUrhoY(Nxyz_init,Lxyz_init,KMAX,iter,u,nlocal,ieq,pdel,Rrat)
 
 !  USE PRECISION
   USE pde
@@ -1289,8 +1986,7 @@ PRINT *, 'Xi =   ',tempp(1:3)
   INTEGER :: i, j, k, knum, num, m, myindi, myindj, bigi , myiter, curp, endp, bp, bpm, totpts, checkpts
   INTEGER, INTENT (IN), DIMENSION (3)  :: Nxyz_init
   REAL (pr), INTENT (IN), DIMENSION (3)  :: Lxyz_init 
-  REAL (pr), INTENT (IN)  :: k0
-  REAL (pr), INTENT (IN) :: ERAT, KMAX, Tconst
+  REAL (pr), INTENT (IN) :: KMAX
   REAL (pr), ALLOCATABLE, DIMENSION (:,:), SAVE :: kw
   REAL (pr), DIMENSION (7) :: sumn, mymis, delxn
   REAL (pr), DIMENSION (12) :: tempp
@@ -1500,7 +2196,7 @@ PRINT *, 'Xi =   ',tempp(1:3)
      Cvals(:)=0.0_pr
   END IF
 
-  espec=r**4/k0**5*EXP(-2*(r/k0)**2)
+  espec=r**4/kpk**5*EXP(-2*(r/kpk)**2)
 
   DO k=1,Nxyz_init(3)
      DO j=1,Nxyz_init(2)
@@ -1542,7 +2238,7 @@ PRINT *, 'Xi =   ',tempp(1:3)
         END DO
      END DO
   END DO
-  sumn(1)=sumn(1)/REAL(Nxyz_init(1)*Nxyz_init(2)*Nxyz_init(3),pr)/2.0_pr/KE
+  sumn(1)=sumn(1)/REAL(Nxyz_init(1)*Nxyz_init(2)*Nxyz_init(3),pr)/2.0_pr/KErand
   DO k=1,Nxyz_init(3)
      DO j=1,Nxyz_init(2)
         DO i=1,Nxyz_init(1)
@@ -1595,8 +2291,8 @@ PRINT *, 'Xi =   ',tempp(1:3)
                 END IF
                 kmagE2=kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2
                 IF (kmagE2 > 0.000000001_pr) THEN
-                   uu(2*i-1,j,k,5)=-uu(2*i-1,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2/Tconst !g^
-                   uu(2*i,j,k,5)=-uu(2*i,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2/Tconst !g^
+                   uu(2*i-1,j,k,5)=-uu(2*i-1,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2/Ru/Tconst !g^
+                   uu(2*i,j,k,5)=-uu(2*i,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2/Ru/Tconst !g^
                 ELSE
                    uu(2*i-1,j,k,5)=0.0_pr
                    uu(2*i,j,k,5)=0.0_pr
@@ -1756,8 +2452,8 @@ PRINT *, 'Xi =   ',tempp(1:3)
                 END IF
                 kmagE2=kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2
                 IF (kmagE2 > 0.000000001_pr) THEN
-                   uu(2*i-1,j,k,5)=-uu(2*i-1,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2/Tconst !g^
-                   uu(2*i,j,k,5)=-uu(2*i,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2/Tconst !g^
+                   uu(2*i-1,j,k,5)=-uu(2*i-1,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2/Ru/Tconst !g^
+                   uu(2*i,j,k,5)=-uu(2*i,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2/Ru/Tconst !g^
                 ELSE
                    uu(2*i-1,j,k,5)=0.0_pr
                    uu(2*i,j,k,5)=0.0_pr
@@ -1879,7 +2575,7 @@ PRINT *, 'Xi =   ',tempp(1:3)
   END SUBROUTINE randspecUrhoY
 
 
-  SUBROUTINE randspecUrho(Nxyz_init,Lxyz_init,k0,KMAX,ERAT,iter,u,nlocal,ieq,pdel,Tconst,Rrat)
+  SUBROUTINE randspecUrho(Nxyz_init,Lxyz_init,KMAX,iter,u,nlocal,ieq,pdel,Rrat)
 
 !  USE PRECISION
   USE pde
@@ -1897,8 +2593,7 @@ PRINT *, 'Xi =   ',tempp(1:3)
   INTEGER :: i, j, k, knum, num, m, myindi, myindj , curp, endp, bp, bpm, totpts, checkpts
   INTEGER, INTENT (IN), DIMENSION (3)  :: Nxyz_init
   REAL (pr), INTENT (IN), DIMENSION (3)  :: Lxyz_init 
-  REAL (pr), INTENT (IN)  :: k0
-  REAL (pr), INTENT (IN) :: ERAT, KMAX, Tconst
+  REAL (pr), INTENT (IN) :: KMAX
   REAL (pr), ALLOCATABLE, DIMENSION (:,:), SAVE :: kw
   REAL (pr), DIMENSION (7) :: sumn
   REAL (pr), DIMENSION (12) :: tempp
@@ -2098,7 +2793,7 @@ PRINT *, 'Xi =   ',tempp(1:3)
   IF (r>KMAX) THEN
      Cvals(:)=0.0_pr
   END IF
-  espec=r**4/k0**5*EXP(-2*(r/k0)**2)
+  espec=r**4/kpk**5*EXP(-2*(r/kpk)**2)
 
   DO k=1,Nxyz_init(3)
      DO j=1,Nxyz_init(2)
@@ -2139,7 +2834,7 @@ PRINT *, 'Xi =   ',tempp(1:3)
         END DO
      END DO
   END DO
-  sumn(1)=sumn(1)/REAL(Nxyz_init(1)*Nxyz_init(2)*Nxyz_init(3),pr)/2.0_pr/KE
+  sumn(1)=sumn(1)/REAL(Nxyz_init(1)*Nxyz_init(2)*Nxyz_init(3),pr)/2.0_pr/KErand
   DO k=1,Nxyz_init(3)
      DO j=1,Nxyz_init(2)
         DO i=1,Nxyz_init(1)
@@ -2177,8 +2872,8 @@ PRINT *, 'Xi =   ',tempp(1:3)
                 END IF
                 kmagE2=kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2
                 IF (kmagE2 > 0.000000001_pr) THEN
-                   uu(2*i-1,j,k,5)=-uu(2*i-1,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2/Tconst*bigw !Uij^
-                   uu(2*i,j,k,5)=-uu(2*i,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2/Tconst*bigw !Uij^
+                   uu(2*i-1,j,k,5)=-uu(2*i-1,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2/Ru/Tconst*bigw !Uij^
+                   uu(2*i,j,k,5)=-uu(2*i,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2/Ru/Tconst*bigw !Uij^
                 ELSE
                    uu(2*i-1,j,k,5)=0.0_pr
                    uu(2*i,j,k,5)=0.0_pr
@@ -2409,7 +3104,7 @@ PRINT *, 'Xi =   ',tempp(1:3)
   END SUBROUTINE randspecUrho
 
 
-  SUBROUTINE randspecf(Nxyz_init,Lxyz_init,k0,k1,KMAX,iter,u,nlocal,Nseq,alph,mpow,endDiffT,tsteps,mindelt,uu)
+  SUBROUTINE randspecf(Nxyz_init,Lxyz_init,KMAX,iter,u,nlocal,Nseq,alph,mpow,endDiffT,tsteps,mindelt,uu)
 
   USE PRECISION
   USE pde
@@ -2427,8 +3122,8 @@ PRINT *, 'Xi =   ',tempp(1:3)
   INTEGER :: i, j, k, knum, num, m, curp, endp, bp, bpm, totpts, checkpts
   INTEGER, INTENT (IN), DIMENSION (3)  :: Nxyz_init
   REAL (pr), INTENT (IN), DIMENSION (3)  :: Lxyz_init 
-  REAL (pr), INTENT (IN)  :: k0, endDiffT, mindelt
-  REAL (pr), INTENT (IN) :: k1, KMAX, alph,mpow
+  REAL (pr), INTENT (IN)  :: endDiffT, mindelt
+  REAL (pr), INTENT (IN) :: KMAX, alph,mpow
   REAL (pr), ALLOCATABLE,DIMENSION (:,:), SAVE :: kw
   REAL (pr), DIMENSION (7) :: sumn
   REAL (pr) :: espec 
@@ -2558,7 +3253,7 @@ PRINT *, 'Xi =   ',tempp(1:3)
         Cvals(m)=2.0_pr*REAL(num,pr)/(volconst*((1.5_pr)**3)*sumn(m))
      END DO
   END IF
-  IF (r>=k0 .AND. r<=k1) THEN
+  IF (r>=klo .AND. r<=khi) THEN
      espec=1.0_pr
   ELSE
      espec=0.0_pr
@@ -2957,7 +3652,7 @@ CONTAINS
     REAL (pr), DIMENSION (3) :: Lxyz_init
     INTEGER, INTENT (INOUT) :: iter
     INTEGER :: myiter, bigi
-    REAL (pr) :: k0, ERAT, k1, KMAX, alph, mpow, endDiffT, mindelt, Tconst, pbar
+    REAL (pr) :: KMAX, alph, mpow, endDiffT, mindelt
     REAL (pr), SAVE :: Rbar
     REAL (pr), ALLOCATABLE, DIMENSION(:,:,:,:) :: uuY
 
@@ -2979,9 +3674,6 @@ CONTAINS
   IF (ALLOCATED(uuY)) DEALLOCATE(uuY)
   ALLOCATE(uuY(Nxyz_init(1)+2,Nxyz_init(2)+1,Nxyz_init(3)+1,Nspec))
 
-  k0=3.0_pr
-  k1=5.0_pr
-
   IF (myFILT) THEN 
      KMAX=9999999999999.0_pr!3.0_pr*(Nxyz_init(1)/8.0_pr)*SQRT(3.0_pr)!(Nxyz_init(1)/4.0_pr)*SQRT(3.0_pr)
      mpow = 0.0_pr!6.0_pr
@@ -2998,23 +3690,23 @@ CONTAINS
      mindelt = 0.001_pr
   END IF
   IF (initmeth.eq.1) THEN
-     CALL randspecf(Nxyz_init,Lxyz_init,k0,k1,KMAX,jiter,u(:,nspc(1)),nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,mindelt,uuY(:,:,:,2:Nspec))
+     CALL randspecf(Nxyz_init,Lxyz_init,KMAX,jiter,u(:,nspc(1)),nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,mindelt,uuY(:,:,:,2:Nspec))
      IF (jiter.eq.1) uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1)   &
                       =uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),2)*Ru*(1.0/MW_in(1)-1.0_pr/MW_in(2))+Ru/MW_in(2) !R
   ELSEIF (initmeth.eq.2) THEN
-     CALL randspecf(Nxyz_init,Lxyz_init,k0,k1,KMAX,jiter,u(:,nden),nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,mindelt,uuY(:,:,:,2:Nspec))
+     CALL randspecf(Nxyz_init,Lxyz_init,KMAX,jiter,u(:,nden),nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,mindelt,uuY(:,:,:,2:Nspec))
      IF (jiter.gt.0 .OR. j_lev.le.J_IC) u(:,nden)=u(:,nden)*(MW_in(1)-MW_in(2))+MW_in(2)
      IF (jiter.eq.1) uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1)=uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),2)*(MW_in(1)-MW_in(2))+MW_in(2)
   ELSEIF (initmeth.eq.3) THEN
-     CALL randspecf(Nxyz_init,Lxyz_init,k0,k1,KMAX,jiter,u(:,nspc(1)),nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,mindelt,uuY(:,:,:,2:Nspec))
+     CALL randspecf(Nxyz_init,Lxyz_init,KMAX,jiter,u(:,nspc(1)),nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,mindelt,uuY(:,:,:,2:Nspec))
      IF (jiter.gt.0 .OR. j_lev.le.J_IC) u(:,nspc(1))=u(:,nspc(1))*MW_in(1)
      IF (jiter.eq.1) uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1)=uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),2)*MW_in(1)
   ELSEIF (initmeth.eq.4) THEN
-     CALL randspecf(Nxyz_init,Lxyz_init,k0,k1,KMAX,jiter,u(:,nspc(1)),nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,mindelt,uuY(:,:,:,2:Nspec))
+     CALL randspecf(Nxyz_init,Lxyz_init,KMAX,jiter,u(:,nspc(1)),nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,mindelt,uuY(:,:,:,2:Nspec))
      IF (jiter.eq.1) uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1)   &
                       =Ru/(MW_in(2)-uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),2)*(MW_in(2)-MW_in(1))) !R
   ELSEIF (initmeth.eq.5) THEN
-     CALL randspecf(Nxyz_init,Lxyz_init,k0,k1,KMAX,jiter,u(:,nspc(1)),nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,mindelt,uuY(:,:,:,2:Nspec))
+     CALL randspecf(Nxyz_init,Lxyz_init,KMAX,jiter,u(:,nspc(1)),nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,mindelt,uuY(:,:,:,2:Nspec))
      IF (jiter.eq.1) uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1)   &
                       =Ru/(MW_in(2)-uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),2)*(MW_in(2)-MW_in(1))) !R
      IF (jiter.eq.1) Rbar=SUM(1.0_pr/uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1))/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3)  !<1/R>
@@ -3036,37 +3728,35 @@ CONTAINS
 
   gamm0=SUM(gamm(1:Nspec))/REAL(Nspec,pr)
   pbar=KE/Ma**2/gamm0*rhobar
-  Tconst=pbar/Ru/rhobar
+  Tconst=pbar/rhobar/Ru/(SUM(1.0_pr/MW_in(1:Nspec))/REAL(Nspec,pr))
 
   PRINT *, 'pbar=', pbar
   PRINT *, 'Tbar=', Tconst
 
-  k0=6.0_pr
-  ERAT=0.0_pr
   KMAX = (Nxyz_init(1)/2.0_pr)
   myiter=1
   IF (ReEta .AND. iter.eq.1) myiter=ReEtaIters+1
      DO bigi=1,myiter
        IF (initmeth.eq.1) THEN
-           CALL randspecUY(Nxyz_init,Lxyz_init,k0,KMAX,ERAT,iter,u(:,nvel(1):nvel(dim)),nlocal,dim,u(:,nden),Ru*Tconst,uuY(:,:,:,1))
+           CALL randspecUY(Nxyz_init,Lxyz_init,KMAX,iter,u(:,nvel(1):nvel(dim)),nlocal,dim,u(:,nden),uuY(:,:,:,1))
            IF (iter.gt.0 .OR. j_lev.le.J_IC) THEN
               DO i=1,Nspec-1  
                  u(:,nspc(i)) = u(:,nspc(i))*u(:,nden)
               END DO
            END IF
         ELSEIF (initmeth.eq.2) THEN
-           CALL randspecUrho(Nxyz_init,Lxyz_init,k0,KMAX,ERAT,iter,u(:,nvel(1):nvel(dim)),nlocal,dim,u(:,nspc(1)),Ru*Tconst,uuY(:,:,:,1))
+           CALL randspecUrho(Nxyz_init,Lxyz_init,KMAX,iter,u(:,nvel(1):nvel(dim)),nlocal,dim,u(:,nspc(1)),uuY(:,:,:,1))
         ELSEIF (initmeth.eq.3) THEN
-           CALL randspecUrhoY(Nxyz_init,Lxyz_init,k0,KMAX,ERAT,iter,u(:,nvel(1):nvel(dim)),nlocal,dim,u(:,nden),Ru*Tconst,uuY(:,:,:,1))
+           CALL randspecUrhoY(Nxyz_init,Lxyz_init,KMAX,iter,u(:,nvel(1):nvel(dim)),nlocal,dim,u(:,nden),uuY(:,:,:,1))
         ELSEIF (initmeth.eq.4) THEN
-           CALL randspecUY(Nxyz_init,Lxyz_init,k0,KMAX,ERAT,iter,u(:,nvel(1):nvel(dim)),nlocal,dim,u(:,nden),Ru*Tconst,uuY(:,:,:,1))
+           CALL randspecUY(Nxyz_init,Lxyz_init,KMAX,iter,u(:,nvel(1):nvel(dim)),nlocal,dim,u(:,nden),uuY(:,:,:,1))
            IF (iter.gt.0 .OR. j_lev.le.J_IC) THEN
               DO i=1,Nspec-1  
                  u(:,nspc(i)) = u(:,nden)/(1.0_pr-MW_in(2)/MW_in(1)*(1.0_pr-1.0_pr/u(:,nspc(i))))
               END DO
            END IF
         ELSEIF (initmeth.eq.5) THEN
-           CALL randspecUXcomp(Nxyz_init,Lxyz_init,k0,KMAX,ERAT,iter,u(:,nvel(1):nvel(dim)),nlocal,dim,u(:,nprs),uuY(:,:,:,1),uuY(:,:,:,2:Nspec),pbar)
+           CALL randspecUXcomp(Nxyz_init,Lxyz_init,KMAX,iter,u(:,nvel(1):nvel(dim)),nlocal,dim,u(:,nprs),uuY(:,:,:,1),uuY(:,:,:,2:Nspec))
         ELSE
            PRINT *,'ERROR with initialization method number: MUST BE 1, 2, 3, 4, or 5... EXITING...'
            STOP
@@ -3819,13 +4509,17 @@ CONTAINS
     call input_real ('At',At,'stop',' At: Atwood Number')
     call input_real_vector ('gamm',gamm(1:Nspec),Nspec,'stop',' gamm: cp/(cp-R)')
     call input_real ('rhobar',rhobar,'stop',' rhobar: mean density')
-    call input_real ('KE',KE,'stop',' KE: Kinetic Energy')
+    call input_real ('KErand',KErand,'stop',' KErand: Kinetic Energy from random velocity')
     call input_real ('Ru',Ru,'stop',' Ru: Univ. Gas Const')
     call input_real ('miin',miin,'stop',' miin: initial Mi values')
     call input_real ('peakchange',peakchange,'stop',' peakchange: how far offset to put peaks')
     call input_real ('DIFFthresh',DIFFthresh,'stop',' DIFFthresh: do diffusion until thresh from peak')
     call input_real ('alphcoef',alphcoef,'stop', 'alphcoef: alph=alphcoef/kmax')
     call input_real ('deletarat',deletarat,'stop', 'deletarat: eta/deltaxyz for setting Re')
+    call input_real ('kpk',kpk,'stop', 'kpk: peak wavenumber of velocity spectrum')
+    call input_real ('klo',klo,'stop', 'klo:  low wavenumber for top hat double-delta PDF spectrum')
+    call input_real ('khi',khi,'stop', 'khi: high wavenumber for top hat double-delta PDF spectrum')
+    call input_real ('ERAT',ERAT,'stop', 'ERAT: ratio of solenoidal velocity to dilatational velocity')
 
     call input_integer ('initmeth',initmeth,'stop','  initmeth: symmetric initialization method')
     call input_integer ('rndsd1',rndsd1,'stop','  rndsd1: random seed 1')
@@ -3841,6 +4535,12 @@ CONTAINS
     call input_logical ('Drhsdefault',Drhsdefault,'stop', 'Drhsdefault: T to use simple defualt Drhs, F do custom Drhs')
     call input_logical ('oddball',oddball,'stop', 'oddball: T to set oddball points in fft to zero, F leave oddball points alone')
     call input_logical ('ReEta',ReEta,'stop', 'ReEta: T to use Re such that eta/deltaxyz<1, F to use input Re')
+    call input_logical ('dozeroord',dozeroord,'stop', 'dozeroord: T to use only dilatational velocity from 0th order, F to also impose random velocity')
+    call input_logical ('checkdivg',checkdivg,'stop', 'checkdivg: T to check divergences in IC')
+    call input_logical ('mydebug',mydebug,'stop', 'mydebug: T to take debugging steps')
+
+    IF (dozeroord) ReEta=.FALSE.  !With a tiny KE, Re will get very large
+    IF (mydebug) checkdivg=.TRUE.
 
     IF (same_filename) THEN
        stat_filebase='stats/'//file_gen(1:LEN_TRIM(file_gen)-1)
@@ -3913,6 +4613,12 @@ CONTAINS
     MW_in(1) = 1.0_pr+At
     MW_in(2) = 1.0_pr-At
     cp_in(:) = Ru/MW_in(:)*gamm(:)/(gamm(:)-1.0_pr)
+
+    IF (dozeroord) THEN
+       KE=1.0e-10_pr
+    ELSE
+       KE=KErand
+    END IF
 
   END SUBROUTINE user_read_input
 

@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'trutest3.'
+file_gen = 'j5zeroord_k0eq2.'
 dimension = 3		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
 IC_restart_station  = 0            #  ICrestart_station, after restart the next station number to use
@@ -37,8 +37,8 @@ eps_adapt_steps = 0             # eps_adapt_steps ! how many time steps to adapt
 Scale_Meth = 3             	# Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
 j_mn_init = 2             	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 4           	#  starts adapting IC by having all the points on this level of resolution
-j_IC = 4            	#  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
+j_lev_init = 5           	#  starts adapting IC by having all the points on this level of resolution
+j_IC = 5            	#  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 2          	#  J_MN
 J_MX = 5            	#  J_MX
 J_FILT = 20            	#  J_FILT
@@ -128,20 +128,25 @@ Ma = 1.0000000e-01
 At = 5.0000000e-01
 gamm = 1.4000000e+00, 1.4000000e+00
 rhobar = 1.0000000e+00
-KE = 5.0000000e-01 
+KErand = 5.0000000e-01 
 
 Ru = 1.0000000e+00       # Ru: universal gas constant
 
 Nspec = 2		#  Nsp: number of species
 
 miin = 1.0000000e-04   # initial Mi values
-peakchange = 1.0000000e-02  # peakchange: offset from 0 and 1 for double delta PDF of f
+peakchange = 2.0000000e-02  # peakchange: offset from 0 and 1 for double delta PDF of f
 initmeth = 5     # initmeth: symmetric initialization method, 1=Y,2=rho,3=rhoY,4=MoleFraction,5=MoleFractionCompressible
 DIFFthresh = -1.0000000e-02   # DIFFthresh:  do diffusion until within DIFFthresh of peak, set negative if want to use default = peakchange/2
 alphcoef = 10.0000000e00 # alphcoef:  alph for Gaussian Filter = alphcoef/(kmax)^2
-ReEta = T # ReEta: T to use Re such that eta/deltaxyz < 1 is satified, F to use input Re
+kpk = 2.0   # kpk: peak wavenumber of velocity spectrum
+klo = 3.0   # klo:  low wavenumber for top hat double-delta PDF spectrum
+khi = 5.0   # khi: high wavenumber for top hat double-delta PDF spectrum
+ERAT = 0.0  # ERAT: ratio of solenoidal velocity to dilatational velocity
+
+ReEta = F # ReEta: T to use Re such that eta/deltaxyz < 1 is satified, F to use input Re
 deletarat = 0.900000e+00 #deletarat: deltaxyz/eta used for setting Re
-ReEtaIters = 2   #ReEtaIters: number of iterations in IC for setting Re, 1 typically works
+ReEtaIters = 1   #ReEtaIters: number of iterations in IC for setting Re, 1 typically works, if dozeroord=T, ReEtaIters=F
 ReMeth = -4 #ReMeth: what to base delta xyz on - 1=j_lev, 2=j_IC, 3=j_IC+1, 4=j_max; negative to switch to j_lev after IC
 
 stat_filebase = 'stats/testing'
@@ -151,6 +156,9 @@ erase_old = T  #write over existing stat_filebase
 myFILT = T # T for gaussian filter in fourier space, F for mpower filter followed by diffusion
 Drhsdefault = F  # T to use simple default Drhs, F to use custom Drhs
 oddball = F  # T to set oddball points for fft to zero, F to leave oddball pionts alone
+dozeroord = F   # dozeroord: T to use only dilatational velocity from 0th order, F to also impose random velocity
+checkdivg = F   # checkdivg: T to check divergences in IC
+mydebug = F   # mydebug: T to do debugging steps
 
 rndsd1 = 12345  # random seed 
 rndsd2 = 54321  # random seed 
@@ -170,3 +178,4 @@ mdl_filt_type_grid = 0                  # dyn mdl grid filter, 0 - 6
 ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filter each time step
 debug_level = 0     # not sure what values mean, but 0 displays minimum
 debug_force_wrk_wlt_order = F    # this ensures that tree and wrk are same, only set T for debug purposes 
+

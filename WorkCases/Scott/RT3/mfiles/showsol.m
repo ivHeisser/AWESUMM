@@ -1,9 +1,11 @@
-function showsol(myplot_comp,file,iter,yoffset,mytitle)
+function showsol(myplot_comp,file,iter,yoffset,mytitle,myAt,mydelp,fignum)
 %
 %--------------- Solution---------------------------------------------------
 %
 % required variables:
 %  u,x,y,z,nx,ny,nz,dim
+
+myAt=myAt/(1.0-2.0*mydelp);
 
 local_dir = pwd
 if isunix
@@ -31,7 +33,7 @@ az=0;
 el=90;
 slev=0.9;
 station_num=iter;
-fignum=1;
+%fignum=1;
 x0=[0 0 0 2];
 n0=[[0 1 1]' [0 1 -1]'];
 
@@ -70,6 +72,14 @@ elseif (strcmp(myplot_comp , 'rhoY'))
 elseif (strcmp(myplot_comp , 'P'))    
      [u,x,y,z,nx,ny,nz,dim,time] ...
       =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num);  
+elseif (strcmp(myplot_comp , 'T'))    
+     [u,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num);
+      [u2,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num);
+      [u3,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],station_num);
+      u=u./(u2/(1.0-myAt)-u3*(2.0/(1.0-myAt^2)));
 elseif (strcmp(myplot_comp , 'u'))    
      [u,x,y,z,nx,ny,nz,dim,time] ...
       =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num);  
@@ -94,17 +104,64 @@ elseif (strcmp(myplot_comp , 'e'))
      [u2,x,y,z,nx,ny,nz,dim,time] ...
       =  inter3d(file,eps,bounds,'E_Total',[j_min,j_max],station_num);  
      u=u2./u;      
-elseif (strcmp(myplot_comp , 'Y'))    
+elseif (strcmp(myplot_comp , 'Y'))   
      [u,x,y,z,nx,ny,nz,dim,time] ...
       =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num);  
      [u2,x,y,z,nx,ny,nz,dim,time] ...
       =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],station_num);  
-     u=u2./u;     
+     u=u2./u;  
+ elseif (strcmp(myplot_comp , 'X'))   
+     [u,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num);  
+     [u2,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],station_num);  
+     u=u2./u;      
+     u=1.0./(1.0-(1.0+myAt)./(1.0-myAt)*(1.0-1.0./u));
+ elseif (strcmp(myplot_comp , 'KE'))   
+     [u,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num);  
+     [u2,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'X-Momentum',[j_min,j_max],station_num);  
+     [v2,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'Y-Momentum',[j_min,j_max],station_num);  
+     u=(u2./u).^2+(v2./u).^2;      
 else
     cd('mfiles')    
     stop
 end
-cd('mfiles')    
+cd('mfiles')   
+
+params=['k'; 'b'; 'r'; 'g'; 'm']
+szs=[4,3,2,2,2]
+figure(fignum)
+for j=0:4
+    yind=min(max(round((length(y)-1)/4*j)+1,1),length(y));
+    centerline=y(yind)
+    plot(x,u(yind,:),params(j+1,:),'LineWidth',szs(j+1))
+    tempstr=strcat('y=',num2str(centerline))
+    forleg(1:length(tempstr),j+1)=tempstr;
+    title(strcat(myplot_comp,' profile'),'FontSize',18)
+    hold on
+end
+legend(forleg')
+set(gca,'FontSize',16)
+hold off
+
+figure(fignum+1)
+for j=0:4
+    xind=min(max(round((length(x)-1)/4*j)+1,1),length(x));
+    centerline=x(xind)
+    plot(y,u(:,xind),params(j+1,:),'LineWidth',szs(j+1))
+    tempstr=strcat('x=',num2str(centerline))
+    forleg2(1:length(tempstr),j+1)=tempstr;
+    title(strcat(myplot_comp,' profile'),'FontSize',18)
+    hold on
+end
+legend(forleg2')
+set(gca,'FontSize',16)
+hold off
+
+figure(fignum+2)
     
   
   fprintf('time = %12.8f\n', time);     % 6/7/07 addition
@@ -156,7 +213,7 @@ cd('mfiles')
     end
     zmin=min(min(min(u(ybeg:yend,:,:))));
     zmax=max(max(max(u(ybeg:yend,:,:))));
-    
+ 
     for zslice = 1:nz
       set(cla,'nextplot','replace')
       clf;
@@ -321,6 +378,7 @@ cd('mfiles')
     fprintf(1,'Unknown plot_type: %s \n',plot_type);  
     return
   end
+  title(myplot_comp,'FontSize',18)
   
   hold off
   
