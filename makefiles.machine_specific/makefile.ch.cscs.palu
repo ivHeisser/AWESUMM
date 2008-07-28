@@ -13,7 +13,7 @@ HDFLIBDIR = /usr/local/hdf.4.1r5-linux/lib
 HDFINC    = /usr/local/hdf.4.1r5-linux/include
 
 # CGNS library has been compiled on scales with "--with-fortran=LOWERCASE --enable-lfs"
-SUPPORT_CGNS=NO #YES
+SUPPORT_CGNS=YES
 CGNSLIBDIR = /usr/local/cgnslib/lib/
 CGNSINC = /usr/local/cgnslib/include/
 
@@ -30,11 +30,25 @@ CC	=	CC #pgCC
 LINK	=	$(FC)
 LINKLIB =	-lC -lstd
 
-CMNFLGS = -g -O0 -Mpreprocess --target=catamount
+LOCAL_COMPILE_MODE=0
 
-FFLAGS   = $(CMNFLGS) -DPTR_INTEGER8   #-w95  -extend_source  -cm -tpp7 -xW -Vaxlib -cpp -check noarg_temp_created #-CB 
-F77FLAGS = $(CMNFLGS)                  #-w95 -w90  -cm -tpp7 -xW -cpp -check noarg_temp_created
-CCFLAG   = $(CMNFLGS) -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE #-DEBUG_SAFE
+ifeq ($(LOCAL_COMPILE_MODE),0)
+  #optimized without debugging
+  CMNFLGS = -Mpreprocess --target=catamount -O3 -fastsse -tp amd64 -Minline=size:100,levels:2 #-Mipa=align,fast,inline:2,required,vestigial
+  FFLAGS   = $(CMNFLGS) -DPTR_INTEGER8
+  F77FLAGS = $(CMNFLGS)
+  CCFLAG   = $(CMNFLGS) -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -DNETINET_NO
+else
+ifeq ($(LOCAL_COMPILE_MODE),1)
+  #unoptimized with debugging
+  CMNFLGS = -g -O0 -Mpreprocess --target=catamount
+  FFLAGS   = $(CMNFLGS) -DPTR_INTEGER8
+  F77FLAGS = $(CMNFLGS)
+  CCFLAG   = $(CMNFLGS) -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -DNETINET_NO  #-DEBUG_SAFE
+else
+  $(error wrong LOCAL_COMPILE_MODE marker)
+endif
+endif
 
 # compiler flag to force real size  8 bytes (required for F77 fft files)
 RSIZE8 =  -r8 

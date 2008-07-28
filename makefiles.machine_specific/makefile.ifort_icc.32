@@ -8,7 +8,7 @@
 LIB_LAPACK =
 
 # set flag to YES if we support NETCDF library on this machine (LEAVE NO SPACES)
-SUPPORT_HDF=YES
+SUPPORT_HDF=NO
 HDFLIBDIR = /usr/local/netcdf/lib/
 HDFINC    = /usr/local/netcdf/include/
 
