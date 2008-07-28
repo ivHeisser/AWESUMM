@@ -148,7 +148,6 @@ PROGRAM wavelet_transform
   ! initialize parallel module
   CALL parallel_init
   
-  
   ! initialize variables
   j_lev_old = 0
   j_lev_a   = 0
@@ -250,7 +249,8 @@ PROGRAM wavelet_transform
   ! IF scaleCoeff was not allocated and set in user_setup_pde we alocate it and set to 1.0_pr here
   !
   IF( .not. ALLOCATED(scaleCoeff) ) THEN
-     ALLOCATE ( scaleCoeff(1:n_var) )
+     ALLOCATE ( scaleCoeff(1:n_var), STAT=io_status )
+     CALL test_alloc( io_status, 'scaleCoeff in main', n_var )
      scaleCoeff = 1.0_pr
   END IF
 
@@ -327,7 +327,8 @@ PROGRAM wavelet_transform
      IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
         !--Set up mask
         IF(ALLOCATED(penal)) DEALLOCATE (penal)
-        ALLOCATE (penal(1:nwlt))
+        ALLOCATE ( penal(1:nwlt), STAT=io_status )
+        CALL test_alloc( io_status, 'penal in main', nwlt )
         penal = user_chi(nwlt,0.0_pr)
      END IF
      !
@@ -365,7 +366,8 @@ PROGRAM wavelet_transform
         !NOTE: arrays allocation could be modified, once the stuctrue of the code reorganized such that
         !      there is no mutual use of hyperbolic and user_case modules
         IF(ALLOCATED(c_sound))DEALLOCATE(c_sound) 
-        ALLOCATE(c_sound(1:nwlt))
+        ALLOCATE ( c_sound(1:nwlt), STAT=io_status )
+        CALL test_alloc( io_status, 'c_sound in main', nwlt )
         c_sound = user_sound_speed(u(1:nwlt,1:n_integrated),n_integrated,nwlt)
         CALL hyper_additional_vars(u,nwlt,c_sound,0)
      END IF
@@ -392,7 +394,8 @@ PROGRAM wavelet_transform
      IF ( TYPE_DB == DB_TYPE_WRK ) THEN
         IF( nwlt /= nwlt_old ) THEN
            IF( ASSOCIATED(u_old) ) DEALLOCATE (u_old)
-           ALLOCATE   (u_old(1:nwlt,1:n_var))
+           ALLOCATE ( u_old(1:nwlt,1:n_var), STAT=io_status )
+           CALL test_alloc( io_status, 'u_old in main', nwlt*n_var )
            u_old = 0.0_pr
         END IF
         u_old = u
@@ -438,7 +441,8 @@ PROGRAM wavelet_transform
      END IF
 
   ELSE
-     ALLOCATE ( scl(1:n_var), scl_global(1:n_var) )
+     ALLOCATE ( scl(1:n_var), scl_global(1:n_var), STAT=io_status )
+     CALL test_alloc( io_status, 'scl, scl_global in main', n_var*2 )
      scl =1.0_pr; scl_global = scl
   END IF
 
@@ -521,7 +525,8 @@ PROGRAM wavelet_transform
         IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
            !--Set up mask
            IF(ALLOCATED(penal)) DEALLOCATE (penal)
-           ALLOCATE (penal(1:nwlt))
+           ALLOCATE ( penal(1:nwlt), STAT=io_status )
+           CALL test_alloc( io_status, 'penal in main', nwlt )
            penal = user_chi(nwlt,t)
         END IF
         !
@@ -569,7 +574,8 @@ PROGRAM wavelet_transform
   	       !NOTE: arrays allocation could be modified, once the stuctrue of the code reorganized such that
 		   !      there is no mutual use of hyperbolic and user_case modules
            IF(ALLOCATED(c_sound))DEALLOCATE(c_sound)
-           ALLOCATE(c_sound(1:nwlt))
+           ALLOCATE ( c_sound(1:nwlt), STAT=io_status )
+           CALL test_alloc( io_status, 'c_sound in main', nwlt )
            c_sound = user_sound_speed(u(1:nwlt,1:n_integrated),n_integrated,nwlt)
            CALL hyper_additional_vars(u,nwlt,c_sound,0)
         END IF
@@ -644,7 +650,8 @@ PROGRAM wavelet_transform
         IF ( TYPE_DB == DB_TYPE_WRK ) THEN
            IF( nwlt /= nwlt_old ) THEN
               IF( ASSOCIATED(u_old) ) DEALLOCATE (u_old)
-              ALLOCATE   (u_old(1:nwlt,1:n_var))
+              ALLOCATE ( u_old(1:nwlt,1:n_var), STAT=io_status )
+              CALL test_alloc( io_status, 'u_old in main', nwlt )
               u_old = 0.0_pr
            END IF
            u_old = u
@@ -856,7 +863,9 @@ PROGRAM wavelet_transform
   END IF
   first_time_integration_iter = .TRUE.
 
-  ALLOCATE (force(1:dim)) ; force = 0.0_pr
+  ALLOCATE ( force(1:dim), STAT=io_status )
+  CALL test_alloc( io_status, 'force in main', dim )
+  force = 0.0_pr
 
   !--Timing
   CALL CPU_TIME (t1)
@@ -954,7 +963,8 @@ PROGRAM wavelet_transform
         !NOTE: arrays allocation could be modified, once the stuctrue of the code reorganized such that
         !      there is no mutual use of hyperbolic and user_case modules
         IF(ALLOCATED(c_sound))DEALLOCATE(c_sound)
-        ALLOCATE(c_sound(1:nwlt))
+        ALLOCATE ( c_sound(1:nwlt), STAT=io_status )
+        CALL test_alloc( io_status, 'c_sound in main', nwlt )
         c_sound = user_sound_speed(u(1:nwlt,1:n_integrated),n_integrated, nwlt)
         CALL hyper_pre_process(u,nwlt,n_var,c_sound)
      END IF
@@ -964,10 +974,12 @@ PROGRAM wavelet_transform
         IF(ALLOCATED(penal) ) THEN
            IF(size(penal) /= nwlt) THEN 
               DEALLOCATE(penal)
-              ALLOCATE(penal(nwlt))
+              ALLOCATE ( penal(nwlt), STAT=io_status )
+              CALL test_alloc( io_status, 'penal in main', nwlt )
            END IF
         ELSE
-           ALLOCATE(penal(nwlt))
+           ALLOCATE ( penal(nwlt), STAT=io_status )
+           CALL test_alloc( io_status, 'penal in main', nwlt )
         END IF
         penal = user_chi(nwlt,t)
      END IF
@@ -1098,7 +1110,8 @@ PROGRAM wavelet_transform
      IF ( TYPE_DB == DB_TYPE_WRK ) THEN
         IF( nwlt /= nwlt_old .OR. first_loop_after_restart ) THEN
            IF( ASSOCIATED(u_old) ) DEALLOCATE (u_old)
-           ALLOCATE   (u_old(1:nwlt,1:n_var))
+           ALLOCATE   (u_old(1:nwlt,1:n_var), STAT=io_status )
+           CALL test_alloc( io_status, 'u-old in main', nwlt*n_var )
            u_old = 0.0_pr
         END IF
         u_old = u
@@ -1274,8 +1287,18 @@ PROGRAM wavelet_transform
        t12, t12_global
   
 
-  IF(n_var_exact > 0) DEALLOCATE (u_ex)
-  DEALLOCATE (u, x)
+
+  
+  ! clean alocated in main:
+  IF (ALLOCATED(scaleCoeff)) DEALLOCATE(scaleCoeff)
+  IF (ASSOCIATED(scl)) DEALLOCATE(scl)
+  IF (ASSOCIATED(scl_global)) DEALLOCATE(scl_global)
+  IF (ALLOCATED(force)) DEALLOCATE(force)
+  
+  IF (ALLOCATED(penal)) DEALLOCATE(penal)                      ! IF (imask_obstacle)
+  IF (ALLOCATED(c_sound)) DEALLOCATE(c_sound)                  ! IF( hypermodel /= 0 )
+  IF (ASSOCIATED(u_old)) DEALLOCATE(u_old)                     ! IF ( TYPE_DB == DB_TYPE_WRK )
+
 
   CALL release_memory_DB
   CALL parallel_finalize

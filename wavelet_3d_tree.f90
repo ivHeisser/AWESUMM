@@ -343,7 +343,7 @@ CONTAINS
   !    11 - do first and secont derivative
   !    01 - do second derivative
   !    if ID > 0 then the second derivative is central difference D_central
-  !    if ID < 0 then the second derivative is D_upwind followed by D_downwind
+  !    if ID < 0 then the second derivative is D_backward_bias followed by D_forward_bias
   ! meth  - order of the method, high low,
   !
   !  dimensions of u are u(1:nlocal,1:ie) 
@@ -427,7 +427,7 @@ CONTAINS
   !    11 - do first and secont derivative
   !    01 - do second derivative
   !    if ID > 0 then the second derivative is central difference D_central
-  !    if ID < 0 then the second derivative is D_upwind followed by D_downwind
+  !    if ID < 0 then the second derivative is D_backward_bias followed by D_forward_bias
   !
   SUBROUTINE c_diff_diag( du, d2u, j_in, nlocal, meth, meth1, ID)
     USE precision
@@ -959,7 +959,8 @@ CONTAINS
        WRITE (DU,'("=======================================================")')
        WRITE (DU,'(" ")')
        DO i=1,n_var
-          WRITE (DU,'("MAXVAL(u_old/u)=",E17.10,"/",E17.10)') MAXVAL(ABS(u_old(:,i))), MAXVAL(ABS(u(:,i)))
+!!$          WRITE (DU,'("MAXVAL(u_old/u)=",E17.10,"/",E17.10)') MAXVAL(ABS(u_old(:,i))), MAXVAL(ABS(u(:,i)))
+          WRITE (DU,'("MAXVAL(u)=",E17.10)') MAXVAL(ABS(u(:,i)))
        END DO
        WRITE (DU,'("nwlt/nwlt_old=",I8,"/",I8)') nwlt, nwlt_old
     END IF
@@ -1052,11 +1053,11 @@ CONTAINS
     
 
     IF (n_var_exact > 0) THEN
-       IF( ALLOCATED(u_ex) ) DEALLOCATE (u_ex)  
-       ALLOCATE   (u_ex(1:nwlt,1:n_var_exact)) 
+       IF( ALLOCATED(u_ex).AND.(SIZE(u_ex,DIM=1).LT.nwlt.OR.SIZE(u_ex,DIM=1).GT.ISHFT(nwlt,1)) ) DEALLOCATE (u_ex)
+       IF( .NOT.ALLOCATED(u_ex) ) ALLOCATE( u_ex(1:nwlt,1:n_var_exact) )
        u_ex = 0.0_pr
     END IF
-
+    
     
     
 
@@ -1221,6 +1222,10 @@ CONTAINS
 
     CALL indices_tree (nwlt_old_local, nwlt_local, new_grid, j_lev_old, j_lev_a, jmn, j_mx_l, ireg)
 
+
+
+
+
 !!$    IF ( IC_restart.OR. &
 !!$         (IC_from_file .AND. IC_file_fmt == 0).OR. &
 !!$         IC_from_restart_file ) &                               ! case of post-processing call
@@ -1264,17 +1269,17 @@ CONTAINS
        ALLOCATE (  u(1:nwlt_local,1:n_var), f(1:nwlt_local,1:n_integrated))
        f = 0.0_pr ; u = 0.0_pr
        
-       IF(n_var_exact > 0) THEN
-          ALLOCATE ( u_ex(1:nwlt_local,1:n_var_exact) )
-          u_ex = 0.0_pr
-       END IF
+!!$       IF(n_var_exact > 0) THEN
+!!$          ALLOCATE ( u_ex(1:nwlt_local,1:n_var_exact) )
+!!$          u_ex = 0.0_pr
+!!$       END IF
     ELSE
 !!!!!!!!!!!!!!!! OLEG: test if I can onlywrite it to DB while INV transform
        CALL update_db_from_u(  u , nwlt_local ,n_var  , 1, n_var, 1  )
     END IF
 
-    ALLOCATE (   u_old(1:nwlt_local,1:n_var))
-    u_old = u ! we start with u_old and then in adapt grid the adapted data will be put in u
+!!$    ALLOCATE (   u_old(1:nwlt_local,1:n_var))
+!!$    u_old = u ! we start with u_old and then in adapt grid the adapted data will be put in u
     
     
 
@@ -1388,8 +1393,8 @@ CONTAINS
     
     
     IF(n_var_exact > 0) THEN
-       IF( ALLOCATED(u_ex) ) DEALLOCATE (u_ex)  
-       ALLOCATE   (u_ex(1:nwlt_local,1:n_var_exact)) 
+       IF( ALLOCATED(u_ex).AND.(SIZE(u_ex,DIM=1).LT.nwlt_local.OR.SIZE(u_ex,DIM=1).GT.ISHFT(nwlt_local,1)) ) DEALLOCATE (u_ex)
+       IF( .NOT.ALLOCATED(u_ex) ) ALLOCATE( u_ex(1:nwlt_local,1:n_var_exact) )
        u_ex = 0.0_pr
     END IF
     
@@ -1532,7 +1537,7 @@ CONTAINS
     INTEGER :: face_dim, face_val
     INTEGER, DIMENSION(dim) :: wlt, face
     INTEGER, DIMENSION(0:dim) :: i_p, i_p_prd, i_p_face, i_p_wlt
-    LOGICAL, DIMENSION(:,:), ALLOCATABLE :: face_assigned
+!!$    LOGICAL, DIMENSION(:,:), ALLOCATABLE :: face_assigned
     !-----------   DB specific variables -------------------------------
     INTEGER :: id,ierr, count, i0, cproc
 
@@ -1718,7 +1723,8 @@ CONTAINS
     nwlt_intrnl = Nwlt_lev(j_lev,0)
     nwlt_bnd = nwlt_l - Nwlt_lev(j_lev,0)
 
-    IF (debug_force_wrk_wlt_order .AND. ireg /= -1 .AND. par_size.EQ.1) THEN
+    !* IMPORTANT - works only prd(1:dim)=1, does not reorder if at least one direction is non-periodic
+    IF (debug_force_wrk_wlt_order .AND. MINVAL(prd(1:dim)) == 1 .AND. ireg /= -1 .AND. par_size.EQ.1) THEN
        PRINT *, '-------------------------------------------------------'
        PRINT *, 'WARNING: for testing only'
        PRINT *, '( db_tree wavelet ordering set similar to db_wrk one )'
@@ -1974,7 +1980,7 @@ CONTAINS
   !    11 - do first and secont derivative
   !    01 - do second derivative
   !    if ID > 0 then the second derivative is central difference D_central
-  !    if ID < 0 then the second derivative is D_upwind followed by D_downwind
+  !    if ID < 0 then the second derivative is D_backward_bias followed by D_forward_bias
   ! meth  - order of the method, high low,
   !
   !  dimensions of u are u(1:nlocal,1:ie) 
@@ -2507,18 +2513,25 @@ CONTAINS
   SUBROUTINE release_memory_DB
     USE precision
     USE field
+    USE util_vars               ! x
+    USE additional_nodes        ! free_additional_nodes
     IMPLICIT NONE
     
     ! clean the database
     CALL DB_finalize
     
     ! clean database related variables
-    IF (ALLOCATED(u)) DEALLOCATE(u)
-    IF (ALLOCATED(f)) DEALLOCATE(f)
-    IF (ALLOCATED(h)) DEALLOCATE(h)
-    IF (ALLOCATED(xx)) DEALLOCATE(xx)
-    IF (ALLOCATED(Nwlt_lev)) DEALLOCATE(Nwlt_lev)
+    IF (ALLOCATED(u)) DEALLOCATE(u)                 ! from init_DB/adapt_grid
+    IF (ALLOCATED(f)) DEALLOCATE(f)                 ! from init_DB/adapt_grid
+    IF (ALLOCATED(u_ex)) DEALLOCATE(u_ex)           ! from init_DB/adapt_grid
+    IF (ALLOCATED(h)) DEALLOCATE(h)                 ! indices_tree
+    IF (ALLOCATED(x)) DEALLOCATE(x)                 ! indices_tree
+    IF (ALLOCATED(Nwlt_lev)) DEALLOCATE(Nwlt_lev)   ! indices_tree
+    IF (ALLOCATED(xx)) DEALLOCATE(xx)               ! indices_tree
     
+    ! clean other modules
+    CALL free_additional_nodes
+
     !--- WARNING ---
     ! there are still some variables to clean
     ! (it could be nice to have a cleaning inside each module)

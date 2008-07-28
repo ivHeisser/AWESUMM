@@ -6,111 +6,14 @@
 --------------------Configuration: wlt_3d - Win32 Debug--------------------
 </h3>
 <h3>Command Lines</h3>
-Build : warning : failed to (or don't know how to) build 'C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\Debug\random_spectra_init.mod'
-
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP295.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\WorkCases\Nicholas\case_sphere.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP296.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\zgetri.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\zgetrf.f"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP297.tmp" with contents
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1F6.tmp" with contents
 [
 /browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\endienness_small.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP298.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /stand:none /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\io_3d.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP299.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\default_util.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP29A.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\hyperbolic.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP29B.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\ch_resolution_fs.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\read_data_wray.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP29C.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:default /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\read_netcdf.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP29D.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\read_init.f90"
 "C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\time_int_cn.f90"
 "C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\time_int_krylov_3d.f90"
 "C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wlt_3d_main.f90"
 ]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP29E.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\reverse_endian.f"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP29F.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\r1mach.f"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP2A0.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\needblas.f"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP2A1.tmp" with contents
-[
-/nologo /MLd /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /FR"Debug/" /Fp"Debug/wlt_3d.pch" /YX /Fo"Debug/" /Fd"Debug/" /FD /GZ /c 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\C++\io.cxx"
-]
-Creating command line "cl.exe @C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP2A1.tmp" 
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP2A2.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\gaussq.f"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP2A3.tmp" with contents
-[
-/browser:"Debug/" /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /f77rtl /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /real_size:64 /stand:none /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP2A4.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dtrsm.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dqage.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dqag.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgels.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgeev.f"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP2A5.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP2A6.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\derfc.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\derf.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\d1mach.f"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP2A7.tmp" with contents
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1F7.tmp" with contents
 [
 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib netcdf.lib /nologo /stack:0x3b9aca00 /subsystem:console /incremental:yes /pdb:"Debug/wlt_3d.pdb" /debug /machine:I386 /out:"Debug/wlt_3d.exe" 
 .\Debug\additional_nodes.obj
@@ -128,11 +31,12 @@ kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32
 .\Debug\dtrsm.obj
 .\Debug\elliptic_solve_3d.obj
 .\Debug\elliptic_solve_3d_vars.obj
-.\Debug\endienness_small.obj
 .\Debug\fft.obj
 .\Debug\fft.interface.temperton.obj
 .\Debug\fft_util.obj
 .\Debug\fftpacktvms.obj
+.\Debug\free_surface.obj
+.\Debug\free_surface.PARAMS.obj
 .\Debug\gaussq.obj
 .\Debug\hyperbolic.obj
 .\Debug\input_files_reader.obj
@@ -145,7 +49,6 @@ kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32
 .\Debug\read_data_wray.obj
 .\Debug\read_init.obj
 .\Debug\read_netcdf.obj
-.\Debug\reverse_endian.obj
 .\Debug\sgs_incompressible.obj
 .\Debug\shared_modules.obj
 .\Debug\spectra.obj
@@ -164,174 +67,19 @@ kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32
 .\Debug\zgetrf.obj
 .\Debug\zgetri.obj
 .\netcdf.lib
-.\Debug\case_sphere.PARAMS.obj
-.\Debug\case_sphere.obj
 ]
-Creating command line "link.exe @C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP2A7.tmp"
+Creating command line "link.exe @C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1F7.tmp"
 <h3>Output Window</h3>
 Compiling Fortran...
-case_sphere.i90
-Compiling Fortran...
-zgetri.i
-zgetrf.i
-Compiling Fortran...
-endienness_small.i90
-Compiling Fortran...
-io_3d.i90
-Compiling Fortran...
-default_util.i90
-Compiling Fortran...
-hyperbolic.i90
-Compiling Fortran...
-ch_resolution_fs.i90
-read_data_wray.i90
-Compiling Fortran...
-read_netcdf.i90
-Compiling Fortran...
-read_init.i90
 time_int_cn.i90
 time_int_krylov_3d.i90
 wlt_3d_main.i90
-Compiling Fortran...
-reverse_endian.i
-Compiling Fortran...
-r1mach.i
-Compiling Fortran...
-needblas.i
-Compiling...
-io.cxx
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(236) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(237) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(242) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(243) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(303) : warning C4800: 'int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(330) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(331) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(335) : warning C4244: 'argument' : conversion from '__int64' to 'long', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(339) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(341) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(347) : warning C4244: 'argument' : conversion from '__int64' to 'long', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(377) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(379) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(381) : warning C4244: 'argument' : conversion from '__int64' to 'long', possible loss of data
-Compiling Fortran...
-gaussq.i
-Compiling Fortran...
-fftpacktvms.i
-Compiling Fortran...
-dtrsm.i
-dqage.i
-dqag.i
-dgels.i
-dgeev.i
-Compiling Fortran...
-dgamma.i
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(94) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-      if (x.eq.0.d0) call seteru (14hdgamma  x is 0, 14, 4, 2)
-----------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(96) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  31hdgamma  x is a negative integer, 31, 4, 2)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(98) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1 seteru ( 51hdgamma answ lt half precsn bcs x ~ negative integer,
-----------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(103) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  54hdgamma  x is so close to 0.0 that the result overflows,
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(120) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
- 50   if (x.gt.xmax) call seteru (32hdgamma  x so big gamma overflows,
-----------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(124) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-      if (x.lt.xmin) call seteru (35hdgamma  x so small gamma underflows
-----------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(132) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  61hdgamma  answer lt half precision, x too near negative integer
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(137) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  31hdgamma  x is a negative integer, 31, 4, 2)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(179) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  29halog    x is zero or negative, 29, 1, 2)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(210) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-      if (n.lt.1) call seteru (28hcsevl   number of terms le 0, 28, 2,2)
--------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(211) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-      if (n.gt.1000) call seteru (31hcsevl   number of terms gt 1000,
-----------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(214) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  25hcsevl   x outside (-1,+1), 25, 1, 1)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(256) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-      call seteru (27hd9gaml  unable to find xmin, 27, 1, 2)
--------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(269) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-      call seteru (27hd9gaml  unable to find xmax, 27, 2, 2)
--------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(315) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
- 10   if (x.lt.10.d0) call seteru (23hd9lgmc  x must be ge 10, 23, 1, 2)
------------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(324) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-      call seteru (34hd9lgmc  x so big d9lgmc underflows, 34, 2, 0)
--------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(353) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  31hd9pak   packed number overflows, 31, 1, 2)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(368) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
- 40   call seteru (32hd9pak   packed number underflows, 32, 1, 0)
--------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(413) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-      if (n.lt.1) call seteru (28hdcsevl  number of terms le 0, 28, 2,2)
--------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(414) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-      if (n.gt.1000) call seteru (31hdcsevl  number of terms gt 1000,
-----------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(417) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  25hdcsevl  x outside (-1,+1), 25, 1, 1)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(490) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  31hdexp    x so big dexp overflows, 31, 2, 2)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(509) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
- 20   call seteru (34hdexp    x so small dexp underflows, 34, 1, 0)
--------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(557) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
- 50   call seteru (68hdint    dabs(x) may be too big to be represented a
--------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(605) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  29hdlog    x is zero or negative, 29, 1, 2)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(672) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  42hdsin    no precision because abs(x) is big, 42, 2, 2)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(674) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  54hdsin    answer lt half precision because abs(x) is big,
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(722) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
- 20   if (x.lt.0.d0) call seteru (21hdsqrt   x is negative, 21, 1, 1)
-----------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(841) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  35hinitds  number of coefficients lt 1, 35, 2, 2)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(850) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
- 20   if (i.eq.nos) call seteru (28hinitds  eta may be too small, 28,
----------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(871) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  35hinits   number of coefficients lt 1, 35, 2, 2)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(880) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
- 20   if (i.eq.nos) call seteru (28hinits   eta may be too small, 28,
----------------------------------^
-Compiling Fortran...
-derfc.i
-derf.i
-d1mach.i
 Linking...
 
 
 
 <h3>Results</h3>
-wlt_3d.exe - 0 error(s), 47 warning(s)
+wlt_3d.exe - 0 error(s), 0 warning(s)
 </pre>
 </body>
 </html>

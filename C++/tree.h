@@ -52,7 +52,8 @@ typedef double Value;           // precision of function values (REAL*8)
 /*-----------------------------------------------------------------------------------------*/
 /*  Global memory management class                                                         */
 /*-----------------------------------------------------------------------------------------*/
-#define system_MM//childclustering_MM //dynamicarray_MM //system_MM//
+//#define dynamicarray_MM //system_MM//childclustering_MM //dynamicarray_MM //system_MM//
+#define system_MM
 /* system_MM              -  at the will of the operator new                               */
 /* dynamicarray_MM        -  put nodes into huge array of a fixed size                     */
 /* childclustering_MM     -  cluster parent with its children                              */

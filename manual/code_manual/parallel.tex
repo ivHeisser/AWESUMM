@@ -10,7 +10,17 @@ The code running on $N$ processors will produce $N$ output files
 (.res, .log, .vtk, or others). An extension will be added to output files
 to indicate the processor number that file has been written by
 (p0, p1, p2, etc).
-A special tool exists to transform
+
+User can restart the adaptive wavelet based code on a different number of processors.
+The name of the restart file, \verb|IC_filename|, which is an exact name of the 
+restart file in a single processor run, in a multiprocessor run may
+point to any of the available result files.
+Since the number of processors is stored inside each result file,
+the code will figure out which files to read during the restart
+and will remap the data into the new number of subdomains.
+
+
+In addition, a standalone NtoMonP tool exists to transform
 input/output files from a given number of processors to another.
 
 \subsection{NtoMonP Transformation Tool}
@@ -130,7 +140,7 @@ An example of decomposition of 2-D square domain is presented at Fig. \ref{domde
 \end{figure}
 %\end{floatingfigure}
 
-User can provide decomposition control vector through input (.inp) file, e.g.
+User can provide an optional decomposition control vector through input (.inp) file, e.g.
 \begin{tabbing}
 	\hspace{12pt} \= \verb|domain_split = 0,1,0|
 \end{tabbing}
@@ -140,6 +150,44 @@ decomposition into slabs perpendicular to y-axis. Vector of zeroes prohibits
 domain subdivision in all the directions, which seems to be strange for
 a parallel application; therefore it is ignored by the code (reset to unities).
 
+Through the optional input parameter vector \verb|domain_div| user can
+define the exact number
+of domain subdivisions in each directions, through natural number element.
+A zero element of the vector makes the code to apply the described above $\sqrt[d]{N}$ rule
+to compute the number of subdivisions in that direction.
+
+In addition, setting the optional logical parameter \verb|domain_debug = T| will
+currently force the program to terminate after domain decomposition.
+The current version reads from the terminal the number of processors and the periodicity
+vector, which overwrite they values from the input file and MPI startup script.
+For example, executing the program on a single processor as
+\begin{tabbing}
+	\hspace{12pt} \= \verb|echo -e "128 \n 1 1 1"| $\vert$ \verb| ./wlt_3d.out input.inp|
+\end{tabbing}
+will output the domain decomposition for 128 processors. The periodicity vector
+from the input file will be overwritten by the values \verb|1 1 1|.
+The number of input parameters of debugging mode of the domain decomposition may change;
+examine \verb|parallel_domain_decompose| subroutine in \verb|parallel|
+module (parallel.f90).
+
+The optional input parameter \verb|domain_meth| may be used to choose a different domain
+decomposition method. The default \verb|domain_meth| value is zero.
+Current settings are given in the table (\ref{domain_meth_table}).
+\begin{table}[htbp]
+\center
+\begin{tabular}{ c l }
+	\hline
+	domain\_meth	&	decomposition is based on \dots	\\
+	\hline
+	0	& prime multipliers of number of processors \\
+	1	& recursive $\sqrt[d]{N}$ method \\
+	10	& tree number \\
+	11	& tree number as if the boundaries are excluded \\
+	\hline
+\end{tabular}
+\caption[]{The values of 'domain\_meth' parameter to define the domain decomposition method.}
+\label{domain_meth_table}
+\end{table}
 
 
 \subsection{Load Balancing}
@@ -165,12 +213,13 @@ Current parallel implementation of the code with static geometric domain decompo
 1) on a single node with 4 Xeon processors and 4G of shared memory,
 2) on NUMA (non-uniform memory access) shared memory system with 128 Itanium2 processors,
 3) on a cluster of 267 4$\times$Opteron nodes interconnected by Myrinet 2g network.
-The results are presented in the table for different number
+The results are presented in the Table (\ref{perf1}) for different number
 of processors $N$.
 Efficiency is measured relative to a perfect application
 which would run $N$ times faster and utilize $N$ times less memory on $N$ processors.
 
-\begin{center}
+\begin{table}[htbp]
+\center
 \begin{tabular}{ l l l l l }
 	\hline
 	System & N	& Time, s	& Memory	& Time / Memory Efficiency, \%	\\
@@ -191,7 +240,9 @@ Myrinet			& 	& 	&	& 	\\
 			& 	& 	&	& 	\\
 	\hline
 \end{tabular}
-\end{center}
+\caption[]{Parallel adaptive wavelet based code performance.}
+\label{perf1}
+\end{table}
 
 The above results are obtained for the elliptic solver test case.
 The corresponding input file, where \verb|N_update=0| has been additionally set
