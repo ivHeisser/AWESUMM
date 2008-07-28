@@ -184,3 +184,5 @@ mdl_filt_type_grid = 0                  # dyn mdl grid filter, 0 - 6
 ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filter each time step
 debug_level = 0     # not sure what values mean, but 0 displays minimum
 debug_force_wrk_wlt_order = F    # this ensures that tree and wrk are same, only set T for debug purposes 
+
+domain_split = 1,1,1  # flag to allow domain splitting in the given directions (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
