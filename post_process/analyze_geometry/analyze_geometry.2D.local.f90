@@ -39,12 +39,12 @@ PROGRAM main
   file_name = TRIM(geometry_name) // '.igs'
   PRINT*,'Using input file:',geometry_name, file_name
   count=0
-  xmin = -1.0
-  xmax =  1.0
-  ymin = -0.5
-  ymax =  0.5
-  nx   =  10
-  ny   =  10
+  xmin =  0.0
+  xmax =  0.6
+  ymin =  0.0
+  ymax =  0.6
+  nx   =  8
+  ny   =  8
   n = (nx+1)*(ny+1)
   dx = (xmax-xmin)/REAL(nx)
   dy = (ymax-ymin)/REAL(ny)

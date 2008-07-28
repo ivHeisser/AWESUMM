@@ -4,8 +4,7 @@ function [u,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,plot_component,j_
      if isunix
        WLT_INTERPOLATION = 'c_wlt_inter.out';
      else
-       %WLT_INTERPOLATION = ['Debug' slsh 'c_wlt_inter.exe'];
-       WLT_INTERPOLATION = ['Debug' slsh 'post_processing.exe'];
+       WLT_INTERPOLATION = ['c_wlt_inter' slsh 'Debug' slsh 'c_wlt_inter.exe'];
      end
      if size(bounds,2) ~= 6
        bounds = [-10.^5 10.^5 -10.^5 10.^5  -10.^5 10.^5];
@@ -25,23 +24,27 @@ function [u,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,plot_component,j_
      if isunix
        !\rm inp.dat
      else
-       %delete('inp.dat')
+       delete('inp.dat')
      end
 
      %------------------- reading unformated file
      % 
      ffl=  'wrk.dat';
      fid = fopen(ffl,'rb','n'); % Original line
-     dummyInteger = fread(fid,1,'int32')% read fortran record end/beginning 
+     dummyInteger = fread(fid,1,'int32');% read fortran record end/beginning 
      dim = fread(fid,1,'int32')  %read dim (plus begin/end record)
      dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
      arr = fread(fid,3,'int32'); %read nx,ny,nz (plus begin/end record)
-     nx=arr(1)
-     ny=arr(2)
-     nz=arr(3)
-     
-     %read x 
+     nx=arr(1);
+     ny=arr(2);
+     if dim == 3
+         nz=arr(3);
+     else
+         nz = 1;
+     end
+     disp(['nxyz=[' num2str(nx) ',' num2str(ny) ',' num2str(nz) ']']);
      dummyInteger = fread(fid,2,'int32');% read fortran record end/beginning 
+     %read x 
      x = fread(fid,nx,'double');
      
      %read y 

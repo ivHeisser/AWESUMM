@@ -32,7 +32,9 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
 		wavelet_filters_vars.o elliptic_solve_3d_vars.o \
 		additional_nodes.o \
-		wavelet_3d.o coord_mapping.o parallel.o $(DATA_STRUCT_SPECIFIC_WLT) \
+		wavelet_3d.o coord_mapping.o \
+		domain_decomposition.o parallel.o \
+		$(DATA_STRUCT_SPECIFIC_WLT) \
                 wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
 		io.cc.o io_3d.o \
 		$(CC_OBJ) db_tree_vars.o code_aux.o code1.o

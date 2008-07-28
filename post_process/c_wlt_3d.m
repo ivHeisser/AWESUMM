@@ -111,7 +111,7 @@ if( strcmp(fig_type , 'coeff') )
   
   fprintf('time = %12.8f\n', time); % 6/7/07 addition
   
-  figure(fignum)
+  %figure(fignum)
   if(dim == 3 )
     plotdim = 3;
     for zslice = 1:nz
@@ -302,6 +302,8 @@ if( strcmp(fig_type , 'solution') )
       view(az,el);
       % for vorticity to look nice use :    vor_pal;
       %  wmax = max(max(abs(u(:,:,zslice))))
+      zmin
+      zmax
       caxis([zmin zmax]);
       %ax2 = axes('position',[l1+w1+0.02,b1+0.02,0.03,h1*0.92]);
       %set(ax2,'fontsize',16);

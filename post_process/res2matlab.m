@@ -7,7 +7,7 @@ global POSTPROCESS_DIR
 if isunix
   res2matlab_processor = 'res2matlab.out';
 else
-  res2matlab_processor = ['Debug' slsh 'res2matlab.exe'];
+  res2matlab_processor = ['res2matlab' slsh 'Debug' slsh 'res2matlab.exe'];
 end
 if size(bounds,2) ~= 6
   % xmin, etc will be defined by MINVAL(xx) inside res2matlab.f90
@@ -29,7 +29,7 @@ eval(['!' POSTPROCESS_DIR slsh res2matlab_processor])
 if isunix
   !\rm inp.dat
 else
-  %delete('inp.dat')
+  delete('inp.dat')
 end
 
 
@@ -94,7 +94,7 @@ status = fclose(fid);
 if isunix
   !\rm wrk.dat
 else
-  %delete('wrk.dat')
+  delete('wrk.dat')
 end
 
 % mode_int==0 <-> 'coeff'  zstm := cstm inside res2matlab.f90
