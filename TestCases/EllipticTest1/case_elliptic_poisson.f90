@@ -81,7 +81,7 @@ CONTAINS
     n_var_additional = 0 !only doing elliptic solver !
     n_var = n_var_time_levels + n_var_additional !--Total number of variables
 
-    n_var_exact = 1 !--No exact solution 
+    n_var_exact = 1 ! 0 <--> No exact solution
 
 
     n_var_pressure  = n_var_time_levels ! ! no pressure
