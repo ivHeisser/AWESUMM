@@ -21,17 +21,18 @@ MODULE parallel
        parallel_comm_bnd,         & ! (res2vis boundary nodes)
        parallel_comm_wgh,         & ! (weights)
        parallel_comm_adj,         & ! (adjacent_wlt_DB)
-       parallel_global_sum          ! (indices_tree, etc)
+       parallel_global_sum,       & ! (indices_tree, etc)
+       parallel_set_files_to_read   ! set file names to read in parallel restart (io_3d)
 
   
   INTEGER, ALLOCATABLE :: par_proc_tree(:), &      ! to which processor each tree belongs
        IC_par_proc_tree(:), &                      !  same for .res file (may be different)
        procbuffer(:)                               ! buffers of length of number of processors
-
+  
   INTEGER, PARAMETER :: par_LENSTR1 = 8            ! length of par_rank_str
   CHARACTER (LEN=par_LENSTR1) :: par_rank_str      ! string representation of par_rank
   INTEGER :: IC_par_size                           ! par_size in .res file (may differ from par_size)
-
+  
   !=========================!
   ! PARALLEL MODE VARIABLES !
   !=========================!
@@ -75,7 +76,7 @@ MODULE parallel
   !=======================!
   ! SERIAL MODE VARIABLES !
   !=======================!
-  INTEGER, PARAMETER, PUBLIC :: par_rank = 0, par_size = 1
+  INTEGER, PARAMETER, PUBLIC :: par_rank = 0, par_size = 1, domain_meth = 0
 #endif
 
   
@@ -1098,7 +1099,87 @@ CONTAINS
 
   END SUBROUTINE parallel_init
   
+  !-----------------------------------------------------------
+  ! set file names to read in parallel restart (io_3d)
+  ! (IC_)par_proc_tree and (IC_)par_size are known
+  ! dim, j_tree_root, mxyz, and prd are from .inp file
+  ! IC_mxyz and IC_prd are from .res file (if present there)
+  SUBROUTINE parallel_set_files_to_read (fntr, IC_mxyz, IC_prd)
+    USE wlt_vars                                ! dim, j_lev, j_mx
+    LOGICAL, POINTER :: fntr(:)                 ! which .res files to read
+    INTEGER, POINTER :: IC_mxyz(:), IC_prd(:)
+    INTEGER :: number_of_trees, IC_number_of_trees, &
+         ONE(dim), i_pt(0:dim), IC_i_pt(0:dim), i,  &
+         t_coord(1:dim), IC_i, IC_j_tree_root
 
+    
+    ! IC_mxyz and IC_prd are not allocated in older versions;
+    ! for such versions we do not know the original domain
+    ! decomposition and therefore we will read all the files
+    fntr(1:IC_par_size) = .TRUE.
+    IF (.NOT.ASSOCIATED(IC_mxyz)) RETURN
+    
+    
+    ! different mxyz or prd are not currently supported,
+    ! so set for reading of all the files just in case
+    IF (ANY(IC_mxyz(1:dim).NE.mxyz(1:dim)).OR.ANY(IC_prd(1:dim).NE.prd(1:dim))) RETURN
+
+!!$    PRINT *, 'IC_par_proc_tree=',IC_par_proc_tree
+!!$    PRINT *, 'par_proc_tree   =',par_proc_tree
+    
+    ! newer .res versions
+    fntr(1:IC_par_size) = .FALSE.
+    ONE(1:dim) = 1
+    number_of_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) + ONE(1:dim) - prd(1:dim) )
+    IC_number_of_trees = SIZE( IC_par_proc_tree )
+    ! find IC_j_tree_root level
+    IC_j_tree_root = 1
+    DO WHILE (IC_number_of_trees.NE.PRODUCT( IC_mxyz(1:dim)*2**(IC_j_tree_root-1) + ONE(1:dim) - IC_prd(1:dim) ) )
+       IC_j_tree_root = IC_j_tree_root + 1
+    END DO
+!!$    PRINT *, 'IC_j_tree_root=',IC_j_tree_root
+!!$    PRINT *, 'j_tree_root   =',j_tree_root
+    ! pass through par_proc_tree(1:number_of_trees);
+    ! recompute tree coordinates into IC_number_of_trees(1:IC_number_of_trees);
+    ! find out to which processor belongs each tree of the current processor
+    i_pt(0) = 1
+    IC_i_pt(0) = 1
+    DO i=1,dim
+       i_pt(i) = i_pt(i-1)*( mxyz(i)*2**(j_tree_root-1) + 1 - prd(i) )
+       IC_i_pt(i) = IC_i_pt(i-1)*( IC_mxyz(i)*2**(IC_j_tree_root-1) + 1 - IC_prd(i) )
+    END DO
+    
+    IF (j_tree_root.GT.IC_j_tree_root) THEN
+       DO i=1,number_of_trees
+          IF (par_rank.EQ.par_proc_tree(i)) THEN
+!!$             PRINT *, 'tree #',i
+             ! current processor's tree coordinates
+             t_coord(1:dim) = INT(MOD(i-1,i_pt(1:dim))/i_pt(0:dim-1))
+!!$             PRINT *, 't_coord=',t_coord,'-->',t_coord(1:dim)/2**(j_tree_root-IC_j_tree_root)
+             ! the correspondent coordinates in .res file tree
+             IC_i = 1+SUM( t_coord(1:dim)/2**(j_tree_root-IC_j_tree_root) *IC_i_pt(0:dim-1) )
+!!$             PRINT *, 'IC_tree #',IC_i
+             ! file to read from is IC_par_proc_tree(IC_i)
+             fntr(IC_par_proc_tree(IC_i)+1) = .TRUE.
+!!$             PRINT *, ' IC_par_proc_tree(IC_i)+1 =', IC_par_proc_tree(IC_i)+1
+!!$             PRINT *, ' '
+          END IF
+       END DO
+    ELSE
+       DO IC_i=1,IC_number_of_trees
+          ! coordinates in .res file tree
+          t_coord(1:dim) = INT(MOD(IC_i-1,IC_i_pt(1:dim))/IC_i_pt(0:dim-1))
+          ! the correspondent current processor's tree coordinates
+          i = 1+SUM( t_coord(1:dim)/2**(IC_j_tree_root-j_tree_root) *i_pt(0:dim-1) )
+          IF (par_rank.EQ.par_proc_tree(i)) THEN
+             fntr(IC_par_proc_tree(IC_i)+1) = .TRUE.
+          END IF
+       END DO
+    END IF
+
+!!$    PRINT *, 'fntr=',fntr
+    
+  END SUBROUTINE parallel_set_files_to_read
   !-----------------------------------------------------------
   ! distribute trees between processors
   ! (several methods available)
@@ -1145,7 +1226,7 @@ CONTAINS
 
 !!$    WRITE (*,'("# ",I5," trees to distribute between ",I5," processors")') &
 !!$         number_of_trees, par_size
-    PRINT *,'trees =', mxyz(1:dim)*2**(j_tree_root-1), 'mxyz=',mxyz(1:dim)
+!!$    PRINT *,'trees =', mxyz(1:dim)*2**(j_tree_root-1), 'mxyz=',mxyz(1:dim)
 !!$    do_verb = .FALSE.
 !!$    debug: DO par_size = 4,4 !2,1024
 
@@ -1162,7 +1243,7 @@ CONTAINS
     IF (PRESENT(METH)) THEN
        IF (METH.EQ.0) THEN
           ! pow(1/dim) based with Oleg's prime multipliers
-          CALL geom_domain_decomp ( par_size, mxyz(1:dim)*2**(j_tree_root-1), domain_split, dim, ddec )
+          CALL geom_domain_decomp ( par_size, mxyz(1:dim)*2**(j_tree_root-1), domain_split, dim, ddec, VERB=do_verb )
           CALL parallel_domain_decompose_2( par_proc_tree, number_of_trees, do_verb, ddec )
           
        ELSE IF (METH.EQ.10) THEN
@@ -1203,7 +1284,7 @@ CONTAINS
 !!$          WRITE (*,ADVANCE='NO',FMT='(I8)') &
 !!$               num_per_proc(i)
           IF (num_per_proc(i).EQ.0) THEN
-             PRINT *,'some processor has been assigned zero trees'
+             PRINT *,'some processor has been assigned zero trees - not supported yet'
 !!$             PRINT *, 'ZHOPA', par_size
 !!$             EXIT
              CALL parallel_finalize; STOP
@@ -1240,8 +1321,7 @@ CONTAINS
              WRITE (*,ADVANCE='NO',FMT='(I5)') &
                   num_per_proc(i)
              IF (num_per_proc(i).EQ.0) THEN
-                PRINT *,'some processor has been assigned zero trees'
-                CALL parallel_finalize; STOP
+                PRINT *,'some processor has been assigned zero fat trees'
              END IF
              zave = zave + num_per_proc(i)
              zmin = MIN(zmin,num_per_proc(i))
@@ -1324,7 +1404,7 @@ CONTAINS
     
     IF (PRESENT(ddec)) THEN
        ! this is decomposition with Oleg's prime multipliers
-       CALL parallel_subdivide_bin( dim, 0, par_size-1, bin_limits, proc_to_tree_len, proc_to_tree, GRID=ddec, VERB=do_verb )
+       CALL parallel_subdivide_bin( dim, 0, par_size-1, bin_limits, proc_to_tree_len, proc_to_tree, GRID=ddec) !, VERB=do_verb )
        
     ELSE
        ! this is pow(1/dim) method
@@ -1632,6 +1712,13 @@ CONTAINS
     par_proc_tree = 0
   END SUBROUTINE parallel_init
   
+  SUBROUTINE parallel_set_files_to_read (fntr, IC_mxyz, IC_prd)
+    USE wlt_vars                                ! dim, j_lev, j_mx
+    LOGICAL, POINTER :: fntr(:)                 ! which .res files to read
+    INTEGER, POINTER :: IC_mxyz(:), IC_prd(:)
+    fntr(1:IC_par_size) = .TRUE.
+  END SUBROUTINE parallel_set_files_to_read
+
   SUBROUTINE parallel_domain_decompose( METH, VERB )
     INTEGER, INTENT(IN), OPTIONAL :: METH
     LOGICAL, INTENT(IN), OPTIONAL :: VERB

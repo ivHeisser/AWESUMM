@@ -49,8 +49,8 @@ PROGRAM NMP
 
   
   debug_level = 0 !15
-  IC_restart = .FALSE. ! global, it is used directly in new read_solution_aux...
-  !                    !  in old read_solution it has to be passed as an argument
+!!$  IC_restart = .FALSE. ! global, it is used directly in new read_solution_aux...
+!!$  !                    !  in old read_solution it has to be passed as an argument
 
   
   CALL parallel_init
@@ -61,7 +61,7 @@ PROGRAM NMP
   ELSE
      CALL read_file_type_nmp (input_base_name, output_base_name, in_proc_num, out_proc_num, verb_level)
      IF ((in_proc_num.NE.1).OR.(par_size.NE.1)) THEN
-        PRINT *, 'NOT SUPPORTED YET'
+        PRINT *, 'input number of files > 1 is not supported yet'
         CALL parallel_finalize; STOP 1
      END IF
   END IF
@@ -74,13 +74,13 @@ PROGRAM NMP
      in_str = '.p'//TRIM(ADJUSTL(tmp_str))
   END IF
   
-  j_mx      = 0    ! must be zero so that in read_solution if it is still zero it will be
-  !                ! set to j_mx_read (from .res file) for post processing code.
+!!$  j_mx      = 0    ! must be zero so that in read_solution if it is still zero it will be
+!!$  !                ! set to j_mx_read (from .res file) for post processing code.
   
   ! read input file, the data to spread are in
   ! u(1:nwlt,1:n_var) and indx_DB()%p()%{i, ixyz}
-  CALL read_solution( scl, IC_restart, TRIM(input_base_name)//TRIM(in_str)//'.res', &
-       DO_READ_ALL_VARS_TRUE, VERB=verb_level, EXACT=.TRUE. )
+  CALL read_solution( scl, TRIM(input_base_name)//TRIM(in_str)//'.res', &
+       DO_READ_ALL_VARS_TRUE, VERBLEVEL=verb_level, EXACT=.TRUE., APPEND=.FALSE. )
 
   
   ! decompose domain for given number of processors: write par_proc_tree(:)

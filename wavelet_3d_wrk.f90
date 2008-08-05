@@ -74,7 +74,8 @@ MODULE wlt_trns_mod
        c_wlt_trns_interp, c_wlt_trns_interp_setup, c_wlt_trns_interp_free, & 
        release_memory_DB, c_diff_fast_db, get_indices_by_coordinate,&
        mdl_filt_EPSplus, &
-       indx ! need this as public for convert_output (See if they break others..)
+       indx, &                   ! need this as public for convert_output (See if they break others..)
+       pre_init_DB               ! EMPTY
 
 CONTAINS
 
@@ -5323,7 +5324,13 @@ CONTAINS
 !!$    STOP
 !!$    
 !!$  END SUBROUTINE DB_interpolate_wrk
-  
+
+  !--------------------------------------------------------------------------------
+  ! empty subroutines
+  SUBROUTINE pre_init_DB
+  END SUBROUTINE pre_init_DB
+
+
 END MODULE wlt_trns_mod
 !**************************************************************************
 ! End wavelet transform subroutines

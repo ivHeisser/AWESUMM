@@ -57,8 +57,8 @@ PROGRAM res2vis
   CHARACTER (LEN=u_variable_name_len) , DIMENSION(:), ALLOCATABLE :: u_variable_names_tmp
   
   debug_level =  0     !31
-  IC_restart = .FALSE. ! global, is is used directly in new read_solution_aux...
-  !                    !  in old read_solution it has to be passed as an argument
+!!$  IC_restart = .FALSE. ! global, it is used directly in new read_solution_aux...
+!!$  !                    !  in old read_solution it has to be passed as an argument
   verb_read = 2        ! do not use verbouse reading
   debug = .NOT..FALSE.
 
@@ -67,6 +67,17 @@ PROGRAM res2vis
   domain_split = 1
 #endif
   
+
+
+  PRINT *, ' It is a BUG !'
+  PRINT *, ' and it will be fixed soon'
+  STOP
+
+
+
+
+
+
   CALL parallel_init
 
   ! --- WARNING ---
@@ -91,9 +102,11 @@ PROGRAM res2vis
      IF (par_rank.EQ.0.AND.begin_station_num.NE.end_station_num) &
           PRINT *, 'Process station_num ',station_num
      
-     j_mx      = 0    ! must be zero so that in read_solution if it is still zero it will be
-     !                ! set to j_mx_read (from .res file) for post processing code.
+!!$     j_mx      = 0    ! must be zero so that in read_solution if it is still zero it will be
+!!$     !                ! set to j_mx_read (from .res file) for post processing code.
+!!$     !                ! EXACT=T gives the desired effect
      
+
 
      ! input file name has to be provided according to the following (example in brackets)
      ! single processor:    single file:             completely (in.0001.res)
@@ -106,15 +119,15 @@ PROGRAM res2vis
         ELSE
            tmp = TRIM(input_file_name)
         END IF
-
-        CALL read_solution( scl, IC_restart, TRIM(tmp), DO_READ_ALL_VARS_TRUE, VERB=verb_read, TEST=.TRUE. )
+        
+        CALL read_solution( scl, TRIM(tmp), DO_READ_ALL_VARS_TRUE, VERBLEVEL=verb_read, EXACT=.TRUE., APPEND=.FALSE. )
         tmp = TRIM(output_file_name)
      ELSE
         WRITE(file_num_str,FILE_NUM_FMT) station_num
         tmp = TRIM(input_file_name)// &
              generic_name(1:INDEX(generic_name//' ' , ' ')-1)//file_num_str//TRIM(par_rank_str)//'.res'
         
-        CALL read_solution( scl, IC_restart, TRIM(tmp), DO_READ_ALL_VARS_TRUE, VERB=verb_read )
+        CALL read_solution( scl, TRIM(tmp), DO_READ_ALL_VARS_TRUE, VERBLEVEL=verb_read, EXACT=.TRUE., APPEND=.FALSE. )
         tmp = TRIM(output_file_name)// &
              generic_name(1:INDEX(generic_name//' ' , ' ')-1)//file_num_str//TRIM(par_rank_str)
      END IF

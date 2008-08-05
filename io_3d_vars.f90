@@ -15,7 +15,7 @@ MODULE io_3D_vars
   LOGICAL   :: IC_adapt_grid          ! If .FALSE., no grid addaptation is perfromed
   !                                   ! actiivated only if IC_from_File = .T. and IC_file_fmt = 0
   
-  INTEGER, PARAMETER, PRIVATE :: FLEN = 256 ! local length of file names
+  INTEGER, PARAMETER, PRIVATE :: FLEN = 256    ! local length of file names
   
   CHARACTER (LEN=FLEN) :: IC_filename ! Name of the file to restart from
   INTEGER   :: IC_file_fmt            ! Format of restart file

@@ -48,11 +48,13 @@ PROGRAM res2matlab
 !!$  PRINT *, 'j_min_in, j_max_in', j_min_in, j_max_in
 !!$  PRINT *, 'begin_station_num, end_station_num', begin_station_num, end_station_num
 !!$  PRINT *, 'output_mode', output_mode
-
+  
+  
   !-- First open the first data file and find out if it is 3D or 2D  
   WRITE(file_num_str,FILE_NUM_FMT) begin_station_num
   CALL read_solution_dim(  &
-       'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' )
+       'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res', &
+       IGNOREINIT=.TRUE. )
 
   IF ((dim.NE.2).AND.(dim.NE.3)) THEN
      PRINT *, 'res2matlab.f90 accepts dimensions 2 and 3 only'
@@ -83,15 +85,19 @@ PROGRAM res2matlab
      u_variable_names(1) = plot_component
   END IF
   
+
+  ! set global parameters to be used directly in read_solution
+  IC_restart = .FALSE.
+
   !force just one station for now
   end_station_num =  begin_station_num
   DO station_num = begin_station_num, end_station_num
      
      WRITE(file_num_str,FILE_NUM_FMT) begin_station_num
      ! put plot_component into u(1:nwlt,1)
-     CALL read_solution( scl, DO_RESTART_FALSE, &
+     CALL read_solution( scl, &
           'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' ,&
-	  DO_READ_ALL_VARS_FALSE )
+	  DO_READ_ALL_VARS_FALSE, IGNOREINIT = .TRUE., APPEND=.FALSE. )
      
      ! if eps < 0 we reset it and use abs(eps) as percentage based on range of wlt coeff's
      IF (leps.LT.0.0) THEN

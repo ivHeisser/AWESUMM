@@ -56,7 +56,7 @@ MODULE db_tree
   !????????????????????????????
   INTEGER, DIMENSION (:,:), ALLOCATABLE, PUBLIC:: indx
   !????????????????????????????
-  LOGICAL :: first_call_of_sig_adapt ! true for the first significant_DB call from adapt_grid
+!!$  LOGICAL :: first_call_of_sig_adapt ! true for the first significant_DB call from adapt_grid
 
 !!$!=========================== TYPE structure for indx_DB ===============================================================
 !!$  TYPE indx_list_DB
@@ -88,11 +88,12 @@ MODULE db_tree
        count_DB,               &
        diff_diag_aux_DB,       &
        indices_DB,             &
-       init_DB_tree,           &
+       init_DB_tree_aux,       & ! set tree and the domain decomposition
        ixyz2j_DB,              &
        read_DB,                &
        reconstr_check_DB,      &
        set_id,                 &
+       setup_lh_bounds_DB,     & ! set low/high bounds
        significant_wlt_DB,     &
        test_DB_values,         &
        weights_DB,             &
@@ -127,7 +128,7 @@ CONTAINS
   !               PRIVITE DATABASE FUNCTIONS AND SUBROUTINES          !  
   !===================================================================!
 
-  SUBROUTINE init_DB_tree( nvec )
+  SUBROUTINE init_DB_tree_aux( nvec )
     USE io_3D_vars              ! IC_from_file
     USE wlt_vars                ! j_tree_root
     USE parallel                ! parallel_domain_decompose()
@@ -174,7 +175,7 @@ CONTAINS
     ! initialize the database, inform it about the decomposition
     CALL DB_declare_globals ( mxyz_DB, prd_DB, j_tree_root, j_mx, dim, NvecR_DB, NvecI_DB, &
          par_size, par_rank, par_proc_tree )
-    !CALL parallel_finalize; STOP 'in init_DB_tree: 175'
+    !CALL parallel_finalize; STOP 'in init_DB_tree_aux: 175'
 
     IF (par_rank.EQ.0) THEN
        WRITE(*,'("database is initialized: j_mn =",I3," j_mx =",I3," dim =",I2," NvecR =",I2," NvecI =",I2)') &
@@ -183,12 +184,12 @@ CONTAINS
        WRITE(*,'("Nxyz =(",10(I8,$))') nxyz_DB ; WRITE(*,'(" )")')
        WRITE(*,'("prd =(",10(I2,$))') prd_DB ; WRITE(*,'(" )")')
     END IF
+!!$    
+!!$    CALL setup_lh_bounds_DB
+!!$    ! set flag for the first call of significant_DB from adapt_grid
+!!$    first_call_of_sig_adapt = .TRUE.
     
-    CALL setup_lh_bounds_DB
-    ! set flag for the first call of significant_DB from adapt_grid
-    first_call_of_sig_adapt = .TRUE.
-    
-  END SUBROUTINE init_DB_tree
+  END SUBROUTINE init_DB_tree_aux
 
   SUBROUTINE setup_lh_bounds_DB
     USE precision
@@ -503,7 +504,7 @@ CONTAINS
     DO i=1,dim
        i_p_face(i) = i_p_face(i-1)*3
        i_p_wlt(i) = i_p_wlt(i-1)*2
-       i_p(i) = i_p(i-1)*(1+nxyz(i))
+       i_p(i) = i_p(i-1)*(1+nxyz_DB(i))
     END DO
 
     !

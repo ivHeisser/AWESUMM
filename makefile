@@ -17,11 +17,15 @@
 # Running Test Cases:
 # gmake tests
 #
+
 TOP = .  
 
 # defaults
 FIX_LFCR = NO
 COMPLETED = NO
+
+no_target:
+	@echo -e '\tPlease examine the makefile first'
 
 #
 # include machine specific settings based on WLT_COMPILE_HOSTNAME environment variable

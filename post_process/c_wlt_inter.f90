@@ -78,8 +78,9 @@ PROGRAM wavelet_interpolation
   !-- First open the first data file and find out if it is 3D or 2D  
   WRITE(file_num_str,FILE_NUM_FMT) begin_station_num
   CALL read_solution_dim(  &
-       'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' )
-  !    'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//'.'//file_num_str//'.res' ) !Oleg: modified because it puts extra . and make it *..0001
+       'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res', &
+       IGNOREINIT = .TRUE. )
+
   PRINT *,'after  read_solution_dim , dim = ', dim
   !find magnitude of the velocity field
   IF( INDEX(plot_component,'magu') /= 0 ) THEN 
@@ -107,6 +108,10 @@ PROGRAM wavelet_interpolation
   PRINT *,' u_variable_names ', u_variable_names;
   n_var = SIZE(u_variable_names)
 
+
+  ! set global parameters to be used directly in read_solution
+  IC_restart = .FALSE.
+
   !
   !-- Loop through each data file 
   !
@@ -119,11 +124,10 @@ PROGRAM wavelet_interpolation
 
      !--------------------
      WRITE(file_num_str,FILE_NUM_FMT) begin_station_num
-     IC_restart = .FALSE.
-     CALL read_solution( scl, IC_restart, &
+     CALL read_solution( scl, &
           'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' ,& 
-          !      'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//'.'//file_num_str//'.res' ,& !Oleg: modified because it puts extra . and make it *..0001
-     DO_READ_ALL_VARS_FALSE )
+          DO_READ_ALL_VARS_FALSE, IGNOREINIT = .TRUE., APPEND=.FALSE. )
+     
      ! set j_out (the max level in the inverse transform) to j_lev 
      ! (the max level of the simulation)
      j_out = j_lev! MIN(j_out,j_lev)

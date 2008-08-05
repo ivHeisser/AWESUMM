@@ -46,7 +46,8 @@ MODULE wlt_trns_mod
 	get_indices_by_coordinate, &
        c_wlt_trns_interp, &
        c_wlt_trns_interp_free, & 
-       c_wlt_trns_interp_setup
+       c_wlt_trns_interp_setup, &
+       pre_init_DB                       ! empty
 
 
 CONTAINS
@@ -57,7 +58,7 @@ SUBROUTINE get_indices_by_coordinate(nvec,ixyz_vec,j_vec,i_vec,ireg)
   IMPLICIT NONE
   INTEGER , INTENT(IN) :: nvec, ireg, j_vec
   INTEGER, DIMENSION(dim,nvec), INTENT(IN) :: ixyz_vec !ixyz coordinates for points needed
-  INTEGER, DIMENSION(nvec), INTENT(OUT) :: i_vec       !i_vec is the vector of indices in
+  INTEGER, DIMENSION(nvec), INTENT(INOUT) :: i_vec     !i_vec is the vector of indices in
 
   PRINT *, 'get_indices_by_coordinate is not ready: wavelet_3d_lines.f90'
   STOP 1
@@ -5443,5 +5444,12 @@ SUBROUTINE create_indices_from_indx_DB()
  
 
 END SUBROUTINE create_indices_from_indx_DB
+
+  !--------------------------------------------------------------------------------
+  ! empty subroutines
+  SUBROUTINE pre_init_DB
+  END SUBROUTINE pre_init_DB
+
+
 
 END MODULE wlt_trns_mod

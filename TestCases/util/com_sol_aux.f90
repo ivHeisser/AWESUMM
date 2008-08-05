@@ -166,22 +166,23 @@ CONTAINS
     CHARACTER*(*), INTENT(IN) :: filename1, filename2, REPORT_FILE
     INTEGER, INTENT(IN) :: reportverb
     INTEGER :: j, wlt_type, face_type, j_df, nn, length, k, ios
-
+    INTEGER, PARAMETER :: verblevel = 2
+    
     REPORT_VERB = reportverb
     
 !!$    CALL read_solution ( scl, DO_RESTART_FALSE, filename1, DO_READ_ALL_VARS_TRUE )
 !!$    CALL clean_after_read_solution
 !!$    CALL read_solution ( scl, DO_RESTART_FALSE, filename2, DO_READ_ALL_VARS_TRUE )
 !!$    STOP 1
-
-
+    
+    
     ! initialize warning counter
     warnings(0:MAXWARNING) = 0
     
     ! read the first file --------------------------------------------------------
-    CALL read_solution_dim ( filename1 )
+    CALL read_solution_dim ( filename1, EXACT=.TRUE., VERBLEVEL=verblevel )
     CALL check_dimension (dim)
-    CALL read_solution ( scl, DO_RESTART_FALSE, filename1, DO_READ_ALL_VARS_TRUE )
+    CALL read_solution ( scl, filename1, DO_READ_ALL_VARS_TRUE, EXACT=.TRUE., APPEND=.FALSE., VERBLEVEL=verblevel )
     nvar1 = SIZE(u_variable_names(:))
     CALL clean_after_read_solution
     
@@ -224,9 +225,9 @@ CONTAINS
 
 
     ! read the second file --------------------------------------------------------
-    CALL read_solution_dim ( filename2 )
+    CALL read_solution_dim ( filename2, EXACT=.TRUE., VERBLEVEL=verblevel )
     CALL check_dimension (dim)
-    CALL read_solution ( scl, DO_RESTART_FALSE, filename2, DO_READ_ALL_VARS_TRUE )
+    CALL read_solution ( scl, filename2, DO_READ_ALL_VARS_TRUE, EXACT=.TRUE., APPEND=.FALSE., VERBLEVEL=verblevel )
     nvar2 = SIZE(u_variable_names(:))
     n_var_total = MAX( nvar1, nvar2 )
     CALL clean_after_read_solution
