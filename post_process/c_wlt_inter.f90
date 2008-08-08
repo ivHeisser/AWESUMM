@@ -41,9 +41,11 @@ PROGRAM wavelet_interpolation
   REAL (pr), DIMENSION (6) :: bounds
   REAL(pr)       :: pi2
   REAL(pr)       :: the_tke,the_tdiss
-  CHARACTER (LEN=u_variable_name_len) ::  plot_component
+  CHARACTER (LEN=u_variable_name_len) ::  plot_component   ! (1,u_variable_names_fmt) plot_component
   CHARACTER(LEN=FILE_NUM_LEN) :: file_num_str
-  INTEGER :: wlt_fmly
+  INTEGER :: wlt_fmly, &
+       output_mode, &                                      ! not used here
+       do_par_read                                         ! 0-read single .res files, 1-multiple parallel files
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
   !Oleg: need to update this to deal with wlt_fmly
@@ -54,23 +56,18 @@ PROGRAM wavelet_interpolation
   ! make format for reading u_variable_names_fmt
   WRITE(u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
 
+
   ! READ ARGUMENTS
-  !----------- inputs
   OPEN(1,FILE='inp.dat',STATUS='OLD')
   READ (1,'(A64)')    file_gen
-
-  READ (1,*) leps, bounds,  j_min_in, j_max_in, begin_station_num, end_station_num
-
-  !READ (1,u_variable_names_fmt) plot_component
+  READ (1,*) leps, bounds, j_min_in, j_max_in, begin_station_num, end_station_num, output_mode, do_par_read
   READ (1,*) plot_component
+  CLOSE(1)
+  
 
   PRINT *, 'eps',leps, 'j_min_in/j_max_in', j_min_in, j_max_in
-
   PRINT *, 'plot_component = ', plot_component
   PRINT *, ' begin_station_num, end_station_num = ', begin_station_num, end_station_num
-
-  CLOSE(1)
-
   PRINT *, 'file_gen',file_gen
   PRINT *, 'eps',leps 
 
@@ -124,9 +121,19 @@ PROGRAM wavelet_interpolation
 
      !--------------------
      WRITE(file_num_str,FILE_NUM_FMT) begin_station_num
-     CALL read_solution( scl, &
-          'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' ,& 
-          DO_READ_ALL_VARS_FALSE, IGNOREINIT = .TRUE., APPEND=.FALSE. )
+
+     IF (do_par_read.EQ.0) THEN
+        ! read .res file from a single processor
+        CALL read_solution( scl, &
+             'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' ,& 
+             DO_READ_ALL_VARS_FALSE, IGNOREINIT = .TRUE., APPEND=.FALSE. )
+     ELSE
+        ! read multiple processor .res files
+        IC_filename = 'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.p0.res'
+        CALL read_solution( scl, &
+             IC_filename ,& 
+             DO_READ_ALL_VARS_FALSE, IGNOREINIT = .TRUE., APPEND=.TRUE. )
+     END IF
      
      ! set j_out (the max level in the inverse transform) to j_lev 
      ! (the max level of the simulation)

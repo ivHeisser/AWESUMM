@@ -64,6 +64,7 @@ Example:
 
 
 \subsection{Compilation, Execution and Visualization}
+\label{subsec:p:compile}
 Compilation of the parallel version of the code is quite similar to that of
 the single processor (\ref{subsec:compile}). First of all, MPI library has
 to be installed and the corresponding paths are to be defined in machine
@@ -103,6 +104,10 @@ has to be compiled (similarly to the main code compilation, use \verb|db_tree|
 database and define \verb|MP|)
 and executed in parallel (by using \verb|mpirun| script). Check res2vis complete
 manual for details(\ref{subsec:res2vis}).
+
+If the data from all the processors can fit into the memory for a single processor run,
+the MATLAB script \verb|showme3D.m| could also be used to visualize the data.
+Check the script manual for details (\ref{subsec:matlab}).
 
 
 

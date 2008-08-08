@@ -457,7 +457,7 @@ CONTAINS
     ! initialize addible variables
     nwlt = 0
 
-    ! insert .p0 into a single processor file name
+    ! insert .p0 into a single processor file name (will be removed in do_append mode later)
     IC_filename = ADJUSTL(IC_filename)
     IF (IC_par_size.EQ.1) IC_filename = IC_filename(1:LEN_TRIM(IC_filename)-4)//'.p0.res'
 
