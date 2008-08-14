@@ -483,10 +483,12 @@ CONTAINS
                   read_all_vars, len_uvars, ierr, verb_level, EXACT=do_exact, APPEND=do_append, &
                   UTMP=utmp, UOLD=uold, OLEN=olen, IGNOREINIT=do_ignoreinit )
           ELSE                ! <<---------------------------------- single file mode
+             PRINT *, 'single file mode reading'
              CALL read_solution_aux_1( scl, &
                   filename, &
                   read_all_vars, len_uvars, ierr, verb_level, EXACT=do_exact, APPEND=do_append, &
                   UTMP=utmp, UOLD=uold, OLEN=olen, IGNOREINIT=do_ignoreinit )
+             EXIT
           END IF
           IF (ierr.NE.0 ) CALL error ('Error while reading solution file')
        END IF
@@ -657,6 +659,9 @@ CONTAINS
        ! (for old files of 'VERSION=1 @' use the standalone NtoMonP tool)
        CALL RES_READ( it_2, IC_par_size, 1_4 )                          ! par_size of .res file
        CALL RES_READ( 'i4', num_4, 1_4 )                                ! size of par_proc_tree(:)
+       IF (ALLOCATED(IC_par_proc_tree)) THEN
+          IF (SIZE(IC_par_proc_tree).LT.num_4) DEALLOCATE (IC_par_proc_tree)
+       END IF
        IF (.NOT.ALLOCATED(IC_par_proc_tree)) THEN
           ALLOCATE( IC_par_proc_tree(num_4), STAT=alloc_stat )
           CALL test_alloc( alloc_stat, 'IC_par_proc_tree in read_solution_aux_1', num_4 )
@@ -1391,8 +1396,10 @@ CONTAINS
     call input_logical ('IC_from_file',IC_from_file,'default', &
          '  T read from IC file, F use built in IC, IC_restart determines if we will restart from it.')
     
-
-    
+    IC_file_fmt = 0
+    IC_adapt_grid = .TRUE.
+    IC_filename = ''
+    IC_restart_station = 0
     IF (IC_restart.OR.IC_from_file) THEN
        ! IC_restart and IC_from_file are multually exclusive
        IF (IC_restart.AND.IC_from_file) CALL error ('IC_restart and IC_from_file are multually exclusive')
@@ -1400,7 +1407,6 @@ CONTAINS
        call input_integer ('IC_file_fmt',IC_file_fmt,'stop', &
             ' IC file format (0 - native restart file format, 1-netcdf, 2-A.Wray in fourier space, 3-simple binary) next line is IC filename')
        
-       IC_adapt_grid = .TRUE. 
        call input_logical ('IC_adapt_grid',IC_adapt_grid,'default', &
             ' IC_adapt_grid: if .FALSE., no grid addaptation is perfromed, activated if IC_from_File = .T. and IC_file_fmt = 0')
        

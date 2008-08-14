@@ -53,9 +53,18 @@ PROGRAM res2matlab
   
   !-- First open the first data file and find out if it is 3D or 2D  
   WRITE(file_num_str,FILE_NUM_FMT) begin_station_num
-  CALL read_solution_dim(  &
-       'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res', &
-       IGNOREINIT=.TRUE. )
+
+
+  IF (do_par_read.EQ.0) THEN
+     ! read .res file from a single processor
+     CALL read_solution_dim( 'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' ,& 
+          IGNOREINIT = .TRUE. )
+  ELSE
+     ! read multiple processor .res files
+     CALL read_solution_dim( 'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.p0.res', &
+          IGNOREINIT = .TRUE. )
+  END IF
+  
 
   IF ((dim.NE.2).AND.(dim.NE.3)) THEN
      PRINT *, 'res2matlab.f90 accepts dimensions 2 and 3 only'

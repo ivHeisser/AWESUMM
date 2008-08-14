@@ -30,7 +30,7 @@ MODULE parallel
        procbuffer(:)                               ! buffers of length of number of processors
   
   INTEGER, PARAMETER :: par_LENSTR1 = 8            ! length of par_rank_str
-  CHARACTER (LEN=par_LENSTR1) :: par_rank_str      ! string representation of par_rank
+  CHARACTER (LEN=par_LENSTR1) :: par_rank_str      ! string representation of par_rank (p0, p1, ..., p10, p11, etc.)
   INTEGER :: IC_par_size                           ! par_size in .res file (may differ from par_size)
   
   !=========================!
@@ -1087,7 +1087,6 @@ CONTAINS
        par_rank_str = '.p'//TRIM(ADJUSTL(tmp_str))
     END IF
 
-    
     ALLOCATE( procbuffer(0:par_size-1) )
 
     RETURN

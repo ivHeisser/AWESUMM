@@ -10,7 +10,7 @@ PROGRAM res2vis
   USE wlt_trns_mod              ! init_DB(), c_wlt_trns_mask()
   USE wlt_trns_vars             ! indx_DB, xx
   USE field                     ! u
-  USE io_3D                     ! read_solution_dim()
+  USE io_3D                     ! read solution dim()
   USE io_3D_vars                ! DO_READ_ALL_VARS_TRUE
   USE wlt_vars                  ! dim, j_lev, j_mx
   USE code_aux
@@ -23,7 +23,7 @@ PROGRAM res2vis
 
   IMPLICIT NONE
   
-  REAL (pr), DIMENSION (:), POINTER :: scl               ! used in READ_SOLUTION
+  REAL (pr), DIMENSION (:), POINTER :: scl               ! used in READ SOLUTION
   INTEGER   :: begin_station_num, end_station_num, &     ! generic numbers in *.res file name
        step_station_num, station_num, &                  ! 
        i, iargc, &
@@ -37,7 +37,8 @@ PROGRAM res2vis
   INTEGER, PARAMETER :: MAXLEN = 512                    ! maximum length of command line argument
   CHARACTER(LEN=FILE_NUM_LEN) :: file_num_str           ! generic file number
   CHARACTER(LEN=MAXLEN) :: input_file_name, &           ! file names
-       output_file_name, generic_name, tmp              !
+       output_file_name, tmp, &                         !
+       par_name                                         !
   CHARACTER(LEN=1) :: asci_or_binary                    ! control parameters
   LOGICAL :: VTK_OUTPUT, PLOT_3D_OUTPUT, &              !
        IS_BINARY, SINGLE_FILE, TRANSFORM_TO_REAL, &     !
@@ -47,7 +48,8 @@ PROGRAM res2vis
        EXPAND_DATA, &                                   ! whether to expand data to non-periodic grid
        ADD_LEVEL, &                                     ! add level as another integer
        ADD_DOMAIN, &                                    ! add domain as another integer
-       debug
+       debug, &
+       do_append
   
   INTEGER :: itmp, &                                    ! temporal variable
        i_level, i_domain                                ! integer position of level/domain
@@ -57,29 +59,13 @@ PROGRAM res2vis
   CHARACTER (LEN=u_variable_name_len) , DIMENSION(:), ALLOCATABLE :: u_variable_names_tmp
   
   debug_level =  0     !31
-!!$  IC_restart = .FALSE. ! global, it is used directly in new read_solution_aux...
-!!$  !                    !  in old read_solution it has to be passed as an argument
   verb_read = 2        ! do not use verbouse reading
   debug = .NOT..FALSE.
+  do_append = .TRUE.   ! read all relevant .res files and append the data
 
-  ! WARNING: in future we may save domain decomposition in .res file instead of recomputing
-#ifdef MULTIPROC
-  domain_split = 1
-#endif
   
-
-
-  PRINT *, ' It is a BUG !'
-  PRINT *, ' and it will be fixed soon'
-  STOP
-
-
-
-
-
-
   CALL parallel_init
-
+  
   ! --- WARNING ---
   ! Each processor assumed to have an access to the command line arguments
   ! --- WARNING ---
@@ -89,50 +75,51 @@ PROGRAM res2vis
      CALL usage_res2vis
   ELSE
      CALL read_file_type_res2vis (VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, eps_filter, eps_num, &
-          SINGLE_FILE, input_file_name, output_file_name, generic_name, &
+          SINGLE_FILE, input_file_name, output_file_name, par_name, &
           begin_station_num, end_station_num, step_station_num, &
           eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
           ADD_DOMAIN)
   END IF
 
-  
+
+
   ! Loop through each data file
   DO station_num = begin_station_num, end_station_num, step_station_num
-     
      IF (par_rank.EQ.0.AND.begin_station_num.NE.end_station_num) &
           PRINT *, 'Process station_num ',station_num
      
-!!$     j_mx      = 0    ! must be zero so that in read_solution if it is still zero it will be
-!!$     !                ! set to j_mx_read (from .res file) for post processing code.
-!!$     !                ! EXACT=T gives the desired effect
      
-
-
-     ! input file name has to be provided according to the following (example in brackets)
-     ! single processor:    single file:             completely (in.0001.res)
-     !                      multiple files:          base only  (in.)
-     ! multiple processors: one file per processor:       extended base only (in.0001.)
-     !                      multiple files per processor: base only (in.)
      IF ( SINGLE_FILE ) THEN
-        IF (par_size.GT.1) THEN
-           tmp = TRIM(input_file_name)//TRIM(par_rank_str)//'.res'
-        ELSE
-           tmp = TRIM(input_file_name)
-        END IF
-        
-        CALL read_solution( scl, TRIM(tmp), DO_READ_ALL_VARS_TRUE, VERBLEVEL=verb_read, EXACT=.TRUE., APPEND=.FALSE. )
-        tmp = TRIM(output_file_name)
+        IC_filename = TRIM(input_file_name)
+        tmp = TRIM( TRIM(output_file_name)//TRIM(par_rank_str) )
      ELSE
         WRITE(file_num_str,FILE_NUM_FMT) station_num
-        tmp = TRIM(input_file_name)// &
-             generic_name(1:INDEX(generic_name//' ' , ' ')-1)//file_num_str//TRIM(par_rank_str)//'.res'
-        
-        CALL read_solution( scl, TRIM(tmp), DO_READ_ALL_VARS_TRUE, VERBLEVEL=verb_read, EXACT=.TRUE., APPEND=.FALSE. )
-        tmp = TRIM(output_file_name)// &
-             generic_name(1:INDEX(generic_name//' ' , ' ')-1)//file_num_str//TRIM(par_rank_str)
+        IC_filename = TRIM( TRIM(input_file_name)//file_num_str//TRIM(par_name)//'.res' )
+        tmp = TRIM( TRIM(input_file_name)//file_num_str//TRIM(par_rank_str) )
      END IF
      
+     PRINT *, 'stations=',begin_station_num, end_station_num, step_station_num
+     PRINT *, 'IN =', TRIM(IC_filename)
+     PRINT *, 'OUT=', TRIM(tmp)
+!!$  STOP
+     
+     
+     ! --- WARNING ---
+     ! multiprocessor res2vis run assumes one input file per processor
+     ! --- WARNING ---
+     IF (par_size.GT.1 ) THEN
+        PRINT *, '----------------------------------------------------'
+        PRINT *, '  This is a BUG! Not currently working in parallel  '
+        PRINT *, '----------------------------------------------------'
+        do_append = .FALSE.
+        CALL parallel_finalize; STOP
+     END IF
 
+
+     CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_TRUE, VERBLEVEL=verb_read, &
+          EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=do_append )
+     
+     
 
      n_var = SIZE(u_variable_names(:))     !
      n_var_i = 0                           ! all the variables considered to be real
@@ -275,7 +262,7 @@ PROGRAM res2vis
      IF ((.NOT.SAVE_TREE).OR.EXPAND_DATA) &
           CALL aux_1 ( n_var, prd, eps_max_level, db_j_max, 0, EXPAND_DATA, ADD_LEVEL, ADD_DOMAIN )
 
-     ! clear the memory after READ_SOLUTION
+     ! clear the memory after READ SOLUTION
      ! ( last argument: store function values (0) or iwlt number (1) inside visualization tree
      !   effects here as 0 - deallocate u, 1 - do not deallocate u )
      CALL aux_2 ( scl, 0 )
@@ -301,7 +288,7 @@ PROGRAM res2vis
 
 
 
-     ! write comment (will not have effect on PLOT3D files)
+     ! write input file name as a comment (will not have effect on PLOT3D files)
      CALL DB_write_amr_comment ( TRIM(ADJUSTL(input_file_name)), LEN(TRIM(ADJUSTL(input_file_name))) )
      
      IF (VTK_OUTPUT) &

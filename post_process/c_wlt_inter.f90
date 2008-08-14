@@ -65,18 +65,27 @@ PROGRAM wavelet_interpolation
   CLOSE(1)
   
 
-  PRINT *, 'eps',leps, 'j_min_in/j_max_in', j_min_in, j_max_in
-  PRINT *, 'plot_component = ', plot_component
-  PRINT *, ' begin_station_num, end_station_num = ', begin_station_num, end_station_num
-  PRINT *, 'file_gen',file_gen
-  PRINT *, 'eps',leps 
+!!$  PRINT *, 'eps',leps, 'j_min_in/j_max_in', j_min_in, j_max_in
+!!$  PRINT *, 'plot_component = ', plot_component
+!!$  PRINT *, ' begin_station_num, end_station_num = ', begin_station_num, end_station_num
+!!$  PRINT *, 'file_gen=',file_gen
+!!$  PRINT *, 'eps',leps 
 
   !
   !-- First open the first data file and find out if it is 3D or 2D  
   WRITE(file_num_str,FILE_NUM_FMT) begin_station_num
-  CALL read_solution_dim(  &
-       'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res', &
-       IGNOREINIT = .TRUE. )
+
+  
+  IF (do_par_read.EQ.0) THEN
+     ! read .res file from a single processor
+     CALL read_solution_dim( 'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' ,& 
+          IGNOREINIT = .TRUE. )
+  ELSE
+     ! read multiple processor .res files
+     CALL read_solution_dim( 'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.p0.res', &
+          IGNOREINIT = .TRUE. )
+  END IF
+  
 
   PRINT *,'after  read_solution_dim , dim = ', dim
   !find magnitude of the velocity field
