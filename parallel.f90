@@ -70,7 +70,8 @@ MODULE parallel
   PRIVATE :: parallel_domain_decompose_1,     & ! fair fat tree distribution
        parallel_domain_decompose_10,          & ! simple, based on tree (fat tree) number only
        parallel_domain_decompose_2,           & ! 
-       parallel_subdivide_bin
+       parallel_subdivide_bin,                &
+       parallel_read_IC
 
 #else
   !=======================!
@@ -1193,11 +1194,13 @@ CONTAINS
     INTEGER, ALLOCATABLE :: num_per_proc(:)          ! number of trees per processor
     INTEGER :: i_pt(0:dim), zave, zmin, zmax, &      ! verb mode counters
          t_coord(1:dim), t_max_coord(1:dim),  &      !
-         ddec(dim), field
+         ddec(dim), field, do_meth
 
     
     do_verb = .FALSE.
     IF (PRESENT(VERB)) do_verb = VERB
+    do_meth = 0
+    IF (PRESENT(METH)) do_meth = METH
     
 
     ! debugging the domain decomposition
@@ -1231,38 +1234,44 @@ CONTAINS
 
 
     IF (do_verb) &
-         WRITE (*,'("# ",I5," trees to distribute between ",I5," processors")') &
-         number_of_trees, par_size
+         WRITE (*,'("# ",I5," trees to distribute between ",I5," processors with method ", I3)') &
+         number_of_trees, par_size, do_meth
     
     IF (par_size.EQ.1) THEN ! single processor shortcut
        par_proc_tree = 0
        RETURN
     END IF
+    
+    ! ---------------------------------------------------------------------------
+    IF (do_meth.EQ.0) THEN
+       ! pow(1/dim) based with Oleg's prime multipliers
+       CALL geom_domain_decomp ( par_size, mxyz(1:dim)*2**(j_tree_root-1), domain_split, dim, ddec, VERB=do_verb )
+       CALL parallel_domain_decompose_2( par_proc_tree, number_of_trees, do_verb, ddec )
+       
+    ELSE IF (do_meth.EQ.1) THEN
+       ! pow(1/dim) based distribution
+       CALL parallel_domain_decompose_2( par_proc_tree, number_of_trees, do_verb )
+    ELSE IF (do_meth.EQ.10) THEN
+       ! simple based on tree number only
+       CALL parallel_domain_decompose_10( par_proc_tree, number_of_trees )
+    ELSE IF (do_meth.EQ.11) THEN
+       ! simple fair fat tree distribution
+       CALL parallel_domain_decompose_1( par_proc_tree, number_of_trees )
+    ELSE IF (do_meth.EQ.19) THEN
+       ! simple based on fat tree number only
+       CALL parallel_domain_decompose_10( par_proc_tree, number_of_trees,  number_of_fat_trees )
+    ELSE IF (do_meth.LT.0) THEN
+       ! read IC_par_proc_tree (from .res file)
+       CALL parallel_read_IC( par_proc_tree, number_of_trees )
 
-    IF (PRESENT(METH)) THEN
-       IF (METH.EQ.0) THEN
-          ! pow(1/dim) based with Oleg's prime multipliers
-          CALL geom_domain_decomp ( par_size, mxyz(1:dim)*2**(j_tree_root-1), domain_split, dim, ddec, VERB=do_verb )
-          CALL parallel_domain_decompose_2( par_proc_tree, number_of_trees, do_verb, ddec )
-          
-       ELSE IF (METH.EQ.10) THEN
-          ! simple based on tree number only
-          CALL parallel_domain_decompose_10( par_proc_tree, number_of_trees )
-       ELSE IF (METH.EQ.11) THEN
-          ! simple fair fat tree distribution
-          CALL parallel_domain_decompose_1( par_proc_tree, number_of_trees )
-       ELSE IF (METH.EQ.19) THEN
-          ! simple based on fat tree number only
-          CALL parallel_domain_decompose_10( par_proc_tree, number_of_trees,  number_of_fat_trees )
-       ELSE
-          ! pow(1/dim) based distribution
-          CALL parallel_domain_decompose_2( par_proc_tree, number_of_trees, do_verb )
-       END IF
     ELSE
+       ! DEFAULT
        ! pow(1/dim) based distribution
        CALL parallel_domain_decompose_2( par_proc_tree, number_of_trees, do_verb )
     END IF
-    
+    ! ---------------------------------------------------------------------------
+
+
     ! print decomposition statistics
     IF (do_verb.OR..TRUE.) THEN
        ! count number of trees per processor
@@ -1597,20 +1606,24 @@ CONTAINS
        DEALLOCATE (lower_dimension_bin)
     END IF
     
-
-    
   END SUBROUTINE parallel_subdivide_bin
-!!$  
-!!$  !-----------------------------------------------------------
-!!$  ! prime multipliers Oleg's method
-!!$  SUBROUTINE parallel_reg_grid_ddec( proc_to_tree_len, proc_to_tree, ddec )
-!!$    USE wlt_vars                                   ! dim, j_lev, j_mx
-!!$    INTEGER, INTENT(IN) :: number_of_trees
-!!$    INTEGER, INTENT(INOUT) :: proc_to_tree(number_of_trees)
-!!$    
-!!$    
-!!$    
-!!$  END SUBROUTINE parallel_reg_grid_ddec
+
+  
+  !-----------------------------------------------------------
+  ! read decomposition from IC
+  SUBROUTINE parallel_read_IC( proc_to_tree, number_of_trees )
+    INTEGER, INTENT(IN) :: number_of_trees
+    INTEGER, INTENT(INOUT) :: proc_to_tree(number_of_trees)
+
+    IF (SIZE(IC_par_proc_tree).NE.number_of_trees) THEN
+       IF (par_rank.EQ.0) THEN
+          WRITE (*,'("Error in converting domain decomposition from .res file.")')
+          WRITE (*,'("Try to set -m method or run on a single processor.")')
+       END IF
+       CALL parallel_finalize; STOP 1
+    END IF
+    proc_to_tree(1:number_of_trees) = IC_par_proc_tree(1:number_of_trees)
+  END SUBROUTINE parallel_read_IC
   
   !-----------------------------------------------------------
   ! fair fat tree distribution
@@ -1676,6 +1689,7 @@ CONTAINS
   SUBROUTINE parallel_finalize
 
     IF (ALLOCATED(par_proc_tree)) DEALLOCATE( par_proc_tree )
+    IF (ALLOCATED(IC_par_proc_tree)) DEALLOCATE( IC_par_proc_tree )
     DEALLOCATE( procbuffer )
     CALL MPI_FINALIZE(ierror)
 
@@ -1725,6 +1739,7 @@ CONTAINS
 
   SUBROUTINE parallel_finalize
     IF (ALLOCATED(par_proc_tree)) DEALLOCATE( par_proc_tree )
+    IF (ALLOCATED(IC_par_proc_tree)) DEALLOCATE( IC_par_proc_tree )
   END SUBROUTINE parallel_finalize
 #endif
   

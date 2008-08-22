@@ -184,10 +184,12 @@ Current settings are given in the table (\ref{domain_meth_table}).
 	\hline
 	domain\_meth	&	decomposition is based on \dots	\\
 	\hline
-	0	& prime multipliers of number of processors \\
+	0	& (default) prime multipliers of number of processors \\
 	1	& recursive $\sqrt[d]{N}$ method \\
 	10	& tree number \\
 	11	& tree number as if the boundaries are excluded \\
+	-1	& (during restart or in postprocessing only) \\
+		& read domain decomposition from the restart file \\
 	\hline
 \end{tabular}
 \caption[]{The values of 'domain\_meth' parameter to define the domain decomposition method.}

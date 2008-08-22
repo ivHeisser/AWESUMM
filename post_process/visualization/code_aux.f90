@@ -48,16 +48,17 @@ MODULE code_aux
   CHARACTER(LEN=*), PRIVATE, PARAMETER :: EPS_FMT = '(E15.10)'     ! format for the treshold conversion
   CHARACTER(LEN=*), PRIVATE, PARAMETER :: NUM_FMT = '(I5)'         ! format for the variable number conversion
   
-  INTEGER, PRIVATE :: j_lev_old, eps_adapt_steps, j_filt
   INTEGER, PRIVATE, DIMENSION(-1:1) :: ij_adj, adj_type
   LOGICAL, PRIVATE :: new_grid
   REAL(pr), PRIVATE ::  scl_fltwt, eps_run, eps_init, tend, cflmax, cflmin, dtwrite
-
-  INTEGER, PRIVATE :: trnsf_type
-  INTEGER, PRIVATE :: nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low 
-  INTEGER, PRIVATE :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high
-  INTEGER, PRIVATE :: i_h_inp, i_l_inp, wlt_fmly
-
+  
+  INTEGER, PRIVATE :: trnsf_type, &
+       j_lev_old, eps_adapt_steps, j_filt, &
+       nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low, &
+       nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high, &
+       i_h_inp, i_l_inp, wlt_fmly, &
+       domain_meth_local                               ! local domain_meth
+  
 CONTAINS
   !------------------------------------------------------------------------------------------------
   !------------------------------------------------------------------------------------------------
@@ -74,7 +75,10 @@ CONTAINS
     
     IF ( SAVE_TREE ) RETURN
     
-    IF (.NOT.TRANSFORM_TO_REAL) CALL parallel_domain_decompose ! normally it is done in init_DB
+    ! decomposition for parallel code has been called from main
+!!$    IF (.NOT.TRANSFORM_TO_REAL.AND.par_size.EQ.1) &
+    IF (.NOT.TRANSFORM_TO_REAL) &
+         CALL parallel_domain_decompose(VERB=(par_rank.EQ.0), METH=domain_meth_local) ! normally it is done in init_DB
     
     IF ( ALL(prd(1:dim).EQ.0).OR.par_size.EQ.1 ) THEN
        ! domain decomposition is performed for nonperiodic prd()
@@ -144,7 +148,11 @@ CONTAINS
     LOGICAL :: new_grid
     INTEGER :: j_lev_old, j_filt
     
-    j_tree_root = j_mn                   ! db_tree related variable (normally set in read_input)
+!!$    ! pre-init called from main in parallel
+!!$    IF (par_size.EQ.1) THEN
+       j_tree_root = j_mn                    ! db_tree related variable (normally set in read_input)
+       domain_meth_local = -1                ! read IC_par_proc_tree() - not used in single processor mode
+!!$    END IF
 
     IF (.NOT.TRANSFORM_TO_REAL) THEN
        SAVE_TREE = .FALSE.               ! the tree has not been saved
@@ -230,6 +238,8 @@ CONTAINS
     
     !-----------------------------------------------------------
     ! Initialize tree; compute the domain decomposition; initialize transform related things
+    ! pre-init called from main in parallel
+!!$    IF (par_size.EQ.1) 
     CALL pre_init_DB
     CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
          j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE. )
@@ -578,9 +588,9 @@ CONTAINS
        WRITE (*,'("                         (coordinates are real by default)")')
        WRITE (*,'("  -g                     output wavelet level as an additional variable")')
        WRITE (*,'("  -d                     output domain number as an additional variable")')
-       WRITE (*,'("  -m <method>            parallel execution only: if present and if the number of input files differs")')
-       WRITE (*,'("                         from the number of processors, use that method for domain re-decomposition")')
-       WRITE (*,'("                         of input data; check main wavelet code manual for the available values")')
+!!$       WRITE (*,'("  -m <method>            parallel execution only: if present and if the number of input files differs")')
+!!$       WRITE (*,'("                         from the number of processors, use that method for domain re-decomposition")')
+!!$       WRITE (*,'("                         of input data; check main wavelet code manual for the available values")')
        WRITE (*,'("Output formats:")')
        WRITE (*,'("  -v                     VTK file (default)")')
        WRITE (*,'("  -p                     plot3D files")')
@@ -600,7 +610,7 @@ CONTAINS
        WRITE (*,'("  res2vis -vpa -e 0.15 4 ../res/input.0001.res  out")')
        WRITE (*,'("    produces both VTK and plot3D ASCII files (out.vtk, out.q, out.xyz)")')
        WRITE (*,'("    and the data will be filtered by applying the threshold 0.15 ")')
-       WRITE (*,'("    to the variable number 4 of the result file,")')
+       WRITE (*,'("    to the variable number 4 of the result file")')
        WRITE (*,'(" 2) Read many single processor .res files (for several timesteps) on a single processor:")')
        WRITE (*,'("  res2vis res/in.0000.res 6 3 -t")')
        WRITE (*,'("    writes data as VTK files (in.0000.vtk, in.0003.vtk, in.0006.vtk)")')
@@ -615,12 +625,14 @@ CONTAINS
        WRITE (*,'("    similar to the example 2; the difference is that each timestep is represented by several,")')
        WRITE (*,'("    multi-processor, files ...p0.res, ...p1.res, etc.")')
        WRITE (*,'("Parallel examples:")')
-       WRITE (*,'("    Single output file is written by each running res2vis processor.")')
-       WRITE (*,'("    If the number of processors is different from the number of input files")')
-       WRITE (*,'("    some domain re-decomposition may be performed, if -m <method> is provided.")')
+       WRITE (*,'("    Each processor reads one input and writes one output file.")')
+!!$       WRITE (*,'("    If the number of processors is different from the number of input files")')
+!!$       WRITE (*,'("    some domain re-decomposition may be performed, if -m <method> is provided.")')
+       WRITE (*,'(" 1) Single timestep processing:")')
        WRITE (*,'("  mpirun -np 2 res2vis in.0001.p0.res out")')
        WRITE (*,'("    each processor write its own VTK file (out.p0.vtk, out.p1.vtk)")')
        WRITE (*,'("    each processor read its own input (in.0001.p0.res, in.0001.p1.res)")')
+       WRITE (*,'(" 2) Several timesteps processing:")')
        WRITE (*,'("  mpirun -np 2 res2vis results/in.0000.p0.res 5 5 -t")')
        WRITE (*,'("    two processors write: in.0000.p0.vtk, in.0000.p0.vtk, in.0000.p1.vtk, in.0005.p1.vtk")')
        WRITE (*,'("    into ./results/ directory for each of the input file from the directory ./results/")')
@@ -699,7 +711,7 @@ CONTAINS
        SINGLE_FILE, input_file_name, output_file_name, par_name, &
        begin_station_num, end_station_num, step_station_num, &
        eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
-       ADD_DOMAIN)
+       ADD_DOMAIN, DO_APPEND)
     USE precision
 #ifdef _MSC_VER
     USE DFLIB         ! getarg()
@@ -707,7 +719,7 @@ CONTAINS
     USE parallel      ! par_rank_str
     LOGICAL, INTENT (INOUT) :: VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, SINGLE_FILE, &
          TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
-         ADD_DOMAIN
+         ADD_DOMAIN, DO_APPEND
     REAL(pr), INTENT (INOUT) :: eps_filter
     INTEGER, INTENT(INOUT) :: eps_num, begin_station_num, end_station_num, step_station_num, &
          eps_max_level
@@ -733,6 +745,7 @@ CONTAINS
     MAKE_TETRAHEDRA = .FALSE.         ! tetrahedra will be written
     ADD_LEVEL = .FALSE.               ! level is not an additional variable
     ADD_DOMAIN = .FALSE.              ! processor's rank as an additional variable
+    DO_APPEND = .TRUE.                ! read all relevant .res files and append the data
     ! default values -------
 
     i = 1
@@ -806,15 +819,23 @@ CONTAINS
     ! default values -------
 
     
+
+    !PRINT *, 'in read: input_file_name = ', par_rank, TRIM(input_file_name)
     ! --- WARNING ---
     IF (par_size.GT.1) THEN
-       ! multiprocessor res2vis run assumes one input file per processor,
-       ! so we substitute ... p{SOME_NUM}.res by the correct processor number;
-       ! in addition, APPEND -> false for read solution in code1
-       input_file_name = input_file_name( 1:INDEX(input_file_name(1:LEN_TRIM(input_file_name)-4),'.',BACK=.TRUE.)-1 ) &
-            //TRIM(par_rank_str)//'.res'
+       ! Multiprocessor res2vis run assumes one input file per processor,
+       ! though it is called as 'mpirun ... res2vis ... {some.NUM}.p{NN}.res'.
+       ! We substitute ... p{NN}.res by the current p{rank} processor string.
+       DO_APPEND = .FALSE.
+       IF (SINGLE_FILE) THEN
+          input_file_name = input_file_name( 1:INDEX(input_file_name(1:LEN_TRIM(input_file_name)-4),'.',BACK=.TRUE.)-1 ) &
+               //TRIM(par_rank_str)//'.res'
+       ELSE
+          par_name = TRIM(par_rank_str)
+       END IF
     END IF
     ! --- WARNING ---
+    !PRINT *, 'in read: input_file_name = ', par_rank, TRIM(input_file_name)
     
 
     RETURN
@@ -834,6 +855,7 @@ CONTAINS
   !------------------------------------------------------------------------------------------------
   ! PRIVATE
   ! extract begin_station_num from filename
+  ! set input_file_name
   SUBROUTINE get_begin_station_num ( begin_station_num, input_file_name, pr_name )
     CHARACTER(LEN=MAXLEN), INTENT(INOUT) :: input_file_name, &       ! IN   e.g. res/in.0005[.p0].res
          pr_name                                                     ! OUT  p000 string
@@ -843,22 +865,13 @@ CONTAINS
     !                                             ! dpl =                 ^      ,     ^
     dpr = LEN_TRIM(input_file_name)-3             ! dpr =                    ^   ,          ^
     dpl = INDEX(input_file_name(1:LEN_TRIM(input_file_name)-4),'.',BACK=.TRUE.)
-!!$    PRINT *, 'dpr=',input_file_name(dpr:LEN_TRIM(input_file_name))
-!!$    PRINT *, 'dpl=',input_file_name(dpl:LEN_TRIM(input_file_name))
     pr_name = ''
-!!$    PRINT *, 'input_file_name(dpl:dpr)=',input_file_name(dpl:dpr)
     IF (input_file_name(dpl+1:dpl+1).EQ.'p') THEN
        pr_name = input_file_name(dpl:dpr-1)
        dpr = dpl
        dpl = INDEX(input_file_name(1:dpl-1),'.',BACK=.TRUE.)
-!!$       PRINT *, 'multiproc'
     END IF
-
-
-!!$    PRINT *, 'dpr=',input_file_name(dpr:LEN_TRIM(input_file_name))
-!!$    PRINT *, 'dpl=',input_file_name(dpl:LEN_TRIM(input_file_name))
     tmp = input_file_name(dpl+1:dpr-1)
-!!$    PRINT *, 'tmp=',TRIM(tmp)
     READ( UNIT=tmp, FMT=NUM_FMT, ERR=1 ) begin_station_num
 
     input_file_name = TRIM( input_file_name( 1:dpl ) )

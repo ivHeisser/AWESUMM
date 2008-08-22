@@ -49,7 +49,7 @@ PROGRAM res2vis
        ADD_LEVEL, &                                     ! add level as another integer
        ADD_DOMAIN, &                                    ! add domain as another integer
        debug, &
-       do_append
+       do_append                                        ! read all relevant .res files and append the data
   
   INTEGER :: itmp, &                                    ! temporal variable
        i_level, i_domain                                ! integer position of level/domain
@@ -59,9 +59,8 @@ PROGRAM res2vis
   CHARACTER (LEN=u_variable_name_len) , DIMENSION(:), ALLOCATABLE :: u_variable_names_tmp
   
   debug_level =  0     !31
-  verb_read = 2        ! do not use verbouse reading
+  verb_read = 0        ! do not use verbouse reading
   debug = .NOT..FALSE.
-  do_append = .TRUE.   ! read all relevant .res files and append the data
 
   
   CALL parallel_init
@@ -78,7 +77,7 @@ PROGRAM res2vis
           SINGLE_FILE, input_file_name, output_file_name, par_name, &
           begin_station_num, end_station_num, step_station_num, &
           eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
-          ADD_DOMAIN)
+          ADD_DOMAIN, do_append)
   END IF
 
 
@@ -98,28 +97,27 @@ PROGRAM res2vis
         tmp = TRIM( TRIM(input_file_name)//file_num_str//TRIM(par_rank_str) )
      END IF
      
-     PRINT *, 'stations=',begin_station_num, end_station_num, step_station_num
-     PRINT *, 'IN =', TRIM(IC_filename)
-     PRINT *, 'OUT=', TRIM(tmp)
-!!$  STOP
-     
-     
-     ! --- WARNING ---
-     ! multiprocessor res2vis run assumes one input file per processor
-     ! --- WARNING ---
-     IF (par_size.GT.1 ) THEN
-        PRINT *, '----------------------------------------------------'
-        PRINT *, '  This is a BUG! Not currently working in parallel  '
-        PRINT *, '----------------------------------------------------'
-        do_append = .FALSE.
-        CALL parallel_finalize; STOP
-     END IF
+!!$     PRINT *, 'stations=',begin_station_num, end_station_num, step_station_num
+!!$     PRINT *, 'IN =', TRIM(IC_filename)
+!!$     PRINT *, 'OUT=', TRIM(tmp)
 
+     
+!!$     ! read all but U and INDX_DB to enable domain re-decomposition
+!!$     ! (same parameters are set in aux_0)
+!!$     IF (par_size.GT.1 ) THEN
+!!$        CALL read_solution_dim( IC_filename, VERBLEVEL=verb_read, &
+!!$             EXACT=.TRUE., IGNOREINIT = .TRUE., PARTREAD=3 )
+!!$        domain_meth = 10 !test re-decomposition
+!!$        j_tree_root = j_mn
+!!$        CALL pre_init_DB
+!!$        IF (domain_meth.NE.-1) do_append = .TRUE.
+!!$     END IF
+     
 
      CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_TRUE, VERBLEVEL=verb_read, &
-          EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=do_append )
+          EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=do_append, CLEAN_IC_DD=.FALSE. )
      
-     
+     !CALL parallel_finalize; STOP
 
      n_var = SIZE(u_variable_names(:))     !
      n_var_i = 0                           ! all the variables considered to be real

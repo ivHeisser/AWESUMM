@@ -31,7 +31,7 @@ MODULE wlt_trns_mod
   LOGICAL :: i_c_init    ! tell significant_wlt() to redefine xx if necessary
   
   ! in addition to debug_level, define ADAPT_GRIDDEBUG, INIT_DBDEBUG, or WEIGHTSDEBUG
-#define ADAPT_GRIDDEBUG
+!!$#define ADAPT_GRIDDEBUG
 !!$#define INIT_DBDEBUG
 !!$#define WEIGHTSDEBUG
 

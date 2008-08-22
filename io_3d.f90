@@ -360,7 +360,7 @@ CONTAINS
   !
   ! IGNOREINIT (default F) ignores old values, e.g. from .inp file
   ! No error checking performed if IGNOREINIT is set.
-  SUBROUTINE  read_solution( scl, filename, do_read_all_vars, VERBLEVEL, EXACT, APPEND, IGNOREINIT )
+  SUBROUTINE  read_solution( scl, filename, do_read_all_vars, VERBLEVEL, EXACT, APPEND, IGNOREINIT, CLEAN_IC_DD )
     USE PRECISION   ! (pr)
     USE pde         ! u_variable_names
     USE sizes       ! nwlt
@@ -376,11 +376,12 @@ CONTAINS
     LOGICAL, INTENT(IN), OPTIONAL :: EXACT        ! get data without any assumptions
     LOGICAL, INTENT(IN), OPTIONAL :: APPEND       ! append data from multiple .res files
     LOGICAL, INTENT(IN), OPTIONAL :: IGNOREINIT   ! ingore .inp values
+    LOGICAL, INTENT(IN), OPTIONAL :: CLEAN_IC_DD  ! deallocate IC_par_proc_tree()
     INTEGER :: verb_level,                      & ! 0, 1, 2
          len_uvars, ierr,                       &
          IC_par_rank, i                                ! counter of files to read
     LOGICAL :: do_exact, read_all_vars, &
-         do_append, do_ignoreinit
+         do_append, do_ignoreinit, do_clean_ic_dd
     CHARACTER (LEN=par_LENSTR1) :: IC_par_rank_str,  & ! par_rank_str of .res file
          tmp_str
     LOGICAL, POINTER :: fntr(:)                        ! of length IC_par_size - which files to read
@@ -400,7 +401,8 @@ CONTAINS
     IF (PRESENT(APPEND)) do_append = APPEND
     do_ignoreinit = .FALSE.
     IF (PRESENT(IGNOREINIT)) do_ignoreinit = IGNOREINIT
-    
+    do_clean_ic_dd = .TRUE.
+    IF (PRESENT(CLEAN_IC_DD)) do_clean_ic_dd = CLEAN_IC_DD
 
 
     IF (do_exact) THEN
@@ -439,7 +441,7 @@ CONTAINS
     ! First, try reading in 02/01/2007 .res endian independent format
     CALL read_solution_aux_1( &
          scl, filename, .FALSE., len_uvars, ierr, verb_level, EXACT=do_exact, PART_READ=2, FILENUMTOREAD=fntr, &
-         IGNOREINIT=do_ignoreinit )
+         IGNOREINIT=do_ignoreinit, CLEAN_IC_DD=do_clean_ic_dd )
     IF (ierr.NE.0 ) THEN
        ! warn users and
        ! try reading old 01/31/2007 .res format
@@ -483,7 +485,7 @@ CONTAINS
                   read_all_vars, len_uvars, ierr, verb_level, EXACT=do_exact, APPEND=do_append, &
                   UTMP=utmp, UOLD=uold, OLEN=olen, IGNOREINIT=do_ignoreinit )
           ELSE                ! <<---------------------------------- single file mode
-             PRINT *, 'single file mode reading'
+             !PRINT *, 'single file mode reading'
              CALL read_solution_aux_1( scl, &
                   filename, &
                   read_all_vars, len_uvars, ierr, verb_level, EXACT=do_exact, APPEND=do_append, &
@@ -537,7 +539,7 @@ CONTAINS
   !                                 file, and do not check for errors
   !===============================================================
   SUBROUTINE read_solution_aux_1( scl, filename, do_read_all_vars, len_uvars, ierr, verb, &
-       EXACT, PART_READ, FILENUMTOREAD, APPEND, UTMP, UOLD, OLEN, IGNOREINIT )
+       EXACT, PART_READ, FILENUMTOREAD, APPEND, UTMP, UOLD, OLEN, IGNOREINIT, CLEAN_IC_DD )
     USE PRECISION
     USE pde                ! n_var, it, iwrite, dt
     USE sizes              ! nwlt
@@ -562,6 +564,7 @@ CONTAINS
     LOGICAL, OPTIONAL :: APPEND                           ! append data from multiple .res files
     REAL (pr), POINTER, OPTIONAL :: UTMP(:,:), UOLD(:,:)  ! buffers for u array rearranging
     INTEGER, POINTER, OPTIONAL :: OLEN(:,:,:,:)           ! old length buffer for index_DB
+    LOGICAL, INTENT(IN), OPTIONAL :: CLEAN_IC_DD          ! deallocate IC_par_proc_tree()
     INTEGER :: do_part_read
     INTEGER (4) :: ierr_4, num_4, version_len_4
     CHARACTER (LEN=2) :: it_2, rt_2                               ! default types for RES_READ
@@ -577,7 +580,7 @@ CONTAINS
     REAL (pr) :: dt_tmp
     REAL (pr), DIMENSION(:), ALLOCATABLE   :: u_dummy
     LOGICAL :: done, found, ie_found(1:n_var), do_exact, &
-         do_append, do_ignoreinit, &
+         do_append, do_ignoreinit, do_clean_ic_dd, &
          isfirst                                         ! true if reading the very first .res file
     INTEGER :: alloc_stat                                ! allocation status
     INTEGER, POINTER :: mxyz_tmp(:), prd_tmp(:)
@@ -589,10 +592,12 @@ CONTAINS
     do_exact = .FALSE.     ! make assumptions as if it is a restart
     do_append = .TRUE.     ! append data from multiple .res files;
     do_ignoreinit = .FALSE.! check for errors and compare with .inp data
+    do_clean_ic_dd = .TRUE.! deallocate IC_par_proc_tree() while reading .res files
     IF (PRESENT(PART_READ)) do_part_read = PART_READ
     IF (PRESENT(EXACT)) do_exact = EXACT
     IF (PRESENT(APPEND)) do_append = APPEND
     IF (PRESENT(IGNOREINIT)) do_ignoreinit = IGNOREINIT
+    IF (PRESENT(CLEAN_IC_DD)) do_clean_ic_dd = CLEAN_IC_DD
     
     
     ! open .res file for reading
@@ -688,7 +693,7 @@ CONTAINS
           ! set FILENUMTOREAD - which files to read
           CALL parallel_set_files_to_read (FILENUMTOREAD, mxyz_tmp, prd_tmp)
           ! clean allocated
-          IF (ALLOCATED(IC_par_proc_tree)) DEALLOCATE (IC_par_proc_tree)
+          IF (do_clean_ic_dd.AND.ALLOCATED(IC_par_proc_tree)) DEALLOCATE (IC_par_proc_tree)
        END IF
        CALL close_res_file( filename )
        ! prepare for readings from multiple stations
@@ -776,6 +781,16 @@ CONTAINS
     CALL RES_READ( it_2, n_var_rst_file, 1_4 )
     CALL RES_READ( it_2, n_integrated_tmp, 1_4 )
     CALL RES_READ( it_2, n_time_levels, 1_4 )
+
+    
+    ! partial read - read all but u and indx_DB
+    IF (do_part_read.EQ.3) THEN
+       mxyz(1:dim) = mxyz_tmp(1:dim)
+       j_mn = j_mn_read
+       j_mx = j_mx_read
+       CALL close_res_file( filename )
+       RETURN
+    END IF
 
 
     IF (verb.GE.1) THEN
@@ -1185,29 +1200,27 @@ CONTAINS
   ! Read dimension in solution file. Used for restarting and in seperate post_processing codes
   ! if VERB - print some output
   ! if PAR  - read domain decomposition related variables
-  SUBROUTINE  read_solution_dim( filename, VERBLEVEL, EXACT, IGNOREINIT )
+  SUBROUTINE  read_solution_dim( filename, VERBLEVEL, EXACT, IGNOREINIT, PARTREAD )
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
     LOGICAL, OPTIONAL, INTENT(IN) :: EXACT
     LOGICAL, OPTIONAL, INTENT(IN) :: IGNOREINIT
     INTEGER, OPTIONAL, INTENT(IN) :: VERBLEVEL
-    INTEGER :: ierr, len_uvars
+    INTEGER, OPTIONAL, INTENT(IN) :: PARTREAD
+    INTEGER :: ierr, len_uvars, do_partread, do_verblevel
     REAL (pr), DIMENSION(:), POINTER :: scl
     LOGICAL :: do_exact, do_ignoreinit
     
-    IF (PRESENT(VERBLEVEL)) THEN
-       IF (VERBLEVEL.GT.0) THEN
-          WRITE (*,'("**********************************************")')
-          WRITE (*,'("Reading Solution file dimension:",A)') TRIM (filename)
-       END IF
-    END IF
-    
+    do_verblevel = 0; IF (PRESENT(VERBLEVEL)) do_verblevel = VERBLEVEL
     do_exact = .FALSE.; IF (PRESENT(EXACT)) do_exact = EXACT
     do_ignoreinit = .FALSE.; IF (PRESENT(IGNOREINIT)) do_ignoreinit = IGNOREINIT
+    do_partread = 1; IF (PRESENT(PARTREAD)) do_partread = PARTREAD
+    
+    IF (do_verblevel.GT.0) WRITE (*,'("Reading Solution file dimension:",A)') TRIM (filename)
     
     ! try reading in 02/01/2007 .res endian independent format
     CALL read_solution_aux_1( scl, filename, .FALSE., len_uvars, ierr, 2, &
-         PART_READ=1, EXACT=do_exact, IGNOREINIT=do_ignoreinit )
+         PART_READ=do_partread, EXACT=do_exact, IGNOREINIT=do_ignoreinit )
     IF (ierr.EQ.0 ) &
          RETURN
     
