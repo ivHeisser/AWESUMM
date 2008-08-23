@@ -81,8 +81,10 @@ extern "C"
     Write the comment line for AMR output file (less than 256 characters).
     May be called once or any number of times.
     c    - comment
-    clen - length of the comment */
-  void DB_WRITE_AMR_COMMENT (const char* c, const int* const clen);
+    clen - length of the comment
+    ir   - number of real variables to print into vtk/cgns/plot3d/xmgr file
+    ii   - number of integer variables to print into vtk/cgns/plot3d/xmgr file  */
+  void DB_WRITE_AMR_COMMENT (const char* c, const int* const clen, const int* const ir, const int* const ii);
   /*----------------------------------------------------------------------
     Write the AMR grid into a file in plot3d format
     (readable by Tecplot) for 2 or 3 dimensional case,

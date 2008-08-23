@@ -203,18 +203,6 @@ PROGRAM res2vis
      END DO
      
 
-     !--------------------------------------------------------------------------------------------------------
-     ! this is a bug. CGNS does not like using the old tree.
-     SAVE_TREE = .FALSE.
-     ! a temporary fix, although still a faint memory problem exists inside write_amr_cgns
-     ! NOTE: adding level as integer variable happens in aux_1, so it will not occur for SAVE_TREE=.TRUE.,
-     !       so a special subroutine will be required for that case as soon as that bug be fixed
-     IF (SAVE_TREE.AND.(ADD_LEVEL.OR.ADD_DOMAIN)) THEN
-        WRITE (*,'("------------------------------------------------------------------------------")')
-        WRITE (*,'("--WARNING, ADD_LEVEL implies .NOT.SAVE_TREE, check code1.f90:150 for details--")')
-        WRITE (*,'("------------------------------------------------------------------------------")')
-     END IF
-     !--------------------------------------------------------------------------------------------------------
      
 
      ! --- WARNING ---
@@ -234,11 +222,12 @@ PROGRAM res2vis
      !   differrent from the tree for the inverse transform )
      CALL aux_init_vis_db( db_j_max, n_var, n_var_i, TRANSFORM_TO_REAL, SAVE_TREE )
      
-     ! set variable names and real coordinates
-     ! ( inside visualization tree )
-     itmp = 0                                  ! xx(0:MAXVAL(nxyz),1:dim)
+     ! set variable names and real coordinates inside visualization tree;
+     ! wlt tree has 2 integer values (by NvecI_DB in db_tree.f90) which may be
+     ! overwritten by level and domain values in visualization tree
+     itmp = 0
      IF (COORD_INTEGER) itmp = 1
-     DO i=1,dim
+     DO i=1,dim                                  ! xx(0:MAXVAL(nxyz),1:dim)
         xx_c(0:nxyz(i)) = xx(0:nxyz(i),i)
         CALL DB_amr_set_coordinates ( itmp, nxyz(i), i, xx_c )
      END DO
@@ -248,18 +237,21 @@ PROGRAM res2vis
      END DO
 
 
-
      
      ! add all significant nodes;
      ! make the data non-periodic if EXPAND_DATA is true;
      ! filter high level nodes if required
      ! ( uses indx_DB and visualization tree,
      !   fifth argument: store function values (0) or iwlt number (1) inside visualization tree
-     !   seventh argument: store level as integer ival[0] - used in res2vis                     )
+     !   seventh argument: store level as integer, and
+     !   eigth argument: store domain as integer - used in res2vis )
      EXPAND_DATA = ANY(prd(1:dim).EQ.1)
-     IF ((.NOT.SAVE_TREE).OR.EXPAND_DATA) &
+     IF ( (.NOT.SAVE_TREE) .OR. &
+          EXPAND_DATA      .OR. &
+          ADD_LEVEL        .OR. &
+          ADD_DOMAIN          ) &
           CALL aux_1 ( n_var, prd, eps_max_level, db_j_max, 0, EXPAND_DATA, ADD_LEVEL, ADD_DOMAIN )
-
+     
      ! clear the memory after READ SOLUTION
      ! ( last argument: store function values (0) or iwlt number (1) inside visualization tree
      !   effects here as 0 - deallocate u, 1 - do not deallocate u )
@@ -287,7 +279,8 @@ PROGRAM res2vis
 
 
      ! write input file name as a comment (will not have effect on PLOT3D files)
-     CALL DB_write_amr_comment ( TRIM(ADJUSTL(input_file_name)), LEN(TRIM(ADJUSTL(input_file_name))) )
+     ! and set number of variables to print into vtk/cgns/plot3d/xmgr file
+     CALL DB_write_amr_comment ( TRIM(ADJUSTL(input_file_name)), LEN(TRIM(ADJUSTL(input_file_name))), n_var, n_var_i )
      
      IF (VTK_OUTPUT) &
           CALL DB_amr_vtk_write ( TRIM(ADJUSTL(tmp)), LEN(TRIM(ADJUSTL(tmp))), asci_or_binary, itmp )
