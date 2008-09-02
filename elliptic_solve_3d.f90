@@ -950,7 +950,7 @@ CONTAINS
 
 #ifdef DEBUG_GMRES
     PRINT *, 'gmres 0: MIN/MAX(psi)=',MINVAL(psi),MAXVAL(psi)
-    PRINT *,'ne_local=',ne_local,'iclip=',iclip,'clip=',clip
+    PRINT *,'nlocal=',nlocal,'ne_local=',ne_local,'iclip=',iclip,'clip=',clip
 #endif
 
     DO ie=1, ne_local

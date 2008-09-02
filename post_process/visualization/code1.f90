@@ -60,7 +60,7 @@ PROGRAM res2vis
   
   debug_level =  0     !31
   verb_read = 0        ! do not use verbouse reading
-  debug = .NOT..FALSE.
+  debug = .FALSE.
 
   
   CALL parallel_init
@@ -201,20 +201,6 @@ PROGRAM res2vis
         itmp = itmp * 2
         db_j_max = db_j_max + 1
      END DO
-     
-
-     
-
-     ! --- WARNING ---
-     ! this is a bug to be fixed soon
-     IF (par_size.GT.1.AND.ANY(prd(1:dim).EQ.1)) THEN
-        IF (par_rank.EQ.0) THEN
-           PRINT *, '-----------------------------------------------------------------'
-           PRINT *, '  This is a BUG! Not currently working for periodic in parallel  '
-           PRINT *, '-----------------------------------------------------------------'
-        END IF
-        CALL parallel_finalize; STOP
-     END IF
 
      
      ! initialize tree database for AMR building purposes, if required
@@ -293,11 +279,12 @@ PROGRAM res2vis
      
      
      ! clean the memory
-     IF ( .NOT. SINGLE_FILE ) &
-          CALL DB_finalize
+     IF ( .NOT. SINGLE_FILE ) CALL DB_finalize
+
      
   END DO
   DEALLOCATE (xx_c, u_variable_names_tmp)
+!!$  PAUSE 'terminating'
   CALL parallel_finalize
   
 END PROGRAM res2vis

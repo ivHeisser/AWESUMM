@@ -57,7 +57,7 @@ MODULE code_aux
        nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low, &
        nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high, &
        i_h_inp, i_l_inp, wlt_fmly, &
-       domain_meth_local                               ! local domain_meth
+       domain_meth_old                               ! original domain_meth
   
 CONTAINS
   !------------------------------------------------------------------------------------------------
@@ -73,12 +73,14 @@ CONTAINS
     INTEGER :: nprd_num_of_trees, ONE(dim), i_p(0:dim), i_p_nprd(0:dim), &
          xyz_nprd(dim), i, i_nprd, xyz(dim), t_max_coord(dim)
     
+
     IF ( SAVE_TREE ) RETURN
     
-    ! decomposition for parallel code has been called from main
-!!$    IF (.NOT.TRANSFORM_TO_REAL.AND.par_size.EQ.1) &
+    ! decomposition uses current prd(:) values
+    ! use it as it is for nonperiodic
+    ! and remap for periodic grid
     IF (.NOT.TRANSFORM_TO_REAL) &
-         CALL parallel_domain_decompose(VERB=(par_rank.EQ.0), METH=domain_meth_local) ! normally it is done in init_DB
+         CALL parallel_domain_decompose(VERB=(par_rank.EQ.0), METH=-1) ! normally it is done in init_DB
     
     IF ( ALL(prd(1:dim).EQ.0).OR.par_size.EQ.1 ) THEN
        ! domain decomposition is performed for nonperiodic prd()
@@ -103,27 +105,35 @@ CONTAINS
           xyz(1:dim) = MOD( xyz_nprd(1:dim) + t_max_coord(1:dim), t_max_coord(1:dim) )
           i = 1+SUM(xyz(1:dim)*i_p(0:dim-1))
           par_proc_tree_nonprd(i_nprd) = par_proc_tree(i)
+!!$          ! here par_proc_tree_nonprd(:) extra nodes are filled by their prd counterparts
+!!$          ! below they are filled by their neighbours
+!!$          IF ( ANY(xyz_nprd.EQ.t_max_coord) ) THEN
+!!$             xyz(1:dim) = xyz_nprd(1:dim)
+!!$             DO i=1,dim
+!!$                IF (xyz_nprd(i).EQ.t_max_coord(i)) xyz(i) = xyz_nprd(i) - 1
+!!$             END DO
+!!$             i = 1+SUM(xyz(1:dim)*i_p(0:dim-1))
+!!$             par_proc_tree_nonprd(i_nprd) = par_proc_tree(i)
+!!$          END IF
+          
           !IF (par_rank.EQ.0) WRITE(*,'("i_nprd=",I3,X,2I3,", i=",I3,X,2I3)') i_nprd, xyz_nprd, i, xyz
        END DO
+
 !!$       IF (par_rank.EQ.0) THEN
 !!$          PRINT *, 'par_proc_tree of size',SIZE(par_proc_tree)
 !!$          WRITE(*,'(8I3)') par_proc_tree
 !!$          PRINT *, 'par_proc_tree_nonprd of size',SIZE(par_proc_tree_nonprd)
 !!$          WRITE(*,'(9I3)') par_proc_tree_nonprd
 !!$       END IF
+
+
        CALL DB_declare_globals ( mxyz, prd*0, j_tree_root, db_j_max, dim, n_var, n_var_i, &
             par_size, par_rank, par_proc_tree_nonprd )
+       DEALLOCATE (par_proc_tree)
+       ALLOCATE (par_proc_tree(nprd_num_of_trees))
+       par_proc_tree = par_proc_tree_nonprd
        DEALLOCATE (par_proc_tree_nonprd)
 
-!!$       IF (par_rank.EQ.0) PRINT *, 'par_proc_tree=', par_proc_tree,'of size',SIZE(par_proc_tree)
-!!$       CALL parallel_finalize; STOP
-!!$       ONE = prd
-!!$       prd = 0
-!!$       IF (ALLOCATED(par_proc_tree)) DEALLOCATE (par_proc_tree)
-!!$       CALL parallel_domain_decompose
-!!$       CALL DB_declare_globals ( mxyz, prd*0, j_tree_root, db_j_max, dim, n_var, n_var_i, &
-!!$            par_size, par_rank, par_proc_tree )
-!!$       prd = ONE
     END IF
   END SUBROUTINE aux_init_vis_db
   !------------------------------------------------------------------------------------------------
@@ -148,12 +158,15 @@ CONTAINS
     LOGICAL :: new_grid
     INTEGER :: j_lev_old, j_filt
     
-!!$    ! pre-init called from main in parallel
-!!$    IF (par_size.EQ.1) THEN
-       j_tree_root = j_mn                    ! db_tree related variable (normally set in read_input)
-       domain_meth_local = -1                ! read IC_par_proc_tree() - not used in single processor mode
-!!$    END IF
+    ! set pre-init parameters
+    j_tree_root = j_mn                    ! db_tree related variable (normally set in read_input)
 
+#ifdef MULTIPROC
+    domain_meth_old = domain_meth         ! original domain decomposition
+    domain_meth = -1                      !
+#endif
+
+    
     IF (.NOT.TRANSFORM_TO_REAL) THEN
        SAVE_TREE = .FALSE.               ! the tree has not been saved
        RETURN
@@ -252,10 +265,9 @@ CONTAINS
     
     ! make sure the tree used for the transform does not interfere 
     !  with the tree which will be used for visualization
-    IF ((TYPE_DB.EQ.DB_TYPE_TREE_C).AND.(.NOT.SAVE_TREE )) & 
-         CALL DB_finalize
+    IF ((TYPE_DB.EQ.DB_TYPE_TREE_C).AND.(.NOT.SAVE_TREE )) CALL DB_finalize
     !-----------------------------------------------------------
-
+    
     DEALLOCATE (n_var_adapt)
     DEALLOCATE (n_var_interpolate)
     DEALLOCATE (n_var_index)
@@ -359,7 +371,7 @@ CONTAINS
                         f_in(1:n_var) = u(iwlt,1:n_var)
                    
 !!$                   PRINT *, 'ii=',ii
-!!$                   PRINT *, 'xyz=',xyz
+!!$                   PRINT *, 'adding node: xyz=',xyz
                    CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, id_sig, 1 )
                    
 #ifdef TREE_NODE_POINTER_STYLE_C
@@ -406,15 +418,29 @@ CONTAINS
           END DO
        END DO
     END DO
+    
+    ! communications below use prd(:) to get 1d coordinates of points to transfer
+    ! although request_boundary_nodes() requires the original prd(:), prd_old(:),
+    ! to transfer the external boundaries
+    prd(1:dim) = 0
+!!$    ! in case wlt_tree has not been initialized, set idp(:)
+!!$    ! to be able to use pos_sig
+!!$    DO i = 0,14
+!!$       idp(i) = IBSET(0,i)
+!!$    END DO
 !!$    ! ---------------------------------------------------------------------------------
 !!$    ! nodes added by EXPAND() may belong to other processors
+!!$    CALL make_list_and_inform( 1, list_sig, pos_sig )
 !!$    var_mask(1:n_var) = .TRUE.
-!!$    CALL make_list_and_request( var_mask, n_var )
+!!$    CALL make_list_and_request( var_mask, n_var, list_sig, j_max_to_consider )
+
+!!$    CALL count_DB (MAXLIST=list_sig)
+!!$    PAUSE 'aux_1: 432'
 
     ! ---------------------------------------------------------------------------------
     ! request unknown number of boundary nodes from other processors
 #ifdef MULTIPROC
-    CALL request_boundary_nodes( add_coord, add_u, add_size, n_var, j_max_to_consider )
+    CALL request_boundary_nodes( add_coord, add_u, add_size, n_var, j_max_to_consider, prd_old )
 #else
     ! db_wrk and others do not have that subroutine
     add_size = 0

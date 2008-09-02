@@ -3463,7 +3463,7 @@ CONTAINS
     ! set ID for the obtained nodes
     DO i = 1, num_recv
        ixyz(1:dim) = INT(MOD(nodebuffer_recv(i)-1,i_p(1:dim))/i_p(0:dim-1))
-!!$       PRINT *, nodebuffer_recv(i), ixyz(1:dim)
+!!$       PRINT *, 'make_list_and_inform: at', par_rank, ixyz(1:dim)
        CALL set_id( ixyz, j_mx, pos, beg_list )
     END DO
     ! clean the buffers
@@ -3655,7 +3655,7 @@ CONTAINS
   ! this is subroutine for res2vis visualization
   ! it requests unknown number of boundary nodes from other processors
   ! (this subroutine returns zero for sequential code)
-  SUBROUTINE request_boundary_nodes( add_coord, add_u, add_size, var_size, jmax )
+  SUBROUTINE request_boundary_nodes( add_coord, add_u, add_size, var_size, jmax, prd_old )
     USE precision
     USE parallel
     USE wlt_vars     ! dim, j_lev
@@ -3663,7 +3663,8 @@ CONTAINS
     REAL(pr), POINTER :: add_u(:,:)    ! u value of the nodes (1:n_var,iwlt)
     INTEGER, INTENT(OUT) :: add_size   ! total number of the nodes
     INTEGER, INTENT(IN) :: var_size, & ! n_var
-         jmax                          ! maximum level to consider
+         jmax,                       & ! maximum level to consider
+         prd_old(1:dim)                ! the periodicity of the original grid (to transfer external bourders)
 #ifdef MULTIPROC
     INTEGER :: i, ii, dir_type, dm, &
          i_pt(0:dim), iveclocal(1:dim), &
@@ -3768,7 +3769,8 @@ CONTAINS
        tree_to_recv_sorted(2*ii-1) = tree_to_recv(i)
        tree_to_recv_sorted(2*ii)   = tree_to_recv(i+1)
     END DO
-!!$    PRINT *,'tree_to_recv_sorted=',tree_to_recv_sorted,'number_of_trees_to_request=',number_of_trees_to_request, &
+!!$    PRINT *,'tree_to_recv_sorted=',tree_to_recv_sorted, &
+!!$         'number_of_trees_to_request=',number_of_trees_to_request, &
 !!$         'prbuff=',prbuff
     
     
