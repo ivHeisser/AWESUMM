@@ -6,16 +6,17 @@
 !*                                                                     *
 !*                                                                     *
 !*  Authors:  OLEG V. VASILYEV (University of Colorado-Boulder )       *
-!*            VasilyevO@missouri.edu                                   *
-!*            http://landau.mae.missouri.edu/~vasilyev/                *
+!*            Oleg.Vasilyev@coloraro.edu                               *
+!*            http://multiscalemodeling.colorado.edu/                  *
 !*            NICHOLAS KEVLAHAN (McMaster University)                  *
 !*            kevlahan@mcmaster.ca                                     *
 !*            http://icarus.math.mcmaster.ca/kevla/                    *
 !*            DAN GOLDSTEIN     (University of Colorado-Boulder )      *
-!*            Daniel.E.Goldstein@colorado.edu                          *
+!*            dan@cora.nwra.com (current e-mail)                       *
+!*            ALEXEI VEZOLAINEN  (University of Colorado-Boulder )     *
+!*            Alexei.Vezolainen@colorado.edu                           *
 !*                                                                     *
-!*  $Revision: 1.11 $  $Date: 2006/04/18 22:23:30 $ 
-!*  $Author: dan $ 
+!*  $Revision: 1.11 $  $Date: 2008/09/05 14:00:00                      *
 !***********************************************************************
 
 

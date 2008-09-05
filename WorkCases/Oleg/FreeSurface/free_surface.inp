@@ -18,9 +18,9 @@ file_gen   = 'free_surface.'
 dimension  = 2		 							#  dimensions
 t_begin		 = 0.00e+00    				#  tbeg
 t_end   	 = 4.00e+00     			#  tend
-t_adapt    = 1.00e+04       			# when t > t_adapt use an adaptive time step if possible
+t_adapt    = 0.00e+04       			# when t > t_adapt use an adaptive time step if possible
 dt         = 2.50e-04 	        #  dt
-dtwrite 	 = 1.00e-03 					#  dtwrite
+dtwrite 	 = 1.00e-02 					#  dtwrite
 
 coord_min  = -2.0, -2.0, -2.0		#  XMIN, YMIN, ZMIN, etc
 coord_max  =  2.0,  2.0,  2.0 	#  XMAX, YMAX, ZMAX, etc
@@ -34,7 +34,7 @@ M_vector   = 8, 8, 8	  				#  Mx, My, Mz
 j_mn_init  = 3             			#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 3                  #  force j_lev == j_lev_init when initializing
 J_MN 	   = 3         					#  J_MN
-J_MX 	   = 3         					#  J_MX
+J_MX 	   = 6         					#  J_MX
 j_IC 	   = 20             			#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_FILT     = 20            	#  J_FILT
 periodic 	 = 1,0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
@@ -66,11 +66,11 @@ scaleCoeff = 1 1 1 1 1 1 1 1
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
-N_predict = 3           #  N_predict
+N_predict = 2           #  N_predict
 N_predict_low_order = 1 # 1 N_predict_low_order
 N_update =0           	#  N_update
 N_update_low_order = 0  # 0 N_update_low_order
-N_diff = 3             		#  N_diff
+N_diff = 2             		#  N_diff
 
 IJ_ADJ = 0,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
 ADJ_type = 1,1,1       #  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
@@ -117,7 +117,7 @@ W3 = 1.0000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary p
 W_min = 1.00000e-02	#  W_min correcton factor 
 W_max = 1.00000e-00 	#  W_max correction factor 
 
-obstacle = T              	# imask !TRUE  - there is an obstacle defined
+obstacle = F              	# imask !TRUE  - there is an obstacle defined
 R_obst =  0.5           	#  R_obst: radius of sphere
 
 obstacle_X = 0,0,0 		#  Xo(:)! Location of obstacle
@@ -131,7 +131,7 @@ b_star = 0.0000000e-03 	#  b_star
 tol_gmres =  1.0e-3
 tol_gmres_stop_if_larger = F   # If true stop iterating in gmres solver if error of last iteration was smaller
 
-wlog = F              	#  wlog
+wlog = T              	#  wlog
 
 dtforce = 0.0           	#  dtforce ! time interval for calculating the lift force
 Pressure_force = 0,0,0		#  Pressure forcing term in x-dr
@@ -235,7 +235,7 @@ Ilm_gain = 0.0      # rescale used for recalculating Ilm,Ilm forcing...
 
 
 #-------------- User Parameters
-Re      	 = 1.0e+02    				#  viscosity
-Fr      	 = 1.0e+00    				#  viscosity
-Re_gh      	 = 1.0e+00    				#  viscosity
-del_fd      	 = 1.0e+00    				#  viscosity
+Re      	 = 1.0e+02    				#  Reynolds number
+Fr      	 = 1.0e+00    				#  Froude number
+Re_gh      	 = 1.0e+00    				#  ghost Reynolds number
+del_fd      	 = 1.0e-01    				#  thickness of fading function

@@ -520,13 +520,13 @@ CONTAINS
        PRINT *,'SGS_stats(), start = ', start 
        IF( start ) THEN
              write(UNIT=outputfileUNIT,ADVANCE='YES', FMT='( a )' ) &
-            '% Time tke Cs total_resolved_diss total_sgs_diss count_u_g_mdl_gridfilt_mask count_u_g_mdl_testfilt_mask Psgs_diss total_Ksgs '
+            '%Time           tke            Cs             ttl_res_diss   ttl_sgs_diss   gridfilt_mask  testfilt_mask  Psgs_diss      total_Ksgs     eps'
        END IF
        start = .FALSE.
        write(UNIT=outputfileUNIT,ADVANCE='YES' , &
-            FMT='(  5(e15.7 , '' '') , 2(i15 , '' ''), 2(e15.7 , '' ''))' ) &
+            FMT='(  5(e14.7 , '' '') , 2(i14 , '' ''), 3(e14.7 , '' ''))' ) &
             t, ttke, Cs, total_resolved_diss, total_sgs_diss, &
-            count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask, Psgs_diss, total_Ksgs
+            count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask, Psgs_diss, total_Ksgs, eps
        CLOSE(UNIT = outputfileUNIT)
     END IF
 
@@ -764,7 +764,7 @@ CONTAINS
   END  SUBROUTINE sgs_force
 
   SUBROUTINE const_SGS_dissipation (rescale_tau_ij, eps_scale)
-
+    USE PDE
     IMPLICIT NONE
     REAL (pr), INTENT(OUT) :: rescale_tau_ij
     REAL (pr), INTENT(OUT) :: eps_scale
@@ -781,10 +781,9 @@ CONTAINS
     WRITE(*,'(A, e15.5 )') '% SGS diss (Goal)  :', Psgs_diss_goal
     WRITE(*,'(A, e15.5 )') 'Current Epsilon    :', eps
     eps_old = eps !save eps old
-    eps = SQRT(eps_old**2 * (Psgs_diss_goal/(1-Psgs_diss_goal)) * &
-         (total_resolved_diss/total_sgs_diss) )
-    eps =  eps_old + q_eps * ( eps-eps_old)
-       
+	IF(total_sgs_diss > 0.0_pr) THEN
+        eps =  eps_old - q_eps * dt * (Psgs_diss - Psgs_diss_goal)*eps
+    END IF
     WRITE(*,'(A, e15.5 )') 'New Epsilon        :', eps
     WRITE(*,'(A, 2(e15.5,1x) )') 'Clip eps between eps min/max', eps_min, eps_max
     eps = MAX( eps_min, MIN(eps_max, eps) )
