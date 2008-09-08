@@ -1,4 +1,4 @@
-function [u,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,plot_component,j_range,station_num)
+function [u,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,plot_component,j_range,station_num,spm)
      global POSTPROCESS_DIR
      OUTPUT_MODE = 1;
      if isunix
@@ -9,13 +9,21 @@ function [u,x,y,z,nx,ny,nz,dim,time] = inter3d(file,eps,bounds,plot_component,j_
      if size(bounds,2) ~= 6
        bounds = [-10.^5 10.^5 -10.^5 10.^5  -10.^5 10.^5];
      end
+     
+     do_par_read = 0; % default - read single .res file only
+     if nargin == 7  % spm present
+       if strcmpi(spm,'p')
+	 do_par_read = 1; %     - read parallel .res files
+       end
+     end
+     
      u=0; x=0; y=0; z=0;
      ffl=  'inp.dat';
      fid = fopen(ffl,'w')
      fprintf(fid,'%s\n',file);
      
-     fprintf(fid,'%12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %7i %7i %7i %7i %7i \n',...
-	     eps,bounds,j_range(1), j_range(2),station_num,station_num,OUTPUT_MODE);
+     fprintf(fid,'%12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %7i %7i %7i %7i %7i %7i\n',...
+	     eps,bounds,j_range(1), j_range(2),station_num,station_num,OUTPUT_MODE,do_par_read);
      fprintf(fid,'%s\n',plot_component);
      status = fclose(fid);
      
