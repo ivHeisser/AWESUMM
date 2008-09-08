@@ -264,13 +264,14 @@ void DB_MAKE_AMR () {
   Write the comment line for AMR output file (less than 256 characters).
   May be called once or any number of times.
   ----------------------------------------------------------------------*/
-void DB_WRITE_AMR_COMMENT (const char* c, const int* const clen) {
+void DB_WRITE_AMR_COMMENT (const char* c, const int* const clen, const int* const ir, const int* const ii) {
   // c - string from FORTRAN c(1:clen)
   char* name=new char[*clen+1];
   strncpy ( name, c, *clen );
   name[*clen]='\0';
   
   amr->set_string_header (name);
+  amr->set_number_of_vars_to_output (*ir, *ii);
   delete [] name;
 }
 /*----------------------------------------------------------------------

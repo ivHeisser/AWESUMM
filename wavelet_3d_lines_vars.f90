@@ -25,7 +25,7 @@ MODULE wlt_trns_vars
      INTEGER :: real_length                      ! real size of the allocated array p(:)
      INTEGER :: shift                            ! used for finding coordinates of bounary points in V cycle, when j < j_lev_DB
   END TYPE indx_type_DB
-  TYPE (indx_type_DB), ALLOCATABLE, DIMENSION(:,:,:,:) :: indx_DB
+  TYPE (indx_type_DB), ALLOCATABLE, DIMENSION(:,:,:,:), TARGET :: indx_DB
                                                           !indx_DB(j_df,wlt_type,face_type,j) j_df level of derivative
   TYPE ( indx_list_DB ) , ALLOCATABLE, DIMENSION(:) , TARGET   :: indx_list_DB_array ! main buffer for sub arrays pointed to by
                                                                                      ! p() in index_type_DB

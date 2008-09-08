@@ -33,6 +33,9 @@ cd(local_dir)
 %    fignum     figure number to use for output
 %   x0 - coordinate and the slise half thickness, e.g.  x0=[x y z del];
 %   n0 - array of vectors normal to the slice planes, e.g. n0=[[0 1 1]' [0 1 -1]']; 
+%   s/p optional marker: 's' - read single file 'results/cFILE.STATION_NUM.res'
+%                        'p' - read parallel files: 'results/cFILE.STATION_NUM.p0.res', etc.
+
 
 c_wlt_3d( ...
  'case_small_vortex_array.' ... %file,
@@ -49,4 +52,5 @@ c_wlt_3d( ...
 , 1 ...                    % station_num,
 , 1 ...                    % fignum,
 , [0 0 0 2]...             % x0,
-, [[0 0 1]' [0 0 -1]'] )   % n0 
+, [[0 0 1]' [0 0 -1]'] ...   % n0 
+, 's' ) % s/p marker

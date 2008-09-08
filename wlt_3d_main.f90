@@ -6,16 +6,17 @@
 !*                                                                     *
 !*                                                                     *
 !*  Authors:  OLEG V. VASILYEV (University of Colorado-Boulder )       *
-!*            VasilyevO@missouri.edu                                   *
-!*            http://landau.mae.missouri.edu/~vasilyev/                *
+!*            Oleg.Vasilyev@coloraro.edu                               *
+!*            http://multiscalemodeling.colorado.edu/                  *
 !*            NICHOLAS KEVLAHAN (McMaster University)                  *
 !*            kevlahan@mcmaster.ca                                     *
 !*            http://icarus.math.mcmaster.ca/kevla/                    *
 !*            DAN GOLDSTEIN     (University of Colorado-Boulder )      *
-!*            Daniel.E.Goldstein@colorado.edu                          *
+!*            dan@cora.nwra.com (current e-mail)                       *
+!*            ALEXEI VEZOLAINEN  (University of Colorado-Boulder )     *
+!*            Alexei.Vezolainen@colorado.edu                           *
 !*                                                                     *
-!*  $Revision: 1.11 $  $Date: 2006/04/18 22:23:30 $ 
-!*  $Author: dan $ 
+!*  $Revision: 1.11 $  $Date: 2008/09/05 14:00:00                      *
 !***********************************************************************
 
 
@@ -153,7 +154,10 @@ PROGRAM wavelet_transform
   j_lev_a   = 0
   j_mx      = 0    ! must be zero so that in read_solution if it is still zero it will be
   !                ! set to j_mx_read (from .res file) for post processing code.
-  j_mn      = 0
+  !                ! THE ACTUAL REASON IS:
+  !                !  in read_input  j_mn_evol is set as j_mn_evol=j_mn
+  !                !   DO WE NEED THIS ?
+  j_mn      = 0    !   <--
 
  
 
@@ -259,7 +263,14 @@ PROGRAM wavelet_transform
        j_IC = j_mx                    ! want to change anything, so j_IC := j_mx
 
   j_mx_adj = MIN(j_IC,j_mx)
-
+  
+  
+  !
+  ! Initialize tree and compute the domain decomposition (we have already read all input parameters)
+  !
+  CALL pre_init_DB
+  
+  
   !--Timing
   CALL CPU_TIME (t1)
 
@@ -281,7 +292,8 @@ PROGRAM wavelet_transform
      ! Read in restart data
      ! data is read in field u(,)
      ! in wlt space.
-     call read_solution( scl, IC_restart, IC_filename, DO_READ_ALL_VARS_FALSE)
+     CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_FALSE )
+     
 
      !j_lev_old = j_lev ! added DG I think this is correct
 

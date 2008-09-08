@@ -56,7 +56,7 @@ MODULE db_tree
   !????????????????????????????
   INTEGER, DIMENSION (:,:), ALLOCATABLE, PUBLIC:: indx
   !????????????????????????????
-  LOGICAL :: first_call_of_sig_adapt ! true for the first significant_DB call from adapt_grid
+!!$  LOGICAL :: first_call_of_sig_adapt ! true for the first significant_DB call from adapt_grid
 
 !!$!=========================== TYPE structure for indx_DB ===============================================================
 !!$  TYPE indx_list_DB
@@ -88,11 +88,12 @@ MODULE db_tree
        count_DB,               &
        diff_diag_aux_DB,       &
        indices_DB,             &
-       init_DB_tree,           &
+       init_DB_tree_aux,       & ! set tree and the domain decomposition
        ixyz2j_DB,              &
        read_DB,                &
        reconstr_check_DB,      &
        set_id,                 &
+       setup_lh_bounds_DB,     & ! set low/high bounds
        significant_wlt_DB,     &
        test_DB_values,         &
        weights_DB,             &
@@ -127,7 +128,7 @@ CONTAINS
   !               PRIVITE DATABASE FUNCTIONS AND SUBROUTINES          !  
   !===================================================================!
 
-  SUBROUTINE init_DB_tree( nvec )
+  SUBROUTINE init_DB_tree_aux( nvec )
     USE io_3D_vars              ! IC_from_file
     USE wlt_vars                ! j_tree_root
     USE parallel                ! parallel_domain_decompose()
@@ -174,7 +175,7 @@ CONTAINS
     ! initialize the database, inform it about the decomposition
     CALL DB_declare_globals ( mxyz_DB, prd_DB, j_tree_root, j_mx, dim, NvecR_DB, NvecI_DB, &
          par_size, par_rank, par_proc_tree )
-    !CALL parallel_finalize; STOP 'in init_DB_tree: 175'
+    !CALL parallel_finalize; STOP 'in init_DB_tree_aux: 175'
 
     IF (par_rank.EQ.0) THEN
        WRITE(*,'("database is initialized: j_mn =",I3," j_mx =",I3," dim =",I2," NvecR =",I2," NvecI =",I2)') &
@@ -183,12 +184,12 @@ CONTAINS
        WRITE(*,'("Nxyz =(",10(I8,$))') nxyz_DB ; WRITE(*,'(" )")')
        WRITE(*,'("prd =(",10(I2,$))') prd_DB ; WRITE(*,'(" )")')
     END IF
+!!$    
+!!$    CALL setup_lh_bounds_DB
+!!$    ! set flag for the first call of significant_DB from adapt_grid
+!!$    first_call_of_sig_adapt = .TRUE.
     
-    CALL setup_lh_bounds_DB
-    ! set flag for the first call of significant_DB from adapt_grid
-    first_call_of_sig_adapt = .TRUE.
-    
-  END SUBROUTINE init_DB_tree
+  END SUBROUTINE init_DB_tree_aux
 
   SUBROUTINE setup_lh_bounds_DB
     USE precision
@@ -503,7 +504,7 @@ CONTAINS
     DO i=1,dim
        i_p_face(i) = i_p_face(i-1)*3
        i_p_wlt(i) = i_p_wlt(i-1)*2
-       i_p(i) = i_p(i-1)*(1+nxyz(i))
+       i_p(i) = i_p(i-1)*(1+nxyz_DB(i))
     END DO
 
     !
@@ -3221,9 +3222,9 @@ CONTAINS
 
     ! add ghosts which are sig on other processors to the local sig list
     ! (modify procbuffer_to_send/recv accordingly)
-    PRINT *, par_rank,'##comm_mlfc_gho (send): count/size', COUNT(boolbuffer_to_send_gho), SIZE(boolbuffer_to_send_gho)
-    PRINT *, par_rank,'##comm_mlfc_gho (recv): count/size', COUNT(boolbuffer_to_recv_gho), SIZE(boolbuffer_to_recv_gho)
-    PRINT *, par_rank,'do_ghosts=',do_ghosts,'COUNT(bool)=',COUNT(boolbuffer_to_recv_gho)
+!!$    PRINT *, par_rank,'##comm_mlfc_gho (send): count/size', COUNT(boolbuffer_to_send_gho), SIZE(boolbuffer_to_send_gho)
+!!$    PRINT *, par_rank,'##comm_mlfc_gho (recv): count/size', COUNT(boolbuffer_to_recv_gho), SIZE(boolbuffer_to_recv_gho)
+!!$    PRINT *, par_rank,'do_ghosts=',do_ghosts,'COUNT(bool)=',COUNT(boolbuffer_to_recv_gho)
 
 !!$    CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
 !!$    PAUSE 'after parallel_comm_mlfc'
@@ -3462,7 +3463,7 @@ CONTAINS
     ! set ID for the obtained nodes
     DO i = 1, num_recv
        ixyz(1:dim) = INT(MOD(nodebuffer_recv(i)-1,i_p(1:dim))/i_p(0:dim-1))
-!!$       PRINT *, nodebuffer_recv(i), ixyz(1:dim)
+!!$       PRINT *, 'make_list_and_inform: at', par_rank, ixyz(1:dim)
        CALL set_id( ixyz, j_mx, pos, beg_list )
     END DO
     ! clean the buffers
@@ -3654,7 +3655,7 @@ CONTAINS
   ! this is subroutine for res2vis visualization
   ! it requests unknown number of boundary nodes from other processors
   ! (this subroutine returns zero for sequential code)
-  SUBROUTINE request_boundary_nodes( add_coord, add_u, add_size, var_size, jmax )
+  SUBROUTINE request_boundary_nodes( add_coord, add_u, add_size, var_size, jmax, prd_old )
     USE precision
     USE parallel
     USE wlt_vars     ! dim, j_lev
@@ -3662,7 +3663,8 @@ CONTAINS
     REAL(pr), POINTER :: add_u(:,:)    ! u value of the nodes (1:n_var,iwlt)
     INTEGER, INTENT(OUT) :: add_size   ! total number of the nodes
     INTEGER, INTENT(IN) :: var_size, & ! n_var
-         jmax                          ! maximum level to consider
+         jmax,                       & ! maximum level to consider
+         prd_old(1:dim)                ! the periodicity of the original grid (to transfer external bourders)
 #ifdef MULTIPROC
     INTEGER :: i, ii, dir_type, dm, &
          i_pt(0:dim), iveclocal(1:dim), &
@@ -3767,7 +3769,8 @@ CONTAINS
        tree_to_recv_sorted(2*ii-1) = tree_to_recv(i)
        tree_to_recv_sorted(2*ii)   = tree_to_recv(i+1)
     END DO
-!!$    PRINT *,'tree_to_recv_sorted=',tree_to_recv_sorted,'number_of_trees_to_request=',number_of_trees_to_request, &
+!!$    PRINT *,'tree_to_recv_sorted=',tree_to_recv_sorted, &
+!!$         'number_of_trees_to_request=',number_of_trees_to_request, &
 !!$         'prbuff=',prbuff
     
     

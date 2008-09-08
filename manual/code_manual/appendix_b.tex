@@ -2,36 +2,86 @@
 \section{Appendix B: List of Input Parameters}
 \label{subsec:parameters}
 
+%=========================================================================================================%
+% DEVELOPERS:                                                                                             %
+%		It is highly recommended that all the input parameters be listed here.                    %
+%                                                                                                         %
+%		Provide a COMPREHENSIBLE description for an (!) UNEXPERIENCED (!) user.                   %
+%                                                                                                         %
+%=========================================================================================================%
 
 This is the complete list of input parameters to be used inside
 an input file (\ref{subsec:input_format}) of the adaptive wavelet based code.
-Unless an optional value is specified, the parameter is mandatory.
 Unless mentioned otherwise, all the vectors are of the size of the
 spacial dimension of the problem, $dim$.
 
+Unless an optional value is specified, the parameter is mandatory.
+The values of some parameters may cause other parameters to become mandatory
+(e.g, in case of restart we set  \verb|IC_restart = T| or \verb|IC_from_file = T|,
+which obviously requires the name of the restart file \verb|IC_filename| to be specified).
+
+
 \begin{center}
-\underline{General purpose parameters:}
-\begin{description}
-\item[dimension]	INTEGER; Spatial dimension of the problem, $dim$.
-\item[file\_gen]	STRING; base file name (to be used for the output files)
-\end{description}
+%==========================================================================================================
+\underline{General purpose parameters:}\begin{description}
+%==========================================================================================================
 
-\underline{Restart related parameters:}
-\begin{description}
-\item[IC\_restart]	LOGICAL; restart a previous run. (IC\_from\_restart\_file is multually exclusive with it)
-\item[IC\_from\_file]	LOGICAL; T read from IC file, F use built in IC, IC\_restart determines if we will restart from it.
-\item[IC\_file\_fmt]	INTEGER; (0 - native restart file format, 1-netcdf, 2-A.Wray in fourier space, 3-simple binary) next line is IC filename
-\item[IC\_adapt\_grid]	LOGICAL; DEFAULT = T; if false, no grid addaptation is perfromed, activated if IC\_from\_File = .T. and IC\_file\_fmt = 0
-\item[IC\_filename]	STRING; The name of the file to restart with. For a multiprocessor run, provide a name of any of the available restart files
-			(the number of processors is stored inside each result file;
-			the code will figure out which files to read during the restart
-			and will remap the data into the new number of subdomains)
-\item[IC\_restart\_station]	INTEGER; after restart the next station number to use
-\item[Data\_file\_format]	LOGICAL; T-formatted data file, F- unformatted data file
-\end{description}
+\item[dimension]	INTEGER; Spatial dimension of the problem, $dim$. Currently, db\_tree supports
+			dimension = 1, 2, or 3, and db\_wrk supports dimension = 2 or 3 for the main code.
+			Matlab visualization supports 2 or 3, and res2vis supports 1, 2, 3.
+			
+\item[file\_gen]	STRING; Base file name to be used for the output files. Prefix 'c' will be attached
+			to indicate the wavelet coefficients containing output files. In addition, an iteration
+			number and '.res' extension will be appended.
 
-\underline{Parallel domain decomposition parameters:}
-\begin{description}	
+%==========================================================================================================
+\end{description}\underline{Restart related parameters:}\begin{description}
+%==========================================================================================================
+\item[IC\_restart]
+			LOGICAL; DEFAULT=F; Restart a previous run (maybe on a different number of processors).
+			Very limited number of parameters could be changed: file\_gen, IC\_restart\_station,
+			\dots % WHAT ELSE ?
+
+\item[IC\_from\_file]
+			LOGICAL; DEFAULT=F; If true, take initial conditions from file IC\_filename
+			and restart from it if it is in restart format.
+			Also, some parameters may be changed and user initial conditions can be imposed.
+			% WHICH PARAMETERS COULD WE CHANGE ?
+
+\item[IC\_filename] STRING; The name of the file to restart with. For a multiprocessor run,
+				user provides a name of any of the available restart files
+				(the number of processors is stored inside each result file;
+				the code will figure out which files to read during the restart
+				and will remap the data into the new number of subdomains)
+
+\item[IC\_processors] INTEGER; DEFAULT=value from the restart file or, if not found there,
+				the current number of processors the code is using.
+				Old versions of restart files do not contain the number of processors these
+				files were created by. Therefore, to be able to read such restart files,
+				on a different number of processors, we has to
+				provide the old number of processors manually.
+
+\item[IC\_adapt\_grid]
+			LOGICAL; DEFAULT=T;
+			if false, no grid addaptation is perfromed, activated if IC\_from\_file = .T. and IC\_file\_fmt = 0
+
+\item[IC\_file\_fmt]
+			INTEGER; (0 - native restart file format, 1-netcdf, 2-A.Wray in fourier space, 3-simple binary)
+
+
+\item[IC\_restart\_station] INTEGER;
+				After restart, the next station number to use for writing result files.
+
+
+\item[Data\_file\_format] LOGICAL; DEFAULT=F; T-formatted data file, F- unformatted data file.
+				This feature is obsolete. Currently,
+				the output files use an endianness independent binary format.
+
+
+%==========================================================================================================
+\end{description}\underline{Parallel domain decomposition parameters:}\begin{description}
+%==========================================================================================================
+	
 \item[domain\_debug]	LOGICAL; DEFAULT = F;
 			flag to terminate execution of the program
     			inside the domain decompoisition subroutine
@@ -49,9 +99,12 @@ spacial dimension of the problem, $dim$.
 			(nonzero - use the suggestion, 0 - compute)
     			Normally, the last division is computed, i.e. for domain\_split = 0
     			the value of domain\_div(1) will be ignored
-\end{description}
 
+%==========================================================================================================
+\end{description}\underline{not classified yet:}\begin{description}
+%==========================================================================================================
 
+\item[]
 
 
 %io_3d.f90:    call input_real_vector ('coord_min',xyzlimits(1,:),dim,'stop', &
@@ -611,13 +664,17 @@ spacial dimension of the problem, $dim$.
 %WorkCases/Shanon1/shallow_water_2D/shallow_water_2D.f90:    call input_real ('const1_pen',const1_pen,'stop',' const1_pen')
 %WorkCases/Shanon1/shallow_water_2D/shallow_water_2D.f90:    call input_real ('const2_pen',const2_pen,'stop',' const2_pen')
 
-\underline{Hyperbolic module for compressible flow problems parameters:}
-\begin{description}
+%==========================================================================================================
+\end{description}\underline{Hyperbolic module for compressible flow problems parameters:}\begin{description}
+%==========================================================================================================
 \item[eps\_high]	REAL; error upper bound
 \item[eps\_low]		REAL; error lower bound
 \item[hyper\_mode]	REAL; used by hyperbolic solver
 \item[min\_wall\_type]	INTEGER VECTOR; Specifies if using reflecting or evolutionary walls with hyperbolic solver
 \item[max\_wall\_type]	INTEGER VECTOR; Specifies if using reflecting or evolutionary walls with hyperbolic solver
-\end{description}
 
+
+%==========================================================================================================
+\end{description}
+%==========================================================================================================
 \end{center}

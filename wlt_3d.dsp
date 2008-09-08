@@ -105,6 +105,39 @@ DEP_F90_ADDIT=\
 # End Source File
 # Begin Source File
 
+SOURCE=.\WorkCases\Oleg\HomogeneousTurbulence\case_isoturb_new.f90
+DEP_F90_CASE_=\
+	".\Debug\elliptic_mod.mod"\
+	".\Debug\elliptic_vars.mod"\
+	".\Debug\fft_module.mod"\
+	".\Debug\field.mod"\
+	".\Debug\input_file_reader.mod"\
+	".\Debug\io_3D_vars.mod"\
+	".\Debug\misc_vars.mod"\
+	".\Debug\parallel.mod"\
+	".\Debug\pde.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\SGS_incompressible.mod"\
+	".\Debug\share_consts.mod"\
+	".\Debug\share_kry.mod"\
+	".\Debug\sizes.mod"\
+	".\Debug\spectra_module.mod"\
+	".\Debug\util_mod.mod"\
+	".\Debug\util_vars.mod"\
+	".\Debug\vector_util_mod.mod"\
+	".\Debug\wavelet_filters_mod.mod"\
+	".\Debug\wlt_trns_mod.mod"\
+	".\Debug\wlt_trns_util_mod.mod"\
+	".\Debug\wlt_trns_vars.mod"\
+	".\Debug\wlt_vars.mod"\
+	
+# End Source File
+# Begin Source File
+
+SOURCE=.\WorkCases\Oleg\HomogeneousTurbulence\case_isoturb_new.PARAMS.f90
+# End Source File
+# Begin Source File
+
 SOURCE=.\fft\ch_resolution_fs.f90
 DEP_F90_CH_RE=\
 	".\Debug\debug_vars.mod"\
@@ -277,6 +310,7 @@ SOURCE=.\elliptic_solve_3d.f90
 DEP_F90_ELLIP=\
 	".\Debug\debug_vars.mod"\
 	".\Debug\elliptic_vars.mod"\
+	".\Debug\LOCAL_MATH.mod"\
 	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
@@ -285,9 +319,6 @@ DEP_F90_ELLIP=\
 	".\Debug\util_vars.mod"\
 	".\Debug\wlt_trns_mod.mod"\
 	".\Debug\wlt_vars.mod"\
-	
-NODEP_F90_ELLIP=\
-	".\Debug\LOCAL_MATH.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
@@ -378,38 +409,6 @@ SOURCE=.\fft\fftpacktvms.f
 # End Source File
 # Begin Source File
 
-SOURCE=.\WorkCases\Oleg\FreeSurface\free_surface.f90
-DEP_F90_FREE_=\
-	".\Debug\elliptic_mod.mod"\
-	".\Debug\elliptic_vars.mod"\
-	".\Debug\fft_module.mod"\
-	".\Debug\field.mod"\
-	".\Debug\input_file_reader.mod"\
-	".\Debug\io_3D_vars.mod"\
-	".\Debug\misc_vars.mod"\
-	".\Debug\pde.mod"\
-	".\Debug\penalization.mod"\
-	".\Debug\precision.mod"\
-	".\Debug\SGS_incompressible.mod"\
-	".\Debug\share_consts.mod"\
-	".\Debug\share_kry.mod"\
-	".\Debug\sizes.mod"\
-	".\Debug\util_mod.mod"\
-	".\Debug\util_vars.mod"\
-	".\Debug\vector_util_mod.mod"\
-	".\Debug\wavelet_filters_mod.mod"\
-	".\Debug\wlt_trns_mod.mod"\
-	".\Debug\wlt_trns_util_mod.mod"\
-	".\Debug\wlt_trns_vars.mod"\
-	".\Debug\wlt_vars.mod"\
-	
-# End Source File
-# Begin Source File
-
-SOURCE=.\WorkCases\Oleg\FreeSurface\free_surface.PARAMS.f90
-# End Source File
-# Begin Source File
-
 SOURCE=.\gaussq.f
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
@@ -421,6 +420,10 @@ SOURCE=.\gaussq.f
 
 !ENDIF 
 
+# End Source File
+# Begin Source File
+
+SOURCE=.\geometric_domain_decomposition.f90
 # End Source File
 # Begin Source File
 
@@ -499,6 +502,13 @@ DEP_F90_IO_3D=\
 # Begin Source File
 
 SOURCE=.\io_3d_vars.f90
+# End Source File
+# Begin Source File
+
+SOURCE=.\math.f90
+DEP_F90_MATH_=\
+	".\Debug\precision.mod"\
+	
 # End Source File
 # Begin Source File
 

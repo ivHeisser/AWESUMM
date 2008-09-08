@@ -20,50 +20,72 @@ the code will figure out which files to read during the restart
 and will remap the data into the new number of subdomains.
 
 
-In addition, a standalone NtoMonP tool exists to transform
+In addition, a standalone \verb|n2m| tool exists to transform
 input/output files from a given number of processors to another.
 
-\subsection{NtoMonP Transformation Tool}
-This tool has been designed to transform
+\subsection{n2m Transformation Tool}
+This tool has been designed to transform .res
 input/output files from a given number of processors to another,
 for example, the data stored in result files case.001.p0.res, case.001.p1.res,
 case.001.p2.res, case.001.p3.res (created by wavelet based code on four processors)
-could be rearranged by NtoMonP tool into a single .res file as well as into
+could be rearranged by \verb|n2m| tool into a single .res file as well as into
 any required number of .res files.
-Type \verb|./NtoMonP| for a complete manual.
-Being a parallel code also, NtoMonP tool can be run on several processors.
+Type \verb|./n2m| for a complete manual.
+If required, the tool can run on several processors.
 It should be noted that it is up to the user to make sure the system has enough
-memory to handle files transformation in case of $N > M$ (e.g. transforming
+memory to handle files transformation in case of $N \gg M$ (e.g. for transforming
 multiple files into a single file).
 
-If adaptive wavelet based code is compiled in parallel mode,
+If adaptive wavelet based code is compiled in parallel mode
+(with MP defined, e.g. MP=1) with the compilation target \verb|all|,
 this tool will be also created and can be found in the case directory
-together with the wavelet based code.
+together with the wavelet based code. To compile the tool alone,
+provide the target \verb|n2m| and set parallel compilation mode.
 
+Note, in parallel runs user has to make sure that the number of processors
+ is equal to the number of output files. Otherwise, the code is erroneous.
+ Each processor expects to write single output file in parallel run.
+In short, single processor \verb|n2m| tranforms $N$ .res files to $M$ .res files,
+where $N,M \geq 1$. Parallel run on $P$ processors of the toot transforms $N$
+.res files to $P$ .res files, where $N\geq 1$, and $P > 1$.
+Domain decomposition for the output files could be chosen from
+the available in the table (\ref{domain_meth_table}).
 
-\subsubsection{Complete manual of NtoMonP}
-
-{\em NOTE: currently NtoMonP tool has to be run on a single processor only !}
-
+\subsubsection{Complete manual of n2m tool}
 
 \begin{verbatim}
-Usage: NtoMonP [-v VERB] [-i IN_NUM] IN_FILE [-o OUT_NUM] [OUT_FILE]
-  -i IN_NUM           input number of files
+Usage: n2m [OPTIONS] IN_FILE OUT_FILE
+       [mpirun -np [N_PROC]] n2m -o [N_PROC] ...
+Convert .res file(s) for a different domain decomposition.
+
+Options:
+  IN_FILE             input filename
   -o OUT_NUM          output number of files
-  -v VERB             read/save_solution verbosity level: 0,1,2
-  IN_FILE             base input filename (without .res extension)
   OUT_FILE            base output filename (without .res extension)
-Example:
-  NtoMonP -o 3 in out
-    produce files out.p0.res, out.p1.res, out.p2.res from single \
-    input file in.res
-  NtoMonP -i 2 -o 3 in out
-    produce files out.p0.res, out.p1.res, out.p2.res
-    from two input files in.p0.res, in.p1.res
+
+  -h --help -?        show this message
+  -d METH             output domain decomposition method (default 0)
+  -v VERB             read/save_solution verbosity level (default 0)
+
+Examples:
+  n2m -o 3 results/case.000.res out.000
+    produce files out.000.p0.res, out.000.p1.res, out.000.p2.res
+    from single input file results/case.000.res
+
+  n2m -o 3 results/case.000.p0.res out.000
+    produce files out.000.p0.res, out.000.p1.res, out.000.p2.res
+    from input files results/case.000.p0.res, ...p1.res, etc.
+
+Warnings:
+ In parallel runs, make sure that the number of processors is equal
+ to the number of output files. Otherwise, the code is erroneous.
+ Each processor expects to write single output file in parallel run.
+
 \end{verbatim}
 
 
 \subsection{Compilation, Execution and Visualization}
+\label{subsec:p:compile}
 Compilation of the parallel version of the code is quite similar to that of
 the single processor (\ref{subsec:compile}). First of all, MPI library has
 to be installed and the corresponding paths are to be defined in machine
@@ -103,6 +125,10 @@ has to be compiled (similarly to the main code compilation, use \verb|db_tree|
 database and define \verb|MP|)
 and executed in parallel (by using \verb|mpirun| script). Check res2vis complete
 manual for details(\ref{subsec:res2vis}).
+
+If the data from all the processors can fit into the memory for a single processor run,
+the MATLAB script \verb|showme3D.m| could also be used to visualize the data.
+Check the script manual for details (\ref{subsec:matlab}).
 
 
 
@@ -179,10 +205,12 @@ Current settings are given in the table (\ref{domain_meth_table}).
 	\hline
 	domain\_meth	&	decomposition is based on \dots	\\
 	\hline
-	0	& prime multipliers of number of processors \\
+	0	& (default) prime multipliers of number of processors \\
 	1	& recursive $\sqrt[d]{N}$ method \\
 	10	& tree number \\
 	11	& tree number as if the boundaries are excluded \\
+	-1	& (during restart or in postprocessing only) \\
+		& read domain decomposition from the restart file \\
 	\hline
 \end{tabular}
 \caption[]{The values of 'domain\_meth' parameter to define the domain decomposition method.}

@@ -50,7 +50,7 @@ END MODULE util_vars
 MODULE field
   USE precision
   PUBLIC
-  REAL (pr), DIMENSION (:,:), ALLOCATABLE ::  u, u_ex, f
+  REAL (pr), DIMENSION (:,:), ALLOCATABLE, TARGET ::  u, u_ex, f
 END MODULE field
 
 !Oleg: this moduleneeds to be broken and uncommon parts ned to be moved to casefile

@@ -950,7 +950,7 @@ CONTAINS
 
 #ifdef DEBUG_GMRES
     PRINT *, 'gmres 0: MIN/MAX(psi)=',MINVAL(psi),MAXVAL(psi)
-    PRINT *,'ne_local=',ne_local,'iclip=',iclip,'clip=',clip
+    PRINT *,'nlocal=',nlocal,'ne_local=',ne_local,'iclip=',iclip,'clip=',clip
 #endif
 
     DO ie=1, ne_local
@@ -1009,7 +1009,7 @@ CONTAINS
 
     res = ( b_loc - Lulocal (jlev, psi, nlocal, ne_local, meth) ) / Lulocal_diag_tmp
 
-	PRINT *, 'res:', MINVAL(res), MAXVAL(res), MINVAL(ABS(res)), MAXVAL(ABS(res))
+	IF (debug_level > 0) PRINT *, 'res:', MINVAL(res), MAXVAL(res), MINVAL(ABS(res)), MAXVAL(ABS(res))
 
 
 #ifdef DEBUG_GMRES

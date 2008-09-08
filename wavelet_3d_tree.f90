@@ -49,6 +49,7 @@ MODULE wlt_trns_mod
        c_wlt_trns_mask, &
        get_indices_by_coordinate,&
        init_DB, &
+       pre_init_DB, &                   ! set the tree and the domain decomposition
        mdl_filt_EPSplus, &
        release_memory_DB, &
        update_db_from_u, &
@@ -1133,11 +1134,11 @@ CONTAINS
 !!$    IF( BTEST(debug_level,0) ) CALL count_DB( OUTPUT=.FALSE. )
     
     
-    IF( BTEST(debug_level,2) ) THEN
-       OPEN (UNIT=DU2, FILE='debug.short_adapt_grid'//par_rank_str,POSITION='APPEND')
-       CALL count_DB (MAXLIST=list_gho, FILE=DU2)
-       CLOSE (DU2)
-    END IF
+!!$    IF( BTEST(debug_level,2) ) THEN
+!!$       OPEN (UNIT=DU2, FILE='debug.short_adapt_grid'//par_rank_str,POSITION='APPEND')
+!!$       CALL count_DB (MAXLIST=list_gho, FILE=DU2)
+!!$       CLOSE (DU2)
+!!$    END IF
     
 
 
@@ -1149,7 +1150,18 @@ CONTAINS
   END SUBROUTINE adapt_grid
 
 
+  !--------------------------------------------------------------------------------
+  ! set the tree and the domain decomposition
+  SUBROUTINE pre_init_DB
+    USE user_case_db            ! max_dim, n_var_db
+    USE db_tree                 ! init_DB_tree_aux
+    
+    CALL init_DB_tree_aux( n_var_db ) !use max_dim in the future
+    
+  END SUBROUTINE pre_init_DB
 
+  
+  !--------------------------------------------------------------------------------
   !
   ! Initialize new Field data base
   !
@@ -1207,7 +1219,7 @@ CONTAINS
        jmn = j_mn_init
     END IF
     
-    CALL init_DB_tree( n_var_db ) !use max_dim in the future
+    CALL setup_lh_bounds_DB
 
     CALL initialize_additional_nodes
 
@@ -1393,7 +1405,9 @@ CONTAINS
     
     
     IF(n_var_exact > 0) THEN
-       IF( ALLOCATED(u_ex).AND.(SIZE(u_ex,DIM=1).LT.nwlt_local.OR.SIZE(u_ex,DIM=1).GT.ISHFT(nwlt_local,1)) ) DEALLOCATE (u_ex)
+       IF( ALLOCATED(u_ex) ) THEN
+          IF ( SIZE(u_ex,DIM=1).LT.nwlt_local.OR.SIZE(u_ex,DIM=1).GT.ISHFT(nwlt_local,1) ) DEALLOCATE (u_ex)
+       END IF
        IF( .NOT.ALLOCATED(u_ex) ) ALLOCATE( u_ex(1:nwlt_local,1:n_var_exact) )
        u_ex = 0.0_pr
     END IF
@@ -1509,7 +1523,7 @@ CONTAINS
   SUBROUTINE indices_tree (nwlt_old_l, nwlt_l, new_grid, j_lev_old, j_lev_a, j_mn_local, j_mx_local, ireg)
     USE precision
     USE sizes             ! nwlt
-    USE wlt_vars          ! dim
+    USE wlt_vars          ! dim,n nxyz
     USE user_case_db      ! max_dim, n_var_db
     USE util_vars
     USE share_consts
@@ -1562,7 +1576,7 @@ CONTAINS
           DO wlt_type = MIN(j-1,1),2**dim-1
              DO face_type = 0, 3**dim - 1
                 DO j_df = j, j_lev
-                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                       i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i             ! nwlt index of the node
                       ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz         ! 1D coordinate of the node
                       ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
@@ -1669,7 +1683,7 @@ CONTAINS
                 DO WHILE (is_ok(c_pointer))
 #ifdef TREE_NODE_POINTER_STYLE_C
                    nwlt_l = nwlt_l + 1
-                   IF (ireg.NE.-1) CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt_l ) ! setting indx for inverse mapping
+                   IF (ireg.NE.-1)CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt_l ) ! setting indx for inverse mapping
                    CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                    c_pointer = c_pointer1
 #elif defined TREE_NODE_POINTER_STYLE_F
@@ -1698,12 +1712,12 @@ CONTAINS
                       DO WHILE (is_ok(c_pointer))
 #ifdef TREE_NODE_POINTER_STYLE_C
                          nwlt_l = nwlt_l + 1
-                         IF (ireg.NE.-1) CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt_l ) ! setting indx for inverse mapping
+                         IF (ireg.NE.-1) CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt_l )
                          CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                          c_pointer = c_pointer1
 #elif defined TREE_NODE_POINTER_STYLE_F
                          nwlt_l = nwlt_l + 1
-                         IF (ireg.NE.-1) c_pointer%ival( nvarI_nwlt ) = nwlt_l  ! setting indx for inverse mapping
+                         IF (ireg.NE.-1) c_pointer%ival( nvarI_nwlt ) = nwlt_l
                          CALL DB_get_next_type_level_node (c_pointer)
 #endif
                       END DO
@@ -2015,6 +2029,7 @@ CONTAINS
     USE db_tree 
     USE wlt_trns_vars             ! indx_DB
     USE parallel
+!!$    USE field ! --------- DEBUG
     IMPLICIT NONE
 
     INTEGER :: i, j, k, m, idim
@@ -2096,6 +2111,8 @@ CONTAINS
 !!$    END DO
 !!$    WRITE (DU,'("=======================================================")')
 !!$#endif
+
+!!$    CALL debug_print_u( u, nwlt, 1)
 
     !=============================================================================================
     IF( Weights_Meth ==   0  ) THEN ! # Weights_Meth, 0: dA=area/nwlt, 1: normal
@@ -2563,8 +2580,11 @@ CONTAINS
                    iwlt = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
                    ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz                       ! j_lev
                    ixyz(1:dim) = (INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1)))*2**(j_mx-j_lev)  ! j_mx
-                   WRITE (*, '("ii=",I4"[",'//CHAR(ICHAR('0')+dim)//'I5"], u=",'//CHAR(ICHAR('0')+n_var)//'E21.14)') &
-                        ii, ixyz(1:dim), u(iwlt,1:n_var)
+                   WRITE (*, '(", ixyz=",I4"[",'//CHAR(ICHAR('0')+dim)//'I5"], u(",I4,")=",'//CHAR(ICHAR('0')+n_var)//'E21.14,", s/l/rl=",3I5)') &
+                        ii, ixyz(1:dim), iwlt, u(iwlt,1:n_var), &
+                        indx_DB(j_df,wlt_type,face_type,j)%shift,&
+                        indx_DB(j_df,wlt_type,face_type,j)%length, &
+                        indx_DB(j_df,wlt_type,face_type,j)%real_length
                 END DO
              END DO
           END DO
