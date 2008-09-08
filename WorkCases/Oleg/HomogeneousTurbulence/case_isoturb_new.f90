@@ -576,7 +576,7 @@ CONTAINS
        !
 	   ! Modify appropriate values
        ! 
-       !u(:,n_var_pressure) = 1.0_pr
+       !u(:,n_var_pressure) = 0.0_pr
     ELSE !initialization from random field
        CALL randspecU(iter)
        u(:,n_var_pressure) = 0.0_pr

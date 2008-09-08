@@ -125,7 +125,7 @@ Pra = 1.0000000e+00       #  Pra: Prandtl Number
 Sc = 1.0000000e+03       #  Sc: Schmidt Number
 Fr = 1.0000000e+00       #  Fr: Froude Number
 Ma = 1.0000000e-01
-At = 2.5000000e-01
+At = 5.0000000e-01
 gamm = 1.4000000e+00, 1.4000000e+00
 rhobar = 1.0000000e+00
 KE = 5.0000000e-01 
@@ -165,7 +165,9 @@ Amp = 0.0 #2.00000e-01  # Amp: initial amplitude for sine wave
 Dfac = 1.00000e-01  # Dfac: fraction to apply to diffusion dt in IC
 doicdiff = F        # doicdiff: T to diffuse IC, F to use TANH
 icdelta = 1.00000e-02  #icdelta: delta to be used in IC inside TANH
-useLinsolve = F    # useLinsolve: T to use my_hydropress in IC, F to use analytic approximation
+icerfdelta = 5.00000e-02  #icerfdelta: delta to be used in IC inside DERF
+useLinsolve = T    # useLinsolve: T to use my_hydropress in IC, F to use analytic approximation
+usetanh = F   # usetanh: T to use tanh for interface in IC, F to use erf
 mytol = 1.000000e-08  # mytol: tolerance used in my PDEs solved with Linsolve
 
 

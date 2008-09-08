@@ -144,7 +144,7 @@ klo = 3.0   # klo:  low wavenumber for top hat double-delta PDF spectrum
 khi = 5.0   # khi: high wavenumber for top hat double-delta PDF spectrum
 ERAT = 0.0  # ERAT: ratio of solenoidal velocity to dilatational velocity
 
-ReEta = F # ReEta: T to use Re such that eta/deltaxyz < 1 is satified, F to use input Re
+ReEta = T # ReEta: T to use Re such that eta/deltaxyz < 1 is satified, F to use input Re
 deletarat = 0.900000e+00 #deletarat: deltaxyz/eta used for setting Re
 ReEtaIters = 1   #ReEtaIters: number of iterations in IC for setting Re, 1 typically works, if dozeroord=T, ReEtaIters=F
 ReMeth = -4 #ReMeth: what to base delta xyz on - 1=j_lev, 2=j_IC, 3=j_IC+1, 4=j_max; negative to switch to j_lev after IC

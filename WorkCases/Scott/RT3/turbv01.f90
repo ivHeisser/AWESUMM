@@ -2,6 +2,15 @@ MODULE random_spectra_init
   USE debug_vars
   USE read_netcdf_mod
   USE precision
+  USE pde
+  USE share_consts
+  USE fft_module
+  USE ch_resolution
+  USE spectra_module
+  USE wlt_trns_mod
+  USE wlt_trns_util_mod
+  USE util_mod
+  USE sizes
   IMPLICIT NONE
 
   REAL(pr) :: Ma,miin,peakchange,DIFFthresh, kpk, klo, khi, ERAT
@@ -25,17 +34,6 @@ MODULE random_spectra_init
 
 
   SUBROUTINE randspecUXcomp(Nxyz_init,Lxyz_init,KMAX,iter,u,nlocal,ieq,pdel,Rrat,Yin)
-
-  USE pde
-  USE share_consts
-  USE fft_module
-  USE ch_resolution
-  USE spectra_module
-  USE wlt_trns_mod
-  USE wlt_trns_util_mod
-  USE util_mod
-  USE sizes
-
 
   IMPLICIT NONE
   INTEGER :: i, j, k, knum, num, m, myindi, myindj, myindk, curp, endp, bp, bpm, totpts, checkpts
@@ -1424,18 +1422,6 @@ MODULE random_spectra_init
 
   SUBROUTINE randspecUY(Nxyz_init,Lxyz_init,KMAX,iter,u,nlocal,ieq,pdel,Rrat)
 
-!  USE PRECISION
-  USE pde
-  USE share_consts
-  USE fft_module
-  USE ch_resolution
-  USE spectra_module
-  USE wlt_trns_mod
-  USE wlt_trns_util_mod
-  USE util_mod
-  USE sizes
-
-
   IMPLICIT NONE
   INTEGER :: i, j, k, knum, num, m, myindi, myindj, curp, endp, bp, bpm, totpts, checkpts 
   INTEGER, INTENT (IN), DIMENSION (3)  :: Nxyz_init
@@ -1969,18 +1955,6 @@ PRINT *, 'Xi =   ',tempp(1:3)
 
 
   SUBROUTINE randspecUrhoY(Nxyz_init,Lxyz_init,KMAX,iter,u,nlocal,ieq,pdel,Rrat)
-
-!  USE PRECISION
-  USE pde
-  USE share_consts
-  USE fft_module
-  USE ch_resolution
-  USE spectra_module
-  USE wlt_trns_mod
-  USE wlt_trns_util_mod
-  USE util_mod
-  USE sizes
-
 
   IMPLICIT NONE
   INTEGER :: i, j, k, knum, num, m, myindi, myindj, bigi , myiter, curp, endp, bp, bpm, totpts, checkpts
@@ -2577,18 +2551,6 @@ PRINT *, 'Xi =   ',tempp(1:3)
 
   SUBROUTINE randspecUrho(Nxyz_init,Lxyz_init,KMAX,iter,u,nlocal,ieq,pdel,Rrat)
 
-!  USE PRECISION
-  USE pde
-  USE share_consts
-  USE fft_module
-  USE ch_resolution
-  USE spectra_module
-  USE wlt_trns_mod
-  USE wlt_trns_util_mod
-  USE util_mod
-  USE sizes
-
-
   IMPLICIT NONE
   INTEGER :: i, j, k, knum, num, m, myindi, myindj , curp, endp, bp, bpm, totpts, checkpts
   INTEGER, INTENT (IN), DIMENSION (3)  :: Nxyz_init
@@ -3106,18 +3068,6 @@ PRINT *, 'Xi =   ',tempp(1:3)
 
   SUBROUTINE randspecf(Nxyz_init,Lxyz_init,KMAX,iter,u,nlocal,Nseq,alph,mpow,endDiffT,tsteps,mindelt,uu)
 
-  USE PRECISION
-  USE pde
-  USE share_consts
-  USE fft_module
-  USE ch_resolution
-  USE spectra_module
-  USE wlt_trns_mod
-  USE wlt_trns_util_mod
-  USE util_mod
-  USE sizes
-
-
   IMPLICIT NONE
   INTEGER :: i, j, k, knum, num, m, curp, endp, bp, bpm, totpts, checkpts
   INTEGER, INTENT (IN), DIMENSION (3)  :: Nxyz_init
@@ -3409,6 +3359,37 @@ END DO
   END IF
 
   END SUBROUTINE randspecf
+
+  SUBROUTINE myderv(myu,mykw,myindk,myNxyz,mydu,hatin,hatout)
+
+  IMPLICIT NONE
+  INTEGER :: i, j, k, knum
+  INTEGER, INTENT (IN)  :: myindk, myNxyz(:), hatin, hatout
+  REAL (pr), INTENT(IN) :: mykw(:,:)
+  REAL (pr), INTENT(INOUT) :: myu(:,:,:)
+  REAL (pr), INTENT(OUT) :: mydu(1:myNxyz(1)+2,1:myNxyz(2)+1,1:myNxyz(3)+1)
+  REAL (pr) :: const
+ 
+  IF (hatin.eq.0)  CALL rtoft(myu)
+     DO k=1,myNxyz(3)
+        DO j=1,myNxyz(2)
+           DO i=1,myNxyz(1)/2+1
+              IF (myindk==1) THEN
+                 knum=2*i-1
+              ELSE IF (myindk==2) THEN
+                 knum=j
+              ELSE
+                 knum=k
+              END IF
+              mydu(2*i-1,j,k)=-myu(2*i,j,k  )*mykw(myindk,knum) 
+              mydu(2*i,j,k  )= myu(2*i-1,j,k)*mykw(myindk,knum)
+           END DO
+        END DO 
+     END DO
+  IF (hatin.eq.0)  CALL ftort(myu)
+  IF (hatout.eq.0) CALL ftort(mydu) 
+
+  END SUBROUTINE myderv
 
 END MODULE random_spectra_init
 

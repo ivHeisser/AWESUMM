@@ -33,6 +33,8 @@ MODULE user_case
 
   REAL(pr) :: Re, Fr, Re_gh, del_fd
   INTEGER, PARAMETER :: ie_pressure = 1, ie_W = 2, ne_vertical = 2
+  REAL (pr), DIMENSION (:), ALLOCATABLE :: G
+
 CONTAINS
 
   !
@@ -257,10 +259,13 @@ CONTAINS
        ! 
        !u(:,n_var_pressure) = 1.0_pr
     ELSE !initialization from random field
-       u(:,1) = x(:,dim) - 0.2_pr*exp(-10.0_pr*x(:,1)**2) ! phi
+       u(:,n_var_phi) = x(:,dim) - 0.2_pr*exp(-10.0_pr*x(:,1)**2) ! phi
        DO ie = 2,dim
           u(:,ie) = 1.0E-10_pr !velocity V(:.1:dim-1)
        END DO
+       CALL user_additional_vars( t_local, 0 )
+       u(:,n_var_phi) = G*u(:,n_var_phi)+(1.0_pr-G)*SIGN(1.0_pr,u(:,n_var_phi))
+
     END IF
 
   END SUBROUTINE user_initial_conditions
@@ -611,16 +616,18 @@ CONTAINS
     REAL (pr), DIMENSION (ng), INTENT(IN) :: p
     REAL (pr), DIMENSION (n) :: user_rhs
 
-    INTEGER :: ie, ie1, shift, i
-    INTEGER, PARAMETER :: meth=1
-    REAL (pr), DIMENSION (dim+1,ng,dim) :: du, d2u
+    INTEGER :: ie, ie1, shift, i, idim
+    INTEGER :: meth_central, meth_backward, meth_forward 
+    REAL (pr), DIMENSION (dim+1,ng,dim) :: du, d2u, du_dummy
     REAL (pr), DIMENSION (ng,dim+2)     :: V
-    REAL (pr), DIMENSION (ng) :: G, Msk  
+    REAL (pr), DIMENSION (ng) :: Msk  
     
 
+    meth_central  = HIGH_ORDER + BIASING_NONE
+    meth_backward = HIGH_ORDER + BIASING_BACKWARD
+    meth_forward  = HIGH_ORDER + BIASING_FORWARD
    !just for testing:
 
-   G = 1.0_pr
    WHERE(u_integrated(:,n_var_phi) <= 0.0_pr)
       Msk = 1.0_pr
    ELSEWHERE
@@ -642,23 +649,36 @@ CONTAINS
  
    user_rhs = 0.0_pr
 
-    DO ie = 1, dim
-       shift=(ie-1)*ng
-       DO ie1 = 1,dim
-          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - V(:,ie1)*du(ie,:,ie1) 
-       END DO
-    END DO
-    !adding pressure gradient starting from 2nd equation for u
-    DO ie = 1, dim-1 
-       shift=ie*ng 
-       user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - du(dim+1,:,ie) 
-    END DO
-    DO ie = 1, dim !diffusion in phi for now
-       shift=(ie-1)*ng
-       user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + SUM(d2u(ie,:,:),2)/Re 
-    END DO
+   DO ie = 1, dim
+      shift=(ie-1)*ng
+      DO ie1 = 1,dim
+         user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - V(:,ie1)*du(ie,:,ie1) 
+      END DO
+   END DO
+   !adding pressure gradient starting from 2nd equation for u
+   DO ie = 1, dim-1 
+      shift=ie*ng 
+      user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - du(dim+1,:,ie) 
+   END DO
+   
 
-    IF(sgsmodel /= 0) CALL SGS_rhs (user_rhs, u_integrated, du, d2u)
+   !div(grad)
+   CALL c_diff_fast (u(:,1:ne), du(1:ne,:,1:dim), d2u(1:ne,:,1:dim), j_lev, ng, meth_backward, 10, ne, 1, ne)
+   
+   DO ie = 1, ne !no diffusion in phi for now
+      shift=(ie-1)*ng
+      !--- Internal points
+      CALL c_diff_fast(du(ie,1:ng,1:dim), d2u(1:dim, 1:ng, 1:dim), du_dummy(1:dim, 1:ng, 1:dim), &
+           j_lev, ng, meth_forward, 10, dim, 1, dim )
+      DO idim = 1,dim
+         user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + &
+               d2u(idim ,1:ng, idim)/Re
+      END DO
+   END DO
+     
+   user_rhs(1:ng) = user_rhs(1:ng)*G
+   
+   IF(sgsmodel /= 0) CALL SGS_rhs (user_rhs, u_integrated, du, d2u)
 
   END FUNCTION user_rhs
 
@@ -677,12 +697,14 @@ CONTAINS
     INTEGER :: ie, ie1, shift
     REAL (pr), DIMENSION (dim+1,ng,dim) :: du, d2u, du_prev
     REAL (pr), DIMENSION (ng,dim+2)     :: V, V_prev
-    REAL (pr), DIMENSION (ng) :: G, Msk  
+    REAL (pr), DIMENSION (ng) :: Msk  
     
 
    !just for testing:
 
-    G = 1.0_pr
+!!$   G = 1.0_pr
+!!$    G = exp(-u_prev(:,n_var_phi)**2/del_fd**2)
+
     WHERE(u_prev(:,n_var_phi) <= 0.0_pr)
        Msk = 1.0_pr
     ELSEWHERE
@@ -753,10 +775,12 @@ CONTAINS
     REAL (pr), DIMENSION (dim+1,ng,dim) :: du_prev_timestep
     REAL (pr), DIMENSION (dim+1,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
     REAL (pr), DIMENSION (ng,dim+2)     :: V_prev
-    REAL (pr), DIMENSION (ng) :: G, Msk
+    REAL (pr), DIMENSION (ng) :: Msk
 
-   G = 1.0_pr
+    
    shift = (n_var_phi-1)*ng
+!!$   G = 1.0_pr
+!!$    G = exp(-u_prev_timestep(shift+1:shift+ng)**2/del_fd**2)
    WHERE( u_prev_timestep(shift+1:shift+ng) <= 0.0_pr)
       Msk = 1.0_pr
    ELSEWHERE
@@ -908,7 +932,18 @@ CONTAINS
     ELSEWHERE
        u(:,n_var_Msk) = 0.0_pr
     ENDWHERE
-     
+
+    IF(ALLOCATED(G) ) THEN
+       IF(SIZE(G) /= nwlt ) THEN
+          DEALLOCATE(G)
+          ALLOCATE(G(1:nwlt))
+       END IF
+    ELSE 
+       ALLOCATE(G(1:nwlt))
+    END IF
+ !!$   G = 1.0_pr
+   G = exp(-u(:,n_var_phi)**2/del_fd**2)
+
     CALL vert_integ (u(:,1:n_integrated), u(:,n_integrated+1:n_integrated+ne_vertical), u(:,n_var_Msk), nwlt, n_integrated, ne_vertical, HIGH_ORDER)
 
   END SUBROUTINE user_additional_vars
@@ -1100,8 +1135,8 @@ CONTAINS
     scl_u_local = MAXVAL(scl_global(n_integrated+1:n_integrated+ne_vert)) !scale of pressure increment based on dynamic pressure
 
     CALL Linsolve (u_vert, f_local, tol2, nlocal, ne_vert, clip, L_vert_integ, L_vert_integ_diag, SCL=scl_u_local(1)) !new with scaling 
-!   CALL gmres (j_lev, 100, nlocal, ne_local, HIGH_ORDER, clip, u_local(:,1), f_local(:,1), L_vert_integ, L_vert_integ_diag)
-!	CALL BiCGSTAB (j_lev, nlocal, ne_local, 100, HIGH_ORDER, clip, tol_gmres, u_local(:,1), f_local(:,1), L_vert_integ, L_vert_integ_diag, SCL=scl_u_local(1))
+!!$    CALL GMRES (j_lev, 10, nlocal, ne_local, HIGH_ORDER, clip, u_vert, f_local, L_vert_integ, L_vert_integ_diag)
+!!$    CALL BiCGSTAB (j_lev, nlocal, ne_local, 100, HIGH_ORDER, clip, tol2, u_vert, f_local, L_vert_integ, L_vert_integ_diag, SCL=scl_u_local(1))
 
  
   END SUBROUTINE vert_integ

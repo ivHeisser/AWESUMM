@@ -27,7 +27,7 @@ MODULE user_case
   REAL (pr), ALLOCATABLE, DIMENSION (:) ::  mu_in, kk_in, cp_in, MW_in, gamm  
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: bD_in, gr_in
   INTEGER n_var_pressure  ! start of pressure in u array
-  REAL (pr) :: Re, Pra, Sc, Fr, Ru, At, rhobar, KE, MINeta, MAXeta,alphcoef,deletarat,myrat,icdelta
+  REAL (pr) :: Re, Pra, Sc, Fr, Ru, At, rhobar, KE, MINeta, MAXeta,alphcoef,deletarat,myrat,icdelta,icerfdelta
   INTEGER :: Nspec, initmeth, rndsd1, rndsd2, ReEtaIters, ReMeth
   INTEGER :: nden, neng, nprs
   INTEGER, ALLOCATABLE :: nvel(:),nspc(:) 
@@ -35,7 +35,7 @@ MODULE user_case
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
   LOGICAL :: GRAV, doicdiff 
-  LOGICAL :: myFILT,Drhsdefault,oddball,ReEta, useLinsolve
+  LOGICAL :: myFILT,Drhsdefault,oddball,ReEta, useLinsolve, usetanh
   LOGICAL :: mystart = .TRUE.
 
 CONTAINS
@@ -242,7 +242,7 @@ CONTAINS
    ! 
    ! User defined variables
    !
-    REAL (pr) :: cp, R,gamm0, useme, diffdt, difft, curt,initdiff,myy
+    REAL (pr) :: cp, R,gamm0, zdiff, mygr, diffdt, difft, curt,initdiff,myy
     REAL (pr), DIMENSION (dim) :: Lxyz
     REAL (pr), SAVE :: Rbar, Pnot, Rnot, Ynot, cpnot
     REAL (pr), DIMENSION (dim) :: delxyz
@@ -286,9 +286,15 @@ CONTAINS
         PRINT *, '********AFTER INITIALIZATION DIFFUSION*******'
         WRITE(*,'("diff dt=",E12.5,"  stop t=",E12.5,"  actual t=",E12.5,"  Nt=",I5,"  actual Nt=",I5)') diffdt, difft, curt, Nt, tstp
      ELSE
-        DO i=1,nlocal
-           u(i,nspc(1))=peakchange+(1.0_pr-2.0_pr*peakchange)*(TANH((x(i,2)-Lxyz(2)/2.0_pr-Amp*DCOS(x(i,1)*2.0_pr*pi/Lxyz(1)))/icdelta)+1.0_pr)/2.0_pr
-        END DO
+        IF (usetanh) THEN
+           DO i=1,nlocal
+              u(i,nspc(1))=peakchange+(1.0_pr-2.0_pr*peakchange)*(TANH((x(i,2)-Lxyz(2)/2.0_pr-Amp*DCOS(x(i,1)*2.0_pr*pi/Lxyz(1)))/icdelta)+1.0_pr)/2.0_pr
+           END DO
+        ELSE
+           DO i=1,nlocal
+              u(i,nspc(1))=(1.0_pr+(1.0_pr-2.0_pr*peakchange)*DERF((x(i,2)-  (Lxyz(2)/2.0_pr+Amp*DCOS(x(i,1)*2.0_pr*pi/Lxyz(1)))  )/icerfdelta))/2.0_pr
+           END DO
+        END IF
      END IF
 
      u(:,nspc(1))=1.0_pr/(1.0_pr-MW_in(2)/MW_in(1)*(1.0_pr-1.0_pr/u(:,nspc(1)))) !Y from X 
@@ -332,7 +338,20 @@ CONTAINS
      IF (useLinsolve) THEN
         CALL my_hydropress(u(:,nspc(1):nspc(Nspec-1)),u(:,nden),nlocal) !rho
      ELSE
-        u(:,nden)=DEXP(u(:,nden))/u(:,nvel(1)) !rho
+        IF (usetanh) THEN
+           u(:,nden)=DEXP(u(:,nden))/u(:,nvel(1)) !rho
+        ELSE
+           DO i=1,nlocal
+              zdiff=x(i,2)-(Lxyz(2)/2.0_pr+Amp*DCOS(x(i,1)*2.0_pr*pi/Lxyz(1)))
+              mygr=0.0_pr
+              DO l=1,Nspec-1
+                 mygr=mygr+gr_in(Nspec+l)*u(i,nspc(l))
+              END DO
+              mygr=mygr+gr_in(2*Nspec)*(1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1))))
+              u(i,nden)=Pnot/Tconst/u(i,nvel(1))*      &
+                 DEXP(-mygr/Fr**2/Tconst*(zdiff+At*(1.0_pr-2.0_pr*peakchange)*(zdiff/icerfdelta*DERF(zdiff/icerfdelta)+(DEXP(-(zdiff/icerfdelta)**2)-1.0_pr)/SQRT(pi))))
+           END DO
+        END IF 
      END IF 
 
      u(:,nprs) = u(:,nden)*u(:,nvel(1))*Tconst !P=rho*R*T
@@ -1411,6 +1430,7 @@ CONTAINS
     call input_real ('Ptop',Ptop,'stop', 'Ptop: Initial top wall pressure')
     call input_real ('mytol',mytol,'stop', 'mytol: tolerance used in my PDEs solved with Linsolve')
     call input_real ('icdelta',icdelta,'stop', 'icdelta: delta to be used in IC inside TANH')
+    call input_real ('icerfdelta',icerfdelta,'stop', 'icerfdelta: delta to be used in IC inside DERF')
 
     call input_integer ('initmeth',initmeth,'stop','  initmeth: symmetric initialization method')
     call input_integer ('rndsd1',rndsd1,'stop','  rndsd1: random seed 1')
@@ -1429,6 +1449,7 @@ CONTAINS
     call input_logical ('GRAV',GRAV,'stop', 'GRAV: T to include body force terms, F to ingore them')
     call input_logical ('doicdiff',doicdiff,'stop', 'doicdiff: T to diffuse IC, F to use TANH')
     call input_logical ('useLinsolve',useLinsolve,'stop', 'useLinsolve: T to use my_hydropress in IC, F to use analytic approximation')
+    call input_logical ('usetanh',usetanh,'stop', 'usetanh: T to use tanh for interface in IC, F to use erf')
 
     IF (same_filename) THEN
        stat_filebase='stats/'//file_gen(1:LEN_TRIM(file_gen)-1)
