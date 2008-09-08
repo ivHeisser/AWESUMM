@@ -97,21 +97,6 @@ PROGRAM res2vis
         tmp = TRIM( TRIM(input_file_name)//file_num_str//TRIM(par_rank_str) )
      END IF
      
-!!$     PRINT *, 'stations=',begin_station_num, end_station_num, step_station_num
-!!$     PRINT *, 'IN =', TRIM(IC_filename)
-!!$     PRINT *, 'OUT=', TRIM(tmp)
-
-     
-!!$     ! read all but U and INDX_DB to enable domain re-decomposition
-!!$     ! (same parameters are set in aux_0)
-!!$     IF (par_size.GT.1 ) THEN
-!!$        CALL read_solution_dim( IC_filename, VERBLEVEL=verb_read, &
-!!$             EXACT=.TRUE., IGNOREINIT = .TRUE., PARTREAD=3 )
-!!$        domain_meth = 10 !test re-decomposition
-!!$        j_tree_root = j_mn
-!!$        CALL pre_init_DB
-!!$        IF (domain_meth.NE.-1) do_append = .TRUE.
-!!$     END IF
      
 
      CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_TRUE, VERBLEVEL=verb_read, &

@@ -1193,7 +1193,7 @@ CONTAINS
     INTEGER, ALLOCATABLE :: num_per_proc(:)          ! number of trees per processor
     INTEGER :: i_pt(0:dim), zave, zmin, zmax, &      ! verb mode counters
          t_coord(1:dim), t_max_coord(1:dim),  &      !
-         ddec(dim), field, do_meth
+         ddec(dim), field, do_meth, xlen, ii
     
     do_verb = .FALSE.
     IF (PRESENT(VERB)) do_verb = VERB
@@ -1286,9 +1286,21 @@ CONTAINS
     ! ---------------------------------------------------------------------------
     ! ---------------------------------------------------------------------------
 
-
     ! print decomposition statistics
-    IF (do_verb.OR..TRUE.) THEN
+    IF (do_verb) THEN
+       xlen = mxyz(1)*2**(j_tree_root-1) + 1 - prd(1) ! length in x-direstion
+       ii = 0
+       field = CEILING( LOG(REAL(par_size+1,pr))/LOG(10.0_pr) ) + 1
+       WRITE (*,'(" +-> X")')
+       WRITE (*,'(" | proc_to_tree:")')
+       WRITE (*,'(" Y")')
+       DO WHILE(ii.LT.number_of_trees)
+          ii = ii + 1
+          WRITE (*,'(I'//CHAR(ICHAR('0')+field)//')', ADVANCE='NO') par_proc_tree(ii)
+          IF (MOD(ii,xlen).EQ.0) WRITE (*,'(" ")')
+       END DO
+       
+       
        ! count number of trees per processor
        ALLOCATE( num_per_proc(0:par_size-1) )
        num_per_proc(0:par_size-1) = 0
@@ -1374,7 +1386,7 @@ CONTAINS
     LOGICAL, INTENT(IN) :: do_verb
     INTEGER, OPTIONAL, INTENT(IN) :: ddec(1:dim)
     INTEGER, INTENT(INOUT) :: proc_to_tree(proc_to_tree_len)
-    INTEGER :: bin_limits(dim*2), i, ii, iii, xlen, field
+    INTEGER :: bin_limits(dim*2), i, ii, iii
     
     ! test if some dimension are dividable and reset domain_split() if necessary
     IF (par_size.GT.1.AND.ALL(domain_split(1:dim).EQ.0)) THEN
@@ -1417,20 +1429,6 @@ CONTAINS
        ! this is pow(1/dim) method
        CALL parallel_subdivide_bin( dim, 0, par_size-1, bin_limits, proc_to_tree_len, proc_to_tree) !, VERB=do_verb )
        
-    END IF
-
-    IF (do_verb) THEN
-       xlen = mxyz(1)*2**(j_tree_root-1) + 1 - prd(1) ! length in x-direstion
-       ii = 0
-       field = CEILING( LOG(REAL(par_size+1,pr))/LOG(10.0_pr) ) + 1
-       WRITE (*,'(" +-> X")')
-       WRITE (*,'(" | proc_to_tree:")')
-       WRITE (*,'(" Y")')
-       DO WHILE(ii.LT.proc_to_tree_len)
-          ii = ii + 1
-          WRITE (*,'(I'//CHAR(ICHAR('0')+field)//')', ADVANCE='NO') proc_to_tree(ii)
-          IF (MOD(ii,xlen).EQ.0) WRITE (*,'(" ")')
-       END DO
     END IF
 
   END SUBROUTINE parallel_domain_decompose_2

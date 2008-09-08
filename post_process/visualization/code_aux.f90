@@ -652,8 +652,6 @@ CONTAINS
        WRITE (*,'("    multi-processor, files ...p0.res, ...p1.res, etc.")')
        WRITE (*,'("Parallel examples:")')
        WRITE (*,'("    Each processor reads one input and writes one output file.")')
-!!$       WRITE (*,'("    If the number of processors is different from the number of input files")')
-!!$       WRITE (*,'("    some domain re-decomposition may be performed, if -m <method> is provided.")')
        WRITE (*,'(" 1) Single timestep processing:")')
        WRITE (*,'("  mpirun -np 2 res2vis in.0001.p0.res out")')
        WRITE (*,'("    each processor write its own VTK file (out.p0.vtk, out.p1.vtk)")')
@@ -663,6 +661,11 @@ CONTAINS
        WRITE (*,'("    two processors write: in.0000.p0.vtk, in.0000.p0.vtk, in.0000.p1.vtk, in.0005.p1.vtk")')
        WRITE (*,'("    into ./results/ directory for each of the input file from the directory ./results/")')
        WRITE (*,'("    (in.0000.p0.res, in.0005.p0.res, in.0000.p1.res, in.0005.p1.res) ")')
+       WRITE (*,'("Warnings:")')
+       WRITE (*,'("    In parallel runs, make sure that the number of processors is equal")')
+       WRITE (*,'("    to the number of input files. Otherwise, the code is erroneous.")')
+       WRITE (*,'("    Each processor expects one input file during a parallel run.")')
+
     END IF
     CALL parallel_finalize
     STOP 1

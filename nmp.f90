@@ -33,63 +33,71 @@ PROGRAM NMP
   TYPE (indx_type_DB), ALLOCATABLE, DIMENSION(:,:,:,:) :: indx_DB_tmp
   REAL(pr), ALLOCATABLE :: u_tmp(:,:)
   INTEGER :: nwlt_tmp, length
-
+  
   INTEGER   :: out_num, i, iargc,           &
        j, wlt_type, face_type, j_df, k,     &
-       ii
+       ii, out_num_counter
   INTEGER, ALLOCATABLE :: i_p(:), i_pt(:), ixyz(:)
   
   INTEGER, PARAMETER :: MAXLEN = 512                         ! maximum length of command line argument
-  CHARACTER(LEN=MAXLEN) :: input_base_name, &                ! file names
+  CHARACTER(LEN=MAXLEN) :: input_file, &                     ! file names
        output_base_name, tmp_name
-  INTEGER :: in_proc_num, out_proc_num,                    & ! number of in/out files
+  INTEGER :: out_proc_num,                                 & ! number of output files
        itmp,                                               & ! temporal variable
-       verb_level                                            ! 0,1,2 - read/save solution verbouse level
+       verb_level,                                         & ! 0,1,2 - read/save solution verbouse level
+       d_meth,                                             & ! domain decomposition method
+       mpi_par_size                                          ! actual par_size
   CHARACTER (LEN=par_LENSTR1) :: in_str, out_str, tmp_str    ! string representation
+  LOGICAL :: do_append                                       ! append .res files data
 
-  
   debug_level = 0 !15
-!!$  IC_restart = .FALSE. ! global, it is used directly in new read_solution_aux...
-!!$  !                    !  in old read_solution it has to be passed as an argument
-
   
   CALL parallel_init
+  mpi_par_size = par_size
 
   ! Read command line arguments
   IF( iargc() < 1 ) THEN
      CALL usage_nmp
   ELSE
-     CALL read_file_type_nmp (input_base_name, output_base_name, in_proc_num, out_proc_num, verb_level)
-     IF ((in_proc_num.NE.1).OR.(par_size.NE.1)) THEN
-        PRINT *, 'input number of files > 1 is not supported yet'
-        CALL parallel_finalize; STOP 1
-     END IF
+     CALL read_file_type_nmp (input_file, output_base_name, out_proc_num, verb_level, do_append, d_meth)
   END IF
   
   
-  ! SINGLE PROCESSOR MODE
-  in_str = ''
-  IF (in_proc_num.GT.1) THEN
-     WRITE( tmp_str,'(I'//CHAR(ICHAR('0')+par_LENSTR1)//')') in_proc_num
-     in_str = '.p'//TRIM(ADJUSTL(tmp_str))
+!!$  WRITE (*,'(A,I2,5A,3(I2,X),L)') &
+!!$       'par_rank=', par_rank, ', input_file=',TRIM(input_file), ', output_base_name=', TRIM(output_base_name), &
+!!$       ', out_nproc/meth/verb/append=', out_proc_num, d_meth, verb_level, do_append
+  
+  
+  ! read all but U and INDX_DB to enable domain re-decomposition
+  ! (all the processors read the common part from the same file)
+  ! (in a single processor run we will read all the files anyway)
+  IC_filename = TRIM(input_file)
+  IF (mpi_par_size.GT.1 ) THEN
+     CALL read_solution_dim( IC_filename, VERBLEVEL=verb_level, &
+          EXACT=.TRUE., IGNOREINIT = .TRUE., PARTREAD=3 )
+     domain_meth = d_meth
+     j_tree_root = j_mn
+     CALL pre_init_DB
   END IF
   
-!!$  j_mx      = 0    ! must be zero so that in read_solution if it is still zero it will be
-!!$  !                ! set to j_mx_read (from .res file) for post processing code.
-  
-  ! read input file, the data to spread are in
+
+  ! read all the required input file(s) at the
+  ! current processor, the data to spread are in
   ! u(1:nwlt,1:n_var) and indx_DB()%p()%{i, ixyz}
-  CALL read_solution( scl, TRIM(input_base_name)//TRIM(in_str)//'.res', &
-       DO_READ_ALL_VARS_TRUE, VERBLEVEL=verb_level, EXACT=.TRUE., APPEND=.FALSE. )
+  CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_TRUE, VERBLEVEL=verb_level, &
+       EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=do_append, CLEAN_IC_DD=.FALSE. )
 
   
-  ! decompose domain for given number of processors: write par_proc_tree(:)
-  par_rank = 0
-  par_size = out_proc_num
-  j_tree_root = j_mn
-  CALL parallel_domain_decompose( VERB=(par_rank.EQ.0) )
+  ! decompose domain for a given number of processors: write par_proc_tree(:)
+  ! (in a parallel run the decomposition has been already performed)
+  ! (decomposition uses global par_size)
+  IF (mpi_par_size.EQ.1) THEN
+     par_size = out_proc_num
+     j_tree_root = j_mn
+     CALL parallel_domain_decompose( VERB=(par_rank.EQ.0.AND.verb_level.GT.0), METH=d_meth )
+  END IF
 
-  
+
   ! copy indx_DB() up to j_lev
   ALLOCATE( indx_DB_tmp(1:j_lev,0:2**dim-1,0:3**dim-1,1:j_lev) )
   DO j = 1, j_lev
@@ -145,7 +153,14 @@ PROGRAM NMP
   END DO
 
   
-  DO out_num = 0, out_proc_num-1
+  DO out_num_counter = 0, out_proc_num-1
+     
+     ! Multiprocessor n2m run assumes one OUTPUT file per processor,
+     ! single processor will run through all the outputs
+     out_num = out_num_counter
+     IF (mpi_par_size.GT.1) out_num = par_rank
+
+
      ! for each output file find local nwlt and arrange u() and indx_DB() for writing
      nwlt_tmp = 0
      DO j = 1, j_lev
@@ -194,11 +209,16 @@ PROGRAM NMP
 !!$     STOP
 
      ! save output file
+     ! Multiprocessor n2m run assumes one OUTPUT file per processor,
      out_str = ''
      WRITE( tmp_str,'(I'//CHAR(ICHAR('0')+par_LENSTR1)//')') out_num
      out_str = '.p'//TRIM(ADJUSTL(tmp_str))
      tmp_name = TRIM(output_base_name)//TRIM(out_str)//'.res'
      CALL save_solution (nwlt_tmp, n_var, scl, iwrite, VERB=verb_level, NAME=tmp_name, EXACT=.TRUE.)
+     
+     ! Multiprocessor n2m run assumes one OUTPUT file per processor,
+     ! single processor will run through all the outputs
+     IF (mpi_par_size.GT.1) EXIT
   END DO
   
   
