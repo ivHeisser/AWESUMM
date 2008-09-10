@@ -45,7 +45,6 @@ PROGRAM res2vis
        COORD_INTEGER, MAKE_TETRAHEDRA, &                !
        CGNS_OUTPUT, &
        SAVE_TREE, &                                     ! whether to keep initialization tree or not
-       EXPAND_DATA, &                                   ! whether to expand data to non-periodic grid
        ADD_LEVEL, &                                     ! add level as another integer
        ADD_DOMAIN, &                                    ! add domain as another integer
        debug, &
@@ -216,12 +215,9 @@ PROGRAM res2vis
      !   fifth argument: store function values (0) or iwlt number (1) inside visualization tree
      !   seventh argument: store level as integer, and
      !   eigth argument: store domain as integer - used in res2vis )
-     EXPAND_DATA = ANY(prd(1:dim).EQ.1)
-     IF ( (.NOT.SAVE_TREE) .OR. &
-          EXPAND_DATA      .OR. &
-          ADD_LEVEL        .OR. &
-          ADD_DOMAIN          ) &
-          CALL aux_1 ( n_var, prd, eps_max_level, db_j_max, 0, EXPAND_DATA, ADD_LEVEL, ADD_DOMAIN )
+     CALL aux_1 ( n_var, prd, eps_max_level, db_j_max, 0, &
+          SAVE_TREE, EXPAND_DATA=ANY(prd(1:dim).EQ.1), ADD_LEVEL=ADD_LEVEL, ADD_DOMAIN=ADD_DOMAIN )
+     
      
      ! clear the memory after READ SOLUTION
      ! ( last argument: store function values (0) or iwlt number (1) inside visualization tree

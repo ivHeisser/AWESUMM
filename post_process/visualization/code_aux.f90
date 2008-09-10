@@ -286,8 +286,8 @@ CONTAINS
   ! PUBLIC
   ! add all significant nodes and make the data non-periodic
   ! assumes that indx_DB has been initialized (through read_solution)
-  SUBROUTINE aux_1 (n_var, prd_old, eps_max_level, db_j_max, var_add_mode, EXPAND_DATA, &
-       ADD_LEVEL, ADD_DOMAIN)
+  SUBROUTINE aux_1 (n_var, prd_old, eps_max_level, db_j_max, var_add_mode, &
+       SAVE_TREE, EXPAND_DATA, ADD_LEVEL, ADD_DOMAIN)
     USE wlt_vars                  ! dim, j_lev
     USE sizes                     ! nwlt
     USE field                     ! u
@@ -302,7 +302,8 @@ CONTAINS
          eps_max_level, &                                             ! max level to use
          db_j_max, &                                                  ! j_max for the tree database
          var_add_mode                                                 ! 0 - add variables, 1 - index
-    LOGICAL, INTENT(IN) :: EXPAND_DATA                                ! make data non-periodic
+    LOGICAL, INTENT(IN) :: EXPAND_DATA,                             & ! make data non-periodic
+         SAVE_TREE                                                    ! if tree exists
     LOGICAL, INTENT(IN), OPTIONAL :: ADD_LEVEL,                     & ! add level as integer coordinate
          ADD_DOMAIN                                                   ! add domain as integer coordinate
     INTEGER :: j, wlt_type, face_type, j_df, kk, ii, iwlt, &
@@ -333,6 +334,7 @@ CONTAINS
     END IF
     
 
+
     ! initialize i_p array for 1d into 3d coordinate transform
     i_p(0) = 1
     i_pm(0) = 1
@@ -347,95 +349,88 @@ CONTAINS
     j_max_to_consider = j_lev
     IF (eps_max_level.GT.0) &
          j_max_to_consider = MAX( j_tree_root, MIN( j_lev, eps_max_level ) )
-
+    
     ! ---------------------------------------------------------------------------------
     ! add all the significant nodes of the current processor (stored in indx_DB)
-    DO j = 1, j_max_to_consider
-       DO wlt_type = MIN(j-1,1),2**dim-1
-          DO face_type = 0, 3**dim - 1
-             DO j_df = j, j_lev
-                DO kk = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%ixyz           ! 1D coordinate
-                   xyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))          ! 3D coordinate \in [0..N-1] at j_lev
-                   xyz(1:dim) = xyz(1:dim)/2**(j_lev-db_j_max)                  ! ... at db_j_max
-                   !CALL DB_get_proc_by_coordinates ( xyz, db_j_max, domain )   ! processor the node belongs to
-                   !IF (domain.EQ.par_rank.OR.j.LE.j_tree_root.OR..TRUE.) THEN
-                   !
-                   ! We can add all the nodes for all the domains here,
-                   ! AMR::create_box_tree() will add only those boxes
-                   ! which lowest corner belongs to the current processor
-                   
-                   iwlt = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%i         ! wavelet number
+    IF ( (.NOT.SAVE_TREE) .OR. &
+         EXPAND_DATA      .OR. &
+         (i_level.GT.0)   .OR. &
+         (i_domain.GT.0)       ) THEN
 
-                   IF (var_add_mode.EQ.0) &
-                        f_in(1:n_var) = u(iwlt,1:n_var)
-                   
+       DO j = 1, j_max_to_consider
+          DO wlt_type = MIN(j-1,1),2**dim-1
+             DO face_type = 0, 3**dim - 1
+                DO j_df = j, j_lev
+                   DO kk = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                      ii = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%ixyz           ! 1D coordinate
+                      xyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))          ! 3D coordinate \in [0..N-1] at j_lev
+                      xyz(1:dim) = xyz(1:dim)/2**(j_lev-db_j_max)                  ! ... at db_j_max
+                      !CALL DB_get_proc_by_coordinates ( xyz, db_j_max, domain )   ! processor the node belongs to
+                      !IF (domain.EQ.par_rank.OR.j.LE.j_tree_root.OR..TRUE.) THEN
+                      !
+                      ! We can add all the nodes for all the domains here,
+                      ! AMR::create_box_tree() will add only those boxes
+                      ! which lowest corner belongs to the current processor
+
+                      iwlt = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%i         ! wavelet number
+
+                      IF (var_add_mode.EQ.0) &
+                           f_in(1:n_var) = u(iwlt,1:n_var)
+
 !!$                   PRINT *, 'ii=',ii
 !!$                   PRINT *, 'adding node: xyz=',xyz
-                   CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, id_sig, 1 )
-                   
+                      CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, id_sig, 1 )
+
 #ifdef TREE_NODE_POINTER_STYLE_C
-                   IF (var_add_mode.EQ.0) THEN
-                      CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in )
-                   ELSE IF (var_add_mode.EQ.1) THEN
-                      CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, iwlt )
-                   END IF
-                   IF (i_level.GT.0) THEN
-                      CALL DB_set_ifunction_by_pointer ( c_ptr, i_level, i_level, j )
-                      lev_stat(j) = lev_stat(j) + 1
-                   END IF
-                   IF (i_domain.GT.0) THEN
-                      CALL DB_get_proc_by_coordinates ( xyz, db_j_max, domain )    ! processor the node belongs to
-                      CALL DB_set_ifunction_by_pointer ( c_ptr, i_domain, i_domain, domain )
-                      dom_stat(domain) = dom_stat(domain) + 1
-                   END IF
+                      IF (var_add_mode.EQ.0) THEN
+                         CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in )
+                      ELSE IF (var_add_mode.EQ.1) THEN
+                         CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, iwlt )
+                      END IF
+                      IF (i_level.GT.0) THEN
+                         CALL DB_set_ifunction_by_pointer ( c_ptr, i_level, i_level, j )
+                         lev_stat(j) = lev_stat(j) + 1
+                      END IF
+                      IF (i_domain.GT.0) THEN
+                         CALL DB_get_proc_by_coordinates ( xyz, db_j_max, domain )    ! processor the node belongs to
+                         CALL DB_set_ifunction_by_pointer ( c_ptr, i_domain, i_domain, domain )
+                         dom_stat(domain) = dom_stat(domain) + 1
+                      END IF
 #elif defined TREE_NODE_POINTER_STYLE_F
-                   IF (var_add_mode.EQ.0) THEN
-                      c_ptr%val(1:n_var) = f_in(1:n_var)
-                   ELSE IF (var_add_mode.EQ.1) THEN
-                      c_ptr%ival(1) = iwlt
-                   END IF
-                   IF (i_level.GT.0) THEN
-                      c_ptr%ival(i_level) = j
-                      lev_stat(j) = lev_stat(j) + 1
-                   END IF
-                   IF (i_domain.GT.0) THEN
-                      CALL DB_get_proc_by_coordinates ( xyz, db_j_max, domain )
-                      c_ptr%ival(i_domain) = domain
-                      dom_stat(domain) = dom_stat(domain) + 1
-                   END IF
+                      IF (var_add_mode.EQ.0) THEN
+                         c_ptr%val(1:n_var) = f_in(1:n_var)
+                      ELSE IF (var_add_mode.EQ.1) THEN
+                         c_ptr%ival(1) = iwlt
+                      END IF
+                      IF (i_level.GT.0) THEN
+                         c_ptr%ival(i_level) = j
+                         lev_stat(j) = lev_stat(j) + 1
+                      END IF
+                      IF (i_domain.GT.0) THEN
+                         CALL DB_get_proc_by_coordinates ( xyz, db_j_max, domain )
+                         c_ptr%ival(i_domain) = domain
+                         dom_stat(domain) = dom_stat(domain) + 1
+                      END IF
 #endif
-                   
-                   
-                   IF ( EXPAND_DATA .AND. ANY(xyz(1:dim).EQ.0) ) THEN ! some non-periodic nodes might need to be added
-                      xyz_e(1:dim) = xyz(1:dim)
-                      CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max, var_add_mode, j, i_level, i_domain )
-                   END IF
-                   
-                   !END IF ! of adding the nodes of the current domain
+
+
+                      IF ( EXPAND_DATA .AND. ANY(xyz(1:dim).EQ.0) ) THEN ! some non-periodic nodes might need to be added
+                         xyz_e(1:dim) = xyz(1:dim)
+                         CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max, var_add_mode, j, i_level, i_domain )
+                      END IF
+
+                      !END IF ! of adding the nodes of the current domain
+                   END DO
                 END DO
              END DO
           END DO
        END DO
-    END DO
+    END IF
     
     ! communications below use prd(:) to get 1d coordinates of points to transfer
     ! although request_boundary_nodes() requires the original prd(:), prd_old(:),
     ! to transfer the external boundaries
     prd(1:dim) = 0
-!!$    ! in case wlt_tree has not been initialized, set idp(:)
-!!$    ! to be able to use pos_sig
-!!$    DO i = 0,14
-!!$       idp(i) = IBSET(0,i)
-!!$    END DO
-!!$    ! ---------------------------------------------------------------------------------
-!!$    ! nodes added by EXPAND() may belong to other processors
-!!$    CALL make_list_and_inform( 1, list_sig, pos_sig )
-!!$    var_mask(1:n_var) = .TRUE.
-!!$    CALL make_list_and_request( var_mask, n_var, list_sig, j_max_to_consider )
-
-!!$    CALL count_DB (MAXLIST=list_sig)
-!!$    PAUSE 'aux_1: 432'
 
     ! ---------------------------------------------------------------------------------
     ! request unknown number of boundary nodes from other processors
