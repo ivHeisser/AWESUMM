@@ -350,6 +350,7 @@ PROGRAM wavelet_transform
      CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
      IF(sgsmodel /= 0) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
 
+     IF(flag == 1) CALL user_sgs_force ( u, nwlt) !calculating SGS values for SGS_stats
      IF(print_SGS_stats .OR. sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, flag)
      CALL user_stats(u, j_mn, flag)
 
@@ -1082,8 +1083,8 @@ PROGRAM wavelet_transform
 
      !
      IF (t >= twrite) THEN      
-        WRITE (6, '("iwrite=", i4, " twrite=", es9.2, " t=", es9.2)') iwrite,  &
-             timescl*twrite,  timescl*t
+        WRITE (6, '("iwrite=", i4, " twrite=", es9.2, " t=", es9.2, " eps=",es9.2)') iwrite,  &
+             timescl*twrite,  timescl*t, eps
      END IF
 
 

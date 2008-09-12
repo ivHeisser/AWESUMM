@@ -56,6 +56,7 @@ MODULE SGS_incompressible
 ! Adaptive eps
   LOGICAL :: do_const_diss   ! implement constant SGS dissipation
   LOGICAL :: do_const_k      ! implement constant k_SGS
+  LOGICAL :: model_rescale   ! if .TRUE. - rescale model
   REAL(pr):: Psgs_diss       ! Percent SGS dissipation
   REAL(pr):: Psgs_diss_goal  ! Goal for percent SGS dissipation read from input file
   REAL(PR):: q_eps           ! temporal filtering factor for eps change
@@ -174,6 +175,7 @@ CONTAINS
        ELSE IF( sgsmodel_DSM <= sgsmodel .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
           scaleCoeff(n_var_K)  = 0.1_pr
        END IF
+ 
        
     END IF
     
@@ -329,6 +331,8 @@ CONTAINS
     ELSE IF( ( sgsmodel_DSM <= sgsmodel .AND. sgsmodel <= sgsmodel_LDKMG ) .AND. .NOT. IC_restart .AND. IC_from_file) THEN
        u(:,n_var_K) = 0.0_pr
     END IF
+    model_rescale = .FALSE. ! set it to .FALSE. during initial condition or restart, 
+	                        ! and to .TRUE. during time integartion
 
   END SUBROUTINE SGS_initial_conditions
 
@@ -452,8 +456,7 @@ CONTAINS
 !    USE spectra_module
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
-    INTEGER , INTENT (IN) :: j_mn 
-    INTEGER , INTENT (IN) :: startup_flag
+    INTEGER , INTENT (IN) :: j_mn, startup_flag 
     CHARACTER (LEN=256)  :: filename
     ! CHARACTER (LEN=256)             :: file_out
     INTEGER outputfileUNIT
@@ -464,6 +467,7 @@ CONTAINS
 
     filename = 'results/'//TRIM(file_gen)//'case_isoturb.log'
     PRINT *,' SGS_stats, logging to :', filename
+
 
     IF( ALLOCATED(dA) ) THEN
        area =  (xyzlimits(2,1)- xyzlimits(1,1)) * &
@@ -623,6 +627,8 @@ CONTAINS
     INTEGER, SAVE :: nlocal_last = 0
     INTEGER :: i, k, ii, j, j_df, wlt_type, face_type, idim
 
+    model_rescale = .TRUE. ! set it to .TRUE. during time integartion 
+	                        ! and to .FALSE. during initial condition or restart,
 
     IF( nlocal /= nlocal_last) THEN
        IF( ALLOCATED(sgs_mdl_force) ) DEALLOCATE(sgs_mdl_force)
@@ -681,7 +687,7 @@ CONTAINS
     USE util_vars        ! dA
     IMPLICIT NONE
 
-    INTEGER,                         INTENT (IN) :: nlocal
+    INTEGER, INTENT (IN) :: nlocal
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u
 
     INTEGER                                      :: idim, i, ie, deriv_meth_sgs
@@ -703,8 +709,7 @@ CONTAINS
 
     !OLEG: functionality, lit IC_init flag needs to be added here, so we can initialise these
 !    IF(  IC_restart .OR. IC_from_file) init_flag = .FALSE. !if the same model is used for IC_from_file
-    IF(  IC_restart ) init_flag = .FALSE.
-
+    IF(  IC_restart) init_flag = .FALSE.
     deriv_meth_sgs = 1  ! define deriviative method to use (see c_diff_fast )
 
     !This is commented out to restart from non LDM case...  
@@ -725,7 +730,7 @@ CONTAINS
     !find nu_t turbulent eddy viscosity
     SELECT CASE (sgsmodel)
     CASE(sgsmodel_fixSM, sgsmodel_dynSM, sgsmodel_GDM) !constant(1) and dynamic(2-3) coefficient Smagorinsky
-       CALL sgs_GDM_model( u(1:nlocal,1:dim), tau_ij, nu_t,  nlocal) ! I am passing the tensor, since there is no need to calculate it again. 
+       CALL sgs_GDM_model( u(1:nlocal,1:dim), tau_ij, nu_t,  nlocal ) ! I am passing the tensor, since there is no need to calculate it again. 
        ! output: tau_ij <- tau_ij, 
        !         nu_t <- nu_t
     CASE (sgsmodel_LDM) !Lagrangian dynamic coefficient Smagorinsky (LDM)
@@ -781,8 +786,8 @@ CONTAINS
     WRITE(*,'(A, e15.5 )') '% SGS diss (Goal)  :', Psgs_diss_goal
     WRITE(*,'(A, e15.5 )') 'Current Epsilon    :', eps
     eps_old = eps !save eps old
-	IF(total_sgs_diss > 0.0_pr) THEN
-        eps =  eps_old - q_eps * dt * (Psgs_diss - Psgs_diss_goal)*eps
+    IF(total_sgs_diss > 0.0_pr) THEN
+        eps =  eps_old - q_eps * dt * (Psgs_diss - Psgs_diss_goal)*eps_old
     END IF
     WRITE(*,'(A, e15.5 )') 'New Epsilon        :', eps
     WRITE(*,'(A, 2(e15.5,1x) )') 'Clip eps between eps min/max', eps_min, eps_max
@@ -1099,7 +1104,7 @@ CONTAINS
     ! calculate total SGS diss
     total_sgs_diss = SUM( dA* smod2 ) 
 
-    IF( do_const_diss ) THEN
+    IF( do_const_diss .AND. model_rescale) THEN
        CALL const_SGS_dissipation (rescale_tau_ij, eps_scale)
        WRITE(*,'(A)') 'Rescaling nu_t & tau_ij'
        nu_t(:) = rescale_tau_ij * nu_t(:)
@@ -1424,7 +1429,7 @@ CONTAINS
   !  sgsmodel_coef1 - Cs is multiplied by sgsmodel_coef1 (if sgsmodel_coef1 /= 0.0)
   !  u(:,n_var) field variables, uvw, Ilm, Imm, pressure
   !
-  SUBROUTINE sgs_LDM_model(u_in,  tau_ij, nu_t,  nlocal, init_flag )
+  SUBROUTINE sgs_LDM_model(u_in,  tau_ij, nu_t,  nlocal, init_flag)
     USE util_vars        ! dA 
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: nlocal
@@ -1583,7 +1588,7 @@ CONTAINS
     ! calculate total SGS diss
     total_sgs_diss = SUM( dA* smod2 ) 
 ! to use rescaling this code needs to be moved below!!! or modified...
-    IF( do_const_diss ) THEN
+    IF( do_const_diss .AND. model_rescale) THEN
        CALL const_SGS_dissipation (rescale_tau_ij, eps_scale)
        WRITE(*,'(A)') 'Rescaling nu_t & tau_ij'
        nu_t(:) = rescale_tau_ij * nu_t(:)
@@ -1885,7 +1890,7 @@ CONTAINS
 
   END SUBROUTINE Ksgs_dissipation
 
-  SUBROUTINE sgs_Kbased_model(u_in,  tau_ij, nu_t,  nlocal, init_flag ) 
+  SUBROUTINE sgs_Kbased_model(u_in,  tau_ij, nu_t,  nlocal, init_flag) 
     USE util_vars        ! dA
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: nlocal
@@ -2052,7 +2057,7 @@ CONTAINS
     ! calculate total SGS diss
     total_sgs_diss = SUM( dA* smod ) 
 
-    IF( do_const_diss ) THEN
+    IF( do_const_diss .AND. model_rescale) THEN
        CALL const_SGS_dissipation (rescale_tau_ij, eps_scale)
        WRITE(*,'(A)') 'Rescaling Ksgs & tau_ij'
        nu_t(:) = rescale_tau_ij * nu_t(:)

@@ -1460,6 +1460,17 @@ CONTAINS
     call input_real ('eps_expl',eps_expl,'default', &
          '  EPSexpl used in explicit wavelet threshold filteirng')
 
+    IF (IC_restart.OR.IC_from_file) THEN
+ 	   WRITE(*,'("*************************************************************************")')
+	   WRITE(*,'("*                                                                       *")')
+	   WRITE(*,'("* !!! WARNING !!!                                                       *")')
+	   WRITE(*,'("* EPS is read from *.inp file and is reset to:                          *")')
+	   WRITE(*,'("* eps_init =",E12.5,", eps_run =",E12.5,", eps_expl =",E12.5," *")') &
+		            eps_init, eps_run, eps_expl
+	   WRITE(*,'("*                                                                       *")')
+	   WRITE(*,'("*************************************************************************")')
+    END IF
+
     call input_integer ('eps_adapt_steps',eps_adapt_steps,'stop', &
          ' how many time steps to adapt from eps_init to eps_run')
 
