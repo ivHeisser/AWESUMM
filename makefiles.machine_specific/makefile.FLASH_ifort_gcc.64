@@ -19,7 +19,8 @@ CGNSINC = /usr/local/cgnslib/include/
 
 # MPI library (standard compilation)
 MPIINC  =       -I$(MPI_ROOT)/include/
-MPILIB  =       -L$(MPI_ROOT)/lib/ -lmpi  # -llammpio -llamf77mpi -llam -lutil -ldl -pthread 
+MPILIB  =       -L$(MPI_ROOT)/lib/ # -lmpichf90 -lmpich -lpthread -lrt # -lmpichcxx
+# -lmpi -lutil -ldl -pthread  # -llammpio -llamf77mpi -llam 
 MPIFLAGS=       # -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 
