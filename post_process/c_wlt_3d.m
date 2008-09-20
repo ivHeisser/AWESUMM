@@ -171,7 +171,7 @@ if( strcmp(fig_type , 'grid') )
     if( dim == 3 )
       plot3(xstm,ystm,zstm,'o','MarkerEdgeColor',mrkcl,'MarkerFaceColor',mrkcl,'Markersize',mrksz)
       set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax],'zlim',[zmin,zmax]); 
-      set(gca,'PlotBoxAspectRatio',[1 1 1])
+      set(gca,'PlotBoxAspectRatio',[(xmax-xmin) (ymax-ymin) (zmax-zmin)])
       grid on
       view(az,el);
       %xlabel('x');
@@ -324,7 +324,8 @@ if( strcmp(fig_type , 'solution') )
       %set(ax2,'fontsize',16);
       set(gcf,'renderer','zbuffer');
       set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax],'zlim',[zmin,zmax]);
-      set(gca,'PlotBoxAspectRatio',[1 1 1])
+      set(gca,'PlotBoxAspectRatio',[(xmax-xmin) (ymax-ymin) (zmax-zmin)])
+      %set(gca,'PlotBoxAspectRatio',[1 1 1])
       %set(gca,'View',[40 30])
       %colorbar(ax2,'peer',ax1);
       mycolorbar('vert');

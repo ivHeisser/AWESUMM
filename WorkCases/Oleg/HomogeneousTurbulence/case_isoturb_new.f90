@@ -1072,7 +1072,7 @@ END FUNCTION user_rhs
     REAL (pr) :: lambda, uprime, duprime, Ret, t_eddy_turnover, eta
 	REAL (pr), DIMENSION (nwlt,2) :: utst
     REAL (pr), DIMENSION (1:nwlt,dim) :: dv, d2v
-    REAL(pr) :: tmp1, sumdA_global
+    REAL(pr) :: tmp1, sumdA_global, correction_factor
     
     !USER may define additional statistics ouutput here.
 
@@ -1120,6 +1120,7 @@ END FUNCTION user_rhs
     t_eddy_turnover = uprime**2/resolved_diss_av
     eta = (nu**3/resolved_diss_av)**0.25_pr
     Cf0= 0.5*resolved_diss_av/KE_av
+
     WRITE(*,'(" ")')
     WRITE(*,'("****************** Turbulence Statistics on the Fly *******************")')
     WRITE(*,'("*  Re_taylor=",E12.5," eta/h=",E12.5,25x," *")') &
@@ -1127,8 +1128,19 @@ END FUNCTION user_rhs
     WRITE(*,'("*  t_eddy_turnover=",E12.5," t=",E12.5,23x," *")') &
                   t_eddy_turnover,t
     WRITE(*,'("*  <DISS>=",E12.5," <KE>=",E12.5," <Cf>=",E12.5,12x,"*")') resolved_diss_av, KE_av, Cf0
+    IF(sgsmodel /= 0) THEN
+       correction_factor = SQRT((total_resolved_diss+total_sgs_diss)/total_resolved_diss)
+       WRITE(*,'("***** SGS Corrected Turbulence Statistics on the Fly ****************")')
+       WRITE(*,'("*  Re_taylor=",E12.5," eta/h=",E12.5,25x," *")') &
+                  Ret/correction_factor,&
+                  eta/SQRT(correction_factor)/maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr))
+       WRITE(*,'("*  t_eddy_turnover=",E12.5," t=",E12.5,23x," *")') &
+                     t_eddy_turnover/correction_factor**2,t
+       WRITE(*,'("*  <DISS_SGS(%)>=",E12.5," <Cf>=",E12.5,12x,"*")') correction_factor**2-1.0_pr,correction_factor**2*Cf0
+    END IF
     WRITE(*,'("***********************************************************************")')
     WRITE(*,'(" ")')
+
 
   END SUBROUTINE user_stats
 

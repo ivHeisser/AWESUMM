@@ -532,6 +532,7 @@ CONTAINS
             t, ttke, Cs, total_resolved_diss, total_sgs_diss, &
             count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask, Psgs_diss, total_Ksgs, eps
        CLOSE(UNIT = outputfileUNIT)
+
     END IF
 
   END SUBROUTINE SGS_stats
