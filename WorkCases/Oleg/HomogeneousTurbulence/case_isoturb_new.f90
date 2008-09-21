@@ -1129,14 +1129,16 @@ END FUNCTION user_rhs
                   t_eddy_turnover,t
     WRITE(*,'("*  <DISS>=",E12.5," <KE>=",E12.5," <Cf>=",E12.5,12x,"*")') resolved_diss_av, KE_av, Cf0
     IF(sgsmodel /= 0) THEN
-       correction_factor = SQRT((total_resolved_diss+total_sgs_diss)/total_resolved_diss)
-       WRITE(*,'("***** SGS Corrected Turbulence Statistics on the Fly ****************")')
-       WRITE(*,'("*  Re_taylor=",E12.5," eta/h=",E12.5,25x," *")') &
-                  Ret/correction_factor,&
-                  eta/SQRT(correction_factor)/maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr))
-       WRITE(*,'("*  t_eddy_turnover=",E12.5," t=",E12.5,23x," *")') &
-                     t_eddy_turnover/correction_factor**2,t
-       WRITE(*,'("*  <DISS_SGS(%)>=",E12.5," <Cf>=",E12.5,12x,"*")') correction_factor**2-1.0_pr,correction_factor**2*Cf0
+       IF(total_resolved_diss > 0.0_pr) THEN
+          correction_factor = SQRT((total_resolved_diss+total_sgs_diss)/total_resolved_diss)
+          WRITE(*,'("***** SGS Corrected Turbulence Statistics on the Fly ****************")')
+          WRITE(*,'("*  Re_taylor=",E12.5," eta/h=",E12.5,25x," *")') &
+                     Ret/correction_factor,&
+                     eta/SQRT(correction_factor)/maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr))
+          WRITE(*,'("*  t_eddy_turnover=",E12.5," t=",E12.5,23x," *")') &
+                        t_eddy_turnover/correction_factor**2,t
+          WRITE(*,'("*  <DISS_SGS(%)>=",E12.5," <Cf>=",E12.5,12x,"*")') 1.0_pr - 1.0_pr/correction_factor**2,correction_factor**2*Cf0
+       END IF
     END IF
     WRITE(*,'("***********************************************************************")')
     WRITE(*,'(" ")')

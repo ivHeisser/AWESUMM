@@ -350,7 +350,17 @@ PROGRAM wavelet_transform
      CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
      IF(sgsmodel /= 0) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
 
-     IF(flag == 1) CALL user_sgs_force ( u, nwlt) !calculating SGS values for SGS_stats
+     IF(flag == 1 .AND. sgsmodel /= 0) THEN
+        PRINT *,'Finding mdl filter masks '
+        CALL make_mdl_filts( u(1:nwlt,n0:n0+n_integrated-1), n_integrated, scl, &
+             mdl_filt_type_grid, mdl_filt_type_test ) 
+        PRINT *,'In main() '
+        PRINT *,'SUM(u_g_mdl_gridfilt_mask) ', SUM(u_g_mdl_gridfilt_mask)
+        PRINT *,'SUM(u_g_mdl_testfilt_mask) ', SUM(u_g_mdl_testfilt_mask)
+        PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)
+        CALL sgs_model_setup( nwlt )
+        CALL user_sgs_force ( u, nwlt) !calculating SGS values for SGS_stats
+     END IF
      IF(print_SGS_stats .OR. sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, flag)
      CALL user_stats(u, j_mn, flag)
 
