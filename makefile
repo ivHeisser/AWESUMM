@@ -148,7 +148,7 @@ endif
 ifeq ($(MULTIPROC),1)
 FFLAGS += $(MPIFLAGS) $(MPIINC)
 LINKLIB += $(MPILIB)
-NMP_OBJ = nmp_aux.o nmp.o
+NMP_OBJ = nmp_aux.o nmp_main.o
 NMP_OUT = n2m
 endif
 CCFLAG += $(DBEXTRAFLAG)
@@ -237,6 +237,7 @@ n2m: theDB theCase ${SHARED_OBJ}  $(READNETCDF) $(OBJ) $(NMP_OBJ) $(LAPACK_OBJ)
 	$(LINK) $(LINKFLAGS)  $(OBJ) $(NMP_OBJ) $(OBJ_ARC_SPECIFIC) $(NETCDFLINK) $(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC2) $(LINKLIB)
 
 nmp: n2m
+
 
 #
 # Get case we are compiling for from command line arg

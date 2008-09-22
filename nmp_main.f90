@@ -85,7 +85,8 @@ PROGRAM NMP
   ! current processor, the data to spread are in
   ! u(1:nwlt,1:n_var) and indx_DB()%p()%{i, ixyz}
   CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_TRUE, VERBLEVEL=verb_level, &
-       EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=do_append, CLEAN_IC_DD=.FALSE. )
+       EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=do_append, CLEAN_IC_DD=.FALSE., & 
+       ZERO_UPDATE=.FALSE. )                                                             ! do not set n_updt to zero
 
   
   ! decompose domain for a given number of processors: write par_proc_tree(:)
