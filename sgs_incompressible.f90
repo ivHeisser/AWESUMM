@@ -176,7 +176,6 @@ CONTAINS
           scaleCoeff(n_var_K)  = 0.1_pr
        END IF
  
-       
     END IF
     
   END SUBROUTINE SGS_setup
@@ -670,7 +669,6 @@ CONTAINS
        END DO
     END DO
     PRINT *,'MINMAX delta', MINVAL( delta(:) ), MAXVAL( delta(:) )
-    
     nlocal_last = nlocal
 
   END SUBROUTINE sgs_model_setup
@@ -1021,7 +1019,6 @@ CONTAINS
     PRINT *,'In sgs_GDM_model() '
 
     CALL sgs_Smagorinsky_model(u_in(1:nlocal,1:dim), tau_ij, L, S_ij, nu_t, Smod, Smod2, nlocal)
-    
     IF(sgsmodel == sgsmodel_fixSM ) THEN
        Cs = sgsmodel_coef1
     ELSE IF(sgsmodel == sgsmodel_dynSM .OR. sgsmodel == sgsmodel_GDM) THEN
@@ -1033,6 +1030,13 @@ CONTAINS
        
        !possible different weigting delta(:)^(-n) to put more weight where small scales are, i.e. where dissipation is.
        
+       PRINT *, 'here 1'
+       PRINT *, maxval(ABS(dA))
+       PRINT *, maxval(ABS(delta))
+       PRINT *, delta_L2weight
+       PRINT *, maxval(ABS(L(:,1)))
+       PRINT *, maxval(ABS(L(:,2)))
+       PRINT *, 'here 2'
        Cs = 0.5_pr* SUM(dA*delta(:)**delta_L2weight*L(:,1)) / SUM(dA*delta(:)**delta_L2weight*L(:,2)) 
        PRINT *, 'Cs=', Cs
 

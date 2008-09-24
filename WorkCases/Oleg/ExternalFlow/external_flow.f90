@@ -233,9 +233,6 @@ CONTAINS
        ' Re: Reynolds number')
   nu = 1.0_pr/Re
 
-  call input_real ('R_obst',R_obst,'stop', &
-       ' R_obst: radius of sphere')
-
    call input_logical ('adaptMagVort',adaptMagVort,'stop', &
        '  adaptMagVort, Adapt on the magnitude of vorticity')
 
@@ -259,6 +256,10 @@ CONTAINS
 
   call input_real ('Dplate',Dplate,'stop', &
        ' Re: Reynolds number')
+
+!  call input_real ('R_obst',R_obst,'stop', &
+!       ' R_obst: radius of sphere')
+  R_obst = Dplate
 
   ALLOCATE(Lplate(Nplate),Qplate(0:Nplate),Qplate_cum(0:Nplate),Xplate(dim,0:Nplate),e_tau(dim,Nplate),e_n(dim,Nplate))
 
@@ -393,6 +394,12 @@ CONTAINS
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
 !!$                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
                    Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) + u(shift+iloc(1:nloc))  !Robin conditions
+                ELSE IF( face(2) == -1  ) THEN                     ! Ymin face (entire face) 
+!!$                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) - u(shift+iloc(1:nloc))  !Robin conditions
+                ELSE IF( face(2) == 1  ) THEN                      ! Ymax face (entire face) 
+!!$                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) + u(shift+iloc(1:nloc))  !Robin conditions
                 END IF
              END IF
           END IF
@@ -441,6 +448,12 @@ CONTAINS
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
 !!$                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet condition
                    Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1) + 1.0_pr  !Robin conditions
+                ELSE IF( face(2) == -1  ) THEN                     ! Ymin face (entire face) 
+!!$                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions
+                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2) - 1.0_pr  !Robin conditions
+                ELSE IF( face(2) == 1  ) THEN                      ! Ymax face (entire face) 
+!!$                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet condition
+                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2) + 1.0_pr  !Robin conditions
                 END IF
              END IF
           END IF
@@ -482,6 +495,12 @@ CONTAINS
 !!$                   rhs(shift+iloc(1:nloc)) = 0.0_pr                       !Dirichlet conditions
                    rhs(shift+iloc(1:nloc)) = 0.0_pr  !Robin conditions
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
+!!$                   rhs(shift+iloc(1:nloc)) = 0.0_pr                       !Dirichlet condition
+                   rhs(shift+iloc(1:nloc)) = 0.0_pr  !Robin conditions
+                ELSE IF( face(2) == -1  ) THEN                     ! Ymin face (entire face) 
+!!$                   rhs(shift+iloc(1:nloc)) = 0.0_pr                       !Dirichlet conditions
+                   rhs(shift+iloc(1:nloc)) = 0.0_pr  !Robin conditions
+                ELSE IF( face(2) == 1  ) THEN                      ! Ymax face (entire face) 
 !!$                   rhs(shift+iloc(1:nloc)) = 0.0_pr                       !Dirichlet condition
                    rhs(shift+iloc(1:nloc)) = 0.0_pr  !Robin conditions
                 END IF
@@ -568,7 +587,12 @@ CONTAINS
              IF(nloc > 0 ) THEN ! ANY dimension
                 IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
                    Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+!!$                ELSE IF( face(1)*face(2) == 1  ) THEN                      ! corner points
+!!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
+!!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
+                ELSE IF( ABS(face(2)) == 1  ) THEN                      ! Ymin & Ymax face (entire face) 
 !!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
                    Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
                 END IF
@@ -621,7 +645,12 @@ CONTAINS
              IF(nloc > 0 ) THEN ! ANY dimension
                 IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
                    Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!$                ELSE IF( face(1)*face(2) == 1  ) THEN                      ! corner points
+!!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
+!!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)     !Neuman conditions
+                ELSE IF( ABS(face(2)) == 1  ) THEN                      ! Ymin & Ymax face (entire face) 
 !!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
                    Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)     !Neuman conditions
                 END IF
@@ -664,7 +693,12 @@ CONTAINS
           IF(nloc > 0 ) THEN 
              IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
                 Laplace_rhs(iloc(1:nloc),1) = 0.0_pr  !Dirichlet conditions
+!!$             ELSE IF( face(1)*face(2) == 1  ) THEN                      ! corner points
+!!$                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Neuman conditions
              ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
+!!$                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Dirichlet conditions
+                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Neuman conditions
+             ELSE IF( ABS(face(2)) == 1  ) THEN                      ! Ymin & Ymax face (entire face) 
 !!$                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Dirichlet conditions
                 Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Neuman conditions
              END IF
@@ -908,9 +942,9 @@ CONTAINS
     IF (imask_obstacle) THEN !--Calculate force
        CALL user_cal_force (u(:,1:dim), nwlt, t, force, drag, lift)
        WRITE (6,'("Drag = ", es9.2, 1x, "Lift = ", es9.2)') drag, lift
-       OPEN  (11, FILE = 'results/'//TRIM(file_gen)//'_drag', FORM='formatted', STATUS='old', POSITION='append')
-       WRITE (11,'(3(es15.8,1x))') t, drag, lift
-       CLOSE (11)
+       OPEN  (UNIT=UNIT_DRAG, FILE = file_name_drag, FORM='formatted', STATUS='old', POSITION='append')
+       WRITE (UNIT_DRAG,'(3(es15.8,1x))') t, drag, lift
+       CLOSE (UNIT=UNIT_DRAG)
     END IF
 
     WRITE(*,'("***********************************************************************")')
@@ -921,6 +955,7 @@ CONTAINS
   SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift)
     !--Calculates drag and lift on obstacle using penalization formula
     USE penalization
+    USE parallel
     IMPLICIT NONE
 
     INTEGER, INTENT (IN) :: n
@@ -930,6 +965,7 @@ CONTAINS
     REAL (pr), INTENT (OUT) :: drag, lift
     REAL (pr), DIMENSION (n,dim) :: u
     REAL (pr) :: A
+    REAL (pr) :: tmp1, tmp2, tmp3
 
     IF(dim == 3) THEN
        A = 0.25_pr*pi * Dplate**2
@@ -940,7 +976,11 @@ CONTAINS
     END IF
    
     DO ie = 1, dim
-       force(ie) = SUM(penal/eta_chi*(u(:,ie)+Umn(ie))*dA) / (0.5_pr * A * SUM(Umn(1:dim)**2))
+       tmp1 = SUM(penal/eta_chi*(u(:,ie)+Umn(ie))*dA) / (0.5_pr * A * SUM(Umn(1:dim)**2))
+#ifdef MULTIPROC
+       CALL parallel_global_sum( REAL=tmp1 )
+#endif
+       force(ie) = tmp1
     END DO
 
     drag = force(1) ; lift = force(2)
