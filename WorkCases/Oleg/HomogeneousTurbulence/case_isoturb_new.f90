@@ -1072,7 +1072,7 @@ END FUNCTION user_rhs
     REAL (pr) :: lambda, uprime, duprime, Ret, t_eddy_turnover, eta
 	REAL (pr), DIMENSION (nwlt,2) :: utst
     REAL (pr), DIMENSION (1:nwlt,dim) :: dv, d2v
-    REAL(pr) :: tmp1, sumdA_global, correction_factor
+    REAL(pr) :: tmp1, sumdA_global, correction_factor, frac_SGS_DISS
     
     !USER may define additional statistics ouutput here.
 
@@ -1128,21 +1128,40 @@ END FUNCTION user_rhs
     WRITE(*,'("*  t_eddy_turnover=",E12.5," t=",E12.5,23x," *")') &
                   t_eddy_turnover,t
     WRITE(*,'("*  <DISS>=",E12.5," <KE>=",E12.5," <Cf>=",E12.5,12x,"*")') resolved_diss_av, KE_av, Cf0
+    correction_factor = 1.0_pr
+    frac_SGS_DISS = 0.0_pr
     IF(sgsmodel /= 0) THEN
        IF(total_resolved_diss > 0.0_pr) THEN
           correction_factor = SQRT((total_resolved_diss+total_sgs_diss)/total_resolved_diss)
+          Ret=Ret/correction_factor
+          eta = eta/SQRT(correction_factor)
+          t_eddy_turnover=t_eddy_turnover/correction_factor**2
+          lambda = lambda/correction_factor
+          duprime = duprime*correction_factor
+          Cf0=Cf0*correction_factor**2
+          frac_SGS_DISS=1.0_pr - 1.0_pr/correction_factor**2
           WRITE(*,'("***** SGS Corrected Turbulence Statistics on the Fly ****************")')
           WRITE(*,'("*  Re_taylor=",E12.5," eta/h=",E12.5,25x," *")') &
-                     Ret/correction_factor,&
-                     eta/SQRT(correction_factor)/maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr))
+                     Ret,eta/maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr))
           WRITE(*,'("*  t_eddy_turnover=",E12.5," t=",E12.5,23x," *")') &
-                        t_eddy_turnover/correction_factor**2,t
-          WRITE(*,'("*  <DISS_SGS(%)>=",E12.5," <Cf>=",E12.5,12x,"*")') 1.0_pr - 1.0_pr/correction_factor**2,correction_factor**2*Cf0
+                        t_eddy_turnover,t
+          WRITE(*,'("*  <DISS_SGS(%)>=",E12.5," <Cf>=",E12.5,12x,"*")') frac_SGS_DISS,Cf0
        END IF
     END IF
+ 
+    OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='old', POSITION='append')
+      IF( start ) THEN
+         WRITE(UNIT=UNIT_USER_STATS,ADVANCE='YES', FMT='( a )' ) &
+              '%Time          t_eddy           Nwlt    Nwlt/Nmax     Re_taylor     eta/h         <KE>          <DISS>        DISS          DISS_SGS      fracSGS_DISS'
+      END IF
+      start = .FALSE.
+      WRITE (UNIT_USER_STATS,'(2(es13.6,1x),I10,1x,8(es13.6,1x))') t, t_eddy_turnover, nwlt, REAL(nwlt,pr)/PRODUCT(nxyz(1:dim)), Ret, &
+                                               eta/maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr)), &
+                                               KE_av, resolved_diss_av, total_resolved_diss, total_sgs_diss, frac_SGS_DISS 
+    CLOSE (UNIT=UNIT_USER_STATS)
+
     WRITE(*,'("***********************************************************************")')
     WRITE(*,'(" ")')
-
 
   END SUBROUTINE user_stats
 

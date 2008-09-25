@@ -942,9 +942,9 @@ CONTAINS
     IF (imask_obstacle) THEN !--Calculate force
        CALL user_cal_force (u(:,1:dim), nwlt, t, force, drag, lift)
        WRITE (6,'("Drag = ", es9.2, 1x, "Lift = ", es9.2)') drag, lift
-       OPEN  (UNIT=UNIT_DRAG, FILE = file_name_drag, FORM='formatted', STATUS='old', POSITION='append')
-       WRITE (UNIT_DRAG,'(3(es15.8,1x))') t, drag, lift
-       CLOSE (UNIT=UNIT_DRAG)
+       OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='old', POSITION='append')
+       WRITE (UNIT_USER_STATS,'(3(es15.8,1x))') t, drag, lift
+       CLOSE (UNIT=UNIT_USER_STATS)
     END IF
 
     WRITE(*,'("***********************************************************************")')

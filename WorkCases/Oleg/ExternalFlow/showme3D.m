@@ -42,7 +42,7 @@ cd(local_dir)
 % function pl = c_wlt_3d(file,j_range,eps,bounds,fig_type,plot_type,obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0)
  
 c_wlt_3d( ...
- 'joint-flat-plate_test.' ... %file,
+ 'joint-flat-plate.' ... %file,
 , [ 0 20] ...% j_range,
 , 0.0 ...% eps,
 , 0 ...% bounds,
@@ -55,6 +55,6 @@ c_wlt_3d( ...
 , varName ...% plot_comp,
 , st_num ...% station_num,
 , 0 ...% fignum,
-, [0 0 0 2]...% x0,
-, [[0 1 1]' [0 1 -1]'] ) % n0 
+, [0 0 0 1000]...% x0,
+, [[0 1 0]' [1 0 0]'] ) % n0 
 set(gca,'View',[0 90])

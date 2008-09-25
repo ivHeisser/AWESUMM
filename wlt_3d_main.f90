@@ -302,15 +302,11 @@ PROGRAM wavelet_transform
         PRINT *,' '
      END IF
      
-     ! make sure that any log files exist, and if not create them.
-     IF(imask_obstacle) THEN
-        OPEN  (UNIT=UNIT_DRAG, FILE = file_name_drag, FORM='formatted', STATUS='old', IOSTAT=io_status) 
-        IF( io_status /= 0 ) OPEN  (UNIT=UNIT_DRAG, FILE = file_name_drag, FORM='formatted', STATUS='new', IOSTAT=io_status)
-        IF( io_status /= 0 ) CALL error_opening(file_name)
-        CLOSE (UNIT_DRAG)
-     END IF
-     
-     
+     !********* Open _user_stats file*******************
+     OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='old', IOSTAT=io_status) 
+     IF( io_status /= 0 ) OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='new', IOSTAT=io_status)
+     IF( io_status /= 0 ) CALL error_opening(file_name)
+     CLOSE (UNIT_USER_STATS)
      
      !********* Open _log file*******************
      OPEN  (UNIT=UNIT_LOG, FILE=file_name_log, FORM='formatted', STATUS='old', IOSTAT=io_status) 
@@ -483,11 +479,9 @@ PROGRAM wavelet_transform
 
   IF( .NOT. IC_restart ) THEN !--Fresh start (possibly with a restart file as the IC )
 
-     IF(imask_obstacle) THEN
-        OPEN  (UNIT=UNIT_DRAG, FILE=file_name_drag, FORM='formatted', STATUS='replace', IOSTAT=io_status)
-        IF (io_status.NE.0) CALL error_opening (file_name_drag)
-        CLOSE (UNIT_DRAG)
-     ENDIF
+     OPEN  (UNIT=UNIT_USER_STATS, FILE=file_name_user_stats, FORM='formatted', STATUS='replace', IOSTAT=io_status)
+     IF (io_status.NE.0) CALL error_opening (file_name_user_stats)
+     CLOSE (UNIT_USER_STATS)
 
      !     OPEN  (13, FILE = 'results/'//TRIM(file_gen)//'_comp_rate', FORM='formatted', STATUS='replace') ; CLOSE (13)
 

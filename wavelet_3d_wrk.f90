@@ -351,17 +351,19 @@ CONTAINS
        END DO
     ELSE IF(regime == 1 .AND. j_filt < j_in ) THEN ! zonal filtering (filtering outside of the zone)
        DO i = lv_intrnl(j_filt)+1,lv_intrnl(j_in)
-          IF( .NOT.(xyzzone(1,1)<=x(i,1).AND.x(i,1)<=xyzzone(2,1).AND. &
-               xyzzone(1,2)<=x(i,2).AND.x(i,2)<=xyzzone(2,2).AND. &
-               xyzzone(1,3)<=x(i,3).AND.x(i,3)<=xyzzone(2,3))) THEN 
+          IF( .NOT.(ALL(xyzzone(1,1:dim)<=x(i,1:dim)).AND.ALL(x(i,1:dim)<=xyzzone(2,1:dim)))) THEN
+!!$          IF( .NOT.(xyzzone(1,1)<=x(i,1).AND.x(i,1)<=xyzzone(2,1).AND. &
+!!$               xyzzone(1,2)<=x(i,2).AND.x(i,2)<=xyzzone(2,2).AND. &
+!!$               xyzzone(1,3)<=x(i,3).AND.x(i,3)<=xyzzone(2,3))) THEN 
              u(i)=0.0_pr 
           END IF
        END DO
        DO ibndr=1,2*dim
           DO i = lv_bnd(0,ibndr,j_filt),lv_bnd(1,ibndr,j_in)
-             IF( .NOT.(xyzzone(1,1)<=x(i,1).AND.x(i,1)<=xyzzone(2,1).AND. &
-                  xyzzone(1,2)<=x(i,2).AND.x(i,2)<=xyzzone(2,2).AND. &
-                  xyzzone(1,3)<=x(i,3).AND.x(i,3)<=xyzzone(2,3))) THEN 
+             IF( .NOT.(ALL(xyzzone(1,1:dim)<=x(i,1:dim)).AND.ALL(x(i,1:dim)<=xyzzone(2,1:dim)))) THEN
+!!$             IF( .NOT.(xyzzone(1,1)<=x(i,1).AND.x(i,1)<=xyzzone(2,1).AND. &
+!!$                  xyzzone(1,2)<=x(i,2).AND.x(i,2)<=xyzzone(2,2).AND. &
+!!$                  xyzzone(1,3)<=x(i,3).AND.x(i,3)<=xyzzone(2,3))) THEN 
                 u(i)=0.0_pr
              END IF
           END DO

@@ -480,6 +480,8 @@ CONTAINS
              END IF
              ! replace the processor string in the restart filename before .res extension
              ! (the original one could be anything between 0 and IC_par_size-1)
+			 PRINT *,'HERE TESTING !!!!!!!!!'
+			 PRINT *,'IC_filename=',IC_filename
              WRITE (*,'("reading at ",I5,": ", A)') par_rank, &
                   TRIM( &
                   IC_filename( 1:INDEX(IC_filename(1:LEN_TRIM(IC_filename)-4),'.',BACK=.TRUE.)-1 )//TRIM(IC_par_rank_str)//'.res' &
@@ -592,6 +594,9 @@ CONTAINS
     INTEGER :: alloc_stat                                ! allocation status
     INTEGER, POINTER :: mxyz_tmp(:), prd_tmp(:)
     
+    PRINT *,'HERE TESTING !!!!!!!!!'
+	PRINT *, 'read_solution_aux_1: filename=',filename
+
     NULLIFY(mxyz_tmp, prd_tmp)
 
     ! set default values:
@@ -1458,13 +1463,6 @@ CONTAINS
     call input_real_vector ('coord_max',xyzlimits(2,:),dim,'stop', &
          '  XMAX, YMAX, ZMAX, etc')
 
-    xyzzone(1,:) = -1.0e12 ! default zone outside of which only j_mn points are kept
-    xyzzone(2,:) =  1.0e12
-    call input_real_vector ('coord_zone_min',xyzzone(1,:),dim,'default', &
-         '  XMINzone, etc, Resolution is fized OUTSIDE the zone.')
-    call input_real_vector ('coord_zone_max',xyzzone(2,:),dim,'default', &
-         '  XMAXzone, etc, Resolution is fized OUTSIDE the zone.')
-
     call input_real ('eps_init',eps_init,'stop', &
          '  EPS used to adapt initial grid')
 
@@ -1525,6 +1523,26 @@ CONTAINS
     j_tree_root = j_mn_loc
     call input_integer ('J_TREE_ROOT',j_tree_root,'default', &
          ' optional level of tree roots for DB_tree')
+
+    xyzzone(1,:) = -1.0e12 ! default zone outside of which only j_mn points are kept
+    xyzzone(2,:) =  1.0e12
+    call input_real_vector ('coord_zone_min',xyzzone(1,:),dim,'default', &
+         '  XMINzone, etc, Resolution is fized OUTSIDE the zone.')
+    call input_real_vector ('coord_zone_max',xyzzone(2,:),dim,'default', &
+         '  XMAXzone, etc, Resolution is fized OUTSIDE the zone.')
+
+	IF(ANY(xyzzone(1,:) > xyzlimits(1,:)) .OR. ANY(xyzzone(2,:) < xyzlimits(2,:)) ) THEN
+		WRITE(*,'(" ***************************************************************************")')
+		WRITE(*,'(" *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *")')
+		IF(3*j_mn <= j_mx) THEN
+		    WRITE(*,'(" *           j_mn = ",I2," is too low, restart the simulations with j_mn > ",I2,"  *")') &
+			         j_mn, INT(j_mx/3)
+		    WRITE(*,'(" ***************************************************************************")')
+            STOP
+	    ELSE
+		    WRITE(*,'(" ***************************************************************************")')
+        END IF
+    END IF
 
     call input_integer_vector ('M_vector',mxyz,dim,'stop', &
          '  Mx, etc')
@@ -1976,7 +1994,7 @@ CONTAINS
     file_dfwlt = 'results/df'//TRIM(file_gen)
     file_nwlt  = 'results/n'//TRIM(file_gen)
     file_conv  = 'results/conv'//TRIM(file_gen)
-    file_name_drag = 'results/'//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_drag'
+    file_name_user_stats = 'results/'//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_user_stats'
     file_name_log = 'results/'//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_log'
     
     ! set eps to eps init to begin with
