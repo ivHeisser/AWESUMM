@@ -22,6 +22,7 @@ MODULE parallel
        parallel_comm_wgh,                & ! (weights)
        parallel_comm_adj,                & ! (adjacent_wlt_DB)
        parallel_global_sum,              & ! (indices_tree, etc)
+       parallel_logicalor,               &
        parallel_set_files_to_read          ! set file names to read in parallel restart (io_3d)
   
   INTEGER, ALLOCATABLE :: par_proc_tree(:), &      ! to which processor each tree belongs
@@ -119,6 +120,7 @@ CONTAINS
 #define MPI_ALLTOALL MPI_ALLTOALL_
 #define MPI_ALLTOALLV MPI_ALLTOALLV_
 #define MPI_ALLREDUCE MPI_ALLREDUCE_
+#define MPI_BARRIER MPI_BARRIER_
 !#define MPI_ISEND MPI_ISEND_
 !#define MPI_IRECV MPI_IRECV_
 #endif
@@ -132,6 +134,7 @@ CONTAINS
 #define MPI_ALLTOALL MPI_ALLTOALL__
 #define MPI_ALLTOALLV MPI_ALLTOALLV__
 #define MPI_ALLREDUCE MPI_ALLREDUCE__
+#define MPI_BARRIER MPI_BARRIER__
 !#define MPI_ISEND MPI_ISEND__
 !#define MPI_IRECV MPI_IRECV__
 #endif
@@ -567,14 +570,66 @@ CONTAINS
 !!$
 !!$  END SUBROUTINE parallel_comm_rkl_gho
   
-
-  
   !-----------------------------------------------------------
   ! perform global operation (across all the processors)
   ! INTEGER, REAL             - global summation
   ! LOGICALOR                 - global OR operation
   ! REALMAXVAL, INTEGERMAXVAL - get maximum value across all the processors
   SUBROUTINE parallel_global_sum (LOGICALOR, INTEGER, REAL, REALMAXVAL, INTEGERMAXVAL)
+    USE precision
+    LOGICAL, INTENT(INOUT), OPTIONAL :: LOGICALOR
+    INTEGER, INTENT(INOUT), OPTIONAL :: INTEGER, INTEGERMAXVAL
+    REAL(pr), INTENT(INOUT), OPTIONAL :: REAL, REALMAXVAL
+    LOGICAL :: lv(0:par_size-1), lvv(0:par_size-1)
+    INTEGER :: ierror, iv(0:par_size-1), ivv(0:par_size-1)
+    REAL(pr) :: rv(0:par_size-1), rvv(0:par_size-1)
+    
+    
+    IF (PRESENT(LOGICALOR)) THEN
+       lv = .FALSE.; lv(par_rank) = LOGICALOR
+       CALL MPI_ALLTOALL( lv, 1, MPI_LOGICAL, lvv, 1, MPI_LOGICAL, MPI_COMM_WORLD, ierror )
+       LOGICALOR = ANY( lvv(0:par_size-1) )
+       
+    ELSE IF (PRESENT(INTEGER)) THEN
+       iv = 0; iv(par_rank) = INTEGER
+       CALL MPI_ALLTOALL( iv, 1, MPI_INTEGER, ivv, 1, MPI_INTEGER, MPI_COMM_WORLD, ierror )
+       INTEGER = SUM( ivv(0:par_size-1) )
+       
+    ELSE IF (PRESENT(INTEGERMAXVAL)) THEN
+       iv = 0; iv(par_rank) = INTEGERMAXVAL
+       CALL MPI_ALLTOALL( iv, 1, MPI_INTEGER, ivv, 1, MPI_INTEGER, MPI_COMM_WORLD, ierror )
+       INTEGERMAXVAL = MAXVAL( ivv(0:par_size-1) )
+       
+    ELSE IF (PRESENT(REAL)) THEN
+       iv = 0; iv(par_rank) = REAL
+       CALL MPI_ALLTOALL( rv, 1, MPI_DOUBLE_PRECISION, rvv, 1, MPI_DOUBLE_PRECISION, MPI_COMM_WORLD, ierror )
+       REAL = SUM( rvv(0:par_size-1) )
+
+    ELSE IF (PRESENT(REALMAXVAL)) THEN
+       iv = 0; iv(par_rank) = REALMAXVAL
+       CALL MPI_ALLTOALL( rv, 1, MPI_DOUBLE_PRECISION, rvv, 1, MPI_DOUBLE_PRECISION, MPI_COMM_WORLD, ierror )
+       REALMAXVAL = MAXVAL( rvv(0:par_size-1) )
+
+    END IF
+
+  END SUBROUTINE parallel_global_sum
+
+  SUBROUTINE parallel_logicalor (lor)
+    LOGICAL, INTENT(INOUT) :: lor
+    LOGICAL :: status_recv, lv(0:par_size-1), lvv(0:par_size-1)
+    lv = .FALSE.; lv(par_rank) = lor
+    CALL MPI_ALLTOALL( lv, 1, MPI_LOGICAL, lvv, 1, MPI_LOGICAL, MPI_COMM_WORLD, ierror )
+    lor = ANY( lvv(0:par_size-1) )
+!!$    CALL MPI_ALLREDUCE ( lor, status_recv, 1, MPI_LOGICAL, MPI_LOR, MPI_COMM_WORLD, ierror)
+!!$    lor = status_recv
+  END SUBROUTINE parallel_logicalor
+
+  !-----------------------------------------------------------
+  ! perform global operation (across all the processors)
+  ! INTEGER, REAL             - global summation
+  ! LOGICALOR                 - global OR operation
+  ! REALMAXVAL, INTEGERMAXVAL - get maximum value across all the processors
+  SUBROUTINE parallel_global_sum_ (LOGICALOR, INTEGER, REAL, REALMAXVAL, INTEGERMAXVAL)
     USE precision
     LOGICAL, INTENT(INOUT), OPTIONAL :: LOGICALOR
     INTEGER, INTENT(INOUT), OPTIONAL :: INTEGER, INTEGERMAXVAL
@@ -626,7 +681,7 @@ CONTAINS
 #ifdef COMMDEBUG_global_sum
     CLOSE (DU)
 #endif
-  END SUBROUTINE parallel_global_sum
+  END SUBROUTINE parallel_global_sum_
   !
   !-----------------------------------------------------------
   ! send given nodes to other processors and receive some unknown number of nodes
@@ -1720,6 +1775,9 @@ CONTAINS
   END SUBROUTINE parallel_comm_adj
   SUBROUTINE parallel_test_new_grid
   END SUBROUTINE parallel_test_new_grid
+  SUBROUTINE parallel_logicalor (lor)
+    LOGICAL, INTENT(INOUT) :: lor
+  END SUBROUTINE parallel_logicalor
 
   SUBROUTINE parallel_global_sum (LOGICALOR, INTEGER, REAL, REALMAXVAL, INTEGERMAXVAL)
     USE precision

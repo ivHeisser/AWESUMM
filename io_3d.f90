@@ -1994,8 +1994,17 @@ CONTAINS
     file_dfwlt = 'results/df'//TRIM(file_gen)
     file_nwlt  = 'results/n'//TRIM(file_gen)
     file_conv  = 'results/conv'//TRIM(file_gen)
-    file_name_user_stats = 'results/'//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_user_stats'
-    file_name_log = 'results/'//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_log'
+
+
+    IF (LEN_TRIM(par_rank_str).GT.2) THEN
+       file_name_user_stats = 'results/'//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_user_stats'
+       file_name_log = 'results/'//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_log'
+    ELSE
+       file_name_user_stats = 'results/'//TRIM(file_gen)//'_user_stats'
+       file_name_log = 'results/'//TRIM(file_gen)//'_log'
+    END IF
+
+
     
     ! set eps to eps init to begin with
     eps = eps_init

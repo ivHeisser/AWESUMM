@@ -21,6 +21,9 @@ CGNSINC = /usr/local/cgnslib_2.4/include/
 MPIINC	=	-I/usr/local/lam-7.1.4/include/
 MPILIB	=	-pthread -L/usr/local/lam-7.1.4/lib/ -llammpio -llamf77mpi -lmpi -llam -lutil -ldl 
 MPIFLAGS=	-DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
+#MPIINC  = -I/usr/local/mpich2-1.0.7-intel/include
+#MPILIB  = -L/usr/local/mpich2-1.0.7-intel/lib -lmpichf90 -lmpichf90 -lmpich -lpthread -lrt
+#MPIFLAGS= -DMULTIPROC
 
  
 ############################

@@ -1593,7 +1593,7 @@ CONTAINS
 !!$    LOGICAL, DIMENSION(:,:), ALLOCATABLE :: face_assigned
     !-----------   DB specific variables -------------------------------
     INTEGER :: id,ierr, count, i0, cproc
-
+!!$    LOGICAL :: new_grid_tmp
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
 #elif defined TREE_NODE_POINTER_STYLE_F
@@ -1912,6 +1912,9 @@ CONTAINS
     ! synchronize status of the grid
 #ifdef MULTIPROC
     CALL parallel_global_sum (LOGICALOR=new_grid)
+!!$    CALL parallel_logicalor (new_grid)
+!!$    CALL MPI_ALLREDUCE_ ( new_grid, new_grid_tmp, 1, MPI_LOGICAL, MPI_LOR, MPI_COMM_WORLD, ii)
+!!$    new_grid = new_grid_tmp
 #endif
 
 
