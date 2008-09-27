@@ -1264,7 +1264,7 @@ CONTAINS
     END IF
     
     
-    ! 1) add nwlt nodes to the database from indx_DB, allocate x(nwlt) (ireg=-1)
+    ! 1) add nwlt nodes, with U values, to the database from indx_DB, allocate x(nwlt) (ireg=-1)
     !    or set initial regular grid (ireg=0), or do nothing (ireg=1)
     ! 2) set inverse mapping for points in sig list (if ireg != -1), count nwlt,
     !    reallocate x(nwlt), xx, etc (if necessary), set new_grid
@@ -1305,9 +1305,10 @@ CONTAINS
     IF( .NOT. IC_from_restart_file )  THEN
        ALLOCATE (  u(1:nwlt_local,1:n_var), f(1:nwlt_local,1:n_integrated))
        f = 0.0_pr ; u = 0.0_pr
-    ELSE
-!!!!!!!!!!!!!!!! OLEG: test if I can onlywrite it to DB while INV transform
-       CALL update_db_from_u(  u , nwlt_local ,n_var  , 1, n_var, 1  )
+!!$    ELSE
+!!$       ! moved inside indices_tree(ireg=-1)
+!!$!!!!!!!!!!!!!!!! OLEG: test if I can onlywrite it to DB while INV transform
+!!$       CALL update_db_from_u(  u , nwlt_local ,n_var  , 1, n_var, 1  )
     END IF
     
     
@@ -1569,8 +1570,8 @@ CONTAINS
     USE db_tree
     USE wlt_trns_util_mod
     USE debug_vars
-    USE pde
-    USE field
+    USE pde               ! n_var, nwlt
+    USE field             ! U
     USE parallel          ! par_size
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: j_mn_local, j_mx_local, ireg
@@ -1593,11 +1594,12 @@ CONTAINS
 !!$    LOGICAL, DIMENSION(:,:), ALLOCATABLE :: face_assigned
     !-----------   DB specific variables -------------------------------
     INTEGER :: id,ierr, count, i0, cproc
-!!$    LOGICAL :: new_grid_tmp
+    REAL (pr), DIMENSION (1:n_var) :: tmp_u           ! temporal extract from u (to shut up compiler warning)
+
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
 #elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
+    TYPE(node), POINTER :: c_pointer, c_pointer1      ! (Fortran's native pointer)
 #endif
 
     !------------------------------------------------------------------    
@@ -1606,6 +1608,7 @@ CONTAINS
 
        ! pass through the loaded indx_DB list and insert the nodes
        ! into the database as significant and old
+       ! (add U values to the database)
        i_p(0) = 1
        DO i=1,dim
           i_p(i) = i_p(i-1)*(1+nxyz(i))
@@ -1619,15 +1622,21 @@ CONTAINS
                       i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i             ! nwlt index of the node
                       ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz         ! 1D coordinate of the node
                       ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
-                      count = count + 1
-                      CALL DB_add_node( ixyz, j_lev, ierr, c_pointer, idp(pos_sig)+idp(pos_old), end_list )
-
+                      CALL DB_get_proc_by_coordinates (ixyz, j_lev, cproc)
+                      IF (cproc.EQ.par_rank) THEN
+                         count = count + 1
+                         CALL DB_add_node( ixyz, j_lev, ierr, c_pointer, idp(pos_sig)+idp(pos_old), end_list )
+                         
+                         tmp_u = u(i,1:n_var)
+                         CALL DB_set_function_by_pointer( c_pointer, 1, n_var, tmp_u )            ! add U values
+                         
 #ifdef TREE_NODE_POINTER_STYLE_C
-                      CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i ) ! setting indx for inverse mapping
+                         CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i ) ! setting indx for inverse mapping
 #elif defined TREE_NODE_POINTER_STYLE_F
-                      c_pointer%ival( nvarI_nwlt ) = i
+                         c_pointer%ival( nvarI_nwlt ) = i
 #endif
-
+                         
+                      END IF
                    END DO
                 END DO
              END DO
@@ -1635,6 +1644,14 @@ CONTAINS
        END DO
        PRINT *,'nxyz=',nxyz, 'nwlt=',nwlt_l, '#set_id=',count
        
+       ! reallocate U for the nodes of the current processor only
+       ! (read_solution could read some extra nodes during domain re-decomposition)
+       IF (count.NE.nwlt_l) THEN
+          IF (ALLOCATED(u)) DEALLOCATE (u)
+          ALLOCATE ( u(1:count,1:n_var) )
+          u = 0.0_pr
+          nwlt_l = count
+       END IF
        IF (ALLOCATED(h)) DEALLOCATE (h)
        IF (ALLOCATED(x)) DEALLOCATE (x)
        IF (ALLOCATED(Nwlt_lev)) DEALLOCATE (Nwlt_lev)
@@ -1647,6 +1664,10 @@ CONTAINS
       
        j_lev_old=j_lev
        nwlt_old_l = nwlt_l
+       
+       ! Some wavelets in indx_DB may be located outside the current processor, and
+       ! their iwlt may exceed nwlt of the current processor
+       !CALL !indices_DB (par_rank, par_rank)
 
     ELSE IF (ireg == 0) THEN !first initialization call
 
@@ -1722,12 +1743,14 @@ CONTAINS
                 DO WHILE (is_ok(c_pointer))
 #ifdef TREE_NODE_POINTER_STYLE_C
                    nwlt_l = nwlt_l + 1
-                   IF (ireg.NE.-1)CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt_l ) ! setting indx for inverse mapping
+                   !IF (ireg.NE.-1)
+                   CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt_l ) ! setting indx for inverse mapping
                    CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                    c_pointer = c_pointer1
 #elif defined TREE_NODE_POINTER_STYLE_F
                    nwlt_l = nwlt_l + 1
-                   IF (ireg.NE.-1) c_pointer%ival( nvarI_nwlt ) = nwlt_l  ! setting indx for inverse mapping
+                   !IF (ireg.NE.-1)
+                   c_pointer%ival( nvarI_nwlt ) = nwlt_l  ! setting indx for inverse mapping
                    CALL DB_get_next_type_level_node (c_pointer)
 #endif
                 END DO
@@ -1751,12 +1774,14 @@ CONTAINS
                       DO WHILE (is_ok(c_pointer))
 #ifdef TREE_NODE_POINTER_STYLE_C
                          nwlt_l = nwlt_l + 1
-                         IF (ireg.NE.-1) CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt_l )
+                         !IF (ireg.NE.-1)
+                         CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt_l )
                          CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                          c_pointer = c_pointer1
 #elif defined TREE_NODE_POINTER_STYLE_F
                          nwlt_l = nwlt_l + 1
-                         IF (ireg.NE.-1) c_pointer%ival( nvarI_nwlt ) = nwlt_l
+                         !IF (ireg.NE.-1)
+                         c_pointer%ival( nvarI_nwlt ) = nwlt_l
                          CALL DB_get_next_type_level_node (c_pointer)
 #endif
                       END DO
@@ -1912,9 +1937,6 @@ CONTAINS
     ! synchronize status of the grid
 #ifdef MULTIPROC
     CALL parallel_global_sum (LOGICALOR=new_grid)
-!!$    CALL parallel_logicalor (new_grid)
-!!$    CALL MPI_ALLREDUCE_ ( new_grid, new_grid_tmp, 1, MPI_LOGICAL, MPI_LOR, MPI_COMM_WORLD, ii)
-!!$    new_grid = new_grid_tmp
 #endif
 
 

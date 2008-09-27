@@ -3053,8 +3053,10 @@ CONTAINS
           ALLOCATE ( indx_DB_ptr%p(1:NEWLEN), STAT=alloc_stat )
           CALL test_alloc( alloc_stat, 'indx_DB()%p in read_solution_aux_1', NEWLEN )
           ! write the old data
-          indx_DB_ptr%p(1:OLDLEN)%ixyz = p_tmp(1:OLDLEN)%ixyz
-          indx_DB_ptr%p(1:OLDLEN)%i    = p_tmp(1:OLDLEN)%i
+          IF (OLDLEN.GT.0) THEN
+             indx_DB_ptr%p(1:OLDLEN)%ixyz = p_tmp(1:OLDLEN)%ixyz
+             indx_DB_ptr%p(1:OLDLEN)%i    = p_tmp(1:OLDLEN)%i
+          END IF
        END IF
        IF (ALLOCATED(p_tmp)) DEALLOCATE (p_tmp)
     END IF
