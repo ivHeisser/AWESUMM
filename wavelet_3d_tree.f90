@@ -1667,7 +1667,6 @@ CONTAINS
        
        ! Some wavelets in indx_DB may be located outside the current processor, and
        ! their iwlt may exceed nwlt of the current processor
-       !CALL !indices_DB (par_rank, par_rank)
 
     ELSE IF (ireg == 0) THEN !first initialization call
 

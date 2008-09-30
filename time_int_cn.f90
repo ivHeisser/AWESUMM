@@ -182,7 +182,8 @@ CONTAINS
     INTEGER                         :: ie, shift
     INTEGER, PARAMETER              :: meth=1
     REAL(pr) :: tmp1, sumdA_global
-
+    LOGICAL :: set_boundaries
+    
     clip = 0
     !--Save old velocity in shared variable
     DO ie = 1, ne
@@ -197,7 +198,10 @@ CONTAINS
     !PRINT *, 'rhs_local=',MINVAL(rhs_local), MAXVAL(rhs_local), 'j_lev=', j_lev
 
     !--Set operator on boundaries
-    IF( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) THEN
+    ! (to compute du all the processors have to enter)
+    set_boundaries = ( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) )
+    CALL parallel_global_sum (LOGICALOR=set_boundaries)
+    IF( set_boundaries ) THEN
        IF(diagnostics_elliptic) WRITE(*,'("Before user_algebraic_BC_rhs (rhs_local, ne, ng, j_lev)")')
        CALL user_algebraic_BC_rhs (rhs_local, ne, ng, j_lev)
 
