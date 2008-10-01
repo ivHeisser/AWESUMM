@@ -9,6 +9,8 @@ MODULE elliptic_mod
   USE wlt_vars
   USE elliptic_vars
 
+  ! this is related to xlf compiler
+  ! (see math.f90 for details)
 #ifdef OLOCAL_MATMUL
 #define MATMUL(A,B) (LMATMUL(A,B,SIZE(A,DIM=1),SIZE(A,DIM=2),SIZE(B)))
   USE LOCAL_MATH
@@ -28,7 +30,7 @@ CONTAINS
     USE precision
     USE wlt_vars
     USE elliptic_vars
-    USE util_vars
+    USE util_vars       ! dA
     USE pde
     USE parallel
     IMPLICIT NONE
@@ -70,7 +72,7 @@ CONTAINS
     END INTERFACE
     
     INTEGER ::nlocal_global, m_global
-    REAL(pr) :: tmp1, tmp2, tmp3, sumdA_global
+    REAL(pr) :: tmp1, tmp2, tmp3
     
     IF(diagnostics_elliptic) THEN
        PRINT *,' '
@@ -130,12 +132,7 @@ CONTAINS
     res(:,:,j_lev) = f_local - RESHAPE( Lulocal (j_lev, u_local, nlocal, ne_local, HIGH_ORDER), (/nlocal, ne_local/) ) 
 
 
-    sumdA_global = sumdA
-#ifdef MULTIPROC
-    CALL parallel_global_sum( REAL=sumdA_global )
-#endif
     
-
     IF(diagnostics_elliptic) THEN
        nlocal_global = nlocal
        tmp1 = SUM(SUM(res(:,:,j_lev)**2,DIM=2))
@@ -147,11 +144,10 @@ CONTAINS
        CALL parallel_global_sum( REALMAXVAL=tmp2 )
        CALL parallel_global_sum( REAL=tmp3 )
 #endif
-       
        PRINT *, 'after exactsolver: ||res||=', SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), &
             tmp2, SQRT( tmp3/sumdA_global )
     END IF
-!!$    PAUSE 'at 142'
+
     
 
 
@@ -650,7 +646,7 @@ CONTAINS
     !--This is a conjugate gradient type algorithm
     USE precision
     USE elliptic_vars
-    USE util_vars
+    USE util_vars         ! dA
     USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN)        :: jlev, nlocal, ne_local, len, meth
@@ -665,7 +661,7 @@ CONTAINS
     REAL (pr) :: minmax_error_scale(0:1) 
     REAL (pr), DIMENSION (nlocal*ne_local) :: diag, p, res, res0, s1, t_local, v
     INTEGER :: iclip
-    REAL(pr) :: tmp1, tmp2, tmp3, sumdA_global
+    REAL(pr) :: tmp1, tmp2, tmp3
     LOGICAL :: tmpl
 
     INTERFACE
@@ -723,11 +719,6 @@ CONTAINS
     IF(diagnostics_elliptic) PRINT *,'MINMAX(res)',MINVAL(res),MAXVAL(res)
     !PAUSE ' in BiCGSTAB after Lcn'
     
-
-    sumdA_global = sumdA
-#ifdef MULTIPROC
-    CALL parallel_global_sum( REAL=sumdA_global )
-#endif
 
 
     res0 = res

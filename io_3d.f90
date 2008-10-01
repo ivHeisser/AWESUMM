@@ -480,8 +480,6 @@ CONTAINS
              END IF
              ! replace the processor string in the restart filename before .res extension
              ! (the original one could be anything between 0 and IC_par_size-1)
-			 PRINT *,'HERE TESTING !!!!!!!!!'
-			 PRINT *,'IC_filename=',IC_filename
              WRITE (*,'("reading at ",I5,": ", A)') par_rank, &
                   TRIM( &
                   IC_filename( 1:INDEX(IC_filename(1:LEN_TRIM(IC_filename)-4),'.',BACK=.TRUE.)-1 )//TRIM(IC_par_rank_str)//'.res' &
@@ -594,8 +592,6 @@ CONTAINS
     INTEGER :: alloc_stat                                ! allocation status
     INTEGER, POINTER :: mxyz_tmp(:), prd_tmp(:)
     
-    PRINT *,'HERE TESTING !!!!!!!!!'
-	PRINT *, 'read_solution_aux_1: filename=',filename
 
     NULLIFY(mxyz_tmp, prd_tmp)
 

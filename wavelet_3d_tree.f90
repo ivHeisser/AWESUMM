@@ -2087,7 +2087,7 @@ CONTAINS
     USE precision
     USE sizes
     USE wlt_vars
-    USE util_vars
+    USE util_vars                 ! dA
     USE pde
     USE db_tree 
     USE wlt_trns_vars             ! indx_DB
@@ -2099,7 +2099,7 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: ixyz
     INTEGER, DIMENSION(3,2) :: i_k
     REAL (pr), DIMENSION(dim) :: lxyz
-    REAL (pr) :: shft(dim,2), dAh, tmp_wgh, sumdAglobal
+    REAL (pr) :: shft(dim,2), dAh, tmp_wgh
     INTEGER :: i1(1), ii, jj, j_df, wlt_type, face_type, dir_type, step, step2, iloc, nproc, &
          ierr, i_p(0:dim), i_p_cube(0:dim), &
          iveclocal(dim), dir(dim), ixyz1(dim), wlt(dim), i_l(dim), i_h(dim), &
@@ -2514,23 +2514,23 @@ CONTAINS
     END IF
     
     sumdA = sum(dA)           ! calculate here to use in varies places (local)
-    sumdAglobal = sumdA       !                                        (global)
+    sumdA_global = sumdA      !                                        (global)
     
 #ifdef MULTIPROC
-    CALL parallel_global_sum (REAL=sumdAglobal)
+    CALL parallel_global_sum (REAL=sumdA_global)
 #endif
     
 #ifdef WEIGHTSDEBUG
-    WRITE (DU,*) 'sumdA(local)=',sumdA,'sumdA(global)=',sumdAglobal,PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))
+    WRITE (DU,*) 'sumdA(local)=',sumdA,'sumdA(global)=',sumdA_global,PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))
 #endif
     DO j = 1, j_lev
        sumdA = sum(dA_level(1:Nwlt_lev(j,1),j)) ! calculate here to use in varies places
-       sumdAglobal = sumdA 
+       sumdA_global = sumdA 
 #ifdef MULTIPROC
-       CALL parallel_global_sum (REAL=sumdAglobal)
+       CALL parallel_global_sum (REAL=sumdA_global)
 #endif
 #ifdef WEIGHTSDEBUG
-       WRITE (DU,*) 'j=',j,'sumdA(j)(local)=',sumdA,'sumdA(j)(global)=',sumdAglobal,PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))
+       WRITE (DU,*) 'j=',j,'sumdA(j)(local)=',sumdA,'sumdA(j)(global)=',sumdA_global,PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))
 #endif
     END DO
     

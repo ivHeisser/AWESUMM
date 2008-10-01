@@ -33,7 +33,7 @@ CONTAINS
     INTEGER , INTENT (IN) :: l_n_var_adapt_index(1:ieq)
     REAL (pr), DIMENSION (1:ieq), INTENT (INOUT) :: scl
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
-    REAL (pr) :: floor, tmp, sumdA_global
+    REAL (pr) :: floor, tmp
     INTEGER :: ie, ie_index, nwlt_global
     REAL (pr) ,save, ALLOCATABLE, DIMENSION (:) :: scl_old
     LOGICAL  ,save :: startup_init = .TRUE.
@@ -74,12 +74,10 @@ CONTAINS
 #endif
                 scl(ie)= SQRT ( scl(ie)/nwlt_global )
              ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
-                !scl(ie)= SQRT ( SUM( (u_loc(1:nwlt_loc,ie_index)**2)*dA )/ sumdA  )
+
                 scl(ie)= SUM( (u_loc(1:nwlt_loc,ie_index)**2)*dA )
-                sumdA_global = sumdA
 #ifdef MULTIPROC
                 CALL parallel_global_sum (REAL=scl(ie))
-                CALL parallel_global_sum (REAL=sumdA_global)
 #endif
                 scl(ie) = SQRT ( scl(ie)/sumdA_global )
              ELSE
@@ -175,7 +173,7 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt,n_var), INTENT (IN) :: u_loc
     REAL (pr), DIMENSION (nwlt,n_var_exact), INTENT (INOUT) :: u_ex_loc
     REAL (pr), INTENT (IN) ::scl(1:n_var)
-    REAL (pr)  :: L2err, Linferr, sumdA_global, &
+    REAL (pr)  :: L2err, Linferr, &
          L2error_scale, Linferror_scale, relL2err, relLinferr
     LOGICAL , INTENT (IN) :: l_n_var_exact_soln(1:n_var)
     LOGICAL , SAVE :: start = .TRUE.
@@ -217,11 +215,6 @@ CONTAINS
           PRINT *,'===================================================='
        END IF
        
-       
-       sumdA_global = sumdA
-#ifdef MULTIPROC
-       CALL parallel_global_sum (REAL=sumdA_global)
-#endif
        
        
        i_exact = 0
