@@ -44,10 +44,10 @@ Scale_Meth = 3             	# (3) Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
 scaleCoeff = 1 1 1 1 1 1 1 1
 j_mn_init = 2             	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 6                  #  force j_lev == j_lev_init when initializing
-j_IC = 6             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
+j_lev_init = 5                  #  force j_lev == j_lev_init when initializing
+j_IC = 5             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_MN = 2             	#  J_MN
-J_MX = 6             	#  J_MX
+J_MX = 5             	#  J_MX
 J_FILT = 20            	#  J_FILT
 
 M_vector = 8,8,8	#  Mx, My, Mz 
@@ -71,8 +71,8 @@ BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
 time_integration_method = 2 # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 
 t_begin = 0.0000    	#  tbeg  0.2500000e+00
-t_end =   2.0        	#  tend  0.2600000e+00
-dt = 5.0000000e-03 	    #  dt
+t_end =   0.0        	#  tend  0.2600000e+00
+dt = 5.0000000e-04 	    #  dt
 dtmax = 1.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-03 #  dtwrite 1.0000000e-02 
@@ -161,7 +161,7 @@ SGS_TimeIntegrationType = 1     #  0 - explicit 1st order, 1 - semi-implicit 1st
 				#                9 - u > 2eps_explicit filter  
 				#               10 - u > 2eps_explicit filter + adjecent zone 
 mdl_filt_type_grid = 0          # dyn mdl grid filter, 0 - 6 
-mdl_filt_type_test = 2        	# dyn mdl test filter, 0 - 6
+mdl_filt_type_test = 6        	# dyn mdl test filter, 0 - 6
 lowpass_filt_type = 0        # 0 - volume averged, 1 - trapezoidal
 lowpass_filt_type_GRID = 0   # 0 - volume averged, 1 - trapezoidal
 lowpass_filt_type_TEST = 0   # 0 - volume averged, 1 - trapezoidal
