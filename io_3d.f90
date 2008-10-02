@@ -360,7 +360,8 @@ CONTAINS
   !
   ! IGNOREINIT (default F) ignores old values, e.g. from .inp file
   ! No error checking performed if IGNOREINIT is set.
-  SUBROUTINE  read_solution( scl, filename, do_read_all_vars, VERBLEVEL, EXACT, APPEND, IGNOREINIT, CLEAN_IC_DD )
+  SUBROUTINE  read_solution( scl, filename, do_read_all_vars, VERBLEVEL, EXACT, APPEND, IGNOREINIT, &
+       CLEAN_IC_DD, ZERO_UPDATE )
     USE PRECISION   ! (pr)
     USE pde         ! u_variable_names
     USE sizes       ! nwlt
@@ -377,11 +378,13 @@ CONTAINS
     LOGICAL, INTENT(IN), OPTIONAL :: APPEND       ! append data from multiple .res files
     LOGICAL, INTENT(IN), OPTIONAL :: IGNOREINIT   ! ingore .inp values
     LOGICAL, INTENT(IN), OPTIONAL :: CLEAN_IC_DD  ! deallocate IC_par_proc_tree()
+    LOGICAL, INTENT(IN), OPTIONAL :: ZERO_UPDATE  ! set n_update to zero (n2m does not need that)
     INTEGER :: verb_level,                      & ! 0, 1, 2
          len_uvars, ierr,                       &
          IC_par_rank, i                                ! counter of files to read
     LOGICAL :: do_exact, read_all_vars, &
-         do_append, do_ignoreinit, do_clean_ic_dd
+         do_append, do_ignoreinit, do_clean_ic_dd, &
+         do_zero_update
     CHARACTER (LEN=par_LENSTR1) :: IC_par_rank_str,  & ! par_rank_str of .res file
          tmp_str
     LOGICAL, POINTER :: fntr(:)                        ! of length IC_par_size - which files to read
@@ -403,6 +406,8 @@ CONTAINS
     IF (PRESENT(IGNOREINIT)) do_ignoreinit = IGNOREINIT
     do_clean_ic_dd = .TRUE.
     IF (PRESENT(CLEAN_IC_DD)) do_clean_ic_dd = CLEAN_IC_DD
+    do_zero_update = .TRUE.
+    IF (PRESENT(ZERO_UPDATE)) do_zero_update = ZERO_UPDATE
 
 
     IF (do_exact) THEN
@@ -441,7 +446,7 @@ CONTAINS
     ! First, try reading in 02/01/2007 .res endian independent format
     CALL read_solution_aux_1( &
          scl, filename, .FALSE., len_uvars, ierr, verb_level, EXACT=do_exact, PART_READ=2, FILENUMTOREAD=fntr, &
-         IGNOREINIT=do_ignoreinit, CLEAN_IC_DD=do_clean_ic_dd )
+         IGNOREINIT=do_ignoreinit, CLEAN_IC_DD=do_clean_ic_dd, ZERO_UPDATE=do_zero_update )
     IF (ierr.NE.0 ) THEN
        ! warn users and
        ! try reading old 01/31/2007 .res format
@@ -483,13 +488,13 @@ CONTAINS
              CALL read_solution_aux_1( scl, &
                   TRIM( IC_filename( 1:INDEX(IC_filename(1:LEN_TRIM(IC_filename)-4),'.',BACK=.TRUE.)-1 )//TRIM(IC_par_rank_str)//'.res' ), &
                   read_all_vars, len_uvars, ierr, verb_level, EXACT=do_exact, APPEND=do_append, &
-                  UTMP=utmp, UOLD=uold, OLEN=olen, IGNOREINIT=do_ignoreinit )
+                  UTMP=utmp, UOLD=uold, OLEN=olen, IGNOREINIT=do_ignoreinit, ZERO_UPDATE=do_zero_update )
           ELSE                ! <<---------------------------------- single file mode
              !PRINT *, 'single file mode reading'
              CALL read_solution_aux_1( scl, &
                   filename, &
                   read_all_vars, len_uvars, ierr, verb_level, EXACT=do_exact, APPEND=do_append, &
-                  UTMP=utmp, UOLD=uold, OLEN=olen, IGNOREINIT=do_ignoreinit )
+                  UTMP=utmp, UOLD=uold, OLEN=olen, IGNOREINIT=do_ignoreinit, ZERO_UPDATE=do_zero_update )
              EXIT
           END IF
           IF (ierr.NE.0 ) CALL error ('Error while reading solution file')
@@ -539,7 +544,7 @@ CONTAINS
   !                                 file, and do not check for errors
   !===============================================================
   SUBROUTINE read_solution_aux_1( scl, filename, do_read_all_vars, len_uvars, ierr, verb, &
-       EXACT, PART_READ, FILENUMTOREAD, APPEND, UTMP, UOLD, OLEN, IGNOREINIT, CLEAN_IC_DD )
+       EXACT, PART_READ, FILENUMTOREAD, APPEND, UTMP, UOLD, OLEN, IGNOREINIT, CLEAN_IC_DD, ZERO_UPDATE )
     USE PRECISION
     USE pde                ! n_var, it, iwrite, dt
     USE sizes              ! nwlt
@@ -565,6 +570,7 @@ CONTAINS
     REAL (pr), POINTER, OPTIONAL :: UTMP(:,:), UOLD(:,:)  ! buffers for u array rearranging
     INTEGER, POINTER, OPTIONAL :: OLEN(:,:,:,:)           ! old length buffer for index_DB
     LOGICAL, INTENT(IN), OPTIONAL :: CLEAN_IC_DD          ! deallocate IC_par_proc_tree()
+    LOGICAL, INTENT(IN), OPTIONAL :: ZERO_UPDATE          ! set n_update to zero for multiproc run
     INTEGER :: do_part_read
     INTEGER (4) :: ierr_4, num_4, version_len_4
     CHARACTER (LEN=2) :: it_2, rt_2                               ! default types for RES_READ
@@ -581,10 +587,12 @@ CONTAINS
     REAL (pr), DIMENSION(:), ALLOCATABLE   :: u_dummy
     LOGICAL :: done, found, ie_found(1:n_var), do_exact, &
          do_append, do_ignoreinit, do_clean_ic_dd, &
+         do_zero_update, &
          isfirst                                         ! true if reading the very first .res file
     INTEGER :: alloc_stat                                ! allocation status
     INTEGER, POINTER :: mxyz_tmp(:), prd_tmp(:)
     
+
     NULLIFY(mxyz_tmp, prd_tmp)
 
     ! set default values:
@@ -593,11 +601,13 @@ CONTAINS
     do_append = .TRUE.     ! append data from multiple .res files;
     do_ignoreinit = .FALSE.! check for errors and compare with .inp data
     do_clean_ic_dd = .TRUE.! deallocate IC_par_proc_tree() while reading .res files
+    do_zero_update = .TRUE.! normally, set n_update to zero (n2m does not need that)
     IF (PRESENT(PART_READ)) do_part_read = PART_READ
     IF (PRESENT(EXACT)) do_exact = EXACT
     IF (PRESENT(APPEND)) do_append = APPEND
     IF (PRESENT(IGNOREINIT)) do_ignoreinit = IGNOREINIT
     IF (PRESENT(CLEAN_IC_DD)) do_clean_ic_dd = CLEAN_IC_DD
+    IF (PRESENT(ZERO_UPDATE)) do_zero_update = ZERO_UPDATE
     
     
     ! open .res file for reading
@@ -717,7 +727,7 @@ CONTAINS
     
     
     IF(n_wlt_fmly_tmp > n_wlt_fmly) THEN
-       CALL error ('ERROR: n_wlt_fmly_tmp > n_wlt_fmly')
+       CALL error ('ERROR: n_wlt_fmly in .res file > n_wlt_fmly')
     END IF
     
     
@@ -736,14 +746,20 @@ CONTAINS
     ! --------------------------------------------------------
 
     num_4 = n_wlt_fmly_tmp + 1                       ! the arrays are (0:n_wlt_fmly_tmp)
-    CALL RES_READ( it_2, n_prdct, num_4 )            ! ...
-    CALL RES_READ( it_2, n_updt, num_4 )             ! ...
+    CALL RES_READ( it_2, n_prdct_resfile, num_4 )
+    CALL RES_READ( it_2, n_updt_resfile, num_4 )
+    IF (do_part_read.EQ.0) THEN                      ! Only if the whole .res file is read:
+       IF (do_exact.OR.do_ignoreinit) THEN
+          n_prdct = n_prdct_resfile                            !   Set equal to prevent
+          n_updt = n_updt_resfile                              !   renormalization in init_DB.
+       END IF
+       IF (do_zero_update) CALL set_zero_n_updt_for_multiproc  !   N update -> 0 for a multiprocessor run.
+       
+       maxval_n_prdct = maxval(n_prdct)
+       maxval_n_updt = maxval(n_updt)
+    END IF
     
 
-    ! --- WARNING ---
-    ! n_updt transformation is required if we want
-    ! to read data with nonzero one in parallel code
-    CALL set_zero_n_updt_for_multiproc
     
     CALL RES_READ( it_2, n_assym_prdct, num_4 )      ! the arrays are (0:n_wlt_fmly_tmp,0) ( (0,0), (1,0), (2,0), ... )
     CALL RES_READ( it_2, n_assym_updt, num_4 )       ! ...
@@ -1443,13 +1459,6 @@ CONTAINS
     call input_real_vector ('coord_max',xyzlimits(2,:),dim,'stop', &
          '  XMAX, YMAX, ZMAX, etc')
 
-    xyzzone(1,:) = -1.0e12 ! default zone outside of which only j_mn points are kept
-    xyzzone(2,:) =  1.0e12
-    call input_real_vector ('coord_zone_min',xyzzone(1,:),dim,'default', &
-         '  XMINzone, etc, Resolution is fized OUTSIDE the zone.')
-    call input_real_vector ('coord_zone_max',xyzzone(2,:),dim,'default', &
-         '  XMAXzone, etc, Resolution is fized OUTSIDE the zone.')
-
     call input_real ('eps_init',eps_init,'stop', &
          '  EPS used to adapt initial grid')
 
@@ -1459,6 +1468,17 @@ CONTAINS
     eps_expl = eps_run 
     call input_real ('eps_expl',eps_expl,'default', &
          '  EPSexpl used in explicit wavelet threshold filteirng')
+
+    IF (IC_restart.OR.IC_from_file) THEN
+ 	   WRITE(*,'("*************************************************************************")')
+	   WRITE(*,'("*                                                                       *")')
+	   WRITE(*,'("* !!! WARNING !!!                                                       *")')
+	   WRITE(*,'("* EPS is read from *.inp file and is reset to:                          *")')
+	   WRITE(*,'("* eps_init =",E12.5,", eps_run =",E12.5,", eps_expl =",E12.5," *")') &
+		            eps_init, eps_run, eps_expl
+	   WRITE(*,'("*                                                                       *")')
+	   WRITE(*,'("*************************************************************************")')
+    END IF
 
     call input_integer ('eps_adapt_steps',eps_adapt_steps,'stop', &
          ' how many time steps to adapt from eps_init to eps_run')
@@ -1499,6 +1519,26 @@ CONTAINS
     j_tree_root = j_mn_loc
     call input_integer ('J_TREE_ROOT',j_tree_root,'default', &
          ' optional level of tree roots for DB_tree')
+
+    xyzzone(1,:) = -1.0e12 ! default zone outside of which only j_mn points are kept
+    xyzzone(2,:) =  1.0e12
+    call input_real_vector ('coord_zone_min',xyzzone(1,:),dim,'default', &
+         '  XMINzone, etc, Resolution is fized OUTSIDE the zone.')
+    call input_real_vector ('coord_zone_max',xyzzone(2,:),dim,'default', &
+         '  XMAXzone, etc, Resolution is fized OUTSIDE the zone.')
+
+	IF(ANY(xyzzone(1,:) > xyzlimits(1,:)) .OR. ANY(xyzzone(2,:) < xyzlimits(2,:)) ) THEN
+		WRITE(*,'(" ***************************************************************************")')
+		WRITE(*,'(" *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *")')
+		IF(3*j_mn <= j_mx) THEN
+		    WRITE(*,'(" *           j_mn = ",I2," is too low, restart the simulations with j_mn > ",I2,"  *")') &
+			         j_mn, INT(j_mx/3)
+		    WRITE(*,'(" ***************************************************************************")')
+            STOP
+	    ELSE
+		    WRITE(*,'(" ***************************************************************************")')
+        END IF
+    END IF
 
     call input_integer_vector ('M_vector',mxyz,dim,'stop', &
          '  Mx, etc')
@@ -1950,8 +1990,17 @@ CONTAINS
     file_dfwlt = 'results/df'//TRIM(file_gen)
     file_nwlt  = 'results/n'//TRIM(file_gen)
     file_conv  = 'results/conv'//TRIM(file_gen)
-    file_name_drag = 'results/'//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_drag'
-    file_name_log = 'results/'//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_log'
+
+
+    IF (LEN_TRIM(par_rank_str).GT.2) THEN
+       file_name_user_stats = 'results/'//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_user_stats'
+       file_name_log = 'results/'//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_log'
+    ELSE
+       file_name_user_stats = 'results/'//TRIM(file_gen)//'_user_stats'
+       file_name_log = 'results/'//TRIM(file_gen)//'_log'
+    END IF
+
+
     
     ! set eps to eps init to begin with
     eps = eps_init
@@ -2842,31 +2891,23 @@ CONTAINS
   !--------------------------------------------------------------------------------------------
   ! PRIVATE
   ! serial: do nothing
-  ! parallel: if run on several processors: set n_updt to zero, issue warning
-  !           single processor run: issue warning
+  ! parallel: if run on several processors: set n_updt to zero,    issue warning
+  !           single processor run:         leave n_updt as it is, issue warning
   SUBROUTINE set_zero_n_updt_for_multiproc
 #ifdef MULTIPROC
     USE wlt_vars ! n_updt
     USE parallel ! par_size
     
-    IF ( MAXVAL(n_updt).NE.0 ) THEN            ! SET N_UPDT=0 FOR
-       IF (par_size.GT.1) n_updt = 0           ! PARALLEL CODE
+    IF ( MAXVAL(n_updt).NE.0 ) THEN            ! N_UPDT=0 FOR PARALLEL CODE
+       IF (par_size.GT.1) n_updt = 0           ! IN MULTIPROCESSOR RUN ONLY
        IF (par_rank.EQ.0) THEN
           PRINT *,' '
-          IF (par_size.GT.1) THEN
-             PRINT *,'-----------------------------------------------------'
-             PRINT *,'-- WARNING: n_updt reset to ZERO for parallel code --'
-             PRINT *,'-----------------------------------------------------'
-          ELSE
-             PRINT *,'------------------------------------------------------------------'
-             PRINT *,'-- WARNING: n_updt > ZERO for parallel code on single processor --'
-             PRINT *,'------------------------------------------------------------------'
-          END IF
+          PRINT *,'-----------------------------------------'
+          PRINT *,'--              WARNING:               --'
+          PRINT *,'--  n_updt reset to ZERO for parallel  --'
+          PRINT *,'--  code in multi-processors run only  --'
+          PRINT *,'-----------------------------------------'
           PRINT *,' '
-       END IF
-       IF (ok_to_pause) THEN
-          PRINT *,'   This pause is really necessary for parallel code development !'
-          PAUSE
        END IF
     END IF
 #endif
@@ -3008,8 +3049,10 @@ CONTAINS
           ALLOCATE ( indx_DB_ptr%p(1:NEWLEN), STAT=alloc_stat )
           CALL test_alloc( alloc_stat, 'indx_DB()%p in read_solution_aux_1', NEWLEN )
           ! write the old data
-          indx_DB_ptr%p(1:OLDLEN)%ixyz = p_tmp(1:OLDLEN)%ixyz
-          indx_DB_ptr%p(1:OLDLEN)%i    = p_tmp(1:OLDLEN)%i
+          IF (OLDLEN.GT.0) THEN
+             indx_DB_ptr%p(1:OLDLEN)%ixyz = p_tmp(1:OLDLEN)%ixyz
+             indx_DB_ptr%p(1:OLDLEN)%i    = p_tmp(1:OLDLEN)%i
+          END IF
        END IF
        IF (ALLOCATED(p_tmp)) DEALLOCATE (p_tmp)
     END IF

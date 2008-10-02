@@ -34,13 +34,23 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 			to indicate the wavelet coefficients containing output files. In addition, an iteration
 			number and '.res' extension will be appended.
 
+\item[N\_predict]	INTEGER; Order of the predict stage of wavelet transform for wavelet transform family 1
+			(high order interpolation). Could be changed in restart.
+\item[N\_predict\_low\_order]	INTEGER; Predict order for wavelet transform family 0 (low order interpolation).
+			Could be changed in restart.
+\item[N\_update]	INTEGER; Order of the update stage of wavelet transform for wavelet transform family 1
+			(high order interpolation). Could be changed in restart. Always zero if run on several
+			processors.
+\item[N\_update\_low\_order]	INTEGER; Update order for wavelet transform family 0 (low order interpolation).
+			Could be changed in restart. Always zero if run on several processors.
+
 %==========================================================================================================
 \end{description}\underline{Restart related parameters:}\begin{description}
 %==========================================================================================================
 \item[IC\_restart]
 			LOGICAL; DEFAULT=F; Restart a previous run (maybe on a different number of processors).
-			Very limited number of parameters could be changed: file\_gen, IC\_restart\_station,
-			\dots % WHAT ELSE ?
+			A number of parameters could be changed for the restart: file\_gen, IC\_restart\_station,
+			N\_predict, N\_update \dots % WHAT ELSE ?
 
 \item[IC\_from\_file]
 			LOGICAL; DEFAULT=F; If true, take initial conditions from file IC\_filename
@@ -131,10 +141,6 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 %io_3d.f90:    call input_integer_vector ('uniform',grid,dim,'stop', &
 %io_3d.f90:    call input_integer ('i_h',i_h_inp,'stop', &
 %io_3d.f90:    call input_integer ('i_l',i_l_inp,'stop', &
-%io_3d.f90:    call input_integer ('N_predict',n_prdct(1),'stop', &
-%io_3d.f90:    call input_integer ('N_predict_low_order',n_prdct(0),'default', &
-%io_3d.f90:    call input_integer ('N_update',n_updt(1),'stop', &
-%io_3d.f90:    call input_integer ('N_update_low_order',n_updt(0),'default', &
 %io_3d.f90:    call input_integer ('N_diff',n_diff,'stop', &
 %io_3d.f90:    call input_integer_vector ('IJ_ADJ',ij_adj(-1:1),3,'stop', &
 %io_3d.f90:    call input_integer_vector ('ADJ_type',adj_type(-1:1),3,'stop', &

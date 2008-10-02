@@ -191,7 +191,7 @@ CONTAINS
     
   END SUBROUTINE init_DB_tree_aux
 
-  SUBROUTINE setup_lh_bounds_DB
+  SUBROUTINE setup_lh_bounds_DB( RESET )
     USE precision
     USE wlt_vars
     USE share_consts
@@ -199,26 +199,42 @@ CONTAINS
     USE debug_vars
 !!$    USE parallel
     IMPLICIT NONE
+    INTEGER, INTENT(IN), OPTIONAL :: RESET               ! n_updt/n_prdct has been changed
     INTEGER  :: i, i1, j, jj, ipm 
     INTEGER  :: meth, order
     INTEGER :: idim, wlt_fmly, trnsf_type, step, step2, step_j, step_jj
     INTEGER, DIMENSION(2*dim)::  ibch
     INTEGER, DIMENSION(0:n_df) :: nDD ,ii_l, ii_h, ZERO, ONE
     REAL (pr) :: dxyz(1:dim)
-
+    INTEGER:: do_reset
+    INTEGER, PARAMETER :: INI = 15
+    
+    ! 1111   - initial call
+    ! 0001   - reset lh_wlt
+    ! 0010   - lh_diff
+    ! 0100   - wgh_DB
+    ! 1000   - wgh_df_DB
+    do_reset = INI
+    IF (PRESENT(RESET)) do_reset = RESET
+    PRINT *, 'setup_lh_bounds_DB: n_prdct, n_updt=', n_prdct, n_updt
+    
+    
     !----------------- setup grid --------------------
-    !  lh_wlt(low/high,predict/update,wlt_type(internal/external),j,i,idim)
-    IF(.NOT.ALLOCATED(xx_DB)) ALLOCATE(xx_DB(0:MAXVAL(nxyz_DB(1:dim)),1:dim)); xx_DB = 0.0_pr
-    IF(.NOT.ALLOCATED(h_DB))  ALLOCATE(h_DB(1:j_mx,dim)); h_DB = 0.0_pr
-
-    CALL set_xx (xx_DB,h_DB,nxyz_DB,MAXVAL(nxyz_DB),j_mx)
-
+    IF (do_reset.EQ.INI) THEN
+       !  lh_wlt(low/high,predict/update,wlt_type(internal/external),j,i,idim)
+       IF(.NOT.ALLOCATED(xx_DB)) ALLOCATE(xx_DB(0:MAXVAL(nxyz_DB(1:dim)),1:dim)); xx_DB = 0.0_pr
+       IF(.NOT.ALLOCATED(h_DB))  ALLOCATE(h_DB(1:j_mx,dim)); h_DB = 0.0_pr
+       
+       CALL set_xx (xx_DB,h_DB,nxyz_DB,MAXVAL(nxyz_DB),j_mx)
+    END IF
+    
     !----------------- setup left and right limits for update and predict stage
-
-    IF(.NOT.ALLOCATED(lh_wlt) ) THEN
-       ALLOCATE(lh_wlt(0:1,0:1,0:n_wlt_fmly,0:n_trnsf_type,1:j_mx,0:MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)),1:dim))
+    IF (.NOT.ALLOCATED(lh_wlt)) &
+         ALLOCATE(lh_wlt(0:1,0:1,0:n_wlt_fmly,0:n_trnsf_type,1:j_mx,0:MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)),1:dim))
+    IF( BTEST(do_reset,0) ) THEN
+       PRINT *, 'reset lh_wlt'
        lh_wlt = 0
-
+       
        DO wlt_fmly = 0, n_wlt_fmly
           DO trnsf_type = 0,n_trnsf_type 
              ibch(1:2*dim) = 0
@@ -283,8 +299,10 @@ CONTAINS
 
     !----------------- setup left and right limits for derivative stencils
     !    lh_diff(meth,diff(1/2),low_limit/high_limit(0/1),j,ix_idim,idim)
-    IF(.NOT.ALLOCATED(lh_diff) ) THEN
-       ALLOCATE(lh_diff(0:n_df,1:2,0:1,1:j_mx,0:MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)),1:dim))
+    IF (.NOT.ALLOCATED(lh_diff) ) &
+         ALLOCATE(lh_diff(0:n_df,1:2,0:1,1:j_mx,0:MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)),1:dim))
+    IF ( BTEST(do_reset,1) ) THEN
+       PRINT *, 'reset lh_diff'
        lh_diff = 0
        ZERO = 0; ONE = 1
        DO meth = 0, n_df
@@ -367,8 +385,14 @@ CONTAINS
     !PRINT *, 'UUUUUUUUUUUUUUUUUUUUUUUUUUu', j_lev
     !----------------- setup weights for wavelet transform
     !    lh_diff(meth,diff(1/2),low_limit/high_limit(0/1),j,ix_idim,idim)
-    IF(.NOT.ALLOCATED(wgh_DB) ) THEN
-       ALLOCATE(wgh_DB(-2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt)):2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt)),0:MAXVAL(nxyz_DB),2:j_mx,0:wlt_fmly,0:n_trnsf_type,1:dim)) 
+
+    
+    IF ( BTEST(do_reset,2) ) THEN
+       IF (ALLOCATED(wgh_DB)) DEALLOCATE( wgh_DB )
+       ALLOCATE( wgh_DB(-2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt)) : 2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt)), &
+            0:MAXVAL(nxyz_DB), 2:j_mx, 0:wlt_fmly, 0:n_trnsf_type, 1:dim)) 
+       
+       PRINT *, 'reset wgh_DB'
        !no WT on level 1, internal/normal transform
        !PRINT *, -2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt)), &
        !	MAXVAL(nxyz_DB),j_mx, wlt_fmly, n_trnsf_type, dim
@@ -414,9 +438,10 @@ CONTAINS
     !----------------- setup weights for derivatives
     !    lh_diff(meth,diff(1/2),low_limit/high_limit(0/1),j,ix_idim,idim)
     
-    IF(.NOT.ALLOCATED(wgh_df_DB) ) THEN
+    IF ( BTEST(do_reset,3) ) THEN
+       IF (ALLOCATED(wgh_df_DB)) DEALLOCATE( wgh_df_DB )
        ALLOCATE(wgh_df_DB(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz_DB),j_mx,0:n_df,1:2,1:dim))
-
+       PRINT *, 'reset wgh_df_DB'
        DO order = 1,2
           DO meth = 0, n_df
              DO j = 1, j_mx
@@ -2319,7 +2344,7 @@ CONTAINS
              END DO
           END DO predict
 
-#ifndef MULTIPROC
+!#ifndef MULTIPROC
           !****** UPDATE STAGE ****** 
           update: DO jj = 1,j ! need to change to 1,j inneweer version
              DO wlt_type = MIN(jj-1,1),2**dim-1
@@ -2381,13 +2406,13 @@ CONTAINS
                 END IF
              END DO
           END DO update
-#endif
+!#endif
 
        END DO
     ELSE IF (flag < 0) THEN  ! inverse transform
        DO idim = dim,1,-1 ! transform along idim direction
 
-#ifndef MULTIPROC
+!#ifndef MULTIPROC
           !****** UPDATE STAGE ****** 
           update_inv: DO jj = 1,j ! need to change to 1,j inneweer version
              DO wlt_type = MIN(jj-1,1),2**dim-1
@@ -2444,7 +2469,7 @@ CONTAINS
                 END IF
              END DO
           END DO update_inv
-#endif
+!#endif
 
           !****** PREDICT STAGE ****** 
 !!$          IF (list.NE.list_sig) PRINT *, 'predict_inv, jj=',j,'idim=',idim,'-----------------------'

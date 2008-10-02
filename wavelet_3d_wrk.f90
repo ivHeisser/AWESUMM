@@ -351,17 +351,19 @@ CONTAINS
        END DO
     ELSE IF(regime == 1 .AND. j_filt < j_in ) THEN ! zonal filtering (filtering outside of the zone)
        DO i = lv_intrnl(j_filt)+1,lv_intrnl(j_in)
-          IF( .NOT.(xyzzone(1,1)<=x(i,1).AND.x(i,1)<=xyzzone(2,1).AND. &
-               xyzzone(1,2)<=x(i,2).AND.x(i,2)<=xyzzone(2,2).AND. &
-               xyzzone(1,3)<=x(i,3).AND.x(i,3)<=xyzzone(2,3))) THEN 
+          IF( .NOT.(ALL(xyzzone(1,1:dim)<=x(i,1:dim)).AND.ALL(x(i,1:dim)<=xyzzone(2,1:dim)))) THEN
+!!$          IF( .NOT.(xyzzone(1,1)<=x(i,1).AND.x(i,1)<=xyzzone(2,1).AND. &
+!!$               xyzzone(1,2)<=x(i,2).AND.x(i,2)<=xyzzone(2,2).AND. &
+!!$               xyzzone(1,3)<=x(i,3).AND.x(i,3)<=xyzzone(2,3))) THEN 
              u(i)=0.0_pr 
           END IF
        END DO
        DO ibndr=1,2*dim
           DO i = lv_bnd(0,ibndr,j_filt),lv_bnd(1,ibndr,j_in)
-             IF( .NOT.(xyzzone(1,1)<=x(i,1).AND.x(i,1)<=xyzzone(2,1).AND. &
-                  xyzzone(1,2)<=x(i,2).AND.x(i,2)<=xyzzone(2,2).AND. &
-                  xyzzone(1,3)<=x(i,3).AND.x(i,3)<=xyzzone(2,3))) THEN 
+             IF( .NOT.(ALL(xyzzone(1,1:dim)<=x(i,1:dim)).AND.ALL(x(i,1:dim)<=xyzzone(2,1:dim)))) THEN
+!!$             IF( .NOT.(xyzzone(1,1)<=x(i,1).AND.x(i,1)<=xyzzone(2,1).AND. &
+!!$                  xyzzone(1,2)<=x(i,2).AND.x(i,2)<=xyzzone(2,2).AND. &
+!!$                  xyzzone(1,3)<=x(i,3).AND.x(i,3)<=xyzzone(2,3))) THEN 
                 u(i)=0.0_pr
              END IF
           END DO
@@ -2814,21 +2816,21 @@ CONTAINS
 
     !j_full = j_mn - 1
 
-    ! ----------------------------------
-    j_full_tmp=j_mn
-    DO j = j_mn, j_lev
-       IF( Nwlt_lev(j,1) == PRODUCT(mxyz(1:dim)*2**(j-1)+1-prd(1:dim)) )  j_full_tmp = j
-    END DO
-    !j_full = j_full_tmp
-
-    IF (j_full.NE.j_full_tmp) THEN
-       PRINT *, 'j_lev=',j_lev,'j_mn=',j_mn
-       DO j=1,j_lev
-          PRINT *,'j=',j,'lv(j)=',lv(j),'Nwlt_lev(j,0:1)=',Nwlt_lev(j,0:1)
-       END DO
-       PRINT *, 'WARNING: j_full=', j_full, 'j_full_tmp=',j_full_tmp
-       !PAUSE !STOP
-    END IF
+!!$    ! ----------------------------------
+!!$    j_full_tmp=j_mn
+!!$    DO j = j_mn, j_lev
+!!$       IF( Nwlt_lev(j,1) == PRODUCT(mxyz(1:dim)*2**(j-1)+1-prd(1:dim)) )  j_full_tmp = j
+!!$    END DO
+!!$    !j_full = j_full_tmp
+!!$
+!!$    IF (j_full.NE.j_full_tmp) THEN
+!!$       PRINT *, 'j_lev=',j_lev,'j_mn=',j_mn
+!!$       DO j=1,j_lev
+!!$          PRINT *,'j=',j,'lv(j)=',lv(j),'Nwlt_lev(j,0:1)=',Nwlt_lev(j,0:1)
+!!$       END DO
+!!$       PRINT *, 'WARNING: j_full=', j_full, 'j_full_tmp=',j_full_tmp
+!!$       !PAUSE !STOP
+!!$    END IF
     ! ----------------------------------
 
     WRITE (*,'("ireg=",I2,", j_lev=",I3,", nwlt/old=",I8,"/",I8)') &
@@ -4702,8 +4704,9 @@ CONTAINS
   !
   ! Initialize new Field data base
   !
-  SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
-       j_lev_old, j_lev_a, j_mn_local, j_mx_local, max_nxyz, nxyz_a, IC_from_restart_file)
+  RECURSIVE SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
+       j_lev_old, j_lev_a, j_mn_local, j_mx_local, max_nxyz, nxyz_a, IC_from_restart_file, &
+       SECOND_CALL)
     USE precision
     USE pde
     USE share_consts
@@ -4714,16 +4717,38 @@ CONTAINS
     INTEGER, INTENT (INOUT) :: j_lev_old, nwlt, nwlt_old, nwltj, nwltj_old, j_lev_a
     LOGICAL, INTENT (INOUT) :: new_grid
     LOGICAL, INTENT (IN)    ::  IC_from_restart_file ! true if restart or IC from restart file
-    INTEGER :: wlt_fmly, trnsf_type, ireg
-    INTEGER :: ie, flag
-    LOGICAL :: mask(1:n_var) 
+    LOGICAL, INTENT (IN), OPTIONAL :: SECOND_CALL    ! true if n_prdct has to be changed
+    INTEGER :: wlt_fmly, trnsf_type, ireg, &
+         n_prdct_inp(0:n_wlt_fmly), &                ! temporal storage for resetting
+         n_updt_inp(0:n_wlt_fmly),  &                ! n_prdct and n_updt
+         ie, flag
+    LOGICAL :: mask(1:n_var), is_second_call
 
-    IF(IC_restart) THEN
-       flag = 1
-    ELSE
-       flag = 0
+    ! n_prdct change during restart will cause the second call of init_DB
+    is_second_call = .FALSE.
+    IF (PRESENT(SECOND_CALL)) is_second_call = SECOND_CALL
+    ! store .inp values and set current to .res
+    IF (IC_from_restart_file) THEN
+       PRINT *,'N_PRDCT,N_UPDT=',n_prdct,n_updt
+       PRINT *,'is_second_call = ',is_second_call
+       n_prdct_inp = n_prdct
+       n_updt_inp = n_updt
+       n_prdct = n_prdct_resfile
+       n_updt = n_updt_resfile
+       ! redefine initialized before values (set it as a function)
+       maxval_n_updt = maxval(n_updt)
+       maxval_n_prdct = maxval(n_prdct)
+       DO trnsf_type = 0, n_trnsf_type !0 - regular, 1 - inernal
+          n_assym_prdct(:,trnsf_type)     = MAX(0*n_prdct,n_prdct)!0 !  N_assym_prdct for regualr wavelet transform       %
+          n_assym_prdct_bnd(:,trnsf_type) = MAX(0*n_prdct,n_prdct)!1 !  N_assym_prdct_bnd for regualr wavelet transform   % 
+          n_assym_updt(:,trnsf_type)      = 0!MAX(0*n_updt, n_updt)!0 !  N_assym_updt for regualr wavelet transform        %
+          n_assym_updt_bnd(:,trnsf_type)  = 0!MAX(0*n_updt, n_updt)!1 !  N_assym_updt_bnd for regualr wavelet transform    %
+       END DO
     END IF
-
+    
+    flag = 0
+    IF(IC_restart) flag = 1
+    
     !
     ! If we are restarting we use j_mn as the lowest level instead of j_mn_init.
     !
@@ -4739,9 +4764,8 @@ CONTAINS
     ! Set flag for indices, ireg = 0 normal, or ireg=-1 for restart
     ! IC_file_fmt == 0 means native restart file format
     ireg = 0
-    IF( IC_from_restart_file ) &
-         ireg=-1
-
+    IF( IC_from_restart_file ) ireg=-1
+    IF( is_second_call ) ireg = 1
 
     CALL indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
          j_lev_old, j_lev_a, j_mn, j_mx, ireg)
@@ -4851,30 +4875,46 @@ CONTAINS
        !************ Inverse Wavelet Transform ****************
        ! Do inverse wlt transform on n_var_interpolate variables (logical mask)
        mask = n_var_interpolate(:,flag)
-       IF( BTEST(debug_level,2) ) THEN
-          PRINT *, 'before transform: j_lev=',j_lev,'j_lev_a=',j_lev_a,'mask', mask
-          DO ie=1,n_var
-             WRITE (*,'("MAXVAL(ABS(u_in(:,",I2,")))=",E22.15)') ie, MAXVAL(ABS(u_old(:,ie)))
-          END DO
-       END IF
-    
-       CALL c_wlt_trns_mask (u_old, u , n_var, mask ,mask, .FALSE., &
-            .TRUE., nwlt_old, nwlt, j_lev_old, j_lev, HIGH_ORDER, WLT_TRNS_INV, .TRUE., .TRUE.)
-       
-       IF( BTEST(debug_level,2) ) THEN
+       IF (.NOT.is_second_call) THEN
+          IF( BTEST(debug_level,2) ) THEN
+             PRINT *, 'before transform: j_lev=',j_lev,'j_lev_a=',j_lev_a,'mask', mask
+             DO ie=1,n_var
+                WRITE (*,'("MAXVAL(ABS(u_in(:,",I2,")))=",E22.15)') ie, MAXVAL(ABS(u_old(:,ie)))
+             END DO
+          END IF
+          
+          CALL c_wlt_trns_mask (u_old, u , n_var, mask ,mask, .FALSE., &
+               .TRUE., nwlt_old, nwlt, j_lev_old, j_lev, HIGH_ORDER, WLT_TRNS_INV, .TRUE., .TRUE.)
+          
+          IF( BTEST(debug_level,2) ) THEN
 !!$    PRINT *, 'u-u_old:', j_lev, j_lev_old, nwlt, nwlt_old
 !!$    IF(j_lev_old == j_lev .AND. nwlt_old == nwlt) THEN
 !!$       PRINT *, '|u - u_old|=',MAXVAL(ABS(u(1:nwlt,1)-u_old(1:nwlt,1)))
 !!$    END IF
 !!$    PAUSE
-          DO ie=1,n_var
-             WRITE (*,'("MAXVAL(ABS(u_out(:,",I2,")))=",E22.15)') ie, MAXVAL(ABS(u(:,ie)))
-             WRITE (*,'("MINVAL(ABS(u_out(:,",I2,")))=",E22.15)') ie, MINVAL(ABS(u(:,ie)))
-          END DO
-       END IF
-    
-    END IF
+             DO ie=1,n_var
+                WRITE (*,'("MAXVAL(ABS(u_out(:,",I2,")))=",E22.15)') ie, MAXVAL(ABS(u(:,ie)))
+                WRITE (*,'("MINVAL(ABS(u_out(:,",I2,")))=",E22.15)') ie, MINVAL(ABS(u(:,ie)))
+             END DO
+          END IF
 
+          ! real values are in U and the database, set .inp values for the computing to follow
+          ! if it is the first call and the values are different
+          IF ( ANY( n_prdct_inp(0:n_wlt_fmly).NE.n_prdct_resfile(0:n_wlt_fmly)) .OR. &
+               ANY( n_updt_inp(0:n_wlt_fmly).NE.n_updt_resfile(0:n_wlt_fmly)) ) THEN
+             n_prdct = n_prdct_inp
+             n_updt = n_updt_inp
+             n_prdct_resfile = n_prdct_inp
+             n_updt_resfile = n_updt_inp
+             CALL init_DB ( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
+                  j_lev_old, j_lev_a, j_mn_local, j_mx_local, max_nxyz, nxyz_a, IC_from_restart_file, &
+                  SECOND_CALL=.TRUE.)
+             RETURN
+          END IF
+          
+       END IF
+    END IF
+    
     IF(n_var_exact > 0) THEN
        IF( ALLOCATED(u_ex) ) DEALLOCATE (u_ex)  
        ALLOCATE   (u_ex(1:nwlt,1:n_var_exact)) 

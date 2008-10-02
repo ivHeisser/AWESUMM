@@ -30,6 +30,8 @@ CONTAINS
     !----------------- points hardwired here, in future release will be input parameters
     ! 2D case only
     IF( additional_nodes_active ) THEN
+       IF (ALLOCATED(n_patch)) DEALLOCATE (n_patch)
+       IF (ALLOCATED(i_patch)) DEALLOCATE (i_patch)
        ALLOCATE(n_patch(n_additional_patches),i_patch(1:dim,n_additional_patches))
 !!$       x_additional_vec(:,1) = (/-1.,2.,2.,1.,1.,-1./) 
 !!$       x_additional_vec(:,2) = (/-2.,-2.,0.,0.,1.,1./) 

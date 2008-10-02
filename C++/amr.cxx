@@ -99,12 +99,19 @@ void AMR::set_number_of_vars_to_output (int ireal, int iint) {
 // Set coordinate vector xx[a1,a2]
 // which corresponds to xx(0:MAXVAL(nxyz),1:dim)
 // for a fixed dimension dim <-> xx(0:len,1:dim)
+// (assumed that FINEST_MESH==nxyz)
 void AMR::set_coord_vector (const int len_, const int dim_, const Value* xx_) {
   
   if ((dim_<1)||(dim_>g->DIM_NUM)) {
     fprintf (stderr, "AMR::set_coord_vector () called for dimension %d of %d\n",
 	     dim_,g->DIM_NUM);
     exit (1);
+  }
+
+  if (len_ != g->FINEST_MESH[dim_-1]) {
+    fprintf (stderr, "len=%d, FINEST_MESH[%d]=%d\n",len_,dim_-1,g->FINEST_MESH[dim_-1]);
+    fprintf (stderr, "This is a bug. Try integer coordinates -i instead.\n");
+    exit(1);
   }
   
   if (xx[dim_-1]) delete [] xx[dim_-1];

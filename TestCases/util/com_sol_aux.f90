@@ -47,6 +47,7 @@ CONTAINS
   SUBROUTINE usage
     WRITE (*,'("Usage: compare_solns [FILE_1] [FILE_2] [FILE_OUT] [OPTIONS] [V1 U1 V2 U2 ...]")')
     WRITE (*,'("options:")')
+    WRITE (*,'("  -h --help -?      show this message")')
     WRITE (*,'("  -v VALUE          report verbose level (0-default minimum, 1-some, 2-compare orders of wavelets)")')
     WRITE (*,'("  -g                do compare grids (do not - by default)")')
     WRITE (*,'("  -t VALUE          print warning if L1 norm exceeds VALUE")')
@@ -90,6 +91,9 @@ CONTAINS
        CALL getarg( i, tmp )
        IF ( tmp(1:1).EQ.'-' ) THEN ! ---- parameter
           DO j=2,LEN(TRIM(tmp))
+             IF ( ( tmp(j:j).EQ.'h' ).OR. &                     ! -h -help
+                  ( tmp(j:j).EQ.'-' ).OR. &                     ! --help
+                  ( tmp(j:j).EQ.'?' ) ) CALL usage              ! -?
              IF ( tmp(j:j).EQ.'g' ) COMPARE_LOCATIONS = .TRUE.
              IF ( tmp(j:j).EQ.'t' ) THEN
                 i = i + 1
