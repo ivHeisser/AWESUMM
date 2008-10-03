@@ -1,0 +1,93 @@
+########################################################################################
+# blanc, IBM power5
+########################################################################################
+
+# Lapack library
+LIB_LAPACK =
+
+# set flag to YES if we support the netcdf library on this machine (LEAVE NO SPACES)
+SUPPORT_HDF=NO
+HDFLIBDIR = /usr/local/hdf-4.1.2/lib
+HDFINC    = /usr/local/hdf-4.1.2/include
+
+# CGNS library has been compiled with "--with-fortran=LOWERCASE --enable-lfs --enable-64bit"
+SUPPORT_CGNS=NO
+CGNSLIBDIR = $(HOME)/local/cgnslib-64/lib/
+CGNSINC = $(HOME)/local/cgnslib-64/include/
+
+# MPI library (32 bit mode)
+MPIINC  = -I/apps/mpich-1.2.7p1/include
+MPILIB  = -L/apps/mpich-1.2.7p1/lib -lmpichf90 -lmpich -lpthread -lrt
+MPIFLAGS= -WF,-DMULTIPROC      #-DDATABASE_MPI_APPEND_UNDERSCORE
+
+############################
+FC	=	xlf90_r #xlf95_r
+FC77	=	xlf_r
+CC	=	xlC
+LINK	=	xlC
+LINKLIB	=	-L/opt/ibmcmp/xlf/10.1/lib -lxlf90_r -lxlfmath -R/opt/ibmcmp/xlf/10.1/lib
+# for 64 bit mode: use .../lib64, set -q64 instead of -q32, set -WF,-DPTR_INTEGER8
+
+# xlf seems to have problems with MATMUL, set that in addition to defining OLOCAL_MATMUL
+LOCALMATH = math.o
+
+FFLAGSP4    =  -qtune=pwr5 -qarch=pwr5 #-qstrict #-qinitauto=0 -qwarn64 -qstrict
+COMMON_FLAGS =  -O3 -q32 #-g -C -qextchk -qflttrap=ov:zero:inv:enable -qinitauto=FF   -qsigtrap -qfullpath
+F77FLAGSP = $(FFLAGSP4)
+
+FFLAGS = $(COMMON_FLAGS) $(FFLAGSP4) \
+	  -qsource  -qsuffix=f=f90:cpp=f90 \
+	  -qhalt=w  \
+	   -WF,-DOLOCAL_MATMUL  \
+	  -qalias=intptr \
+	  -qalias=std  \
+	  -qmaxmem=-1 -bmaxstack:4194303 # -qlanglvl=90std #65536 #4194303 #2000000000
+#-q64 -WF,-DPTR_INTEGER8,-DOLOCAL_MATMUL
+
+F77FLAGS =  $(COMMON_FLAGS)  $(F77FLAGSP4) \
+	   -qsource   \
+	  -qhalt=w      \
+	  -qmaxmem=-1 -bmaxstack:4194303 # -qlanglvl=77std #65536 #4194303 #2000000000
+
+CCFLAG  = $(COMMON_FLAGS) $(FFLAGSP4) -qstrict -DDATABASE_INTERFACE_LOWERCASE #-DEBUG -DEBUG_READ
+
+
+#DEbug stuff
+# -qflttrap=ov:und:zero:inv:inex:enable  -qsigtrap
+#use: -g -C -qflttrap=ov:und:zero:inv:enable  -qsigtrap -qfullpath 
+# to use totalview debugger memory debugger add:  –L ${TVROOT}/lib ${TVROOT}/lib/aix_malloctype64_5.o
+###DEBUG_FLAGS = -g  -C -qextchk -qflttrap=ov:zero:inv:enable -qinitauto=FF   -qsigtrap -qfullpath 
+# flags for f77 files, Can't include underflow check because dgels.f will crash with underflow
+###DEBUG_FLAGS_F77  = -g  -C -qextchk -qflttrap=ov:zero:inv:enable  -qinitauto=FF -qsigtrap -qfullpath 
+#
+ifeq ($(DEBUG),YES)
+   FFLAGS    :=   -g  ${FFLAGS}
+   F77FLAGS  :=   -g  ${F77FLAGS}
+   CCFLAG    :=   -g  ${CCFLAG}
+endif
+
+# parallel openMP
+ifeq ($(OPENMP),YES)
+   FFLAGS    := -qsmp -qreport=smplist -qsmp=noauto   ${FFLAGS}
+   F77FLAGS  := -qsmp -qreport=smplist -qsmp=noauto -qnosave   ${F77FLAGS}
+endif
+
+#parallization:  -qsmp=noauto -qreport=smplist
+#OMPFFLAGS = -qsmp -qreport=smplist
+#OMPF77FLAGS = -qsmp  -qnosave -qreport=smplist
+
+#profiling
+ifeq ($(PROFILE),YES)
+FFLAGS    :=   -g -pg ${FFLAGS}
+F77FLAGS  :=   -g -pg ${F77FLAGS}
+CCFLAG    :=   -g -pg ${CCFLAG}
+endif
+
+# compiler flag to force real size 8 bytes (required for F77 fft files)
+RSIZE8 = -qrealsize=8
+
+# temporary compiler files that need to be cleaned
+CLEANFLS =  *.o *.mod  *.lst fft/*.o fft/*.mod fft/*.lst 
+
+#tar flags
+FTAR = cvf
