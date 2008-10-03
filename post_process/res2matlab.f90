@@ -24,7 +24,8 @@ PROGRAM res2matlab
        begin_station_num, end_station_num, &                ! station # in saved solution file name
        station_num, &                                       !  ie. test_iso_0001.res is station_num = 1
        mag, &                                               ! 0 we do one component, >1 we find the magnitude
-       output_mode                                          ! affects output: 0-'coeff' mode, 1-'grid' mode
+       output_mode, &                                       ! affects output: 0-'coeff' mode, 1-'grid' mode
+       do_par_read                                          ! 0-read single .res files, 1-multiple parallel files
   INTEGER , DIMENSION(6)::  ibounds
   REAL (pr), DIMENSION (6) :: bounds                        ! matlab's bounds
   CHARACTER (LEN=4)    :: name
@@ -39,20 +40,31 @@ PROGRAM res2matlab
   ! READ ARGUMENTS
   OPEN(1,FILE='inp.dat',STATUS='OLD')
   READ (1,'(A64)')    file_gen
-  READ (1,*) leps, bounds,  j_min_in, j_max_in, begin_station_num, end_station_num, output_mode
+  READ (1,*) leps, bounds,  j_min_in, j_max_in, begin_station_num, end_station_num, output_mode, do_par_read
   READ (1,*) plot_component
   CLOSE(1)
   
 !!$  PRINT *, 'file_gen=',file_gen
 !!$  PRINT *, 'leps, bounds =', leps, bounds
 !!$  PRINT *, 'j_min_in, j_max_in', j_min_in, j_max_in
-!!$  PRINT *, 'begin_station_num, end_station_num', begin_station_num, end_station_num
+!!$  PRINT *, 'begin_station_num, end_station_num', begin_station_num, end_station_num, do_par_read
 !!$  PRINT *, 'output_mode', output_mode
-
+  
+  
   !-- First open the first data file and find out if it is 3D or 2D  
   WRITE(file_num_str,FILE_NUM_FMT) begin_station_num
-  CALL read_solution_dim(  &
-       'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' )
+
+
+  IF (do_par_read.EQ.0) THEN
+     ! read .res file from a single processor
+     CALL read_solution_dim( 'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' ,& 
+          IGNOREINIT = .TRUE. )
+  ELSE
+     ! read multiple processor .res files
+     CALL read_solution_dim( 'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.p0.res', &
+          IGNOREINIT = .TRUE. )
+  END IF
+  
 
   IF ((dim.NE.2).AND.(dim.NE.3)) THEN
      PRINT *, 'res2matlab.f90 accepts dimensions 2 and 3 only'
@@ -83,15 +95,29 @@ PROGRAM res2matlab
      u_variable_names(1) = plot_component
   END IF
   
+
+  ! set global parameters to be used directly in read_solution
+  IC_restart = .FALSE.
+
   !force just one station for now
   end_station_num =  begin_station_num
   DO station_num = begin_station_num, end_station_num
      
      WRITE(file_num_str,FILE_NUM_FMT) begin_station_num
      ! put plot_component into u(1:nwlt,1)
-     CALL read_solution( scl, DO_RESTART_FALSE, &
-          'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' ,&
-	  DO_READ_ALL_VARS_FALSE )
+     
+     IF (do_par_read.EQ.0) THEN
+        ! read .res file from a single processor
+        CALL read_solution( scl, &
+             'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' ,&
+             DO_READ_ALL_VARS_FALSE, IGNOREINIT = .TRUE., APPEND=.FALSE. )
+     ELSE
+        ! read multiple processor .res files
+        IC_filename = 'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.p0.res'
+        CALL read_solution( scl, &
+             IC_filename ,&
+             DO_READ_ALL_VARS_FALSE, IGNOREINIT = .TRUE., APPEND=.TRUE. )
+     END IF
      
      ! if eps < 0 we reset it and use abs(eps) as percentage based on range of wlt coeff's
      IF (leps.LT.0.0) THEN

@@ -27,20 +27,16 @@ endif
 
 # Define list of all object files to be made
 # fft_util.o
-ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
-   EOBJ    =  endienness_small.o
-else
-   EOBJ    =  endienness_big.o 
-endif
-
 OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		shared_modules.o wlt_3d_main_vars.o debug_vars.o \
 		wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
 		wavelet_filters_vars.o elliptic_solve_3d_vars.o \
 		additional_nodes.o \
-		wavelet_3d.o coord_mapping.o parallel.o $(DATA_STRUCT_SPECIFIC_WLT) \
+		wavelet_3d.o coord_mapping.o \
+		domain_decomposition.o parallel.o \
+		$(DATA_STRUCT_SPECIFIC_WLT) \
                 wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
-		${EOBJ} io.cc.o io_3d.o \
+		io.cc.o io_3d.o \
 		$(CC_OBJ) db_tree_vars.o code_aux.o code1.o
 
 EXEC = $(TOP)$(dir ${CASE})/res2vis_$(DB)_$(basename $(notdir ${CASE}))$(DEBUG_STR).out

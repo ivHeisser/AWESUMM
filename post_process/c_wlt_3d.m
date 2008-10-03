@@ -17,9 +17,12 @@
 %    fignum     figure number to use for output
 %   x0 - coordinate and the slise half thickness, e.g.  x0=[x y z del];
 %   n0 - array of vectors normal to the slice planes, e.g. n0=[[0 1 1]' [0 1 -1]']; 
+%   spm:        's' - read single file 'results/cFILE.STATION_NUM.res'
+%               'p' - read parallel files: 'results/cFILE.STATION_NUM.p0.res', etc.
 %
 %
-function pl = c_wlt_3d(file,j_range,eps,bounds,fig_type,plot_type,obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0)
+function pl = c_wlt_3d(file,j_range,eps,bounds,fig_type,plot_type, ...
+		       obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0, spm)
 
 % 'it looks like we do not need it to be global'
 % global mrkcl mrksz                                % marker color, marker size
@@ -37,6 +40,12 @@ color_scheme = 0                                  % 0 standard, 1 - for vorticit
 
 mrkcl = 'k'
 mrksz = 1.0
+
+if nargin == 16      % s/p marker present
+  spmarker = spm;
+elseif nargin == 15  % default single processor file
+  spmarker = 's';
+end
 
 
 if size(j_range,2) == 1                           % set j_min and j_max
@@ -106,12 +115,12 @@ fprintf(1,'figure : %d         (number to use for output)\n', fignum );
 if( strcmp(fig_type , 'coeff') )
   
   [xstm,ystm,cstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time] ...
-      = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,0,x0,n0);
+      = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,0,x0,n0,spmarker);
   
   
   fprintf('time = %12.8f\n', time); % 6/7/07 addition
   
-  figure(fignum)
+  %figure(fignum)
   if(dim == 3 )
     plotdim = 3;
     for zslice = 1:nz
@@ -123,8 +132,11 @@ if( strcmp(fig_type , 'coeff') )
 	title('Wavelet Coefficients');
 	%xlabel('x');
 	%ylabel('y');
-	fprintf('zSlice = %d (hit <CR> for next active Zslice )\n', zslice );
-	pause;
+	fprintf(' zSlice = %d\n', zslice );
+	inp = input(' Show next active Zslice? y/n [y]: ','s');
+	if strcmpi(inp,'n')
+	  break
+	end
       end
     end
   else %dim == 2
@@ -149,7 +161,7 @@ end %if( strcmp(fig_type , 'coeff') )
 if( strcmp(fig_type , 'grid') )
   
   [xstm,ystm,zstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time] ...
-      = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,1,x0,n0);
+      = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,1,x0,n0,spmarker);
   
 
   fprintf('time = %12.8f\n', time);     % 6/7/07 addition
@@ -210,7 +222,7 @@ if( strcmp(fig_type , 'grid') )
 	set(gcf,'renderer','zbuffer');
 	if( nz ~= 1 )
 	  title(['Grid, zSlice =' , num2str(zslice) ])
-	  fprintf('Grid = %d (hit <CR> for next active Zslice )\n', zslice );            
+	  fprintf(' Grid = %d\n', zslice );            
 	else
 	  %title(['Solution' ])
 	end
@@ -218,7 +230,10 @@ if( strcmp(fig_type , 'grid') )
 	%ylabel('y')
 	set(gca,'clim',[zmin,zmax])
 	if( nz ~= 1 ) 
-	  pause;
+	  inp = input(' Show next active Zslice? y/n [y]: ','s');
+	  if strcmpi(inp,'n')
+	    break
+	  end
 	end
       end
     else
@@ -244,7 +259,7 @@ end %if( strcmp(fig_type , 'grid') )
 if( strcmp(fig_type , 'solution') )
 
   [u,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,plot_component,[j_min,j_max],station_num);
+      =  inter3d(file,eps,bounds,plot_component,[j_min,j_max],station_num,spmarker);
   
   fprintf('time = %12.8f\n', time);     % 6/7/07 addition
   
@@ -302,6 +317,8 @@ if( strcmp(fig_type , 'solution') )
       view(az,el);
       % for vorticity to look nice use :    vor_pal;
       %  wmax = max(max(abs(u(:,:,zslice))))
+      zmin
+      zmax
       caxis([zmin zmax]);
       %ax2 = axes('position',[l1+w1+0.02,b1+0.02,0.03,h1*0.92]);
       %set(ax2,'fontsize',16);
@@ -314,7 +331,7 @@ if( strcmp(fig_type , 'solution') )
       zlabel('solution')
       if( nz ~= 1 )
 	title(['Solution, zSlice =' , num2str(zslice) ])
-	fprintf('zSlice = %d (hit <CR> for next active Zslice )\n', zslice );            
+	fprintf(' zSlice = %d\n', zslice );            
       else
 	title(['Solution' ])
       end
@@ -322,7 +339,10 @@ if( strcmp(fig_type , 'solution') )
       %ylabel('y')
       set(gca,'clim',[zmin,zmax])
       if( nz ~= 1 ) 
-	pause;
+	inp = input(' Show next active Zslice? y/n [y]: ','s');
+	if strcmpi(inp,'n')
+	  break
+	end
       end
     end
     
@@ -351,7 +371,7 @@ if( strcmp(fig_type , 'solution') )
       set(gcf,'renderer','zbuffer');
       if( nz ~= 1 )
 	title(['Solution, zSlice =' , num2str(zslice) ])
-	fprintf('zSlice = %d (hit <CR> for next active Zslice )\n', zslice );            
+	fprintf(' zSlice = %d\n', zslice );            
       else
 	title(['Solution' ])
       end
@@ -359,7 +379,10 @@ if( strcmp(fig_type , 'solution') )
       %ylabel('y')
       set(gca,'clim',[wmin,wmax])
       if( nz ~= 1 ) 
-	pause;
+	inp = input(' Show next active Zslice? y/n [y]: ','s');
+	if strcmpi(inp,'n')
+	  break
+	end
       end
     end
     

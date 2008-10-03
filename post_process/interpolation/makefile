@@ -25,12 +25,6 @@ CCFLAG += -DUSE_TLL_TREE -DPERIODIC_AMR
 
 # Define list of all object files to be made
 # fft_util.o
-ifneq (,$(findstring ENDIENNESS_SMALL,$(ENDIENNESS)))
-   EOBJ    =  endienness_small.o
-else
-   EOBJ    =  endienness_big.o 
-endif
-
 OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		shared_modules.o wlt_3d_main_vars.o debug_vars.o \
 		wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
@@ -38,7 +32,7 @@ OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
 		additional_nodes.o \
 		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
                 wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
-		parallel.o ${EOBJ} io.cc.o io_3d.o \
+		parallel.o io.cc.o io_3d.o \
 		tll_tree.cc.o \
 		$(CC_OBJ) code_aux.o user_array.local.o
 ifeq ($(LINK),$(FC))

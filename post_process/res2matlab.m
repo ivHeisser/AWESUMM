@@ -1,5 +1,5 @@
 function [xstm,ystm,zstm,stm_indx,dim,nz,xmin,xmax,ymin,ymax,zmin,zmax,time] ... 
-    = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,mode_int,x0,n0)
+    = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,mode_int,x0,n0,spm)
 
 % mode_int==0 <-> 'coeff'  zstm := cstm inside res2matlab.f90
 % mode_int==1 <-> 'grid'   zstm := zstm inside res2matlab.f90
@@ -7,19 +7,26 @@ global POSTPROCESS_DIR
 if isunix
   res2matlab_processor = 'res2matlab.out';
 else
-  res2matlab_processor = ['Debug' slsh 'res2matlab.exe'];
+  res2matlab_processor = ['res2matlab' slsh 'Debug' slsh 'res2matlab.exe'];
 end
 if size(bounds,2) ~= 6
   % xmin, etc will be defined by MINVAL(xx) inside res2matlab.f90
   bounds = [0.0  0.0  0.0  0.0  0.0  0.0];
   % otherwise, it will be defined by bounds(1:6), also inside res2matlab.f90
 end
+do_par_read = 0;  % default - read single .res file only
+if nargin == 11  % spm present
+  if strcmpi(spm,'p')
+    do_par_read = 1; %     - read parallel .res files
+  end
+end
+     
 xstm=0; ystm=0; zstm=0; stm_indx=0;
 ffl=  'inp.dat';
 fid = fopen(ffl,'w');
 fprintf(fid,'%s\n',file);
-fprintf(fid,'%12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %7i %7i %7i %7i %7i \n',...
-	eps,bounds,j_min,j_max,station_num,station_num,mode_int);
+fprintf(fid,'%12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %12.5e %7i %7i %7i %7i %7i %7i\n',...
+	eps,bounds,j_min,j_max,station_num,station_num,mode_int,do_par_read);
 fprintf(fid,'%s\n',plot_component);
 status = fclose(fid);
 
@@ -29,7 +36,7 @@ eval(['!' POSTPROCESS_DIR slsh res2matlab_processor])
 if isunix
   !\rm inp.dat
 else
-  %delete('inp.dat')
+  delete('inp.dat')
 end
 
 
@@ -94,7 +101,7 @@ status = fclose(fid);
 if isunix
   !\rm wrk.dat
 else
-  %delete('wrk.dat')
+  delete('wrk.dat')
 end
 
 % mode_int==0 <-> 'coeff'  zstm := cstm inside res2matlab.f90

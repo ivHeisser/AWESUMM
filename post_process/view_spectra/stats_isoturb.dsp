@@ -122,6 +122,14 @@ DEP_F90_C_WLT=\
 # End Source File
 # Begin Source File
 
+SOURCE=..\..\TestCases\autoCAD_geometry\case_geometry.f90
+# End Source File
+# Begin Source File
+
+SOURCE=..\..\TestCases\autoCAD_geometry\case_geometry.PARAMS.f90
+# End Source File
+# Begin Source File
+
 SOURCE=..\..\WorkCases\Oleg\HomogeneousTurbulence\case_isoturb_new.PARAMS.f90
 # End Source File
 # Begin Source File
