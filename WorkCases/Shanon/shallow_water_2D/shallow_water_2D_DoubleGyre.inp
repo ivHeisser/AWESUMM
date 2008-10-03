@@ -12,12 +12,12 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'shallow_water_2d_dg.'
+file_gen = 'shallow_water_2d_dg_testparallel.'
 dimension = 2		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
-IC_restart_station  = 81            #  ICrestart_station, after restart the next station number to use
+IC_restart_station  = 11            #  ICrestart_station, after restart the next station number to use
 
-IC_from_file = T    # Do a new run with IC from a restart file
+IC_from_file = F    # Do a new run with IC from a restart file
 IC_file_fmt = 0	    # IC data file format (0 - native restart file, 1-netcdf, 2-A.Wray in fourier space, 3-simple binary) next line is IC filename
 
 
@@ -27,7 +27,7 @@ IC_file_fmt = 0	    # IC data file format (0 - native restart file, 1-netcdf, 2-
 #IC_filename = 'results/cshallow_water_2d_CASE3.9999.res'
 #IC_filename ='results/cshallow_water_2d_CASE1.0056.res'
 #IC_filename ='results/cshallow_water_2d_DG_BP_C.0003.res'
-IC_filename ='results/cshallow_water_2d_dg.0080.res'
+IC_filename ='results/cshallow_water_2d_dg.0010.res'
 
 
 

@@ -1,6 +1,6 @@
 %function out = showme3D(fileName, figType, plotType, varName, time)
 function showme3DNEW(file, iter)
- close all
+% close all
 local_dir = pwd
 if isunix
     pl = '/'
@@ -98,7 +98,7 @@ j_range = [j_min, j_max];
   v=etav./eta;
 
 %close all
-space=20;
+space=100;
 cntnum=100;
 scrsz = get(0,'ScreenSize')
 %figure('Position',[1 scrsz(4)/2 scrsz(3)/4 scrsz(4)/2])
@@ -109,7 +109,7 @@ set(gcf, 'Color', 'w')
 %subplot(2, 1, 1)
 subplot(2, 2, 1)
 
-mycontourf(x, y, eta, cntnum)
+mycontourf(x, y, eta,cntnum)
 %shading interp
 title('Eta, Sea Surface Height', 'fontsize', 16, 'fontweight', 'b')
 xlabel('x', 'fontsize', 14, 'fontweight', 'b')
@@ -117,31 +117,31 @@ ylabel('y', 'fontsize', 14, 'fontweight', 'b')
 %axis([min(x), max(x) min(y), max(y), 0.99, 1.05])
 %colormap winter
 %colorbar
-
-subplot(2, 2, 2)
-
-mycontourf(x, y, u, cntnum)
+% 
+ subplot(2, 2, 2)
+% 
+%mycontourf(x, y, u, cntnum)
 hold on
-%colorbar
-quiver(x(1:space:end)', y(1:space:end)', u(1:space:end,1:space:end), v(1:space:end,1:space:end), 'k', 'Linewidth', 1, 'MaxHeadSize', 2)
-title('Horizontal Velocity, u', 'fontsize', 16, 'fontweight', 'b')
-xlabel('x', 'fontsize', 14, 'fontweight', 'b')
-ylabel('y', 'fontsize', 14, 'fontweight', 'b')
-hold off
-colormap jet
-
-subplot(2, 2, 3)
-
-mycontourf(x, y, v, cntnum)
-hold on
-%colorbar
-quiver(x(1:space:end)', y(1:space:end)', u(1:space:end,1:space:end), v(1:space:end,1:space:end), 'k', 'Linewidth', 1, 'MaxHeadSize', 2)
-title('Horizontal Velocity, u', 'fontsize', 16, 'fontweight', 'b')
-xlabel('x', 'fontsize', 14, 'fontweight', 'b')
-ylabel('y', 'fontsize', 14, 'fontweight', 'b')
-hold off
-
-subplot(2, 2, 4)
+ %colorbar
+ quiver(x(1:space:end)', y(1:space:end)', u(1:space:end,1:space:end), v(1:space:end,1:space:end), 'k', 'Linewidth', 1, 'MaxHeadSize', 2)
+ title('Horizontal Velocity, u', 'fontsize', 16, 'fontweight', 'b')
+ xlabel('x', 'fontsize', 14, 'fontweight', 'b')
+ ylabel('y', 'fontsize', 14, 'fontweight', 'b')
+ hold off
+ colormap jet
+% 
+ subplot(2, 2, 3)
+% 
+ mycontourf(x, y, v, cntnum)
+ hold on
+ %colorbar
+ quiver(x(1:space:end)', y(1:space:end)', u(1:space:end,1:space:end), v(1:space:end,1:space:end), 'k', 'Linewidth', 1, 'MaxHeadSize', 2)
+ title('Horizontal Velocity, u', 'fontsize', 16, 'fontweight', 'b')
+ xlabel('x', 'fontsize', 14, 'fontweight', 'b')
+ ylabel('y', 'fontsize', 14, 'fontweight', 'b')
+ hold off
+% 
+ subplot(2, 2, 4)
 %subplot(2, 1, 2)
 
 [xstm,ystm,zstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time] ...
