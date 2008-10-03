@@ -40,7 +40,7 @@
 // Set initial state variables
 AMR::AMR (Forest *f_, const Global_variables *g_ ) :
   f(f_), g(g_), string_header("#"), size(0), cells(0), COORD_INTEGER(0), IS_TETRAHEDRA(0),
-  GRID_IS_UNIFORM(1), ielem(0)
+  GRID_IS_UNIFORM(1), ielem(0), val_num(g->VAL_NUM), val_num_i(g->VAL_NUM_I)
 {
   switch (g->DIM_NUM) {
   case 1:
@@ -48,15 +48,15 @@ AMR::AMR (Forest *f_, const Global_variables *g_ ) :
   case 3:
     {
       // allocate storage for data names
-      data_names.resize (g->VAL_NUM + g->VAL_NUM_I);
+      data_names.resize (val_num + val_num_i);
       int i;
-      for ( i=0; i<g->VAL_NUM + g->VAL_NUM_I; ++i)
+      for ( i=0; i<val_num + val_num_i; ++i)
 	data_names[i] = "";
       
       // check SN_MAX
       int sn = 1;
       for ( i=0; i<SN_MAX; ++i, sn *= 10 );
-      if (g->VAL_NUM + g->VAL_NUM_I >= sn) {
+      if (val_num + val_num_i >= sn) {
 	printf ("AMR::SN_MAX is too small to hold the number of variables, change in amr.h:45 and recompile\n");
 	exit(1);
       }
@@ -86,6 +86,13 @@ AMR::~AMR () {
     delete [] xx[i];
   if (ielem)
     delete [] ielem;
+}
+
+//-----------------------------------------------------------------------------------
+// set maximum number of variables to print into vtk/cgns/plot3d/xmgr file
+void AMR::set_number_of_vars_to_output (int ireal, int iint) {
+  val_num   = MIN (g->VAL_NUM, ireal);
+  val_num_i = MIN (g->VAL_NUM_I, iint);
 }
 
 //-----------------------------------------------------------------------------------
@@ -169,8 +176,11 @@ void AMR::write_amr_cgns (const char* c) {
     index_solution,                // CGNS solution index
     cell_dim,                      // Dimension of the cells; 3 for volume cells, 2 for surface cells.
     phys_dim;                      // Number of coordinates required to define a vector in the field
-  char *basename = "Base",
-    *zonename = "Zone";
+  char basename[] = "Base",
+    zonename[] = "Zone",
+    c_x[] = "CoordinateX",
+    c_y[] = "CoordinateY",
+    c_z[] = "CoordinateZ";
   
   printf ("Opening file %s ... ",cgns_name.c_str());
   fflush (stdout);
@@ -190,7 +200,7 @@ void AMR::write_amr_cgns (const char* c) {
   fflush (stdout);
 
   float *arrayf = (float*) calloc ( size*3, sizeof(float) );
-  float *variables = (float*) malloc ( sizeof(float)*size*(g->VAL_NUM+g->VAL_NUM_I) );
+  float *variables = (float*) malloc ( sizeof(float)*size*(val_num+val_num_i) );
   if ( (arrayf == 0) || (variables == 0) ) {
     fprintf(stderr,  "Error: not enougth memory for CGNS writing\n");
     exit (1);
@@ -218,12 +228,12 @@ void AMR::write_amr_cgns (const char* c) {
 
   if (cg_zone_write( index_file, index_base, zonename, isize, Unstructured, &index_zone ))
     cg_error_exit();
-  if (cg_coord_write( index_file, index_base, index_zone, RealSingle, "CoordinateX", &arrayf[0], &index_coord ))
+  if (cg_coord_write( index_file, index_base, index_zone, RealSingle, c_x, &arrayf[0], &index_coord ))
     cg_error_exit();
-  if (cg_coord_write( index_file, index_base, index_zone, RealSingle, "CoordinateY", &arrayf[size], &index_coord ))
+  if (cg_coord_write( index_file, index_base, index_zone, RealSingle, c_y, &arrayf[size], &index_coord ))
     cg_error_exit();
   if (g->DIM_NUM == 3)
-    if (cg_coord_write( index_file, index_base, index_zone, RealSingle, "CoordinateZ", &arrayf[size+size], &index_coord ))
+    if (cg_coord_write( index_file, index_base, index_zone, RealSingle, c_z, &arrayf[size+size], &index_coord ))
       cg_error_exit();
   
   ElementType_t element_type;
@@ -244,11 +254,11 @@ void AMR::write_amr_cgns (const char* c) {
   if (cg_sol_write( index_file, index_base, index_zone, "Solution", Vertex, &index_solution ))
     cg_error_exit();
 
-  for ( i=0; i<g->VAL_NUM+g->VAL_NUM_I; ++i) {
-    int index_field;
+  int index_field;
+  for ( i=0; i<val_num+val_num_i; ++i)
     if (cg_field_write( index_file, index_base, index_zone, index_solution, RealSingle, data_names[i].c_str(), &variables[size*i], &index_field ))
       cg_error_exit();
-  }
+
   
   if (cg_close( index_file ))
     cg_error_exit();
@@ -323,7 +333,7 @@ void AMR::write_amr_plot3d (const char* c, const char* ft) {
   
   // allocate all the required variables
   float *arrayf = (float*) calloc ( size*3, sizeof(float) );
-  float *variables = (float*) malloc ( sizeof(float)*size*(g->VAL_NUM+g->VAL_NUM_I) );
+  float *variables = (float*) malloc ( sizeof(float)*size*(val_num+val_num_i) );
   if ( (arrayf == 0) || (variables == 0) ) {
     fprintf(stderr,  "Warning: not enougth memory for PLOT3D writing, trying VTK ...\n");
     fclose (f2);
@@ -338,12 +348,12 @@ void AMR::write_amr_plot3d (const char* c, const char* ft) {
   // write grid and data files
   int tri_num = 0, tetra_num = 0;
   int h[3] = { size, tri_num, tetra_num };
-  int q[4] = { size, 1, 1, g->VAL_NUM+g->VAL_NUM_I };
+  int q[4] = { size, 1, 1, val_num+val_num_i };
   if ( is_binary ) {
     fwrite ( h, sizeof(int), 3, f2 );
     fwrite ( q, sizeof(int), 4, f3 );
     fwrite ( arrayf, sizeof(float), size*3, f2 );
-    fwrite ( variables, sizeof(float), size*(g->VAL_NUM+g->VAL_NUM_I), f3 );
+    fwrite ( variables, sizeof(float), size*(val_num+val_num_i), f3 );
   } else {
     fprintf ( f2, "%d %d %d                                                   \n",
 	      h[0],h[1],h[2] );
@@ -356,7 +366,7 @@ void AMR::write_amr_plot3d (const char* c, const char* ft) {
       for ( i=0; i<size*3; ++i )
 	fprintf (f2, "%f ",  arrayf[i]);
     fprintf (f2, "\n");
-    for ( i=0; i<size*(g->VAL_NUM+g->VAL_NUM_I); ++i )
+    for ( i=0; i<size*(val_num+val_num_i); ++i )
       fprintf ( f3, "%f ", variables[i]);
     fprintf ( f3, "\n" );
   }
@@ -454,10 +464,10 @@ void AMR::write_amr_xmgr (const char* c) {
   
   fprintf (f,  "#Coordinate\t");                           // write data names
   int i;
-  for ( i=0; i<g->VAL_NUM; ++i)
+  for ( i=0; i<val_num; ++i)
     fprintf (f,  "%s\t",data_names[i].c_str());
-  for ( i=0; i<g->VAL_NUM_I; ++i)
-    fprintf (f,  "%s\t",data_names[i+g->VAL_NUM].c_str());
+  for ( i=0; i<val_num_i; ++i)
+    fprintf (f,  "%s\t",data_names[i+val_num].c_str());
   fprintf (f,  "\n");
   
   for (itr = rec.begin(); itr != rec.end(); ++itr) {
@@ -466,9 +476,9 @@ void AMR::write_amr_xmgr (const char* c) {
     else
       fprintf (f,  "%e\t",get_coord ( itr->node->ii,0 )); // real coordinate
     int i;
-    for ( i=0; i<g->VAL_NUM; ++i)                        // write real function
+    for ( i=0; i<val_num; ++i)                        // write real function
       fprintf (f,  "%e\t",itr->node->val[i]);
-    for ( i=0; i<g->VAL_NUM_I; ++i)                      // write integer function
+    for ( i=0; i<val_num_i; ++i)                      // write integer function
       fprintf (f,  "%d\t",itr->node->ival[i]);
     fprintf (f,  "\n");
   }
@@ -598,7 +608,7 @@ void AMR::set_point_data (FILE *file, const bool binary) {
   fprintf (file,  "POINT_DATA %d", size);
   char sn[SN_MAX];
   int i;
-  for ( i=0; i<g->VAL_NUM; ++i) {                // write real function
+  for ( i=0; i<val_num; ++i) {                // write real function
     std::string s = data_names[i];
     if ( s.size() == 0 ) {
       sprintf (sn,"%d",i+1);
@@ -608,15 +618,15 @@ void AMR::set_point_data (FILE *file, const bool binary) {
     fprintf (file,  "LOOKUP_TABLE default\n");
     set_points ( file, binary, i );
   }
-  for ( i=0; i<g->VAL_NUM_I; ++i) {              // write integer function
-    std::string s = data_names[i+g->VAL_NUM];
+  for ( i=0; i<val_num_i; ++i) {              // write integer function
+    std::string s = data_names[i+val_num];
     if ( s.size() == 0 ) {
-      sprintf (sn,"%d",i+1+g->VAL_NUM);
+      sprintf (sn,"%d",i+1+val_num);
       s = "data_" + std::string(sn);
     }
     fprintf (file,  "\nSCALARS %s int\n",s.c_str());
     fprintf (file,  "LOOKUP_TABLE default\n");
-    set_points ( file, binary, i+g->VAL_NUM );
+    set_points ( file, binary, i+val_num );
   }
   fprintf (file,  "\n");
 }
@@ -1569,10 +1579,10 @@ void AMR::set_points_plot3d (const int action_flag, float*xyz, float*var, Node**
 	  xyz [node->vid+size+size] = get_coord ( node->ii,2 );
 	
 	int i;
-	for ( i=0; i<g->VAL_NUM; ++i)                     // write variables
+	for ( i=0; i<val_num; ++i)                     // write variables
 	  var [node->vid + size*i] = node->val[i];
-	for ( i=0; i<g->VAL_NUM_I; ++i)
-	  var [node->vid + size*(i+g->VAL_NUM)] = (float) node->ival[i];
+	for ( i=0; i<val_num_i; ++i)
+	  var [node->vid + size*(i+val_num)] = (float) node->ival[i];
 	break;
       case 2:
 	nodes [node->vid] = node;
@@ -1615,10 +1625,10 @@ void AMR::set_points_plot3d (const int action_flag, float*xyz, float*var, Node**
 	      xyz [node->vid+size+size] = get_coord ( node->ii,2 );
 	    
 	    int i;
-	    for ( i=0; i<g->VAL_NUM; ++i)                      // write variables
+	    for ( i=0; i<val_num; ++i)                      // write variables
 	      var [node->vid + size*i] = node->val[i];
-	    for ( i=0; i<g->VAL_NUM_I; ++i)
-	      var [node->vid + size*(i+g->VAL_NUM)] = (float) node->ival[i];
+	    for ( i=0; i<val_num_i; ++i)
+	      var [node->vid + size*(i+val_num)] = (float) node->ival[i];
 	    break;
 	  case 2:
 	    nodes [node->vid] = node;
@@ -1786,7 +1796,7 @@ void AMR::vtk_print_point_data (Node *n, FILE *f, const bool b, const int i) {
   float val;
   if (b)
     {
-      if ( i < g->VAL_NUM ) {                 // this is real value
+      if ( i < val_num ) {                 // this is real value
 	if (IS_BIG_ENDIAN) {
 	  val = n->val[i];
 	} else {
@@ -1794,16 +1804,16 @@ void AMR::vtk_print_point_data (Node *n, FILE *f, const bool b, const int i) {
 	}
 	fwrite (&val, sizeof(float), 1, f);
       } else {                                // this is integer value
-	ival = htonl ( n->ival[i - g->VAL_NUM] );
+	ival = htonl ( n->ival[i - val_num] );
 	fwrite (&ival, sizeof(int), 1, f);
       }
     }
   else
     {
-      if ( i < g->VAL_NUM )                   // this is real value
+      if ( i < val_num )                   // this is real value
 	fprintf (f,  "%f ",n->val[i]);
       else                                   // this is integer value
-	fprintf (f,  "%d ",n->ival[i - g->VAL_NUM]);
+	fprintf (f,  "%d ",n->ival[i - val_num]);
     }
 }
 
@@ -2304,7 +2314,7 @@ void AMR::write_amr_1d_vtk (const char* c, const char* file_type) {
   printf ("sorting ... ");
   std::sort (rec.begin(), rec.end());
   printf ("writing ... ");
-  cells = (g->VAL_NUM + g->VAL_NUM_I);                    // one line per each variable,
+  cells = (val_num + val_num_i);                    // one line per each variable,
   size = rec.size();                                      // each line contains all the points
   
 
@@ -2345,10 +2355,10 @@ void AMR::set_points_1d_vtk (FILE *f, const bool b) {
 	tmp[0] = (float) itr->node->ii[0];               // integer coord X
       else
 	tmp[0] = get_coord ( itr->node->ii,0 );          // real coord X
-      if ( i < g->VAL_NUM )
+      if ( i < val_num )
 	tmp[1] = itr->node->val[i];                      // real function Y
       else
-	tmp[1] = (float) itr->node->ival[i-g->VAL_NUM];  // integer function Y
+	tmp[1] = (float) itr->node->ival[i-val_num];  // integer function Y
       
       if (b) {
 	if ( ! IS_BIG_ENDIAN) {
@@ -2456,7 +2466,7 @@ void AMR::write_amr_1d_cgns (const char* c) {
   printf ("sorting ... ");
   std::sort (rec.begin(), rec.end());
   printf ("writing ... ");
-  cells = (g->VAL_NUM + g->VAL_NUM_I);                    // one line per each variable,
+  cells = (val_num + val_num_i);                    // one line per each variable,
   size = rec.size();                                      // each line contains all the points
 
   float *arrayf = (float*) calloc ( size, sizeof(float) );
@@ -2474,10 +2484,10 @@ void AMR::write_amr_1d_cgns (const char* c) {
     else
       arrayf[i] = get_coord ( itr->node->ii,0 );          // real coord X
     for (int varnum=0; varnum<cells; ++varnum)
-      if ( varnum < g->VAL_NUM )
+      if ( varnum < val_num )
 	variables[i+size*varnum] = itr->node->val[varnum];          // real function Y
       else
-	variables[i+size*varnum] = (float) itr->node->ival[varnum-g->VAL_NUM];  // integer function Y
+	variables[i+size*varnum] = (float) itr->node->ival[varnum-val_num];  // integer function Y
   }
   
 
@@ -2514,7 +2524,7 @@ void AMR::write_amr_1d_cgns (const char* c) {
   if (cg_sol_write( index_file, index_base, index_zone, "Solution", Vertex, &index_solution ))
     cg_error_exit();
 
-  for ( i=0; i<g->VAL_NUM+g->VAL_NUM_I; ++i) {
+  for ( i=0; i<val_num+val_num_i; ++i) {
     int index_field;
     if (cg_field_write( index_file, index_base, index_zone, index_solution, RealSingle, data_names[i].c_str(), variables, &index_field ))
       cg_error_exit();

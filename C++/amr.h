@@ -14,7 +14,8 @@
 #include <iterator>
 #include <vector>
 #include <list>
-#ifndef _MSC_VER            // it is not MSVC compiler ------
+
+#if ! defined (_MSC_VER) && ! defined (NETINET_NO)           // it is not MSVC compiler
 #define NETINET_PRESENT_AMR     // instead of _NETINET_IN_H flag, which can
 #include <netinet/in.h>         // vary (e.g. _NETINET_IN_H_ for IBM)
 #endif                      // ------
@@ -101,6 +102,7 @@ class AMR {
   void write_amr_1d_cgns (const char*);                // 1D CGNS
 
  public:
+  void set_number_of_vars_to_output (int, int);
   void set_string_header (const char*);
   void set_coord_integer (const int c_) { COORD_INTEGER = (bool) c_; } 
   void set_coord_vector (const int, const int, const Value*);            // set coordinates xx()
@@ -128,6 +130,7 @@ class AMR {
   
   int size;                                  // total number of points
   int cells;                                 // total number of cells
+  int val_num, val_num_i;                    // number of real and integer variables to output
 
   std::list <Box> final_box_list;
   std::list <Box> box_list;
