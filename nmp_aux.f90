@@ -103,7 +103,7 @@ CONTAINS
     USE parallel  ! par_rank
     IF (par_rank.EQ.0) THEN
        WRITE (*,'("Usage: NtoMonP [-v VERB] [-i IN_NUM] IN_FILE [-o OUT_NUM] [OUT_FILE]")')
-       WRITE (*,'("  -i IN_NUM           input number of files")')
+       WRITE (*,'("  -i IN_NUM           input number of files ( CURRENTLY: IN_NUM==1 only )")')
        WRITE (*,'("  -o OUT_NUM          output number of files")')
        WRITE (*,'("  -v VERB             read/save_solution verbosity level: 0,1,2")')
        WRITE (*,'("  IN_FILE             base input filename (without .res extension)")')

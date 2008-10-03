@@ -1,5 +1,4 @@
 MODULE kry_mod
-  USE debug_vars
   USE precision
   USE share_kry
   USE sizes
@@ -15,6 +14,7 @@ CONTAINS
 !--Begin Krylov time step subroutines
 !--************************************************************************
 SUBROUTINE kry_time_step (u, p,  nwlt_in, ddt, t_local)
+  USE debug_vars
   USE parallel
   IMPLICIT NONE
   
@@ -37,12 +37,14 @@ SUBROUTINE kry_time_step (u, p,  nwlt_in, ddt, t_local)
   LOGICAL                                      :: ireturn
   LOGICAL, PARAMETER                           :: l2=.TRUE.
   REAL(pr) :: tmp1, tmp2, tmp3
+  INTEGER :: alloc_stat
 
   told = t_local
   nttl = nwlt_in*n_integrated
-
+  
   IF (ALLOCATED(u_prev_timestep)) DEALLOCATE(u_prev_timestep)
-  ALLOCATE (u_prev_timestep(1:nttl))
+  ALLOCATE (u_prev_timestep(1:nttl),STAT=alloc_stat)
+  CALL test_alloc( alloc_stat, 'u_prev_timestep in kry_time_step',nttl )
   u_prev_timestep = u
 
   n = nttl

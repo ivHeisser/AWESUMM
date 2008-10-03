@@ -9,7 +9,7 @@
 ! J_full - level below which all grid points are present (not uses defined), for faster derivative calculation              
 ! dim - dimensionality of the problem, 2 or 3
 ! nbhd - parameter for finding nearest points, used for derivative calculations
-! n_df - the code has n_df+1 families of derivateives (upwind, downwind, central) * (low and high order) 
+! n_df - the code has n_df+1 families of derivateives (backward_biased, forward_biased, central) * (low and high order) 
 !        low order is used for V-cycle in elliptic solver
 ! mxyz(3) - # of points on the coarsest level in corresponding directions
 ! nxyz(3) - # of points at the finest level at coresponding directions
@@ -20,7 +20,7 @@
 ! n_assym_****_bnd - maximum assymetry allowed in the interpolation stencil for boundary points
 !                   ( used to reduce order of boundary wlts)
 ! nd_assym_*** - the same for derivative calcualtion
-! upwind, downwind - vectors of dimension n_df+1 that define derivative operators, i.e. upwind and downwind biased 
+! backward_bias, forward_bias - vectors of dimension n_df+1 that define derivative operators, i.e. backward_bias and forward_bias biased 
 ! ibnd - defines the order of the boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax), e.g. 132465
 ! nbnd - # of points on each boundary
 ! ibc - denotes wheter boundary algebraic or evolution type (not in use curently)
@@ -52,8 +52,8 @@ MODULE wlt_vars
   INTEGER, DIMENSION(3) :: mxyz, prd, grid     ! Oleg: dimensionality should not be hardwired
   INTEGER, DIMENSION(0:n_wlt_fmly,0:n_trnsf_type) ::  n_assym_prdct, n_assym_updt,n_assym_prdct_bnd,n_assym_updt_bnd
   INTEGER, DIMENSION(0:n_df) ::  nd_assym, nd_assym_bnd, nd2_assym, nd2_assym_bnd
-  INTEGER, DIMENSION(0:n_df) ::  upwind = (/0,0,1,1,0,0/), downwind = (/0,0,0,0,1,1/) !Note if upwind=1, downwind=0 or vise versa
-  INTEGER, DIMENSION(0:n_wlt_fmly) ::  wlt_upwind = (/0,0/), wlt_downwind = (/0,0/) !Note if upwind=1, downwind=0 or vise versa
+  INTEGER, DIMENSION(0:n_df) ::  backward_bias = (/0,0,1,1,0,0/), forward_bias = (/0,0,0,0,1,1/) !Note if backward_bias=1, forward_bias=0 or vise versa
+  INTEGER, DIMENSION(0:n_wlt_fmly) ::  wlt_backward_bias = (/0,0/), wlt_forward_bias = (/0,0/) !Note if backward_bias=1, forward_bias=0 or vise versa
   LOGICAL :: BNDzone
   ! OLEG: need to make flexible dimension and not hardwired
   INTEGER , DIMENSION(6)::  ibnd, nbnd, ibc   ! Oleg: dimensionality should not be hardwired
@@ -65,6 +65,9 @@ MODULE wlt_vars
                                                  ! LOW_ORDER flag is now input at run time to match old functionality
   INTEGER, PARAMETER :: LOW_ORDER  = 0           ! FLAG - low order wavelet trnsform and derivative order (0 or 1)
   INTEGER, PARAMETER :: HIGH_ORDER = 1           ! FLAG - high order wavelet trnsform and derivative order
+  INTEGER, PARAMETER :: BIASING_NONE     = 0     ! FLAG - no biosing in derivative operator
+  INTEGER, PARAMETER :: BIASING_BACKWARD = 2     ! FLAG - no biosing in derivative operator
+  INTEGER, PARAMETER :: BIASING_FORWARD  = 4     ! FLAG - no biosing in derivative operator
   INTEGER, PARAMETER :: WLT_TRNS_FWD = 1         ! FLAG forward wlt transform
   INTEGER, PARAMETER :: WLT_TRNS_INV = -1        ! FLAG inverse wlt transform
   INTEGER, PARAMETER :: WLT_TRNS_INV_wGHOST = -2 ! FLAG inverse wlt transform using ghost points

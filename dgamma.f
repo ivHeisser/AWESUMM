@@ -554,11 +554,9 @@ c
       if (x.lt.0.0d0) dint = -dint
       return
 c
-c 50   call seteru (68hdint    dabs(x) may be too big to be represented a
-c     1s an exact integer, 68, 1, 1)
-c      dint = x
- 50   call seteru (34hdexp    x so small dexp underflows, 34, 1, 0)
-      dexp = 0.d0
+ 50   call seteru (68hdint    dabs(x) may be too big to be represented a
+     1s an exact integer, 68, 1, 1)
+      dint = x
       return
 c
       end

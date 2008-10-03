@@ -56,7 +56,7 @@ MODULE db_tree
   !????????????????????????????
   INTEGER, DIMENSION (:,:), ALLOCATABLE, PUBLIC:: indx
   !????????????????????????????
-  LOGICAL :: first_call_of_sig_adapt ! true for the first significant_DB call from adapt_grid
+!!$  LOGICAL :: first_call_of_sig_adapt ! true for the first significant_DB call from adapt_grid
 
 !!$!=========================== TYPE structure for indx_DB ===============================================================
 !!$  TYPE indx_list_DB
@@ -88,11 +88,12 @@ MODULE db_tree
        count_DB,               &
        diff_diag_aux_DB,       &
        indices_DB,             &
-       init_DB_tree,           &
+       init_DB_tree_aux,       & ! set tree and the domain decomposition
        ixyz2j_DB,              &
        read_DB,                &
        reconstr_check_DB,      &
        set_id,                 &
+       setup_lh_bounds_DB,     & ! set low/high bounds
        significant_wlt_DB,     &
        test_DB_values,         &
        weights_DB,             &
@@ -127,7 +128,7 @@ CONTAINS
   !               PRIVITE DATABASE FUNCTIONS AND SUBROUTINES          !  
   !===================================================================!
 
-  SUBROUTINE init_DB_tree( nvec )
+  SUBROUTINE init_DB_tree_aux( nvec )
     USE io_3D_vars              ! IC_from_file
     USE wlt_vars                ! j_tree_root
     USE parallel                ! parallel_domain_decompose()
@@ -169,12 +170,12 @@ CONTAINS
     ! (j_tree_root will be used in domain decomposition to find the number of trees,
     !   optional integer argument meth - method of decomposition,
     !   par_size, par_rank - set in parallel_init(), par_proc_tree - in domain decomposition)
-    CALL parallel_domain_decompose (VERB=(par_rank.EQ.0))
+    CALL parallel_domain_decompose (VERB=(par_rank.EQ.0), METH=domain_meth)
     
     ! initialize the database, inform it about the decomposition
     CALL DB_declare_globals ( mxyz_DB, prd_DB, j_tree_root, j_mx, dim, NvecR_DB, NvecI_DB, &
          par_size, par_rank, par_proc_tree )
-    !CALL parallel_finalize; STOP 'in init_DB_tree: 175'
+    !CALL parallel_finalize; STOP 'in init_DB_tree_aux: 175'
 
     IF (par_rank.EQ.0) THEN
        WRITE(*,'("database is initialized: j_mn =",I3," j_mx =",I3," dim =",I2," NvecR =",I2," NvecI =",I2)') &
@@ -183,12 +184,12 @@ CONTAINS
        WRITE(*,'("Nxyz =(",10(I8,$))') nxyz_DB ; WRITE(*,'(" )")')
        WRITE(*,'("prd =(",10(I2,$))') prd_DB ; WRITE(*,'(" )")')
     END IF
+!!$    
+!!$    CALL setup_lh_bounds_DB
+!!$    ! set flag for the first call of significant_DB from adapt_grid
+!!$    first_call_of_sig_adapt = .TRUE.
     
-    CALL setup_lh_bounds_DB
-    ! set flag for the first call of significant_DB from adapt_grid
-    first_call_of_sig_adapt = .TRUE.
-    
-  END SUBROUTINE init_DB_tree
+  END SUBROUTINE init_DB_tree_aux
 
   SUBROUTINE setup_lh_bounds_DB
     USE precision
@@ -315,19 +316,19 @@ CONTAINS
                    ii_l = (1-prd_DB(idim))*MAX(MIN(ii_l,ZERO),-ONE*i/step_jj) + prd_DB(idim)*(-nDD)
                    ii_h = (1-prd_DB(idim))*MIN(MAX(ii_h,ZERO),ONE*(nxyz_DB(idim)-i)/step_jj) + prd_DB(idim)*(nDD)
                    WHERE ( ii_l+ii_h == 0)                                           ! the middle of the domain
-                      ii_l = ii_l+downwind
-                      ii_h = ii_h-upwind
+                      ii_l = ii_l+forward_bias
+                      ii_h = ii_h-backward_bias
                    ELSEWHERE (ii_l+ii_h < 0 .AND. ii_h > 0)        ! the right boundary
-                      !swapping the upwind <-> downwind 
+                      !swapping the backward_bias <-> forward_bias 
                       ii_l = MIN(MAX(ii_l,-ii_h-nd_assym,-ONE*i/step_jj),ii_h-ONE)           
-                      ii_l = ii_l+upwind !swapping the rigth boundary only
-                      ii_h = ii_h-downwind
+                      ii_l = ii_l+backward_bias !swapping the rigth boundary only
+                      ii_h = ii_h-forward_bias
                    ELSEWHERE (ii_l+ii_h < 0 .AND. ii_h == 0)                         ! right on the right boundary
                       ii_l = MIN(MAX(ii_l,-nd_assym_bnd,-ONE*i/step_jj),ii_h-ONE)
                    ELSEWHERE (ii_l+ii_h > 0 .AND. ii_l < 0 )       !  the left boundary
                       ii_h = MAX(MIN(ii_h,-ii_l+nd_assym,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+ONE)
-                      ii_l = ii_l+downwind
-                      ii_h = ii_h-upwind
+                      ii_l = ii_l+forward_bias
+                      ii_h = ii_h-backward_bias
                    ELSEWHERE (ii_l+ii_h > 0 .AND. ii_l == 0 )                        ! right on the left boundary
                       ii_h = MAX(MIN(ii_h,nd_assym_bnd,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+ONE)    !comment if do not want reduce the order of derivative 
                    END WHERE
@@ -503,7 +504,7 @@ CONTAINS
     DO i=1,dim
        i_p_face(i) = i_p_face(i-1)*3
        i_p_wlt(i) = i_p_wlt(i-1)*2
-       i_p(i) = i_p(i-1)*(1+nxyz(i))
+       i_p(i) = i_p(i-1)*(1+nxyz_DB(i))
     END DO
 
     !
@@ -1825,7 +1826,8 @@ CONTAINS
          proc, proc_l, proc_h, &
          ig_sig(ML), ig_adj(ML), ig_gho(ML), &   ! sum across all
          ig_adjonly(ML), ig_ghoonly(ML), &       ! the processors
-         ig_old(ML), ig_new(ML)                  ! (for each link-list)
+         ig_old(ML), ig_new(ML), &               ! (for each link-list)
+         total_this, total_others                ! total number of nodes on the processor
     
     DO_OUTPUT = .TRUE.                                      ! set default value for DO_OUTPUT
     IF ( PRESENT(OUTPUT) ) DO_OUTPUT = OUTPUT
@@ -1840,6 +1842,9 @@ CONTAINS
        proc_l = par_rank                       ! (used in debugging from main)
        proc_h = par_rank
     END IF
+
+    total_this = 0
+    total_others = 0
     
     DO proc = proc_l, proc_h
        DO list = list_sig,maxlist_
@@ -1897,6 +1902,13 @@ CONTAINS
                 END DO
              END DO
           END DO
+
+          IF (proc.EQ.par_rank) THEN
+             total_this = total_this + i_total
+          ELSE
+             total_others = total_others + i_total
+          END IF
+
           IF (DO_OUTPUT) THEN
              IF(list == list_sig) THEN
                 IF (do_file) THEN
@@ -1962,6 +1974,10 @@ CONTAINS
             ig_sig(2), ig_adj(2), ig_gho(2), ig_old(2), ig_new(2), ig_adjonly(2), ig_ghoonly(2)
        WRITE( UNIT=FILE, FMT='(" +-----------------------------------------------------")')   
     END IF
+    PRINT *, '#$ proc/this/others = ', par_rank, total_this, total_others
+    CALL parallel_global_sum (INTEGER=total_this)
+    CALL parallel_global_sum (INTEGER=total_others)
+    PRINT *, '#$ all /this/others = ', total_this, total_others
 #endif
     
   END SUBROUTINE count_DB
@@ -3206,9 +3222,9 @@ CONTAINS
 
     ! add ghosts which are sig on other processors to the local sig list
     ! (modify procbuffer_to_send/recv accordingly)
-    PRINT *, par_rank,'##comm_mlfc_gho (send): count/size', COUNT(boolbuffer_to_send_gho), SIZE(boolbuffer_to_send_gho)
-    PRINT *, par_rank,'##comm_mlfc_gho (recv): count/size', COUNT(boolbuffer_to_recv_gho), SIZE(boolbuffer_to_recv_gho)
-    PRINT *, par_rank,'do_ghosts=',do_ghosts,'COUNT(bool)=',COUNT(boolbuffer_to_recv_gho)
+!!$    PRINT *, par_rank,'##comm_mlfc_gho (send): count/size', COUNT(boolbuffer_to_send_gho), SIZE(boolbuffer_to_send_gho)
+!!$    PRINT *, par_rank,'##comm_mlfc_gho (recv): count/size', COUNT(boolbuffer_to_recv_gho), SIZE(boolbuffer_to_recv_gho)
+!!$    PRINT *, par_rank,'do_ghosts=',do_ghosts,'COUNT(bool)=',COUNT(boolbuffer_to_recv_gho)
 
 !!$    CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
 !!$    PAUSE 'after parallel_comm_mlfc'

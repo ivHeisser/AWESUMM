@@ -29,11 +29,25 @@ MODULE debug_vars
 
   LOGICAL, PUBLIC :: debug_force_wrk_wlt_order ! sort db_tree wavelets in db_wrk order (slow, periodic, use for debugging only)
   
-  PUBLIC :: experimental_feature_stop         ! print experimental warning and terminate
+  PUBLIC :: experimental_feature_stop, &       ! print experimental warning and terminate
+       test_alloc                              ! test allocation status
   
 CONTAINS
   
-  !
+  !--------------------------------------------------------------------------------------------
+  SUBROUTINE test_alloc (status, string, length)
+    INTEGER, INTENT(IN) :: status, length
+    CHARACTER (LEN=*) string
+    
+    IF (status.NE.0) THEN
+       WRITE (*,'(" ERROR: allocating ",A," of length ",I8)') string, length
+       WRITE (*,'(" Terminating ...")')
+       STOP 1
+    END IF
+    
+  END SUBROUTINE test_alloc
+
+  !--------------------------------------------------------------------------------------------
   ! print warning that the current feature is experimental
   !  and terminate 
   SUBROUTINE experimental_feature_stop (call_parent_name)
@@ -46,7 +60,7 @@ CONTAINS
     WRITE (*,'(" Called from: ",A)') call_parent_name
     WRITE (*,'("")')
     WRITE (*,'(" Terminating ...")')
-    STOP
+    STOP 1
     
   END SUBROUTINE experimental_feature_stop
 

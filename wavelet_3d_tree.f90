@@ -49,6 +49,7 @@ MODULE wlt_trns_mod
        c_wlt_trns_mask, &
        get_indices_by_coordinate,&
        init_DB, &
+       pre_init_DB, &                   ! set the tree and the domain decomposition
        mdl_filt_EPSplus, &
        release_memory_DB, &
        update_db_from_u, &
@@ -343,7 +344,7 @@ CONTAINS
   !    11 - do first and secont derivative
   !    01 - do second derivative
   !    if ID > 0 then the second derivative is central difference D_central
-  !    if ID < 0 then the second derivative is D_upwind followed by D_downwind
+  !    if ID < 0 then the second derivative is D_backward_bias followed by D_forward_bias
   ! meth  - order of the method, high low,
   !
   !  dimensions of u are u(1:nlocal,1:ie) 
@@ -375,9 +376,7 @@ CONTAINS
     END IF
 
 
-    !Need to make  make vector derivative 
-!!$     CALL wlt_diff_DB (u, du, d2u, j_in, nlocal, mn_var, mx_var, meth, id)    
-    CALL  write_DB (u, nlocal, 1, ie, j_in) ! moved from inside wlt_diff_DB()
+    CALL  write_DB (u, nlocal, 1, ie, j_in)
 
 
     IF( debug_c_diff_fast>=2) THEN
@@ -385,14 +384,6 @@ CONTAINS
        CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
     END IF
 
-!!$#ifdef MULTIPROC
-!!$    ! add nodes which are required for the transform inside the current processor
-!!$    ! (some of these nodes may belong to other processors)
-!!$    ! the nodes have been already added in init_DB or in adapt_grid
-!!$    ! all what we need is value synchronization
-!!$    ! make list and request the required nodes
-!!$#endif
-    ! ----- the above portion moved inside wlt_diff_DB -----
     
     CALL wlt_diff_DB (u, du, d2u, j_in, nlocal, 1, ie, meth, id)
 
@@ -437,7 +428,7 @@ CONTAINS
   !    11 - do first and secont derivative
   !    01 - do second derivative
   !    if ID > 0 then the second derivative is central difference D_central
-  !    if ID < 0 then the second derivative is D_upwind followed by D_downwind
+  !    if ID < 0 then the second derivative is D_backward_bias followed by D_forward_bias
   !
   SUBROUTINE c_diff_diag( du, d2u, j_in, nlocal, meth, meth1, ID)
     USE precision
@@ -551,7 +542,7 @@ CONTAINS
     ! index in u array will be computed from indx_DB inside write_DB
     CALL write_DB (u, nlocal, 1, ie, j_in)
 #ifdef MULTIPROC
-    CALL request_known_list (var_mask, ie, list_sig, j_in)
+    CALL request_known_list (var_mask, ie, list_sig, MAX(j_in,j_out))
 #endif
     
     
@@ -969,7 +960,8 @@ CONTAINS
        WRITE (DU,'("=======================================================")')
        WRITE (DU,'(" ")')
        DO i=1,n_var
-          WRITE (DU,'("MAXVAL(u_old/u)=",E17.10,"/",E17.10)') MAXVAL(ABS(u_old(:,i))), MAXVAL(ABS(u(:,i)))
+!!$          WRITE (DU,'("MAXVAL(u_old/u)=",E17.10,"/",E17.10)') MAXVAL(ABS(u_old(:,i))), MAXVAL(ABS(u(:,i)))
+          WRITE (DU,'("MAXVAL(u)=",E17.10)') MAXVAL(ABS(u(:,i)))
        END DO
        WRITE (DU,'("nwlt/nwlt_old=",I8,"/",I8)') nwlt, nwlt_old
     END IF
@@ -1062,11 +1054,11 @@ CONTAINS
     
 
     IF (n_var_exact > 0) THEN
-       IF( ALLOCATED(u_ex) ) DEALLOCATE (u_ex)  
-       ALLOCATE   (u_ex(1:nwlt,1:n_var_exact)) 
+       IF( ALLOCATED(u_ex).AND.(SIZE(u_ex,DIM=1).LT.nwlt.OR.SIZE(u_ex,DIM=1).GT.ISHFT(nwlt,1)) ) DEALLOCATE (u_ex)
+       IF( .NOT.ALLOCATED(u_ex) ) ALLOCATE( u_ex(1:nwlt,1:n_var_exact) )
        u_ex = 0.0_pr
     END IF
-
+    
     
     
 
@@ -1142,11 +1134,11 @@ CONTAINS
 !!$    IF( BTEST(debug_level,0) ) CALL count_DB( OUTPUT=.FALSE. )
     
     
-    IF( BTEST(debug_level,2) ) THEN
-       OPEN (UNIT=DU2, FILE='debug.short_adapt_grid'//par_rank_str,POSITION='APPEND')
-       CALL count_DB (MAXLIST=list_gho, FILE=DU2)
-       CLOSE (DU2)
-    END IF
+!!$    IF( BTEST(debug_level,2) ) THEN
+!!$       OPEN (UNIT=DU2, FILE='debug.short_adapt_grid'//par_rank_str,POSITION='APPEND')
+!!$       CALL count_DB (MAXLIST=list_gho, FILE=DU2)
+!!$       CLOSE (DU2)
+!!$    END IF
     
 
 
@@ -1158,7 +1150,18 @@ CONTAINS
   END SUBROUTINE adapt_grid
 
 
+  !--------------------------------------------------------------------------------
+  ! set the tree and the domain decomposition
+  SUBROUTINE pre_init_DB
+    USE user_case_db            ! max_dim, n_var_db
+    USE db_tree                 ! init_DB_tree_aux
+    
+    CALL init_DB_tree_aux( n_var_db ) !use max_dim in the future
+    
+  END SUBROUTINE pre_init_DB
 
+  
+  !--------------------------------------------------------------------------------
   !
   ! Initialize new Field data base
   !
@@ -1216,7 +1219,7 @@ CONTAINS
        jmn = j_mn_init
     END IF
     
-    CALL init_DB_tree( n_var_db ) !use max_dim in the future
+    CALL setup_lh_bounds_DB
 
     CALL initialize_additional_nodes
 
@@ -1230,6 +1233,10 @@ CONTAINS
     END IF
 
     CALL indices_tree (nwlt_old_local, nwlt_local, new_grid, j_lev_old, j_lev_a, jmn, j_mx_l, ireg)
+
+
+
+
 
 !!$    IF ( IC_restart.OR. &
 !!$         (IC_from_file .AND. IC_file_fmt == 0).OR. &
@@ -1274,17 +1281,17 @@ CONTAINS
        ALLOCATE (  u(1:nwlt_local,1:n_var), f(1:nwlt_local,1:n_integrated))
        f = 0.0_pr ; u = 0.0_pr
        
-       IF(n_var_exact > 0) THEN
-          ALLOCATE ( u_ex(1:nwlt_local,1:n_var_exact) )
-          u_ex = 0.0_pr
-       END IF
+!!$       IF(n_var_exact > 0) THEN
+!!$          ALLOCATE ( u_ex(1:nwlt_local,1:n_var_exact) )
+!!$          u_ex = 0.0_pr
+!!$       END IF
     ELSE
 !!!!!!!!!!!!!!!! OLEG: test if I can onlywrite it to DB while INV transform
        CALL update_db_from_u(  u , nwlt_local ,n_var  , 1, n_var, 1  )
     END IF
 
-    ALLOCATE (   u_old(1:nwlt_local,1:n_var))
-    u_old = u ! we start with u_old and then in adapt grid the adapted data will be put in u
+!!$    ALLOCATE (   u_old(1:nwlt_local,1:n_var))
+!!$    u_old = u ! we start with u_old and then in adapt grid the adapted data will be put in u
     
     
 
@@ -1398,8 +1405,10 @@ CONTAINS
     
     
     IF(n_var_exact > 0) THEN
-       IF( ALLOCATED(u_ex) ) DEALLOCATE (u_ex)  
-       ALLOCATE   (u_ex(1:nwlt_local,1:n_var_exact)) 
+       IF( ALLOCATED(u_ex) ) THEN
+          IF ( SIZE(u_ex,DIM=1).LT.nwlt_local.OR.SIZE(u_ex,DIM=1).GT.ISHFT(nwlt_local,1) ) DEALLOCATE (u_ex)
+       END IF
+       IF( .NOT.ALLOCATED(u_ex) ) ALLOCATE( u_ex(1:nwlt_local,1:n_var_exact) )
        u_ex = 0.0_pr
     END IF
     
@@ -1514,7 +1523,7 @@ CONTAINS
   SUBROUTINE indices_tree (nwlt_old_l, nwlt_l, new_grid, j_lev_old, j_lev_a, j_mn_local, j_mx_local, ireg)
     USE precision
     USE sizes             ! nwlt
-    USE wlt_vars          ! dim
+    USE wlt_vars          ! dim,n nxyz
     USE user_case_db      ! max_dim, n_var_db
     USE util_vars
     USE share_consts
@@ -1542,7 +1551,7 @@ CONTAINS
     INTEGER :: face_dim, face_val
     INTEGER, DIMENSION(dim) :: wlt, face
     INTEGER, DIMENSION(0:dim) :: i_p, i_p_prd, i_p_face, i_p_wlt
-    LOGICAL, DIMENSION(:,:), ALLOCATABLE :: face_assigned
+!!$    LOGICAL, DIMENSION(:,:), ALLOCATABLE :: face_assigned
     !-----------   DB specific variables -------------------------------
     INTEGER :: id,ierr, count, i0, cproc
 
@@ -1567,7 +1576,7 @@ CONTAINS
           DO wlt_type = MIN(j-1,1),2**dim-1
              DO face_type = 0, 3**dim - 1
                 DO j_df = j, j_lev
-                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                       i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i             ! nwlt index of the node
                       ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz         ! 1D coordinate of the node
                       ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
@@ -1674,7 +1683,7 @@ CONTAINS
                 DO WHILE (is_ok(c_pointer))
 #ifdef TREE_NODE_POINTER_STYLE_C
                    nwlt_l = nwlt_l + 1
-                   IF (ireg.NE.-1) CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt_l ) ! setting indx for inverse mapping
+                   IF (ireg.NE.-1)CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt_l ) ! setting indx for inverse mapping
                    CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                    c_pointer = c_pointer1
 #elif defined TREE_NODE_POINTER_STYLE_F
@@ -1703,12 +1712,12 @@ CONTAINS
                       DO WHILE (is_ok(c_pointer))
 #ifdef TREE_NODE_POINTER_STYLE_C
                          nwlt_l = nwlt_l + 1
-                         IF (ireg.NE.-1) CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt_l ) ! setting indx for inverse mapping
+                         IF (ireg.NE.-1) CALL DB_set_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, nwlt_l )
                          CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                          c_pointer = c_pointer1
 #elif defined TREE_NODE_POINTER_STYLE_F
                          nwlt_l = nwlt_l + 1
-                         IF (ireg.NE.-1) c_pointer%ival( nvarI_nwlt ) = nwlt_l  ! setting indx for inverse mapping
+                         IF (ireg.NE.-1) c_pointer%ival( nvarI_nwlt ) = nwlt_l
                          CALL DB_get_next_type_level_node (c_pointer)
 #endif
                       END DO
@@ -1728,7 +1737,8 @@ CONTAINS
     nwlt_intrnl = Nwlt_lev(j_lev,0)
     nwlt_bnd = nwlt_l - Nwlt_lev(j_lev,0)
 
-    IF (debug_force_wrk_wlt_order .AND. ireg /= -1 .AND. par_size.EQ.1) THEN
+    !* IMPORTANT - works only prd(1:dim)=1, does not reorder if at least one direction is non-periodic
+    IF (debug_force_wrk_wlt_order .AND. MINVAL(prd(1:dim)) == 1 .AND. ireg /= -1 .AND. par_size.EQ.1) THEN
        PRINT *, '-------------------------------------------------------'
        PRINT *, 'WARNING: for testing only'
        PRINT *, '( db_tree wavelet ordering set similar to db_wrk one )'
@@ -1984,7 +1994,7 @@ CONTAINS
   !    11 - do first and secont derivative
   !    01 - do second derivative
   !    if ID > 0 then the second derivative is central difference D_central
-  !    if ID < 0 then the second derivative is D_upwind followed by D_downwind
+  !    if ID < 0 then the second derivative is D_backward_bias followed by D_forward_bias
   ! meth  - order of the method, high low,
   !
   !  dimensions of u are u(1:nlocal,1:ie) 
@@ -2019,6 +2029,7 @@ CONTAINS
     USE db_tree 
     USE wlt_trns_vars             ! indx_DB
     USE parallel
+!!$    USE field ! --------- DEBUG
     IMPLICIT NONE
 
     INTEGER :: i, j, k, m, idim
@@ -2100,6 +2111,8 @@ CONTAINS
 !!$    END DO
 !!$    WRITE (DU,'("=======================================================")')
 !!$#endif
+
+!!$    CALL debug_print_u( u, nwlt, 1)
 
     !=============================================================================================
     IF( Weights_Meth ==   0  ) THEN ! # Weights_Meth, 0: dA=area/nwlt, 1: normal
@@ -2517,18 +2530,25 @@ CONTAINS
   SUBROUTINE release_memory_DB
     USE precision
     USE field
+    USE util_vars               ! x
+    USE additional_nodes        ! free_additional_nodes
     IMPLICIT NONE
     
     ! clean the database
     CALL DB_finalize
     
     ! clean database related variables
-    IF (ALLOCATED(u)) DEALLOCATE(u)
-    IF (ALLOCATED(f)) DEALLOCATE(f)
-    IF (ALLOCATED(h)) DEALLOCATE(h)
-    IF (ALLOCATED(xx)) DEALLOCATE(xx)
-    IF (ALLOCATED(Nwlt_lev)) DEALLOCATE(Nwlt_lev)
+    IF (ALLOCATED(u)) DEALLOCATE(u)                 ! from init_DB/adapt_grid
+    IF (ALLOCATED(f)) DEALLOCATE(f)                 ! from init_DB/adapt_grid
+    IF (ALLOCATED(u_ex)) DEALLOCATE(u_ex)           ! from init_DB/adapt_grid
+    IF (ALLOCATED(h)) DEALLOCATE(h)                 ! indices_tree
+    IF (ALLOCATED(x)) DEALLOCATE(x)                 ! indices_tree
+    IF (ALLOCATED(Nwlt_lev)) DEALLOCATE(Nwlt_lev)   ! indices_tree
+    IF (ALLOCATED(xx)) DEALLOCATE(xx)               ! indices_tree
     
+    ! clean other modules
+    CALL free_additional_nodes
+
     !--- WARNING ---
     ! there are still some variables to clean
     ! (it could be nice to have a cleaning inside each module)
@@ -2560,8 +2580,11 @@ CONTAINS
                    iwlt = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
                    ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz                       ! j_lev
                    ixyz(1:dim) = (INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1)))*2**(j_mx-j_lev)  ! j_mx
-                   WRITE (*, '("ii=",I4"[",'//CHAR(ICHAR('0')+dim)//'I5"], u=",'//CHAR(ICHAR('0')+n_var)//'E21.14)') &
-                        ii, ixyz(1:dim), u(iwlt,1:n_var)
+                   WRITE (*, '(", ixyz=",I4"[",'//CHAR(ICHAR('0')+dim)//'I5"], u(",I4,")=",'//CHAR(ICHAR('0')+n_var)//'E21.14,", s/l/rl=",3I5)') &
+                        ii, ixyz(1:dim), iwlt, u(iwlt,1:n_var), &
+                        indx_DB(j_df,wlt_type,face_type,j)%shift,&
+                        indx_DB(j_df,wlt_type,face_type,j)%length, &
+                        indx_DB(j_df,wlt_type,face_type,j)%real_length
                 END DO
              END DO
           END DO

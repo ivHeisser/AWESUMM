@@ -286,6 +286,9 @@ DEP_F90_ELLIP=\
 	".\Debug\wlt_trns_mod.mod"\
 	".\Debug\wlt_vars.mod"\
 	
+NODEP_F90_ELLIP=\
+	".\Debug\LOCAL_MATH.mod"\
+	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
 
@@ -302,19 +305,6 @@ SOURCE=.\elliptic_solve_3d_vars.f90
 DEP_F90_ELLIPT=\
 	".\Debug\precision.mod"\
 	
-# End Source File
-# Begin Source File
-
-SOURCE=.\endienness_small.f90
-
-!IF  "$(CFG)" == "wlt_3d - Win32 Release"
-
-!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
-
-# ADD F90 /optimize:0
-
-!ENDIF 
-
 # End Source File
 # Begin Source File
 
@@ -388,6 +378,38 @@ SOURCE=.\fft\fftpacktvms.f
 # End Source File
 # Begin Source File
 
+SOURCE=.\WorkCases\Oleg\FreeSurface\free_surface.f90
+DEP_F90_FREE_=\
+	".\Debug\elliptic_mod.mod"\
+	".\Debug\elliptic_vars.mod"\
+	".\Debug\fft_module.mod"\
+	".\Debug\field.mod"\
+	".\Debug\input_file_reader.mod"\
+	".\Debug\io_3D_vars.mod"\
+	".\Debug\misc_vars.mod"\
+	".\Debug\pde.mod"\
+	".\Debug\penalization.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\SGS_incompressible.mod"\
+	".\Debug\share_consts.mod"\
+	".\Debug\share_kry.mod"\
+	".\Debug\sizes.mod"\
+	".\Debug\util_mod.mod"\
+	".\Debug\util_vars.mod"\
+	".\Debug\vector_util_mod.mod"\
+	".\Debug\wavelet_filters_mod.mod"\
+	".\Debug\wlt_trns_mod.mod"\
+	".\Debug\wlt_trns_util_mod.mod"\
+	".\Debug\wlt_trns_vars.mod"\
+	".\Debug\wlt_vars.mod"\
+	
+# End Source File
+# Begin Source File
+
+SOURCE=.\WorkCases\Oleg\FreeSurface\free_surface.PARAMS.f90
+# End Source File
+# Begin Source File
+
 SOURCE=.\gaussq.f
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
@@ -447,7 +469,6 @@ DEP_F90_IO_3D=\
 	".\Debug\additional_nodes.mod"\
 	".\Debug\debug_vars.mod"\
 	".\Debug\elliptic_vars.mod"\
-	".\Debug\endianness_mod.mod"\
 	".\Debug\field.mod"\
 	".\Debug\input_file_reader.mod"\
 	".\Debug\io_3D_vars.mod"\
@@ -544,7 +565,6 @@ SOURCE=.\read_init.f90
 DEP_F90_READ_I=\
 	".\Debug\ch_resolution.mod"\
 	".\Debug\debug_vars.mod"\
-	".\Debug\endianness_mod.mod"\
 	".\Debug\fft_module.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
@@ -587,22 +607,6 @@ DEP_F90_READ_N=\
 # End Source File
 # Begin Source File
 
-SOURCE=.\reverse_endian.f
-DEP_F90_REVER=\
-	".\Debug\precision.mod"\
-	
-
-!IF  "$(CFG)" == "wlt_3d - Win32 Release"
-
-!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
-
-# ADD F90 /optimize:0 /stand:none
-
-!ENDIF 
-
-# End Source File
-# Begin Source File
-
 SOURCE=.\sgs_incompressible.f90
 DEP_F90_SGS_I=\
 	".\Debug\input_file_reader.mod"\
@@ -613,40 +617,12 @@ DEP_F90_SGS_I=\
 	".\Debug\share_kry.mod"\
 	".\Debug\spectra_module.mod"\
 	".\Debug\util_mod.mod"\
+	".\Debug\util_vars.mod"\
 	".\Debug\vector_util_mod.mod"\
 	".\Debug\wavelet_filters_mod.mod"\
 	".\Debug\wavelet_filters_vars.mod"\
 	".\Debug\wlt_trns_vars.mod"\
 	
-# End Source File
-# Begin Source File
-
-SOURCE=..\branches\shanon\WorkCases\Shanon\shallow_water_2D\shallow_water_2D.f90
-DEP_F90_SHALL=\
-	".\Debug\elliptic_mod.mod"\
-	".\Debug\elliptic_vars.mod"\
-	".\Debug\field.mod"\
-	".\Debug\hyperbolic_solver.mod"\
-	".\Debug\input_file_reader.mod"\
-	".\Debug\io_3D_vars.mod"\
-	".\Debug\pde.mod"\
-	".\Debug\precision.mod"\
-	".\Debug\share_consts.mod"\
-	".\Debug\share_kry.mod"\
-	".\Debug\sizes.mod"\
-	".\Debug\util_mod.mod"\
-	".\Debug\util_vars.mod"\
-	".\Debug\vector_util_mod.mod"\
-	".\Debug\wavelet_filters_mod.mod"\
-	".\Debug\wlt_trns_mod.mod"\
-	".\Debug\wlt_trns_util_mod.mod"\
-	".\Debug\wlt_trns_vars.mod"\
-	".\Debug\wlt_vars.mod"\
-	
-# End Source File
-# Begin Source File
-
-SOURCE=..\branches\shanon\WorkCases\Shanon\shallow_water_2D\shallow_water_2D.PARAMS.f90
 # End Source File
 # Begin Source File
 
@@ -785,10 +761,8 @@ DEP_F90_VECTO=\
 
 SOURCE=.\wavelet_3d.f90
 DEP_F90_WAVEL=\
-	".\Debug\debug_vars.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\sizes.mod"\
-	".\Debug\util_vars.mod"\
 	".\Debug\wlt_trns_vars.mod"\
 	".\Debug\wlt_vars.mod"\
 	

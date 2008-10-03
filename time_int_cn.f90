@@ -23,6 +23,7 @@ CONTAINS
     USE pde
     USE share_consts
     USE parallel
+	USE penalization
     IMPLICIT NONE
 
     INTEGER,                         INTENT (IN)    :: nwlt_in
@@ -82,7 +83,6 @@ CONTAINS
 
           !!! Oleg: Important - once moving obstacle is considered, we need to decide if we need to update penal at the final location.
           IF(.NOT. stationary_obstacle) penal(:) = user_chi(nwlt_in,t_local + 2.0_pr*dt) !for moving or deformable
-
           !PAUSE 'terminating'; CALL parallel_finalize; STOP
 
           !--Calculate solution with time step dt
