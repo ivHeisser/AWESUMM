@@ -171,7 +171,7 @@ if( strcmp(fig_type , 'grid') )
     if( dim == 3 )
       plot3(xstm,ystm,zstm,'o','MarkerEdgeColor',mrkcl,'MarkerFaceColor',mrkcl,'Markersize',mrksz)
       set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax],'zlim',[zmin,zmax]); 
-      set(gca,'PlotBoxAspectRatio',[1 1 1])
+      set(gca,'PlotBoxAspectRatio',[(xmax-xmin),(ymax-ymin),(zmax-zmin)])
       grid on
       view(az,el);
       %xlabel('x');
@@ -180,6 +180,7 @@ if( strcmp(fig_type , 'grid') )
     else
       plot(xstm,ystm,'o','MarkerEdgeColor',mrkcl,'MarkerFaceColor',mrkcl,'Markersize',mrksz);
       set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
+      set(gca,'PlotBoxAspectRatio',[(xmax-xmin),(ymax-ymin),1])
       %xlabel('x');
       %ylabel('y');
     end
@@ -191,6 +192,7 @@ if( strcmp(fig_type , 'grid') )
       pause
       plot3(xstm(aaa),ystm(aaa),zstm(aaa),'o','Markersize',mrksz,'MarkerEdgeColor',mrkcl,'MarkerEdgeColor',mrkcl)
       set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax],'zlim',[0,zmax]);
+      set(gca,'PlotBoxAspectRatio',[(xmax-xmin),(ymax-ymin),zmax])
       %xlabel('x');
       %ylabel('y');
       %zlabel('z');
@@ -198,6 +200,7 @@ if( strcmp(fig_type , 'grid') )
     else
       plot(xstm,ystm,'o','MarkerEdgeColor',mrkcl,'MarkerFaceColor',mrkcl,'Markersize',mrksz);
       set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
+      set(gca,'PlotBoxAspectRatio',[(xmax-xmin),(ymax-ymin),1])
       %xlabel('x');
       %ylabel('y');
     end
@@ -213,7 +216,8 @@ if( strcmp(fig_type , 'grid') )
 	clf;
 	plot(xstm(aaa),ystm(aaa),'o','Markersize',mrksz,'MarkerEdgeColor',mrkcl,'MarkerFaceColor',mrkcl);
 	set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
-	
+    set(gca,'PlotBoxAspectRatio',[(xmax-xmin),(ymax-ymin),1])
+
 	axis('equal');
 	axis([xmin xmax ymin ymax]);
 	%              view(0,90);
@@ -239,6 +243,7 @@ if( strcmp(fig_type , 'grid') )
     else
       plot(xstm,ystm,'o','MarkerEdgeColor',mrkcl,'MarkerFaceColor',mrkcl,'Markersize',mrksz);
       set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
+      set(gca,'PlotBoxAspectRatio',[(xmax-xmin),(ymax-ymin),1])
       %xlabel('x');
       %ylabel('y');
     end
@@ -324,7 +329,8 @@ if( strcmp(fig_type , 'solution') )
       %set(ax2,'fontsize',16);
       set(gcf,'renderer','zbuffer');
       set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax],'zlim',[zmin,zmax]);
-      set(gca,'PlotBoxAspectRatio',[1 1 1])
+      set(gca,'PlotBoxAspectRatio',[(xmax-xmin),(ymax-ymin),(zmax-zmin)])
+      %set(gca,'PlotBoxAspectRatio',[1 1 1])
       %set(gca,'View',[40 30])
       %colorbar(ax2,'peer',ax1);
       mycolorbar('vert');

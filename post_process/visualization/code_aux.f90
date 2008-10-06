@@ -57,7 +57,7 @@ MODULE code_aux
        nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low, &
        nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high, &
        i_h_inp, i_l_inp, wlt_fmly, &
-       domain_meth_local                               ! local domain_meth
+       domain_meth_old                               ! original domain_meth
   
 CONTAINS
   !------------------------------------------------------------------------------------------------
@@ -73,12 +73,14 @@ CONTAINS
     INTEGER :: nprd_num_of_trees, ONE(dim), i_p(0:dim), i_p_nprd(0:dim), &
          xyz_nprd(dim), i, i_nprd, xyz(dim), t_max_coord(dim)
     
+
     IF ( SAVE_TREE ) RETURN
     
-    ! decomposition for parallel code has been called from main
-!!$    IF (.NOT.TRANSFORM_TO_REAL.AND.par_size.EQ.1) &
+    ! decomposition uses current prd(:) values
+    ! use it as it is for nonperiodic
+    ! and remap for periodic grid
     IF (.NOT.TRANSFORM_TO_REAL) &
-         CALL parallel_domain_decompose(VERB=(par_rank.EQ.0), METH=domain_meth_local) ! normally it is done in init_DB
+         CALL parallel_domain_decompose(VERB=(par_rank.EQ.0), METH=-1) ! normally it is done in init_DB
     
     IF ( ALL(prd(1:dim).EQ.0).OR.par_size.EQ.1 ) THEN
        ! domain decomposition is performed for nonperiodic prd()
@@ -103,27 +105,35 @@ CONTAINS
           xyz(1:dim) = MOD( xyz_nprd(1:dim) + t_max_coord(1:dim), t_max_coord(1:dim) )
           i = 1+SUM(xyz(1:dim)*i_p(0:dim-1))
           par_proc_tree_nonprd(i_nprd) = par_proc_tree(i)
+!!$          ! here par_proc_tree_nonprd(:) extra nodes are filled by their prd counterparts
+!!$          ! below they are filled by their neighbours
+!!$          IF ( ANY(xyz_nprd.EQ.t_max_coord) ) THEN
+!!$             xyz(1:dim) = xyz_nprd(1:dim)
+!!$             DO i=1,dim
+!!$                IF (xyz_nprd(i).EQ.t_max_coord(i)) xyz(i) = xyz_nprd(i) - 1
+!!$             END DO
+!!$             i = 1+SUM(xyz(1:dim)*i_p(0:dim-1))
+!!$             par_proc_tree_nonprd(i_nprd) = par_proc_tree(i)
+!!$          END IF
+          
           !IF (par_rank.EQ.0) WRITE(*,'("i_nprd=",I3,X,2I3,", i=",I3,X,2I3)') i_nprd, xyz_nprd, i, xyz
        END DO
+
 !!$       IF (par_rank.EQ.0) THEN
 !!$          PRINT *, 'par_proc_tree of size',SIZE(par_proc_tree)
 !!$          WRITE(*,'(8I3)') par_proc_tree
 !!$          PRINT *, 'par_proc_tree_nonprd of size',SIZE(par_proc_tree_nonprd)
 !!$          WRITE(*,'(9I3)') par_proc_tree_nonprd
 !!$       END IF
+
+
        CALL DB_declare_globals ( mxyz, prd*0, j_tree_root, db_j_max, dim, n_var, n_var_i, &
             par_size, par_rank, par_proc_tree_nonprd )
+       DEALLOCATE (par_proc_tree)
+       ALLOCATE (par_proc_tree(nprd_num_of_trees))
+       par_proc_tree = par_proc_tree_nonprd
        DEALLOCATE (par_proc_tree_nonprd)
 
-!!$       IF (par_rank.EQ.0) PRINT *, 'par_proc_tree=', par_proc_tree,'of size',SIZE(par_proc_tree)
-!!$       CALL parallel_finalize; STOP
-!!$       ONE = prd
-!!$       prd = 0
-!!$       IF (ALLOCATED(par_proc_tree)) DEALLOCATE (par_proc_tree)
-!!$       CALL parallel_domain_decompose
-!!$       CALL DB_declare_globals ( mxyz, prd*0, j_tree_root, db_j_max, dim, n_var, n_var_i, &
-!!$            par_size, par_rank, par_proc_tree )
-!!$       prd = ONE
     END IF
   END SUBROUTINE aux_init_vis_db
   !------------------------------------------------------------------------------------------------
@@ -148,12 +158,15 @@ CONTAINS
     LOGICAL :: new_grid
     INTEGER :: j_lev_old, j_filt
     
-!!$    ! pre-init called from main in parallel
-!!$    IF (par_size.EQ.1) THEN
-       j_tree_root = j_mn                    ! db_tree related variable (normally set in read_input)
-       domain_meth_local = -1                ! read IC_par_proc_tree() - not used in single processor mode
-!!$    END IF
+    ! set pre-init parameters
+    j_tree_root = j_mn                    ! db_tree related variable (normally set in read_input)
 
+#ifdef MULTIPROC
+    domain_meth_old = domain_meth         ! original domain decomposition
+    domain_meth = -1                      !
+#endif
+
+    
     IF (.NOT.TRANSFORM_TO_REAL) THEN
        SAVE_TREE = .FALSE.               ! the tree has not been saved
        RETURN
@@ -252,10 +265,9 @@ CONTAINS
     
     ! make sure the tree used for the transform does not interfere 
     !  with the tree which will be used for visualization
-    IF ((TYPE_DB.EQ.DB_TYPE_TREE_C).AND.(.NOT.SAVE_TREE )) & 
-         CALL DB_finalize
+    IF ((TYPE_DB.EQ.DB_TYPE_TREE_C).AND.(.NOT.SAVE_TREE )) CALL DB_finalize
     !-----------------------------------------------------------
-
+    
     DEALLOCATE (n_var_adapt)
     DEALLOCATE (n_var_interpolate)
     DEALLOCATE (n_var_index)
@@ -274,8 +286,8 @@ CONTAINS
   ! PUBLIC
   ! add all significant nodes and make the data non-periodic
   ! assumes that indx_DB has been initialized (through read_solution)
-  SUBROUTINE aux_1 (n_var, prd_old, eps_max_level, db_j_max, var_add_mode, EXPAND_DATA, &
-       ADD_LEVEL, ADD_DOMAIN)
+  SUBROUTINE aux_1 (n_var, prd_old, eps_max_level, db_j_max, var_add_mode, &
+       SAVE_TREE, EXPAND_DATA, ADD_LEVEL, ADD_DOMAIN)
     USE wlt_vars                  ! dim, j_lev
     USE sizes                     ! nwlt
     USE field                     ! u
@@ -290,7 +302,8 @@ CONTAINS
          eps_max_level, &                                             ! max level to use
          db_j_max, &                                                  ! j_max for the tree database
          var_add_mode                                                 ! 0 - add variables, 1 - index
-    LOGICAL, INTENT(IN) :: EXPAND_DATA                                ! make data non-periodic
+    LOGICAL, INTENT(IN) :: EXPAND_DATA,                             & ! make data non-periodic
+         SAVE_TREE                                                    ! if tree exists
     LOGICAL, INTENT(IN), OPTIONAL :: ADD_LEVEL,                     & ! add level as integer coordinate
          ADD_DOMAIN                                                   ! add domain as integer coordinate
     INTEGER :: j, wlt_type, face_type, j_df, kk, ii, iwlt, &
@@ -321,6 +334,7 @@ CONTAINS
     END IF
     
 
+
     ! initialize i_p array for 1d into 3d coordinate transform
     i_p(0) = 1
     i_pm(0) = 1
@@ -335,86 +349,93 @@ CONTAINS
     j_max_to_consider = j_lev
     IF (eps_max_level.GT.0) &
          j_max_to_consider = MAX( j_tree_root, MIN( j_lev, eps_max_level ) )
-
+    
     ! ---------------------------------------------------------------------------------
     ! add all the significant nodes of the current processor (stored in indx_DB)
-    DO j = 1, j_max_to_consider
-       DO wlt_type = MIN(j-1,1),2**dim-1
-          DO face_type = 0, 3**dim - 1
-             DO j_df = j, j_lev
-                DO kk = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%ixyz           ! 1D coordinate
-                   xyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))          ! 3D coordinate \in [0..N-1] at j_lev
-                   xyz(1:dim) = xyz(1:dim)/2**(j_lev-db_j_max)                  ! ... at db_j_max
-                   !CALL DB_get_proc_by_coordinates ( xyz, db_j_max, domain )   ! processor the node belongs to
-                   !IF (domain.EQ.par_rank.OR.j.LE.j_tree_root.OR..TRUE.) THEN
-                   !
-                   ! We can add all the nodes for all the domains here,
-                   ! AMR::create_box_tree() will add only those boxes
-                   ! which lowest corner belongs to the current processor
-                   
-                   iwlt = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%i         ! wavelet number
+    IF ( (.NOT.SAVE_TREE) .OR. &
+         EXPAND_DATA      .OR. &
+         (i_level.GT.0)   .OR. &
+         (i_domain.GT.0)       ) THEN
 
-                   IF (var_add_mode.EQ.0) &
-                        f_in(1:n_var) = u(iwlt,1:n_var)
-                   
+       DO j = 1, j_max_to_consider
+          DO wlt_type = MIN(j-1,1),2**dim-1
+             DO face_type = 0, 3**dim - 1
+                DO j_df = j, j_lev
+                   DO kk = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                      ii = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%ixyz           ! 1D coordinate
+                      xyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))          ! 3D coordinate \in [0..N-1] at j_lev
+                      xyz(1:dim) = xyz(1:dim)/2**(j_lev-db_j_max)                  ! ... at db_j_max
+                      !CALL DB_get_proc_by_coordinates ( xyz, db_j_max, domain )   ! processor the node belongs to
+                      !IF (domain.EQ.par_rank.OR.j.LE.j_tree_root.OR..TRUE.) THEN
+                      !
+                      ! We can add all the nodes for all the domains here,
+                      ! AMR::create_box_tree() will add only those boxes
+                      ! which lowest corner belongs to the current processor
+
+                      iwlt = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%i         ! wavelet number
+
+                      IF (var_add_mode.EQ.0) &
+                           f_in(1:n_var) = u(iwlt,1:n_var)
+
 !!$                   PRINT *, 'ii=',ii
-!!$                   PRINT *, 'xyz=',xyz
-                   CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, id_sig, 1 )
-                   
+!!$                   PRINT *, 'adding node: xyz=',xyz
+                      CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, id_sig, 1 )
+
 #ifdef TREE_NODE_POINTER_STYLE_C
-                   IF (var_add_mode.EQ.0) THEN
-                      CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in )
-                   ELSE IF (var_add_mode.EQ.1) THEN
-                      CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, iwlt )
-                   END IF
-                   IF (i_level.GT.0) THEN
-                      CALL DB_set_ifunction_by_pointer ( c_ptr, i_level, i_level, j )
-                      lev_stat(j) = lev_stat(j) + 1
-                   END IF
-                   IF (i_domain.GT.0) THEN
-                      CALL DB_get_proc_by_coordinates ( xyz, db_j_max, domain )    ! processor the node belongs to
-                      CALL DB_set_ifunction_by_pointer ( c_ptr, i_domain, i_domain, domain )
-                      dom_stat(domain) = dom_stat(domain) + 1
-                   END IF
+                      IF (var_add_mode.EQ.0) THEN
+                         CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in )
+                      ELSE IF (var_add_mode.EQ.1) THEN
+                         CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, iwlt )
+                      END IF
+                      IF (i_level.GT.0) THEN
+                         CALL DB_set_ifunction_by_pointer ( c_ptr, i_level, i_level, j )
+                         lev_stat(j) = lev_stat(j) + 1
+                      END IF
+                      IF (i_domain.GT.0) THEN
+                         CALL DB_get_proc_by_coordinates ( xyz, db_j_max, domain )    ! processor the node belongs to
+                         CALL DB_set_ifunction_by_pointer ( c_ptr, i_domain, i_domain, domain )
+                         dom_stat(domain) = dom_stat(domain) + 1
+                      END IF
 #elif defined TREE_NODE_POINTER_STYLE_F
-                   IF (var_add_mode.EQ.0) THEN
-                      c_ptr%val(1:n_var) = f_in(1:n_var)
-                   ELSE IF (var_add_mode.EQ.1) THEN
-                      c_ptr%ival(1) = iwlt
-                   END IF
-                   IF (i_level.GT.0) THEN
-                      c_ptr%ival(i_level) = j
-                      lev_stat(j) = lev_stat(j) + 1
-                   END IF
-                   IF (i_domain.GT.0) THEN
-                      CALL DB_get_proc_by_coordinates ( xyz, db_j_max, domain )
-                      c_ptr%ival(i_domain) = domain
-                      dom_stat(domain) = dom_stat(domain) + 1
-                   END IF
+                      IF (var_add_mode.EQ.0) THEN
+                         c_ptr%val(1:n_var) = f_in(1:n_var)
+                      ELSE IF (var_add_mode.EQ.1) THEN
+                         c_ptr%ival(1) = iwlt
+                      END IF
+                      IF (i_level.GT.0) THEN
+                         c_ptr%ival(i_level) = j
+                         lev_stat(j) = lev_stat(j) + 1
+                      END IF
+                      IF (i_domain.GT.0) THEN
+                         CALL DB_get_proc_by_coordinates ( xyz, db_j_max, domain )
+                         c_ptr%ival(i_domain) = domain
+                         dom_stat(domain) = dom_stat(domain) + 1
+                      END IF
 #endif
-                   
-                   
-                   IF ( EXPAND_DATA .AND. ANY(xyz(1:dim).EQ.0) ) THEN ! some non-periodic nodes might need to be added
-                      xyz_e(1:dim) = xyz(1:dim)
-                      CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max, var_add_mode, j, i_level, i_domain )
-                   END IF
-                   
-                   !END IF ! of adding the nodes of the current domain
+
+
+                      IF ( EXPAND_DATA .AND. ANY(xyz(1:dim).EQ.0) ) THEN ! some non-periodic nodes might need to be added
+                         xyz_e(1:dim) = xyz(1:dim)
+                         CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max, var_add_mode, j, i_level, i_domain )
+                      END IF
+
+                      !END IF ! of adding the nodes of the current domain
+                   END DO
                 END DO
              END DO
           END DO
        END DO
-    END DO
-!!$    ! ---------------------------------------------------------------------------------
-!!$    ! nodes added by EXPAND() may belong to other processors
-!!$    var_mask(1:n_var) = .TRUE.
-!!$    CALL make_list_and_request( var_mask, n_var )
+    END IF
+    
+    ! communications below use prd(:) to get 1d coordinates of points to transfer
+    ! although request_boundary_nodes() requires the original prd(:), prd_old(:),
+    ! to transfer the external boundaries
+    prd(1:dim) = 0
 
     ! ---------------------------------------------------------------------------------
     ! request unknown number of boundary nodes from other processors
 #ifdef MULTIPROC
-    CALL request_boundary_nodes( add_coord, add_u, add_size, n_var, j_max_to_consider )
+    CALL request_boundary_nodes( add_coord, add_u, add_size, n_var, j_max_to_consider, prd_old )
 #else
     ! db_wrk and others do not have that subroutine
     add_size = 0
@@ -626,8 +647,6 @@ CONTAINS
        WRITE (*,'("    multi-processor, files ...p0.res, ...p1.res, etc.")')
        WRITE (*,'("Parallel examples:")')
        WRITE (*,'("    Each processor reads one input and writes one output file.")')
-!!$       WRITE (*,'("    If the number of processors is different from the number of input files")')
-!!$       WRITE (*,'("    some domain re-decomposition may be performed, if -m <method> is provided.")')
        WRITE (*,'(" 1) Single timestep processing:")')
        WRITE (*,'("  mpirun -np 2 res2vis in.0001.p0.res out")')
        WRITE (*,'("    each processor write its own VTK file (out.p0.vtk, out.p1.vtk)")')
@@ -637,6 +656,11 @@ CONTAINS
        WRITE (*,'("    two processors write: in.0000.p0.vtk, in.0000.p0.vtk, in.0000.p1.vtk, in.0005.p1.vtk")')
        WRITE (*,'("    into ./results/ directory for each of the input file from the directory ./results/")')
        WRITE (*,'("    (in.0000.p0.res, in.0005.p0.res, in.0000.p1.res, in.0005.p1.res) ")')
+       WRITE (*,'("Warnings:")')
+       WRITE (*,'("    In parallel runs, make sure that the number of processors is equal")')
+       WRITE (*,'("    to the number of input files. Otherwise, the code is erroneous.")')
+       WRITE (*,'("    Each processor expects one input file during a parallel run.")')
+
     END IF
     CALL parallel_finalize
     STOP 1

@@ -26,7 +26,7 @@ PROGRAM res2vis
   REAL (pr), DIMENSION (:), POINTER :: scl               ! used in READ SOLUTION
   INTEGER   :: begin_station_num, end_station_num, &     ! generic numbers in *.res file name
        step_station_num, station_num, &                  ! 
-       i, iargc, &
+       i, iargc, mult, ii, &
        n_var_i, &                          ! number of integer variables
        db_j_max                            ! maximum level in the tree database
   REAL (pr) :: eps_filter                  ! treshold for the purposes of visualization
@@ -45,7 +45,6 @@ PROGRAM res2vis
        COORD_INTEGER, MAKE_TETRAHEDRA, &                !
        CGNS_OUTPUT, &
        SAVE_TREE, &                                     ! whether to keep initialization tree or not
-       EXPAND_DATA, &                                   ! whether to expand data to non-periodic grid
        ADD_LEVEL, &                                     ! add level as another integer
        ADD_DOMAIN, &                                    ! add domain as another integer
        debug, &
@@ -60,7 +59,7 @@ PROGRAM res2vis
   
   debug_level =  0     !31
   verb_read = 0        ! do not use verbouse reading
-  debug = .NOT..FALSE.
+  debug = .FALSE.
 
   
   CALL parallel_init
@@ -97,28 +96,12 @@ PROGRAM res2vis
         tmp = TRIM( TRIM(input_file_name)//file_num_str//TRIM(par_rank_str) )
      END IF
      
-!!$     PRINT *, 'stations=',begin_station_num, end_station_num, step_station_num
-!!$     PRINT *, 'IN =', TRIM(IC_filename)
-!!$     PRINT *, 'OUT=', TRIM(tmp)
-
-     
-!!$     ! read all but U and INDX_DB to enable domain re-decomposition
-!!$     ! (same parameters are set in aux_0)
-!!$     IF (par_size.GT.1 ) THEN
-!!$        CALL read_solution_dim( IC_filename, VERBLEVEL=verb_read, &
-!!$             EXACT=.TRUE., IGNOREINIT = .TRUE., PARTREAD=3 )
-!!$        domain_meth = 10 !test re-decomposition
-!!$        j_tree_root = j_mn
-!!$        CALL pre_init_DB
-!!$        IF (domain_meth.NE.-1) do_append = .TRUE.
-!!$     END IF
      
 
      CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_TRUE, VERBLEVEL=verb_read, &
           EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=do_append, CLEAN_IC_DD=.FALSE. )
      
-     !CALL parallel_finalize; STOP
-
+     
      n_var = SIZE(u_variable_names(:))     !
      n_var_i = 0                           ! all the variables considered to be real
      i_level = 0
@@ -201,20 +184,6 @@ PROGRAM res2vis
         itmp = itmp * 2
         db_j_max = db_j_max + 1
      END DO
-     
-
-     
-
-     ! --- WARNING ---
-     ! this is a bug to be fixed soon
-     IF (par_size.GT.1.AND.ANY(prd(1:dim).EQ.1)) THEN
-        IF (par_rank.EQ.0) THEN
-           PRINT *, '-----------------------------------------------------------------'
-           PRINT *, '  This is a BUG! Not currently working for periodic in parallel  '
-           PRINT *, '-----------------------------------------------------------------'
-        END IF
-        CALL parallel_finalize; STOP
-     END IF
 
      
      ! initialize tree database for AMR building purposes, if required
@@ -225,11 +194,25 @@ PROGRAM res2vis
      ! set variable names and real coordinates inside visualization tree;
      ! wlt tree has 2 integer values (by NvecI_DB in db_tree.f90) which may be
      ! overwritten by level and domain values in visualization tree
+     ! (nxyz() <--> j_lev, though AMR expects coordinates at g->FINEST_MESH[] <--> j_mx,
+     !  if tree has been saved, it is wlt tree which has been initialized to j_mx)
+     mult = 1
+     IF (db_j_max.LT.j_mx.AND.SAVE_TREE) THEN
+        mult = 2**(j_mx-db_j_max)
+        IF (ALLOCATED(xx_c)) DEALLOCATE (xx_c)
+        ALLOCATE( xx_c(0:MAXVAL(nxyz(1:dim))*mult) )
+        xx_c = 0.0_pr
+     END IF
      itmp = 0
      IF (COORD_INTEGER) itmp = 1
      DO i=1,dim                                  ! xx(0:MAXVAL(nxyz),1:dim)
         xx_c(0:nxyz(i)) = xx(0:nxyz(i),i)
-        CALL DB_amr_set_coordinates ( itmp, nxyz(i), i, xx_c )
+        IF (db_j_max.LT.j_mx) THEN               ! remap nxyz to FINEST_MESH
+           DO ii=nxyz(i),1,-1
+              xx_c(mult*ii) = xx_c(ii)
+           END DO
+        END IF
+        CALL DB_amr_set_coordinates ( itmp, nxyz(i)*mult, i, xx_c )
      END DO
      DO i=1,n_var+n_var_i
         CALL DB_amr_set_variable_name ( i, &
@@ -245,12 +228,9 @@ PROGRAM res2vis
      !   fifth argument: store function values (0) or iwlt number (1) inside visualization tree
      !   seventh argument: store level as integer, and
      !   eigth argument: store domain as integer - used in res2vis )
-     EXPAND_DATA = ANY(prd(1:dim).EQ.1)
-     IF ( (.NOT.SAVE_TREE) .OR. &
-          EXPAND_DATA      .OR. &
-          ADD_LEVEL        .OR. &
-          ADD_DOMAIN          ) &
-          CALL aux_1 ( n_var, prd, eps_max_level, db_j_max, 0, EXPAND_DATA, ADD_LEVEL, ADD_DOMAIN )
+     CALL aux_1 ( n_var, prd, eps_max_level, db_j_max, 0, &
+          SAVE_TREE, EXPAND_DATA=ANY(prd(1:dim).EQ.1), ADD_LEVEL=ADD_LEVEL, ADD_DOMAIN=ADD_DOMAIN )
+     
      
      ! clear the memory after READ SOLUTION
      ! ( last argument: store function values (0) or iwlt number (1) inside visualization tree
@@ -293,11 +273,12 @@ PROGRAM res2vis
      
      
      ! clean the memory
-     IF ( .NOT. SINGLE_FILE ) &
-          CALL DB_finalize
+     IF ( .NOT. SINGLE_FILE ) CALL DB_finalize
+
      
   END DO
   DEALLOCATE (xx_c, u_variable_names_tmp)
+!!$  PAUSE 'terminating'
   CALL parallel_finalize
   
 END PROGRAM res2vis
