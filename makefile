@@ -144,12 +144,12 @@ endif
 endif
 
 # set DB related flag DBEXTRAFLAG, MPI library link path
-# set flags to compile NtoMonP tool together with parallel wlt_3d
+# set flags to compile n2m tool together with parallel wlt_3d
 ifeq ($(MULTIPROC),1)
 FFLAGS += $(MPIFLAGS) $(MPIINC)
 LINKLIB += $(MPILIB)
-NMP_OBJ = nmp_aux.o nmp.o
-NMP_OUT = nmp
+NMP_OBJ = nmp_aux.o nmp_main.o
+NMP_OUT = n2m
 endif
 CCFLAG += $(DBEXTRAFLAG)
 FFLAGS += $(DBEXTRAFLAG)
@@ -175,7 +175,7 @@ else
   DEBUG_STR = 
 endif
 EXEC = $(dir ${CASE})/wlt_3d_${DB}_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
-EXEC2 = $(dir ${CASE})/NtoMonP_${DB}_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
+EXEC2 = $(dir ${CASE})/n2m_${DB}_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 
 #ifeq "$(VERSION)" "PROFILE"
 
@@ -233,8 +233,10 @@ wlt_3d_ : theDB theCase   ${SHARED_OBJ} $(READNETCDF) $(OBJ) $(WLT3D_OBJ) $(LAPA
 	@echo '!!! check stack size (ulimit -s unlimited) !!!'
 	$(LINK) $(LINKFLAGS)  $(OBJ) $(WLT3D_OBJ) $(OBJ_ARC_SPECIFIC) $(NETCDFLINK) $(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC) $(LINKLIB)
 
-nmp: theDB theCase ${SHARED_OBJ}  $(READNETCDF) $(OBJ) $(NMP_OBJ) $(LAPACK_OBJ)
+n2m: theDB theCase ${SHARED_OBJ}  $(READNETCDF) $(OBJ) $(NMP_OBJ) $(LAPACK_OBJ)
 	$(LINK) $(LINKFLAGS)  $(OBJ) $(NMP_OBJ) $(OBJ_ARC_SPECIFIC) $(NETCDFLINK) $(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC2) $(LINKLIB)
+
+nmp: n2m
 
 
 #

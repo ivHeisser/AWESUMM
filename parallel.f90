@@ -14,16 +14,15 @@ MODULE parallel
   INCLUDE 'mpif.h'                  ! MPI subroutines
 #endif
 
-  PUBLIC :: parallel_init,        & ! initialize module
-       parallel_finalize,         & ! deallocate the module
-       parallel_domain_decompose, & ! distribute domain among processors
-       parallel_comm,             & ! (wavelet transform)
-       parallel_comm_bnd,         & ! (res2vis boundary nodes)
-       parallel_comm_wgh,         & ! (weights)
-       parallel_comm_adj,         & ! (adjacent_wlt_DB)
-       parallel_global_sum,       & ! (indices_tree, etc)
-       parallel_set_files_to_read   ! set file names to read in parallel restart (io_3d)
-
+  PUBLIC :: parallel_init,               & ! initialize module
+       parallel_finalize,                & ! deallocate the module
+       parallel_domain_decompose,        & ! distribute domain among processors
+       parallel_comm,                    & ! (wavelet transform)
+       parallel_comm_bnd,                & ! (res2vis boundary nodes)
+       parallel_comm_wgh,                & ! (weights)
+       parallel_comm_adj,                & ! (adjacent_wlt_DB)
+       parallel_global_sum,              & ! (indices_tree, etc)
+       parallel_set_files_to_read          ! set file names to read in parallel restart (io_3d)
   
   INTEGER, ALLOCATABLE :: par_proc_tree(:), &      ! to which processor each tree belongs
        IC_par_proc_tree(:), &                      !  same for .res file (may be different)
@@ -120,6 +119,7 @@ CONTAINS
 #define MPI_ALLTOALL MPI_ALLTOALL_
 #define MPI_ALLTOALLV MPI_ALLTOALLV_
 #define MPI_ALLREDUCE MPI_ALLREDUCE_
+#define MPI_BARRIER MPI_BARRIER_
 !#define MPI_ISEND MPI_ISEND_
 !#define MPI_IRECV MPI_IRECV_
 #endif
@@ -133,6 +133,7 @@ CONTAINS
 #define MPI_ALLTOALL MPI_ALLTOALL__
 #define MPI_ALLTOALLV MPI_ALLTOALLV__
 #define MPI_ALLREDUCE MPI_ALLREDUCE__
+#define MPI_BARRIER MPI_BARRIER__
 !#define MPI_ISEND MPI_ISEND__
 !#define MPI_IRECV MPI_IRECV__
 #endif
@@ -568,8 +569,50 @@ CONTAINS
 !!$
 !!$  END SUBROUTINE parallel_comm_rkl_gho
   
+!!$  !-----------------------------------------------------------
+!!$  ! perform global operation (across all the processors)
+!!$  ! INTEGER, REAL             - global summation
+!!$  ! LOGICALOR                 - global OR operation
+!!$  ! REALMAXVAL, INTEGERMAXVAL - get maximum value across all the processors
+!!$  SUBROUTINE parallel_global_sum_ (LOGICALOR, INTEGER, REAL, REALMAXVAL, INTEGERMAXVAL)
+!!$    USE precision
+!!$    LOGICAL, INTENT(INOUT), OPTIONAL :: LOGICALOR
+!!$    INTEGER, INTENT(INOUT), OPTIONAL :: INTEGER, INTEGERMAXVAL
+!!$    REAL(pr), INTENT(INOUT), OPTIONAL :: REAL, REALMAXVAL
+!!$    LOGICAL :: lv(0:par_size-1), lvv(0:par_size-1)
+!!$    INTEGER :: ierror, iv(0:par_size-1), ivv(0:par_size-1)
+!!$    REAL(pr) :: rv(0:par_size-1), rvv(0:par_size-1)
+!!$    
+!!$    
+!!$    IF (PRESENT(LOGICALOR)) THEN
+!!$       lv = .FALSE.; lv(par_rank) = LOGICALOR
+!!$       CALL MPI_ALLTOALL( lv, 1, MPI_LOGICAL, lvv, 1, MPI_LOGICAL, MPI_COMM_WORLD, ierror )
+!!$       LOGICALOR = ANY( lvv(0:par_size-1) )
+!!$       
+!!$    ELSE IF (PRESENT(INTEGER)) THEN
+!!$       iv = 0; iv(par_rank) = INTEGER
+!!$       CALL MPI_ALLTOALL( iv, 1, MPI_INTEGER, ivv, 1, MPI_INTEGER, MPI_COMM_WORLD, ierror )
+!!$       INTEGER = SUM( ivv(0:par_size-1) )
+!!$       
+!!$    ELSE IF (PRESENT(INTEGERMAXVAL)) THEN
+!!$       iv = 0; iv(par_rank) = INTEGERMAXVAL
+!!$       CALL MPI_ALLTOALL( iv, 1, MPI_INTEGER, ivv, 1, MPI_INTEGER, MPI_COMM_WORLD, ierror )
+!!$       INTEGERMAXVAL = MAXVAL( ivv(0:par_size-1) )
+!!$       
+!!$    ELSE IF (PRESENT(REAL)) THEN
+!!$       iv = 0; iv(par_rank) = REAL
+!!$       CALL MPI_ALLTOALL( rv, 1, MPI_DOUBLE_PRECISION, rvv, 1, MPI_DOUBLE_PRECISION, MPI_COMM_WORLD, ierror )
+!!$       REAL = SUM( rvv(0:par_size-1) )
+!!$
+!!$    ELSE IF (PRESENT(REALMAXVAL)) THEN
+!!$       iv = 0; iv(par_rank) = REALMAXVAL
+!!$       CALL MPI_ALLTOALL( rv, 1, MPI_DOUBLE_PRECISION, rvv, 1, MPI_DOUBLE_PRECISION, MPI_COMM_WORLD, ierror )
+!!$       REALMAXVAL = MAXVAL( rvv(0:par_size-1) )
+!!$
+!!$    END IF
+!!$
+!!$  END SUBROUTINE parallel_global_sum_
 
-  
   !-----------------------------------------------------------
   ! perform global operation (across all the processors)
   ! INTEGER, REAL             - global summation
@@ -1119,6 +1162,9 @@ CONTAINS
     fntr(1:IC_par_size) = .TRUE.
     IF (.NOT.ASSOCIATED(IC_mxyz)) RETURN
     
+    ! single processor file has par_proc_tree(1)==0,
+    ! therefore SIZE( IC_par_proc_tree ) is not giving number of trees
+    IF (IC_par_size.EQ.1) RETURN
     
     ! different mxyz or prd are not currently supported,
     ! so set for reading of all the files just in case
@@ -1190,19 +1236,19 @@ CONTAINS
     LOGICAL, INTENT(IN), OPTIONAL :: VERB
     INTEGER :: number_of_trees, ONE(dim), &
          i, number_of_fat_trees
-    LOGICAL :: do_verb
+    LOGICAL :: do_verb, &
+         OK_marker                                   ! if decomposition is OK
     INTEGER, ALLOCATABLE :: num_per_proc(:)          ! number of trees per processor
     INTEGER :: i_pt(0:dim), zave, zmin, zmax, &      ! verb mode counters
          t_coord(1:dim), t_max_coord(1:dim),  &      !
-         ddec(dim), field, do_meth
-
+         ddec(dim), field, do_meth, xlen, ii
     
     do_verb = .FALSE.
     IF (PRESENT(VERB)) do_verb = VERB
     do_meth = 0
     IF (PRESENT(METH)) do_meth = METH
     
-
+    
     ! debugging the domain decomposition
     IF (domain_debug) THEN
        do_verb = .TRUE.
@@ -1219,11 +1265,14 @@ CONTAINS
     END IF
     
     
+    ! in case of multiple .res files read in post-processing
+    IF (ALLOCATED(par_proc_tree)) DEALLOCATE(par_proc_tree)
     
     ONE(1:dim) = 1
     number_of_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) + ONE(1:dim) - prd(1:dim) )
     ALLOCATE( par_proc_tree(1:number_of_trees) ) ! one domain number per one tree number
     number_of_fat_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) )
+    par_proc_tree = -1
     
 
 !!$    WRITE (*,'("# ",I5," trees to distribute between ",I5," processors")') &
@@ -1241,13 +1290,15 @@ CONTAINS
        par_proc_tree = 0
        RETURN
     END IF
-    
+
+
+    ! ---------------------------------------------------------------------------
     ! ---------------------------------------------------------------------------
     IF (do_meth.EQ.0) THEN
        ! pow(1/dim) based with Oleg's prime multipliers
        CALL geom_domain_decomp ( par_size, mxyz(1:dim)*2**(j_tree_root-1), domain_split, dim, ddec, VERB=do_verb )
        CALL parallel_domain_decompose_2( par_proc_tree, number_of_trees, do_verb, ddec )
-       
+
     ELSE IF (do_meth.EQ.1) THEN
        ! pow(1/dim) based distribution
        CALL parallel_domain_decompose_2( par_proc_tree, number_of_trees, do_verb )
@@ -1269,97 +1320,114 @@ CONTAINS
        ! pow(1/dim) based distribution
        CALL parallel_domain_decompose_2( par_proc_tree, number_of_trees, do_verb )
     END IF
-    ! ---------------------------------------------------------------------------
-
-
-    ! print decomposition statistics
-    IF (do_verb.OR..TRUE.) THEN
-       ! count number of trees per processor
-       ALLOCATE( num_per_proc(0:par_size-1) )
-       num_per_proc(0:par_size-1) = 0
-       DO i=1,number_of_trees
-          IF (par_proc_tree(i).GE.par_size.OR.par_proc_tree(i).LT.0) THEN
-             PRINT *,'wrong par_proc_tree at location',i,'which is',par_proc_tree(i)
-             CALL parallel_finalize; STOP
-          END IF
-          num_per_proc(par_proc_tree(i)) = num_per_proc(par_proc_tree(i)) + 1
-       END DO
-       
-
-       WRITE (*,'("# Domain decomposition: trees per processor")')
-       zave = 0; zmin = num_per_proc(0); zmax = 0
-       DO i=0,par_size-1
-!!$          WRITE (*,ADVANCE='NO',FMT='(I8)') &
-!!$               num_per_proc(i)
-          IF (num_per_proc(i).EQ.0) THEN
-             PRINT *,'some processor has been assigned zero trees - not supported yet'
-!!$             PRINT *, 'ZHOPA', par_size
-!!$             EXIT
-             CALL parallel_finalize; STOP
-          END IF
-          zave = zave + num_per_proc(i)
-          zmin = MIN(zmin,num_per_proc(i))
-          zmax = MAX(zmax,num_per_proc(i))
-       END DO
-       field = CEILING( LOG(REAL(zmax+1,pr))/LOG(10.0_pr) ) + 1
-       DO i=0,par_size-1
-          WRITE (*,ADVANCE='NO',FMT='(I'//CHAR(ICHAR('0')+field)//')') num_per_proc(i)
-       END DO
-       WRITE (*,'("  average/min/max = ",3I'//CHAR(ICHAR('0')+field)//')') zave/par_size, zmin, zmax
-       WRITE (*,'("  OUTPUT ",I5,2E15.7)') par_size, zmin/REAL(zave/par_size,pr), zmax/REAL(zave/par_size,pr)
-       
-       IF (ANY(prd(1:dim).NE.1)) THEN
-          ! count number of non-surface trees per processor
-          num_per_proc(0:par_size-1) = 0
-          i_pt(0) = 1
-          DO i=1,dim
-             i_pt(i) = i_pt(i-1)*( mxyz(i)*2**(j_tree_root-1) + 1 - prd(i) )
-             t_max_coord(i) =  mxyz(i)*2**(j_tree_root-1)
-          END DO
-          DO i=1,number_of_trees
-             t_coord(1:dim) = INT(MOD(i-1,i_pt(1:dim))/i_pt(0:dim-1))
-             IF (ALL(t_coord(1:dim).NE.t_max_coord(1:dim))) THEN
-                num_per_proc(par_proc_tree(i)) = num_per_proc(par_proc_tree(i)) + 1
-             END IF
-          END DO
-
-          WRITE (*,'("# Domain decomposition: fat trees per processor")')
-          zave = 0; zmin = num_per_proc(0); zmax = 0
-          DO i=0,par_size-1
-             WRITE (*,ADVANCE='NO',FMT='(I5)') &
-                  num_per_proc(i)
-             IF (num_per_proc(i).EQ.0) THEN
-                PRINT *,'some processor has been assigned zero fat trees'
-             END IF
-             zave = zave + num_per_proc(i)
-             zmin = MIN(zmin,num_per_proc(i))
-             zmax = MAX(zmax,num_per_proc(i))
-          END DO
-          WRITE (*,'("  average/min/max = ",3I5)') zave/par_size, zmin, zmax
-       END IF
-
-
-!!$       CALL geom_domain_decomp ( par_size, mxyz(1:dim)*2**(j_tree_root-1), domain_split, dim, ddec )
-!!$       PRINT *,'NP=',ddec
-
-
-       DEALLOCATE( num_per_proc )
-    END IF
-
-
-!!$ END DO debug
-
+!!$    ! ---------------------------------------------------------------------------
+!!$    ! DEBUG: set decomposition manually
 !!$    ! j_mn=2 3  4   5
 !!$    !      8 32 128 512
 !!$    par_proc_tree = 1
 !!$    par_proc_tree(2) = 0
 !!$    par_proc_tree = 1
-!!$    par_proc_tree(1:7) = 0; par_proc_tree(10) = 0;
-
-
+!!$    par_proc_tree(:) = 0; !par_proc_tree(10) = 0;
+!!$    
 !!$    IF (par_rank.EQ.0) PRINT *, 'par_proc_tree of size',SIZE(par_proc_tree),'==',par_proc_tree
 !!$    IF (par_rank.EQ.0) PRINT *,'domain_split=',domain_split
-    !IF (par_rank.EQ.0) PAUSE
+    ! ---------------------------------------------------------------------------
+    ! ---------------------------------------------------------------------------
+
+
+    ! print decomposition statistics
+    xlen = mxyz(1)*2**(j_tree_root-1) + 1 - prd(1) ! length in x-direstion
+    ii = 0
+    field = CEILING( LOG(REAL(par_size+1,pr))/LOG(10.0_pr) ) + 1
+    IF (do_verb) THEN
+       WRITE (*,'(" +-> X")')
+       WRITE (*,'(" | proc_to_tree:")')
+       WRITE (*,'(" Y")')
+       DO WHILE(ii.LT.number_of_trees)
+          ii = ii + 1
+          WRITE (*,'(I'//CHAR(ICHAR('0')+field)//')', ADVANCE='NO') par_proc_tree(ii)
+          IF (MOD(ii,xlen).EQ.0) WRITE (*,'(" ")')
+       END DO
+    END IF
+    
+    
+    ! test if decomposition is OK
+    OK_marker = .FALSE.                                    ! == no errors
+    
+    ! count number of trees per processor
+    ALLOCATE( num_per_proc(0:par_size-1) )
+    num_per_proc(0:par_size-1) = 0
+    DO i=1,number_of_trees
+       IF (par_proc_tree(i).GE.par_size.OR.par_proc_tree(i).LT.0) THEN
+          PRINT *,'wrong par_proc_tree at location ',i,', which is ',par_proc_tree(i),' at ',par_rank
+          OK_marker = .TRUE.
+       END IF
+       num_per_proc(par_proc_tree(i)) = num_per_proc(par_proc_tree(i)) + 1
+    END DO
+    
+    
+    ! test if every processor has some trees
+    IF (do_verb) WRITE (*,'("# Domain decomposition: trees per processor")')
+    zave = 0; zmin = num_per_proc(0); zmax = 0
+    DO i=0,par_size-1
+       IF (num_per_proc(i).EQ.0) THEN
+          PRINT *,'this processor has been assigned zero trees - not supported yet:', par_rank
+          OK_marker = .TRUE.
+       END IF
+       zave = zave + num_per_proc(i)
+       zmin = MIN(zmin,num_per_proc(i))
+       zmax = MAX(zmax,num_per_proc(i))
+    END DO
+    ! terminate if decomposition is not OK
+    CALL parallel_global_sum (LOGICALOR=OK_marker)
+    IF (OK_marker) THEN
+       CALL parallel_finalize
+       STOP 1
+    END IF
+
+    
+    field = CEILING( LOG(REAL(zmax+1,pr))/LOG(10.0_pr) ) + 1
+    DO i=0,par_size-1
+       IF (do_verb) WRITE (*,ADVANCE='NO',FMT='(I'//CHAR(ICHAR('0')+field)//')') num_per_proc(i)
+    END DO
+    IF (do_verb) WRITE (*,'("  average/min/max = ",3I'//CHAR(ICHAR('0')+field)//')') zave/par_size, zmin, zmax
+!!$       WRITE (*,'("  OUTPUT ",I5,2E15.7)') par_size, zmin/REAL(zave/par_size,pr), zmax/REAL(zave/par_size,pr)
+    
+    IF (ANY(prd(1:dim).NE.1)) THEN
+          ! count number of non-surface trees per processor
+       num_per_proc(0:par_size-1) = 0
+       i_pt(0) = 1
+       DO i=1,dim
+          i_pt(i) = i_pt(i-1)*( mxyz(i)*2**(j_tree_root-1) + 1 - prd(i) )
+          t_max_coord(i) =  mxyz(i)*2**(j_tree_root-1)
+       END DO
+       DO i=1,number_of_trees
+          t_coord(1:dim) = INT(MOD(i-1,i_pt(1:dim))/i_pt(0:dim-1))
+          IF (ALL(t_coord(1:dim).NE.t_max_coord(1:dim))) THEN
+             num_per_proc(par_proc_tree(i)) = num_per_proc(par_proc_tree(i)) + 1
+          END IF
+       END DO
+       
+       IF (do_verb) WRITE (*,'("# Domain decomposition: fat trees per processor")')
+       zave = 0; zmin = num_per_proc(0); zmax = 0
+       DO i=0,par_size-1
+          IF (do_verb) WRITE (*,ADVANCE='NO',FMT='(I5)') &
+               num_per_proc(i)
+          IF (num_per_proc(i).EQ.0) THEN
+             IF (do_verb) PRINT *,'some processor has been assigned zero fat trees'
+          END IF
+          zave = zave + num_per_proc(i)
+          zmin = MIN(zmin,num_per_proc(i))
+          zmax = MAX(zmax,num_per_proc(i))
+       END DO
+       IF (do_verb) WRITE (*,'("  average/min/max = ",3I5)') zave/par_size, zmin, zmax
+    END IF
+    
+    DEALLOCATE( num_per_proc )
+    
+    
+!!$ END DO debug
+    
     
     IF (domain_debug) THEN
        CALL parallel_finalize; STOP 'in parallel_domain_decompose'
@@ -1375,7 +1443,7 @@ CONTAINS
     LOGICAL, INTENT(IN) :: do_verb
     INTEGER, OPTIONAL, INTENT(IN) :: ddec(1:dim)
     INTEGER, INTENT(INOUT) :: proc_to_tree(proc_to_tree_len)
-    INTEGER :: bin_limits(dim*2), i, ii, iii, xlen, field
+    INTEGER :: bin_limits(dim*2), i, ii, iii
     
     ! test if some dimension are dividable and reset domain_split() if necessary
     IF (par_size.GT.1.AND.ALL(domain_split(1:dim).EQ.0)) THEN
@@ -1418,20 +1486,6 @@ CONTAINS
        ! this is pow(1/dim) method
        CALL parallel_subdivide_bin( dim, 0, par_size-1, bin_limits, proc_to_tree_len, proc_to_tree) !, VERB=do_verb )
        
-    END IF
-    
-    IF (do_verb) THEN
-       xlen = mxyz(1)*2**(j_tree_root-1) + 1 - prd(1) ! length in x-direstion
-       ii = 0
-       field = CEILING( LOG(REAL(par_size+1,pr))/LOG(10.0_pr) ) + 1
-       WRITE (*,'(" +-> X")')
-       WRITE (*,'(" | proc_to_tree:")')
-       WRITE (*,'(" Y")')
-       DO WHILE(ii.LT.proc_to_tree_len)
-          ii = ii + 1
-          WRITE (*,'(I'//CHAR(ICHAR('0')+field)//')', ADVANCE='NO') proc_to_tree(ii)
-          IF (MOD(ii,xlen).EQ.0) WRITE (*,'(" ")')
-       END DO
     END IF
 
   END SUBROUTINE parallel_domain_decompose_2
@@ -1683,16 +1737,17 @@ CONTAINS
     END DO
     
   END SUBROUTINE parallel_domain_decompose_10
-
+  
   !-----------------------------------------------------------
   ! deallocate the module
   SUBROUTINE parallel_finalize
-
+    
     IF (ALLOCATED(par_proc_tree)) DEALLOCATE( par_proc_tree )
     IF (ALLOCATED(IC_par_proc_tree)) DEALLOCATE( IC_par_proc_tree )
-    DEALLOCATE( procbuffer )
+    
+    IF (ALLOCATED(procbuffer)) DEALLOCATE( procbuffer )
     CALL MPI_FINALIZE(ierror)
-
+    
   END SUBROUTINE parallel_finalize
 
   !=========================!
@@ -1736,7 +1791,7 @@ CONTAINS
     INTEGER, INTENT(IN), OPTIONAL :: METH
     LOGICAL, INTENT(IN), OPTIONAL :: VERB
   END SUBROUTINE parallel_domain_decompose
-
+  
   SUBROUTINE parallel_finalize
     IF (ALLOCATED(par_proc_tree)) DEALLOCATE( par_proc_tree )
     IF (ALLOCATED(IC_par_proc_tree)) DEALLOCATE( IC_par_proc_tree )

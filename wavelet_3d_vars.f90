@@ -47,7 +47,8 @@ MODULE wlt_vars
 
   INTEGER ::  dim
   INTEGER, PARAMETER ::  nbhd = 1, n_df = 5, n_wlt_fmly = 1, n_trnsf_type = 1
-  INTEGER, DIMENSION(0:n_wlt_fmly) :: n_prdct, n_updt
+  INTEGER, DIMENSION(0:n_wlt_fmly) :: n_prdct, n_updt, &            ! N predict/update
+       n_prdct_resfile, n_updt_resfile                              ! ... as read from .res file (in restart)
   INTEGER                          :: maxval_n_prdct, maxval_n_updt !defined as maxval(n_prdct),maxval(n_updt) in io_3d:read_input()
   INTEGER, DIMENSION(3) :: mxyz, prd, grid     ! Oleg: dimensionality should not be hardwired
   INTEGER, DIMENSION(0:n_wlt_fmly,0:n_trnsf_type) ::  n_assym_prdct, n_assym_updt,n_assym_prdct_bnd,n_assym_updt_bnd

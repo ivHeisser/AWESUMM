@@ -41,6 +41,7 @@ CONTAINS
     !  REAL (pr), PARAMETER            :: t_adapt =  2e-02_pr !moved to share_kry, read in as input parameter
     LOGICAL                         :: dt_fix
 
+    REAL(pr) :: tmp1, tmp2, tmp3
     REAL (pr) :: err2(1:n_integrated),err3(1:n_integrated),err4(1:n_integrated)  !TEST
     INTEGER :: ierr !TEST
 
@@ -80,11 +81,11 @@ CONTAINS
              u_big = u_small_1
              dt_fix = .FALSE.
           END IF
-
-          !!! Oleg: Important - once moving obstacle is considered, we need to decide if we need to update penal at the final location.
+          
+!!! Oleg: Important - once moving obstacle is considered, we need to decide if we need to update penal at the final location.
           IF(.NOT. stationary_obstacle) penal(:) = user_chi(nwlt_in,t_local + 2.0_pr*dt) !for moving or deformable
           !PAUSE 'terminating'; CALL parallel_finalize; STOP
-
+          
           !--Calculate solution with time step dt
           !p = p_b
           p = 0.5_pr*(p+p_b)
@@ -101,11 +102,15 @@ CONTAINS
           IF (imask_obstacle) THEN
              !           err = SQRT(SUM(SUM((u_big-u_small_2)**2,2)*dA*(1.0_pr-penal)))/2.0_pr !--L2 error
              !normalized by area as per Nicholas suggestion 02072005
-             err = SQRT(SUM(SUM((u_big-u_small_2)**2,2)*dA*(1.0_pr-penal)))/(SUM(dA*(1.0_pr-penal))*2.0_pr) !--L2 error
+             tmp1 = SUM(SUM((u_big-u_small_2)**2,2)*dA*(1.0_pr-penal))
+             tmp2 = SUM(dA*(1.0_pr-penal))
+             CALL parallel_global_sum( REAL=tmp1 )
+             CALL parallel_global_sum( REAL=tmp2 )
+             err = SQRT(tmp1) / (tmp2*2.0_pr) !--L2 error
           ELSE
              !original  err = SQRT(SUM(SUM((u_big-u_small_2)**2,2)*dA))/(SUM(dA)*6.0_pr) !--L2 error
              !err = SQRT(SUM(SUM((u_big-u_small_2/MAX(ABS(u_big),tol3))**2,2)*dA))/(SUM(dA)*6.0_pr) !--L2 error
-
+             
              DO ierr =1,n_integrated
                 err4(ierr) = MAX(SUM(dA)*scl_global(ierr)**2,SUM(u_small_2(:,ierr)**2.0_pr*dA))
                 err3(ierr) = &
@@ -113,6 +118,7 @@ CONTAINS
                 PRINT *,'Relative error ', ierr ,  err3(ierr),  err4(ierr)
              END DO
              err = MAXVAL( err3 )
+             CALL parallel_global_sum( REAL=err )
              PRINT *,'Using Relative Error '
           END IF
 
@@ -181,8 +187,9 @@ CONTAINS
     INTEGER, DIMENSION (n_integrated) :: clip
     INTEGER                         :: ie, shift
     INTEGER, PARAMETER              :: meth=1
-    REAL(pr) :: tmp1, sumdA_global
-
+    REAL(pr) :: tmp1
+    LOGICAL :: set_boundaries
+    
     clip = 0
     !--Save old velocity in shared variable
     DO ie = 1, ne
@@ -197,7 +204,10 @@ CONTAINS
     !PRINT *, 'rhs_local=',MINVAL(rhs_local), MAXVAL(rhs_local), 'j_lev=', j_lev
 
     !--Set operator on boundaries
-    IF( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) ) THEN
+    ! (to compute du all the processors have to enter)
+    set_boundaries = ( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) )
+    CALL parallel_global_sum( LOGICALOR=set_boundaries )
+    IF( set_boundaries ) THEN
        IF(diagnostics_elliptic) WRITE(*,'("Before user_algebraic_BC_rhs (rhs_local, ne, ng, j_lev)")')
        CALL user_algebraic_BC_rhs (rhs_local, ne, ng, j_lev)
 
@@ -270,19 +280,13 @@ CONTAINS
 #endif
 
 
-    sumdA_global = sumdA
-#ifdef MULTIPROC
-       CALL parallel_global_sum( REAL=sumdA_global )
-#endif
     !
     !--Ensure u has zero mean
     !
     IF( zero_mean ) THEN
        DO ie = 1, dim
           tmp1 = SUM(u_out(:,ie)*dA)
-#ifdef MULTIPROC
           CALL parallel_global_sum( REAL=tmp1 )
-#endif
           u_out(:,ie) = u_out(:,ie) - tmp1/sumdA_global
        END DO
     END IF
