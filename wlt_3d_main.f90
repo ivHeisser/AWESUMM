@@ -6,16 +6,17 @@
 !*                                                                     *
 !*                                                                     *
 !*  Authors:  OLEG V. VASILYEV (University of Colorado-Boulder )       *
-!*            VasilyevO@missouri.edu                                   *
-!*            http://landau.mae.missouri.edu/~vasilyev/                *
+!*            Oleg.Vasilyev@coloraro.edu                               *
+!*            http://multiscalemodeling.colorado.edu/                  *
 !*            NICHOLAS KEVLAHAN (McMaster University)                  *
 !*            kevlahan@mcmaster.ca                                     *
 !*            http://icarus.math.mcmaster.ca/kevla/                    *
 !*            DAN GOLDSTEIN     (University of Colorado-Boulder )      *
-!*            Daniel.E.Goldstein@colorado.edu                          *
+!*            dan@cora.nwra.com (current e-mail)                       *
+!*            ALEXEI VEZOLAINEN  (University of Colorado-Boulder )     *
+!*            Alexei.Vezolainen@colorado.edu                           *
 !*                                                                     *
-!*  $Revision: 1.11 $  $Date: 2006/04/18 22:23:30 $ 
-!*  $Author: dan $ 
+!*  $Revision: 1.11 $  $Date: 2008/09/05 14:00:00                      *
 !***********************************************************************
 
 
@@ -301,15 +302,11 @@ PROGRAM wavelet_transform
         PRINT *,' '
      END IF
      
-     ! make sure that any log files exist, and if not create them.
-     IF(imask_obstacle) THEN
-        OPEN  (UNIT=UNIT_DRAG, FILE = file_name_drag, FORM='formatted', STATUS='old', IOSTAT=io_status) 
-        IF( io_status /= 0 ) OPEN  (UNIT=UNIT_DRAG, FILE = file_name_drag, FORM='formatted', STATUS='new', IOSTAT=io_status)
-        IF( io_status /= 0 ) CALL error_opening(file_name)
-        CLOSE (UNIT_DRAG)
-     END IF
-     
-     
+     !********* Open _user_stats file*******************
+     OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='old', IOSTAT=io_status) 
+     IF( io_status /= 0 ) OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='new', IOSTAT=io_status)
+     IF( io_status /= 0 ) CALL error_opening(file_name)
+     CLOSE (UNIT_USER_STATS)
      
      !********* Open _log file*******************
      OPEN  (UNIT=UNIT_LOG, FILE=file_name_log, FORM='formatted', STATUS='old', IOSTAT=io_status) 
@@ -349,6 +346,17 @@ PROGRAM wavelet_transform
      CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
      IF(sgsmodel /= 0) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
 
+     IF(flag == 1 .AND. sgsmodel /= 0) THEN
+        PRINT *,'Finding mdl filter masks '
+        CALL make_mdl_filts( u(1:nwlt,n0:n0+n_integrated-1), n_integrated, scl, &
+             mdl_filt_type_grid, mdl_filt_type_test ) 
+        PRINT *,'In main() '
+        PRINT *,'SUM(u_g_mdl_gridfilt_mask) ', SUM(u_g_mdl_gridfilt_mask)
+        PRINT *,'SUM(u_g_mdl_testfilt_mask) ', SUM(u_g_mdl_testfilt_mask)
+        PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)
+        CALL sgs_model_setup( nwlt )
+        CALL user_sgs_force ( u, nwlt) !calculating SGS values for SGS_stats
+     END IF
      IF(print_SGS_stats .OR. sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, flag)
      CALL user_stats(u, j_mn, flag)
 
@@ -471,11 +479,9 @@ PROGRAM wavelet_transform
 
   IF( .NOT. IC_restart ) THEN !--Fresh start (possibly with a restart file as the IC )
 
-     IF(imask_obstacle) THEN
-        OPEN  (UNIT=UNIT_DRAG, FILE=file_name_drag, FORM='formatted', STATUS='replace', IOSTAT=io_status)
-        IF (io_status.NE.0) CALL error_opening (file_name_drag)
-        CLOSE (UNIT_DRAG)
-     ENDIF
+     OPEN  (UNIT=UNIT_USER_STATS, FILE=file_name_user_stats, FORM='formatted', STATUS='replace', IOSTAT=io_status)
+     IF (io_status.NE.0) CALL error_opening (file_name_user_stats)
+     CLOSE (UNIT_USER_STATS)
 
      !     OPEN  (13, FILE = 'results/'//TRIM(file_gen)//'_comp_rate', FORM='formatted', STATUS='replace') ; CLOSE (13)
 
@@ -1081,8 +1087,8 @@ PROGRAM wavelet_transform
 
      !
      IF (t >= twrite) THEN      
-        WRITE (6, '("iwrite=", i4, " twrite=", es9.2, " t=", es9.2)') iwrite,  &
-             timescl*twrite,  timescl*t
+        WRITE (6, '("iwrite=", i4, " twrite=", es9.2, " t=", es9.2, " eps=",es9.2)') iwrite,  &
+             timescl*twrite,  timescl*t, eps
      END IF
 
 
