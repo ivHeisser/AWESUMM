@@ -103,6 +103,9 @@ DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o wavelet_3d_tree_vars.o
 
 ifdef MP
 MULTIPROC=1
+EXECTYPE = parallel
+else
+EXECTYPE = $(DB)
 endif
 theDB:
 	@echo 'DB is defined: ' $(DB)
@@ -174,8 +177,8 @@ ifeq ($(DEBUG),YES)
 else
   DEBUG_STR = 
 endif
-EXEC = $(dir ${CASE})/wlt_3d_${DB}_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
-EXEC2 = $(dir ${CASE})/n2m_${DB}_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
+EXEC = $(dir ${CASE})/wlt_3d_${EXECTYPE}_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
+EXEC2 = $(dir ${CASE})/n2m_${EXECTYPE}_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 
 #ifeq "$(VERSION)" "PROFILE"
 
