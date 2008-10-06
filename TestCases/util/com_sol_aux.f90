@@ -47,6 +47,7 @@ CONTAINS
   SUBROUTINE usage
     WRITE (*,'("Usage: compare_solns [FILE_1] [FILE_2] [FILE_OUT] [OPTIONS] [V1 U1 V2 U2 ...]")')
     WRITE (*,'("options:")')
+    WRITE (*,'("  -h --help -?      show this message")')
     WRITE (*,'("  -v VALUE          report verbose level (0-default minimum, 1-some, 2-compare orders of wavelets)")')
     WRITE (*,'("  -g                do compare grids (do not - by default)")')
     WRITE (*,'("  -t VALUE          print warning if L1 norm exceeds VALUE")')
@@ -90,6 +91,9 @@ CONTAINS
        CALL getarg( i, tmp )
        IF ( tmp(1:1).EQ.'-' ) THEN ! ---- parameter
           DO j=2,LEN(TRIM(tmp))
+             IF ( ( tmp(j:j).EQ.'h' ).OR. &                     ! -h -help
+                  ( tmp(j:j).EQ.'-' ).OR. &                     ! --help
+                  ( tmp(j:j).EQ.'?' ) ) CALL usage              ! -?
              IF ( tmp(j:j).EQ.'g' ) COMPARE_LOCATIONS = .TRUE.
              IF ( tmp(j:j).EQ.'t' ) THEN
                 i = i + 1
@@ -166,22 +170,23 @@ CONTAINS
     CHARACTER*(*), INTENT(IN) :: filename1, filename2, REPORT_FILE
     INTEGER, INTENT(IN) :: reportverb
     INTEGER :: j, wlt_type, face_type, j_df, nn, length, k, ios
-
+    INTEGER, PARAMETER :: verblevel = 2
+    
     REPORT_VERB = reportverb
     
 !!$    CALL read_solution ( scl, DO_RESTART_FALSE, filename1, DO_READ_ALL_VARS_TRUE )
 !!$    CALL clean_after_read_solution
 !!$    CALL read_solution ( scl, DO_RESTART_FALSE, filename2, DO_READ_ALL_VARS_TRUE )
 !!$    STOP 1
-
-
+    
+    
     ! initialize warning counter
     warnings(0:MAXWARNING) = 0
     
     ! read the first file --------------------------------------------------------
-    CALL read_solution_dim ( filename1 )
+    CALL read_solution_dim ( filename1, EXACT=.TRUE., VERBLEVEL=verblevel )
     CALL check_dimension (dim)
-    CALL read_solution ( scl, DO_RESTART_FALSE, filename1, DO_READ_ALL_VARS_TRUE )
+    CALL read_solution ( scl, filename1, DO_READ_ALL_VARS_TRUE, EXACT=.TRUE., APPEND=.FALSE., VERBLEVEL=verblevel )
     nvar1 = SIZE(u_variable_names(:))
     CALL clean_after_read_solution
     
@@ -224,9 +229,9 @@ CONTAINS
 
 
     ! read the second file --------------------------------------------------------
-    CALL read_solution_dim ( filename2 )
+    CALL read_solution_dim ( filename2, EXACT=.TRUE., VERBLEVEL=verblevel )
     CALL check_dimension (dim)
-    CALL read_solution ( scl, DO_RESTART_FALSE, filename2, DO_READ_ALL_VARS_TRUE )
+    CALL read_solution ( scl, filename2, DO_READ_ALL_VARS_TRUE, EXACT=.TRUE., APPEND=.FALSE., VERBLEVEL=verblevel )
     nvar2 = SIZE(u_variable_names(:))
     n_var_total = MAX( nvar1, nvar2 )
     CALL clean_after_read_solution
