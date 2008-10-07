@@ -305,7 +305,7 @@ PROGRAM wavelet_transform
      !********* Open _user_stats file*******************
      OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='old', IOSTAT=io_status) 
      IF( io_status /= 0 ) OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='new', IOSTAT=io_status)
-     IF( io_status /= 0 ) CALL error_opening(file_name)
+     IF( io_status /= 0 ) CALL error_opening(file_name_user_stats)
      CLOSE (UNIT_USER_STATS)
      
      !********* Open _log file*******************

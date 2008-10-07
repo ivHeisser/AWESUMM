@@ -1065,10 +1065,9 @@ END FUNCTION user_rhs
     REAL (pr) :: area !area of domain to normalize dA
     REAL (pr) :: ttke
     INTEGER count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask
-    LOGICAL , SAVE :: start = .TRUE.
     REAL (pr), DIMENSION (1:nwlt,6) :: S_ij 
     REAL (pr), DIMENSION (1:nwlt) :: Smod 
-    REAL (pr) :: resolved_diss_av, KE_av, Cf0
+    REAL (pr) :: resolved_diss_av, sgs_diss_av, KE_av, Cf0
     REAL (pr) :: lambda, uprime, duprime, Ret, t_eddy_turnover, eta
 	REAL (pr), DIMENSION (nwlt,2) :: utst
     REAL (pr), DIMENSION (1:nwlt,dim) :: dv, d2v
@@ -1080,7 +1079,6 @@ END FUNCTION user_rhs
 #ifdef MULTIPROC
     CALL parallel_global_sum( REAL=sumdA_global )
 #endif
-
 
     Smod = 0.0_pr
     DO idim = 1,dim
@@ -1095,15 +1093,22 @@ END FUNCTION user_rhs
     uprime =SQRT( tmp1/sumdA_global/3.0_pr)
     KE_av = 0.5_pr*tmp1/sumdA_global
 
-    CALL Sij( u(1:nwlt,1:dim) ,nwlt, S_ij(:,1:6), Smod, .FALSE. )
-    !S_ij=1.0_pr
+    CALL Sij( u(1:nwlt,1:dim) ,nwlt, S_ij(:,1:6), Smod, .TRUE. )
     
-    tmp1 = SUM( dA*nu* Smod**2 )
+    IF(sgsmodel == 0) THEN ! calculates resolved dissipation for no SGS model case
+       tmp1 = SUM( dA*nu* Smod**2 )
 #ifdef MULTIPROC
-    CALL parallel_global_sum( REAL=tmp1 )
+       CALL parallel_global_sum( REAL=tmp1 )
 #endif
-    
-    resolved_diss_av = tmp1/sumdA_global
+       resolved_diss_av = tmp1/sumdA_global
+       sgs_diss_av      = 0.0_pr    
+    ELSE !use dissipation calculated in SGS model case
+       resolved_diss_av = total_resolved_diss/sumdA_global
+       sgs_diss_av      = total_sgs_diss/sumdA_global
+    END IF
+
+!================ Definition of duprime =========================
+
     Smod = 0.0_pr
     DO idim = 1,dim
        Smod = Smod+S_ij(:,idim)**2
@@ -1115,12 +1120,17 @@ END FUNCTION user_rhs
 #endif
     
     duprime =SQRT( tmp1/sumdA_global/3.0_pr)
+    
+!====================================================================
+    
     lambda = uprime/duprime
+    PRINT *, 'lambda_old=',lambda, ' lambda_new=',SQRT(10.0_pr*nu*KE_av/resolved_diss_av)
     Ret = uprime * lambda / nu
     t_eddy_turnover = uprime**2/resolved_diss_av
     eta = (nu**3/resolved_diss_av)**0.25_pr
     Cf0= 0.5*resolved_diss_av/KE_av
-
+    frac_SGS_DISS=sgs_diss_av/(resolved_diss_av+sgs_diss_av)
+          
     WRITE(*,'(" ")')
     WRITE(*,'("****************** Turbulence Statistics on the Fly *******************")')
     WRITE(*,'("*  Re_taylor=",E12.5," eta/h=",E12.5,25x," *")') &
@@ -1128,18 +1138,15 @@ END FUNCTION user_rhs
     WRITE(*,'("*  t_eddy_turnover=",E12.5," t=",E12.5,23x," *")') &
                   t_eddy_turnover,t
     WRITE(*,'("*  <DISS>=",E12.5," <KE>=",E12.5," <Cf>=",E12.5,12x,"*")') resolved_diss_av, KE_av, Cf0
-    correction_factor = 1.0_pr
-    frac_SGS_DISS = 0.0_pr
     IF(sgsmodel /= 0) THEN
        IF(total_resolved_diss > 0.0_pr) THEN
-          correction_factor = SQRT((total_resolved_diss+total_sgs_diss)/total_resolved_diss)
+          correction_factor = SQRT((resolved_diss_av+sgs_diss_av)/resolved_diss_av)
           Ret=Ret/correction_factor
           eta = eta/SQRT(correction_factor)
           t_eddy_turnover=t_eddy_turnover/correction_factor**2
           lambda = lambda/correction_factor
           duprime = duprime*correction_factor
           Cf0=Cf0*correction_factor**2
-          frac_SGS_DISS=1.0_pr - 1.0_pr/correction_factor**2
           WRITE(*,'("***** SGS Corrected Turbulence Statistics on the Fly ****************")')
           WRITE(*,'("*  Re_taylor=",E12.5," eta/h=",E12.5,25x," *")') &
                      Ret,eta/maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr))
@@ -1150,15 +1157,12 @@ END FUNCTION user_rhs
     END IF
  
     OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='old', POSITION='append')
-      IF( start ) THEN
-         WRITE(UNIT=UNIT_USER_STATS,ADVANCE='YES', FMT='( a )' ) &
-              '%Time          t_eddy           Nwlt    Nwlt/Nmax     Re_taylor     eta/h         <KE>          <DISS>        DISS          DISS_SGS      fracSGS_DISS'
-      END IF
-      start = .FALSE.
-      WRITE (UNIT_USER_STATS,'(2(es13.6,1x),I10,1x,8(es13.6,1x))') t, t_eddy_turnover, nwlt, REAL(nwlt,pr)/PRODUCT(nxyz(1:dim)), Ret, &
-                                               eta/maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr)), &
-                                               KE_av, resolved_diss_av, total_resolved_diss, total_sgs_diss, frac_SGS_DISS 
-    CLOSE (UNIT=UNIT_USER_STATS)
+      IF( startup_flag == 0 ) WRITE(UNIT=UNIT_USER_STATS,ADVANCE='YES', FMT='( a )' ) &
+              '%Time          t_eddy           Nwlt    Nwlt/Nmax     Re_taylor     eta/h         <KE>          <DISS_res>    <DISS_SGS>    fracSGS_DISS'
+      WRITE (UNIT_USER_STATS,'(2(es13.6,1x),I10,1x,7(es13.6,1x))') t, t_eddy_turnover, nwlt, REAL(nwlt,pr)/PRODUCT(nxyz(1:dim)), Ret, &
+           eta/maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr)), &
+           KE_av, resolved_diss_av, sgs_diss_av, frac_SGS_DISS 
+      CLOSE (UNIT=UNIT_USER_STATS)
 
     WRITE(*,'("***********************************************************************")')
     WRITE(*,'(" ")')
