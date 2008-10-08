@@ -82,7 +82,7 @@ MODULE parallel
   
   ! DEBUG: local output inside communicators
 !!$#define COMMDEBUG_comm_mlfc
-#define COMMDEBUG_comm_rkl
+!!$##define COMMDEBUG_comm_rkl
 !!$#define COMMDEBUG_comm_rkl_gho
 !!$#define COMMDEBUG_comm
 !!$#define COMMDEBUG_global_sum
