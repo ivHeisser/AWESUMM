@@ -3396,7 +3396,7 @@ CONTAINS
        END IF
     END DO
 
-    WRITE (*, '("request_known_list at #",I3,":",I8)') par_rank, num
+    !WRITE (*, '("request_known_list at #",I3,":",I8)') par_rank, num
 
   END SUBROUTINE request_known_list
 #endif
@@ -3610,8 +3610,8 @@ CONTAINS
 
 
     
-    PRINT *, '@@  var_size=',var_size
-    PRINT *, '@@  num=',num,', size_node=',size_node, ', active_var=',active_var
+!!$    PRINT *, '@@  var_size=',var_size
+!!$    PRINT *, '@@  num=',num,', size_node=',size_node, ', active_var=',active_var
     ! transfer the data
     CALL parallel_comm(nodebuffer, valuebuffer, ivaluebuffer, var, size_node, active_var, var_size, mode)
     
