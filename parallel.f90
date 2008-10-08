@@ -82,7 +82,7 @@ MODULE parallel
   
   ! DEBUG: local output inside communicators
 !!$#define COMMDEBUG_comm_mlfc
-!!$#define COMMDEBUG_comm_rkl
+#define COMMDEBUG_comm_rkl
 !!$#define COMMDEBUG_comm_rkl_gho
 !!$#define COMMDEBUG_comm
 !!$#define COMMDEBUG_global_sum
@@ -142,10 +142,10 @@ CONTAINS
   !
   !-----------------------------------------------------------
   ! data transfer for make_lists_for_communications() - sig/gho
-  SUBROUTINE parallel_comm_mlfc (do_ghosts)
+  SUBROUTINE parallel_comm_mlfc (do_ghosts, n_var_comm)
     USE precision
     USE wlt_vars       ! dim, j_lev, j_mx, nxyz
-    USE pde            ! n_var
+    INTEGER, INTENT(IN) :: n_var_comm ! maximum number of variables to transmit
     LOGICAL, INTENT(IN) :: do_ghosts
     INTEGER :: ierror, proc, i, k, kk, &                            ! counters
          ixyz(1:dim), i_p(0:dim), id, &                             ! and other buffers
@@ -237,7 +237,7 @@ CONTAINS
     IF (.NOT.ALLOCATED(nodebuffer_to_send) ) THEN
        ALLOCATE( nodebuffer_to_send(number_of_nodes_to_send+number_of_nodes_to_send_gho) )
        ALLOCATE( nodeptrbuffer_to_send(number_of_nodes_to_send+number_of_nodes_to_send_gho) )
-       ALLOCATE( valuebuffer_to_send((number_of_nodes_to_send+number_of_nodes_to_send_gho)*n_var) )
+       ALLOCATE( valuebuffer_to_send((number_of_nodes_to_send+number_of_nodes_to_send_gho)*n_var_comm) )
     END IF
     nodebuffer_to_send = 0
     nodeptrbuffer_to_send = 0
@@ -336,10 +336,9 @@ CONTAINS
   SUBROUTINE parallel_comm_rkl( var_to_recv, var_size, j_in )
     USE precision
     USE wlt_vars       ! dim, j_lev, j_mx, nxyz
-    USE pde            ! n_var
     INTEGER, INTENT(IN) :: j_in                        ! request nodes un to that level
-    LOGICAL, INTENT(IN) :: var_to_recv(1:n_var)        ! which variables to request,
-    INTEGER, INTENT(IN) :: var_size                    ! although only var_to_recv(1:var_size) can be .TRUE.
+    INTEGER, INTENT(IN) :: var_size                    !
+    LOGICAL, INTENT(IN) :: var_to_recv(1:var_size)     ! which variables to request
     INTEGER :: ierror, proc, i, k, kk, &               ! counters
          ixyz(1:dim), i_p(0:dim), &
          pbs(0:par_size-1), pbr(0:par_size-1), &
@@ -363,8 +362,8 @@ CONTAINS
     
     
     ! Fill the function values vector with the values requested by other processors:
-    ! The values are expected to be written as (1:anvar,1:size_node) at level j_mx
-    ! on some other level, holes occurs in the valuebuffer array.
+    ! The values are expected to be written as (1:anvar,1:size_node) at level j_mx.
+    ! On some other level, holes occur in the valuebuffer array.
 
 !!$    i_p(0) = 1
 !!$    DO i=1,dim
@@ -422,14 +421,14 @@ CONTAINS
     END DO
     
 #ifdef COMMDEBUG_comm_rkl
-    WRITE (DU,*) '   nodebuffer_to_send = ', nodebuffer_to_send,'of size',SIZE(nodebuffer_to_send)
-    WRITE (DU,*) '   valuebuffer_to_send = ', valuebuffer_to_send,'of size',SIZE(valuebuffer_to_send)
+    !WRITE (DU,*) '   nodebuffer_to_send = ', nodebuffer_to_send,'of size',SIZE(nodebuffer_to_send)
+    !WRITE (DU,*) '   valuebuffer_to_send = ', valuebuffer_to_send,'of size',SIZE(valuebuffer_to_send)
     WRITE (DU,*) '   anvar = ', anvar*anvar
     WRITE (DU,*) '   pbr*anvar = ', pbr*anvar, ', tpbr = ', tpbr
     WRITE (DU,*) '   pbs*anvar = ', pbs*anvar, ', tpbs = ', tpbs
     WRITE (DU,*) '   rdispl*anvar = ', rdispl*anvar
     WRITE (DU,*) '   sdispl*anvar = ', sdispl*anvar
-    WRITE (DU,*) '  *valuebuffer_to_recv = ', valuebuffer_to_recv,'of size',SIZE(valuebuffer_to_recv)
+    !WRITE (DU,*) '  *valuebuffer_to_recv = ', valuebuffer_to_recv,'of size',SIZE(valuebuffer_to_recv)
 #endif
     !PAUSE 'in parallel_comm_rkl'
     
@@ -451,7 +450,7 @@ CONTAINS
     
     
 #ifdef COMMDEBUG_comm_rkl
-    WRITE (DU,*) '   valuebuffer_to_recv = ',valuebuffer_to_recv
+    !WRITE (DU,*) '   valuebuffer_to_recv = ',valuebuffer_to_recv
     CLOSE(DU)
 #endif
     !PAUSE 'in parallel_comm_rkl'
@@ -618,11 +617,11 @@ CONTAINS
   ! INTEGER, REAL             - global summation
   ! LOGICALOR                 - global OR operation
   ! REALMAXVAL, INTEGERMAXVAL - get maximum value across all the processors
-  SUBROUTINE parallel_global_sum (LOGICALOR, INTEGER, REAL, REALMAXVAL, INTEGERMAXVAL)
+  SUBROUTINE parallel_global_sum (LOGICALOR, INTEGER, REAL, REALMAXVAL, INTEGERMAXVAL, REALMINVAL)
     USE precision
     LOGICAL, INTENT(INOUT), OPTIONAL :: LOGICALOR
     INTEGER, INTENT(INOUT), OPTIONAL :: INTEGER, INTEGERMAXVAL
-    REAL(pr), INTENT(INOUT), OPTIONAL :: REAL, REALMAXVAL
+    REAL(pr), INTENT(INOUT), OPTIONAL :: REAL, REALMAXVAL, REALMINVAL
     LOGICAL :: status_recv
     INTEGER :: ierror, istatus_recv
     REAL(pr) :: rstatus_recv
@@ -664,6 +663,9 @@ CONTAINS
        WRITE (DU,*) 'I will send :',REALMAXVAL, 'Reduction result :',rstatus_recv
 #endif
        REALMAXVAL = rstatus_recv
+    ELSE IF (PRESENT(REALMINVAL)) THEN
+       CALL MPI_ALLREDUCE ( REALMINVAL, rstatus_recv, 1, MPI_DOUBLE_PRECISION, MPI_MIN, MPI_COMM_WORLD, ierror)
+       REALMINVAL = rstatus_recv
     END IF
 
     
@@ -1765,11 +1767,11 @@ CONTAINS
   SUBROUTINE parallel_test_new_grid
   END SUBROUTINE parallel_test_new_grid
 
-  SUBROUTINE parallel_global_sum (LOGICALOR, INTEGER, REAL, REALMAXVAL, INTEGERMAXVAL)
+  SUBROUTINE parallel_global_sum (LOGICALOR, INTEGER, REAL, REALMAXVAL, INTEGERMAXVAL, REALMINVAL)
     USE precision
     LOGICAL, INTENT(INOUT), OPTIONAL :: LOGICALOR
     INTEGER, INTENT(INOUT), OPTIONAL :: INTEGER, INTEGERMAXVAL
-    REAL(pr), INTENT(INOUT), OPTIONAL :: REAL, REALMAXVAL
+    REAL(pr), INTENT(INOUT), OPTIONAL :: REAL, REALMAXVAL, REALMINVAL
   END SUBROUTINE parallel_global_sum
   
   SUBROUTINE parallel_init

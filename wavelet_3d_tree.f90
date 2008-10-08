@@ -29,7 +29,9 @@ MODULE wlt_trns_mod
   ! defined when nxyz is calculated, Needed because some complier do not support intrinsics in declarations
   INTEGER :: maxval_nxyz
   LOGICAL :: i_c_init    ! tell significant_wlt() to redefine xx if necessary
-  
+#ifdef MULTIPROC
+  INTEGER :: n_var_to_transfer ! maximum number of variables to transfer
+#endif
   ! in addition to debug_level, define ADAPT_GRIDDEBUG, INIT_DBDEBUG, or WEIGHTSDEBUG
 !!$#define ADAPT_GRIDDEBUG
 !!$#define INIT_DBDEBUG
@@ -58,7 +60,8 @@ MODULE wlt_trns_mod
        weights, &
        wlt_filt, &
        wlt_interpolate, &
-       debug_print_u                     ! DEBUG print U values
+       debug_print_u, &                     ! DEBUG print U values
+       set_filter_window_values
 
 CONTAINS
 
@@ -127,7 +130,7 @@ CONTAINS
     
     
 #ifdef MULTIPROC
-    var_mask = .FALSE.
+    !var_mask = .FALSE. ! only n_var_trns entries are used in request_known_list()
     var_mask(1:n_var_trns) = .TRUE.
     ! request the required nodes from lists already created in init_DB or adapt_grid
     ! (provide the mask which variables are required)
@@ -275,7 +278,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:nwlt) , INTENT (INOUT) :: filt_mask
     REAL (pr) , INTENT (IN)   :: scl(1:ne_local)
     REAL (pr) , INTENT (IN)   :: leps ! local epsilon
-    INTEGER :: i, iwlt, j, wlt_type, face_type, ii, j_lev_tmp, id, proc
+    INTEGER :: i, iwlt, j, wlt_type, face_type, ii, j_lev_tmp, id
     LOGICAL, DIMENSION(1:ne_local) :: var_array
 
 #ifdef TREE_NODE_POINTER_STYLE_C
@@ -295,38 +298,42 @@ CONTAINS
     END IF
 
     CALL adjacent_wlt_DB (ij_adj, adj_type)
-    
+
     CALL reconstr_check_DB (HIGH_ORDER, NORMAL, pos_sig, pos_adj)
-    
-    DO proc = 0, par_size-1
-       DO j = 1, j_lev
-          DO wlt_type = MIN(j-1,1),2**dim - 1
-             DO face_type = 0, 3**dim - 1
-                CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
-                IF(ii > 0) THEN
-                   
-                   DO WHILE (is_ok(c_pointer))
-#ifdef TREE_NODE_POINTER_STYLE_C
-                      CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, iwlt )
-                      CALL DB_get_id_by_pointer( c_pointer, id )
-                      IF(BTEST(id,pos_sig).OR.BTEST(id,pos_adj)) &
-                           filt_mask(iwlt) = 1.0           
-                      CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
-                      c_pointer = c_pointer1
-#elif defined TREE_NODE_POINTER_STYLE_F
-                      iwlt = c_pointer%ival( nvarI_nwlt )
-                      CALL DB_get_id_by_pointer( c_pointer, id )
-                      IF(BTEST(id,pos_sig).OR.BTEST(id,pos_adj)) &
-                           filt_mask(iwlt) = 1.0           
-                      CALL DB_get_next_type_level_node (c_pointer)
+#ifdef MULTIPROC
+    ! all current processor nodes marked as from other processors
+    ! will be added to other processors as adjacent (and moved to sig list)
+    CALL make_list_and_inform (1, list_sig, pos_adj)
 #endif
-                   END DO
-                   
-                END IF
-             END DO
+
+    DO j = 1, j_lev
+       DO wlt_type = MIN(j-1,1),2**dim - 1
+          DO face_type = 0, 3**dim - 1
+             CALL DB_get_initial_type_level_node (par_rank,wlt_type,j,face_type,ii,c_pointer,list_sig)
+             IF(ii > 0) THEN
+
+                DO WHILE (is_ok(c_pointer))
+#ifdef TREE_NODE_POINTER_STYLE_C
+                   CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, iwlt )
+                   CALL DB_get_id_by_pointer( c_pointer, id )
+                   IF(BTEST(id,pos_sig).OR.BTEST(id,pos_adj)) &
+                        filt_mask(iwlt) = 1.0           
+                   CALL DB_get_next_type_level_node (par_rank,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+                   c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                   iwlt = c_pointer%ival( nvarI_nwlt )
+                   CALL DB_get_id_by_pointer( c_pointer, id )
+                   IF(BTEST(id,pos_sig).OR.BTEST(id,pos_adj)) &
+                        filt_mask(iwlt) = 1.0           
+                   CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                END DO
+
+             END IF
           END DO
        END DO
     END DO
+   
     
   END SUBROUTINE mdl_filt_EPSplus
   !
@@ -516,17 +523,16 @@ CONTAINS
     USE sizes
     USE share_consts
     USE db_tree
-    USE pde            ! n_var
+    !USE pde            ! n_var
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: nlocal, j_in, j_out, wlt_fmly, trnsf_type,ie, mn_var,mx_var
     REAL (pr), DIMENSION (1:nlocal,ie), INTENT (INOUT) :: u
     INTEGER :: j, jmin
-    LOGICAL :: var_mask(n_var)
+    LOGICAL :: var_mask(ie)
     REAL (pr) :: u_zero(1,1:ie)
     
 #ifdef MULTIPROC
-    var_mask = .FALSE.
-    var_mask(1:ie) = .TRUE.
+    var_mask = .TRUE.
 #endif
     
     
@@ -561,63 +567,7 @@ CONTAINS
     
   END SUBROUTINE wlt_interpolate
   
-!!$  SUBROUTINE wlt_interpolate(u_local, ie,  mn_var,mx_var, j_in, j_out, nlocal, wlt_fmly, trnsf_type)
-!!$    USE precision
-!!$    USE sizes
-!!$    USE share_consts
-!!$    USE db_tree
-!!$    USE pde            ! n_var
-!!$    IMPLICIT NONE
-!!$    INTEGER, INTENT(IN) :: nlocal, j_in, j_out, wlt_fmly, trnsf_type,ie, mn_var,mx_var
-!!$    REAL (pr), DIMENSION (1:nlocal,ie), INTENT (INOUT) :: u_local
-!!$    INTEGER , DIMENSION(6)::  ibch
-!!$    INTEGER :: i,j
-!!$    INTEGER :: ibndr
-!!$    INTEGER :: ishift,jmin,jmax
-!!$    INTEGER :: ii ! component being worked on
-!!$    LOGICAL :: var_mask(n_var)
-!!$
-!!$    PRINT *, 'j_in/j_out=',j_in, j_out,'nlocal=',nlocal
-!!$    !PAUSE '1 in wlt_interpolate'
-!!$
-!!$
-!!$!!!!!!!Need to make vector operation
-!!$    DO i = 1,ie
-!!$       
-!!$#ifdef MULTIPROC
-!!$       var_mask = .FALSE.
-!!$       var_mask(i) = .TRUE.
-!!$#endif
-!!$
-!!$
-!!$       IF(j_out > j_in) THEN
-!!$          CALL  write_DB (0.0_pr*u_local(1:Nwlt_lev(j_out,1),i), Nwlt_lev(j_out,1), i, i, j_out)
-!!$#ifdef MULTIPROC
-!!$          CALL request_known_list (var_mask, ie, list_sig, j_out)
-!!$#endif
-!!$       END IF
-!!$       !PAUSE '2 in wlt_interpolate'
-!!$       
-!!$       ! taken from inside wlt_trns_DB (and setting update_db_from_u flag to FALSE)
-!!$       CALL write_DB (u_local(1:Nwlt_lev(j_in,1),i), Nwlt_lev(j_in,1), i, i, j_in)
-!!$#ifdef MULTIPROC
-!!$       CALL request_known_list (var_mask, ie, list_sig, j_in)
-!!$#endif
-!!$
-!!$       PRINT *,'1: MIN/MAXVAL(u)=', MINVAL(u_local), MAXVAL(u_local)
-!!$
-!!$       CALL wlt_trns_DB (u_local(1:Nwlt_lev(j_in,1),i), Nwlt_lev(j_in,1), i, i, j_in, wlt_fmly, trnsf_type, WLT_TRNS_FWD, .FALSE.)
-!!$       PRINT *,'2: MIN/MAXVAL(u)=', MINVAL(u_local), MAXVAL(u_local)
-!!$
-!!$       CALL wlt_trns_DB (u_local(1:Nwlt_lev(j_out,1),i), Nwlt_lev(j_out,1), i, i, j_out, wlt_fmly, trnsf_type, WLT_TRNS_INV, .FALSE.)
-!!$       PRINT *,'3: MIN/MAXVAL(u)=', MINVAL(u_local), MAXVAL(u_local)
-!!$       !PAUSE '3 in wlt_interpolate'
-!!$    END DO
-!!$
-!!$    PAUSE 'leaving wlt_interpolate'
-!!$    
-!!$  END SUBROUTINE wlt_interpolate
-!!$  
+
 
   !**************************************************************************
   ! Version of  wavelet transform used to do an inverse transform 
@@ -1077,7 +1027,8 @@ CONTAINS
     ! set list of significant nodes marked as from other processors
     ! (whose values to be received from the others)
     ! and set list of the nodes whose values to be sent to others
-    CALL make_lists_for_communications (.TRUE.)
+    ! set maximum number of variables to transfer in init_DB
+    CALL make_lists_for_communications (.TRUE., n_var_to_transfer)
 #endif
 
 
@@ -1500,8 +1451,11 @@ CONTAINS
     ! set list of significant nodes marked as from other processors
     ! (whose values to be received from the others)
     ! and set list of the nodes whose values to be sent to others
+    ! set maximum number of variables to transfer here, in init_DB
 #ifdef MULTIPROC
-    CALL make_lists_for_communications (.TRUE.)
+    n_var_to_transfer = n_var                                           ! at least, n_var
+    IF (sgsmodel.NE.0) n_var_to_transfer = MAX( n_var_to_transfer, 6 )  ! tau_ij(6) in Smagorinsky model
+    CALL make_lists_for_communications (.TRUE., n_var_to_transfer)
 #endif
 
     
@@ -2589,6 +2543,34 @@ CONTAINS
 
 
   END SUBROUTINE get_indices_by_coordinate
+  
+  ! used from local_lowpass_filt (wavelet_filters.f90) in parallel
+  ! instead of u(get_indices_by_coordinate()) construct
+  SUBROUTINE set_filter_window_values (minvar, maxvar, ixyz, j_ixyz, mask_out, u_out)
+    USE precision
+    USE db_tree
+    USE wlt_vars   ! dim
+    USE parallel
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: minvar, maxvar, ixyz(dim), j_ixyz
+    LOGICAL, INTENT(INOUT) :: mask_out
+    REAL(pr), INTENT(INOUT) :: u_out(1:1+maxvar-minvar)
+    
+#ifdef TREE_NODE_POINTER_STYLE_C
+    INTEGER(pointer_pr) :: c_pointer                  ! pointer to node of tree structure (integer in C/C++)
+#elif defined TREE_NODE_POINTER_STYLE_F
+    TYPE(node), POINTER :: c_pointer                       ! (Fortran's native pointer)
+#endif
+    
+    CALL DB_test_node(ixyz,j_ixyz,c_pointer)
+    mask_out = .FALSE.
+    u_out = 0.0_pr
+    IF (is_ok(c_pointer)) THEN
+       mask_out = .TRUE.
+       CALL DB_get_function_by_pointer( c_pointer, minvar, maxvar, u_out )
+    END IF
+    
+  END SUBROUTINE set_filter_window_values
 
   SUBROUTINE release_memory_DB
     USE precision

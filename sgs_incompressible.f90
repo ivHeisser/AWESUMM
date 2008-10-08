@@ -90,15 +90,18 @@ CONTAINS
   !
   !
   !
-  SUBROUTINE  SGS_setup (ireg) 
+  SUBROUTINE  SGS_setup (ireg)
+    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: ireg
 
-    PRINT * ,''
-    PRINT *, '************** Setting up SGS module ****************'
-    PRINT * ,' SGS module'
-    PRINT *, '*****************************************************'
-
+    IF (par_rank.EQ.0) THEN
+       PRINT * ,''
+       PRINT *, '************** Setting up SGS module ****************'
+       PRINT * ,' SGS module'
+       PRINT *, '*****************************************************'
+    END IF
+    
     IF(ireg == 0) THEN
         IF( sgsmodel == sgsmodel_LDM ) THEN
           n_var_SGS = 2 ! two scalars Ilm, Imm
@@ -451,6 +454,7 @@ CONTAINS
 
   SUBROUTINE SGS_stats ( u ,j_mn, startup_flag)
     USE util_vars        ! dA
+    USE parallel
 !    USE fft_module
 !    USE spectra_module
     IMPLICIT NONE
@@ -463,11 +467,13 @@ CONTAINS
     REAL (pr) :: ttke, tSGSke
     INTEGER count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask
     LOGICAL , SAVE :: start = .TRUE.
+    
+    IF (par_rank.EQ.0) THEN
+       filename = 'results/'//TRIM(file_gen)//'case_isoturb.log'
+       PRINT *,' SGS_stats, logging at proc #0 to :', filename
+    END IF
 
-    filename = 'results/'//TRIM(file_gen)//'case_isoturb.log'
-    PRINT *,' SGS_stats, logging to :', filename
-
-
+    
     IF( ALLOCATED(dA) ) THEN
        area =  (xyzlimits(2,1)- xyzlimits(1,1)) * &
             (xyzlimits(2,2)- xyzlimits(1,2)) * &

@@ -2597,7 +2597,7 @@ CONTAINS
     USE wlt_vars
     USE parallel
     USE db_tree_vars        ! pointer
-    USE pde                 ! n_var
+    !USE pde                 ! n_var
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: j_in, nlocal,  ilow, ihigh, meth, id
     REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1), INTENT (IN) :: u
@@ -2607,7 +2607,7 @@ CONTAINS
     INTEGER :: wlt_type, face_type, ii, id1
     REAL (pr), DIMENSION (ihigh-ilow+1) :: c_diff
     REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1) :: u_tmp
-    LOGICAL :: var_mask(n_var)
+    LOGICAL :: var_mask(ihigh-ilow+1)
     
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
@@ -2625,12 +2625,11 @@ CONTAINS
     ! (whose values to be received from the others)
     ! and the list of the nodes whose values to be sent to others
     ! have been already created in make_lists_for_communications()
-    var_mask = .FALSE.
-    var_mask(1:ihigh-ilow+1) = .TRUE.
+    var_mask  = .TRUE.
+    CALL request_known_list (var_mask, ihigh-ilow+1, list_sig, j_in)
 !!$    ! make list and request the required nodes
 !!$    ! (provide the mask which variables are required)
 !!$    CALL make_list_and_request (var_mask, ihigh-ilow+1, list_sig, j_in)
-    CALL request_known_list (var_mask, ihigh-ilow+1, list_sig, j_in)
 #endif
 
     
@@ -3075,11 +3074,11 @@ CONTAINS
   ! whose values to be received from the others and
   ! set list of the nodes whose values to be sent to others
   ! (local sig + local gho which sig on other proc)
-  RECURSIVE SUBROUTINE make_lists_for_communications( do_ghosts )
+  RECURSIVE SUBROUTINE make_lists_for_communications( do_ghosts, n_var_comm )
     USE parallel                       ! procbuffer, etc.
     USE wlt_vars                       ! j_mx
-    USE pde                            ! n_var
     LOGICAL, INTENT(IN) :: do_ghosts   ! true - recursion is allowed (true for calls from adapt_grid, init_db)
+    INTEGER, INTENT(IN) :: n_var_comm  ! maximum number of variables to transmit
     
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1, c_pointer2      ! pointer to node of tree structure (integer in C/C++)
@@ -3154,7 +3153,7 @@ CONTAINS
     END IF
     IF ( .NOT.ALLOCATED(nodebuffer_to_recv) ) THEN
        ALLOCATE( nodebuffer_to_recv(size_node_to_recv+size_node_to_recv_gho) )
-       ALLOCATE( valuebuffer_to_recv((size_node_to_recv+size_node_to_recv_gho)*n_var) )
+       ALLOCATE( valuebuffer_to_recv((size_node_to_recv+size_node_to_recv_gho)*n_var_comm) )
     END IF
     nodebuffer_to_recv = 0
     valuebuffer_to_recv = 0.0_pr
@@ -3242,7 +3241,7 @@ CONTAINS
     ! (nodebuffer/valuebuffer _to_send(_gho) as well
     ! as boolbuffer_to_send_gho are allocated inside;
     ! do_ghosts=.TRUE. during the first call only)
-    CALL parallel_comm_mlfc (do_ghosts)
+    CALL parallel_comm_mlfc (do_ghosts, n_var_comm)
 
 
     ! add ghosts which are sig on other processors to the local sig list
@@ -3315,7 +3314,7 @@ CONTAINS
     !CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
     ! rearrange sig list for communications
     ! (in future, this has to be done without communications)
-    CALL make_lists_for_communications( .FALSE.)
+    CALL make_lists_for_communications( .FALSE., n_var_comm )
 
 !!$    PRINT *, 'leaving make_lists_for_communications'
     !CALL parallel_finalize; STOP
@@ -3327,11 +3326,9 @@ CONTAINS
   SUBROUTINE request_known_list ( var, var_size, list, maxlev )
     USE parallel                       ! procbuffer(1:par_size)
     USE wlt_vars                       ! j_mx
-    USE pde                            ! n_var
-    INTEGER, INTENT(IN) :: var_size, &                ! var_size .LE. n_var
+    INTEGER, INTENT(IN) :: var_size, &                ! .LE.NvecR
          list, maxlev                                 ! use that list up to that level
-    LOGICAL, INTENT(IN) :: var(1:n_var)               ! which variables to transfer,
-    !                                                 ! although only var(1:var_size) could be .TRUE.
+    LOGICAL, INTENT(IN) :: var(1:var_size)            ! which variables to transfer,
     
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1, c_pointer2      ! pointer to node of tree structure (integer in C/C++)
@@ -3360,6 +3357,7 @@ CONTAINS
     
 
     ! write the obtained values
+    num = 0
     startnum = 1
     DO proc = 0, par_size-1
        IF (proc.NE.par_rank) THEN
@@ -3397,6 +3395,8 @@ CONTAINS
           startnum = startnum + tpbr(proc) !*var_size
        END IF
     END DO
+
+    WRITE (*, '("request_known_list at #",I3,":",I8)') par_rank, num
 
   END SUBROUTINE request_known_list
 #endif
@@ -3524,6 +3524,7 @@ CONTAINS
          mode                                         ! transfer: 0-real, 1-ID
     INTEGER, PARAMETER :: ID_of_nonpresent_node = -1  ! mark non-present nodes with that ID in parallel_comm
 
+
     IF (PRESENT(ACT)) THEN
        !DEALLOCATE( nodebuffer, valuebuffer, ivaluebuffer )
        RETURN
@@ -3607,7 +3608,10 @@ CONTAINS
        END IF
     END DO
 
-!!$    PRINT *, '@ num=',num,'size_node=',size_node, 'mode=',mode
+
+    
+    PRINT *, '@@  var_size=',var_size
+    PRINT *, '@@  num=',num,', size_node=',size_node, ', active_var=',active_var
     ! transfer the data
     CALL parallel_comm(nodebuffer, valuebuffer, ivaluebuffer, var, size_node, active_var, var_size, mode)
     
