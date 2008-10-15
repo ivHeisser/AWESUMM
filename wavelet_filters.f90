@@ -901,13 +901,15 @@ CONTAINS
   !
   ! 
   SUBROUTINE  make_mdl_filts( u , n_filt, scl , type_grid, type_test) 
+    USE parallel
     IMPLICIT NONE
     INTEGER  , INTENT(IN) :: type_grid, type_test, n_filt
     REAL (pr), DIMENSION (1:nwlt,1:n_filt) , INTENT (IN) :: u
     REAL (pr), DIMENSION (1:n_var), INTENT (IN) :: scl
-
+    
     REAL (pr), DIMENSION (1:nwlt,1:n_filt)  :: utmp
     INTEGER ,SAVE :: nwlt_saved = -1 ! set to -1 so masks get allocated on first call
+    REAL(pr) :: tmp1, tmp2
 
     PRINT *,' top make_mdl_filts nwlt =' , nwlt
 
@@ -939,11 +941,17 @@ CONTAINS
 
     ! test filter
     CALL mdl_filt( u_g_mdl_testfilt_mask, utmp(1:nwlt,1:n_filt) , scl(1:n_filt) , n_filt, type_test )
-
-    PRINT *, 'in make_mdl_filts, SUM(u_g_mdl_gridfilt_mask) = ', SUM(u_g_mdl_gridfilt_mask(1:nwlt))
-    PRINT *, 'in make_mdl_filts, SUM(u_g_mdl_testfilt_mask) = ', SUM(u_g_mdl_testfilt_mask(1:nwlt))
-    PRINT *, 'nwlt, nwlt_saved',nwlt, nwlt_saved
-
+    
+    tmp1 = SUM(u_g_mdl_gridfilt_mask(1:nwlt))
+    tmp2 = SUM(u_g_mdl_testfilt_mask(1:nwlt))
+    CALL parallel_global_sum( REAL=tmp1 )
+    CALL parallel_global_sum( REAL=tmp2 )
+    IF (par_rank.EQ.0) THEN
+       PRINT *, 'in make_mdl_filts, SUM(u_g_mdl_gridfilt_mask) = ', tmp1
+       PRINT *, 'in make_mdl_filts, SUM(u_g_mdl_testfilt_mask) = ', tmp2
+       PRINT *, 'nwlt, nwlt_saved',nwlt, nwlt_saved
+    END IF
+    
   END SUBROUTINE make_mdl_filts
 
   !
@@ -1072,6 +1080,7 @@ CONTAINS
 
     CALL  write_DB (u_local, nlocal, mn_var, mx_var, MIN(j_in,j_lev))
     var_mask = .TRUE.
+    ! any of them could be used here
     CALL request_known_list (var_mask, ie, list_sig, MIN(j_in,j_lev))
 !!$    CALL make_list_and_request (var_mask, ie, list_sig, MIN(j_in,j_lev))
 #endif
@@ -1167,15 +1176,15 @@ CONTAINS
     END IF
     
 !!$    PRINT *, 'mn_var, mx_var=', mn_var,mx_var
-!!$    DO i = 1,ie
-!!$       umm(1) = MINVAL(fuh(:,i)); umm(2) = MAXVAL(fuh(:,i))
-!!$       CALL parallel_global_sum (REALMINVAL=umm(1))
-!!$       CALL parallel_global_sum (REALMAXVAL=umm(2))
-!!$       IF (par_rank.EQ.0) THEN
-!!$          WRITE(*,'( "     minmax fuh(:,",i2.2,") ", 2(G20.12,1X) )') &
-!!$               i, umm
-!!$       END IF
-!!$    END DO
+    DO i = 1,ie
+       umm(1) = MINVAL(fuh(:,i)); umm(2) = MAXVAL(fuh(:,i))
+       CALL parallel_global_sum (REALMINVAL=umm(1))
+       CALL parallel_global_sum (REALMAXVAL=umm(2))
+       IF (par_rank.EQ.0) THEN
+          WRITE(*,'( "     minmax fuh(:,",i2.2,") ", 2(G20.12,1X) )') &
+               i, umm
+       END IF
+    END DO
 
     u_local(:,mn_var:mx_var) = fuh(:,mn_var:mx_var)
 

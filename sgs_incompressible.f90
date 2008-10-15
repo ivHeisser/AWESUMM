@@ -464,10 +464,11 @@ CONTAINS
     ! CHARACTER (LEN=256)             :: file_out
     INTEGER outputfileUNIT
     REAL (pr) :: area !area of domain to normalize dA
-    REAL (pr) :: ttke, tSGSke
+    REAL (pr) :: ttke, tSGSke, tmp1, tmp2
     INTEGER count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask
     LOGICAL , SAVE :: start = .TRUE.
     
+    ! only proc 0 writes the file
     IF (par_rank.EQ.0) THEN
        filename = 'results/'//TRIM(file_gen)//'case_isoturb.log'
        PRINT *,' SGS_stats, logging at proc #0 to :', filename
@@ -480,63 +481,80 @@ CONTAINS
             (xyzlimits(2,3)- xyzlimits(1,3)) 
 
        ttke = 0.5_pr * SUM( (dA(:)/area)*(u(:,1)**2 + u(:,2)**2 + u(:,3)**2 ))
+       CALL parallel_global_sum( REAL=ttke )
  
-       IF(sgsmodel >= sgsmodel_DSM .AND. sgsmodel <= sgsmodel_LDKMG) tSGSke=sum(u(:,n_var_K)*dA)/sumdA
+       IF(sgsmodel >= sgsmodel_DSM .AND. sgsmodel <= sgsmodel_LDKMG) THEN
+          tmp1 = SUM(u(:,n_var_K)*dA)
+          CALL parallel_global_sum( REAL=tmp1 )
+          tSGSke = tmp1 / sumdA_global
+       END IF
 
        IF( ALLOCATED(u_g_mdl_gridfilt_mask ) ) THEN
-          count_u_g_mdl_gridfilt_mask = INT( SUM(u_g_mdl_gridfilt_mask) )
+          tmp1 = SUM(u_g_mdl_gridfilt_mask)
+          CALL parallel_global_sum( REAL=tmp1 )
+          count_u_g_mdl_gridfilt_mask = INT( tmp1 )
        ELSE
           count_u_g_mdl_gridfilt_mask = -1
        ENDIF
 
        IF( ALLOCATED(u_g_mdl_testfilt_mask ) ) THEN
-          count_u_g_mdl_testfilt_mask = INT(  SUM(u_g_mdl_testfilt_mask) )
+          tmp1 = SUM(u_g_mdl_testfilt_mask)
+          CALL parallel_global_sum( REAL=tmp1 )
+          count_u_g_mdl_testfilt_mask = INT( tmp1 )
        ELSE
           count_u_g_mdl_testfilt_mask = -1
        ENDIF
 
        ! Find the TKE if the dA weights have been allocated (and it is
        ! assumed that if they are allocated they have been calculated)
-       PRINT *,' SGS_STATS'
-       PRINT *,'***********************************************'
-       WRITE(*,'(" (Approximate) TKE =",E12.5)')  ttke
-       IF(sgsmodel >= sgsmodel_DSM .AND. sgsmodel <= sgsmodel_LDKMG) &
-            WRITE(*,'(" (Approximate) TKsgs =",E12.5," TKsgs/TKE=",E12.5)')  tSGSke, tSGSke/ttke
-       IF(sgsmodel <= sgsmodel_LDM) PRINT *,' Smagorinsky Mdl. Coeff. Cs = ', Cs
-       PRINT *,' total_resolved_diss = ',total_resolved_diss
-       PRINT *,' total_sgs_diss = ',total_sgs_diss
-!
-! percentage of SGS dissipation
-!
+       IF (par_rank.EQ.0) THEN
+          PRINT *,' SGS_STATS'
+          PRINT *,'***********************************************'
+          WRITE(*,'(" (Approximate) TKE =",E12.5)')  ttke
+          IF(sgsmodel >= sgsmodel_DSM .AND. sgsmodel <= sgsmodel_LDKMG) &
+               WRITE(*,'(" (Approximate) TKsgs =",E12.5," TKsgs/TKE=",E12.5)')  tSGSke, tSGSke/ttke
+          IF(sgsmodel <= sgsmodel_LDM) PRINT *,' Smagorinsky Mdl. Coeff. Cs = ', Cs
+          PRINT *,' total_resolved_diss = ',total_resolved_diss
+          PRINT *,' total_sgs_diss = ',total_sgs_diss
+       END IF
+       !
+       ! percentage of SGS dissipation
+       !
        IF((total_resolved_diss+total_sgs_diss) /= 0.0) THEN
           Psgs_diss = 100._pr*total_sgs_diss/(total_resolved_diss+total_sgs_diss)
 !!$          PRINT *,' Psgs_diss = ', Psgs_diss
        ENDIF
        IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
-          total_Ksgs = SUM((dA(:)/sumdA)*u(:,n_var_k))
+          total_Ksgs = SUM((dA(:)/sumdA_global)*u(:,n_var_k))
+          CALL parallel_global_sum( REAL=total_Ksgs )
        ELSE
           total_Ksgs = 0.0_pr
        END IF
-
-       PRINT *,' # points on grid filt mask = ', count_u_g_mdl_gridfilt_mask
-       PRINT *,' # points on test filt mask = ', count_u_g_mdl_testfilt_mask
-       PRINT *,'***********************************************'
-       PRINT *,''
-
-       outputfileUNIT = 157
-       OPEN (UNIT = outputfileUNIT, FILE =filename, STATUS='unknown',&
-            POSITION='APPEND')
-       PRINT *,'SGS_stats(), start = ', start 
-       IF( start ) THEN
-             write(UNIT=outputfileUNIT,ADVANCE='YES', FMT='( a )' ) &
-            '%Time           tke            Cs             ttl_res_diss   ttl_sgs_diss   gridfilt_mask  testfilt_mask  Psgs_diss      total_Ksgs     eps'
+       
+       IF (par_rank.EQ.0) THEN
+          PRINT *,' # points on grid filt mask = ', count_u_g_mdl_gridfilt_mask
+          PRINT *,' # points on test filt mask = ', count_u_g_mdl_testfilt_mask
+          PRINT *,'***********************************************'
+          PRINT *,''
        END IF
-       start = .FALSE.
-       write(UNIT=outputfileUNIT,ADVANCE='YES' , &
-            FMT='(  5(e14.7 , '' '') , 2(i14 , '' ''), 3(e14.7 , '' ''))' ) &
-            t, ttke, Cs, total_resolved_diss, total_sgs_diss, &
-            count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask, Psgs_diss, total_Ksgs, eps
-       CLOSE(UNIT = outputfileUNIT)
+
+       ! only proc 0 writes the file
+       IF (par_rank.EQ.0) THEN
+          outputfileUNIT = 157
+          OPEN (UNIT = outputfileUNIT, FILE =filename, STATUS='unknown',&
+               POSITION='APPEND')
+          PRINT *,'SGS_stats(), start = ', start 
+          IF( start ) THEN
+             write(UNIT=outputfileUNIT,ADVANCE='YES', FMT='( a )' ) &
+                  '%Time           tke            Cs             ttl_res_diss   ttl_sgs_diss   gridfilt_mask  testfilt_mask  Psgs_diss      total_Ksgs     eps'
+          END IF
+          start = .FALSE.
+          write(UNIT=outputfileUNIT,ADVANCE='YES' , &
+               FMT='(  5(e14.7 , '' '') , 2(i14 , '' ''), 3(e14.7 , '' ''))' ) &
+               t, ttke, Cs, total_resolved_diss, total_sgs_diss, &
+               count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask, Psgs_diss, total_Ksgs, eps
+          CLOSE(UNIT = outputfileUNIT)
+       END IF
 
     END IF
 
@@ -690,6 +708,7 @@ CONTAINS
   !
   SUBROUTINE  sgs_force ( u, nlocal)
     USE util_vars        ! dA
+    USE parallel
     IMPLICIT NONE
 
     INTEGER, INTENT (IN) :: nlocal
@@ -700,16 +719,24 @@ CONTAINS
     REAL (pr), DIMENSION (1:nlocal,6) :: tau_ij 
     REAL (pr), DIMENSION (nlocal)     :: nu_t !turbulent eddy viscosity 
     LOGICAL,   SAVE :: init_flag = .TRUE. !true if we are initializing the model
-
+    REAL(pr) :: tmp1, tmp2
+    
     !debug
     IF( BTEST(debug_level,1) ) THEN
-       WRITE(*,'(A)') "  "
-       WRITE(*,'(A)') "Debug In sgs_force()" 
+       IF (par_rank.EQ.0) THEN
+          WRITE(*,'(A)') "  "
+          WRITE(*,'(A)') "Debug In sgs_force()" 
+       END IF
        DO i=1,n_integrated
-         WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(u(:,i)) = ", MINVAL(u(:,i)),MAXVAL(u(:,i))
+          tmp1 = MINVAL(u(:,i)); tmp2 = MAXVAL(u(:,i))
+          CALL parallel_global_sum (REALMINVAL=tmp1)
+          CALL parallel_global_sum (REALMAXVAL=tmp2)
+          IF (par_rank.EQ.0) WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(u(:,i)) = ", tmp1, tmp2
        END DO
-       WRITE(*,'(A)') "END Debug In sgs_force()"
-       WRITE(*,'(A)') "  "
+       IF (par_rank.EQ.0) THEN
+          WRITE(*,'(A)') "END Debug In sgs_force()"
+          WRITE(*,'(A)') "  "
+       END IF
     ENDIF
 
     !OLEG: functionality, lit IC_init flag needs to be added here, so we can initialise these
@@ -729,8 +756,9 @@ CONTAINS
     ! nu_t = SQRT( twoSijSij )
 
     total_resolved_diss = SUM( dA*nu* nu_t**2 )
+    CALL parallel_global_sum( REAL=total_resolved_diss )
 
-    PRINT *,'SGS model = ', sgsmodel
+    IF (par_rank.EQ.0) PRINT *,'SGS model = ', sgsmodel
     
     !find nu_t turbulent eddy viscosity
     SELECT CASE (sgsmodel)
@@ -815,6 +843,7 @@ CONTAINS
   ! this subroutine is common for all Smagorinsky type models: 1-4
   
   SUBROUTINE sgs_Smagorinsky_model(u_in,  tau_ij, L, S_ij, nu_t, Smod, Smod2, nlocal) 
+    USE parallel
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: nlocal
     REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: u_in
@@ -823,10 +852,19 @@ CONTAINS
     REAL (pr), DIMENSION (1:nlocal) :: trace
     REAL (pr), DIMENSION (1:nlocal,6) :: SM 
     INTEGER :: i
-
-    PRINT *,'SUM(u_g_mdl_gridfilt_mask) ', SUM(u_g_mdl_gridfilt_mask)
-    PRINT *,'SUM(u_g_mdl_testfilt_mask) ', SUM(u_g_mdl_testfilt_mask)
-    PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)
+    REAL(pr) :: tmp1, tmp2, tmp3
+    
+    tmp1 = SUM(u_g_mdl_gridfilt_mask)
+    tmp2 = SUM(u_g_mdl_testfilt_mask)
+    tmp3 = SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)
+    CALL parallel_global_sum( REAL=tmp1 )
+    CALL parallel_global_sum( REAL=tmp2 )
+    CALL parallel_global_sum( REAL=tmp3 )
+    IF (par_rank.EQ.0) THEN
+       PRINT *,'SUM(u_g_mdl_gridfilt_mask) ', tmp1
+       PRINT *,'SUM(u_g_mdl_testfilt_mask) ', tmp2
+       PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',tmp3
+    END IF
  
     L(:,4:6) = u_in(:,1:3)  
     IF(mdl_filt_type_grid ==0) THEN
@@ -935,14 +973,23 @@ CONTAINS
     ! only makes sense in dim=3 case
     !
     trace(:) = (L(:,1) + L(:,2) + L(:,3)) 
-    PRINT *,'Lij(), MINMAXVAL(trace(Lij)) =', MINVAL(trace),MAXVAL(trace)
+
+    tmp1 = MINVAL(trace); tmp2 = MAXVAL(trace)
+    CALL parallel_global_sum (REALMINVAL=tmp1)
+    CALL parallel_global_sum (REALMAXVAL=tmp2)
+    IF (par_rank.EQ.0) PRINT *,'Lij(), MINMAXVAL(trace(Lij)) =', tmp1, tmp2
+
     IF( Lijtraceless ) THEN
        DO i=1,nlocal
           trace(i) =  trace(i)/3.0_pr
           L(i,1:3) = L(i,1:3) - trace(i)
        END DO
        trace(:) = (L(:,1) + L(:,2) + L(:,3)) 
-       PRINT *,'Lij()_traceless, MINMAXVAL(trace(Lij)) =', MINVAL(trace),MAXVAL(trace)
+       
+       tmp1 = MINVAL(trace); tmp2 = MAXVAL(trace)
+       CALL parallel_global_sum (REALMINVAL=tmp1)
+       CALL parallel_global_sum (REALMAXVAL=tmp2)
+       IF (par_rank.EQ.0) PRINT *,'Lij()_traceless, MINMAXVAL(trace(Lij)) =', tmp1, tmp2
     END IF
     !
     ! find find LijMij and MijMij
@@ -989,6 +1036,7 @@ CONTAINS
   !comiing in: tau_ij <- Sij, nu_t <- twoSijSij
   SUBROUTINE sgs_GDM_model( u_in, tau_ij, nu_t,  nlocal) 
     USE util_vars        ! dA
+    USE parallel
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: nlocal
     REAL (pr), DIMENSION (1:nlocal,dim), INTENT (IN) :: u_in
@@ -997,33 +1045,40 @@ CONTAINS
     REAL (pr), DIMENSION (1:nlocal,6) :: S_ij
     REAL (pr), DIMENSION (1:nlocal) :: Smod, Smod2
     REAL (pr), DIMENSION (1:nlocal,6) :: L 
-    REAL (pr) :: rescale_tau_ij, eps_scale
+    REAL (pr) :: rescale_tau_ij, eps_scale, tmp1, tmp2
     INTEGER :: i, ie
-
+    
     !debug
     IF( BTEST(debug_level,1) ) THEN
-       WRITE(*,'(A)') "  "
-       WRITE(*,'(A)') "Debug In sgs_LDM_model()" 
+       IF (par_rank.EQ.0) THEN
+          WRITE(*,'(A)') "  "
+          WRITE(*,'(A)') "Debug In sgs_LDM_model()" 
+       END IF
        DO i=1,dim
-         WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(u_in(:,i)) = ", MINVAL(u_in(:,i)),MAXVAL(u_in(:,i))
+          tmp1 = MINVAL(u_in(:,i)); tmp2 = MAXVAL(u_in(:,i))
+          CALL parallel_global_sum (REALMINVAL=tmp1)
+          CALL parallel_global_sum (REALMAXVAL=tmp2)
+          IF (par_rank.EQ.0) WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(u_in(:,i)) = ", tmp1, tmp2
        END DO
-       WRITE(*,'(A)') "END Debug In sgs_LDM_model()"
-       WRITE(*,'(A)') "  "
+       IF (par_rank.EQ.0) THEN
+          WRITE(*,'(A)') "END Debug In sgs_LDM_model()"
+          WRITE(*,'(A)') "  "
+       END IF
     ENDIF
-
+    
     IF( dim /= 3 ) THEN
        PRINT *, 'Error, Dynamic smagorinski model is only defined for 3D simulations'
        PRINT *, 'Exiting...'
-       STOP
+       CALL parallel_finalize; STOP
     END IF
-
+    
     IF(sgsmodel > sgsmodel_GDM ) THEN !problem
        PRINT *,'sgsmodel should be <4 to call sgs_GDM_model()'
-       STOP
+       CALL parallel_finalize; STOP
     END IF
-
+    
     PRINT *,'In sgs_GDM_model() '
-
+    
     CALL sgs_Smagorinsky_model(u_in(1:nlocal,1:dim), tau_ij, L, S_ij, nu_t, Smod, Smod2, nlocal)
     IF(sgsmodel == sgsmodel_fixSM ) THEN
        Cs = sgsmodel_coef1
@@ -1043,11 +1098,15 @@ CONTAINS
        PRINT *, maxval(ABS(L(:,1)))
        PRINT *, maxval(ABS(L(:,2)))
        PRINT *, 'here 2'
-       Cs = 0.5_pr* SUM(dA*delta(:)**delta_L2weight*L(:,1)) / SUM(dA*delta(:)**delta_L2weight*L(:,2)) 
+       tmp1 = SUM(dA*delta(:)**delta_L2weight*L(:,1))
+       tmp2 = SUM(dA*delta(:)**delta_L2weight*L(:,2))
+       CALL parallel_global_sum( REAL=tmp1 )
+       CALL parallel_global_sum( REAL=tmp2 )
+       Cs = 0.5_pr* tmp1 / tmp2
        PRINT *, 'Cs=', Cs
 
       
-       WRITE(*,'(A,1x,e15.7)') "Dynamic Smagorinski Coeff = ", Cs
+       IF (par_rank.EQ.0) WRITE(*,'(A,1x,e15.7)') "Dynamic Smagorinski Coeff = ", Cs
 
        IF( sgsmodel_coef1 /= 0.0_pr ) THEN 
           Cs =  Cs * sgsmodel_coef1 !damping of global dynamic coefficient
@@ -1087,8 +1146,11 @@ CONTAINS
           PRINT *, 'Cs_local =  MAX(Cs_local , 0.0_pr ) '
        END IF
        nu_t(:) =  nu_t(:) * Smod(:)
-       PRINT *, 'nu_t before clipping: MINMAXVAL (nu_t(:) ) ', MINVAL (nu_t(:) ), MAXVAL (nu_t(:) )
-       PRINT *,'Dynamic Smagorinski Coeff = ', Cs
+       tmp1 = MINVAL (nu_t(:) ); tmp2 = MAXVAL (nu_t(:) )
+       CALL parallel_global_sum (REALMINVAL=tmp1)
+       CALL parallel_global_sum (REALMAXVAL=tmp2)
+       IF (par_rank.EQ.0) PRINT *, 'nu_t before clipping: MINMAXVAL (nu_t(:) ) ', tmp1, tmp2
+       IF (par_rank.EQ.0) PRINT *,'Dynamic Smagorinski Coeff = ', Cs
     ENDIF
 
     IF( deltaMij ) nu_t(:) =  delta(:)**2 * nu_t(:) !Oleg: added this option to be consistent with LDM 09/27/2006
@@ -1114,6 +1176,7 @@ CONTAINS
 
     ! calculate total SGS diss
     total_sgs_diss = SUM( dA* smod2 ) 
+    CALL parallel_global_sum( REAL=total_sgs_diss )
 
     IF( do_const_diss .AND. model_rescale) THEN
        CALL const_SGS_dissipation (rescale_tau_ij, eps_scale)
@@ -1128,6 +1191,7 @@ CONTAINS
        
        ! calculate total SGS diss
        total_sgs_diss = SUM( dA* smod2 ) 
+       CALL parallel_global_sum( REAL=total_sgs_diss )
        WRITE(*,'(A, e15.5 )') 'Re-Calculate total_sgs_diss:', total_sgs_diss
        WRITE(*,'(A, e15.5 )') '% SGS diss (new)           :', &
             total_sgs_diss/(total_resolved_diss+total_sgs_diss)
@@ -1442,6 +1506,7 @@ CONTAINS
   !
   SUBROUTINE sgs_LDM_model(u_in,  tau_ij, nu_t,  nlocal, init_flag)
     USE util_vars        ! dA 
+    USE parallel
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: nlocal
     LOGICAL, INTENT (IN) :: init_flag !true if we are initializing the model
@@ -1452,31 +1517,38 @@ CONTAINS
     REAL (pr), DIMENSION (1:nlocal,6) :: s_ij 
     REAL (pr), DIMENSION (1:nlocal) :: Smod, Smod2
     REAL (pr), DIMENSION (1:nlocal,6) :: SM, L 
-    REAL (pr) :: rescale_tau_ij, eps_scale, rescale_Ilm
-    INTEGER :: i, ie, ii
+    REAL (pr) :: rescale_tau_ij, eps_scale, rescale_Ilm, tmp1, tmp2
+    INTEGER :: i, ie, ii, itmp1, itmp2
     INTEGER, PARAMETER :: n_filt_repeat = 1 !Oleg, I wasexperimenting with this at CTR and forgot to change to 1
 
 
     !debug
     IF( BTEST(debug_level,1) ) THEN
-       WRITE(*,'(A)') "  "
-       WRITE(*,'(A)') "Debug In sgs_LDM_model()" 
+       IF (par_rank.EQ.0) THEN
+          WRITE(*,'(A)') "  "
+          WRITE(*,'(A)') "Debug In sgs_LDM_model()" 
+       END IF
        DO i=1,n_integrated
-         WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(u_in(:,i)) = ", MINVAL(u_in(:,i)),MAXVAL(u_in(:,i))
+          tmp1 = MINVAL(u_in(:,i)); tmp2 = MAXVAL(u_in(:,i))
+          CALL parallel_global_sum (REALMINVAL=tmp1)
+          CALL parallel_global_sum (REALMAXVAL=tmp2)
+          IF (par_rank.EQ.0) WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(u_in(:,i)) = ", tmp1, tmp2
        END DO
-       WRITE(*,'(A)') "END Debug In sgs_LDM_model()"
-       WRITE(*,'(A)') "  "
+       IF (par_rank.EQ.0) THEN
+          WRITE(*,'(A)') "END Debug In sgs_LDM_model()"
+          WRITE(*,'(A)') "  "
+       END IF
     ENDIF
 
     IF( dim /= 3 ) THEN
        PRINT *, 'Error, Dynamic Sagorinsky del is only defined for 3D simulations'
        PRINT *, 'Exiting...'
-       STOP
+       CALL parallel_finalize; STOP
     END IF
 
     IF(sgsmodel /= sgsmodel_LDM ) THEN !problem
        PRINT *,'sgsmodel should be 4 to call sgs_LDM_model()'
-       STOP
+       CALL parallel_finalize; STOP
     END IF
 
     PRINT *,'sgs_LDM_model(), LDMtheta = ', LDMtheta
@@ -1491,7 +1563,9 @@ CONTAINS
        ! below Ilm is set to Ilm = Cs * Imm 
        PRINT *, '....... initialized Imm to a its average'
 !       u_in(:,n_var_Imm) = L(:,2) ! initialize Imm = MijMij
-       u_in(:,n_var_Imm) = SUM(dA*L(:,2))/sumdA ! initialize Imm to a its average
+       tmp1 = SUM(dA*L(:,2))
+       CALL parallel_global_sum( REAL= tmp1 )
+       u_in(:,n_var_Imm) = tmp1 / sumdA_global ! initialize Imm to a its average
     END IF
 
     !
@@ -1499,24 +1573,28 @@ CONTAINS
     ! 
     ! in either case calculate the averaged value of Cs
     ! to be logged in __.case_isoturb.log
-
+    
     ! In first iteration this is really LijMij/MijMij
     ! but in subsequent iteration it will be Ilm/Imm
-    Cs =  0.5_pr* SUM(dA*u_in(:,n_var_Ilm) ) / SUM(dA*u_in(:,n_var_Imm))
+    tmp1 = SUM(dA*u_in(:,n_var_Ilm) )
+    tmp2 = SUM(dA*u_in(:,n_var_Imm))
+    CALL parallel_global_sum( REAL=tmp1 )
+    CALL parallel_global_sum( REAL=tmp2 )
+    Cs =  0.5_pr* tmp1 / tmp2
 
-    WRITE(*,'(A,1x,e15.7)') "Dynamic Smagorinski Coeff = ", Cs
-
+    IF (par_rank.EQ.0) WRITE(*,'(A,1x,e15.7)') "Dynamic Smagorinski Coeff = ", Cs
+    
     IF(  init_flag .AND. sgsmodel_coef1 /= 0.0_pr ) THEN
        Cs =   sgsmodel_coef1
-       WRITE(*,'(A)') "sgs_LDM_model() Setting  Cs =  sgsmodel_coef1 "
-       WRITE(*,'(A,e15.7)') "sgs_LDM_model()  sgsmodel_coef1 =", &
-          sgsmodel_coef1
-       WRITE(*,'(A,e15.7)') "sgs_LDM_model()  new Cs  =", Cs  
+       IF (par_rank.EQ.0) WRITE(*,'(A)') "sgs_LDM_model() Setting  Cs =  sgsmodel_coef1 "
+       IF (par_rank.EQ.0) WRITE(*,'(A,e15.7)') "sgs_LDM_model()  sgsmodel_coef1 =", &
+            sgsmodel_coef1
+       IF (par_rank.EQ.0) WRITE(*,'(A,e15.7)') "sgs_LDM_model()  new Cs  =", Cs  
     END IF
-
+    
     IF( clip_Cs ) THEN
        Cs =  MAX(Cs , 0.0_pr )
-       PRINT *, 'Cs =  MAX(Cs , 0.0_pr ) '
+       IF (par_rank.EQ.0) PRINT *, 'Cs =  MAX(Cs , 0.0_pr ) '
     END IF
 
     IF( init_flag ) Then
@@ -1530,10 +1608,19 @@ CONTAINS
     !
     ! clipping Ilm < 0.0 to 0.0
     !
-    PRINT *,'MINMAX Ilm', MINVAL( u_in(:,n_var_Ilm) ), MAXVAL( u_in(:,n_var_Ilm) )
-    PRINT *,'MINMAX Imm', MINVAL( u_in(:,n_var_Imm) ), MAXVAL( u_in(:,n_var_Imm) )
-    print *, 'no.times Ilm<0', count(u_in(:,n_var_Ilm) < 0.0_pr)
-    print *, 'no.times Imm<0', count(u_in(:,n_var_Imm) < 0.0_pr)
+    tmp1 = MINVAL( u_in(:,n_var_Ilm) ); tmp2 = MAXVAL( u_in(:,n_var_Ilm) )
+    CALL parallel_global_sum( REALMINVAL=tmp1 )
+    CALL parallel_global_sum( REALMAXVAL=tmp2 )
+    IF (par_rank.EQ.0) PRINT *,'MINMAX Ilm', tmp1, tmp2
+    tmp1 = MINVAL( u_in(:,n_var_Imm) ); tmp2 = MAXVAL( u_in(:,n_var_Imm) )
+    CALL parallel_global_sum( REALMINVAL=tmp1 )
+    CALL parallel_global_sum( REALMAXVAL=tmp2 )
+    IF (par_rank.EQ.0) PRINT *,'MINMAX Imm', tmp1, tmp2
+    tmp1 = count(u_in(:,n_var_Ilm) < 0.0_pr); tmp2 = count(u_in(:,n_var_Imm) < 0.0_pr)
+    CALL parallel_global_sum( INTEGER=itmp1 )
+    CALL parallel_global_sum( INTEGER=itmp2 )
+    IF (par_rank.EQ.0) print *, 'no.times Ilm<0', tmp1
+    IF (par_rank.EQ.0) print *, 'no.times Imm<0', tmp2
 
     !
     ! here we need |S_(on adaptive grid)|
@@ -1567,7 +1654,9 @@ CONTAINS
        IF( deltaMij ) nu_t(:) =  delta(:)**2 * nu_t(:)
     ELSE
        ! only for output
-       Cs = SUM(dA*nu_t(:)) / sumdA; print *, 'Averaged nu_t=', Cs
+       tmp1 = SUM(dA*nu_t(:))
+       CALL parallel_global_sum( REAL=tmp1 )
+       Cs = tmp1 / sumdA_global; print *, 'Averaged nu_t=', Cs
        
        ! non-averaged Cs case
        PRINT * ,'>>>Local Cs used<<<'
@@ -1597,7 +1686,8 @@ CONTAINS
          2.0_pr *( tau_ij(:,4)*s_ij(:,4) + tau_ij(:,5)*s_ij(:,5) + tau_ij(:,6)*s_ij(:,6))
 
     ! calculate total SGS diss
-    total_sgs_diss = SUM( dA* smod2 ) 
+    total_sgs_diss = SUM( dA* smod2 )
+    CALL parallel_global_sum( REAL=total_sgs_diss )
 ! to use rescaling this code needs to be moved below!!! or modified...
     IF( do_const_diss .AND. model_rescale) THEN
        CALL const_SGS_dissipation (rescale_tau_ij, eps_scale)
@@ -1612,6 +1702,7 @@ CONTAINS
        
        ! calculate total SGS diss
        total_sgs_diss = SUM( dA* smod2 ) 
+       CALL parallel_global_sum( REAL=total_sgs_diss )
        WRITE(*,'(A, e15.5 )') 'Re-Calculate total_sgs_diss:', total_sgs_diss
        WRITE(*,'(A, e15.5 )') '% SGS diss (new)           :', &
             total_sgs_diss/(total_resolved_diss+total_sgs_diss)
@@ -1833,6 +1924,7 @@ CONTAINS
   !
   SUBROUTINE Ksgs_dissipation(u_in,SM,S,S2,L,SMmod,Smod,Smod2,trace,W,W2,Wmod,Wmod2,ttke,nlocal,init_flag) 
     USE util_vars        ! dA
+    USE parallel
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: nlocal
     LOGICAL, INTENT (IN) :: init_flag !true if we are initializing the model
@@ -1841,6 +1933,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:nlocal,3), INTENT (INOUT) :: W, W2
     REAL (pr), DIMENSION (1:nlocal), INTENT (INOUT) :: SMmod, Smod, Smod2, trace, Wmod, Wmod2 
     REAL (PR), INTENT(INOUT) :: ttke
+    REAL(pr) :: tmp1, tmp2, tmp3
 
     IF (Ceps_model == 1) THEN !Bardina-like scaling
 
@@ -1896,13 +1989,19 @@ CONTAINS
        END IF
 
     END IF
-
-    PRINT *,'dyn eps_sgs =', MINVAL(eps_sgs), MAXVAL(eps_sgs), SUM(dA*eps_sgs(:))/sumdA 
+    
+    tmp1 = MINVAL(eps_sgs); tmp2 = MAXVAL(eps_sgs)
+    CALL parallel_global_sum( REALMINVAL=tmp1 )
+    CALL parallel_global_sum( REALMAXVAL=tmp2 )
+    tmp3 = SUM(dA*eps_sgs(:))/sumdA_global
+    CALL parallel_global_sum( REALMAXVAL=tmp3 )
+    IF (par_rank.EQ.0) PRINT *,'dyn eps_sgs =', tmp1, tmp2, tmp3
 
   END SUBROUTINE Ksgs_dissipation
 
   SUBROUTINE sgs_Kbased_model(u_in,  tau_ij, nu_t,  nlocal, init_flag) 
     USE util_vars        ! dA
+    USE parallel
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: nlocal
     LOGICAL, INTENT (IN) :: init_flag !true if we are initializing the model
@@ -1913,7 +2012,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:nlocal,3) :: W, W2 
     REAL (pr), DIMENSION (1:nlocal) :: Smod, Smod2, trace, Wmod, Wmod2
     REAL (pr) :: rescale_tau_ij, eps_scale
-    REAL (pr) :: ttke, ttKsgs, trace_ave
+    REAL (pr) :: ttke, ttKsgs, trace_ave, tmp1, tmp2, tmp3
     INTEGER :: i
 
     IF( dim /= 3 ) THEN
@@ -1927,9 +2026,17 @@ CONTAINS
        STOP
     END IF
 
-    PRINT *,'SUM(u_g_mdl_gridfilt_mask) ', SUM(u_g_mdl_gridfilt_mask)
-    PRINT *,'SUM(u_g_mdl_testfilt_mask) ', SUM(u_g_mdl_testfilt_mask)
-    PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)
+    tmp1 = SUM(u_g_mdl_gridfilt_mask)
+    tmp2 = SUM(u_g_mdl_testfilt_mask)
+    tmp3 = SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)
+    CALL parallel_global_sum( REAL=tmp1 )
+    CALL parallel_global_sum( REAL=tmp2 )
+    CALL parallel_global_sum( REAL=tmp3 )
+    IF (par_rank.EQ.0) THEN
+       PRINT *,'SUM(u_g_mdl_gridfilt_mask) ', tmp1
+       PRINT *,'SUM(u_g_mdl_testfilt_mask) ', tmp2
+       PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',tmp3
+    END IF
  
     !================== Sbar_ij and ||Sbar|| ==========================
     !================== Wbar_ij and ||Wbar|| ==========================
@@ -2000,7 +2107,8 @@ CONTAINS
     !
     ! kinetic energy (based on unfiltered u_in)
     !
-    ttke = 0.5_pr * SUM((dA(:)/sumdA)*SUM(u_in(:,1:dim)**2,DIM=2))
+    ttke = 0.5_pr * SUM( (dA(:)/sumdA_global)*SUM(u_in(:,1:dim)**2,DIM=2) )
+    CALL parallel_global_sum( REAL=ttke )
     print *, 'resolved KE =', ttke
     !
     ! artificial diffusion coefficient for k evolution
@@ -2010,7 +2118,8 @@ CONTAINS
     trace = SUM(L(:,1:dim),DIM=2) ! Lii
     PRINT *,'Lii(), MINMAXVAL(trace(Lij)) =', MINVAL(trace), MAXVAL(trace)
     PRINT *,'no.times trace<0', COUNT(trace(:) < 0.0_pr)
-    trace_ave = SUM(dA*trace(:))/sumdA
+    trace_ave = SUM(dA*trace(:))/sumdA_global
+    CALL parallel_global_sum( REAL=trace_ave )
     print *, 'sgs_Kbased_model: Lii_ave=', trace_ave
     !
     ! initialization for Ksgs
@@ -2019,7 +2128,8 @@ CONTAINS
        u_in(:,n_var_k) = 0.5_pr*trace(:)
        PRINT *,'no.times Ksgs<0', COUNT(u_in(:,n_var_k) < 0.0_pr)
        u_in(:,n_var_k) = MAX(0.0_pr,u_in(:,n_var_k))
-       ttKsgs = SUM( (dA(:)/sumdA)*u_in(:,n_var_k) )
+       ttKsgs = SUM( (dA(:)/sumdA_global)*u_in(:,n_var_k) )
+       CALL parallel_global_sum( REAL=ttKsgs )
        PRINT *, 'total Ksgs ALTERED=', ttKsgs, ttKsgs/ttke
        IF( eps > 0.0_pr ) u_in(:,n_var_k) = u_in(:,n_var_k)/ttKsgs*( eps**2*ttke )
        IF( alpha_k > 0.0_pr) THEN 
@@ -2028,12 +2138,13 @@ CONTAINS
              u_in(:,n_var_k) = u_in(:,n_var_k)*( alpha_k*ttke/((1._pr-alpha_k)*ttKsgs) )
           ELSE
              PRINT *, 'ERROR: total Ksgs=0'
-             STOP
+             CALL parallel_finalize; STOP
           END IF
        END IF
        PRINT *, '....... initialized Ksgs to a its average'
     END IF
-    ttKsgs = SUM(dA*u_in(:,n_var_k))/sumdA
+    ttKsgs = SUM(dA*u_in(:,n_var_k))/sumdA_global
+    CALL parallel_global_sum( REAL=ttKsgs )
     print *, 'average Ksgs and Ksgs/Kres=', ttKsgs, ttKsgs/ttke
 
     CALL Ksgs_dissipation(u_in,tau_ij,S,S2,L,nu_t,Smod,Smod2,trace,W,W2,Wmod,Wmod2,ttke,nlocal,init_flag) 
@@ -2067,6 +2178,7 @@ CONTAINS
     PRINT *,'MINMAX tauij^*sij', MINVAL( smod(:) ), MAXVAL( smod(:)  )
     ! calculate total SGS diss
     total_sgs_diss = SUM( dA* smod ) 
+    CALL parallel_global_sum( REAL=total_sgs_diss )
 
     IF( do_const_diss .AND. model_rescale) THEN
        CALL const_SGS_dissipation (rescale_tau_ij, eps_scale)
@@ -2081,6 +2193,7 @@ CONTAINS
        
        ! calculate total SGS diss
        total_sgs_diss = SUM( dA* smod ) 
+       CALL parallel_global_sum( REAL=total_sgs_diss )
        WRITE(*,'(A, e15.5 )') 'Re-Calculate total_sgs_diss:', total_sgs_diss
        WRITE(*,'(A, e15.5 )') '% SGS diss (new)           :', &
             total_sgs_diss/(total_resolved_diss+total_sgs_diss)
@@ -2184,12 +2297,13 @@ CONTAINS
 
  SUBROUTINE sgs_LDKMB_model(u_in, tau_ij, S, S2, L, nu_t, Smod, Smod2, trace, nlocal) 
     USE util_vars        ! dA
+    USE parallel
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: nlocal
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_in
     REAL (pr), DIMENSION (1:nlocal,6), INTENT (INOUT) :: tau_ij, S, S2, L
     REAL (pr), DIMENSION (1:nlocal), INTENT (INOUT) :: nu_t, Smod, Smod2, trace
-    REAL (pr) :: trace_ave
+    REAL (pr) :: trace_ave, tmp1, tmp2, tmp3
     INTEGER :: i
 
     IF(sgsmodel /= sgsmodel_LDKMB ) THEN !problem
@@ -2220,14 +2334,20 @@ CONTAINS
        PRINT *,'PAY ATTENTION: Lijtraceless EXPECTED to be TRUE for LDKMB!'
        STOP
     END IF
-    trace_ave = SUM(dA*trace(:))/sumdA
+    trace_ave = SUM(dA*trace(:))/sumdA_global
+    CALL parallel_global_sum( REAL=trace_ave )
     print *, 'LDKMB: trace_ave=', trace_ave
     !
     ! find  = sigma_ij sigma_ij
     !
     tau_ij(:,1) = Smod2(:)**2 ! 2 sigma_ij sigma_ij
-    PRINT *, 'LDKMB: MINMAXVAL(2 sigma_ij sigma_ij) =', MINVAL(tau_ij(:,1)), MAXVAL(tau_ij(:,1))
-    PRINT *, 'LDKMB: average=', SUM(dA*tau_ij(:,1))/sumdA
+    tmp1 = MINVAL(tau_ij(:,1)); tmp2 = MAXVAL(tau_ij(:,1))
+    CALL parallel_global_sum( REALMAXVAL=tmp1 )
+    CALL parallel_global_sum( REALMAXVAL=tmp2 )
+    tmp3 = SUM(dA*tau_ij(:,1))
+    CALL parallel_global_sum( REAL=tmp3 )
+    IF (par_rank.EQ.0) PRINT *, 'LDKMB: MINMAXVAL(2 sigma_ij sigma_ij) =', tmp1, tmp2
+    IF (par_rank.EQ.0) PRINT *, 'LDKMB: average=', tmp3/sumdA_global
     !
     ! find Lij^*Sij and store in C_nu(:), then 1/2 C_nu/(sigma_ij sigma_ij)
     !
@@ -2240,13 +2360,21 @@ CONTAINS
        nu_t(1:nlocal) = tau_ij(1:nlocal,2)/ tau_ij(1:nlocal,1) !Note 2 is factored into tau_ij(:,1)=2 sigma_ij sigme_ij
     END WHERE
     !nu_t is C_nu now
-    PRINT *, 'LDKMB: C_nu', MINVAL( nu_t(:) ), MAXVAL( nu_t(:) )
-    print *, 'LDKMB: C_nu_ave=', SUM(dA*nu_t(:))/sumdA
+    tmp1 = MINVAL( nu_t(:) ); tmp2 = MAXVAL( nu_t(:) )
+    CALL parallel_global_sum( REALMAXVAL=tmp1 )
+    CALL parallel_global_sum( REALMAXVAL=tmp2 )
+    IF (par_rank.EQ.0) PRINT *, 'LDKMB: C_nu', tmp1, tmp2
+    tmp3 = SUM(dA*nu_t(:))
+    CALL parallel_global_sum( REAL=tmp3 )
+    IF (par_rank.EQ.0) print *, 'LDKMB: C_nu_ave=', tmp3/sumdA_global
     !
     nu_t(:) = nu_t(:)*delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))
-    PRINT *, 'LDKMB: nu', MINVAL( nu_t(:) ), MAXVAL( nu_t(:) )
+    tmp1 = MINVAL( nu_t(:) ); tmp2 = MAXVAL( nu_t(:) )
+    CALL parallel_global_sum( REALMAXVAL=tmp1 )
+    CALL parallel_global_sum( REALMAXVAL=tmp2 )
+    IF (par_rank.EQ.0) PRINT *, 'LDKMB: nu', tmp1, tmp2
     DO i = 1, 6
-      tau_ij(:,i) = 2.0_pr*nu_t(:)*S(:,i)
+       tau_ij(:,i) = 2.0_pr*nu_t(:)*S(:,i)
     ENDDO
 
    END SUBROUTINE sgs_LDKMB_model
@@ -2257,12 +2385,13 @@ CONTAINS
   !****************************************************************************************
  SUBROUTINE sgs_LDKMG_model(u_in, tau_ij, S, S2, L, nu_t, Smod, Smod2, trace, nlocal)
     USE util_vars        ! dA 
+    USE parallel
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: nlocal
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_in
     REAL (pr), DIMENSION (1:nlocal,6), INTENT (INOUT) :: tau_ij, S, S2, L
     REAL (pr), DIMENSION (1:nlocal), INTENT (INOUT) :: nu_t, Smod, Smod2, trace
-    REAL (pr) :: trace_ave
+    REAL (pr) :: trace_ave, tmp1, tmp2, tmp3
     INTEGER :: i
 
     IF(sgsmodel /= sgsmodel_LDKMG ) THEN !problem
@@ -2283,10 +2412,21 @@ CONTAINS
        PRINT *,'PAY ATTENTION: Lijtraceless EXPECTED to be TRUE for LDKMG!'
        STOP
     END IF
-    PRINT *,'LDKMG: MINMAXVAL(Lii)   =', MINVAL(trace), MAXVAL(trace)
-    trace_ave = SUM(dA*trace(:))/sumdA
-    PRINT *,'LDKMG: Lii_ave=', trace_ave
-    PRINT *,'LDKMG: MINMAXVAL(Lii^*) =', MINVAL(L(:,1)+L(:,2)+L(:,3)), MAXVAL(L(:,1)+L(:,2)+L(:,3))
+    
+    tmp1 = MINVAL(trace); tmp2 = MAXVAL(trace)
+    CALL parallel_global_sum( REALMINVAL=tmp1 )
+    CALL parallel_global_sum( REALMAXVAL=tmp2 )
+    IF (par_rank.EQ.0) PRINT *,'LDKMG: MINMAXVAL(Lii)   =', tmp1, tmp2
+    
+    tmp1 = SUM(dA*trace(:))
+    CALL parallel_global_sum( REAL=tmp1 )
+    trace_ave = tmp1/sumdA_global
+    IF (par_rank.EQ.0) PRINT *,'LDKMG: Lii_ave=', trace_ave
+    
+    tmp1 = MINVAL(L(:,1)+L(:,2)+L(:,3)); tmp2 = MAXVAL(L(:,1)+L(:,2)+L(:,3))
+    CALL parallel_global_sum( REALMINVAL=tmp1 )
+    CALL parallel_global_sum( REALMAXVAL=tmp2 )
+    IF (par_rank.EQ.0) PRINT *,'LDKMG: MINMAXVAL(Lii^*) =', tmp1, tmp2
 
     !
     ! find ||S_gridfilt|| Sij_gridfilt (6 components)
@@ -2343,9 +2483,14 @@ CONTAINS
     END WHERE
 
     !nu_t is C_nu now
-    PRINT *, 'LDKMG: C_nu', MINVAL(  nu_t(:) ), MAXVAL(  nu_t(:) )
-    print *, 'LDKMG: C_nu_ave=', SUM(dA* nu_t(:))/sumdA
-
+    tmp1 = MINVAL(  nu_t(:) ); tmp2 = MAXVAL(  nu_t(:) )
+    CALL parallel_global_sum( REALMINVAL=tmp1 )
+    CALL parallel_global_sum( REALMAXVAL=tmp2 )
+    PRINT *, 'LDKMG: C_nu', tmp1, tmp2
+    tmp3 = SUM(dA* nu_t(:))/sumdA_global
+    CALL parallel_global_sum( REAL=tmp3 )
+    print *, 'LDKMG: C_nu_ave=', tmp3
+    
     nu_t(:) = nu_t(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))
     IF ( deltaMij ) nu_t(:) = delta(:) * nu_t(:)
     !nu_t is nu_t now
