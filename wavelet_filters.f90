@@ -1062,9 +1062,10 @@ CONTAINS
     INTEGER :: step, i, ii, j, k, kk, idim
     LOGICAL :: mask_loc((2*filter_support+1)**dim)
     INTEGER :: ONE, i1(1), j_df, wlt_type, face_type
+    REAL(pr) :: umm(2)
     
 #ifdef MULTIPROC
-    REAL(pr) :: u_tmp(mn_var:mx_var), umm(2)
+    REAL(pr) :: u_tmp(mn_var:mx_var)
     LOGICAL :: var_mask(ie)
 
 !!$    DO i = 1,ie

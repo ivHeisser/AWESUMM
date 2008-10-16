@@ -194,7 +194,7 @@ CONTAINS
                 BC_zone = .TRUE.
                 CALL BiCGSTAB (j, m, ne_local, len_bicgstab_coarse, LOW_ORDER, clip, tol_gmres, v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), Lulocal, Lulocal_diag, SCL=scl_local)
                 BC_zone = .FALSE.
-                CALL Jacoby(v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), j, m, ne_local, len_iter, LOW_ORDER, clip, Lulocal, Lulocal_diag)
+                CALL Jacoby(v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), j, m, ne_local, 1, LOW_ORDER, clip, Lulocal, Lulocal_diag)
              END DO
           ELSE
              CALL Jacoby(v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), j, m, ne_local, len_iter, LOW_ORDER, clip, Lulocal, Lulocal_diag)
@@ -323,7 +323,7 @@ CONTAINS
                 BC_zone = .TRUE.
                 CALL BiCGSTAB (j, m, ne_local, len_bicgstab_coarse, LOW_ORDER, clip, tol_gmres, v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), Lulocal, Lulocal_diag, SCL=scl_local)
                 BC_zone = .FALSE.
-                CALL Jacoby(v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), j, m, ne_local, len_iter, LOW_ORDER, clip, Lulocal, Lulocal_diag)
+                CALL Jacoby(v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), j, m, ne_local, 1, LOW_ORDER, clip, Lulocal, Lulocal_diag)
              END DO
           ELSE
              CALL Jacoby (v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), j, m, ne_local, len_iter, LOW_ORDER, clip, Lulocal, Lulocal_diag)
@@ -1225,12 +1225,8 @@ CONTAINS
     WRITE (*,'( "1 MinMAxVAL u ", 2(es15.7), " " )') MINVAL(u_local) , MAXVAL(u_local)
 #endif
 
-    IF(OLEG_CHANGE) THEN
-       len_h = 1
-    ELSE
-       len_h = len
-    END IF
-    DO k = 1,len_h
+
+    DO k = 1,len
 
 
        !PRINT *, 'calling Lulocal_diag() 2 from Jacoby(), meth = ', meth
