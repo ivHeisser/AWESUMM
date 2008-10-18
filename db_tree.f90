@@ -2211,7 +2211,7 @@ CONTAINS
   !*          SUBROUTINES for wavelet transform                      *
   !*******************************************************************
 
-  SUBROUTINE wlt_trns_DB (ulocal, nlocal, ilow, ihigh, j_in, wlt_fmly, trnsf_type, flag, update_db_from_u)
+  SUBROUTINE wlt_trns_DB (ulocal, nlocal, ilow, ihigh, j_in, wlt_fmly, trnsf_type, flag) !, update_db_from_u)
     USE precision
     USE wlt_vars
     USE parallel
@@ -2219,7 +2219,7 @@ CONTAINS
     INTEGER, INTENT (IN) :: nlocal, ilow, ihigh, j_in, wlt_fmly, &
          trnsf_type, &       ! NORMAL/INTERNAL transform, internal does not include boundary points
          flag
-    LOGICAL, INTENT (IN) :: update_db_from_u
+    !    LOGICAL, INTENT (IN) :: update_db_from_u
     REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1), INTENT (INOUT) :: ulocal
     INTEGER  :: j
     !!INTEGER :: step_in
@@ -2231,7 +2231,7 @@ CONTAINS
     IF(trnsf_type == 1) ibch(1:2*dim) = ibc(1:2*dim)
     !!step_in = 2**(j_mx - j_in)
 
-    IF( update_db_from_u ) CALL  write_DB (ulocal(1:nlocal,1:ihigh-ilow+1), nlocal, ilow, ihigh, j_in)
+    !    IF( update_db_from_u ) CALL  write_DB (ulocal(1:nlocal,1:ihigh-ilow+1), nlocal, ilow, ihigh, j_in)
 
     IF (flag > 0) THEN       ! forward transform
        DO j = j_in,2,-1

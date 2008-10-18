@@ -426,7 +426,7 @@ CONTAINS
     USE wlt_trns_vars
 
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt,dim), INTENT (INOUT)    :: h_arr(dim,nwlt)
+    REAL (pr), INTENT (INOUT)    :: h_arr(dim,nwlt)
 
     INTEGER, DIMENSION (dim)   :: ixyz
     INTEGER :: i, k, ii, j, j_df, wlt_type, face_type, idim

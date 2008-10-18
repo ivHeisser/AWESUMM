@@ -139,7 +139,7 @@ CONTAINS
 #endif
 
 
-    CALL wlt_trns_DB (u_tmp(:,1:n_var_trns), nwlt_out, 1, n_var_trns, j_lev_out, wlt_fmly, NORMAL, flag, .FALSE.)
+    CALL wlt_trns_DB (u_tmp(:,1:n_var_trns), nwlt_out, 1, n_var_trns, j_lev_out, wlt_fmly, NORMAL, flag)
     DO i=1,n_var_trns
        u_out(:,i_var_trns(i)) = u_tmp(:,i)
     END DO
@@ -174,8 +174,17 @@ CONTAINS
     REAL (pr), DIMENSION (1:nwlt,ie), INTENT (INOUT) :: u
     INTEGER :: i
     INTEGER, PARAMETER :: trnsf_type = NORMAL
-
-    CALL wlt_trns_DB (u(1:nwlt,mn_var:mx_var), nwlt, mn_var, mx_var, j_lev, wlt_fmly, trnsf_type, flag, .TRUE.)
+    LOGICAL :: var_mask(ie)
+    
+    ! taken from inside wlt_trns_DB (and setting update_db_from_u flag to FALSE)
+    ! index in u array will be computed from indx_DB inside write_DB
+    CALL write_DB (u, nwlt, mn_var, mx_var, j_lev)
+#ifdef MULTIPROC
+    var_mask = .FALSE.; var_mask(mn_var:mx_var) = .TRUE.
+    CALL request_known_list (var_mask, ie, list_sig, j_lev)
+#endif
+    
+    CALL wlt_trns_DB (u(1:nwlt,mn_var:mx_var), nwlt, mn_var, mx_var, j_lev, wlt_fmly, trnsf_type, flag)
     
   END SUBROUTINE c_wlt_trns
 
@@ -983,7 +992,7 @@ CONTAINS
     
     DO i = 1,n_var !modify later with flag write_DB ....
        IF( mask(i) ) THEN
-          CALL wlt_trns_DB (u(:,n_var_index(i)), nwlt, i, i, j_lev, HIGH_ORDER, NORMAL, WLT_TRNS_INV, DO_NOT_UPDATE_DB_FROM_U)
+          CALL wlt_trns_DB (u(:,n_var_index(i)), nwlt, i, i, j_lev, HIGH_ORDER, NORMAL, WLT_TRNS_INV)
        END IF
     END DO
     
@@ -1363,7 +1372,7 @@ CONTAINS
           
           DO i = 1,n_var !modify later with flag write_DB ....
              IF( mask(i) ) THEN
-                CALL wlt_trns_DB (u(:,n_var_index(i)), nwlt_local, i, i, j_lev, HIGH_ORDER, NORMAL, WLT_TRNS_INV, DO_NOT_UPDATE_DB_FROM_U)
+                CALL wlt_trns_DB (u(:,n_var_index(i)), nwlt_local, i, i, j_lev, HIGH_ORDER, NORMAL, WLT_TRNS_INV)
              END IF
           END DO
           !************ Inverse Wavelet Transform ****************

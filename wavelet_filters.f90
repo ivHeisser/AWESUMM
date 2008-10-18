@@ -1177,15 +1177,15 @@ CONTAINS
     END IF
     
 !!$    PRINT *, 'mn_var, mx_var=', mn_var,mx_var
-    DO i = 1,ie
-       umm(1) = MINVAL(fuh(:,i)); umm(2) = MAXVAL(fuh(:,i))
-       CALL parallel_global_sum (REALMINVAL=umm(1))
-       CALL parallel_global_sum (REALMAXVAL=umm(2))
-       IF (par_rank.EQ.0) THEN
-          WRITE(*,'( "     minmax fuh(:,",i2.2,") ", 2(G20.12,1X) )') &
-               i, umm
-       END IF
-    END DO
+!!$    DO i = 1,ie
+!!$       umm(1) = MINVAL(fuh(:,i)); umm(2) = MAXVAL(fuh(:,i))
+!!$       CALL parallel_global_sum (REALMINVAL=umm(1))
+!!$       CALL parallel_global_sum (REALMAXVAL=umm(2))
+!!$       IF (par_rank.EQ.0) THEN
+!!$          WRITE(*,'( "     minmax fuh(:,",i2.2,") ", 2(G20.12,1X) )') &
+!!$               i, umm
+!!$       END IF
+!!$    END DO
 
     u_local(:,mn_var:mx_var) = fuh(:,mn_var:mx_var)
 
