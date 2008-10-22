@@ -40,7 +40,7 @@ MODULE user_case
 
   REAL(pr) :: Re, R_obst
   INTEGER  :: Nplate
-  REAL(pr) :: Dplate
+  REAL(pr) :: Dplate, chord
   REAL(pr), DIMENSION(:), ALLOCATABLE :: Lplate, Qplate, Qplate_cum
   REAL(pr), DIMENSION(:,:), ALLOCATABLE :: Xplate
   REAL (pr), DIMENSION(:,:), ALLOCATABLE :: e_tau, e_n
@@ -227,7 +227,7 @@ CONTAINS
   SUBROUTINE  user_read_input()
  	USE share_consts
 	IMPLICIT NONE
-
+    INTEGER:: i
 
   call input_real ('Re',Re,'stop', &
        ' Re: Reynolds number')
@@ -266,6 +266,11 @@ CONTAINS
   Lplate = 1.0_pr
   call input_real_vector ('Lplate',Lplate(:),Nplate,'default', &
          '  Length of each plate segment')
+
+  chord = Dplate 
+  DO i = 1, Nplate
+     chord = chord + Lplate(i)
+  END DO
 
   Qplate = 0.0_pr
   pi = 2.0_pr*ASIN(1.0_pr)
@@ -972,9 +977,9 @@ CONTAINS
     REAL (pr) :: tmp1, tmp2, tmp3
 
     IF(dim == 3) THEN
-       A = 0.25_pr*pi * Dplate**2
+       A = chord * (xyzlimits(2,dim)-xyzlimits(1,dim))
     ELSE IF(dim == 2) THEN
-       A = Dplate
+       A = chord
     ELSE
        A = 1.0_pr
     END IF
