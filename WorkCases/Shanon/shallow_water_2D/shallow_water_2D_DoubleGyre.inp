@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'shallow_water_2d_dg_testparallel.'
+file_gen = 'shallow_water_2d_dg_wrk.'
 dimension = 2		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
 IC_restart_station  = 11            #  ICrestart_station, after restart the next station number to use
@@ -45,11 +45,11 @@ eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt
 
 Scale_Meth = 3             	# Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.99           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
-j_mn_init = 2             	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 8             	#  starts adapting IC by having all the points on this level of resolution
+j_mn_init = 4             	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init = 4            	#  starts adapting IC by having all the points on this level of resolution
 j_IC = 20             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
-J_MN = 2             	#  J_MN
-J_MX =  8          	#  J_MX
+J_MN = 4             	#  J_MN
+J_MX = 5          	#  J_MX
 J_FILT = 20            	#  J_FILT
 
 M_vector = 12,8	#  Mx, etc
@@ -85,6 +85,9 @@ cflmin = 0.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 Zero_Mean = F           #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
 eta = 1.0000000e-04 	#  eta
 
+debug_force_wrk_wlt_order = F
+debug_level = 0                #  debug
+debug_c_diff_fast = 0           # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
 diagnostics_elliptic =  F       #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
 GMRESflag = T              	#  GMRESflag
 BiCGSTABflag = F              	#  BiCGSTABflag
@@ -122,7 +125,7 @@ Pressure_force = 0,0,0		#  Pressure forcing term in x-dr
 
 SGS_model = 0             	#  SGS model, 0=none, 1- fixed parameter Smagorinski
 
-Re    = 0.3600000e+04    #  Re: Reynolds Number
+Re    = 0.3600000e+02    #  Re: Reynolds Number
 Fr    = 0.1111111e+00    #  Fr: Froude Number
 Af    = 4.0000000e-03    #  Af: amplitude of double-gyre forcing
 alpha = 0.100000e-00    #  1/R0: Rossby Number
@@ -142,7 +145,7 @@ max_wall_type = 1,1,0	#  XMAX, YMAX, ZMAX - 1:reflecting wall, 0: evolutionary
 obstacle = T              	# imask !TRUE  - there is an obstacle defined
 x01_pen=-0.5
 x02_pen=0.5
-delta_pen=1.0e-5
+delta_pen=1.0e-2
 delta_penF = 1.0e-1
 eta_pen=1.0e-2
 porosity_pen=1.0e-2
