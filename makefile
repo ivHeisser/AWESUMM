@@ -103,9 +103,7 @@ DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o wavelet_3d_tree_vars.o
 
 ifdef MP
 MULTIPROC=1
-EXECTYPE = parallel
 else
-EXECTYPE = $(DB)
 endif
 theDB:
 	@echo 'DB is defined: ' $(DB)
@@ -146,6 +144,7 @@ endif
 endif
 endif
 
+
 # set DB related flag DBEXTRAFLAG, MPI library link path
 # set flags to compile n2m tool together with parallel wlt_3d
 ifeq ($(MULTIPROC),1)
@@ -153,6 +152,9 @@ FFLAGS += $(MPIFLAGS) $(MPIINC)
 LINKLIB += $(MPILIB)
 NMP_OBJ = nmp_aux.o nmp_main.o
 NMP_OUT = n2m
+EXECTYPE = parallel
+else
+EXECTYPE = $(DB)
 endif
 CCFLAG += $(DBEXTRAFLAG)
 FFLAGS += $(DBEXTRAFLAG)

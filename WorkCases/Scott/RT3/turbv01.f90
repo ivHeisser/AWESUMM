@@ -17,7 +17,7 @@ MODULE random_spectra_init
   REAL (pr), ALLOCATABLE, DIMENSION (:) ::  mu_in, kk_in, cp_in, MW_in, gamm  
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: bD_in, gr_in
   INTEGER n_var_pressure  ! start of pressure in u array
-  REAL (pr) :: Re, Pra, Sc, Fr, Ru, At, rhobar, KE, KErand, MINeta, MAXeta,alphcoef,deletarat,myrat
+  REAL (pr) :: Re, Pra, Sc, Fr, At, rhobar, KE, KErand, MINeta, MAXeta,alphcoef,deletarat,myrat
   REAL (pr) :: pbar, Tconst
   INTEGER :: Nspec, initmeth, rndsd1, rndsd2, ReEtaIters, ReMeth
   CHARACTER (LEN=64)  ::  stat_filebase
@@ -1711,7 +1711,7 @@ MODULE random_spectra_init
           END DO 
        END DO
        CALL ftort(uu(:,:,:,5))
-       uu(:,:,:,5)=-uu(:,:,:,5)/Ru/Tconst
+       uu(:,:,:,5)=-uu(:,:,:,5)/Tconst
        uu(:,:,:,5)=uu(:,:,:,5)/Rrat(:,:,:)
        CALL rtoft(uu(:,:,:,5))
        DO k=1,Nxyz_init(3)
@@ -2265,8 +2265,8 @@ PRINT *, 'Xi =   ',tempp(1:3)
                 END IF
                 kmagE2=kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2
                 IF (kmagE2 > 0.000000001_pr) THEN
-                   uu(2*i-1,j,k,5)=-uu(2*i-1,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2/Ru/Tconst !g^
-                   uu(2*i,j,k,5)=-uu(2*i,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2/Ru/Tconst !g^
+                   uu(2*i-1,j,k,5)=-uu(2*i-1,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2/Tconst !g^
+                   uu(2*i,j,k,5)=-uu(2*i,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2/Tconst !g^
                 ELSE
                    uu(2*i-1,j,k,5)=0.0_pr
                    uu(2*i,j,k,5)=0.0_pr
@@ -2426,8 +2426,8 @@ PRINT *, 'Xi =   ',tempp(1:3)
                 END IF
                 kmagE2=kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2
                 IF (kmagE2 > 0.000000001_pr) THEN
-                   uu(2*i-1,j,k,5)=-uu(2*i-1,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2/Ru/Tconst !g^
-                   uu(2*i,j,k,5)=-uu(2*i,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2/Ru/Tconst !g^
+                   uu(2*i-1,j,k,5)=-uu(2*i-1,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2/Tconst !g^
+                   uu(2*i,j,k,5)=-uu(2*i,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2/Tconst !g^
                 ELSE
                    uu(2*i-1,j,k,5)=0.0_pr
                    uu(2*i,j,k,5)=0.0_pr
@@ -2834,8 +2834,8 @@ PRINT *, 'Xi =   ',tempp(1:3)
                 END IF
                 kmagE2=kw(1,2*i-1)**2+kw(2,j)**2+kw(3,k)**2
                 IF (kmagE2 > 0.000000001_pr) THEN
-                   uu(2*i-1,j,k,5)=-uu(2*i-1,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2/Ru/Tconst*bigw !Uij^
-                   uu(2*i,j,k,5)=-uu(2*i,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2/Ru/Tconst*bigw !Uij^
+                   uu(2*i-1,j,k,5)=-uu(2*i-1,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2/Tconst*bigw !Uij^
+                   uu(2*i,j,k,5)=-uu(2*i,j,k,5)*kw(myindi,knum)*kw(myindj,num)/kmagE2/Tconst*bigw !Uij^
                 ELSE
                    uu(2*i-1,j,k,5)=0.0_pr
                    uu(2*i,j,k,5)=0.0_pr
@@ -3673,7 +3673,7 @@ CONTAINS
   IF (initmeth.eq.1) THEN
      CALL randspecf(Nxyz_init,Lxyz_init,KMAX,jiter,u(:,nspc(1)),nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,mindelt,uuY(:,:,:,2:Nspec))
      IF (jiter.eq.1) uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1)   &
-                      =uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),2)*Ru*(1.0/MW_in(1)-1.0_pr/MW_in(2))+Ru/MW_in(2) !R
+                      =uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),2)*(1.0/MW_in(1)-1.0_pr/MW_in(2))+1.0_pr/MW_in(2) !R
   ELSEIF (initmeth.eq.2) THEN
      CALL randspecf(Nxyz_init,Lxyz_init,KMAX,jiter,u(:,nden),nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,mindelt,uuY(:,:,:,2:Nspec))
      IF (jiter.gt.0 .OR. j_lev.le.J_IC) u(:,nden)=u(:,nden)*(MW_in(1)-MW_in(2))+MW_in(2)
@@ -3685,14 +3685,14 @@ CONTAINS
   ELSEIF (initmeth.eq.4) THEN
      CALL randspecf(Nxyz_init,Lxyz_init,KMAX,jiter,u(:,nspc(1)),nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,mindelt,uuY(:,:,:,2:Nspec))
      IF (jiter.eq.1) uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1)   &
-                      =Ru/(MW_in(2)-uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),2)*(MW_in(2)-MW_in(1))) !R
+                      =1.0_pr/(MW_in(2)-uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),2)*(MW_in(2)-MW_in(1))) !R
   ELSEIF (initmeth.eq.5) THEN
      CALL randspecf(Nxyz_init,Lxyz_init,KMAX,jiter,u(:,nspc(1)),nlocal,Nspec-1,alph,mpow,endDiffT,tsteps,mindelt,uuY(:,:,:,2:Nspec))
      IF (jiter.eq.1) uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1)   &
-                      =Ru/(MW_in(2)-uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),2)*(MW_in(2)-MW_in(1))) !R
+                      =1.0_pr/(MW_in(2)-uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),2)*(MW_in(2)-MW_in(1))) !R
      IF (jiter.eq.1) Rbar=SUM(1.0_pr/uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1))/Nxyz_init(1)/Nxyz_init(2)/Nxyz_init(3)  !<1/R>
      IF (jiter.eq.1) uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1)=rhobar/uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1)/Rbar  !rho 
-     IF (jiter.gt.0 .OR. j_lev.le.J_IC) u(:,nden)=rhobar/(Ru/(MW_in(2)-u(:,nspc(1))*(MW_in(2)-MW_in(1))))/Rbar  !rho
+     IF (jiter.gt.0 .OR. j_lev.le.J_IC) u(:,nden)=rhobar/(1.0_pr/(MW_in(2)-u(:,nspc(1))*(MW_in(2)-MW_in(1))))/Rbar  !rho
      DO i=1,Nspec-1
         IF (jiter.eq.1) uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1+i)=1.0_pr/&
                          (1.0_pr-MW_in(2)/MW_in(1)*(1.0_pr-1.0_pr/uuY(1:Nxyz_init(1),1:Nxyz_init(2),1:Nxyz_init(3),1+i))) !Y
@@ -3709,7 +3709,7 @@ CONTAINS
 
   gamm0=SUM(gamm(1:Nspec))/REAL(Nspec,pr)
   pbar=KE/Ma**2/gamm0*rhobar
-  Tconst=pbar/rhobar/Ru/(SUM(1.0_pr/MW_in(1:Nspec))/REAL(Nspec,pr))
+  Tconst=pbar/rhobar/(SUM(1.0_pr/MW_in(1:Nspec))/REAL(Nspec,pr))
 
   PRINT *, 'pbar=', pbar
   PRINT *, 'Tbar=', Tconst
@@ -3771,7 +3771,7 @@ CONTAINS
      IF (iter.gt.0 .OR. j_lev.le.J_IC) THEN
         DO i=1,nlocal
            cp=u(i,nspc(1))/u(i,nden)*(cp_in(1)-cp_in(2))+cp_in(2)
-           R=u(i,nspc(1))/u(i,nden)*Ru*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+Ru/MW_in(2)
+           R=u(i,nspc(1))/u(i,nden)*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+1.0_pr/MW_in(2)
            IF (initmeth.ne.5) u(i,nprs) = u(i,nden)*R*Tconst  
            u(i,neng) = u(i,nprs)*(cp/R-1.0_pr)+0.5_pr*SUM(u(i,nvel(1):nvel(dim))**2)/u(i,nden)
            ! Save pressure at initial condition
@@ -3884,10 +3884,10 @@ CONTAINS
     DO nstp=1,ng
        curY=(1.0_pr-SUM(v(nstp,dim+2:dim+Nspec)))
        cp = curY*cp_in(Nspec)
-       R = Ru*curY/MW_in(Nspec)
+       R = curY/MW_in(Nspec)
        DO l=1,Nspec-1
           cp = cp + v(nstp,dim+1+l)*cp_in(l)
-          R = R + Ru*v(nstp,dim+1+l)/MW_in(l)
+          R = R + v(nstp,dim+1+l)/MW_in(l)
        END DO
        p(nstp) = (u_integrated(nstp,neng)-0.5_pr*SUM(u_integrated(nstp,nvel(1):nvel(dim))**2)/u_integrated(nstp,nden))/(cp/R-1.0_pr)! pressure
        v(nstp,dim+1) = p(nstp)/R/u_integrated(nstp,nden)!Temperature
@@ -4018,13 +4018,13 @@ CONTAINS
        curY_prev=SUM(v_prev(nstp,dim+2:dim+Nspec))
        cp = -curY*cp_in(Nspec)
        cp_prev = (1.0_pr-curY_prev)*cp_in(Nspec)
-       R_prev = Ru*(1.0_pr-curY_prev)/MW_in(Nspec) !gas constant
-       R = -Ru*curY/MW_in(Nspec)
+       R_prev = (1.0_pr-curY_prev)/MW_in(Nspec) !gas constant
+       R = -curY/MW_in(Nspec)
        DO l=1,Nspec-1
           cp=cp+v(nstp,dim+1+l)*cp_in(l)
           cp_prev=cp_prev+v_prev(nstp,dim+1+l)*cp_in(l)
-          R_prev = R_prev + Ru*v_prev(nstp,dim+1+l)/MW_in(l) !gas constant
-          R = R + Ru*v(nstp,dim+1+l)/MW_in(l)
+          R_prev = R_prev + v_prev(nstp,dim+1+l)/MW_in(l) !gas constant
+          R = R + v(nstp,dim+1+l)/MW_in(l)
        END DO
        p_prev(nstp) = (u_prev(nstp,neng)-0.5_pr*SUM(u_prev(nstp,nvel(1):nvel(dim))**2)/u_prev(nstp,nden))/(cp_prev/R_prev-1.0_pr)! pressure
        p(nstp) = (u_prev(nstp,neng)-0.5_pr*SUM(u_prev(nstp,nvel(1):nvel(dim))**2)/u_prev(nstp,nden))*(cp_prev*R-cp*R_prev)/(cp_prev-R_prev)**2+&
@@ -4211,10 +4211,10 @@ CONTAINS
        DO nstp=1,ng
           curY_prev = (1.0_pr-SUM(v_prev(nstp,1:Nspec-1)))
           cp_prev = curY_prev*cp_in(Nspec) !specific heat
-          R_prev  = Ru*curY_prev/MW_in(Nspec) !gas constant
+          R_prev  = curY_prev/MW_in(Nspec) !gas constant
           DO ll=1,Nspec-1
              cp_prev = cp_prev + v_prev(nstp,ll)*cp_in(ll) !specific heat
-             R_prev =  R_prev + v_prev(nstp,ll)*Ru/MW_in(ll) !gas constant
+             R_prev =  R_prev + v_prev(nstp,ll)/MW_in(ll) !gas constant
           END DO
           F(nstp,nvel(j),j) = F(nstp,nvel(j),j) + u_prev(nstp,nvel(j))/u_prev(nstp,nden)*(1.0_pr-R_prev/(cp_prev-R_prev)) 
                                        ! REPLACED...+ u_prev(nstp,j+1)/u_prev(nstp,1) - u_prev(nstp,j+1)/u_prev(nstp,1)/(cp_prev/R_prev-1.0_pr) 
@@ -4235,11 +4235,11 @@ CONTAINS
              curY_prev = (1.0_pr-SUM(v_prev(nstp,1:Nspec-1)))
              cp_prev = curY_prev*cp_in(Nspec) 
              bD_prev = curY_prev*bD_in(Nspec) !diffusivity
-             R_prev  = Ru*curY_prev/MW_in(Nspec) !gas constant
+             R_prev  = curY_prev/MW_in(Nspec) !gas constant
              DO ll=1,Nspec-1
                 cp_prev = cp_prev + v_prev(nstp,ll)*cp_in(ll) 
                 bD_prev = bD_prev + v_prev(nstp,ll)*bD_in(ll) !diffusivity
-                R_prev =  R_prev + v_prev(nstp,ll)*Ru/MW_in(ll) !diffusivity
+                R_prev =  R_prev + v_prev(nstp,ll)/MW_in(ll) !diffusivity
              END DO
              DO l=1,Nspec-1
                 F(nstp,neng,j) =  F(nstp,neng,j) - bD_prev/Re/Sc*du(l,nstp,j)*(cp_in(l)/(cp_prev-R_prev))   !G
@@ -4279,11 +4279,11 @@ CONTAINS
                    curY_prev = (1.0_pr-SUM(v_prev(nstp,1:Nspec-1)))
                    kk_prev = curY_prev*kk_in(Nspec) 
                    cp_prev = curY_prev*cp_in(Nspec) 
-                   R_prev  = Ru*curY_prev/MW_in(Nspec) !gas constant
+                   R_prev  = curY_prev/MW_in(Nspec) !gas constant
                    DO ll=1,Nspec-1
                       kk_prev = kk_prev + v_prev(nstp,ll)*kk_in(ll)
                       cp_prev = cp_prev + v_prev(nstp,ll)*cp_in(ll) 
-                      R_prev =  R_prev + v_prev(nstp,ll)*Ru/MW_in(ll) 
+                      R_prev =  R_prev + v_prev(nstp,ll)/MW_in(ll) 
                   END DO
                   user_Drhs_diag(shift+nstp) = user_Drhs_diag(shift+nstp) + kk_prev/Re/Pra/u_prev(nstp,nden)/(cp_prev-R_prev)*d2u_diag(nstp,j)   !F
                 END DO
@@ -4491,7 +4491,6 @@ CONTAINS
     call input_real_vector ('gamm',gamm(1:Nspec),Nspec,'stop',' gamm: cp/(cp-R)')
     call input_real ('rhobar',rhobar,'stop',' rhobar: mean density')
     call input_real ('KErand',KErand,'stop',' KErand: Kinetic Energy from random velocity')
-    call input_real ('Ru',Ru,'stop',' Ru: Univ. Gas Const')
     call input_real ('miin',miin,'stop',' miin: initial Mi values')
     call input_real ('peakchange',peakchange,'stop',' peakchange: how far offset to put peaks')
     call input_real ('DIFFthresh',DIFFthresh,'stop',' DIFFthresh: do diffusion until thresh from peak')
@@ -4593,7 +4592,7 @@ CONTAINS
     bD_in(:) = 1.0_pr
     MW_in(1) = 1.0_pr+At
     MW_in(2) = 1.0_pr-At
-    cp_in(:) = Ru/MW_in(:)*gamm(:)/(gamm(:)-1.0_pr)
+    cp_in(:) = 1.0_pr/MW_in(:)*gamm(:)/(gamm(:)-1.0_pr)
 
     IF (dozeroord) THEN
        KE=1.0e-10_pr
@@ -4622,10 +4621,10 @@ CONTAINS
        R=0.0_pr
        DO l=1,Nspec-1
           cp = cp+u(i,nspc(l))/u(i,nden)*cp_in(l) !specific heat
-          R = R+Ru*u(i,nspc(l))/u(i,nden)/MW_in(l) !gas constant
+          R = R+u(i,nspc(l))/u(i,nden)/MW_in(l) !gas constant
        END DO
        cp = cp + (1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1))/u(i,nden)))*cp_in(Nspec)
-       R = R + (1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1))/u(i,nden)))*Ru/MW_in(Nspec)
+       R = R + (1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1))/u(i,nden)))/MW_in(Nspec)
       
        u(i,nprs) = (u(i,neng)-0.5_pr*SUM(u(i,nvel(1):nvel(dim))**2)/u(i,nden))/(cp/R-1.0_pr)! pressure
     END DO
@@ -4788,7 +4787,7 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
      myY(Nspec)=1.0_pr-SUM(myY(1:Nspec-1))
      DO l=1,Nspec
         cp = cp + myY(l)*cp_in(l)
-        R = R + Ru*myY(l)/MW_in(l)
+        R = R + myY(l)/MW_in(l)
      END DO
      gam = cp/(cp-R)
      c(nstp) = SQRT(gam*(gam-1)*(ulocal(nstp,neng)-0.5_pr*SUM(ulocal(nstp,nvel(1):nvel(dim))**2)/ulocal(nstp,nden))/ulocal(nstp,nden))! spd of snd = sqrt(gamma p/rho)

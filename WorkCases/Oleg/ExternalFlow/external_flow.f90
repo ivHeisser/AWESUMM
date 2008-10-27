@@ -40,7 +40,7 @@ MODULE user_case
 
   REAL(pr) :: Re, R_obst
   INTEGER  :: Nplate
-  REAL(pr) :: Dplate
+  REAL(pr) :: Dplate, chord
   REAL(pr), DIMENSION(:), ALLOCATABLE :: Lplate, Qplate, Qplate_cum
   REAL(pr), DIMENSION(:,:), ALLOCATABLE :: Xplate
   REAL (pr), DIMENSION(:,:), ALLOCATABLE :: e_tau, e_n
@@ -227,7 +227,7 @@ CONTAINS
   SUBROUTINE  user_read_input()
  	USE share_consts
 	IMPLICIT NONE
-
+    INTEGER:: i
 
   call input_real ('Re',Re,'stop', &
        ' Re: Reynolds number')
@@ -266,6 +266,11 @@ CONTAINS
   Lplate = 1.0_pr
   call input_real_vector ('Lplate',Lplate(:),Nplate,'default', &
          '  Length of each plate segment')
+
+  chord = Dplate 
+  DO i = 1, Nplate
+     chord = chord + Lplate(i)
+  END DO
 
   Qplate = 0.0_pr
   pi = 2.0_pr*ASIN(1.0_pr)
@@ -313,7 +318,7 @@ CONTAINS
     INTEGER :: i,ie !TEST
 
     INTEGER, DIMENSION(1) :: SEED
-    REAL (pr) ::   Uprime=1.0e-3_pr
+    REAL (pr) ::   Uprime=0.0e-3_pr
     REAL (pr) ::   Umean,U2mean
 
 	!add or overtise teh values in the fileds
@@ -332,7 +337,7 @@ CONTAINS
        DO ie = 1,dim
           DO i=1,nwlt
              CALL RANDOM_NUMBER(u(i,ie))
-			 !u(i,ie) = 0.1_pr*(-1.0_pr)**(i) ! to test if wrk and tree are identical, deterministic IC
+			 !u(i,ie) = 0.01_pr*(-1.0_pr)**(i) ! to test if wrk and tree are identical, deterministic IC
           END DO
           Umean = SUM(u(:,ie)*dA)/sumdA 
           u(:,ie) = u(:,ie) - Umean
@@ -937,12 +942,16 @@ CONTAINS
     !USER may define additional statistics ouutput here.
 
     WRITE(*,'(" ")')
-    WRITE(*,'("****************** Turbulence Statistics on the Fly *******************")')
+    WRITE(*,'("****************** Statistics on the Fly *******************")')
 
     IF (imask_obstacle) THEN !--Calculate force
        CALL user_cal_force (u(:,1:dim), nwlt, t, force, drag, lift)
-       WRITE (6,'("Drag = ", es9.2, 1x, "Lift = ", es9.2)') drag, lift
+       WRITE (6,'(" Drag = ", es9.2, 1x, "Lift = ", es9.2)') drag, lift
        OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='old', POSITION='append')
+       IF( startup_flag == 0 ) THEN
+          WRITE(UNIT=UNIT_USER_STATS,ADVANCE='YES', FMT='( a )' ) &
+               '%Time            Drag            Lift    '
+       END IF
        WRITE (UNIT_USER_STATS,'(3(es15.8,1x))') t, drag, lift
        CLOSE (UNIT=UNIT_USER_STATS)
     END IF
@@ -968,9 +977,9 @@ CONTAINS
     REAL (pr) :: tmp1, tmp2, tmp3
 
     IF(dim == 3) THEN
-       A = 0.25_pr*pi * Dplate**2
+       A = chord * (xyzlimits(2,dim)-xyzlimits(1,dim))
     ELSE IF(dim == 2) THEN
-       A = Dplate
+       A = chord
     ELSE
        A = 1.0_pr
     END IF

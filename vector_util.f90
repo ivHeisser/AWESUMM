@@ -138,6 +138,7 @@ END FUNCTION cross_prod
 ! smon(:) == ||S||
 SUBROUTINE Sij( u, nlocal, s, smod, traceless) 
   USE precision
+  USE parallel
   IMPLICIT NONE
   INTEGER,    INTENT (IN) :: nlocal
   REAL (pr), DIMENSION (1:nlocal,1:dim) , INTENT (IN) :: u
@@ -149,6 +150,7 @@ SUBROUTINE Sij( u, nlocal, s, smod, traceless)
 
   INTEGER, PARAMETER :: meth=1 ! used meth=1 to match calc_vort()
   INTEGER :: i,j,k, idim, nS
+  REAL(pr) :: tmp1, tmp2
   
 
   ! dui/dxj
@@ -176,19 +178,29 @@ SUBROUTINE Sij( u, nlocal, s, smod, traceless)
 
   Smod =  SQRT( 2.0_pr*SUM( s(:,1:dim)**2, DIM=2) + &
                 4.0_pr*SUM( s(:,dim+1:nS)**2, DIM=2) )
- 
+  
   !debug
   IF( BTEST(debug_level,1) ) THEN
-    WRITE(*,'(A)') "  "
-    WRITE(*,'(A)') "Debug In Sij()" 
-    DO i=1,nS
-      WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(sij) = ", MINVAL(s(:,i)),MAXVAL(s(:,i))
-    END DO
-    WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(Smod) = ", MINVAL(Smod(:)),MAXVAL(Smod(:))
-    WRITE(*,'(A)') "END Debug In Sij()"
-    WRITE(*,'(A)') "  "
-  ENDIF
-
+     IF (par_rank.EQ.0) THEN
+        WRITE(*,'(A)') "  "
+        WRITE(*,'(A)') "Debug In Sij()" 
+     END IF
+     DO i=1,nS
+        tmp1 = MINVAL(s(:,i)); tmp2 = MAXVAL(s(:,i))
+        CALL parallel_global_sum (REALMINVAL=tmp1)
+        CALL parallel_global_sum (REALMAXVAL=tmp2)
+        IF (par_rank.EQ.0) WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(sij) = ", tmp1, tmp2
+     END DO
+     tmp1 = MINVAL(Smod(:)); tmp2 = MAXVAL(Smod(:))
+     CALL parallel_global_sum (REALMINVAL=tmp1)
+     CALL parallel_global_sum (REALMAXVAL=tmp2)
+     IF (par_rank.EQ.0) THEN
+        WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(Smod) = ", tmp1, tmp2
+        WRITE(*,'(A)') "END Debug In Sij()"
+        WRITE(*,'(A)') "  "
+     END IF
+  END IF
+  
 END SUBROUTINE Sij
 
 
@@ -203,6 +215,7 @@ END SUBROUTINE Sij
 ! Wmod(:) == ||W||
 SUBROUTINE Wij( u, nlocal, W, Wmod) 
   USE precision
+  USE parallel
   IMPLICIT NONE
   INTEGER,    INTENT (IN) :: nlocal
   REAL (pr), DIMENSION (1:nlocal,1:dim) , INTENT (IN) :: u
@@ -211,6 +224,7 @@ SUBROUTINE Wij( u, nlocal, W, Wmod)
 
   INTEGER, PARAMETER :: meth=1 ! used meth=1 to match calc_vort()
   INTEGER :: i
+  REAL(pr) :: tmp1, tmp2
   
 
   w = curl ( u , nlocal, j_lev, meth)
@@ -222,16 +236,23 @@ SUBROUTINE Wij( u, nlocal, W, Wmod)
  
   !debug
   IF( BTEST(debug_level,1) ) THEN
-    WRITE(*,'(A)') "  "
-    WRITE(*,'(A)') "Debug In Wij()" 
-    DO i=1,dim
-      WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(Wij) = ", MINVAL(W(:,i)),MAXVAL(W(:,i))
-    END DO
-    WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(Wmod) = ", MINVAL(Wmod(:)),MAXVAL(Wmod(:))
-    WRITE(*,'(A)') "END Debug In Wij()"
-    WRITE(*,'(A)') "  "
-  ENDIF
-
+     IF (par_rank.EQ.0) THEN
+        WRITE(*,'(A)') "  "
+        WRITE(*,'(A)') "Debug In Wij()" 
+     END IF
+     DO i=1,dim
+        tmp1 = MINVAL(W(:,i)); tmp2 = MAXVAL(W(:,i))
+        CALL parallel_global_sum (REALMINVAL=tmp1)
+        CALL parallel_global_sum (REALMAXVAL=tmp2)
+        IF (par_rank.EQ.0) WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(Wij) = ", tmp1, tmp2
+     END DO
+     IF (par_rank.EQ.0) THEN
+        WRITE(*,'(A,2(e15.7,1x))') "MINMAXVAL(Wmod) = ", MINVAL(Wmod(:)),MAXVAL(Wmod(:))
+        WRITE(*,'(A)') "END Debug In Wij()"
+        WRITE(*,'(A)') "  "
+     END IF
+  END IF
+  
 END SUBROUTINE Wij
 
 END MODULE vector_util_mod

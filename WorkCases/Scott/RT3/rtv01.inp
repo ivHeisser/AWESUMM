@@ -130,7 +130,6 @@ gamm = 1.4000000e+00, 1.4000000e+00
 rhobar = 1.0000000e+00
 KE = 5.0000000e-01 
 
-Ru = 1.0000000e+00       # Ru: universal gas constant
 Tconst = 1.0000000e+00   # Tconst: constant value for Temperature
 Ptop = 1.000000e+00      # Ptop: initial top wall pressure
 
@@ -167,7 +166,7 @@ doicdiff = F        # doicdiff: T to diffuse IC, F to use TANH
 icdelta = 1.00000e-02  #icdelta: delta to be used in IC inside TANH
 icerfdelta = 5.00000e-02  #icerfdelta: delta to be used in IC inside DERF
 useLinsolve = F    # useLinsolve: T to use my_hydropress in IC, F to use analytic approximation
-usetanh = T   # usetanh: T to use tanh for interface in IC, F to use erf
+usetanh = F   # usetanh: T to use tanh for interface in IC, F to use erf
 mytol = 1.000000e-08  # mytol: tolerance used in my PDEs solved with Linsolve
 
 
@@ -187,4 +186,4 @@ ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filte
 debug_level = 0     # not sure what values mean, but 0 displays minimum
 debug_force_wrk_wlt_order = F    # this ensures that tree and wrk are same, only set T for debug purposes 
 
-domain_split = 1,1,1  # flag to allow domain splitting in the given directions (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
+domain_split = 1,0,0  # flag to allow domain splitting in the given directions (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)

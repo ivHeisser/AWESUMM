@@ -27,7 +27,7 @@ MODULE user_case
   REAL (pr), ALLOCATABLE, DIMENSION (:) ::  mu_in, kk_in, cp_in, MW_in, gamm  
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: bD_in, gr_in
   INTEGER n_var_pressure  ! start of pressure in u array
-  REAL (pr) :: Re, Pra, Sc, Fr, Ru, At, rhobar, KE, MINeta, MAXeta,alphcoef,deletarat,myrat,icdelta,icerfdelta
+  REAL (pr) :: Re, Pra, Sc, Fr, At, rhobar, KE, MINeta, MAXeta,alphcoef,deletarat,myrat,icdelta,icerfdelta
   INTEGER :: Nspec, initmeth, rndsd1, rndsd2, ReEtaIters, ReMeth
   INTEGER :: nden, neng, nprs
   INTEGER, ALLOCATABLE :: nvel(:),nspc(:) 
@@ -302,10 +302,10 @@ CONTAINS
      u(:,nvel(1)) = 0.0_pr
      u(:,nvel(2)) = 0.0_pr
      DO i=1,Nspec-1
-        u(:,nvel(1)) = u(:,nvel(1)) + Ru*u(:,nspc(i))/MW_in(i)
+        u(:,nvel(1)) = u(:,nvel(1)) + u(:,nspc(i))/MW_in(i)
         u(:,nvel(2)) = u(:,nvel(2)) + u(:,nspc(i))*cp_in(i)
      END DO
-     u(:,nvel(1)) = u(:,nvel(1)) + Ru*(1.0_pr-SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2))/MW_in(Nspec)  !R
+     u(:,nvel(1)) = u(:,nvel(1)) + (1.0_pr-SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2))/MW_in(Nspec)  !R
      u(:,nvel(2)) = u(:,nvel(2)) + (1.0_pr-SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2))*cp_in(Nspec)  !cp
 
      Ytop=1.0_pr/(1.0_pr-MW_in(2)/MW_in(1)*(1.0_pr-1.0_pr/(1.0_pr-peakchange)))   !MAXVAL(u(:,dim+3))
@@ -314,9 +314,9 @@ CONTAINS
      cptop = Ytop*(cp_in(1)-cp_in(2))+cp_in(2)
      cpbot = Ybot*(cp_in(1)-cp_in(2))+cp_in(2)
      cpnot = Ynot*(cp_in(1)-cp_in(2))+cp_in(2)
-     Rtop = Ru*(Ytop*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+1.0_pr/MW_in(2))
-     Rbot = Ru*(Ybot*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+1.0_pr/MW_in(2))
-     Rnot = Ru*(Ynot*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+1.0_pr/MW_in(2))
+     Rtop = (Ytop*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+1.0_pr/MW_in(2))
+     Rbot = (Ybot*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+1.0_pr/MW_in(2))
+     Rnot = (Ynot*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+1.0_pr/MW_in(2))
      Pnot = rhobar*Tconst*Rnot
      Ptop = Pnot*DEXP(-gr_in(Nspec+1)/Rtop/Tconst/Fr**2*Lxyz(2)/2.0_pr) !so that [rho*R]_middle = rhobar*Rnot
      PRINT *, '::::::::::::::::::::::::In IC, boundary values::::::::::::::::::::::::'
@@ -349,7 +349,7 @@ CONTAINS
               END DO
               mygr=mygr+gr_in(2*Nspec)*(1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1))))
               u(i,nden)=Pnot/Tconst/u(i,nvel(1))*      &
-                 DEXP(-mygr/Fr**2/Tconst*(zdiff+At*(1.0_pr-2.0_pr*peakchange)*(zdiff/icerfdelta*DERF(zdiff/icerfdelta)+(DEXP(-(zdiff/icerfdelta)**2)-1.0_pr)/SQRT(pi))))
+                 DEXP(-mygr/Fr**2/Tconst*(zdiff+At*(1.0_pr-2.0_pr*peakchange)*(zdiff*DERF(zdiff/icerfdelta)+(DEXP(-(zdiff/icerfdelta)**2)-1.0_pr)*icerfdelta/SQRT(pi))))
            END DO
         END IF 
      END IF 
@@ -377,9 +377,9 @@ CONTAINS
      cptop = Ytop*(cp_in(1)-cp_in(2))+cp_in(2)
      cpbot = Ybot*(cp_in(1)-cp_in(2))+cp_in(2)
      cpnot = Ynot*(cp_in(1)-cp_in(2))+cp_in(2)
-     Rtop = Ru*(Ytop*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+1.0_pr/MW_in(2))
-     Rbot = Ru*(Ybot*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+1.0_pr/MW_in(2))
-     Rnot = Ru*(Ynot*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+1.0_pr/MW_in(2))
+     Rtop = (Ytop*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+1.0_pr/MW_in(2))
+     Rbot = (Ybot*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+1.0_pr/MW_in(2))
+     Rnot = (Ynot*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+1.0_pr/MW_in(2))
      Pnot = rhobar*Tconst*Rnot
      Ptop = Pnot*DEXP(-gr_in(Nspec+1)/Rtop/Tconst/Fr**2*Lxyz(2)/2.0_pr) 
      PRINT *, '::::::::::::::::::::::::In IC, boundary values::::::::::::::::::::::::'
@@ -407,10 +407,10 @@ CONTAINS
     myrho = 0.0_pr
     myg   = 0.0_pr
     DO i=1,Nspec-1
-       myrho = myrho + Ru*myY(:,i)/MW_in(i)
+       myrho = myrho + myY(:,i)/MW_in(i)
        myg   = myg   + gr_in(Nspec+i)*myY(:,i)
     END DO
-    myrho = myrho + Ru*(1.0_pr-SUM(myY(:,:),DIM=2))/MW_in(Nspec)  !R
+    myrho = myrho + (1.0_pr-SUM(myY(:,:),DIM=2))/MW_in(Nspec)  !R
     myg   = myg   + (1.0_pr-SUM(myY(:,:),DIM=2))*gr_in(2*Nspec)  !g in y-direction
     f = myrhs_hydropress(myrho,myg,nlocal,1,j_lev)
     clip = 0
@@ -804,10 +804,10 @@ CONTAINS
     DO nstp=1,ng
        curY=(1.0_pr-SUM(v(nstp,dim+2:dim+Nspec)))
        cp = curY*cp_in(Nspec)
-       R = Ru*curY/MW_in(Nspec)
+       R = curY/MW_in(Nspec)
        DO l=1,Nspec-1
           cp = cp + v(nstp,dim+1+l)*cp_in(l)
-          R = R + Ru*v(nstp,dim+1+l)/MW_in(l)
+          R = R + v(nstp,dim+1+l)/MW_in(l)
        END DO
        p(nstp) = (u_integrated(nstp,neng)-0.5_pr*SUM(u_integrated(nstp,nvel(1):nvel(dim))**2)/u_integrated(nstp,nden))/(cp/R-1.0_pr)! pressure
        v(nstp,dim+1) = p(nstp)/R/u_integrated(nstp,nden)!Temperature
@@ -938,13 +938,13 @@ CONTAINS
        curY_prev=SUM(v_prev(nstp,dim+2:dim+Nspec))
        cp = -curY*cp_in(Nspec)
        cp_prev = (1.0_pr-curY_prev)*cp_in(Nspec)
-       R_prev = Ru*(1.0_pr-curY_prev)/MW_in(Nspec) !gas constant
-       R = -Ru*curY/MW_in(Nspec)
+       R_prev = (1.0_pr-curY_prev)/MW_in(Nspec) !gas constant
+       R = -curY/MW_in(Nspec)
        DO l=1,Nspec-1
           cp=cp+v(nstp,dim+1+l)*cp_in(l)
           cp_prev=cp_prev+v_prev(nstp,dim+1+l)*cp_in(l)
-          R_prev = R_prev + Ru*v_prev(nstp,dim+1+l)/MW_in(l) !gas constant
-          R = R + Ru*v(nstp,dim+1+l)/MW_in(l)
+          R_prev = R_prev + v_prev(nstp,dim+1+l)/MW_in(l) !gas constant
+          R = R + v(nstp,dim+1+l)/MW_in(l)
        END DO
        p_prev(nstp) = (u_prev(nstp,neng)-0.5_pr*SUM(u_prev(nstp,nvel(1):nvel(dim))**2)/u_prev(nstp,nden))/(cp_prev/R_prev-1.0_pr)! pressure
        p(nstp) = (u_prev(nstp,neng)-0.5_pr*SUM(u_prev(nstp,nvel(1):nvel(dim))**2)/u_prev(nstp,nden))*(cp_prev*R-cp*R_prev)/(cp_prev-R_prev)**2+&
@@ -1132,10 +1132,10 @@ CONTAINS
        DO nstp=1,ng
           curY_prev = (1.0_pr-SUM(v_prev(nstp,1:Nspec-1)))
           cp_prev = curY_prev*cp_in(Nspec) !specific heat
-          R_prev  = Ru*curY_prev/MW_in(Nspec) !gas constant
+          R_prev  = curY_prev/MW_in(Nspec) !gas constant
           DO ll=1,Nspec-1
              cp_prev = cp_prev + v_prev(nstp,ll)*cp_in(ll) !specific heat
-             R_prev =  R_prev + v_prev(nstp,ll)*Ru/MW_in(ll) !gas constant
+             R_prev =  R_prev + v_prev(nstp,ll)/MW_in(ll) !gas constant
           END DO
           F(nstp,nvel(j),j) = F(nstp,nvel(j),j) + u_prev(nstp,nvel(j))/u_prev(nstp,nden)*(1.0_pr-R_prev/(cp_prev-R_prev)) 
                                        ! REPLACED...+ u_prev(nstp,j+1)/u_prev(nstp,1) - u_prev(nstp,j+1)/u_prev(nstp,1)/(cp_prev/R_prev-1.0_pr) 
@@ -1156,11 +1156,11 @@ CONTAINS
              curY_prev = (1.0_pr-SUM(v_prev(nstp,1:Nspec-1)))
              cp_prev = curY_prev*cp_in(Nspec) 
              bD_prev = curY_prev*bD_in(Nspec) !diffusivity
-             R_prev  = Ru*curY_prev/MW_in(Nspec) !gas constant
+             R_prev  = curY_prev/MW_in(Nspec) !gas constant
              DO ll=1,Nspec-1
                 cp_prev = cp_prev + v_prev(nstp,ll)*cp_in(ll) 
                 bD_prev = bD_prev + v_prev(nstp,ll)*bD_in(ll) !diffusivity
-                R_prev =  R_prev + v_prev(nstp,ll)*Ru/MW_in(ll) !diffusivity
+                R_prev =  R_prev + v_prev(nstp,ll)/MW_in(ll) !diffusivity
              END DO
              DO l=1,Nspec-1
                 F(nstp,neng,j) =  F(nstp,neng,j) - bD_prev/Re/Sc*du(l,nstp,j)*(cp_in(l)/(cp_prev-R_prev))   !G
@@ -1200,11 +1200,11 @@ CONTAINS
                    curY_prev = (1.0_pr-SUM(v_prev(nstp,1:Nspec-1)))
                    kk_prev = curY_prev*kk_in(Nspec) 
                    cp_prev = curY_prev*cp_in(Nspec) 
-                   R_prev  = Ru*curY_prev/MW_in(Nspec) !gas constant
+                   R_prev  = curY_prev/MW_in(Nspec) !gas constant
                    DO ll=1,Nspec-1
                       kk_prev = kk_prev + v_prev(nstp,ll)*kk_in(ll)
                       cp_prev = cp_prev + v_prev(nstp,ll)*cp_in(ll) 
-                      R_prev =  R_prev + v_prev(nstp,ll)*Ru/MW_in(ll) 
+                      R_prev =  R_prev + v_prev(nstp,ll)/MW_in(ll) 
                   END DO
                   user_Drhs_diag(shift+nstp) = user_Drhs_diag(shift+nstp) + kk_prev/Re/Pra/u_prev(nstp,nden)/(cp_prev-R_prev)*d2u_diag(nstp,j)   !F
                 END DO
@@ -1417,7 +1417,6 @@ CONTAINS
     call input_real_vector ('gamm',gamm(1:Nspec),Nspec,'stop',' gamm: cp/(cp-R)')
     call input_real ('rhobar',rhobar,'stop',' rhobar: mean density')
     call input_real ('KE',KE,'stop',' KE: Kinetic Energy')
-    call input_real ('Ru',Ru,'stop',' Ru: Univ. Gas Const')
     call input_real ('miin',miin,'stop',' miin: initial Mi values')
     call input_real ('peakchange',peakchange,'stop',' peakchange: how far offset to put peaks')
     call input_real ('DIFFthresh',DIFFthresh,'stop',' DIFFthresh: do diffusion until thresh from peak')
@@ -1522,7 +1521,7 @@ CONTAINS
     bD_in(:) = 1.0_pr
     MW_in(1) = 1.0_pr+At
     MW_in(2) = 1.0_pr-At
-    cp_in(:) = Ru/MW_in(:)*gamm(:)/(gamm(:)-1.0_pr)
+    cp_in(:) = 1.0_pr/MW_in(:)*gamm(:)/(gamm(:)-1.0_pr)
 
   END SUBROUTINE user_read_input
 
@@ -1545,10 +1544,10 @@ CONTAINS
        R=0.0_pr
        DO l=1,Nspec-1
           cp = cp+u(i,nspc(l))/u(i,nden)*cp_in(l) !specific heat
-          R = R+Ru*u(i,nspc(l))/u(i,nden)/MW_in(l) !gas constant
+          R  = R +u(i,nspc(l))/u(i,nden)/MW_in(l) !gas constant
        END DO
        cp = cp + (1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1))/u(i,nden)))*cp_in(Nspec)
-       R = R + (1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1))/u(i,nden)))*Ru/MW_in(Nspec)
+       R = R + (1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1))/u(i,nden)))/MW_in(Nspec)
       
        u(i,nprs) = (u(i,neng)-0.5_pr*SUM(u(i,nvel(1):nvel(dim))**2)/u(i,nden))/(cp/R-1.0_pr)! pressure
     END DO
@@ -1711,7 +1710,7 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
      myY(Nspec)=1.0_pr-SUM(myY(1:Nspec-1))
      DO l=1,Nspec
         cp = cp + myY(l)*cp_in(l)
-        R = R + Ru*myY(l)/MW_in(l)
+        R = R + myY(l)/MW_in(l)
      END DO
      gam = cp/(cp-R)
      c(nstp) = SQRT(gam*(gam-1)*(ulocal(nstp,neng)-0.5_pr*SUM(ulocal(nstp,nvel(1):nvel(dim))**2)/ulocal(nstp,nden))/ulocal(nstp,nden))! spd of snd = sqrt(gamma p/rho)

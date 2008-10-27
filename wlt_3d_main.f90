@@ -105,8 +105,8 @@ PROGRAM wavelet_transform
 
   REAL, PARAMETER :: marge=1e-3_pr
   REAL (pr) :: sumUU(1:3) !debugging only
-
-  REAL  (pr) :: tmp ! TEST ONLY
+  
+  REAL  (pr) :: tmp1, tmp2 ! parallel debug info
 !!$  CHARACTER (LEN=64) :: Nom_fichier
   CHARACTER (10)             :: name
 
@@ -361,10 +361,13 @@ PROGRAM wavelet_transform
      CALL user_stats(u, j_mn, flag)
 
      !debug
-     PRINT *,'Field var stats, After user_initial_conditions'
+     IF (par_rank.EQ.0) PRINT *,'Field var stats, After user_initial_conditions'
      DO i=1,n_var
-        WRITE(*,'(" MINMAX(u_i) ", A, 2(es22.15,1X) )' ) u_variable_names(i), MINVAL(u(:,i)),MAXVAL(u(:,i))
-        WRITE(*,'(" ")' )
+        tmp1 = MINVAL(u(:,i)); tmp2 = MAXVAL(u(:,i))
+        CALL parallel_global_sum( REALMINVAL=tmp1 )
+        CALL parallel_global_sum( REALMAXVAL=tmp2 )
+        IF (par_rank.EQ.0) WRITE(*,'(" MINMAX(u_i) ", A, 2(es22.15,1X) )' ) u_variable_names(i), tmp1, tmp2
+        IF (par_rank.EQ.0) WRITE(*,'(" ")' )
      END DO
      !end debug 
 
@@ -434,14 +437,17 @@ PROGRAM wavelet_transform
           adj_type, scl ,new_grid)
 
 
-     PRINT *,'Field var stats, After grid adaptation. (Interpolation to new grid)'
-     PRINT *, 'nwlt=',nwlt
+     IF (par_rank.EQ.0) PRINT *,'Field var stats, After grid adaptation. (Interpolation to new grid)'
+     IF (par_rank.EQ.0) PRINT *, 'nwlt=',nwlt
      DO i=1,n_var
+        tmp1 = MINVAL(u(:,i)); tmp2 = MAXVAL(u(:,i))
+        CALL parallel_global_sum( REALMINVAL=tmp1 )
+        CALL parallel_global_sum( REALMAXVAL=tmp2 )
         !WRITE(*,'(" ||u_i||L2   ", A, es15.8)' ) u_variable_names(i), SQRT ( SUM( (u(:,i)**2)*dA )/ sumdA  )
-        WRITE(*,'(" MINMAX(u_i) ", A, 2(es22.15,1X) )' ) u_variable_names(i), MINVAL(u(:,i)),MAXVAL(u(:,i))
-        WRITE(*,'(" ")' )
+        IF (par_rank.EQ.0) WRITE(*,'(" MINMAX(u_i) ", A, 2(es22.15,1X) )' ) u_variable_names(i), tmp1, tmp2
+        IF (par_rank.EQ.0) WRITE(*,'(" ")' )
      END DO
-
+     
      !--Set weights for area/volume associated with each wlt collocation point
      CALL set_weights()
 
@@ -904,16 +910,19 @@ PROGRAM wavelet_transform
      WRITE (*,'(A,I10)') 'Begin Iteration ',it
 
      write(it_string,'(I4.4)') it
-
+     
      !debug
-     WRITE (*,'(A)') 'Field var stats, begining of time step'
+     IF (par_rank.EQ.0) WRITE (*,'(A)') 'Field var stats, begining of time step'
      DO i=1,n_var
+        tmp1 = MINVAL(u(:,i)); tmp2 = MAXVAL(u(:,i))
+        CALL parallel_global_sum( REALMINVAL=tmp1 )
+        CALL parallel_global_sum( REALMAXVAL=tmp2 )
         !WRITE(*,'(" ||u_i||L2   ", A, es15.8)' ) u_variable_names(i), SQRT ( SUM( (u(:,i)**2)*dA )/ sumdA  )
-        WRITE(*,'(" MINMAX(u_i) ", A, 2(es15.8,1X) )' ) u_variable_names(i), MINVAL(u(:,i)),MAXVAL(u(:,i))
-        WRITE(*,'(" ")' )
+        IF (par_rank.EQ.0) WRITE(*,'(" MINMAX(u_i) ", A, 2(es15.8,1X) )' ) u_variable_names(i), tmp1, tmp2
+        IF (par_rank.EQ.0) WRITE(*,'(" ")' )
      END DO
      !end debug   
-
+     
      !
      ! set eps from eps_init and eps_run
      !
@@ -1039,11 +1048,14 @@ PROGRAM wavelet_transform
 !!$     u(:,:) = 1.0_pr*REAL(u(:,:),4)
      
      !debug
-     PRINT *,'Field var stats, After time advancement'
+     IF (par_rank.EQ.0) PRINT *,'Field var stats, After time advancement'
      DO i=1,n_var
+        tmp1 = MINVAL(u(:,i)); tmp2 = MAXVAL(u(:,i))
+        CALL parallel_global_sum( REALMINVAL=tmp1 )
+        CALL parallel_global_sum( REALMAXVAL=tmp2 )
         !WRITE(*,'(" ||u_i||L2   ", A, es15.8)' ) u_variable_names(i), SQRT ( SUM( (u(:,i)**2)*dA )/ sumdA  )
-        WRITE(*,'(" MINMAX(u_i) ", A, 2(es15.8,1X) )' ) u_variable_names(i), MINVAL(u(:,i)),MAXVAL(u(:,i))
-        WRITE(*,'(" ")' )
+        IF (par_rank.EQ.0) WRITE(*,'(" MINMAX(u_i) ", A, 2(es15.8,1X) )' ) u_variable_names(i), tmp1, tmp2
+        IF (par_rank.EQ.0) WRITE(*,'(" ")' )
      END DO
      !end debug  
 
@@ -1196,11 +1208,14 @@ PROGRAM wavelet_transform
           adj_type, scl ,new_grid)
 
 
-     PRINT *,'Field var stats, After grid adaptation. (Interpolation to new grid)'
+     IF (par_rank.EQ.0) PRINT *,'Field var stats, After grid adaptation. (Interpolation to new grid)'
      DO i=1,n_var
+        tmp1 = MINVAL(u(:,i)); tmp2 = MAXVAL(u(:,i))
+        CALL parallel_global_sum( REALMINVAL=tmp1 )
+        CALL parallel_global_sum( REALMAXVAL=tmp2 )
         !WRITE(*,'(" ||u_i||L2   ", A, es15.8)' ) u_variable_names(i), SQRT ( SUM( (u(:,i)**2)*dA )/ sumdA  )
-        WRITE(*,'(" MINMAX(u_i) ", A, 2(es15.8,1X) )' ) u_variable_names(i), MINVAL(u(:,i)),MAXVAL(u(:,i))
-        WRITE(*,'(" ")' )
+        IF (par_rank.EQ.0) WRITE(*,'(" MINMAX(u_i) ", A, 2(es15.8,1X) )' ) u_variable_names(i), tmp1, tmp2
+        IF (par_rank.EQ.0) WRITE(*,'(" ")' )
      END DO
 
 

@@ -19,7 +19,7 @@ MODULE hyperbolic_solver
   USE wavelet_filters_mod
   IMPLICIT NONE
   PRIVATE
- 
+
   REAL (pr) :: nu, hyper_mode, eps_high, eps_low
   INTEGER :: n_visc
   INTEGER, DIMENSION(:), ALLOCATABLE, PUBLIC :: n_var_mom
@@ -30,10 +30,10 @@ MODULE hyperbolic_solver
   REAL (pr), DIMENSION(:), ALLOCATABLE, PUBLIC :: c_sound 
 
   PUBLIC :: hyper_read_input, hyper_setup, hyper_additional_vars, hyper_pre_process, &
-            hyperbolic, hyperbolic_diag
-
+       hyperbolic, hyperbolic_diag
+  
 CONTAINS
-
+  
   !
   ! In hyper_setup() we setup all the varaibles necessary for SGS 
   !
@@ -43,28 +43,32 @@ CONTAINS
   !
   SUBROUTINE  hyper_setup (ireg) 
     USE PDE
+    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: ireg
-    PRINT * ,''
-    PRINT *, '************** Setting up hyperbolic module ****************'
-    PRINT * ,' Hyperbolic module'
-    PRINT *, '*****************************************************'
+    
+    IF (par_rank.EQ.0) THEN
+       PRINT * ,''
+       PRINT *, '************** Setting up hyperbolic module ****************'
+       PRINT * ,' Hyperbolic module'
+       PRINT *, '*****************************************************'
+    END IF
 
     IF(ireg == 0) THEN
        n_var_additional = 1
        IF(ALLOCATED(n_var_mom))DEALLOCATE(n_var_mom)
        ALLOCATE(n_var_mom(1:dim))
-	   n_var_mom = 0
+       n_var_mom = 0
     ELSE
        n_visc = n_var
        WRITE (u_variable_names(n_visc), u_variable_names_fmt) 'visc'
        n_var_interpolate(1:n_visc,0) = .TRUE.  
        n_var_interpolate(1:n_visc,1) = .TRUE. 
-	   IF(.NOT.ALLOCATED(n_var_hyper)) THEN
-	      ALLOCATE(n_var_hyper(1:n_var))
-         n_var_hyper = .FALSE.
-	   END IF
-	   IF(.NOT.ANY(n_var_hyper)) n_var_hyper(1:n_integrated) = .TRUE. 
+       IF(.NOT.ALLOCATED(n_var_hyper)) THEN
+          ALLOCATE(n_var_hyper(1:n_var))
+          n_var_hyper = .FALSE.
+       END IF
+       IF(.NOT.ANY(n_var_hyper)) n_var_hyper(1:n_integrated) = .TRUE. 
     END IF
 
   END SUBROUTINE hyper_setup
@@ -98,7 +102,7 @@ CONTAINS
     INTEGER, INTENT (IN) :: n, neq
     REAL (pr), DIMENSION (n,neq), INTENT(INOUT) :: u !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (n) :: c
-    
+
 !!$    IF(ALLOCATED(n_var_mtm))DEALLOCATE(n_var_mtm)
 !!$    ALLOCATE(n_var_mtm(1:dim))
 !!$    n_var_mtm(1:dim) = n_mom
@@ -135,7 +139,8 @@ CONTAINS
   END SUBROUTINE hyper_additional_vars
 
   SUBROUTINE set_diffusion (u, n, ieq, c) !--Set Localized diffusion
-	USE PDE
+    USE PDE
+    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN)  :: n, ieq
     REAL (pr), DIMENSION (n, ieq), INTENT (IN) :: u
@@ -143,7 +148,7 @@ CONTAINS
     ! --------------- Viscosity Modifications ------------------------
     INTEGER :: adj_type 
     REAL (pr), DIMENSION (n) :: uTemp, vMask_loc
-    REAL (pr) :: q_wght
+    REAL (pr) :: q_wght, tmp1
     REAL (pr), DIMENSION(n) :: c
     REAL (pr), DIMENSION (dim,n) :: h_arr
     REAL (pr), DIMENSION (dim) :: hh
@@ -153,6 +158,7 @@ CONTAINS
     CALL get_all_local_h (h_arr)
     DO i=1,dim
        hh(i) = MINVAL(h_arr(i,:))
+       CALL parallel_global_sum( REALMINVAL=hh(i) )
     END DO
     ! ----------------------------------------------------------------
 
@@ -173,7 +179,7 @@ CONTAINS
     uTemp = 0.0_pr
 
     DO i=1,n_var
-	   IF(n_var_hyper(i)) THEN
+       IF(n_var_hyper(i)) THEN
           visc(1:n)=u(1:n,i)
           CALL c_wlt_trns (visc, 1, 1, 1, 1, 1)
 
@@ -181,35 +187,36 @@ CONTAINS
           vMask_loc = ABS(visc)
           CALL hyper_filter(vMask_loc, j_lev, n, 1)
           uTemp = MAX(uTemp,(vMask_loc-eps_low*scl_global(i))/((eps_high-eps_low)*scl_global(i)))
-        END IF
+       END IF
     END DO
     vMask_loc = ABS(uTemp)
     
-
     DO i=1,n
        vMask_loc(i) = MIN(vMask_loc(i),1.0_pr)
     END DO
-
+    
     IF(.NOT.ALLOCATED(n_var_mom) .OR. (ALLOCATED(n_var_mom) .AND. MAXVAL(ABS(n_var_mom)) == 0) ) THEN
-	   WRITE(*,'("ERROR: n_var_mom is either not allocated or not set up right")') 
+       WRITE(*,'("ERROR: n_var_mom is either not allocated or not set up right")') 
        STOP
-	END IF
+    END IF
     visc = c
-	!NOTE:  if used for non-conserved variables or other purposes, need to be twicked
-	!       the form below assumes that u(:,1)=density and u(:,n_var_mom) is momentum
-    visc = MAX(SQRT(SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)**2)+visc, MAXVAL(visc)*vMask_loc)*vMask_loc
-    visc = vMask_loc*MAXVAL(visc)
-
-
+    !NOTE:  if used for non-conserved variables or other purposes, need to be twicked
+    !       the form below assumes that u(:,1)=density and u(:,n_var_mom) is momentum
+    tmp1 = MAXVAL(visc)
+    CALL parallel_global_sum( REALMAXVAL=tmp1 )
+    visc = MAX(SQRT(SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)**2)+visc, tmp1*vMask_loc)*vMask_loc
+    visc = vMask_loc*tmp1
+    
     ! Smooth the viscosity function
     DO i=1,2
        CALL local_lowpass_filt (visc(1:n), j_lev, n, 1, 1, 1, 1, 1, .FALSE. )
     END DO
-
+    
     ! Time average viscosity
     q_wght = 0.5_pr
     q_wght = 0.5_pr*MAXVAL(c*dt/MINVAL(hh))
-
+    CALL parallel_global_sum( REALMAXVAL=q_wght )
+    
     print*, 'dt q_wght ', dt, q_wght
     IF(ALLOCATED(visc)) visc(1:n) = (1.0_pr-q_wght)*MAX(0.0_pr*u(1:n,1),u(1:n,n_visc)) + q_wght*visc(1:n)
 
@@ -245,9 +252,9 @@ CONTAINS
     DO i=1,dim
        i_p_face(i) = i_p_face(i-1)*3
     END DO
-	!NOTE: this conditions are not perfect, since they overrde each other and do not distinguish 
-	!      between corners, edges, faces.  This can be modified in the future to make it more flexible
-	!      using face_type information.  In this ces the input will hae to be modified.
+    !NOTE: this conditions are not perfect, since they overrde each other and do not distinguish 
+    !      between corners, edges, faces.  This can be modified in the future to make it more flexible
+    !      using face_type information.  In this ces the input will hae to be modified.
     DO face_type = 0, 3**dim - 1
        face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
        IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
@@ -257,11 +264,11 @@ CONTAINS
                 IF( face(idim) == -1  ) THEN                          ! min face (entire face) 
                    IF( min_wall_type(idim).NE.0 ) THEN
                       v_back(iloc(1:nloc),idim) = 0.0_pr
-!                      v_for(iloc(1:nloc),idim) = 0.0_pr
+                      !                      v_for(iloc(1:nloc),idim) = 0.0_pr
                    END IF
                 ELSE IF( face(idim) == 1  ) THEN                      ! max face (entire face) 
                    IF( max_wall_type(idim).NE.0 ) THEN
-!                      v_back(iloc(1:nloc),idim) = 0.0_pr
+                      !                      v_back(iloc(1:nloc),idim) = 0.0_pr
                       v_for(iloc(1:nloc),idim) = 0.0_pr
                    END IF
                 END IF
@@ -282,9 +289,9 @@ CONTAINS
        v_back(1:nwlt,idim) = v_back(1:nwlt,idim)*(1.0_pr-mask(1:nwlt))
        v_for(1:nwlt,idim) = v_for(1:nwlt,idim)*(1.0_pr-mask(1:nwlt))
     END DO
-       visc(1:nwlt) = visc(1:nwlt)*(1.0_pr-mask(1:nwlt))
-    
-    
+    visc(1:nwlt) = visc(1:nwlt)*(1.0_pr-mask(1:nwlt))
+
+
   END SUBROUTINE add_obstacle
 
   SUBROUTINE hyper_post_process (u,n,neq,c)
@@ -299,7 +306,7 @@ CONTAINS
     REAL (pr), DIMENSION (n) :: highpass,delta_k, mask
 
 
-    
+
   END SUBROUTINE hyper_post_process
 
   SUBROUTINE shift_by (phiFlux, newPhi, n, dir) !--Maintain Monotonicity
@@ -330,54 +337,54 @@ CONTAINS
 
   END SUBROUTINE shift_by
 
-SUBROUTINE hyper_filter(u, j_in, nlocal, filter_type)
-  USE precision
-  USE sizes
-  USE wlt_vars
-!  USE share_vars
-  IMPLICIT NONE
-  INTEGER, INTENT(IN) :: j_in, nlocal, filter_type
-  REAL (pr), DIMENSION (1:nlocal), INTENT (INOUT) :: u
-  REAL (pr), DIMENSION (1:nlocal) :: u_tmp
-  INTEGER :: i,ii,j,k
+  SUBROUTINE hyper_filter(u, j_in, nlocal, filter_type)
+    USE precision
+    USE sizes
+    USE wlt_vars
+    !  USE share_vars
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: j_in, nlocal, filter_type
+    REAL (pr), DIMENSION (1:nlocal), INTENT (INOUT) :: u
+    REAL (pr), DIMENSION (1:nlocal) :: u_tmp
+    INTEGER :: i,ii,j,k
 
-  INTEGER, DIMENSION (0:dim) :: i_p, i_p_nxyz
-  INTEGER, DIMENSION (1:dim) :: ixyz,lxyz, ixyz_l, ixyz_h
-  INTEGER :: j_df, wlt_type, face_type
-  INTEGER, DIMENSION(1:3**dim) :: i_nbhd
-  INTEGER, DIMENSION(1:dim,1:3**dim) :: ixyz_nbhd
-  REAL(pr), DIMENSION(1:3**dim) :: v_tmp
+    INTEGER, DIMENSION (0:dim) :: i_p, i_p_nxyz
+    INTEGER, DIMENSION (1:dim) :: ixyz,lxyz, ixyz_l, ixyz_h
+    INTEGER :: j_df, wlt_type, face_type
+    INTEGER, DIMENSION(1:3**dim) :: i_nbhd
+    INTEGER, DIMENSION(1:dim,1:3**dim) :: ixyz_nbhd
+    REAL(pr), DIMENSION(1:3**dim) :: v_tmp
 
-  u = ABS(u)
+    u = ABS(u)
 
-!  ZERO = 0
-!  CALL get_indices_by_coordinate(1,ZERO,j_lev,i1,1) !preparing iwrk
+    !  ZERO = 0
+    !  CALL get_indices_by_coordinate(1,ZERO,j_lev,i1,1) !preparing iwrk
 
-  !---- Note, that u is assumed on level j_lev (highest level), i.e. j_in = j_lev
-  IF(j_in /= j_lev) THEN
-     PRINT *, 'ERROR: j_in /= j_lev'
-     STOP
-  END IF 
+    !---- Note, that u is assumed on level j_lev (highest level), i.e. j_in = j_lev
+    IF(j_in /= j_lev) THEN
+       PRINT *, 'ERROR: j_in /= j_lev'
+       STOP
+    END IF
 
-  i_p(0) = 1
-  i_p_nxyz(0) = 1
-  DO i=1,dim
-     i_p_nxyz(i) = i_p_nxyz(i-1)*(1+nxyz(i))
-  END DO
+    i_p(0) = 1
+    i_p_nxyz(0) = 1
+    DO i=1,dim
+       i_p_nxyz(i) = i_p_nxyz(i-1)*(1+nxyz(i))
+    END DO
 
- ! Filter wavelets on finest level only
- DO j = 1,j_in-1
-    DO wlt_type = MIN(j-1,1),2**dim-1
-       DO face_type = 0, 3**dim - 1
-          DO j_df = j, j_in
-             DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
-                u(indx_DB(j_df,wlt_type,face_type,j)%p(k)%i)=0.0_pr
+    ! Filter wavelets on finest level only
+    DO j = 1,j_in-1
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_in
+                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   u(indx_DB(j_df,wlt_type,face_type,j)%p(k)%i)=0.0_pr
+                END DO
              END DO
           END DO
        END DO
     END DO
- END DO
- u_tmp =  u
+    u_tmp =  u
 
 
 !!$ u_tmp = 0.0_pr
@@ -401,130 +408,134 @@ SUBROUTINE hyper_filter(u, j_in, nlocal, filter_type)
 !!$        END IF
 !!$     END DO testpoint
 
-  !******************* Filtering  ******************************************
+    !******************* Filtering  ******************************************
 
- !---------- filtering only on level j=j_lev
- DO j = 1, j_in
-    DO wlt_type = MIN(j-1,1),2**dim-1
-       DO face_type = 0, 3**dim - 1
-          DO j_df = j, j_in
-             DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
-                i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-                ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
-                ixyz(1:dim) = INT(MOD(ii-1,i_p_nxyz(1:dim))/i_p_nxyz(0:dim-1))
-                ! check if point on the boundary
-                ixyz_l=0; ixyz_h=0
-                ixyz_l(1:dim) = MAX(0,ixyz(1:dim)-1)
-                ixyz_h(1:dim) = MIN(ixyz(1:dim)+1, nxyz(1:dim))
-                ixyz_l(1:dim) = (1-prd(1:dim))*ixyz_l(1:dim) + prd(1:dim)*(ixyz(1:dim)-1)
-                ixyz_h(1:dim) = (1-prd(1:dim))*ixyz_h(1:dim) + prd(1:dim)*(ixyz(1:dim)+1)
-           
-                i_p(1:dim) = ( ixyz_h(1:dim) - ixyz_l(1:dim) ) + 1
-                DO ii=1,dim
-                   i_p(ii) = i_p(ii-1)*i_p(ii)
+    !---------- filtering only on level j=j_lev
+    DO j = 1, j_in
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_in
+                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+                   ixyz(1:dim) = INT(MOD(ii-1,i_p_nxyz(1:dim))/i_p_nxyz(0:dim-1))
+                   ! check if point on the boundary
+                   ixyz_l=0; ixyz_h=0
+                   ixyz_l(1:dim) = MAX(0,ixyz(1:dim)-1)
+                   ixyz_h(1:dim) = MIN(ixyz(1:dim)+1, nxyz(1:dim))
+                   ixyz_l(1:dim) = (1-prd(1:dim))*ixyz_l(1:dim) + prd(1:dim)*(ixyz(1:dim)-1)
+                   ixyz_h(1:dim) = (1-prd(1:dim))*ixyz_h(1:dim) + prd(1:dim)*(ixyz(1:dim)+1)
+
+                   i_p(1:dim) = ( ixyz_h(1:dim) - ixyz_l(1:dim) ) + 1
+                   DO ii=1,dim
+                      i_p(ii) = i_p(ii-1)*i_p(ii)
+                   END DO
+                   
+                   DO ii=1,i_p(dim)
+                      lxyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))+ixyz_l(1:dim)                 
+                      ixyz_nbhd(1:dim,ii)=(1-prd(1:dim))*lxyz(1:dim) &
+                           + prd(1:dim)*MOD(lxyz(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
+                   END DO
+                   CALL get_indices_by_coordinate(i_p(dim),ixyz_nbhd,j_lev,i_nbhd,0)
+                   FORALL(ii = 1:i_p(dim), i_nbhd(ii)/=0) v_tmp(ii) = u_tmp(i_nbhd(ii))
+                   u(i) = MAXVAL(v_tmp(1:i_p(dim)),1,i_nbhd(1:i_p(dim))/=0)
                 END DO
-
-                DO ii=1,i_p(dim)
-                   lxyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))+ixyz_l(1:dim)                 
-                   ixyz_nbhd(1:dim,ii)=(1-prd(1:dim))*lxyz(1:dim) &
-                        + prd(1:dim)*MOD(lxyz(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
-                END DO
-                CALL get_indices_by_coordinate(i_p(dim),ixyz_nbhd,j_lev,i_nbhd,0)
-				FORALL(ii = 1:i_p(dim), i_nbhd(ii)/=0) v_tmp(ii) = u_tmp(i_nbhd(ii))
-				u(i) = MAXVAL(v_tmp(1:i_p(dim)),1,i_nbhd(1:i_p(dim))/=0)
-              END DO
-           END DO
-        END DO
-     END DO
-  END DO
-
+             END DO
+          END DO
+       END DO
+    END DO
+    
 !!$  DO i=1,nlocal
 !!$     IF(u(i) > 0.0_pr) THEN
 !!$        PRINT *, 'ixyz=', indx(i,1:dim), u(i)
 !!$     END IF
 !!$  END DO
+    
+    !******************** Cleaning iwrk ***************************************
+    ! CALL get_indices_by_coordinate(1,ZERO,j_lev,i1,-1) !cleaning the iwrk
+    !**************************************************************************
+  END SUBROUTINE hyper_filter
 
-  !******************** Cleaning iwrk ***************************************
- ! CALL get_indices_by_coordinate(1,ZERO,j_lev,i1,-1) !cleaning the iwrk
-  !**************************************************************************
-END SUBROUTINE hyper_filter
+  SUBROUTINE hyperbolic(uh, ng, rhs)
+    USE parallel
+    IMPLICIT NONE
+    INTEGER :: ng, ieq,idim
+    REAL (pr), DIMENSION (ng,n_integrated) :: uh
+    REAL (pr), DIMENSION (ng*n_integrated), INTENT (INOUT) :: rhs
+    REAL (pr), DIMENSION (ng,n_integrated) :: F
+    REAL (pr), DIMENSION (n_integrated,ng,dim) :: du_back, du_for, d2u
+    INTEGER :: shift, i
+    REAL (pr), DIMENSION(dim,ng) :: h_arr
+    REAL (pr), DIMENSION(dim) :: hhx
+    
+    CALL get_all_local_h (h_arr)
+    DO i=1,dim
+       hhx(i)=MINVAL(h_arr(i,:))
+       CALL parallel_global_sum( REALMINVAL=hhx(i) )
+    END DO
 
-SUBROUTINE hyperbolic(uh, ng, rhs)
-  IMPLICIT NONE
-  INTEGER :: ng, ieq,idim
-  REAL (pr), DIMENSION (ng,n_integrated) :: uh
-  REAL (pr), DIMENSION (ng*n_integrated), INTENT (INOUT) :: rhs
-  REAL (pr), DIMENSION (ng,n_integrated) :: F
-  REAL (pr), DIMENSION (n_integrated,ng,dim) :: du_back, du_for, d2u
-  INTEGER :: shift
-  REAL (pr), DIMENSION(dim,ng) :: h_arr
-  REAL (pr), DIMENSION(dim) :: hhx
+    IF (hyper_mode == 1) THEN
+       F(1:ng,1:n_integrated) = uh(1:ng,1:n_integrated)
+       CALL c_diff_fast(F(1:ng,1:n_integrated), du_back(1:n_integrated,1:ng,1:dim), d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 2, 10, n_integrated, 1, n_integrated) 
+       CALL c_diff_fast(F(1:ng,1:n_integrated),du_for(1:n_integrated,1:ng,1:dim),d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 4, 10, n_integrated, 1, n_integrated) 
 
-  CALL get_all_local_h (h_arr)
-  hhx(1:dim)=MINVAL(h_arr(1:dim,:))
+       DO ieq=1,n_integrated
+          DO idim=1,dim
+             shift=(ieq-1)*ng
+             rhs(shift+1:shift+ng) = rhs(shift+1:shift+ng) &
+                  - 0.5_pr*v_back(1:ng,idim)*du_back(ieq,1:ng,idim) &
+                  + 0.5_pr*v_for(1:ng,idim)*du_for(ieq,1:ng,idim) 
+          END DO
+       END DO
+    ELSE ! Non-conservative formulation
+       F(1:ng,1:n_integrated) = uh(1:ng,1:n_integrated)
+       CALL c_diff_fast(F(1:ng,1:n_integrated), du_back(1:n_integrated,1:ng,1:dim), &
+            d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 0, 01, n_integrated, 1, n_integrated) 
 
-  IF (hyper_mode == 1) THEN
-     F(1:ng,1:n_integrated) = uh(1:ng,1:n_integrated)
-     CALL c_diff_fast(F(1:ng,1:n_integrated), du_back(1:n_integrated,1:ng,1:dim), d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 2, 10, n_integrated, 1, n_integrated) 
-     CALL c_diff_fast(F(1:ng,1:n_integrated),du_for(1:n_integrated,1:ng,1:dim),d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 4, 10, n_integrated, 1, n_integrated) 
+       DO ieq=1,n_integrated
+          DO idim=1,dim
+             shift=(ieq-1)*ng
+             rhs(shift+1:shift+ng) = rhs(shift+1:shift+ng) &
+                  + 0.5_pr*visc(1:ng)*d2u(ieq,1:ng,idim)
+          END DO
+       END DO
 
-     DO ieq=1,n_integrated
-        DO idim=1,dim
-           shift=(ieq-1)*ng
-           rhs(shift+1:shift+ng) = rhs(shift+1:shift+ng) &
-                - 0.5_pr*v_back(1:ng,idim)*du_back(ieq,1:ng,idim) &
-                + 0.5_pr*v_for(1:ng,idim)*du_for(ieq,1:ng,idim) 
-        END DO
-     END DO
-  ELSE ! Non-conservative formulation
-     F(1:ng,1:n_integrated) = uh(1:ng,1:n_integrated)
-     CALL c_diff_fast(F(1:ng,1:n_integrated), du_back(1:n_integrated,1:ng,1:dim), &
-          d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 0, 01, n_integrated, 1, n_integrated) 
+    END IF
+  END SUBROUTINE hyperbolic
 
-     DO ieq=1,n_integrated
-        DO idim=1,dim
-           shift=(ieq-1)*ng
-           rhs(shift+1:shift+ng) = rhs(shift+1:shift+ng) &
-                + 0.5_pr*visc(1:ng)*d2u(ieq,1:ng,idim)
-        END DO
-     END DO
+  SUBROUTINE hyperbolic_diag(rhs, ng)
+    IMPLICIT NONE
+    INTEGER :: ng, ieq, idim
+    REAL (pr), DIMENSION (ng*n_integrated), INTENT (INOUT) :: rhs
+    REAL (pr), DIMENSION (ng,dim) :: du_back, du_for, d2u
+    INTEGER :: shift
 
-  END IF
-END SUBROUTINE hyperbolic
+    IF (hyper_mode == 1) THEN
+       CALL c_diff_diag(du_back(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,2,2,10) 
+       CALL c_diff_diag(du_for(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,4,4,10) 
 
-SUBROUTINE hyperbolic_diag(rhs, ng)
-  IMPLICIT NONE
-  INTEGER :: ng, ieq, idim
-  REAL (pr), DIMENSION (ng*n_integrated), INTENT (INOUT) :: rhs
-  REAL (pr), DIMENSION (ng,dim) :: du_back, du_for, d2u
-  INTEGER :: shift
+       DO ieq=1,n_integrated
+          DO idim=1,dim
+             shift=(ieq-1)*ng
+             rhs(shift+1:shift+ng) = rhs(shift+1:shift+ng) &
+                  - 0.5_pr*v_back(1:ng,idim)*du_back(1:ng,idim) &
+                  + 0.5_pr*v_for(1:ng,idim)*du_for(1:ng,idim)
+          END DO
+       END DO
+    ELSE ! Non-conservative formulation
+       CALL c_diff_diag(du_back(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,0,0,01) 
 
-  IF (hyper_mode == 1) THEN
-     CALL c_diff_diag(du_back(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,2,2,10) 
-     CALL c_diff_diag(du_for(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,4,4,10) 
+       DO ieq=1,n_integrated
+          DO idim=1,dim
+             shift=(ieq-1)*ng
+             rhs(shift+1:shift+ng) = rhs(shift+1:shift+ng) &
+                  + 0.5_pr*visc(1:ng)*d2u(1:ng,idim)
+          END DO
+       END DO
 
-     DO ieq=1,n_integrated
-        DO idim=1,dim
-           shift=(ieq-1)*ng
-           rhs(shift+1:shift+ng) = rhs(shift+1:shift+ng) &
-                - 0.5_pr*v_back(1:ng,idim)*du_back(1:ng,idim) &
-                + 0.5_pr*v_for(1:ng,idim)*du_for(1:ng,idim)
-        END DO
-     END DO
-  ELSE ! Non-conservative formulation
-     CALL c_diff_diag(du_back(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,0,0,01) 
-     
-     DO ieq=1,n_integrated
-        DO idim=1,dim
-           shift=(ieq-1)*ng
-           rhs(shift+1:shift+ng) = rhs(shift+1:shift+ng) &
-                + 0.5_pr*visc(1:ng)*d2u(1:ng,idim)
-        END DO
-     END DO
+    END IF
 
-  END IF
-
-END SUBROUTINE hyperbolic_diag
+  END SUBROUTINE hyperbolic_diag
 
 
 

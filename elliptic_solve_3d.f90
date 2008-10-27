@@ -194,7 +194,7 @@ CONTAINS
                 BC_zone = .TRUE.
                 CALL BiCGSTAB (j, m, ne_local, len_bicgstab_coarse, LOW_ORDER, clip, tol_gmres, v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), Lulocal, Lulocal_diag, SCL=scl_local)
                 BC_zone = .FALSE.
-                CALL Jacoby(v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), j, m, ne_local, len_iter, LOW_ORDER, clip, Lulocal, Lulocal_diag)
+                CALL Jacoby(v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), j, m, ne_local, 1, LOW_ORDER, clip, Lulocal, Lulocal_diag)
              END DO
           ELSE
              CALL Jacoby(v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), j, m, ne_local, len_iter, LOW_ORDER, clip, Lulocal, Lulocal_diag)
@@ -208,11 +208,9 @@ CONTAINS
              m_global = m
              tmp1 = SUM(SUM(res(1:m,1:ne_local,j-1)**2,DIM=2))
              tmp2 = MAXVAL (ABS(res(1:m,1:ne_local,j-1)))
-#ifdef MULTIPROC
              CALL parallel_global_sum( INTEGER=m_global )
              CALL parallel_global_sum( REAL=tmp1 )
              CALL parallel_global_sum( REALMAXVAL=tmp2 )
-#endif
    
              PRINT *, 'j=',j,' ||res||=', SQRT( tmp1/REAL(m_global*ne_local,pr) ), tmp2
           END IF
@@ -251,11 +249,9 @@ CONTAINS
           m_global = m
           tmp1 = SUM(SUM(res(1:m,1:ne_local,j)**2,DIM=2))
           tmp2 = MAXVAL (ABS(res(1:m,1:ne_local,j)))
-#ifdef MULTIPROC
           CALL parallel_global_sum( INTEGER=m_global )
           CALL parallel_global_sum( REAL=tmp1 )
           CALL parallel_global_sum( REALMAXVAL=tmp2 )
-#endif
           
           PRINT *, 'j=',j,' ||res||=', SQRT( tmp1/REAL(m_global*ne_local,pr) ), tmp2
        END IF
@@ -327,7 +323,7 @@ CONTAINS
                 BC_zone = .TRUE.
                 CALL BiCGSTAB (j, m, ne_local, len_bicgstab_coarse, LOW_ORDER, clip, tol_gmres, v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), Lulocal, Lulocal_diag, SCL=scl_local)
                 BC_zone = .FALSE.
-                CALL Jacoby(v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), j, m, ne_local, len_iter, LOW_ORDER, clip, Lulocal, Lulocal_diag)
+                CALL Jacoby(v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), j, m, ne_local, 1, LOW_ORDER, clip, Lulocal, Lulocal_diag)
              END DO
           ELSE
              CALL Jacoby (v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), j, m, ne_local, len_iter, LOW_ORDER, clip, Lulocal, Lulocal_diag)
@@ -345,11 +341,9 @@ CONTAINS
              m_global = m
              tmp1 = SUM(SUM(res(1:m,1:ne_local,j)**2,DIM=2))
              tmp2 = MAXVAL (ABS(res(1:m,1:ne_local,j)))
-#ifdef MULTIPROC
              CALL parallel_global_sum( INTEGER=m_global )
              CALL parallel_global_sum( REAL=tmp1 )
              CALL parallel_global_sum( REALMAXVAL=tmp2 )
-#endif
              
              PRINT *, 'j=', j, ' ||res||=', SQRT( tmp1/REAL(m_global*ne_local,pr) ), &
                   tmp2, ' m=', m
@@ -424,12 +418,10 @@ CONTAINS
           tmp1 = SUM(SUM(res(:,:,j_lev)**2,DIM=2))
           tmp2 = MAXVAL (ABS(res(:,:,j_lev)))
           tmp3 = SUM(SUM(res(:,:,j_lev)**2,DIM=2)*dA)
-#ifdef MULTIPROC
           CALL parallel_global_sum( INTEGER=nlocal_global )
           CALL parallel_global_sum( REAL=tmp1 )
           CALL parallel_global_sum( REALMAXVAL=tmp2 )
           CALL parallel_global_sum( REAL=tmp3 )
-#endif
 
           PRINT *, 'before exact solver: ||res||=', &
                SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), tmp2, &
@@ -475,12 +467,10 @@ CONTAINS
           tmp1 = SUM(SUM(res(:,:,j_lev)**2,DIM=2))
           tmp2 = MAXVAL (ABS(res(:,:,j_lev)))
           tmp3 = SUM(SUM(res(:,:,j_lev)**2,DIM=2)*dA)
-#ifdef MULTIPROC
           CALL parallel_global_sum( INTEGER=nlocal_global )
           CALL parallel_global_sum( REAL=tmp1 )
           CALL parallel_global_sum( REALMAXVAL=tmp2 )
           CALL parallel_global_sum( REAL=tmp3 )
-#endif
           
           PRINT *, 'After exact solver: ||res||=', &
                SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), tmp2, &
@@ -522,11 +512,9 @@ CONTAINS
              tmp1 = SUM(SUM(res(:,:,j_lev)**2,DIM=2))
              tmp2 = MAXVAL (ABS(res(:,:,j_lev)))
              tmp3 = SUM(SUM(res(:,:,j_lev)**2,DIM=2)*dA)
-#ifdef MULTIPROC
              CALL parallel_global_sum( REAL=tmp1 )
              CALL parallel_global_sum( REALMAXVAL=tmp2 )
              CALL parallel_global_sum( REAL=tmp3 )
-#endif
              
              PRINT *, 'After GMRES correction: ||res||=', &
                   SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), tmp2, &
@@ -763,33 +751,34 @@ CONTAINS
 !!$        error_scale = MAX( SUM((f_local(shift+1:shift+nlocal))**2*dA), SUM((diag(shift+1:shift+nlocal)*u_local(shift+1:shift+nlocal))**2*dA) )
 
           tmp1 = SUM( u_local(shift+1:shift+nlocal)**2*dA )
-#ifdef MULTIPROC
           CALL parallel_global_sum( REAL=tmp1 )
-#endif
           error_scale = tmp1/sumdA_global
-
+          
           !use of optional scaling argument.  Need to ensure since one variable can be exactly zer like in Poiseulle flow
           IF( PRESENT(SCL) ) error_scale = MAX(error_scale, SCL(ie)**2)
           minmax_error_scale(0) = MIN(minmax_error_scale(0),error_scale)
           minmax_error_scale(1) = MAX(minmax_error_scale(1),error_scale)
 !!$        error = error + SUM((diag(shift+1:shift+nlocal)*res(shift+1:shift+nlocal))**2*dA)/ error_scale
           !note res is already normalized by diag, so it measures error in u
-
+          
           tmp1 = SUM(res(shift+1:shift+nlocal)**2*dA)
-#ifdef MULTIPROC
           CALL parallel_global_sum( REAL=tmp1 )
-#endif
           error = error + tmp1/ error_scale 
-
+          
        END DO
-       error = SQRT(error/REAL(ne_local))
+       
+       tmp1 = REAL(ne_local)
+       CALL parallel_global_sum( REAL=tmp1 )
+       error = SQRT( error/tmp1 )
+       
        !PRINT *,'Using Relative Error'
-
+       
        IF(diagnostics_elliptic) &
             WRITE (6,'("BICGSTAB iteration ",i3,1x," l2 error = ",es11.4," min_error_scale= ",es11.4," max_error_scale= ",es11.4)') &
             i, error, minmax_error_scale
        !PAUSE
        
+       ! everything is global here, no logical sync required
        !IF ( ALL( errors(1:ne_local) <= tol * error_scales(1:ne_local) ) .OR. i==len) EXIT
        IF ( error <= tol .OR. i==len) EXIT
        !-------------------------------------------------------------
@@ -1236,12 +1225,8 @@ CONTAINS
     WRITE (*,'( "1 MinMAxVAL u ", 2(es15.7), " " )') MINVAL(u_local) , MAXVAL(u_local)
 #endif
 
-    IF(OLEG_CHANGE) THEN
-       len_h = 1
-    ELSE
-       len_h = len
-    END IF
-    DO k = 1,len_h
+
+    DO k = 1,len
 
 
        !PRINT *, 'calling Lulocal_diag() 2 from Jacoby(), meth = ', meth

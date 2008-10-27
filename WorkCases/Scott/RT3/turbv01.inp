@@ -130,8 +130,6 @@ gamm = 1.4000000e+00, 1.4000000e+00
 rhobar = 1.0000000e+00
 KErand = 5.0000000e-01 
 
-Ru = 1.0000000e+00       # Ru: universal gas constant
-
 Nspec = 2		#  Nsp: number of species
 
 miin = 1.0000000e-04   # initial Mi values
