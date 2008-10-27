@@ -905,9 +905,11 @@ PROGRAM wavelet_transform
   DO WHILE (t < tend)
      CALL CPU_TIME (t3)
      it = it + 1
-     WRITE (*,'(" ")')
-     WRITE (*,'(" ")')
-     WRITE (*,'(A,I10)') 'Begin Iteration ',it
+     IF (par_rank.EQ.0) THEN
+        WRITE (*,'(" ")')
+        WRITE (*,'(" ")')
+        WRITE (*,'(A,I10)') 'Begin Iteration ',it
+     END IF
 
      write(it_string,'(I4.4)') it
      
