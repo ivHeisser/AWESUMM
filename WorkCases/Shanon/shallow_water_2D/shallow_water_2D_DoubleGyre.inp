@@ -12,11 +12,10 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'shallow_water_2d_dg_wrk.'
+file_gen = 'shallow_water_2d_dg.'
 dimension = 2		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
-IC_restart_station  = 11            #  ICrestart_station, after restart the next station number to use
-
+IC_restart_station  = 0            #  ICrestart_station, after restart the next station number to use
 IC_from_file = F    # Do a new run with IC from a restart file
 IC_file_fmt = 0	    # IC data file format (0 - native restart file, 1-netcdf, 2-A.Wray in fourier space, 3-simple binary) next line is IC filename
 
@@ -32,37 +31,43 @@ IC_filename ='results/cshallow_water_2d_dg.0010.res'
 
 
 Data_file_format = F    #  T = formatted, F = unformatted
+IC_adapt_grid 	 = F    # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
 
 coord_min = -0.75,-0.5, 0.0	#  XMIN, YMIN, ZMIN, etc
 coord_max = 0.75, 0.5, 0.0	#  XMAX, YMAX, ZMAX, etc
 
-coord_zone_min = -5e+00, -5e+00		# XMINzone, etc
-coord_zone_max = 5e+00, 5e+00		# XMAXzone, etc
+coord_zone_min = -0.65e+00, -5e+00		# XMINzone, etc
+coord_zone_max =  0.65e+00,  5e+00		# XMAXzone, etc
 
-eps_init = 2.0000000e-3  	#  EPS used to adapt initial grid  
-eps_run = 2.0000000e-3  	#  EPS used in run  
-eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
+eps_init = 1.0000000e-2  	#  EPS used to adapt initial grid  
+eps_run  = 1.0000000e-2  	#  EPS used in run  
+eps_adapt_steps =  2            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
+eps_expl = 2.0000000e-3         	# eps_expl - threshold sed for explicit filtering
 
 Scale_Meth = 3             	# Scale_Meth !1- Linf, 2-L2
-scl_fltwt = 0.99           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
-j_mn_init = 4             	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 4            	#  starts adapting IC by having all the points on this level of resolution
-j_IC = 20             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
-J_MN = 4             	#  J_MN
-J_MX = 5          	#  J_MX
-J_FILT = 20            	#  J_FILT
+scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
+scaleCoeff = 1 1 1 1 1 1 1 1
 
-M_vector = 12,8	#  Mx, etc
-periodic = 0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
+M_vector = 12,8		#  Mx, etc
+j_mn_init = 3             	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init = 6            	#  starts adapting IC by having all the points on this level of resolution
+J_MN = 3             	#  J_MN
+J_MX = 6          	#  J_MX
+j_IC = 20             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
+J_FILT = 20            	#  J_FILT
+periodic = 0,0		#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
+
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
 N_predict = 3             	#  N_predict
+N_predict_low_order = 1 # 1 N_predict_low_order
 N_update = 0             	#  N_update
+N_update_low_order = 0  # 0 N_update_low_order
 N_diff = 3             		#  N_diff
 
-IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
+IJ_ADJ = 0,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
 ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
 
 BNDzone = F	  	#  BNDzone
@@ -74,16 +79,15 @@ time_integration_method = 2 # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 t_begin = 0.0000e+00   	#  tbeg  
 t_end = 1.00000e+02 	#  tend  
 dt = 1.0000000e-04 	    #  dt
-dtmax = 1.0000000e-03 	#  dtmax
+dtmax = 5.0000000e-04 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-02 	#  dtwrite 1.0000000e-02 
-t_adapt = 1.0e+3      # when t > t_adapt use an adaptive time step if possible
+dtwrite = 1.0000000e-03 	#  dtwrite 1.0000000e-02 
+t_adapt = 0.0e+3      # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 0.5000000e+00 	#  cflmax
 cflmin = 0.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 
 Zero_Mean = F           #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
-eta = 1.0000000e-04 	#  eta
 
 debug_force_wrk_wlt_order = F
 debug_level = 0                #  debug
@@ -96,11 +100,12 @@ Jacoby_correction = T           # Jacoby_correction
 multigrid_correction = T        # multigrid_correction
 GMRES_correction  = T           # GMRES_correction 
 
-kry_p = 4			#  kry_p
+kry_p = 3			#  kry_p
+kry_perturb = 3			#  kry_perturb
 kry_p_coarse = 100           	#  kry_p_coarse
 len_bicgstab = 6             	#  len_bicgstab
 len_bicgstab_coarse = 100	#  len_bicgstab_coarse
-len_iter = 3             	#  len_iter
+len_iter = 5             	#  len_iter
 
 W0 = 1.0000000e+00 	#  W0 underrelaxation factor for inner V-cycle
 W1 = 1.0000000e+00 	#  W1 underrelaxation factor on the finest level
@@ -109,19 +114,12 @@ W3 = 1.0000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary p
 W_min = 1.00000e-02	#  W_min correcton factor 
 W_max = 1.00000e-00 	#  W_max correction factor 
 
-diameter = 1.0		#  d diameter of cylinder as an obstacle
-k_star = 8.7400000e+00 	#  k_star
-m_star = 5.0000000e+00 	#  m_star
-b_star = 0.0000000e-03 	#  b_star
 tol1 = 1.0000000e-05 	#  tol1 used to set tolerence for non-solenoidal half-step
 tol2 = 1.0000000e-04 	#  tol2 used to set tolerence for solenoidal half-step
-tol3 = 1.0e-3           #  tol3 used to set tolerence for time step
-tol_gmres = 1.0e-3        #  used to set tolerence for gmres iterative solver
+tol3 = 1.0000000e-03           #  tol3 used to set tolerence for time step
+tol_gmres = 1.0e-05        #  used to set tolerence for gmres iterative solver
 tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error of last iteration was smaller
 wlog = T              	#  wlog
-
-dtforce = 0.0           	#  dtforce ! time interval for calculating the lift force
-Pressure_force = 0,0,0		#  Pressure forcing term in x-dr
 
 SGS_model = 0             	#  SGS model, 0=none, 1- fixed parameter Smagorinski
 
@@ -145,9 +143,9 @@ max_wall_type = 1,1,0	#  XMAX, YMAX, ZMAX - 1:reflecting wall, 0: evolutionary
 obstacle = T              	# imask !TRUE  - there is an obstacle defined
 x01_pen=-0.5
 x02_pen=0.5
-delta_pen=1.0e-2
-delta_penF = 1.0e-1
-eta_pen=1.0e-2
+delta_pen=1.0e-8
+delta_penF = 1.0e-8
+eta_pen=1.0e-4
 porosity_pen=1.0e-2
 const1_pen = 1.0      #Set to 0.0 to remove BP
 const2_pen = 1.0      #Set to 0.0 to remove BP

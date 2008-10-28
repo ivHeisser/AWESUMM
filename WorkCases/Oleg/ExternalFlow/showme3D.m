@@ -1,6 +1,6 @@
 %function out = showme3D(fileName, figType, plotType, varName, time)
 
-function showme3D(varName,st_num,fig_type)
+function showme3D(fileName,varName,st_num,fig_type)
 local_dir = pwd
 if isunix
     pl = '/'
@@ -42,7 +42,7 @@ cd(local_dir)
 % function pl = c_wlt_3d(file,j_range,eps,bounds,fig_type,plot_type,obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0)
  
 c_wlt_3d( ...
- 'joint-flat-plate.' ... %file,
+ fileName ... %file,
 , [ 0 20] ...% j_range,
 , 0.0 ...% eps,
 , 0 ...% bounds,

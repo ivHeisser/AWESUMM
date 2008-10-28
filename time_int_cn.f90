@@ -8,6 +8,10 @@ MODULE time_int_cn_mod
   USE user_case
   USE penalization
   IMPLICIT NONE
+
+!!$  ! DEBUG
+!!$#define DEBUG_CN
+  
 CONTAINS
   !
   ! Time advancement routines for crank-Nicholson time advancement method 
@@ -39,14 +43,14 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt_in,n_integrated) :: du, u_big, u_small_1, u_small_2
     REAL (pr), DIMENSION (nwlt,dim) ::  u_force
     !  REAL (pr), PARAMETER            :: t_adapt =  2e-02_pr !moved to share_kry, read in as input parameter
-    LOGICAL                         :: dt_fix
+    LOGICAL                         :: dt_fix, tmpl
 
     REAL(pr) :: tmp1, tmp2, tmp3
     REAL (pr) :: err2(1:n_integrated),err3(1:n_integrated),err4(1:n_integrated)  !TEST
     INTEGER :: ierr !TEST
 
-
-#ifdef MULTIPROC
+    
+#ifdef DEBUG_CN
     PRINT *, 'time_adv_cn (), nwlt_in,t_local = ', nwlt_in, t_local
     PRINT *,'MIN/MAX(u)=',MINVAL(u),MAXVAL(u)
     PRINT *,'MIN/MAX(p)=',MINVAL(p),MAXVAL(p)
@@ -57,23 +61,27 @@ CONTAINS
     n = nwlt_in * n_integrated
     ne = n_integrated
     ng = nwlt_in
-
+    
     !--Allocate array for velocity at previous time step
     IF (ALLOCATED(u_prev_timestep)) DEALLOCATE(u_prev_timestep) 
     ALLOCATE (u_prev_timestep(1:n))
     u_prev_timestep = 0.0_pr
-
+    
     err = 1e10_pr
     k = 1
     ! May need to do this for restart?? DG   IF (t-t_begin>=t_adapt .AND. .NOT. first_loop_after_restart ) THEN !--Adaptive time step
-    IF (t-t_begin>=t_adapt  ) THEN !--Adaptive time step
-       PRINT *,'------------------------------Adaptive time step ----------------------------'
+    ! (though all global, synchronize in case of inexact comparison)
+    tmpl = (t-t_begin>=t_adapt  )
+    CALL parallel_global_sum( LOGICALOR=tmpl )
+    IF ( tmpl ) THEN !--Adaptive time step
+       
+       IF (par_rank.EQ.0) PRINT *,'------------------------------Adaptive time step ----------------------------'
        DO WHILE (err>tol3)
           !--Calculate solution with time step 2*dt
           IF (k==1) THEN
              du = 0.0_pr
              p_b = p
-             PRINT *,'-- Calculate solution with time step 2*dt -- '
+             IF (par_rank.EQ.0) PRINT *,'-- Calculate solution with time step 2*dt -- '
              dt = dt*2.0_pr ; CALL time_step_cn (u, u_big, du, p_b, u_force, nwlt_in) ; dt = dt/2.0_pr
              dt_fix = .TRUE.
           ELSE
@@ -90,12 +98,12 @@ CONTAINS
           !p = p_b
           p = 0.5_pr*(p+p_b)
 
-          PRINT *,'-- Calculate solution with time step dt -- '
+          IF (par_rank.EQ.0) PRINT *,'-- Calculate solution with time step dt -- '
           CALL time_step_cn (u, u_small_1, du, p, u_force, nwlt_in)
           p_b = p
 
           !--Calculate another time step dt
-          PRINT *,'-- Calculate another time step dt -- '
+          IF (par_rank.EQ.0) PRINT *,'-- Calculate another time step dt -- '
           CALL time_step_cn (u_small_1, u_small_2, du, p, u_force, nwlt_in)
 
           !--Calculate error
@@ -115,15 +123,15 @@ CONTAINS
                 err4(ierr) = MAX(SUM(dA)*scl_global(ierr)**2,SUM(u_small_2(:,ierr)**2.0_pr*dA))
                 err3(ierr) = &
                      SQRT(SUM( (u_big(:,ierr)-u_small_2(:,ierr))**2*dA)/MAX(SUM(dA)*scl_global(ierr)**2,SUM(u_small_2(:,ierr)**2*dA))) !--L2 error 
-                PRINT *,'Relative error ', ierr ,  err3(ierr),  err4(ierr)
+                IF (par_rank.EQ.0) PRINT *,'Relative error ', ierr ,  err3(ierr),  err4(ierr)
              END DO
              err = MAXVAL( err3 )
              CALL parallel_global_sum( REAL=err )
-             PRINT *,'Using Relative Error '
+             IF (par_rank.EQ.0) PRINT *,'Using Relative Error '
           END IF
 
 
-          WRITE (6,'("Time iteration ", i3,1x,"dt = ",es8.2, " L2 error = ",es8.2)') k, dt, err
+          IF (par_rank.EQ.0) WRITE (6,'("Time iteration ", i3,1x,"dt = ",es8.2, " L2 error = ",es8.2)') k, dt, err
           k = k+1
        END DO
        IF (imask_obstacle) THEN
@@ -134,25 +142,25 @@ CONTAINS
        t_local = t_local + 2.0_pr*dt
        IF(err<tol3/2.0_pr) THEN
           dt = MIN(dtmax,1.25_pr*dt)
-          PRINT *,'Increasing dt by 25%'
+          IF (par_rank.EQ.0) PRINT *,'Increasing dt by 25%'
           dt_fix = .FALSE.
        END IF
     ELSE !--Non-adaptive time step
        !!! Oleg: Important - once moving obstacle is considered, we need to decide if we need to update penal at the final location.
        IF(.NOT. stationary_obstacle) penal(:) = user_chi(nwlt_in,t_local + dt) !for moving or deformable
-       PRINT *,'---------------------------Non-adaptive time step ----------------------------'
+       IF (par_rank.EQ.0) PRINT *,'---------------------------Non-adaptive time step ----------------------------'
        du = 0.0_pr
        CALL time_step_cn (u, u, du, p, u_force, nwlt_in)
        t_local = t_local + dt
     END IF
-#ifdef MULTIPROC
+    
+#ifdef DEBUG_CN
     PRINT *, 'dt=',dt
 #endif
-    !PAUSE 'after time_step_cn: 148'; !CALL parallel_finalize; STOP
-
+    
     ! setup intial mapping for location of variables in field array u
     CALL map_veloc_timesteps
-
+    
     !PRINT * ,'End of time_adv_cn, u(1:5,4:5) ', u(1:5,4:5)
     !PRINT * ,'MINMAX val u(:,4) ', MINVAL(u(:,4)), MAXVAL(u(:,4))
     !PRINT * ,'MINMAX val u(:,5) ', MINVAL(u(:,5)), MAXVAL(u(:,5))
@@ -199,7 +207,7 @@ CONTAINS
 !!$  u_prev_timestep(1:ng*ne) = RESHAPE( u_in(1:ng,1:ne), (/ng*ne/) )
 
     !--Non-solenoidal step
-    PRINT *,'---------------Non-solenoidal step---------------------'
+    IF (par_rank.EQ.0) PRINT *,'---------------Non-solenoidal step---------------------'
     rhs_local =  user_rhs(u_in,p)
     !PRINT *, 'rhs_local=',MINVAL(rhs_local), MAXVAL(rhs_local), 'j_lev=', j_lev
 
@@ -210,16 +218,16 @@ CONTAINS
     IF( set_boundaries ) THEN
        IF(diagnostics_elliptic) WRITE(*,'("Before user_algebraic_BC_rhs (rhs_local, ne, ng, j_lev)")')
        CALL user_algebraic_BC_rhs (rhs_local, ne, ng, j_lev)
-
+       
        IF(diagnostics_elliptic) &
             WRITE(*,'("Before user_algebraic_BC (rhs_BC_local, u_in, nwlt_in, n_integrated, j_lev, meth) ")')
        rhs_BC_local = 0.0_pr
        CALL user_algebraic_BC (rhs_BC_local, u_in, nwlt_in, n_integrated, j_lev, meth) 
-
+       
        rhs_local = rhs_local - rhs_BC_local 
 !!$     WHERE ( rhs_BC_local /= 0.0_pr ) rhs_local = rhs_local - rhs_BC_local 
     END IF
-
+    
     IF(diagnostics_elliptic) THEN
        PRINT *, 'BEFORE BiCGSTAB'
        DO ie = 1, ne
@@ -227,11 +235,11 @@ CONTAINS
           PRINT *, 'time_step_cn ie  MINMAX u_out ', ie, MINVAL( u_in(:,ie) + du(:,ie) ), MAXVAL( u_in(:,ie) + du(:,ie) )
        END DO
     END IF
-
-
+    
+    
     CALL BiCGSTAB (j_lev, nwlt_in, n_integrated, 1000, meth, clip, tol1, du, &
 	 rhs_local, Lcn, Lcn_diag, SCL=scl_global(1:n_integrated) )
-
+    
 
     IF(diagnostics_elliptic) THEN
        PRINT *, 'AFTER BiCGSTAB'
@@ -259,12 +267,12 @@ CONTAINS
        END IF
     END IF
     !--Projection step
-    PRINT *,'---------------Projection step---------------------'
+    IF (par_rank.EQ.0) PRINT *,'---------------Projection step---------------------'
     !  CALL user_project (du, p, nwlt_in, meth)  !note before it was acted on incremetnal step, now it act onthe whole solution
     ! u_out = u_out + du
 
 
-#ifdef MULTIPROC
+#ifdef DEBUG_CN
     PRINT *, 'in time_step_cn before user_project:'
     PRINT *, 'MINMAX(u_out)=', MINVAL(u_out), MAXVAL(u_out)
     PRINT *, 'MINMAX(p)=', MINVAL(p), MAXVAL(p)
@@ -272,7 +280,7 @@ CONTAINS
 
     CALL user_project (u_out, p, nwlt_in, meth)
 
-#ifdef MULTIPROC
+#ifdef DEBUG_CN
     PRINT *, 'in time_step_cn after user_project:'
     PRINT *, 'MINMAX(u_out)=', MINVAL(u_out), MAXVAL(u_out)
     PRINT *, 'MINMAX(p)=', MINVAL(p), MAXVAL(p)
@@ -331,7 +339,7 @@ CONTAINS
     IF(MINVAL(ABS(prd)) == 0) THEN
        CALL user_algebraic_BC (Lcn, u, nlocal, ne_local, jlev, meth)
 
-#ifdef MULTIPROC
+#ifdef DEBUG_CN
        PRINT *, 'in Lcn after user_algebraic_BC:'
        PRINT *, '  MINMAX(Lcn)=', MINVAL(Lcn), MAXVAL(Lcn)
        PRINT *, '  MINMAX(u)=', MINVAL(u), MAXVAL(u)

@@ -71,9 +71,7 @@ CONTAINS
 
     n_var_additional = n_var_additional + 1+1 !pressure, temp
 
-    n_var = n_var_time_levels + n_var_additional !--Total number of variables
-
-    n_var_exact = dim + 1
+    n_var_exact = 0
 
 
     IF(hypermodel==1) THEN
@@ -88,6 +86,9 @@ CONTAINS
     n_var_Fx  = 4 !n_var_time_levels + 1 !pressure - dummy variable in this case
     n_var_pressure = n_var_Fx
     n_var_mask = n_var_pressure +1
+
+    n_var = n_var_time_levels + n_var_additional !--Total number of variables
+
     !
     !--Allocate logical arrays 
     !  Must be done after setting number of different types of variables
@@ -129,9 +130,9 @@ CONTAINS
 
     !
     ! setup which components we will base grid adaptation on.
-        n_var_adapt = .FALSE. !intialize
-      n_var_adapt(1:n_integrated,0)     = .TRUE. !--Initially adapted variables at first time level
-     n_var_adapt(n_var_mask,0) = .TRUE.              !   
+    n_var_adapt = .FALSE. !intialize
+    n_var_adapt(1:n_integrated,0)     = .TRUE. !--Initially adapted variables at first time level
+    n_var_adapt(n_var_mask,0) = .TRUE.              !   
 
     n_var_adapt(1:n_integrated,1)     = .TRUE. !--After first time step adapt on 
     n_var_adapt(n_var_mask,1) = .FALSE.              !
@@ -139,20 +140,27 @@ CONTAINS
     !--integrated variables at first time level
 
     !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
-    n_var_interpolate        = .FALSE. !intialize
+    n_var_interpolate        = .TRUE. !intialize
     n_var_interpolate(1:n_integrated,0) = .TRUE.  
-    n_var_interpolate(n_var_mask,0) = .TRUE.  
+    n_var_interpolate(n_var_mask,0) = .FALSE.  
     
 
     !Variables that need to be interpoleted to new adapted grid at each time step
     n_var_interpolate(1:n_integrated,1) = .TRUE. 
-    n_var_interpolate(n_var_mask,1) = .TRUE.  
+    n_var_interpolate(n_var_mask,1) = .FALSE.  
 
     !
     ! setup which components we have an exact solution for
     !
     n_var_exact_soln = .FALSE. !intialize
     n_var_exact_soln(1:dim+1,0:1) = .FALSE.
+
+    !
+    ! variables required for restart
+    !
+    n_var_req_restart = .FALSE.
+    n_var_req_restart(1:dim)	        = .TRUE. !restart with velocities and pressure to begin with!
+    n_var_req_restart(n_var_pressure)	= .TRUE. !
 
     !
     ! setup which variables we will save the solution
@@ -189,9 +197,10 @@ CONTAINS
 	! Setup a scaleCoeff array if we want to tweak the scaling of a variable
 	! ( if scaleCoeff < 1.0 then more points will be added to grid 
 	!
-    ALLOCATE ( scaleCoeff(1:n_var) )
+    ALLOCATE ( scaleCoeff(1:n_var), Umn(1:n_var) )
     scaleCoeff = 1.0_pr
 
+    Umn = 0.0_pr !set up here if mean quantities anre not zero and used in scales or equation
 
     PRINT *, 'n_integrated = ',n_integrated 
     PRINT *, 'n_time_levels = ',n_time_levels
@@ -206,6 +215,31 @@ CONTAINS
 
   END SUBROUTINE  user_setup_pde
 
+
+  !
+  ! Read input from "case_name"_pde.inp file
+  ! case_name is in string file_name read from command line
+  ! in read_command_line_input()
+  ! 
+  SUBROUTINE user_read_input()
+    IMPLICIT NONE
+
+    call input_real ('Re',Re,'stop',' Re: Reynolds Number')
+    call input_real ('Fr',Fr,'stop',' Fr: Froude Number')
+    call input_real ('Af',Af,'stop',' Af: amplitude of double-gyre forcing')
+    call input_real ('alpha',alpha,'stop',' alpha: length ratio')
+    call input_real ('beta',beta,'stop',' beta: coefficient of vertical stratification of rotaion')
+    call input_real ('x01_pen',x01_pen,'stop',' x01: location of penalization')
+    call input_real ('x02_pen',x02_pen,'stop',' x02: location of penalization')
+    call input_real ('delta_pen',delta_pen,'stop',' delta_pen: width of jump')
+    call input_real ('delta_penF',delta_penF,'stop',' delta_pen: width of jump')
+    call input_real ('eta_pen',eta_pen,'stop',' eta_pen')
+    call input_real ('porosity_pen',porosity_pen,'stop',' porosity_pen')
+    call input_real ('const1_pen',const1_pen,'stop',' const1_pen')
+    call input_real ('const2_pen',const2_pen,'stop',' const2_pen')
+
+
+  END SUBROUTINE user_read_input
 
   !
   ! Set the exact solution for comparison to the simulated solution
@@ -259,13 +293,6 @@ CONTAINS
 !       u(:,n_var_eta) = 1.0_pr+0.1_pr*exp(-x(:,1)**2/0.001_pr)                !Use for reflecting wave case
        u(:,n_var_eta) = 1.0_pr
        u(:,n_var_Ux:n_var_Uy) = 1.0e-10_pr
-       u(:,n_var_Fx) = Af*cos(2.0_pr*pi*x(:,2)) ! dummy variable
-       !u(:,n_var_mask) = 1.0_pr
-!u(:,n_var_mask) = (1.0_pr-tanh((SQRT(0.33_pr*(x(:,1)-x01_pen)**2+0.125_pr*x(:,2)**2)-0.2_pr+0.11_pr*x(:,1)*x(:,2))/delta_pen))/2.0_pr+(1.0_pr-tanh((SQRT(0.5_pr*(x(:,1)-x02_pen)**2+0.125_pr*x(:,2)**2)-0.15_pr+0.25_pr*x(:,1)*x(:,2))/delta_pen))/2.0_pr
-
-       u(:,n_var_mask) = 0.25_pr*(const1_pen*tanh((x(:,1)-x01_pen)/delta_pen)+const2_pen*tanh((x(:,1)-x02_pen)/delta_pen))**2.0_pr
-!PRINT *, 'MASKCHECK1', n_var, n_var_mask, MAXVAL(u(:,n_var_mask)), MINVAL(u(:,n_var_mask))
-!PAUSE
     END IF
   
   WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
@@ -485,8 +512,8 @@ CONTAINS
     !
     ! User defined variables
     !
-    REAL (pr), DIMENSION (ng,n_integrated,dim) :: G
-    REAL (pr), DIMENSION (ng,n_integrated) :: F
+    REAL (pr), DIMENSION (ng,ne,dim) :: G
+    REAL (pr), DIMENSION (ng,ne) :: F
     REAL (pr), DIMENSION (ng,dim+1) :: v ! velocity components + temperature
     REAL (pr), DIMENSION (ng) :: p, mu, penal_force
 !    REAL (pr), DIMENSION (ng) :: X_pen
@@ -524,7 +551,6 @@ CONTAINS
        shift(i)=(i-1)*ng
     END DO
 
-
     !
     !--Form right hand side of Euler Equations
     !
@@ -556,6 +582,8 @@ CONTAINS
        user_rhs(shift(2)+1:shift(2)+ng) = user_rhs(shift(2)+1:shift(2)+ng) + du2(2,:,j) + (1.0_pr/Re)*d2u(2, :, j)
        user_rhs(shift(3)+1:shift(3)+ng) = user_rhs(shift(3)+1:shift(3)+ng) + du2(3,:,j) + (1.0_pr/Re)*d2u(3, :, j)
     END DO
+
+
     !FORCING
     user_rhs(shift(2)+1:shift(2)+ng) = user_rhs(shift(2)+1:shift(2)+ng) &            !RHS of du/dt
                                      + (alpha)*(1.0_pr+beta*x(:,2))*u_integrated(:,3) & ! +alpha*eta*f*v
@@ -628,6 +656,7 @@ CONTAINS
     
     !---------------- Algebraic BC are set up in user_algebraic_BC and they autmatically overwrite evolution BC
 !!$
+
   IF (hypermodel==1) THEN
     CALL hyperbolic(u_integrated, ng, user_rhs)
   END IF
@@ -672,6 +701,8 @@ CONTAINS
 !!$
 !!$    X_pen=0.25_pr*(tanh((x(:,1)-x01_pen)/delta_pen)+tanh((x(:,1)-x02_pen)/delta_pen))**2
 
+    user_Drhs = 0.0_pr
+
     DO i = 1, dim+1
        shift(i)=(i-1)*ng
     END DO
@@ -682,38 +713,38 @@ CONTAINS
        F(:,2, j) = u_prev(:, j+1)/u_prev(:,1)
     END DO
 
-  
-
     DO j = 1, dim
-       CALL c_diff_fast(F(:,:,j), du_F, d2u_F, j_lev, ng, meth, 10, dim, 1, dim) 
+       CALL c_diff_fast(F(:,:,j), du_F, d2u_F, j_lev, ng, meth, 11, dim, 1, dim) 
        G(:,1,j) = -2.0_pr*u_prime(:,j+1)*u_prev(:, j+1)/u_prev(:,1)+u_prev(:, j+1)**2*u_prime(:,1)/u_prev(:,1)**2 - 2.0_pr*u_prime(:,1)*u_prev(:,1)!+(1.0_pr/Re)*(u_prev(:,1)*du_F(1, :, j)+u_prime(:,1)*du_F(2, :, j))
        G(:,2,j) = -u_prime(:, 2)*u_prev(:, 3)/u_prev(:, 1) - u_prev(:, 2)*u_prime(:, 3)/u_prev(:,1) + u_prev(:, 2)*u_prev(:, 3)*u_prime(:,1)/u_prev(:, 1)**2!+(1.0_pr/Re)*(u_prev(:,1)*du_F(1, :, 3-j)+u_prime(:,1)*du_F(2, :, 3-j))
+       user_Drhs(shift(1+j)+1:shift(1+j)+ng) = (1.0_pr/Re)*SUM(d2u_F(1, :, 1:dim),DIM=2) ! define viscous term
     END DO
 
-    user_Drhs = 0.0_pr
+!SHANON BUG!!! it should be 11 not 10, d2u is garbage
+!    CALL c_diff_fast(u_prime, du, d2u, j_lev, ng, meth, 10, dim+1, 1, dim+1)
+    CALL c_diff_fast(u_prime, du, d2u, j_lev, ng, meth, 11, dim+1, 1, dim+1)
     
-
-
- 
-    CALL c_diff_fast(u_prime, du, d2u, j_lev, ng, meth, 10, dim+1, 1, dim+1)
-    CALL c_diff_fast(G(:,:,1), du_G, d2u_G, j_lev, ng, meth, 10, dim, 1, dim) 
-    
-
     user_Drhs(shift(1)+1:shift(1)+ng) = -(du(2, :, 1)+du(3, :, 2))
 
     IF(imask_obstacle) THEN
        user_Drhs(shift(1)+1:shift(1)+ng) = user_Drhs(shift(1)+1:shift(1)+ng) -(du(2, :, 1)+du(3, :, 2))*(1.0_pr/porosity_pen-1.0_pr)*penal 
     END IF
 
-    CALL c_diff_fast(u_prime+u_prev, du, d2u, j_lev, ng, meth, 10, dim+1, 1, dim+1)
-!   CALL c_diff_fast(F(:,:,1), du_F, d2u_F, j_lev, ng, meth, 01, dim, 1, dim) 
-    user_Drhs(shift(2)+1:shift(2)+ng) = du_G(1, :, 1) + du_G(2, :, 2)+(1.0_pr/Re)*(d2u(2, :, 1)+d2u(2, :, 2))
+!SHANON BUG!!! it should be 11 not 10, d2u is garbage
+!    CALL c_diff_fast(u_prime+u_prev, du, d2u, j_lev, ng, meth, 10, dim+1, 1, dim+1)
+!    Another huge BUG, it should be U & V, and not rho*U & rho*V
+!    Replaced the bug by calculating viscous term earliet
+
+    CALL c_diff_fast(G(:,:,1), du_G, d2u_G, j_lev, ng, meth, 10, dim, 1, dim)     
+
+    user_Drhs(shift(2)+1:shift(2)+ng) =  user_Drhs(shift(2)+1:shift(2)+ng) + du_G(1, :, 1) + du_G(2, :, 2)
+
     CALL c_diff_fast(G(:,:,2), du_G, d2u_G, j_lev, ng, meth, 10, dim, 1, dim) 
 
 
 
 !   CALL c_diff_fast(F(:,:,2), du_F, d2u_F, j_lev, ng, meth, 01, dim, 1, dim) 
-    user_Drhs(shift(3)+1:shift(3)+ng) = du_G(2, :, 1) + du_G(1, :, 2) +(1.0_pr/Re)*(d2u(3, :, 1)+d2u(3, :, 2))
+    user_Drhs(shift(3)+1:shift(3)+ng) = user_Drhs(shift(3)+1:shift(3)+ng) + du_G(2, :, 1) + du_G(1, :, 2) 
 
     user_Drhs(shift(2)+1:shift(2)+ng) = user_Drhs(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
                                      + alpha*(1.0_pr+beta*x(:,2))*u_prime(:,3) &  ! -alpha*f*v
@@ -723,12 +754,11 @@ CONTAINS
     user_Drhs(shift(3)+1:shift(3)+ng) = user_Drhs(shift(3)+1:shift(3)+ng) &           !RHS of dv/dt
                                      - alpha*(1.0_pr+beta*x(:,2))*u_prime(:,2)  ! +alpha*f*u
 
-
-
     penal_force = 0.25_pr*(const1_pen*tanh((x(:,1)-x01_pen)/delta_penF)+const2_pen*tanh((x(:,1)-x02_pen)/delta_penF))**2.0_pr
 
 !PRINT *, 'HERE Penal_force2',  MAXVAL(ABS(penal_force - penal)), SIZE(penal),  SIZE(penal_force)
 !PAUSE
+
     IF(imask_obstacle) THEN
        user_Drhs(shift(2)+1:shift(2)+ng) = user_Drhs(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
                                      - Af*u_prime(:, 1)*cos(2.0_pr*pi*x(:,2))*penal_force&           ! - Fx*penal
@@ -741,12 +771,6 @@ CONTAINS
                                      -(penal/eta_pen)*(u_prime(:, ie)/u_prev(:,1)-u_prev(:, ie)*u_prime(:, 1)/u_prev(:,1)**2)            ! Penalization
        END DO
     END IF
-
-
-
-
-
-
 
 !!$    DO j = 1, dim
 !!$       F(:,1,j) = u_prime(:, j+1)/u_prev(:,1)   ! (eta*ui)'/eta_b
@@ -829,9 +853,6 @@ CONTAINS
 !!$   user_Drhs = ( user_rhs(u_prev + delta * u,scalar) - user_rhs(u_prev,scalar) ) / delta
 
 
-
-
-
   IF (hypermodel==1) THEN
     CALL hyperbolic(u, ng, user_Drhs)
   END IF
@@ -856,7 +877,7 @@ CONTAINS
 
     INTEGER :: i,j, ie, shift, jlev, nlocal, ne_local
     REAL (pr), DIMENSION (ng,dim) :: du_diag, d2u_diag
-    REAL (pr), DIMENSION (MAX(ne,dim+2),ng,dim) :: du, d2u
+    REAL (pr), DIMENSION (MAX(ne,dim+1),ng,dim) :: du, d2u
 !
 ! User defined variables
 !
@@ -867,7 +888,6 @@ CONTAINS
 !!$!    REAL (pr), DIMENSION (ng) :: X_pen
 !!$    REAL (pr) :: x01_pen, x02_pen, delta_pen, eta_pen, porosity_pen
     
-
 
 !!$
 !!$    !Define Xpen for Brinkman
@@ -901,14 +921,14 @@ CONTAINS
    ! DO i = 1, dim+2
       ! shift = (i-1)*ng
 !PRINT *, 'HERE3333'
-       user_Drhs_diag(1:ng) = 0.0_pr
+       user_Drhs_diag = 0.0_pr
 
        user_Drhs_diag(ng+1:2*ng) = -2.0_pr*u_prev(:, 2)/u_prev(:, 1)*du_diag(:, 1) &
- + (1.0_pr/Re)*(d2u_diag(:, 1)+d2u_diag(:, 2))-u_prev(:, 3)/u_prev(:, 1)*du_diag(:, 2) 
+ + (1.0_pr/Re)*(d2u_diag(:, 1)+d2u_diag(:, 2))/u_prev(:,1)-u_prev(:, 3)/u_prev(:, 1)*du_diag(:, 2) 
 !+ (1.0_pr/Re)*u_prev(:,1)*(d2u_diag(:, 1)+d2u_diag(:, 2))-u_prev(:, 3)/u_prev(:, 1)*du_diag(:, 2) 
 
        user_Drhs_diag(2*ng+1:3*ng) = -u_prev(:, 2)/u_prev(:, 1)*du_diag(:, 1)&
-+ (1.0_pr/Re)*(d2u_diag(:, 1)+d2u_diag(:, 2)) -2.0_pr*u_prev(:, 3)/u_prev(:, 1)*du_diag(:, 2) 
++ (1.0_pr/Re)*(d2u_diag(:, 1)+d2u_diag(:, 2))/u_prev(:,1) -2.0_pr*u_prev(:, 3)/u_prev(:, 1)*du_diag(:, 2) 
 !+ (1.0_pr/Re)*u_prev(:,1)*(d2u_diag(:, 1)+d2u_diag(:, 2)) -2.0_pr*u_prev(:, 3)/u_prev(:, 1)*du_diag(:, 2) 
 
     IF(imask_obstacle) THEN
@@ -929,7 +949,6 @@ CONTAINS
 !PRINT *, 'MASKCHECK', n_var, n_var_mask, MAXVAL(u(:,n_var_mask)), MINVAL(u(:,n_var_mask))
 !PRINT *, 'MASKCHECK', n_var, n_var_mask, MAXVAL(penal), MINVAL(penal)
 !!PAUSE
-
 
    END FUNCTION user_Drhs_diag
 
@@ -990,34 +1009,7 @@ CONTAINS
 
   END SUBROUTINE user_cal_force
 
-  !
-  ! Read input from "case_name"_pde.inp file
-  ! case_name is in string file_name read from command line
-  ! in read_command_line_input()
-  ! 
-  SUBROUTINE user_read_input()
-    IMPLICIT NONE
 
-    call input_real ('Re',Re,'stop',' Re: Reynolds Number')
-    call input_real ('Fr',Fr,'stop',' Fr: Froude Number')
-    call input_real ('Af',Af,'stop',' Af: amplitude of double-gyre forcing')
-    call input_real ('alpha',alpha,'stop',' alpha: length ratio')
-    call input_real ('beta',beta,'stop',' beta: coefficient of vertical stratification of rotaion')
-    call input_real ('x01_pen',x01_pen,'stop',' x01: location of penalization')
-    call input_real ('x02_pen',x02_pen,'stop',' x02: location of penalization')
-    call input_real ('delta_pen',delta_pen,'stop',' delta_pen: width of jump')
-    call input_real ('delta_penF',delta_penF,'stop',' delta_pen: width of jump')
-    call input_real ('eta_pen',eta_pen,'stop',' eta_pen')
-    call input_real ('porosity_pen',porosity_pen,'stop',' porosity_pen')
-    call input_real ('const1_pen',const1_pen,'stop',' const1_pen')
-    call input_real ('const2_pen',const2_pen,'stop',' const2_pen')
-
-
-  END SUBROUTINE user_read_input
-
-
-
-  !
   ! calculate any additional variables
   ! 
   ! arg 
@@ -1045,9 +1037,6 @@ CONTAINS
     u(:,n_var_Fx) = Af*cos(2.0_pr*pi*x(:,2)) ! dummy variable
     u(:,n_var_mask) = user_chi (nwlt, t_local )
 
-!u(:,n_var_mask) = (1.0_pr-tanh((SQRT(0.33_pr*(x(:,1)-x01_pen)**2+0.125_pr*x(:,2)**2)-0.2_pr+0.11_pr*x(:,1)*x(:,2))/delta_pen))/2.0_pr+(1.0_pr-tanh((SQRT(0.5_pr*(x(:,1)-x02_pen)**2+0.125_pr*x(:,2)**2)-0.15_pr+0.25_pr*x(:,1)*x(:,2))/delta_pen))/2.0_pr
-!PRINT *, 'Ok to here 222', MAXVAL(u(:, n_var_mask))
-!PAUSE
   END SUBROUTINE user_additional_vars
 
 
@@ -1107,10 +1096,10 @@ CONTAINS
           scl_old = 0.0_pr
        END IF
        
-       floor = 1.0e-09_pr
-       scl   =1.0_pr
+       floor = 1.0e-10_pr
+       scl   = 1.0_pr
        scl_mean = 0.0_pr
-       !scl_mean(1) = 1.0_pr
+       scl_mean(1) = 1.0_pr
        !
        ! Calculate scl per component
        !

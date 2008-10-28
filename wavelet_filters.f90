@@ -901,13 +901,15 @@ CONTAINS
   !
   ! 
   SUBROUTINE  make_mdl_filts( u , n_filt, scl , type_grid, type_test) 
+    USE parallel
     IMPLICIT NONE
     INTEGER  , INTENT(IN) :: type_grid, type_test, n_filt
     REAL (pr), DIMENSION (1:nwlt,1:n_filt) , INTENT (IN) :: u
     REAL (pr), DIMENSION (1:n_var), INTENT (IN) :: scl
-
+    
     REAL (pr), DIMENSION (1:nwlt,1:n_filt)  :: utmp
     INTEGER ,SAVE :: nwlt_saved = -1 ! set to -1 so masks get allocated on first call
+    REAL(pr) :: tmp1, tmp2
 
     PRINT *,' top make_mdl_filts nwlt =' , nwlt
 
@@ -939,11 +941,17 @@ CONTAINS
 
     ! test filter
     CALL mdl_filt( u_g_mdl_testfilt_mask, utmp(1:nwlt,1:n_filt) , scl(1:n_filt) , n_filt, type_test )
-
-    PRINT *, 'in make_mdl_filts, SUM(u_g_mdl_gridfilt_mask) = ', SUM(u_g_mdl_gridfilt_mask(1:nwlt))
-    PRINT *, 'in make_mdl_filts, SUM(u_g_mdl_testfilt_mask) = ', SUM(u_g_mdl_testfilt_mask(1:nwlt))
-    PRINT *, 'nwlt, nwlt_saved',nwlt, nwlt_saved
-
+    
+    tmp1 = SUM(u_g_mdl_gridfilt_mask(1:nwlt))
+    tmp2 = SUM(u_g_mdl_testfilt_mask(1:nwlt))
+    CALL parallel_global_sum( REAL=tmp1 )
+    CALL parallel_global_sum( REAL=tmp2 )
+    IF (par_rank.EQ.0) THEN
+       PRINT *, 'in make_mdl_filts, SUM(u_g_mdl_gridfilt_mask) = ', tmp1
+       PRINT *, 'in make_mdl_filts, SUM(u_g_mdl_testfilt_mask) = ', tmp2
+       PRINT *, 'nwlt, nwlt_saved',nwlt, nwlt_saved
+    END IF
+    
   END SUBROUTINE make_mdl_filts
 
   !
@@ -1027,12 +1035,17 @@ CONTAINS
   !  dimensions of u are u(1:nlocal,1:ie) 
   !  filtering is done on  u(1:nlocal,mn_var:mx_var)
   ! u -> comes in unfiltered -> comes out filtered
-  !If fitler coefficeints are positive, filter is positive, since it does nto use wavelet transform to interpolate to
+  !If fitler coefficeints are positive, filter is positive, since it does not use wavelet transform to interpolate to
   !ghost points.
   SUBROUTINE local_lowpass_filt(u_local, j_in, nlocal, ie, mn_var, mx_var, filter_support, lowpassFilterType, tensorialFilt )
     USE precision
     USE sizes
     USE wlt_trns_vars
+    USE parallel
+#ifdef MULTIPROC
+    USE wlt_trns_mod
+    USE db_tree
+#endif
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: j_in, nlocal
     INTEGER, INTENT(IN) ::   ie  ! number of equations in u
@@ -1049,6 +1062,29 @@ CONTAINS
     INTEGER :: step, i, ii, j, k, kk, idim
     LOGICAL :: mask_loc((2*filter_support+1)**dim)
     INTEGER :: ONE, i1(1), j_df, wlt_type, face_type
+    REAL(pr) :: umm(2)
+    
+#ifdef MULTIPROC
+    REAL(pr) :: u_tmp(mn_var:mx_var)
+    LOGICAL :: var_mask(ie)
+
+!!$    DO i = 1,ie
+!!$       umm(1) = MINVAL(u_local(:,i)); umm(2) = MAXVAL(u_local(:,i))
+!!$       CALL parallel_global_sum (REALMINVAL=umm(1))
+!!$       CALL parallel_global_sum (REALMAXVAL=umm(2))
+!!$       IF (par_rank.EQ.0) THEN
+!!$          WRITE(*,'( "     minmax u_local(:,",i2.2,") ", 2(G20.12,1X) )') &
+!!$               i, umm
+!!$       END IF
+!!$    END DO
+
+
+    CALL  write_DB (u_local, nlocal, mn_var, mx_var, MIN(j_in,j_lev))
+    var_mask = .TRUE.
+    ! any of them could be used here
+    CALL request_known_list (var_mask, ie, list_sig, MIN(j_in,j_lev))
+!!$    CALL make_list_and_request (var_mask, ie, list_sig, MIN(j_in,j_lev))
+#endif
 
     ONE = 1
     ixyz = 0
@@ -1069,6 +1105,7 @@ CONTAINS
     IF( tensorialFilt ) THEN !tensorial filter
        PRINT *, 'Curently is not implemented'
        PRINT *, 'If you need tensorial filters, then the only way to do it is to do sequantial filtering from i=1:dim'
+       CALL parallel_finalize
        STOP
     ELSE    !volume filter
        !--------------- global use ----------------------------------------
@@ -1117,9 +1154,15 @@ CONTAINS
                          kk = 1 + SUM( (filter_support+ixyz1(1:dim))*i_p_f(0:dim-1) ) !how to convert 3-D coordinate to 1-D!
                          ixyz1(1:dim) = ixyz(1:dim)+ step*ixyz1(1:dim)
                          ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim) + prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
-                         CALL get_indices_by_coordinate(1,ixyz1(:),j_lev,i1(1),0)
+#ifdef MULTIPROC
+                         ! u from other processors are in the database, local processor u - in u(nwlt)
+                         CALL set_filter_window_values (mn_var, mx_var, ixyz1(:), j_lev, mask_loc(ii), u_tmp )
+                         u_loc(ii,mn_var:mx_var) = u_tmp(mn_var:mx_var)
+#else
+                         CALL get_indices_by_coordinate (1, ixyz1(:), j_lev, i1(1), 0)
                          mask_loc(ii) = LOGICAL( i1(1) > 0 ) 
                          u_loc(ii,mn_var:mx_var)    = u_local(MAX(ONE,i1(1)), mn_var:mx_var) ! if i1 = 0, assign u(1) value, but do not use it in sum
+#endif
                          wf_loc(ii)   = wf(kk)
                       END DO
                       DO ii = mn_var, mx_var
@@ -1132,6 +1175,17 @@ CONTAINS
           END DO
        END DO
     END IF
+    
+!!$    PRINT *, 'mn_var, mx_var=', mn_var,mx_var
+!!$    DO i = 1,ie
+!!$       umm(1) = MINVAL(fuh(:,i)); umm(2) = MAXVAL(fuh(:,i))
+!!$       CALL parallel_global_sum (REALMINVAL=umm(1))
+!!$       CALL parallel_global_sum (REALMAXVAL=umm(2))
+!!$       IF (par_rank.EQ.0) THEN
+!!$          WRITE(*,'( "     minmax fuh(:,",i2.2,") ", 2(G20.12,1X) )') &
+!!$               i, umm
+!!$       END IF
+!!$    END DO
 
     u_local(:,mn_var:mx_var) = fuh(:,mn_var:mx_var)
 

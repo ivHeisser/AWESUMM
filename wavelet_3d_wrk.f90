@@ -5226,6 +5226,7 @@ CONTAINS
     IF( ANY(dA < 0) ) PRINT *,'WARNING: dA is negative'
     
     sumdA = sum(dA) ! calculate here to use in varies places
+    sumdA_global = sumdA      !                                        (global)
     
     PRINT *, 'A=',sumdA,PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))
 !!$  PRINT *, 'finish claculating weights'

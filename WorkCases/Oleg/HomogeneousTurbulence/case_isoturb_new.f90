@@ -1052,6 +1052,7 @@ END FUNCTION user_rhs
 !    USE misc_vars
 !    USE fft_module
 !    USE spectra_module
+    USE util_vars
     USE wlt_vars
     USE vector_util_mod
     USE parallel
@@ -1064,22 +1065,16 @@ END FUNCTION user_rhs
     INTEGER outputfileUNIT, idim
     REAL (pr) :: area !area of domain to normalize dA
     REAL (pr) :: ttke
-    INTEGER count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask
-    LOGICAL , SAVE :: start = .TRUE.
+    INTEGER :: count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask
+	INTEGER :: nwlt_global
     REAL (pr), DIMENSION (1:nwlt,6) :: S_ij 
     REAL (pr), DIMENSION (1:nwlt) :: Smod 
-    REAL (pr) :: resolved_diss_av, KE_av, Cf0
+    REAL (pr) :: resolved_diss_av, sgs_diss_av, KE_av, Cf0
     REAL (pr) :: lambda, uprime, duprime, Ret, t_eddy_turnover, eta
-	REAL (pr), DIMENSION (nwlt,2) :: utst
+    REAL (pr), DIMENSION (nwlt,2) :: utst
     REAL (pr), DIMENSION (1:nwlt,dim) :: dv, d2v
-    REAL(pr) :: tmp1, sumdA_global, correction_factor, frac_SGS_DISS
-    
+    REAL(pr) :: tmp1, correction_factor, frac_SGS_DISS
     !USER may define additional statistics ouutput here.
-
-    sumdA_global = sumdA
-#ifdef MULTIPROC
-    CALL parallel_global_sum( REAL=sumdA_global )
-#endif
 
 
     Smod = 0.0_pr
@@ -1088,39 +1083,45 @@ END FUNCTION user_rhs
     END DO
     
     tmp1 = SUM( dA*Smod )
-#ifdef MULTIPROC
     CALL parallel_global_sum( REAL=tmp1 )
-#endif
     
-    uprime =SQRT( tmp1/sumdA_global/3.0_pr)
+    uprime =SQRT( tmp1/sumdA_global/REAL(dim,pr))
     KE_av = 0.5_pr*tmp1/sumdA_global
 
-    CALL Sij( u(1:nwlt,1:dim) ,nwlt, S_ij(:,1:6), Smod, .FALSE. )
-    !S_ij=1.0_pr
+    CALL Sij( u(1:nwlt,1:dim) ,nwlt, S_ij(:,1:6), Smod, .TRUE. )
     
-    tmp1 = SUM( dA*nu* Smod**2 )
-#ifdef MULTIPROC
-    CALL parallel_global_sum( REAL=tmp1 )
-#endif
-    
-    resolved_diss_av = tmp1/sumdA_global
+    IF(sgsmodel == 0 .OR. total_resolved_diss == 0.0_pr) THEN ! calculates resolved dissipation for no SGS model case
+       tmp1 = SUM( dA*nu* Smod**2 )
+       CALL parallel_global_sum( REAL=tmp1 )
+       resolved_diss_av = tmp1/sumdA_global
+       sgs_diss_av      = 0.0_pr    
+    ELSE !use dissipation calculated in SGS model case
+       resolved_diss_av = total_resolved_diss/sumdA_global
+       sgs_diss_av      = total_sgs_diss/sumdA_global
+    END IF
+
+!================ Definition of duprime =========================
+
     Smod = 0.0_pr
     DO idim = 1,dim
        Smod = Smod+S_ij(:,idim)**2
     END DO
     
     tmp1 = SUM( dA*Smod )
-#ifdef MULTIPROC
     CALL parallel_global_sum( REAL=tmp1 )
-#endif
     
-    duprime =SQRT( tmp1/sumdA_global/3.0_pr)
+    duprime =SQRT( tmp1/sumdA_global/REAL(dim,pr))
+    
+!====================================================================
+    
     lambda = uprime/duprime
+    IF(resolved_diss_av > 0.0_pr) PRINT *, 'lambda_old=',lambda, ' lambda_new=',SQRT(10.0_pr*nu*KE_av/resolved_diss_av)
     Ret = uprime * lambda / nu
     t_eddy_turnover = uprime**2/resolved_diss_av
     eta = (nu**3/resolved_diss_av)**0.25_pr
     Cf0= 0.5*resolved_diss_av/KE_av
-
+    frac_SGS_DISS=sgs_diss_av/(resolved_diss_av+sgs_diss_av)
+          
     WRITE(*,'(" ")')
     WRITE(*,'("****************** Turbulence Statistics on the Fly *******************")')
     WRITE(*,'("*  Re_taylor=",E12.5," eta/h=",E12.5,25x," *")') &
@@ -1128,18 +1129,16 @@ END FUNCTION user_rhs
     WRITE(*,'("*  t_eddy_turnover=",E12.5," t=",E12.5,23x," *")') &
                   t_eddy_turnover,t
     WRITE(*,'("*  <DISS>=",E12.5," <KE>=",E12.5," <Cf>=",E12.5,12x,"*")') resolved_diss_av, KE_av, Cf0
-    correction_factor = 1.0_pr
-    frac_SGS_DISS = 0.0_pr
+
     IF(sgsmodel /= 0) THEN
-       IF(total_resolved_diss > 0.0_pr) THEN
-          correction_factor = SQRT((total_resolved_diss+total_sgs_diss)/total_resolved_diss)
+       IF(resolved_diss_av > 0.0_pr) THEN
+          correction_factor = SQRT((resolved_diss_av+sgs_diss_av)/resolved_diss_av)
           Ret=Ret/correction_factor
           eta = eta/SQRT(correction_factor)
           t_eddy_turnover=t_eddy_turnover/correction_factor**2
           lambda = lambda/correction_factor
           duprime = duprime*correction_factor
           Cf0=Cf0*correction_factor**2
-          frac_SGS_DISS=1.0_pr - 1.0_pr/correction_factor**2
           WRITE(*,'("***** SGS Corrected Turbulence Statistics on the Fly ****************")')
           WRITE(*,'("*  Re_taylor=",E12.5," eta/h=",E12.5,25x," *")') &
                      Ret,eta/maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr))
@@ -1149,15 +1148,19 @@ END FUNCTION user_rhs
        END IF
     END IF
  
+    nwlt_global = nwlt
+    CALL parallel_global_sum (INTEGER=nwlt_global)
+
     OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='old', POSITION='append')
-      IF( start ) THEN
+      IF( startup_flag == 0 ) THEN
          WRITE(UNIT=UNIT_USER_STATS,ADVANCE='YES', FMT='( a )' ) &
-              '%Time          t_eddy           Nwlt    Nwlt/Nmax     Re_taylor     eta/h         <KE>          <DISS>        DISS          DISS_SGS      fracSGS_DISS'
+              '%Time          t_eddy           Nwlt    Nwlt/Nmax     Re_taylor     eta/h         <KE>          <DISS_res>    <DISS_SGS>    fracSGS_DISS  epsilon'
       END IF
-      start = .FALSE.
-      WRITE (UNIT_USER_STATS,'(2(es13.6,1x),I10,1x,8(es13.6,1x))') t, t_eddy_turnover, nwlt, REAL(nwlt,pr)/PRODUCT(nxyz(1:dim)), Ret, &
-                                               eta/maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr)), &
-                                               KE_av, resolved_diss_av, total_resolved_diss, total_sgs_diss, frac_SGS_DISS 
+      IF(resolved_diss_av > 0.0_pr) &
+           WRITE (UNIT_USER_STATS,'(2(es13.6,1x),I10,1x,8(es13.6,1x))') t, t_eddy_turnover, nwlt_global, &
+           REAL(nwlt_global,pr)/PRODUCT(REAL(mxyz(1:dim)*2**(j_mx-1),pr)), Ret, &
+           eta/maxval((xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mx-1),pr)), &
+           KE_av, resolved_diss_av, sgs_diss_av, frac_SGS_DISS, eps 
     CLOSE (UNIT=UNIT_USER_STATS)
 
     WRITE(*,'("***********************************************************************")')
@@ -1249,6 +1252,7 @@ END FUNCTION user_rhs
   ! 
   SUBROUTINE user_scales(flag, use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
        scl, scl_fltwt) !add
+    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
     LOGICAL , INTENT(INOUT) :: use_default
@@ -1258,8 +1262,8 @@ END FUNCTION user_rhs
     INTEGER , INTENT (IN) :: l_n_var_adapt_index(1:ne_local)
     REAL (pr), DIMENSION (1:ne_local), INTENT (INOUT) :: scl
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
-    REAL (pr) :: floor, tmp
-    INTEGER :: ie, ie_index
+    REAL (pr) :: floor, tmp, tmp1
+    INTEGER :: ie, ie_index, nlocal_global
     REAL (pr) ,save, ALLOCATABLE, DIMENSION (:) :: scl_old
     LOGICAL  ,save :: startup_init = .TRUE.
 
@@ -1279,25 +1283,35 @@ END FUNCTION user_rhs
           scl_old = 0.0_pr
        END IF
        
+       
        floor = 1.e-12_pr
        scl   =1.0_pr
        !
        ! Calculate scl per component
        !
+       IF ( Scale_Meth == 2 ) THEN
+          nlocal_global = nlocal
+          CALL parallel_global_sum( INTEGER=nlocal_global )
+       END IF
        DO ie=1,ne_local
           IF(l_n_var_adapt(ie)) THEN
              ie_index = l_n_var_adapt_index(ie)
              IF( Scale_Meth == 1 ) THEN ! Use Linf scale
-                scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie_index) ) )
+                scl(ie) = MAXVAL ( ABS( u_loc(1:nlocal,ie_index) ) )
+                CALL parallel_global_sum( REALMAXVAL=scl(ie) )
              ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
-                scl(ie)= SQRT ( SUM( (u_loc(1:nlocal,ie_index)**2) )/nlocal  )
+                tmp1 = SUM( (u_loc(1:nlocal,ie_index)**2) )
+                CALL parallel_global_sum( REAL=tmp1 )
+                scl(ie)= SQRT ( tmp1/nlocal_global  )
              ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
-                scl(ie)= SQRT ( SUM( (u_loc(1:nlocal,ie_index)**2)*dA )/ sumdA  )
+                tmp1 = SUM( (u_loc(1:nlocal,ie_index)**2)*dA )
+                CALL parallel_global_sum( REAL=tmp1 )
+                scl(ie)= SQRT ( tmp1 / sumdA_global  )
              ELSE
                 PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
                 PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
                 PRINT *, 'Exiting ...'
-                stop
+                CALL parallel_finalize; STOP
              END IF
              
              WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')

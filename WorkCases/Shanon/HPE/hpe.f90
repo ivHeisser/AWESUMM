@@ -128,15 +128,15 @@ CONTAINS
     n_var_adapt(1:dim,1) = .TRUE. !--After first time step adapt on  velocity
 !    n_var_adapt(n_var_pressure,0) = .TRUE. !--After first time step adapt on  velocity
 !    n_var_adapt(n_var_pressure,1) = .TRUE. !--After first time step adapt on  velocity
-    n_var_adapt(n_var_Msk,0) = .TRUE. !--After first time step adapt on  velocity
-    n_var_adapt(n_var_Msk,1) = .TRUE. !--After first time step adapt on  velocity
+    n_var_adapt(n_var_Msk,0) = .FALSE. !--After first time step adapt on  velocity
+    n_var_adapt(n_var_Msk,1) = .FALSE. !--After first time step adapt on  velocity
 
     !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
     n_var_interpolate(1:n_integrated,0) = .TRUE. 
 
     !Variables that need to be interpoleted to new adapted grid at each time step
-    n_var_interpolate(1:n_var_Msk,0) = .TRUE. 
-    n_var_interpolate(1:n_var_Msk,1) = .TRUE. 
+    n_var_interpolate(1:n_var_Msk,0) = .FALSE. 
+    n_var_interpolate(1:n_var_Msk,1) = .FALSE. 
 
     ! setup which components we have an exact solution for
 
@@ -264,7 +264,7 @@ CONTAINS
        ! 
        !u(:,n_var_pressure) = 1.0_pr
     ELSE !initialization from random field
-       u(:,1) = 0.0001_pr*exp(-7.0_pr*(x(:,1)+0.5_pr)**2) ! eta
+       u(:,1) = 0.0001_pr*exp(-20.0_pr*(x(:,1)-0.5_pr)**2) ! eta
 !       u(:,1) = x(:,dim) - 0.3_pr*exp(-7.0_pr*(x(:,1)+0.5_pr)**2) ! eta
        DO ie = 2,dim
           u(:,ie) = 1.0E-10_pr !velocity V(:.1:dim-1)
@@ -622,9 +622,9 @@ CONTAINS
     INTEGER :: ie, ie1, shift, i
     INTEGER, PARAMETER :: meth=1
     REAL (pr), DIMENSION (dim+1,ng,dim) :: du, d2u
-    REAL (pr), DIMENSION (dim,ng,dim) :: du_2, d2u_2
+    REAL (pr), DIMENSION (dim-1,ng,dim-1) :: du_2, d2u_2
     REAL (pr), DIMENSION (ng,dim+2)     :: V
-    REAL (pr), DIMENSION (ng,dim)     :: V_eta
+    REAL (pr), DIMENSION (ng,dim-1)     :: V_eta
     REAL (pr), DIMENSION (ng)     :: F_eta
     REAL (pr), DIMENSION (ng) :: G, Msk  
 !    REAL (pr) :: c_speed
@@ -643,12 +643,12 @@ CONTAINS
 
    F_eta =u_integrated(:, n_var_eta)
 
-!   CALL vert_integ_eta (u_integrated(:, n_var_eta), F_eta, Msk, nwlt, ne, n_var_eta, HIGH_ORDER)
+   CALL vert_integ_eta (u_integrated(:, n_var_eta), F_eta, Msk, nwlt, ne, n_var_eta, HIGH_ORDER)
 
      
    V(:,ie_pressure) = p(:)
    V(:,ie_W) = 0.0_pr
-   CALL vert_integ (u_integrated, V(:,1:ne_vertical), Msk, nwlt, ne, ne_vertical, HIGH_ORDER)
+   CALL vert_integ (u_integrated, V(:,1:ne_vertical), Msk, nwlt, ne, ne_vertical, HIGH_ORDER, 1)  !last parameter is for homogeneous
    V(:,dim+1) = V(:,ie_pressure) !+ F_eta/Fr**2    ! !Pressure
 
 
@@ -664,23 +664,23 @@ CONTAINS
    V(:,1:dim-1) = V(:,2:dim) ! 1-(dim-1) velocity components
    V(:,dim) = V(:,dim+2)     ! dim - velocity component
 
-   DO ie=1,dim
+   DO ie=1,dim-1
       V_eta(:, ie)=F_eta*u_integrated(:,ie+1)
    END DO
 
-   CALL c_diff_fast(V_eta, du_2, d2u_2, j_lev, ng, HIGH_ORDER, 1, dim, 1, dim) !derivatives are calculated even for SGS terms     
+   CALL c_diff_fast(V_eta, du_2, d2u_2, j_lev, ng, HIGH_ORDER, 10, dim-1, 1, dim-1) !derivatives are calculated even for SGS terms     
 
    !--Form right hand side of Navier-Stokes equations
  
    user_rhs = 0.0_pr
 
-    !eta evolution equation (temporary)
+    !eta evolution equation 
 
     DO ie = 1,(dim-1)
        user_rhs(1:ng) = - du_2(ie, :, ie)    !  add -d(eta ui)/dxi
     END DO
     
-    user_rhs(1:ng)=user_rhs(1:ng)-V(:, dim)   ! add -w 
+    user_rhs(1:ng)=user_rhs(1:ng)+V(:, dim)   ! add w 
 
     DO ie = 1, (dim-1)
        shift=(ie)*ng
@@ -717,9 +717,9 @@ CONTAINS
 
     INTEGER :: ie, ie1, shift
     REAL (pr), DIMENSION (dim+1,ng,dim) :: du, d2u, du_prev
-    REAL (pr), DIMENSION (dim,ng,dim) :: du_2, d2u_2
+    REAL (pr), DIMENSION (dim-1,ng,dim-1) :: du_2, d2u_2
     REAL (pr), DIMENSION (ng,dim+2)     :: V, V_prev
-    REAL (pr), DIMENSION (ng,dim)     :: V_eta
+    REAL (pr), DIMENSION (ng,dim-1)     :: V_eta
     REAL (pr), DIMENSION (ng) :: G, Msk  
 !    REAL (pr) :: c_speed
     
@@ -738,7 +738,7 @@ CONTAINS
     !calculation at previous time step  
     V_prev(:,ie_pressure) = 0.0_pr
     V_prev(:,ie_W) = 0.0_pr
-    CALL vert_integ (u_prev, V_prev(:,1:ne_vertical), Msk, nwlt, ne, ne_vertical, HIGH_ORDER)
+    CALL vert_integ (u_prev, V_prev(:,1:ne_vertical), Msk, nwlt, ne, ne_vertical, HIGH_ORDER, 0)
     V_prev(:,dim+1) = V_prev(:,ie_pressure)!+ u_prev(:, n_var_eta)/Fr**2      ! pressures
     V_prev(:,dim+2) = V_prev(:,ie_W)             ! W velocity component
     V_prev(:,1:dim) = u_prev(:,1:dim) ! eta and 1-(dim-1) velocity components
@@ -750,7 +750,7 @@ CONTAINS
     !calculation of preturbation
     V(:,ie_pressure) = 0.0_pr
     V(:,ie_W) = 0.0_pr
-    CALL vert_integ (u, V(:,1:ne_vertical), Msk, nwlt, ne, ne_vertical, HIGH_ORDER)
+    CALL vert_integ (u, V(:,1:ne_vertical), Msk, nwlt, ne, ne_vertical, HIGH_ORDER, 0)
     V(:,dim+1) = V(:,ie_pressure) !+ u(:, n_var_eta)/Fr**2 ! pressures
     V(:,dim+2) = V(:,ie_W)             ! W velocity component
     V(:,1:dim) = u(:,1:dim) ! eta and 1-(dim-1) velocity components
@@ -759,11 +759,11 @@ CONTAINS
     V(:,1:dim-1) = V(:,2:dim) ! 1-(dim-1) velocity components
     V(:,dim) = V(:,dim+2)     ! dim - velocity component
     
-    DO ie=1,dim
+    DO ie=1,(dim-1)
        V_eta(:, ie)= -u(:, 1)*u_prev(:, ie) - u_prev(:,1)*u(:,ie) 
     END DO
 
-    CALL c_diff_fast(V_eta, du_2, d2u_2, j_lev, ng, HIGH_ORDER, 1, dim, 1, dim) !derivatives are calculated even for SGS terms     
+    CALL c_diff_fast(V_eta, du_2, d2u_2, j_lev, ng, HIGH_ORDER, 10, dim-1, 1, dim-1) !derivatives are calculated even for SGS terms     
 
 
     !--Form right hand side of Navier-Stokes equations
@@ -774,7 +774,7 @@ CONTAINS
        user_Drhs(1:ng) = du_2(ie, :, ie)
     END DO
 
-    user_Drhs(1:ng) = user_Drhs(1:ng) - V(:,dim)
+    user_Drhs(1:ng) = user_Drhs(1:ng) + V(:,dim)
 
     DO ie = 1, (dim-1)
        shift=(ie)*ng
@@ -832,7 +832,7 @@ CONTAINS
 
    V_prev(:,ie_pressure) = 0.0_pr
    V_prev(:,ie_W) = 0.0_pr
-   CALL vert_integ (u_prev_timestep(1:ne*ng), V_prev(:,1:ne_vertical), Msk, ng, ne, ne_vertical, HIGH_ORDER)
+   CALL vert_integ (u_prev_timestep(1:ne*ng), V_prev(:,1:ne_vertical), Msk, ng, ne, ne_vertical, HIGH_ORDER, 0)
    V_prev(:,dim+1) = V_prev(:,ie_pressure)!+u_prev_timestep(1:ng)/Fr**2    ! pressures
    V_prev(:,dim+2) = V_prev(:,ie_W)             ! W velocity component
 
@@ -860,7 +860,7 @@ CONTAINS
     END DO
 
 
-    DO ie = 1, (dim-1)
+    DO ie = 1, (dim)
        shift=(ie)*ng
        user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - V_prev(:,ie)*du(:,ie) 
     END DO
@@ -990,9 +990,9 @@ lift = 0.0_pr
     ENDWHERE
     u(:, n_var_msk) = 1.0_pr
 
-    CALL vert_integ (u(:,1:n_integrated), u(:,n_integrated+1:n_integrated+ne_vertical), u(:,n_var_Msk), nwlt, n_integrated, ne_vertical, HIGH_ORDER)
+    CALL vert_integ (u(:,1:n_integrated), u(:,n_integrated+1:n_integrated+ne_vertical), u(:,n_var_Msk), nwlt, n_integrated, ne_vertical, HIGH_ORDER, 1)
 
-
+    PRINT *, 'user_additional_vars is done running'
 
   END SUBROUTINE user_additional_vars
 
@@ -1049,7 +1049,7 @@ lift = 0.0_pr
           scl_old = 0.0_pr
        END IF
        
-       floor = 1.e-12_pr
+       floor = 1.0e-12_pr
        scl   =1.0_pr
        !
        ! Calculate scl per component
@@ -1167,10 +1167,10 @@ lift = 0.0_pr
 
 
 !!!!!!!!!!!!!!!!!!!
-  SUBROUTINE vert_integ (u_local, u_vert, u_mask, nlocal, ne_local, ne_vert, meth_order)
+  SUBROUTINE vert_integ (u_local, u_vert, u_mask, nlocal, ne_local, ne_vert, meth_order, type_h)
     !--Makes u divergence free
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: meth_order, nlocal, ne_local, ne_vert
+    INTEGER, INTENT (IN) :: meth_order, nlocal, ne_local, ne_vert, type_h
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: u_local
     REAL (pr), DIMENSION (nlocal,ne_vert), INTENT(INOUT) :: u_vert
     REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: u_mask
@@ -1178,7 +1178,7 @@ lift = 0.0_pr
     REAL (pr), DIMENSION(ne_vert) :: scl_u_local
     INTEGER, DIMENSION(ne_vert) :: clip
 
-    f_local = rhs_vert_integ (u_local(:,1:dim), u_mask, nlocal, dim, ne_vert, meth_order)
+    f_local = rhs_vert_integ (u_local(:,1:dim), u_mask, nlocal, dim, ne_vert, meth_order, type_h)
 
     clip = 0
     scl_u_local = MAXVAL(scl_global(n_integrated+1:n_integrated+ne_vert)) !scale of pressure increment based on dynamic pressure
@@ -1310,9 +1310,9 @@ lift = 0.0_pr
   END FUNCTION L_vert_integ_diag
 
 
-  FUNCTION rhs_vert_integ (u_local, u_mask, nlocal, ne_local, ne_vert, meth_order)
+  FUNCTION rhs_vert_integ (u_local, u_mask, nlocal, ne_local, ne_vert, meth_order, type_h)
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: meth_order, nlocal, ne_local, ne_vert
+    INTEGER, INTENT (IN) :: meth_order, nlocal, ne_local, ne_vert, type_h
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: u_local
     REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: u_mask
     REAL (pr), DIMENSION (nlocal,ne_vert) :: rhs_vert_integ
@@ -1357,18 +1357,12 @@ lift = 0.0_pr
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
              IF(nloc > 0 ) THEN ! ANY dimension
-                IF( face(dim) == 1 .AND. ie == ie_pressure ) THEN                      ! top boundary (entire face) 
-!PRINT *, 'HHHHRE', u(iloc(1:nloc),1)
-!write(999) u(iloc(1:nloc),1)
-!write(998) x(iloc(1:nloc),1)
-!u(1:(mxyz(1)*2**(J_MX-1)),1)
-!STOP
-!!!!!!!!!!!!PRESSURE BOUNDARY CONDITION
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-                   rhs_vert_integ(iloc(1:nloc),ie) = 0.0_pr + u_local(iloc(1:nloc),n_var_eta)/Fr**2 ! Dirichlet conditions
-
+                IF( face(dim) == 1 .AND. ie == ie_pressure ) THEN                      ! t
+                   IF ( type_h == 1 ) THEN
+                      rhs_vert_integ(iloc(1:nloc),ie) = 0.0_pr + u_local(iloc(1:nloc),n_var_eta)/Fr**2 ! with eta
+                   ELSE
+                      rhs_vert_integ(iloc(1:nloc),ie) = 0.0_pr  ! homogeneous                     
+                   END IF
                 ELSE IF( face(dim) == -1 .AND. ie == ie_W ) THEN                ! bottom boundary (entire face)
                    rhs_vert_integ(iloc(1:nloc),ie) = 0.0_pr  ! Dirichlet conditions
                 END IF
@@ -1496,7 +1490,7 @@ lift = 0.0_pr
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN ! ANY dimension
-                IF( face(dim) == 1 .AND. ie == ie_pressure ) THEN                      ! top boundary (entire face) 
+                IF( face(dim) == 1 .AND. ie ==n_var_eta ) THEN                      ! top boundary (entire face) 
 !PRINT *, 'HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHERERERERERE11'
 !PAUSE
 !!!!!!!!!!!!PRESSURE BOUNDARY CONDITION
@@ -1506,8 +1500,8 @@ lift = 0.0_pr
                    L_vert_integ_diag_eta(shift+iloc(1:nloc)) = 1.0_pr           ! Dirichlet conditions
 !PRINT *, 'HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHERERERERERE12'
 !PAUSE
-                ELSE IF( face(dim) == -1 .AND. ie == ie_W ) THEN                ! bottom boundary (entire face) 
-                   L_vert_integ_diag_eta(shift+iloc(1:nloc)) = 1.0_pr  ! Dirichlet conditions
+!                ELSE IF( face(dim) == -1 .AND. ie == ie_W ) THEN                ! bottom boundary (entire face) 
+!                   L_vert_integ_diag_eta(shift+iloc(1:nloc)) = 1.0_pr  ! Dirichlet conditions
                 END IF
              END IF
           END IF
@@ -1543,7 +1537,7 @@ lift = 0.0_pr
     meth_backward = meth_order + BIASING_BACKWARD
     meth_forward  = meth_order + BIASING_FORWARD
     DO ie =1, ne_vert
-       IF(ie == ie_pressure) meth_u(ie) = meth_forward
+       IF(ie == n_var_eta) meth_u(ie) = meth_forward
 !       IF(ie == ie_W) meth_u(ie) = meth_backward
     END DO
 
@@ -1552,7 +1546,7 @@ lift = 0.0_pr
     DO ie = 1, ne_vert
        shift=(ie-1)*nlocal
 	   !--Internal points
-       IF(ie == ie_pressure) rhs_vert_integ_eta(:,ie) = 0.0_pr
+       IF(ie == n_var_eta) rhs_vert_integ_eta(:,ie) = 0.0_pr
 !       IF(ie == ie_W) THEN
 !          rhs_vert_integ(:,ie) = 0.0_pr
 !          DO i = 1, dim -1
@@ -1579,7 +1573,7 @@ lift = 0.0_pr
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-                   rhs_vert_integ_eta(iloc(1:nloc),ie) = u_local(iloc(1:nloc),n_var_eta) ! Dirichlet conditions
+!                   rhs_vert_integ_eta(iloc(1:nloc),ie) = u_local(iloc(1:nloc),n_var_eta) ! Dirichlet conditions
 
 !                ELSE IF( face(dim) == -1 .AND. ie == ie_W ) THEN                ! bottom boundary (entire face)
                    rhs_vert_integ_eta(iloc(1:nloc),ie) = 0.0_pr  ! Dirichlet conditions

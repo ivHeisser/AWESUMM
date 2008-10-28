@@ -83,29 +83,29 @@ j_range = [j_min, j_max];
   plot_component='eta' 
 
   [eta,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,plot_component,j_range,station_num);
+      =  inter3d(file,eps,bounds,plot_component,j_range,station_num, 's');
  
 
   plot_component='U' 
   
   [u,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,plot_component,j_range,station_num);
+      =  inter3d(file,eps,bounds,plot_component,j_range,station_num, 's');
 
 
   plot_component='V' 
   
   [v,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,plot_component,j_range,station_num);
+      =  inter3d(file,eps,bounds,plot_component,j_range,station_num, 's');
 
   plot_component='W' 
   
   [w,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,plot_component,j_range,station_num);
+      =  inter3d(file,eps,bounds,plot_component,j_range,station_num, 's');
 
 plot_component='P' 
   
   [p,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,plot_component,j_range,station_num);
+      =  inter3d(file,eps,bounds,plot_component,j_range,station_num, 's');
 
 
 %close all
@@ -120,8 +120,9 @@ set(gcf, 'Color', 'w')
 %subplot(2, 1, 1)
 subplot(2, 2, 1)
 
-%mycontourf(x, y, eta,cntnum)
-plot(x(:,1), eta(1,:), 'k', 'Linewidth', 2)
+mycontourf(x, y, eta,cntnum)
+hold on
+plot(x(:,1), eta(1,:), 'k', 'Linewidth', 1)
 %shading interp
 title('Sea Surface Height', 'fontsize', 16, 'fontweight', 'b')
 xlabel('x', 'fontsize', 14, 'fontweight', 'b')

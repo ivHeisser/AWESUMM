@@ -17,28 +17,28 @@ file_gen   = 'hpe.'
 
 dimension  = 2		 							#  dimensions
 t_begin		 = 0.00e+00    				#  tbeg
-t_end   	 = 4.00e+00     			#  tend
-t_adapt    = 1.00e+04       			# when t > t_adapt use an adaptive time step if possible
-dt         = 2.50e-03 	        #  dt
-dtwrite 	 = 1.00e-03 					#  dtwrite
+t_end   	 = 4.00e+10     			#  tend
+t_adapt    = 1.00e+09       			# when t > t_adapt use an adaptive time step if possible
+dt         = 1.00e-04 	        #  dt
+dtwrite 	 = 1.00e-04					#  dtwrite
 
 #coord_min  = -1.0, -0.2, -0.01		#  XMIN, YMIN, ZMIN, etc
 #coord_max  =  0.0,  0.8,  0.0 	#  XMAX, YMAX, ZMAX, etc
 
 ###2D
-coord_min  = -1.0, -0.01, -0.01		#  XMIN, YMIN, ZMIN, etc
-coord_max  =  0.0,  0.0,  0.0 	#  XMAX, YMAX, ZMAX, etc
+coord_min  =  0.0,  -0.01,  0.0		#  XMIN, YMIN, ZMIN, etc
+coord_max  =  1.0,  0.0,  1.0 	#  XMAX, YMAX, ZMAX, etc
 
 # ZONE parameters: outsied of th ezone the mesh is uniform at level J_FILT
 #coord_zone_min = -1.5, -1.5, -1.5  # XMINzone, etc
 #coord_zone_max =  1.5 , 1.5 , 1.5  # XMAXzone, etc
 
 
-M_vector   = 8, 2, 2	  				#  Mx, My, Mz 
-j_mn_init  = 3             			#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 3                  #  force j_lev == j_lev_init when initializing
-J_MN 	   = 3         					#  J_MN
-J_MX 	   = 3         					#  J_MX
+M_vector   = 16, 8, 8	  				#  Mx, My, Mz 
+j_mn_init  = 5             			#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init = 5                  #  force j_lev == j_lev_init when initializing
+J_MN 	   = 5         					#  J_MN
+J_MX 	   = 5         					#  J_MX
 j_IC 	   = 20             			#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_FILT     = 20            	#  J_FILT
 periodic 	 = 1,0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
@@ -70,11 +70,11 @@ scaleCoeff = 1 1 1 1 1 1 1 1
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
-N_predict = 3           #  N_predict
+N_predict = 2           #  N_predict
 N_predict_low_order = 1 # 1 N_predict_low_order
 N_update =0           	#  N_update
 N_update_low_order = 0  # 0 N_update_low_order
-N_diff = 3             		#  N_diff
+N_diff = 2             		#  N_diff
 
 IJ_ADJ = 0,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
 ADJ_type = 1,1,1       #  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
@@ -239,7 +239,7 @@ Ilm_gain = 0.0      # rescale used for recalculating Ilm,Ilm forcing...
 
 
 #-------------- User Parameters
-Re      	 = 1.0e+00    				#  
-Fr      	 = 1.0e-03    				#  
+Re      	 = 1.0e+02    				#  
+Fr      	 = 1.0e-00    				#  
 Re_gh      	 = 1.0e+00    				#  
 del_fd      	 = 1.0e+00    				#  
