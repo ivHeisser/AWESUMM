@@ -24,8 +24,8 @@ IC_filename = 'results/ctest3.0000.res'
 
 Data_file_format = F    #  T = formatted, F = unformatted
 
-coord_min = 0.0, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
-coord_max = 1.0, 10.0, 1.0	#  XMAX, YMAX, ZMAX, etc
+coord_min = -10.0, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
+coord_max =  10.0, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
 
 coord_zone_min = -5e+05,-5e+05,-5e+05		# XMINzone, etc
 coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
@@ -43,8 +43,8 @@ J_MN = 2          	#  J_MN
 J_MX = 7            	#  J_MX
 J_FILT = 20            	#  J_FILT
 
-M_vector = 4,20,4	#  Mx, etc
-periodic = 1,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
+M_vector = 20,4,4	#  Mx, etc
+periodic = 0,1,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
@@ -120,56 +120,6 @@ Pressure_force = 0,0,0		#  Pressure forcing term in x-dr
 
 SGS_model = 0             	#  SGS model, 0=none, 1- fixed parameter Smagorinski
 
-Re = 250.0000000e+00       #  Re: Reynolds Number
-Pra = 1.0000000e+00       #  Pra: Prandtl Number
-Sc = 1.0000000e+03       #  Sc: Schmidt Number
-Fr = 1.0000000e+00       #  Fr: Froude Number
-Ma = 1.0000000e-01
-At = 5.0000000e-01
-gamm = 1.4000000e+00, 1.4000000e+00
-rhobar = 1.0000000e+00
-KE = 5.0000000e-01 
-
-Tconst = 1.0000000e+00   # Tconst: constant value for Temperature
-Ptop = 1.000000e+00      # Ptop: initial top wall pressure
-
-Nspec = 2		#  Nsp: number of species
-
-GRAV = T     # GRAV: T to include body force terms, F to ingore them
-miin = 1.0000000e-04   # initial Mi values
-peakchange = 1.0000000e-02  # peakchange: offset from 0 and 1 for double delta PDF of f
-initmeth = 5     # initmeth: symmetric initialization method, 1=Y,2=rho,3=rhoY,4=MoleFraction,5=MoleFractionCompressible
-DIFFthresh = -1.0000000e-02   # DIFFthresh:  do diffusion until within DIFFthresh of peak, set negative if want to use default = peakchange/2
-Pthresh = 1.0000000e-04  # Pthresh: do IC pressure iterative solver until maxabsdiff<Pthresh
-alphcoef = 4.0000000e00 # alphcoef:  alph for Gaussian Filter = alphcoef/(kmax)^2
-
-ReEta = F # ReEta: T to use Re such that eta/deltaxyz < 1 is satified, F to use input Re
-deletarat = 0.900000e+00 # deletarat: deltaxyz/eta used for setting Re
-ReEtaIters = 2   # ReEtaIters: number of iterations in IC for setting Re, 1 typically works
-ReMeth = -4 # ReMeth: what to base delta xyz on - 1=j_lev, 2=j_IC, 3=j_IC+1, 4=j_max; negative to switch to j_lev after IC
-
-stat_filebase = 'stats/testing'
-same_filename = T  #use filegen for stat_filebase
-erase_old = T  #write over existing stat_filebase
-
-myFILT = T # T for gaussian filter in fourier space, F for mpower filter followed by diffusion
-Drhsdefault = F  # T to use simple default Drhs, F to use custom Drhs
-oddball = F  # T to set oddball points for fft to zero, F to leave oddball pionts alone
-
-rndsd1 = 12345  # random seed 
-rndsd2 = 54321  # random seed 
-
-
-Amp = 0.0 #2.00000e-01  # Amp: initial amplitude for sine wave
-Dfac = 1.00000e-01  # Dfac: fraction to apply to diffusion dt in IC
-doicdiff = F        # doicdiff: T to diffuse IC, F to use TANH
-icdelta = 1.00000e-02  #icdelta: delta to be used in IC inside TANH
-icerfdelta = 5.00000e-02  #icerfdelta: delta to be used in IC inside DERF
-useLinsolve = F    # useLinsolve: T to use my_hydropress in IC, F to use analytic approximation
-usetanh = F   # usetanh: T to use tanh for interface in IC, F to use erf
-mytol = 1.000000e-08  # mytol: tolerance used in my PDEs solved with Linsolve
-
-
 #***************************************************************************************
 #  FILTER TYPES INPUTS
 #***************************************************************************************
@@ -187,3 +137,29 @@ debug_level = 0     # not sure what values mean, but 0 displays minimum
 debug_force_wrk_wlt_order = F    # this ensures that tree and wrk are same, only set T for debug purposes 
 
 domain_split = 1,0,0  # flag to allow domain splitting in the given directions (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
+
+
+
+########## MY ADDITIONAL PARAMETERS ##########
+Re = 250.0000000e+00      #  Re: Reynolds Number
+Pra = 1.0000000e+00       #  Pra: Prandtl Number
+Sc = 1.0000000e+00        #  Sc: Schmidt Number
+Fr = 1.0000000e+00        #  Fr: Froude Number
+At = 5.0000000e-01
+gamm = 1.4000000e+00, 1.4000000e+00
+
+Tconst = 1.0000000e+00   # Tconst: constant value for Temperature
+
+Nspec = 2		#  Nsp: number of species
+
+GRAV = T                      # GRAV: T to include body force terms, F to ingore them
+peakchange = 1.0000000e-02    # peakchange: offset from 0 and 1 for double delta PDF of f
+
+adaptAt = F      # T to modify At to get effective At = input At due to peakchange
+
+ky = 1.00000e-00          # ky: y-direction perturbation wavenumber
+kz = 1.00000e-00          # kz: z-direction perturbation wavenumber
+Amp = 0.0 #2.00000e-01    # Amp: initial amplitude for sine wave
+icerfdelta = 5.00000e-02  # icerfdelta: delta to be used in IC inside DERF
+
+

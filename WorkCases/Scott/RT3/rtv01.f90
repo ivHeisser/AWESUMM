@@ -22,21 +22,19 @@ MODULE user_case
   ! case specific variables
   !
 
-  REAL (pr) :: Ma,miin,peakchange,DIFFthresh,Pthresh,Amp,Dfac
-  REAL (pr) :: Tconst,Ptop,mytol,Ytop,Ybot,cptop,cpbot,Rtop,Rbot
+  REAL (pr) :: peakchange,Amp
+  REAL (pr) :: Tconst, ky, kz
   REAL (pr), ALLOCATABLE, DIMENSION (:) ::  mu_in, kk_in, cp_in, MW_in, gamm  
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: bD_in, gr_in
   INTEGER n_var_pressure  ! start of pressure in u array
-  REAL (pr) :: Re, Pra, Sc, Fr, At, rhobar, KE, MINeta, MAXeta,alphcoef,deletarat,myrat,icdelta,icerfdelta
-  INTEGER :: Nspec, initmeth, rndsd1, rndsd2, ReEtaIters, ReMeth
+  REAL (pr) :: Re, Pra, Sc, Fr, At,icerfdelta
+  INTEGER :: Nspec
   INTEGER :: nden, neng, nprs
   INTEGER, ALLOCATABLE :: nvel(:),nspc(:) 
-  CHARACTER (LEN=64)  ::  stat_filebase
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
-  LOGICAL :: GRAV, doicdiff 
-  LOGICAL :: myFILT,Drhsdefault,oddball,ReEta, useLinsolve, usetanh
-  LOGICAL :: mystart = .TRUE.
+  LOGICAL :: GRAV
+  LOGICAL :: adaptAt
 
 CONTAINS
 
@@ -238,17 +236,20 @@ CONTAINS
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
     INTEGER, INTENT (INOUT) :: iter
-    INTEGER :: i, l !TEST
+    INTEGER :: i, j
    ! 
    ! User defined variables
    !
-    REAL (pr) :: cp, R,gamm0, zdiff, mygr, diffdt, difft, curt,initdiff,myy
+    REAL (pr) :: cp, R,gamm0, zdiff, mygr, myy, lamy, lamz, lammag, tempuse
+    REAL (pr) :: nold, nnew, ntem, iterdiff, mydel, curtau, fofn, deln, delnold, delfofn
+    REAL (pr) :: myG1, myF1, myA1, myG2, myF2, myA2
     REAL (pr), DIMENSION (dim) :: Lxyz
-    REAL (pr), SAVE :: Rbar, Pnot, Rnot, Ynot, cpnot
+    REAL (pr), DIMENSION (2,Nspec) :: lamda
+    REAL (pr), SAVE :: Pnot
     REAL (pr), DIMENSION (dim) :: delxyz
     REAL (pr), DIMENSION (Nspec-1,nlocal,dim) :: du
     REAL (pr), DIMENSION (Nspec-1,nlocal,dim) :: d2u
-    INTEGER :: Nt, tstp
+    INTEGER :: myiter, bigi
     INTEGER, PARAMETER :: meth=1
 
  IF (IC_restart ) THEN !in the case of restart
@@ -259,43 +260,77 @@ CONTAINS
     ! 
  ELSE 
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
+     lamy=ky*2.0_pr*pi/Lxyz(2)
+     IF (dim .eq. 3) lamz=kz*2.0_pr*pi/Lxyz(3)
+     lammag=lamy**2
+     IF (dim .eq. 3) lammag=lammag+lamz**2
+     lammag=SQRT(lammag)
 
-     IF (doicdiff) THEN 
-        u(:,nspc(1))=peakchange
-        DO i=1,nlocal
-           IF (x(i,2)-Lxyz(2)/2.0_pr-Amp*DCOS(x(i,1)*2.0_pr*pi/Lxyz(1)) .gt. 0.0_pr) u(i,nspc(1))=1.0_pr-peakchange
-        END DO
-   
-        delxyz(:)=(xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_mx-1),pr)  !delxyz=L/N in every direction
-        diffdt=Dfac/2.0_pr/(SUM(1.0_pr/delxyz(:)**2))
-        difft=4.0_pr*alphcoef/(SUM(1.0_pr/delxyz(:)**2)) 
-        !difft=4.0*alphcoef/SUM(REAL(mxyz(:)*2**(j_mx-1),pr)**2) 
-        Nt=CEILING(difft/diffdt)
-        tstp=0
-        curt=0.0_pr
-        PRINT *, '*******BEFORE INITIALIZATION DIFFUSION*******'
-        WRITE(*,'("diff dt=",E12.5,"  stop t=",E12.5,"  Nt=",I5)') diffdt, difft, Nt
-        DO WHILE(curt.lt.difft)  
-           curt=curt+diffdt
-           tstp=tstp+1   
-           CALL c_diff_fast(u(:,nspc(1):nspc(Nspec-1)), du(1:Nspec-1,:,:), d2u(1:Nspec-1,:,:), j_lev, nlocal, meth, 01, Nspec-1, 1,Nspec-1)
-           DO i=1,Nspec-1
-              u(:,nspc(i))=u(:,nspc(i))+diffdt*SUM(d2u(i,:,:),DIM=2)
-           END DO
-        END DO
-        PRINT *, '********AFTER INITIALIZATION DIFFUSION*******'
-        WRITE(*,'("diff dt=",E12.5,"  stop t=",E12.5,"  actual t=",E12.5,"  Nt=",I5,"  actual Nt=",I5)') diffdt, difft, curt, Nt, tstp
-     ELSE
-        IF (usetanh) THEN
-           DO i=1,nlocal
-              u(i,nspc(1))=peakchange+(1.0_pr-2.0_pr*peakchange)*(TANH((x(i,2)-Lxyz(2)/2.0_pr-Amp*DCOS(x(i,1)*2.0_pr*pi/Lxyz(1)))/icdelta)+1.0_pr)/2.0_pr
-           END DO
-        ELSE
-           DO i=1,nlocal
-              u(i,nspc(1))=(1.0_pr+(1.0_pr-2.0_pr*peakchange)*DERF((x(i,2)-  (Lxyz(2)/2.0_pr+Amp*DCOS(x(i,1)*2.0_pr*pi/Lxyz(1)))  )/icerfdelta))/2.0_pr
-           END DO
-        END IF
-     END IF
+
+
+
+
+
+  nold=1.0_pr
+  iterdiff=10.0_pr
+  mydel=1.0e-8_pr
+  myiter=1
+  curtau=0.1_pr
+ PRINT *,'ENTERING MY NEWTON METHOD FOR n... ','n=',nold
+ DO WHILE (iterdiff>1.0e-13_pr)
+   DO bigi=1,2
+      ntem=nold
+      IF (bigi.eq.1) ntem=ntem+mydel 
+
+      !************n=f(n) starts here for given ntem resulting fofn****************
+ 
+      DO j=1,Nspec
+         lamda(:,j)=MW_in(j)*gr_in(j)/2.0_pr/Fr**2/Tconst    
+         tempuse = 1.0_pr + ntem**2*MW_in(j)/lammag**2/gamm(j)/Tconst + &
+                   (gamm(j)-1.0_pr)/gamm(j)*MW_in(j)/Tconst*(gr_in(j)/Fr**2/ntem)**2 + &
+                   (gr_in(j)*MW_in(j)/2.0_pr/Fr**2/lammag/Tconst)**2
+         lamda(1,j)=lamda(1,j)+lammag*SQRT(tempuse) 
+         lamda(2,j)=lamda(2,j)-lammag*SQRT(tempuse) 
+      END DO
+      
+      myG1=lamda(1,1)*DEXP(-lamda(1,1)*xyzlimits(2,1))-lamda(2,1)*DEXP(-lamda(2,1)*xyzlimits(2,1))
+      myF1=           DEXP(-lamda(1,1)*xyzlimits(2,1))-           DEXP(-lamda(2,1)*xyzlimits(2,1))
+      myG2=lamda(1,2)*DEXP(-lamda(1,2)*xyzlimits(1,1))-lamda(2,2)*DEXP(-lamda(2,2)*xyzlimits(1,1))
+      myF2=           DEXP(-lamda(1,2)*xyzlimits(1,1))-           DEXP(-lamda(2,2)*xyzlimits(1,1))
+      myA1=ntem**2*MW_in(1)/Tconst+lammag**2*gamm(1)
+      myA2=ntem**2*MW_in(2)/Tconst+lammag**2*gamm(2)
+
+      fofn=lammag**2*myF1*myF2/Fr**2*(MW_in(1)*gr_in(1)*gamm(1)*myA2 - MW_in(2)*gr_in(2)*gamm(2)*myA1) / &
+                                     (gamm(2)*MW_in(2)*myG2*myA1*myF1-gamm(1)*MW_in(1)*myG1*myA2*myF2) - ntem**2
+
+      !************n=f(n)  ends  here for given ntem resulting fofn**************** 
+
+      IF (bigi.eq.1) delfofn=fofn
+   END DO
+   deln=fofn*mydel/(fofn-delfofn)  
+   IF (myiter.ne.1) curtau = curtau*delnold/(delnold-deln)
+   delnold=deln
+   nold=deln*curtau+nold
+   iterdiff=abs(deln)
+
+  PRINT *, 'During iter ', myiter, ' max diff = ', iterdiff 
+  PRINT *, 'n=', nold
+  PRINT *, 'tau=',curtau
+  myiter=myiter+1
+ END DO
+ PRINT *,'LEAVING  MY NEWTON METHOD FOR n... ','n=',nold
+
+PAUSE
+PRINT *, Tconst, gamm, At
+
+
+
+
+
+
+     DO i=1,nlocal
+        u(i,nspc(1))=(1.0_pr+(1.0_pr-2.0_pr*peakchange)*DERF((x(i,2)-  (Lxyz(2)/2.0_pr+Amp*DCOS(x(i,1)*2.0_pr*pi/Lxyz(1)))  )/icerfdelta))/2.0_pr
+     END DO
 
      u(:,nspc(1))=1.0_pr/(1.0_pr-MW_in(2)/MW_in(1)*(1.0_pr-1.0_pr/u(:,nspc(1)))) !Y from X 
 
@@ -308,51 +343,16 @@ CONTAINS
      u(:,nvel(1)) = u(:,nvel(1)) + (1.0_pr-SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2))/MW_in(Nspec)  !R
      u(:,nvel(2)) = u(:,nvel(2)) + (1.0_pr-SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2))*cp_in(Nspec)  !cp
 
-     Ytop=1.0_pr/(1.0_pr-MW_in(2)/MW_in(1)*(1.0_pr-1.0_pr/(1.0_pr-peakchange)))   !MAXVAL(u(:,dim+3))
-     Ybot=1.0_pr/(1.0_pr-MW_in(2)/MW_in(1)*(1.0_pr-1.0_pr/peakchange))            !MINVAL(u(:,dim+3))
-     Ynot=1.0_pr/(1.0_pr+MW_in(2)/MW_in(1))  !X=1/2
-     cptop = Ytop*(cp_in(1)-cp_in(2))+cp_in(2)
-     cpbot = Ybot*(cp_in(1)-cp_in(2))+cp_in(2)
-     cpnot = Ynot*(cp_in(1)-cp_in(2))+cp_in(2)
-     Rtop = (Ytop*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+1.0_pr/MW_in(2))
-     Rbot = (Ybot*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+1.0_pr/MW_in(2))
-     Rnot = (Ynot*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+1.0_pr/MW_in(2))
-     Pnot = rhobar*Tconst*Rnot
-     Ptop = Pnot*DEXP(-gr_in(Nspec+1)/Rtop/Tconst/Fr**2*Lxyz(2)/2.0_pr) !so that [rho*R]_middle = rhobar*Rnot
-     PRINT *, '::::::::::::::::::::::::In IC, boundary values::::::::::::::::::::::::'
-     WRITE (*,'(" :: Y__top =", E12.5,  "  Y__mid =", E12.5,  "  Y__bot =", E12.5," ::")') Ytop,Ynot,Ybot
-     WRITE (*,'(" :: cp_top =", E12.5,  "  cp_mid =", E12.5,  "  cp_bot =", E12.5," ::")') cptop,cpnot,cpbot
-     WRITE (*,'(" :: R__top =", E12.5,  "  R__mid =", E12.5,  "  R__bot =", E12.5," ::")') Rtop,Rnot,Rbot
-     WRITE (*,'(" :: P__top =", E12.5,  "  P__mid =", E12.5,  "  T_cnst =", E12.5," ::")') Ptop,Pnot,Tconst
-     PRINT *, '::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::'
-
-     DO i=1,nlocal   !INITIAL GUESS FOR ln[rho*R]
-        IF (x(i,2)-Lxyz(2)/2.0_pr-Amp*DCOS(x(i,1)*2.0_pr*pi/Lxyz(1)) .gt. 0.0_pr)  THEN
-           u(i,nden) = gr_in(Nspec+1)*(xyzlimits(2,2)-x(i,2))/Fr**2/Tconst/Rtop + DLOG(Ptop/Tconst) !g/R_1/T_0/Fr^2*(y_top-y)+ln(rho*R)_top
-        ELSE
-           myy=Lxyz(2)/2.0_pr+Amp*DCOS(x(i,1)*2.0_pr*pi/Lxyz(1))  !g/R_1/T_0/Fr^2*(y_top-y_mid) + g/R_2/T_0/Fr^2*(y_mid-y) + ln(rho*R)_top
-           u(i,nden) = 1.0_pr/Fr**2/Tconst*(gr_in(Nspec+1)*(xyzlimits(2,2)-myy)/Rtop + gr_in(Nspec+2)*(myy-x(i,2))/Rbot) + DLOG(Ptop/Tconst)
-        END IF
+     DO i=1,nlocal
+        zdiff=x(i,1)-(Lxyz(1)/2.0_pr+Amp*DCOS(x(i,1)*2.0_pr*pi/Lxyz(1)))
+        mygr=0.0_pr
+        DO j=1,Nspec-1
+           mygr=mygr+gr_in(Nspec+j)*u(i,nspc(j))
+        END DO
+        mygr=mygr+gr_in(2*Nspec)*(1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1))))
+        u(i,nden)=Pnot/Tconst/u(i,nvel(1))*      &
+           DEXP(-mygr/Fr**2/Tconst*(zdiff+At*(1.0_pr-2.0_pr*peakchange)*(zdiff*DERF(zdiff/icerfdelta)+(DEXP(-(zdiff/icerfdelta)**2)-1.0_pr)*icerfdelta/SQRT(pi))))
      END DO
-
-     IF (useLinsolve) THEN
-        CALL my_hydropress(u(:,nspc(1):nspc(Nspec-1)),u(:,nden),nlocal) !rho
-     ELSE
-        IF (usetanh) THEN
-           u(:,nden)=DEXP(u(:,nden))/u(:,nvel(1)) !rho
-        ELSE
-           DO i=1,nlocal
-              zdiff=x(i,2)-(Lxyz(2)/2.0_pr+Amp*DCOS(x(i,1)*2.0_pr*pi/Lxyz(1)))
-              mygr=0.0_pr
-              DO l=1,Nspec-1
-                 mygr=mygr+gr_in(Nspec+l)*u(i,nspc(l))
-              END DO
-              mygr=mygr+gr_in(2*Nspec)*(1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1))))
-              u(i,nden)=Pnot/Tconst/u(i,nvel(1))*      &
-                 DEXP(-mygr/Fr**2/Tconst*(zdiff+At*(1.0_pr-2.0_pr*peakchange)*(zdiff*DERF(zdiff/icerfdelta)+(DEXP(-(zdiff/icerfdelta)**2)-1.0_pr)*icerfdelta/SQRT(pi))))
-           END DO
-        END IF 
-     END IF 
 
      u(:,nprs) = u(:,nden)*u(:,nvel(1))*Tconst !P=rho*R*T
      u(:,neng)=u(:,nprs)*(u(:,nvel(2))/u(:,nvel(1))-1.0_pr) !rhoE=P*(cp/R-1)
@@ -364,177 +364,7 @@ CONTAINS
 
   WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
 
-  MAXeta=0.0_pr
-  MINeta=9999999.0_pr
-  !do i=1,7
-  !   WRITE(*,'("MAXMIN values for variable ",I5,": ", E12.5,E12.5)') &
-  !                     i, MAXVAL(u(:,i)), MINVAL(u(:,i)) 
-  !end do
-  !pause
-     Ytop=1.0_pr/(1.0_pr-MW_in(2)/MW_in(1)*(1.0_pr-1.0_pr/(1.0_pr-peakchange)))   !MAXVAL(u(:,dim+3))
-     Ybot=1.0_pr/(1.0_pr-MW_in(2)/MW_in(1)*(1.0_pr-1.0_pr/peakchange))            !MINVAL(u(:,dim+3))
-     Ynot=1.0_pr/(1.0_pr+MW_in(2)/MW_in(1))  !X=1/2
-     cptop = Ytop*(cp_in(1)-cp_in(2))+cp_in(2)
-     cpbot = Ybot*(cp_in(1)-cp_in(2))+cp_in(2)
-     cpnot = Ynot*(cp_in(1)-cp_in(2))+cp_in(2)
-     Rtop = (Ytop*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+1.0_pr/MW_in(2))
-     Rbot = (Ybot*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+1.0_pr/MW_in(2))
-     Rnot = (Ynot*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2))+1.0_pr/MW_in(2))
-     Pnot = rhobar*Tconst*Rnot
-     Ptop = Pnot*DEXP(-gr_in(Nspec+1)/Rtop/Tconst/Fr**2*Lxyz(2)/2.0_pr) 
-     PRINT *, '::::::::::::::::::::::::In IC, boundary values::::::::::::::::::::::::'
-     WRITE (*,'(": Y__top =", E12.5,  "  Y__mid =", E12.5,  "  Y__bot =", E12.5," :")') Ytop,Ynot,Ybot
-     WRITE (*,'(": cp_top =", E12.5,  "  cp_mid =", E12.5,  "  cp_bot =", E12.5," :")') cptop,cpnot,cpbot
-     WRITE (*,'(": R__top =", E12.5,  "  R__mid =", E12.5,  "  R__bot =", E12.5," :")') Rtop,Rnot,Rbot
-     WRITE (*,'(": P__top =", E12.5,  "  P__mid =", E12.5,  "  T_cnst =", E12.5," :")') Ptop,Pnot,Tconst
-     PRINT *, '::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::'
   END SUBROUTINE user_initial_conditions
-
-  SUBROUTINE my_hydropress (myY,myrho,nlocal)
-    !--Gives hydrostatic pressure with constant Temperature
-    IMPLICIT NONE
-    INTEGER, PARAMETER :: ne_local = 1
-    INTEGER, INTENT (IN) :: nlocal
-    REAL (pr), DIMENSION (nlocal,Nspec-1), INTENT(INOUT) :: myY
-    REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: myrho
-    REAL (pr), DIMENSION (nlocal) :: myg
-    REAL (pr), DIMENSION (nlocal) :: dp
-    REAL (pr), DIMENSION (nlocal) :: f
-    INTEGER, DIMENSION(ne_local) :: clip
-    INTEGER :: i
-    !--Make u  divergence free
-    dp = myrho
-    myrho = 0.0_pr
-    myg   = 0.0_pr
-    DO i=1,Nspec-1
-       myrho = myrho + myY(:,i)/MW_in(i)
-       myg   = myg   + gr_in(Nspec+i)*myY(:,i)
-    END DO
-    myrho = myrho + (1.0_pr-SUM(myY(:,:),DIM=2))/MW_in(Nspec)  !R
-    myg   = myg   + (1.0_pr-SUM(myY(:,:),DIM=2))*gr_in(2*Nspec)  !g in y-direction
-    f = myrhs_hydropress(myrho,myg,nlocal,1,j_lev)
-    clip = 0
-
-    PRINT *, 'In my_hydropress, calling Linsolve.........'
-    CALL Linsolve (dp, f , mytol, nlocal, ne_local, clip, myLu_hydropress, myLu_diag_hydropress) !without scaling
-    PRINT *, 'In my_hydropress, ......................... Linsolved'
-    myrho = DEXP(dp)/myrho !rho=exp(ln(rho*R))/R
-  END SUBROUTINE my_hydropress
-
-  FUNCTION myLu_hydropress (jlev, u, nlocal, ne_local, meth_in)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth_in
-    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
-    REAL (pr), DIMENSION (nlocal*ne_local) :: myLu_hydropress
-
-    INTEGER :: i, ii, ie, meth, meth1, meth2, idim, shift
-    REAL (pr), DIMENSION (ne_local ,nlocal,dim) :: du
-    REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: d2u
- !   REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: du_dummy ! passed when only calculating 1st derivative.
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-
-    meth1 = meth_in + 2   !upwind    ->  meth_in is either 0 or 1, for LO or HI
-    meth2 = meth_in + 4   !downwind  
-
-    CALL c_diff_fast (u, du, d2u(1:ne_local, 1:nlocal, 1:dim), jlev, nlocal, meth1, 10, ne_local, 1, ne_local)
-
-    DO ie = 1, ne_local
-       shift=(ie-1)*nlocal
-       !--- Internal points
-       !--- div(grad)
-       idim = 1
-       myLu_hydropress(shift+1:shift+nlocal) = du( (ie-1)*dim+idim ,1:nlocal,2) !du/dy
-       !--Boundary points
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0) THEN 
-                IF( face(2).eq.1) myLu_hydropress(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-             END IF
-          END IF
-       END DO
-    END DO
-  END FUNCTION myLu_hydropress
-
-  FUNCTION myLu_diag_hydropress (jlev,  nlocal, ne_local, meth_in)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth_in
-    REAL (pr), DIMENSION (nlocal*ne_local) :: myLu_diag_hydropress
-
-    INTEGER :: i, ii, ie, shift, meth1, meth2
-    REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-
-    meth1 = meth_in + 2
-    meth2 = meth_in + 4
-
-    DO ie = 1, ne_local
-       shift=(ie-1)*nlocal
-       CALL c_diff_diag ( du, d2u, jlev, nlocal, meth1, meth1, 10)
-       myLu_diag_hydropress(shift+1:shift+nlocal) = du(1:nlocal,2)
-       !--Boundary points
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0) THEN
-                IF( face(2).eq.1) myLu_diag_hydropress(shift+iloc(1:nloc)) = 1.0_pr   !Dirichlet conditions
-             END IF
-          END IF
-       END DO
-    END DO
-  END FUNCTION myLu_diag_hydropress
-
-  FUNCTION myrhs_hydropress(myR, myg, nlocal, ne_local,jlev)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nlocal, ne_local, jlev
-    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN) :: myR, myg
-    REAL (pr), DIMENSION (nlocal) :: myrhs_hydropress
-
-    INTEGER :: i, ii, ie, idim, shift
-!    REAL (pr), DIMENSION (ne_local ,nlocal,dim) :: du
-!    REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: d2u
-!    REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: du_dummy ! passed when only calculating 1st derivative.
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-
-    DO ie = 1, ne_local
-       shift=(ie-1)*nlocal
-       myrhs_hydropress(shift+1:shift+nlocal) = -myg(1:nlocal)/Fr**2/Tconst/myR(1:nlocal)  !rhs = -g/(R T_0 Fr^2)
-
-       !--Boundary points
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                IF( face(2).eq.1) myrhs_hydropress(shift+iloc(1:nloc)) = DLOG(Ptop/Tconst)  !Dirichlet conditions
-             END IF
-          END IF
-       END DO
-    END DO
-  END FUNCTION myrhs_hydropress
 
 
 !--********************************  
@@ -558,7 +388,7 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u
 
     INTEGER :: ie, i, ii, shift, denshift
-    !REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du, d2u !uncomment if Neuman BC are used, need to call 
+    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du, d2u !uncomment if Neuman BC are used, need to call 
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
@@ -568,7 +398,7 @@ CONTAINS
     !BC for both 2D and 3D cases
 
     !if Neuman BC are used, need to call 
-    !CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
+    CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
        denshift = nlocal*(nden-1)
@@ -582,23 +412,25 @@ CONTAINS
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( face(2) == -1  ) THEN                          ! Ymin face (entire face) 
-                   IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN
+                IF( face(1) == -1  ) THEN                          ! Ymin face (entire face) 
+                   IF(ie == nvel(1)) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-!                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
+                   ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
                    ELSE IF(ie == neng) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*Tconst*(cpbot-Rbot) !rho*e=rho*T_0*(cp-R)
+                      !Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*Tconst*(cpbot-Rbot) !rho*e=rho*T_0*(cp-R)
                    ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspec-1)) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*Ybot !rho*Y=rho*Y_bot
+                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
                    END IF
-                ELSE IF( face(2) == 1  ) THEN                      ! Ymax face (entire face) 
-                   IF(ie >= nvel(1) .AND. ie <= nvel(dim)) THEN
+                ELSE IF( face(1) == 1  ) THEN                      ! Ymax face (entire face) 
+                   IF(ie == nvel(1)) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-!                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
+                   ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
                    ELSE IF(ie == neng) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*Tconst*(cptop-Rtop) !rho*e=rho*T_0*(cp-R)
+                      !Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*Tconst*(cptop-Rtop) !rho*e=rho*T_0*(cp-R)
                    ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspec-1)) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*Ytop !rho*Y=rho*Y_bot
+                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
                    END IF
                 END IF
              END IF
@@ -614,7 +446,7 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu_diag
 
     INTEGER :: ie, i, ii, shift
-    !REAL (pr), DIMENSION (nlocal,ne_local) :: du, d2u
+    REAL (pr), DIMENSION (nlocal,ne_local) :: du, d2u
 
 
     !REAL (pr), DIMENSION (nlocal,dim) :: du, d2u  !uncomment if Neuman BC are used
@@ -626,7 +458,7 @@ CONTAINS
     !BC for both 2D and 3D cases
 
     !if Neuman BC are used, need to call 
-    !CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 10)
+    CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 10)
 
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
@@ -796,7 +628,7 @@ CONTAINS
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
     REAL (pr), DIMENSION (ng,dim+Nspec) :: v ! velocity components + temperature + Y
     REAL (pr) :: kk, mu, cp, R, bD, curY
-    REAL (pr), DIMENSION (ng) :: p!, kk, mu, cp, R
+    REAL (pr), DIMENSION (ng) :: p
 
     DO l = 1,Nspec-1
        v(:,dim+1+l) = u_integrated(:,nspc(l))/u_integrated(:,nden)
@@ -921,9 +753,6 @@ CONTAINS
     REAL (pr), DIMENSION (ng) :: scalar
     REAL (pr) :: delta = 1.0e-7_pr
 
-   IF (Drhsdefault) THEN
-     user_Drhs = ( user_rhs(u_prev + delta * u,scalar) - user_rhs(u_prev,scalar) ) / delta
-   ELSE
     ALLOCATE(du(MAX(ne,dim+Nspec),ng,dim),d2u(MAX(ne,dim+Nspec),ng,dim))
     ALLOCATE(F(ng,n_integrated,dim))
     ALLOCATE(v(ng,dim+Nspec),v_prev(ng,dim+Nspec))
@@ -1084,9 +913,7 @@ CONTAINS
     DEALLOCATE(F)
     DEALLOCATE(v,v_prev)
     DEALLOCATE(p,p_prev)
-   END IF
   END FUNCTION user_Drhs
-
 
   !
   ! Uses u_prev_timestep, which is global flat (1D ) array set in time_step_cn()
@@ -1250,122 +1077,8 @@ CONTAINS
    REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
    INTEGER , INTENT (IN) :: j_mn
    INTEGER , INTENT (IN) :: startup_flag
-!   CHARACTER (LEN=256)  :: filename
-   ! CHARACTER (LEN=256)             :: file_out
-   INTEGER outputfileUNIT, idim
-   REAL (pr) :: area !area of domain to normalize dA
-   REAL (pr) :: ttke
-   INTEGER count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask
-   LOGICAL , SAVE :: start = .TRUE.
-   REAL (pr), DIMENSION (1:nwlt,6) :: S_ij
-   REAL (pr), DIMENSION (1:nwlt) :: Smod, nu
-   REAL (pr) :: resolved_diss_av, Rek, KE_av, Cf0, nuave
-   REAL (pr) :: lambda, uprime, duprime, Ret, t_eddy_turnover, eta, u_eta, t_eta
-   REAL (pr), DIMENSION (nwlt,2) :: utst
-   REAL (pr), DIMENSION (nwlt,dim) :: uact
-   INTEGER :: i
-   REAL (pr) :: A, B
-   REAL (pr) :: delxyz, Rerat
 
    !USER may define additional statistics ouutput here.
-
- IF (.FALSE.) THEN 
-   IF (mystart .OR. ReMeth.gt.0) THEN 
-      IF (abs(ReMeth).eq.1) THEN
-         delxyz=maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr))  !delxyz=max(L/N)  in every direction
-         PRINT *, ' deltaxyz based on j_lev=', j_lev
-      ELSEIF (abs(ReMeth).eq.2) THEN
-         delxyz=maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_IC-1),pr))  !delxyz=max(L/N)  in every direction
-         PRINT *, ' deltaxyz based on j_IC=', j_IC
-      ELSEIF (abs(ReMeth).eq.3) THEN
-         delxyz=maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_IC),pr))  !delxyz=max(L/N)  in every direction
-         PRINT *, ' deltaxyz based on j_IC+1=', j_IC+1
-      ELSEIF (abs(ReMeth).eq.4) THEN
-         delxyz=maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_mx-1),pr))  !delxyz=max(L/N)  in every direction
-         PRINT *, ' deltaxyz based on j_max=', j_mx 
-      END IF
-   ELSE
-      delxyz=maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr))  !delxyz=max(L/N)  in every direction
-      PRINT *, ' deltaxyz based on j_lev=', j_lev
-   END IF
-
-   nu(:)=0.0_pr
-   DO i=1,Nspec-1
-      nu(:)=nu(:)+u(:,nspc(i))/u(:,nden)**2*mu_in(i)/Re !nu=Y_i*mu_i/rho/Re  , kinematic viscosity
-   END DO
-   nu(:)=nu(:)+mu_in(Nspec)/u(:,nden)*(1.0_pr-SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2)/u(:,nden))/Re !mu_Ns/rho*Y_Ns/Re
-   nuave = SUM(dA*nu(:))/sumdA !average kinematic viscosity  
-
-   DO idim = 1,dim
-      uact(:,idim) = u(:,nvel(idim))/u(:,nden)  !getting just velocities
-   END DO
-
-   Smod = 0.0_pr
-   DO idim = 1,dim
-      Smod = Smod+uact(:,idim)**2  !Smod=u_i u_i
-   END DO
-   uprime =SQRT(SUM( dA*Smod)/sumdA/3.0_pr) !u'=RMS(|u|)
-   KE_av = 0.5_pr*SUM( dA*Smod)/sumdA  !KE_av=<u_i u_i>/2
-   CALL Sij( uact(1:nwlt,1:dim) ,nwlt, S_ij(:,1:6), Smod, .TRUE. )   !S_ij=1/2*(du_i/dx_j+du_j/du_i)-<du_l/dx_l>*delta_ij   
-                                                                     !last term to make it traceless for variable-density flow (Pope, p.23)
-                                                                     !Smod=SQRT(2*S_ij*S_ij)
-   resolved_diss_av = SUM( dA*nu(:)*Smod(:)**2 )/sumdA   !Average dissipation = <2 nu S_ij S_ij>
-
-   eta = (nuave**3/resolved_diss_av)**0.25_pr
-   u_eta = (resolved_diss_av*nuave)**0.25_pr
-   t_eta = (nuave/resolved_diss_av)**0.5_pr
-   Rek = u_eta*eta/nuave !should =1
-   MAXeta=MAX(MAXeta,eta)
-   MINeta=MIN(MINeta,eta)
-
-   Smod = 0.0_pr
-   DO idim = 1,dim
-      Smod = Smod+S_ij(:,idim)**2 !S_ii^2
-   END DO
-   duprime =SQRT(SUM( dA*Smod)/sumdA/3.0_pr) !RMS(S_ii)
-   lambda = uprime/duprime  !RMS(|u|)/RMS(S_ii)
-   Ret = uprime * lambda / nuave   !Taylor-scale Reynolds number
-   t_eddy_turnover = uprime**2/resolved_diss_av !large eddy turnover time
-   Cf0= 0.5_pr*resolved_diss_av/KE_av
-
-   WRITE(*,'(" ")')
-   WRITE(*,'("************************ Turbulence Statistics on the Fly **************************")')
-   WRITE(*,'("*  Re_taylor=",E12.5,"          lambda=",E12.5,"    uprime=",E12.5,5x," *")') &
-                 Ret,lambda,uprime
-   WRITE(*,'("*     Re_eta=",E12.5,"             eta=",E12.5,"     u_eta=",E12.5,5x," *")') &
-                 Rek,eta,u_eta
-   WRITE(*,'("*         Re=",E12.5,"           delta=",E12.5," delta/eta=",E12.5,5x," *")') &
-                 Re,delxyz,delxyz/eta
-   WRITE(*,'("*      t_eta=",E12.5," t_eddy_turnover=",E12.5,"         t=",E12.5,5x," *")') &
-                 t_eta,t_eddy_turnover,t
-   WRITE(*,'("*     <DISS>=",E12.5,"            <KE>=",E12.5,"      <Cf>=",E12.5,5x," *")') &
-                 resolved_diss_av, KE_av, Cf0
-   WRITE(*,'("*       <nu>=",E12.5,"         eta_max=",E12.5,"   eta_min=",E12.5,5x," *")') &
-                 nuave, MAXeta, MINeta
-   WRITE(*,'("************************************************************************************")')
-   WRITE(*,'(" ")')
-
-   OPEN(unit=55,file=TRIM(stat_filebase)//"_KE_av.txt",position="append")
-   WRITE(55,*) KE_av
-   CLOSE(55)
-   OPEN(unit=65,file=TRIM(stat_filebase)//"_diss.txt",position="append")
-   WRITE(65,*) resolved_diss_av
-   CLOSE(65)
-   OPEN(unit=75,file=TRIM(stat_filebase)//"_time.txt",position="append")
-   WRITE(75,*) t
-   CLOSE(75)
-
-   IF (ReEta.AND.mystart) THEN
-      PRINT *, '......................................................................'
-      PRINT *, 'Setting Reynolds number based on delta xyz: OLD Re=', Re
-      Rerat=SQRT(nuave**3/resolved_diss_av)*deletarat**2/delxyz**2
-      Re=Rerat*Re
-      myrat=Rerat
-      PRINT *, '                                            NEW Re=', Re
-      PRINT *, '......................................................................'
-      mystart=.FALSE.
-   END IF
- END IF
 
  END SUBROUTINE user_stats 
 
@@ -1393,10 +1106,6 @@ CONTAINS
   ! 
   SUBROUTINE user_read_input()
     IMPLICIT NONE
-    LOGICAL :: checkit, same_filename, erase_old
-    INTEGER :: myiter
-    CHARACTER(LEN=8):: numstrng
-    CHARACTER(LEN=64)::stat_filebase_temp
 
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
     call input_real ('Pra',Pra,'stop',' Pr: Prandtl Number')
@@ -1412,110 +1121,29 @@ CONTAINS
     ALLOCATE(MW_in(1:Nspec))
     ALLOCATE(gamm(1:Nspec))
 
-    call input_real ('Ma',Ma,'stop',' Ma: Mach Number')
     call input_real ('At',At,'stop',' At: Atwood Number')
     call input_real_vector ('gamm',gamm(1:Nspec),Nspec,'stop',' gamm: cp/(cp-R)')
-    call input_real ('rhobar',rhobar,'stop',' rhobar: mean density')
-    call input_real ('KE',KE,'stop',' KE: Kinetic Energy')
-    call input_real ('miin',miin,'stop',' miin: initial Mi values')
     call input_real ('peakchange',peakchange,'stop',' peakchange: how far offset to put peaks')
-    call input_real ('DIFFthresh',DIFFthresh,'stop',' DIFFthresh: do diffusion until thresh from peak')
-    call input_real ('Pthresh',Pthresh,'stop',' Pthresh: do IC pressure until maxabsdiff<thresh')
-    call input_real ('alphcoef',alphcoef,'stop', 'alphcoef: alph=alphcoef/kmax')
-    call input_real ('deletarat',deletarat,'stop', 'deletarat: eta/deltaxyz for setting Re')
     call input_real ('Amp',Amp,'stop', 'Amp: initial amplitude for sine wave')
-    call input_real ('Dfac',Dfac,'stop', 'Dfac: fraction to apply to diffusion dt in IC')
     call input_real ('Tconst',Tconst,'stop', 'Tconst: constant temperature when used')
-    call input_real ('Ptop',Ptop,'stop', 'Ptop: Initial top wall pressure')
-    call input_real ('mytol',mytol,'stop', 'mytol: tolerance used in my PDEs solved with Linsolve')
-    call input_real ('icdelta',icdelta,'stop', 'icdelta: delta to be used in IC inside TANH')
     call input_real ('icerfdelta',icerfdelta,'stop', 'icerfdelta: delta to be used in IC inside DERF')
+    call input_real ('ky',ky,'stop', 'ky: y-direction perturbation wavenumber')
+    call input_real ('kz',kz,'stop', 'kz: z-direction perturbation wavenumber')
 
-    call input_integer ('initmeth',initmeth,'stop','  initmeth: symmetric initialization method')
-    call input_integer ('rndsd1',rndsd1,'stop','  rndsd1: random seed 1')
-    call input_integer ('rndsd2',rndsd1,'stop','  rndsd2: random seed 2')
-    call input_integer ('ReEtaIters',ReEtaIters,'stop','  ReEtaIters: number of iterations to set Re')
-    call input_integer ('ReMeth',ReMeth,'stop','  ReEtaIters: base level for delta xyz - 1=j_lev,2=j_IC,3=j_IC+1,4=j_max')
-
-    call input_string ('stat_filebase',stat_filebase,'stop', 'base filename for statfiles')
-
-    call input_logical ('same_filename',same_filename,'stop', 'logical: T use filegen for stat_filebase')
-    call input_logical ('erase_old',erase_old,'stop', 'logical: T write over existing stat_filebase')
-    call input_logical ('myFILT',myFILT,'stop', 'myFILT: T to use gaussian filter, F do mpower filter with diffusion')
-    call input_logical ('Drhsdefault',Drhsdefault,'stop', 'Drhsdefault: T to use simple defualt Drhs, F do custom Drhs')
-    call input_logical ('oddball',oddball,'stop', 'oddball: T to set oddball points in fft to zero, F leave oddball points alone')
-    call input_logical ('ReEta',ReEta,'stop', 'ReEta: T to use Re such that eta/deltaxyz<1, F to use input Re')
     call input_logical ('GRAV',GRAV,'stop', 'GRAV: T to include body force terms, F to ingore them')
-    call input_logical ('doicdiff',doicdiff,'stop', 'doicdiff: T to diffuse IC, F to use TANH')
-    call input_logical ('useLinsolve',useLinsolve,'stop', 'useLinsolve: T to use my_hydropress in IC, F to use analytic approximation')
-    call input_logical ('usetanh',usetanh,'stop', 'usetanh: T to use tanh for interface in IC, F to use erf')
-
-    IF (same_filename) THEN
-       stat_filebase='stats/'//file_gen(1:LEN_TRIM(file_gen)-1)
-    END IF
-
-    IF (erase_old) THEN
-       INQUIRE(FILE=TRIM(stat_filebase)//"_KE_av.txt",EXIST=checkit)
-       IF (checkit) THEN
-          PRINT *, 'REPLACING OLD STAT FILES:', TRIM(stat_filebase)
-          OPEN(unit=55,file=TRIM(stat_filebase)//"_KE_av.txt")
-          WRITE(55,*) 0.0_pr
-          CLOSE(55)
-          OPEN(unit=65,file=TRIM(stat_filebase)//"_diss.txt")
-          WRITE(65,*) 0.0_pr
-          CLOSE(65)
-          OPEN(unit=75,file=TRIM(stat_filebase)//"_time.txt")
-          WRITE(75,*) 0.0_pr
-          CLOSE(75)
-       END IF
+    call input_logical ('adaptAt',adaptAt,'stop', 'adaptAt: T to modify At to get effectivie At = input At due to peakchange')
+    
+    IF (adaptAt) THEN
+       PRINT *, 'Effective (Input) Atwood number: ', At
+       At=At*(1.0_pr/(1.0_pr-2.0_pr*peakchange))
+       PRINT *, 'Applied Atwood number: ', At
     ELSE
-       checkit=.TRUE.
-       myiter=0
-       stat_filebase_temp=stat_filebase
-       DO WHILE (checkit)
-          INQUIRE(FILE=TRIM(stat_filebase)//"_KE_av.txt",EXIST=checkit)
-          IF (checkit) THEN
-             myiter=myiter+1
-             PRINT *, 'FILE ALREADY EXISTS:  ',TRIM(stat_filebase)//"_KE_av.txt" 
-             WRITE (numstrng,'(I8)') myiter
-             stat_filebase=TRIM(stat_filebase_temp)//ADJUSTL(TRIM(numstrng))
-             PRINT *, 'USING:  ',TRIM(stat_filebase)//"_KE_av.txt"
-          END IF
-       END DO
-
-       checkit=.TRUE.
-       DO WHILE (checkit)
-          INQUIRE(FILE=TRIM(stat_filebase)//"_diss.txt",EXIST=checkit)
-          IF (checkit) THEN
-             myiter=myiter+1
-             PRINT *, 'FILE ALREADY EXISTS:  ',TRIM(stat_filebase)//"_diss.txt" 
-             WRITE (numstrng,'(I8)') myiter
-             stat_filebase=TRIM(stat_filebase_temp)//ADJUSTL(TRIM(numstrng))
-             PRINT *, 'USING:  ',TRIM(stat_filebase)//"_diss.txt"
-          END IF
-       END DO
-
-       checkit=.TRUE.
-       DO WHILE (checkit)
-          INQUIRE(FILE=TRIM(stat_filebase)//"_time.txt",EXIST=checkit)
-          IF (checkit) THEN
-             myiter=myiter+1
-             PRINT *, 'FILE ALREADY EXISTS:  ',TRIM(stat_filebase)//"_time.txt" 
-             WRITE (numstrng,'(I8)') myiter
-             stat_filebase=TRIM(stat_filebase_temp)//ADJUSTL(TRIM(numstrng))
-             PRINT *, 'USING:  ',TRIM(stat_filebase)//"_time.txt"
-          END IF
-       END DO
-
-       PRINT *, 'FINAL STAT BASE FILENAME:  ', TRIM(stat_filebase)
+       PRINT *, 'Applied (Input) Atwood number: ', At
+       PRINT *, 'Effective Atwood number: ', At/(1.0_pr/(1.0_pr-2.0_pr*peakchange))
     END IF
 
-    PRINT *, 'Effective Atwood number: ', At
-    At=At*(1.0_pr/(1.0_pr-2.0_pr*peakchange))
-    PRINT *, 'Applied Atwood number: ', At
-    IF (DIFFthresh .LT. 0.0_pr)  DIFFthresh = peakchange/2.0_pr
     gr_in(:) = 0.0_pr  !g's by species, then dimension
-    gr_in(Nspec+1:2*Nspec) = 1.0_pr
+    gr_in(1:Nspec) = 1.0_pr
     mu_in(:) = 1.0_pr
     kk_in(:) = 1.0_pr
     bD_in(:) = 1.0_pr
