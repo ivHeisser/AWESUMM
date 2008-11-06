@@ -112,22 +112,24 @@ plot_component='P'
 space=2;
 cntnum=100;
 scrsz = get(0,'ScreenSize')
-%figure('Position',[1 scrsz(4)/2 scrsz(3)/4 scrsz(4)/2])
-figure
+figure('Position',[1 scrsz(4) scrsz(3) scrsz(4)])
+%figure
 whitebg([1 1 1])
 set(gcf, 'Color', 'w')
 % 
 %subplot(2, 1, 1)
 subplot(2, 2, 1)
 
-mycontourf(x, y, eta,cntnum)
+%myconto
+surf(x, y, eta)
+%cntnum)
 hold on
-plot(x(:,1), eta(1,:), 'k', 'Linewidth', 1)
-%shading interp
+%plot(x(:,1), eta(30,:), 'k', 'Linewidth', 1)
+shading interp
 title('Sea Surface Height', 'fontsize', 16, 'fontweight', 'b')
 xlabel('x', 'fontsize', 14, 'fontweight', 'b')
 ylabel('eta', 'fontsize', 14, 'fontweight', 'b')
-%axis([min(x), max(x) min(y), max(y), 0.99, 1.05])
+%axis([min(x), max(x), 0, 0.00001])
 %colormap winter
 colorbar
 % 
@@ -177,8 +179,8 @@ mycontourf(x, y, u, cntnum)
 % ylabel('y', 'fontsize', 14, 'fontweight', 'b')
   
 
-
-%saveas(gcf, 'CASE4.eps')
+name=['ImageFiles/', file, num2str(iter), '.jpg']
+saveas(gcf, name)
 %print -depsc CASE4
 
 
