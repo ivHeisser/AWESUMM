@@ -711,7 +711,7 @@ CONTAINS
 
     diag = Lulocal_diag(jlev, nlocal, ne_local, meth)
     
-    IF(diagnostics_elliptic) PRINT *, 'MINMAX(diag)=', MINVAL(diag), MAXVAL(diag)
+    IF(diagnostics_elliptic) PRINT *, 'MINMAX(diag)=', MINVAL(ABS(diag)), MINVAL(diag), MAXVAL(diag)
     
     
     DO ie=1, ne_local
