@@ -823,7 +823,7 @@ open(998, file='stuff2', status='unknown', form='unformatted')
 write(998) x(:,1)
 close(998)
 PRINT *, 'u', MAXVAL(ABS(u))
-!PAUSE
+PAUSE
 
     CALL vert_integ (u, V(:,1:ne_vertical), nwlt, ne, ne_vertical, HIGH_ORDER, 0)
     V(:,dim+1) = V(:,ie_pressure) !+ u(:, n_var_eta)/Fr**2 ! pressures
@@ -847,7 +847,7 @@ PRINT *, 'u', MAXVAL(ABS(u))
     user_Drhs = 0.0_pr
     
     DO ie1 = 1,(dim-1)
-       user_Drhs(1:ng) = du_2(ie, :, ie)
+!       user_Drhs(1:ng) = du_2(ie, :, ie)
     END DO
 
     user_Drhs(1:ng) = user_Drhs(1:ng)+ V(:,dim)
@@ -855,13 +855,9 @@ PRINT *, 'u', MAXVAL(ABS(u))
     DO ie = 1, (dim-1)
        shift=(ie)*ng
        DO ie1 = 1,dim
-          IF (ie1==dim) THEN
           user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - V(:,ie1)*du_prev(ie+1,:,ie1) & ! u_j' dU_i/dx_j 
                                                                     - V_prev(:,ie1)*du(ie+1,:,ie1)
-          ELSE
-          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - V(:,ie1)*du_prev(ie+1,:,ie1) & ! u_j' dU_i/dx_j 
-                                                                    - V_prev(:,ie1)*du(ie+1,:,ie1)
-          ENDIF
+
       END DO
    END DO
 PRINT *, 'PRESSURE-Drhs', MAXVAL(ABS(du(3, :, 1)))
@@ -944,19 +940,15 @@ PRINT *, 'PRESSURE-Drhs', MAXVAL(ABS(du(3, :, 1)))
        user_Drhs_diag(1:ng) = -du(:,ie1)*V_prev(:,ie1)
     END DO
 
-
+!Change for general dim
     DO ie = 1, (dim)
-       shift=(ie)*ng
-       IF (ie==dim) THEN
+       shift=(1)*ng
        user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - V_prev(:,ie)*du(:,ie) 
-       ELSE
-       user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - V_prev(:,ie)*du(:,ie) 
-    ENDIF
     END DO
-!!!!OLEG, should du_prev_timestep(ie,:,ie) be multiplied by the coeffs of z derivative?
-    DO ie = 1, dim-1 ! only convective term in 1-(dim-1) equaions
+
+    DO ie = 1, (dim-1) ! only convective term in 1-(dim-1) equaions
        shift=ie*ng 
-       user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie,:,ie)
+       user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie+1,:,ie)
     END DO
     DO ie = 1, (dim-1) !no diffusion in eta for now
        shift=(ie)*ng
@@ -1063,12 +1055,14 @@ lift = 0.0_pr
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     INTEGER :: i
-    LOGICAL :: init_status
+    LOGICAL, SAVE :: init_status = .FALSE.
     REAL (pr), DIMENSION (1, ng,dim) :: du, d2u
 
     PRINT *, 'user_additional_vars is running'
-
-    IF(.NOT.init_status) THEN
+    
+ 
+   
+    IF(NOT(init_status)) THEN
        init_status=.TRUE.
        u(:,n_var_pressure) = 0.0_pr !u(:, n_var_eta)/Fr**2
        u(:,n_var_U(dim)) =  0.0_pr    !u(:, n_var_U(1))    !0.0_pr
