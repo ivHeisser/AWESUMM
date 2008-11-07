@@ -711,7 +711,7 @@ CONTAINS
 
     diag = Lulocal_diag(jlev, nlocal, ne_local, meth)
     
-    IF(diagnostics_elliptic) PRINT *, 'MINMAX(diag)=', MINVAL(diag), MAXVAL(diag)
+    IF(diagnostics_elliptic) PRINT *, 'MINMAX(diag)=', MINVAL(ABS(diag)), MINVAL(diag), MAXVAL(diag)
     
     
     DO ie=1, ne_local
@@ -767,9 +767,7 @@ CONTAINS
           
        END DO
        
-       tmp1 = REAL(ne_local)
-       CALL parallel_global_sum( REAL=tmp1 )
-       error = SQRT( error/tmp1 )
+       error = SQRT( error/REAL(ne_local) )
        
        !PRINT *,'Using Relative Error'
        
@@ -778,9 +776,11 @@ CONTAINS
             i, error, minmax_error_scale
        !PAUSE
        
-       ! everything is global here, no logical sync required
        !IF ( ALL( errors(1:ne_local) <= tol * error_scales(1:ne_local) ) .OR. i==len) EXIT
-       IF ( error <= tol .OR. i==len) EXIT
+       ! tmpl == do continue
+       tmpl = .NOT.( error <= tol .OR. i==len )
+       CALL parallel_global_sum( LOGICALOR=tmpl )
+       IF ( .NOT.tmpl ) EXIT
        !-------------------------------------------------------------
 
        i = i+1

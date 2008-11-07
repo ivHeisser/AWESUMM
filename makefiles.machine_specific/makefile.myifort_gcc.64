@@ -65,7 +65,7 @@ CCFLAG   =	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 #extra run time checks
 #FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -tpp7 -xW -O0  -g -Vaxlib -cpp -check noarg_temp_created #-CB 
 #F77FLAGS =	-w95 -w90  -cm -tpp7 -xW -O0  -g -cpp -check noarg_temp_created
-#CCFLAG   =	-g -DDATABASE_INTERFACE_LOWERCASE #-DEBUG_SAFE -DEBUG
+#CCFLAG   =	-g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  #-DEBUG_SAFE -DEBUG
 #
 #just debugging
 #FFLAGS   =      -w95  -extend_source  -cm  -xW -O0  -g -cpp     

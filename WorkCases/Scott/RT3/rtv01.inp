@@ -36,11 +36,11 @@ eps_adapt_steps = 0             # eps_adapt_steps ! how many time steps to adapt
 
 Scale_Meth = 3             	# Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
-j_mn_init = 2             	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_mn_init = 5             	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 5           	#  starts adapting IC by having all the points on this level of resolution
 j_IC = 5            	#  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
-J_MN = 2          	#  J_MN
-J_MX = 7            	#  J_MX
+J_MN = 5          	#  J_MN
+J_MX = 5            	#  J_MX
 J_FILT = 20            	#  J_FILT
 
 M_vector = 20,4,4	#  Mx, etc
@@ -57,8 +57,7 @@ IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
 ADJ_type = 0,0,0	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
 
 BNDzone = F	  	#  BNDzone
-BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
-
+BCtype = 2             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
 
 time_integration_method = 2 # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
@@ -103,7 +102,6 @@ obstacle_X = 0,0,0 		#  Xo(:)! Location of obstacle
 obstacle_U = 0,0,0		#  Uo(:)! Velocity of obstacle
 obstacle_move = 0,0,0		#  1- Obstacle allowed to move in that direction, else == 0
 
-
 diameter = 1.0		#  d diameter of cylinder as an obstacle
 k_star = 8.7400000e+00 	#  k_star
 m_star = 5.0000000e+00 	#  m_star
@@ -139,27 +137,43 @@ debug_force_wrk_wlt_order = F    # this ensures that tree and wrk are same, only
 domain_split = 1,0,0  # flag to allow domain splitting in the given directions (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
 
 
-
 ########## MY ADDITIONAL PARAMETERS ##########
 Re = 250.0000000e+00      #  Re: Reynolds Number
 Pra = 1.0000000e+00       #  Pra: Prandtl Number
 Sc = 1.0000000e+00        #  Sc: Schmidt Number
 Fr = 1.0000000e+00        #  Fr: Froude Number
-At = 5.0000000e-01
-gamm = 1.4000000e+00, 1.4000000e+00
+At = 5.0000000e-01        #  At: Atwood Number
 
-Tconst = 1.0000000e+00   # Tconst: constant value for Temperature
+gamm = 1.5000000e+00, 1.5000000e+00  #gamm: specific heat ratio for each pure fluid
 
-Nspec = 2		#  Nsp: number of species
+Nspec = 2      # Nsp: number of species
+GRAV = T       # GRAV: T to include body force terms, F to ingore them
 
-GRAV = T                      # GRAV: T to include body force terms, F to ingore them
-peakchange = 1.0000000e-02    # peakchange: offset from 0 and 1 for double delta PDF of f
+#********** FOR IC ***********
+Tconst = 1.0000000e+00         # Tconst: constant value for Temperature
+peakchange = 1.0000000e-02     # peakchange: offset from 0 and 1 for double delta PDF of f
+ks = 1.00000e-00, 1.00000e-00  # ks: y&z-direction perturbation wavenumber
+Amp_in = 0.0 #2.00000e-01      # Amp_in: initial amplitude for sine wave
+icerfdelta = 5.00000e-02       # icerfdelta: delta to be used in IC inside DERF
+ictanhdelta = 5.00000e-02      # ictanhdelta: delta to be used in IC inside TANH
+alphcoef = 4.000000e-00        # alphcoef: alph=alphcoef/kmax
+Dfac = 1.00000e-01             # Dfac: fraction to apply to diffusion dt in IC
+mytol = 1.000000e-08           # mytol: tolerance used in my PDEs solved with Linsolve
 
-adaptAt = F      # T to modify At to get effective At = input At due to peakchange
+adaptAt = T       # adaptAt: T to modify At to get effective At = input At due to peakchange
+AmpisA = F        # AmpisA: T to use Amp_in=Amp, F to use Amp_in=2Amp/n
+zerovelIC = T     # zerovelIC: T to impose zero velocity, F to use flat interface
 
-ky = 1.00000e-00          # ky: y-direction perturbation wavenumber
-kz = 1.00000e-00          # kz: z-direction perturbation wavenumber
-Amp = 0.0 #2.00000e-01    # Amp: initial amplitude for sine wave
-icerfdelta = 5.00000e-02  # icerfdelta: delta to be used in IC inside DERF
+puseX = F         # puseX: T to use X distribution to smooth the pressure field for IC
+stepic = F        # stepic: T to use step interface for IC, F to smooth
+doicdiff = F      # doicdiff: T to diffuse IC, F to use ERF or TANH
+diffalldir = F    # diffalldir: T to diffuse IC in all directions, F to do just in x
+useerf = F        # useerf: T to use ERF to smooth IC, F to use TANH
+pflat = F         # pflat: T to use p0 flat with density moved, F to allow pressure shift
+hydropic = T      # hydropic: T to use elliptic solver -my_hydropress- to solve dp/dz=-rho*g IC
+hydroln = F       # hydroln: T solve for ln[p] in elliptic solver -my_hydropress-
+findpwall = F     # findpwall: T do hydropessln (dlnp/dz) first to find pwall, then do hydropess (dp/dz)
 
+perturbIC = T     # perturbIC: T to apply perturbation fields
+#*****************************
 

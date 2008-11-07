@@ -1,11 +1,13 @@
-function showsol(myplot_comp,file,iter,yoffset,mytitle,myAt,mydelp,fignum)
+function showsol(myplot_comp,filebase,iter,xoffset,myAt,mydelp,numlines,fignum)
 %
 %--------------- Solution---------------------------------------------------
 %
 % required variables:
 %  u,x,y,z,nx,ny,nz,dim
 
+close all
 myAt=myAt/(1.0-2.0*mydelp);
+file=strcat(filebase,'.')
 
 local_dir = pwd
 if isunix
@@ -23,6 +25,8 @@ path(path,[POSTPROCESS_DIR pl 'sliceomatic'])
 clear pl
 cd(local_dir)
 cd('..')
+
+%numlines=0 %4
 
 %file='test.';
 eps=0.0;
@@ -134,7 +138,7 @@ cd('mfiles')
 params=['k'; 'b'; 'r'; 'g'; 'm']
 szs=[4,3,2,2,2]
 figure(fignum)
-for j=0:4
+for j=0:numlines-1
     yind=min(max(round((length(y)-1)/4*j)+1,1),length(y));
     centerline=y(yind)
     plot(x,u(yind,:),params(j+1,:),'LineWidth',szs(j+1))
@@ -146,9 +150,16 @@ end
 legend(forleg')
 set(gca,'FontSize',16)
 hold off
+%orient landscape
+curstr=strcat('plots/',filebase,'_ylines_',myplot_comp,'.fig');
+saveas(gcf,curstr)
+curstr=strcat('plots/',filebase,'_ylines_',myplot_comp,'.eps');
+print('-depsc2',curstr)
+curstr=strcat('plots/',filebase,'_ylines_',myplot_comp,'.jpg');
+print('-djpeg',curstr)
 
 figure(fignum+1)
-for j=0:4
+for j=0:numlines-1
     xind=min(max(round((length(x)-1)/4*j)+1,1),length(x));
     centerline=x(xind)
     plot(y,u(:,xind),params(j+1,:),'LineWidth',szs(j+1))
@@ -160,6 +171,13 @@ end
 legend(forleg2')
 set(gca,'FontSize',16)
 hold off
+%orient landscape
+curstr=strcat('plots/',filebase,'_xlines_',myplot_comp,'.fig');
+saveas(gcf,curstr)
+curstr=strcat('plots/',filebase,'_xlines_',myplot_comp,'.eps');
+print('-depsc2',curstr)
+curstr=strcat('plots/',filebase,'_xlines_',myplot_comp,'.jpg');
+print('-djpeg',curstr)
 
 figure(fignum+2)
     
@@ -192,12 +210,12 @@ figure(fignum+2)
     end
   end 
   
-    xmin=min(x);
-    xmax=max(x);
-    ymin=min(y)+yoffset;
-    ymax=max(y)-yoffset;
-    ybeg=fix(yoffset/(max(y)-min(y))*length(y));
-    yend=length(y)-fix(yoffset/(max(y)-min(y))*length(y));
+    xmin=min(x)+xoffset;
+    xmax=max(x)-xoffset;
+    ymin=min(y);
+    ymax=max(y);
+    xbeg=max(fix(xoffset/(max(x)-min(x))*length(x)),1);
+    xend=length(x)-fix(xoffset/(max(x)-min(x))*length(x));
     
   if( strcmp(plot_type  , 'surf'))
     if( nz ~= 1 ) % if nz ~=1 we assume dim == 3
@@ -211,15 +229,15 @@ figure(fignum+2)
       zmin = zmin -1;
       zmax= zmax +1;
     end
-    zmin=min(min(min(u(ybeg:yend,:,:))));
-    zmax=max(max(max(u(ybeg:yend,:,:))));
+    zmin=min(min(min(u(:,xbeg:xend,:))));
+    zmax=max(max(max(u(:,xbeg:xend,:))));
  
     for zslice = 1:nz
       set(cla,'nextplot','replace')
       clf;
       l1=0.1;b1=0.1;w1=0.75;h1=0.75;
       ax1 = axes('position',[l1,b1,w1,h1]);
-      surface(x,y,u(:,:,zslice));
+      surface(y,x,u(:,:,zslice)');
       shading interp;
       view(az,el);
       % for vorticity to look nice use :    vor_pal;
@@ -228,7 +246,7 @@ figure(fignum+2)
       %ax2 = axes('position',[l1+w1+0.02,b1+0.02,0.03,h1*0.92]);
       %set(ax2,'fontsize',16);
       set(gcf,'renderer','zbuffer');
-      set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax],'zlim',[zmin,zmax]);
+      set(gca,'xlim',[ymin,ymax],'ylim',[xmin,xmax],'zlim',[zmin,zmax]);
       set(gca,'PlotBoxAspectRatio',[1 3 1])
       set(gca,'FontSize',16)
       %set(gca,'View',[40 30])
@@ -239,7 +257,7 @@ figure(fignum+2)
 	title(['Solution, zSlice =' , num2str(zslice) ])
 	fprintf('zSlice = %d (hit <CR> for next active Zslice )\n', zslice );            
       else
-	title(mytitle,'FontSize',18)
+	title('','FontSize',18)
       end
       %xlabel('x')
       %ylabel('y')
@@ -382,6 +400,23 @@ figure(fignum+2)
   
   hold off
   
-minsol=min(min(u))
-maxsol=max(max(u))
+%myplot_comp
+%axis([0 2*pi ybd ybu])
+%xlabel('x','FontSize',18)
+%ylabel('y','FontSize',18)
+%title(myplot_comp,'FontSize',18)
+%colorbar
+%shading interp
+%orient landscape
+curstr=strcat('plots/',filebase,'_',myplot_comp,'.fig');
+saveas(gcf,curstr)
+curstr=strcat('plots/',filebase,'_',myplot_comp,'.eps');
+print('-depsc2',curstr)
+curstr=strcat('plots/',filebase,'_',myplot_comp,'.jpg');
+print('-djpeg',curstr)
+close all
 
+disp('minval=')
+disp(min(u(:)))
+disp('maxval=')
+disp(max(u(:)))
