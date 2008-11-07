@@ -778,7 +778,7 @@ CONTAINS
        
        !IF ( ALL( errors(1:ne_local) <= tol * error_scales(1:ne_local) ) .OR. i==len) EXIT
        ! tmpl == do continue
-       tmpl = .NOT.( error <= tol .OR. i==len )
+       tmpl = .NOT.( (error <= tol .OR. i==len) .AND. (i > 0 .OR. len == 0) )
        CALL parallel_global_sum( LOGICALOR=tmpl )
        IF ( .NOT.tmpl ) EXIT
        !-------------------------------------------------------------
