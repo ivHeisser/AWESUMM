@@ -1193,4 +1193,35 @@ CONTAINS
 
   END SUBROUTINE local_lowpass_filt
 
+
+  ! wavelet low-pass filter: all wavelet coefficients at levels j>j_lowpass are set to zero
+  SUBROUTINE wlt_lowpass_filt(u,ie,j_lowpass)
+    USE wlt_trns_vars      ! indx_DB
+    IMPLICIT NONE
+    INTEGER,    INTENT (IN) :: ie, j_lowpass
+    REAL (pr), DIMENSION (1:nwlt,1:ie) , INTENT (INOUT) :: u
+
+    INTEGER :: j, j_df, wlt_type, face_type, k
+
+    PRINT *,'global_lowpass_filt(), nwlt = ',  nwlt
+    PRINT *,'global_lowpass_filt(), ie = ',  ie
+
+    CALL c_wlt_trns (u, ie, 1, ie, HIGH_ORDER, WLT_TRNS_FWD)
+
+    DO j = j_lowpass+1, j_lev
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_lev
+                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   u(indx_DB(j_df,wlt_type,face_type,j)%p(k)%i,1:ie) = 0.0_pr
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
+
+    CALL c_wlt_trns (u,  ie, 1, ie, HIGH_ORDER, WLT_TRNS_INV)
+
+  END SUBROUTINE wlt_lowpass_filt
+
 END MODULE wavelet_filters_mod

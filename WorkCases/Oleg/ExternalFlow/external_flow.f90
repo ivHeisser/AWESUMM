@@ -252,7 +252,7 @@ CONTAINS
 
 !================= Joint-flat plate parameters =================
   call input_integer ('Nplate',Nplate,'stop', &
-       ' Nplate: numberof plate segments')
+       ' Nplate: number of plate segments')
 
   call input_real ('Dplate',Dplate,'stop', &
        ' Re: Reynolds number')
@@ -397,13 +397,13 @@ CONTAINS
                    Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
 !!$                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) + u(shift+iloc(1:nloc))  !Robin conditions
-                ELSE IF( face(2) == -1  ) THEN                     ! Ymin face (entire face) 
-!!$                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)   !Neuman conditions
-                ELSE IF( face(2) == 1  ) THEN                      ! Ymax face (entire face) 
-!!$                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)   !Neuman conditions
+!!$                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) + u(shift+iloc(1:nloc))  !Robin conditions
+                ELSE IF(  ABS(face(2)) == 1  ) THEN                     ! Ymin & Ymax face (entire face) 
+                   IF(ie == 2) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   ELSE
+                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)   !Neuman conditions
+                   END IF
                 END IF
              END IF
           END IF
@@ -447,16 +447,16 @@ CONTAINS
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
-                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions
+                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr            ! Dirichlet conditions
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
-!!$                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet condition
-                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1) + 1.0_pr  !Robin conditions
-                ELSE IF( face(2) == -1  ) THEN                     ! Ymin face (entire face) 
-!!$                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions
-                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)   !Newman conditions
-                ELSE IF( face(2) == 1  ) THEN                      ! Ymax face (entire face) 
-!!$                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet condition
-                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)   !Newman conditions
+!!$                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr         ! Dirichlet condition
+!!$                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1) + 1.0_pr  !Robin conditions
+                ELSE IF(  ABS(face(2)) == 1  ) THEN                     ! Ymin & Ymax face (entire face) 
+                   IF(ie == 2) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr              !Dirichlet conditions
+                   ELSE
+                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)   !Newman conditions
+                   END IF
                 END IF
              END IF
           END IF
@@ -499,13 +499,10 @@ CONTAINS
                    rhs(shift+iloc(1:nloc)) = 0.0_pr  !Robin conditions
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
 !!$                   rhs(shift+iloc(1:nloc)) = 0.0_pr                       !Dirichlet condition
-                   rhs(shift+iloc(1:nloc)) = 0.0_pr  !Robin conditions
-                ELSE IF( face(2) == -1  ) THEN                     ! Ymin face (entire face) 
+!!$                   rhs(shift+iloc(1:nloc)) = 0.0_pr  !Robin conditions
+                ELSE IF( ABS(face(2)) == 1  ) THEN                     ! Ymin face (entire face) 
 !!$                   rhs(shift+iloc(1:nloc)) = 0.0_pr                       !Dirichlet conditions
-                   rhs(shift+iloc(1:nloc)) = 0.0_pr  !Robin conditions
-                ELSE IF( face(2) == 1  ) THEN                      ! Ymax face (entire face) 
-!!$                   rhs(shift+iloc(1:nloc)) = 0.0_pr                       !Dirichlet condition
-                   rhs(shift+iloc(1:nloc)) = 0.0_pr  !Robin conditions
+                   rhs(shift+iloc(1:nloc)) = 0.0_pr  !all conditions
                 END IF
              END IF
           END IF
@@ -549,7 +546,8 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
     REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace
 
-    INTEGER :: i, ii, ie, meth, meth1, meth2, idim, shift
+    INTEGER :: i, ii, ie, meth, idim, shift
+    INTEGER :: meth_central, meth_backward, meth_forward 
     REAL (pr), DIMENSION (ne_local, nlocal, dim) :: du
     REAL (pr), DIMENSION (dim, nlocal, dim)      :: d2u
     REAL (pr), DIMENSION (dim, nlocal, dim)      :: du_dummy ! passed when only calculating 1st derivative.
@@ -558,19 +556,20 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
 
-    meth1 = meth_in + 2
-    meth2 = meth_in + 4
+    meth_central  = meth_in + BIASING_NONE
+    meth_backward = meth_in + BIASING_BACKWARD
+    meth_forward  = meth_in + BIASING_FORWARD
 
     !
     ! Find 1st deriviative of u. 
     !
-    CALL c_diff_fast (u, du, d2u(1:ne_local, 1:nlocal, 1:dim), jlev, nlocal, meth1, 10, ne_local, 1, ne_local)
+    CALL c_diff_fast (u, du, d2u(1:ne_local, 1:nlocal, 1:dim), jlev, nlocal, meth_backward, 10, ne_local, 1, ne_local)
 
     DO ie = 1, ne_local
        shift=(ie-1)*nlocal
        !--- Internal points
        CALL c_diff_fast(du(ie,1:nlocal,1:dim), d2u(1:dim, 1:nlocal, 1:dim), du_dummy(1:dim, 1:nlocal, 1:dim), &
-            jlev, nlocal, meth2, 10, dim, 1, dim )
+            jlev, nlocal, meth_forward, 10, dim, 1, dim )
        !--- div(grad)
        idim = 1
        Laplace(shift+1:shift+Nwlt_lev(jlev,0)) = d2u( idim ,1:Nwlt_lev(jlev,0),idim)
@@ -611,17 +610,19 @@ CONTAINS
     INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth_in
     REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace_diag
 
-    INTEGER :: i, ii, ie, idim, shift, meth1, meth2
+    INTEGER :: i, ii, ie, idim, shift
+    INTEGER :: meth_central, meth_backward, meth_forward 
     REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
 
-    meth1 = meth_in + 2
-    meth2 = meth_in + 4
+    meth_central  = meth_in + BIASING_NONE
+    meth_backward = meth_in + BIASING_BACKWARD
+    meth_forward  = meth_in + BIASING_FORWARD
 
-    CALL c_diff_diag ( du, d2u, jlev, nlocal, meth1, meth2, -11)
+    CALL c_diff_diag ( du, d2u, jlev, nlocal, meth_forward, meth_backward, -11)
 
     !PRINT *,'IN Laplace_diag, ne_local = ', ne_local
 
@@ -672,7 +673,8 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
     REAL (pr), DIMENSION (nlocal,ne_local) :: Laplace_rhs
 
-    INTEGER :: i, ii, ie, meth, meth1, meth2, idim
+    INTEGER :: i, ii, ie, meth, idim
+    INTEGER :: meth_central, meth_backward, meth_forward 
     REAL (pr), DIMENSION (ne_local ,nlocal,dim) :: du
     REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: d2u
     REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: du_dummy ! passed when only calculating 1st derivative.
@@ -681,10 +683,11 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
 
-    meth1 = meth_in + 2
-    meth2 = meth_in + 4
+    meth_central  = meth_in + BIASING_NONE
+    meth_backward = meth_in + BIASING_BACKWARD
+    meth_forward  = meth_in + BIASING_FORWARD
 
-    Laplace_rhs(:,1) = div(u,nlocal,j_lev,meth2)
+    Laplace_rhs(:,1) = div(u,nlocal,j_lev,meth_forward)
 
     !--Boundary points
     i_p_face(0) = 1
@@ -725,6 +728,11 @@ CONTAINS
     INTEGER, PARAMETER :: meth=1
     REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ng,dim)     :: dp
+
+    INTEGER :: face_type, nloc, meth_local
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
     
 
    !PRINT *,'user_rhs MINMAX(p) ', MINVAL( p), MAXVAL(dp)
@@ -755,8 +763,33 @@ CONTAINS
        END DO
     END IF
 
-    !--Set operator on boundaries
-    IF(SUM(nbnd) /= 0) CALL user_algebraic_BC_rhs (user_rhs, ne, ng, j_lev)
+    !--Go through all Boundary points that are specified
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          IF( face(1) == 1 .AND. ALL(face(2:dim) == 0)  ) THEN  ! Xmax face (internal points) 
+             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+             IF(nloc > 0 ) THEN 
+                DO ie = 1, ne
+                   shift = ng*(ie-1)
+                   user_rhs(shift+iloc(1:nloc)) = 0.0_pr
+                   DO ie1 = 1,dim !convection with the mean
+                      user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - Umn(ie1)*du(ie,iloc(1:nloc),ie1) 
+                   END DO
+                END DO
+             END IF
+          END IF
+       END IF
+    END DO
+
+
+!!$    !--Set operator on boundaries
+!!$    IF(SUM(nbnd) /= 0) CALL user_algebraic_BC_rhs (user_rhs, ne, ng, j_lev)
+
   END FUNCTION user_rhs
 
 
@@ -771,12 +804,17 @@ CONTAINS
     REAL (pr), DIMENSION (ng,ne) :: u, u_prev
     REAL (pr), DIMENSION (n) :: user_Drhs
 
-    INTEGER :: ie, ie1, shift
+    INTEGER :: i, ie, ie1, shift
     REAL (pr), DIMENSION (2*ne,ng,dim) :: du  ! 1st derivatives for u (in du(1:ne,:,:)) and u_prev_timestep (in du(ne+1:2*ne,:,:))
     REAL (pr), DIMENSION (ne  ,ng,dim) :: d2u ! 2nd derivatives for u 
     REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
     !Find batter way to do this!! du_dummy with no storage..
 
+    INTEGER :: face_type, nloc, meth_local
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+    
     IF ( TYPE_DB .NE. DB_TYPE_LINES )THEN 
        ! find 1st and 2nd deriviative of u and
        CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
@@ -829,6 +867,29 @@ CONTAINS
        END DO
     END IF
 
+    !--Go through all Boundary points that are specified
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          IF( face(1) == 1 .AND. ALL(face(2:dim) == 0)  ) THEN  ! Xmax face (internal points) 
+             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+             IF(nloc > 0 ) THEN 
+                DO ie = 1, ne
+                   shift = ng*(ie-1)
+                   user_Drhs(shift+iloc(1:nloc)) = 0.0_pr
+                   DO ie1 = 1,dim !convection with the mean
+                      user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) - Umn(ie1)*du(ie,iloc(1:nloc),ie1) 
+                   END DO
+                END DO
+             END IF
+          END IF
+       END IF
+    END DO
+
 
   END FUNCTION user_Drhs
 
@@ -842,10 +903,15 @@ CONTAINS
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (n) :: user_Drhs_diag
 
-    INTEGER :: ie, ie1, shift,shiftIlm,shiftImm
+    INTEGER :: i, ie, ie1, shift,shiftIlm,shiftImm
     REAL (pr), DIMENSION (ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ne,ng,dim) :: du_prev_timestep
     REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
+
+    INTEGER :: face_type, nloc, meth_local
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
 
     CALL c_diff_fast(u_prev_timestep, du_prev_timestep, du_dummy, j_lev, ng, meth, 10, ne, 1, ne)
 
@@ -873,6 +939,28 @@ CONTAINS
        END DO
     END IF
 
+    !--Go through all Boundary points that are specified
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          IF( face(1) == 1 .AND. ALL(face(2:dim) == 0)  ) THEN  ! Xmax face (internal points) 
+             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+             IF(nloc > 0 ) THEN 
+                DO ie = 1, ne
+                   shift = ng*(ie-1)
+                   user_Drhs_diag(shift+iloc(1:nloc)) = 0.0_pr
+                   DO ie1 = 1,dim !convection with the mean
+                      user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) - Umn(ie1)*du(iloc(1:nloc),ie1) 
+                   END DO
+                END DO
+             END IF
+          END IF
+       END IF
+    END DO
 
   END FUNCTION user_Drhs_diag
 
