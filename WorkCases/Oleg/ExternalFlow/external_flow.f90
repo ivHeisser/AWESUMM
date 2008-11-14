@@ -1,3 +1,135 @@
+MODULE CMA_input
+
+  USE precision
+  IMPLICIT NONE
+  PRIVATE
+
+  INTEGER :: N_Q, N_input_names, N_output_names
+  REAL(pr), DIMENSION(:), ALLOCATABLE :: Q 
+  CHARACTER (LEN=256), DIMENSION(:), ALLOCATABLE ::  input_name_array, output_name_array
+  
+
+  PUBLIC :: N_Q, N_input_names, N_output_names, Q, input_name_array, output_name_array
+  PUBLIC :: read_CMA_input
+
+  CONTAINS
+    
+    SUBROUTINE read_CMA_input(iarg)
+      USE precision
+      USE input_file_reader
+#ifdef _MSC_VER
+      USE DFLIB
+#endif
+      IMPLICIT NONE
+
+	  INTEGER :: iarg
+#ifdef _MSC_VER
+      INTEGER(2) :: i
+#else
+      INTEGER(4) :: i
+#endif
+      CHARACTER (LEN=256) ::  inputline
+      INTEGER :: rec_len, Nrec, rec_beg, rec_end, rec_beg_n, rec_beg_p, next_rec, Nparams, k, itmp
+      
+    
+    ! Use the first argument as the input file name if is exists
+
+      !input line arguments tested
+      !n=2p=2p=-.5n=2p=test.inpp=test1.inpn=0
+
+      i=iarg
+      CALL getarg( i, inputline )
+      
+      PRINT *,'inputline:', inputline
+      
+      rec_len = LEN(TRIM(inputline))
+      rec_end = 0
+      Nrec = 0
+            
+      DO WHILE(rec_end < rec_len) 
+         rec_beg=INDEX(inputline(rec_end+1:rec_len),'n=')
+         !PRINT *, 'test:',INDEX(inputline(rec_end+rec_beg:MIN(rec_end+rec_beg+1,rec_len)),'n=')
+         IF(rec_beg>0) THEN
+            Nrec = Nrec + 1  
+            rec_end = rec_end + rec_beg + 1 
+            rec_beg=INDEX(inputline(rec_end+1:rec_len),'p=')-1
+            IF(rec_beg == -1) rec_beg = rec_len - rec_end
+            !PRINT *,'Nparamsline:', inputline(rec_end+1:rec_end+rec_beg)
+            READ(UNIT=inputline(rec_end+1:rec_end+rec_beg),FMT='(I4)') Nparams       ! transform to integer
+            rec_end = rec_end + rec_beg 
+            IF(Nrec == 1) THEN
+               N_Q = Nparams
+               IF(ALLOCATED(Q)) DEALLOCATE(Q); IF(Nparams>0) ALLOCATE(Q(1:Nparams))
+            ELSE IF(Nrec == 2) THEN
+               N_input_names = Nparams
+               IF(ALLOCATED(input_name_array)) DEALLOCATE(input_name_array); IF(Nparams>0) ALLOCATE(input_name_array(1:Nparams))
+            ELSE IF(Nrec == 3) THEN
+               N_output_names = Nparams
+               IF(ALLOCATED(output_name_array)) DEALLOCATE(output_name_array); IF(Nparams>0) ALLOCATE(output_name_array(1:Nparams))
+            END IF
+		    next_rec=rec_end+INDEX(inputline(rec_end+1:rec_len),'n=')-1
+            IF(next_rec == rec_end-1) next_rec = rec_len+1
+			IF(Nparams==0) rec_end=next_rec-1
+            DO k=1,Nparams
+               rec_beg=INDEX(inputline(rec_end+1:rec_len),'p=')
+               IF(rec_beg==0) THEN
+                  WRITE(*,'("INPUT ERROR: no record p= is found")') 
+                  WRITE(*,'("PROGRAM is TERMINATED")')
+                  STOP
+               END IF
+               rec_end = rec_end + rec_beg+1
+               rec_beg_p=INDEX(inputline(rec_end+1:rec_len),'p=')
+               rec_beg_n=INDEX(inputline(rec_end+1:rec_len),'n=')
+               IF(MIN(rec_beg_p,rec_beg_n)/=0 ) THEN
+                  rec_beg = MIN(rec_beg_p,rec_beg_n)-1
+               ELSE IF(MIN(rec_beg_p,rec_beg_n)==0 .AND. MAX(rec_beg_p,rec_beg_n) /=0) THEN
+                  rec_beg = MAX(rec_beg_p,rec_beg_n)-1
+               ELSE
+                  rec_beg = rec_len - rec_end
+               END IF
+               IF(rec_beg <= 0 .OR. rec_end >= next_rec) THEN
+                  WRITE(*,'("INPUT ERROR: # of parematers in input line is ",I4," out of ",I4)') k-1, Nparams
+                  WRITE(*,'("PROGRAM is TERMINATED")')
+                  STOP
+               END IF
+               !PRINT *,'line:', inputline(rec_end+1:rec_end+rec_beg)
+               IF(Nrec == 1) THEN
+			      IF( INDEX(inputline(rec_end+1:rec_end+rec_beg),'.') > 0)  THEN
+                    READ(UNIT=inputline(rec_end+1:rec_end+rec_beg),FMT='(E14.8)') Q(k) ! read floaign point format
+                  ELSE
+			        READ(UNIT=inputline(rec_end+1:rec_end+rec_beg),FMT='(I8)') itmp    ! read integer format
+					Q(k) = REAL(itmp,pr)
+                  END IF	
+				  PRINT *, k,'Q=',Q(k)
+               ELSE IF(Nrec == 2) THEN
+                  READ(UNIT=inputline(rec_end+1:rec_end+rec_beg),FMT='(A256)') input_name_array(k) ! transform to CHAR*256
+               ELSE IF(Nrec == 3) THEN
+                  READ(UNIT=inputline(rec_end+1:rec_end+rec_beg),FMT='(A256)') output_name_array(k) ! transform to CHAR*256
+               END IF
+               rec_end = rec_end + rec_beg 
+            END DO
+            IF(Nrec == 1)  PRINT *,'Nparams=',Nparams, ' Q=',Q
+            IF(Nrec == 2)  THEN 
+               DO k = 1, Nparams
+                  PRINT *, 'k=',k,' input_name_array=',TRIM(input_name_array(k))
+               END DO
+            END IF
+            IF(Nrec == 3)  THEN 
+               DO k = 1, Nparams
+                  PRINT *, 'k=',k,' output_name_array=',TRIM(output_name_array(k))
+               END DO
+            END IF
+         ELSE
+            rec_end = rec_end + rec_beg  
+         END IF
+      END DO
+      
+    END SUBROUTINE read_CMA_input
+
+END MODULE CMA_input
+
+
+
 MODULE user_case
   !
   ! Case sphere
@@ -22,7 +154,6 @@ MODULE user_case
   USE misc_vars
   USE fft_module
   USE SGS_incompressible
-
   !
   ! case specific variables
   !
@@ -44,7 +175,7 @@ MODULE user_case
   REAL(pr), DIMENSION(:), ALLOCATABLE :: Lplate, Qplate, Qplate_cum
   REAL(pr), DIMENSION(:,:), ALLOCATABLE :: Xplate
   REAL (pr), DIMENSION(:,:), ALLOCATABLE :: e_tau, e_n
-
+  REAL (pr) :: time_av, tau_av
 CONTAINS
 
   !
@@ -226,6 +357,7 @@ CONTAINS
   !
   SUBROUTINE  user_read_input()
  	USE share_consts
+    USE CMA_input
 	IMPLICIT NONE
     INTEGER:: i
 
@@ -272,16 +404,36 @@ CONTAINS
      chord = chord + Lplate(i)
   END DO
 
+  time_av = 0.0_pr
+  call input_real ('time_av',time_av,'default', ' time_av: time after whihc the averaging starts')
+
+  tau_av = 0.1_pr*(t_end-t_begin)
+  call input_real ('tau_av',tau_av,'default', ' tau_av: time after whihc the averaging starts')
+
   Qplate = 0.0_pr
   pi = 2.0_pr*ASIN(1.0_pr)
   call input_real_vector ('Qplate',Qplate(1:Nplate),Nplate,'default', &
          '  Reltative angle (DEG) of each plate segment ')
 
-  PRINT *, 'Qplate(DEG)=',Qplate
+  PRINT *, 'read from file input: Qplate(DEG)=',Qplate
+
+  !***************************************************************
+  CALL read_CMA_input(1) !input parameter is the # of the argument 
+  !***************************************************************
+  IF(Nplate /= N_Q) THEN
+     PRINT *, 'ERROR: Npalte/=N_Q, Nplate=',Nplate, ' N_Q=',N_Q
+	 STOP
+  END IF
+  Qplate(1:N_Q) = Q(1:N_Q)
   
+  PRINT *, 'read from line input: Qplate(DEG)=',Qplate
+
   Qplate = Qplate / 180_pr * pi ! angle in radians
 
 !===============================================================
+!  file_name = input_name_array(1)
+!  print *, 'input file name: ',TRIM(file_name)
+!  CALL start_reader(TRIM(file_name), VERB=.TRUE.)      ! initialize general file reader
 
   END SUBROUTINE  user_read_input
 
@@ -317,7 +469,7 @@ CONTAINS
 
     INTEGER :: i,ie !TEST
 
-    INTEGER, DIMENSION(1) :: SEED
+    INTEGER, DIMENSION(2) :: SEED
     REAL (pr) ::   Uprime=0.0e-3_pr
     REAL (pr) ::   Umean,U2mean
 
@@ -331,8 +483,8 @@ CONTAINS
        !u(:,n_var_pressure) = 1.0_pr
     ELSE !initialization from random field
 !!$       CALL randspecU(iter)
-       SEED(1) = 54321
-       CALL RANDOM_SEED(PUT=SEED(1:1))
+       SEED = (/54321,12345/)
+       CALL RANDOM_SEED(PUT=SEED(1:2))
        U2mean = 0.0_pr
        DO ie = 1,dim
           DO i=1,nwlt
@@ -1023,29 +1175,50 @@ CONTAINS
     CHARACTER (LEN=256)  :: filename
 
     !================= OBSTACLE ====================
-    REAL (pr)                       :: drag, lift
+    REAL (pr)                       :: drag, drag_av, drag_exp_av, lift, lift_av, lift_exp_av, q_av
     REAL (pr), DIMENSION (dim)      :: force
+    INTEGER :: N_av
     !==============================================
     
     !USER may define additional statistics ouutput here.
 
-    WRITE(*,'(" ")')
-    WRITE(*,'("****************** Statistics on the Fly *******************")')
-
-    IF (imask_obstacle) THEN !--Calculate force
-       CALL user_cal_force (u(:,1:dim), nwlt, t, force, drag, lift)
-       WRITE (6,'(" Drag = ", es9.2, 1x, "Lift = ", es9.2)') drag, lift
-       OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='old', POSITION='append')
-       IF( startup_flag == 0 ) THEN
-          WRITE(UNIT=UNIT_USER_STATS,ADVANCE='YES', FMT='( a )' ) &
-               '%Time            Drag            Lift    '
+    IF(startup_flag /= -1) THEN !statistics accumulation
+       WRITE(*,'(" ")')
+       WRITE(*,'("****************** Statistics on the Fly *******************")')
+       
+       IF (imask_obstacle) THEN !--Calculate force
+          CALL user_cal_force (u(:,1:dim), nwlt, t, force, drag, lift)
+          !--- calculating time averaged quantities ---------
+          IF(t <= time_av) THEN
+             N_av = 1
+             lift_av = lift
+             lift_exp_av = lift
+             drag_av = drag
+             drag_exp_av = drag
+          ELSE
+             lift_av = (lift_av*REAL(N_av,pr)+lift)/REAL(N_av+1,pr)
+             drag_av = (drag_av*REAL(N_av,pr)+drag)/REAL(N_av+1,pr)
+             N_av = N_av+1
+             q_av = dt/tau_av
+             lift_exp_av = (1.0_pr - q_av)*lift_exp_av + q_av*lift
+             drag_exp_av = (1.0_pr - q_av)*drag_exp_av + q_av*drag
+          END IF
+          WRITE (6,'(" Drag = ", es9.2, 1x, "Drag_av = ", es9.2, 1x, "Drag_exp_av = ", es9.2)') drag, drag_av, drag_exp_av
+          WRITE (6,'(" Lift = ", es9.2, 1x, "Lift_av = ", es9.2, 1x, "Lift_exp_av = ", es9.2)') lift, lift_av, lift_exp_av
+          OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='old', POSITION='append')
+          IF( startup_flag == 0 ) THEN
+             WRITE(UNIT=UNIT_USER_STATS,ADVANCE='YES', FMT='( a )' ) &
+                  '%Time            Drag            Drag_av         Drag_exp_av     Lift            Lift_av         Lift_exp_av'
+          END IF
+          WRITE (UNIT_USER_STATS,'(7(es15.8,1x))') t, drag, drag_av, drag_exp_av, lift, lift_av, lift_exp_av
+          CLOSE (UNIT=UNIT_USER_STATS)
        END IF
-       WRITE (UNIT_USER_STATS,'(3(es15.8,1x))') t, drag, lift
-       CLOSE (UNIT=UNIT_USER_STATS)
+       WRITE(*,'("***********************************************************************")')
+       WRITE(*,'(" ")')
+    ELSE !output for very last line in the code: used in CMA optimization procedure
+       WRITE(*,'("AVERAGED DRAG")')
+       WRITE(*,'(E12.5)') drag_exp_av
     END IF
-
-    WRITE(*,'("***********************************************************************")')
-    WRITE(*,'(" ")')
 
   END SUBROUTINE user_stats
 
@@ -1300,6 +1473,7 @@ CONTAINS
   END FUNCTION user_sound_speed
 
 END MODULE user_case
+
 
 
 

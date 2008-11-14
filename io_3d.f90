@@ -1370,7 +1370,7 @@ CONTAINS
   !
   SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
        scl_fltwt, &
-       tend,cflmax,cflmin,dtwrite,  &
+       cflmax,cflmin,dtwrite,  &
        j_mn_loc, j_mx_loc, &
        j_filt, ij_adj, adj_type, VERB )
     USE PRECISION
@@ -1387,7 +1387,7 @@ CONTAINS
     USE wavelet_filters_vars
     USE parallel                      ! par_size
     IMPLICIT NONE
-    REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, tend,cflmax,cflmin,dtwrite
+    REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, cflmax,cflmin,dtwrite
     INTEGER   , INTENT (INOUT) :: eps_adapt_steps 
     INTEGER   , INTENT (INOUT) :: j_mn_loc, j_mx_loc, j_filt
     !INTEGER   , INTENT (INOUT) :: IC_file_fmt
@@ -1600,7 +1600,7 @@ CONTAINS
     call input_real ('t_begin',t_begin,'stop', &
          ' tbeg')
 
-    call input_real ('t_end',tend,'stop', &
+    call input_real ('t_end',t_end,'stop', &
          ' tend')
 
     call input_real ('dt',dt,'stop', &
@@ -1902,7 +1902,7 @@ CONTAINS
   !
   SUBROUTINE read_input_finalize(eps_init,eps_run,eps_adapt_steps, &
        scl_fltwt, &
-       tend,cflmax,cflmin,dtwrite,  &
+       cflmax,cflmin,dtwrite,  &
        j_mn_loc, j_mx_loc, &
        j_filt,ij_adj, adj_type, VERB )
     USE PRECISION
@@ -1916,7 +1916,7 @@ CONTAINS
     USE io_3d_vars            ! file_name_log
     USE parallel              ! par_rank
     IMPLICIT NONE
-    REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, tend,cflmax,cflmin,dtwrite
+    REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, cflmax,cflmin,dtwrite
     INTEGER   , INTENT (INOUT) :: eps_adapt_steps 
     INTEGER   , INTENT (INOUT) :: j_mn_loc, j_mx_loc, j_filt
     INTEGER   , INTENT (INOUT), DIMENSION(-1:1) :: ij_adj, adj_type
@@ -2036,6 +2036,7 @@ CONTAINS
     IF( iargc() >= 1 ) THEN
        i = 1
        CALL getarg( i, file_name )
+	   !file_name = 'INPUT.inp' !OLEG: temporarily fix for CMA
     ELSE
        IF (par_rank.EQ.0) THEN
           PRINT *,' Error, base input file name must be specified as first argument.'

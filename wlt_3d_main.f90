@@ -97,7 +97,6 @@ PROGRAM wavelet_transform
 
   !--Time integration variables
   INTEGER   :: i_exact, ii
-  REAL (pr) :: tend
   REAL (4)  :: t0, t1, t2, t3, t4, t5, t6
   REAL (pr) :: dl,dl1, cfl, cflmax, cflmin,  ddt, dtwrite, t12, t12_global
   REAL (pr) :: drag, lift
@@ -173,7 +172,7 @@ PROGRAM wavelet_transform
   ! (use optional argument VERB for verbose reading)
   CALL read_input(eps_init,eps_run,eps_adapt_steps, &
        scl_fltwt, &
-       tend,cflmax,cflmin,dtwrite,  &
+       cflmax,cflmin,dtwrite,  &
        j_mn, j_mx, &
        j_filt,ij_adj, adj_type, VERB=(par_rank.EQ.0) )
 
@@ -196,7 +195,7 @@ PROGRAM wavelet_transform
   ! Finalize reading of inputs
   CALL read_input_finalize(eps_init,eps_run,eps_adapt_steps, &
        scl_fltwt, &
-       tend,cflmax,cflmin,dtwrite,  &
+       cflmax,cflmin,dtwrite,  &
        j_mn, j_mx, &
        j_filt,ij_adj, adj_type, VERB=(par_rank.EQ.0) )
 
@@ -904,7 +903,7 @@ PROGRAM wavelet_transform
   
  
   CALL CPU_TIME (t6) ! for timing written to _log file
-  DO WHILE (t < tend)
+  DO WHILE (t < t_end)
      CALL CPU_TIME (t3)
      it = it + 1
      IF (par_rank.EQ.0) THEN
@@ -1323,6 +1322,7 @@ PROGRAM wavelet_transform
        t12, t12_global
   
 
+  CALL user_stats(u, j_mn, -1) ! final user defiend sttistics output
 
   
   ! clean alocated in main:

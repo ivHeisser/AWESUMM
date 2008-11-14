@@ -71,6 +71,7 @@ MODULE pde
   INTEGER   :: n0 = 1, n1 , n2               !--Time level counters for NS integration
   REAL (pr) :: dt, t
   REAL (pr) :: t_begin ! intital time of simulation
+  REAL (pr) :: t_end ! intital time of simulation
   REAL (pr) :: twrite
   REAL (pr) :: xmax, xmin, ymax, ymin, xlen, ylen
   LOGICAL   :: wlog
