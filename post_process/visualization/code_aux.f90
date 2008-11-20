@@ -50,7 +50,7 @@ MODULE code_aux
   
   INTEGER, PRIVATE, DIMENSION(-1:1) :: ij_adj, adj_type
   LOGICAL, PRIVATE :: new_grid
-  REAL(pr), PRIVATE ::  scl_fltwt, eps_run, eps_init, tend, cflmax, cflmin, dtwrite
+  REAL(pr), PRIVATE ::  scl_fltwt, eps_run, eps_init, cflmax, cflmin, dtwrite
   
   INTEGER, PRIVATE :: trnsf_type, &
        j_lev_old, eps_adapt_steps, j_filt, &

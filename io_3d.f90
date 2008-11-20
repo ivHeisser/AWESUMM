@@ -1370,7 +1370,7 @@ CONTAINS
   !
   SUBROUTINE read_input(eps_init,eps_run,eps_adapt_steps, &
        scl_fltwt, &
-       tend,cflmax,cflmin,dtwrite,  &
+       cflmax,cflmin,dtwrite,  &
        j_mn_loc, j_mx_loc, &
        j_filt, ij_adj, adj_type, VERB )
     USE PRECISION
@@ -1387,7 +1387,7 @@ CONTAINS
     USE wavelet_filters_vars
     USE parallel                      ! par_size
     IMPLICIT NONE
-    REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, tend,cflmax,cflmin,dtwrite
+    REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, cflmax,cflmin,dtwrite
     INTEGER   , INTENT (INOUT) :: eps_adapt_steps 
     INTEGER   , INTENT (INOUT) :: j_mn_loc, j_mx_loc, j_filt
     !INTEGER   , INTENT (INOUT) :: IC_file_fmt
@@ -1600,7 +1600,7 @@ CONTAINS
     call input_real ('t_begin',t_begin,'stop', &
          ' tbeg')
 
-    call input_real ('t_end',tend,'stop', &
+    call input_real ('t_end',t_end,'stop', &
          ' tend')
 
     call input_real ('dt',dt,'stop', &
@@ -1902,7 +1902,7 @@ CONTAINS
   !
   SUBROUTINE read_input_finalize(eps_init,eps_run,eps_adapt_steps, &
        scl_fltwt, &
-       tend,cflmax,cflmin,dtwrite,  &
+       cflmax,cflmin,dtwrite,  &
        j_mn_loc, j_mx_loc, &
        j_filt,ij_adj, adj_type, VERB )
     USE PRECISION
@@ -1916,7 +1916,7 @@ CONTAINS
     USE io_3d_vars            ! file_name_log
     USE parallel              ! par_rank
     IMPLICIT NONE
-    REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, tend,cflmax,cflmin,dtwrite
+    REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, cflmax,cflmin,dtwrite
     INTEGER   , INTENT (INOUT) :: eps_adapt_steps 
     INTEGER   , INTENT (INOUT) :: j_mn_loc, j_mx_loc, j_filt
     INTEGER   , INTENT (INOUT), DIMENSION(-1:1) :: ij_adj, adj_type
@@ -1943,18 +1943,18 @@ CONTAINS
 
     !**************** Predefeine maximum assymetry allowed ***********************************
     DO trnsf_type = 0, n_trnsf_type !0 - regular, 1 - inernal
-       n_assym_prdct(:,trnsf_type)     = MAX(0*n_prdct,n_prdct)!0 !  N_assym_prdct for regualr wavelet transform       %
-       n_assym_prdct_bnd(:,trnsf_type) = MAX(0*n_prdct,n_prdct)!1 !  N_assym_prdct_bnd for regualr wavelet transform   % 
+       n_assym_prdct(:,trnsf_type)     = MAX(2*n_prdct,n_prdct)!0 !  N_assym_prdct for regualr wavelet transform       %
+       n_assym_prdct_bnd(:,trnsf_type) = MAX(2*n_prdct,n_prdct)!1 !  N_assym_prdct_bnd for regualr wavelet transform   % 
        n_assym_updt(:,trnsf_type)      = 0!MAX(0*n_updt, n_updt)!0 !  N_assym_updt for regualr wavelet transform        %
        n_assym_updt_bnd(:,trnsf_type)  = 0!MAX(0*n_updt, n_updt)!1 !  N_assym_updt_bnd for regualr wavelet transform    %
     END DO
-    nd_assym_high        = MAX(0,n_diff)!0 !  Nd_assym_high                                     %
-    nd_assym_bnd_high    = MAX(1,n_diff)!1 !  Nd_assym_bnd_high                                 %
-    nd2_assym_high       = MAX(0,n_diff) !  Nd2_assym_high                                    %
-    nd2_assym_bnd_high   = MAX(2,n_diff) !  Nd2_assym_bnd_high                                %
+    nd_assym_high        = n_diff+1!MAX(0,n_diff)!0 !  Nd_assym_high                                     %
+    nd_assym_bnd_high    = n_diff+1!MAX(1,n_diff)!1 !  Nd_assym_bnd_high                                 %
+    nd2_assym_high       = n_diff+2!MAX(0,n_diff) !  Nd2_assym_high                                    %
+    nd2_assym_bnd_high   = n_diff+2!MAX(2,n_diff) !  Nd2_assym_bnd_high                                %
     nd_assym_low         = 1!2*n_diff +3 !  Nd_assym_low                                      %
     nd_assym_bnd_low     = 2!2*n_diff +3 !  Nd_assym_bnd_low                                  %
-    nd2_assym_low        = 1!2*n_diff +3 !  Nd2_assym_low                                     %
+    nd2_assym_low        = 2!2*n_diff +3 !  Nd2_assym_low                                     %
     nd2_assym_bnd_low    = 2!2*n_diff +3 !  Nd2_assym_bnd_low                                 %
     !**********************************************************************************
 
@@ -2036,6 +2036,7 @@ CONTAINS
     IF( iargc() >= 1 ) THEN
        i = 1
        CALL getarg( i, file_name )
+	   !file_name = 'INPUT.inp' !OLEG: temporarily fix for CMA
     ELSE
        IF (par_rank.EQ.0) THEN
           PRINT *,' Error, base input file name must be specified as first argument.'

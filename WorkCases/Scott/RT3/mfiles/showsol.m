@@ -153,8 +153,8 @@ hold off
 %orient landscape
 curstr=strcat('plots/',filebase,'_ylines_',myplot_comp,'.fig');
 saveas(gcf,curstr)
-curstr=strcat('plots/',filebase,'_ylines_',myplot_comp,'.eps');
-print('-depsc2',curstr)
+%curstr=strcat('plots/',filebase,'_ylines_',myplot_comp,'.eps');
+%print('-depsc2',curstr)
 curstr=strcat('plots/',filebase,'_ylines_',myplot_comp,'.jpg');
 print('-djpeg',curstr)
 
@@ -174,8 +174,8 @@ hold off
 %orient landscape
 curstr=strcat('plots/',filebase,'_xlines_',myplot_comp,'.fig');
 saveas(gcf,curstr)
-curstr=strcat('plots/',filebase,'_xlines_',myplot_comp,'.eps');
-print('-depsc2',curstr)
+%curstr=strcat('plots/',filebase,'_xlines_',myplot_comp,'.eps');
+%print('-depsc2',curstr)
 curstr=strcat('plots/',filebase,'_xlines_',myplot_comp,'.jpg');
 print('-djpeg',curstr)
 
@@ -410,8 +410,8 @@ figure(fignum+2)
 %orient landscape
 curstr=strcat('plots/',filebase,'_',myplot_comp,'.fig');
 saveas(gcf,curstr)
-curstr=strcat('plots/',filebase,'_',myplot_comp,'.eps');
-print('-depsc2',curstr)
+%curstr=strcat('plots/',filebase,'_',myplot_comp,'.eps');
+%print('-depsc2',curstr)
 curstr=strcat('plots/',filebase,'_',myplot_comp,'.jpg');
 print('-djpeg',curstr)
 close all
