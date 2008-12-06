@@ -6,7 +6,7 @@ MODULE wlt_trns_vars
   
   !=========================== TYPE structure for indx_DB ===============================================================
   TYPE, PUBLIC :: indx_list_DB
-     INTEGER :: ixyz                                ! 1-D global coordinate
+     INTEGER :: ixyz                                ! 1-D global coordinate (at level j_lev <--> nxyz)
      INTEGER :: i                                   ! location in 1...nwlt index 
 #if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
      INTEGER(pointer_pr) :: nptr                    ! pointer to node of tree structure (integer in C/C++)

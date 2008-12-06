@@ -4,7 +4,7 @@
 # Calling arguments:
 # DB       - required - which database routines to use
 # CASE     - required - which case to link to
-# MP       - optional - define to use multiple processors: (one - default)
+# MP       - optional - define to use multiple processors
 # CASEMAKE - optional - define to include makefile.case_specific from CASE directiry
 #
 # Example call:
@@ -29,7 +29,6 @@ no_target:
 
 #
 # include machine specific settings based on WLT_COMPILE_HOSTNAME environment variable
-#
 ifndef WLT_COMPILE_HOSTNAME
 $(error Please define WLT_COMPILE_HOSTNAME)
 endif
@@ -75,6 +74,16 @@ MULTIPROC = 0
 # Get data structure type compiling from command line arg
 #
 
+# Mixed DB (Fortran, fixed sizes, line extractions)
+ifeq ($(DB),db_mix)
+CC_OBJ =tree1.cc.o interface.cc.o amr.cc.o
+DATA_STRUCT_SPECIFIC_WLT = db_mix.o wavelet_3d_mix.o $(CC_OBJ)
+DATA_STRUCT_SPECIFIC_WLT_VARS = db_mix_vars.o wavelet_3d_mix_vars.o
+DBEXTRAFLAG = -DTREE_VERSION=1
+#$(error db_mix is not ready yet)
+theDB:
+
+else
 # Tree DB (Fortran, variable size nodes)
 # TREE_VERSION=2 - allocatable arrays inside tree node
 # TREE_VERSION=3 - sizes are fixed in user_case_db module
@@ -84,7 +93,7 @@ DATA_STRUCT_SPECIFIC_WLT = db_tree.o wavelet_3d_tree.o
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o db_tree_f.o wavelet_3d_tree_vars.o
 DBEXTRAFLAG = -DTREE_VERSION=3
 theDB:
-	@echo 'DB is defined: ' $(DB)
+
 else
 # Tree DB (C++ quad tree with fixed size nodes)
 ifeq ($(DB),db_tree1)
@@ -93,20 +102,18 @@ DATA_STRUCT_SPECIFIC_WLT = db_tree.o wavelet_3d_tree.o $(CC_OBJ)
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o wavelet_3d_tree_vars.o
 DBEXTRAFLAG = -DTREE_VERSION=1
 theDB:
-	@echo 'DB is defined: ' $(DB)
+
 else
 # Tree DB (C++ variable size nodes)
 ifeq ($(DB),db_tree)
 CC_OBJ = tree.cc.o interface.cc.o amr.cc.o
 DATA_STRUCT_SPECIFIC_WLT = db_tree.o wavelet_3d_tree.o $(CC_OBJ)
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o wavelet_3d_tree_vars.o
-
 ifdef MP
 MULTIPROC=1
-else
 endif
 theDB:
-	@echo 'DB is defined: ' $(DB)
+
 else
 # Lines DB
 ifeq ($(DB),db_lines)
@@ -136,7 +143,8 @@ theDB:
 	@echo 'CASE  =  ' $(CASE)
 else
 theDB:
-	$(error 'DB is not correctly defined. DB types: db_tree, db_lines, db_wrk, etc ...')
+	$(error 'DB is not correctly defined. DB types: db_mix, db_tree, db_lines, db_wrk, etc ...')
+endif
 endif
 endif
 endif

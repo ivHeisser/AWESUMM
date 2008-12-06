@@ -514,11 +514,11 @@ CONTAINS
              IF(dnloc > 0) THEN
                 iloc(nloc+1:nloc+dnloc) = indx_DB(j_df,wlt_type,face_type,j)%p(1:dnloc)%i + indx_DB(jlev,wlt_type,face_type,j)%shift
 
-                ! error check REMOVE
-                IF( MINVAL(iloc(nloc+1:nloc+dnloc)) <= 0 ) THEN
-                   PRINT *,'ERROR in get_all_indices_by_face '
-                   STOP
-                END IF
+!!$                ! error check REMOVE
+!!$                IF( MINVAL(iloc(nloc+1:nloc+dnloc)) <= 0 ) THEN
+!!$                   PRINT *,'ERROR in get_all_indices_by_face '
+!!$                   STOP
+!!$                END IF
                 nloc = nloc + dnloc
              END IF
           END DO

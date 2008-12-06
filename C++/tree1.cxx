@@ -39,38 +39,6 @@ std::ostream& operator<< (std::ostream& out, const vector<Node*>& v) {
 #endif
 
 
-/*--------------------------------------------------------------------------------------------*/
-/* Global variables                                                                           */
-/*--------------------------------------------------------------------------------------------*/
-Global_variables::Global_variables (const int*& m, const int*& p,
-				    const int& j_tree, const int& j_max,
-				    const int& val, const int& ival,
-				    const int& dim) :
-  J_TREE(j_tree), J_MAX(j_max), VAL_NUM(val), VAL_NUM_I(ival), DIM_NUM(dim),
-  TYPES_NUM(1<<dim)
-{
-  if (dim > DIM_MAX) {
-    std::cout << "Internal arrays were not designed for the given dimension " << dim
-   	      << "\nPlease set 'DIM_MAX " << dim << "' at line 13 of tree.h and recompile\n";
-    exit (1);
-  }
-  
-  PERIODIC = new int [dim];
-#ifndef FIX_FINEST_MESH_DATABASE_TREE
-  FINEST_MESH = new int [dim];
-#endif
-  for (int i=0; i<dim; i++) {
-    PERIODIC [i] = p[i];
-    FINEST_MESH [i] =  m[i] << (j_max-1);
-  }
-}
-
-Global_variables::~Global_variables () {
-  delete [] PERIODIC;
-#ifndef FIX_FINEST_MESH_DATABASE_TREE
-  delete [] FINEST_MESH;
-#endif
-}
 
 /*--------------------------------------------------------------------------------------------*/
 /*  Node                                                                                      */
@@ -102,7 +70,7 @@ Node::~Node()
 
 // call this function after the node's coordinates are known
 // to calculate tlp_index for the node
-void Forest::set_type_level(Node* node)
+void Forest::set_type_level(Node* node, const int& proc)
 {
   // -------------- compute actual level of the node ------------------
   int lev = J_MAX;
@@ -145,7 +113,7 @@ void Forest::set_type_level(Node* node)
   }
   
   // -------------- set node's parameters ------------------
-  node->tlp_index = f_sig.tlp_index (face_type, type, lev);
+  node->tlp_index = f_sig.tlp_index (face_type, type, lev, proc);
   node->next_tlp = 0;
   node->prev_tlp = 0;
 }
@@ -167,11 +135,16 @@ void Forest::set_type_level(Node* node)
 /*--------------------------------------------------------------------------------------------*/
 /* Forest                                                                                     */
 /*--------------------------------------------------------------------------------------------*/
-Forest::Forest(const int* const x, const Global_variables* const gl, Memory_management* mm) :
+// x[]+1 (non periodic), or x[] (periodic) gives the number of point on edge, from which trees will grow
+// procs[number_of_trees] - to which processor each tree belong (not defined for single processor case)
+Forest::Forest(const int* const x,
+	       Global_variables* gl,
+	       Memory_management* mm,
+	       const int*const procs) :
   g(gl), m(mm),
   DIM_NUM(gl->DIM_NUM), J_MAX(gl->J_MAX),
   J_TREE(gl->J_TREE), VAL_NUM(gl->VAL_NUM), VAL_NUM_I(gl->VAL_NUM_I), QUAD(1<<DIM_NUM),
-  f_sig(gl), f_gho(gl)
+  f_sig(gl), f_gho(gl), par_rank(gl->par_rank), par_size(gl->par_size)
 {
   /*  x[]+1 (non periodic), or x[] (periodic)                         */
   /*  gives the number of point on edge, from which trees will grow   */
@@ -196,10 +169,12 @@ Forest::Forest(const int* const x, const Global_variables* const gl, Memory_mana
 
   this->number_of_trees = 1;
   for ( dim=0; dim<DIM_NUM; ++dim) {
+#ifdef EBUG_SAFE
     if (x_space != FINEST_MESH[dim] / x[dim]) {
       std::cout << "ERROR in Forest initialization\n";
       exit (1);
     }
+#endif
     number_of_trees *= (x[dim]+(1-PERIODIC[dim]));
   }
 
@@ -220,13 +195,15 @@ Forest::Forest(const int* const x, const Global_variables* const gl, Memory_mana
   
   for (int si=0; si<number_of_trees; si++) {
     
-    // create significant root
+    // create root
 #ifdef EBUG_MM
-    printf ("$ creating significant root\n");
+    printf ("$ creating root\n");
 #endif
     Node *a = m->allocate_node ();           // MM analog ---------
     a->data_ptr = 1;
-    a->id = significant_id;
+    a->id = intermediate_id;
+    int a_proc = par_rank;                                 // set processor number to
+    if (par_size > 1) a_proc = procs[si];                  //  which the root belongs
     int dim = DIM_NUM;
     do {
       dim --;
@@ -234,15 +211,11 @@ Forest::Forest(const int* const x, const Global_variables* const gl, Memory_mana
     } while (dim);                           // MM analog ---------
     
 
-    set_type_level (a);
-    f_sig.tlp_node_include_b (a);                          // include it into tlp system
-
-    trees[si] = new Tree (a,x_space,g,this,mm);            // grow tree from that root
-
-// #ifdef xgraphics
-//     XG->xprint_node(a->ii, a->my_level);
-// #endif
-
+    set_type_level (a, a_proc);
+    //f_sig.tlp_node_include_b (a);                          // include it into tlp system
+    
+    trees[si] = new Tree (a,x_space,g,this,mm,a_proc);     // grow tree from that root
+    
     coord[0] += x_space;                                        // lowest bit iteration step
     for ( i=0; i<DIM_NUM-1; i++) {                     // upgrade the highest bits
       if (coord[i] == x_space * (x[i]+1-PERIODIC[i]) ) {
@@ -271,6 +244,9 @@ Forest::Forest(const int* const x, const Global_variables* const gl, Memory_mana
 
 Forest::~Forest()
 {
+  delete_the_forest();     // delete as much nodes as possible
+  //                       //  through depth first tree search
+  
   for (int i=0; i<this->number_of_trees; i++) {
     if ( trees[i] ) {
       delete trees[i];     // delete each tree separately
@@ -294,6 +270,20 @@ Forest::~Forest()
 
 
 
+int Forest::get_proc_by_coordinates (const int x[], const int xlevel) const
+{
+  int 
+    index_in_tree_array = 0,
+    dim = DIM_NUM;
+  while (dim--) {
+    index_in_tree_array += opt1_factor [dim] * ( (x[dim]<<(J_MAX-xlevel)) >> x_space_pos );
+  }
+  
+  //return index_in_tree_array;
+  return trees[index_in_tree_array]->get_proc();
+}
+
+
 int Forest::add_by_coordinates (const int x[], const int xlevel,
 				Node*& output_node,
 				const int& id_in, const bool front)
@@ -306,30 +296,18 @@ int Forest::add_by_coordinates (const int x[], const int xlevel,
   /* 3)  return 0, pointer to the node, and do nothing                                   */
   /*     if ID of the existing node != intermediate_id                                   */
 {
-  int index_in_tree_array = 0;
-  {
-    int dim = DIM_NUM;
-    do {
-      dim--;
-      
-      index_on_finest_mesh[dim] = x[dim]<<(J_MAX-xlevel);
-//	(1 - PERIODIC[dim]) * ( x[dim]<<(J_MAX-xlevel) ) +
-//	PERIODIC[dim] * ( 
-//			 (x[dim]<<(J_MAX-xlevel))&(FINEST_MESH[dim]-1)
-//			 );
-      index_in_tree_array += opt1_factor [dim] * ( index_on_finest_mesh[dim] >> x_space_pos );
-
-
-//       if (index_on_finest_mesh[dim]!=x[dim]<<(J_MAX-xlevel)) { NEWOPT
-// 	cout << x[0] << x[1] << x[2] << xlevel << endl;
-// 	exit(1);
-//       }
-      
-
-    } while (dim);
+  int
+    front_tll_marker = -1,              // do not include into the list
+    index_in_tree_array = 0,
+    dim = DIM_NUM;
+  while (dim--) {
+    index_on_finest_mesh[dim] = x[dim]<<(J_MAX-xlevel);
+    index_in_tree_array += opt1_factor [dim] * ( index_on_finest_mesh[dim] >> x_space_pos );
   }
-
-
+  
+  front_tll_marker = 1;               // add to the back of the list
+  if (front) front_tll_marker = 0;    // ... front ...
+  
 #ifdef EBUG_SAFE
   int jjj;
   if ( (index_in_tree_array >= number_of_trees)||(index_in_tree_array < 0) ) {
@@ -343,16 +321,8 @@ int Forest::add_by_coordinates (const int x[], const int xlevel,
 
 
 
-#ifdef xgraphics
-//   int res = trees[index_in_tree_array]->
-//     add_by_coordinates (index_on_finest_mesh, output_node, id_in, front);
-//   if (output_node)
-//     XG->xprint_node(output_node->ii, output_node->my_level);
-//   return res;
-#else
   return trees[index_in_tree_array]->
-    add_by_coordinates (index_on_finest_mesh, output_node, id_in, front);
-#endif
+    add_by_coordinates (index_on_finest_mesh, output_node, id_in, front_tll_marker);
 }
 
 P_SIZE Forest::test_by_coordinates (const int x[], const int xlevel)
@@ -363,16 +333,10 @@ P_SIZE Forest::test_by_coordinates (const int x[], const int xlevel)
   int index_in_tree_array = 0;
   {
     int dim = DIM_NUM;
-    do {
-      dim--;
+    while (dim--) {
       index_on_finest_mesh[dim] = x[dim]<<(J_MAX-xlevel);
-		  // NEWOPT
-	//(1 - PERIODIC[dim]) * ( x[dim]<<(J_MAX-xlevel) ) +
-	//PERIODIC[dim] * ( 
-	//		 (x[dim]<<(J_MAX-xlevel))&(FINEST_MESH[dim]-1)
-	//		 );
       index_in_tree_array += opt1_factor [dim] * ( index_on_finest_mesh[dim] >> x_space_pos );
-    } while (dim);
+    }
   }
 
 #ifdef EBUG_SAFE
@@ -393,6 +357,17 @@ P_SIZE Forest::test_by_coordinates (const int x[], const int xlevel)
   //printf ("Forest::test_by_coordinates(): [%d %d] -> %d\n",x[0],x[1],bool(res));
   //return res;
 }
+
+Node* Forest::get_root_by_jmax_coordinates (const int x[]) {
+  int index_in_tree_array = 0;
+  int dim = DIM_NUM;
+  while (dim--) {
+    index_in_tree_array += opt1_factor [dim] * ( x[dim] >> x_space_pos );
+  }
+  return trees[index_in_tree_array]->get_root();
+  //    return trees[templ_sum1<DIMENSION>(opt1_factor,x,x_space_pos)]->get_root();
+}
+
 void Forest::get_function_by_jmax_coordinates (const int* const x,
 					       const int*const i_low, const int*const i_high,
 					       Value* f_out)
@@ -403,10 +378,9 @@ void Forest::get_function_by_jmax_coordinates (const int* const x,
   int index_in_tree_array = 0;
 #ifndef FIX_DIM_LOOPS_DATABASE_TREE
   int dim = DIM_NUM;
-  do {
-    dim--;
+  while (dim--) {
     index_in_tree_array += opt1_factor [dim] * ( x[dim] >> x_space_pos );
-  } while (dim);
+  }
 #else
   for (int dim=0; dim<DIM_MAX; ++dim)
     index_in_tree_array += opt1_factor [dim] * ( x[dim] >> x_space_pos );
@@ -435,9 +409,12 @@ void Forest::get_function_by_jmax_coordinates (const int* const x,
 
 /* return the number of elements in the corresponding list                   */
 /* and the first element of the list                                         */
-Node* Forest::get_initial_type_level_node (const int type, const int level,
-					   const int facetype,
-					   int* number_of_elements, const int marker)
+Node* Forest::get_initial_type_level_node ( const int& proc,
+					    const int& type,
+					    const int& level,
+					    const int& facetype,
+					    int* number_of_elements,
+					    const int& marker )
 {
   Node *result = 0;             // this one to be returned
   Type_level *the_list;
@@ -450,31 +427,36 @@ Node* Forest::get_initial_type_level_node (const int type, const int level,
     break;
   case 3:
     the_list = & f_sig;
-    break; 
+    break;
+#ifdef EBUG_SAFE
   default:
     cout << "ERROR: wrong marker=" << marker
 	 << " in Forest::get_initial_type_level_node()" << endl;
     exit(1);
     break;
+#endif
   }
   
-  int ini = f_sig.tlp_index(facetype,type,level); // internal index in all tlp arrays
+  int ini = f_sig.tlp_index(facetype,type,level, proc); // internal index in all tlp arrays
   
-  *number_of_elements = the_list->tlp_number_of_elements [ini];
+  *number_of_elements = the_list->get_tlp_number_of_elements( ini );
   result = the_list->tlp_begin [ini];
 
   if (marker == 3) {
     if (*number_of_elements == 0) // there are no elements in the first group
       result = f_gho.tlp_begin [ini];
     
-    *number_of_elements += f_gho.tlp_number_of_elements [ini];
+    *number_of_elements += f_gho.get_tlp_number_of_elements( ini );
   }
   return result;
 }
 
-Node* Forest::get_next_type_level_node (const int type, const int level,
-					const int facetype,
-					const Node* node, const int marker)
+Node* Forest::get_next_type_level_node ( const int& proc,
+					 const int& type,
+					 const int& level,
+					 const int& facetype,
+					 const Node* node,
+					 const int& marker )
 {
   Node *return_result = 0;                  // this one to be returned
   Type_level *the_list;
@@ -488,13 +470,15 @@ Node* Forest::get_next_type_level_node (const int type, const int level,
   case 3:
     the_list = & f_sig;
     break;
+#ifdef EBUG_SAFE
   default:
     cout << "ERROR 3: wrong marker=" << marker
 	 << " in Forest::get_next_type_level_node()" << endl;
     exit(1);
     break;
+#endif
   }
-  int ini = f_sig.tlp_index(facetype,type,level); // internal index in all tlp arrays
+  int ini = f_sig.tlp_index(facetype,type,level, proc); // internal index in all tlp arrays
   
   if (node == the_list->tlp_end [ini]) {
 
@@ -513,6 +497,13 @@ Node* Forest::get_next_type_level_node (const int type, const int level,
 // Include the node into the correspondent type-level system at the end of the queue
 void Type_level::tlp_node_include_b (Node* node)
 {
+#ifdef EBUG_SAFE
+  if (node->get_tlp()) {
+    printf ("tlp_node_include_b: [%d %d](%d) %s\n%",node->ii[0],node->ii[1],node->id,
+	    "seems to be in some list already");
+    exit(1);
+  }
+#endif
   int index = node->tlp_index;                       // index in Forest tlp arrays
   
   node->set_tlp (this);                              // inform the node about it
@@ -532,12 +523,19 @@ void Type_level::tlp_node_include_b (Node* node)
       node->prev_tlp = old_last_element;       // ...
       node->next_tlp = 0;                      // ...
     }
-  tlp_number_of_elements [index] ++;
+  incr_tlp_number_of_elements( index );
 }
 
 // Include the node into the correspondent type-level system at the front of the queue
 void Type_level::tlp_node_include_f (Node* node)
 {
+#ifdef EBUG_SAFE
+  if (node->get_tlp()) {
+    printf ("tlp_node_include_f: [%d %d](%d) %s\n%",node->ii[0],node->ii[1],node->id,
+	    "seems to be in some list already");
+    exit(1);
+  }
+#endif
   int index = node->tlp_index;                       // index in Forest tlp arrays
   
   node->set_tlp (this);                               // inform the node about it
@@ -557,15 +555,15 @@ void Type_level::tlp_node_include_f (Node* node)
       node->next_tlp = old_first_element;               // ...
       node->prev_tlp = 0;                               // ...
     }
-  tlp_number_of_elements [index] ++;
+  incr_tlp_number_of_elements( index );
 }
 
 // Exclude the node from the correspondent type-level system
 void Type_level::tlp_node_exclude (Node* node)
 {
-  if (tlp_number_of_elements
-      [node->tlp_index] > 0)
-    { /* -------------------------------------------------------- if there are some elements in the list */
+  if (get_tlp_number_of_elements( node->tlp_index ) > 0)
+    {
+      /* -------------------------------------------------------- if there are some elements in the list */
       Node *prev_node = node->prev_tlp;
       Node *next_node = node->next_tlp;
       
@@ -595,8 +593,7 @@ void Type_level::tlp_node_exclude (Node* node)
 	  prev_node;
       }
       
-      tlp_number_of_elements                                                               // decrease the counter
-	[node->tlp_index] --;
+      decr_tlp_number_of_elements( node->tlp_index );                                      // decrease the counter
       
       node->prev_tlp = 0;                                                            // nullify the pointers
       node->next_tlp = 0;
@@ -612,21 +609,24 @@ void Type_level::tlp_node_exclude (Node* node)
 /*--------------------------------------------------------------------------------------------*/
 Tree::Tree (Node* new_root,
 	    const int s,                 // ... max number of points on edge in the finest_mesh system
-	    const Global_variables* gl,
+	    Global_variables* gl,
 	    Forest* forest,
-	    Memory_management* mm) :
-  root(new_root), tsize(s), tsize_pos(0), g(gl), f(forest), m(mm),
-  DIM_NUM(gl->DIM_NUM), J_MAX(gl->J_MAX), J_TREE(gl->J_TREE),
-  VAL_NUM(gl->VAL_NUM), VAL_NUM_I(gl->VAL_NUM_I), QUAD(1<<DIM_NUM)
+	    Memory_management* mm, const int& proc_) :
+  proc(proc_), root(new_root)
 {
+  // static members re-initialization
+  f = forest;
+  g = gl;
+  m = mm;
+  tsize = s;
+  tsize_pos = 0;
+  
   while ( tsize != 0 ) {
     tsize >>= 1;
     tsize_pos ++;
   }
   tsize = s;
   tsize_pos -= 2;
-  
-  //  root->level = 0;
 }
 
 Tree::~Tree() { m->deallocate_node (root); }
@@ -646,28 +646,35 @@ Tree::~Tree() { m->deallocate_node (root); }
 /* 3)  return 0, pointer to the node, and do nothing                                   */
 /*     if ID of the existing node != intermediate_id                                   */
 int Tree::add_by_coordinates (const int index_on_finest_mesh [],
-			      Node*& the_node, const int& id_in, const bool front)
+			      Node*& the_node, const int& id_in, const int front_tll_marker)
 {
-  unsigned int dim = DIM_NUM, summ_bin = 0;
+  unsigned int dim = g->DIM_NUM, summ_bin = 0;
   int opt_rel_coord [DIM_MAX];
-  do {
-    dim --;
+  while (dim--) {
     opt_rel_coord [dim] = index_on_finest_mesh [dim] - root->ii [dim];
     summ_bin |= opt_rel_coord [dim];
-  } while (dim);
+  }
   if (summ_bin == 0) {   // --- this is a tree root, which might be in any list and might have any ID -------
     the_node = root;
     if (root->id == intermediate_id) {  // 'new' root to be added
       root->id = id_in;
-
-      f->set_type_level (root);
+      
+      // f->set_type_level (root, proc);
+      
 
       Type_level *the_list = & f->f_gho;
       if ((id_in & significant_id) || (id_in & adjacent_id))
 	the_list = & f->f_sig;
 
-      if (front) the_list -> tlp_node_include_f (root);
-	    else the_list -> tlp_node_include_b (root);
+      switch (front_tll_marker) {
+      case 0:
+	the_list -> tlp_node_include_f (root);
+	break;
+      case 1:
+	the_list -> tlp_node_include_b (root);
+	break;
+      }
+      
       return 1;
     } else {                            // roots are already in some list (or maybe not)
       root->id |= id_in;
@@ -677,8 +684,16 @@ int Tree::add_by_coordinates (const int index_on_finest_mesh [],
 	if ( node_tlp != sig_tlp ) {                                                  //  and if node was not
 	  if ( node_tlp )                                                             //  in sig/adj list
 	    node_tlp->tlp_node_exclude (the_node);                                    //  then move it into
-	  if (front) sig_tlp->tlp_node_include_f (the_node);                          //  sig_adj link-list
-	  else sig_tlp->tlp_node_include_b (the_node);
+
+	  switch (front_tll_marker) {
+	  case 0:
+	    sig_tlp->tlp_node_include_f (the_node);
+	    break;
+	  case 1:
+	    sig_tlp->tlp_node_include_b (the_node);
+	    break;
+	  }
+	  
 	}
       }
       return 0;
@@ -706,15 +721,13 @@ int Tree::add_by_coordinates (const int index_on_finest_mesh [],
       int summ = 0;
       bool path [DIM_MAX];
       summ_bin = 0;
-      dim = DIM_NUM;
-      do {
-	dim --;
+      dim = g->DIM_NUM;
+      while (dim--) {
 	path [dim] = (bool)(opt_rel_coord [dim] & current_size);
 	summ  += path [dim] << dim;
 	opt_rel_coord [dim] &= (current_size-1);
 	summ_bin |= opt_rel_coord [dim];
-	
-      } while (dim);
+      }
       
       Node* new_child =  current_root->ptr + summ;
 #ifdef EBUG_MM
@@ -728,33 +741,42 @@ int Tree::add_by_coordinates (const int index_on_finest_mesh [],
 	new_child->data_ptr = 1;	  
 	//new_child->level = current_root_level + 1;                                   // set internal level
 	
-	dim = DIM_NUM;
-	do {                                                                         // set coordinates
-	  dim --;
+	dim = g->DIM_NUM;
+	while (dim--)
 	  new_child->ii [dim] = ( current_root->ii [dim] +
 				  current_size * path [dim] );
-	} while (dim);
+	for ( dim=0; dim<g->VAL_NUM;   ++dim) new_child->val [dim] = 0.0;
+        for ( dim=0; dim<g->VAL_NUM_I; ++dim) new_child->ival [dim] = 0;
 	
 	
 	if (summ_bin == 0) {                              // it's the target node !!!
 	  new_child->id = id_in;                                                     //  set ID, the new one
 	  the_node = new_child;
-	  f->set_type_level (new_child);                                             //  tlp
+	  f->set_type_level (new_child, proc);                                             //  tlp
 //MM 	    new_child->set_value_vector (VAL_NUM,VAL_NUM_I);                           //  values
 
 	  Type_level *the_list = & f->f_gho;
 	  if ((id_in & significant_id) || (id_in & adjacent_id))
 	    the_list = & f->f_sig;
-	  
-	  if (front) the_list -> tlp_node_include_f (new_child);
-	  else the_list -> tlp_node_include_b (new_child);
+	    
+	    switch (front_tll_marker) {
+	    case 0:
+	      the_list -> tlp_node_include_f (new_child);
+	      break;
+	    case 1:
+	      the_list -> tlp_node_include_b (new_child);
+	      break;
+	    }
 	  
 	  return 1; //data_nodes_created;//1  // totally new ID set, inclusion into the lists is appropriate
 	}
       } else {                                                                        // do not add child data -------------
 	if (summ_bin == 0) {                               // it's the target node !!!
 	  if (new_child->id == intermediate_id) {                       // an intermediate
-	    f->set_type_level (new_child);                                    //  tlp
+	    //
+	    // TLP HAS BEEN PREVIOUSLY SET FOR ANY NODE
+	    // f->set_type_level (new_child);                                    //  tlp
+	    //
 //MM 	      new_child->set_value_vector (VAL_NUM,VAL_NUM_I);                  //  values
 	    new_child->id = id_in;                                            //  ID, the new one
 	    
@@ -765,8 +787,14 @@ int Tree::add_by_coordinates (const int index_on_finest_mesh [],
 		|| (id_in & adjacent_id))
 	      the_list = & f->f_sig;
 	    
-	    if (front) the_list -> tlp_node_include_f (new_child);
-	    else the_list -> tlp_node_include_b (new_child);
+	    switch (front_tll_marker) {
+	    case 0:
+	      the_list -> tlp_node_include_f (new_child);
+	      break;
+	    case 1:
+	      the_list -> tlp_node_include_b (new_child);
+	      break;
+	    }
 	    
 	    the_node = new_child;
 	    return 1; //data_nodes_created;//1
@@ -779,8 +807,16 @@ int Tree::add_by_coordinates (const int index_on_finest_mesh [],
 	    if ( node_tlp != sig_tlp ) {                                                  //  and if node was not
 	      if ( node_tlp )                                                             //  in sig/adj list
 		node_tlp->tlp_node_exclude (the_node);                                    //  then move it into
-	      if (front) sig_tlp->tlp_node_include_f (the_node);                          //  sig_adj link-list
-	      else sig_tlp->tlp_node_include_b (the_node);
+
+	      switch (front_tll_marker) {
+	      case 0:
+		sig_tlp->tlp_node_include_f (the_node);
+		break;
+	      case 1:
+		sig_tlp->tlp_node_include_b (the_node);
+		break;
+	      }
+
 	    }
 	  }
 	  return 0; //data_nodes_created;//0
@@ -909,14 +945,13 @@ void Forest::make_amr_box (const int tree_number, Node**box,
 
 P_SIZE Tree::test_by_coordinates_1 (const int index_on_finest_mesh [])
 {
-  int dim = DIM_NUM,
+  int dim = g->DIM_NUM,
     summ = 0;
   int opt_rel_coord [DIM_MAX];
-  do {
-    dim --;
+  while (dim--) {
     opt_rel_coord [dim] = index_on_finest_mesh [dim] - root->ii [dim];               // relative coordinates
     summ |= opt_rel_coord [dim];
-  } while (dim);
+  }
   if (summ == 0) {               // --- it is the root -----------------
     if (root->id == intermediate_id)
       return (P_SIZE) 0;
@@ -929,15 +964,14 @@ P_SIZE Tree::test_by_coordinates_1 (const int index_on_finest_mesh [])
 
   while (true) {
     if ( !current_root->ptr ) return (P_SIZE) 0;
-    dim = DIM_NUM;
+    dim = g->DIM_NUM;
     summ = 0;
     int summ_bin = 0;
-    do {
-      dim --;
+    while (dim--) {
       summ  += ((bool)(opt_rel_coord [dim] & current_size)) << dim;              // i.e    ZYX bit ordering
       opt_rel_coord [dim] &= (current_size-1);
       summ_bin |= opt_rel_coord [dim];
-    } while (dim);
+    }
     
     current_root = current_root->ptr + summ;
     
@@ -962,14 +996,13 @@ Value* Tree::test_by_coordinates_nonzero (const int * const index_on_finest_mesh
   int summ = 0, opt_rel_coord [DIM_MAX];
 
 #ifndef FIX_DIM_LOOPS_DATABASE_TREE
-  int dim = DIM_NUM;
-  do {
-    dim --;
+  int dim = g->DIM_NUM;
+  while (dim--) {
     opt_rel_coord [dim] = index_on_finest_mesh [dim] - root->ii [dim];               // relative coordinates
     summ |= opt_rel_coord [dim];
-  } while (dim);
+  }
 #else
-  for (int dim=0; dim<DIM_MAX; ++dim) {
+  for (int dim=0; dim<g->DIM_MAX; ++dim) {
     opt_rel_coord [dim] = index_on_finest_mesh [dim] - root->ii [dim];
     summ |= opt_rel_coord [dim];
   }
@@ -991,13 +1024,12 @@ Value* Tree::test_by_coordinates_nonzero (const int * const index_on_finest_mesh
     int summ_bin = 0;
 
 #ifndef FIX_DIM_LOOPS_DATABASE_TREE
-    dim = DIM_NUM;
-    do {
-      dim --;
+    dim = g->DIM_NUM;
+    while (dim--) {
       summ  += ((bool)(opt_rel_coord [dim] & current_size)) << dim;              // i.e    ZYX bit ordering
       opt_rel_coord [dim] &= (current_size-1);
       summ_bin |= opt_rel_coord [dim];
-    } while (dim);
+    }
 #else
     for (int dim=0; dim<DIM_MAX; ++dim) {
       summ  += ((bool)(opt_rel_coord [dim] & current_size)) << dim;
@@ -1021,7 +1053,7 @@ Value* Tree::test_by_coordinates_nonzero (const int * const index_on_finest_mesh
 
 //------------------------------------------------------------------------------------------------------
 // depth first pass
-// The nodes marked by ID==to_be_deleted or ID==intermediate_id, or ID==old_id
+// The nodes marked by ID==to_be_deleted or ID==intermediate_id
 // will be deleted from tlp lists and be deleted completely, if possible.
 // Tree roots will be deleted from tlp lists only.
 //------------------------------------------------------------------------------------------------------
@@ -1038,7 +1070,7 @@ void Forest::clean_the_forest ()
     path_node   [0] = trees[si]->get_root();                    // initialize path's beginning
     path_cindex [0] = 0;                                        // ...
     Node *node = path_node [0];
-    if ( (path_node[0]->id == may_be_deleted_id) ||                 // treat tree roots
+    if ( (path_node[0]->id == zero_id) ||                 // treat tree roots
 	 (path_node[0]->id == intermediate_id) ||
 	 (path_node[0]->id == old_id) ) {
       if (path_node[0]->tlp != 0)
@@ -1047,8 +1079,13 @@ void Forest::clean_the_forest ()
 #ifdef EBUG_MM
       printf ("$ set to intermediate_id root node %d %d\n",node->ii[0],node->ii[1]);
 #endif
+      int i;
+      for ( i=0; i<g->VAL_NUM; ++i)
+	path_node[0]->val[i] = 0.0;
+      for ( i=0; i<g->VAL_NUM_I; ++i)
+	path_node[0]->ival[i] = 0;
     }
-    
+  
     while (true) {                                  // the main cycle ===============================
       int ilow = path_cindex [main_index];
       int ci;
@@ -1064,13 +1101,20 @@ void Forest::clean_the_forest ()
 #endif
       } else {
 	if ( ( totc == 0 ) && ( main_index > 0 ) &&                                                                  // no children at all
-	     ((node->id == may_be_deleted_id)||(node->id == intermediate_id)||(node->id == old_id)) ) { //&& // right ID
-	     //(main_index != 0) ) {                                                           // not a tree root
-// #ifdef xgraphics
-// 	  XG->xclear_node (node->ii, node->my_level);
-// #endif
-	  
+	     ((node->id == zero_id)||(node->id == intermediate_id)||(node->id == old_id)) ) { //&& // right ID
+	  //(main_index != 0) ) {           // not a tree root
 	  // delete node
+          // If QUAD of nodes to be deleted, they functions has to be zeroed.
+          // Currently, we zero data_ptr, and zero functions afterwards
+          // inside add_by_coordinates
+/*	  int i;
+	  for ( i=0; i<g->VAL_NUM; ++i)
+	    node->val[i] = 0.0;
+	  for ( i=0; i<g->VAL_NUM_I; ++i)
+	    node->ival[i] = 0;
+*/
+
+
 #ifdef childclustering_MM
 #ifdef EBUG_MM
 	  printf ("$ deleting node [%d, %d] of internal level %d ",node->ii[0],node->ii[1],main_index);
@@ -1107,6 +1151,168 @@ void Forest::clean_the_forest ()
 }
 
 
+
+// this subroutine is required by parallel res2vis
+// count significant boundary nodes for the given tree numbers and return out_num (for out_nodes == 0)
+// write out_nodes and out_vals (for out_nodes != 0)
+// t_num - t_num_size pairs of (tree number, direction)
+// direction: 1,2,4, ... - which boundary
+void Forest::count_tree_nodes (const int*const t_num, const int t_num_size, int* out_num, int* out_nodes, Value* out_vals) {
+  
+  printf ("Forest::count_tree_nodes is not ready\n");
+  exit(1);
+
+  int depth = g->J_MAX - g->J_TREE + 1;                      // max path length
+  vector <Node*> path_node (depth, (Node*) 0);               // current path
+  vector <int>   path_cindex (depth,  0);                    // current child index
+  int out_count = 0, i_p[DIM_MAX+1], i, ii, iii;
+  i_p[0] = 1;
+  for ( i=1; i<=g->DIM_NUM; ++i ) {
+    i_p[i] = i_p[i-1] * (g->FINEST_MESH[i-1] + 1);  // FINEST_MESH is mxyz*2**j_max
+    //                                                // so it will be non-periodic Fortran's i_p(0:dim)
+    //printf ("i_p[%d]=%d\n",i,i_p[i]);
+  }
+
+  
+  for ( i=0; i<t_num_size; ++i ) {  // for each tree t_num[i] (Fortran's numbering)
+    if (!out_nodes) out_num[i] = 0;    // reset in counting mode only
+    // bool verb=1;
+    // if (i!=-1) verb = 0;
+    // if (verb) printf ("#  tree number %d, dir=%d\n",t_num[2*i],t_num[2*i+1]);
+    
+    int main_index = 0;                                        // to which position path_...[] is filled
+    path_node   [0] = trees[t_num[2*i]-1]->get_root();         // initialize path's beginning
+    path_cindex [0] = 0;       // 0-x, 1-y, 3-z, i.e. direction-1
+    Node *node = path_node [0];
+    
+    
+    while (true) {                                  // the main cycle ===============================
+      int ilow = path_cindex [main_index];
+      int ci;
+      int direction = t_num[2*i+1];
+      // if (verb) printf ("# node,ci,ilow,direction = %x, %d, %d, %d\n",node,ci,ilow,direction);
+      if (found_nonzero_child_link_bnd (node,ci,ilow,direction)) {
+	main_index ++;
+	path_node [main_index] = node->ptr + ci;
+	path_cindex [main_index-1] = ci+1;
+	path_cindex [main_index]   = 0;
+	node = node->ptr + ci;
+	// if (verb) printf ("$ path_node[%d] : %d %d\n",main_index,node->ii[0],node->ii[1]);
+      } else {
+	if (node->id & significant_id) {
+	  if (out_nodes) {               // writing mode	    
+	    out_nodes[out_count] = 1;
+	    for ( ii=0; ii<g->DIM_NUM; ++ii )
+	      out_nodes[out_count] += node->ii[ii] * i_p[ii];
+	    for ( ii=out_count*g->VAL_NUM, iii=0; iii<g->VAL_NUM; ++ii, ++iii )
+	      out_vals[ii] = node->val[iii];
+	    // if (verb) printf (" node [%d %d] <--> %d\n",node->ii[0],node->ii[1],out_nodes[out_count]);
+	    out_count ++;
+	  } else {                       // counting mode
+	    ++out_num[i];
+	  }
+	}
+
+	main_index --;
+	if (main_index < 0) break;
+	
+	path_node   [main_index+1] = NULL;
+	path_cindex [main_index+1] = 0;
+	node = path_node [main_index];
+	// if (verb) printf ("here2: node=%x\n", node);
+      }
+    }                                               // the main cycle ===============================
+    
+    for ( ii=1; ii< depth; ii++) {                              // clear the path
+      path_node   [ii] = NULL;                                   // ...
+      path_cindex [ii] = 0;                                      // ...
+    }
+  }                                    // for each tree t_num[i]
+}
+
+
+//------------------------------------------------------------------------------------------------------
+// depth first pass
+// All the nodes will be deleted from tlp lists and be deleted completely, if possible.
+// Tree roots will be deleted from tlp lists only.
+// The only tree to remain are the one belonging to proc_to_exempt (which is -1 by default)
+//------------------------------------------------------------------------------------------------------
+void Forest::delete_the_forest (int proc_to_exempt)
+{
+
+  int depth = g->J_MAX - g->J_TREE + 1;                      // max path length
+  vector <Node*> path_node (depth, (Node*) 0);               // current path
+  vector <int>   path_cindex (depth,  0);                    // current child index
+  
+
+  for (int si=0; si < number_of_trees; ++si )               // for each tree ----------------------
+    if (trees[si]->get_proc() != proc_to_exempt) {
+      //bool verb=1;
+      //if (par_rank !=0 ) verb = false;
+      //if (verb) printf ("# proc=%d, tree number %d, proc=%d, proc_to_exempt=%d\n",par_rank,si,trees[si]->get_proc(),proc_to_exempt);
+      //if (si!=0) verb = 0;
+      int main_index = 0;                                        // to which position path_...[] is filled
+      path_node   [0] = trees[si]->get_root();                    // initialize path's beginning
+      path_cindex [0] = 0;                                        // ...
+      Node *node = path_node [0];
+      
+      
+      while (true) {                                  // the main cycle ===============================
+	int ilow = path_cindex [main_index];
+	int ci;
+	int totc = 0;
+	if (found_nonzero_child_link (node,ci,ilow,totc)) {
+	  main_index ++;
+	  path_node [main_index] = node->ptr + ci;
+	  path_cindex [main_index-1] = ci+1;
+	  path_cindex [main_index]   = 0;
+	  node = node->ptr + ci;
+	  //if (verb) printf ("$ path_node[%d] : %d %d\n",main_index,node->ii[0],node->ii[1]);
+	} else {
+	  //if (verb) printf ("here1: node=%x, totc=%d, main_index=%d\n", node,totc,main_index);
+	  if (( totc == 0 )&&( main_index > 0 )) {
+	    //if (verb) printf ("$ deallocate %x [%d %d], main_index=%d ",node,node->ii[0],node->ii[1],main_index);
+	    //if (verb) printf ("of parent %x [%d %d]\n",path_node[main_index-1],path_node[main_index-1]->ii[0],path_node[main_index-1]->ii[1]);
+	    m->deallocate_node (node);                                                  // delete node
+            //
+            //
+            // something to be done here instead of using leaves
+	    // path_node [main_index-1] -> leaves [path_cindex[main_index-1]-1] = NULL;    // inform parent
+	    //
+	    //
+	  }
+	  //if (verb) printf ("here: main_index=%d\n",main_index);
+	  main_index --;
+	  if (main_index < 0) break;
+	  
+	  path_node   [main_index+1] = NULL;
+	  path_cindex [main_index+1] = 0;
+	  node = path_node [main_index];
+	  //if (verb) printf ("here2: node=%x\n", node);
+	}
+      }                                               // the main cycle ===============================
+      
+      int i;
+      for ( i=1; i< depth; i++) {                              // clear the path
+	path_node   [i] = NULL;                                   // ...
+	path_cindex [i] = 0;                                      // ...
+      }
+      
+      if ( trees[si]->get_root()->get_tlp() )
+	//if (verb) printf ("\texcluding node %x [%d %d]\n",trees[si]->get_root(),trees[si]->get_root()->ii[0],trees[si]->get_root()->ii[1]);
+	trees[si]->get_root()->get_tlp()->tlp_node_exclude (trees[si]->get_root());
+      trees[si]->get_root()->id = intermediate_id;
+      for ( i=0; i<g->VAL_NUM; ++i)
+	trees[si]->get_root()->val[i] = 0.0;
+      for ( i=0; i<g->VAL_NUM_I; ++i)
+	trees[si]->get_root()->ival[i] = 0;
+      
+    }                                                          // for each tree ----------------------
+}
+
+
+
+
 //------------------------------------------------------------------------------------------------------
 // returns true if node has some children
 // with a link number more or equal to the specified lower limit
@@ -1130,6 +1336,32 @@ bool Forest::found_nonzero_child_link (const Node* node, int& link_index,
   
   total_children = 0;
   return false;
+}
+
+// consider only boundary nodes
+bool Forest::found_nonzero_child_link_bnd (const Node* node, int& link_index,
+					   const int& lower_limit_index, int& direction)
+{
+  printf ("Forest::found_nonzero_child_link_bnd is not ready\n");
+  exit(1);
+/*
+  // direction - 1,2,4 for x,y,z etc.
+  int i;  
+  for (i = lower_limit_index; i < node->num_leaves; ++i) {
+    // pass array leaves[0 ... num_leaves-1] through positions:
+    // 0,1,3, 7,8,10, etc for 3D
+    //direction *= 2;
+    //if (direction>=g->LEAVES+1) direction = 1;
+    if ( !(direction & ((i%g->LEAVES)+1))                  // (2D) OK for dir=1,2, 3-gives root only
+	 && (node->leaves[i] != 0) ) {
+      link_index = i;
+      //printf ("TRUE: ci=%d\n",i);
+      return true;
+    }
+  }
+  //printf ("FALSE\n");
+  return false;
+*/
 }
 
 
@@ -1232,41 +1464,47 @@ void Forest::print_info (bool verb, int print_tree_number)
     sum = 0; for ( i=0; i<depth; i++) sum += num_linked_nodes[i];
     cout << " : " << sum << " --- total number of nodes to be linked ...\n";
     
-    cout << "Database info: (link-lists)\n";
-    int num_sigvt = 0, num_ghovt = 0, num_delvt = 0,
-      facetype, type, level;
-    for ( facetype=0; facetype < f_sig.get_pow3(); facetype++)
-      for ( type=0; type < g->TYPES_NUM; type ++)
-	for ( level=1; level <= g->J_MAX; level++)  {
-	  int tlp_index = f_sig.tlp_index (facetype,type,level);
-	  num_sigvt += f_sig.tlp_number_of_elements [tlp_index];
-	  num_ghovt += f_gho.tlp_number_of_elements [tlp_index];
+    for (int proc_num=0; proc_num<par_size; ++ proc_num)
+      {
+	cout << "Database info: (link-lists) [processor #" << proc_num <<"] at "<<par_rank<<"\n";
+	int num_sigvt = 0, num_ghovt = 0, num_delvt = 0,
+	  facetype, type, level;
+	for ( facetype=0; facetype < f_sig.get_pow3(); facetype++)
+	  for ( type=0; type < g->TYPES_NUM; type ++)
+	    for ( level=1; level <= g->J_MAX; level++)  {
+	      int tlp_index = f_sig.tlp_index (facetype,type,level, proc_num);
+	      num_sigvt += f_sig.tlp_number_of_elements [tlp_index];
+	      num_ghovt += f_gho.tlp_number_of_elements [tlp_index];
+	    }
+	cout << " " << num_sigvt << "," << num_ghovt << "," << num_delvt << " : "
+	     << num_sigvt+num_ghovt+num_delvt << " --- elements in sig,gho,del lists\n";
+	
+	cout << " get_next_ ... results:\n";
+	for (int marker=1; marker < 4; marker++) {
+	  cout << "sig/gho marker = " << marker << ". ";
+	  int num_list = 0;
+	  for ( facetype=0; facetype < f_sig.get_pow3(); facetype++)
+	    for ( type=0; type < g->TYPES_NUM; type ++)
+	      for ( level=1; level <= g->J_MAX; level++)  { // ---
+		int num = 0, count = 0;
+		Node* c_ptr = get_initial_type_level_node (proc_num, type, level, facetype, &num, marker);
+		if (c_ptr) printf ("\n(%d,%d,%d):",type, level, facetype);
+		while (c_ptr != 0) {
+		  printf ("-[%d,%d](%d)",c_ptr->ii[0],c_ptr->ii[1],c_ptr->id);
+		  fflush (stdout);
+		  count ++;
+		  Node *next_node = get_next_type_level_node (proc_num, type, level, facetype, c_ptr, marker);
+		  c_ptr = next_node;
+		}
+		if (num != count) {
+		  cout <<"\nERROR: num=" << num << " count=" << count
+		       <<" for (type,level,facetype) = (" << type << "," << level << "," << facetype << ")\n";
+		}
+		num_list += count;
+	      } //---
+	  cout << "Number of elements in that list is " << num_list << "\n";
 	}
-    cout << " " << num_sigvt << "," << num_ghovt << "," << num_delvt << " : "
-	 << num_sigvt+num_ghovt+num_delvt << " --- elements in sig,gho,del lists\n";
-    
-    cout << " get_next_ ... results:\n";
-    for (int marker=1; marker < 4; marker++) {
-      cout << "sig/gho marker = " << marker << ". ";
-      int num_list = 0;
-      for ( facetype=0; facetype < f_sig.get_pow3(); facetype++)
-	for ( type=0; type < g->TYPES_NUM; type ++)
-	  for ( level=1; level <= g->J_MAX; level++)  { // ---
-	    int num = 0, count = 0;
-	    Node* c_ptr = get_initial_type_level_node (type, level, facetype, &num, marker);
-	    while (c_ptr != 0) {
-	      count ++;
-	      Node *next_node = get_next_type_level_node (type, level, facetype, c_ptr, marker);
-	      c_ptr = next_node;
-	    }
-	    if (num != count) {
-	      cout <<"\nERROR: num=" << num << " count=" << count
-		   <<" for (type,level,facetype) = (" << type << "," << level << "," << facetype << ")\n";
-	    }
-	    num_list += count;
-	  } //---
-      cout << "Number of elements in that list is " << num_list << "\n";
-    }
+      }
   }
 #endif
 }
@@ -1523,7 +1761,7 @@ void Node::move_node (Node* n_new, int* ii_new, Value* val_new, int* ival_new,
 Memory_management::Memory_management (const int& dim, const int& f_num, const int& if_num,
 				      const int& jtree, const int& jmax) :
   DIM_NUM(dim), QUAD(1<<dim), VAL_NUM(f_num), VAL_NUM_I(if_num),
-  IS_ODD((jmax - jtree + 1) & 1) { printf ("MEMORY MANAGEMENT: childclustering_MM\n");
+  IS_ODD((jmax - jtree + 1) & 1) { printf ("# MEMORY MANAGEMENT: childclustering_MM\n");
 #ifdef EBUG_MM
   printf ("$\tsizeof(Node) = %d\n",sizeof(Node));
   Node *n = new Node[5];
@@ -1579,7 +1817,7 @@ inline Node* Memory_management::allocate_nodes  // allocate regular group of the
 {
   if (IS_ODD == (root_lev & 1)) {
 #ifdef EBUG_MM
-    printf ("$\tallocate_nodes() : storage for children of %x has been already reserved\n",root);
+    printf ("$\tallocate_nodes () : storage for children of %x has been already reserved\n",root);
 
 
     if (!root_lev) printf ("$\tRET = root+1 = %x\n",root+1);
@@ -1601,7 +1839,7 @@ inline Node* Memory_management::allocate_nodes  // allocate regular group of the
     return root + QUAD*(root_ch_index+1) - root_ch_index;
   } else {
 #ifdef EBUG_MM
-    printf ("$\tallocate_nodes() : children of %x has to be allocated as [%d]\n$\tRET = ...\n",
+    printf ("$\tallocate_nodes () : children of %x has to be allocated as [%d]\n$\tRET = ...\n",
 	    root,QUAD*QUAD+QUAD);
 #endif
     // -----------------------------------------------------------------------------------------------------
@@ -1626,7 +1864,7 @@ inline void Memory_management::deallocate_nodes   // delete regular nodes (clean
 {
   if (IS_ODD == (n_lev & 1)) {
 #ifdef EBUG_MM
-    printf ("$\tdeallocate_nodes() : %x : remove it from link-lists only\n",n);
+    printf ("$\tdeallocate_nodes () : %x : remove it from link-lists only\n",n);
     printf ("$\tn->ptr = %x, n->data_ptr=%d\n",n->ptr, n->data_ptr);
 #endif
     // -----------------------------------------------------------------------------------------------------
@@ -1642,7 +1880,7 @@ inline void Memory_management::deallocate_nodes   // delete regular nodes (clean
     //                   its coordinates will be redundantly rewritten in add_by_coordinates
   } else {
 #ifdef EBUG_MM
-    printf ("$\tdeallocate_nodes() : %x : delete children and remove it from link-lists\n",n);
+    printf ("$\tdeallocate_nodes () : %x : delete children and remove it from link-lists\n",n);
     printf ("$\tn->ptr = %x, n->data_ptr=%d\n",n->ptr, n->data_ptr);
 #endif
     // -----------------------------------------------------------------------------------------------------
@@ -1673,7 +1911,7 @@ Memory_management::Memory_management (const int& dim, const int& f_num, const in
   DIM_NUM(dim), VAL_NUM(f_num), VAL_NUM_I(if_num), NODES_IN_CHUNK(20),
   running_edge_free(0), running_edge_filled(0)
 {
-  printf ("MEMORY MANAGEMENT: dynamicarray_MM\n");
+  printf ("# MEMORY MANAGEMENT: dynamicarray_MM\n");
   // set maximum number of nodes in the internal storage
   // initialize running edges
   
@@ -1691,7 +1929,7 @@ Memory_management::Memory_management (const int& dim, const int& f_num, const in
     delta_test = (pointer_t) &node[i] - (pointer_t) &node[i-1];
     if ((delta<0)||(delta_test != delta)) {
       std::cout << "WARNING! Alignment of node array look strange, "
-		<< "deallocate_node() will work unproperly.\nProgram terminated\n";
+		<< "deallocate_node () will work unproperly.\nProgram terminated\n";
       exit(1);
     }
   }
@@ -1742,11 +1980,11 @@ inline void Memory_management::deallocate_node (Node* n) {
 Memory_management::Memory_management (const int& dim, const int& f_num, const int& if_num,
 				      const int& j_tree, const int& j_max) :
   DIM_NUM(dim), QUAD(1<<dim), VAL_NUM(f_num), VAL_NUM_I(if_num) {
-  printf ("MEMORY MANAGEMENT: system_MM\n"); }
+  printf ("# MEMORY MANAGEMENT: system_MM\n"); }
 
 Memory_management::~Memory_management () {}
 
-inline Node* Memory_management::allocate_node () {
+inline Node* Memory_management::allocate_node () {   // used to allocate tree roots in Forest()
   Node* n = new Node;
   n->id = intermediate_id;
 #ifndef FIX_COORD_DATABASE_TREE
@@ -1786,6 +2024,7 @@ inline void Memory_management::deallocate_nodes (Node* n) {
   
   n->data_ptr = 0;  // set flag, so it will be treated as newly created, so
   //                   its coordinates will be redundantly rewritten in add_by_coordinates
+  //                   and its values be zeroed there.
   
   if ( n->tlp )                      // remove from lists
     n->tlp->tlp_node_exclude (n);
