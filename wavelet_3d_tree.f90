@@ -1195,8 +1195,8 @@ CONTAINS
        maxval_n_updt = maxval(n_updt)
        maxval_n_prdct = maxval(n_prdct)
        DO trnsf_type = 0, n_trnsf_type !0 - regular, 1 - inernal
-          n_assym_prdct(:,trnsf_type)     = MAX(0*n_prdct,n_prdct)!0 !  N_assym_prdct for regualr wavelet transform       %
-          n_assym_prdct_bnd(:,trnsf_type) = MAX(0*n_prdct,n_prdct)!1 !  N_assym_prdct_bnd for regualr wavelet transform   % 
+          n_assym_prdct(:,trnsf_type)     = MAX(2*n_prdct,n_prdct)!0 !  N_assym_prdct for regualr wavelet transform       %
+          n_assym_prdct_bnd(:,trnsf_type) = MAX(2*n_prdct,n_prdct)!1 !  N_assym_prdct_bnd for regualr wavelet transform   % 
           n_assym_updt(:,trnsf_type)      = 0!MAX(0*n_updt, n_updt)!0 !  N_assym_updt for regualr wavelet transform        %
           n_assym_updt_bnd(:,trnsf_type)  = 0!MAX(0*n_updt, n_updt)!1 !  N_assym_updt_bnd for regualr wavelet transform    %
        END DO
