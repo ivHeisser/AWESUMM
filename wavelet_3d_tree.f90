@@ -657,7 +657,8 @@ CONTAINS
     LOGICAL :: mask(1:n_var) ! 
     INTEGER :: i, ii, j, ie, k, nwlt_new
     INTEGER :: wlt_type, face_type, id, id1, proc, ixyz(dim)
-    INTEGER, PARAMETER :: DU = 6, DU2 = 553
+    INTEGER, PARAMETER :: DU = 553
+    REAL(pr) :: tmp1, tmp2
 
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
@@ -682,7 +683,7 @@ CONTAINS
     !* Start grid adaptation criteria
     !***********************************************************
 #ifdef ADAPT_GRIDDEBUG
-!!$    OPEN (UNIT=DU, FILE='debug.adapt_grid'//par_rank_str)
+    OPEN (UNIT=DU, FILE='debug.adapt_grid'//par_rank_str)
     IF ( BTEST(debug_level,2) ) THEN
        WRITE (DU,*) 'proc=',par_rank
        WRITE (DU,*) 'entering ADAPT_GRID: j_lev=',j_lev,'j_lev_a=',j_lev_a,'j_lev_old=',j_lev_old, 'proc=',par_rank
@@ -713,6 +714,8 @@ CONTAINS
     END IF
 #endif
     
+
+
     CALL adjacent_wlt_DB (ij_adj, adj_type, par_rank, par_rank)
     
     ! --- WARNING ---
@@ -831,7 +834,6 @@ CONTAINS
 
 
 
-
     ! Note must call indices again with last arg 1 to initialize deriviatives
     ! for elliptic solver (analytic solution). This needs to be fixed to work
     ! in both cases.
@@ -863,13 +865,13 @@ CONTAINS
 #endif
     CALL add_ghost_DB
 
-#ifdef MULTIPROC
-    ! --- WARNING ---
-    ! it seems that we might not have to inform others about ghosts and
-    ! the only reason of that is the conformity with serial version
-    ! currently ghosts values will be requested in c_diff_fast
-    IF( BTEST(debug_level,0) ) CALL add_ghost_DB_parallel_postea ( CLEAN=.FALSE. )
-#endif
+!!$#ifdef MULTIPROC
+!!$    ! --- WARNING ---
+!!$    ! it seems that we might not have to inform others about ghosts and
+!!$    ! the only reason of that is the conformity with serial version
+!!$    ! currently ghosts values will be requested in c_diff_fast
+!!$    IF( BTEST(debug_level,0) ) CALL add_ghost_DB_parallel_postea ( CLEAN=.FALSE. )
+!!$#endif
 
 
 
@@ -981,14 +983,18 @@ CONTAINS
     END DO
 #else
     IF ( BTEST(debug_level,2) ) THEN
-       PRINT *, 'before transform: j_lev=',j_lev,'mask',mask
+       CALL read_DB (u, nwlt, 1, n_var, j_lev)
+       IF (par_rank.EQ.0) PRINT *, 'adapt_grid: before transform: j_lev=',j_lev,'mask',mask
        DO i=1,n_var
-          WRITE (*,'("MAXVAL(ABS(u_in(:,",I2,")))=",E17.10)') i, MAXVAL(ABS(u(:,i)))
+          tmp1 = MINVAL(u(:,i)); tmp2 = MAXVAL(u(:,i))
+          CALL parallel_global_sum( REALMINVAL=tmp1 )
+          CALL parallel_global_sum( REALMAXVAL=tmp2 )
+          IF (par_rank.EQ.0) WRITE (*,'("MINMAX(u_in(:,",I2,"))=",2E22.15)') i, tmp1, tmp2
        END DO
     END IF
 #endif
 
-
+    
     
     DO i = 1,n_var !modify later with flag write_DB ....
        IF( mask(i) ) THEN
@@ -1004,8 +1010,12 @@ CONTAINS
     END DO
 #else
     IF ( BTEST(debug_level,2) ) THEN
+       IF (par_rank.EQ.0) PRINT *, 'adapt_grid: after transform:'
        DO i=1,n_var
-          WRITE (*,'("MAXVAL(ABS(u_out(:,",I2,")))=",E17.10)') i, MAXVAL(ABS(u(:,i)))
+          tmp1 = MINVAL(u(:,i)); tmp2 = MAXVAL(u(:,i))
+          CALL parallel_global_sum( REALMINVAL=tmp1 )
+          CALL parallel_global_sum( REALMAXVAL=tmp2 )
+          IF (par_rank.EQ.0) WRITE (*,'("MINMAX(u_in(:,",I2,"))=",2E22.15)') i, tmp1, tmp2
        END DO
     END IF
 #endif
@@ -1159,7 +1169,7 @@ CONTAINS
     TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
 #endif
 
-    REAL (pr), DIMENSION (n_var) :: c_diff
+    REAL(pr) :: tmp1, tmp2
     INTEGER :: ixyz(dim), nwlt_tmp, &
          n_prdct_inp(0:n_wlt_fmly), &                 ! temporal storage for resetting
          n_updt_inp(0:n_wlt_fmly)                     ! n_prdct and n_updt
@@ -1185,8 +1195,8 @@ CONTAINS
        maxval_n_updt = maxval(n_updt)
        maxval_n_prdct = maxval(n_prdct)
        DO trnsf_type = 0, n_trnsf_type !0 - regular, 1 - inernal
-          n_assym_prdct(:,trnsf_type)     = MAX(0*n_prdct,n_prdct)!0 !  N_assym_prdct for regualr wavelet transform       %
-          n_assym_prdct_bnd(:,trnsf_type) = MAX(0*n_prdct,n_prdct)!1 !  N_assym_prdct_bnd for regualr wavelet transform   % 
+          n_assym_prdct(:,trnsf_type)     = MAX(2*n_prdct,n_prdct)!0 !  N_assym_prdct for regualr wavelet transform       %
+          n_assym_prdct_bnd(:,trnsf_type) = MAX(2*n_prdct,n_prdct)!1 !  N_assym_prdct_bnd for regualr wavelet transform   % 
           n_assym_updt(:,trnsf_type)      = 0!MAX(0*n_updt, n_updt)!0 !  N_assym_updt for regualr wavelet transform        %
           n_assym_updt_bnd(:,trnsf_type)  = 0!MAX(0*n_updt, n_updt)!1 !  N_assym_updt_bnd for regualr wavelet transform    %
        END DO
@@ -1241,9 +1251,9 @@ CONTAINS
     CALL add_ghost_DB_parallel_antea
 #endif
     CALL add_ghost_DB
-#ifdef MULTIPROC
-    IF( BTEST(debug_level,0) ) CALL add_ghost_DB_parallel_postea ( CLEAN=.FALSE. )
-#endif
+!!$#ifdef MULTIPROC
+!!$    IF( BTEST(debug_level,0) ) CALL add_ghost_DB_parallel_postea ( CLEAN=.FALSE. )
+!!$#endif
 #ifdef INIT_DBDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
@@ -1353,13 +1363,17 @@ CONTAINS
           CALL make_list_and_request (n_var_interpolate(1,flag), n_var, list_sig, j_mx)
 #endif
        END IF
+
        
        
        IF (.NOT.is_second_call) THEN
-          IF ( .TRUE..OR.BTEST(debug_level,2) ) THEN
-             PRINT *, 'before transform: j_lev=',j_lev,'mask',mask
+          IF ( BTEST(debug_level,2) ) THEN
+             IF (par_rank.EQ.0) PRINT *, 'init_DB: before transform: j_lev=',j_lev,'mask', n_var_interpolate(:,flag)
              DO i=1,n_var
-                WRITE (*,'("MAXVAL(ABS(u_in(:,",I2,")))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
+                tmp1 = MINVAL(u(:,i)); tmp2 = MAXVAL(u(:,i))
+                CALL parallel_global_sum( REALMINVAL=tmp1 )
+                CALL parallel_global_sum( REALMAXVAL=tmp2 )
+                IF (par_rank.EQ.0) WRITE (*,'("MINMAX(u_in(:,",I2,"))=",2E22.15)') i, tmp1, tmp2
              END DO
           END IF
 !!$       CALL debug_print_u (u, nwlt_local, n_var)
@@ -1377,9 +1391,13 @@ CONTAINS
           END DO
           !************ Inverse Wavelet Transform ****************
           
-          IF ( .TRUE..OR.BTEST(debug_level,2) ) THEN
+          IF ( BTEST(debug_level,2) ) THEN
+             IF (par_rank.EQ.0) PRINT *, 'init_DB: after transform:'
              DO i=1,n_var
-                WRITE (*,'("MAXVAL(ABS(u_out(:,",I2,")))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
+                tmp1 = MINVAL(u(:,i)); tmp2 = MAXVAL(u(:,i))
+                CALL parallel_global_sum( REALMINVAL=tmp1 )
+                CALL parallel_global_sum( REALMAXVAL=tmp2 )
+                IF (par_rank.EQ.0) WRITE (*,'("MINMAX(u_out(:,",I2,"))=",2E22.15)') i, tmp1, tmp2
              END DO
           END IF
 !!$       CALL debug_print_u (u, nwlt_local, n_var)
@@ -1398,6 +1416,7 @@ CONTAINS
           CALL init_DB (nwlt_old_local, nwlt_local, nwltj_old, nwltj, new_grid, &
                j_lev_old, j_lev_a, j_mn_l, j_mx_l, max_nxyz, nxyz_a, IC_from_restart_file, &
                SECOND_CALL=.TRUE.)
+          IF ( BTEST(debug_level,2) ) PRINT *, 'init_DB: return after second call completion'
           RETURN
        END IF
        
@@ -1519,6 +1538,7 @@ CONTAINS
 !!$    ! set used in main global variable nwlt_p_ghost
 !!$    ! without printing of output in count_DB
 !!$    IF( BTEST(debug_level,0) ) CALL count_DB( OUTPUT=.FALSE. )
+    IF( BTEST(debug_level,2) ) PRINT *, 'init_DB: finished'
     
   END SUBROUTINE init_DB
   
@@ -1575,7 +1595,10 @@ CONTAINS
        i_p(0) = 1
        DO i=1,dim
           i_p(i) = i_p(i-1)*(1+nxyz(i))
-       END DO 
+       END DO
+       ! coordinates indx_DB()%p()%ixyz <--> nxyz <--> j_lev
+       ! (during creation of indx_DB in indices_DB subroutine)
+
        count = 0
        DO j = 1, j_lev
           DO wlt_type = MIN(j-1,1),2**dim-1
@@ -2079,7 +2102,7 @@ CONTAINS
     INTEGER, POINTER :: nodebuffer_recv(:)
     REAL(pr), POINTER :: valuebuffer_recv(:)
 #ifdef WEIGHTSDEBUG
-    INTEGER, PARAMETER :: DU = 6 !553
+    INTEGER, PARAMETER :: DU = 553
 #endif
 
 #ifdef MULTIPROC

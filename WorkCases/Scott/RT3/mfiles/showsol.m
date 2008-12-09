@@ -9,6 +9,8 @@ close all
 myAt=myAt/(1.0-2.0*mydelp);
 file=strcat(filebase,'.')
 
+spm='s'
+
 local_dir = pwd
 if isunix
     pl = '/'
@@ -56,79 +58,82 @@ else
 end
 
 if ( strcmp(myplot_comp , 'rho') )
-    [u,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num);
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
+min(u_var(:))
+max(u_var(:))
+size(u_var)
 elseif (strcmp(myplot_comp , 'rhou'))    
-     [u,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,'X-Momentum',[j_min,j_max],station_num);
+     [u_var,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'X-Momentum',[j_min,j_max],station_num,spm);
 elseif (strcmp(myplot_comp , 'rhov'))    
-     [u,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,'Y-Momentum',[j_min,j_max],station_num);
+     [u_var,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'Y-Momentum',[j_min,j_max],station_num,spm);
 elseif (strcmp(myplot_comp , 'rhow'))    
-     [u,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,'Z-Momentum',[j_min,j_max],station_num);
+     [u_var,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'Z-Momentum',[j_min,j_max],station_num,spm);
 elseif (strcmp(myplot_comp , 'rhoe'))    
-     [u,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,'E_Total',[j_min,j_max],station_num);  
+     [u_var,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'E_Total',[j_min,j_max],station_num,spm);  
 elseif (strcmp(myplot_comp , 'rhoY'))    
-     [u,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],station_num);  
+     [u_var,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],station_num,spm);  
 elseif (strcmp(myplot_comp , 'P'))    
-     [u,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num);  
+     [u_var,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);  
 elseif (strcmp(myplot_comp , 'T'))    
-     [u,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num);
-      [u2,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num);
-      [u3,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],station_num);
-      u=u./(u2/(1.0-myAt)-u3*(2.0/(1.0-myAt^2)));
+     [u_var,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
+      [u_var2,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
+      [u_var3,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],station_num,spm);
+      u_var=u_var./(u_var2/(1.0-myAt)-u_var3*(2.0/(1.0-myAt^2)));
 elseif (strcmp(myplot_comp , 'u'))    
-     [u,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num);  
-     [u2,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,'X-Momentum',[j_min,j_max],station_num);  
-     u=u2./u;
+     [u_var,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);  
+     [u_var2,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'X-Momentum',[j_min,j_max],station_num,spm);  
+     u_var=u_var2./u_var;
 elseif (strcmp(myplot_comp , 'v'))    
-     [u,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num);  
-     [u2,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,'Y-Momentum',[j_min,j_max],station_num);  
-     u=u2./u;  
+     [u_var,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);  
+     [u_var2,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'Y-Momentum',[j_min,j_max],station_num,spm);  
+     u_var=u_var2./u_var;  
 elseif (strcmp(myplot_comp , 'w'))    
-     [u,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num);  
-     [u2,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,'Z-Momentum',[j_min,j_max],station_num);  
-     u=u2./u;       
+     [u_var,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);  
+     [u_var2,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'Z-Momentum',[j_min,j_max],station_num,spm);  
+     u_var=u_var2./u_var;       
 elseif (strcmp(myplot_comp , 'e'))    
-     [u,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num);  
-     [u2,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,'E_Total',[j_min,j_max],station_num);  
-     u=u2./u;      
+     [u_var,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);  
+     [u_var2,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'E_Total',[j_min,j_max],station_num,spm);  
+     u_var=u_var2./u_var;      
 elseif (strcmp(myplot_comp , 'Y'))   
-     [u,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num);  
-     [u2,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],station_num);  
-     u=u2./u;  
+     [u_var,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);  
+     [u_var2,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],station_num,spm);  
+     u_var=u_var2./u_var;  
  elseif (strcmp(myplot_comp , 'X'))   
-     [u,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num);  
-     [u2,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],station_num);  
-     u=u2./u;      
-     u=1.0./(1.0-(1.0+myAt)./(1.0-myAt)*(1.0-1.0./u));
+     [u_var,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);  
+     [u_var2,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],station_num,spm);  
+     u_var=u_var2./u_var;      
+     u_var=1.0./(1.0-(1.0+myAt)./(1.0-myAt)*(1.0-1.0./u_var));
  elseif (strcmp(myplot_comp , 'KE'))   
-     [u,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num);  
-     [u2,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,'X-Momentum',[j_min,j_max],station_num);  
+     [u_var,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);  
+     [u_var2,x,y,z,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,'X-Momentum',[j_min,j_max],station_num,spm);  
      [v2,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,'Y-Momentum',[j_min,j_max],station_num);  
-     u=(u2./u).^2+(v2./u).^2;      
+      =  inter3d(file,eps,bounds,'Y-Momentum',[j_min,j_max],station_num,spm);  
+     u_var=(u_var2./u_var).^2+(v2./u_var).^2;      
 else
     cd('mfiles')    
     stop
@@ -141,7 +146,7 @@ figure(fignum)
 for j=0:numlines-1
     yind=min(max(round((length(y)-1)/4*j)+1,1),length(y));
     centerline=y(yind)
-    plot(x,u(yind,:),params(j+1,:),'LineWidth',szs(j+1))
+    plot(x,u_var(yind,:),params(j+1,:),'LineWidth',szs(j+1))
     tempstr=strcat('y=',num2str(centerline))
     forleg(1:length(tempstr),j+1)=tempstr;
     title(strcat(myplot_comp,' profile'),'FontSize',18)
@@ -155,14 +160,14 @@ curstr=strcat('plots/',filebase,'_ylines_',myplot_comp,'.fig');
 saveas(gcf,curstr)
 %curstr=strcat('plots/',filebase,'_ylines_',myplot_comp,'.eps');
 %print('-depsc2',curstr)
-curstr=strcat('plots/',filebase,'_ylines_',myplot_comp,'.jpg');
-print('-djpeg',curstr)
+%curstr=strcat('plots/',filebase,'_ylines_',myplot_comp,'.jpg');
+%print('-djpeg',curstr)
 
 figure(fignum+1)
 for j=0:numlines-1
     xind=min(max(round((length(x)-1)/4*j)+1,1),length(x));
     centerline=x(xind)
-    plot(y,u(:,xind),params(j+1,:),'LineWidth',szs(j+1))
+    plot(y,u_var(:,xind),params(j+1,:),'LineWidth',szs(j+1))
     tempstr=strcat('x=',num2str(centerline))
     forleg2(1:length(tempstr),j+1)=tempstr;
     title(strcat(myplot_comp,' profile'),'FontSize',18)
@@ -176,8 +181,8 @@ curstr=strcat('plots/',filebase,'_xlines_',myplot_comp,'.fig');
 saveas(gcf,curstr)
 %curstr=strcat('plots/',filebase,'_xlines_',myplot_comp,'.eps');
 %print('-depsc2',curstr)
-curstr=strcat('plots/',filebase,'_xlines_',myplot_comp,'.jpg');
-print('-djpeg',curstr)
+%curstr=strcat('plots/',filebase,'_xlines_',myplot_comp,'.jpg');
+%print('-djpeg',curstr)
 
 figure(fignum+2)
     
@@ -188,8 +193,8 @@ figure(fignum+2)
     plot_type = 'surf';
   end
   
-  fprintf(1,'size(u) =');
-  disp(size(u));
+  fprintf(1,'size(u_var) =');
+  disp(size(u_var));
   fprintf(1,'nz = %d\n',nz)
   
   if size(bounds,2) == 6
@@ -219,29 +224,33 @@ figure(fignum+2)
     
   if( strcmp(plot_type  , 'surf'))
     if( nz ~= 1 ) % if nz ~=1 we assume dim == 3
-      zmin=min(min(min(u)));
-      zmax=max(max(max(u)));
+      zmin=min(min(min(u_var)));
+      zmax=max(max(max(u_var)));
     else
-      zmin=min(min(u));
-      zmax=max(max(u));
+      zmin=min(min(u_var));
+      zmax=max(max(u_var));
     end
     if( zmin == zmax ) 
       zmin = zmin -1;
       zmax= zmax +1;
     end
-    zmin=min(min(min(u(:,xbeg:xend,:))));
-    zmax=max(max(max(u(:,xbeg:xend,:))));
+    zmin=min(min(min(u_var(:,xbeg:xend,:))));
+    zmax=max(max(max(u_var(:,xbeg:xend,:))));
  
     for zslice = 1:nz
       set(cla,'nextplot','replace')
       clf;
       l1=0.1;b1=0.1;w1=0.75;h1=0.75;
       ax1 = axes('position',[l1,b1,w1,h1]);
-      surface(y,x,u(:,:,zslice)');
+      surface(y,x,u_var(:,:,zslice)');
+%      surface(x,y,u_var(:,:,zslice));
       shading interp;
       view(az,el);
       % for vorticity to look nice use :    vor_pal;
-      %  wmax = max(max(abs(u(:,:,zslice))))
+      %  wmax = max(max(abs(u_var(:,:,zslice))))
+      if zmin==zmax
+        zmin=zmax-1
+      end
       caxis([zmin zmax]);
       %ax2 = axes('position',[l1+w1+0.02,b1+0.02,0.03,h1*0.92]);
       %set(ax2,'fontsize',16);
@@ -274,14 +283,14 @@ figure(fignum+2)
       l1=0.1;b1=0.1;w1=0.75;h1=0.75;
       ax1 = axes('position',[l1,b1,w1,h1]);
       set(ax1,'fontsize',16); 
-      mycontourf(x,y,u(:,:,zslice),100); %was 32 contour levels
+      mycontourf(x,y,u_var(:,:,zslice),100); %was 32 contour levels
       if color_scheme == 1 
 	vor_pal;
-	wmax = max(max(abs(u(:,:,zslice))))
+	wmax = max(max(abs(u_var(:,:,zslice))))
 	wmin = -wmax;
       else
-	wmin = min(min(u(:,:,zslice)))
-	wmax = max(max(u(:,:,zslice)))
+	wmin = min(min(u_var(:,:,zslice)))
+	wmax = max(max(u_var(:,:,zslice)))
       end
       axis([xmin xmax ymin ymax]);
       caxis([wmin wmax]);
@@ -307,7 +316,7 @@ figure(fignum+2)
   elseif(  strcmp(plot_type , 'isosurface'))
     clf;
     % Smooth data
-    ws(:,:,:) = smooth3(u(:,:,:));
+    ws(:,:,:) = smooth3(u_var(:,:,:));
     clear w;
     
     % Set up coordinate grid
@@ -391,7 +400,7 @@ figure(fignum+2)
   elseif(  strcmp(plot_type , 'slice'))
     figure(fignum)
     clf;
-    sliceomatic(u)
+    sliceomatic(u_var)
   else 
     fprintf(1,'Unknown plot_type: %s \n',plot_type);  
     return
@@ -412,11 +421,11 @@ curstr=strcat('plots/',filebase,'_',myplot_comp,'.fig');
 saveas(gcf,curstr)
 %curstr=strcat('plots/',filebase,'_',myplot_comp,'.eps');
 %print('-depsc2',curstr)
-curstr=strcat('plots/',filebase,'_',myplot_comp,'.jpg');
-print('-djpeg',curstr)
+%curstr=strcat('plots/',filebase,'_',myplot_comp,'.jpg');
+%print('-djpeg',curstr)
 close all
 
 disp('minval=')
-disp(min(u(:)))
+disp(min(u_var(:)))
 disp('maxval=')
-disp(max(u(:)))
+disp(max(u_var(:)))

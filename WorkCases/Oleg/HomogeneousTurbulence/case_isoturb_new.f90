@@ -332,14 +332,17 @@ CONTAINS
   !
   !
   SUBROUTINE  user_setup_pde ( VERB ) 
+    USE parallel
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i
-
-    PRINT * ,''
-    PRINT *, '**********************Setting up PDE*****************'
-    PRINT * ,'CASE ISOTURB '
-    PRINT *, '*****************************************************'
+    
+    IF (par_rank.EQ.0) THEN
+       PRINT * ,''
+       PRINT *, '**********************Setting up PDE*****************'
+       PRINT * ,'CASE ISOTURB '
+       PRINT *, '*****************************************************'
+    END IF
 
 
     !------------ setting up default values 
@@ -474,18 +477,19 @@ CONTAINS
     scaleCoeff = 1.0_pr
 
     Umn = 0.0_pr !set up here if mean quantities anre not zero and used in scales or equation
-
-    PRINT *, 'n_integrated = ',n_integrated 
-    PRINT *, 'n_time_levels = ',n_time_levels
-    PRINT *, 'n_var_time_levels = ',n_var_time_levels 
-    PRINT *, 'n_var = ',n_var 
-    PRINT *, 'n_var_exact = ',n_var_exact 
-    PRINT *, '*******************Variable Names*******************'
-    DO i = 1,n_var
-       WRITE (*, u_variable_names_fmt) u_variable_names(i)
-    END DO
-    PRINT *, '****************************************************'
-
+    
+    IF (par_rank.EQ.0) THEN
+       PRINT *, 'n_integrated = ',n_integrated 
+       PRINT *, 'n_time_levels = ',n_time_levels
+       PRINT *, 'n_var_time_levels = ',n_var_time_levels 
+       PRINT *, 'n_var = ',n_var 
+       PRINT *, 'n_var_exact = ',n_var_exact 
+       PRINT *, '*******************Variable Names*******************'
+       DO i = 1,n_var
+          WRITE (*, u_variable_names_fmt) u_variable_names(i)
+       END DO
+       PRINT *, '****************************************************'
+    END IF
 
 
   END SUBROUTINE  user_setup_pde
@@ -666,7 +670,7 @@ CONTAINS
     clip = 1
 
     scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
-    PRINT *, 'scl_p=',scl_p
+    !PRINT *, 'scl_p=',scl_p
     CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
 !    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)  !old without scaling
     u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth+2)
@@ -1115,56 +1119,61 @@ END FUNCTION user_rhs
 !====================================================================
     
     lambda = uprime/duprime
-    IF(resolved_diss_av > 0.0_pr) PRINT *, 'lambda_old=',lambda, ' lambda_new=',SQRT(10.0_pr*nu*KE_av/resolved_diss_av)
+    IF(resolved_diss_av > 0.0_pr.AND.par_rank.EQ.0) PRINT *, 'lambda_old=',lambda, ' lambda_new=',SQRT(10.0_pr*nu*KE_av/resolved_diss_av)
     Ret = uprime * lambda / nu
     t_eddy_turnover = uprime**2/resolved_diss_av
     eta = (nu**3/resolved_diss_av)**0.25_pr
     Cf0= 0.5*resolved_diss_av/KE_av
     frac_SGS_DISS=sgs_diss_av/(resolved_diss_av+sgs_diss_av)
-          
-    WRITE(*,'(" ")')
-    WRITE(*,'("****************** Turbulence Statistics on the Fly *******************")')
-    WRITE(*,'("*  Re_taylor=",E12.5," eta/h=",E12.5,25x," *")') &
+    
+    ! output at processor 0 only
+    IF (par_rank.EQ.0) THEN
+       WRITE(*,'(" ")')
+       WRITE(*,'("****************** Turbulence Statistics on the Fly *******************")')
+       WRITE(*,'("*  Re_taylor=",E12.5," eta/h=",E12.5,25x," *")') &
+            Ret,eta/maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr))
+       WRITE(*,'("*  t_eddy_turnover=",E12.5," t=",E12.5,23x," *")') &
+            t_eddy_turnover,t
+       WRITE(*,'("*  <DISS>=",E12.5," <KE>=",E12.5," <Cf>=",E12.5,12x,"*")') resolved_diss_av, KE_av, Cf0
+       
+       IF(sgsmodel /= 0) THEN
+          IF(resolved_diss_av > 0.0_pr) THEN
+             correction_factor = SQRT((resolved_diss_av+sgs_diss_av)/resolved_diss_av)
+             Ret=Ret/correction_factor
+             eta = eta/SQRT(correction_factor)
+             t_eddy_turnover=t_eddy_turnover/correction_factor**2
+             lambda = lambda/correction_factor
+             duprime = duprime*correction_factor
+             Cf0=Cf0*correction_factor**2
+             WRITE(*,'("***** SGS Corrected Turbulence Statistics on the Fly ****************")')
+             WRITE(*,'("*  Re_taylor=",E12.5," eta/h=",E12.5,25x," *")') &
                   Ret,eta/maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr))
-    WRITE(*,'("*  t_eddy_turnover=",E12.5," t=",E12.5,23x," *")') &
+             WRITE(*,'("*  t_eddy_turnover=",E12.5," t=",E12.5,23x," *")') &
                   t_eddy_turnover,t
-    WRITE(*,'("*  <DISS>=",E12.5," <KE>=",E12.5," <Cf>=",E12.5,12x,"*")') resolved_diss_av, KE_av, Cf0
-
-    IF(sgsmodel /= 0) THEN
-       IF(resolved_diss_av > 0.0_pr) THEN
-          correction_factor = SQRT((resolved_diss_av+sgs_diss_av)/resolved_diss_av)
-          Ret=Ret/correction_factor
-          eta = eta/SQRT(correction_factor)
-          t_eddy_turnover=t_eddy_turnover/correction_factor**2
-          lambda = lambda/correction_factor
-          duprime = duprime*correction_factor
-          Cf0=Cf0*correction_factor**2
-          WRITE(*,'("***** SGS Corrected Turbulence Statistics on the Fly ****************")')
-          WRITE(*,'("*  Re_taylor=",E12.5," eta/h=",E12.5,25x," *")') &
-                     Ret,eta/maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr))
-          WRITE(*,'("*  t_eddy_turnover=",E12.5," t=",E12.5,23x," *")') &
-                        t_eddy_turnover,t
-          WRITE(*,'("*  <DISS_SGS(%)>=",E12.5," <Cf>=",E12.5,12x,"*")') frac_SGS_DISS,Cf0
+             WRITE(*,'("*  <DISS_SGS(%)>=",E12.5," <Cf>=",E12.5,12x,"*")') frac_SGS_DISS,Cf0
+          END IF
        END IF
     END IF
- 
+    
     nwlt_global = nwlt
     CALL parallel_global_sum (INTEGER=nwlt_global)
-
-    OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='old', POSITION='append')
-      IF( startup_flag == 0 ) THEN
-         WRITE(UNIT=UNIT_USER_STATS,ADVANCE='YES', FMT='( a )' ) &
-              '%Time          t_eddy           Nwlt    Nwlt/Nmax     Re_taylor     eta/h         <KE>          <DISS_res>    <DISS_SGS>    fracSGS_DISS  epsilon'
-      END IF
-      IF(resolved_diss_av > 0.0_pr) &
-           WRITE (UNIT_USER_STATS,'(2(es13.6,1x),I10,1x,8(es13.6,1x))') t, t_eddy_turnover, nwlt_global, &
-           REAL(nwlt_global,pr)/PRODUCT(REAL(mxyz(1:dim)*2**(j_mx-1),pr)), Ret, &
-           eta/maxval((xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mx-1),pr)), &
-           KE_av, resolved_diss_av, sgs_diss_av, frac_SGS_DISS, eps 
-    CLOSE (UNIT=UNIT_USER_STATS)
-
-    WRITE(*,'("***********************************************************************")')
-    WRITE(*,'(" ")')
+    
+    ! output at processor 0 only
+    IF (par_rank.EQ.0) THEN
+       OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='old', POSITION='append')
+       IF( startup_flag == 0 ) THEN
+          WRITE(UNIT=UNIT_USER_STATS,ADVANCE='YES', FMT='( a )' ) &
+               '%Time          t_eddy           Nwlt    Nwlt/Nmax     Re_taylor     eta/h         <KE>          <DISS_res>    <DISS_SGS>    fracSGS_DISS  epsilon'
+       END IF
+       IF(resolved_diss_av > 0.0_pr) &
+            WRITE (UNIT_USER_STATS,'(2(es13.6,1x),I10,1x,8(es13.6,1x))') t, t_eddy_turnover, nwlt_global, &
+            REAL(nwlt_global,pr)/PRODUCT(REAL(mxyz(1:dim)*2**(j_mx-1),pr)), Ret, &
+            eta/maxval((xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mx-1),pr)), &
+            KE_av, resolved_diss_av, sgs_diss_av, frac_SGS_DISS, eps 
+       CLOSE (UNIT=UNIT_USER_STATS)
+       WRITE(*,'("***********************************************************************")')
+       WRITE(*,'(" ")')
+    END IF
 
   END SUBROUTINE user_stats
 
@@ -1273,8 +1282,8 @@ END FUNCTION user_rhs
     use_default = .FALSE. 
 
     IF( .NOT. use_default ) THEN
-
-       PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
+       
+       IF (par_rank.EQ.0) PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
        !
        ! ALLOCATE scl_old if it was not done previously in user_scales
        !
@@ -1314,9 +1323,11 @@ END FUNCTION user_rhs
                 CALL parallel_finalize; STOP
              END IF
              
-             WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
-             WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                  ie, scl(ie), scaleCoeff(ie)
+             IF (par_rank.EQ.0) THEN
+                WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
+                WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+                     ie, scl(ie), scaleCoeff(ie)
+             END IF
              
           END IF
        END DO
@@ -1343,10 +1354,14 @@ END FUNCTION user_rhs
              ! temporally filter scl
              IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
              scl = scaleCoeff * scl
-             WRITE (6,'("Scaling on vector(1:dim) magnitude")')
-             WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                  ie, scl(ie), scaleCoeff(ie)
-             WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+
+             IF (par_rank.EQ.0) THEN
+                WRITE (6,'("Scaling on vector(1:dim) magnitude")')
+                WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+                     ie, scl(ie), scaleCoeff(ie)
+                WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+             END IF
+             
           END IF
        END DO
        

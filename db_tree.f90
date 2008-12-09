@@ -58,21 +58,6 @@ MODULE db_tree
   !????????????????????????????
 !!$  LOGICAL :: first_call_of_sig_adapt ! true for the first significant_DB call from adapt_grid
 
-!!$!=========================== TYPE structure for indx_DB ===============================================================
-!!$  TYPE indx_list_DB
-!!$     INTEGER(pointer_pr) :: ixyz
-!!$     INTEGER :: i
-!!$  END TYPE indx_list_DB
-!!$  ! one cell of j_df x FACE x LEVEL x j matrix
-!!$  TYPE indx_type_DB 
-!!$     TYPE ( indx_list_DB ), POINTER :: p(:)
-!!$     INTEGER :: length                           ! used as a counter
-!!$     INTEGER :: real_length                      ! real size of the allocated array p(:)
-!!$     INTEGER :: shift                            ! used for finding coordinates of bounary points in V cycle, when j < j_lev
-!!$  END TYPE indx_type_DB
-!!$  TYPE (indx_type_DB), ALLOCATABLE, DIMENSION(:,:,:,:) :: indx_DB
-!!$                                                          !indx_DB(j_df,wlt_type,face_type,j) j_df level of derivative
-  !==========================================================================================================================
 
   !===================================================================!
   !               PUBLIC FUNCTIONS AND SUBROUTINES                    !  
@@ -529,7 +514,8 @@ CONTAINS
     DO i=1,dim
        i_p_face(i) = i_p_face(i-1)*3
        i_p_wlt(i) = i_p_wlt(i-1)*2
-       i_p(i) = i_p(i-1)*(1+nxyz_DB(i))
+!!$       i_p(i) = i_p(i-1)*(1+nxyz_DB(i))
+       i_p(i) = i_p(i-1)*(1+nxyz(i))
     END DO
 
     !
@@ -1291,14 +1277,14 @@ CONTAINS
     
   END SUBROUTINE zone_wlt_DB
   
-  SUBROUTINE reconstr_check_DB (wlt_fmly, trnsf_type, pos_l, pos_h, proc_l, proc_h, TEST)
+  SUBROUTINE reconstr_check_DB (wlt_fmly, trnsf_type, pos_l, pos_h, proc_l, proc_h) !, TEST)
     USE precision
     USE wlt_vars
     USE db_tree_vars        ! pointer
     USE debug_vars
     USE parallel            ! par_size
     IMPLICIT NONE
-    LOGICAL, INTENT(IN), OPTIONAL :: TEST
+!!$    LOGICAL, INTENT(IN), OPTIONAL :: TEST
     INTEGER, INTENT (IN) :: wlt_fmly, trnsf_type, pos_l, pos_h
     INTEGER, INTENT(IN), OPTIONAL :: proc_l, proc_h              ! for processors [proc_l, proc_h]
     
@@ -1369,7 +1355,7 @@ CONTAINS
                          CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
 
 
-                         IF (PRESENT(TEST)) PRINT *, ' ixyz_DB=', ixyz_DB,'j=',j
+!!$                         IF (PRESENT(TEST)) PRINT *, ' ixyz_DB=', ixyz_DB,'j=',j
 
                          ! Find previous (i_l) and next (i_h) point in each direction
                          !--------- first goes along the lines
@@ -1384,13 +1370,13 @@ CONTAINS
                                ixyz1_DB(:) = (1-prd_DB(:))*ixyz1_DB(:) + prd_DB(:)*MOD(ixyz1_DB(:)+9*nxyz_DB(:),nxyz_DB(:))
                                CALL set_id(ixyz1_DB,j_mx,pos_h,end_list)
                                CALL DB_get_proc_by_coordinates (ixyz1_DB,j_mx, nproc)
-                               IF (PRESENT(TEST).AND.par_rank.NE.nproc) THEN
-                                  CALL DB_test_node (ixyz1_DB,j_mx,c_tmp)
-                                  CALL DB_get_id_by_pointer (c_tmp, id_tmp)
-                                  PRINT *, 'set ',id_tmp,ixyz1_DB, 'to',nproc
-                               ELSE
-                                  IF (PRESENT(TEST)) PRINT *, 'set locally',ixyz1_DB
-                               END IF
+!!$                               IF (PRESENT(TEST).AND.par_rank.NE.nproc) THEN
+!!$                                  CALL DB_test_node (ixyz1_DB,j_mx,c_tmp)
+!!$                                  CALL DB_get_id_by_pointer (c_tmp, id_tmp)
+!!$                                  PRINT *, 'set ',id_tmp,ixyz1_DB, 'to',nproc
+!!$                               ELSE
+!!$                                  IF (PRESENT(TEST)) PRINT *, 'set locally',ixyz1_DB
+!!$                               END IF
                             END DO
                          END DO
                          !--------- then goes in the volume
@@ -1403,13 +1389,13 @@ CONTAINS
                             ixyz1_DB(:) = (1-prd_DB(:))*ixyz1_DB(:) + prd_DB(:)*MOD(ixyz1_DB(:)+9*nxyz_DB(:),nxyz_DB(:))
                             CALL set_id(ixyz1_DB,j_mx,pos_h,end_list)
                             CALL DB_get_proc_by_coordinates (ixyz1_DB,j_mx, nproc)
-                            IF (PRESENT(TEST).AND.par_rank.NE.nproc) THEN
-                               CALL DB_test_node (ixyz1_DB,j_mx,c_tmp)
-                               CALL DB_get_id_by_pointer (c_tmp, id_tmp)
-                               PRINT *, 'set',id_tmp,ixyz1_DB,'to',nproc
-                            ELSE
-                               IF (PRESENT(TEST)) PRINT *, 'set locally',ixyz1_DB
-                            END IF
+!!$                            IF (PRESENT(TEST).AND.par_rank.NE.nproc) THEN
+!!$                               CALL DB_test_node (ixyz1_DB,j_mx,c_tmp)
+!!$                               CALL DB_get_id_by_pointer (c_tmp, id_tmp)
+!!$                               PRINT *, 'set',id_tmp,ixyz1_DB,'to',nproc
+!!$                            ELSE
+!!$                               IF (PRESENT(TEST)) PRINT *, 'set locally',ixyz1_DB
+!!$                            END IF
                          END DO
                       END IF
                       

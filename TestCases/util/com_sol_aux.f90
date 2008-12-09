@@ -51,6 +51,7 @@ CONTAINS
     WRITE (*,'("  -v VALUE          report verbose level (0-default minimum, 1-some, 2-compare orders of wavelets)")')
     WRITE (*,'("  -g                do compare grids (do not - by default)")')
     WRITE (*,'("  -t VALUE          print warning if L1 norm exceeds VALUE")')
+    WRITE (*,'("  -s                compare single files (read the files from all the processors - by default)")')
     WRITE (*,'("variables:")')
     WRITE (*,'("  V1, U1, etc       positions of the variables in the result files to compare, V1 & U1, etc")')
     WRITE (*,'("                    (by defalt - compare all variables in order 1 1 2 2 ...)")')
@@ -60,14 +61,14 @@ CONTAINS
   ! PUBLIC
   !read command line parameters
   SUBROUTINE read_file_type (fn1, fn2, of1, &
-       COMPARE_LOCATIONS, COMPARE_ALL_VARS, verb_level, L1_eps, pair, npairs)
+       COMPARE_LOCATIONS, COMPARE_ALL_VARS, verb_level, L1_eps, pair, npairs, READ_ALL_PARALLEL)
     USE precision
 #ifdef _MSC_VER
     USE DFLIB
 #endif
 
     CHARACTER(LEN=MAXLEN), INTENT(INOUT) :: fn1, fn2, of1
-    LOGICAL, INTENT (INOUT) :: COMPARE_LOCATIONS, COMPARE_ALL_VARS
+    LOGICAL, INTENT (INOUT) :: COMPARE_LOCATIONS, COMPARE_ALL_VARS, READ_ALL_PARALLEL
     INTEGER, INTENT (INOUT) :: verb_level
     REAL(pr), INTENT(INOUT) :: L1_eps
     INTEGER, INTENT(INOUT) :: npairs
@@ -79,6 +80,7 @@ CONTAINS
     ! default values -------
     COMPARE_ALL_VARS = .TRUE.
     COMPARE_LOCATIONS = .FALSE.
+    READ_ALL_PARALLEL = .TRUE..   ! read data from all the processors
     verb_level = 0
     L1_eps = 0.0_pr
     pair(1:2,1:MAX_PAIRS) = 0
@@ -95,6 +97,7 @@ CONTAINS
                   ( tmp(j:j).EQ.'-' ).OR. &                     ! --help
                   ( tmp(j:j).EQ.'?' ) ) CALL usage              ! -?
              IF ( tmp(j:j).EQ.'g' ) COMPARE_LOCATIONS = .TRUE.
+             IF ( tmp(j:j).EQ.'s' ) READ_ALL_PARALLEL = .FALSE.
              IF ( tmp(j:j).EQ.'t' ) THEN
                 i = i + 1
                 CALL getarg( i, tmp )
@@ -157,7 +160,7 @@ CONTAINS
   ! PUBLIC
   ! read two result files, allocate all the variables
   ! for all the comparisons
-  SUBROUTINE read_var ( filename1, filename2, REPORT_FILE, reportverb, n_var_total )
+  SUBROUTINE read_var ( filename1, filename2, REPORT_FILE, reportverb, n_var_total, READ_ALL_PARALLEL )
     USE pde
     USE field
     USE wlt_vars                  ! dim, j_lev, j_mx
@@ -169,15 +172,11 @@ CONTAINS
     INTEGER, INTENT(OUT) :: n_var_total
     CHARACTER*(*), INTENT(IN) :: filename1, filename2, REPORT_FILE
     INTEGER, INTENT(IN) :: reportverb
+    LOGICAL, INTENT(IN) :: READ_ALL_PARALLEL   ! read all the .p0, p1, etc files
     INTEGER :: j, wlt_type, face_type, j_df, nn, length, k, ios
     INTEGER, PARAMETER :: verblevel = 2
     
     REPORT_VERB = reportverb
-    
-!!$    CALL read_solution ( scl, DO_RESTART_FALSE, filename1, DO_READ_ALL_VARS_TRUE )
-!!$    CALL clean_after_read_solution
-!!$    CALL read_solution ( scl, DO_RESTART_FALSE, filename2, DO_READ_ALL_VARS_TRUE )
-!!$    STOP 1
     
     
     ! initialize warning counter
@@ -186,7 +185,14 @@ CONTAINS
     ! read the first file --------------------------------------------------------
     CALL read_solution_dim ( filename1, EXACT=.TRUE., VERBLEVEL=verblevel )
     CALL check_dimension (dim)
-    CALL read_solution ( scl, filename1, DO_READ_ALL_VARS_TRUE, EXACT=.TRUE., APPEND=.FALSE., VERBLEVEL=verblevel )
+    IC_filename = filename1
+!!$    IF (.NOT.READ_ALL_PARALLEL) THEN
+!!$       CALL read_solution ( scl, IC_filename, DO_READ_ALL_VARS_TRUE, EXACT=.TRUE., APPEND=.FALSE., VERBLEVEL=verblevel )
+!!$       CALL read_solution ( scl, filename1, DO_READ_ALL_VARS_TRUE, EXACT=.TRUE., APPEND=.FALSE., VERBLEVEL=verblevel )
+!!$    ELSE
+       CALL read_solution ( scl, IC_filename, DO_READ_ALL_VARS_TRUE, IGNOREINIT = .TRUE., APPEND=.TRUE., VERBLEVEL=verblevel )
+!!$    END IF
+
     nvar1 = SIZE(u_variable_names(:))
     CALL clean_after_read_solution
     
@@ -231,7 +237,13 @@ CONTAINS
     ! read the second file --------------------------------------------------------
     CALL read_solution_dim ( filename2, EXACT=.TRUE., VERBLEVEL=verblevel )
     CALL check_dimension (dim)
-    CALL read_solution ( scl, filename2, DO_READ_ALL_VARS_TRUE, EXACT=.TRUE., APPEND=.FALSE., VERBLEVEL=verblevel )
+!!$    IC_filename = filename2
+!!$    IF (.NOT.READ_ALL_PARALLEL) THEN
+!!$       CALL read_solution ( scl, IC_filename, DO_READ_ALL_VARS_TRUE, EXACT=.TRUE., APPEND=.FALSE., VERBLEVEL=verblevel )
+       CALL read_solution ( scl, filename2, DO_READ_ALL_VARS_TRUE, EXACT=.TRUE., APPEND=.FALSE., VERBLEVEL=verblevel )
+!!$    ELSE
+!!$       CALL read_solution ( scl, IC_filename, DO_READ_ALL_VARS_TRUE, IGNOREINIT = .TRUE., APPEND=.TRUE., VERBLEVEL=verblevel )
+!!$    END IF
     nvar2 = SIZE(u_variable_names(:))
     n_var_total = MAX( nvar1, nvar2 )
     CALL clean_after_read_solution

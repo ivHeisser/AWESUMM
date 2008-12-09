@@ -748,6 +748,13 @@ CONTAINS
     num_4 = n_wlt_fmly_tmp + 1                       ! the arrays are (0:n_wlt_fmly_tmp)
     CALL RES_READ( it_2, n_prdct_resfile, num_4 )
     CALL RES_READ( it_2, n_updt_resfile, num_4 )
+    IF ( par_size.GT.1 .AND. ANY( n_updt_resfile(0:n_wlt_fmly).NE.0) ) &
+         CALL error ( &
+         'ERROR: restart from .res file with N_update>0 on several processors.', &
+         '       Instead, try setting N_update to zero in input parameter file, then', &
+         '       restart on a single processor (it will read your .res file and save it).', &
+         '       The saved file has N_update=0 and can be used for a multiprocessor run.')
+    
     IF (do_part_read.EQ.0) THEN                      ! Only if the whole .res file is read:
        IF (do_exact.OR.do_ignoreinit) THEN
           n_prdct = n_prdct_resfile                            !   Set equal to prevent
@@ -861,7 +868,7 @@ CONTAINS
     IF( IC_restart .AND. ANY(mxyz_tmp(1:dim).NE.mxyz(1:dim)) ) THEN
        PRINT *, 'Mxyz from input file  :' ,mxyz
        PRINT *, 'Mxyz from restart file:' ,mxyz_tmp
-       CALL error ('ERROR: pure restart with different Mxyz')
+       CALL error ('ERROR: pure restart with different Mxyz.')
     END IF
     
     
@@ -870,10 +877,11 @@ CONTAINS
     ! j_mn(from input file) <= j_mn_read but to support this we need to change init_lines_db().
     !   
     IF( IC_restart .AND. ( j_mn /= j_mn_read .OR. j_mx /= j_mx_read) )THEN
-       PRINT *, 'ERROR: pure restart with j_mn or j_mx different from restart file.'
        PRINT *, 'j_mn, j_mx from input file:' ,j_mn, j_mx
        PRINT *, 'j_mn, j_mx from restart file:' ,j_mn_read, j_mx_read
-       CALL error ('Use restart as IC instead: set IC_from_file=T and IC_restart=F')
+       CALL error ( &
+            'ERROR: pure restart with j_mn or j_mx different from restart file.', &
+            '       Use restart as IC instead: set IC_from_file=T and IC_restart=F')
     END IF
     
     
@@ -981,7 +989,7 @@ CONTAINS
     ELSE
        ! restart as IC
        CALL allocate_u( OLDSIZE=nwlt-nwlt_tmp, NEWSIZE=nwlt, NVAR=len_uvars, UTMP=UTMP, UOLD=UOLD, ISFIRST=isfirst )
-       IF ( (len_uvars .GT. card_n_var_save).AND.(verb.GE.1) ) THEN
+       IF ( (len_uvars .GT. card_n_var_save).AND.(verb.GE.1).AND.par_rank.EQ.0 ) THEN
           PRINT *,'WARNING: possible error. Number of requested variables (',len_uvars,')'
           PRINT *,'is greater then number of variables saved in this data file (',card_n_var_save,')'
        END IF
@@ -2933,15 +2941,18 @@ CONTAINS
   !--------------------------------------------------------------------------------------------
   ! PRIVATE
   ! terminate the program with an optional  message
-  SUBROUTINE error ( msg )
+  SUBROUTINE error ( msg, msg1, msg2, msg3 )
     USE parallel
-    CHARACTER (LEN=*), INTENT(IN), OPTIONAL :: msg
+    CHARACTER (LEN=*), INTENT(IN), OPTIONAL :: msg, msg1, msg2, msg3
     
-    IF (PRESENT(msg)) WRITE (*,'(A)') TRIM(msg)
-    WRITE (*,'("terminating ...")')
-#ifdef MULTIPROC
+    IF (par_rank.EQ.0) THEN
+       IF (PRESENT(msg)) WRITE (*,'(A)') TRIM(msg)
+       IF (PRESENT(msg1)) WRITE (*,'(A)') TRIM(msg1)
+       IF (PRESENT(msg2)) WRITE (*,'(A)') TRIM(msg2)
+       IF (PRESENT(msg3)) WRITE (*,'(A)') TRIM(msg3)
+       WRITE (*,'("terminating ...")')
+    END IF
     CALL parallel_finalize
-#endif
     STOP 1
     
   END SUBROUTINE error

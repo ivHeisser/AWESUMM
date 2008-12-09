@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'mytest4.'
+file_gen = 'mattest_work.'
 dimension = 2		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
 IC_restart_station  = 1            #  ICrestart_station, after restart the next station number to use
@@ -40,7 +40,7 @@ j_mn_init = 1             	#  J_mn_init force J_mn == J_INIT while adapting to I
 j_lev_init = 3           	#  starts adapting IC by having all the points on this level of resolution
 j_IC = 3            	#  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 1          	#  J_MN
-J_MX = 6            	#  J_MX
+J_MX = 5            	#  J_MX
 J_FILT = 20            	#  J_FILT
 
 M_vector = 80,8,8	#  Mx, etc
@@ -50,9 +50,11 @@ uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
-N_predict = 2             	#  N_predict
-N_update = 0             	#  N_update
-N_diff = 2             		#  N_diff
+N_predict = 2           #  N_predict
+N_predict_low_order = 1 # 1 N_predict_low_order
+N_update = 0           	#  N_update
+N_update_low_order = 0  # 0 N_update_low_order
+N_diff = 2              #  N_diff
 
 IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
 ADJ_type = 0,0,0	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
@@ -63,11 +65,11 @@ time_integration_method = 2 # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 
 t_begin = 0.0000e+00   	#  tbeg  
 t_end = 1.00000e+02 	#  tend  
-dt = 1.0000000e-04 	    #  dt
+dt = 1.0000000e-03 	    #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-02	#  dtwrite 1.0000000e-02 
-t_adapt = 0.000000e-00  #0.0    # when t > t_adapt use an adaptive time step if possible
+t_adapt = 1.000000e+10  #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 1.0000000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
@@ -166,7 +168,7 @@ domain_split = 1,0,0  # flag to allow domain splitting in the given directions (
 
 
 ########## MY ADDITIONAL PARAMETERS ##########
-Re = 250.0000000e+00      #  Re: Reynolds Number
+Re = 1.0000000e+02      #  Re: Reynolds Number
 Pra = 1.0000000e+00       #  Pra: Prandtl Number
 Sc = 1.0000000e+00        #  Sc: Schmidt Number
 Fr = 1.0000000e+01        #  Fr: Froude Number
@@ -176,21 +178,21 @@ gamm = 1.5000000e+00, 1.5000000e+00  #gamm: specific heat ratio for each pure fl
 
 Nspec = 2      # Nsp: number of species
 GRAV = T       # GRAV: T to include body force terms, F to ingore them
-BCver = 0      # BCver: 0=Dirichlet, 1=Simple, 2=0thOrder, 3=1stOrder, 4=1stOrderRHSrho, 5=PrevTimeStep, 6=PrevTimeStepRHSrho
+BCver = 0      # BCver: 0=Dirichlet, 1=Simple, 2=0thOrder, 3=1stOrder, 4=1stOrderRHSrho, 5=PrevTimeStep, 6=PrevTimeStepRHSrho, 7=1stOrderNotrho, 8=PrevNotrho, 9=AllPrev, 10=PurePrev
 
 #********** FOR IC ***********
 Tconst = 1.0000000e+00         # Tconst: constant value for Temperature
 peakchange = 1.0000000e-02     # peakchange: offset from 0 and 1 for double delta PDF of f
 ks = 1.00000e-00, 1.00000e-00  # ks: y&z-direction perturbation wavenumber
-Amp_in = 5.00000e-02           # Amp_in: initial amplitude for sine wave
+Amp_in = 0.0 #5.00000e-02           # Amp_in: initial amplitude for sine wave
 
 icerfdelta = 1.00000e-01       # icerfdelta: delta to be used in IC inside DERF
 ictanhdelta = 1.00000e-01      # ictanhdelta: delta to be used in IC inside TANH
 compdelta = T                  # compdelta: T to calculate delta to get ptsacross, F to use input delta
-ptsacross = 16                 # ptsacross: number of points across interface
+ptsacross = 32                 # ptsacross: number of points across interface
 j_ptsacross = 100              # j_ptsacross: level used for computing delta
 threshforpts = 1.00000e-03     # threshforpts: treshold to tell whether a point counts
-limitj_pts = 1                 # limitj_pts: 0 to use input, 1 to use MIN(inp,j_mx-1), 2 to use MIN(inp,j_mx), 3 to use MIN(inp,j_lev_init), 4 to use MIN(inp,j_lev)
+limitj_pts = 2                 # limitj_pts: 0 to use input, 1 to use MIN(inp,j_mx-1), 2 to use MIN(inp,j_mx), 3 to use MIN(inp,j_lev_init), 4 to use MIN(inp,j_lev)
 
 alphcoef = 4.000000e-00        # alphcoef: alph=alphcoef/kmax
 Dfac = 1.00000e-01             # Dfac: fraction to apply to diffusion dt in IC
@@ -198,7 +200,7 @@ mytol = 1.000000e-08           # mytol: tolerance used in my PDEs solved with Li
 newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver
 
 methpdic = 2                     # methpdic: meth for taking IC pressure derivative, 0=central,1=back,2=forward 
-methpd = 2                       # methpd: meth for taking pressure derivative in time, 0=central,1=back,2=forward
+methpd = 0                       # methpd: meth for taking pressure derivative in time, 0=central,1=back,2=forward
 mykry = 50                     # mykry: kry for gmres in IC
 mylen = 50                     # mylen: len for gmres in IC
 lnpend = 1                       # lnpend: number iterations for ln(p)
@@ -214,14 +216,14 @@ doicdiff = F      # doicdiff: T to diffuse IC, F to use ERF or TANH
 diffalldir = F    # diffalldir: T to diffuse IC in all directions, F to do just in x
 useerf = T        # useerf: T to use ERF to smooth IC, F to use TANH
 pflat = F         # pflat: T to use p0 flat with density moved, F to allow pressure shift
-hydropic = T      # hydropic: T to use elliptic solver -my_hydropress- to solve dp/dz=-rho*g IC
+hydropic = F      # hydropic: T to use elliptic solver -my_hydropress- to solve dp/dz=-rho*g IC
 hydroln = F       # hydroln: T solve for ln[p] in elliptic solver -my_hydropress-
 findpwall = T     # findpwall: T do hydropessln (dlnp/dz) first to find pwall, then do hydropess (dp/dz)
 shiftp = T        # shiftp: T to shift p
 useLins = T       # useLins: T do use Linsolve, F to use gmres
 
 perturbIC = F         # perturbIC: T to apply perturbation fields
-zerovelIC = T         # zerovelIC: T to impose zero velocity, F to use flat interface
+zerovelIC = F         # zerovelIC: T to impose zero velocity, F to use flat interface
 pertuseX = T          # pertpuseX: T to use X distribution to smooth perturbation for IC
 pertstepic = F        # pertstepic: T to use step interface for IC perturbation, F to smooth
 pertdoicdiff = F      # pertdoicdiff: T to diffuse IC perturbation, F to use ERF or TANH

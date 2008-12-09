@@ -254,7 +254,7 @@ CONTAINS
   SUBROUTINE tree_allocate_level( j, num, opt_flag )
     ! allocate level of the tree
     INTEGER, INTENT(IN) :: j, &         ! level to allocate
-         num                            ! number of nodes in index_DB at that level
+         num                            ! number of nodes in indx_DB at that level
     LOGICAL, INTENT(IN) :: opt_flag     ! .TRUE. for j .NE. j_mn
     TYPE(group_of_nodes_of_one_level), POINTER :: tree_
     INTEGER :: old_total_arr_len, requested
@@ -471,7 +471,7 @@ CONTAINS
     !===================================================
     CALL tree_allocate( j_mn, j_lev, Nwlt_lev(j_lev,1) )  ! initial tree allocation
     
-    ! build AMR tree from index_DB
+    ! build AMR tree from indx_DB
     ! allocate space for j_mn (regular grid)
     lnwlt(j_mn) = PRODUCT(mxyz(1:dim)*2**(j_mn-1)+ONE(1:dim)-prd(1:dim))
     CALL tree_allocate_level( j_mn, lnwlt(j_mn), OPTIMIZE_NO ) ! allocate space for j_mn level
