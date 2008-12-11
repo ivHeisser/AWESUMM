@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'shallow_water_2d_dg.'
+file_gen = 'shallow_water_2d_dg_h.'
 dimension = 2		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
 IC_restart_station  = 0            #  ICrestart_station, after restart the next station number to use
@@ -39,8 +39,8 @@ coord_max = 0.75, 0.5, 0.0	#  XMAX, YMAX, ZMAX, etc
 coord_zone_min = -0.65e+00, -5e+00		# XMINzone, etc
 coord_zone_max =  0.65e+00,  5e+00		# XMAXzone, etc
 
-eps_init = 1.0000000e-2  	#  EPS used to adapt initial grid  
-eps_run  = 1.0000000e-2  	#  EPS used in run  
+eps_init = 1.0000000e-3  	#  EPS used to adapt initial grid  
+eps_run  = 1.0000000e-3  	#  EPS used in run  
 eps_adapt_steps =  2            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 eps_expl = 2.0000000e-3         	# eps_expl - threshold sed for explicit filtering
 
@@ -50,9 +50,9 @@ scaleCoeff = 1 1 1 1 1 1 1 1
 
 M_vector = 12,8		#  Mx, etc
 j_mn_init = 3             	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 6            	#  starts adapting IC by having all the points on this level of resolution
+j_lev_init = 5            	#  starts adapting IC by having all the points on this level of resolution
 J_MN = 3             	#  J_MN
-J_MX = 6          	#  J_MX
+J_MX = 5          	#  J_MX
 j_IC = 20             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_FILT = 20            	#  J_FILT
 periodic = 0,0		#  prd(:) (0/1) 0: non-periodic; 1: periodic
@@ -78,10 +78,10 @@ time_integration_method = 2 # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 
 t_begin = 0.0000e+00   	#  tbeg  
 t_end = 1.00000e+02 	#  tend  
-dt = 1.0000000e-04 	    #  dt
+dt = 1.0000000e-03 	    #  dt
 dtmax = 5.0000000e-04 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-03 	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e-02 	#  dtwrite 1.0000000e-02 
 t_adapt = 0.0e+3      # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 0.5000000e+00 	#  cflmax
@@ -123,7 +123,7 @@ wlog = T              	#  wlog
 
 SGS_model = 0             	#  SGS model, 0=none, 1- fixed parameter Smagorinski
 
-Re    = 0.3600000e+02    #  Re: Reynolds Number
+Re    = 1.0000000e+02    #  Re: Reynolds Number
 Fr    = 0.1111111e+00    #  Fr: Froude Number
 Af    = 4.0000000e-03    #  Af: amplitude of double-gyre forcing
 alpha = 0.100000e-00    #  1/R0: Rossby Number
@@ -131,8 +131,8 @@ beta  = 0.3000000e-00    #  beta: coefficient of vertical stratification of rota
 
 
 # Hyperbolic solver variables
-hypermodel = 0		# hypermodel: flag to turn on hyperbolic module
-eps_low = 1.00000e-03	# eps_low: lower bound error threshold
+hypermodel = 1		# hypermodel: flag to turn on hyperbolic module
+eps_low = 1.00000e-04	# eps_low: lower bound error threshold
 eps_high = 1.0000e-02	# eps_high: upper bound error threshold
 hyper_mode = 1  	# hyper_mode: 0 for non-conservative, 1 for conservative
 min_wall_type = 1,1,0	#  XMIN, YMIN, ZMIN - 1:reflecting wall, 0: evolutionary
