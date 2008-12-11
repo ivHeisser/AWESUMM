@@ -1,6 +1,6 @@
 %function out = showme3D(fileName, figType, plotType, varName, time)
 function showme3DNEW(proc, file, iter)
-     disp('I AM WORKING!!!!!!!!!!!!!!!!!')
+
 
 % close all
 local_dir = pwd;
@@ -156,8 +156,8 @@ title('Adaptive Grid', 'fontsize', 16, 'fontweight', 'b')
 xlabel('x', 'fontsize', 14, 'fontweight', 'b')
 ylabel('y', 'fontsize', 14, 'fontweight', 'b')
 
-
-%saveas(gcf, 'CASE4.eps')
+name=['ImageFiles/', file, num2str(iter), '.fig']
+saveas(gcf, name)
 %print -depsc CASE4
 
 
