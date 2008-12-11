@@ -332,7 +332,7 @@ CONTAINS
     !if Neuman BC are used, need to call 
     CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
 
-    DO ie = 1, ne_local
+    DO ie = 2, ne_local
        shift = nlocal*(ie-1)
        !--Go through all Boundary points that are specified
        i_p_face(0) = 1
@@ -388,7 +388,7 @@ CONTAINS
     !if Neuman BC are used, need to call 
     CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 10)
 
-    DO ie = 1, ne_local
+    DO ie = 2, ne_local
        shift = nlocal*(ie-1)
        !--Go through all Boundary points that are specified
        i_p_face(0) = 1
@@ -441,7 +441,7 @@ CONTAINS
 
     !BC for both 2D and 3D cases
 
-    DO ie = 1, ne_local
+    DO ie = 2, ne_local
        shift = nlocal*(ie-1)
        !--Go through all Boundary points that are specified
        i_p_face(0) = 1
@@ -1096,7 +1096,7 @@ CONTAINS
           scl_old = 0.0_pr
        END IF
        
-       floor = 1.0e-10_pr
+       floor = 1.0e-12_pr
        scl   = 1.0_pr
        scl_mean = 0.0_pr
        scl_mean(1) = 1.0_pr
