@@ -684,7 +684,7 @@ u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
     REAL (pr), DIMENSION (ng,2*dim)     :: V   
      
    !Calculate du/dx for w initial condition
-   CALL c_diff_fast(u_integrated(:,2), du, d2u, j_lev, ng, HIGH_ORDER, 10, 1, 1, 1) 
+   CALL c_diff_fast(u_integrated(:,2), du(1,:,:), d2u, j_lev, ng, HIGH_ORDER, 10, 1, 1, 1) 
 
    !Initial guess for w and p before integration        
    V(:,ie_pressure) = (u_integrated(:, 1) - x(:, dim))/Fr**2    !p(:)
@@ -761,7 +761,7 @@ u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
   
     
     !  du/dx is calculated for initial guess for w before vertical integration
-    CALL c_diff_fast(u_prev(:,2), du_prev, d2u, j_lev, ng, meth, 10, 1, 1, 1)
+    CALL c_diff_fast(u_prev(:,2), du_prev(1,:,:), d2u, j_lev, ng, meth, 10, 1, 1, 1)
 
     ! Get all _prev variables  
     V_prev(:,ie_pressure) = (u_prev(:, 1) - x(:, dim))/Fr**2   !0.0_pr    !(u_prev(:, 1)-x(:, 2))/Fr**2.0_pr
@@ -774,7 +774,7 @@ u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
     CALL c_diff_fast(V_prev(:,1:dim-1), du_prev, d2u, j_lev, ng, meth, 10, dim-1, 1, dim-1)  !du_prev/dx1 and dv_prev/dxi calculated
     
     !Calculate du/dx for initial guess of w before vertical integration
-    CALL c_diff_fast(u(:,2), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
+    CALL c_diff_fast(u(:,2), du(1,:,:), d2u, j_lev, ng, meth, 10, 1, 1, 1)
 
     ! Get all perturbation (') variables
     V(:,ie_pressure) = u(:, 1)/Fr**2   ! 0.0_pr    !u(:, 1)/Fr**2.0_pr
@@ -840,7 +840,7 @@ u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
     REAL (pr), DIMENSION (ng,dim)     :: V_prev
 
     !Calculate du/dx to use in initial guess for w in vertical integration
-    CALL c_diff_fast(u_prev_timestep(ng+1:ng+ng), du_prev_timestep, du_dummy, j_lev, ng, meth, 10, 1, 1, 1)
+    CALL c_diff_fast(u_prev_timestep(ng+1:ng+ng), du_prev_timestep(1,:,:), du_dummy, j_lev, ng, meth, 10, 1, 1, 1)
 
     V_prev(:,ie_pressure) = (u_prev_timestep(1:ng) - x(:, dim))/Fr**2    !0.0_pr   !(u_prev_timestep(1:ng)-x(:, 2))/Fr**2.0_pr
     V_prev(:,ie_W) = -du_prev_timestep(1, :, 1)*(x(:, 2)+1.0_pr)   !0.0_pr
