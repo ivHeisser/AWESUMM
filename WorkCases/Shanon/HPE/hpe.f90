@@ -29,9 +29,9 @@ MODULE user_case
   INTEGER :: n_var_eta ! start of level set function in u array (Must exist)
   INTEGER, ALLOCATABLE, DIMENSION (:) :: n_var_U ! start of velecities in the array u (Must exist)
   INTEGER :: n_var_pressure  ! start of pressure in u array  (Must exist)
-!  INTEGER :: n_var_Msk ! mask, of fluid (1) and gas (0)
+  INTEGER :: n_var_mask    !Brinkman penalization mask
 
-  REAL(pr) :: Re, Fr, Re_gh, del_fd, A_LH, nu_ratio, visconoff
+  REAL(pr) :: Re, Fr, A_LH, nu_ratio, visconoff, amp_wind, delta_pen
   INTEGER, PARAMETER :: ie_pressure = 1, ie_W = 2, ne_vertical = 2
 CONTAINS
 
@@ -71,7 +71,7 @@ CONTAINS
 
     n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
 
-    n_var_additional = 2 !--1 pressure & vertical velocity & mask at one time level & mask
+    n_var_additional = 3 !--1 pressure & vertical velocity & mask at one time level & mask
 
     n_var_exact = 0 !--No exact solution 
 
@@ -84,7 +84,7 @@ CONTAINS
 
     n_var_U(dim) = n_integrated + ie_W
     n_var_pressure  = n_integrated + ie_pressure !pressure
-!    n_var_Msk       = n_integrated + n_var_additional ! mask
+    n_var_mask = n_var_pressure + 1  !BP mask
     
     n_var = n_var_time_levels + n_var_additional !--Total number of variables
 
@@ -108,7 +108,7 @@ CONTAINS
     IF( dim >= 3 ) WRITE (u_variable_names(3), u_variable_names_fmt)               'V    '
     WRITE (u_variable_names(n_var_pressure), u_variable_names_fmt)                 'P    '
     IF( size(n_var_U) == dim) WRITE (u_variable_names(n_var_U(dim)), u_variable_names_fmt)'W    '
- !   IF( n_var_Msk /= 0 ) WRITE (u_variable_names(n_var_Msk), u_variable_names_fmt) 'mask '
+    WRITE (u_variable_names(n_var_mask), u_variable_names_fmt) 'Mask'
 
     !
     ! setup logical variable mapping arrays
@@ -124,16 +124,14 @@ CONTAINS
 
     !eventually adapt to mdl variables    n_var_adapt(1:dim+2,1) = .TRUE. !--After first time step adapt on  velocity and Ilm and Imm
 
-    n_var_adapt(2:n_var,0) = .TRUE. !--After first time step adapt on  velocity
-    n_var_adapt(2:n_var,1) = .TRUE. !--After first time step adapt on  velocity
+    n_var_adapt(2:4,0) = .TRUE. !--After first time step adapt on  velocity
+    n_var_adapt(2:4,1) = .TRUE. !--After first time step adapt on  velocity
 !    n_var_adapt(n_var_pressure,0) = .TRUE. !--After first time step adapt on  velocity
-    n_var_adapt(n_var_U(dim),0) = .TRUE. !--After first time step adapt on  velocity
+!    n_var_adapt(n_var_U(dim),0) = .TRUE. !--After first time step adapt on  velocity
 !    n_var_adapt(n_var_pressure,1) = .TRUE. !--After first time step adapt on  velocity
-    n_var_adapt(n_var_U(dim),1) = .TRUE. !--After first time step adapt on  velocity
+!    n_var_adapt(n_var_U(dim),1) = .TRUE. !--After first time step adapt on  velocity
 
 !    n_var_adapt(n_var_pressure,1) = .TRUE. !--After first time step adapt on  velocity
-!    n_var_adapt(n_var_Msk,0) = .FALSE. !--After first time step adapt on  velocity
- !   n_var_adapt(n_var_Msk,1) = .FALSE. !--After first time step adapt on  velocity
 
     !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
     n_var_interpolate(1:n_var, 0) = .TRUE.
@@ -146,8 +144,6 @@ CONTAINS
     n_var_interpolate(1:n_var_U(dim),1) = .TRUE. 
     
     !Variables that need to be interpoleted to new adapted grid at each time step
-!    n_var_interpolate(1:n_var_Msk,0) = .FALSE. 
-!    n_var_interpolate(1:n_var_Msk,1) = .FALSE. 
 
     ! setup which components we have an exact solution for
 
@@ -190,9 +186,6 @@ CONTAINS
 
     ALLOCATE ( scaleCoeff(1:n_var), Umn(1:n_var) )
     scaleCoeff = 1.0_pr
-!!$    scaleCoeff(n_var_Msk) = MAX(1.e-2_pr,eps)/eps ! make relative eps for the mask to be 0.1
-!!$    PRINT *, 'scaleCoeff=',scaleCoeff
-!!$    PAUSE
 
 
     Umn = 0.0_pr !set up here if mean quantities anre not zero and used in scales or equation
@@ -224,15 +217,15 @@ CONTAINS
 
   call input_real ('Fr',Fr,'stop', ' Fr: Froude number')
 
-  call input_real ('Re_gh',Re_gh,'stop', ' Re_gh: ghost Reynolds number')
-
-  call input_real ('del_fd',del_fd,'stop', ' del_fd: thickness of fading function')
-
-  call input_real ('A_LH',A_LH,'stop', ' A_LH: Ratio of horizontal length scale to depth scale')
+  call input_real ('A_LH',A_LH,'stop', ' A_LH: Ratio of horizontal to depth length scales (and velocity scales)')
 
   call input_real ('nu_ratio',nu_ratio,'stop', ' nu_ratio: Ratio of vertical to horizontal viscosities')
 
   call input_real ('visconoff',visconoff,'stop', ' visconoff: Turns viscosity on/off')
+
+  call input_real ('amp_wind',amp_wind,'stop', ' amp_wind: Amplitude of wind forcing')
+
+  call input_real ('delta_pen',delta_pen,'stop', ' delta_pen: delta parameter for penalization')
 
   END SUBROUTINE  user_read_input
 
@@ -687,147 +680,64 @@ u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
 
     INTEGER :: ie, ie1, shift, i
     INTEGER, PARAMETER :: meth=1
-    REAL (pr), DIMENSION (dim+1,ng,dim) :: du, d2u
-    REAL (pr), DIMENSION (dim-1,ng,dim-1) :: du_2, d2u_2
-    REAL (pr), DIMENSION (ng,dim+2)     :: V
-    REAL (pr), DIMENSION (ng,dim-1)     :: V_eta     
-    REAL (pr), DIMENSION (ng)     :: F_eta
-    REAL (pr), DIMENSION (ng,ne) :: u_test !1D version of integrated variables without BC 
-    REAL (pr), DIMENSION (ng) :: G 
-!    REAL (pr) :: c_speed
-
-!u_test = 0.0_pr
-!u_test(:, 1) = COS(2.0_pr*PI*x(:, 1))
-!u_test(:, 2) = COS(2.0_pr*PI*x(:, 1))*SIN(2.0_pr*PI*x(:, 2))
-
-   !just for testing:
- !  c_speed = 10.0_pr 
-   G = 1.0_pr
-!   WHERE(u_integrated(:,n_var_eta) <= 0.0_pr)
-!      Msk = 1.0_pr
-!   ELSEWHERE
-!      Msk = 0.0_pr
-!   ENDWHERE
-!   Msk = 1.0_pr
-   !Solving df/dz=0
-
-   F_eta =u_integrated(:, n_var_eta)
-
-!   CALL vert_integ_eta (F_eta, nwlt, ne, n_var_eta, HIGH_ORDER)
-
-!Calculate du/dx for w initial condition
-   CALL c_diff_fast(u_integrated(:,2), du, d2u, j_lev, ng, HIGH_ORDER, 10, 1, 1, 1) 
-   
+    REAL (pr), DIMENSION (2*dim-1,ng,dim) :: du, d2u
+    REAL (pr), DIMENSION (ng,2*dim)     :: V   
      
-   V(:,ie_pressure) = p(:)
-   V(:,ie_W) =0.0_pr    ! -du(1, :, 1)*(x(:, 2)+1.0_pr)
-!PRINT *, 'whatis u', MINVAL(ABS(u_integrated(:, 2))), MAXVAL(ABS(u_integrated(:, 2)))
-!PAUSE
-!PRINT *, 'SIZE of V(:, 1:ne_vertical)', SIZE(V(:, 1:ne_vertical))
-!PAUSE
+   !Calculate du/dx for w initial condition
+   CALL c_diff_fast(u_integrated(:,2), du, d2u, j_lev, ng, HIGH_ORDER, 10, 1, 1, 1) 
 
-!V_eta(:, 1) = COS(2.0_pr*PI*x(:, 1))-x(:, 2)
-!V_eta(:, 2) = -SIN(2.0_pr*PI*x(:, 1))*(COS(2.0_pr*PI*x(:, 2))-1.0_pr)
+   !Initial guess for w and p before integration        
+   V(:,ie_pressure) = (u_integrated(:, 1) - x(:, dim))/Fr**2    !p(:)
+   V(:,ie_W) =  -du(1, :, 1)*(x(:, dim)+1.0_pr)    !0.0_pr
 
-!V(:, 1) = 0.0_pr   !V_eta(:, 1)
-!V(:, 2) = 0.0_pr    !V_eta(:, 2)
+   !Solves dp/dz=-1/fr^2 and dw/dz=-du/dx
+   !CALL vert_integ (u_integrated, V(:,1:ne_vertical), nwlt, ne, ne_vertical, HIGH_ORDER, 1) 
 
-   CALL vert_integ (u_integrated, V(:,1:ne_vertical), nwlt, ne, ne_vertical, HIGH_ORDER, 1)  !last parameter is 0 for homogeneous   !REMOVE 3
-!   PRINT *,'fake vertical integration'
-!   PAUSE
-!   CALL vert_integ (u_test, V(:,1:ne_vertical), nwlt, ne, ne_vertical, HIGH_ORDER, 1)  !last parameter is 0 for homogeneous
-
-!PRINT *, MAXVAL(ABS(V_eta(:, 1) - V(:, 1))), x(MAXLOC(ABS(V_eta(:, 1) - V(:, 1))), 1), x(MAXLOC(ABS(V_eta(:, 1) - V(:, 1))),2)
-!PRINT *, MAXVAL(ABS((V(:, 2)) - V_eta(:, 2))), x(MAXLOC(ABS((V(:, 2))- V_eta(:, 2))),  1), x(MAXLOC(ABS((V(:, 2)) - V_eta(:, 2))), 2)
-
-!PRINT *, ABS(V_eta(:, 1) - V(:, 1))
-!PRINT *, ABS((V(:, 2))- V_eta(:, 2))
-
-
-
-!PAUSE
-
-
-!PRINT *, 'V(:, 1)', MINVAL(ABS(V(:, 1)))
-!PRINT *, 'V(:, 2)', MINVAL(ABS(V(:, 2)))
-
-
-   V(:,dim+1) = V(:,ie_pressure) !+ F_eta/Fr**2    ! !Pressure
-
-
-!write(999) u_integrated(:,1)
-!write(998) x(:,1)
-!STOP
-!PRINT *, 'w after vert_integ', MINVAL(ABS(V(:, ie_W)))
-!PRINT *, 'p after vert_integ', MINVAL(ABS(V(:, dim+1)))
-!PRINT *, V(:, ie_W)
-!PAUSE
-
-
-   V(:,dim+2) = V(:,ie_W)             ! W velocity component
-   V(:,1:dim) = u_integrated(:,1:dim) ! eta and 1-(dim-1) velocity components
-
-   CALL c_diff_fast(V(:,1:dim+1), du, d2u, j_lev, ng, HIGH_ORDER, 11, dim+1, 1, dim+1) !derivatives are calculated even for SGS terms   
-
-   V(:,1:dim-1) = V(:,2:dim) ! 1-(dim-1) velocity components
-   V(:,dim) = V(:,dim+2)     ! dim - velocity component
-
-   DO ie=1,dim-1
-      V_eta(:, ie)=F_eta*u_integrated(:,ie+1)
+   V(:,2*dim-1) = V(:,ie_pressure)      ! p
+   V(:,2*dim) = V(:,ie_W)             ! w
+   V(:,1:dim-1) = u_integrated(:,2:dim) ! u and v
+   DO ie = 1, (dim-1)
+     V(:,dim+(ie-1)) = u_integrated(:, 1)*u_integrated(:, ie+1)   ! eta*u and eta*v
    END DO
 
-   CALL c_diff_fast(V_eta, du_2, d2u_2, j_lev, ng, HIGH_ORDER, 10, dim-1, 1, dim-1) !derivatives are calculated even for SGS terms     
+   CALL c_diff_fast(V(:,1:2*dim-1), du, d2u, j_lev, ng, HIGH_ORDER, 11, 2*dim-1, 1, 2*dim-1) !derivatives are calculated for u, v, eta*u, eta*v, and p
 
-   !--Form right hand side of Navier-Stokes equations
+   V(:,1:dim-1) = V(:,1:dim-1) ! u and v
+   V(:,dim) = V(:,2*dim)     ! w
+ 
+   !--Form right hand side of equations
 
    user_rhs = 0.0_pr
 
-    !eta evolution equation 
+   !eta evolution equation 
 
-    DO ie = 1,(dim-1)
-       user_rhs(1:ng) = user_rhs(1:ng) - du_2(ie, :, ie)    !  add -d(eta ui)/dxi    REMOVE
-    END DO
+   DO ie = 1,(dim-1)
+      user_rhs(1:ng) = user_rhs(1:ng) - du(dim+(ie-1), :, ie)    !  - d(eta ui)/dxi 
+   END DO
     
-    user_rhs(1:ng)=user_rhs(1:ng)+V(:, dim)   ! add w 
-!PRINT *,'check to see if it cancels',MINVAL(ABS(-V(:, dim)-du_2(1, :, 1))), MAXVAL(ABS(-V(:, dim)-du_2(1, :, 1)))
-!PRINT *,'w',MINVAL(ABS(V(:, dim))), MAXVAL(ABS(V(:, dim)))
-!PRINT *,'detau/dx',MINVAL(ABS(-du_2(1, :, 1))), MAXVAL(ABS(-du_2(1, :, 1)))
+   user_rhs(1:ng) = user_rhs(1:ng) + V(:, dim) ! + w      
+  
+   !xi-momentum equations
 
+   DO ie = 1, (dim-1)
+      shift=(ie)*ng
+      user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - du(2*dim-1, :, ie)       !  - dp/dxj
+      DO ie1 = 1,dim  
+         user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - V(:,ie1)*du(ie,:,ie1)     !  - ui*duj/dxi
 
-!PAUSE
+         IF (ie1 .lt. dim) THEN
+           user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + (visconoff/Re)*d2u(ie, :,ie1)   ! + (1/Re)*d2uj/dxi2 (only in x and y)
+         ELSE
+           user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + (visconoff/Re)*(A_LH**2)*(nu_ratio)*d2u(ie, :, ie1)    ! + (1/Re)*A^2*(nuv/nuh)*d2uj/dz2
+         ENDIF
+         
+      END DO
+   END DO
 
-    DO ie = 1, (dim-1)
-       shift=(ie)*ng
-       DO ie1 = 1,dim  ! REMOVE
-          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - V(:,ie1)*du(ie+1,:,ie1) 
-!PRINT *, 'convection terms', ie1, MINVAL(ABS(V(:,ie1)*du(ie+1,:,ie1))), MAXVAL(ABS(V(:,ie1)*du(ie+1,:,ie1)))
-       END DO
-!PAUSE
-    END DO
-    !adding pressure gradient starting from 2nd equation for u
-    DO ie = 1, dim-1 
-       shift=ie*ng 
-       user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - du(dim+1,:,ie) 
-!PRINT *, 'dP/dx', MINVAL(( du(dim+1,:,ie))), MAXVAL(( du(dim+1,:,ie)))
-!PAUSE
-    END DO
-!!!!!!!!!!!!!CHANGE VISCOUS TERMS LATER TO BE GENERAL IN DIMENSIONS
-    DO ie = 1, (dim-1) !no diffusion in eta for now
-       shift=(ie)*ng
-       user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)+(visconoff/Re)*(d2u(ie+1, :, 1)+(A_LH**2)*(nu_ratio)*d2u(ie+1, :, 2))!+ SUM(d2u(ie+1,:,:),2)/Re   
-!PRINT *, '(1/Re)d2u/dx2',MINVAL(((1.0_pr/Re)*d2u(ie+1, :, 1))), MAXVAL(((1.0_pr/Re)*d2u(ie+1, :, 1)))
-!PRINT *, '(1/Re)(A^2)d2u/dz2', MINVAL(((1.0_pr/Re)*(A_LH**2)*d2u(ie+1, :, 2))), MAXVAL(((1.0_pr/Re)*(A_LH**2)*d2u(ie+1, :, 2)))
-!PAUSE
-    END DO
+   !FORCING
+!    user_rhs(ng+1:ng+ng) = user_rhs(ng+1:ng+ng) + amp_wind*COS(2.0_pr*x(:, 1))*EXP(-8.0_pr*x(:, dim)**2)   ! + amp_wind*cos(2pix)*exp(-a*z^2), Wind forcing term, added to x-momentum
 
-    IF(sgsmodel /= 0) CALL SGS_rhs (user_rhs, u_integrated, du, d2u)
-
-!PRINT *, 'user_rhs_eta', MINVAL(ABS(user_rhs(1:ng))), MAXVAL(ABS(user_rhs(1:ng)))
-!PRINT *, 'user_rhs_u', MINVAL(ABS(user_rhs(1+ng:ng+ng))), MAXVAL(ABS(user_rhs(1+ng:ng+ng)))
-!PAUSE
-
-!PRINT *, 'user_rhs', MINVAL(ABS(user_rhs(1:ng))), MAXVAL(ABS(user_rhs(1:ng)))
-!PAUSE
+   IF(sgsmodel /= 0) CALL SGS_rhs (user_rhs, u_integrated, du, d2u)
 
   END FUNCTION user_rhs
 
@@ -844,114 +754,72 @@ u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
     REAL (pr), DIMENSION (n) :: user_Drhs
 
     INTEGER :: ie, ie1, shift
-    REAL (pr), DIMENSION (dim+1,ng,dim) :: du, d2u, du_prev
-    REAL (pr), DIMENSION (dim-1,ng,dim-1) :: du_2, d2u_2
-    REAL (pr), DIMENSION (ng,dim+2)     :: V, V_prev
-    REAL (pr), DIMENSION (ng,dim-1)     :: V_eta
-    REAL (pr), DIMENSION (ng) :: G
-!    REAL (pr) :: c_speed
+    REAL (pr), DIMENSION (2*dim-1,ng,dim) :: du, d2u
+    REAL (pr), DIMENSION (dim-1,ng,dim) :: du_prev
+    REAL (pr), DIMENSION (ng,dim)     :: V_prev
+    REAL (pr), DIMENSION (ng,2*dim)     :: V
+  
     
-!   c_speed = 10.0_pr 
-
-   !just for testing:
-
-    G = 1.0_pr
-!    WHERE(u_prev(:,n_var_eta) <= 0.0_pr)
-!       Msk = 1.0_pr
-!    ELSEWHERE
-!       Msk = 0.0_pr
-!    ENDWHERE
-!    Msk = 1.0_pr
-    
-
-!    CALL vert_integ_eta (u_prev(:, n_var_eta), nwlt, ne, n_var_eta, HIGH_ORDER)
-
-!  du/dx is calculated for initial guess for w before vertical integration
+    !  du/dx is calculated for initial guess for w before vertical integration
     CALL c_diff_fast(u_prev(:,2), du_prev, d2u, j_lev, ng, meth, 10, 1, 1, 1)
 
-    !calculation at previous time step  
-    V_prev(:,ie_pressure) = 0.0_pr    !(u_prev(:, 1)-x(:, 2))/Fr**2.0_pr
-    V_prev(:,ie_W) = 0.0_pr   !-du_prev(1, :, 1)*(x(:, 2)+1.0_pr)
-!u_prev(:, n_var_U(1))   !0.0_pr
-    CALL vert_integ (u_prev, V_prev(:,1:ne_vertical), nwlt, ne, ne_vertical, HIGH_ORDER, 1)
-    V_prev(:,dim+1) = V_prev(:,ie_pressure)!+ u_prev(:, n_var_eta)/Fr**2      ! pressures
-    V_prev(:,dim+2) = V_prev(:,ie_W)             ! W velocity component
-    V_prev(:,1:dim) = u_prev(:,1:dim) ! eta and 1-(dim-1) velocity components
+    ! Get all _prev variables  
+    V_prev(:,ie_pressure) = (u_prev(:, 1) - x(:, dim))/Fr**2   !0.0_pr    !(u_prev(:, 1)-x(:, 2))/Fr**2.0_pr
+    V_prev(:,ie_W) = -du_prev(1, :, 1)*(x(:, 2)+1.0_pr)   !0.0_pr
+
+    !CALL vert_integ (u_prev, V_prev(:,1:ne_vertical), nwlt, ne, ne_vertical, HIGH_ORDER, 1)
+    V_prev(:,dim) = V_prev(:,ie_W)             ! w
+    V_prev(:,1:dim-1) = u_prev(:,2:dim)            ! u and v 
     
-    CALL c_diff_fast(V_prev(:,1:dim+1), du_prev, d2u, j_lev, ng, meth, 10, dim+1, 1, dim+1) !derivatives are calculated even for SGS terms
-    V_prev(:,1:dim-1) = V_prev(:,2:dim) ! 1-(dim-1) velocity components
-    V_prev(:,dim) = V_prev(:,dim+2)     ! dim - velocity component
-
-!    CALL vert_integ_eta (u(:, n_var_eta), nwlt, ne, n_var_eta, HIGH_ORDER)
-
-!Calculate du/dx for initial guess of w before vertical integration
+    CALL c_diff_fast(V_prev(:,1:dim-1), du_prev, d2u, j_lev, ng, meth, 10, dim-1, 1, dim-1)  !du_prev/dx1 and dv_prev/dxi calculated
+    
+    !Calculate du/dx for initial guess of w before vertical integration
     CALL c_diff_fast(u(:,2), du, d2u, j_lev, ng, meth, 10, 1, 1, 1)
 
-    !calculation of preturbation
-    V(:,ie_pressure) = 0.0_pr    !u(:, 1)/Fr**2.0_pr
-    V(:,ie_W)  = 0.0_pr   !-du(1, :, 1)*(x(:, 2)+1.0_pr)
+    ! Get all perturbation (') variables
+    V(:,ie_pressure) = u(:, 1)/Fr**2   ! 0.0_pr    !u(:, 1)/Fr**2.0_pr
+    V(:,ie_W)  = -du(1, :, 1)*(x(:, 2)+1.0_pr)   !0.0_pr
 
-
-!open(999, file='stuff1' status='unknown', form='unformatted')
-!write(999) u(:,2)
-!close(999)
-!open(998, file='stuff2', status='unknown', form='unformatted')
-!write(998) x(:,1)
-!close(998)
-!PRINT *, 'u', MAXVAL(ABS(u))
-
-    CALL vert_integ (u, V(:,1:ne_vertical), nwlt, ne, ne_vertical, HIGH_ORDER, 0)
-    V(:,dim+1) = V(:,ie_pressure) !+ u(:, n_var_eta)/Fr**2 ! pressures
-
-    V(:,dim+2) = V(:,ie_W)             ! W velocity component
-    V(:,1:dim) = u(:,1:dim) ! eta and 1-(dim-1) velocity components
-    
-    CALL c_diff_fast(V(:,1:dim+1), du, d2u, j_lev, ng, meth, 11, dim+1, 1, dim+1) !derivatives are calculated even for SGS terms
-    V(:,1:dim-1) = V(:,2:dim) ! 1-(dim-1) velocity components
-    V(:,dim) = V(:,dim+2)     ! dim - velocity component
-    
-    DO ie=1,(dim-1)
-       V_eta(:, ie)= (-u(:, 1)*u_prev(:, ie) - u_prev(:,1)*u(:,ie))
+    !CALL vert_integ (u, V(:,1:ne_vertical), nwlt, ne, ne_vertical, HIGH_ORDER, 0)    !last parameter is zero to make homogeneous for p eq.
+    V(:,2*dim-1) = V(:,ie_pressure) ! p'
+    V(:,2*dim) = V(:,ie_W)             ! w'
+    V(:,1:dim-1) = u(:,2:dim) ! u' and v'
+    DO ie = 1, (dim-1)
+      V(:,dim+(ie-1)) = u_prev(:, 1)*u(:, ie+1) + u_prev(:, ie+1)*u(:, 1)     ! eta_prev*ui' + ui_prev*eta'
     END DO
+    
+    CALL c_diff_fast(V(:,1:2*dim-1), du, d2u, j_lev, ng, meth, 11, 2*dim-1, 1, 2*dim-1) !derivatives are calculated for perturbation terms
+    V(:,dim) = V(:,2*dim)     ! move w
 
-    CALL c_diff_fast(V_eta, du_2, d2u_2, j_lev, ng, HIGH_ORDER, 10, dim-1, 1, dim-1) !derivatives are calculated even for SGS terms     
-
-
-    !--Form right hand side of Navier-Stokes equations
+    !--Form D-right hand side of HPE
     
     user_Drhs = 0.0_pr
     
-    DO ie1 = 1,(dim-1)
-       user_Drhs(1:ng) = du_2(ie1, :, ie1)    !REMOVE
+    ! eta evolution equation
+
+    DO ie = 1,(dim-1)
+       user_Drhs(1:ng) = - du(dim+(ie-1), :, ie)      ! - d/dxi(eta_prev*ui' + ui_prev*eta')
     END DO
 
-    user_Drhs(1:ng) = user_Drhs(1:ng)+ V(:,dim)
+    user_Drhs(1:ng) = user_Drhs(1:ng)+ V(:,2*dim)  ! + w'
+
+    ! xi momentum equations
 
     DO ie = 1, (dim-1)
        shift=(ie)*ng
-       DO ie1 = 1,dim   ! REMOVE
-          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - V(:,ie1)*du_prev(ie+1,:,ie1) & ! u_j' dU_i/dx_j 
-                                                                    - V_prev(:,ie1)*du(ie+1,:,ie1)
-
+       user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - du(2*dim-1,:,ie)    ! - dp/dxi
+       DO ie1 = 1,dim  
+          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - V(:,ie1)*du_prev(ie,:,ie1) & ! - uj' dui_prev/dxj 
+                                                                    - V_prev(:,ie1)*du(ie,:,ie1)   ! - uj_prev dui'/dxj
+          IF (ie1 .lt. dim) THEN
+            user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + (visconoff/Re)*d2u(ie, :,ie1)   ! + (1/Re)*d2uj'/dxi2 (only in x and y)
+          ELSE
+            user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + (visconoff/Re)*(A_LH**2)*(nu_ratio)*d2u(ie, :, ie1)    ! + (1/Re)*A^2*(nuv/nuh)*d2uj'/dz2
+          END IF
       END DO
    END DO
-!PRINT *, 'PRESSURE-Drhs', MAXVAL(ABS(du(3, :, 1)))
-!PAUSE
-   !adding pressure gradient starting from 2nd equation for u
-   DO ie = 1, dim-1 
-      shift=ie*ng 
-      user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - du(dim+1,:,ie) 
-   END DO
-   DO ie = 1, (dim-1) !no diffusion in eta for now
-      shift=(ie)*ng
-      user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + (visconoff/Re)*(d2u(ie+1, :, 1) + (A_LH**2)*(nu_ratio)*d2u(ie+1, :, dim))    ! + SUM(d2u(ie+1,:,:),2)/Re 
-   END DO
-   
-   IF(sgsmodel /= 0) CALL SGS_Drhs (user_Drhs, u, u_prev, du, d2u, meth)
 
-!PRINT *, 'user_Drhs_eta', MINVAL(ABS(user_Drhs(1:ng))), MAXVAL(ABS(user_Drhs(1:ng)))
-!PRINT *, 'user_Drhs_u', MINVAL(ABS(user_Drhs(1+ng:ng+ng))), MAXVAL(ABS(user_Drhs(1+ng:ng+ng)))
-!PAUSE
+   IF(sgsmodel /= 0) CALL SGS_Drhs (user_Drhs, u, u_prev, du, d2u, meth)
 
  END FUNCTION user_Drhs
 
@@ -967,82 +835,54 @@ u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
 
     INTEGER :: ie, ie1, shift,shiftIlm,shiftImm
     REAL (pr), DIMENSION (ng,dim) :: du, d2u
-    REAL (pr), DIMENSION (dim+1,ng,dim) :: du_prev_timestep
-    REAL (pr), DIMENSION (dim+1,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
-    REAL (pr), DIMENSION (ng,dim+2)     :: V_prev
+    REAL (pr), DIMENSION (dim-1,ng,dim) :: du_prev_timestep
+    REAL (pr), DIMENSION (dim-1,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
+    REAL (pr), DIMENSION (ng,dim)     :: V_prev
 
-    REAL (pr), DIMENSION (ng) :: G
-    REAL (pr) :: c_speed
-    
+    !Calculate du/dx to use in initial guess for w in vertical integration
+    CALL c_diff_fast(u_prev_timestep(ng+1:ng+ng), du_prev_timestep, du_dummy, j_lev, ng, meth, 10, 1, 1, 1)
 
+    V_prev(:,ie_pressure) = (u_prev_timestep(1:ng) - x(:, dim))/Fr**2    !0.0_pr   !(u_prev_timestep(1:ng)-x(:, 2))/Fr**2.0_pr
+    V_prev(:,ie_W) = -du_prev_timestep(1, :, 1)*(x(:, 2)+1.0_pr)   !0.0_pr
 
-
-   c_speed = 1.0_pr 
-
-   G = 1.0_pr
-   shift = (n_var_eta-1)*ng
-!   WHERE( u_prev_timestep(shift+1:shift+ng) <= 0.0_pr)
-!      Msk = 1.0_pr
-!   ELSEWHERE
-!      Msk = 0.0_pr
-!   ENDWHERE
-!   Msk = 1.0_pr
-
-!   CALL vert_integ_eta (u_prev_timestep(1:ng), nwlt, ne, n_var_eta, HIGH_ORDER)
-
-!Calculate du/dx to use in initial guess for w in vertical integration
-   CALL c_diff_fast(u_prev_timestep(ng+1:ng+ng), du_prev_timestep, du_dummy, j_lev, ng, meth, 10, 1, 1, 1)
-
-   V_prev(:,ie_pressure) = 0.0_pr   !(u_prev_timestep(1:ng)-x(:, 2))/Fr**2.0_pr
-   V_prev(:,ie_W) = 0.0_pr   !-du_prev_timestep(1, :, 1)*(x(:, 2)+1.0_pr)   !u_prev_timestep(1+ng:+2*ng)  !0.0_pr
-
-   CALL vert_integ (u_prev_timestep(1:ne*ng), V_prev(:,1:ne_vertical), ng, ne, ne_vertical, HIGH_ORDER, 1)
-   V_prev(:,dim+1) = V_prev(:,ie_pressure)!+u_prev_timestep(1:ng)/Fr**2    ! pressures
-   V_prev(:,dim+2) = V_prev(:,ie_W)             ! W velocity component
+    !CALL vert_integ (u_prev_timestep(1:ne*ng), V_prev(:,1:ne_vertical), ng, ne, ne_vertical, HIGH_ORDER, 1)
+    V_prev(:,dim) = V_prev(:,ie_W)    ! w
 
 
-   DO ie = 1, dim
-      shift=(ie-1)*ng
-      V_prev(:,ie) = u_prev_timestep(shift+1:shift+ng)
-   END DO
-   CALL c_diff_fast(V_prev(:,1:dim+1), du_prev_timestep, du_dummy, j_lev, ng, meth, 10, dim+1, 1, dim+1)
-   V_prev(:,1:dim-1) = V_prev(:,2:dim) ! 1-(dim-1) velocity components
-   V_prev(:,dim) = V_prev(:,dim+2)     ! dim - velocity component
+    DO ie = 1, (dim-1)
+       shift=(ie)*ng
+       V_prev(:,ie) = u_prev_timestep(shift+1:shift+ng)  ! u and v
+    END DO
 
+    CALL c_diff_fast(V_prev(:,1:dim-1), du_prev_timestep, du_dummy, j_lev, ng, meth, 10, dim-1, 1, dim-1)
 
-
-    !
-    ! does not rely on u so we can call it once here
-    !
     CALL c_diff_diag(du, d2u, j_lev, ng, meth, meth, 11)
 
-    !--Form right hand side of Navier--Stokes equations
+    !--Form D-right hand side diag of HPE
     user_Drhs_diag = 0.0_pr
 
-    DO ie1 = 1,(dim-1)
-       user_Drhs_diag(1:ng) = -du(:,ie1)*V_prev(:,ie1)  !REMOVE
-    END DO
+    ! eta evoluation equation    
 
-!Change for general dim
-    DO ie = 1,(dim)  ! REMOVE
-       shift=(1)*ng
-       user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - V_prev(:,ie)*du(:,ie)         !REMOVE
+    DO ie = 1,(dim-1)
+       user_Drhs_diag(1:ng) = - du(:,ie)*V_prev(:,ie)  ! - ui_prev*w_xi
     END DO
+    
+    ! xi momentum equation 
 
-    DO ie = 1, (dim-1) ! only convective term in 1-(dim-1) equaions
-       shift=ie*ng 
-       user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie+1,:,ie)  !REMOVE
-    END DO
-    DO ie = 1, (dim-1) !no diffusion in eta for now
+    DO ie = 1,(dim-1)
        shift=(ie)*ng
-       user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) + (visconoff/Re)*(d2u(:, 1) + (A_LH**2)*(nu_ratio)*d2u(:,dim))  ! + SUM(d2u(:,:),2)/Re 
+       DO ie1 = 1, dim
+         user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - V_prev(:,ie1)*du(:,ie1)         ! - ui_prev*w_xi
+         IF (ie1 .lt. dim) THEN
+           user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) + (visconoff/Re)*d2u(:,ie1)   ! + (1/Re)*dw_xi^2 (only in x and y)
+         ELSE
+           user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) + (visconoff/Re)*(A_LH**2)*(nu_ratio)*d2u(:, ie1)    ! + (1/Re)*A^2*(nuv/nuh)*w_z^2
+         END IF
+       END DO
+       user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie,:,ie)         ! - dui_prev/dxi
     END DO
 
     IF(sgsmodel /= 0) CALL SGS_Drhs_diag (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
-
-!PRINT *, 'user_Drhs_diag_eta', MINVAL(ABS(user_Drhs_diag(1:ng))), MAXVAL(ABS(user_Drhs_diag(1:ng)))
-!PRINT *, 'user_Drhs_diat_u', MINVAL(ABS(user_Drhs_diag(1+ng:ng+ng))), MAXVAL(ABS(user_Drhs_diag(1+ng:ng+ng)))
-!PAUSE
 
   END FUNCTION user_Drhs_diag
 
@@ -1053,7 +893,8 @@ u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
     REAL (pr), DIMENSION (nlocal) :: user_chi
     !--Defines mask for sphere (3d) or cylinder (2d)
 
-    user_chi = 0.0_pr !0.5_pr*(1.0_pr+SIGN(1.0_pr, R_obst**2-SUM(x**2,DIM=2)))
+    user_chi = (1.0_pr + tanh((x(:, 2) - (0.05_pr*cos(2.0_pr*pi*x(:, 1)) - 0.95_pr))/delta_pen))/2.0_pr
+       !0.0_pr !0.5_pr*(1.0_pr+SIGN(1.0_pr, R_obst**2-SUM(x**2,DIM=2)))
 
   END FUNCTION user_chi
 
@@ -1152,31 +993,24 @@ lift = 0.0_pr
     IF(NOT(init_status)) THEN
        init_status=.TRUE.
 !Check to see if c=1
-       u(:, n_var_pressure) = 0.001_pr*COS(2*PI*x(:, 1))
+       u(:, n_var_pressure) = (u(:, 1) - x(:, dim))/Fr**2  !0.001_pr*COS(2*PI*x(:, 1))
        u(:, n_var_U(dim)) = 0.001_pr*2*PI*(1+x(:, dim))*SIN(2*PI*x(:, 1))
 !       u(:,n_var_pressure) = 0.0_pr !u(:, n_var_eta)/Fr**2
 !       u(:,n_var_U(dim)) =  0.0_pr    !u(:, n_var_U(1))    !0.0_pr
     END IF
-!    WHERE(u(:,n_var_eta) <= 0.0_pr)
-!       u(:,n_var_Msk) = 1.0_pr
-!    ELSEWHERE
-!       u(:,n_var_Msk) = 0.0_pr
-!    ENDWHERE
-!    u(:, n_var_Msk) = 1.0_pr
 
 
-    CALL vert_integ (u(:,1:n_integrated), u(:,n_integrated+1:n_integrated+ne_vertical), nwlt, n_integrated, ne_vertical, HIGH_ORDER, 1)
+    !CALL vert_integ (u(:,1:n_integrated), u(:,n_integrated+1:n_integrated+ne_vertical), nwlt, n_integrated, ne_vertical, HIGH_ORDER, 1)
 
- 
+    ! Normalize eta, deta/dz=0
 
-  CALL vert_integ_eta (u(:, n_var_eta), nwlt, ne, n_var_eta, HIGH_ORDER)
+    CALL vert_integ_eta (u(:, n_var_eta), nwlt, ne, n_var_eta, HIGH_ORDER)
+  
+    !  Eta analytic solution
+!    u(:, n_var_eta) = 0.001_pr*cos(-2.0_pr*PI*x(:, 1) + (((2.0_pr*PI)**2)*t/Re)*SQRT((Re/(2.0_pr*PI*Fr))**2 - 1/4))*EXP(-((2.0_pr*PI)**2)*t/(2.0_pr*Re))
 
-!  PRINT *, 'IT is ok'
+    u(:, n_var_mask) = user_chi(nwlt, t_local)
 
- ! CALL c_diff_fast (u(:, n_var_eta), du, d2u,j_lev , ng, 1, 10, 1, 1, 1)
-
- ! PRINT *, MAXVAL(ABS(du(1, :, 2)))
- ! PAUSE
     PRINT *, 'user_additional_vars is done running'
 
   END SUBROUTINE user_additional_vars
@@ -1212,6 +1046,7 @@ lift = 0.0_pr
     LOGICAL , INTENT (IN) :: l_n_var_adapt(ne_local)
     INTEGER , INTENT (IN) :: l_n_var_adapt_index(1:ne_local)
     REAL (pr), DIMENSION (1:ne_local), INTENT (INOUT) :: scl
+    REAL (pr), DIMENSION (1:ne_local):: mean
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
     REAL (pr) :: floor, tmp
     INTEGER :: ie, ie_index
@@ -1239,15 +1074,18 @@ lift = 0.0_pr
        !
        ! Calculate scl per component
        !
+      !Scale_Meth=2
+      mean = 0.0_pr
+      IF (.TRUE.) THEN
        DO ie=1,ne_local
           IF(l_n_var_adapt(ie)) THEN
              ie_index = l_n_var_adapt_index(ie)
              IF( Scale_Meth == 1 ) THEN ! Use Linf scale
-                scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie_index) ) )
+                mean(ie)= 0.5_pr* ( MAXVAL ( u_loc(1:nlocal,ie_index)) - MINVAL ( u_loc(1:nlocal, ie_index)) )
              ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
-                scl(ie)= SQRT ( SUM( (u_loc(1:nlocal,ie_index)**2) )/nlocal  )
+                mean(ie)= SUM( (u_loc(1:nlocal,ie_index)**2) )/nlocal  
              ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
-                scl(ie)= SQRT ( SUM( (u_loc(1:nlocal,ie_index)**2)*dA )/ sumdA  )
+                mean(ie)= SUM( (u_loc(1:nlocal,ie_index)**2)*dA )/ sumdA  
              ELSE
                 PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
                 PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
@@ -1257,25 +1095,52 @@ lift = 0.0_pr
              
              WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
              WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                  ie, scl(ie), scaleCoeff(ie)
-             
+                  ie, scl(ie), scaleCoeff(ie)             
           END IF
        END DO
+      END IF
+       DO ie=1,ne_local
+          IF(l_n_var_adapt(ie)) THEN
+             ie_index = l_n_var_adapt_index(ie)
+             IF( Scale_Meth == 1 ) THEN ! Use Linf scale
+                scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie_index) - mean(ie) ) )
+             ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
+                scl(ie)= SQRT ( SUM( ((u_loc(1:nlocal,ie_index)-mean(ie))**2) )/nlocal  )
+             ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
+                scl(ie)= SQRT ( SUM( ((u_loc(1:nlocal,ie_index)-mean(ie))**2)*dA )/ sumdA  )
+             ELSE
+                PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
+                PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
+                PRINT *, 'Exiting ...'
+                stop
+             END IF
+             
+             WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
+             WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+                  ie, scl(ie), scaleCoeff(ie)             
+          END IF
+       END DO
+PRINT *, 'check scl here', scl, 'something', l_n_var_adapt
+!PAUSE
        !
+      IF (.FALSE.) THEN
        ! take appropriate vector norm over scl(1:dim)
        IF( Scale_Meth == 1 ) THEN ! Use Linf scale
-          tmp = MAXVAL(scl(2:dim)) !this is statistically equivalent to velocity vector length
-          scl(2:dim) = tmp
+          tmp = MAXVAL(scl(n_var_U(1:dim))) !this is statistically equivalent to velocity vector length
+          scl(n_var_U(1:dim)) = tmp
        ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
-          tmp = SQRT(SUM( scl(2:dim)**2 ) ) !now velocity vector length, rather than individual component
-          scl(2:dim) = tmp
+          tmp = SQRT(SUM( scl(n_var_U(1:dim))**2 ) ) !now velocity vector length, rather than individual component
+          scl(n_var_U(1:dim)) = tmp
        ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
-          tmp = SQRT(SUM( scl(2:dim)**2 ) ) !now velocity vector length, rather than individual component
-          scl(2:dim) = tmp
+          tmp = SQRT(SUM( scl(n_var_U(1:dim))**2 )) !now velocity vector length, rather than individual component
+          scl(n_var_U(1:dim)) = tmp
        END IF
-       scl(n_var_U(dim)) = tmp
+      END IF
+!PRINT *,'check scl indices', scl(n_var_U(1:dim)), n_var_U(1:dim)
+!STOP
+!       scl(n_var_U(dim)) = tmp
 !       scl(2:dim) = 1.0_pr
-!PRINT *, 'SCL = ', scl, 'Scale_meth', Scale_Meth
+PRINT *, 'SCL = ', scl, 'Scale_meth', Scale_Meth
 !PAUSE
        !
        ! Print out new scl
@@ -1297,7 +1162,8 @@ lift = 0.0_pr
        
        scl_old = scl !save scl for this time step
        startup_init = .FALSE.
-       !PRINT *,'TEST scl_old ', scl_old
+!       PRINT *,'TEST scl_old ', scl_old
+!       PAUSE
     END IF ! use default
     
   END SUBROUTINE user_scales
@@ -1361,29 +1227,16 @@ lift = 0.0_pr
     INTEGER, INTENT (IN) :: meth_order, nlocal, ne_local, ne_vert, type_h
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: u_local
     REAL (pr), DIMENSION (nlocal,ne_vert), INTENT(INOUT) :: u_vert
- !   REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: u_mask
     REAL (pr), DIMENSION (nlocal,ne_vert) :: f_local
     REAL (pr), DIMENSION(ne_vert) :: scl_u_local
     INTEGER, DIMENSION(ne_vert) :: clip
-!PRINT *, 'size of u_vert', SIZE(u_vert)
-!PAUSE
+
     f_local = rhs_vert_integ (u_local(:,1:dim), nlocal, dim, ne_vert, meth_order, type_h)
 
     clip = 0
     scl_u_local = MAXVAL(scl_global(n_integrated+1:n_integrated+ne_vert)) !scale of pressure increment based on dynamic pressure
 
     CALL Linsolve (u_vert, f_local, tol2, nlocal, ne_vert, clip, L_vert_integ, L_vert_integ_diag, SCL=scl_u_local(1)) !new with scaling 
-
-!   CALL gmres (j_lev, 100, nlocal, ne_local, HIGH_ORDER, clip, u_local(:,1), f_local(:,1), L_vert_integ, L_vert_integ_diag)
-!	CALL BiCGSTAB (j_lev, nlocal, ne_local, 100, HIGH_ORDER, clip, tol_gmres, u_local(:,1), f_local(:,1), L_vert_integ, L_vert_integ_diag, SCL=scl_u_local(1))
-!PRINT *, 'params:',ne_vert, clip, 'tol2=', tol2, scl_u_local
-!PRINT *, 'u_local in vert_integ-w', MINVAL(ABS(u_vert(:, 1))), MAXVAL(ABS(u_vert(:, 1)))
-!PRINT *, 'u_local in vert_integ-p', MINVAL(ABS(u_vert(:, 2))), MAXVAL(ABS(u_vert(:, 2)))
-!PRINT *, 'f_local in vert_integ-w', MINVAL(ABS(f_local(:, 1))), MAXVAL(ABS(f_local(:, 1)))
-!PRINT *, 'f_local in vert_integ-p', MINVAL(ABS(f_local(:, 2))), MAXVAL(ABS(f_local(:, 2)))
-
-!PAUSE
- 
 
   END SUBROUTINE vert_integ
 
@@ -1497,7 +1350,6 @@ lift = 0.0_pr
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth_order, nlocal, ne_local, ne_vert, type_h
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: u_local
-!    REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: u_mask
     REAL (pr), DIMENSION (nlocal,ne_vert) :: rhs_vert_integ
     REAL (pr), DIMENSION (dim-1, nlocal, dim) :: du, d2u
 
@@ -1528,14 +1380,12 @@ lift = 0.0_pr
              rhs_vert_integ(:,ie) = -1.0_pr/Fr**2
           ELSE 
              rhs_vert_integ(:,ie) = 0.0_pr
-          ENDIF
-       ENDIF
+          END IF
+       END IF
        IF(ie == ie_W) THEN
           rhs_vert_integ(:,ie) = 0.0_pr
           DO i = 1, (dim-1)
              rhs_vert_integ(:,ie) = rhs_vert_integ(:,ie) - du(i,:,i)
-!PRINT *, 'du/dx is non zero?', MINVAL(ABS(du(i, :, i)))
-!PAUSE
           END DO
        END IF
        !--Boundary points
@@ -1550,17 +1400,7 @@ lift = 0.0_pr
              IF(nloc > 0 ) THEN ! ANY dimension
                 IF( face(dim) == 1 .AND. ie == ie_pressure ) THEN                      ! t
                    rhs_vert_integ(iloc(1:nloc),ie) = u_local(iloc(1:nloc),n_var_eta)/Fr**2 ! with eta
-
-!PRINT *, 'HHHHRE', u_local(iloc(1:nloc),1)
-!open(999, file='stuff1', status='unknown', form='unformatted')
-!write(999) u_local(iloc(1:nloc),1)
-!close(999)
-!open(998, file='stuff2', status='unknown', form='unformatted')
-!write(998) x(iloc(1:nloc),1)
-!close(998)
-!PAUSE
-       
-                ELSE IF( face(dim) == -1 .AND. ie == ie_W ) THEN                ! bottom boundary (entire face)
+             ELSE IF( face(dim) == -1 .AND. ie == ie_W ) THEN                ! bottom boundary (entire face)
                    rhs_vert_integ(iloc(1:nloc),ie) = 0.0_pr  ! Dirichlet conditions
                 END IF
              END IF
@@ -1570,15 +1410,13 @@ lift = 0.0_pr
 
   END FUNCTION rhs_vert_integ
 
-!**************Added to incorporate surface variable***********************
+!************** Added to solve deta/dz=0 ***********************
 
   SUBROUTINE vert_integ_eta (u_vert, nlocal, ne_local, ne_vert, meth_order)
     !--Makes u divergence free
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth_order, nlocal, ne_local, ne_vert
-!    REAL (pr), DIMENSION (nlocal,ne_vert), INTENT(IN) :: u_local
     REAL (pr), DIMENSION (nlocal,ne_vert), INTENT(INOUT) :: u_vert
-!    REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: u_mask
     REAL (pr), DIMENSION (nlocal,ne_vert) :: f_local
     REAL (pr), DIMENSION(ne_vert) :: scl_u_local
     INTEGER, DIMENSION(ne_vert) :: clip
@@ -1635,14 +1473,7 @@ lift = 0.0_pr
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN ! ANY dimension
                 IF( face(dim) == 1 .AND. ie == n_var_eta ) THEN                      ! top boundary (entire face) 
-
-!!!!!!!!!!!!PRESSURE BOUNDARY CONDITION
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
                    L_vert_integ_eta(shift+iloc(1:nloc)) = u_local(shift+iloc(1:nloc))  ! Dirichlet conditions
-!                ELSE IF( face(dim) == -1 .AND. ie == ie_W ) THEN                ! bottom boundary (entire face) 
-!                   L_vert_integ(shift+iloc(1:nloc)) = u_local(shift+iloc(1:nloc))  ! Dirichlet conditions
                 END IF
              END IF
           END IF
@@ -1688,17 +1519,7 @@ lift = 0.0_pr
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN ! ANY dimension
                 IF( face(dim) == 1 .AND. ie ==n_var_eta ) THEN                      ! top boundary (entire face) 
-!PRINT *, 'HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHERERERERERE11'
-!PAUSE
-!!!!!!!!!!!!PRESSURE BOUNDARY CONDITION
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
                    L_vert_integ_diag_eta(shift+iloc(1:nloc)) = 1.0_pr           ! Dirichlet conditions
-!PRINT *, 'HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHERERERERERE12'
-!PAUSE
-!                ELSE IF( face(dim) == -1 .AND. ie == ie_W ) THEN                ! bottom boundary (entire face) 
-!                   L_vert_integ_diag_eta(shift+iloc(1:nloc)) = 1.0_pr  ! Dirichlet conditions
                 END IF
              END IF
           END IF
@@ -1717,7 +1538,6 @@ lift = 0.0_pr
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth_order, nlocal, ne_local, ne_vert
     REAL (pr), DIMENSION (nlocal,n_var_eta), INTENT(IN) :: u_local
-!    REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: u_mask
     REAL (pr), DIMENSION (nlocal,ne_vert) :: rhs_vert_integ_eta
     REAL (pr), DIMENSION (dim-1, nlocal, dim) :: du, d2u
 
@@ -1735,22 +1555,14 @@ lift = 0.0_pr
     meth_forward  = meth_order + BIASING_FORWARD
     DO ie =1, ne_vert
        IF(ie == n_var_eta) meth_u(ie) = meth_forward
-!       IF(ie == ie_W) meth_u(ie) = meth_backward
     END DO
 
- !   CALL c_diff_fast (u_local(:,2:dim), du, d2u, j_lev, nlocal, meth_central, 10, dim-1, 1, dim-1)
+
        
     DO ie = 1, ne_vert
        shift=(ie-1)*nlocal
 	   !--Internal points
        IF(ie == n_var_eta) rhs_vert_integ_eta(:,ie) = 0.0_pr
-!       IF(ie == ie_W) THEN
-!          rhs_vert_integ(:,ie) = 0.0_pr
-!          DO i = 1, dim -1
-!             rhs_vert_integ(:,ie) = rhs_vert_integ(:,ie) - u_mask*du(i,:,i)
-!          END DO
-!       END IF
-       !--Boundary points
        i_p_face(0) = 1
        DO i=1,dim
           i_p_face(i) = i_p_face(i-1)*3
@@ -1761,18 +1573,6 @@ lift = 0.0_pr
              CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
              IF(nloc > 0 ) THEN ! ANY dimension
                 IF( face(dim) == 1 .AND. ie == n_var_eta ) THEN                      ! top boundary (entire face) 
-!PRINT *, 'HHHHRE', u(iloc(1:nloc),1)
-!write(999) u(iloc(1:nloc),1)
-!write(998) x(iloc(1:nloc),1)
-!u(1:(mxyz(1)*2**(J_MX-1)),1)
-!STOP
-!!!!!!!!!!!!PRESSURE BOUNDARY CONDITION
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-!                   rhs_vert_integ_eta(iloc(1:nloc),ie) = u_local(iloc(1:nloc),n_var_eta) ! Dirichlet conditions
-
-!                ELSE IF( face(dim) == -1 .AND. ie == ie_W ) THEN                ! bottom boundary (entire face)
                    rhs_vert_integ_eta(iloc(1:nloc),ie) = u_local(iloc(1:nloc),ie) ! Dirichlet conditions
                 END IF
              END IF
