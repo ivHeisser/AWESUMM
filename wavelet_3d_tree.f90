@@ -961,6 +961,21 @@ CONTAINS
 
 !!$    CALL DB_PRINT_INFO
 #ifdef MULTIPROC
+    ! ??????????????? Question for Alexei to check ??????????????????
+	! Alexei, I think herre we need to go through complete list (sig+adj+ghost)
+	!         perfrom reconstruction check on the complete list (rather that significant, 
+    !         which was updated after was created before sincronization, so you run it again).
+	!         However, you do not check if any points on ghost list are significant.
+	!         If I understand corectly, we did the reconstruction check on each processor, 
+	!         then sinchorized all significant list between processors. So the 
+	!         the reconstruction check just below is not necessary. 
+	!          
+	!         The bug as I see it is then in the next line you go through significant list and request
+	!         all the nodes that are significant or adjacent.  The flaw is that we have to go through
+	!         ghost list and request all the nodes that are significant or adjacent.
+	!         Please check if I am correct.  If I am that is a major flaw, which hopefully is the last one.
+	! Oleg (Dec. 16, 2008    
+	! 
     ! add nodes which are required for the transform inside the current processor
     ! (some of these nodes may belong to other processors)
     DO trnsf_type =0, 0
