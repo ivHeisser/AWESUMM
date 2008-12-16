@@ -84,7 +84,7 @@ CONTAINS
 
     n_var_U(dim) = n_integrated + ie_W
     n_var_pressure  = n_integrated + ie_pressure !pressure
-    n_var_mask = n_var_pressure + 1  !BP mask
+    n_var_mask = n_var_U(dim) + 1  !BP mask
     
     n_var = n_var_time_levels + n_var_additional !--Total number of variables
 
@@ -688,10 +688,10 @@ u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
 
    !Initial guess for w and p before integration        
    V(:,ie_pressure) = (u_integrated(:, 1) - x(:, dim))/Fr**2    !p(:)
-   V(:,ie_W) =  -du(1, :, 1)*(x(:, dim)+1.0_pr)    !0.0_pr
+   V(:,ie_W) =  1.0_pr     !-du(1, :, 1)*(x(:, dim)+1.0_pr)    !0.0_pr
 
    !Solves dp/dz=-1/fr^2 and dw/dz=-du/dx
-   !CALL vert_integ (u_integrated, V(:,1:ne_vertical), nwlt, ne, ne_vertical, HIGH_ORDER, 1) 
+   CALL vert_integ (u_integrated(:, 2:dim), V(:,ie_W), nwlt, dim-1, 1, HIGH_ORDER) 
 
    V(:,2*dim-1) = V(:,ie_pressure)      ! p
    V(:,2*dim) = V(:,ie_W)             ! w
@@ -765,9 +765,12 @@ u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
 
     ! Get all _prev variables  
     V_prev(:,ie_pressure) = (u_prev(:, 1) - x(:, dim))/Fr**2   !0.0_pr    !(u_prev(:, 1)-x(:, 2))/Fr**2.0_pr
-    V_prev(:,ie_W) = -du_prev(1, :, 1)*(x(:, 2)+1.0_pr)   !0.0_pr
+    V_prev(:,ie_W) = 1.0_pr   !-du_prev(1, :, 1)*(x(:, 2)+1.0_pr)   !0.0_pr
 
-    !CALL vert_integ (u_prev, V_prev(:,1:ne_vertical), nwlt, ne, ne_vertical, HIGH_ORDER, 1)
+    CALL vert_integ (u_prev(:, 2:dim), V_prev(:,ie_W), nwlt, dim-1, 1, HIGH_ORDER)
+!PRINT *, 'ksjdfasdf', MAXVAL(ABS(V_prev(:, ie_W))), MINVAL(ABS(V_prev(:, ie_W)))
+!PAUSE
+
     V_prev(:,dim) = V_prev(:,ie_W)             ! w
     V_prev(:,1:dim-1) = u_prev(:,2:dim)            ! u and v 
     
@@ -778,9 +781,9 @@ u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
 
     ! Get all perturbation (') variables
     V(:,ie_pressure) = u(:, 1)/Fr**2   ! 0.0_pr    !u(:, 1)/Fr**2.0_pr
-    V(:,ie_W)  = -du(1, :, 1)*(x(:, 2)+1.0_pr)   !0.0_pr
+    V(:,ie_W)  = 1.0_pr   !-du(1, :, 1)*(x(:, 2)+1.0_pr)   !0.0_pr
 
-    !CALL vert_integ (u, V(:,1:ne_vertical), nwlt, ne, ne_vertical, HIGH_ORDER, 0)    !last parameter is zero to make homogeneous for p eq.
+    CALL vert_integ (u(:, 2:dim), V(:,ie_W), nwlt, dim-1, 1, HIGH_ORDER)    !last parameter is zero to make homogeneous for p eq.
     V(:,2*dim-1) = V(:,ie_pressure) ! p'
     V(:,2*dim) = V(:,ie_W)             ! w'
     V(:,1:dim-1) = u(:,2:dim) ! u' and v'
@@ -843,9 +846,9 @@ u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
     CALL c_diff_fast(u_prev_timestep(ng+1:ng+ng), du_prev_timestep(1,:,:), du_dummy, j_lev, ng, meth, 10, 1, 1, 1)
 
     V_prev(:,ie_pressure) = (u_prev_timestep(1:ng) - x(:, dim))/Fr**2    !0.0_pr   !(u_prev_timestep(1:ng)-x(:, 2))/Fr**2.0_pr
-    V_prev(:,ie_W) = -du_prev_timestep(1, :, 1)*(x(:, 2)+1.0_pr)   !0.0_pr
+    V_prev(:,ie_W) = 1.0_pr    !-du_prev_timestep(1, :, 1)*(x(:, 2)+1.0_pr)   !0.0_pr
 
-    !CALL vert_integ (u_prev_timestep(1:ne*ng), V_prev(:,1:ne_vertical), ng, ne, ne_vertical, HIGH_ORDER, 1)
+    CALL vert_integ (u_prev_timestep(1+ng:ne*ng), V_prev(:, ie_W), ng, dim-1, 1, HIGH_ORDER)
     V_prev(:,dim) = V_prev(:,ie_W)    ! w
 
 
@@ -1000,11 +1003,13 @@ lift = 0.0_pr
     END IF
 
 
-    !CALL vert_integ (u(:,1:n_integrated), u(:,n_integrated+1:n_integrated+ne_vertical), nwlt, n_integrated, ne_vertical, HIGH_ORDER, 1)
-
+    CALL vert_integ (u(:,2:dim), u(:,n_var_U(dim)), nwlt, dim-1, 1, HIGH_ORDER)
+!    PAUSE
+    u(:, n_var_pressure) = (u(:, 1) - x(:, dim))/Fr**2  !0.001_pr*COS(2*PI*x(:, 1))
     ! Normalize eta, deta/dz=0
 
     CALL vert_integ_eta (u(:, n_var_eta), nwlt, ne, n_var_eta, HIGH_ORDER)
+   
   
     !  Eta analytic solution
 !    u(:, n_var_eta) = 0.001_pr*cos(-2.0_pr*PI*x(:, 1) + (((2.0_pr*PI)**2)*t/Re)*SQRT((Re/(2.0_pr*PI*Fr))**2 - 1/4))*EXP(-((2.0_pr*PI)**2)*t/(2.0_pr*Re))
@@ -1221,17 +1226,17 @@ PRINT *, 'SCL = ', scl, 'Scale_meth', Scale_Meth
 
 
 !!!!!!!!!!!!!!!!!!!
-  SUBROUTINE vert_integ (u_local, u_vert, nlocal, ne_local, ne_vert, meth_order, type_h)
+  SUBROUTINE vert_integ (u_local, u_vert, nlocal, ne_local, ne_vert, meth_order)
     !--Makes u divergence free
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: meth_order, nlocal, ne_local, ne_vert, type_h
+    INTEGER, INTENT (IN) :: meth_order, nlocal, ne_local, ne_vert
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: u_local
     REAL (pr), DIMENSION (nlocal,ne_vert), INTENT(INOUT) :: u_vert
     REAL (pr), DIMENSION (nlocal,ne_vert) :: f_local
     REAL (pr), DIMENSION(ne_vert) :: scl_u_local
     INTEGER, DIMENSION(ne_vert) :: clip
 
-    f_local = rhs_vert_integ (u_local(:,1:dim), nlocal, dim, ne_vert, meth_order, type_h)
+    f_local = rhs_vert_integ (u_local, nlocal, dim, ne_vert, meth_order)
 
     clip = 0
     scl_u_local = MAXVAL(scl_global(n_integrated+1:n_integrated+ne_vert)) !scale of pressure increment based on dynamic pressure
@@ -1259,8 +1264,7 @@ PRINT *, 'SCL = ', scl, 'Scale_meth', Scale_Meth
     meth_backward = meth_order + BIASING_BACKWARD
     meth_forward  = meth_order + BIASING_FORWARD
     DO ie =1, ne_vert
-       IF(ie == ie_pressure) meth_u(ie) = meth_forward
-       IF(ie == ie_W)        meth_u(ie) = meth_backward
+       IF(ie == 1)        meth_u(ie) = meth_backward
     END DO
     ne_one = 1
 
@@ -1280,9 +1284,7 @@ PRINT *, 'SCL = ', scl, 'Scale_meth', Scale_Meth
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN ! ANY dimension
-                IF( face(dim) == 1 .AND. ie == ie_pressure ) THEN                      ! top boundary (entire face) 
-                   L_vert_integ(shift+iloc(1:nloc)) = u_local(shift+iloc(1:nloc))  ! Dirichlet conditions
-                ELSE IF( face(dim) == -1 .AND. ie == ie_W ) THEN                ! bottom boundary (entire face) 
+                IF( face(dim) == -1 .AND. ie == 1 ) THEN                ! bottom boundary (entire face) 
                    L_vert_integ(shift+iloc(1:nloc)) = u_local(shift+iloc(1:nloc))  ! Dirichlet conditions
                 END IF
              END IF
@@ -1309,8 +1311,7 @@ PRINT *, 'SCL = ', scl, 'Scale_meth', Scale_Meth
     meth_backward = meth_order + BIASING_BACKWARD
     meth_forward  = meth_order + BIASING_FORWARD
     DO ie =1, ne_vert
-       IF(ie == ie_pressure) meth_u(ie) = meth_forward
-       IF(ie == ie_W) meth_u(ie) = meth_backward
+       IF(ie == 1) meth_u(ie) = meth_backward
     END DO
 
     DO ie = 1, ne_vert
@@ -1328,9 +1329,7 @@ PRINT *, 'SCL = ', scl, 'Scale_meth', Scale_Meth
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN ! ANY dimension
-                IF( face(dim) == 1 .AND. ie == ie_pressure ) THEN                      ! top boundary (entire face)
-                   L_vert_integ_diag(shift+iloc(1:nloc)) = 1.0_pr             ! Dirichlet conditions
-                ELSE IF( face(dim) == -1 .AND. ie == ie_W ) THEN                ! bottom boundary (entire face) 
+                IF( face(dim) == -1 .AND. ie == 1 ) THEN                ! bottom boundary (entire face) 
                    L_vert_integ_diag(shift+iloc(1:nloc)) = 1.0_pr  ! Dirichlet conditions
                 END IF
              END IF
@@ -1346,9 +1345,9 @@ PRINT *, 'SCL = ', scl, 'Scale_meth', Scale_Meth
   END FUNCTION L_vert_integ_diag
 
 
-  FUNCTION rhs_vert_integ (u_local, nlocal, ne_local, ne_vert, meth_order, type_h)
+  FUNCTION rhs_vert_integ (u_local, nlocal, ne_local, ne_vert, meth_order)
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: meth_order, nlocal, ne_local, ne_vert, type_h
+    INTEGER, INTENT (IN) :: meth_order, nlocal, ne_local, ne_vert
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: u_local
     REAL (pr), DIMENSION (nlocal,ne_vert) :: rhs_vert_integ
     REAL (pr), DIMENSION (dim-1, nlocal, dim) :: du, d2u
@@ -1366,27 +1365,20 @@ PRINT *, 'SCL = ', scl, 'Scale_meth', Scale_Meth
     meth_backward = meth_order + BIASING_BACKWARD
     meth_forward  = meth_order + BIASING_FORWARD
     DO ie =1, ne_vert
-       IF(ie == ie_pressure) meth_u(ie) = meth_forward
-       IF(ie == ie_W) meth_u(ie) = meth_backward
+       IF(ie == 1) meth_u(ie) = meth_backward
     END DO
 
-    CALL c_diff_fast (u_local(:,2:dim), du, d2u, j_lev, nlocal, meth_central, 10, dim-1, 1, dim-1)
+    CALL c_diff_fast (u_local(:,1:dim-1), du, d2u, j_lev, nlocal, meth_central, 10, dim-1, 1, dim-1)
 
     DO ie = 1, ne_vert
        shift=(ie-1)*nlocal
 	   !--Internal points
-       IF(ie == ie_pressure) THEN
-          IF (type_h == 1) THEN  
-             rhs_vert_integ(:,ie) = -1.0_pr/Fr**2
-          ELSE 
-             rhs_vert_integ(:,ie) = 0.0_pr
-          END IF
-       END IF
-       IF(ie == ie_W) THEN
+       IF(ie == 1) THEN
           rhs_vert_integ(:,ie) = 0.0_pr
           DO i = 1, (dim-1)
              rhs_vert_integ(:,ie) = rhs_vert_integ(:,ie) - du(i,:,i)
           END DO
+          rhs_vert_integ(:, ie) = 1.0_pr
        END IF
        !--Boundary points
        i_p_face(0) = 1
@@ -1398,9 +1390,7 @@ PRINT *, 'SCL = ', scl, 'Scale_meth', Scale_Meth
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
              IF(nloc > 0 ) THEN ! ANY dimension
-                IF( face(dim) == 1 .AND. ie == ie_pressure ) THEN                      ! t
-                   rhs_vert_integ(iloc(1:nloc),ie) = u_local(iloc(1:nloc),n_var_eta)/Fr**2 ! with eta
-             ELSE IF( face(dim) == -1 .AND. ie == ie_W ) THEN                ! bottom boundary (entire face)
+                IF( face(dim) == -1 .AND. ie == 1 ) THEN                ! bottom boundary (entire face)
                    rhs_vert_integ(iloc(1:nloc),ie) = 0.0_pr  ! Dirichlet conditions
                 END IF
              END IF
