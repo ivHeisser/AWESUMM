@@ -688,11 +688,11 @@ u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
 
    !Initial guess for w and p before integration        
    V(:,ie_pressure) = (u_integrated(:, 1) - x(:, dim))/Fr**2    !p(:)
-   V(:,ie_W) =  1.0_pr     !-du(1, :, 1)*(x(:, dim)+1.0_pr)    !0.0_pr
+   V(:,ie_W) =  0.0_pr     !-du(1, :, 1)*(x(:, dim)+1.0_pr)    !0.0_pr
 
    !Solves dp/dz=-1/fr^2 and dw/dz=-du/dx
    CALL vert_integ (u_integrated(:, 2:dim), V(:,ie_W), nwlt, dim-1, 1, HIGH_ORDER) 
-
+  
    V(:,2*dim-1) = V(:,ie_pressure)      ! p
    V(:,2*dim) = V(:,ie_W)             ! w
    V(:,1:dim-1) = u_integrated(:,2:dim) ! u and v
@@ -765,7 +765,7 @@ u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
 
     ! Get all _prev variables  
     V_prev(:,ie_pressure) = (u_prev(:, 1) - x(:, dim))/Fr**2   !0.0_pr    !(u_prev(:, 1)-x(:, 2))/Fr**2.0_pr
-    V_prev(:,ie_W) = 1.0_pr   !-du_prev(1, :, 1)*(x(:, 2)+1.0_pr)   !0.0_pr
+    V_prev(:,ie_W) = 0.0_pr   !-du_prev(1, :, 1)*(x(:, 2)+1.0_pr)   !0.0_pr
 
     CALL vert_integ (u_prev(:, 2:dim), V_prev(:,ie_W), nwlt, dim-1, 1, HIGH_ORDER)
 !PRINT *, 'ksjdfasdf', MAXVAL(ABS(V_prev(:, ie_W))), MINVAL(ABS(V_prev(:, ie_W)))
@@ -781,7 +781,7 @@ u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
 
     ! Get all perturbation (') variables
     V(:,ie_pressure) = u(:, 1)/Fr**2   ! 0.0_pr    !u(:, 1)/Fr**2.0_pr
-    V(:,ie_W)  = 1.0_pr   !-du(1, :, 1)*(x(:, 2)+1.0_pr)   !0.0_pr
+    V(:,ie_W)  = 0.0_pr   !-du(1, :, 1)*(x(:, 2)+1.0_pr)   !0.0_pr
 
     CALL vert_integ (u(:, 2:dim), V(:,ie_W), nwlt, dim-1, 1, HIGH_ORDER)    !last parameter is zero to make homogeneous for p eq.
     V(:,2*dim-1) = V(:,ie_pressure) ! p'
@@ -846,7 +846,7 @@ u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
     CALL c_diff_fast(u_prev_timestep(ng+1:ng+ng), du_prev_timestep(1,:,:), du_dummy, j_lev, ng, meth, 10, 1, 1, 1)
 
     V_prev(:,ie_pressure) = (u_prev_timestep(1:ng) - x(:, dim))/Fr**2    !0.0_pr   !(u_prev_timestep(1:ng)-x(:, 2))/Fr**2.0_pr
-    V_prev(:,ie_W) = 1.0_pr    !-du_prev_timestep(1, :, 1)*(x(:, 2)+1.0_pr)   !0.0_pr
+    V_prev(:,ie_W) = 0.0_pr    !-du_prev_timestep(1, :, 1)*(x(:, 2)+1.0_pr)   !0.0_pr
 
     CALL vert_integ (u_prev_timestep(1+ng:ne*ng), V_prev(:, ie_W), ng, dim-1, 1, HIGH_ORDER)
     V_prev(:,dim) = V_prev(:,ie_W)    ! w
@@ -1378,7 +1378,7 @@ PRINT *, 'SCL = ', scl, 'Scale_meth', Scale_Meth
           DO i = 1, (dim-1)
              rhs_vert_integ(:,ie) = rhs_vert_integ(:,ie) - du(i,:,i)
           END DO
-          rhs_vert_integ(:, ie) = 1.0_pr
+          !rhs_vert_integ(:, ie) = 1.0_pr
        END IF
        !--Boundary points
        i_p_face(0) = 1
