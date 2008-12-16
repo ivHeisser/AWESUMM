@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen   = 'hpe_adaptivejmin3jmax6NOVERTINTEG.'
+file_gen   = 'hpe_VERTINTEGw.'
 
 dimension  = 2		 							#  dimensions
 t_begin		 = 0.00e+00    				#  tbeg
