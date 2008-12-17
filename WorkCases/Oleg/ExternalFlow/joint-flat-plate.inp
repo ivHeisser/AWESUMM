@@ -28,7 +28,7 @@ dimension  	= 2		#  dimensions
 
 time_integration_method = 2 	# 0- meth2, 1 -krylov, 2 - Crank Nicolson
 t_begin	   = 0.00e+00    	# tbeg
-t_end      = 5.00e-03     	# tend
+t_end      = 0.00e-03     	# tend
 t_adapt    = 1.00e+04       	# when t > t_adapt use an adaptive time step if possible
 dt         = 2.50e-03	        # dt
 dtwrite    = 5.000e-03 		# dtwrite

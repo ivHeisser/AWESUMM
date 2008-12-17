@@ -352,6 +352,20 @@ CONTAINS
 
   END SUBROUTINE  user_setup_pde
 
+  SUBROUTINE  user_read_command_line_input
+ 	USE share_consts
+    USE CMA_input
+	IMPLICIT NONE
+    INTEGER:: i
+
+    !***************************************************************
+    CALL read_CMA_input(1) !input parameter is the # of the argument 
+    !***************************************************************
+
+    file_name = TRIM(input_name_array(1))
+
+  END SUBROUTINE 
+
   !
   ! read variables from input file for this user case 
   !
@@ -360,7 +374,8 @@ CONTAINS
     USE CMA_input
 	IMPLICIT NONE
     INTEGER:: i
-
+    CHARACTER (LEN=4) :: id_string
+   
   call input_real ('Re',Re,'stop', &
        ' Re: Reynolds number')
   nu = 1.0_pr/Re
@@ -417,18 +432,18 @@ CONTAINS
 
   PRINT *, 'read from file input: Qplate(DEG)=',Qplate
 
-  !***************************************************************
-  CALL read_CMA_input(1) !input parameter is the # of the argument 
-  !***************************************************************
-  IF(Nplate /= N_Q) THEN
+  IF(Nplate /= N_Q-1) THEN
      PRINT *, 'ERROR: Npalte/=N_Q, Nplate=',Nplate, ' N_Q=',N_Q
 	 STOP
   END IF
-  Qplate(1:N_Q) = Q(1:N_Q)
+  Qplate(1:Nplate) = Q(1:Nplate)
   
   PRINT *, 'read from line input: Qplate(DEG)=',Qplate
 
   Qplate = Qplate / 180_pr * pi ! angle in radians
+
+  write(id_string,'(I4.4)') INT(Q(N_Q))
+  file_gen = TRIM(output_name_array(1)) // '.id' // id_string // '.' 
 
 !===============================================================
 !  file_name = input_name_array(1)
@@ -1216,6 +1231,15 @@ CONTAINS
        WRITE(*,'("***********************************************************************")')
        WRITE(*,'(" ")')
     ELSE !output for very last line in the code: used in CMA optimization procedure
+       !CMA TEST:
+       drag_exp_av = 1.0_pr 
+	   IF(Nplate > 0) drag_exp_av = drag_exp_av + (Qplate(1)-30.0_pr)**2
+	   IF(Nplate > 1) drag_exp_av = drag_exp_av + (Qplate(2)+45.0_pr)**2
+	   IF(Nplate > 2) drag_exp_av = drag_exp_av + (Qplate(3)-30.0_pr)**2
+	   IF(Nplate > 3) drag_exp_av = drag_exp_av + (Qplate(4)+20.0_pr)**2
+	   IF(Nplate > 4) drag_exp_av = drag_exp_av + (Qplate(5)+30.0_pr)**2
+	   IF(Nplate > 5) drag_exp_av = drag_exp_av + (Qplate(6)-45.0_pr)**2
+	
        WRITE(*,'("AVERAGED DRAG")')
        WRITE(*,'(E12.5)') drag_exp_av
     END IF

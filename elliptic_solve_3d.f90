@@ -577,7 +577,7 @@ CONTAINS
 !!$       PAUSE 'in Linsolve'
     END DO
 
-    WRITE (6,'(" ")')
+    IF (wlog) WRITE (6,'(" ")')
 
   END SUBROUTINE Linsolve
   
@@ -594,6 +594,7 @@ CONTAINS
     REAL (pr), DIMENSION (ne_local), INTENT (INOUT) :: w_correction
     REAL (pr), DIMENSION (nlocal, ne_local) :: del_res
     REAL (pr) :: Rold_Rold, Rnew_Rnew, dR_dR, dR_Rold, sumdA_local
+	REAL (pr) :: Emax_old, Emax_new, Emax_corrected
     INTEGER :: ie
 
 !!$    sumdA_local = SUM(dA_local)
@@ -760,7 +761,6 @@ CONTAINS
           minmax_error_scale(1) = MAX(minmax_error_scale(1),error_scale)
 !!$        error = error + SUM((diag(shift+1:shift+nlocal)*res(shift+1:shift+nlocal))**2*dA)/ error_scale
           !note res is already normalized by diag, so it measures error in u
-          
           tmp1 = SUM(res(shift+1:shift+nlocal)**2*dA)
           CALL parallel_global_sum( REAL=tmp1 )
           error = error + tmp1/ error_scale 

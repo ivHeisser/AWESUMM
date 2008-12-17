@@ -159,9 +159,11 @@ PROGRAM wavelet_transform
 
  
 
-  ! Read in command line arguments
-  CALL read_command_line_input
 
+  ! Read in command line arguments
+!  CALL user_read_command_line_input !OLEG: this is an option for CMA optimization
+  CALL read_command_line_input
+ 
   !
   ! Echo debug status
   !
