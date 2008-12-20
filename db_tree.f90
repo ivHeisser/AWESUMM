@@ -1205,7 +1205,7 @@ CONTAINS
     num1 = 0
     num2 = 0
     num1p = 0
-    DO proc = par_rank, par_rank
+    DO proc = 0, par_size-1
        DO j = 1,j_out
           DO wlt_type = MIN(1,j-1),2**dim-1
              DO face_type = 0, 3**dim - 1

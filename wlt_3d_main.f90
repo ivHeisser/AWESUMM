@@ -118,7 +118,7 @@ PROGRAM wavelet_transform
 !!$  INTEGER :: iix,iiy,iiz ,adddeltst, idtst(6) , methtst !test 
 !!$  LOGICAL :: foundtst !TEST
   INTEGER :: i1(1), num1_tmp, flag, &
-       nwlt_global,                 & ! nwlt across all the processors
+       nwlt_tmp, &                    ! counter
        nwlt_p_ghost_global            ! nwlt_p_ghost across all the processors
   
 !!$  !------------ arrays used for indx_DB --------------------
@@ -716,10 +716,8 @@ PROGRAM wavelet_transform
 
         IF( BTEST(debug_level,0) ) THEN        ! print statistics from MAIN
            num1_tmp = num1_tmp + 1             ! number of adapt_grid calls
-           nwlt_global = nwlt                  ! will be nwlt across all the processors
            nwlt_p_ghost_global = nwlt_p_ghost
 #ifdef MULTIPROC
-           CALL parallel_global_sum (INTEGER=nwlt_global)
            CALL parallel_global_sum (INTEGER=nwlt_p_ghost_global)
 #endif
 
@@ -776,18 +774,17 @@ PROGRAM wavelet_transform
         END IF
         ! IF you change what is written to the log file MAKE SURE you change the log file 
         ! header above. (Search up for LogFileHeader)
-        nwlt_global = nwlt; CALL parallel_global_sum (INTEGER=nwlt_global)
         IF (par_rank.EQ.0) WRITE (UNIT=UNIT_LOG,ADVANCE='NO', &
              FMT='(i3,1x,  2(es10.4,1x),i2,1x,i7,1x,3(i8,1x),es10.4 )') &
              -iter, 0.0, 0.0 , j_lev, nwlt_global, nxyz(1), nxyz(2), nxyz(3), eps
         !
         ! save # of active pts on each level
         !
-        nwlt_global = Nwlt_lev(1,1); CALL parallel_global_sum (INTEGER=nwlt_global)
-        IF (par_rank.EQ.0) WRITE (UNIT=UNIT_LOG,ADVANCE='NO', FMT='( 1x,i15,1x)') nwlt_global
+        nwlt_tmp = Nwlt_lev(1,1); CALL parallel_global_sum (INTEGER=nwlt_tmp)
+        IF (par_rank.EQ.0) WRITE (UNIT=UNIT_LOG,ADVANCE='NO', FMT='( 1x,i15,1x)') nwlt_tmp
         DO i = 2,j_lev
-           nwlt_global = Nwlt_lev(i,1)- Nwlt_lev(i-1,1); CALL parallel_global_sum (INTEGER=nwlt_global)
-           IF (par_rank.EQ.0) WRITE (UNIT=UNIT_LOG,ADVANCE='NO', FMT='( 1x,i15,1x)') nwlt_global
+           nwlt_tmp = Nwlt_lev(i,1)- Nwlt_lev(i-1,1); CALL parallel_global_sum (INTEGER=nwlt_tmp)
+           IF (par_rank.EQ.0) WRITE (UNIT=UNIT_LOG,ADVANCE='NO', FMT='( 1x,i15,1x)') nwlt_tmp
         END DO
         IF (par_rank.EQ.0) THEN
            DO i = j_lev+1,j_mx
@@ -872,18 +869,17 @@ PROGRAM wavelet_transform
   END IF
   ! IF you change what is written to the log file MAKE SURE you change the log file 
   ! header above. (Search up for LogFileHeader)
-  nwlt_global = nwlt; CALL parallel_global_sum (INTEGER=nwlt_global)
   IF (par_rank.EQ.0) WRITE (UNIT=UNIT_LOG, ADVANCE='NO', &
        FMT='(3(es10.4,1x),i2,1x,i7,1x,3(i8,1x),es10.4  )') &
        t, dt, t5 , j_lev, nwlt_global, nxyz(1), nxyz(2), nxyz(3), eps
   !
   ! save # of active pts on each level
   !
-  nwlt_global = Nwlt_lev(1,1); CALL parallel_global_sum (INTEGER=nwlt_global)
-  IF (par_rank.EQ.0) WRITE (UNIT=UNIT_LOG,ADVANCE='NO', FMT='( 1x,i15,1x)') nwlt_global
+  nwlt_tmp = Nwlt_lev(1,1); CALL parallel_global_sum (INTEGER=nwlt_tmp)
+  IF (par_rank.EQ.0) WRITE (UNIT=UNIT_LOG,ADVANCE='NO', FMT='( 1x,i15,1x)') nwlt_tmp
   DO i = 2,j_lev
-     nwlt_global = Nwlt_lev(i,1)- Nwlt_lev(i-1,1); CALL parallel_global_sum (INTEGER=nwlt_global)
-     IF (par_rank.EQ.0) WRITE (UNIT=UNIT_LOG,ADVANCE='NO', FMT='( 1x,i15,1x)') nwlt_global
+     nwlt_tmp = Nwlt_lev(i,1)- Nwlt_lev(i-1,1); CALL parallel_global_sum (INTEGER=nwlt_tmp)
+     IF (par_rank.EQ.0) WRITE (UNIT=UNIT_LOG,ADVANCE='NO', FMT='( 1x,i15,1x)') nwlt_tmp
   END DO
   IF (par_rank.EQ.0) THEN
      DO i = j_lev+1,j_mx
@@ -1209,18 +1205,17 @@ PROGRAM wavelet_transform
      ! time is since top of main loop for first iteration,
      ! then for iter>1 it is the real loop time from this point.
      !
-     nwlt_global = nwlt; CALL parallel_global_sum (INTEGER=nwlt_global)
      IF (par_rank.EQ.0) WRITE (UNIT=UNIT_LOG,ADVANCE='NO', &
           FMT='(3(es10.4,1x),i2,1x,i7,1x,3(i8,1x),es10.4 )') &
           t, dt, t5-t3, j_lev, nwlt_global, nxyz(1), nxyz(2), nxyz(3),eps
      !
      ! save # of active pts on each level
      !
-     nwlt_global = Nwlt_lev(1,1); CALL parallel_global_sum (INTEGER=nwlt_global)
-     IF (par_rank.EQ.0) WRITE (UNIT=UNIT_LOG,ADVANCE='NO', FMT='( 1x,i15,1x)') nwlt_global
+     nwlt_tmp = Nwlt_lev(1,1); CALL parallel_global_sum (INTEGER=nwlt_tmp)
+     IF (par_rank.EQ.0) WRITE (UNIT=UNIT_LOG,ADVANCE='NO', FMT='( 1x,i15,1x)') nwlt_tmp
      DO i = 2,j_lev
-        nwlt_global = Nwlt_lev(i,1)- Nwlt_lev(i-1,1); CALL parallel_global_sum (INTEGER=nwlt_global)
-        IF (par_rank.EQ.0) WRITE (UNIT=UNIT_LOG,ADVANCE='NO', FMT='( 1x,i15,1x)') nwlt_global
+        nwlt_tmp = Nwlt_lev(i,1)- Nwlt_lev(i-1,1); CALL parallel_global_sum (INTEGER=nwlt_tmp)
+        IF (par_rank.EQ.0) WRITE (UNIT=UNIT_LOG,ADVANCE='NO', FMT='( 1x,i15,1x)') nwlt_tmp
      END DO
      IF (par_rank.EQ.0) THEN
         DO i = j_lev+1,j_mx
@@ -1265,12 +1260,8 @@ PROGRAM wavelet_transform
 
 
      IF( BTEST(debug_level,0) ) THEN        ! print statistics from MAIN
-        nwlt_global = nwlt                  ! will be nwlt across all the processors
         nwlt_p_ghost_global = nwlt_p_ghost
-#ifdef MULTIPROC
-        CALL parallel_global_sum (INTEGER=nwlt_global)
         CALL parallel_global_sum (INTEGER=nwlt_p_ghost_global)
-#endif
         IF (par_rank.EQ.0) THEN
            PRINT *,''
            WRITE (6, '("********************************************************************************")')

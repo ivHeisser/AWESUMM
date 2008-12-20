@@ -102,4 +102,20 @@ MODULE wlt_vars
   INTEGER, DIMENSION (:), ALLOCATABLE :: lv_intrnl
   INTEGER, DIMENSION (:,:,:), ALLOCATABLE :: lv_bnd
 
+
+CONTAINS
+  !--------------------------------------------------------------------------------------------
+  ! Predefine maximum assymetry allowed
+  ! Used in (1) IC_file reading, (2) in init_DB while transforming to a different n_updt
+  SUBROUTINE set_max_assymetry
+    INTEGER :: trnsf_type
+    
+    DO trnsf_type = 0, n_trnsf_type !0 - regular, 1 - inernal
+       n_assym_prdct(:,trnsf_type)     = MAX(2*n_prdct,n_prdct)!0 !  N_assym_prdct for regualr wavelet transform       %
+       n_assym_prdct_bnd(:,trnsf_type) = MAX(2*n_prdct,n_prdct)!1 !  N_assym_prdct_bnd for regualr wavelet transform   % 
+       n_assym_updt(:,trnsf_type)      = 0!MAX(0*n_updt, n_updt)!0 !  N_assym_updt for regualr wavelet transform        %
+       n_assym_updt_bnd(:,trnsf_type)  = 0!MAX(0*n_updt, n_updt)!1 !  N_assym_updt_bnd for regualr wavelet transform    %
+    END DO
+    
+  END SUBROUTINE set_max_assymetry
 END MODULE wlt_vars
