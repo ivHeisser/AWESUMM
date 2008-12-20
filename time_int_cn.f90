@@ -372,9 +372,6 @@ CONTAINS
     !--Set operator on boundaries
     IF(MINVAL(ABS(prd)) == 0) CALL user_algebraic_BC_diag (Lcn_diag, nlocal, ne_local, jlev, meth)
 
-   PRINT *, 'MINMAX DIAG:', MINVAL(ABS(Lcn_diag)), MAXVAL(ABS(Lcn_diag))
-   PRINT *, ' ' 
-
 
   END FUNCTION Lcn_diag
 
