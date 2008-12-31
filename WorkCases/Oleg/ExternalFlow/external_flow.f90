@@ -177,8 +177,9 @@ MODULE user_case
   REAL(pr), DIMENSION(:,:), ALLOCATABLE :: Xplate
   REAL (pr), DIMENSION(:,:), ALLOCATABLE :: e_tau, e_n
   REAL (pr) :: t_av, tau_av
-  REAL (pr) :: x_sponge, del_sponge, eta_sponge
+  REAL (pr) :: x_sponge(0:1), del_sponge(0:1), eta_sponge
   LOGICAL :: sponge_active
+  REAL(pr), DIMENSION(:), ALLOCATABLE :: chi_sponge 
 CONTAINS
 
   !
@@ -425,10 +426,10 @@ CONTAINS
   END DO
 
   t_av = 0.0_pr
-  call input_real ('t_av',t_av,'default', ' t_av: time after whihc the averaging starts')
+  call input_real ('t_av',t_av,'default', ' t_av: time after which the averaging starts')
 
   tau_av = 0.1_pr*(t_end-t_av)
-  call input_real ('tau_av',tau_av,'default', ' tau_av: time after whihc the averaging starts')
+  call input_real ('tau_av',tau_av,'default', ' tau_av: exponential time average constant')
 
   Qplate = 0.0_pr
   pi = 2.0_pr*ASIN(1.0_pr)
@@ -449,7 +450,7 @@ CONTAINS
      WRITE(id_string,'(I4.4)') INT(Q(N_Q))
      file_gen = TRIM(output_name_array(1)) // '.id' // id_string // '.' 
      OPEN(UNIT=17,FILE='results/' // TRIM(file_gen) // 'geom', STATUS='UNKNOWN')
-       WRITE(17,'("Q(deg): ",I2,1x,10(F10.5,1x))') N_Q,Q(1:N_Q)
+       WRITE(17,'("Q(deg): ",I2,1x,10(F10.5,1x))') Nplate,Qplate(1:Nplate)
      CLOSE(17)
 
   END IF
@@ -463,12 +464,12 @@ CONTAINS
   IF(sponge_active) THEN
 
      x_sponge = 1.0E+14_pr
-     call input_real ('x_sponge',x_sponge,'default',&
-                 ' x_sponge: location of sponge layer to dump velocity fluctuations')
+     call input_real_vector('x_sponge', x_sponge, 2, 'default',&
+                 ' x_sponge: (xmin,xmax) location of sponge layer to dump velocity fluctuations')
      
      del_sponge = 1.0_pr
-     call input_real ('del_sponge',del_sponge,'default', &
-          ' del_sponge: width of sponge layer')
+     call input_real_vector ('del_sponge', del_sponge, 2, 'default', &
+          ' del_sponge: width of sponge layers at xsponge(0:1) locations')
 
      eta_sponge = 1.0_pr
      call input_real ('eta_sponge',eta_sponge,'default', &
@@ -780,8 +781,8 @@ CONTAINS
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN ! ANY dimension
                 IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
-!!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
+                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+!!$                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
 !!$                ELSE IF( face(1)*face(2) == 1  ) THEN                      ! corner points
 !!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
@@ -841,8 +842,8 @@ CONTAINS
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN ! ANY dimension
                 IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
-!!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)     !Neuman conditions
+                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!$                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)     !Neuman conditions
 !!$                ELSE IF( face(1)*face(2) == 1  ) THEN                      ! corner points
 !!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
@@ -956,10 +957,9 @@ CONTAINS
     END IF
 
     IF(sponge_active) THEN
-       DO ie = 1, dim
+       DO ie = 2, MIN(2,dim) !dump only vertical velocity
           shift=(ie-1)*ng
-          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) &
-                                     - exp(-((x(:,2)-x_sponge)/del_sponge)**4)/eta_sponge*u_integrated(:,ie)
+          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - chi_sponge/eta_sponge*u_integrated(:,ie)
        END DO
     END IF
 
@@ -979,6 +979,7 @@ CONTAINS
                    user_rhs(shift+iloc(1:nloc)) = 0.0_pr
                    DO ie1 = 1,dim !convection with the mean
                       user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - Umn(ie1)*du(ie,iloc(1:nloc),ie1) 
+!!$                      user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - (u_integrated(+iloc(1:nloc),ie1)+Umn(ie1))*du(ie,iloc(1:nloc),ie1) 
                    END DO
                 END DO
              END IF
@@ -1068,10 +1069,9 @@ CONTAINS
     END IF
 
     IF(sponge_active) THEN
-       DO ie = 1, dim
+       DO ie = 2, MIN(2,dim) !dump only vertical velocity
           shift=(ie-1)*ng
-          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) &
-                                     - exp(-((x(:,2)-x_sponge)/del_sponge)**4)/eta_sponge*u(:,ie)
+          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - chi_sponge/eta_sponge*u(:,ie)
        END DO
     END IF
 
@@ -1093,6 +1093,8 @@ CONTAINS
                    user_Drhs(shift+iloc(1:nloc)) = 0.0_pr
                    DO ie1 = 1,dim !convection with the mean
                       user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) - Umn(ie1)*du(ie,iloc(1:nloc),ie1) 
+!!$                      user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) - (u_prev(iloc(1:nloc),ie1)+Umn(ie1))*du(ie,iloc(1:nloc),ie1) & 
+!!$                                                                    - u(iloc(1:nloc),ie1)*du(ne+ie,iloc(1:nloc),ie1) 
                    END DO
                 END DO
              END IF
@@ -1150,10 +1152,9 @@ CONTAINS
     END IF
 
     IF(sponge_active) THEN
-       DO ie = 1, dim
+       DO ie = 2, MIN(2,dim) !dump only vertical velocity
           shift=(ie-1)*ng
-          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) &
-                                           - exp(-((x(:,2)-x_sponge)/del_sponge)**4)/eta_sponge
+          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - chi_sponge/eta_sponge
        END DO
     END IF
 
@@ -1174,6 +1175,7 @@ CONTAINS
                    user_Drhs_diag(shift+iloc(1:nloc)) = 0.0_pr
                    DO ie1 = 1,dim !convection with the mean
                       user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) - Umn(ie1)*du(iloc(1:nloc),ie1) 
+!!$                      user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) - (u_prev_timestep(iloc(1:nloc))+Umn(ie1))*du(iloc(1:nloc),ie1)
                    END DO
                 END DO
              END IF
@@ -1243,9 +1245,9 @@ CONTAINS
     CHARACTER (LEN=256)  :: filename
 
     !================= OBSTACLE ====================
-    REAL (pr)                       :: drag, drag_av, drag_exp_av, lift, lift_av, lift_exp_av, q_av
-    REAL (pr), DIMENSION (dim)      :: force
-    INTEGER :: N_av
+    REAL (pr), SAVE             :: drag, drag_av, drag_exp_av, lift, lift_av, lift_exp_av, q_av
+    REAL (pr), DIMENSION (dim)  :: force
+    INTEGER, SAVE               :: N_av
     !==============================================
     
     !USER may define additional statistics ouutput here.
@@ -1285,7 +1287,7 @@ CONTAINS
        WRITE(*,'(" ")')
     ELSE !output for very last line in the code: used in CMA optimization procedure
        !CMA TEST:
-	   IF(CMA_active.AND.CMA_test) THEN
+       IF(CMA_active.AND.CMA_test) THEN
           drag_exp_av = 1.0_pr 
     	  IF(Nplate > 0) drag_exp_av = drag_exp_av + (Qplate(1)*180_pr/pi-30.0_pr)**2
 	      IF(Nplate > 1) drag_exp_av = drag_exp_av + (Qplate(2)*180_pr/pi+45.0_pr)**2
@@ -1295,7 +1297,7 @@ CONTAINS
 	      IF(Nplate > 5) drag_exp_av = drag_exp_av + (Qplate(6)*180_pr/pi-45.0_pr)**2
 	   END IF
        WRITE(*,'("AVERAGED DRAG")')
-       WRITE(*,'(E12.5)') drag_exp_av
+       WRITE(*,'(E12.5)') drag_av
     END IF
 
   END SUBROUTINE user_stats
@@ -1348,7 +1350,7 @@ CONTAINS
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     REAL(pr) tmp(nwlt,2*dim) !tmp for vorticity
-
+    INTEGER :: i
 
     u(:,n_var_mask) =  user_chi (nwlt, t_local) !--Defines mask for sphere (3d) or cylinder (2d)
     
@@ -1381,6 +1383,7 @@ CONTAINS
        END IF
 
     END IF
+
 
   END SUBROUTINE user_additional_vars
 
@@ -1549,6 +1552,30 @@ CONTAINS
     user_sound_speed(:) = 0.0_pr
 
   END FUNCTION user_sound_speed
+
+  SUBROUTINE  user_pre_process
+    IMPLICIT NONE
+    INTEGER :: i
+    
+    IF(sponge_active) THEN
+       IF(ALLOCATED(chi_sponge)) DEALLOCATE(chi_sponge)
+       ALLOCATE(chi_sponge(nwlt))
+       chi_sponge = 0.0_pr
+       DO i = -prd(1), prd(1)
+          chi_sponge = chi_sponge + &
+               0.5_pr * ( tanh( ( x(:,1)-x_sponge(0)+REAL(i,pr)*(xyzlimits(2,1)-xyzlimits(1,1)) )/del_sponge(0) )    &
+               -tanh( ( x(:,1)-x_sponge(1)+REAL(i,pr)*(xyzlimits(2,1)-xyzlimits(1,1)) )/del_sponge(1) ) ) 
+       END DO
+    END IF
+    
+  END SUBROUTINE user_pre_process
+
+  SUBROUTINE  user_post_process
+    IMPLICIT NONE
+
+    
+  END SUBROUTINE user_post_process
+
 
 END MODULE user_case
 

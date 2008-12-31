@@ -1,6 +1,13 @@
 %function out = showme3D(fileName, figType, plotType, varName, time)
 
 function showme3D(fileName,varName,st_num,fig_type)
+global RYB
+varName
+if ~isempty(strmatch(varName,'modWij','exact'))
+    RYB=logical(1);
+else
+    RYB=logical(0);
+end
 local_dir = pwd
 if isunix
     pl = '/'
@@ -58,3 +65,4 @@ c_wlt_3d( ...
 , [0 0 0 1000]...% x0,
 , [[0 1 0]' [1 0 0]'] ) % n0 
 set(gca,'View',[0 90])
+

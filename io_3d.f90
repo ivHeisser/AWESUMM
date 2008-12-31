@@ -1957,10 +1957,10 @@ CONTAINS
     nd_assym_bnd_high    = n_diff+1!MAX(1,n_diff)!1 !  Nd_assym_bnd_high                                 %
     nd2_assym_high       = n_diff+2!MAX(0,n_diff) !  Nd2_assym_high                                    %
     nd2_assym_bnd_high   = n_diff+2!MAX(2,n_diff) !  Nd2_assym_bnd_high                                %
-    nd_assym_low         = 2!2*n_diff +3 !  Nd_assym_low                                      %
-    nd_assym_bnd_low     = 2!2*n_diff +3 !  Nd_assym_bnd_low                                  %
-    nd2_assym_low        = 3!2*n_diff +3 !  Nd2_assym_low                                     %
-    nd2_assym_bnd_low    = 3!2*n_diff +3 !  Nd2_assym_bnd_low                                 %
+    nd_assym_low         = 0!2*n_diff +3 !  Nd_assym_low                                      %
+    nd_assym_bnd_low     = 1!2*n_diff +3 !  Nd_assym_bnd_low                                  %
+    nd2_assym_low        = 0!2*n_diff +3 !  Nd2_assym_low                                     %
+    nd2_assym_bnd_low    = 2!2*n_diff +3 !  Nd2_assym_bnd_low                                 %
     !**********************************************************************************
 
     nd_assym =     (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)

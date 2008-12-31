@@ -2481,8 +2481,10 @@ CONTAINS
                    ELSE IF  (ix_l+ix_h < 0  .AND. ix_h > 0) THEN    ! the right boundary
                       !swapping the backward_bias <-> forward_bias 
                       ix_l = MIN(MAX(ix_l,-ix_h-nd_assym(meth),-ih),ix_h-1)           
-                      ix_l = ix_l+backward_bias(meth) !swapping the rigth boundary only
-                      ix_h = ix_h-forward_bias(meth)
+!OLD                      ix_l = ix_l+backward_bias(meth) !swapping the rigth boundary only
+!OLD                      ix_h = ix_h-forward_bias(meth)
+                      ix_l = ix_l+forward_bias(meth) !swapping the rigth boundary only
+                      ix_h = ix_h-backward_bias(meth)
                    ELSE IF  (ix_l+ix_h < 0 .AND. ix_h == 0) THEN                         ! right on the right boundary
                       ix_l = MIN(MAX(ix_l,-nd_assym_bnd(meth),-ih),ix_h-1)
                    ELSE IF  (ix_l+ix_h > 0 .AND. ix_l < 0 ) THEN !  the left boundary
@@ -2974,8 +2976,10 @@ CONTAINS
                 ELSE IF  (ix_l+ix_h < 0  .AND. ix_h > 0) THEN    ! the right boundary
                    !swapping the backward_bias <-> forward_bias 
                    ix_l = MIN(MAX(ix_l,-ix_h-nd_assym(meth),-ix/2**(j_lev-j)),ix_h-1)
-                   ix_l = ix_l+backward_bias(meth) 
-                   ix_h = ix_h-forward_bias(meth) 
+!OLD                   ix_l = ix_l+backward_bias(meth) 
+!OLD                   ix_h = ix_h-forward_bias(meth) 
+                   ix_l = ix_l+forward_bias(meth) 
+                   ix_h = ix_h-backward_bias(meth) 
                 ELSE IF  (ix_l+ix_h < 0 .AND. ix_h == 0) THEN                         ! right on the right boundary
                    ix_l = MIN(MAX(ix_l,-nd_assym_bnd(meth),-ix/2**(j_lev-j)),ix_h-1)
                 ELSE IF  (ix_l+ix_h > 0 .AND. ix_l < 0) THEN    !  the left boundary
@@ -4277,6 +4281,7 @@ CONTAINS
           END IF
        END DO
     END IF
+	nwlt_global = nwlt
     DEALLOCATE(face_assigned)
     ! update the lv_bnd(2:3, , ) 
     ! The 2:3 indices are for mappign the bnd points to the end of a lower level 

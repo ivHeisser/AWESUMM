@@ -345,12 +345,16 @@ PROGRAM wavelet_transform
         CALL test_alloc( io_status, 'penal in main', nwlt )
         penal = user_chi(nwlt,0.0_pr)
      END IF
+
+     CALL user_pre_process
      !
      ! WE call user_initial_conditions here, In user_initial_conditions we can see if we are doing a retart
      ! by looking at the logical flag IC_restart
      ! We use u_old (set to u in init_DB on restart) because below adapt_grid starts with u_old and puts new adapted data in u.
      CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
      IF(sgsmodel /= 0) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
+
+     CALL user_post_process
 
      IF(flag == 1 .AND. sgsmodel /= 0) THEN
         PRINT *,'Finding mdl filter masks '
@@ -565,6 +569,8 @@ PROGRAM wavelet_transform
            CALL test_alloc( io_status, 'penal in main', nwlt )
            penal = user_chi(nwlt,t)
         END IF
+
+        CALL user_pre_process
         !
         ! we always need to call user_initial_conditions so even when adapting to  intital data the other variables
         !   get filled in DG
@@ -573,6 +579,7 @@ PROGRAM wavelet_transform
 
         IF(sgsmodel /= 0) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
 
+        CALL user_post_process
         !
         ! CAll case specific statistics routine
         ! Last arg 0 for adapting to IC then 1 for main integration loop
@@ -924,7 +931,7 @@ PROGRAM wavelet_transform
   !--Set weights for area/volume associated with each wlt collocation point
   CALL set_weights()
   
- 
+  !PAUSE
   CALL CPU_TIME (t6) ! for timing written to _log file
   DO WHILE (t < t_end)
      CALL CPU_TIME (t3)
@@ -1042,6 +1049,8 @@ PROGRAM wavelet_transform
 !!$     PRINT *, '!  U has been rounded ro REAL*4'
 !!$     PRINT *, '!'
 !!$     u(:,:) = 1.0_pr*REAL(u(:,:),4)
+
+     CALL user_pre_process
      
      !
      !  time advancement 
@@ -1066,6 +1075,8 @@ PROGRAM wavelet_transform
         stop
 
      END IF
+
+     CALL user_post_process
 
 !!$     PRINT *, '!'
 !!$     PRINT *, '!  WARNING !'

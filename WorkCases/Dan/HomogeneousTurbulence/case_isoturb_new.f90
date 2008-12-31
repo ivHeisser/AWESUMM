@@ -1059,6 +1059,16 @@ END FUNCTION user_rhs
     
   END SUBROUTINE user_sgs_force
 
+  SUBROUTINE  user_pre_process
+    IMPLICIT NONE
+     
+  END SUBROUTINE user_pre_process
+
+  SUBROUTINE  user_post_process
+    IMPLICIT NONE
+    
+  END SUBROUTINE user_post_process
+
 END MODULE user_case
 
 

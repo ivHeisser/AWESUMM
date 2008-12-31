@@ -1254,4 +1254,14 @@ SUBROUTINE  user_sgs_force (u_loc, nlocal)
 END SUBROUTINE  user_sgs_force
 
 
+  SUBROUTINE  user_pre_process
+    IMPLICIT NONE
+     
+  END SUBROUTINE user_pre_process
+
+  SUBROUTINE  user_post_process
+    IMPLICIT NONE
+    
+  END SUBROUTINE user_post_process
+
 END MODULE user_case
