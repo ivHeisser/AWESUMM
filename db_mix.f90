@@ -329,8 +329,10 @@ CONTAINS
                    ELSEWHERE (ii_l+ii_h < 0 .AND. ii_h > 0)        ! the right boundary
                       !swapping the backward_bias <-> forward_bias 
                       ii_l = MIN(MAX(ii_l,-ii_h-nd_assym,-ONE*i/step_jj),ii_h-ONE)           
-                      ii_l = ii_l+backward_bias !swapping the rigth boundary only
-                      ii_h = ii_h-forward_bias
+!OLD                      ii_l = ii_l+backward_bias !swapping the rigth boundary only
+!OLD                      ii_h = ii_h-forward_bias
+                      ii_l = ii_l+forward_bias !swapping the rigth boundary only
+                      ii_h = ii_h-backward_bias
                    ELSEWHERE (ii_l+ii_h < 0 .AND. ii_h == 0)                         ! right on the right boundary
                       ii_l = MIN(MAX(ii_l,-nd_assym_bnd,-ONE*i/step_jj),ii_h-ONE)
                    ELSEWHERE (ii_l+ii_h > 0 .AND. ii_l < 0 )       !  the left boundary

@@ -57,9 +57,9 @@ PROGRAM res2vis
   
   CHARACTER (LEN=u_variable_name_len) , DIMENSION(:), ALLOCATABLE :: u_variable_names_tmp
   
-  debug_level =  31     !31
-  verb_read = 2        ! do not use verbouse reading
-  debug = .NOT..FALSE.
+  debug_level =  0     !31
+  verb_read = 0        ! do not use verbouse reading
+  debug = .FALSE.
 
   
   CALL parallel_init

@@ -12,7 +12,7 @@ END MODULE precision
 MODULE sizes
   USE precision
   PUBLIC
-  INTEGER ::  nwlt,nwltj
+  INTEGER ::  nwlt,nwltj, nwlt_global
   INTEGER ::  nwlt_intrnl, nwlt_bnd
   INTEGER ::  nwlt_p_ghost   ! # avtive wavelets plus all the ghost points
   INTEGER   :: nwlt_old, nwltj_old

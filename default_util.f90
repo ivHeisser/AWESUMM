@@ -34,7 +34,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:ieq), INTENT (INOUT) :: scl
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
     REAL (pr) :: floor, tmp
-    INTEGER :: ie, ie_index, nwlt_global
+    INTEGER :: ie, ie_index, nwlt_tmp
     REAL (pr) ,save, ALLOCATABLE, DIMENSION (:) :: scl_old
     LOGICAL  ,save :: startup_init = .TRUE.
     LOGICAL :: use_default = .TRUE.
@@ -67,12 +67,12 @@ CONTAINS
              ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
                 !scl(ie)= SQRT ( SUM( (u_loc(1:nwlt_loc,ie_index)**2) )/nwlt_loc  )
                 scl(ie)= SUM( (u_loc(1:nwlt_loc,ie_index)**2) )
-                nwlt_global = nwlt_loc
+                nwlt_tmp = nwlt_loc
 #ifdef MULTIPROC
                 CALL parallel_global_sum (REAL=scl(ie))
-                CALL parallel_global_sum (INTEGER=nwlt_global)
+                CALL parallel_global_sum (INTEGER=nwlt_tmp)
 #endif
-                scl(ie)= SQRT ( scl(ie)/nwlt_global )
+                scl(ie)= SQRT ( scl(ie)/nwlt_tmp )
              ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
 
                 scl(ie)= SUM( (u_loc(1:nwlt_loc,ie_index)**2)*dA )

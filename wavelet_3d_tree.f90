@@ -144,12 +144,14 @@ CONTAINS
        u_out(:,i_var_trns(i)) = u_tmp(:,i)
     END DO
 
-
-#ifdef MULTIPROC
-    ! delete nodes marked as from other processors from link lists and db
-    ! (we might not need this cleaning here every time)
-    CALL DB_clean_other_proc_nodes 
-#endif
+    
+!!$    !--- WARNING ---
+!!$    ! moved to adapt_grid
+!!$#ifdef MULTIPROC
+!!$    ! delete nodes marked as from other processors from link lists and db
+!!$    ! (we might not need this cleaning here every time)
+!!$    CALL DB_clean_other_proc_nodes 
+!!$#endif
 
 
   END SUBROUTINE c_wlt_trns_mask
@@ -678,7 +680,16 @@ CONTAINS
 !!$       PAUSE 'XXXX'
 !!$    END IF
     
+    IF ( BTEST(debug_level,1) ) PRINT *, 'adapt_grid:'
     
+    !--- WARNING ---
+    ! moved to here from c_wlt_trns_mask
+#ifdef MULTIPROC
+    ! delete nodes marked as from other processors from link lists and db
+    ! (we might not need this cleaning here every time)
+    CALL DB_clean_other_proc_nodes 
+#endif
+
     !***********************************************************
     !* Start grid adaptation criteria
     !***********************************************************
@@ -718,14 +729,14 @@ CONTAINS
 
     CALL adjacent_wlt_DB (ij_adj, adj_type, par_rank, par_rank)
     
-    ! --- WARNING ---
-    ! we might not need synchronization right here
-    ! it could be done after the reconstruction check only
-    ! --- WARNING ---
-#ifdef MULTIPROC
-    ! start from j_mn+1 since j_mn and lower levels has been added anyway
-    CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
-#endif
+!!$    ! --- WARNING ---
+!!$    ! we might not need synchronization right here
+!!$    ! it could be done after the reconstruction check only
+!!$    ! --- WARNING ---
+!!$#ifdef MULTIPROC
+!!$    ! start from j_mn+1 since j_mn and lower levels has been added anyway
+!!$    CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
+!!$#endif
 
 
     !CALL DB_PRINT_INFO
@@ -811,7 +822,6 @@ CONTAINS
     CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
 #endif
     
-    
     ! indices_tree() will be sweeping through sig list
     ! so, move zero (or old) id from sig_list to ghost
     ! (for all the processors)
@@ -856,14 +866,19 @@ CONTAINS
     END IF
 #endif
 
+!!$    !--- WARNING ---
+!!$    ! lists are not changed in indices_tree,
+!!$    ! so we might not need to clean sig_list here again
+!!$    CALL DB_move_zero_sig_to_gho    
+!!$    !CALL DB_PRINT_INFO
+
     
     ! add ghosts (parallel version requires some preparation and cleaning)
-    CALL DB_move_zero_sig_to_gho    
-    !CALL DB_PRINT_INFO
 #ifdef MULTIPROC
     CALL add_ghost_DB_parallel_antea
 #endif
     CALL add_ghost_DB
+
 
 !!$#ifdef MULTIPROC
 !!$    ! --- WARNING ---
@@ -875,6 +890,8 @@ CONTAINS
 
 
 
+    ! rewrite/create indx_DB from the nodes of sig list of the database
+    ! (take inverse mapping, etc, from the database)
     CALL indices_DB (par_rank, par_rank)
 
 
@@ -961,6 +978,21 @@ CONTAINS
 
 !!$    CALL DB_PRINT_INFO
 #ifdef MULTIPROC
+    ! ??????????????? Question for Alexei to check ??????????????????
+	! Alexei, I think herre we need to go through complete list (sig+adj+ghost)
+	!         perfrom reconstruction check on the complete list (rather that significant, 
+    !         which was updated after was created before sincronization, so you run it again).
+	!         However, you do not check if any points on ghost list are significant.
+	!         If I understand corectly, we did the reconstruction check on each processor, 
+	!         then sinchorized all significant list between processors. So the 
+	!         the reconstruction check just below is not necessary. 
+	!          
+	!         The bug as I see it is then in the next line you go through significant list and request
+	!         all the nodes that are significant or adjacent.  The flaw is that we have to go through
+	!         ghost list and request all the nodes that are significant or adjacent.
+	!         Please check if I am correct.  If I am that is a major flaw, which hopefully is the last one.
+	! Oleg (Dec. 16, 2008    
+	! 
     ! add nodes which are required for the transform inside the current processor
     ! (some of these nodes may belong to other processors)
     DO trnsf_type =0, 0
@@ -1030,11 +1062,11 @@ CONTAINS
     
     
     
-
-
+    
+    
     ! delete nodes with zero (or old) id from all link-lists (and from db if possible)       
     CALL DB_update_DB
-
+    
     ! sweep the given list and set function values to 0 and 0.0_pr  
     CALL clean_DB(list_gho,.TRUE.,.TRUE.)
     
@@ -1099,9 +1131,9 @@ CONTAINS
     
     ! number of ghosts will be different for parallel code
     ! (external ghosts are not propagated to their processors)
-!!$    ! set used in main global variable nwlt_p_ghost
-!!$    ! without printing of output in count_DB
-!!$    IF( BTEST(debug_level,0) ) CALL count_DB( OUTPUT=.FALSE. )
+    ! set used in main global variable nwlt_p_ghost
+    ! without printing of output in count_DB
+    IF( BTEST(debug_level,0) ) CALL count_DB( OUTPUT=.FALSE. )
     
     
 !!$    IF( BTEST(debug_level,2) ) THEN
@@ -1185,7 +1217,6 @@ CONTAINS
     IF (PRESENT(SECOND_CALL)) is_second_call = SECOND_CALL
     ! store .inp values and set current to .res
     IF (IC_from_restart_file) THEN
-       PRINT *,'N_PRDCT,N_UPDT=',n_prdct,n_updt
        PRINT *,'is_second_call = ',is_second_call
        n_prdct_inp = n_prdct
        n_updt_inp = n_updt
@@ -1194,12 +1225,8 @@ CONTAINS
        ! redefine initialized before values (set it as a function)
        maxval_n_updt = maxval(n_updt)
        maxval_n_prdct = maxval(n_prdct)
-       DO trnsf_type = 0, n_trnsf_type !0 - regular, 1 - inernal
-          n_assym_prdct(:,trnsf_type)     = MAX(2*n_prdct,n_prdct)!0 !  N_assym_prdct for regualr wavelet transform       %
-          n_assym_prdct_bnd(:,trnsf_type) = MAX(2*n_prdct,n_prdct)!1 !  N_assym_prdct_bnd for regualr wavelet transform   % 
-          n_assym_updt(:,trnsf_type)      = 0!MAX(0*n_updt, n_updt)!0 !  N_assym_updt for regualr wavelet transform        %
-          n_assym_updt_bnd(:,trnsf_type)  = 0!MAX(0*n_updt, n_updt)!1 !  N_assym_updt_bnd for regualr wavelet transform    %
-       END DO
+       ! set n_assym_prdct/prdct_bnd/updt/updt_bnd
+       CALL set_max_assymetry
     END IF
     
     
@@ -1535,9 +1562,9 @@ CONTAINS
 
     ! number of ghosts will be different for parallel code
     ! (external ghosts are not propagated to their processors)
-!!$    ! set used in main global variable nwlt_p_ghost
-!!$    ! without printing of output in count_DB
-!!$    IF( BTEST(debug_level,0) ) CALL count_DB( OUTPUT=.FALSE. )
+    ! set used in main global variable nwlt_p_ghost
+    ! without printing of output in count_DB
+    IF( BTEST(debug_level,0) ) CALL count_DB( OUTPUT=.FALSE. )
     IF( BTEST(debug_level,2) ) PRINT *, 'init_DB: finished'
     
   END SUBROUTINE init_DB
@@ -1920,10 +1947,11 @@ CONTAINS
 
 
     ! synchronize status of the grid
-#ifdef MULTIPROC
-    CALL parallel_global_sum (LOGICALOR=new_grid)
-#endif
-
+    ! and set global number of wavelets to be used elsewhere
+    CALL parallel_global_sum( LOGICALOR=new_grid )
+    nwlt_global = nwlt_l
+    CALL parallel_global_sum( INTEGER=nwlt_global )
+    
 
     IF(j_lev > j_mx) THEN
        WRITE(*,'("ERROR: j_lev>j_mx")')
@@ -1933,7 +1961,13 @@ CONTAINS
     j_full=j_mn_local                                                        ! set j_full (for derivative calculations)
     IF (ireg.NE.-1) THEN
        DO j = j_mn_local, j_lev
-          IF( Nwlt_lev(j,1) == PRODUCT(mxyz(1:dim)*2**(j-1)+1-prd(1:dim)) )  j_full = j
+          count = Nwlt_lev(j,1)
+          CALL parallel_global_sum( INTEGER=count )
+          IF ( count == PRODUCT(mxyz(1:dim)*2**(j-1)+1-prd(1:dim)) )  THEN
+             j_full = j
+          ELSE
+             EXIT
+          END IF
        END DO
     END IF
     !j_full = 1
@@ -2089,7 +2123,7 @@ CONTAINS
     INTEGER :: i1(1), ii, jj, j_df, wlt_type, face_type, dir_type, step, step2, iloc, nproc, &
          ierr, i_p(0:dim), i_p_cube(0:dim), &
          iveclocal(dim), dir(dim), ixyz1(dim), wlt(dim), i_l(dim), i_h(dim), &
-         ZERO(dim,1), num, proc, size_node, num_recv, nwlt_global
+         ZERO(dim,1), num, proc, size_node, num_recv, nwlt_tmp
 
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
@@ -2174,18 +2208,16 @@ CONTAINS
           WRITE(*,'(A)')  " "
        END IF
        
-       nwlt_global = nwlt
-#ifdef MULTIPROC
-       CALL parallel_global_sum (INTEGER=nwlt_global)
-#endif
+!!$       nwlt_global = nwlt
+!!$#ifdef MULTIPROC
+!!$       CALL parallel_global_sum (INTEGER=nwlt_global)
+!!$#endif
        dA = PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))/nwlt_global
        dA_level = 0.0_pr
        DO j = 1, j_lev
-          nwlt_global = Nwlt_lev(j,1)
-#ifdef MULTIPROC
-          CALL parallel_global_sum (INTEGER=nwlt_global)
-#endif
-          dA_level(1:Nwlt_lev(j,1),j) = PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))/nwlt_global
+          nwlt_tmp = Nwlt_lev(j,1)
+          CALL parallel_global_sum (INTEGER=nwlt_tmp)
+          dA_level(1:Nwlt_lev(j,1),j) = PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))/nwlt_tmp
        END DO
 
        !==========================================================================================
