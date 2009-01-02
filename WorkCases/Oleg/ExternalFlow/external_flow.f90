@@ -7,10 +7,11 @@ MODULE CMA_input
   INTEGER :: N_Q, N_input_names, N_output_names
   REAL(pr), DIMENSION(:), ALLOCATABLE :: Q 
   CHARACTER (LEN=256), DIMENSION(:), ALLOCATABLE ::  input_name_array, output_name_array
+  LOGICAL :: CMA_active=.FALSE., CMA_test=.FALSE.
   
 
   PUBLIC :: N_Q, N_input_names, N_output_names, Q, input_name_array, output_name_array
-  PUBLIC :: read_CMA_input
+  PUBLIC :: read_CMA_input, CMA_active, CMA_test
 
   CONTAINS
     
@@ -172,10 +173,13 @@ MODULE user_case
   REAL(pr) :: Re, R_obst
   INTEGER  :: Nplate
   REAL(pr) :: Dplate, chord
-  REAL(pr), DIMENSION(:), ALLOCATABLE :: Lplate, Qplate, Qplate_cum
+  REAL(pr), DIMENSION(:), ALLOCATABLE :: Lplate, Qplate, Qgoal, Qplate_cum
   REAL(pr), DIMENSION(:,:), ALLOCATABLE :: Xplate
   REAL (pr), DIMENSION(:,:), ALLOCATABLE :: e_tau, e_n
-  REAL (pr) :: time_av, tau_av
+  REAL (pr) :: t_av, tau_av
+  REAL (pr) :: x_sponge(0:1), del_sponge(0:1), eta_sponge
+  LOGICAL :: sponge_active
+  REAL(pr), DIMENSION(:), ALLOCATABLE :: chi_sponge 
 CONTAINS
 
   !
@@ -249,13 +253,13 @@ CONTAINS
     !
     ! In integrated variables (3D)
 
-                   WRITE (u_variable_names(1), u_variable_names_fmt) 'Velocity_u_@t  '
-    IF( dim >= 2 ) WRITE (u_variable_names(2), u_variable_names_fmt) 'Velocity_v_@t  '
-    IF( dim >= 3 ) WRITE (u_variable_names(3), u_variable_names_fmt) 'Velocity_w_@t  '
-    WRITE (u_variable_names(n_var_pressure), u_variable_names_fmt) 'Pressure  '
-    IF( n_var_mask /= 0 ) WRITE (u_variable_names(n_var_mask), u_variable_names_fmt) 'obstacle_@t  '
-    IF( adaptMagVort .OR. saveMagVort) WRITE (u_variable_names(n_var_modvort), u_variable_names_fmt) 'modWij  '
-    IF( adaptNormS .OR. saveNormS)   WRITE (u_variable_names(n_var_modSij), u_variable_names_fmt)  'modSij  '
+                   WRITE (u_variable_names(1), u_variable_names_fmt) 'U    '
+    IF( dim >= 2 ) WRITE (u_variable_names(2), u_variable_names_fmt) 'V    '
+    IF( dim >= 3 ) WRITE (u_variable_names(3), u_variable_names_fmt) 'W    '
+    WRITE (u_variable_names(n_var_pressure), u_variable_names_fmt)   'P    '
+    IF( n_var_mask /= 0 ) WRITE (u_variable_names(n_var_mask), u_variable_names_fmt) 'Mask  '
+    IF( adaptMagVort .OR. saveMagVort) WRITE (u_variable_names(n_var_modvort), u_variable_names_fmt) 'modWij'
+    IF( adaptNormS .OR. saveNormS)   WRITE (u_variable_names(n_var_modSij), u_variable_names_fmt)  'modSij'
 
     !
     ! setup logical variable mapping arrays
@@ -352,6 +356,22 @@ CONTAINS
 
   END SUBROUTINE  user_setup_pde
 
+  SUBROUTINE  user_read_command_line_input
+ 	USE share_consts
+    USE CMA_input
+	IMPLICIT NONE
+    INTEGER:: i
+
+    !***************************************************************
+    CALL read_CMA_input(1) !input parameter is the # of the argument 
+    !***************************************************************
+
+    file_name = TRIM(input_name_array(1))
+	CMA_active = .TRUE.
+
+
+  END SUBROUTINE 
+
   !
   ! read variables from input file for this user case 
   !
@@ -360,7 +380,8 @@ CONTAINS
     USE CMA_input
 	IMPLICIT NONE
     INTEGER:: i
-
+    CHARACTER (LEN=4) :: id_string
+   
   call input_real ('Re',Re,'stop', &
        ' Re: Reynolds number')
   nu = 1.0_pr/Re
@@ -404,11 +425,11 @@ CONTAINS
      chord = chord + Lplate(i)
   END DO
 
-  time_av = 0.0_pr
-  call input_real ('time_av',time_av,'default', ' time_av: time after whihc the averaging starts')
+  t_av = 0.0_pr
+  call input_real ('t_av',t_av,'default', ' t_av: time after which the averaging starts')
 
-  tau_av = 0.1_pr*(t_end-t_begin)
-  call input_real ('tau_av',tau_av,'default', ' tau_av: time after whihc the averaging starts')
+  tau_av = 0.1_pr*(t_end-t_av)
+  call input_real ('tau_av',tau_av,'default', ' tau_av: exponential time average constant')
 
   Qplate = 0.0_pr
   pi = 2.0_pr*ASIN(1.0_pr)
@@ -417,24 +438,44 @@ CONTAINS
 
   PRINT *, 'read from file input: Qplate(DEG)=',Qplate
 
-  !***************************************************************
-  CALL read_CMA_input(1) !input parameter is the # of the argument 
-  !***************************************************************
-  IF(Nplate /= N_Q) THEN
-     PRINT *, 'ERROR: Npalte/=N_Q, Nplate=',Nplate, ' N_Q=',N_Q
-	 STOP
-  END IF
-  Qplate(1:N_Q) = Q(1:N_Q)
+  IF(CMA_active) THEN
+     IF(Nplate /= N_Q-1) THEN
+        PRINT *, 'ERROR: Npalte/=N_Q, Nplate=',Nplate, ' N_Q=',N_Q
+	    STOP
+     END IF
+     Qplate(1:Nplate) = Q(1:Nplate)
   
-  PRINT *, 'read from line input: Qplate(DEG)=',Qplate
+     PRINT *, 'read from CMA line input: Qplate(DEG)=',Qplate
+
+     WRITE(id_string,'(I4.4)') INT(Q(N_Q))
+     file_gen = TRIM(output_name_array(1)) // '.id' // id_string // '.' 
+     OPEN(UNIT=17,FILE='results/' // TRIM(file_gen) // 'geom', STATUS='UNKNOWN')
+       WRITE(17,'("Q(deg): ",I2,1x,10(F10.5,1x))') Nplate,Qplate(1:Nplate)
+     CLOSE(17)
+
+  END IF
 
   Qplate = Qplate / 180_pr * pi ! angle in radians
 
-!===============================================================
-!  file_name = input_name_array(1)
-!  print *, 'input file name: ',TRIM(file_name)
-!  CALL start_reader(TRIM(file_name), VERB=.TRUE.)      ! initialize general file reader
+  sponge_active = .FALSE.
+  call input_logical ('sponge_active',sponge_active,'default', &
+                  '  if .TRUE. adds sponge layer to dump velocity fluctuations')
 
+  IF(sponge_active) THEN
+
+     x_sponge = 1.0E+14_pr
+     call input_real_vector('x_sponge', x_sponge, 2, 'default',&
+                 ' x_sponge: (xmin,xmax) location of sponge layer to dump velocity fluctuations')
+     
+     del_sponge = 1.0_pr
+     call input_real_vector ('del_sponge', del_sponge, 2, 'default', &
+          ' del_sponge: width of sponge layers at xsponge(0:1) locations')
+
+     eta_sponge = 1.0_pr
+     call input_real ('eta_sponge',eta_sponge,'default', &
+          ' eta_sponge: characteristic dumping time of sponge layer')
+
+  END IF
   END SUBROUTINE  user_read_input
 
   !
@@ -740,8 +781,8 @@ CONTAINS
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN ! ANY dimension
                 IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
-!!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
+                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+!!$                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
 !!$                ELSE IF( face(1)*face(2) == 1  ) THEN                      ! corner points
 !!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
@@ -801,8 +842,8 @@ CONTAINS
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN ! ANY dimension
                 IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
-!!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)     !Neuman conditions
+                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!$                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)     !Neuman conditions
 !!$                ELSE IF( face(1)*face(2) == 1  ) THEN                      ! corner points
 !!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
@@ -915,6 +956,13 @@ CONTAINS
        END DO
     END IF
 
+    IF(sponge_active) THEN
+       DO ie = 2, MIN(2,dim) !dump only vertical velocity
+          shift=(ie-1)*ng
+          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - chi_sponge/eta_sponge*u_integrated(:,ie)
+       END DO
+    END IF
+
     !--Go through all Boundary points that are specified
     i_p_face(0) = 1
     DO i=1,dim
@@ -931,6 +979,7 @@ CONTAINS
                    user_rhs(shift+iloc(1:nloc)) = 0.0_pr
                    DO ie1 = 1,dim !convection with the mean
                       user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - Umn(ie1)*du(ie,iloc(1:nloc),ie1) 
+!!$                      user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - (u_integrated(+iloc(1:nloc),ie1)+Umn(ie1))*du(ie,iloc(1:nloc),ie1) 
                    END DO
                 END DO
              END IF
@@ -1019,6 +1068,15 @@ CONTAINS
        END DO
     END IF
 
+    IF(sponge_active) THEN
+       DO ie = 2, MIN(2,dim) !dump only vertical velocity
+          shift=(ie-1)*ng
+          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - chi_sponge/eta_sponge*u(:,ie)
+       END DO
+    END IF
+
+
+
     !--Go through all Boundary points that are specified
     i_p_face(0) = 1
     DO i=1,dim
@@ -1035,6 +1093,8 @@ CONTAINS
                    user_Drhs(shift+iloc(1:nloc)) = 0.0_pr
                    DO ie1 = 1,dim !convection with the mean
                       user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) - Umn(ie1)*du(ie,iloc(1:nloc),ie1) 
+!!$                      user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) - (u_prev(iloc(1:nloc),ie1)+Umn(ie1))*du(ie,iloc(1:nloc),ie1) & 
+!!$                                                                    - u(iloc(1:nloc),ie1)*du(ne+ie,iloc(1:nloc),ie1) 
                    END DO
                 END DO
              END IF
@@ -1091,6 +1151,14 @@ CONTAINS
        END DO
     END IF
 
+    IF(sponge_active) THEN
+       DO ie = 2, MIN(2,dim) !dump only vertical velocity
+          shift=(ie-1)*ng
+          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - chi_sponge/eta_sponge
+       END DO
+    END IF
+
+
     !--Go through all Boundary points that are specified
     i_p_face(0) = 1
     DO i=1,dim
@@ -1107,6 +1175,7 @@ CONTAINS
                    user_Drhs_diag(shift+iloc(1:nloc)) = 0.0_pr
                    DO ie1 = 1,dim !convection with the mean
                       user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) - Umn(ie1)*du(iloc(1:nloc),ie1) 
+!!$                      user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) - (u_prev_timestep(iloc(1:nloc))+Umn(ie1))*du(iloc(1:nloc),ie1)
                    END DO
                 END DO
              END IF
@@ -1168,6 +1237,7 @@ CONTAINS
 !    USE spectra_module
     USE wlt_vars
     USE vector_util_mod
+	USE CMA_input
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
     INTEGER , INTENT (IN) :: j_mn 
@@ -1175,9 +1245,9 @@ CONTAINS
     CHARACTER (LEN=256)  :: filename
 
     !================= OBSTACLE ====================
-    REAL (pr)                       :: drag, drag_av, drag_exp_av, lift, lift_av, lift_exp_av, q_av
-    REAL (pr), DIMENSION (dim)      :: force
-    INTEGER :: N_av
+    REAL (pr), SAVE             :: drag, drag_av, drag_exp_av, lift, lift_av, lift_exp_av, q_av
+    REAL (pr), DIMENSION (dim)  :: force
+    INTEGER, SAVE               :: N_av
     !==============================================
     
     !USER may define additional statistics ouutput here.
@@ -1189,7 +1259,7 @@ CONTAINS
        IF (imask_obstacle) THEN !--Calculate force
           CALL user_cal_force (u(:,1:dim), nwlt, t, force, drag, lift)
           !--- calculating time averaged quantities ---------
-          IF(t <= time_av) THEN
+          IF(t <= t_av) THEN
              N_av = 1
              lift_av = lift
              lift_exp_av = lift
@@ -1216,8 +1286,18 @@ CONTAINS
        WRITE(*,'("***********************************************************************")')
        WRITE(*,'(" ")')
     ELSE !output for very last line in the code: used in CMA optimization procedure
+       !CMA TEST:
+       IF(CMA_active.AND.CMA_test) THEN
+          drag_exp_av = 1.0_pr 
+    	  IF(Nplate > 0) drag_exp_av = drag_exp_av + (Qplate(1)*180_pr/pi-30.0_pr)**2
+	      IF(Nplate > 1) drag_exp_av = drag_exp_av + (Qplate(2)*180_pr/pi+45.0_pr)**2
+	      IF(Nplate > 2) drag_exp_av = drag_exp_av + (Qplate(3)*180_pr/pi-30.0_pr)**2
+	      IF(Nplate > 3) drag_exp_av = drag_exp_av + (Qplate(4)*180_pr/pi+20.0_pr)**2
+	      IF(Nplate > 4) drag_exp_av = drag_exp_av + (Qplate(5)*180_pr/pi+30.0_pr)**2
+	      IF(Nplate > 5) drag_exp_av = drag_exp_av + (Qplate(6)*180_pr/pi-45.0_pr)**2
+	   END IF
        WRITE(*,'("AVERAGED DRAG")')
-       WRITE(*,'(E12.5)') drag_exp_av
+       WRITE(*,'(E12.5)') drag_av
     END IF
 
   END SUBROUTINE user_stats
@@ -1270,7 +1350,7 @@ CONTAINS
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     REAL(pr) tmp(nwlt,2*dim) !tmp for vorticity
-
+    INTEGER :: i
 
     u(:,n_var_mask) =  user_chi (nwlt, t_local) !--Defines mask for sphere (3d) or cylinder (2d)
     
@@ -1303,6 +1383,7 @@ CONTAINS
        END IF
 
     END IF
+
 
   END SUBROUTINE user_additional_vars
 
@@ -1471,6 +1552,30 @@ CONTAINS
     user_sound_speed(:) = 0.0_pr
 
   END FUNCTION user_sound_speed
+
+  SUBROUTINE  user_pre_process
+    IMPLICIT NONE
+    INTEGER :: i
+    
+    IF(sponge_active) THEN
+       IF(ALLOCATED(chi_sponge)) DEALLOCATE(chi_sponge)
+       ALLOCATE(chi_sponge(nwlt))
+       chi_sponge = 0.0_pr
+       DO i = -prd(1), prd(1)
+          chi_sponge = chi_sponge + &
+               0.5_pr * ( tanh( ( x(:,1)-x_sponge(0)+REAL(i,pr)*(xyzlimits(2,1)-xyzlimits(1,1)) )/del_sponge(0) )    &
+               -tanh( ( x(:,1)-x_sponge(1)+REAL(i,pr)*(xyzlimits(2,1)-xyzlimits(1,1)) )/del_sponge(1) ) ) 
+       END DO
+    END IF
+    
+  END SUBROUTINE user_pre_process
+
+  SUBROUTINE  user_post_process
+    IMPLICIT NONE
+
+    
+  END SUBROUTINE user_post_process
+
 
 END MODULE user_case
 

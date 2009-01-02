@@ -1,9 +1,4 @@
-function showsol(myplot_comp,filebase,iter,xoffset,myAt,mydelp,numlines,fignum)
-%
-%--------------- Solution---------------------------------------------------
-%
-% required variables:
-%  u,x,y,z,nx,ny,nz,dim
+function showsol(myplot_comp,filebase,iter,xoffset,myAt,mydelp,numlines,clo,chi)
 
 close all
 myAt=myAt/(1.0-2.0*mydelp);
@@ -18,8 +13,6 @@ else
     pl = '\';
 end
 global POSTPROCESS_DIR
-%POSTPROCESS_DIR = '/home/vasilyev/wlt_3d_DBs_Jonathan/post_process'
-%POSTPROCESS_DIR = 'D:\Oleg_Vasilyev\Research\FORTRAN\wlt_3d_DBs\post_process'
 POSTPROCESS_DIR = [pwd pl '..' pl '..' pl '..' pl '..' pl 'post_process']
 
 path(path,POSTPROCESS_DIR)
@@ -28,9 +21,6 @@ clear pl
 cd(local_dir)
 cd('..')
 
-%numlines=0 %4
-
-%file='test.';
 eps=0.0;
 plot_type = 'surf';
 j_range=[0 20]; 
@@ -39,7 +29,6 @@ az=0;
 el=90;
 slev=0.9;
 station_num=iter;
-%fignum=1;
 x0=[0 0 0 2];
 n0=[[0 1 1]' [0 1 -1]'];
 
@@ -140,53 +129,56 @@ else
 end
 cd('mfiles')   
 
-params=['k'; 'b'; 'r'; 'g'; 'm']
-szs=[4,3,2,2,2]
-figure(fignum)
-for j=0:numlines-1
-    yind=min(max(round((length(y)-1)/4*j)+1,1),length(y));
+maxcol=0.8
+numcolorints=ceil((numlines-1)/6)
+rgbarray=zeros(numcolorints*6+1,3)
+rgbarray(1,:)=[0 0 0]
+for i=1:numcolorints
+   curval=(numcolorints-i+1)/numcolorints*maxcol
+   rgbarray((i-1)*6+2,:)=[0 0 curval]
+   rgbarray((i-1)*6+3,:)=[0 curval 0]
+   rgbarray((i-1)*6+4,:)=[curval 0 0]
+   rgbarray((i-1)*6+5,:)=[0 curval curval]
+   rgbarray((i-1)*6+6,:)=[curval 0 curval]
+   rgbarray((i-1)*6+7,:)=[curval curval 0]
+end
+szs=4:-2/numlines:2
+if numlines>1
+for j=1:numlines
+    yind=min(max(round((length(y)-1)/(numlines-1)*(j-1))+1,1),length(y));
     centerline=y(yind)
-    plot(x,u_var(yind,:),params(j+1,:),'LineWidth',szs(j+1))
+    plot(x,u_var(yind,:,1),'Color',rgbarray(j,:),'LineWidth',szs(j))
     tempstr=strcat('y=',num2str(centerline))
-    forleg(1:length(tempstr),j+1)=tempstr;
+    forleg(1:length(tempstr),j)=tempstr;
     title(strcat(myplot_comp,' profile'),'FontSize',18)
     hold on
 end
+
 legend(forleg')
 set(gca,'FontSize',16)
 hold off
-%orient landscape
-curstr=strcat('plots/',filebase,'_ylines_',myplot_comp,'.fig');
+curstr=strcat('plots/',filebase,'_ylines_',myplot_comp,'_',num2str(iter),'.fig');
 saveas(gcf,curstr)
-%curstr=strcat('plots/',filebase,'_ylines_',myplot_comp,'.eps');
-%print('-depsc2',curstr)
-%curstr=strcat('plots/',filebase,'_ylines_',myplot_comp,'.jpg');
-%print('-djpeg',curstr)
+end
 
-figure(fignum+1)
-for j=0:numlines-1
-    xind=min(max(round((length(x)-1)/4*j)+1,1),length(x));
+if numlines > 1
+for j=1:numlines
+    xind=min(max(round((length(x)-1)/(numlines-1)*(j-1))+1,1),length(x));
     centerline=x(xind)
-    plot(y,u_var(:,xind),params(j+1,:),'LineWidth',szs(j+1))
+    plot(y,u_var(:,xind,1),'Color',rgbarray(j,:),'LineWidth',szs(j))
     tempstr=strcat('x=',num2str(centerline))
-    forleg2(1:length(tempstr),j+1)=tempstr;
+    forleg2(1:length(tempstr),j)=tempstr;
     title(strcat(myplot_comp,' profile'),'FontSize',18)
     hold on
 end
+
 legend(forleg2')
 set(gca,'FontSize',16)
 hold off
-%orient landscape
-curstr=strcat('plots/',filebase,'_xlines_',myplot_comp,'.fig');
+curstr=strcat('plots/',filebase,'_xlines_',myplot_comp,'_',num2str(iter),'.fig');
 saveas(gcf,curstr)
-%curstr=strcat('plots/',filebase,'_xlines_',myplot_comp,'.eps');
-%print('-depsc2',curstr)
-%curstr=strcat('plots/',filebase,'_xlines_',myplot_comp,'.jpg');
-%print('-djpeg',curstr)
+end
 
-figure(fignum+2)
-    
-  
   fprintf('time = %12.8f\n', time);     % 6/7/07 addition
   
   if ( dim == 2 )&((strcmp(plot_type,'isosurface'))|(strcmp(plot_type,'slice')))
@@ -222,7 +214,6 @@ figure(fignum+2)
     xbeg=max(fix(xoffset/(max(x)-min(x))*length(x)),1);
     xend=length(x)-fix(xoffset/(max(x)-min(x))*length(x));
     
-  if( strcmp(plot_type  , 'surf'))
     if( nz ~= 1 ) % if nz ~=1 we assume dim == 3
       zmin=min(min(min(u_var)));
       zmax=max(max(max(u_var)));
@@ -243,186 +234,43 @@ figure(fignum+2)
       l1=0.1;b1=0.1;w1=0.75;h1=0.75;
       ax1 = axes('position',[l1,b1,w1,h1]);
       surface(y,x,u_var(:,:,zslice)');
-%      surface(x,y,u_var(:,:,zslice));
       shading interp;
       view(az,el);
-      % for vorticity to look nice use :    vor_pal;
-      %  wmax = max(max(abs(u_var(:,:,zslice))))
       if zmin==zmax
         zmin=zmax-1
       end
       caxis([zmin zmax]);
-      %ax2 = axes('position',[l1+w1+0.02,b1+0.02,0.03,h1*0.92]);
-      %set(ax2,'fontsize',16);
       set(gcf,'renderer','zbuffer');
       set(gca,'xlim',[ymin,ymax],'ylim',[xmin,xmax],'zlim',[zmin,zmax]);
-      set(gca,'PlotBoxAspectRatio',[1 3 1])
+      maxrat=3;
+      minlen=min(min((xmax-xmin),(ymax-ymin)),(zmax-zmin));
+      yasp=min((ymax-ymin)/minlen,maxrat);
+      xasp=min((xmax-xmin)/minlen,maxrat);
+      zasp=min((zmax-zmin)/minlen,maxrat);
+      set(gca,'PlotBoxAspectRatio',[yasp,xasp,zasp])
       set(gca,'FontSize',16)
-      %set(gca,'View',[40 30])
-      %colorbar(ax2,'peer',ax1);
       colorbar('vert','FontSize',16);
       zlabel('solution')
       if( nz ~= 1 )
 	title(['Solution, zSlice =' , num2str(zslice) ])
 	fprintf('zSlice = %d (hit <CR> for next active Zslice )\n', zslice );            
       else
-	title('','FontSize',18)
+	title(myplot_comp,'FontSize',18)
       end
-      %xlabel('x')
-      %ylabel('y')
       set(gca,'clim',[zmin,zmax])
       if( nz ~= 1 ) 
 	pause;
       end
     end
-    
-  elseif( strcmp(plot_type , 'contour'))
-    for zslice = 1:nz
-      set(cla,'nextplot','replace')
-      clf;
-      l1=0.1;b1=0.1;w1=0.75;h1=0.75;
-      ax1 = axes('position',[l1,b1,w1,h1]);
-      set(ax1,'fontsize',16); 
-      mycontourf(x,y,u_var(:,:,zslice),100); %was 32 contour levels
-      if color_scheme == 1 
-	vor_pal;
-	wmax = max(max(abs(u_var(:,:,zslice))))
-	wmin = -wmax;
-      else
-	wmin = min(min(u_var(:,:,zslice)))
-	wmax = max(max(u_var(:,:,zslice)))
-      end
-      axis([xmin xmax ymin ymax]);
-      caxis([wmin wmax]);
-      view(0,90);
-      ax2 = axes('position',[l1+w1+0.02,b1+0.02,0.03,h1*0.92]);
-      set(ax2,'fontsize',16);
-      colorbar(ax2,'peer',ax1);
-      set(gcf,'renderer','zbuffer');
-      if( nz ~= 1 )
-	title(['Solution, zSlice =' , num2str(zslice) ])
-	fprintf('zSlice = %d (hit <CR> for next active Zslice )\n', zslice );            
-      else
-	title(['Solution' ])
-      end
-      %xlabel('x')
-      %ylabel('y')
-      set(gca,'clim',[wmin,wmax])
-      if( nz ~= 1 ) 
-	pause;
-      end
-    end
-    
-  elseif(  strcmp(plot_type , 'isosurface'))
-    clf;
-    % Smooth data
-    ws(:,:,:) = smooth3(u_var(:,:,:));
-    clear w;
-    
-    % Set up coordinate grid
-    wmin = min(min(min(ws(:,:,:))));
-    wmax = max(max(max(ws(:,:,:))));
-    wmin=0;
-    wmax=1;
-    s = [0 0 0];
-    s(1) = size(ws,1);
-    s(2) = size(ws,2);
-    s(3) = size(ws,3);
-    x=linspace(xmin,xmax,s(1));
-    y=linspace(ymin,ymax,s(2));
-    z=linspace(zmin,zmax,s(3));
-    [x,y,z]=meshgrid(x,y,z);
-    slev = wmin+slev./100.*(wmax-wmin)
-    %slev = [0.15 0.75]
-    
-    
-    % Plot the obstacle
-    % -----------------
-    
-    if( strcmp(obstacle  , 'sphere'))
-      [x1,y1,z1] = sphere(20);
-      x1=0.5.*x1; y1=0.5.*y1; z1=0.5.*z1;
-      surf(x1,y1,z1,'FaceColor',[0.8 0.8 0.8], 'EdgeColor', 'none')
-    elseif( strcmp(obstacle  , 'cylinder'))
-      [x1,y1,z1] = cylinder;
-      x1=0.5.*x1; y1=0.5.*y1; z1=(xmax-xmin)*(z1-0.5);
-      surf(x1,y1,z1,'FaceColor',[0.8 0.8 0.8], 'EdgeColor', 'none')
-    elseif( strcmp(obstacle  , 'none'))
-      fprintf(1,'None obstacle plot \n');
-    else
-      fprintf(1,'Unknown obstacle: %s \n',plot_type);  
-      return
-    end
-    
-    
-    % Plot isosurfaces
-    opengl autoselect
-    %hold on
-    for i=1:length(slev)
-      slev
-      hold on
-      hiso1 = patch(isosurface(x,y,z,ws(:,:,:), slev(i),ws(:,:,:)),'FaceColor', 'interp','FaceAlpha', 0.5, 'EdgeColor', 'none');
-      %hiso2 = patch(isosurface(x,y,z,ws(:,:,:),-slev(i),ws(:,:,:)),'FaceColor', 'interp','FaceAlpha', 0.5, 'EdgeColor', 'none');
-      set(hiso1,'SpecularExponent',15);
-      %set(hiso2,'SpecularExponent',15);
-      isonormals(x,y,z,ws(:,:,:),hiso1);
-      %isonormals(x,y,z,ws(:,:,:),hiso2);
-    end
-    hold off
-    view(az,el);
-    
-    if( dim == 2 )
-      vor_pal;
-      caxis([-wmax,wmax]);
-    else
-      colormap jet
-      caxis([0 , wmax]);
-    end
-    colormap jet
-    caxis([wmin , wmax]);
-    
-    colorbar('vert');
-    daspect([1,1,1]);
-    lighting phong;
-    [ylight,xlight,zlight] = sph2cart(az,el,1);
-    light('Position',[xlight+1  -ylight+1  zlight+1],'Style','infinite');
-    light('Position',[xlight-1  -ylight-1  zlight+1],'Style','infinite');
-    alpha(0.5) 
-    alphamap('increase',.3) 
-    axis([xmin xmax ymin ymax zmin zmax]);
-    %xlabel('X');ylabel('Y');zlabel('Z');
-    set(gcf,'Renderer','OpenGL');
-    %title('Solution')   
-    %xlabel('x')
-    %ylabel('y')
-    grid on;
-    set(gca,'clim',[wmin,wmax])
-  elseif(  strcmp(plot_type , 'slice'))
-    figure(fignum)
-    clf;
-    sliceomatic(u_var)
-  else 
-    fprintf(1,'Unknown plot_type: %s \n',plot_type);  
-    return
-  end
   title(myplot_comp,'FontSize',18)
   
   hold off
   
-%myplot_comp
-%axis([0 2*pi ybd ybu])
-%xlabel('x','FontSize',18)
-%ylabel('y','FontSize',18)
-%title(myplot_comp,'FontSize',18)
-%colorbar
-%shading interp
-%orient landscape
-curstr=strcat('plots/',filebase,'_',myplot_comp,'.fig');
+ if clo<chi 
+    caxis([clo chi])
+ end 
+curstr=strcat('plots/',filebase,'_',myplot_comp,'_',num2str(iter),'.fig');
 saveas(gcf,curstr)
-%curstr=strcat('plots/',filebase,'_',myplot_comp,'.eps');
-%print('-depsc2',curstr)
-%curstr=strcat('plots/',filebase,'_',myplot_comp,'.jpg');
-%print('-djpeg',curstr)
 close all
 
 disp('minval=')
