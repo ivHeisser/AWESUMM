@@ -591,7 +591,7 @@ CONTAINS
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
 !!$                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
 !!$                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) + u(shift+iloc(1:nloc))  !Robin conditions
-                ELSE IF(  ABS(face(2)) == 1  ) THEN                     ! Ymin & Ymax face (entire face) 
+                ELSE IF(  ALL(ABS(face(1:dim)) == (/0,1/))  ) THEN                     ! Ymin & Ymax face (entire face) 
                    IF(ie == 2) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
                    ELSE
@@ -644,7 +644,7 @@ CONTAINS
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
 !!$                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr         ! Dirichlet condition
 !!$                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1) + 1.0_pr  !Robin conditions
-                ELSE IF(  ABS(face(2)) == 1  ) THEN                     ! Ymin & Ymax face (entire face) 
+                ELSE IF(  ALL(ABS(face(1:dim)) == (/0,1/))  ) THEN                     ! Ymin & Ymax face (entire face) 
                    IF(ie == 2) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr              !Dirichlet conditions
                    ELSE
@@ -693,7 +693,7 @@ CONTAINS
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
 !!$                   rhs(shift+iloc(1:nloc)) = 0.0_pr                       !Dirichlet condition
 !!$                   rhs(shift+iloc(1:nloc)) = 0.0_pr  !Robin conditions
-                ELSE IF( ABS(face(2)) == 1  ) THEN                     ! Ymin face (entire face) 
+                ELSE IF(  ALL(ABS(face(1:dim)) == (/0,1/))  ) THEN                     ! Ymin & Ymax face (entire face) 
 !!$                   rhs(shift+iloc(1:nloc)) = 0.0_pr                       !Dirichlet conditions
                    rhs(shift+iloc(1:nloc)) = 0.0_pr  !all conditions
                 END IF
@@ -712,6 +712,7 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, PARAMETER :: ne_local = 1
     INTEGER, INTENT (IN) :: meth, nlocal
+    INTEGER :: meth_central, meth_backward, meth_forward 
     REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: u
     REAL (pr), DIMENSION (nlocal,ne_local) :: dp
@@ -719,16 +720,20 @@ CONTAINS
     REAL (pr), DIMENSION(ne_local) :: scl_p
     INTEGER, DIMENSION(ne_local) :: clip 
 
+    meth_central  = meth + BIASING_NONE
+    meth_backward = meth + BIASING_BACKWARD
+    meth_forward  = meth + BIASING_FORWARD
+
     !--Make u  divergence free
     dp = 0.0_pr 
     f = Laplace_rhs (u(:,1:dim), nlocal, dim, meth)
-    clip = 1
+    clip = 0
 
     scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
     PRINT *, 'scl_p=',scl_p
     CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
 !    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)  !old without scaling
-    u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth+2)
+    u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth_backward)
     p = p + dp(:,1)/dt
 
   END SUBROUTINE user_project
@@ -783,14 +788,15 @@ CONTAINS
                 IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
                    Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
 !!$                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
-!!$                ELSE IF( face(1)*face(2) == 1  ) THEN                      ! corner points
-!!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  
-                ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
+                ELSE IF( face(1)==1 .AND. ABS(face(2)) == 1  ) THEN                      ! corner points
+!!$                   Laplace(shift+iloc(1:nloc)) = 0.5_pr*(REAL(face(1),pr)*du(ie,iloc(1:nloc),1)+REAL(face(2),pr)*du(ie,iloc(1:nloc),2))
+                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)
+                ELSE IF( face(1)==1 .AND. face(2) == 0  ) THEN                      ! Xmax face (entire face) 
 !!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
                    Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
-                ELSE IF( ABS(face(2)) == 1  ) THEN                      ! Ymin & Ymax face (entire face) 
+                ELSE IF( face(1)==0 .AND. ABS(face(2)) == 1 ) THEN                      ! Ymin & Ymax face (entire face) 
 !!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
+                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
                 END IF
              END IF
           END IF
@@ -844,14 +850,15 @@ CONTAINS
                 IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
                    Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
 !!$                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)     !Neuman conditions
-!!$                ELSE IF( face(1)*face(2) == 1  ) THEN                      ! corner points
-!!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr
-                ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
+                ELSE IF( face(1)==1 .AND. ABS(face(2)) == 1  ) THEN                      ! corner points
+!!$                   Laplace_diag(shift+iloc(1:nloc)) = 0.5_pr*(REAL(face(1),pr)*du(iloc(1:nloc),1)+REAL(face(2),pr)*du(iloc(1:nloc),2))
+                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)
+                ELSE IF( face(1)==1 .AND. face(2) == 0  ) THEN                      ! Xmax face (entire face) 
 !!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
                    Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)     !Neuman conditions
-                ELSE IF( ABS(face(2)) == 1  ) THEN                      ! Ymin & Ymax face (entire face) 
+                ELSE IF( face(1)==0 .AND. ABS(face(2)) == 1 ) THEN                      ! Ymin & Ymax face (entire face) 
 !!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)     !Neuman conditions
+                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)     !Neuman conditions
                 END IF
              END IF
           END IF
@@ -894,12 +901,12 @@ CONTAINS
           IF(nloc > 0 ) THEN 
              IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
                 Laplace_rhs(iloc(1:nloc),1) = 0.0_pr  !Dirichlet conditions
-!!$             ELSE IF( face(1)*face(2) == 1  ) THEN                      ! corner points
-!!$                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Neuman conditions
-             ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
+             ELSE IF( face(1)==1 .AND. ABS(face(2)) == 1  ) THEN                      ! corner points
+                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Neuman conditions
+             ELSE IF( face(1)==1 .AND. face(2) == 0  ) THEN                      ! Xmax face (entire face) 
 !!$                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Dirichlet conditions
                 Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Neuman conditions
-             ELSE IF( ABS(face(2)) == 1  ) THEN                      ! Ymin & Ymax face (entire face) 
+             ELSE IF( face(1)==0 .AND. ABS(face(2)) == 1 ) THEN                      ! Ymin & Ymax face (entire face) 
 !!$                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Dirichlet conditions
                 Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Neuman conditions
              END IF
@@ -978,8 +985,8 @@ CONTAINS
                    shift = ng*(ie-1)
                    user_rhs(shift+iloc(1:nloc)) = 0.0_pr
                    DO ie1 = 1,dim !convection with the mean
-                      user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - Umn(ie1)*du(ie,iloc(1:nloc),ie1) 
-!!$                      user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - (u_integrated(+iloc(1:nloc),ie1)+Umn(ie1))*du(ie,iloc(1:nloc),ie1) 
+!!$                      user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - Umn(ie1)*du(ie,iloc(1:nloc),ie1) 
+                      user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - (u_integrated(+iloc(1:nloc),ie1)+Umn(ie1))*du(ie,iloc(1:nloc),ie1) 
                    END DO
                 END DO
              END IF
@@ -1092,9 +1099,9 @@ CONTAINS
                    shift = ng*(ie-1)
                    user_Drhs(shift+iloc(1:nloc)) = 0.0_pr
                    DO ie1 = 1,dim !convection with the mean
-                      user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) - Umn(ie1)*du(ie,iloc(1:nloc),ie1) 
-!!$                      user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) - (u_prev(iloc(1:nloc),ie1)+Umn(ie1))*du(ie,iloc(1:nloc),ie1) & 
-!!$                                                                    - u(iloc(1:nloc),ie1)*du(ne+ie,iloc(1:nloc),ie1) 
+!!$                      user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) - Umn(ie1)*du(ie,iloc(1:nloc),ie1) 
+                      user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) - (u_prev(iloc(1:nloc),ie1)+Umn(ie1))*du(ie,iloc(1:nloc),ie1) & 
+                                                                    - u(iloc(1:nloc),ie1)*du(ne+ie,iloc(1:nloc),ie1) 
                    END DO
                 END DO
              END IF
@@ -1174,8 +1181,8 @@ CONTAINS
                    shift = ng*(ie-1)
                    user_Drhs_diag(shift+iloc(1:nloc)) = 0.0_pr
                    DO ie1 = 1,dim !convection with the mean
-                      user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) - Umn(ie1)*du(iloc(1:nloc),ie1) 
-!!$                      user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) - (u_prev_timestep(iloc(1:nloc))+Umn(ie1))*du(iloc(1:nloc),ie1)
+!!$                      user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) - Umn(ie1)*du(iloc(1:nloc),ie1) 
+                      user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) - (u_prev_timestep(iloc(1:nloc))+Umn(ie1))*du(iloc(1:nloc),ie1)
                    END DO
                 END DO
              END IF
