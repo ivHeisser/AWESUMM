@@ -1,4 +1,7 @@
 %status = 'new';
+if (~exist('figtype'))
+    figtype='inst';
+end
 if (exist('status') & status == 'new') | ~exist('status')
   close all;
   clear lg;

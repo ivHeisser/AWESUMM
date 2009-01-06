@@ -40,15 +40,15 @@ dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing
 cflmax = 1.0000000e-00 	#  cflmax
 cflmin = 0.0000000e-00 	#  cflmin
 
-coord_min  =  -6.0, -7.0, -2.0	#  XMIN, YMIN, ZMIN, etc
-coord_max  =  12.0,  7.0,  2.0 	#  XMAX, YMAX, ZMAX, etc
+coord_min  =  -8.0, -12.0, -2.0	#  XMIN, YMIN, ZMIN, etc
+coord_max  =  16.0,  12.0,  2.0 	#  XMAX, YMAX, ZMAX, etc
 
 # ZONE parameters: outsied of the zone the mesh is uniform at level J_mn
-coord_zone_min = -5.0e+00, -1.0e+02, -1.0e+02  # XMINzone, etc
-coord_zone_max =  11.0e+00,  1.0e+02,  1.0e+02  # XMAXzone, etc
+coord_zone_min =  -7.0e+00, -11.0e+00, -1.0e+02  # XMINzone, etc
+coord_zone_max =  15.0e+00,  11.0e+00,  1.0e+02  # XMAXzone, etc
 
 
-M_vector 	 = 9, 7, 4	#  Mx, My, Mz 
+M_vector 	 = 10, 8, 4	#  Mx, My, Mz 
 j_mn_init  = 4             	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 4                  #  force j_lev == j_lev_init when initializing
 J_MN 	   = 4         		#  J_MN

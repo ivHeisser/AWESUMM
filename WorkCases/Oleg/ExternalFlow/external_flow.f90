@@ -1197,6 +1197,7 @@ CONTAINS
     INTEGER,          INTENT (IN) :: nlocal
     REAL (pr),        INTENT (IN) :: t_local
     REAL (pr), DIMENSION (nlocal) :: user_chi
+    REAL (pr), DIMENSION(dim) :: Xplate_shift
     INTEGER :: i
     !--Defines mask for sphere (3d) or cylinder (2d)
 
@@ -1213,6 +1214,13 @@ CONTAINS
        Xplate(1,i) = Xplate(1,i-1) + Lplate(i)*COS(Qplate_cum(i))
        Xplate(2,i) = Xplate(2,i-1) + Lplate(i)*SIN(Qplate_cum(i))
     END DO
+    !shift of Y coordinate
+    Xplate_shift = 0.0_pr
+    Xplate_shift(2) = 0.5_pr*(MINVAL(Xplate(2,:))+MAXVAL(Xplate(2,:)))
+    DO i = 1, Nplate
+       Xplate(2,i) = Xplate(2,i) - Xplate_shift(2)
+    END DO
+
     DO i = 0, Nplate
        user_chi  = user_chi +(1.0_pr+SIGN(1.0_pr, &
             0.25_pr*Dplate**2-((x(:,1)-Xplate(1,i))**2+(x(:,2)-Xplate(2,i))**2) ))
