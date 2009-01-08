@@ -394,17 +394,16 @@ CONTAINS
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
-!!$                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) - u(shift+iloc(1:nloc))  !Robin conditions
+                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
 !!$                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
                    Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) + u(shift+iloc(1:nloc))  !Robin conditions
                 ELSE IF( face(2) == -1  ) THEN                     ! Ymin face (entire face) 
 !!$                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) - u(shift+iloc(1:nloc))  !Robin conditions
+                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)   !Neuman conditions
                 ELSE IF( face(2) == 1  ) THEN                      ! Ymax face (entire face) 
 !!$                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) + u(shift+iloc(1:nloc))  !Robin conditions
+                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)   !Neuman conditions
                 END IF
              END IF
           END IF
@@ -448,17 +447,16 @@ CONTAINS
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
-!!$                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions
-                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1) - 1.0_pr  !Robin conditions
+                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
 !!$                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet condition
                    Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1) + 1.0_pr  !Robin conditions
                 ELSE IF( face(2) == -1  ) THEN                     ! Ymin face (entire face) 
 !!$                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions
-                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2) - 1.0_pr  !Robin conditions
+                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)   !Newman conditions
                 ELSE IF( face(2) == 1  ) THEN                      ! Ymax face (entire face) 
 !!$                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet condition
-                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2) + 1.0_pr  !Robin conditions
+                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)   !Newman conditions
                 END IF
              END IF
           END IF
@@ -591,7 +589,8 @@ CONTAINS
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN ! ANY dimension
                 IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
-                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+!!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
 !!$                ELSE IF( face(1)*face(2) == 1  ) THEN                      ! corner points
 !!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
@@ -649,7 +648,8 @@ CONTAINS
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN ! ANY dimension
                 IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
-                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)     !Neuman conditions
 !!$                ELSE IF( face(1)*face(2) == 1  ) THEN                      ! corner points
 !!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 

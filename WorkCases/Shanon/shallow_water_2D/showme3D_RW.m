@@ -133,9 +133,11 @@ title('Adaptive Grid', 'fontsize', 16, 'fontweight', 'b')
 xlabel('x', 'fontsize', 14, 'fontweight', 'b')
 ylabel('y', 'fontsize', 14, 'fontweight', 'b')
 
+%name=['ImageFiles/', file, num2str(iter), '.jpg']
 
-%saveas(gcf, 'CASE4.eps')
+saveas(gcf, 'test.jpg')
 %print -depsc CASE4
 
+close all
 
 end

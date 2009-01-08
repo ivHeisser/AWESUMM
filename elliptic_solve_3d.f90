@@ -128,7 +128,7 @@ CONTAINS
     END IF
 
     CALL gmres (jmax, kry_p, nlocal, ne_local, HIGH_ORDER, clip, u_local, f_local, Lulocal, Lulocal_diag)
-
+                
     IF(diagnostics_elliptic) THEN
        PRINT *, 'after gmres MIN/MAX(u)=', MINVAL(u_local), MAXVAL(u_local), &
 	                        'MIN/MAX(f)=', MINVAL(f_local), MAXVAL(f_local)
@@ -711,7 +711,7 @@ CONTAINS
 
     diag = Lulocal_diag(jlev, nlocal, ne_local, meth)
     
-    IF(diagnostics_elliptic) PRINT *, 'MINMAX(diag)=', MINVAL(diag), MAXVAL(diag)
+    IF(diagnostics_elliptic) PRINT *, 'MINMAX(diag)=', MINVAL(ABS(diag)), MINVAL(diag), MAXVAL(diag)
     
     
     DO ie=1, ne_local
@@ -778,7 +778,7 @@ CONTAINS
        
        !IF ( ALL( errors(1:ne_local) <= tol * error_scales(1:ne_local) ) .OR. i==len) EXIT
        ! tmpl == do continue
-       tmpl = .NOT.( error <= tol .OR. i==len )
+       tmpl = .NOT.( (error <= tol .OR. i==len) .AND. (i > 0 .OR. len == 0) )
        CALL parallel_global_sum( LOGICALOR=tmpl )
        IF ( .NOT.tmpl ) EXIT
        !-------------------------------------------------------------

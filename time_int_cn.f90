@@ -317,6 +317,7 @@ CONTAINS
 !!$    PRINT *, '  MINMAX(u_prev_timestep)=', MINVAL(u_prev_timestep), MAXVAL(u_prev_timestep)
 !!$    PRINT *, '  meth=', meth
     Jac = user_Drhs(u, u_prev_timestep, meth)
+
 !!$    PRINT *, 'in Lcn after user_Drhs:'
 !!$    PRINT *, '  MINMAX(u)=', MINVAL(u), MAXVAL(u)
 !!$    PRINT *, '  MINMAX(u_prev_timestep)=', MINVAL(u_prev_timestep), MAXVAL(u_prev_timestep)
@@ -324,11 +325,14 @@ CONTAINS
 !!$    PAUSE 'in Lcn after user_Drhs'
 
 
+    Lcn = 0.0_pr
 
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
        Lcn(shift+1:shift+nlocal) = u(shift+1:shift+nlocal)/dt - Jac(shift+1:shift+nlocal)/2.0_pr
     END DO
+
+
 !!$    PRINT *, 'in Lcn after Jac:'
 !!$    PRINT *, '  MINMAX(Lcn)=', MINVAL(Lcn), MAXVAL(Lcn)
 !!$    PAUSE
@@ -367,6 +371,11 @@ CONTAINS
 
     !--Set operator on boundaries
     IF(MINVAL(ABS(prd)) == 0) CALL user_algebraic_BC_diag (Lcn_diag, nlocal, ne_local, jlev, meth)
+
+   PRINT *, 'MINMAX DIAG:', MINVAL(ABS(Lcn_diag)), MAXVAL(ABS(Lcn_diag))
+   PRINT *, ' ' 
+
+
   END FUNCTION Lcn_diag
 
 END MODULE time_int_cn_mod

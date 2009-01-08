@@ -15,13 +15,13 @@
 
 file_gen   = 'joint-flat-plate.'
 #***************************************************************************************
-IC_filename 				= 'results/cfDNS2.db_wrk.0094.res'
-IC_restart 					= F    #  ICrestart
+IC_filename 		= 'results/cfDNS2.db_wrk.0094.res'
+IC_restart 		= F    #  ICrestart
 IC_restart_station 	= 0    #  it_start, restart file number to use (NOT iteration!)
-IC_from_file 				= F    # Do a new run with IC from a restart file
-IC_file_fmt 				= 0    # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary)
-Data_file_format 		= F    #  T = formatted, F = unformatted
-IC_adapt_grid 			= F    # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
+IC_from_file 		= F    # Do a new run with IC from a restart file
+IC_file_fmt 		= 0    # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary)
+Data_file_format 	= F    #  T = formatted, F = unformatted
+IC_adapt_grid 		= F    # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
 #***************************************************************************************
 
 dimension  	= 2		#  dimensions
@@ -48,7 +48,7 @@ coord_zone_min = -13.75, -13.75, -11.75  # XMINzone, etc
 coord_zone_max = 111.75,  13.75,  11.75  # XMAXzone, etc
 
 
-M_vector 	 = 16, 8, 8	  				#  Mx, My, Mz 
+M_vector 	 = 8, 8, 8	  				#  Mx, My, Mz 
 j_mn_init  = 3             			#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 4                  #  force j_lev == j_lev_init when initializing
 J_MN 			 = 3         					#  J_MN

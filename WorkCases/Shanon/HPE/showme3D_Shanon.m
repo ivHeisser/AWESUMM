@@ -9,9 +9,9 @@ function showme3D_Shanon(file,ivar1, var1, ivar2, var2, ivar3, var3, ivar4, var4
   fileformat = '.fig';
   setsurfscale = 0;   %0-want to set scale for surface/line plots, 1-default
   surfscale = 1e-3;   %set scale for surface/line plots
-  savefile = 1;  %1-if want figure saved to file, 0-don't save to file
+  savefile = 0;  %1-if want figure saved to file, 0-don't save to file
   dt_write = 0.01;   %used for plotting analytic solution
-  analyticsoln=1;      %1-want to plot analytic solution of eta
+  analyticsoln=0;      %1-want to plot analytic solution of eta
 
 typeall=[3, 1, 1, 1, 1, 1];     %type:  1-contourf, 2-surf, 3-line plot
 slice=1;           %slice for using line plot above

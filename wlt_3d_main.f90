@@ -641,7 +641,6 @@ PROGRAM wavelet_transform
 !!$        CALL count_DB(.TRUE.,2,6, VERB=.TRUE.)
 
 
-
         CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
              nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
 
@@ -702,7 +701,6 @@ PROGRAM wavelet_transform
                 adj_type, scl ,new_grid)
         
 
-
         IF( BTEST(debug_level,0) ) THEN        ! print statistics from MAIN
            num1_tmp = num1_tmp + 1             ! number of adapt_grid calls
            nwlt_global = nwlt                  ! will be nwlt across all the processors
@@ -743,6 +741,8 @@ PROGRAM wavelet_transform
         ! We only compare the actual variable that are being adapted to (those being interpolated to new grid each time though 
         ! this loop)
         !
+
+
         IF(n_var_exact > 0) THEN
            IF (par_rank.EQ.0) THEN
               PRINT *,''
@@ -792,7 +792,6 @@ PROGRAM wavelet_transform
         END IF
 
      END DO
-
      
      IF( BTEST(debug_level,0).AND.par_rank.EQ.0 ) &                    ! print statistics from MAIN
           PRINT *, 'DEBUG: number of adapt_grid call is ', num1_tmp    !
@@ -807,6 +806,7 @@ PROGRAM wavelet_transform
         CALL read_initial_data( u, nwlt , dim, &
              IC_filename, IC_file_fmt, iter ,j_IC)
      END IF
+
      IF( iter /= -1) THEN
         iter = -1
         CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
@@ -855,6 +855,7 @@ PROGRAM wavelet_transform
   WRITE (UNIT=UNIT_LOG, ADVANCE='NO', &
        FMT='(3(es10.4,1x),i2,1x,i7,1x,3(i8,1x),es10.4  )') &
        t, dt, t5 , j_lev, nwlt, nxyz(1), nxyz(2), nxyz(3), eps
+
   !
   ! save # of active pts on each level
   !
@@ -901,6 +902,7 @@ PROGRAM wavelet_transform
   !--Set weights for area/volume associated with each wlt collocation point
   CALL set_weights()
   
+ 
   CALL CPU_TIME (t6) ! for timing written to _log file
   DO WHILE (t < tend)
      CALL CPU_TIME (t3)

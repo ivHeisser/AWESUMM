@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen   = 'hpe_VERTINTEGw.'
+file_gen   = 'hpe_noslip.'
 
 dimension  = 2		 							#  dimensions
 t_begin		 = 0.00e+00    				#  tbeg
@@ -103,9 +103,9 @@ diagnostics_elliptic =  F       #  diagnostics_elliptic: If T print full diagnos
 GMRESflag = T              	#  GMRESflag
 BiCGSTABflag = F              	#  BiCGSTABflag
 
-Jacoby_correction = T           # Jacoby_correction
-multigrid_correction = T        # multigrid_correction
-GMRES_correction  = T           # GMRES_correction 
+Jacoby_correction = F           # Jacoby_correction
+multigrid_correction = F        # multigrid_correction
+GMRES_correction  = F           # GMRES_correction 
 kry_p = 0			#  kry_p
 kry_pertrb = 0			#  kry_perturb
 kry_p_coarse = 100           	#  kry_p_coarse
@@ -134,7 +134,7 @@ b_star = 0.0000000e-03 	#  b_star
 tol_gmres =  1.0e-5
 tol_gmres_stop_if_larger = F   # If true stop iterating in gmres solver if error of last iteration was smaller
 
-wlog = T             	#  wlog
+wlog = F             	#  wlog
 
 dtforce = 0.0           	#  dtforce ! time interval for calculating the lift force
 Pressure_force = 0,0,0		#  Pressure forcing term in x-dr
@@ -244,4 +244,5 @@ A_LH             = 1.0e+02                              # L/H, U/W, ratio of hor
 nu_ratio         = 0.0e-05                              # nu_v/nu_h, ratio of vertical to horizontal viscosities
 visconoff        = 1.0					# 1-turns visc on, 0-turns visc off
 amp_wind         = 0.0                                  # amplitude of wind forcing
-delta_pen        = 1.0e-03                              # delta for penalization
+delta_pen        = 1.0e-05                              # delta for penalization
+eta_pen          = 1.0e-05				# porosity for penalization
