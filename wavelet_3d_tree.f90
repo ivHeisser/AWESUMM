@@ -791,7 +791,7 @@ CONTAINS
     !***********************************************************
 
     
-    CALL zone_wlt_DB (j_lev,j_mn)
+    CALL zone_wlt_DB (j_lev,j_zn)
     
     
     !CALL DB_PRINT_INFO

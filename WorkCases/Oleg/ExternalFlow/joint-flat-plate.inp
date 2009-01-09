@@ -13,9 +13,9 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen   = 'joint-flat-plateB.'
+file_gen   = 'CMA_joint-plate.'
 #***************************************************************************************
-IC_filename 		= 'results/cjoint-flat-plateA.0148.res'
+IC_filename 		= 'results/cCMA_joint-plate_15.id0002.0002.res'
 IC_restart 		= F    #  ICrestart
 IC_restart_station 	= 0    #  it_start, restart file number to use (NOT iteration!)
 IC_from_file 		= F    # Do a new run with IC from a restart file
@@ -40,21 +40,22 @@ dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing
 cflmax = 1.0000000e-00 	#  cflmax
 cflmin = 0.0000000e-00 	#  cflmin
 
-coord_min  =  -8.0, -12.0, -2.0	#  XMIN, YMIN, ZMIN, etc
-coord_max  =  16.0,  12.0,  2.0 	#  XMAX, YMAX, ZMAX, etc
+coord_min  = -10.0, -10.0, -2.0	#  XMIN, YMIN, ZMIN, etc
+coord_max  =  20.0,  10.0,  2.0 	#  XMAX, YMAX, ZMAX, etc
 
 # ZONE parameters: outsied of the zone the mesh is uniform at level J_mn
-coord_zone_min =  -7.0e+00, -11.0e+00, -1.0e+02  # XMINzone, etc
-coord_zone_max =  15.0e+00,  11.0e+00,  1.0e+02  # XMAXzone, etc
+coord_zone_min =  -9.0e+00, -9.0e+00, -1.0e+02  # XMINzone, etc
+coord_zone_max =  19.0e+00,  9.0e+00,  1.0e+02  # XMAXzone, etc
 
 
-M_vector 	 = 10, 8, 4	#  Mx, My, Mz 
+M_vector 	 = 15, 10, 4	#  Mx, My, Mz 
 j_mn_init  = 4             	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 4                  #  force j_lev == j_lev_init when initializing
 J_MN 	   = 4         		#  J_MN
 J_MX 	   = 7        		#  J_MX
-j_IC 		 = 20           #  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
-J_FILT = 20          	        #  J_FILT
+j_IC       = 20           #  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
+J_FILT     = 20          	        #  J_FILT
+j_zn       = 5
 periodic 	 = 0,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform 	 = 0,0,0	#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
@@ -230,12 +231,13 @@ Re      = 1.0e+02    	#  Reynolds number
 Nplate  = 6
 Dplate  = 0.2
 #Lplate = 1.0, 1.0		#  length of each plate, DEFAUL is 1
-Qplate  = 45, -90, 90, -90, 90, -90      #  relative angle of each plate in DEG         
+Qplate  = 55.71272, -85.84910,  41.76431, -78.51204, 22.87137, -76.34276  #  relative angle of each plate in DEG         
 
 #-------------- Parameters related to user_stats:
 t_av =     2.5E-02   # t_av: time after whihc the averaging starts
 tau_av =   1.0E+00   # tau_av: exponential time average constant
-
+t_decision = 15.0E+00
+drag_max = 1.5 
 #-------------- Parameters related to sponge layer settings:
 sponge_active = F           # if .TRUE. adds sponge layer to dump velocity fluctuations
 x_sponge      = 26.0, 24.0  # x_sponge: (xmin,xmax) locations of sponge layer to dump velocity fluctuations

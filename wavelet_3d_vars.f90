@@ -26,7 +26,7 @@
 ! ibc - denotes wheter boundary algebraic or evolution type (not in use curently)
 ! xyzlimits(2,3)  - x,y,z domain min-max limits
 ! xyzzone(2,3)  - x, y, z, min-max limits where grid refinement is allowed, 
-!                 outside of this zone the gird is uniform set to j_mn level.
+!                 outside of this zone the gird is uniform set to j_zn level.
 ! j_mx maxe wavelet level
 ! j_mn min wavelet level
 ! j_init min wavelet level during reading any initial data and intial grid adaptation
@@ -38,7 +38,7 @@ MODULE wlt_vars
 !$  USE OMP_LIB
   PUBLIC
   INTEGER :: n_diff
-  INTEGER :: j_lev, j_full, j_mn, j_mx, j_tree_root !, j_full_inside
+  INTEGER :: j_lev, j_full, j_mn, j_mx, j_zn, j_tree_root !, j_full_inside
   INTEGER :: j_mn_init  ! serves as j_mn during grid adaptation for initial conditions
   INTEGER :: j_mn_evol  ! serves as j_mn during time evolution 
   INTEGER :: j_lev_init ! initial level of resolution to start grid adaptation during IC 

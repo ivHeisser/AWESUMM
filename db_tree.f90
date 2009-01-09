@@ -1269,10 +1269,17 @@ CONTAINS
     END DO
     DO i = 1,i_p(dim)
        ixyz = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step
-       CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
+        CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
+       ixyz = ixyz / 2**(j_mx-j_out)
        IF (proc.EQ.par_rank) THEN
-          CALL set_id(ixyz,j_mx,pos_adj,end_list)
-          num2 = num2 + 1
+	      check=.TRUE.
+          DO idim = 1, dim
+             check = check .AND. xyzzone(1,idim)<=xx(ixyz(idim),idim) .AND. xx(ixyz(idim),idim) <= xyzzone(2,idim)
+          END DO
+		  IF(.NOT.check) THEN
+             CALL set_id(ixyz,j_out,pos_adj,end_list)
+             num2 = num2 + 1
+          END IF
        END IF
     END DO
     

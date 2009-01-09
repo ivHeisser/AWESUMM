@@ -176,7 +176,7 @@ MODULE user_case
   REAL(pr), DIMENSION(:), ALLOCATABLE :: Lplate, Qplate, Qgoal, Qplate_cum
   REAL(pr), DIMENSION(:,:), ALLOCATABLE :: Xplate
   REAL (pr), DIMENSION(:,:), ALLOCATABLE :: e_tau, e_n
-  REAL (pr) :: t_av, tau_av
+  REAL (pr) :: t_av, tau_av, t_decision, drag_max
   REAL (pr) :: x_sponge(0:1), del_sponge(0:1), eta_sponge
   LOGICAL :: sponge_active
   REAL(pr), DIMENSION(:), ALLOCATABLE :: chi_sponge 
@@ -427,6 +427,14 @@ CONTAINS
 
   t_av = 0.0_pr
   call input_real ('t_av',t_av,'default', ' t_av: time after which the averaging starts')
+
+  t_decision = t_begin + 0.2_pr*(t_end-t_begin)
+  call input_real ('t_decision',t_decision,'default', ' t_decision: time after which the code stops if drag is too large')
+
+  drag_max = 1.0_pr
+  call input_real ('drag_max',drag_max,'default', ' drag_max: sets up drag-av to drag_max is after t_decision drag_av is reached drag_max')
+
+  tau_av = 0.1_pr*(t_end-t_av)
 
   tau_av = 0.1_pr*(t_end-t_av)
   call input_real ('tau_av',tau_av,'default', ' tau_av: exponential time average constant')
@@ -1217,7 +1225,7 @@ CONTAINS
     !shift of Y coordinate
     Xplate_shift = 0.0_pr
     Xplate_shift(2) = 0.5_pr*(MINVAL(Xplate(2,:))+MAXVAL(Xplate(2,:)))
-    DO i = 1, Nplate
+    DO i = 0, Nplate
        Xplate(2,i) = Xplate(2,i) - Xplate_shift(2)
     END DO
 
@@ -1260,7 +1268,8 @@ CONTAINS
     CHARACTER (LEN=256)  :: filename
 
     !================= OBSTACLE ====================
-    REAL (pr), SAVE             :: drag, drag_av, drag_exp_av, lift, lift_av, lift_exp_av, q_av
+    REAL (pr), SAVE             :: drag, drag_av, drag_exp_av
+    REAL (pr), SAVE             :: lift, lift_av, lift_exp_av, q_av
     REAL (pr), DIMENSION (dim)  :: force
     INTEGER, SAVE               :: N_av
     !==============================================
@@ -1305,14 +1314,19 @@ CONTAINS
        IF(CMA_active.AND.CMA_test) THEN
           drag_exp_av = 1.0_pr 
     	  IF(Nplate > 0) drag_exp_av = drag_exp_av + (Qplate(1)*180_pr/pi-30.0_pr)**2
-	      IF(Nplate > 1) drag_exp_av = drag_exp_av + (Qplate(2)*180_pr/pi+45.0_pr)**2
-	      IF(Nplate > 2) drag_exp_av = drag_exp_av + (Qplate(3)*180_pr/pi-30.0_pr)**2
-	      IF(Nplate > 3) drag_exp_av = drag_exp_av + (Qplate(4)*180_pr/pi+20.0_pr)**2
-	      IF(Nplate > 4) drag_exp_av = drag_exp_av + (Qplate(5)*180_pr/pi+30.0_pr)**2
-	      IF(Nplate > 5) drag_exp_av = drag_exp_av + (Qplate(6)*180_pr/pi-45.0_pr)**2
-	   END IF
+          IF(Nplate > 1) drag_exp_av = drag_exp_av + (Qplate(2)*180_pr/pi+45.0_pr)**2
+          IF(Nplate > 2) drag_exp_av = drag_exp_av + (Qplate(3)*180_pr/pi-30.0_pr)**2
+	  IF(Nplate > 3) drag_exp_av = drag_exp_av + (Qplate(4)*180_pr/pi+20.0_pr)**2
+	  IF(Nplate > 4) drag_exp_av = drag_exp_av + (Qplate(5)*180_pr/pi+30.0_pr)**2
+	  IF(Nplate > 5) drag_exp_av = drag_exp_av + (Qplate(6)*180_pr/pi-45.0_pr)**2
+       END IF
        WRITE(*,'("AVERAGED DRAG")')
        WRITE(*,'(E12.5)') drag_av
+    END IF
+    IF(t > t_decision .AND. ( drag_av > drag_max .OR. drag_av < 0.0_pr) ) THEN
+       WRITE(*,'("MAX DRAG")')
+       WRITE(*,'(E12.5)') drag_max
+       STOP
     END IF
 
   END SUBROUTINE user_stats

@@ -1530,7 +1530,10 @@ CONTAINS
     call input_integer ('j_IC',j_IC,'default', &
          ' J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used')
     
-    xyzzone(1,:) = -1.0e12 ! default zone outside of which only j_mn points are kept
+    j_zn = j_mn
+    call input_integer ('j_zn',j_zn,'default', &
+         ' j_zn, set evel of resoluiton outised the zone to j_zn')
+    xyzzone(1,:) = -1.0e12 ! default zone outside of which only j_zn points are kept
     xyzzone(2,:) =  1.0e12
     call input_real_vector ('coord_zone_min',xyzzone(1,:),dim,'default', &
          '  XMINzone, etc, Resolution is fized OUTSIDE the zone.')
