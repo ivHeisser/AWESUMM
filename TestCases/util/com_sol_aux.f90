@@ -27,18 +27,21 @@ MODULE com_sol_aux
   REAL (pr), DIMENSION (:,:), ALLOCATABLE, PRIVATE ::  u1, u2              ! u(1:nwlt,1:n_var)
   INTEGER, DIMENSION (:),ALLOCATABLE, PRIVATE :: indx_i, indx_i1           ! indx_DB ...%i (1:nwlt)
   INTEGER, DIMENSION (:),ALLOCATABLE, PRIVATE :: indx_ixyz, indx_ixyz1     ! indx_DB ...%ixyz (1:nwlt)
-
+  
   INTEGER, PARAMETER, PRIVATE :: MAXDIM = 8                          ! maximum dimension
   INTEGER, PARAMETER, PRIVATE :: REPORT_UNIT = 1                     ! report file unit
   INTEGER, PARAMETER, PRIVATE :: MAXWARNING = 3                      !
-  INTEGER, PRIVATE :: warnings(0:MAXWARNING)                         ! warning: 0-fatal, 3-OK
   
-  INTEGER, PRIVATE :: REPORT_VERB                             ! report verbose level (0-minimum, 1-some)
-  INTEGER, PRIVATE :: nvar1, nvar2, &                         ! n_var and
-       nwlt1, nwlt2, dim1, dim2, &                            ! other globals
+  LOGICAL, PRIVATE :: READ_ALL_PARALLEL_1, &           ! read data from all the processors for the file 1
+       READ_ALL_PARALLEL_2                             ! read data from all the processors for the file 2
+  INTEGER, PRIVATE :: &
+       REPORT_VERB, &                                  ! report verbose level (0-minimum, 1-some)
+       nvar1, nvar2, &                                                       ! n_var and
+       nwlt1, nwlt2, dim1, dim2, &                                           ! other globals
        nxyz1(1:MAXDIM), nxyz2(1:MAXDIM), &
        mxyz1(1:MAXDIM), mxyz2(1:MAXDIM),&
-       prd1(1:MAXDIM), prd2(1:MAXDIM), grid1(1:MAXDIM), grid2(1:MAXDIM)
+       prd1(1:MAXDIM), prd2(1:MAXDIM), grid1(1:MAXDIM), grid2(1:MAXDIM), &
+       warnings(0:MAXWARNING)                                                ! warning: 0-fatal, 3-OK
   
 CONTAINS
   !-----------------------------------------------------------------
@@ -46,14 +49,16 @@ CONTAINS
   ! print usage message
   SUBROUTINE usage
     WRITE (*,'("Usage: compare_solns [FILE_1] [FILE_2] [FILE_OUT] [OPTIONS] [V1 U1 V2 U2 ...]")')
-    WRITE (*,'("options:")')
-    WRITE (*,'("  -h --help -?      show this message")')
-    WRITE (*,'("  -v VALUE          report verbose level (0-default minimum, 1-some, 2-compare orders of wavelets)")')
-    WRITE (*,'("  -g                do compare grids (do not - by default)")')
-    WRITE (*,'("  -t VALUE          print warning if L1 norm exceeds VALUE")')
-    WRITE (*,'("  -s                compare single files (read the files from all the processors - by default)")')
-    WRITE (*,'("variables:")')
-    WRITE (*,'("  V1, U1, etc       positions of the variables in the result files to compare, V1 & U1, etc")')
+    WRITE (*,'("Options:")')
+    WRITE (*,'("  -h --help -?      Show this message")')
+    WRITE (*,'("  -v LEVEL          Report verbose level (0-default minimum, 1-some, 2-compare orders of wavelets)")')
+    WRITE (*,'("  -g                Do compare grids (do not - by default)")')
+    WRITE (*,'("  -sp, -ps          Treat the file as a single processor (s) or parallel (p) one")')
+    WRITE (*,'("                    (the default is -pp; -s or -p has the same effect as -ss or -pp)")')
+    WRITE (*,'("Miscellaneous Options:")')
+    WRITE (*,'("  -V LEVEL          Debug level (0-default minimum, 1-some, 2-more)")')
+    WRITE (*,'("  -t VALUE          Print warning if L1 norm exceeds VALUE")')
+    WRITE (*,'("  V1, U1, etc       Positions of the variables in the result files to compare, V1 & U1, etc")')
     WRITE (*,'("                    (by defalt - compare all variables in order 1 1 2 2 ...)")')
     STOP 1
   END SUBROUTINE usage
@@ -61,15 +66,15 @@ CONTAINS
   ! PUBLIC
   !read command line parameters
   SUBROUTINE read_file_type (fn1, fn2, of1, &
-       COMPARE_LOCATIONS, COMPARE_ALL_VARS, verb_level, L1_eps, pair, npairs, READ_ALL_PARALLEL)
+       COMPARE_LOCATIONS, COMPARE_ALL_VARS, verb_level, L1_eps, pair, npairs, verb_io)
     USE precision
 #ifdef _MSC_VER
     USE DFLIB
 #endif
 
     CHARACTER(LEN=MAXLEN), INTENT(INOUT) :: fn1, fn2, of1
-    LOGICAL, INTENT (INOUT) :: COMPARE_LOCATIONS, COMPARE_ALL_VARS, READ_ALL_PARALLEL
-    INTEGER, INTENT (INOUT) :: verb_level
+    LOGICAL, INTENT (INOUT) :: COMPARE_LOCATIONS, COMPARE_ALL_VARS
+    INTEGER, INTENT (INOUT) :: verb_level, verb_io
     REAL(pr), INTENT(INOUT) :: L1_eps
     INTEGER, INTENT(INOUT) :: npairs
     INTEGER, INTENT(INOUT) :: pair(1:2,1:MAX_PAIRS)
@@ -80,8 +85,10 @@ CONTAINS
     ! default values -------
     COMPARE_ALL_VARS = .TRUE.
     COMPARE_LOCATIONS = .FALSE.
-    READ_ALL_PARALLEL = .TRUE..   ! read data from all the processors
+    READ_ALL_PARALLEL_1 = .TRUE..   ! read data from all the processors for the file 1
+    READ_ALL_PARALLEL_2 = .TRUE..   ! read data from all the processors for the file 2
     verb_level = 0
+    verb_io = 0
     L1_eps = 0.0_pr
     pair(1:2,1:MAX_PAIRS) = 0
     ! default values -------
@@ -97,7 +104,15 @@ CONTAINS
                   ( tmp(j:j).EQ.'-' ).OR. &                     ! --help
                   ( tmp(j:j).EQ.'?' ) ) CALL usage              ! -?
              IF ( tmp(j:j).EQ.'g' ) COMPARE_LOCATIONS = .TRUE.
-             IF ( tmp(j:j).EQ.'s' ) READ_ALL_PARALLEL = .FALSE.
+             IF ( tmp(j:j).EQ.'s'.AND.j.EQ.2 ) THEN
+                READ_ALL_PARALLEL_1 = .FALSE.                ! -s
+                READ_ALL_PARALLEL_2 = .FALSE.
+             END IF
+             IF ( tmp(j:j).EQ.'s'.AND.j.EQ.3 ) &             ! -ss, -ps
+                  READ_ALL_PARALLEL_2 = .FALSE.
+             IF ( tmp(j:j).EQ.'p'.AND.j.EQ.3 ) THEN
+                READ_ALL_PARALLEL_2 = .TRUE.                 ! -pp, -sp
+             END IF
              IF ( tmp(j:j).EQ.'t' ) THEN
                 i = i + 1
                 CALL getarg( i, tmp )
@@ -107,6 +122,11 @@ CONTAINS
                 i = i + 1
                 CALL getarg( i, tmp )
                 READ( UNIT=tmp, FMT=NUM_FMT, ERR=1 ) verb_level
+             END IF
+             IF ( tmp(j:j).EQ.'V' ) THEN
+                i = i + 1
+                CALL getarg( i, tmp )
+                READ( UNIT=tmp, FMT=NUM_FMT, ERR=1 ) verb_io
              END IF
           END DO
        ELSE ! ---- file name
@@ -160,7 +180,7 @@ CONTAINS
   ! PUBLIC
   ! read two result files, allocate all the variables
   ! for all the comparisons
-  SUBROUTINE read_var ( filename1, filename2, REPORT_FILE, reportverb, n_var_total, READ_ALL_PARALLEL )
+  SUBROUTINE read_var ( filename1, filename2, REPORT_FILE, reportverb, n_var_total, verb_io )
     USE pde
     USE field
     USE wlt_vars                  ! dim, j_lev, j_mx
@@ -171,27 +191,22 @@ CONTAINS
     
     INTEGER, INTENT(OUT) :: n_var_total
     CHARACTER*(*), INTENT(IN) :: filename1, filename2, REPORT_FILE
-    INTEGER, INTENT(IN) :: reportverb
-    LOGICAL, INTENT(IN) :: READ_ALL_PARALLEL   ! read all the .p0, p1, etc files
+    INTEGER, INTENT(IN) :: reportverb, &       ! report verb level
+         verb_io                               ! I/O verb level
     INTEGER :: j, wlt_type, face_type, j_df, nn, length, k, ios
-    INTEGER, PARAMETER :: verblevel = 2
     
+    
+    ! set module internal
     REPORT_VERB = reportverb
-    
-    
     ! initialize warning counter
     warnings(0:MAXWARNING) = 0
     
     ! read the first file --------------------------------------------------------
-    CALL read_solution_dim ( filename1, EXACT=.TRUE., VERBLEVEL=verblevel )
+    CALL read_solution_dim ( filename1, EXACT=.TRUE., VERBLEVEL=verb_io )
     CALL check_dimension (dim)
     IC_filename = filename1
-!!$    IF (.NOT.READ_ALL_PARALLEL) THEN
-!!$       CALL read_solution ( scl, IC_filename, DO_READ_ALL_VARS_TRUE, EXACT=.TRUE., APPEND=.FALSE., VERBLEVEL=verblevel )
-!!$       CALL read_solution ( scl, filename1, DO_READ_ALL_VARS_TRUE, EXACT=.TRUE., APPEND=.FALSE., VERBLEVEL=verblevel )
-!!$    ELSE
-       CALL read_solution ( scl, IC_filename, DO_READ_ALL_VARS_TRUE, IGNOREINIT = .TRUE., APPEND=.TRUE., VERBLEVEL=verblevel )
-!!$    END IF
+    CALL read_solution ( scl, IC_filename, DO_READ_ALL_VARS_TRUE, &
+         IGNOREINIT = .TRUE., APPEND=READ_ALL_PARALLEL_1, VERBLEVEL=verb_io )
 
     nvar1 = SIZE(u_variable_names(:))
     CALL clean_after_read_solution
@@ -199,7 +214,7 @@ CONTAINS
     ! save grid coordinates
     ALLOCATE (indx_i1(1:nwlt), STAT=ios);        CALL test_alloc (ios)
     ALLOCATE (indx_ixyz1(1:nwlt), STAT=ios);     CALL test_alloc (ios)
-    
+
     nn = 1
     DO j = 1, j_lev
        DO wlt_type = MIN(j-1,1),2**dim-1
@@ -208,6 +223,7 @@ CONTAINS
                 DO k=1, indx_DB(j_df,wlt_type,face_type,j)%length
                    indx_ixyz1(nn) = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
                    indx_i1(nn) = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+!!$                   PRINT *, '# ', nn, indx_ixyz1(nn), indx_i1(nn), u(indx_i1(nn),1)
                    nn = nn + 1
                 END DO
              END DO
@@ -232,18 +248,16 @@ CONTAINS
     ALLOCATE (u1(1:nwlt,1:nvar1), STAT=ios);     CALL test_alloc (ios)
     u1 = u
     DEALLOCATE (u, STAT=ios);                    CALL test_alloc (ios)
+    CALL deallocate_indx_DB
 
 
     ! read the second file --------------------------------------------------------
-    CALL read_solution_dim ( filename2, EXACT=.TRUE., VERBLEVEL=verblevel )
+    CALL read_solution_dim ( filename2, EXACT=.TRUE., VERBLEVEL=verb_io )
     CALL check_dimension (dim)
-!!$    IC_filename = filename2
-!!$    IF (.NOT.READ_ALL_PARALLEL) THEN
-!!$       CALL read_solution ( scl, IC_filename, DO_READ_ALL_VARS_TRUE, EXACT=.TRUE., APPEND=.FALSE., VERBLEVEL=verblevel )
-       CALL read_solution ( scl, filename2, DO_READ_ALL_VARS_TRUE, EXACT=.TRUE., APPEND=.FALSE., VERBLEVEL=verblevel )
-!!$    ELSE
-!!$       CALL read_solution ( scl, IC_filename, DO_READ_ALL_VARS_TRUE, IGNOREINIT = .TRUE., APPEND=.TRUE., VERBLEVEL=verblevel )
-!!$    END IF
+    IC_filename = filename2
+    CALL read_solution ( scl, IC_filename, DO_READ_ALL_VARS_TRUE, &
+         IGNOREINIT =.TRUE., APPEND=READ_ALL_PARALLEL_2, VERBLEVEL=verb_io )
+
     nvar2 = SIZE(u_variable_names(:))
     n_var_total = MAX( nvar1, nvar2 )
     CALL clean_after_read_solution
@@ -260,6 +274,7 @@ CONTAINS
                 DO k=1, indx_DB(j_df,wlt_type,face_type,j)%length
                    indx_ixyz(nn) = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
                    indx_i(nn) = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+!!$                   PRINT *, '##', nn, indx_ixyz1(nn), indx_i1(nn), u(indx_i1(nn),1)
                    nn = nn + 1
                 END DO
              END DO
@@ -284,6 +299,7 @@ CONTAINS
     ALLOCATE (u2(1:nwlt2,1:nvar2), STAT=ios);    CALL test_alloc (ios)
     u2 = u
     DEALLOCATE (u, STAT=ios);                    CALL test_alloc (ios)
+    CALL deallocate_indx_DB
 
     ! open report file
     OPEN (UNIT=REPORT_UNIT, FILE=REPORT_FILE, STATUS='UNKNOWN',FORM='FORMATTED', &
@@ -379,11 +395,14 @@ CONTAINS
     REAL(pr) :: L1common, L11, L12, &         ! L1 norm for common nodes and 1 or 2-only
          L2common, L21, L22, &                ! L2 norm ...
          Lmin1, Lmin2,  &                     ! MIN values ...
-         Lmax1, Lmax2                         ! MAX values ...
+         Lmax1, Lmax2, &                      ! MAX values ...
+         diff_max                             ! maximum difference of node value
     INTEGER :: imin1, imin2, imax1, imax2     ! and locations
     REAL(pr) :: val1, val2, val               ! temporal storage for the variables
     LOGICAL :: empty1, empty2                 ! markers of reaching the ends of the arrays
     LOGICAL :: condition_1
+    CHARACTER (LEN=5) :: errormark                  ! display if diff_max.GT.errormarklimit
+    REAL(pr), PARAMETER :: errormarklimit = 0.01_pr ! ...
     
     ! find what to compare and print header
     variables = .FALSE.
@@ -415,13 +434,14 @@ CONTAINS
        END IF
        
        ! initialize norms and locations
-       L1common = 0.0;  L11 = 0.0;  L12 = 0.0
-       L2common = 0.0;  L21 = 0.0;  L22 = 0.0
+       L1common = 0.0_pr;  L11 = 0.0_pr;  L12 = 0.0_pr
+       L2common = 0.0_pr;  L21 = 0.0_pr;  L22 = 0.0_pr
        val1 = u1 ( 1, v1 )
        val2 = u2 ( 1, v2 )
-       Lmin1 = val1;  Lmin2 = val2
-       Lmax1 = val1;  Lmax2 = val2
+       Lmin1 = val2;  Lmin2 = val1
+       Lmax1 = val2;  Lmax2 = val1
        imin1 = 0; imin2 = 0; imax1 = 0; imax2 = 0
+       diff_max = 0.0_pr
     ELSE
        ! compare ordering of wavelets (flags "-v 2 -g")
        IF (REPORT_VERB.EQ.2) THEN
@@ -459,6 +479,7 @@ CONTAINS
                 val2 = u2 ( indx_i (ic2), v2 )
                 L1common = L1common + ABS(val2-val1)
                 L2common = L2common + (val2-val1)*(val2-val1)
+                IF (diff_max.LT.ABS(val2-val1)) diff_max = ABS(val2-val1)
              END IF
              n0 = n0 + 1   ! ixyz(ic) present in both arrays
              ic1 = ic1 + 1
@@ -539,27 +560,30 @@ CONTAINS
        CALL report (1,'nodes present in the first or secong grids only',n1,n2)
     END IF
     
+    errormark = ' '
+    IF (diff_max.GT.errormarklimit) errormark = '  <--'
+
     IF (variables) THEN
        ! print L1,L2, etc norms
        IF (n0.GT.0) THEN
-          WRITE (REPORT_UNIT,'("common nodes:")')
-          WRITE (REPORT_UNIT,'("  L1  = ",E12.5,", L2 = ",E12.5)') L1common/n0, L2common/n0
+          WRITE (REPORT_UNIT,'("common nodes:", I8)') n0
+          WRITE (REPORT_UNIT,'("  L1  = ",E12.5,", L2 = ",E12.5,", max diff=",E12.5,A)') L1common/n0, L2common/n0, diff_max, errormark
           IF ((L1_eps.GT.0.0_pr).AND.(L1common/n0.GT.L1_eps)) &
                WRITE (REPORT_UNIT,'("  warning: L1 is larger than the requested limit of ",E12.5)') L1_eps
        END IF
        IF (n1.GT.0) THEN
-          WRITE (REPORT_UNIT,'("nodes in the first grid only:")')
-          WRITE (REPORT_UNIT,'("  MIN = ",E12.5,"  at ",I8)') Lmin1/n1, imin1
-          WRITE (REPORT_UNIT,'("  MAX = ",E12.5,"  at ",I8)') Lmax1/n1, imax1
-          WRITE (REPORT_UNIT,'("  L1  = ",E12.5,", L2 = ",E12.5)') L11/n1, L21/n1
+          WRITE (REPORT_UNIT,'("nodes in the first grid only:",I8)') n1
+          WRITE (REPORT_UNIT,'("  MIN = ",E12.5,"  at ",I8)') Lmin2, imin2
+          WRITE (REPORT_UNIT,'("  MAX = ",E12.5,"  at ",I8)') Lmax2, imax2
+          WRITE (REPORT_UNIT,'("  L1  = ",E12.5,", L2 = ",E12.5)') L12/n1, L22/n1
           IF ((L1_eps.GT.0.0_pr).AND.(L11/n1.GT.L1_eps)) &
                WRITE (REPORT_UNIT,'("  warning: L1 is larger than the requested limit of ",E12.5)') L1_eps
        END IF
        IF (n2.GT.0) THEN
-          WRITE (REPORT_UNIT,'("nodes in the second grid only:")')
-          WRITE (REPORT_UNIT,'("  MIN = ",E12.5,"  at ",I8)') Lmin2/n2, imin2
-          WRITE (REPORT_UNIT,'("  MAX = ",E12.5,"  at ",I8)') Lmax2/n2, imax2
-          WRITE (REPORT_UNIT,'("  L1  = ",E12.5,", L2 = ",E12.5)') L12/n2, L22/n2
+          WRITE (REPORT_UNIT,'("nodes in the second grid only:",I8)') n2
+          WRITE (REPORT_UNIT,'("  MIN = ",E12.5,"  at ",I8)') Lmin1, imin1
+          WRITE (REPORT_UNIT,'("  MAX = ",E12.5,"  at ",I8)') Lmax1, imax1
+          WRITE (REPORT_UNIT,'("  L1  = ",E12.5,", L2 = ",E12.5)') L11/n2, L21/n2
           IF ((L1_eps.GT.0.0_pr).AND.(L12/n2.GT.L1_eps)) &
                WRITE (REPORT_UNIT,'("  warning: L1 is larger than the requested limit of ",E12.5)') L1_eps
        END IF
@@ -583,6 +607,7 @@ CONTAINS
     ! scl (1:n_var)
     
   END SUBROUTINE clean_after_read_solution
+    
   !-----------------------------------------------------------------
   ! print message into report file
   ! and count warnings

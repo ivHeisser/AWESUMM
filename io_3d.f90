@@ -11,7 +11,8 @@ MODULE io_3D
        read_solution,                 &  ! read .res file
        read_solution_dim,             &  ! get dimension and number of processors from .res file
        save_solution,                 &  ! write .res file
-       error_opening                     ! terminate program due to file opening error
+       error_opening,                 &  ! terminate program due to file opening error
+       deallocate_indx_DB                ! deallocate indx_DB
 
 
   PRIVATE :: open_file_aux,           &  ! add "XXXX.res" to the generic filename
@@ -29,8 +30,7 @@ MODULE io_3D
        error,                         &
        allocate_u,                    &  ! allocate u for multiple .res files
        allocate_indx_DB,              &  ! allocate indx_DB for multiple .res files
-       rearrange_indx_DB_iu,          &  ! set correct iwlt index in indx_DB and u for multiple .res files
-       deallocate_indx_DB                ! deallocate indx_DB
+       rearrange_indx_DB_iu              ! set correct iwlt index in indx_DB and u for multiple .res files
   
   LOGICAL, PRIVATE, PARAMETER :: ok_to_pause = .FALSE.   ! turn on/off pauses inside io_3D module
 
@@ -465,8 +465,10 @@ CONTAINS
     nwlt = 0
 
     ! insert .p0 into a single processor file name (will be removed in do_append mode later)
-    IC_filename = ADJUSTL(IC_filename)
-    IF (IC_par_size.EQ.1) IC_filename = IC_filename(1:LEN_TRIM(IC_filename)-4)//'.p0.res'
+    IF (do_append) THEN
+       IC_filename = ADJUSTL(IC_filename)
+       IF (IC_par_size.EQ.1) IC_filename = IC_filename(1:LEN_TRIM(IC_filename)-4)//'.p0.res'
+    END IF
 
 
     DO IC_par_rank = 0,IC_par_size-1
@@ -491,6 +493,7 @@ CONTAINS
                   UTMP=utmp, UOLD=uold, OLEN=olen, IGNOREINIT=do_ignoreinit, ZERO_UPDATE=do_zero_update )
           ELSE                ! <<---------------------------------- single file mode
              !PRINT *, 'single file mode reading'
+             WRITE (*,'("reading at ",I5,": ", A)') par_rank, TRIM(filename)
              CALL read_solution_aux_1( scl, &
                   filename, &
                   read_all_vars, len_uvars, ierr, verb_level, EXACT=do_exact, APPEND=do_append, &
@@ -1243,7 +1246,7 @@ CONTAINS
     IF (do_verblevel.GT.0) WRITE (*,'("Reading Solution file dimension:",A)') TRIM (filename)
     
     ! try reading in 02/01/2007 .res endian independent format
-    CALL read_solution_aux_1( scl, filename, .FALSE., len_uvars, ierr, 2, &
+    CALL read_solution_aux_1( scl, filename, .FALSE., len_uvars, ierr, do_verblevel, &
          PART_READ=do_partread, EXACT=do_exact, IGNOREINIT=do_ignoreinit )
     IF (ierr.EQ.0 ) &
          RETURN
