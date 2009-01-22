@@ -174,7 +174,7 @@ MODULE user_case
   INTEGER  :: Nplate
   REAL(pr) :: Dplate, chord
   REAL(pr), DIMENSION(:), ALLOCATABLE :: Lplate, Qplate, Qgoal, Qplate_cum
-  REAL(pr), DIMENSION(:,:), ALLOCATABLE :: Xplate
+  REAL(pr), DIMENSION(:,:), ALLOCATABLE :: Xplate, Xplate_aux
   REAL (pr), DIMENSION(:,:), ALLOCATABLE :: e_tau, e_n
   REAL (pr) :: t_av, tau_av, t_decision, drag_max
   REAL (pr) :: x_sponge(0:1), del_sponge(0:1), eta_sponge
@@ -414,8 +414,8 @@ CONTAINS
 !       ' R_obst: radius of sphere')
   R_obst = Dplate
 
-  ALLOCATE(Lplate(Nplate),Qplate(0:Nplate),Qplate_cum(0:Nplate),Xplate(dim,0:Nplate),e_tau(dim,Nplate),e_n(dim,Nplate))
-
+  ALLOCATE(Lplate(Nplate),Qplate(0:Nplate),Qplate_cum(0:Nplate))
+  ALLOCATE(Xplate(dim,0:Nplate),Xplate_aux(dim,0:Nplate),e_tau(dim,Nplate),e_n(dim,Nplate))
   Lplate = 1.0_pr
   call input_real_vector ('Lplate',Lplate(:),Nplate,'default', &
          '  Length of each plate segment')
@@ -441,17 +441,18 @@ CONTAINS
 
   Qplate = 0.0_pr
   pi = 2.0_pr*ASIN(1.0_pr)
-  call input_real_vector ('Qplate',Qplate(1:Nplate),Nplate,'default', &
+  call input_real_vector ('Qplate',Qplate(2:Nplate),Nplate-1,'default', &
          '  Reltative angle (DEG) of each plate segment ')
 
-  PRINT *, 'read from file input: Qplate(DEG)=',Qplate
+  PRINT *, 'read from file input: Qplate(DEG)=',Qplate(1:Nplate)
 
   IF(CMA_active) THEN
-     IF(Nplate /= N_Q-1) THEN
+     IF(Nplate /= N_Q) THEN
         PRINT *, 'ERROR: Npalte/=N_Q, Nplate=',Nplate, ' N_Q=',N_Q
-	    STOP
+        STOP
      END IF
-     Qplate(1:Nplate) = Q(1:Nplate)
+     Qplate = 0.0_pr
+     Qplate(2:Nplate) = Q(1:Nplate-1)
   
      PRINT *, 'read from CMA line input: Qplate(DEG)=',Qplate
 
@@ -1206,6 +1207,7 @@ CONTAINS
     REAL (pr),        INTENT (IN) :: t_local
     REAL (pr), DIMENSION (nlocal) :: user_chi
     REAL (pr), DIMENSION(dim) :: Xplate_shift
+    REAL (pr) :: Qplate_rotate
     INTEGER :: i
     !--Defines mask for sphere (3d) or cylinder (2d)
 
@@ -1222,6 +1224,15 @@ CONTAINS
        Xplate(1,i) = Xplate(1,i-1) + Lplate(i)*COS(Qplate_cum(i))
        Xplate(2,i) = Xplate(2,i-1) + Lplate(i)*SIN(Qplate_cum(i))
     END DO
+    !rotate, so the first and the last point are on the horizonatal line
+    IF(MAXVAL(ABS(Xplate(:,Nplate))) > 0.0_pr) THEN 
+       Qplate_rotate = ATAN2(Xplate(2,Nplate),Xplate(1,Nplate))
+       Xplate_aux = Xplate
+       Xplate(1,:) = COS(Qplate_rotate)*Xplate_aux(1,:)+SIN(Qplate_rotate)*Xplate_aux(2,:)
+       Xplate(2,:) =-SIN(Qplate_rotate)*Xplate_aux(1,:)+COS(Qplate_rotate)*Xplate_aux(2,:)
+       Qplate(1) = -Qplate_rotate
+       Qplate_cum = Qplate_cum - Qplate_rotate
+    END IF
     !shift of Y coordinate
     Xplate_shift = 0.0_pr
     Xplate_shift(2) = 0.5_pr*(MINVAL(Xplate(2,:))+MAXVAL(Xplate(2,:)))
@@ -1321,11 +1332,15 @@ CONTAINS
 	  IF(Nplate > 5) drag_exp_av = drag_exp_av + (Qplate(6)*180_pr/pi-45.0_pr)**2
        END IF
        WRITE(*,'("AVERAGED DRAG")')
-       WRITE(*,'(E12.5)') drag_av
+       IF(drag_av < 0.0_pr) THEN
+          WRITE(*,'(E12.5)') drag_max
+       ELSE
+          WRITE(*,'(E12.5)') drag_av
+       END IF
     END IF
     IF(t > t_decision .AND. ( drag_av > drag_max .OR. drag_av < 0.0_pr) ) THEN
        WRITE(*,'("MAX DRAG")')
-       WRITE(*,'(E12.5)') drag_max
+       WRITE(*,'(E12.5)') MAX(drag_av,drag_max)
        STOP
     END IF
 

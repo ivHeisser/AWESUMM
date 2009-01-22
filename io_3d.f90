@@ -1543,6 +1543,8 @@ CONTAINS
     call input_real_vector ('coord_zone_max',xyzzone(2,:),dim,'default', &
          '  XMAXzone, etc, Resolution is fized OUTSIDE the zone.')
 
+    j_lev_init=MAX(j_lev_init,j_zn-1,j_mn_init)  
+
 	IF(ANY(xyzzone(1,:) > xyzlimits(1,:)) .OR. ANY(xyzzone(2,:) < xyzlimits(2,:)) ) THEN
 		WRITE(*,'(" ***************************************************************************")')
 		WRITE(*,'(" *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *")')
