@@ -1,10 +1,11 @@
-function showsol(myplot_comp,filebase,iter,xoffset,myAt,mydelp,numlines,clo,chi)
+function [minval,maxval] = showsol(myplot_comp,filebase,iter,xoffset,myAt,mydelp,numlines,clo,chi)
 
 close all
 myAt=myAt/(1.0-2.0*mydelp);
 file=strcat(filebase,'.')
 
 spm='s'
+justsave=0
 
 local_dir = pwd
 if isunix
@@ -271,7 +272,12 @@ end
  end 
 curstr=strcat('plots/',filebase,'_',myplot_comp,'_',num2str(iter),'.fig');
 saveas(gcf,curstr)
-close all
+if justsave == 1
+    close all
+end
+
+minval=min(u_var(:));
+maxval=max(u_var(:));
 
 disp('minval=')
 disp(min(u_var(:)))

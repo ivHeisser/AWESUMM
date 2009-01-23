@@ -69,7 +69,7 @@ MODULE pde
   !--Time integration variables added for nicholas's code time_int_meth2()
   !Oleg: once integration meth2 is removed with array mapping, these can be removed as well
   INTEGER   :: n0 = 1, n1 , n2               !--Time level counters for NS integration
-  REAL (pr) :: dt, t
+  REAL (pr) :: dt, t, dt_original 
   REAL (pr) :: t_begin ! intital time of simulation
   REAL (pr) :: t_end ! intital time of simulation
   REAL (pr) :: twrite

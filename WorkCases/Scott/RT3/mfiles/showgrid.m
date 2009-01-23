@@ -1,7 +1,8 @@
-function showsol(filebase,iter,xoffset)
+function showgrid(filebase,iter,xoffset,clevs,jcs)
 
 close all
 file=strcat(filebase,'.')
+watchit='true';
 
 spm='s'
 
@@ -18,11 +19,10 @@ path(path,POSTPROCESS_DIR)
 path(path,[POSTPROCESS_DIR pl 'sliceomatic'])
 clear pl
 cd(local_dir)
-cd('..')
 
 eps=0.0;
 plot_type = 'surf';
-j_range=[0 20]; 
+j_range=[0 20];
 bounds=[0];
 az=0;
 el=90;
@@ -35,60 +35,127 @@ mrkcl = 'k'
 mrksz = 1.0
 
 if size(j_range,2) == 1                           % set j_min and j_max
-  j_min=j_range;
-  j_max=j_range;
-elseif size(j_range,2) == 2  
-  j_min=j_range(1);
-  j_max=j_range(2);
+    j_min=j_range;
+    j_max=j_range;
+elseif size(j_range,2) == 2
+    j_min=j_range(1);
+    j_max=j_range(2);
 else
-  j_min=0;
-  j_max=20;
+    j_min=0;
+    j_max=20;
 end
- 
+
 plot_component='Density_rho';
 maxrat=3;
- 
-  [xstm,ystm,zstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time] ...
-      = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,1,x0,n0,spm);
-  
-cd('mfiles')   
+foundjmx=0;
+jmxiter=1;
 
-  fprintf('time = %12.8f\n', time);     % 6/7/07 addition
-  
-    xbeg=max(fix(xoffset/(xmax-xmin)*length(xstm)),1);
-    xend=length(xstm)-fix(xoffset/(xmax-xmin)*length(xstm));
-    xmin=xmin+xoffset;
-    xmax=xmax-xoffset;
-    if zmax == zmin
-       zmin=zmax-1;
-    end   
- 
-    plotdim = 3;
-    if( dim == 3 )
-      plot3(xstm,ystm,zstm,'o','Markersize',mrksz,'MarkerEdgeColor',mrkcl,'MarkerEdgeColor',mrkcl)
-      set(gca,'xlim',[ymin,ymax],'ylim',[xmin,xmax],'zlim',[zmin,zmax]);
-      minlen=min(min((xmax-xmin),(ymax-ymin)),(zmax-zmin));
-      yasp=min((ymax-ymin)/minlen,maxrat);
-      xasp=min((xmax-xmin)/minlen,maxrat);
-      zasp=min((zmax-zmin)/minlen,maxrat);
-      set(gca,'PlotBoxAspectRatio',[yasp,xasp,zasp])
-      set(gca,'FontSize',16)
-      grid on
+while foundjmx==0
+    j_min=jmxiter;
+    j_max=jmxiter;
+    cd('..')
+    [xstm,ystm,zstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time] ...
+        = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,1,x0,n0,spm);
+    cd('mfiles')
+    if length(xstm)==0
+        jmx=jmxiter-1
+        foundjmx=1
     else
-      plot(ystm,xstm,'o','MarkerEdgeColor',mrkcl,'MarkerFaceColor',mrkcl,'Markersize',mrksz);
-      minlen=min(min((xmax-xmin),(ymax-ymin)),(zmax-zmin));
-      yasp=min((ymax-ymin)/minlen,maxrat);
-      xasp=min((xmax-xmin)/minlen,maxrat);
-      zasp=min((zmax-zmin)/minlen,maxrat);
-      set(gca,'PlotBoxAspectRatio',[yasp,xasp,zasp])
-      set(gca,'FontSize',16)
-      set(gca,'xlim',[ymin,ymax],'ylim',[xmin,xmax]);
+        jmxiter=jmxiter+1
     end
-    view(az,el);
+end
 
-  title('Grid','FontSize',18)
+maxcol=0.8
+numcolorints=ceil((clevs-1)/6)
+rgbarray=zeros(numcolorints*6+1,3)
+rgbarray(1,:)=[0 0 0]
+for i=1:numcolorints
+    curval=(numcolorints-i+1)/numcolorints*maxcol
+    rgbarray((i-1)*6+2,:)=[curval 0 curval]
+    rgbarray((i-1)*6+3,:)=[0 curval 0]
+    rgbarray((i-1)*6+4,:)=[0 0 curval]
+    rgbarray((i-1)*6+5,:)=[0 curval curval]
+    rgbarray((i-1)*6+6,:)=[curval 0 curval]
+    rgbarray((i-1)*6+7,:)=[curval curval 0]
+end
+maxsz=4;
+minsz=4;
+if maxsz==minsz
+    szs(1:clevs)=maxsz;
+else
+    szs=maxsz:(minsz-maxsz)/(clevs-1):minsz
+end
+
+myjcs=zeros(clevs+1,1)
+myjcs(1:length(jcs))=jcs
+legiter=1;
+
+for curc=1:clevs
+    j_min=max(max(myjcs(1:curc)),1);
+    j_max=min(myjcs(curc+1)-1,jmx);
+    if j_max == 0
+        j_max = -1
+    end
+    if j_max>=j_min
+        cd('..')
+        [xstm,ystm,zstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time] ...
+            = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,1,x0,n0,spm);
+        cd('mfiles')
+        
+        fprintf('time = %12.8f\n', time);     % 6/7/07 addition
+        
+        xbeg=max(fix(xoffset/(xmax-xmin)*length(xstm)),1);
+        xend=length(xstm)-fix(xoffset/(xmax-xmin)*length(xstm));
+        xmin=xmin+xoffset;
+        xmax=xmax-xoffset;
+        if zmax == zmin
+            zmin=zmax-1;
+        end
+        
+        plotdim = 3;
+        if( dim == 3 )
+            %plot3(xstm,ystm,zstm,'o','Markersize',szs(curc),'MarkerEdgeColor',rgbarray(clevs+1-curc,:),'MarkerFaceColor',rgbarray(clevs+1-curc,:))
+            plot3(xstm,ystm,zstm,'o','Markersize',szs(curc),'MarkerEdgeColor',rgbarray(curc,:),'MarkerFaceColor',rgbarray(curc,:))
+            set(gca,'xlim',[ymin,ymax],'ylim',[xmin,xmax],'zlim',[zmin,zmax]);
+            minlen=min(min((xmax-xmin),(ymax-ymin)),(zmax-zmin));
+            yasp=min((ymax-ymin)/minlen,maxrat);
+            xasp=min((xmax-xmin)/minlen,maxrat);
+            zasp=min((zmax-zmin)/minlen,maxrat);
+            set(gca,'PlotBoxAspectRatio',[yasp,xasp,zasp])
+            set(gca,'FontSize',16)
+            grid on
+        else
+            %plot(ystm,xstm,'o','Markersize',szs(curc),'MarkerEdgeColor',rgbarray(clevs+1-curc,:),'MarkerFaceColor',rgbarray(clevs+1-curc,:))
+            plot(ystm,xstm,'o','Markersize',szs(curc),'MarkerEdgeColor',rgbarray(curc,:),'MarkerFaceColor',rgbarray(curc,:))
+            minlen=min(min((xmax-xmin),(ymax-ymin)),(zmax-zmin));
+            yasp=min((ymax-ymin)/minlen,maxrat);
+            xasp=min((xmax-xmin)/minlen,maxrat);
+            zasp=min((zmax-zmin)/minlen,maxrat);
+            set(gca,'PlotBoxAspectRatio',[yasp,xasp,zasp])
+            set(gca,'FontSize',16)
+            set(gca,'xlim',[ymin,ymax],'ylim',[xmin,xmax]);
+        end
+        %tempstr=strcat('j=',num2str(j_min),' to j=',num2str(j_max))
+        if j_max==j_min
+            tempstr=['level: ' num2str(j_max)]
+        else
+            tempstr=['levels: ' strcat(num2str(j_min),'-',num2str(j_max))]
+        end
+        forleg(1:length(tempstr),legiter)=tempstr;
+        legiter=legiter+1;
+        hold on
+        view(az,el);
+        legend(forleg')
+        set(gca,'FontSize',16)
+        title('Grid','FontSize',18)
+        if watchit
+            pause
+        end
+    end
+end
+hold off
 
 curstr=strcat('plots/',filebase,'_grid_',num2str(iter),'.fig');
 saveas(gcf,curstr)
-close all
+%close all
 

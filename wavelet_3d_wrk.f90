@@ -1645,9 +1645,10 @@ CONTAINS
     INTEGER, DIMENSION(1:3), INTENT (IN) :: nxyz_out
     LOGICAL, DIMENSION (0:nxyz_out(1),0:nxyz_out(2),0:jd*nxyz_out(3)), INTENT (INOUT) :: i_mask
     INTEGER :: lx, ly, lz, &
-         num1,    &          ! total number of points tested
+          num1,    &          ! total number of points tested
          num2,    &          ! all points j <= j_zone
          num1p               ! ajacent points set
+    LOGICAL :: check
 
     num1 = 0
     num2 = 0
@@ -1680,8 +1681,20 @@ CONTAINS
     DO lz = 0, nxyz_out(3) - prd(3), 2**(j_out-j_zone)
        DO ly = 0, nxyz_out(2) - prd(2), 2**(j_out-j_zone)
           DO lx = 0, nxyz_out(1) - prd(1), 2**(j_out-j_zone)
-             i_mask(lx,ly,lz) = .TRUE.
-             num2 = num2 + 1
+             IF( dim==3) THEN
+                check = &
+                     (xyzzone(1,1)<=xx(lx,1).AND.xx(lx,1)<=xyzzone(2,1).AND.&
+                     xyzzone(1,2)<=xx(ly,2).AND.xx(ly,2)<=xyzzone(2,2).AND.&
+                     xyzzone(1,3)<=xx(lz,3).AND.xx(lz,3)<=xyzzone(2,3))
+             ELSE
+                check = &
+                     (xyzzone(1,1)<=xx(lx,1).AND.xx(lx,1)<=xyzzone(2,1).AND.&
+                     xyzzone(1,2)<=xx(ly,2).AND.xx(ly,2)<=xyzzone(2,2))
+             END IF
+             IF(.NOT.check) THEN
+               i_mask(lx,ly,lz) = .TRUE.
+               num2 = num2 + 1
+             END IF
           END DO
        END DO
     END DO
@@ -4523,7 +4536,7 @@ CONTAINS
     !* Special Grid adaptation criteria within zone
     !***********************************************************
     
-    CALL zone_wlt (i_c,  nxyz_a, j_lev_a, j_mn)
+    CALL zone_wlt (i_c,  nxyz_a, j_lev_a, j_zn)
     
     IF ( BTEST(debug_level,2) ) THEN
        WRITE (*,'(" ")')

@@ -98,6 +98,7 @@ PROGRAM wavelet_transform
   INTEGER   :: i_exact, ii
   REAL (4)  :: t0, t1, t2, t3, t4, t5, t6
   REAL (pr) :: dl,dl1, cfl, cflmax, cflmin,  ddt, dtwrite, t12, t12_global
+  LOGICAL   :: dt_changed=.FALSE.
   REAL (pr) :: drag, lift
   REAL (pr), DIMENSION (:), ALLOCATABLE :: force
 
@@ -915,7 +916,7 @@ PROGRAM wavelet_transform
      first_loop_after_restart = .FALSE.
   END IF
   first_time_integration_iter = .TRUE.
-
+  dt_original = dt
   ALLOCATE ( force(1:dim), STAT=io_status )
   CALL test_alloc( io_status, 'force in main', dim )
   force = 0.0_pr
@@ -1101,6 +1102,7 @@ PROGRAM wavelet_transform
      PRINT *,'CFL = ', cfl
      IF (cfl>cflmax) THEN !--Limit time step
         PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , dt * cflmax/cfl
+     
         dt = MIN(dtmax,dt * cflmax/cfl)
         !OLEG. I have commented this out because I want to dump every time step, without limiting dt by dt_write..
         ! we will come up with an input flag for this as soona s I can. D.G.
@@ -1109,6 +1111,11 @@ PROGRAM wavelet_transform
         !   PRINT *,'WARNING: dt being limited by dtwrite, setting dt = dtwrite '
         !END IF
         cfl = cflmax
+		dt_changed = .TRUE.
+	 ELSE IF( dt_changed .AND. t-t_begin<=t_adapt) THEN 
+	    dt = MIN(1.5_pr*dt, dt_original, dt * cflmax/cfl)
+		PRINT *, 'dt is increased toward original: dt=',dt
+		IF( dt == dt_original) dt_changed = .FALSE.
      END IF
 
      !

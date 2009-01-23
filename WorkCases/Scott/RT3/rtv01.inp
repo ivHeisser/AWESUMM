@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'test.'
+file_gen = 'test2.'
 dimension = 2		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
 IC_restart_station  = 1            #  ICrestart_station, after restart the next station number to use
@@ -40,7 +40,7 @@ j_mn_init = 1             	#  J_mn_init force J_mn == J_INIT while adapting to I
 j_lev_init = 3           	#  starts adapting IC by having all the points on this level of resolution
 j_IC = 20            	#  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 1         	#  J_MN
-J_MX = 10            	#  J_MX
+J_MX = 6            	#  J_MX
 J_FILT = 20            	#  J_FILT
 
 M_vector = 8,8,8	#  Mx, etc
@@ -168,7 +168,7 @@ domain_split = 1,0,0  # flag to allow domain splitting in the given directions (
 
 
 ########## MY ADDITIONAL PARAMETERS ##########
-Re = 4.0000000e+02      #  Re: Reynolds Number
+Re = 1.0000000e+02      #  Re: Reynolds Number
 Pra = 1.0000000e+00       #  Pra: Prandtl Number
 Sc = 1.0000000e+00        #  Sc: Schmidt Number
 Fr = 1.0000000e+01        #  Fr: Froude Number
@@ -178,14 +178,15 @@ gamm = 1.5000000e+00, 1.5000000e+00  #gamm: specific heat ratio for each pure fl
 
 Nspec = 2      # Nsp: number of species
 GRAV = T       # GRAV: T to include body force terms, F to ingore them
-BCver = 5      # BCver: 0=Dirichlet, 1=Simple, 2=0thOrder, 3=1stOrder, 4=1stOrderRHSrho, 5=PrevTimeStep,
+BCver = -1      # BCver: 0=Dirichlet, 1=Simple, 2=0thOrder, 3=1stOrder, 4=1stOrderRHSrho, 5=PrevTimeStep,
                #        6=PrevTimeStepRHSrho, 7=1stOrderNotrho, 8=PrevNotrho, 9=AllPrev, 10=PurePrev
+evolBC = T     # evolBC: T to use evolutionary BCs, F to use algebraic BCs
 
 #********** FOR IC ***********
 Tconst = 1.0000000e+00         # Tconst: constant value for Temperature
 peakchange = 1.0000000e-02     # peakchange: offset from 0 and 1 for double delta PDF of f
 ks = 1.00000e-00, 1.00000e-00  # ks: y&z-direction perturbation wavenumber
-Amp_in = 1.00000e-01           # Amp_in: initial amplitude for sine wave
+Amp_in = 0.0 # 1.00000e-01           # Amp_in: initial amplitude for sine wave
 
 adaptAt = T       # adaptAt: T to modify At to get effective At = input At due to peakchange
 AmpisA = F        # AmpisA: T to use Amp_in=Amp (input is velocity pertub amp), F to use Amp_in=2Amp/n (input is interface perturb amp)
@@ -200,7 +201,7 @@ limitj_pts = 1                 # limitj_pts: 0 to use input, 1 to use MIN(inp,j_
 dellen = 8.0000000e-02         # dellen: delta length for IC mixing layer height
 usedellen = T                  # usedellen: T to use dellen for ptsacross, F to use ptsacross
 useminpts = T                  # useminpts: T to use minpts
-minpts = 16                     # minpts: minimum number of points across interface at j_lev
+minpts = 8                     # minpts: minimum number of points across interface at j_lev
 
 alphcoef = 4.000000e-00        # alphcoef: alph=alphcoef/kmax
 Dfac = 1.00000e-01             # Dfac: fraction to apply to diffusion dt in IC
@@ -225,7 +226,7 @@ findpwall = F     # findpwall: T do hydropessln (dlnp/dz) first to find pwall, t
 shiftp = T        # shiftp: T to shift p
 useLins = T       # useLins: T do use Linsolve, F to use gmres
 
-perturbIC = T         # perturbIC: T to apply perturbation fields
+perturbIC = F         # perturbIC: T to apply perturbation fields
 zerovelIC = F         # zerovelIC: T to impose zero velocity, F to use flat interface
 pertuseX = T          # pertpuseX: T to use X distribution to smooth perturbation for IC
 pertuseY = F          # pertpuseY: T to use Y distribution to smooth perturbation for IC
