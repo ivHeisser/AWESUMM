@@ -1,9 +1,9 @@
 starti=0
 deli=5
-endi=500
+endi=80
 
 plotcomp='P'
-filebase='flat'
+filebase='test4'
 offset=0
 At=0.5
 delp=0.01

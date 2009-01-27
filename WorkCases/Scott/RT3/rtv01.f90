@@ -531,6 +531,9 @@ CONTAINS
         IF (hydropic) THEN   !Above was to get initial p
            IF (hydroln .OR. findpwall) THEN
               Ptop=MINVAL(u(:,nprs))
+#ifdef MULTIPROC
+              CALL parallel_global_sum (REALMINVAL=Ptop)
+#endif
               Ptop=Ptop*DEXP( pureg1/pureR1/Tconst/Fr**2 * 2.0*Amp/nold )
               u(:,nprs)=DLOG(u(:,nprs))
               IF (ALLOCATED(myYtmp)) DEALLOCATE(myYtmp)
@@ -544,13 +547,13 @@ CONTAINS
               minzloc=1
               DO i=1,nlocal
                  zdiff=(x(i,1) - 2.0*Amp/nold*DCOS(SUM(x(i,2:dim)*lams(1:dim-1))))  !use perturbed interface for pressure
-                 IF (ABS(zdiff) < minzdiff) THEN
+                 IF (ABS(zdiff) < minzdiff) THEN  !GLOBAL
                     minzloc=i
                     minzdiff=ABS(zdiff)
                  END IF   
               END DO
               IF (shiftp) THEN
-                 pshift=-u(minzloc,nprs)
+                 pshift=-u(minzloc,nprs)  !GLOBAL
                  PRINT *, 'SHIFTING LN[PRESSURE] AFTER LINSOLVE'
                  PRINT *, 'MINZDIFF=', minzdiff, ' MINZLOC=', minzloc
                  PRINT *, 'ln(p(minzloc))=', u(minzloc,nprs), ' lnpshift=', pshift
@@ -561,11 +564,17 @@ CONTAINS
               END IF    
               u(:,nprs)=DEXP(u(:,nprs))
               Ptop=MINVAL(u(:,nprs))
+#ifdef MULTIPROC
+              CALL parallel_global_sum (REALMINVAL=Ptop)
+#endif
               Ptop=Ptop*DEXP( pureg1/pureR1/Tconst/Fr**2 * 2.0*Amp/nold )
 !PAUSE
            END IF
            IF (NOT(hydroln)) THEN
-              Ptop=MINVAL(u(:,nprs))
+              Ptop=MINVAL(u(:,nprs)) 
+#ifdef MULTIPROC
+              CALL parallel_global_sum (REALMINVAL=Ptop)
+#endif
               Ptop=Ptop*DEXP( pureg1/pureR1/Tconst/Fr**2 * 2.0*Amp/nold )
               IF (ALLOCATED(myYtmp)) DEALLOCATE(myYtmp)
               ALLOCATE(myYtmp(nlocal,Nspec-1))
@@ -578,13 +587,13 @@ CONTAINS
               minzloc=1
               DO i=1,nlocal
                  zdiff=(x(i,1) - 2.0*Amp/nold*DCOS(SUM(x(i,2:dim)*lams(1:dim-1))))  !use perturbed interface for pressure
-                 IF (ABS(zdiff) < minzdiff) THEN
+                 IF (ABS(zdiff) < minzdiff) THEN  !GLOBAL
                     minzloc=i
                     minzdiff=ABS(zdiff)
                  END IF   
               END DO
               IF (shiftp) THEN
-                 pshift=u(minzloc,nprs)
+                 pshift=u(minzloc,nprs)  !GLOBAL
                  PRINT *, 'SHIFTING PRESSURE AFTER LINSOLVE'
                  PRINT *, 'MINZDIFF=', minzdiff, ' MINZLOC=', minzloc
                  PRINT *, 'p(minzloc)=', u(minzloc,nprs), ' pshift=', pshift
@@ -593,7 +602,10 @@ CONTAINS
                  PRINT *, 'AFTER SHIFTING PRESSURE'
                  PRINT *, 'new p(minzloc)', u(minzloc,nprs)    
               END IF
-              Ptop=MINVAL(u(:,nprs))
+              Ptop=MINVAL(u(:,nprs)) 
+#ifdef MULTIPROC
+              CALL parallel_global_sum (REALMINVAL=Ptop)
+#endif
               Ptop=Ptop*DEXP( pureg1/pureR1/Tconst/Fr**2 * 2.0*Amp/nold )
 !PAUSE
            END IF
@@ -718,13 +730,13 @@ CONTAINS
           minzloc=1
           DO i=1,nlocal
              zdiff = x(i,1) - xyzlimits(2,1)
-             IF (ABS(zdiff) < minzdiff) THEN
+             IF (ABS(zdiff) < minzdiff) THEN  !GLOBAL
                 minzloc=i
                 minzdiff=ABS(zdiff)
              END IF   
           END DO
           DO i=1,Nspec-1
-             Y0top(i) = u(minzloc,nspc(i))
+             Y0top(i) = u(minzloc,nspc(i))  !GLOBAL
           END DO
           Y0top(Nspec)=1.0_pr-SUM(Y0top(1:Nspec-1))
           rho0top = u(minzloc,nden)
@@ -741,13 +753,13 @@ CONTAINS
           minzloc=1
           DO i=1,nlocal
              zdiff = x(i,1) - xyzlimits(1,1)
-             IF (ABS(zdiff) < minzdiff) THEN
+             IF (ABS(zdiff) < minzdiff) THEN  !GLOBAL
                 minzloc=i
                 minzdiff=ABS(zdiff)
              END IF   
           END DO
           DO i=1,Nspec-1
-             Y0bot(i) = u(minzloc,nspc(i))
+             Y0bot(i) = u(minzloc,nspc(i))  !GLOBAL
           END DO
           Y0bot(Nspec)=1.0_pr-SUM(Y0bot(1:Nspec-1))
           rho0bot=  u(minzloc,nden)
@@ -895,6 +907,14 @@ CONTAINS
         u(:,nspc(j))=u(:,nspc(j))*u(:,nden)  !rho*Y_l
      END DO 
   END IF
+
+u(:,nden)=1.0_pr
+u(:,nspc(1):nspc(Nspec-1))=1.0_pr
+u(:,nvel(1):nvel(dim))=0.0_pr
+u(:,neng) = (cp_in(1)-1.0/MW_in(1))*(1.0_pr+0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))
+u(:,nprs) = (1.0_pr+0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
+!u(:,neng) = (cp_in(1)-1.0/MW_in(1))*(1.0_pr-0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))
+!u(:,nprs) = (1.0_pr-0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
 
   WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
 
@@ -2203,10 +2223,10 @@ CONTAINS
     END DO
   END SUBROUTINE user_algebraic_BC_rhs
 
-  SUBROUTINE user_evolutionary_BC_rhs (myrhs_loc, myu_loc, myne_loc, mynloc, myjl)
+  SUBROUTINE user_evolutionary_BC_rhs (myrhs_loc, myu_loc, myne_loc, mynloc, myjl, mymeth)
     !--Sets rhs for boundary conditions
     IMPLICIT NONE
-    INTEGER , INTENT (IN) :: myne_loc, mynloc, myjl
+    INTEGER , INTENT (IN) :: myne_loc, mynloc, myjl, mymeth
     REAL (pr), DIMENSION (mynloc*myne_loc), INTENT (INOUT) :: myrhs_loc
     REAL (pr), DIMENSION (mynloc,myne_loc), INTENT (IN) :: myu_loc
 
@@ -2220,7 +2240,6 @@ CONTAINS
     REAL (pr), DIMENSION (2,mynloc,dim) :: dmyu_loc, d2myu_loc
     REAL (pr) :: cp, R, curY
     INTEGER :: l, nstp
-    INTEGER, PARAMETER :: meth=1
 
     DO nstp=1,mynloc
        curY=1.0_pr-SUM(myu_loc(nstp,nspc(1):nspc(Nspec-1)))/myu_loc(nstp,nden) !Y_Nspec
@@ -2234,7 +2253,7 @@ CONTAINS
     END DO
     pres(:,2) = myu_loc(:,nvel(1))/myu_loc(:,nden)  !u 
 
-    CALL c_diff_fast(pres, dmyu_loc(:,:,:), d2myu_loc(:,:,:), myjl, mynloc, meth, 10, 2, 1, 2) ! du_i/dx_j & dT/dx_j
+    CALL c_diff_fast(pres, dmyu_loc(:,:,:), d2myu_loc(:,:,:), myjl, mynloc, mymeth, 10, 2, 1, 2) ! du_i/dx_j & dT/dx_j
 
     i_p_face(0) = 1
     DO i=1,dim
@@ -2297,10 +2316,10 @@ CONTAINS
 
   END SUBROUTINE user_evolutionary_BC_rhs 
 
-  SUBROUTINE user_evolutionary_BC_Drhs (Dmyrhs_loc, myu_loc, myu_loc_prev, myne_loc, mynloc, myjl)
+  SUBROUTINE user_evolutionary_BC_Drhs (Dmyrhs_loc, myu_loc, myu_loc_prev, myne_loc, mynloc, myjl, mymeth)
     !--Sets rhs for boundary conditions
     IMPLICIT NONE
-    INTEGER , INTENT (IN) :: myne_loc, mynloc, myjl
+    INTEGER , INTENT (IN) :: myne_loc, mynloc, myjl, mymeth
     REAL (pr), DIMENSION (mynloc*myne_loc), INTENT (INOUT) :: Dmyrhs_loc
     REAL (pr), DIMENSION (mynloc,myne_loc), INTENT (IN) :: myu_loc, myu_loc_prev
 
@@ -2314,7 +2333,6 @@ CONTAINS
     REAL (pr), DIMENSION (2,mynloc,dim) :: dmyu_loc, d2myu_loc
     REAL (pr) :: cp, R, curY, cp_prev, R_prev, curY_prev
     INTEGER :: l, nstp
-    INTEGER, PARAMETER :: meth=1
 
     DO nstp=1,mynloc
        curY_prev=1.0_pr-SUM(myu_loc_prev(nstp,nspc(1):nspc(Nspec-1)))/myu_loc_prev(nstp,nden) !Y0_Nspec
@@ -2338,7 +2356,7 @@ CONTAINS
     pres_prev(:,2) = myu_loc_prev(:,nvel(1))/myu_loc_prev(:,nden)  !u0
     pres(:,2) = (myu_loc(:,nvel(1)) - myu_loc_prev(:,nvel(1))*myu_loc(:,nden)/myu_loc_prev(:,nden) )/myu_loc_prev(:,nden) !u'
  
-    CALL c_diff_fast(pres, dmyu_loc(:,:,:), d2myu_loc(:,:,:), myjl, mynloc, meth, 10, 2, 1, 2) ! dp'/dx, du'/dx
+    CALL c_diff_fast(pres, dmyu_loc(:,:,:), d2myu_loc(:,:,:), myjl, mynloc, mymeth, 10, 2, 1, 2) ! dp'/dx, du'/dx
 
     i_p_face(0) = 1
     DO i=1,dim
@@ -2401,7 +2419,7 @@ CONTAINS
        END IF
     END DO
 
-    CALL c_diff_fast(pres_prev, dmyu_loc(:,:,:), d2myu_loc(:,:,:), myjl, mynloc, meth, 10, 2, 1, 2) ! dp0/dx, du0/dx
+    CALL c_diff_fast(pres_prev, dmyu_loc(:,:,:), d2myu_loc(:,:,:), myjl, mynloc, mymeth, 10, 2, 1, 2) ! dp0/dx, du0/dx
 
     i_p_face(0) = 1
     DO i=1,dim
@@ -2576,10 +2594,10 @@ CONTAINS
     END DO
   END SUBROUTINE user_evolutionary_BC_Drhs 
 
-  SUBROUTINE user_evolutionary_BC_Drhs_diag (Drhs_diag_local, myu_loc_prev, myne_loc, mynloc, myjl)
+  SUBROUTINE user_evolutionary_BC_Drhs_diag (Drhs_diag_local, myu_loc_prev, myne_loc, mynloc, myjl, mymeth)
     !--Sets rhs for boundary conditions
     IMPLICIT NONE
-    INTEGER , INTENT (IN) :: myne_loc, mynloc, myjl
+    INTEGER , INTENT (IN) :: myne_loc, mynloc, myjl, mymeth
     REAL (pr), DIMENSION (mynloc*myne_loc), INTENT (INOUT) :: Drhs_diag_local
     REAL (pr), DIMENSION (mynloc,myne_loc), INTENT (IN) :: myu_loc_prev
 
@@ -2594,9 +2612,8 @@ CONTAINS
     REAL (pr), DIMENSION (2,mynloc,dim) :: dmyu_loc, d2myu_loc
     REAL (pr) :: cp_prev, R_prev, curY_prev
     INTEGER :: l, nstp
-    INTEGER, PARAMETER :: meth=1
 
-    CALL c_diff_diag(du_diag_local, d2u_diag_local, j_lev, mynloc, meth, meth, 10)
+    CALL c_diff_diag(du_diag_local, d2u_diag_local, j_lev, mynloc, mymeth, mymeth, 10)
 
     DO nstp=1,mynloc
        curY_prev=1.0_pr-SUM(myu_loc_prev(nstp,nspc(1):nspc(Nspec-1)))/myu_loc_prev(nstp,nden) !Y0_Nspec
@@ -2610,7 +2627,7 @@ CONTAINS
     END DO
     pres_prev(:,2) = myu_loc_prev(:,nvel(1))/myu_loc_prev(:,nden)  !u0
  
-    CALL c_diff_fast(pres_prev, dmyu_loc(:,:,:), d2myu_loc(:,:,:), myjl, mynloc, meth, 10, 2, 1, 2) ! dp0/dx, du0/dx
+    CALL c_diff_fast(pres_prev, dmyu_loc(:,:,:), d2myu_loc(:,:,:), myjl, mynloc, mymeth, 10, 2, 1, 2) ! dp0/dx, du0/dx
 
     i_p_face(0) = 1
     DO i=1,dim
@@ -2845,6 +2862,7 @@ CONTAINS
     REAL (pr) :: kk, mu, cp, R, bD, curY
     REAL (pr), DIMENSION (ng) :: p
 
+    F(:,:,:) = 0.0_pr
     user_rhs = 0.0_pr
     DO l = 1,Nspec-1
        v(:,dim+1+l) = u_integrated(:,nspc(l))/u_integrated(:,nden)
@@ -2869,14 +2887,14 @@ CONTAINS
     !--Form right hand side of Euler Equations
     !
     DO j = 1, dim
-       F(:,nden,j) = u_integrated(:,nvel(j)) ! rho*u_j
+       F(:,nden,j) = F(:,nden,j) + u_integrated(:,nvel(j)) ! rho*u_j
        DO i = 1, dim
-          F(:,nvel(i),j) = u_integrated(:,nvel(i))*u_integrated(:,nvel(j))/u_integrated(:,nden) ! rho*u_i*u_j
+          F(:,nvel(i),j) = F(:,nvel(i),j) + u_integrated(:,nvel(i))*u_integrated(:,nvel(j))/u_integrated(:,nden) ! rho*u_i*u_j
        END DO
        F(:,nvel(j),j) = F(:,nvel(j),j) + p(:) ! rho*u_i^2+p
-       F(:,neng,j) = ( u_integrated(:,neng) + p(:) )*u_integrated(:,nvel(j))/u_integrated(:,nden) ! (rho*e+p)*u_j
+       F(:,neng,j) = F(:,neng,j) + ( u_integrated(:,neng) + p(:) )*u_integrated(:,nvel(j))/u_integrated(:,nden) ! (rho*e+p)*u_j
        DO l=1,Nspec-1
-          F(:,nspc(l),j) = v(:,dim+1+l)*u_integrated(:,nvel(j)) ! rho*Y*u_j
+          F(:,nspc(l),j) = F(:,nspc(l),j) + v(:,dim+1+l)*u_integrated(:,nvel(j)) ! rho*Y*u_j
        END DO  
     END DO
     IF (methpd .ne. 0) F(:,nvel(1),1) = F(:,nvel(1),1) - p(:)
@@ -2952,7 +2970,7 @@ CONTAINS
 
     !---------------- Algebraic BC are set up in user_algebraic_BC and they autmatically overwrite evolution BC
 
-    IF (evolBC) CALL user_evolutionary_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev)
+    IF (evolBC) CALL user_evolutionary_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
 
   END FUNCTION user_rhs
 
@@ -2979,6 +2997,7 @@ CONTAINS
     ALLOCATE(v(ng,dim+Nspec),v_prev(ng,dim+Nspec))
     ALLOCATE(p(ng),p_prev(ng))
 
+    F(:,:,:) = 0.0_pr
     user_Drhs = 0.0_pr
     DO l=1,Nspec-1
        v_prev(:,dim+1+l) = u_prev(:,nspc(l))/u_prev(:,nden)
@@ -3014,15 +3033,15 @@ CONTAINS
     !--Form right hand side of Euler Equations
     !
     DO j = 1, dim
-       F(:,nden,j) = u(:,nvel(j)) ! rho*u_j
+       F(:,nden,j) = F(:,nden,j) + u(:,nvel(j)) ! rho*u_j
        DO i = 1, dim ! (rho*u_i*u_j)'
-          F(:,nvel(i),j) = -u_prev(:,nvel(i))*u_prev(:,nvel(j))/u_prev(:,nden)**2*u(:,nden) +(u(:,nvel(i))*u_prev(:,nvel(j))+u_prev(:,nvel(i))*u(:,nvel(j)))/u_prev(:,nden)
+          F(:,nvel(i),j) = F(:,nvel(i),j) - u_prev(:,nvel(i))*u_prev(:,nvel(j))/u_prev(:,nden)**2*u(:,nden) +(u(:,nvel(i))*u_prev(:,nvel(j))+u_prev(:,nvel(i))*u(:,nvel(j)))/u_prev(:,nden)
        END DO
        F(:,nvel(j),j) = F(:,nvel(j),j) + p(:) ! (rho*u_i^2)'+p'
-       F(:,neng,j) = ( u(:,neng) + p(:) )*u_prev(:,nvel(j))/u_prev(:,nden) & ! ((e+p)*u_j)'
+       F(:,neng,j) = F(:,neng,j) + ( u(:,neng) + p(:) )*u_prev(:,nvel(j))/u_prev(:,nden) & ! ((e+p)*u_j)'
                     + ( u_prev(:,neng) + p_prev(:) )*(u(:,nvel(j))/u_prev(:,nden)-u_prev(:,nvel(j))/u_prev(:,nden)**2*u(:,nden) )
        DO l=1,Nspec-1
-          F(:,nspc(l),j) = v(:,dim+1+l)*u_prev(:,nvel(j))+v_prev(:,dim+1+l)*u(:,nvel(j))
+          F(:,nspc(l),j) = F(:,nspc(l),j) + v(:,dim+1+l)*u_prev(:,nvel(j))+v_prev(:,dim+1+l)*u(:,nvel(j))
        END DO
     END DO
     IF (methpd .ne. 0) F(:,nvel(1),1) = F(:,nvel(1),1) - p(:)
@@ -3142,7 +3161,7 @@ CONTAINS
     DEALLOCATE(v,v_prev)
     DEALLOCATE(p,p_prev)
 
-    IF (evolBC) CALL user_evolutionary_BC_Drhs (user_Drhs, u, u_prev, ne, ng, j_lev)
+    IF (evolBC) CALL user_evolutionary_BC_Drhs (user_Drhs, u, u_prev, ne, ng, j_lev, meth)
 
   END FUNCTION user_Drhs
 
@@ -3166,6 +3185,7 @@ CONTAINS
     REAL (pr) :: mu_prev, R_prev, kk_prev, cp_prev, bD_prev, curY_prev
 
     user_Drhs_diag = 0.0_pr
+    F(:,:,:) = 0.0_pr
 ! Create u_prev from u_prev_timestep
     DO ie = 1, ne
        shift=(ie-1)*ng
@@ -3174,6 +3194,9 @@ CONTAINS
     !
     ! Calculate Diagonal derivative term
     !
+    DO l=1,Nspec-1
+       v_prev(:,l) = u_prev(:,nspc(l))/u_prev(:,nden)  ! Y1
+    END DO
     IF (methpd .ne. 0) THEN 
        CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, 2*methpd+meth, 2*methpd+meth, 10)   !dp/dx done using methpd 
        shift = (nvel(1)-1)*ng 
@@ -3191,16 +3214,11 @@ CONTAINS
     CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth, meth, -11)
     !
     !--Form right hand side of Euler Equations
-    DO l=1,Nspec-1
-       v_prev(:,l) = u_prev(:,nspc(l))/u_prev(:,nden)  ! Y1
-    END DO
-    !
-    !--Form right hand side of Euler Equations
     !
     DO j = 1, dim
-       F(:,nden,j) = 0.0_pr ! rho*u_j
+       F(:,nden,j) = F(:,nden,j) + 0.0_pr ! rho*u_j
        DO i = 1, dim ! (rho*u_i*u_j)'
-          F(:,nvel(i),j) = u_prev(:,nvel(j))/u_prev(:,nden)   !A
+          F(:,nvel(i),j) = F(:,nvel(i),j) + u_prev(:,nvel(j))/u_prev(:,nden)   !A
        END DO
        DO nstp=1,ng
           curY_prev = (1.0_pr-SUM(v_prev(nstp,1:Nspec-1)))
@@ -3217,10 +3235,10 @@ CONTAINS
                                        ! REPLACED...+ u_prev(nstp,j+1)/u_prev(nstp,1) - u_prev(nstp,j+1)/u_prev(nstp,1)/(cp_prev/R_prev-1.0_pr) 
                                        ! (rho*u_i^2)'+p', first term from convective when i=j    A*,B
           END IF
-          F(nstp,neng,j) = cp_prev/(cp_prev-R_prev)*u_prev(nstp,nvel(j))/u_prev(nstp,nden)   ! D,E
+          F(nstp,neng,j) = F(nstp,neng,j) + cp_prev/(cp_prev-R_prev)*u_prev(nstp,nvel(j))/u_prev(nstp,nden)   ! D,E
        END DO
        DO l=1,Nspec-1
-          F(:,nspc(l),j) = u_prev(:,nvel(j))/u_prev(:,nden)   !H
+          F(:,nspc(l),j) = F(:,nspc(l),j) + u_prev(:,nvel(j))/u_prev(:,nden)   !H
        END DO
     END DO
     !
@@ -3251,7 +3269,7 @@ CONTAINS
           shift=(i-1)*ng
           user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - F(:,i,j)*du_diag(:,j)
           IF(NS .AND. NSdiag ) THEN
-             IF(i >=nvel(1) .AND. i <= nvel(dim)) THEN
+             IF(i >= nvel(1) .AND. i <= nvel(dim)) THEN
                 DO nstp=1,ng
                    curY_prev = (1.0_pr-SUM(v_prev(nstp,1:Nspec-1)))
                    mu_prev = curY_prev*mu_in(Nspec) 
@@ -3299,7 +3317,7 @@ CONTAINS
        END DO
     END DO
 
-    IF (evolBC) CALL user_evolutionary_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev)
+    IF (evolBC) CALL user_evolutionary_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
 
   END FUNCTION user_Drhs_diag
 

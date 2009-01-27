@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'test2.'
+file_gen = 'test9p.'
 dimension = 2		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
 IC_restart_station  = 1            #  ICrestart_station, after restart the next station number to use
@@ -65,7 +65,7 @@ time_integration_method = 2 # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 
 t_begin = 0.0000e+00   	#  tbeg  
 t_end = 1.00000e+02 	#  tend  
-dt = 2.5000000e-04 	    #  dt
+dt = 1.0000000e-03 	    #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-02	#  dtwrite 1.0000000e-02 
@@ -177,7 +177,7 @@ At = 5.0000000e-01        #  At: Atwood Number
 gamm = 1.5000000e+00, 1.5000000e+00  #gamm: specific heat ratio for each pure fluid
 
 Nspec = 2      # Nsp: number of species
-GRAV = T       # GRAV: T to include body force terms, F to ingore them
+GRAV = F       # GRAV: T to include body force terms, F to ingore them
 BCver = -1      # BCver: 0=Dirichlet, 1=Simple, 2=0thOrder, 3=1stOrder, 4=1stOrderRHSrho, 5=PrevTimeStep,
                #        6=PrevTimeStepRHSrho, 7=1stOrderNotrho, 8=PrevNotrho, 9=AllPrev, 10=PurePrev
 evolBC = T     # evolBC: T to use evolutionary BCs, F to use algebraic BCs
@@ -198,10 +198,10 @@ ptsacross = 16                 # ptsacross: number of points across interface
 j_ptsacross = 100              # j_ptsacross: level used for computing delta
 threshforpts = 1.00000e-04     # threshforpts: treshold to tell whether a point counts
 limitj_pts = 1                 # limitj_pts: 0 to use input, 1 to use MIN(inp,j_mx-1), 2 to use MIN(inp,j_mx), 3 to use MIN(inp,j_lev_init), 4 to use MIN(inp,j_lev)
-dellen = 8.0000000e-02         # dellen: delta length for IC mixing layer height
+dellen = 5.0000000e-01         # dellen: delta length for IC mixing layer height
 usedellen = T                  # usedellen: T to use dellen for ptsacross, F to use ptsacross
 useminpts = T                  # useminpts: T to use minpts
-minpts = 8                     # minpts: minimum number of points across interface at j_lev
+minpts = 16                     # minpts: minimum number of points across interface at j_lev
 
 alphcoef = 4.000000e-00        # alphcoef: alph=alphcoef/kmax
 Dfac = 1.00000e-01             # Dfac: fraction to apply to diffusion dt in IC
