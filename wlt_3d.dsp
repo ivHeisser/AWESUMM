@@ -273,41 +273,8 @@ SOURCE=.\dtrsm.f
 # End Source File
 # Begin Source File
 
-SOURCE=.\elliptic_solve_3d.f90
+SOURCE=.\WorkCases\Oleg\ExternalFlow\ellipsoid.f90
 DEP_F90_ELLIP=\
-	".\Debug\debug_vars.mod"\
-	".\Debug\elliptic_vars.mod"\
-	".\Debug\LOCAL_MATH.MOD"\
-	".\Debug\parallel.mod"\
-	".\Debug\pde.mod"\
-	".\Debug\precision.mod"\
-	".\Debug\share_consts.mod"\
-	".\Debug\sizes.mod"\
-	".\Debug\util_vars.mod"\
-	".\Debug\wlt_trns_mod.mod"\
-	".\Debug\wlt_vars.mod"\
-	
-
-!IF  "$(CFG)" == "wlt_3d - Win32 Release"
-
-!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
-
-# ADD F90 /optimize:0 /stand:none
-
-!ENDIF 
-
-# End Source File
-# Begin Source File
-
-SOURCE=.\elliptic_solve_3d_vars.f90
-DEP_F90_ELLIPT=\
-	".\Debug\precision.mod"\
-	
-# End Source File
-# Begin Source File
-
-SOURCE=.\WorkCases\Oleg\ExternalFlow\external_flow.f90
-DEP_F90_EXTER=\
 	".\Debug\elliptic_mod.mod"\
 	".\Debug\elliptic_vars.mod"\
 	".\Debug\fft_module.mod"\
@@ -335,7 +302,40 @@ DEP_F90_EXTER=\
 # End Source File
 # Begin Source File
 
-SOURCE=.\WorkCases\Oleg\ExternalFlow\external_flow.PARAMS.f90
+SOURCE=.\WorkCases\Oleg\ExternalFlow\ellipsoid.PARAMS.f90
+# End Source File
+# Begin Source File
+
+SOURCE=.\elliptic_solve_3d.f90
+DEP_F90_ELLIPT=\
+	".\Debug\debug_vars.mod"\
+	".\Debug\elliptic_vars.mod"\
+	".\Debug\LOCAL_MATH.MOD"\
+	".\Debug\parallel.mod"\
+	".\Debug\pde.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\share_consts.mod"\
+	".\Debug\sizes.mod"\
+	".\Debug\util_vars.mod"\
+	".\Debug\wlt_trns_mod.mod"\
+	".\Debug\wlt_vars.mod"\
+	
+
+!IF  "$(CFG)" == "wlt_3d - Win32 Release"
+
+!ELSEIF  "$(CFG)" == "wlt_3d - Win32 Debug"
+
+# ADD F90 /optimize:0 /stand:none
+
+!ENDIF 
+
+# End Source File
+# Begin Source File
+
+SOURCE=.\elliptic_solve_3d_vars.f90
+DEP_F90_ELLIPTI=\
+	".\Debug\precision.mod"\
+	
 # End Source File
 # Begin Source File
 
