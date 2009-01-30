@@ -666,7 +666,7 @@ CONTAINS
 
     INTEGER :: i, ie, shift
     REAL (pr) :: alpha, b1, error, error_scale, omega1, ro, ro_old, floor
-    REAL (pr) :: minmax_error_scale(0:1) 
+    REAL (pr) :: minmax_error_scale(0:1) , u_clip
     REAL (pr), DIMENSION (nlocal*ne_local) :: diag, p, res, res0, s1, t_local, v
     INTEGER :: iclip
     REAL(pr) :: tmp1, tmp2, tmp3
@@ -716,7 +716,11 @@ CONTAINS
     DO ie=1, ne_local
        shift=(ie-1)*nlocal
        !clipping the solution for ie variable
-       IF(clip(ie) == 1) u_local(shift+1:ie*nlocal)= u_local(shift+1:ie*nlocal)-u_local(shift+iclip) 
+       IF(clip(ie) == 1) THEN
+          u_clip = u_local(shift+iclip)
+          CALL parallel_broadcast( REAL=u_clip )
+          u_local(shift+1:ie*nlocal)= u_local(shift+1:ie*nlocal)-u_clip
+       END IF
     END DO
     
     res = 0.0_pr
@@ -829,7 +833,11 @@ CONTAINS
           shift=(ie-1)*nlocal
           !clipping the solution for ie variable
           !Oleg: this feature seem to cause problem with convergence, since it changes the orthogolanilzation
-          !IF(clip(ie) == 1) p(shift+1:ie*nlocal)= p(shift+1:ie*nlocal)-p(shift+iclip) 
+          !IF(clip(ie) == 1) THEN
+          !   u_clip = p(shift+iclip)
+          !   CALL parallel_broadcast( REAL=u_clip )
+          !   p(shift+1:ie*nlocal)= p(shift+1:ie*nlocal)-u_clip
+          !END IF
        END DO
 
        v = Lulocal (jlev, p, nlocal, ne_local, meth)/diag
@@ -861,7 +869,11 @@ CONTAINS
           shift=(ie-1)*nlocal
           !clipping the solution for ie variable
           !Oleg: this feature seem to cause problem with convergence, since it changes the orthogolanilzation
-          !IF(clip(ie) == 1) s1(shift+1:ie*nlocal)= s1(shift+1:ie*nlocal)-s1(shift+iclip) 
+          !IF(clip(ie) == 1) THEN
+          !   u_clip = s1(shift+iclip)
+          !   CALL parallel_broadcast( REAL=u_clip )
+          !   s1(shift+1:ie*nlocal)= s1(shift+1:ie*nlocal)-u_clip
+          !END IF
        END DO
 
        t_local = Lulocal (jlev, s1, nlocal, ne_local, meth)/diag
@@ -893,7 +905,11 @@ CONTAINS
     DO ie=1, ne_local
        shift=(ie-1)*nlocal
        !clipping the solution for ie variable
-       IF(clip(ie) == 1) u_local(shift+1:ie*nlocal)= u_local(shift+1:ie*nlocal)-u_local(shift+iclip) 
+       IF(clip(ie) == 1) THEN
+          u_clip = u_local(shift+iclip)
+          CALL parallel_broadcast( REAL=u_clip )
+          u_local(shift+1:ie*nlocal)= u_local(shift+1:ie*nlocal)-u_clip
+       END IF
     END DO
 
 
@@ -917,7 +933,7 @@ CONTAINS
     REAL (pr), DIMENSION (kry+1, kry) :: hess
     REAL (pr)                         :: hess_last
     REAL (pr), DIMENSION (kry+1) :: e1
-    REAL (pr) :: beta_loc, scl_local
+    REAL (pr) :: beta_loc, scl_local, u_clip
     REAL (pr), DIMENSION (kry+(kry+1)*32) :: work
     REAL (pr), DIMENSION (nlocal*ne_local) :: Lulocal_diag_tmp ! local result of Lulocal_diag
     !  REAL (pr), DIMENSION (nlocal*ne_local) :: Lulocal_tmp ! temp array
@@ -955,7 +971,11 @@ CONTAINS
     DO ie=1, ne_local
        shift=(ie-1)*nlocal
        !clipping the solution for ie variable
-       IF(clip(ie) == 1) psi(shift+1:ie*nlocal)= psi(shift+1:ie*nlocal)-psi(shift+iclip) 
+       IF(clip(ie) == 1) THEN
+          u_clip = psi(shift+iclip)
+          CALL parallel_broadcast( REAL=u_clip )
+          psi(shift+1:ie*nlocal)= psi(shift+1:ie*nlocal)- u_clip
+       END IF
     END DO
     
 #ifdef DEBUG_GMRES
@@ -1047,7 +1067,11 @@ CONTAINS
           shift=(ie-1)*nlocal
           !clipping the solution for ie variable
           !Oleg: this feature seem to cause problem with convergence, since it changes the orthogolanilzation
-          !IF(clip(ie) == 1) v(shift+1:ie*nlocal,j)= v(shift+1:ie*nlocal,j)-v(shift+iclip,j) 
+          !IF(clip(ie) == 1) THEN
+          !   u_clip = v(shift+iclip,j) 
+          !   CALL parallel_broadcast( REAL=u_clip )
+          !   v(shift+1:ie*nlocal,j)= v(shift+1:ie*nlocal,j)-u_clip
+          !END IF
        END DO
        !PRINT *, 'calling Lulocal_diag() 2 from gmres(), meth = ', meth
 
@@ -1134,7 +1158,11 @@ CONTAINS
     DO ie=1, ne_local
        shift=(ie-1)*nlocal
        !clipping the solution for ie variable
-       IF(clip(ie) == 1) psi(shift+1:ie*nlocal)= psi(shift+1:ie*nlocal)-psi(shift+iclip) 
+       IF(clip(ie) == 1) THEN
+          u_clip = psi(shift+iclip)
+          CALL parallel_broadcast( REAL=u_clip )
+          psi(shift+1:ie*nlocal)= psi(shift+1:ie*nlocal)-u_clip
+       END IF
     END DO
 #ifdef DEBUG_GMRES
     PRINT *, 'gmres 5: MIN/MAX(psi)=',MINVAL(psi),MAXVAL(psi)
@@ -1163,6 +1191,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:nlocal*ne_local)              :: res
     INTEGER :: i,k,ie,shift, len_h
     INTEGER :: iclip
+    REAL(pr) :: u_clip
     REAL (pr), DIMENSION (nlocal*ne_local) :: Lulocal_diag_tmp
     LOGICAL, PARAMETER :: print_diag_Jacoby = .FALSE.
     LOGICAL :: update_bnd_points
@@ -1212,7 +1241,11 @@ CONTAINS
     DO ie=1, ne_local
        shift=(ie-1)*nlocal
        !clipping the solution for ie variable
-       IF(clip(ie) == 1) u_local(shift+1:ie*nlocal)= u_local(shift+1:ie*nlocal)-u_local(shift+iclip) 
+       IF(clip(ie) == 1) THEN
+          u_clip = u_local(shift+iclip) 
+          CALL parallel_broadcast( REAL=u_clip )
+          u_local(shift+1:ie*nlocal)= u_local(shift+1:ie*nlocal)-u_clip
+       END IF
     END DO
 
     
@@ -1278,7 +1311,11 @@ CONTAINS
              DO ie=1, ne_local
                 shift=(ie-1)*nlocal
                 !clipping the solution for ie variable
-                IF(clip(ie) == 1) u_local(shift+1:ie*nlocal)= u_local(shift+1:ie*nlocal)-u_local(shift+iclip) 
+                IF(clip(ie) == 1) THEN
+                   u_clip = u_local(shift+iclip)
+                   CALL parallel_broadcast( REAL=u_clip )
+                   u_local(shift+1:ie*nlocal)= u_local(shift+1:ie*nlocal)-u_clip
+                END IF
              END DO
 
 #ifdef DEBUG_JACOBY

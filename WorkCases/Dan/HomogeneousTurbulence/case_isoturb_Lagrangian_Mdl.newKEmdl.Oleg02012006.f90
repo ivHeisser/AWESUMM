@@ -502,6 +502,7 @@ CONTAINS
     USE precision
     USE sizes
     USE pde
+    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth, clip
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
@@ -515,6 +516,7 @@ CONTAINS
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
+    REAL(pr) :: u_clip
 
     meth1 = meth + 2
     meth2 = meth + 4
@@ -605,7 +607,11 @@ CONTAINS
              END IF
           END IF
        END DO
-       IF (clip == 1) Laplace(shift+iclip)= u(shift+iclip)
+       IF (clip == 1) THEN
+          u_clip = u(shift+iclip)
+          CALL parallel_broadcast( REAL=u_clip )
+          Laplace(shift+iclip)= u_clip
+       END IF
     END DO
   END FUNCTION Laplace
 

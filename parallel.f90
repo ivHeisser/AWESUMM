@@ -22,6 +22,7 @@ MODULE parallel
        parallel_comm_wgh,                & ! (weights)
        parallel_comm_adj,                & ! (adjacent_wlt_DB)
        parallel_global_sum,              & ! (indices_tree, etc)
+       parallel_broadcast,               & ! broadcast 0 proc value to all athers
        parallel_set_files_to_read          ! set file names to read in parallel restart (io_3d)
   
   INTEGER, ALLOCATABLE :: par_proc_tree(:), &      ! to which processor each tree belongs
@@ -120,6 +121,7 @@ CONTAINS
 #define MPI_ALLTOALLV MPI_ALLTOALLV_
 #define MPI_ALLREDUCE MPI_ALLREDUCE_
 #define MPI_BARRIER MPI_BARRIER_
+#define MPI_BCAST MPI_BCAST_
 !#define MPI_ISEND MPI_ISEND_
 !#define MPI_IRECV MPI_IRECV_
 #endif
@@ -134,6 +136,7 @@ CONTAINS
 #define MPI_ALLTOALLV MPI_ALLTOALLV__
 #define MPI_ALLREDUCE MPI_ALLREDUCE__
 #define MPI_BARRIER MPI_BARRIER__
+#define MPI_BCAST MPI_BCAST__
 !#define MPI_ISEND MPI_ISEND__
 !#define MPI_IRECV MPI_IRECV__
 #endif
@@ -568,49 +571,20 @@ CONTAINS
 !!$
 !!$  END SUBROUTINE parallel_comm_rkl_gho
   
-!!$  !-----------------------------------------------------------
-!!$  ! perform global operation (across all the processors)
-!!$  ! INTEGER, REAL             - global summation
-!!$  ! LOGICALOR                 - global OR operation
-!!$  ! REALMAXVAL, INTEGERMAXVAL - get maximum value across all the processors
-!!$  SUBROUTINE parallel_global_sum_ (LOGICALOR, INTEGER, REAL, REALMAXVAL, INTEGERMAXVAL)
-!!$    USE precision
-!!$    LOGICAL, INTENT(INOUT), OPTIONAL :: LOGICALOR
-!!$    INTEGER, INTENT(INOUT), OPTIONAL :: INTEGER, INTEGERMAXVAL
-!!$    REAL(pr), INTENT(INOUT), OPTIONAL :: REAL, REALMAXVAL
-!!$    LOGICAL :: lv(0:par_size-1), lvv(0:par_size-1)
-!!$    INTEGER :: ierror, iv(0:par_size-1), ivv(0:par_size-1)
-!!$    REAL(pr) :: rv(0:par_size-1), rvv(0:par_size-1)
-!!$    
-!!$    
-!!$    IF (PRESENT(LOGICALOR)) THEN
-!!$       lv = .FALSE.; lv(par_rank) = LOGICALOR
-!!$       CALL MPI_ALLTOALL( lv, 1, MPI_LOGICAL, lvv, 1, MPI_LOGICAL, MPI_COMM_WORLD, ierror )
-!!$       LOGICALOR = ANY( lvv(0:par_size-1) )
-!!$       
-!!$    ELSE IF (PRESENT(INTEGER)) THEN
-!!$       iv = 0; iv(par_rank) = INTEGER
-!!$       CALL MPI_ALLTOALL( iv, 1, MPI_INTEGER, ivv, 1, MPI_INTEGER, MPI_COMM_WORLD, ierror )
-!!$       INTEGER = SUM( ivv(0:par_size-1) )
-!!$       
-!!$    ELSE IF (PRESENT(INTEGERMAXVAL)) THEN
-!!$       iv = 0; iv(par_rank) = INTEGERMAXVAL
-!!$       CALL MPI_ALLTOALL( iv, 1, MPI_INTEGER, ivv, 1, MPI_INTEGER, MPI_COMM_WORLD, ierror )
-!!$       INTEGERMAXVAL = MAXVAL( ivv(0:par_size-1) )
-!!$       
-!!$    ELSE IF (PRESENT(REAL)) THEN
-!!$       iv = 0; iv(par_rank) = REAL
-!!$       CALL MPI_ALLTOALL( rv, 1, MPI_DOUBLE_PRECISION, rvv, 1, MPI_DOUBLE_PRECISION, MPI_COMM_WORLD, ierror )
-!!$       REAL = SUM( rvv(0:par_size-1) )
-!!$
-!!$    ELSE IF (PRESENT(REALMAXVAL)) THEN
-!!$       iv = 0; iv(par_rank) = REALMAXVAL
-!!$       CALL MPI_ALLTOALL( rv, 1, MPI_DOUBLE_PRECISION, rvv, 1, MPI_DOUBLE_PRECISION, MPI_COMM_WORLD, ierror )
-!!$       REALMAXVAL = MAXVAL( rvv(0:par_size-1) )
-!!$
-!!$    END IF
-!!$
-!!$  END SUBROUTINE parallel_global_sum_
+  !-----------------------------------------------------------
+  ! perform global broadcast operation
+  ! (value of processors 0 is spreaded across all the processors)
+  SUBROUTINE parallel_broadcast ( REAL )
+    USE precision
+    REAL(pr), INTENT(INOUT), OPTIONAL :: REAL
+    
+    INTEGER :: ierror
+    
+    IF (PRESENT(REAL)) THEN
+       CALL MPI_BCAST ( REAL, 1, MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierror)
+    END IF
+
+  END SUBROUTINE parallel_broadcast
 
   !-----------------------------------------------------------
   ! perform global operation (across all the processors)
@@ -1766,14 +1740,19 @@ CONTAINS
   END SUBROUTINE parallel_comm_adj
   SUBROUTINE parallel_test_new_grid
   END SUBROUTINE parallel_test_new_grid
-
+  !--------------------------------------------------------
   SUBROUTINE parallel_global_sum (LOGICALOR, INTEGER, REAL, REALMAXVAL, INTEGERMAXVAL, REALMINVAL)
     USE precision
     LOGICAL, INTENT(INOUT), OPTIONAL :: LOGICALOR
     INTEGER, INTENT(INOUT), OPTIONAL :: INTEGER, INTEGERMAXVAL
     REAL(pr), INTENT(INOUT), OPTIONAL :: REAL, REALMAXVAL, REALMINVAL
   END SUBROUTINE parallel_global_sum
-  
+  !--------------------------------------------------------
+  SUBROUTINE parallel_broadcast ( REAL )
+    USE precision
+    REAL(pr), INTENT(INOUT), OPTIONAL :: REAL
+  END SUBROUTINE parallel_broadcast
+  !--------------------------------------------------------
   SUBROUTINE parallel_init
     par_rank_str = ''
     ! this is to shut up compiler warnings only
@@ -1781,19 +1760,19 @@ CONTAINS
     ALLOCATE( par_proc_tree(1) )
     par_proc_tree = 0
   END SUBROUTINE parallel_init
-  
+  !--------------------------------------------------------
   SUBROUTINE parallel_set_files_to_read (fntr, IC_mxyz, IC_prd)
     USE wlt_vars                                ! dim, j_lev, j_mx
     LOGICAL, POINTER :: fntr(:)                 ! which .res files to read
     INTEGER, POINTER :: IC_mxyz(:), IC_prd(:)
     fntr(1:IC_par_size) = .TRUE.
   END SUBROUTINE parallel_set_files_to_read
-
+  !--------------------------------------------------------
   SUBROUTINE parallel_domain_decompose( METH, VERB )
     INTEGER, INTENT(IN), OPTIONAL :: METH
     LOGICAL, INTENT(IN), OPTIONAL :: VERB
   END SUBROUTINE parallel_domain_decompose
-  
+  !--------------------------------------------------------
   SUBROUTINE parallel_finalize
     IF (ALLOCATED(par_proc_tree)) DEALLOCATE( par_proc_tree )
     IF (ALLOCATED(IC_par_proc_tree)) DEALLOCATE( IC_par_proc_tree )
