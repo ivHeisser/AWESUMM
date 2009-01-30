@@ -135,7 +135,7 @@ PROGRAM wavelet_interpolation
         ! read .res file from a single processor
         CALL read_solution( scl, &
              'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' ,& 
-             DO_READ_ALL_VARS_FALSE, IGNOREINIT = .TRUE., APPEND=.FALSE., VERBLEVEL=2 )
+             DO_READ_ALL_VARS_FALSE, IGNOREINIT = .TRUE., APPEND=.FALSE.) !, VERBLEVEL=2 )
      ELSE
         ! read multiple processor .res files
         IC_filename = 'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.p0.res'

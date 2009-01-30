@@ -2636,8 +2636,8 @@ CONTAINS
 #endif
 
     
-    IF(INT(ID/10) /= 1 ) du = 0.0_pr
-    IF(MOD(ID,10) /= 1 ) d2u = 0.0_pr
+!!$    IF(INT(ID/10) /= 1 ) du = 0.0_pr
+!!$    IF(MOD(ID,10) /= 1 ) d2u = 0.0_pr
 
     wlt_fmly = MOD(meth,2) 
     trnsf_type = 0
@@ -3719,7 +3719,7 @@ CONTAINS
        t_max(i) = mxyz(i)*2**(j_tree_root-1) - prd(i)
        iveclocal(i) = i-1
     END DO
-!!$    PRINT *, 'i_pt=',i_pt,'iveclocal=',iveclocal
+    !!PRINT *, 'i_pt=',i_pt,'iveclocal=',iveclocal
     
     ! pass through the processor trees and mark ones to receive
     ALLOCATE( tmp(1:SIZE(par_proc_tree)) )
@@ -3738,7 +3738,7 @@ CONTAINS
           END DO
        END IF
     END DO
-!!$    PRINT *,'tmp=',tmp, 'SUM(tmp)=', SUM(tmp)
+    !!PRINT *,'tmp=',tmp, 'SUM(tmp)=', SUM(tmp)
     
     ! SUM (tmp) gives maximum possible number of trees to receive
     ALLOCATE( tree_to_recv(1:2*SUM(tmp)) )
@@ -3766,7 +3766,7 @@ CONTAINS
           END DO
        END IF
     END DO
-!!$    PRINT *,'tree_to_recv=',tree_to_recv,'tn=',tn
+    !!PRINT *,'tree_to_recv=',tree_to_recv,'tn=',tn
 
     ! --- WARNING ---
     ! we may want to sort tree_to_recv() directions

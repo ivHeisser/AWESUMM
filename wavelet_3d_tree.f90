@@ -380,11 +380,13 @@ CONTAINS
     INTEGER, INTENT(IN) :: ie ! number of dimensions of u(:,1:ie)  we are doing derivative for (forced to 1 for now)
     INTEGER, INTENT(IN) ::  mn_var, mx_var   ! min and max of second index of u that we are doing the 1st derivatives for.
     !  INTEGER, INTENT(IN) ::  mn_varD2, mx_varD2 ! min and max of second index of u that we are doing the 2nd derivatives for.
-    INTEGER :: i, idim, wlt_fmly, trnsf_type
+    INTEGER :: i, idim, ii
     REAL (pr), DIMENSION (1:nlocal, ie), INTENT (IN) :: u
     REAL (pr), DIMENSION (ie, 1:nlocal,dim), INTENT (INOUT) :: du,d2u
     LOGICAL :: var_mask(ie)
-
+    
+    
+    
     IF( debug_c_diff_fast>=1) THEN
        PRINT *,'    c_diff_fast() enter ===' !debug
        DO i = 1,ie
@@ -392,19 +394,21 @@ CONTAINS
                i, MINVAL(u(:,i)),MAXVAL(u(:,i)) !debug 
        END DO
     END IF
-
-
-    CALL  write_DB (u, nlocal, 1, ie, j_in)
-
-
     IF( debug_c_diff_fast>=2) THEN
        PRINT *, 'in c_diff_fast before wlt_diff_DB'
        CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
     END IF
-
+    IF( debug_c_diff_fast>=3) THEN
+       DO i=1,nlocal
+          WRITE (*,'("iwlt=",I3,", u=",G20.12,", du=",2G20.12)') i,u(i,1), du(1,i,:)
+       END DO
+       PAUSE 'before wlt_diff_DB'
+    END IF
     
+    
+    CALL  write_DB (u, nlocal, 1, ie, j_in)
     CALL wlt_diff_DB (u, du, d2u, j_in, nlocal, 1, ie, meth, id)
-
+    
     
     IF( debug_c_diff_fast>=1) THEN
        DO i = 1,mx_var-mn_var+1
@@ -423,14 +427,18 @@ CONTAINS
        END IF
        PRINT *,'    c_diff_fast() exit ===' !debug
     END IF
-    
     IF( debug_c_diff_fast>=2) THEN
-       PRINT *, 'in c_diff_fast before wlt_diff_DB'
+       PRINT *, 'in c_diff_fast after wlt_diff_DB'
        CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
     END IF
-
-    IF( debug_c_diff_fast>=3) PAUSE
-
+    IF( debug_c_diff_fast>=3) THEN
+       DO i=1,nlocal
+          WRITE (*,'("iwlt=",I3,", u=",G20.12,", du=",2G20.12)') i,u(i,1), du(1,i,:)
+       END DO
+       PAUSE 'after wlt_diff_DB'
+    END IF
+    
+    
   END SUBROUTINE c_diff_fast
   
 
@@ -1011,7 +1019,7 @@ CONTAINS
 #ifdef ADAPT_GRIDDEBUG
     WRITE (DU,*) 'before transform: j_lev=',j_lev,'mask',mask
     DO i=1,n_var
-       WRITE (DU,'("MAXVAL(ABS(u_in(:,",I2,")))=",E17.10)') i, MAXVAL(ABS(u(:,i)))
+       WRITE (DU,'("MAXVAL(ABS(u_in(:,",I2,")))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
     END DO
 #else
     IF ( BTEST(debug_level,2) ) THEN
@@ -1047,7 +1055,7 @@ CONTAINS
           tmp1 = MINVAL(u(:,i)); tmp2 = MAXVAL(u(:,i))
           CALL parallel_global_sum( REALMINVAL=tmp1 )
           CALL parallel_global_sum( REALMAXVAL=tmp2 )
-          IF (par_rank.EQ.0) WRITE (*,'("MINMAX(u_in(:,",I2,"))=",2E22.15)') i, tmp1, tmp2
+          IF (par_rank.EQ.0) WRITE (*,'("MINMAX(u_out(:,",I2,"))=",2E22.15)') i, tmp1, tmp2
        END DO
     END IF
 #endif
@@ -1260,6 +1268,20 @@ CONTAINS
        IF (is_second_call) ireg = 1
     END IF
     
+
+    !+
+!!$    !REMOVE+++++++++++++++
+!!$    DO trnsf_type =0,n_trnsf_type
+!!$       DO wlt_fmly = 0, n_wlt_fmly
+!!$          CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)!, par_rank, par_rank)
+!!$       END DO
+!!$    END DO
+!!$#ifdef MULTIPROC
+!!$    CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
+!!$#endif
+!!$    CALL DB_move_zero_sig_to_gho
+!!$    !REMOVE+++++++++++++++
+
     
     ! 1) add nwlt nodes, with U values, to the database from indx_DB, allocate x(nwlt) (ireg=-1)
     !    or set initial regular grid (ireg=0), or do nothing (ireg=1)
@@ -1315,6 +1337,9 @@ CONTAINS
     !   init_DB() in user_initial_conditions(), before adapt_grid().
     !   Value synchronization will be done directly in c_diff_fast()
     !   after the value of u is known )
+
+    !+
+    !REMOVE++++++++++++++++++++UNCOMMENT+++++++++++++++++
 #ifdef MULTIPROC
     DO trnsf_type =0, 0
        DO wlt_fmly = 0, n_wlt_fmly
@@ -1330,8 +1355,15 @@ CONTAINS
     END IF
 #endif
 #endif
+    DO trnsf_type =0,0
+       DO wlt_fmly = 0, n_wlt_fmly
+          CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_gho)!, par_rank, par_rank)
+       END DO
+    END DO
+    !REMOVE++++++++++++++++++++
 
-
+    !+
+    !REMOVE+++++++++++++++UNCOMMENT++++++++++++++
     !
     ! reconstruction check if restarting or in multiprocessor mode, which is
     ! required for c_diff_fast()
@@ -1350,7 +1382,7 @@ CONTAINS
        WRITE (DU,'(" ")')
     END IF
 #endif
-
+    !REMOVE+++++++++++++++UNCOMMENT++++++++++++++
     
     ! make sure all sig and adj are in sig list
     ! and all gho and others are in gho list

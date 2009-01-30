@@ -77,7 +77,7 @@ PROGRAM wavelet_transform
 
   REAL (pr), DIMENSION (:), POINTER :: scl
   REAL (pr) ::  scl_fltwt !weight for temporal filter on scl
-  REAL (pr), DIMENSION (:,:),  ALLOCATABLE:: du, d2u, dm1,dm2
+  REAL (pr), ALLOCATABLE :: du(:,:,:), d2u(:,:,:), u_tmp(:,:)
   REAL (pr) ::  error, area, eps_init, eps_run
   INTEGER   :: eps_adapt_steps 
   INTEGER   :: j_lev_a,  j_lev_new, j_lev_old, j_filt
@@ -330,6 +330,56 @@ PROGRAM wavelet_transform
           (IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) )
 
      
+!!$        ! DEBUG -----------------------------
+!!$        IF (ALLOCATED(u_tmp)) DEALLOCATE (u_tmp); ALLOCATE (u_tmp(nwlt,n_var))
+!!$        IF (ALLOCATED(du)) DEALLOCATE (du); ALLOCATE (du(n_var,nwlt,dim))
+!!$        IF (ALLOCATED(d2u)) DEALLOCATE (d2u); ALLOCATE (d2u(n_var,nwlt,dim))
+!!$        u_tmp = u
+!!$        PRINT *, 'c_diff_fast(10)'
+!!$        CALL c_diff_fast (u, du, d2u, j_lev, nwlt, HIGH_ORDER, 10, n_var, 1, n_var)
+!!$        CALL save_solution(nwlt, n_var, scl, 1) ! U
+!!$        DO i=1,dim
+!!$           DO ii=1,n_var
+!!$              u(1:nwlt,ii) = du(ii,1:nwlt,i)
+!!$           END DO
+!!$           PRINT *, 'du, dim=', i
+!!$           CALL save_solution(nwlt, n_var, scl, 1+i)   ! dU
+!!$        END DO
+!!$        u = u_tmp
+!!$        PRINT *, 'c_diff_fast(11)'
+!!$        CALL c_diff_fast (u, du, d2u, j_lev, nwlt, HIGH_ORDER, 11, n_var, 1, n_var)
+!!$        CALL save_solution(nwlt, n_var, scl, 10) ! U
+!!$        DO i=1,dim
+!!$           DO ii=1,n_var
+!!$              u(1:nwlt,ii) = du(ii,1:nwlt,i)
+!!$           END DO
+!!$           PRINT *, 'du, dim=', i
+!!$           CALL save_solution(nwlt, n_var, scl, 10+2*i-1)   ! dU
+!!$           DO ii=1,n_var
+!!$              u(1:nwlt,ii) = d2u(ii,1:nwlt,i)
+!!$           END DO
+!!$           PRINT *, 'd2u, dim=', i
+!!$           CALL save_solution(nwlt, n_var, scl, 10+2*i)     ! d2U
+!!$        END DO
+!!$        PRINT *, 'c_diff_fast(01)'
+!!$        CALL c_diff_fast (u, du, d2u, j_lev, nwlt, HIGH_ORDER, 01, n_var, 1, n_var)
+!!$        CALL save_solution(nwlt, n_var, scl, 100) ! U
+!!$        DO i=1,dim
+!!$           DO ii=1,n_var
+!!$              u(1:nwlt,ii) = d2u(ii,1:nwlt,i)
+!!$           END DO
+!!$           PRINT *, 'd2u, dim=', i
+!!$           CALL save_solution(nwlt, n_var, scl, 100+i) ! d2U
+!!$        END DO
+!!$        
+!!$        u = u_tmp; DEALLOCATE(u_tmp,du,d2u)
+!!$        CALL update_db_from_u(  u , nwlt ,n_var  , 1, n_var , 1 )
+!!$        DO i=1,n_var
+!!$           WRITE (*,'("MAXVAL(ABS(u_out(:),",I2,"))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
+!!$        END DO
+!!$        PAUSE 'finished writing after INIT_DB (restart)'
+!!$        ! DEBUG -----------------------------
+
 
 
      !--Set weights for area/volume associated with each wlt collocation point
@@ -469,9 +519,11 @@ PROGRAM wavelet_transform
      ! this loop)
      !
      IF(n_var_exact > 0) THEN
-        PRINT *,''
-        PRINT *,'===================================================='
-        PRINT *,'== After adapting grid                            =='
+        IF( par_rank.EQ.0 ) THEN
+           PRINT *,''
+           PRINT *,'===================================================='
+           PRINT *,'== After adapting grid                            =='
+        END IF
         CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,flag) .AND. n_var_interpolate(:,flag)) )
         !PRINT *, MAXVAL(u-u_ex), MINVAL(u-u_ex)
      END IF
@@ -631,6 +683,62 @@ PROGRAM wavelet_transform
         ! --- WARNING ---
         CALL scales (0, u, nwlt, n_var, n_var_adapt(:,0), n_var_index(:), scl, scl_fltwt)
 
+
+
+!!$        ! DEBUG -----------------------------
+!!$        IF (ALLOCATED(u_tmp)) DEALLOCATE (u_tmp); ALLOCATE (u_tmp(nwlt,n_var))
+!!$        IF (ALLOCATED(du)) DEALLOCATE (du); ALLOCATE (du(n_var,nwlt,dim))
+!!$        IF (ALLOCATED(d2u)) DEALLOCATE (d2u); ALLOCATE (d2u(n_var,nwlt,dim))
+!!$        u_tmp = u
+!!$        PRINT *, ''; PRINT *, 'c_diff_fast(10)'
+!!$        CALL c_diff_fast (u, du, d2u, j_lev, nwlt, HIGH_ORDER, 10, n_var, 1, n_var)
+!!$        CALL save_solution(nwlt, n_var, scl, 1) ! U
+!!$        DO i=1,dim
+!!$           DO ii=1,n_var
+!!$              u(1:nwlt,ii) = du(ii,1:nwlt,i)
+!!$           END DO
+!!$           PRINT *, 'du, dim=', i
+!!$           CALL save_solution(nwlt, n_var, scl, 1+i)   ! dU
+!!$        END DO
+!!$        u = u_tmp
+!!$        PRINT *, ''; PRINT *, 'c_diff_fast(11)'
+!!$        CALL c_diff_fast (u, du, d2u, j_lev, nwlt, HIGH_ORDER, 11, n_var, 1, n_var)
+!!$        CALL save_solution(nwlt, n_var, scl, 10) ! U
+!!$        DO i=1,dim
+!!$           DO ii=1,n_var
+!!$              u(1:nwlt,ii) = du(ii,1:nwlt,i)
+!!$           END DO
+!!$           PRINT *, 'du, dim=', i
+!!$           CALL save_solution(nwlt, n_var, scl, 10+2*i-1)   ! dU
+!!$           DO ii=1,n_var
+!!$              u(1:nwlt,ii) = d2u(ii,1:nwlt,i)
+!!$           END DO
+!!$           PRINT *, 'd2u, dim=', i
+!!$           CALL save_solution(nwlt, n_var, scl, 10+2*i)     ! d2U
+!!$        END DO
+!!$        u = u_tmp
+!!$        PRINT *, ''; PRINT *, 'c_diff_fast(01)'
+!!$        CALL c_diff_fast (u, du, d2u, j_lev, nwlt, HIGH_ORDER, 01, n_var, 1, n_var)
+!!$        CALL save_solution(nwlt, n_var, scl, 100) ! U
+!!$        DO i=1,dim
+!!$           DO ii=1,n_var
+!!$              u(1:nwlt,ii) = d2u(ii,1:nwlt,i)
+!!$           END DO
+!!$           PRINT *, 'd2u, dim=', i
+!!$           CALL save_solution(nwlt, n_var, scl, 100+i) ! d2U
+!!$        END DO
+!!$
+!!$        u = u_tmp; DEALLOCATE(u_tmp,du,d2u)
+!!$        CALL update_db_from_u(  u , nwlt ,n_var  , 1, n_var , 1 )
+!!$        DO i=1,n_var
+!!$           WRITE (*,'("MAXVAL(ABS(u_out(:),",I2,"))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
+!!$        END DO
+!!$        PAUSE 'finished writing before forward transform in MAIN'
+!!$        ! DEBUG -----------------------------
+
+
+
+
         !
         !************ Forward Wavelet Transform ****************
         ! we do fwd transform on interpolate and adapt variables
@@ -654,7 +762,6 @@ PROGRAM wavelet_transform
 !        IF( tmp > 0.0_pr) WRITE(*,'( "before trns u(:,",i1,") ",es30.20 )') i, SQRT(tmp)
 !        END DO
 !        !END TEST
-
 !!$        CALL update_db_from_u(  u , nwlt ,n_var  , 1, n_var , 1 )
 !!$        DO i=1,n_var
 !!$           WRITE (*,'("MAXVAL(ABS(u_in(:),",I2,"))=",E12.5)') i, MAXVAL(ABS(u(:,i)))
@@ -704,6 +811,11 @@ PROGRAM wavelet_transform
         !--Save the solution at the most recent time step
         CALL save_solution(nwlt, n_var, scl, 0)
 
+
+
+
+
+
         !************ Analyzing wavelet coefficients ***************
         !*        Start grid adaptation criteria                   *
         !*    Coefficients below EPS threshold are set to zero     *
@@ -721,6 +833,57 @@ PROGRAM wavelet_transform
         CALL adapt_grid( 0  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
                 adj_type, scl ,new_grid)
         
+!!$        ! DEBUG -----------------------------
+!!$        IF (ALLOCATED(u_tmp)) DEALLOCATE (u_tmp); ALLOCATE (u_tmp(nwlt,n_var))
+!!$        IF (ALLOCATED(du)) DEALLOCATE (du); ALLOCATE (du(n_var,nwlt,dim))
+!!$        IF (ALLOCATED(d2u)) DEALLOCATE (d2u); ALLOCATE (d2u(n_var,nwlt,dim))
+!!$        u_tmp = u
+!!$        PRINT *, ''; PRINT *, 'c_diff_fast(10)'
+!!$        CALL c_diff_fast (u, du, d2u, j_lev, nwlt, HIGH_ORDER, 10, n_var, 1, n_var)
+!!$        CALL save_solution(nwlt, n_var, scl, 1) ! U
+!!$        DO i=1,dim
+!!$           DO ii=1,n_var
+!!$              u(1:nwlt,ii) = du(ii,1:nwlt,i)
+!!$           END DO
+!!$           PRINT *, 'du, dim=', i
+!!$           CALL save_solution(nwlt, n_var, scl, 1+i)   ! dU
+!!$        END DO
+!!$        u = u_tmp
+!!$        PRINT *, ''; PRINT *, 'c_diff_fast(11)'
+!!$        CALL c_diff_fast (u, du, d2u, j_lev, nwlt, HIGH_ORDER, 11, n_var, 1, n_var)
+!!$        CALL save_solution(nwlt, n_var, scl, 10) ! U
+!!$        DO i=1,dim
+!!$           DO ii=1,n_var
+!!$              u(1:nwlt,ii) = du(ii,1:nwlt,i)
+!!$           END DO
+!!$           PRINT *, 'du, dim=', i
+!!$           CALL save_solution(nwlt, n_var, scl, 10+2*i-1)   ! dU
+!!$           DO ii=1,n_var
+!!$              u(1:nwlt,ii) = d2u(ii,1:nwlt,i)
+!!$           END DO
+!!$           PRINT *, 'd2u, dim=', i
+!!$           CALL save_solution(nwlt, n_var, scl, 10+2*i)     ! d2U
+!!$        END DO
+!!$        u = u_tmp
+!!$        PRINT *, ''; PRINT *, 'c_diff_fast(01)'
+!!$        CALL c_diff_fast (u, du, d2u, j_lev, nwlt, HIGH_ORDER, 01, n_var, 1, n_var)
+!!$        CALL save_solution(nwlt, n_var, scl, 100) ! U
+!!$        DO i=1,dim
+!!$           DO ii=1,n_var
+!!$              u(1:nwlt,ii) = d2u(ii,1:nwlt,i)
+!!$           END DO
+!!$           PRINT *, 'd2u, dim=', i
+!!$           CALL save_solution(nwlt, n_var, scl, 100+i) ! d2U
+!!$        END DO
+!!$
+!!$        u = u_tmp; DEALLOCATE(u_tmp,du,d2u)
+!!$        CALL update_db_from_u(  u , nwlt ,n_var  , 1, n_var , 1 )
+!!$        DO i=1,n_var
+!!$           WRITE (*,'("MAXVAL(ABS(u_out(:),",I2,"))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
+!!$        END DO
+!!$        PAUSE 'finished writing after ADAPT_GRID'
+!!$        ! DEBUG -----------------------------
+
 
         IF( BTEST(debug_level,0) ) THEN        ! print statistics from MAIN
            num1_tmp = num1_tmp + 1             ! number of adapt_grid calls
@@ -1359,9 +1522,7 @@ PROGRAM wavelet_transform
   
   t12 = t2 - t1
   t12_global = t12
-#ifdef MULTIPROC
   CALL parallel_global_sum (REAL=t12_global)
-#endif
   IF (par_rank.EQ.0) &
        WRITE (6,'("CPU TIME (USING CPU_TIME) at #0:", es12.5,", sum:",es12.5)') &
        t12, t12_global

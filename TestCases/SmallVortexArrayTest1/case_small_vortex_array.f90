@@ -252,8 +252,8 @@ CONTAINS
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
 
-    INTEGER :: i !TEST
 
+    INTEGER :: i, ii, seed(2) !TEST
 
     IF( .NOT. (IC_restart .OR. IC_from_file )) THEN
 
@@ -275,6 +275,22 @@ CONTAINS
        ! Set Mean flow
        !
        Umn = 0.0_pr
+
+
+!!$       seed(1)=123456789; seed(2)=987654321
+!!$       u = 0.0_pr
+!!$       CALL RANDOM_SEED(PUT=seed)
+!!$       DO ii=1,nlocal
+!!$          DO i=1,dim
+!!$             CALL RANDOM_NUMBER(u(ii,i))
+!!$             IF (u(ii,i).GT.0.9) THEN
+!!$                !PRINT *, 'U===',u(i,1)
+!!$                u(ii,i) = 100*(u(ii,i)-0.5_pr)
+!!$             END IF
+!!$          END DO
+!!$       END DO
+
+
     END IF
     
   END SUBROUTINE user_initial_conditions
@@ -860,6 +876,11 @@ CONTAINS
     !
     use_default = .TRUE. 
 
+    !
+    ! NOTE: For a parallel run, synchronize scl(:) across the processors in user_scales.
+    !       Use the subroutine scales of default_util.f90 as an example,
+    !       subroutine parallel_global_sum of parallel.f90 may be helpful.
+    !       Already synchronized: sumdA_global
   END SUBROUTINE user_scales
 
   SUBROUTINE user_cal_cfl (use_default, u, cfl_out)

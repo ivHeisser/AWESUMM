@@ -1473,6 +1473,7 @@ CONTAINS
     USE precision
     USE pde
     USE util_vars
+    USE parallel
     IMPLICIT NONE
     LOGICAL , INTENT(INOUT) :: use_default
     INTEGER, INTENT (IN) :: nlocal, ne_local
@@ -1482,7 +1483,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:ne_local), INTENT (INOUT) :: scl
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
     REAL (pr) :: floor, tmp, K_sgs, K_resolved
-    INTEGER :: ie, ie_index
+    INTEGER :: ie, ie_index, itmp
     REAL (pr) ,save, ALLOCATABLE, DIMENSION (:) :: scl_old
     REAL (pr), save :: eps_old
     LOGICAL  ,save :: startup_init = .TRUE.
@@ -1491,6 +1492,12 @@ CONTAINS
     ! Ignore the output of this routine and use default scales routine
     !
     use_default = .FALSE.
+    !
+    ! NOTE: For a parallel run, synchronize scl(:) across the processors in user_scales.
+    !       Use the subroutine scales of default_util.f90 as an example,
+    !       subroutine parallel_global_sum of parallel.f90 may be helpful.
+    !       Already synchronized: sumdA_global
+    !
 
     !
     ! ALLOCATE scl_old if it was not done previously in user_scales
@@ -1510,21 +1517,38 @@ CONTAINS
        IF(l_n_var_adapt(ie)) THEN
           ie_index = l_n_var_adapt_index(ie)
           IF( Scale_Meth == 1 ) THEN ! Use Linf scale
-             scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie_index) ) )
+             scl(ie) = ABS( u_loc(1:nlocal,ie_index) )
+             CALL parallel_global_sum( REALMAXVAL=scl(ie) )
+             
           ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
-             scl(ie)= SQRT ( SUM( (u_loc(1:nlocal,ie_index)**2) )/nlocal  )
+             scl(ie) = SUM( (u_loc(1:nlocal,ie_index)**2) )
+             itmp = nlocal
+             CALL parallel_global_sum( REAL=scl(ie) )
+             CALL parallel_global_sum( INTEGER=itmp )
+             scl(ie) = SQRT ( scl(ie)/itmp  )
+             
           ELSE IF ( Scale_Meth == 3) THEN ! Use L2 scale using dA
-             scl(ie)= SQRT ( SUM( (u_loc(1:nlocal,ie_index)**2)*dA )/ sumdA  )
+             scl(ie) = SUM( (u_loc(1:nlocal,ie_index)**2)*dA )
+             CALL parallel_global_sum( REAL=scl(ie) )
+             scl(ie) = SQRT ( scl(ie) / sumdA_global  )
+             
           ELSE IF ( Scale_Meth == 4) THEN ! Use L2 scale using dA
-             scl(ie)= SQRT ( SUM( (u_loc(1:nlocal,ie_index)**2)*dA )/ sumdA  )
+             scl(ie) = SUM( (u_loc(1:nlocal,ie_index)**2)*dA )
+             CALL parallel_global_sum( REAL=scl(ie) )
+             scl(ie) = SQRT ( scl(ie) / sumdA_global  )
+             
              IF(ie == 4) THEN ! kinetic energy
-                scl(ie)= SUM( u_loc(1:nlocal,ie_index)*dA )/ sumdA  
+                scl(ie) = SUM( u_loc(1:nlocal,ie_index)*dA )
+                CALL parallel_global_sum( REAL=scl(ie) )
+                scl(ie) = scl(ie) / sumdA_global
              END IF
           ELSE
-             PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
-             PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
-             PRINT *, 'Exiting ...'
-             stop
+             IF (par_rank.EQ.0) THEN
+                PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
+                PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
+                PRINT *, 'Exiting ...'
+             END IF
+             CALL parallel_finalize; STOP
           END IF
        END IF
     END DO
@@ -1557,10 +1581,12 @@ CONTAINS
           ! temporally filter scl
           IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
           scl = scaleCoeff * scl
-          WRITE (6,'("Scaling on vector(1:dim) magnitude")')
-          WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-               ie, scl(ie), scaleCoeff(ie)
-          WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+          IF (par_rank.EQ.0) THEN
+             WRITE (6,'("Scaling on vector(1:dim) magnitude")')
+             WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+                  ie, scl(ie), scaleCoeff(ie)
+             WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+          END IF
        END IF
     END DO
 

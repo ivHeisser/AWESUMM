@@ -901,6 +901,12 @@ CONTAINS
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
     ! Ignore the output of this routine and use default scales routine
     use_default = .TRUE. 
+    !
+    ! NOTE: For a parallel run, synchronize scl(:) across the processors in user_scales.
+    !       Use the subroutine scales of default_util.f90 as an example,
+    !       subroutine parallel_global_sum of parallel.f90 may be helpful.
+    !       Already synchronized: sumdA_global
+    !
   END SUBROUTINE user_scales
 
   SUBROUTINE user_set_dt (use_default, u, n, cfl)

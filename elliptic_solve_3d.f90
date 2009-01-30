@@ -102,10 +102,8 @@ CONTAINS
     DO ie = 1, ne_local  !L2-norm
        tmp1 = SUM(f_local(:,ie)**2*dA)
        tmp2 = SUM(u_local(:,ie)**2*dA)
-#ifdef MULTIPROC
        CALL parallel_global_sum( REAL=tmp1 )
        CALL parallel_global_sum( REAL=tmp2 )
-#endif
        scl_f(ie) =  SQRT( tmp1 )
        scl_u(ie) =  SQRT( tmp2 )
     END DO

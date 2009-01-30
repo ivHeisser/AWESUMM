@@ -1083,6 +1083,7 @@ CONTAINS
     USE precision
     USE pde
     USE util_vars
+    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
     LOGICAL , INTENT(INOUT) :: use_default
@@ -1097,13 +1098,19 @@ CONTAINS
     REAL (pr) ,save, ALLOCATABLE, DIMENSION (:) :: scl_old
     LOGICAL  ,save :: startup_init = .TRUE.
 
-    REAL (pr) :: cmax
+    REAL (pr) :: cmax, tmp1
     !
     ! Ignore the output of this routine and use default scales routine
     !
     use_default = .FALSE. 
 
 
+    !
+    ! NOTE: For a parallel run, synchronize scl(:) across the processors in user_scales.
+    !       Use the subroutine scales of default_util.f90 as an example,
+    !       subroutine parallel_global_sum of parallel.f90 may be helpful.
+    !       Already synchronized: sumdA_global
+    
   floor = 1.0e-12
 !!$  DO ie=1,ieq
 !!$     IF(norm == 1) THEN
@@ -1117,12 +1124,18 @@ CONTAINS
 !!$     END IF
 !!$  END DO
 
-  cmax   = MAXVAL(SQRT(gamma*(gamma-1.0_pr) * &
-                   (u(:,4)*u(:,1)-0.5d0*(u(:,2)**2+u(:,3)**2))/u(:,1)**2))
 
+  cmax = MAXVAL(SQRT(gamma*(gamma-1.0_pr) * &
+       (u(:,4)*u(:,1)-0.5d0*(u(:,2)**2+u(:,3)**2))/u(:,1)**2))
   scl(1) = MAXVAL ( ABS( u(1:nwlt,1) ) )
   scl(4) = MAXVAL ( ABS( u(1:nwlt,4) ) )
-  scl(2) = MAX(MAXVAL(scl(2:3)),cmax*scl(1))
+  CALL parallel_global_sum( REALMAXVAL=cmax )
+  CALL parallel_global_sum( REALMAXVAL=scl(1) )
+  CALL parallel_global_sum( REALMAXVAL=scl(4) )
+  
+  tmp1 = MAXVAL(scl(2:3))
+  CALL parallel_global_sum( REALMAXVAL=tmp1 )
+  scl(2) = MAX( tmp1, cmax*scl(1) )
   scl(3) = scl(2)
 
   scl_global = scl

@@ -509,8 +509,8 @@ CONTAINS
     DO i=1,dim
        i_p_face(i) = i_p_face(i-1)*3
        i_p_wlt(i) = i_p_wlt(i-1)*2
-       i_p(i) = i_p(i-1)*(1+mxyz(i)*2**(j_lev-1))
-       !i_p(i) = i_p(i-1)*(1+nxyz_DB(i))
+!!$       i_p(i) = i_p(i-1)*(1+mxyz(i)*2**(j_lev-1))
+       i_p(i) = i_p(i-1)*(1+nxyz(i))
     END DO
 !!$    PRINT *, 'nxyz_DB=',nxyz_DB,', nxyz=',nxyz
 !!$    PRINT *, ', j_lev=',j_lev,', i_p=', i_p
@@ -1215,7 +1215,7 @@ CONTAINS
     num1 = 0
     num2 = 0
     num1p = 0
-    DO proc = par_rank, par_rank
+    DO proc = 0, par_size-1
        DO j = 1,j_out
           DO wlt_type = MIN(1,j-1),2**dim-1
              DO face_type = 0, 3**dim - 1
@@ -1261,7 +1261,7 @@ CONTAINS
        END DO
     END DO
 
-    !---------- include all points  j <= j_zone outise the zone ------------------
+    !---------- include all points  j <= j_zone ------------------
     step = 2**(j_mx - j_zone)
     i_p(0) = 1
     i_p(1:dim) = INT((nxyz_DB(:)-prd_DB(:))/step) + 1
@@ -1271,13 +1271,14 @@ CONTAINS
     DO i = 1,i_p(dim)
        ixyz = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step
        CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
+       ixyz = ixyz / 2**(j_mx-j_out)
        IF (proc.EQ.par_rank) THEN
 	      check=.TRUE.
           DO idim = 1, dim
              check = check .AND. xyzzone(1,idim)<=xx(ixyz(idim),idim) .AND. xx(ixyz(idim),idim) <= xyzzone(2,idim)
           END DO
           IF(.NOT.check) THEN 
-		     CALL set_id(ixyz,j_mx,pos_adj,end_list)
+		     CALL set_id(ixyz,j_out,pos_adj,end_list)
              num2 = num2 + 1
           END IF
        END IF
@@ -2579,8 +2580,8 @@ CONTAINS
 #endif
 
     
-    IF(INT(ID/10) /= 1 ) du = 0.0_pr
-    IF(MOD(ID,10) /= 1 ) d2u = 0.0_pr
+!!$    IF(INT(ID/10) /= 1 ) du = 0.0_pr
+!!$    IF(MOD(ID,10) /= 1 ) d2u = 0.0_pr
 
     wlt_fmly = MOD(meth,2) 
     trnsf_type = 0
