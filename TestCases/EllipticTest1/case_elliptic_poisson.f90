@@ -1095,6 +1095,7 @@ CONTAINS
     USE precision
     USE sizes
     USE pde
+    USE parallel
     IMPLICIT NONE
     LOGICAL , INTENT(INOUT) :: use_default
     REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -1116,6 +1117,7 @@ CONTAINS
        cfl(1:dim) = ABS (u(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
        cfl_out = MAX (cfl_out, MAXVAL(cfl))
     END DO
+    CALL parallel_global_sum( REALMAXVAL=cfl_out )
 
   END SUBROUTINE user_cal_cfl
 

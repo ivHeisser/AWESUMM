@@ -807,7 +807,9 @@ CONTAINS
     END IF
    
     DO ie = 1, dim
-       force(ie) = SUM(penal/eta_chi*(u(:,ie)+Umn(ie))*dA) / (0.5_pr * A * SUM(Umn(1:dim)**2))
+       force(ie) = SUM(penal/eta_chi*(u(:,ie)+Umn(ie))*dA)
+       CALL parallel_global_sum( REAL=force(ie) )
+       force(ie) = force(ie) / (0.5_pr * A * SUM(Umn(1:dim)**2))
     END DO
 
     drag = force(1) ; lift = force(2)
@@ -1003,6 +1005,7 @@ CONTAINS
   END SUBROUTINE user_scales
 
   SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
+    USE parallel
     IMPLICIT NONE
     LOGICAL , INTENT(INOUT) :: use_default
     REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -1024,6 +1027,7 @@ CONTAINS
        cfl(1:dim) = ABS (u(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
        cfl_out = MAX (cfl_out, MAXVAL(cfl))
     END DO
+    CALL parallel_global_sum( REALMAXVAL=cfl_out )
     
   END SUBROUTINE user_cal_cfl
   

@@ -1007,6 +1007,7 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   USE precision
   USE sizes
   USE pde
+  USE parallel
   IMPLICIT NONE
   LOGICAL , INTENT(INOUT) :: use_default
   REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -1029,6 +1030,7 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
      cfl(2) = (ABS(u(i,3)/u(i,1))+1.0_pr) * dt/h_arr(2,i)
      cfl_out = MAX (cfl_out, MAXVAL(cfl))
   END DO
+  CALL parallel_global_sum( REALMAXVAL=cfl_out )
 
 END SUBROUTINE user_cal_cfl
 

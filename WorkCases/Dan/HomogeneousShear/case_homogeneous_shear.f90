@@ -554,7 +554,8 @@ CONTAINS
     IF (SUM(nbnd) == 0) THEN
        iclip = 1
     ELSE 
-       iclip = Nwlt_lev(jlev,0) + 1 + mxyz(2)/2
+       iclip = Nwlt_lev(jlev,0) + 1 !+ mxyz(2)/2
+       !                            ! commented out to avoid problems in parallel
     END IF
 
 
@@ -667,7 +668,8 @@ CONTAINS
     IF (SUM(nbnd) == 0) THEN
        iclip = 1
     ELSE 
-       iclip = Nwlt_lev(jlev,0) + 1 + mxyz(2)/2
+       iclip = Nwlt_lev(jlev,0) + 1 !+ mxyz(2)/2
+       !                            ! commented out to avoid problems in parallel
     END IF
 
     !PRINT *,'IN Laplace_diag, ne_local = ', ne_local
@@ -1664,7 +1666,8 @@ PRINT *,'user_stats(), start = ', start
        scl, scl_fltwt) !add
     USE precision
     USE pde
-	USE util_vars
+    USE util_vars
+    USe parallel
     IMPLICIT NONE
     LOGICAL , INTENT(INOUT) :: use_default
     INTEGER, INTENT (IN) :: nlocal, ne_local
@@ -1674,7 +1677,7 @@ PRINT *,'user_stats(), start = ', start
     REAL (pr), DIMENSION (1:ne_local), INTENT (INOUT) :: scl
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
     REAL (pr) :: floor, tmp
-    INTEGER :: ie, ie_index
+    INTEGER :: ie, ie_index, itmp
     REAL (pr) ,save, ALLOCATABLE, DIMENSION (:) :: scl_old
     LOGICAL  ,save :: startup_init = .TRUE.
 
@@ -1698,14 +1701,23 @@ PRINT *,'user_stats(), start = ', start
           ie_index = l_n_var_adapt_index(ie)
           IF( Scale_Meth == 1 ) THEN ! Use Linf scale
              scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie_index) ) )
+             CALL parallel_global_sum( REALMAXVAL=scl(ie) )
              tmp = MAXVAL(scl(1:dim))
              scl(1:dim) = tmp
           ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
-             scl(ie)= SQRT ( SUM( (u_loc(1:nlocal,ie_index)**2) )/nlocal  )
+             scl(ie)= SUM( (u_loc(1:nlocal,ie_index)**2) )
+             itmp = nlocal
+             CALL parallel_global_sum( REAL=scl(ie) )
+             CALL parallel_global_sum( INTEGER=itmp )
+             scl(ie)= SQRT ( scl(ie)/itmp  )
+
              tmp = SQRT(SUM( scl(1:dim)**2 )/REAL(dim,pr) )
              scl(1:dim) = tmp
           ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
-             scl(ie)= SQRT ( SUM( (u_loc(1:nlocal,ie_index)**2)*dA )/ sumdA  )
+             scl(ie)= SUM( (u_loc(1:nlocal,ie_index)**2)*dA )
+             CALL parallel_global_sum( REAL=scl(ie) )
+             scl(ie)= SQRT ( scl(ie) / sumdA_global  )
+             
              tmp = SQRT(SUM( scl(1:dim)**2 )/REAL(dim,pr) )
              scl(1:dim) = tmp
           ELSE
@@ -1737,6 +1749,7 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   USE precision
   USE sizes
   USE pde
+  USE parallel
   IMPLICIT NONE
   LOGICAL , INTENT(INOUT) :: use_default
   REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -1758,6 +1771,7 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
      cfl(1:dim) = ABS (u(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
      cfl_out = MAX (cfl_out, MAXVAL(cfl))
   END DO
+  CALL parallel_global_sum( REALMAXVAL=cfl_out )
 
 END SUBROUTINE user_cal_cfl
 

@@ -404,9 +404,7 @@ CONTAINS
        
        DO ie = 1, ne_local
           tmp1 = SUM(res(:,ie,j_lev)**2*dA)
-#ifdef MULTIPROC
           CALL parallel_global_sum( REAL=tmp1 )
-#endif
           error(ie) = SQRT( tmp1/sumdA_global )     !--l2 error
 !!$        error(ie) = MAXVAL(ABS(res(:,ie,j_lev))) !L_infty error
        END DO
@@ -539,9 +537,7 @@ CONTAINS
        !OLEG: I put this change to stabilize solutoin when f = 0 and initial guess is 0
        DO ie = 1, ne_local  !L2-norm
           tmp1 = SUM(u_local(:,ie)**2*dA)
-#ifdef MULTIPROC
           CALL parallel_global_sum( REAL=tmp1 )
-#endif
           scl_u(ie) =  SQRT( tmp1 )
        END DO
        scl_local = MAX(scl_u,scl_f)
@@ -558,9 +554,7 @@ CONTAINS
        
        DO ie = 1, ne_local
           tmp1 = SUM(res(:,ie,j_lev)**2*dA)
-#ifdef MULTIPROC
           CALL parallel_global_sum( REAL=tmp1 )
-#endif
           error(ie) = SQRT( tmp1/sumdA_global )     !--l2 error
 !!$        error(ie) = MAXVAL(ABS(res(:,ie,j_lev))) !L_infty error
        END DO
@@ -595,7 +589,6 @@ CONTAINS
 	REAL (pr) :: Emax_old, Emax_new, Emax_corrected
     INTEGER :: ie
 
-!!$    sumdA_local = SUM(dA_local)
     IF(diagnostics_elliptic) PRINT *, '    correction_factor()'!: sum dA=',sumdA_local
     del_res = res_new - res_old
     DO ie =1, ne_local
@@ -985,12 +978,9 @@ CONTAINS
     nlocal_global = nlocal
     tmp1 = SUM(psi(:)**2)
     tmp2 = SUM(b_loc(:)**2)
-#ifdef MULTIPROC
     CALL parallel_global_sum( INTEGER=nlocal_global )
     CALL parallel_global_sum( REAL=tmp1 )
     CALL parallel_global_sum( REAL=tmp2 )
-#endif
-    
     scl_local =  MAX(SQRT(tmp1/REAL(nlocal_global*ne_local,pr)),SQRT(tmp2/REAL(nlocal_global*ne_local,pr)),1.e-12_pr)
     
     ntotal = nlocal*ne_local

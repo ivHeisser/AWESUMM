@@ -374,11 +374,14 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal,dim) :: du, d2u, dum
     meth1 = meth + 2
     meth2 = meth + 4
-    IF (SUM(nbnd) == 0 ) THEN
-       iclip = 1
-    ELSE 
-       iclip = (mxyz(1)-1+prd(1))*(mxyz(2)/2-1+prd(2)) + mxyz(1)/2+prd(1)
-    END IF
+    
+    ! clipping is not used here anyway
+!!$    IF (SUM(nbnd) == 0 ) THEN
+!!$       iclip = 1
+!!$    ELSE 
+!!$       iclip = (mxyz(1)-1+prd(1))*(mxyz(2)/2-1+prd(2)) + mxyz(1)/2+prd(1)
+!!$    END IF
+    
     DO ie = 1, ne
        shift=(ie-1)*nlocal
        !--- Internal points       !--- div(grad)
@@ -429,11 +432,14 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
     meth1 = meth + 2
     meth2 = meth + 4
-    IF (SUM(nbnd) == 0) THEN
-       iclip = 1
-    ELSE 
-       iclip = (mxyz(1)-1+prd(1))*(mxyz(2)/2-1+prd(2)) + mxyz(1)/2+prd(1)
-    END IF
+
+    ! clipping is not used here anyway
+!!$    IF (SUM(nbnd) == 0) THEN
+!!$       iclip = 1
+!!$    ELSE 
+!!$       iclip = (mxyz(1)-1+prd(1))*(mxyz(2)/2-1+prd(2)) + mxyz(1)/2+prd(1)
+!!$    END IF
+    
     DO ie = 1, ne
        shift=(ie-1)*nlocal
        !--- div(grad):

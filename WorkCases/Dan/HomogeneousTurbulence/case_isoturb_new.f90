@@ -817,6 +817,7 @@ END FUNCTION user_rhs
 !    USE misc_vars
 !    USE fft_module
 !    USE spectra_module
+    USE parallel
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
     INTEGER , INTENT (IN) :: j_mn 
@@ -840,9 +841,13 @@ END FUNCTION user_rhs
             (xyzlimits(2,3)- xyzlimits(1,3)) 
 
        ttke = 0.5_pr * SUM( (dA(:)/area)*(u(:,1)**2 + u(:,2)**2 + u(:,3)**2 ))
-       PRINT *,' Resolved Field Stats'
-       PRINT *,'***********************************************'
-       WRITE(*,'(" (Approximate) TKE =",E12.5)')  ttke
+       CALL parallel_global_sum( REAL=ttke )
+       
+       IF (par_rank.EQ.0) THEN
+          PRINT *,' Resolved Field Stats'
+          PRINT *,'***********************************************'
+          WRITE(*,'(" (Approximate) TKE =",E12.5)')  ttke
+       END IF
     END IF
   END SUBROUTINE user_stats
 
@@ -1046,6 +1051,7 @@ END FUNCTION user_rhs
   END SUBROUTINE user_scales
 
   SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
+    USE parallel
     IMPLICIT NONE
     LOGICAL , INTENT(INOUT) :: use_default
     REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -1067,6 +1073,7 @@ END FUNCTION user_rhs
        cfl(1:dim) = ABS (u(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
        cfl_out = MAX (cfl_out, MAXVAL(cfl))
     END DO
+    CALL parallel_global_sum( REALMAXVAL=cfl_out )
     
   END SUBROUTINE user_cal_cfl
   

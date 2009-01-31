@@ -1223,12 +1223,13 @@ CONTAINS
   !
   SUBROUTINE user_stats ( u ,j_mn, startup_flag)
     USE precision
-	USE misc_vars
+    USE misc_vars
     USE pde
     USE sizes
-	USE util_vars
+    USE util_vars
     USE fft_module
     USE spectra_module
+    USE parallel
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
     INTEGER , INTENT (IN) :: j_mn 
@@ -1249,6 +1250,7 @@ CONTAINS
             (xyzlimits(2,3)- xyzlimits(1,3)) 
 
        ttke = 0.5_pr * SUM( (dA(:)/area)*(u(:,1)**2 + u(:,2)**2 + u(:,3)**2 ))
+       CALL parallel_global_sum( REAL=ttke )
 
 
        IF( ALLOCATED(u_g_mdl_gridfilt_mask ) ) THEN
@@ -1637,6 +1639,7 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   USE precision
   USE sizes
   USE pde
+  USE parallel
   IMPLICIT NONE
   LOGICAL , INTENT(INOUT) :: use_default
   REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -1658,6 +1661,7 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
      cfl(1:dim) = ABS (u(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
      cfl_out = MAX (cfl_out, MAXVAL(cfl))
   END DO
+  CALL parallel_global_sum( REALMAXVAL=cfl_out )
 
 END SUBROUTINE user_cal_cfl
 
@@ -1808,6 +1812,8 @@ END SUBROUTINE user_cal_cfl
        ! with phd runs DG 
        total_resolved_diss = SUM( dA*nu * twoSijSij)
        total_sgs_diss = SUM(dA* nu_t * twoSijSij)
+       CALL parallel_global_sum( REAL=total_resolved_diss )
+       CALL parallel_global_sum( REAL=total_sgs_diss )
 
        !
        ! Here nu_t(:) = Cs eps^2 * |S| 
@@ -1953,9 +1959,10 @@ END SUBROUTINE user_cal_cfl
   !
   SUBROUTINE smag_dyn( nu_t,  nwlt_local, u_in ) 
     USE pde
-	USE util_vars
+    USE util_vars
     USE vector_util_mod
     USE util_mod
+    USE parallel
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: nwlt_local
     REAL (pr), DIMENSION (1:nwlt_local), INTENT (INOUT) :: nu_t ! dynamic smagorinski coeffient
@@ -1965,6 +1972,7 @@ END SUBROUTINE user_cal_cfl
     REAL (pr), DIMENSION (1:nwlt_local) :: Smod, Smod2, trace
     REAL (pr), DIMENSION (1:nwlt_local,6) :: SSijgeps,SM, L 
     INTEGER :: i
+    REAL(pr) :: tmp1
 
     IF( dim /= 3 ) THEN
        PRINT *, 'Error, Dynamic smagorinski model is only defined for 3D simulations'
@@ -2145,7 +2153,12 @@ END SUBROUTINE user_cal_cfl
     ! 
     ! in either case calculate the averaged value of Cs
     ! to be logged in __.case_isoturb.log
-    Cs = - 0.5* SUM(dA*SSijgeps(:,1)) / SUM(dA*SSijgeps(:,2))
+    Cs = - 0.5* SUM(dA*SSijgeps(:,1))
+    tmp1 = SUM(dA*SSijgeps(:,2))
+    CALL parallel_global_sum( REAL=Cs )
+    CALL parallel_global_sum( REAL=tmp1 )
+    Cs = Cs / tmp1
+
     IF( sgsmodel_coef1 /= 0.0_pr ) THEN
        Cs =  Cs * sgsmodel_coef1
        PRINT *, 'smag_dyn() Setting  Cs =  Cs * sgsmodel_coef1 '
@@ -2239,11 +2252,12 @@ END SUBROUTINE user_cal_cfl
   !
   SUBROUTINE smag_dyn_Meneveau(u,  nu_t,  nwlt_local, init_flag ) 
     USE pde
-	USE wlt_trns_vars
-	USE util_vars
+    USE wlt_trns_vars
+    USE util_vars
     USE vector_util_mod
     USE util_mod
     !USE field
+    USE parallel
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: nwlt_local
     REAL (pr), DIMENSION (nwlt_local,n_integrated), INTENT (INOUT) :: u
@@ -2257,7 +2271,7 @@ END SUBROUTINE user_cal_cfl
     !REAL (pr)  smagcoef
     REAL (pr), DIMENSION (1:nwlt_local) :: Smod, Smod2, trace
     REAL (pr), DIMENSION (1:nwlt_local,6) :: SSijgeps,SM, L 
-!    REAL (pr)  :: mindelta  !, Cs_tmp
+    REAL (pr)  :: tmp1
     INTEGER :: i, k, ii, j, j_df, wlt_type, face_type, idim
 
     IF( dim /= 3 ) THEN
@@ -2478,7 +2492,9 @@ END SUBROUTINE user_cal_cfl
        ! below Ilm is set to Ilm = Cs * Imm 
        PRINT *, '....... initialized Imm to a its average'
 !       u(:,n_var_Imm) = SSijgeps(:,2) ! initialize Imm = MijMij
-       u(:,n_var_Imm) = SUM(dA*SSijgeps(:,2))/sumdA ! initialize Imm to a its average
+       tmp1 = SUM(dA*SSijgeps(:,2))/sumdA_global
+       CALL parallel_global_sum( REAL=tmp1 )
+       u(:,n_var_Imm) = tmp1 ! initialize Imm to a its average
     END IF
 
     !
@@ -2489,7 +2505,11 @@ END SUBROUTINE user_cal_cfl
 
     ! In first iteration this is really LijMij/MijMij
     ! but in subsequent iteration it will be Ilm/Imm
-    Cs =  0.5* SUM(dA*u(:,n_var_Ilm) ) / SUM(dA*u(:,n_var_Imm))
+    Cs =  0.5* SUM(dA*u(:,n_var_Ilm) )
+    tmp1 = SUM(dA*u(:,n_var_Imm))
+    CALL parallel_global_sum( REAL=Cs )
+    CALL parallel_global_sum( REAL=tmp1 )
+    Cs = Cs / tmp1
 
     IF( sgsmodel_coef1 /= 0.0_pr ) THEN
        Cs =  Cs * sgsmodel_coef1
@@ -2562,7 +2582,9 @@ END SUBROUTINE user_cal_cfl
 	ELSE
 
 ! only for output
-       Cs = SUM(dA*nu_t(:)) / sumdA; print *, 'Averaged Cs=', Cs
+       Cs = SUM(dA*nu_t(:)) / sumdA_global
+       CALL parallel_global_sum( REAL=Cs )
+       print *, 'Averaged Cs=', Cs
 
        ! non-averaged Cs case
        PRINT * ,'>>>Local Cs used<<<'
