@@ -31,7 +31,7 @@ MODULE user_case
   INTEGER :: n_var_pressure  ! start of pressure in u array  (Must exist)
   INTEGER :: n_var_mask    !Brinkman penalization mask
 
-  REAL(pr) :: Re, Fr, A_LH, nu_ratio, visconoff, amp_wind, delta_pen, eta_pen
+  REAL(pr) :: Re, Fr, A_LH, nu_ratio, visconoff, amp_wind, delta_pen, eta_pen, kappa1, kappa2, kappa3, kappa4
   INTEGER, PARAMETER :: ie_pressure = 1, ie_W = 2, ne_vertical = 2
 CONTAINS
 
@@ -84,6 +84,7 @@ CONTAINS
 
     n_var_U(dim) = n_integrated + ie_W
     n_var_pressure  = n_integrated + ie_pressure !pressure
+ 
     n_var_mask = n_var_U(dim) + 1  !BP mask
     
     n_var = n_var_time_levels + n_var_additional !--Total number of variables
@@ -124,8 +125,12 @@ CONTAINS
 
     !eventually adapt to mdl variables    n_var_adapt(1:dim+2,1) = .TRUE. !--After first time step adapt on  velocity and Ilm and Imm
 
-    n_var_adapt(2:5,0) = .TRUE. !--After first time step adapt on  velocity
-    n_var_adapt(2:5,1) = .TRUE. !--After first time step adapt on  velocity
+    n_var_adapt(2:n_var,0) = .TRUE. !--After first time step adapt on  velocity
+    n_var_adapt(2:n_var,1) = .TRUE. !--After first time step adapt on  velocity
+    
+    n_var_adapt(n_var_mask, 0) = .FALSE.
+    n_var_adapt(n_var_mask, 1) = .FALSE.
+
 !    n_var_adapt(n_var_pressure,0) = .TRUE. !--After first time step adapt on  velocity
 !    n_var_adapt(n_var_U(dim),0) = .TRUE. !--After first time step adapt on  velocity
 !    n_var_adapt(n_var_pressure,1) = .TRUE. !--After first time step adapt on  velocity
@@ -229,6 +234,14 @@ CONTAINS
 
   call input_real ('eta_pen',eta_pen,'stop', ' eta_pen: eta parameter for penalization')
 
+  call input_real ('kappa1',kappa1,'stop', ' kappa1: used in boundary conditions at bottom')
+
+  call input_real ('kappa2',kappa2,'stop', ' kappa2: used in boundary conditions at bottom')
+
+  call input_real ('kappa3',kappa3,'stop', ' kappa3: used in boundary conditions at bottom')
+
+  call input_real ('kappa4',kappa4,'stop', ' kappa4: used in boundary conditions at bottom, horizontal viscosity')
+
   END SUBROUTINE  user_read_input
 
   !
@@ -277,8 +290,8 @@ CONTAINS
        !u(:,n_var_pressure) = 1.0_pr
     ELSE !initialization from random field
 !  To check to see if c=1
-u(:, 1) = 0.001_pr*COS(2*PI*x(:, 1))
-u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
+!u(:, 1) = 0.001_pr*COS(2*PI*x(:, 1))
+!u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
 
 
 !       u(:,1) = 0.001_pr*exp(-70.0_pr*(x(:,1)-0.5_pr)**2) ! eta
@@ -287,6 +300,8 @@ u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
 !          u(:,ie) = 1.0E-10_pr !velocity V(:.1:dim-1)
        END DO
     END IF
+
+u(:, 1:2) = 1.0E-10_pr
 
   END SUBROUTINE user_initial_conditions
 
@@ -343,12 +358,13 @@ u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
 
 !!!!Current Bcs               
                 IF( ABS(face(1)) == 1  ) THEN                          ! left and right faces 
-!                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Neuman conditions
-                ELSE IF( ABS(face(dim)) == 1  ) THEN                      ! top and bottom faces 
-!                ELSE IF( face(dim) == 1  ) THEN                      ! top and bottom faces   REMOVE 2
                    Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-!                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Newman conditions
+!                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Neuman conditions
+                ELSE IF( face(dim) == 1  ) THEN                      ! top face
+                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Newman conditions
+                ELSE IF( face(dim) == -1  ) THEN                      ! bottom face
+!                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim) + kappa2*u(shift+iloc(1:nloc))    !Newman conditions
                 END IF
              END IF
           END IF
@@ -399,12 +415,13 @@ u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
 
 !!!!Current BCs 
                 IF( ABS(face(1)) == 1  ) THEN                            ! left and right faces
-!                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions
-                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim) !Neuman conditions
-                ELSE IF( ABS(face(dim)) == 1  ) THEN                        ! top and bottom  faces
-!                ELSE IF( face(dim) == 1  ) THEN                        ! top and bottom  faces     REMOVE 2
                    Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions
-!                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)  !Newman conditions
+!                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim) !Neuman conditions
+                ELSE IF( face(dim) == 1  ) THEN                        ! top face
+                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)    !Newman conditions
+                ELSE IF( face(dim) == -1  ) THEN                        ! bottom  face
+!                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions
+                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim) + kappa2*1.0_pr !Newman conditions
                 END IF
              END IF
           END IF
@@ -421,6 +438,7 @@ u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: ne_local, nlocal, jlev
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: rhs
+
 
     INTEGER :: i, ie, ii, shift
     INTEGER :: face_type, nloc
@@ -453,9 +471,9 @@ u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
                    rhs(shift+iloc(1:nloc)) = 0.0_pr                 !Dirichlet conditions
 !                   rhs(shift+iloc(1:nloc)) = 0.0_pr                    !Neuman conditions
                 ELSE IF( ABS(face(dim)) == 1  ) THEN                        ! top and bottom faces 
-!                ELSE IF( face(dim) == 1  ) THEN                        ! top and bottom faces REMOVE 2
-                   rhs(shift+iloc(1:nloc)) = 0.0_pr                 !Dirichlet conditions
-!                   rhs(shift+iloc(1:nloc)) = 0.0_pr                    !Newman conditions
+!                ELSE IF( face(dim) == 1  ) THEN                        ! top and bottom face
+!                   rhs(shift+iloc(1:nloc)) = 0.0_pr                 !Dirichlet conditions
+                   rhs(shift+iloc(1:nloc)) = 0.0_pr                    !Newman conditions
                 END IF
              END IF
           END IF
@@ -736,14 +754,18 @@ u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
       END DO
 
       IF (imask_obstacle) THEN
-         user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - u_integrated(:,ie+1)*penal/eta_pen     !  - chi*u/eta_pen
+         user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)*(1.0_pr-penal) + (kappa1*V(:,ie) + kappa2*du(ie, :, dim) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen
+         DO ie1 = 1,(dim-1)
+            user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + kappa4*d2u(ie, :, ie1)*penal/eta_pen     !  - chi*u/eta_pen
+         END DO
       ENDIF
    END DO
 
    !FORCING
-!    user_rhs(ng+1:ng+ng) = user_rhs(ng+1:ng+ng) + amp_wind*COS(2.0_pr*x(:, 1))*EXP(-8.0_pr*x(:, dim)**2)   ! + amp_wind*cos(2pix)*exp(-a*z^2), Wind forcing term, added to x-momentum
+    user_rhs(ng+1:ng+ng) = user_rhs(ng+1:ng+ng) + amp_wind*COS(2.0_pr*PI*x(:, 1))*EXP(-8.0_pr*x(:, dim)**2)   ! + amp_wind*cos(2pix)*exp(-a*z^2), Wind forcing term, added to x-momentum
 
    IF(sgsmodel /= 0) CALL SGS_rhs (user_rhs, u_integrated, du, d2u)
+
 
   END FUNCTION user_rhs
 
@@ -765,7 +787,6 @@ u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
     REAL (pr), DIMENSION (ng,dim)     :: V_prev
     REAL (pr), DIMENSION (ng,2*dim)     :: V
   
-    
     !  du/dx is calculated for initial guess for w before vertical integration
     CALL c_diff_fast(u_prev(:,2), du_prev(1,:,:), d2u, j_lev, ng, meth, 10, 1, 1, 1)
 
@@ -827,8 +848,12 @@ u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
           END IF
       END DO
       IF (imask_obstacle) THEN
-         user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - V(:,ie)*penal/eta_pen     !  - chi*uj'/eta_pen
+         user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng)*(1.0_pr-penal) + (kappa1*V(:,ie) + kappa2*du(ie, :, dim) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen
+         DO ie1 = 1,(dim-1)
+            user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + kappa4*d2u(ie, :, ie1)*penal/eta_pen     !  - chi*u/eta_pen
+         END DO
       ENDIF
+
    END DO
 
    IF(sgsmodel /= 0) CALL SGS_Drhs (user_Drhs, u, u_prev, du, d2u, meth)
@@ -893,9 +918,13 @@ u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
        END DO
        user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie,:,ie)         ! - dui_prev/dxi
 
-       IF (imask_obstacle) THEN
-          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - penal/eta_pen     !  - chi/eta_pen
-       ENDIF
+      IF (imask_obstacle) THEN
+         user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng)*(1.0_pr-penal) + (kappa1*1.0_pr + kappa2*du(:, dim) + kappa3*d2u(:, dim))*penal/eta_pen     !  - chi*u/eta_pen
+         DO ie1 = 1,(dim-1)
+            user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) + kappa4*d2u(:, ie1)*penal/eta_pen     !  - chi*u/eta_pen
+         END DO
+      ENDIF
+
     END DO
 
     IF(sgsmodel /= 0) CALL SGS_Drhs_diag (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
@@ -909,7 +938,9 @@ u(:, 2) = 0.001_pr*COS(2*PI*x(:, 1))
     REAL (pr), DIMENSION (nlocal) :: user_chi
     !--Defines mask for sphere (3d) or cylinder (2d)
 
-    user_chi = (1.0_pr - tanh((x(:, 2) - (0.05_pr*cos(2.0_pr*pi*x(:, 1)) - 0.9_pr))/delta_pen))/2.0_pr
+!    user_chi = (1.0_pr - tanh((x(:, 2) - (0.05_pr*cos(2.0_pr*pi*x(:, 1)) - 0.9_pr))/delta_pen))/2.0_pr   !sinusoidal bottom
+    user_chi = (1.0_pr - tanh((x(:, 2) + 1.0_pr)/delta_pen))/2.0_pr   !flat bottom
+
        !0.0_pr !0.5_pr*(1.0_pr+SIGN(1.0_pr, R_obst**2-SUM(x**2,DIM=2)))
 
   END FUNCTION user_chi
@@ -1590,6 +1621,18 @@ PRINT *, 'SCL = ', scl, 'Scale_meth', Scale_Meth
 
   END FUNCTION rhs_vert_integ_eta
 !***************************************************************
+
+ SUBROUTINE  user_pre_process
+  IMPLICIT NONE
+     
+ END SUBROUTINE user_pre_process
+
+ SUBROUTINE  user_post_process
+  IMPLICIT NONE
+    
+ END SUBROUTINE user_post_process
+
+
 END MODULE user_case
 
 
