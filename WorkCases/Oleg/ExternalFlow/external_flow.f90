@@ -1289,8 +1289,10 @@ CONTAINS
     !USER may define additional statistics ouutput here.
 
     IF(startup_flag /= -1) THEN !statistics accumulation
-       WRITE(*,'(" ")')
-       WRITE(*,'("****************** Statistics on the Fly *******************")')
+       IF (par_rank.EQ.0) THEN
+          WRITE(*,'(" ")')
+          WRITE(*,'("****************** Statistics on the Fly *******************")')
+       END IF
        
        IF (imask_obstacle) THEN !--Calculate force
           CALL user_cal_force (u(:,1:dim), nwlt, t, force, drag, lift)
@@ -1309,9 +1311,10 @@ CONTAINS
              lift_exp_av = (1.0_pr - q_av)*lift_exp_av + q_av*lift
              drag_exp_av = (1.0_pr - q_av)*drag_exp_av + q_av*drag
           END IF
-          WRITE (6,'(" Drag = ", es9.2, 1x, "Drag_av = ", es9.2, 1x, "Drag_exp_av = ", es9.2)') drag, drag_av, drag_exp_av
-          WRITE (6,'(" Lift = ", es9.2, 1x, "Lift_av = ", es9.2, 1x, "Lift_exp_av = ", es9.2)') lift, lift_av, lift_exp_av
           IF (par_rank.EQ.0) THEN
+             WRITE (6,'(" Drag = ", es9.2, 1x, "Drag_av = ", es9.2, 1x, "Drag_exp_av = ", es9.2)') drag, drag_av, drag_exp_av
+             WRITE (6,'(" Lift = ", es9.2, 1x, "Lift_av = ", es9.2, 1x, "Lift_exp_av = ", es9.2)') lift, lift_av, lift_exp_av
+             
              OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='old', POSITION='append')
              IF( startup_flag == 0 ) THEN
                 WRITE(UNIT=UNIT_USER_STATS,ADVANCE='YES', FMT='( a )' ) &
@@ -1321,8 +1324,10 @@ CONTAINS
              CLOSE (UNIT=UNIT_USER_STATS)
           END IF
        END IF
-       WRITE(*,'("***********************************************************************")')
-       WRITE(*,'(" ")')
+       IF (par_rank.EQ.0) THEN
+          WRITE(*,'("***********************************************************************")')
+          WRITE(*,'(" ")')
+       END IF
     ELSE !output for very last line in the code: used in CMA optimization procedure
        !CMA TEST:
        IF(CMA_active.AND.CMA_test) THEN

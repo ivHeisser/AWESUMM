@@ -162,9 +162,15 @@ PROGRAM wavelet_transform
 
 
   ! Read in command line arguments
+#ifdef USE_USER_CLI
   CALL user_read_command_line_input !OLEG: this is an option for CMA optimization
-!!$  CALL read_command_line_input
- 
+#else
+  CALL read_command_line_input      !      this is normal usage
+#endif
+  
+  
+  
+
   !
   ! Echo debug status
   !
