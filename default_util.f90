@@ -166,6 +166,7 @@ CONTAINS
     USE pde
     USE sizes
     USE user_case
+	USE util_vars
     USE io_3D
     USE misc_vars
     USE parallel
