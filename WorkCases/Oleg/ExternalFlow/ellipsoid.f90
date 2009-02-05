@@ -1334,9 +1334,12 @@ CONTAINS
        END IF
     END IF
     IF(t > t_decision .AND. ( drag_av > drag_max .OR. drag_av < 0.0_pr) ) THEN
-       WRITE(*,'("MAX DRAG")')
-       WRITE(*,'(E12.5)') MAX(drag_av,drag_max)
-       STOP
+       IF (par_rank.EQ.0) THEN
+          WRITE(*,'("The drag is too large and t_decision is reached.")')
+          WRITE(*,'("MAX DRAG")')
+          WRITE(*,'(E12.5)') MAX(drag_av,drag_max)
+       END IF
+       CALL parallel_finalize; STOP 'in user_stats'
     END IF
 
   END SUBROUTINE user_stats
