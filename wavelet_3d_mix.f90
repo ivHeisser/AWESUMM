@@ -679,6 +679,9 @@ CONTAINS
 !!$    END IF
     
     
+    CALL timer_start(8)
+    
+    
     !***********************************************************
     !* Start grid adaptation criteria
     !***********************************************************
@@ -1115,7 +1118,11 @@ CONTAINS
     CLOSE (DU)
 #undef ADAPT_GRIDDEBUG
 #endif
-
+    
+    
+    CALL timer_stop(8)
+    
+    
   END SUBROUTINE adapt_grid
 
 

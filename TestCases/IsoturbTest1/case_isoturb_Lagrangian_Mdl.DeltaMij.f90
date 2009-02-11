@@ -1367,7 +1367,7 @@ CONTAINS
 !!$
 !!$  ! make sure that any log files exist, and if not create them.
 !!$  !filename2 = TRIM(filename)//'.turb.stats'
-!!$  CALL open_file(TRIM(filename)//'.turb.stats', it, 13, 1, .TRUE., .TRUE.)
+!!$  CALL open_file(TRIM(filename)//'.turb.stats', it, 13, .TRUE., .TRUE.)
 !!$
 !!$  IF( start ) WRITE(13,'("% time iteration tke total_dissipation ")')
 !!$

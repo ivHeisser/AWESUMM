@@ -688,6 +688,10 @@ CONTAINS
 !!$       PAUSE 'XXXX'
 !!$    END IF
     
+    
+    CALL timer_start(8)
+
+
     IF ( BTEST(debug_level,1) ) PRINT *, 'adapt_grid:'
     
     !--- WARNING ---
@@ -1156,7 +1160,11 @@ CONTAINS
     CLOSE (DU)
 #undef ADAPT_GRIDDEBUG
 #endif
-
+    
+    
+    CALL timer_stop(8)
+    
+    
   END SUBROUTINE adapt_grid
 
 

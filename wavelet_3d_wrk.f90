@@ -4424,6 +4424,7 @@ CONTAINS
     USE pde
     USE sizes
     USE field
+    USE debug_vars
     IMPLICIT NONE
     INTEGER , INTENT (IN)     :: j_mn, j_mx
     LOGICAL , INTENT (INOUT) :: new_grid
@@ -4441,7 +4442,11 @@ CONTAINS
     !***********************************************************
     !* Start grid adaptation criteria
     !***********************************************************
-
+    
+    
+    CALL timer_start(8)
+    
+    
     IF ( BTEST(debug_level,2) ) THEN
        PRINT *, ' '
        PRINT *, 'ADAPT_GRID: j_lev=',j_lev,'j_lev_a=',j_lev_a,'j_lev_old=',j_lev_old
@@ -4727,8 +4732,12 @@ CONTAINS
 
     IF( BTEST(debug_level,0) ) &            ! set used in main global variable nwlt_p_ghost:
          nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
-
-         nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
+    
+    nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
+    
+    
+    CALL timer_stop(8)
+    
     
   END SUBROUTINE adapt_grid
 

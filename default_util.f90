@@ -24,6 +24,7 @@ CONTAINS
     USE util_vars
     USE pde
     USE user_case
+    USE debug_vars ! timers
     USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
@@ -38,6 +39,10 @@ CONTAINS
     REAL (pr) ,save, ALLOCATABLE, DIMENSION (:) :: scl_old
     LOGICAL  ,save :: startup_init = .TRUE.
     LOGICAL :: use_default = .TRUE.
+
+
+    CALL timer_start(6)
+    
 
     !
     ! ALLOCATE scl_old if it was not done previously in user_scales
@@ -116,6 +121,10 @@ CONTAINS
     
     scl_global(1:n_var) = scl  !copies to global scl array (module PDE) that can be used from other subrouthines 
 
+
+    CALL timer_stop(6)
+
+
   END SUBROUTINE scales
 
   !--************************************************************************
@@ -166,7 +175,7 @@ CONTAINS
     USE pde
     USE sizes
     USE user_case
-	USE util_vars
+    USE util_vars
     USE io_3D
     USE misc_vars
     USE parallel
@@ -188,8 +197,8 @@ CONTAINS
        
        ! Log error results on zero processor only
        IF (par_rank.EQ.0) THEN
-          CALL open_file('results/'//TRIM(file_gen)//'err.exact.soln', it, 13, 1, .TRUE., .TRUE.)
-          CALL open_file('results/'//TRIM(file_gen)//'err.exact.soln_HighPrec', it, 14, 1, .TRUE., .TRUE.)
+          CALL open_file('results/'//TRIM(file_gen)//'err.exact.soln', it, 13, .TRUE., .TRUE.)
+          CALL open_file('results/'//TRIM(file_gen)//'err.exact.soln_HighPrec', it, 14, .TRUE., .TRUE.)
        END IF
        
        IF( start.AND.par_rank.EQ.0 ) THEN
