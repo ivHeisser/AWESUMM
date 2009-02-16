@@ -191,11 +191,16 @@ CONTAINS
     USE sizes
     USE util_vars
     USE wlt_trns_mod
+    USE debug_vars
     USE parallel
     IMPLICIT NONE
     INTEGER :: j
     REAL(pr) :: sum_dA_global, sum_dA_level_global
     
+
+    CALL timer_start(3)
+    
+
     !--Set weights for area/volume associated with each wlt collocation point
     IF(ALLOCATED(dA)) DEALLOCATE (dA)
     ALLOCATE (dA(1:nwlt))
@@ -212,10 +217,7 @@ CONTAINS
     
     DO j =1, j_lev
        sum_dA_level_global = SUM(dA_level(1:Nwlt_lev(j,1),j))
-!!$       PRINT *,'j, Nwlt_lev(j,1)=', j, Nwlt_lev(j,1)
-#ifdef MULTIPROC
        CALL parallel_global_sum (REAL=sum_dA_level_global)
-#endif
        IF (par_rank.EQ.0) WRITE(*,'(" TEST sum dA_(",I2,")=",E12.5)') j, sum_dA_level_global
     END DO
     IF (par_rank.EQ.0) THEN
@@ -223,6 +225,10 @@ CONTAINS
        PRINT *,'TEST sum dA/area = ', sum_dA_global/PRODUCT(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))
     END IF
     
+
+    CALL timer_stop(3)
+
+
     !TEST ONLY
     !write(it_string,'(I4.4)') it
     !file_out=TRIM(file_cwlt)//it_string//'.dA'

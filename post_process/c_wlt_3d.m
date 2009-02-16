@@ -267,6 +267,10 @@ if( strcmp(fig_type , 'solution') )
   [u,x,y,z,nx,ny,nz,dim,time] ...
       =  inter3d(file,eps,bounds,plot_component,[j_min,j_max],station_num,spmarker);
   
+  if plot_component == 'U'
+      u = u + 1.0;
+  end
+  
   fprintf('time = %12.8f\n', time);     % 6/7/07 addition
   
   if ( dim == 2 )&((strcmp(plot_type,'isosurface'))|(strcmp(plot_type,'slice')))

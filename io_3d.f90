@@ -2,9 +2,12 @@ MODULE io_3D
   USE precision
   IMPLICIT NONE
 
-  PUBLIC :: check_inputs,             &
+  PUBLIC :: open_single_file, &          ! test if _log or _user_stats file can be opened
+       write_log_header,      &          ! Write header for stats _log file
+       write_log,             &          ! Write stats _log file
+       check_inputs,                  &
        clean_write,                   &  ! set small elements of the given array to zero
-       open_file,                     &
+       open_file,                     &  ! open .res file
        read_command_line_input,       &
        read_input,                    &
        read_input_finalize,           &
@@ -21,7 +24,6 @@ MODULE io_3D
        read_solution_aux_1,           &  ! 02/01/2007 format
        read_solution_dim_aux_0,       &  ! obsolete 01/31/2007 format, do NOT edit, for backward compatibility only
        read_solution_hdr,             &  ! obsolete 01/31/2007 format, auxiliary function, do NOT edit
-       save_solution_aux_0,           &  ! obsolete 01/31/2007 format, do NOT edit, for backward compatibility only
        save_solution_aux_1,           &  ! 02/01/2007 format
        serious_warning_message,       &  ! warning if the format is obsolete
        set_default_types,             &  ! find the storage size of default integer and real
@@ -52,6 +54,212 @@ MODULE io_3D
 
   INTEGER, PRIVATE :: i_l_inp , i_h_inp             ! i_l and i_h that are read in from input file
 CONTAINS
+  
+
+  !--------------------------------------------------------------------------------------------
+  ! Write header for stats _log file
+  ! IF you change what is written to the log file header MAKE SURE you change the log file 
+  ! below in SUBROUTINE write_log
+  SUBROUTINE write_log_header( j_max, dim_local )
+    USE parallel
+    USE io_3D_vars
+    USE debug_vars         ! timers
+    INTEGER, INTENT(IN) :: j_max, &        ! j_mx
+         dim_local                         ! dim
+    INTEGER :: io_status, i, tnum
+    CHARACTER(8) :: name, timername
+    
+    IF ( par_rank.EQ.0 ) THEN
+       OPEN (UNIT=UNIT_LOG, FILE=file_name_log,  FORM='formatted', STATUS='replace', IOSTAT=io_status)
+       IF( io_status.NE.0 ) CALL error_opening (file_name_log)
+       
+       ! columns  1 : 4+dim
+       WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='("% t,  dt,  j_lev,  nwlt")') 
+       DO i=1,dim_local
+          WRITE(name ,FMT='( i3 )' ) i
+          WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  nxyz(", A, ")")') TRIM(ADJUSTL(name))
+       END DO
+       ! columns  5+dim : 6+dim+j_mx
+       WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  eps")')
+       DO i = 1,j_max
+          WRITE(name ,FMT='( i3 )' ) i
+          WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  nwlt(j=", A, ")")') TRIM(ADJUSTL(name))
+       END DO
+       
+#ifdef USE_DEBUG_TIMERS
+       ! columns  7+dim+j_mx : 7+dim+j_mx + par_size*(1+NUMBER_OF_TIMERS)
+       DO i=0, par_size-1
+          WRITE(name ,FMT='( i5 )' ) i
+          WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  NWLT(pr=", A, ")")') TRIM(ADJUSTL(name))
+          DO tnum=1,NUMBER_OF_TIMERS
+             WRITE(timername ,FMT='( i5 )' ) tnum
+             WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  TIMER(", A, ")")') TRIM(ADJUSTL(timername))
+          END DO
+       END DO
+       WRITE (UNIT=UNIT_LOG, FMT='(" ")')
+       WRITE (UNIT=UNIT_LOG, FMT='(A,A)') '%  ', '------------------------------------'
+       DO tnum=1,NUMBER_OF_TIMERS
+          WRITE (UNIT=UNIT_LOG, FMT='(A,A)') '%  ', TRIM(timer_header(tnum))
+       END DO
+       WRITE (UNIT=UNIT_LOG, FMT='(A,A)') '%  ', '------------------------------------'
+#endif
+       
+       CLOSE (UNIT_LOG)
+    END IF
+
+  END SUBROUTINE write_log_header
+
+  
+  !--------------------------------------------------------------------------------------------
+  ! Write stats _log file
+  ! IF you change what is written to the log file MAKE SURE you change the log file header
+  ! above in SUBROUTINE write_log_header
+  SUBROUTINE write_log( j_max, j_loc, dim_local, t_loc, dt_loc, nxyz_loc, Nwlt_lev_local, nwlt_tot, nwlt_local, epsilon )
+    USE parallel
+    USE io_3D_vars
+    USE debug_vars         ! timers
+    INTEGER, INTENT(IN) :: j_max, &              ! j_mx
+         j_loc, &                                ! j_lev
+         dim_local, &                            ! dim
+         nxyz_loc(1:dim_local), &                ! nxyz
+         Nwlt_lev_local(1:j_max), &              ! Nwlt_lev(:,1)
+         nwlt_tot, &                             ! nwlt_global
+         nwlt_local
+    REAL(pr), INTENT(IN) :: epsilon, &           ! eps
+         t_loc, &                                ! t
+         dt_loc                                  ! dt
+    INTEGER :: io_status, i, tmp(1:j_loc), &
+         tnum, tnum_all
+#ifdef USE_DEBUG_TIMERS
+    REAL(pr) :: timers_all_proc(1:NUMBER_OF_TIMERS*par_size)
+#endif
+    
+    IF ( par_rank.EQ.0 ) THEN
+       OPEN (UNIT=UNIT_LOG, FILE=file_name_log, FORM='formatted', STATUS='UNKNOWN', POSITION='append', IOSTAT=io_status)
+       IF (io_status.NE.0) CALL error_opening (file_name_log)
+       ! columns  1 : 4+dim
+       WRITE (UNIT=UNIT_LOG,ADVANCE='NO', &
+            FMT='(es11.4,1x, es10.4,1x, i2,1x, i10,1x)') &
+            t_loc, dt_loc, j_loc, nwlt_tot
+       DO i=1,dim_local
+          WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(i6,1x)') nxyz_loc(i)
+       END DO
+       ! columns  5+dim : 6+dim+j_mx
+       WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(es10.4,1x)') epsilon
+    END IF
+    DO i=1,j_loc
+       tmp(i) = Nwlt_lev_local(i)
+       CALL parallel_global_sum( INTEGER=tmp(i) )
+    END DO
+    IF ( par_rank.EQ.0 ) THEN
+       DO i=1,j_loc
+          WRITE (UNIT=UNIT_LOG,ADVANCE='NO', FMT='(i10,1x)') tmp(i)
+       END DO
+       DO i = j_loc+1,j_max
+          WRITE (UNIT=UNIT_LOG,ADVANCE='NO', FMT='(i10,1x)') 0
+       END DO
+    END IF
+    
+#ifdef USE_DEBUG_TIMERS
+    ! columns  7+dim+j_mx : 7+dim+j_mx + par_size*(1+NUMBER_OF_TIMERS)
+    DO tnum=1,NUMBER_OF_TIMERS
+       timers_all_proc(tnum) = timer_val(tnum)
+    END DO
+    CALL parallel_gather( timers_all_proc, timers_all_proc, NUMBER_OF_TIMERS )
+    IF ( par_rank.EQ.0 ) THEN
+       DO i=0, par_size-1
+          WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(i10,1x)') nwlt_local
+          DO tnum=1,NUMBER_OF_TIMERS
+             tnum_all = i*NUMBER_OF_TIMERS+tnum
+             WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(es8.2,1x)') timers_all_proc(tnum_all)
+          END DO
+       END DO
+    END IF
+#endif
+
+    IF ( par_rank.EQ.0 ) THEN
+       WRITE (UNIT=UNIT_LOG,ADVANCE='YES', FMT='(1x)')
+       CLOSE(UNIT_LOG)
+    END IF
+    
+  END SUBROUTINE write_log
+
+
+  !--------------------------------------------------------------------------------------------
+  ! Open _log or _user_stats file at processor #0
+  ! STATUS='old'     - try to append to the existing _log or _user_stats file (or create a new one)
+  ! STATUS='replace' - create new file
+  SUBROUTINE open_single_file( FILE, STATUS )
+    USE parallel
+    USE io_3D_vars
+    INTEGER :: io_status
+    CHARACTER(LEN=*) :: FILE, STATUS
+    
+    IF ( par_rank.NE.0 ) RETURN
+    
+    IF ( ADJUSTL(FILE).EQ.'user_stats' ) THEN
+       OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS=TRIM(STATUS), IOSTAT=io_status) 
+       IF( io_status /= 0 ) OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='new', IOSTAT=io_status)
+       IF( io_status /= 0 ) CALL error_opening(file_name_user_stats)
+       CLOSE (UNIT_USER_STATS)
+    ELSE IF ( ADJUSTL(FILE).EQ.'log' ) THEN
+       OPEN  (UNIT=UNIT_LOG, FILE=file_name_log, FORM='formatted', STATUS=TRIM(STATUS), IOSTAT=io_status) 
+       IF( io_status /= 0 ) OPEN  (UNIT=UNIT_LOG, FILE=file_name_log, FORM='formatted', STATUS='new', IOSTAT=io_status)
+       IF( io_status /= 0 ) CALL error_opening(file_name_log)
+       CLOSE (UNIT_LOG)
+    ELSE
+       PRINT *, '------------------------------------------------'
+       PRINT *, 'WARNING: open_single_file: illegal FILE argument'
+       PRINT *, '------------------------------------------------'
+    END IF
+    
+  END SUBROUTINE open_single_file
+
+
+  !--------------------------------------------------------------------------------------------
+  ! Open file:
+  !   add "XXXX.pXXX.res" to the generic filename if open_file is NOT called
+  !   with a constant filename parameter, i.e. open_file('something', ...)
+  ! In parallel, each processors opens its own file.
+  ! If filename is constant, it is the same file for each processor.
+  ! form    - true for formatted output
+  ! append  - true is we want to append to file
+  SUBROUTINE open_file( filename, it, unit, form, append )
+    USE io_3D_vars
+    USe parallel
+    INTEGER, INTENT(IN), OPTIONAL :: it, unit
+    LOGICAL, INTENT(IN), OPTIONAL :: form, append 
+    CHARACTER (LEN=*), INTENT(IN) :: filename
+    
+    CHARACTER (LEN=LEN(filename)) :: FILE_OUT
+    INTEGER :: io_status
+
+    ! add "XXXX.res" if filename is not a constant parameter
+    CALL open_file_aux (filename, it, FILE_OUT)
+
+    IF( form ) THEN 
+       IF( append ) THEN
+          OPEN (UNIT, FILE=FILE_OUT, STATUS='UNKNOWN',FORM='FORMATTED',&
+               POSITION='append', ERR=1)
+       ELSE 
+          OPEN (UNIT, FILE=FILE_OUT, STATUS='UNKNOWN',FORM='FORMATTED', ERR=1)
+       END IF
+    ELSE
+       IF( append ) THEN
+          OPEN (UNIT, FILE=FILE_OUT, STATUS='UNKNOWN',FORM='UNFORMATTED',&
+               POSITION='append', ERR=1)
+       ELSE 
+          OPEN (UNIT, FILE=FILE_OUT, STATUS='UNKNOWN',FORM='UNFORMATTED', ERR=1)
+       END IF
+    END IF
+    RETURN
+
+1   WRITE (*,'("Cannot open the file: ",A)') FILE_OUT
+    WRITE (*,'("terminating ...")')
+    CALL parallel_finalize; STOP
+
+  END SUBROUTINE open_file
+
 
   !--------------------------------------------------------------------------------------------
   ! PUBLIC
@@ -62,8 +270,8 @@ CONTAINS
     
     PRINT *,' Error opening file : ', TRIM(fn)
     PRINT *,' (check if writable directory exist)'
-    CALL parallel_finalize
-    STOP 1
+    CALL parallel_finalize; STOP
+    
   END SUBROUTINE error_opening
   !--------------------------------------------------------------------------------------------
   ! PUBLIC
@@ -114,12 +322,6 @@ CONTAINS
 
 
     !------------------------
-    ! 01/31/2007 .res format
-    ! uncomment to use that format if you know what are you doing
-    ! this format is NOT the recommended one
-    ! CALL save_solution_aux_0( nlocal, ieq, scl, it_local, save_vort ); RETURN
-
-    !------------------------
     ! 02/01/2007 .res endian independent format
     ! this is the recommended format
     CALL save_solution_aux_1( nlocal, ieq, scl, it_local, save_vort, verb_level, name_tmp, name_len, do_exact )
@@ -166,7 +368,7 @@ CONTAINS
        res_file_out = TRIM(name)
     ELSE
        ! add "XXXX.res" to the generic filename file_cwlt (global)
-       CALL open_file_aux (file_cwlt, it_local, 1, 1, res_file_out)
+       CALL open_file_aux (file_cwlt, it_local, res_file_out)
     END IF
 
     
@@ -556,7 +758,7 @@ CONTAINS
     USE wlt_trns_mod
     USE wlt_trns_vars      ! TYPE_DB, indx_DB, xx
     USE io_3D_vars         ! IC_restart, IC_from_file
-    USE debug_vars         ! test_alloc
+    USE debug_vars         ! test_alloc, timers
     USE parallel           ! par_size
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
@@ -1542,22 +1744,22 @@ CONTAINS
          '  XMINzone, etc, Resolution is fized OUTSIDE the zone.')
     call input_real_vector ('coord_zone_max',xyzzone(2,:),dim,'default', &
          '  XMAXzone, etc, Resolution is fized OUTSIDE the zone.')
-
-    j_lev_init=MAX(j_lev_init,j_zn-1,j_mn_init)  
-
-	IF(ANY(xyzzone(1,:) > xyzlimits(1,:)) .OR. ANY(xyzzone(2,:) < xyzlimits(2,:)) ) THEN
-		WRITE(*,'(" ***************************************************************************")')
-		WRITE(*,'(" *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *")')
-		IF(3*j_mn <= j_mx) THEN
-		    WRITE(*,'(" *           j_mn = ",I2," is too low, restart the simulations with j_mn > ",I2,"  *")') &
-			         j_mn, INT(j_mx/3)
-		    WRITE(*,'(" ***************************************************************************")')
-            STOP
-	    ELSE
-		    WRITE(*,'(" ***************************************************************************")')
-        END IF
+    
+    j_lev_init=MAX(j_lev_init,j_zn-1,j_mn_init)
+    
+    IF(ANY(xyzzone(1,:) > xyzlimits(1,:)) .OR. ANY(xyzzone(2,:) < xyzlimits(2,:)) ) THEN
+       WRITE(*,'(" ***************************************************************************")')
+       WRITE(*,'(" *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *")')
+       IF(3*j_mn <= j_mx) THEN
+          WRITE(*,'(" *           j_mn = ",I2," is too low, restart the simulations with j_mn > ",I2,"  *")') &
+               j_mn, INT(j_mx/3)
+          WRITE(*,'(" ***************************************************************************")')
+          CALL parallel_finalize; STOP
+       ELSE
+          WRITE(*,'(" ***************************************************************************")')
+       END IF
     END IF
-
+         
     call input_integer_vector ('M_vector',mxyz,dim,'stop', &
          '  Mx, etc')
 
@@ -1939,16 +2141,14 @@ CONTAINS
     INTEGER   , INTENT (INOUT), DIMENSION(-1:1) :: ij_adj, adj_type
     LOGICAL, INTENT(IN), OPTIONAL :: VERB
     LOGICAL :: verb_
-    INTEGER ::  trnsf_type, &
-         nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low, &
-         nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high 
     
     
     ! set default verbouse level
     verb_ = .FALSE.
     IF (PRESENT(VERB)) verb_ = VERB
     
-    call stop_reader           ! clean reader's memory
+    ! clean reader's memory
+    call stop_reader
     
     IF (verb_) THEN
        PRINT*,'********************************************************************'
@@ -1958,23 +2158,9 @@ CONTAINS
     END IF
     
 
-    !**************** Predefine maximum assymetry allowed ***********************************
-    CALL set_max_assymetry   ! from wlt_vars module
+    ! Predefine maximum assymetry allowed (wlt_vars module)
+    CALL set_max_assymetry
     
-    nd_assym_high        = n_diff+1!MAX(0,n_diff)!0 !  Nd_assym_high                                     %
-    nd_assym_bnd_high    = n_diff+1!MAX(1,n_diff)!1 !  Nd_assym_bnd_high                                 %
-    nd2_assym_high       = n_diff+2!MAX(0,n_diff) !  Nd2_assym_high                                    %
-    nd2_assym_bnd_high   = n_diff+2!MAX(2,n_diff) !  Nd2_assym_bnd_high                                %
-    nd_assym_low         = 0!2*n_diff +3 !  Nd_assym_low                                      %
-    nd_assym_bnd_low     = 1!2*n_diff +3 !  Nd_assym_bnd_low                                  %
-    nd2_assym_low        = 0!2*n_diff +3 !  Nd2_assym_low                                     %
-    nd2_assym_bnd_low    = 2!2*n_diff +3 !  Nd2_assym_bnd_low                                 %
-    !**********************************************************************************
-
-    nd_assym =     (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
-    nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/) 
-    nd2_assym =    (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
-    nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/) 
 
     nbnd = 0
     ibnd=imp6(i_h_inp)
@@ -2017,6 +2203,12 @@ CONTAINS
     
     ! set eps to eps init to begin with
     eps = eps_init
+    
+    !check inputs
+    CALL check_inputs(scl_fltwt, eps_run,j_mn, j_mx )
+    
+    ! initially set iwrite to 0, will be reset is needed below
+    iwrite = 0
 
   END SUBROUTINE read_input_finalize
   !--************************************************************************
@@ -2232,60 +2424,25 @@ CONTAINS
 
 
   !--------------------------------------------------------------------------------------------
-  ! PUBLIC
-  ! form    - true for formatted output
-  ! append  - true is we want to append to file
-  SUBROUTINE open_file (filename, it, unit, isec, form, append)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: it, unit, isec
-    LOGICAL, INTENT (IN) :: form, append 
-    CHARACTER (LEN=*), INTENT (IN) :: filename
-    CHARACTER (LEN=LEN(filename)) :: FILE_OUT
-
-    CALL open_file_aux (filename, it, unit, isec, FILE_OUT)
-
-    IF( form ) THEN 
-       IF( append ) THEN
-          OPEN (UNIT, FILE=FILE_OUT, STATUS='UNKNOWN',FORM='FORMATTED',&
-               POSITION='append', ERR=1)
-       ELSE 
-          OPEN (UNIT, FILE=FILE_OUT, STATUS='UNKNOWN',FORM='FORMATTED', ERR=1)
-       END IF
-    ELSE
-       IF( append ) THEN
-          OPEN (UNIT, FILE=FILE_OUT, STATUS='UNKNOWN',FORM='UNFORMATTED',&
-               POSITION='append', ERR=1)
-       ELSE 
-          OPEN (UNIT, FILE=FILE_OUT, STATUS='UNKNOWN',FORM='UNFORMATTED', ERR=1)
-       END IF
-    END IF
-    RETURN
-
-1   WRITE (*,'("Cannot open the file: ",A)') FILE_OUT
-    WRITE (*,'("terminating ...")')
-    STOP 1
-  END SUBROUTINE open_file
-
-
-  !--------------------------------------------------------------------------------------------
   ! PRIVATE
-  ! check if filename had no blanks on the end,
-  ! add "XXXX.res" to the generic filename
-  SUBROUTINE open_file_aux (filename, it, unit, isec, file_out)
+  ! check if filename had no blanks at the end; add "XXXX.res" to the generic filename
+  ! (NOTE, LEN(filename).EQ.LEN(file_out), therefore if open_file called with a constant
+  ! parameter, i.e. open_file('something', ...), this subroutine does nothing
+  SUBROUTINE open_file_aux (filename, it, file_out)
     USE parallel
     CHARACTER (LEN=*), INTENT (IN) :: filename
-    INTEGER, INTENT (IN) :: it, unit, isec
+    INTEGER, INTENT (IN) :: it
     CHARACTER (LEN=LEN(filename)), INTENT (OUT) :: file_out
     CHARACTER (LEN=4) :: it_string
-
-    IF (isec == 1) THEN
-       write(it_string,'(I4.4)') it
+    
+    ! default behavior if called open_file('something', ...)
+    file_out = filename
+    
+    ! iteration addition for a .res file
+    WRITE(it_string,'(I4.4)') it
+    IF ( LEN_TRIM( TRIM(ADJUSTL(filename))//it_string//TRIM(par_rank_str)//'.res') &
+         .LE. LEN(filename) ) THEN
        file_out = TRIM(ADJUSTL(filename))//it_string//TRIM(par_rank_str)//'.res'
-!!$       CALL assign_string_to_string (file_out, TRIM(ADJUSTL(filename))//it_string//TRIM(par_rank_str)//'.res', &
-!!$            'generic file name')
-    ELSE IF(isec == 0) THEN
-       file_out = TRIM(ADJUSTL(filename))//'.res'
-!!$       CALL assign_string_to_string (file_out, TRIM(ADJUSTL(filename))//'.res', 'generic file name')
     END IF
 
   END SUBROUTINE open_file_aux
@@ -2325,144 +2482,6 @@ CONTAINS
     WRITE (*,*) ' '
   END SUBROUTINE serious_warning_message
 
-
-  !--------------------------------------------------------------------------------------------
-  ! PRIVATE
-  ! write .res file in a format as of 01/31/2007
-  !
-  ! do NOT edit, this is an obsolete format !
-  !
-  ! The recommended format is in save_solution_aux_1
-  !
-  SUBROUTINE  save_solution_aux_0( nlocal, ieq, scl, it_local, save_vort )
-    USE PRECISION
-    USE pde                ! n_var
-    USE field              ! u
-    USE wlt_vars           ! dim, j_lev, j_mx
-    USE wlt_trns_vars      ! TYPE_DB, indx_DB, xx
-    USE sizes              ! nwlt
-    USE misc_vars          ! datafile_formatted, file_cwlt
-    IMPLICIT NONE
-    INTEGER , INTENT (IN) :: nlocal, ieq, save_vort
-    REAL (pr), DIMENSION (1:n_var) , INTENT (IN) :: scl
-    INTEGER , INTENT (IN) :: it_local !current iteration
-
-    INTEGER :: idim, ie
-    INTEGER :: j, j_df, wlt_type, face_type
-
-    REAL, PARAMETER :: marge = 1e-3_pr
-    CHARACTER (LEN=hdr_buf_len) :: header !file header with ascii info
-
-
-    CALL open_file (file_cwlt, it_local, 1, 1,datafile_formatted,.FALSE.)
-
-    !make header
-    ! data starts with @ so header must not contain @ except as its 
-    ! last  character DG.
-    header = 'ENDIENNESS=ANY  '
-
-
-
-    IF(datafile_formatted) THEN !save as formatted file
-       header = header(1:INDEX(header,' '))//' FORMAT=FORMATTED VERSION=1 @'
-       WRITE (1,'(1(A))') header(1:INDEX(header,'@')+2)
-       WRITE (1,'(1(I8,1X))') dim
-       WRITE (1,'(1(I8,1X))') n_wlt_fmly ! 04/03/2006: Oleg's change 
-       WRITE (1,'(2(I8,1X))') n_prdct(0:n_wlt_fmly), n_updt(0:n_wlt_fmly), n_assym_prdct(0:n_wlt_fmly,0),&
-            n_assym_updt(0:n_wlt_fmly,0),n_assym_prdct_bnd(0:n_wlt_fmly,0),&
-            n_assym_updt_bnd(0:n_wlt_fmly,0), COUNT(n_var_save), save_vort
-
-       WRITE (1,'(3(I8,1X))') nxyz(1:3), mxyz(1:3), prd(1:3), grid(1:3)
-
-       WRITE (1,'(2(I8,1X))') j_mn, j_mx, j_lev, nlocal, it, iwrite,n_var, n_integrated, n_time_levels
-       WRITE (1,'(2(I8,1X))') t, dt
-       DO idim = 1,dim 
-          WRITE (1,'(10(E12.5,1X))') xx(0:nxyz(idim),idim)
-       END DO
-
-       DO j = 1, j_lev
-          DO wlt_type = MIN(j-1,1),2**dim-1
-             DO face_type = 0, 3**dim - 1
-                DO j_df = j, j_lev
-                   WRITE (1,'(I8)') indx_DB(j_df,wlt_type,face_type,j)%length
-                   IF( indx_DB(j_df,wlt_type,face_type,j)%length > 0 ) THEN
-                      WRITE (1,'(10(I8,1X))') indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%i
-                      WRITE (1,'(10(I8,1X))') indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%ixyz
-                   END IF
-                END DO
-             END DO
-          END DO
-       END DO
-
-       !save the scale array for this time step.
-       WRITE (1,'(10(E12.5,1X))') scl(1:n_var)
-       WRITE (1,'(2(I8,1X))') n_var_wlt_fmly(1:n_var)
-
-       ! save variables based on n_var_save_index
-       DO ie = 1,n_var
-
-          IF( n_var_save(ie) ) THEN
-             WRITE (1,u_variable_names_fmt) u_variable_names( ie )
-             WRITE (1,'(I8)') ie
-             WRITE (1,'(10(E12.5,1X))') u(1:nlocal, n_var_index(ie))
-          END IF
-       END DO
-
-
-       CLOSE (1)
-
-
-    ELSE !save unformated file
-       header = header(1:INDEX(header,' '))//' FORMAT=UNFORMATTED @'
-       PRINT *,'WRITING HEADER: ', header(1:INDEX(header,'@'))
-       WRITE (1) header(1:INDEX(header,'@'))
-       WRITE (1) dim,  n_wlt_fmly ! 04/03/2006: Oleg's change 
-       WRITE (1) n_prdct(0:n_wlt_fmly), n_updt(0:n_wlt_fmly), n_assym_prdct(0:n_wlt_fmly,0),&
-            n_assym_updt(0:n_wlt_fmly,0),n_assym_prdct_bnd(0:n_wlt_fmly,0),&
-            n_assym_updt_bnd(0:n_wlt_fmly,0), COUNT(n_var_save), save_vort, &
-            nxyz(1:dim), mxyz(1:dim),&
-            prd(1:dim), grid(1:dim),&
-            j_mn, j_mx, j_lev, nlocal, it, iwrite,&
-            n_var, n_integrated, n_time_levels
-       WRITE (1) t, dt
-       DO idim = 1,dim
-          WRITE (1) xx(0:nxyz(idim),idim) 
-       END DO
-
-       DO j = 1, j_lev
-          DO wlt_type = MIN(j-1,1),2**dim-1
-             DO face_type = 0, 3**dim - 1
-                DO j_df = j, j_lev
-                   WRITE (1) indx_DB(j_df,wlt_type,face_type,j)%length
-                   IF( indx_DB(j_df,wlt_type,face_type,j)%length > 0 ) THEN
-                      WRITE (1) indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%i
-                      WRITE (1) indx_DB(j_df,wlt_type,face_type,j)%p(1:indx_DB(j_df,wlt_type,face_type,j)%length)%ixyz
-                   END IF
-                END DO
-             END DO
-          END DO
-       END DO
-       !save the scale array for this time step.
-       WRITE (1) scl(1:n_var)
-       WRITE (1) n_var_wlt_fmly(1:n_var) ! 04/03/2006: Oleg's change
-       ! save variables based on n_var_save_index
-       DO ie = 1,n_var
-          IF( n_var_save(ie) ) THEN
-             WRITE(*,'("Saving variable: ", A ,"(ie=",i2.2,")")') TRIM(u_variable_names( ie )),ie
-             WRITE(*,'(" MINMAX(u_i) ", A, 2(es15.8,1X) )' ) u_variable_names(ie), &
-                  MINVAL(u(:,n_var_index(ie))),MAXVAL(u(:,n_var_index(ie)))
-
-             !DEBUG PRINT *,'MAXVAL = ', MAXVAL(u(1:nlocal, n_var_index(ie)))
-             WRITE (1) u_variable_names( ie ), ie ! 04/03/2006: Oleg's change - need this to recover the original ie and use scl(ie) or analogous variables
-             WRITE (1) u(1:nlocal, n_var_index(ie))
-          END IF
-       END DO
-
-
-       CLOSE (1)
-    END IF
-    !-----
-  END SUBROUTINE save_solution_aux_0
 
 
   !--------------------------------------------------------------------------------------------

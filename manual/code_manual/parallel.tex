@@ -6,8 +6,9 @@ Adaptive wavelet based code as well as res2vis visualization tool
 can be run on several processors using MPI library.
 Input/output ideology is the following: if we are using $N$ processors
 we expect to read single .inp file and, if necessary, $N$ .res files.
-The code running on $N$ processors will produce $N$ output files
-(.res, .log, .vtk, or others). An extension will be added to output files
+The code running on $N$ processors will normally produce $N$ output files
+(.res, .vtk, or others) and a single \_log or \_user\_stats file.
+An extension will be added to output files
 to indicate the processor number that file has been written by
 (p0, p1, p2, etc).
 

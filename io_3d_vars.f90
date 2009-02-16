@@ -26,7 +26,7 @@ MODULE io_3D_vars
   INTEGER   ,PARAMETER :: FILE_NUM_LEN = 4       ! number of digits in saves file #, (MATCH FMT above!)
   
   INTEGER, PARAMETER :: UNIT_USER_STATS = 11        ! ..._user_stats file
-  INTEGER, PARAMETER :: UNIT_LOG  = 12        ! ..._log file
+  INTEGER, PARAMETER :: UNIT_LOG  = 12              ! ..._log file
   CHARACTER (LEN=FLEN) :: file_name_user_stats
   CHARACTER (LEN=FLEN) :: file_name_log
 

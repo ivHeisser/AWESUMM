@@ -2636,8 +2636,8 @@ CONTAINS
 #endif
 
     
-    IF(INT(ID/10) /= 1 ) du = 0.0_pr
-    IF(MOD(ID,10) /= 1 ) d2u = 0.0_pr
+!!$    IF(INT(ID/10) /= 1 ) du = 0.0_pr
+!!$    IF(MOD(ID,10) /= 1 ) d2u = 0.0_pr
 
     wlt_fmly = MOD(meth,2) 
     trnsf_type = 0
@@ -2854,112 +2854,113 @@ CONTAINS
     REAL (pr), DIMENSION(dim) :: lxyz
     REAL (pr) :: shft(dim,0:1), dAh
 
-#ifdef TREE_NODE_POINTER_STYLE_C
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
-#elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
-#endif
-
-    INTEGER :: wlt_type, face_type, proc
-    INTEGER :: step, id
-    LOGICAL :: check, check_cube
-
-    ! change to dim loops in accordance to DB plus use DB, not i_c
-
-    dA = 0.0_pr
-    i_k = 0
-    lxyz(:) = xyzlimits(2,:)-xyzlimits(1,:)
-
-    DO case = 0, 2**dim-1 
-       ixyz_DB(:) = IBITS(case,ivec(:)-1,1)
-       DO idim = 1,dim
-          DO k = 0,1
-             k_arr(idim,k,case)=((-1)**ixyz_DB(idim)-(-1)**k)/2
-          END DO
-       END DO
-    END DO
-
-    DO proc = 0, par_size-1
-       DO j = 1, j_lev
-          DO wlt_type = MIN(j-1,1),2**dim-1
-             DO face_type = 0, 3**dim - 1
-                CALL DB_get_initial_type_level_node (proc, wlt_type, j, face_type, ii, c_pointer, loc_list)
-                IF(ii > 0) THEN
-                   
-                   DO WHILE (is_ok(c_pointer))
-#ifdef TREE_NODE_POINTER_STYLE_C
-                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
-                      CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i ) 
-#elif defined TREE_NODE_POINTER_STYLE_F
-                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
-                      i = c_pointer%ival( nvarI_nwlt )
-#endif
-                      
-                      !go through all the nodes on the grid
-                      DO case = 0,2**dim-1
-                         loop_j: DO jj = j_lev, j, -1
-                            step = 2**(j_mx-jj)
-                            DO idim=1,dim !local cube of size step
-                               i_k(idim,:)=ixyz_DB(idim)+step*k_arr(idim,:,case)
-                            END DO
-                            shft = 0.0_pr
-                            check = .TRUE.
-                            DO idim = 1,dim
-                               IF(prd_DB(idim) == 1 .AND. i_k(idim,0) < 0) shft(idim,0)=lxyz(idim)
-                               IF(prd_DB(idim) == 1 .AND. i_k(idim,1) > nxyz_DB(idim)-prd_DB(idim)) shft(idim,1)=prd_DB(idim)*lxyz(idim)
-                               i_k(idim,:) = (1-prd_DB(idim))*i_k(idim,:)+prd_DB(idim)*MOD(i_k(idim,:)+9*nxyz_DB(idim),nxyz_DB(idim))
-                               check = (check .AND. (.NOT.( ANY(i_k(idim,:) > nxyz_DB(idim) - prd_DB(idim)) .OR. ANY(i_k(idim,:) < 0) ) ) )
-                            END DO
-                            IF(check) THEN
-                               check_cube = .TRUE.
-                               !checks if all vertices of the cube exists on the grid with node position types <= pos_h
-                               DO case1 = 0, 2**dim-1
-                                  ixyz_wlt_DB(:) = IBITS(case1,ivec(:)-1,1)
-                                  DO idim=1,dim !local cube of size step
-                                     ixyz1_DB(idim)=i_k(idim,ixyz_wlt_DB(idim))
-                                  END DO
-                                  CALL DB_test_node(ixyz1_DB(:),j_mx,c_pointer1)
-                                  
-#ifdef TREE_NODE_POINTER_STYLE_C
-                                  IF( c_pointer1 == 0 )  THEN                ! integer C/C++ pointer
-#elif defined TREE_NODE_POINTER_STYLE_F
-                                  IF( .NOT.ASSOCIATED(c_pointer1) ) THEN ! Fortran's native pointer
-#endif                      
-                                     check_cube = .FALSE.
-                                  ELSE
-                                     CALL DB_get_id_by_pointer ( c_pointer1, id )
-                                     IF(IBITS(id,pos_sig,pos_h-pos_sig+1) == 0 ) check_cube = .FALSE.
-                                  END IF
-                                  
-                               END DO
-                               IF(check_cube) THEN
-                                  dAh=1.0_pr
-                                  DO idim=1,dim
-                                     dAh=dAh*( xx_DB(i_k(idim,1),idim)-xx_DB(i_k(idim,0),idim)+shft(idim,0)+shft(idim,1) )
-                                  END DO
-                                  dA(i) = dA(i) + dAh/2.0_pr**dim
-                                  EXIT loop_j
-                               END IF
-                            END IF
-                         END DO loop_j
-                      END DO
-                      
-#ifdef TREE_NODE_POINTER_STYLE_C
-                      CALL DB_get_next_type_level_node (proc, wlt_type, j, face_type, c_pointer, c_pointer1, loc_list)
-                      c_pointer = c_pointer1
-#elif defined TREE_NODE_POINTER_STYLE_F
-                      CALL DB_get_next_type_level_node (c_pointer)
-#endif
-                   END DO
-                   
-                END IF
-             END DO
-          END DO
-       END DO
-    END DO
-
-    PRINT *, 'WEIGHTS_DB: area=',SUM(dA)
-!!$  PAUSE
+    STOP 'in weights_DB'
+!!$#ifdef TREE_NODE_POINTER_STYLE_C
+!!$    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
+!!$#elif defined TREE_NODE_POINTER_STYLE_F
+!!$    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
+!!$#endif
+!!$
+!!$    INTEGER :: wlt_type, face_type, proc
+!!$    INTEGER :: step, id
+!!$    LOGICAL :: check, check_cube
+!!$
+!!$    ! change to dim loops in accordance to DB plus use DB, not i_c
+!!$
+!!$    dA = 0.0_pr
+!!$    i_k = 0
+!!$    lxyz(:) = xyzlimits(2,:)-xyzlimits(1,:)
+!!$
+!!$    DO case = 0, 2**dim-1 
+!!$       ixyz_DB(:) = IBITS(case,ivec(:)-1,1)
+!!$       DO idim = 1,dim
+!!$          DO k = 0,1
+!!$             k_arr(idim,k,case)=((-1)**ixyz_DB(idim)-(-1)**k)/2
+!!$          END DO
+!!$       END DO
+!!$    END DO
+!!$
+!!$    DO proc = 0, par_size-1
+!!$       DO j = 1, j_lev
+!!$          DO wlt_type = MIN(j-1,1),2**dim-1
+!!$             DO face_type = 0, 3**dim - 1
+!!$                CALL DB_get_initial_type_level_node (proc, wlt_type, j, face_type, ii, c_pointer, loc_list)
+!!$                IF(ii > 0) THEN
+!!$                   
+!!$                   DO WHILE (is_ok(c_pointer))
+!!$#ifdef TREE_NODE_POINTER_STYLE_C
+!!$                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
+!!$                      CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i ) 
+!!$#elif defined TREE_NODE_POINTER_STYLE_F
+!!$                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
+!!$                      i = c_pointer%ival( nvarI_nwlt )
+!!$#endif
+!!$                      
+!!$                      !go through all the nodes on the grid
+!!$                      DO case = 0,2**dim-1
+!!$                         loop_j: DO jj = j_lev, j, -1
+!!$                            step = 2**(j_mx-jj)
+!!$                            DO idim=1,dim !local cube of size step
+!!$                               i_k(idim,:)=ixyz_DB(idim)+step*k_arr(idim,:,case)
+!!$                            END DO
+!!$                            shft = 0.0_pr
+!!$                            check = .TRUE.
+!!$                            DO idim = 1,dim
+!!$                               IF(prd_DB(idim) == 1 .AND. i_k(idim,0) < 0) shft(idim,0)=lxyz(idim)
+!!$                               IF(prd_DB(idim) == 1 .AND. i_k(idim,1) > nxyz_DB(idim)-prd_DB(idim)) shft(idim,1)=prd_DB(idim)*lxyz(idim)
+!!$                               i_k(idim,:) = (1-prd_DB(idim))*i_k(idim,:)+prd_DB(idim)*MOD(i_k(idim,:)+9*nxyz_DB(idim),nxyz_DB(idim))
+!!$                               check = (check .AND. (.NOT.( ANY(i_k(idim,:) > nxyz_DB(idim) - prd_DB(idim)) .OR. ANY(i_k(idim,:) < 0) ) ) )
+!!$                            END DO
+!!$                            IF(check) THEN
+!!$                               check_cube = .TRUE.
+!!$                               !checks if all vertices of the cube exists on the grid with node position types <= pos_h
+!!$                               DO case1 = 0, 2**dim-1
+!!$                                  ixyz_wlt_DB(:) = IBITS(case1,ivec(:)-1,1)
+!!$                                  DO idim=1,dim !local cube of size step
+!!$                                     ixyz1_DB(idim)=i_k(idim,ixyz_wlt_DB(idim))
+!!$                                  END DO
+!!$                                  CALL DB_test_node(ixyz1_DB(:),j_mx,c_pointer1)
+!!$                                  
+!!$#ifdef TREE_NODE_POINTER_STYLE_C
+!!$                                  IF( c_pointer1 == 0 )  THEN                ! integer C/C++ pointer
+!!$#elif defined TREE_NODE_POINTER_STYLE_F
+!!$                                  IF( .NOT.ASSOCIATED(c_pointer1) ) THEN ! Fortran's native pointer
+!!$#endif                      
+!!$                                     check_cube = .FALSE.
+!!$                                  ELSE
+!!$                                     CALL DB_get_id_by_pointer ( c_pointer1, id )
+!!$                                     IF(IBITS(id,pos_sig,pos_h-pos_sig+1) == 0 ) check_cube = .FALSE.
+!!$                                  END IF
+!!$                                  
+!!$                               END DO
+!!$                               IF(check_cube) THEN
+!!$                                  dAh=1.0_pr
+!!$                                  DO idim=1,dim
+!!$                                     dAh=dAh*( xx_DB(i_k(idim,1),idim)-xx_DB(i_k(idim,0),idim)+shft(idim,0)+shft(idim,1) )
+!!$                                  END DO
+!!$                                  dA(i) = dA(i) + dAh/2.0_pr**dim
+!!$                                  EXIT loop_j
+!!$                               END IF
+!!$                            END IF
+!!$                         END DO loop_j
+!!$                      END DO
+!!$                      
+!!$#ifdef TREE_NODE_POINTER_STYLE_C
+!!$                      CALL DB_get_next_type_level_node (proc, wlt_type, j, face_type, c_pointer, c_pointer1, loc_list)
+!!$                      c_pointer = c_pointer1
+!!$#elif defined TREE_NODE_POINTER_STYLE_F
+!!$                      CALL DB_get_next_type_level_node (c_pointer)
+!!$#endif
+!!$                   END DO
+!!$                   
+!!$                END IF
+!!$             END DO
+!!$          END DO
+!!$       END DO
+!!$    END DO
+!!$
+!!$    PRINT *, 'WEIGHTS_DB: area=',SUM(dA)
+!!$    !PAUSE
 
   END SUBROUTINE weights_DB
 
@@ -3719,7 +3720,7 @@ CONTAINS
        t_max(i) = mxyz(i)*2**(j_tree_root-1) - prd(i)
        iveclocal(i) = i-1
     END DO
-!!$    PRINT *, 'i_pt=',i_pt,'iveclocal=',iveclocal
+    !!PRINT *, 'i_pt=',i_pt,'iveclocal=',iveclocal
     
     ! pass through the processor trees and mark ones to receive
     ALLOCATE( tmp(1:SIZE(par_proc_tree)) )
@@ -3738,7 +3739,7 @@ CONTAINS
           END DO
        END IF
     END DO
-!!$    PRINT *,'tmp=',tmp, 'SUM(tmp)=', SUM(tmp)
+    !!PRINT *,'tmp=',tmp, 'SUM(tmp)=', SUM(tmp)
     
     ! SUM (tmp) gives maximum possible number of trees to receive
     ALLOCATE( tree_to_recv(1:2*SUM(tmp)) )
@@ -3766,7 +3767,7 @@ CONTAINS
           END DO
        END IF
     END DO
-!!$    PRINT *,'tree_to_recv=',tree_to_recv,'tn=',tn
+    !!PRINT *,'tree_to_recv=',tree_to_recv,'tn=',tn
 
     ! --- WARNING ---
     ! we may want to sort tree_to_recv() directions

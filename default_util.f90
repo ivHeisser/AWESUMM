@@ -24,6 +24,7 @@ CONTAINS
     USE util_vars
     USE pde
     USE user_case
+    USE debug_vars ! timers
     USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
@@ -34,10 +35,14 @@ CONTAINS
     REAL (pr), DIMENSION (1:ieq), INTENT (INOUT) :: scl
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
     REAL (pr) :: floor, tmp
-    INTEGER :: ie, ie_index, nwlt_tmp
+    INTEGER :: ie, ie_index, itmp
     REAL (pr) ,save, ALLOCATABLE, DIMENSION (:) :: scl_old
     LOGICAL  ,save :: startup_init = .TRUE.
     LOGICAL :: use_default = .TRUE.
+
+
+    CALL timer_start(6)
+    
 
     !
     ! ALLOCATE scl_old if it was not done previously in user_scales
@@ -47,6 +52,12 @@ CONTAINS
        scl_old = 0.0_pr
     END IF
 
+    
+    !
+    ! NOTE: For a parallel run, synchronize scl(:) across the processors in user_scales.
+    !       Use the subroutine scales of default_util.f90 as an example,
+    !       subroutine parallel_global_sum of parallel.f90 may be helpful.
+    !       Already synchronized: sumdA_global
     CALL user_scales( flag, use_default, u_loc, nwlt_loc, ieq, l_n_var_adapt , l_n_var_adapt_index, &
          scl, scl_fltwt)
 
@@ -59,27 +70,23 @@ CONTAINS
        DO ie=1,ieq
           IF(l_n_var_adapt(ie)) THEN
              ie_index = l_n_var_adapt_index(ie)
-             IF( Scale_Meth == 1 ) THEN ! Use Linf scale
-                scl(ie)= MAXVAL ( ABS( u_loc(1:nwlt_loc,ie_index) ) )
-#ifdef MULTIPROC
-                CALL parallel_global_sum (REALMAXVAL=scl(ie))
-#endif
-             ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
-                !scl(ie)= SQRT ( SUM( (u_loc(1:nwlt_loc,ie_index)**2) )/nwlt_loc  )
-                scl(ie)= SUM( (u_loc(1:nwlt_loc,ie_index)**2) )
-                nwlt_tmp = nwlt_loc
-#ifdef MULTIPROC
-                CALL parallel_global_sum (REAL=scl(ie))
-                CALL parallel_global_sum (INTEGER=nwlt_tmp)
-#endif
-                scl(ie)= SQRT ( scl(ie)/nwlt_tmp )
-             ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
 
-                scl(ie)= SUM( (u_loc(1:nwlt_loc,ie_index)**2)*dA )
-#ifdef MULTIPROC
-                CALL parallel_global_sum (REAL=scl(ie))
-#endif
+             IF( Scale_Meth == 1 ) THEN ! Use Linf scale                
+                scl(ie) = MAXVAL ( ABS( u_loc(1:nwlt_loc,ie_index) ) )
+                CALL parallel_global_sum( REALMAXVAL=scl(ie) )
+                
+             ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
+                scl(ie) = SUM( (u_loc(1:nwlt_loc,ie_index)**2) )
+                itmp = nwlt_loc
+                CALL parallel_global_sum( REAL=scl(ie) )
+                CALL parallel_global_sum( INTEGER=itmp )
+                scl(ie)= SQRT ( scl(ie)/itmp )
+
+             ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
+                scl(ie) = SUM( (u_loc(1:nwlt_loc,ie_index)**2)*dA )
+                CALL parallel_global_sum( REAL=scl(ie) )
                 scl(ie) = SQRT ( scl(ie)/sumdA_global )
+
              ELSE
                 IF (par_rank.EQ.0) THEN
                    PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
@@ -113,6 +120,10 @@ CONTAINS
     END IF ! IF( use_default ) 
     
     scl_global(1:n_var) = scl  !copies to global scl array (module PDE) that can be used from other subrouthines 
+
+
+    CALL timer_stop(6)
+
 
   END SUBROUTINE scales
 
@@ -150,9 +161,8 @@ CONTAINS
        END DO
     END IF ! IF( use_default )
 
-#ifdef MULTIPROC
+    ! synchronize accross the processors
     CALL parallel_global_sum( REALMAXVAL=cfl_out )
-#endif
 
   END SUBROUTINE cal_cfl
 
@@ -165,6 +175,7 @@ CONTAINS
     USE pde
     USE sizes
     USE user_case
+    USE util_vars
     USE io_3D
     USE misc_vars
     USE parallel
@@ -186,8 +197,8 @@ CONTAINS
        
        ! Log error results on zero processor only
        IF (par_rank.EQ.0) THEN
-          CALL open_file('results/'//TRIM(file_gen)//'err.exact.soln', it, 13, 1, .TRUE., .TRUE.)
-          CALL open_file('results/'//TRIM(file_gen)//'err.exact.soln_HighPrec', it, 14, 1, .TRUE., .TRUE.)
+          CALL open_file('results/'//TRIM(file_gen)//'err.exact.soln', it, 13, .TRUE., .TRUE.)
+          CALL open_file('results/'//TRIM(file_gen)//'err.exact.soln_HighPrec', it, 14, .TRUE., .TRUE.)
        END IF
        
        IF( start.AND.par_rank.EQ.0 ) THEN

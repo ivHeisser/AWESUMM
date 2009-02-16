@@ -108,7 +108,9 @@ CONTAINS
   ! Predefine maximum assymetry allowed
   ! Used in (1) IC_file reading, (2) in init_DB while transforming to a different n_updt
   SUBROUTINE set_max_assymetry
-    INTEGER :: trnsf_type
+    INTEGER :: trnsf_type, &
+         nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low, &
+         nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high 
     
     DO trnsf_type = 0, n_trnsf_type !0 - regular, 1 - inernal
        n_assym_prdct(:,trnsf_type)     = MAX(2*n_prdct,n_prdct)!0 !  N_assym_prdct for regualr wavelet transform       %
@@ -117,5 +119,20 @@ CONTAINS
        n_assym_updt_bnd(:,trnsf_type)  = 0!MAX(0*n_updt, n_updt)!1 !  N_assym_updt_bnd for regualr wavelet transform    %
     END DO
     
+    nd_assym_high        = n_diff+1!MAX(0,n_diff)!0 !  Nd_assym_high                                     %
+    nd_assym_bnd_high    = n_diff+1!MAX(1,n_diff)!1 !  Nd_assym_bnd_high                                 %
+    nd2_assym_high       = n_diff+2!MAX(0,n_diff) !  Nd2_assym_high                                    %
+    nd2_assym_bnd_high   = n_diff+2!MAX(2,n_diff) !  Nd2_assym_bnd_high                                %
+    nd_assym_low         = 0!2*n_diff +3 !  Nd_assym_low                                      %
+    nd_assym_bnd_low     = 1!2*n_diff +3 !  Nd_assym_bnd_low                                  %
+    nd2_assym_low        = 0!2*n_diff +3 !  Nd2_assym_low                                     %
+    nd2_assym_bnd_low    = 2!2*n_diff +3 !  Nd2_assym_bnd_low                                 %
+    
+    nd_assym =     (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
+    nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/) 
+    nd2_assym =    (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
+    nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/)
+    
   END SUBROUTINE set_max_assymetry
+  
 END MODULE wlt_vars

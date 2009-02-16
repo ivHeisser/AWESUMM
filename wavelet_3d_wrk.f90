@@ -444,20 +444,27 @@ CONTAINS
                i, MINVAL(u(:,i)),MAXVAL(u(:,i)) !debug 
        END DO
     END IF
-
+    IF( debug_c_diff_fast>=3) THEN
+       DO i=1,nlocal
+          WRITE (*,'("iwlt=",I3,", u=",G20.12,", du=",2G20.12)') i,u(i,1), du(1,i,:)
+       END DO
+       PAUSE 'before wlt_diff_DB'
+    END IF
+    
+    
     DO i = mn_var, mx_var
        CALL c_diff_fast_wrk(i, u, du , d2u, j_in, nlocal, ie, meth, id)
     END DO
-
+    
+    
     IF( debug_c_diff_fast>=1) THEN
        PRINT *,'c_diff_fast()' !debug
        DO i = 1,mx_var-mn_var+1
           DO idim = 1,dim
              WRITE(*,'( "minmax du(",i2.2,":,",i2.2,") ", 2(G20.12,1X) )') &
-                     i,idim,MINVAL(du(i,:,idim)),MAXVAL(du(i,:,idim)) !debug 
+                  i,idim,MINVAL(du(i,:,idim)),MAXVAL(du(i,:,idim)) !debug 
           ENDDO
        END DO
-
        IF(MOD(id,10) == 1 ) THEN ! du2 was calculated, so print it out also
           DO i = 1,mx_var-mn_var+1
              DO idim = 1,dim
@@ -465,10 +472,15 @@ CONTAINS
                      i,idim,MINVAL(d2u(i,:,idim)),MAXVAL(d2u(i,:,idim)) !debug 
              ENDDO
           END DO
-
        END IF
-       !PAUSE 'in c_diff_fast'
     END IF
+    IF( debug_c_diff_fast>=3) THEN
+       DO i=1,nlocal
+          WRITE (*,'("iwlt=",I3,", u=",G20.12,", du=",2G20.12)') i,u(i,1), du(1,i,:)
+       END DO
+       PAUSE 'after wlt_diff_DB'
+    END IF
+
 
   END SUBROUTINE c_diff_fast
 
@@ -4412,6 +4424,7 @@ CONTAINS
     USE pde
     USE sizes
     USE field
+    USE debug_vars
     IMPLICIT NONE
     INTEGER , INTENT (IN)     :: j_mn, j_mx
     LOGICAL , INTENT (INOUT) :: new_grid
@@ -4429,7 +4442,11 @@ CONTAINS
     !***********************************************************
     !* Start grid adaptation criteria
     !***********************************************************
-
+    
+    
+    CALL timer_start(8)
+    
+    
     IF ( BTEST(debug_level,2) ) THEN
        PRINT *, ' '
        PRINT *, 'ADAPT_GRID: j_lev=',j_lev,'j_lev_a=',j_lev_a,'j_lev_old=',j_lev_old
@@ -4675,7 +4692,7 @@ CONTAINS
     IF( BTEST(debug_level,2) ) THEN
        PRINT *, 'before transform: j_lev=',j_lev,'j_lev_a=',j_lev_a,'mask', mask
        DO ie=1,n_var
-          WRITE (*,'("MAXVAL(ABS(u_in(:,",I2,")))=",E17.10)') ie, MAXVAL(ABS(u_old(:,ie)))
+          WRITE (*,'("MINMAX(u_in(:,",I2,"))=",2E22.15)') ie, MINVAL(u_old(:,ie)), MAXVAL(u_old(:,ie))
        END DO
     END IF
     
@@ -4689,7 +4706,7 @@ CONTAINS
 !!$    END IF
 !!$    PAUSE
        DO ie=1,n_var
-          WRITE (*,'("MAXVAL(ABS(u_out(:,",I2,")))=",E17.10)') ie, MAXVAL(ABS(u(:,ie)))
+          WRITE (*,'("MINMAX(u_out(:,",I2,"))=",2E22.15)') ie, MINVAL(u(:,ie)), MAXVAL(u(:,ie))
        END DO
     END IF
     
@@ -4710,10 +4727,17 @@ CONTAINS
        WRITE (*,'(" ")')
     END IF
     
+    ! parallel artifact
+    nwlt_global = nwlt
+
     IF( BTEST(debug_level,0) ) &            ! set used in main global variable nwlt_p_ghost:
          nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
-
-         nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
+    
+    nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
+    
+    
+    CALL timer_stop(8)
+    
     
   END SUBROUTINE adapt_grid
 
@@ -4892,7 +4916,7 @@ CONTAINS
           IF( BTEST(debug_level,2) ) THEN
              PRINT *, 'before transform: j_lev=',j_lev,'j_lev_a=',j_lev_a,'mask', mask
              DO ie=1,n_var
-                WRITE (*,'("MAXVAL(ABS(u_in(:,",I2,")))=",E22.15)') ie, MAXVAL(ABS(u_old(:,ie)))
+                WRITE (*,'("MINMAX(u_in(:,",I2,"))=",2E22.15)') ie, MINVAL(u_old(:,ie)), MAXVAL(u_old(:,ie))
              END DO
           END IF
           
@@ -4906,8 +4930,7 @@ CONTAINS
 !!$    END IF
 !!$    PAUSE
              DO ie=1,n_var
-                WRITE (*,'("MAXVAL(ABS(u_out(:,",I2,")))=",E22.15)') ie, MAXVAL(ABS(u(:,ie)))
-                WRITE (*,'("MINVAL(ABS(u_out(:,",I2,")))=",E22.15)') ie, MINVAL(ABS(u(:,ie)))
+                WRITE (*,'("MINMAX(u_out(:,",I2,"))=",2E22.15)') ie, MINVAL(u(:,ie)), MAXVAL(u(:,ie))
              END DO
           END IF
 

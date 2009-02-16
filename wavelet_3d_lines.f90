@@ -2944,6 +2944,7 @@ END SUBROUTINE  db_reconstr_check
 !***********************************************************
 SUBROUTINE adapt_grid( flag , leps , j_lev_old, j_out, j_mn, j_mx, nxyz_out, ij_adj,&
      adj_type, scl,new_grid )
+  USE debug_vars
   IMPLICIT NONE
   INTEGER , INTENT (IN)     :: flag , j_mn, j_mx
   LOGICAL , INTENT (INOUT) :: new_grid
@@ -2965,7 +2966,11 @@ SUBROUTINE adapt_grid( flag , leps , j_lev_old, j_out, j_mn, j_mx, nxyz_out, ij_
     IAM_OMP = 0       ! default no OMP
 	N_Threads_OMP = 1 ! default no OMP
 !!!!!!!!!
-
+        
+        
+        CALL timer_start(8)
+        
+        
   IF( flag_timing ) THEN
      CALL CPU_TIME (t2)
   END IF
@@ -3183,9 +3188,11 @@ SUBROUTINE adapt_grid( flag , leps , j_lev_old, j_out, j_mn, j_mx, nxyz_out, ij_
      CALL CPU_TIME (t1)
      WRITE (6,'("CPU TIME (end adapt grid) = ", es12.5)') t1 - t2
   END IF
-
-
-
+  
+  
+  CALL timer_stop(8)
+  
+  
 END SUBROUTINE adapt_grid
 
 !
