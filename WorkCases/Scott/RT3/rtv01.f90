@@ -531,9 +531,7 @@ CONTAINS
         IF (hydropic) THEN   !Above was to get initial p
            IF (hydroln .OR. findpwall) THEN
               Ptop=MINVAL(u(:,nprs))
-#ifdef MULTIPROC
-              CALL parallel_global_sum (REALMINVAL=Ptop)
-#endif
+!              CALL parallel_global_sum (REALMINVAL=Ptop)
               Ptop=Ptop*DEXP( pureg1/pureR1/Tconst/Fr**2 * 2.0*Amp/nold )
               u(:,nprs)=DLOG(u(:,nprs))
               IF (ALLOCATED(myYtmp)) DEALLOCATE(myYtmp)
@@ -908,13 +906,24 @@ CONTAINS
      END DO 
   END IF
 
-u(:,nden)=1.0_pr
-u(:,nspc(1):nspc(Nspec-1))=1.0_pr
-u(:,nvel(1):nvel(dim))=0.0_pr
-u(:,neng) = (cp_in(1)-1.0/MW_in(1))*(1.0_pr+0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))
-u(:,nprs) = (1.0_pr+0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
-!u(:,neng) = (cp_in(1)-1.0/MW_in(1))*(1.0_pr-0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))
-!u(:,nprs) = (1.0_pr-0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
+!! u(:,nden)=1.0_pr
+!! u(:,nspc(1):nspc(Nspec-1))=0.0_pr
+!! u(:,nvel(1):nvel(dim))=0.0_pr
+!! u(:,neng) = cp_in(2)-1.0/MW_in(2)
+!! u(:,nprs) = 1.0_pr/MW_in(2)
+!! u(:,neng) = (cp_in(2)-1.0/MW_in(2))*(1.0_pr+0.01_pr*DEXP(-(x(:,1)/icerfdelta)**2))
+!! u(:,nprs) = (1.0_pr+0.01_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(2)
+!! !u(:,neng) = (cp_in(1)-1.0/MW_in(1))*(1.0_pr-0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))
+!! !u(:,nprs) = (1.0_pr-0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
+
+!u(:,nspc(1):nspc(Nspec-1)) = 0.0_pr
+!u(:,nprs) = 0.01_pr*DEXP(-(x(:,1)/icerfdelta)**2)  !r(x,0)
+!u(:,nden) = 1.0_pr + u(:,nprs)/gamm(2)  !rho=1+r/gamm
+!!u(:,nvel(1)) = u(:,nden)/SQRT(gamm(2))*u(:,nprs)  !rho*u=rho*c/gamma*r
+!u(:,nvel(1)) = 0.0_pr  !rho*u=rho*c/gamma*r
+!u(:,nvel(2):nvel(dim)) = 0.0_pr
+!u(:,nprs) = 1.0_pr+u(:,nprs)  !p=1+r
+!u(:,neng) = 0.5_pr*u(:,nvel(1))**2/u(:,nden)+u(:,nprs)/(gamm(2)-1.0_pr)
 
   WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
 
@@ -2223,7 +2232,1248 @@ u(:,nprs) = (1.0_pr+0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
     END DO
   END SUBROUTINE user_algebraic_BC_rhs
 
-  SUBROUTINE user_evolutionary_BC_rhs (myrhs_loc, myu_loc, myne_loc, mynloc, myjl, mymeth)
+  SUBROUTINE user_evolutionary_LODI_BC_rhs (myrhs_loc, myu_loc, myne_loc, mynloc, myjl, mymeth)
+    !--Sets rhs for boundary conditions
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: myne_loc, mynloc, myjl, mymeth
+    REAL (pr), DIMENSION (mynloc*myne_loc), INTENT (INOUT) :: myrhs_loc
+    REAL (pr), DIMENSION (mynloc,myne_loc), INTENT (IN) :: myu_loc
+
+    INTEGER :: ie, i, ii, shift, jj
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+
+    REAL (pr), DIMENSION (:),     ALLOCATABLE :: temprhs_loc
+    REAL (pr), DIMENSION (:,:),   ALLOCATABLE :: pres
+    REAL (pr), DIMENSION (:,:,:), ALLOCATABLE :: dmyu_loc, d2myu_loc
+    REAL (pr), DIMENSION (:,:),   ALLOCATABLE :: charI,charX
+    REAL (pr) :: cp, R, curY
+    INTEGER :: l, nstp, locnvar
+
+    locnvar=dim+Nspec+1    
+
+    IF (ALLOCATED(temprhs_loc)) DEALLOCATE(temprhs_loc)
+    ALLOCATE(temprhs_loc(myne_loc*mynloc))
+    CALL internal_rhs(temprhs_loc,myu_loc,1)
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, myjl, nloc, iloc)
+          IF(nloc > 0 ) THEN
+             IF (ABS(face(1)) == 1) THEN
+                DO jj=1,myne_loc
+                   myrhs_loc((jj-1)*mynloc+iloc(1:nloc)) = temprhs_loc((jj-1)*mynloc+iloc(1:nloc))  !from internal_rhs
+                END DO
+             END IF
+          END IF
+       END IF
+    END DO
+    IF (ALLOCATED(temprhs_loc)) DEALLOCATE(temprhs_loc) 
+
+    IF (ALLOCATED(pres)) DEALLOCATE(pres) 
+    IF (ALLOCATED(dmyu_loc)) DEALLOCATE(dmyu_loc) 
+    IF (ALLOCATED(d2myu_loc)) DEALLOCATE(d2myu_loc) 
+    ALLOCATE(pres(mynloc,locnvar),dmyu_loc(locnvar,mynloc,dim),d2myu_loc(locnvar,mynloc,dim))
+
+    DO nstp=1,mynloc
+       curY=1.0_pr-SUM(myu_loc(nstp,nspc(1):nspc(Nspec-1)))/myu_loc(nstp,nden) !Y_Nspec
+       cp = curY*cp_in(Nspec)
+       R = curY/MW_in(Nspec)
+       DO l=1,Nspec-1
+          cp = cp + myu_loc(nstp,nspc(l))/myu_loc(nstp,nden)*cp_in(l)  !cp
+          R  = R  + myu_loc(nstp,nspc(l))/myu_loc(nstp,nden)/MW_in(l)  !R
+       END DO
+       pres(nstp,1) = (myu_loc(nstp,neng)-0.5_pr*SUM(myu_loc(nstp,nvel(1):nvel(dim))**2)/myu_loc(nstp,nden))/(cp/R-1.0_pr)  !1: pressure
+    END DO
+    DO i=1,dim
+       pres(:,1+i) = myu_loc(:,nvel(i))/myu_loc(:,nden)  !2--dim+1: u,v(,w)
+    END DO
+    DO i=1,Nspec-1
+       pres(:,dim+1+i) = myu_loc(:,nspc(i))/myu_loc(:,nden)  !dim+2--dim+Nspec: Y_l
+    END DO 
+    pres(:,locnvar) = myu_loc(:,nden) !dim+Nspec+1: rho
+
+    CALL c_diff_fast(pres(:,1:locnvar), dmyu_loc(1:locnvar,:,:), d2myu_loc(1:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar, 1, locnvar) 
+
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, myjl, nloc, iloc)
+          IF(nloc > 0 ) THEN
+             IF (ABS(face(1)) == 1) THEN
+                IF (ALLOCATED(charI)) DEALLOCATE(charI)
+                IF (ALLOCATED(charX)) DEALLOCATE(charX)
+                ALLOCATE(charI(nloc,locnvar),charX(nloc,locnvar))
+
+                d2myu_loc(1,iloc(1:nloc),1) = 1.0_pr-SUM(myu_loc(iloc(1:nloc),nspc(1):nspc(Nspec-1)))/myu_loc(iloc(1:nloc),nden) !Y_Nspec
+                d2myu_loc(2,iloc(1:nloc),1) = d2myu_loc(1,iloc(1:nloc),1)*cp_in(Nspec)  !cp_Nspec
+                d2myu_loc(2,iloc(1:nloc),2) = d2myu_loc(1,iloc(1:nloc),1)/MW_in(Nspec)  !R_Nspec
+                DO l=1,Nspec-1
+                   d2myu_loc(2,iloc(1:nloc),1)  = d2myu_loc(2,iloc(1:nloc),1)  + myu_loc(iloc(1:nloc),nspc(l))/myu_loc(iloc(1:nloc),nden)*cp_in(l)  !cp
+                   d2myu_loc(2,iloc(1:nloc),2)  = d2myu_loc(2,iloc(1:nloc),2)  + myu_loc(iloc(1:nloc),nspc(l))/myu_loc(iloc(1:nloc),nden)/MW_in(l)  !R
+                END DO
+                d2myu_loc(1,iloc(1:nloc),1) = d2myu_loc(2,iloc(1:nloc),1)/(d2myu_loc(2,iloc(1:nloc),1)-d2myu_loc(2,iloc(1:nloc),2))  !gamma=cp/(cp-R)
+                d2myu_loc(1,iloc(1:nloc),2) = SQRT(d2myu_loc(1,iloc(1:nloc),1)*pres(iloc(1:nloc),1)/myu_loc(iloc(1:nloc),nden))  !c=SQRT(gamma*P/rho)
+
+                charI(1:nloc,2) = pres(iloc(1:nloc),2)*(d2myu_loc(1,iloc(1:nloc),2)**2*dmyu_loc(locnvar,iloc(1:nloc),1) - dmyu_loc(1,iloc(1:nloc),1)) !u*(c^2*drho/dx - dp/dx)
+                DO ii=3,dim+Nspec
+                   charI(1:nloc,ii) = pres(iloc(1:nloc),2)*dmyu_loc(ii,iloc(1:nloc),1)
+                END DO
+
+                IF( face(1) == 1  ) THEN                          ! Top
+                   charI(1:nloc,1) = 0.0_pr
+                   charI(1:nloc,locnvar) = (pres(iloc(1:nloc),2) + d2myu_loc(1,iloc(1:nloc),2)) * &
+                              (dmyu_loc(1,iloc(1:nloc),1) + myu_loc(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))  !(u+c)*(dp/dx+rho*c*du/dx)
+                ELSE IF( face(1) == -1  ) THEN                    ! Bottom
+                   charI(1:nloc,1) = (pres(iloc(1:nloc),2) - d2myu_loc(1,iloc(1:nloc),2)) * &
+                               (dmyu_loc(1,iloc(1:nloc),1) - myu_loc(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))  !(u-c)*(dp/dx-rho*c*du/dx)
+                   charI(1:nloc,locnvar) = 0.0_pr
+                END IF
+
+                charX(1:nloc,1) = 0.5_pr/d2myu_loc(1,iloc(1:nloc),2)**2*(charI(1:nloc,1)+charI(1:nloc,locnvar)+2.0_pr*charI(1:nloc,2))
+                charX(1:nloc,2) = 0.5_pr/d2myu_loc(1,iloc(1:nloc),2)/myu_loc(iloc(1:nloc),nden)*(charI(1:nloc,locnvar)-charI(1:nloc,1))
+                DO ii=3,dim+Nspec
+                   charX(1:nloc,ii) = charI(1:nloc,ii)
+                END DO
+                charX(1:nloc,locnvar) = 0.5_pr*(charI(1:nloc,locnvar)+charI(1:nloc,1))
+
+                myrhs_loc((nden-1)*mynloc+iloc(1:nloc)) = myrhs_loc((nden-1)*mynloc+iloc(1:nloc)) - charX(1:nloc,1)
+                DO ii=nvel(1),nvel(dim)
+                   myrhs_loc((ii-1)*mynloc+iloc(1:nloc)) = myrhs_loc((ii-1)*mynloc+iloc(1:nloc)) - pres(iloc(1:nloc),ii-nvel(1)+2)*charX(1:nloc,1) &
+                                                                                                 - myu_loc(iloc(1:nloc),nden)*charX(1:nloc,ii-nvel(1)+2)
+                END DO
+                myrhs_loc((neng-1)*mynloc+iloc(1:nloc)) = myrhs_loc((neng-1)*mynloc+iloc(1:nloc)) - 0.5_pr*SUM(pres(iloc(1:nloc),2:dim+1)**2,DIM=2)*charX(1:nloc,1) &
+                             - SUM(myu_loc(iloc(1:nloc),nvel(1):nvel(dim))*charX(1:nloc,2:dim+1),DIM=2) - 1.0_pr/(d2myu_loc(1,iloc(1:nloc),1)-1.0_pr)*charX(1:nloc,locnvar) 
+                DO ii=nspc(1),nspc(Nspec-1)
+                   myrhs_loc((ii-1)*mynloc+iloc(1:nloc)) = myrhs_loc((ii-1)*mynloc+iloc(1:nloc)) - pres(iloc(1:nloc),ii-nspc(1)+dim+2)*charX(1:nloc,1) &
+                                                                                                 - myu_loc(iloc(1:nloc),nden)*charX(1:nloc,ii-nspc(1)+dim+2)
+                END DO
+                IF (ALLOCATED(charI)) DEALLOCATE(charI)
+                IF (ALLOCATED(charX)) DEALLOCATE(charX) 
+             END IF
+          END IF
+       END IF
+    END DO
+    IF (ALLOCATED(pres)) DEALLOCATE(pres) 
+    IF (ALLOCATED(dmyu_loc)) DEALLOCATE(dmyu_loc) 
+    IF (ALLOCATED(d2myu_loc)) DEALLOCATE(d2myu_loc) 
+  END SUBROUTINE user_evolutionary_LODI_BC_rhs 
+
+  SUBROUTINE user_evolutionary_LODI_BC_Drhs (Dmyrhs_loc, myu_loc, myu_loc_prev, myne_loc, mynloc, myjl, mymeth)
+    !--Sets rhs for boundary conditions
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: myne_loc, mynloc, myjl, mymeth
+    REAL (pr), DIMENSION (mynloc*myne_loc), INTENT (INOUT) :: Dmyrhs_loc
+    REAL (pr), DIMENSION (mynloc,myne_loc), INTENT (IN) :: myu_loc, myu_loc_prev
+
+    INTEGER :: ie, i, ii, shift, jj
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+
+    REAL (pr), DIMENSION (:),     ALLOCATABLE :: tempDrhs_loc
+    REAL (pr), DIMENSION (:,:),   ALLOCATABLE :: pres, pres_prev
+    REAL (pr), DIMENSION (:,:,:), ALLOCATABLE :: dmyu_loc, d2myu_loc
+    REAL (pr), DIMENSION (:,:),   ALLOCATABLE :: charI, charX, charI_prev, charX_prev
+    
+    REAL (pr) :: cp, R, curY, cp_prev, R_prev, curY_prev
+    INTEGER :: l, nstp, locnvar
+
+    locnvar=dim+Nspec+1    
+
+    IF (ALLOCATED(tempDrhs_loc)) DEALLOCATE(tempDrhs_loc)
+    ALLOCATE(tempDrhs_loc(myne_loc*mynloc))
+    CALL internal_Drhs(tempDrhs_loc,myu_loc,myu_loc_prev,mymeth,1)
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, myjl, nloc, iloc)
+          IF(nloc > 0 ) THEN
+             IF (ABS(face(1)) == 1) THEN
+                DO jj=1,myne_loc
+                   Dmyrhs_loc((jj-1)*mynloc+iloc(1:nloc)) = tempDrhs_loc((jj-1)*mynloc+iloc(1:nloc))  !from internal_Drhs
+                END DO
+             END IF
+          END IF
+       END IF
+    END DO
+    IF (ALLOCATED(tempDrhs_loc)) DEALLOCATE(tempDrhs_loc) 
+
+    IF (ALLOCATED(pres)) DEALLOCATE(pres) 
+    IF (ALLOCATED(pres_prev)) DEALLOCATE(pres_prev) 
+    IF (ALLOCATED(dmyu_loc)) DEALLOCATE(dmyu_loc) 
+    IF (ALLOCATED(d2myu_loc)) DEALLOCATE(d2myu_loc) 
+    ALLOCATE(pres(mynloc,locnvar),pres_prev(mynloc,locnvar),dmyu_loc(locnvar,mynloc,dim),d2myu_loc(locnvar,mynloc,dim))
+
+    DO nstp=1,mynloc
+       curY_prev=1.0_pr-SUM(myu_loc_prev(nstp,nspc(1):nspc(Nspec-1)))/myu_loc_prev(nstp,nden) !Y0_Nspec
+       curY=(-SUM(myu_loc(nstp,nspc(1):nspc(Nspec-1)))-curY_prev*myu_loc(nstp,nden))/myu_loc_prev(nstp,nden) !Y'_Nspec
+       R  = curY/MW_in(Nspec)  !R'_Nspec
+       cp = curY*cp_in(Nspec)  !cp'_Nspec
+       cp_prev = curY_prev*cp_in(Nspec) 
+       R_prev  = curY_prev/MW_in(Nspec)
+       DO l=1,Nspec-1
+          cp = cp + (myu_loc(nstp,nspc(l))-myu_loc_prev(nstp,nspc(l))/myu_loc_prev(nstp,nden)*myu_loc(nstp,nden))/myu_loc_prev(nstp,nden)*cp_in(l)  !cp'
+          R  = R  + (myu_loc(nstp,nspc(l))-myu_loc_prev(nstp,nspc(l))/myu_loc_prev(nstp,nden)*myu_loc(nstp,nden))/myu_loc_prev(nstp,nden)/MW_in(l)  !R'
+          cp_prev = cp_prev + myu_loc_prev(nstp,nspc(l))/myu_loc_prev(nstp,nden)*cp_in(l)  !cp0
+          R_prev  = R_prev  + myu_loc_prev(nstp,nspc(l))/myu_loc_prev(nstp,nden)/MW_in(l)  !R0
+       END DO
+       pres_prev(nstp,1) = (myu_loc_prev(nstp,neng)-0.5_pr*SUM(myu_loc_prev(nstp,nvel(1):nvel(dim))**2)/myu_loc_prev(nstp,nden))/(cp_prev/R_prev-1.0_pr)  !pressure
+       pres(nstp,1) = (myu_loc_prev(nstp,neng)-0.5_pr*SUM(myu_loc_prev(nstp,nvel(1):nvel(dim))**2)/myu_loc_prev(nstp,nden))*(cp_prev*R-cp*R_prev)/(cp_prev-R_prev)**2 +  &
+                (myu_loc(nstp,neng)+0.5_pr*SUM(myu_loc_prev(nstp,nvel(1):nvel(dim))**2)/myu_loc_prev(nstp,nden)**2*myu_loc(nstp,nden) -  &
+                 SUM(myu_loc_prev(nstp,nvel(1):nvel(dim))*myu_loc(nstp,nvel(1):nvel(dim)))/myu_loc_prev(nstp,nden) ) /  &
+                (cp_prev/R_prev-1.0_pr)
+    END DO
+    DO i=1,dim
+       pres_prev(:,1+i) = myu_loc_prev(:,nvel(i))/myu_loc_prev(:,nden)  !u0
+       pres(:,1+i) = (myu_loc(:,nvel(i)) - myu_loc_prev(:,nvel(i))*myu_loc(:,nden)/myu_loc_prev(:,nden) )/myu_loc_prev(:,nden) !u'
+    END DO
+    DO i=1,Nspec-1
+       pres_prev(:,dim+1+i) = myu_loc_prev(:,nspc(i))/myu_loc_prev(:,nden)  !Y0
+       pres(:,dim+1+i) = (myu_loc(:,nspc(i)) - myu_loc_prev(:,nspc(i))*myu_loc(:,nden)/myu_loc_prev(:,nden) )/myu_loc_prev(:,nden) !Y'
+    END DO 
+    pres_prev(:,locnvar) = myu_loc_prev(:,nden) !rho0
+    pres(:,locnvar) = myu_loc(:,nden) !rho'
+ 
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, myjl, nloc, iloc)
+          IF(nloc > 0 ) THEN
+             IF (ABS(face(1)) == 1) THEN
+                IF (ALLOCATED(charI)) DEALLOCATE(charI)
+                IF (ALLOCATED(charX)) DEALLOCATE(charX)
+                IF (ALLOCATED(charI_prev)) DEALLOCATE(charI_prev)
+                IF (ALLOCATED(charX_prev)) DEALLOCATE(charX_prev)
+                ALLOCATE(charI(nloc,locnvar),charX(nloc,locnvar),charI_prev(nloc,locnvar),charX_prev(nloc,locnvar))
+
+                CALL c_diff_fast(pres(:,1:locnvar), dmyu_loc(1:locnvar,:,:), d2myu_loc(1:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar, 1, locnvar) 
+
+                d2myu_loc(1,iloc(1:nloc),1) = 1.0_pr-SUM(myu_loc_prev(iloc(1:nloc),nspc(1):nspc(Nspec-1)))/myu_loc_prev(iloc(1:nloc),nden) !Y_Nspec 0
+                d2myu_loc(2,iloc(1:nloc),1) = d2myu_loc(1,iloc(1:nloc),1)*cp_in(Nspec)  !cp_Nspec 0
+                d2myu_loc(2,iloc(1:nloc),2) = d2myu_loc(1,iloc(1:nloc),1)/MW_in(Nspec)  !R_Nspec 0
+                DO l=1,Nspec-1
+                   d2myu_loc(2,iloc(1:nloc),1)  = d2myu_loc(2,iloc(1:nloc),1)  + myu_loc_prev(iloc(1:nloc),nspc(l))/myu_loc_prev(iloc(1:nloc),nden)*cp_in(l)  !cp 0
+                   d2myu_loc(2,iloc(1:nloc),2)  = d2myu_loc(2,iloc(1:nloc),2)  + myu_loc_prev(iloc(1:nloc),nspc(l))/myu_loc_prev(iloc(1:nloc),nden)/MW_in(l)  !R 0 
+                END DO
+                d2myu_loc(1,iloc(1:nloc),1) = d2myu_loc(2,iloc(1:nloc),1)/(d2myu_loc(2,iloc(1:nloc),1)-d2myu_loc(2,iloc(1:nloc),2))  !gamma0=cp0/(cp0-R0)
+                d2myu_loc(1,iloc(1:nloc),2) = SQRT(d2myu_loc(1,iloc(1:nloc),1)*pres_prev(iloc(1:nloc),1)/myu_loc_prev(iloc(1:nloc),nden))  !c0=SQRT(gamma0*P0/rho0) 
+                charI(1:nloc,2) = pres_prev(iloc(1:nloc),2) * (d2myu_loc(1,iloc(1:nloc),2)**2*dmyu_loc(locnvar,iloc(1:nloc),1) - dmyu_loc(1,iloc(1:nloc),1))
+                DO ii=3,dim+Nspec
+                   charI(1:nloc,ii) = pres_prev(iloc(1:nloc),2)*dmyu_loc(ii,iloc(1:nloc),1)
+                END DO
+                IF( face(1) == 1  ) THEN                          ! Top
+                   charI(1:nloc,1) = 0.0_pr
+                   charI(1:nloc,locnvar) = (pres_prev(iloc(1:nloc),2) + d2myu_loc(1,iloc(1:nloc),2)) * &
+                                                 (dmyu_loc(1,iloc(1:nloc),1) + myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1)) 
+                ELSE IF( face(1) == -1  ) THEN                    ! Bottom
+                   charI(1:nloc,1) =       (pres_prev(iloc(1:nloc),2) - d2myu_loc(1,iloc(1:nloc),2)) * &
+                                                 (dmyu_loc(1,iloc(1:nloc),1) - myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1)) 
+                   charI(1:nloc,locnvar) = 0.0_pr
+                END IF
+
+                CALL c_diff_fast(pres_prev(:,1:locnvar), dmyu_loc(1:locnvar,:,:), d2myu_loc(1:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar, 1, locnvar) 
+
+                d2myu_loc(1,iloc(1:nloc),1) = 1.0_pr-SUM(myu_loc_prev(iloc(1:nloc),nspc(1):nspc(Nspec-1)))/myu_loc_prev(iloc(1:nloc),nden) !Y_Nspec 0
+                d2myu_loc(2,iloc(1:nloc),1) = d2myu_loc(1,iloc(1:nloc),1)*cp_in(Nspec)  !cp_Nspec 0
+                d2myu_loc(2,iloc(1:nloc),2) = d2myu_loc(1,iloc(1:nloc),1)/MW_in(Nspec)  !R_Nspec 0
+                DO l=1,Nspec-1
+                   d2myu_loc(2,iloc(1:nloc),1)  = d2myu_loc(2,iloc(1:nloc),1)  + myu_loc_prev(iloc(1:nloc),nspc(l))/myu_loc_prev(iloc(1:nloc),nden)*cp_in(l)  !cp 0
+                   d2myu_loc(2,iloc(1:nloc),2)  = d2myu_loc(2,iloc(1:nloc),2)  + myu_loc_prev(iloc(1:nloc),nspc(l))/myu_loc_prev(iloc(1:nloc),nden)/MW_in(l)  !R 0 
+                END DO
+                d2myu_loc(1,iloc(1:nloc),1) = d2myu_loc(2,iloc(1:nloc),1)/(d2myu_loc(2,iloc(1:nloc),1)-d2myu_loc(2,iloc(1:nloc),2))  !gamma0=cp0/(cp0-R0)
+                d2myu_loc(1,iloc(1:nloc),2) = SQRT(d2myu_loc(1,iloc(1:nloc),1)*pres_prev(iloc(1:nloc),1)/myu_loc_prev(iloc(1:nloc),nden))  !c0=SQRT(gamma0*P0/rho0)
+ 
+                dmyu_loc(2,iloc(1:nloc),2) = (-SUM(myu_loc(iloc(1:nloc),nspc(1):nspc(Nspec-1))) - (myu_loc_prev(iloc(1:nloc),nden)-SUM(myu_loc_prev(iloc(1:nloc),nspc(1):nspc(Nspec-1)))) & 
+                                             /myu_loc_prev(iloc(1:nloc),nden)*myu_loc(iloc(1:nloc),nden) )/myu_loc_prev(iloc(1:nloc),nden)  !Y'_Nspec
+                dmyu_loc(1,iloc(1:nloc),2) = dmyu_loc(2,iloc(1:nloc),2)*cp_in(Nspec) !cp'_Nspec
+                dmyu_loc(2,iloc(1:nloc),2) = dmyu_loc(2,iloc(1:nloc),2)/MW_in(Nspec) !R'_Nspec
+                DO l=1,Nspec-1
+                   dmyu_loc(1,iloc(1:nloc),2)  = dmyu_loc(1,iloc(1:nloc),2)  + (myu_loc(iloc(1:nloc),nspc(l)) - &
+                                 myu_loc_prev(iloc(1:nloc),nspc(l))/myu_loc_prev(iloc(1:nloc),nden)*myu_loc(iloc(1:nloc),nden))/myu_loc_prev(iloc(1:nloc),nden)*cp_in(l)  !cp'
+                   dmyu_loc(2,iloc(1:nloc),2)  = dmyu_loc(2,iloc(1:nloc),2)  + (myu_loc(iloc(1:nloc),nspc(l)) - &
+                                 myu_loc_prev(iloc(1:nloc),nspc(l))/myu_loc_prev(iloc(1:nloc),nden)*myu_loc(iloc(1:nloc),nden))/myu_loc_prev(iloc(1:nloc),nden)/MW_in(l)  !R'
+                END DO
+                dmyu_loc(1,iloc(1:nloc),2) = (d2myu_loc(2,iloc(1:nloc),1)*dmyu_loc(2,iloc(1:nloc),2) - dmyu_loc(1,iloc(1:nloc),2)*d2myu_loc(2,iloc(1:nloc),2)) / &
+                                             (d2myu_loc(2,iloc(1:nloc),1)-d2myu_loc(2,iloc(1:nloc),2))**2  !gamma'=(cp0*R'-cp'*R0)/(cp0-R0)^2
+                dmyu_loc(2,iloc(1:nloc),2) = 0.5_pr/SQRT(d2myu_loc(1,iloc(1:nloc),1)*pres_prev(iloc(1:nloc),1)/myu_loc_prev(iloc(1:nloc),nden)) * &
+                        (d2myu_loc(1,iloc(1:nloc),1)*pres(iloc(1:nloc),1)+dmyu_loc(1,iloc(1:nloc),2)*pres_prev(iloc(1:nloc),1))/myu_loc_prev(iloc(1:nloc),nden) - &
+                        d2myu_loc(1,iloc(1:nloc),1)*pres_prev(iloc(1:nloc),1)/myu_loc_prev(iloc(1:nloc),nden)**2*myu_loc(iloc(1:nloc),nden)  !c'=1/2/SQRT(gamma0*P0/rho0)*(gamma*P/rho)'
+
+                charI_prev(1:nloc,2) = pres_prev(iloc(1:nloc),2)*(d2myu_loc(1,iloc(1:nloc),2)**2*dmyu_loc(locnvar,iloc(1:nloc),1) - dmyu_loc(1,iloc(1:nloc),1)) !u*(c^2*drho/dx - dp/dx)
+                DO ii=3,dim+Nspec
+                   charI_prev(1:nloc,ii) = pres_prev(iloc(1:nloc),2)*dmyu_loc(ii,iloc(1:nloc),1)
+                END DO
+                IF( face(1) == 1  ) THEN                          ! Top
+                   charI_prev(1:nloc,1) = 0.0_pr
+                   charI_prev(1:nloc,locnvar) = (pres_prev(iloc(1:nloc),2) + d2myu_loc(1,iloc(1:nloc),2)) * &
+                              (dmyu_loc(1,iloc(1:nloc),1) + myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))  !(u+c)*(dp/dx+rho*c*du/dx)
+                ELSE IF( face(1) == -1  ) THEN                    ! Bottom
+                   charI_prev(1:nloc,1) = (pres_prev(iloc(1:nloc),2) - d2myu_loc(1,iloc(1:nloc),2)) * &
+                               (dmyu_loc(1,iloc(1:nloc),1) - myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))  !(u-c)*(dp/dx-rho*c*du/dx)
+                   charI_prev(1:nloc,locnvar) = 0.0_pr
+                END IF
+
+                charI(1:nloc,2) = charI(1:nloc,2) + pres(iloc(1:nloc),2)*(d2myu_loc(1,iloc(1:nloc),2)**2*dmyu_loc(locnvar,iloc(1:nloc),1) - dmyu_loc(1,iloc(1:nloc),1)) !u*(c^2*drho/dx - dp/dx)
+                DO ii=3,dim+Nspec
+                   charI(1:nloc,ii) = charI(1:nloc,ii) + pres(iloc(1:nloc),2)*dmyu_loc(ii,iloc(1:nloc),1)
+                END DO
+                IF( face(1) == 1  ) THEN                          ! Top
+                   charI(1:nloc,1) = 0.0_pr
+                   charI(1:nloc,locnvar) = charI(1:nloc,locnvar) + (pres(iloc(1:nloc),2) + dmyu_loc(2,iloc(1:nloc),2)) * &
+                              (dmyu_loc(1,iloc(1:nloc),1) + myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))  !(u+c)*(dp/dx+rho*c*du/dx)
+                ELSE IF( face(1) == -1  ) THEN                    ! Bottom
+                   charI(1:nloc,1) = charI(1:nloc,1) + (pres(iloc(1:nloc),2) - dmyu_loc(2,iloc(1:nloc),2)) * &
+                              (dmyu_loc(1,iloc(1:nloc),1) - myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))  !(u-c)*(dp/dx-rho*c*du/dx)
+                   charI(1:nloc,locnvar) = 0.0_pr
+                END IF
+
+                charI(1:nloc,2) = charI(1:nloc,2) + pres_prev(iloc(1:nloc),2)*2.0_pr*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),2)*dmyu_loc(locnvar,iloc(1:nloc),1)
+                IF( face(1) == 1  ) THEN                          ! Top
+                   charI(1:nloc,1) = 0.0_pr
+                   charI(1:nloc,locnvar) = charI(1:nloc,locnvar) + (pres_prev(iloc(1:nloc),2) + d2myu_loc(1,iloc(1:nloc),2))*dmyu_loc(2,iloc(1:nloc),1) * &
+                              (myu_loc(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)+myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(2,iloc(1:nloc),2)) 
+                ELSE IF( face(1) == -1  ) THEN                    ! Bottom
+                   charI(1:nloc,1) = charI(1:nloc,1) - (pres_prev(iloc(1:nloc),2) - d2myu_loc(1,iloc(1:nloc),2))*dmyu_loc(2,iloc(1:nloc),1) * &
+                              (myu_loc(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)+myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(2,iloc(1:nloc),2)) 
+                   charI(1:nloc,locnvar) = 0.0_pr
+                END IF
+
+                charX_prev(1:nloc,1) = 0.5_pr/d2myu_loc(1,iloc(1:nloc),2)**2*(charI_prev(1:nloc,1)+charI_prev(1:nloc,locnvar)+2.0_pr*charI_prev(1:nloc,2))
+                charX_prev(1:nloc,2) = 0.5_pr/d2myu_loc(1,iloc(1:nloc),2)/myu_loc_prev(iloc(1:nloc),nden)*(charI_prev(1:nloc,locnvar)-charI_prev(1:nloc,1))
+                DO ii=3,dim+Nspec
+                   charX_prev(1:nloc,ii) = charI_prev(1:nloc,ii)
+                END DO
+                charX_prev(1:nloc,locnvar) = 0.5_pr*(charI_prev(1:nloc,locnvar)+charI_prev(1:nloc,1))
+
+                charX(1:nloc,1) = 0.5_pr/d2myu_loc(1,iloc(1:nloc),2)**2*(charI(1:nloc,1)+charI(1:nloc,locnvar)+2.0_pr*charI(1:nloc,2)) &
+                                  - charX_prev(1:nloc,1)*2.0_pr*dmyu_loc(2,iloc(1:nloc),2)/d2myu_loc(1,iloc(1:nloc),2)
+                charX(1:nloc,2) = 0.5_pr/d2myu_loc(1,iloc(1:nloc),2)/myu_loc_prev(iloc(1:nloc),nden) * &
+                       (charI(1:nloc,locnvar) - charI(1:nloc,1) - (myu_loc(iloc(1:nloc),nden)/myu_loc_prev(iloc(1:nloc),nden) + dmyu_loc(2,iloc(1:nloc),2)/d2myu_loc(1,iloc(1:nloc),2)) * &
+                       (charI_prev(1:nloc,locnvar)-charI_prev(1:nloc,1)))
+                DO ii=3,dim+Nspec
+                   charX(1:nloc,ii) = charI(1:nloc,ii)
+                END DO
+                charX(1:nloc,locnvar) = 0.5_pr*(charI(1:nloc,locnvar)+charI(1:nloc,1))
+
+                Dmyrhs_loc((nden-1)*mynloc+iloc(1:nloc)) = Dmyrhs_loc((nden-1)*mynloc+iloc(1:nloc)) - charX(1:nloc,1)
+                DO ii=nvel(1),nvel(dim)
+                   Dmyrhs_loc((ii-1)*mynloc+iloc(1:nloc)) = Dmyrhs_loc((ii-1)*mynloc+iloc(1:nloc))  & 
+                                                            - pres_prev(iloc(1:nloc),ii-nvel(1)+2)*charX(1:nloc,1) - pres(iloc(1:nloc),ii-nvel(1)+2)*charX_prev(1:nloc,1) &
+                                                            - myu_loc_prev(iloc(1:nloc),nden)*charX(1:nloc,ii-nvel(1)+2) - myu_loc(iloc(1:nloc),nden)*charX_prev(1:nloc,ii-nvel(1)+2)
+                END DO
+                Dmyrhs_loc((neng-1)*mynloc+iloc(1:nloc)) = Dmyrhs_loc((neng-1)*mynloc+iloc(1:nloc)) &
+                      - 0.5_pr*SUM(pres_prev(iloc(1:nloc),2:dim+1)**2,DIM=2)*charX(1:nloc,1) - SUM(pres_prev(iloc(1:nloc),2:dim+1)*pres_prev(iloc(1:nloc),2:dim+1),DIM=2)*charX_prev(1:nloc,1) &
+                      - SUM(myu_loc_prev(iloc(1:nloc),nvel(1):nvel(dim))*charX(1:nloc,2:dim+1),DIM=2) - SUM(myu_loc(iloc(1:nloc),nvel(1):nvel(dim))*charX_prev(1:nloc,2:dim+1),DIM=2) &
+                      - 1.0_pr/(d2myu_loc(1,iloc(1:nloc),1)-1.0_pr)*(charX(1:nloc,locnvar) - dmyu_loc(1,iloc(1:nloc),2)/(d2myu_loc(1,iloc(1:nloc),1)-1.0_pr)*charX_prev(1:nloc,locnvar)) 
+                DO ii=nspc(1),nspc(Nspec-1)
+                   Dmyrhs_loc((ii-1)*mynloc+iloc(1:nloc)) = Dmyrhs_loc((ii-1)*mynloc+iloc(1:nloc))  & 
+                                                            - pres_prev(iloc(1:nloc),ii-nspc(1)+dim+2)*charX(1:nloc,1) - pres(iloc(1:nloc),ii-nspc(1)+dim+2)*charX_prev(1:nloc,1) &
+                                                            - myu_loc_prev(iloc(1:nloc),nden)*charX(1:nloc,ii-nspc(1)+dim+2) - myu_loc(iloc(1:nloc),nden)*charX_prev(1:nloc,ii-nspc(1)+dim+2)
+                END DO
+
+                IF (ALLOCATED(charI)) DEALLOCATE(charI)
+                IF (ALLOCATED(charX)) DEALLOCATE(charX)
+                IF (ALLOCATED(charI_prev)) DEALLOCATE(charI_prev)
+                IF (ALLOCATED(charX_prev)) DEALLOCATE(charX_prev)
+             END IF
+          END IF
+       END IF
+    END DO
+
+    IF (ALLOCATED(pres)) DEALLOCATE(pres) 
+    IF (ALLOCATED(pres_prev)) DEALLOCATE(pres_prev) 
+    IF (ALLOCATED(dmyu_loc)) DEALLOCATE(dmyu_loc) 
+    IF (ALLOCATED(d2myu_loc)) DEALLOCATE(d2myu_loc) 
+  END SUBROUTINE user_evolutionary_LODI_BC_Drhs 
+
+  SUBROUTINE user_evolutionary_LODI_BC_Drhs_diag (Drhs_diag_local, myu_loc_prev, myne_loc, mynloc, myjl, mymeth)
+    !--Sets rhs for boundary conditions
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: myne_loc, mynloc, myjl, mymeth
+    REAL (pr), DIMENSION (mynloc*myne_loc), INTENT (INOUT) :: Drhs_diag_local
+    REAL (pr), DIMENSION (mynloc,myne_loc), INTENT (IN) :: myu_loc_prev
+
+    INTEGER :: ie, i, ii, shift, jj
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+
+    REAL (pr), DIMENSION (:),     ALLOCATABLE :: tempdiag_loc
+    REAL (pr), DIMENSION (:,:),   ALLOCATABLE :: charI, charX, charI_prev, charX_prev
+    REAL (pr), DIMENSION (mynloc,dim) :: du_diag_local, d2u_diag_local
+    REAL (pr), DIMENSION (mynloc,3):: pres_prev
+    REAL (pr), DIMENSION (3,mynloc,dim) :: dmyu_loc, d2myu_loc
+    REAL (pr) :: cp_prev, R_prev, curY_prev
+    INTEGER :: l, nstp
+
+    IF (ALLOCATED(tempdiag_loc)) DEALLOCATE(tempdiag_loc)
+    ALLOCATE(tempdiag_loc(myne_loc*mynloc))
+    CALL internal_Drhs_diag(tempdiag_loc,myu_loc_prev,mymeth,1)
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, myjl, nloc, iloc)
+          IF(nloc > 0 ) THEN
+             IF (ABS(face(1)) == 1) THEN
+                DO jj=1,myne_loc
+                   Drhs_diag_local((jj-1)*mynloc+iloc(1:nloc)) = tempdiag_loc((jj-1)*mynloc+iloc(1:nloc))  !from internal_Drhs_diag
+                END DO
+             END IF
+          END IF
+       END IF
+    END DO
+    IF (ALLOCATED(tempdiag_loc)) DEALLOCATE(tempdiag_loc) 
+
+    CALL c_diff_diag(du_diag_local, d2u_diag_local, j_lev, mynloc, mymeth, mymeth, 10)
+
+    DO nstp=1,mynloc
+       curY_prev=1.0_pr-SUM(myu_loc_prev(nstp,nspc(1):nspc(Nspec-1)))/myu_loc_prev(nstp,nden) !Y0_Nspec
+       cp_prev = curY_prev*cp_in(Nspec)
+       R_prev  = curY_prev/MW_in(Nspec)
+       DO l=1,Nspec-1
+          cp_prev = cp_prev + myu_loc_prev(nstp,nspc(l))/myu_loc_prev(nstp,nden)*cp_in(l)  !cp0
+          R_prev  = R_prev  + myu_loc_prev(nstp,nspc(l))/myu_loc_prev(nstp,nden)/MW_in(l)  !R0
+       END DO
+       pres_prev(nstp,1) = (myu_loc_prev(nstp,neng)-0.5_pr*SUM(myu_loc_prev(nstp,nvel(1):nvel(dim))**2)/myu_loc_prev(nstp,nden))/(cp_prev/R_prev-1.0_pr)  !pressure
+    END DO
+    pres_prev(:,2) = myu_loc_prev(:,nvel(1))/myu_loc_prev(:,nden)  !u0
+    pres_prev(:,3) = myu_loc_prev(:,nden)  !rho0
+ 
+    CALL c_diff_fast(pres_prev, dmyu_loc(:,:,:), d2myu_loc(:,:,:), myjl, mynloc, mymeth, 10, 3, 1, 3) ! dp0/dx, du0/dx, drho0/dx
+
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, myjl, nloc, iloc)
+          IF(nloc > 0 ) THEN
+             IF (ABS(face(1)) == 1) THEN
+                IF (ALLOCATED(charI)) DEALLOCATE(charI)
+                IF (ALLOCATED(charX)) DEALLOCATE(charX)
+                IF (ALLOCATED(charI_prev)) DEALLOCATE(charI_prev)
+                IF (ALLOCATED(charX_prev)) DEALLOCATE(charX_prev)
+                ALLOCATE(charI(nloc,4),charX(nloc,3),charI_prev(nloc,3),charX_prev(nloc,1))
+                d2myu_loc(1,iloc(1:nloc),1) = 1.0_pr-SUM(myu_loc_prev(iloc(1:nloc),nspc(1):nspc(Nspec-1)))/myu_loc_prev(iloc(1:nloc),nden) !Y_Nspec 0
+                d2myu_loc(2,iloc(1:nloc),1) = d2myu_loc(1,iloc(1:nloc),1)*cp_in(Nspec)  !cp_Nspec 0
+                d2myu_loc(2,iloc(1:nloc),2) = d2myu_loc(1,iloc(1:nloc),1)/MW_in(Nspec)  !R_Nspec 0
+                DO l=1,Nspec-1
+                   d2myu_loc(2,iloc(1:nloc),1)  = d2myu_loc(2,iloc(1:nloc),1)  + myu_loc_prev(iloc(1:nloc),nspc(l))/myu_loc_prev(iloc(1:nloc),nden)*cp_in(l)  !cp 0
+                   d2myu_loc(2,iloc(1:nloc),2)  = d2myu_loc(2,iloc(1:nloc),2)  + myu_loc_prev(iloc(1:nloc),nspc(l))/myu_loc_prev(iloc(1:nloc),nden)/MW_in(l)  !R 0 
+                END DO
+                d2u_diag_local(iloc(1:nloc),1) = d2myu_loc(2,iloc(1:nloc),1) !cp0
+                d2u_diag_local(iloc(1:nloc),2) = d2myu_loc(2,iloc(1:nloc),2) !R0
+                dmyu_loc(2,iloc(1:nloc),2) = d2myu_loc(2,iloc(1:nloc),1)/(d2myu_loc(2,iloc(1:nloc),1)-d2myu_loc(2,iloc(1:nloc),2))  !gamma0=cp0/(cp0-R0)
+                dmyu_loc(1,iloc(1:nloc),2) = SQRT(dmyu_loc(2,iloc(1:nloc),2)*pres_prev(iloc(1:nloc),1)/myu_loc_prev(iloc(1:nloc),nden))  !c0=SQRT(gamma0*P0/rho0)
+
+                charI_prev(1:nloc,2) = pres_prev(iloc(1:nloc),2)*(dmyu_loc(1,iloc(1:nloc),2)**2*dmyu_loc(3,iloc(1:nloc),1) - dmyu_loc(1,iloc(1:nloc),1)) !u*(c^2*drho/dx - dp/dx)
+                IF( face(1) == 1  ) THEN                          ! Top
+                   charI_prev(1:nloc,1) = 0.0_pr
+                   charI_prev(1:nloc,3) = (pres_prev(iloc(1:nloc),2) + dmyu_loc(1,iloc(1:nloc),2)) * &
+                              (dmyu_loc(1,iloc(1:nloc),1) + myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))  !(u+c)*(dp/dx+rho*c*du/dx)
+                ELSE IF( face(1) == -1  ) THEN                    ! Bottom
+                   charI_prev(1:nloc,1) = (pres_prev(iloc(1:nloc),2) - dmyu_loc(1,iloc(1:nloc),2)) * &
+                              (dmyu_loc(1,iloc(1:nloc),1) - myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))  !(u+c)*(dp/dx+rho*c*du/dx)
+                   charI_prev(1:nloc,3) = 0.0_pr
+                END IF
+
+                charX_prev(1:nloc,1) = 0.5_pr/dmyu_loc(1,iloc(1:nloc),2)**2*(charI_prev(1:nloc,1)+charI_prev(1:nloc,3)+2.0_pr*charI_prev(1:nloc,2))
+
+                DO jj=1,myne_loc
+                   IF (jj==nden) THEN
+                      d2myu_loc(2,iloc(1:nloc),1) = -myu_loc_prev(iloc(1:nloc),nvel(1))/myu_loc_prev(iloc(1:nloc),nden)**2 !u_diag
+                      d2myu_loc(2,iloc(1:nloc),2) = 0.0_pr  !gamma_diag
+                      d2myu_loc(1,iloc(1:nloc),1) = 0.5_pr*SUM(myu_loc_prev(iloc(1:nloc),nvel(1):nvel(dim))**2,DIM=2)/myu_loc_prev(iloc(1:nloc),nden)**2*(dmyu_loc(2,iloc(1:nloc),2)-1.0_pr) !p_diag
+                      d2myu_loc(1,iloc(1:nloc),2) = 0.5_pr/dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),2)/myu_loc_prev(iloc(1:nloc),nden) * &
+                                                    (d2myu_loc(1,iloc(1:nloc),1)-pres_prev(iloc(1:nloc),1)/myu_loc_prev(iloc(1:nloc),nden) ) !c_diag
+                      IF ( face(1) == 1  ) THEN                          ! Top
+                         charI(1:nloc,1) = 0.0_pr
+                         charI(1:nloc,3) = (pres_prev(iloc(1:nloc),2)+dmyu_loc(1,iloc(1:nloc),2))*(du_diag_local(iloc(1:nloc),1)* &
+                                           (d2myu_loc(1,iloc(1:nloc),1)+myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*d2myu_loc(2,iloc(1:nloc),1)) + &
+                                           dmyu_loc(2,iloc(1:nloc),1)*(dmyu_loc(1,iloc(1:nloc),2)+myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2))) + &
+                                           (d2myu_loc(2,iloc(1:nloc),1)+d2myu_loc(1,iloc(1:nloc),2))*(dmyu_loc(1,iloc(1:nloc),1)+ &
+                                           myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))
+                      ELSE IF (face(1) == -1) THEN
+                         charI(1:nloc,1) = (pres_prev(iloc(1:nloc),2)-dmyu_loc(1,iloc(1:nloc),2))*(du_diag_local(iloc(1:nloc),1)* &
+                                           (d2myu_loc(1,iloc(1:nloc),1)-myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*d2myu_loc(2,iloc(1:nloc),1)) - &
+                                           dmyu_loc(2,iloc(1:nloc),1)*(dmyu_loc(1,iloc(1:nloc),2)+myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2))) + &
+                                           (d2myu_loc(2,iloc(1:nloc),1)-d2myu_loc(1,iloc(1:nloc),2))*(dmyu_loc(1,iloc(1:nloc),1)- &
+                                           myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))
+                         charI(1:nloc,3) = 0.0_pr
+                      END IF
+                      charI(1:nloc,2) = pres_prev(iloc(1:nloc),2)*(du_diag_local(iloc(1:nloc),1)*(dmyu_loc(1,iloc(1:nloc),2)**2-d2myu_loc(1,iloc(1:nloc),1)) + &
+                                        2.0_pr*dmyu_loc(1,iloc(1:nloc),2)*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(3,iloc(1:nloc),1)) + &
+                                        d2myu_loc(2,iloc(1:nloc),1)*(dmyu_loc(1,iloc(1:nloc),2)**2*dmyu_loc(3,iloc(1:nloc),1)-dmyu_loc(1,iloc(1:nloc),1))
+                      charX(1:nloc,1) = 0.5_pr/dmyu_loc(1,iloc(1:nloc),2)**2 * (charI(1:nloc,1)+charI(1:nloc,3)+2.0_pr*charI(1:nloc,2)) - &
+                                                     2.0_pr*d2myu_loc(1,iloc(1:nloc),2)/dmyu_loc(1,iloc(1:nloc),2)*charX_prev(1:nloc,1)
+                      Drhs_diag_local((jj-1)*mynloc+iloc(1:nloc)) = Drhs_diag_local((jj-1)*mynloc+iloc(1:nloc)) - charX(1:nloc,1)
+                   ELSE IF (jj==nvel(1)) THEN
+                      d2myu_loc(2,iloc(1:nloc),1) = 1.0_pr/myu_loc_prev(iloc(1:nloc),nden) !u_diag
+                      d2myu_loc(2,iloc(1:nloc),2) = 0.0_pr  !gamma_diag
+                      d2myu_loc(1,iloc(1:nloc),1) = -myu_loc_prev(iloc(1:nloc),nvel(1))/myu_loc_prev(iloc(1:nloc),nden)*(dmyu_loc(2,iloc(1:nloc),2)-1.0_pr) !p_diag
+                      d2myu_loc(1,iloc(1:nloc),2) = 0.5_pr/dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),2)/myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),1) !c_diag
+                      IF ( face(1) == 1  ) THEN                          ! Top
+                         charI(1:nloc,1) = 0.0_pr
+                         charI(1:nloc,3) = (pres_prev(iloc(1:nloc),2)+dmyu_loc(1,iloc(1:nloc),2))*(du_diag_local(iloc(1:nloc),1)* &
+                                           (d2myu_loc(1,iloc(1:nloc),1)+myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*d2myu_loc(2,iloc(1:nloc),1)) + &
+                                           dmyu_loc(2,iloc(1:nloc),1)*myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)) + &
+                                           (d2myu_loc(2,iloc(1:nloc),1)+d2myu_loc(1,iloc(1:nloc),2))*(dmyu_loc(1,iloc(1:nloc),1)+ &
+                                           myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))
+                      ELSE IF (face(1) == -1) THEN
+                         charI(1:nloc,1) = (pres_prev(iloc(1:nloc),2)-dmyu_loc(1,iloc(1:nloc),2))*(du_diag_local(iloc(1:nloc),1)* &
+                                           (d2myu_loc(1,iloc(1:nloc),1)-myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*d2myu_loc(2,iloc(1:nloc),1)) - &
+                                           dmyu_loc(2,iloc(1:nloc),1)*myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)) + &
+                                           (d2myu_loc(2,iloc(1:nloc),1)-d2myu_loc(1,iloc(1:nloc),2))*(dmyu_loc(1,iloc(1:nloc),1)- &
+                                           myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))
+                         charI(1:nloc,3) = 0.0_pr
+                      END IF
+                      charI(1:nloc,2) = pres_prev(iloc(1:nloc),2)*(2.0_pr*dmyu_loc(1,iloc(1:nloc),2)*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(3,iloc(1:nloc),1) - &
+                                        du_diag_local(iloc(1:nloc),1)*d2myu_loc(1,iloc(1:nloc),1)) + &
+                                        d2myu_loc(2,iloc(1:nloc),1)*(dmyu_loc(1,iloc(1:nloc),2)**2*dmyu_loc(3,iloc(1:nloc),1)-dmyu_loc(1,iloc(1:nloc),1))
+                      charX(1:nloc,1) = 0.5_pr/dmyu_loc(1,iloc(1:nloc),2)**2 * (charI(1:nloc,1)+charI(1:nloc,3)+2.0_pr*charI(1:nloc,2)) - &
+                                                     2.0_pr*d2myu_loc(1,iloc(1:nloc),2)/dmyu_loc(1,iloc(1:nloc),2)*charX_prev(1:nloc,1)
+                      charX(1:nloc,2) = 0.5_pr/myu_loc_prev(iloc(1:nloc),nden)/dmyu_loc(1,iloc(1:nloc),2) * (charI(1:nloc,3)-charI(1:nloc,1) - &
+                                                     d2myu_loc(1,iloc(1:nloc),2)/dmyu_loc(1,iloc(1:nloc),2)*(charI_prev(1:nloc,3)-charI_prev(1:nloc,1)))
+                      Drhs_diag_local((jj-1)*mynloc+iloc(1:nloc)) = Drhs_diag_local((jj-1)*mynloc+iloc(1:nloc)) - d2myu_loc(2,iloc(1:nloc),1)*charX_prev(1:nloc,1) - &
+                                                     pres_prev(iloc(1:nloc),2)*charX(1:nloc,1) - myu_loc_prev(iloc(1:nloc),nden)*charX(1:nloc,2)
+                   ELSE IF (jj>=nvel(2) .AND. jj<=nvel(dim)) THEN
+                      d2myu_loc(2,iloc(1:nloc),1) = 0.0_pr !u_diag
+                      d2myu_loc(2,iloc(1:nloc),2) = 0.0_pr  !gamma_diag
+                      d2myu_loc(1,iloc(1:nloc),1) = -myu_loc_prev(iloc(1:nloc),jj)/myu_loc_prev(iloc(1:nloc),nden)*(dmyu_loc(2,iloc(1:nloc),2)-1.0_pr) !p_diag
+                      d2myu_loc(1,iloc(1:nloc),2) = 0.5_pr/dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),2)/myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),1) !c_diag
+                      IF ( face(1) == 1  ) THEN                          ! Top
+                         charI(1:nloc,1) = 0.0_pr
+                         charI(1:nloc,3) = (pres_prev(iloc(1:nloc),2)+dmyu_loc(1,iloc(1:nloc),2))*(du_diag_local(iloc(1:nloc),1)*d2myu_loc(1,iloc(1:nloc),1) + &
+                                           dmyu_loc(2,iloc(1:nloc),1)*myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)) + &
+                                           d2myu_loc(1,iloc(1:nloc),2)*(dmyu_loc(1,iloc(1:nloc),1)+myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))
+                      ELSE IF (face(1) == -1) THEN
+                         charI(1:nloc,1) = (pres_prev(iloc(1:nloc),2)-dmyu_loc(1,iloc(1:nloc),2))*(du_diag_local(iloc(1:nloc),1)*d2myu_loc(1,iloc(1:nloc),1) - &
+                                           dmyu_loc(2,iloc(1:nloc),1)*myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)) - &
+                                           d2myu_loc(1,iloc(1:nloc),2)*(dmyu_loc(1,iloc(1:nloc),1)-myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))
+                         charI(1:nloc,3) = 0.0_pr
+                      END IF
+                      charI(1:nloc,2) = pres_prev(iloc(1:nloc),2)*(2.0_pr*dmyu_loc(1,iloc(1:nloc),2)*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(3,iloc(1:nloc),1) - &
+                                                                   du_diag_local(iloc(1:nloc),1)*d2myu_loc(1,iloc(1:nloc),1))
+                      charI(1:nloc,4) = pres_prev(iloc(1:nloc),2)*du_diag_local(iloc(1:nloc),1)/myu_loc_prev(iloc(1:nloc),nden)
+                      charX(1:nloc,1) = 0.5_pr/dmyu_loc(1,iloc(1:nloc),2)**2 * (charI(1:nloc,1)+charI(1:nloc,3)+2.0_pr*charI(1:nloc,2)) - &
+                                                     2.0_pr*d2myu_loc(1,iloc(1:nloc),2)/dmyu_loc(1,iloc(1:nloc),2)*charX_prev(1:nloc,1)
+                      charX(1:nloc,3) = charI(1:nloc,4)
+                      Drhs_diag_local((jj-1)*mynloc+iloc(1:nloc)) = Drhs_diag_local((jj-1)*mynloc+iloc(1:nloc)) - (charX_prev(1:nloc,1)+myu_loc_prev(iloc(1:nloc),jj)*charX(1:nloc,1)) / &
+                                                     myu_loc_prev(iloc(1:nloc),nden) - myu_loc_prev(iloc(1:nloc),nden)*charX(1:nloc,3)
+                   ELSE IF (jj==neng) THEN
+                      d2myu_loc(2,iloc(1:nloc),1) = 0.0_pr !u_diag
+                      d2myu_loc(2,iloc(1:nloc),2) = 0.0_pr  !gamma_diag
+                      d2myu_loc(1,iloc(1:nloc),1) = dmyu_loc(2,iloc(1:nloc),2)-1.0_pr !p_diag
+                      d2myu_loc(1,iloc(1:nloc),2) = 0.5_pr/dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),2)/myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),1) !c_diag
+                      IF ( face(1) == 1  ) THEN                          ! Top
+                         charI(1:nloc,1) = 0.0_pr
+                         charI(1:nloc,3) = (pres_prev(iloc(1:nloc),2)+dmyu_loc(1,iloc(1:nloc),2))*(du_diag_local(iloc(1:nloc),1)*d2myu_loc(1,iloc(1:nloc),1) + &
+                                           dmyu_loc(2,iloc(1:nloc),1)*myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)) + &
+                                           d2myu_loc(1,iloc(1:nloc),2)*(dmyu_loc(1,iloc(1:nloc),1)+myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))
+                      ELSE IF (face(1) == -1) THEN
+                         charI(1:nloc,1) = (pres_prev(iloc(1:nloc),2)-dmyu_loc(1,iloc(1:nloc),2))*(du_diag_local(iloc(1:nloc),1)*d2myu_loc(1,iloc(1:nloc),1) - &
+                                           dmyu_loc(2,iloc(1:nloc),1)*myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)) - &
+                                           d2myu_loc(1,iloc(1:nloc),2)*(dmyu_loc(1,iloc(1:nloc),1)-myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))
+                         charI(1:nloc,3) = 0.0_pr
+                      END IF
+                      charI(1:nloc,2) = pres_prev(iloc(1:nloc),2)*(2.0_pr*dmyu_loc(1,iloc(1:nloc),2)*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(3,iloc(1:nloc),1) - &
+                                                                   du_diag_local(iloc(1:nloc),1)*d2myu_loc(1,iloc(1:nloc),1))
+                      charX(1:nloc,1) = 0.5_pr/dmyu_loc(1,iloc(1:nloc),2)**2 * (charI(1:nloc,1)+charI(1:nloc,3)+2.0_pr*charI(1:nloc,2)) - &
+                                                     2.0_pr*d2myu_loc(1,iloc(1:nloc),2)/dmyu_loc(1,iloc(1:nloc),2)*charX_prev(1:nloc,1)
+                      charX(1:nloc,2) = 0.5_pr/myu_loc_prev(iloc(1:nloc),nden)/dmyu_loc(1,iloc(1:nloc),2) * (charI(1:nloc,3)-charI(1:nloc,1) - &
+                                                     d2myu_loc(1,iloc(1:nloc),2)/dmyu_loc(1,iloc(1:nloc),2)*(charI_prev(1:nloc,3)-charI_prev(1:nloc,1)))
+                      charX(1:nloc,3) = 0.5_pr*(charI(1:nloc,1)+charI(1:nloc,3))
+                      Drhs_diag_local((jj-1)*mynloc+iloc(1:nloc)) = Drhs_diag_local((jj-1)*mynloc+iloc(1:nloc)) - 0.5_pr*SUM(myu_loc_prev(iloc(1:nloc),nvel(1):nvel(dim))**2,DIM=2) / &
+                                        myu_loc_prev(iloc(1:nloc),nden)**2*charX(1:nloc,1) - myu_loc_prev(iloc(1:nloc),nvel(1))*charX(1:nloc,2) - &
+                                        1.0_pr/(dmyu_loc(2,iloc(1:nloc),2)-1.0_pr)*charX(1:nloc,3)
+                   ELSE IF (jj>=nspc(1) .AND. jj<=nspc(Nspec-1)) THEN
+                      d2myu_loc(2,iloc(1:nloc),1) = 0.0_pr !u_diag
+                      d2myu_loc(2,iloc(1:nloc),2) = (d2u_diag_local(iloc(1:nloc),1)/MW_in(jj-nspc(1)+1) - d2u_diag_local(iloc(1:nloc),2)*cp_in(jj-nspc(1)+1)) / &
+                                                    myu_loc_prev(iloc(1:nloc),nden)/(d2u_diag_local(iloc(1:nloc),1)-d2u_diag_local(iloc(1:nloc),2))**2  !gamma_diag
+                      d2myu_loc(1,iloc(1:nloc),1) = (myu_loc_prev(iloc(1:nloc),neng) - 0.5_pr*SUM(myu_loc_prev(iloc(1:nloc),nvel(1):nvel(dim))**2,DIM=2) / &
+                                                    myu_loc_prev(iloc(1:nloc),nden))*d2myu_loc(2,iloc(1:nloc),2) !p_diag
+                      d2myu_loc(1,iloc(1:nloc),2) = 0.5_pr/dmyu_loc(1,iloc(1:nloc),2)/myu_loc_prev(iloc(1:nloc),nden) * &
+                                                    (d2myu_loc(2,iloc(1:nloc),2)*pres_prev(iloc(1:nloc),1)+dmyu_loc(2,iloc(1:nloc),2)*d2myu_loc(1,iloc(1:nloc),1)) !c_diag
+                      IF ( face(1) == 1  ) THEN                          ! Top
+                         charI(1:nloc,1) = 0.0_pr
+                         charI(1:nloc,3) = (pres_prev(iloc(1:nloc),2)+dmyu_loc(1,iloc(1:nloc),2))*(du_diag_local(iloc(1:nloc),1)*d2myu_loc(1,iloc(1:nloc),1) + &
+                                           dmyu_loc(2,iloc(1:nloc),1)*myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)) + &
+                                           d2myu_loc(1,iloc(1:nloc),2)*(dmyu_loc(1,iloc(1:nloc),1)+myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))
+                      ELSE IF (face(1) == -1) THEN
+                         charI(1:nloc,1) = (pres_prev(iloc(1:nloc),2)-dmyu_loc(1,iloc(1:nloc),2))*(du_diag_local(iloc(1:nloc),1)*d2myu_loc(1,iloc(1:nloc),1) - &
+                                           dmyu_loc(2,iloc(1:nloc),1)*myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)) - &
+                                           d2myu_loc(1,iloc(1:nloc),2)*(dmyu_loc(1,iloc(1:nloc),1)-myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))
+                         charI(1:nloc,3) = 0.0_pr
+                      END IF
+                      charI(1:nloc,2) = pres_prev(iloc(1:nloc),2)*(2.0_pr*dmyu_loc(1,iloc(1:nloc),2)*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(3,iloc(1:nloc),1) - &
+                                                                   du_diag_local(iloc(1:nloc),1)*d2myu_loc(1,iloc(1:nloc),1))
+                      charI(1:nloc,4) = pres_prev(iloc(1:nloc),2)*du_diag_local(iloc(1:nloc),1)/myu_loc_prev(iloc(1:nloc),nden)
+                      charX(1:nloc,1) = 0.5_pr/dmyu_loc(1,iloc(1:nloc),2)**2 * (charI(1:nloc,1)+charI(1:nloc,3)+2.0_pr*charI(1:nloc,2)) - &
+                                                     2.0_pr*d2myu_loc(1,iloc(1:nloc),2)/dmyu_loc(1,iloc(1:nloc),2)*charX_prev(1:nloc,1)
+                      charX(1:nloc,3) = charI(1:nloc,4)
+                      Drhs_diag_local((jj-1)*mynloc+iloc(1:nloc)) = Drhs_diag_local((jj-1)*mynloc+iloc(1:nloc)) - (charX_prev(1:nloc,1)+myu_loc_prev(iloc(1:nloc),jj)*charX(1:nloc,1)) / &
+                                                     myu_loc_prev(iloc(1:nloc),nden) - myu_loc_prev(iloc(1:nloc),nden)*charX(1:nloc,3)
+                   END IF 
+                END DO
+                IF (ALLOCATED(charI)) DEALLOCATE(charI)
+                IF (ALLOCATED(charX)) DEALLOCATE(charX)
+                IF (ALLOCATED(charI_prev)) DEALLOCATE(charI_prev)
+                IF (ALLOCATED(charX_prev)) DEALLOCATE(charX_prev)
+             END IF
+          END IF
+       END IF
+    END DO
+  END SUBROUTINE user_evolutionary_LODI_BC_Drhs_diag 
+
+
+  SUBROUTINE user_evolutionary_liu_BC_rhs (myrhs_loc, myu_loc, myne_loc, mynloc, myjl, mymeth)
+    !--Sets rhs for boundary conditions
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: myne_loc, mynloc, myjl, mymeth
+    REAL (pr), DIMENSION (mynloc*myne_loc), INTENT (INOUT) :: myrhs_loc
+    REAL (pr), DIMENSION (mynloc,myne_loc), INTENT (IN) :: myu_loc
+
+    INTEGER :: ie, i, ii, shift, jj
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+
+    REAL (pr), DIMENSION (:),     ALLOCATABLE :: temprhs_loc
+    REAL (pr), DIMENSION (:,:),   ALLOCATABLE :: pres
+    REAL (pr), DIMENSION (:,:,:), ALLOCATABLE :: dmyu_loc, d2myu_loc
+    REAL (pr), DIMENSION (:,:),   ALLOCATABLE :: charI,charX
+    REAL (pr) :: cp, R, curY
+    INTEGER :: l, nstp, locnvar
+
+    locnvar=dim+Nspec+1    
+
+    IF (ALLOCATED(temprhs_loc)) DEALLOCATE(temprhs_loc)
+    ALLOCATE(temprhs_loc(myne_loc*mynloc))
+    CALL internal_rhs(temprhs_loc,myu_loc,dim)
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, myjl, nloc, iloc)
+          IF(nloc > 0 ) THEN
+             IF (ABS(face(1)) == 1) THEN
+                DO jj=1,myne_loc
+                   myrhs_loc((jj-1)*mynloc+iloc(1:nloc)) = temprhs_loc((jj-1)*mynloc+iloc(1:nloc))  !from internal_rhs
+                END DO
+             END IF
+          END IF
+       END IF
+    END DO
+    IF (ALLOCATED(temprhs_loc)) DEALLOCATE(temprhs_loc) 
+
+    IF (ALLOCATED(pres)) DEALLOCATE(pres) 
+    IF (ALLOCATED(dmyu_loc)) DEALLOCATE(dmyu_loc) 
+    IF (ALLOCATED(d2myu_loc)) DEALLOCATE(d2myu_loc) 
+    ALLOCATE(pres(mynloc,locnvar),dmyu_loc(locnvar,mynloc,dim),d2myu_loc(locnvar,mynloc,dim))
+
+    DO nstp=1,mynloc
+       curY=1.0_pr-SUM(myu_loc(nstp,nspc(1):nspc(Nspec-1)))/myu_loc(nstp,nden) !Y_Nspec
+       cp = curY*cp_in(Nspec)
+       R = curY/MW_in(Nspec)
+       DO l=1,Nspec-1
+          cp = cp + myu_loc(nstp,nspc(l))/myu_loc(nstp,nden)*cp_in(l)  !cp
+          R  = R  + myu_loc(nstp,nspc(l))/myu_loc(nstp,nden)/MW_in(l)  !R
+       END DO
+       pres(nstp,1) = (myu_loc(nstp,neng)-0.5_pr*SUM(myu_loc(nstp,nvel(1):nvel(dim))**2)/myu_loc(nstp,nden))/(cp/R-1.0_pr)  !1: pressure
+    END DO
+    DO i=1,dim
+       pres(:,1+i) = myu_loc(:,nvel(i))/myu_loc(:,nden)  !2--dim+1: u,v(,w)
+    END DO
+    DO i=1,Nspec-1
+       pres(:,dim+1+i) = myu_loc(:,nspc(i))/myu_loc(:,nden)  !dim+2--dim+Nspec: Y_l
+    END DO 
+    pres(:,locnvar) = myu_loc(:,nden) !dim+Nspec+1: rho
+
+    CALL c_diff_fast(pres(:,1:locnvar), dmyu_loc(1:locnvar,:,:), d2myu_loc(1:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar, 1, locnvar) 
+
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, myjl, nloc, iloc)
+          IF(nloc > 0 ) THEN
+             IF (ABS(face(1)) == 1) THEN
+                IF (ALLOCATED(charI)) DEALLOCATE(charI)
+                IF (ALLOCATED(charX)) DEALLOCATE(charX)
+                ALLOCATE(charI(nloc,locnvar),charX(nloc,locnvar))
+
+                d2myu_loc(1,iloc(1:nloc),1) = 1.0_pr-SUM(myu_loc(iloc(1:nloc),nspc(1):nspc(Nspec-1)))/myu_loc(iloc(1:nloc),nden) !Y_Nspec
+                d2myu_loc(2,iloc(1:nloc),1) = d2myu_loc(1,iloc(1:nloc),1)*cp_in(Nspec)  !cp_Nspec
+                d2myu_loc(2,iloc(1:nloc),2) = d2myu_loc(1,iloc(1:nloc),1)/MW_in(Nspec)  !R_Nspec
+                DO l=1,Nspec-1
+                   d2myu_loc(2,iloc(1:nloc),1)  = d2myu_loc(2,iloc(1:nloc),1)  + myu_loc(iloc(1:nloc),nspc(l))/myu_loc(iloc(1:nloc),nden)*cp_in(l)  !cp
+                   d2myu_loc(2,iloc(1:nloc),2)  = d2myu_loc(2,iloc(1:nloc),2)  + myu_loc(iloc(1:nloc),nspc(l))/myu_loc(iloc(1:nloc),nden)/MW_in(l)  !R
+                END DO
+                d2myu_loc(1,iloc(1:nloc),1) = d2myu_loc(2,iloc(1:nloc),1)/(d2myu_loc(2,iloc(1:nloc),1)-d2myu_loc(2,iloc(1:nloc),2))  !gamma=cp/(cp-R)
+                d2myu_loc(1,iloc(1:nloc),2) = SQRT(d2myu_loc(1,iloc(1:nloc),1)*pres(iloc(1:nloc),1)/myu_loc(iloc(1:nloc),nden))  !c=SQRT(gamma*P/rho)
+
+                charI(1:nloc,2) = pres(iloc(1:nloc),2)*(d2myu_loc(1,iloc(1:nloc),2)**2*dmyu_loc(locnvar,iloc(1:nloc),1) - dmyu_loc(1,iloc(1:nloc),1)) !u*(c^2*drho/dx - dp/dx)
+                DO ii=3,dim+Nspec
+                   charI(1:nloc,ii) = pres(iloc(1:nloc),2)*dmyu_loc(ii,iloc(1:nloc),1)
+                END DO
+
+                IF( face(1) == 1  ) THEN                          ! Top
+                   charI(1:nloc,1) = 0.0_pr
+                   charI(1:nloc,locnvar) = (pres(iloc(1:nloc),2) + d2myu_loc(1,iloc(1:nloc),2)) * &
+                              (dmyu_loc(1,iloc(1:nloc),1) + myu_loc(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))  !(u+c)*(dp/dx+rho*c*du/dx)
+                ELSE IF( face(1) == -1  ) THEN                    ! Bottom
+                   charI(1:nloc,1) = (pres(iloc(1:nloc),2) - d2myu_loc(1,iloc(1:nloc),2)) * &
+                               (dmyu_loc(1,iloc(1:nloc),1) - myu_loc(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))  !(u-c)*(dp/dx-rho*c*du/dx)
+                   charI(1:nloc,locnvar) = 0.0_pr
+                END IF
+
+                charX(1:nloc,1) = 0.5_pr/d2myu_loc(1,iloc(1:nloc),2)**2*(charI(1:nloc,1)+charI(1:nloc,locnvar)+2.0_pr*charI(1:nloc,2))
+                charX(1:nloc,2) = 0.5_pr/d2myu_loc(1,iloc(1:nloc),2)/myu_loc(iloc(1:nloc),nden)*(charI(1:nloc,locnvar)-charI(1:nloc,1))
+                DO ii=3,dim+Nspec
+                   charX(1:nloc,ii) = charI(1:nloc,ii)
+                END DO
+                charX(1:nloc,locnvar) = 0.5_pr*(charI(1:nloc,locnvar)+charI(1:nloc,1))
+
+                myrhs_loc((nden-1)*mynloc+iloc(1:nloc)) = myrhs_loc((nden-1)*mynloc+iloc(1:nloc)) - charX(1:nloc,1)
+                DO ii=nvel(1),nvel(dim)
+                   myrhs_loc((ii-1)*mynloc+iloc(1:nloc)) = myrhs_loc((ii-1)*mynloc+iloc(1:nloc)) - pres(iloc(1:nloc),ii-nvel(1)+2)*charX(1:nloc,1) &
+                                                                                                 - myu_loc(iloc(1:nloc),nden)*charX(1:nloc,ii-nvel(1)+2)
+                END DO
+                myrhs_loc((neng-1)*mynloc+iloc(1:nloc)) = myrhs_loc((neng-1)*mynloc+iloc(1:nloc)) - 0.5_pr*SUM(pres(iloc(1:nloc),2:dim+1)**2,DIM=2)*charX(1:nloc,1) &
+                             - SUM(myu_loc(iloc(1:nloc),nvel(1):nvel(dim))*charX(1:nloc,2:dim+1),DIM=2) - 1.0_pr/(d2myu_loc(1,iloc(1:nloc),1)-1.0_pr)*charX(1:nloc,locnvar) 
+                DO ii=nspc(1),nspc(Nspec-1)
+                   myrhs_loc((ii-1)*mynloc+iloc(1:nloc)) = myrhs_loc((ii-1)*mynloc+iloc(1:nloc)) - pres(iloc(1:nloc),ii-nspc(1)+dim+2)*charX(1:nloc,1) &
+                                                                                                 - myu_loc(iloc(1:nloc),nden)*charX(1:nloc,ii-nspc(1)+dim+2)
+                END DO
+                IF (ALLOCATED(charI)) DEALLOCATE(charI)
+                IF (ALLOCATED(charX)) DEALLOCATE(charX) 
+             END IF
+          END IF
+       END IF
+    END DO
+    IF (ALLOCATED(pres)) DEALLOCATE(pres) 
+    IF (ALLOCATED(dmyu_loc)) DEALLOCATE(dmyu_loc) 
+    IF (ALLOCATED(d2myu_loc)) DEALLOCATE(d2myu_loc) 
+  END SUBROUTINE user_evolutionary_liu_BC_rhs 
+
+  SUBROUTINE user_evolutionary_liu_BC_Drhs (Dmyrhs_loc, myu_loc, myu_loc_prev, myne_loc, mynloc, myjl, mymeth)
+    !--Sets rhs for boundary conditions
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: myne_loc, mynloc, myjl, mymeth
+    REAL (pr), DIMENSION (mynloc*myne_loc), INTENT (INOUT) :: Dmyrhs_loc
+    REAL (pr), DIMENSION (mynloc,myne_loc), INTENT (IN) :: myu_loc, myu_loc_prev
+
+    INTEGER :: ie, i, ii, shift, jj
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+
+    REAL (pr), DIMENSION (:),     ALLOCATABLE :: tempDrhs_loc
+    REAL (pr), DIMENSION (:,:),   ALLOCATABLE :: pres, pres_prev
+    REAL (pr), DIMENSION (:,:,:), ALLOCATABLE :: dmyu_loc, d2myu_loc
+    REAL (pr), DIMENSION (:,:),   ALLOCATABLE :: charI, charX, charI_prev, charX_prev
+    
+    REAL (pr) :: cp, R, curY, cp_prev, R_prev, curY_prev
+    INTEGER :: l, nstp, locnvar
+
+    locnvar=dim+Nspec+1    
+
+    IF (ALLOCATED(tempDrhs_loc)) DEALLOCATE(tempDrhs_loc)
+    ALLOCATE(tempDrhs_loc(myne_loc*mynloc))
+    CALL internal_Drhs(tempDrhs_loc,myu_loc,myu_loc_prev,mymeth,dim)
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, myjl, nloc, iloc)
+          IF(nloc > 0 ) THEN
+             IF (ABS(face(1)) == 1) THEN
+                DO jj=1,myne_loc
+                   Dmyrhs_loc((jj-1)*mynloc+iloc(1:nloc)) = tempDrhs_loc((jj-1)*mynloc+iloc(1:nloc))  !from internal_Drhs
+                END DO
+             END IF
+          END IF
+       END IF
+    END DO
+    IF (ALLOCATED(tempDrhs_loc)) DEALLOCATE(tempDrhs_loc) 
+
+    IF (ALLOCATED(pres)) DEALLOCATE(pres) 
+    IF (ALLOCATED(pres_prev)) DEALLOCATE(pres_prev) 
+    IF (ALLOCATED(dmyu_loc)) DEALLOCATE(dmyu_loc) 
+    IF (ALLOCATED(d2myu_loc)) DEALLOCATE(d2myu_loc) 
+    ALLOCATE(pres(mynloc,locnvar),pres_prev(mynloc,locnvar),dmyu_loc(locnvar,mynloc,dim),d2myu_loc(locnvar,mynloc,dim))
+
+    DO nstp=1,mynloc
+       curY_prev=1.0_pr-SUM(myu_loc_prev(nstp,nspc(1):nspc(Nspec-1)))/myu_loc_prev(nstp,nden) !Y0_Nspec
+       curY=(-SUM(myu_loc(nstp,nspc(1):nspc(Nspec-1)))-curY_prev*myu_loc(nstp,nden))/myu_loc_prev(nstp,nden) !Y'_Nspec
+       R  = curY/MW_in(Nspec)  !R'_Nspec
+       cp = curY*cp_in(Nspec)  !cp'_Nspec
+       cp_prev = curY_prev*cp_in(Nspec) 
+       R_prev  = curY_prev/MW_in(Nspec)
+       DO l=1,Nspec-1
+          cp = cp + (myu_loc(nstp,nspc(l))-myu_loc_prev(nstp,nspc(l))/myu_loc_prev(nstp,nden)*myu_loc(nstp,nden))/myu_loc_prev(nstp,nden)*cp_in(l)  !cp'
+          R  = R  + (myu_loc(nstp,nspc(l))-myu_loc_prev(nstp,nspc(l))/myu_loc_prev(nstp,nden)*myu_loc(nstp,nden))/myu_loc_prev(nstp,nden)/MW_in(l)  !R'
+          cp_prev = cp_prev + myu_loc_prev(nstp,nspc(l))/myu_loc_prev(nstp,nden)*cp_in(l)  !cp0
+          R_prev  = R_prev  + myu_loc_prev(nstp,nspc(l))/myu_loc_prev(nstp,nden)/MW_in(l)  !R0
+       END DO
+       pres_prev(nstp,1) = (myu_loc_prev(nstp,neng)-0.5_pr*SUM(myu_loc_prev(nstp,nvel(1):nvel(dim))**2)/myu_loc_prev(nstp,nden))/(cp_prev/R_prev-1.0_pr)  !pressure
+       pres(nstp,1) = (myu_loc_prev(nstp,neng)-0.5_pr*SUM(myu_loc_prev(nstp,nvel(1):nvel(dim))**2)/myu_loc_prev(nstp,nden))*(cp_prev*R-cp*R_prev)/(cp_prev-R_prev)**2 +  &
+                (myu_loc(nstp,neng)+0.5_pr*SUM(myu_loc_prev(nstp,nvel(1):nvel(dim))**2)/myu_loc_prev(nstp,nden)**2*myu_loc(nstp,nden) -  &
+                 SUM(myu_loc_prev(nstp,nvel(1):nvel(dim))*myu_loc(nstp,nvel(1):nvel(dim)))/myu_loc_prev(nstp,nden) ) /  &
+                (cp_prev/R_prev-1.0_pr)
+    END DO
+    DO i=1,dim
+       pres_prev(:,1+i) = myu_loc_prev(:,nvel(i))/myu_loc_prev(:,nden)  !u0
+       pres(:,1+i) = (myu_loc(:,nvel(i)) - myu_loc_prev(:,nvel(i))*myu_loc(:,nden)/myu_loc_prev(:,nden) )/myu_loc_prev(:,nden) !u'
+    END DO
+    DO i=1,Nspec-1
+       pres_prev(:,dim+1+i) = myu_loc_prev(:,nspc(i))/myu_loc_prev(:,nden)  !Y0
+       pres(:,dim+1+i) = (myu_loc(:,nspc(i)) - myu_loc_prev(:,nspc(i))*myu_loc(:,nden)/myu_loc_prev(:,nden) )/myu_loc_prev(:,nden) !Y'
+    END DO 
+    pres_prev(:,locnvar) = myu_loc_prev(:,nden) !rho0
+    pres(:,locnvar) = myu_loc(:,nden) !rho'
+ 
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, myjl, nloc, iloc)
+          IF(nloc > 0 ) THEN
+             IF (ABS(face(1)) == 1) THEN
+                IF (ALLOCATED(charI)) DEALLOCATE(charI)
+                IF (ALLOCATED(charX)) DEALLOCATE(charX)
+                IF (ALLOCATED(charI_prev)) DEALLOCATE(charI_prev)
+                IF (ALLOCATED(charX_prev)) DEALLOCATE(charX_prev)
+                ALLOCATE(charI(nloc,locnvar),charX(nloc,locnvar),charI_prev(nloc,locnvar),charX_prev(nloc,locnvar))
+
+                CALL c_diff_fast(pres(:,1:locnvar), dmyu_loc(1:locnvar,:,:), d2myu_loc(1:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar, 1, locnvar) 
+
+                d2myu_loc(1,iloc(1:nloc),1) = 1.0_pr-SUM(myu_loc_prev(iloc(1:nloc),nspc(1):nspc(Nspec-1)))/myu_loc_prev(iloc(1:nloc),nden) !Y_Nspec 0
+                d2myu_loc(2,iloc(1:nloc),1) = d2myu_loc(1,iloc(1:nloc),1)*cp_in(Nspec)  !cp_Nspec 0
+                d2myu_loc(2,iloc(1:nloc),2) = d2myu_loc(1,iloc(1:nloc),1)/MW_in(Nspec)  !R_Nspec 0
+                DO l=1,Nspec-1
+                   d2myu_loc(2,iloc(1:nloc),1)  = d2myu_loc(2,iloc(1:nloc),1)  + myu_loc_prev(iloc(1:nloc),nspc(l))/myu_loc_prev(iloc(1:nloc),nden)*cp_in(l)  !cp 0
+                   d2myu_loc(2,iloc(1:nloc),2)  = d2myu_loc(2,iloc(1:nloc),2)  + myu_loc_prev(iloc(1:nloc),nspc(l))/myu_loc_prev(iloc(1:nloc),nden)/MW_in(l)  !R 0 
+                END DO
+                d2myu_loc(1,iloc(1:nloc),1) = d2myu_loc(2,iloc(1:nloc),1)/(d2myu_loc(2,iloc(1:nloc),1)-d2myu_loc(2,iloc(1:nloc),2))  !gamma0=cp0/(cp0-R0)
+                d2myu_loc(1,iloc(1:nloc),2) = SQRT(d2myu_loc(1,iloc(1:nloc),1)*pres_prev(iloc(1:nloc),1)/myu_loc_prev(iloc(1:nloc),nden))  !c0=SQRT(gamma0*P0/rho0) 
+                charI(1:nloc,2) = pres_prev(iloc(1:nloc),2) * (d2myu_loc(1,iloc(1:nloc),2)**2*dmyu_loc(locnvar,iloc(1:nloc),1) - dmyu_loc(1,iloc(1:nloc),1))
+                DO ii=3,dim+Nspec
+                   charI(1:nloc,ii) = pres_prev(iloc(1:nloc),2)*dmyu_loc(ii,iloc(1:nloc),1)
+                END DO
+                IF( face(1) == 1  ) THEN                          ! Top
+                   charI(1:nloc,1) = 0.0_pr
+                   charI(1:nloc,locnvar) = (pres_prev(iloc(1:nloc),2) + d2myu_loc(1,iloc(1:nloc),2)) * &
+                                                 (dmyu_loc(1,iloc(1:nloc),1) + myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1)) 
+                ELSE IF( face(1) == -1  ) THEN                    ! Bottom
+                   charI(1:nloc,1) =       (pres_prev(iloc(1:nloc),2) - d2myu_loc(1,iloc(1:nloc),2)) * &
+                                                 (dmyu_loc(1,iloc(1:nloc),1) - myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1)) 
+                   charI(1:nloc,locnvar) = 0.0_pr
+                END IF
+
+                CALL c_diff_fast(pres_prev(:,1:locnvar), dmyu_loc(1:locnvar,:,:), d2myu_loc(1:locnvar,:,:), myjl, mynloc, mymeth, 10, locnvar, 1, locnvar) 
+
+                d2myu_loc(1,iloc(1:nloc),1) = 1.0_pr-SUM(myu_loc_prev(iloc(1:nloc),nspc(1):nspc(Nspec-1)))/myu_loc_prev(iloc(1:nloc),nden) !Y_Nspec 0
+                d2myu_loc(2,iloc(1:nloc),1) = d2myu_loc(1,iloc(1:nloc),1)*cp_in(Nspec)  !cp_Nspec 0
+                d2myu_loc(2,iloc(1:nloc),2) = d2myu_loc(1,iloc(1:nloc),1)/MW_in(Nspec)  !R_Nspec 0
+                DO l=1,Nspec-1
+                   d2myu_loc(2,iloc(1:nloc),1)  = d2myu_loc(2,iloc(1:nloc),1)  + myu_loc_prev(iloc(1:nloc),nspc(l))/myu_loc_prev(iloc(1:nloc),nden)*cp_in(l)  !cp 0
+                   d2myu_loc(2,iloc(1:nloc),2)  = d2myu_loc(2,iloc(1:nloc),2)  + myu_loc_prev(iloc(1:nloc),nspc(l))/myu_loc_prev(iloc(1:nloc),nden)/MW_in(l)  !R 0 
+                END DO
+                d2myu_loc(1,iloc(1:nloc),1) = d2myu_loc(2,iloc(1:nloc),1)/(d2myu_loc(2,iloc(1:nloc),1)-d2myu_loc(2,iloc(1:nloc),2))  !gamma0=cp0/(cp0-R0)
+                d2myu_loc(1,iloc(1:nloc),2) = SQRT(d2myu_loc(1,iloc(1:nloc),1)*pres_prev(iloc(1:nloc),1)/myu_loc_prev(iloc(1:nloc),nden))  !c0=SQRT(gamma0*P0/rho0)
+ 
+                dmyu_loc(2,iloc(1:nloc),2) = (-SUM(myu_loc(iloc(1:nloc),nspc(1):nspc(Nspec-1))) - (myu_loc_prev(iloc(1:nloc),nden)-SUM(myu_loc_prev(iloc(1:nloc),nspc(1):nspc(Nspec-1)))) & 
+                                             /myu_loc_prev(iloc(1:nloc),nden)*myu_loc(iloc(1:nloc),nden) )/myu_loc_prev(iloc(1:nloc),nden)  !Y'_Nspec
+                dmyu_loc(1,iloc(1:nloc),2) = dmyu_loc(2,iloc(1:nloc),2)*cp_in(Nspec) !cp'_Nspec
+                dmyu_loc(2,iloc(1:nloc),2) = dmyu_loc(2,iloc(1:nloc),2)/MW_in(Nspec) !R'_Nspec
+                DO l=1,Nspec-1
+                   dmyu_loc(1,iloc(1:nloc),2)  = dmyu_loc(1,iloc(1:nloc),2)  + (myu_loc(iloc(1:nloc),nspc(l)) - &
+                                 myu_loc_prev(iloc(1:nloc),nspc(l))/myu_loc_prev(iloc(1:nloc),nden)*myu_loc(iloc(1:nloc),nden))/myu_loc_prev(iloc(1:nloc),nden)*cp_in(l)  !cp'
+                   dmyu_loc(2,iloc(1:nloc),2)  = dmyu_loc(2,iloc(1:nloc),2)  + (myu_loc(iloc(1:nloc),nspc(l)) - &
+                                 myu_loc_prev(iloc(1:nloc),nspc(l))/myu_loc_prev(iloc(1:nloc),nden)*myu_loc(iloc(1:nloc),nden))/myu_loc_prev(iloc(1:nloc),nden)/MW_in(l)  !R'
+                END DO
+                dmyu_loc(1,iloc(1:nloc),2) = (d2myu_loc(2,iloc(1:nloc),1)*dmyu_loc(2,iloc(1:nloc),2) - dmyu_loc(1,iloc(1:nloc),2)*d2myu_loc(2,iloc(1:nloc),2)) / &
+                                             (d2myu_loc(2,iloc(1:nloc),1)-d2myu_loc(2,iloc(1:nloc),2))**2  !gamma'=(cp0*R'-cp'*R0)/(cp0-R0)^2
+                dmyu_loc(2,iloc(1:nloc),2) = 0.5_pr/SQRT(d2myu_loc(1,iloc(1:nloc),1)*pres_prev(iloc(1:nloc),1)/myu_loc_prev(iloc(1:nloc),nden)) * &
+                        (d2myu_loc(1,iloc(1:nloc),1)*pres(iloc(1:nloc),1)+dmyu_loc(1,iloc(1:nloc),2)*pres_prev(iloc(1:nloc),1))/myu_loc_prev(iloc(1:nloc),nden) - &
+                        d2myu_loc(1,iloc(1:nloc),1)*pres_prev(iloc(1:nloc),1)/myu_loc_prev(iloc(1:nloc),nden)**2*myu_loc(iloc(1:nloc),nden)  !c'=1/2/SQRT(gamma0*P0/rho0)*(gamma*P/rho)'
+
+                charI_prev(1:nloc,2) = pres_prev(iloc(1:nloc),2)*(d2myu_loc(1,iloc(1:nloc),2)**2*dmyu_loc(locnvar,iloc(1:nloc),1) - dmyu_loc(1,iloc(1:nloc),1)) !u*(c^2*drho/dx - dp/dx)
+                DO ii=3,dim+Nspec
+                   charI_prev(1:nloc,ii) = pres_prev(iloc(1:nloc),2)*dmyu_loc(ii,iloc(1:nloc),1)
+                END DO
+                IF( face(1) == 1  ) THEN                          ! Top
+                   charI_prev(1:nloc,1) = 0.0_pr
+                   charI_prev(1:nloc,locnvar) = (pres_prev(iloc(1:nloc),2) + d2myu_loc(1,iloc(1:nloc),2)) * &
+                              (dmyu_loc(1,iloc(1:nloc),1) + myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))  !(u+c)*(dp/dx+rho*c*du/dx)
+                ELSE IF( face(1) == -1  ) THEN                    ! Bottom
+                   charI_prev(1:nloc,1) = (pres_prev(iloc(1:nloc),2) - d2myu_loc(1,iloc(1:nloc),2)) * &
+                               (dmyu_loc(1,iloc(1:nloc),1) - myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))  !(u-c)*(dp/dx-rho*c*du/dx)
+                   charI_prev(1:nloc,locnvar) = 0.0_pr
+                END IF
+
+                charI(1:nloc,2) = charI(1:nloc,2) + pres(iloc(1:nloc),2)*(d2myu_loc(1,iloc(1:nloc),2)**2*dmyu_loc(locnvar,iloc(1:nloc),1) - dmyu_loc(1,iloc(1:nloc),1)) !u*(c^2*drho/dx - dp/dx)
+                DO ii=3,dim+Nspec
+                   charI(1:nloc,ii) = charI(1:nloc,ii) + pres(iloc(1:nloc),2)*dmyu_loc(ii,iloc(1:nloc),1)
+                END DO
+                IF( face(1) == 1  ) THEN                          ! Top
+                   charI(1:nloc,1) = 0.0_pr
+                   charI(1:nloc,locnvar) = charI(1:nloc,locnvar) + (pres(iloc(1:nloc),2) + dmyu_loc(2,iloc(1:nloc),2)) * &
+                              (dmyu_loc(1,iloc(1:nloc),1) + myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))  !(u+c)*(dp/dx+rho*c*du/dx)
+                ELSE IF( face(1) == -1  ) THEN                    ! Bottom
+                   charI(1:nloc,1) = charI(1:nloc,1) + (pres(iloc(1:nloc),2) - dmyu_loc(2,iloc(1:nloc),2)) * &
+                              (dmyu_loc(1,iloc(1:nloc),1) - myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))  !(u-c)*(dp/dx-rho*c*du/dx)
+                   charI(1:nloc,locnvar) = 0.0_pr
+                END IF
+
+                charI(1:nloc,2) = charI(1:nloc,2) + pres_prev(iloc(1:nloc),2)*2.0_pr*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),2)*dmyu_loc(locnvar,iloc(1:nloc),1)
+                IF( face(1) == 1  ) THEN                          ! Top
+                   charI(1:nloc,1) = 0.0_pr
+                   charI(1:nloc,locnvar) = charI(1:nloc,locnvar) + (pres_prev(iloc(1:nloc),2) + d2myu_loc(1,iloc(1:nloc),2))*dmyu_loc(2,iloc(1:nloc),1) * &
+                              (myu_loc(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)+myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(2,iloc(1:nloc),2)) 
+                ELSE IF( face(1) == -1  ) THEN                    ! Bottom
+                   charI(1:nloc,1) = charI(1:nloc,1) - (pres_prev(iloc(1:nloc),2) - d2myu_loc(1,iloc(1:nloc),2))*dmyu_loc(2,iloc(1:nloc),1) * &
+                              (myu_loc(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)+myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(2,iloc(1:nloc),2)) 
+                   charI(1:nloc,locnvar) = 0.0_pr
+                END IF
+
+                charX_prev(1:nloc,1) = 0.5_pr/d2myu_loc(1,iloc(1:nloc),2)**2*(charI_prev(1:nloc,1)+charI_prev(1:nloc,locnvar)+2.0_pr*charI_prev(1:nloc,2))
+                charX_prev(1:nloc,2) = 0.5_pr/d2myu_loc(1,iloc(1:nloc),2)/myu_loc_prev(iloc(1:nloc),nden)*(charI_prev(1:nloc,locnvar)-charI_prev(1:nloc,1))
+                DO ii=3,dim+Nspec
+                   charX_prev(1:nloc,ii) = charI_prev(1:nloc,ii)
+                END DO
+                charX_prev(1:nloc,locnvar) = 0.5_pr*(charI_prev(1:nloc,locnvar)+charI_prev(1:nloc,1))
+
+                charX(1:nloc,1) = 0.5_pr/d2myu_loc(1,iloc(1:nloc),2)**2*(charI(1:nloc,1)+charI(1:nloc,locnvar)+2.0_pr*charI(1:nloc,2)) &
+                                  - charX_prev(1:nloc,1)*2.0_pr*dmyu_loc(2,iloc(1:nloc),2)/d2myu_loc(1,iloc(1:nloc),2)
+                charX(1:nloc,2) = 0.5_pr/d2myu_loc(1,iloc(1:nloc),2)/myu_loc_prev(iloc(1:nloc),nden) * &
+                       (charI(1:nloc,locnvar) - charI(1:nloc,1) - (myu_loc(iloc(1:nloc),nden)/myu_loc_prev(iloc(1:nloc),nden) + dmyu_loc(2,iloc(1:nloc),2)/d2myu_loc(1,iloc(1:nloc),2)) * &
+                       (charI_prev(1:nloc,locnvar)-charI_prev(1:nloc,1)))
+                DO ii=3,dim+Nspec
+                   charX(1:nloc,ii) = charI(1:nloc,ii)
+                END DO
+                charX(1:nloc,locnvar) = 0.5_pr*(charI(1:nloc,locnvar)+charI(1:nloc,1))
+
+                Dmyrhs_loc((nden-1)*mynloc+iloc(1:nloc)) = Dmyrhs_loc((nden-1)*mynloc+iloc(1:nloc)) - charX(1:nloc,1)
+                DO ii=nvel(1),nvel(dim)
+                   Dmyrhs_loc((ii-1)*mynloc+iloc(1:nloc)) = Dmyrhs_loc((ii-1)*mynloc+iloc(1:nloc))  & 
+                                                            - pres_prev(iloc(1:nloc),ii-nvel(1)+2)*charX(1:nloc,1) - pres(iloc(1:nloc),ii-nvel(1)+2)*charX_prev(1:nloc,1) &
+                                                            - myu_loc_prev(iloc(1:nloc),nden)*charX(1:nloc,ii-nvel(1)+2) - myu_loc(iloc(1:nloc),nden)*charX_prev(1:nloc,ii-nvel(1)+2)
+                END DO
+                Dmyrhs_loc((neng-1)*mynloc+iloc(1:nloc)) = Dmyrhs_loc((neng-1)*mynloc+iloc(1:nloc)) &
+                      - 0.5_pr*SUM(pres_prev(iloc(1:nloc),2:dim+1)**2,DIM=2)*charX(1:nloc,1) - SUM(pres_prev(iloc(1:nloc),2:dim+1)*pres_prev(iloc(1:nloc),2:dim+1),DIM=2)*charX_prev(1:nloc,1) &
+                      - SUM(myu_loc_prev(iloc(1:nloc),nvel(1):nvel(dim))*charX(1:nloc,2:dim+1),DIM=2) - SUM(myu_loc(iloc(1:nloc),nvel(1):nvel(dim))*charX_prev(1:nloc,2:dim+1),DIM=2) &
+                      - 1.0_pr/(d2myu_loc(1,iloc(1:nloc),1)-1.0_pr)*(charX(1:nloc,locnvar) - dmyu_loc(1,iloc(1:nloc),2)/(d2myu_loc(1,iloc(1:nloc),1)-1.0_pr)*charX_prev(1:nloc,locnvar)) 
+                DO ii=nspc(1),nspc(Nspec-1)
+                   Dmyrhs_loc((ii-1)*mynloc+iloc(1:nloc)) = Dmyrhs_loc((ii-1)*mynloc+iloc(1:nloc))  & 
+                                                            - pres_prev(iloc(1:nloc),ii-nspc(1)+dim+2)*charX(1:nloc,1) - pres(iloc(1:nloc),ii-nspc(1)+dim+2)*charX_prev(1:nloc,1) &
+                                                            - myu_loc_prev(iloc(1:nloc),nden)*charX(1:nloc,ii-nspc(1)+dim+2) - myu_loc(iloc(1:nloc),nden)*charX_prev(1:nloc,ii-nspc(1)+dim+2)
+                END DO
+
+                IF (ALLOCATED(charI)) DEALLOCATE(charI)
+                IF (ALLOCATED(charX)) DEALLOCATE(charX)
+                IF (ALLOCATED(charI_prev)) DEALLOCATE(charI_prev)
+                IF (ALLOCATED(charX_prev)) DEALLOCATE(charX_prev)
+             END IF
+          END IF
+       END IF
+    END DO
+
+    IF (ALLOCATED(pres)) DEALLOCATE(pres) 
+    IF (ALLOCATED(pres_prev)) DEALLOCATE(pres_prev) 
+    IF (ALLOCATED(dmyu_loc)) DEALLOCATE(dmyu_loc) 
+    IF (ALLOCATED(d2myu_loc)) DEALLOCATE(d2myu_loc) 
+  END SUBROUTINE user_evolutionary_liu_BC_Drhs 
+
+  SUBROUTINE user_evolutionary_liu_BC_Drhs_diag (Drhs_diag_local, myu_loc_prev, myne_loc, mynloc, myjl, mymeth)
+    !--Sets rhs for boundary conditions
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: myne_loc, mynloc, myjl, mymeth
+    REAL (pr), DIMENSION (mynloc*myne_loc), INTENT (INOUT) :: Drhs_diag_local
+    REAL (pr), DIMENSION (mynloc,myne_loc), INTENT (IN) :: myu_loc_prev
+
+    INTEGER :: ie, i, ii, shift, jj
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+
+    REAL (pr), DIMENSION (:),     ALLOCATABLE :: tempdiag_loc
+    REAL (pr), DIMENSION (:,:),   ALLOCATABLE :: charI, charX, charI_prev, charX_prev
+    REAL (pr), DIMENSION (mynloc,dim) :: du_diag_local, d2u_diag_local
+    REAL (pr), DIMENSION (mynloc,3):: pres_prev
+    REAL (pr), DIMENSION (3,mynloc,dim) :: dmyu_loc, d2myu_loc
+    REAL (pr) :: cp_prev, R_prev, curY_prev
+    INTEGER :: l, nstp
+
+    IF (ALLOCATED(tempdiag_loc)) DEALLOCATE(tempdiag_loc)
+    ALLOCATE(tempdiag_loc(myne_loc*mynloc))
+    CALL internal_Drhs_diag(tempdiag_loc,myu_loc_prev,mymeth,dim)
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, myjl, nloc, iloc)
+          IF(nloc > 0 ) THEN
+             IF (ABS(face(1)) == 1) THEN
+                DO jj=1,myne_loc
+                   Drhs_diag_local((jj-1)*mynloc+iloc(1:nloc)) = tempdiag_loc((jj-1)*mynloc+iloc(1:nloc))  !from internal_Drhs_diag
+                END DO
+             END IF
+          END IF
+       END IF
+    END DO
+    IF (ALLOCATED(tempdiag_loc)) DEALLOCATE(tempdiag_loc) 
+
+    CALL c_diff_diag(du_diag_local, d2u_diag_local, j_lev, mynloc, mymeth, mymeth, 10)
+
+    DO nstp=1,mynloc
+       curY_prev=1.0_pr-SUM(myu_loc_prev(nstp,nspc(1):nspc(Nspec-1)))/myu_loc_prev(nstp,nden) !Y0_Nspec
+       cp_prev = curY_prev*cp_in(Nspec)
+       R_prev  = curY_prev/MW_in(Nspec)
+       DO l=1,Nspec-1
+          cp_prev = cp_prev + myu_loc_prev(nstp,nspc(l))/myu_loc_prev(nstp,nden)*cp_in(l)  !cp0
+          R_prev  = R_prev  + myu_loc_prev(nstp,nspc(l))/myu_loc_prev(nstp,nden)/MW_in(l)  !R0
+       END DO
+       pres_prev(nstp,1) = (myu_loc_prev(nstp,neng)-0.5_pr*SUM(myu_loc_prev(nstp,nvel(1):nvel(dim))**2)/myu_loc_prev(nstp,nden))/(cp_prev/R_prev-1.0_pr)  !pressure
+    END DO
+    pres_prev(:,2) = myu_loc_prev(:,nvel(1))/myu_loc_prev(:,nden)  !u0
+    pres_prev(:,3) = myu_loc_prev(:,nden)  !rho0
+ 
+    CALL c_diff_fast(pres_prev, dmyu_loc(:,:,:), d2myu_loc(:,:,:), myjl, mynloc, mymeth, 10, 3, 1, 3) ! dp0/dx, du0/dx, drho0/dx
+
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, myjl, nloc, iloc)
+          IF(nloc > 0 ) THEN
+             IF (ABS(face(1)) == 1) THEN
+                IF (ALLOCATED(charI)) DEALLOCATE(charI)
+                IF (ALLOCATED(charX)) DEALLOCATE(charX)
+                IF (ALLOCATED(charI_prev)) DEALLOCATE(charI_prev)
+                IF (ALLOCATED(charX_prev)) DEALLOCATE(charX_prev)
+                ALLOCATE(charI(nloc,4),charX(nloc,3),charI_prev(nloc,3),charX_prev(nloc,1))
+                d2myu_loc(1,iloc(1:nloc),1) = 1.0_pr-SUM(myu_loc_prev(iloc(1:nloc),nspc(1):nspc(Nspec-1)))/myu_loc_prev(iloc(1:nloc),nden) !Y_Nspec 0
+                d2myu_loc(2,iloc(1:nloc),1) = d2myu_loc(1,iloc(1:nloc),1)*cp_in(Nspec)  !cp_Nspec 0
+                d2myu_loc(2,iloc(1:nloc),2) = d2myu_loc(1,iloc(1:nloc),1)/MW_in(Nspec)  !R_Nspec 0
+                DO l=1,Nspec-1
+                   d2myu_loc(2,iloc(1:nloc),1)  = d2myu_loc(2,iloc(1:nloc),1)  + myu_loc_prev(iloc(1:nloc),nspc(l))/myu_loc_prev(iloc(1:nloc),nden)*cp_in(l)  !cp 0
+                   d2myu_loc(2,iloc(1:nloc),2)  = d2myu_loc(2,iloc(1:nloc),2)  + myu_loc_prev(iloc(1:nloc),nspc(l))/myu_loc_prev(iloc(1:nloc),nden)/MW_in(l)  !R 0 
+                END DO
+                d2u_diag_local(iloc(1:nloc),1) = d2myu_loc(2,iloc(1:nloc),1) !cp0
+                d2u_diag_local(iloc(1:nloc),2) = d2myu_loc(2,iloc(1:nloc),2) !R0
+                dmyu_loc(2,iloc(1:nloc),2) = d2myu_loc(2,iloc(1:nloc),1)/(d2myu_loc(2,iloc(1:nloc),1)-d2myu_loc(2,iloc(1:nloc),2))  !gamma0=cp0/(cp0-R0)
+                dmyu_loc(1,iloc(1:nloc),2) = SQRT(dmyu_loc(2,iloc(1:nloc),2)*pres_prev(iloc(1:nloc),1)/myu_loc_prev(iloc(1:nloc),nden))  !c0=SQRT(gamma0*P0/rho0)
+
+                charI_prev(1:nloc,2) = pres_prev(iloc(1:nloc),2)*(dmyu_loc(1,iloc(1:nloc),2)**2*dmyu_loc(3,iloc(1:nloc),1) - dmyu_loc(1,iloc(1:nloc),1)) !u*(c^2*drho/dx - dp/dx)
+                IF( face(1) == 1  ) THEN                          ! Top
+                   charI_prev(1:nloc,1) = 0.0_pr
+                   charI_prev(1:nloc,3) = (pres_prev(iloc(1:nloc),2) + dmyu_loc(1,iloc(1:nloc),2)) * &
+                              (dmyu_loc(1,iloc(1:nloc),1) + myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))  !(u+c)*(dp/dx+rho*c*du/dx)
+                ELSE IF( face(1) == -1  ) THEN                    ! Bottom
+                   charI_prev(1:nloc,1) = (pres_prev(iloc(1:nloc),2) - dmyu_loc(1,iloc(1:nloc),2)) * &
+                              (dmyu_loc(1,iloc(1:nloc),1) - myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))  !(u+c)*(dp/dx+rho*c*du/dx)
+                   charI_prev(1:nloc,3) = 0.0_pr
+                END IF
+
+                charX_prev(1:nloc,1) = 0.5_pr/dmyu_loc(1,iloc(1:nloc),2)**2*(charI_prev(1:nloc,1)+charI_prev(1:nloc,3)+2.0_pr*charI_prev(1:nloc,2))
+
+                DO jj=1,myne_loc
+                   IF (jj==nden) THEN
+                      d2myu_loc(2,iloc(1:nloc),1) = -myu_loc_prev(iloc(1:nloc),nvel(1))/myu_loc_prev(iloc(1:nloc),nden)**2 !u_diag
+                      d2myu_loc(2,iloc(1:nloc),2) = 0.0_pr  !gamma_diag
+                      d2myu_loc(1,iloc(1:nloc),1) = 0.5_pr*SUM(myu_loc_prev(iloc(1:nloc),nvel(1):nvel(dim))**2,DIM=2)/myu_loc_prev(iloc(1:nloc),nden)**2*(dmyu_loc(2,iloc(1:nloc),2)-1.0_pr) !p_diag
+                      d2myu_loc(1,iloc(1:nloc),2) = 0.5_pr/dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),2)/myu_loc_prev(iloc(1:nloc),nden) * &
+                                                    (d2myu_loc(1,iloc(1:nloc),1)-pres_prev(iloc(1:nloc),1)/myu_loc_prev(iloc(1:nloc),nden) ) !c_diag
+                      IF ( face(1) == 1  ) THEN                          ! Top
+                         charI(1:nloc,1) = 0.0_pr
+                         charI(1:nloc,3) = (pres_prev(iloc(1:nloc),2)+dmyu_loc(1,iloc(1:nloc),2))*(du_diag_local(iloc(1:nloc),1)* &
+                                           (d2myu_loc(1,iloc(1:nloc),1)+myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*d2myu_loc(2,iloc(1:nloc),1)) + &
+                                           dmyu_loc(2,iloc(1:nloc),1)*(dmyu_loc(1,iloc(1:nloc),2)+myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2))) + &
+                                           (d2myu_loc(2,iloc(1:nloc),1)+d2myu_loc(1,iloc(1:nloc),2))*(dmyu_loc(1,iloc(1:nloc),1)+ &
+                                           myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))
+                      ELSE IF (face(1) == -1) THEN
+                         charI(1:nloc,1) = (pres_prev(iloc(1:nloc),2)-dmyu_loc(1,iloc(1:nloc),2))*(du_diag_local(iloc(1:nloc),1)* &
+                                           (d2myu_loc(1,iloc(1:nloc),1)-myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*d2myu_loc(2,iloc(1:nloc),1)) - &
+                                           dmyu_loc(2,iloc(1:nloc),1)*(dmyu_loc(1,iloc(1:nloc),2)+myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2))) + &
+                                           (d2myu_loc(2,iloc(1:nloc),1)-d2myu_loc(1,iloc(1:nloc),2))*(dmyu_loc(1,iloc(1:nloc),1)- &
+                                           myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))
+                         charI(1:nloc,3) = 0.0_pr
+                      END IF
+                      charI(1:nloc,2) = pres_prev(iloc(1:nloc),2)*(du_diag_local(iloc(1:nloc),1)*(dmyu_loc(1,iloc(1:nloc),2)**2-d2myu_loc(1,iloc(1:nloc),1)) + &
+                                        2.0_pr*dmyu_loc(1,iloc(1:nloc),2)*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(3,iloc(1:nloc),1)) + &
+                                        d2myu_loc(2,iloc(1:nloc),1)*(dmyu_loc(1,iloc(1:nloc),2)**2*dmyu_loc(3,iloc(1:nloc),1)-dmyu_loc(1,iloc(1:nloc),1))
+                      charX(1:nloc,1) = 0.5_pr/dmyu_loc(1,iloc(1:nloc),2)**2 * (charI(1:nloc,1)+charI(1:nloc,3)+2.0_pr*charI(1:nloc,2)) - &
+                                                     2.0_pr*d2myu_loc(1,iloc(1:nloc),2)/dmyu_loc(1,iloc(1:nloc),2)*charX_prev(1:nloc,1)
+                      Drhs_diag_local((jj-1)*mynloc+iloc(1:nloc)) = Drhs_diag_local((jj-1)*mynloc+iloc(1:nloc)) - charX(1:nloc,1)
+                   ELSE IF (jj==nvel(1)) THEN
+                      d2myu_loc(2,iloc(1:nloc),1) = 1.0_pr/myu_loc_prev(iloc(1:nloc),nden) !u_diag
+                      d2myu_loc(2,iloc(1:nloc),2) = 0.0_pr  !gamma_diag
+                      d2myu_loc(1,iloc(1:nloc),1) = -myu_loc_prev(iloc(1:nloc),nvel(1))/myu_loc_prev(iloc(1:nloc),nden)*(dmyu_loc(2,iloc(1:nloc),2)-1.0_pr) !p_diag
+                      d2myu_loc(1,iloc(1:nloc),2) = 0.5_pr/dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),2)/myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),1) !c_diag
+                      IF ( face(1) == 1  ) THEN                          ! Top
+                         charI(1:nloc,1) = 0.0_pr
+                         charI(1:nloc,3) = (pres_prev(iloc(1:nloc),2)+dmyu_loc(1,iloc(1:nloc),2))*(du_diag_local(iloc(1:nloc),1)* &
+                                           (d2myu_loc(1,iloc(1:nloc),1)+myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*d2myu_loc(2,iloc(1:nloc),1)) + &
+                                           dmyu_loc(2,iloc(1:nloc),1)*myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)) + &
+                                           (d2myu_loc(2,iloc(1:nloc),1)+d2myu_loc(1,iloc(1:nloc),2))*(dmyu_loc(1,iloc(1:nloc),1)+ &
+                                           myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))
+                      ELSE IF (face(1) == -1) THEN
+                         charI(1:nloc,1) = (pres_prev(iloc(1:nloc),2)-dmyu_loc(1,iloc(1:nloc),2))*(du_diag_local(iloc(1:nloc),1)* &
+                                           (d2myu_loc(1,iloc(1:nloc),1)-myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*d2myu_loc(2,iloc(1:nloc),1)) - &
+                                           dmyu_loc(2,iloc(1:nloc),1)*myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)) + &
+                                           (d2myu_loc(2,iloc(1:nloc),1)-d2myu_loc(1,iloc(1:nloc),2))*(dmyu_loc(1,iloc(1:nloc),1)- &
+                                           myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))
+                         charI(1:nloc,3) = 0.0_pr
+                      END IF
+                      charI(1:nloc,2) = pres_prev(iloc(1:nloc),2)*(2.0_pr*dmyu_loc(1,iloc(1:nloc),2)*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(3,iloc(1:nloc),1) - &
+                                        du_diag_local(iloc(1:nloc),1)*d2myu_loc(1,iloc(1:nloc),1)) + &
+                                        d2myu_loc(2,iloc(1:nloc),1)*(dmyu_loc(1,iloc(1:nloc),2)**2*dmyu_loc(3,iloc(1:nloc),1)-dmyu_loc(1,iloc(1:nloc),1))
+                      charX(1:nloc,1) = 0.5_pr/dmyu_loc(1,iloc(1:nloc),2)**2 * (charI(1:nloc,1)+charI(1:nloc,3)+2.0_pr*charI(1:nloc,2)) - &
+                                                     2.0_pr*d2myu_loc(1,iloc(1:nloc),2)/dmyu_loc(1,iloc(1:nloc),2)*charX_prev(1:nloc,1)
+                      charX(1:nloc,2) = 0.5_pr/myu_loc_prev(iloc(1:nloc),nden)/dmyu_loc(1,iloc(1:nloc),2) * (charI(1:nloc,3)-charI(1:nloc,1) - &
+                                                     d2myu_loc(1,iloc(1:nloc),2)/dmyu_loc(1,iloc(1:nloc),2)*(charI_prev(1:nloc,3)-charI_prev(1:nloc,1)))
+                      Drhs_diag_local((jj-1)*mynloc+iloc(1:nloc)) = Drhs_diag_local((jj-1)*mynloc+iloc(1:nloc)) - d2myu_loc(2,iloc(1:nloc),1)*charX_prev(1:nloc,1) - &
+                                                     pres_prev(iloc(1:nloc),2)*charX(1:nloc,1) - myu_loc_prev(iloc(1:nloc),nden)*charX(1:nloc,2)
+                   ELSE IF (jj>=nvel(2) .AND. jj<=nvel(dim)) THEN
+                      d2myu_loc(2,iloc(1:nloc),1) = 0.0_pr !u_diag
+                      d2myu_loc(2,iloc(1:nloc),2) = 0.0_pr  !gamma_diag
+                      d2myu_loc(1,iloc(1:nloc),1) = -myu_loc_prev(iloc(1:nloc),jj)/myu_loc_prev(iloc(1:nloc),nden)*(dmyu_loc(2,iloc(1:nloc),2)-1.0_pr) !p_diag
+                      d2myu_loc(1,iloc(1:nloc),2) = 0.5_pr/dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),2)/myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),1) !c_diag
+                      IF ( face(1) == 1  ) THEN                          ! Top
+                         charI(1:nloc,1) = 0.0_pr
+                         charI(1:nloc,3) = (pres_prev(iloc(1:nloc),2)+dmyu_loc(1,iloc(1:nloc),2))*(du_diag_local(iloc(1:nloc),1)*d2myu_loc(1,iloc(1:nloc),1) + &
+                                           dmyu_loc(2,iloc(1:nloc),1)*myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)) + &
+                                           d2myu_loc(1,iloc(1:nloc),2)*(dmyu_loc(1,iloc(1:nloc),1)+myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))
+                      ELSE IF (face(1) == -1) THEN
+                         charI(1:nloc,1) = (pres_prev(iloc(1:nloc),2)-dmyu_loc(1,iloc(1:nloc),2))*(du_diag_local(iloc(1:nloc),1)*d2myu_loc(1,iloc(1:nloc),1) - &
+                                           dmyu_loc(2,iloc(1:nloc),1)*myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)) - &
+                                           d2myu_loc(1,iloc(1:nloc),2)*(dmyu_loc(1,iloc(1:nloc),1)-myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))
+                         charI(1:nloc,3) = 0.0_pr
+                      END IF
+                      charI(1:nloc,2) = pres_prev(iloc(1:nloc),2)*(2.0_pr*dmyu_loc(1,iloc(1:nloc),2)*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(3,iloc(1:nloc),1) - &
+                                                                   du_diag_local(iloc(1:nloc),1)*d2myu_loc(1,iloc(1:nloc),1))
+                      charI(1:nloc,4) = pres_prev(iloc(1:nloc),2)*du_diag_local(iloc(1:nloc),1)/myu_loc_prev(iloc(1:nloc),nden)
+                      charX(1:nloc,1) = 0.5_pr/dmyu_loc(1,iloc(1:nloc),2)**2 * (charI(1:nloc,1)+charI(1:nloc,3)+2.0_pr*charI(1:nloc,2)) - &
+                                                     2.0_pr*d2myu_loc(1,iloc(1:nloc),2)/dmyu_loc(1,iloc(1:nloc),2)*charX_prev(1:nloc,1)
+                      charX(1:nloc,3) = charI(1:nloc,4)
+                      Drhs_diag_local((jj-1)*mynloc+iloc(1:nloc)) = Drhs_diag_local((jj-1)*mynloc+iloc(1:nloc)) - (charX_prev(1:nloc,1)+myu_loc_prev(iloc(1:nloc),jj)*charX(1:nloc,1)) / &
+                                                     myu_loc_prev(iloc(1:nloc),nden) - myu_loc_prev(iloc(1:nloc),nden)*charX(1:nloc,3)
+                   ELSE IF (jj==neng) THEN
+                      d2myu_loc(2,iloc(1:nloc),1) = 0.0_pr !u_diag
+                      d2myu_loc(2,iloc(1:nloc),2) = 0.0_pr  !gamma_diag
+                      d2myu_loc(1,iloc(1:nloc),1) = dmyu_loc(2,iloc(1:nloc),2)-1.0_pr !p_diag
+                      d2myu_loc(1,iloc(1:nloc),2) = 0.5_pr/dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),2)/myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),1) !c_diag
+                      IF ( face(1) == 1  ) THEN                          ! Top
+                         charI(1:nloc,1) = 0.0_pr
+                         charI(1:nloc,3) = (pres_prev(iloc(1:nloc),2)+dmyu_loc(1,iloc(1:nloc),2))*(du_diag_local(iloc(1:nloc),1)*d2myu_loc(1,iloc(1:nloc),1) + &
+                                           dmyu_loc(2,iloc(1:nloc),1)*myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)) + &
+                                           d2myu_loc(1,iloc(1:nloc),2)*(dmyu_loc(1,iloc(1:nloc),1)+myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))
+                      ELSE IF (face(1) == -1) THEN
+                         charI(1:nloc,1) = (pres_prev(iloc(1:nloc),2)-dmyu_loc(1,iloc(1:nloc),2))*(du_diag_local(iloc(1:nloc),1)*d2myu_loc(1,iloc(1:nloc),1) - &
+                                           dmyu_loc(2,iloc(1:nloc),1)*myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)) - &
+                                           d2myu_loc(1,iloc(1:nloc),2)*(dmyu_loc(1,iloc(1:nloc),1)-myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))
+                         charI(1:nloc,3) = 0.0_pr
+                      END IF
+                      charI(1:nloc,2) = pres_prev(iloc(1:nloc),2)*(2.0_pr*dmyu_loc(1,iloc(1:nloc),2)*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(3,iloc(1:nloc),1) - &
+                                                                   du_diag_local(iloc(1:nloc),1)*d2myu_loc(1,iloc(1:nloc),1))
+                      charX(1:nloc,1) = 0.5_pr/dmyu_loc(1,iloc(1:nloc),2)**2 * (charI(1:nloc,1)+charI(1:nloc,3)+2.0_pr*charI(1:nloc,2)) - &
+                                                     2.0_pr*d2myu_loc(1,iloc(1:nloc),2)/dmyu_loc(1,iloc(1:nloc),2)*charX_prev(1:nloc,1)
+                      charX(1:nloc,2) = 0.5_pr/myu_loc_prev(iloc(1:nloc),nden)/dmyu_loc(1,iloc(1:nloc),2) * (charI(1:nloc,3)-charI(1:nloc,1) - &
+                                                     d2myu_loc(1,iloc(1:nloc),2)/dmyu_loc(1,iloc(1:nloc),2)*(charI_prev(1:nloc,3)-charI_prev(1:nloc,1)))
+                      charX(1:nloc,3) = 0.5_pr*(charI(1:nloc,1)+charI(1:nloc,3))
+                      Drhs_diag_local((jj-1)*mynloc+iloc(1:nloc)) = Drhs_diag_local((jj-1)*mynloc+iloc(1:nloc)) - 0.5_pr*SUM(myu_loc_prev(iloc(1:nloc),nvel(1):nvel(dim))**2,DIM=2) / &
+                                        myu_loc_prev(iloc(1:nloc),nden)**2*charX(1:nloc,1) - myu_loc_prev(iloc(1:nloc),nvel(1))*charX(1:nloc,2) - &
+                                        1.0_pr/(dmyu_loc(2,iloc(1:nloc),2)-1.0_pr)*charX(1:nloc,3)
+                   ELSE IF (jj>=nspc(1) .AND. jj<=nspc(Nspec-1)) THEN
+                      d2myu_loc(2,iloc(1:nloc),1) = 0.0_pr !u_diag
+                      d2myu_loc(2,iloc(1:nloc),2) = (d2u_diag_local(iloc(1:nloc),1)/MW_in(jj-nspc(1)+1) - d2u_diag_local(iloc(1:nloc),2)*cp_in(jj-nspc(1)+1)) / &
+                                                    myu_loc_prev(iloc(1:nloc),nden)/(d2u_diag_local(iloc(1:nloc),1)-d2u_diag_local(iloc(1:nloc),2))**2  !gamma_diag
+                      d2myu_loc(1,iloc(1:nloc),1) = (myu_loc_prev(iloc(1:nloc),neng) - 0.5_pr*SUM(myu_loc_prev(iloc(1:nloc),nvel(1):nvel(dim))**2,DIM=2) / &
+                                                    myu_loc_prev(iloc(1:nloc),nden))*d2myu_loc(2,iloc(1:nloc),2) !p_diag
+                      d2myu_loc(1,iloc(1:nloc),2) = 0.5_pr/dmyu_loc(1,iloc(1:nloc),2)/myu_loc_prev(iloc(1:nloc),nden) * &
+                                                    (d2myu_loc(2,iloc(1:nloc),2)*pres_prev(iloc(1:nloc),1)+dmyu_loc(2,iloc(1:nloc),2)*d2myu_loc(1,iloc(1:nloc),1)) !c_diag
+                      IF ( face(1) == 1  ) THEN                          ! Top
+                         charI(1:nloc,1) = 0.0_pr
+                         charI(1:nloc,3) = (pres_prev(iloc(1:nloc),2)+dmyu_loc(1,iloc(1:nloc),2))*(du_diag_local(iloc(1:nloc),1)*d2myu_loc(1,iloc(1:nloc),1) + &
+                                           dmyu_loc(2,iloc(1:nloc),1)*myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)) + &
+                                           d2myu_loc(1,iloc(1:nloc),2)*(dmyu_loc(1,iloc(1:nloc),1)+myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))
+                      ELSE IF (face(1) == -1) THEN
+                         charI(1:nloc,1) = (pres_prev(iloc(1:nloc),2)-dmyu_loc(1,iloc(1:nloc),2))*(du_diag_local(iloc(1:nloc),1)*d2myu_loc(1,iloc(1:nloc),1) - &
+                                           dmyu_loc(2,iloc(1:nloc),1)*myu_loc_prev(iloc(1:nloc),nden)*d2myu_loc(1,iloc(1:nloc),2)) - &
+                                           d2myu_loc(1,iloc(1:nloc),2)*(dmyu_loc(1,iloc(1:nloc),1)-myu_loc_prev(iloc(1:nloc),nden)*dmyu_loc(1,iloc(1:nloc),2)*dmyu_loc(2,iloc(1:nloc),1))
+                         charI(1:nloc,3) = 0.0_pr
+                      END IF
+                      charI(1:nloc,2) = pres_prev(iloc(1:nloc),2)*(2.0_pr*dmyu_loc(1,iloc(1:nloc),2)*d2myu_loc(1,iloc(1:nloc),2)*dmyu_loc(3,iloc(1:nloc),1) - &
+                                                                   du_diag_local(iloc(1:nloc),1)*d2myu_loc(1,iloc(1:nloc),1))
+                      charI(1:nloc,4) = pres_prev(iloc(1:nloc),2)*du_diag_local(iloc(1:nloc),1)/myu_loc_prev(iloc(1:nloc),nden)
+                      charX(1:nloc,1) = 0.5_pr/dmyu_loc(1,iloc(1:nloc),2)**2 * (charI(1:nloc,1)+charI(1:nloc,3)+2.0_pr*charI(1:nloc,2)) - &
+                                                     2.0_pr*d2myu_loc(1,iloc(1:nloc),2)/dmyu_loc(1,iloc(1:nloc),2)*charX_prev(1:nloc,1)
+                      charX(1:nloc,3) = charI(1:nloc,4)
+                      Drhs_diag_local((jj-1)*mynloc+iloc(1:nloc)) = Drhs_diag_local((jj-1)*mynloc+iloc(1:nloc)) - (charX_prev(1:nloc,1)+myu_loc_prev(iloc(1:nloc),jj)*charX(1:nloc,1)) / &
+                                                     myu_loc_prev(iloc(1:nloc),nden) - myu_loc_prev(iloc(1:nloc),nden)*charX(1:nloc,3)
+                   END IF 
+                END DO
+                IF (ALLOCATED(charI)) DEALLOCATE(charI)
+                IF (ALLOCATED(charX)) DEALLOCATE(charX)
+                IF (ALLOCATED(charI_prev)) DEALLOCATE(charI_prev)
+                IF (ALLOCATED(charX_prev)) DEALLOCATE(charX_prev)
+             END IF
+          END IF
+       END IF
+    END DO
+  END SUBROUTINE user_evolutionary_liu_BC_Drhs_diag 
+
+  SUBROUTINE user_evolutionary_addon_BC_rhs (myrhs_loc, myu_loc, myne_loc, mynloc, myjl, mymeth)
     !--Sets rhs for boundary conditions
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: myne_loc, mynloc, myjl, mymeth
@@ -2314,9 +3564,9 @@ u(:,nprs) = (1.0_pr+0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
        END IF
     END DO
 
-  END SUBROUTINE user_evolutionary_BC_rhs 
+  END SUBROUTINE user_evolutionary_addon_BC_rhs 
 
-  SUBROUTINE user_evolutionary_BC_Drhs (Dmyrhs_loc, myu_loc, myu_loc_prev, myne_loc, mynloc, myjl, mymeth)
+  SUBROUTINE user_evolutionary_addon_BC_Drhs (Dmyrhs_loc, myu_loc, myu_loc_prev, myne_loc, mynloc, myjl, mymeth)
     !--Sets rhs for boundary conditions
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: myne_loc, mynloc, myjl, mymeth
@@ -2592,9 +3842,9 @@ u(:,nprs) = (1.0_pr+0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
           END IF
        END IF
     END DO
-  END SUBROUTINE user_evolutionary_BC_Drhs 
+  END SUBROUTINE user_evolutionary_addon_BC_Drhs 
 
-  SUBROUTINE user_evolutionary_BC_Drhs_diag (Drhs_diag_local, myu_loc_prev, myne_loc, mynloc, myjl, mymeth)
+  SUBROUTINE user_evolutionary_addon_BC_Drhs_diag (Drhs_diag_local, myu_loc_prev, myne_loc, mynloc, myjl, mymeth)
     !--Sets rhs for boundary conditions
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: myne_loc, mynloc, myjl, mymeth
@@ -2779,77 +4029,13 @@ u(:,nprs) = (1.0_pr+0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
           END IF
        END IF
     END DO
-  END SUBROUTINE user_evolutionary_BC_Drhs_diag 
+  END SUBROUTINE user_evolutionary_addon_BC_Drhs_diag 
 
-  SUBROUTINE user_project (u, p, nlocal, meth)
-    IMPLICIT NONE
-
-    INTEGER, INTENT (IN) :: meth, nlocal
-    REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
-    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: u
-
-    INTEGER :: i
-    INTEGER, PARAMETER :: ne = 1
-    INTEGER, DIMENSION(ne) :: clip 
-    !no projection for compressible flow
-  END SUBROUTINE user_project
-
-  FUNCTION Laplace (jlev, u, nlocal, ne_local, meth)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
-    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
-    REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace
-
-    INTEGER :: i, ii, ie, shift, meth1, meth2, idim
-    REAL (pr), DIMENSION (ne_local ,nlocal,dim) :: du
-    REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: d2u
-    REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: du_dummy ! passed when only calculating 1st derivative.
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-    
-    Laplace=0.0_pr
-  END FUNCTION Laplace
-
-  FUNCTION Laplace_diag (jlev,  nlocal, ne_local, meth)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
-    REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace_diag
-
-    INTEGER :: i, ii, ie, shift, meth1, meth2
-    REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-
-    Laplace_diag=0.0_pr
-  END FUNCTION Laplace_diag
-
-  FUNCTION Laplace_rhs(u, nlocal, ne_local, meth)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nlocal, ne_local, meth
-    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
-    REAL (pr), DIMENSION (nlocal) :: Laplace_rhs
-
-    INTEGER :: i, ii, ie, meth1, meth2, idim
-    REAL (pr), DIMENSION (ne_local ,nlocal,dim) :: du
-    REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: d2u
-    REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: du_dummy ! passed when only calculating 1st derivative.
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-
-    Laplace_rhs = 0.0_pr 
-  END FUNCTION Laplace_rhs
-
-  FUNCTION user_rhs (u_integrated,scalar)
+  SUBROUTINE internal_rhs (int_rhs,u_integrated,doBC)
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
-    REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
-    REAL (pr), DIMENSION (ng*ne) :: user_rhs
+    REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_rhs
+    INTEGER, INTENT(IN) :: doBC !if zero do full rhs, if one no x-derivatives 
 
     INTEGER :: i, j, l, ie, shift, nstp
     INTEGER, PARAMETER :: meth=1
@@ -2863,7 +4049,7 @@ u(:,nprs) = (1.0_pr+0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
     REAL (pr), DIMENSION (ng) :: p
 
     F(:,:,:) = 0.0_pr
-    user_rhs = 0.0_pr
+    int_rhs = 0.0_pr
     DO l = 1,Nspec-1
        v(:,dim+1+l) = u_integrated(:,nspc(l))/u_integrated(:,nden)
     END DO
@@ -2878,15 +4064,15 @@ u(:,nprs) = (1.0_pr+0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
        p(nstp) = (u_integrated(nstp,neng)-0.5_pr*SUM(u_integrated(nstp,nvel(1):nvel(dim))**2)/u_integrated(nstp,nden))/(cp/R-1.0_pr)! pressure
        v(nstp,dim+1) = p(nstp)/R/u_integrated(nstp,nden)!Temperature
     END DO
-    IF (methpd .ne. 0) THEN 
+    IF ((methpd .ne. 0) .AND. (doBC .eq. 0)) THEN 
        CALL c_diff_fast(p, du(1,:,:), d2u(1,:,:), j_lev, ng, 2*methpd+meth, 10, 1, 1, 1)  !dp/dx done using methpd 
        shift = (nvel(1)-1)*ng   
-       user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)-du(1,:,1)
+       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng)-du(1,:,1)
     END IF
     !
     !--Form right hand side of Euler Equations
     !
-    DO j = 1, dim
+    DO j = 1+doBC, dim
        F(:,nden,j) = F(:,nden,j) + u_integrated(:,nvel(j)) ! rho*u_j
        DO i = 1, dim
           F(:,nvel(i),j) = F(:,nvel(i),j) + u_integrated(:,nvel(i))*u_integrated(:,nvel(j))/u_integrated(:,nden) ! rho*u_i*u_j
@@ -2897,7 +4083,7 @@ u(:,nprs) = (1.0_pr+0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
           F(:,nspc(l),j) = F(:,nspc(l),j) + v(:,dim+1+l)*u_integrated(:,nvel(j)) ! rho*Y*u_j
        END DO  
     END DO
-    IF (methpd .ne. 0) F(:,nvel(1),1) = F(:,nvel(1),1) - p(:)
+    IF ((methpd .ne. 0) .AND. (doBC .eq. 0)) F(:,nvel(1),1) = F(:,nvel(1),1) - p(:)
     !
     !-- Form right hand side of Navier-Stokes Equations
     !
@@ -2945,9 +4131,9 @@ u(:,nprs) = (1.0_pr+0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
       shift = (neng-1)*ng   
       DO j=1,dim
          DO l=1,Nspec-1
-            user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)-1.0_pr/Fr**2*v(:,dim+1+l)*u_integrated(:,nvel(j))*gr_in(l+Nspec*(j-1))
+            int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng)-1.0_pr/Fr**2*v(:,dim+1+l)*u_integrated(:,nvel(j))*gr_in(l+Nspec*(j-1))
          END DO
-         user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)- &
+         int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng)- &
                      1.0_pr/Fr**2*(1.0_pr-SUM(v(:,dim+2:dim+Nspec),DIM=2))*u_integrated(:,nvel(j))*gr_in(Nspec+Nspec*(j-1))
       END DO
     END IF
@@ -2956,31 +4142,26 @@ u(:,nprs) = (1.0_pr+0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
                 ! du(i,:,k)=dF_ij/dx_k
        DO i = 1, dim+1+Nspec
           shift=(i-1)*ng
-          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - du(i,:,j)  ! -dF_ij/dx_j
+          int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(i,:,j)  ! -dF_ij/dx_j
        END DO
        IF (GRAV) THEN      
           shift = (nvel(j)-1)*ng
           DO l=1,Nspec-1
-             user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - gr_in(l+Nspec*(j-1))/Fr**2*u_integrated(:,nspc(l))
+             int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - gr_in(l+Nspec*(j-1))/Fr**2*u_integrated(:,nspc(l))
           END DO
-          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - &
+          int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - &
                         gr_in(Nspec+Nspec*(j-1))/Fr**2*(u_integrated(:,nden)-SUM(u_integrated(:,nspc(1):nspc(Nspec-1)),DIM=2))
        END IF
     END DO
 
-    !---------------- Algebraic BC are set up in user_algebraic_BC and they autmatically overwrite evolution BC
+  END SUBROUTINE internal_rhs
 
-    IF (evolBC) CALL user_evolutionary_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
-
-  END FUNCTION user_rhs
-
-! find Jacobian of Right Hand Side of the problem
-  FUNCTION user_Drhs (u, u_prev, meth)
+  SUBROUTINE internal_Drhs (int_Drhs, u, u_prev, meth,doBC)
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
-	!u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
-    REAL (pr), DIMENSION (ng,ne) :: u, u_prev
-    REAL (pr), DIMENSION (ng*ne) :: user_Drhs
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u, u_prev
+    REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_Drhs
+    INTEGER, INTENT(IN) :: doBC !if zero do full rhs, if one no x-derivatives 
 
     INTEGER :: i, j, l, ie, shift, nstp
     REAL (pr), ALLOCATABLE, DIMENSION (:,:,:) :: du, d2u
@@ -2998,7 +4179,7 @@ u(:,nprs) = (1.0_pr+0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
     ALLOCATE(p(ng),p_prev(ng))
 
     F(:,:,:) = 0.0_pr
-    user_Drhs = 0.0_pr
+    int_Drhs = 0.0_pr
     DO l=1,Nspec-1
        v_prev(:,dim+1+l) = u_prev(:,nspc(l))/u_prev(:,nden)
        v(:,dim+1+l) = u(:,nspc(l))/u_prev(:,nden) - u_prev(:,nspc(l))*u(:,nden)/u_prev(:,nden)**2
@@ -3024,15 +4205,15 @@ u(:,nprs) = (1.0_pr+0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
        v_prev(nstp,dim+1) = p_prev(nstp)/R_prev/u_prev(nstp,nden)!Temperature
        v(nstp,dim+1) = 1.0_pr/R_prev/u_prev(nstp,nden)*(p(nstp)-p_prev(nstp)*(R/R_prev+u(nstp,nden)/u_prev(nstp,nden)))!Temperature
     END DO
-    IF (methpd .ne. 0) THEN 
+    IF ((methpd .ne. 0) .AND. (doBC .eq. 0)) THEN 
        CALL c_diff_fast(p, du(1,:,:), d2u(1,:,:), j_lev, ng, 2*methpd+meth, 10, 1, 1, 1)  !dp/dx done using methpd 
        shift = (nvel(1)-1)*ng   
-       user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng)-du(1,:,1)
+       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-du(1,:,1)
     END IF
    !
     !--Form right hand side of Euler Equations
     !
-    DO j = 1, dim
+    DO j = 1+doBC, dim
        F(:,nden,j) = F(:,nden,j) + u(:,nvel(j)) ! rho*u_j
        DO i = 1, dim ! (rho*u_i*u_j)'
           F(:,nvel(i),j) = F(:,nvel(i),j) - u_prev(:,nvel(i))*u_prev(:,nvel(j))/u_prev(:,nden)**2*u(:,nden) +(u(:,nvel(i))*u_prev(:,nvel(j))+u_prev(:,nvel(i))*u(:,nvel(j)))/u_prev(:,nden)
@@ -3044,7 +4225,7 @@ u(:,nprs) = (1.0_pr+0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
           F(:,nspc(l),j) = F(:,nspc(l),j) + v(:,dim+1+l)*u_prev(:,nvel(j))+v_prev(:,dim+1+l)*u(:,nvel(j))
        END DO
     END DO
-    IF (methpd .ne. 0) F(:,nvel(1),1) = F(:,nvel(1),1) - p(:)
+    IF ((methpd .ne. 0) .AND. (doBC .eq. 0)) F(:,nvel(1),1) = F(:,nvel(1),1) - p(:)
     !
     !-- Form right hand side of Navier-Stokes Equations
     !
@@ -3136,9 +4317,9 @@ u(:,nprs) = (1.0_pr+0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
       shift = (neng-1)*ng
       DO j=1,dim
          DO l=1,Nspec-1
-            user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng)-gr_in(l+Nspec*(j-1))/Fr**2*(v_prev(:,dim+1+l)*u(:,nvel(j))+v(:,dim+1+l)*u_prev(:,nvel(j)))
+            int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-gr_in(l+Nspec*(j-1))/Fr**2*(v_prev(:,dim+1+l)*u(:,nvel(j))+v(:,dim+1+l)*u_prev(:,nvel(j)))
          END DO
-         user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng)-gr_in(Nspec+Nspec*(j-1))/Fr**2*  &
+         int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-gr_in(Nspec+Nspec*(j-1))/Fr**2*  &
                         ((1.0_pr-SUM(v_prev(:,dim+2:dim+Nspec),DIM=2))*u(:,nvel(j))-SUM(v(:,dim+2:dim+Nspec),DIM=2)*u_prev(:,nvel(j)))
       END DO
    END IF
@@ -3146,32 +4327,28 @@ u(:,nprs) = (1.0_pr+0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
        CALL c_diff_fast(F(:,1:dim+1+Nspec,j), du(1:dim+1+Nspec,:,:), d2u(1:dim+1+Nspec,:,:), j_lev, ng, meth, 10, dim+1+Nspec, 1, dim+1+Nspec) ! du(i,:,k)=dF_ij/dx_k
        DO i = 1, dim+Nspec+1
           shift=(i-1)*ng
-          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - du(i,:,j)  ! -dF_ij/dx_j
+          int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - du(i,:,j)  ! -dF_ij/dx_j
        END DO
        IF (GRAV) THEN      
           shift = (nvel(j)-1)*ng
           DO l=1,Nspec-1        
-             user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - gr_in(l+Nspec*(j-1))/Fr**2*u(:,nspc(l))
+             int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - gr_in(l+Nspec*(j-1))/Fr**2*u(:,nspc(l))
           END DO
-          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - gr_in(Nspec+Nspec*(j-1))/Fr**2*(u(:,nden)-SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2))
+          int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - gr_in(Nspec+Nspec*(j-1))/Fr**2*(u(:,nden)-SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2))
        END IF
     END DO
     DEALLOCATE(du,d2u)
     DEALLOCATE(F)
     DEALLOCATE(v,v_prev)
     DEALLOCATE(p,p_prev)
+  END SUBROUTINE internal_Drhs
 
-    IF (evolBC) CALL user_evolutionary_BC_Drhs (user_Drhs, u, u_prev, ne, ng, j_lev, meth)
-
-  END FUNCTION user_Drhs
-
-  !
-  ! Uses u_prev_timestep, which is global flat (1D ) array set in time_step_cn()
-  !
-  FUNCTION user_Drhs_diag (meth)
+  SUBROUTINE internal_Drhs_diag (int_diag,u_prev,meth,doBC)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
-    REAL (pr), DIMENSION (ng*ne) :: user_Drhs_diag
+    REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_diag
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_prev
+    INTEGER, INTENT(IN) :: doBC !if zero do full rhs, if one no x-derivatives 
 
     INTEGER :: i, j, l, ll, ie, shift, nstp
     REAL (pr), DIMENSION (ng,dim) :: du_diag, d2u_diag
@@ -3180,24 +4357,18 @@ u(:,nprs) = (1.0_pr+0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
 ! User defined variables
 !
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
-    REAL (pr), DIMENSION (ng,ne) :: u_prev
     REAL (pr), DIMENSION (ng, Nspec-1) :: v_prev
     REAL (pr) :: mu_prev, R_prev, kk_prev, cp_prev, bD_prev, curY_prev
 
-    user_Drhs_diag = 0.0_pr
+    int_diag = 0.0_pr
     F(:,:,:) = 0.0_pr
-! Create u_prev from u_prev_timestep
-    DO ie = 1, ne
-       shift=(ie-1)*ng
-       u_prev(1:ng,ie) = u_prev_timestep(shift+1:shift+ng)
-    END DO
     !
     ! Calculate Diagonal derivative term
     !
     DO l=1,Nspec-1
        v_prev(:,l) = u_prev(:,nspc(l))/u_prev(:,nden)  ! Y1
     END DO
-    IF (methpd .ne. 0) THEN 
+    IF ((methpd .ne. 0) .AND. (doBC .eq. 0)) THEN 
        CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, 2*methpd+meth, 2*methpd+meth, 10)   !dp/dx done using methpd 
        shift = (nvel(1)-1)*ng 
        DO nstp=1,ng
@@ -3208,14 +4379,14 @@ u(:,nprs) = (1.0_pr+0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
              cp_prev = cp_prev + v_prev(nstp,ll)*cp_in(ll) !specific heat
              R_prev =  R_prev + v_prev(nstp,ll)/MW_in(ll) !gas constant
           END DO
-          user_Drhs_diag(shift+nstp) = user_Drhs_diag(shift+nstp) + u_prev(nstp,nvel(1))/u_prev(nstp,nden)*R_prev/(cp_prev-R_prev)*du_diag(nstp,1) 
+          int_diag(shift+nstp) = int_diag(shift+nstp) + u_prev(nstp,nvel(1))/u_prev(nstp,nden)*R_prev/(cp_prev-R_prev)*du_diag(nstp,1) 
        END DO
     END IF
     CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth, meth, -11)
     !
     !--Form right hand side of Euler Equations
     !
-    DO j = 1, dim
+    DO j = 1+doBC, dim
        F(:,nden,j) = F(:,nden,j) + 0.0_pr ! rho*u_j
        DO i = 1, dim ! (rho*u_i*u_j)'
           F(:,nvel(i),j) = F(:,nvel(i),j) + u_prev(:,nvel(j))/u_prev(:,nden)   !A
@@ -3228,7 +4399,7 @@ u(:,nprs) = (1.0_pr+0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
              cp_prev = cp_prev + v_prev(nstp,ll)*cp_in(ll) !specific heat
              R_prev =  R_prev + v_prev(nstp,ll)/MW_in(ll) !gas constant
           END DO
-          IF ((methpd .ne. 0) .AND. (j .eq. 1)) THEN
+          IF ((methpd .ne. 0) .AND. (j .eq. 1) .AND. (doBC .eq. 0)) THEN
              F(nstp,nvel(j),j) = F(nstp,nvel(j),j) + u_prev(nstp,nvel(j))/u_prev(nstp,nden) 
           ELSE
              F(nstp,nvel(j),j) = F(nstp,nvel(j),j) + u_prev(nstp,nvel(j))/u_prev(nstp,nden)*(1.0_pr-R_prev/(cp_prev-R_prev)) 
@@ -3267,7 +4438,7 @@ u(:,nprs) = (1.0_pr+0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
     DO j = 1, dim
         DO i = 1, dim+1+Nspec
           shift=(i-1)*ng
-          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - F(:,i,j)*du_diag(:,j)
+          int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - F(:,i,j)*du_diag(:,j)
           IF(NS .AND. NSdiag ) THEN
              IF(i >= nvel(1) .AND. i <= nvel(dim)) THEN
                 DO nstp=1,ng
@@ -3276,7 +4447,7 @@ u(:,nprs) = (1.0_pr+0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
                    DO ll=1,Nspec-1
                       mu_prev = mu_prev + v_prev(nstp,ll)*mu_in(ll) 
                    END DO
-                   user_Drhs_diag(shift+nstp) = user_Drhs_diag(shift+nstp) + mu_prev/Re/u_prev(nstp,nden)*d2u_diag(nstp,j)   !C
+                   int_diag(shift+nstp) = int_diag(shift+nstp) + mu_prev/Re/u_prev(nstp,nden)*d2u_diag(nstp,j)   !C
                 END DO
              END IF
              IF(i == nvel(j) ) THEN
@@ -3286,7 +4457,7 @@ u(:,nprs) = (1.0_pr+0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
                    DO ll=1,Nspec-1
                       mu_prev = mu_prev + v_prev(nstp,ll)*mu_in(ll) 
                    END DO
-                   user_Drhs_diag(shift+nstp) = user_Drhs_diag(shift+nstp) + mu_prev/3.0_pr/Re/u_prev(nstp,nden)*d2u_diag(nstp,j)   !C*
+                   int_diag(shift+nstp) = int_diag(shift+nstp) + mu_prev/3.0_pr/Re/u_prev(nstp,nden)*d2u_diag(nstp,j)   !C*
                 END DO
              END IF
              IF(i == neng ) THEN
@@ -3300,7 +4471,7 @@ u(:,nprs) = (1.0_pr+0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
                       cp_prev = cp_prev + v_prev(nstp,ll)*cp_in(ll) 
                       R_prev =  R_prev + v_prev(nstp,ll)/MW_in(ll) 
                   END DO
-                  user_Drhs_diag(shift+nstp) = user_Drhs_diag(shift+nstp) + kk_prev/Re/Pra/u_prev(nstp,nden)/(cp_prev-R_prev)*d2u_diag(nstp,j)   !F
+                  int_diag(shift+nstp) = int_diag(shift+nstp) + kk_prev/Re/Pra/u_prev(nstp,nden)/(cp_prev-R_prev)*d2u_diag(nstp,j)   !F
                 END DO
              END IF
              IF(i >= nspc(1) .AND. i <= nspc(Nspec-1)) THEN
@@ -3310,16 +4481,115 @@ u(:,nprs) = (1.0_pr+0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
                    DO ll=1,Nspec-1
                       bD_prev = bD_prev + v_prev(nstp,ll)*bD_in(ll)
                    END DO
-                   user_Drhs_diag(shift+nstp) = user_Drhs_diag(shift+nstp) + bD_prev/Re/Sc*d2u_diag(nstp,j)   !I
+                   int_diag(shift+nstp) = int_diag(shift+nstp) + bD_prev/Re/Sc*d2u_diag(nstp,j)   !I
                 END DO
              END IF
           END IF
        END DO
     END DO
+  END SUBROUTINE internal_Drhs_diag
 
-    IF (evolBC) CALL user_evolutionary_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
+  FUNCTION user_rhs (u_integrated,scalar)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
+    REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
+    REAL (pr), DIMENSION (ng*ne) :: user_rhs
+    INTEGER, PARAMETER :: meth=1
 
+    CALL internal_rhs(user_rhs,u_integrated,0)
+    IF (evolBC) CALL user_evolutionary_LODI_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
+  END FUNCTION user_rhs
+
+  FUNCTION user_Drhs (u, u_prev, meth)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: meth
+    REAL (pr), DIMENSION (ng,ne) :: u, u_prev
+    REAL (pr), DIMENSION (ng*ne) :: user_Drhs
+
+    CALL internal_Drhs(user_Drhs,u,u_prev,meth,0)
+
+    IF (evolBC) CALL user_evolutionary_LODI_BC_Drhs (user_Drhs, u, u_prev, ne, ng, j_lev, meth)
+
+  END FUNCTION user_Drhs
+
+  FUNCTION user_Drhs_diag (meth)
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: meth
+    REAL (pr), DIMENSION (ng*ne) :: user_Drhs_diag
+    REAL (pr), DIMENSION (ng,ne) :: u_prev
+    INTEGER :: ie, shift
+
+    DO ie = 1, ne
+       shift=(ie-1)*ng
+       u_prev(1:ng,ie) = u_prev_timestep(shift+1:shift+ng)
+    END DO
+    CALL internal_Drhs_diag(user_Drhs_diag,u_prev,meth,0)
+    IF (evolBC) CALL user_evolutionary_LODI_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
   END FUNCTION user_Drhs_diag
+
+  SUBROUTINE user_project (u, p, nlocal, meth)
+    IMPLICIT NONE
+
+    INTEGER, INTENT (IN) :: meth, nlocal
+    REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
+    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: u
+
+    INTEGER :: i
+    INTEGER, PARAMETER :: ne = 1
+    INTEGER, DIMENSION(ne) :: clip 
+    !no projection for compressible flow
+  END SUBROUTINE user_project
+
+  FUNCTION Laplace (jlev, u, nlocal, ne_local, meth)
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
+    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
+    REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace
+
+    INTEGER :: i, ii, ie, shift, meth1, meth2, idim
+    REAL (pr), DIMENSION (ne_local ,nlocal,dim) :: du
+    REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: d2u
+    REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: du_dummy ! passed when only calculating 1st derivative.
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+    
+    Laplace=0.0_pr
+  END FUNCTION Laplace
+
+  FUNCTION Laplace_diag (jlev,  nlocal, ne_local, meth)
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
+    REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace_diag
+
+    INTEGER :: i, ii, ie, shift, meth1, meth2
+    REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+
+    Laplace_diag=0.0_pr
+  END FUNCTION Laplace_diag
+
+  FUNCTION Laplace_rhs(u, nlocal, ne_local, meth)
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nlocal, ne_local, meth
+    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
+    REAL (pr), DIMENSION (nlocal) :: Laplace_rhs
+
+    INTEGER :: i, ii, ie, meth1, meth2, idim
+    REAL (pr), DIMENSION (ne_local ,nlocal,dim) :: du
+    REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: d2u
+    REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: du_dummy ! passed when only calculating 1st derivative.
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+
+    Laplace_rhs = 0.0_pr 
+  END FUNCTION Laplace_rhs
 
   FUNCTION user_chi (nlocal, t_local )
     IMPLICIT NONE
@@ -3454,13 +4724,33 @@ u(:,nprs) = (1.0_pr+0.05_pr*DEXP(-(x(:,1)/icerfdelta)**2))/MW_in(1)
     END IF
 
     gr_in(:) = 0.0_pr  !g's by species, then dimension
-    gr_in(1:Nspec) = 1.0_pr
+    IF (GRAV) gr_in(1:Nspec) = 1.0_pr
+    IF (NOT(GRAV)) Fr=1.0e+10_pr
     mu_in(:) = 1.0_pr
     kk_in(:) = 1.0_pr
     bD_in(:) = 1.0_pr
     MW_in(1) = 1.0_pr+At
     MW_in(2) = 1.0_pr-At
     cp_in(:) = 1.0_pr/MW_in(:)*gamm(:)/(gamm(:)-1.0_pr)
+
+
+    !**************** Predefine maximum assymetry allowed ***********************************
+    CALL set_max_assymetry   ! from wlt_vars module
+    
+    nd_assym_high        = 1!n_diff+1!MAX(0,n_diff)!0 !  Nd_assym_high                                     %
+    nd_assym_bnd_high    = 1!n_diff+1!MAX(1,n_diff)!1 !  Nd_assym_bnd_high                                 %
+    nd2_assym_high       = 1!n_diff+2!MAX(0,n_diff) !  Nd2_assym_high                                    %
+    nd2_assym_bnd_high   = 1!n_diff+2!MAX(2,n_diff) !  Nd2_assym_bnd_high                                %
+    nd_assym_low         = 0!2*n_diff +3 !  Nd_assym_low                                      %
+    nd_assym_bnd_low     = 1!2*n_diff +3 !  Nd_assym_bnd_low                                  %
+    nd2_assym_low        = 0!2*n_diff +3 !  Nd2_assym_low                                     %
+    nd2_assym_bnd_low    = 2!2*n_diff +3 !  Nd2_assym_bnd_low                                 %
+    !**********************************************************************************
+
+    nd_assym =     (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
+    nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/) 
+    nd2_assym =    (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
+    nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/) 
 
   END SUBROUTINE user_read_input
 

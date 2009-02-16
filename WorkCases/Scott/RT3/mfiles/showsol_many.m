@@ -1,40 +1,48 @@
 starti=0
-deli=5
-endi=80
+deli=1
+endi=115
 
-plotcomp='P'
-filebase='test4'
+plotcomp='dP'
+filebase='truhumptest3'
 offset=0
 At=0.5
 delp=0.01
 numlines=5
+T0=1.0
 
 cautomatic=1
-cloperc=0.1
-chiperc=0.1
+cloperc=0.0
+chiperc=0.0
+cstarti=60
+cdeli=10%deli
+cendi=80
 
-truminval=0.985;
-trumaxval=1.01;
+truminval=0.0;%0.86;
+trumaxval=1.0e-03;%0.7;
 
 if cautomatic == 1
-for i=starti:deli:endi
-  [minval,maxval] = showsol(plotcomp,filebase,i,offset,At,delp,numlines,1,0);
-  if i==starti
+for i=cstarti:cdeli:cendi
+  [minval,maxval] = showsol(plotcomp,filebase,i,offset,At,delp,T0,numlines,1,0);
+  close all
+  close all hidden
+  if i==cstarti
      truminval=minval;
      trumaxval=maxval;
   else
      truminval=min(truminval,minval);
-     trumaxval=max(trumaxval,maxval);   
+     trumaxval=max(trumaxval,maxval);
   end
 end
-truminval= (trumaxval-truminval)*cloperc+truminval
-truminval=-(trumaxval-truminval)*chiperc+trumaxval
+truminval= (trumaxval-truminval)*cloperc+truminval;
+trumaxval=-(trumaxval-truminval)*chiperc+trumaxval;
 end
 
 
 
 for i=starti:deli:endi
-  [minval,maxval] = showsol(plotcomp,filebase,i,offset,At,delp,numlines,truminval,trumaxval);
+  [minval,maxval] = showsol(plotcomp,filebase,i,offset,At,delp,T0,numlines,truminval,trumaxval);
+  close all
+  close all hidden
   if i==starti
      truminval2=minval;
      trumaxval2=maxval;

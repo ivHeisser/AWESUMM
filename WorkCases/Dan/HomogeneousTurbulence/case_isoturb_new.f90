@@ -817,6 +817,7 @@ END FUNCTION user_rhs
 !    USE misc_vars
 !    USE fft_module
 !    USE spectra_module
+    USE parallel
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
     INTEGER , INTENT (IN) :: j_mn 
@@ -840,9 +841,13 @@ END FUNCTION user_rhs
             (xyzlimits(2,3)- xyzlimits(1,3)) 
 
        ttke = 0.5_pr * SUM( (dA(:)/area)*(u(:,1)**2 + u(:,2)**2 + u(:,3)**2 ))
-       PRINT *,' Resolved Field Stats'
-       PRINT *,'***********************************************'
-       WRITE(*,'(" (Approximate) TKE =",E12.5)')  ttke
+       CALL parallel_global_sum( REAL=ttke )
+       
+       IF (par_rank.EQ.0) THEN
+          PRINT *,' Resolved Field Stats'
+          PRINT *,'***********************************************'
+          WRITE(*,'(" (Approximate) TKE =",E12.5)')  ttke
+       END IF
     END IF
   END SUBROUTINE user_stats
 
@@ -929,6 +934,7 @@ END FUNCTION user_rhs
   ! 
   SUBROUTINE user_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
        scl, scl_fltwt) !add
+    USE parallel
     IMPLICIT NONE
 	INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
     LOGICAL , INTENT(INOUT) :: use_default
@@ -939,7 +945,7 @@ END FUNCTION user_rhs
     REAL (pr), DIMENSION (1:ne_local), INTENT (INOUT) :: scl
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
     REAL (pr) :: floor, tmp
-    INTEGER :: ie, ie_index
+    INTEGER :: ie, ie_index, itmp
     REAL (pr) ,save, ALLOCATABLE, DIMENSION (:) :: scl_old
     LOGICAL  ,save :: startup_init = .TRUE.
 
@@ -948,9 +954,14 @@ END FUNCTION user_rhs
     !
     use_default = .FALSE. 
 
+    !
+    ! NOTE: For a parallel run, synchronize scl(:) across the processors in user_scales.
+    !       Use the subroutine scales of default_util.f90 as an example,
+    !       subroutine parallel_global_sum of parallel.f90 may be helpful.
+    !       Already synchronized: sumdA_global
     IF( .NOT. use_default ) THEN
 
-       PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
+       IF (par_rank.EQ.0) PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
        !
        ! ALLOCATE scl_old if it was not done previously in user_scales
        !
@@ -969,20 +980,34 @@ END FUNCTION user_rhs
              ie_index = l_n_var_adapt_index(ie)
              IF( Scale_Meth == 1 ) THEN ! Use Linf scale
                 scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie_index) ) )
+                CALL parallel_global_sum( REALMAXVAL=scl(ie) )
+                
              ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
-                scl(ie)= SQRT ( SUM( (u_loc(1:nlocal,ie_index)**2) )/nlocal  )
+                scl(ie) = SUM( (u_loc(1:nlocal,ie_index)**2) )
+                itmp = nlocal
+                CALL parallel_global_sum( REAL=scl(ie) )
+                CALL parallel_global_sum( INTEGER=itmp )
+                scl(ie) = SQRT ( scl(ie)/itmp )
+                
              ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
-                scl(ie)= SQRT ( SUM( (u_loc(1:nlocal,ie_index)**2)*dA )/ sumdA  )
+                scl(ie) = SUM( (u_loc(1:nlocal,ie_index)**2)*dA )
+                CALL parallel_global_sum( REAL=scl(ie) )
+                scl(ie) = SQRT ( scl(ie)/sumdA_global )
+
              ELSE
-                PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
-                PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
-                PRINT *, 'Exiting ...'
-                stop
+                IF (par_rank.EQ.0) THEN
+                   PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
+                   PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
+                   PRINT *, 'Exiting ...'
+                END IF
+                CALL parallel_finalize; STOP
              END IF
              
-             WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
-             WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                  ie, scl(ie), scaleCoeff(ie)
+             IF (par_rank.EQ.0) THEN
+                WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
+                WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+                     ie, scl(ie), scaleCoeff(ie)
+             END IF
              
           END IF
        END DO
@@ -1009,10 +1034,12 @@ END FUNCTION user_rhs
              ! temporally filter scl
              IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
              scl = scaleCoeff * scl
-             WRITE (6,'("Scaling on vector(1:dim) magnitude")')
-             WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                  ie, scl(ie), scaleCoeff(ie)
-             WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+             IF (par_rank.EQ.0) THEN
+                WRITE (6,'("Scaling on vector(1:dim) magnitude")')
+                WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+                     ie, scl(ie), scaleCoeff(ie)
+                WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+             END IF
           END IF
        END DO
        
@@ -1024,6 +1051,7 @@ END FUNCTION user_rhs
   END SUBROUTINE user_scales
 
   SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
+    USE parallel
     IMPLICIT NONE
     LOGICAL , INTENT(INOUT) :: use_default
     REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -1045,6 +1073,7 @@ END FUNCTION user_rhs
        cfl(1:dim) = ABS (u(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
        cfl_out = MAX (cfl_out, MAXVAL(cfl))
     END DO
+    CALL parallel_global_sum( REALMAXVAL=cfl_out )
     
   END SUBROUTINE user_cal_cfl
   

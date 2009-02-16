@@ -503,6 +503,7 @@ SUBROUTINE Freund_cal_cfl (use_default, u, cfl_out)
   USE precision
   USE sizes
   USE pde
+  USE parallel
   IMPLICIT NONE
   LOGICAL , INTENT(INOUT) :: use_default
   REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -532,6 +533,7 @@ SUBROUTINE Freund_cal_cfl (use_default, u, cfl_out)
      cfl(2) = (ABS(u(i,3)/u(i,1))+ABS(U_f(i,2))+1.0_pr) * dt/h_arr(2,i)
      cfl_out = MAX (cfl_out, MAXVAL(cfl))
   END DO
+  CALL parallel_global_sum( REALMAXVAL=cfl_out )
 
 END SUBROUTINE Freund_cal_cfl
 
@@ -1748,6 +1750,11 @@ CONTAINS
     ! Ignore the output of this routine and use default scales routine
     !
     use_default = .TRUE. 
+    !
+    ! NOTE: For a parallel run, synchronize scl(:) across the processors in user_scales.
+    !       Use the subroutine scales of default_util.f90 as an example,
+    !       subroutine parallel_global_sum of parallel.f90 may be helpful.
+    !       Already synchronized: sumdA_global
 
   END SUBROUTINE user_scales
 
@@ -1808,6 +1815,7 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   USE precision
   USE sizes
   USE pde
+  USE parallel
   IMPLICIT NONE
   LOGICAL , INTENT(INOUT) :: use_default
   REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -1834,6 +1842,7 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
      cfl(2) = (ABS(u(i,3)/u(i,1))+1.0_pr) * dt/h_arr(2,i)
      cfl_out = MAX (cfl_out, MAXVAL(cfl))
   END DO
+  CALL parallel_global_sum( REALMAXVAL=cfl_out )
 
 
   IF (Freund_active) Call Freund_cal_cfl (use_default, u, cfl_out)

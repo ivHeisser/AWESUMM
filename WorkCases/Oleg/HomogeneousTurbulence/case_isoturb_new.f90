@@ -1272,7 +1272,7 @@ END FUNCTION user_rhs
     REAL (pr), DIMENSION (1:ne_local), INTENT (INOUT) :: scl
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
     REAL (pr) :: floor, tmp, tmp1
-    INTEGER :: ie, ie_index, nlocal_global
+    INTEGER :: ie, ie_index, itmp
     REAL (pr) ,save, ALLOCATABLE, DIMENSION (:) :: scl_old
     LOGICAL  ,save :: startup_init = .TRUE.
 
@@ -1298,28 +1298,31 @@ END FUNCTION user_rhs
        !
        ! Calculate scl per component
        !
-       IF ( Scale_Meth == 2 ) THEN
-          nlocal_global = nlocal
-          CALL parallel_global_sum( INTEGER=nlocal_global )
-       END IF
        DO ie=1,ne_local
           IF(l_n_var_adapt(ie)) THEN
              ie_index = l_n_var_adapt_index(ie)
              IF( Scale_Meth == 1 ) THEN ! Use Linf scale
                 scl(ie) = MAXVAL ( ABS( u_loc(1:nlocal,ie_index) ) )
                 CALL parallel_global_sum( REALMAXVAL=scl(ie) )
+                
              ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
                 tmp1 = SUM( (u_loc(1:nlocal,ie_index)**2) )
+                itmp = nlocal
                 CALL parallel_global_sum( REAL=tmp1 )
-                scl(ie)= SQRT ( tmp1/nlocal_global  )
+                CALL parallel_global_sum( INTEGER=itmp )
+                scl(ie)= SQRT ( tmp1/itmp  )
+                
              ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
                 tmp1 = SUM( (u_loc(1:nlocal,ie_index)**2)*dA )
                 CALL parallel_global_sum( REAL=tmp1 )
                 scl(ie)= SQRT ( tmp1 / sumdA_global  )
+                
              ELSE
-                PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
-                PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
-                PRINT *, 'Exiting ...'
+                IF (par_rank.EQ.0) THEN
+                   PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
+                   PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
+                   PRINT *, 'Exiting ...'
+                END IF
                 CALL parallel_finalize; STOP
              END IF
              
@@ -1373,6 +1376,7 @@ END FUNCTION user_rhs
   END SUBROUTINE user_scales
 
   SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
+    USE parallel
     IMPLICIT NONE
     LOGICAL , INTENT(INOUT) :: use_default
     REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -1394,6 +1398,7 @@ END FUNCTION user_rhs
        cfl(1:dim) = ABS (u(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
        cfl_out = MAX (cfl_out, MAXVAL(cfl))
     END DO
+    CALL parallel_global_sum( REALMAXVAL=cfl_out )
     
   END SUBROUTINE user_cal_cfl
   

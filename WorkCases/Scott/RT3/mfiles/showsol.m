@@ -1,6 +1,7 @@
-function [minval,maxval] = showsol(myplot_comp,filebase,iter,xoffset,myAt,mydelp,numlines,clo,chi)
+function [minval,maxval] = showsol(myplot_comp,filebase,iter,xoffset,myAt,mydelp,T0,numlines,clo,chi)
 
 close all
+close all hidden
 
 myAt=myAt/(1.0-2.0*mydelp);
 file=strcat(filebase,'.')
@@ -80,6 +81,18 @@ elseif (strcmp(myplot_comp , 'T'))
     [u_var3,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],station_num,spm);
     u_var=u_var./(u_var2/(1.0-myAt)-u_var3*(2.0*myAt/(1.0-myAt^2)));
+elseif (strcmp(myplot_comp , 'dP'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
+     u_var=u_var-T0;
+elseif (strcmp(myplot_comp , 'dT'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
+    [u_var2,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
+    [u_var3,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],station_num,spm);
+    u_var=u_var./(u_var2/(1.0-myAt)-u_var3*(2.0*myAt/(1.0-myAt^2)))-T0;
 elseif (strcmp(myplot_comp , 'u'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
@@ -146,7 +159,7 @@ for i=1:numcolorints
 end
 szs=4:-2/numlines:2
 if numlines>1
-    figure
+    %figure
     for j=1:numlines
         yind=min(max(round((length(y)-1)/(numlines-1)*(j-1))+1,1),length(y));
         centerline=y(yind)
@@ -165,7 +178,7 @@ if numlines>1
 end
 
 if numlines > 1
-    figure
+    %figure
     for j=1:numlines
         xind=min(max(round((length(x)-1)/(numlines-1)*(j-1))+1,1),length(x));
         centerline=x(xind)
@@ -231,8 +244,12 @@ if( zmin == zmax )
 end
 zmin=min(min(min(u_var(:,xbeg:xend,:))));
 zmax=max(max(max(u_var(:,xbeg:xend,:))));
+if clo<chi
+    zmin=clo;
+    zmax=chi;
+end
 
-figure
+%figure
 for zslice = 1:nz
     set(cla,'nextplot','replace')
     clf;
@@ -278,6 +295,7 @@ curstr=strcat('plots/',filebase,'_',myplot_comp,'_',num2str(iter),'.fig');
 saveas(gcf,curstr)
 if justsave == 1
     close all
+    close all hidden
 end
 
 minval=min(u_var(:));
