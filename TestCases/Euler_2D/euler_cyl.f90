@@ -1083,6 +1083,7 @@ CONTAINS
     USE precision
     USE pde
     USE util_vars
+    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
     LOGICAL , INTENT(INOUT) :: use_default
@@ -1093,7 +1094,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:ne_local), INTENT (INOUT) :: scl
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
     REAL (pr) :: floor, tmp
-    INTEGER :: ie, ie_index,i
+    INTEGER :: ie, ie_index,i, itmp
     REAL (pr) ,save, ALLOCATABLE, DIMENSION (:) :: scl_old
     LOGICAL  ,save :: startup_init = .TRUE.
 
@@ -1102,6 +1103,12 @@ CONTAINS
     ! Ignore the output of this routine and use default scales routine
     !
     use_default = .FALSE. 
+    !
+    ! NOTE: For a parallel run, synchronize scl(:) across the processors in user_scales.
+    !       Use the subroutine scales of default_util.f90 as an example,
+    !       subroutine parallel_global_sum of parallel.f90 may be helpful.
+    !       Already synchronized: sumdA_global
+    !
 
 
   floor = 1.0e-12
@@ -1118,12 +1125,19 @@ CONTAINS
 !!$  END DO
 
   cmax   = MAXVAL(SQRT(gamma*(gamma-1.0_pr) * &
-                   (u(:,n_var_energy)*u(:,1)-0.5d0*SUM(u(:,n_var_mom(1:dim))**2,DIM=2))/u(:,1)**2))
-
+       (u(:,n_var_energy)*u(:,1)-0.5d0*SUM(u(:,n_var_mom(1:dim))**2,DIM=2))/u(:,1)**2))
+  
   scl(1) = MAXVAL ( ABS( u(1:nwlt,1) ) )
   scl(n_var_energy) = MAXVAL ( ABS( u(1:nwlt,n_var_energy) ) )
+  
+  CALL parallel_global_sum( REALMAXVAL=cmax )
+  CALL parallel_global_sum( REALMAXVAL=scl(1) )
+  CALL parallel_global_sum( REALMAXVAL=scl(n_var_energy) )
+  
+
   DO i=n_var_mom(1),n_var_mom(dim)
      scl(i) = MAX(MAXVAL(scl(n_var_mom(1:dim))),cmax*scl(1))
+     CALL parallel_global_sum( REALMAXVAL=scl(i) )
   END DO
 !!$  scl(3) = scl(2)
 
@@ -1135,6 +1149,7 @@ CONTAINS
     USE precision
     USE sizes
     USE pde
+    USE parallel
     IMPLICIT NONE
     LOGICAL , INTENT(INOUT) :: use_default
     REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -1163,6 +1178,7 @@ CONTAINS
 !!$       cfl(1) = dt/h_arr(1,i)
     END DO
     cfl_out = MAX (cfl_out, MAXVAL(cfl))
+    CALL parallel_global_sum( REALMAXVAL=cfl_out )
 
   END SUBROUTINE user_cal_cfl
 

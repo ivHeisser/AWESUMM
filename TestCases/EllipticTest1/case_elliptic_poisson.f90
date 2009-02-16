@@ -292,7 +292,9 @@ CONTAINS
 
     INTEGER :: i, nb, idim !TEST
     INTEGER, DIMENSION(ne_local) :: clip
-
+!!$    INTEGER :: seed(2)
+!!$    seed(1)=123456789; seed(2)=987654321
+!!$    RETURN
 
     clip = 0 !no clipping for Dirichlet BC
     scl_u = 1.0_pr
@@ -371,7 +373,7 @@ CONTAINS
     
 
     CALL Linsolve (u(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_u)  !
-
+!!$
 !!$    IF( dim == 1 ) THEN
 !!$       u(:,1) = 1.0_pr + exp(-0.5_pr*(x(:,1)-x0_loc(1))**2/nu_loc(0))&
 !!$            +exp(-0.5_pr*xp(:,1)**2/nu_loc(1))
@@ -385,8 +387,16 @@ CONTAINS
 !!$    PRINT *, '-----------------------------------------------------------'
 !!$    PRINT *, '-- WARNING: Linsolve NOT USED in user_initial_conditions --'
 !!$    PRINT *, '-----------------------------------------------------------'
-
-
+!!$    u = 0.0_pr
+!!$    CALL RANDOM_SEED(PUT=seed)
+!!$    DO i=1,nlocal
+!!$       CALL RANDOM_NUMBER(u(i,ne_local))
+!!$       IF (u(i,ne_local).GT.0.9) THEN
+!!$          !PRINT *, 'U===',u(i,ne_local)
+!!$          u(i,ne_local) = 100*(u(i,1)-0.5_pr)
+!!$       END IF
+!!$    END DO
+    
   END SUBROUTINE user_initial_conditions
 
   !--********************************  
@@ -1073,12 +1083,19 @@ CONTAINS
     !
     use_default = .TRUE. 
 
+    !
+    ! NOTE: For a parallel run, synchronize scl(:) across the processors in user_scales.
+    !       Use the subroutine scales of default_util.f90 as an example,
+    !       subroutine parallel_global_sum of parallel.f90 may be helpful.
+    !       Already synchronized: sumdA_global
+    !
   END SUBROUTINE user_scales
 
   SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
     USE precision
     USE sizes
     USE pde
+    USE parallel
     IMPLICIT NONE
     LOGICAL , INTENT(INOUT) :: use_default
     REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -1100,6 +1117,7 @@ CONTAINS
        cfl(1:dim) = ABS (u(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
        cfl_out = MAX (cfl_out, MAXVAL(cfl))
     END DO
+    CALL parallel_global_sum( REALMAXVAL=cfl_out )
 
   END SUBROUTINE user_cal_cfl
 
