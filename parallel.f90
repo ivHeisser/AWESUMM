@@ -32,7 +32,9 @@ MODULE parallel
   
   INTEGER, PARAMETER :: par_LENSTR1 = 8            ! length of par_rank_str
   CHARACTER (LEN=par_LENSTR1) :: par_rank_str      ! string representation of par_rank (p0, p1, ..., p10, p11, etc.)
-  INTEGER :: IC_par_size                           ! par_size in .res file (may differ from par_size)
+  INTEGER :: IC_par_size, &                        ! par_size in .res file (may differ from par_size)
+       n_transfer_send, &           ! number of sig/adj nodes to be sent to others by the current processor
+       n_transfer_recv              ! number of sig/adj nodes to be received by the current processor
   
   !=========================!
   ! PARALLEL MODE VARIABLES !
@@ -69,6 +71,7 @@ MODULE parallel
 
   INTEGER, PRIVATE :: ierror                    !
   PRIVATE :: parallel_domain_decompose_1,     & ! fair fat tree distribution
+       parallel_domain_decompose_zoltan,      & ! Zoltan library based
        parallel_domain_decompose_10,          & ! simple, based on tree (fat tree) number only
        parallel_domain_decompose_2,           & ! 
        parallel_subdivide_bin,                &
@@ -1197,6 +1200,7 @@ CONTAINS
   ! (several methods available)
   SUBROUTINE parallel_domain_decompose( METH, VERB )
     USE wlt_vars                                   ! dim, j_lev, j_mx
+    USE debug_vars
     USE geometric_domain_decomposition             ! geom_domain_decomp
     INTEGER, INTENT(IN), OPTIONAL :: METH
     LOGICAL, INTENT(IN), OPTIONAL :: VERB
@@ -1218,16 +1222,16 @@ CONTAINS
     ! debugging the domain decomposition
     IF (domain_debug) THEN
        do_verb = .TRUE.
-       IF (par_rank.NE.0) THEN
-          CALL parallel_finalize; STOP
-       END IF
-       ! ---------------------------------------
-       ! Change these lines to adjust the domain
-       ! decomposition debugging inputs.
-       
-       WRITE (*,ADVANCE='NO',FMT='("par_size = ")'); READ (*,*) par_size
-!!$       WRITE (*,ADVANCE='NO',FMT='("prd(1:",I1,") = ")') dim; READ (*,*) prd(1:dim)
-       ! ---------------------------------------
+!!$       IF (par_rank.NE.0) THEN
+!!$          CALL parallel_finalize; STOP
+!!$       END IF
+!!$       ! ---------------------------------------
+!!$       ! Change these lines to adjust the domain
+!!$       ! decomposition debugging inputs.
+!!$       
+!!$       WRITE (*,ADVANCE='NO',FMT='("par_size = ")'); READ (*,*) par_size
+!!$       !WRITE (*,ADVANCE='NO',FMT='("prd(1:",I1,") = ")') dim; READ (*,*) prd(1:dim)
+!!$       ! ---------------------------------------
     END IF
     
     
@@ -1248,6 +1252,15 @@ CONTAINS
 !!$    debug: DO par_size = 4,4 !2,1024
 
 
+    
+    IF (par_size.GT.number_of_trees) THEN
+       PRINT *, 'ERROR: too many processors.'
+       PRINT *, '       Some processors will have to have no trees,'
+       PRINT *, '       which is not currently supported.'
+       CALl parallel_finalize; STOP
+    END IF
+    
+    
     IF (do_verb) &
          WRITE (*,'("# ",I5," trees to distribute between ",I5," processors with method ", I3)') &
          number_of_trees, par_size, do_meth
@@ -1268,6 +1281,9 @@ CONTAINS
     ELSE IF (do_meth.EQ.1) THEN
        ! pow(1/dim) based distribution
        CALL parallel_domain_decompose_2( par_proc_tree, number_of_trees, do_verb )
+    ELSE IF (do_meth.EQ.2) THEN
+       ! Zoltan library based decomposition
+       CALL parallel_domain_decompose_zoltan( par_proc_tree, number_of_trees )
     ELSE IF (do_meth.EQ.10) THEN
        ! simple based on tree number only
        CALL parallel_domain_decompose_10( par_proc_tree, number_of_trees )
@@ -1703,6 +1719,44 @@ CONTAINS
     END DO
     
   END SUBROUTINE parallel_domain_decompose_10
+
+  !-----------------------------------------------------------
+  ! Zoltan library based decomposition
+  SUBROUTINE parallel_domain_decompose_zoltan( proc_to_tree, number_of_trees )
+    USE wlt_vars                                   ! dim, j_lev, j_mx
+    USE zoltan_domain_decomposition
+    INTEGER, INTENT(IN) :: number_of_trees
+    INTEGER, INTENT(INOUT) :: proc_to_tree(number_of_trees)
+    INTEGER :: mxyz_grid(dim), &                   ! number of trees in each direction
+         Number_Vertices_OnEachProcess(par_size), &
+         Nwlt_per_Vertex(number_of_trees), &
+         max_n_prdct_updt
+    
+    ! number of trees in each direction
+    mxyz_grid(1:dim) = mxyz(1:dim)*2**(j_tree_root-1) + 1 - prd(1:dim)
+    
+    ! assign initial number of trees per processor
+    ! (it looks like Zoltan requires total sums be equal)
+    Number_Vertices_OnEachProcess = 0; Number_Vertices_OnEachProcess(1) = number_of_trees
+!!$    Number_Vertices_OnEachProcess = 1 + (number_of_trees-par_size) /par_size
+!!$    Number_Vertices_OnEachProcess(par_size) = &
+!!$         number_of_trees - SUM(Number_Vertices_OnEachProcess(1:par_size-1))
+    PRINT *, 'NVpP=', Number_Vertices_OnEachProcess
+    
+    Nwlt_per_Vertex = 1
+    max_n_prdct_updt = MAX(MAXVAL(n_prdct),MAXVAL(n_updt))
+
+    IF (par_rank.EQ.0) PRINT *, 'BEFORE', dim, number_of_trees, mxyz_grid, par_size, &
+         Number_Vertices_OnEachProcess, Nwlt_per_Vertex, max_n_prdct_updt, &
+         'proc_to_tree=',proc_to_tree
+    CALL zoltan_domain_decomp( dim, number_of_trees, mxyz_grid, par_size, &
+         Number_Vertices_OnEachProcess, Nwlt_per_Vertex, max_n_prdct_updt, &
+         proc_to_tree )
+    IF (par_rank.EQ.0) PRINT *, 'AFTER', dim, number_of_trees, mxyz_grid, par_size, &
+         Number_Vertices_OnEachProcess, Nwlt_per_Vertex, max_n_prdct_updt, &
+         'proc_to_tree=',proc_to_tree
+    
+  END SUBROUTINE parallel_domain_decompose_zoltan
   
   !-----------------------------------------------------------
   ! deallocate the module
@@ -1755,6 +1809,9 @@ CONTAINS
     ! par_proc_tree is not to be used in single processor mode
     ALLOCATE( par_proc_tree(1) )
     par_proc_tree = 0
+    ! number of sig/adj nodes to be sent/recieved by the current processor
+    n_transfer_send = 0
+    n_transfer_recv = 0
   END SUBROUTINE parallel_init
   !--------------------------------------------------------
   SUBROUTINE parallel_set_files_to_read (fntr, IC_mxyz, IC_prd)

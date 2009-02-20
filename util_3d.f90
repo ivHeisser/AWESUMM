@@ -2,7 +2,6 @@ MODULE util_mod
   USE debug_vars
   USE wlt_vars
   USE wavelet_filters_vars
-  USE misc_vars
   USE wlt_trns_mod
   IMPLICIT NONE
 

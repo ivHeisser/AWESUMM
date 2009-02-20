@@ -28,7 +28,6 @@ PROGRAM wavelet_transform
   USE wavelet_filters_mod
   USE wavelet_filters_vars
   USE elliptic_vars
-  USE misc_vars
   USE wlt_trns_mod
   USE share_kry
   USE pde
@@ -41,7 +40,7 @@ PROGRAM wavelet_transform
 
   !  USE fft_module !testing only DG
 
-
+  USE io_3d_vars
   USE io_3D
   USE wlt_trns_mod
   USE wlt_trns_util_mod
@@ -76,7 +75,7 @@ PROGRAM wavelet_transform
   REAL (pr), DIMENSION (:), POINTER :: scl
   REAL (pr) ::  scl_fltwt !weight for temporal filter on scl
   REAL (pr), ALLOCATABLE :: du(:,:,:), d2u(:,:,:), u_tmp(:,:)
-  REAL (pr) ::  error, area, eps_init, eps_run
+  REAL (pr) ::  area, eps_init, eps_run
   INTEGER   :: eps_adapt_steps 
   INTEGER   :: j_lev_a,  j_lev_new, j_lev_old, j_filt
 
@@ -102,9 +101,8 @@ PROGRAM wavelet_transform
   INTEGER :: io_status, &             ! allocation status
        flag, &
        num1_tmp, &                    ! DEBUG number of adapt_grid calls
-       nwlt_tmp, &                    ! counter
-       nwlt_p_ghost_global            ! nwlt_p_ghost across all the processors
-  
+       nwlt_tmp                       ! counter
+    
   INTEGER :: i1(1), ixyz(3) !test 
   
 
@@ -658,9 +656,6 @@ PROGRAM wavelet_transform
 
         IF( BTEST(debug_level,0) ) THEN        ! print statistics from MAIN
            num1_tmp = num1_tmp + 1             ! number of adapt_grid calls
-           nwlt_p_ghost_global = nwlt_p_ghost
-           CALL parallel_global_sum (INTEGER=nwlt_p_ghost_global)
-
            IF (par_rank.EQ.0) THEN
               WRITE (6, '(" ")')
               WRITE (6, '("********************************************************************************")')
@@ -669,7 +664,7 @@ PROGRAM wavelet_transform
                    j_lev, nwlt_global, wlt_comp(nwlt_global), nxyz(1:3)
               WRITE (6, &
                    '("*    nwlt + nghost  = ", i10,"(% = ", f10.4, ")" )') &
-                   nwlt_p_ghost_global, wlt_comp(nwlt_p_ghost_global)
+                   nwlt_p_ghost, wlt_comp(nwlt_p_ghost)
               WRITE (6, '("********************************************************************************")')
               WRITE (6, '(" ")')
            END IF
@@ -709,7 +704,8 @@ PROGRAM wavelet_transform
         !************ Write to _log file during initial adaptation *************
         ! time is negative for initial adaptation
         ! then for iter>1 it is the real loop time
-        CALL write_log( j_mx, j_lev, dim, -iter*1.0_pr, dt*0.0_pr, nxyz, Nwlt_lev(:,1), nwlt_global, nwlt, eps )
+        CALL write_log( j_mx, j_lev, dim, -iter*1.0_pr, dt*0.0_pr, nxyz, Nwlt_lev(:,1), nwlt_global, nwlt, eps, &
+             n_transfer_send, n_transfer_recv, nwlt_p_ghost )
         
         IF(.NOT.(new_grid .AND. iter <= j_lev+2 .AND. iter /= -1) .AND. j_mx_adj < j_mx .AND. IC_adapt_grid) THEN
            new_grid = .TRUE.
@@ -747,6 +743,8 @@ PROGRAM wavelet_transform
   CALL timer_stop(2)
 
   
+  
+#ifdef USE_DEBUG_TIMERS
   ! output some timing
   tmp1 = timer_val(1)
   tmp2 = timer_val(2)
@@ -756,6 +754,7 @@ PROGRAM wavelet_transform
      WRITE (6,'("CPU TIME (inputs and initializations) at #0 :", es12.5,", sum:",es12.5)') timer_val(1), tmp1
      WRITE (6,'("CPU TIME (adapt to initial conditions) at #0:", es12.5,", sum:",es12.5)') timer_val(2), tmp2
   END IF
+#endif
   !*****************************************************************
   !*  End of Adapt wavelet grid to initial conditions section      *
   !*****************************************************************
@@ -776,7 +775,8 @@ PROGRAM wavelet_transform
 
   
   !********* Save stats to _log file after last adapt, before first time integration loop *******************
-  CALL write_log( j_mx, j_lev, dim, t, dt, nxyz, Nwlt_lev(:,1), nwlt_global, nwlt, eps )
+  CALL write_log( j_mx, j_lev, dim, t, dt, nxyz, Nwlt_lev(:,1), nwlt_global, nwlt, eps, &
+       n_transfer_send, n_transfer_recv, nwlt_p_ghost )
   
   
   ! reuse all the timers for the main loop
@@ -1106,7 +1106,8 @@ PROGRAM wavelet_transform
      !********* Save stats to _log file*******************
      ! time is since top of main loop for first iteration,
      ! then for iter>1 it is the real loop time from this point.
-     CALL write_log( j_mx, j_lev, dim, t, dt, nxyz, Nwlt_lev(:,1), nwlt_global, nwlt, eps )
+     CALL write_log( j_mx, j_lev, dim, t, dt, nxyz, Nwlt_lev(:,1), nwlt_global, nwlt, eps, &
+          n_transfer_send, n_transfer_recv, nwlt_p_ghost )
      
      
      
@@ -1145,8 +1146,6 @@ PROGRAM wavelet_transform
      
      
      IF( BTEST(debug_level,0) ) THEN        ! print statistics from MAIN
-        nwlt_p_ghost_global = nwlt_p_ghost
-        CALL parallel_global_sum (INTEGER=nwlt_p_ghost_global)
         IF (par_rank.EQ.0) THEN
            PRINT *,''
            WRITE (6, '("********************************************************************************")')
@@ -1158,10 +1157,12 @@ PROGRAM wavelet_transform
            WRITE (6, '("* nwlt+nghost = ", i10," (% = ",f10.4, ")" )') &
                 nwlt_p_ghost, wlt_comp(nwlt_p_ghost)
            WRITE (6, '("* nxyz        = (", i4,",",i4,",",i4,")")') nxyz(1:3)
+#ifdef USE_DEBUG_TIMERS
            WRITE (6, '("* cpu         = ", es8.2 )') timer_val(2)
            WRITE (6, '("* cpu/nwlt    = ", es8.2 )') timer_val(2) / real(nwlt_global)
            WRITE (6, '("* cpu/nwlt+nghost = ", es8.2 )') timer_val(2) / real(nwlt_p_ghost)
            WRITE (6, '("* cpu - time integration timestep time at processor 0, check _log for details  *")')
+#endif
            WRITE (6, '("********************************************************************************")')
            PRINT *,''
         END IF
@@ -1214,19 +1215,19 @@ PROGRAM wavelet_transform
   !  END TIME INTEGRATION LOOP
   !*************************************************************
 
-  CLOSE(3)
   
   
   ! total time till the end of time integration, CUMULATIVE
   CALL timer_stop(1)
   
   
+#ifdef USE_DEBUG_TIMERS
   ! output some timing
   tmp1 = timer_val(1)
   CALL parallel_global_sum( REAL=tmp1 )
   IF (par_rank.EQ.0) &
        WRITE (6,'("CPU TIME (whole time integration) at #0:", es12.5,", sum:",es12.5)') timer_val(1), tmp1
-  
+#endif
   
   
   CALL user_stats(u, j_mn, -1) ! final user defiend sttistics output

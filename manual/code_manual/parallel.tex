@@ -105,7 +105,7 @@ compilation procedure (\ref{subsec:compile}). The only database to be used in
 parallel mode is \verb|db_tree|. An optional parameter \verb|MP|
 has to be defined (to be nonzero), e.g.
 \begin{tabbing}
-  \hspace{12pt} \= gmake CASE=\dots DB=db\_tree MP=many [target],
+  \hspace{12pt} \= gmake CASE=\dots DB=db\_tree MP=1 [target],
 \end{tabbing}
 where \verb|[target]| can be \verb|wlt_3d| or \verb|vis| to compile
 parallel versions of wavelet based code or res2vis visualization tool.
@@ -141,12 +141,16 @@ the total number of processors, or by preprocessor statement \verb|#ifdef MULTIP
 
 
 \subsection{Domain Decomposition}
-We have implemented a geometric domain decomposition based on the number
-of active wavelets inside each of the sub-domains. In short, a
-rectangular $d$-dimensional computational domain has to be distributed
-among a given number, $N$, of processors for a given set of active wavelets.
-First of all, the domain is subdivided perpendicular to the first axis on
-rounded to the nearest integer $\sqrt[d]{N}$ sub-domains.
+Several domain decomposition methods have been implemented (Table \ref{domain_meth_table}).
+Geometric domain decomposition is based on the number
+of active wavelets inside each of the sub-domains.
+Prime multiplier method obtains factorization of total number of processors,
+e.g. $N=N_1 \cdot N_2 \cdot N_3$,
+and splits the domain in each dimension accordingly.
+
+In recursive $\sqrt[d]{N}$ method
+the domain is subdivided perpendicular to the first axis on
+rounded to the nearest integer $\sqrt[d]{N}$ number of sub-domains.
 The available $N$ processors are distributed among these sub-domain according
 to the number of active wavelets inside each of the sub-domains.
 Then, the first step is repeated, i.e. each of the previously obtained
@@ -159,7 +163,7 @@ An example of decomposition of 2-D square domain is presented at Fig. \ref{domde
 %\begin{floatingfigure}[r]{3.3in}
 \begin{figure}[htbp]
         \centering
-        \includegraphics[width=4in]{fig/domdec.eps}
+        \includegraphics[width=4in]{fig/domdec.pdf}
         \caption[]{Decomposition of $8\times 8$ domain of trees
 		for different number of processors $N$. First subdivision occurs
 		perpendicular to the vertical axis on $\sqrt{N}$ sub-domains.}
@@ -197,9 +201,15 @@ The number of input parameters of debugging mode of the domain decomposition may
 examine \verb|parallel_domain_decompose| subroutine in \verb|parallel|
 module (parallel.f90).
 
+Most sophisticated domain decomposition is performed by Zoltan library
+for parallel partitioning, load balancing and data-management services
+available through Sandia National Laboratories. Set the required paths in
+your machine specific makefile to use Zoltan.
+
+
 The optional input parameter \verb|domain_meth| may be used to choose a different domain
 decomposition method. The default \verb|domain_meth| value is zero.
-Current settings are given in the table (\ref{domain_meth_table}).
+Current settings are given in the Table (\ref{domain_meth_table}).
 \begin{table}[htbp]
 \center
 \begin{tabular}{ c l }
@@ -208,6 +218,7 @@ Current settings are given in the table (\ref{domain_meth_table}).
 	\hline
 	0	& (default) prime multipliers of number of processors \\
 	1	& recursive $\sqrt[d]{N}$ method \\
+	2	& Zoltan library \\
 	10	& tree number \\
 	11	& tree number as if the boundaries are excluded \\
 	-1	& (during restart or in postprocessing only) \\

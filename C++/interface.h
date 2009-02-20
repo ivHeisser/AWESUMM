@@ -10,9 +10,9 @@
 #ifndef DATABASE_INTERFACE_H
 #define DATABASE_INTERFACE_H
 
-#ifdef DATABASE_INTERFACE_LOWERCASE
+// uppend underscore or set lowercase if necessary
 #include "lowercase.h"
-#endif
+
 
 #if TREE_VERSION == 1
 #include "tree1.h"

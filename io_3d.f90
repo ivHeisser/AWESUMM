@@ -87,10 +87,11 @@ CONTAINS
        END DO
        
 #ifdef USE_DEBUG_TIMERS
-       ! columns  7+dim+j_mx : 7+dim+j_mx + par_size*(1+NUMBER_OF_TIMERS)
+       ! columns  7+dim+j_mx : 10+dim+j_mx + par_size*(1+NUMBER_OF_TIMERS)
        DO i=0, par_size-1
           WRITE(name ,FMT='( i5 )' ) i
-          WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  NWLT(pr=", A, ")")') TRIM(ADJUSTL(name))
+          WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  [pr=", A, "]  NWLT")') TRIM(ADJUSTL(name))
+          WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  GHO,  SEND,  RECV")')
           DO tnum=1,NUMBER_OF_TIMERS
              WRITE(timername ,FMT='( i5 )' ) tnum
              WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(",  TIMER(", A, ")")') TRIM(ADJUSTL(timername))
@@ -114,7 +115,8 @@ CONTAINS
   ! Write stats _log file
   ! IF you change what is written to the log file MAKE SURE you change the log file header
   ! above in SUBROUTINE write_log_header
-  SUBROUTINE write_log( j_max, j_loc, dim_local, t_loc, dt_loc, nxyz_loc, Nwlt_lev_local, nwlt_tot, nwlt_local, epsilon )
+  SUBROUTINE write_log( j_max, j_loc, dim_local, t_loc, dt_loc, nxyz_loc, Nwlt_lev_local, nwlt_tot, nwlt_local, epsilon, &
+       n_transfer_send, n_transfer_recv, nwlt_p_ghost_local )
     USE parallel
     USE io_3D_vars
     USE debug_vars         ! timers
@@ -124,14 +126,19 @@ CONTAINS
          nxyz_loc(1:dim_local), &                ! nxyz
          Nwlt_lev_local(1:j_max), &              ! Nwlt_lev(:,1)
          nwlt_tot, &                             ! nwlt_global
-         nwlt_local
+         nwlt_local, &                           ! nwlt
+         n_transfer_send, &                      ! number of sig/adj nodes to be sent to others by the current processor
+         n_transfer_recv, &                      ! number of sig/adj nodes to be received by the current processor
+         nwlt_p_ghost_local                      ! number of ghost points on the current processor
+         
     REAL(pr), INTENT(IN) :: epsilon, &           ! eps
          t_loc, &                                ! t
          dt_loc                                  ! dt
     INTEGER :: io_status, i, tmp(1:j_loc), &
          tnum, tnum_all
 #ifdef USE_DEBUG_TIMERS
-    REAL(pr) :: timers_all_proc(1:NUMBER_OF_TIMERS*par_size)
+    REAL(pr) :: num_array(1:4*par_size), &       ! n_sig, n_gho, n_send, n_recv
+         timers_all_proc(1:NUMBER_OF_TIMERS*par_size)
 #endif
     
     IF ( par_rank.EQ.0 ) THEN
@@ -166,9 +173,16 @@ CONTAINS
        timers_all_proc(tnum) = timer_val(tnum)
     END DO
     CALL parallel_gather( timers_all_proc, timers_all_proc, NUMBER_OF_TIMERS )
+    
+    num_array(1) = 1.0_pr* nwlt_local
+    num_array(2) = 1.0_pr* nwlt_p_ghost_local
+    num_array(3) = 1.0_pr* n_transfer_send
+    num_array(4) = 1.0_pr* n_transfer_recv
+    CALL parallel_gather( num_array, num_array, 4 )
+    
     IF ( par_rank.EQ.0 ) THEN
        DO i=0, par_size-1
-          WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(i10,1x)') nwlt_local
+          WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(4(i10,1x))') INT(num_array(1+4*i:4+4*i))
           DO tnum=1,NUMBER_OF_TIMERS
              tnum_all = i*NUMBER_OF_TIMERS+tnum
              WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(es8.2,1x)') timers_all_proc(tnum_all)
@@ -281,7 +295,7 @@ CONTAINS
     USE field              ! u 
     USE wlt_trns_mod       ! update_u_from_db_noidices()
     USE wlt_trns_vars      ! TYPE_DB
-    USE misc_vars          ! datafile_formatted, file_cwlt
+    USE io_3D_vars         ! datafile_formatted, file_cwlt
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: nlocal, ieq
     REAL (pr), DIMENSION (1:n_var), INTENT (IN) :: scl
@@ -344,7 +358,7 @@ CONTAINS
     USE field              ! u
     USE wlt_vars           ! dim, j_lev, j_mx
     USE wlt_trns_vars      ! TYPE_DB, indx_DB, xx
-    USE misc_vars          ! file_cwlt
+    USE io_3D_vars         ! file_cwlt
     USE parallel           ! par_rank
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: nlocal, ieq, save_vort
@@ -568,6 +582,7 @@ CONTAINS
     USE pde         ! u_variable_names
     USE sizes       ! nwlt
     USE io_3D_vars  ! IC_restart
+    USE debug_vars  ! error
     USE parallel
     USE field              ! u ---DEBUG
     USE wlt_trns_mod       ! ---DEBUG
@@ -758,7 +773,7 @@ CONTAINS
     USE wlt_trns_mod
     USE wlt_trns_vars      ! TYPE_DB, indx_DB, xx
     USE io_3D_vars         ! IC_restart, IC_from_file
-    USE debug_vars         ! test_alloc, timers
+    USE debug_vars         ! test_alloc, timers, error
     USE parallel           ! par_size
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
@@ -991,7 +1006,8 @@ CONTAINS
     
     ! assign periodicity
     IF ( .NOT.(do_exact.OR.do_ignoreinit) ) THEN
-       IF ( ANY(prd(1:dim).NE.prd_tmp(1:dim)) ) CALL error ('unsupported: different periodicity in .res and .inp files')
+       IF ( ANY(prd(1:dim).NE.prd_tmp(1:dim)) ) &
+            CALL error ('unsupported: different periodicity in .res and .inp files')
     END IF
     prd(1:dim) = prd_tmp(1:dim)
 
@@ -1401,7 +1417,8 @@ CONTAINS
        END DO
        
        !check that we got all the variables requested
-       IF( .NOT. done .AND. IC_restart ) CALL error ('Error in reading in some variables')
+       IF( .NOT. done .AND. IC_restart ) &
+            CALL error ('Error in reading in some variables')
        
     END IF
     ! --------------------------- end ---------------------------
@@ -1512,7 +1529,7 @@ CONTAINS
     USE PRECISION
     USE pde
     USE sizes
-    USE misc_vars
+    USE io_3D_vars
     IMPLICIT NONE
     INTEGER   :: funit !inout file unit
     LOGICAL   , INTENT(INOUT) ::  form
@@ -1587,13 +1604,13 @@ CONTAINS
        j_mn_loc, j_mx_loc, &
        j_filt, ij_adj, adj_type, VERB )
     USE PRECISION
-    USE misc_vars
+    USE io_3D_vars
     USE wlt_vars
     USE io_3D_vars
     USE pde
     USE share_kry
     USE elliptic_vars
-    USE debug_vars                    ! test_alloc
+    USE debug_vars                    ! test_alloc, error
     USE additional_nodes
     USE penalization
     USE input_file_reader
@@ -2125,14 +2142,14 @@ CONTAINS
        j_mn_loc, j_mx_loc, &
        j_filt,ij_adj, adj_type, VERB )
     USE PRECISION
-    USE misc_vars
+    USE io_3D_vars
     USE wlt_vars
-    USE misc_vars
     USE wlt_trns_util_mod
     USE share_kry
     USE pde
     USE input_file_reader
     USE io_3d_vars            ! file_name_log
+    USE debug_vars            ! error
     USE parallel              ! par_rank
     IMPLICIT NONE
     REAL (pr) , INTENT (INOUT) :: eps_init,eps_run,scl_fltwt, cflmax,cflmin,dtwrite
@@ -2183,12 +2200,17 @@ CONTAINS
        grid(3)=0
     END IF
 
+
     !******** INFO FOR SAVING FILES ***********
-    file_cwlt  = 'results/c'//TRIM(file_gen)
-    file_fwlt  = 'results/f'//TRIM(file_gen)
-    file_dfwlt = 'results/df'//TRIM(file_gen)
-    file_nwlt  = 'results/n'//TRIM(file_gen)
-    file_conv  = 'results/conv'//TRIM(file_gen)
+    IF ( LEN('results/c'//TRIM(file_gen)) + LEN(it_string) + LEN(par_rank_str) .GT. LEN(file_cwlt) ) THEN
+       CALL error( &
+            'ERROR:', &
+            '   Filename '//'results/c'//TRIM(file_gen)//' ... might be too long', &
+            '   Try decreasing the length of file_gen in your input (.inp) file', &
+            '   or increase parameter FLEN of io_3d_vars module and recompile.')
+    ELSE
+       file_cwlt  = 'results/c'//TRIM(file_gen)
+    END IF
 
 
     IF (LEN_TRIM(par_rank_str).GT.2) THEN
@@ -2220,12 +2242,13 @@ CONTAINS
   !--------------------------------------------------------------------------------------------
   !
   !  Get command line arguments.  
-  !  Uses string file_name defined in module misc_vars
+  !  Uses string file_name defined in module io_3D_vars
   !
   SUBROUTINE read_command_line_input
     USE PRECISION
-    USE misc_vars
+    USE io_3D_vars
     USE parallel
+    USE debug_vars  ! error
 #ifdef _MSC_VER
     USE DFLIB
 #endif
@@ -2247,8 +2270,7 @@ CONTAINS
           PRINT *,' Error, base input file name must be specified as first argument.'
           PRINT *,' Exiting...'
        END IF
-       CALL parallel_finalize
-       STOP 1
+       CALL error
     END IF
 
   END SUBROUTINE read_command_line_input
@@ -2263,8 +2285,10 @@ CONTAINS
     USE pde
     USE io_3D_vars
     USE wlt_vars
-    USE misc_vars
+    USE io_3D_vars
     USE wlt_trns_vars
+    USE debug_vars     ! error
+    USE parallel
     IMPLICIT NONE
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
     REAL (pr) , INTENT (IN) :: leps
@@ -2452,6 +2476,7 @@ CONTAINS
   ! assign L_STR = R_STR with boundary checking and print error message regarding ERR_STR
   SUBROUTINE assign_string_to_string (l_str,r_str,err_str)
     USE parallel
+    USE debug_vars  ! error
     CHARACTER (LEN=*), INTENT (IN) :: r_str, err_str
     CHARACTER (LEN=*), INTENT (INOUT) :: l_str
     
@@ -2500,7 +2525,7 @@ CONTAINS
     USE wlt_vars
     USE wlt_trns_mod
     USE wlt_trns_vars
-    USE debug_vars         ! test_alloc
+    USE debug_vars         ! test_alloc, error
     USE io_3D_vars         ! IC_restart
     USE parallel           ! par_size
     IMPLICIT NONE
@@ -2951,6 +2976,7 @@ CONTAINS
   ! close .res file, check tree-c/io.h for details
   SUBROUTINE close_res_file (filename)
     USE parallel
+    USE debug_vars  ! error
     CHARACTER (LEN=*), INTENT(IN) :: filename
     INTEGER (4) :: ierr_4
     
@@ -2962,24 +2988,6 @@ CONTAINS
     
   END SUBROUTINE close_res_file
   
-  !--------------------------------------------------------------------------------------------
-  ! PRIVATE
-  ! terminate the program with an optional  message
-  SUBROUTINE error ( msg, msg1, msg2, msg3 )
-    USE parallel
-    CHARACTER (LEN=*), INTENT(IN), OPTIONAL :: msg, msg1, msg2, msg3
-    
-    IF (par_rank.EQ.0) THEN
-       IF (PRESENT(msg)) WRITE (*,'(A)') TRIM(msg)
-       IF (PRESENT(msg1)) WRITE (*,'(A)') TRIM(msg1)
-       IF (PRESENT(msg2)) WRITE (*,'(A)') TRIM(msg2)
-       IF (PRESENT(msg3)) WRITE (*,'(A)') TRIM(msg3)
-       WRITE (*,'("terminating ...")')
-    END IF
-    CALL parallel_finalize
-    STOP 1
-    
-  END SUBROUTINE error
   
   !--------------------------------------------------------------------------------------------
   ! PRIVATE
@@ -3187,5 +3195,23 @@ CONTAINS
     DEALLOCATE (indx_DB)
     
   END SUBROUTINE deallocate_indx_DB
+  
+  !--------------------------------------------------------------------------------------------
+  ! terminate the program with an optional  message
+  SUBROUTINE error ( msg, msg1, msg2, msg3 )
+    USe parallel
+    CHARACTER (LEN=*), INTENT(IN), OPTIONAL :: msg, msg1, msg2, msg3
+
+    IF (par_rank.EQ.0) THEN
+       IF (PRESENT(msg)) WRITE (*,'(A)') TRIM(msg)
+       IF (PRESENT(msg1)) WRITE (*,'(A)') TRIM(msg1)
+       IF (PRESENT(msg2)) WRITE (*,'(A)') TRIM(msg2)
+       IF (PRESENT(msg3)) WRITE (*,'(A)') TRIM(msg3)
+       WRITE (*,'("terminating ...")')
+    END IF
+    CALL parallel_finalize
+    STOP 1
+    
+  END SUBROUTINE error
 
 END MODULE io_3D

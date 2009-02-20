@@ -190,9 +190,21 @@ endif
 EXEC = $(dir ${CASE})/wlt_3d_${EXECTYPE}_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 EXEC2 = $(dir ${CASE})/n2m_${EXECTYPE}_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 
-#ifeq "$(VERSION)" "PROFILE"
 
+# shared global variables
 SHARED_OBJ =    shared_modules.o wlt_3d_main_vars.o debug_vars.o
+
+
+# Zoltan library (domain decomposition)
+ifeq ($(SUPPORT_ZOLTAN),YES)
+  DOMAIN_DECOMPOSITION += domain_decomposition.o domain_zoltan.o
+  CC_OBJ               += zoltan_partitioning.cc.o
+  CCFLAG += $(ZOLTANINC) $(MPIINC)
+else
+  DOMAIN_DECOMPOSITION += domain_decomposition.o domain_zoltan_empty.o
+  ZOLTANLIB=
+  ZOLTANINC=
+endif
 
 
 # Define list of all object files to be made
@@ -207,7 +219,7 @@ OBJ     =       ${SHARED_OBJ} \
 		$(VARS) $(FFT) \
 		fft/fft_util.o $(LOCALMATH) autoCAD_geometry.o additional_nodes.o \
 		wavelet_3d.o coord_mapping.o \
-		domain_decomposition.o parallel.o \
+		$(DOMAIN_DECOMPOSITION) parallel.o \
 		$(DATA_STRUCT_SPECIFIC_WLT) \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
 		sgs_incompressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
@@ -243,22 +255,21 @@ all: wlt_3d vis $(NMP_OUT) #inter convert spectrum spectrum_adaptive int
 wlt_3d: wlt_3d_  #$(NMP_OUT)
 
 wlt_3d_ : theDB theCase   ${SHARED_OBJ} $(READNETCDF) $(OBJ) $(WLT3D_OBJ) $(LAPACK_OBJ)
+	@echo '!!!                                        !!!'
 	@echo '!!! check stack size (ulimit -s unlimited) !!!'
-	$(LINK) $(LINKFLAGS)  $(OBJ) $(WLT3D_OBJ) $(OBJ_ARC_SPECIFIC) $(NETCDFLINK) $(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC) $(LINKLIB)
+	@echo '!!!                                        !!!'
+	$(LINK) $(LINKFLAGS)  $(OBJ) $(WLT3D_OBJ) $(OBJ_ARC_SPECIFIC) $(NETCDFLINK) $(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC) $(ZOLTANLIB) $(LINKLIB)
 
 n2m: theDB theCase ${SHARED_OBJ}  $(READNETCDF) $(OBJ) $(NMP_OBJ) $(LAPACK_OBJ)
-	$(LINK) $(LINKFLAGS)  $(OBJ) $(NMP_OBJ) $(OBJ_ARC_SPECIFIC) $(NETCDFLINK) $(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC2) $(LINKLIB)
+	$(LINK) $(LINKFLAGS)  $(OBJ) $(NMP_OBJ) $(OBJ_ARC_SPECIFIC) $(NETCDFLINK) $(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC2) $(ZOLTANLIB) $(LINKLIB)
 
 nmp: n2m
 
 
 #
 # Get case we are compiling for from command line arg
-#
 theCase:
-ifdef CASE
-	@echo 'CASE is defined: ' $(CASE)
-else
+ifndef CASE
 	$(error 'ERROR: CASE is not defined. The correct syntax is: gmake CASE=casename')
 endif
 

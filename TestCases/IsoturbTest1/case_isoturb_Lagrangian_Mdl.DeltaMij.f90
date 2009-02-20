@@ -1223,7 +1223,7 @@ CONTAINS
   !
   SUBROUTINE user_stats ( u ,j_mn, startup_flag)
     USE precision
-    USE misc_vars
+    USE io_3d_vars
     USE pde
     USE sizes
     USE util_vars

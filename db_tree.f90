@@ -90,12 +90,12 @@ MODULE db_tree
        is_ok,                  & ! tests if node pointer is valid
        make_list_and_request,  & ! make list of the nodes to request from other processors
        request_boundary_nodes, & ! request unknown number of boundary nodes from other processors
-       make_list_and_inform      ! make list of the nodes and send them to other processors
+       make_list_and_inform,   & ! make list of the nodes and send them to other processors
+       make_lists_for_communications         ! the first part of make_list_and_request()
   
 #ifdef MULTIPROC
   PUBLIC :: add_ghost_DB_parallel_antea, &
        add_ghost_DB_parallel_postea,     &
-       make_lists_for_communications,    &   ! the first part of make_list_and_request()
        request_known_list                    ! and the second part of it
 #endif
 
@@ -3072,7 +3072,6 @@ CONTAINS
 
 
 
-#ifdef MULTIPROC
   !---------------------------------------------------------------------------------------------
   ! set list of the nodes marked as from other processors
   ! whose values to be received from the others and
@@ -3081,6 +3080,7 @@ CONTAINS
   RECURSIVE SUBROUTINE make_lists_for_communications( do_ghosts, n_var_comm )
     USE parallel                       ! procbuffer, etc.
     USE wlt_vars                       ! j_mx
+    USE db_tree_vars                   ! pointer
     LOGICAL, INTENT(IN) :: do_ghosts   ! true - recursion is allowed (true for calls from adapt_grid, init_db)
     INTEGER, INTENT(IN) :: n_var_comm  ! maximum number of variables to transmit
     
@@ -3094,6 +3094,7 @@ CONTAINS
          kk, size_node_to_recv, size_node_to_recv_gho, list, &
          num_gho, num_gho_which_are_sig, i
     
+#ifdef MULTIPROC
     
     IF (.NOT.ALLOCATED(procbuffer_to_recv) ) THEN
        ALLOCATE (procbuffer_to_recv(j_mx,0:par_size-1))
@@ -3266,7 +3267,12 @@ CONTAINS
        DO i=1,dim
           i_p(i) = i_p(i-1)*(mxyz(i)*2**(j_mx-1) + 1)
        END DO
-       DO i=1,SUM( procbuffer_to_send(1:j_mx,0:par_size-1) )
+       
+       ! set global n_transfer_send n_transfer_recv for _log file
+       n_transfer_send = SUM( procbuffer_to_send(1:j_mx,0:par_size-1) )
+       n_transfer_recv = SUM( procbuffer_to_recv(1:j_mx,0:par_size-1) )
+       
+       DO i=1,n_transfer_send
           ixyz(1:dim) = INT(MOD(nodebuffer_to_send(i)-1,i_p(1:dim))/i_p(0:dim-1))
           CALL DB_test_node( ixyz, j_mx, c_pointer )
           nodeptrbuffer_to_send(i) = c_pointer
@@ -3320,16 +3326,23 @@ CONTAINS
     ! (in future, this has to be done without communications)
     CALL make_lists_for_communications( .FALSE., n_var_comm )
 
-!!$    PRINT *, 'leaving make_lists_for_communications'
-    !CALL parallel_finalize; STOP
-    
+#else
+    ! global n_transfer_send n_transfer_recv for _log file
+    n_transfer_send = 0
+    n_transfer_recv = 0
+#endif
+
   END SUBROUTINE make_lists_for_communications
 
+
+
+#ifdef MULTIPROC
   !---------------------------------------------------------------------------------------------
   ! request given variables from other processors
   SUBROUTINE request_known_list ( var, var_size, list, maxlev )
     USE parallel                       ! procbuffer(1:par_size)
     USE wlt_vars                       ! j_mx
+    USE db_tree_vars                   ! pointer
     INTEGER, INTENT(IN) :: var_size, &                ! .LE.NvecR
          list, maxlev                                 ! use that list up to that level
     LOGICAL, INTENT(IN) :: var(1:var_size)            ! which variables to transfer,
@@ -3412,6 +3425,7 @@ CONTAINS
   SUBROUTINE make_list_and_inform (j_mn_start, list, pos)
     USE parallel                          ! procbuffer(1:par_size)
     USE wlt_vars                          ! j_mx
+    USE db_tree_vars                   ! pointer
     INTEGER, INTENT(IN) :: j_mn_start, &  ! count nodes starting with that level
          list,                         &  ! use nodes from that list
          pos                              ! ID of newly added nodes
@@ -3508,6 +3522,7 @@ CONTAINS
   SUBROUTINE make_list_and_request( var, var_size, list, maxlev, IDMODE, ACT )
     USE parallel                       ! procbuffer(1:par_size)
     USE wlt_vars                       ! j_mx
+    USE db_tree_vars                   ! pointer
     INTEGER, INTENT(IN) :: var_size, &                ! n_var
          list, maxlev                                 ! use that list up to that level
     

@@ -56,6 +56,7 @@
 #define RES_WRITE res_write_
 #define RES_READ res_read_
 #define RES_CLOSE res_close_
+#define ZOLTAN_DOMAIN_PARTITIONING zoltan_domain_partitioning_
 
 #else
 /*                                       lowercase, without underscore */
@@ -97,6 +98,7 @@
 #define RES_WRITE res_write
 #define RES_READ res_read
 #define RES_CLOSE res_close
+#define ZOLTAN_DOMAIN_PARTITIONING zoltan_domain_partitioning
 
 #endif /* DATABASE_APPEND_UNDERSCORE */
 #endif /* DATABASE_INTERFACE_LOWERCASE */

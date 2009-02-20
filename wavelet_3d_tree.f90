@@ -29,9 +29,8 @@ MODULE wlt_trns_mod
   ! defined when nxyz is calculated, Needed because some complier do not support intrinsics in declarations
   INTEGER :: maxval_nxyz
   LOGICAL :: i_c_init    ! tell significant_wlt() to redefine xx if necessary
-#ifdef MULTIPROC
-  INTEGER :: n_var_to_transfer ! maximum number of variables to transfer
-#endif
+  INTEGER :: n_var_to_transfer ! maximum number of variables to transfer in parallel mode
+
   ! in addition to debug_level, define ADAPT_GRIDDEBUG, INIT_DBDEBUG, or WEIGHTSDEBUG
 !!$#define ADAPT_GRIDDEBUG
 !!$#define INIT_DBDEBUG
@@ -1086,13 +1085,11 @@ CONTAINS
     CALL clean_id_DB(list_gho)
     
 
-#ifdef MULTIPROC
     ! set list of significant nodes marked as from other processors
     ! (whose values to be received from the others)
     ! and set list of the nodes whose values to be sent to others
     ! set maximum number of variables to transfer in init_DB
     CALL make_lists_for_communications (.TRUE., n_var_to_transfer)
-#endif
 
 
 
@@ -1145,7 +1142,7 @@ CONTAINS
     ! (external ghosts are not propagated to their processors)
     ! set used in main global variable nwlt_p_ghost
     ! without printing of output in count_DB
-    IF( BTEST(debug_level,0) ) CALL count_DB( OUTPUT=.FALSE. )
+    CALL count_DB( OUTPUT=.FALSE. )
     
     
 !!$    IF( BTEST(debug_level,2) ) THEN
@@ -1547,11 +1544,9 @@ CONTAINS
     ! (whose values to be received from the others)
     ! and set list of the nodes whose values to be sent to others
     ! set maximum number of variables to transfer here, in init_DB
-#ifdef MULTIPROC
     n_var_to_transfer = n_var                                           ! at least, n_var
     IF (sgsmodel.NE.0) n_var_to_transfer = MAX( n_var_to_transfer, 6 )  ! tau_ij(6) in Smagorinsky model
     CALL make_lists_for_communications (.TRUE., n_var_to_transfer)
-#endif
 
     
     ! mark nodes in significant list of the database
@@ -1604,7 +1599,7 @@ CONTAINS
     ! (external ghosts are not propagated to their processors)
     ! set used in main global variable nwlt_p_ghost
     ! without printing of output in count_DB
-    IF( BTEST(debug_level,0) ) CALL count_DB( OUTPUT=.FALSE. )
+    CALL count_DB( OUTPUT=.FALSE. )
     IF( BTEST(debug_level,2) ) PRINT *, 'init_DB: finished'
     
   END SUBROUTINE init_DB

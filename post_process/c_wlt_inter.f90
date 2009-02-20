@@ -8,7 +8,6 @@ PROGRAM wavelet_interpolation
   USE io_3D              ! read_solution_dim, read_solution, clean_write
   USE field
   USE sizes
-  USE misc_vars
   USE io_3D_vars
   USE wlt_vars
   IMPLICIT NONE

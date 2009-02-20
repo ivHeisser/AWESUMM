@@ -123,3 +123,47 @@ Additionally, some care has to be taken of capitalizing and attaching underscore
 to the function names, similar to all other compilers.
 
 
+
+\subsection{Some important macros}
+Several macros have been used through the code and the makefiles.
+Some of the macros are merely debugging ones, e.g. starting with \verb|EBUG_|.
+Others may serve to include various features into the code.
+Those macros are listed below. To define macro, e.g. {\em NAME}, add \verb|-DNAME |
+to the correspondent compiler flags in your machine specific makefile.
+
+\begin{description}
+\item[DATABASE\_APPEND\_UNDERSCORE]		Define it in machine specific makefile in order to
+						to append an underscore to C++ functions of the database interface
+						(e.g. for the use with some pgi compilers which might not have
+						a correspondent compiler flag).
+
+\item[DATABASE\_INTERFACE\_LOWERCASE]		Define it in machine specific makefile in order to
+						transform uppercase database interface functions to lowercase
+						(e.g. for the use with xlf compilers, instead of -U flag for
+						the FORTRAN code, which might produce some complications).
+
+\item[MULTIPROC]				Internal macro to include parallel related functions.
+						Define it via \verb|MP=1| parameter of \verb|gmake|
+						in order to compile a parallel code.
+
+\item[DATABASE\_MPI\_APPEND\_UNDERSCORE]	Define it in machine specific makefile in order to append
+						an underscore to MPI functions
+						(e.g. for the use with some pgi compilers).
+
+\item[DATABASE\_MPI\_APPEND\_UNDERSCORE2]	Define it in machine specific makefile in order to append
+						second underscore to MPI functions.
+
+\item[USE\_DEBUG\_TIMERS]			Define it in machine specific makefile in order to use
+						timer related subroutines of debug\_vars module:
+						timer\_start(), timer\_stop(), timer\_val(), etc. Make sure
+						to set the required maximum number of timers inside debug\_vars.f90
+
+\item[USE\_USER\_CLI]				Define it in machine specific makefile in order to call user provided
+						user\_read\_command\_line\_input() subroutine from the main code to read
+						the command line arguments, instead of the regular
+						read\_command\_line\_input().
+
+
+\item[EBUG\_SAFE, EBUG\_AMR, \dots]		Debugging macros. Will degrade code performance.
+						Do not use them in a production version of your code unless you really need them.
+\end{description}

@@ -1,6 +1,5 @@
 MODULE time_int_cn_mod
   USE debug_vars
-  USE misc_vars
   USE wlt_trns_mod
   USE vector_util_mod
   USE elliptic_mod

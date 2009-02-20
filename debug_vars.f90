@@ -34,9 +34,10 @@ MODULE debug_vars
   !  define USE_DEBUG_TIMERS to use the following
   !  timer related subroutines of that module
 #ifdef USE_DEBUG_TIMERS
-  INTEGER, PUBLIC, PARAMETER :: NUMBER_OF_TIMERS = 8      ! number of timers
-  REAL(4), PRIVATE :: timer(2,NUMBER_OF_TIMERS)           ! array of timers (starttime:stoptime/sum,1:NUMBER_OF_TIMERS)
-  LOGICAL, PRIVATE :: timer_is_running(NUMBER_OF_TIMERS)  ! current timer status
+  INTEGER, PUBLIC, PARAMETER :: NUMBER_OF_TIMERS = 2           ! number of timers to print in log file, .LE. MAX_NUMBER_OF_TIMERS
+  INTEGER, PRIVATE, PARAMETER :: MAX_NUMBER_OF_TIMERS = 8      ! actual maximum number of timers (the size of INFO array)
+  REAL(4), PRIVATE :: timer(2,MAX_NUMBER_OF_TIMERS)            ! array of timers (starttime:stoptime/sum,:)
+  LOGICAL, PRIVATE :: timer_is_running(MAX_NUMBER_OF_TIMERS)   ! current timer status
 #endif
   
   
@@ -56,7 +57,7 @@ CONTAINS
     INTEGER, INTENT(IN) :: number_of_the_timer
 #ifdef USE_DEBUG_TIMERS
     
-    CHARACTER (LEN=*), PARAMETER :: INFO(1:NUMBER_OF_TIMERS) = (/ &
+    CHARACTER (LEN=*), PARAMETER :: INFO(1:MAX_NUMBER_OF_TIMERS) = (/ &
          '!   timers:  1 - inputs and initializations   / reset after IC ==>  total time integration time, CUMULATIVE          ', &
          '!            2 - adapt to initial conditions  / reset after IC ==>  main time integration loop time for each timestep', &
          '!            3 - set_weights                  / reset after IC ==>  set_weights, CUMULATIVE                          ', &
@@ -68,7 +69,7 @@ CONTAINS
          /)
     CHARACTER (LEN=LEN(INFO(1))) :: timer_header
     
-    IF (number_of_the_timer.LT.1.OR.number_of_the_timer.GT.NUMBER_OF_TIMERS) THEN
+    IF (number_of_the_timer.LT.1.OR.number_of_the_timer.GT.MAX_NUMBER_OF_TIMERS) THEN
        timer_header = '' ! error value
        RETURN
     END IF
@@ -88,7 +89,7 @@ CONTAINS
     REAL(4) :: timer_val
 #ifdef USE_DEBUG_TIMERS
     
-    IF (number_of_the_timer.LT.1.OR.number_of_the_timer.GT.NUMBER_OF_TIMERS) THEN
+    IF (number_of_the_timer.LT.1.OR.number_of_the_timer.GT.MAX_NUMBER_OF_TIMERS) THEN
        timer_val = -1.0 ! error value
        RETURN
     END IF
@@ -112,7 +113,7 @@ CONTAINS
 #ifdef USE_DEBUG_TIMERS
     
     CALL CPU_TIME( t )
-    IF (number_of_the_timer.LT.1.OR.number_of_the_timer.GT.NUMBER_OF_TIMERS) THEN
+    IF (number_of_the_timer.LT.1.OR.number_of_the_timer.GT.MAX_NUMBER_OF_TIMERS) THEN
        PRINT *, 'timer_stop: ignoring illegal timer number'
        RETURN
     END IF
@@ -133,7 +134,7 @@ CONTAINS
     REAL(4) :: t
 #ifdef USE_DEBUG_TIMERS
     
-    IF (number_of_the_timer.LT.1.OR.number_of_the_timer.GT.NUMBER_OF_TIMERS) THEN
+    IF (number_of_the_timer.LT.1.OR.number_of_the_timer.GT.MAX_NUMBER_OF_TIMERS) THEN
        PRINT *, 'timer_start: ignoring illegal timer number'
        RETURN
     END IF
@@ -154,7 +155,7 @@ CONTAINS
     INTEGER, INTENT(IN) :: number_of_the_timer
 #ifdef USE_DEBUG_TIMERS
     
-    IF (number_of_the_timer.LT.1.OR.number_of_the_timer.GT.NUMBER_OF_TIMERS) THEN
+    IF (number_of_the_timer.LT.1.OR.number_of_the_timer.GT.MAX_NUMBER_OF_TIMERS) THEN
        PRINT *, 'timer_reset: ignoring illegal timer number'
        RETURN
     END IF
@@ -191,7 +192,7 @@ CONTAINS
 #ifdef USE_DEBUG_TIMERS
     ! initialize timers
     CALL timer_reset_all
-    IF (do_verb) PRINT *, 'number of timers initialized:', NUMBER_OF_TIMERS
+    IF (do_verb) PRINT *, 'number of timers initialized:', MAX_NUMBER_OF_TIMERS
 #endif
     
   END SUBROUTINE debug_initialize
@@ -226,5 +227,8 @@ CONTAINS
     STOP 1
     
   END SUBROUTINE experimental_feature_stop
+
+  
+
 
 END MODULE debug_vars
