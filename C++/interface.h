@@ -131,9 +131,13 @@ extern "C"
   /*----------------------------------------------------------------------
     Delete nodes marked as if from other processors from link lists */
   void DB_CLEAN_OTHER_PROC_NODES ();
-
+  /*----------------------------------------------------------------------
+    Write Nwlt_per_Tree array for the current processor:
+    Nwlt_per_Tree     - number of significant nodes per tree
+    number_of_trees   - number of trees
+    err               - zero if no errors */
+  void DB_SET_NWLT_PER_TREE (int* Nwlt_per_Tree, const int*const number_of_trees, int* err);
   
-
   
   /*======================================================================*/
   /*===  access by coordinates                                         ===*/

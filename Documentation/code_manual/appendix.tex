@@ -2,6 +2,9 @@
 \section{Appendix A}
 
 
+
+%===================================================================
+%===================================================================
 \subsection{Input Parameter File Format: *.inp}
 \label{subsec:input_format}
 
@@ -56,6 +59,11 @@ The complete list of the input parameters is provided in the Appendix B
 (\ref{subsec:parameters}).
 
 
+
+
+
+%===================================================================
+%===================================================================
 \subsection{Result File Format: *.res}
 
 An endian independent I/O library is used to read or write result files.
@@ -85,6 +93,9 @@ is used to save the result files.
 
 
 
+
+%===================================================================
+%===================================================================
 \subsection{Porting the Code}
 
 Some notes have to be made regarding portability of the code to different
@@ -124,7 +135,10 @@ to the function names, similar to all other compilers.
 
 
 
-\subsection{Some important macros}
+
+%===================================================================
+%===================================================================
+\subsection{Some Important Macros}
 Several macros have been used through the code and the makefiles.
 Some of the macros are merely debugging ones, e.g. starting with \verb|EBUG_|.
 Others may serve to include various features into the code.
@@ -166,4 +180,12 @@ to the correspondent compiler flags in your machine specific makefile.
 
 \item[EBUG\_SAFE, EBUG\_AMR, \dots]		Debugging macros. Will degrade code performance.
 						Do not use them in a production version of your code unless you really need them.
+
 \end{description}
+
+
+
+
+%===================================================================
+%===================================================================
+\subsection{Writing Machine Specific Makefile}

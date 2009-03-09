@@ -41,7 +41,7 @@
 
 
 %\newpage
-%\pagenumbering{roman}
+\pagenumbering{roman}
 %\tableofcontents
 %\thispagestyle{plain}
 
@@ -51,6 +51,7 @@
 \newpage
 \tableofcontents
 \newpage
+
 \pagenumbering{arabic} \setcounter{page}{1}
 
 \input intro.tex
@@ -69,5 +70,6 @@
 \newpage
 \bibliography{bibliography_Vasilyev,bibliography_wlt}
 \bibliographystyle{ReportBibliography}
+\addcontentsline{toc}{section}{References}
 
 \end{document}

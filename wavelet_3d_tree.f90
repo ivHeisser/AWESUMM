@@ -129,7 +129,7 @@ CONTAINS
     
     
 #ifdef MULTIPROC
-    !var_mask = .FALSE. ! only n_var_trns entries are used in request_known_list()
+    !var_mask = .FALSE. ! only n_var_trns entries are used in request_known_list() anyway
     var_mask(1:n_var_trns) = .TRUE.
     ! request the required nodes from lists already created in init_DB or adapt_grid
     ! (provide the mask which variables are required)
@@ -137,24 +137,17 @@ CONTAINS
 !!$    CALL make_list_and_request (var_mask, ie, list_sig, j_mx)
 #endif
 
-
+    
+    ! make the transform inside the DB, using type-level list of DB,
+    ! then copy the transform result into U_TMP from the DB
     CALL wlt_trns_DB (u_tmp(:,1:n_var_trns), nwlt_out, 1, n_var_trns, j_lev_out, wlt_fmly, NORMAL, flag)
     DO i=1,n_var_trns
        u_out(:,i_var_trns(i)) = u_tmp(:,i)
     END DO
 
     
-!!$    !--- WARNING ---
-!!$    ! moved to adapt_grid
-!!$#ifdef MULTIPROC
-!!$    ! delete nodes marked as from other processors from link lists and db
-!!$    ! (we might not need this cleaning here every time)
-!!$    CALL DB_clean_other_proc_nodes 
-!!$#endif
-
-
   END SUBROUTINE c_wlt_trns_mask
-
+  
   !
   ! Top level call to do a forward or inverse wlt transform on
   ! components mn_var,mx_var of u_in and put the result in u_out
@@ -675,27 +668,40 @@ CONTAINS
     TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
 #endif
 
-!!$    INTEGER :: i1(3),ixyzq(3)
-!!$    IF (j_lev.EQ.6) THEN
-!!$       !CALL clean_DB(list_sig,.TRUE.,.TRUE.)
-!!$       CALL clean_id_DB(list_sig)
-!!$       u = 0.0_pr
-!!$       ixyzq(1:dim) = 31
-!!$       CALL get_indices_by_coordinate(1,ixyzq(1:dim),j_mx,i1(1), 0)
-!!$       u(i1(1),1)=1.0_pr
-!!$       CALL update_db_from_u(  u , nwlt ,n_var  , 1, n_var , 1 )
-!!$       PAUSE 'XXXX'
-!!$    END IF
-    
+    INTEGER, PARAMETER :: &     ! Zoltan partitioning input parameter
+         PARTITION = 0,   &
+         REPARTITION = 1, &
+         REFINE = 2
+
+
     
     CALL timer_start(8)
-
-
     IF ( BTEST(debug_level,1) ) PRINT *, 'adapt_grid:'
+    
+    
+
+#ifdef MULTIPROC
+    IF (domain_meth.EQ.2.OR.domain_meth.EQ.3) &
+         PAUSE 'adapt_grid: WARNING: domain repartitioning will be forced'
+    !***********************************************************
+    !* Repartition the domain
+    !***********************************************************
+    !
+    !   This is the second call of domain partitioning,
+    !   the first one is in init_DB_tree_aux before DB_declare_globals
+    IF (.TRUE. .OR. flag.EQ.1) THEN
+       ! flag==0 implies multiple calls in adaptation to initial conditions
+       ! flag==1 implies single call after init_DB for a simple or IC restart
+       !                 or single call during a timestep
+       CALL parallel_domain_decompose (VERB=(par_rank.EQ.0), METH=domain_meth, TASK=REPARTITION)
+    END IF
+    IF (domain_meth.EQ.2.OR.domain_meth.EQ.3) &
+         PAUSE 'adapt_grid: WARNING: domain repartitioning has been forced'
+    
+    
     
     !--- WARNING ---
     ! moved to here from c_wlt_trns_mask
-#ifdef MULTIPROC
     ! delete nodes marked as from other processors from link lists and db
     ! (we might not need this cleaning here every time)
     CALL DB_clean_other_proc_nodes 
@@ -719,6 +725,10 @@ CONTAINS
     j_lev_old = j_lev
     nwlt_old = nwlt
 
+    
+    ! Set ID significant bit
+    ! passing through the type-level list of the DB
+    ! Set j_lev and the correspondent nxyz, xx, h
     CALL significant_wlt_DB (scl(1:n_var)*leps, n_var_adapt(1:n_var,flag), 1, n_var, j_lev_old, par_rank, par_rank)
 
 
@@ -852,13 +862,14 @@ CONTAINS
        WRITE (DU,'(" ")')
     END IF
 #endif
-
-
-
-    ! Note must call indices again with last arg 1 to initialize deriviatives
-    ! for elliptic solver (analytic solution). This needs to be fixed to work
-    ! in both cases.
-
+    
+    
+    
+    
+    !    Set inverse mapping (ifunction at nvarI_nwlt) for points in sig list of the DB
+    !    (internal then boundary, in the order of type-level cycle);
+    !    count nwlt, set Nwlt_lev, reallocate x(nwlt) and set its values (using inverse mapping)
+    !    test if the grid is new: set new_grid; set j_full
     CALL indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_lev, j_mn, j_mx, 1)
 
 
@@ -901,8 +912,8 @@ CONTAINS
 
 
 
-    ! rewrite/create indx_DB from the nodes of sig list of the database
-    ! (take inverse mapping, etc, from the database)
+    ! rewrite/create indx_DB from the nodes of sig list of the DB
+    ! (take inverse mapping, etc, from the DB)
     CALL indices_DB (par_rank, par_rank)
 
 
@@ -1771,7 +1782,7 @@ CONTAINS
        !????????????????????????? HOW DOES THIS WORK IN OLD VERSION OF THE TREE
        !OLEG: possibley can rearrange this
        j_lev_old = j_lev
-       nwlt_old_l = nwlt_l
+       nwlt_old_l = nwlt_l  ! nwlt before that subroutine has been call
     END IF
     
     !

@@ -233,11 +233,10 @@ PROGRAM wavelet_transform
         PRINT *, 'Restarting from file:', TRIM(IC_filename)
         PRINT *, 'Next station number after restart will be: ', IC_restart_station
      END IF
-     IF(IC_restart) THEN
-        flag = 1
-     ELSE
-        flag = 0
-     END IF
+     
+     flag = 0                     ! restart from IC
+     IF(IC_restart) flag = 1      ! pure restart
+
      !
      ! Read in restart data
      ! data is read in field u(,)
@@ -247,10 +246,6 @@ PROGRAM wavelet_transform
 
      !j_lev_old = j_lev ! added DG I think this is correct
      
-     IF( IC_restart .AND. par_rank.EQ.0 ) THEN 
-        PRINT *,' *******************************************************'
-        PRINT *,' '
-     END IF
      
      
      !********* Open _user_stats and _log files ************
@@ -285,7 +280,7 @@ PROGRAM wavelet_transform
 
      CALL user_pre_process
      !
-     ! WE call user_initial_conditions here, In user_initial_conditions we can see if we are doing a retart
+     ! WE call user_initial_conditions here, In user_initial_conditions we can see if we are doing a restart
      ! by looking at the logical flag IC_restart
      ! We use u_old (set to u in init_DB on restart) because below adapt_grid starts with u_old and puts new adapted data in u.
      CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
@@ -435,19 +430,7 @@ PROGRAM wavelet_transform
      !     OPEN  (13, FILE = 'results/'//TRIM(file_gen)//'_comp_rate', FORM='formatted', STATUS='replace') ; CLOSE (13)
 
 
-     !OLD INIT_GRID     !-------------------------------------------------------------
-     IF (par_rank.EQ.0) THEN
-        PRINT *,'at indices'
-        PRINT *,'nwlt_old', nwlt_old
-        PRINT *,'nwlt', nwlt
-        PRINT *,' nwltj_old', nwltj_old
-        PRINT *,' nwltj', nwltj
-        !PRINT *,' new_grid', new_grid
-        PRINT *,' j_lev_old',  j_lev_old
-        PRINT *,'j_lev_a ,',j_lev_a
-        PRINT *,' j_mn_init', j_mn_init
-        PRINT *,' j_mx', j_mx
-     END IF
+
      !
      ! Initialize the field database if we are not using a native restart file for the IC
      !
@@ -1084,9 +1067,9 @@ PROGRAM wavelet_transform
      !
      !check control file <run name>.forcewrite in working directory,
      !
-     PRINT *,'Checking for forcewrite file:',TRIM(file_gen)//'forcewrite' 
+     IF (par_rank.EQ.0) PRINT *,'Checking for forcewrite file:',TRIM(file_gen)//'forcewrite' 
      INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
-     IF( test_forcewrite ) PRINT *,'Forcing write of data'
+     IF( test_forcewrite.AND.par_rank.EQ.0 ) PRINT *,'Forcing write of data'
 
      IF (t  >= twrite .OR. test_forcewrite ) THEN  
 
@@ -1123,7 +1106,7 @@ PROGRAM wavelet_transform
 
 
      CALL adapt_grid( 1  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
-          adj_type, scl ,new_grid)
+          adj_type, scl , new_grid)
      
      
      IF (par_rank.EQ.0) PRINT *,'Field var stats, After grid adaptation. (Interpolation to new grid)'
@@ -1230,7 +1213,7 @@ PROGRAM wavelet_transform
 #endif
   
   
-  CALL user_stats(u, j_mn, -1) ! final user defiend sttistics output
+  CALL user_stats(u, j_mn, -1) ! final user defined staistics output
   
   
   ! clean alocated in main:

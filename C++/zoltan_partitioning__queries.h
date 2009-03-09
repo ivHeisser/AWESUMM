@@ -17,7 +17,7 @@
 
 #include "zoltan_cpp.h"
 #include "zoltan_partitioning__header.h"
-
+#include "math.h"
 
 
 
@@ -432,24 +432,25 @@ struct _hg_data  *hgd;
   int HGE_GID = EV_ID;
 
 
+  if  ( N_Predict > N_Update ) 
+    max_N = N_Predict;
+  else 
+    max_N = N_Update;
+
   for (i=0; i<Number_Vertices_OnEachProcess[myRank]; i++) {
-      for (j=0; j<Number_Vertices_Neighbors[shift+i]; j++){
+    for (j=0; j<Number_Vertices_Neighbors[shift+i]; j++){
 
-		  *edge_GID++    =  HGE_GID;                                 /* HyperEdge Global ID */        
+      *edge_GID++    =  HGE_GID;                                 /* HyperEdge Global ID */        
 
-		  if  ( N_Predict[shift+i] > N_Update[shift+i] ) 
-			   max_N = N_Predict[shift+i];
-		  else 
-			   max_N = N_Update[shift+i];
-		  
-		  *edge_weight++ =  (float)(nwlt_Vertices[shift+i] * max_N) * EdgeWeight_Global_SafetyFactor;    /* HyperEdge Weight    */
-		  
-		  HGE_GID++;
-      }
+      *edge_weight++ =  (float)(pow(nwlt_Vertices[shift+i],(Problem_Dimension-1)/(1.0*Problem_Dimension)) * max_N)
+	* EdgeWeight_Global_SafetyFactor;    /* HyperEdge Weight    */
+      
+      HGE_GID++;
+    }
   }
-
-
-
+  
+  
+  
   *ierr = ZOLTAN_OK;
   return;
 }

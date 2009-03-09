@@ -204,7 +204,8 @@ module (parallel.f90).
 Most sophisticated domain decomposition is performed by Zoltan library
 for parallel partitioning, load balancing and data-management services
 available through Sandia National Laboratories. Set the required paths in
-your machine specific makefile to use Zoltan.
+your machine specific makefile in order to use Zoltan library.
+In addition, see ``Load balancing'' \ref{load_balancing} for details.
 
 
 The optional input parameter \verb|domain_meth| may be used to choose a different domain
@@ -218,26 +219,30 @@ Current settings are given in the Table (\ref{domain_meth_table}).
 	\hline
 	0	& (default) prime multipliers of number of processors \\
 	1	& recursive $\sqrt[d]{N}$ method \\
-	2	& Zoltan library \\
+	2	& Zoltan library,  Geometric\\
+	3	& Zoltan library,  HyperGraph\\
 	10	& tree number \\
 	11	& tree number as if the boundaries are excluded \\
 	-1	& (during restart or in postprocessing only) \\
 		& read domain decomposition from the restart file \\
 	\hline
 \end{tabular}
-\caption[]{The values of 'domain\_meth' parameter to define the domain decomposition method.}
+\caption[Available domain decomposition methods]{The values of 'domain\_meth' parameter to define the domain decomposition method.}
 \label{domain_meth_table}
 \end{table}
 
 
 \subsection{Load Balancing}
-\begin{center}
-\dots under development \dots
+\label{load_balancing}
+If all the required paths in your machine specific makefile are set
+the code will use the available through Sandia National Laboratories
+Zoltan library for the load balancing and partitioning.
 
-\dots under development \dots
+The following input file parameter, with zero default value provided below, is available:
+\verb|domain_zoltan_verb| is the library internal verbosity level (from 0 to 10).
 
-\dots under development \dots
-\end{center}
+
+
 
 
 \subsection{Performance}

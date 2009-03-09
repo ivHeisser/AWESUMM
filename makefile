@@ -197,9 +197,11 @@ SHARED_OBJ =    shared_modules.o wlt_3d_main_vars.o debug_vars.o
 
 # Zoltan library (domain decomposition)
 ifeq ($(SUPPORT_ZOLTAN),YES)
+ifeq ($(MULTIPROC),1)
   DOMAIN_DECOMPOSITION += domain_decomposition.o domain_zoltan.o
   CC_OBJ               += zoltan_partitioning.cc.o
   CCFLAG += $(ZOLTANINC) $(MPIINC)
+endif
 else
   DOMAIN_DECOMPOSITION += domain_decomposition.o domain_zoltan_empty.o
   ZOLTANLIB=
@@ -337,6 +339,7 @@ clean:
 	(cd  fft/adaptive/ && gmake clean); \
 	(cd post_process && gmake clean); \
 	(cd TestCases && gmake clean); \
+	(cd Documentation/ && make clean); \
 	(find .   \(  -name '*.o' \)  -exec rm -f  {} \; ) ;
 
 distclean:
@@ -344,7 +347,12 @@ distclean:
 	(cd  fft/adaptive/ && gmake distclean); \
 	(cd post_process/ && gmake distclean); \
 	(cd TestCases && gmake distclean); \
+	(cd Documentation/ && make distclean); \
 	(find .   \(  -name '*.o' \)  -exec rm -f  {} \; ) ;
+
+doc: man
+man:
+	@(cd Documentation/ && make)
 
 tartest:
 	echo $(FTAR)

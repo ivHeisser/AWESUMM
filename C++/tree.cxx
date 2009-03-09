@@ -267,8 +267,11 @@ Forest::Forest (const int* const x,
   for ( i=0; i<DIM_NUM; i++) coord[i] = 0;
   
   trees = new Tree* [number_of_trees];               /* populate the forest */
-  for (int si=0; si<number_of_trees; si++)
+  num_of_sig = new int [number_of_trees];
+  
+  for (int si=0; si<number_of_trees; ++si)
     {  
+      num_of_sig[si] = 0;
       
       Node *a = new Node (intermediate_id, DIM_NUM, coord);  // tree root      
       int a_proc = par_rank;                                 // set processor number to
@@ -328,12 +331,35 @@ Forest::~Forest()
     }
   }
   delete[] trees;          // delete array of pointers to trees
+  delete[] num_of_sig;
   delete[] opt1_factor;    //  and other arrays ...
   delete[] PERIODIC;
   delete[] FINEST_MESH;
   delete[] index_on_finest_mesh;
   delete[] zero_val;
 }
+
+
+
+
+
+// Write Nwlt_per_Tree array for the current processor
+// (it may be different on another processor)
+int Forest::set_nwlt_per_tree (int*Nwlt_per_Tree, int number_of_trees) {
+  
+  if (number_of_trees != Forest::number_of_trees)
+    return 1;
+  
+  for (int i=0; i<number_of_trees; ++i) {
+    Nwlt_per_Tree[i] = num_of_sig[i];
+    printf ("num_of_sig[%d] = %d\n",i,num_of_sig[i]);
+  }
+    
+  return 0;
+}
+
+
+
 
 // // Add a child to an existing parent
 // void Forest::add_locally( const int coord[], Node*& parent, const int& ch_num, const int& id_in, const bool front )
@@ -1614,13 +1640,12 @@ void Forest::clean_the_forest ()
   vector <Node*> path_node (depth, (Node*) 0);               // current path
   vector <int>   path_cindex (depth,  0);                    // current child index
   
-  //int num_nodes = 0;
   
-  for (int si=0; si < number_of_trees; si++ ) {              // for each tree ----------------------
-
-    //printf ("num_nodes = %d\n",num_nodes);
-    //if (si==1) exit(1);
-
+  for (int si=0; si < number_of_trees; ++si ) {              // for each tree ----------------------
+    
+    // write tree statistics
+    num_of_sig[si] = 0;
+    
     int main_index = 0;                                        // to which position path_...[] is filled
     path_node   [0] = trees[si]->get_root();                    // initialize path's beginning
     path_cindex [0] = 0;                                        // ...
@@ -1631,18 +1656,19 @@ void Forest::clean_the_forest ()
       if (path_node[0]->tlp != 0)
 	path_node[0]->tlp->tlp_node_exclude (path_node[0]);
       path_node[0]->id = intermediate_id;
-//       //printf ("$ set to intermediate_id root node %d %d\n",node->ii[0],node->ii[1]);
-//       int tmp1, tmp2;
-//       if (!found_nonzero_child_link (node,tmp1,0,tmp2)) { // let's call it here, otherwise it still has
-//  	printf ("continue\n");
-//  	continue;                                         // to be called inside while cycle
-//       }
+      
       int i;
       for ( i=0; i<g->VAL_NUM; ++i)
 	path_node[0]->val[i] = 0.0;
       for ( i=0; i<g->VAL_NUM_I; ++i)
 	path_node[0]->ival[i] = 0;
     }
+    
+    if ( path_node[0]->id & significant_id )
+      num_of_sig[si] = 1;
+    
+
+    
 
     while (true) {                                  // the main cycle ===============================
       int ilow = path_cindex [main_index];
@@ -1670,6 +1696,11 @@ void Forest::clean_the_forest ()
 	  path_node [main_index-1] -> leaves [path_cindex[main_index-1]-1] = NULL;    // inform parent
 	}
 	
+	if (node->id & significant_id)
+	  // write tree statistics
+	  num_of_sig[si]++;
+	
+
 	//printf ("here: main_index=%d\n",main_index);
 	main_index --;
 	if (main_index < 0) break;

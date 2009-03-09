@@ -2121,8 +2121,16 @@ CONTAINS
     ! (it is constant zero for a serial case)
     domain_meth = 0
     call input_integer ('domain_meth',domain_meth,'default')
+    
+    
+    ! Zoltan library related parameters:
+    !
+    ! Zoltan debug level (0-10)
+    domain_zoltan_verb = 0
+    call input_integer ('domain_zoltan_verb',domain_zoltan_verb,'default')
 #endif
 
+    
     ! for old .res files IC_processors might need to be manually set
     ! as a number of processors the .res files were created on
     ! (in a serial case we may also read multiple .res files)
