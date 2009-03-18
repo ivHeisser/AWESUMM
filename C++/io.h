@@ -27,9 +27,10 @@ typedef int16_t i16_t;          // INTEGER*2     'I2'
 typedef int8_t i8_t;            // INTEGER*1     'I1'
 typedef uint8_t ui8_t;          // CHARACTER     'I1'
 
-#ifdef DATABASE_INTERFACE_LOWERCASE
+
+// uppend underscore or set lowercase if necessary
 #include "lowercase.h"
-#endif
+
 
 #define INITIAL_HDR_LEN 512     // initial header length
 #define RES_VERSION 1           // version to be used as char header_g_t::VERSION [2]

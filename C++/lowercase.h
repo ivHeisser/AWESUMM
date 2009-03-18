@@ -46,6 +46,7 @@
 #define DB_SET_FUNCTION_BY_POINTER db_set_function_by_pointer_
 #define DB_SET_ID_BY_POINTER db_set_id_by_pointer_
 #define DB_SET_IFUNCTION_BY_POINTER db_set_ifunction_by_pointer_
+#define DB_SET_NWLT_PER_TREE db_set_nwlt_per_tree_
 #define DB_TEST_IF_IN_SIG_LIST_BY_POINTER db_test_if_in_sig_list_by_pointer_
 #define DB_TEST_NODE db_test_node_
 #define DB_UPDATE_DB db_update_db_
@@ -56,6 +57,7 @@
 #define RES_WRITE res_write_
 #define RES_READ res_read_
 #define RES_CLOSE res_close_
+#define ZOLTAN_DOMAIN_PARTITIONING zoltan_domain_partitioning_
 
 #else
 /*                                       lowercase, without underscore */
@@ -87,6 +89,7 @@
 #define DB_SET_FUNCTION_BY_POINTER db_set_function_by_pointer
 #define DB_SET_ID_BY_POINTER db_set_id_by_pointer
 #define DB_SET_IFUNCTION_BY_POINTER db_set_ifunction_by_pointer
+#define DB_SET_NWLT_PER_TREE db_set_nwlt_per_tree
 #define DB_TEST_IF_IN_SIG_LIST_BY_POINTER db_test_if_in_sig_list_by_pointer
 #define DB_TEST_NODE db_test_node
 #define DB_UPDATE_DB db_update_db
@@ -97,6 +100,7 @@
 #define RES_WRITE res_write
 #define RES_READ res_read
 #define RES_CLOSE res_close
+#define ZOLTAN_DOMAIN_PARTITIONING zoltan_domain_partitioning
 
 #endif /* DATABASE_APPEND_UNDERSCORE */
 #endif /* DATABASE_INTERFACE_LOWERCASE */

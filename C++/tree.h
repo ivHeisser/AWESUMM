@@ -335,7 +335,7 @@ class Forest
   }
   
 
-
+  int set_nwlt_per_tree (int*, int);
   void reshuffle ();
   void test_tlp (Type_level*);
   void clean_the_forest ();
@@ -368,6 +368,11 @@ class Forest
   int number_of_trees;
   Tree **trees;                   // the trees of the forest be stored here
   int stat_nnodes;                // total number of nodes to visualize
+
+  
+  // Tree Statistics:
+  int *num_of_sig;   // number of significant nodes at each tree
+
   
   void bisect_amr_cell (Node*, const int, const int);
   void add_central_amr_nodes ();
