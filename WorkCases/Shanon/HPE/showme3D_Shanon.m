@@ -7,11 +7,12 @@ function showme3D_Shanon(file,ivar1, var1, ivar2, var2, ivar3, var3, ivar4, var4
   vectoryn=1;   %1-yes, otherwise no, used to plot vectors over first velocity plot
   space=5;      %used to space out vectors
   fileformat = '.fig';
-  setsurfscale = 0;   %0-want to set scale for surface/line plots, 1-default
-  surfscale = 1e-3;   %set scale for surface/line plots
+  setsurfscale = 1;   %0-want to set scale for surface/line plots, 1-default
+  surfscale = 1e-4;   %set scale for surface/line plots
   savefile = 0;  %1-if want figure saved to file, 0-don't save to file
   dt_write = 0.01;   %used for plotting analytic solution
   analyticsoln=0;      %1-want to plot analytic solution of eta
+  colorabaropt = 1;     %if 1, colorbar is on
 
 typeall=[3, 1, 1, 1, 1, 1];     %type:  1-contourf, 2-surf, 3-line plot
 slice=1;           %slice for using line plot above
@@ -50,9 +51,9 @@ n0=[[0 1 1]' [0 1 -1]'];
 procnum='s';
 
 %Plot variable(s)
-set(0, 'Units', 'inches')
-%scrsz = get(0,'ScreenSize')
+%scrsz = get(0,'ScreenSize');
 figure
+%('OuterPosition',[1 scrsz(4)/2 scrsz(3)/2 scrsz(4)/2])
 
 if itotal==1
     subplot(1, 1+igrid, 1)
@@ -62,7 +63,7 @@ if itotal==1
       plotgrid
     end
     if savefile==1
-    name=['ImageFiles/', file, num2str(iter),'_', num2str(indices(1)), fileformat]
+    name=['TempImages/', file, num2str(iter),'_', num2str(indices(1)), fileformat]
     saveas(gcf, name)
     end
 elseif itotal==2
@@ -75,7 +76,7 @@ elseif itotal==2
       plotgrid
     end
     if savefile==1
-    name=['ImageFiles/', file, num2str(iter),'_', num2str(indices(1)),num2str(indices(2)), fileformat]
+    name=['TempImages/', file, num2str(iter),'_', num2str(indices(1)),num2str(indices(2)), fileformat]
     saveas(gcf, name)
     end
 elseif itotal==3
@@ -90,7 +91,7 @@ elseif itotal==3
       plotgrid
     end
     if savefile==1
-    name=['ImageFiles/', file, num2str(iter),'_', num2str(indices(1)),num2str(indices(2)),num2str(indices(3)), fileformat]
+    name=['TempImages/', file, num2str(iter),'_', num2str(indices(1)),num2str(indices(2)),num2str(indices(3)), fileformat]
     saveas(gcf, name)
     end
 elseif itotal==4
@@ -103,7 +104,7 @@ elseif itotal==4
     subplot(2, 2, 4)
     plotvar(indices(4), typeall(indices(4)))
     if savefile==1
-    name=['ImageFiles/', file, num2str(iter),'_', num2str(indices(1)),num2str(indices(2)),num2str(indices(3)),num2str(indices(4)), fileformat]
+    name=['TempImages/', file, num2str(iter),'_', num2str(indices(1)),num2str(indices(2)),num2str(indices(3)),num2str(indices(4)), fileformat]
     saveas(gcf, name)
     end
     close all
@@ -111,7 +112,7 @@ elseif itotal==4
       figure
       plotgrid
       if savefile==1
-      name=['ImageFiles/', file, num2str(iter),'_', num2str(indices(1)),num2str(indices(2)),num2str(indices(3)),num2str(indices(4)),'_grid', fileformat]
+      name=['TempImages/', file, num2str(iter),'_', num2str(indices(1)),num2str(indices(2)),num2str(indices(3)),num2str(indices(4)),'_grid', fileformat]
       saveas(gcf, name)  
       end
     end
@@ -170,7 +171,9 @@ if type==1
       quiver(x(1:space:end)', y(1:space:end)', x_comp(1:space:end,1:space:end), y_comp(1:space:end,1:space:end), 'k', 'Linewidth', 1, 'MaxHeadSize', 1)
     end
   end
+  if colorabaropt == 1
   colorbar
+  end
   hold off
 elseif type==2
   surf(x, y, u_var)
@@ -181,7 +184,9 @@ elseif type==2
   if setsurfscale==0
     axis([min(x), max(x), min(y), max(y), -2*0.1*surfscale, 1*surfscale])
   end
+  if colorabaropt == 1
   colorbar
+  end
 elseif type==3
   plot(x(:, 1), u_var(slice, :), 'k', 'Linewidth', 1)
   title([var, ', It= ', num2str(iter)], 'fontsize', 14, 'fontweight', 'b')
