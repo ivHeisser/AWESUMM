@@ -1,4 +1,4 @@
-function [minval,maxval] = showsol(myplot_comp,filebase,iter,xoffset,myAt,mydelp,T0,numlines,clo,chi)
+function [minval,maxval] = showsol(myplot_comp,filebase,iter,xoffset,myAt,mydelp,T0,numlines,clo,chi,spm)
 
 close all
 close all hidden
@@ -6,7 +6,7 @@ close all hidden
 myAt=myAt/(1.0-2.0*mydelp);
 file=strcat(filebase,'.')
 
-spm='s'
+%spm='s'
 justsave=0
 
 local_dir = pwd
@@ -85,6 +85,24 @@ elseif (strcmp(myplot_comp , 'dP'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
      u_var=u_var-T0;
+elseif (strcmp(myplot_comp , 'delP'))
+    [u_var,x1,y1,z1,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
+    len1=size(x1);
+    [u_var2,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],0,spm);
+    len2=size(x);
+    stp1=1;
+    stp2=1;
+    if len1>len2
+       stp1=round(len1(1)/len2(1));
+    else
+       stp2=round(len2(1)/len1(1));
+       x=x1;
+       y=y1;
+       z=z1;
+    end
+    u_var=u_var(1:stp1:end,1:stp1:end)-u_var2(1:stp2:end,1:stp2:end);
 elseif (strcmp(myplot_comp , 'dT'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
@@ -159,7 +177,7 @@ for i=1:numcolorints
 end
 szs=4:-2/numlines:2
 if numlines>1
-    %figure
+    figure
     for j=1:numlines
         yind=min(max(round((length(y)-1)/(numlines-1)*(j-1))+1,1),length(y));
         centerline=y(yind)
@@ -178,7 +196,7 @@ if numlines>1
 end
 
 if numlines > 1
-    %figure
+    figure
     for j=1:numlines
         xind=min(max(round((length(x)-1)/(numlines-1)*(j-1))+1,1),length(x));
         centerline=x(xind)
@@ -249,7 +267,7 @@ if clo<chi
     zmax=chi;
 end
 
-%figure
+figure
 for zslice = 1:nz
     set(cla,'nextplot','replace')
     clf;
@@ -266,6 +284,9 @@ for zslice = 1:nz
     set(gca,'xlim',[ymin,ymax],'ylim',[xmin,xmax],'zlim',[zmin,zmax]);
     maxrat=3;
     minlen=min(min((xmax-xmin),(ymax-ymin)),(zmax-zmin));
+    if dim==2
+        minlen=min((xmax-xmin),(ymax-ymin));
+    end
     yasp=min((ymax-ymin)/minlen,maxrat);
     xasp=min((xmax-xmin)/minlen,maxrat);
     zasp=min((zmax-zmin)/minlen,maxrat);

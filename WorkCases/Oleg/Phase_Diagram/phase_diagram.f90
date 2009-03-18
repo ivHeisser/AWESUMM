@@ -19,7 +19,7 @@ MODULE user_case
   USE wlt_trns_vars
   USE wlt_trns_mod
   USE wlt_trns_util_mod
-  USE misc_vars
+  USE io_3D_vars
   USE fft_module
   USE spectra_module
   USE SGS_incompressible

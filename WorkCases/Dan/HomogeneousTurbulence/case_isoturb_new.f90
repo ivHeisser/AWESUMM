@@ -22,7 +22,6 @@ MODULE user_case
   USE wlt_trns_vars
   USE wlt_trns_mod
   USE wlt_trns_util_mod
-  USE misc_vars
   USE fft_module
   USE spectra_module
   USE SGS_incompressible
@@ -814,7 +813,6 @@ END FUNCTION user_rhs
   !
   !
   SUBROUTINE user_stats ( u ,j_mn, startup_flag)
-!    USE misc_vars
 !    USE fft_module
 !    USE spectra_module
     USE parallel

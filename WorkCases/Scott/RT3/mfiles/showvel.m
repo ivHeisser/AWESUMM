@@ -1,7 +1,7 @@
-function showvel(filebase,iter,xoffset,numlines,xpts,ypts)
+function showvel(filebase,iter,xoffset,numlines,xpts,ypts,spm)
 
 file=strcat(filebase,'.')
-spm='s'
+%spm='s'
 maxrat=3;
 
 local_dir = pwd
@@ -120,8 +120,8 @@ end
    saveas(gcf,curstr)
 end
 
-xstp=floor(length(x)/xpts);
-ystp=floor(length(y)/ypts);
+xstp=max(floor(length(x)/xpts),1);
+ystp=max(floor(length(y)/ypts),1);
 
   fprintf('time = %12.8f\n', time);     % 6/7/07 addition
   
@@ -187,6 +187,9 @@ ystp=floor(length(y)/ypts);
       set(gcf,'renderer','zbuffer');
       set(gca,'xlim',[ymin,ymax],'ylim',[xmin,xmax],'zlim',[zmin,zmax]);
       minlen=min(min((xmax-xmin),(ymax-ymin)),(zmax-zmin));
+      if dim==2
+          minlen=min((xmax-xmin),(ymax-ymin));
+      end
       yasp=min((ymax-ymin)/minlen,maxrat);
       xasp=min((xmax-xmin)/minlen,maxrat);
       zasp=min((zmax-zmin)/minlen,maxrat);
@@ -208,9 +211,9 @@ ystp=floor(length(y)/ypts);
 
    curstr=strcat('plots/',filebase,'_KE_',num2str(iter),'.fig')
    saveas(gcf,curstr)
-close all
-   xstp=floor(length(x)/xpts);
-   ystp=floor(length(y)/ypts);
+%close all
+   xstp=max(floor(length(x)/xpts),1);
+   ystp=max(floor(length(y)/ypts),1);
  
   fprintf('time = %12.8f\n', time);     % 6/7/07 addition
   
@@ -265,14 +268,17 @@ close all
       clf;
       l1=0.1;b1=0.1;w1=0.75;h1=0.75;
       ax1 = axes('position',[l1,b1,w1,h1]);
-      quiver(y(1:ystp:end),x(1:xstp:end),u(1:ystp:end,1:xstp:end,zslice)',v(1:ystp:end,1:xstp:end,zslice)')
+      quiver(y(1:ystp:end),x(1:xstp:end),v(1:ystp:end,1:xstp:end,zslice)',u(1:ystp:end,1:xstp:end,zslice)')
       view(az,el);
       set(gcf,'renderer','zbuffer');
       set(gca,'xlim',[ymin,ymax],'ylim',[xmin,xmax],'zlim',[zmin,zmax]);
       minlen=min(min((xmax-xmin),(ymax-ymin)),(zmax-zmin));
-      yasp=min((ymax-ymin)/minlen,maxrat)
-      xasp=min((xmax-xmin)/minlen,maxrat)
-      zasp=min((zmax-zmin)/minlen,maxrat)
+      if dim==2
+          minlen=min((xmax-xmin),(ymax-ymin));
+      end
+      yasp=min((ymax-ymin)/minlen,maxrat);
+      xasp=min((xmax-xmin)/minlen,maxrat);
+      zasp=min((zmax-zmin)/minlen,maxrat);
       set(gca,'PlotBoxAspectRatio',[yasp,xasp,zasp])
       set(gca,'FontSize',16)
       zlabel('solution')

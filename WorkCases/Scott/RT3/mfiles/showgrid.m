@@ -1,10 +1,10 @@
-function showgrid(filebase,iter,xoffset,clevs,jcs)
+function showgrid(filebase,iter,xoffset,clevs,jcs,watchit,spm)
 
 close all
 file=strcat(filebase,'.')
-watchit='true';
+%watchit='true';
 
-spm='s'
+%spm='s'
 
 local_dir = pwd
 if isunix
@@ -65,13 +65,15 @@ while foundjmx==0
     end
 end
 
+clevs=min(clevs,jmx-max(min(jcs),1)+1)
+
 maxcol=0.8
 numcolorints=ceil((clevs-1)/6)
 rgbarray=zeros(numcolorints*6+1,3)
 rgbarray(1,:)=[0 0 0]
 for i=1:numcolorints
     curval=(numcolorints-i+1)/numcolorints*maxcol
-    rgbarray((i-1)*6+2,:)=[curval 0 curval]
+    rgbarray((i-1)*6+2,:)=[curval 0 0]
     rgbarray((i-1)*6+3,:)=[0 curval 0]
     rgbarray((i-1)*6+4,:)=[0 0 curval]
     rgbarray((i-1)*6+5,:)=[0 curval curval]
@@ -127,7 +129,7 @@ for curc=1:clevs
         else
             %plot(ystm,xstm,'o','Markersize',szs(curc),'MarkerEdgeColor',rgbarray(clevs+1-curc,:),'MarkerFaceColor',rgbarray(clevs+1-curc,:))
             plot(ystm,xstm,'o','Markersize',szs(curc),'MarkerEdgeColor',rgbarray(curc,:),'MarkerFaceColor',rgbarray(curc,:))
-            minlen=min(min((xmax-xmin),(ymax-ymin)),(zmax-zmin));
+            minlen=min((xmax-xmin),(ymax-ymin));
             yasp=min((ymax-ymin)/minlen,maxrat);
             xasp=min((xmax-xmin)/minlen,maxrat);
             zasp=min((zmax-zmin)/minlen,maxrat);
@@ -145,7 +147,7 @@ for curc=1:clevs
         legiter=legiter+1;
         hold on
         view(az,el);
-        legend(forleg')
+        legend(forleg','Location','BestOutside')
         set(gca,'FontSize',16)
         title('Grid','FontSize',18)
         if watchit

@@ -274,7 +274,7 @@ CONTAINS
   SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
     USE parallel
     USE threedobject
-	USE misc_vars
+    USE io_3d_vars
 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
