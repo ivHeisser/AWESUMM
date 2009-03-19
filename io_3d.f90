@@ -1754,7 +1754,7 @@ CONTAINS
     
     j_zn = j_mn
     call input_integer ('j_zn',j_zn,'default', &
-         ' j_zn, set evel of resoluiton outised the zone to j_zn')
+         ' j_zn, set level of resoluiton outised the zone to j_zn')
     xyzzone(1,:) = -1.0e12 ! default zone outside of which only j_zn points are kept
     xyzzone(2,:) =  1.0e12
     call input_real_vector ('coord_zone_min',xyzzone(1,:),dim,'default', &
@@ -1768,10 +1768,10 @@ CONTAINS
        WRITE(*,'(" ***************************************************************************")')
        WRITE(*,'(" *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *")')
        IF(3*j_mn <= j_mx) THEN
-          WRITE(*,'(" *           j_mn = ",I2," is too low, restart the simulations with j_mn > ",I2,"  *")') &
-               j_mn, INT(j_mx/3)
-          WRITE(*,'(" ***************************************************************************")')
-          CALL parallel_finalize; STOP
+!!$          WRITE(*,'(" *           j_mn = ",I2," is too low, restart the simulations with j_mn > ",I2,"  *")') &
+!!$               j_mn, INT(j_mx/3)
+!!$          WRITE(*,'(" ***************************************************************************")')
+!!$          CALL parallel_finalize; STOP
        ELSE
           WRITE(*,'(" ***************************************************************************")')
        END IF
