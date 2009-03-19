@@ -40,6 +40,7 @@ CONTAINS
     INTEGER :: i, j, idim
     LOGICAL :: use_default
 
+
     ! CALL user_set_xx(use_default,xx_local,h_local,nxyz_local,max_nxyz_local,j_mx_local)  ! add this funciotnality in the future
     use_default = .TRUE.
 

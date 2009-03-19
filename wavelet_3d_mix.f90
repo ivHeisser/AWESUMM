@@ -1044,13 +1044,11 @@ CONTAINS
     CALL clean_id_DB(list_gho)
     
 
-#ifdef MULTIPROC
     ! set list of significant nodes marked as from other processors
     ! (whose values to be received from the others)
     ! and set list of the nodes whose values to be sent to others
     ! set maximum number of variables to transfer in init_DB
     CALL make_lists_for_communications (.TRUE., n_var_to_transfer)
-#endif
 
 
 
@@ -1101,9 +1099,9 @@ CONTAINS
     
     ! number of ghosts will be different for parallel code
     ! (external ghosts are not propagated to their processors)
-!!$    ! set used in main global variable nwlt_p_ghost
-!!$    ! without printing of output in count_DB
-!!$    IF( BTEST(debug_level,0) ) CALL count_DB( OUTPUT=.FALSE. )
+    ! set used in main global variable nwlt_p_ghost
+    ! without printing of output in count_DB
+    CALL count_DB( OUTPUT=.FALSE. )
     
     
 !!$    IF( BTEST(debug_level,2) ) THEN
@@ -1480,11 +1478,9 @@ CONTAINS
     ! (whose values to be received from the others)
     ! and set list of the nodes whose values to be sent to others
     ! set maximum number of variables to transfer here, in init_DB
-#ifdef MULTIPROC
     n_var_to_transfer = n_var                                           ! at least, n_var
     IF (sgsmodel.NE.0) n_var_to_transfer = MAX( n_var_to_transfer, 6 )  ! tau_ij(6) in Smagorinsky model
     CALL make_lists_for_communications (.TRUE., n_var_to_transfer)
-#endif
 
     
     ! mark nodes in significant list of the database
@@ -1535,9 +1531,9 @@ CONTAINS
 
     ! number of ghosts will be different for parallel code
     ! (external ghosts are not propagated to their processors)
-!!$    ! set used in main global variable nwlt_p_ghost
-!!$    ! without printing of output in count_DB
-!!$    IF( BTEST(debug_level,0) ) CALL count_DB( OUTPUT=.FALSE. )
+    ! set used in main global variable nwlt_p_ghost
+    ! without printing of output in count_DB
+    CALL count_DB( OUTPUT=.FALSE. )
     IF( BTEST(debug_level,2) ) PRINT *, 'init_DB: finished'
     
   END SUBROUTINE init_DB

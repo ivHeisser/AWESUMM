@@ -630,7 +630,7 @@ CONTAINS
        CALL get_xx_index( x(1:dim,point_number), i_index_jl )
        ! adjust integer coordinates to be \in \[0,nxyz\)
        DO idim=1,dim
-          i_index_jl(idim) = MIN(i_index_jl(idim),nxyz(idim)-1) ! index at j_lev <--> nxyz
+          i_index_jl(idim) = MAX(0,MIN(i_index_jl(idim),nxyz(idim)-1)) ! index at j_lev <--> nxyz
        END DO
        IF (V2) PRINT *, 'x=',x(1:dim,point_number),'ix_jl=',i_index_jl(1:dim)    ! 1..nxyz
        ! set box at j_mn level

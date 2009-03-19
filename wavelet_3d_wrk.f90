@@ -4730,8 +4730,6 @@ CONTAINS
     ! parallel artifact
     nwlt_global = nwlt
 
-    IF( BTEST(debug_level,0) ) &            ! set used in main global variable nwlt_p_ghost:
-         nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
     
     nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
     
@@ -4968,8 +4966,7 @@ CONTAINS
        WRITE (*,'(" ")')
     END IF
     
-    IF( BTEST(debug_level,0) ) &            ! set used in main global variable nwlt_p_ghost:
-         nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
+    nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
     
   END SUBROUTINE init_DB
 

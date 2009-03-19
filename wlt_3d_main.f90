@@ -28,7 +28,6 @@ PROGRAM wavelet_transform
   USE wavelet_filters_mod
   USE wavelet_filters_vars
   USE elliptic_vars
-  USE misc_vars
   USE wlt_trns_mod
   USE share_kry
   USE pde
@@ -41,7 +40,7 @@ PROGRAM wavelet_transform
 
   !  USE fft_module !testing only DG
 
-
+  USE io_3d_vars
   USE io_3D
   USE wlt_trns_mod
   USE wlt_trns_util_mod
@@ -76,7 +75,7 @@ PROGRAM wavelet_transform
   REAL (pr), DIMENSION (:), POINTER :: scl
   REAL (pr) ::  scl_fltwt !weight for temporal filter on scl
   REAL (pr), ALLOCATABLE :: du(:,:,:), d2u(:,:,:), u_tmp(:,:)
-  REAL (pr) ::  error, area, eps_init, eps_run
+  REAL (pr) ::  area, eps_init, eps_run
   INTEGER   :: eps_adapt_steps 
   INTEGER   :: j_lev_a,  j_lev_new, j_lev_old, j_filt
 
@@ -102,9 +101,8 @@ PROGRAM wavelet_transform
   INTEGER :: io_status, &             ! allocation status
        flag, &
        num1_tmp, &                    ! DEBUG number of adapt_grid calls
-       nwlt_tmp, &                    ! counter
-       nwlt_p_ghost_global            ! nwlt_p_ghost across all the processors
-  
+       nwlt_tmp                       ! counter
+    
   INTEGER :: i1(1), ixyz(3) !test 
   
 
@@ -235,11 +233,10 @@ PROGRAM wavelet_transform
         PRINT *, 'Restarting from file:', TRIM(IC_filename)
         PRINT *, 'Next station number after restart will be: ', IC_restart_station
      END IF
-     IF(IC_restart) THEN
-        flag = 1
-     ELSE
-        flag = 0
-     END IF
+     
+     flag = 0                     ! restart from IC
+     IF(IC_restart) flag = 1      ! pure restart
+
      !
      ! Read in restart data
      ! data is read in field u(,)
@@ -249,10 +246,6 @@ PROGRAM wavelet_transform
 
      !j_lev_old = j_lev ! added DG I think this is correct
      
-     IF( IC_restart .AND. par_rank.EQ.0 ) THEN 
-        PRINT *,' *******************************************************'
-        PRINT *,' '
-     END IF
      
      
      !********* Open _user_stats and _log files ************
@@ -287,7 +280,7 @@ PROGRAM wavelet_transform
 
      CALL user_pre_process
      !
-     ! WE call user_initial_conditions here, In user_initial_conditions we can see if we are doing a retart
+     ! WE call user_initial_conditions here, In user_initial_conditions we can see if we are doing a restart
      ! by looking at the logical flag IC_restart
      ! We use u_old (set to u in init_DB on restart) because below adapt_grid starts with u_old and puts new adapted data in u.
      CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
@@ -437,19 +430,7 @@ PROGRAM wavelet_transform
      !     OPEN  (13, FILE = 'results/'//TRIM(file_gen)//'_comp_rate', FORM='formatted', STATUS='replace') ; CLOSE (13)
 
 
-     !OLD INIT_GRID     !-------------------------------------------------------------
-     IF (par_rank.EQ.0) THEN
-        PRINT *,'at indices'
-        PRINT *,'nwlt_old', nwlt_old
-        PRINT *,'nwlt', nwlt
-        PRINT *,' nwltj_old', nwltj_old
-        PRINT *,' nwltj', nwltj
-        !PRINT *,' new_grid', new_grid
-        PRINT *,' j_lev_old',  j_lev_old
-        PRINT *,'j_lev_a ,',j_lev_a
-        PRINT *,' j_mn_init', j_mn_init
-        PRINT *,' j_mx', j_mx
-     END IF
+
      !
      ! Initialize the field database if we are not using a native restart file for the IC
      !
@@ -658,9 +639,6 @@ PROGRAM wavelet_transform
 
         IF( BTEST(debug_level,0) ) THEN        ! print statistics from MAIN
            num1_tmp = num1_tmp + 1             ! number of adapt_grid calls
-           nwlt_p_ghost_global = nwlt_p_ghost
-           CALL parallel_global_sum (INTEGER=nwlt_p_ghost_global)
-
            IF (par_rank.EQ.0) THEN
               WRITE (6, '(" ")')
               WRITE (6, '("********************************************************************************")')
@@ -669,7 +647,7 @@ PROGRAM wavelet_transform
                    j_lev, nwlt_global, wlt_comp(nwlt_global), nxyz(1:3)
               WRITE (6, &
                    '("*    nwlt + nghost  = ", i10,"(% = ", f10.4, ")" )') &
-                   nwlt_p_ghost_global, wlt_comp(nwlt_p_ghost_global)
+                   nwlt_p_ghost, wlt_comp(nwlt_p_ghost)
               WRITE (6, '("********************************************************************************")')
               WRITE (6, '(" ")')
            END IF
@@ -709,7 +687,8 @@ PROGRAM wavelet_transform
         !************ Write to _log file during initial adaptation *************
         ! time is negative for initial adaptation
         ! then for iter>1 it is the real loop time
-        CALL write_log( j_mx, j_lev, dim, -iter*1.0_pr, dt*0.0_pr, nxyz, Nwlt_lev(:,1), nwlt_global, nwlt, eps )
+        CALL write_log( j_mx, j_lev, dim, -iter*1.0_pr, dt*0.0_pr, nxyz, Nwlt_lev(:,1), nwlt_global, nwlt, eps, &
+             n_transfer_send, n_transfer_recv, nwlt_p_ghost )
         
         IF(.NOT.(new_grid .AND. iter <= j_lev+2 .AND. iter /= -1) .AND. j_mx_adj < j_mx .AND. IC_adapt_grid) THEN
            new_grid = .TRUE.
@@ -747,6 +726,8 @@ PROGRAM wavelet_transform
   CALL timer_stop(2)
 
   
+  
+#ifdef USE_DEBUG_TIMERS
   ! output some timing
   tmp1 = timer_val(1)
   tmp2 = timer_val(2)
@@ -756,6 +737,7 @@ PROGRAM wavelet_transform
      WRITE (6,'("CPU TIME (inputs and initializations) at #0 :", es12.5,", sum:",es12.5)') timer_val(1), tmp1
      WRITE (6,'("CPU TIME (adapt to initial conditions) at #0:", es12.5,", sum:",es12.5)') timer_val(2), tmp2
   END IF
+#endif
   !*****************************************************************
   !*  End of Adapt wavelet grid to initial conditions section      *
   !*****************************************************************
@@ -776,7 +758,8 @@ PROGRAM wavelet_transform
 
   
   !********* Save stats to _log file after last adapt, before first time integration loop *******************
-  CALL write_log( j_mx, j_lev, dim, t, dt, nxyz, Nwlt_lev(:,1), nwlt_global, nwlt, eps )
+  CALL write_log( j_mx, j_lev, dim, t, dt, nxyz, Nwlt_lev(:,1), nwlt_global, nwlt, eps, &
+       n_transfer_send, n_transfer_recv, nwlt_p_ghost )
   
   
   ! reuse all the timers for the main loop
@@ -1084,9 +1067,9 @@ PROGRAM wavelet_transform
      !
      !check control file <run name>.forcewrite in working directory,
      !
-     PRINT *,'Checking for forcewrite file:',TRIM(file_gen)//'forcewrite' 
+     IF (par_rank.EQ.0) PRINT *,'Checking for forcewrite file:',TRIM(file_gen)//'forcewrite' 
      INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
-     IF( test_forcewrite ) PRINT *,'Forcing write of data'
+     IF( test_forcewrite.AND.par_rank.EQ.0 ) PRINT *,'Forcing write of data'
 
      IF (t  >= twrite .OR. test_forcewrite ) THEN  
 
@@ -1106,7 +1089,8 @@ PROGRAM wavelet_transform
      !********* Save stats to _log file*******************
      ! time is since top of main loop for first iteration,
      ! then for iter>1 it is the real loop time from this point.
-     CALL write_log( j_mx, j_lev, dim, t, dt, nxyz, Nwlt_lev(:,1), nwlt_global, nwlt, eps )
+     CALL write_log( j_mx, j_lev, dim, t, dt, nxyz, Nwlt_lev(:,1), nwlt_global, nwlt, eps, &
+          n_transfer_send, n_transfer_recv, nwlt_p_ghost )
      
      
      
@@ -1122,7 +1106,7 @@ PROGRAM wavelet_transform
 
 
      CALL adapt_grid( 1  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
-          adj_type, scl ,new_grid)
+          adj_type, scl , new_grid)
      
      
      IF (par_rank.EQ.0) PRINT *,'Field var stats, After grid adaptation. (Interpolation to new grid)'
@@ -1145,8 +1129,6 @@ PROGRAM wavelet_transform
      
      
      IF( BTEST(debug_level,0) ) THEN        ! print statistics from MAIN
-        nwlt_p_ghost_global = nwlt_p_ghost
-        CALL parallel_global_sum (INTEGER=nwlt_p_ghost_global)
         IF (par_rank.EQ.0) THEN
            PRINT *,''
            WRITE (6, '("********************************************************************************")')
@@ -1158,10 +1140,12 @@ PROGRAM wavelet_transform
            WRITE (6, '("* nwlt+nghost = ", i10," (% = ",f10.4, ")" )') &
                 nwlt_p_ghost, wlt_comp(nwlt_p_ghost)
            WRITE (6, '("* nxyz        = (", i4,",",i4,",",i4,")")') nxyz(1:3)
+#ifdef USE_DEBUG_TIMERS
            WRITE (6, '("* cpu         = ", es8.2 )') timer_val(2)
            WRITE (6, '("* cpu/nwlt    = ", es8.2 )') timer_val(2) / real(nwlt_global)
            WRITE (6, '("* cpu/nwlt+nghost = ", es8.2 )') timer_val(2) / real(nwlt_p_ghost)
            WRITE (6, '("* cpu - time integration timestep time at processor 0, check _log for details  *")')
+#endif
            WRITE (6, '("********************************************************************************")')
            PRINT *,''
         END IF
@@ -1214,22 +1198,22 @@ PROGRAM wavelet_transform
   !  END TIME INTEGRATION LOOP
   !*************************************************************
 
-  CLOSE(3)
   
   
   ! total time till the end of time integration, CUMULATIVE
   CALL timer_stop(1)
   
   
+#ifdef USE_DEBUG_TIMERS
   ! output some timing
   tmp1 = timer_val(1)
   CALL parallel_global_sum( REAL=tmp1 )
   IF (par_rank.EQ.0) &
        WRITE (6,'("CPU TIME (whole time integration) at #0:", es12.5,", sum:",es12.5)') timer_val(1), tmp1
+#endif
   
   
-  
-  CALL user_stats(u, j_mn, -1) ! final user defiend sttistics output
+  CALL user_stats(u, j_mn, -1) ! final user defined staistics output
   
   
   ! clean alocated in main:
