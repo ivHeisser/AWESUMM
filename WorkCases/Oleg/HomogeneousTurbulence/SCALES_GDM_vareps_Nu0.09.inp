@@ -17,7 +17,7 @@ file_gen = 'SCALES_GDM_vareps_Nu0.09.db_tree.'
 dimension = 3		#  dim (2,3), # of dimensions
 IC_restart = F          	#  ICrestart
 IC_restart_station = 0             #  it_start, restart file number to use (NOT iteration!)
-IC_from_file = T    # Do a new run with IC from a restart file
+IC_from_file = F    # Do a new run with IC from a restart file
 IC_file_fmt = 0     # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
 
 #IC_filename = 'C:\Oleg_Vasilyev\Research\TURBULENCE_DATA\nc.0_IC_eps043.0000.res'    # initial field on laptop
@@ -141,7 +141,7 @@ Cf = 6.0                        #  Linear forcing coefficient
 #  USER CASE INPUTS
 #***************************************************************************************
 
-SGS_model = 0            	#  SGS model: 0=none, 1- fixed parameter Smagorinski, 2- dynamic smagorinski model
+SGS_model = 3            	#  SGS model: 0=none, 1- fixed parameter Smagorinski, 2- dynamic smagorinski model
                                 #             3 - global dynamic Smagorinsky (GDM), 4 - Lagrangian dynamic model (LDM)
                                 #             5 - dynamic structure model (DSM), 
                                 #             6 - localized kinetic energy based model (LKM)
@@ -222,7 +222,7 @@ Ceps_model = 0	      # 0 - fixed coefficient, 1 - dynamic Bardina-like scaling, 
 
 #-------------- Constant dissipation ---------
 
-do_const_diss = T    # Adjust eps for constant dissipation
+do_const_diss = F    # Adjust eps for constant dissipation
 Psgs_diss_goal= 0.25 # Percent SGS dissipation we want to model
 q_eps=1.0e+1         # Temporal filtering factor for eps change (0=no filtering)
 eps_min=0.2          # Allowable lower range for eps to change

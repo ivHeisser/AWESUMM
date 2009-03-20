@@ -19,7 +19,7 @@ MODULE user_case
   USE wlt_trns_vars
   USE wlt_trns_mod
   USE wlt_trns_util_mod
-  USE misc_vars
+!  USE misc_vars
   USE fft_module
   USE SGS_incompressible
 
@@ -31,9 +31,11 @@ MODULE user_case
   INTEGER :: n_var_pressure  ! start of pressure in u array  (Must exist)
   INTEGER :: n_var_mask    !Brinkman penalization mask
 
-  REAL(pr) :: Re, Fr, A_LH, nu_ratio, visconoff, amp_wind, delta_pen, eta_pen, kappa1, kappa2, kappa3, kappa4, delta_wind, wavenumber
+  REAL(pr) :: Re, Fr, A_LH, nu_ratio, visconoff, amp_wind, delta_pen, eta_pen, kappa1, kappa2, kappa3, kappa4, delta_wind, wavenumber, x01_pen, x02_pen
   INTEGER, PARAMETER :: ie_pressure = 1, ie_W = 2, ne_vertical = 2
   REAL(pr), DIMENSION(:), ALLOCATABLE :: w_correction
+  LOGICAL :: continent_active
+  REAL(pr), DIMENSION(:), ALLOCATABLE :: chi_continent
 CONTAINS
 
   !
@@ -247,6 +249,12 @@ CONTAINS
 
   call input_real ('wavenumber',wavenumber,'stop', ' wavenumber for analytic solution')
 
+  call input_logical ('continent_active',continent_active,'stop', 'continent_active - turns on continental topology ')
+
+  call input_real ('x01_pen',x01_pen,'stop', ' x01_pen: location of left continental boundary')
+
+  call input_real ('x02_pen',x02_pen,'stop', ' x02_pen: location of right continental boundary')
+
   END SUBROUTINE  user_read_input
 
   !
@@ -299,8 +307,8 @@ CONTAINS
 !u(:, 1) = 0.001_pr*COS(-wavenumber*x(:, 1))
 !u(:, 2) = (0.001_pr*wavenumber/Re)*(-0.5_pr*SIN(-wavenumber*x(:, 1))+ SQRT((Re/wavenumber/Fr)**2.0_pr - 0.25_pr)*COS(-wavenumber*x(:, 1)))
 
-u(:, 1) = 0.0_pr
-u(:, 2) = cos(wavenumber*x(:, dim))
+!u(:, 1) = 0.0_pr
+!u(:, 2) = cos(wavenumber*x(:, dim))
 
 !       u(:,1) = 0.001_pr*exp(-70.0_pr*(x(:,1)-0.5_pr)**2) ! eta
 !!       u(:,1) = x(:,dim) - 0.3_pr*exp(-7.0_pr*(x(:,1)+0.5_pr)**2) ! eta
@@ -309,7 +317,7 @@ u(:, 2) = cos(wavenumber*x(:, dim))
        END DO
     END IF
 
-!u(:, 1:2) = 1.0E-10_pr
+u(:, 1:2) = 1.0E-10_pr
 
   END SUBROUTINE user_initial_conditions
 
@@ -366,13 +374,13 @@ u(:, 2) = cos(wavenumber*x(:, dim))
 
 !!!!Current Bcs               
                 IF( ABS(face(1)) == 1  ) THEN                          ! left and right faces 
-                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-!                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Neuman conditions
+                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions   !no slip
+!                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Neuman conditions   !shear-free
                 ELSE IF( face(dim) == 1  ) THEN                      ! top face
-                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Newman conditions
+                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Newman conditions  !shear-free
                 ELSE IF( face(dim) == -1  ) THEN                      ! bottom face
-!                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim) + kappa2*u(shift+iloc(1:nloc))    !Newman conditions
+!                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions  !no slip
+                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim) + kappa2*u(shift+iloc(1:nloc))    !Newman conditions  !slip
                 END IF
              END IF
           END IF
@@ -423,13 +431,13 @@ u(:, 2) = cos(wavenumber*x(:, dim))
 
 !!!!Current BCs 
                 IF( ABS(face(1)) == 1  ) THEN                            ! left and right faces
-                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions
-!                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim) !Neuman conditions
+                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions !no slip
+!                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim) !Neuman conditions !shear-free
                 ELSE IF( face(dim) == 1  ) THEN                        ! top face
-                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)    !Newman conditions
+                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)    !Newman conditions  !shear-free
                 ELSE IF( face(dim) == -1  ) THEN                        ! bottom  face
-!                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions
-                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim) + kappa2*1.0_pr !Newman conditions
+!                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions  !no slip
+                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim) + kappa2*1.0_pr !Newman conditions  !slip
                 END IF
              END IF
           END IF
@@ -476,12 +484,12 @@ u(:, 2) = cos(wavenumber*x(:, dim))
 
 !!!!Current BCs
                 IF( ABS(face(1)) == 1  ) THEN                            ! left and right faces 
-                   rhs(shift+iloc(1:nloc)) = 0.0_pr                 !Dirichlet conditions
-!                   rhs(shift+iloc(1:nloc)) = 0.0_pr                    !Neuman conditions
+                   rhs(shift+iloc(1:nloc)) = 0.0_pr                 !Dirichlet conditions  !no slip
+!                   rhs(shift+iloc(1:nloc)) = 0.0_pr                    !Neuman conditions  !shear-free
                 ELSE IF( ABS(face(dim)) == 1  ) THEN                        ! top and bottom faces 
 !                ELSE IF( face(dim) == 1  ) THEN                        ! top and bottom face
-!                   rhs(shift+iloc(1:nloc)) = 0.0_pr                 !Dirichlet conditions
-                   rhs(shift+iloc(1:nloc)) = 0.0_pr                    !Newman conditions
+!                   rhs(shift+iloc(1:nloc)) = 0.0_pr                 !Dirichlet conditions  !no slip
+                   rhs(shift+iloc(1:nloc)) = 0.0_pr                    !Newman conditions   !slip
                 END IF
              END IF
           END IF
@@ -534,7 +542,7 @@ u(:, 2) = cos(wavenumber*x(:, dim))
 !  PAUSE
 !  u(:, n_var_U(dim)) = w_correction(1:nwlt)
   CALL vert_integ (u(:, 2:dim), u(:, n_var_U(dim)), nwlt, dim-1, 1, HIGH_ORDER) !solve d w*/dz = -d u*/dx1  CALL vert_integ (deltastar(:,  2:dim), deltastar(:, dim+1), nwlt, dim-1, 1, HIGH_ORDER) !solve d deltaw*/dz = -d deltau*/dx
-    u(:, n_var_U(dim)) =  ((0.001_pr*wavenumber**2)/Re)*(-0.5_pr*COS(-wavenumber*x(:, 1)) - SQRT((Re/wavenumber/Fr)**2 - 0.25_pr)*SIN(-wavenumber*x(:, 1)))*(x(:, dim)+1.0_pr)*(exp((-t*wavenumber**2.0_pr)/2.0_pr/Re))
+ !   u(:, n_var_U(dim)) =  ((0.001_pr*wavenumber**2)/Re)*(-0.5_pr*COS(-wavenumber*x(:, 1)) - SQRT((Re/wavenumber/Fr)**2 - 0.25_pr)*SIN(-wavenumber*x(:, 1)))*(x(:, dim)+1.0_pr)*(exp((-t*wavenumber**2.0_pr)/2.0_pr/Re))
       
   PRINT *, 'project integ. end'
 !  PAUSE
@@ -563,7 +571,7 @@ PRINT *, 'check here'
 !  PAUSE
 !  u(:, n_var_U(dim)) = 0.0_pr
   CALL vert_integ (u(:, 2:dim), u(:, n_var_U(dim)), nwlt, dim-1, 1, HIGH_ORDER)   !dw(n+1)/dz = -du(n+1)/dx
-    u(:, n_var_U(dim)) =  ((0.001_pr*wavenumber**2)/Re)*(-0.5_pr*COS(-wavenumber*x(:, 1)) - SQRT((Re/wavenumber/Fr)**2 - 0.25_pr)*SIN(-wavenumber*x(:, 1)))*(x(:, dim)+1.0_pr)*(exp((-t*wavenumber**2.0_pr)/2.0_pr/Re))
+!    u(:, n_var_U(dim)) =  ((0.001_pr*wavenumber**2)/Re)*(-0.5_pr*COS(-wavenumber*x(:, 1)) - SQRT((Re/wavenumber/Fr)**2 - 0.25_pr)*SIN(-wavenumber*x(:, 1)))*(x(:, dim)+1.0_pr)*(exp((-t*wavenumber**2.0_pr)/2.0_pr/Re))
   PRINT *, 'project2 integ. end'
 !  PAUSE
   END SUBROUTINE user_project
@@ -773,7 +781,7 @@ PRINT *, 'check here'
 
 
    V(:,2*dim-1) = (u_integrated(:, n_var_eta) - x(:, dim))/Fr**2    ! p
-   V(:,2*dim) =  w_correction(1:ng)   !u_integrated(:, n_var_U(dim))     ! w  !I Think I need to use w_corrected!!!
+   V(:,2*dim) =  w_correction(1:ng)   !u_integrated(:, n_var_U(dim))     ! w  !I Think I need to use w_correction!!!
    V(:,1:dim-1) = u_integrated(:,2:dim) ! u and v
    DO ie = 1, (dim-1)
      V(:,dim+(ie-1)) = u_integrated(:, 1)*u_integrated(:, ie+1)   ! eta*u and eta*v
@@ -818,6 +826,11 @@ PRINT *, 'check here'
             user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + kappa4*d2u(ie, :, ie1)*penal/eta_pen     !  - chi*u/eta_pen
          END DO
       ENDIF
+
+      IF(continent_active) THEN
+            user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - V(:,ie)*chi_continent/eta_pen     !  - chi*u/eta_pen
+      END IF
+      
    END DO
 
    !FORCING   
@@ -828,7 +841,7 @@ PRINT *, 'check here'
 !    shift=(ie)*ng
 !    user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + amp_wind*COS(2.0_pr*PI*x(:, 1))*EXP(-x(:, dim)**2/delta_wind)   ! + amp_wind*cos(2pix)*exp(-a*z^2), Wind forcing term, added to x-momentum
 !    ENDDO
-    ENDIF
+!    ENDIF
 
    IF(sgsmodel /= 0) CALL SGS_rhs (user_rhs, u_integrated, du, d2u)
 
@@ -921,6 +934,11 @@ PRINT *, 'check here'
          END DO
       ENDIF
 
+      IF(continent_active) THEN
+            user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - V(:,ie)*chi_continent/eta_pen     !  - chi*u/eta_pen
+      END IF
+
+
    END DO
 
    IF(sgsmodel /= 0) CALL SGS_Drhs (user_Drhs, u, u_prev, du, d2u, meth)
@@ -995,6 +1013,11 @@ PRINT *, 'check here'
             user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) + kappa4*d2u(:, ie1)*penal/eta_pen     !  - chi*u/eta_pen
          END DO
       ENDIF
+
+      IF(continent_active) THEN
+            user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - chi_continent/eta_pen     !  - chi*u/eta_pen
+      END IF
+
 
     END DO
 
@@ -1742,7 +1765,7 @@ PRINT *, 'SCL = ', scl, 'Scale_meth', Scale_Meth
 !  PAUSE
   !u(:, n_var_U(dim)) = 0.0_pr
     CALL vert_integ (u(:, 2:dim), u(:, n_var_U(dim)), nwlt, dim-1, 1, HIGH_ORDER) 
-    u(:, n_var_U(dim)) =  ((0.001_pr*wavenumber**2)/Re)*(-0.5_pr*COS(-wavenumber*x(:, 1)) - SQRT((Re/wavenumber/Fr)**2 - 0.25_pr)*SIN(-wavenumber*x(:, 1)))*(x(:, dim)+1.0_pr)*(exp((-t*wavenumber**2.0_pr)/2.0_pr/Re))
+!    u(:, n_var_U(dim)) =  ((0.001_pr*wavenumber**2)/Re)*(-0.5_pr*COS(-wavenumber*x(:, 1)) - SQRT((Re/wavenumber/Fr)**2 - 0.25_pr)*SIN(-wavenumber*x(:, 1)))*(x(:, dim)+1.0_pr)*(exp((-t*wavenumber**2.0_pr)/2.0_pr/Re))
   PRINT *, 'pre integ. end'
 !  PAUSE
     CALL vert_integ_eta (u(:, n_var_eta), nwlt, ne, n_var_eta, HIGH_ORDER)
@@ -1751,6 +1774,12 @@ PRINT *, 'SCL = ', scl, 'Scale_meth', Scale_Meth
     IF(ALLOCATED(w_correction)) DEALLOCATE(w_correction)
     ALLOCATE(w_correction(nwlt))
        w_correction(1:nwlt) = u(:, n_var_U(dim))
+
+    IF(continent_active) THEN
+       IF(ALLOCATED(chi_continent)) DEALLOCATE(chi_continent)
+       ALLOCATE(chi_continent(nwlt))
+          chi_continent =  0.25_pr*(tanh((x(:,1)-x01_pen)/delta_pen)+tanh((x(:,1)-x02_pen)/delta_pen))**2.0_pr
+    END IF
  
      
  END SUBROUTINE user_pre_process

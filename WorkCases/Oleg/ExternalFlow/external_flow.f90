@@ -1,3 +1,136 @@
+MODULE CMA_input
+
+  USE precision
+  IMPLICIT NONE
+  PRIVATE
+
+  INTEGER :: N_Q, N_input_names, N_output_names
+  REAL(pr), DIMENSION(:), ALLOCATABLE :: Q 
+  CHARACTER (LEN=256), DIMENSION(:), ALLOCATABLE ::  input_name_array, output_name_array
+  LOGICAL :: CMA_active=.FALSE., CMA_test=.FALSE.
+  
+
+  PUBLIC :: N_Q, N_input_names, N_output_names, Q, input_name_array, output_name_array
+  PUBLIC :: read_CMA_input, CMA_active, CMA_test
+
+  CONTAINS
+    
+    SUBROUTINE read_CMA_input(iarg)
+      USE precision
+      USE input_file_reader
+#ifdef _MSC_VER
+      USE DFLIB
+#endif
+      IMPLICIT NONE
+
+	  INTEGER :: iarg
+#ifdef _MSC_VER
+      INTEGER(2) :: i
+#else
+      INTEGER(4) :: i
+#endif
+      CHARACTER (LEN=256) ::  inputline
+      INTEGER :: rec_len, Nrec, rec_beg, rec_end, rec_beg_n, rec_beg_p, next_rec, Nparams, k, itmp
+      
+    
+    ! Use the first argument as the input file name if is exists
+
+      !input line arguments tested
+      !n=2p=2p=-.5n=2p=test.inpp=test1.inpn=0
+
+      i=iarg
+      CALL getarg( i, inputline )
+      
+      PRINT *,'inputline:', inputline
+      
+      rec_len = LEN(TRIM(inputline))
+      rec_end = 0
+      Nrec = 0
+            
+      DO WHILE(rec_end < rec_len) 
+         rec_beg=INDEX(inputline(rec_end+1:rec_len),'n=')
+         !PRINT *, 'test:',INDEX(inputline(rec_end+rec_beg:MIN(rec_end+rec_beg+1,rec_len)),'n=')
+         IF(rec_beg>0) THEN
+            Nrec = Nrec + 1  
+            rec_end = rec_end + rec_beg + 1 
+            rec_beg=INDEX(inputline(rec_end+1:rec_len),'p=')-1
+            IF(rec_beg == -1) rec_beg = rec_len - rec_end
+            !PRINT *,'Nparamsline:', inputline(rec_end+1:rec_end+rec_beg)
+            READ(UNIT=inputline(rec_end+1:rec_end+rec_beg),FMT='(I4)') Nparams       ! transform to integer
+            rec_end = rec_end + rec_beg 
+            IF(Nrec == 1) THEN
+               N_Q = Nparams
+               IF(ALLOCATED(Q)) DEALLOCATE(Q); IF(Nparams>0) ALLOCATE(Q(1:Nparams))
+            ELSE IF(Nrec == 2) THEN
+               N_input_names = Nparams
+               IF(ALLOCATED(input_name_array)) DEALLOCATE(input_name_array); IF(Nparams>0) ALLOCATE(input_name_array(1:Nparams))
+            ELSE IF(Nrec == 3) THEN
+               N_output_names = Nparams
+               IF(ALLOCATED(output_name_array)) DEALLOCATE(output_name_array); IF(Nparams>0) ALLOCATE(output_name_array(1:Nparams))
+            END IF
+		    next_rec=rec_end+INDEX(inputline(rec_end+1:rec_len),'n=')-1
+            IF(next_rec == rec_end-1) next_rec = rec_len+1
+			IF(Nparams==0) rec_end=next_rec-1
+            DO k=1,Nparams
+               rec_beg=INDEX(inputline(rec_end+1:rec_len),'p=')
+               IF(rec_beg==0) THEN
+                  WRITE(*,'("INPUT ERROR: no record p= is found")') 
+                  WRITE(*,'("PROGRAM is TERMINATED")')
+                  STOP
+               END IF
+               rec_end = rec_end + rec_beg+1
+               rec_beg_p=INDEX(inputline(rec_end+1:rec_len),'p=')
+               rec_beg_n=INDEX(inputline(rec_end+1:rec_len),'n=')
+               IF(MIN(rec_beg_p,rec_beg_n)/=0 ) THEN
+                  rec_beg = MIN(rec_beg_p,rec_beg_n)-1
+               ELSE IF(MIN(rec_beg_p,rec_beg_n)==0 .AND. MAX(rec_beg_p,rec_beg_n) /=0) THEN
+                  rec_beg = MAX(rec_beg_p,rec_beg_n)-1
+               ELSE
+                  rec_beg = rec_len - rec_end
+               END IF
+               IF(rec_beg <= 0 .OR. rec_end >= next_rec) THEN
+                  WRITE(*,'("INPUT ERROR: # of parematers in input line is ",I4," out of ",I4)') k-1, Nparams
+                  WRITE(*,'("PROGRAM is TERMINATED")')
+                  STOP
+               END IF
+               !PRINT *,'line:', inputline(rec_end+1:rec_end+rec_beg)
+               IF(Nrec == 1) THEN
+			      IF( INDEX(inputline(rec_end+1:rec_end+rec_beg),'.') > 0)  THEN
+                    READ(UNIT=inputline(rec_end+1:rec_end+rec_beg),FMT='(E14.8)') Q(k) ! read floaign point format
+                  ELSE
+			        READ(UNIT=inputline(rec_end+1:rec_end+rec_beg),FMT='(I8)') itmp    ! read integer format
+					Q(k) = REAL(itmp,pr)
+                  END IF	
+				  PRINT *, k,'Q=',Q(k)
+               ELSE IF(Nrec == 2) THEN
+                  READ(UNIT=inputline(rec_end+1:rec_end+rec_beg),FMT='(A256)') input_name_array(k) ! transform to CHAR*256
+               ELSE IF(Nrec == 3) THEN
+                  READ(UNIT=inputline(rec_end+1:rec_end+rec_beg),FMT='(A256)') output_name_array(k) ! transform to CHAR*256
+               END IF
+               rec_end = rec_end + rec_beg 
+            END DO
+            IF(Nrec == 1)  PRINT *,'Nparams=',Nparams, ' Q=',Q
+            IF(Nrec == 2)  THEN 
+               DO k = 1, Nparams
+                  PRINT *, 'k=',k,' input_name_array=',TRIM(input_name_array(k))
+               END DO
+            END IF
+            IF(Nrec == 3)  THEN 
+               DO k = 1, Nparams
+                  PRINT *, 'k=',k,' output_name_array=',TRIM(output_name_array(k))
+               END DO
+            END IF
+         ELSE
+            rec_end = rec_end + rec_beg  
+         END IF
+      END DO
+      
+    END SUBROUTINE read_CMA_input
+
+END MODULE CMA_input
+
+
+
 MODULE user_case
   !
   ! Case sphere
@@ -19,10 +152,8 @@ MODULE user_case
   USE wlt_trns_vars
   USE wlt_trns_mod
   USE wlt_trns_util_mod
-  USE misc_vars
   USE fft_module
   USE SGS_incompressible
-
   !
   ! case specific variables
   !
@@ -41,10 +172,13 @@ MODULE user_case
   REAL(pr) :: Re, R_obst
   INTEGER  :: Nplate
   REAL(pr) :: Dplate, chord
-  REAL(pr), DIMENSION(:), ALLOCATABLE :: Lplate, Qplate, Qplate_cum
-  REAL(pr), DIMENSION(:,:), ALLOCATABLE :: Xplate
+  REAL(pr), DIMENSION(:), ALLOCATABLE :: Lplate, Qplate, Qgoal, Qplate_cum
+  REAL(pr), DIMENSION(:,:), ALLOCATABLE :: Xplate, Xplate_aux
   REAL (pr), DIMENSION(:,:), ALLOCATABLE :: e_tau, e_n
-
+  REAL (pr) :: t_av, tau_av, t_decision, drag_max
+  REAL (pr) :: x_sponge(0:1), del_sponge(0:1), eta_sponge
+  LOGICAL :: sponge_active
+  REAL(pr), DIMENSION(:), ALLOCATABLE :: chi_sponge 
 CONTAINS
 
   !
@@ -118,13 +252,13 @@ CONTAINS
     !
     ! In integrated variables (3D)
 
-                   WRITE (u_variable_names(1), u_variable_names_fmt) 'Velocity_u_@t  '
-    IF( dim >= 2 ) WRITE (u_variable_names(2), u_variable_names_fmt) 'Velocity_v_@t  '
-    IF( dim >= 3 ) WRITE (u_variable_names(3), u_variable_names_fmt) 'Velocity_w_@t  '
-    WRITE (u_variable_names(n_var_pressure), u_variable_names_fmt) 'Pressure  '
-    IF( n_var_mask /= 0 ) WRITE (u_variable_names(n_var_mask), u_variable_names_fmt) 'obstacle_@t  '
-    IF( adaptMagVort .OR. saveMagVort) WRITE (u_variable_names(n_var_modvort), u_variable_names_fmt) 'modWij  '
-    IF( adaptNormS .OR. saveNormS)   WRITE (u_variable_names(n_var_modSij), u_variable_names_fmt)  'modSij  '
+                   WRITE (u_variable_names(1), u_variable_names_fmt) 'U    '
+    IF( dim >= 2 ) WRITE (u_variable_names(2), u_variable_names_fmt) 'V    '
+    IF( dim >= 3 ) WRITE (u_variable_names(3), u_variable_names_fmt) 'W    '
+    WRITE (u_variable_names(n_var_pressure), u_variable_names_fmt)   'P    '
+    IF( n_var_mask /= 0 ) WRITE (u_variable_names(n_var_mask), u_variable_names_fmt) 'Mask  '
+    IF( adaptMagVort .OR. saveMagVort) WRITE (u_variable_names(n_var_modvort), u_variable_names_fmt) 'modWij'
+    IF( adaptNormS .OR. saveNormS)   WRITE (u_variable_names(n_var_modSij), u_variable_names_fmt)  'modSij'
 
     !
     ! setup logical variable mapping arrays
@@ -221,14 +355,32 @@ CONTAINS
 
   END SUBROUTINE  user_setup_pde
 
+  SUBROUTINE  user_read_command_line_input
+ 	USE share_consts
+    USE CMA_input
+	IMPLICIT NONE
+    INTEGER:: i
+
+    !***************************************************************
+    CALL read_CMA_input(1) !input parameter is the # of the argument 
+    !***************************************************************
+
+    file_name = TRIM(input_name_array(1))
+	CMA_active = .TRUE.
+
+
+  END SUBROUTINE 
+
   !
   ! read variables from input file for this user case 
   !
   SUBROUTINE  user_read_input()
  	USE share_consts
+    USE CMA_input
 	IMPLICIT NONE
     INTEGER:: i
-
+    CHARACTER (LEN=4) :: id_string
+   
   call input_real ('Re',Re,'stop', &
        ' Re: Reynolds number')
   nu = 1.0_pr/Re
@@ -252,7 +404,7 @@ CONTAINS
 
 !================= Joint-flat plate parameters =================
   call input_integer ('Nplate',Nplate,'stop', &
-       ' Nplate: numberof plate segments')
+       ' Nplate: number of plate segments')
 
   call input_real ('Dplate',Dplate,'stop', &
        ' Re: Reynolds number')
@@ -261,8 +413,8 @@ CONTAINS
 !       ' R_obst: radius of sphere')
   R_obst = Dplate
 
-  ALLOCATE(Lplate(Nplate),Qplate(0:Nplate),Qplate_cum(0:Nplate),Xplate(dim,0:Nplate),e_tau(dim,Nplate),e_n(dim,Nplate))
-
+  ALLOCATE(Lplate(Nplate),Qplate(0:Nplate),Qplate_cum(0:Nplate))
+  ALLOCATE(Xplate(dim,0:Nplate),Xplate_aux(dim,0:Nplate),e_tau(dim,Nplate),e_n(dim,Nplate))
   Lplate = 1.0_pr
   call input_real_vector ('Lplate',Lplate(:),Nplate,'default', &
          '  Length of each plate segment')
@@ -272,17 +424,66 @@ CONTAINS
      chord = chord + Lplate(i)
   END DO
 
+  t_av = 0.0_pr
+  call input_real ('t_av',t_av,'default', ' t_av: time after which the averaging starts')
+
+  t_decision = t_begin + 0.2_pr*(t_end-t_begin)
+  call input_real ('t_decision',t_decision,'default', ' t_decision: time after which the code stops if drag is too large')
+
+  drag_max = 1.0_pr
+  call input_real ('drag_max',drag_max,'default', ' drag_max: sets up drag-av to drag_max is after t_decision drag_av is reached drag_max')
+
+  tau_av = 0.1_pr*(t_end-t_av)
+
+  tau_av = 0.1_pr*(t_end-t_av)
+  call input_real ('tau_av',tau_av,'default', ' tau_av: exponential time average constant')
+
   Qplate = 0.0_pr
   pi = 2.0_pr*ASIN(1.0_pr)
-  call input_real_vector ('Qplate',Qplate(1:Nplate),Nplate,'default', &
+  call input_real_vector ('Qplate',Qplate(2:Nplate),Nplate-1,'default', &
          '  Reltative angle (DEG) of each plate segment ')
 
-  PRINT *, 'Qplate(DEG)=',Qplate
+  PRINT *, 'read from file input: Qplate(DEG)=',Qplate(1:Nplate)
+
+  IF(CMA_active) THEN
+     IF(Nplate /= N_Q) THEN
+        PRINT *, 'ERROR: Npalte/=N_Q, Nplate=',Nplate, ' N_Q=',N_Q
+        STOP
+     END IF
+     Qplate = 0.0_pr
+     Qplate(2:Nplate) = Q(1:Nplate-1)
   
+     PRINT *, 'read from CMA line input: Qplate(DEG)=',Qplate
+
+     WRITE(id_string,'(I4.4)') INT(Q(N_Q))
+     file_gen = TRIM(output_name_array(1)) // '.id' // id_string // '.' 
+     OPEN(UNIT=17,FILE='results/' // TRIM(file_gen) // 'geom', STATUS='UNKNOWN')
+       WRITE(17,'("Q(deg): ",I2,1x,10(F10.5,1x))') Nplate,Qplate(1:Nplate)
+     CLOSE(17)
+
+  END IF
+
   Qplate = Qplate / 180_pr * pi ! angle in radians
 
-!===============================================================
+  sponge_active = .FALSE.
+  call input_logical ('sponge_active',sponge_active,'default', &
+                  '  if .TRUE. adds sponge layer to dump velocity fluctuations')
 
+  IF(sponge_active) THEN
+
+     x_sponge = 1.0E+14_pr
+     call input_real_vector('x_sponge', x_sponge, 2, 'default',&
+                 ' x_sponge: (xmin,xmax) location of sponge layer to dump velocity fluctuations')
+     
+     del_sponge = 1.0_pr
+     call input_real_vector ('del_sponge', del_sponge, 2, 'default', &
+          ' del_sponge: width of sponge layers at xsponge(0:1) locations')
+
+     eta_sponge = 1.0_pr
+     call input_real ('eta_sponge',eta_sponge,'default', &
+          ' eta_sponge: characteristic dumping time of sponge layer')
+
+  END IF
   END SUBROUTINE  user_read_input
 
   !
@@ -317,7 +518,7 @@ CONTAINS
 
     INTEGER :: i,ie !TEST
 
-    INTEGER, DIMENSION(1) :: SEED
+    INTEGER, DIMENSION(2) :: SEED
     REAL (pr) ::   Uprime=0.0e-3_pr
     REAL (pr) ::   Umean,U2mean
 
@@ -331,8 +532,8 @@ CONTAINS
        !u(:,n_var_pressure) = 1.0_pr
     ELSE !initialization from random field
 !!$       CALL randspecU(iter)
-       SEED(1) = 54321
-       CALL RANDOM_SEED(PUT=SEED(1:1))
+       SEED = (/54321,12345/)
+       CALL RANDOM_SEED(PUT=SEED(1:2))
        U2mean = 0.0_pr
        DO ie = 1,dim
           DO i=1,nwlt
@@ -397,13 +598,13 @@ CONTAINS
                    Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
 !!$                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) + u(shift+iloc(1:nloc))  !Robin conditions
-                ELSE IF( face(2) == -1  ) THEN                     ! Ymin face (entire face) 
-!!$                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)   !Neuman conditions
-                ELSE IF( face(2) == 1  ) THEN                      ! Ymax face (entire face) 
-!!$                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)   !Neuman conditions
+!!$                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) + u(shift+iloc(1:nloc))  !Robin conditions
+                ELSE IF(  ALL(ABS(face(1:dim)) == (/0,1/))  ) THEN                     ! Ymin & Ymax face (entire face) 
+                   IF(ie == 2) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   ELSE
+                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)   !Neuman conditions
+                   END IF
                 END IF
              END IF
           END IF
@@ -447,16 +648,16 @@ CONTAINS
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
-                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions
+                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr            ! Dirichlet conditions
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
-!!$                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet condition
-                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1) + 1.0_pr  !Robin conditions
-                ELSE IF( face(2) == -1  ) THEN                     ! Ymin face (entire face) 
-!!$                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions
-                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)   !Newman conditions
-                ELSE IF( face(2) == 1  ) THEN                      ! Ymax face (entire face) 
-!!$                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet condition
-                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)   !Newman conditions
+!!$                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr         ! Dirichlet condition
+!!$                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1) + 1.0_pr  !Robin conditions
+                ELSE IF(  ALL(ABS(face(1:dim)) == (/0,1/))  ) THEN                     ! Ymin & Ymax face (entire face) 
+                   IF(ie == 2) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr              !Dirichlet conditions
+                   ELSE
+                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)   !Newman conditions
+                   END IF
                 END IF
              END IF
           END IF
@@ -499,13 +700,10 @@ CONTAINS
                    rhs(shift+iloc(1:nloc)) = 0.0_pr  !Robin conditions
                 ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
 !!$                   rhs(shift+iloc(1:nloc)) = 0.0_pr                       !Dirichlet condition
-                   rhs(shift+iloc(1:nloc)) = 0.0_pr  !Robin conditions
-                ELSE IF( face(2) == -1  ) THEN                     ! Ymin face (entire face) 
+!!$                   rhs(shift+iloc(1:nloc)) = 0.0_pr  !Robin conditions
+                ELSE IF(  ALL(ABS(face(1:dim)) == (/0,1/))  ) THEN                     ! Ymin & Ymax face (entire face) 
 !!$                   rhs(shift+iloc(1:nloc)) = 0.0_pr                       !Dirichlet conditions
-                   rhs(shift+iloc(1:nloc)) = 0.0_pr  !Robin conditions
-                ELSE IF( face(2) == 1  ) THEN                      ! Ymax face (entire face) 
-!!$                   rhs(shift+iloc(1:nloc)) = 0.0_pr                       !Dirichlet condition
-                   rhs(shift+iloc(1:nloc)) = 0.0_pr  !Robin conditions
+                   rhs(shift+iloc(1:nloc)) = 0.0_pr  !all conditions
                 END IF
              END IF
           END IF
@@ -522,6 +720,7 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, PARAMETER :: ne_local = 1
     INTEGER, INTENT (IN) :: meth, nlocal
+    INTEGER :: meth_central, meth_backward, meth_forward 
     REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: u
     REAL (pr), DIMENSION (nlocal,ne_local) :: dp
@@ -529,16 +728,20 @@ CONTAINS
     REAL (pr), DIMENSION(ne_local) :: scl_p
     INTEGER, DIMENSION(ne_local) :: clip 
 
+    meth_central  = meth + BIASING_NONE
+    meth_backward = meth + BIASING_BACKWARD
+    meth_forward  = meth + BIASING_FORWARD
+
     !--Make u  divergence free
     dp = 0.0_pr 
     f = Laplace_rhs (u(:,1:dim), nlocal, dim, meth)
-    clip = 1
+    clip = 0
 
     scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
     PRINT *, 'scl_p=',scl_p
     CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
 !    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)  !old without scaling
-    u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth+2)
+    u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth_backward)
     p = p + dp(:,1)/dt
 
   END SUBROUTINE user_project
@@ -549,7 +752,8 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
     REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace
 
-    INTEGER :: i, ii, ie, meth, meth1, meth2, idim, shift
+    INTEGER :: i, ii, ie, meth, idim, shift
+    INTEGER :: meth_central, meth_backward, meth_forward 
     REAL (pr), DIMENSION (ne_local, nlocal, dim) :: du
     REAL (pr), DIMENSION (dim, nlocal, dim)      :: d2u
     REAL (pr), DIMENSION (dim, nlocal, dim)      :: du_dummy ! passed when only calculating 1st derivative.
@@ -558,19 +762,20 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
 
-    meth1 = meth_in + 2
-    meth2 = meth_in + 4
+    meth_central  = meth_in + BIASING_NONE
+    meth_backward = meth_in + BIASING_BACKWARD
+    meth_forward  = meth_in + BIASING_FORWARD
 
     !
     ! Find 1st deriviative of u. 
     !
-    CALL c_diff_fast (u, du, d2u(1:ne_local, 1:nlocal, 1:dim), jlev, nlocal, meth1, 10, ne_local, 1, ne_local)
+    CALL c_diff_fast (u, du, d2u(1:ne_local, 1:nlocal, 1:dim), jlev, nlocal, meth_backward, 10, ne_local, 1, ne_local)
 
     DO ie = 1, ne_local
        shift=(ie-1)*nlocal
        !--- Internal points
        CALL c_diff_fast(du(ie,1:nlocal,1:dim), d2u(1:dim, 1:nlocal, 1:dim), du_dummy(1:dim, 1:nlocal, 1:dim), &
-            jlev, nlocal, meth2, 10, dim, 1, dim )
+            jlev, nlocal, meth_forward, 10, dim, 1, dim )
        !--- div(grad)
        idim = 1
        Laplace(shift+1:shift+Nwlt_lev(jlev,0)) = d2u( idim ,1:Nwlt_lev(jlev,0),idim)
@@ -589,16 +794,17 @@ CONTAINS
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN ! ANY dimension
                 IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
+                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+!!$                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
+                ELSE IF( face(1)==1 .AND. ABS(face(2)) == 1  ) THEN                      ! corner points
+!!$                   Laplace(shift+iloc(1:nloc)) = 0.5_pr*(REAL(face(1),pr)*du(ie,iloc(1:nloc),1)+REAL(face(2),pr)*du(ie,iloc(1:nloc),2))
+                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)
+                ELSE IF( face(1)==1 .AND. face(2) == 0  ) THEN                      ! Xmax face (entire face) 
 !!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
                    Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
-!!$                ELSE IF( face(1)*face(2) == 1  ) THEN                      ! corner points
-!!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  
-                ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
+                ELSE IF( face(1)==0 .AND. ABS(face(2)) == 1 ) THEN                      ! Ymin & Ymax face (entire face) 
 !!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
-                ELSE IF( ABS(face(2)) == 1  ) THEN                      ! Ymin & Ymax face (entire face) 
-!!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
+                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
                 END IF
              END IF
           END IF
@@ -611,17 +817,19 @@ CONTAINS
     INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth_in
     REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace_diag
 
-    INTEGER :: i, ii, ie, idim, shift, meth1, meth2
+    INTEGER :: i, ii, ie, idim, shift
+    INTEGER :: meth_central, meth_backward, meth_forward 
     REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
 
-    meth1 = meth_in + 2
-    meth2 = meth_in + 4
+    meth_central  = meth_in + BIASING_NONE
+    meth_backward = meth_in + BIASING_BACKWARD
+    meth_forward  = meth_in + BIASING_FORWARD
 
-    CALL c_diff_diag ( du, d2u, jlev, nlocal, meth1, meth2, -11)
+    CALL c_diff_diag ( du, d2u, jlev, nlocal, meth_forward, meth_backward, -11)
 
     !PRINT *,'IN Laplace_diag, ne_local = ', ne_local
 
@@ -648,16 +856,17 @@ CONTAINS
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN ! ANY dimension
                 IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
+                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
+!!$                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)     !Neuman conditions
+                ELSE IF( face(1)==1 .AND. ABS(face(2)) == 1  ) THEN                      ! corner points
+!!$                   Laplace_diag(shift+iloc(1:nloc)) = 0.5_pr*(REAL(face(1),pr)*du(iloc(1:nloc),1)+REAL(face(2),pr)*du(iloc(1:nloc),2))
+                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)
+                ELSE IF( face(1)==1 .AND. face(2) == 0  ) THEN                      ! Xmax face (entire face) 
 !!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
                    Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)     !Neuman conditions
-!!$                ELSE IF( face(1)*face(2) == 1  ) THEN                      ! corner points
-!!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr
-                ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
+                ELSE IF( face(1)==0 .AND. ABS(face(2)) == 1 ) THEN                      ! Ymin & Ymax face (entire face) 
 !!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)     !Neuman conditions
-                ELSE IF( ABS(face(2)) == 1  ) THEN                      ! Ymin & Ymax face (entire face) 
-!!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)     !Neuman conditions
+                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)     !Neuman conditions
                 END IF
              END IF
           END IF
@@ -672,7 +881,8 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
     REAL (pr), DIMENSION (nlocal,ne_local) :: Laplace_rhs
 
-    INTEGER :: i, ii, ie, meth, meth1, meth2, idim
+    INTEGER :: i, ii, ie, meth, idim
+    INTEGER :: meth_central, meth_backward, meth_forward 
     REAL (pr), DIMENSION (ne_local ,nlocal,dim) :: du
     REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: d2u
     REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: du_dummy ! passed when only calculating 1st derivative.
@@ -681,10 +891,11 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
 
-    meth1 = meth_in + 2
-    meth2 = meth_in + 4
+    meth_central  = meth_in + BIASING_NONE
+    meth_backward = meth_in + BIASING_BACKWARD
+    meth_forward  = meth_in + BIASING_FORWARD
 
-    Laplace_rhs(:,1) = div(u,nlocal,j_lev,meth2)
+    Laplace_rhs(:,1) = div(u,nlocal,j_lev,meth_forward)
 
     !--Boundary points
     i_p_face(0) = 1
@@ -698,12 +909,12 @@ CONTAINS
           IF(nloc > 0 ) THEN 
              IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
                 Laplace_rhs(iloc(1:nloc),1) = 0.0_pr  !Dirichlet conditions
-!!$             ELSE IF( face(1)*face(2) == 1  ) THEN                      ! corner points
-!!$                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Neuman conditions
-             ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
+             ELSE IF( face(1)==1 .AND. ABS(face(2)) == 1  ) THEN                      ! corner points
+                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Neuman conditions
+             ELSE IF( face(1)==1 .AND. face(2) == 0  ) THEN                      ! Xmax face (entire face) 
 !!$                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Dirichlet conditions
                 Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Neuman conditions
-             ELSE IF( ABS(face(2)) == 1  ) THEN                      ! Ymin & Ymax face (entire face) 
+             ELSE IF( face(1)==0 .AND. ABS(face(2)) == 1 ) THEN                      ! Ymin & Ymax face (entire face) 
 !!$                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Dirichlet conditions
                 Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Neuman conditions
              END IF
@@ -725,6 +936,11 @@ CONTAINS
     INTEGER, PARAMETER :: meth=1
     REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ng,dim)     :: dp
+
+    INTEGER :: face_type, nloc, meth_local
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
     
 
    !PRINT *,'user_rhs MINMAX(p) ', MINVAL( p), MAXVAL(dp)
@@ -755,8 +971,41 @@ CONTAINS
        END DO
     END IF
 
-    !--Set operator on boundaries
-    IF(SUM(nbnd) /= 0) CALL user_algebraic_BC_rhs (user_rhs, ne, ng, j_lev)
+    IF(sponge_active) THEN
+       DO ie = 2, MIN(2,dim) !dump only vertical velocity
+          shift=(ie-1)*ng
+          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - chi_sponge/eta_sponge*u_integrated(:,ie)
+       END DO
+    END IF
+
+    !--Go through all Boundary points that are specified
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          IF( face(1) == 1 .AND. ALL(face(2:dim) == 0)  ) THEN  ! Xmax face (internal points) 
+             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+             IF(nloc > 0 ) THEN 
+                DO ie = 1, ne
+                   shift = ng*(ie-1)
+                   user_rhs(shift+iloc(1:nloc)) = 0.0_pr
+                   DO ie1 = 1,dim !convection with the mean
+!!$                      user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - Umn(ie1)*du(ie,iloc(1:nloc),ie1) 
+                      user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - (u_integrated(+iloc(1:nloc),ie1)+Umn(ie1))*du(ie,iloc(1:nloc),ie1) 
+                   END DO
+                END DO
+             END IF
+          END IF
+       END IF
+    END DO
+
+
+!!$    !--Set operator on boundaries
+!!$    IF(SUM(nbnd) /= 0) CALL user_algebraic_BC_rhs (user_rhs, ne, ng, j_lev)
+
   END FUNCTION user_rhs
 
 
@@ -771,12 +1020,17 @@ CONTAINS
     REAL (pr), DIMENSION (ng,ne) :: u, u_prev
     REAL (pr), DIMENSION (n) :: user_Drhs
 
-    INTEGER :: ie, ie1, shift
+    INTEGER :: i, ie, ie1, shift
     REAL (pr), DIMENSION (2*ne,ng,dim) :: du  ! 1st derivatives for u (in du(1:ne,:,:)) and u_prev_timestep (in du(ne+1:2*ne,:,:))
     REAL (pr), DIMENSION (ne  ,ng,dim) :: d2u ! 2nd derivatives for u 
     REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
     !Find batter way to do this!! du_dummy with no storage..
 
+    INTEGER :: face_type, nloc, meth_local
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+    
     IF ( TYPE_DB .NE. DB_TYPE_LINES )THEN 
        ! find 1st and 2nd deriviative of u and
        CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
@@ -829,6 +1083,40 @@ CONTAINS
        END DO
     END IF
 
+    IF(sponge_active) THEN
+       DO ie = 2, MIN(2,dim) !dump only vertical velocity
+          shift=(ie-1)*ng
+          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - chi_sponge/eta_sponge*u(:,ie)
+       END DO
+    END IF
+
+
+
+    !--Go through all Boundary points that are specified
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          IF( face(1) == 1 .AND. ALL(face(2:dim) == 0)  ) THEN  ! Xmax face (internal points) 
+             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+             IF(nloc > 0 ) THEN 
+                DO ie = 1, ne
+                   shift = ng*(ie-1)
+                   user_Drhs(shift+iloc(1:nloc)) = 0.0_pr
+                   DO ie1 = 1,dim !convection with the mean
+!!$                      user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) - Umn(ie1)*du(ie,iloc(1:nloc),ie1) 
+                      user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) - (u_prev(iloc(1:nloc),ie1)+Umn(ie1))*du(ie,iloc(1:nloc),ie1) & 
+                                                                    - u(iloc(1:nloc),ie1)*du(ne+ie,iloc(1:nloc),ie1) 
+                   END DO
+                END DO
+             END IF
+          END IF
+       END IF
+    END DO
+
 
   END FUNCTION user_Drhs
 
@@ -842,10 +1130,15 @@ CONTAINS
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (n) :: user_Drhs_diag
 
-    INTEGER :: ie, ie1, shift,shiftIlm,shiftImm
+    INTEGER :: i, ie, ie1, shift,shiftIlm,shiftImm
     REAL (pr), DIMENSION (ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ne,ng,dim) :: du_prev_timestep
     REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
+
+    INTEGER :: face_type, nloc, meth_local
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
 
     CALL c_diff_fast(u_prev_timestep, du_prev_timestep, du_dummy, j_lev, ng, meth, 10, ne, 1, ne)
 
@@ -860,7 +1153,7 @@ CONTAINS
        shift=(ie-1)*ng
        user_Drhs_diag(shift+1:shift+ng) = nu*SUM(d2u,2) - du_prev_timestep(ie,:,ie)
        DO ie1 = 1, dim
-          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - (u_prev_timestep(1:ng)+Umn(ie1))*du(:,ie1)
+          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - (u_prev_timestep((ie1-1)*ng+1:ie1*ng)+Umn(ie1))*du(:,ie1)
        END DO
     END DO
     
@@ -873,6 +1166,37 @@ CONTAINS
        END DO
     END IF
 
+    IF(sponge_active) THEN
+       DO ie = 2, MIN(2,dim) !dump only vertical velocity
+          shift=(ie-1)*ng
+          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - chi_sponge/eta_sponge
+       END DO
+    END IF
+
+
+    !--Go through all Boundary points that are specified
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          IF( face(1) == 1 .AND. ALL(face(2:dim) == 0)  ) THEN  ! Xmax face (internal points) 
+             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+             IF(nloc > 0 ) THEN 
+                DO ie = 1, ne
+                   shift = ng*(ie-1)
+                   user_Drhs_diag(shift+iloc(1:nloc)) = 0.0_pr
+                   DO ie1 = 1,dim !convection with the mean
+!!$                      user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) - Umn(ie1)*du(iloc(1:nloc),ie1) 
+                      user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) - (u_prev_timestep(iloc(1:nloc))+Umn(ie1))*du(iloc(1:nloc),ie1)
+                   END DO
+                END DO
+             END IF
+          END IF
+       END IF
+    END DO
 
   END FUNCTION user_Drhs_diag
 
@@ -881,6 +1205,8 @@ CONTAINS
     INTEGER,          INTENT (IN) :: nlocal
     REAL (pr),        INTENT (IN) :: t_local
     REAL (pr), DIMENSION (nlocal) :: user_chi
+    REAL (pr), DIMENSION(dim) :: Xplate_shift
+    REAL (pr) :: Qplate_rotate
     INTEGER :: i
     !--Defines mask for sphere (3d) or cylinder (2d)
 
@@ -897,6 +1223,22 @@ CONTAINS
        Xplate(1,i) = Xplate(1,i-1) + Lplate(i)*COS(Qplate_cum(i))
        Xplate(2,i) = Xplate(2,i-1) + Lplate(i)*SIN(Qplate_cum(i))
     END DO
+    !rotate, so the first and the last point are on the horizonatal line
+    IF(MAXVAL(ABS(Xplate(:,Nplate))) > 0.0_pr) THEN 
+       Qplate_rotate = ATAN2(Xplate(2,Nplate),Xplate(1,Nplate))
+       Xplate_aux = Xplate
+       Xplate(1,:) = COS(Qplate_rotate)*Xplate_aux(1,:)+SIN(Qplate_rotate)*Xplate_aux(2,:)
+       Xplate(2,:) =-SIN(Qplate_rotate)*Xplate_aux(1,:)+COS(Qplate_rotate)*Xplate_aux(2,:)
+       Qplate(1) = -Qplate_rotate
+       Qplate_cum = Qplate_cum - Qplate_rotate
+    END IF
+    !shift of Y coordinate
+    Xplate_shift = 0.0_pr
+    Xplate_shift(2) = 0.5_pr*(MINVAL(Xplate(2,:))+MAXVAL(Xplate(2,:)))
+    DO i = 0, Nplate
+       Xplate(2,i) = Xplate(2,i) - Xplate_shift(2)
+    END DO
+
     DO i = 0, Nplate
        user_chi  = user_chi +(1.0_pr+SIGN(1.0_pr, &
             0.25_pr*Dplate**2-((x(:,1)-Xplate(1,i))**2+(x(:,2)-Xplate(2,i))**2) ))
@@ -923,11 +1265,12 @@ CONTAINS
   !
   !
   SUBROUTINE user_stats (u , j_mn, startup_flag)
-!    USE misc_vars
 !    USE fft_module
 !    USE spectra_module
     USE wlt_vars
     USE vector_util_mod
+    USE CMA_input
+    USE parallel
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
     INTEGER , INTENT (IN) :: j_mn 
@@ -935,29 +1278,77 @@ CONTAINS
     CHARACTER (LEN=256)  :: filename
 
     !================= OBSTACLE ====================
-    REAL (pr)                       :: drag, lift
-    REAL (pr), DIMENSION (dim)      :: force
+    REAL (pr), SAVE             :: drag, drag_av, drag_exp_av
+    REAL (pr), SAVE             :: lift, lift_av, lift_exp_av, q_av
+    REAL (pr), DIMENSION (dim)  :: force
+    INTEGER, SAVE               :: N_av
     !==============================================
     
     !USER may define additional statistics ouutput here.
 
-    WRITE(*,'(" ")')
-    WRITE(*,'("****************** Statistics on the Fly *******************")')
-
-    IF (imask_obstacle) THEN !--Calculate force
-       CALL user_cal_force (u(:,1:dim), nwlt, t, force, drag, lift)
-       WRITE (6,'(" Drag = ", es9.2, 1x, "Lift = ", es9.2)') drag, lift
-       OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='old', POSITION='append')
-       IF( startup_flag == 0 ) THEN
-          WRITE(UNIT=UNIT_USER_STATS,ADVANCE='YES', FMT='( a )' ) &
-               '%Time            Drag            Lift    '
+    IF(startup_flag /= -1) THEN !statistics accumulation
+       IF (par_rank.EQ.0) THEN
+          WRITE(*,'(" ")')
+          WRITE(*,'("****************** Statistics on the Fly *******************")')
        END IF
-       WRITE (UNIT_USER_STATS,'(3(es15.8,1x))') t, drag, lift
-       CLOSE (UNIT=UNIT_USER_STATS)
+       
+       IF (imask_obstacle) THEN !--Calculate force
+          CALL user_cal_force (u(:,1:dim), nwlt, t, force, drag, lift)
+          !--- calculating time averaged quantities ---------
+          IF(t <= t_av) THEN
+             N_av = 1
+             lift_av = lift
+             lift_exp_av = lift
+             drag_av = drag
+             drag_exp_av = drag
+          ELSE
+             lift_av = (lift_av*REAL(N_av,pr)+lift)/REAL(N_av+1,pr)
+             drag_av = (drag_av*REAL(N_av,pr)+drag)/REAL(N_av+1,pr)
+             N_av = N_av+1
+             q_av = dt/tau_av
+             lift_exp_av = (1.0_pr - q_av)*lift_exp_av + q_av*lift
+             drag_exp_av = (1.0_pr - q_av)*drag_exp_av + q_av*drag
+          END IF
+          IF (par_rank.EQ.0) THEN
+             WRITE (6,'(" Drag = ", es9.2, 1x, "Drag_av = ", es9.2, 1x, "Drag_exp_av = ", es9.2)') drag, drag_av, drag_exp_av
+             WRITE (6,'(" Lift = ", es9.2, 1x, "Lift_av = ", es9.2, 1x, "Lift_exp_av = ", es9.2)') lift, lift_av, lift_exp_av
+             
+             OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='old', POSITION='append')
+             IF( startup_flag == 0 ) THEN
+                WRITE(UNIT=UNIT_USER_STATS,ADVANCE='YES', FMT='( a )' ) &
+                     '%Time            Drag            Drag_av         Drag_exp_av     Lift            Lift_av         Lift_exp_av'
+             END IF
+             WRITE (UNIT_USER_STATS,'(7(es15.8,1x))') t, drag, drag_av, drag_exp_av, lift, lift_av, lift_exp_av
+             CLOSE (UNIT=UNIT_USER_STATS)
+          END IF
+       END IF
+       IF (par_rank.EQ.0) THEN
+          WRITE(*,'("***********************************************************************")')
+          WRITE(*,'(" ")')
+       END IF
+    ELSE !output for very last line in the code: used in CMA optimization procedure
+       !CMA TEST:
+       IF(CMA_active.AND.CMA_test) THEN
+          drag_exp_av = 1.0_pr 
+    	  IF(Nplate > 0) drag_exp_av = drag_exp_av + (Qplate(1)*180_pr/pi-30.0_pr)**2
+          IF(Nplate > 1) drag_exp_av = drag_exp_av + (Qplate(2)*180_pr/pi+45.0_pr)**2
+          IF(Nplate > 2) drag_exp_av = drag_exp_av + (Qplate(3)*180_pr/pi-30.0_pr)**2
+	  IF(Nplate > 3) drag_exp_av = drag_exp_av + (Qplate(4)*180_pr/pi+20.0_pr)**2
+	  IF(Nplate > 4) drag_exp_av = drag_exp_av + (Qplate(5)*180_pr/pi+30.0_pr)**2
+	  IF(Nplate > 5) drag_exp_av = drag_exp_av + (Qplate(6)*180_pr/pi-45.0_pr)**2
+       END IF
+       WRITE(*,'("AVERAGED DRAG")')
+       IF(drag_av < 0.0_pr) THEN
+          WRITE(*,'(E12.5)') drag_max
+       ELSE
+          WRITE(*,'(E12.5)') drag_av
+       END IF
     END IF
-
-    WRITE(*,'("***********************************************************************")')
-    WRITE(*,'(" ")')
+    IF(t > t_decision .AND. ( drag_av > drag_max .OR. drag_av < 0.0_pr) ) THEN
+       WRITE(*,'("MAX DRAG")')
+       WRITE(*,'(E12.5)') MAX(drag_av,drag_max)
+       STOP
+    END IF
 
   END SUBROUTINE user_stats
 
@@ -986,9 +1377,7 @@ CONTAINS
    
     DO ie = 1, dim
        tmp1 = SUM(penal/eta_chi*(u(:,ie)+Umn(ie))*dA) / (0.5_pr * A * SUM(Umn(1:dim)**2))
-#ifdef MULTIPROC
        CALL parallel_global_sum( REAL=tmp1 )
-#endif
        force(ie) = tmp1
     END DO
 
@@ -1009,7 +1398,7 @@ CONTAINS
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     REAL(pr) tmp(nwlt,2*dim) !tmp for vorticity
-
+    INTEGER :: i
 
     u(:,n_var_mask) =  user_chi (nwlt, t_local) !--Defines mask for sphere (3d) or cylinder (2d)
     
@@ -1043,6 +1432,7 @@ CONTAINS
 
     END IF
 
+
   END SUBROUTINE user_additional_vars
 
 
@@ -1068,6 +1458,7 @@ CONTAINS
   ! 
   SUBROUTINE user_scales(flag, use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
        scl, scl_fltwt) !add
+    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
     LOGICAL , INTENT(INOUT) :: use_default
@@ -1078,7 +1469,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:ne_local), INTENT (INOUT) :: scl
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
     REAL (pr) :: floor, tmp
-    INTEGER :: ie, ie_index
+    INTEGER :: ie, ie_index, itmp
     REAL (pr) ,save, ALLOCATABLE, DIMENSION (:) :: scl_old
     LOGICAL  ,save :: startup_init = .TRUE.
 
@@ -1087,9 +1478,15 @@ CONTAINS
     !
     use_default = .FALSE. 
 
+    !
+    ! NOTE: For a parallel run, synchronize scl(:) across the processors in user_scales.
+    !       Use the subroutine scales of default_util.f90 as an example,
+    !       subroutine parallel_global_sum of parallel.f90 may be helpful.
+    !       Already synchronized: sumdA_global
+    !
     IF( .NOT. use_default ) THEN
 
-       PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
+       IF (par_rank.EQ.0) PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
        !
        ! ALLOCATE scl_old if it was not done previously in user_scales
        !
@@ -1108,20 +1505,34 @@ CONTAINS
              ie_index = l_n_var_adapt_index(ie)
              IF( Scale_Meth == 1 ) THEN ! Use Linf scale
                 scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie_index) ) )
+                CALL parallel_global_sum( REALMAXVAL=scl(ie) )
+                
              ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
-                scl(ie)= SQRT ( SUM( (u_loc(1:nlocal,ie_index)**2) )/nlocal  )
+                scl(ie) = SUM( (u_loc(1:nlocal,ie_index)**2) )
+                itmp = nlocal
+                CALL parallel_global_sum( REAL=scl(ie) )
+                CALL parallel_global_sum( INTEGER=itmp )
+                scl(ie) = SQRT ( scl(ie)/itmp  )
+                
              ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
-                scl(ie)= SQRT ( SUM( (u_loc(1:nlocal,ie_index)**2)*dA )/ sumdA  )
+                scl(ie) = SUM( (u_loc(1:nlocal,ie_index)**2)*dA )
+                CALL parallel_global_sum( REAL=scl(ie) )
+                scl(ie)= SQRT ( scl(ie) / sumdA_global  )
+                
              ELSE
-                PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
-                PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
-                PRINT *, 'Exiting ...'
-                stop
+                IF (par_rank.EQ.0) THEN
+                   PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
+                   PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
+                   PRINT *, 'Exiting ...'
+                END IF
+                CALL parallel_finalize; STOP
              END IF
              
-             WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
-             WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                  ie, scl(ie), scaleCoeff(ie)
+             IF (par_rank.EQ.0) THEN
+                WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
+                WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+                     ie, scl(ie), scaleCoeff(ie)
+             END IF
              
           END IF
        END DO
@@ -1148,10 +1559,12 @@ CONTAINS
              ! temporally filter scl
              IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
              scl = scaleCoeff * scl
-             WRITE (6,'("Scaling on vector(1:dim) magnitude")')
-             WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                  ie, scl(ie), scaleCoeff(ie)
-             WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+             IF (par_rank.EQ.0) THEN
+                WRITE (6,'("Scaling on vector(1:dim) magnitude")')
+                WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+                     ie, scl(ie), scaleCoeff(ie)
+                WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+             END IF
           END IF
        END DO
        
@@ -1163,6 +1576,7 @@ CONTAINS
   END SUBROUTINE user_scales
 
   SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
+    USE parallel
     IMPLICIT NONE
     LOGICAL , INTENT(INOUT) :: use_default
     REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -1184,6 +1598,7 @@ CONTAINS
        cfl(1:dim) = ABS (u(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
        cfl_out = MAX (cfl_out, MAXVAL(cfl))
     END DO
+    CALL parallel_global_sum( REALMAXVAL=cfl_out )
     
   END SUBROUTINE user_cal_cfl
   
@@ -1211,7 +1626,32 @@ CONTAINS
 
   END FUNCTION user_sound_speed
 
+  SUBROUTINE  user_pre_process
+    IMPLICIT NONE
+    INTEGER :: i
+    
+    IF(sponge_active) THEN
+       IF(ALLOCATED(chi_sponge)) DEALLOCATE(chi_sponge)
+       ALLOCATE(chi_sponge(nwlt))
+       chi_sponge = 0.0_pr
+       DO i = -prd(1), prd(1)
+          chi_sponge = chi_sponge + &
+               0.5_pr * ( tanh( ( x(:,1)-x_sponge(0)+REAL(i,pr)*(xyzlimits(2,1)-xyzlimits(1,1)) )/del_sponge(0) )    &
+               -tanh( ( x(:,1)-x_sponge(1)+REAL(i,pr)*(xyzlimits(2,1)-xyzlimits(1,1)) )/del_sponge(1) ) ) 
+       END DO
+    END IF
+    
+  END SUBROUTINE user_pre_process
+
+  SUBROUTINE  user_post_process
+    IMPLICIT NONE
+
+    
+  END SUBROUTINE user_post_process
+
+
 END MODULE user_case
+
 
 
 

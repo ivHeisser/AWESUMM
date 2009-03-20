@@ -22,7 +22,6 @@ MODULE user_case
   USE wlt_trns_vars
   USE wlt_trns_mod
   USE wlt_trns_util_mod
-  USE misc_vars
   USE fft_module
   USE spectra_module
   
@@ -1202,9 +1201,9 @@ CONTAINS
   !
   !
   SUBROUTINE user_stats ( u ,j_mn, startup_flag)
-!    USE misc_vars
 !    USE fft_module
 !    USE spectra_module
+    USE parallel
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
     INTEGER , INTENT (IN) :: j_mn 
@@ -1226,6 +1225,7 @@ CONTAINS
             (xyzlimits(2,3)- xyzlimits(1,3)) 
 
        ttke = 0.5_pr * SUM( (dA(:)/area)*(u(:,1)**2 + u(:,2)**2 + u(:,3)**2 ))
+       CALL parallel_global_sum( REAL=ttke )
 
 
        IF( ALLOCATED(u_g_mdl_gridfilt_mask ) ) THEN
@@ -1344,7 +1344,7 @@ PRINT *,'user_stats(), start = ', start
 !!$
 !!$  ! make sure that any log files exist, and if not create them.
 !!$  !filename2 = TRIM(filename)//'.turb.stats'
-!!$  CALL open_file(TRIM(filename)//'.turb.stats', it, 13, 1, .TRUE., .TRUE.)
+!!$  CALL open_file(TRIM(filename)//'.turb.stats', it, 13, .TRUE., .TRUE.)
 !!$
 !!$  IF( start ) WRITE(13,'("% time iteration tke total_dissipation ")')
 !!$
@@ -1447,6 +1447,7 @@ PRINT *,'user_stats(), start = ', start
   ! 
   SUBROUTINE user_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
        scl, scl_fltwt) !add
+    USE parallel
     IMPLICIT NONE
 	INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
     LOGICAL , INTENT(INOUT) :: use_default
@@ -1457,7 +1458,7 @@ PRINT *,'user_stats(), start = ', start
     REAL (pr), DIMENSION (1:ne_local), INTENT (INOUT) :: scl
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
     REAL (pr) :: floor, tmp
-    INTEGER :: ie, ie_index
+    INTEGER :: ie, ie_index, itmp
     REAL (pr) ,save, ALLOCATABLE, DIMENSION (:) :: scl_old
     LOGICAL  ,save :: startup_init = .TRUE.
 
@@ -1466,9 +1467,15 @@ PRINT *,'user_stats(), start = ', start
     !
     use_default = .FALSE. 
 
+    !
+    ! NOTE: For a parallel run, synchronize scl(:) across the processors in user_scales.
+    !       Use the subroutine scales of default_util.f90 as an example,
+    !       subroutine parallel_global_sum of parallel.f90 may be helpful.
+    !       Already synchronized: sumdA_global
+    !
     IF( .NOT. use_default ) THEN
 
-	    PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
+	    IF (par_rank.EQ.0) PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
 		!
 		! ALLOCATE scl_old if it was not done previously in user_scales
 		!
@@ -1486,21 +1493,35 @@ PRINT *,'user_stats(), start = ', start
 		   IF(l_n_var_adapt(ie)) THEN
 			  ie_index = l_n_var_adapt_index(ie)
 			  IF( Scale_Meth == 1 ) THEN ! Use Linf scale
-				 scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie_index) ) )
+                             scl(ie) = MAXVAL ( ABS( u_loc(1:nlocal,ie_index) ) )
+                             CALL parallel_global_sum( REALMAXVAL=scl(ie) )
+                             
 			  ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
-				 scl(ie)= SQRT ( SUM( (u_loc(1:nlocal,ie_index)**2) )/nlocal  )
+                             scl(ie) = SUM( (u_loc(1:nlocal,ie_index)**2) )
+                             itmp = nlocal
+                             CALL parallel_global_sum( REAL=scl(ie) )
+                             CALL parallel_global_sum( INTEGER=itmp )
+                             scl(ie) = SQRT ( scl(ie)/itmp  )
+                             
 			  ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
-				 scl(ie)= SQRT ( SUM( (u_loc(1:nlocal,ie_index)**2)*dA )/ sumdA  )
+                             scl(ie) = SUM( (u_loc(1:nlocal,ie_index)**2)*dA )
+                             CALL parallel_global_sum( REAL=scl(ie) )
+                             scl(ie)= SQRT ( scl(ie) / sumdA_global  )
+                             
 			  ELSE
-				 PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
-				 PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
-				 PRINT *, 'Exiting ...'
-				 stop
+                             IF (par_rank.EQ.0) THEN
+                                PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
+                                PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
+                                PRINT *, 'Exiting ...'
+                             END IF
+                             CALL parallel_finalize; STOP
 			  END IF
 
-			  WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
-			  WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-				   ie, scl(ie), scaleCoeff(ie)
+                          IF (par_rank.EQ.0) THEN
+                             WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
+                             WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+                                  ie, scl(ie), scaleCoeff(ie)
+                          END IF
 
 		   END IF
 		END DO
@@ -1529,10 +1550,12 @@ PRINT *,'user_stats(), start = ', start
 			 ! temporally filter scl
 			 IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
 			 scl = scaleCoeff * scl
-			  WRITE (6,'("Scaling on vector(1:dim) magnitude")')
-			  WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-				   ie, scl(ie), scaleCoeff(ie)
-			  WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+                         IF (par_rank.EQ.0) THEN
+                            WRITE (6,'("Scaling on vector(1:dim) magnitude")')
+                            WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+                                 ie, scl(ie), scaleCoeff(ie)
+                            WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+                         END IF
 		   END IF
 		END DO
 
@@ -1620,6 +1643,7 @@ PRINT *,'user_stats(), start = ', start
   END SUBROUTINE user_scales_OLEGS
 
 SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
+  USE parallel
   IMPLICIT NONE
   LOGICAL , INTENT(INOUT) :: use_default
   REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -1641,6 +1665,7 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
      cfl(1:dim) = ABS (u(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
      cfl_out = MAX (cfl_out, MAXVAL(cfl))
   END DO
+  CALL parallel_global_sum( REALMAXVAL=cfl_out )
 
 END SUBROUTINE user_cal_cfl
 
@@ -1681,6 +1706,7 @@ END SUBROUTINE user_cal_cfl
   !          j_lev from wlt_vars module,
   !
   SUBROUTINE  user_sgs_force ( u, nlocal)
+    USE parallel
     IMPLICIT NONE
 
     INTEGER,                         INTENT (IN) :: nlocal
@@ -1697,7 +1723,7 @@ END SUBROUTINE user_cal_cfl
     REAL (pr), DIMENSION (:,:) ,ALLOCATABLE :: s_ij 
     REAL (pr), DIMENSION (:)   ,ALLOCATABLE :: nu_t !turbulent eddy viscosity 
     REAL (pr), DIMENSION (:)   ,ALLOCATABLE :: twoSijSij
-    REAL (pr) :: eps_scale,eps_old, rescale_nu_t, rescale_Ilm
+    REAL (pr) :: eps_scale,eps_old, rescale_nu_t, rescale_Ilm, tmp1
 
     LOGICAL,   SAVE :: init_flag = .TRUE. !true if we are initializing the model
 
@@ -1727,6 +1753,7 @@ END SUBROUTINE user_cal_cfl
     END DO
 
     total_resolved_diss = SUM( dA*nu * twoSijSij)
+    CALL parallel_global_sum( REAL=total_resolved_diss )
 
     !
     ! 
@@ -1784,6 +1811,7 @@ END SUBROUTINE user_cal_cfl
 
        ! calculate total SGS diss
        total_sgs_diss = SUM(dA* nu_t * twoSijSij)
+       CALL parallel_global_sum( REAL=total_sgs_diss )
        WRITE(*,'(A, e15.5 )') 'Calculate total_sgs_diss:', total_sgs_diss
 
 
@@ -1848,6 +1876,7 @@ END SUBROUTINE user_cal_cfl
 		   ! re-calculate total SGS diss based on new scaled nu_t
 
 		   total_sgs_diss = SUM(dA* nu_t * twoSijSij)
+                   CALL parallel_global_sum( REAL=total_sgs_diss )
 		   WRITE(*,'(A, e15.5 )') 'Re-Calculate total_sgs_diss:', total_sgs_diss
 
 		   WRITE(*,'(A, e15.5 )') '% SGS diss (new nu_t)     :', &
@@ -1998,6 +2027,7 @@ END SUBROUTINE user_cal_cfl
   !  sgsmodel_coef1 - Cs is multiplied by sgsmodel_coef1 (if sgsmodel_coef1 /= 0.0)
   !
   SUBROUTINE smag_dyn( nu_t,  nwlt_local, u_in ) 
+    USE parallel
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: nwlt_local
     REAL (pr), DIMENSION (1:nwlt_local), INTENT (INOUT) :: nu_t ! dynamic smagorinski coeffient
@@ -2007,6 +2037,7 @@ END SUBROUTINE user_cal_cfl
     REAL (pr), DIMENSION (1:nwlt_local) :: Smod, Smod2, trace
     REAL (pr), DIMENSION (1:nwlt_local,6) :: SSijgeps,SM, L 
     INTEGER :: i
+    REAL(pr):: tmp1
 
     IF( dim /= 3 ) THEN
        PRINT *, 'Error, Dynamic smagorinski model is only defined for 3D simulations'
@@ -2197,7 +2228,12 @@ END SUBROUTINE user_cal_cfl
     ! in either case calculate the averaged value of Cs
     ! to be logged in __.case_isoturb.log
 
-    Cs = - 0.5* SUM(dA*SSijgeps(:,1)) / SUM(dA*SSijgeps(:,2))
+    Cs = - 0.5* SUM(dA*SSijgeps(:,1))
+    tmp1 = SUM(dA*SSijgeps(:,2))
+    CALL parallel_global_sum( REAL=Cs )
+    CALL parallel_global_sum( REAL=tmp1 )
+    Cs = Cs / tmp1
+                   
 !TEST    Cs = - 0.5* SUM(SSijgeps(:,1)) / SUM(SSijgeps(:,2))
 !TEST	 PRINT *,' '
 !TEST    PRINT *,'************************************************************'
@@ -2298,6 +2334,7 @@ END SUBROUTINE user_cal_cfl
   !  u(:,n_var) field variables, uvw, Ilm, Imm, pressure
   !
   SUBROUTINE smag_dyn_Meneveau(u,  nu_t,  nwlt_local, init_flag ) 
+    USE parallel
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: nwlt_local
     REAL (pr), DIMENSION (nwlt_local,n_integrated), INTENT (INOUT) :: u
@@ -2313,6 +2350,7 @@ END SUBROUTINE user_cal_cfl
     REAL (pr), DIMENSION (1:nwlt_local,6) :: SSijgeps,SM, L 
 !    REAL (pr)  :: mindelta  !, Cs_tmp
     INTEGER :: i, k, ii, j, j_df, wlt_type, face_type, idim
+    REAL(pr) :: tmp1
 
     IF( dim /= 3 ) THEN
        PRINT *, 'Error, Dynamic smagorinski model is only defined for 3D simulations'
@@ -2532,7 +2570,10 @@ END SUBROUTINE user_cal_cfl
        ! below Ilm is set to Ilm = Cs * Imm 
        PRINT *, '....... initialized Imm to a its average'
 !       u(:,n_var_Imm) = SSijgeps(:,2) ! initialize Imm = MijMij
-       u(:,n_var_Imm) = SUM(dA*SSijgeps(:,2))/sumdA ! initialize Imm to a its average
+
+       tmp1 = SUM(dA*SSijgeps(:,2))/sumdA_global
+       CALL parallel_global_sum( REAL=tmp1 )
+       u(:,n_var_Imm) = tmp1 ! initialize Imm to a its average
     END IF
 
     !
@@ -2543,7 +2584,11 @@ END SUBROUTINE user_cal_cfl
 
     ! In first iteration this is really LijMij/MijMij
     ! but in subsequent iteration it will be Ilm/Imm
-    Cs =  0.5* SUM(dA*u(:,n_var_Ilm) ) / SUM(dA*u(:,n_var_Imm))
+    Cs =  0.5* SUM(dA*u(:,n_var_Ilm) )
+    tmp1 = SUM(dA*u(:,n_var_Imm))
+    CALL parallel_global_sum( REAL=Cs )
+    CALL parallel_global_sum( REAL=tmp1 )
+    Cs = Cs / tmp1
 
     IF( sgsmodel_coef1 /= 0.0_pr ) THEN
        Cs =  Cs * sgsmodel_coef1
@@ -2615,8 +2660,10 @@ END SUBROUTINE user_cal_cfl
        IF( deltaMij ) nu_t(:) =  delta(:)**2 * nu_t(:)
 	ELSE
 
-! only for output
-       Cs = SUM(dA*nu_t(:)) / sumdA; print *, 'Averaged Cs=', Cs
+           ! only for output
+           Cs = SUM(dA*nu_t(:)) / sumdA_global
+           CALL parallel_global_sum( REAL=Cs )
+           print *, 'Averaged Cs=', Cs
 
        ! non-averaged Cs case
        PRINT * ,'>>>Local Cs used<<<'
@@ -2796,6 +2843,16 @@ END SUBROUTINE user_cal_cfl
     !       ( u(:,4)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
 
   END FUNCTION user_sound_speed
+
+  SUBROUTINE  user_pre_process
+    IMPLICIT NONE
+     
+  END SUBROUTINE user_pre_process
+
+  SUBROUTINE  user_post_process
+    IMPLICIT NONE
+    
+  END SUBROUTINE user_post_process
 
 END MODULE user_case
 

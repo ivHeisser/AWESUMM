@@ -374,11 +374,14 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal,dim) :: du, d2u, dum
     meth1 = meth + 2
     meth2 = meth + 4
-    IF (SUM(nbnd) == 0 ) THEN
-       iclip = 1
-    ELSE 
-       iclip = (mxyz(1)-1+prd(1))*(mxyz(2)/2-1+prd(2)) + mxyz(1)/2+prd(1)
-    END IF
+    
+    ! clipping is not used here anyway
+!!$    IF (SUM(nbnd) == 0 ) THEN
+!!$       iclip = 1
+!!$    ELSE 
+!!$       iclip = (mxyz(1)-1+prd(1))*(mxyz(2)/2-1+prd(2)) + mxyz(1)/2+prd(1)
+!!$    END IF
+    
     DO ie = 1, ne
        shift=(ie-1)*nlocal
        !--- Internal points       !--- div(grad)
@@ -429,11 +432,14 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
     meth1 = meth + 2
     meth2 = meth + 4
-    IF (SUM(nbnd) == 0) THEN
-       iclip = 1
-    ELSE 
-       iclip = (mxyz(1)-1+prd(1))*(mxyz(2)/2-1+prd(2)) + mxyz(1)/2+prd(1)
-    END IF
+
+    ! clipping is not used here anyway
+!!$    IF (SUM(nbnd) == 0) THEN
+!!$       iclip = 1
+!!$    ELSE 
+!!$       iclip = (mxyz(1)-1+prd(1))*(mxyz(2)/2-1+prd(2)) + mxyz(1)/2+prd(1)
+!!$    END IF
+    
     DO ie = 1, ne
        shift=(ie-1)*nlocal
        !--- div(grad):
@@ -901,6 +907,12 @@ CONTAINS
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
     ! Ignore the output of this routine and use default scales routine
     use_default = .TRUE. 
+    !
+    ! NOTE: For a parallel run, synchronize scl(:) across the processors in user_scales.
+    !       Use the subroutine scales of default_util.f90 as an example,
+    !       subroutine parallel_global_sum of parallel.f90 may be helpful.
+    !       Already synchronized: sumdA_global
+    !
   END SUBROUTINE user_scales
 
   SUBROUTINE user_set_dt (use_default, u, n, cfl)
