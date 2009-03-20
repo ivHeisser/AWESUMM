@@ -274,7 +274,7 @@ CONTAINS
   SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
     USE parallel
     USE threedobject
-	USE misc_vars
+    USE io_3d_vars
 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
@@ -1051,6 +1051,11 @@ CONTAINS
     ! Ignore the output of this routine and use default scales routine
     !
     use_default = .TRUE. 
+    !
+    ! NOTE: For a parallel run, synchronize scl(:) across the processors in user_scales.
+    !       Use the subroutine scales of default_util.f90 as an example,
+    !       subroutine parallel_global_sum of parallel.f90 may be helpful.
+    !       Already synchronized: sumdA_global
 
   END SUBROUTINE user_scales
 
@@ -1058,6 +1063,7 @@ CONTAINS
     USE precision
     USE sizes
     USE pde
+    USe parallel
     IMPLICIT NONE
     LOGICAL , INTENT(INOUT) :: use_default
     REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -1079,7 +1085,7 @@ CONTAINS
        cfl(1:dim) = ABS (u(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
        cfl_out = MAX (cfl_out, MAXVAL(cfl))
     END DO
-
+    CALL parallel_global_sum( REALMAXVAL=cfl_out )
   END SUBROUTINE user_cal_cfl
 
   !******************************************************************************************
@@ -1229,5 +1235,14 @@ CONTAINS
     
   END SUBROUTINE user_interpolate
   
-  
+  SUBROUTINE  user_pre_process
+    IMPLICIT NONE
+     
+  END SUBROUTINE user_pre_process
+
+  SUBROUTINE  user_post_process
+    IMPLICIT NONE
+    
+  END SUBROUTINE user_post_process
+ 
 END MODULE user_case

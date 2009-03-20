@@ -851,12 +851,18 @@ CONTAINS
     !
     use_default = .TRUE. 
 
+    !
+    ! NOTE: For a parallel run, synchronize scl(:) across the processors in user_scales.
+    !       Use the subroutine scales of default_util.f90 as an example,
+    !       subroutine parallel_global_sum of parallel.f90 may be helpful.
+    !       Already synchronized: sumdA_global
   END SUBROUTINE user_scales
 
 SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   USE precision
   USE sizes
   USE pde
+  USE parallel
   IMPLICIT NONE
   LOGICAL , INTENT(INOUT) :: use_default
   REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -878,6 +884,7 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
      cfl(1:dim) = ABS ( u(i,1:dim) * dt/h_arr(1:dim,i) )
      cfl_out = MAX (cfl_out, MAXVAL(cfl))
   END DO
+  CALL parallel_global_sum( REALMAXVAL=cfl_out )
 
 END SUBROUTINE user_cal_cfl
 
@@ -941,5 +948,15 @@ END SUBROUTINE  user_sgs_force
     !       ( u(:,4)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
 
   END FUNCTION user_sound_speed
+
+  SUBROUTINE  user_pre_process
+    IMPLICIT NONE
+     
+  END SUBROUTINE user_pre_process
+
+  SUBROUTINE  user_post_process
+    IMPLICIT NONE
+    
+  END SUBROUTINE user_post_process
 
 END MODULE user_case

@@ -948,6 +948,7 @@ CONTAINS
   ! 
   SUBROUTINE user_scales(use_default, u, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
        scl, scl_fltwt) !add
+    USE parallel
     IMPLICIT NONE
     LOGICAL , INTENT(INOUT) :: use_default
     INTEGER, INTENT (IN) :: nlocal, ne_local
@@ -956,12 +957,18 @@ CONTAINS
     INTEGER , INTENT (IN) :: l_n_var_adapt_index(1:ne_local)
     REAL (pr), DIMENSION (1:ne_local), INTENT (INOUT) :: scl
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
-    INTEGER :: ie, ie_index
-  REAL (pr) :: floor
+    INTEGER :: ie, ie_index, itmp
+    REAL (pr) :: floor
     !
     ! Ignore the output of this routine and use default scales routine
     !
     use_default = .FALSE. 
+
+    !
+    ! NOTE: For a parallel run, synchronize scl(:) across the processors in user_scales.
+    !       Use the subroutine scales of default_util.f90 as an example,
+    !       subroutine parallel_global_sum of parallel.f90 may be helpful.
+    !       Already synchronized: sumdA_global
 
 	  floor = 1.e-6_pr
 	  scl   = 1.0_pr
@@ -970,15 +977,24 @@ CONTAINS
 			ie_index = l_n_var_adapt_index(ie)
 			IF( Scale_Meth == 1 ) THEN ! Use Linf scale
 			   scl(ie)= MAXVAL ( ABS( u(1:nlocal,ie_index) ) )
+                           CALL parallel_global_sum( REALMAXVAL=scl(ie) )
+                           
 			ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
-			   scl(ie)= SQRT ( SUM( (u(1:nlocal,ie_index)**2) )/nlocal  )
+			   scl(ie) = SUM( (u(1:nlocal,ie_index)**2) )
+                           itmp = nlocal
+                           CALL parallel_global_sum( REAL=scl(ie) )
+                           CALL parallel_global_sum( INTEGER=itmp )
+                           scl(ie) = SQRT ( scl(ie)/itmp )
+                           
 			ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
 !			   scl(ie)= SQRT ( SUM( (u(1:nlocal,ie_index)**2)*dA )/ sumdA  )
 			ELSE
-			   PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
-			   PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
-			   PRINT *, 'Exiting ...'
-			   stop
+                           IF (par_rank.EQ.0) THEN
+                              PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
+                              PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
+                              PRINT *, 'Exiting ...'
+                           END IF
+			   CALL parallel_finalize; STOP
 			END IF
 			IF(scl(ie) .le. floor) scl(ie)=1.0_pr !Shouldn't this just set it to floor????
 		 END IF
@@ -991,6 +1007,7 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   USE precision
   USE sizes
   USE pde
+  USE parallel
   IMPLICIT NONE
   LOGICAL , INTENT(INOUT) :: use_default
   REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -1013,6 +1030,7 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
      cfl(2) = (ABS(u(i,3)/u(i,1))+1.0_pr) * dt/h_arr(2,i)
      cfl_out = MAX (cfl_out, MAXVAL(cfl))
   END DO
+  CALL parallel_global_sum( REALMAXVAL=cfl_out )
 
 END SUBROUTINE user_cal_cfl
 
@@ -1076,6 +1094,16 @@ END SUBROUTINE  user_sgs_force
     !       ( u(:,4)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
 
   END FUNCTION user_sound_speed
+
+  SUBROUTINE  user_pre_process
+    IMPLICIT NONE
+     
+  END SUBROUTINE user_pre_process
+
+  SUBROUTINE  user_post_process
+    IMPLICIT NONE
+    
+  END SUBROUTINE user_post_process
 
 
 END MODULE user_case

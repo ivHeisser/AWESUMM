@@ -11,7 +11,8 @@ PROGRAM result_file_comparator
   INTEGER :: i, v1, v2, nn, n_var_total
   REAL(pr) :: L1_eps
   INTEGER :: verb_level, &                             ! report verbose level
-       npairs                                          ! number of variable pairs
+       npairs, &                                       ! number of variable pairs
+       verb_io                                         ! I/O verb level
   LOGICAL :: COMPARE_LOCATIONS, &                      ! do compare grid points
        COMPARE_ALL_VARS                                ! do compare all variable pairs
   INTEGER :: pair(1:2,1:MAX_PAIRS)                     ! variable pairs
@@ -19,10 +20,10 @@ PROGRAM result_file_comparator
 
   ! read command line parameters
   CALL read_file_type (fn1, fn2, of1, &
-       COMPARE_LOCATIONS, COMPARE_ALL_VARS, verb_level, L1_eps, pair, npairs)
+       COMPARE_LOCATIONS, COMPARE_ALL_VARS, verb_level, L1_eps, pair, npairs, verb_io )
   
   ! read files, open report file, allocate all variables
-  CALL read_var ( TRIM(fn1),TRIM(fn2),TRIM(of1), verb_level, n_var_total )
+  CALL read_var ( TRIM(fn1),TRIM(fn2),TRIM(of1), verb_level, n_var_total, verb_io )
   
   
   ! if required, compare grids
