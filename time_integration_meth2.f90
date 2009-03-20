@@ -107,6 +107,7 @@ CONTAINS
     USE pde
     USE user_case
     USE util_mod
+    USE parallel
     IMPLICIT NONE
 
     INTEGER,                          INTENT (IN)    :: nwlt_in,  it_local, itype
@@ -140,6 +141,7 @@ CONTAINS
     DO idim = 1, dim
        IF (imv(idim)==1.AND.it_local>10) THEN
           force = SUM(penal*dA*(u(:,n0+idim-1)+Umn(idim)-Uo(idim)))
+          CALL parallel_global_sum( REAL=force )
           Uo_rhs(idim,p0) = (-bb*Uo(idim) - k*Xo(idim) + force)/m
        ELSE
           Uo_rhs(idim,p0) = 0.0_pr
@@ -549,6 +551,7 @@ CONTAINS
 
   FUNCTION Integrate (f, nwlt)
     USE precision
+    USE parallel
     IMPLICIT NONE
 
     INTEGER ,    INTENT (IN)    :: nwlt
@@ -560,13 +563,15 @@ CONTAINS
        PRINT *, 'Routine Integrate must be updated for db_lines. exiting...'
        stop
     END IF
-
-
+    
+    
     !--Forward wavelet transform
     CALL c_wlt_trns (f, 1, 1, 1, HIGH_ORDER, WLT_TRNS_FWD)
-
+    
     !--Calculate integral by summing wavelet coefficients and normalizing
     Integrate = SUM(f) * PRODUCT(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/PRODUCT(mxyz(1:dim))
+    CALL parallel_global_sum( REAL=Integrate )
+    
   END FUNCTION Integrate
 
 

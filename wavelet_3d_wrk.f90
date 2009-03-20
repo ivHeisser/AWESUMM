@@ -444,20 +444,27 @@ CONTAINS
                i, MINVAL(u(:,i)),MAXVAL(u(:,i)) !debug 
        END DO
     END IF
-
+    IF( debug_c_diff_fast>=3) THEN
+       DO i=1,nlocal
+          WRITE (*,'("iwlt=",I3,", u=",G20.12,", du=",2G20.12)') i,u(i,1), du(1,i,:)
+       END DO
+       PAUSE 'before wlt_diff_DB'
+    END IF
+    
+    
     DO i = mn_var, mx_var
        CALL c_diff_fast_wrk(i, u, du , d2u, j_in, nlocal, ie, meth, id)
     END DO
-
+    
+    
     IF( debug_c_diff_fast>=1) THEN
        PRINT *,'c_diff_fast()' !debug
        DO i = 1,mx_var-mn_var+1
           DO idim = 1,dim
              WRITE(*,'( "minmax du(",i2.2,":,",i2.2,") ", 2(G20.12,1X) )') &
-                     i,idim,MINVAL(du(i,:,idim)),MAXVAL(du(i,:,idim)) !debug 
+                  i,idim,MINVAL(du(i,:,idim)),MAXVAL(du(i,:,idim)) !debug 
           ENDDO
        END DO
-
        IF(MOD(id,10) == 1 ) THEN ! du2 was calculated, so print it out also
           DO i = 1,mx_var-mn_var+1
              DO idim = 1,dim
@@ -465,10 +472,15 @@ CONTAINS
                      i,idim,MINVAL(d2u(i,:,idim)),MAXVAL(d2u(i,:,idim)) !debug 
              ENDDO
           END DO
-
        END IF
-       !PAUSE 'in c_diff_fast'
     END IF
+    IF( debug_c_diff_fast>=3) THEN
+       DO i=1,nlocal
+          WRITE (*,'("iwlt=",I3,", u=",G20.12,", du=",2G20.12)') i,u(i,1), du(1,i,:)
+       END DO
+       PAUSE 'after wlt_diff_DB'
+    END IF
+
 
   END SUBROUTINE c_diff_fast
 
@@ -1645,9 +1657,10 @@ CONTAINS
     INTEGER, DIMENSION(1:3), INTENT (IN) :: nxyz_out
     LOGICAL, DIMENSION (0:nxyz_out(1),0:nxyz_out(2),0:jd*nxyz_out(3)), INTENT (INOUT) :: i_mask
     INTEGER :: lx, ly, lz, &
-         num1,    &          ! total number of points tested
+          num1,    &          ! total number of points tested
          num2,    &          ! all points j <= j_zone
          num1p               ! ajacent points set
+    LOGICAL :: check
 
     num1 = 0
     num2 = 0
@@ -1680,8 +1693,20 @@ CONTAINS
     DO lz = 0, nxyz_out(3) - prd(3), 2**(j_out-j_zone)
        DO ly = 0, nxyz_out(2) - prd(2), 2**(j_out-j_zone)
           DO lx = 0, nxyz_out(1) - prd(1), 2**(j_out-j_zone)
-             i_mask(lx,ly,lz) = .TRUE.
-             num2 = num2 + 1
+             IF( dim==3) THEN
+                check = &
+                     (xyzzone(1,1)<=xx(lx,1).AND.xx(lx,1)<=xyzzone(2,1).AND.&
+                     xyzzone(1,2)<=xx(ly,2).AND.xx(ly,2)<=xyzzone(2,2).AND.&
+                     xyzzone(1,3)<=xx(lz,3).AND.xx(lz,3)<=xyzzone(2,3))
+             ELSE
+                check = &
+                     (xyzzone(1,1)<=xx(lx,1).AND.xx(lx,1)<=xyzzone(2,1).AND.&
+                     xyzzone(1,2)<=xx(ly,2).AND.xx(ly,2)<=xyzzone(2,2))
+             END IF
+             IF(.NOT.check) THEN
+               i_mask(lx,ly,lz) = .TRUE.
+               num2 = num2 + 1
+             END IF
           END DO
        END DO
     END DO
@@ -2481,8 +2506,10 @@ CONTAINS
                    ELSE IF  (ix_l+ix_h < 0  .AND. ix_h > 0) THEN    ! the right boundary
                       !swapping the backward_bias <-> forward_bias 
                       ix_l = MIN(MAX(ix_l,-ix_h-nd_assym(meth),-ih),ix_h-1)           
-                      ix_l = ix_l+backward_bias(meth) !swapping the rigth boundary only
-                      ix_h = ix_h-forward_bias(meth)
+!OLD                      ix_l = ix_l+backward_bias(meth) !swapping the rigth boundary only
+!OLD                      ix_h = ix_h-forward_bias(meth)
+                      ix_l = ix_l+forward_bias(meth) !swapping the rigth boundary only
+                      ix_h = ix_h-backward_bias(meth)
                    ELSE IF  (ix_l+ix_h < 0 .AND. ix_h == 0) THEN                         ! right on the right boundary
                       ix_l = MIN(MAX(ix_l,-nd_assym_bnd(meth),-ih),ix_h-1)
                    ELSE IF  (ix_l+ix_h > 0 .AND. ix_l < 0 ) THEN !  the left boundary
@@ -2974,8 +3001,10 @@ CONTAINS
                 ELSE IF  (ix_l+ix_h < 0  .AND. ix_h > 0) THEN    ! the right boundary
                    !swapping the backward_bias <-> forward_bias 
                    ix_l = MIN(MAX(ix_l,-ix_h-nd_assym(meth),-ix/2**(j_lev-j)),ix_h-1)
-                   ix_l = ix_l+backward_bias(meth) 
-                   ix_h = ix_h-forward_bias(meth) 
+!OLD                   ix_l = ix_l+backward_bias(meth) 
+!OLD                   ix_h = ix_h-forward_bias(meth) 
+                   ix_l = ix_l+forward_bias(meth) 
+                   ix_h = ix_h-backward_bias(meth) 
                 ELSE IF  (ix_l+ix_h < 0 .AND. ix_h == 0) THEN                         ! right on the right boundary
                    ix_l = MIN(MAX(ix_l,-nd_assym_bnd(meth),-ix/2**(j_lev-j)),ix_h-1)
                 ELSE IF  (ix_l+ix_h > 0 .AND. ix_l < 0) THEN    !  the left boundary
@@ -4277,6 +4306,7 @@ CONTAINS
           END IF
        END DO
     END IF
+	nwlt_global = nwlt
     DEALLOCATE(face_assigned)
     ! update the lv_bnd(2:3, , ) 
     ! The 2:3 indices are for mappign the bnd points to the end of a lower level 
@@ -4394,6 +4424,7 @@ CONTAINS
     USE pde
     USE sizes
     USE field
+    USE debug_vars
     IMPLICIT NONE
     INTEGER , INTENT (IN)     :: j_mn, j_mx
     LOGICAL , INTENT (INOUT) :: new_grid
@@ -4411,7 +4442,11 @@ CONTAINS
     !***********************************************************
     !* Start grid adaptation criteria
     !***********************************************************
-
+    
+    
+    CALL timer_start(8)
+    
+    
     IF ( BTEST(debug_level,2) ) THEN
        PRINT *, ' '
        PRINT *, 'ADAPT_GRID: j_lev=',j_lev,'j_lev_a=',j_lev_a,'j_lev_old=',j_lev_old
@@ -4518,7 +4553,7 @@ CONTAINS
     !* Special Grid adaptation criteria within zone
     !***********************************************************
     
-    CALL zone_wlt (i_c,  nxyz_a, j_lev_a, j_mn)
+    CALL zone_wlt (i_c,  nxyz_a, j_lev_a, j_zn)
     
     IF ( BTEST(debug_level,2) ) THEN
        WRITE (*,'(" ")')
@@ -4657,7 +4692,7 @@ CONTAINS
     IF( BTEST(debug_level,2) ) THEN
        PRINT *, 'before transform: j_lev=',j_lev,'j_lev_a=',j_lev_a,'mask', mask
        DO ie=1,n_var
-          WRITE (*,'("MAXVAL(ABS(u_in(:,",I2,")))=",E17.10)') ie, MAXVAL(ABS(u_old(:,ie)))
+          WRITE (*,'("MINMAX(u_in(:,",I2,"))=",2E22.15)') ie, MINVAL(u_old(:,ie)), MAXVAL(u_old(:,ie))
        END DO
     END IF
     
@@ -4671,7 +4706,7 @@ CONTAINS
 !!$    END IF
 !!$    PAUSE
        DO ie=1,n_var
-          WRITE (*,'("MAXVAL(ABS(u_out(:,",I2,")))=",E17.10)') ie, MAXVAL(ABS(u(:,ie)))
+          WRITE (*,'("MINMAX(u_out(:,",I2,"))=",2E22.15)') ie, MINVAL(u(:,ie)), MAXVAL(u(:,ie))
        END DO
     END IF
     
@@ -4692,10 +4727,15 @@ CONTAINS
        WRITE (*,'(" ")')
     END IF
     
-    IF( BTEST(debug_level,0) ) &            ! set used in main global variable nwlt_p_ghost:
-         nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
+    ! parallel artifact
+    nwlt_global = nwlt
 
-         nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
+    
+    nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
+    
+    
+    CALL timer_stop(8)
+    
     
   END SUBROUTINE adapt_grid
 
@@ -4729,7 +4769,6 @@ CONTAINS
     IF (PRESENT(SECOND_CALL)) is_second_call = SECOND_CALL
     ! store .inp values and set current to .res
     IF (IC_from_restart_file) THEN
-       PRINT *,'N_PRDCT,N_UPDT=',n_prdct,n_updt
        PRINT *,'is_second_call = ',is_second_call
        n_prdct_inp = n_prdct
        n_updt_inp = n_updt
@@ -4738,12 +4777,8 @@ CONTAINS
        ! redefine initialized before values (set it as a function)
        maxval_n_updt = maxval(n_updt)
        maxval_n_prdct = maxval(n_prdct)
-       DO trnsf_type = 0, n_trnsf_type !0 - regular, 1 - inernal
-          n_assym_prdct(:,trnsf_type)     = MAX(0*n_prdct,n_prdct)!0 !  N_assym_prdct for regualr wavelet transform       %
-          n_assym_prdct_bnd(:,trnsf_type) = MAX(0*n_prdct,n_prdct)!1 !  N_assym_prdct_bnd for regualr wavelet transform   % 
-          n_assym_updt(:,trnsf_type)      = 0!MAX(0*n_updt, n_updt)!0 !  N_assym_updt for regualr wavelet transform        %
-          n_assym_updt_bnd(:,trnsf_type)  = 0!MAX(0*n_updt, n_updt)!1 !  N_assym_updt_bnd for regualr wavelet transform    %
-       END DO
+       ! set n_assym_prdct/prdct_bnd/updt/updt_bnd
+       CALL set_max_assymetry
     END IF
     
     flag = 0
@@ -4879,7 +4914,7 @@ CONTAINS
           IF( BTEST(debug_level,2) ) THEN
              PRINT *, 'before transform: j_lev=',j_lev,'j_lev_a=',j_lev_a,'mask', mask
              DO ie=1,n_var
-                WRITE (*,'("MAXVAL(ABS(u_in(:,",I2,")))=",E22.15)') ie, MAXVAL(ABS(u_old(:,ie)))
+                WRITE (*,'("MINMAX(u_in(:,",I2,"))=",2E22.15)') ie, MINVAL(u_old(:,ie)), MAXVAL(u_old(:,ie))
              END DO
           END IF
           
@@ -4893,8 +4928,7 @@ CONTAINS
 !!$    END IF
 !!$    PAUSE
              DO ie=1,n_var
-                WRITE (*,'("MAXVAL(ABS(u_out(:,",I2,")))=",E22.15)') ie, MAXVAL(ABS(u(:,ie)))
-                WRITE (*,'("MINVAL(ABS(u_out(:,",I2,")))=",E22.15)') ie, MINVAL(ABS(u(:,ie)))
+                WRITE (*,'("MINMAX(u_out(:,",I2,"))=",2E22.15)') ie, MINVAL(u(:,ie)), MAXVAL(u(:,ie))
              END DO
           END IF
 
@@ -4932,8 +4966,7 @@ CONTAINS
        WRITE (*,'(" ")')
     END IF
     
-    IF( BTEST(debug_level,0) ) &            ! set used in main global variable nwlt_p_ghost:
-         nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
+    nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
     
   END SUBROUTINE init_DB
 

@@ -622,7 +622,7 @@ CONTAINS
 !!$
 !!$  ! make sure that any log files exist, and if not create them.
 !!$  !filename2 = TRIM(filename)//'.turb.stats'
-!!$  CALL open_file(TRIM(filename)//'.turb.stats', it, 13, 1, .TRUE., .TRUE.)
+!!$  CALL open_file(TRIM(filename)//'.turb.stats', it, 13, .TRUE., .TRUE.)
 !!$
 !!$  IF( start ) WRITE(13,'("% time iteration tke total_dissipation ")')
 !!$
@@ -1178,6 +1178,7 @@ CONTAINS
     total_sgs_diss = SUM( dA* smod2 ) 
     CALL parallel_global_sum( REAL=total_sgs_diss )
 
+
     IF( do_const_diss .AND. model_rescale) THEN
        CALL const_SGS_dissipation (rescale_tau_ij, eps_scale)
        WRITE(*,'(A)') 'Rescaling nu_t & tau_ij'
@@ -1196,6 +1197,12 @@ CONTAINS
        WRITE(*,'(A, e15.5 )') '% SGS diss (new)           :', &
             total_sgs_diss/(total_resolved_diss+total_sgs_diss)
      END IF
+
+    IF(.FALSE.) THEN !this part of the code calculates the low-pass contribution of SGS dissipation
+       L = tau_ij
+       CALL LP_sgs_dissipation(tmp1, L, S_ij, Smod2, nlocal, MAX(1,j_mx-4))
+       WRITE(*,'("SGS_DISS_total=",E12.5," LP_SGS_DISS_total=",E12.5)') total_sgs_diss, tmp1
+    END IF
 
   END SUBROUTINE sgs_GDM_model
 
@@ -2202,6 +2209,13 @@ CONTAINS
        u_in(:,n_var_k) = rescale_tau_ij**2 * u_in(:,n_var_k)
      END IF
 
+    IF(.FALSE.) THEN !this part of the code calculates the low-pass contribution of SGS dissipation
+       L = tau_ij
+       S2 = S
+       CALL LP_sgs_dissipation(tmp1, L, S2, Smod2, nlocal, MAX(1,j_mx-4))
+       WRITE(*,'("SGS_DISS_total=",E12.5," LP_SGS_DISS_total=",E12.5)') total_sgs_diss, tmp1
+    END IF
+
     !     
     ! Set RHS forcing for evolution of model scalar k based on current values
     ! modelling sgs energy dissipation, clipping ON/OFF?
@@ -2220,8 +2234,30 @@ CONTAINS
 
   END SUBROUTINE sgs_Kbased_model
 
+  SUBROUTINE LP_sgs_dissipation(total_lowpass_sgs_diss, tau_ij, S, Smod, nlocal, j_lowpass) 
+    USE util_vars        ! dA
+    USE parallel
+    IMPLICIT NONE
+    INTEGER,   INTENT (IN) :: nlocal, j_lowpass
+    REAL (pr), INTENT (INOUT) :: total_lowpass_sgs_diss
+    REAL (pr), DIMENSION (1:nlocal,6), INTENT(INOUT) :: S, tau_ij 
+    REAL (pr), DIMENSION (1:nlocal), INTENT(INOUT) :: Smod
+    REAL (pr) :: tmp
 
-
+    CALL wlt_lowpass_filt(S,6,MAX(1,j_lowpass))
+    CALL wlt_lowpass_filt(tau_ij,6,MAX(1,j_lowpass))
+    !
+    ! find SGS dissipation: -tauij Sij and store in smod(:)
+    ! 
+    Smod(:) =      tau_ij(:,1)*S(:,1) + tau_ij(:,2)*S(:,2) + tau_ij(:,3)*S(:,3) + &
+         2.0_pr *( tau_ij(:,4)*S(:,4) + tau_ij(:,5)*S(:,5) + tau_ij(:,6)*S(:,6))
+    
+    ! calculate total SGS diss
+    tmp = SUM( dA*Smod ) 
+    CALL parallel_global_sum( REAL=tmp )
+	total_lowpass_sgs_diss = tmp
+    
+  END SUBROUTINE LP_sgs_dissipation
   !****************************************************************************************
   !*    SGS Dynamic Structure k-based model (DSM)  with artificial diffusion for Ksgs     *
   !****************************************************************************************

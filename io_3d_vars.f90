@@ -25,9 +25,22 @@ MODULE io_3D_vars
   CHARACTER(LEN=6) ,PARAMETER :: FILE_NUM_FMT = '(i4.4)'  ! format for making file number (some_case.XXXX.res)
   INTEGER   ,PARAMETER :: FILE_NUM_LEN = 4       ! number of digits in saves file #, (MATCH FMT above!)
   
-  INTEGER, PARAMETER :: UNIT_USER_STATS = 11        ! ..._user_stats file
-  INTEGER, PARAMETER :: UNIT_LOG  = 12        ! ..._log file
+  !                                                 ! file units and names:
+  INTEGER, PARAMETER :: UNIT_USER_STATS = 11        ! ..._user_stats
+  INTEGER, PARAMETER :: UNIT_LOG  = 12              ! ..._log
   CHARACTER (LEN=FLEN) :: file_name_user_stats
   CHARACTER (LEN=FLEN) :: file_name_log
+
+
+  ! miscelaneous shared variables, like filenames
+  PUBLIC
+  CHARACTER (LEN=FLEN)  ::  file_gen, &  ! base of most of the output files, .inp parameter
+       file_cwlt, &                      ! base of .res filename as defined in io_3d.f90
+       file_name, &
+       file_geom
+
+  CHARACTER (LEN=4)   ::  it_string !string version of current iteration
+  LOGICAL :: datafile_formatted ! set formated vs unformattred writes.
+  INTEGER ,PARAMETER :: hdr_buf_len = 1024 !length of ascii solution file header
 
 END MODULE io_3D_vars 

@@ -6,20 +6,18 @@
 --------------------Configuration: wlt_tree_c - Win32 Debug--------------------
 </h3>
 <h3>Command Lines</h3>
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPC7.tmp" with contents
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1B2.tmp" with contents
 [
 /browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\WorkCases\Oleg\shallow_water_2D_Shanon\shallow_water_2D.f90"
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\io_3d.f90"
 ]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPC8.tmp" with contents
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1B3.tmp" with contents
 [
 /browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
 "C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\default_util.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\time_int_cn.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\time_int_krylov_3d.f90"
 "C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wlt_3d_main.f90"
 ]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPC9.tmp" with contents
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1B4.tmp" with contents
 [
 netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x1dcd6500 /subsystem:console /incremental:no /pdb:"Debug/wlt_tree_c.pdb" /debug /machine:I386 /out:"Debug/wlt_tree_c.exe" /libpath:".." 
 .\Debug\additional_nodes.obj
@@ -41,6 +39,8 @@ netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.
 .\Debug\dtrsm.obj
 .\Debug\elliptic_solve_3d.obj
 .\Debug\elliptic_solve_3d_vars.obj
+.\Debug\external_flow.obj
+.\Debug\external_flow.PARAMS.obj
 .\Debug\fft.obj
 .\Debug\fft.interface.temperton.obj
 .\Debug\fft_util.obj
@@ -76,21 +76,17 @@ netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.
 .\Debug\wlt_3d_main_vars.obj
 .\Debug\zgetrf.obj
 .\Debug\zgetri.obj
-.\Debug\shallow_water_2D.PARAMS.obj
-.\Debug\shallow_water_2D.obj
 ]
-Creating command line "link.exe @C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPC9.tmp"
+Creating command line "link.exe @C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1B4.tmp"
 <h3>Output Window</h3>
 Compiling Fortran...
-shallow_water_2D.i90
+io_3d.i90
 Compiling Fortran...
 default_util.i90
-time_int_cn.i90
-time_int_krylov_3d.i90
 wlt_3d_main.i90
 Linking...
 LINK : warning LNK4075: ignoring /EDITANDCONTINUE due to /INCREMENTAL:NO specification
-Debug/wlt_tree_c.exe : warning LNK4084: total image size 680448000 exceeds max (268435456); image may not run
+Debug/wlt_tree_c.exe : warning LNK4084: total image size 680509440 exceeds max (268435456); image may not run
 
 
 

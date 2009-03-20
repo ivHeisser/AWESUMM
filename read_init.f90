@@ -23,6 +23,7 @@ SUBROUTINE read_initial_data( u, nlocal , ieq,  &
   USE util_mod
   USE debug_vars
   USE sizes
+  USE parallel
   IMPLICIT NONE
   INTEGER, INTENT (IN) :: nlocal, ieq,file_fmt, j_init
   INTEGER  , SAVE :: nxyz_init(3)
@@ -247,6 +248,7 @@ PRINT *,'nxyz_init ' , nxyz_init
   
   DO i=1,dim
      sumUU(i) = SUM( u(1:nlocal,i)**2)
+     CALL parallel_global_sum( REAL=sumUU(i) )
   END DO
   WRITE(*,'(" l2(old) u ", 3(es15.8,1x))' )  SQRT(sumUU(1)),&
       SQRT(sumUU(2)),&

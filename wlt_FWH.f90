@@ -5,7 +5,7 @@ MODULE wlt_FWH
   USE wlt_trns_mod
   USE util_vars
   USE additional_nodes
-  USE misc_vars
+  USE io_3D_vars
 
   REAL (pr) :: gamma !this variable is used by user_case module
 

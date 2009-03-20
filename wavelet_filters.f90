@@ -254,7 +254,7 @@ CONTAINS
   SUBROUTINE tree_allocate_level( j, num, opt_flag )
     ! allocate level of the tree
     INTEGER, INTENT(IN) :: j, &         ! level to allocate
-         num                            ! number of nodes in index_DB at that level
+         num                            ! number of nodes in indx_DB at that level
     LOGICAL, INTENT(IN) :: opt_flag     ! .TRUE. for j .NE. j_mn
     TYPE(group_of_nodes_of_one_level), POINTER :: tree_
     INTEGER :: old_total_arr_len, requested
@@ -471,7 +471,7 @@ CONTAINS
     !===================================================
     CALL tree_allocate( j_mn, j_lev, Nwlt_lev(j_lev,1) )  ! initial tree allocation
     
-    ! build AMR tree from index_DB
+    ! build AMR tree from indx_DB
     ! allocate space for j_mn (regular grid)
     lnwlt(j_mn) = PRODUCT(mxyz(1:dim)*2**(j_mn-1)+ONE(1:dim)-prd(1:dim))
     CALL tree_allocate_level( j_mn, lnwlt(j_mn), OPTIMIZE_NO ) ! allocate space for j_mn level
@@ -630,7 +630,7 @@ CONTAINS
        CALL get_xx_index( x(1:dim,point_number), i_index_jl )
        ! adjust integer coordinates to be \in \[0,nxyz\)
        DO idim=1,dim
-          i_index_jl(idim) = MIN(i_index_jl(idim),nxyz(idim)-1) ! index at j_lev <--> nxyz
+          i_index_jl(idim) = MAX(0,MIN(i_index_jl(idim),nxyz(idim)-1)) ! index at j_lev <--> nxyz
        END DO
        IF (V2) PRINT *, 'x=',x(1:dim,point_number),'ix_jl=',i_index_jl(1:dim)    ! 1..nxyz
        ! set box at j_mn level
@@ -1192,5 +1192,36 @@ CONTAINS
     ixyz = 0
 
   END SUBROUTINE local_lowpass_filt
+
+
+  ! wavelet low-pass filter: all wavelet coefficients at levels j>j_lowpass are set to zero
+  SUBROUTINE wlt_lowpass_filt(u,ie,j_lowpass)
+    USE wlt_trns_vars      ! indx_DB
+    IMPLICIT NONE
+    INTEGER,    INTENT (IN) :: ie, j_lowpass
+    REAL (pr), DIMENSION (1:nwlt,1:ie) , INTENT (INOUT) :: u
+
+    INTEGER :: j, j_df, wlt_type, face_type, k
+
+    PRINT *,'global_lowpass_filt(), nwlt = ',  nwlt
+    PRINT *,'global_lowpass_filt(), ie = ',  ie
+
+    CALL c_wlt_trns (u, ie, 1, ie, HIGH_ORDER, WLT_TRNS_FWD)
+
+    DO j = j_lowpass+1, j_lev
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_lev
+                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   u(indx_DB(j_df,wlt_type,face_type,j)%p(k)%i,1:ie) = 0.0_pr
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
+
+    CALL c_wlt_trns (u,  ie, 1, ie, HIGH_ORDER, WLT_TRNS_INV)
+
+  END SUBROUTINE wlt_lowpass_filt
 
 END MODULE wavelet_filters_mod

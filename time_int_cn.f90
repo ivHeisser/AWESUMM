@@ -1,6 +1,5 @@
 MODULE time_int_cn_mod
   USE debug_vars
-  USE misc_vars
   USE wlt_trns_mod
   USE vector_util_mod
   USE elliptic_mod
@@ -70,9 +69,12 @@ CONTAINS
     err = 1e10_pr
     k = 1
     ! May need to do this for restart?? DG   IF (t-t_begin>=t_adapt .AND. .NOT. first_loop_after_restart ) THEN !--Adaptive time step
+    
     ! (though all global, synchronize in case of inexact comparison)
     tmpl = (t-t_begin>=t_adapt  )
-    CALL parallel_global_sum( LOGICALOR=tmpl )
+    !CALL parallel_global_sum( LOGICALOR=tmpl )
+    !it was scl_global related bug; no synchronization is required
+
     IF ( tmpl ) THEN !--Adaptive time step
        
        IF (par_rank.EQ.0) PRINT *,'------------------------------Adaptive time step ----------------------------'
@@ -121,12 +123,20 @@ CONTAINS
              
              DO ierr =1,n_integrated
                 err4(ierr) = MAX(SUM(dA)*scl_global(ierr)**2,SUM(u_small_2(:,ierr)**2.0_pr*dA))
-                err3(ierr) = &
-                     SQRT(SUM( (u_big(:,ierr)-u_small_2(:,ierr))**2*dA)/MAX(SUM(dA)*scl_global(ierr)**2,SUM(u_small_2(:,ierr)**2*dA))) !--L2 error 
+!!$                err3(ierr) = &
+!!$                     SQRT(SUM( (u_big(:,ierr)-u_small_2(:,ierr))**2*dA)/MAX(SUM(dA)*scl_global(ierr)**2,SUM(u_small_2(:,ierr)**2*dA))) !--L2 error 
+                tmp1 = SUM( (u_big(:,ierr)-u_small_2(:,ierr))**2*dA )
+                tmp2 = SUM(u_small_2(:,ierr)**2*dA)
+                tmp3 = SUM(dA)
+                CALL parallel_global_sum( REAL=tmp1 )
+                CALL parallel_global_sum( REAL=tmp2 )
+                CALL parallel_global_sum( REAL=tmp3 )
+                
+                err3(ierr) = SQRT( tmp1 / MAX(tmp3*scl_global(ierr)**2,tmp2) ) !--L2 error 
+                
                 IF (par_rank.EQ.0) PRINT *,'Relative error ', ierr ,  err3(ierr),  err4(ierr)
              END DO
              err = MAXVAL( err3 )
-             CALL parallel_global_sum( REAL=err )
              IF (par_rank.EQ.0) PRINT *,'Using Relative Error '
           END IF
 
@@ -371,9 +381,6 @@ CONTAINS
 
     !--Set operator on boundaries
     IF(MINVAL(ABS(prd)) == 0) CALL user_algebraic_BC_diag (Lcn_diag, nlocal, ne_local, jlev, meth)
-
-   PRINT *, 'MINMAX DIAG:', MINVAL(ABS(Lcn_diag)), MAXVAL(ABS(Lcn_diag))
-   PRINT *, ' ' 
 
 
   END FUNCTION Lcn_diag

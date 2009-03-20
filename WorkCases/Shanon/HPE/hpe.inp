@@ -25,15 +25,15 @@ dtwrite 	 = 1.00e-01				#  dtwrite
 #coord_max  =  0.0,  0.8,  0.0 	#  XMAX, YMAX, ZMAX, etc
 
 ###2D
-coord_min  =  0.0,  -1.2,  0.0		#  XMIN, YMIN, ZMIN, etc
-coord_max  =  1.0,  0.0,  1.0 	#  XMAX, YMAX, ZMAX, etc
+coord_min  =  0.00,  -1.2,  0.0		#  XMIN, YMIN, ZMIN, etc
+coord_max  =  1.00,  0.0,  1.0 	#  XMAX, YMAX, ZMAX, etc
 
 # ZONE parameters: outsied of th ezone the mesh is uniform at level J_FILT
 #coord_zone_min = -1.5, -1.5, -1.5  # XMINzone, etc
 #coord_zone_max =  1.5 , 1.5 , 1.5  # XMAXzone, etc
 
 
-M_vector   = 6, 6, 6	  				#  Mx, My, Mz 
+M_vector   = 6, 5, 5	  				#  Mx, My, Mz 
 j_mn_init  = 3            			#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 6                  #  force j_lev == j_lev_init when initializing
 J_MN 	   = 3         					#  J_MN

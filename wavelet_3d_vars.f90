@@ -26,7 +26,7 @@
 ! ibc - denotes wheter boundary algebraic or evolution type (not in use curently)
 ! xyzlimits(2,3)  - x,y,z domain min-max limits
 ! xyzzone(2,3)  - x, y, z, min-max limits where grid refinement is allowed, 
-!                 outside of this zone the gird is uniform set to j_mn level.
+!                 outside of this zone the gird is uniform set to j_zn level.
 ! j_mx maxe wavelet level
 ! j_mn min wavelet level
 ! j_init min wavelet level during reading any initial data and intial grid adaptation
@@ -38,7 +38,7 @@ MODULE wlt_vars
 !$  USE OMP_LIB
   PUBLIC
   INTEGER :: n_diff
-  INTEGER :: j_lev, j_full, j_mn, j_mx, j_tree_root !, j_full_inside
+  INTEGER :: j_lev, j_full, j_mn, j_mx, j_zn, j_tree_root !, j_full_inside
   INTEGER :: j_mn_init  ! serves as j_mn during grid adaptation for initial conditions
   INTEGER :: j_mn_evol  ! serves as j_mn during time evolution 
   INTEGER :: j_lev_init ! initial level of resolution to start grid adaptation during IC 
@@ -102,4 +102,37 @@ MODULE wlt_vars
   INTEGER, DIMENSION (:), ALLOCATABLE :: lv_intrnl
   INTEGER, DIMENSION (:,:,:), ALLOCATABLE :: lv_bnd
 
+
+CONTAINS
+  !--------------------------------------------------------------------------------------------
+  ! Predefine maximum assymetry allowed
+  ! Used in (1) IC_file reading, (2) in init_DB while transforming to a different n_updt
+  SUBROUTINE set_max_assymetry
+    INTEGER :: trnsf_type, &
+         nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low, &
+         nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high 
+    
+    DO trnsf_type = 0, n_trnsf_type !0 - regular, 1 - inernal
+       n_assym_prdct(:,trnsf_type)     = MAX(2*n_prdct,n_prdct)!0 !  N_assym_prdct for regualr wavelet transform       %
+       n_assym_prdct_bnd(:,trnsf_type) = MAX(2*n_prdct,n_prdct)!1 !  N_assym_prdct_bnd for regualr wavelet transform   % 
+       n_assym_updt(:,trnsf_type)      = 0!MAX(0*n_updt, n_updt)!0 !  N_assym_updt for regualr wavelet transform        %
+       n_assym_updt_bnd(:,trnsf_type)  = 0!MAX(0*n_updt, n_updt)!1 !  N_assym_updt_bnd for regualr wavelet transform    %
+    END DO
+    
+    nd_assym_high        = n_diff+1!MAX(0,n_diff)!0 !  Nd_assym_high                                     %
+    nd_assym_bnd_high    = n_diff+1!MAX(1,n_diff)!1 !  Nd_assym_bnd_high                                 %
+    nd2_assym_high       = n_diff+2!MAX(0,n_diff) !  Nd2_assym_high                                    %
+    nd2_assym_bnd_high   = n_diff+2!MAX(2,n_diff) !  Nd2_assym_bnd_high                                %
+    nd_assym_low         = 0!2*n_diff +3 !  Nd_assym_low                                      %
+    nd_assym_bnd_low     = 1!2*n_diff +3 !  Nd_assym_bnd_low                                  %
+    nd2_assym_low        = 0!2*n_diff +3 !  Nd2_assym_low                                     %
+    nd2_assym_bnd_low    = 2!2*n_diff +3 !  Nd2_assym_bnd_low                                 %
+    
+    nd_assym =     (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
+    nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/) 
+    nd2_assym =    (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
+    nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/)
+    
+  END SUBROUTINE set_max_assymetry
+  
 END MODULE wlt_vars

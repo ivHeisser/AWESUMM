@@ -4,7 +4,7 @@
 # Calling arguments:
 # DB       - required - which database routines to use
 # CASE     - required - which case to link to
-# MP       - optional - define to use multiple processors: (one - default)
+# MP       - optional - define to use multiple processors
 # CASEMAKE - optional - define to include makefile.case_specific from CASE directiry
 #
 # Example call:
@@ -29,7 +29,6 @@ no_target:
 
 #
 # include machine specific settings based on WLT_COMPILE_HOSTNAME environment variable
-#
 ifndef WLT_COMPILE_HOSTNAME
 $(error Please define WLT_COMPILE_HOSTNAME)
 endif
@@ -75,6 +74,16 @@ MULTIPROC = 0
 # Get data structure type compiling from command line arg
 #
 
+# Mixed DB (Fortran, fixed sizes, line extractions)
+ifeq ($(DB),db_mix)
+CC_OBJ =tree1.cc.o interface.cc.o amr.cc.o
+DATA_STRUCT_SPECIFIC_WLT = db_mix.o wavelet_3d_mix.o $(CC_OBJ)
+DATA_STRUCT_SPECIFIC_WLT_VARS = db_mix_vars.o wavelet_3d_mix_vars.o
+DBEXTRAFLAG = -DTREE_VERSION=1
+#$(error db_mix is not ready yet)
+theDB:
+
+else
 # Tree DB (Fortran, variable size nodes)
 # TREE_VERSION=2 - allocatable arrays inside tree node
 # TREE_VERSION=3 - sizes are fixed in user_case_db module
@@ -84,7 +93,7 @@ DATA_STRUCT_SPECIFIC_WLT = db_tree.o wavelet_3d_tree.o
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o db_tree_f.o wavelet_3d_tree_vars.o
 DBEXTRAFLAG = -DTREE_VERSION=3
 theDB:
-	@echo 'DB is defined: ' $(DB)
+
 else
 # Tree DB (C++ quad tree with fixed size nodes)
 ifeq ($(DB),db_tree1)
@@ -93,20 +102,18 @@ DATA_STRUCT_SPECIFIC_WLT = db_tree.o wavelet_3d_tree.o $(CC_OBJ)
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o wavelet_3d_tree_vars.o
 DBEXTRAFLAG = -DTREE_VERSION=1
 theDB:
-	@echo 'DB is defined: ' $(DB)
+
 else
 # Tree DB (C++ variable size nodes)
 ifeq ($(DB),db_tree)
 CC_OBJ = tree.cc.o interface.cc.o amr.cc.o
 DATA_STRUCT_SPECIFIC_WLT = db_tree.o wavelet_3d_tree.o $(CC_OBJ)
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o wavelet_3d_tree_vars.o
-
 ifdef MP
 MULTIPROC=1
-else
 endif
 theDB:
-	@echo 'DB is defined: ' $(DB)
+
 else
 # Lines DB
 ifeq ($(DB),db_lines)
@@ -136,7 +143,8 @@ theDB:
 	@echo 'CASE  =  ' $(CASE)
 else
 theDB:
-	$(error 'DB is not correctly defined. DB types: db_tree, db_lines, db_wrk, etc ...')
+	$(error 'DB is not correctly defined. DB types: db_mix, db_tree, db_lines, db_wrk, etc ...')
+endif
 endif
 endif
 endif
@@ -182,9 +190,23 @@ endif
 EXEC = $(dir ${CASE})/wlt_3d_${EXECTYPE}_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 EXEC2 = $(dir ${CASE})/n2m_${EXECTYPE}_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 
-#ifeq "$(VERSION)" "PROFILE"
 
+# shared global variables
 SHARED_OBJ =    shared_modules.o wlt_3d_main_vars.o debug_vars.o
+
+
+# Zoltan library (domain decomposition)
+ifeq ($(SUPPORT_ZOLTAN),YES)
+ifeq ($(MULTIPROC),1)
+  DOMAIN_DECOMPOSITION += domain_decomposition.o domain_zoltan.o
+  CC_OBJ               += zoltan_partitioning.cc.o
+  CCFLAG += $(ZOLTANINC) $(MPIINC)
+endif
+else
+  DOMAIN_DECOMPOSITION += domain_decomposition.o domain_zoltan_empty.o
+  ZOLTANLIB=
+  ZOLTANINC=
+endif
 
 
 # Define list of all object files to be made
@@ -199,7 +221,7 @@ OBJ     =       ${SHARED_OBJ} \
 		$(VARS) $(FFT) \
 		fft/fft_util.o $(LOCALMATH) autoCAD_geometry.o additional_nodes.o \
 		wavelet_3d.o coord_mapping.o \
-		domain_decomposition.o parallel.o \
+		$(DOMAIN_DECOMPOSITION) parallel.o \
 		$(DATA_STRUCT_SPECIFIC_WLT) \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
 		sgs_incompressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
@@ -235,22 +257,21 @@ all: wlt_3d vis $(NMP_OUT) #inter convert spectrum spectrum_adaptive int
 wlt_3d: wlt_3d_  #$(NMP_OUT)
 
 wlt_3d_ : theDB theCase   ${SHARED_OBJ} $(READNETCDF) $(OBJ) $(WLT3D_OBJ) $(LAPACK_OBJ)
+	@echo '!!!                                        !!!'
 	@echo '!!! check stack size (ulimit -s unlimited) !!!'
-	$(LINK) $(LINKFLAGS)  $(OBJ) $(WLT3D_OBJ) $(OBJ_ARC_SPECIFIC) $(NETCDFLINK) $(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC) $(LINKLIB)
+	@echo '!!!                                        !!!'
+	$(LINK) $(LINKFLAGS)  $(OBJ) $(WLT3D_OBJ) $(OBJ_ARC_SPECIFIC) $(NETCDFLINK) $(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC) $(ZOLTANLIB) $(LINKLIB)
 
 n2m: theDB theCase ${SHARED_OBJ}  $(READNETCDF) $(OBJ) $(NMP_OBJ) $(LAPACK_OBJ)
-	$(LINK) $(LINKFLAGS)  $(OBJ) $(NMP_OBJ) $(OBJ_ARC_SPECIFIC) $(NETCDFLINK) $(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC2) $(LINKLIB)
+	$(LINK) $(LINKFLAGS)  $(OBJ) $(NMP_OBJ) $(OBJ_ARC_SPECIFIC) $(NETCDFLINK) $(LIB_LAPACK) $(LAPACK_OBJ) -o $(EXEC2) $(ZOLTANLIB) $(LINKLIB)
 
 nmp: n2m
 
 
 #
 # Get case we are compiling for from command line arg
-#
 theCase:
-ifdef CASE
-	@echo 'CASE is defined: ' $(CASE)
-else
+ifndef CASE
 	$(error 'ERROR: CASE is not defined. The correct syntax is: gmake CASE=casename')
 endif
 
@@ -318,6 +339,7 @@ clean:
 	(cd  fft/adaptive/ && gmake clean); \
 	(cd post_process && gmake clean); \
 	(cd TestCases && gmake clean); \
+	(cd Documentation/ && make clean); \
 	(find .   \(  -name '*.o' \)  -exec rm -f  {} \; ) ;
 
 distclean:
@@ -325,7 +347,12 @@ distclean:
 	(cd  fft/adaptive/ && gmake distclean); \
 	(cd post_process/ && gmake distclean); \
 	(cd TestCases && gmake distclean); \
+	(cd Documentation/ && make distclean); \
 	(find .   \(  -name '*.o' \)  -exec rm -f  {} \; ) ;
+
+doc: man
+man:
+	@(cd Documentation/ && make)
 
 tartest:
 	echo $(FTAR)

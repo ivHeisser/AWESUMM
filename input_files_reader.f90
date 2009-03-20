@@ -23,8 +23,8 @@ MODULE input_file_reader
   CHARACTER (LEN=*), PRIVATE, PARAMETER :: input_real_format = 'E14.7'         ! input formats; sometimes 'E' and 'I' work also,
   CHARACTER (LEN=*), PRIVATE, PARAMETER :: input_int_format = 'I8'             ! although some compilers don't like 'E'
 
-  INTEGER, PRIVATE, PARAMETER   :: MAX_NAME_LENGTH = 64                ! variable name
-  INTEGER, PRIVATE, PARAMETER   :: MAX_VALUE_LENGTH = 128              ! variable value(s)
+  INTEGER, PRIVATE, PARAMETER   :: MAX_NAME_LENGTH = 256               ! variable name
+  INTEGER, PRIVATE, PARAMETER   :: MAX_VALUE_LENGTH = 256              ! variable value(s)
   INTEGER, PRIVATE, PARAMETER   :: MAX_LINE_LENGTH = 256               ! input file line
   INTEGER, PRIVATE, PARAMETER   :: UNIT_NUMBER = 12345                 ! filename unit number
   CHARACTER (LEN=*), PRIVATE, PARAMETER :: char_set = &            ! allowed characters in var.names
@@ -39,7 +39,7 @@ MODULE input_file_reader
      TYPE (var), POINTER :: next
   END TYPE var
   TYPE (var), PRIVATE, TARGET, ALLOCATABLE :: hash_table (:)     ! the hash table
-  PRIVATE :: error, hash_calculate, put_into_table, &            ! some local functions
+  PRIVATE :: error_num, hash_calculate, put_into_table, &        ! some local functions
        locate, dot_add, initialize_hash_table, &                 ! ...
        to_upper                                                  ! ...
 CONTAINS
@@ -89,7 +89,7 @@ CONTAINS
     end if
 
     RETURN
-1   call error(3,name)
+1   call error_num(3,name)
   END SUBROUTINE input_real_vector
   !-----------------------------------------------------------------
   SUBROUTINE input_real (name_in, out_value, key, comment)
@@ -116,7 +116,7 @@ CONTAINS
     end if
 
     RETURN
-1   call error(3,name)
+1   call error_num(3,name)
   END SUBROUTINE input_real
   !-----------------------------------------------------------------
   SUBROUTINE dot_add (val,name_in)                            ! add decimal dot to the
@@ -189,7 +189,7 @@ CONTAINS
     end if
     
     RETURN
-1   call error(3,name)
+1   call error_num(3,name)
   END SUBROUTINE input_integer_vector
   !-----------------------------------------------------------------
   SUBROUTINE input_integer (name_in, out_value, key, comment)
@@ -215,7 +215,7 @@ CONTAINS
     end if
     
     RETURN
-1   call error(3,name)
+1   call error_num(3,name)
   END SUBROUTINE input_integer
   !-----------------------------------------------------------------
   SUBROUTINE input_logical (name_in, out_value, key, comment)
@@ -323,7 +323,7 @@ CONTAINS
     CHARACTER (LEN=*), INTENT(OUT) :: val           ! string for the values
     TYPE (var), POINTER :: p
     
-    if (.NOT.module_initialized) call error (1,'')    ! test initialization
+    if (.NOT.module_initialized) call error_num (1,'')    ! test initialization
     CALL to_upper (name_in, name)                     ! make upper case, if required
     
     p => hash_table (hash_calculate(name))                  ! find the entry
@@ -352,7 +352,7 @@ CONTAINS
     INTEGER :: pos
     TYPE (var), POINTER :: p, p1
     
-    if (.NOT.module_initialized) call error (1,'')
+    if (.NOT.module_initialized) call error_num (1,'')
     do pos=1,HASH_LENGTH                                    ! clean collisions for
        p => hash_table (pos)                                ! each table entry
        do while (ASSOCIATED(p % next))
@@ -401,7 +401,7 @@ CONTAINS
     
   END FUNCTION hash_calculate
   !-----------------------------------------------------------------
-  SUBROUTINE error (in, name)                                  ! some error handling
+  SUBROUTINE error_num (in, name)                                  ! some error handling
     integer, intent(in) :: in
     CHARACTER (LEN=*) :: name
 
@@ -417,7 +417,7 @@ CONTAINS
     end select
     STOP 1
 
-  END SUBROUTINE error
+  END SUBROUTINE error_num
   !-----------------------------------------------------------------
   SUBROUTINE start_reader (filename, VERB)
     CHARACTER (LEN=*), INTENT(IN) :: filename          ! filename to be read
@@ -498,7 +498,7 @@ CONTAINS
   SUBROUTINE initialize_hash_table
     INTEGER pos, alloc_stat
 
-    if (module_initialized) call error (2,'')       ! test initialization
+    if (module_initialized) call error_num (2,'')       ! test initialization
     module_initialized = .TRUE.
 
     ALLOCATE (hash_table(HASH_LENGTH),STAT=alloc_stat)        ! new[] hash table

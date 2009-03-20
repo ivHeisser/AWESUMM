@@ -3,6 +3,7 @@ AWCM (Adaptive Wavelet Collocation Method) code
 as well as some supplementary tools for
 post-processing and code development.
 
+
 First,
 	1) set enviroment variable WLT_COMPILE_HOSTNAME,
 	2) examine both machine specific settings file
