@@ -469,6 +469,18 @@ void DB_UPDATE_DB ()
 }
 
 
+
+/*----------------------------------------------------------------------
+  Write Nwlt_per_Tree array for the current processor:
+  Nwlt_per_Tree     - number of significant nodes per tree
+  number_of_trees   - number of trees
+  err               - zero if no errors
+  ----------------------------------------------------------------------*/
+void DB_SET_NWLT_PER_TREE (int *Nwlt_per_Tree, const int* const number_of_trees, int* err)
+{
+  *err = f->set_nwlt_per_tree (Nwlt_per_Tree, *number_of_trees);
+}
+
 /*----------------------------------------------------------------------
   Redistribute the nodes in type-level lists to make sure that all "significant"
   or "adjacent" are in one list (sig) and all "ghost" are in another (gho).
