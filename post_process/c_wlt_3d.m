@@ -23,6 +23,7 @@
 %
 function pl = c_wlt_3d(file,j_range,eps,bounds,fig_type,plot_type, ...
 		       obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0, spm)
+global RYB
 
 % 'it looks like we do not need it to be global'
 % global mrkcl mrksz                                % marker color, marker size
@@ -266,6 +267,10 @@ if( strcmp(fig_type , 'solution') )
   [u,x,y,z,nx,ny,nz,dim,time] ...
       =  inter3d(file,eps,bounds,plot_component,[j_min,j_max],station_num,spmarker);
   
+  if plot_component == 'U'
+      u = u + 1.0;
+  end
+  
   fprintf('time = %12.8f\n', time);     % 6/7/07 addition
   
   if ( dim == 2 )&((strcmp(plot_type,'isosurface'))|(strcmp(plot_type,'slice')))
@@ -318,6 +323,11 @@ if( strcmp(fig_type , 'solution') )
       l1=0.1;b1=0.1;w1=0.75;h1=0.75;
       ax1 = axes('position',[l1,b1,w1,h1]);
       surface(x,y,u(:,:,zslice));
+      if exist('RYB') & RYB
+          zmin=-max([abs(zmin),abs(zmax)]);
+          zmax=-zmin;
+          ryb_colormap
+      end
       shading interp;
       view(az,el);
       % for vorticity to look nice use :    vor_pal;

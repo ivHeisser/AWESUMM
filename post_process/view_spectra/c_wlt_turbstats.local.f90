@@ -10,7 +10,6 @@ PROGRAM wavelet_interpolation
   USE field
   USE turbulence_statistics
   USE io_3D
-  USE misc_vars
   USE io_3D_vars
   USE wlt_vars
   USE input_file_reader

@@ -50,7 +50,7 @@ MODULE code_aux
   
   INTEGER, PRIVATE, DIMENSION(-1:1) :: ij_adj, adj_type
   LOGICAL, PRIVATE :: new_grid
-  REAL(pr), PRIVATE ::  scl_fltwt, eps_run, eps_init, tend, cflmax, cflmin, dtwrite
+  REAL(pr), PRIVATE ::  scl_fltwt, eps_run, eps_init, cflmax, cflmin, dtwrite
   
   INTEGER, PRIVATE :: trnsf_type, &
        j_lev_old, eps_adapt_steps, j_filt, &
@@ -340,7 +340,8 @@ CONTAINS
     i_pm(0) = 1
     DO i=1,dim
        i_p(i) = i_p(i-1)*(1+nxyz(i))                     ! <--> j_lev
-       i_pm(i) = i_pm(i-1)*(1+mxyz(i)*2**(db_j_max-1))   ! <--> db_j_max
+!!$       i_pm(i) = i_pm(i-1)*(1+mxyz(i)*2**(db_j_max-1))   ! <--> db_j_max
+       i_pm(i) = i_pm(i-1)*(1+mxyz(i)*2**(j_mx-1))       ! <--> j_max
     END DO
     lev_stat(1:j_lev) = 0
     dom_stat(0:par_size-1) = 0
@@ -448,7 +449,7 @@ CONTAINS
        IF (var_add_mode.EQ.0) &
             f_in(1:n_var) = add_u(1:n_var,iwlt)
        
-       CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, id_sig, 1 )
+       CALL DB_add_node ( xyz, j_mx, ierror, c_ptr, id_sig, 1 )
        
 #ifdef TREE_NODE_POINTER_STYLE_C
        IF (var_add_mode.EQ.0) THEN

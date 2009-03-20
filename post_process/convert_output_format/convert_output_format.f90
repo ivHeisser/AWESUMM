@@ -77,7 +77,7 @@ PROGRAM convert_output_format
   INTEGER        :: eps_adapt_steps
   REAL(pr)       ::  scl_fltwt !weight for temporal filter on scl
 
-  REAL(pr)       ::     tend,cflmax,cflmin,dtwrite
+  REAL(pr)       ::     cflmax,cflmin,dtwrite
   INTEGER        ::    j_filt,j_lev_old,j_lev_a, nxyz_a(1:3)
   INTEGER, DIMENSION(-1:1) :: ij_adj, adj_type
 
@@ -125,7 +125,7 @@ PROGRAM convert_output_format
   file_name = file_gen(1:INDEX(file_gen,' ')-1)//'.inp'
   CALL read_input(eps_init,eps_run,eps_adapt_steps, &
      scl_fltwt, &
-     tend,cflmax,cflmin,dtwrite,  &
+     cflmax,cflmin,dtwrite,  &
      j_mn, j_mx,j_mn_init, &
      j_filt,ij_adj, adj_type  )
 

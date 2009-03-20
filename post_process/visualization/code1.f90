@@ -142,7 +142,7 @@ PROGRAM res2vis
      IF (par_rank.EQ.0.AND.debug) THEN
         WRITE (*,'("------------------------------------ proc #", I5)') par_rank
         DO i=1,n_var
-           WRITE (*,'("MAXVAL(ABS(u_in (1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
+           WRITE (*,'("MIN/MAX(u_in (1:nwlt,",I2,")) = ",2E17.10)') i, MINVAL(u(1:nwlt,i)), MAXVAL(u(1:nwlt,i))
         END DO
      END IF
      
@@ -168,7 +168,7 @@ PROGRAM res2vis
      IF (par_rank.EQ.0.AND.debug) THEN
         WRITE (*,'("------------------------------------ proc #", I5)') par_rank
         DO i=1,n_var
-           WRITE (*,'("MAXVAL(ABS(u_out(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
+           WRITE (*,'("MIN/MAX(u_out(1:nwlt,",I2,")) = ",2E17.10)') i, MINVAL(u(1:nwlt,i)), MAXVAL(u(1:nwlt,i))
         END DO
      END IF
 

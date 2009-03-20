@@ -4,7 +4,6 @@ CONTAINS
   SUBROUTINE spectra_avg    
   USE precision
   USE io_3D
-  USE misc_vars
   USE io_3D_vars
   USE input_file_reader
 

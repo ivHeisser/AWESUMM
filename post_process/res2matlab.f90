@@ -7,7 +7,6 @@ PROGRAM res2matlab
   USE field                ! u
   USE wlt_trns_vars        ! indx_DB, xx
   USE sizes                ! nwlt
-  USE misc_vars            ! file_gen
   USE wlt_vars             ! dim, j_lev
   USE io_3D_vars           ! DO_READ_ALL_VARS_FALSE
   USE io_3D                ! read_solution_dim, read_solution, clean_write
