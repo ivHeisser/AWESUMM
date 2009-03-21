@@ -310,6 +310,31 @@ CONTAINS
     END IF
   END SUBROUTINE tree_allocate_level
   !----------------------------------------------
+  SUBROUTINE tree_add_nonperiodic_j_mn( i_pjm )
+    ! add nonperiodic nodes at j_mn level to the tree
+    ! by copying the correspondent periodic entries into
+    ! the mesh at j_mn which is always nonperiodic
+    INTEGER, INTENT(IN) :: i_pjm(0:dim)   ! i_pjm <--> j_mn, computed in interpolate()
+    INTEGER :: ii, ixyz(dim), bnd(dim), i
+    
+    ! set upper boundary coordinate at j_mn
+    bnd = mxyz*2**(j_mn-1)
+    
+    ! look for zero iwlt nodes in the tree%
+    DO ii=i_pjm(1),i_pjm(dim)
+       IF (tree%arr(ii)%iwlt.EQ.0) THEN
+          ixyz(1:dim) = INT(MOD(ii-1,i_pjm(1:dim))/i_pjm(0:dim-1)) ! 3D coord on j_mn
+          IF (V2) PRINT *, 'expanding ii=',ii, ixyz
+          ixyz(1:dim) = (1-prd(1:dim))*ixyz(:) + prd(:)*MOD(ixyz(:)+bnd(:),bnd(:))
+          i = 1+SUM(ixyz(1:dim)*i_pjm(0:dim-1))                    ! 1D coord on j_mn
+          IF (V2) PRINT *, '     into i =',i, ixyz
+          tree%arr(ii)%iwlt = tree%arr(i)%iwlt
+          tree%arr(ii)%ptr = tree%arr(i)%ptr
+       END IF
+    END DO
+
+  END SUBROUTINE tree_add_nonperiodic_j_mn
+  !----------------------------------------------
   SUBROUTINE tree_set_ptr_iwlt( level, index, ptr, iwlt )
     ! set tree(level)%arr(index)%ptr and tree(level)%arr(index)%iwlt
     ! for j_mn level only (without boundary testing)
@@ -392,6 +417,12 @@ CONTAINS
     ! Result is to be returned as res(1:nvar,1:x_size),
     ! where var_size is the number of variables to interpolate for, whose global
     ! numbers (1..n_var) are to be provided in the array variables(1:var_size).
+    !
+    ! Interpolation orders:
+    !   0 - nearest leftmost box corner value
+    !   1 - linear in each direction
+    !   3 - 3rd order in each direction
+    !
     USE wlt_trns_vars    ! indx_DB
     INTEGER, INTENT (IN) :: nwlt, n_var, x_size, var_size   ! sizes
     INTEGER, INTENT (IN) :: interpolation_order             ! order: 0, 1, 3
@@ -472,10 +503,11 @@ CONTAINS
     CALL tree_allocate( j_mn, j_lev, Nwlt_lev(j_lev,1) )  ! initial tree allocation
     
     ! build AMR tree from indx_DB
-    ! allocate space for j_mn (regular grid)
-    lnwlt(j_mn) = PRODUCT(mxyz(1:dim)*2**(j_mn-1)+ONE(1:dim)-prd(1:dim))
+    ! allocate space for j_mn (regular nonperiodic grid)
+    ! (should be nonperiodic since tree_set_ptr_iwlt places node in a nonperiodic indx_DB related ii at j_mn index)
+    lnwlt(j_mn) = PRODUCT(mxyz(1:dim)*2**(j_mn-1)+ONE(1:dim)) !-prd(1:dim))
     CALL tree_allocate_level( j_mn, lnwlt(j_mn), OPTIMIZE_NO ) ! allocate space for j_mn level
-
+    
     ! fill tree at j_mn level
     DO j = 1, j_mn
        DO ftc = 0, 3**dim - 1
@@ -612,7 +644,9 @@ CONTAINS
        CALL tree_stat( j_mn, j ) ! compute tree statistics
     END DO
 
-
+    ! for a periodic case add nonperiodic nodes at j_mn
+    IF (ANY(prd(1:dim).EQ.1)) CALL tree_add_nonperiodic_j_mn( i_pjm )
+    
     IF (V3) THEN
        PRINT *, 'NO INTERPOLATION HAS BEEN PERFORMED'
        CALL tree_deallocate
@@ -782,6 +816,8 @@ CONTAINS
        IF (interpolation_order.EQ.0) THEN
           !-----------------------
           ! 0 order interpolation
+          ! 
+          ! (nearest leftmost box corner)
           !-----------------------
           DO i=1,var_size
              res(i,point_number) = u( box(1), var(i) )
@@ -790,6 +826,8 @@ CONTAINS
        ELSE IF (interpolation_order.EQ.1) THEN
           !-----------------------
           ! 1 order interpolation
+          !
+          ! (linear in each direction)
           !-----------------------
           ! write box of u values
           DO i=1,2**dim
@@ -809,6 +847,8 @@ CONTAINS
           END DO
           !-----------------------
           ! 3 order interpolation
+          !
+          ! (3rd order in each direction)
           !-----------------------
           CALL interpolate_to_box_3( ubox, dubox, res(1,point_number), var_size, var, rel_x )
        END IF
