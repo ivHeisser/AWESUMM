@@ -12,21 +12,21 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen   = 'hpe_wind_2d_bp_flatbathy.'
+file_gen   = 'hpe_wind_2d_bp_varbathy_wconttop.'
 
 dimension  = 2		 							#  dimensions
 t_begin		 = 0.00e+00    				#  tbeg
 t_end   	 = 3.00e+01     			#  tend
 t_adapt    = 1.00e+09       			# when t > t_adapt use an adaptive time step if possible
-dt         = 1.00e-02	        #  dt
-dtwrite 	 = 1.00e-01				#  dtwrite
+dt         = 5.00e-03	        #  dt
+dtwrite 	 = 1.00e-02				#  dtwrite
 
 #coord_min  = -1.0, -0.2, -0.01		#  XMIN, YMIN, ZMIN, etc
 #coord_max  =  0.0,  0.8,  0.0 	#  XMAX, YMAX, ZMAX, etc
 
 ###2D
-coord_min  =  0.00,  -1.2,  0.0		#  XMIN, YMIN, ZMIN, etc
-coord_max  =  1.00,  0.0,  1.0 	#  XMAX, YMAX, ZMAX, etc
+coord_min  =  -0.25,  -1.25,  0.0		#  XMIN, YMIN, ZMIN, etc
+coord_max  =  1.25,  0.0,  1.0 	#  XMAX, YMAX, ZMAX, etc
 
 # ZONE parameters: outsied of th ezone the mesh is uniform at level J_FILT
 #coord_zone_min = -1.5, -1.5, -1.5  # XMINzone, etc
@@ -43,8 +43,8 @@ J_FILT     = 20            	#  J_FILT
 periodic 	 = 0,0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform 	 = 0,0,0	#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
-tol1 			 = 1.00e-8 	#  tol1 used to set tolerence for non-solenoidal half-step
-tol2 			 = 1.00e-8 	#  tol2 used to set tolerence for solenoidal half-step
+tol1 			 = 1.00e-6 	#  tol1 used to set tolerence for non-solenoidal half-step
+tol2 			 = 1.00e-6 	#  tol2 used to set tolerence for solenoidal half-step
 tol3 			 = 1.00e-01     #  used to set tolerence for time step
 
 eps_init 	 = 1.00e-03  					#  (1.5 they match first adapt) EPS used to adapt initial grid  
@@ -69,11 +69,11 @@ scaleCoeff = 1 1 1 1 1 1 1 1
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
-N_predict = 3           #  N_predict
+N_predict = 2           #  N_predict
 N_predict_low_order = 1 # 1 N_predict_low_order
 N_update = 0           	#  N_update
 N_update_low_order = 0  # 0 N_update_low_order
-N_diff = 3             		#  N_diff
+N_diff = 2             		#  N_diff
 
 IJ_ADJ = 0,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
 ADJ_type = 1,1,1       #  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
@@ -105,7 +105,9 @@ BiCGSTABflag = F              	#  BiCGSTABflag
 
 Jacoby_correction = F           # Jacoby_correction
 multigrid_correction = F        # multigrid_correction
-GMRES_correction  = F           # GMRES_correction 
+GMRES_correction  = F           # GMRES_correction
+
+
 kry_p = 200			#  kry_p
 kry_pertrb = 0			#  kry_perturb
 kry_p_coarse = 100           	#  kry_p_coarse
@@ -260,11 +262,16 @@ eta_pen          = 1.0e-05				# porosity for penalization
 #bottom bathymetry
 obstacle         = T             	                # turns on and off bottom bathymetry
 kappa1           = 0.0                                  # kappa used in boundary conditions at bottom
-kappa2           = 1.0e+01                              # kappa used in boundary conditions at bottom
-kappa3           = 1.0                                  # kappa used in boundary conditions at bottom
-kappa4           = 1.0                                  # horizontal viscosity for brinkman zone
+kappa2           = 1.0e+00                              # kappa used in boundary conditions at bottom
+kappa3           = 1.0e-02                              # kappa used in boundary conditions at bottom
+kappa4           = 1.0e-02                              # horizontal viscosity for brinkman zone
 
 #continental topology
-continent_active = F					# turns on and off continental walls
-x01_pen          = -0.25				# location of left continental wall
-x02_pen          = 1.0 					# location of right continental wall
+continent_active = T					# turns on and off continental walls
+x01_pen          = 0.00 				# location of left continental wall
+x02_pen          = 1.00       				# location of right continental wall
+
+#coriolis term (only used when dim=3)
+f0               = 1.0e-0				# f=f0+beta*y
+beta             = 1.0e-1				# set to zero for fplane
+Ro               = 1.0e+0				# Rossby number (U/fL)
