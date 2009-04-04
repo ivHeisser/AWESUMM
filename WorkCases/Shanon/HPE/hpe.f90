@@ -131,7 +131,7 @@ CONTAINS
     n_var_adapt(2:n_var,0) = .TRUE. !--After first time step adapt on  velocity
     n_var_adapt(2:n_var,1) = .TRUE. !--After first time step adapt on  velocity
     
-    n_var_adapt(n_var_mask, 0) = .FALSE.
+    n_var_adapt(n_var_mask, 0) = .TRUE.
     n_var_adapt(n_var_mask, 1) = .FALSE.
 
 !    n_var_adapt(n_var_pressure,0) = .TRUE. !--After first time step adapt on  velocity
@@ -307,6 +307,7 @@ CONTAINS
 	   ! Modify appropriate values
        ! 
        !u(:,n_var_pressure) = 1.0_pr
+
     ELSE !initialization from random field
 !  To check to see if c=1
 
@@ -321,9 +322,11 @@ CONTAINS
        DO ie = 2,dim
 !          u(:,ie) = 1.0E-10_pr !velocity V(:.1:dim-1)
        END DO
+
+       u(:, 1:2) = 1.0E-10_pr
     END IF
 
-u(:, 1:2) = 1.0E-10_pr
+
 
   END SUBROUTINE user_initial_conditions
 
@@ -389,8 +392,8 @@ u(:, 1:2) = 1.0E-10_pr
                 ELSE IF( face(dim) == 1  ) THEN                      ! top face
                    Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Newman conditions  !shear-free
                 ELSE IF( face(dim) == -1  ) THEN                      ! bottom face
-!                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions  !no slip
-                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim) + kappa2*u(shift+iloc(1:nloc))    !Newman conditions  !slip
+                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions  !no slip
+!                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim) - kappa2*u(shift+iloc(1:nloc))    !Newman conditions  !slip
                 END IF
              END IF
           END IF
@@ -452,8 +455,8 @@ u(:, 1:2) = 1.0E-10_pr
                 ELSE IF( face(dim) == 1  ) THEN                        ! top face
                    Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)    !Newman conditions  !shear-free
                 ELSE IF( face(dim) == -1  ) THEN                        ! bottom  face
-!                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions  !no slip
-                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim) + kappa2*1.0_pr !Newman conditions  !slip
+                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions  !no slip
+!                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim) - kappa2*1.0_pr !Newman conditions  !slip
                 END IF
              END IF
           END IF
@@ -509,8 +512,8 @@ u(:, 1:2) = 1.0E-10_pr
 !                   rhs(shift+iloc(1:nloc)) = 0.0_pr                    !Neuman conditions  !shear-free
                 ELSE IF( ABS(face(dim)) == 1  ) THEN                        ! top and bottom faces 
 !                ELSE IF( face(dim) == 1  ) THEN                        ! top and bottom face
-!                   rhs(shift+iloc(1:nloc)) = 0.0_pr                 !Dirichlet conditions  !no slip
-                   rhs(shift+iloc(1:nloc)) = 0.0_pr                    !Newman conditions   !slip
+                   rhs(shift+iloc(1:nloc)) = 0.0_pr                 !Dirichlet conditions  !no slip
+!                   rhs(shift+iloc(1:nloc)) = 0.0_pr                    !Newman conditions   !slip
                 END IF
              END IF
           END IF
@@ -868,9 +871,9 @@ u(:, 1:2) = 1.0E-10_pr
       
       IF (dim==3) THEN
          IF (ie==1) THEN
-            user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - Ro*(f0+beta*x(:, 2))*V(:, 2)     !  
+            user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - (1/Ro)*(f0+beta*x(:, 2))*V(:, 2)     !  
          ELSEIF (ie==2) THEN
-            user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + Ro*(f0+beta*x(:, 2))*V(:, 1)     !  
+            user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + (1/Ro)*(f0+beta*x(:, 2))*V(:, 1)     !  
          ENDIF
       ENDIF
 
@@ -986,9 +989,9 @@ u(:, 1:2) = 1.0E-10_pr
 
       IF (dim==3) THEN
          IF (ie==1) THEN
-            user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - Ro*(f0+beta*x(:, 2))*V(:, 2)     !  
+            user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - (1/Ro)*(f0+beta*x(:, 2))*V(:, 2)     !  
          ELSEIF (ie==2) THEN
-            user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + Ro*(f0+beta*x(:, 2))*V(:, 1)     !  
+            user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + (1/Ro)*(f0+beta*x(:, 2))*V(:, 1)     !  
          ENDIF
       ENDIF
 
@@ -1089,8 +1092,9 @@ u(:, 1:2) = 1.0E-10_pr
     REAL (pr), DIMENSION (nlocal) :: user_chi
     !--Defines mask for sphere (3d) or cylinder (2d)
 
-    user_chi = (1.0_pr - tanh((x(:, dim) - (0.05_pr*cos(2.0_pr*pi*x(:, 1)) - 0.9_pr))/delta_pen))/2.0_pr   !sinusoidal bottom
-!    user_chi = (1.0_pr - tanh((x(:, dim) + 1.0_pr)/delta_pen))/2.0_pr   !flat bottom
+!    user_chi = (1.0_pr - tanh((x(:, dim) - (0.1_pr*exp(-100_pr*(x(:, 1)-0.5_pr)**2) - 1.0_pr))/delta_pen))/2.0_pr   !gaussian bottom
+!    user_chi = (1.0_pr - tanh((x(:, dim) - (0.05_pr*cos(2.0_pr*pi*x(:, 1)) - 0.9_pr))/delta_pen))/2.0_pr   !sinusoidal bottom
+    user_chi = (1.0_pr - tanh((x(:, dim) + 1.0_pr)/delta_pen))/2.0_pr   !flat bottom
 
        !0.0_pr !0.5_pr*(1.0_pr+SIGN(1.0_pr, R_obst**2-SUM(x**2,DIM=2)))
 
