@@ -12,13 +12,13 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen   = 'hpe_wind_2d_bp_varbathy_wconttop.'
+file_gen   = 'hpe_wind_2d_bp_varbathy_wconttop_forgrid.'
 
 dimension  = 2		 							#  dimensions
 t_begin		 = 0.00e+00    				#  tbeg
 t_end   	 = 3.00e+01     			#  tend
 t_adapt    = 1.00e+09       			# when t > t_adapt use an adaptive time step if possible
-dt         = 5.00e-03	        #  dt
+dt         = 5.00e-04	        #  dt
 dtwrite 	 = 1.00e-02				#  dtwrite
 
 #coord_min  = -1.0, -0.2, -0.01		#  XMIN, YMIN, ZMIN, etc
@@ -35,9 +35,9 @@ coord_max  =  1.25,  0.0,  1.0 	#  XMAX, YMAX, ZMAX, etc
 
 M_vector   = 6, 5, 5	  				#  Mx, My, Mz 
 j_mn_init  = 3            			#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 6                  #  force j_lev == j_lev_init when initializing
+j_lev_init = 7                  #  force j_lev == j_lev_init when initializing
 J_MN 	   = 3         					#  J_MN
-J_MX 	   = 6         					#  J_MX
+J_MX 	   = 7         					#  J_MX
 j_IC 	   = 20             			#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_FILT     = 20            	#  J_FILT
 periodic 	 = 0,0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
