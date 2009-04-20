@@ -659,7 +659,10 @@ CONTAINS
     LOGICAL :: mask(1:n_var) ! 
     INTEGER :: i, ii, j, ie, k, nwlt_new
     INTEGER :: wlt_type, face_type, id, id1, proc, ixyz(dim)
-    INTEGER, PARAMETER :: DU = 553
+
+    INTEGER, PARAMETER :: DU = 6 !553
+#define ADAPT_GRIDDEBUG
+
     REAL(pr) :: tmp1, tmp2
 
 #ifdef TREE_NODE_POINTER_STYLE_C
@@ -681,22 +684,22 @@ CONTAINS
     
 
 #ifdef MULTIPROC
-    IF (domain_meth.EQ.2.OR.domain_meth.EQ.3) &
-         PAUSE 'adapt_grid: WARNING: domain repartitioning will be forced'
+    !IF (domain_meth.EQ.2.OR.domain_meth.EQ.3) &
+    !     PAUSE 'adapt_grid: WARNING: domain repartitioning will be forced'
     !***********************************************************
     !* Repartition the domain
     !***********************************************************
     !
     !   This is the second call of domain partitioning,
     !   the first one is in init_DB_tree_aux before DB_declare_globals
-    IF (.TRUE. .OR. flag.EQ.1) THEN
+    IF (.TRUE. .OR. parallel_get_domain_imbalance(nwlt, par_rank.EQ.0) ) THEN
        ! flag==0 implies multiple calls in adaptation to initial conditions
        ! flag==1 implies single call after init_DB for a simple or IC restart
        !                 or single call during a timestep
-       CALL parallel_domain_decompose (VERB=(par_rank.EQ.0), METH=domain_meth, TASK=REPARTITION)
+       CALL parallel_domain_decompose (VERB=(par_rank.EQ.0), METH=domain_meth, TASK=PARTITION)
     END IF
-    IF (domain_meth.EQ.2.OR.domain_meth.EQ.3) &
-         PAUSE 'adapt_grid: WARNING: domain repartitioning has been forced'
+    !IF (domain_meth.EQ.2.OR.domain_meth.EQ.3) &
+    !     PAUSE 'adapt_grid: WARNING: domain repartitioning has been forced'
     
     
     
@@ -819,7 +822,7 @@ CONTAINS
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
-       WRITE (DU,'("==================== after zone_wlt ===================")')
+       WRITE (DU,'("==================== after zone_wlt before rc =========")')
        CALL count_DB (MAXLIST=list_gho, FILE=DU)
        WRITE (DU,'("=======================================================")')
        WRITE (DU,'(" ")')
@@ -835,6 +838,7 @@ CONTAINS
        END DO
     END DO
 
+    WRITE (DU,'("================= after rc before make_list_and_inform ========")')
         
 #ifdef MULTIPROC
     ! all current processor nodes marked as from other processors
@@ -853,7 +857,7 @@ CONTAINS
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
-       WRITE (DU,'("==================== after reconstruction_check =======")')
+       WRITE (DU,'("================= after rc before indices_tree ========")')
        CALL count_DB (MAXLIST=list_gho, FILE=DU)!, VERB=.TRUE.)
        WRITE (DU,'("j_lev=",I3)') j_lev
        WRITE (DU,'("j_lev_a=",I3)') j_lev_a
@@ -862,7 +866,6 @@ CONTAINS
        WRITE (DU,'(" ")')
     END IF
 #endif
-    
     
     
     
@@ -898,6 +901,9 @@ CONTAINS
     ! add ghosts (parallel version requires some preparation and cleaning)
 #ifdef MULTIPROC
     CALL add_ghost_DB_parallel_antea
+    WRITE (DU,'(" ")')
+    WRITE (DU,'("==================== after add_ghost_DB_parallel_antea =======")')
+    CALL count_DB (MAXLIST=list_gho, FILE=DU)
 #endif
     CALL add_ghost_DB
 
