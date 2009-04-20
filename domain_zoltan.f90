@@ -75,9 +75,7 @@ CONTAINS
        ! assign initial number of trees per processor
        ! and initial ID distribution (in the order of processor rank)
        !
-       proc_to_tree = 0
-       proc_to_tree(1:Number_Vertices/2) = 1
-       Number_Vertices_OnEachProcess(:) = Number_Vertices/2
+       Number_Vertices_OnEachProcess(1) = Number_Vertices
        DO i=1,Number_Vertices
           Vertices_Global_ID(i)=i	          
        END DO

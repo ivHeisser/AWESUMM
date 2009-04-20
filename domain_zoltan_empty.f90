@@ -29,11 +29,10 @@ CONTAINS
     REAL(pr), INTENT(IN) :: &
          EdgeWeight_Global_SafetyFactor, &             ! 0.1 or so (read the manual)
          Vertices_Coordinates(Number_Vertices*dim_loc) ! (useg for geometric partitioning)
-    INTEGER, INTENT(OUT) :: &
+    INTEGER, INTENT(INOUT) :: &
          proc_to_tree(Number_Vertices), &              ! output partition
          error_out                                     ! should be zero if everything is OK
 
-    Global_Processor_Flag = 0
     error_out = 1             ! error
     IF (myrank.EQ.0) THEN
        PRINT *, '   The code has not been compiled to use Zoltan library    '

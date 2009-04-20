@@ -576,7 +576,7 @@ CONTAINS
   !
   ! IGNOREINIT (default F) ignores old values, e.g. from .inp file
   ! No error checking performed if IGNOREINIT is set.
-  SUBROUTINE  read_solution( scl, filename, do_read_all_vars, VERBLEVEL, EXACT, APPEND, IGNOREINIT, &
+  SUBROUTINE  read_solution ( scl, filename, do_read_all_vars, VERBLEVEL, EXACT, APPEND, IGNOREINIT, &
        CLEAN_IC_DD, ZERO_UPDATE )
     USE PRECISION   ! (pr)
     USE pde         ! u_variable_names
@@ -922,6 +922,25 @@ CONTAINS
           CALL test_alloc( alloc_stat, 'fntr in read_solution_aux_1', IC_par_size )
           ! set FILENUMTOREAD - which files to read
           CALL parallel_set_files_to_read (FILENUMTOREAD, mxyz_tmp, prd_tmp)
+
+          ! ----------------------------------------------------------
+          ! define EBUG_DOMAIN_PRINT to visualize domain decomposition
+          ! on a single processor (by reading par_proc_tree from file)
+!#define EBUG_DOMAIN_PRINT
+#ifdef EBUG_DOMAIN_PRINT
+          PRINT *, 'writing par_proc_tree.dat in io_3d:'
+          PRINT *, 'number_of_trees = ', SIZE(IC_par_proc_tree),', mxyz=', mxyz_tmp, ', prd=', prd_tmp
+          i = 1
+          DO WHILE (PRODUCT( mxyz_tmp*2**i + 1 - prd_tmp ).LT.SIZE(IC_par_proc_tree))
+             i = i + 1
+          END DO
+          PRINT *, 'number_of_trees = ', mxyz_tmp*2**i + 1 - prd_tmp
+          OPEN (UNIT=123,FILE='par_proc_tree.dat',FORM='unformatted')
+          WRITE (123) mxyz_tmp(1:dim)*2**i + 1 - prd_tmp(1:dim)
+          WRITE (123) IC_par_proc_tree
+          CLOSE (123)
+#endif
+          
           ! clean allocated
           IF (do_clean_ic_dd.AND.ALLOCATED(IC_par_proc_tree)) DEALLOCATE (IC_par_proc_tree)
        END IF
@@ -2121,8 +2140,13 @@ CONTAINS
     ! (it is constant zero for a serial case)
     domain_meth = 0
     call input_integer ('domain_meth',domain_meth,'default')
+    ! Imbalance = MIN *100 / MAX, where
+    ! MIN and MAX are the numbers of wavelets per procesor (local nwlt)
+    ! Domain repartition will be forced if Imbalance < tolerance (default is 50%)
+    domain_imbalance_tol = 50.0_pr
+    call input_real ('domain_imbalance_tol',domain_imbalance_tol,'default')
     
-    
+
     ! Zoltan library related parameters:
     !
     ! Zoltan debug level (0-10)

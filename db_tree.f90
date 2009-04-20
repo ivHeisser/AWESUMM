@@ -166,7 +166,7 @@ CONTAINS
 
     !   This is the first call of domain partitioning,
     !   the second one is in the beginning of adapt_grid
-    CALL parallel_domain_decompose (VERB=(par_rank.EQ.0), METH=domain_meth)
+    CALL parallel_domain_decompose (VERB=(par_rank.EQ.0), METH=domain_meth, FIRSTCALL=.TRUE.)
     
     ! initialize the database, inform it about the decomposition
     CALL DB_declare_globals ( mxyz_DB, prd_DB, j_tree_root, j_mx, dim, NvecR_DB, NvecI_DB, &
@@ -180,10 +180,6 @@ CONTAINS
        WRITE(*,'("Nxyz =(",10(I8,$))') nxyz_DB ; WRITE(*,'(" )")')
        WRITE(*,'("prd =(",10(I2,$))') prd_DB ; WRITE(*,'(" )")')
     END IF
-!!$    
-!!$    CALL setup_lh_bounds_DB
-!!$    ! set flag for the first call of significant_DB from adapt_grid
-!!$    first_call_of_sig_adapt = .TRUE.
     
   END SUBROUTINE init_DB_tree_aux
 
@@ -1797,7 +1793,7 @@ CONTAINS
          i_new,  &     ! new points (without pos_old flag set)
          i_old,  &     ! old points (with pos_old flag set)
          id,     &
-         list ,    &
+         list , &
          wlt_type, &
          face_type, &
          proc, proc_l, proc_h, &
@@ -1848,12 +1844,13 @@ CONTAINS
                             CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
                             CALL DB_get_function_by_pointer (c_pointer,1,1,rtmp)
                             CALL DB_get_ifunction_by_pointer (c_pointer,1,1,itmp)
+                            
                             WRITE (UNIT=FILE, FMT='(A,'//CHAR(ICHAR('0')+dim)//'I4,A,4I1,A,E12.5)') &
                                  'ixyz=', ixyz, ', id= ', &
                                  IBITS(id,3,1),IBITS(id,2,1),IBITS(id,1,1),IBITS(id,0,1), &
                                  ', f(1)=',rtmp
                          END IF
-
+                         
                          IF(BTEST(id,pos_sig)) inum  = inum  + 1
                          IF(BTEST(id,pos_adj)) inum1 = inum1 + 1
                          IF(BTEST(id,pos_gho)) inum2 = inum2 + 1
@@ -3229,7 +3226,31 @@ CONTAINS
     n_transfer_recv = 0
 #endif
 
+
+  ! to visualize single processor boundary zone to be communicated
+  ! PRINT nodes to be transferred for the given processor
+!#define EBUG_SINGLE_PROC_ZONE
+#ifdef EBUG_SINGLE_PROC_ZONE
+    i_p(0) = 1
+    DO i=1,dim
+       i_p(i) = i_p(i-1)*(mxyz(i)*2**(j_mx-1) + 1)
+    END DO
+    n_transfer_send = SUM( procbuffer_to_send(1:j_mx,0:par_size-1) )
+    
+    OPEN (UNIT=123,FILE='nodes'//TRIM(par_rank_str)//'.dat',FORM='unformatted')
+    WRITE (123) i_p(0:dim), &                          ! <--> 1D written index
+         n_transfer_send                               ! n_transfer_send
+    WRITE (123) nodebuffer_to_recv(1:n_transfer_send)  ! 1D index of the nodes
+    
+!!$    DO i=1,n_transfer_send
+!!$       ixyz(1:dim) = INT(MOD(nodebuffer_to_recv(i)-1,i_p(1:dim))/i_p(0:dim-1))
+!!$       WRITE (123, *) ixyz, nodebuffer_to_recv(i)
+!!$    END DO
+    CLOSE (123)
+#endif
+    
   END SUBROUTINE make_lists_for_communications
+
 
 
 
