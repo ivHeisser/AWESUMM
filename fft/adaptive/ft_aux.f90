@@ -644,7 +644,7 @@ CONTAINS
     CHARACTER*(*), INTENT(IN) :: filename
     
     CALL read_solution_dim ( filename )
-    CALL read_solution ( scl, DO_RESTART_FALSE, filename, DO_READ_ALL_VARS_TRUE )
+    CALL read_solution ( scl, filename, DO_READ_ALL_VARS_TRUE )
     n_var = SIZE(u_variable_names(:))
 
     ! at this point we have:
