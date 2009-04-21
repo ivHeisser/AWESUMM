@@ -117,8 +117,11 @@ PROGRAM wavelet_interpolation
      ! It is a parameter for read_solution for backward compatibility only.
      IC_restart = .FALSE.
      CALL read_solution( scl, IC_filename, &
-	  DO_READ_ALL_VARS_FALSE, EXACT=.TRUE., IGNOREINIT = .TRUE. )
-      !Oleg: possible error with '..'
+	  DO_READ_ALL_VARS_FALSE, EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=.FALSE. )
+     ! WARNING: APPEND=.FALSE. => it will not currently read multi-processor .res files
+     !                            We may add that if we really need.
+
+
      ! set j_out (the max level in the inverse transform) to j_lev 
      ! (the max level of the simulation)
      j_out = j_lev! MIN(j_out,j_lev)
