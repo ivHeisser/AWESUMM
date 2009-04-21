@@ -93,7 +93,7 @@ PROGRAM wavelet_interpolation
      PRINT *, 'Process station_num ',station_num
      !-----------------------------------------------------------
      WRITE(file_num_str,FILE_NUM_FMT) station_num
-     IC_filename = TRIM( 'results/c'//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//'.'//file_num_str//'.res' )
+     IC_filename = TRIM( 'results/c'//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.res' )
      CALL read_solution( scl, IC_filename, &
           DO_READ_ALL_VARS_TRUE, EXACT=.TRUE., IGNOREINIT = .TRUE. )
      n_var = SIZE(u_variable_names(:))
@@ -142,28 +142,9 @@ PROGRAM wavelet_interpolation
      i_h_inp = 123456
      i_l_inp = 111111
 
-    !**************** Predefeine maximum assymetry allowed ***********************************
-     !READ in io_3d.f90
-!!$    DO trnsf_type = 0, n_trnsf_type !0 - regular, 1 - inernal
-!!$       n_assym_prdct(:,trnsf_type)     = MAX(0*n_prdct,n_prdct)!0 !  N_assym_prdct for regualr wavelet transform       %
-!!$       n_assym_prdct_bnd(:,trnsf_type) = MAX(0*n_prdct,n_prdct)!1 !  N_assym_prdct_bnd for regualr wavelet transform   % 
-!!$       n_assym_updt(:,trnsf_type)      = 0!MAX(0*n_updt, n_updt)!0 !  N_assym_updt for regualr wavelet transform        %
-!!$       n_assym_updt_bnd(:,trnsf_type)  = 0!MAX(0*n_updt, n_updt)!1 !  N_assym_updt_bnd for regualr wavelet transform    %
-!!$    END DO
-    nd_assym_high        = 0!MAX(0,n_diff)!0 !  Nd_assym_high                                     %
-    nd_assym_bnd_high    = 1!MAX(1,n_diff)!1 !  Nd_assym_bnd_high                                 %
-    nd2_assym_high       = 0!MAX(0,n_diff) !  Nd2_assym_high                                    %
-    nd2_assym_bnd_high   = 2!MAX(2,n_diff) !  Nd2_assym_bnd_high                                %
-    nd_assym_low         = 0!2*n_diff +3 !  Nd_assym_low                                      %
-    nd_assym_bnd_low     = 1!2*n_diff +3 !  Nd_assym_bnd_low                                  %
-    nd2_assym_low        = 0!2*n_diff +3 !  Nd2_assym_low                                     %
-    nd2_assym_bnd_low    = 2!2*n_diff +3 !  Nd2_assym_bnd_low                                 %
-    !**********************************************************************************
-
-    nd_assym =     (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
-    nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/) 
-    nd2_assym =    (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
-    nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/) 
+    ! set n_assym_prdct/prdct_bnd/updt/updt_bnd
+    ! (keep values from .res file)
+    CALL set_max_assymetry ( KEEP_READ_INPUT=.TRUE. )
 
     nbnd = 0
     ibnd=imp6(i_h_inp)
@@ -251,6 +232,7 @@ PROGRAM wavelet_interpolation
      !--  inverse the database
      !-------------------------------------------------------------------------------------------------     
 
+     CALL pre_init_DB
      CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
           j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE. )
      
