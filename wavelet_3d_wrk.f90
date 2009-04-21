@@ -75,7 +75,8 @@ MODULE wlt_trns_mod
        release_memory_DB, c_diff_fast_db, get_indices_by_coordinate,&
        mdl_filt_EPSplus, &
        indx, &                   ! need this as public for convert_output (See if they break others..)
-       pre_init_DB               ! EMPTY
+       pre_init_DB, &              ! EMPTY
+       delta_from_mask
 
 CONTAINS
 
@@ -5403,6 +5404,117 @@ CONTAINS
   ! empty subroutines
   SUBROUTINE pre_init_DB
   END SUBROUTINE pre_init_DB
+
+
+  SUBROUTINE delta_from_mask(delta_local,mask_local,nlocal)
+    !--Calculates weights for volume integration based on the Trapezoid
+    !--integration rule (second-order accurate).
+    USE precision
+    USE sizes
+    USE wlt_vars
+    USE util_vars
+    USE pde
+    IMPLICIT NONE
+
+    INTEGER, INTENT(IN) :: nlocal 
+    REAL (pr), DIMENSION(nlocal), INTENT(IN)::    mask_local
+    REAL (pr), DIMENSION(nlocal), INTENT(INOUT):: delta_local
+    INTEGER :: i, j, k, m, idim
+    REAL (pr), DIMENSION(j_lev) :: delta_lev
+    INTEGER, DIMENSION(3) :: ixyz, ixyz1
+    REAL (pr), DIMENSION(dim) :: lxyz
+    INTEGER :: i1(1), ii, j_df, wlt_type, face_type, dir_type, step, step_cube
+    INTEGER, DIMENSION(0:dim) :: i_p, i_p_cube
+    INTEGER, DIMENSION(3) :: i_l, i_h
+    INTEGER, DIMENSION(3,1) :: ZERO
+
+    i_c = .FALSE.
+    i_d = .FALSE.
+    ZERO = 0
+    ixyz = 1 ! set up the last dimensions if 2-D case
+    ixyz1 = 1 ! set up the last dimensions if 2-D case
+    DO j = 1, j_lev
+       delta_lev(j)   =  PRODUCT(h(j,1:dim))**(1.0_pr/REAL(dim,pr)) !seting delta for each level of esolution
+    END DO
+
+    delta_local =  PRODUCT(h(j_mn,1:dim))**(1.0_pr/REAL(dim,pr)) !seting delta to the coarsest level
+
+    i_p_cube(0) = 1
+    i_p(0) = 1
+    DO i=1,dim
+       i_p(i) = i_p(i-1)*(1+nxyz(i))
+    END DO
+    DO j = 1, j_lev
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_lev
+                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+                   ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
+                   i_c(ixyz(1),ixyz(2),ixyz(3)) = .TRUE.                                  ! ALL active grid points
+                   i_d(ixyz(1),ixyz(2),ixyz(3)) = (mask_local(i) == 1.0_pr)               ! ALL grid points on the mask
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
+ 
+    !----------------- Calculate local delta by level ----------------------
+    step_cube = 1
+    DO j = j_mn+1,j_lev
+       step = 2**(j_lev-j)
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_lev
+                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+                   ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
+                   IF( i_d(ixyz(1),ixyz(2),ixyz(3)) ) THEN
+                      i_l(:) = MAX(ixyz(:)-step,ZERO(:,1))
+                      i_h(:) = MIN(i_l(:)+2*step,nxyz(:)) 
+                      i_l(:) = MAX(i_h(:)-2*step,ZERO(:,1))
+                      i_l(:) = (1-prd(:))*i_l(:) + prd(:)*( ixyz - step )
+                      i_h(:) = (1-prd(:))*i_h(:) + prd(:)*( ixyz + step )
+                      !getting i based on location
+                      i_p_cube(1:dim) = (i_h-i_l)/step_cube + 1
+                      DO idim =1, dim
+                         i_p_cube(idim) = i_p_cube(idim-1)*i_p_cube(idim)
+                      END DO
+                      DO m = 1,i_p_cube(dim)
+                         ixyz1 = i_l + INT(MOD(m-1,i_p_cube(1:dim))/i_p_cube(0:dim-1))*step_cube
+                         ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim) + prd(1:dim)*MOD(ixyz1(:)+9*nxyz(1:dim),nxyz(1:dim))
+                         IF( i_c(ixyz1(1),ixyz1(2),ixyz1(3)) ) THEN
+                            CALL get_indices_by_coordinate(1,ixyz1(:),j_lev,i1(1),0)
+                            delta_local(i1(1)) = delta_lev(j)
+                         END IF
+                      END DO
+                   END IF
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
+
+    !========= cleaning i_c and i_d ==================
+    DO j = 1, j_lev
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_lev
+                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+                   ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
+                   i_c(ixyz(1),ixyz(2),ixyz(3)) = .FALSE.                                  ! ALL active grid points
+                   i_d(ixyz(1),ixyz(2),ixyz(3)) = .FALSE.               ! ALL grid points on the mask
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
+
+  END SUBROUTINE delta_from_mask
 
 
 END MODULE wlt_trns_mod

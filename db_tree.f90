@@ -47,7 +47,8 @@ MODULE db_tree
   INTEGER, PARAMETER, PUBLIC ::   pos_sig  = 0,  & !   /* 0 0001 */
        pos_adj  = 1,  & !   /* 0 0010 */
        pos_gho  = 2,  & !   /* 0 0100 */
-       pos_old  = 3     !   /* 0 1000 */
+       pos_old  = 3,  & !   /* 0 1000 */
+       pos_msk  = 4     !   /* 1 0000 */
   INTEGER, PARAMETER, PUBLIC ::   list_sig = 1,  & !   significant + adjacent points
        list_gho = 2,  & !   ghost points only
        list_all = 3     !   significant + adjacent + ghost  points
