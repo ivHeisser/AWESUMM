@@ -23,7 +23,7 @@ PROGRAM int
   USE io_3D                     ! read_solution_dim()
   USE io_3D_vars                ! DO_READ_ALL_VARS_TRUE
   USE wlt_vars                  ! dim, j_lev, j_mx
-  USE code_aux                  ! read_file_type(), aux__1(), aux_0(), aux_1(), aux_2()
+  USE code_aux                  ! read_file_type(), aux__1(), aux_0(), aux_1()
 
   USE user_array_format         ! read_input_array(), clean_input_array(),
   ! ...                           xarray(:,:), farray(:,:), which_var(:), XSIZE, VAR_SIZE
@@ -177,7 +177,8 @@ PROGRAM int
        CALL aux_1 ( n_var, prd, eps_max_level, db_j_max, 0, EXPAND_DATA )
   
   ! clear the memory after READ_SOLUTION
-  CALL aux_2( scl, 0 )
+  !   u_variable_names are not deallocated)
+  CALL read_solution_free ( scl, KEEP_U=.FALSE., KEEP_NAMES=.TRUE. )
   
 
   ! the main subroutine

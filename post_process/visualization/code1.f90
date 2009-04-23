@@ -233,9 +233,10 @@ PROGRAM res2vis
      
      
      ! clear the memory after READ SOLUTION
-     ! ( last argument: store function values (0) or iwlt number (1) inside visualization tree
-     !   effects here as 0 - deallocate u, 1 - do not deallocate u )
-     CALL aux_2 ( scl, 0 )
+     ! ( last arguments: store function values (0) or iwlt number (1) inside visualization tree
+     !   effects here as KEEP_U=.FALSE. - deallocate u, KEEP_U=.TRUE - do not deallocate u;
+     !   u_variable_names are not deallocated)
+     CALL read_solution_free ( scl, KEEP_U=.FALSE., KEEP_NAMES=.TRUE. )
 
      ! make AMR by adding the missing nodes with zero values
      ! ( interpolation into the added nodes is required

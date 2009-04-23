@@ -15,7 +15,8 @@ MODULE io_3D
        read_solution_dim,             &  ! get dimension and number of processors from .res file
        save_solution,                 &  ! write .res file
        error_opening,                 &  ! terminate program due to file opening error
-       deallocate_indx_DB                ! deallocate indx_DB
+       deallocate_indx_DB,            &  ! deallocate indx_DB
+       read_solution_free                ! clean allocated in read_solution()
 
 
   PRIVATE :: open_file_aux,           &  ! add "XXXX.res" to the generic filename
@@ -3231,7 +3232,7 @@ CONTAINS
   !--------------------------------------------------------------------------------------------
   ! terminate the program with an optional  message
   SUBROUTINE error ( msg, msg1, msg2, msg3 )
-    USe parallel
+    USE parallel
     CHARACTER (LEN=*), INTENT(IN), OPTIONAL :: msg, msg1, msg2, msg3
 
     IF (par_rank.EQ.0) THEN
@@ -3246,4 +3247,33 @@ CONTAINS
     
   END SUBROUTINE error
 
+
+  !--------------------------------------------------------------------------------------------
+  ! clean allocated in read_solution()
+  SUBROUTINE read_solution_free (scl, KEEP_U, KEEP_NAMES)
+    USE pde                       ! u_variable_names, scl_global, n_var_wlt_fmly
+    USE field                     ! u
+    USE wlt_trns_vars             ! indx_DB, xx
+    REAL (pr) ,  DIMENSION (:), POINTER :: scl
+    LOGICAL, INTENT(IN), OPTIONAL :: KEEP_U, KEEP_NAMES
+    LOGICAL :: do_keep_u, do_keep_names
+    
+    do_keep_u = .FALSE.
+    do_keep_names = .FALSE.
+    IF (PRESENT(KEEP_U)) do_keep_u = KEEP_U
+    IF (PRESENT(KEEP_NAMES)) do_keep_names = KEEP_NAMES
+    
+    IF ( ASSOCIATED(scl) ) DEALLOCATE(scl)
+    IF ( ASSOCIATED(scl_global) ) DEALLOCATE(scl_global)
+    IF ( ALLOCATED(n_var_wlt_fmly) ) DEALLOCATE(n_var_wlt_fmly)
+    IF (ALLOCATED(xx)) DEALLOCATE (xx)
+    IF( ALLOCATED(indx_DB) ) CALL deallocate_indx_DB
+    
+    IF (.NOT.do_keep_u.AND.ALLOCATED(u)) &
+         DEALLOCATE (u)
+    IF (.NOT.do_keep_names.AND.ALLOCATED(u_variable_names)) &
+         DEALLOCATE (u_variable_names)
+    
+  END SUBROUTINE read_solution_free
+  
 END MODULE io_3D

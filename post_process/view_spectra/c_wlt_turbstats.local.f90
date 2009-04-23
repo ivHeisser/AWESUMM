@@ -117,9 +117,7 @@ PROGRAM wavelet_interpolation
      ! It is a parameter for read_solution for backward compatibility only.
      IC_restart = .FALSE.
      CALL read_solution( scl, IC_filename, &
-	  DO_READ_ALL_VARS_FALSE, EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=.FALSE. )
-     ! WARNING: APPEND=.FALSE. => it will not currently read multi-processor .res files
-     !                            We may add that if we really need.
+	  DO_READ_ALL_VARS_FALSE, EXACT=.TRUE., IGNOREINIT = .TRUE. )
 
 
      ! set j_out (the max level in the inverse transform) to j_lev 
@@ -238,6 +236,9 @@ PRINT *,' MAXVAL(ABS(u_out(:,:,:,3))) = ', MAXVAL(ABS(u_out(:,:,:,3)))
           outputfile(1:INDEX(outputfile,' ')-1)//'turbstats', .TRUE.)
      DEALLOCATE (u, xx, u_out, xx_out)
      CALL  c_wlt_trns_interp_free() !
+
+     ! clean allocated in read_solution()
+     CALL read_solution_free (scl)
 
   END DO !loop through stations
 END PROGRAM wavelet_interpolation

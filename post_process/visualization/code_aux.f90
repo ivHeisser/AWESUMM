@@ -32,7 +32,6 @@ MODULE code_aux
   PUBLIC :: aux__1, &                         ! filter wavelet coefficients before the transform
        aux_0, &                               ! perform inverse wavelet transform
        aux_1, &                               ! add all significant nodes and make the data non-periodic
-       aux_2, &                               ! clear the memory after READ_SOLUTION
        usage_res2vis, &                       ! print usage message (res2vis)
        read_file_type_res2vis, &              ! read command line parameters (res2vis)
        usage_int, &                           ! print usage message (int, int2)
@@ -700,27 +699,6 @@ CONTAINS
     PRINT *, 'aux__1: coefficient filtering - done'
     
   END SUBROUTINE aux__1
-
-  !------------------------------------------------------------------------------------------------
-  !------------------------------------------------------------------------------------------------
-  ! PUBLIC
-  ! clean the memory except for U_VARIABLE_NAMES
-  ! (it could be nice to have such a subroutine inside IO_3D module)
-  SUBROUTINE aux_2 (scl, var_add_marker)
-    USE pde                       ! u_variable_names, scl_global, n_var_wlt_fmly
-    USE field                     ! u
-    USE wlt_trns_vars             ! indx_DB, xx
-    REAL (pr) ,  DIMENSION (:), POINTER :: scl
-    INTEGER, INTENT(IN) :: var_add_marker
-    
-    IF ( ALLOCATED(u_variable_names) ) DEALLOCATE(u_variable_names)
-    IF ( ASSOCIATED(scl) ) DEALLOCATE(scl)
-    IF ( ASSOCIATED(scl_global) ) DEALLOCATE(scl_global)
-    IF ( ALLOCATED(n_var_wlt_fmly) ) DEALLOCATE(n_var_wlt_fmly)
-    IF ( ALLOCATED(xx) ) DEALLOCATE(xx)
-    IF ( ALLOCATED(indx_DB) ) DEALLOCATE(indx_DB)
-    IF ((var_add_marker.EQ.0).AND.ALLOCATED(u) ) DEALLOCATE(u)
-  END SUBROUTINE aux_2
 
   !------------------------------------------------------------------------------------------------
   !------------------------------------------------------------------------------------------------

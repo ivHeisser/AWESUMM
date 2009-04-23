@@ -95,9 +95,7 @@ PROGRAM wavelet_interpolation
      WRITE(file_num_str,FILE_NUM_FMT) station_num
      IC_filename = TRIM( 'results/c'//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.res' )
      CALL read_solution( scl, IC_filename, &
-          DO_READ_ALL_VARS_TRUE, EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=.FALSE. )
-     ! WARNING: APPEND=.FALSE. => it will not currently read multi-processor .res files
-     !                            We may add that if we really need.
+          DO_READ_ALL_VARS_TRUE, EXACT=.TRUE., IGNOREINIT = .TRUE. )
 
      n_var = SIZE(u_variable_names(:))
 
@@ -273,6 +271,8 @@ PROGRAM wavelet_interpolation
      IF (ALLOCATED(n_var_wlt_fmly)) DEALLOCATE(n_var_wlt_fmly)
 
      CALL DB_finalize
+     ! clean allocated in read_solution()
+     CALL read_solution_free (scl)
      
   END DO !loop through stations
 END PROGRAM wavelet_interpolation
