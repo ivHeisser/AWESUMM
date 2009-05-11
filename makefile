@@ -199,13 +199,14 @@ SHARED_OBJ =    shared_modules.o wlt_3d_main_vars.o debug_vars.o
 ifeq ($(SUPPORT_ZOLTAN),YES)
 ifeq ($(MULTIPROC),1)
   DOMAIN_DECOMPOSITION += domain_decomposition.o domain_zoltan.o
-  CC_OBJ               += zoltan_partitioning.cc.o
   CCFLAG += $(ZOLTANINC) $(MPIINC)
+  CC_ZOLTAN = zoltan_partitioning.cc.o
 endif
 else
   DOMAIN_DECOMPOSITION += domain_decomposition.o domain_zoltan_empty.o
   ZOLTANLIB=
   ZOLTANINC=
+  CC_ZOLTAN=
 endif
 
 
@@ -222,7 +223,7 @@ OBJ     =       ${SHARED_OBJ} \
 		fft/fft_util.o $(LOCALMATH) autoCAD_geometry.o additional_nodes.o \
 		wavelet_3d.o coord_mapping.o \
 		$(DOMAIN_DECOMPOSITION) parallel.o \
-		$(DATA_STRUCT_SPECIFIC_WLT) \
+		$(DATA_STRUCT_SPECIFIC_WLT) $(CC_ZOLTAN) \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
 		sgs_incompressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
 		$(CASE).o \

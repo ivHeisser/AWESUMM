@@ -1,12 +1,15 @@
 function makemovie
+clear all
 close all
-filebase='plots/rt_grid';
+fb='IC_ppert3_rho';
+filebase=['plots/', fb]
+savefilebase=['plots/movies/', fb]
 
 set(gca, 'nextplot', 'replacechildren')
 scrsz=get(0, 'ScreenSize')
 %scrsz(3)=1280
 %scrsz(4)=800
-n=[0:25:9325];
+n=[0:10:3944];
 %xshift=320;
 xshift=320;
 yshift=scrsz(4)/scrsz(3)*xshift;
@@ -21,6 +24,6 @@ for i=1:length(n)
     close all hidden
 end 
 
-movie2avi(G, [filebase, '.avi'], 'fps', 15)
+movie2avi(G, [savefilebase, '.avi'], 'fps', 15)
 
 close all

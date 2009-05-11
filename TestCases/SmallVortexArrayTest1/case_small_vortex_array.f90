@@ -31,6 +31,10 @@ MODULE user_case
 
   REAL (pr) :: nu ! kinematic viscosity (1/Re)
 
+
+  ! debug flag to be read from .inp file to test database independent interpolation
+  LOGICAL, PRIVATE :: test_interpolate
+
 CONTAINS
 
   !
@@ -769,6 +773,10 @@ CONTAINS
     INTEGER , INTENT (IN) :: startup_flag
     INTEGER , INTENT (IN) :: j_mn 
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
+
+    ! debug: test database independent interpolation
+    IF (test_interpolate) CALL user_interpolate (u)
+    
   END SUBROUTINE user_stats
 
 
@@ -798,11 +806,15 @@ CONTAINS
   SUBROUTINE user_read_input()
     IMPLICIT NONE
 
-  call input_real ('nu',nu,'stop', &
-       ' nu: viscosity')
+    call input_real ('nu',nu,'stop', &
+         ' nu: viscosity')
 
 
-
+    test_interpolate = .FALSE.
+    call input_logical ('debug_test_interpolation',test_interpolate,'default', &
+         ' test database independent interpolation inside usercase')
+    
+    
   END SUBROUTINE user_read_input
 
 
@@ -974,6 +986,105 @@ CONTAINS
 
     user_sound_speed = 0.0_pr      ! not used, for compiler only
   END FUNCTION user_sound_speed
+
+  
+  !-----------------------------------------------------------------------------------
+  SUBROUTINE user_interpolate ( u )
+    ! This is an example of database independent interpolation subroutine usage;
+    ! predefined number of points and stack allocation has been used for that example.
+    ! Read also the info inside subroutine interpolate of module wavelet_filters_mod
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt, n_var), INTENT (IN) :: u
+    REAL (pr), DIMENSION (n_var, nwlt, dim) :: du, d2u
+    INTEGER, PARAMETER :: x_size = 100                ! number of points to interpolate into
+    REAL(pr) :: points(dim,x_size)
+    INTEGER :: var(1:n_var)                           ! interpolate for all variables
+    REAL (pr) :: res(1:n_var,1:x_size)                ! result of the interpolation
+    INTEGER :: i, j, interpolation_order, var_size
+    LOGICAL, SAVE :: BEEN_HERE = .FALSE.              ! file initialization flag
+    INTEGER, PARAMETER :: iunit = 91                  ! ...
+    CHARACTER*(*), PARAMETER :: filename = 'int.agr'  ! ...
+    INTEGER, SAVE :: set_counter = 0
+    REAL(pr), PARAMETER :: MARGIN = 0.0_pr            ! margin
+    REAL (4)  :: t0(0:2), t1(0:2)
+
+
+    ! set output file for debugging
+    IF (BEEN_HERE) THEN
+       ! open file for appending
+       OPEN (UNIT=iunit, FILE=filename, FORM='formatted', STATUS='old', POSITION='append', ERR=1)
+    ELSE
+       ! create new file
+       ! and write XMGR header
+       OPEN (UNIT=iunit, FILE=filename, FORM='formatted', STATUS='unknown', ERR=1)
+       WRITE (iunit,'("@g0 hidden false")')
+!!$       !BEEN_HERE = .TRUE.
+    END IF
+
+    
+    ! compute first derivatives to be passed to interpolate()
+    ! for 2.5 order interpolation
+    CALL c_diff_fast (u, du, d2u, j_lev, nwlt, HIGH_ORDER, 10, n_var, 1, n_var)
+    DO i=1,n_var
+       WRITE (*,'("   MAXVAL(ABS(u(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(u(1:nwlt,i)))
+       WRITE (*,'("   MAXVAL(ABS(du(1:nwlt,",I2,"))) = ",E17.10)') i, MAXVAL(ABS(du(i,1:nwlt,1:dim)))
+    END DO
+    
+
+    ! interpolate for all n_var variables,
+    ! set var_size and var(:) respectively
+    var_size = n_var
+    DO i=1,n_var
+       var(i) = i
+    END DO
+
+
+    ! predefine points to interpolate into
+    ! diagonal has been used for that example
+    DO i=1,x_size
+       DO j=1,dim ! xx(0:nxyz(:),1:dim)
+          points(j,i) = MARGIN + xx(0,j) + (xx(nxyz(j),j) - xx(0,j) - 2*MARGIN)*(i-1)/(1.0*(x_size-1))
+       END DO
+    END DO
+
+
+    ! perform interpolation for different orders
+    ! and write XMGR file ordered by the first coordinate
+    DO interpolation_order = 0,2
+!!$       !points (2:dim,:) = 3.1415_pr*0.5_pr
+!!$       !points (:,:) = 3.0_pr
+!!$       !var_size = 1       
+       CALL CPU_TIME( t0(interpolation_order) )
+       CALL interpolate( u, du, nwlt, n_var, &
+            x_size, points, interpolation_order, var_size, var, res(1:var_size,:) )
+       CALL CPU_TIME( t1(interpolation_order) )
+       DO j=1, var_size
+          DO i=1,x_size
+             WRITE (iunit,'(2(E12.5,1X))') points(1,i), res(j,i)
+          END DO
+          WRITE (iunit,'("&")')
+       END DO
+    END DO
+    set_counter = set_counter + 1
+    
+    
+    ! close XMGR file
+    CLOSE (iunit)
+    WRITE (*, '("   DEBUG: 0,1,3 order interpolation sets written ",I5," times")') set_counter
+    DO interpolation_order = 0,2
+       WRITE (*, '("CALL interpolate (USING CPU_TIME) = ", es12.5)') t1(interpolation_order) - t0(interpolation_order)
+    END DO
+    PAUSE
+    
+    
+    ! error handling
+    RETURN
+1   PRINT *, 'ERROR while opening file:', filename
+    STOP 'in user_interpolate'
+    
+  END SUBROUTINE user_interpolate
+  
+  
   
   SUBROUTINE  user_pre_process
     IMPLICIT NONE

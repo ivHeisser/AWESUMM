@@ -1181,7 +1181,8 @@ CONTAINS
   !-----------------------------------------------------------------------------------
   SUBROUTINE user_interpolate ( u )
     ! This is an example of database independent interpolation subroutine usage;
-    ! predefined number of points and stack allocation has been used for that example
+    ! predefined number of points and stack allocation has been used for that example.
+    ! Read also the info inside subroutine interpolate of module wavelet_filters_mod
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt, n_var), INTENT (IN) :: u
     REAL (pr), DIMENSION (n_var, nwlt, dim) :: du, d2u

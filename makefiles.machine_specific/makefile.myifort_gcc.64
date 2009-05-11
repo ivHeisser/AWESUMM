@@ -14,8 +14,8 @@ HDFINC    = /usr/local/hdf.4.1r5-linux/include
 
 # CGNS library has been compiled on scales with "--with-fortran=LOWERCASE --enable-lfs"
 SUPPORT_CGNS=YES
-CGNSLIBDIR = /usr/local/cgnslib/lib/
-CGNSINC = /usr/local/cgnslib/include/
+CGNSLIBDIR = /usr/local/cgnslib_2.3/lib/
+CGNSINC = /usr/local/cgnslib_2.3/include/
 
 # MPI library (standard compilation)
 MPIINC  =       -I/usr/local/include/
@@ -52,9 +52,9 @@ LINKLIB =	-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 #F77FLAGS   =       -w95 -w90 -cm -tpp7 -O1 -Vaxlib -cpp
 #CCFLAG   =	-O3 -unroll3 -tpp7
 
-FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -Vaxlib -O0 
-F77FLAGS =	-fpp -w95 -w90  -cm -O0
-CCFLAG   =	-O0 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
+FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -Vaxlib -O3 -DUSE_DEBUG_TIMERS 
+F77FLAGS =	-fpp -w95 -w90  -cm -O3
+CCFLAG   =	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 
 # my run-time checks
 #FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -Vaxlib -O1 -g -cpp -check noarg_temp_created

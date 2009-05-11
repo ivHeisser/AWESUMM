@@ -15,7 +15,8 @@ MODULE io_3D
        read_solution_dim,             &  ! get dimension and number of processors from .res file
        save_solution,                 &  ! write .res file
        error_opening,                 &  ! terminate program due to file opening error
-       deallocate_indx_DB                ! deallocate indx_DB
+       deallocate_indx_DB,            &  ! deallocate indx_DB
+       read_solution_free                ! clean allocated in read_solution()
 
 
   PRIVATE :: open_file_aux,           &  ! add "XXXX.res" to the generic filename
@@ -576,7 +577,7 @@ CONTAINS
   !
   ! IGNOREINIT (default F) ignores old values, e.g. from .inp file
   ! No error checking performed if IGNOREINIT is set.
-  SUBROUTINE  read_solution( scl, filename, do_read_all_vars, VERBLEVEL, EXACT, APPEND, IGNOREINIT, &
+  SUBROUTINE  read_solution ( scl, filename, do_read_all_vars, VERBLEVEL, EXACT, APPEND, IGNOREINIT, &
        CLEAN_IC_DD, ZERO_UPDATE )
     USE PRECISION   ! (pr)
     USE pde         ! u_variable_names
@@ -922,6 +923,25 @@ CONTAINS
           CALL test_alloc( alloc_stat, 'fntr in read_solution_aux_1', IC_par_size )
           ! set FILENUMTOREAD - which files to read
           CALL parallel_set_files_to_read (FILENUMTOREAD, mxyz_tmp, prd_tmp)
+
+          ! ----------------------------------------------------------
+          ! define EBUG_DOMAIN_PRINT to visualize domain decomposition
+          ! on a single processor (by reading par_proc_tree from file)
+!#define EBUG_DOMAIN_PRINT
+#ifdef EBUG_DOMAIN_PRINT
+          PRINT *, 'writing par_proc_tree.dat in io_3d:'
+          PRINT *, 'number_of_trees = ', SIZE(IC_par_proc_tree),', mxyz=', mxyz_tmp, ', prd=', prd_tmp
+          i = 1
+          DO WHILE (PRODUCT( mxyz_tmp*2**i + 1 - prd_tmp ).LT.SIZE(IC_par_proc_tree))
+             i = i + 1
+          END DO
+          PRINT *, 'number_of_trees = ', mxyz_tmp*2**i + 1 - prd_tmp
+          OPEN (UNIT=123,FILE='par_proc_tree.dat',FORM='unformatted')
+          WRITE (123) mxyz_tmp(1:dim)*2**i + 1 - prd_tmp(1:dim)
+          WRITE (123) IC_par_proc_tree
+          CLOSE (123)
+#endif
+          
           ! clean allocated
           IF (do_clean_ic_dd.AND.ALLOCATED(IC_par_proc_tree)) DEALLOCATE (IC_par_proc_tree)
        END IF
@@ -1754,7 +1774,7 @@ CONTAINS
     
     j_zn = j_mn
     call input_integer ('j_zn',j_zn,'default', &
-         ' j_zn, set evel of resoluiton outised the zone to j_zn')
+         ' j_zn, set level of resoluiton outised the zone to j_zn')
     xyzzone(1,:) = -1.0e12 ! default zone outside of which only j_zn points are kept
     xyzzone(2,:) =  1.0e12
     call input_real_vector ('coord_zone_min',xyzzone(1,:),dim,'default', &
@@ -1768,10 +1788,10 @@ CONTAINS
        WRITE(*,'(" ***************************************************************************")')
        WRITE(*,'(" *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *")')
        IF(3*j_mn <= j_mx) THEN
-          WRITE(*,'(" *           j_mn = ",I2," is too low, restart the simulations with j_mn > ",I2,"  *")') &
-               j_mn, INT(j_mx/3)
-          WRITE(*,'(" ***************************************************************************")')
-          CALL parallel_finalize; STOP
+!!$          WRITE(*,'(" *           j_mn = ",I2," is too low, restart the simulations with j_mn > ",I2,"  *")') &
+!!$               j_mn, INT(j_mx/3)
+!!$          WRITE(*,'(" ***************************************************************************")')
+!!$          CALL parallel_finalize; STOP
        ELSE
           WRITE(*,'(" ***************************************************************************")')
        END IF
@@ -2121,8 +2141,13 @@ CONTAINS
     ! (it is constant zero for a serial case)
     domain_meth = 0
     call input_integer ('domain_meth',domain_meth,'default')
+    ! Imbalance = MIN *100 / MAX, where
+    ! MIN and MAX are the numbers of wavelets per procesor (local nwlt)
+    ! Domain repartition will be forced if Imbalance < tolerance (default is 50%)
+    domain_imbalance_tol = 50.0_pr
+    call input_real ('domain_imbalance_tol',domain_imbalance_tol,'default')
     
-    
+
     ! Zoltan library related parameters:
     !
     ! Zoltan debug level (0-10)
@@ -3207,7 +3232,7 @@ CONTAINS
   !--------------------------------------------------------------------------------------------
   ! terminate the program with an optional  message
   SUBROUTINE error ( msg, msg1, msg2, msg3 )
-    USe parallel
+    USE parallel
     CHARACTER (LEN=*), INTENT(IN), OPTIONAL :: msg, msg1, msg2, msg3
 
     IF (par_rank.EQ.0) THEN
@@ -3222,4 +3247,33 @@ CONTAINS
     
   END SUBROUTINE error
 
+
+  !--------------------------------------------------------------------------------------------
+  ! clean allocated in read_solution()
+  SUBROUTINE read_solution_free (scl, KEEP_U, KEEP_NAMES)
+    USE pde                       ! u_variable_names, scl_global, n_var_wlt_fmly
+    USE field                     ! u
+    USE wlt_trns_vars             ! indx_DB, xx
+    REAL (pr) ,  DIMENSION (:), POINTER :: scl
+    LOGICAL, INTENT(IN), OPTIONAL :: KEEP_U, KEEP_NAMES
+    LOGICAL :: do_keep_u, do_keep_names
+    
+    do_keep_u = .FALSE.
+    do_keep_names = .FALSE.
+    IF (PRESENT(KEEP_U)) do_keep_u = KEEP_U
+    IF (PRESENT(KEEP_NAMES)) do_keep_names = KEEP_NAMES
+    
+    IF ( ASSOCIATED(scl) ) DEALLOCATE(scl)
+    IF ( ASSOCIATED(scl_global) ) DEALLOCATE(scl_global)
+    IF ( ALLOCATED(n_var_wlt_fmly) ) DEALLOCATE(n_var_wlt_fmly)
+    IF (ALLOCATED(xx)) DEALLOCATE (xx)
+    IF( ALLOCATED(indx_DB) ) CALL deallocate_indx_DB
+    
+    IF (.NOT.do_keep_u.AND.ALLOCATED(u)) &
+         DEALLOCATE (u)
+    IF (.NOT.do_keep_names.AND.ALLOCATED(u_variable_names)) &
+         DEALLOCATE (u_variable_names)
+    
+  END SUBROUTINE read_solution_free
+  
 END MODULE io_3D

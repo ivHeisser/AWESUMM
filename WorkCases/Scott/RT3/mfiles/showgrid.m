@@ -1,4 +1,4 @@
-function showgrid(filebase,iter,xoffset,clevs,jcs,watchit,spm)
+function showgrid(filebase,iter,xoffset,yshift,clevs,jcs,watchit,spm)
 
 close all
 file=strcat(filebase,'.')
@@ -65,7 +65,7 @@ while foundjmx==0
     end
 end
 
-clevs=min(clevs,jmx-max(min(jcs),1)+1)
+clevs=min(clevs,jmx-max(min(jcs),1)+1)+1;
 
 maxcol=0.8
 numcolorints=ceil((clevs-1)/6)
@@ -93,8 +93,8 @@ myjcs(1:length(jcs))=jcs
 legiter=1;
 
 for curc=1:clevs
-    j_min=max(max(myjcs(1:curc)),1);
-    j_max=min(myjcs(curc+1)-1,jmx);
+    j_min=max(max(myjcs(1:curc)),1)
+    j_max=min(myjcs(curc+1)-1,jmx)
     if j_max == 0
         j_max = -1
     end
@@ -103,6 +103,10 @@ for curc=1:clevs
         [xstm,ystm,zstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time] ...
             = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,1,x0,n0,spm);
         cd('mfiles')
+        
+        Ly=ymax-ymin;
+        ystm=ystm+yshift;
+        ystm(ystm>Ly)=ystm(ystm>Ly)-Ly;
         
         fprintf('time = %12.8f\n', time);     % 6/7/07 addition
         

@@ -60,7 +60,9 @@ MODULE wlt_trns_mod
        wlt_filt, &
        wlt_interpolate, &
        debug_print_u, &                     ! DEBUG print U values
-       set_filter_window_values
+       set_filter_window_values, &
+       delta_from_mask
+
 
 CONTAINS
 
@@ -659,7 +661,10 @@ CONTAINS
     LOGICAL :: mask(1:n_var) ! 
     INTEGER :: i, ii, j, ie, k, nwlt_new
     INTEGER :: wlt_type, face_type, id, id1, proc, ixyz(dim)
-    INTEGER, PARAMETER :: DU = 553
+
+    INTEGER, PARAMETER :: DU = 6 !553
+#define ADAPT_GRIDDEBUG
+
     REAL(pr) :: tmp1, tmp2
 
 #ifdef TREE_NODE_POINTER_STYLE_C
@@ -681,22 +686,22 @@ CONTAINS
     
 
 #ifdef MULTIPROC
-    IF (domain_meth.EQ.2.OR.domain_meth.EQ.3) &
-         PAUSE 'adapt_grid: WARNING: domain repartitioning will be forced'
+    !IF (domain_meth.EQ.2.OR.domain_meth.EQ.3) &
+    !     PAUSE 'adapt_grid: WARNING: domain repartitioning will be forced'
     !***********************************************************
     !* Repartition the domain
     !***********************************************************
     !
     !   This is the second call of domain partitioning,
     !   the first one is in init_DB_tree_aux before DB_declare_globals
-    IF (.TRUE. .OR. flag.EQ.1) THEN
+    IF (.TRUE. .OR. parallel_get_domain_imbalance(nwlt, par_rank.EQ.0) ) THEN
        ! flag==0 implies multiple calls in adaptation to initial conditions
        ! flag==1 implies single call after init_DB for a simple or IC restart
        !                 or single call during a timestep
-       CALL parallel_domain_decompose (VERB=(par_rank.EQ.0), METH=domain_meth, TASK=REPARTITION)
+       CALL parallel_domain_decompose (VERB=(par_rank.EQ.0), METH=domain_meth, TASK=PARTITION)
     END IF
-    IF (domain_meth.EQ.2.OR.domain_meth.EQ.3) &
-         PAUSE 'adapt_grid: WARNING: domain repartitioning has been forced'
+    !IF (domain_meth.EQ.2.OR.domain_meth.EQ.3) &
+    !     PAUSE 'adapt_grid: WARNING: domain repartitioning has been forced'
     
     
     
@@ -819,7 +824,7 @@ CONTAINS
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
-       WRITE (DU,'("==================== after zone_wlt ===================")')
+       WRITE (DU,'("==================== after zone_wlt before rc =========")')
        CALL count_DB (MAXLIST=list_gho, FILE=DU)
        WRITE (DU,'("=======================================================")')
        WRITE (DU,'(" ")')
@@ -835,6 +840,7 @@ CONTAINS
        END DO
     END DO
 
+    WRITE (DU,'("================= after rc before make_list_and_inform ========")')
         
 #ifdef MULTIPROC
     ! all current processor nodes marked as from other processors
@@ -853,7 +859,7 @@ CONTAINS
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
-       WRITE (DU,'("==================== after reconstruction_check =======")')
+       WRITE (DU,'("================= after rc before indices_tree ========")')
        CALL count_DB (MAXLIST=list_gho, FILE=DU)!, VERB=.TRUE.)
        WRITE (DU,'("j_lev=",I3)') j_lev
        WRITE (DU,'("j_lev_a=",I3)') j_lev_a
@@ -862,7 +868,6 @@ CONTAINS
        WRITE (DU,'(" ")')
     END IF
 #endif
-    
     
     
     
@@ -898,6 +903,9 @@ CONTAINS
     ! add ghosts (parallel version requires some preparation and cleaning)
 #ifdef MULTIPROC
     CALL add_ghost_DB_parallel_antea
+    WRITE (DU,'(" ")')
+    WRITE (DU,'("==================== after add_ghost_DB_parallel_antea =======")')
+    CALL count_DB (MAXLIST=list_gho, FILE=DU)
 #endif
     CALL add_ghost_DB
 
@@ -1114,6 +1122,7 @@ CONTAINS
                    DO WHILE (is_ok(c_pointer))
 #ifdef TREE_NODE_POINTER_STYLE_C
                       CALL DB_get_id_by_pointer (c_pointer,id)
+                      id1=IBSET(id,pos_old)
                       id1=IBSET(id,pos_old)
                       CALL DB_set_id_by_pointer (c_pointer,id1)
                       CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
@@ -2749,6 +2758,114 @@ CONTAINS
     
   END SUBROUTINE debug_print_u
   
+  SUBROUTINE delta_from_mask(delta_local,mask_local,nlocal)
+    !--Calculates weights for volume integration based on the Trapezoid
+    !--integration rule (second-order accurate).
+    USE precision
+    USE sizes
+    USE wlt_vars
+    USE util_vars
+    USE pde
+    USE db_tree 
+    IMPLICIT NONE
+
+    INTEGER, INTENT(IN) :: nlocal 
+    REAL (pr), DIMENSION(nlocal), INTENT(IN)::    mask_local
+    REAL (pr), DIMENSION(nlocal), INTENT(INOUT):: delta_local
+    INTEGER :: i, j, k, m, idim, id, id1
+    REAL (pr), DIMENSION(j_lev) :: delta_lev
+    INTEGER, DIMENSION(dim) :: ixyz, ixyz1
+    REAL (pr), DIMENSION(dim) :: lxyz
+    INTEGER :: i1(1), ii, j_df, wlt_type, face_type, dir_type, step, step_cube
+    INTEGER, DIMENSION(0:dim) :: i_p, i_p_cube
+    INTEGER, DIMENSION(dim) :: i_l, i_h
+    INTEGER, DIMENSION(dim,1) :: ZERO
+#ifdef TREE_NODE_POINTER_STYLE_C
+    INTEGER(pointer_pr) :: c_pointer      ! pointer to node of tree structure (integer in C/C++)
+#elif defined TREE_NODE_POINTER_STYLE_F
+    TYPE(node), POINTER :: c_pointer      ! (Fortran's native pointer)
+#endif
+
+    ZERO = 0
+    ixyz = 1 ! set up the last dimensions if 2-D case
+    ixyz1 = 1 ! set up the last dimensions if 2-D case
+    DO j = 1, j_lev
+       delta_lev(j)   =  PRODUCT(h(j,1:dim))**(1.0_pr/REAL(dim,pr)) !seting delta for each level of esolution
+    END DO
+
+    delta_local =  PRODUCT(h(j_mn,1:dim))**(1.0_pr/REAL(dim,pr)) !seting delta to the coarsest level
+
+    i_p_cube(0) = 1
+    i_p(0) = 1
+    DO i=1,dim
+       i_p(i) = i_p(i-1)*(1+nxyz(i))
+    END DO
+    DO j = 1, j_lev
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_lev
+                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   c_pointer = indx_DB(j_df,wlt_type,face_type,j)%p(k)%nptr
+                   i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                   CALL DB_get_id_by_pointer( c_pointer, id )
+                   IF(mask_local(i) == 1.0_pr) THEN               ! ALL grid points on the mask
+                      id1=IBSET(id,pos_msk)
+                   ELSE
+                      id1=IBCLR(id,pos_msk)
+                   END IF
+                   CALL DB_set_id_by_pointer (c_pointer,id1)
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
+ 
+    !----------------- Calculate local delta by level ----------------------
+    step_cube = 1
+    DO j = j_mn+1,j_lev
+       step = 2**(j_lev-j)
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_lev
+                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   c_pointer = indx_DB(j_df,wlt_type,face_type,j)%p(k)%nptr
+                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+                   ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
+                   CALL DB_get_id_by_pointer( c_pointer, id )
+                   IF(BTEST(id,pos_msk)) THEN
+                      i_l(:) = MAX(ixyz(:)-step,ZERO(:,1))
+                      i_h(:) = MIN(i_l(:)+2*step,nxyz(:)) 
+                      i_l(:) = MAX(i_h(:)-2*step,ZERO(:,1))
+                      i_l(:) = (1-prd(:))*i_l(:) + prd(:)*( ixyz - step )
+                      i_h(:) = (1-prd(:))*i_h(:) + prd(:)*( ixyz + step )
+                      !getting i based on location
+                      i_p_cube(1:dim) = (i_h-i_l)/step_cube + 1
+                      DO idim =1, dim
+                         i_p_cube(idim) = i_p_cube(idim-1)*i_p_cube(idim)
+                      END DO
+                      DO m = 1,i_p_cube(dim)
+                         ixyz1 = i_l + INT(MOD(m-1,i_p_cube(1:dim))/i_p_cube(0:dim-1))*step_cube
+                         ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim) + prd(1:dim)*MOD(ixyz1(:)+9*nxyz(1:dim),nxyz(1:dim))
+                         CALL DB_test_node ( ixyz1, j_lev, c_pointer )
+                         IF (is_ok(c_pointer)) THEN
+#ifdef TREE_NODE_POINTER_STYLE_C
+                               CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i ) ! indx for inverse mapping
+#elif defined TREE_NODE_POINTER_STYLE_F
+                               i = c_pointer%ival( nvarI_nwlt )                                     ! indx for inverse mapping
+#endif
+                               delta_local(i) = delta_lev(j)
+                         END IF
+                      END DO
+                   END IF
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
+
+  END SUBROUTINE delta_from_mask
+
+
 END MODULE wlt_trns_mod
 !**************************************************************************
 ! End wavelet transform subroutines

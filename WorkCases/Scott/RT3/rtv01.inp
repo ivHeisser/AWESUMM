@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'cbtest_tanhbuff.'
+file_gen = 'IC_vpert3.'
 dimension = 2		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
 IC_restart_station  = 1            #  ICrestart_station, after restart the next station number to use
@@ -24,11 +24,13 @@ IC_filename = 'results/ctest3.0000.res'
 
 Data_file_format = F    #  T = formatted, F = unformatted
 
-coord_min = -0.5, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
-coord_max =  0.5, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
+coord_min = -2.0, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
+coord_max =  2.0, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
 
 coord_zone_min = -5e+05,-5e+05,-5e+05		# XMINzone, etc
 coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
+#coord_zone_min =  -4.5,-5e+05,-5e+05		# XMINzone, etc
+#coord_zone_max =   4.5, 5e+05, 5e+05		# XMAXzone, etc
 
 eps_init = 1.0000000e-3  	#  EPS used to adapt initial grid  
 eps_run  = 1.0000000e-3  	#  EPS used in run  
@@ -42,8 +44,9 @@ j_IC = 20            	#  J_ICdatafile if the IC data does not have dimensions in
 J_MN = 1         	#  J_MN
 J_MX = 6            	#  J_MX
 J_FILT = 20            	#  J_FILT
+j_zn = 3                #  j_zone
 
-M_vector = 4,4,4	#  Mx, etc
+M_vector = 16,4,4	#  Mx, etc
 #M_vector = 160,8,8	#  Mx, etc  - For non-adaptive, unity aspect ratio
 periodic = 0,1,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
@@ -85,35 +88,35 @@ Jacoby_correction = F           # Jacoby_correction
 multigrid_correction = F        # multigrid_correction
 GMRES_correction  = F           # GMRES_correction 
 
-####THESE ARE FROM SHAN####
-kry_p = 0			#  kry_p
-kry_pertrb = 0			#  kry_perturb
-kry_p_coarse = 100           	#  kry_p_coarse
-len_bicgstab = 10             	#  len_bicgstab
-len_bicgstab_coarse = 100	#  len_bicgstab_coarse
-len_iter = 5            	#  len_iter
-
-W0 = 1.0000000e+00 	#  W0 underrelaxation factor for inner V-cycle
-W1 = 1.0000000e+00 	#  W1 underrelaxation factor on the finest level
-W2 = 0.5000000e+00 	#  W2 underrelaxation factor for weighted Jacoby (inner points)
-W3 = 0.5000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary points)
-W_min = 1.00000e-02	#  W_min correcton factor 
-W_max = 1.00000e-00 	#  W_max correction factor 
-############################
-
-#kry_p = 20			#  kry_p
-#kry_pertrb = 4			#  kry_perturb
+#####THESE ARE FROM SHAN####
+#kry_p = 0			#  kry_p
+#kry_pertrb = 0			#  kry_perturb
 #kry_p_coarse = 100           	#  kry_p_coarse
 #len_bicgstab = 10             	#  len_bicgstab
 #len_bicgstab_coarse = 100	#  len_bicgstab_coarse
 #len_iter = 5            	#  len_iter
-
+#
 #W0 = 1.0000000e+00 	#  W0 underrelaxation factor for inner V-cycle
 #W1 = 1.0000000e+00 	#  W1 underrelaxation factor on the finest level
 #W2 = 0.5000000e+00 	#  W2 underrelaxation factor for weighted Jacoby (inner points)
 #W3 = 0.5000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary points)
 #W_min = 1.00000e-02	#  W_min correcton factor 
 #W_max = 1.00000e-00 	#  W_max correction factor 
+#############################
+
+kry_p = 3			#  kry_p
+kry_pertrb = 3			#  kry_perturb
+kry_p_coarse = 100           	#  kry_p_coarse
+len_bicgstab = 6             	#  len_bicgstab
+len_bicgstab_coarse = 100	#  len_bicgstab_coarse
+len_iter = 5            	#  len_iter
+
+W0 = 1.0000000e+00 	#  W0 underrelaxation factor for inner V-cycle
+W1 = 1.0000000e+00 	#  W1 underrelaxation factor on the finest level
+W2 = 0.6000000e+00 	#  W2 underrelaxation factor for weighted Jacoby (inner points)
+W3 = 1.0000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary points)
+W_min = 1.00000e-02	#  W_min correcton factor 
+W_max = 1.00000e-00 	#  W_max correction factor 
 
 #kry_p = 11			#  kry_p
 #kry_p_coarse = 100           	#  kry_p_coarse
@@ -171,7 +174,7 @@ domain_split = 0,1,1  # flag to allow domain splitting in the given directions (
 Re = 1.0000000e+03      #  Re: Reynolds Number
 Pra = 1.0000000e+00       #  Pra: Prandtl Number
 Sc = 1.0000000e+00        #  Sc: Schmidt Number
-Fr = 1.0000000e+01        #  Fr: Froude Number
+Fr = 3.0000000e+00        #  Fr: Froude Number
 At = 5.0000000e-01        #  At: Atwood Number
 
 gamm = 1.5000000e+00, 1.5000000e+00  #gamm: specific heat ratio for each pure fluid
@@ -181,10 +184,31 @@ GRAV = T       # GRAV: T to include body force terms, F to ingore them
 BCver = 5      # BCver: 0=Dirichlet, 1=Simple, 2=0thOrder, 3=1stOrder, 4=1stOrderRHSrho, 5=PrevTimeStep,
                #        6=PrevTimeStepRHSrho, 7=1stOrderNotrho, 8=PrevNotrho, 9=AllPrev, 10=PurePrev
 evolBC = T     # evolBC: T to use evolutionary BCs, F to use algebraic BCs
-LODIit = T     # LODIit: T to use LODI BCs, F to use liu BCs
-cnvtBC = F     # cnvtBC: T to use convection zone BCs (Freund), F to use algebraic BCs
-buffBC = T     # buffBC: T to use buff zone damping BCs (Brinkman), F to use algebraic BCs
-polybuff = F   # polybuff: T to use polynomials for buff zone BCs,  F to use tanh
+#IF TRUE
+   dozeroFlux = T # dozeroFlux: T to set dtau_i1/dx_1 (i.ne.1)=dq_1/dx_1=dY/dx_1=0 for evolBC
+   LODIit = T     # LODIit: T to use LODI BCs, F to use liu BCs
+   pertchar = T   # pertchar: t to do characteristics on perturbed p and rho
+   PLpinf = T     # PLpinf: T to do Poinsot Lele P_inf Brinkman term with LODI
+   #IF TRUE
+      pBsig = 1.000e-01  # pBsig: sigma used in coefficient for pressure Brinkman term, 0 is no reflection
+   cnvtBC = F     # cnvtBC: T to use convection zone BCs (Freund), F to use algebraic BCs
+   #IF TRUE
+      pertcnvt = T   # pertcnvt: T to do convection zone with perturbed p and rho
+      polyconv = F   # polyconv: T to use polynomials for conv zone BCs,  F to use tanh
+   buffBC = F     # buffBC: T to use buff zone damping BCs (Brinkman), F to use algebraic BCs
+   #IF TRUE
+      polybuff = F   # polybuff: T to use polynomials for buff zone BCs,  F to use tanh
+      usewall = F    # usewall: T to use wall values for buff BC, F to use edge of buffer zone
+      modwallvals = T # modwallvals: T to modify wall values inside buffer
+      lvlbuff = T    # lvlbuff: T to use local values in buff BC, F to use boundary points
+      pBrink = T     # pBrink: T to do Brinkman buffer only on pressure
+
+buffBeta    = 2.0    # bufBeta: polynomial exponent for buff/convect BC
+buffU0      = 10.0   # buffU0: scale for convect BC
+buffSig     = 10.0   # buffSig: scale for buff BC
+buffDomFrac = 0.25    # buffDomFrac: domain fraction for buff/convect BC
+buffOff     = 0.5    # buffOff: x-offset used in tanh for buff BC
+buffFac     = 10.0   # buffFac: multiplication factor in tanh for buff BC
 
 #********** FOR IC ***********
 Tconst = 1.0000000e+00         # Tconst: constant value for Temperature
@@ -205,7 +229,7 @@ limitj_pts = 1                 # limitj_pts: 0 to use input, 1 to use MIN(inp,j_
 dellen = 1.0000000e-02         # dellen: delta length for IC mixing layer height
 usedellen = T                  # usedellen: T to use dellen for ptsacross, F to use ptsacross
 useminpts = T                  # useminpts: T to use minpts
-minpts = 8                     # minpts: minimum number of points across interface at j_lev
+minpts = 16                     # minpts: minimum number of points across interface at j_lev
 
 alphcoef = 4.000000e-00        # alphcoef: alph=alphcoef/kmax
 Dfac = 1.00000e-01             # Dfac: fraction to apply to diffusion dt in IC
@@ -219,28 +243,44 @@ mylen = 50                     # mylen: len for gmres in IC
 
 keepICpertsSep = T    # keepICpertsSep: T keep two fluid perturbation solution separate during IC')
 
-puseX = F         # puseX: T to use X distribution to smooth the pressure field for IC
-puseY = F         # puseY: T to use Y distribution to smooth the pressure field for IC
-stepic = F        # stepic: T to use step interface for IC, F to smooth
-doicdiff = F      # doicdiff: T to diffuse IC, F to use ERF or TANH
-diffalldir = F    # diffalldir: T to diffuse IC in all directions, F to do just in x
-useerf = T        # useerf: T to use ERF to smooth IC, F to use TANH
+#FIST TO BE TRUE
+   stepic = F        # stepic: T to use step interface for IC, F to smooth
+   doicdiff = F      # doicdiff: T to diffuse IC, F to use ERF or TANH
+   #IF TRUE
+      diffalldir = F    # diffalldir: T to diffuse IC in all directions, F to do just in x
+   #############
+   useerf = T        # useerf: T to use ERF to smooth IC, F to use TANH
+############
+   puseX = F         # puseX: T to use X distribution to smooth the pressure field for IC
+   puseY = F         # puseY: T to use Y distribution to smooth the pressure field for IC
 pflat = F         # pflat: T to use p0 flat with density moved, F to allow pressure shift
 hydropic = T      # hydropic: T to use elliptic solver -my_hydropress- to solve dp/dz=-rho*g IC
 hydroln = F       # hydroln: T solve for ln[p] in elliptic solver -my_hydropress-
 findpwall = F     # findpwall: T do hydropessln (dlnp/dz) first to find pwall, then do hydropess (dp/dz)
 shiftp = T        # shiftp: T to shift p
 useLins = T       # useLins: T do use Linsolve, F to use gmres
+Linsdu = 1        # Linsdu: 1 to do hyperbolic hyrdropresses, 2 FB/BB, 3 central
+pertvol = F       # pertvol: T to do volume perturbation
 
-perturbIC = F         # perturbIC: T to apply perturbation fields
-zerovelIC = F         # zerovelIC: T to impose zero velocity, F to use flat interface
-pertuseX = T          # pertpuseX: T to use X distribution to smooth perturbation for IC
-pertuseY = F          # pertpuseY: T to use Y distribution to smooth perturbation for IC
-pertstepic = F        # pertstepic: T to use step interface for IC perturbation, F to smooth
-pertdoicdiff = F      # pertdoicdiff: T to diffuse IC perturbation, F to use ERF or TANH
-pertdiffalldir = F    # pertdiffalldir: T to diffuse IC perturbation in all directions, F to do just in x
-pertuseerf = F        # pertuseerf: T to use ERF to smooth IC perturbation, F to use TANH
+etaofx = F        # etaofx: T to use perturbation a function of x
 
+perturbIC = T         # perturbIC: T to apply perturbation fields
+#IF TRUE
+   pertintIC = F         # pertintIC: T to impose perturbed interface, F to use flat interface
+   # IF FALSE 
+      pertvelIC = T      # pertvelIC: T to impose perturbed velocity, F to use perturb p and rho
+   #FIRST TO BE TRUE   
+      pertuseX = T          # pertpuseX: T to use X distribution to smooth perturbation for IC
+      pertuseY = F          # pertpuseY: T to use Y distribution to smooth perturbation for IC
+      pertstepic = F        # pertstepic: T to use step interface for IC perturbation, F to smooth
+      pertdoicdiff = F      # pertdoicdiff: T to diffuse IC perturbation, F to use ERF or TANH
+      #IF TRUE      
+         pertdiffalldir = F    # pertdiffalldir: T to diffuse IC perturbation in all directions, F to do just in x
+      ################
+      pertuseerf = F        # pertuseerf: T to use ERF to smooth IC perturbation, F to use TANH
+   #################
+##############
 checkgradp = F        # checkgradp: T to do checks on dp/dz
+
 #*****************************
 

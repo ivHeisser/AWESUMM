@@ -219,7 +219,7 @@ CONTAINS
     COMPLEX, DIMENSION(:,:), ALLOCATABLE :: res        ! FT result for the given K-vector
     INTEGER :: ie(1:MAXDIM)                            ! variable numbers
     REAL(pr) :: appb                                   ! actual percent of points per bin
-    INTEGER :: i, delta, r, np, ii, xyz(1:dim)
+    INTEGER :: delta, r, np, ii, xyz(1:dim)
     INTEGER, ALLOCATABLE :: knum(:), klim(:,:)         ! number of points in a bin, bin limits
     INTEGER :: anob                                    ! actual number of bins
     INTEGER :: i_pe(0:dim)                             ! local analog of I_P()
@@ -257,8 +257,8 @@ CONTAINS
     klim(anob,2) = N
 
     i_pe(0) = 1                                                  ! initialize coordinate transform
-    DO i=1,dim
-       i_pe(i) = i_pe(i-1)*(nxyz(i))                             ! xyz \in [0..N-1]
+    DO ii=1,dim
+       i_pe(ii) = i_pe(ii-1)*(nxyz(ii))                          ! xyz \in [0..N-1]
     END DO
 
     knum = 0                                    ! count number of points inside each shell
@@ -363,11 +363,11 @@ CONTAINS
     tmp2 = 0.0_pr
     DO ii=1,k_max_size
        mult = 1.0_pr
-       IF (fsq(k(1,i)).EQ.0) mult = 0.5_pr
+       IF (fsq(k(1,ii)).EQ.0) mult = 0.5_pr
        
-       e = mult * SUM( ABS(res(1:dim,i))**2 )
+       e = mult * SUM( ABS(res(1:dim,ii))**2 )
        tmp1 = tmp1 + e                          ! energy through the noncircular chunk
-       tmp2 = tmp2 + e * SUM( fsq(k(1:dim,i)) ) ! dissipation ...
+       tmp2 = tmp2 + e * SUM( fsq(k(1:dim,ii)) ) ! dissipation ...
     END DO
 
     mult = ( (nxyz(1)/2+1)*PRODUCT(nxyz(2:dim)) - SUM(knum(1:anob)) ) / (1.0_pr * k_max_size)
@@ -644,7 +644,7 @@ CONTAINS
     CHARACTER*(*), INTENT(IN) :: filename
     
     CALL read_solution_dim ( filename )
-    CALL read_solution ( scl, DO_RESTART_FALSE, filename, DO_READ_ALL_VARS_TRUE )
+    CALL read_solution ( scl, filename, DO_READ_ALL_VARS_TRUE )
     n_var = SIZE(u_variable_names(:))
 
     ! at this point we have:

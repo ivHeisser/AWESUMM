@@ -1,7 +1,7 @@
 MODULE SGS_incompressible
   !
-  ! SGS models for isotropic decaying turbulence
-  ! Boulder, 21 november 2007
+  ! SGS models for isotropic turbulence
+  ! Boulder, 21 April 2009
   !
   USE precision
   USE input_file_reader
@@ -38,6 +38,7 @@ MODULE SGS_incompressible
 
 
 !------------------ GDM  --------------------------------------------------------
+  REAL (pr) :: total_neg_sgs_diss, backscatter_frac 
   REAL (pr) :: total_resolved_diss, total_sgs_diss
   REAL (pr) :: Mcoeff ! Mij = Mcoeff * |S>2eps| Sij>2eps - (|S|Sij )>2eps
   LOGICAL :: clip_nu_nut ! if true clip nu + nu_t  in the sgs modeling
@@ -529,6 +530,8 @@ CONTAINS
           CALL parallel_global_sum( REAL=total_Ksgs )
        ELSE
           total_Ksgs = 0.0_pr
+          total_neg_sgs_diss = 0.0_pr
+          backscatter_frac = 0.0_pr 
        END IF
        
        IF (par_rank.EQ.0) THEN
@@ -546,13 +549,14 @@ CONTAINS
           PRINT *,'SGS_stats(), start = ', start 
           IF( start ) THEN
              write(UNIT=outputfileUNIT,ADVANCE='YES', FMT='( a )' ) &
-                  '%Time           tke            Cs             ttl_res_diss   ttl_sgs_diss   gridfilt_mask  testfilt_mask  Psgs_diss      total_Ksgs     eps'
+             '%Time           tke            Cs             ttl_res_diss   ttl_sgs_diss   gridfilt_mask  testfilt_mask  Psgs_diss      total_Ksgs     eps   total_neg_sgs_diss  backscatter_frac'
+
           END IF
           start = .FALSE.
           write(UNIT=outputfileUNIT,ADVANCE='YES' , &
-               FMT='(  5(e14.7 , '' '') , 2(i14 , '' ''), 3(e14.7 , '' ''))' ) &
+               FMT='(  5(e14.7 , '' '') , 2(i14 , '' ''), 5(e14.7 , '' ''))' ) &
                t, ttke, Cs, total_resolved_diss, total_sgs_diss, &
-               count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask, Psgs_diss, total_Ksgs, eps
+               count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask, Psgs_diss, total_Ksgs, eps, total_neg_sgs_diss, backscatter_frac 
           CLOSE(UNIT = outputfileUNIT)
        END IF
 
@@ -646,6 +650,7 @@ CONTAINS
   !
   SUBROUTINE sgs_model_setup( nlocal )
     USE wlt_trns_vars      ! indx_DB 
+    USE wlt_trns_mod       ! delta_from_mask
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     INTEGER, SAVE :: nlocal_last = 0
@@ -680,18 +685,24 @@ CONTAINS
     ! this part to find grid-filter local width delta(i) for LDM model
     !
     ! this is for uniform mesh, for streched meshes use DB_get_all_local_h
-    DO j = 1, j_lev
-       DO wlt_type = MIN(j-1,1),2**dim-1
-          DO face_type = 0, 3**dim - 1
-             DO j_df = j, j_lev
-                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
-                   i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-                   delta(i) = PRODUCT(h(j_df,1:dim))**(1.0_pr/REAL(dim,pr))
+    
+    IF( COUNT(u_g_mdl_gridfilt_mask==1.0_pr) == nwlt ) THEN
+       DO j = 1, j_lev
+          DO wlt_type = MIN(j-1,1),2**dim-1
+             DO face_type = 0, 3**dim - 1
+                DO j_df = j, j_lev
+                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                      i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                      delta(i) = PRODUCT(h(j_df,1:dim))**(1.0_pr/REAL(dim,pr))
+                   END DO
                 END DO
              END DO
           END DO
        END DO
-    END DO
+    ELSE
+       CALL delta_from_mask(delta,u_g_mdl_gridfilt_mask,nlocal)
+    END IF
+    
     PRINT *,'MINMAX delta', MINVAL( delta(:) ), MAXVAL( delta(:) )
     nlocal_last = nlocal
 
@@ -2182,6 +2193,15 @@ CONTAINS
     smod(:) =      tau_ij(:,1)*S(:,1) + tau_ij(:,2)*S(:,2) + tau_ij(:,3)*S(:,3) + &
          2.0_pr *( tau_ij(:,4)*S(:,4) + tau_ij(:,5)*S(:,5) + tau_ij(:,6)*S(:,6))
 
+    !
+    ! find total negative SGS dissipation: -tauij Sij < 0 (by Giuliano on 20 Apr 2009)
+    !
+    total_neg_sgs_diss = 0.0_pr
+    DO i = 1, nlocal
+      IF ( smod(i) < 0.0_pr ) total_neg_sgs_diss = total_neg_sgs_diss + smod(i)*dA(i)
+    END DO
+    PRINT *,'total negative SGS dissipation=', total_neg_sgs_diss
+
     PRINT *,'MINMAX tauij^*sij', MINVAL( smod(:) ), MAXVAL( smod(:)  )
     ! calculate total SGS diss
     total_sgs_diss = SUM( dA* smod ) 
@@ -2404,6 +2424,10 @@ CONTAINS
     CALL parallel_global_sum( REAL=tmp3 )
     IF (par_rank.EQ.0) print *, 'LDKMB: C_nu_ave=', tmp3/sumdA_global
     !
+    !number of points with negative C_nu  
+    backscatter_frac = float(COUNT( nu_t(:) < 0.0_pr ))/nlocal 
+    IF (par_rank.EQ.0) PRINT *, 'LDKMB: no. backscatter points', COUNT( nu_t(:) < 0.0_pr ), ' of', nlocal, backscatter_frac
+
     nu_t(:) = nu_t(:)*delta(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))
     tmp1 = MINVAL( nu_t(:) ); tmp2 = MAXVAL( nu_t(:) )
     CALL parallel_global_sum( REALMAXVAL=tmp1 )
@@ -2522,11 +2546,15 @@ CONTAINS
     tmp1 = MINVAL(  nu_t(:) ); tmp2 = MAXVAL(  nu_t(:) )
     CALL parallel_global_sum( REALMINVAL=tmp1 )
     CALL parallel_global_sum( REALMAXVAL=tmp2 )
-    PRINT *, 'LDKMG: C_nu', tmp1, tmp2
+    IF (par_rank.EQ.0) PRINT *, 'LDKMG: C_nu', tmp1, tmp2
     tmp3 = SUM(dA* nu_t(:))/sumdA_global
     CALL parallel_global_sum( REAL=tmp3 )
-    print *, 'LDKMG: C_nu_ave=', tmp3
+    IF (par_rank.EQ.0) print *, 'LDKMG: C_nu_ave=', tmp3
     
+    !number of points with negative C_nu  
+    backscatter_frac = float(COUNT( nu_t(:) < 0.0_pr ))/nlocal 
+    IF (par_rank.EQ.0) PRINT *, 'LDKMG: no. backscatter points', COUNT( nu_t(:) < 0.0_pr ), ' of', nlocal, backscatter_frac
+
     nu_t(:) = nu_t(:)*SQRT(MAX(0.0_pr,u_in(:,n_var_k)))
     IF ( deltaMij ) nu_t(:) = delta(:) * nu_t(:)
     !nu_t is nu_t now
