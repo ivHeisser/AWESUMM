@@ -32,7 +32,6 @@ MODULE code_aux
   PUBLIC :: aux__1, &                         ! filter wavelet coefficients before the transform
        aux_0, &                               ! perform inverse wavelet transform
        aux_1, &                               ! add all significant nodes and make the data non-periodic
-       aux_2, &                               ! clear the memory after READ_SOLUTION
        usage_res2vis, &                       ! print usage message (res2vis)
        read_file_type_res2vis, &              ! read command line parameters (res2vis)
        usage_int, &                           ! print usage message (int, int2)
@@ -187,28 +186,12 @@ CONTAINS
     !CALL read_input_finalize()
     i_h_inp = 123456
     i_l_inp = 111111
-    !**************** Predefeine maximum assymetry allowed ***********************************
-    DO trnsf_type = 0, n_trnsf_type !0 - regular, 1 - inernal
-       n_assym_prdct(:,trnsf_type)     = MAX(0*n_prdct,n_prdct)!0 !  N_assym_prdct for regualr wavelet transform       %
-       n_assym_prdct_bnd(:,trnsf_type) = MAX(0*n_prdct,n_prdct)!1 !  N_assym_prdct_bnd for regualr wavelet transform   % 
-       n_assym_updt(:,trnsf_type)      = 0!MAX(0*n_updt, n_updt)!0 !  N_assym_updt for regualr wavelet transform        %
-       n_assym_updt_bnd(:,trnsf_type)  = 0!MAX(0*n_updt, n_updt)!1 !  N_assym_updt_bnd for regualr wavelet transform    %
-    END DO
-    nd_assym_high        = 0!MAX(0,n_diff)!0 !  Nd_assym_high                                     %
-    nd_assym_bnd_high    = 1!MAX(1,n_diff)!1 !  Nd_assym_bnd_high                                 %
-    nd2_assym_high       = 0!MAX(0,n_diff) !  Nd2_assym_high                                    %
-    nd2_assym_bnd_high   = 2!MAX(2,n_diff) !  Nd2_assym_bnd_high                                %
-    nd_assym_low         = 0!2*n_diff +3 !  Nd_assym_low                                      %
-    nd_assym_bnd_low     = 1!2*n_diff +3 !  Nd_assym_bnd_low                                  %
-    nd2_assym_low        = 0!2*n_diff +3 !  Nd2_assym_low                                     %
-    nd2_assym_bnd_low    = 2!2*n_diff +3 !  Nd2_assym_bnd_low                                 %
-    !**********************************************************************************
-    
-    nd_assym =     (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
-    nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/) 
-    nd2_assym =    (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
-    nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/) 
-    
+
+
+    ! set n_assym_prdct/prdct_bnd/updt/updt_bnd
+    CALL set_max_assymetry ( KEEP_READ_INPUT=.TRUE. )
+
+
     nbnd = 0
     ibnd=imp6(i_h_inp)
     ibc=imp6(i_l_inp)
@@ -322,6 +305,25 @@ CONTAINS
     TYPE(node), POINTER :: c_ptr                           ! (Fortran's native pointer)
 #endif
     
+
+    ! ----------------------------------------------------------
+    ! define EBUG_DOMAIN_PRINT to visualize domain decomposition
+    ! on a single processor (by reading par_proc_tree from file)
+!#define EBUG_DOMAIN_PRINT
+#ifdef EBUG_DOMAIN_PRINT
+    INTEGER, ALLOCATABLE :: ppt_read(:), dom_rnd_mult(:), dom_loc(:)
+    INTEGER :: i_pj_tree(0:dim), num_trees(dim), xyz_tr(dim), SEED(2)
+    REAL(pr) :: rnd
+#endif
+    ! ----------------------------------------------------------
+    ! define EBUG_SINGLE_PROC_ZONE
+    ! to visualize single processor boundary zone to be communicated
+!#define EBUG_SINGLE_PROC_ZONE
+#ifdef EBUG_SINGLE_PROC_ZONE
+    INTEGER, ALLOCATABLE :: node_to_recv(:)
+    INTEGER :: node_to_recv_len, tmpwrite, xyz_tmpd(dim), ii_tmp, iii
+#endif
+    
     
     ! set integer variable numbers
     i_level = 0
@@ -333,8 +335,55 @@ CONTAINS
        IF(ADD_DOMAIN) i_domain = i_level + 1
     END IF
     
+    
+    ! ----------------------------------------------------------
+    ! define EBUG_DOMAIN_PRINT to visualize domain decomposition
+    ! on a single processor (by reading par_proc_tree from file)
+#ifdef EBUG_DOMAIN_PRINT
+    IF (i_domain.GT.0) THEN
+       OPEN (UNIT=123,FILE='par_proc_tree.dat',FORM='unformatted')
+       READ (123) num_trees(1:dim)
+       ALLOCATE (ppt_read(PRODUCT(num_trees(1:dim))))
+       READ (123) ppt_read(1:PRODUCT(num_trees(1:dim)))
+       CLOSE (123)
+       ALLOCATE (dom_rnd_mult(0:MAXVAL(ppt_read)), dom_loc(0:MAXVAL(ppt_read)))
+       i_pj_tree(0) = 1
+       DO i=1,dim
+          i_pj_tree(i) = i_pj_tree(i-1)*num_trees(i)
+       END DO
+       SEED = 54321
+       CALL RANDOM_SEED(PUT=SEED)
+       dom_rnd_mult = 1
+       DO i=0,MAXVAL(ppt_read)
+          CALL RANDOM_NUMBER (rnd)
+          dom_rnd_mult(i) = INT(rnd*100)
+          dom_loc(i) = i
+       END DO
+       ! manual adjustment for domains to look separately
+       dom_rnd_mult = 1
+       CALL switch_ij (dom_loc, MAXVAL(ppt_read), 4, 5)
+       CALL switch_ij (dom_loc, MAXVAL(ppt_read), 6, 7)
+       CALL switch_ij (dom_loc, MAXVAL(ppt_read), 0, 1)
+    END IF
+#endif
+    
+    ! ----------------------------------------------------------
+    ! define EBUG_SINGLE_PROC_ZONE
+    ! to visualize single processor boundary zone to be communicated
+#ifdef EBUG_SINGLE_PROC_ZONE
+    IF (i_level.GT.0) THEN
+       OPEN (UNIT=123,FILE='nodes.p0.dat',FORM='unformatted')
+       READ (123) i_pm(0:dim), &                          ! <--> 1D written index
+            node_to_recv_len                              ! n_transfer_send
+       ALLOCATE (node_to_recv(1:node_to_recv_len))
+       READ (123) node_to_recv(1:node_to_recv_len)      ! 1D index of the nodes at j_mx
+       CLOSE (123)
+    END IF
+#endif
 
 
+
+    
     ! initialize i_p array for 1d into 3d coordinate transform
     i_p(0) = 1
     i_pm(0) = 1
@@ -389,13 +438,40 @@ CONTAINS
                          CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, iwlt )
                       END IF
                       IF (i_level.GT.0) THEN
+                         ! define EBUG_SINGLE_PROC_ZONE
+                         ! to visualize single processor boundary zone to be communicated
+#ifdef EBUG_SINGLE_PROC_ZONE
+                         ii_tmp = 1+SUM( (xyz(1:dim)*2**(j_mx-db_j_max)) *i_pm(0:dim-1))    ! ... at j_mx
+                         tmpwrite = 0
+                         DO iii=1,node_to_recv_len
+                            IF (node_to_recv(iii).EQ.ii_tmp) tmpwrite = 1
+                         END DO
+                         CALL DB_set_ifunction_by_pointer ( c_ptr, i_level, i_level, tmpwrite )
+#else
                          CALL DB_set_ifunction_by_pointer ( c_ptr, i_level, i_level, j )
                          lev_stat(j) = lev_stat(j) + 1
+#endif
                       END IF
                       IF (i_domain.GT.0) THEN
+                         ! define EBUG_DOMAIN_PRINT to visualize domain decomposition
+                         ! on a single processor (by reading par_proc_tree from file)
+#ifdef EBUG_DOMAIN_PRINT
+                         domain = dom_loc( ppt_read( 1+SUM( (xyz(1:dim)/2**(db_j_max-j_tree_root)) *i_pj_tree(0:dim-1)) ) )
+                         domain = domain * dom_rnd_mult(domain)
+                         
+#ifdef EBUG_SINGLE_PROC_ZONE
+                         domain = domain + 1
+                         IF (domain.EQ.1) THEN
+                            domain = 10
+                         ELSE
+                            domain = 9
+                         END IF
+#endif
+#else
                          CALL DB_get_proc_by_coordinates ( xyz, db_j_max, domain )    ! processor the node belongs to
-                         CALL DB_set_ifunction_by_pointer ( c_ptr, i_domain, i_domain, domain )
                          dom_stat(domain) = dom_stat(domain) + 1
+#endif
+                         CALL DB_set_ifunction_by_pointer ( c_ptr, i_domain, i_domain, domain )
                       END IF
 #elif defined TREE_NODE_POINTER_STYLE_F
                       IF (var_add_mode.EQ.0) THEN
@@ -404,13 +480,31 @@ CONTAINS
                          c_ptr%ival(1) = iwlt
                       END IF
                       IF (i_level.GT.0) THEN
+                         ! define EBUG_SINGLE_PROC_ZONE
+                         ! to visualize single processor boundary zone to be communicated
+#ifdef EBUG_SINGLE_PROC_ZONE
+                         ii_tmp = 1+SUM( (xyz(1:dim)*2**(j_mx-db_j_max)) *i_pm(0:dim-1))    ! ... at j_mx
+                         tmpwrite = 0
+                         DO iii=1,node_to_recv_len
+                            IF (node_to_recv(iii).EQ.ii_tmp) tmpwrite = 1
+                         END DO
+                         CALL DB_set_ifunction_by_pointer ( c_ptr, i_level, i_level, tmpwrite )
+#else
                          c_ptr%ival(i_level) = j
                          lev_stat(j) = lev_stat(j) + 1
+#endif
                       END IF
                       IF (i_domain.GT.0) THEN
+                         ! define EBUG_DOMAIN_PRINT to visualize domain decomposition
+                         ! on a single processor (by reading par_proc_tree from file)
+#ifdef EBUG_DOMAIN_PRINT
+                         domain = dom_loc( ppt_read( 1+SUM( (xyz(1:dim)/2**(db_j_max-j_tree_root)) *i_pj_tree(0:dim-1)) ) )
+                         domain = domain * dom_rnd_mult(domain) + 1
+#else
                          CALL DB_get_proc_by_coordinates ( xyz, db_j_max, domain )
-                         c_ptr%ival(i_domain) = domain
                          dom_stat(domain) = dom_stat(domain) + 1
+#endif
+                         c_ptr%ival(i_domain) = domain
                       END IF
 #endif
 
@@ -428,6 +522,23 @@ CONTAINS
        END DO
     END IF
     
+
+    
+    ! ----------------------------------------------------------
+    ! define EBUG_DOMAIN_PRINT to visualize domain decomposition
+    ! on a single processor (by reading par_proc_tree from file)
+#ifdef EBUG_DOMAIN_PRINT
+    IF (i_domain.GT.0) DEALLOCATE (ppt_read,dom_rnd_mult, dom_loc)
+#endif
+    ! ----------------------------------------------------------
+    ! define EBUG_SINGLE_PROC_ZONE
+    ! to visualize single processor boundary zone to be communicated
+#ifdef EBUG_SINGLE_PROC_ZONE
+    IF (i_level.GT.0) DEALLOCATE (node_to_recv)
+#endif
+
+
+
     ! communications below use prd(:) to get 1d coordinates of points to transfer
     ! although request_boundary_nodes() requires the original prd(:), prd_old(:),
     ! to transfer the external boundaries
@@ -501,8 +612,29 @@ CONTAINS
          ' number of nodes at domain 0:', par_size-1, ' is', dom_stat(0:par_size-1)
     IF (add_size.GT.0) &
          WRITE (*,'(" number of boundary nodes:",I8)') add_size
-    
+
+
+
   END SUBROUTINE aux_1
+
+
+  !------------------------------------------------------------------------------------------------
+  ! exchange i-j values of an array
+#ifdef EBUG_DOMAIN_PRINT
+  SUBROUTINE switch_ij (arr, len, i, j)
+    INTEGER, INTENT(IN) :: i, j, len
+    INTEGER, INTENT(INOUT) :: arr(0:len)
+    INTEGER :: tmp
+    
+    IF (MAX(i,j).GT.len.OR.MIN(i,j).LT.0) STOP 'error array bounds in SWITCH_IJ()'
+
+    tmp = arr(i)
+    arr(i) = arr(j)
+    arr(j) = tmp
+    
+  END SUBROUTINE switch_ij
+#endif
+
   !------------------------------------------------------------------------------------------------
   ! PUBLIC
   ! filter wavelet coefficients before the transform
@@ -567,27 +699,6 @@ CONTAINS
     PRINT *, 'aux__1: coefficient filtering - done'
     
   END SUBROUTINE aux__1
-
-  !------------------------------------------------------------------------------------------------
-  !------------------------------------------------------------------------------------------------
-  ! PUBLIC
-  ! clean the memory except for U_VARIABLE_NAMES
-  ! (it could be nice to have such a subroutine inside IO_3D module)
-  SUBROUTINE aux_2 (scl, var_add_marker)
-    USE pde                       ! u_variable_names, scl_global, n_var_wlt_fmly
-    USE field                     ! u
-    USE wlt_trns_vars             ! indx_DB, xx
-    REAL (pr) ,  DIMENSION (:), POINTER :: scl
-    INTEGER, INTENT(IN) :: var_add_marker
-    
-    IF ( ALLOCATED(u_variable_names) ) DEALLOCATE(u_variable_names)
-    IF ( ASSOCIATED(scl) ) DEALLOCATE(scl)
-    IF ( ASSOCIATED(scl_global) ) DEALLOCATE(scl_global)
-    IF ( ALLOCATED(n_var_wlt_fmly) ) DEALLOCATE(n_var_wlt_fmly)
-    IF ( ALLOCATED(xx) ) DEALLOCATE(xx)
-    IF ( ALLOCATED(indx_DB) ) DEALLOCATE(indx_DB)
-    IF ((var_add_marker.EQ.0).AND.ALLOCATED(u) ) DEALLOCATE(u)
-  END SUBROUTINE aux_2
 
   !------------------------------------------------------------------------------------------------
   !------------------------------------------------------------------------------------------------
