@@ -9,7 +9,7 @@
 ! J_full - level below which all grid points are present (not uses defined), for faster derivative calculation              
 ! dim - dimensionality of the problem, 2 or 3
 ! nbhd - parameter for finding nearest points, used for derivative calculations
-! n_df - the code has n_df+1 families of derivateives (upwind, downwind, central) * (low and high order) 
+! n_df - the code has n_df+1 families of derivateives (backward_biased, forward_biased, central) * (low and high order) 
 !        low order is used for V-cycle in elliptic solver
 ! mxyz(3) - # of points on the coarsest level in corresponding directions
 ! nxyz(3) - # of points at the finest level at coresponding directions
@@ -20,13 +20,13 @@
 ! n_assym_****_bnd - maximum assymetry allowed in the interpolation stencil for boundary points
 !                   ( used to reduce order of boundary wlts)
 ! nd_assym_*** - the same for derivative calcualtion
-! upwind, downwind - vectors of dimension n_df+1 that define derivative operators, i.e. upwind and downwind biased 
+! backward_bias, forward_bias - vectors of dimension n_df+1 that define derivative operators, i.e. backward_bias and forward_bias biased 
 ! ibnd - defines the order of the boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax), e.g. 132465
 ! nbnd - # of points on each boundary
 ! ibc - denotes wheter boundary algebraic or evolution type (not in use curently)
 ! xyzlimits(2,3)  - x,y,z domain min-max limits
 ! xyzzone(2,3)  - x, y, z, min-max limits where grid refinement is allowed, 
-!                 outside of this zone the gird is uniform set to j_mn level.
+!                 outside of this zone the gird is uniform set to j_zn level.
 ! j_mx maxe wavelet level
 ! j_mn min wavelet level
 ! j_init min wavelet level during reading any initial data and intial grid adaptation
@@ -38,7 +38,7 @@ MODULE wlt_vars
 !$  USE OMP_LIB
   PUBLIC
   INTEGER :: n_diff
-  INTEGER :: j_lev, j_full, j_mn, j_mx, j_tree_root !, j_full_inside
+  INTEGER :: j_lev, j_full, j_mn, j_mx, j_zn, j_tree_root !, j_full_inside
   INTEGER :: j_mn_init  ! serves as j_mn during grid adaptation for initial conditions
   INTEGER :: j_mn_evol  ! serves as j_mn during time evolution 
   INTEGER :: j_lev_init ! initial level of resolution to start grid adaptation during IC 
@@ -47,13 +47,14 @@ MODULE wlt_vars
 
   INTEGER ::  dim
   INTEGER, PARAMETER ::  nbhd = 1, n_df = 5, n_wlt_fmly = 1, n_trnsf_type = 1
-  INTEGER, DIMENSION(0:n_wlt_fmly) :: n_prdct, n_updt
+  INTEGER, DIMENSION(0:n_wlt_fmly) :: n_prdct, n_updt, &            ! N predict/update
+       n_prdct_resfile, n_updt_resfile                              ! ... as read from .res file (in restart)
   INTEGER                          :: maxval_n_prdct, maxval_n_updt !defined as maxval(n_prdct),maxval(n_updt) in io_3d:read_input()
   INTEGER, DIMENSION(3) :: mxyz, prd, grid     ! Oleg: dimensionality should not be hardwired
   INTEGER, DIMENSION(0:n_wlt_fmly,0:n_trnsf_type) ::  n_assym_prdct, n_assym_updt,n_assym_prdct_bnd,n_assym_updt_bnd
   INTEGER, DIMENSION(0:n_df) ::  nd_assym, nd_assym_bnd, nd2_assym, nd2_assym_bnd
-  INTEGER, DIMENSION(0:n_df) ::  upwind = (/0,0,1,1,0,0/), downwind = (/0,0,0,0,1,1/) !Note if upwind=1, downwind=0 or vise versa
-  INTEGER, DIMENSION(0:n_wlt_fmly) ::  wlt_upwind = (/0,0/), wlt_downwind = (/0,0/) !Note if upwind=1, downwind=0 or vise versa
+  INTEGER, DIMENSION(0:n_df) ::  backward_bias = (/0,0,1,1,0,0/), forward_bias = (/0,0,0,0,1,1/) !Note if backward_bias=1, forward_bias=0 or vise versa
+  INTEGER, DIMENSION(0:n_wlt_fmly) ::  wlt_backward_bias = (/0,0/), wlt_forward_bias = (/0,0/) !Note if backward_bias=1, forward_bias=0 or vise versa
   LOGICAL :: BNDzone
   ! OLEG: need to make flexible dimension and not hardwired
   INTEGER , DIMENSION(6)::  ibnd, nbnd, ibc   ! Oleg: dimensionality should not be hardwired
@@ -65,6 +66,9 @@ MODULE wlt_vars
                                                  ! LOW_ORDER flag is now input at run time to match old functionality
   INTEGER, PARAMETER :: LOW_ORDER  = 0           ! FLAG - low order wavelet trnsform and derivative order (0 or 1)
   INTEGER, PARAMETER :: HIGH_ORDER = 1           ! FLAG - high order wavelet trnsform and derivative order
+  INTEGER, PARAMETER :: BIASING_NONE     = 0     ! FLAG - no biosing in derivative operator
+  INTEGER, PARAMETER :: BIASING_BACKWARD = 2     ! FLAG - no biosing in derivative operator
+  INTEGER, PARAMETER :: BIASING_FORWARD  = 4     ! FLAG - no biosing in derivative operator
   INTEGER, PARAMETER :: WLT_TRNS_FWD = 1         ! FLAG forward wlt transform
   INTEGER, PARAMETER :: WLT_TRNS_INV = -1        ! FLAG inverse wlt transform
   INTEGER, PARAMETER :: WLT_TRNS_INV_wGHOST = -2 ! FLAG inverse wlt transform using ghost points
@@ -98,4 +102,47 @@ MODULE wlt_vars
   INTEGER, DIMENSION (:), ALLOCATABLE :: lv_intrnl
   INTEGER, DIMENSION (:,:,:), ALLOCATABLE :: lv_bnd
 
+
+CONTAINS
+  !--------------------------------------------------------------------------------------------
+  ! Predefine maximum assymetry allowed
+  ! Used in (1) IC_file reading, (2) in init_DB while transforming to a different n_updt,
+  ! (3) in post-processing codes
+  SUBROUTINE set_max_assymetry ( KEEP_READ_INPUT )
+    LOGICAL, OPTIONAL, INTENT(IN) :: KEEP_READ_INPUT ! false by default
+    !                                                ! If true - keep the values from .res file
+    !                                                ! (in post-processing calls)
+    INTEGER :: trnsf_type, &
+         nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low, &
+         nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high
+    LOGICAL :: do_kri
+
+    do_kri = .FALSE.
+    IF (PRESENT(KEEP_READ_INPUT)) do_kri = KEEP_READ_INPUT
+    
+    IF (do_kri) THEN
+       DO trnsf_type = 0, n_trnsf_type !0 - regular, 1 - inernal
+          n_assym_prdct(:,trnsf_type)     = MAX(2*n_prdct,n_prdct)!0 !  N_assym_prdct for regualr wavelet transform       %
+          n_assym_prdct_bnd(:,trnsf_type) = MAX(2*n_prdct,n_prdct)!1 !  N_assym_prdct_bnd for regualr wavelet transform   % 
+          n_assym_updt(:,trnsf_type)      = 0!MAX(0*n_updt, n_updt)!0 !  N_assym_updt for regualr wavelet transform        %
+          n_assym_updt_bnd(:,trnsf_type)  = 0!MAX(0*n_updt, n_updt)!1 !  N_assym_updt_bnd for regualr wavelet transform    %
+       END DO
+    END IF
+    
+    nd_assym_high        = n_diff+1!MAX(0,n_diff)!0 !  Nd_assym_high                                     %
+    nd_assym_bnd_high    = n_diff+1!MAX(1,n_diff)!1 !  Nd_assym_bnd_high                                 %
+    nd2_assym_high       = n_diff+2!MAX(0,n_diff) !  Nd2_assym_high                                    %
+    nd2_assym_bnd_high   = n_diff+2!MAX(2,n_diff) !  Nd2_assym_bnd_high                                %
+    nd_assym_low         = 0!2*n_diff +3 !  Nd_assym_low                                      %
+    nd_assym_bnd_low     = 1!2*n_diff +3 !  Nd_assym_bnd_low                                  %
+    nd2_assym_low        = 0!2*n_diff +3 !  Nd2_assym_low                                     %
+    nd2_assym_bnd_low    = 2!2*n_diff +3 !  Nd2_assym_bnd_low                                 %
+    
+    nd_assym =     (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
+    nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/) 
+    nd2_assym =    (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
+    nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/)
+    
+  END SUBROUTINE set_max_assymetry
+  
 END MODULE wlt_vars

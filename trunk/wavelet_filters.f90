@@ -21,7 +21,7 @@ MODULE wavelet_filters_mod
   END TYPE tree_node
 
   TYPE group_of_nodes_of_one_level                     !size, integer*4
-     TYPE(tree_node), DIMENSION(:), ALLOCATABLE :: arr !36     ! space for the nodes
+     TYPE(tree_node), DIMENSION(:), POINTER :: arr     !36     ! space for the nodes
      INTEGER :: arr_len                                !4      ! ALLOCATED LENGTH OF ARR(:)
      INTEGER :: prev_len                               !4      ! CUMULATIVE LENGTH OF PREVIOUSLY ALLOCATED SPACE
      TYPE(group_of_nodes_of_one_level), POINTER :: tptr!4      ! next chunk of the tree
@@ -152,7 +152,7 @@ CONTAINS
     WRITE (*,'("level: allocated:    filled:   nonzero:      nwlt:")')   ! statistics by level
     DO j=j1,j2
        IF ( lnwlt(j).GT.0 ) &
-            WRITE (*,'(I6X,4(3X,I8))') j, &
+            WRITE (*,'(I6,1X,4(3X,I8))') j, &
             info_lev(j)%tptr%arr_len, fil_len(j), fnz_len(j), lnwlt(j)
        ! count nonzero nodes of that level directly
        IF (V3) WRITE (*, ADVANCE='NO', FMT='(A)') '(iwlt, ptr)='
@@ -254,7 +254,7 @@ CONTAINS
   SUBROUTINE tree_allocate_level( j, num, opt_flag )
     ! allocate level of the tree
     INTEGER, INTENT(IN) :: j, &         ! level to allocate
-         num                            ! number of nodes in index_DB at that level
+         num                            ! number of nodes in indx_DB at that level
     LOGICAL, INTENT(IN) :: opt_flag     ! .TRUE. for j .NE. j_mn
     TYPE(group_of_nodes_of_one_level), POINTER :: tree_
     INTEGER :: old_total_arr_len, requested
@@ -309,6 +309,31 @@ CONTAINS
        info_len(j) = tree%arr_len    ! and its length has been already set in tree_allocate
     END IF
   END SUBROUTINE tree_allocate_level
+  !----------------------------------------------
+  SUBROUTINE tree_add_nonperiodic_j_mn( i_pjm )
+    ! add nonperiodic nodes at j_mn level to the tree
+    ! by copying the correspondent periodic entries into
+    ! the mesh at j_mn which is always nonperiodic
+    INTEGER, INTENT(IN) :: i_pjm(0:dim)   ! i_pjm <--> j_mn, computed in interpolate()
+    INTEGER :: ii, ixyz(dim), bnd(dim), i
+    
+    ! set upper boundary coordinate at j_mn
+    bnd = mxyz*2**(j_mn-1)
+    
+    ! look for zero iwlt nodes in the tree%
+    DO ii=i_pjm(1),i_pjm(dim)
+       IF (tree%arr(ii)%iwlt.EQ.0) THEN
+          ixyz(1:dim) = INT(MOD(ii-1,i_pjm(1:dim))/i_pjm(0:dim-1)) ! 3D coord on j_mn
+          IF (V2) PRINT *, 'expanding ii=',ii, ixyz
+          ixyz(1:dim) = (1-prd(1:dim))*ixyz(:) + prd(:)*MOD(ixyz(:)+bnd(:),bnd(:))
+          i = 1+SUM(ixyz(1:dim)*i_pjm(0:dim-1))                    ! 1D coord on j_mn
+          IF (V2) PRINT *, '     into i =',i, ixyz
+          tree%arr(ii)%iwlt = tree%arr(i)%iwlt
+          tree%arr(ii)%ptr = tree%arr(i)%ptr
+       END IF
+    END DO
+
+  END SUBROUTINE tree_add_nonperiodic_j_mn
   !----------------------------------------------
   SUBROUTINE tree_set_ptr_iwlt( level, index, ptr, iwlt )
     ! set tree(level)%arr(index)%ptr and tree(level)%arr(index)%iwlt
@@ -392,6 +417,12 @@ CONTAINS
     ! Result is to be returned as res(1:nvar,1:x_size),
     ! where var_size is the number of variables to interpolate for, whose global
     ! numbers (1..n_var) are to be provided in the array variables(1:var_size).
+    !
+    ! Interpolation orders:
+    !   0 - nearest leftmost box corner value
+    !   1 - linear in each direction
+    !   3 - 3rd order in each direction
+    !
     USE wlt_trns_vars    ! indx_DB
     INTEGER, INTENT (IN) :: nwlt, n_var, x_size, var_size   ! sizes
     INTEGER, INTENT (IN) :: interpolation_order             ! order: 0, 1, 3
@@ -471,11 +502,12 @@ CONTAINS
     !===================================================
     CALL tree_allocate( j_mn, j_lev, Nwlt_lev(j_lev,1) )  ! initial tree allocation
     
-    ! build AMR tree from index_DB
-    ! allocate space for j_mn (regular grid)
-    lnwlt(j_mn) = PRODUCT(mxyz(1:dim)*2**(j_mn-1)+ONE(1:dim)-prd(1:dim))
+    ! build AMR tree from indx_DB
+    ! allocate space for j_mn (regular nonperiodic grid)
+    ! (should be nonperiodic since tree_set_ptr_iwlt places node in a nonperiodic indx_DB related ii at j_mn index)
+    lnwlt(j_mn) = PRODUCT(mxyz(1:dim)*2**(j_mn-1)+ONE(1:dim)) !-prd(1:dim))
     CALL tree_allocate_level( j_mn, lnwlt(j_mn), OPTIMIZE_NO ) ! allocate space for j_mn level
-
+    
     ! fill tree at j_mn level
     DO j = 1, j_mn
        DO ftc = 0, 3**dim - 1
@@ -612,7 +644,9 @@ CONTAINS
        CALL tree_stat( j_mn, j ) ! compute tree statistics
     END DO
 
-
+    ! for a periodic case add nonperiodic nodes at j_mn
+    IF (ANY(prd(1:dim).EQ.1)) CALL tree_add_nonperiodic_j_mn( i_pjm )
+    
     IF (V3) THEN
        PRINT *, 'NO INTERPOLATION HAS BEEN PERFORMED'
        CALL tree_deallocate
@@ -630,7 +664,7 @@ CONTAINS
        CALL get_xx_index( x(1:dim,point_number), i_index_jl )
        ! adjust integer coordinates to be \in \[0,nxyz\)
        DO idim=1,dim
-          i_index_jl(idim) = MIN(i_index_jl(idim),nxyz(idim)-1) ! index at j_lev <--> nxyz
+          i_index_jl(idim) = MAX(0,MIN(i_index_jl(idim),nxyz(idim)-1)) ! index at j_lev <--> nxyz
        END DO
        IF (V2) PRINT *, 'x=',x(1:dim,point_number),'ix_jl=',i_index_jl(1:dim)    ! 1..nxyz
        ! set box at j_mn level
@@ -782,6 +816,8 @@ CONTAINS
        IF (interpolation_order.EQ.0) THEN
           !-----------------------
           ! 0 order interpolation
+          ! 
+          ! (nearest leftmost box corner)
           !-----------------------
           DO i=1,var_size
              res(i,point_number) = u( box(1), var(i) )
@@ -790,6 +826,8 @@ CONTAINS
        ELSE IF (interpolation_order.EQ.1) THEN
           !-----------------------
           ! 1 order interpolation
+          !
+          ! (linear in each direction)
           !-----------------------
           ! write box of u values
           DO i=1,2**dim
@@ -809,6 +847,8 @@ CONTAINS
           END DO
           !-----------------------
           ! 3 order interpolation
+          !
+          ! (3rd order in each direction)
           !-----------------------
           CALL interpolate_to_box_3( ubox, dubox, res(1,point_number), var_size, var, rel_x )
        END IF
@@ -901,13 +941,15 @@ CONTAINS
   !
   ! 
   SUBROUTINE  make_mdl_filts( u , n_filt, scl , type_grid, type_test) 
+    USE parallel
     IMPLICIT NONE
     INTEGER  , INTENT(IN) :: type_grid, type_test, n_filt
     REAL (pr), DIMENSION (1:nwlt,1:n_filt) , INTENT (IN) :: u
     REAL (pr), DIMENSION (1:n_var), INTENT (IN) :: scl
-
+    
     REAL (pr), DIMENSION (1:nwlt,1:n_filt)  :: utmp
     INTEGER ,SAVE :: nwlt_saved = -1 ! set to -1 so masks get allocated on first call
+    REAL(pr) :: tmp1, tmp2
 
     PRINT *,' top make_mdl_filts nwlt =' , nwlt
 
@@ -939,11 +981,17 @@ CONTAINS
 
     ! test filter
     CALL mdl_filt( u_g_mdl_testfilt_mask, utmp(1:nwlt,1:n_filt) , scl(1:n_filt) , n_filt, type_test )
-
-    PRINT *, 'in make_mdl_filts, SUM(u_g_mdl_gridfilt_mask) = ', SUM(u_g_mdl_gridfilt_mask(1:nwlt))
-    PRINT *, 'in make_mdl_filts, SUM(u_g_mdl_testfilt_mask) = ', SUM(u_g_mdl_testfilt_mask(1:nwlt))
-    PRINT *, 'nwlt, nwlt_saved',nwlt, nwlt_saved
-
+    
+    tmp1 = SUM(u_g_mdl_gridfilt_mask(1:nwlt))
+    tmp2 = SUM(u_g_mdl_testfilt_mask(1:nwlt))
+    CALL parallel_global_sum( REAL=tmp1 )
+    CALL parallel_global_sum( REAL=tmp2 )
+    IF (par_rank.EQ.0) THEN
+       PRINT *, 'in make_mdl_filts, SUM(u_g_mdl_gridfilt_mask) = ', tmp1
+       PRINT *, 'in make_mdl_filts, SUM(u_g_mdl_testfilt_mask) = ', tmp2
+       PRINT *, 'nwlt, nwlt_saved',nwlt, nwlt_saved
+    END IF
+    
   END SUBROUTINE make_mdl_filts
 
   !
@@ -1027,12 +1075,17 @@ CONTAINS
   !  dimensions of u are u(1:nlocal,1:ie) 
   !  filtering is done on  u(1:nlocal,mn_var:mx_var)
   ! u -> comes in unfiltered -> comes out filtered
-  !If fitler coefficeints are positive, filter is positive, since it does nto use wavelet transform to interpolate to
+  !If fitler coefficeints are positive, filter is positive, since it does not use wavelet transform to interpolate to
   !ghost points.
   SUBROUTINE local_lowpass_filt(u_local, j_in, nlocal, ie, mn_var, mx_var, filter_support, lowpassFilterType, tensorialFilt )
     USE precision
     USE sizes
     USE wlt_trns_vars
+    USE parallel
+#ifdef MULTIPROC
+    USE wlt_trns_mod
+    USE db_tree
+#endif
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: j_in, nlocal
     INTEGER, INTENT(IN) ::   ie  ! number of equations in u
@@ -1049,6 +1102,29 @@ CONTAINS
     INTEGER :: step, i, ii, j, k, kk, idim
     LOGICAL :: mask_loc((2*filter_support+1)**dim)
     INTEGER :: ONE, i1(1), j_df, wlt_type, face_type
+    REAL(pr) :: umm(2)
+    
+#ifdef MULTIPROC
+    REAL(pr) :: u_tmp(mn_var:mx_var)
+    LOGICAL :: var_mask(ie)
+
+!!$    DO i = 1,ie
+!!$       umm(1) = MINVAL(u_local(:,i)); umm(2) = MAXVAL(u_local(:,i))
+!!$       CALL parallel_global_sum (REALMINVAL=umm(1))
+!!$       CALL parallel_global_sum (REALMAXVAL=umm(2))
+!!$       IF (par_rank.EQ.0) THEN
+!!$          WRITE(*,'( "     minmax u_local(:,",i2.2,") ", 2(G20.12,1X) )') &
+!!$               i, umm
+!!$       END IF
+!!$    END DO
+
+
+    CALL  write_DB (u_local, nlocal, mn_var, mx_var, MIN(j_in,j_lev))
+    var_mask = .TRUE.
+    ! any of them could be used here
+    CALL request_known_list (var_mask, ie, list_sig, MIN(j_in,j_lev))
+!!$    CALL make_list_and_request (var_mask, ie, list_sig, MIN(j_in,j_lev))
+#endif
 
     ONE = 1
     ixyz = 0
@@ -1069,6 +1145,7 @@ CONTAINS
     IF( tensorialFilt ) THEN !tensorial filter
        PRINT *, 'Curently is not implemented'
        PRINT *, 'If you need tensorial filters, then the only way to do it is to do sequantial filtering from i=1:dim'
+       CALL parallel_finalize
        STOP
     ELSE    !volume filter
        !--------------- global use ----------------------------------------
@@ -1117,9 +1194,15 @@ CONTAINS
                          kk = 1 + SUM( (filter_support+ixyz1(1:dim))*i_p_f(0:dim-1) ) !how to convert 3-D coordinate to 1-D!
                          ixyz1(1:dim) = ixyz(1:dim)+ step*ixyz1(1:dim)
                          ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim) + prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
-                         CALL get_indices_by_coordinate(1,ixyz1(:),j_lev,i1(1),0)
+#ifdef MULTIPROC
+                         ! u from other processors are in the database, local processor u - in u(nwlt)
+                         CALL set_filter_window_values (mn_var, mx_var, ixyz1(:), j_lev, mask_loc(ii), u_tmp )
+                         u_loc(ii,mn_var:mx_var) = u_tmp(mn_var:mx_var)
+#else
+                         CALL get_indices_by_coordinate (1, ixyz1(:), j_lev, i1(1), 0)
                          mask_loc(ii) = LOGICAL( i1(1) > 0 ) 
                          u_loc(ii,mn_var:mx_var)    = u_local(MAX(ONE,i1(1)), mn_var:mx_var) ! if i1 = 0, assign u(1) value, but do not use it in sum
+#endif
                          wf_loc(ii)   = wf(kk)
                       END DO
                       DO ii = mn_var, mx_var
@@ -1132,11 +1215,53 @@ CONTAINS
           END DO
        END DO
     END IF
+    
+!!$    PRINT *, 'mn_var, mx_var=', mn_var,mx_var
+!!$    DO i = 1,ie
+!!$       umm(1) = MINVAL(fuh(:,i)); umm(2) = MAXVAL(fuh(:,i))
+!!$       CALL parallel_global_sum (REALMINVAL=umm(1))
+!!$       CALL parallel_global_sum (REALMAXVAL=umm(2))
+!!$       IF (par_rank.EQ.0) THEN
+!!$          WRITE(*,'( "     minmax fuh(:,",i2.2,") ", 2(G20.12,1X) )') &
+!!$               i, umm
+!!$       END IF
+!!$    END DO
 
     u_local(:,mn_var:mx_var) = fuh(:,mn_var:mx_var)
 
     ixyz = 0
 
   END SUBROUTINE local_lowpass_filt
+
+
+  ! wavelet low-pass filter: all wavelet coefficients at levels j>j_lowpass are set to zero
+  SUBROUTINE wlt_lowpass_filt(u,ie,j_lowpass)
+    USE wlt_trns_vars      ! indx_DB
+    IMPLICIT NONE
+    INTEGER,    INTENT (IN) :: ie, j_lowpass
+    REAL (pr), DIMENSION (1:nwlt,1:ie) , INTENT (INOUT) :: u
+
+    INTEGER :: j, j_df, wlt_type, face_type, k
+
+    PRINT *,'global_lowpass_filt(), nwlt = ',  nwlt
+    PRINT *,'global_lowpass_filt(), ie = ',  ie
+
+    CALL c_wlt_trns (u, ie, 1, ie, HIGH_ORDER, WLT_TRNS_FWD)
+
+    DO j = j_lowpass+1, j_lev
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_lev
+                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   u(indx_DB(j_df,wlt_type,face_type,j)%p(k)%i,1:ie) = 0.0_pr
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
+
+    CALL c_wlt_trns (u,  ie, 1, ie, HIGH_ORDER, WLT_TRNS_INV)
+
+  END SUBROUTINE wlt_lowpass_filt
 
 END MODULE wavelet_filters_mod

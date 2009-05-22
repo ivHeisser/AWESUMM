@@ -5,51 +5,33 @@ MODULE precision
   IMPLICIT NONE
   INTEGER, PARAMETER, PUBLIC :: pr = KIND (1.0d0)
 END MODULE precision
-!******************************************
-!  nwlt - # of active grid points
-!  told is used by Krylov time integration routine when RHS is explicitely time dependend
-!*****************************************
+
+
 MODULE sizes
   USE precision
   PUBLIC
-  INTEGER ::  nwlt,nwltj
+  INTEGER ::  nwlt, nwltj, nwlt_global       ! nwlt - # of active grid points
   INTEGER ::  nwlt_intrnl, nwlt_bnd
-  INTEGER ::  nwlt_p_ghost   ! # avtive wavelets plus all the ghost points
-  INTEGER   :: nwlt_old, nwltj_old
-  REAL (pr) :: told
+  INTEGER ::  nwlt_p_ghost                   ! # avtive wavelets plus all the ghost points
+  INTEGER :: nwlt_old, nwltj_old
+  REAL (pr) :: told                          ! used by Krylov time integration routine when RHS is explicitely time dependend
 END MODULE sizes
 
-!************* miscelaneous shared variables, like filenames
-MODULE misc_vars
-  PUBLIC
-  INTEGER :: timescl ! global time scaling, set to 1.0 by default
-  INTEGER ,PARAMETER :: hdr_buf_len = 1024 !length of ascii solution file header
-  CHARACTER (LEN=64)  ::  file_gen
-  CHARACTER (LEN=256) ::  file_name
-  CHARACTER (LEN=64)  ::  file_cwlt, file_fwlt, file_dfwlt, file_nwlt
-  CHARACTER (LEN=64)  ::  file_conv,file_cwlt_vort
-  CHARACTER (LEN=4)   ::  it_string !string version of current iteration
-  LOGICAL :: datafile_formatted ! set formated vs unformattred writes..
-END MODULE misc_vars
+
 MODULE util_vars
   USE precision
   PUBLIC
   REAL (pr), DIMENSION (:), ALLOCATABLE :: dA
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: dA_level
-  Real (pr) :: sumdA ! sumdA = sum(dA) calculated in weigths routine
+  Real (pr) :: sumdA, sumdA_global ! sumdA = sum(dA) calculated in weigths routine (current processor/ global)
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: x ! NOTE: this should be replaced with a routine that returns x(1:nwlt,1:dim) if needed locally to a routine
 END MODULE util_vars
 
-!--------------- this module is face out and all variables have been moved to other modules
-!!$MODULE share_vars
-!!$  USE precision
-!!$  PUBLIC
-!!$END MODULE share_vars
-!
+
 MODULE field
   USE precision
   PUBLIC
-  REAL (pr), DIMENSION (:,:), ALLOCATABLE ::  u, u_ex, f
+  REAL (pr), DIMENSION (:,:), ALLOCATABLE, TARGET ::  u, u_ex, f
 END MODULE field
 
 !Oleg: this moduleneeds to be broken and uncommon parts ned to be moved to casefile
@@ -68,13 +50,16 @@ MODULE pde
   !--Time integration variables added for nicholas's code time_int_meth2()
   !Oleg: once integration meth2 is removed with array mapping, these can be removed as well
   INTEGER   :: n0 = 1, n1 , n2               !--Time level counters for NS integration
-  REAL (pr) :: dt, t
+  REAL (pr) :: dt, t, dt_original
+  REAL(pr) :: timescl  ! global time scaling, set to 1.0 by default
   REAL (pr) :: t_begin ! intital time of simulation
+  REAL (pr) :: t_end ! intital time of simulation
   REAL (pr) :: twrite
   REAL (pr) :: xmax, xmin, ymax, ymin, xlen, ylen
   LOGICAL   :: wlog
   LOGICAL   :: imask_obstacle ! TRUE - there is an obstacle defined
-  INTEGER   :: itime ! Order of time integration used in meth2 routines
+  LOGICAL   :: read_geometry  ! TRUE - the geometry is defined by geometry file defined in 
+  LOGICAL   :: stationary_obstacle ! TRUE - if obstacle does not move and does not deform in time
   INTEGER   :: it
   REAL (pr) :: tol1, tol2
   REAL (pr) :: tol3 ! used to set tolerance for time step

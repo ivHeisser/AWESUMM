@@ -15,6 +15,42 @@ Package=<4>
 
 ###############################################################################
 
+Project: "analyze_geometry"=.\POST_PROCESS\analyze_geometry\analyze_geometry.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "analyze_geometry_2d"=.\POST_PROCESS\ANALYZE_GEOMETRY\analyze_geometry_2d\analyze_geometry_2d.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "c_wlt_inter"=.\POST_PROCESS\c_wlt_inter\c_wlt_inter.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
 Project: "compare_solutions"=.\compare_solutions\compare_solutions.dsp - Package Owner=<4>
 
 Package=<5>
@@ -40,6 +76,18 @@ Package=<4>
 ###############################################################################
 
 Project: "post_processing"=.\post_process\post_processing.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "res2matlab"=.\post_process\res2matlab\res2matlab.dsp - Package Owner=<4>
 
 Package=<5>
 {{{

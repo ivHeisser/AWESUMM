@@ -24,6 +24,7 @@ CONTAINS
     USE util_vars
     USE pde
     USE user_case
+    USE debug_vars ! timers
     USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
@@ -33,11 +34,15 @@ CONTAINS
     INTEGER , INTENT (IN) :: l_n_var_adapt_index(1:ieq)
     REAL (pr), DIMENSION (1:ieq), INTENT (INOUT) :: scl
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
-    REAL (pr) :: floor, tmp, sumdA_global
-    INTEGER :: ie, ie_index, nwlt_global
+    REAL (pr) :: floor, tmp
+    INTEGER :: ie, ie_index, itmp
     REAL (pr) ,save, ALLOCATABLE, DIMENSION (:) :: scl_old
     LOGICAL  ,save :: startup_init = .TRUE.
     LOGICAL :: use_default = .TRUE.
+
+
+    CALL timer_start(6)
+    
 
     !
     ! ALLOCATE scl_old if it was not done previously in user_scales
@@ -47,6 +52,12 @@ CONTAINS
        scl_old = 0.0_pr
     END IF
 
+    
+    !
+    ! NOTE: For a parallel run, synchronize scl(:) across the processors in user_scales.
+    !       Use the subroutine scales of default_util.f90 as an example,
+    !       subroutine parallel_global_sum of parallel.f90 may be helpful.
+    !       Already synchronized: sumdA_global
     CALL user_scales( flag, use_default, u_loc, nwlt_loc, ieq, l_n_var_adapt , l_n_var_adapt_index, &
          scl, scl_fltwt)
 
@@ -59,29 +70,23 @@ CONTAINS
        DO ie=1,ieq
           IF(l_n_var_adapt(ie)) THEN
              ie_index = l_n_var_adapt_index(ie)
-             IF( Scale_Meth == 1 ) THEN ! Use Linf scale
-                scl(ie)= MAXVAL ( ABS( u_loc(1:nwlt_loc,ie_index) ) )
-#ifdef MULTIPROC
-                CALL parallel_global_sum (REALMAXVAL=scl(ie))
-#endif
+
+             IF( Scale_Meth == 1 ) THEN ! Use Linf scale                
+                scl(ie) = MAXVAL ( ABS( u_loc(1:nwlt_loc,ie_index) ) )
+                CALL parallel_global_sum( REALMAXVAL=scl(ie) )
+                
              ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
-                !scl(ie)= SQRT ( SUM( (u_loc(1:nwlt_loc,ie_index)**2) )/nwlt_loc  )
-                scl(ie)= SUM( (u_loc(1:nwlt_loc,ie_index)**2) )
-                nwlt_global = nwlt_loc
-#ifdef MULTIPROC
-                CALL parallel_global_sum (REAL=scl(ie))
-                CALL parallel_global_sum (INTEGER=nwlt_global)
-#endif
-                scl(ie)= SQRT ( scl(ie)/nwlt_global )
+                scl(ie) = SUM( (u_loc(1:nwlt_loc,ie_index)**2) )
+                itmp = nwlt_loc
+                CALL parallel_global_sum( REAL=scl(ie) )
+                CALL parallel_global_sum( INTEGER=itmp )
+                scl(ie)= SQRT ( scl(ie)/itmp )
+
              ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
-                !scl(ie)= SQRT ( SUM( (u_loc(1:nwlt_loc,ie_index)**2)*dA )/ sumdA  )
-                scl(ie)= SUM( (u_loc(1:nwlt_loc,ie_index)**2)*dA )
-                sumdA_global = sumdA
-#ifdef MULTIPROC
-                CALL parallel_global_sum (REAL=scl(ie))
-                CALL parallel_global_sum (REAL=sumdA_global)
-#endif
+                scl(ie) = SUM( (u_loc(1:nwlt_loc,ie_index)**2)*dA )
+                CALL parallel_global_sum( REAL=scl(ie) )
                 scl(ie) = SQRT ( scl(ie)/sumdA_global )
+
              ELSE
                 IF (par_rank.EQ.0) THEN
                    PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
@@ -116,6 +121,10 @@ CONTAINS
     
     scl_global(1:n_var) = scl  !copies to global scl array (module PDE) that can be used from other subrouthines 
 
+
+    CALL timer_stop(6)
+
+
   END SUBROUTINE scales
 
   !--************************************************************************
@@ -127,6 +136,7 @@ CONTAINS
     USE sizes
     USE pde
     USE user_case
+    USE parallel
     IMPLICIT NONE
     REAL (pr),                                INTENT (INOUT) :: cfl_out
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_loc
@@ -151,6 +161,9 @@ CONTAINS
        END DO
     END IF ! IF( use_default )
 
+    ! synchronize accross the processors
+    CALL parallel_global_sum( REALMAXVAL=cfl_out )
+
   END SUBROUTINE cal_cfl
 
 
@@ -162,15 +175,15 @@ CONTAINS
     USE pde
     USE sizes
     USE user_case
+    USE util_vars
     USE io_3D
-    USE misc_vars
     USE parallel
     IMPLICIT NONE
     REAL (pr), INTENT (IN) ::  t_local
     REAL (pr), DIMENSION (nwlt,n_var), INTENT (IN) :: u_loc
     REAL (pr), DIMENSION (nwlt,n_var_exact), INTENT (INOUT) :: u_ex_loc
     REAL (pr), INTENT (IN) ::scl(1:n_var)
-    REAL (pr)  :: L2err, Linferr, sumdA_global, &
+    REAL (pr)  :: L2err, Linferr, &
          L2error_scale, Linferror_scale, relL2err, relLinferr
     LOGICAL , INTENT (IN) :: l_n_var_exact_soln(1:n_var)
     LOGICAL , SAVE :: start = .TRUE.
@@ -183,8 +196,8 @@ CONTAINS
        
        ! Log error results on zero processor only
        IF (par_rank.EQ.0) THEN
-          CALL open_file('results/'//TRIM(file_gen)//'err.exact.soln', it, 13, 1, .TRUE., .TRUE.)
-          CALL open_file('results/'//TRIM(file_gen)//'err.exact.soln_HighPrec', it, 14, 1, .TRUE., .TRUE.)
+          CALL open_file('results/'//TRIM(file_gen)//'err.exact.soln', it, 13, .TRUE., .TRUE.)
+          CALL open_file('results/'//TRIM(file_gen)//'err.exact.soln_HighPrec', it, 14, .TRUE., .TRUE.)
        END IF
        
        IF( start.AND.par_rank.EQ.0 ) THEN
@@ -212,11 +225,6 @@ CONTAINS
           PRINT *,'===================================================='
        END IF
        
-       
-       sumdA_global = sumdA
-#ifdef MULTIPROC
-       CALL parallel_global_sum (REAL=sumdA_global)
-#endif
        
        
        i_exact = 0
@@ -312,6 +320,7 @@ CONTAINS
     USE pde
     USE user_case
     USE user_case_db         ! n_var_db
+    USE parallel             ! par_rank
     IMPLICIT NONE
     INTEGER chk_n_var_db, i
 
@@ -348,7 +357,7 @@ CONTAINS
     ! n_var_db is set as a parameter in user_case_db_defs.f90
     ! so that the u array in the db node can be statically allocated to the right length
     !
-    IF( n_var > n_var_db ) THEN
+    IF( n_var > n_var_db .AND. par_rank.EQ.0 ) THEN
        PRINT *, ''
        PRINT *, '*******************************************************************************'
        PRINT *, 'Error n_var > n_var_db'
@@ -368,7 +377,7 @@ CONTAINS
     ! There is a reason this can happen because the derivatives can use more data_base slots then the
     ! total number of variables. But if this is not the case then memory is just being wasted'
     !
-    IF( n_var < n_var_db ) THEN
+    IF( n_var < n_var_db .AND. par_rank.EQ.0 ) THEN
        PRINT *, ''
        PRINT *, '*******************************************************************************'
        PRINT *, 'Warning, Possible error, n_var < n_var_db'

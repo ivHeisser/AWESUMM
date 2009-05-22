@@ -1,5 +1,4 @@
 MODULE read_init_mod
-  USE debug_vars
   USE read_netcdf_mod
   IMPLICIT NONE
 CONTAINS
@@ -19,11 +18,12 @@ SUBROUTINE read_initial_data( u, nlocal , ieq,  &
   USE fft_module
   USE ch_resolution
   USE spectra_module
-  USE endianness_mod
   USE wlt_trns_mod
   USE wlt_trns_util_mod
   USE util_mod
+  USE debug_vars
   USE sizes
+  USE parallel
   IMPLICIT NONE
   INTEGER, INTENT (IN) :: nlocal, ieq,file_fmt, j_init
   INTEGER  , SAVE :: nxyz_init(3)
@@ -44,6 +44,7 @@ SUBROUTINE read_initial_data( u, nlocal , ieq,  &
   INTEGER, DIMENSION(nwlt,1:dim) ::  indx_loc
   INTEGER, DIMENSION(0:dim) :: i_p
   REAL(pr) :: the_tke,the_tdiss
+  INTEGER :: iostat
 
 !  INTERFACE 
 !     SUBROUTINE reverse_endian_real( buff, n_bytes_item, n_item )
@@ -127,7 +128,8 @@ PRINT *,'nxyz_init ' , nxyz_init
         stop
      END IF
 
-     ALLOCATE(field_file_res(nxyz_init(1)+2,nxyz_init(2)+1,nxyz_init(3)+1,3))
+     ALLOCATE ( field_file_res(nxyz_init(1)+2,nxyz_init(2)+1,nxyz_init(3)+1,3), STAT=iostat )
+     CALL test_alloc ( iostat, 'field_file_res in read_initial_data', (nxyz_init(1)+2)*(nxyz_init(2)+1)*(nxyz_init(3)+1)*3 )
 
      !
      ! Alan Wrays file format is saved as Fourier Modes so we will need an FFT to 
@@ -246,6 +248,7 @@ PRINT *,'nxyz_init ' , nxyz_init
   
   DO i=1,dim
      sumUU(i) = SUM( u(1:nlocal,i)**2)
+     CALL parallel_global_sum( REAL=sumUU(i) )
   END DO
   WRITE(*,'(" l2(old) u ", 3(es15.8,1x))' )  SQRT(sumUU(1)),&
       SQRT(sumUU(2)),&

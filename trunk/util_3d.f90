@@ -2,7 +2,6 @@ MODULE util_mod
   USE debug_vars
   USE wlt_vars
   USE wavelet_filters_vars
-  USE misc_vars
   USE wlt_trns_mod
   IMPLICIT NONE
 
@@ -123,6 +122,7 @@ CONTAINS
     ALLOCATE (n_var_index(1:n_var))
     ALLOCATE (n_var_req_restart(1:n_var))
     ALLOCATE (n_var_wlt_fmly(1:n_var))
+    n_var_wlt_fmly = 0
     n_var_adapt = .FALSE. ;n_var_interpolate = .FALSE. ; n_var_exact_soln = .FALSE. ; n_var_save = .FALSE.
     n_var_req_restart = .TRUE. ! require all by default
     n_var_index = 0 
@@ -190,16 +190,22 @@ CONTAINS
     USE sizes
     USE util_vars
     USE wlt_trns_mod
+    USE debug_vars
     USE parallel
     IMPLICIT NONE
     INTEGER :: j
     REAL(pr) :: sum_dA_global, sum_dA_level_global
     
+
+    CALL timer_start(3)
+    
+
     !--Set weights for area/volume associated with each wlt collocation point
     IF(ALLOCATED(dA)) DEALLOCATE (dA)
     ALLOCATE (dA(1:nwlt))
     IF(ALLOCATED(dA_level)) DEALLOCATE (dA_level)
     ALLOCATE (dA_level(1:nwlt,1:j_lev))
+    
     CALL weights
     
     sum_dA_global = SUM(dA)
@@ -210,9 +216,7 @@ CONTAINS
     
     DO j =1, j_lev
        sum_dA_level_global = SUM(dA_level(1:Nwlt_lev(j,1),j))
-#ifdef MULTIPROC
        CALL parallel_global_sum (REAL=sum_dA_level_global)
-#endif
        IF (par_rank.EQ.0) WRITE(*,'(" TEST sum dA_(",I2,")=",E12.5)') j, sum_dA_level_global
     END DO
     IF (par_rank.EQ.0) THEN
@@ -220,6 +224,10 @@ CONTAINS
        PRINT *,'TEST sum dA/area = ', sum_dA_global/PRODUCT(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))
     END IF
     
+
+    CALL timer_stop(3)
+
+
     !TEST ONLY
     !write(it_string,'(I4.4)') it
     !file_out=TRIM(file_cwlt)//it_string//'.dA'

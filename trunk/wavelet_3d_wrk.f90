@@ -74,7 +74,9 @@ MODULE wlt_trns_mod
        c_wlt_trns_interp, c_wlt_trns_interp_setup, c_wlt_trns_interp_free, & 
        release_memory_DB, c_diff_fast_db, get_indices_by_coordinate,&
        mdl_filt_EPSplus, &
-       indx ! need this as public for convert_output (See if they break others..)
+       indx, &                   ! need this as public for convert_output (See if they break others..)
+       pre_init_DB, &              ! EMPTY
+       delta_from_mask
 
 CONTAINS
 
@@ -350,17 +352,19 @@ CONTAINS
        END DO
     ELSE IF(regime == 1 .AND. j_filt < j_in ) THEN ! zonal filtering (filtering outside of the zone)
        DO i = lv_intrnl(j_filt)+1,lv_intrnl(j_in)
-          IF( .NOT.(xyzzone(1,1)<=x(i,1).AND.x(i,1)<=xyzzone(2,1).AND. &
-               xyzzone(1,2)<=x(i,2).AND.x(i,2)<=xyzzone(2,2).AND. &
-               xyzzone(1,3)<=x(i,3).AND.x(i,3)<=xyzzone(2,3))) THEN 
+          IF( .NOT.(ALL(xyzzone(1,1:dim)<=x(i,1:dim)).AND.ALL(x(i,1:dim)<=xyzzone(2,1:dim)))) THEN
+!!$          IF( .NOT.(xyzzone(1,1)<=x(i,1).AND.x(i,1)<=xyzzone(2,1).AND. &
+!!$               xyzzone(1,2)<=x(i,2).AND.x(i,2)<=xyzzone(2,2).AND. &
+!!$               xyzzone(1,3)<=x(i,3).AND.x(i,3)<=xyzzone(2,3))) THEN 
              u(i)=0.0_pr 
           END IF
        END DO
        DO ibndr=1,2*dim
           DO i = lv_bnd(0,ibndr,j_filt),lv_bnd(1,ibndr,j_in)
-             IF( .NOT.(xyzzone(1,1)<=x(i,1).AND.x(i,1)<=xyzzone(2,1).AND. &
-                  xyzzone(1,2)<=x(i,2).AND.x(i,2)<=xyzzone(2,2).AND. &
-                  xyzzone(1,3)<=x(i,3).AND.x(i,3)<=xyzzone(2,3))) THEN 
+             IF( .NOT.(ALL(xyzzone(1,1:dim)<=x(i,1:dim)).AND.ALL(x(i,1:dim)<=xyzzone(2,1:dim)))) THEN
+!!$             IF( .NOT.(xyzzone(1,1)<=x(i,1).AND.x(i,1)<=xyzzone(2,1).AND. &
+!!$                  xyzzone(1,2)<=x(i,2).AND.x(i,2)<=xyzzone(2,2).AND. &
+!!$                  xyzzone(1,3)<=x(i,3).AND.x(i,3)<=xyzzone(2,3))) THEN 
                 u(i)=0.0_pr
              END IF
           END DO
@@ -416,7 +420,7 @@ CONTAINS
   !    11 - do first and secont derivative
   !    01 - do second derivative
   !    if ID > 0 then the second derivative is central difference D_central
-  !    if ID < 0 then the second derivative is D_upwind followed by D_downwind
+  !    if ID < 0 then the second derivative is D_backward_bias followed by D_forward_bias
   ! meth  - order of the method, high low,
   !
   !  dimensions of u are u(1:nlocal,1:ie) 
@@ -441,20 +445,27 @@ CONTAINS
                i, MINVAL(u(:,i)),MAXVAL(u(:,i)) !debug 
        END DO
     END IF
-
+    IF( debug_c_diff_fast>=3) THEN
+       DO i=1,nlocal
+          WRITE (*,'("iwlt=",I3,", u=",G20.12,", du=",2G20.12)') i,u(i,1), du(1,i,:)
+       END DO
+       PAUSE 'before wlt_diff_DB'
+    END IF
+    
+    
     DO i = mn_var, mx_var
        CALL c_diff_fast_wrk(i, u, du , d2u, j_in, nlocal, ie, meth, id)
     END DO
-
+    
+    
     IF( debug_c_diff_fast>=1) THEN
        PRINT *,'c_diff_fast()' !debug
        DO i = 1,mx_var-mn_var+1
           DO idim = 1,dim
              WRITE(*,'( "minmax du(",i2.2,":,",i2.2,") ", 2(G20.12,1X) )') &
-                     i,idim,MINVAL(du(i,:,idim)),MAXVAL(du(i,:,idim)) !debug 
+                  i,idim,MINVAL(du(i,:,idim)),MAXVAL(du(i,:,idim)) !debug 
           ENDDO
        END DO
-
        IF(MOD(id,10) == 1 ) THEN ! du2 was calculated, so print it out also
           DO i = 1,mx_var-mn_var+1
              DO idim = 1,dim
@@ -462,10 +473,15 @@ CONTAINS
                      i,idim,MINVAL(d2u(i,:,idim)),MAXVAL(d2u(i,:,idim)) !debug 
              ENDDO
           END DO
-
        END IF
-       !PAUSE 'in c_diff_fast'
     END IF
+    IF( debug_c_diff_fast>=3) THEN
+       DO i=1,nlocal
+          WRITE (*,'("iwlt=",I3,", u=",G20.12,", du=",2G20.12)') i,u(i,1), du(1,i,:)
+       END DO
+       PAUSE 'after wlt_diff_DB'
+    END IF
+
 
   END SUBROUTINE c_diff_fast
 
@@ -483,7 +499,7 @@ CONTAINS
   !    11 - do first and secont derivative
   !    01 - do second derivative
   !    if ID > 0 then the second derivative is central difference D_central
-  !    if ID < 0 then the second derivative is D_upwind followed by D_downwind
+  !    if ID < 0 then the second derivative is D_backward_bias followed by D_forward_bias
   ! meth  - order of the method, high low,
   SUBROUTINE c_diff_fast_wrk(do_ie, u, du, d2u, j_in, nlocal, ie, meth, id)
     USE precision
@@ -650,7 +666,7 @@ CONTAINS
   !    11 - do first and secont derivative
   !    01 - do second derivative
   !    if ID > 0 then the second derivative is central difference D_central
-  !    if ID < 0 then the second derivative is D_upwind followed by D_downwind
+  !    if ID < 0 then the second derivative is D_backward_bias followed by D_forward_bias
   !
   SUBROUTINE c_diff_diag( du, d2u, j_in, nlocal, meth, meth1, ID)
     USE precision
@@ -1136,7 +1152,8 @@ CONTAINS
           END IF
           j = MAX( jx, jy )
           if( DIM == 3 )  j = MAX( j, jz )
-          !PRINT *, 'working pt ', ix,iy,iz
+!!$          PRINT *, 'working pt ', ix,iy,iz
+!!$          PRINT *, 'j,j_mn', j,j_mn
           !PRINT *, 'levels ', jx,jy,jz
           !PRINT *, 'j_out = ', j_out ,' j = ', j
 
@@ -1198,25 +1215,25 @@ CONTAINS
                       i_c(ix,iy,lzh) = .TRUE.
                       !PRINT *, ix +   iy*64    +   lzh *64*64   ,ix,iy,lzh ,j_out                 
 
-                      !write(*,'( ''add same level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
-                      !     ix,iy,lzh,&
-                           !     ij2j(ix , j_out),ij2j(iy , j_out),ij2j(lzh , j_out)
+!!$                      write(*,'( ''add same level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
+!!$                           ix,iy,lzh,&
+!!$                           ij2j(ix , j_out),ij2j(iy , j_out),ij2j(lzh , j_out)
                    END DO
                    DO ly = iy_l, iy_h, ij_step
                       lyh=(1-prd(2))*ly + prd(2)*MOD(ly+9*nxyz_out(2),nxyz_out(2))
                       !PRINT *, ix +   lyh*64    +   iz *64*64   ,ix,lyh,iz ,j_out                 
                       i_c(ix,lyh,iz) = .TRUE.
-                      !write(*,'( ''add same level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
-                      !     ix,lyh,iz,&
-                           !     ij2j(ix , j_out),ij2j(lyh , j_out),ij2j(iz , j_out)
+!!$                      write(*,'( ''add same level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
+!!$                           ix,lyh,iz,&
+!!$                           ij2j(ix , j_out),ij2j(lyh , j_out),ij2j(iz , j_out)
                    END DO
                    DO lx = ix_l, ix_h, ij_step
                       lxh=(1-prd(1))*lx + prd(1)*MOD(lx+9*nxyz_out(1),nxyz_out(1))
                       !PRINT *, lxh +   iy*64    +   iz *64*64   ,lxh,iy,iz ,j_out                 
                       i_c(lxh,iy,iz) = .TRUE.
-                      !write(*,'( ''add same level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
-                      !     lxh,iy,iz,&
-                           !     ij2j(lxh , j_out),ij2j(iy , j_out),ij2j(iz , j_out)
+!!$                      write(*,'( ''add same level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
+!!$                           lxh,iy,iz,&
+!!$                           ij2j(lxh , j_out),ij2j(iy , j_out),ij2j(iz , j_out)
                    END DO
                 ELSE IF(adj_type(0) == 1) THEN !more conservative
                    DO lz = iz_l, iz_h, ij_step
@@ -1228,9 +1245,9 @@ CONTAINS
                             i_c(lxh,lyh,lzh) = .TRUE.
                             !PRINT *, lxh +   lyh*64    +   lzh *64*64   ,lxh,lyh,lzh ,j_out                 
 
-                            !write(*,'( ''add same level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
-                            !     lxh,lyh,lzh,&
-                                 !     ij2j(lxh , j_out),ij2j(lyh , j_out),ij2j(lzh , j_out)
+!!$                            write(*,'( ''add same level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
+!!$                                 lxh,lyh,lzh,&
+!!$                                 ij2j(lxh , j_out),ij2j(lyh , j_out),ij2j(lzh , j_out)
                          END DO
                       END DO
                    END DO
@@ -1321,9 +1338,9 @@ CONTAINS
                          lxh=(1-prd(1))*lx + prd(1)*MOD(lx+9*nxyz_out(1),nxyz_out(1))
                          i_c(lxh,lyh,lzh) = .TRUE.
                          !PRINT *, lxh +   lyh*64    +   lzh *64*64   ,lxh,lyh,lzh ,j_out                 
-                         !write(*,'( ''add level below pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
-                         !     lxh,lyh,lzh,&
-                              !     ij2j(lxh , j_out),ij2j(lyh , j_out),ij2j(lzh , j_out)
+!!$                         write(*,'( ''add level below pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
+!!$                              lxh,lyh,lzh,&
+!!$                              ij2j(lxh , j_out),ij2j(lyh , j_out),ij2j(lzh , j_out)
                       END DO
                    END DO
                 END DO
@@ -1386,25 +1403,25 @@ CONTAINS
                       lxh=(1-prd(1))*lx + prd(1)*MOD(lx+9*nxyz_out(1),nxyz_out(1))
                       i_c(lxh,iy,iz) = .TRUE.
                       !PRINT *, lxh +   iy*64    +   iz *64*64   ,lxh,iy,iz ,j_out                 
-                      !write(*,'( ''add above level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
-                      !     lxh,iy,iz,&
-                           !     ij2j(lxh , j_out),ij2j(iy , j_out),ij2j(iz , j_out)
+!!$                      write(*,'( ''add above level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
+!!$                           lxh,iy,iz,&
+!!$                           ij2j(lxh , j_out),ij2j(iy , j_out),ij2j(iz , j_out)
                    END DO
                    DO ly = iy_l, iy_h, ij_step
                       lyh=(1-prd(2))*ly + prd(2)*MOD(ly+9*nxyz_out(2),nxyz_out(2))
                       i_c(ix,lyh,iz) = .TRUE.
                       !PRINT *, ix +   lyh*64    +   iz *64*64   ,ix,lyh,iz ,j_out                 
-                      !write(*,'( ''add above level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
-                      !    ix,lyh,iz,&
-                           !    ij2j(ix , j_out),ij2j(lyh , j_out),ij2j(iz , j_out)
+!!$                      write(*,'( ''add above level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
+!!$                           ix,lyh,iz,&
+!!$                           ij2j(ix , j_out),ij2j(lyh , j_out),ij2j(iz , j_out)
                    END DO
                    DO lz = iz_l, iz_h, ij_step
                       lzh=(1-prd(3))*lz + prd(3)*MOD(lz+9*nxyz_out(3),nxyz_out(3))
                       i_c(ix,iy,lzh) = .TRUE.
                       !PRINT *, ix +   iy*64    +   lzh *64*64   ,ix,iy,lzh ,j_out                 
-                      !write(*,'( ''add above level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
-                      !     ix,iy,lzh,&
-                           !     ij2j(ix , j_out),ij2j(iy , j_out),ij2j(lzh , j_out)
+!!$                      write(*,'( ''add above level pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
+!!$                           ix,iy,lzh,&
+!!$                           ij2j(ix , j_out),ij2j(iy , j_out),ij2j(lzh , j_out)
                    END DO
                 ELSE IF (adj_type(1) == 1) THEN !more conservative
                    DO lz = iz_l, iz_h, ij_step
@@ -1415,9 +1432,9 @@ CONTAINS
                             lxh=(1-prd(1))*lx + prd(1)*MOD(lx+9*nxyz_out(1),nxyz_out(1))
                             i_c(lxh,lyh,lzh) = .TRUE.
                             !PRINT *, lxh +   lyh*64    +   lzh *64*64   ,lxh,lyh,lzh ,j_out                 
-                            !write(*,'( ''add level above pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
-                            !     lxh,lyh,lzh,&
-                            !     ij2j(lxh , j_out),ij2j(lyh , j_out),ij2j(lzh , j_out)
+!!$                            write(*,'( ''add level above pt:'', 3(I4 , 1X ),''wlt fmly:'',3(I4 , 1X ) )')&
+!!$                                 lxh,lyh,lzh,&
+!!$                                 ij2j(lxh , j_out),ij2j(lyh , j_out),ij2j(lzh , j_out)
                          END DO
                       END DO
                    END DO
@@ -1434,16 +1451,15 @@ CONTAINS
     !
 
     PRINT *, 'Adjacent_wlt before include j<= j_mn , COUNT(i_c) = ', COUNT(i_c) , j_out, j_mn
+    PRINT *, 'ie_loc/n_var_loc', ie_loc, n_var_loc
 
-    IF(ie_loc == n_var_loc)THEN
-       DO lz = 0, nxyz_out(3) - prd(3), 2**(j_out-j_mn)
-          DO ly = 0, nxyz_out(2) - prd(2), 2**(j_out-j_mn)
-             DO lx = 0, nxyz_out(1) - prd(1), 2**(j_out-j_mn)
-                i_c(lx,ly,lz) = .TRUE.
-             END DO
+    DO lz = 0, nxyz_out(3) - prd(3), 2**(j_out-j_mn)
+       DO ly = 0, nxyz_out(2) - prd(2), 2**(j_out-j_mn)
+          DO lx = 0, nxyz_out(1) - prd(1), 2**(j_out-j_mn)
+             i_c(lx,ly,lz) = .TRUE.
           END DO
        END DO
-    END IF
+    END DO
     PRINT *,'leaving adjacent_wlt() COUNT(i_c) j_in, j_out =', COUNT(i_c), j_in, j_out
 
   END SUBROUTINE adjacent_wlt
@@ -1642,9 +1658,10 @@ CONTAINS
     INTEGER, DIMENSION(1:3), INTENT (IN) :: nxyz_out
     LOGICAL, DIMENSION (0:nxyz_out(1),0:nxyz_out(2),0:jd*nxyz_out(3)), INTENT (INOUT) :: i_mask
     INTEGER :: lx, ly, lz, &
-         num1,    &          ! total number of points tested
+          num1,    &          ! total number of points tested
          num2,    &          ! all points j <= j_zone
          num1p               ! ajacent points set
+    LOGICAL :: check
 
     num1 = 0
     num2 = 0
@@ -1677,8 +1694,20 @@ CONTAINS
     DO lz = 0, nxyz_out(3) - prd(3), 2**(j_out-j_zone)
        DO ly = 0, nxyz_out(2) - prd(2), 2**(j_out-j_zone)
           DO lx = 0, nxyz_out(1) - prd(1), 2**(j_out-j_zone)
-             i_mask(lx,ly,lz) = .TRUE.
-             num2 = num2 + 1
+             IF( dim==3) THEN
+                check = &
+                     (xyzzone(1,1)<=xx(lx,1).AND.xx(lx,1)<=xyzzone(2,1).AND.&
+                     xyzzone(1,2)<=xx(ly,2).AND.xx(ly,2)<=xyzzone(2,2).AND.&
+                     xyzzone(1,3)<=xx(lz,3).AND.xx(lz,3)<=xyzzone(2,3))
+             ELSE
+                check = &
+                     (xyzzone(1,1)<=xx(lx,1).AND.xx(lx,1)<=xyzzone(2,1).AND.&
+                     xyzzone(1,2)<=xx(ly,2).AND.xx(ly,2)<=xyzzone(2,2))
+             END IF
+             IF(.NOT.check) THEN
+               i_mask(lx,ly,lz) = .TRUE.
+               num2 = num2 + 1
+             END IF
           END DO
        END DO
     END DO
@@ -2406,6 +2435,7 @@ CONTAINS
        END DO
        !PRINT *,'TEST 4 COUNT(i_c) ',  COUNT(i_c), nwlt
 
+
        !
        !-------- setting weights for derivatives calculation
        !
@@ -2436,17 +2466,17 @@ CONTAINS
 
 !!$                 !========================================= OLD version ============================================
 !!$                 IF       (ix_l+ix_h == 0) THEN                                        ! the middle of the domain
-!!$                    ix_l = ix_l+downwind(meth)
-!!$                    ix_h = ix_h-upwind(meth)
-!!$                 ELSE IF  (ix_l+ix_h < 0 .AND. upwind(meth)==1 .AND. ix_h > 0) THEN    ! the right boundary
+!!$                    ix_l = ix_l+forward_bias(meth)
+!!$                    ix_h = ix_h-backward_bias(meth)
+!!$                 ELSE IF  (ix_l+ix_h < 0 .AND. backward_bias(meth)==1 .AND. ix_h > 0) THEN    ! the right boundary
 !!$                    ix_l = MIN(MAX(ix_l,-ix_h-nd_assym(meth),-ih),ix_h-1)           
-!!$                 ELSE IF  (ix_l+ix_h < 0 .AND. downwind(meth)==1 .AND. ix_h > 0) THEN  !  the right boundary
+!!$                 ELSE IF  (ix_l+ix_h < 0 .AND. forward_bias(meth)==1 .AND. ix_h > 0) THEN  !  the right boundary
 !!$                    ix_l = MIN(MAX(-ix_h+1,-ih),ix_h-1)
 !!$                 ELSE IF  (ix_l+ix_h < 0 .AND. ix_h == 0) THEN                         ! right on the right boundary
 !!$                    ix_l = MIN(MAX(ix_l,-nd_assym_bnd(meth),-ih),ix_h-1)
-!!$                 ELSE IF  (ix_l+ix_h > 0 .AND. upwind(meth)==1 .AND. ix_l < 0) THEN    !  the left boundary
+!!$                 ELSE IF  (ix_l+ix_h > 0 .AND. backward_bias(meth)==1 .AND. ix_l < 0) THEN    !  the left boundary
 !!$                    ix_h = MAX(MIN(-ix_l-1,mxyz(idim)*2**(j-1)-ih),ix_l+1)
-!!$                 ELSE IF  (ix_l+ix_h > 0 .AND. downwind(meth)==1 .AND. ix_l < 0 ) THEN !  the left boundary
+!!$                 ELSE IF  (ix_l+ix_h > 0 .AND. forward_bias(meth)==1 .AND. ix_l < 0 ) THEN !  the left boundary
 !!$                    ix_h = MAX(MIN(ix_h,-ix_l+nd_assym(meth),mxyz(idim)*2**(j-1)-ih),ix_l+1)
 !!$                 ELSE IF  (ix_l+ix_h > 0 .AND. ix_l == 0 ) THEN                        ! right on the left boundary
 !!$                    ix_h = MAX(MIN(ix_h,nd_assym_bnd(meth),mxyz(idim)*2**(j-1)-ih),ix_l+1)  !comment if do not want reduce the order of derivative 
@@ -2454,37 +2484,39 @@ CONTAINS
 
 !!$                 !======================== symmetric stencil - order drops close to the wall ======================= 
 !!$                 IF       (ix_l+ix_h == 0) THEN                                        ! the middle of the domain
-!!$                    ix_l = ix_l+downwind(meth)
-!!$                    ix_h = ix_h-upwind(meth)
+!!$                    ix_l = ix_l+forward_bias(meth)
+!!$                    ix_h = ix_h-backward_bias(meth)
 !!$                 ELSE IF  (ix_l+ix_h < 0  .AND. ix_h > 0) THEN    ! the right boundary
 !!$                    ix_l = MIN(MAX(ix_l,-ix_h-nd_assym(meth),-ih),ix_h-1)           
-!!$                    ix_l = ix_l+downwind(meth)
-!!$                    ix_h = ix_h-upwind(meth)
+!!$                    ix_l = ix_l+forward_bias(meth)
+!!$                    ix_h = ix_h-backward_bias(meth)
 !!$                 ELSE IF  (ix_l+ix_h < 0 .AND. ix_h == 0) THEN                         ! right on the right boundary
 !!$                    ix_l = MIN(MAX(ix_l,-nd_assym_bnd(meth),-ih),ix_h-1)
 !!$                 ELSE IF  (ix_l+ix_h > 0 .AND. ix_l < 0 ) THEN !  the left boundary
 !!$                    ix_h = MAX(MIN(ix_h,-ix_l+nd_assym(meth),mxyz(idim)*2**(j-1)-ih),ix_l+1)
-!!$                    ix_l = ix_l+downwind(meth)
-!!$                    ix_h = ix_h-upwind(meth)
+!!$                    ix_l = ix_l+forward_bias(meth)
+!!$                    ix_h = ix_h-backward_bias(meth)
 !!$                 ELSE IF  (ix_l+ix_h > 0 .AND. ix_l == 0 ) THEN                        ! right on the left boundary
 !!$                    ix_h = MAX(MIN(ix_h,nd_assym_bnd(meth),mxyz(idim)*2**(j-1)-ih),ix_l+1)  !comment if do not want reduce the order of derivative 
 !!$                 END IF
 
-                   !======================== swapping upwind direction if close to the  ======================= 
+                   !======================== swapping backward_bias direction if close to the  ======================= 
                    IF       (ix_l+ix_h == 0) THEN                                        ! the middle of the domain
-                      ix_l = ix_l+downwind(meth)
-                      ix_h = ix_h-upwind(meth)
+                      ix_l = ix_l+forward_bias(meth)
+                      ix_h = ix_h-backward_bias(meth)
                    ELSE IF  (ix_l+ix_h < 0  .AND. ix_h > 0) THEN    ! the right boundary
-                      !swapping the upwind <-> downwind 
+                      !swapping the backward_bias <-> forward_bias 
                       ix_l = MIN(MAX(ix_l,-ix_h-nd_assym(meth),-ih),ix_h-1)           
-                      ix_l = ix_l+upwind(meth) !swapping the rigth boundary only
-                      ix_h = ix_h-downwind(meth)
+!OLD                      ix_l = ix_l+backward_bias(meth) !swapping the rigth boundary only
+!OLD                      ix_h = ix_h-forward_bias(meth)
+                      ix_l = ix_l+forward_bias(meth) !swapping the rigth boundary only
+                      ix_h = ix_h-backward_bias(meth)
                    ELSE IF  (ix_l+ix_h < 0 .AND. ix_h == 0) THEN                         ! right on the right boundary
                       ix_l = MIN(MAX(ix_l,-nd_assym_bnd(meth),-ih),ix_h-1)
                    ELSE IF  (ix_l+ix_h > 0 .AND. ix_l < 0 ) THEN !  the left boundary
                       ix_h = MAX(MIN(ix_h,-ix_l+nd_assym(meth),mxyz(idim)*2**(j-1)-ih),ix_l+1)
-                      ix_l = ix_l+downwind(meth)
-                      ix_h = ix_h-upwind(meth)
+                      ix_l = ix_l+forward_bias(meth)
+                      ix_h = ix_h-backward_bias(meth)
                    ELSE IF  (ix_l+ix_h > 0 .AND. ix_l == 0 ) THEN                        ! right on the left boundary
                       ix_h = MAX(MIN(ix_h,nd_assym_bnd(meth),mxyz(idim)*2**(j-1)-ih),ix_l+1)  !comment if do not want reduce the order of derivative 
                    END IF
@@ -2812,21 +2844,21 @@ CONTAINS
 
     !j_full = j_mn - 1
 
-    ! ----------------------------------
-    j_full_tmp=j_mn
-    DO j = j_mn, j_lev
-       IF( Nwlt_lev(j,1) == PRODUCT(mxyz(1:dim)*2**(j-1)+1-prd(1:dim)) )  j_full_tmp = j
-    END DO
-    !j_full = j_full_tmp
-
-    IF (j_full.NE.j_full_tmp) THEN
-       PRINT *, 'j_lev=',j_lev,'j_mn=',j_mn
-       DO j=1,j_lev
-          PRINT *,'j=',j,'lv(j)=',lv(j),'Nwlt_lev(j,0:1)=',Nwlt_lev(j,0:1)
-       END DO
-       PRINT *, 'ERROR: j_full=', j_full, 'j_full_tmp=',j_full_tmp
-       !PAUSE !STOP
-    END IF
+!!$    ! ----------------------------------
+!!$    j_full_tmp=j_mn
+!!$    DO j = j_mn, j_lev
+!!$       IF( Nwlt_lev(j,1) == PRODUCT(mxyz(1:dim)*2**(j-1)+1-prd(1:dim)) )  j_full_tmp = j
+!!$    END DO
+!!$    !j_full = j_full_tmp
+!!$
+!!$    IF (j_full.NE.j_full_tmp) THEN
+!!$       PRINT *, 'j_lev=',j_lev,'j_mn=',j_mn
+!!$       DO j=1,j_lev
+!!$          PRINT *,'j=',j,'lv(j)=',lv(j),'Nwlt_lev(j,0:1)=',Nwlt_lev(j,0:1)
+!!$       END DO
+!!$       PRINT *, 'WARNING: j_full=', j_full, 'j_full_tmp=',j_full_tmp
+!!$       !PAUSE !STOP
+!!$    END IF
     ! ----------------------------------
 
     WRITE (*,'("ireg=",I2,", j_lev=",I3,", nwlt/old=",I8,"/",I8)') &
@@ -2929,17 +2961,17 @@ CONTAINS
 
 !!$              !======================================= OLD version =================================
 !!$              IF       (ix_l+ix_h == 0) THEN                                        ! the middle of the domain
-!!$                 ix_l = ix_l+downwind(meth)
-!!$                 ix_h = ix_h-upwind(meth)
-!!$              ELSE IF  (ix_l+ix_h < 0 .AND. upwind(meth)==1 .AND. ix_h > 0) THEN    ! the right boundary
-!!$                 ix_l = MIN(MAX(ix_l-upwind(meth),-ix_h-nd_assym(meth),-ix/2**(j_lev-j)),ix_h-1)
-!!$              ELSE IF  (ix_l+ix_h < 0 .AND. downwind(meth)==1 .AND. ix_h > 0) THEN  !  the right boundary
+!!$                 ix_l = ix_l+forward_bias(meth)
+!!$                 ix_h = ix_h-backward_bias(meth)
+!!$              ELSE IF  (ix_l+ix_h < 0 .AND. backward_bias(meth)==1 .AND. ix_h > 0) THEN    ! the right boundary
+!!$                 ix_l = MIN(MAX(ix_l-backward_bias(meth),-ix_h-nd_assym(meth),-ix/2**(j_lev-j)),ix_h-1)
+!!$              ELSE IF  (ix_l+ix_h < 0 .AND. forward_bias(meth)==1 .AND. ix_h > 0) THEN  !  the right boundary
 !!$                 ix_l = MIN(MAX(-ix_h+1,-ix/2**(j_lev-j)),ix_h-1)
 !!$              ELSE IF  (ix_l+ix_h < 0 .AND. ix_h == 0) THEN                         ! right on the right boundary
 !!$                 ix_l = MIN(MAX(ix_l,-nd_assym_bnd(meth),-ix/2**(j_lev-j)),ix_h-1)
-!!$              ELSE IF  (ix_l+ix_h > 0 .AND. upwind(meth)==1 .AND. ix_l < 0) THEN    !  the left boundary
+!!$              ELSE IF  (ix_l+ix_h > 0 .AND. backward_bias(meth)==1 .AND. ix_l < 0) THEN    !  the left boundary
 !!$                 ix_h = MAX(MIN(-ix_l-1,(nxyz(idim)-ix)/2**(j_lev-j)),ix_l+1)
-!!$              ELSE IF  (ix_l+ix_h > 0 .AND. downwind(meth)==1 .AND. ix_l < 0 ) THEN !  the left boundary
+!!$              ELSE IF  (ix_l+ix_h > 0 .AND. forward_bias(meth)==1 .AND. ix_l < 0 ) THEN !  the left boundary
 !!$                 ix_h = MAX(MIN(ix_h,-ix_l+nd_assym(meth),(nxyz(idim)-ix)/2**(j_lev-j)),ix_l+1)
 !!$              ELSE IF  (ix_l+ix_h > 0 .AND. ix_l == 0 ) THEN                        ! right on the left boundary
 !!$                 ix_h = MAX(MIN(ix_h,nd_assym_bnd(meth),(nxyz(idim)-ix)/2**(j_lev-j)),ix_l+1)   !comment if do not want reduce the order of derivative 
@@ -2947,37 +2979,39 @@ CONTAINS
 
 !!$                 !======================== symmetric stencil - order drops close to the wall ======================= 
 !!$              IF       (ix_l+ix_h == 0) THEN                                        ! the middle of the domain
-!!$                 ix_l = ix_l+downwind(meth)
-!!$                 ix_h = ix_h-upwind(meth)
+!!$                 ix_l = ix_l+forward_bias(meth)
+!!$                 ix_h = ix_h-backward_bias(meth)
 !!$              ELSE IF  (ix_l+ix_h < 0  .AND. ix_h > 0) THEN    ! the right boundary
-!!$                 ix_l = MIN(MAX(ix_l-upwind(meth),-ix_h-nd_assym(meth),-ix/2**(j_lev-j)),ix_h-1)
-!!$                 ix_l = ix_l+downwind(meth)
-!!$                 ix_h = ix_h-upwind(meth)
+!!$                 ix_l = MIN(MAX(ix_l-backward_bias(meth),-ix_h-nd_assym(meth),-ix/2**(j_lev-j)),ix_h-1)
+!!$                 ix_l = ix_l+forward_bias(meth)
+!!$                 ix_h = ix_h-backward_bias(meth)
 !!$              ELSE IF  (ix_l+ix_h < 0 .AND. ix_h == 0) THEN                         ! right on the right boundary
 !!$                 ix_l = MIN(MAX(ix_l,-nd_assym_bnd(meth),-ix/2**(j_lev-j)),ix_h-1)
 !!$              ELSE IF  (ix_l+ix_h > 0 .AND. ix_l < 0) THEN    !  the left boundary
 !!$                 ix_h = MAX(MIN(ix_h,-ix_l+nd_assym(meth),(nxyz(idim)-ix)/2**(j_lev-j)),ix_l+1)
-!!$                 ix_l = ix_l+downwind(meth)
-!!$                 ix_h = ix_h-upwind(meth)
+!!$                 ix_l = ix_l+forward_bias(meth)
+!!$                 ix_h = ix_h-backward_bias(meth)
 !!$               ELSE IF  (ix_l+ix_h > 0 .AND. ix_l == 0 ) THEN                        ! right on the left boundary
 !!$                 ix_h = MAX(MIN(ix_h,nd_assym_bnd(meth),(nxyz(idim)-ix)/2**(j_lev-j)),ix_l+1)   !comment if do not want reduce the order of derivative 
 !!$              END IF
 
-                !======================== swapping upwind direction if close to the  ======================= 
+                !======================== swapping backward_bias direction if close to the  ======================= 
                 IF       (ix_l+ix_h == 0) THEN                                        ! the middle of the domain
-                   ix_l = ix_l+downwind(meth)
-                   ix_h = ix_h-upwind(meth)
+                   ix_l = ix_l+forward_bias(meth)
+                   ix_h = ix_h-backward_bias(meth)
                 ELSE IF  (ix_l+ix_h < 0  .AND. ix_h > 0) THEN    ! the right boundary
-                   !swapping the upwind <-> downwind 
+                   !swapping the backward_bias <-> forward_bias 
                    ix_l = MIN(MAX(ix_l,-ix_h-nd_assym(meth),-ix/2**(j_lev-j)),ix_h-1)
-                   ix_l = ix_l+upwind(meth) 
-                   ix_h = ix_h-downwind(meth) 
+!OLD                   ix_l = ix_l+backward_bias(meth) 
+!OLD                   ix_h = ix_h-forward_bias(meth) 
+                   ix_l = ix_l+forward_bias(meth) 
+                   ix_h = ix_h-backward_bias(meth) 
                 ELSE IF  (ix_l+ix_h < 0 .AND. ix_h == 0) THEN                         ! right on the right boundary
                    ix_l = MIN(MAX(ix_l,-nd_assym_bnd(meth),-ix/2**(j_lev-j)),ix_h-1)
                 ELSE IF  (ix_l+ix_h > 0 .AND. ix_l < 0) THEN    !  the left boundary
                    ix_h = MAX(MIN(ix_h,-ix_l+nd_assym(meth),(nxyz(idim)-ix)/2**(j_lev-j)),ix_l+1)
-                   ix_l = ix_l+downwind(meth)
-                   ix_h = ix_h-upwind(meth)
+                   ix_l = ix_l+forward_bias(meth)
+                   ix_h = ix_h-backward_bias(meth)
                 ELSE IF  (ix_l+ix_h > 0 .AND. ix_l == 0 ) THEN                        ! right on the left boundary
                    ix_h = MAX(MIN(ix_h,nd_assym_bnd(meth),(nxyz(idim)-ix)/2**(j_lev-j)),ix_l+1)   !comment if do not want reduce the order of derivative 
                 END IF
@@ -3414,6 +3448,7 @@ CONTAINS
 !!$    min_ug = 0.0_pr; min_us = 0.0_pr
 !!$    max_rm= 0.0_pr; max_ra= 0.0_pr; min_rm= 0.0_pr; min_ra= 0.0_pr;
 
+!!$    PRINT *,'inside c_wlt_trns_aux'
     !PRINT *, wgh_updt
     !STOP '-----aa----'
 
@@ -3435,7 +3470,7 @@ CONTAINS
              ixyz2 = ixyz(idim)  !save the value from nlvxyz_odd(idim,idim,i) to use below
              ixyz(idim)=nlvxyz_odd(4,idim,i)!ix_odd the point in wrk ( in the curent direction idim)
 
-             !PRINT *, 'trns odd  bfr', ixyz, wrk(ixyz(1),ixyz(2),ixyz(3))
+!!$             PRINT *, 'trns odd  bfr', ixyz, wrk(ixyz(1),ixyz(2),ixyz(3))
              ! that we will do predict for
              ix_l=nlvxyz_odd(5,idim,i) 
              ix_h=nlvxyz_odd(6,idim,i)
@@ -3449,6 +3484,7 @@ CONTAINS
                 ixyzp(idim) = (ixyz2+ixpm)*2**(j_lev-j)
                 ixyzp(idim) = (1-prd(idim))*ixyzp(idim)+prd(idim)*MOD(ixyzp(idim)+9*nxyz(idim),nxyz(idim))
                 c_predict = c_predict + wgh_prdct(ixpm,ixyz(idim),j,wlt_fmly,trnsf_type,idim) * wrk(ixyzp(1),ixyzp(2),ixyzp(3))
+!!$                PRINT *, '  GET ',ixyzp(1),ixyzp(2),ixyzp(3), wrk(ixyzp(1),ixyzp(2),ixyzp(3))
 
                 
 !!$                max_ra = MAX(max_ra,wrk(ixyzp(1),ixyzp(2),ixyzp(3)))
@@ -3463,7 +3499,8 @@ CONTAINS
 !!$             IF (min_ug > wrk(ixyz(1),ixyz(2),ixyz(3))) min_ug = wrk(ixyz(1),ixyz(2),ixyz(3))
 !!$             IF (max_ug < wrk(ixyz(1),ixyz(2),ixyz(3))) max_ug = wrk(ixyz(1),ixyz(2),ixyz(3))
 
-             !PRINT *, 'trns odd aftr', ixyz,  wrk(ixyz(1),ixyz(2),ixyz(3)),c_predict
+!!$             PRINT *, 'trns odd aftr', ixyz,  wrk(ixyz(1),ixyz(2),ixyz(3)) !,c_predict
+!!$             PRINT *, ' '
           END DO
           !$OMP END PARALLEL DO
           !!CALL CPU_TIME (t1)
@@ -3478,7 +3515,7 @@ CONTAINS
              ixyz2 = ixyz(idim)  !save the value from nlvxyz_even(idim,idim,i) to use below
              ixyz(idim)=nlvxyz_even(4,idim,i)!ix_even the point in wrk ( in the curent direction idim)
              ! that we will do update for
-             !PRINT *, 'trns even  bfr', ixyz, wrk(ixyz(1),ixyz(2),ixyz(3))
+!!$             PRINT *, 'trns even  bfr', ixyz, wrk(ixyz(1),ixyz(2),ixyz(3))
              ix_l=nlvxyz_even(5,idim,i)
              ix_h=nlvxyz_even(6,idim,i)
              c_predict = 0.0_pr
@@ -3487,6 +3524,7 @@ CONTAINS
                 ixyzp(idim) = (2*(ixyz2+ixpm)+1)*2**(j_lev-1-j)
                 ixyzp(idim) = (1-prd(idim))*ixyzp(idim)+prd(idim)*MOD(ixyzp(idim)+9*nxyz(idim),nxyz(idim))
                 c_predict = c_predict + wgh_updt(ixpm,ixyz(idim),j,wlt_fmly,trnsf_type,idim) * wrk(ixyzp(1),ixyzp(2),ixyzp(3))
+!!$                PRINT *, '  GET ',ixyzp(1),ixyzp(2),ixyzp(3), wrk(ixyzp(1),ixyzp(2),ixyzp(3))
 
 !!$                max_ra = MAX(max_ra,wrk(ixyzp(1),ixyzp(2),ixyzp(3)))
 !!$                min_ra = MIN(min_ra,wrk(ixyzp(1),ixyzp(2),ixyzp(3)))
@@ -3501,7 +3539,8 @@ CONTAINS
 !!$             IF (min_us > wrk(ixyz(1),ixyz(2),ixyz(3))) min_us = wrk(ixyz(1),ixyz(2),ixyz(3))
 !!$             IF (max_us < wrk(ixyz(1),ixyz(2),ixyz(3))) max_us = wrk(ixyz(1),ixyz(2),ixyz(3))
 
-             !PRINT *, 'trns even aftr', ixyz, wrk(ixyz(1),ixyz(2),ixyz(3)), c_predict
+!!$             PRINT *, 'trns even aftr', ixyz, wrk(ixyz(1),ixyz(2),ixyz(3)) !, c_predict
+!!$             PRINT *, ' '
           END DO
           !$OMP END PARALLEL DO
           !!CALL CPU_TIME (t1)
@@ -3870,6 +3909,8 @@ CONTAINS
     INTEGER :: ishift,jmin,jmax
     INTEGER :: ii ! component being worked on
 
+!!$    PRINT *,'j_in/j_out=',j_in, j_out,'nlocal=',nlocal
+
     DO ii = mn_var,mx_var
        ibch = 0
        IF(trnsf_type == 1) ibch = ibc
@@ -3886,6 +3927,9 @@ CONTAINS
 
        jmin = MIN(j_in,j_out)
        jmax = MAX(j_in,j_out)
+
+!!$       PRINT *,'1: MIN/MAXVAL(u)=', MINVAL(wrk), MAXVAL(wrk)
+
        !
        !---------- forward transform -----------------------------
        !
@@ -3896,6 +3940,7 @@ CONTAINS
                n_prdct , n_updt , wgh_prdct, wgh_updt, wlt_fmly, trnsf_type,  wrk ,jd, prd, WLT_TRNS_FWD )
        END DO
 
+!!$       PRINT *,'2: MIN/MAXVAL(u)=', MINVAL(wrk), MAXVAL(wrk)
        !
        !----------------  inverse transform ----------------------
        !
@@ -3906,6 +3951,7 @@ CONTAINS
                n_prdct , n_updt , wgh_prdct, wgh_updt, wlt_fmly, trnsf_type,  wrk ,jd, prd, WLT_TRNS_INV )
        END DO
 
+!!$       PRINT *,'3: MIN/MAXVAL(u)=', MINVAL(wrk), MAXVAL(wrk)
 
        DO i=1,lv_intrnl(j_out)
           u(i,ii) = wrk(indx(i,1),indx(i,2),indx(i,3)) 
@@ -3930,6 +3976,9 @@ CONTAINS
        END DO
        !**************************************************************************
     END DO
+
+!!$    PRINT *,'3.5: MIN/MAXVAL(u)=', MINVAL(u), MAXVAL(u)
+!!$    PAUSE 'leaving wlt_interpolate'
 
   END SUBROUTINE wlt_interpolate
 
@@ -4258,6 +4307,7 @@ CONTAINS
           END IF
        END DO
     END IF
+	nwlt_global = nwlt
     DEALLOCATE(face_assigned)
     ! update the lv_bnd(2:3, , ) 
     ! The 2:3 indices are for mappign the bnd points to the end of a lower level 
@@ -4375,6 +4425,7 @@ CONTAINS
     USE pde
     USE sizes
     USE field
+    USE debug_vars
     IMPLICIT NONE
     INTEGER , INTENT (IN)     :: j_mn, j_mx
     LOGICAL , INTENT (INOUT) :: new_grid
@@ -4392,7 +4443,11 @@ CONTAINS
     !***********************************************************
     !* Start grid adaptation criteria
     !***********************************************************
-
+    
+    
+    CALL timer_start(8)
+    
+    
     IF ( BTEST(debug_level,2) ) THEN
        PRINT *, ' '
        PRINT *, 'ADAPT_GRID: j_lev=',j_lev,'j_lev_a=',j_lev_a,'j_lev_old=',j_lev_old
@@ -4467,7 +4522,7 @@ CONTAINS
        WRITE (*,'("=======================================================")')
        WRITE (*,'(" ")')
     END IF
-    !PAUSE
+!!$    PAUSE 'in adapt_grid after adjacent_wlt'
     
     CALL add_nodes (i_c,  nxyz_a, j_lev_a)
 
@@ -4499,7 +4554,7 @@ CONTAINS
     !* Special Grid adaptation criteria within zone
     !***********************************************************
     
-!    CALL zone_wlt (i_c,  nxyz_a, j_lev_a, j_mn)
+    CALL zone_wlt (i_c,  nxyz_a, j_lev_a, j_zn)
     
     IF ( BTEST(debug_level,2) ) THEN
        WRITE (*,'(" ")')
@@ -4512,6 +4567,7 @@ CONTAINS
     
     !
     !------------- Performing a reconstruction check  ----------
+    PRINT *, shape(i_c)
     
     DO trnsf_type =0,n_trnsf_type
        DO wlt_fmly = 0, n_wlt_fmly   
@@ -4637,7 +4693,7 @@ CONTAINS
     IF( BTEST(debug_level,2) ) THEN
        PRINT *, 'before transform: j_lev=',j_lev,'j_lev_a=',j_lev_a,'mask', mask
        DO ie=1,n_var
-          WRITE (*,'("MAXVAL(ABS(u_in(:,",I2,")))=",E17.10)') ie, MAXVAL(ABS(u_old(:,ie)))
+          WRITE (*,'("MINMAX(u_in(:,",I2,"))=",2E22.15)') ie, MINVAL(u_old(:,ie)), MAXVAL(u_old(:,ie))
        END DO
     END IF
     
@@ -4651,7 +4707,7 @@ CONTAINS
 !!$    END IF
 !!$    PAUSE
        DO ie=1,n_var
-          WRITE (*,'("MAXVAL(ABS(u_out(:,",I2,")))=",E17.10)') ie, MAXVAL(ABS(u(:,ie)))
+          WRITE (*,'("MINMAX(u_out(:,",I2,"))=",2E22.15)') ie, MINVAL(u(:,ie)), MAXVAL(u(:,ie))
        END DO
     END IF
     
@@ -4672,10 +4728,15 @@ CONTAINS
        WRITE (*,'(" ")')
     END IF
     
-    IF( BTEST(debug_level,0) ) &            ! set used in main global variable nwlt_p_ghost:
-         nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
+    ! parallel artifact
+    nwlt_global = nwlt
 
-         nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
+    
+    nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
+    
+    
+    CALL timer_stop(8)
+    
     
   END SUBROUTINE adapt_grid
 
@@ -4684,8 +4745,9 @@ CONTAINS
   !
   ! Initialize new Field data base
   !
-  SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
-       j_lev_old, j_lev_a, j_mn_local, j_mx_local, max_nxyz, nxyz_a, IC_from_restart_file)
+  RECURSIVE SUBROUTINE init_DB (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
+       j_lev_old, j_lev_a, j_mn_local, j_mx_local, max_nxyz, nxyz_a, IC_from_restart_file, &
+       SECOND_CALL)
     USE precision
     USE pde
     USE share_consts
@@ -4696,16 +4758,33 @@ CONTAINS
     INTEGER, INTENT (INOUT) :: j_lev_old, nwlt, nwlt_old, nwltj, nwltj_old, j_lev_a
     LOGICAL, INTENT (INOUT) :: new_grid
     LOGICAL, INTENT (IN)    ::  IC_from_restart_file ! true if restart or IC from restart file
-    INTEGER :: wlt_fmly, trnsf_type, ireg
-    INTEGER :: ie, flag
-    LOGICAL :: mask(1:n_var) 
+    LOGICAL, INTENT (IN), OPTIONAL :: SECOND_CALL    ! true if n_prdct has to be changed
+    INTEGER :: wlt_fmly, trnsf_type, ireg, &
+         n_prdct_inp(0:n_wlt_fmly), &                ! temporal storage for resetting
+         n_updt_inp(0:n_wlt_fmly),  &                ! n_prdct and n_updt
+         ie, flag
+    LOGICAL :: mask(1:n_var), is_second_call
 
-    IF(IC_restart) THEN
-       flag = 1
-    ELSE
-       flag = 0
+    ! n_prdct change during restart will cause the second call of init_DB
+    is_second_call = .FALSE.
+    IF (PRESENT(SECOND_CALL)) is_second_call = SECOND_CALL
+    ! store .inp values and set current to .res
+    IF (IC_from_restart_file) THEN
+       PRINT *,'is_second_call = ',is_second_call
+       n_prdct_inp = n_prdct
+       n_updt_inp = n_updt
+       n_prdct = n_prdct_resfile
+       n_updt = n_updt_resfile
+       ! redefine initialized before values (set it as a function)
+       maxval_n_updt = maxval(n_updt)
+       maxval_n_prdct = maxval(n_prdct)
+       ! set n_assym_prdct/prdct_bnd/updt/updt_bnd
+       CALL set_max_assymetry
     END IF
-
+    
+    flag = 0
+    IF(IC_restart) flag = 1
+    
     !
     ! If we are restarting we use j_mn as the lowest level instead of j_mn_init.
     !
@@ -4721,9 +4800,8 @@ CONTAINS
     ! Set flag for indices, ireg = 0 normal, or ireg=-1 for restart
     ! IC_file_fmt == 0 means native restart file format
     ireg = 0
-    IF( IC_from_restart_file ) &
-         ireg=-1
-
+    IF( IC_from_restart_file ) ireg=-1
+    IF( is_second_call ) ireg = 1
 
     CALL indices (nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
          j_lev_old, j_lev_a, j_mn, j_mx, ireg)
@@ -4833,30 +4911,45 @@ CONTAINS
        !************ Inverse Wavelet Transform ****************
        ! Do inverse wlt transform on n_var_interpolate variables (logical mask)
        mask = n_var_interpolate(:,flag)
-       IF( BTEST(debug_level,2) ) THEN
-          PRINT *, 'before transform: j_lev=',j_lev,'j_lev_a=',j_lev_a,'mask', mask
-          DO ie=1,n_var
-             WRITE (*,'("MAXVAL(ABS(u_in(:,",I2,")))=",E22.15)') ie, MAXVAL(ABS(u_old(:,ie)))
-          END DO
-       END IF
-    
-       CALL c_wlt_trns_mask (u_old, u , n_var, mask ,mask, .FALSE., &
-            .TRUE., nwlt_old, nwlt, j_lev_old, j_lev, HIGH_ORDER, WLT_TRNS_INV, .TRUE., .TRUE.)
-       
-       IF( BTEST(debug_level,2) ) THEN
+       IF (.NOT.is_second_call) THEN
+          IF( BTEST(debug_level,2) ) THEN
+             PRINT *, 'before transform: j_lev=',j_lev,'j_lev_a=',j_lev_a,'mask', mask
+             DO ie=1,n_var
+                WRITE (*,'("MINMAX(u_in(:,",I2,"))=",2E22.15)') ie, MINVAL(u_old(:,ie)), MAXVAL(u_old(:,ie))
+             END DO
+          END IF
+          
+          CALL c_wlt_trns_mask (u_old, u , n_var, mask ,mask, .FALSE., &
+               .TRUE., nwlt_old, nwlt, j_lev_old, j_lev, HIGH_ORDER, WLT_TRNS_INV, .TRUE., .TRUE.)
+          
+          IF( BTEST(debug_level,2) ) THEN
 !!$    PRINT *, 'u-u_old:', j_lev, j_lev_old, nwlt, nwlt_old
 !!$    IF(j_lev_old == j_lev .AND. nwlt_old == nwlt) THEN
 !!$       PRINT *, '|u - u_old|=',MAXVAL(ABS(u(1:nwlt,1)-u_old(1:nwlt,1)))
 !!$    END IF
 !!$    PAUSE
-          DO ie=1,n_var
-             WRITE (*,'("MAXVAL(ABS(u_out(:,",I2,")))=",E22.15)') ie, MAXVAL(ABS(u(:,ie)))
-             WRITE (*,'("MINVAL(ABS(u_out(:,",I2,")))=",E22.15)') ie, MINVAL(ABS(u(:,ie)))
-          END DO
-       END IF
-    
-    END IF
+             DO ie=1,n_var
+                WRITE (*,'("MINMAX(u_out(:,",I2,"))=",2E22.15)') ie, MINVAL(u(:,ie)), MAXVAL(u(:,ie))
+             END DO
+          END IF
 
+          ! real values are in U and the database, set .inp values for the computing to follow
+          ! if it is the first call and the values are different
+          IF ( ANY( n_prdct_inp(0:n_wlt_fmly).NE.n_prdct_resfile(0:n_wlt_fmly)) .OR. &
+               ANY( n_updt_inp(0:n_wlt_fmly).NE.n_updt_resfile(0:n_wlt_fmly)) ) THEN
+             n_prdct = n_prdct_inp
+             n_updt = n_updt_inp
+             n_prdct_resfile = n_prdct_inp
+             n_updt_resfile = n_updt_inp
+             CALL init_DB ( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
+                  j_lev_old, j_lev_a, j_mn_local, j_mx_local, max_nxyz, nxyz_a, IC_from_restart_file, &
+                  SECOND_CALL=.TRUE.)
+             RETURN
+          END IF
+          
+       END IF
+    END IF
+    
     IF(n_var_exact > 0) THEN
        IF( ALLOCATED(u_ex) ) DEALLOCATE (u_ex)  
        ALLOCATE   (u_ex(1:nwlt,1:n_var_exact)) 
@@ -4874,8 +4967,7 @@ CONTAINS
        WRITE (*,'(" ")')
     END IF
     
-    IF( BTEST(debug_level,0) ) &            ! set used in main global variable nwlt_p_ghost:
-         nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
+    nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
     
   END SUBROUTINE init_DB
 
@@ -4982,7 +5074,7 @@ CONTAINS
   !    11 - do first and secont derivative
   !    01 - do second derivative
   !    if ID > 0 then the second derivative is central difference D_central
-  !    if ID < 0 then the second derivative is D_upwind followed by D_downwind
+  !    if ID < 0 then the second derivative is D_backward_bias followed by D_forward_bias
   ! meth  - order of the method, high low,
   !
   !  dimensions of u are u(1:nlocal,1:ie) 
@@ -5078,6 +5170,9 @@ CONTAINS
                          dA(i) = dA(i) + dAh/2**dim
                       END IF
                    END DO
+
+!!$                   WRITE (*,'(A,I1,A,'//CHAR(ICHAR('0')+dim)//'I3,A,I3,A,E12.5)') 'j=',j,', ixyz=',ixyz*2**(j_mx-j_lev),', i=',i,', dA(i)=',dA(i)
+                   
                 END DO
              END DO
           END DO
@@ -5088,6 +5183,8 @@ CONTAINS
        DO ibndr=1,2*dim
           dA_level(lv_bnd(2,ibndr,j):lv_bnd(3,ibndr,j),j)  = dA(lv_bnd(0,ibndr,1):lv_bnd(1,ibndr,j))
        END DO
+!!$       PRINT *, 'after level 1, dA_level = ', dA_level
+!!$       PRINT *, 'dA=',dA
        
        !Use machinerey of reconstruction check procedure
        
@@ -5121,6 +5218,10 @@ CONTAINS
                             dA(i) = dA(i) + dAh/2**dim
                          END IF
                       END DO
+
+!!$                      WRITE (*,'(A,I2,A,'//CHAR(ICHAR('0')+dim)//'I4,A,I3,A,E12.5)') &
+!!$                           'j=',j,', ixyz=',ixyz*2**(j_mx-j_lev),', i=',i,', dA(i)=',dA(i)
+
                       IF(dA(i) <= 0.0_pr) PRINT *, i,'after dA=',dA(i)
                       i_l(:) = MAX(ixyz(:)-step,ZERO(:,1))
                       i_h(:) = MIN(i_l(:)+step2,nxyz(:)) 
@@ -5139,6 +5240,8 @@ CONTAINS
                          ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim) + prd(1:dim)*MOD(ixyz1(:)+9*nxyz(1:dim),nxyz(1:dim))
                          CALL get_indices_by_coordinate(1,ixyz1(:),j_lev,i1(1),0)
                          dA(i1(1)) = dA(i1(1)) - dA(i)/i_p_cube(dim)
+!!$                         WRITE (*,'(A,'//CHAR(ICHAR('0')+dim)//'I3,2(A,I3))') '  ixyz1=',ixyz1,', j_lev=',j_lev
+!!$                         WRITE (*,*) '   i1,dA(i1)=',i1,dA(i1)
                       END DO
                    END DO
                 END DO
@@ -5157,6 +5260,7 @@ CONTAINS
     IF( ANY(dA < 0) ) PRINT *,'WARNING: dA is negative'
     
     sumdA = sum(dA) ! calculate here to use in varies places
+    sumdA_global = sumdA      !                                        (global)
     
     PRINT *, 'A=',sumdA,PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))
 !!$  PRINT *, 'finish claculating weights'
@@ -5295,7 +5399,124 @@ CONTAINS
 !!$    STOP
 !!$    
 !!$  END SUBROUTINE DB_interpolate_wrk
-  
+
+  !--------------------------------------------------------------------------------
+  ! empty subroutines
+  SUBROUTINE pre_init_DB
+  END SUBROUTINE pre_init_DB
+
+
+  SUBROUTINE delta_from_mask(delta_local,mask_local,nlocal)
+    !--Calculates weights for volume integration based on the Trapezoid
+    !--integration rule (second-order accurate).
+    USE precision
+    USE sizes
+    USE wlt_vars
+    USE util_vars
+    USE pde
+    IMPLICIT NONE
+
+    INTEGER, INTENT(IN) :: nlocal 
+    REAL (pr), DIMENSION(nlocal), INTENT(IN)::    mask_local
+    REAL (pr), DIMENSION(nlocal), INTENT(INOUT):: delta_local
+    INTEGER :: i, j, k, m, idim
+    REAL (pr), DIMENSION(j_lev) :: delta_lev
+    INTEGER, DIMENSION(3) :: ixyz, ixyz1
+    REAL (pr), DIMENSION(dim) :: lxyz
+    INTEGER :: i1(1), ii, j_df, wlt_type, face_type, dir_type, step, step_cube
+    INTEGER, DIMENSION(0:dim) :: i_p, i_p_cube
+    INTEGER, DIMENSION(3) :: i_l, i_h
+    INTEGER, DIMENSION(3,1) :: ZERO
+
+    i_c = .FALSE.
+    i_d = .FALSE.
+    ZERO = 0
+    ixyz = 1 ! set up the last dimensions if 2-D case
+    ixyz1 = 1 ! set up the last dimensions if 2-D case
+    DO j = 1, j_lev
+       delta_lev(j)   =  PRODUCT(h(j,1:dim))**(1.0_pr/REAL(dim,pr)) !seting delta for each level of esolution
+    END DO
+
+    delta_local =  PRODUCT(h(j_mn,1:dim))**(1.0_pr/REAL(dim,pr)) !seting delta to the coarsest level
+
+    i_p_cube(0) = 1
+    i_p(0) = 1
+    DO i=1,dim
+       i_p(i) = i_p(i-1)*(1+nxyz(i))
+    END DO
+    DO j = 1, j_lev
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_lev
+                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+                   ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
+                   i_c(ixyz(1),ixyz(2),ixyz(3)) = .TRUE.                                  ! ALL active grid points
+                   i_d(ixyz(1),ixyz(2),ixyz(3)) = (mask_local(i) == 1.0_pr)               ! ALL grid points on the mask
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
+ 
+    !----------------- Calculate local delta by level ----------------------
+    step_cube = 1
+    DO j = j_mn+1,j_lev
+       step = 2**(j_lev-j)
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_lev
+                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+                   ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
+                   IF( i_d(ixyz(1),ixyz(2),ixyz(3)) ) THEN
+                      i_l(:) = MAX(ixyz(:)-step,ZERO(:,1))
+                      i_h(:) = MIN(i_l(:)+2*step,nxyz(:)) 
+                      i_l(:) = MAX(i_h(:)-2*step,ZERO(:,1))
+                      i_l(:) = (1-prd(:))*i_l(:) + prd(:)*( ixyz - step )
+                      i_h(:) = (1-prd(:))*i_h(:) + prd(:)*( ixyz + step )
+                      !getting i based on location
+                      i_p_cube(1:dim) = (i_h-i_l)/step_cube + 1
+                      DO idim =1, dim
+                         i_p_cube(idim) = i_p_cube(idim-1)*i_p_cube(idim)
+                      END DO
+                      DO m = 1,i_p_cube(dim)
+                         ixyz1 = i_l + INT(MOD(m-1,i_p_cube(1:dim))/i_p_cube(0:dim-1))*step_cube
+                         ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim) + prd(1:dim)*MOD(ixyz1(:)+9*nxyz(1:dim),nxyz(1:dim))
+                         IF( i_c(ixyz1(1),ixyz1(2),ixyz1(3)) ) THEN
+                            CALL get_indices_by_coordinate(1,ixyz1(:),j_lev,i1(1),0)
+                            delta_local(i1(1)) = delta_lev(j)
+                         END IF
+                      END DO
+                   END IF
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
+
+    !========= cleaning i_c and i_d ==================
+    DO j = 1, j_lev
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_lev
+                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+                   ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
+                   i_c(ixyz(1),ixyz(2),ixyz(3)) = .FALSE.                                  ! ALL active grid points
+                   i_d(ixyz(1),ixyz(2),ixyz(3)) = .FALSE.               ! ALL grid points on the mask
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
+
+  END SUBROUTINE delta_from_mask
+
+
 END MODULE wlt_trns_mod
 !**************************************************************************
 ! End wavelet transform subroutines

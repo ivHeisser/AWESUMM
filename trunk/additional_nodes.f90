@@ -11,7 +11,11 @@ MODULE additional_nodes
   REAL (pr), DIMENSION(:,:), ALLOCATABLE :: x_additional_vec  
   INTEGER, DIMENSION(:), ALLOCATABLE :: n_patch
   INTEGER, DIMENSION(:,:), ALLOCATABLE:: i_patch
-
+  
+  PUBLIC :: initialize_additional_nodes, &
+       add_additional_nodes,             &
+       free_additional_nodes
+  
 CONTAINS
 
   !
@@ -26,6 +30,8 @@ CONTAINS
     !----------------- points hardwired here, in future release will be input parameters
     ! 2D case only
     IF( additional_nodes_active ) THEN
+       IF (ALLOCATED(n_patch)) DEALLOCATE (n_patch)
+       IF (ALLOCATED(i_patch)) DEALLOCATE (i_patch)
        ALLOCATE(n_patch(n_additional_patches),i_patch(1:dim,n_additional_patches))
 !!$       x_additional_vec(:,1) = (/-1.,2.,2.,1.,1.,-1./) 
 !!$       x_additional_vec(:,2) = (/-2.,-2.,0.,0.,1.,1./) 
@@ -102,5 +108,19 @@ CONTAINS
 !!$    PAUSE
 
   END SUBROUTINE add_additional_nodes
+
+
+
+  ! release memory used in the module
+  SUBROUTINE free_additional_nodes
+    IMPLICIT NONE
+    
+    IF (ALLOCATED(n_patch)) DEALLOCATE(n_patch)                                ! initialize_additional_nodes
+    IF (ALLOCATED(i_patch)) DEALLOCATE(i_patch)                                ! initialize_additional_nodes
+    IF (ALLOCATED(ixyz_additional_nodes)) DEALLOCATE(ixyz_additional_nodes)    ! add_additional_nodes
+    IF (ALLOCATED(x_additional_vec)) DEALLOCATE(x_additional_vec)              ! read_input
+    
+  END SUBROUTINE free_additional_nodes
+
 
 END MODULE additional_nodes

@@ -8,4 +8,5 @@ MODULE elliptic_vars
   LOGICAL :: GMRESflag, BiCGSTABflag, IterMeth, diagnostics_elliptic
   LOGICAL :: Jacoby_correction, multigrid_correction, GMRES_correction
   LOGICAL :: zero_mean ! T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
+  LOGICAL :: BC_zone
 END MODULE elliptic_vars
