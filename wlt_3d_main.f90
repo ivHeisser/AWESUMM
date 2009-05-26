@@ -938,6 +938,9 @@ PROGRAM wavelet_transform
 
      ELSE IF( time_integration_method == TIME_INT_Crank_Nicholson ) THEN
 
+        DO i=1,n_integrated
+			PRINT *,'MINMAX(u):',i,MINVAL(u(:,i)),MAXVAL(u(:,i))
+		END	DO
         CALL time_adv_cn (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, t)
 
      ELSE

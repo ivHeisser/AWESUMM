@@ -52,7 +52,7 @@ c_wlt_3d( ...
  fileName ... %file,
 , [ 0 20] ...% j_range,
 , 0.0 ...% eps,
-, 0 ...% bounds,
+, [-2 5 -2 2] ...% bounds,
 , fig_type ...% fig_type,
 , 'surf' ...% plot_type,
 , 'none' ...% obstacle,

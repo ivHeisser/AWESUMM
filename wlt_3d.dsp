@@ -141,9 +141,9 @@ SOURCE=.\debug_vars.f90
 
 SOURCE=.\default_util.f90
 DEP_F90_DEFAU=\
+	".\Debug\debug_vars.mod"\
 	".\Debug\field.mod"\
 	".\Debug\io_3D.mod"\
-	".\Debug\misc_vars.mod"\
 	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
@@ -273,41 +273,8 @@ SOURCE=.\dtrsm.f
 # End Source File
 # Begin Source File
 
-SOURCE=.\WorkCases\Oleg\ExternalFlow\ellipsoid.f90
-DEP_F90_ELLIP=\
-	".\Debug\elliptic_mod.mod"\
-	".\Debug\elliptic_vars.mod"\
-	".\Debug\fft_module.mod"\
-	".\Debug\field.mod"\
-	".\Debug\input_file_reader.mod"\
-	".\Debug\io_3D_vars.mod"\
-	".\Debug\misc_vars.mod"\
-	".\Debug\parallel.mod"\
-	".\Debug\pde.mod"\
-	".\Debug\penalization.mod"\
-	".\Debug\precision.mod"\
-	".\Debug\SGS_incompressible.mod"\
-	".\Debug\share_consts.mod"\
-	".\Debug\share_kry.mod"\
-	".\Debug\sizes.mod"\
-	".\Debug\util_mod.mod"\
-	".\Debug\util_vars.mod"\
-	".\Debug\vector_util_mod.mod"\
-	".\Debug\wavelet_filters_mod.mod"\
-	".\Debug\wlt_trns_mod.mod"\
-	".\Debug\wlt_trns_util_mod.mod"\
-	".\Debug\wlt_trns_vars.mod"\
-	".\Debug\wlt_vars.mod"\
-	
-# End Source File
-# Begin Source File
-
-SOURCE=.\WorkCases\Oleg\ExternalFlow\ellipsoid.PARAMS.f90
-# End Source File
-# Begin Source File
-
 SOURCE=.\elliptic_solve_3d.f90
-DEP_F90_ELLIPT=\
+DEP_F90_ELLIP=\
 	".\Debug\debug_vars.mod"\
 	".\Debug\elliptic_vars.mod"\
 	".\Debug\LOCAL_MATH.MOD"\
@@ -318,6 +285,7 @@ DEP_F90_ELLIPT=\
 	".\Debug\sizes.mod"\
 	".\Debug\util_vars.mod"\
 	".\Debug\wlt_trns_mod.mod"\
+	".\Debug\wlt_trns_vars.mod"\
 	".\Debug\wlt_vars.mod"\
 	
 
@@ -333,7 +301,7 @@ DEP_F90_ELLIPT=\
 # Begin Source File
 
 SOURCE=.\elliptic_solve_3d_vars.f90
-DEP_F90_ELLIPTI=\
+DEP_F90_ELLIPT=\
 	".\Debug\precision.mod"\
 	
 # End Source File
@@ -476,7 +444,6 @@ DEP_F90_IO_3D=\
 	".\Debug\field.mod"\
 	".\Debug\input_file_reader.mod"\
 	".\Debug\io_3D_vars.mod"\
-	".\Debug\misc_vars.mod"\
 	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\penalization.mod"\
@@ -526,16 +493,51 @@ SOURCE=.\needblas.f
 # End Source File
 # Begin Source File
 
+SOURCE=.\WorkCases\Oleg\ocean_nh\ocean_nh.f90
+DEP_F90_OCEAN=\
+	".\Debug\elliptic_mod.mod"\
+	".\Debug\elliptic_vars.mod"\
+	".\Debug\fft_module.mod"\
+	".\Debug\field.mod"\
+	".\Debug\input_file_reader.mod"\
+	".\Debug\io_3D_vars.mod"\
+	".\Debug\parallel.mod"\
+	".\Debug\pde.mod"\
+	".\Debug\penalization.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\SGS_incompressible.mod"\
+	".\Debug\share_consts.mod"\
+	".\Debug\share_kry.mod"\
+	".\Debug\sizes.mod"\
+	".\Debug\util_mod.mod"\
+	".\Debug\util_vars.mod"\
+	".\Debug\vector_util_mod.mod"\
+	".\Debug\wavelet_filters_mod.mod"\
+	".\Debug\wlt_trns_mod.mod"\
+	".\Debug\wlt_trns_util_mod.mod"\
+	".\Debug\wlt_trns_vars.mod"\
+	".\Debug\wlt_vars.mod"\
+	
+# End Source File
+# Begin Source File
+
+SOURCE=.\WorkCases\Oleg\ocean_nh\ocean_nh.PARAMS.f90
+# End Source File
+# Begin Source File
+
 SOURCE=.\parallel.f90
 DEP_F90_PARAL=\
+	".\Debug\debug_vars.mod"\
 	".\Debug\geometric_domain_decomposition.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\user_case_db.mod"\
+	".\Debug\wlt_trns_util_mod.mod"\
 	".\Debug\wlt_vars.mod"\
 	
 NODEP_F90_PARAL=\
 	".\Debug\db_tree_vars.mod"\
 	".\Debug\mpif.h"\
+	".\Debug\zoltan_domain_decomposition.mod"\
 	
 # End Source File
 # Begin Source File
@@ -577,6 +579,7 @@ DEP_F90_READ_I=\
 	".\Debug\ch_resolution.mod"\
 	".\Debug\debug_vars.mod"\
 	".\Debug\fft_module.mod"\
+	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\read_data_wry.mod"\
@@ -633,6 +636,7 @@ DEP_F90_SGS_I=\
 	".\Debug\vector_util_mod.mod"\
 	".\Debug\wavelet_filters_mod.mod"\
 	".\Debug\wavelet_filters_vars.mod"\
+	".\Debug\wlt_trns_mod.mod"\
 	".\Debug\wlt_trns_vars.mod"\
 	
 # End Source File
@@ -673,7 +677,6 @@ SOURCE=.\time_int_cn.f90
 DEP_F90_TIME_=\
 	".\Debug\debug_vars.mod"\
 	".\Debug\elliptic_mod.mod"\
-	".\Debug\misc_vars.mod"\
 	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\penalization.mod"\
@@ -727,7 +730,6 @@ DEP_F90_TIME_I=\
 SOURCE=.\util_3d.f90
 DEP_F90_UTIL_=\
 	".\Debug\debug_vars.mod"\
-	".\Debug\misc_vars.mod"\
 	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
@@ -882,7 +884,6 @@ DEP_F90_WLT_3=\
 	".\Debug\io_3D_vars.mod"\
 	".\Debug\kry_mod.mod"\
 	".\Debug\main_vars.mod"\
-	".\Debug\misc_vars.mod"\
 	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\

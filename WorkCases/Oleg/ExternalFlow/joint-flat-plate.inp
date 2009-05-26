@@ -228,6 +228,7 @@ eta_chi 	 = 1.00e-03					#  eta_chi
 
 #-------------- Parameters related to joint-flat plate settings:
 Re      = 1.0e+02    	#  Reynolds number
+Nprms   = 3
 Nplate  = 6
 Dplate  = 0.2
 #Lplate = 1.0, 1.0		#  length of each plate, DEFAUL is 1

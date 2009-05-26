@@ -44,6 +44,7 @@ MODULE db_tree
   REAL(pr), ALLOCATABLE :: wgh_DB(:,:,:,:,:,:), wgh_df_DB(:,:,:,:,:,:)
 
   INTEGER, DIMENSION(0:14), PUBLIC :: idp
+
   INTEGER, PARAMETER, PUBLIC ::   pos_sig  = 0,  & !   /* 0 0001 */
        pos_adj  = 1,  & !   /* 0 0010 */
        pos_gho  = 2,  & !   /* 0 0100 */
@@ -1262,7 +1263,7 @@ CONTAINS
     END DO
 
     !---------- include all points  j <= j_zone ------------------
-    step = 2**(j_mx - j_zone)
+    step = MAX(1,2**(j_mx - j_zone))
     i_p(0) = 1
     i_p(1:dim) = INT((nxyz_DB(:)-prd_DB(:))/step) + 1
     DO i =1, dim

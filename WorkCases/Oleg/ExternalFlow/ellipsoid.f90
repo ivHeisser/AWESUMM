@@ -730,6 +730,7 @@ CONTAINS
 
     scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
     PRINT *, 'scl_p=',scl_p
+!    CALL WLinsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, Laplace_Wdiag, SCL=scl_p) !new with scaling 
     CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
 !    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)  !old without scaling
     u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth_backward)
@@ -865,6 +866,71 @@ CONTAINS
     END DO
 
    END FUNCTION Laplace_diag
+
+  FUNCTION Laplace_Wdiag (jlev,  nlocal, ne_local, meth_in)
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth_in
+    REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace_Wdiag
+
+    INTEGER :: i, ii, ie, idim, nch
+    INTEGER :: meth_central, meth_backward, meth_forward 
+    REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION (ne_local) :: shift
+    INTEGER, DIMENSION (dim)   :: ixyz
+    INTEGER :: k, j, j_df, wlt_type, face_type
+    INTEGER, DIMENSION(0:dim) :: i_p
+    
+    meth_central  = meth_in + BIASING_NONE
+    meth_backward = meth_in + BIASING_BACKWARD
+    meth_forward  = meth_in + BIASING_FORWARD
+
+    DO ie = 1, ne_local
+       shift(ie)=(ie-1)*nlocal
+    END DO
+
+    i_p(0) = 1
+    DO i=1,dim
+       i_p(i) = i_p(i-1)*(1+nxyz(i))
+    END DO
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+
+    nch = 0
+    DO j = 1, jlev
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+             DO j_df = j, j_lev
+                nch = nch + indx_DB(j_df,wlt_type,face_type,j)%length  
+                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i + indx_DB(jlev,wlt_type,face_type,j)%shift
+                   IF( ALL( face(1:dim) == 0) ) THEN ! goes only through internal points
+                      Laplace_Wdiag(shift(:)+i) = 2.0_pr**(2.5_pr*j) 
+                   ELSE ! goes only through boundary points
+                      IF( face(1) == -1  ) THEN                                               ! Xmin face (entire face) 
+                         Laplace_Wdiag(shift(:)+i) = 1.0_pr          !Dirichlet conditions
+!!$                   Laplace_Wdiag(shift(:)+i) = 2.0_pr**(j)     !Neuman conditions
+                      ELSE IF( face(1)==1 .AND. ABS(face(2)) == 1  ) THEN                     ! corner points
+                         Laplace_Wdiag(shift(:)+i) = 2.0_pr**(j) 
+                      ELSE IF( face(1)==1 .AND. face(2) == 0  ) THEN                          ! Xmax face (entire face) 
+!!$                   Laplace_Wdiag(shift(:)+i) = 1.0_pr           !Dirichlet conditions
+                         Laplace_Wdiag(shift(:)+i) = 2.0_pr**(j)    !Neuman conditions
+                      ELSE IF( face(1)==0 .AND. ABS(face(2)) == 1 ) THEN                      ! Ymin & Ymax face (entire face) 
+!!$                   Laplace_Wdiag(shift(:)+i) = 1.0_pr           !Dirichlet conditions
+                         Laplace_Wdiag(shift(:)+i) = 2.0_pr**(j)    !Neuman conditions
+                      END IF
+                   END IF
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
+    
+   END FUNCTION Laplace_Wdiag
 
   FUNCTION Laplace_rhs(u, nlocal, ne_local, meth_in)
     IMPLICIT NONE
