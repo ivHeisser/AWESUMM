@@ -31,7 +31,7 @@ MODULE user_case
   INTEGER :: n_var_pressure  ! start of pressure in u array  (Must exist)
   INTEGER :: n_var_mask    !Brinkman penalization mask
 
-  REAL(pr) :: Re, Fr, A_LH, nu_ratio, visconoff, amp_wind, delta_pen, eta_pen, kappa1, kappa2, kappa3, kappa4, delta_wind, wavenumber, x01_pen, x02_pen, f0, beta, Ro
+  REAL(pr) :: Re, Fr, A_LH, nu_ratio, visconoff, amp_wind, delta_pen, eta_pen, kappa1, kappa2, kappa3, kappa4, delta_wind, wavenumber, x01_pen, x02_pen, f0, beta, Ro, period_wind
   INTEGER, PARAMETER :: ie_pressure = 1, ie_W = 2, ne_vertical = 2
   REAL(pr), DIMENSION(:), ALLOCATABLE :: w_correction
   LOGICAL :: continent_active
@@ -261,6 +261,8 @@ CONTAINS
 
   call input_real ('Ro',Ro,'stop', ' Ro:  Rossby number, U/fL')
 
+  call input_real ('period_wind',period_wind,'stop', ' period_wind:  period of wind forcing')
+
   END SUBROUTINE  user_read_input
 
   !
@@ -310,20 +312,21 @@ CONTAINS
 
     ELSE !initialization from random field
 !  To check to see if c=1
+! Analytic soluntion (linearized problem)
 
 !u(:, 1) = 0.001_pr*COS(-wavenumber*x(:, 1))
 !u(:, 2) = (0.001_pr*wavenumber/Re)*(-0.5_pr*SIN(-wavenumber*x(:, 1))+ SQRT((Re/wavenumber/Fr)**2.0_pr - 0.25_pr)*COS(-wavenumber*x(:, 1)))
 
-!u(:, 1) = 0.0_pr
-!u(:, 2) = cos(wavenumber*x(:, dim))
-
+! Gaussian hump
 !       u(:,1) = 0.001_pr*exp(-70.0_pr*(x(:,1)-0.5_pr)**2) ! eta
-!!       u(:,1) = x(:,dim) - 0.3_pr*exp(-7.0_pr*(x(:,1)+0.5_pr)**2) ! eta
-       DO ie = 2,dim
-!          u(:,ie) = 1.0E-10_pr !velocity V(:.1:dim-1)
+!       u(:, 2:dim) = 0.0_pr
+
+! Zero initial conditions
+       DO ie = 1,dim
+          u(:,ie) = 1.0E-10_pr !velocity V(:.1:dim-1)
        END DO
 
-       u(:, 1:2) = 1.0E-10_pr
+
     END IF
 
 
@@ -382,18 +385,22 @@ CONTAINS
 !                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Newman conditions 
 !                END IF
 
-!!!!Current Bcs               
-                IF( ABS(face(1)) == 1  ) THEN                          ! E, W faces
+!!!!Current Bcs 
+                IF( face(dim) == 1  ) THEN                      ! top face
+!                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions  !no slip
+                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Newman conditions  !shear-free
+
+                ELSE IF( face(dim) == -1  ) THEN                      ! bottom face
+!                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions  !no slip
+!                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Newman conditions  !shear-free
+                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim) - kappa2*u(shift+iloc(1:nloc))    !Newman conditions  !slip
+                ELSE IF( ABS(face(1)) == 1  ) THEN                          ! E, W faces
                    Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions   !no slip
 !                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Neuman conditions   !shear-free
+
                 ELSE IF( ABS(face(dim-1)) == 1  ) THEN                          ! N, S faces
                    Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions   !no slip
 !                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Neuman conditions   !shear-free
-                ELSE IF( face(dim) == 1  ) THEN                      ! top face
-                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Newman conditions  !shear-free
-                ELSE IF( face(dim) == -1  ) THEN                      ! bottom face
-                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions  !no slip
-!                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim) - kappa2*u(shift+iloc(1:nloc))    !Newman conditions  !slip
                 END IF
              END IF
           END IF
@@ -446,17 +453,19 @@ CONTAINS
 !                END IF
 
 !!!!Current BCs 
-                IF( ABS(face(1)) == 1  ) THEN                            ! E, W faces
+                IF( face(dim) == 1  ) THEN                        ! top face
+                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)    !Newman conditions  !shear-free
+                ELSE IF( face(dim) == -1  ) THEN                        ! bottom  face
+
+!                  Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions  !no slip
+!                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)    !Newman conditions  !shear-free
+                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim) - kappa2*1.0_pr !Newman conditions  !slip
+                ELSE IF( ABS(face(1)) == 1  ) THEN                            ! E, W faces
                    Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions !no slip
 !                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim) !Neuman conditions !shear-free
                 ELSE IF( ABS(face(dim-1)) == 1  ) THEN                            ! N, S faces
                    Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions !no slip
 !                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim) !Neuman conditions !shear-free
-                ELSE IF( face(dim) == 1  ) THEN                        ! top face
-                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)    !Newman conditions  !shear-free
-                ELSE IF( face(dim) == -1  ) THEN                        ! bottom  face
-                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions  !no slip
-!                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim) - kappa2*1.0_pr !Newman conditions  !slip
                 END IF
              END IF
           END IF
@@ -504,16 +513,16 @@ CONTAINS
 !                END IF
 
 !!!!Current BC
-                IF( ABS(face(1)) == 1  ) THEN                            ! E, W faces 
+                IF( ABS(face(dim)) == 1  ) THEN                        ! top and bottom faces 
+!                ELSE IF( face(dim) == 1  ) THEN                        ! top and bottom face
+                   rhs(shift+iloc(1:nloc)) = 0.0_pr                 !Dirichlet conditions  !no slip
+!                   rhs(shift+iloc(1:nloc)) = 0.0_pr                    !Newman conditions   !slip
+                ELSE IF( ABS(face(1)) == 1  ) THEN                            ! E, W faces 
                    rhs(shift+iloc(1:nloc)) = 0.0_pr                 !Dirichlet conditions  !no slip
 !                   rhs(shift+iloc(1:nloc)) = 0.0_pr                    !Neuman conditions  !shear-free
                 ELSE IF( ABS(face(dim-1)) == 1  ) THEN                            ! N, S faces 
                    rhs(shift+iloc(1:nloc)) = 0.0_pr                 !Dirichlet conditions  !no slip
-!                   rhs(shift+iloc(1:nloc)) = 0.0_pr                    !Neuman conditions  !shear-free
-                ELSE IF( ABS(face(dim)) == 1  ) THEN                        ! top and bottom faces 
-!                ELSE IF( face(dim) == 1  ) THEN                        ! top and bottom face
-                   rhs(shift+iloc(1:nloc)) = 0.0_pr                 !Dirichlet conditions  !no slip
-!                   rhs(shift+iloc(1:nloc)) = 0.0_pr                    !Newman conditions   !slip
+
                 END IF
              END IF
           END IF
@@ -532,7 +541,7 @@ CONTAINS
     INTEGER, PARAMETER :: ne_local = 1
     INTEGER, INTENT (IN) :: meth, nlocal
     REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
-    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: u
+    REAL (pr), DIMENSION (nlocal,n_var), INTENT(INOUT) :: u
     REAL (pr), DIMENSION (nlocal,ne_local) :: dp
     REAL (pr), DIMENSION (nlocal,ne_local) :: f
     REAL (pr), DIMENSION(ne_local) :: scl_p
@@ -582,7 +591,7 @@ CONTAINS
 !PRINT *, 'blow up0', MINVAL(u), MAXVAL(u)
 !PAUSE
 
-  CALL vert_integ_eta (u(:, n_var_eta), nwlt, ne, n_var_eta, HIGH_ORDER)    !solve deta/dt=0
+  CALL vert_integ_eta (u(:, n_var_eta), nwlt, ne, 1, HIGH_ORDER)    !solve deta/dt=0
 
 !PRINT *, 'check here'
 !PAUSE
@@ -801,8 +810,8 @@ CONTAINS
 
     INTEGER :: ie, ie1, shift, i
     INTEGER, PARAMETER :: meth=1
-    REAL (pr), DIMENSION (2*dim-1,ng,dim) :: du, d2u
-    REAL (pr), DIMENSION (ng,2*dim)     :: V   
+    REAL (pr), DIMENSION (dim+1,ng,dim) :: du, d2u
+    REAL (pr), DIMENSION (ng,dim+2)     :: V   
      
    !Calculate du/dx for w initial condition
 !   CALL c_diff_fast(u_integrated(:,2), du(1,:,:), d2u, j_lev, ng, HIGH_ORDER, 10, 1, 1, 1) 
@@ -821,11 +830,9 @@ CONTAINS
    V(:,2*dim-1) = (u_integrated(:, n_var_eta) - x(:, dim))/Fr**2    ! p
    V(:,2*dim) =  w_correction(1:ng)   !u_integrated(:, n_var_U(dim))     ! w  !I Think I need to use w_correction!!!
    V(:,1:dim-1) = u_integrated(:,2:dim) ! u and v
-   DO ie = 1, (dim-1)
-     V(:,dim+(ie-1)) = u_integrated(:, 1)*u_integrated(:, ie+1)   ! eta*u and eta*v
-   END DO
+   V(:,dim) = u_integrated(:, 1)   ! eta
 
-   CALL c_diff_fast(V(:,1:2*dim-1), du, d2u, j_lev, ng, HIGH_ORDER, 11, 2*dim-1, 1, 2*dim-1) !derivatives are calculated for u, v, eta*u, eta*v, and p
+   CALL c_diff_fast(V(:,1:dim+1), du, d2u, j_lev, ng, HIGH_ORDER, 11, dim+1, 1, dim+1) !derivatives are calculated for u, v, eta*u, eta*v, and p
 
    V(:,1:dim-1) = V(:,1:dim-1) ! u and v
    V(:,dim) = V(:,2*dim)     ! w
@@ -837,7 +844,7 @@ CONTAINS
    !eta evolution equation 
 
    DO ie = 1,(dim-1)
-      user_rhs(1:ng) = user_rhs(1:ng) - du(dim+(ie-1), :, ie)    !  - d(eta ui)/dxi 
+      user_rhs(1:ng) = user_rhs(1:ng) - V(:, ie)*du(dim, :, ie)    !  - ui . d(eta)/dxi 
    END DO
     
    user_rhs(1:ng) = user_rhs(1:ng) + V(:, dim) ! + w      
@@ -859,9 +866,11 @@ CONTAINS
       END DO
 
       IF (imask_obstacle) THEN
-         user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)*(1.0_pr-penal) + (kappa1*V(:,ie) + kappa2*du(ie, :, dim) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen
+         user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)*(1.0_pr-penal) + (kappa1*V(:,ie))*penal/eta_pen  &
+!                                                                                + (- kappa2*du(ie, :, dim) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen
+                                                                                + (- (kappa2**2)*V(:,ie) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen
          DO ie1 = 1,(dim-1)
-            user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)*(1.0_pr-penal) + kappa4*d2u(ie, :, ie1)*penal/eta_pen     !  - chi*u/eta_pen
+            user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + kappa4*d2u(ie, :, ie1)*penal/eta_pen     !  - chi*u/eta_pen
          END DO
       ENDIF
 
@@ -881,7 +890,7 @@ CONTAINS
 
    !FORCING   
 !    IF (dim==2) THEN
-    user_rhs(ng+1:ng+ng) = user_rhs(ng+1:ng+ng) + amp_wind*COS(2.0_pr*PI*x(:, 1))*EXP(-x(:, dim)**2/delta_wind)   ! + amp_wind*cos(2pix)*exp(-a*z^2), Wind forcing term, added to x-momentum 
+    user_rhs(ng+1:ng+ng) = user_rhs(ng+1:ng+ng) + amp_wind*COS(period_wind*PI*x(:, 1))*EXP(-x(:, dim)**2/delta_wind)   ! + amp_wind*cos(2pix)*exp(-a*z^2), Wind forcing term, added to x-momentum 
 !    ELSEIF dim==3 THEN
 !    DO ie=1:(dim-1)
 !    shift=(ie)*ng
@@ -908,10 +917,10 @@ CONTAINS
     REAL (pr), DIMENSION (n) :: user_Drhs
 
     INTEGER :: ie, ie1, shift
-    REAL (pr), DIMENSION (2*dim-1,ng,dim) :: du, d2u
-    REAL (pr), DIMENSION (dim-1,ng,dim) :: du_prev
-    REAL (pr), DIMENSION (ng,dim)     :: V_prev
-    REAL (pr), DIMENSION (ng,2*dim)     :: V
+    REAL (pr), DIMENSION (dim+1,ng,dim) :: du, d2u
+    REAL (pr), DIMENSION (dim+1,ng,dim) :: du_prev
+    REAL (pr), DIMENSION (ng,dim+1)     :: V_prev
+    REAL (pr), DIMENSION (ng,dim+2)     :: V
 !PRINT *, 'Drhs beg', MINVAL(u), MAXVAL(u), MINVAL(user_Drhs), MAXVAL(user_Drhs)
 !PAUSE
 
@@ -919,17 +928,17 @@ CONTAINS
 !    CALL c_diff_fast(u_prev(:,2), du_prev(1,:,:), d2u, j_lev, ng, meth, 10, 1, 1, 1)
 
     ! Get all _prev variables  
-    V_prev(:,ie_pressure) = (u_prev(:, n_var_eta) - x(:, dim))/Fr**2   !0.0_pr    !(u_prev(:, 1)-x(:, 2))/Fr**2.0_pr
+!    V_prev(:,ie_pressure) = (u_prev(:, n_var_eta) - x(:, dim))/Fr**2   !0.0_pr    !(u_prev(:, 1)-x(:, 2))/Fr**2.0_pr
 !    V_prev(:,ie_W) = 0.0_pr   !-du_prev(1, :, 1)*(x(:, 2)+1.0_pr)   !0.0_pr
 
 !    CALL vert_integ (u_prev(:, 2:dim), V_prev(:,ie_W), nwlt, dim-1, 1, HIGH_ORDER)
 !PRINT *, 'ksjdfasdf', MAXVAL(ABS(V_prev(:, ie_W))), MINVAL(ABS(V_prev(:, ie_W)))
 !PAUSE
-
-    V_prev(:,dim) = w_correction(1:ng)     ! w
     V_prev(:,1:dim-1) = u_prev(:,2:dim)            ! u and v 
+    V_prev(:,dim) = w_correction(1:ng)     ! w
+    V_prev(:, dim+1) = u_prev(:,1)                ! eta
     
-    CALL c_diff_fast(V_prev(:,1:dim-1), du_prev, d2u, j_lev, ng, meth, 10, dim-1, 1, dim-1)  !du_prev/dx1 and dv_prev/dxi calculated
+    CALL c_diff_fast(V_prev(:,1:dim+1), du_prev, d2u, j_lev, ng, meth, 10, dim+1, 1, dim+1)  !du_prev/dx1 and dv_prev/dxi calculated
     
     !Calculate du/dx for initial guess of w before vertical integration
 !    CALL c_diff_fast(u(:,2), du(1,:,:), d2u, j_lev, ng, meth, 10, 1, 1, 1)
@@ -939,15 +948,13 @@ CONTAINS
 !    V(:,ie_W)  = 0.0_pr   !-du(1, :, 1)*(x(:, 2)+1.0_pr)   !0.0_pr
 
 !    CALL vert_integ (u(:, 2:dim), V(:,ie_W), nwlt, dim-1, 1, HIGH_ORDER)    !last parameter is zero to make homogeneous for p eq.
-    V(:,2*dim-1) = u(:, n_var_eta)/Fr**2       ! p'
-    V(:,2*dim) = 0.0_pr        ! w' = 0 for corrected w
+    V(:,dim+1) = u(:, n_var_eta)/Fr**2       ! p'
+    V(:,dim+2) = 0.0_pr        ! w' = 0 for corrected w
     V(:,1:dim-1) = u(:,2:dim) ! u' and v'
-    DO ie = 1, (dim-1)
-      V(:,dim+(ie-1)) = u_prev(:, 1)*u(:, ie+1) + u_prev(:, ie+1)*u(:, 1)     ! eta_prev*ui' + ui_prev*eta'
-    END DO
+    V(:,dim) = u(:, 1)     ! eta'
     
 
-    CALL c_diff_fast(V(:,1:2*dim-1), du, d2u, j_lev, ng, meth, 11, 2*dim-1, 1, 2*dim-1) !derivatives are calculated for perturbation terms
+    CALL c_diff_fast(V(:,1:dim+1), du, d2u, j_lev, ng, meth, 11, dim+1, 1, dim+1) !derivatives are calculated for perturbation terms
     V(:,dim) = V(:,2*dim)     ! move w
 
     !--Form D-right hand side of HPE
@@ -957,7 +964,7 @@ CONTAINS
     ! eta evolution equation
 
     DO ie = 1,(dim-1)
-       user_Drhs(1:ng) = - du(dim+(ie-1), :, ie)      ! - d/dxi(eta_prev*ui' + ui_prev*eta')
+       user_Drhs(1:ng) = - V_prev(:, ie)*du(dim, :, ie) - V(:, ie)*du_prev(dim+1, :, ie)      ! - ubi deta'/dxi + u'i detab/dxi
     END DO
 
     user_Drhs(1:ng) = user_Drhs(1:ng) + V(:,dim)  ! + w'
@@ -977,9 +984,11 @@ CONTAINS
           END IF
       END DO
       IF (imask_obstacle) THEN
-         user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng)*(1.0_pr-penal) + (kappa1*V(:,ie) + kappa2*du(ie, :, dim) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen
+         user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng)*(1.0_pr-penal) + (kappa1*V(:,ie) )*penal/eta_pen &
+  !                                                                                + (- kappa2*du(ie, :, dim) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen
+                                                                                    + (- (kappa2**2)*V(:, ie) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen
          DO ie1 = 1,(dim-1)
-            user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng)*(1.0_pr-penal) + kappa4*d2u(ie, :, ie1)*penal/eta_pen     !  - chi*u/eta_pen
+            user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + kappa4*d2u(ie, :, ie1)*penal/eta_pen     !  - chi*u/eta_pen
          END DO
       ENDIF
 
@@ -1044,7 +1053,7 @@ CONTAINS
     !--Form D-right hand side diag of HPE
     user_Drhs_diag = 0.0_pr
 
-    ! eta evoluation equation    
+    ! eta evolution equation    
 
     DO ie = 1,(dim-1)
        user_Drhs_diag(1:ng) = - du(:,ie)*V_prev(:,ie)  ! - ui_prev*w_xi
@@ -1066,9 +1075,11 @@ CONTAINS
        user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie,:,ie)         ! - dui_prev/dxi 
 
       IF (imask_obstacle) THEN
-         user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng)*(1.0_pr-penal) + (kappa1*1.0_pr + kappa2*du(:, dim) + kappa3*d2u(:, dim))*penal/eta_pen     !  - chi*u/eta_pen
+         user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng)*(1.0_pr-penal) + (kappa1*1.0_pr)*penal/eta_pen &
+ !                                                                                           +  (- kappa2*du(:, dim) + kappa3*d2u(:, dim))*penal/eta_pen     !  - chi*u/eta_pen
+                                                                                              + (- (kappa2**2)*1.0_pr + kappa3*d2u(:, dim))*penal/eta_pen     !  - chi*u/eta_pen
          DO ie1 = 1,(dim-1)
-            user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng)*(1.0_pr-penal) + kappa4*d2u(:, ie1)*penal/eta_pen     !  - chi*u/eta_pen
+            user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng)+ kappa4*d2u(:, ie1)*penal/eta_pen     !  - chi*u/eta_pen
          END DO
       ENDIF
 
@@ -1093,7 +1104,7 @@ CONTAINS
     !--Defines mask for sphere (3d) or cylinder (2d)
 
 !    user_chi = (1.0_pr - tanh((x(:, dim) - (0.1_pr*exp(-100_pr*(x(:, 1)-0.5_pr)**2) - 1.0_pr))/delta_pen))/2.0_pr   !gaussian bottom
-!    user_chi = (1.0_pr - tanh((x(:, dim) - (0.05_pr*cos(2.0_pr*pi*x(:, 1)) - 0.9_pr))/delta_pen))/2.0_pr   !sinusoidal bottom
+!    user_chi = (1.0_pr - tanh((x(:, dim) - (0.05_pr*cos(2.0_pr*pi*x(:, 1)) - 1.0_pr))/delta_pen))/2.0_pr   !sinusoidal bottom
     user_chi = (1.0_pr - tanh((x(:, dim) + 1.0_pr)/delta_pen))/2.0_pr   !flat bottom
 
        !0.0_pr !0.5_pr*(1.0_pr+SIGN(1.0_pr, R_obst**2-SUM(x**2,DIM=2)))
@@ -1194,30 +1205,20 @@ lift = 0.0_pr
    
     IF(NOT(init_status)) THEN
        init_status=.TRUE.
-!Check to see if c=1
-       u(:, n_var_pressure) = (u(:, n_var_eta) - x(:, dim))/Fr**2  !0.001_pr*COS(2*PI*x(:, 1))
-       u(:, n_var_U(dim)) =  (0.001_pr*wavenumber**2/Re)*(-0.5_pr*COS(-wavenumber*x(:, 1)) - SQRT((Re/wavenumber/Fr)**2 - 0.25_pr)*SIN(-wavenumber*x(:, 1)))*(x(:, dim)+1.0_pr)
-!0.001_pr*2*PI*(1+x(:, dim))*SIN(2*PI*x(:, 1))
-!       u(:,n_var_pressure) = 0.0_pr !u(:, n_var_eta)/Fr**2
-!       u(:,n_var_U(dim)) =  1.0e-10_pr    !u(:, n_var_U(1))    !0.0_pr
+!  Initialize variables with analytic solution
+!       u(:, n_var_pressure) = (u(:, n_var_eta) - x(:, dim))/Fr**2  !0.001_pr*COS(2*PI*x(:, 1))
+!       u(:, n_var_U(dim)) =  (0.001_pr*wavenumber**2/Re)*(-0.5_pr*COS(-wavenumber*x(:, 1)) - SQRT((Re/wavenumber/Fr)**2 - 0.25_pr)*SIN(-wavenumber*x(:, 1)))*(x(:, dim)+1.0_pr)
+
+!  Initialize variables with zero solutions
+       u(:,n_var_pressure) = 1.0e-10_pr !u(:, n_var_eta)/Fr**2
+       u(:,n_var_U(dim)) =  1.0e-10_pr    !u(:, n_var_U(1))    !0.0_pr
     END IF
 
-
-!    CALL vert_integ (u(:,2:dim), u(:,n_var_U(dim)), nwlt, dim-1, 1, HIGH_ORDER)
-!    PAUSE
+! Allocate additional variables
     u(:, n_var_pressure) = (u(:, n_var_eta) - x(:, dim))/Fr**2  !0.001_pr*COS(2*PI*x(:, 1))
     u(:, n_var_U(dim)) = u(:, n_var_U(dim))
-    ! Normalize eta, deta/dz=0
+    u(:, n_var_mask) = user_chi(nwlt, t_local) 
 
-!    CALL vert_integ_eta (u(:, n_var_eta), nwlt, ne, n_var_eta, HIGH_ORDER)
-   
-  
-    !  Eta analytic solution
-!    u(:, n_var_eta) = 0.001_pr*cos(-2.0_pr*PI*x(:, 1) + (((2.0_pr*PI)**2)*t/Re)*SQRT((Re/(2.0_pr*PI*Fr))**2 - 1/4))*EXP(-((2.0_pr*PI)**2)*t/(2.0_pr*Re))
-
-    u(:, n_var_mask) = user_chi(nwlt, t_local)
-
-    PRINT *, 'user_additional_vars is done running'
 
   END SUBROUTINE user_additional_vars
 
@@ -1478,11 +1479,7 @@ lift = 0.0_pr
     clip = 0
     scl_u_local = MAXVAL(scl_global(n_integrated+1:n_integrated+ne_vert)) !scale of pressure increment based on dynamic pressure
 
-    CALL Linsolve (u_vert, f_local, tol2, nlocal, ne_vert, clip, L_vert_integ, L_vert_integ_diag, SCL=scl_u_local(1)) !new with scaling
-!PRINT *, 'scl=', scl_u_local(1)
-!PAUSE
-!   CALL gmres (j_lev, 100, nlocal, ne_vert, HIGH_ORDER, clip, u_vert, f_local, L_vert_integ, L_vert_integ_diag)
-!	CALL BiCGSTAB (j_lev, nlocal, ne_vert, 100, HIGH_ORDER, clip, tol_gmres, u_vert, f_local, L_vert_integ, L_vert_integ_diag, SCL=scl_u_local(1)) 
+    CALL Linsolve (u_vert, f_local, tol2, nlocal, ne_vert, clip, L_vert_integ, L_vert_integ_diag, SCL=scl_u_local(1)) !new with scaling 
 
   END SUBROUTINE vert_integ
 
@@ -1508,6 +1505,7 @@ lift = 0.0_pr
        IF(ie == 1)        meth_u(ie) = meth_backward
     END DO
     ne_one = 1
+
 
     DO ie = 1, ne_vert
        shift=(ie-1)*nlocal
@@ -1818,6 +1816,9 @@ lift = 0.0_pr
   END FUNCTION rhs_vert_integ_eta
 !***************************************************************
 
+
+
+
  SUBROUTINE  user_pre_process
   IMPLICIT NONE
     INTEGER :: i
@@ -1830,7 +1831,7 @@ lift = 0.0_pr
 !    u(:, n_var_U(dim)) =  ((0.001_pr*wavenumber**2)/Re)*(-0.5_pr*COS(-wavenumber*x(:, 1)) - SQRT((Re/wavenumber/Fr)**2 - 0.25_pr)*SIN(-wavenumber*x(:, 1)))*(x(:, dim)+1.0_pr)*(exp((-t*wavenumber**2.0_pr)/2.0_pr/Re))
 !  PRINT *, 'pre integ. end'
 !  PAUSE
-    CALL vert_integ_eta (u(:, n_var_eta), nwlt, ne, n_var_eta, HIGH_ORDER)
+    CALL vert_integ_eta (u(:, n_var_eta), nwlt, ne, 1, HIGH_ORDER)
 ! PRINT *, 'check here'
 !PAUSE   
     IF(ALLOCATED(w_correction)) DEALLOCATE(w_correction)
