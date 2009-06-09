@@ -40,7 +40,8 @@ MODULE code_aux
   
   PRIVATE :: expand, &                                             ! add periodic node as a non-periodic
        err_int, &                                                  ! print error message
-       get_begin_station_num                                       ! extract begin_station_num from filename
+       get_begin_station_num, &                                    ! extract begin_station_num from filename
+       switch_ij                                                   ! exchange i-j values of an array
   
   INTEGER, PRIVATE, PARAMETER :: MAXLEN = 512                      ! maximum length of command line argument
   INTEGER, PRIVATE, PARAMETER :: id_sig = 1                        ! ID of significant node
@@ -139,7 +140,7 @@ CONTAINS
   !------------------------------------------------------------------------------------------------
   ! PUBLIC
   ! prepare and perform inverse transform if required
-  SUBROUTINE aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE )
+  SUBROUTINE aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, verb_level )
     USE precision
     USE share_consts
     USE pde
@@ -153,7 +154,8 @@ CONTAINS
     USE parallel           ! par_rank
     LOGICAL, INTENT(IN) :: TRANSFORM_TO_REAL
     LOGICAL, INTENT(INOUT) :: SAVE_TREE
-    INTEGER   :: i
+    INTEGER, INTENT(IN), OPTIONAL :: verb_level
+    INTEGER   :: i, do_verb_level
     LOGICAL :: new_grid
     INTEGER :: j_lev_old, j_filt
     
@@ -170,6 +172,10 @@ CONTAINS
        SAVE_TREE = .FALSE.               ! the tree has not been saved
        RETURN
     END IF
+
+    do_verb_level = 0
+    IF (PRESENT(verb_level)) do_verb_level = verb_level
+
     !-----------------------------------------------------------
     ! CALL read_input(...)
     maxval_n_updt = maxval(n_updt)
@@ -189,7 +195,9 @@ CONTAINS
 
 
     ! set n_assym_prdct/prdct_bnd/updt/updt_bnd
-    CALL set_max_assymetry ( KEEP_READ_INPUT=.TRUE. )
+    !  .TRUE. will not reassign n_assym_prdct, etc.
+    !  Instead, it will keep read from .res file values
+    CALL set_max_assymetry ( .TRUE. )
 
 
     nbnd = 0
@@ -255,7 +263,7 @@ CONTAINS
     DEALLOCATE (n_var_interpolate)
     DEALLOCATE (n_var_index)
     
-    IF (par_rank.EQ.0) THEN
+    IF (par_rank.EQ.0.AND.do_verb_level.GT.0) THEN
        IF (SAVE_TREE) THEN
           PRINT *, 'aux_0: transform to real - done, the database still exists'
        ELSE
@@ -270,13 +278,13 @@ CONTAINS
   ! add all significant nodes and make the data non-periodic
   ! assumes that indx_DB has been initialized (through read_solution)
   SUBROUTINE aux_1 (n_var, prd_old, eps_max_level, db_j_max, var_add_mode, &
-       SAVE_TREE, EXPAND_DATA, ADD_LEVEL, ADD_DOMAIN)
+       SAVE_TREE, EXPAND_DATA, ADD_LEVEL, ADD_DOMAIN, P_D)
     USE wlt_vars                  ! dim, j_lev
     USE sizes                     ! nwlt
     USE field                     ! u
     USE wlt_trns_vars             ! indx_DB
     USE db_tree_vars              ! node pointers
-    USE parallel                  ! par_size
+    USE parallel                  ! par_size, IC_par_proc_tree, IC_par_size
 #ifdef MULTIPROC
     USE db_tree                   ! request_boundary_nodes()
 #endif
@@ -288,16 +296,22 @@ CONTAINS
     LOGICAL, INTENT(IN) :: EXPAND_DATA,                             & ! make data non-periodic
          SAVE_TREE                                                    ! if tree exists
     LOGICAL, INTENT(IN), OPTIONAL :: ADD_LEVEL,                     & ! add level as integer coordinate
-         ADD_DOMAIN                                                   ! add domain as integer coordinate
+         ADD_DOMAIN,                                                & ! add domain as integer coordinate
+         P_D                                                          ! even if read at single processor
     INTEGER :: j, wlt_type, face_type, j_df, kk, ii, iwlt, &
          i_p(0:dim), i_pm(0:dim), i, xyz(1:dim), ierror, &
-         xyz_e(1:dim), j_max_to_consider, domain, proc, add_size
+         xyz_e(1:dim), j_max_to_consider, domain, proc, add_size, &
+         i_pj_tree(0:dim), num_trees(dim), xyz_tr(dim), SEED(2)
     REAL*8 :: f_in(1:n_var)                                           ! single node function values
-    INTEGER :: lev_stat(1:j_lev), dom_stat(0:par_size-1)              ! number of points at each level, domain
+    INTEGER :: lev_stat(1:j_lev)                                      ! number of points at each level
+    INTEGER, ALLOCATABLE :: dom_stat(:), &                            ! number of points at each domain
+         dom_rnd_mult(:), &                                           ! multiply domain number at this value
+         dom_loc(:)                                                   ! domain number (for colormap)
     INTEGER :: i_level, i_domain                                      ! integer variables positions
     INTEGER, POINTER :: add_coord(:)  ! 1D coord of boundary nodes from other processors
     REAL(pr), POINTER :: add_u(:,:)   ! u value of boundary nodes from other processors (1:n_var,iwlt)
-    LOGICAL :: var_mask(n_var)
+    REAL(pr) :: rnd
+    LOGICAL :: var_mask(n_var), PRESERVE_DECOMPOSITION
 
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_ptr                                ! C style node pointer
@@ -305,16 +319,7 @@ CONTAINS
     TYPE(node), POINTER :: c_ptr                           ! (Fortran's native pointer)
 #endif
     
-
-    ! ----------------------------------------------------------
-    ! define EBUG_DOMAIN_PRINT to visualize domain decomposition
-    ! on a single processor (by reading par_proc_tree from file)
-!#define EBUG_DOMAIN_PRINT
-#ifdef EBUG_DOMAIN_PRINT
-    INTEGER, ALLOCATABLE :: ppt_read(:), dom_rnd_mult(:), dom_loc(:)
-    INTEGER :: i_pj_tree(0:dim), num_trees(dim), xyz_tr(dim), SEED(2)
-    REAL(pr) :: rnd
-#endif
+    
     ! ----------------------------------------------------------
     ! define EBUG_SINGLE_PROC_ZONE
     ! to visualize single processor boundary zone to be communicated
@@ -332,41 +337,55 @@ CONTAINS
        IF (ADD_LEVEL) i_level = 1
     END IF
     IF (PRESENT(ADD_DOMAIN)) THEN
-       IF(ADD_DOMAIN) i_domain = i_level + 1
+       IF(ADD_DOMAIN) THEN
+          i_domain = i_level + 1
+          ALLOCATE( dom_stat(0:MAX(IC_par_size,par_size)-1) )
+       END IF
     END IF
     
+    PRESERVE_DECOMPOSITION = .FALSE.
+    IF (PRESENT(P_D)) PRESERVE_DECOMPOSITION = P_D
     
-    ! ----------------------------------------------------------
-    ! define EBUG_DOMAIN_PRINT to visualize domain decomposition
-    ! on a single processor (by reading par_proc_tree from file)
-#ifdef EBUG_DOMAIN_PRINT
-    IF (i_domain.GT.0) THEN
-       OPEN (UNIT=123,FILE='par_proc_tree.dat',FORM='unformatted')
-       READ (123) num_trees(1:dim)
-       ALLOCATE (ppt_read(PRODUCT(num_trees(1:dim))))
-       READ (123) ppt_read(1:PRODUCT(num_trees(1:dim)))
-       CLOSE (123)
-       ALLOCATE (dom_rnd_mult(0:MAXVAL(ppt_read)), dom_loc(0:MAXVAL(ppt_read)))
+    
+    IF (PRESERVE_DECOMPOSITION.AND.i_domain.GT.0) THEN
+       ! j_tree_root set to j_mn for visualization tree and may differ from that in .res
+       ! therefore it has to be computed here; mxyz and prd_old are the same
+       i = 1
+       DO WHILE (PRODUCT( mxyz*2**i + 1 - prd_old ).LT.SIZE(IC_par_proc_tree))
+          i = i + 1
+       END DO
+       num_trees = mxyz*2**i + 1 - prd_old
        i_pj_tree(0) = 1
        DO i=1,dim
           i_pj_tree(i) = i_pj_tree(i-1)*num_trees(i)
        END DO
+       IF (PRODUCT(num_trees).NE.SIZE(IC_par_proc_tree)) THEN
+          PRESERVE_DECOMPOSITION = .FALSE.
+          PRINT *, 'WARNING: Unable to preseve the original domain partritioning on a single'
+          PRINT *, '         processor. Try running in parallel if partitioning is required.'
+       END IF
+    END IF
+    
+    
+    IF (i_domain.GT.0) THEN
+       ALLOCATE (dom_rnd_mult(0:MAXVAL(IC_par_proc_tree)), dom_loc(0:MAXVAL(IC_par_proc_tree)))
        SEED = 54321
        CALL RANDOM_SEED(PUT=SEED)
        dom_rnd_mult = 1
-       DO i=0,MAXVAL(ppt_read)
+       DO i=0,MAXVAL(IC_par_proc_tree)
           CALL RANDOM_NUMBER (rnd)
           dom_rnd_mult(i) = INT(rnd*100)
           dom_loc(i) = i
        END DO
-       ! manual adjustment for domains to look separately
-       dom_rnd_mult = 1
-       CALL switch_ij (dom_loc, MAXVAL(ppt_read), 4, 5)
-       CALL switch_ij (dom_loc, MAXVAL(ppt_read), 6, 7)
-       CALL switch_ij (dom_loc, MAXVAL(ppt_read), 0, 1)
+!!$       ! manual adjustment for domains to look separately with standard paraview colormap
+!!$       dom_rnd_mult = 1
+!!$       CALL switch_ij (dom_loc, MAXVAL(IC_par_proc_tree), 4, 5)
+!!$       CALL switch_ij (dom_loc, MAXVAL(IC_par_proc_tree), 6, 7)
+!!$       CALL switch_ij (dom_loc, MAXVAL(IC_par_proc_tree), 0, 1)
     END IF
-#endif
-    
+
+
+
     ! ----------------------------------------------------------
     ! define EBUG_SINGLE_PROC_ZONE
     ! to visualize single processor boundary zone to be communicated
@@ -393,7 +412,7 @@ CONTAINS
        i_pm(i) = i_pm(i-1)*(1+mxyz(i)*2**(j_mx-1))       ! <--> j_max
     END DO
     lev_stat(1:j_lev) = 0
-    dom_stat(0:par_size-1) = 0
+    dom_stat = 0
     
     ! find maximum level to consider
     j_max_to_consider = j_lev
@@ -453,24 +472,26 @@ CONTAINS
 #endif
                       END IF
                       IF (i_domain.GT.0) THEN
-                         ! define EBUG_DOMAIN_PRINT to visualize domain decomposition
-                         ! on a single processor (by reading par_proc_tree from file)
-#ifdef EBUG_DOMAIN_PRINT
-                         domain = dom_loc( ppt_read( 1+SUM( (xyz(1:dim)/2**(db_j_max-j_tree_root)) *i_pj_tree(0:dim-1)) ) )
-                         domain = domain * dom_rnd_mult(domain)
-                         
+                         IF (PRESERVE_DECOMPOSITION) THEN
+                            ! visualize domain decomposition on a single processor
+                            domain = IC_par_proc_tree( 1+SUM( (xyz(1:dim)/2**(db_j_max-j_tree_root)) *i_pj_tree(0:dim-1)) )
+                            dom_stat(domain) = dom_stat(domain) + 1
+                            domain = dom_loc( domain )
+                            domain = domain * dom_rnd_mult(domain)
+                            
 #ifdef EBUG_SINGLE_PROC_ZONE
-                         domain = domain + 1
-                         IF (domain.EQ.1) THEN
-                            domain = 10
+                            domain = domain + 1
+                            IF (domain.EQ.1) THEN
+                               domain = 10
+                            ELSE
+                               domain = 9
+                            END IF
+#endif
                          ELSE
-                            domain = 9
+                            ! get real processor the node belongs to
+                            CALL DB_get_proc_by_coordinates ( xyz, db_j_max, domain )
+                            dom_stat(domain) = dom_stat(domain) + 1
                          END IF
-#endif
-#else
-                         CALL DB_get_proc_by_coordinates ( xyz, db_j_max, domain )    ! processor the node belongs to
-                         dom_stat(domain) = dom_stat(domain) + 1
-#endif
                          CALL DB_set_ifunction_by_pointer ( c_ptr, i_domain, i_domain, domain )
                       END IF
 #elif defined TREE_NODE_POINTER_STYLE_F
@@ -495,15 +516,17 @@ CONTAINS
 #endif
                       END IF
                       IF (i_domain.GT.0) THEN
-                         ! define EBUG_DOMAIN_PRINT to visualize domain decomposition
-                         ! on a single processor (by reading par_proc_tree from file)
-#ifdef EBUG_DOMAIN_PRINT
-                         domain = dom_loc( ppt_read( 1+SUM( (xyz(1:dim)/2**(db_j_max-j_tree_root)) *i_pj_tree(0:dim-1)) ) )
-                         domain = domain * dom_rnd_mult(domain) + 1
-#else
-                         CALL DB_get_proc_by_coordinates ( xyz, db_j_max, domain )
-                         dom_stat(domain) = dom_stat(domain) + 1
-#endif
+                         IF (PRESERVE_DECOMPOSITION) THEN
+                            ! visualize domain decomposition on a single processor
+                            domain = IC_par_proc_tree( 1+SUM( (xyz(1:dim)/2**(db_j_max-j_tree_root)) *i_pj_tree(0:dim-1)) )
+                            dom_stat(domain) = dom_stat(domain) + 1
+                            domain = dom_loc( domain )
+                            domain = domain * dom_rnd_mult(domain) + 1
+                         ELSE
+                            ! get real processor the node belongs to
+                            CALL DB_get_proc_by_coordinates ( xyz, db_j_max, domain )
+                            dom_stat(domain) = dom_stat(domain) + 1
+                         END IF
                          c_ptr%ival(i_domain) = domain
                       END IF
 #endif
@@ -528,7 +551,7 @@ CONTAINS
     ! define EBUG_DOMAIN_PRINT to visualize domain decomposition
     ! on a single processor (by reading par_proc_tree from file)
 #ifdef EBUG_DOMAIN_PRINT
-    IF (i_domain.GT.0) DEALLOCATE (ppt_read,dom_rnd_mult, dom_loc)
+    IF (i_domain.GT.0) DEALLOCATE (dom_rnd_mult, dom_loc)
 #endif
     ! ----------------------------------------------------------
     ! define EBUG_SINGLE_PROC_ZONE
@@ -601,26 +624,35 @@ CONTAINS
     ! delete boundary nodes
     IF (ASSOCIATED(add_coord)) DEALLOCATE( add_coord )
     IF (ASSOCIATED(add_u)) DEALLOCATE( add_u )
+    
+    
+    
+    ! statistics
+    IF (i_level.GT.0) THEN
+       WRITE (*,'(A,I3,A,'//CHAR(ICHAR('0')+j_lev)//'I8)') &
+            ' number of nodes at levels 1:', j_lev, ' is', lev_stat(1:j_lev)
+    END IF
+    IF (i_domain.GT.0) THEN
+       ii = par_size                                                     ! active length of dom_stat
+       IF (PRESERVE_DECOMPOSITION) ii = IC_par_size                      ! ...
+       kk = CEILING( LOG(REAL(MAXVAL(dom_stat)+1,pr))/LOG(10.0_pr) ) + 1 ! field
+       
+       WRITE (*,'(A,I3,A,'//CHAR(ICHAR('0')+ii)//'I'//CHAR(ICHAR('0')+kk)//')') &
+            ' number of nodes at domain 0 -', ii-1, ' is:', dom_stat(0:ii-1)
+    END IF
+    IF (add_size.GT.0) THEN
+       WRITE (*,'(" number of boundary nodes:",I8)') add_size
+    END IF
 
-
-    !PRINT *, 'aux_1: data writing to database - done'
-    IF (i_level.GT.0) &
-         WRITE (*,'(A,I3,A,'//CHAR(ICHAR('0')+j_lev)//'I8)') &
-         ' number of nodes at levels 1:', j_lev, ' is', lev_stat(1:j_lev)
-    IF (i_domain.GT.0) &
-         WRITE (*,'(A,I3,A,'//CHAR(ICHAR('0')+par_size)//'I8)') &
-         ' number of nodes at domain 0:', par_size-1, ' is', dom_stat(0:par_size-1)
-    IF (add_size.GT.0) &
-         WRITE (*,'(" number of boundary nodes:",I8)') add_size
-
-
+    
+    ! clean locals
+    IF (ALLOCATED(dom_stat)) DEALLOCATE (dom_stat)
 
   END SUBROUTINE aux_1
 
 
   !------------------------------------------------------------------------------------------------
   ! exchange i-j values of an array
-#ifdef EBUG_DOMAIN_PRINT
   SUBROUTINE switch_ij (arr, len, i, j)
     INTEGER, INTENT(IN) :: i, j, len
     INTEGER, INTENT(INOUT) :: arr(0:len)
@@ -633,7 +665,6 @@ CONTAINS
     arr(j) = tmp
     
   END SUBROUTINE switch_ij
-#endif
 
   !------------------------------------------------------------------------------------------------
   ! PUBLIC
@@ -737,6 +768,10 @@ CONTAINS
        WRITE (*,'("Files:")')
        WRITE (*,'("  <input_result_file> <output_filename>")')
        WRITE (*,'("  <first_timestep_input_result_file> <last_timestep> <timestep_increment>")')
+       WRITE (*,'("Debug options:")')
+       WRITE (*,'("  -V  <verb_level>       level of verbosity while reading .res file (0-default, 1, 2)")')
+       WRITE (*,'("  -D  <debug_level>      bitwise internal flag for the transform etc. (0-default)")')
+       WRITE (*,'("  -P                     preserve original domains even if running on a single processor")')
        WRITE (*,'(" ")')
        WRITE (*,'("Examples:")')
        WRITE (*,'(" 1) Read single timestep single processor .res file on a single processor:")')
@@ -847,7 +882,7 @@ CONTAINS
        SINGLE_FILE, input_file_name, output_file_name, par_name, &
        begin_station_num, end_station_num, step_station_num, &
        eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
-       ADD_DOMAIN, DO_APPEND)
+       ADD_DOMAIN, DO_APPEND, io_verb_level, debug_level, PRESERVE_DECOMPOSITION)
     USE precision
 #ifdef _MSC_VER
     USE DFLIB         ! getarg()
@@ -855,10 +890,10 @@ CONTAINS
     USE parallel      ! par_rank_str
     LOGICAL, INTENT (INOUT) :: VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, SINGLE_FILE, &
          TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
-         ADD_DOMAIN, DO_APPEND
+         ADD_DOMAIN, DO_APPEND, PRESERVE_DECOMPOSITION
     REAL(pr), INTENT (INOUT) :: eps_filter
     INTEGER, INTENT(INOUT) :: eps_num, begin_station_num, end_station_num, step_station_num, &
-         eps_max_level
+         eps_max_level, io_verb_level, debug_level
     CHARACTER(LEN=MAXLEN), INTENT(INOUT) :: input_file_name, output_file_name, par_name
     INTEGER, PARAMETER :: MAX_NAMES = 3
     CHARACTER (LEN=MAXLEN) :: tmp, name(1:MAX_NAMES)
@@ -882,6 +917,9 @@ CONTAINS
     ADD_LEVEL = .FALSE.               ! level is not an additional variable
     ADD_DOMAIN = .FALSE.              ! processor's rank as an additional variable
     DO_APPEND = .TRUE.                ! read all relevant .res files and append the data
+    io_verb_level = 0                 ! verb level to be passed to read_solution()
+    debug_level = 0                   ! debug_level to be passed to the transform etc.
+    PRESERVE_DECOMPOSITION = .FALSE.  ! preserve domain data even if read at single processor
     ! default values -------
 
     i = 1
@@ -902,6 +940,7 @@ CONTAINS
              IF ( tmp(j:j).EQ.'r' ) MAKE_TETRAHEDRA = .TRUE.
              IF ( tmp(j:j).EQ.'g' ) ADD_LEVEL = .TRUE.
              IF ( tmp(j:j).EQ.'d' ) ADD_DOMAIN = .TRUE.
+             IF ( tmp(j:j).EQ.'P' ) PRESERVE_DECOMPOSITION = .TRUE.
              IF ( tmp(j:j).EQ.'e' ) THEN
                 i = i + 1
                 CALL getarg( i, tmp )
@@ -913,7 +952,17 @@ CONTAINS
              IF ( tmp(j:j).EQ.'l' ) THEN
                 i = i + 1
                 CALL getarg( i, tmp )
-                READ( UNIT=tmp, FMT=NUM_FMT, ERR=4 ) eps_max_level
+                READ( UNIT=tmp, FMT=NUM_FMT, ERR=3 ) eps_max_level
+             END IF
+             IF ( tmp(j:j).EQ.'V' ) THEN
+                i = i + 1
+                CALL getarg( i, tmp )
+                READ( UNIT=tmp, FMT=NUM_FMT, ERR=3 ) io_verb_level
+             END IF
+             IF ( tmp(j:j).EQ.'D' ) THEN
+                i = i + 1
+                CALL getarg( i, tmp )
+                READ( UNIT=tmp, FMT=NUM_FMT, ERR=3 ) debug_level
              END IF
           END DO
        ELSE ! ---- file name
@@ -981,10 +1030,7 @@ CONTAINS
 2   WRITE (*,'("Error: strange treshold variable number")')
     WRITE (*,'("")')
     CALL usage_res2vis
-3   WRITE (*,'("Error: strange station numbers")')
-    WRITE (*,'("")')
-    CALL usage_res2vis
-4   WRITE (*,'("Error: strange maximum level to use")')
+3   WRITE (*,'("Error: strange integer value")')
     WRITE (*,'("")')
     CALL usage_res2vis
   END SUBROUTINE read_file_type_res2vis

@@ -22,7 +22,7 @@ CONTAINS
          Nwlt_Vertices(Number_Vertices), &          ! nwlt per vertex
          N_Update, N_Predict, &                     ! n_update, n_predict
          task, &                                    ! 0-partition, 1-repartition, 2-refine
-         Partitioning_Method, &                     ! 1-Geometric, 2-Graph, 3-HyperGraph
+         Partitioning_Method, &                     ! 1-Geometric, 3-HyperGraph
          verb_level, &                              ! Zoltan debug level (0-10)
          myrank                                     ! processor's rank
     REAL(pr), INTENT(IN) :: &
@@ -33,7 +33,7 @@ CONTAINS
          error_out                                     ! should be zero if everything is OK
     
     
-    INTEGER :: i, j, i_t, &
+    INTEGER :: ii, i, j, i_t, &
          Number_Vertices_Neighbors(Number_Vertices), &       ! number of neighbours for each vertice
          Vertices_Global_ID(Number_Vertices), &              ! ID starting from 1 of all vertices in the order or processor rank
          Edges_Vertices_ID(Number_Vertices*2*dim_loc), &     ! ID of neighbours for each vertice
@@ -70,10 +70,12 @@ CONTAINS
     ! set Vertices_Global_ID(:), Number_Vertices_OnEachProcess(:)
     !
     Number_Vertices_OnEachProcess(1:nproc) = 0
-    IF (task.EQ.PARTITION) THEN
+    IF (task.EQ.PARTITION) THEN !.OR.Partitioning_Method.EQ.1) THEN
        !
        ! assign initial number of trees per processor
        ! and initial ID distribution (in the order of processor rank)
+       !
+       ! Partitioning_Method != PARTITION valid for HYPERGRAPH or GRAPH only
        !
        Number_Vertices_OnEachProcess(1) = Number_Vertices
        DO i=1,Number_Vertices
@@ -109,7 +111,7 @@ CONTAINS
     END IF
     
     
-    IF (myrank.EQ.0.AND.verb_level.GT.0) THEN
+    IF (myrank.EQ.0.AND.verb_level.GT.2) THEN
        PRINT *, 'DEBUG: zoltan_domain_decomp, before ZOLTAN_DOMAIN_PARTITIONING'
        PRINT *, '       Number_Vertices_OnEachProcess = '
        PRINT *, Number_Vertices_OnEachProcess
@@ -126,7 +128,8 @@ CONTAINS
     !       |     |     |         Number_Vertices_Neighbors = (/2,3,2, 3,4,3, 2,3,2/)
     !       4-----5-----6   ==>   Edges_Vertices_ID(:) =(/2,4, 1,5,3, 2,6, 1,5,7, 2,4,8,6, .../)
     !       |     |     |
-    !       1-----2-----3
+    !       1-----2-----3         (above they are in natural tree order, before passing to Zoltan
+    !                              we change them to processor rank order, similar to Vertices_Global_ID)
     i_p(0) = 1
     DO i=1,dim_loc
        i_p(i) = i_p(i-1)*Mxyz_Vertices(i)
@@ -136,7 +139,10 @@ CONTAINS
     Edges_Vertices_ID = 0
     
 
-    DO i=1,Number_Vertices
+    DO ii=1,Number_Vertices
+       ! changing to processor rank order, similar to Vertices_Global_ID
+       i = Vertices_Global_ID(ii)
+
        ixyz(1:dim_loc) = INT(MOD(i-1,i_p(1:dim_loc))/i_p(0:dim_loc-1))
 !!$       ! in case we do not need Edges_Vertices_ID(:)
 !!$       face = -1 + INT((ixyz(1:dim_loc)+1)/Mxyz_Vertices(1:dim_loc)) &
@@ -148,20 +154,38 @@ CONTAINS
           ixyz_t(j) = ixyz_t(j) + 1
           IF (ixyz_t(j).LT.Mxyz_Vertices(j)) THEN
              i_t = 1+SUM(ixyz_t(1:dim_loc)*i_p(0:dim_loc-1))
-             Number_Vertices_Neighbors(i) = Number_Vertices_Neighbors(i) + 1
-             Edges_Vertices_ID(num_of_ones) = Vertices_Global_ID(i_t)
+             Number_Vertices_Neighbors(ii) = Number_Vertices_Neighbors(ii) + 1
+             Edges_Vertices_ID(num_of_ones) = i_t
              num_of_ones = num_of_ones + 1
           END IF
           ixyz_t(j) = ixyz_t(j) - 2
           IF (ixyz_t(j).GE.0) THEN
              i_t = 1+SUM(ixyz_t(1:dim_loc)*i_p(0:dim_loc-1))
-             Number_Vertices_Neighbors(i) = Number_Vertices_Neighbors(i) + 1
-             Edges_Vertices_ID(num_of_ones) = Vertices_Global_ID(i_t)
+             Number_Vertices_Neighbors(ii) = Number_Vertices_Neighbors(ii) + 1
+             Edges_Vertices_ID(num_of_ones) = i_t
              num_of_ones = num_of_ones + 1
           END IF
        END DO
     END DO
     
+    IF (myrank.EQ.0.AND.verb_level.GT.2) THEN
+       PRINT *, '=============================================================='
+       PRINT *, 'DEBUG: zoltan_domain_decomp, before ZOLTAN_DOMAIN_PARTITIONING'
+       PRINT *, 'Number_Vertices_OnEachProcess = ', Number_Vertices_OnEachProcess
+       WRITE (*,'(" ")')
+       j = 0
+       DO i=1,Number_Vertices
+          WRITE (*,'(A,I3)')                    ' Vertices_Global_ID = ', Vertices_Global_ID(i)
+          WRITE (*,ADVANCE='NO',FMT='(A,I3,A)') ' Edges_Vertices_ID(',Number_Vertices_Neighbors(i),') = '
+          DO ii=1,Number_Vertices_Neighbors(i)
+             WRITE (*,ADVANCE='NO',FMT='(I3,X)') Edges_Vertices_ID(ii+j)
+          END DO
+          WRITE (*,'(" ")'); WRITE (*,'(" ")')
+          j = j + Number_Vertices_Neighbors(i)
+       END DO
+       PRINT *, 'Nwlt_Vertices=', Nwlt_Vertices
+       PRINT *, '=============================================================='
+    END IF
     
     CALL ZOLTAN_DOMAIN_PARTITIONING ( &
          Number_Vertices, &                   ! total number of vertices on all the proessors
@@ -189,18 +213,13 @@ CONTAINS
     
     
     ! assign new proc_to_tree(:)
+    ! Global_Processor_Flag is in processor rank order, like Vertices_Global_ID
+    ! (Vertices_Global_ID is not changing in partitioning subroutines)
     DO i=1,Number_Vertices
        proc_to_tree( Vertices_Global_ID(i) ) = Global_Processor_Flag(i)
     END DO
 
     
-    IF (myrank.EQ.0.AND.verb_level.GT.0) THEN
-       PRINT *, 'DEBUG: zoltan_domain_decomp, after ZOLTAN_DOMAIN_PARTITIONING'
-       PRINT *, '       Number_Vertices_OnEachProcess = '
-       PRINT *, Number_Vertices_OnEachProcess
-       PRINT *, '       Vertices_Global_ID = '
-       PRINT *, Vertices_Global_ID
-    END IF
     
   END SUBROUTINE zoltan_domain_decomp
 

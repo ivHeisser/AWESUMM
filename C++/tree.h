@@ -289,7 +289,7 @@ class Forest
 
   // parallel related functions --------------
   inline int get_proc () const { return par_rank; }
-  void count_tree_nodes (const int*const, const int, int*, int*, Value*);
+  void count_tree_nodes (const int*const, const int, int*, int*, Value*, const int);
   int get_proc_by_coordinates (const int[], const int) const;
   inline bool get_processor_of_the_node (const Node* const n) const
     {
@@ -335,7 +335,7 @@ class Forest
   }
   
 
-  int set_nwlt_per_tree (int*, int);
+  int set_nwlt_per_tree (int*, const int);
   void reshuffle ();
   void test_tlp (Type_level*);
   void clean_the_forest ();
@@ -368,10 +368,6 @@ class Forest
   int number_of_trees;
   Tree **trees;                   // the trees of the forest be stored here
   int stat_nnodes;                // total number of nodes to visualize
-
-  
-  // Tree Statistics:
-  int *num_of_sig;   // number of significant nodes at each tree
 
   
   void bisect_amr_cell (Node*, const int, const int);
