@@ -1698,7 +1698,11 @@ CONTAINS
          index_to_recv(SUM(rbuff)*2), value_to_recv(1:n_var_DB,SUM(rbuff)) )
     ! index_to_send in MODE 0 is pair (1D coord, ID)
     CALL DB_write_tree_nodes( trees_to_send, tot_num_to_send, send_num_nodes, index_to_send, value_to_send, 0 )
-    
+
+    ! reassign trees inside the database
+    CALL DB_UPDATE_PROC_INFO( proc_to_tree, number_of_trees )
+
+
     ! set transfer parameters
     sdispl(0) = 0
     rdispl(0) = 0

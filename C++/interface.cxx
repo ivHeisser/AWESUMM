@@ -492,6 +492,15 @@ void DB_SET_NWLT_PER_TREE (int *Nwlt_per_Tree, const int* const number_of_trees,
 }
 
 /*----------------------------------------------------------------------
+  Update tree-proc info
+  ----------------------------------------------------------------------*/
+void DB_UPDATE_PROC_INFO (const int*const procs)
+{
+  f->update_proc_info (procs);
+}
+
+
+/*----------------------------------------------------------------------
   Redistribute the nodes in type-level lists to make sure that all "significant"
   or "adjacent" are in one list (sig) and all "ghost" are in another (gho).
   The nodes which are none of the above will be deleted from the lists (not roots - in old version)

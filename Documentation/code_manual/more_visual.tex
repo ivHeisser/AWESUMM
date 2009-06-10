@@ -59,6 +59,10 @@ Additional filtering, before the transform:
 Files:
   <input_result_file> <output_filename>
   <first_timestep_input_result_file> <last_timestep> <timestep_increment> 
+Debug options:
+  -V  <verb_lev>  level of verbosity while reading .res file (0-default, 1, 2)
+  -D  <debug_lev> bitwise internal flag for the transform etc. (0-default)
+  -P              preserve original domains if running on a single processor
 \end{verbatim}
  
 \begin{center}
@@ -112,6 +116,10 @@ Parallel examples:
     into ./results/ directory for each of the input file from the directory ./results/
     (in.0000.p0.res, in.0005.p0.res, in.0000.p1.res, in.0005.p1.res) 
 
+Warning:
+    In parallel runs, make sure that the number of processors is equal
+    to the number of input files. Otherwise, the code is erroneous.
+    Each processor expects one input file during a parallel run.
 
 
 

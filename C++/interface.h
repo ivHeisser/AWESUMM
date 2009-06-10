@@ -142,6 +142,9 @@ extern "C"
   void DB_WRITE_TREE_NODES
   (const int*const tree_num, const int*const tree_num_size, int* out_num, int* nodes, Value* values, const int*const mode);
   /*----------------------------------------------------------------------
+    Update tree-proc info */
+  void DB_UPDATE_PROC_INFO (const int*const procs);
+  /*----------------------------------------------------------------------
     Delete nodes marked as if from other processors from link lists */
   void DB_CLEAN_OTHER_PROC_NODES ();
   /*----------------------------------------------------------------------
