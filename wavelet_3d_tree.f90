@@ -635,6 +635,9 @@ CONTAINS
   ! 
   ! arguments
   ! flag  - 0 = in startup code, 1 in main loop
+  !     0 implies multiple calls in adaptation to initial conditions
+  !     1 implies single call after init_DB for a simple (or IC) restart
+  !                 or single call during each timestep
   !***********************************************************
   SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, ij_adj, &
        adj_type, scl ,new_grid)
@@ -658,15 +661,15 @@ CONTAINS
     REAL (pr) , INTENT (IN)   :: scl(1:n_var)
     INTEGER :: wlt_fmly, trnsf_type
     !  LOGICAL :: startup ! true is we are inthe startup part of the code.
-    LOGICAL :: mask(1:n_var) ! 
+    LOGICAL :: mask(1:n_var)
     INTEGER :: i, ii, j, ie, k, nwlt_new
     INTEGER :: wlt_type, face_type, id, id1, proc, ixyz(dim)
-
+    
     INTEGER, PARAMETER :: DU = 6 !553
-#define ADAPT_GRIDDEBUG
-
+    !#define ADAPT_GRIDDEBUG
+    
     REAL(pr) :: tmp1, tmp2
-
+    
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
 #elif defined TREE_NODE_POINTER_STYLE_F
@@ -677,41 +680,14 @@ CONTAINS
          PARTITION = 0,   &
          REPARTITION = 1, &
          REFINE = 2
-
-
+    
+    
     
     CALL timer_start(8)
     IF ( BTEST(debug_level,1) ) PRINT *, 'adapt_grid:'
     
     
-
-#ifdef MULTIPROC
-    !IF (domain_meth.EQ.2.OR.domain_meth.EQ.3) &
-    !     PAUSE 'adapt_grid: WARNING: domain repartitioning will be forced'
-    !***********************************************************
-    !* Repartition the domain
-    !***********************************************************
-    !
-    !   This is the second call of domain partitioning,
-    !   the first one is in init_DB_tree_aux before DB_declare_globals
-    IF (.TRUE. .OR. parallel_get_domain_imbalance(nwlt, par_rank.EQ.0) ) THEN
-       ! flag==0 implies multiple calls in adaptation to initial conditions
-       ! flag==1 implies single call after init_DB for a simple or IC restart
-       !                 or single call during a timestep
-       CALL parallel_domain_decompose (VERB=(par_rank.EQ.0), METH=domain_meth, TASK=PARTITION)
-    END IF
-    !IF (domain_meth.EQ.2.OR.domain_meth.EQ.3) &
-    !     PAUSE 'adapt_grid: WARNING: domain repartitioning has been forced'
     
-    
-    
-    !--- WARNING ---
-    ! moved to here from c_wlt_trns_mask
-    ! delete nodes marked as from other processors from link lists and db
-    ! (we might not need this cleaning here every time)
-    CALL DB_clean_other_proc_nodes 
-#endif
-
     !***********************************************************
     !* Start grid adaptation criteria
     !***********************************************************
@@ -729,14 +705,15 @@ CONTAINS
 
     j_lev_old = j_lev
     nwlt_old = nwlt
-
+    
     
     ! Set ID significant bit
     ! passing through the type-level list of the DB
     ! Set j_lev and the correspondent nxyz, xx, h
     CALL significant_wlt_DB (scl(1:n_var)*leps, n_var_adapt(1:n_var,flag), 1, n_var, j_lev_old, par_rank, par_rank)
-
-
+    
+    
+    
     !CALL DB_PRINT_INFO
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
@@ -751,20 +728,12 @@ CONTAINS
     END IF
 #endif
     
-
-
+    
+    
     CALL adjacent_wlt_DB (ij_adj, adj_type, par_rank, par_rank)
     
-!!$    ! --- WARNING ---
-!!$    ! we might not need synchronization right here
-!!$    ! it could be done after the reconstruction check only
-!!$    ! --- WARNING ---
-!!$#ifdef MULTIPROC
-!!$    ! start from j_mn+1 since j_mn and lower levels has been added anyway
-!!$    CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
-!!$#endif
-
-
+    
+    
     !CALL DB_PRINT_INFO
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
@@ -779,10 +748,14 @@ CONTAINS
     END IF
 !!$    PAUSE 'in adapt_grid after adjacent_wlt_DB'
 #endif
-
+    
+    
+    
     CALL add_nodes_DB (j_lev)
-
-
+    
+    
+    
+    
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
@@ -794,8 +767,11 @@ CONTAINS
 #endif
 
     
+    
     IF(BNDzone) THEN
        CALL bnd_zone_DB (j_lev)
+       
+       
        
 #ifdef ADAPT_GRIDDEBUG
        IF( BTEST(debug_level,2) ) THEN
@@ -807,17 +783,12 @@ CONTAINS
        END IF
 #endif
     END IF
-
-    !***********************************************************
-    !* End grid adaptation criteria
-    !***********************************************************
-
-    !***********************************************************
-    !* Special Grid adaptation criteria within zone
-    !***********************************************************
-
     
+    
+    
+    ! Special Grid adaptation criteria within zone
     CALL zone_wlt_DB (j_lev,j_zn)
+    
     
     
     !CALL DB_PRINT_INFO
@@ -830,6 +801,37 @@ CONTAINS
        WRITE (DU,'(" ")')
     END IF
 #endif
+    !***********************************************************
+    !* End grid adaptation criteria
+    !***********************************************************
+    
+    
+    
+    
+#ifdef MULTIPROC
+    !***********************************************************
+    !* Repartition the domain
+    !***********************************************************
+    !
+    ! First, synchronize sig/adj list: all current processor nodes marked as
+    ! from other processors will be added to other processors as adjacent
+    ! start from j_mn+1 since j_mn and lower levels have been added anyway in adjacent_DB
+    ! (otherwise some such nodes could be lost after repartitioning and DB_clean_others)
+    CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
+    !
+    !   Second, delete nodes marked as from other processors from link lists and db
+    !CALL DB_clean_other_proc_nodes
+    !
+    !     Third, repartition.
+    !     This is the second call of domain partitioning,
+    !     the first one is in init_DB_tree_aux before DB_declare_globals with FIRSTCALL=.TRUE.
+    CALL parallel_domain_decompose (VERB=(par_rank.EQ.0), METH=domain_meth)
+    !
+    ! Forth, delete nodes marked as from other processors from link lists and db
+    ! (to clean the trees passed to other processors)
+    CALL DB_clean_other_proc_nodes
+#endif
+
     
     
     
@@ -839,9 +841,10 @@ CONTAINS
           CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)!, par_rank, par_rank)
        END DO
     END DO
-
-    WRITE (DU,'("================= after rc before make_list_and_inform ========")')
-        
+    
+    
+    
+    
 #ifdef MULTIPROC
     ! all current processor nodes marked as from other processors
     ! will be added to other processors as adjacent
@@ -849,10 +852,13 @@ CONTAINS
     CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
 #endif
     
+    
+    
     ! indices_tree() will be sweeping through sig list
     ! so, move zero (or old) id from sig_list to ghost
     ! (for all the processors)
     CALL DB_move_zero_sig_to_gho
+    
     
 
     !CALL DB_PRINT_INFO
@@ -903,13 +909,15 @@ CONTAINS
     ! add ghosts (parallel version requires some preparation and cleaning)
 #ifdef MULTIPROC
     CALL add_ghost_DB_parallel_antea
-    WRITE (DU,'(" ")')
-    WRITE (DU,'("==================== after add_ghost_DB_parallel_antea =======")')
-    CALL count_DB (MAXLIST=list_gho, FILE=DU)
+    IF( BTEST(debug_level,2) ) THEN
+       WRITE (DU,'(" ")')
+       WRITE (DU,'("==================== after add_ghost_DB_parallel_antea =======")')
+       CALL count_DB (MAXLIST=list_gho, FILE=DU)
+    END IF
 #endif
     CALL add_ghost_DB
-
-
+    
+    
 !!$#ifdef MULTIPROC
 !!$    ! --- WARNING ---
 !!$    ! it seems that we might not have to inform others about ghosts and
@@ -1250,7 +1258,7 @@ CONTAINS
     IF (PRESENT(SECOND_CALL)) is_second_call = SECOND_CALL
     ! store .inp values and set current to .res
     IF (IC_from_restart_file) THEN
-       PRINT *,'is_second_call = ',is_second_call
+       IF( BTEST(debug_level,2) ) PRINT *,'is_second_call = ',is_second_call
        n_prdct_inp = n_prdct
        n_updt_inp = n_updt
        n_prdct = n_prdct_resfile
@@ -1710,7 +1718,7 @@ CONTAINS
              END DO
           END DO
        END DO
-       PRINT *,'nxyz=',nxyz, 'nwlt=',nwlt_l, '#set_id=',count
+       IF( BTEST(debug_level,2) ) PRINT *,'nxyz=',nxyz, 'nwlt=',nwlt_l, '#set_id=',count
        
        ! reallocate U for the nodes of the current processor only
        ! (read_solution could read some extra nodes during domain re-decomposition)
@@ -2028,7 +2036,7 @@ CONTAINS
     !j_full = 1
     
     
-    WRITE (*,'("proc",I3,": ireg=",I2,", j_lev=",I3,", nwlt/old=",I8,"/",I8)') &
+    IF( BTEST(debug_level,2) ) WRITE (*,'("proc",I3,": ireg=",I2,", j_lev=",I3,", nwlt/old=",I8,"/",I8)') &
          par_rank,ireg, j_lev, nwlt_l, nwlt_old_l
     !PRINT *, 'proc=',par_rank,'Nwlt_lev=',Nwlt_lev
     !CALL check_active_nodes

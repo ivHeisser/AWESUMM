@@ -1,3 +1,21 @@
+!-------------------------------------------------------!
+! define whether to use C or Fortran style node pointer !
+#ifdef TREE_NODE_POINTER_STYLE_C
+#undef TREE_NODE_POINTER_STYLE_C
+#endif
+#ifdef TREE_NODE_POINTER_STYLE_F
+#undef TREE_NODE_POINTER_STYLE_F
+#endif
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#define TREE_NODE_POINTER_STYLE_C
+#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#define TREE_NODE_POINTER_STYLE_F
+#else
+#error Please define correct TREE_VERSION
+#endif
+! define whether to use C or Fortran style node pointer !
+!-------------------------------------------------------!
+
 !
 ! Parallel processing related subroutines
 ! which are to be empty if compiled for a
@@ -27,7 +45,7 @@ MODULE parallel
        parallel_set_files_to_read          ! set file names to read in parallel restart (io_3d)
   
   INTEGER, ALLOCATABLE :: par_proc_tree(:), &      ! to which processor each tree belongs - GLOBAL -
-       Nwlt_per_Tree(:), &                         ! nwlt per tree on current processor   - LOCAL -
+       Nwlt_per_Tree(:), &                         ! active wavelets per tree on current processor - LOCAL -
        IC_par_proc_tree(:), &                      !  same for .res file (may be different)
        procbuffer(:)                               ! buffers of length of number of processors
   
@@ -37,6 +55,10 @@ MODULE parallel
        n_transfer_send, &           ! number of sig/adj nodes to be sent to others by the current processor
        n_transfer_recv              ! number of sig/adj nodes to be received by the current processor
   
+  PRIVATE :: &
+       pretty_print_array                          ! pretty print array
+
+
   !=========================!
   ! PARALLEL MODE VARIABLES !
   !=========================!
@@ -49,7 +71,7 @@ MODULE parallel
        dim_index(max_dim),                       & ! split direction order (default 3,2,1)
        domain_meth,                              & ! domain decomposition method
        domain_zoltan_verb                          ! Zoltan debug level (0-10)
-  REAL(pr) :: domain_imbalance_tol                 ! maximum imbalance (% of MIN if MAX=100%)
+  REAL(pr) :: domain_imbalance_tol(1:3)            ! maximum imbalance (% of MIN if MAX=100%) (par,rep,ref)
   
   LOGICAL :: domain_debug                          ! set true and run interactively on single processor to test domain decomposition
   
@@ -70,17 +92,16 @@ MODULE parallel
        boolbuffer_to_send_gho(:)
   
   PUBLIC :: parallel_comm_mlfc,               & ! make_lists_for_communications() - sig/gho
-       parallel_comm_rkl, &                     ! request_known_list()
-       parallel_get_domain_imbalance            ! report if domain is imbalanced (according to domain_imbalance_tol)
-
-  INTEGER, PRIVATE :: ierror                    !
+       parallel_comm_rkl                        ! request_known_list()
+  
   PRIVATE :: parallel_domain_decompose_1,     & ! fair fat tree distribution
        parallel_domain_decompose_zoltan,      & ! Zoltan library based
        parallel_domain_decompose_10,          & ! simple, based on tree (fat tree) number only
        parallel_domain_decompose_2,           & ! 
        parallel_subdivide_bin,                &
        parallel_read_IC,                      &
-       sync_arr_per_tree                        ! Synchronize (small) array accross the processors
+       sync_arr_per_tree,                     & ! Synchronize (small) array accross the processors
+       parallel_domain_imbalanced               ! report if domain is imbalanced (according to domain_imbalance_tol)
 
 #else
   !=======================!
@@ -656,7 +677,8 @@ CONTAINS
     INTEGER, INTENT(IN) :: num, nodebuffer(num), procbuffer(0:par_size-1)
     INTEGER, INTENT(OUT) :: num_recv
     INTEGER, POINTER :: nodebuffer_recv(:)
-    INTEGER :: buff(0:par_size-1), sdispl(0:par_size-1), rdispl(0:par_size-1), proc
+    INTEGER :: buff(0:par_size-1), sdispl(0:par_size-1), rdispl(0:par_size-1), proc, &
+         ierror
 #ifdef COMMDEBUG_comm_adj
     INTEGER, PARAMETER :: DU = 555
     PRINT *,'parallel_comm_adj()'
@@ -712,7 +734,8 @@ CONTAINS
     INTEGER, INTENT(OUT) :: num_recv
     INTEGER, POINTER :: nodebuffer_recv(:)
     REAL(pr), POINTER :: valuebuffer_recv(:)
-    INTEGER :: buff(0:par_size-1), sdispl(0:par_size-1), rdispl(0:par_size-1), proc
+    INTEGER :: buff(0:par_size-1), sdispl(0:par_size-1), rdispl(0:par_size-1), proc, &
+         ierror
 #ifdef COMMDEBUG_comm_wgh
     INTEGER, PARAMETER :: DU = 555
     PRINT *, 'parallel_comm_wgh()'
@@ -780,7 +803,7 @@ CONTAINS
     INTEGER :: buff1(0:par_size-1), &
          sdispl(0:par_size-1), rdispl(0:par_size-1), &
          proc, i, j, size_to_send, buff2(0:par_size-1), &
-         buff3(0:par_size-1), hs, hs1, hsa
+         buff3(0:par_size-1), hs, hs1, hsa, ierror
     INTEGER, ALLOCATABLE :: recv_buff(:), send_buff(:), num_nodes(:), index_to_send(:)
     REAL(pr), ALLOCATABLE :: value_to_send(:,:)
 #ifdef COMMDEBUG_comm_bnd
@@ -824,11 +847,11 @@ CONTAINS
          2*rdispl, MPI_INTEGER,        & ! displacements ...
          MPI_COMM_WORLD, ierror )
     
-
+    
     ! Each processor has to find out how many nodes are in the requested trees and inform the recipients
-    ! send/recv_buff consist of pairs (tree number, direction)
+    ! send/recv_buff consist of pairs (tree number, direction) - MODE 1
     ALLOCATE( num_nodes(SUM(buff1(0:par_size-1))) )
-    CALL DB_count_tree_nodes( send_buff, SUM(buff1(0:par_size-1)), num_nodes )
+    CALL DB_count_tree_nodes( send_buff, SUM(buff1(0:par_size-1)), num_nodes, 1 )
     
 #ifdef COMMDEBUG_comm_bnd
     OPEN (UNIT=DU,FILE='debug.parallel_comm_bnd'//par_rank_str)      
@@ -862,7 +885,8 @@ CONTAINS
     ! Values for the nodes the processor will send has to be written
     size_to_send = SUM(num_nodes)
     ALLOCATE( index_to_send(size_to_send), value_to_send(1:n_var,size_to_send) )
-    CALL DB_write_tree_nodes( send_buff, SUM(buff1(0:par_size-1)), num_nodes, index_to_send, value_to_send )
+    ! index_to_send in MODE 1 is ionteger, 1D coord
+    CALL DB_write_tree_nodes( send_buff, SUM(buff1(0:par_size-1)), num_nodes, index_to_send, value_to_send, 1 )
     
 #ifdef COMMDEBUG_comm_bnd
     WRITE (DU,*) 'I will send index=',index_to_send !,'and values=',value_to_send
@@ -1094,6 +1118,7 @@ CONTAINS
   SUBROUTINE parallel_init
     USE wlt_vars                           ! dim, j_lev, j_mx, nxyz
     CHARACTER (LEN=par_LENSTR1) :: tmp_str
+    INTEGER :: ierror
     
     CALL MPI_INIT(ierror)
     CALL MPI_COMM_SIZE(MPI_COMM_WORLD, par_size, ierror)
@@ -1209,26 +1234,26 @@ CONTAINS
   ! Distribute trees between processors
   ! (several methods available, see the code manual)
   !
-  ! Called from init_db_tree_aux as ...(VERB=(par_rank.EQ.0), METH=domain_meth),
-  ! second time called from adapt_grid as ...(VERB=(par_rank.EQ.0), METH=domain_meth, TASK=REPARTITION/REFINE)
+  ! Called from init_db_tree_aux as ...(VERB=(par_rank.EQ.0), METH=domain_meth, FIRSTCALL=.TRUE.),
+  ! second time called from adapt_grid as ...(VERB=(par_rank.EQ.0), METH=domain_meth)
   !
-  SUBROUTINE parallel_domain_decompose( METH, VERB, TASK, FIRSTCALL )
+  SUBROUTINE parallel_domain_decompose( VERB, METH, FIRSTCALL )
     USE wlt_vars                                   ! dim, j_lev, j_mx
     USE debug_vars
     USE geometric_domain_decomposition             ! geom_domain_decomp
-    INTEGER, INTENT(IN), OPTIONAL :: METH
     LOGICAL, INTENT(IN), OPTIONAL :: VERB
+    INTEGER, INTENT(IN), OPTIONAL :: METH
     LOGICAL, INTENT(IN), OPTIONAL :: FIRSTCALL     ! first call from init_db_tree_aux
-    INTEGER, INTENT(IN), OPTIONAL :: TASK          ! 0-partition, 1-repartition, 2-refine
     INTEGER :: number_of_trees, ONE(dim), &
          i, number_of_fat_trees, do_task, &
          ierr, i_pt(0:dim), wfield, &
          zave, zmin, zmax, &                         ! verb mode counters (number of trees)
          wave, wmin, wmax, &                         ! verb mode counters (number of wavelets)
          t_coord(1:dim), t_max_coord(1:dim),  &      !
-         ddec(dim), field, do_meth, xlen, ii, &
+         ddec(dim), field, do_meth, ii,       &
          num_per_proc(0:par_size-1),          &      ! number of trees per processors
-         wum_per_proc(0:par_size-1)                  ! number of wavelets per processors
+         wum_per_proc(0:par_size-1),          &      ! number of wavelets per processors
+         task                                        ! 0-partition, 1-repartition, 2-refine
     
     INTEGER, ALLOCATABLE :: par_proc_tree_old(:)     ! previous partitioning
     
@@ -1236,6 +1261,7 @@ CONTAINS
          OK_marker                                   ! if decomposition is OK
     
     INTEGER, PARAMETER :: &     ! Zoltan partitioning input parameter
+         DO_NOTHING = -1, &
          PARTITION = 0,   &
          REPARTITION = 1, &
          REFINE = 2
@@ -1244,14 +1270,12 @@ CONTAINS
     IF (PRESENT(VERB)) do_verb = VERB
     do_meth = 0
     IF (PRESENT(METH)) do_meth = METH
-    do_task = PARTITION
-    IF (PRESENT(TASK)) do_task = TASK
     do_firstcall = .FALSE.
     IF (PRESENT(FIRSTCALL)) do_firstcall = FIRSTCALL
     
     
     ! debugging the domain decomposition
-    IF (domain_debug) THEN
+!!$    IF (domain_debug) THEN
 !!$       do_verb = .TRUE.
 !!$       IF (par_rank.NE.0) THEN
 !!$          CALL parallel_finalize; STOP
@@ -1263,7 +1287,7 @@ CONTAINS
 !!$       WRITE (*,ADVANCE='NO',FMT='("par_size = ")'); READ (*,*) par_size
 !!$       !WRITE (*,ADVANCE='NO',FMT='("prd(1:",I1,") = ")') dim; READ (*,*) prd(1:dim)
 !!$       ! ---------------------------------------
-    END IF
+!!$    END IF
     
     
     ONE(1:dim) = 1
@@ -1271,18 +1295,16 @@ CONTAINS
     number_of_fat_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) )
     
     
-!!$    WRITE (*,'("# ",I5," trees to distribute between ",I5," processors")') &
-!!$         number_of_trees, par_size
-!!$    PRINT *,'trees =', mxyz(1:dim)*2**(j_tree_root-1), 'mxyz=',mxyz(1:dim)
+    ! debugging the domain decomposition
 !!$    do_verb = .FALSE.
 !!$    debug: DO par_size = 4,4 !2,1024
     
     
-    IF (par_size.GT.number_of_trees) THEN
-       PRINT *, 'ERROR: too many processors.'
-       PRINT *, '       Some processors will have to have no trees,'
-       PRINT *, '       which is not currently supported.'
-       CALl parallel_finalize; STOP
+    
+    ! single processor shortcut
+    IF (par_size.EQ.1) THEN
+       par_proc_tree = 0
+       RETURN
     END IF
     
     
@@ -1292,49 +1314,37 @@ CONTAINS
          par_size, ' processors with method ', do_meth
     
     
-    IF (par_size.EQ.1) THEN ! single processor shortcut
-       par_proc_tree = 0
-       RETURN
+    IF (par_size.GT.number_of_trees) THEN
+       PRINT *, 'ERROR: too many processors.'
+       PRINT *, '       Some processors will have to have no trees,'
+       PRINT *, '       which is not currently supported.'
+       CALl parallel_finalize; STOP
     END IF
     
+        
     
-
-    
-    ! reallocate par_proc_tree(:) for initial partition only
-!!$    IF (do_task.EQ.PARTITION) THEN
     IF (do_firstcall) THEN
-       ! in case of multiple .res files read in post-processing
-       IF (ALLOCATED(par_proc_tree)) DEALLOCATE(par_proc_tree)
-       IF (ALLOCATED(Nwlt_per_Tree)) DEALLOCATE(Nwlt_per_Tree)
-       ALLOCATE( par_proc_tree(1:number_of_trees) )            ! one rank per one tree number
-       ALLOCATE( Nwlt_per_Tree(1:number_of_trees) )            ! nwlt per tree
-       par_proc_tree = -1  ! error value
-       Nwlt_per_Tree = 1   ! equal geometric weight
-!!$       i_pt(0) = 1
-!!$       DO i=1,dim
-!!$          i_pt(i) = i_pt(i-1)*( mxyz(i)*2**(j_tree_root-1) + 1 - prd(i) )
-!!$       END DO
-!!$       DO i=1,number_of_trees
-!!$          t_coord = INT(MOD(i-1,i_pt(1:dim))/i_pt(0:dim-1))
-!!$          Nwlt_per_Tree(i) = SUM(t_coord**2)
-!!$       END DO
+       ! Called from init_DB_tree_aux before DB_declare_globals with FIRSTCALL=.TRUE.
+       ! Reallocate par_proc_tree(:) for initial partition only
+       ! (in case of multiple .res files read in post-processing)
+       IF (ALLOCATED(par_proc_tree)) DEALLOCATE(par_proc_tree) ! one rank per one tree number
+       IF (ALLOCATED(Nwlt_per_Tree)) DEALLOCATE(Nwlt_per_Tree) ! active wavelets per tree
+       ALLOCATE( par_proc_tree(1:number_of_trees) )
+       ALLOCATE( Nwlt_per_Tree(1:number_of_trees) )
+       par_proc_tree = -1  ! error value (to check unassigned trees)
+       Nwlt_per_Tree = 1   ! equal geometric weight, regular grid
+       task = PARTITION    ! Partition (later, if meth=-1 in postprocessing it will copy
+       !                   ! the existing one. Otherwise, it will partition the domain.)
     ELSE
-       ! assign Nwlt_per_Tree
-       ! (DB function counts all the nodes with significant ID bit.
-       !  It may happen that some of these sig nodes lie outside of the current processor domain,
+       ! Called from adapt_grid after synchronizing all the adjacent.
+       ! Assign Nwlt_per_Tree
+       ! (DB function counts all the nodes with significant or adjacent ID bits.
+       !  It may happen that some of these nodes lie outside of the current processor domain,
        !  which is an artefact of parallel add_ghosts j_d calculations, where we add some of
        !  the outside of the domain nodes to the current processor DB with their original IDs.
        !  These extra sig nodes will be in current list_gho despite their IDs and are not used
        !  afterwards. We can safely keep the correspondent Nwlt_per_Tree nonzero.)
        CALL DB_set_nwlt_per_tree (Nwlt_per_Tree, number_of_trees, ierr)
-!!$       i_pt(0) = 1
-!!$       DO i=1,dim
-!!$          i_pt(i) = i_pt(i-1)*( mxyz(i)*2**(j_tree_root-1) + 1 - prd(i) )
-!!$       END DO
-!!$       DO i=1,number_of_trees
-!!$          t_coord = INT(MOD(i-1,i_pt(1:dim))/i_pt(0:dim-1))
-!!$          Nwlt_per_Tree(i) = SUM(t_coord**2)
-!!$       END DO
        CALL parallel_global_sum( INTEGER=ierr )
        IF (ierr.NE.0) THEN
           IF (par_rank.EQ.0) PRINT *, 'ERROR: internal DB_set_nwlt_per_tree error.'
@@ -1349,20 +1359,34 @@ CONTAINS
        par_proc_tree_old = par_proc_tree
        
        ! for statistics below ( #trees(#wavelets) ) we want global Nwlt_per_Tree,
-       ! therefore we make it global here
+       ! therefore we make it global here.
        CALL sync_arr_per_tree (Nwlt_per_Tree, par_proc_tree, number_of_trees)
+       
+       ! set task value based on the method and repartition tolerances
+       CALL parallel_domain_imbalanced (task, do_verb, number_of_trees)
+       
+       CALL pretty_print_array (Nwlt_per_Tree, number_of_trees, 'Nwlt_per_Tree:', do_verb)
+       
+!!$       PAUSE 'WARNING - task reset to DO_NOTHING at parallel:1350'
+!!$       task = DO_NOTHING
+       
     END IF
     
     
-    
-!!$    do_task = 1
+!!$    IF (Nwlt_per_Tree(1).EQ.2) Nwlt_per_Tree(1:3) = 10
 !!$    par_proc_tree = 1
 !!$    par_proc_tree(1:5) = 0
 !!$    par_proc_tree(11) = 0
 !!$    PAUSE 'parallel.f90: 1299'
     
-
-
+    
+    
+    ! no action shortcut
+    ! (unless it is a postprocessing call with METH=-1)
+    IF (task.EQ.DO_NOTHING.AND.do_meth.GE.0) RETURN
+    
+    
+    
     ! ---------------------------------------------------------------------------
     ! ---------------------------------------------------------------------------
     IF (do_meth.EQ.0) THEN
@@ -1375,7 +1399,7 @@ CONTAINS
        CALL parallel_domain_decompose_2( par_proc_tree, number_of_trees, do_verb )
     ELSE IF (do_meth.EQ.2.OR.do_meth.EQ.3) THEN
        ! Zoltan library based decomposition
-       IF (do_firstcall) CALL parallel_domain_decompose_zoltan( par_proc_tree, number_of_trees, do_task, do_verb )
+       CALL parallel_domain_decompose_zoltan( par_proc_tree, number_of_trees, task, do_verb )
     ELSE IF (do_meth.EQ.10) THEN
        ! simple based on tree number only
        CALL parallel_domain_decompose_10( par_proc_tree, number_of_trees )
@@ -1407,32 +1431,11 @@ CONTAINS
 !!$    IF (par_rank.EQ.0) PRINT *,'domain_split=',domain_split
     ! ---------------------------------------------------------------------------
     ! ---------------------------------------------------------------------------
-
     
     
-    ! migrate data in accordance with new partitioning
-    ! (the first call is PARTITION - no need to migrate)
-    IF (do_task.NE.PARTITION) THEN
-       CALL parallel_migrate (par_proc_tree_old, par_proc_tree, number_of_trees, do_verb)
-       IF (ALLOCATED(par_proc_tree_old)) DEALLOCATE (par_proc_tree_old)
-    END IF
     
-
-
-    ! print decomposition statistics
-    xlen = mxyz(1)*2**(j_tree_root-1) + 1 - prd(1) ! length in x-direstion
-    ii = 0
-    field = CEILING( LOG(REAL(par_size+1,pr))/LOG(10.0_pr) ) + 1
-    IF (do_verb) THEN
-       WRITE (*,'(" +-> X")')
-       WRITE (*,'(" | proc_to_tree:")')
-       WRITE (*,'(" Y")')
-       DO WHILE(ii.LT.number_of_trees)
-          ii = ii + 1
-          WRITE (*,'(I'//CHAR(ICHAR('0')+field)//')', ADVANCE='NO') par_proc_tree(ii)
-          IF (MOD(ii,xlen).EQ.0) WRITE (*,'(" ")')
-       END DO
-    END IF
+    ! print decomposition statistics (if do_verb)
+    CALL pretty_print_array (par_proc_tree, number_of_trees, 'par_proc_tree:', do_verb)
     
     
     ! test if decomposition is OK
@@ -1455,7 +1458,7 @@ CONTAINS
     ! test if every processor has some trees
     IF (.NOT.OK_marker) THEN
        IF (do_verb) WRITE (*,'("#")')
-       IF (do_verb) WRITE (*,'("# Domain decomposition: trees (wavelets) per processor:")')
+       IF (do_verb) WRITE (*,'("# Domain decomposition: trees (nwlt) per processor:")')
        zave = 0; zmin = num_per_proc(0); zmax = 0
        wave = 0; wmin = wum_per_proc(0); wmax = 0
        DO i=0,par_size-1
@@ -1489,7 +1492,7 @@ CONTAINS
     END DO
     IF (do_verb) WRITE (*,'(" ")')
     IF (do_verb) WRITE (*,'(A,3(I'//CHAR(ICHAR('0')+field)//',"(",I'//CHAR(ICHAR('0')+wfield)//',") "))') &
-         '# average/min/max trees (wavelets) = ', zave/par_size, wave/par_size, zmin, wmin, zmax, wmax
+         '# average/min/max trees (nwlt) = ', zave/par_size, wave/par_size, zmin, wmin, zmax, wmax
     IF (do_verb) WRITE (*,'("#")')
     
 !!$       WRITE (*,'("  OUTPUT ",I5,2E15.7)') par_size, zmin/REAL(zave/par_size,pr), zmax/REAL(zave/par_size,pr)
@@ -1527,25 +1530,40 @@ CONTAINS
     
     
     
-!!$ END DO debug
     
-
-    IF (domain_debug) THEN
-       IF (par_rank.EQ.0) THEN
-          OPEN (UNIT=123,FILE='par_proc_tree.dat',FORM='unformatted')
-          WRITE (123) mxyz(1:dim)*2**(j_tree_root-1) + ONE(1:dim) - prd(1:dim) ! number of trees in each direction
-          WRITE (123) par_proc_tree                                            ! final decomposition array
-          CLOSE (123)
-       END IF
-       PAUSE 'domain_debug=T induced PAUSE in parallel_domain_decompose()'
+    ! migrate data in accordance with new partitioning
+    !
+    ! the first call is PARTITION - no need to migrate,
+    ! some highly imbalanced data will be called with PARTITION too,
+    ! depending on the tolerances (check parallel_domain_imbalanced of parallel.f90)
+    IF (.NOT.do_firstcall) THEN
+       CALL parallel_migrate (par_proc_tree_old, par_proc_tree, number_of_trees, do_verb)
+       IF (ALLOCATED(par_proc_tree_old)) DEALLOCATE (par_proc_tree_old)
     END IF
     
     
+    
+    
+!!$ END DO debug
+!!$    
+!!$
 !!$    IF (domain_debug) THEN
+!!$       IF (par_rank.EQ.0) THEN
+!!$          OPEN (UNIT=123,FILE='par_proc_tree.dat',FORM='unformatted')
+!!$          WRITE (123) mxyz(1:dim)*2**(j_tree_root-1) + ONE(1:dim) - prd(1:dim) ! number of trees in each direction
+!!$          WRITE (123) par_proc_tree                                            ! final decomposition array
+!!$          CLOSE (123)
+!!$       END IF
+!!$       PAUSE 'domain_debug=T induced PAUSE in parallel_domain_decompose()'
+!!$    END IF
+!!$    
+!!$    
+    IF (domain_debug) THEN
+       PAUSE 'domain_debug=T induced PAUSE in parallel_domain_decompose()'
 !!$       IF (par_rank.EQ.0) &
 !!$            PRINT *, 'domain_debug=T induced STOP in parallel_domain_decompose()'
 !!$       CALL parallel_finalize; STOP
-!!$    END IF
+    END IF
 
   END SUBROUTINE parallel_domain_decompose
   
@@ -1556,9 +1574,43 @@ CONTAINS
   ! proc_to_tree_old - old
   ! proc_to_tree     - new
   SUBROUTINE parallel_migrate (proc_to_tree_old, proc_to_tree, number_of_trees, verb)
-    INTEGER, INTENT(IN) :: number_of_trees
-    INTEGER, INTENT(INOUT) :: proc_to_tree_old(number_of_trees), proc_to_tree(number_of_trees)
-    LOGICAL, INTENT(IN) :: verb
+    USE wlt_vars                                                   ! dim, j_lev, j_mx, nxyz
+    INTEGER, INTENT(IN) :: number_of_trees                         !
+    INTEGER, INTENT(INOUT) :: proc_to_tree_old(number_of_trees), & ! old partitioning
+         proc_to_tree(number_of_trees)                             ! new partitioning
+    LOGICAL, INTENT(IN) :: verb                                    ! verbose processing
+    INTEGER :: &
+         ierror, &                    ! MPI related
+         sdispl(0:par_size-1), &      ! ...
+         rdispl(0:par_size-1), &      ! ...
+         sbuff(0:par_size-1), &       ! ...
+         rbuff(0:par_size-1), &       ! ...
+         i, xyz(dim), &
+         trees_to_send(number_of_trees), &  ! trees to send to others
+         tts_to_proc_num(0:par_size-1), &   ! number of trees to send to each proc
+         trees_to_recv(number_of_trees), &  ! trees to receive from others
+         ttr_to_proc_num(0:par_size-1), &   ! number of trees to receive from each proc
+         send_num_nodes(number_of_trees), & ! number of nodes each proc has to send to others
+         recv_num_nodes(number_of_trees), &
+         tot_num_to_send, &
+         tot_num_to_recv, &
+         i_pm(0:dim), &
+         n_var_DB                           ! n_var as in the database
+    INTEGER, ALLOCATABLE :: &
+         index_to_send(:), &                         ! (1D coord,ID) of the nodes to be sent to others
+         index_to_recv(:)                            ! (1D coord,ID) of the nodes to be received
+    REAL(pr), ALLOCATABLE :: value_to_send(:,:), &   ! real values of the nodes to be sent to others
+         value_to_recv(:,:)                          ! real values of the nodes to be received
+#define COMMDEBUG_migrate
+#ifdef COMMDEBUG_migrate
+    INTEGER, PARAMETER :: DU = 555
+#endif
+#ifdef TREE_NODE_POINTER_STYLE_C
+    INTEGER(pointer_pr) :: c_ptr                           ! C style node pointer
+#elif defined TREE_NODE_POINTER_STYLE_F
+    TYPE(node), POINTER :: c_ptr                           ! (Fortran's native pointer)
+#endif
+    
     
     IF (ALL(proc_to_tree_old.EQ.proc_to_tree)) THEN
        IF (verb) PRINT *, 'PARALLEL_MIGRATE(): data migration is not required'
@@ -1566,9 +1618,143 @@ CONTAINS
     END IF
     
     IF (verb) PRINT *, 'PARALLEL_MIGRATE(): started'
-    PAUSE 'in parallel_migrate'
     
     
+    ! Input arrays are global.
+    ! Write trees each processor has to send -> trees_to_send(:) in processor order
+    ! and set per processor counters tts_to_proc_num/ttr_to_proc_num
+    tts_to_proc_num = 0
+    ttr_to_proc_num = 0
+    DO i=1,number_of_trees
+       IF (proc_to_tree_old(i).EQ.par_rank .AND. proc_to_tree(i).NE.par_rank) THEN ! send this tree
+          tts_to_proc_num(proc_to_tree(i)) = tts_to_proc_num(proc_to_tree(i)) + 1
+       ELSE IF (proc_to_tree_old(i).NE.par_rank .AND. proc_to_tree(i).EQ.par_rank) THEN ! recv this tree
+          ttr_to_proc_num(proc_to_tree_old(i)) = ttr_to_proc_num(proc_to_tree_old(i)) + 1
+       END IF
+    END DO
+    sdispl(0) = 0
+    rdispl(0) = 0
+    sdispl(1:par_size-1) = tts_to_proc_num(0:par_size-2) ! set cumulative counters for
+    rdispl(1:par_size-1) = ttr_to_proc_num(0:par_size-2) ! writing in processor order:
+    DO i=2,par_size-1                                    ! displ(i) points to the beginning
+       sdispl(i) = sdispl(i) + sdispl(i-1)               ! of i proc data
+       rdispl(i) = rdispl(i) + rdispl(i-1)
+    END DO
+    tts_to_proc_num = 0
+    ttr_to_proc_num = 0
+    trees_to_send = 0
+    trees_to_recv = 0
+    DO i=1,number_of_trees
+       IF (proc_to_tree_old(i).EQ.par_rank .AND. proc_to_tree(i).NE.par_rank) THEN ! send this tree to proc_to_tree(i)
+          tts_to_proc_num(proc_to_tree(i)) = tts_to_proc_num(proc_to_tree(i)) + 1  ! current index in that proc groop
+          trees_to_send( tts_to_proc_num(proc_to_tree(i)) + sdispl(proc_to_tree(i)) ) = i
+          
+       ELSE IF (proc_to_tree_old(i).NE.par_rank .AND. proc_to_tree(i).EQ.par_rank) THEN ! recv this tree
+          ttr_to_proc_num(proc_to_tree_old(i)) = ttr_to_proc_num(proc_to_tree_old(i)) + 1
+          trees_to_recv( ttr_to_proc_num(proc_to_tree_old(i)) + rdispl(proc_to_tree_old(i)) ) = i
+          
+       END IF
+    END DO
+
+    ! total number of trees to send to (receive from) others
+    tot_num_to_send = SUM(tts_to_proc_num)
+    tot_num_to_recv = SUM(ttr_to_proc_num)
+
+#ifdef COMMDEBUG_migrate
+    OPEN (UNIT=DU,FILE='debug.parallel_migrate'//par_rank_str)      
+    WRITE (DU,*) '--- debug'//TRIM(par_rank_str)//' ---'
+    WRITE (DU,*) 'Trees to be received from others: trees_to_recv:', trees_to_recv(1:tot_num_to_recv)
+    WRITE (DU,*) 'ttr_to_proc_num =', ttr_to_proc_num
+    WRITE (DU,*) 'Trees to be sent to others: trees_to_send:', trees_to_send(1:tot_num_to_send)
+    WRITE (DU,*) 'tts_to_proc_num =', tts_to_proc_num
+#endif
+    
+    
+    ! Each processor has to find out how many nodes are in the requested trees and inform the recipients
+    ! trees_to_send(1:tot_num_to_send) are tree numbers - MODE 0
+    ! send_num_nodes(1:tot_num_to_send) is number of nodes per tree
+    CALL DB_count_tree_nodes( trees_to_send, tot_num_to_send, send_num_nodes, 0 )
+    ! transform into sbuff(:), which is nodes per procesor to be sent
+    sbuff = 0
+    DO i=1,tot_num_to_send
+       sbuff( proc_to_tree(trees_to_send(i)) ) = &
+            sbuff( proc_to_tree(trees_to_send(i)) ) + send_num_nodes(i)
+    END DO
+    ! inform the others
+    CALL MPI_ALLTOALL( sbuff, 1, MPI_INTEGER, rbuff, 1, MPI_INTEGER, &
+         MPI_COMM_WORLD, ierror )
+    
+#ifdef COMMDEBUG_migrate
+    WRITE (DU,*) 'send_num_nodes =', send_num_nodes(1:tot_num_to_send)
+    WRITE (DU,*) ' sbuff, per proc', sbuff
+    WRITE (DU,*) ' rbuff, per proc', rbuff
+#endif
+    
+    ! get n_var from the database
+    CALL DB_get_parameter (n_var_DB)
+    
+    ! write/allocate the nodes to send/receive
+    ALLOCATE( index_to_send(SUM(sbuff)*2), value_to_send(1:n_var_DB,SUM(sbuff)), &
+         index_to_recv(SUM(rbuff)*2), value_to_recv(1:n_var_DB,SUM(rbuff)) )
+    ! index_to_send in MODE 0 is pair (1D coord, ID)
+    CALL DB_write_tree_nodes( trees_to_send, tot_num_to_send, send_num_nodes, index_to_send, value_to_send, 0 )
+    
+    ! set transfer parameters
+    sdispl(0) = 0
+    rdispl(0) = 0
+    DO i=1, par_size-1
+       sdispl(i) = sdispl(i-1) + sbuff(i-1)
+       rdispl(i) = rdispl(i-1) + rbuff(i-1)
+    END DO
+    
+#ifdef COMMDEBUG_migrate
+    WRITE (DU,*) 'index_to_send=',index_to_send
+    WRITE (DU,*) 'value_to_send=',value_to_send
+    WRITE (DU,*) 'sbuff =',sbuff, ',  rbuff =',rbuff
+    WRITE (DU,*) 'sdispl=',sdispl,',  rdispl=',rdispl
+#endif
+    
+    CALL MPI_ALLTOALLV( index_to_send, sbuff*2, sdispl*2, MPI_INTEGER, &
+         index_to_recv, rbuff*2, rdispl*2, MPI_INTEGER, MPI_COMM_WORLD, ierror )
+    
+    CALL MPI_ALLTOALLV( value_to_send, & ! values the current processor sends to others
+         sbuff*n_var_DB,               &
+         sdispl*n_var_DB,              &
+         MPI_DOUBLE_PRECISION,         &
+         value_to_recv,                & ! values the current processor receives
+         rbuff*n_var_DB,               &
+         rdispl*n_var_DB,              &
+         MPI_DOUBLE_PRECISION, MPI_COMM_WORLD, ierror )
+
+#ifdef COMMDEBUG_migrate
+    WRITE (DU,*) 'index_to_recv = ', index_to_recv
+    WRITE (DU,*) 'value_to_recv = ', value_to_recv
+    WRITE (DU,*) ' '
+#endif
+
+    ! initialize i_p array for 1d into 3d coordinate transform
+    i_pm(0) = 1
+    DO i=1,dim
+       i_pm(i) = i_pm(i-1)*(1+mxyz(i)*2**(j_mx-1))       ! <--> j_max
+    END DO
+    
+    ! write the received nodes to the database
+    DO i=1,SUM(rbuff)
+       xyz(1:dim) = INT(MOD(index_to_recv(2*i-1)-1,i_pm(1:dim))/i_pm(0:dim-1))  ! 3D coordinate \in [0..N-1]
+       CALL DB_add_node ( xyz, j_mx, ierror, c_ptr, index_to_recv(2*i), 0 )
+#ifdef TREE_NODE_POINTER_STYLE_C
+       CALL DB_set_function_by_pointer ( c_ptr, 1, n_var_DB, value_to_recv(1:n_var_DB,i) )
+#elif defined TREE_NODE_POINTER_STYLE_F
+       c_ptr%val(1:n_var_DB) = value_to_recv(1:n_var_DB,i)
+#endif
+    END DO
+    
+    ! clean local buffers
+    DEALLOCATE (index_to_send, index_to_recv, value_to_send, value_to_recv)
+    
+#ifdef COMMDEBUG_migrate
+    CLOSE (DU)
+#endif
   END SUBROUTINE parallel_migrate
   
   
@@ -1595,45 +1781,102 @@ CONTAINS
   
   
   !-----------------------------------------------------------
+  ! compute partitioning Imbalance = MIN / MAX, where
+  ! MIN and MAX are the numbers of wavelets per procesor (local nwlt)
+  ! Domain repartition will be forced if Imbalance < domain_imbalance_tol,
+  ! where tolerance is a user defined parameter.
   ! 
-  FUNCTION parallel_get_domain_imbalance ( nwlt_local, verb )
-    LOGICAL :: parallel_get_domain_imbalance
-    INTEGER, INTENT(IN) :: nwlt_local
+  SUBROUTINE parallel_domain_imbalanced ( out_task, verb, number_of_trees )
+    USE precision
+    INTEGER, INTENT(OUT) :: out_task
     LOGICAL, INTENT(IN) :: verb
-    INTEGER :: buff(par_size), buff1(par_size), i, ierror
+    INTEGER, INTENT(IN) :: number_of_trees
     REAL(pr) :: vmin, vmax, res
+    INTEGER, PARAMETER :: &     ! Zoltan partitioning input parameter
+         DO_NOTHING = -1, &
+         PARTITION = 0,   &
+         REPARTITION = 1, &
+         REFINE = 2
+    INTEGER :: buff(par_size), i
+
+    
+    ! count sig+adj per processor
+    buff(1:par_size) = 0
+    DO i=1,number_of_trees
+       buff (par_proc_tree(i)+1) = buff (par_proc_tree(i)+1) + Nwlt_per_Tree(i)
+    END DO
     
     
-    buff = nwlt_local
-    CALL MPI_ALLTOALL( buff, 1, MPI_INTEGER, buff1, 1, MPI_INTEGER, &
-         MPI_COMM_WORLD, ierror )
+    vmin = REAL( MINVAL(buff), pr )
+    vmax = REAL( MAXVAL(buff) + 0.001_pr, pr )
+    res = vmin / vmax
     
     
-    vmin = REAL( MINVAL(buff1), pr )
-    vmax = REAL( MAXVAL(buff1) + 0.001_pr, pr )
-    res = vmin*100.0_pr / vmax
+    !                                                               !
+    !    Higly imbalanced data will be partitioned, moderately      !
+    !    imbalanced - repartitioned, and not so imbalanced          !
+    !    will be refined, depending on the Imbalance value.         !
+    !                [1]              [2]          [3]              !
+    !  0 ------- par_tol -------- rep_tol ---- ref_tol ---------- 1 !
+    !                                                               !
+    !  <-PARTITION-> <- REPARTITION-> <- REFINE -> <- DO NOTHING -> !
+    !                                                               !
     
+    out_task = DO_NOTHING
+    IF ( res .LT. domain_imbalance_tol(3) ) out_task = REFINE
+    IF ( res .LT. domain_imbalance_tol(2) ) out_task = REPARTITION
+    IF ( res .LT. domain_imbalance_tol(1) ) out_task = PARTITION
     
-    parallel_get_domain_imbalance = .FALSE.
-    IF ( res .LT. domain_imbalance_tol ) parallel_get_domain_imbalance = .TRUE.
     
     
     IF (verb) THEN
-       PRINT *, '   ---------------------------------->'
-       PRINT *, '   parallel_get_domain_imbalance() = ', parallel_get_domain_imbalance
-       PRINT *, '     min/max = ', MINVAL(buff1), MAXVAL(buff1)
-       PRINT *, '     imbalance = ', res
-       PRINT *, '     tolerance = ', domain_imbalance_tol
-       IF (parallel_get_domain_imbalance) THEN
-          PRINT *, '   Domain is not balanced, repartitioning will be forced'
+       PRINT *, '  <--------------------------------------------------->'
+       PRINT *, '   In parallel_domain_imbalanced:'
+       WRITE (*,'(A,2(I,X))')    '     min/max = ', MINVAL(buff), MAXVAL(buff)
+       WRITE (*,'(A,F7.5)')      '     imbalance = ', res
+       WRITE (*,'(A,3(F5.3,2X))') '     tol (par,rep,ref) = ', domain_imbalance_tol(1:3)
+       IF (out_task.EQ.0) THEN
+          PRINT *, '   Domain is not balanced, forced PARTITION'
+       ELSE IF (out_task.EQ.1) THEN
+          PRINT *, '   Domain is not balanced, forced REPARTITION'
+       ELSE IF (out_task.EQ.2) THEN
+          PRINT *, '   Domain is not balanced, forced REFINE'
        ELSE
-          PRINT *, '   Domain seems to be balanced, no repartitioning required'
+          PRINT *, '   Domain seems to be balanced, no action required'
        END IF
-       PRINT *, '   ---------------------------------->'
+       PRINT *, '  <--------------------------------------------------->'
     END IF
     
-  END FUNCTION parallel_get_domain_imbalance
+  END SUBROUTINE parallel_domain_imbalanced
   
+  
+  !-----------------------------------------------------------
+  ! Make sure that par_tol <= rep_tol <= ref_tol by overwriting
+  ! left and write by min and max values
+  SUBROUTINE parallel_check_domain_imbalance_tol
+    USE precision
+    REAL(pr) :: r_tmp(2)
+    
+    IF (par_size.GT.1.AND..NOT. &
+         (domain_imbalance_tol(1).LE.domain_imbalance_tol(2).AND. &
+         domain_imbalance_tol(1).LE.domain_imbalance_tol(3).AND. &
+         domain_imbalance_tol(2).LE.domain_imbalance_tol(3)) ) THEN
+       
+       r_tmp(1) = MINVAL(domain_imbalance_tol(1:3))
+       r_tmp(2) = MAXVAL(domain_imbalance_tol(1:3))
+       domain_imbalance_tol(1) = r_tmp(1)
+       domain_imbalance_tol(3) = r_tmp(2)
+       
+       IF (par_rank.EQ.0) THEN
+          WRITE (*,'(" ")')
+          WRITE (*,'(A)') '  WARNING: domain_imbalance_tol vector has been'
+          WRITE (*,'(A)') '  reset to ensure par_tol <= rep_tol <= ref_tol'
+          WRITE (*,'(A,3(F5.3,X))') '  new domain_imbalance_tol = ', domain_imbalance_tol
+          WRITE (*,'(" ")')
+       END IF
+    END IF
+    
+  END SUBROUTINE parallel_check_domain_imbalance_tol
   
   
   !-----------------------------------------------------------
@@ -1939,12 +2182,41 @@ CONTAINS
     
   END SUBROUTINE parallel_domain_decompose_10
 
+
+  !-----------------------------------------------------------
+  ! pretty print array
+  SUBROUTINE pretty_print_array (arr,len,str,verb)
+    USE precision
+    USE wlt_vars                                   ! prd, mxyz, j_tree_root
+    INTEGER, INTENT(IN) :: len, arr(len)
+    LOGICAL, INTENT(IN) :: verb
+    CHARACTER (LEN=*),INTENT(IN) :: str
+    INTEGER :: xlen, ii, field
+    
+    IF (verb) THEN
+       xlen = mxyz(1)*2**(j_tree_root-1) + 1 - prd(1) ! length in x-direstion
+       ii = 0
+       field = CEILING( LOG(REAL(MAXVAL(arr)+1,pr))/LOG(10.0_pr) ) + 1
+       
+       WRITE (*,'(" +-> X")')
+       WRITE (*,'(" | ",A)') TRIM(str)
+       WRITE (*,'(" Y")')
+       DO WHILE(ii.LT.len)
+          ii = ii + 1
+          WRITE (*,'(I'//CHAR(ICHAR('0')+field)//')', ADVANCE='NO') arr(ii)
+          IF (MOD(ii,xlen).EQ.0) WRITE (*,'(" ")')
+       END DO
+    END IF
+  END SUBROUTINE pretty_print_array
+  
+  
   !-----------------------------------------------------------
   ! Zoltan library based decomposition
   SUBROUTINE parallel_domain_decompose_zoltan( proc_to_tree, number_of_trees, task, verb )
     USE wlt_vars                                   ! dim, j_lev, j_mx
     USE wlt_trns_util_mod                          ! set xx
     USE zoltan_domain_decomposition                ! zoltan_domain_decomp
+    USE debug_vars
     
     INTEGER, INTENT(IN) :: number_of_trees                  ! number of vertices to (re)partition
     INTEGER, INTENT(INOUT) :: proc_to_tree(number_of_trees) ! vertex-to-tree map
@@ -1990,9 +2262,9 @@ CONTAINS
     END IF
     
     
-    ! preliminary number of trees in each direction
-    ! (without periodicity, for the use with set_xx)
-    ! (will be corrected below)
+    ! preliminary number of trees in each direction ---------\
+    ! (without periodicity, for the use with set_xx)         |
+    ! (will be corrected below)                              |
     mxyz_grid(1:dim) = mxyz(1:dim)*2**(j_tree_root-1)
     nxyz_xx_maxval = MAXVAL(mxyz_grid(1:dim))
     
@@ -2001,12 +2273,12 @@ CONTAINS
     CALL set_xx (xx_tmp, h_tmp, mxyz_grid, nxyz_xx_maxval, j_tree_root)
     
     
-    ! final number of trees in each direction
-    ! (the correction for periodicity)
+    ! final number of trees in each direction                |
+    ! (the correction for periodicity)              ---------/
     mxyz_grid(1:dim) =  mxyz_grid(1:dim) + 1 - prd(1:dim)
     
     
-    !   final writing tree roots real coordinates (for geometrical partitioning)
+    !   writing tree roots real coordinates (for geometrical partitioning)
     Vertices_Coordinates = 0.0_pr
     i_p(0) = 1
     DO i=1,dim
@@ -2039,8 +2311,6 @@ CONTAINS
        ELSE
           PRINT *, '       TASK = unknown'
        END IF
-!!$       PRINT *, '       Nwlt_per_Tree=', Nwlt_per_Tree
-!!$       PRINT *, '       proc_to_tree=', proc_to_tree
     END IF
     
     CALL zoltan_domain_decomp( dim, &
@@ -2068,10 +2338,9 @@ CONTAINS
     END IF
     
     
-    IF (verb) THEN
+    IF (verb.AND.BTEST(debug_level,3)) THEN
        PRINT *, 'AFTER Zoltan'
        PRINT *, '       Nwlt_per_Tree=', Nwlt_per_Tree
-!!$       PRINT *, '       proc_to_tree=',proc_to_tree
     END IF
 
     
@@ -2080,6 +2349,7 @@ CONTAINS
   !-----------------------------------------------------------
   ! deallocate the module
   SUBROUTINE parallel_finalize
+    INTEGER :: ierror
     
     IF (ALLOCATED(par_proc_tree)) DEALLOCATE( par_proc_tree )
     IF (ALLOCATED(Nwlt_per_Tree)) DEALLOCATE( Nwlt_per_Tree )

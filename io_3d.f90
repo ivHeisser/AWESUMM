@@ -559,13 +559,15 @@ CONTAINS
   ! and in seperate post_processing codes
   !
   ! Arguments
-  ! scl - the scl array
+  ! scl - the scl array (will be allocated inside if not associated already)
   ! filename    - the solution file name
   ! do_read_all_vars - If true a special mode is forced that reads all field variables
   !                    in this solution file. This is used for the compare_solutions
   !                    code which is used for checking test cases
   !
-  !ie test_iso_0001.res is stattion_num = 1
+  !ie test_iso_0001.res is station_num = 1
+  !
+  ! VERBLEVEL (default 0) = 0, 1, 2 - verbosity level
   !
   ! EXACT (default F) is introduced to allow use of read_solution from
   ! a stand-alone application to read exactly what is inside .res file,
@@ -577,7 +579,15 @@ CONTAINS
   !
   ! IGNOREINIT (default F) ignores old values, e.g. from .inp file
   ! No error checking performed if IGNOREINIT is set.
-  SUBROUTINE  read_solution ( scl, filename, do_read_all_vars, VERBLEVEL, EXACT, APPEND, IGNOREINIT, &
+  !
+  ! CLEAN_IC_D (default T) deallocate IC_par_proc_tree(). Normally we deallocate
+  !                        and set a new repartitioning, except for called with
+  !                        domain_meth=-1 res2vis and n2m
+  !
+  ! ZERO_UPDATE (default T) set n_update to zero (n2m does not need that)
+  !                         for parallel code only, otherwise - ignored
+  !
+  SUBROUTINE read_solution ( scl, filename, do_read_all_vars, VERBLEVEL, EXACT, APPEND, IGNOREINIT, &
        CLEAN_IC_DD, ZERO_UPDATE )
     USE PRECISION   ! (pr)
     USE pde         ! u_variable_names
@@ -585,8 +595,8 @@ CONTAINS
     USE io_3D_vars  ! IC_restart
     USE debug_vars  ! error
     USE parallel
-    USE field              ! u ---DEBUG
-    USE wlt_trns_mod       ! ---DEBUG
+!!$    USE field              ! u ---DEBUG
+!!$    USE wlt_trns_mod       ! ---DEBUG
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
     REAL (pr) ,  DIMENSION (:), POINTER :: scl
@@ -658,8 +668,8 @@ CONTAINS
     !============== GENERAL SECTION END ===========================================================
     
     !-----------------------------------------
-    ! Read domain decomposition relatred data:
-    ! dim, IC_par_size, IC_proc_par_tree(:), allocate and set fntr(:)
+    ! Read domain decomposition related data:
+    ! dim, IC_par_size, IC_par_proc_tree(:), allocate and set fntr(:)
     ! from the file which exact name is provided in .inp (it could be from some other processor)
     ! First, try reading in 02/01/2007 .res endian independent format
     CALL read_solution_aux_1( &
@@ -924,23 +934,25 @@ CONTAINS
           ! set FILENUMTOREAD - which files to read
           CALL parallel_set_files_to_read (FILENUMTOREAD, mxyz_tmp, prd_tmp)
 
-          ! ----------------------------------------------------------
-          ! define EBUG_DOMAIN_PRINT to visualize domain decomposition
-          ! on a single processor (by reading par_proc_tree from file)
-!#define EBUG_DOMAIN_PRINT
-#ifdef EBUG_DOMAIN_PRINT
-          PRINT *, 'writing par_proc_tree.dat in io_3d:'
-          PRINT *, 'number_of_trees = ', SIZE(IC_par_proc_tree),', mxyz=', mxyz_tmp, ', prd=', prd_tmp
-          i = 1
-          DO WHILE (PRODUCT( mxyz_tmp*2**i + 1 - prd_tmp ).LT.SIZE(IC_par_proc_tree))
-             i = i + 1
-          END DO
-          PRINT *, 'number_of_trees = ', mxyz_tmp*2**i + 1 - prd_tmp
-          OPEN (UNIT=123,FILE='par_proc_tree.dat',FORM='unformatted')
-          WRITE (123) mxyz_tmp(1:dim)*2**i + 1 - prd_tmp(1:dim)
-          WRITE (123) IC_par_proc_tree
-          CLOSE (123)
-#endif
+!!$          ! ----------------------------------------------------------
+!!$          ! define EBUG_DOMAIN_PRINT to visualize domain decomposition
+!!$          ! on a single processor (by reading par_proc_tree from file)
+!!$!#define EBUG_DOMAIN_PRINT
+!!$#ifdef EBUG_DOMAIN_PRINT
+!!$          PRINT *, 'writing par_proc_tree.dat in io_3d:'
+!!$          PRINT *, 'number_of_trees = ', SIZE(IC_par_proc_tree),', mxyz=', mxyz_tmp, ', prd=', prd_tmp
+!!$          i = 1
+!!$          DO WHILE (PRODUCT( mxyz_tmp*2**i + 1 - prd_tmp ).LT.SIZE(IC_par_proc_tree))
+!!$             i = i + 1
+!!$          END DO
+!!$          PRINT *, 'number_of_trees = ', mxyz_tmp*2**i + 1 - prd_tmp
+!!$          OPEN (UNIT=123,FILE='par_proc_tree.dat',FORM='unformatted')
+!!$          WRITE (123) mxyz_tmp(1:dim)*2**i + 1 - prd_tmp(1:dim)
+!!$          WRITE (123) IC_par_proc_tree
+!!$          CLOSE (123)
+!!$#endif
+!!$          ! moved to direct usage of IC_par_proc_tree inside res2vis
+!!$          ! ----------------------------------------------------------
           
           ! clean allocated
           IF (do_clean_ic_dd.AND.ALLOCATED(IC_par_proc_tree)) DEALLOCATE (IC_par_proc_tree)
@@ -1553,9 +1565,9 @@ CONTAINS
     IMPLICIT NONE
     INTEGER   :: funit !inout file unit
     LOGICAL   , INTENT(INOUT) ::  form
-    INTEGER   , INTENT(OUT)   :: version ! file format version # of solution file
-    CHARACTER (LEN=hdr_buf_len) :: header !file header with ascii info
-    INTEGER   ::  hdr_len !length of actual header in the file
+    INTEGER   , INTENT(OUT)   :: version  ! file format version # of solution file
+    CHARACTER (LEN=hdr_buf_len) :: header ! file header with ascii info
+    INTEGER   ::  hdr_len                 ! length of actual header in the file
 
     ! read in ascii header
     READ (funit,'(A)') header
@@ -2117,13 +2129,14 @@ CONTAINS
 !!$  call input_real_vector ('Pressure_force',Pforce(1:dim),dim,'stop', &
 !!$       ' Pforce(1) !pressure forcing term in x,y,z-dir')
     !*********************************************************************************
-
+    
 #ifdef MULTIPROC
     ! flag to allow domain splitting in the given directions (x,y,z,etc)
     ! (nonzero - allow, 0 - do not split that direction)
     ! the only usage of that flag occurs in domain decomposition
     domain_split = 1
     call input_integer_vector ('domain_split',domain_split,dim,'default')
+    
     ! flag to suggest number of splitting  (x,y,z,etc) directions
     ! instead of (3D example)  nproc^(1/3), ^(1/2), etc. for z,y,x
     ! (nonzero - suggestion, 0 - compute)
@@ -2132,25 +2145,35 @@ CONTAINS
     ! the value of domain_div(1) will be ignored
     domain_div = 0
     call input_integer_vector ('domain_div',domain_div,dim,'default')
+    
     ! flag to terminate execution of the program
     ! inside the domain decompoisition subroutine
     ! (use it to choose the optimal values of domain_split and domain_div)
     domain_debug = .FALSE.
     call input_logical ('domain_debug',domain_debug,'default')
+    
     ! flag to set domain decomposition method, see the manual
     ! (it is constant zero for a serial case)
     domain_meth = 0
     call input_integer ('domain_meth',domain_meth,'default')
-    ! Imbalance = MIN *100 / MAX, where
-    ! MIN and MAX are the numbers of wavelets per procesor (local nwlt)
-    ! Domain repartition will be forced if Imbalance < tolerance (default is 50%)
-    domain_imbalance_tol = 50.0_pr
-    call input_real ('domain_imbalance_tol',domain_imbalance_tol,'default')
     
-
-    ! Zoltan library related parameters:
-    !
-    ! Zoltan debug level (0-10)
+    ! Imbalance = MIN / MAX, where MIN and MAX are the numbers of   !
+    ! wavelets per procesor (local nwlt). Domain repartition        !
+    ! might be forced if the correcpondent Imbalance < tolerance:   !
+    !    Higly imbalanced data will be partitioned, moderately      !
+    !    imbalanced - repartitioned, and not so imbalanced          !
+    !    will be refined, depending on the Imbalance value.         !
+    !                [1]              [2]          [3]              !
+    !  0 ------- par_tol -------- rep_tol ---- ref_tol ---------- 1 !
+    !                                                               !
+    !  <-PARTITION-> <- REPARTITION-> <- REFINE -> <- DO NOTHING -> !
+    domain_imbalance_tol = (/ 0.1_pr, 0.5_pr, 0.75_pr /)
+    call input_real_vector ('domain_imbalance_tol',domain_imbalance_tol,3,'default')
+    ! make sure that par_tol <= rep_tol <= ref_tol by overwriting
+    ! left and write by min and max values
+    CALL parallel_check_domain_imbalance_tol
+    
+    ! Zoltan internal debug level (0-10)
     domain_zoltan_verb = 0
     call input_integer ('domain_zoltan_verb',domain_zoltan_verb,'default')
 #endif
@@ -3254,6 +3277,7 @@ CONTAINS
     USE pde                       ! u_variable_names, scl_global, n_var_wlt_fmly
     USE field                     ! u
     USE wlt_trns_vars             ! indx_DB, xx
+    USE parallel                  ! IC_par_proc_tree
     REAL (pr) ,  DIMENSION (:), POINTER :: scl
     LOGICAL, INTENT(IN), OPTIONAL :: KEEP_U, KEEP_NAMES
     LOGICAL :: do_keep_u, do_keep_names
@@ -3273,6 +3297,8 @@ CONTAINS
          DEALLOCATE (u)
     IF (.NOT.do_keep_names.AND.ALLOCATED(u_variable_names)) &
          DEALLOCATE (u_variable_names)
+
+    IF (ALLOCATED(IC_par_proc_tree)) DEALLOCATE (IC_par_proc_tree)
     
   END SUBROUTINE read_solution_free
   

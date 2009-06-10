@@ -23,7 +23,7 @@
 
 
 // define LOCAL_ZOLTAN_DEBUG to see some debug output
-//#define LOCAL_ZOLTAN_DEBUG
+// #define LOCAL_ZOLTAN_DEBUG
 
 
                         
@@ -47,24 +47,6 @@ int numProcs;
 
 
 
-
-
-/* c + +
-   int Domain_Partitioning(
-   int           FromFortran__Number_Vertices,
-   int           FromFortran__Number_Vertices_Neighbors[],
-   int           FromFortran__Number_Vertices_OnEachProcess[],
-   int           FromFortran__Vertices_Global_ID[], 
-   int           FromFortran__Edges_Vertices_ID[],
-   int           FromFortran__nwlt_Vertices[],
-   int           FromFortran__N_Predict[],
-   int           FromFortran__N_Update[],
-   int           FromFortran__Problem_Dimension,
-   double        FromFortran__Vertices_Coordinates[],
-   //char          Partitioning_Method[])
-   //std::string   Partitioning_Method)
-   int           FromFortran__Partitioning_Method)
-*/
 
 
 
@@ -157,89 +139,6 @@ void ZOLTAN_DOMAIN_PARTITIONING(
 
 
 
-
-
-  int  EVID__Data_Count=0;
-  for (i=0; i<Number_Vertices; ++i)
-    EVID__Data_Count += FromFortran__Number_Vertices_Neighbors[i];
-
-
-
-
-
-
-
-	 
-#ifdef LOCAL_ZOLTAN_DEBUG
-  /******************************************************************
-   ** Checking Passing Parameters  To    Domain_Partitioning(...)
-   ******************************************************************/
-  
-  MPI_Barrier(MPI_COMM_WORLD);
-  printf(" Rank : %d of %d         Number_Vertices :: %d       Problem_Dimension :: %d        Partitioning_Method :: %d        EdgeWeight_Global_SafetyFactor :: %f \n",
-	 myRank, numProcs, Number_Vertices, Problem_Dimension, Partitioning_Method, EdgeWeight_Global_SafetyFactor);
-  MPI_Barrier(MPI_COMM_WORLD);
-  printf("\n\n\n\n\n");
-  MPI_Barrier(MPI_COMM_WORLD);
-  printf("\n\n\n\n\n");
-
-
-
-  for (i=0; i<numProcs; i++)  
-    printf(" myRank  %d                 Number_Vertices_OnEachProcess ::  %d ", myRank, Number_Vertices_OnEachProcess[i]);
-  MPI_Barrier(MPI_COMM_WORLD);
-  printf("\n\n\n\n\n");
-
-
-
-  if (myRank == 0)
-    for (i=0; i<Number_Vertices; i++)
-      printf("my Rank  %d     NVN[%d] %d        X[%d]  :: %f             Y[%d]  :: %f           nwlt_Vertices[%d] %d               VGlobal_ID %d       N_Predict %d         N_Update %d\n",
-	     myRank, i, Number_Vertices_Neighbors[i], i, Vertices_Coordinates[Problem_Dimension*i], i, Vertices_Coordinates[Problem_Dimension*i+1], i, nwlt_Vertices[i], Vertices_Global_ID[i], N_Predict, N_Update );
-  MPI_Barrier(MPI_COMM_WORLD);
-  printf("\n\n\n\n\n");
-  if (myRank == 1)
-    for (i=0; i<Number_Vertices; i++)
-      printf("my Rank  %d     NVN[%d] %d        X[%d]  :: %f             Y[%d]  :: %f           nwlt_Vertices[%d] %d               VGlobal_ID %d       N_Predict %d         N_Update %d\n",
-	     myRank, i, Number_Vertices_Neighbors[i], i, Vertices_Coordinates[Problem_Dimension*i], i, Vertices_Coordinates[Problem_Dimension*i+1], i, nwlt_Vertices[i], Vertices_Global_ID[i], N_Predict, N_Update );
-  MPI_Barrier(MPI_COMM_WORLD);
-  printf("\n\n\n\n\n");
-
-
-
-  if (myRank == 0){
-    int shift = 0;
-    for (i=0, shift=0; i<myRank; i++)
-      shift += Number_Vertices_OnEachProcess[i];
-    //shift++;
-
-    for (i=0;  i < Number_Vertices_OnEachProcess[myRank] ; i++)
-      printf(" Rank : %d of %d      Global ID : %d        Local ID: %d of my Number_Vertices_OnEachProcess[%d]     Number_Vertices_Neighbors[%d]      X : %f      Y : %f               nwlt_Vertices[%d]\n", 
-	     myRank, numProcs, Vertices_Global_ID[shift+i], i, Number_Vertices_OnEachProcess[myRank], Number_Vertices_Neighbors[shift+i], Vertices_Coordinates[Problem_Dimension*(shift+i)], Vertices_Coordinates[Problem_Dimension*(shift+i)+1],nwlt_Vertices[shift+i]);
-    printf("\n\n\n\n\n\n\n\n");
-  }
-  MPI_Barrier(MPI_COMM_WORLD);
-  if (myRank == 1){
-    int shift = 0;
-    for (i=0, shift=0; i<myRank; i++)
-      shift += Number_Vertices_OnEachProcess[i];
-    //shift++;
-
-    for (i=0;  i < Number_Vertices_OnEachProcess[myRank] ; i++)
-      printf(" Rank : %d of %d      Global ID : %d        Local ID: %d of my Number_Vertices_OnEachProcess[%d]     Number_Vertices_Neighbors[%d]      X : %f      Y : %f               nwlt_Vertices[%d]\n", 
-	     myRank, numProcs, Vertices_Global_ID[shift+i], i, Number_Vertices_OnEachProcess[myRank], Number_Vertices_Neighbors[shift+i], Vertices_Coordinates[Problem_Dimension*(shift+i)], Vertices_Coordinates[Problem_Dimension*(shift+i)+1],nwlt_Vertices[shift+i]);
-    printf("\n\n\n\n\n\n\n\n");
-  }
-  MPI_Barrier(MPI_COMM_WORLD);
-#endif
-
-	
-
-	
-
- 
-
-
   /******************************************************************
    ** Initialize Zoltan
    ******************************************************************/
@@ -270,39 +169,34 @@ void ZOLTAN_DOMAIN_PARTITIONING(
   
   
   /* General parameters */
-  Zoltan_Set_Param(zz, "DEBUG_LEVEL",     verbosity);
-  Zoltan_Set_Param(zz, "NUM_GID_ENTRIES", "1");
-  Zoltan_Set_Param(zz, "NUM_LID_ENTRIES", "1");
-  Zoltan_Set_Param(zz, "RETURN_LISTS",    "ALL");
-  
-  Zoltan_Set_Param(zz, "OBJ_WEIGHT_DIM",  "1");
-  /* Gives 1 weight per vertex
-     The number of weights (to be supplied by the user in a query function) associated with an object.
-     If this parameter is zero, all objects have equal weight. Some algorithms may not support multiple (multidimensional) weights.
-     If  OBJ_WEIGHT_DIM=1   ADD_OBJ_WEIGHT MUST be NONE 
-  */
+  Zoltan_Set_Param(zz, "DEBUG_LEVEL",     verbosity); // amount of debug messages desired
+  Zoltan_Set_Param(zz, "NUM_GID_ENTRIES", "1");       // number of integers in a global ID
+  Zoltan_Set_Param(zz, "NUM_LID_ENTRIES", "1");       // number of integers in a local ID
+  Zoltan_Set_Param(zz, "RETURN_LISTS",    "ALL");     // return all lists in LB_Partition
+  Zoltan_Set_Param(zz, "OBJ_WEIGHT_DIM",  "1");       // dimension of a vertex weight
       
       
-  if (Partitioning_Method == 3 ) {
-    
+  if (Partitioning_Method == 3 ) { // ------ HYPERGRAPH -------
+
     Zoltan_Set_Param(zz, "LB_METHOD",       "HYPERGRAPH");
+    Zoltan_Set_Param(zz, "HYPERGRAPH_PACKAGE",          "PHG");     // version of method
+    Zoltan_Set_Param(zz, "LB_APPROACH", task[*FromFortran__task] ); // 0-partition, 1-repartition, 2-refine
+    //Zoltan_Set_Param(zz, "CHECK_HYPERGRAPH", "1");
+    //Zoltan_Set_Param(zz, "PHG_OUTPUT_LEVEL", "1");
 
-    Zoltan_Set_Param(zz, "LB_APPROACH", task[*FromFortran__task] );   // set task: 0-partition, 1-repartition, 2-refine
-    Zoltan_Set_Param(zz, "HYPERGRAPH_PACKAGE",          "PHG");       /* version of method */
-    Zoltan_Set_Param(zz, "PHG_COARSENING_METHOD",       "ipm");       // Low-level parameter: The method to use in the matching/coarsening phase:                                ( AGG , IPM , L-IPM  , A-IPM )
-    Zoltan_Set_Param(zz, "PHG_COARSEPARTITION_METHOD",  "greedy");    // Low-level parameter: Method to partition the coarsest (smallest) hypergraph; typically done in serial:  ( RANDOM , LINEAR , GREEDY , AUTO )
-    Zoltan_Set_Param(zz, "PHG_REFINEMENT_METHOD",       "fm");        // Low-level parameter: Refinement algorithm:  ( FM , NO )
-    Zoltan_Set_Param(zz, "PHG_EDGE_WEIGHT_OPERATION",   "MAX");       // Operation to be applied to edge weights supplied by different processes for the same hyperedge:         ( ADD , MAX , ERROR )
-    Zoltan_Set_Param(zz, "PHG_EDGE_SIZE_THRESHOLD",     ".7");        // Low-level parameter: Value 0.0 through 1.0, if number of vertices in hyperedge divided by total vertices in hypergraph exceeds this fraction, the hyperedge will be omitted.
-    
     Zoltan_Set_Param(zz, "ADD_OBJ_WEIGHT",              "NONE");
-    /* Add another object (vertex) weight. Currently multi-weight partitioning is not supported,
-       but this parameter may also be used for implicit vertex weights.
-       ( NONE , UNIT or VERTICES (each vertex has weight 1.0) , PINS or NONZEROS or vertex degree
-       (vertex weight equals number of hyperedges containing it, i.e., the degree) )
-       If  OBJ_WEIGHT_DIM=1   ADD_OBJ_WEIGHT MUST be NONE 
-    */
-
+    Zoltan_Set_Param(zz, "EDGE_WEIGHT_DIM",             "1");      // dimension of edge weight
+    Zoltan_Set_Param(zz, "PHG_EDGE_WEIGHT_OPERATION",   "ADD");
+    Zoltan_Set_Param(zz, "PHG_EDGE_SIZE_THRESHOLD",     ".7");
+    Zoltan_Set_Param(zz, "PHG_COARSENING_METHOD",       "ipm");
+    Zoltan_Set_Param(zz, "PHG_COARSEPARTITION_METHOD",  "greedy");
+    Zoltan_Set_Param(zz, "PHG_REFINEMENT_METHOD",       "fm");
+    
+    //Zoltan_Set_Param(zz, "PHG_REPART_MULTIPLIER", "100");
+    //
+    // PHG attempts to minimize the function (PHG_REPART_MULTIPLIER* edge_cut + migration volume).
+    // The migration volume is measured using the ZOLTAN_OBJ_SIZE_FN query function.
+    //
 
     /* Default Values: 
        LB_APPROACH                      =  REPARTITION
@@ -328,18 +222,23 @@ void ZOLTAN_DOMAIN_PARTITIONING(
     Zoltan_Set_Num_Obj_Fn(          zz, Get_Number_of_Objects,   &hg_data);  // ZOLTAN_NUM_OBJ_FN   ::   Number of items on processor
     Zoltan_Set_Obj_List_Fn(         zz, Get_Object_List,         &hg_data);  // ZOLTAN_OBJ_LIST_FN  ::   List of item IDs and weights
     // HyperGraph Query Functions
-    Zoltan_Set_HG_Size_CS_Fn(       zz, Get_HG_Size,             &hg_data);  // ZOLTAN_HG_SIZE_CS_FN        ::   Number of hyperedge pins
-    Zoltan_Set_HG_CS_Fn(            zz, Get_HG,                  &hg_data);  // ZOLTAN_HG_CS_FN             ::   List of hyperedge pins
-    Zoltan_Set_HG_Size_Edge_Wts_Fn( zz, Get_HG_Num_Edge_Weights, &hg_data);  // ZOLTAN_HG_SIZE_EDGE_WTS_FN  ::   Number of hyperedge weights
-    Zoltan_Set_HG_Edge_Wts_Fn(      zz, Get_HyperEdge_Weights,   &hg_data);  // ZOLTAN_HG_EDGE_WTS_FN       ::   List of hyperedge weights
+    Zoltan_Set_Obj_Size_Fn(         zz, Get_Object_Size,         &hg_data);  // ZOLTAN_OBJ_SIZE_FN         :: Return migration volume
+    Zoltan_Set_HG_Size_CS_Fn(       zz, Get_HG_Size,             &hg_data);  // ZOLTAN_HG_SIZE_CS_FN       :: Number of hyperedge pins
+    Zoltan_Set_HG_CS_Fn(            zz, Get_HG,                  &hg_data);  // ZOLTAN_HG_CS_FN            :: List of hyperedge pins
+    Zoltan_Set_HG_Size_Edge_Wts_Fn( zz, Get_HG_Num_Edge_Weights, &hg_data);  // ZOLTAN_HG_SIZE_EDGE_WTS_FN :: Number of hyperedge weights
+    Zoltan_Set_HG_Edge_Wts_Fn(      zz, Get_HyperEdge_Weights,   &hg_data);  // ZOLTAN_HG_EDGE_WTS_FN      :: List of hyperedge weights
+    
+    
+  } else if ( Partitioning_Method == 1 ) { // ------ RCB -------
+    
+    Zoltan_Set_Param(zz, "LB_METHOD", "RCB");            // recursive coordinate bisection
+    Zoltan_Set_Param(zz, "RCB_OUTPUT_LEVEL", "0");       // amount of output desired
+    //Zoltan_Set_Param(zz, "RCB_RECTILINEAR_BLOCKS", "1"); // create rectilinear regions
 
-    
-    
-  } else if ( Partitioning_Method == 1 ) {
-    
-    
-    Zoltan_Set_Param(zz, "LB_METHOD", "RCB");
-    
+
+    //Zoltan_Set_Param(zz, "KEEP_CUTS", "1");              // save decomposition
+    //Zoltan_Set_Param(zz, "RCB_LOCK_DIRECTIONS", "1");
+    //Zoltan_Set_Param(zz, "RCB_MAX_ASPECT_RATIO","1.5");
 
     /* Default Values: 
        RCB_OVERALLOC             =  1.2
@@ -403,74 +302,51 @@ void ZOLTAN_DOMAIN_PARTITIONING(
 			   &exportProcs,             /* Process    to which   I send each of the vertices */
 			   &exportToPart);           /* Partition  to which          each        vertex  will belong */
 
-
   if (rc != ZOLTAN_OK){
     *FromFortran__error_out = 1;
     return;
   }
 
-
-
-
-
-
-
-  for (int j=0; j<numProcs; ++j){
-    MPI_Barrier(MPI_COMM_WORLD);
-    if (j==myRank){
-      printf ("\nmyRank = %d, changes = %d\n",myRank,changes);
-      
-      printf ("importGlobalGids[%d] = [ ",numImport);
-      for (i=0; i<numImport; ++i) printf ("%d ", importGlobalGids[i]); printf ("]\n");
-      printf ("importProcs[%d] = [ ",numImport);
-      for (i=0; i<numImport; ++i) printf ("%d ", importProcs[i]); printf ("]\n");
-      
-      printf ("exportGlobalGids[%d] = [ ",numExport);
-      for (i=0; i<numExport; ++i) printf ("%d ", exportGlobalGids[i]); printf ("]\n");
-      printf ("exportProcs[%d] = [ ",numExport);
-      for (i=0; i<numExport; ++i) printf ("%d ", exportProcs[i]); printf ("]\n");
-      
-      
+  if (*FromFortran__verb_level)
+    for (int j=0; j<numProcs; ++j){
+      MPI_Barrier(MPI_COMM_WORLD);
+      if (j==myRank){
+	printf ("\nmyRank = %d, changes = %d\n",myRank,changes);
+	
+	printf ("importGlobalGids[%d] = [ ",numImport);
+	for (i=0; i<numImport; ++i) printf ("%d ", importGlobalGids[i]); printf ("]\n");
+	printf ("importProcs[%d] = [ ",numImport);
+	for (i=0; i<numImport; ++i) printf ("%d ", importProcs[i]); printf ("]\n");
+	
+	printf ("exportGlobalGids[%d] = [ ",numExport);
+	for (i=0; i<numExport; ++i) printf ("%d ", exportGlobalGids[i]); printf ("]\n");
+	printf ("exportProcs[%d] = [ ",numExport);
+	for (i=0; i<numExport; ++i) printf ("%d ", exportProcs[i]); printf ("]\n");
+      }
     }
-  }
-
+  
   /******************************************************************
    ** Now, Rebalance the problem by 
    **                    Sending the objects to their new partitions. 
    **                    In case of REPARTITION or REFINE only.
    ******************************************************************/
-  if (*FromFortran__task) {
-    
-    
-    
-    
-  }
+  if (*FromFortran__task) {}
 
 
 
 
-
-
-
-
-
-
-  
-
-
-
-
-
-
-
+  //
   // sort list of exported IDs - exportGlobalGids[],
   // the list of initial IDs - Vertices_Global_ID[] - is already sorted by construction within each proc limits
+  //
   std::sort (exportGlobalGids, exportGlobalGids+numExport);
   
   shift = 0;
   for (i=0; i<numProcs; ++i) {
     
     // write the corrected IDs for the current proc
+    //   each processor writes its own part of Global_Processor_Flag,
+    //   which is in rank order
     if (i==myRank) {
       for (j=shift; j<shift+Number_Vertices_OnEachProcess[myRank]; ++j) Global_Processor_Flag[j] = myRank;
       if (changes) {
@@ -488,13 +364,7 @@ void ZOLTAN_DOMAIN_PARTITIONING(
     // compute the beginning of next proc limits
     shift += Number_Vertices_OnEachProcess[i];
   }
-
-
-
-
-
-
-
+  
 
 
 
@@ -519,21 +389,8 @@ void ZOLTAN_DOMAIN_PARTITIONING(
 
 
 
-  MPI_Barrier(MPI_COMM_WORLD);
-  printf("\n\n\n\n\n");
-  MPI_Barrier(MPI_COMM_WORLD);
-  
-  //printf("myRank : %d              ngids : %d \n",     myRank, ngids);
-  printf("myRank : %d              Changes : %d \n",   myRank, changes);      MPI_Barrier(MPI_COMM_WORLD);
-  printf("myRank : %d              numImport : %d \n", myRank, numImport);    MPI_Barrier(MPI_COMM_WORLD);
-  printf("myRank : %d              numExport : %d \n", myRank, numExport);    MPI_Barrier(MPI_COMM_WORLD);
-  
-
-  MPI_Barrier(MPI_COMM_WORLD);  
-  printf("\n\n\n\n\n");
   MPI_Barrier(MPI_COMM_WORLD);  
   if (myRank==0){  
-    printf("\n\n\n\n\n");
     printf(" Weights\n");
     printf(" =======\n");
   }
@@ -546,23 +403,23 @@ void ZOLTAN_DOMAIN_PARTITIONING(
   for (i=0; i<numProcs; i++){
     MPI_Barrier(MPI_COMM_WORLD);
     if (i==myRank){  		  
-
+      
       shift = 0;		  
       for (j=0, shift=0; j<myRank; j++)			  
 	shift += Number_Vertices_OnEachProcess[j];		  
       next=shift;
 
       for (j=0; j<Number_Vertices_OnEachProcess[myRank]; j++) {
-	Total_Weight_Before += (float)nwlt_Vertices[next];
+	Total_Weight_Before += (float)nwlt_Vertices[ Vertices_Global_ID[next]-1 ];
 	next++;
       }
 
       for (j=0; j<Number_Vertices; j++){	 
 	if ( Global_Processor_Flag[j] == myRank )
-	  Total_Weight_After += (float)nwlt_Vertices[j];
+	  Total_Weight_After += (float)nwlt_Vertices[ Vertices_Global_ID[j]-1 ];
       }
 
-      printf(" myRank : %d                Total_Weight_Before : %-7.2f            Total_Weight_After : %-7.2f \n",myRank,Total_Weight_Before,Total_Weight_After);
+      printf(" myRank : %d\tTotal_Weight_Before : %-7.2f\tTotal_Weight_After : %-7.2f \n",myRank,Total_Weight_Before,Total_Weight_After);
 
     }
   }

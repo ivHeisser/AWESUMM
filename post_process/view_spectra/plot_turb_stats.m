@@ -69,13 +69,16 @@ if logical(0)
     if(plotnum==6) ;lclr = lspec(6,:);lclr_rts = [lspec(6,1:1), ':'];end
     if(plotnum==7) ;lclr = lspec(7,:);lclr_rts = [lspec(7,1:1), ':'];end
     if(plotnum==8) ;lclr = lspec(8,:);lclr_rts = [lspec(8,1:1), ':'];end
+    if(plotnum==9) ;lclr = lspec(9,:);lclr_rts = [lspec(9,1:1), ':'];end
 end
 %lspec = [ 'k  ' ; 'r--' ; 'b-.' ; 'g: ' ; 'm  ' ; 'k: ' ; 'r: ' ]; %color
+lspec
+plotnum
 lclr = lspec(plotnum,:);
 lclr_rts = [lspec(plotnum,1:1), ':'];
 
 % color for presentation
-if logical(1)
+if logical(0)
     if(plotnum==1) ;lclr = 'k--';end
     if(plotnum==2) ;lclr = 'r--';end
     if(plotnum==3) ;lclr = 'b-.';end

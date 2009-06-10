@@ -1691,9 +1691,9 @@ CONTAINS
 
     ! 
     !---------- include all points  j <= j_zone ------------------
-    DO lz = 0, nxyz_out(3) - prd(3), 2**(j_out-j_zone)
-       DO ly = 0, nxyz_out(2) - prd(2), 2**(j_out-j_zone)
-          DO lx = 0, nxyz_out(1) - prd(1), 2**(j_out-j_zone)
+    DO lz = 0, nxyz_out(3) - prd(3), MAX(1,2**(j_out-j_zone))
+       DO ly = 0, nxyz_out(2) - prd(2), MAX(1,2**(j_out-j_zone))
+          DO lx = 0, nxyz_out(1) - prd(1), MAX(1,2**(j_out-j_zone))
              IF( dim==3) THEN
                 check = &
                      (xyzzone(1,1)<=xx(lx,1).AND.xx(lx,1)<=xyzzone(2,1).AND.&

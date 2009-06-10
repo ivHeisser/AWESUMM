@@ -90,18 +90,28 @@ extern "C" void db1_ (const P_SIZE* p_in) {
 }
 
 /*----------------------------------------------------------------------
+  ---   MODE==1   ---
   Count/write boundary nodes for the requested trees
   tree_num      - array of (tree number, direction) pairs
   tree_num_size - size
   out_num       - returned array - number of nodes in each tree
   nodes         - returned array - 1D coordinates of the boundary nodes
   values        - returned array - function values of the boundary nodes
+  ---   MODE==0   ---
+  Count/write nodes for the requested trees
+  tree_num      - array of tree numbers
+  tree_num_size - size
+  out_num       - returned array - number of nodes in each tree
+  nodes         - returned array of (1D coordinate, ID) pairs of the boundary nodes
+  values        - returned array - function values of the boundary nodes
   ----------------------------------------------------------------------*/
-void DB_COUNT_TREE_NODES (const int*const tree_num, const int*const tree_num_size, int* out_num) {
-  f->count_tree_nodes (tree_num, *tree_num_size, out_num, 0, 0);           // count tree nodes
+void DB_COUNT_TREE_NODES
+(const int*const tree_num, const int*const tree_num_size, int* out_num, const int*const mode) {
+  f->count_tree_nodes (tree_num, *tree_num_size, out_num, 0, 0, *mode);           // count tree nodes
 }
-void DB_WRITE_TREE_NODES (const int*const tree_num, const int*const tree_num_size, int* out_num, int* nodes, Value* values) {
-  f->count_tree_nodes (tree_num, *tree_num_size, out_num, nodes, values);  // write 1D coordinate and values
+void DB_WRITE_TREE_NODES
+(const int*const tree_num, const int*const tree_num_size, int* out_num, int* nodes, Value* values, const int*const mode) {
+  f->count_tree_nodes (tree_num, *tree_num_size, out_num, nodes, values, *mode);  // write 1D coordinate and values
 }
 
 /*----------------------------------------------------------------------
@@ -471,8 +481,8 @@ void DB_UPDATE_DB ()
 
 
 /*----------------------------------------------------------------------
-  Write Nwlt_per_Tree array for the current processor:
-  Nwlt_per_Tree     - number of significant nodes per tree
+  Write Nwlt_per_Tree array for the current processor (to be used in load balancing)
+  Nwlt_per_Tree     - number of significant+adjacent nodes per tree
   number_of_trees   - number of trees
   err               - zero if no errors
   ----------------------------------------------------------------------*/
@@ -940,6 +950,12 @@ void DB_FINALIZE ()
 #endif
   delete m;             // OK
   delete g;             // OK
+}
+
+/*----------------------------------------------------------------------
+  Returns the value of the parameter */
+void DB_GET_PARAMETER (int* par) {
+  *par = g->VAL_NUM;
 }
 
 /*----------------------------------------------------------------------

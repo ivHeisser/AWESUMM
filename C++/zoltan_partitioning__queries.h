@@ -20,16 +20,6 @@
 #include "math.h"
 
 
-
-
-
-
-
-
-
-
-
-
 ///// * * * * *         G e n e r a l     Q u e r i e s         * * * * * /////
 
 
@@ -37,28 +27,16 @@
  **************************************************************
  * Prototype: ZOLTAN_NUM_OBJ_FN
  *
- * Return the number of objects I own.  
+ * Return the number of objects at current processor. 
  *
- * Zoltan partitions a collection of objects distributed
- * across processes. In this example objects are vertices, and 
- * they are dealt out like cards based on process rank.
  **************************************************************
  */
 static int Get_Number_of_Objects(void  *data, 
                                  int   *ierr)
 {
-  int NumObject;
-  
-
-  NumObject = Number_Vertices_OnEachProcess[myRank];   //Number_Vertices;
-
-  //printf(" myRank : %d                  I am Here !!!!   Inside    Get_Number_of_Objects(...)      my NumObject :: %d    \n",myRank,NumObject);
-
   *ierr = ZOLTAN_OK;
-
-  return NumObject;
+  return Number_Vertices_OnEachProcess[myRank];
 }
-
 
 
 
@@ -67,16 +45,8 @@ static int Get_Number_of_Objects(void  *data,
  **************************************************************
  * Prototype: ZOLTAN_OBJ_LIST_FN
  *
- * Return list of my objects, with optional object weights.  
+ * Return list of current processor's objects, with optional weights.
  *
- * Zoltan requires that objects be identified with an application
- * global ID.  The ID for a single object can be an integer array 
- * of arbitrary length.  Each process can optionally provide a
- * local ID for each object.  In this case, Zoltan will provide
- * the local ID in addition to the application global ID when 
- * querying the process.  If the application indicated that it 
- * will be supplying object weights, the application provides
- * those as well with this query function.
  **************************************************************
  */
 static void Get_Object_List(void           *data, 
@@ -88,99 +58,111 @@ static void Get_Object_List(void           *data,
                             float          *obj_wgts, 
                             int            *ierr)
 {
-int i, shift; //j, k, next;
-
-
-  /* By setting parameters, I previously gave the Zoltan library 
-   * the length of my global IDs, local IDs, and object weights.
-   */
-
-  if (sizeGID != 1){  /* My global IDs are 1 integer */
+  int i, shift;
+  
+  if (sizeGID != 1){
     *ierr = ZOLTAN_FATAL;
     return;
   }
-
-
-  for (i=0, shift=0; i<myRank; i++)
-	  shift += Number_Vertices_OnEachProcess[i];
-
-				
-  for (i=0; i<Number_Vertices_OnEachProcess[myRank]; i++) {
-	  globalID[i]  =  Vertices_Global_ID[shift+i];
-	  localID[i]   =  i;
-	  obj_wgts[i]  =  (float)nwlt_Vertices[shift+i]; //Weight_Vertices[k];
-
-	  //printf(" myRank : %d                  I am Here !!!!   Inside    Get_Object_List(...)      my globalID[%d] :: %d    \n",myRank,i,globalID[i]);
-	  //printf(" myRank : %d                  I am Here !!!!   Inside    Get_Object_List(...)      my localID[%d]  :: %d    \n",myRank,i,localID[i]);
-	  //printf(" myRank : %d                  I am Here !!!!   Inside    Get_Object_List(...)      my obj_wgts[%d] :: %d    \n",myRank,i,obj_wgts[i]);
-  }
-
   
+  
+  //
+  // find starting index of the nodes of that processor
+  // in the rank-arranged array (e.g. Vertices_Global_ID of domain_zoltan.f90)
+  //
+  for (i=0, shift=0; i<myRank; ++i)
+    shift += Number_Vertices_OnEachProcess[i];
+  
+  
+  //
+  // return the data for the current processor
+  //
+  // nwlt_Vertices comes from parallel.f90 Nwlt_per_Tree, which is in
+  // natural order of tree numbering and therefore has to be referenced
+  // through Vertices_Global_ID - that natural order index
+  //
+  for (i=0; i<Number_Vertices_OnEachProcess[myRank]; ++i) {
+    globalID[i]  =  Vertices_Global_ID[shift+i];
+    localID[i]   =  i;
+    obj_wgts[i]  =  (float) nwlt_Vertices[ Vertices_Global_ID[shift+i]-1 ];
+  }
+  
+/*   printf ("obj_wgts (at proc %d) = ",myRank); */
+/*   for (i=0; i<Number_Vertices_OnEachProcess[myRank]; ++i) */
+/*     printf ("%5.3f ", obj_wgts[i]); */
+/*   printf("\n"); */
+/*   fflush(0); */
+
 
   *ierr = ZOLTAN_OK;
-
   return;
 }
 
+
+
+
+///// * * * * *       G e o m e t r i c     M e t h o d s       * * * * * /////
+
+
+/* 
+ **************************************************************
+ * Prototype: ZOLTAN_NUM_GEOM_FN
+ *
+ * Return the dimension of a vertex
+ * 
+ * For Geometric methods.
+ **************************************************************
+ */
+static int Get_Num_Geometry(void  *data,
+                            int   *ierr)
+{
+  *ierr = ZOLTAN_OK;
+  return Problem_Dimension;
+}
 
 
 
 
 /* 
  **************************************************************
- * Prototype: ZOLTAN_OBJ_LIST_FN
+ * Prototype: ZOLTAN_GEOM_MULTI_FN
  *
- * Return list of my objects.
- * This version assumes we are not supplying object local IDs or
- * object weights.  We may use it for the HyperGraph method.
+ * Return the coordinates of my objects (vertices)
  * 
- * For HyperGraph methods.
+ * For Geometric methods.
  **************************************************************
  */
-static void Get_HG_Object_List(void           *data, 
-                               int            sizeGID,
-                               int            sizeLID,
-                               ZOLTAN_ID_PTR  globalID,
-                               ZOLTAN_ID_PTR  localID,
-                               int            wgt_dim,
-                               float          *obj_wgts, 
-                               int            *ierr)
+static void Get_Geometry_List(void           *data,
+			      int            sizeGID,
+			      int            sizeLID,
+                              int            num_obj,
+                              ZOLTAN_ID_PTR  globalID,
+			      ZOLTAN_ID_PTR  localID,
+                              int            num_dim,
+			      double         *geom_vec,
+			      int            *ierr)
 {
-int i, shift; 
-
-
-
-  if (sizeGID != 1){                                                 /* my Global IDs  are 1 integer */
+  int i, dim;
+  
+  
+  if ( (sizeGID != 1) || (sizeLID != 1) ) {
     *ierr = ZOLTAN_FATAL;
     return;
   }
-
-
-  for (i=0, shift=0; i<myRank; i++)
-	  shift += Number_Vertices_OnEachProcess[i];
-
-				
-  for (i=0; i<Number_Vertices_OnEachProcess[myRank]; i++) {
-	  globalID[i]  =  Vertices_Global_ID[shift+i];
-  }
-
   
-
+  
+  //
+  // Vertices_Coordinates are in tree natural order, in parallel_domain_decompose_zoltan of parallel.f90
+  // and therefore to be referenced through Global_ID - that natural order index
+  //
+  for (i=0;  i < num_obj; ++i)
+    for (dim=0; dim < Problem_Dimension; ++dim)
+      geom_vec[ Problem_Dimension*i + dim ] = Vertices_Coordinates[ Problem_Dimension*(globalID[i]-1) + dim ];
+  
+  
   *ierr = ZOLTAN_OK;
-
   return;
 }
-
-
-
-
-
-
-
-
-
-
-
 
 
 
@@ -193,6 +175,31 @@ static struct _hg_data{
                        int  numPins;
 }hg_data;
 
+
+
+/* 
+ **************************************************************
+ * Prototype: ZOLTAN_OBJ_SIZE_FN
+ *
+ * Return migration volume: the size (in bytes) of the data buffer
+ * that is needed to pack all of a single object's data. 
+ *
+ **************************************************************
+ */
+static int Get_Object_Size(
+			   void *data,
+			   int num_gid_entries, 
+			   int num_lid_entries,
+			   ZOLTAN_ID_PTR global_id,
+			   ZOLTAN_ID_PTR local_id,
+			   int *ierr)
+{  
+  *ierr = ZOLTAN_OK;
+  //
+  // for each tree node we need its 1D coordinate and ID
+  //
+  return 2*sizeof(int)*nwlt_Vertices[ *global_id-1 ];
+}
 
 /* 
  **************************************************************
@@ -222,41 +229,43 @@ static struct _hg_data{
  **************************************************************
  */
 void Get_HG_Size(void  *data,
-				 int   *num_lists,
-				 int   *num_pins, 
-                 int   *format,
-				 int   *ierr)
+		 int   *num_lists,//Upon return, the number of vertices (vertex storage) or hyperedges (hyperedge storage)
+		 int   *num_pins, //Upon return, the number of pins (connections between vertices and hyperedges)
+                 int   *format,   //ZOLTAN_COMPRESSED_EDGE and ZOLTAN_COMPRESSED_VERTEX
+		 int   *ierr)
 {
-int    i, shift;
-struct _hg_data   *hgd;
-
-  hgd = (struct _hg_data *)data;
-
+  int    i, shift;
+  struct _hg_data   *hgd = (struct _hg_data *)data;
+  
   hgd->numEdges = 0;
   hgd->numPins  = 0;
-
-
-
-  for (i=0, shift=0; i<myRank; i++)
-	  shift += Number_Vertices_OnEachProcess[i];
-
-
-  for (i=0; i<Number_Vertices_OnEachProcess[myRank]; i++) {
-	  hgd->numPins   += 2 * Number_Vertices_Neighbors[shift+i];      /* Counting  Pins of my HyperEdge */
-	  hgd->numEdges  +=     Number_Vertices_Neighbors[shift+i];      /* Counting  my HyperEdge */        
-  }
-
-
-  //printf(" myRank : %d                  I am Here !!!!   Inside    Get_HG_Size(...)      numPins :: %05d          numEdges :: %05d    \n",myRank,hgd->numPins,hgd->numEdges);
-
   
-
-
+  
+  //
+  // find starting index of the nodes of that processor
+  // in the rank-arranged array (e.g. Vertices_Global_ID of domain_zoltan.f90)
+  //
+  for (i=0, shift=0; i<myRank; ++i)
+    shift += Number_Vertices_OnEachProcess[i];
+  
+  
+  //
+  // Number_Vertices_Neighbors is in processor rank order
+  //
+  for (i=0; i<Number_Vertices_OnEachProcess[myRank]; ++i) {
+    //
+    // each regular grid edge begets 2 pins in a hypergraph matrix
+    //
+    hgd->numPins   += 2 * Number_Vertices_Neighbors[ shift+i ];
+    hgd->numEdges  +=     Number_Vertices_Neighbors[ shift+i ];
+  }
+  
+  
   *num_lists = hgd->numEdges;
   *num_pins  = hgd->numPins;
   *format    = ZOLTAN_COMPRESSED_EDGE;  
   *ierr      = ZOLTAN_OK;
-
+  
   return;
 }
 /* 
@@ -278,63 +287,65 @@ struct _hg_data   *hgd;
  **************************************************************
  */
 void Get_HG(void           *data,
-			int            sizeGID,
-			int            num_rows,
-			int            num_pins, 
+	    int            sizeGID,
+	    int            num_rows,
+	    int            num_pins, 
             int            format,
-			ZOLTAN_ID_PTR  edge_GID,
-			int            *edge_ptr, 
+	    ZOLTAN_ID_PTR  edge_GID,
+	    int            *edge_ptr, 
             ZOLTAN_ID_PTR  pin_GID,
-			int            *ierr) 
+	    int            *ierr) 
 {
-int               i, j, shift, npins;
-struct _hg_data   *hgd;
-
-
-  hgd    = (struct _hg_data *)data;
-
+  int               i, j, shift, npins = 0;
+  struct _hg_data   *hgd = (struct _hg_data *)data;
+  
+  
   if ((num_rows != hgd->numEdges) || (num_pins != hgd->numPins) ||
       (format != ZOLTAN_COMPRESSED_EDGE)){
     *ierr = ZOLTAN_FATAL;
     return;
   }
-
-
-
-  npins = 0;
-
-
-  for (i=0, shift=0; i<myRank; i++)
-	  shift += Number_Vertices_OnEachProcess[i];
-
-
+  
+  
+  //
+  // find starting index of the nodes of that processor
+  // in the rank-arranged array (e.g. Vertices_Global_ID of domain_zoltan.f90)
+  //
+  for (i=0, shift=0; i<myRank; ++i)
+    shift += Number_Vertices_OnEachProcess[i];
+  
+  
+  //
+  // Number_Vertices_Neighbors and Edges_Vertices_ID are in processor rank order
+  //
+  // EV_ID - initialized as GID of the first edge in the group of edges of the current processor
+  //
   int  EV_ID=0;
-  for (i=0; i<shift; i++)
-       EV_ID += Number_Vertices_Neighbors[i];
+  for (i=0; i<shift; ++i)
+    EV_ID += Number_Vertices_Neighbors[i];
   
   
   int HGE_GID = EV_ID;
-
-
-  for (i=0; i<Number_Vertices_OnEachProcess[myRank]; i++) {
-           
-      /* list global ID of each pin (vertex) in hyperedge */
-      for (j=0; j<Number_Vertices_Neighbors[shift+i]; j++){
-
-		  *edge_ptr++  =  npins;                                     /* index into start of Pin list */      
-		  *edge_GID++  =  HGE_GID;                                   /* HyperEdge Global ID */        
-		  *pin_GID++   =  Edges_Vertices_ID[EV_ID];                  /* HyperEdge Pins   Global ID */        
-		  *pin_GID++   =  Vertices_Global_ID[shift+i];               /* HyperEdge Pins   Global ID */      
-		   npins      +=  2;                                         /* Counting  Pins of my HyperEdge */
-		   HGE_GID++;
-		   EV_ID++;
-      }
+  
+  
+  for (i=0; i<Number_Vertices_OnEachProcess[myRank]; ++i) {
+    //
+    // list global ID of each pin (vertex) in hyperedge
+    //
+    for (j=0; j<Number_Vertices_Neighbors[shift+i]; ++j) {
+      
+      *edge_ptr++  =  npins;                                     /* index into start of Pin list */      
+      *edge_GID++  =  HGE_GID;                                   /* HyperEdge Global ID */        
+      *pin_GID++   =  Edges_Vertices_ID[EV_ID];                  /* HyperEdge Pins   Global ID */        
+      *pin_GID++   =  Vertices_Global_ID[shift+i];               /* HyperEdge Pins   Global ID */      
+      npins       +=  2;                                         /* Counting  Pins of my HyperEdge */
+      HGE_GID++;
+      EV_ID++;
+    }
   }
-
-
-
+  
+  
   *ierr = ZOLTAN_OK;
-
   return;
 }
 
@@ -358,13 +369,11 @@ struct _hg_data   *hgd;
  **************************************************************
  */
 void Get_HG_Num_Edge_Weights(void  *data, 
-							 int   *num_edges,
-							 int   *ierr) 
+			     int   *num_edges,
+			     int   *ierr) 
 {
-struct _hg_data *hgd;
-
-  hgd    = (struct _hg_data *)data;
-
+  struct _hg_data *hgd = (struct _hg_data *)data;
+  
 
   *num_edges = hgd->numEdges;
   *ierr = ZOLTAN_OK;
@@ -396,253 +405,67 @@ struct _hg_data *hgd;
  **************************************************************
  */
 void Get_HyperEdge_Weights(void           *data,
-						   int            sizeGID,          
-						   int            sizeLID, 
-						   int            num_edges, 
-						   int            edge_weight_dim,          
-						   ZOLTAN_ID_PTR  edge_GID, 
-						   ZOLTAN_ID_PTR  edge_LID,          
-						   float          *edge_weight, 
-						   int            *ierr) 
+			   int            sizeGID,          
+			   int            sizeLID, 
+			   int            num_edges, 
+			   int            edge_weight_dim,          
+			   ZOLTAN_ID_PTR  edge_GID, 
+			   ZOLTAN_ID_PTR  edge_LID,          
+			   float          *edge_weight, 
+			   int            *ierr) 
 {
-int              i, j, shift;
-int              max_N= 0 ;
-struct _hg_data  *hgd;
-
-
-  hgd    = (struct _hg_data *)data;
-
-
-  if ((sizeGID != 1) || (sizeLID != 0) || 
+  int              i, j, shift, max_N;
+  struct _hg_data  *hgd = (struct _hg_data *)data;
+  
+  
+  if ((sizeGID != 1) || (sizeLID != 1) || 
       (num_edges != hgd->numEdges) || (edge_weight_dim != 1)){
     *ierr = ZOLTAN_FATAL;
     return;
   }
-
-
-  for (i=0, shift=0; i<myRank; i++)
-	  shift += Number_Vertices_OnEachProcess[i];
-
-
+  
+  
+  //
+  // find starting index of the nodes of that processor
+  // in the rank-arranged array (e.g. Vertices_Global_ID of domain_zoltan.f90)
+  //
+  for (i=0, shift=0; i<myRank; ++i)
+    shift += Number_Vertices_OnEachProcess[i];
+  
+  
+  //
+  // Number_Vertices_Neighbors and Edges_Vertices_ID are in processor rank order
+  //
+  // EV_ID - initialized as GID of the first edge in the group of edges of the current processor
+  //
   int  EV_ID=0;
-  for (i=0; i<shift; i++)
-       EV_ID += Number_Vertices_Neighbors[i];
+  for (i=0; i<shift; ++i)
+    EV_ID += Number_Vertices_Neighbors[i];
   
   
   int HGE_GID = EV_ID;
-
-
-  if  ( N_Predict > N_Update ) 
-    max_N = N_Predict;
-  else 
-    max_N = N_Update;
-
-  for (i=0; i<Number_Vertices_OnEachProcess[myRank]; i++) {
-    for (j=0; j<Number_Vertices_Neighbors[shift+i]; j++){
-
-      *edge_GID++    =  HGE_GID;                                 /* HyperEdge Global ID */        
-
-      *edge_weight++ =  (float)(pow(nwlt_Vertices[shift+i],(Problem_Dimension-1)/(1.0*Problem_Dimension)) * max_N)
-	* EdgeWeight_Global_SafetyFactor;    /* HyperEdge Weight    */
+  
+  
+  max_N = N_Predict > N_Update ?  N_Predict : N_Update;
+  
+  
+  for (i=0; i<Number_Vertices_OnEachProcess[myRank]; ++i)
+    for (j=0; j<Number_Vertices_Neighbors[shift+i]; ++j) {
+      
+      *edge_GID++    =  HGE_GID;                                                   /* HyperEdge Global ID */        
+      
+      *edge_weight++ =                                                             /* HyperEdge Weight    */
+	pow( nwlt_Vertices[ Vertices_Global_ID[shift+i]-1 ],
+	     (Problem_Dimension-1)/(1.0*Problem_Dimension)
+	     )
+	* max_N	* EdgeWeight_Global_SafetyFactor;
       
       HGE_GID++;
     }
-  }
-  
   
   
   *ierr = ZOLTAN_OK;
   return;
 }
-
-
-
-
-
-
-
-
-
-
-
-
-///// * * * * *       G e o m e t r i c     M e t h o d s       * * * * * /////
-
-
-/* 
- **************************************************************
- * Prototype: ZOLTAN_NUM_GEOM_FN
- *
- * Return the dimension of a vertex
- * 
- * For Geometric methods.
- **************************************************************
- */
-static int Get_Num_Geometry(void  *data,
-                            int   *ierr)
-{
-  *ierr = ZOLTAN_OK;
-
-  //printf(" myRank : %d                  I am Here !!!!   Inside    Get_Num_Geometry(...)      my Problem_Dimension :: %d    \n",myRank,Problem_Dimension);
-
-
-  return Problem_Dimension;
-}
-/* 
-
-
-
-
-
-/* 
- **************************************************************
- * Prototype: ZOLTAN_GEOM_MULTI_FN
- *
- * Return the coordinates of my objects (vertices), for
- * 
- * For Geometric methods.
- **************************************************************
- */
-static void Get_Geometry_List(void           *data,
-							  int            sizeGID,
-							  int            sizeLID,
-                              int            num_obj,
-                              ZOLTAN_ID_PTR  globalID,
-							  ZOLTAN_ID_PTR  localID,
-                              int            num_dim,
-							  double         *geom_vec,
-							  int            *ierr)
-{
-int i, j;
-
-
-  if ( (sizeGID != 1) || (sizeLID != 1) || (num_dim != 2)){
-    *ierr = ZOLTAN_FATAL;
-    return;
-  }
-
-  for (i=0;  i < num_obj ; i++){
-    for (j=0; j<Problem_Dimension; j++)
-		geom_vec[Problem_Dimension*i + j]     = (double)Vertices_Coordinates[Problem_Dimension*i + j];
-
-	//if (verbosity == 1){
-		//if ( Problem_Dimension == 2 )	
-			//printf(" Rank : %d of %d      Local ID %d of %d my Total Objects        X : %f        Y : %f    \n",
-			       //myRank, numProcs, i, num_obj, geom_vec[Problem_Dimension*i], geom_vec[Problem_Dimension*i+1]);
-		//else if ( Problem_Dimension == 3 )	
-			//printf(" Rank : %d of %d      Local ID %d of %d my Total Objects        X : %f        Y : %f          Z : %f    \n",
-			       //myRank, numProcs, i, num_obj, geom_vec[Problem_Dimension*i], geom_vec[Problem_Dimension*i+1], geom_vec[Problem_Dimension*i+2]);
-	//}
-  }
-
-
-  *ierr = ZOLTAN_OK;
-  return;
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-///// * * * * *           G r a p h     M e t h o d s           * * * * * /////
-
-
-/* 
- **************************************************************
- * Prototype: ZOLTAN_NUM_EDGES_MULTI_FN
- *
- * Return the number of edges for each vertex in the ID lists.
- * 
- * For Graph methods.
- **************************************************************
- */
-static void get_num_edges_list(void           *data,
-							   int            sizeGID, 
-							   int            sizeLID,
-                               int            num_obj,
-                               ZOLTAN_ID_PTR  globalID, 
-							   ZOLTAN_ID_PTR  localID,
-                               int            *numEdges, 
-							   int            *ierr)
-{
-int i, idx;
-
-
-  if ( (sizeGID != 1) || (sizeLID != 1)){
-    *ierr = ZOLTAN_FATAL;
-    return;
-  }
-
-
-
-
-  *ierr = ZOLTAN_OK;
-  return;
-}
-
-
-
-
-
-/* 
- **************************************************************
- * Prototype: ZOLTAN_EDGE_LIST_MULTI_FN
- *
- * For every vertex in the ID list, return a list of all its
- * adjacent vertices, and the processes on which they reside.
- * Also include the edge weights if any.
- * 
- * For Graph methods.  
- **************************************************************
- */
-static void get_edge_list(void *data,
-						  int            sizeGID,
-						  int            sizeLID,
-                          int            num_obj, 
-						  ZOLTAN_ID_PTR  globalID, 
-						  ZOLTAN_ID_PTR  localID,
-                          int            *num_edges, 
-                          ZOLTAN_ID_PTR  nborGID, 
-						  int            *nborProc,
-                          int            wgt_dim, 
-						  float          *ewgts, 
-						  int            *ierr)
-{
-int             i, j, idx;
-ZOLTAN_ID_PTR   nextID; 
-int             *nextProc;
-
-
-  if ( (sizeGID != 1) || (sizeLID != 1) ||
-       (wgt_dim != 0)){                                              /* Not using Edge Weights */
-    *ierr = ZOLTAN_FATAL;
-    return;
-  }
-
-  
-  nextID = nborGID;
-  nextProc = nborProc;
-
-
-
-  *ierr = ZOLTAN_OK;
-
-  return;
-}
-
-
 
 #endif

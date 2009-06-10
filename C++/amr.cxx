@@ -1567,6 +1567,7 @@ void AMR::set_points_plot3d (const int action_flag, float*xyz, float*var, Node**
   vector <int>   path_cindex (depth,  0);
   
   for (int si=f->get_number_of_trees()-1; si >= 0; --si ) {
+    //for (int si=0; si<f->get_number_of_trees(); ++si ) {
     int main_index = 0;
     path_node   [0] = (f->get_trees())[si]->get_root();
     path_cindex [0] = 0;

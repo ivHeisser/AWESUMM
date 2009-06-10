@@ -125,6 +125,7 @@ CONTAINS
     USE io_3D_vars              ! IC_from_file
     USE wlt_vars                ! j_tree_root
     USE parallel                ! parallel_domain_decompose()
+    USE debug_vars
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: nvec
     INTEGER  :: i
@@ -166,7 +167,7 @@ CONTAINS
     !   par_size, par_rank - set in parallel_init(), par_proc_tree - in domain decomposition)
 
     !   This is the first call of domain partitioning,
-    !   the second one is in the beginning of adapt_grid
+    !   the second one is in adapt_grid after synchronizing all the adjacent.
     CALL parallel_domain_decompose (VERB=(par_rank.EQ.0), METH=domain_meth, FIRSTCALL=.TRUE.)
     
     ! initialize the database, inform it about the decomposition
@@ -174,7 +175,7 @@ CONTAINS
          par_size, par_rank, par_proc_tree )
     !CALL parallel_finalize; STOP 'in init_DB_tree_aux: 175'
 
-    IF (par_rank.EQ.0) THEN
+    IF (par_rank.EQ.0.AND. BTEST(debug_level,1) ) THEN
        WRITE(*,'("database is initialized: j_mn =",I3," j_mx =",I3," dim =",I2," NvecR =",I2," NvecI =",I2)') &
             j_mn,j_mx,dim,NvecR_DB,NvecI_DB
        WRITE(*,'("mxyz =(",10(I4,$))') mxyz_DB ; WRITE(*,'(" )")')
@@ -209,7 +210,7 @@ CONTAINS
     ! 1000   -  8 - wgh_df_DB
     do_reset = INI
     IF (PRESENT(RESET)) do_reset = RESET
-    PRINT *, 'setup_lh_bounds_DB: n_prdct, n_updt=', n_prdct, n_updt
+    IF( BTEST(debug_level,4) ) PRINT *, 'setup_lh_bounds_DB: n_prdct, n_updt=', n_prdct, n_updt
     
     
     !----------------- setup grid --------------------
@@ -225,7 +226,7 @@ CONTAINS
     IF (.NOT.ALLOCATED(lh_wlt)) &
          ALLOCATE(lh_wlt(0:1,0:1,0:n_wlt_fmly,0:n_trnsf_type,1:j_mx,0:MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)),1:dim))
     IF( BTEST(do_reset,0) ) THEN
-       PRINT *, 'reset lh_wlt'
+       IF( BTEST(debug_level,4) ) PRINT *, 'reset lh_wlt'
        lh_wlt = 0
        
        DO wlt_fmly = 0, n_wlt_fmly
@@ -295,7 +296,7 @@ CONTAINS
     IF (.NOT.ALLOCATED(lh_diff) ) &
          ALLOCATE(lh_diff(0:n_df,1:2,0:1,1:j_mx,0:MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)),1:dim))
     IF ( BTEST(do_reset,1) ) THEN
-       PRINT *, 'reset lh_diff'
+       IF( BTEST(debug_level,4) ) PRINT *, 'reset lh_diff'
        lh_diff = 0
        ZERO = 0; ONE = 1
        DO meth = 0, n_df
@@ -380,7 +381,7 @@ CONTAINS
        END DO
     END IF
     
-    IF ( BTEST(debug_level,3) ) &
+    IF ( BTEST(debug_level,4) ) &
          PRINT *,'finish setting lh_bounds'
     
 
@@ -395,7 +396,7 @@ CONTAINS
        ALLOCATE( wgh_DB(-2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt)) : 2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt)), &
             0:MAXVAL(nxyz_DB), 2:j_mx, 0:wlt_fmly, 0:n_trnsf_type, 1:dim)) 
        
-       PRINT *, 'reset wgh_DB'
+       IF( BTEST(debug_level,4) ) PRINT *, 'reset wgh_DB'
        !no WT on level 1, internal/normal transform
        !PRINT *, -2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt)), &
        !	MAXVAL(nxyz_DB),j_mx, wlt_fmly, n_trnsf_type, dim
@@ -444,7 +445,7 @@ CONTAINS
     IF ( BTEST(do_reset,3) ) THEN
        IF (ALLOCATED(wgh_df_DB)) DEALLOCATE( wgh_df_DB )
        ALLOCATE(wgh_df_DB(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz_DB),j_mx,0:n_df,1:2,1:dim))
-       PRINT *, 'reset wgh_df_DB'
+       IF( BTEST(debug_level,4) ) PRINT *, 'reset wgh_df_DB'
        DO order = 1,2
           DO meth = 0, n_df
              DO j = 1, j_mx
@@ -1232,7 +1233,7 @@ CONTAINS
     END DO
 
     !---------- include all points  j <= j_zone ------------------
-    step = 2**(j_mx - j_zone)
+    step = MAX(1,2**(j_mx - j_zone))
     i_p(1:dim) = INT((nxyz_DB(:)-prd_DB(:))/step) + 1
     DO i =1, dim
        i_p(i) = i_p(i-1)*i_p(i)
@@ -1774,6 +1775,7 @@ CONTAINS
     USE sizes
     USE db_tree_vars        ! pointer
     USE parallel            ! par_size
+    USE debug_vars
     IMPLICIT NONE
     LOGICAL, INTENT(IN), OPTIONAL :: OUTPUT                  ! if TRUE(default), print output
     INTEGER, INTENT(IN), OPTIONAL :: MAXLIST                 ! maximum list number to print
@@ -1949,10 +1951,10 @@ CONTAINS
             ig_sig(2), ig_adj(2), ig_gho(2), ig_old(2), ig_new(2), ig_adjonly(2), ig_ghoonly(2)
        WRITE( UNIT=FILE, FMT='(" +-----------------------------------------------------")')   
     END IF
-    PRINT *, '#$ proc/this/others = ', par_rank, total_this, total_others
+    IF (debug_level.GT.0) PRINT *, '#$ proc/this/others = ', par_rank, total_this, total_others
     CALL parallel_global_sum (INTEGER=total_this)
     CALL parallel_global_sum (INTEGER=total_others)
-    PRINT *, '#$ all /this/others = ', total_this, total_others
+    IF (debug_level.GT.0) PRINT *, '#$ all /this/others = ', total_this, total_others
 #endif
     
   END SUBROUTINE count_DB
