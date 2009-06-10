@@ -23,7 +23,7 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 
 \begin{center}
 %==========================================================================================================
-\underline{General purpose parameters:}\begin{description}
+\subsection{General purpose parameters:}\begin{description}
 %==========================================================================================================
 
 \item[dimension]	INTEGER; Spatial dimension of the problem, $dim$. Currently, db\_tree supports
@@ -45,7 +45,7 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 			Could be changed in restart. Always zero if run on several processors.
 
 %==========================================================================================================
-\end{description}\underline{Restart related parameters:}\begin{description}
+\end{description}\subsection{Restart related parameters:}\begin{description}
 %==========================================================================================================
 \item[IC\_restart]
 			LOGICAL; DEFAULT=F; Restart a previous run (maybe on a different number of processors).
@@ -89,7 +89,7 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 
 
 %==========================================================================================================
-\end{description}\underline{Parallel domain decomposition parameters:}\begin{description}
+\end{description}\subsection{Parallel domain decomposition parameters:}\begin{description}
 %==========================================================================================================
 	
 \item[domain\_debug]	LOGICAL; DEFAULT = F;
@@ -111,9 +111,24 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
     			the value of domain\_div(1) will be ignored
 \item[domain\_zoltan\_verb]	INTEGER; DEFAULT = 0;
 				Zoltan library internal verbosity level (from 0 to 10)
+\item[domain\_imbalance\_tol]	REAL VECTOR(1:3); DEFAULT = 0.1, 0.5, 0.75
+				Imbalance tolerance for Zoltan library based hypergraph
+				partition, repartition, and refine.
+				Let Imbalance = MIN / MAX, where
+				MIN and MAX are the numbers of active wavelets per procesor (local nwlt).
+				Domain repartition will be forced if Imbalance $<$ tolerance:
+\begin{verbatim}
+    !    Higly imbalanced data will be partitioned, moderately      !
+    !    imbalanced - repartitioned, and not so imbalanced          !
+    !    will be refined, depending on the Imbalance value.         !
+    !                [1]              [2]          [3]              !
+    !  0 ------- par_tol -------- rep_tol ---- ref_tol ---------- 1 !
+    !                                                               !
+    !  <-PARTITION-> <- REPARTITION-> <- REFINE -> <- DO NOTHING -> !
+\end{verbatim}
 
 %==========================================================================================================
-\end{description}\underline{Grid related parameters:}\begin{description}
+\end{description}\subsection{Grid related parameters:}\begin{description}
 %==========================================================================================================
 \item[coord\_min]	REAL VECTOR; Coordinates of the leftmost boundary of the computational domain.
 \item[coord\_max]	REAL VECTOR; Coordinates of the righttmost boundary of the computational domain.
@@ -152,7 +167,18 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 \item[x\_patches]			REAL VECTOR;
 \item[y\_patches]			REAL VECTOR;
 %==========================================================================================================
-\end{description}\underline{not classified yet:}\begin{description}
+\end{description}\subsection{Debugging parameters:}\begin{description}
+%==========================================================================================================
+\item[debug\_level]	INTEGER; DEFAULT = 0; bitwise flag to print debugging information: \\
+			1  - print statistics from MAIN \\
+			2  - print statistics from vector utilities and sgs\_incompressible module \\
+			4  - print statistics after each internal subroutine call from ADAPT\_GRID \\
+			8  - print info inside DB specific subroutines
+
+
+
+%==========================================================================================================
+\end{description}\subsection{not classified yet:}\begin{description}
 %==========================================================================================================
 
 \item[]
@@ -209,7 +235,6 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 %io_3d.f90:    call input_logical ('multigrid_correction',multigrid_correction,'stop', &
 %io_3d.f90:    call input_logical ('GMRES_correction',GMRES_correction,'stop', &
 %io_3d.f90:    call input_logical ('flag_timing',flag_timing,'default', &
-%io_3d.f90:    call input_integer ('debug_level',debug_level,'default', &
 %io_3d.f90:    call input_logical ('debug_zero_allocated_mem',debug_zero_allocated_mem,'default', &
 %io_3d.f90:    call input_integer ('debug_c_diff_fast',debug_c_diff_fast,'default', &
 %io_3d.f90:    call input_logical ('debug_force_wrk_wlt_order',debug_force_wrk_wlt_order,'default', &
