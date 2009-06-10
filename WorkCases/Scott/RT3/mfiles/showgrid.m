@@ -1,4 +1,4 @@
-function showgrid(filebase,iter,xoffset,yshift,clevs,jcs,watchit,spm)
+function showgrid(filebase,iter,xoffset,yshift,maxrat,clevs,jcs,watchit,saveit,spm)
 
 close all
 file=strcat(filebase,'.')
@@ -19,6 +19,8 @@ path(path,POSTPROCESS_DIR)
 path(path,[POSTPROCESS_DIR pl 'sliceomatic'])
 clear pl
 cd(local_dir)
+
+%maxrat=10;
 
 eps=0.0;
 plot_type = 'surf';
@@ -46,7 +48,6 @@ else
 end
 
 plot_component='Density_rho';
-maxrat=3;
 foundjmx=0;
 jmxiter=1;
 
@@ -81,7 +82,7 @@ for i=1:numcolorints
     rgbarray((i-1)*6+7,:)=[curval curval 0]
 end
 maxsz=4;
-minsz=4;
+minsz=1;
 if maxsz==minsz
     szs(1:clevs)=maxsz;
 else
@@ -153,7 +154,7 @@ for curc=1:clevs
         view(az,el);
         legend(forleg','Location','BestOutside')
         set(gca,'FontSize',16)
-        title('Grid','FontSize',18)
+        title(['Grid at time ', num2str(time,'%8.3f')],'FontSize',18)
         if watchit
             pause
         end
@@ -162,6 +163,8 @@ end
 hold off
 
 curstr=strcat('plots/',filebase,'_grid_',num2str(iter),'.fig');
-saveas(gcf,curstr)
+if saveit==1
+    saveas(gcf,curstr)
+end
 %close all
 

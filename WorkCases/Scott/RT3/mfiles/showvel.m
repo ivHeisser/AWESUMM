@@ -1,8 +1,7 @@
-function showvel(filebase,iter,xoffset,yshift,numlines,xpts,ypts,usej,jtouse,clo,chi,opfigs,spm)
+function showvel(filebase,iter,xoffset,yshift,maxrat,numlines,xpts,ypts,usej,jtouse,clo,chi,opfigs,saveit,spm)
 close all
 file=strcat(filebase,'.')
 %spm='s'
-maxrat=3;
 
 local_dir = pwd
 if isunix
@@ -18,6 +17,8 @@ path(path,[POSTPROCESS_DIR pl 'sliceomatic'])
 clear pl
 cd(local_dir)
 cd('..')
+
+%maxrat=10;
 
 eps=0.0;
 plot_type = 'surf';
@@ -118,7 +119,7 @@ if numlines > 1
         plot(x,KE(yind,:,1),'Color',rgbarray(j,:),'LineWidth',szs(j))
         tempstr=strcat('y=',num2str(centerline))
         forleg(1:length(tempstr),j)=tempstr;
-        title(strcat('KE',' profile'),'FontSize',18)
+        title(['KE profile at time ', num2str(time,'%8.3f')],'FontSize',18)
         hold on
     end
     set(gca,'xlim',[min(x(:))+xoffset max(x(:))-xoffset])
@@ -129,7 +130,9 @@ if numlines > 1
     set(gca,'FontSize',16)
     hold off
     curstr=strcat('plots/',filebase,'_ylines_KE_',num2str(iter),'.fig')
-    saveas(gcf,curstr)
+    if saveit==1
+        saveas(gcf,curstr)
+    end
 end
 
 Lx=max(x)-min(x);
@@ -145,7 +148,7 @@ if numlines > 1
         plot(y,KE(:,xind,1),'Color',rgbarray(j,:),'LineWidth',szs(j))
         tempstr=strcat('x=',num2str(centerline))
         forleg(1:length(tempstr),j)=tempstr;
-        title(strcat('KE',' profile'),'FontSize',18)
+        title(['KE profile at time ', num2str(time,'%8.3f')],'FontSize',18)
         hold on
     end
     set(gca,'xlim',[min(y(:)) max(y(:))])
@@ -156,7 +159,9 @@ if numlines > 1
     set(gca,'FontSize',16)
     hold off
     curstr=strcat('plots/',filebase,'_xlines_KE_',num2str(iter),'.fig')
-    saveas(gcf,curstr)
+    if saveit==1
+        saveas(gcf,curstr)
+    end
 end
 
 if usej==0
@@ -250,10 +255,10 @@ for zslice = 1:nz
     colorbar('vert','FontSize',16)
     zlabel('solution')
     if( nz ~= 1 )
-        title(['Solution, zSlice =' , num2str(zslice) ])
+        title(['Solution, zSlice =' , num2str(zslice),' at time ', num2str(time,'%8.3f')],'FontSize',18)
         fprintf('zSlice = %d (hit <CR> for next active Zslice )\n', zslice );
     else
-        title('KE','FontSize',18)
+        title(['KE at time ', num2str(time,'%8.3f')],'FontSize',18)
     end
     set(gca,'clim',[zmin,zmax])
     if( nz ~= 1 )
@@ -262,7 +267,9 @@ for zslice = 1:nz
 end
 
 curstr=strcat('plots/',filebase,'_KE_',num2str(iter),'.fig')
-saveas(gcf,curstr)
+if saveit==1
+    saveas(gcf,curstr)
+end
 %close all
 if usej==0
     xstp=max(floor((length(x)-1)/xpts),1);
@@ -321,6 +328,10 @@ if( zmin == zmax )
     zmax= zmax;
 end
 
+    if (opfigs==1)
+        figure
+    end
+
 for zslice = 1:nz
     set(cla,'nextplot','replace')
     clf;
@@ -341,10 +352,10 @@ for zslice = 1:nz
     set(gca,'FontSize',16)
     zlabel('solution')
     if( nz ~= 1 )
-        title(['Solution, zSlice =' , num2str(zslice) ])
+        title(['Velocity, zSlice =' , num2str(zslice) ,' at time ', num2str(time,'%8.3f')],'FontSize',18)
         fprintf('zSlice = %d (hit <CR> for next active Zslice )\n', zslice );
     else
-        title('Velocity','FontSize',18)
+        title(['Velocity at time ', num2str(time,'%8.3f')],'FontSize',18)
     end
     set(gca,'clim',[zmin,zmax])
     if( nz ~= 1 )
@@ -353,7 +364,9 @@ for zslice = 1:nz
 end
 
 curstr=strcat('plots/',filebase,'_vel_',num2str(iter),'.fig')
-saveas(gcf,curstr)
+if saveit==1
+    saveas(gcf,curstr)
+end
 
 
 minsol=min(min(u))

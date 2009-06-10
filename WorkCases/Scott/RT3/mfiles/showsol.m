@@ -1,10 +1,13 @@
-function [minval,maxval] = showsol(myplot_comp,filebase,iter,xoffset,yshift,myAt,mydelp,Fr,T0,numlines,clo,chi,opfigs,spm)
+function [minval,maxval] = showsol(myplot_comp,filebase,iter,xoffset,yshift,maxrat,myAt,mydelp,Fr,T0,numlines,clo,chi,opfigs,saveit,intitle,spm)
 
 close all
 close all hidden
 
 myAt=myAt/(1.0-2.0*mydelp);
 file=strcat(filebase,'.')
+if intitle == 0
+    intitle=myplot_comp;
+end
 
 %spm='s'
 justsave=0
@@ -24,6 +27,8 @@ clear pl
 cd(local_dir)
 cd('..')
 
+%maxrat=10;
+        
 eps=0.0;
 plot_type = 'surf';
 j_range=[0 20];
@@ -85,6 +90,27 @@ elseif (strcmp(myplot_comp , 'rhoe'))
 elseif (strcmp(myplot_comp , 'rhoY'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],station_num,spm);
+elseif (strcmp(myplot_comp , 'MagVort'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'MagVort',[j_min,j_max],station_num,spm);
+elseif (strcmp(myplot_comp , 'ComVort'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'ComVort',[j_min,j_max],station_num,spm);
+elseif (strcmp(myplot_comp , 'ComVort_1'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'ComVort_1',[j_min,j_max],station_num,spm);
+elseif (strcmp(myplot_comp , 'ComVort_2'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'ComVort_2',[j_min,j_max],station_num,spm);
+elseif (strcmp(myplot_comp , 'ComVort_3'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'ComVort_3',[j_min,j_max],station_num,spm);
+elseif (strcmp(myplot_comp , 'MagVel'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'MagVel',[j_min,j_max],station_num,spm);
+elseif (strcmp(myplot_comp , 'NormS'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'NormS',[j_min,j_max],station_num,spm);
 elseif (strcmp(myplot_comp , 'P'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
@@ -101,12 +127,13 @@ elseif (strcmp(myplot_comp , 'dP'))
         =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
      u_var=u_var-T0;
 elseif (strcmp(myplot_comp , 'delrho'))
-    [u_var,x1,y1,z1,nx,ny,nz,dim,time] ...
-        =  inter3d(file,eps,bounds,'Density',[j_min,j_max],station_num,spm);
-    len1=size(x1);
     [u_var2,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Density',[j_min,j_max],0,spm);
     len2=size(x);
+    [u_var,x1,y1,z1,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Density',[j_min,j_max],station_num,spm);
+    len1=size(x1);
+
     stp1=1;
     stp2=1;
     if len1>len2
@@ -119,12 +146,12 @@ elseif (strcmp(myplot_comp , 'delrho'))
     end
     u_var=u_var(1:stp1:end,1:stp1:end)-u_var2(1:stp2:end,1:stp2:end);
 elseif (strcmp(myplot_comp , 'delP'))
-    [u_var,x1,y1,z1,nx,ny,nz,dim,time] ...
-        =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
-    len1=size(x1);
     [u_var2,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],0,spm);
     len2=size(x);
+        [u_var,x1,y1,z1,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
+    len1=size(x1);
     stp1=1;
     stp2=1;
     if len1>len2
@@ -144,7 +171,21 @@ elseif (strcmp(myplot_comp , 'dT'))
     [u_var3,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],station_num,spm);
     u_var=u_var./(u_var2/(1.0-myAt)-u_var3*(2.0*myAt/(1.0-myAt^2)))-T0;
+elseif (strcmp(myplot_comp , 'dPdx'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'dPdx',[j_min,j_max],station_num,spm);
 elseif (strcmp(myplot_comp , 'buoy'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Buoy',[j_min,j_max],station_num,spm);
+elseif (strcmp(myplot_comp , 'bdcod'))
+    [du_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'dPdx',[j_min,j_max],station_num,spm);
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Density',[j_min,j_max],station_num,spm);
+    u_var=-(du_var+u_var/Fr^2);
+    Fr^2
+    pause
+elseif (strcmp(myplot_comp , 'bdmat'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
     du_var=u_var;
@@ -247,12 +288,14 @@ if abs(numlines)>1
     if clo<chi
         set(gca,'ylim',[clo chi])
     end
-    title(strcat(myplot_comp,' profile'),'FontSize',18)
+    title([intitle,' profile at time ', num2str(time,'%8.3f')],'FontSize',18)
     legend(forleg','Location','BestOutside')
     set(gca,'FontSize',16)
     hold off
     curstr=strcat('plots/',filebase,'_ylines_',myplot_comp,'_',num2str(iter),'.fig');
-    saveas(gcf,curstr)
+    if saveit==1
+        saveas(gcf,curstr)
+    end
 end
 
 Lx=max(x)-min(x);
@@ -274,12 +317,14 @@ if abs(numlines) > 1
     if clo<chi
         set(gca,'ylim',[clo chi])
     end
-    title(strcat(myplot_comp,' profile'),'FontSize',18)
+    title([intitle,' profile at time ',num2str(time,'%8.3f')],'FontSize',18)
     legend(forleg2','Location','BestOutside')
     set(gca,'FontSize',16)
     hold off
     curstr=strcat('plots/',filebase,'_xlines_',myplot_comp,'_',num2str(iter),'.fig');
-    saveas(gcf,curstr)
+    if saveit==1
+        saveas(gcf,curstr)
+    end
 end
 
 if numlines>-1
@@ -353,7 +398,6 @@ if numlines>-1
         caxis([zmin zmax]);
         set(gcf,'renderer','zbuffer');
         set(gca,'xlim',[ymin,ymax],'ylim',[xmin,xmax],'zlim',[zmin,zmax]);
-        maxrat=3;
         minlen=min(min((xmax-xmin),(ymax-ymin)),(zmax-zmin));
         if dim==2
             minlen=min((xmax-xmin),(ymax-ymin));
@@ -369,14 +413,14 @@ if numlines>-1
             title(['Solution, zSlice =' , num2str(zslice) ])
             fprintf('zSlice = %d (hit <CR> for next active Zslice )\n', zslice );
         else
-            title(myplot_comp,'FontSize',18)
+            title([intitle,' at time ', num2str(time,'%8.3f')],'FontSize',18)
         end
         set(gca,'clim',[zmin,zmax])
         if( nz ~= 1 )
             pause;
         end
     end
-    title(myplot_comp,'FontSize',18)
+    title([intitle,' at time ', num2str(time,'%8.3f')],'FontSize',18)
     
     hold off
     
@@ -384,7 +428,9 @@ if numlines>-1
         caxis([clo chi])
     end
     curstr=strcat('plots/',filebase,'_',myplot_comp,'_',num2str(iter),'.fig');
-    saveas(gcf,curstr)
+    if saveit==1
+        saveas(gcf,curstr)
+    end
     if justsave == 1
         close all
         close all hidden

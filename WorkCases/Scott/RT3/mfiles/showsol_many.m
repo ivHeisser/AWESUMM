@@ -1,18 +1,20 @@
-starti=0
-deli=10
-endi=3944
+starti=1315
+deli=5
+endi=1405
 
 plotcomp='rho'
-filebase='IC_ppert3'
+filebase='rtbig'
 cfilebase=filebase%'lodi'%
 offset=0.0
-yshift=0.5;
+yshift=0.0;
+maxrat=3;
 At=0.5
 delp=0.01
 Fr=3.0
 numlines=0;
 T0=1.0
 spm='s';
+usetitle=0
 
 cautomatic=1
 cloperc=0.0
@@ -28,7 +30,7 @@ trumaxval=-0.08;%-1.0e-03;%0.7;
 
 if cautomatic == 1
 for i=cstarti:cdeli:cendi
-  [minval,maxval] = showsol(plotcomp,cfilebase,i,offset,yshift,At,delp,Fr,T0,numlines,1,0,0,spm);
+  [minval,maxval] = showsol(plotcomp,cfilebase,i,offset,yshift,maxrat,At,delp,Fr,T0,numlines,1,0,0,1,usetitle,spm);
   close all
   close all hidden
   if i==cstarti
@@ -50,7 +52,7 @@ trumaxval=cmean+mxabstru;
 end
 
 for i=starti:deli:endi
-  [minval,maxval] = showsol(plotcomp,filebase,i,offset,yshift,At,delp,Fr,T0,numlines,truminval,trumaxval,0,spm);
+  [minval,maxval] = showsol(plotcomp,filebase,i,offset,yshift,maxrat,At,delp,Fr,T0,numlines,truminval,trumaxval,0,1,usetitle,spm);
   close all
   close all hidden
   if i==starti
