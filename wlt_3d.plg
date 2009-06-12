@@ -1,0 +1,96 @@
+<html>
+<body>
+<pre>
+<h1>Build Log</h1>
+<h3>
+--------------------Configuration: wlt_3d - Win32 Debug--------------------
+</h3>
+<h3>Command Lines</h3>
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP321.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\WorkCases\Oleg\ocean_nh\ocean_nh.f90"
+]
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP322.tmp" with contents
+[
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\default_util.f90"
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\time_int_cn.f90"
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\time_int_krylov_3d.f90"
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wlt_3d_main.f90"
+]
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP323.tmp" with contents
+[
+kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib netcdf.lib /nologo /stack:0x3b9aca00 /subsystem:console /incremental:yes /pdb:"Debug/wlt_3d.pdb" /debug /machine:I386 /out:"Debug/wlt_3d.exe" 
+.\Debug\additional_nodes.obj
+.\Debug\ch_resolution_fs.obj
+.\Debug\d1mach.obj
+.\Debug\debug_vars.obj
+.\Debug\default_util.obj
+.\Debug\derf.obj
+.\Debug\derfc.obj
+.\Debug\dgamma.obj
+.\Debug\dgeev.obj
+.\Debug\dgels.obj
+.\Debug\dqag.obj
+.\Debug\dqage.obj
+.\Debug\dtrsm.obj
+.\Debug\elliptic_solve_3d.obj
+.\Debug\elliptic_solve_3d_vars.obj
+.\Debug\fft.obj
+.\Debug\fft.interface.temperton.obj
+.\Debug\fft_util.obj
+.\Debug\fftpacktvms.obj
+.\Debug\gaussq.obj
+.\Debug\geometric_domain_decomposition.obj
+.\Debug\hyperbolic.obj
+.\Debug\input_files_reader.obj
+.\Debug\io.obj
+.\Debug\io_3d.obj
+.\Debug\io_3d_vars.obj
+.\Debug\math.obj
+.\Debug\needblas.obj
+.\Debug\ocean_nh.obj
+.\Debug\ocean_nh.PARAMS.obj
+.\Debug\parallel.obj
+.\Debug\r1mach.obj
+.\Debug\read_data_wray.obj
+.\Debug\read_init.obj
+.\Debug\read_netcdf.obj
+.\Debug\sgs_incompressible.obj
+.\Debug\shared_modules.obj
+.\Debug\spectra.obj
+.\Debug\time_int_cn.obj
+.\Debug\time_int_krylov_3d.obj
+.\Debug\util_3d.obj
+.\Debug\vector_util.obj
+.\Debug\wavelet_3d.obj
+.\Debug\wavelet_3d_vars.obj
+.\Debug\wavelet_3d_wrk.obj
+.\Debug\wavelet_3d_wrk_vars.obj
+.\Debug\wavelet_filters.obj
+.\Debug\wavelet_filters_vars.obj
+.\Debug\wlt_3d_main.obj
+.\Debug\wlt_3d_main_vars.obj
+.\Debug\zgetrf.obj
+.\Debug\zgetri.obj
+.\netcdf.lib
+]
+Creating command line "link.exe @C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP323.tmp"
+<h3>Output Window</h3>
+Compiling Fortran...
+ocean_nh.i90
+Compiling Fortran...
+default_util.i90
+time_int_cn.i90
+time_int_krylov_3d.i90
+wlt_3d_main.i90
+Linking...
+
+
+
+<h3>Results</h3>
+wlt_3d.exe - 0 error(s), 0 warning(s)
+</pre>
+</body>
+</html>
