@@ -445,10 +445,11 @@ void Forest::update_proc_info (const int*const new_procs) {
 	path_cindex [main_index]   = 0;
 	
       } else {
-	if (node->id & (significant_id | adjacent_id) ) {
-	  if (node->get_tlp()) (node->get_tlp())->tlp_node_exclude (node); // exclude
+	{
+	  Type_level *the_list = node->get_tlp();
+	  if (the_list) the_list->tlp_node_exclude (node);                 // exclude
 	  update_type_level ( node, old_proc, new_procs[si] );             // update proc
-	  f_sig.tlp_node_include_f (node);                                 // include
+	  if (the_list) the_list->tlp_node_include_f (node);               // include
 	}
 	
 	main_index --;

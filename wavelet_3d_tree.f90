@@ -2538,6 +2538,7 @@ CONTAINS
                nodebuffer_recv, valuebuffer_recv, num_recv)
           ! write the obtained values
 !!$       PRINT *, 'proc',par_rank,'num_recv=',num_recv
+!!$          ierr = 0
           DO i = 1, num_recv
              ixyz(1:dim) = INT(MOD(nodebuffer_recv(i)-1,i_p(1:dim))/i_p(0:dim-1))
              CALL DB_test_node ( ixyz, j_mx, c_pointer )
@@ -2546,10 +2547,17 @@ CONTAINS
 !!$             PRINT *, 'adding',ixyz
                 dA(ii) = dA(ii) + valuebuffer_recv(i)
              ELSE
-                PRINT *, 'proc=',par_rank,': node',ixyz, 'does not exist'
+                PRINT *, 'proc=',par_rank,': node',ixyz, 'does not exist', c_pointer
+                CALL DB_get_proc_by_coordinates (ixyz, j_mx, ierr)
+                PRINT *, 'get_proc_by_coordinates = ', ierr
+!!$                ierr = 1
                 CALL parallel_finalize; STOP 1
              END IF
           END DO
+!!$          IF (ierr.NE.0) THEN
+!!$             CALL parallel_finalize; STOP 1
+!!$          END IF
+
           ! clean the buffers
           IF (num_recv.NE.0) DEALLOCATE( nodebuffer_recv, valuebuffer_recv)
           DEALLOCATE( nodebuffer, valuebuffer)
