@@ -2420,6 +2420,13 @@ CONTAINS
     LOGICAL, INTENT(IN), OPTIONAL :: VERB, FIRSTCALL
     INTEGER, INTENT(IN), OPTIONAL :: TASK
   END SUBROUTINE parallel_domain_decompose
+
+!--------------------------------------------------------
+  SUBROUTINE pretty_print_array (arr,len,str,verb)
+    INTEGER, INTENT(IN) :: len, arr(len)
+    LOGICAL, INTENT(IN) :: verb
+    CHARACTER (LEN=*),INTENT(IN) :: str
+  END SUBROUTINE pretty_print_array
   !--------------------------------------------------------
   SUBROUTINE parallel_finalize
     IF (ALLOCATED(par_proc_tree)) DEALLOCATE( par_proc_tree )
