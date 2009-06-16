@@ -1601,7 +1601,7 @@ CONTAINS
          index_to_recv(:)                            ! (1D coord,ID) of the nodes to be received
     REAL(pr), ALLOCATABLE :: value_to_send(:,:), &   ! real values of the nodes to be sent to others
          value_to_recv(:,:)                          ! real values of the nodes to be received
-#define COMMDEBUG_migrate
+!#define COMMDEBUG_migrate
 #ifdef COMMDEBUG_migrate
     INTEGER, PARAMETER :: DU = 555
 #endif

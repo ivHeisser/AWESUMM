@@ -809,6 +809,7 @@ CONTAINS
     
     
 #ifdef MULTIPROC
+    CALL timer_start(6)
     !***********************************************************
     !* Repartition the domain
     !***********************************************************
@@ -829,7 +830,10 @@ CONTAINS
     !
     ! Forth, delete nodes marked as from other processors from link lists and db
     ! (to clean the trees passed to other processors)
-    CALL DB_clean_other_proc_nodes
+    !CALL DB_clean_other_proc_nodes
+    !  It might unnecessary clean some of the adjacent nodes laying close to
+    !  the current processor domain.
+    CALL timer_stop(6)
 #endif
 
     

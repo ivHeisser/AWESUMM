@@ -2,7 +2,13 @@
 ! Variables that control debugging and timing
 !
 MODULE debug_vars
-
+  
+  !INTEGER, PUBLIC :: verb_level      ! Set screen printing level:
+  ! bit flag to print on the screen
+  !
+  !
+  !
+  !
   
   INTEGER, PUBLIC :: debug_level      ! Set debug level for print statements:
   ! it is integer in db_lines:
@@ -34,7 +40,7 @@ MODULE debug_vars
   !  define USE_DEBUG_TIMERS to use the following
   !  timer related subroutines of that module
 #ifdef USE_DEBUG_TIMERS
-  INTEGER, PUBLIC, PARAMETER :: NUMBER_OF_TIMERS = 2           ! number of timers to print in log file, .LE. MAX_NUMBER_OF_TIMERS
+  INTEGER, PUBLIC, PARAMETER :: NUMBER_OF_TIMERS = 8           ! number of timers to print in log file, .LE. MAX_NUMBER_OF_TIMERS
   INTEGER, PRIVATE, PARAMETER :: MAX_NUMBER_OF_TIMERS = 8      ! actual maximum number of timers (the size of INFO array)
   REAL(4), PRIVATE :: timer(2,MAX_NUMBER_OF_TIMERS)            ! array of timers (starttime:stoptime/sum,:)
   LOGICAL, PRIVATE :: timer_is_running(MAX_NUMBER_OF_TIMERS)   ! current timer status
@@ -63,7 +69,7 @@ CONTAINS
          '!            3 - set_weights                  / reset after IC ==>  set_weights, CUMULATIVE                          ', &
          '!            4 - time advancement (time_adv_cn or kry_time_step) for each time step                                  ', &
          '!            5 - calculate cfl for each time step                                                                    ', &
-         '!            6 - scales                       / reset after IC ==>  scales, CUMULATIVE                               ', &
+         '!            6 - parallel_migrate             / reset after IC ==>  parallel_migrate, CUMULATIVE                     ', &
          '!            7 - wlt transform in main for each time step                                                            ', &
          '!            8 - adapt_grid                   / reset after IC ==>  adapt_grid, CUMULATIVE                           '  &
          /)
