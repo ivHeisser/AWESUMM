@@ -679,7 +679,7 @@ CONTAINS
 !!$    END IF
     
     
-    CALL timer_start(8)
+    CALL timer_start(3)
     
     
     !***********************************************************
@@ -1118,7 +1118,7 @@ CONTAINS
 #endif
     
     
-    CALL timer_stop(8)
+    CALL timer_stop(3)
     
     
   END SUBROUTINE adapt_grid

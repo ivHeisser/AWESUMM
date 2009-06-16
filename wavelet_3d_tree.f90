@@ -683,7 +683,7 @@ CONTAINS
     
     
     
-    CALL timer_start(8)
+    CALL timer_start(3)
     IF ( BTEST(debug_level,1) ) PRINT *, 'adapt_grid:'
     
     
@@ -809,7 +809,7 @@ CONTAINS
     
     
 #ifdef MULTIPROC
-    CALL timer_start(6)
+    CALL timer_start(5)
     !***********************************************************
     !* Repartition the domain
     !***********************************************************
@@ -833,7 +833,18 @@ CONTAINS
     !CALL DB_clean_other_proc_nodes
     !  It might unnecessary clean some of the adjacent nodes laying close to
     !  the current processor domain.
-    CALL timer_stop(6)
+    ! ! --------------------------------------
+    ! ! WARNING
+    ! ! Alternatively, keeping cleaning the others we may need to re-mark adjacent
+    ! ! from the other processors:
+    CALL DB_clean_other_proc_nodes
+    
+    CALL adjacent_wlt_DB (ij_adj, adj_type, par_rank, par_rank)
+    CALL add_nodes_DB (j_lev)
+    IF(BNDzone) CALL bnd_zone_DB (j_lev)
+    CALL zone_wlt_DB (j_lev,j_zn)
+    ! ! --------------------------------------
+    CALL timer_stop(5)
 #endif
 
     
@@ -1191,7 +1202,7 @@ CONTAINS
 #endif
     
     
-    CALL timer_stop(8)
+    CALL timer_stop(3)
     
     
   END SUBROUTINE adapt_grid
