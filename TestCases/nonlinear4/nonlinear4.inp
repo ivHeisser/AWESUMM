@@ -143,5 +143,5 @@ mgmax      = 25         # maximum multigrid iteration
 debug_level = 0
 check_residue = F
 problem = 1
-#SOLVER = 'FAS' # 'LINSOLVE' # 'JFNK' # 'NJACOBI' #  'DEV' #'KRYLOV' #
-SOLVER = 'JFNK' # 'LINSOLVE' # 'JFNK' # 'NJACOBI' #  'DEV' #'KRYLOV' #
+SOLVER = 'FAS' # 'LINSOLVE' # 'JFNK' # 'NJACOBI' #  'DEV' #'KRYLOV' #
+#SOLVER = 'JFNK' # 'LINSOLVE' # 'JFNK' # 'NJACOBI' #  'DEV' #'KRYLOV' #

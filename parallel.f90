@@ -55,8 +55,8 @@ MODULE parallel
        n_transfer_send, &           ! number of sig/adj nodes to be sent to others by the current processor
        n_transfer_recv              ! number of sig/adj nodes to be received by the current processor
   
-  PRIVATE :: &
-       pretty_print_array                          ! pretty print array
+!!$  PRIVATE :: &
+!!$       pretty_print_array                          ! pretty print array
 
 
   !=========================!
@@ -101,8 +101,8 @@ MODULE parallel
        parallel_subdivide_bin,                &
        parallel_read_IC,                      &
        sync_arr_per_tree,                     & ! Synchronize (small) array accross the processors
-       parallel_domain_imbalanced               ! report if domain is imbalanced (according to domain_imbalance_tol)
-
+       parallel_domain_imbalanced             &  ! report if domain is imbalanced (according to domain_imbalance_tol)
+       pretty_print_array                          ! pretty print array
 #else
   !=======================!
   ! SERIAL MODE VARIABLES !
