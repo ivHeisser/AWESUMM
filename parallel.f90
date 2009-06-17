@@ -101,8 +101,8 @@ MODULE parallel
        parallel_subdivide_bin,                &
        parallel_read_IC,                      &
        sync_arr_per_tree,                     & ! Synchronize (small) array accross the processors
-       parallel_domain_imbalanced             &  ! report if domain is imbalanced (according to domain_imbalance_tol)
-       pretty_print_array                          ! pretty print array
+       parallel_domain_imbalanced               ! report if domain is imbalanced (according to domain_imbalance_tol)
+
 #else
   !=======================!
   ! SERIAL MODE VARIABLES !
