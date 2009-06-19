@@ -179,7 +179,6 @@ CONTAINS
   SUBROUTINE parallel_comm_mlfc (do_ghosts, n_var_comm)
     USE precision
     USE wlt_vars       ! dim, j_lev, j_mx, nxyz
-    USE debug_vars     ! timers
     INTEGER, INTENT(IN) :: n_var_comm ! maximum number of variables to transmit
     LOGICAL, INTENT(IN) :: do_ghosts
     INTEGER :: ierror, proc, i, k, kk, &                            ! counters
@@ -202,7 +201,6 @@ CONTAINS
     ! WARNING: could be written more efficiently
     !---------
 
-    CALL timer_start(6)
 
     ! Each processor has to inform all the others how many nodes it wants from them
     pbr = j_mx
@@ -359,9 +357,7 @@ CONTAINS
 #endif
     
 
-    CALL timer_stop(6)
 
-    
   END SUBROUTINE parallel_comm_mlfc
   
 
@@ -374,7 +370,6 @@ CONTAINS
   SUBROUTINE parallel_comm_rkl( var_to_recv, var_size, j_in )
     USE precision
     USE wlt_vars       ! dim, j_lev, j_mx, nxyz
-    USE debug_vars     ! timers
     INTEGER, INTENT(IN) :: j_in                        ! request nodes un to that level
     INTEGER, INTENT(IN) :: var_size                    !
     LOGICAL, INTENT(IN) :: var_to_recv(1:var_size)     ! which variables to request
@@ -394,9 +389,6 @@ CONTAINS
     WRITE (DU,*) 'proc = ', par_rank, ', j_in = ', j_in
 #endif
     
-    
-    CALL timer_start(6)
-
     ! numbers of nodes to request from other processors have been set in
     ! make_lists_for_communications as procbuffer_to_send/recv(lev,proc)
     ! and 1D index of that nodes have been stored in nodebuffer_to_send/recv(:)
@@ -496,10 +488,6 @@ CONTAINS
     CLOSE(DU)
 #endif
     !PAUSE 'in parallel_comm_rkl'
-
-
-    CALL timer_stop(6)
-
 
   END SUBROUTINE parallel_comm_rkl
   
@@ -686,7 +674,6 @@ CONTAINS
   SUBROUTINE parallel_comm_adj (nodebuffer, procbuffer, num, &
        nodebuffer_recv, num_recv)
     USE precision
-    USE debug_vars     ! timers
     INTEGER, INTENT(IN) :: num, nodebuffer(num), procbuffer(0:par_size-1)
     INTEGER, INTENT(OUT) :: num_recv
     INTEGER, POINTER :: nodebuffer_recv(:)
@@ -697,10 +684,6 @@ CONTAINS
     PRINT *,'parallel_comm_adj()'
 #endif
     
-
-    CALL timer_start(6)
-
-
     ! Each processor informs the others how many nodes it wants to send them
     CALL MPI_ALLTOALL( procbuffer, 1, MPI_INTEGER, buff, 1, MPI_INTEGER, &
          MPI_COMM_WORLD, ierror )
@@ -737,10 +720,6 @@ CONTAINS
     CLOSE (DU)
 #endif
 
-
-    CALL timer_stop(6)
-    
-
   END SUBROUTINE parallel_comm_adj
   !
   !-----------------------------------------------------------
@@ -750,7 +729,6 @@ CONTAINS
   SUBROUTINE parallel_comm_wgh (nodebuffer, valuebuffer, procbuffer, num, &
        nodebuffer_recv, valuebuffer_recv, num_recv)
     USE precision
-    USE debug_vars     ! timers
     INTEGER, INTENT(IN) :: num, nodebuffer(num), procbuffer(0:par_size-1)
     REAL(pr), INTENT(IN) :: valuebuffer(num)
     INTEGER, INTENT(OUT) :: num_recv
@@ -763,10 +741,6 @@ CONTAINS
     PRINT *, 'parallel_comm_wgh()'
 #endif
     
-
-    CALL timer_start(6)
-
-
     ! Each processor informs the others how many trees it wants to send them
     CALL MPI_ALLTOALL( procbuffer, 1, MPI_INTEGER, buff, 1, MPI_INTEGER, &
          MPI_COMM_WORLD, ierror )
@@ -811,10 +785,6 @@ CONTAINS
     CLOSE (DU)
 #endif
 
-
-    CALL timer_stop(6)
-    
-
   END SUBROUTINE parallel_comm_wgh
   !
   !-----------------------------------------------------------
@@ -824,7 +794,6 @@ CONTAINS
   SUBROUTINE parallel_comm_bnd ( add_index, add_u, add_size, tree_to_recv, tr_size, buff, n_var )
     USE precision
     USE wlt_vars       ! dim, j_lev, j_mx, nxyz
-    USE debug_vars     ! timers
     INTEGER, POINTER :: add_index(:)  ! 1D coord of boundary nodes from other processors
     REAL(pr), POINTER :: add_u(:,:)   ! u value of the nodes (1:n_var,iwlt)
     INTEGER, INTENT(OUT) :: add_size  ! total number of the nodes
@@ -842,10 +811,6 @@ CONTAINS
     PRINT *, 'parallel_comm_bnd()'
 #endif
     
-
-    CALL timer_start(6)
-
-
     ! Each processor informs the others how many trees it wants from them
     CALL MPI_ALLTOALL( buff, 1, MPI_INTEGER, buff1, 1, MPI_INTEGER, &
          MPI_COMM_WORLD, ierror )
@@ -982,10 +947,6 @@ CONTAINS
     DEALLOCATE (send_buff, recv_buff, num_nodes, index_to_send, value_to_send)
     ! add_index() and add_u() have to remain allocated after that subroutine
     
-
-    CALL timer_stop(6)
-
-
   END SUBROUTINE parallel_comm_bnd
   
   !
@@ -995,7 +956,6 @@ CONTAINS
   SUBROUTINE parallel_comm (index_to_recv, value_to_recv, ivalue_to_recv, var_to_recv, size_node, size_var, n_var, mode)
     USE precision
     USE wlt_vars       ! dim, j_lev, j_mx, nxyz
-    USE debug_vars     ! timers
     INTEGER, INTENT(IN) :: mode                   ! transfer: 0-real, 1-IDs
     INTEGER, INTENT(IN) :: size_node, size_var, & ! array sizes
          n_var                                    ! total number of variables (global n_var)
@@ -1018,11 +978,6 @@ CONTAINS
     PRINT *, 'parallel_comm()'
 #endif
     
-
-    CALL timer_start(6)
-
-
-
     ! Each processor has to inform all the others how many nodes it wants from them
     ! The numbers of nodes to receive are procbuffer(0:par_size-1)
     ! The numbers of nodes to send are pbs(0:par_size-1)
@@ -1156,10 +1111,6 @@ CONTAINS
        DEALLOCATE( ivalue_to_send )
     END IF
     
-
-    CALL timer_stop(6)
-
-
   END SUBROUTINE parallel_comm
 
   !-----------------------------------------------------------
@@ -1650,7 +1601,7 @@ CONTAINS
          index_to_recv(:)                            ! (1D coord,ID) of the nodes to be received
     REAL(pr), ALLOCATABLE :: value_to_send(:,:), &   ! real values of the nodes to be sent to others
          value_to_recv(:,:)                          ! real values of the nodes to be received
-!#define COMMDEBUG_migrate
+#define COMMDEBUG_migrate
 #ifdef COMMDEBUG_migrate
     INTEGER, PARAMETER :: DU = 555
 #endif
@@ -2469,13 +2420,6 @@ CONTAINS
     LOGICAL, INTENT(IN), OPTIONAL :: VERB, FIRSTCALL
     INTEGER, INTENT(IN), OPTIONAL :: TASK
   END SUBROUTINE parallel_domain_decompose
-
-!--------------------------------------------------------
-  SUBROUTINE pretty_print_array (arr,len,str,verb)
-    INTEGER, INTENT(IN) :: len, arr(len)
-    LOGICAL, INTENT(IN) :: verb
-    CHARACTER (LEN=*),INTENT(IN) :: str
-  END SUBROUTINE pretty_print_array
   !--------------------------------------------------------
   SUBROUTINE parallel_finalize
     IF (ALLOCATED(par_proc_tree)) DEALLOCATE( par_proc_tree )
