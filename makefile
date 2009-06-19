@@ -225,7 +225,6 @@ OBJ     =       ${SHARED_OBJ} \
 		$(DOMAIN_DECOMPOSITION) parallel.o \
 		$(DATA_STRUCT_SPECIFIC_WLT) $(CC_ZOLTAN) \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
-		nonlinear_solver.o\
 		sgs_incompressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
 		$(CASE).o \
 		io.cc.o io_3d.o \
