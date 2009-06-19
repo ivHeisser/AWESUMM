@@ -969,7 +969,7 @@ PROGRAM wavelet_transform
 
      
      !--Calculate cfl
-     CALL timer_reset(5); CALL timer_start(5)
+     CALL timer_reset(8); CALL timer_start(8)
      CALL cal_cfl (u(:,1:n_integrated), cfl)
      IF (par_rank.EQ.0) PRINT *,'CFL = ', cfl
      
@@ -990,7 +990,7 @@ PROGRAM wavelet_transform
         IF (par_rank.EQ.0) PRINT *, 'dt is increased toward original: dt=',dt
         IF( dt == dt_original) dt_changed = .FALSE.
      END IF
-     CALL timer_stop(5)
+     CALL timer_stop(8)
      
      
      !

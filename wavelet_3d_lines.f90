@@ -2968,7 +2968,7 @@ SUBROUTINE adapt_grid( flag , leps , j_lev_old, j_out, j_mn, j_mx, nxyz_out, ij_
 !!!!!!!!!
         
         
-        CALL timer_start(8)
+        CALL timer_start(3)
         
         
   IF( flag_timing ) THEN
@@ -3190,7 +3190,7 @@ SUBROUTINE adapt_grid( flag , leps , j_lev_old, j_out, j_mn, j_mx, nxyz_out, ij_
   END IF
   
   
-  CALL timer_stop(8)
+  CALL timer_stop(3)
   
   
 END SUBROUTINE adapt_grid

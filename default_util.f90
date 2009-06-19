@@ -24,7 +24,6 @@ CONTAINS
     USE util_vars
     USE pde
     USE user_case
-    USE debug_vars ! timers
     USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
@@ -41,7 +40,6 @@ CONTAINS
     LOGICAL :: use_default = .TRUE.
 
 
-    CALL timer_start(6)
     
 
     !
@@ -122,7 +120,6 @@ CONTAINS
     scl_global(1:n_var) = scl  !copies to global scl array (module PDE) that can be used from other subrouthines 
 
 
-    CALL timer_stop(6)
 
 
   END SUBROUTINE scales

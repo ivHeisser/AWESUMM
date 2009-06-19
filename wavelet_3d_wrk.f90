@@ -4445,7 +4445,7 @@ CONTAINS
     !***********************************************************
     
     
-    CALL timer_start(8)
+    CALL timer_start(3)
     
     
     IF ( BTEST(debug_level,2) ) THEN
@@ -4735,7 +4735,7 @@ CONTAINS
     nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
     
     
-    CALL timer_stop(8)
+    CALL timer_stop(3)
     
     
   END SUBROUTINE adapt_grid
