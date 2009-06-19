@@ -158,7 +158,7 @@ PROGRAM wavelet_transform
   IF(sgsmodel > 0) CALL SGS_read_input
   ! read inputs for hyperbolic module
   IF(hypermodel > 0) CALL hyper_read_input
-
+  call nonlinear_solver_input
 
   ! Finalize reading of inputs
   ! (clean reader, set assymetry, check some inputs)

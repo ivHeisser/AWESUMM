@@ -22,6 +22,8 @@
 ! There are some boundary condition issues, particularly with non-homogeneous case
 ! Neumann BC converges for some test cases.
 !
+!#define LINSOLVE_TEST
+!
 MODULE nonlinear
   USE debug_vars  
   USE wlt_trns_mod
@@ -57,6 +59,7 @@ MODULE nonlinear
   JACOBIAN,&
   FU,& ! F(u):= f-L(u)
 
+#ifdef LINSOLVE_TEST
   ! A copy of LINSOVE for test purposes
   LINSOLVE,&
   gmres,&
@@ -64,6 +67,7 @@ MODULE nonlinear
   correction_factor,&
   BiCGSTAB,&
   !
+#endif
   ! These line search algorithms worked with older version of the nonlinear solver.
   ! These routines may be used in the future, if necessary for convergence
   !
@@ -223,12 +227,13 @@ CONTAINS
        ! test the local Newton's method
        call Update(uio, fio, j_lev, nlocal, neq, 100, HIGH_ORDER, clip, Lulocal, Lulocal_diag,verb=1)
 
+#ifdef LINSOLVE_TEST
     case('LINSOLVE')
        ! This is how we can test Linsolve, but this is not well tested.
        ! I tested with some cases to justify if nonlinear_solver(....) 
        ! workes with linear problems.
        call LINSOLVE (uio, fio, tol1, nlocal, neq, clip, Lulocal, Lulocal_diag, SCL=scl_local)
-
+#endif
     end select
     call cpu_time(cpu1)
     if(par_rank==0)&
@@ -374,7 +379,7 @@ CONTAINS
     real(pr), dimension(nlocal,neq) :: res, v, rhs, ulocal
 
     if(jmax == jmin) then
-       CALL JFNK_SMOOTHER (uio, fio, jmax, nlocal, neq, 10, HIGH_ORDER, clip, Lulocal, Lulocal_diag,tol=maxval(tolh),VERB=0)
+       CALL JFNK_SMOOTHER (uio, fio, jmax, nlocal, neq, 10, HIGH_ORDER, clip, Lulocal, Lulocal_diag,tol=5.0e-9_pr,VERB=0)
     else
 
        if(presmooth>0) then
@@ -395,7 +400,7 @@ CONTAINS
        
        do ii=1,gama
           call FAS (v(1:m,1:neq), rhs(1:m,1:neq), tolh, j, jmin, m, neq, clip, Lulocal, Lulocal_diag,SCL,verb=0)
-          !CALL JFNK_SMOOTHER (v(1:m,1:neq), rhs(1:m,1:neq), j, m, neq, 2, HIGH_ORDER, clip, Lulocal, Lulocal_diag,tol=maxval(tolh),VERB=1)
+          !CALL JFNK_SMOOTHER (v(1:m,1:neq), rhs(1:m,1:neq), j, m, neq, 2, HIGH_ORDER, clip, Lulocal, Lulocal_diag,tol=1.0e-7_pr,VERB=1)
        end do
        
        !error = computed - restricted
@@ -624,9 +629,12 @@ CONTAINS
           shift=(ie-1)*nlocal
           ! ensure Dirichelet BC
           sk(shift+Nwlt_lev(jlev,0)+1:shift+Nwlt_lev(jlev,1)) = -psi(shift+Nwlt_lev(jlev,0)+1:shift+Nwlt_lev(jlev,1)) + b_loc(shift+Nwlt_lev(jlev,0)+1:shift+Nwlt_lev(jlev,1))
+          !print*, maxval(abs(sk(shift+Nwlt_lev(jlev,0)+1:shift+Nwlt_lev(jlev,1))))
           ! Work in progress
           ! Dirichlet BC must be ensured from the above krylov iteration.
           ! This loop must be commented out for Neumann BC
+          ! TODO - this must be a bug, may be in the case file.
+          !        the algorithm enusures BC without this loop
        end DO
 
        if(present(VERB) .and. VERB==10) then
@@ -666,7 +674,7 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal*neq) :: Jacobian
 
     REAL (pr), DIMENSION (nlocal*neq) :: v_local
-    real (pr), parameter  :: epsJ = 1.0e-8_pr
+    real (pr)                         :: epsJ != 1.0e-8_pr
     interface
        FUNCTION Lulocal (jlev, u_local, nlocal, neq, meth)
          USE precision
@@ -689,6 +697,15 @@ CONTAINS
     ! epsJ can be calculated dynamically e.g. Knoll and Keyes (JCP 193(2) 2004)
     ! epsJ is about sqrt(C*machine precision), where C is found from some measure of error.
     !
+    if(maxval(abs(uio))==0.0_pr) then
+       epsJ=1.0e-8_pr
+    else
+       epsJ=max(1.0e-11_pr,sum(1.0e-8_pr*abs(uio))/nlocal/dot_product(uio,uio))
+    end if
+
+!!$    print*, epsJ; pause
+    epsJ = 1.0e-8_pr ! use a default value
+
     Jacobian = - Lulocal (jlev, uio, nlocal, neq, meth)/epsJ
     v_local = uio + epsJ*vv
     Jacobian = Jacobian + Lulocal (jlev, v_local, nlocal, neq, meth)/epsJ
@@ -1346,6 +1363,7 @@ CONTAINS
     uio = uio + w * vio
   end subroutine LINE_SEARCH_CORRECTION
   !
+#ifdef LINSOLVE_TEST
   SUBROUTINE LINSOLVE (uio, fio, tol, nlocal, neq, clip, Lulocal, Lulocal_diag, SCL)
     !--Solves equation Lu(u) = f for u.
     USE util_vars       ! dA
@@ -2878,6 +2896,7 @@ CONTAINS
 
   END SUBROUTINE NGMRES
   !
+#endif ! LINSOLVE_TEST
   !
   !
   PURE FUNCTION i_clip (j) 

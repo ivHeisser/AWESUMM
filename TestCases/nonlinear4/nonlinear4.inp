@@ -45,7 +45,7 @@ J_MN = 1             	#  J_MN
 J_MX = 8             	#  J_MX
 J_FILT = 20            	#  J_FILT
 
-M_vector = 4,4,2	#  Mx, My, Mz 
+M_vector = 3,3,2	#  Mx, My, Mz 
 periodic = 0,0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
@@ -103,7 +103,7 @@ len_iter = 1             	#  len_iter
 
 W0 = 1.0000000e+00 	#  W0 underrelaxation factor for inner V-cycle
 W1 = 1.000000e+00 	#  W1 underrelaxation factor on the finest level
-W2 = 0.6666667e+00 	#  W2 underrelaxation factor for weighted Jacoby (inner points)
+W2 = 1.0000000e+00 	#  W2 underrelaxation factor for weighted Jacoby (inner points)
 W3 = 1.0000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary points)
 W_min = 1.00000e-02	#  W_min correcton factor 
 W_max = 1.00000e-00 	#  W_max correction factor 
@@ -119,7 +119,7 @@ diameter = 1.0		#  d diameter of cylinder as an obstacle
 k_star = 8.7400000e+00 	#  k_star
 m_star = 5.0000000e+00 	#  m_star
 b_star = 0.0000000e-03 	#  b_star
-tol1 = 1.0000000e-06 	#  tol1 used to set tolerence for non-solenoidal half-step
+tol1 = 1.0000000e-08 	#  tol1 used to set tolerence for non-solenoidal half-step
 tol2 = 1.0000000e-08 	#  tol2 used to set tolerence for solenoidal half-step
 tol3 = 1.0000000e-07     #  used to set tolerence for time step
 tol_gmres =  1.0e-07
@@ -133,8 +133,8 @@ Pressure_force = 0,0,0		#  Pressure forcing term in x-dr
 
 nfirst = 0
 nu_vector = 0.001,0.001,0.01,0.01 # nu_vector
-ReInv = 1.0000e-02, 1.000e-02, 1.0000e-00 # ReInv
-betta = 1.00000e01
+ReInv = 1.0000e-05, 1.000e-05, 1.0000e-00 # ReInv
+betta = 1.00000e02
 
 presmooth = 1           # pre-smoothing
 postsmooth = 1           # post-smoothing
@@ -143,5 +143,5 @@ mgmax      = 25         # maximum multigrid iteration
 debug_level = 0
 check_residue = F
 problem = 1
-SOLVER = 'FAS' # 'LINSOLVE' # 'JFNK' # 'NJACOBI' #  'DEV' #'KRYLOV' #
+#SOLVER = 'FAS' # 'LINSOLVE' # 'JFNK' # 'NJACOBI' #  'DEV' #'KRYLOV' #
 #SOLVER = 'JFNK' # 'LINSOLVE' # 'JFNK' # 'NJACOBI' #  'DEV' #'KRYLOV' #
