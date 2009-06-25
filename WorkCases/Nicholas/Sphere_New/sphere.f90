@@ -680,7 +680,7 @@ CONTAINS
        END DO
     END DO
 
-    !default  SGS BC, can be explicitely deifined below instead of calling default BCs
+    !default  SGS BC, can be explicitely defined below instead of calling default BCs
     IF(sgsmodel /= 0) CALL SGS_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
 
   END SUBROUTINE user_algebraic_BC_rhs
@@ -708,10 +708,8 @@ CONTAINS
     clip = MINVAL(prd(1:dim))
 
     scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
-    PRINT *, 'scl_p=',scl_p
-!    CALL WLinsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, Laplace_Wdiag, SCL=scl_p) !new with scaling 
+!    PRINT *, 'scl_p=',scl_p
     CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
-!    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)  !old without scaling
     u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth_backward)
     p = p + dp(:,1)/dt
 
@@ -1180,7 +1178,7 @@ CONTAINS
   FUNCTION user_Drhs_diag (meth)
     USE penalization
     USE parallel
-	USE elliptic_vars
+    USE elliptic_vars
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (n) :: user_Drhs_diag
