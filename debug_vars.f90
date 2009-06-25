@@ -3,10 +3,10 @@
 !
 MODULE debug_vars
   
-  !INTEGER, PUBLIC :: verb_level      ! Set screen printing level:
+  INTEGER, PUBLIC :: verb_level      ! Set screen printing level:
   ! bit flag to print on the screen
-  !
-  !
+  !  0 - nothing is printed except for errors, warnings, and .inp listing
+  !  1 - output from I/O related subroutines is printed
   !
   !
   

@@ -36,6 +36,7 @@ PROGRAM wavelet_transform
   USE user_case
   USE SGS_incompressible
   USE hyperbolic_solver
+  USE penalization
   !  USE wlt_trns_mod
 
   !  USE fft_module !testing only DG
@@ -98,7 +99,7 @@ PROGRAM wavelet_transform
   REAL (pr), DIMENSION (:), ALLOCATABLE :: force
   REAL  (pr) :: tmp1, tmp2  ! parallel debug info
 
-  INTEGER :: io_status, &             ! allocation status
+  INTEGER :: ierror, &                ! error/allocation status
        flag, &
        num1_tmp, &                    ! DEBUG number of adapt_grid calls
        nwlt_tmp                       ! counter
@@ -207,8 +208,8 @@ PROGRAM wavelet_transform
   ! IF scaleCoeff was not allocated and set in user_setup_pde we alocate it and set to 1.0_pr here
   !
   IF( .NOT. ALLOCATED(scaleCoeff) ) THEN
-     ALLOCATE ( scaleCoeff(1:n_var), STAT=io_status )
-     CALL test_alloc( io_status, 'scaleCoeff in main', n_var )
+     ALLOCATE ( scaleCoeff(1:n_var), STAT=ierror )
+     CALL test_alloc( ierror, 'scaleCoeff in main', n_var )
      scaleCoeff = 1.0_pr
   END IF
 
@@ -270,11 +271,12 @@ PROGRAM wavelet_transform
         WRITE (*,'("MAXVAL(ABS(u(:),",I2,"))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
      END DO
 
+     
+     !--Set up mask
      IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
-        !--Set up mask
         IF(ALLOCATED(penal)) DEALLOCATE (penal)
-        ALLOCATE ( penal(1:nwlt), STAT=io_status )
-        CALL test_alloc( io_status, 'penal in main', nwlt )
+        ALLOCATE ( penal(1:nwlt), STAT=ierror )
+        CALL test_alloc( ierror, 'penal in main', nwlt )
         penal = user_chi(nwlt,0.0_pr)
      END IF
 
@@ -335,8 +337,8 @@ PROGRAM wavelet_transform
         !NOTE: arrays allocation could be modified, once the stuctrue of the code reorganized such that
         !      there is no mutual use of hyperbolic and user_case modules
         IF(ALLOCATED(c_sound))DEALLOCATE(c_sound) 
-        ALLOCATE ( c_sound(1:nwlt), STAT=io_status )
-        CALL test_alloc( io_status, 'c_sound in main', nwlt )
+        ALLOCATE ( c_sound(1:nwlt), STAT=ierror )
+        CALL test_alloc( ierror, 'c_sound in main', nwlt )
         c_sound = user_sound_speed(u(1:nwlt,1:n_integrated),n_integrated,nwlt)
         CALL hyper_additional_vars(u,nwlt,c_sound,0)
      END IF
@@ -363,8 +365,8 @@ PROGRAM wavelet_transform
      IF ( TYPE_DB == DB_TYPE_WRK ) THEN
         IF( nwlt /= nwlt_old ) THEN
            IF( ASSOCIATED(u_old) ) DEALLOCATE (u_old)
-           ALLOCATE ( u_old(1:nwlt,1:n_var), STAT=io_status )
-           CALL test_alloc( io_status, 'u_old in main', nwlt*n_var )
+           ALLOCATE ( u_old(1:nwlt,1:n_var), STAT=ierror )
+           CALL test_alloc( ierror, 'u_old in main', nwlt*n_var )
            u_old = 0.0_pr
         END IF
         u_old = u
@@ -380,8 +382,10 @@ PROGRAM wavelet_transform
      !
      j_lev_old = j_lev
      j_mn = j_mn_init
+!!$     CALL save_solution(nwlt, n_var, scl, 0)
      CALL adapt_grid( 1  ,eps , j_lev_old, j_lev_a, j_mn_init, j_mx, nxyz_a, ij_adj,&
           adj_type, scl ,new_grid)
+!!$     CALL save_solution(nwlt, n_var, scl, 1)
 
 
      IF (par_rank.EQ.0) PRINT *,'Field var stats, After grid adaptation. (Interpolation to new grid)'
@@ -397,6 +401,16 @@ PROGRAM wavelet_transform
      
      !--Set weights for area/volume associated with each wlt collocation point
      CALL set_weights()
+     
+
+     !--Set up mask
+     IF (imask_obstacle) THEN
+        IF(ALLOCATED(penal)) DEALLOCATE (penal)
+        ALLOCATE ( penal(1:nwlt), STAT=ierror )
+        CALL test_alloc( ierror, 'penal in main', nwlt )
+        penal = user_chi(nwlt,0.0_pr)
+     END IF
+     
 
      !
      !Check Exact Solution if it exists
@@ -412,15 +426,22 @@ PROGRAM wavelet_transform
         END IF
         CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,flag) .AND. n_var_interpolate(:,flag)) )
         !PRINT *, MAXVAL(u-u_ex), MINVAL(u-u_ex)
+
+!!$        u(:,1) = u_ex(:,1)
+!!$        CALL save_solution(nwlt, n_var, scl, 2)
+
      END IF
 
   ELSE
-     ALLOCATE ( scl(1:n_var), scl_global(1:n_var), STAT=io_status )
-     CALL test_alloc( io_status, 'scl, scl_global in main', n_var*2 )
+     ALLOCATE ( scl(1:n_var), scl_global(1:n_var), STAT=ierror )
+     CALL test_alloc( ierror, 'scl, scl_global in main', n_var*2 )
      scl =1.0_pr; scl_global = scl
   END IF
 
-  
+
+!!$  STOP 'in main: 430'
+
+
   CALL timer_stop(1)
   CALL timer_start(2)
 
@@ -473,18 +494,20 @@ PROGRAM wavelet_transform
            ! clear buffer once the intitial adapted grid is formed.
            !
            CALL read_initial_data( u, nwlt , n_var, &
-                IC_filename, IC_file_fmt, iter,j_IC)
-
+                IC_filename, IC_file_fmt, iter,j_IC )
+           
         END IF
         
+        
+        !--Set up mask
         IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
-           !--Set up mask
            IF(ALLOCATED(penal)) DEALLOCATE (penal)
-           ALLOCATE ( penal(1:nwlt), STAT=io_status )
-           CALL test_alloc( io_status, 'penal in main', nwlt )
+           ALLOCATE ( penal(1:nwlt), STAT=ierror )
+           CALL test_alloc( ierror, 'penal in main', nwlt )
            penal = user_chi(nwlt,t)
         END IF
-
+        
+        
         CALL user_pre_process
         !
         ! we always need to call user_initial_conditions so even when adapting to  intital data the other variables
@@ -532,8 +555,8 @@ PROGRAM wavelet_transform
   	       !NOTE: arrays allocation could be modified, once the stuctrue of the code reorganized such that
 		   !      there is no mutual use of hyperbolic and user_case modules
            IF(ALLOCATED(c_sound))DEALLOCATE(c_sound)
-           ALLOCATE ( c_sound(1:nwlt), STAT=io_status )
-           CALL test_alloc( io_status, 'c_sound in main', nwlt )
+           ALLOCATE ( c_sound(1:nwlt), STAT=ierror )
+           CALL test_alloc( ierror, 'c_sound in main', nwlt )
            c_sound = user_sound_speed(u(1:nwlt,1:n_integrated),n_integrated,nwlt)
            CALL hyper_additional_vars(u,nwlt,c_sound,0)
         END IF
@@ -606,8 +629,8 @@ PROGRAM wavelet_transform
         IF ( TYPE_DB == DB_TYPE_WRK ) THEN
            IF( nwlt /= nwlt_old ) THEN
               IF( ASSOCIATED(u_old) ) DEALLOCATE (u_old)
-              ALLOCATE ( u_old(1:nwlt,1:n_var), STAT=io_status )
-              CALL test_alloc( io_status, 'u_old in main', nwlt )
+              ALLOCATE ( u_old(1:nwlt,1:n_var), STAT=ierror )
+              CALL test_alloc( ierror, 'u_old in main', nwlt )
               u_old = 0.0_pr
            END IF
            u_old = u
@@ -661,8 +684,17 @@ PROGRAM wavelet_transform
 
         !-- Update weights for area/volume associated with each wlt collocation point
         CALL set_weights()
-
-
+        
+        
+        !--Set up mask
+        IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
+           IF(ALLOCATED(penal)) DEALLOCATE (penal)
+           ALLOCATE ( penal(1:nwlt), STAT=ierror )
+           CALL test_alloc( ierror, 'penal in main', nwlt )
+           penal = user_chi(nwlt,t)
+        END IF
+        
+        
         !DO i=1,n_var
         !   WRITE(*,'("before Check_Exact_Soln MAXVAL(ABS(u(1:",i6,",",i2,")) = ", f15.7 )' ) nwlt, i, MAXVAL(ABS(u(1:nwlt,i)))
         !END DO
@@ -715,7 +747,7 @@ PROGRAM wavelet_transform
      IF( IC_from_file .AND. IC_file_fmt /= 0 .AND. iter /= -1) THEN
         iter = -1
         CALL read_initial_data( u, nwlt , dim, &
-             IC_filename, IC_file_fmt, iter ,j_IC)
+             IC_filename, IC_file_fmt, iter ,j_IC )
      END IF
 
      IF( iter /= -1) THEN
@@ -790,8 +822,8 @@ PROGRAM wavelet_transform
   END IF
   first_time_integration_iter = .TRUE.
   dt_original = dt
-  ALLOCATE ( force(1:dim), STAT=io_status )
-  CALL test_alloc( io_status, 'force in main', dim )
+  ALLOCATE ( force(1:dim), STAT=ierror )
+  CALL test_alloc( ierror, 'force in main', dim )
   force = 0.0_pr
 
   
@@ -896,27 +928,28 @@ PROGRAM wavelet_transform
         !NOTE: arrays allocation could be modified, once the stuctrue of the code reorganized such that
         !      there is no mutual use of hyperbolic and user_case modules
         IF(ALLOCATED(c_sound))DEALLOCATE(c_sound)
-        ALLOCATE ( c_sound(1:nwlt), STAT=io_status )
-        CALL test_alloc( io_status, 'c_sound in main', nwlt )
+        ALLOCATE ( c_sound(1:nwlt), STAT=ierror )
+        CALL test_alloc( ierror, 'c_sound in main', nwlt )
         c_sound = user_sound_speed(u(1:nwlt,1:n_integrated),n_integrated, nwlt)
         CALL hyper_pre_process(u,nwlt,n_var,c_sound)
      END IF
-
-     IF (imask_obstacle) THEN  
-        !--Set up mask
+     
+     
+     !--Set up mask
+     IF (imask_obstacle) THEN
         IF(ALLOCATED(penal) ) THEN
            IF(size(penal) /= nwlt) THEN 
               DEALLOCATE(penal)
-              ALLOCATE ( penal(nwlt), STAT=io_status )
-              CALL test_alloc( io_status, 'penal in main', nwlt )
+              ALLOCATE ( penal(nwlt), STAT=ierror )
+              CALL test_alloc( ierror, 'penal in main', nwlt )
            END IF
         ELSE
-           ALLOCATE ( penal(nwlt), STAT=io_status )
-           CALL test_alloc( io_status, 'penal in main', nwlt )
+           ALLOCATE ( penal(nwlt), STAT=ierror )
+           CALL test_alloc( ierror, 'penal in main', nwlt )
         END IF
         penal = user_chi(nwlt,t)
      END IF
-
+     
      
      
      CALL user_pre_process
@@ -1065,8 +1098,8 @@ PROGRAM wavelet_transform
      IF ( TYPE_DB == DB_TYPE_WRK ) THEN
         IF( nwlt /= nwlt_old .OR. first_loop_after_restart ) THEN
            IF( ASSOCIATED(u_old) ) DEALLOCATE (u_old)
-           ALLOCATE   (u_old(1:nwlt,1:n_var), STAT=io_status )
-           CALL test_alloc( io_status, 'u-old in main', nwlt*n_var )
+           ALLOCATE   (u_old(1:nwlt,1:n_var), STAT=ierror )
+           CALL test_alloc( ierror, 'u-old in main', nwlt*n_var )
            u_old = 0.0_pr
         END IF
         u_old = u
@@ -1163,6 +1196,14 @@ PROGRAM wavelet_transform
      !--Update weights for area/volume associated with each wlt collocation point
      CALL set_weights()
 
+     !--Set up mask
+     IF (imask_obstacle) THEN
+        IF ( ALLOCATED(penal) ) DEALLOCATE(penal)
+        ALLOCATE ( penal(nwlt), STAT=ierror )
+        CALL test_alloc( ierror, 'penal in main', nwlt )
+        penal = user_chi(nwlt,t)
+     END IF
+     
      !
      !--Calculate error
      !

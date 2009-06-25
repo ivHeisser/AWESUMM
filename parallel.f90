@@ -42,7 +42,8 @@ MODULE parallel
        parallel_global_sum,              & ! (indices_tree, etc)
        parallel_broadcast,               & ! broadcast 0 proc value to all athers
        parallel_gather,                  & ! gather values to proc 0
-       parallel_set_files_to_read          ! set file names to read in parallel restart (io_3d)
+       parallel_set_files_to_read,       & ! set file names to read in parallel restart (io_3d)
+       test_error                          ! terminate if nonzero input
   
   INTEGER, ALLOCATABLE :: par_proc_tree(:), &      ! to which processor each tree belongs - GLOBAL -
        Nwlt_per_Tree(:), &                         ! active wavelets per tree on current processor - LOCAL -
@@ -1289,7 +1290,7 @@ CONTAINS
   SUBROUTINE parallel_domain_decompose( VERB, METH, FIRSTCALL )
     USE wlt_vars                                   ! dim, j_lev, j_mx
     USE debug_vars
-    USE geometric_domain_decomposition             ! geom_domain_decomp
+    USE domain_geometric                           ! geom_domain_decomp
     LOGICAL, INTENT(IN), OPTIONAL :: VERB
     INTEGER, INTENT(IN), OPTIONAL :: METH
     LOGICAL, INTENT(IN), OPTIONAL :: FIRSTCALL     ! first call from init_db_tree_aux
@@ -2268,7 +2269,7 @@ CONTAINS
   SUBROUTINE parallel_domain_decompose_zoltan( proc_to_tree, number_of_trees, task, verb )
     USE wlt_vars                                   ! dim, j_lev, j_mx
     USE wlt_trns_util_mod                          ! set xx
-    USE zoltan_domain_decomposition                ! zoltan_domain_decomp
+    USE domain_zoltan                              ! zoltan_domain_decomp
     USE debug_vars
     
     INTEGER, INTENT(IN) :: number_of_trees                  ! number of vertices to (re)partition
@@ -2482,5 +2483,21 @@ CONTAINS
     IF (ALLOCATED(IC_par_proc_tree)) DEALLOCATE( IC_par_proc_tree )
   END SUBROUTINE parallel_finalize
 #endif
+
+
+
+
+  !==================================!
+  ! GENERAL SUBROUTINES FOR ANY MODE !
+  !==================================!
+  
+  ! terminate if non-zero input
+  SUBROUTINE test_error (ierror)
+    INTEGER, INTENT(IN) :: ierror
+    
+    IF (ierror.EQ.0) RETURN
+    CALL parallel_finalize
+    STOP
+  END SUBROUTINE test_error
   
 END MODULE parallel

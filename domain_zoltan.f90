@@ -1,7 +1,7 @@
 !
 ! Zoltan library based domain decomposition module
 !
-MODULE zoltan_domain_decomposition
+MODULE domain_zoltan
   IMPLICIT NONE
   PRIVATE
   PUBLIC :: zoltan_domain_decomp
@@ -223,4 +223,4 @@ CONTAINS
     
   END SUBROUTINE zoltan_domain_decomp
 
-END MODULE zoltan_domain_decomposition
+END MODULE domain_zoltan

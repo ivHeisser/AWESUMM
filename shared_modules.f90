@@ -118,12 +118,16 @@ MODULE pde
   REAL (pr), DIMENSION (:,:) , ALLOCATABLE :: sgs_mdl_force
   REAL (pr) :: total_KE ! calculated in resolved_stats()
 END MODULE pde
+
+
 MODULE penalization
   USE precision
   PUBLIC
-  REAL (pr) :: eta_chi !penalization parameter
+  REAL (pr) :: eta_chi                           !penalization parameter
   REAL (pr), DIMENSION (:), ALLOCATABLE :: penal !penalization function
 END MODULE penalization
+
+
 MODULE share_consts
   USE precision
   PUBLIC
