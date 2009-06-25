@@ -1453,7 +1453,7 @@ CONTAINS
     INTEGER , INTENT (IN) :: l_n_var_adapt_index(1:ne_local)
     REAL (pr), DIMENSION (1:ne_local), INTENT (INOUT) :: scl
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
-    REAL (pr) :: floor, tmp
+    REAL (pr) :: floor, tmp, tmp1
     INTEGER :: ie, ie_index, itmp
     REAL (pr) ,save, ALLOCATABLE, DIMENSION (:) :: scl_old
     LOGICAL  ,save :: startup_init = .TRUE.
@@ -1481,7 +1481,7 @@ CONTAINS
        END IF
        
        floor = 1.e-12_pr
-       scl   =1.0_pr
+       scl   = 1.0_pr
        !
        ! Calculate scl per component
        !
@@ -1493,16 +1493,16 @@ CONTAINS
                 CALL parallel_global_sum( REALMAXVAL=scl(ie) )
                 
              ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
-                scl(ie)= SUM( (u_loc(1:nlocal,ie_index)**2) )
+                tmp1 = SUM( (u_loc(1:nlocal,ie_index)**2) )
                 itmp = nlocal
-                CALL parallel_global_sum( REAL=scl(ie) )
+                CALL parallel_global_sum( REAL=tmp1 )
                 CALL parallel_global_sum( INTEGER=itmp )
-                scl(ie) = SQRT ( scl(ie)/itmp  )
+                scl(ie)= SQRT ( tmp1/itmp  )
                 
              ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
-                scl(ie)= SUM( (u_loc(1:nlocal,ie_index)**2)*dA )
-                CALL parallel_global_sum( REAL=scl(ie) )
-                scl(ie)= SQRT ( scl(ie) / sumdA_global  )
+                tmp1 = SUM( (u_loc(1:nlocal,ie_index)**2)*dA )
+                CALL parallel_global_sum( REAL=tmp1 )
+                scl(ie)= SQRT ( tmp1 / sumdA_global  )
                 
              ELSE
                 IF (par_rank.EQ.0) THEN
