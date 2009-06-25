@@ -272,7 +272,7 @@ CONTAINS
     ! setup which components we will base grid adaptation on.
     ! Adapt on the 3 velocity components
     !
-    n_var_adapt = .FALSE. !--Initially adapt on integrated variables at first time level
+    n_var_adapt = .FALSE.
     n_var_adapt(n_var_mask,0) = .TRUE.
 
     !eventually adapt to mdl variables    n_var_adapt(1:dim+2,1) = .TRUE. !--After first time step adapt on  velocity and Ilm and Imm
@@ -405,7 +405,7 @@ CONTAINS
          '  if .TRUE. adds and saves magnitude of strain rate')
     
     
-    call input_real ('R_obst',R_obst,'stop', ' R_obst: radius of sphere (in fraction of half width)')
+    call input_real ('R_obst',R_obst,'stop', ' R_obst: radius of sphere)')
     
     Nprms = 1
     call input_integer ('Nprms',Nprms,'default',' Nplate: number of plate segments')
@@ -1273,16 +1273,15 @@ CONTAINS
     INTEGER,          INTENT (IN) :: nlocal
     REAL (pr),        INTENT (IN) :: t_local
     REAL (pr), DIMENSION (nlocal) :: user_chi
-    INTEGER :: i
 
     !--Defines mask for sphere (3d) or cylinder (2d)
     user_chi = 0.5_pr*(1.0_pr+SIGN(1.0_pr, R_obst**2-SUM(x**2,DIM=2)))
   END FUNCTION user_chi
 
   !
-  ! Calculate any statitics
+  ! Calculate any statistics
   !
-  ! startup_flag - 0 when adapting to IC,then 1 inmain integration loop
+  ! startup_flag - 0 when adapting to IC,then 1 in main integration loop
   !
   !
   SUBROUTINE user_stats (u , j_mn, startup_flag)
