@@ -284,6 +284,7 @@ CONTAINS
     !
     n_var_adapt = .FALSE. !--Initially adapt on integrated variables at first time level
     n_var_adapt(n_var_eta,0) = .TRUE. !--Do not adapt on eta
+    n_var_adapt(n_var_pressure,0) = .TRUE. !-- adapt on pressure
     n_var_adapt(n_var_force,0) = .TRUE. !-- adapt on wind forcing
     IF( n_var_mask /= 0 ) n_var_adapt(n_var_mask,0) = .TRUE.
 
@@ -291,6 +292,7 @@ CONTAINS
 
     n_var_adapt(1:dim,1) = .TRUE. !--After first time step adapt on  velocity
     n_var_adapt(n_var_eta,1) = .TRUE. !--Do not adapt on eta
+    n_var_adapt(n_var_pressure,1) = .TRUE. !-- adapt on pressure
     n_var_adapt(n_var_force,1) = .TRUE. !-- adapt on wind forcing
     IF( n_var_mask /= 0 ) n_var_adapt(n_var_mask,1) = .TRUE. !--Adapt on mask
  
@@ -1101,7 +1103,7 @@ CONTAINS
     !PRINT *,'user_rhs MINMAX(dp) ', MINVAL( dp), MAXVAL(dp)
     !PRINT *,'user_rhs MINMAX(u_integrated) ', MINVAL( u_integrated), MAXVAL(u_integrated)
 
-    CALL c_diff_fast(u_integrated, duf, d2u, j_lev, ng, meth_forward, 10, ne, 1, ne) !forward biased derivative
+    CALL c_diff_fast(u_integrated, duf, d2u, j_lev, ng, meth_central, 10, ne, 1, ne) !forward biased derivative
 
     CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, 1, 11, ne, 1, ne) !derivatives are calculated even for SGS terms
 
@@ -1236,7 +1238,7 @@ CONTAINS
     END IF
      
     ! find 1st and 2nd deriviative of u and
-    CALL c_diff_fast(u, duf(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth_forward, 10, ne , 1, ne )
+    CALL c_diff_fast(u, duf(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth_central, 10, ne , 1, ne )
     CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
     
     ! find only first deriviativ e  u_prev_timestep
@@ -1367,7 +1369,7 @@ CONTAINS
     ! does not rely on u so we can call it once here
     !
     shift = 0 !tmp
-    CALL c_diff_diag(duf, d2u, j_lev, ng, meth_forward, meth, 10)
+    CALL c_diff_diag(duf, d2u, j_lev, ng, meth_central, meth, 10)
     CALL c_diff_diag(du, d2u, j_lev, ng, meth, meth, 11)
 
     !--Form right hand side of Navier--Stokes equations

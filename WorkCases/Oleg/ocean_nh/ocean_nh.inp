@@ -30,8 +30,8 @@ time_integration_method = 2 	# 0- meth2, 1 -krylov, 2 - Crank Nicolson
 t_begin	   = 0.00e+00    	# tbeg
 t_end      = 5.00e+01     	# tend
 t_adapt    = 1.00e+04       	# when t > t_adapt use an adaptive time step if possible
-dt         = 1.00e-02	        # dt
-dtwrite    = 1.00e-02 		# dtwrite
+dt         = 1.00e-03	        # dt
+dtwrite    = 1.00e-01 		# dtwrite
 
 dtmax = 1.0000000e-01   #  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
@@ -52,7 +52,7 @@ M_vector 	 = 2,2,2	#  Mx, My, Mz
 j_mn_init  = 3             	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 3                  #  force j_lev == j_lev_init when initializing
 J_MN 	   = 3         		#  J_MN
-J_MX 	   = 7        		#  J_MX
+J_MX 	   = 8        		#  J_MX
 j_IC       = 20           #  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_FILT     = 20          	        #  J_FILT
 j_zn       = 5
@@ -103,7 +103,7 @@ BiCGSTABflag = F              	#  BiCGSTABflag
 Jacoby_correction = T           # Jacoby_correction
 multigrid_correction = T        # multigrid_correction
 GMRES_correction  = F           # GMRES_correction 
-kry_p = 3			#  kry_p
+kry_p = 0			#  kry_p
 kry_perturb = 3			#  kry_perturb
 kry_p_coarse = 100           	#  kry_p_coarse
 len_bicgstab = 6             	#  len_bicgstab
@@ -253,6 +253,6 @@ Rfloor = 2.0         # radius of the ocean floor
 xyz_floor = 0,1.1,0  # coordinate of the center of the circle representing the ocena floor
 
 pressure_BC_implicit = F        # if .TRUE. - decomposition P = p + eta/Fr^2 is used.  Otherwise solved for P
-W_eta                =-1.0e+01  # in the volume eta gets convected by W_eta velocity (must non-positive)
-eta_eta              = 1.0e-04  # eta_eta: parameter for vertical diffusion of eta
+W_eta                =-1.0e+00  # in the volume eta gets convected by W_eta velocity (must non-positive)
+eta_eta              = 1.0e-00  # eta_eta: parameter for vertical diffusion of eta
 hydrostatic_decomposition = T   # if T - solve for dynamic pressure Pd, P = Pd - z/Fr^2, achieved by imposing grad_P = (0,0,-1)/Fr^2
