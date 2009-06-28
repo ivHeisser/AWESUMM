@@ -291,8 +291,8 @@ CONTAINS
 
     n_var_adapt(1:dim,1) = .TRUE. !--After first time step adapt on  velocity
     n_var_adapt(n_var_eta,1) = .TRUE. !--Do not adapt on eta
-    n_var_adapt(n_var_force,1) = .FALSE. !-- adapt on wind forcing
-    IF( n_var_mask /= 0 ) n_var_adapt(n_var_mask,1) = .FALSE. !--Adapt on mask
+    n_var_adapt(n_var_force,1) = .TRUE. !-- adapt on wind forcing
+    IF( n_var_mask /= 0 ) n_var_adapt(n_var_mask,1) = .TRUE. !--Adapt on mask
  
     IF( adaptMagVort ) n_var_adapt(n_var_modvort,1)  = .TRUE.
     IF( adaptNormS )   n_var_adapt(n_var_modSij,1 )  = .TRUE.
