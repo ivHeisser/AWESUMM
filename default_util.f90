@@ -169,6 +169,7 @@ CONTAINS
   !
   SUBROUTINE Check_Exact_Soln(u_loc,  u_ex_loc,  t_local, scl, l_n_var_exact_soln )
     USE precision
+	USE penalization
     USE pde
     USE sizes
     USE user_case
@@ -229,11 +230,18 @@ CONTAINS
           i_exact = i_exact + 1
           IF( l_n_var_exact_soln(ie)  ) THEN
              
-             Linferr = MAXVAL (ABS (u_loc(1:nwlt,n_var_index(ie)) - u_ex_loc(1:nwlt,i_exact)))
-             L2err = DOT_PRODUCT ( &
-                  u_loc(1:nwlt,n_var_index(ie))-u_ex_loc(1:nwlt,i_exact), &
-                  (u_loc(1:nwlt,n_var_index(ie))-u_ex_loc(1:nwlt,i_exact))*dA(1:nwlt) )
-             
+             IF(imask_obstacle) THEN
+                Linferr = MAXVAL (ABS ((1.0_pr-penal)*(u_loc(1:nwlt,n_var_index(ie)) - u_ex_loc(1:nwlt,i_exact))))
+                L2err = DOT_PRODUCT ( &
+                     (u_loc(1:nwlt,n_var_index(ie))-u_ex_loc(1:nwlt,i_exact))*(1.0_pr-penal), &
+                     (u_loc(1:nwlt,n_var_index(ie))-u_ex_loc(1:nwlt,i_exact))*dA(1:nwlt) )
+             ELSE
+                Linferr = MAXVAL (ABS (u_loc(1:nwlt,n_var_index(ie)) - u_ex_loc(1:nwlt,i_exact)))
+                L2err = DOT_PRODUCT ( &
+                     u_loc(1:nwlt,n_var_index(ie))-u_ex_loc(1:nwlt,i_exact), &
+                     (u_loc(1:nwlt,n_var_index(ie))-u_ex_loc(1:nwlt,i_exact))*dA(1:nwlt) )
+             END IF
+
 #ifdef MULTIPROC
              CALL parallel_global_sum (REALMAXVAL=Linferr)
              CALL parallel_global_sum (REAL=L2err)
@@ -261,12 +269,19 @@ CONTAINS
           IF( l_n_var_exact_soln(ie)  ) THEN
              
              ! now find relative error
-             L2error_scale = SUM(u_ex_loc(:,n_var_index(ie))**2.0_pr*dA) !--L2 error 
-             Linferror_scale = MAXVAL( ABS(u_ex_loc(:,n_var_index(ie)))) !--Linf error
-             
-             relL2err = SUM( (u_loc(:,n_var_index(ie))-u_ex_loc(:,i_exact))**2.0_pr*dA )
-             relLinferr = MAXVAL( ABS( u_loc(:,n_var_index(ie))-u_ex_loc(:,i_exact)))
-
+             IF(imask_obstacle) THEN
+                L2error_scale = SUM((1-penal)*u_ex_loc(:,n_var_index(ie))**2.0_pr*dA) !--L2 error 
+                Linferror_scale = MAXVAL( (1-penal)*ABS(u_ex_loc(:,n_var_index(ie)))) !--Linf error
+                
+                relL2err = SUM( (1-penal)*(u_loc(:,n_var_index(ie))-u_ex_loc(:,i_exact))**2.0_pr*dA )
+                relLinferr = MAXVAL( (1-penal)*ABS( u_loc(:,n_var_index(ie))-u_ex_loc(:,i_exact)))
+             ELSE
+                L2error_scale = SUM(u_ex_loc(:,n_var_index(ie))**2.0_pr*dA) !--L2 error 
+                Linferror_scale = MAXVAL( ABS(u_ex_loc(:,n_var_index(ie)))) !--Linf error
+                
+                relL2err = SUM( (u_loc(:,n_var_index(ie))-u_ex_loc(:,i_exact))**2.0_pr*dA )
+                relLinferr = MAXVAL( ABS( u_loc(:,n_var_index(ie))-u_ex_loc(:,i_exact)))
+             END IF
 #ifdef MULTIPROC
              CALL parallel_global_sum (REAL=L2error_scale)
              CALL parallel_global_sum (REAL=relL2err)

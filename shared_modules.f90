@@ -58,8 +58,9 @@ MODULE pde
   REAL (pr) :: xmax, xmin, ymax, ymin, xlen, ylen
   LOGICAL   :: wlog
   LOGICAL   :: imask_obstacle ! TRUE - there is an obstacle defined
-  LOGICAL   :: read_geometry  ! TRUE - the geometry is defined by geometry file defined in 
   LOGICAL   :: stationary_obstacle ! TRUE - if obstacle does not move and does not deform in time
+  REAL (pr) :: Dpenal_factor
+  LOGICAL   :: read_geometry  ! TRUE - the geometry is defined by geometry file defined in 
   INTEGER   :: it
   REAL (pr) :: tol1, tol2
   REAL (pr) :: tol3 ! used to set tolerance for time step

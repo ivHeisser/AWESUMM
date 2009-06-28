@@ -2260,10 +2260,12 @@ END SUBROUTINE WGMRES_OLD
   !
   SUBROUTINE Jacoby(u_local, f_local, jlev, nlocal, ne_local, len, meth, clip, Lulocal, Lulocal_diag)
     USE precision
+    USE penalization
     USE sizes
     USE elliptic_vars
     USE share_consts
     USE parallel
+    USE pde
     IMPLICIT NONE
 !!$     END IF
     INTEGER, INTENT(IN) :: nlocal, ne_local, jlev, len, meth
@@ -2354,6 +2356,12 @@ END SUBROUTINE WGMRES_OLD
           shift=(ie-1)*nlocal
           ! updating internal points
           u_local(shift+1:shift+Nwlt_lev(jlev,0))=u_local(shift+1:shift+Nwlt_lev(jlev,0)) + w2*res(shift+1:shift+Nwlt_lev(jlev,0))
+          IF(imask_obstacle) THEN
+             WHERE( penal(1:Nwlt_lev(jlev,0)) == 1.0_pr) 
+                u_local(shift+1:shift+Nwlt_lev(jlev,0))=u_local(shift+1:shift+Nwlt_lev(jlev,0)) &
+                     + (w_penal-w2)*res(shift+1:shift+Nwlt_lev(jlev,0))
+             END WHERE
+          END IF
        END DO
 
 

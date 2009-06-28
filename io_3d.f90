@@ -1930,6 +1930,10 @@ CONTAINS
     call input_real ('W3',w3 ,'stop', &
          ' w3 !underrelaxation factor for weighted Jacoby (boundary points)')
 
+    w_penal = w2
+    call input_real ('W_penal',w_penal ,'default', &
+         ' w_pena !underrelaxation factor for weighted Jacoby (for penalized points)')
+
     call input_real ('W_min',w_min ,'stop', &
          ' w_min !correction factor')
 
@@ -2076,6 +2080,12 @@ CONTAINS
     stationary_obstacle = .TRUE.
     call input_logical ('stationary_obstacle',stationary_obstacle,'default', &
        ' stationary_obstacle! TRUE - if obstacle does not move and does not deform in time')
+
+    IF(stationary_obstacle) THEN
+		Dpenal_factor = 1.0_pr
+	ELSE
+		Dpenal_factor = 2.0_pr
+	END IF
 
     read_geometry = .FALSE.
     call input_logical ('read_geometry',read_geometry,'default', &

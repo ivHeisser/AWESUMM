@@ -71,7 +71,7 @@ LINK32=link.exe
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE F90 /check:bounds /compile_only /debug:full /include:"Debug/" /nologo /traceback /warn:argument_checking /warn:nofileopt
-# ADD F90 /browser /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nousage
+# ADD F90 /browser /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_OLEG_CONV  _MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nousage
 # SUBTRACT F90 /assume:underscore /check:arg_temp_created /check:underflow /fpscomp:filesfromcmd /fpscomp:ldio_spacing /warn:declarations /warn:nouninitialized /warn:unused /winapp
 # ADD BASE CPP /nologo /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /GZ /c
 # ADD CPP /nologo /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /FR /YX /FD /GZ /c
@@ -143,18 +143,21 @@ SOURCE=.\default_util.f90
 DEP_F90_DEFAU=\
 	".\Debug\debug_vars.mod"\
 	".\Debug\field.mod"\
-	".\Debug\io_3D.mod"\
 	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
+	".\Debug\penalization.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\share_consts.mod"\
 	".\Debug\sizes.mod"\
-	".\Debug\user_case.mod"\
 	".\Debug\user_case_db.mod"\
 	".\Debug\util_vars.mod"\
 	".\Debug\wlt_trns_mod.mod"\
 	".\Debug\wlt_trns_util_mod.mod"\
 	".\Debug\wlt_vars.mod"\
+	
+NODEP_F90_DEFAU=\
+	".\Debug\io_3D.mod"\
+	".\Debug\user_case.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
@@ -280,6 +283,7 @@ DEP_F90_ELLIP=\
 	".\Debug\LOCAL_MATH.MOD"\
 	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
+	".\Debug\penalization.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\share_consts.mod"\
 	".\Debug\sizes.mod"\
@@ -576,20 +580,22 @@ DEP_F90_READ_=\
 
 SOURCE=.\read_init.f90
 DEP_F90_READ_I=\
-	".\Debug\ch_resolution.mod"\
 	".\Debug\debug_vars.mod"\
 	".\Debug\fft_module.mod"\
 	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
-	".\Debug\read_data_wry.mod"\
-	".\Debug\read_netcdf_mod.mod"\
 	".\Debug\share_consts.mod"\
 	".\Debug\sizes.mod"\
 	".\Debug\spectra_module.mod"\
 	".\Debug\util_mod.mod"\
 	".\Debug\wlt_trns_mod.mod"\
 	".\Debug\wlt_trns_util_mod.mod"\
+	
+NODEP_F90_READ_I=\
+	".\Debug\ch_resolution.mod"\
+	".\Debug\read_data_wry.mod"\
+	".\Debug\read_netcdf_mod.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
@@ -685,11 +691,13 @@ DEP_F90_TIME_=\
 	".\Debug\share_consts.mod"\
 	".\Debug\share_kry.mod"\
 	".\Debug\sizes.mod"\
-	".\Debug\user_case.mod"\
 	".\Debug\util_mod.mod"\
 	".\Debug\util_vars.mod"\
 	".\Debug\vector_util_mod.mod"\
 	".\Debug\wlt_trns_mod.mod"\
+	
+NODEP_F90_TIME_=\
+	".\Debug\user_case.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"
@@ -713,6 +721,8 @@ DEP_F90_TIME_I=\
 	".\Debug\share_consts.mod"\
 	".\Debug\share_kry.mod"\
 	".\Debug\sizes.mod"\
+	
+NODEP_F90_TIME_I=\
 	".\Debug\user_case.mod"\
 	
 
@@ -875,26 +885,19 @@ DEP_F90_WAVELET_FI=\
 SOURCE=.\wlt_3d_main.f90
 DEP_F90_WLT_3=\
 	".\Debug\debug_vars.mod"\
-	".\Debug\default_mod.mod"\
 	".\Debug\elliptic_mod.mod"\
 	".\Debug\elliptic_vars.mod"\
 	".\Debug\field.mod"\
-	".\Debug\hyperbolic_solver.mod"\
-	".\Debug\io_3D.mod"\
 	".\Debug\io_3D_vars.mod"\
-	".\Debug\kry_mod.mod"\
 	".\Debug\main_vars.mod"\
 	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
+	".\Debug\penalization.mod"\
 	".\Debug\precision.mod"\
-	".\Debug\read_init_mod.mod"\
-	".\Debug\read_netcdf_mod.mod"\
 	".\Debug\SGS_incompressible.mod"\
 	".\Debug\share_consts.mod"\
 	".\Debug\share_kry.mod"\
 	".\Debug\sizes.mod"\
-	".\Debug\time_int_cn_mod.mod"\
-	".\Debug\user_case.mod"\
 	".\Debug\util_mod.mod"\
 	".\Debug\util_vars.mod"\
 	".\Debug\wavelet_filters_mod.mod"\
@@ -902,6 +905,16 @@ DEP_F90_WLT_3=\
 	".\Debug\wlt_trns_mod.mod"\
 	".\Debug\wlt_trns_util_mod.mod"\
 	".\Debug\wlt_vars.mod"\
+	
+NODEP_F90_WLT_3=\
+	".\Debug\default_mod.mod"\
+	".\Debug\hyperbolic_solver.mod"\
+	".\Debug\io_3D.mod"\
+	".\Debug\kry_mod.mod"\
+	".\Debug\read_init_mod.mod"\
+	".\Debug\read_netcdf_mod.mod"\
+	".\Debug\time_int_cn_mod.mod"\
+	".\Debug\user_case.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"

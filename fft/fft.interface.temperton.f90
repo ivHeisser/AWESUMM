@@ -3,7 +3,7 @@ module fft_interface_module
 !  #define WRITE_DEBUG if (debugfft) write (*,*) 'DEBUG:', 
 !******************END FOR DEBUGGING****************
   
-use precision
+   USE precision
    USE debug_vars
 
 !	---------
