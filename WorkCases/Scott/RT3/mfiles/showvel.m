@@ -49,6 +49,21 @@ if usej==1
     j_max=jtouse
 end
 
+if iter<10
+    checkfilename=['results/c', file,'000',int2str(iter),'.res'];
+elseif iter<100
+    checkfilename=['results/c', file,'00',int2str(iter),'.res'];
+elseif iter<1000
+     checkfilename=['results/c', file,'0',int2str(iter),'.res'];
+else
+    checkfilename=['results/c', file,int2str(iter),'.res'];
+end
+if exist(checkfilename)==0
+    display(['FILE DOES NOT EXIST... yet? :: ', checkfilename])
+    cd('mfiles')
+    stop
+end
+
 [u,x,y,z,nx,ny,nz,dim,time] ...
     =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
 [u2,x,y,z,nx,ny,nz,dim,time] ...
@@ -77,13 +92,16 @@ end
 Ly=max(y)-min(y);
 yfrac=1.0-yshift/Ly;
 yind=min(   max(   round((length(y))*yfrac)     ,1)    ,length(y));
-u(1:length(y)-yind+1,:)=u_tmp(yind:end,:);
-u(length(y)-yind+2:end,:)=u_tmp(1:yind-1,:);
-v(1:length(y)-yind+1,:)=v_tmp(yind:end,:);
-v(length(y)-yind+2:end,:)=v_tmp(1:yind-1,:);
+u_var(1:length(y)-yind,:)=u_tmp(yind:end-1,:);
+u_var(length(y)-yind+1:end,:)=u_tmp(1:yind,:);
+
+u(1:length(y)-yind,:)=u_tmp(yind:end-1,:);
+u(length(y)-yind+1:end,:)=u_tmp(1:yind,:);
+v(1:length(y)-yind,:)=v_tmp(yind:end-1,:);
+v(length(y)-yind+1:end,:)=v_tmp(1:yind,:);
 if dim==3
-    w(1:length(y)-yind+1,:)=w_tmp(yind:end,:);
-    w(length(y)-yind+2:end,:)=w_tmp(1:yind-1,:);
+    w(1:length(y)-yind,:)=w_tmp(yind:end-1,:);
+    w(length(y)-yind+1:end,:)=w_tmp(1:yind,:);
 end
 
 
@@ -229,6 +247,8 @@ if clo<chi
     zmax=chi;
 end
 
+ymax=2*ymax-ymin;
+
     if (opfigs==1)
         figure
     end
@@ -238,6 +258,9 @@ for zslice = 1:nz
     l1=0.1;b1=0.1;w1=0.75;h1=0.75;
     ax1 = axes('position',[l1,b1,w1,h1]);
     surface(y,x,KE(:,:,zslice)')
+hold on
+    surface(y+max(y(:)),x,KE(:,:,zslice)')
+hold off
     shading interp
     view(az,el);
     caxis([zmin zmax]);
@@ -327,6 +350,7 @@ if( zmin == zmax )
     zmin = zmax -1;
     zmax= zmax;
 end
+ymax=2*ymax-ymin;
 
     if (opfigs==1)
         figure
@@ -338,6 +362,9 @@ for zslice = 1:nz
     l1=0.1;b1=0.1;w1=0.75;h1=0.75;
     ax1 = axes('position',[l1,b1,w1,h1]);
     quiver(y(1:ystp:end),x(1:xstp:end),v(1:ystp:end,1:xstp:end,zslice)',u(1:ystp:end,1:xstp:end,zslice)')
+hold on
+    quiver(y(1:ystp:end)+max(y(:)),x(1:xstp:end),v(1:ystp:end,1:xstp:end,zslice)',u(1:ystp:end,1:xstp:end,zslice)')
+hold off
     view(az,el);
     set(gcf,'renderer','zbuffer');
     set(gca,'xlim',[ymin,ymax],'ylim',[xmin,xmax],'zlim',[zmin,zmax]);

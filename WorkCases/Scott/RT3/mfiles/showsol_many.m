@@ -1,6 +1,6 @@
-starti=1315
+starti=1605
 deli=5
-endi=1405
+endi=1605
 
 plotcomp='rho'
 filebase='rtbig'
@@ -14,7 +14,7 @@ Fr=3.0
 numlines=0;
 T0=1.0
 spm='s';
-usetitle=0
+usetitle='Density'
 
 cautomatic=1
 cloperc=0.0

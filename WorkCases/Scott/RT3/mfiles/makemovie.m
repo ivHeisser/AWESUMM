@@ -9,7 +9,7 @@ set(gca, 'nextplot', 'replacechildren')
 scrsz=get(0, 'ScreenSize')
 %scrsz(3)=1280
 %scrsz(4)=800
-n=[1315:5:1405];
+n=[1505:5:1605];
 %xshift=320;
 xshift=320;
 yshift=scrsz(4)/scrsz(3)*xshift;

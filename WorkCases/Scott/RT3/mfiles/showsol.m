@@ -253,9 +253,8 @@ u_tmp=u_var;
 Ly=max(y)-min(y);
 yfrac=1.0-yshift/Ly;
 yind=min(   max(   round((length(y))*yfrac)     ,1)    ,length(y));
-u_var(1:length(y)-yind+1,:)=u_tmp(yind:end,:);
-u_var(length(y)-yind+2:end,:)=u_tmp(1:yind-1,:);
-
+u_var(1:length(y)-yind,:)=u_tmp(yind:end-1,:);
+u_var(length(y)-yind+1:end,:)=u_tmp(1:yind,:);
 
 if abs(numlines)>1
     maxcol=0.8
@@ -360,6 +359,7 @@ if numlines>-1
     xmax=max(x)-xoffset;
     ymin=min(y);
     ymax=max(y);
+    ymax=2*ymax-ymin
     xbeg=max(fix(xoffset/(max(x)-min(x))*length(x)),1);
     xend=length(x)-fix(xoffset/(max(x)-min(x))*length(x));
     
@@ -390,6 +390,9 @@ if numlines>-1
         l1=0.1;b1=0.1;w1=0.75;h1=0.75;
         ax1 = axes('position',[l1,b1,w1,h1]);
         surface(y,x,u_var(:,:,zslice)');
+hold on
+        surface(y+max(y(:)),x,u_var(:,:,zslice)');
+hold off
         shading interp;
         view(az,el);
         if zmin==zmax

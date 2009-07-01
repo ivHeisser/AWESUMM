@@ -2,6 +2,8 @@
 
 function showme3D(fileName,varName,st_num,fig_type)
 global RYB
+global Umn
+Umn = 1.0;
 varName
 if ~isempty(strmatch(varName,'modWij','exact'))
     RYB=logical(1);

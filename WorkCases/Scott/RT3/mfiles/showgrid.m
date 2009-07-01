@@ -47,6 +47,21 @@ else
     j_max=20;
 end
 
+if iter<10
+    checkfilename=['../results/c', file,'000',int2str(iter),'.res'];
+elseif iter<100
+    checkfilename=['../results/c', file,'00',int2str(iter),'.res'];
+elseif iter<1000
+     checkfilename=['../results/c', file,'0',int2str(iter),'.res'];
+else
+    checkfilename=['../results/c', file,int2str(iter),'.res'];
+end
+if exist(checkfilename)==0
+    display(['FILE DOES NOT EXIST... yet? :: ', checkfilename])
+    %cd('mfiles')
+    stop
+end
+
 plot_component='Density_rho';
 foundjmx=0;
 jmxiter=1;
@@ -118,6 +133,7 @@ for curc=1:clevs
         if zmax == zmin
             zmin=zmax-1;
         end
+        ymax=2*ymax-ymin
         
         plotdim = 3;
         if( dim == 3 )
@@ -133,7 +149,7 @@ for curc=1:clevs
             grid on
         else
             %plot(ystm,xstm,'o','Markersize',szs(curc),'MarkerEdgeColor',rgbarray(clevs+1-curc,:),'MarkerFaceColor',rgbarray(clevs+1-curc,:))
-            plot(ystm,xstm,'o','Markersize',szs(curc),'MarkerEdgeColor',rgbarray(curc,:),'MarkerFaceColor',rgbarray(curc,:))
+            plot([ystm ystm+(ymax+ymin)/2],[xstm xstm],'o','Markersize',szs(curc),'MarkerEdgeColor',rgbarray(curc,:),'MarkerFaceColor',rgbarray(curc,:))
             minlen=min((xmax-xmin),(ymax-ymin));
             yasp=min((ymax-ymin)/minlen,maxrat);
             xasp=min((xmax-xmin)/minlen,maxrat);
@@ -153,6 +169,7 @@ for curc=1:clevs
         hold on
         view(az,el);
         legend(forleg','Location','BestOutside')
+        %set(mya(1),'Markersize',10); % This line changes the legend marker size 
         set(gca,'FontSize',16)
         title(['Grid at time ', num2str(time,'%8.3f')],'FontSize',18)
         if watchit
@@ -161,6 +178,9 @@ for curc=1:clevs
     end
 end
 hold off
+l=findobj(gcf,'tag','legend') ;
+mya=get(l,'children');
+set(mya(1:3:end),'Markersize',8); % This line changes the legend marker size 
 
 curstr=strcat('plots/',filebase,'_grid_',num2str(iter),'.fig');
 if saveit==1

@@ -40,6 +40,37 @@ n0=[[0 1 1]' [0 1 -1]'];
 mrkcl = 'k'
 mrksz = 1.0
 
+if iter<10
+    checkfilename=['results/c', file,'000',int2str(iter),'.res'];
+elseif iter<100
+    checkfilename=['results/c', file,'00',int2str(iter),'.res'];
+elseif iter<1000
+     checkfilename=['results/c', file,'0',int2str(iter),'.res'];
+else
+    checkfilename=['results/c', file,int2str(iter),'.res'];
+end
+if exist(checkfilename)==0
+    display(['FILE DOES NOT EXIST... yet? :: ', checkfilename])
+    cd('mfiles')
+    stop
+end
+
+if iter2<10
+    checkfilename=['results/c', file,'000',int2str(iter2),'.res'];
+elseif iter2<100
+    checkfilename=['results/c', file,'00',int2str(iter2),'.res'];
+elseif iter2<1000
+     checkfilename=['results/c', file,'0',int2str(iter2),'.res'];
+else
+    checkfilename=['results/c', file,int2str(iter2),'.res'];
+end
+if exist(checkfilename)==0
+    display(['FILE DOES NOT EXIST... yet? :: ', checkfilename])
+    cd('mfiles')
+    stop
+end
+
+
 if size(j_range,2) == 1                           % set j_min and j_max
     j_min=j_range;
     j_max=j_range;
@@ -199,8 +230,8 @@ u_tmp=u_var;
 Ly=max(y)-min(y);
 yfrac=1.0-yshift1/Ly;
 yind=min(   max(   round((length(y))*yfrac)     ,1)    ,length(y));
-u_var(1:length(y)-yind+1,:)=u_tmp(yind:end,:);
-u_var(length(y)-yind+2:end,:)=u_tmp(1:yind-1,:);
+u_var(1:length(y)-yind,:)=u_tmp(yind:end-1,:);
+u_var(length(y)-yind+1:end,:)=u_tmp(1:yind,:);
 
     len_1=size(x);
        x_1=x;
@@ -361,8 +392,9 @@ u_tmp=u_var;
 Ly=max(y)-min(y);
 yfrac=1.0-yshift2/Ly;
 yind=min(   max(   round((length(y))*yfrac)     ,1)    ,length(y));
-u_var(1:length(y)-yind+1,:)=u_tmp(yind:end,:);
-u_var(length(y)-yind+2:end,:)=u_tmp(1:yind-1,:);
+u_var(1:length(y)-yind,:)=u_tmp(yind:end-1,:);
+u_var(length(y)-yind+1:end,:)=u_tmp(1:yind,:);
+
 
     len_2=size(x);
     stp1=1;
@@ -479,6 +511,7 @@ xmin=min(x)+xoffset;
 xmax=max(x)-xoffset;
 ymin=min(y);
 ymax=max(y);
+ymax=2*ymax-ymin
 xbeg=max(fix(xoffset/(max(x)-min(x))*length(x)),1);
 xend=length(x)-fix(xoffset/(max(x)-min(x))*length(x));
 
@@ -509,6 +542,9 @@ for zslice = 1:nz
     l1=0.1;b1=0.1;w1=0.75;h1=0.75;
     ax1 = axes('position',[l1,b1,w1,h1]);
     surface(y,x,u_var(:,:,zslice)');
+hold on
+    surface(y+max(y(:)),x,u_var(:,:,zslice)');
+hold off
     shading interp;
     view(az,el);
     if zmin==zmax
