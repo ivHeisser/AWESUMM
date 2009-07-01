@@ -42,7 +42,7 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt_in,n_integrated) :: du, u_big, u_small_1, u_small_2
     REAL (pr), DIMENSION (nwlt,dim) ::  u_force
     !  REAL (pr), PARAMETER            :: t_adapt =  2e-02_pr !moved to share_kry, read in as input parameter
-    LOGICAL                         :: dt_fix, tmpl
+    LOGICAL                         :: tmpl
 
     REAL(pr) :: tmp1, tmp2, tmp3
     REAL (pr) :: err2(1:n_integrated),err3(1:n_integrated),err4(1:n_integrated)  !TEST
@@ -83,18 +83,19 @@ CONTAINS
           IF (k==1) THEN
              du = 0.0_pr
              p_b = p
-             IF (par_rank.EQ.0) PRINT *,'-- Calculate solution with time step 2*dt -- '
-             dt = dt*2.0_pr ; CALL time_step_cn (u, u_big, du, p_b, u_force, nwlt_in) ; dt = dt/2.0_pr
-             dt_fix = .TRUE.
+             IF (par_rank.EQ.0) PRINT *,'-- Calculate solution with time step dt -- '
+             CALL time_step_cn (u, u_big, du, p_b, u_force, nwlt_in) 
+			 dt = dt/2.0_pr ! set dt to 1/2 time step
           ELSE
-             dt = dt/2.0_pr
-             u_big = u_small_1
-             dt_fix = .FALSE.
+             dt = dt/2.0_pr !decreases time step by two
+			 IF(.NOT. stationary_obstacle) THEN
+			    penal(:) = user_chi(nwlt_in,t_local + dt) !reset for different position due time step change
+                CALL time_step_cn (u, u_big, du, p_b, u_force, nwlt_in)
+		     ELSE
+                u_big = u_small_1
+			 END IF
+			 dt = dt/2.0_pr ! set dt to 1/2 time step
           END IF
-          
-!!! Oleg: Important - once moving obstacle is considered, we need to decide if we need to update penal at the final location.
-          IF(.NOT. stationary_obstacle) penal(:) = user_chi(nwlt_in,t_local + 2.0_pr*dt) !for moving or deformable
-          !PAUSE 'terminating'; CALL parallel_finalize; STOP
           
           !--Calculate solution with time step dt
           !p = p_b
@@ -107,6 +108,8 @@ CONTAINS
           !--Calculate another time step dt
           IF (par_rank.EQ.0) PRINT *,'-- Calculate another time step dt -- '
           CALL time_step_cn (u_small_1, u_small_2, du, p, u_force, nwlt_in)
+
+          dt = 2.0_pr * dt ! set dt to full time step
 
           !--Calculate error
           IF (imask_obstacle) THEN
@@ -153,11 +156,10 @@ CONTAINS
        IF(err<tol3/2.0_pr) THEN
           dt = MIN(dtmax,1.25_pr*dt)
           IF (par_rank.EQ.0) PRINT *,'Increasing dt by 25%'
-          dt_fix = .FALSE.
        END IF
     ELSE !--Non-adaptive time step
-       !!! Oleg: Important - once moving obstacle is considered, we need to decide if we need to update penal at the final location.
-       IF(.NOT. stationary_obstacle) penal(:) = user_chi(nwlt_in,t_local + dt) !for moving or deformable
+       !user_chi is set up for t_local + dt in wlt_3d_main
+       !IF(.NOT. stationary_obstacle) penal(:) = user_chi(nwlt_in,t_local + dt) !for moving or deformable
        IF (par_rank.EQ.0) PRINT *,'---------------------------Non-adaptive time step ----------------------------'
        du = 0.0_pr
        CALL time_step_cn (u, u, du, p, u_force, nwlt_in)

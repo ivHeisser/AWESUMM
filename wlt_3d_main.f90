@@ -36,6 +36,7 @@ PROGRAM wavelet_transform
   USE user_case
   USE SGS_incompressible
   USE hyperbolic_solver
+  USE penalization
   !  USE wlt_trns_mod
 
   !  USE fft_module !testing only DG
@@ -82,7 +83,7 @@ PROGRAM wavelet_transform
   INTEGER, DIMENSION(3) :: nxyz_a
   INTEGER   :: i, j, k,  ix, iy, idim ! dummy variables
   INTEGER   :: ie, ih, ixh, iyh, type
-  INTEGER   :: iii,meth2,iter_lev,iter_grid 
+  INTEGER   :: iii,meth2,iter_lev,iter_grid, iwrite_init
   INTEGER   ::  n_l, n_h, iter, iter_max, inum, idenom
 
   LOGICAL :: new_grid
@@ -270,18 +271,23 @@ PROGRAM wavelet_transform
         WRITE (*,'("MAXVAL(ABS(u(:),",I2,"))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
      END DO
 
-     IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
+     IF (imask_obstacle) THEN  
         !--Set up mask
-        IF(ALLOCATED(penal)) DEALLOCATE (penal)
-        ALLOCATE ( penal(1:nwlt), STAT=io_status )
-        CALL test_alloc( io_status, 'penal in main', nwlt )
-        penal = user_chi(nwlt,0.0_pr)
+        IF(ALLOCATED(penal) ) THEN
+           IF(size(penal) /= nwlt) THEN 
+              DEALLOCATE(penal)
+              ALLOCATE ( penal(1:nwlt), STAT=io_status )
+              CALL test_alloc( io_status, 'penal in main', nwlt )
+           END IF
+        ELSE
+           ALLOCATE ( penal(1:nwlt), STAT=io_status )
+           CALL test_alloc( io_status, 'penal in main', nwlt )
+        END IF
+        penal = user_chi(nwlt,t)
      END IF
 
-     
      CALL user_pre_process
      !!PAUSE 'WARNING: user_pre_process/user_post_process have been ignored in main:281,293'
-
 
      !
      ! WE call user_initial_conditions here, In user_initial_conditions we can see if we are doing a restart
@@ -398,6 +404,21 @@ PROGRAM wavelet_transform
      !--Set weights for area/volume associated with each wlt collocation point
      CALL set_weights()
 
+     IF (imask_obstacle) THEN  
+        !--Set up mask
+        IF(ALLOCATED(penal) ) THEN
+           IF(size(penal) /= nwlt) THEN 
+              DEALLOCATE(penal)
+              ALLOCATE ( penal(1:nwlt), STAT=io_status )
+              CALL test_alloc( io_status, 'penal in main', nwlt )
+		   END IF
+        ELSE
+           ALLOCATE ( penal(1:nwlt), STAT=io_status )
+           CALL test_alloc( io_status, 'penal in main', nwlt )
+        END IF
+        penal = user_chi(nwlt,t)
+     END IF
+
      !
      !Check Exact Solution if it exists
      !
@@ -455,8 +476,24 @@ PROGRAM wavelet_transform
      CALL set_weights()
 
      num1_tmp = 0     ! DEBUG number of adapt_grid calls
- 
+
+     iwrite_init = iwrite
+
+#ifdef OLEG_CONV !OLEG: convergence test
+  PRINT *, 'CONVERGENCE TEST: doing double loop for eta and eps'
+  EPS_LOOP: DO WHILE(eps >= eps_run) 
+  eta = eta_max 
+  ETA_LOOP: DO WHILE (eta >= eta_min) 
+     tol1 = MIN(1.0e-3_pr*eps, 1.0e-3_pr*SQRT(eta)) 
+     tol2 = MIN(1.0e-3_pr*eps, 1.0e-3_pr*SQRT(eta)) 
+     tol3 = MIN(1.0e-3_pr*eps, 1.0e-3_pr*SQRT(eta))
+	 iter = 1 
+#endif
+     new_grid = .TRUE. !tmp
+     j_mx_adj = j_mx !tmp
+
      DO WHILE (new_grid .AND. iter <= j_lev+2 .AND. iter /= -1)
+
         iter = iter+1
 
         IF(iter == 1) THEN
@@ -477,13 +514,21 @@ PROGRAM wavelet_transform
 
         END IF
         
-        IF (imask_obstacle) THEN  ! Oleg: integrate later with the obstacle mask
+        IF (imask_obstacle) THEN  
            !--Set up mask
-           IF(ALLOCATED(penal)) DEALLOCATE (penal)
-           ALLOCATE ( penal(1:nwlt), STAT=io_status )
-           CALL test_alloc( io_status, 'penal in main', nwlt )
+           IF(ALLOCATED(penal) ) THEN
+              IF(size(penal) /= nwlt) THEN 
+                 DEALLOCATE(penal)
+                 ALLOCATE ( penal(1:nwlt), STAT=io_status )
+                 CALL test_alloc( io_status, 'penal in main', nwlt )
+              END IF
+           ELSE
+              ALLOCATE ( penal(1:nwlt), STAT=io_status )
+              CALL test_alloc( io_status, 'penal in main', nwlt )
+           END IF
            penal = user_chi(nwlt,t)
         END IF
+
 
         CALL user_pre_process
         !
@@ -522,7 +567,7 @@ PROGRAM wavelet_transform
            CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,0) .AND. n_var_interpolate(:,0)) )
         END IF
 
-        !
+        !a
         !============ Additional variables to base grid adaptation
         ! 
         !
@@ -615,7 +660,7 @@ PROGRAM wavelet_transform
 
 
         !--Save the solution at the most recent time step
-        CALL save_solution(nwlt, n_var, scl, 0)
+        CALL save_solution(nwlt, n_var, scl, iwrite)
 
 
 
@@ -662,6 +707,20 @@ PROGRAM wavelet_transform
         !-- Update weights for area/volume associated with each wlt collocation point
         CALL set_weights()
 
+        IF (imask_obstacle) THEN  
+           !--Set up mask
+           IF(ALLOCATED(penal) ) THEN
+              IF(size(penal) /= nwlt) THEN 
+                 DEALLOCATE(penal)
+                 ALLOCATE ( penal(1:nwlt), STAT=io_status )
+                 CALL test_alloc( io_status, 'penal in main', nwlt )
+              END IF
+           ELSE
+              ALLOCATE ( penal(1:nwlt), STAT=io_status )
+              CALL test_alloc( io_status, 'penal in main', nwlt )
+           END IF
+           penal = user_chi(nwlt,t)
+        END IF
 
         !DO i=1,n_var
         !   WRITE(*,'("before Check_Exact_Soln MAXVAL(ABS(u(1:",i6,",",i2,")) = ", f15.7 )' ) nwlt, i, MAXVAL(ABS(u(1:nwlt,i)))
@@ -676,6 +735,20 @@ PROGRAM wavelet_transform
         ! this loop)
         !
 
+        IF (imask_obstacle) THEN  
+           !--Set up mask
+           IF(ALLOCATED(penal) ) THEN
+              IF(size(penal) /= nwlt) THEN 
+                 DEALLOCATE(penal)
+                 ALLOCATE ( penal(1:nwlt), STAT=io_status )
+                 CALL test_alloc( io_status, 'penal in main', nwlt )
+              END IF
+           ELSE
+              ALLOCATE ( penal(1:nwlt), STAT=io_status )
+              CALL test_alloc( io_status, 'penal in main', nwlt )
+           END IF
+           penal = user_chi(nwlt,t)
+        END IF
 
         IF(n_var_exact > 0) THEN
            IF (par_rank.EQ.0) THEN
@@ -702,8 +775,20 @@ PROGRAM wavelet_transform
         END IF
         
         IF( BTEST(debug_level,0) ) PAUSE
-     END DO
-     
+     END DO 
+#ifdef OLEG_CONV
+     !OLEG: convergence test  
+     CALL user_stats(u, j_mn, -1) ! final user defined staistics output
+     iwrite = iwrite + 1
+     eta = 0.01_pr*eta !tmp
+  END DO ETA_LOOP
+  eps = 0.1_pr*eps !tmp
+  END DO EPS_LOOP
+  eps = 10.0_pr * eps
+  eta = 100.0_pr * eta
+  iwrite_init = iwrite-1
+#endif
+
      IF( BTEST(debug_level,0).AND.par_rank.EQ.0 ) &                    ! print statistics from MAIN
           PRINT *, 'DEBUG: number of adapt_grid call is ', num1_tmp    !
 !!$     PAUSE
@@ -777,14 +862,13 @@ PROGRAM wavelet_transform
   IF (par_rank.EQ.0) WRITE (6,'("Start Time Integration"/)')
   new_grid = .TRUE.
   
-  !PAUSE 
   !*********** Initial Conditions ************
   IF(IC_restart) THEN
      iwrite = IC_restart_station !write next file # as one plus the restart file #
      twrite = t 
      first_loop_after_restart = .TRUE.
   ELSE
-     iwrite = 1
+     iwrite = iwrite_init+1
      it = 0 ; t = t_begin ; twrite = t_begin + dtwrite;
      first_loop_after_restart = .FALSE.
   END IF
@@ -907,20 +991,17 @@ PROGRAM wavelet_transform
         IF(ALLOCATED(penal) ) THEN
            IF(size(penal) /= nwlt) THEN 
               DEALLOCATE(penal)
-              ALLOCATE ( penal(nwlt), STAT=io_status )
+              ALLOCATE ( penal(1:nwlt), STAT=io_status )
               CALL test_alloc( io_status, 'penal in main', nwlt )
            END IF
         ELSE
-           ALLOCATE ( penal(nwlt), STAT=io_status )
+           ALLOCATE ( penal(1:nwlt), STAT=io_status )
            CALL test_alloc( io_status, 'penal in main', nwlt )
         END IF
-        penal = user_chi(nwlt,t)
+        penal = user_chi(nwlt,t+dt)
      END IF
-
-     
      
      CALL user_pre_process
-     
      
      !
      !  time advancement 
@@ -939,8 +1020,8 @@ PROGRAM wavelet_transform
      ELSE IF( time_integration_method == TIME_INT_Crank_Nicholson ) THEN
 
         DO i=1,n_integrated
-			PRINT *,'MINMAX(u):',i,MINVAL(u(:,i)),MAXVAL(u(:,i))
-		END	DO
+           PRINT *,'MINMAX(u):',i,MINVAL(u(:,i)),MAXVAL(u(:,i))
+        END DO
         CALL time_adv_cn (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, t)
 
      ELSE
@@ -969,7 +1050,7 @@ PROGRAM wavelet_transform
 
      
      !--Calculate cfl
-     CALL timer_reset(5); CALL timer_start(5)
+     CALL timer_reset(8); CALL timer_start(8)
      CALL cal_cfl (u(:,1:n_integrated), cfl)
      IF (par_rank.EQ.0) PRINT *,'CFL = ', cfl
      
@@ -990,7 +1071,7 @@ PROGRAM wavelet_transform
         IF (par_rank.EQ.0) PRINT *, 'dt is increased toward original: dt=',dt
         IF( dt == dt_original) dt_changed = .FALSE.
      END IF
-     CALL timer_stop(5)
+     CALL timer_stop(8)
      
      
      !
@@ -1163,6 +1244,21 @@ PROGRAM wavelet_transform
      !--Update weights for area/volume associated with each wlt collocation point
      CALL set_weights()
 
+     IF (imask_obstacle) THEN  
+        !--Set up mask
+        IF(ALLOCATED(penal) ) THEN
+           IF(size(penal) /= nwlt) THEN 
+              DEALLOCATE(penal)
+              ALLOCATE ( penal(1:nwlt), STAT=io_status )
+              CALL test_alloc( io_status, 'penal in main', nwlt )
+           END IF
+        ELSE
+           ALLOCATE ( penal(1:nwlt), STAT=io_status )
+           CALL test_alloc( io_status, 'penal in main', nwlt )
+        END IF
+        penal = user_chi(nwlt,t)
+     END IF
+     
      !
      !--Calculate error
      !

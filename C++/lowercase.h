@@ -51,6 +51,7 @@
 #define DB_TEST_IF_IN_SIG_LIST_BY_POINTER db_test_if_in_sig_list_by_pointer_
 #define DB_TEST_NODE db_test_node_
 #define DB_UPDATE_DB db_update_db_
+#define DB_UPDATE_PROC_INFO db_update_proc_info_
 #define DB_UPDATE_TYPE_LEVEL db_update_type_level_
 #define DB_WRITE_AMR_COMMENT db_write_amr_comment_
 #define DB_WRITE_TREE_NODES db_write_tree_nodes_
@@ -95,6 +96,7 @@
 #define DB_TEST_IF_IN_SIG_LIST_BY_POINTER db_test_if_in_sig_list_by_pointer
 #define DB_TEST_NODE db_test_node
 #define DB_UPDATE_DB db_update_db
+#define DB_UPDATE_PROC_INFO db_update_proc_info
 #define DB_UPDATE_TYPE_LEVEL db_update_type_level
 #define DB_WRITE_AMR_COMMENT db_write_amr_comment
 #define DB_WRITE_TREE_NODES db_write_tree_nodes

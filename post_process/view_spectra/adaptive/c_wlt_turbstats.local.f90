@@ -145,7 +145,7 @@ PROGRAM wavelet_interpolation
 
     ! set n_assym_prdct/prdct_bnd/updt/updt_bnd
     ! (keep values from .res file)
-    CALL set_max_assymetry ( KEEP_READ_INPUT=.TRUE. )
+    CALL set_max_assymetry ( .TRUE. )
 
     nbnd = 0
     ibnd=imp6(i_h_inp)

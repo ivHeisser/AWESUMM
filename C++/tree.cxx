@@ -340,8 +340,10 @@ Forest::~Forest()
 
 
 
+//------------------------------------------------------------------------------------------------------
 // Write Nwlt_per_Tree array for the current processor (sig+adj)
 // (it may be different on another processor)
+//------------------------------------------------------------------------------------------------------
 int Forest::set_nwlt_per_tree (int*tree_LB_weight, const int number_of_trees) {
   
   if (number_of_trees != this->number_of_trees) return 1;
@@ -398,6 +400,73 @@ int Forest::set_nwlt_per_tree (int*tree_LB_weight, const int number_of_trees) {
 }
 
 
+
+//------------------------------------------------------------------------------------------------------
+// update tree-per-proc info:
+// 1) tree->proc, 2) link-lists for each node
+//------------------------------------------------------------------------------------------------------
+void Forest::update_proc_info (const int*const new_procs) {
+  
+  int main_index,
+    ilow,
+    ci,
+    old_proc,
+    totc,
+    depth = g->J_MAX - g->J_TREE + 1;                        // max path length
+  vector <Node*> path_node (depth, (Node*) 0);               // current path
+  vector <int>   path_cindex (depth,  0);                    // current child index
+  
+  
+  for (int si=0; si < number_of_trees; ++si ) {     // for each tree -------------------------------
+    
+    if (trees[si]->get_proc() == new_procs[si] ) continue;
+    // skip trees which do not change owner processor
+    // and update the others:
+    
+    
+    // 1) tree->proc
+    old_proc = trees[si]->get_proc();
+    trees[si]->set_proc( new_procs[si] );
+    
+    
+    // 2) link-lists for each node
+    main_index = 0;                                             // to which position path_...[] is filled
+    Node *node = path_node[0] = trees[si]->get_root();          // initialize path's beginning
+    path_cindex[0] = 0;                                         // ...
+    
+    while (true) {                                  // the main cycle ===============================
+      ilow = path_cindex [main_index];
+      totc = 0;
+      
+      if (found_nonzero_child_link (node,ci,ilow,totc)) {
+	main_index ++;
+	node = path_node [main_index] = node->leaves [ci];
+	path_cindex [main_index-1] = ci+1;
+	path_cindex [main_index]   = 0;
+	
+      } else {
+	{
+	  Type_level *the_list = node->get_tlp();
+	  if (the_list) the_list->tlp_node_exclude (node);                 // exclude
+	  update_type_level ( node, old_proc, new_procs[si] );             // update proc
+	  if (the_list) the_list->tlp_node_include_f (node);               // include
+	}
+	
+	main_index --;
+	if (main_index < 0) break;
+	
+	path_node   [main_index+1] = 0;
+	path_cindex [main_index+1] = 0;
+	node = path_node [main_index];
+      }
+    }                                               // the main cycle ===============================
+    
+    for (int i=1; i< depth; ++i) {                              // clear the path
+      path_node   [i] = 0;                                      // ...
+      path_cindex [i] = 0;                                      // ...
+    }
+  }                                                 // for each tree ------------------------------- 
+}
 
 
 
@@ -1836,6 +1905,8 @@ void Forest::count_tree_nodes (const int*const t_num, const int t_num_size, int*
     }
   }                                    // for each tree t_num[i]
 }
+
+
 
 
 //------------------------------------------------------------------------------------------------------

@@ -305,13 +305,13 @@ CONTAINS
     INTEGER, INTENT(IN), OPTIONAL :: VERB                       ! verbose level 0,2 (instead of 1)
     LOGICAL, INTENT(IN), OPTIONAL :: EXACT                      ! write exact data without any assumptions
     CHARACTER(LEN=LEN(file_cwlt)) name_tmp
-    INTEGER :: i, save_vort, verb_level, name_len
+    INTEGER :: i, save_vort, verb_level_, name_len
     LOGICAL :: do_exact
 
 
     !============== GENERAL SECTION BEGIN =========================================================
-    verb_level = 1                           ! default - do print short output
-    IF (PRESENT(VERB)) verb_level = VERB
+    verb_level_ = 1                           ! default - do print short output
+    IF (PRESENT(VERB)) verb_level_ = VERB
     name_len = -1                            ! default - no NAME, so use generic
     name_tmp = ''
     IF (PRESENT(NAME)) name_tmp = TRIM(ADJUSTL(NAME))
@@ -339,7 +339,7 @@ CONTAINS
     !------------------------
     ! 02/01/2007 .res endian independent format
     ! this is the recommended format
-    CALL save_solution_aux_1( nlocal, ieq, scl, it_local, save_vort, verb_level, name_tmp, name_len, do_exact )
+    CALL save_solution_aux_1( nlocal, ieq, scl, it_local, save_vort, verb_level_, name_tmp, name_len, do_exact )
     
 
   END SUBROUTINE save_solution
@@ -607,7 +607,7 @@ CONTAINS
     LOGICAL, INTENT(IN), OPTIONAL :: IGNOREINIT   ! ingore .inp values
     LOGICAL, INTENT(IN), OPTIONAL :: CLEAN_IC_DD  ! deallocate IC_par_proc_tree()
     LOGICAL, INTENT(IN), OPTIONAL :: ZERO_UPDATE  ! set n_update to zero (n2m does not need that)
-    INTEGER :: verb_level,                      & ! 0, 1, 2
+    INTEGER :: verb_level_,                      & ! 0, 1, 2
          len_uvars, ierr,                       &
          IC_par_rank, i                                ! counter of files to read
     LOGICAL :: do_exact, read_all_vars, &
@@ -623,8 +623,8 @@ CONTAINS
     !============== GENERAL SECTION BEGIN =========================================================
     NULLIFY (fntr)
     
-    verb_level = 1                            ! default - do print short output
-    IF (PRESENT(VERBLEVEL)) verb_level = VERBLEVEL
+    verb_level_ = 1                            ! default - do print short output
+    IF (PRESENT(VERBLEVEL)) verb_level_ = VERBLEVEL
     do_exact = .FALSE.                        ! default - allow assumptions while reading
     IF (PRESENT(EXACT)) do_exact = EXACT
     read_all_vars = do_read_all_vars          ! default - pass flags as they are
@@ -661,7 +661,7 @@ CONTAINS
     
 
     
-    IF (verb_level.GE.1) THEN
+    IF (verb_level_.GE.1) THEN
        PRINT *, '**********************************************'
        PRINT *, 'Reading Solution file:',TRIM(filename)
     END IF
@@ -673,7 +673,7 @@ CONTAINS
     ! from the file which exact name is provided in .inp (it could be from some other processor)
     ! First, try reading in 02/01/2007 .res endian independent format
     CALL read_solution_aux_1( &
-         scl, filename, .FALSE., len_uvars, ierr, verb_level, EXACT=do_exact, PART_READ=2, FILENUMTOREAD=fntr, &
+         scl, filename, .FALSE., len_uvars, ierr, verb_level_, EXACT=do_exact, PART_READ=2, FILENUMTOREAD=fntr, &
          IGNOREINIT=do_ignoreinit, CLEAN_IC_DD=do_clean_ic_dd, ZERO_UPDATE=do_zero_update )
     IF (ierr.NE.0 ) THEN
        ! warn users and
@@ -717,14 +717,14 @@ CONTAINS
              
              CALL read_solution_aux_1( scl, &
                   TRIM( IC_filename( 1:INDEX(IC_filename(1:LEN_TRIM(IC_filename)-4),'.',BACK=.TRUE.)-1 )//TRIM(IC_par_rank_str)//'.res' ), &
-                  read_all_vars, len_uvars, ierr, verb_level, EXACT=do_exact, APPEND=do_append, &
+                  read_all_vars, len_uvars, ierr, verb_level_, EXACT=do_exact, APPEND=do_append, &
                   UTMP=utmp, UOLD=uold, OLEN=olen, IGNOREINIT=do_ignoreinit, ZERO_UPDATE=do_zero_update )
           ELSE                ! <<---------------------------------- single file mode
              !PRINT *, 'single file mode reading'
              WRITE (*,'("reading at ",I5,": ", A)') par_rank, TRIM(filename)
              CALL read_solution_aux_1( scl, &
                   filename, &
-                  read_all_vars, len_uvars, ierr, verb_level, EXACT=do_exact, APPEND=do_append, &
+                  read_all_vars, len_uvars, ierr, verb_level_, EXACT=do_exact, APPEND=do_append, &
                   UTMP=utmp, UOLD=uold, OLEN=olen, IGNOREINIT=do_ignoreinit, ZERO_UPDATE=do_zero_update )
              EXIT
           END IF
@@ -1515,7 +1515,6 @@ CONTAINS
   ! obsolete 01/31/2007 format, do NOT edit, for backward compatibility only
   SUBROUTINE  read_solution_dim_aux_0( filename )
     USE PRECISION
-    USE sizes
     USE wlt_vars           ! dim
     USE debug_vars         ! test_alloc
     IMPLICIT NONE
@@ -1560,7 +1559,6 @@ CONTAINS
   SUBROUTINE  read_solution_hdr(funit, form, version, hdr_len)
     USE PRECISION
     USE pde
-    USE sizes
     USE io_3D_vars
     IMPLICIT NONE
     INTEGER   :: funit !inout file unit
@@ -1932,6 +1930,10 @@ CONTAINS
     call input_real ('W3',w3 ,'stop', &
          ' w3 !underrelaxation factor for weighted Jacoby (boundary points)')
 
+    w_penal = w2
+    call input_real ('W_penal',w_penal ,'default', &
+         ' w_pena !underrelaxation factor for weighted Jacoby (for penalized points)')
+
     call input_real ('W_min',w_min ,'stop', &
          ' w_min !correction factor')
 
@@ -2078,6 +2080,12 @@ CONTAINS
     stationary_obstacle = .TRUE.
     call input_logical ('stationary_obstacle',stationary_obstacle,'default', &
        ' stationary_obstacle! TRUE - if obstacle does not move and does not deform in time')
+
+    IF(stationary_obstacle) THEN
+		Dpenal_factor = 1.0_pr
+	ELSE
+		Dpenal_factor = 2.0_pr
+	END IF
 
     read_geometry = .FALSE.
     call input_logical ('read_geometry',read_geometry,'default', &
@@ -2576,7 +2584,7 @@ CONTAINS
   SUBROUTINE read_solution_aux_0( scl, do_restart, filename, do_read_all_vars, len_uvars )
     USE PRECISION
     USE pde
-    USE sizes
+    USE sizes              ! nwlt
     USE field
     USE wlt_vars
     USE wlt_trns_mod

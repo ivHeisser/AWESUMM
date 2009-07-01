@@ -683,7 +683,7 @@ CONTAINS
     
     
     
-    CALL timer_start(8)
+    CALL timer_start(3)
     IF ( BTEST(debug_level,1) ) PRINT *, 'adapt_grid:'
     
     
@@ -809,6 +809,7 @@ CONTAINS
     
     
 #ifdef MULTIPROC
+    CALL timer_start(5)
     !***********************************************************
     !* Repartition the domain
     !***********************************************************
@@ -829,7 +830,21 @@ CONTAINS
     !
     ! Forth, delete nodes marked as from other processors from link lists and db
     ! (to clean the trees passed to other processors)
+    !CALL DB_clean_other_proc_nodes
+    !  It might unnecessary clean some of the adjacent nodes laying close to
+    !  the current processor domain.
+    ! ! --------------------------------------
+    ! ! WARNING
+    ! ! Alternatively, keeping cleaning the others we may need to re-mark adjacent
+    ! ! from the other processors:
     CALL DB_clean_other_proc_nodes
+    
+    CALL adjacent_wlt_DB (ij_adj, adj_type, par_rank, par_rank)
+    CALL add_nodes_DB (j_lev)
+    IF(BNDzone) CALL bnd_zone_DB (j_lev)
+    CALL zone_wlt_DB (j_lev,j_zn)
+    ! ! --------------------------------------
+    CALL timer_stop(5)
 #endif
 
     
@@ -1187,7 +1202,7 @@ CONTAINS
 #endif
     
     
-    CALL timer_stop(8)
+    CALL timer_stop(3)
     
     
   END SUBROUTINE adapt_grid
@@ -2538,6 +2553,7 @@ CONTAINS
                nodebuffer_recv, valuebuffer_recv, num_recv)
           ! write the obtained values
 !!$       PRINT *, 'proc',par_rank,'num_recv=',num_recv
+!!$          ierr = 0
           DO i = 1, num_recv
              ixyz(1:dim) = INT(MOD(nodebuffer_recv(i)-1,i_p(1:dim))/i_p(0:dim-1))
              CALL DB_test_node ( ixyz, j_mx, c_pointer )
@@ -2546,10 +2562,17 @@ CONTAINS
 !!$             PRINT *, 'adding',ixyz
                 dA(ii) = dA(ii) + valuebuffer_recv(i)
              ELSE
-                PRINT *, 'proc=',par_rank,': node',ixyz, 'does not exist'
+                PRINT *, 'proc=',par_rank,': node',ixyz, 'does not exist', c_pointer
+                CALL DB_get_proc_by_coordinates (ixyz, j_mx, ierr)
+                PRINT *, 'get_proc_by_coordinates = ', ierr
+!!$                ierr = 1
                 CALL parallel_finalize; STOP 1
              END IF
           END DO
+!!$          IF (ierr.NE.0) THEN
+!!$             CALL parallel_finalize; STOP 1
+!!$          END IF
+
           ! clean the buffers
           IF (num_recv.NE.0) DEALLOCATE( nodebuffer_recv, valuebuffer_recv)
           DEALLOCATE( nodebuffer, valuebuffer)

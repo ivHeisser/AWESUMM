@@ -44,9 +44,9 @@ ifeq ($(LOCAL_COMPILE_MODE),0)
 else
 ifeq ($(LOCAL_COMPILE_MODE),1)
   #optimize, debug, profile
-  FFLAGS   =	-O3 -g -pg   -heap-arrays 4194304 -fpp -std95 -extend_source -cm -mtune=pentium4 -Vaxlib
-  F77FLAGS =	-O3 -g -pg   -heap-arrays 4194304 -fpp -cm -mtune=pentium4 -Vaxlib
-  CCFLAG   =	-O3 -g -pg   -unroll3 -mtune=pentium4 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
+  FFLAGS   =	-O3    -heap-arrays 4194304 -fpp -std95 -mtune=pentium4 
+  F77FLAGS =	-O3    -heap-arrays 4194304 -fpp -mtune=pentium4 
+  CCFLAG   =	-O3    -unroll3 -mtune=pentium4 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 else
 ifeq ($(LOCAL_COMPILE_MODE),2)
   #unoptimized with debugging

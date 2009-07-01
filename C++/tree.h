@@ -177,6 +177,7 @@ class Tree
   
   inline Node* get_root () const { return root; }
   inline int get_proc () const { return proc; }
+  inline void set_proc (int p) { proc = p; }
   
   void reshuffle (Node*);
 
@@ -291,6 +292,7 @@ class Forest
   inline int get_proc () const { return par_rank; }
   void count_tree_nodes (const int*const, const int, int*, int*, Value*, const int);
   int get_proc_by_coordinates (const int[], const int) const;
+  void update_proc_info (const int*const);
   inline bool get_processor_of_the_node (const Node* const n) const
     {
       // return the node's processor based on its tlp index,
@@ -389,7 +391,12 @@ class Forest
 			     Node**, float*, float*,const int*const vars, const int vsize,
 			     const std::vector< float >&, const std::vector< std::vector<float> >&,
 			     int&, Value*);
+  // set tlp_index for the node;
   void set_type_level (Node*, const int&);
+  // change tlp_index according to the new owner processor of the node
+  inline void update_type_level (Node* node, const int& old_proc, const int& new_proc) {
+    node->tlp_index += f_sig.get_pow5()*(new_proc-old_proc);
+  }
 #ifdef EBUG
  private:
   void print_box (Node**);

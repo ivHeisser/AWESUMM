@@ -2,7 +2,7 @@ MODULE util_mod
   USE debug_vars
   USE wlt_vars
   USE wavelet_filters_vars
-  USE wlt_trns_mod
+  !USE wlt_trns_mod
   IMPLICIT NONE
 
 CONTAINS
@@ -197,8 +197,6 @@ CONTAINS
     REAL(pr) :: sum_dA_global, sum_dA_level_global
     
 
-    CALL timer_start(3)
-    
 
     !--Set weights for area/volume associated with each wlt collocation point
     IF(ALLOCATED(dA)) DEALLOCATE (dA)
@@ -224,8 +222,6 @@ CONTAINS
        PRINT *,'TEST sum dA/area = ', sum_dA_global/PRODUCT(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))
     END IF
     
-
-    CALL timer_stop(3)
 
 
     !TEST ONLY
