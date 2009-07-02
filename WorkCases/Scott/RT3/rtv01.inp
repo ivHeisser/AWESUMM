@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'trials_new19.'
+file_gen = 'trials_new20.'
 dimension = 2		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
 IC_restart_station  = 1142            #  ICrestart_station, after restart the next station number to use
@@ -42,11 +42,11 @@ j_mn_init = 1              	#  J_mn_init force J_mn == J_INIT while adapting to 
 j_lev_init = 3          	#  starts adapting IC by having all the points on this level of resolution
 j_IC = 20            	#  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 1         	#  J_MN
-J_MX = 8            	#  J_MX
+J_MX = 7            	#  J_MX
 J_FILT = 20            	#  J_FILT
 j_zn = 2                #  j_zone
 
-M_vector = 16,8,8	#  Mx, etc
+M_vector = 32,16,16	#  Mx, etc
 #M_vector = 160,8,8	#  Mx, etc  - For non-adaptive, unity aspect ratio
 periodic = 0,1,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform

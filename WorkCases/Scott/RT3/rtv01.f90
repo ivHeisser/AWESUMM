@@ -62,10 +62,12 @@ CONTAINS
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i, l   !4extra
     CHARACTER(LEN=8) :: specnum  !4extra
-    PRINT * ,''
-    PRINT *, '**********************Setting up PDE*****************'
-    PRINT * ,'CASE: Rayleigh-Taylor Instability '
-    PRINT *, '*****************************************************'
+    IF (par_rank.EQ.0) THEN
+       PRINT * ,''
+       PRINT *, '**********************Setting up PDE*****************'
+       PRINT * ,'CASE: Rayleigh-Taylor Instability '
+       PRINT *, '*****************************************************'
+    END IF
 
     n_integrated = dim + 1 + Nspec      
     n_time_levels = 1  !--3 time levels
@@ -276,17 +278,18 @@ CONTAINS
 !!$    scaleCoeff(5) = 0.1_pr
 
 
-    PRINT *, 'n_integrated = ',n_integrated 
-    PRINT *, 'n_time_levels = ',n_time_levels
-    PRINT *, 'n_var_time_levels = ',n_var_time_levels 
-    PRINT *, 'n_var = ',n_var 
-    PRINT *, 'n_var_exact = ',n_var_exact 
-    PRINT *, '*******************Variable Names*******************'
-    DO i = 1,n_var
-       WRITE (*, u_variable_names_fmt) u_variable_names(i)
-    END DO
-    PRINT *, '****************************************************'
-
+    IF (par_rank.EQ.0) THEN
+       PRINT *, 'n_integrated = ',n_integrated 
+       PRINT *, 'n_time_levels = ',n_time_levels
+       PRINT *, 'n_var_time_levels = ',n_var_time_levels 
+       PRINT *, 'n_var = ',n_var 
+       PRINT *, 'n_var_exact = ',n_var_exact 
+       PRINT *, '*******************Variable Names*******************'
+       DO i = 1,n_var
+          WRITE (*, u_variable_names_fmt) u_variable_names(i)
+       END DO
+       PRINT *, '****************************************************'
+    END IF
   END SUBROUTINE  user_setup_pde
 
 
@@ -366,15 +369,17 @@ CONTAINS
      puregamma(:)=puregamma(:)/(puregamma(:)-pureR(:))  !gamma=cp/(cp-R)
      c0(:)=DSQRT(puregamma(:)*pureR(:)*Tconst)
 
-     PRINT *,'MW_in:', MW_in
-     PRINT *,'cp_in:', cp_in
-     PRINT *,'gamm: ', gamm
-     PRINT *,'At:   ', At
-     PRINT *,'pureX:', pureX
-     PRINT *,'pureY:', pureY
-     PRINT *,'pureR:', pureR
-     PRINT *,'pureg:', pureg
-     PRINT *,'puregamma:', puregamma
+     IF (par_rank.EQ.0) THEN
+        PRINT *,'MW_in:', MW_in
+        PRINT *,'cp_in:', cp_in
+        PRINT *,'gamm: ', gamm
+        PRINT *,'At:   ', At
+        PRINT *,'pureX:', pureX
+        PRINT *,'pureY:', pureY
+        PRINT *,'pureR:', pureR
+        PRINT *,'pureg:', pureg
+        PRINT *,'puregamma:', puregamma
+     END IF
 
   IF (IC_restart ) THEN !in the case of restart
     !if restarts - DO NOTHING
@@ -396,11 +401,13 @@ CONTAINS
            IF (useminpts) ptsacross = MAX(ptsacross,minpts)
         END IF
         actdellen = REAL(ptsacross-1,pr)*Lxyz(1)/REAL(mxyz(1)*2**(j_del-1),pr)
-        PRINT *, ' ptsacross=', ptsacross
-        PRINT *, ' dellen=', dellen
-        PRINT *, ' actual dellen=', actdellen
-        PRINT *, ' j_lev=', j_lev
-        PRINT *, ' j_del=', j_del
+        IF (par_rank.EQ.0) THEN
+           PRINT *, ' ptsacross=', ptsacross
+           PRINT *, ' dellen=', dellen
+           PRINT *, ' actual dellen=', actdellen
+           PRINT *, ' j_lev=', j_lev
+           PRINT *, ' j_del=', j_del
+        END IF
         CALL deltapts(j_del,tempdel,1,ptsacross)
         icerfdelta=tempdel
         CALL deltapts(j_del,tempdel,0,ptsacross)
@@ -413,7 +420,7 @@ CONTAINS
      mydel=1.0e-8_pr
      myiter=1
      curtau=0.1_pr
-     PRINT *,'ENTERING MY NEWTON METHOD FOR n... ','n=',nold
+     IF (par_rank.EQ.0) PRINT *,'ENTERING MY NEWTON METHOD FOR n... ','n=',nold
      DO WHILE (iterdiff>newtontol)
         DO bigi=1,2
            ntem=nold
@@ -488,12 +495,14 @@ CONTAINS
         iterdiff=ABS(deln)/initdiff
         IF (ABS(deln)<1.0e-16) iterdiff=0.0_pr
 
-        PRINT *, 'During iter ', myiter, ' iterdiff/initdiff = ', iterdiff 
-        PRINT *, 'initdiff=', initdiff, '  n=', nold
-        PRINT *, 'tau=',curtau
+        IF (par_rank.EQ.0) THEN
+           PRINT *, 'During iter ', myiter, ' iterdiff/initdiff = ', iterdiff 
+           PRINT *, 'initdiff=', initdiff, '  n=', nold
+           PRINT *, 'tau=',curtau
+        END IF
         myiter=myiter+1
      END DO
-     PRINT *,'LEAVING  MY NEWTON METHOD FOR n... ','n=',nold
+     IF (par_rank.EQ.0) PRINT *,'LEAVING  MY NEWTON METHOD FOR n... ','n=',nold
 
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Finding n^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -518,17 +527,23 @@ CONTAINS
               END DO
               IF (shiftp) THEN
                  pshift=DLOG(Pint)-pudu(minzloc,1,bigi)  
-                 PRINT *, 'SHIFTING LN[PRESSURE] AFTER LINSOLVE'
-                 PRINT *, 'rank', par_rank, 'MINZDIFF=', minzdiff, ' MINZLOC=', minzloc
-                 PRINT *, 'rank', par_rank, 'ln(p(minzloc))=', pudu(minzloc,1,bigi), ' lnpshift=', pshift
+                 IF (par_rank.EQ.0) THEN
+                    PRINT *, 'SHIFTING LN[PRESSURE] AFTER LINSOLVE'
+                    PRINT *, 'rank', par_rank, 'MINZDIFF=', minzdiff, ' MINZLOC=', minzloc
+                    PRINT *, 'rank', par_rank, 'ln(p(minzloc))=', pudu(minzloc,1,bigi), ' lnpshift=', pshift
+                 END IF
                  CALL valminzdiff(minzdiff,pshift)
-                 PRINT *, 'SHIFTING LN[PRESSURE] AFTER LINSOLVE'
-                 PRINT *, 'rank', par_rank, 'MINZDIFF=', minzdiff, ' MINZLOC=', minzloc
-                 PRINT *, 'rank', par_rank, 'ln(p(minzloc))=', pudu(minzloc,1,bigi), ' lnpshift=', pshift
-                 PRINT *, 'lnPtop=', Ptop
+                 IF (par_rank.EQ.0) THEN
+                    PRINT *, 'SHIFTING LN[PRESSURE] AFTER LINSOLVE'
+                    PRINT *, 'rank', par_rank, 'MINZDIFF=', minzdiff, ' MINZLOC=', minzloc
+                    PRINT *, 'rank', par_rank, 'ln(p(minzloc))=', pudu(minzloc,1,bigi), ' lnpshift=', pshift
+                    PRINT *, 'lnPtop=', Ptop
+                 END IF
                  pudu(:,1,bigi)=pudu(:,1,bigi)+pshift
-                 PRINT *, 'AFTER SHIFTING LN[PRESSURE]'
-                 PRINT *, 'new ln(p(minzloc))', pudu(minzloc,1,bigi)
+                 IF (par_rank.EQ.0) THEN
+                    PRINT *, 'AFTER SHIFTING LN[PRESSURE]'
+                    PRINT *, 'new ln(p(minzloc))', pudu(minzloc,1,bigi)
+                 END IF
               END IF    
               pudu(:,1,bigi)=DEXP(pudu(:,1,bigi))
               Ptop=MINVAL(pudu(:,1,bigi))
@@ -550,13 +565,17 @@ CONTAINS
               IF (shiftp) THEN
                  pshift=pudu(minzloc,1,bigi)/Pint 
                  CALL valminzdiff(minzdiff,pshift)
-                 PRINT *, 'SHIFTING PRESSURE AFTER LINSOLVE'
-                 PRINT *, 'MINZDIFF=', minzdiff, ' MINZLOC=', minzloc
-                 PRINT *, 'p(minzloc)=', pudu(minzloc,1,bigi), ' pshift=', pshift
-                 PRINT *, 'Ptop=', Ptop
+                 IF (par_rank.EQ.0) THEN
+                    PRINT *, 'SHIFTING PRESSURE AFTER LINSOLVE'
+                    PRINT *, 'MINZDIFF=', minzdiff, ' MINZLOC=', minzloc
+                    PRINT *, 'p(minzloc)=', pudu(minzloc,1,bigi), ' pshift=', pshift
+                    PRINT *, 'Ptop=', Ptop
+                 END IF        
                  pudu(:,1,bigi)=pudu(:,1,bigi)/pshift
-                 PRINT *, 'AFTER SHIFTING PRESSURE'
-                 PRINT *, 'new p(minzloc)', pudu(minzloc,1,bigi)    
+                 IF (par_rank.EQ.0) THEN
+                    PRINT *, 'AFTER SHIFTING PRESSURE'
+                    PRINT *, 'new p(minzloc)', pudu(minzloc,1,bigi)    
+                 END IF
               END IF
               Ptop=MINVAL(pudu(:,1,bigi)) 
               CALL parallel_global_sum (REALMINVAL=Ptop)
@@ -807,7 +826,7 @@ CONTAINS
           e0top = Tconst*SUM((cp_in(:) - 1.0_pr/MW_in(:))*Y0top(:))/Ma**2
           rhoetop = e0top*rho0top
 
-          PRINT *, 'Top location:', x(minzloc,:)
+          IF (par_rank.EQ.0) PRINT *, 'Top location:', x(minzloc,:)
 
           minzdiff=Lxyz(1)
           minzloc=1
@@ -839,6 +858,7 @@ CONTAINS
           e0bot = Tconst*SUM((cp_in(:) - 1.0_pr/MW_in(:))*Y0bot(:))/Ma**2
           rhoebot = e0bot*rho0bot
 
+         IF (par_rank.EQ.0) THEN
           PRINT *, 'Bottom location:', x(minzloc,:)
 
           PRINT *, '---BOUNDARY VALUES---'
@@ -863,6 +883,7 @@ CONTAINS
           PRINT *, 'rhoe_bot=', rhoebot
 
           PRINT *, '^^^BOUNDARY VALUES^^^'
+         END IF
 
           IF (usewall) THEN
              bndvals(nden,1)=rho0bot
@@ -962,11 +983,13 @@ CONTAINS
           dP0(2)=pshift
 
           
+         IF (par_rank.EQ.0) THEN
           PRINT *, 'rhoYg', rhoYg
           PRINT *, 'dP0', dP0
           PRINT *, 'P0', P0
           PRINT *, 'drho0', drho0
           PRINT *, 'c0', c0
+         END IF
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Zero Order Quantities^^^^^^^^^^^^^^^^^^^^^^^^^^^
   
        IF (tfacczn>0.0_pr) THEN
@@ -977,6 +1000,7 @@ CONTAINS
           xyzzone(2,1) =  Lczn
           cczn = MINVAL(SQRT(gamm/MW_in*Tconst/Ma**2))
           tczn = MAXVAL(ABS(xyzlimits(:,1)))/cczn*tfacczn
+         IF (par_rank.EQ.0) THEN
           PRINT *, '*****************************************************'
           PRINT *, 'APPLYING TEMPORARY COORD_ZONE'
           PRINT *, 'COORD_ZONE OUTSIDE OF x=[',-Lczn,',',Lczn,']'
@@ -985,11 +1009,13 @@ CONTAINS
           PRINT *, 'TIME SAFETY FACTOR: ', tfacczn
           PRINT *, 'STOPPING TIME FOR COORD_ZONE: ', tczn
           PRINT *, '*****************************************************'
+         END IF
           modczn = .TRUE.
         ELSE
           modczn = .FALSE.
           cczn = MINVAL(SQRT(gamm/MW_in*Tconst/Ma**2))
           itczn = Lczn/cczn*itfacczn
+         IF (par_rank.EQ.0) THEN
           PRINT *, '*****************************************************'
           PRINT *, 'TEMPORARY COORD_ZONE WILL START LATER'
           PRINT *, 'COORD_ZONE OUTSIDE OF x=[',-Lczn,',',Lczn,']'
@@ -998,10 +1024,11 @@ CONTAINS
           PRINT *, 'STARTING TIME SAFETY FACTOR: ', itfacczn
           PRINT *, 'STARTING TIME FOR COORD_ZONE: ', itczn
           PRINT *, '*****************************************************'
+         END IF
         END IF  
        END IF
 
-  WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
+  IF (par_rank.EQ.0) WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
 
   END SUBROUTINE user_initial_conditions
 
@@ -1065,13 +1092,15 @@ CONTAINS
            Nt=CEILING(difft/diffdt)
            tstp=0
            curt=0.0_pr
-           PRINT *, '*******BEFORE INITIALIZATION DIFFUSION*******'
-           IF (diffalldir) THEN
-              PRINT *, 'DIFFUSING IN ALL DIRECTIONS'
-           ELSE
-              PRINT *, 'DIFFUSING ONLY IN THE X-DIRECTION'
+           IF (par_rank.EQ.0) THEN
+              PRINT *, '*******BEFORE INITIALIZATION DIFFUSION*******'
+              IF (diffalldir) THEN
+                 PRINT *, 'DIFFUSING IN ALL DIRECTIONS'
+              ELSE
+                 PRINT *, 'DIFFUSING ONLY IN THE X-DIRECTION'
+              END IF
+              WRITE(*,'("diff dt=",E12.5,"  stop t=",E12.5,"  Nt=",I5)') diffdt, difft, Nt
            END IF
-           WRITE(*,'("diff dt=",E12.5,"  stop t=",E12.5,"  Nt=",I5)') diffdt, difft, Nt
            DO WHILE(curt.lt.difft)  
               curt=curt+diffdt
               tstp=tstp+1   
@@ -1084,9 +1113,11 @@ CONTAINS
                  END IF
               END DO
            END DO
-           PRINT *, '********AFTER INITIALIZATION DIFFUSION*******'
-           WRITE(*,'("diff dt=",E12.5,"    stop t=",E12.5,"         Nt=",I5)') diffdt, difft, Nt
-           WRITE(*,'("diff dt=",E12.5,"  actual t=",E12.5,"  actual Nt=",I5)') diffdt, curt, tstp
+           IF (par_rank.EQ.0) THEN
+              PRINT *, '********AFTER INITIALIZATION DIFFUSION*******'
+              WRITE(*,'("diff dt=",E12.5,"    stop t=",E12.5,"         Nt=",I5)') diffdt, difft, Nt
+              WRITE(*,'("diff dt=",E12.5,"  actual t=",E12.5,"  actual Nt=",I5)') diffdt, curt, tstp
+           END IF
         ELSE
            IF (useerf) THEN
               DO i=1,nlocal
@@ -1149,13 +1180,15 @@ CONTAINS
               Nt=CEILING(difft/diffdt)
               tstp=0
               curt=0.0_pr
-              PRINT *, '*******BEFORE INITIALIZATION DIFFUSION FOR PERTURBATION*******'
-              IF (pertdiffalldir) THEN
-                 PRINT *, 'DIFFUSING IN ALL DIRECTIONS'
-              ELSE
-                 PRINT *, 'DIFFUSING ONLY IN THE X-DIRECTION'
+              IF (par_rank.EQ.0) THEN
+                 PRINT *, '*******BEFORE INITIALIZATION DIFFUSION FOR PERTURBATION*******'
+                 IF (pertdiffalldir) THEN
+                    PRINT *, 'DIFFUSING IN ALL DIRECTIONS'
+                 ELSE
+                    PRINT *, 'DIFFUSING ONLY IN THE X-DIRECTION'
+                 END IF
+                 WRITE(*,'("diff dt=",E12.5,"  stop t=",E12.5,"  Nt=",I5)') diffdt, difft, Nt
               END IF
-              WRITE(*,'("diff dt=",E12.5,"  stop t=",E12.5,"  Nt=",I5)') diffdt, difft, Nt
               DO WHILE(curt.lt.difft)  
                  curt=curt+diffdt
                  tstp=tstp+1   
@@ -1166,9 +1199,11 @@ CONTAINS
                     smoothu(:)=smoothu(:)+diffdt*d2u(1,:,1)
                  END IF
               END DO
-              PRINT *, '********AFTER INITIALIZATION DIFFUSION FOR PERTURBATION*******'
-              WRITE(*,'("diff dt=",E12.5,"    stop t=",E12.5,"         Nt=",I5)') diffdt, difft, Nt
-              WRITE(*,'("diff dt=",E12.5,"  actual t=",E12.5,"  actual Nt=",I5)') diffdt, curt, tstp
+              IF (par_rank.EQ.0) THEN
+                 PRINT *, '********AFTER INITIALIZATION DIFFUSION FOR PERTURBATION*******'
+                 WRITE(*,'("diff dt=",E12.5,"    stop t=",E12.5,"         Nt=",I5)') diffdt, difft, Nt
+                 WRITE(*,'("diff dt=",E12.5,"  actual t=",E12.5,"  actual Nt=",I5)') diffdt, curt, tstp
+              END IF
            ELSE 
               DO i=1,nlocal
                  zdiff=(x(i,1) - Amp*DCOS(SUM(x(i,2:dim)*lams(1:dim-1)))) 
@@ -1201,7 +1236,7 @@ CONTAINS
     mymeth = 1
 
     IF (useLins) THEN
-       PRINT *, 'In my_hydropress, calling Linsolve.........'
+       IF (par_rank.EQ.0) PRINT *, 'In my_hydropress, calling Linsolve.........'
        IF (Linsdu == 1) THEN
           CALL Linsolve (myp, f , mytol, nlocal, ne_local, clip, myLu_hydropress_du, myLu_diag_hydropress_du) !without scaling
        ELSE IF (Linsdu == 2) THEN
@@ -1209,13 +1244,13 @@ CONTAINS
        ELSE
           CALL Linsolve (myp, f , mytol, nlocal, ne_local, clip, myLu_hydropress_d2u, myLu_diag_hydropress_d2u) !without scaling
        END IF
-       PRINT *, 'In my_hydropress, ......................... Linsolved'
+       IF (par_rank.EQ.0) PRINT *, 'In my_hydropress, ......................... Linsolved'
     ELSE
-       PRINT *, 'In my_hydropress, calling gmres.........'
+       IF (par_rank.EQ.0) PRINT *, 'In my_hydropress, calling gmres.........'
        CALL gmres (j_lev, mykry, nlocal, ne_local, mymeth, clip, myp, f, myLu_hydropress, myLu_diag_hydropress)
 !       CALL BiCGSTAB (j_lev, nlocal, ne_local, mylen, mymeth, clip, mytol, myp, f, myLu_hydropress, myLu_diag_hydropress) !without scaling
 !       CALL Jacoby (myp, f, j_lev, nlocal, ne_local,mylen, mymeth, clip, myLu_hydropress, myLu_diag_hydropress) !without scaling
-       PRINT *, 'In my_hydropress, ...................... gmresed'
+       IF (par_rank.EQ.0) PRINT *, 'In my_hydropress, ...................... gmresed'
     END IF
   END SUBROUTINE my_hydropress
 
@@ -1604,7 +1639,7 @@ CONTAINS
     mymeth = HIGH_ORDER
 
     IF (useLins) THEN
-       PRINT *, 'In my_hydropressln, calling Linsolve.........'
+       IF (par_rank.EQ.0) PRINT *, 'In my_hydropressln, calling Linsolve.........'
        IF (Linsdu == 1) THEN
           CALL Linsolve (myp, f , mytol, nlocal, ne_local, clip, myLu_hydropressln_du, myLu_diag_hydropressln_du) !without scaling
        ELSE IF (Linsdu == 2) THEN
@@ -1612,13 +1647,13 @@ CONTAINS
        ELSE
           CALL Linsolve (myp, f , mytol, nlocal, ne_local, clip, myLu_hydropressln_d2u, myLu_diag_hydropressln_d2u) !without scaling
        END IF
-       PRINT *, 'In my_hydropressln, ......................... Linsolved'
+       IF (par_rank.EQ.0) PRINT *, 'In my_hydropressln, ......................... Linsolved'
     ELSE
-       PRINT *, 'In my_hydropressln, calling gmres.........'
+       IF (par_rank.EQ.0) PRINT *, 'In my_hydropressln, calling gmres.........'
        CALL gmres (j_lev, mykry, nlocal, ne_local, mymeth, clip, myp, f, myLu_hydropressln, myLu_diag_hydropressln)
 !       CALL BiCGSTAB (j_lev, nlocal, ne_local, mylen, mymeth, clip, mytol, myp, f, myLu_hydropressln, myLu_diag_hydropressln) !without scaling
 !       CALL Jacoby (myp, f, j_lev, nlocal, ne_local,mylen, mymeth, clip, myLu_hydropressln, myLu_diag_hydropressln) !without scaling
-       PRINT *, 'In my_hydropressln, ...................... gmresed'
+       IF (par_rank.EQ.0) PRINT *, 'In my_hydropressln, ...................... gmresed'
     END IF
   END SUBROUTINE my_hydropressln
 
@@ -6360,12 +6395,12 @@ CONTAINS
     IF (ICver==3) upert=.TRUE.
 
     IF (adaptAt) THEN
-       PRINT *, 'Effective (Input) Atwood number: ', At
+       IF (par_rank.EQ.0) PRINT *, 'Effective (Input) Atwood number: ', At
        At=At*(1.0_pr/(1.0_pr-2.0_pr*peakchange))
-       PRINT *, 'Applied Atwood number: ', At
+       IF (par_rank.EQ.0) PRINT *, 'Applied Atwood number: ', At
     ELSE
-       PRINT *, 'Applied (Input) Atwood number: ', At
-       PRINT *, 'Effective Atwood number: ', At*(1.0_pr-2.0_pr*peakchange)
+       IF (par_rank.EQ.0) PRINT *, 'Applied (Input) Atwood number: ', At
+       IF (par_rank.EQ.0) PRINT *, 'Effective Atwood number: ', At*(1.0_pr-2.0_pr*peakchange)
     END IF
 
     gr_in(:) = 0.0_pr  !g's by species, then dimension
@@ -6534,7 +6569,7 @@ CONTAINS
              cntlo=curpts
           END IF
           iter=iter+1
-          PRINT *, 'For iter=',iter,' delta=',curdel,' pts=',curpts
+          IF (par_rank.EQ.0) PRINT *, 'For iter=',iter,' delta=',curdel,' pts=',curpts
        END DO
        delta=curdel
 
@@ -6597,12 +6632,14 @@ CONTAINS
              modczn=.FALSE.
              xyzzone(1,1) = czn_min
              xyzzone(2,1) = czn_max            
+            IF (par_rank.EQ.0) THEN
              PRINT *, '*****************************************************'
              PRINT *, 'FINALIZING TEMPORARY COORD_ZONE'
              PRINT *, 'COORD_ZONE OUTSIDE OF x=[',xyzzone(1,1),',',xyzzone(2,1),']'
              PRINT *, 'TIME: ', t
              PRINT *, 'STOPPING TIME FOR COORD_ZONE: ', tczn
              PRINT *, '*****************************************************'
+            END IF
           END IF
        ELSE  
           IF (tfacczn>0.0_pr .AND. itfacczn>0.0_pr .AND. t>itczn) THEN
@@ -6613,6 +6650,7 @@ CONTAINS
              xyzzone(2,1) =  Lczn
              cczn = MINVAL(SQRT(gamm/MW_in*Tconst/Ma**2))
              tczn = MAXVAL(ABS(xyzlimits(:,1)))/cczn*tfacczn
+            IF (par_rank.EQ.0) THEN
              PRINT *, '*****************************************************'
              PRINT *, 'APPLYING TEMPORARY COORD_ZONE'
              PRINT *, 'COORD_ZONE OUTSIDE OF x=[',-Lczn,',',Lczn,']'
@@ -6623,10 +6661,11 @@ CONTAINS
              PRINT *, 'TIME SAFETY FACTOR: ', tfacczn
              PRINT *, 'STOPPING TIME FOR COORD_ZONE: ', tczn
              PRINT *, '*****************************************************'
+            END IF
              IF (t<tczn) THEN
                 modczn = .TRUE.
              ELSE
-                PRINT *, '!!!TOO LATE TO START COORD_ZONE: t>tczn!!!'
+                IF (par_rank.EQ.0) PRINT *, '!!!TOO LATE TO START COORD_ZONE: t>tczn!!!'
              END IF
           END IF  
        END IF
@@ -6711,7 +6750,7 @@ CONTAINS
 
     IF( .NOT. use_default ) THEN
 
-       PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
+       IF (par_rank.EQ.0) PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
        !
        ! ALLOCATE scl_old if it was not done previously in user_scales
        !
@@ -6773,10 +6812,11 @@ CONTAINS
                 stop
              END IF
              
-             WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
-             WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                  ie, scl(ie), scaleCoeff(ie)
-             
+             IF (par_rank.EQ.0) THEN
+                WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
+                WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+                     ie, scl(ie), scaleCoeff(ie)
+             END IF
           END IF
        END DO
        !
@@ -6805,10 +6845,12 @@ CONTAINS
              ! temporally filter scl
              IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
              scl = scaleCoeff * scl
-             WRITE (6,'("Scaling on vector(1:dim) magnitude")')
-             WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                  ie, scl(ie), scaleCoeff(ie)
-             WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+             IF (par_rank.EQ.0) THEN
+                WRITE (6,'("Scaling on vector(1:dim) magnitude")')
+                WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+                     ie, scl(ie), scaleCoeff(ie)
+                WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+             END IF
           END IF
        END DO
        
