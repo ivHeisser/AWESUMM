@@ -58,7 +58,7 @@ elseif iter<1000
 else
     checkfilename=['results/c', file,int2str(iter),'.res'];
 end
-if exist(checkfilename)==0
+if exist(checkfilename)==0 && spm=='s'
     display(['FILE DOES NOT EXIST... yet? :: ', checkfilename])
     cd('mfiles')
     stop
