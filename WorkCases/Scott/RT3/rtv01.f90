@@ -396,7 +396,7 @@ CONTAINS
         IF (limitj_pts == 2) j_del=MIN(j_ptsacross,j_mx)
         IF (limitj_pts == 1) j_del=MIN(j_ptsacross,j_mx-1)
         IF (usedellen) THEN
-           IF (useminpts) j_del=MIN(j_ptsacross,j_lev)
+           IF (useminpts) j_del=MIN(j_del,j_lev)
            ptsacross = CEILING(dellen*REAL(mxyz(1)*2**(j_del-1),pr)/Lxyz(1)) + 1  !p-1 is number of intervals
            IF (useminpts) ptsacross = MAX(ptsacross,minpts)
         END IF
@@ -6185,12 +6185,12 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
     INTEGER , INTENT (IN) :: j_mn 
     INTEGER , INTENT (IN) :: startup_flag
-    INTEGER :: i, minzloc, nwlt_global
+    INTEGER :: i, minzloc, mynwlt_global
     REAL (pr) :: minzdiff, zdiff, Xval, layertop, layerbot, layerwidth
     REAL (pr), DIMENSION (dim) :: Lxyz
-
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
 
+PRINT *, '1',par_rank
           minzdiff=-Lxyz(1)
           DO i=1,nwlt
              zdiff = x(i,1)
@@ -6200,8 +6200,9 @@ CONTAINS
              END IF   
           END DO
           layertop = minzdiff
+PRINT *, layertop,par_rank
           CALL parallel_global_sum (REALMAXVAL=layertop)
-
+PRINT *, par_rank
           minzdiff=Lxyz(1)
           DO i=1,nwlt
              zdiff = x(i,1)
@@ -6214,9 +6215,9 @@ CONTAINS
           CALL parallel_global_sum (REALMINVAL=layerbot)
 
           layerwidth=layertop-layerbot
-
-    nwlt_global = nwlt
-    CALL parallel_global_sum (INTEGER=nwlt_global)
+PRINT *, par_rank
+    !mynwlt_global = nwlt
+    !CALL parallel_global_sum (INTEGER=mynwlt_global)
 
     ! output at processor 0 only
     IF (par_rank.EQ.0) THEN
@@ -6470,9 +6471,11 @@ CONTAINS
        END DO
        PRINT *, 'FINAL STAT BASE FILENAME:  ', TRIM(stat_filebase)
     END IF
-    OPEN(unit=55,file=TRIM(stat_filebase)//"_LST.txt")
-    WRITE(55,*) myndt
-    CLOSE(55)
+    IF (NOT(IC_restart)) THEN
+       OPEN(unit=55,file=TRIM(stat_filebase)//"_LST.txt")
+       WRITE(55,*) myndt
+       CLOSE(55)
+    END IF
    END IF
   END SUBROUTINE user_read_input
 
