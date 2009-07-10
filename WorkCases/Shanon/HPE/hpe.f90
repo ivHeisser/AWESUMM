@@ -31,7 +31,8 @@ MODULE user_case
   INTEGER :: n_var_pressure  ! start of pressure in u array  (Must exist)
   INTEGER :: n_var_mask    !Brinkman penalization mask
 
-  REAL(pr) :: Re, Fr, A_LH, nu_ratio, visconoff, amp_wind, delta_pen, eta_pen, kappa1, kappa2, kappa3, kappa4, delta_wind, wavenumber, x01_pen, x02_pen, f0, beta, Ro, period_wind
+  REAL(pr) :: Re, Fr, A_LH, nu_ratio, visconoff, amp_wind, delta_pen, eta_pen, kappa1, kappa2, kappa3, kappa4, delta_wind, wavenumber, x01_pen, x02_pen, f0, beta, Ro, period_wind, Rfloor
+  REAL(pr), DIMENSION(:), ALLOCATABLE :: xyz_floor
   INTEGER, PARAMETER :: ie_pressure = 1, ie_W = 2, ne_vertical = 2
   REAL(pr), DIMENSION(:), ALLOCATABLE :: w_correction
   LOGICAL :: continent_active
@@ -130,7 +131,12 @@ CONTAINS
 
     n_var_adapt(2:n_var,0) = .TRUE. !--After first time step adapt on  velocity
     n_var_adapt(2:n_var,1) = .TRUE. !--After first time step adapt on  velocity
+
+    n_var_adapt(2,0) = .TRUE. !--After first time step adapt on  velocity
+    n_var_adapt(2,1) = .TRUE. !--After first time step adapt on  velocity
     
+
+
     n_var_adapt(n_var_mask, 0) = .TRUE.
     n_var_adapt(n_var_mask, 1) = .FALSE.
 
@@ -263,6 +269,17 @@ CONTAINS
 
   call input_real ('period_wind',period_wind,'stop', ' period_wind:  period of wind forcing')
 
+  call input_real ('Rfloor',Rfloor,'stop', ' Rfloor:  radius of the ocean floor')
+
+    ALLOCATE(xyz_floor(dim))
+    xyz_floor = 0.0_pr
+    xyz_floor(dim) = xyzlimits(1,dim)+0.1*(xyzlimits(2,dim)-xyzlimits(1,dim))+Rfloor
+    call input_real_vector('xyz_floor', xyz_floor, dim, 'default',&
+         'xyz_floor: coordinate of the center of the circle representing the ocena floor')
+
+
+
+
   END SUBROUTINE  user_read_input
 
   !
@@ -323,9 +340,9 @@ CONTAINS
 
 ! Zero initial conditions
        DO ie = 1,dim
-          u(:,ie) = 1.0E-10_pr !velocity V(:.1:dim-1)
+          u(:,ie) = 0.0_pr !velocity V(:.1:dim-1)
        END DO
-
+ !      u(:, 2) = 1.0E-1_pr
 
     END IF
 
@@ -395,12 +412,12 @@ CONTAINS
 !                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Newman conditions  !shear-free
                    Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim) - kappa2*u(shift+iloc(1:nloc))    !Newman conditions  !slip
                 ELSE IF( ABS(face(1)) == 1  ) THEN                          ! E, W faces
-                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions   !no slip
-!                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Neuman conditions   !shear-free
+!                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions   !no slip
+                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Neuman conditions   !shear-free
 
                 ELSE IF( ABS(face(dim-1)) == 1  ) THEN                          ! N, S faces
-                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions   !no slip
-!                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Neuman conditions   !shear-free
+!                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions   !no slip
+                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)    !Neuman conditions   !shear-free
                 END IF
              END IF
           END IF
@@ -456,16 +473,15 @@ CONTAINS
                 IF( face(dim) == 1  ) THEN                        ! top face
                    Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)    !Newman conditions  !shear-free
                 ELSE IF( face(dim) == -1  ) THEN                        ! bottom  face
-
 !                  Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions  !no slip
 !                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)    !Newman conditions  !shear-free
                    Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim) - kappa2*1.0_pr !Newman conditions  !slip
                 ELSE IF( ABS(face(1)) == 1  ) THEN                            ! E, W faces
-                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions !no slip
-!                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim) !Neuman conditions !shear-free
+!                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions !no slip
+                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim) !Neuman conditions !shear-free
                 ELSE IF( ABS(face(dim-1)) == 1  ) THEN                            ! N, S faces
-                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions !no slip
-!                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim) !Neuman conditions !shear-free
+!                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions !no slip
+                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim) !Neuman conditions !shear-free
                 END IF
              END IF
           END IF
@@ -811,7 +827,10 @@ CONTAINS
     INTEGER :: ie, ie1, shift, i
     INTEGER, PARAMETER :: meth=1
     REAL (pr), DIMENSION (dim+1,ng,dim) :: du, d2u
+    REAL (pr), DIMENSION (dim,ng,dim) :: du_n, d2u_n
     REAL (pr), DIMENSION (ng,dim+2)     :: V   
+    REAL (pr), DIMENSION (ng,dim)     :: xyz_vector
+
      
    !Calculate du/dx for w initial condition
 !   CALL c_diff_fast(u_integrated(:,2), du(1,:,:), d2u, j_lev, ng, HIGH_ORDER, 10, 1, 1, 1) 
@@ -848,7 +867,28 @@ CONTAINS
    END DO
     
    user_rhs(1:ng) = user_rhs(1:ng) + V(:, dim) ! + w      
-  
+ !  PRINT *, 'size', SIZE(x(:, 1)), SIZE(x(:, 1)/SQRT(SUM(x(:, 1:dim)**2, 2))), SIZE(SUM(V(:,1:dim)*x(:, 1:dim),2)/(SQRT(SUM(x(:, 1:dim)**2, 2))))
+!SIZE( (   x(:, 1)/(SQRT(SUM(x(:, 1:dim)**2, 2)))  ) )
+!PAUSE
+      xyz_vector=0.0_pr
+      DO ie=1,dim
+         xyz_vector(:, ie) = xyz_floor(ie)
+      END DO
+      ! Calculate derivatives for gen. normal bcs
+      DO ie=1,dim
+         V(:, ie+dim) = ( V(:, ie) - SUM(V(:,1:dim)*(xyz_vector(:, 1:dim)-x(:, 1:dim)), 2)/(SQRT(SUM((xyz_vector(:, 1:dim)-x(:, 1:dim))**2, 2)))*( (xyz_vector(:, ie)-x(:, ie))/(SQRT(SUM((xyz_vector(:, 1:dim)-x(:, 1:dim))**2, 2)))))
+     END DO
+      CALL c_diff_fast(V(:, dim+1:2*dim), du_n, d2u_n, j_lev, ng, HIGH_ORDER, 10, dim, 1, dim) !derivatives are calculated for d2ut/dn2
+      
+      DO ie=1,dim
+         V(:, ie+dim) = SUM(du_n(ie,:,1:dim)*(xyz_vector(:, 1:dim)-x(:, 1:dim)), 2)/(SQRT(SUM((xyz_vector(:, 1:dim)-x(:, 1:dim))**2, 2)))
+      END DO
+      CALL c_diff_fast(V(:, dim+1:2*dim), du_n, d2u_n, j_lev, ng, HIGH_ORDER, 10, dim, 1, dim) !derivatives are calculated for d2ut/dn2
+      
+      DO ie=1,dim
+         V(:, ie+dim) = SUM(du_n(ie,:,1:dim)*(xyz_vector(:, 1:dim)-x(:, 1:dim)), 2)/(SQRT(SUM((xyz_vector(:, 1:dim)-x(:, 1:dim))**2, 2)))
+      END DO 
+!!$  
    !xi-momentum equations
 
    DO ie = 1, (dim-1)
@@ -866,12 +906,18 @@ CONTAINS
       END DO
 
       IF (imask_obstacle) THEN
-         user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)*(1.0_pr-penal) + (kappa1*V(:,ie))*penal/eta_pen  &
-!                                                                                + (- kappa2*du(ie, :, dim) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen
-                                                                                + (- (kappa2**2)*V(:,ie) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen
-         DO ie1 = 1,(dim-1)
-            user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + kappa4*d2u(ie, :, ie1)*penal/eta_pen     !  - chi*u/eta_pen
-         END DO
+!!$         user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)*(1.0_pr-penal) - (kappa1*V(:,ie))*penal/eta_pen  &  !no slip bp
+!!$!                                                                                + (- kappa2*du(ie, :, dim) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen1
+!!$                                                                                + (- (kappa2**2)*V(:,ie) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen2
+         user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)*(1.0_pr-penal) &
+              - kappa1*(SUM(V(:,1:dim)*(xyz_vector(:, 1:dim)-x(:, 1:dim)), 2)/(SQRT(SUM((xyz_vector(:, 1:dim)-x(:, 1:dim))**2, 2)))*( (xyz_vector(:, ie)-x(:, ie))/(SQRT(SUM((xyz_vector(:, 1:dim)-x(:, 1:dim))**2, 2)))) )*penal/eta_pen  &  !no slip bp gen
+              + (penal/eta_pen)*( - (kappa2**2)*( V(:, ie) - SUM(V(:,1:dim)*(xyz_vector(:, 1:dim)-x(:, 1:dim)), 2)/(SQRT(SUM((xyz_vector(:, 1:dim)-x(:, 1:dim))**2, 2)))*( (xyz_vector(:, ie)-x(:, ie))/(SQRT(SUM((xyz_vector(:, 1:dim)-x(:, 1:dim))**2, 2)))) ) ) &
+              + (penal/eta_pen)*(V(:, ie+dim))      !slip bp gen
+
+
+!!$         DO ie1 = 1,(dim-1)
+!!$            user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + kappa4*d2u(ie, :, ie1)*penal/eta_pen     !  - chi*u/eta_pen
+!!$         END DO
       ENDIF
 
       IF(continent_active) THEN
@@ -918,9 +964,11 @@ CONTAINS
 
     INTEGER :: ie, ie1, shift
     REAL (pr), DIMENSION (dim+1,ng,dim) :: du, d2u
+    REAL (pr), DIMENSION (dim,ng,dim) :: du_n, d2u_n
     REAL (pr), DIMENSION (dim+1,ng,dim) :: du_prev
     REAL (pr), DIMENSION (ng,dim+1)     :: V_prev
     REAL (pr), DIMENSION (ng,dim+2)     :: V
+    REAL (pr), DIMENSION (ng,dim)     :: xyz_vector
 !PRINT *, 'Drhs beg', MINVAL(u), MAXVAL(u), MINVAL(user_Drhs), MAXVAL(user_Drhs)
 !PAUSE
 
@@ -969,6 +1017,28 @@ CONTAINS
 
     user_Drhs(1:ng) = user_Drhs(1:ng) + V(:,dim)  ! + w'
 
+      xyz_vector=0.0_pr
+      DO ie=1,dim
+         xyz_vector(:, ie) = xyz_floor(ie)
+      END DO
+
+      ! Calculate derivatives for gen. normal bcs
+      DO ie=1,dim
+         V(:, ie+dim) = ( V(:, ie) - SUM(V(:,1:dim)*(xyz_vector(:, 1:dim)-x(:, 1:dim)), 2)/(SQRT(SUM((xyz_vector(:, 1:dim)-x(:, 1:dim))**2, 2)))*( (xyz_vector(:, ie)-x(:, ie))/(SQRT(SUM((xyz_vector(:, 1:dim)-x(:, 1:dim))**2, 2)))))
+      END DO
+      CALL c_diff_fast(V(:, dim+1:2*dim), du_n, d2u_n, j_lev, ng, HIGH_ORDER, 10, dim, 1, dim) !derivatives are calculated for d2ut/dn2
+      
+      DO ie=1,dim
+         V(:, ie+dim) = SUM(du_n(ie,:,1:dim)*(xyz_vector(:, 1:dim)-x(:, 1:dim)), 2)/(SQRT(SUM((xyz_vector(:, 1:dim)-x(:, 1:dim))**2, 2)))
+      END DO
+      CALL c_diff_fast(V(:, dim+1:2*dim), du_n, d2u_n, j_lev, ng, HIGH_ORDER, 10, dim, 1, dim) !derivatives are calculated for d2ut/dn2
+      
+      DO ie=1,dim
+         V(:, ie+dim) = SUM(du_n(ie,:,1:dim)*(xyz_vector(:, 1:dim)-x(:, 1:dim)), 2)/(SQRT(SUM((xyz_vector(:, 1:dim)-x(:, 1:dim))**2, 2)))
+      END DO 
+
+
+
     ! xi momentum equations
 
     DO ie = 1, (dim-1)
@@ -983,13 +1053,21 @@ CONTAINS
             user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + (visconoff/Re)*(A_LH**2)*(nu_ratio)*d2u(ie, :, ie1)    ! + (1/Re)*A^2*(nuv/nuh)*d2uj'/dz2
           END IF
       END DO
+
       IF (imask_obstacle) THEN
-         user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng)*(1.0_pr-penal) + (kappa1*V(:,ie) )*penal/eta_pen &
-  !                                                                                + (- kappa2*du(ie, :, dim) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen
-                                                                                    + (- (kappa2**2)*V(:, ie) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen
-         DO ie1 = 1,(dim-1)
-            user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + kappa4*d2u(ie, :, ie1)*penal/eta_pen     !  - chi*u/eta_pen
-         END DO
+!!$         user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng)*(1.0_pr-penal) - (kappa1*V(:,ie) )*penal/eta_pen &
+!!$  !                                                                                + (- kappa2*du(ie, :, dim) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen
+!!$                                                                                    + (- (kappa2**2)*V(:, ie) + kappa3*d2u(ie, :, dim))*penal/eta_pen     !  - chi*u/eta_pen
+!!$         DO ie1 = 1,(dim-1)
+!!$            user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + kappa4*d2u(ie, :, ie1)*penal/eta_pen     !  - chi*u/eta_pen
+!!$         END DO
+
+         user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng)*(1.0_pr-penal) &
+              - kappa1*(SUM(V(:,1:dim)*(xyz_vector(:, 1:dim)-x(:, 1:dim)), 2)/(SQRT(SUM((xyz_vector(:, 1:dim)-x(:, 1:dim))**2, 2)))*( (xyz_vector(:, ie)-x(:, ie))/(SQRT(SUM((xyz_vector(:, 1:dim)-x(:, 1:dim))**2, 2)))) )*penal/eta_pen  &  !no slip bp gen
+              + (penal/eta_pen)*( - (kappa2**2)*( V(:, ie) - SUM(V(:,1:dim)*(xyz_vector(:, 1:dim)-x(:, 1:dim)), 2)/(SQRT(SUM((xyz_vector(:, 1:dim)-x(:, 1:dim))**2, 2)))*( (xyz_vector(:, ie)-x(:, ie))/(SQRT(SUM((xyz_vector(:, 1:dim)-x(:, 1:dim))**2, 2)))) ) ) &
+              + (penal/eta_pen)*(V(:, ie+dim))      !slip bp gen
+
+
       ENDIF
 
       IF(continent_active) THEN
@@ -1026,6 +1104,7 @@ CONTAINS
     REAL (pr), DIMENSION (dim-1,ng,dim) :: du_prev_timestep
     REAL (pr), DIMENSION (dim-1,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
     REAL (pr), DIMENSION (ng,dim)     :: V_prev
+    REAL (pr), DIMENSION (ng,dim)     :: xyz_vector
 
 !PRINT *, 'Drhs_diag beg', MINVAL(u), MAXVAL(u), MAXVAL(u), MINVAL(user_Drhs_diag), MAXVAL(user_Drhs_diag)
 !PAUSE
@@ -1062,10 +1141,16 @@ CONTAINS
     
     ! xi momentum equation 
 
+      xyz_vector=0.0_pr
+      DO ie=1,dim
+         xyz_vector(:, ie) = xyz_floor(ie)
+      END DO
+
+
     DO ie = 1,(dim-1)
        shift=(ie)*ng
        DO ie1 = 1, dim
-         user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - V_prev(:,ie1)*du(:,ie1)         ! - ui_prev*w_xi
+          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - V_prev(:,ie1)*du(:,ie1)         ! - ui_prev*w_xi
          IF (ie1 .lt. dim) THEN
            user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) + (visconoff/Re)*d2u(:,ie1)   ! + (1/Re)*dw_xi^2 (only in x and y)
          ELSE
@@ -1075,12 +1160,18 @@ CONTAINS
        user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie,:,ie)         ! - dui_prev/dxi 
 
       IF (imask_obstacle) THEN
-         user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng)*(1.0_pr-penal) + (kappa1*1.0_pr)*penal/eta_pen &
- !                                                                                           +  (- kappa2*du(:, dim) + kappa3*d2u(:, dim))*penal/eta_pen     !  - chi*u/eta_pen
-                                                                                              + (- (kappa2**2)*1.0_pr + kappa3*d2u(:, dim))*penal/eta_pen     !  - chi*u/eta_pen
-         DO ie1 = 1,(dim-1)
-            user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng)+ kappa4*d2u(:, ie1)*penal/eta_pen     !  - chi*u/eta_pen
-         END DO
+!!$         user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng)*(1.0_pr-penal) - (kappa1*1.0_pr)*penal/eta_pen &
+!!$ !                                                                                           +  (- kappa2*du(:, dim) + kappa3*d2u(:, dim))*penal/eta_pen     !  - chi*u/eta_pen
+!!$                                                                                              + (- (kappa2**2)*1.0_pr + kappa3*d2u(:, dim))*penal/eta_pen     !  - chi*u/eta_pen
+!!$         DO ie1 = 1,(dim-1)
+!!$            user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng)+ kappa4*d2u(:, ie1)*penal/eta_pen     !  - chi*u/eta_pen
+!!$         END DO
+!!$
+         user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng)*(1.0_pr-penal) &
+                                             - kappa1*(( (xyz_vector(:, ie)-x(:, ie))/(SQRT(SUM((xyz_vector(:, 1:dim)-x(:, 1:dim))**2, 2))))**2)*penal/eta_pen  &  !no slip bp gen
+                                             + (penal/eta_pen)*( - (kappa2**2)*(1.0_pr - ((xyz_vector(:, ie)-x(:, ie))/(SQRT(SUM((xyz_vector(:, 1:dim)-x(:, 1:dim))**2, 2))))**2)) &
+                                             + (penal/eta_pen)*(((SUM((xyz_vector(:, 1:dim)-x(:, 1:dim))*du(:, 1:dim), 2)/(SQRT(SUM((xyz_vector(:, 1:dim)-x(:, 1:dim))**2, 2))))**2)*(1.0_pr - ((xyz_vector(:, ie)-x(:, ie))/(SQRT(SUM((xyz_vector(:, 1:dim)-x(:, 1:dim))**2, 2))))**2) )     !slip bp gen
+
       ENDIF
 
       IF(continent_active) THEN
@@ -1105,7 +1196,9 @@ CONTAINS
 
 !    user_chi = (1.0_pr - tanh((x(:, dim) - (0.1_pr*exp(-100_pr*(x(:, 1)-0.5_pr)**2) - 1.0_pr))/delta_pen))/2.0_pr   !gaussian bottom
 !    user_chi = (1.0_pr - tanh((x(:, dim) - (0.05_pr*cos(2.0_pr*pi*x(:, 1)) - 1.0_pr))/delta_pen))/2.0_pr   !sinusoidal bottom
-    user_chi = (1.0_pr - tanh((x(:, dim) + 1.0_pr)/delta_pen))/2.0_pr   !flat bottom
+!    user_chi = (1.0_pr - tanh((x(:, dim) + 1.0_pr)/delta_pen))/2.0_pr   !flat bottom
+     user_chi  = 0.5_pr*(1.0_pr+SIGN(1.0_pr, (x(:,1)-xyz_floor(1))**2+(x(:,2)-xyz_floor(2))**2-Rfloor**2))!spherical bottom
+
 
        !0.0_pr !0.5_pr*(1.0_pr+SIGN(1.0_pr, R_obst**2-SUM(x**2,DIM=2)))
 
@@ -1210,8 +1303,8 @@ lift = 0.0_pr
 !       u(:, n_var_U(dim)) =  (0.001_pr*wavenumber**2/Re)*(-0.5_pr*COS(-wavenumber*x(:, 1)) - SQRT((Re/wavenumber/Fr)**2 - 0.25_pr)*SIN(-wavenumber*x(:, 1)))*(x(:, dim)+1.0_pr)
 
 !  Initialize variables with zero solutions
-       u(:,n_var_pressure) = 1.0e-10_pr !u(:, n_var_eta)/Fr**2
-       u(:,n_var_U(dim)) =  1.0e-10_pr    !u(:, n_var_U(1))    !0.0_pr
+       u(:,n_var_pressure) = 0.0_pr !u(:, n_var_eta)/Fr**2
+       u(:,n_var_U(dim)) =  0.0_pr    !u(:, n_var_U(1))    !0.0_pr
     END IF
 
 ! Allocate additional variables
@@ -1616,7 +1709,7 @@ lift = 0.0_pr
           rhs_vert_integ(:,ie) = 0.0_pr
           DO i = 1, (dim-1)
              IF (imask_obstacle) THEN
-                rhs_vert_integ(:,ie) = rhs_vert_integ(:,ie) - du(i,:,i)*(1.0_pr - penal)
+                rhs_vert_integ(:,ie) = rhs_vert_integ(:,ie) - du(i,:,i)
              ELSE
                 rhs_vert_integ(:,ie) = rhs_vert_integ(:,ie) - du(i,:,i)
              ENDIF

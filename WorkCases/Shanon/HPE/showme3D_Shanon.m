@@ -1,26 +1,32 @@
-function showme3D_Shanon(file,ivar1, var1, ivar2, var2, ivar3, var3, ivar4, var4, ivar5, var5, ivar6, var6, igrid, iter)
+function showme3D_Shanon(file,j_min_forgrid, j_max_forgrid, colorforgrid, mrkszforgrid, ivar1, var1, ivar2, var2, ivar3, var3, ivar4, var4, ivar5, var5, ivar6, var6, igrid, iter)
 %close all
 %close all hidden
 
 %Info on types of plots, 
   cntnum=100;   %sets number of contours
   vectoryn=1;   %1-yes, otherwise no, used to plot vectors over first velocity plot
-  space=5;      %used to space out vectors
-  fileformat = '.fig';
-  setsurfscale = 1;   %0-want to set scale for surface/line plots, 1-default
-  surfscale = 1e-4;   %set scale for surface/line plots
+  space=1;      %used to space out vectors
+  fileformat = '.eps';
+  setsurfscale =1;   %0-want to set scale for surface/line plots, 1-default
+  surfscale = 1e-3;   %set scale for surface/line plots
   savefile = 0;  %1-if want figure saved to file, 0-don't save to file
   dt_write = 0.01;   %used for plotting analytic solution
   analyticsoln=0;      %1-want to plot analytic solution of eta
   colorabaropt = 1;     %if 1, colorbar is on
+  j_max_vector = 3;      %j_max for velocity vector plot
 
-typeall=[3, 1, 1, 1, 1, 1];     %type:  1-contourf, 2-surf, 3-line plot
-slice=1;           %slice for using line plot above
+typeall=[1, 1, 1, 1, 1, 1];     %type:  1-contourf, 2-surf, 3-line plot
+ slice=80;           %slice for using line plot above
 %itotal=SUM(ivar1, ivar2, ivar3, ivar4, ivar5, ivar6);
 ivarall=[ivar1, ivar2, ivar3, ivar4, ivar5, ivar6];
 indices=find(ivarall);
 itotal=length(indices);
 
+if (itotal==0) && (igrid==1)
+    gridonly=1;
+else
+    gridonly=0;
+end
 %To get path
 
 local_dir = pwd
@@ -41,7 +47,7 @@ cd(local_dir)
 global mrkcl mrksz
 mrkcl = [0,0,0];
 mrksz = 1;
-eps=0.0 ;
+eps=0.0;
 bounds=[0];
 j_range= [0 20];
 station_num= iter;
@@ -52,10 +58,11 @@ procnum='s';
 
 %Plot variable(s)
 %scrsz = get(0,'ScreenSize');
-figure
+%figure
 %('OuterPosition',[1 scrsz(4)/2 scrsz(3)/2 scrsz(4)/2])
 
-if itotal==1
+if itotal==1 || gridonly==1
+    if gridonly==0
     subplot(1, 1+igrid, 1)
     plotvar(indices(1), typeall(indices(1)))
     if igrid==1
@@ -65,6 +72,9 @@ if itotal==1
     if savefile==1
     name=['TempImages/', file, num2str(iter),'_', num2str(indices(1)), fileformat]
     saveas(gcf, name)
+    end
+    elseif gridonly==1
+        plotgrid
     end
 elseif itotal==2
     subplot(2+igrid,1,  1)
@@ -154,11 +164,11 @@ end
   [u_var,x,y,z,nx,ny,nz,dim,time] ...
       =  inter3d(file,eps,bounds,var,j_range,station_num, procnum);
 
-  [x_comp,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,var_u,j_range,station_num, procnum);
+  [x_comp,x_v,y_v,z_v,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,var_u,[0, j_max_vector],station_num, procnum);
 
-  [y_comp,x,y,z,nx,ny,nz,dim,time] ...
-      =  inter3d(file,eps,bounds,var_v,j_range,station_num, procnum);
+  [y_comp,x_v,y_v,z_v,nx,ny,nz,dim,time] ...
+      =  inter3d(file,eps,bounds,var_v,[0, j_max_vector],station_num, procnum);
 
 if type==1
   mycontourf(x, y, u_var, cntnum)
@@ -168,7 +178,7 @@ if type==1
   ylabel('y', 'fontsize', 14, 'fontweight', 'b')
   if vectoryn==1
     if varnum==2
-      quiver(x(1:space:end)', y(1:space:end)', x_comp(1:space:end,1:space:end), y_comp(1:space:end,1:space:end), 'k', 'Linewidth', 1, 'MaxHeadSize', 1)
+      quiver(x_v(1:space:end)', y_v(1:space:end)', x_comp(1:space:end,1:space:end), y_comp(1:space:end,1:space:end), 'k', 'Linewidth', 1, 'MaxHeadSize', 1)
     end
   end
   if colorabaropt == 1
@@ -188,12 +198,13 @@ elseif type==2
   colorbar
   end
 elseif type==3
-  plot(x(:, 1), u_var(slice, :), 'k', 'Linewidth', 1)
+  ind1=find(x(:, 1)==0.5);
+  plot(y(:, 1), u_var(:, ind1), 'k', 'Linewidth', 1)
   title([var, ', It= ', num2str(iter)], 'fontsize', 14, 'fontweight', 'b')
   xlabel('x', 'fontsize', 14, 'fontweight', 'b')
   ylabel(var, 'fontsize', 14, 'fontweight', 'b')
   if setsurfscale==0
-    axis([min(x), max(x), -surfscale, surfscale])
+    axis([min(y), max(y), -surfscale, surfscale])
   end
   if analyticsoln==1
     hold on
@@ -206,14 +217,15 @@ elseif type==3
     hold off
   end
 end
+
 end
 
 function plotgrid
 
 [xstm,ystm,zstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time] ...
-     = res2matlab(file,eps,bounds,var1,j_range(1),j_range(2),station_num,1,x0,n0);
+     = res2matlab(file,eps,bounds,var1,j_min_forgrid,j_max_forgrid,station_num,1,x0,n0);
  
-plot(xstm,ystm,'o','MarkerEdgeColor',mrkcl,'MarkerFaceColor',mrkcl,'Markersize',mrksz);
+plot(xstm,ystm,'o','MarkerEdgeColor',colorforgrid,'MarkerFaceColor',colorforgrid,'Markersize',mrkszforgrid);
 set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
  
 title('Adaptive Grid', 'fontsize', 14, 'fontweight', 'b')

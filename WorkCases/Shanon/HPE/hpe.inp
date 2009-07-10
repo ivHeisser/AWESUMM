@@ -12,32 +12,32 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen   = 'hpe_wind_2d_bp_varbathy_wconttop_forgrid.'
+file_gen   = 'hpe_wind_2d_bp_test27.'
 
 dimension  = 2		 							#  dimensions
 t_begin		 = 0.00e+00    				#  tbeg
 t_end   	 = 3.00e+01     			#  tend
 t_adapt    = 1.00e+09       			# when t > t_adapt use an adaptive time step if possible
-dt         = 5.00e-04	        #  dt
+dt         = 1.00e-03	        #  dt
 dtwrite 	 = 1.00e-02				#  dtwrite
 
 #coord_min  = -1.0, -0.2, -0.01		#  XMIN, YMIN, ZMIN, etc
 #coord_max  =  0.0,  0.8,  0.0 	#  XMAX, YMAX, ZMAX, etc
 
 ###2D
-coord_min  =  -0.25,  -1.25,  0.0		#  XMIN, YMIN, ZMIN, etc
-coord_max  =  1.25,  0.0,  1.0 	#  XMAX, YMAX, ZMAX, etc
+coord_min  =  0.0,  -1.2,  0.0		#  XMIN, YMIN, ZMIN, etc
+coord_max  =  1.0,  0.0,  1.0 	#  XMAX, YMAX, ZMAX, etc
 
 # ZONE parameters: outsied of th ezone the mesh is uniform at level J_FILT
 #coord_zone_min = -1.5, -1.5, -1.5  # XMINzone, etc
 #coord_zone_max =  1.5 , 1.5 , 1.5  # XMAXzone, etc
 
 
-M_vector   = 6, 5, 5	  				#  Mx, My, Mz 
+M_vector   = 5, 6, 5	  				#  Mx, My, Mz 
 j_mn_init  = 3            			#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 7                  #  force j_lev == j_lev_init when initializing
+j_lev_init = 5                  #  force j_lev == j_lev_init when initializing
 J_MN 	   = 3         					#  J_MN
-J_MX 	   = 7         					#  J_MX
+J_MX 	   = 5         					#  J_MX
 j_IC 	   = 20             			#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_FILT     = 20            	#  J_FILT
 periodic 	 = 0,0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
@@ -108,7 +108,7 @@ multigrid_correction = F        # multigrid_correction
 GMRES_correction  = F           # GMRES_correction
 
 
-kry_p = 200			#  kry_p
+kry_p = 150			#  kry_p
 kry_pertrb = 0			#  kry_perturb
 kry_p_coarse = 100           	#  kry_p_coarse
 len_bicgstab = 10             	#  len_bicgstab
@@ -253,21 +253,21 @@ visconoff        = 1.0					# 1-turns visc on, 0-turns visc off
 
 #wind
 amp_wind         = 1.0e-02                              # amplitude of wind forcing
-delta_wind       = 5.0e-2				# delta for wind forcing
+delta_wind       = 5.0e-02				# delta for wind forcing
 
 #general penalization parameters
-delta_pen        = 1.0e-08                              # delta for penalization
-eta_pen          = 1.0e-05				# porosity for penalization
+delta_pen        = 1.0e-05                              # delta for penalization
+eta_pen          = 1.0e-02				# porosity for penalization
 
 #bottom bathymetry
 obstacle         = T             	                # turns on and off bottom bathymetry
 kappa1           = 0.0                                  # kappa used in boundary conditions at bottom
 kappa2           = 1.0e+00                              # kappa used in boundary conditions at bottom
-kappa3           = 1.0e-02                              # kappa used in boundary conditions at bottom
-kappa4           = 1.0e-02                              # horizontal viscosity for brinkman zone
+kappa3           = 1.0e-00                              # kappa used in boundary conditions at bottom  !!!!Currently not using!!!!
+kappa4           = 0.0e-02                              # horizontal viscosity for brinkman zone   
 
 #continental topology
-continent_active = T					# turns on and off continental walls
+continent_active = F					# turns on and off continental walls
 x01_pen          = 0.00 				# location of left continental wall
 x02_pen          = 1.00       				# location of right continental wall
 

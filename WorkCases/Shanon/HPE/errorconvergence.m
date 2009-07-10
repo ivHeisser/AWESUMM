@@ -44,7 +44,7 @@ n0=[[0 1 1]' [0 1 -1]'];
 procnum='s';
 
 
-dothese = [1, 2, 93, 83, 73, 63, 53, 43, 33, 23, 3, 4];
+dothese = [1, 2, 3, 54, 4, 5];
 dt_v = [];
 error = [];
 
@@ -141,10 +141,10 @@ hold off
         [w,x,y,z,nx,ny,nz,dim,time] ...
             =  inter3d(file,eps,bounds,'W',j_range,station_num, procnum);
         
-        dt_write = 1e-1;   %used for plotting analytic solution
+        dt_write = 1e-3;   %used for plotting analytic solution
         eta_0_a=0.001;
         k_a=6.2832;
-        Re_a=5;
+        Re_a=50;
         Fr_a=1;
         [X, Y]=meshgrid(x, y);
         alpha = -k_a*X+(k_a^2*(iter*dt_write)/Re_a)*sqrt((Re_a/k_a/Fr_a)^2 - 1/4);
@@ -166,38 +166,43 @@ hold off
         figure(1)
         subplot(4, 2, 1)
         mycontourf(x, y, eta_a, 100)
-        caxis([min(min(eta_a)) max(max(eta_a))])
         colorbar
-        
+        temp_clim=get(gca, 'CLim');
         title('anal, eta')
+        
         subplot(4, 2, 2)
-        mycontourf(x, y, abs(eta-eta_a), 100)
-         colorbar
+        mycontourf(x, y, eta, 100)
+        colorbar
+        set(gca, 'CLim', temp_clim)
         title('actual, eta')  
-        %caxis([min(min(eta_a)) max(max(eta_a))])
+      
+        
         subplot(4, 2, 3)
         mycontourf(x, y, u_a, 100)
-         caxis([min(min(u_a)) max(max(u_a))])
-         colorbar
+        temp_clim=get(gca, 'CLim');
+        colorbar
         title('anal, u')
+        
         subplot(4, 2, 4)
-        mycontourf(x, y, abs(u-u_a), 100)
-        %caxis([min(min(u_a)) max(max(u_a))])
-         colorbar
+        mycontourf(x, y, u, 100)
+        set(gca, 'CLim', temp_clim)
+        colorbar
         title('actual, u')
-         subplot(4, 2, 5)
+        
+        subplot(4, 2, 5)
         mycontourf(x, y, w_a, 100)
-         colorbar
-         caxis([min(min(w_a)) max(max(w_a))])
+        colorbar
         title('anal, w')
+        temp_clim=get(gca, 'CLim');
+        
         subplot(4, 2, 6)
-        mycontourf(x, y, abs(w-w_a), 100)
-         colorbar
-         %caxis([min(min(w_a)) max(max(w_a))])
+        mycontourf(x, y, w, 100)
+        colorbar
+        set(gca, 'CLim', temp_clim)
         title('actual, w')
+        
         subplot(4, 2, 7)
         plot(x, eta(1, :), x, eta_a(1, :))
-        
         legend('actual', 'anal')
         
         

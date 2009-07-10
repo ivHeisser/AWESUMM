@@ -13,7 +13,7 @@ close all
   dt_write = 0.01;   %used for plotting analytic solution
   analyticsoln=0;      %1-want to plot analytic solution of eta
   colorabaropt = 1;     %if 1, colorbar is on
-  diffsize = 0;      %1-if domain is different size
+  diffsize = 1;      %1-if domain is different size
 
 typeall=[3, 1, 1, 1, 1, 1];     %type:  1-contourf, 2-surf, 3-line plot
 slice=1;           %slice for using line plot above
@@ -88,14 +88,18 @@ var_u=var2;
 var_v=var3;
 end
 
+j_range=[0, 2]
   [u_var1,x,y,z,nx,ny,nz,dim,time] ...
       =  inter3d(file1,eps,bounds,var,j_range,station_num, procnum);
   
   [u_var2,x,y,z,nx,ny,nz,dim,time] ...
       =  inter3d(file2,eps,bounds,var,j_range,station_num, procnum);
   if diffsize==1
-  indices=find(y>=-1);
+      y_temp=y(end:-1:1);
+  indices=find(y_temp>=-1);
   y_new=y(indices);
+  size(u_var1)
+  size(u_var2)
   u_var1_new = u_var1(indices, :);
   u_var2_new = u_var2(indices, :);
   else
@@ -120,6 +124,9 @@ end
 %       =  inter3d(file1,eps,bounds,var_v,j_range,station_num, procnum);
 % 
 % if type==1
+
+error = sqrt(sum(sum((u_var1_new-u_var2_new).^2))/length(u_var1_new(:)))/max(max(u_var1_new))
+pause
 
   mycontourf(x, y_new, abs(u_var1_new-u_var2_new), cntnum)
   hold on
