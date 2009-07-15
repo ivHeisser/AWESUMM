@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'trials_new44.'
+file_gen = 'trials_new60.'
 dimension = 2		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
 IC_restart_station  = 0001            #  ICrestart_station, after restart the next station number to use
@@ -42,7 +42,7 @@ j_mn_init = 1              	#  J_mn_init force J_mn == J_INIT while adapting to 
 j_lev_init = 1          	#  starts adapting IC by having all the points on this level of resolution
 j_IC = 20            	#  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 1         	#  J_MN
-J_MX = 4            	#  J_MX
+J_MX = 3            	#  J_MX
 J_FILT = 20            	#  J_FILT
 j_zn = 2                #  j_zone
 
@@ -171,7 +171,7 @@ domain_split = 0,1,1  # flag to allow domain splitting in the given directions (
 
 
 ########## MY ADDITIONAL PARAMETERS ##########
-Re = 1.0000000e+05        #  Re: Reynolds Number
+Re = 1.0000000e+02        #  Re: Reynolds Number
 Pra = 1.0000000e+00       #  Pra: Prandtl Number
 Sc = 1.0000000e+00        #  Sc: Schmidt Number
 Fr = 1.0000000e+00        #  Fr: Froude Number
@@ -185,7 +185,7 @@ GRAV = T       # GRAV: T to include body force terms, F to ingore them
 BCver = 11      # BCver: 0=Dirichlet, 1=Simple, 2=0thOrder, 3=1stOrder, 4=1stOrderRHSrho, 5=PrevTimeStep,
                #        6=PrevTimeStepRHSrho, 7=1stOrderNotrho, 8=PrevNotrho, 9=AllPrev, 10=PurePrev
                #        11=Dirichlet w/o density
-evolBC = T     # evolBC: T to use evolutionary BCs, F to use algebraic BCs
+evolBC = F     # evolBC: T to use evolutionary BCs, F to use algebraic BCs
 #IF TRUE
    dozeroFlux = T # dozeroFlux: T to set dtau_i1/dx_1 (i.ne.1)=dq_1/dx_1=dY/dx_1=0 for evolBC
    LODIit = T     # LODIit: T to use LODI BCs, F to use liu BCs
@@ -219,14 +219,14 @@ tfacczn = -1.100000e-00  # tfacczn: factor multiply by time for coord_zone time=
 itfacczn = 1.100000e-00 # itfacczn: factor multiply by initial time for coord_zone itime=Lczn/min(c)*tfac, set <0 to set itime=0
 
 #********** FOR IC ***********
-ICver = 4         # ICver: version for IC -> 1:flat no pert
+ICver = 1         # ICver: version for IC -> 1:flat no pert
                   #                       -> 2:int no pert
                   #                       -> 3:flat vel pert
                   #                       -> 4:int p pert
 Tconst = 1.0000000e+00         # Tconst: constant value for Temperature
 peakchange = 1.0000000e-02     # peakchange: offset from 0 and 1 for double delta PDF of f
 ks = 1.00000e-00, 1.00000e-00  # ks: y&z-direction perturbation wavenumber
-Amp_in = 1.00000e-02           # Amp_in: initial amplitude for sine wave
+Amp_in = 1.00000e-03           # Amp_in: initial amplitude for sine wave
 
 adaptAt = T       # adaptAt: T to modify At to get effective At = input At due to peakchange
 AmpisInt = T      # AmpisInt: T Amp_in= Interface Amp, F Amp_in= Vel Amp

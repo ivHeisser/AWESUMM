@@ -2226,6 +2226,28 @@ CONTAINS
                    ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspec-1)) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*Y0top(ie-nspc(1)+1)  !Dirichlet conditions
                    END IF
+                 ELSE IF (BCver == 12) THEN 
+                   IF(ie == nvel(1)) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   ELSE IF(ie == neng) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspec-1)) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   END IF
+                 ELSE IF (BCver == 13) THEN 
+                   IF(ie == nvel(1)) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   ELSE IF(ie == neng) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspec-1)) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   ELSE IF(ie == nden) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   END IF
                  ELSE IF (BCver == 0) THEN 
                    IF(ie == nvel(1)) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
@@ -2356,6 +2378,28 @@ CONTAINS
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*e0bot  !Dirichlet conditions
                    ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspec-1)) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*Y0bot(ie-nspc(1)+1)  !Dirichlet conditions
+                   END IF
+                 ELSE IF (BCver == 12) THEN 
+                   IF(ie == nvel(1)) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   ELSE IF(ie == neng) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspec-1)) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   END IF
+                 ELSE IF (BCver == 13) THEN 
+                   IF(ie == nvel(1)) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   ELSE IF(ie == neng) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspec-1)) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                   ELSE IF(ie == nden) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
                    END IF
                  ELSE IF (BCver == 0) THEN 
                    IF(ie == nvel(1)) THEN
@@ -2526,6 +2570,28 @@ CONTAINS
                    ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspec-1)) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    END IF
+                 ELSE IF (BCver == 12) THEN 
+                   IF(ie == nvel(1)) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie == neng) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspec-1)) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   END IF
+                 ELSE IF (BCver == 13) THEN 
+                   IF(ie == nvel(1)) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie == neng) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspec-1)) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie == nden) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   END IF
                  ELSE IF (BCver == 0) THEN 
                    IF(ie == nvel(1)) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
@@ -2647,6 +2713,28 @@ CONTAINS
                    ELSE IF(ie == neng) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspec-1)) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   END IF
+                 ELSE IF (BCver == 12) THEN 
+                   IF(ie == nvel(1)) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie == neng) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspec-1)) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   END IF
+                 ELSE IF (BCver == 13) THEN 
+                   IF(ie == nvel(1)) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie == neng) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspec-1)) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie == nden) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    END IF
                  ELSE IF (BCver == 0) THEN 
@@ -2817,6 +2905,28 @@ CONTAINS
                    ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspec-1)) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr
                    END IF
+                 ELSE IF (BCver == 12) THEN 
+                   IF(ie == nvel(1)) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                   ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                   ELSE IF(ie == neng) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                   ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspec-1)) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr
+                   END IF
+                 ELSE IF (BCver == 13) THEN
+                   IF(ie == nvel(1)) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                   ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                   ELSE IF(ie == neng) THEN
+                      rhs(shift+iloc(1:nloc)) = rhoetop 
+                   ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspec-1)) THEN
+                      rhs(shift+iloc(1:nloc)) = rhoYtop(ie+1-nspc(1))
+                   ELSE IF(ie == nden) THEN
+                      rhs(shift+iloc(1:nloc)) = rho0top
+                   END IF
                  ELSE IF (BCver == 0) THEN 
                    IF(ie == nvel(1)) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr 
@@ -2942,6 +3052,28 @@ CONTAINS
                       rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspec-1)) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr
+                   END IF
+                 ELSE IF (BCver == 12) THEN
+                   IF(ie == nvel(1)) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                   ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                   ELSE IF(ie == neng) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                   ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspec-1)) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr
+                   END IF
+                 ELSE IF (BCver == 13) THEN
+                   IF(ie == nvel(1)) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                   ELSE IF(ie >= nvel(2) .AND. ie <= nvel(dim)) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                   ELSE IF(ie == neng) THEN
+                      rhs(shift+iloc(1:nloc)) = rhoebot 
+                   ELSE IF(ie >= nspc(1) .AND. ie <= nspc(Nspec-1)) THEN
+                      rhs(shift+iloc(1:nloc)) = rhoYbot(ie+1-nspc(1))
+                   ELSE IF(ie == nden) THEN
+                      rhs(shift+iloc(1:nloc)) = rho0bot
                    END IF
                  ELSE IF (BCver == 0) THEN
                    IF(ie == nvel(1)) THEN
@@ -5624,6 +5756,441 @@ CONTAINS
 
   END SUBROUTINE user_bufferzone_BC_Drhs_diag 
 
+  SUBROUTINE internal_rhs_evol (int_rhs,u_integrated)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
+    REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_rhs
+
+    INTEGER :: i, j, l, ie, shift, nstp
+    INTEGER, PARAMETER :: meth=1
+    REAL (pr), DIMENSION (MAX(ne,dim+Nspec),ng,dim) :: du, d2u
+    !
+    ! User defined variables
+    !
+    REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
+    REAL (pr), DIMENSION (ng,dim+Nspec) :: v ! velocity components + temperature + Y
+    REAL (pr) :: kk, mu, cp, R, bD, curY
+    REAL (pr), DIMENSION (ng) :: p
+
+    F(:,:,:) = 0.0_pr
+    int_rhs = 0.0_pr
+    DO l = 1,Nspec-1
+       v(:,dim+1+l) = u_integrated(:,nspc(l))/u_integrated(:,nden)
+    END DO
+    DO nstp=1,ng
+       curY=(1.0_pr-SUM(v(nstp,dim+2:dim+Nspec)))
+       cp = curY*cp_in(Nspec)
+       R = curY/MW_in(Nspec)
+       DO l=1,Nspec-1
+          cp = cp + v(nstp,dim+1+l)*cp_in(l)
+          R = R + v(nstp,dim+1+l)/MW_in(l)
+       END DO
+       p(nstp) = (u_integrated(nstp,neng)-0.5_pr*SUM(u_integrated(nstp,nvel(1):nvel(dim))**2)/u_integrated(nstp,nden))/(cp/R-1.0_pr)! pressure
+       v(nstp,dim+1) = p(nstp)/R/u_integrated(nstp,nden)!Temperature
+    END DO
+    !
+    !--Form right hand side of Euler Equations
+    !
+    DO j = 1, dim
+       F(:,nden,j) = F(:,nden,j) + u_integrated(:,nvel(j)) ! rho*u_j
+       DO i = 1, dim
+          F(:,nvel(i),j) = F(:,nvel(i),j) + u_integrated(:,nvel(i))*u_integrated(:,nvel(j))/u_integrated(:,nden) ! rho*u_i*u_j
+       END DO
+       F(:,nvel(j),j) = F(:,nvel(j),j) + p(:) ! rho*u_i^2+p
+       F(:,neng,j) = F(:,neng,j) + ( u_integrated(:,neng) + p(:) )*u_integrated(:,nvel(j))/u_integrated(:,nden) ! (rho*e+p)*u_j
+       DO l=1,Nspec-1
+          F(:,nspc(l),j) = F(:,nspc(l),j) + v(:,dim+1+l)*u_integrated(:,nvel(j)) ! rho*Y*u_j
+       END DO  
+    END DO
+    !
+    !-- Form right hand side of Navier-Stokes Equations
+    !
+    IF(NS) THEN 
+       DO i = 1, dim
+          v(:,i) = u_integrated(:,nvel(i)) / u_integrated(:,nden) ! u_i
+       END DO
+       CALL c_diff_fast(v, du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j
+       p(:) = du(1,:,1) !reuse of a variable
+       DO i = 2, dim
+          p(:) = p(:) + du(i,:,i) !du_i/dx_i
+       END DO
+       DO nstp=1,ng
+          curY=(1.0_pr-SUM(v(nstp,dim+2:dim+Nspec)))
+          mu=curY*mu_in(Nspec)
+          kk=curY*kk_in(Nspec)
+          bD=curY*bD_in(Nspec)
+          DO l=1,Nspec-1
+             mu=mu+v(nstp,dim+1+l)*mu_in(l)
+             kk=kk+v(nstp,dim+1+l)*kk_in(l)
+             bD=bD+v(nstp,dim+1+l)*bD_in(l)
+          END DO
+          DO j = 1, dim
+             DO i = 1, dim
+                F(nstp,nvel(i),j) = F(nstp,nvel(i),j) - mu/Re*( du(i,nstp,j)+du(j,nstp,i) )! rho*u_i*u_j - 2*mu*S_ij/Re  
+             END DO
+             F(nstp,nvel(j),j) = F(nstp,nvel(j),j) + 2.0_pr/3.0_pr*mu/Re*p(nstp) ! rho*u_i*u_j - tau_ij/Re  [ tau_ij = 2*mu*( S_ij - 2/3*S_kk*delta_ij ) ] 
+             DO i = 1, dim
+                F(nstp,neng,j) =  F(nstp,neng,j) - mu/Re*( du(i,nstp,j)+du(j,nstp,i) )*v(nstp,i) ! (e+p)*u_j - u_i*2*mu*S_ij/Re 
+             END DO
+                             ! (e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
+             F(nstp,neng,j) =  F(nstp,neng,j) + 2.0_pr/3.0_pr*mu/Re*p(nstp)*v(nstp,j) - kk/Re/Pra*gammR/(gammR-1.0_pr)*du(dim+1,nstp,j)
+                                                                                           ! mu(:)/Pra/(gamma-1.0_pr)*du(dim+1,:,j)
+             DO l=1,Nspec-1
+                F(nstp,neng,j) =  F(nstp,neng,j) - 1.0_pr/Re/Sc*u_integrated(nstp,nden)*cp_in(l)*v(nstp,dim+1)*bD*du(dim+1+l,nstp,j)
+             END DO
+             F(nstp,neng,j) =  F(nstp,neng,j) + &
+                        1.0_pr/Re/Sc*u_integrated(nstp,nden)*cp_in(Nspec)*v(nstp,dim+1)*bD*SUM(du(dim+2:dim+Nspec,nstp,j))
+             DO l=1,Nspec-1
+                F(nstp,nspc(l),j) =  F(nstp,nspc(l),j) - 1.0_pr/Re/Sc*u_integrated(nstp,nden)*bD*du(dim+1+l,nstp,j)
+             END DO
+          END DO
+       END DO
+    END IF
+    IF (GRAV) THEN    
+      shift = (neng-1)*ng   
+      DO j=1,dim
+         DO l=1,Nspec-1
+            int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng)-v(:,dim+1+l)*u_integrated(:,nvel(j))*gr_in(l+Nspec*(j-1))
+         END DO
+         int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - (1.0_pr-SUM(v(:,dim+2:dim+Nspec),DIM=2))*u_integrated(:,nvel(j))*gr_in(Nspec+Nspec*(j-1))
+      END DO
+    END IF
+    DO j = 1, dim
+       CALL c_diff_fast(F(:,1:dim+1+Nspec,j), du(1:dim+1+Nspec,:,:), d2u(1:dim+1+Nspec,:,:), j_lev, ng, meth, 10, dim+1+Nspec, 1, dim+1+Nspec) 
+                ! du(i,:,k)=dF_ij/dx_k
+       DO i = 1, dim+1+Nspec
+          shift=(i-1)*ng
+          int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(i,:,j)  ! -dF_ij/dx_j
+       END DO
+       IF (GRAV) THEN      
+          shift = (nvel(j)-1)*ng
+          DO l=1,Nspec-1
+             int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - gr_in(l+Nspec*(j-1))*u_integrated(:,nspc(l))
+          END DO
+          int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - &
+                        gr_in(Nspec+Nspec*(j-1))*(u_integrated(:,nden)-SUM(u_integrated(:,nspc(1):nspc(Nspec-1)),DIM=2))
+       END IF
+    END DO
+
+  END SUBROUTINE internal_rhs_evol
+
+  SUBROUTINE internal_Drhs_evol (int_Drhs, u, u_prev, meth)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: meth
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u, u_prev
+    REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_Drhs
+
+    INTEGER :: i, j, l, ie, shift, nstp
+    REAL (pr), ALLOCATABLE, DIMENSION (:,:,:) :: du, d2u
+    !
+    ! User defined variables
+    !
+    REAL (pr), ALLOCATABLE, DIMENSION (:,:,:) :: F
+    REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: v, v_prev ! velocity components + temperature
+    REAL (pr) :: mu, R, kk, cp, bD, mu_prev, R_prev, kk_prev, cp_prev, bD_prev,curY,curY_prev
+    REAL (pr), ALLOCATABLE, DIMENSION (:) :: p, p_prev
+
+    ALLOCATE(du(MAX(ne,dim+Nspec),ng,dim),d2u(MAX(ne,dim+Nspec),ng,dim))
+    ALLOCATE(F(ng,n_integrated,dim))
+    ALLOCATE(v(ng,dim+Nspec),v_prev(ng,dim+Nspec))
+    ALLOCATE(p(ng),p_prev(ng))
+
+    F(:,:,:) = 0.0_pr
+    int_Drhs = 0.0_pr
+    DO l=1,Nspec-1
+       v_prev(:,dim+1+l) = u_prev(:,nspc(l))/u_prev(:,nden)
+       v(:,dim+1+l) = u(:,nspc(l))/u_prev(:,nden) - u_prev(:,nspc(l))*u(:,nden)/u_prev(:,nden)**2
+    END DO
+    DO nstp=1,ng
+       curY=SUM(v(nstp,dim+2:dim+Nspec))
+       curY_prev=SUM(v_prev(nstp,dim+2:dim+Nspec))
+       cp = -curY*cp_in(Nspec)
+       cp_prev = (1.0_pr-curY_prev)*cp_in(Nspec)
+       R_prev = (1.0_pr-curY_prev)/MW_in(Nspec) !gas constant
+       R = -curY/MW_in(Nspec)
+       DO l=1,Nspec-1
+          cp=cp+v(nstp,dim+1+l)*cp_in(l)
+          cp_prev=cp_prev+v_prev(nstp,dim+1+l)*cp_in(l)
+          R_prev = R_prev + v_prev(nstp,dim+1+l)/MW_in(l) !gas constant
+          R = R + v(nstp,dim+1+l)/MW_in(l)
+       END DO
+       p_prev(nstp) = (u_prev(nstp,neng)-0.5_pr*SUM(u_prev(nstp,nvel(1):nvel(dim))**2)/u_prev(nstp,nden))/(cp_prev/R_prev-1.0_pr)! pressure
+       p(nstp) = ( (u_prev(nstp,neng)-0.5_pr*SUM(u_prev(nstp,nvel(1):nvel(dim))**2)/u_prev(nstp,nden))*(cp_prev*R-cp*R_prev)/(cp_prev-R_prev)**2 +  &
+                (u(nstp,neng)+0.5_pr*SUM(u_prev(nstp,nvel(1):nvel(dim))**2)/u_prev(nstp,nden)**2*u(nstp,nden) -  &
+                 SUM(u_prev(nstp,nvel(1):nvel(dim))*u(nstp,nvel(1):nvel(dim)))/u_prev(nstp,nden) ) /  &
+                (cp_prev/R_prev-1.0_pr) )
+       v_prev(nstp,dim+1) = p_prev(nstp)/R_prev/u_prev(nstp,nden)!Temperature
+       v(nstp,dim+1) = 1.0_pr/R_prev/u_prev(nstp,nden)*(p(nstp)-p_prev(nstp)*(R/R_prev+u(nstp,nden)/u_prev(nstp,nden)))!Temperature
+    END DO
+   !
+    !--Form right hand side of Euler Equations
+    !
+    DO j = 1, dim
+       F(:,nden,j) = F(:,nden,j) + u(:,nvel(j)) ! rho*u_j
+       DO i = 1, dim ! (rho*u_i*u_j)'
+          F(:,nvel(i),j) = F(:,nvel(i),j) - u_prev(:,nvel(i))*u_prev(:,nvel(j))/u_prev(:,nden)**2*u(:,nden) +(u(:,nvel(i))*u_prev(:,nvel(j))+u_prev(:,nvel(i))*u(:,nvel(j)))/u_prev(:,nden)
+       END DO
+       F(:,nvel(j),j) = F(:,nvel(j),j) + p(:) ! (rho*u_i^2)'+p'
+       F(:,neng,j) = F(:,neng,j) + ( u(:,neng) + p(:) )*u_prev(:,nvel(j))/u_prev(:,nden) & ! ((e+p)*u_j)'
+                    + ( u_prev(:,neng) + p_prev(:) )*(u(:,nvel(j))/u_prev(:,nden)-u_prev(:,nvel(j))/u_prev(:,nden)**2*u(:,nden) )
+       DO l=1,Nspec-1
+          F(:,nspc(l),j) = F(:,nspc(l),j) + v(:,dim+1+l)*u_prev(:,nvel(j))+v_prev(:,dim+1+l)*u(:,nvel(j))
+       END DO
+    END DO
+    !
+    !-- Form right hand side of Navier-Stokes Equations
+    !
+    IF(NS) THEN 
+       DO i = 1, dim
+          v_prev(:,i) = u_prev(:,nvel(i)) / u_prev(:,nden) ! u_i
+          v(:,i) = u(:,nvel(i)) / u_prev(:,nden) - u_prev(:,nvel(i)) / u_prev(:,nden)**2 * u(:,1) ! u'_i
+       END DO
+       CALL c_diff_fast(v, du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1, dim+Nspec) ! du'_i/dx_j & dT'/dx_j
+       p(:) = du(1,:,1) !reuse of a variable
+       DO i = 2, dim
+          p(:) = p(:) + du(i,:,i) !du'_i/dx_i
+       END DO
+
+       DO nstp=1,ng
+          curY_prev = (1.0_pr-SUM(v_prev(nstp,dim+2:dim+Nspec)))
+          kk_prev = curY_prev*kk_in(Nspec) !conductivity
+          mu_prev = curY_prev*mu_in(Nspec) !viscosity
+          bD_prev = curY_prev*bD_in(Nspec) !diffusivity
+          DO l=1,Nspec-1
+             kk_prev = kk_prev + v_prev(nstp,dim+1+l)*kk_in(l) !conductivity
+             mu_prev = mu_prev + v_prev(nstp,dim+1+l)*mu_in(l) !viscosity
+             bD_prev = bD_prev + v_prev(nstp,dim+1+l)*bD_in(l) !diffusivity
+          END DO
+          DO j = 1, dim
+             DO i = 1, dim
+                F(nstp,nvel(i),j) = F(nstp,nvel(i),j) - mu_prev/Re*(du(i,nstp,j)+du(j,nstp,i))!mu_prev(:)*( du(i,:,j)+du(j,:,i) )! rho*u_i*u_j - 2*mu*S_ij/Re   
+             END DO
+             F(nstp,nvel(j),j) = F(nstp,nvel(j),j) + 2.0_pr/3.0_pr/Re*(mu_prev*p(nstp)) ! rho*u_i*u_j - tau_ij/Re  [ tau_ij = 2*mu*( S_ij - 2/3*S_kk*delta_ij ) ] 
+             DO i = 1, dim
+                F(nstp,neng,j) =  F(nstp,neng,j) - mu_prev/Re*(du(i,nstp,j)+du(j,nstp,i))*v_prev(nstp,i)!  
+             END DO
+                          ! (e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
+             F(nstp,neng,j) =  F(nstp,neng,j) + 2.0_pr/3.0_pr/Re*mu_prev*p(nstp)*v_prev(nstp,j) - kk_prev/Re/Pra*gammR/(gammR-1.0_pr)*du(dim+1,nstp,j)
+             DO l=1,Nspec-1 
+                F(nstp,neng,j) =  F(nstp,neng,j) - bD_prev/Re/Sc*u_prev(nstp,nden)*du(dim+1+l,nstp,j)*cp_in(l)*v_prev(nstp,dim+1)
+             END DO
+             F(nstp,neng,j) =  F(nstp,neng,j) + bD_prev/Re/Sc*u_prev(nstp,nden)*SUM(du(dim+2:dim+Nspec,nstp,j))*cp_in(Nspec)*v_prev(nstp,dim+1)
+             DO l=1,Nspec-1
+                F(nstp,nspc(l),j) =  F(nstp,nspc(l),j) - bd_prev/Re/Sc*u_prev(nstp,nden)*du(dim+1+l,nstp,j)
+             END DO
+          END DO
+       END DO
+
+       CALL c_diff_fast(v_prev, du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1, dim+Nspec) ! du_i/dx_j & dT/dx_j
+       p(:) = du(1,:,1) !reuse of a variable
+       DO i = 2, dim
+          p(:) = p(:) + du(i,:,i) !du_i/dx_i
+       END DO
+       DO nstp=1,ng
+          curY=SUM(v(nstp,dim+2:dim+Nspec))
+          curY_prev=SUM(v_prev(nstp,dim+2:dim+Nspec))
+          kk =  -curY*kk_in(Nspec)  !conductivity
+          mu_prev = (1.0_pr-curY_prev)*mu_in(Nspec) !viscosity
+          mu =  -curY*mu_in(Nspec)
+          bD_prev = (1.0_pr-curY_prev)*bD_in(Nspec) !diffusivity
+          bD = -curY*bD_in(Nspec)
+          DO l=1,Nspec-1
+             kk = kk + v(nstp,dim+1+l)*kk_in(l)
+             mu_prev = mu_prev + v_prev(nstp,dim+1+l)*mu_in(l) !viscosity
+             mu = mu + v(nstp,dim+1+l)*mu_in(l)
+             bD_prev = bD_prev + v_prev(nstp,dim+1+l)*bD_in(l) !diffusivity
+             bD = bD + v(nstp,dim+1+l)*bD_in(l)
+          END DO
+          DO j = 1, dim
+             DO i = 1, dim
+                F(nstp,nvel(i),j) = F(nstp,nvel(i),j) - mu/Re*( du(i,nstp,j)+du(j,nstp,i) )! rho*u_i*u_j - 2*mu'*S_ij/Re  
+             END DO
+             F(nstp,nvel(j),j) = F(nstp,nvel(j),j) + 2.0_pr/3.0_pr/Re*mu*p(nstp) ! rho*u_i*u_j - tau_ij/Re  [ tau_ij = 2*mu'*( S_ij - 2/3*S_kk*delta_ij ) ] 
+             DO i = 1, dim
+                F(nstp,neng,j) =  F(nstp,neng,j) - ( du(i,nstp,j)+du(j,nstp,i) )*(mu_prev*v(nstp,i)+mu*v_prev(nstp,i))/Re 
+             END DO
+                          ! (e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
+             F(nstp,neng,j) =  F(nstp,neng,j) + 2.0_pr/3.0_pr/Re*p(nstp)*(mu_prev*v(nstp,j)+mu*v_prev(nstp,j)) - kk/Re/Pra*gammR/(gammR-1.0_pr)*du(dim+1,nstp,j)
+             DO l=1,Nspec-1
+                F(nstp,neng,j) =  F(nstp,neng,j) - cp_in(l)/Re/Sc*du(dim+1+l,nstp,j)* &
+                            (u_prev(nstp,nden)*v_prev(nstp,dim+1)*bD+u_prev(nstp,nden)*v(nstp,dim+1)*bD_prev+u(nstp,nden)*v_prev(nstp,dim+1)*bD_prev)
+             END DO 
+             F(nstp,neng,j) =  F(nstp,neng,j) + cp_in(Nspec)/Re/Sc*SUM(du(dim+2:dim+Nspec,nstp,j))* &
+                            (u(nstp,nden)*v_prev(nstp,dim+1)*bD_prev+u_prev(nstp,nden)*v(nstp,dim+1)*bD_prev+u_prev(nstp,nden)*v_prev(nstp,dim+1)*bD)
+             DO l=1,Nspec-1
+                F(nstp,nspc(l),j) =  F(nstp,nspc(l),j) - du(dim+1+l,nstp,j)/Re/Sc*(u_prev(nstp,nden)*bD+u(nstp,nden)*bd_prev)
+             END DO 
+          END DO
+       END DO
+    END IF
+   
+   IF (GRAV) THEN
+      shift = (neng-1)*ng
+      DO j=1,dim
+         DO l=1,Nspec-1
+            int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-gr_in(l+Nspec*(j-1))*(v_prev(:,dim+1+l)*u(:,nvel(j))+v(:,dim+1+l)*u_prev(:,nvel(j)))
+         END DO
+         int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-gr_in(Nspec+Nspec*(j-1))*  &
+                        ((1.0_pr-SUM(v_prev(:,dim+2:dim+Nspec),DIM=2))*u(:,nvel(j))-SUM(v(:,dim+2:dim+Nspec),DIM=2)*u_prev(:,nvel(j)))
+      END DO
+   END IF
+   DO j = 1, dim
+       CALL c_diff_fast(F(:,1:dim+1+Nspec,j), du(1:dim+1+Nspec,:,:), d2u(1:dim+1+Nspec,:,:), j_lev, ng, meth, 10, dim+1+Nspec, 1, dim+1+Nspec) ! du(i,:,k)=dF_ij/dx_k
+       DO i = 1, dim+Nspec+1
+          shift=(i-1)*ng
+          int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - du(i,:,j)  ! -dF_ij/dx_j
+       END DO
+       IF (GRAV) THEN      
+          shift = (nvel(j)-1)*ng
+          DO l=1,Nspec-1        
+             int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - gr_in(l+Nspec*(j-1))*u(:,nspc(l))
+          END DO
+          int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - gr_in(Nspec+Nspec*(j-1))*(u(:,nden)-SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2))
+       END IF
+    END DO
+    DEALLOCATE(du,d2u)
+    DEALLOCATE(F)
+    DEALLOCATE(v,v_prev)
+    DEALLOCATE(p,p_prev)
+  END SUBROUTINE internal_Drhs_evol
+
+  SUBROUTINE internal_Drhs_diag_evol (int_diag,u_prev,meth)
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: meth
+    REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_diag
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_prev
+
+    INTEGER :: i, j, l, ll, ie, shift, nstp
+    REAL (pr), DIMENSION (ng,dim) :: du_diag, d2u_diag
+    REAL (pr), DIMENSION (Nspec-1,ng,dim) :: du, d2u
+!
+! User defined variables
+!
+    REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
+    REAL (pr), DIMENSION (ng, Nspec-1) :: v_prev
+    REAL (pr) :: mu_prev, R_prev, kk_prev, cp_prev, bD_prev, curY_prev
+
+    int_diag = 0.0_pr
+    F(:,:,:) = 0.0_pr
+    !
+    ! Calculate Diagonal derivative term
+    !
+    DO l=1,Nspec-1
+       v_prev(:,l) = u_prev(:,nspc(l))/u_prev(:,nden)  ! Y1
+    END DO
+    CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth, meth, -11)
+    !
+    !--Form right hand side of Euler Equations
+    !
+    DO j = 1, dim
+       F(:,nden,j) = F(:,nden,j) + 0.0_pr ! rho*u_j
+       DO i = 1, dim ! (rho*u_i*u_j)'
+          F(:,nvel(i),j) = F(:,nvel(i),j) + u_prev(:,nvel(j))/u_prev(:,nden)   !A
+       END DO
+       DO nstp=1,ng
+          curY_prev = (1.0_pr-SUM(v_prev(nstp,1:Nspec-1)))
+          cp_prev = curY_prev*cp_in(Nspec) !specific heat
+          R_prev  = curY_prev/MW_in(Nspec) !gas constant
+          DO ll=1,Nspec-1
+             cp_prev = cp_prev + v_prev(nstp,ll)*cp_in(ll) !specific heat
+             R_prev =  R_prev + v_prev(nstp,ll)/MW_in(ll) !gas constant
+          END DO
+             F(nstp,nvel(j),j) = F(nstp,nvel(j),j) + u_prev(nstp,nvel(j))/u_prev(nstp,nden)*(1.0_pr-R_prev/(cp_prev-R_prev)) 
+                                       ! REPLACED...+ u_prev(nstp,j+1)/u_prev(nstp,1) - u_prev(nstp,j+1)/u_prev(nstp,1)/(cp_prev/R_prev-1.0_pr) 
+                                       ! (rho*u_i^2)'+p', first term from convective when i=j    A*,B
+          F(nstp,neng,j) = F(nstp,neng,j) + cp_prev/(cp_prev-R_prev)*u_prev(nstp,nvel(j))/u_prev(nstp,nden) 
+       END DO
+       DO l=1,Nspec-1
+          F(:,nspc(l),j) = F(:,nspc(l),j) + u_prev(:,nvel(j))/u_prev(:,nden)   !H
+       END DO
+    END DO
+    !
+    !-- Form right hand side of Navier-Stokes Equations
+    !
+    IF(NS) THEN 
+       CALL c_diff_fast(v_prev, du(1:Nspec-1,:,:), d2u(1:Nspec-1,:,:), j_lev, ng, meth, 10, Nspec-1, 1, Nspec-1) ! dY_l/dx_j
+       DO j = 1, dim
+          DO nstp=1,ng
+             curY_prev = (1.0_pr-SUM(v_prev(nstp,1:Nspec-1)))
+             cp_prev = curY_prev*cp_in(Nspec) 
+             bD_prev = curY_prev*bD_in(Nspec) !diffusivity
+             R_prev  = curY_prev/MW_in(Nspec) !gas constant
+             DO ll=1,Nspec-1
+                cp_prev = cp_prev + v_prev(nstp,ll)*cp_in(ll) 
+                bD_prev = bD_prev + v_prev(nstp,ll)*bD_in(ll) !diffusivity
+                R_prev =  R_prev + v_prev(nstp,ll)/MW_in(ll) !diffusivity
+             END DO
+             DO l=1,Nspec-1
+                F(nstp,neng,j) =  F(nstp,neng,j) - bD_prev/Re/Sc*du(l,nstp,j)*(cp_in(l)/(cp_prev-R_prev)) 
+             END DO 
+             F(nstp,neng,j) =  F(nstp,neng,j) + bD_prev/Re/Sc*SUM(du(1:Nspec-1,nstp,j))*(cp_in(Nspec)/(cp_prev-R_prev))  !G
+          END DO
+       END DO
+    END IF
+    DO j = 1, dim
+        DO i = 1, dim+1+Nspec
+          shift=(i-1)*ng
+          int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - F(:,i,j)*du_diag(:,j)
+          IF(NS .AND. NSdiag ) THEN
+             IF(i == nvel(1)) THEN
+                DO nstp=1,ng
+                   curY_prev = (1.0_pr-SUM(v_prev(nstp,1:Nspec-1)))
+                   mu_prev = curY_prev*mu_in(Nspec) 
+                   DO ll=1,Nspec-1
+                      mu_prev = mu_prev + v_prev(nstp,ll)*mu_in(ll) 
+                   END DO
+                   int_diag(shift+nstp) = int_diag(shift+nstp) + mu_prev/Re/u_prev(nstp,nden)*d2u_diag(nstp,j)   !C
+                END DO
+             END IF
+             IF(i > nvel(1) .AND. i <= nvel(dim)) THEN
+                DO nstp=1,ng
+                   curY_prev = (1.0_pr-SUM(v_prev(nstp,1:Nspec-1)))
+                   mu_prev = curY_prev*mu_in(Nspec) 
+                   DO ll=1,Nspec-1
+                      mu_prev = mu_prev + v_prev(nstp,ll)*mu_in(ll) 
+                   END DO
+                   int_diag(shift+nstp) = int_diag(shift+nstp) + mu_prev/Re/u_prev(nstp,nden)*d2u_diag(nstp,j)   !C
+                END DO
+             END IF
+             IF(i == nvel(j) ) THEN
+                DO nstp=1,ng
+                   curY_prev = (1.0_pr-SUM(v_prev(nstp,1:Nspec-1)))
+                   mu_prev = curY_prev*mu_in(Nspec) 
+                   DO ll=1,Nspec-1
+                      mu_prev = mu_prev + v_prev(nstp,ll)*mu_in(ll) 
+                   END DO
+                   int_diag(shift+nstp) = int_diag(shift+nstp) + mu_prev/3.0_pr/Re/u_prev(nstp,nden)*d2u_diag(nstp,j)   !C*
+                END DO
+             END IF
+             IF(i == neng ) THEN
+                DO nstp=1,ng
+                   curY_prev = (1.0_pr-SUM(v_prev(nstp,1:Nspec-1)))
+                   kk_prev = curY_prev*kk_in(Nspec) 
+                   cp_prev = curY_prev*cp_in(Nspec) 
+                   R_prev  = curY_prev/MW_in(Nspec) !gas constant
+                   DO ll=1,Nspec-1
+                      kk_prev = kk_prev + v_prev(nstp,ll)*kk_in(ll)
+                      cp_prev = cp_prev + v_prev(nstp,ll)*cp_in(ll) 
+                      R_prev =  R_prev + v_prev(nstp,ll)/MW_in(ll) 
+                  END DO
+                  int_diag(shift+nstp) = int_diag(shift+nstp) + kk_prev/Re/Pra*gammR/(gammR-1.0_pr)/u_prev(nstp,nden)/(cp_prev-R_prev)*d2u_diag(nstp,j) !F
+                END DO
+             END IF
+             IF(i >= nspc(1) .AND. i <= nspc(Nspec-1)) THEN
+                DO nstp=1,ng
+                   curY_prev = (1.0_pr-SUM(v_prev(nstp,1:Nspec-1)))
+                   bD_prev = curY_prev*bD_in(Nspec) 
+                   DO ll=1,Nspec-1
+                      bD_prev = bD_prev + v_prev(nstp,ll)*bD_in(ll)
+                   END DO
+                   int_diag(shift+nstp) = int_diag(shift+nstp) + bD_prev/Re/Sc*d2u_diag(nstp,j)   !I
+                END DO
+             END IF
+          END IF
+       END DO
+    END DO
+  END SUBROUTINE internal_Drhs_diag_evol
+
   SUBROUTINE internal_rhs (int_rhs,u_integrated,doBC)
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
@@ -6118,7 +6685,8 @@ CONTAINS
     REAL (pr), DIMENSION (ng*ne) :: user_rhs
     INTEGER, PARAMETER :: meth=1
 
-    CALL internal_rhs(user_rhs,u_integrated,0)
+    !CALL internal_rhs(user_rhs,u_integrated,0)
+    CALL internal_rhs_evol(user_rhs,u_integrated)
     IF (evolBC .AND. LODIit) CALL user_evolutionary_LODI_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
     IF (evolBC .AND. NOT(LODIit)) CALL user_evolutionary_liu_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
     IF (cnvtBC) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
@@ -6131,7 +6699,8 @@ CONTAINS
     REAL (pr), DIMENSION (ng,ne) :: u, u_prev
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
 
-    CALL internal_Drhs(user_Drhs,u,u_prev,meth,0)
+    !CALL internal_Drhs(user_Drhs,u,u_prev,meth,0)
+    CALL internal_Drhs_evol(user_Drhs,u,u_prev,meth)
 
     IF (evolBC .AND. LODIit) CALL user_evolutionary_LODI_BC_Drhs (user_Drhs, u, u_prev, ne, ng, j_lev, meth)
     IF (evolBC .AND. NOT(LODIit)) CALL user_evolutionary_liu_BC_Drhs (user_Drhs, u, u_prev, ne, ng, j_lev, meth)
@@ -6150,7 +6719,8 @@ CONTAINS
        shift=(ie-1)*ng
        u_prev(1:ng,ie) = u_prev_timestep(shift+1:shift+ng)
     END DO
-    CALL internal_Drhs_diag(user_Drhs_diag,u_prev,meth,0)
+    !CALL internal_Drhs_diag(user_Drhs_diag,u_prev,meth,0)
+    CALL internal_Drhs_diag_evol(user_Drhs_diag,u_prev,meth)
     IF (evolBC .AND. LODIit) CALL user_evolutionary_LODI_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
     IF (evolBC .AND. NOT(LODIit)) CALL user_evolutionary_liu_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
     IF (cnvtBC) CALL user_convectzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
