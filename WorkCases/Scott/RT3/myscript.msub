@@ -14,18 +14,21 @@
 # #M S U B -N jobname
 # #M S U B -m option(s)
 
-#MSUB -N myname
-#MSUB -o /users/reckin/svn/scott/WorkCases/Scott/RT3/logs/myname.log
-#MSUB -e /users/reckin/svn/scott/WorkCases/Scott/RT3/logs/myname.err
+#MSUB -N LANL24
+#MSUB -o /users/reckin/svn/scott/WorkCases/Scott/RT3/logs/LANL24p2.log
+#MSUB -e /users/reckin/svn/scott/WorkCases/Scott/RT3/logs/LANL24p2.err
 #  limit resource:  max 8 hours of runtime, 16 nodes at 2 procs per node
-#MSUB -l walltime=0:01:00
-#MSUB -l nodes=2:ppn=2
+#MSUB -l walltime=0:20:00
+#MSUB -l nodes=16:ppn=2
+# #MSUB -q devq
 #MSUB -q smallq
 # Specifies the directory in which the job should begin executing
 #MSUB -d /users/reckin/svn/scott/WorkCases/Scott/RT3/
 
+module load lampi/1.5.16
+
 echo "------- Running Program -------"
-mpirun -np 4 /users/reckin/svn/scott/WorkCases/Scott/RT3/wlt_3d_db_tree_rtv01.out rtv01.inp
+mpirun -np 32 /users/reckin/svn/scott/WorkCases/Scott/RT3/wlt_3d_parallel_rtv01.out /users/reckin/svn/scott/WorkCases/Scott/RT3/rtv01.inp
 
 #    @ N = `cat resubmit`
 #    if ( $N > 0 ) then
