@@ -858,7 +858,6 @@ CONTAINS
     INTEGER, DIMENSION (:,:,:,:), ALLOCATABLE :: lvxyz_odd,lvxyz_even
     INTEGER, DIMENSION (:,:,:,:,:), ALLOCATABLE :: nlvxyz_odd,nlvxyz_even
     INTEGER :: N, M, i_coef, wlt_fmly, trnsf_type, jd_local, j_in, j_out, j
-    INTEGER , DIMENSION(6)::  ibch
     LOGICAL, DIMENSION (:), ALLOCATABLE :: i_c
     INTEGER :: idim, JJ, IDIM_, ios, D, ix, ix_even, ix_odd, ix_l, ix_h, ixpm
     INTEGER :: NXUZ_(1:MAXDIM), MXUZ_(1:MAXDIM), DIM_, NWLT_
@@ -906,24 +905,22 @@ CONTAINS
 
     DO trnsf_type = 0,n_trnsf_type
        DO wlt_fmly = 0, n_wlt_fmly
-          ibch = 0
-          IF(trnsf_type == 1) ibch = ibc
           idim = 1
           DO j = 1, j_lev-1
              DO ix = 1, mxyz(idim)*2**(j-1)
                 ix_odd = (2*ix-1)*2**(j_lev-1-j)
-                ix_l   = -MIN(ix-ibch(2*idim-1),n_prdct(wlt_fmly))
+                ix_l   = -MIN(ix-trnsf_type,n_prdct(wlt_fmly))
                 ix_h   = ix_l+2*n_prdct(wlt_fmly)-1
-                ix_h   = MIN(ix_h,mxyz(idim)*2**(j-1)-ix-ibch(2*idim))
+                ix_h   = MIN(ix_h,mxyz(idim)*2**(j-1)-ix-trnsf_type)
                 ix_l   = ix_h-2*n_prdct(wlt_fmly)+1
-                ix_l = (1-prd(idim))*MAX(ix_l,-ix+ibch(2*idim-1)) + prd(idim)*(-n_prdct(wlt_fmly))
-                ix_h = (1-prd(idim))*MIN(ix_h,mxyz(idim)*2**(j-1)-ix-ibch(2*idim)) + prd(idim)*(n_prdct(wlt_fmly) - 1)
+                ix_l = (1-prd(idim))*MAX(ix_l,-ix+trnsf_type) + prd(idim)*(-n_prdct(wlt_fmly))
+                ix_h = (1-prd(idim))*MIN(ix_h,mxyz(idim)*2**(j-1)-ix-trnsf_type) + prd(idim)*(n_prdct(wlt_fmly) - 1)
                 DO ixpm = ix_l, ix_h
                    wgh_prdct(ixpm,ix_odd,j,wlt_fmly,trnsf_type,idim)= &
                         wgh (ixpm, ix_odd, ix_l, ix_h, 2**(j_lev-1-j), prd(idim), nxyz(idim), xx(0:nxyz(idim),idim))
                 END DO
              END DO
-             DO ix = ibch(2*idim-1), mxyz(idim)*2**(j-1)-prd(idim) - ibch(2*idim)
+             DO ix = trnsf_type, mxyz(idim)*2**(j-1)-prd(idim) - trnsf_type
                 ix_even = ix*2**(j_lev-j)
                 ix_l = - MIN (ix, n_updt(wlt_fmly))
                 ix_h = ix_l + 2*n_updt(wlt_fmly) - 1

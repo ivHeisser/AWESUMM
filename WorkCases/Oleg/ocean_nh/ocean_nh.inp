@@ -31,7 +31,7 @@ t_begin	   = 0.00e+00    	# tbeg
 t_end      = 5.00e+01     	# tend
 t_adapt    = 1.00e+04       	# when t > t_adapt use an adaptive time step if possible
 dt         = 1.00e-03	        # dt
-dtwrite    = 1.00e-01 		# dtwrite
+dtwrite    = 1.00e-03 		# dtwrite
 
 dtmax = 1.0000000e-01   #  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
@@ -52,21 +52,21 @@ M_vector 	 = 2,2,2	#  Mx, My, Mz
 j_mn_init  = 3             	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 3                  #  force j_lev == j_lev_init when initializing
 J_MN 	   = 3         		#  J_MN
-J_MX 	   = 8        		#  J_MX
+J_MX 	   = 7        		#  J_MX
 j_IC       = 20           #  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_FILT     = 20          	        #  J_FILT
 j_zn       = 5
 periodic 	 = 0,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform 	 = 0,0,0	#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
-tol1 			 = 5.00e-05 	#  tol1 used to set tolerence for non-solenoidal half-step
-tol2 			 = 5.00e-04	#  tol2 used to set tolerence for solenoidal half-step
+tol1 			 = 1.00e-04 	#  tol1 used to set tolerence for non-solenoidal half-step
+tol2 			 = 1.00e-03	#  tol2 used to set tolerence for solenoidal half-step
 tol3 			 = 1.00e-02     #  used to set tolerence for time step
 
-eps_init 	 = 5.00e-03	#  (1.5 they match first adapt) EPS used to adapt initial grid  
-eps_run 	 = 5.00e-03  	#  EPS used in run  
+eps_init 	 = 1.00e-02	#  (1.5 they match first adapt) EPS used to adapt initial grid  
+eps_run 	 = 1.00e-02  	#  EPS used in run  
 eps_adapt_steps =  2    	# eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
-eps_expl = 5.00e-3         	# eps_expl - threshold sed for explicit filtering
+eps_expl = 1.00e-2         	# eps_expl - threshold sed for explicit filtering
 
 Scale_Meth = 3             	# (3) Scale_Meth !1- Linf, 2-L2(vector), 3-L2(physical)
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
@@ -224,7 +224,7 @@ Ilm_gain = 0.0      # rescale used for recalculating Ilm,Ilm forcing...
 
 #----------------- Parameters related to Obstacle 
 obstacle = T              	# imask !TRUE  - there is an obstacle defined
-eta_chi 	 = 1.00e-03					#  eta_chi
+eta_chi 	 = 1.00e-04					#  eta_chi
 
 #-------------- Parameters related to joint-flat plate settings:
 Nprms     = 3
@@ -251,6 +251,7 @@ Ftop = 1.0e-01       # magnitude of distributed force at the top layer
 Htop = 1.0e-01       # thickness of distributed force at the top layer
 Rfloor = 2.0         # radius of the ocean floor
 xyz_floor = 0,1.1,0  # coordinate of the center of the circle representing the ocena floor
+
 
 pressure_BC_implicit = F        # if .TRUE. - decomposition P = p + eta/Fr^2 is used.  Otherwise solved for P
 W_eta                =-1.0e+00  # in the volume eta gets convected by W_eta velocity (must non-positive)

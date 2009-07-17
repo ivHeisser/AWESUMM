@@ -6,20 +6,20 @@
 --------------------Configuration: wlt_3d - Win32 Debug--------------------
 </h3>
 <h3>Command Lines</h3>
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPD6.tmp" with contents
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPD5.tmp" with contents
 [
 /browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_OLEG_CONV  _MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
 "C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\WorkCases\Oleg\ocean_nh\ocean_nh.f90"
 ]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPD7.tmp" with contents
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPD6.tmp" with contents
 [
 /browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_OLEG_CONV  _MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\default_util.f90"
 "C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\time_int_cn.f90"
 "C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\time_int_krylov_3d.f90"
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\default_util.f90"
 "C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wlt_3d_main.f90"
 ]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPD8.tmp" with contents
+Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPD7.tmp" with contents
 [
 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib netcdf.lib /nologo /stack:0x3b9aca00 /subsystem:console /incremental:yes /pdb:"Debug/wlt_3d.pdb" /debug /machine:I386 /out:"Debug/wlt_3d.exe" 
 .\Debug\additional_nodes.obj
@@ -50,8 +50,6 @@ kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32
 .\Debug\io_3d_vars.obj
 .\Debug\math.obj
 .\Debug\needblas.obj
-.\Debug\ocean_nh.obj
-.\Debug\ocean_nh.PARAMS.obj
 .\Debug\parallel.obj
 .\Debug\r1mach.obj
 .\Debug\read_data_wray.obj
@@ -75,8 +73,10 @@ kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32
 .\Debug\zgetrf.obj
 .\Debug\zgetri.obj
 .\netcdf.lib
+.\Debug\ocean_nh.PARAMS.obj
+.\Debug\ocean_nh.obj
 ]
-Creating command line "link.exe @C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPD8.tmp"
+Creating command line "link.exe @C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSPD7.tmp"
 <h3>Output Window</h3>
 Compiling Fortran...
 ocean_nh.i90
@@ -89,9 +89,9 @@ C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wlt_3d_main.f90:
 ** warning  on line 482 in C:\Oleg_Vasilyev\Res: illegal token on pp
      directive line.
 
-default_util.i90
 time_int_cn.i90
 time_int_krylov_3d.i90
+default_util.i90
 wlt_3d_main.i90
 Linking...
 
