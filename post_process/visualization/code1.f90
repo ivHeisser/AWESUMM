@@ -58,6 +58,7 @@ PROGRAM res2vis
   CHARACTER (LEN=u_variable_name_len) , DIMENSION(:), ALLOCATABLE :: u_variable_names_tmp
   
 
+  ignore_warnings = .TRUE.
   
   CALL parallel_init
   

@@ -170,12 +170,23 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 \end{description}\subsection{Debugging parameters:}\begin{description}
 %==========================================================================================================
 \item[debug\_level]	INTEGER; DEFAULT = 0; bitwise flag to print debugging information: \\
-			1  - print statistics from MAIN \\
-			2  - print statistics from vector utilities and sgs\_incompressible module \\
-			4  - print statistics after each internal subroutine call from ADAPT\_GRID \\
-			8  - print info inside DB specific subroutines
+			bit fields: \\
+			0  - print statistics from MAIN \\
+			1  - print statistics from vector utilities and sgs\_incompressible module \\
+			2  - print statistics after each internal subroutine call from ADAPT\_GRID \\
+			3  - print info inside DB specific subroutines
 
+\item[verb\_level]	INTEGER; DEFAULT = 1; bitwise flag to print runtime information: \\
+			bit fields: \\
+			0  - short output from I/O related subroutines at processor 0 \\
+			1  - more details from I/O related subroutines at every processor \\
+			2  - short statistics from main at processor 0 \\
+			3  - more statistics from main at every processor \\
+			
 
+\item[ignore\_warnings]	LOGICAL; DEFAULT = F; flag to ignore non-fatal warnings. If true, the code will
+			try to continue running though the results might become erroneous.
+			Use this flag with caution.
 
 %==========================================================================================================
 \end{description}\subsection{not classified yet:}\begin{description}

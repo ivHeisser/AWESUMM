@@ -80,7 +80,7 @@ CONTAINS
     ! use it as it is for nonperiodic
     ! and remap for periodic grid
     IF (.NOT.TRANSFORM_TO_REAL) &
-         CALL parallel_domain_decompose(VERB=(par_rank.EQ.0), METH=-1) ! normally it is done in init_DB
+         CALL parallel_domain_decompose(VERB=(par_rank.EQ.0), METH=-1, FIRSTCALL=.TRUE.) ! normally it is done in init_DB
     
     IF ( ALL(prd(1:dim).EQ.0).OR.par_size.EQ.1 ) THEN
        ! domain decomposition is performed for nonperiodic prd()

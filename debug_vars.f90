@@ -27,7 +27,7 @@ MODULE debug_vars
   !   1- derivative MIN/MAXVALS are printed in c_diff_fast
   !   2- low level du calculations echoed
   
-  
+  LOGICAL, PUBLIC :: ignore_warnings           ! ignore non-fatal warnings (if TRUE, the code results might become erroneous, beware)
   LOGICAL, PUBLIC :: flag_timing               ! (db_lines) add extra timing calls
   LOGICAL, PUBLIC :: debug_zero_allocated_mem  ! (db_lines) if true, allocated memory is zeroed out, in some places
   LOGICAL, PUBLIC ::  debug_zero_db =.FALSE.   ! (db_lines) explicitly zero all db storage between use
@@ -198,7 +198,7 @@ CONTAINS
 #ifdef USE_DEBUG_TIMERS
     ! initialize timers
     CALL timer_reset_all
-    IF (do_verb) PRINT *, 'number of timers initialized:', MAX_NUMBER_OF_TIMERS
+    IF (do_verb) WRITE (*,'("Number of timers initialized: ",I3)') MAX_NUMBER_OF_TIMERS
 #endif
     
   END SUBROUTINE debug_initialize

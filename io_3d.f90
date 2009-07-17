@@ -33,7 +33,8 @@ MODULE io_3D
        error,                         &
        allocate_u,                    &  ! allocate u for multiple .res files
        allocate_indx_DB,              &  ! allocate indx_DB for multiple .res files
-       rearrange_indx_DB_iu              ! set correct iwlt index in indx_DB and u for multiple .res files
+       rearrange_indx_DB_iu,          &  ! set correct iwlt index in indx_DB and u for multiple .res files
+       io_verb_flag                      ! transfer verb_flag into 0,1,2 for I/O subroutines
   
   LOGICAL, PRIVATE, PARAMETER :: ok_to_pause = .FALSE.   ! turn on/off pauses inside io_3D module
 
@@ -205,8 +206,9 @@ CONTAINS
   ! STATUS='old'     - try to append to the existing _log or _user_stats file (or create a new one)
   ! STATUS='replace' - create new file
   SUBROUTINE open_single_file( FILE, STATUS )
-    USE parallel
     USE io_3D_vars
+    USE debug_vars
+    USE parallel
     INTEGER :: io_status
     CHARACTER(LEN=*) :: FILE, STATUS
     
@@ -223,9 +225,8 @@ CONTAINS
        IF( io_status /= 0 ) CALL error_opening(file_name_log)
        CLOSE (UNIT_LOG)
     ELSE
-       PRINT *, '------------------------------------------------'
-       PRINT *, 'WARNING: open_single_file: illegal FILE argument'
-       PRINT *, '------------------------------------------------'
+       CALL error ( 'open_single_file: illegal FILE argument', IW=ignore_warnings )
+       
     END IF
     
   END SUBROUTINE open_single_file
@@ -241,7 +242,7 @@ CONTAINS
   ! append  - true is we want to append to file
   SUBROUTINE open_file( filename, it, unit, form, append )
     USE io_3D_vars
-    USe parallel
+    USE debug_vars
     INTEGER, INTENT(IN), OPTIONAL :: it, unit
     LOGICAL, INTENT(IN), OPTIONAL :: form, append 
     CHARACTER (LEN=*), INTENT(IN) :: filename
@@ -270,8 +271,7 @@ CONTAINS
     RETURN
 
 1   WRITE (*,'("Cannot open the file: ",A)') FILE_OUT
-    WRITE (*,'("terminating ...")')
-    CALL parallel_finalize; STOP
+    CALL error
 
   END SUBROUTINE open_file
 
@@ -280,18 +280,33 @@ CONTAINS
   ! PUBLIC
   ! terminate program due to file opening error
   SUBROUTINE error_opening( fn )
-    USE parallel
     CHARACTER (LEN=*), INTENT(IN) :: fn
     
     PRINT *,' Error opening file : ', TRIM(fn)
-    PRINT *,' (check if writable directory exist)'
-    CALL parallel_finalize; STOP
+    CALL error ('check if directory exists and is accessible')
     
   END SUBROUTINE error_opening
+
+
+  !--------------------------------------------------------------------------------------------
+  ! PRIVATE
+  ! transfer verb_flag into 0,1,2 verb which are the debug levels of I/O subroutines
+  ! (and which is to be tested as ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) )
+  !
+  ! possible outputs: 0,1,2,3
+  !--------------------------------------------------------------------------------------------
+  PURE FUNCTION io_verb_flag( bitwise_verb_flag )
+    INTEGER, INTENT(IN) :: bitwise_verb_flag
+    INTEGER :: io_verb_flag
+    
+    io_verb_flag = IBITS( bitwise_verb_flag, 0, 2 )
+    
+  END FUNCTION io_verb_flag
+
   !--------------------------------------------------------------------------------------------
   ! PUBLIC
   ! write .res file
-  SUBROUTINE  save_solution( nlocal, ieq, scl, it_local, VERB, NAME, EXACT )
+  SUBROUTINE save_solution( nlocal, ieq, scl, it_local, VERBLEVEL, NAME, EXACT )
     USE pde                ! n_var   
     USE field              ! u 
     USE wlt_trns_mod       ! update_u_from_db_noidices()
@@ -302,16 +317,18 @@ CONTAINS
     REAL (pr), DIMENSION (1:n_var), INTENT (IN) :: scl
     INTEGER , INTENT (IN) :: it_local                           ! current iteration
     CHARACTER(LEN=LEN(file_cwlt)), INTENT(IN), OPTIONAL :: NAME ! exact name to use (instead of generic one)
-    INTEGER, INTENT(IN), OPTIONAL :: VERB                       ! verbose level 0,2 (instead of 1)
+    INTEGER, INTENT(IN), OPTIONAL :: VERBLEVEL                  ! verbose level 0,2 (instead of 1)
     LOGICAL, INTENT(IN), OPTIONAL :: EXACT                      ! write exact data without any assumptions
     CHARACTER(LEN=LEN(file_cwlt)) name_tmp
-    INTEGER :: i, save_vort, verb_level_, name_len
+    INTEGER :: i, save_vort, verb_level_local, name_len
     LOGICAL :: do_exact
 
 
     !============== GENERAL SECTION BEGIN =========================================================
-    verb_level_ = 1                           ! default - do print short output
-    IF (PRESENT(VERB)) verb_level_ = VERB
+    verb_level_local = 1                           ! default - do print short output at rank 0
+    IF (PRESENT(VERBLEVEL)) &
+         verb_level_local = io_verb_flag (VERBLEVEL)
+    
     name_len = -1                            ! default - no NAME, so use generic
     name_tmp = ''
     IF (PRESENT(NAME)) name_tmp = TRIM(ADJUSTL(NAME))
@@ -339,7 +356,7 @@ CONTAINS
     !------------------------
     ! 02/01/2007 .res endian independent format
     ! this is the recommended format
-    CALL save_solution_aux_1( nlocal, ieq, scl, it_local, save_vort, verb_level_, name_tmp, name_len, do_exact )
+    CALL save_solution_aux_1( nlocal, ieq, scl, it_local, save_vort, verb_level_local, name_tmp, name_len, do_exact )
     
 
   END SUBROUTINE save_solution
@@ -365,7 +382,7 @@ CONTAINS
     INTEGER , INTENT (IN) :: nlocal, ieq, save_vort
     REAL (pr), DIMENSION (1:n_var) , INTENT (IN) :: scl
     INTEGER , INTENT (IN) :: it_local, &                          ! current iteration
-         verb, &                                                  ! 0,1,2 - verbose level
+         verb, &                                                  ! local verbose level (0,1,2)
          name_len                                                 ! length of name
     CHARACTER(LEN=LEN(file_cwlt)), INTENT(IN) :: name             ! exact name to use
     LOGICAL, INTENT(IN) :: exact                                  ! write without any assumptions
@@ -376,6 +393,7 @@ CONTAINS
     CHARACTER (LEN=2) :: it_2, rt_2                           ! default types for RES_WRITE
     INTEGER :: j, wlt_type, face_type, &
          j_df, length, ie, i
+    REAL(pr) :: tmp1, tmp2                                        ! temp for parallel printing
 
     
     IF (name_len.GE.0) THEN
@@ -385,26 +403,38 @@ CONTAINS
        ! add "XXXX.res" to the generic filename file_cwlt (global)
        CALL open_file_aux (file_cwlt, it_local, res_file_out)
     END IF
-
     
-    IF (verb.GE.1) THEN
-       PRINT *, '**********************************************'
-       PRINT *, 'Saving Solution file: ', TRIM(res_file_out)
+    
+    
+    ! generate no output for verb=0,
+    ! some at rank 0 for verb=1
+    ! more for all the processors for verb=2
+    IF (verb.LE.1) THEN                ! (verb==1)
+       IF (par_rank.EQ.0) THEN
+          WRITE (*,'(" ")')
+          IF (par_size.EQ.1) THEN
+             WRITE (*,'("Saving Solution file: ",A)') TRIM(res_file_out)
+          ELSE
+             WRITE (*,'("Saving Solution files: ",A,", ... for ", I4," processors")') TRIM(res_file_out), par_size
+          END IF
+       END IF
+    ELSE IF (verb.GE.2) THEN           ! (verb>=2)
+       WRITE (*,'("Saving Solution file: ",A)') TRIM(res_file_out)
        DO i=1,n_var
           WRITE (*,'(I4,A,F15.5,A,3(F15.5,1X) )') &
                i,' scl=',scl(i),' COEFminmax=',MINVAL(u(1:nlocal,i)),MAXVAL(u(1:nlocal,i)),MAXVAL(ABS(u(1:nlocal,i)))
        END DO
     END IF
-
-
+    
+    
+    
     ! open .res file for writing
     ! check tree-c/io.h for details
     ierr_4 = 0
     CALL RES_OPEN( 'w', TRIM(res_file_out), LEN(TRIM(res_file_out)), ierr_4 )
     IF (ierr_4.NE.0_4) THEN
        WRITE (*,'("Cannot open the file: ",A)') TRIM(res_file_out)
-       WRITE (*,'("terminating ...")')
-       STOP 1
+       CALL error
     END IF
 
     ! save the data
@@ -453,8 +483,8 @@ CONTAINS
     CALL RES_WRITE( it_2, n_var, 1_4 )
     CALL RES_WRITE( it_2, n_integrated, 1_4 )
     CALL RES_WRITE( it_2, n_time_levels, 1_4 )
-
-    IF (verb.GE.2) THEN
+    
+    IF (verb.GE.2) THEN            ! (verb==2)
        PRINT *, TRIM(version_string)
        WRITE (*,'("# save_solution: proc #",I5)') par_rank
        PRINT *, 'dim=', dim
@@ -485,7 +515,8 @@ CONTAINS
 
     CALL RES_WRITE( rt_2, t, 1_4 )
     CALL RES_WRITE( rt_2, dt, 1_4 )
-    IF (verb.GE.2) THEN
+    
+    IF (verb.GE.2) THEN            ! (verb==2)
        PRINT *, 't =',t
        PRINT *, 'dt=',dt
     END IF
@@ -517,11 +548,12 @@ CONTAINS
     CALL RES_WRITE( rt_2, scl, num_4 )                ! scl(1:n_var)
     num_4 = n_var
     CALL RES_WRITE( it_2, n_var_wlt_fmly, num_4 )     ! n_var_wlt_fmly(1:n_var)
-    IF (verb.GE.2) THEN
+    
+    IF (verb.GE.2) THEN            ! (verb==2)
        PRINT *, 'scl=',scl
        PRINT *, 'n_var_wlt_fmly=',n_var_wlt_fmly
     END IF
-
+    
 
     
     ! --- WARNING ---
@@ -533,10 +565,21 @@ CONTAINS
     ! save variables based on n_var_save_index
     DO ie = 1, n_var
        IF( n_var_save(ie) ) THEN
-          IF (verb.EQ.1) THEN
-             WRITE(*,'("Saving variable: ", A ,"(ie=",i2.2,")")') TRIM(u_variable_names(ie)), ie
-             WRITE(*,'(" MINMAX(u_i) ", A, 2(es15.8,1X) )' ) u_variable_names(ie), &
-                  MINVAL(u(:,n_var_index(ie))), MAXVAL(u(:,n_var_index(ie)))
+          
+          IF (verb.GE.1) THEN
+             tmp1 = MINVAL(u(:,n_var_index(ie)))
+             tmp2 = MAXVAL(u(:,n_var_index(ie)))
+             IF (verb.EQ.1) THEN            ! (verb==1) - print at rank 0 only
+                CALL parallel_global_sum( REALMINVAL=tmp1 )
+                CALL parallel_global_sum( REALMAXVAL=tmp2 )
+                IF (par_rank.EQ.0) THEN
+                   WRITE(*,'("Saving variable: ", A ,"(ie=",i2.2,")")') TRIM(u_variable_names(ie)), ie
+                   WRITE(*,'(" MINMAX(u_i) ", A, 2(es15.8,1X) )' ) u_variable_names(ie), tmp1, tmp2
+                END IF
+             ELSE                           ! (verb>=2) - print at all processors
+                WRITE(*,'("Saving variable: ", A ,"(ie=",i2.2,")")') TRIM(u_variable_names(ie)), ie
+                WRITE(*,'(" MINMAX(u_i) ", A, 2(es15.8,1X) )' ) u_variable_names(ie), tmp1, tmp2
+             END IF
           END IF
           
           num_4 = LEN(u_variable_names(ie))
@@ -567,7 +610,7 @@ CONTAINS
   !
   !ie test_iso_0001.res is station_num = 1
   !
-  ! VERBLEVEL (default 0) = 0, 1, 2 - verbosity level
+  ! VERBLEVEL (default 1) = 0, 1, 2 - verbosity level
   !
   ! EXACT (default F) is introduced to allow use of read_solution from
   ! a stand-alone application to read exactly what is inside .res file,
@@ -607,7 +650,7 @@ CONTAINS
     LOGICAL, INTENT(IN), OPTIONAL :: IGNOREINIT   ! ingore .inp values
     LOGICAL, INTENT(IN), OPTIONAL :: CLEAN_IC_DD  ! deallocate IC_par_proc_tree()
     LOGICAL, INTENT(IN), OPTIONAL :: ZERO_UPDATE  ! set n_update to zero (n2m does not need that)
-    INTEGER :: verb_level_,                      & ! 0, 1, 2
+    INTEGER :: verb_level_local,                      & ! 0, 1, 2
          len_uvars, ierr,                       &
          IC_par_rank, i                                ! counter of files to read
     LOGICAL :: do_exact, read_all_vars, &
@@ -623,8 +666,9 @@ CONTAINS
     !============== GENERAL SECTION BEGIN =========================================================
     NULLIFY (fntr)
     
-    verb_level_ = 1                            ! default - do print short output
-    IF (PRESENT(VERBLEVEL)) verb_level_ = VERBLEVEL
+    verb_level_local = 1                            ! default - do print short output
+    IF (PRESENT(VERBLEVEL)) &
+         verb_level_local = io_verb_flag (VERBLEVEL)
     do_exact = .FALSE.                        ! default - allow assumptions while reading
     IF (PRESENT(EXACT)) do_exact = EXACT
     read_all_vars = do_read_all_vars          ! default - pass flags as they are
@@ -644,14 +688,12 @@ CONTAINS
        IC_restart = .FALSE.                                            ! ...
     ELSE
        ! Check arguments make sense
-       IF( do_read_all_vars .AND. IC_restart )THEN
-          IF (par_rank.EQ.0) THEN
-             PRINT *,'Error calling  read_solution()'
-             PRINT *,'do_read_all_vars==TRUE and IC_restart==TRUE,'
-             PRINT *,'But they are mutually exclusive.. Exiting....'
-          END IF
-          CALL error
-       END IF
+       IF ( do_read_all_vars .AND. IC_restart ) &
+            CALL error ( &
+            'Error calling  read_solution()', &
+            'do_read_all_vars=T and IC_restart=T', &
+            'Both arguments may not be set to true while calling read_solution()' )
+       
     END IF
     
     
@@ -659,11 +701,14 @@ CONTAINS
     IF (ALLOCATED(u_variable_names)) &
          len_uvars = SIZE(u_variable_names(:))
     
-
     
-    IF (verb_level_.GE.1) THEN
-       PRINT *, '**********************************************'
-       PRINT *, 'Reading Solution file:',TRIM(filename)
+    IF (verb_level_local.EQ.1) THEN
+       IF (par_rank.EQ.0) THEN
+          WRITE (*,'(" ")')
+          WRITE (*, '("Reading Solution file(s): ",A)') TRIM(filename)
+       END IF
+    ELSE
+       WRITE (*, '("Reading Solution file(s): ",A)') TRIM(filename)
     END IF
     !============== GENERAL SECTION END ===========================================================
     
@@ -673,7 +718,7 @@ CONTAINS
     ! from the file which exact name is provided in .inp (it could be from some other processor)
     ! First, try reading in 02/01/2007 .res endian independent format
     CALL read_solution_aux_1( &
-         scl, filename, .FALSE., len_uvars, ierr, verb_level_, EXACT=do_exact, PART_READ=2, FILENUMTOREAD=fntr, &
+         scl, filename, .FALSE., len_uvars, ierr, verb_level_local, EXACT=do_exact, PART_READ=2, FILENUMTOREAD=fntr, &
          IGNOREINIT=do_ignoreinit, CLEAN_IC_DD=do_clean_ic_dd, ZERO_UPDATE=do_zero_update )
     IF (ierr.NE.0 ) THEN
        ! warn users and
@@ -710,31 +755,27 @@ CONTAINS
              END IF
              ! replace the processor string in the restart filename before .res extension
              ! (the original one could be anything between 0 and IC_par_size-1)
-             WRITE (*,'("reading at ",I5,": ", A)') par_rank, &
+             IF (verb_level_local.GE.2) WRITE (*,'("reading at ",I5,": ", A)') par_rank, &
                   TRIM( &
                   IC_filename( 1:INDEX(IC_filename(1:LEN_TRIM(IC_filename)-4),'.',BACK=.TRUE.)-1 )//TRIM(IC_par_rank_str)//'.res' &
                   )
              
              CALL read_solution_aux_1( scl, &
                   TRIM( IC_filename( 1:INDEX(IC_filename(1:LEN_TRIM(IC_filename)-4),'.',BACK=.TRUE.)-1 )//TRIM(IC_par_rank_str)//'.res' ), &
-                  read_all_vars, len_uvars, ierr, verb_level_, EXACT=do_exact, APPEND=do_append, &
+                  read_all_vars, len_uvars, ierr, verb_level_local, EXACT=do_exact, APPEND=do_append, &
                   UTMP=utmp, UOLD=uold, OLEN=olen, IGNOREINIT=do_ignoreinit, ZERO_UPDATE=do_zero_update )
+             
           ELSE                ! <<---------------------------------- single file mode
-             !PRINT *, 'single file mode reading'
-             WRITE (*,'("reading at ",I5,": ", A)') par_rank, TRIM(filename)
+             IF (verb_level_local.GE.2) WRITE (*,'("reading at ",I5,": ", A)') par_rank, TRIM(filename)
              CALL read_solution_aux_1( scl, &
                   filename, &
-                  read_all_vars, len_uvars, ierr, verb_level_, EXACT=do_exact, APPEND=do_append, &
+                  read_all_vars, len_uvars, ierr, verb_level_local, EXACT=do_exact, APPEND=do_append, &
                   UTMP=utmp, UOLD=uold, OLEN=olen, IGNOREINIT=do_ignoreinit, ZERO_UPDATE=do_zero_update )
              EXIT
           END IF
           IF (ierr.NE.0 ) CALL error ('Error while reading solution file')
        END IF
     END DO
-
-!!$    CALL debug_print_u( u, nwlt, 1)
-!!$    PAUSE 'terminating'
-!!$    CALL error ('STOP')
     
     
     IF (ASSOCIATED(utmp)) DEALLOCATE (utmp)
@@ -893,11 +934,14 @@ CONTAINS
           IF (par_rank.EQ.0) THEN
              WRITE (*,'(" ")')
              WRITE (*,'(" WARNING: The file does not contain the total number of processors it was created by.")')
-             WRITE (*,'("          IC_processors has not been defined, therefore I have to assume")')
-             WRITE (*,'("          that the number is the same as I am using right now: ",I8)') par_size
-             WRITE (*,'(" ")')
+             WRITE (*,'("          And IC_processors has not been defined in your input parameter file.")')
+             WRITE (*,'("          Most probably, that file of yours is an old one and therefore")')
+             WRITE (*,'("          it might be safe to assume that IC_processors=1.")')
+             WRITE (*,'("          If this is incorrect, set input parameter IC_processors")')
+             WRITE (*,'("          to the correct number of processors and restart.")')
+             CALL error (IW=ignore_warnings)
           END IF
-          IC_par_size = par_size
+          IC_par_size = 1
        END IF
        
     ELSE IF (version_string(1:version_len_4) .EQ. 'VERSION=2 @') THEN
@@ -923,7 +967,7 @@ CONTAINS
     END IF
     
     
-    IF( verb.GE.1 ) WRITE (*,'("#",I6," processors")') IC_par_size
+    IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) WRITE (*,'("#",I6," processor(s)")') IC_par_size
     
     ! partial read - initial read of parallel restart
     IF (do_part_read.EQ.2) THEN
@@ -934,26 +978,6 @@ CONTAINS
           ! set FILENUMTOREAD - which files to read
           CALL parallel_set_files_to_read (FILENUMTOREAD, mxyz_tmp, prd_tmp)
 
-!!$          ! ----------------------------------------------------------
-!!$          ! define EBUG_DOMAIN_PRINT to visualize domain decomposition
-!!$          ! on a single processor (by reading par_proc_tree from file)
-!!$!#define EBUG_DOMAIN_PRINT
-!!$#ifdef EBUG_DOMAIN_PRINT
-!!$          PRINT *, 'writing par_proc_tree.dat in io_3d:'
-!!$          PRINT *, 'number_of_trees = ', SIZE(IC_par_proc_tree),', mxyz=', mxyz_tmp, ', prd=', prd_tmp
-!!$          i = 1
-!!$          DO WHILE (PRODUCT( mxyz_tmp*2**i + 1 - prd_tmp ).LT.SIZE(IC_par_proc_tree))
-!!$             i = i + 1
-!!$          END DO
-!!$          PRINT *, 'number_of_trees = ', mxyz_tmp*2**i + 1 - prd_tmp
-!!$          OPEN (UNIT=123,FILE='par_proc_tree.dat',FORM='unformatted')
-!!$          WRITE (123) mxyz_tmp(1:dim)*2**i + 1 - prd_tmp(1:dim)
-!!$          WRITE (123) IC_par_proc_tree
-!!$          CLOSE (123)
-!!$#endif
-!!$          ! moved to direct usage of IC_par_proc_tree inside res2vis
-!!$          ! ----------------------------------------------------------
-          
           ! clean allocated
           IF (do_clean_ic_dd.AND.ALLOCATED(IC_par_proc_tree)) DEALLOCATE (IC_par_proc_tree)
        END IF
@@ -1002,10 +1026,18 @@ CONTAINS
     CALL RES_READ( it_2, n_updt_resfile, num_4 )
     IF ( par_size.GT.1 .AND. ANY( n_updt_resfile(0:n_wlt_fmly).NE.0) ) &
          CALL error ( &
-         'ERROR: restart from .res file with N_update>0 on several processors.', &
-         '       Instead, try setting N_update to zero in input parameter file, then', &
-         '       restart on a single processor (it will read your .res file and save it).', &
-         '       The saved file has N_update=0 and can be used for a multiprocessor run.')
+         '  Attempt to restart from .res file with N_update>0 on several processors.', &
+         '  Please use single processor for nonzero N_update or N_update_low_order. ', &
+         '  Otherwise, set all N_update to zero in your input parameter file, then  ', &
+         '  restart on a single processor (it will read your .res file and save it).', &
+         '  The saved file has N_update=0 and can be used for a multiprocessor run. ', &
+         '                                                                          ', &
+         '       The reason is that the code automatically remaps wavelets          ', &
+         '       if N_update or N_predict changes on single processor only.         ', &
+         '       In multi-processor runs wavelet transform always uses zero         ', &
+         '       N_update values and therefore the code is not able to remap        ', &
+         '       wavelets correctly if N_update changes on several processors.      ', &
+         '       N_predict modifications will be remaped correctly in any case.     ' )
     
     IF (do_part_read.EQ.0) THEN                      ! Only if the whole .res file is read:
        IF (do_exact.OR.do_ignoreinit) THEN
@@ -1068,8 +1100,8 @@ CONTAINS
        RETURN
     END IF
 
-
-    IF (verb.GE.1) THEN
+    
+    IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) THEN
        WRITE (*,'("# read_solution: proc #",I5)') par_rank
        IF (verb.GE.2) THEN
           PRINT *, 'dim=', dim
@@ -1121,7 +1153,10 @@ CONTAINS
     IF( IC_restart .AND. ANY(mxyz_tmp(1:dim).NE.mxyz(1:dim)) ) THEN
        PRINT *, 'Mxyz from input file  :' ,mxyz
        PRINT *, 'Mxyz from restart file:' ,mxyz_tmp
-       CALL error ('ERROR: pure restart with different Mxyz.')
+       CALL error ( &
+            'Not supported: pure restart with different Mxyz.', &
+            'Instead, try restart with initial conditions (set IC_from_file=T and IC_restart=F)', &
+            'and inclease maximum level of resolution J_MX.')
     END IF
     
     
@@ -1133,8 +1168,9 @@ CONTAINS
        PRINT *, 'j_mn, j_mx from input file:' ,j_mn, j_mx
        PRINT *, 'j_mn, j_mx from restart file:' ,j_mn_read, j_mx_read
        CALL error ( &
-            'ERROR: pure restart with j_mn or j_mx different from restart file.', &
-            '       Use restart as IC instead: set IC_from_file=T and IC_restart=F')
+            'Attempt to make pure restart with j_mn or j_mx different from restart file.', &
+            'Instead, use restart with initial conditions: set IC_from_file=T and IC_restart=F', &
+            'in you input parameter file.')
     END IF
     
     
@@ -1151,7 +1187,8 @@ CONTAINS
     ! it is restart as IC
     IF( .NOT.IC_restart .AND. j_mx < j_lev) THEN
        WRITE(*,'("j_mx=",I2,", j_lev=",I2)') j_mx, j_lev
-       CALL error ('Error: j_mx (from .inp) < j_lev (from .res)')
+       CALL error ( &
+            'not supported: j_mx (from .inp) < j_lev (from .res)' )
     END IF
     !
     ! In non-restart cases that the IC file is read from a restart file
@@ -1172,7 +1209,7 @@ CONTAINS
        dt = dt_tmp
     ELSE                                                   ! restart as IC
        IF( dt /= dt_tmp) THEN
-          IF( verb.GE.1 ) THEN
+          IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) THEN
              IF (verb.GE.2) THEN
                 PRINT *, 't     =',t
                 PRINT *, 'dt_tmp=',dt_tmp
@@ -1218,20 +1255,20 @@ CONTAINS
     IF( IC_restart ) THEN
        ! pure restart parameter check
        IF( (n_var > n_var_rst_file).AND.(verb.GE.1) ) THEN
-          PRINT *,' '
-          PRINT *,'*************************************************************************'
-          PRINT *,'Restarting with n_var > n_var in restart file! Caution this might be wrong!'
-          PRINT *,'*************************************************************************'
-          PRINT *,' '
+          CALL error ( &
+               '*************************************************************************', &
+               'Restarting with n_var > n_var in restart file! Caution this might be wrong!', &
+               '*************************************************************************', &
+               IW=ignore_warnings, F=.TRUE.)
        END IF
        IF( n_var < n_var_rst_file ) &
             CALL error ('Restart with n_var <  n_var in restart file! This is not supported.')
        IF( (n_integrated_tmp /= n_integrated).AND.(verb.GE.1) ) THEN
-          PRINT *,' '
-          PRINT *,'*************************************************************************'
-          PRINT *,'Restart with n_integrated /= n_integrated in restart file! Possible Error !!!'
-          PRINT *,'*************************************************************************'
-          PRINT *,' '
+          CALL error ( &
+               '*************************************************************************', &
+               'Restart with n_integrated /= n_integrated in restart file! Possible Error !!!', &
+               '*************************************************************************', &
+               IW=ignore_warnings, F=.TRUE.)
        END IF
        ! u_dummy for the skipped variables
        ALLOCATE( u_dummy(1:nwlt_tmp), STAT=alloc_stat )
@@ -1245,6 +1282,7 @@ CONTAINS
        IF ( (len_uvars .GT. card_n_var_save).AND.(verb.GE.1).AND.par_rank.EQ.0 ) THEN
           PRINT *,'WARNING: possible error. Number of requested variables (',len_uvars,')'
           PRINT *,'is greater then number of variables saved in this data file (',card_n_var_save,')'
+          CALL error (IW=ignore_warnings, F=.TRUE.)
        END IF
     END IF
     
@@ -1313,13 +1351,13 @@ CONTAINS
     CALL RES_READ( it_2, n_var_wlt_fmly, num_4 )     ! n_var_wlt_fmly(1:n_var_rst_file)
 
 
-    IF( verb.EQ.1 ) WRITE(*,'( "Reading in iteration:", I3 ,",  t = ", E12.5 )') it, t
+    IF( (verb.EQ.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) WRITE(*,'( "Reading in iteration:", I3 ,",  t = ", E12.5 )') it, t
     IF (verb.GE.2) THEN
        PRINT *, 'scl_rst_file=',scl_rst_file
        PRINT *, 'n_var_wlt_fmly=',n_var_wlt_fmly
     END IF
-
-
+    
+    
     ! --- WARNING ---
     ! n_var_wlt_fmly is not defined in save/read_solution
 
@@ -1353,22 +1391,21 @@ CONTAINS
                 scl(ie2) = scl_rst_file(u_slot)
                 ie_found(ie2) = .TRUE.
                 found = .TRUE.
-                IF( verb.GE.1 ) PRINT *, 'Reading var: ', tmp_name_str
+                IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'Reading var: ', tmp_name_str
                 exit ! exit loop
              END IF
           END DO
           IF( .NOT. found ) THEN
              num_4 = nwlt_tmp
              CALL RES_READ( rt_2, u_dummy, num_4 )
-             IF( verb.GE.1 ) PRINT *, 'Skipping var  : ', tmp_name_str
+             IF( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'Skipping var  : ', tmp_name_str
           END IF
        END DO
        scl_global = scl
        DO ie = 1,  n_var
           IF(  n_var_req_restart(ie) .AND. .NOT. ie_found(ie) ) THEN
              PRINT *, 'Error restarting, required restart variable: ', u_variable_names(ie)
-             PRINT *, 'not found in restart file.'
-             CALL error
+             CALL error ('Variable has not been found in restart file.')
           END IF
        END DO
        
@@ -1412,9 +1449,10 @@ CONTAINS
 
           IF( found ) THEN
              IF(u_slot /= i .AND. .NOT. do_read_all_vars ) THEN
-                IF( verb.GE.1 ) THEN
+                IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) THEN
                    WRITE(*,'("i=",I8," u_slot=",I8)') i,u_slot
-                   WRITE(*,'("WARNING: SUBROUTINE read_solution - possible error u_slot /= i")') 
+                   WRITE(*,'("WARNING: SUBROUTINE read_solution - possible error u_slot /= i")')
+                   CALL error (IW=ignore_warnings, F=.TRUE.)
                 END IF
              END IF
              IF( do_read_all_vars ) THEN
@@ -1422,12 +1460,12 @@ CONTAINS
              ELSE
                 u_slot = i !put var in same place as its name in u_variable_names
              END IF
-             IF( verb.GE.1 ) PRINT *, 'Reading var: ', tmp_name_str , i
+             IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'Reading var: ', tmp_name_str , i
           ELSE
              !Not found so we need to read over this var
              !
              u_slot = len_uvars
-             IF( verb.GE.1 ) PRINT *, 'Skipping var: ', tmp_name_str
+             IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) PRINT *, 'Skipping var: ', tmp_name_str
           END IF
           num_4 = nwlt_tmp
           CALL RES_READ( rt_2, UTMP(1, u_slot), num_4 )
@@ -1470,15 +1508,16 @@ CONTAINS
     IF (ALLOCATED(u_dummy) ) DEALLOCATE ( u_dummy )
 
   END SUBROUTINE read_solution_aux_1
-
-
-
+  
+  
+  
   !--------------------------------------------------------------------------------------------
   ! PUBLIC
   ! Read dimension in solution file. Used for restarting and in seperate post_processing codes
   ! if VERB - print some output
   ! if PAR  - read domain decomposition related variables
   SUBROUTINE  read_solution_dim( filename, VERBLEVEL, EXACT, IGNOREINIT, PARTREAD )
+    USE parallel
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
     LOGICAL, OPTIONAL, INTENT(IN) :: EXACT
@@ -1489,12 +1528,13 @@ CONTAINS
     REAL (pr), DIMENSION(:), POINTER :: scl
     LOGICAL :: do_exact, do_ignoreinit
     
-    do_verblevel = 0; IF (PRESENT(VERBLEVEL)) do_verblevel = VERBLEVEL
+    do_verblevel = 0; IF (PRESENT(VERBLEVEL)) do_verblevel = io_verb_flag (VERBLEVEL)
     do_exact = .FALSE.; IF (PRESENT(EXACT)) do_exact = EXACT
     do_ignoreinit = .FALSE.; IF (PRESENT(IGNOREINIT)) do_ignoreinit = IGNOREINIT
     do_partread = 1; IF (PRESENT(PARTREAD)) do_partread = PARTREAD
     
-    IF (do_verblevel.GT.0) WRITE (*,'("Reading Solution file dimension:",A)') TRIM (filename)
+    IF ( (do_verblevel.GE.1.AND.par_rank.EQ.0).OR.(do_verblevel.GE.2) ) &
+         WRITE (*,'("Reading Solution file dimension:",A)') TRIM (filename)
     
     ! try reading in 02/01/2007 .res endian independent format
     CALL read_solution_aux_1( scl, filename, .FALSE., len_uvars, ierr, do_verblevel, &
@@ -1640,7 +1680,7 @@ CONTAINS
     USE pde
     USE share_kry
     USE elliptic_vars
-    USE debug_vars                    ! test_alloc, error
+    USE debug_vars                    ! test_alloc, error, verb_level, debug_level
     USE additional_nodes
     USE penalization
     USE input_file_reader
@@ -1662,14 +1702,20 @@ CONTAINS
 103 FORMAT (A,'  ', A) !format to echo logical data
     
     
-    ! set default verbouse level
-    verb_ = .FALSE.
-    IF (PRESENT(VERB)) verb_ = VERB
+    ! set default verbouse level                         ! normaly:
+    verb_ = .FALSE.                                      ! nothing at others,
+    IF (PRESENT(VERB)) verb_ = VERB                      ! print at processor 0
     
-    IF (verb_) WRITE (*,'("Reading input file:",A)') TRIM(file_name)
-    IF (verb_) WRITE (*,'("********************************************************************")')
-    call start_reader(TRIM(file_name), VERB=verb_)      ! initialize general file reader
-
+    
+    IF ( verb_ ) THEN
+       WRITE (*,'("Reading input file:",A)') TRIM(file_name)
+       WRITE (*,'("********************************************************************")')
+    END IF
+    
+    ! initialize general file reader
+    ! (set output on processor 0 only if verb_>0)
+    call start_reader ( TRIM(file_name), VERB=verb_ )
+    
     call input_string ('file_gen',file_gen,'stop', &
          '  base file name')
     
@@ -1728,21 +1774,22 @@ CONTAINS
     eps_expl = eps_run 
     call input_real ('eps_expl',eps_expl,'default', &
          '  EPSexpl used in explicit wavelet threshold filteirng')
-
+    
     IF (IC_restart.OR.IC_from_file) THEN
- 	   WRITE(*,'("*************************************************************************")')
-	   WRITE(*,'("*                                                                       *")')
-	   WRITE(*,'("* !!! WARNING !!!                                                       *")')
-	   WRITE(*,'("* EPS is read from *.inp file and is reset to:                          *")')
-	   WRITE(*,'("* eps_init =",E12.5,", eps_run =",E12.5,", eps_expl =",E12.5," *")') &
-		            eps_init, eps_run, eps_expl
-	   WRITE(*,'("*                                                                       *")')
-	   WRITE(*,'("*************************************************************************")')
+       WRITE(*,'("*************************************************************************")')
+       WRITE(*,'("*                                                                       *")')
+       WRITE(*,'("* !!! WARNING !!!                                                       *")')
+       WRITE(*,'("* EPS is read from *.inp file and is reset to:                          *")')
+       WRITE(*,'("* eps_init =",E12.5,", eps_run =",E12.5,", eps_expl =",E12.5," *")') &
+            eps_init, eps_run, eps_expl
+       WRITE(*,'("*                                                                       *")')
+       WRITE(*,'("*************************************************************************")')
+       CALL error (IW=ignore_warnings, F=.TRUE.) ! forced ignore of the warning
     END IF
-
+    
     call input_integer ('eps_adapt_steps',eps_adapt_steps,'stop', &
          ' how many time steps to adapt from eps_init to eps_run')
-
+    
     call input_integer ('Scale_Meth',Scale_Meth,'stop', &
          ' Scale_Meth !1- Linf, 2-L2')
 
@@ -1805,6 +1852,7 @@ CONTAINS
        ELSE
           WRITE(*,'(" ***************************************************************************")')
        END IF
+       CALL error (IW=ignore_warnings, F=.TRUE.) ! forced ignore of the warning
     END IF
          
     call input_integer_vector ('M_vector',mxyz,dim,'stop', &
@@ -1993,6 +2041,13 @@ CONTAINS
     call input_logical ('debug_force_wrk_wlt_order',debug_force_wrk_wlt_order,'default', &
          'sort db_tree wavelets in db_wrk order (slow, use for debugging only)')
 
+    verb_level = 1 ! no screen output except for I/O subroutines
+    call input_integer ('verb_level',verb_level,'default', &
+         'bitwise flag to control screen output')
+    
+    ignore_warnings = .FALSE. ! warnings terminate the program
+    call input_logical ('ignore_warnings',ignore_warnings,'default', &
+         'flag to ignore non-fatal warnings, use with caution')
 
     !============================ additional nodes ========================================
     additional_nodes_active = .FALSE. ! default value
@@ -2232,10 +2287,10 @@ CONTAINS
     call stop_reader
     
     IF (verb_) THEN
-       PRINT*,'********************************************************************'
-       PRINT*,'Done Reading input file:',TRIM(file_name)
-       PRINT*,''
-       PRINT*,''
+       WRITE (*,'("********************************************************************")')
+       WRITE (*,'("Done Reading input file: ",A)'),TRIM(file_name)
+       WRITE (*,'(" ")')
+       WRITE (*,'(" ")')
     END IF
     
 
@@ -2267,8 +2322,7 @@ CONTAINS
 
     !******** INFO FOR SAVING FILES ***********
     IF ( LEN('results/c'//TRIM(file_gen)) + LEN(it_string) + LEN(par_rank_str) .GT. LEN(file_cwlt) ) THEN
-       CALL error( &
-            'ERROR:', &
+       CALL error ( &
             '   Filename '//'results/c'//TRIM(file_gen)//' ... might be too long', &
             '   Try decreasing the length of file_gen in your input (.inp) file', &
             '   or increase parameter FLEN of io_3d_vars module and recompile.')
@@ -2291,7 +2345,7 @@ CONTAINS
     eps = eps_init
     
     !check inputs
-    CALL check_inputs(scl_fltwt, eps_run,j_mn, j_mx )
+    CALL check_inputs(scl_fltwt, eps_run,j_mn, j_mx, VERB=verb_ )
     
     ! initially set iwrite to 0, will be reset is needed below
     iwrite = 0
@@ -2330,11 +2384,8 @@ CONTAINS
        CALL getarg( i, file_name )
 	   !file_name = 'INPUT.inp' !OLEG: temporarily fix for CMA
     ELSE
-       IF (par_rank.EQ.0) THEN
-          PRINT *,' Error, base input file name must be specified as first argument.'
-          PRINT *,' Exiting...'
-       END IF
-       CALL error
+       CALL error ( &
+            'parameter input file name must be specified as first argument.' )
     END IF
 
   END SUBROUTINE read_command_line_input
@@ -2343,7 +2394,7 @@ CONTAINS
   !  
   ! do some basic checks on input values 
   !
-  SUBROUTINE check_inputs(scl_fltwt, leps,j_mn_loc, j_mx_loc)
+  SUBROUTINE check_inputs(scl_fltwt, leps,j_mn_loc, j_mx_loc, VERB)
     USE precision
     USE share_consts
     USE pde
@@ -2357,24 +2408,24 @@ CONTAINS
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
     REAL (pr) , INTENT (IN) :: leps
     INTEGER   , INTENT (IN) ::j_mn_loc, j_mx_loc
+    LOGICAL, INTENT(IN), OPTIONAL :: VERB
     INTEGER :: wlt_fmly
     INTEGER :: idim
-    LOGICAL :: badinp
+    LOGICAL :: badinp, verb_
     REAL (pr) :: ZERO
-
+    
     ZERO = 1.0e-10
     badinp = .FALSE.
-
+    
+    verb_ = .FALSE.
+    IF (PRESENT(VERB)) verb_ = VERB
 
     !
     ! Check that if restart is requested the IC file format is restart (0)
     !
-    IF( IC_restart  .AND. IC_file_fmt /= 0  ) THEN
-       PRINT *,'**************************** Error ******************************' 
-       PRINT *,'IC_restart requested but IC_file_fmt not set for a restart file!'
-       CALL error
-    END IF
-
+    IF( IC_restart  .AND. IC_file_fmt /= 0  ) &
+         CALL error ( 'IC_restart requested but IC_file_fmt not set for a restart file!' )
+    
 
 
 
@@ -2408,53 +2459,52 @@ CONTAINS
     !check tolerances for time integration meth 2
     IF( tol1 < 0.0 ) THEN
        IF( Scale_Meth == 1 ) THEN !Linf
-          PRINT * ,'**************************************************'
-          PRINT * ,'*Autosetting tol1,  tol1 in inputfile is < 0:  ', tol1 
-          PRINT * ,'* Scales method is Linf'
+          IF (verb_) PRINT * ,'**************************************************'
+          IF (verb_) PRINT * ,'*Autosetting tol1,  tol1 in inputfile is < 0:  ', tol1 
+          IF (verb_) PRINT * ,'* Scales method is Linf'
           tol1 = MAX(leps* 0.01_pr, 0.0001_pr);
-          PRINT * ,'*Use tol1 = MAX(leps* 0.01_pr, 1e-4) = ', tol1
-          PRINT * ,'**************************************************'
+          IF (verb_) PRINT * ,'*Use tol1 = MAX(leps* 0.01_pr, 1e-4) = ', tol1
+          IF (verb_) PRINT * ,'**************************************************'
        ELSE IF(Scale_Meth == 2 ) THEN !L2
-          PRINT * ,'**************************************************'
-          PRINT * ,'*Autosetting tol1,  tol1 in inputfile is < 0:  ', tol1 
-          PRINT * ,'* Scales method is L2'
+          IF (verb_) PRINT * ,'**************************************************'
+          IF (verb_) PRINT * ,'*Autosetting tol1,  tol1 in inputfile is < 0:  ', tol1 
+          IF (verb_) PRINT * ,'* Scales method is L2'
           tol1 = MAX(leps* 0.001_pr, 0.0001_pr);
-          PRINT * ,'*Use tol1 = MAX(leps* 0.001_pr, 1e-4) = ', tol1
-          PRINT * ,'**************************************************'
+          IF (verb_) PRINT * ,'*Use tol1 = MAX(leps* 0.001_pr, 1e-4) = ', tol1
+          IF (verb_) PRINT * ,'**************************************************'
 
        ELSE
           PRINT *, 'Error in check_inputs(), Unknown Scale_Meth type: ', Scale_Meth
-          PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
-          CALL error
+          CALL error ( 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale' )
        END IF
     END IF
+    
     IF( tol2 < 0.0 ) THEN
        IF( Scale_Meth == 1 ) THEN !Linf
-          PRINT * ,'**************************************************'
-          PRINT * ,'*Autosetting tol2,  tol2 in inputfile is < 0:  ', tol2 
-          PRINT * ,'* Scales method is Linf'
+          IF (verb_) PRINT * ,'**************************************************'
+          IF (verb_) PRINT * ,'*Autosetting tol2,  tol2 in inputfile is < 0:  ', tol2 
+          IF (verb_) PRINT * ,'* Scales method is Linf'
           tol2 = MAX(leps , 0.0001_pr);
-          PRINT * ,'*Use tol2 = MAX(leps, 1e-4) = ', tol2
-          PRINT * ,'**************************************************'
+          IF (verb_) PRINT * ,'*Use tol2 = MAX(leps, 1e-4) = ', tol2
+          IF (verb_) PRINT * ,'**************************************************'
        ELSE IF(Scale_Meth == 2 ) THEN !L2
-          PRINT * ,'**************************************************'
-          PRINT * ,'*Autosetting tol2,  tol2 in inputfile is < 0:  ', tol2 
-          PRINT * ,'* Scales method is L2'
+          IF (verb_) PRINT * ,'**************************************************'
+          IF (verb_) PRINT * ,'*Autosetting tol2,  tol2 in inputfile is < 0:  ', tol2 
+          IF (verb_) PRINT * ,'* Scales method is L2'
           tol2 = MAX(leps*0.1_pr , 0.0001_pr);
-          PRINT * ,'*Use tol2 = MAX(leps*0.1_pr, 1e-4) = ', tol2
-          PRINT * ,'**************************************************'
+          IF (verb_) PRINT * ,'*Use tol2 = MAX(leps*0.1_pr, 1e-4) = ', tol2
+          IF (verb_) PRINT * ,'**************************************************'
 
        ELSE
           PRINT *, 'Error in check_inputs(), Unknown Scale_Meth type: ', Scale_Meth
-          PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
-          CALL error
+          CALL error ( 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale' )
        END IF
     END IF
 
     !
     ! Make minumum number of scaling functions = 2
     !
-    mxyz(1:3)=MAX(mxyz(1:3),2)
+    mxyz(:)=MAX(mxyz(:),2)
 
     !
     !
@@ -2480,11 +2530,11 @@ CONTAINS
     !
     jd = 1
     IF(dim==2) THEN
-       mxyz(3) = 1
-       prd(3) = 1
+       IF (SIZE(mxyz).EQ.3) mxyz(3) = 1
+       IF (SIZE(prd).EQ.3) prd(3) = 1
        jd = 0 
     END IF
-
+    
 
 
     !
@@ -2558,21 +2608,24 @@ CONTAINS
   !--------------------------------------------------------------------------------------------
   ! PRIVATE
   SUBROUTINE serious_warning_message
-    WRITE (*,*) ' '
-    WRITE (*,*) '*******************************************************'
-    WRITE (*,*) '*******************************************************'
-    WRITE (*,*) '**                                                   **'
-    WRITE (*,*) '**  POZOR !   WARNING !   ACHTUNG !   ATENCION !     **'
-    WRITE (*,*) '**  You are reading obsolete 01/31/2007 .res format  **'
-    WRITE (*,*) '**  Keep praying it will work for you this time ...  **'
-    WRITE (*,*) '**                                                   **'
-    WRITE (*,*) '*******************************************************'
-    WRITE (*,*) '*******************************************************'
-    WRITE (*,*) ' '
+    USE debug_vars ! ignore_warnings
+    
+    CALL error ( &
+         '*******************************************************', &
+         '*******************************************************', &
+         '**                                                   **', &
+         '**  POZOR !   WARNING !   ACHTUNG !   ATENCION !     **', &
+         '**  You are reading obsolete 01/31/2007 .res format  **', &
+         '**  Keep praying it will work for you this time ...  **', &
+         '**                                                   **', &
+         '*******************************************************', &
+         '*******************************************************', &
+         IW=ignore_warnings, F=.TRUE. ) ! forced ignore
+    
   END SUBROUTINE serious_warning_message
-
-
-
+  
+  
+  
   !--------------------------------------------------------------------------------------------
   ! 01/31/2007 .res format
   ! this format is NOT the recommended one
@@ -3006,7 +3059,9 @@ CONTAINS
        WRITE (*,'("Default real is of KIND ",I4)') i_default
        WRITE (*,'("Currently supported KIND 4 and 8")')
        WRITE (*,'("You will have to port I/O subroutines")')
-       STOP 1
+       CALL error ( &
+            'Type size related problems.', &
+            'Contact the developers or fix it by yourself.' )
     END IF
   END SUBROUTINE set_default_types
   
@@ -3014,26 +3069,35 @@ CONTAINS
   ! PRIVATE
   ! serial: do nothing
   ! parallel: if run on several processors: set n_updt to zero,    issue warning
-  !           single processor run:         leave n_updt as it is, issue warning
+  !           single processor run:         leave n_updt as it is, issue warning (forced ignore)
   SUBROUTINE set_zero_n_updt_for_multiproc
 #ifdef MULTIPROC
-    USE wlt_vars ! n_updt
-    USE parallel ! par_size
+    USE wlt_vars   ! n_updt
+    USE parallel   ! par_size
+    USE debug_vars ! ignore_warnings
     
-    IF ( MAXVAL(n_updt).NE.0 ) THEN            ! N_UPDT=0 FOR PARALLEL CODE
-       IF (par_size.GT.1) n_updt = 0           ! IN MULTIPROCESSOR RUN ONLY
-       IF (par_rank.EQ.0) THEN
-          PRINT *,' '
-          PRINT *,'-----------------------------------------'
-          PRINT *,'--              WARNING:               --'
-          PRINT *,'--  n_updt reset to ZERO for parallel  --'
-          PRINT *,'--  code in multi-processors run only  --'
-          PRINT *,'-----------------------------------------'
-          PRINT *,' '
-       END IF
+    !
+    ! N_UPDT=0 FOR PARALLEL CODE
+    ! IN MULTIPROCESSOR RUN ONLY
+    !
+    IF ( MAXVAL(n_updt).NE.0 ) THEN
+
+       IF (par_size.GT.1) n_updt = 0
+       CALL error ( &
+            '-------------------------------------------------------------------------------------', &
+            '-- This is a parallel compilation of the code (probably, with MP=1 gmake argument) --', &
+            '-- and N_update or N_update_low_order parameters are not zero in your input file.  --', &
+            '--                                                                                 --', &
+            '-- In a run on a SINGLE processor your INPUT FILE VALUES will be used, although    --', &
+            '-- in a run on SEVERAL processors both N_update parameters will be FORCED TO ZERO. --', &
+            '-------------------------------------------------------------------------------------', &
+            IW=ignore_warnings, F=.TRUE.) ! forced ignore
+       
     END IF
 #endif
   END SUBROUTINE set_zero_n_updt_for_multiproc
+  
+  
   
   !--------------------------------------------------------------------------------------------
   ! PRIVATE
@@ -3137,7 +3201,8 @@ CONTAINS
     IF (OLDLEN .NE.indx_DB_ptr%real_length) THEN
        PRINT *, 'OLDLEN                =', OLDLEN
        PRINT *, 'indx_DB...%real_length=', indx_DB_ptr%real_length
-       CALL error
+       CALL error ('internal error in allocate_indx_DB()', &
+            'please contact the developers.')
     END IF
 
     
@@ -3260,21 +3325,80 @@ CONTAINS
     
   END SUBROUTINE deallocate_indx_DB
   
+  
   !--------------------------------------------------------------------------------------------
-  ! terminate the program with an optional  message
-  SUBROUTINE error ( msg, msg1, msg2, msg3 )
+  ! ERROR:
+  !    error (msg,...)
+  !                                   it will print optional message(s)
+  !                                   and terminate the program
+  !
+  ! WARNING:
+  !    error (msg,...,ignore_warnings)
+  !                                   it will print optional message(s)
+  !                                   and terminate if .NOT.ignore_warnings
+  !
+  SUBROUTINE error ( msg0, msg1, msg2, msg3, msg4, msg5, msg6, msg7, msg8, msg9, msg10, &
+       msg11, msg12, msg13, msg14, msg15, IW, F )
     USE parallel
-    CHARACTER (LEN=*), INTENT(IN), OPTIONAL :: msg, msg1, msg2, msg3
+    CHARACTER (LEN=*), INTENT(IN), OPTIONAL :: msg0, &  ! messages to display
+         msg1, msg2, msg3, msg4, &
+         msg5, msg6, msg7, msg8, &
+         msg9, msg10, msg11, msg12, &
+         msg13, msg14, msg15
+    LOGICAL, INTENT(IN), OPTIONAL :: IW                 ! present in warnings calls
+    LOGICAL, INTENT(IN), OPTIONAL :: F                  ! forced ignoring of warnings (if .TRUE.)
+    LOGICAL :: terminate, forced_ignore
+    
+    terminate = .TRUE.                                       ! default: terminate
+    forced_ignore = .FALSE.                                  ! and do not ignore
+    IF (PRESENT(IW)) terminate = .NOT.IW                     !
+    IF (PRESENT(F)) forced_ignore = F
 
+    IF (forced_ignore) terminate = .FALSE.                   ! forced ignoring of warnings
+    
+    
     IF (par_rank.EQ.0) THEN
-       IF (PRESENT(msg)) WRITE (*,'(A)') TRIM(msg)
-       IF (PRESENT(msg1)) WRITE (*,'(A)') TRIM(msg1)
-       IF (PRESENT(msg2)) WRITE (*,'(A)') TRIM(msg2)
-       IF (PRESENT(msg3)) WRITE (*,'(A)') TRIM(msg3)
-       WRITE (*,'("terminating ...")')
+       WRITE (*,'(" ")')
+       IF (PRESENT(IW)) THEN
+          WRITE (*,'(" WARNING:")')
+       ELSE
+          WRITE (*,'(" ERROR:")')
+       END IF
+       IF (PRESENT(msg0)) WRITE (*,'("  ",A)') TRIM(msg0)
+       IF (PRESENT(msg1)) WRITE (*,'("  ",A)') TRIM(msg1)
+       IF (PRESENT(msg2)) WRITE (*,'("  ",A)') TRIM(msg2)
+       IF (PRESENT(msg3)) WRITE (*,'("  ",A)') TRIM(msg3)
+       IF (PRESENT(msg4)) WRITE (*,'("  ",A)') TRIM(msg4)
+       IF (PRESENT(msg5)) WRITE (*,'("  ",A)') TRIM(msg5)
+       IF (PRESENT(msg6)) WRITE (*,'("  ",A)') TRIM(msg6)
+       IF (PRESENT(msg7)) WRITE (*,'("  ",A)') TRIM(msg7)
+       IF (PRESENT(msg8)) WRITE (*,'("  ",A)') TRIM(msg8)
+       IF (PRESENT(msg9)) WRITE (*,'("  ",A)') TRIM(msg9)
+       IF (PRESENT(msg10)) WRITE (*,'("  ",A)') TRIM(msg10)
+       IF (PRESENT(msg10)) WRITE (*,'("  ",A)') TRIM(msg11)
+       IF (PRESENT(msg10)) WRITE (*,'("  ",A)') TRIM(msg12)
+       IF (PRESENT(msg10)) WRITE (*,'("  ",A)') TRIM(msg13)
+       IF (PRESENT(msg10)) WRITE (*,'("  ",A)') TRIM(msg14)
+       IF (PRESENT(msg10)) WRITE (*,'("  ",A)') TRIM(msg15)
+       IF (terminate) WRITE (*,'(" terminating ...")')
+       IF (forced_ignore) THEN
+          WRITE (*,'("  ignored (hardwired into the code)")')
+       ELSE
+          IF (PRESENT(IW)) THEN
+             IF (IW) THEN
+                WRITE (*,'("  ignored (by input parameter ignore_warnings = T)")')
+             ELSE
+                WRITE (*,'("  (set input parameter ignore_warnings = T")')
+                WRITE (*,'("   if you are certain to ignore that warning)")')
+             END IF
+          END IF
+       END IF
+       WRITE (*,'(" ")')
     END IF
-    CALL parallel_finalize
-    STOP 1
+    IF (terminate) THEN
+       CALL parallel_finalize
+       STOP
+    END IF
     
   END SUBROUTINE error
 

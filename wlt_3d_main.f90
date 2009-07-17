@@ -116,7 +116,7 @@ PROGRAM wavelet_transform
   ! initialize variables
   j_lev_old = 0
   j_lev_a   = 0
-  j_mx      = 0    ! must be zero so that in read_solution if it is still zero it will be
+  j_mx      = 0    ! must be zero so that in read solution if it is still zero it will be
   !                ! set to j_mx_read (from .res file) for post processing code.
   !                ! THE ACTUAL REASON IS:
   !                !  in read_input  j_mn_evol is set as j_mn_evol=j_mn
@@ -124,7 +124,7 @@ PROGRAM wavelet_transform
   j_mn      = 0    !   <--
 
   ! initialize debug_vars module timers and echo debug status
-  CALL debug_initialize( VERB=(par_rank.EQ.0) )
+  CALL debug_initialize( VERB=(par_rank.EQ.0.AND.verb_level.GT.0) )
 
 
   ! Read in command line arguments
@@ -138,7 +138,7 @@ PROGRAM wavelet_transform
   
   
   ! Read .inp input parameters file
-  ! (use optional argument VERB for verbose reading)
+  !  use optional argument VERB for verbose reading:
   CALL read_input(eps_init,eps_run,eps_adapt_steps, &
        scl_fltwt, &
        cflmax,cflmin,dtwrite,  &
@@ -147,7 +147,7 @@ PROGRAM wavelet_transform
 
   
   ! Read in any input variables needed by the user case module
-  IF (par_rank.EQ.0) THEN
+  IF (par_rank.EQ.0.AND.verb_level.GT.0) THEN
      PRINT *, ' '
      PRINT *, '********************************************************************'
      PRINT *, '*  Inputs read by user case                                        *'
@@ -167,7 +167,7 @@ PROGRAM wavelet_transform
        scl_fltwt, &
        cflmax,cflmin,dtwrite,  &
        j_mn, j_mx, &
-       j_filt,ij_adj, adj_type, VERB=(par_rank.EQ.0) )
+       j_filt,ij_adj, adj_type, VERB=(par_rank.EQ.0.AND.verb_level.GT.0) )
 
 
   !
@@ -182,7 +182,7 @@ PROGRAM wavelet_transform
      CALL hyper_setup(0)
   END IF
 
-  CALL user_setup_pde( VERB=(par_rank.EQ.0) )
+  CALL user_setup_pde( VERB=(par_rank.EQ.0.AND.verb_level.GT.0) )
 
   IF(sgsmodel /=0) THEN
      CALL SGS_setup(1)
@@ -229,7 +229,7 @@ PROGRAM wavelet_transform
   ! We either restart, take restart file as initial condition or do a clean fresh start.
   !
   IF ((IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) ) THEN !--Restart with
-     IF( IC_restart .AND. par_rank.EQ.0 ) THEN 
+     IF( IC_restart .AND. par_rank.EQ.0 .AND. verb_level.GT.0 ) THEN 
         PRINT *, '********************** RESTART ************************'
         PRINT *, 'Restarting from file:', TRIM(IC_filename)
         PRINT *, 'Next station number after restart will be: ', IC_restart_station
@@ -242,7 +242,7 @@ PROGRAM wavelet_transform
      ! Read in restart data
      ! data is read in field u(,)
      ! in wlt space.
-     CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_FALSE )
+     CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_FALSE, VERBLEVEL=verb_level )
      
 
      !j_lev_old = j_lev ! added DG I think this is correct
@@ -267,9 +267,13 @@ PROGRAM wavelet_transform
      !--Set weights for area/volume associated with each wlt collocation point
      CALL set_weights()
 
-     DO i=1,n_var
-        WRITE (*,'("MAXVAL(ABS(u(:),",I2,"))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
-     END DO
+
+     IF (BTEST(verb_level,3)) THEN
+        PRINT *, 'main: after init_DB and set_weights'
+        DO i=1,n_var
+           WRITE (*,'("MAXVAL(ABS(u(:),",I2,"))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
+        END DO
+     END IF
 
      IF (imask_obstacle) THEN  
         !--Set up mask
@@ -300,13 +304,15 @@ PROGRAM wavelet_transform
 
 
      IF(flag == 1 .AND. sgsmodel /= 0) THEN
-        PRINT *,'Finding mdl filter masks '
+        IF (BTEST(verb_level,3)) PRINT *,'Finding mdl filter masks '
         CALL make_mdl_filts( u(1:nwlt,n0:n0+n_integrated-1), n_integrated, scl, &
              mdl_filt_type_grid, mdl_filt_type_test ) 
-        PRINT *,'In main() '
-        PRINT *,'SUM(u_g_mdl_gridfilt_mask) ', SUM(u_g_mdl_gridfilt_mask)
-        PRINT *,'SUM(u_g_mdl_testfilt_mask) ', SUM(u_g_mdl_testfilt_mask)
-        PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)
+        IF (BTEST(verb_level,3)) THEN
+           PRINT *,'In main() '
+           PRINT *,'SUM(u_g_mdl_gridfilt_mask) ', SUM(u_g_mdl_gridfilt_mask)
+           PRINT *,'SUM(u_g_mdl_testfilt_mask) ', SUM(u_g_mdl_testfilt_mask)
+           PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)
+        END IF
         CALL sgs_model_setup( nwlt )
         CALL user_sgs_force ( u, nwlt) !calculating SGS values for SGS_stats
      END IF
@@ -314,21 +320,26 @@ PROGRAM wavelet_transform
      CALL user_stats(u, j_mn, flag)
 
      !debug
-     IF (par_rank.EQ.0) PRINT *,'Field var stats, After user_initial_conditions'
-     DO i=1,n_var
-        tmp1 = MINVAL(u(:,i)); tmp2 = MAXVAL(u(:,i))
-        CALL parallel_global_sum( REALMINVAL=tmp1 )
-        CALL parallel_global_sum( REALMAXVAL=tmp2 )
-        IF (par_rank.EQ.0) WRITE(*,'(" MINMAX(u_i) ", A, 2(es22.15,1X) )' ) u_variable_names(i), tmp1, tmp2
-        IF (par_rank.EQ.0) WRITE(*,'(" ")' )
-     END DO
+     IF (BTEST(verb_level,2)) THEN
+        IF (par_rank.EQ.0) PRINT *,'Field var stats, After user_initial_conditions'
+        DO i=1,n_var
+           tmp1 = MINVAL(u(:,i)); tmp2 = MAXVAL(u(:,i))
+           CALL parallel_global_sum( REALMINVAL=tmp1 )
+           CALL parallel_global_sum( REALMAXVAL=tmp2 )
+           IF (par_rank.EQ.0) WRITE(*,'(" MINMAX(u_i) ", A, 2(es22.15,1X) )' ) u_variable_names(i), tmp1, tmp2
+           IF (par_rank.EQ.0) WRITE(*,'(" ")' )
+        END DO
+     END IF
      !end debug 
 
      IF(n_var_exact > 0) THEN
-        PRINT *,''
-        PRINT *,'===================================================='
-        PRINT *,'== Before adapting grid                           =='
-        CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,flag) .AND. n_var_interpolate(:,flag)) )
+        IF (BTEST(verb_level,2)) THEN
+           PRINT *,''
+           PRINT *,'===================================================='
+           PRINT *,'== Before adapting grid                           =='
+        END IF
+        CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,flag) .AND. n_var_interpolate(:,flag)), &
+            VERB=BTEST(verb_level,2) )
      END IF
      
      !
@@ -352,16 +363,23 @@ PROGRAM wavelet_transform
      CALL scales(flag,u, nwlt, n_var, n_var_adapt(:,flag),&
           n_var_index(:), scl, scl_fltwt)
 
-     DO i=1,n_var
-        WRITE (*,'("MAXVAL(ABS(u_in(:),",I2,"))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
-     END DO
+
+     IF (BTEST(verb_level,3)) THEN
+        PRINT *, 'main: before the transform'
+        DO i=1,n_var
+           WRITE (*,'("MAXVAL(ABS(u_in(:),",I2,"))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
+        END DO
+     END IF
 
      CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,flag), n_var_adapt(:,flag), .TRUE., .FALSE.,&
           nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)
 
-     DO i=1,n_var
-        WRITE (*,'("MAXVAL(ABS(u_out(:),",I2,"))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
-     END DO
+     IF (BTEST(verb_level,3)) THEN
+        PRINT *, 'main: after the transform'
+        DO i=1,n_var
+           WRITE (*,'("MAXVAL(ABS(u_out(:),",I2,"))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
+        END DO
+     END IF
      
      !
      ! re-allocate u_old array  (for wrk version)
@@ -390,16 +408,22 @@ PROGRAM wavelet_transform
           adj_type, scl ,new_grid)
 
 
-     IF (par_rank.EQ.0) PRINT *,'Field var stats, After grid adaptation. (Interpolation to new grid)'
-     IF (par_rank.EQ.0) PRINT *, 'nwlt=',nwlt
-     DO i=1,n_var
-        tmp1 = MINVAL(u(:,i)); tmp2 = MAXVAL(u(:,i))
-        CALL parallel_global_sum( REALMINVAL=tmp1 )
-        CALL parallel_global_sum( REALMAXVAL=tmp2 )
-        !WRITE(*,'(" ||u_i||L2   ", A, es15.8)' ) u_variable_names(i), SQRT ( SUM( (u(:,i)**2)*dA )/ sumdA  )
-        IF (par_rank.EQ.0) WRITE(*,'(" MINMAX(u_i) ", A, 2(es22.15,1X) )' ) u_variable_names(i), tmp1, tmp2
-        IF (par_rank.EQ.0) WRITE(*,'(" ")' )
-     END DO
+     IF (BTEST(verb_level,2)) THEN
+        IF (par_rank.EQ.0) THEN
+           PRINT *,'Field var stats, After grid adaptation. (Interpolation to new grid)'
+           PRINT *,'nwlt=',nwlt
+        END IF
+        DO i=1,n_var
+           tmp1 = MINVAL(u(:,i)); tmp2 = MAXVAL(u(:,i))
+           CALL parallel_global_sum( REALMINVAL=tmp1 )
+           CALL parallel_global_sum( REALMAXVAL=tmp2 )
+           !WRITE(*,'(" ||u_i||L2   ", A, es15.8)' ) u_variable_names(i), SQRT ( SUM( (u(:,i)**2)*dA )/ sumdA  )
+           IF (par_rank.EQ.0) THEN
+              WRITE(*,'(" MINMAX(u_i) ", A, 2(es22.15,1X) )' ) u_variable_names(i), tmp1, tmp2
+              WRITE(*,'(" ")' )
+           END IF
+        END DO
+     END IF
      
      !--Set weights for area/volume associated with each wlt collocation point
      CALL set_weights()
@@ -426,7 +450,7 @@ PROGRAM wavelet_transform
      ! this loop)
      !
      IF(n_var_exact > 0) THEN
-        IF( par_rank.EQ.0 ) THEN
+        IF( par_rank.EQ.0 .AND. BTEST(verb_level,2) ) THEN
            PRINT *,''
            PRINT *,'===================================================='
            PRINT *,'== After adapting grid                            =='
@@ -560,7 +584,7 @@ PROGRAM wavelet_transform
         ! this loop)
         !
         IF(n_var_exact > 0) THEN
-           IF (par_rank.EQ.0) THEN
+           IF ( par_rank.EQ.0 .AND. BTEST(verb_level,2) ) THEN
               PRINT *,''
               PRINT *,'===================================================='
               PRINT *,'== Before adapting grid                           =='
@@ -625,9 +649,11 @@ PROGRAM wavelet_transform
              nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
 
         
-        DO i=1,n_var
-           WRITE (*,'("MAXVAL(ABS(u_out(:),",I2,"))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
-        END DO
+        IF ( BTEST(verb_level,3) ) THEN
+           DO i=1,n_var
+              WRITE (*,'("MAXVAL(ABS(u_out(:),",I2,"))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
+           END DO
+        END IF
 
 !!$        !        PRINT *, 'error=',MAXVAL(ABS(u-u_ex))
 !!$        !TEST
@@ -661,7 +687,7 @@ PROGRAM wavelet_transform
 
 
         !--Save the solution at the most recent time step
-        CALL save_solution(nwlt, n_var, scl, iwrite)
+        CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
 
 
 
@@ -752,12 +778,13 @@ PROGRAM wavelet_transform
         END IF
 
         IF(n_var_exact > 0) THEN
-           IF (par_rank.EQ.0) THEN
+           IF ( par_rank.EQ.0 .AND. BTEST(verb_level,2) ) THEN
               PRINT *,''
               PRINT *,'===================================================='
               PRINT *,'== After adapting grid                            =='
            END IF
-           CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,0) .AND. n_var_interpolate(:,0)) )
+           CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,0) .AND. n_var_interpolate(:,0)), &
+                VERB=BTEST(verb_level,2) )
            !PRINT *, MAXVAL(u-u_ex), MINVAL(u-u_ex)
         END IF
 
@@ -1268,7 +1295,8 @@ PROGRAM wavelet_transform
      IF(n_var_exact > 0) THEN
         IF (par_rank.EQ.0) PRINT *,''
         IF (par_rank.EQ.0) PRINT *,'===================================================='
-        CALL Check_Exact_Soln(u,  u_ex,  t, scl,n_var_exact_soln(:,1))
+        CALL Check_Exact_Soln(u,  u_ex,  t, scl,n_var_exact_soln(:,1), &
+             VERB=BTEST(verb_level,2) )
      END IF
 
      !

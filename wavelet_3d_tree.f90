@@ -686,7 +686,7 @@ CONTAINS
     CALL timer_start(3)
     IF ( BTEST(debug_level,1) ) PRINT *, 'adapt_grid:'
     
-    
+!#define ADAPT_GRIDDEBUG 
     
     !***********************************************************
     !* Start grid adaptation criteria
@@ -810,6 +810,11 @@ CONTAINS
     
 #ifdef MULTIPROC
     CALL timer_start(5)
+    GOTO 22
+	! -------------------------------------------
+	! WARNING - bug is present below, do not use
+	! -------------------------------------------
+
     !***********************************************************
     !* Repartition the domain
     !***********************************************************
@@ -844,11 +849,20 @@ CONTAINS
     IF(BNDzone) CALL bnd_zone_DB (j_lev)
     CALL zone_wlt_DB (j_lev,j_zn)
     ! ! --------------------------------------
-    CALL timer_stop(5)
+ 22 CALL timer_stop(5)
 #endif
 
     
-    
+#ifdef ADAPT_GRIDDEBUG
+    IF( BTEST(debug_level,2) ) THEN
+       WRITE (DU,'(" ")')
+       WRITE (DU,'("==================== after zone_wlt, right before rc =========")')
+       CALL count_DB (MAXLIST=list_gho, FILE=DU)
+       WRITE (DU,'("==============================================================")')
+       WRITE (DU,'(" ")')
+    END IF
+#endif
+ 
     
     !------------- Performing a reconstruction check  ----------
     DO trnsf_type =0,n_trnsf_type
@@ -857,7 +871,16 @@ CONTAINS
        END DO
     END DO
     
-    
+#ifdef ADAPT_GRIDDEBUG
+    IF( BTEST(debug_level,2) ) THEN
+       WRITE (DU,'(" ")')
+       WRITE (DU,'("==================== after zone_wlt, right after rc =========")')
+       CALL count_DB (MAXLIST=list_gho, FILE=DU)
+       WRITE (DU,'("=============================================================")')
+       WRITE (DU,'(" ")')
+    END IF
+#endif
+ 
     
     
 #ifdef MULTIPROC
@@ -867,6 +890,16 @@ CONTAINS
     CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
 #endif
     
+#ifdef ADAPT_GRIDDEBUG
+    IF( BTEST(debug_level,2) ) THEN
+       WRITE (DU,'(" ")')
+       WRITE (DU,'("==================== after make_list_and_inform === =========")')
+       CALL count_DB (MAXLIST=list_gho, FILE=DU)
+       WRITE (DU,'("=============================================================")')
+       WRITE (DU,'(" ")')
+    END IF
+#endif
+
     
     
     ! indices_tree() will be sweeping through sig list
@@ -888,6 +921,8 @@ CONTAINS
        WRITE (DU,'("=======================================================")')
        WRITE (DU,'(" ")')
     END IF
+	CLOSE(DU)
+	CALL parallel_finalize; STOP
 #endif
     
     

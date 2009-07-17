@@ -167,7 +167,7 @@ CONTAINS
   ! 
   ! Check exact solution at this time step if there is an exact solution for this case
   !
-  SUBROUTINE Check_Exact_Soln(u_loc,  u_ex_loc,  t_local, scl, l_n_var_exact_soln )
+  SUBROUTINE Check_Exact_Soln(u_loc,  u_ex_loc,  t_local, scl, l_n_var_exact_soln, VERB )
     USE precision
 	USE penalization
     USE pde
@@ -186,6 +186,11 @@ CONTAINS
     LOGICAL , INTENT (IN) :: l_n_var_exact_soln(1:n_var)
     LOGICAL , SAVE :: start = .TRUE.
     INTEGER :: i_exact, ie, i
+    LOGICAL, INTENT(IN), OPTIONAL :: VERB        ! controls screen output
+    LOGICAL :: verb_                             !
+    
+    verb_ = .FALSE.                      ! all output at
+    IF (PRESENT(VERB)) verb_ = VERB      ! processor 0 only
     
     IF( n_var_exact > 0 ) THEN 
        
@@ -219,9 +224,13 @@ CONTAINS
           WRITE(14,'(E12.5,1x,I10,1x,3(E12.5,1x) )',ADVANCE='NO') t,it !HighPrec
           
           ! Print out the results of comparing to the exact solution
-          PRINT *,'== Compare Result to User Provided Exact Solution =='
-          PRINT *,'===================================================='
+          IF (verb_) THEN
+             PRINT *,'== Compare Result to User Provided Exact Solution =='
+             PRINT *,'===================================================='
+          END IF
        END IF
+       
+       
        
        
        
@@ -250,19 +259,20 @@ CONTAINS
              
              
              IF (par_rank.EQ.0) THEN
-                WRITE (6, '("ie=",i2," L2 error   = ",'//Err_FMT//'," scl = ",'//Err_FMT//')') &
-                     n_var_index(ie), L2err , scl(ie)
-                WRITE (6, '(6x,"Linf error = ", '//Err_FMT//'/)') Linferr
-                
+                IF (verb_) THEN
+                   WRITE (*, '("ie=",i2," L2 error   = ",'//Err_FMT//'," scl = ",'//Err_FMT//')') &
+                        n_var_index(ie), L2err , scl(ie)
+                   WRITE (*, '(6x,"Linf error = ", '//Err_FMT//'/)') Linferr
+                END IF
                 WRITE(13,'(2(E12.5,1x) )',ADVANCE='NO') L2err , Linferr !write to log file
                 WRITE(14,'(2(E20.10,1x) )',ADVANCE='NO') L2err , Linferr !HighPrec
              END IF
           END IF
        END DO
-
-
-
-
+       
+       
+       
+       
        i_exact = 0
        DO ie = 1,n_var
           i_exact = i_exact + 1
@@ -288,29 +298,31 @@ CONTAINS
              CALL parallel_global_sum (REALMAXVAL=Linferror_scale)
              CALL parallel_global_sum (REALMAXVAL=relLinferr)
 #endif
-
+             
              IF( L2error_scale == 0.0_pr ) L2error_scale = 1.0_pr
              IF( Linferror_scale == 0.0_pr ) Linferror_scale = 1.0_pr
-
+             
              relL2err = SQRT(relL2err/L2error_scale)
              relLinferr = relLinferr/Linferror_scale
-
-             IF (par_rank.EQ.0) THEN
+             
+             IF (verb_.AND.par_rank.EQ.0) THEN
                 WRITE (6, '("ie=",i2," Rel. L2  error   = ", '//Err_FMT//'," scl = ",'//Err_FMT//')') &
                      n_var_index(ie), relL2err, scl(ie)
                 
                 WRITE (6, '(6x,"Rel. Linf error  = ", '//Err_FMT//'/)') relLinferr
              END IF
-
-
+             
+             
           END IF
        END DO
        
        
        IF (par_rank.EQ.0) THEN
-          WRITE(13,'(" ")') !finish line
-          WRITE(14,'(" ")') !finish line !HighPrec
-          PRINT *,'===================================================='
+          IF (verb_) THEN
+             WRITE(13,'(" ")') !finish line
+             WRITE(14,'(" ")') !finish line !HighPrec
+             PRINT *,'===================================================='
+          END IF
           
           CLOSE (13) !close log file
           CLOSE (14) !close log file !HighPrec
