@@ -205,7 +205,7 @@ CONTAINS
     IF (par_rank.EQ.0) THEN
        PRINT * ,''
        PRINT *, '**********************Setting up PDE*****************'
-       PRINT * ,'CASE ISOTURB '
+       PRINT * ,'CASE SPHERE '
        PRINT *, '*****************************************************'
     END IF
 
@@ -270,19 +270,18 @@ CONTAINS
 
     !
     ! setup which components we will base grid adaptation on.
-    ! Adapt on the 3 velocity components
     !
-    n_var_adapt = .FALSE.
-    n_var_adapt(n_var_mask,0) = .TRUE.
 
-    !eventually adapt to mdl variables    n_var_adapt(1:dim+2,1) = .TRUE. !--After first time step adapt on  velocity and Ilm and Imm
+    !--Initially, adapt only on mask
+    n_var_adapt               = .FALSE.
+    n_var_adapt(n_var_mask,0) = .TRUE.  
 
-    n_var_adapt(1:dim,1) = .TRUE. !--After first time step adapt on  velocity
+    !--After first time step
+    n_var_adapt(1:dim,1)      = .TRUE. !--Adapt on velocity
     n_var_adapt(n_var_mask,1) = .TRUE. !--Adapt on mask
 
     IF( adaptMagVort ) n_var_adapt(n_var_modvort,1)  = .TRUE.
     IF( adaptNormS )   n_var_adapt(n_var_modSij,1 )  = .TRUE.
-    
 
     !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
     n_var_interpolate(1:n_integrated,0) = .TRUE. 
@@ -385,7 +384,7 @@ CONTAINS
     CHARACTER (LEN=4) :: id_string
     
     call input_real ('nu',nu,'stop', &
-         ' Re: Reynolds number')
+         ' nu: viscosity')
     
     call input_logical ('adaptMagVort',adaptMagVort,'stop', &
          '  adaptMagVort, Adapt on the magnitude of vorticity')
@@ -564,16 +563,24 @@ CONTAINS
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
-                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
-!!$                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-!!$                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) + u(shift+iloc(1:nloc))  !Robin conditions
-                ELSE IF(  ALL(ABS(face(1:dim)) == (/0,1/))  ) THEN                     ! Ymin & Ymax face (entire face) 
+                IF( face(1) == -1  ) THEN !--Xmin face (entire face) 
+                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) !--Dirichlet conditions
+
+                ELSE IF( face(1) == 1  ) THEN !--Xmax face (entire face) 
+!!$                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) + u(shift+iloc(1:nloc)) !--Robin conditions
+                   !--Implemented in user_rhs ??
+
+                ELSE IF ( ABS(face(2)) == 1 ) THEN !--Ymin & Ymax face (entire face) 
                    IF(ie == 2) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) !--Dirichlet conditions
                    ELSE
-                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)   !Neuman conditions
+                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) !--Neuman conditions
+                   END IF
+                ELSE IF ( ABS(face(3)) == 1 ) THEN !--Zmin & Zmax face (entire face) 
+                   IF(ie == 3) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) !--Dirichlet conditions
+                   ELSE
+                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),3) !--Neuman conditions
                    END IF
                 END IF
              END IF
@@ -616,17 +623,24 @@ CONTAINS
           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
-                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr            ! Dirichlet conditions
-                ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
-!!$                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr         ! Dirichlet condition
-!!$                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1) + 1.0_pr  !Robin conditions
-                ELSE IF(  ALL(ABS(face(1:dim)) == (/0,1/))  ) THEN                     ! Ymin & Ymax face (entire face) 
+             IF (nloc>0) THEN 
+                IF( face(1) == -1  ) THEN !--Xmin face (entire face) 
+                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !--Dirichlet conditions
+
+                ELSE IF( face(1) == 1  ) THEN !--Xmax face (entire face) 
+!!$                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1) + 1.0_pr  !--Robin conditions
+                   !--Implemented in user_rhs ??
+                ELSE IF( ABS(face(2)) == 1 ) THEN !--Ymin & Ymax face (entire face) 
                    IF(ie == 2) THEN
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr              !Dirichlet conditions
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !--Dirichlet conditions
                    ELSE
-                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)   !Newman conditions
+                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2) !--Neuman conditions
+                   END IF
+                ELSE IF( ABS(face(3)) == 1 ) THEN !--Zmin & Zmax face (entire face) 
+                   IF(ie == 3) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !--Dirichlet conditions
+                   ELSE
+                      Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),3) !--Neuman conditions
                    END IF
                 END IF
              END IF
@@ -664,16 +678,20 @@ CONTAINS
           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
-!!$                   rhs(shift+iloc(1:nloc)) = 0.0_pr                       !Dirichlet conditions
-                   rhs(shift+iloc(1:nloc)) = 0.0_pr  !Robin conditions
-                ELSE IF( face(1) == 1  ) THEN                      ! Xmax face (entire face) 
-!!$                   rhs(shift+iloc(1:nloc)) = 0.0_pr                       !Dirichlet condition
-!!$                   rhs(shift+iloc(1:nloc)) = 0.0_pr  !Robin conditions
-                ELSE IF(  ALL(ABS(face(1:dim)) == (/0,1/))  ) THEN                     ! Ymin & Ymax face (entire face) 
-!!$                   rhs(shift+iloc(1:nloc)) = 0.0_pr                       !Dirichlet conditions
-                   rhs(shift+iloc(1:nloc)) = 0.0_pr  !all conditions
+             IF (nloc>0) THEN 
+                IF( face(1) == -1  ) THEN !--Xmin face (entire face) 
+                   rhs(shift+iloc(1:nloc)) = 0.0_pr !--Dirichlet conditions
+
+                ELSE IF( face(1) == 1 ) THEN !--Xmax face (entire face) 
+!!$                   rhs(shift+iloc(1:nloc)) = 0.0_pr !--Robin conditions
+                   !--Implemented in user_rhs ??
+
+                ELSE IF( ABS(face(2)) == 1) THEN !--Ymin & Ymax face (entire face) 
+                   rhs(shift+iloc(1:nloc)) = 0.0_pr  !--All conditions
+
+                ELSE IF( ABS(face(3)) == 1) THEN !--Zmin & Zmax face (entire face) 
+                   rhs(shift+iloc(1:nloc)) = 0.0_pr  !--All conditions
+
                 END IF
              END IF
           END IF
@@ -708,12 +726,13 @@ CONTAINS
     clip = MINVAL(prd(1:dim))
 
     scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
-!    PRINT *, 'scl_p=',scl_p
+
     CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
     u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth_backward)
     p = p + dp(:,1)/dt
 
   END SUBROUTINE user_project
+
 
   FUNCTION Laplace (jlev, u, nlocal, ne_local, meth_in)
     IMPLICIT NONE
@@ -762,19 +781,21 @@ CONTAINS
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN ! ANY dimension
-                IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
-                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-!!$                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
-                ELSE IF( face(1)==1 .AND. ABS(face(2)) == 1  ) THEN                      ! corner points
-!!$                   Laplace(shift+iloc(1:nloc)) = 0.5_pr*(REAL(face(1),pr)*du(ie,iloc(1:nloc),1)+REAL(face(2),pr)*du(ie,iloc(1:nloc),2))
-                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)
-                ELSE IF( face(1)==1 .AND. face(2) == 0  ) THEN                      ! Xmax face (entire face) 
-!!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
-                ELSE IF( face(1)==0 .AND. ABS(face(2)) == 1 ) THEN                      ! Ymin & Ymax face (entire face) 
-!!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
+
+                IF( face(1) == -1  ) THEN !--Xmin face (entire face) 
+                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) !--Dirichlet conditions
+
+                ELSE IF ( face(1)==1 ) THEN !--Xmax face (entire face)
+                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) !--Neuman conditions
+
+                ELSE IF ( ABS(face(2)) == 1 ) THEN !--Ymin & Ymax face (entire face)
+                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !--Neuman conditions
+
+                ELSE IF ( ABS(face(3)) == 1 ) THEN !--Zmin & Zmax face (entire face)
+                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),3)  !--Neuman conditions
+
                 END IF
+
              END IF
           END IF
        END DO
@@ -800,10 +821,14 @@ CONTAINS
 
     CALL c_diff_diag ( du, d2u, jlev, nlocal, meth_forward, meth_backward, -11)
 
+    !PRINT *,'IN Laplace_diag, ne_local = ', ne_local
+
     DO ie = 1, ne_local
        shift=(ie-1)*nlocal
-       
        !--- div(grad)
+       !PRINT *,'CAlling c_diff_diag from Laplace_diag() '
+       !PRINT *,'--- jlev, nlocal, meth1, meth2', jlev, nlocal, meth1, meth2
+
        idim = 1
        Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = d2u(1:Nwlt_lev(jlev,0),idim)
        DO idim = 2,dim
@@ -820,140 +845,77 @@ CONTAINS
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN ! ANY dimension
-                IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
-                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-!!$                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)     !Neuman conditions
-                ELSE IF( face(1)==1 .AND. ABS(face(2)) == 1  ) THEN                      ! corner points
-!!$                   Laplace_diag(shift+iloc(1:nloc)) = 0.5_pr*(REAL(face(1),pr)*du(iloc(1:nloc),1)+REAL(face(2),pr)*du(iloc(1:nloc),2))
-                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)
-                ELSE IF( face(1)==1 .AND. face(2) == 0  ) THEN                      ! Xmax face (entire face) 
-!!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)     !Neuman conditions
-                ELSE IF( face(1)==0 .AND. ABS(face(2)) == 1 ) THEN                      ! Ymin & Ymax face (entire face) 
-!!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)     !Neuman conditions
+
+                IF( face(1) == -1  ) THEN !--Xmin face (entire face) 
+                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr !--Dirichlet conditions
+
+                ELSE IF( face(1)==1 ) THEN !--Xmax face
+                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1) !--Neuman conditions
+
+                ELSE IF( ABS(face(2)) == 1 ) THEN !--Ymin & Ymax face
+                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2) !--Neuman conditions
+
+                ELSE IF( ABS(face(3)) == 1 ) THEN !--Zmin & Zmax face
+                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),3) !--Neuman conditions
+
                 END IF
              END IF
           END IF
        END DO
     END DO
-    
-  END FUNCTION Laplace_diag
 
-  FUNCTION Laplace_Wdiag (jlev,  nlocal, ne_local, meth_in)
+   END FUNCTION Laplace_diag
+
+  FUNCTION Laplace_rhs(u, nlocal, ne_local, meth_in)
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth_in
-    REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace_Wdiag
-    
-    INTEGER :: i, ii, ie, idim, nch
+    INTEGER, INTENT (IN) :: nlocal, ne_local, meth_in
+    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
+    REAL (pr), DIMENSION (nlocal,ne_local) :: Laplace_rhs
+
+    INTEGER :: i, ii, ie, meth, idim
     INTEGER :: meth_central, meth_backward, meth_forward 
-    REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
+    REAL (pr), DIMENSION (ne_local ,nlocal,dim) :: du
+    REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: d2u
+    REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: du_dummy ! passed when only calculating 1st derivative.
+    INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION (ne_local) :: shift
-    INTEGER, DIMENSION (dim)   :: ixyz
-    INTEGER :: k, j, j_df, wlt_type, face_type
-    INTEGER, DIMENSION(0:dim) :: i_p
-    
+    INTEGER, DIMENSION(nwlt) :: iloc
+
     meth_central  = meth_in + BIASING_NONE
     meth_backward = meth_in + BIASING_BACKWARD
     meth_forward  = meth_in + BIASING_FORWARD
-    
-    DO ie = 1, ne_local
-       shift(ie)=(ie-1)*nlocal
-    END DO
-    
-    i_p(0) = 1
-    DO i=1,dim
-       i_p(i) = i_p(i-1)*(1+nxyz(i))
-    END DO
+
+    Laplace_rhs(:,1) = div(u,nlocal,j_lev,meth_forward)
+
+    !--Boundary points
     i_p_face(0) = 1
     DO i=1,dim
        i_p_face(i) = i_p_face(i-1)*3
     END DO
-    
-    nch = 0
-    DO j = 1, jlev
-       DO wlt_type = MIN(j-1,1),2**dim-1
-          DO face_type = 0, 3**dim - 1
-             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-             DO j_df = j, j_lev
-                nch = nch + indx_DB(j_df,wlt_type,face_type,j)%length  
-                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
-                   i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i + indx_DB(jlev,wlt_type,face_type,j)%shift
-                   IF( ALL( face(1:dim) == 0) ) THEN ! goes only through internal points
-                      Laplace_Wdiag(shift(:)+i) = 2.0_pr**(2.5_pr*j) 
-                   ELSE ! goes only through boundary points
-                      IF( face(1) == -1  ) THEN                                               ! Xmin face (entire face) 
-                         Laplace_Wdiag(shift(:)+i) = 1.0_pr          !Dirichlet conditions
-!!$                   Laplace_Wdiag(shift(:)+i) = 2.0_pr**(j)     !Neuman conditions
-                      ELSE IF( face(1)==1 .AND. ABS(face(2)) == 1  ) THEN                     ! corner points
-                         Laplace_Wdiag(shift(:)+i) = 2.0_pr**(j) 
-                      ELSE IF( face(1)==1 .AND. face(2) == 0  ) THEN                          ! Xmax face (entire face) 
-!!$                   Laplace_Wdiag(shift(:)+i) = 1.0_pr           !Dirichlet conditions
-                         Laplace_Wdiag(shift(:)+i) = 2.0_pr**(j)    !Neuman conditions
-                      ELSE IF( face(1)==0 .AND. ABS(face(2)) == 1 ) THEN                      ! Ymin & Ymax face (entire face) 
-!!$                   Laplace_Wdiag(shift(:)+i) = 1.0_pr           !Dirichlet conditions
-                         Laplace_Wdiag(shift(:)+i) = 2.0_pr**(j)    !Neuman conditions
-                      END IF
-                   END IF
-                END DO
-             END DO
-          END DO
-       END DO
-    END DO
-    
-  END FUNCTION Laplace_Wdiag
-   
-   FUNCTION Laplace_rhs(u, nlocal, ne_local, meth_in)
-     IMPLICIT NONE
-     INTEGER, INTENT (IN) :: nlocal, ne_local, meth_in
-     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
-     REAL (pr), DIMENSION (nlocal,ne_local) :: Laplace_rhs
-     
-     INTEGER :: i, ii, ie, meth, idim
-     INTEGER :: meth_central, meth_backward, meth_forward 
-     REAL (pr), DIMENSION (ne_local ,nlocal,dim) :: du
-     REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: d2u
-     REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: du_dummy ! passed when only calculating 1st derivative.
-     INTEGER :: face_type, nloc
-     INTEGER, DIMENSION(0:dim) :: i_p_face
-     INTEGER, DIMENSION(dim) :: face
-     INTEGER, DIMENSION(nwlt) :: iloc
-     
-     meth_central  = meth_in + BIASING_NONE
-     meth_backward = meth_in + BIASING_BACKWARD
-     meth_forward  = meth_in + BIASING_FORWARD
-     
-     Laplace_rhs(:,1) = div(u,nlocal,j_lev,meth_forward)
-     
-     !--Boundary points
-     i_p_face(0) = 1
-     DO i=1,dim
-        i_p_face(i) = i_p_face(i-1)*3
-     END DO
-     DO face_type = 0, 3**dim - 1
-        face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-        IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-           CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-           IF(nloc > 0 ) THEN 
-              IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
-                 Laplace_rhs(iloc(1:nloc),1) = 0.0_pr  !Dirichlet conditions
-              ELSE IF( face(1)==1 .AND. ABS(face(2)) == 1  ) THEN                      ! corner points
-                 Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Neuman conditions
-              ELSE IF( face(1)==1 .AND. face(2) == 0  ) THEN                      ! Xmax face (entire face) 
-!!$                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Dirichlet conditions
-                 Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Neuman conditions
-              ELSE IF( face(1)==0 .AND. ABS(face(2)) == 1 ) THEN                      ! Ymin & Ymax face (entire face) 
-!!$                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Dirichlet conditions
-                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Neuman conditions
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+          IF (nloc>0) THEN 
+             IF ( face(1)==-1 ) THEN !--Xmin face (entire face) 
+                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !--Dirichlet conditions
+
+             ELSE IF ( face(1)==1 ) THEN !--Xmax face
+                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !u(iloc(1:nloc)) !--Neuman conditions
+
+             ELSE IF ( ABS(face(2))==1 ) THEN !--Ymin & Ymax face
+                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !--Neuman conditions
+
+             ELSE IF ( ABS(face(3))==1 ) THEN !--Zmin & Zmax face
+                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !--Neuman conditions
+
              END IF
           END IF
        END IF
     END DO
     
   END FUNCTION Laplace_rhs
-
 
   FUNCTION user_rhs (u_integrated, p)
     USE penalization
@@ -1008,7 +970,8 @@ CONTAINS
     END IF
 
     IF (sponge_active) THEN
-       DO ie = 2, MIN(2,dim) !--Damp only vertical velocity
+!!$       DO ie = 2, MIN(2,dim) !--Damp only vertical velocity
+       DO ie = 1, MIN(2,dim) !--Damp all velocity components
           shift=(ie-1)*ng
           user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - chi_sponge/eta_sponge*(u_integrated(:,ie)-Uav(ie))
        END DO
@@ -1135,12 +1098,12 @@ CONTAINS
     END IF
 
     IF(sponge_active) THEN
-       DO ie = 2, MIN(2,dim) !dump only vertical velocity
+!!$       DO ie = 2, MIN(2,dim) !--Damp only vertical velocity
+       DO ie = 1, MIN(2,dim) !--Damp all velocity components
           shift=(ie-1)*ng
           user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - chi_sponge/eta_sponge*(u(:,ie)-Uav(ie))
        END DO
     END IF
-
 
 
     !--Go through all Boundary points that are specified
@@ -1233,7 +1196,8 @@ CONTAINS
     END IF
 
     IF(sponge_active) THEN
-       DO ie = 2, MIN(2,dim) !dump only vertical velocity
+!!$       DO ie = 2, MIN(2,dim) !--Damp only vertical velocity
+       DO ie = 1, MIN(2,dim) !--Damp all velocity components
           shift=(ie-1)*ng
           user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - chi_sponge/eta_sponge
        END DO
@@ -1275,7 +1239,13 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal) :: user_chi
 
     !--Defines mask for sphere (3d) or cylinder (2d)
-    user_chi = 0.5_pr*(1.0_pr+SIGN(1.0_pr, R_obst**2-SUM(x**2,DIM=2)))
+
+    !--Sphere
+!!$    user_chi = 0.5_pr*(1.0_pr+SIGN(1.0_pr, R_obst**2-SUM(x**2,DIM=2)))
+
+    !--Cylinder
+    user_chi = 0.5_pr*(1.0_pr+SIGN(1.0_pr, R_obst**2-(x(:,1)**2+x(:,2)**2)))
+
   END FUNCTION user_chi
 
   !

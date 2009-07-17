@@ -12,7 +12,16 @@
 # empty or comment lines are not important                         #
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
+domain_meth = 0
+domain_split = 1,1,1
+
 file_gen   = 'sphere2d_parallel_Re550.'
+
+IC_from_file       = F  # Do a new run with IC from a restart file
+IC_filename = 'results/csphere2d_serial_Re550.0000.res'
+
+IC_restart         = F  # ICrestart
+IC_restart_station = 0  # it_start, restart file number to use (NOT iteration!)
 
 dimension  = 2	# Dimension
 
@@ -56,13 +65,6 @@ del_sponge    = 0.3, 0.1    # del_sponge: widths of sponge layer at x_sponge(0:1
 eta_sponge    = 0.1         # eta_sponge: characteristic dumping time of sponge layer
 
 #***************************************************************************************
-IC_filename = 'results/csphere2d_serial_Re550.0000.res'
-
-IC_restart         = F  # ICrestart
-IC_restart_station = 0  # it_start, restart file number to use (NOT iteration!)
-
-IC_from_file       = F  # Do a new run with IC from a restart file
-
 IC_file_fmt        = 0  # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary)
 Data_file_format   = F  # T = formatted, F = unformatted
 IC_adapt_grid      = F  # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
