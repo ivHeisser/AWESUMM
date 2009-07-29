@@ -1332,7 +1332,7 @@ CONTAINS
        CALL parallel_global_sum( REAL=tmp1 )
        CALL parallel_global_sum( REAL=tmp2 )
        force(ie) = tmp1
-       U_av(ie) = tmp2/sumdA
+       U_av(ie) = tmp2/sumdA_global
     END DO
 
     drag = force(1) / (0.5_pr * A * MAX(1.0e-12,(Umn(1)+U_av(1))**2))

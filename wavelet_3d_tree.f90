@@ -666,7 +666,6 @@ CONTAINS
     INTEGER :: wlt_type, face_type, id, id1, proc, ixyz(dim)
     
     INTEGER, PARAMETER :: DU = 6 !553
-    !#define ADAPT_GRIDDEBUG
     
     REAL(pr) :: tmp1, tmp2
     
@@ -685,6 +684,11 @@ CONTAINS
     
     CALL timer_start(3)
     IF ( BTEST(debug_level,1) ) PRINT *, 'adapt_grid:'
+
+
+    CALL DB_clean_other_proc_nodes
+
+
     
 !#define ADAPT_GRIDDEBUG 
     
@@ -698,7 +702,7 @@ CONTAINS
        WRITE (DU,*) 'entering ADAPT_GRID: j_lev=',j_lev,'j_lev_a=',j_lev_a,'j_lev_old=',j_lev_old, 'proc=',par_rank
        WRITE (DU,*) 'nwlt=',nwlt
        WRITE (DU,*) 'n_var_adapt=',n_var_adapt
-       CALL count_DB (MAXLIST=list_gho, FILE=DU)!, VERB=.TRUE.)
+       CALL count_DB (MAXLIST=list_gho, FILE=DU, VERB=.TRUE.)
     END IF
 #endif
     
@@ -719,7 +723,7 @@ CONTAINS
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
        WRITE (DU,'("==================== after significant ================")')
-       CALL count_DB (MAXLIST=list_gho, FILE=DU)!, VERB=.TRUE.)
+       CALL count_DB (MAXLIST=list_gho, FILE=DU, VERB=.TRUE.)
        WRITE (DU,'("j_lev=",I3)') j_lev
        WRITE (DU,'("j_lev_a=",I3)') j_lev_a
        WRITE (DU,'("j_lev_old=",I3)') j_lev_old
@@ -739,7 +743,7 @@ CONTAINS
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
        WRITE (DU,'("==================== after adjacent ===================")')
-       CALL count_DB (MAXLIST=list_gho, FILE=DU)!, VERB=.TRUE.)
+       CALL count_DB (MAXLIST=list_gho, FILE=DU, VERB=.TRUE.)
        WRITE (DU,'("j_lev=",I3)') j_lev
        WRITE (DU,'("j_lev_a=",I3)') j_lev_a
        WRITE (DU,'("j_lev_old=",I3)') j_lev_old
@@ -796,7 +800,7 @@ CONTAINS
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
        WRITE (DU,'("==================== after zone_wlt before rc =========")')
-       CALL count_DB (MAXLIST=list_gho, FILE=DU)
+       CALL count_DB (MAXLIST=list_gho, FILE=DU, VERB=.TRUE.)
        WRITE (DU,'("=======================================================")')
        WRITE (DU,'(" ")')
     END IF
@@ -875,7 +879,7 @@ CONTAINS
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
        WRITE (DU,'("==================== after zone_wlt, right after rc =========")')
-       CALL count_DB (MAXLIST=list_gho, FILE=DU)
+       CALL count_DB (MAXLIST=list_gho, FILE=DU, VERB=.TRUE.)
        WRITE (DU,'("=============================================================")')
        WRITE (DU,'(" ")')
     END IF
@@ -898,6 +902,8 @@ CONTAINS
        WRITE (DU,'("=============================================================")')
        WRITE (DU,'(" ")')
     END IF
+	CLOSE(DU)
+	CALL parallel_finalize; STOP 'in adapt_grid'
 #endif
 
     
@@ -921,8 +927,6 @@ CONTAINS
        WRITE (DU,'("=======================================================")')
        WRITE (DU,'(" ")')
     END IF
-	CLOSE(DU)
-	CALL parallel_finalize; STOP
 #endif
     
     
