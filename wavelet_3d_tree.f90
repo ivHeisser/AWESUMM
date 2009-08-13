@@ -665,7 +665,7 @@ CONTAINS
     INTEGER :: i, ii, j, ie, k, nwlt_new
     INTEGER :: wlt_type, face_type, id, id1, proc, ixyz(dim)
     
-    INTEGER, PARAMETER :: DU = 6 !553
+    INTEGER, PARAMETER :: DU = 553 ! set 6 for screen output
     
     REAL(pr) :: tmp1, tmp2
     
@@ -680,14 +680,19 @@ CONTAINS
          REPARTITION = 1, &
          REFINE = 2
     
-    
+
+    !CALL DB_update_DB    
+    !#define ADAPT_GRIDDEBUG
+    !CALL count_DB (MAXLIST=list_gho, FILE=6)
     
     CALL timer_start(3)
     IF ( BTEST(debug_level,1) ) PRINT *, 'adapt_grid:'
 
 
+#ifdef MULTIPROC
+    ! delete nodes marked as from other processors from link lists and db
     CALL DB_clean_other_proc_nodes
-
+#endif
 
     
 !#define ADAPT_GRIDDEBUG 
@@ -702,7 +707,7 @@ CONTAINS
        WRITE (DU,*) 'entering ADAPT_GRID: j_lev=',j_lev,'j_lev_a=',j_lev_a,'j_lev_old=',j_lev_old, 'proc=',par_rank
        WRITE (DU,*) 'nwlt=',nwlt
        WRITE (DU,*) 'n_var_adapt=',n_var_adapt
-       CALL count_DB (MAXLIST=list_gho, FILE=DU, VERB=.TRUE.)
+       CALL count_DB (MAXLIST=list_gho, FILE=DU)!, VERB=.TRUE.)
     END IF
 #endif
     
@@ -717,16 +722,16 @@ CONTAINS
     CALL significant_wlt_DB (scl(1:n_var)*leps, n_var_adapt(1:n_var,flag), 1, n_var, j_lev_old, par_rank, par_rank)
     
     
-    
     !CALL DB_PRINT_INFO
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
        WRITE (DU,'("==================== after significant ================")')
-       CALL count_DB (MAXLIST=list_gho, FILE=DU, VERB=.TRUE.)
+       CALL count_DB (MAXLIST=list_gho, FILE=DU)!, VERB=.TRUE.)
        WRITE (DU,'("j_lev=",I3)') j_lev
        WRITE (DU,'("j_lev_a=",I3)') j_lev_a
        WRITE (DU,'("j_lev_old=",I3)') j_lev_old
+       WRITE (DU, *) 'scl(1:n_var), leps=',scl(1:n_var), leps
        WRITE (DU,'("=======================================================")')
        WRITE (DU,'(" ")')
     END IF
@@ -743,7 +748,7 @@ CONTAINS
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
        WRITE (DU,'("==================== after adjacent ===================")')
-       CALL count_DB (MAXLIST=list_gho, FILE=DU, VERB=.TRUE.)
+       CALL count_DB (MAXLIST=list_gho, FILE=DU)!, VERB=.TRUE.)
        WRITE (DU,'("j_lev=",I3)') j_lev
        WRITE (DU,'("j_lev_a=",I3)') j_lev_a
        WRITE (DU,'("j_lev_old=",I3)') j_lev_old
@@ -814,11 +819,11 @@ CONTAINS
     
 #ifdef MULTIPROC
     CALL timer_start(5)
-    GOTO 22
-	! -------------------------------------------
-	! WARNING - bug is present below, do not use
-	! -------------------------------------------
-
+    !GOTO 22
+    ! -------------------------------------------
+    ! WARNING - bug is present below, do not use
+    ! -------------------------------------------
+    
     !***********************************************************
     !* Repartition the domain
     !***********************************************************
@@ -839,7 +844,7 @@ CONTAINS
     !
     ! Forth, delete nodes marked as from other processors from link lists and db
     ! (to clean the trees passed to other processors)
-    !CALL DB_clean_other_proc_nodes
+    !
     !  It might unnecessary clean some of the adjacent nodes laying close to
     !  the current processor domain.
     ! ! --------------------------------------
@@ -879,7 +884,7 @@ CONTAINS
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
        WRITE (DU,'("==================== after zone_wlt, right after rc =========")')
-       CALL count_DB (MAXLIST=list_gho, FILE=DU, VERB=.TRUE.)
+       CALL count_DB (MAXLIST=list_gho, FILE=DU)!, VERB=.TRUE.)
        WRITE (DU,'("=============================================================")')
        WRITE (DU,'(" ")')
     END IF
@@ -902,8 +907,8 @@ CONTAINS
        WRITE (DU,'("=============================================================")')
        WRITE (DU,'(" ")')
     END IF
-	CLOSE(DU)
-	CALL parallel_finalize; STOP 'in adapt_grid'
+!	CLOSE(DU)
+!	CALL parallel_finalize; STOP 'in adapt_grid'
 #endif
 
     
@@ -1243,6 +1248,8 @@ CONTAINS
     
     CALL timer_stop(3)
     
+    IF ( BTEST(debug_level,1) ) PRINT *, 'leaving adapt_grid:'
+    !CALL count_DB (MAXLIST=list_gho, FILE=6); PAUSE
     
   END SUBROUTINE adapt_grid
 
@@ -1376,6 +1383,7 @@ CONTAINS
     !    reallocate x(nwlt), xx, etc (if necessary), set new_grid
     CALL indices_tree (nwlt_old_local, nwlt_local, new_grid, j_lev_old, j_lev_a, jmn, j_mx_l, ireg)
 
+
     
     ! add ghosts (parallel version requires some preparation and cleaning)
     ! --- WARNING ---
@@ -1383,9 +1391,13 @@ CONTAINS
     ! the only reason of that is the conformity with serial version
     ! currently ghosts values will be requested in c_diff_fast
     CALL DB_move_zero_sig_to_gho
+
+
 #ifdef MULTIPROC
     CALL add_ghost_DB_parallel_antea
 #endif
+
+
     CALL add_ghost_DB
 !!$#ifdef MULTIPROC
 !!$    IF( BTEST(debug_level,0) ) CALL add_ghost_DB_parallel_postea ( CLEAN=.FALSE. )
@@ -1683,6 +1695,7 @@ CONTAINS
     ! without printing of output in count_DB
     CALL count_DB( OUTPUT=.FALSE. )
     IF( BTEST(debug_level,2) ) PRINT *, 'init_DB: finished'
+    !CALL count_DB (MAXLIST=list_gho, FILE=6)
     
   END SUBROUTINE init_DB
   
@@ -2615,7 +2628,7 @@ CONTAINS
           ! clean the buffers
           IF (num_recv.NE.0) DEALLOCATE( nodebuffer_recv, valuebuffer_recv)
           DEALLOCATE( nodebuffer, valuebuffer)
-!!$       ! clean nodes marked as from other processors
+!!$       ! clean nodes marked as from other processors from link lists and db
 !!$       CALL DB_clean_other_proc_nodes
           
           ! nullify real entries on other processor nodes

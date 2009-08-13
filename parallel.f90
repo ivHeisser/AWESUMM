@@ -1211,9 +1211,11 @@ CONTAINS
     fntr(1:IC_par_size) = .TRUE.
     IF (.NOT.ASSOCIATED(IC_mxyz)) RETURN
     
-    ! single processor file has par_proc_tree(1)==0,
+    ! Single processor file has par_proc_tree(1)==0,
     ! therefore SIZE( IC_par_proc_tree ) is not giving number of trees
-    IF (IC_par_size.EQ.1) RETURN
+    ! and we will read that single file.
+    ! Similarly, if run on a single processor, read all the files.
+    IF (IC_par_size.EQ.1.OR.par_size.EQ.1) RETURN
     
     ! different mxyz or prd are not currently supported,
     ! so set for reading of all the files just in case
@@ -1415,7 +1417,7 @@ CONTAINS
        ! set task value based on the method and repartition tolerances
        CALL parallel_domain_imbalanced (task, do_verb, number_of_trees)
        
-       CALL pretty_print_array (Nwlt_per_Tree, number_of_trees, 'Nwlt_per_Tree:', do_verb)
+       CALL pretty_print_array (Nwlt_per_Tree, number_of_trees, 'Nwlt_per_Tree: (sig+adj)', do_verb)
        
 !!$       PAUSE 'WARNING - task reset to DO_NOTHING at parallel:1350'
 !!$       task = DO_NOTHING

@@ -2282,6 +2282,7 @@ CONTAINS
           END DO predict
 
 !#ifndef MULTIPROC
+          IF (ANY(n_updt(0:n_wlt_fmly).NE.0)) THEN
           !****** UPDATE STAGE ****** 
           update: DO jj = 1,j ! need to change to 1,j inneweer version
              DO wlt_type = MIN(jj-1,1),2**dim-1
@@ -2344,12 +2345,14 @@ CONTAINS
              END DO
           END DO update
 !#endif
+          END IF
 
        END DO
     ELSE IF (flag < 0) THEN  ! inverse transform
        DO idim = dim,1,-1 ! transform along idim direction
 
 !#ifndef MULTIPROC
+          IF (ANY(n_updt(0:n_wlt_fmly).NE.0)) THEN
           !****** UPDATE STAGE ****** 
           update_inv: DO jj = 1,j ! need to change to 1,j inneweer version
              DO wlt_type = MIN(jj-1,1),2**dim-1
@@ -2407,6 +2410,7 @@ CONTAINS
              END DO
           END DO update_inv
 !#endif
+          END IF
 
           !****** PREDICT STAGE ****** 
 !!$          IF (list.NE.list_sig) PRINT *, 'predict_inv, jj=',j,'idim=',idim,'-----------------------'
