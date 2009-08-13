@@ -28,13 +28,14 @@ To compile the code,
 	3) the appropriate targets:
 		wlt_3d
 		inter
-		convert
+		convert			! to be removed soon
 		spectrum
 		spectrum_adaptive
 		vis
 		int
 		...
 	4) define MP to compile multiple processor MPI code
+		(only db_tree is currently capable of parallel processing)
 
 	5) define CASEMAKE to include makefile.case_specific from CASE directiry
 	   into the main makefile
