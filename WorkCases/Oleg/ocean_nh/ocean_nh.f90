@@ -182,6 +182,7 @@ MODULE user_case
   REAL (pr) :: t_av, tau_av, t_decision, drag_max
   REAL (pr) :: x_sponge(0:1), del_sponge(0:1), eta_sponge
   LOGICAL :: sponge_active, pressure_BC_implicit, dynamic_pressure
+  LOGICAL :: divergence_correction
   REAL(pr), DIMENSION(:), ALLOCATABLE :: chi_sponge 
 CONTAINS
 
@@ -516,6 +517,11 @@ CONTAINS
     call input_logical ('dynamic_pressure',dynamic_pressure,'default', &
          '  if T - solve for dynamic pressure Pd, P = Pd - z/Fr^2, achieved by imposing grad_P = (0,0,-1)/Fr^2')
     
+    divergence_correction = .FALSE. 
+    call input_logical ('divergence_correction',divergence_correction,'default', &
+         '  if T, additional projection is perfromed to ensure that the velcity on interpolated mesh is div-free')
+
+
     IF(ALLOCATED(grav)) DEALLOCATE(grav)
     ALLOCATE(grav(dim))
     grav = 0.0_pr
@@ -611,7 +617,7 @@ CONTAINS
   !--******************************** 
   SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth)
     !--Defines boundary condition type
-    USE penalization
+    USE penalization_diag
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu
@@ -1867,30 +1873,37 @@ CONTAINS
     USE parallel
     USE elliptic_vars
     IMPLICIT NONE
+    INTEGER, PARAMETER :: ne_local = 1
+    INTEGER :: meth_central, meth_backward, meth_forward 
     REAL (pr), DIMENSION(dim) :: Uav
     REAL (pr) :: tmp1
     INTEGER :: i, ie
-    REAL (pr), DIMENSION (nwlt) :: dp
-    REAL (pr), DIMENSION (nwlt) :: f
+    REAL (pr), DIMENSION (nwlt,ne_local) :: dp
+    REAL (pr), DIMENSION (nwlt,ne_local) :: f
+    REAL (pr), DIMENSION(ne_local) :: scl_p
+    INTEGER, DIMENSION(ne_local) :: clip 
     
-!!$    IF(divergence_correction) THEN
-!!$       meth_central  = HIGH_ORDER + BIASING_NONE
-!!$       meth_backward = HIGH_ORDER + BIASING_BACKWARD
-!!$       meth_forward  = HIGH_ORDER + BIASING_FORWARD
-!!$
-!!$       !--Make u  divergence free
-!!$       dp = 0.0_pr 
-!!$       f = Laplace_rhs (u(:,1:dim+1), dp, 0.0_pr, nlocal, dim+1, HIGH_ORDER)
-!!$       clip = MINVAL(prd(1:dim))
-!!$       
-!!$       scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
-!!$       PRINT *, 'scl_p=',scl_p
-!!$       !    CALL WLinsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, Laplace_Wdiag, SCL=scl_p) !new with scaling 
-!!$       CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
-!!$       !    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)  !old without scaling
-!!$       u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth_forward)
-!!$
-!!$    END IF
+    IF(divergence_correction) THEN
+       PRINT *, '**********************************************************************'
+       PRINT *, '*                       divergence correction                        *'
+       PRINT *, '**********************************************************************'
+       meth_central  = HIGH_ORDER + BIASING_NONE
+       meth_backward = HIGH_ORDER + BIASING_BACKWARD
+       meth_forward  = HIGH_ORDER + BIASING_FORWARD
+
+       !--Make u  divergence free
+       dp = 0.0_pr 
+       f = Laplace_rhs (u(:,1:dim+1), dp, 0.0_pr, nwlt, dim+1, HIGH_ORDER)
+       clip = MINVAL(prd(1:dim))
+       
+       scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
+       PRINT *, 'scl_p=',scl_p
+       !    CALL WLinsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, Laplace_Wdiag, SCL=scl_p) !new with scaling 
+       CALL Linsolve (dp, f , tol2, nwlt, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
+       !    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)  !old without scaling
+       u(:,1:dim) = u(:,1:dim) - grad(dp, nwlt, j_lev, meth_forward)
+
+    END IF
 
 
     IF( zero_mean ) THEN
