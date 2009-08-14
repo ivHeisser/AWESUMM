@@ -649,11 +649,18 @@ CONTAINS
                       ! ALL side faces, except W on top 
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !no penetration: Vnormal = 0
                    ELSE IF( ABS(face(ie)) == 0 .OR. (ie == dim .AND. face(dim) == 1 .AND. .NOT.ALL(face(1:dim-1) == 0)) )THEN
-                      Lu(shift+iloc(1:nloc)) = penal(iloc(1:nloc))*u(shift+iloc(1:nloc))
-                      DO ie1 = 1, dim !no stress: du/dn=0, n - normal
-                         Lu(shift+iloc(1:nloc)) =  Lu(shift+iloc(1:nloc)) &
-                                                + (1.0_pr-penal(iloc(1:nloc)))*face(ie1)*du(ie,iloc(1:nloc),ie1)  
-                      END DO
+                      IF(imask_obstacle) THEN
+                         Lu(shift+iloc(1:nloc)) = penal(iloc(1:nloc))*u(shift+iloc(1:nloc))
+                         DO ie1 = 1, dim !no stress: du/dn=0, n - normal
+                            Lu(shift+iloc(1:nloc)) =  Lu(shift+iloc(1:nloc)) &
+                                                   + (1.0_pr-penal(iloc(1:nloc)))*face(ie1)*du(ie,iloc(1:nloc),ie1)  
+                         END DO
+                      ELSE
+                         Lu(shift+iloc(1:nloc)) = 0.0_pr
+                         DO ie1 = 1, dim !no stress: du/dn=0, n - normal
+                            Lu(shift+iloc(1:nloc)) =  Lu(shift+iloc(1:nloc)) + face(ie1)*du(ie,iloc(1:nloc),ie1)  
+                         END DO
+                      END IF
                    END IF
                 END IF
                 !--- BCs for eta
@@ -709,11 +716,28 @@ CONTAINS
                    IF( ABS(face(ie)) == 1 .AND. .NOT.(ie == dim .AND. face(dim) == 1 ) ) THEN ! ALL side faces, except W on top 
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !no penetration: Vnormal = 0
                    ELSE IF( ABS(face(ie)) == 0 .OR. (ie == dim .AND. face(dim) == 1 .AND. .NOT.ALL(face(1:dim-1) == 0)) )THEN
-                      Lu_diag(shift+iloc(1:nloc)) = penal(iloc(1:nloc))
-                      DO ie1 = 1, dim !no stress: du/dn=0, n - normal
-                         Lu_diag(shift+iloc(1:nloc)) =  Lu_diag(shift+iloc(1:nloc)) &
-                                                     + (1.0_pr-penal(iloc(1:nloc)))*face(ie1)*du(iloc(1:nloc),ie1)  
-                      END DO
+                      IF(imask_obstacle) THEN
+                         Lu_diag(shift+iloc(1:nloc)) = penal(iloc(1:nloc))
+                         DO ie1 = 1, dim !no stress: du/dn=0, n - normal
+                            Lu_diag(shift+iloc(1:nloc)) =  Lu_diag(shift+iloc(1:nloc)) &
+                                 + (1.0_pr-penal(iloc(1:nloc)))*face(ie1)*du(iloc(1:nloc),ie1)  
+                         END DO
+                      ELSE
+                         Lu_diag(shift+iloc(1:nloc)) = 0.0_pr
+                         DO ie1 = 1, dim !no stress: du/dn=0, n - normal
+                            Lu_diag(shift+iloc(1:nloc)) =  Lu_diag(shift+iloc(1:nloc)) + face(ie1)*du(iloc(1:nloc),ie1)  
+                         END DO
+                      END IF
+!!$                      DO i=1,nloc
+!!$                         IF(ABS(Lu_diag(shift+iloc(i))) == 0.0_pr) THEN
+!!$                            PRINT *, 'LU_diag:',ie, face, i,Lu_diag(shift+iloc(i)) 
+!!$                            PRINT *, 'x=',x(iloc(i),1:dim)
+!!$                            DO ie1 = 1, dim !no stress: du/dn=0, n - normal
+!!$                               PRINT *, 'diff:', ie1, face(ie1), du(iloc(i),ie1)  
+!!$                            END DO
+!!$                            PAUSE
+!!$                         END IF
+!!$                      END DO
                    END IF
                 END IF
                 !--- BCs for eta
@@ -722,11 +746,14 @@ CONTAINS
                       Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)   !Neuman conditions
                    END IF
                 END IF
+!!$                PRINT *, 'LU_diag:',ie, face, MINVAL(ABS(Lu_diag(shift+iloc(1:nloc)))), MAXVAL(ABS(Lu_diag(shift+iloc(1:nloc)))) 
              END IF
           END IF
        END DO
     END DO
     
+
+
     !default diagonal terms of SGS BC, can be explicitely deifined below instead of calling default BCs
     IF(sgsmodel /=0 ) CALL SGS_algebraic_BC_diag (Lu_diag, nlocal, ne_local, jlev, meth)
 
@@ -1843,7 +1870,29 @@ CONTAINS
     REAL (pr), DIMENSION(dim) :: Uav
     REAL (pr) :: tmp1
     INTEGER :: i, ie
+    REAL (pr), DIMENSION (nwlt) :: dp
+    REAL (pr), DIMENSION (nwlt) :: f
     
+!!$    IF(divergence_correction) THEN
+!!$       meth_central  = HIGH_ORDER + BIASING_NONE
+!!$       meth_backward = HIGH_ORDER + BIASING_BACKWARD
+!!$       meth_forward  = HIGH_ORDER + BIASING_FORWARD
+!!$
+!!$       !--Make u  divergence free
+!!$       dp = 0.0_pr 
+!!$       f = Laplace_rhs (u(:,1:dim+1), dp, 0.0_pr, nlocal, dim+1, HIGH_ORDER)
+!!$       clip = MINVAL(prd(1:dim))
+!!$       
+!!$       scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
+!!$       PRINT *, 'scl_p=',scl_p
+!!$       !    CALL WLinsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, Laplace_Wdiag, SCL=scl_p) !new with scaling 
+!!$       CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
+!!$       !    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)  !old without scaling
+!!$       u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth_forward)
+!!$
+!!$    END IF
+
+
     IF( zero_mean ) THEN
        DO ie = 1, dim
           tmp1 = SUM(u(:,ie)*dA)

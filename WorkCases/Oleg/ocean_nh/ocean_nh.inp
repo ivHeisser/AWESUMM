@@ -214,7 +214,7 @@ Ceps_model = 0	      # 0 - fixed coefficient, 1 - dynamic Bardina-like scaling, 
 
 #-------------- Constant dissipation ---------
 
-do_const_diss = F   # Adjust eps for constant dissipation
+diagdo_const_diss = F   # Adjust eps for constant dissipation
 Psgs_diss_goal=0.35 # Percent SGS dissipation we want to model
 q_eps=1.0           # Temporal filtering factor for eps change (1=no filtering)
 eps_min=0.4         # Allowable lower range for eps to change
@@ -223,7 +223,7 @@ sgs_gain = 0.0      # rescale used for recalculating tau_ij
 Ilm_gain = 0.0      # rescale used for recalculating Ilm,Ilm forcing...
 
 #----------------- Parameters related to Obstacle 
-obstacle = T              	# imask !TRUE  - there is an obstacle defined
+obstacle = F              	# imask !TRUE  - there is an obstacle defined
 eta_chi 	 = 1.00e-04					#  eta_chi
 
 #-------------- Parameters related to joint-flat plate settings:
