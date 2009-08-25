@@ -180,6 +180,7 @@ MODULE user_case
   REAL (pr) :: t_av, tau_av, t_decision, drag_max
   REAL (pr) :: x_sponge(0:1), del_sponge(0:1), eta_sponge
   LOGICAL :: sponge_active
+  LOGICAL :: divergence_correction
   REAL(pr), DIMENSION(:), ALLOCATABLE :: chi_sponge 
 CONTAINS
 
@@ -498,6 +499,11 @@ END SUBROUTINE user_read_command_line_input
 
   END IF
 
+  divergence_correction = .FALSE. 
+  call input_logical ('divergence_correction',divergence_correction,'default', &
+       '  if T, additional projection is perfromed to ensure that the velcity on interpolated mesh is div-free')
+
+
   END SUBROUTINE  user_read_input
 
   !
@@ -766,7 +772,7 @@ END SUBROUTINE user_read_command_line_input
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
     REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace
 
-    INTEGER :: i, ii, ie, meth, idim, shift
+    INTEGER :: i, ii, ie, ie1, meth, idim, shift
     INTEGER :: meth_central, meth_backward, meth_forward 
     REAL (pr), DIMENSION (ne_local, nlocal, dim) :: du
     REAL (pr), DIMENSION (dim, nlocal, dim)      :: d2u
@@ -807,19 +813,10 @@ END SUBROUTINE user_read_command_line_input
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN ! ANY dimension
-                IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
-                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-!!$                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
-                ELSE IF( face(1)==1 .AND. ABS(face(2)) == 1  ) THEN                      ! corner points
-!!$                   Laplace(shift+iloc(1:nloc)) = 0.5_pr*(REAL(face(1),pr)*du(ie,iloc(1:nloc),1)+REAL(face(2),pr)*du(ie,iloc(1:nloc),2))
-                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)
-                ELSE IF( face(1)==1 .AND. face(2) == 0  ) THEN                      ! Xmax face (entire face) 
-!!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
-                ELSE IF( face(1)==0 .AND. ABS(face(2)) == 1 ) THEN                      ! Ymin & Ymax face (entire face) 
-!!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                   Laplace(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
-                END IF
+                Laplace(shift+iloc(1:nloc)) = 0.0_pr
+                DO ie1 = 1, dim !no stress: du/dn=0, n - normal
+                   Laplace(shift+iloc(1:nloc)) =  Laplace(shift+iloc(1:nloc)) + face(ie1)*du(ie,iloc(1:nloc),ie1)  
+                END DO
              END IF
           END IF
        END DO
@@ -831,7 +828,7 @@ END SUBROUTINE user_read_command_line_input
     INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth_in
     REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace_diag
 
-    INTEGER :: i, ii, ie, idim, shift
+    INTEGER :: i, ii, ie, ie1, idim, shift
     INTEGER :: meth_central, meth_backward, meth_forward 
     REAL (pr), DIMENSION (nlocal,dim) :: du, d2u
     INTEGER :: face_type, nloc
@@ -869,19 +866,10 @@ END SUBROUTINE user_read_command_line_input
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN ! ANY dimension
-                IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
-                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-!!$                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)     !Neuman conditions
-                ELSE IF( face(1)==1 .AND. ABS(face(2)) == 1  ) THEN                      ! corner points
-!!$                   Laplace_diag(shift+iloc(1:nloc)) = 0.5_pr*(REAL(face(1),pr)*du(iloc(1:nloc),1)+REAL(face(2),pr)*du(iloc(1:nloc),2))
-                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)
-                ELSE IF( face(1)==1 .AND. face(2) == 0  ) THEN                      ! Xmax face (entire face) 
-!!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)     !Neuman conditions
-                ELSE IF( face(1)==0 .AND. ABS(face(2)) == 1 ) THEN                      ! Ymin & Ymax face (entire face) 
-!!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr                 !Dirichlet conditions
-                   Laplace_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)     !Neuman conditions
-                END IF
+                Laplace_diag(shift+iloc(1:nloc)) = 0.0_pr
+                DO ie1 = 1, dim !no stress: du/dn=0, n - normal
+                   Laplace_diag(shift+iloc(1:nloc)) =  Laplace_diag(shift+iloc(1:nloc)) + face(ie1)*du(iloc(1:nloc),ie1)  
+                END DO
              END IF
           END IF
        END DO
@@ -921,17 +909,7 @@ END SUBROUTINE user_read_command_line_input
        IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
           CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
           IF(nloc > 0 ) THEN 
-             IF( face(1) == -1  ) THEN                          ! Xmin face (entire face) 
-                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr  !Dirichlet conditions
-             ELSE IF( face(1)==1 .AND. ABS(face(2)) == 1  ) THEN                      ! corner points
-                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Neuman conditions
-             ELSE IF( face(1)==1 .AND. face(2) == 0  ) THEN                      ! Xmax face (entire face) 
-!!$                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Dirichlet conditions
-                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Neuman conditions
-             ELSE IF( face(1)==0 .AND. ABS(face(2)) == 1 ) THEN                      ! Ymin & Ymax face (entire face) 
-!!$                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Dirichlet conditions
-                Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Neuman conditions
-             END IF
+             Laplace_rhs(iloc(1:nloc),1) = 0.0_pr !Neuman conditions
           END IF
        END IF
     END DO
@@ -1648,8 +1626,35 @@ END SUBROUTINE user_read_command_line_input
 
   SUBROUTINE  user_pre_process
     IMPLICIT NONE
+    INTEGER, PARAMETER :: ne_local = 1
     INTEGER :: i
+    INTEGER :: meth_central, meth_backward, meth_forward 
+    REAL (pr), DIMENSION (nwlt,ne_local) :: dp
+    REAL (pr), DIMENSION (nwlt,ne_local) :: f
+    REAL (pr), DIMENSION(ne_local) :: scl_p
+    INTEGER, DIMENSION(ne_local) :: clip 
     
+    IF(divergence_correction) THEN
+       PRINT *, '**********************************************************************'
+       PRINT *, '*                       divergence correction                        *'
+       PRINT *, '**********************************************************************'
+       meth_central  = HIGH_ORDER + BIASING_NONE
+       meth_backward = HIGH_ORDER + BIASING_BACKWARD
+       meth_forward  = HIGH_ORDER + BIASING_FORWARD
+
+       !--Make u  divergence free
+       dp = 0.0_pr 
+       
+       f = Laplace_rhs (u(:,1:dim), nwlt, dim, HIGH_ORDER)
+       clip = MINVAL(prd(1:dim))
+       
+       scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
+       PRINT *, 'scl_p=',scl_p
+       CALL Linsolve (dp, f , tol2, nwlt, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
+       u(:,1:dim) = u(:,1:dim) - grad(dp, nwlt, j_lev, meth_backward)
+
+    END IF
+
     IF(sponge_active) THEN
        IF(ALLOCATED(chi_sponge)) DEALLOCATE(chi_sponge)
        ALLOCATE(chi_sponge(nwlt))
