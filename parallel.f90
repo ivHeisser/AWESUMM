@@ -1289,10 +1289,11 @@ CONTAINS
   ! Called from init_db_tree_aux as ...(VERB=(par_rank.EQ.0), METH=domain_meth, FIRSTCALL=.TRUE.),
   ! second time called from adapt_grid as ...(VERB=(par_rank.EQ.0), METH=domain_meth)
   !
-  SUBROUTINE parallel_domain_decompose( VERB, METH, FIRSTCALL )
+  SUBROUTINE parallel_domain_decompose( changes, VERB, METH, FIRSTCALL )
     USE wlt_vars                                   ! dim, j_lev, j_mx
     USE debug_vars
     USE domain_geometric                           ! geom_domain_decomp
+    LOGICAL, INTENT(INOUT) :: changes              ! T if redecomposed or initial partition
     LOGICAL, INTENT(IN), OPTIONAL :: VERB
     INTEGER, INTENT(IN), OPTIONAL :: METH
     LOGICAL, INTENT(IN), OPTIONAL :: FIRSTCALL     ! first call from init_db_tree_aux
@@ -1325,6 +1326,9 @@ CONTAINS
     do_firstcall = .FALSE.
     IF (PRESENT(FIRSTCALL)) do_firstcall = FIRSTCALL
     
+    ! default - partitioning is not changed hence repeating of adjacents
+    !           is not required after that subroutine call from adapt grid.
+    changes = .FALSE.
     
     ! debugging the domain decomposition
 !!$    IF (domain_debug) THEN
@@ -1399,7 +1403,7 @@ CONTAINS
        CALL DB_set_nwlt_per_tree (Nwlt_per_Tree, number_of_trees, ierr)
        CALL parallel_global_sum( INTEGER=ierr )
        IF (ierr.NE.0) THEN
-          IF (par_rank.EQ.0) PRINT *, 'ERROR: internal DB_set_nwlt_per_tree error.'
+          IF (do_verb) PRINT *, 'ERROR: internal DB_set_nwlt_per_tree error.'
           CALL parallel_finalize; STOP
        END IF
        
@@ -1589,7 +1593,7 @@ CONTAINS
     ! some highly imbalanced data will be called with PARTITION too,
     ! depending on the tolerances (check parallel_domain_imbalanced of parallel.f90)
     IF (.NOT.do_firstcall) THEN
-       CALL parallel_migrate (par_proc_tree_old, par_proc_tree, number_of_trees, do_verb)
+       CALL parallel_migrate (changes, par_proc_tree_old, par_proc_tree, number_of_trees, do_verb)
        IF (ALLOCATED(par_proc_tree_old)) DEALLOCATE (par_proc_tree_old)
     END IF
     
@@ -1625,12 +1629,14 @@ CONTAINS
   ! migrate data from old to new partition
   ! proc_to_tree_old - old
   ! proc_to_tree     - new
-  SUBROUTINE parallel_migrate (proc_to_tree_old, proc_to_tree, number_of_trees, verb)
+  ! (sig+adj nodes are to be migrated as the ones with values)
+  SUBROUTINE parallel_migrate (changes, proc_to_tree_old, proc_to_tree, number_of_trees, verb)
     USE wlt_vars                                                   ! dim, j_lev, j_mx, nxyz
     INTEGER, INTENT(IN) :: number_of_trees                         !
     INTEGER, INTENT(INOUT) :: proc_to_tree_old(number_of_trees), & ! old partitioning
          proc_to_tree(number_of_trees)                             ! new partitioning
     LOGICAL, INTENT(IN) :: verb                                    ! verbose processing
+    LOGICAL, INTENT(INOUT) :: changes                              ! T if migration performed
     INTEGER :: &
          ierror, &                    ! MPI related
          sdispl(0:par_size-1), &      ! ...
@@ -1666,11 +1672,12 @@ CONTAINS
     
     IF (ALL(proc_to_tree_old.EQ.proc_to_tree)) THEN
        IF (verb) PRINT *, 'PARALLEL_MIGRATE(): data migration is not required'
+       changes = .FALSE.
        RETURN
     END IF
     
     IF (verb) PRINT *, 'PARALLEL_MIGRATE(): started'
-    
+    changes = .TRUE.
     
     ! Input arrays are global.
     ! Write trees each processor has to send -> trees_to_send(:) in processor order
@@ -1725,6 +1732,8 @@ CONTAINS
     ! Each processor has to find out how many nodes are in the requested trees and inform the recipients
     ! trees_to_send(1:tot_num_to_send) are tree numbers - MODE 0
     ! send_num_nodes(1:tot_num_to_send) is number of nodes per tree
+    !
+    ! sig+adj nodes will be sent
     CALL DB_count_tree_nodes( trees_to_send, tot_num_to_send, send_num_nodes, 0 )
     ! transform into sbuff(:), which is nodes per procesor to be sent
     sbuff = 0
@@ -2467,7 +2476,8 @@ CONTAINS
     fntr(1:IC_par_size) = .TRUE.
   END SUBROUTINE parallel_set_files_to_read
   !--------------------------------------------------------
-  SUBROUTINE parallel_domain_decompose( METH, VERB, TASK, FIRSTCALL )
+  SUBROUTINE parallel_domain_decompose( changes, METH, VERB, TASK, FIRSTCALL )
+    LOGICAL, INTENT(INOUT) :: changes
     INTEGER, INTENT(IN), OPTIONAL :: METH
     LOGICAL, INTENT(IN), OPTIONAL :: VERB, FIRSTCALL
     INTEGER, INTENT(IN), OPTIONAL :: TASK

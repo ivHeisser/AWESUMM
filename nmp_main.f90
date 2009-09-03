@@ -48,7 +48,8 @@ PROGRAM NMP
        in_proc_num,                                        & ! user provided IC_processors
        mpi_par_size                                          ! actual par_size
   CHARACTER (LEN=par_LENSTR1) :: in_str, out_str, tmp_str    ! string representation
-  LOGICAL :: do_append                                       ! append .res files data
+  LOGICAL :: do_append, &                                    ! append .res files data
+       domain_change                                         ! parallel domain decompose() output parameter
 
   debug_level = 0 !15
   verb_level = 1
@@ -109,7 +110,7 @@ PROGRAM NMP
   IF (mpi_par_size.EQ.1) THEN
      par_size = out_proc_num
      j_tree_root = j_mn
-     CALL parallel_domain_decompose( VERB=(par_rank.EQ.0.AND.verb_level.GT.1), METH=d_meth, FIRSTCALL=.TRUE. )
+     CALL parallel_domain_decompose( domain_change, VERB=(par_rank.EQ.0.AND.verb_level.GT.1), METH=d_meth, FIRSTCALL=.TRUE. )
   END IF
 
 

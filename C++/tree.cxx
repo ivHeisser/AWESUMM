@@ -1865,9 +1865,9 @@ void Forest::count_tree_nodes (const int*const t_num, const int t_num_size, int*
 	node = node->leaves [ci];
 	
       } else {
-	//if (!par_rank) printf ("$COUNT$  tree %d -- path_node[%d] : %d %d\n",t_num[i], main_index,node->ii[0],node->ii[1]);
-	if ( (mode && (node->id & significant_id)) ||
-	     (!mode && (node->id & (significant_id | adjacent_id))) ) {
+ 	if ( (mode && (node->id & significant_id)) ||
+ 	     (!mode && (node->id & (significant_id | adjacent_id))) ) {
+	  //	if ( node->id & significant_id) {
 	  
 	  if (out_nodes) {               // writing mode
 	    if (mode) {

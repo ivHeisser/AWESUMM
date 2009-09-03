@@ -129,6 +129,7 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: nvec
     INTEGER  :: i
+    LOGICAL :: domain_change
 
     NvecR_DB = nvec
     
@@ -168,7 +169,7 @@ CONTAINS
 
     !   This is the first call of domain partitioning,
     !   the second one is in adapt_grid after synchronizing all the adjacent.
-    CALL parallel_domain_decompose (VERB=(par_rank.EQ.0), METH=domain_meth, FIRSTCALL=.TRUE.)
+    CALL parallel_domain_decompose (domain_change, VERB=(par_rank.EQ.0), METH=domain_meth, FIRSTCALL=.TRUE.)
     
     ! initialize the database, inform it about the decomposition
     CALL DB_declare_globals ( mxyz_DB, prd_DB, j_tree_root, j_mx, dim, NvecR_DB, NvecI_DB, &
@@ -2185,6 +2186,7 @@ CONTAINS
        END DO
     END IF
 
+    ! read data from the database
     CALL  read_DB (ulocal(1:nlocal,1:ihigh-ilow+1), nlocal, ilow, ihigh, j_in)
 
   END SUBROUTINE wlt_trns_DB
@@ -3341,7 +3343,10 @@ CONTAINS
 
 
   !---------------------------------------------------------------------------------------------
-  ! make list of the nodes and send them to other processors
+  ! make list of the nodes in the boundary zone of the current processor
+  ! and send them (coord+ID) to other processors;
+  ! the other processors will add the nodes with the received ID's
+  !
   ! (this subroutine is empty for sequential code)
   SUBROUTINE make_list_and_inform (j_mn_start, list, pos)
     USE parallel                          ! procbuffer(1:par_size)

@@ -652,22 +652,22 @@ CONTAINS
     IMPLICIT NONE
 
     INTEGER , INTENT (IN)     :: j_mn, j_mx
-    LOGICAL , INTENT (INOUT) :: new_grid
+    LOGICAL , INTENT (INOUT) :: new_grid                   ! had to be computed for flag==0 only
     INTEGER , INTENT (INOUT ) :: j_lev_a , j_lev_old
     INTEGER , INTENT (IN)     :: flag  
     INTEGER , INTENT (INOUT ) , DIMENSION(3) :: nxyz_a
     INTEGER, DIMENSION(-1:1)  , INTENT (IN) :: ij_adj, adj_type
     REAL (pr) , INTENT (IN)   :: leps 
     REAL (pr) , INTENT (IN)   :: scl(1:n_var)
-    INTEGER :: wlt_fmly, trnsf_type
-    !  LOGICAL :: startup ! true is we are inthe startup part of the code.
-    LOGICAL :: mask(1:n_var)
-    INTEGER :: i, ii, j, ie, k, nwlt_new
-    INTEGER :: wlt_type, face_type, id, id1, proc, ixyz(dim)
     
-    INTEGER, PARAMETER :: DU = 553 ! set 6 for screen output
-    
-    REAL(pr) :: tmp1, tmp2
+    REAL(pr) :: tmp1, tmp2               ! for min/max value parallel synchronization
+    LOGICAL :: mask(1:n_var), &
+         domain_change                   ! T if domain is repartitioned or initialy partitioned
+    INTEGER :: i, ii, j, ie, k, &
+         nwlt_new, wlt_fmly, &
+         trnsf_type, wlt_type, &
+         face_type, id, id1, &
+         proc, ixyz(dim)
     
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
@@ -675,19 +675,23 @@ CONTAINS
     TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
 #endif
 
-    INTEGER, PARAMETER :: &     ! Zoltan partitioning input parameter
-         PARTITION = 0,   &
-         REPARTITION = 1, &
-         REFINE = 2
+    INTEGER, PARAMETER :: &
+         DU = 553, &            ! DEBUG FILE, set 6 for screen output
+         PARTITION = 0,   &     !
+         REPARTITION = 1, &     ! Zoltan partitioning input parameter
+         REFINE = 2             !
     
-
+!!$    INTEGER, SAVE :: called = 0
+!!$    called = called + 1
+    
+    
     !CALL DB_update_DB    
-    !#define ADAPT_GRIDDEBUG
+#define ADAPT_GRIDDEBUG
     !CALL count_DB (MAXLIST=list_gho, FILE=6)
     
     CALL timer_start(3)
     IF ( BTEST(debug_level,1) ) PRINT *, 'adapt_grid:'
-
+    
 
 #ifdef MULTIPROC
     ! delete nodes marked as from other processors from link lists and db
@@ -715,6 +719,7 @@ CONTAINS
     j_lev_old = j_lev
     nwlt_old = nwlt
     
+
     
     ! Set ID significant bit
     ! passing through the type-level list of the DB
@@ -816,49 +821,48 @@ CONTAINS
     
     
     
-    
 #ifdef MULTIPROC
-    CALL timer_start(5)
-    !GOTO 22
-    ! -------------------------------------------
-    ! WARNING - bug is present below, do not use
-    ! -------------------------------------------
-    
     !***********************************************************
-    !* Repartition the domain
+    !* START Repartitioning the domain
+    !*  (in timestep only; while adapting to IC 
+    !*   the domain partitioning is unchanged)
     !***********************************************************
-    !
-    ! First, synchronize sig/adj list: all current processor nodes marked as
-    ! from other processors will be added to other processors as adjacent
-    ! start from j_mn+1 since j_mn and lower levels have been added anyway in adjacent_DB
-    ! (otherwise some such nodes could be lost after repartitioning and DB_clean_others)
-    CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
-    !
-    !   Second, delete nodes marked as from other processors from link lists and db
-    !CALL DB_clean_other_proc_nodes
-    !
-    !     Third, repartition.
-    !     This is the second call of domain partitioning,
-    !     the first one is in init_DB_tree_aux before DB_declare_globals with FIRSTCALL=.TRUE.
-    CALL parallel_domain_decompose (VERB=(par_rank.EQ.0), METH=domain_meth)
-    !
-    ! Forth, delete nodes marked as from other processors from link lists and db
-    ! (to clean the trees passed to other processors)
-    !
-    !  It might unnecessary clean some of the adjacent nodes laying close to
-    !  the current processor domain.
-    ! ! --------------------------------------
-    ! ! WARNING
-    ! ! Alternatively, keeping cleaning the others we may need to re-mark adjacent
-    ! ! from the other processors:
-    CALL DB_clean_other_proc_nodes
-    
-    CALL adjacent_wlt_DB (ij_adj, adj_type, par_rank, par_rank)
-    CALL add_nodes_DB (j_lev)
-    IF(BNDzone) CALL bnd_zone_DB (j_lev)
-    CALL zone_wlt_DB (j_lev,j_zn)
-    ! ! --------------------------------------
- 22 CALL timer_stop(5)
+    IF (flag.NE.0) THEN
+       CALL timer_start(5)
+       !
+       ! First, synchronize sig/adj list: all current processor nodes marked as
+       ! from other processors will be added to other processors as adjacent (coord+ID)
+       ! start from j_mn+1 since j_mn and lower levels have been added anyway in adjacent_DB
+       ! (otherwise some such nodes could be lost after repartitioning and DB_clean_others)
+       CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
+       !
+       !
+       ! Second, repartition.
+       ! This is the second call of domain partitioning,
+       ! the first one is in init_DB_tree_aux before DB_declare_globals with FIRSTCALL=.TRUE.
+       ! (sig+adj nodes with their function values will be moved to the correct procesors
+       CALL parallel_domain_decompose (domain_change, VERB=(par_rank.EQ.0), METH=domain_meth)
+       
+       IF (domain_change) THEN
+          !
+          ! Delete nodes marked as from other processors from link lists and db
+          ! (to clean the trees passed to other processors)
+          CALL DB_clean_other_proc_nodes
+          
+          !  The cleaning above might unnecessary clean some of the adjacent nodes
+          !  laying close to the current processor domain. Therefore,
+          !  we may need to re-mark adjacent nodes from the other processors:
+          CALL adjacent_wlt_DB (ij_adj, adj_type, par_rank, par_rank)
+          CALL add_nodes_DB (j_lev)
+          IF(BNDzone) CALL bnd_zone_DB (j_lev)
+          CALL zone_wlt_DB (j_lev,j_zn)
+          !
+       END IF
+       CALL timer_stop(5)
+    END IF
+    !***********************************************************
+    !* END Repartitioning the domain
+    !***********************************************************
 #endif
 
     
@@ -874,6 +878,7 @@ CONTAINS
  
     
     !------------- Performing a reconstruction check  ----------
+    ! through all the domain, including the current processor boundary zone
     DO trnsf_type =0,n_trnsf_type
        DO wlt_fmly = 0, n_wlt_fmly
           CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)!, par_rank, par_rank)
@@ -893,8 +898,8 @@ CONTAINS
     
     
 #ifdef MULTIPROC
-    ! all current processor nodes marked as from other processors
-    ! will be added to other processors as adjacent
+    ! all current processor nodes (from list_sig) marked as from other processors
+    ! will be added to other processors as adjacent (coord+ID)
     ! start from j_mn+1 since j_mn and lower levels have been added anyway in adjacent_DB
     CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
 #endif
@@ -907,8 +912,6 @@ CONTAINS
        WRITE (DU,'("=============================================================")')
        WRITE (DU,'(" ")')
     END IF
-!	CLOSE(DU)
-!	CALL parallel_finalize; STOP 'in adapt_grid'
 #endif
 
     
@@ -936,11 +939,16 @@ CONTAINS
     
     
     
-    !    Set inverse mapping (ifunction at nvarI_nwlt) for points in sig list of the DB
-    !    (internal then boundary, in the order of type-level cycle);
+    !    Set inverse mapping (ifunction at nvarI_nwlt) for points in sig list (sig+adj)
+    !    of the DB (internal then boundary, in the order of type-level cycle);
     !    count nwlt, set Nwlt_lev, reallocate x(nwlt) and set its values (using inverse mapping)
-    !    test if the grid is new: set new_grid; set j_full
-    CALL indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_lev, j_mn, j_mx, 1)
+    !    test if the grid is new: set new_grid
+    !    set j_full
+    !    (lists are not changed in indices_tree)
+    CALL indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_lev, j_mn, j_mx, &
+         1, &                             ! it is not a restart (-1) or first initialization (0)
+         COMPUTE_new_grid = (flag.EQ.0) ) ! set new_grid only for flag == 0 (for adapt to IC loop)
+
 
 
 #ifdef ADAPT_GRIDDEBUG
@@ -958,11 +966,6 @@ CONTAINS
     END IF
 #endif
 
-!!$    !--- WARNING ---
-!!$    ! lists are not changed in indices_tree,
-!!$    ! so we might not need to clean sig_list here again
-!!$    CALL DB_move_zero_sig_to_gho    
-!!$    !CALL DB_PRINT_INFO
 
     
     ! add ghosts (parallel version requires some preparation and cleaning)
@@ -1009,7 +1012,7 @@ CONTAINS
 
     !
     !------------- Performing a reconstruction check  ----------
-    !
+    ! through all the domain, including the current processor boundary zone
     DO trnsf_type =0,0
        DO wlt_fmly = 0, n_wlt_fmly
           CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_gho)!, par_rank, par_rank)
@@ -1097,7 +1100,7 @@ CONTAINS
           CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)!, par_rank, par_rank)
        END DO
     END DO
-    ! make list and request the required nodes
+    ! make list and request the required nodes (marked as from other processors)
     ! (provide the mask which variables are required)
     CALL make_list_and_request (n_var_interpolate(1,flag), n_var, list_sig, j_mx)
 #endif
@@ -1700,7 +1703,8 @@ CONTAINS
   END SUBROUTINE init_DB
   
 
-  SUBROUTINE indices_tree (nwlt_old_l, nwlt_l, new_grid, j_lev_old, j_lev_a, j_mn_local, j_mx_local, ireg)
+  SUBROUTINE indices_tree (nwlt_old_l, nwlt_l, new_grid, j_lev_old, j_lev_a, j_mn_local, j_mx_local, ireg, &
+       COMPUTE_new_grid )
     USE precision
     USE sizes             ! nwlt
     USE wlt_vars          ! dim,n nxyz
@@ -1717,6 +1721,7 @@ CONTAINS
     INTEGER, INTENT (IN) :: j_mn_local, j_mx_local, ireg
     INTEGER, INTENT (INOUT) :: nwlt_l, nwlt_old_l, j_lev_old, j_lev_a
     LOGICAL, INTENT (INOUT) :: new_grid
+    LOGICAL, INTENT(IN), OPTIONAL :: COMPUTE_new_grid             ! do set output new_grid value
     LOGICAL :: lchk
     INTEGER :: i,ii,ih,j,k,l,meth,nD,wlt_fmly,trnsf_type
     INTEGER :: ix,ix_l,ix_h,ixpm,ix_even,ix_odd
@@ -1735,12 +1740,18 @@ CONTAINS
     !-----------   DB specific variables -------------------------------
     INTEGER :: id,ierr, count, i0, cproc
     REAL (pr), DIMENSION (1:n_var) :: tmp_u           ! temporal extract from u (to shut up compiler warning)
+    LOGICAL :: do_COMPUTE_new_grid                    ! do set output new_grid value
 
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
 #elif defined TREE_NODE_POINTER_STYLE_F
     TYPE(node), POINTER :: c_pointer, c_pointer1      ! (Fortran's native pointer)
 #endif
+
+
+    do_COMPUTE_new_grid = .TRUE.
+    IF (PRESENT(COMPUTE_new_grid)) do_COMPUTE_new_grid = COMPUTE_new_grid
+    
 
     !------------------------------------------------------------------    
     
@@ -2038,47 +2049,55 @@ CONTAINS
     END DO
 
     
-    ! test if the grid is new
-    new_grid = .TRUE.                              ! default case of nwlt_old != nwlt
-    IF (nwlt_old_l == nwlt_l .AND. ireg /= 0) THEN     ! otherwise test pos_old bit for each node
-       new_grid=.FALSE.
-       LOOP_J: DO proc = par_rank, par_rank !0, par_size-1
-          DO j = 1, j_mx
-             DO wlt_type = MIN(j-1,1),2**dim - 1
-                DO face_type = 0, 3**dim - 1
-                   CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
-                   IF(ii > 0) THEN
-                      
-                      DO WHILE (is_ok(c_pointer))
+    
+    IF (do_COMPUTE_new_grid) THEN
+       !
+       ! test if the grid is new
+       !
+       new_grid = .TRUE.                              ! default case of nwlt_old != nwlt
+       
+       IF (nwlt_old_l == nwlt_l .AND. ireg /= 0) THEN     ! otherwise test pos_old bit for each node
+!!$       IF (ireg /= 0) THEN
+          new_grid=.FALSE.
+          LOOP_J: DO proc = par_rank, par_rank !0, par_size-1
+             DO j = 1, j_mx
+                DO wlt_type = MIN(j-1,1),2**dim - 1
+                   DO face_type = 0, 3**dim - 1
+                      CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
+                      IF(ii > 0) THEN
+                         
+                         DO WHILE (is_ok(c_pointer))
 #ifdef TREE_NODE_POINTER_STYLE_C
-                         CALL DB_get_id_by_pointer (c_pointer,id)
-                         IF(.NOT.BTEST(id,pos_old)) THEN
-                            new_grid = .TRUE.
-                            EXIT LOOP_J
-                         END IF
-                         CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
-                         c_pointer = c_pointer1
+                            CALL DB_get_id_by_pointer (c_pointer,id)
+                            IF(.NOT.BTEST(id,pos_old)) THEN
+                               new_grid = .TRUE.
+                               EXIT LOOP_J
+                            END IF
+                            CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+                            c_pointer = c_pointer1
 #elif defined TREE_NODE_POINTER_STYLE_F
-                         CALL DB_get_id_by_pointer (c_pointer,id)
-                         IF(.NOT.BTEST(id,pos_old)) THEN
-                            new_grid = .TRUE.
-                            EXIT LOOP_J
-                         END IF
-                         CALL DB_get_next_type_level_node (c_pointer)
+                            CALL DB_get_id_by_pointer (c_pointer,id)
+                            IF(.NOT.BTEST(id,pos_old)) THEN
+                               new_grid = .TRUE.
+                               EXIT LOOP_J
+                            END IF
+                            CALL DB_get_next_type_level_node (c_pointer)
 #endif
-                      END DO
-                      
-                   END IF
+                         END DO
+                         
+                      END IF
+                   END DO
                 END DO
              END DO
-          END DO
-       END DO LOOP_J
+          END DO LOOP_J
+       END IF
+       !
+       ! synchronize status of the grid
+       CALL parallel_global_sum( LOGICALOR=new_grid )
     END IF
-
-
-    ! synchronize status of the grid
-    ! and set global number of wavelets to be used elsewhere
-    CALL parallel_global_sum( LOGICALOR=new_grid )
+    
+    
+    ! set global number of wavelets to be used elsewhere
     nwlt_global = nwlt_l
     CALL parallel_global_sum( INTEGER=nwlt_global )
     

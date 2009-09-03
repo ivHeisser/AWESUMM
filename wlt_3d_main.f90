@@ -803,7 +803,7 @@ PROGRAM wavelet_transform
         END IF
         
         IF( BTEST(debug_level,0) ) PAUSE
-     END DO 
+     END DO
 #ifdef OLEG_CONV
      !OLEG: convergence test  
      CALL user_stats(u, j_mn, -1) ! final user defined staistics output

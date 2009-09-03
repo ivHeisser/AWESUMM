@@ -124,10 +124,11 @@ CONTAINS
   SUBROUTINE init_DB_tree_aux( nvec )
     USE io_3D_vars              ! IC_from_file
     USE wlt_vars                ! j_tree_root
-    USE parallel                ! parallel_domain_decompose()
+    USE parallel                ! parallel domain decompose()
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: nvec
     INTEGER  :: i
+    LOGICAL :: domain_change    ! parallel domain decompose() output parameter
 
     NvecR_DB = nvec
     
@@ -161,7 +162,7 @@ CONTAINS
     ! (j_tree_root will be used in domain decomposition to find the number of trees,
     !   optional integer argument meth - method of decomposition,
     !   par_size, par_rank - set in parallel_init(), par_proc_tree - in domain decomposition)
-    CALL parallel_domain_decompose (VERB=(par_rank.EQ.0), METH=domain_meth)
+    CALL parallel_domain_decompose (domain_change, VERB=(par_rank.EQ.0), METH=domain_meth)
     
     ! initialize the database, inform it about the decomposition
     CALL DB_declare_globals ( mxyz_DB, prd_DB, j_tree_root, j_mx, dim, NvecR_DB, NvecI_DB, &

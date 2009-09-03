@@ -182,6 +182,17 @@ to the correspondent compiler flags in your machine specific makefile.
 \item[EBUG\_SAFE, EBUG\_AMR, \dots]		Debugging macros. Will degrade code performance.
 						Do not use them in a production version of your code unless you really need them.
 
+\item[TREE\_VERSION]				Main makefile internal macro. Accepts values of 0, 1, 2, and 3 for different
+						tree structures of the database: db\_tree, db\_tree1, and two Fortran db\_treef
+						structures respectively. Defined internally through the name of the database
+						during the main compilation.
+
+\item[PTR\_INTEGER8]				An important macro to control the correct size of integers to be used
+						as pointers to the nodes of tree structure.
+						Define it in the machine specific variable, FFLAGS, for 64 bit systems
+						(e.g. {\em FFLAGS = \dots -DPTR\_INTEGER8 \dots})
+						
+
 \end{description}
 
 
