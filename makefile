@@ -226,6 +226,7 @@ OBJ     =       ${SHARED_OBJ} \
 		$(DATA_STRUCT_SPECIFIC_WLT) $(CC_ZOLTAN) \
 		wavelet_filters.o vector_util.o  util_3d.o input_files_reader.o \
 		sgs_incompressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
+		variable_thresholding.o \
 		$(CASE).o \
 		io.cc.o io_3d.o \
 		default_util.o time_int_cn.o read_data_wray.o read_init.o \

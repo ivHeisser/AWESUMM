@@ -286,17 +286,25 @@ CONTAINS
     INTEGER :: i, iwlt, j, wlt_type, face_type, ii, j_lev_tmp, id
     LOGICAL, DIMENSION(1:ne_local) :: var_array
 
+    LOGICAL, DIMENSION(1:ne_local) :: var_array_adapt_eps            ! Spatial Adaptive Epsilon
+
+
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
 #elif defined TREE_NODE_POINTER_STYLE_F
     TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
 #endif
 
+    var_array_adapt_eps = .TRUE.                                     ! Spatial Adaptive Epsilon
+    
     
     var_array = .TRUE.
     j_lev_tmp = j_lev
 	!OLEG: need to work with ALEXEI to allow setting IDs, but not modifying list
-    CALL significant_wlt_DB (scl(1:ne_local)*leps, var_array, 1, ne_local, j_lev_tmp)
+    CALL significant_wlt_DB (scl(1:ne_local), leps, var_array, 1, ne_local, &
+         j_lev_tmp, do_Adp_Eps_Spatial, nwlt, &
+         eps_in_SpatialSpace(1:nwlt), var_array_adapt_eps(1:ne_local))   ! Spatial Adaptive Epsilon
+    
     IF (j_lev_tmp.NE.j_lev) THEN
        PRINT *, 'looks like some error: j_lev should not change here.'
        STOP 'in mdl_filt_EPSplus'
@@ -725,7 +733,16 @@ CONTAINS
     ! Set ID significant bit
     ! passing through the type-level list of the DB
     ! Set j_lev and the correspondent nxyz, xx, h
-    CALL significant_wlt_DB (scl(1:n_var)*leps, n_var_adapt(1:n_var,flag), 1, n_var, j_lev_old, par_rank, par_rank)
+    
+    IF( do_Adp_Eps_Spatial==.TRUE. ) THEN
+       ! Spatial Adaptive Epsilon
+       CALL significant_wlt_DB (scl(1:n_var), leps, n_var_adapt(1:n_var,flag), 1, n_var, &
+            j_lev_old, do_Adp_Eps_Spatial, nwlt, &
+            eps_in_SpatialSpace(1:nwlt), n_var_adapt_eps(1:n_var,flag), par_rank, par_rank)
+    ELSE
+       CALL significant_wlt_DB (scl(1:n_var), leps, n_var_adapt(1:n_var,flag), 1, n_var, &
+            j_lev_old, do_Adp_Eps_Spatial, nwlt, proc_l=par_rank, proc_h=par_rank)
+    END IF
     
     
     !CALL DB_PRINT_INFO

@@ -2,7 +2,7 @@ MODULE util_mod
   USE debug_vars
   USE wlt_vars
   USE wavelet_filters_vars
-  !USE wlt_trns_mod
+  USE wlt_trns_mod
   IMPLICIT NONE
 
 CONTAINS
@@ -115,6 +115,39 @@ CONTAINS
     USE pde
     IMPLICIT NONE
 
+
+    ! Spatial Adaptive Epsilon
+    PRINT *, 'n_var               (( alloc_variable_mappings  )) ::::  ',    n_var 
+    PRINT *, 'n_var_additional    (( alloc_variable_mappings  )) ::::  ',    n_var_additional 
+    PRINT *, 'n_var_Epsilon       (( alloc_variable_mappings  )) ::::  ',    n_var_Epsilon 
+    !PRINT *, 'n_var_pressure     (( alloc_variable_mappings  )) ::::  ',    n_var_pressure 
+    PRINT *, 'do_Adp_Eps_Spatial  (( alloc_variable_mappings  )) ::::  ',    do_Adp_Eps_Spatial 
+
+    ! Spatial Adaptive Epsilon
+    IF ( do_Adp_Eps_Spatial ) THEN 
+       IF   ( n_var_additional >= 1 ) THEN 
+                                            n_var_additional   = n_var_additional + 1                  ! Epsilon &  Others
+       ELSE                                
+                                            n_var_additional   = 1                                     ! Just Epsilon 
+       END IF
+        
+       n_var          = n_var + 1                                            
+       n_var_Epsilon  = n_var_time_levels + n_var_additional                                                            
+      !n_var_Epsilon  = n_var_time_levels + 1  !n_var_time_levels + n_var_additional                  !n_var_time_levels + 1
+       
+    END IF
+
+    PRINT *, 'n_var               (( alloc_variable_mappings  )) ::::  ',    n_var 
+    PRINT *, 'n_var_additional    (( alloc_variable_mappings  )) ::::  ',    n_var_additional 
+    PRINT *, 'n_var_Epsilon       (( alloc_variable_mappings  )) ::::  ',    n_var_Epsilon 
+    !PRINT *, 'n_var_pressure     (( alloc_variable_mappings  )) ::::  ',    n_var_pressure 
+    PRINT *, 'do_Adp_Eps_Spatial  (( alloc_variable_mappings  )) ::::  ',    do_Adp_Eps_Spatial 
+
+
+
+
+
+
     ALLOCATE (n_var_adapt(1:n_var,0:1))
     ALLOCATE (n_var_interpolate(1:n_var,0:1))
     ALLOCATE (n_var_exact_soln(1:n_var,0:1))
@@ -131,6 +164,73 @@ CONTAINS
 
     ! make format for writing 
     WRITE(u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
+
+
+
+
+    ! Spatial Adaptive Epsilon
+    IF ( do_Adp_Eps_Spatial )  THEN
+
+    
+        ! Fill in variable-name for Epsilon 
+         WRITE (u_variable_names(n_var_Epsilon),   u_variable_names_fmt)  'Epsilon  '
+
+
+        !Adapt on  Additional Variable(n_var_epsilon)   
+        !                 at each time step
+        ! and also        at initial grid adaptation
+        !n_var_adapt(n_var_Epsilon,:)   = .TRUE. 
+        
+        
+        ! Allocate Logical map  for  spatial-variable-thresholding
+        ALLOCATE (n_var_adapt_eps(1:n_var,0:1))
+        !n_var_adapt_eps = .TRUE.
+
+
+        !Additional Variable(n_var_epsilon)   needs to be interpoleted to   new adapted grid 
+        !                 at each time step
+        ! and also        at initial grid adaptation
+        !n_var_interpolate(n_var_Epsilon,:)   = .TRUE. 
+        !! if  user set       n_var_interpolate = .FALSE.     in  SUBROUTINE  user_setup_pde    then  this will not work; so,
+        !! it is better to NOT set  n_var_interpolate(n_var_Epsilon,:)   = .TRUE.   here
+
+        
+
+    END IF
+
+
+
+   ! Spatial Adaptive Epsilon   Evolution
+    IF( do_Adp_Eps_Spatial_Evol ) THEN
+    
+        ! Fill in variable-name for Epsilon_Evolution 
+         WRITE (u_variable_names(n_var_EpsilonEvol),   u_variable_names_fmt)  'Evolution  '
+         PRINT *, 'n_var_EpsilonEvol   (( alloc_variable_mappings  )) ::::  ',    n_var_EpsilonEvol 
+
+
+        !Adapt on  Additional Variable(n_var_EpsilonEvol)   
+        !                 at each time step
+        ! and also        at initial grid adaptation
+        !n_var_adapt(n_var_EpsilonEvol,:)   = .TRUE. 
+        
+        
+        ! Allocate Logical map  for  spatial-variable-thresholding
+        IF( .not. ALLOCATED(n_var_adapt_eps) ) & 
+        ALLOCATE (n_var_adapt_eps(1:n_var,0:1))
+        !n_var_adapt_eps = .TRUE.
+
+
+        !Additional Variable(n_var_EpsilonEvol)   needs to be interpoleted to   new adapted grid 
+        !                 at each time step
+        ! and also        at initial grid adaptation
+        !n_var_interpolate(n_var_EpsilonEvol,:)   = .TRUE. 
+        !! if  user set       n_var_interpolate = .FALSE.     in  SUBROUTINE  user_setup_pde    then  this will not work; so,
+        !! it is better to NOT set  n_var_interpolate(n_var_Epsilon,:)   = .TRUE.   here
+        
+
+    END IF
+
+
 
   END SUBROUTINE alloc_variable_mappings
 

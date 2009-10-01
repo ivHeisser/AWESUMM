@@ -347,14 +347,15 @@ CONTAINS
                    ELSEWHERE (ii_l+ii_h > 0 .AND. ii_l == 0 )                        ! right on the left boundary
                       ii_h = MAX(MIN(ii_h,nd_assym_bnd,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+ONE)    !comment if do not want reduce the order of derivative 
                    END WHERE
-				   IF(ANY(ii_l >= ii_h)) THEN
-				      PRINT *, 'ii_l >= ii_h'
-				   END IF
-				   WHERE ( ii_l >= ii_h )  ! recover unbiased case 
+                   
+                   IF(ANY(ii_l >= ii_h)) THEN
+                      PRINT *, 'ii_l >= ii_h'
+                   END IF
+                   WHERE ( ii_l >= ii_h )  ! recover unbiased case 
                       ii_l = ii_l-forward_bias
                       ii_h = ii_h+backward_bias
-				   END WHERE                                          
-
+                   END WHERE
+                   
                    lh_diff(0:n_df,1,low_limit ,jj,i,idim) = ii_l(0:n_df)
                    lh_diff(0:n_df,1,high_limit,jj,i,idim) = ii_h(0:n_df)
                    !---------------------- 2-nd derivative in x-direction ---------------
@@ -791,7 +792,10 @@ CONTAINS
   !============================================
 
 
-  SUBROUTINE significant_wlt_DB (leps, var_adapt, ilow, ihigh, j_lev_old, proc_l, proc_h)
+  SUBROUTINE significant_wlt_DB (scl_local, leps, var_adapt, ilow, ihigh, j_lev_old, &
+       Adp_Eps_Spatial, eps_size, &
+       eps_SpatialSpace, var_adapt_eps, &
+       proc_l, proc_h)
     USE precision
     USE wlt_vars
     USE db_tree_vars        ! pointer
@@ -802,16 +806,46 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT(IN), OPTIONAL :: proc_l, proc_h   ! for processors [proc_l, proc_h]
     INTEGER, INTENT (IN) :: ilow, ihigh, j_lev_old
-    REAL (pr), DIMENSION(1:ihigh-ilow+1), INTENT (IN) :: leps
+    REAL (pr), DIMENSION(1:ihigh-ilow+1), INTENT (IN) :: scl_local             ! Spatial Adaptive Epsilon
     LOGICAL, DIMENSION(1:ihigh-ilow+1), INTENT (IN) :: var_adapt
+    REAL (pr),                          INTENT (IN)             :: leps             ! Spatial Adaptive Epsilon
+    LOGICAL,                            INTENT (IN)             :: Adp_Eps_Spatial  ! Spatial Adaptive Epsilon
+    INTEGER,                            INTENT (IN)             :: eps_size         ! Size of  eps_SpatialSpace() array
+    REAL (pr), DIMENSION(1:eps_size),   INTENT (IN), OPTIONAL   :: eps_SpatialSpace ! Spatial Adaptive Epsilon
+    LOGICAL, DIMENSION(1:ihigh-ilow+1), INTENT (IN), OPTIONAL   :: var_adapt_eps    ! Spatial Adaptive Epsilon
+
     DECLARE_NODE_POINTER :: c_pointer, c_pointer1
 
     INTEGER :: j, inum, inum1, inum2,  ii
     INTEGER  :: id, proc
     INTEGER  :: wlt_type, face_type, lnxyz(1:dim), proc_l_, proc_h_
 
-    IF ( BTEST(debug_level,3) ) &
-         PRINT *,'start significant_DB: leps:',leps, 'j_mx_adj=',j_mx_adj
+
+    !REAL (pr) :: leps_adapt_eps
+    
+    REAL (pr), DIMENSION(1:ihigh-ilow+1)  :: scl_leps                          ! Spatial Adaptive Epsilon
+    REAL (pr), DIMENSION(1:ihigh-ilow+1)  :: scl_eps_adp                       ! Spatial Adaptive Epsilon
+    INTEGER :: eps_i                                                           ! Spatial Adaptive Epsilon
+    LOGICAL :: leps_Decision                                                   ! Spatial Adaptive Epsilon
+    !LOGICAL, DIMENSION(1:ihigh-ilow+1)   :: var_adapt_eps                     ! Spatial Adaptive Epsilon
+    !var_adapt_eps = .TRUE.
+    !  Since we do not use  MODULE PDE  here  we do not have access to  n_var_adapt_eps
+    !  So we need to add it as an argument to   SUBROUTINE significant_wlt_DB
+    !  IS this Ok ?
+    !  OR is there any way in Fortran to just have access to one variable of another MODULE
+
+    IF ( BTEST(debug_level,3) ) THEN
+       PRINT *,'start significant_DB: leps:',leps, 'j_mx_adj=',j_mx_adj
+       
+       IF( Adp_Eps_Spatial ) THEN
+          PRINT *, 'var_adapt_eps  (( significant_wlt_DB  ))   ::::    ',    var_adapt_eps   
+          PRINT *, 'leps           (( significant_wlt_DB  ))   ::::    ',    leps   
+       END IF
+    END IF
+    
+    scl_leps(1:ihigh-ilow+1) = scl_local(1:ihigh-ilow+1) * leps                ! Spatial Adaptive Epsilon
+
+
 
     proc_l_ = 0
     proc_h_ = par_size-1
@@ -835,7 +869,30 @@ CONTAINS
                       
                       CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, fvec(ilow:ihigh) )
                       CALL DB_get_id_by_pointer ( c_pointer, id )
-                      IF( ANY(ABS(fvec(ilow:ihigh)) >= leps .AND. var_adapt) ) THEN
+                      
+                      
+                      IF   ( Adp_Eps_Spatial ) THEN  
+                         IF   ( ANY(var_adapt_eps) ) THEN     ! ANY should be changed, I think we need a loop over each element of var_adapt_eps(..)
+                            
+                            CALL DB_get_ifunction_by_pointer (c_pointer, nvarI_nwlt, nvarI_nwlt, eps_i )
+                            !PRINT *, 'eps_SpatialSpace(eps_i)  (( significant_wlt_DB  ))   ::::    ',    eps_SpatialSpace(eps_i) 
+                            
+                            !leps_adapt_eps = eps_SpatialSpace(eps_i)
+                            !leps_adapt_eps = leps
+                            !scl_eps_adp(1:ihigh-ilow+1) = scl_local(1:ihigh-ilow+1) * leps_adapt_eps
+                            
+                            !eps_SpatialSpace(eps_i) = leps
+                            scl_eps_adp(1:ihigh-ilow+1) = scl_local(1:ihigh-ilow+1) * eps_SpatialSpace(eps_i)
+                            leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_eps_adp .AND. var_adapt)
+                            !leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_local(1:ihigh-ilow+1)*eps_SpatialSpace(eps_i) .AND. var_adapt)
+                         END IF
+                      ELSE             
+                         leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_leps .AND. var_adapt)
+                      END IF
+                      
+                      IF( leps_Decision ) THEN                                              ! Spatial Adaptive Epsilon
+                         
+                         
                          IF(BTEST(id,pos_old)) THEN
                             id=IBSET(idp(pos_sig),pos_old)
                          ELSE
@@ -1244,11 +1301,11 @@ CONTAINS
         CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
        ixyz = ixyz / 2**(j_mx-j_out)
        IF (proc.EQ.par_rank) THEN
-	      check=.TRUE.
+          check=.TRUE.
           DO idim = 1, dim
              check = check .AND. xyzzone(1,idim)<=xx(ixyz(idim),idim) .AND. xx(ixyz(idim),idim) <= xyzzone(2,idim)
           END DO
-		  IF(.NOT.check) THEN
+          IF(.NOT.check) THEN
              CALL set_id(ixyz,j_out,pos_adj,end_list)
              num2 = num2 + 1
           END IF
