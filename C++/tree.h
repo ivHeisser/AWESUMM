@@ -239,7 +239,7 @@ class Type_level
       }
       test_index( face_type + type*pow3 + (level-1)*pow4 + proc*pow5, "tlp_index()" );
 #endif
-      return face_type + type*pow3 + (level-1)*pow4 + proc*pow5;
+      return face_type + type*pow3 + (level-1) * pow4 + proc*pow5;
     }
 
   inline int get_pow3 () const {return pow3;}
@@ -356,7 +356,7 @@ class Forest
   bool found_nonzero_child_link_bnd (const Node*, int&, const int&, int&);
   
  private:
-  const int DIM_NUM, J_MAX, J_TREE, VAL_NUM, VAL_NUM_I,
+   const int DIM_NUM, J_MAX, J_TREE, VAL_NUM, VAL_NUM_I,
     par_rank,
     par_size;
   
@@ -401,8 +401,10 @@ class Forest
  private:
   void print_box (Node**);
  public:
-  int test_amr_box (Node**, const int,
-		    const std::vector< float >&, const std::vector< std::vector<float> >&,
+  int test_amr_box (Node**,
+		    const int,
+		    const std::vector< float >&,
+		    const std::vector< std::vector<float> >&,
 		    const bool verb=0);
 #endif
 };

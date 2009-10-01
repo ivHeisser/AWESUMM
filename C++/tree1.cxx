@@ -1157,7 +1157,7 @@ void Forest::clean_the_forest ()
 // write out_nodes and out_vals (for out_nodes != 0)
 // t_num - t_num_size pairs of (tree number, direction)
 // direction: 1,2,4, ... - which boundary
-void Forest::count_tree_nodes (const int*const t_num, const int t_num_size, int* out_num, int* out_nodes, Value* out_vals) {
+void Forest::count_tree_nodes (const int*const t_num, const int t_num_size, int* out_num, int* out_nodes, Value* out_vals, const int mode) {
   
   printf ("Forest::count_tree_nodes is not ready\n");
   exit(1);
@@ -1182,6 +1182,8 @@ void Forest::count_tree_nodes (const int*const t_num, const int t_num_size, int*
     
     int main_index = 0;                                        // to which position path_...[] is filled
     path_node   [0] = trees[t_num[2*i]-1]->get_root();         // initialize path's beginning
+
+
     path_cindex [0] = 0;       // 0-x, 1-y, 3-z, i.e. direction-1
     Node *node = path_node [0];
     

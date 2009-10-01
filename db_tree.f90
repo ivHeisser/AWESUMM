@@ -124,12 +124,12 @@ CONTAINS
   SUBROUTINE init_DB_tree_aux( nvec )
     USE io_3D_vars              ! IC_from_file
     USE wlt_vars                ! j_tree_root
-    USE parallel                ! parallel_domain_decompose()
+    USE parallel                ! parallel domain decompose()
     USE debug_vars
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: nvec
     INTEGER  :: i
-    LOGICAL :: domain_change
+    LOGICAL :: domain_change    ! parallel domain decompose() output parameter
 
     NvecR_DB = nvec
     
@@ -2165,14 +2165,14 @@ CONTAINS
     !    LOGICAL, INTENT (IN) :: update_db_from_u
     REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1), INTENT (INOUT) :: ulocal
     INTEGER  :: j
-    !!INTEGER :: step_in
-    INTEGER, DIMENSION(2*dim)::  ibch
+!!$    !!INTEGER :: step_in
+!!$    INTEGER, DIMENSION(2*dim)::  ibch
 
 !!$    IF (par_rank.EQ.0) PRINT *, 'lh_wlt=',lh_wlt; CALL parallel_finalize; STOP
 
-    ibch(1:2*dim) = 0
-    IF(trnsf_type == 1) ibch(1:2*dim) = ibc(1:2*dim)
-    !!step_in = 2**(j_mx - j_in)
+!!$    ibch(1:2*dim) = 0
+!!$    IF(trnsf_type == 1) ibch(1:2*dim) = ibc(1:2*dim)
+!!$    !!step_in = 2**(j_mx - j_in)
 
     !    IF( update_db_from_u ) CALL  write_DB (ulocal(1:nlocal,1:ihigh-ilow+1), nlocal, ilow, ihigh, j_in)
 
@@ -2221,12 +2221,15 @@ CONTAINS
        proc_h_ = proc_h
     END IF
     
+
     ibch(1:2*dim) = 0
     IF(trnsf_type == 1) ibch(1:2*dim) = ibc(1:2*dim)
+
+
     step_lev = 2**(j_mx - j_lev)
     step  = 2**(j_mx-j)
     step2 = 2*step
-!!$    PRINT *, 'in wlt_trns_aux_DB: ibch=',ibch(1:2*dim)
+
 
     IF (flag > 0) THEN       ! forward transform
        DO idim = 1,dim ! transform along idim direction
@@ -2300,7 +2303,7 @@ CONTAINS
                            (face(idim).EQ.1.AND.ibch(2*idim).EQ.1) ) CYCLE      ! right ...
 
                       DO proc = proc_l_, proc_h_ !0, par_size-1
-                         CALL DB_get_initial_type_level_node (proc, wlt_type, jj, face_type, ii, c_pointer, list)   
+                         CALL DB_get_initial_type_level_node (proc, wlt_type, jj, face_type, ii, c_pointer, list)
                          IF (ii > 0) THEN
 
                             DO WHILE (is_ok(c_pointer))
@@ -2663,8 +2666,6 @@ CONTAINS
           END DO
        END DO
     END DO
-!!$    PRINT *,'after du: ', jj, MINVAL(ABS(du)), MAXVAL(ABS(du))
-!!$    PAUSE
 
   END SUBROUTINE wlt_diff_aux_DB
 
@@ -3259,7 +3260,6 @@ CONTAINS
 #endif
     
   END SUBROUTINE make_lists_for_communications
-
 
 
 

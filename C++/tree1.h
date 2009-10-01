@@ -232,7 +232,7 @@ class Tree
   P_SIZE test_by_coordinates_1 (const int[]);
   Value* test_by_coordinates_nonzero (const int* const);
   
-  inline Node* get_root () { return root; }
+  inline Node* get_root () const { return root; }
   inline int get_proc () const { return proc; }
   
   void reshuffle (Node*);
@@ -262,7 +262,7 @@ class Type_level
   vector <Node*> tlp_end;                       // current last element of the list
   vector <int> tlp_number_of_elements;          // number of elements in the list
   
-  Type_level (const Global_variables* glob)     // initialize the above vectors
+  Type_level (const Global_variables* const glob)
     : g(glob), pow3(1) {
     for (int dim=0; dim<g->DIM_NUM; ++dim)
       pow3 *= 3;
@@ -292,7 +292,7 @@ class Type_level
 #endif
       return face_type + type*pow3 + (level-1) * pow4 + proc*pow5;
     }
-  inline int get_pow3 () {return pow3;}
+  inline int get_pow3 () const {return pow3;}
   inline int get_pow5 () const {return pow5;}
   inline void decr_tlp_number_of_elements(int i) { tlp_number_of_elements[i] --; }
   inline void incr_tlp_number_of_elements(int i) { tlp_number_of_elements[i] ++; }
@@ -323,8 +323,9 @@ class Forest
 
   // parallel related functions --------------
   inline int get_proc () const { return par_rank; }
-  void count_tree_nodes (const int*const, const int, int*, int*, Value*);
+  void count_tree_nodes (const int*const, const int, int*, int*, Value*, const int);
   int get_proc_by_coordinates (const int[], const int) const;
+  void update_proc_info (const int*const);
   inline bool get_processor_of_the_node (const Node* const n) const
     {
       // return the node's processor based on its tlp index,
@@ -383,12 +384,34 @@ class Forest
   void get_function_by_jmax_coordinates
     (const int* const x, const int*const i_low, const int*const i_high, Value* f_out);
 
+  int calc_face_type_index (const int coord []) {
+    //    non-periodic:      periodic for X:
+    //
+    //    Y   6  7  8          7 7 .
+    //    |   3  4  5          4 4 .
+    //    |   0  1  2          1 1 .
+    //    |
+    //    +------X
+    int i,
+      factor = 1,
+      new_index = 0;
+    for (i=0; i < DIM_NUM; ++i) {
+      new_index += PERIODIC[i] * factor + (1-PERIODIC[i]) * factor *
+	( MIN(1,coord[i]) + coord[i]/FINEST_MESH[i] );
+      factor += factor<<1;
+    }
+
+    return new_index;  // from [0 .. 3^dim-1]
+  }
+  
+
+  int set_nwlt_per_tree (int*, const int);
   void reshuffle ();
   void test_tlp (Type_level*);
   void clean_the_forest ();
   void delete_the_forest (int proc_to_exempt=-1);
 
-  void print_info (bool verb=0, int print_tree_number=0);
+  void print_info (bool verb=0, int print_tree_number=-1);
 
   int find_node_tree_level (int*);  // 0 .. J_MAX-J_TREE
   void make_amr ();
@@ -410,14 +433,21 @@ class Forest
 			     const std::vector< float >&, const std::vector< std::vector<float> >&,
 			     int&, Value*);
   void set_type_level (Node*, const int&);
+  // change tlp_index according to the new owner processor of the node
+  inline void update_type_level (Node* node, const int& old_proc, const int& new_proc) {
+    node->tlp_index += f_sig.get_pow5()*(new_proc-old_proc);
+  }
   
 
 #ifdef EBUG
  private:
   void print_box (Node**);
  public:
-  int test_amr_box
-    (Node**, const int, const std::vector< float >&, const std::vector< std::vector<float> >&, const bool verb=0);
+  int test_amr_box (Node**,
+		    const int,
+		    const std::vector< float >&,
+		    const std::vector< std::vector<float> >&,
+		    const bool verb=0);
 #endif
 };
 

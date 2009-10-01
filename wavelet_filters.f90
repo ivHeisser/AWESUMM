@@ -33,8 +33,8 @@ MODULE wavelet_filters_mod
        total_arr_len                                     ! TOTAL ALLOCATED LENGTH
   INTEGER, PRIVATE, ALLOCATABLE ::   beg_index(:),     & ! GLOBAL START INDEX OF THAT LEVEL
        lnwlt(:),                                       & ! counter of nwlt for that level
-       fil_len(:),                                     & ! counter of filled nodes
-       fnz_len(:)                                        ! counter of filled by nonzero nodes only
+       fil_len(:),                                     & ! filled nodes (cumulative)
+       fnz_len(:)                                        ! filled by nonzero nodes for that level
 
   TYPE group_of_nodes_of_one_level_ptr
      TYPE(group_of_nodes_of_one_level), POINTER :: tptr
@@ -45,6 +45,11 @@ MODULE wavelet_filters_mod
   LOGICAL, PRIVATE, PARAMETER :: OPTIMIZE_NO = .FALSE., OPTIMIZE_YES = .TRUE.     ! flags
   LOGICAL, PRIVATE, PARAMETER :: V1 = .FALSE., V2 = .FALSE., V3 = .FALSE.
 !!$  LOGICAL, PARAMETER :: V1 = .TRUE., V2 = .TRUE., V3 = .TRUE.
+  
+  ! --- define for additional interpolation related output ---
+#define INTERP_DEBUG
+  ! --- define for additional interpolation related output ---
+  
   
   PRIVATE :: tree_set_iwlt,    & ! set tree()%arr()%iwlt
        tree_get_iwlt,          & ! get tree()%arr()%iwlt
@@ -68,36 +73,51 @@ CONTAINS
     ! round num to some reasonable number for arr(:) allocation
     INTEGER, INTENT(IN) :: num
     INTEGER :: tree_round_to_allocate
+    INTEGER, PARAMETER :: BLK = 32
     
-!!$    tree_round_to_allocate = 64                  ! number of nodes to allocate
-!!$    DO WHILE( tree_round_to_allocate.LT.num )
-!!$       tree_round_to_allocate = tree_round_to_allocate * 2
-!!$    END DO
-!!$    tree_round_to_allocate = tree_round_to_allocate * 2
-
-    tree_round_to_allocate = (num/32)*32 + 32
-
+    tree_round_to_allocate = (num/BLK)*BLK + BLK
+    
   END FUNCTION tree_round_to_allocate
   !----------------------------------------------
-  SUBROUTINE tree_locate_node( tree_, lindex, cl )
-    ! get exact node location inside the tree as tree_%arr(lindex)
+  SUBROUTINE tree_locate_node( tree_, index_in, cl, index_out )
+    ! get exact node location inside the tree as tree_%arr(index)
+    ! returns: tree_ and index_out
     TYPE(group_of_nodes_of_one_level), POINTER :: tree_
-    INTEGER, INTENT(INOUT) :: lindex   ! index from level beginning
-    INTEGER, INTENT(IN) :: cl          ! level of the node
-    INTEGER :: li_tmp, requested
+    INTEGER, INTENT(IN) :: index_in      ! index from the main tree beginning
+    INTEGER, INTENT(IN) :: cl            ! level of the node
+    INTEGER, INTENT(OUT) :: index_out    ! output real index in %arr(:)
+    INTEGER :: requested
+    REAL :: bulge_fraction
     
-    li_tmp = lindex
-    DO WHILE( lindex.GT.tree_%arr_len )         ! if index exceed arr(:) size
-       lindex = lindex - &                          ! lindex is from tree beginning
-            tree_%arr_len
+    
+    ! at that tree that level starts
+    tree_ => info_lev(cl)%tptr
+    
+    
+    ! transfer index_in (from the main tree beginning)
+    !    into index_out (from cl level's tree beginning)
+    index_out = index_in - tree_%prev_len
+    
+    
+    DO WHILE( index_out.GT.tree_%arr_len )         ! if index exceed arr(:) size
+       index_out = index_out - tree_%arr_len
+       
        IF (.NOT.ASSOCIATED(tree_%tptr)) THEN
           ! need to allocate extension
           ! so far, out of lnwlt nodes fnz_len occupied fil_len space
           ! thus we estimate the space required for the rest of the nodes:
-          requested = ((1+lnwlt(cl)-fnz_len(cl))*fil_len(cl))/fnz_len(cl)
-          WRITE (*,'(" fil_len(j)=",I8,", fnz_len(j)=",I8,", lnwlt(j)=",I8,", requested",I8)') &
-               fil_len(cl), fnz_len(cl), lnwlt(cl), requested
+          bulge_fraction = ( fil_len(cl)-fil_len(cl-1) )/REAL( fnz_len(cl) )
+          requested = AINT( (1+lnwlt(cl)-fnz_len(cl))*bulge_fraction) + 1
           
+#ifdef INTERP_DEBUG
+          PRINT *, '    tree_locate_node() for level ', cl
+          PRINT *, '    fil_len = ', fil_len
+          PRINT *, '    fnz_len = ', fnz_len
+          PRINT *, '    lnwlt   = ', lnwlt
+          PRINT *, '    bulge_fraction =', bulge_fraction
+          PRINT *, '    requested = ', requested
+#endif
+
           IF (requested.LT.tree_%arr_len/4) &              ! bias requested to 25% of previous tree
                requested = (requested+tree_%arr_len/4)/2   ! ...
           CALL tree_allocate_extension( tree_, &
@@ -112,54 +132,54 @@ CONTAINS
   !----------------------------------------------
   FUNCTION tree_get_iwlt( level, index )
     ! get tree(level)%arr(index)%iwlt
+    ! (index starts from the main tree beginning)
     INTEGER, INTENT(IN) :: level, index
-    INTEGER :: tree_get_iwlt
+    INTEGER :: tree_get_iwlt, ind
     TYPE(group_of_nodes_of_one_level), POINTER :: tree_
-    INTEGER :: lindex
     
-    tree_ => info_lev(level)%tptr                    ! at that tree that level starts
-    !local_index = index + beg_index(level) - 1               ! index - from the beginning of the level
-    lindex = index-1+beg_index(level) - tree_%prev_len        ! lindex - from tree beginning
-    CALL tree_locate_node( tree_, lindex, level )             ! find actual location of the node
-    tree_get_iwlt =  tree_%arr(lindex)%iwlt
-
+    CALL tree_locate_node( tree_, index, level, ind )
+    tree_get_iwlt =  tree_%arr( ind )%iwlt
+    
   END FUNCTION tree_get_iwlt
   !----------------------------------------------
   FUNCTION tree_get_ptr( level, index )
     ! get tree(level)%arr(index)%ptr
-    ! %ptr is local, i.e starts from the beginning of level
+    ! (index starts from the main tree beginning)
     INTEGER, INTENT(IN) :: level, index
-    INTEGER :: tree_get_ptr
+    INTEGER :: tree_get_ptr, ind
     TYPE(group_of_nodes_of_one_level), POINTER :: tree_
-    INTEGER :: lindex
     
-    tree_ => info_lev(level)%tptr                    ! at that tree that level starts
-    !local_index = index + beg_index(level) - 1               ! index - from the beginning of the level
-    lindex = index-1+beg_index(level) - tree_%prev_len        ! lindex - from tree beginning
-    CALL tree_locate_node( tree_, lindex, level )             ! find actual location of the node
-    tree_get_ptr = tree_%arr(lindex)%ptr
+    CALL tree_locate_node( tree_, index, level, ind )
+    tree_get_ptr = tree_%arr( ind )%ptr
 
   END FUNCTION tree_get_ptr
   !----------------------------------------------
   SUBROUTINE tree_stat( j1, j2 )
     ! tree statistics
     INTEGER, INTENT(IN) :: j1, j2 ! j_mn, j_lev
-    INTEGER :: j, tree_size, count_nonzero(j1:j2,1:2), i, local_index
+    INTEGER :: j, tree_size, count_nonzero(j1:j2,1:2), &
+         i, local_index, fil_len_loc(j1-1:j2)
     TYPE(group_of_nodes_of_one_level), POINTER :: tree_
     
     count_nonzero(j1:j2,1:2) = 0
-    WRITE (*,'("TREE STATISTICS: ",I2,":",I2)') j1, j2
-    WRITE (*,'("level: allocated:    filled:   nonzero:      nwlt:")')   ! statistics by level
+    fil_len_loc(j1-1) = 0
+    fil_len_loc(j1:j2) = fil_len(j1:j2)
+    WRITE (*,'(" ")')
+    WRITE (*,'(" TREE STATISTICS: ",I2,":",I2,A)') j1, j2, '--------------------------->'
+    WRITE (*,'(" level: allocated:    filled:   nonzero:      nwlt:")')   ! statistics by level
     DO j=j1,j2
        IF ( lnwlt(j).GT.0 ) &
             WRITE (*,'(I6,1X,4(3X,I8))') j, &
-            info_lev(j)%tptr%arr_len, fil_len(j), fnz_len(j), lnwlt(j)
+            info_lev(j)%tptr%arr_len, fil_len_loc(j)-fil_len_loc(j-1), fnz_len(j), lnwlt(j)
        ! count nonzero nodes of that level directly
        IF (V3) WRITE (*, ADVANCE='NO', FMT='(A)') '(iwlt, ptr)='
        tree_ => info_lev(j)%tptr
-       DO i = 1, beg_index(j+1)-beg_index(j)                ! i - from level beginning
-          local_index = i-1+beg_index(j)-tree_%prev_len     ! local_index - from tree beginning
-          CALL tree_locate_node( tree_, local_index, j )
+!!$       DO i = 1, beg_index(j+1)-beg_index(j)                ! i - from level beginning
+!!$          local_index = i-1+beg_index(j)-tree_%prev_len     ! local_index - from tree beginning
+!!$          CALL tree_locate_node( tree_, local_index, j )
+       DO i = beg_index(j), beg_index(j+1)-1                   ! i - index from tree beginning
+          CALL tree_locate_node( tree_, i, j, local_index )    ! local_index - actual in %arr(:)
+
           IF (tree_%arr(local_index)%iwlt.GT.0) count_nonzero(j,1) = count_nonzero(j,1) + 1
           IF (tree_%arr(local_index)%ptr.GT.0) count_nonzero(j,2) = count_nonzero(j,2) + 1
           IF (V3) &
@@ -168,66 +188,64 @@ CONTAINS
        END DO
        WRITE (*, ADVANCE='YES', FMT='(" ")')
     END DO
-    WRITE (*,'("total ",4(3X,I8))') &
-         total_arr_len, SUM(fil_len(j1:j2)), SUM(fnz_len(j1:j2)), SUM(lnwlt(j1:j2))
+    WRITE (*,'(" total ",4(3X,I8))') &
+         total_arr_len, MAXVAL(fil_len(j1:j2)), SUM(fnz_len(j1:j2)), SUM(lnwlt(j1:j2))
     tree_ => tree  ! current tree
     tree_size = 0  ! total tree size
     j = 1          ! current tree number
-    WRITE (*,'("tree:    arr_len:  prev_len:")')                                    ! statistics by tree
+    WRITE (*,'(" tree:    arr_len:  prev_len:")')                                    ! statistics by tree
     DO WHILE( ASSOCIATED(tree_) )
        WRITE (*,'(I5,4X,I8,3X,I8)') j, tree_%arr_len, tree_%prev_len
        tree_size = tree_size + tree_%arr_len
        j = j + 1
        tree_ => tree_%tptr
     END DO
-    WRITE (*,'("total:   ",I8,", total_arr_len=",I8)') tree_size, total_arr_len
-    WRITE (*,'("beg_index=",'//CHAR(ICHAR('0')+j2-j1+2)//'(I6,X))') beg_index(j1:j2+1)
-    WRITE (*,'("nonzero iwlt =",'//CHAR(ICHAR('0')+j2-j1+2)//'(I6,X))') count_nonzero(j1:j2,1)
-    WRITE (*,'("nonzero ptr  =",'//CHAR(ICHAR('0')+j2-j1+2)//'(I6,X))') count_nonzero(j1:j2,2)
+    WRITE (*,'(" total:   ",I8,", total_arr_len=",I8)') tree_size, total_arr_len
+    WRITE (*,'(" tot/nwlt = ", I3," %,  tot/filled = ",I3," %")') &
+         (total_arr_len*100)/Nwlt_lev(j2,1), (total_arr_len*100)/fil_len(j2)
+    WRITE (*,'(" beg_index=",'//CHAR(ICHAR('0')+j2-j1+2)//'(I6,X))') beg_index(j1:j2+1)
+    WRITE (*,'(" nonzero iwlt =",'//CHAR(ICHAR('0')+j2-j1+2)//'(I6,X))') count_nonzero(j1:j2,1)
+    WRITE (*,'(" nonzero ptr  =",'//CHAR(ICHAR('0')+j2-j1+2)//'(I6,X))') count_nonzero(j1:j2,2)
     WRITE (*,'(" ")')
 
   END SUBROUTINE tree_stat
   !----------------------------------------------
   SUBROUTINE tree_set_iwlt ( level, index, iwlt )
     ! set tree(level)%arr(index)%iwlt
+    ! (index starts from the main tree beginning)
     INTEGER, INTENT(IN) :: level, index, iwlt
     TYPE(group_of_nodes_of_one_level), POINTER :: tree_
-    INTEGER :: lindex
+    INTEGER :: ind
     
-    tree_ => info_lev(level)%tptr                      ! at that tree that level starts
-    !local_index = index + beg_index(level) - 1        ! index - from the beginning of the level
-    lindex = index-1+beg_index(level) - tree_%prev_len ! lindex - from tree beginning
-    CALL tree_locate_node( tree_, lindex, level )      ! find actual location of the node
-
-    IF (tree_%arr(lindex)%iwlt.NE.0) THEN              ! DEBUG
-       WRITE (*, '("level=",I2,", index,lindex=",I4,1X,I4,", new_iwlt,old_iwlt=",I4,1X,I4)') &
-            level,index,lindex,iwlt,tree_%arr(lindex)%iwlt
+    CALL tree_locate_node( tree_, index, level, ind )
+    
+    IF (tree_%arr(ind)%iwlt.NE.0) THEN               ! DEBUG
+       WRITE (*, '("level=",I2,", index,ind=",I4,1X,I4,", new_iwlt,old_iwlt=",I4,1X,I4)') &
+            level,index,ind,iwlt,tree_%arr(ind)%iwlt
        STOP 'iwlt has been set already!'
     END IF
     
-    tree_%arr(lindex)%iwlt = iwlt
+    tree_%arr( ind )%iwlt = iwlt
     
   END SUBROUTINE tree_set_iwlt
   !----------------------------------------------
   SUBROUTINE tree_set_ptr ( level, index, ptr )
     ! set tree(level)%arr(index)%ptr
+    ! (index starts from the main tree beginning)
     INTEGER, INTENT(IN) :: level, index, ptr
     TYPE(group_of_nodes_of_one_level), POINTER :: tree_
-    INTEGER :: lindex
+    INTEGER :: ind
     
-    tree_ => info_lev(level)%tptr                      ! at that tree that level starts
-    !local_index = index + beg_index(level) - 1        ! index - from the beginning of the level
-    lindex = index-1+beg_index(level) - tree_%prev_len ! lindex - from tree beginning
-    CALL tree_locate_node( tree_, lindex, level )      ! find actual location of the node
-
-    IF (tree_%arr(lindex)%ptr.NE.0) THEN               ! DEBUG
-       WRITE (*, '("level=",I2,", index,lindex=",I4,1X,I4,", new_ptr, old_ptr =",I4,1X,I4)') &
-            level,index,lindex,ptr,tree_%arr(lindex)%ptr
+    CALL tree_locate_node( tree_, index, level, ind )
+    
+    IF (tree_%arr(ind)%ptr.NE.0) THEN                ! DEBUG
+       WRITE (*, '("level=",I2,", index,ind=",I4,1X,I4,", new_ptr, old_ptr =",I4,1X,I4)') &
+            level,index,ind,ptr,tree_%arr(ind)%ptr
        STOP 'ptr has been set already!'
     END IF
     
-    tree_%arr(lindex)%ptr = ptr
-
+    tree_%arr( ind )%ptr = ptr
+    
   END SUBROUTINE tree_set_ptr
   !----------------------------------------------
   SUBROUTINE tree_allocate_extension( tree_, nwlt_2 )
@@ -237,17 +255,24 @@ CONTAINS
     INTEGER, INTENT(IN) :: nwlt_2
     TYPE(tree_node) :: zero_node
     
-    ALLOCATE( tree_%tptr )
-    ALLOCATE( tree_%tptr%arr(nwlt_2) )
     zero_node%iwlt = 0
     zero_node%ptr = 0
+
+#ifdef INTERP_DEBUG
+    PRINT *, '++ tree_allocate_extension of ', nwlt_2
+#endif
+    
+    ALLOCATE( tree_%tptr )
+    ALLOCATE( tree_%tptr%arr(nwlt_2) )
     tree_%tptr%arr(:) = zero_node                        ! clean the allocated array
     tree_%tptr%arr_len = nwlt_2                          ! and set internal
     tree_%tptr%prev_len = tree_%arr_len + tree_%prev_len ! tree parameters
     NULLIFY( tree_%tptr%tptr )                           ! ...
     total_arr_len = total_arr_len + nwlt_2               ! set global allocation length
-    PRINT *, 'allocated tree extension of length', tree_%tptr%arr_len
-    !PAUSE
+
+#ifdef INTERP_DEBUG
+    PRINT *, '++ allocated extension of ', tree_%tptr%arr_len, ', total_arr_len =', total_arr_len
+#endif
 
   END SUBROUTINE tree_allocate_extension
   !----------------------------------------------
@@ -258,11 +283,18 @@ CONTAINS
     LOGICAL, INTENT(IN) :: opt_flag     ! .TRUE. for j .NE. j_mn
     TYPE(group_of_nodes_of_one_level), POINTER :: tree_
     INTEGER :: old_total_arr_len, requested
+    REAL :: bulge_fraction
     
     IF ( opt_flag ) THEN
        ! for any level .NE. j_mn
-       PRINT *, 'allocating level',j,'num=',num,'total_arr_len=',total_arr_len, &
-            'beg_index(j)=',beg_index(j), 'beg_index(j-1)=',beg_index(j-1)
+       
+#ifdef INTERP_DEBUG
+       PRINT *, ' tree_allocate_level(): allocating level',j,', num=',num
+       PRINT *, ' total_arr_len=',total_arr_len
+       PRINT *, ' beg_index=',beg_index
+       PRINT *, ' Nwlt_lev(:,1)=', Nwlt_lev(:,1)
+#endif
+       
        ! already allocated Nwlt_lev(j-1,1) for levels 1:j-1
        ! and these nodes are occupying beg_index(j)-1 space,
        ! empty space is total_arr_len-beg_index(j)+1,
@@ -270,14 +302,24 @@ CONTAINS
        ! (beg_index(j)-1)/Nwlt_lev(j-1,1) * num
        
        IF ( ASSOCIATED(info_lev(j)%tptr) ) THEN
-          PRINT *, 'already allocated, exiting'
+#ifdef INTERP_DEBUG
+          PRINT *, ' info_lev(j)%tptr already associated, exiting tree_allocate_level()'
+#endif
           RETURN        ! do nothing if already allocated
        END IF
+       
        info_lev(j)%tptr => info_lev(j-1)%tptr
-       IF ( (beg_index(j)-1)*num/Nwlt_lev(j-1,1) .LE. total_arr_len-beg_index(j)+1 ) THEN
-          PRINT *, 'it is enough space, exiting'
+       bulge_fraction = (beg_index(j)-1)/REAL( Nwlt_lev(j-1,1) )
+       !bulge_fraction = num/REAL( Nwlt_lev(j-1,1) )
+       
+       IF ( AINT(num*bulge_fraction) .LE. total_arr_len-beg_index(j) ) THEN
+#ifdef INTERP_DEBUG
+          PRINT *, ' bulge_fraction=', bulge_fraction
+          PRINT *, ' it is enough space, exiting tree_allocate_level()'
+#endif
           RETURN !  or if it is enough space
        END IF
+
        ! find in which tree level j starts
        tree_ => info_lev(j-1)%tptr                      ! tree of the previous level
        DO WHILE( ASSOCIATED(tree_%tptr) )               ! find the last tree which has
@@ -286,10 +328,27 @@ CONTAINS
        ! allocate extension
        old_total_arr_len = total_arr_len
 
-       requested = (beg_index(j)-1)*num/Nwlt_lev(j-1,1) +beg_index(j)-total_arr_len
-       IF (requested.LT.tree_%arr_len/4) &              ! bias requested to 25% of previous tree
-            requested = (requested+tree_%arr_len/4)/2   ! ...
-       WRITE (*,'("requested",I8)') requested           ! .GT. 0
+       requested = AINT(num*bulge_fraction) + 1 +beg_index(j)-total_arr_len
+
+#ifdef INTERP_DEBUG
+       WRITE (*,'(" original requested:",I8)') requested   ! .GT. 0
+       PRINT *, ' beg_index =', beg_index
+       PRINT *, ' Nwlt_lev(:,1)=',Nwlt_lev(:,1)
+       PRINT *, ' j=',j
+       PRINT *, ' bulge_fraction=', bulge_fraction
+       PRINT *, ' total_arr_len = ', total_arr_len
+       IF (requested.LT.0) STOP 'interpolation error 334'
+#endif
+       
+       
+       IF (requested.LT.tree_%arr_len/4) THEN                 ! bias requested to 25% of previous tree
+          requested = (requested+tree_%arr_len/4)/2           ! ...
+#ifdef INTERP_DEBUG
+          WRITE (*,'(" biased requested  :",I8)') requested   ! .GT. 0
+#endif
+       END IF
+       
+       
        CALL tree_allocate_extension( tree_, tree_round_to_allocate(requested) )
        
        ! set info_lev(j)
@@ -348,38 +407,51 @@ CONTAINS
   SUBROUTINE tree_allocate( j1, j2, nwlt )
     ! initial tree allocation
     INTEGER, INTENT(IN) :: j1, j2, &   ! j_mn, j_lev
-         nwlt                          ! total number of wavelets
+         nwlt                          ! total number of wavelets at level j2 and below
     INTEGER :: nwlt_2, &   ! allocated space
          i                 ! counter
     TYPE(tree_node) :: zero_node
     
+    zero_node%iwlt = 0                      ! initialize zero tree node
+    zero_node%ptr = 0                       ! ...
+    
+    ! compute appropriate space to allocate
     nwlt_2 = tree_round_to_allocate( nwlt )
     
-    ALLOCATE( lnwlt(j1:j2), fil_len(j1:j2), fnz_len(j1:j2), &
-         beg_index(j1:j2+1), tree%arr(nwlt_2) )
+    NULLIFY( tree%arr )                     ! reset node array
+    NULLIFY( tree%tptr )                    ! reset tree extension pointer
+    tree%arr_len = nwlt_2                   ! set allocated length of arr(:)
+    tree%prev_len = 0                       ! set previously allocated space
+    ALLOCATE( lnwlt(j1:j2),  &
+         fil_len(j1:j2),     &
+         fnz_len(j1:j2),     &
+         beg_index(j1:j2+1), &
+         tree%arr(nwlt_2) )
     
-    tree%arr_len = nwlt_2     ! allocated length of arr(:)
-    tree%prev_len = 0         ! previously allocated space
-    NULLIFY( tree%tptr )      ! reset tree extension pointer
-    zero_node%iwlt = 0
-    zero_node%ptr = 0
-    tree%arr(:) = zero_node   ! clean the allocated array
-
+    ! clean the allocated array
+    tree%arr(:) = zero_node
+    
+    ! set counters
     lnwlt(j1:j2) = 0          ! nwlt for that level
     fil_len(j1:j2) = 0        ! filled by all the nodes
     fnz_len(j1:j2) = 0        ! filled by nonzero nodes only
+    beg_index(j1:j2+1) = 0
 
-    j_min = j1                    ! set globals
+    ! set globals
+    j_min = j1
     j_max = j2
     total_arr_len = tree%arr_len  ! total allocated space
     
-    ALLOCATE( info_lev(j1:j2), info_len(j1:j2) ) ! set tree info
+    ! set tree info
+    ALLOCATE( info_lev(j1:j2), info_len(j1:j2) )
     DO i=j1,j2
        NULLIFY( info_lev(i)%tptr )
        info_len(i) = 0
     END DO
+
+#ifdef INTERP_DEBUG
     PRINT *, 'allocated main tree of length', tree%arr_len
-    !PAUSE
+#endif
 
   END SUBROUTINE tree_allocate
   !----------------------------------------------
@@ -390,16 +462,27 @@ CONTAINS
     nexttree => tree%tptr                    ! set next pointer
     DEALLOCATE( lnwlt, beg_index, &          ! deallocate main tree
          fil_len, fnz_len, tree%arr )        ! ...
+    
+#ifdef INTERP_DEBUG
     PRINT *, 'deallocated: main tree of length',tree%arr_len
-    tree%arr_len = 0                         ! ...
+#endif
+    
+    tree%arr_len = 0
+    
     
     DO WHILE( ASSOCIATED(nexttree) )         ! deallocate tree extensions
        DEALLOCATE( nexttree%arr )
+       
+#ifdef INTERP_DEBUG
        PRINT *, 'deallocated: tree extension of length',nexttree%arr_len
+#endif
+       
        nexttree_ => nexttree%tptr
        DEALLOCATE( nexttree )
        nexttree => nexttree_
     END DO
+    
+    
     total_arr_len = 0                        ! reset globals
     j_min = 0
     j_max = 0
@@ -410,7 +493,7 @@ CONTAINS
   
   !-------------------------------------------------------------------------------------------
   SUBROUTINE interpolate ( u, du, nwlt, n_var, &
-       x_size, x, interpolation_order, var_size, var, res )
+       x_size, x, interpolation_order, var_size, var, res, VERB )
     ! Database independent interpolation into array of points x(1:dim,1:x_size),
     ! where dim is the dimension and x_size is the number of points.
     ! Order of interpolation is to be provided (0-nearliest, 1-linear, etc).
@@ -424,14 +507,19 @@ CONTAINS
     !   3 - 3rd order in each direction
     !
     USE wlt_trns_vars    ! indx_DB
-    INTEGER, INTENT (IN) :: nwlt, n_var, x_size, var_size   ! sizes
-    INTEGER, INTENT (IN) :: interpolation_order             ! order: 0, 1, 3
-    REAL(pr), INTENT(IN) :: u(1:nwlt, 1:n_var)              ! function
-    REAL(pr), INTENT(IN) :: du(1:n_var,1:nwlt,1:dim)        ! derivatives
+    REAL(pr), INTENT(IN) :: u(1:nwlt, 1:n_var)              ! function, U
+    REAL(pr), INTENT(IN) :: du(1:n_var,1:nwlt,1:dim)        ! derivatives, dU
+    INTEGER, INTENT (IN) :: nwlt, &                         !   nwlt, size of U and dU
+         n_var, &                                           !   n_var, size of U and dU
+         x_size                                             ! number of point to interpolate into
     REAL(pr), INTENT (IN) :: x(1:dim,1:x_size)              ! points to interpolate into
+    INTEGER, INTENT (IN) :: interpolation_order             ! interpolation order: 0, 1, 3
+    INTEGER, INTENT (IN) :: var_size                        ! number of variables to interpolate for
     INTEGER, INTENT (IN) :: var(1:var_size)                 ! variables to interpolate for
-    REAL(pr), INTENT (OUT) :: res(1:var_size,1:x_size)      ! interpolation result
+    REAL(pr), INTENT (OUT) :: res(1:var_size,1:x_size)      ! the result of interpolation
+    LOGICAL, INTENT(IN), OPTIONAL :: VERB                   ! print tree statistics
 
+    LOGICAL :: do_verb                                      ! print tree statistics
     INTEGER :: box(2**dim), box_coord(2**dim), box_j(2**dim), &       ! bounding box
          box_tmp(2**dim), box_coord_tmp(2**dim), box_j_tmp(2**dim), & !
          point_number, &
@@ -475,6 +563,9 @@ CONTAINS
     !===================================================
     ! set constants
     !===================================================
+    do_verb = .TRUE.
+    IF (PRESENT(VERB)) do_verb = VERB
+
     QUAD = 2**dim
     ONE = 1
     i_p(0) = 1                           ! i_p <--> nxyz <--> j_lev
@@ -495,12 +586,15 @@ CONTAINS
        face_type(ftc) = ftc              ! in a way that internal
     END DO                               ! points come first
     face_type(0) = (3**dim-1)/2          ! ...
-    face_type((3**dim-1)/2) = 0           ! ...
+    face_type((3**dim-1)/2) = 0          ! ...
 
     !===================================================
     ! set tree
     !===================================================
-    CALL tree_allocate( j_mn, j_lev, Nwlt_lev(j_lev,1) )  ! initial tree allocation
+    
+    ! initial tree allocation
+    ! ( Nwlt_lev(j_lev,1) is the number of internal and external points at level j_lev and below )
+    CALL tree_allocate( j_mn, j_lev, Nwlt_lev(j_lev,1) )
     
     ! build AMR tree from indx_DB
     ! allocate space for j_mn (regular nonperiodic grid)
@@ -530,8 +624,12 @@ CONTAINS
           END DO
        END DO
     END DO
-
+    
+    
+#ifdef INTERP_DEBUG
     CALL tree_stat( j_mn, j_mn ) ! compute tree statistics
+#endif
+    
     
     ! build the rest of the tree
     DO j=j_mn+1, j_lev
@@ -548,7 +646,7 @@ CONTAINS
        CALL tree_allocate_level( j, lnwlt(j), OPTIMIZE_YES )      ! allocate space for the next level
        
        ! fill tree at j level
-       fil_len(j) = 0                                 ! running index of the node group to be written is (fil_len+1)
+       fil_len(j) = fil_len(j-1)                      ! running index of the node group to be written is (fil_len+1)
        DO ftc = 0, 3**dim - 1                         ! treat internal points first
           DO wlt_type = 1,2**dim-1
              DO j_df = j, j_lev
@@ -638,12 +736,20 @@ CONTAINS
              END DO
           END DO
        END DO
-       beg_index(j+1) = beg_index(j) + fil_len(j) ! set beg_index for the next level
+       ! set beg_index for the next level
+       ! (fil_len is cumulative)
+       beg_index(j+1) = beg_index(j) + fil_len(j) - fil_len(j-1)
        
-       WRITE (*,'(" level",I3,", added space for nodes:",I8)') j, fil_len(j)
-       CALL tree_stat( j_mn, j ) ! compute tree statistics
+#ifdef INTERP_DEBUG
+       CALL tree_stat( j_mn, j ) ! compute tree statistics for each level
+#endif
     END DO
-
+    
+    
+    ! compute tree statistics for the final tree
+    IF (do_verb) CALL tree_stat( j_mn, j_lev )
+    
+    
     ! for a periodic case add nonperiodic nodes at j_mn
     IF (ANY(prd(1:dim).EQ.1)) CALL tree_add_nonperiodic_j_mn( i_pjm )
     
@@ -887,7 +993,7 @@ CONTAINS
        IF(mdl_filt_type_test == MDL_FILT_LPlocal) THEN
           CALL local_lowpass_filt( u_in(:,1:ne_local), j_lev, nwlt, ne_local, 1, ne_local, &
                lowpassfilt_support_TEST, lowpass_filt_type_TEST, tensorial_filt )
-          PRINT *, 'mdl_filt_by_type=local_lowpass'
+          IF (verb_level.GT.0) PRINT *, 'mdl_filt_by_type=local_lowpass'
        ELSE
           CALL wlt_filt_wmask( u_in(:,1:ne_local),ne_local,u_g_mdl_testfilt_mask)
        END IF
@@ -903,10 +1009,12 @@ CONTAINS
     REAL (PR), DIMENSION (1:nwlt)      ,INTENT (IN) :: mask
 
     INTEGER i
-
-    PRINT *,'wlt_filt_wmask(), nwlt = ',  nwlt
-    PRINT *,'wlt_filt_wmask(), ie = ',  ie
-    PRINT *,'wlt_filt_wmask(), sum(mask) = ',  sum(mask)
+    
+    IF (verb_level.GT.0) THEN
+       PRINT *,'wlt_filt_wmask(), nwlt = ',  nwlt
+       PRINT *,'wlt_filt_wmask(), ie = ',  ie
+       PRINT *,'wlt_filt_wmask(), sum(mask) = ',  sum(mask)
+    END IF
 
     CALL c_wlt_trns (u, ie, 1, ie, HIGH_ORDER, WLT_TRNS_FWD)
 
@@ -951,7 +1059,7 @@ CONTAINS
     INTEGER ,SAVE :: nwlt_saved = -1 ! set to -1 so masks get allocated on first call
     REAL(pr) :: tmp1, tmp2
 
-    PRINT *,' top make_mdl_filts nwlt =' , nwlt
+    IF (verb_level.GT.0) PRINT *,' top make_mdl_filts nwlt =' , nwlt
 
     !
     ! Allocate masks if necessary
@@ -986,7 +1094,7 @@ CONTAINS
     tmp2 = SUM(u_g_mdl_testfilt_mask(1:nwlt))
     CALL parallel_global_sum( REAL=tmp1 )
     CALL parallel_global_sum( REAL=tmp2 )
-    IF (par_rank.EQ.0) THEN
+    IF (par_rank.EQ.0.AND.verb_level.GT.0) THEN
        PRINT *, 'in make_mdl_filts, SUM(u_g_mdl_gridfilt_mask) = ', tmp1
        PRINT *, 'in make_mdl_filts, SUM(u_g_mdl_testfilt_mask) = ', tmp2
        PRINT *, 'nwlt, nwlt_saved',nwlt, nwlt_saved
@@ -1022,16 +1130,16 @@ CONTAINS
          type == MDL_FILT_EPSexpl .or. type == MDL_FILT_2EPSexpl) THEN
        IF( type == MDL_FILT_EPS ) THEN 
           m = eps*scl
-          PRINT *,'m = eps*scl = ', m
+          IF (verb_level.GT.0) PRINT *,'m = eps*scl = ', m
        ELSE IF( type == MDL_FILT_2EPS )  THEN 
           m = 2.0_pr * eps*scl
-          PRINT *,'m = 2 * eps*scl = ', m
+          IF (verb_level.GT.0) PRINT *,'m = 2 * eps*scl = ', m
        ELSE IF( type == MDL_FILT_EPSexpl )  THEN
           m = eps_expl*scl
-          PRINT *,'m = eps_expl*scl = ', m
+          IF (verb_level.GT.0) PRINT *,'m = eps_expl*scl = ', m
        ELSE IF( type == MDL_FILT_2EPSexpl )  THEN
           m = 2.0_pr*eps_expl*scl
-          PRINT *,'m = 2*eps_expl*scl = ', m
+          IF (verb_level.GT.0) PRINT *,'m = 2*eps_expl*scl = ', m
        END IF
        DO i = 1, nwlt
           IF( ANY(ABS(u(i,1:dim)) >= m) ) filt_mask(i) = 1.0_pr
@@ -1243,8 +1351,10 @@ CONTAINS
 
     INTEGER :: j, j_df, wlt_type, face_type, k
 
-    PRINT *,'global_lowpass_filt(), nwlt = ',  nwlt
-    PRINT *,'global_lowpass_filt(), ie = ',  ie
+    IF (verb_level.GT.0) THEN
+       PRINT *,'global_lowpass_filt(), nwlt = ',  nwlt
+       PRINT *,'global_lowpass_filt(), ie = ',  ie
+    END IF
 
     CALL c_wlt_trns (u, ie, 1, ie, HIGH_ORDER, WLT_TRNS_FWD)
 

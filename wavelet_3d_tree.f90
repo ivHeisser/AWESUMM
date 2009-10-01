@@ -388,6 +388,11 @@ CONTAINS
                i, MINVAL(u(:,i)),MAXVAL(u(:,i)) !debug 
        END DO
     END IF
+
+
+    CALL  write_DB (u, nlocal, 1, ie, j_in)
+
+
     IF( debug_c_diff_fast>=2) THEN
        PRINT *, 'in c_diff_fast before wlt_diff_DB'
        CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
@@ -399,8 +404,6 @@ CONTAINS
        PAUSE 'before wlt_diff_DB'
     END IF
     
-    
-    CALL  write_DB (u, nlocal, 1, ie, j_in)
     CALL wlt_diff_DB (u, du, d2u, j_in, nlocal, 1, ie, meth, id)
     
     
@@ -686,7 +689,7 @@ CONTAINS
     
     
     !CALL DB_update_DB    
-#define ADAPT_GRIDDEBUG
+    !#define ADAPT_GRIDDEBUG
     !CALL count_DB (MAXLIST=list_gho, FILE=6)
     
     CALL timer_start(3)
@@ -697,9 +700,7 @@ CONTAINS
     ! delete nodes marked as from other processors from link lists and db
     CALL DB_clean_other_proc_nodes
 #endif
-
     
-!#define ADAPT_GRIDDEBUG 
     
     !***********************************************************
     !* Start grid adaptation criteria
@@ -719,7 +720,7 @@ CONTAINS
     j_lev_old = j_lev
     nwlt_old = nwlt
     
-
+    
     
     ! Set ID significant bit
     ! passing through the type-level list of the DB
@@ -864,18 +865,18 @@ CONTAINS
     !* END Repartitioning the domain
     !***********************************************************
 #endif
-
+    
     
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
        WRITE (DU,'("==================== after zone_wlt, right before rc =========")')
        CALL count_DB (MAXLIST=list_gho, FILE=DU)
-       WRITE (DU,'("==============================================================")')
        WRITE (DU,'(" ")')
     END IF
 #endif
- 
+    
+    
     
     !------------- Performing a reconstruction check  ----------
     ! through all the domain, including the current processor boundary zone
@@ -922,7 +923,7 @@ CONTAINS
     CALL DB_move_zero_sig_to_gho
     
     
-
+    
     !CALL DB_PRINT_INFO
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
@@ -965,8 +966,8 @@ CONTAINS
        WRITE (DU,'(" ")')
     END IF
 #endif
-
-
+    
+    
     
     ! add ghosts (parallel version requires some preparation and cleaning)
 #ifdef MULTIPROC
@@ -1078,21 +1079,6 @@ CONTAINS
 
 !!$    CALL DB_PRINT_INFO
 #ifdef MULTIPROC
-    ! ??????????????? Question for Alexei to check ??????????????????
-	! Alexei, I think herre we need to go through complete list (sig+adj+ghost)
-	!         perfrom reconstruction check on the complete list (rather that significant, 
-    !         which was updated after was created before sincronization, so you run it again).
-	!         However, you do not check if any points on ghost list are significant.
-	!         If I understand corectly, we did the reconstruction check on each processor, 
-	!         then sinchorized all significant list between processors. So the 
-	!         the reconstruction check just below is not necessary. 
-	!          
-	!         The bug as I see it is then in the next line you go through significant list and request
-	!         all the nodes that are significant or adjacent.  The flaw is that we have to go through
-	!         ghost list and request all the nodes that are significant or adjacent.
-	!         Please check if I am correct.  If I am that is a major flaw, which hopefully is the last one.
-	! Oleg (Dec. 16, 2008    
-	! 
     ! add nodes which are required for the transform inside the current processor
     ! (some of these nodes may belong to other processors)
     DO trnsf_type =0, 0
@@ -1192,7 +1178,6 @@ CONTAINS
                    DO WHILE (is_ok(c_pointer))
 #ifdef TREE_NODE_POINTER_STYLE_C
                       CALL DB_get_id_by_pointer (c_pointer,id)
-                      id1=IBSET(id,pos_old)
                       id1=IBSET(id,pos_old)
                       CALL DB_set_id_by_pointer (c_pointer,id1)
                       CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
@@ -1365,20 +1350,6 @@ CONTAINS
        IF (is_second_call) ireg = 1
     END IF
     
-
-    !+
-!!$    !REMOVE+++++++++++++++
-!!$    DO trnsf_type =0,n_trnsf_type
-!!$       DO wlt_fmly = 0, n_wlt_fmly
-!!$          CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)!, par_rank, par_rank)
-!!$       END DO
-!!$    END DO
-!!$#ifdef MULTIPROC
-!!$    CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
-!!$#endif
-!!$    CALL DB_move_zero_sig_to_gho
-!!$    !REMOVE+++++++++++++++
-
     
     ! 1) add nwlt nodes, with U values, to the database from indx_DB, allocate x(nwlt) (ireg=-1)
     !    or set initial regular grid (ireg=0), or do nothing (ireg=1)
@@ -1416,8 +1387,8 @@ CONTAINS
 #endif
     
     
-    ! rewrite/create indx_DB from the nodes of sig list of the database
-    ! (take inverse mapping, etc, from the database)
+    ! rewrite/create indx_DB from the nodes of sig list of the current processor
+    ! of the database (take inverse mapping, etc, from the database)
     CALL indices_DB (par_rank, par_rank)
 
     
@@ -1439,9 +1410,6 @@ CONTAINS
     !   init_DB() in user_initial_conditions(), before adapt_grid().
     !   Value synchronization will be done directly in c_diff_fast()
     !   after the value of u is known )
-
-    !+
-    !REMOVE++++++++++++++++++++UNCOMMENT+++++++++++++++++
 #ifdef MULTIPROC
     DO trnsf_type =0, 0
        DO wlt_fmly = 0, n_wlt_fmly
@@ -1462,10 +1430,8 @@ CONTAINS
           CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_gho)!, par_rank, par_rank)
        END DO
     END DO
-    !REMOVE++++++++++++++++++++
 
-    !+
-    !REMOVE+++++++++++++++UNCOMMENT++++++++++++++
+
     !
     ! reconstruction check if restarting or in multiprocessor mode, which is
     ! required for c_diff_fast()
@@ -1484,7 +1450,7 @@ CONTAINS
        WRITE (DU,'(" ")')
     END IF
 #endif
-    !REMOVE+++++++++++++++UNCOMMENT++++++++++++++
+
     
     ! make sure all sig and adj are in sig list
     ! and all gho and others are in gho list
@@ -1524,7 +1490,7 @@ CONTAINS
           CALL make_list_and_request (n_var_interpolate(1,flag), n_var, list_sig, j_mx)
 #endif
        END IF
-
+       
        
        
        IF (.NOT.is_second_call) THEN
@@ -2047,7 +2013,7 @@ CONTAINS
           END DO
        END DO
     END DO
-
+    
     
     
     IF (do_COMPUTE_new_grid) THEN
@@ -2101,12 +2067,12 @@ CONTAINS
     nwlt_global = nwlt_l
     CALL parallel_global_sum( INTEGER=nwlt_global )
     
-
+    
     IF(j_lev > j_mx) THEN
        WRITE(*,'("ERROR: j_lev>j_mx")')
        STOP
     END IF
-
+    
     j_full=j_mn_local                                                        ! set j_full (for derivative calculations)
     IF (ireg.NE.-1) THEN
        DO j = j_mn_local, j_lev
@@ -2295,7 +2261,7 @@ CONTAINS
 #endif
 
 #ifdef WEIGHTSDEBUG
-!!$    OPEN (UNIT=DU, FILE='debug.weights'//par_rank_str)
+    OPEN (UNIT=DU, FILE='debug.weights'//par_rank_str)
     WRITE (DU,*) 'proc=',par_rank, 'lists in the beginning:'
     CALL count_DB (MAXLIST=list_gho, FILE=DU, VERB=.TRUE.)
     !PAUSE 'in the beginnning of weights'
