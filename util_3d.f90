@@ -204,6 +204,7 @@ CONTAINS
     IF( do_Adp_Eps_Spatial_Evol ) THEN
     
         ! Fill in variable-name for Epsilon_Evolution 
+!!$         WRITE (u_variable_names(n_var_EpsilonEvol),   u_variable_names_fmt)  'EpsilonEvolution  '
          WRITE (u_variable_names(n_var_EpsilonEvol),   u_variable_names_fmt)  'Evolution  '
          PRINT *, 'n_var_EpsilonEvol   (( alloc_variable_mappings  )) ::::  ',    n_var_EpsilonEvol 
 

@@ -2239,6 +2239,13 @@ CONTAINS
     ! Zoltan internal debug level (0-10)
     domain_zoltan_verb = 0
     call input_integer ('domain_zoltan_verb',domain_zoltan_verb,'default')
+
+    ! Flag to allow repartition during adaptation to initial conditions.
+    ! Beware that repartitioning is changing the grid and therefore adapt grid will not
+    ! detect (new_grid -> false) termination of adaptation to IC cycle and run extra
+    ! iterations. If it is an issue, override default TRUE for that flag in your .inp file.
+    IC_repartition = .TRUE.
+    call input_logical ('IC_repartition',IC_repartition,'default')
 #endif
 
     

@@ -842,10 +842,11 @@ CONTAINS
 #ifdef MULTIPROC
     !***********************************************************
     !* START Repartitioning the domain
-    !*  (in timestep only; while adapting to IC 
-    !*   the domain partitioning is unchanged)
+    !*  (in timestep; while adapting to IC 
+    !*   the domain partitioning is unchanged,
+    !*   unless allowed by IC_repartition (default=T))
     !***********************************************************
-    IF (flag.NE.0) THEN
+    IF (flag.NE.0.OR.IC_repartition) THEN
        CALL timer_start(5)
        !
        ! First, synchronize sig/adj list: all current processor nodes marked as

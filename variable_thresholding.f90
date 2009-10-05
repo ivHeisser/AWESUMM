@@ -1,5 +1,7 @@
-
-MODULE variable_thresholding
+!
+! variable thresholding
+!
+MODULE VT
 
 
 
@@ -91,7 +93,7 @@ CONTAINS
 
 
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  SUBROUTINE user_read_input__variable_thersholding ()
+  SUBROUTINE user_read_input__VT ()
     IMPLICIT NONE
 
 
@@ -137,7 +139,7 @@ CONTAINS
 
 
 
-  END SUBROUTINE user_read_input__variable_thersholding
+  END SUBROUTINE user_read_input__VT
 
 
 
@@ -149,7 +151,7 @@ CONTAINS
 
 
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  SUBROUTINE  user_setup_pde__variable_thersholding () 
+  SUBROUTINE  user_setup_pde__VT () 
     IMPLICIT NONE
 
 
@@ -199,7 +201,7 @@ CONTAINS
 
 
 
-  END SUBROUTINE  user_setup_pde__variable_thersholding
+  END SUBROUTINE  user_setup_pde__VT
   
   
   
@@ -211,7 +213,7 @@ CONTAINS
   
   
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  SUBROUTINE user_initial_conditions__variable_thersholding (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
+  SUBROUTINE user_initial_conditions__VT (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
     IMPLICIT NONE
     
     INTEGER,                                INTENT (IN)     ::  nlocal, ne_local
@@ -397,7 +399,7 @@ CONTAINS
 
 
 
-  END SUBROUTINE user_initial_conditions__variable_thersholding
+  END SUBROUTINE user_initial_conditions__VT
 
 
 
@@ -409,7 +411,7 @@ CONTAINS
 
 
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  SUBROUTINE  user_post_process__variable_thersholding (n_var__AdpEpsSp)
+  SUBROUTINE  user_post_process__VT (n_var__AdpEpsSp)
     USE parallel
     IMPLICIT NONE
 
@@ -723,7 +725,7 @@ CONTAINS
 
     
     
-  END SUBROUTINE user_post_process__variable_thersholding
+  END SUBROUTINE user_post_process__VT
 
 
 
@@ -734,7 +736,7 @@ CONTAINS
 
 
 
-  SUBROUTINE user_rhs__variable_thersholding (user_rhs, u_integrated, du, d2u)
+  SUBROUTINE user_rhs__VT (user_rhs, u_integrated, du, d2u)
     IMPLICIT NONE
     
     REAL (pr), DIMENSION (ng,ne),     INTENT(IN)    :: u_integrated  ! 1D flat version of integrated variables without BC 
@@ -764,7 +766,7 @@ CONTAINS
 
 
       !IF (par_rank.EQ.0)
-      !PRINT *, ' ?????????????user_rhs__variable_thersholding??????????? '
+      !PRINT *, ' ?????????????user_rhs__VT??????????? '
       !PRINT *, ' ????? ie (n_var_EpsilonEvol)     ::::  ',  ie, ' (', n_var_EpsilonEvol ,')'
       !PRINT *, ' ????? MAXVAL u(i,n_var_EpsilonEvol)  ::::  ',  MAXVAL(u(:,n_var_EpsilonEvol))
       !PRINT *, ' ????? MINVAL u(i,n_var_EpsilonEvol)  ::::  ',  MINVAL(u(:,n_var_EpsilonEvol))
@@ -781,7 +783,7 @@ CONTAINS
 
     END IF
 
-  END SUBROUTINE user_rhs__variable_thersholding
+  END SUBROUTINE user_rhs__VT
 
 
 
@@ -792,7 +794,7 @@ CONTAINS
 
 
 
-  SUBROUTINE user_Drhs__variable_thersholding (user_Drhs, u, u_prev, du, d2u, meth)     !(user_Drhs, u, u_prev, du, d2u, meth)
+  SUBROUTINE user_Drhs__VT (user_Drhs, u, u_prev, du, d2u, meth)     !(user_Drhs, u, u_prev, du, d2u, meth)
     IMPLICIT NONE
     
     INTEGER,                             INTENT(IN)    :: meth    
@@ -820,7 +822,7 @@ CONTAINS
 
 
       !IF (par_rank.EQ.0)
-      !PRINT *, ' ?????????????user_Drhs__variable_thersholding??????????? '
+      !PRINT *, ' ?????????????user_Drhs__VT??????????? '
       !PRINT *, ' ????? ie (n_var_EpsilonEvol)     ::::  ',  ie, ' (', n_var_EpsilonEvol ,')'
       !PRINT *, ' ????? MAXVAL u(i,n_var_EpsilonEvol)  ::::  ',  MAXVAL(u(:,n_var_EpsilonEvol))
       !PRINT *, ' ????? MINVAL u(i,n_var_EpsilonEvol)  ::::  ',  MINVAL(u(:,n_var_EpsilonEvol))
@@ -837,7 +839,7 @@ CONTAINS
 
     END IF
 
-  END SUBROUTINE user_Drhs__variable_thersholding
+  END SUBROUTINE user_Drhs__VT
 
 
 
@@ -848,7 +850,7 @@ CONTAINS
 
 
 
-  SUBROUTINE user_Drhs_diag__variable_thersholding (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
+  SUBROUTINE user_Drhs_diag__VT (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
     IMPLICIT NONE
     
     INTEGER,                          INTENT(IN)    :: meth
@@ -875,7 +877,7 @@ CONTAINS
         
 
       !IF (par_rank.EQ.0)
-      !PRINT *, ' ?????????????user_Drhs_diag__variable_thersholding??????????? '
+      !PRINT *, ' ?????????????user_Drhs_diag__VT??????????? '
       !PRINT *, ' ????? ie (n_var_EpsilonEvol)     ::::  ',  ie, ' (', n_var_EpsilonEvol ,')'
       !PRINT *, ' ????? MAXVAL u(i,n_var_EpsilonEvol)  ::::  ',  MAXVAL(u(:,n_var_EpsilonEvol))
       !PRINT *, ' ????? MINVAL u(i,n_var_EpsilonEvol)  ::::  ',  MINVAL(u(:,n_var_EpsilonEvol))
@@ -892,7 +894,7 @@ CONTAINS
 
     END IF
 
-  END SUBROUTINE user_Drhs_diag__variable_thersholding
+  END SUBROUTINE user_Drhs_diag__VT
 
 
 
@@ -958,4 +960,4 @@ CONTAINS
   END SUBROUTINE Calculate__Forcing_AdpEpsSpEvol
 
 
-END MODULE variable_thresholding
+END MODULE VT

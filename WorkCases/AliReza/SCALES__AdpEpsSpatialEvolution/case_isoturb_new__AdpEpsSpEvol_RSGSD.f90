@@ -442,7 +442,7 @@ MODULE user_case
   USE spectra_module
   USE SGS_incompressible
 
-  USE variable_thresholding             ! Spatial Adaptive Epsilon
+  USE VT                      ! Spatial Adaptive Epsilon
 
 
   !
@@ -657,7 +657,7 @@ CONTAINS
        PRINT *, '****************************************************'
     END IF
 
-    CALL user_setup_pde__variable_thersholding
+    CALL user_setup_pde__VT
 
   END SUBROUTINE  user_setup_pde
 
@@ -723,7 +723,7 @@ CONTAINS
    call input_real ('KE',KE,'default', &
        ' KE: average kinetic energy')
 
-   CALL user_read_input__variable_thersholding
+   CALL user_read_input__VT
 
   END SUBROUTINE  user_read_input
 
@@ -773,7 +773,7 @@ CONTAINS
        u(:,n_var_pressure) = 0.0_pr
     END IF
 
-    CALL user_initial_conditions__variable_thersholding(u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
+    CALL user_initial_conditions__VT(u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
 
   END SUBROUTINE user_initial_conditions
 
@@ -1095,7 +1095,7 @@ CONTAINS
     
     
     IF( do_Adp_Eps_Spatial_Evol ) & 
-    CALL user_rhs__variable_thersholding (user_rhs, u_integrated, du, d2u)
+    CALL user_rhs__VT (user_rhs, u_integrated, du, d2u)
   
 END FUNCTION user_rhs
 
@@ -1180,7 +1180,7 @@ END FUNCTION user_rhs
     
     
     IF( do_Adp_Eps_Spatial_Evol ) & 
-    CALL user_Drhs__variable_thersholding (user_Drhs, u, u_prev, du, d2u, meth)
+    CALL user_Drhs__VT (user_Drhs, u, u_prev, du, d2u, meth)
     
   END FUNCTION user_Drhs
 
@@ -1237,7 +1237,7 @@ END FUNCTION user_rhs
 
     
     IF( do_Adp_Eps_Spatial_Evol ) &
-    CALL user_Drhs_diag__variable_thersholding (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
+    CALL user_Drhs_diag__VT (user_Drhs_diag, du_prev_timestep, du, d2u, meth)
     
   END FUNCTION user_Drhs_diag
 
@@ -1647,7 +1647,7 @@ END FUNCTION user_rhs
   SUBROUTINE  user_post_process
     IMPLICIT NONE
     
-    CALL user_post_process__variable_thersholding(n_var_SGSD)    ! n_var_ExtraAdpt_Der    ! n_var_Epsilon   ! n_var_RSGSD
+    CALL user_post_process__VT(n_var_SGSD)    ! n_var_ExtraAdpt_Der    ! n_var_Epsilon   ! n_var_RSGSD
 
   END SUBROUTINE user_post_process
 

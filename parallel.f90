@@ -55,7 +55,7 @@ MODULE parallel
   INTEGER :: IC_par_size, &                        ! par_size in .res file (may differ from par_size)
        n_transfer_send, &           ! number of sig/adj nodes to be sent to others by the current processor
        n_transfer_recv              ! number of sig/adj nodes to be received by the current processor
-  
+
   PRIVATE :: &
        pretty_print_array                          ! pretty print array
 
@@ -74,7 +74,12 @@ MODULE parallel
        domain_zoltan_verb                          ! Zoltan debug level (0-10)
   REAL(pr) :: domain_imbalance_tol(1:3)            ! maximum imbalance (% of MIN if MAX=100%) (par,rep,ref)
   
-  LOGICAL :: domain_debug                          ! set true and run interactively on single processor to test domain decomposition
+  LOGICAL :: domain_debug, &          ! Set true and run interactively on single processor to test domain decomposition
+       IC_repartition            ! Flag to allow repartition (or refine) during adaptation to initial conditions.
+  !                              ! Beware that repartitioning is changing the grid and therefore adapt grid will not
+  !                              ! detect (new_grid -> false) termination of adaptation to IC cycle and run extra
+  !                              ! iterations. If it is an issue, override default TRUE for that flag in your .inp file.
+  
   
   INTEGER, ALLOCATABLE, TARGET :: nodebuffer_to_send(:), & ! 1D index of nodes to be sent
        nodebuffer_to_recv(:),                    & ! and received from other processors

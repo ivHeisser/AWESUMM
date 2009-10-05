@@ -75,6 +75,13 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 			LOGICAL; DEFAULT=T;
 			if false, no grid addaptation is perfromed, activated if IC\_from\_file = .T. and IC\_file\_fmt = 0
 
+\item[IC\_repartition]
+			LOGICAL; DEFAULT=T;
+			For a multiprocessor run, allow repartition, or refine, during adaptation to initial conditions.
+  			Beware that repartitioning is changing the grid and therefore parallel adapt grid will not
+			detect (new\_grid == false) termination of single processor adaptation to IC cycle and run
+			extra iterations. If it is an issue, override the default value for that flag.
+
 \item[IC\_file\_fmt]
 			INTEGER; (0 - native restart file format, 1-netcdf, 2-A.Wray in fourier space, 3-simple binary)
 
@@ -219,8 +226,6 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 
 \item[nu]
 
-\begin{center} \dots under development \dots \end{center}
-
 
 %io_3d.f90:    call input_integer ('Scale_Meth',Scale_Meth,'stop', &
 %io_3d.f90:    call input_integer ('Weights_Meth',Weights_Meth,'default', &
@@ -272,8 +277,8 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 %io_3d.f90:    call input_logical ('debug_zero_allocated_mem',debug_zero_allocated_mem,'default', &
 %io_3d.f90:    call input_integer ('debug_c_diff_fast',debug_c_diff_fast,'default', &
 %io_3d.f90:    call input_logical ('debug_force_wrk_wlt_order',debug_force_wrk_wlt_order,'default', &
-%io_3d.f90:    call input_logical ('
-%io_3d.f90:       call input_integer (
+
+
 %io_3d.f90:    call input_logical ('ExplicitFilter', ExplicitFilter, 'default', &
 %io_3d.f90:    call input_logical ('ExplicitFilterNL', ExplicitFilterNL, 'default', &
 %io_3d.f90:    call input_integer ('mdl_filt_type_grid', mdl_filt_type_grid, 'default', &
@@ -305,8 +310,6 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 %io_3d.f90:!!$  call input_real ('dtforce',dtforce,'stop', &
 %io_3d.f90:!!$  call input_real_vector ('Pressure_force',Pforce(1:dim),dim,'stop', &
 
-%nmp.f90:     CALL read_file_type_nmp (input_base_name, output_base_name, in_proc_num, out_proc_num, verb_level)
-%nmp.f90:  CALL read_solution( scl, IC_restart, TRIM(input_base_name)//TRIM(in_str)//'.res', &
 %sgs_incompressible.f90:   call input_logical ('print_SGS_stats', print_SGS_stats, 'default', &
 %sgs_incompressible.f90:   call input_integer ('SGS_mdl_form',mdl_form,'stop', &
 %sgs_incompressible.f90:   call input_integer ('SGS_TimeIntegrationType',SGS_TimeIntegrationType,'stop', &
@@ -341,20 +344,16 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 %sgs_incompressible.f90:      call input_real ('Ilm_gain', Ilm_gain, 'default', &
 %sgs_incompressible.f90:      call input_real ('max_eps_scale', max_eps_scale, 'default', &
 
-
-
 %post_process/view_spectra/c_wlt_turbstats.local.f90:  call input_string ('file_name',file_gen,'stop', &
 %post_process/view_spectra/c_wlt_turbstats.local.f90:  call input_integer ('begin_station_num',begin_station_num,'stop', &
 %post_process/view_spectra/c_wlt_turbstats.local.f90:  call input_integer ('end_station_num',end_station_num,'stop', &
 %post_process/view_spectra/c_wlt_turbstats.local.f90:  call input_real ('eps_post',eps_post,'stop', &
 %post_process/view_spectra/c_wlt_turbstats.local.f90:  call input_real ('eps_sim',eps_sim,'stop', &
 %post_process/view_spectra/c_wlt_turbstats.local.f90:  call input_real ('viscosity',viscosity,'stop', &
-%post_process/view_spectra/stats_timeavg.local.f90:    CALL read_command_line_input
 %post_process/view_spectra/stats_timeavg.local.f90:    call input_string ('file_name',file_gen,'stop', &
 %post_process/view_spectra/stats_timeavg.local.f90:    call input_integer ('Kmax',Kmax,'stop', &
 %post_process/view_spectra/stats_timeavg.local.f90:    call input_integer ('begin_station_num',begin_station_num,'stop', &
 %post_process/view_spectra/stats_timeavg.local.f90:    call input_integer ('end_station_num',end_station_num,'stop', &
-%post_process/view_spectra/turb_stats.local.f90:      CALL ftort(u);  CALL ftort(v);  CALL ftort(w) ! FFT input data
 
 %TestCases/autoCAD_geometry/case_geometry.f90:!!$  !  call input_real ('Mcoeff', Mcoeff, 'stop', &
 %TestCases/autoCAD_geometry/case_geometry.f90:!!$  ! call input_integer ('mdl_filt_type_grid', mdl_filt_type_grid, 'stop', &
@@ -449,58 +448,8 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 %TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij_Dan.f90:   call input_real ('eps_max', eps_max, 'default', &
 %TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij_Dan.f90:   call input_real ('eps_gain', eps_gain, 'default', &
 
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij.f90:   call input_real ('SGS_model_coef1',sgsmodel_coef1,'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij.f90:   call input_integer ('mdl_filt_type_grid', mdl_filt_type_grid, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij.f90:   call input_integer ('mdl_filt_type_test', mdl_filt_type_test, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij.f90:   call input_real ('Mcoeff', Mcoeff, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij.f90:   call input_logical ('clip_nu_nut', clip_nu_nut, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij.f90:   call input_logical ('clip_Cs', clip_Cs, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij.f90:   call input_logical ('Lijtraceless', Lijtraceless, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij.f90:   call input_logical ('Mijtraceless', Mijtraceless, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij.f90:   call input_logical ('ExplicitFilter', ExplicitFilter, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij.f90:   call input_logical ('ExplicitFilterNL', ExplicitFilterNL, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij.f90:   call input_logical ('DynSmodGridFilt', DynSmodGridFilt, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij.f90:   call input_logical ('DynSmodGridFiltS', DynSmodGridFiltS, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij.f90:   call input_logical ('DynMdlFiltLijLast', DynMdlFiltLijLast, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij.f90:   call input_real ('LDMtheta', LDMtheta, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij.f90:   call input_real ('CI', CI, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij.f90:   call input_logical ('adaptIlm',adaptIlm,'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij.f90:   call input_logical ('adaptImm',adaptImm,'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij.f90:   call input_logical ('adaptMagVort',adaptMagVort,'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij.f90:   call input_logical ('adaptNormS',adaptNormS,'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij.f90:   call input_logical ('SpaceTimeAvg',SpaceTimeAvg,'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij.f90:   call input_logical ('deltaMij',deltaMij,'stop', &
 %TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij.f90:   call input_real ('alpha_k', alpha_k, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij.f90:   call input_real ('q_eps', q_eps, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij.f90:   call input_real ('eps_min', eps_min, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij.f90:   call input_real ('eps_max', eps_max, 'stop', &
 
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij_old.f90:   call input_real ('SGS_model_coef1',sgsmodel_coef1,'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij_old.f90:   call input_integer ('mdl_filt_type_grid', mdl_filt_type_grid, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij_old.f90:   call input_integer ('mdl_filt_type_test', mdl_filt_type_test, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij_old.f90:   call input_real ('Mcoeff', Mcoeff, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij_old.f90:   call input_logical ('clip_nu_nut', clip_nu_nut, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij_old.f90:   call input_logical ('clip_Cs', clip_Cs, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij_old.f90:   call input_logical ('Lijtraceless', Lijtraceless, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij_old.f90:   call input_logical ('Mijtraceless', Mijtraceless, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij_old.f90:   call input_logical ('ExplicitFilter', ExplicitFilter, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij_old.f90:   call input_logical ('ExplicitFilterNL', ExplicitFilterNL, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij_old.f90:   call input_logical ('DynSmodGridFilt', DynSmodGridFilt, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij_old.f90:   call input_logical ('DynSmodGridFiltS', DynSmodGridFiltS, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij_old.f90:   call input_logical ('DynMdlFiltLijLast', DynMdlFiltLijLast, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij_old.f90:   call input_real ('LDMtheta', LDMtheta, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij_old.f90:   call input_real ('CI', CI, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij_old.f90:   call input_logical ('adaptIlm',adaptIlm,'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij_old.f90:   call input_logical ('adaptImm',adaptImm,'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij_old.f90:   call input_logical ('adaptMagVort',adaptMagVort,'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij_old.f90:   call input_logical ('adaptNormS',adaptNormS,'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij_old.f90:   call input_logical ('SpaceTimeAvg',SpaceTimeAvg,'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij_old.f90:   call input_logical ('deltaMij',deltaMij,'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij_old.f90:   call input_real ('alpha_k', alpha_k, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij_old.f90:   call input_real ('q_eps', q_eps, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij_old.f90:   call input_real ('eps_min', eps_min, 'stop', &
-%TestCases/IsoturbTest1/case_isoturb_Lagrangian_Mdl.DeltaMij_old.f90:   call input_real ('eps_max', eps_max, 'stop', &
-%TestCases/util/bins.f90:!    Input/output, integer RANK, the rank of the item.  On first call,
 %WorkCases/NASA/dns_module.f90:  call input_real ('Re',Re,'stop',' Re: Reynolds Number')
 %WorkCases/NASA/dns_module.f90:  call input_real ('gamma',gamma,'stop',' gamma: Specific Heat Ratio')
 %WorkCases/NASA/dns_module.f90:  call input_real ('delta',delta,'stop',' delta: width of initial condition')
@@ -550,14 +499,11 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 %post_process/view_spectra/adaptive/c_wlt_turbstats.local.f90:     ! CALL read_input(...)
 %post_process/view_spectra/adaptive/c_wlt_turbstats.local.f90:     !CALL read_input_finalize()
 %post_process/view_spectra/adaptive/c_wlt_turbstats.local.f90:     ! CALL check_inputs(...)
-%post_process/view_spectra/adaptive/parameters.local.f90:  ! used as an input for subroutine PRINT_SPECTRA_A which is called from the main program
-%post_process/view_spectra/adaptive/parameters.local.f90:  ! used as an input for subroutine COMPUTE_1D_SPECTRUM which is called from TRB_STATS
 
 %WorkCases/Dan/HomogeneousShear/bous.f90:!!$  call input_real ('Re',Re,'stop', &
 %WorkCases/Dan/HomogeneousShear/bous.f90:!!$  call input_real ('Pr',Pra,'stop', &
 %WorkCases/Dan/HomogeneousShear/bous.f90:!!$  call input_real ('Gr',Gr,'stop', &
 
-%WorkCases/Dan/HomogeneousShear/case_homogeneous_shear.f90:   call input_real ('SGS_model_coef1',sgsmodel_coef1,'stop', &
 %WorkCases/Dan/HomogeneousShear/case_homogeneous_shear.f90:   call input_integer ('mdl_filt_type_grid', mdl_filt_type_grid, 'stop', &
 %WorkCases/Dan/HomogeneousShear/case_homogeneous_shear.f90:   call input_integer ('mdl_filt_type_test', mdl_filt_type_test, 'stop', &
 %WorkCases/Dan/HomogeneousShear/case_homogeneous_shear.f90:   call input_real ('Mcoeff', Mcoeff, 'stop', &
@@ -682,7 +628,7 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 %WorkCases/Oleg/HomogeneousTurbulence/case_isoturb_new.f90:   call input_real ('k0',k0,'default', &
 %WorkCases/Oleg/HomogeneousTurbulence/case_isoturb_new.f90:   call input_real ('Kmax',Kmax,'default', &
 %WorkCases/Oleg/HomogeneousTurbulence/case_isoturb_new.f90:   call input_real ('KE',KE,'default', &
-%WorkCases/Oleg/ns_test/ns_test.f90:  call input_real ('Re',Re,'stop',' Re: Reynolds Number')
+
 %WorkCases/Oleg/ns_test/ns_test.f90:  call input_real ('Pra',Pra,'stop',' Pr: Prandtl Number')
 %WorkCases/Oleg/ns_test/ns_test.f90:  call input_real ('gamma',gamma,'stop',' gamma: Specific Heat Ratio')
 %WorkCases/Oleg/ns_test/ns_test.f90:  call input_real ('alpha',alpha,'stop',' alpha: power law for both viscosity and conductivity')
@@ -695,11 +641,7 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 %WorkCases/Oleg/Phase_Diagram/phase_diagram.f90:!!$  !  call input_real ('Mcoeff', Mcoeff, 'stop', &
 %WorkCases/Oleg/Phase_Diagram/phase_diagram.f90:!!$  ! call input_integer ('mdl_filt_type_grid', mdl_filt_type_grid, 'stop', &
 %WorkCases/Oleg/Phase_Diagram/phase_diagram.f90:!!$   call input_logical ('clip_Cs', clip_Cs, 'stop', &
-%WorkCases/Oleg/shallow_water_2D/shallow_water_2D.f90:    call input_real ('Re',Re,'stop',' Re: Reynolds Number')
-%WorkCases/Oleg/shallow_water_2D/shallow_water_2D.f90:    call input_real ('Fr',Fr,'stop',' Fr: Froude Number')
-%WorkCases/Oleg/shallow_water_2D/shallow_water_2D.f90:    call input_real ('Af',Af,'stop',' Af: amplitude of double-gyre forcing')
-%WorkCases/Oleg/shallow_water_2D/shallow_water_2D.f90:    call input_real ('alpha',alpha,'stop',' alpha: length ratio')
-%WorkCases/Oleg/shallow_water_2D/shallow_water_2D.f90:    call input_real ('beta',beta,'stop',' beta: coefficient of vertical stratification of rotaion')
+
 %WorkCases/Shanon1/shallow_water_2D/shallow_water_2D.f90:    call input_real ('Re',Re,'stop',' Re: Reynolds Number')
 %WorkCases/Shanon1/shallow_water_2D/shallow_water_2D.f90:    call input_real ('Fr',Fr,'stop',' Fr: Froude Number')
 %WorkCases/Shanon1/shallow_water_2D/shallow_water_2D.f90:    call input_real ('Af',Af,'stop',' Af: amplitude of double-gyre forcing')
@@ -714,7 +656,7 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 %WorkCases/Shanon1/shallow_water_2D/shallow_water_2D.f90:    call input_real ('const2_pen',const2_pen,'stop',' const2_pen')
 
 %==========================================================================================================
-\end{description}\underline{Hyperbolic module for compressible flow problems parameters:}\begin{description}
+\end{description}\subsection{Hyperbolic module for compressible flow problems parameters:}\begin{description}
 %==========================================================================================================
 \item[eps\_high]	REAL; error upper bound
 \item[eps\_low]		REAL; error lower bound
