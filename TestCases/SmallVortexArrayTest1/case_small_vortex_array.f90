@@ -193,8 +193,8 @@ CONTAINS
 
 
     Umn = 0.0_pr !set up here if mean quantities anre not zero and used in scales or equation
-
-    IF (do_verb) THEN
+    
+    IF (verb_level.GT.0.AND.do_verb) THEN
        PRINT *, 'n_integrated = ',n_integrated 
        PRINT *, 'n_time_levels = ',n_time_levels
        PRINT *, 'n_var_time_levels = ',n_var_time_levels 
@@ -272,8 +272,8 @@ CONTAINS
           u(:,3) = 0.0_pr
        END IF
        
-       
-       WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
+       IF (verb_level.GT.0) &
+            WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
        !END IF
        !
        ! Set Mean flow
@@ -730,24 +730,28 @@ CONTAINS
     !--Make u divergence free
     dp = 0.0_pr
     clip = 1
-    PRINT *, 'MINMAX(u(:,1:dim))=', MINVAL(u(:,1:dim)), MAXVAL(u(:,1:dim))
+    IF (verb_level.GT.1) PRINT *, 'MINMAX(u(:,1:dim))=', MINVAL(u(:,1:dim)), MAXVAL(u(:,1:dim))
     f = div(u(:,1:dim),nlocal,j_lev,meth+4)
     clip = 1
     scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
-    PRINT *, '===================================================================='
-    PRINT *, 'in user_project before Linsolve:'
-    PRINT *, 'scl_p=',scl_p
-    PRINT *, 'MINMAX(f)=', MINVAL(f), MAXVAL(f)
-    PRINT *, 'MINMAX(p)=', MINVAL(p), MAXVAL(p)
-    PRINT *, 'MINMAX(dp)=', MINVAL(dp), MAXVAL(dp)
-    !PAUSE 'in user_project'
-
+    IF (verb_level.GT.1) THEN
+       PRINT *, '===================================================================='
+       PRINT *, 'in user_project before Linsolve:'
+       PRINT *, 'scl_p=',scl_p
+       PRINT *, 'MINMAX(f)=', MINVAL(f), MAXVAL(f)
+       PRINT *, 'MINMAX(p)=', MINVAL(p), MAXVAL(p)
+       PRINT *, 'MINMAX(dp)=', MINVAL(dp), MAXVAL(dp)
+       !PAUSE 'in user_project'
+    END IF
+    
     CALL Linsolve (dp, f, tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
     !    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)  !old without scaling
-    PRINT *, 'in user_project after Linsolve:'
-    PRINT *, 'MINMAX(p)=', MINVAL(p), MAXVAL(p)
-    PRINT *, 'MINMAX(dp)=', MINVAL(dp), MAXVAL(dp)
-    PRINT *, '===================================================================='
+    IF (verb_level.GT.1) THEN
+       PRINT *, 'in user_project after Linsolve:'
+       PRINT *, 'MINMAX(p)=', MINVAL(p), MAXVAL(p)
+       PRINT *, 'MINMAX(dp)=', MINVAL(dp), MAXVAL(dp)
+       PRINT *, '===================================================================='
+    END IF
 
     u(:,1:dim) = u(:,1:dim) - grad(dp, nlocal, j_lev, meth+2)
     p = p + dp/dt
@@ -846,7 +850,7 @@ CONTAINS
        CALL cal_vort (u(:,n0:n0+dim-1), u(:,n_var_vorticity:n_var_vorticity+3-MOD(dim,3)-1), nwlt)
 
     END IF
-    PRINT * ,'Calc Vort '
+    IF (debug_level.GT.1) PRINT * ,'Calc Vort '
 
   END SUBROUTINE user_additional_vars
 

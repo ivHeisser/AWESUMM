@@ -25,6 +25,7 @@ CONTAINS
     USE pde
     USE user_case
     USE parallel
+    USE debug_vars
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
     INTEGER, INTENT (IN) :: nwlt_loc, ieq
@@ -59,10 +60,11 @@ CONTAINS
     CALL user_scales( flag, use_default, u_loc, nwlt_loc, ieq, l_n_var_adapt , l_n_var_adapt_index, &
          scl, scl_fltwt)
 
-
+    
     IF( use_default ) THEN
-       IF (par_rank.EQ.0) WRITE (*,'("Using default Scales() routine, Scale_Meth = ", i3 )' ) Scale_Meth 
-
+       IF (verb_level.GT.0.AND.par_rank.EQ.0) &
+            WRITE (*,'("Using default Scales() routine, Scale_Meth = ", i3 )' ) Scale_Meth 
+       
        floor = 1.e-12_pr
        scl   =1.0_pr
        DO ie=1,ieq
@@ -101,7 +103,7 @@ CONTAINS
              ! multiply scale coefficient read in from input file
              scl = scaleCoeff * scl
              
-             IF (par_rank.EQ.0) THEN
+             IF (verb_level.GT.0.AND.par_rank.EQ.0) THEN
                 WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )' ) &
                      ie, scl(ie), scaleCoeff(ie)
                 WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
@@ -111,9 +113,10 @@ CONTAINS
        scl_old = scl !save scl for this time step
        startup_init = .FALSE.
        !PRINT *,'TEST scl_old ', scl_old
-
+       
     ELSE
-       IF (par_rank.EQ.0) WRITE (*,'("Using user_Scales() routine, Scale_Meth = ", i3 )' ) Scale_Meth 
+       IF (verb_level.GT.0.AND.par_rank.EQ.0) &
+            WRITE (*,'("Using user_Scales() routine, Scale_Meth = ", i3 )' ) Scale_Meth 
        
     END IF ! IF( use_default ) 
     

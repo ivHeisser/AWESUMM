@@ -11,12 +11,13 @@
 #include <iostream>
 #include <string.h>
 
-#if (TREE_VERSION == 1)
-#include "tree1.h"
-#else
-#include "tree.h"
-#endif
+// #if (TREE_VERSION == 1)
+// #include "tree1.h"
+// #else
+// #include "tree.h"
+// #endif
 
+#include "tree.h"
 #include "interface.h"
 #include "amr.h"
 

@@ -753,8 +753,9 @@ PROGRAM wavelet_transform
         !   WRITE(*,'("before Check_Exact_Soln MAXVAL(ABS(u(1:",i6,",",i2,")) = ", f15.7 )' ) nwlt, i, MAXVAL(ABS(u(1:nwlt,i)))
         !END DO
         !PRINT *,'before Check_Exact_Soln MAXVAL(ABS(u)) ',MAXVAL(ABS(u)) 
-        IF(n_var_exact > 0.AND.par_rank.EQ.0) PRINT *,'before Check_Exact_Soln MAXVAL(ABS(u_ex)) ',MAXVAL(ABS(u_ex)) 
-
+        IF (verb_level.GT.0.AND.n_var_exact > 0.AND.par_rank.EQ.0) &
+             PRINT *,'before Check_Exact_Soln MAXVAL(ABS(u_ex)) ',MAXVAL(ABS(u_ex)) 
+        
         !
         !Check Exact Solution if it exists
         !
@@ -949,7 +950,7 @@ PROGRAM wavelet_transform
      IF( ABS(eps - eps_run) > 1.0D-10 ) THEN
         eps = eps + (eps_run - eps_init)/ eps_adapt_steps
      END IF
-     IF (par_rank.EQ.0) PRINT *,'eps = ', eps
+     IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'eps = ', eps
      
      
      !
@@ -1047,12 +1048,9 @@ PROGRAM wavelet_transform
         CALL kry_time_step (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
 
      ELSE IF( time_integration_method == TIME_INT_Crank_Nicholson ) THEN
-
-        DO i=1,n_integrated
-           PRINT *,'MINMAX(u):',i,MINVAL(u(:,i)),MAXVAL(u(:,i))
-        END DO
+        
         CALL time_adv_cn (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, t)
-
+        
      ELSE
         PRINT *,' Unsupported Time Integration Method: time_integration_method = ', time_integration_method
         PRINT *,' Exiting ...'
@@ -1081,7 +1079,7 @@ PROGRAM wavelet_transform
      !--Calculate cfl
      CALL timer_reset(8); CALL timer_start(8)
      CALL cal_cfl (u(:,1:n_integrated), cfl)
-     IF (par_rank.EQ.0) PRINT *,'CFL = ', cfl
+     IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'CFL = ', cfl
      
      IF (cfl>cflmax) THEN !--Limit time step
         IF (par_rank.EQ.0) PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , dt * cflmax/cfl
@@ -1117,28 +1115,26 @@ PROGRAM wavelet_transform
 
      
      
-     DO i=1,n_var
-        tmp1 = MINVAL(u(1:nwlt,i)); tmp2 = MAXVAL(u(1:nwlt,i))
-        CALL parallel_global_sum( REALMINVAL=tmp1 )
-        CALL parallel_global_sum( REALMAXVAL=tmp2 )
-        IF (par_rank.EQ.0) WRITE (*,'(I4,A,F15.5,A,3(F15.5,1X) )') &
-             i,' scl=',scl(i),' Uminmax=',tmp1,tmp2,MAX(ABS(tmp1),ABS(tmp2))
-     END DO
-!     PAUSE 'in main 1050'
-
-     !WRITE(6,'("It = ",i6," t = ",e12.5," nwlt = ",i8, " (% = ", f10.4 ,")" )') &
-     !     it,timescl*t,nwlt , wlt_comp()  !to stdout
-
+     IF ( BTEST(debug_level,0) ) THEN
+        DO i=1,n_var
+           tmp1 = MINVAL(u(1:nwlt,i)); tmp2 = MAXVAL(u(1:nwlt,i))
+           CALL parallel_global_sum( REALMINVAL=tmp1 )
+           CALL parallel_global_sum( REALMAXVAL=tmp2 )
+           IF (par_rank.EQ.0) WRITE (*,'(I4,A,F15.5,A,3(F15.5,1X) )') &
+                i,' scl=',scl(i),' Uminmax=',tmp1,tmp2,MAX(ABS(tmp1),ABS(tmp2))
+        END DO
+     END IF
+     
      
      
      !
-     IF (t >= twrite.AND.par_rank.EQ.0) THEN      
-        WRITE (6, '("iwrite=", i4, " twrite=", es9.2, " t=", es9.2, " eps=",es9.2)') iwrite,  &
-             timescl*twrite,  timescl*t, eps
-     END IF
-
-
-
+     IF (verb_level.GT.0.AND.t >= twrite.AND.par_rank.EQ.0) &
+          WRITE (6, '("iwrite=", i4, " twrite=", es9.2, " t=", es9.2, " eps=",es9.2)') iwrite,  &
+          timescl*twrite,  timescl*t, eps
+     
+     
+     
+     
      !
      ! Calculate any statitics
      !
@@ -1193,7 +1189,7 @@ PROGRAM wavelet_transform
 
 
         !--Save the solution
-        CALL save_solution(nwlt, n_var, scl, iwrite)
+        CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
 
         !--Save the solution in wavelet space
         !        IF (INT (t/dtwrite) > 0 .AND. ABS (t - INT (t/dtwrite)*dtwrite) < dt) THEN  
@@ -1227,15 +1223,17 @@ PROGRAM wavelet_transform
           adj_type, scl , new_grid)
      
      
-     IF (par_rank.EQ.0) PRINT *,'Field var stats, After grid adaptation. (Interpolation to new grid)'
-     DO i=1,n_var
-        tmp1 = MINVAL(u(:,i)); tmp2 = MAXVAL(u(:,i))
-        CALL parallel_global_sum( REALMINVAL=tmp1 )
-        CALL parallel_global_sum( REALMAXVAL=tmp2 )
-        !WRITE(*,'(" ||u_i||L2   ", A, es15.8)' ) u_variable_names(i), SQRT ( SUM( (u(:,i)**2)*dA )/ sumdA  )
-        IF (par_rank.EQ.0) WRITE(*,'(" MINMAX(u_i) ", A, 2(es15.8,1X) )' ) u_variable_names(i), tmp1, tmp2
-        IF (par_rank.EQ.0) WRITE(*,'(" ")' )
-     END DO
+     IF ( BTEST(verb_level,2) ) THEN
+        IF (par_rank.EQ.0) PRINT *,'Field var stats, After grid adaptation. (Interpolation to new grid)'
+        DO i=1,n_var
+           tmp1 = MINVAL(u(:,i)); tmp2 = MAXVAL(u(:,i))
+           CALL parallel_global_sum( REALMINVAL=tmp1 )
+           CALL parallel_global_sum( REALMAXVAL=tmp2 )
+           !WRITE(*,'(" ||u_i||L2   ", A, es15.8)' ) u_variable_names(i), SQRT ( SUM( (u(:,i)**2)*dA )/ sumdA  )
+           IF (par_rank.EQ.0) WRITE(*,'(" MINMAX(u_i) ", A, 2(es15.8,1X) )' ) u_variable_names(i), tmp1, tmp2
+           IF (par_rank.EQ.0) WRITE(*,'(" ")' )
+        END DO
+     END IF
      
      
      ! main loop timer, from the beginning of time integration loop, for each timestep
@@ -1292,13 +1290,15 @@ PROGRAM wavelet_transform
      !--Calculate error
      !
      ! Check Exact Solution if it exists
-     IF(n_var_exact > 0) THEN
-        IF (par_rank.EQ.0) PRINT *,''
-        IF (par_rank.EQ.0) PRINT *,'===================================================='
+     IF (n_var_exact > 0) THEN
+        IF (BTEST(verb_level,2).AND.par_rank.EQ.0) THEN
+           PRINT *,''
+           PRINT *,'===================================================='
+        END IF
         CALL Check_Exact_Soln(u,  u_ex,  t, scl,n_var_exact_soln(:,1), &
              VERB=BTEST(verb_level,2) )
      END IF
-
+     
      !
      ! Check is either dt < dtmin or
      ! cfl < cflmin

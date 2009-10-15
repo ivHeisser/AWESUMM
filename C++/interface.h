@@ -13,12 +13,13 @@
 // uppend underscore or set lowercase if necessary
 #include "lowercase.h"
 
-
-#if TREE_VERSION == 1
-#include "tree1.h"
-#else
 #include "tree.h"
-#endif
+
+/* #if TREE_VERSION == 1 */
+/* #include "tree1.h" */
+/* #else */
+/* #include "tree.h" */
+/* #endif */
 
 extern "C" 
 {

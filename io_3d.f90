@@ -413,13 +413,13 @@ CONTAINS
        IF (par_rank.EQ.0) THEN
           WRITE (*,'(" ")')
           IF (par_size.EQ.1) THEN
-             WRITE (*,'("Saving Solution file: ",A)') TRIM(res_file_out)
+             WRITE (*,'(" Saving Solution file: ",A)') TRIM(res_file_out)
           ELSE
-             WRITE (*,'("Saving Solution files: ",A,", ... for ", I4," processors")') TRIM(res_file_out), par_size
+             WRITE (*,'(" Saving Solution files: ",A,", ... for ", I4," processors")') TRIM(res_file_out), par_size
           END IF
        END IF
     ELSE IF (verb.GE.2) THEN           ! (verb>=2)
-       WRITE (*,'("Saving Solution file: ",A)') TRIM(res_file_out)
+       WRITE (*,'(" Saving Solution file: ",A)') TRIM(res_file_out)
        DO i=1,n_var
           WRITE (*,'(I4,A,F15.5,A,3(F15.5,1X) )') &
                i,' scl=',scl(i),' COEFminmax=',MINVAL(u(1:nlocal,i)),MAXVAL(u(1:nlocal,i)),MAXVAL(ABS(u(1:nlocal,i)))
@@ -2135,20 +2135,17 @@ CONTAINS
     stationary_obstacle = .TRUE.
     call input_logical ('stationary_obstacle',stationary_obstacle,'default', &
        ' stationary_obstacle! TRUE - if obstacle does not move and does not deform in time')
-
-    IF(stationary_obstacle) THEN
-		Dpenal_factor = 1.0_pr
-	ELSE
-		Dpenal_factor = 2.0_pr
-	END IF
-
+    
+    Dpenal_factor = 2.0_pr
+    IF(stationary_obstacle) Dpenal_factor = 1.0_pr
+    
     read_geometry = .FALSE.
     call input_logical ('read_geometry',read_geometry,'default', &
-       ' read_geometry! TRUE - the geometry for the obstacle is read from IGS geometry file')
-
+         ' read_geometry! TRUE - the geometry for the obstacle is read from IGS geometry file')
+    
     IF(read_geometry) &
-	   call input_string ('file_geom',file_geom,'stop',' file_geom! geometry file name in local directory geometry')
-
+         call input_string ('file_geom',file_geom,'stop',' file_geom! geometry file name in local directory geometry')
+    
     !*********************************************************************************
     !                       unused variables 
     !*********************************************************************************
@@ -2295,7 +2292,7 @@ CONTAINS
     
     IF (verb_) THEN
        WRITE (*,'("********************************************************************")')
-       WRITE (*,'("Done Reading input file: ",A)'),TRIM(file_name)
+       WRITE (*,'("Done Reading input file: ",A)') TRIM(file_name)
        WRITE (*,'(" ")')
        WRITE (*,'(" ")')
     END IF

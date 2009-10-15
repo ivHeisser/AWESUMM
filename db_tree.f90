@@ -2298,7 +2298,7 @@ CONTAINS
                    DO face_type = 0, 3**dim - 1
                       DO proc = proc_l_, proc_h_ !0, par_size-1
                          CALL DB_get_initial_type_level_node (proc, wlt_type, jj, face_type, ii, c_pointer, list)
-                         IF(ii > 0) THEN
+                         !IF(ii > 0) THEN
                             
                             DO WHILE (is_ok(c_pointer))
                                
@@ -2336,8 +2336,8 @@ CONTAINS
 #endif
                             END DO
                             
-                         END IF
-                      END DO
+                         !END IF
+                         END DO
                    END DO
                 END IF
              END DO
@@ -2361,7 +2361,7 @@ CONTAINS
 
                       DO proc = proc_l_, proc_h_ !0, par_size-1
                          CALL DB_get_initial_type_level_node (proc, wlt_type, jj, face_type, ii, c_pointer, list)
-                         IF (ii > 0) THEN
+                         !IF (ii > 0) THEN
 
                             DO WHILE (is_ok(c_pointer))
 
@@ -2399,7 +2399,7 @@ CONTAINS
 !!$                               PRINT *, ' '
                             END DO
 
-                         END IF
+                         !END IF
                       END DO
 
                    END DO
@@ -2428,7 +2428,7 @@ CONTAINS
                       
                       DO proc = proc_l_, proc_h_ !0, par_size-1
                          CALL DB_get_initial_type_level_node (proc, wlt_type, jj, face_type, ii, c_pointer, list)   
-                         IF (ii > 0) THEN
+                         !IF (ii > 0) THEN
 
                             DO WHILE (is_ok(c_pointer))
 
@@ -2465,7 +2465,7 @@ CONTAINS
 #endif
                             END DO
 
-                         END IF
+                         !END IF
                       END DO
                    END DO
                 END IF
@@ -2483,42 +2483,30 @@ CONTAINS
                    DO face_type = 0, 3**dim - 1
                       DO proc = proc_l_, proc_h_ !0, par_size-1
                          CALL DB_get_initial_type_level_node (proc, wlt_type, jj, face_type, ii, c_pointer, list)
-                         IF(ii > 0) THEN
+                         !IF(ii > 0) THEN
                             
                             DO WHILE (is_ok(c_pointer))
                                
                                CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                                ixyz1_DB = ixyz_DB
                                CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
-!!$                            IF (jj.EQ.4) CALL DB_set_id_by_pointer (c_pointer, 123)!@@@
-!!$                               IF (list.NE.list_sig) PRINT *, 'passing through ixyz_DB=',ixyz_DB, 'of', c_predict
                                
                                c_predict(:) = 2.0_pr*c_predict(:)
                                i_l(idim) = lh_wlt(low_limit, predict_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
                                i_h(idim) = lh_wlt(high_limit,predict_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
-!!$                            PRINT *, '                i_l/i_h=',i_l(idim),i_h(idim)
+                               
                                DO ixpm = i_l(idim),i_h(idim)
                                   ixyz1_DB(idim) = ixpm * step2 + ixyz_DB(idim) + step
                                   ! next line is the slowest
                                   ixyz1_DB(idim) = (1-prd_DB(idim))*ixyz1_DB(idim) + prd_DB(idim)*MOD(ixyz1_DB(idim)+9*nxyz_DB(idim),nxyz_DB(idim))
-!!$                               IF (list.NE.list_sig) PRINT *, '       ixyz1_DB=',ixyz1_DB
-!!$                               
-!!$                               CALL DB_test_node (ixyz1_DB,j_mx,c_pointer1) !@@@
-!!$                               IF (jj.EQ.4 .AND. is_ok(c_pointer)) THEN
-!!$                                  CALL DB_get_id_by_pointer (c_pointer1,id)
-!!$                                  IF (id.EQ.123) THEN
-!!$                                     PRINT *, 'jj=',jj,'ixyz1_DB=',ixyz1_DB
-!!$                                     STOP 'id is 123'
-!!$                                  END IF
-!!$                               END IF !@@@
                                   
                                   CALL DB_get_function_by_jmax_coordinates(ixyz1_DB,ilow, ihigh, dc_predict) ! 0 if node not present
-!!$                                  IF (list.NE.list_sig) PRINT *, '        of value',dc_predict
+                                  
                                   c_predict(:) = c_predict(:) &
                                        + wgh_DB(ixpm,ixyz_DB(idim),j,wlt_fmly,trnsf_type,idim) * dc_predict(:) 
                                END DO
                                CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
-!!$                               IF (list.NE.list_sig) PRINT *, '         final value set ==', c_predict
+
 
 #ifdef TREE_NODE_POINTER_STYLE_C
                                CALL DB_get_next_type_level_node (proc, wlt_type, jj, face_type, c_pointer, c_pointer1, list)
@@ -2528,7 +2516,7 @@ CONTAINS
 #endif
                             END DO
                             
-                         END IF
+                         !END IF
                       END DO
                    END DO
                 END IF

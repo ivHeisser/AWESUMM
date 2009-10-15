@@ -26,7 +26,7 @@ CONTAINS
     USE pde
     USE share_consts
     USE parallel
-	USE penalization
+    USE penalization
     IMPLICIT NONE
 
     INTEGER,                         INTENT (IN)    :: nwlt_in
@@ -77,40 +77,41 @@ CONTAINS
 
     IF ( tmpl ) THEN !--Adaptive time step
        
-       IF (par_rank.EQ.0) PRINT *,'------------------------------Adaptive time step ----------------------------'
+       IF (verb_level.GT.0.AND.par_rank.EQ.0) &
+            PRINT *,'------------------------------Adaptive time step ----------------------------'
        DO WHILE (err>tol3)
           !--Calculate solution with time step 2*dt
           IF (k==1) THEN
              du = 0.0_pr
              p_b = p
-             IF (par_rank.EQ.0) PRINT *,'-- Calculate solution with time step dt -- '
+             IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'-- Calculate solution with time step dt -- '
              CALL time_step_cn (u, u_big, du, p_b, u_force, nwlt_in) 
-			 dt = dt/2.0_pr ! set dt to 1/2 time step
+             dt = dt/2.0_pr ! set dt to 1/2 time step
           ELSE
              dt = dt/2.0_pr !decreases time step by two
-			 IF(.NOT. stationary_obstacle) THEN
-			    penal(:) = user_chi(nwlt_in,t_local + dt) !reset for different position due time step change
+             IF(.NOT. stationary_obstacle) THEN
+                penal(:) = user_chi(nwlt_in,t_local + dt) !reset for different position due time step change
                 CALL time_step_cn (u, u_big, du, p_b, u_force, nwlt_in)
-		     ELSE
+             ELSE
                 u_big = u_small_1
-			 END IF
-			 dt = dt/2.0_pr ! set dt to 1/2 time step
+             END IF
+             dt = dt/2.0_pr ! set dt to 1/2 time step
           END IF
           
           !--Calculate solution with time step dt
           !p = p_b
           p = 0.5_pr*(p+p_b)
-
-          IF (par_rank.EQ.0) PRINT *,'-- Calculate solution with time step dt -- '
+          
+          IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'-- Calculate solution with time step dt -- '
           CALL time_step_cn (u, u_small_1, du, p, u_force, nwlt_in)
           p_b = p
 
           !--Calculate another time step dt
-          IF (par_rank.EQ.0) PRINT *,'-- Calculate another time step dt -- '
+          IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'-- Calculate another time step dt -- '
           CALL time_step_cn (u_small_1, u_small_2, du, p, u_force, nwlt_in)
-
+          
           dt = 2.0_pr * dt ! set dt to full time step
-
+          
           !--Calculate error
           IF (imask_obstacle) THEN
              !           err = SQRT(SUM(SUM((u_big-u_small_2)**2,2)*dA*(1.0_pr-penal)))/2.0_pr !--L2 error
@@ -137,14 +138,15 @@ CONTAINS
                 
                 err3(ierr) = SQRT( tmp1 / MAX(tmp3*scl_global(ierr)**2,tmp2) ) !--L2 error 
                 
-                IF (par_rank.EQ.0) PRINT *,'Relative error ', ierr ,  err3(ierr),  err4(ierr)
+                IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'Relative error ', ierr ,  err3(ierr),  err4(ierr)
              END DO
              err = MAXVAL( err3 )
-             IF (par_rank.EQ.0) PRINT *,'Using Relative Error '
+             IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'Using Relative Error '
           END IF
 
 
-          IF (par_rank.EQ.0) WRITE (6,'("Time iteration ", i3,1x,"dt = ",es8.2, " L2 error = ",es8.2)') k, dt, err
+          IF (verb_level.GT.0.AND.par_rank.EQ.0) &
+               WRITE (6,'("Time iteration ", i3,1x,"dt = ",es8.2, " L2 error = ",es8.2)') k, dt, err
           k = k+1
        END DO
        IF (imask_obstacle) THEN
@@ -155,12 +157,13 @@ CONTAINS
        t_local = t_local + 2.0_pr*dt
        IF(err<tol3/2.0_pr) THEN
           dt = MIN(dtmax,1.25_pr*dt)
-          IF (par_rank.EQ.0) PRINT *,'Increasing dt by 25%'
+          IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'Increasing dt by 25%'
        END IF
     ELSE !--Non-adaptive time step
        !user_chi is set up for t_local + dt in wlt_3d_main
        !IF(.NOT. stationary_obstacle) penal(:) = user_chi(nwlt_in,t_local + dt) !for moving or deformable
-       IF (par_rank.EQ.0) PRINT *,'---------------------------Non-adaptive time step ----------------------------'
+       IF (verb_level.GT.0.AND.par_rank.EQ.0) &
+            PRINT *,'---------------------------Non-adaptive time step ----------------------------'
        du = 0.0_pr
        CALL time_step_cn (u, u, du, p, u_force, nwlt_in)
        t_local = t_local + dt
@@ -219,7 +222,7 @@ CONTAINS
 !!$  u_prev_timestep(1:ng*ne) = RESHAPE( u_in(1:ng,1:ne), (/ng*ne/) )
 
     !--Non-solenoidal step
-    IF (par_rank.EQ.0) PRINT *,'---------------Non-solenoidal step---------------------'
+    IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'---------------Non-solenoidal step---------------------'
     rhs_local =  user_rhs(u_in,p)
     !PRINT *, 'rhs_local=',MINVAL(rhs_local), MAXVAL(rhs_local), 'j_lev=', j_lev
 
@@ -279,7 +282,7 @@ CONTAINS
        END IF
     END IF
     !--Projection step
-    IF (par_rank.EQ.0) PRINT *,'---------------Projection step---------------------'
+    IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'---------------Projection step---------------------'
     !  CALL user_project (du, p, nwlt_in, meth)  !note before it was acted on incremetnal step, now it act onthe whole solution
     ! u_out = u_out + du
 

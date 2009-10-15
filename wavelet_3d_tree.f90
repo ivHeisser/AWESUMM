@@ -860,7 +860,9 @@ CONTAINS
        ! This is the second call of domain partitioning,
        ! the first one is in init_DB_tree_aux before DB_declare_globals with FIRSTCALL=.TRUE.
        ! (sig+adj nodes with their function values will be moved to the correct procesors
-       CALL parallel_domain_decompose (domain_change, VERB=(par_rank.EQ.0), METH=domain_meth)
+       CALL parallel_domain_decompose (domain_change, &
+            VERB=(verb_level.GT.0.AND.par_rank.EQ.0), &
+            METH=domain_meth)
        
        IF (domain_change) THEN
           !
@@ -2245,6 +2247,7 @@ CONTAINS
     USE db_tree 
     USE wlt_trns_vars             ! indx_DB
     USE parallel
+    USE debug_vars
 !!$    USE field ! --------- DEBUG
     IMPLICIT NONE
 
@@ -2333,7 +2336,7 @@ CONTAINS
     !=============================================================================================
     IF( Weights_Meth ==   0  ) THEN ! # Weights_Meth, 0: dA=area/nwlt, 1: normal
        !==========================================================================================
-       IF (par_rank.EQ.0) THEN
+       IF (verb_level.GT.0.AND.par_rank.EQ.0) THEN
           WRITE(*,'(A)')  " "
           WRITE(*,'(A)')  "************************************************************"
           WRITE(*,'(A,I3)')  'Setting dA = area/nwlt for Weights Method = ',Weights_Meth
