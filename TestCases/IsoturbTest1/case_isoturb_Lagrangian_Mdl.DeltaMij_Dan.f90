@@ -12,6 +12,7 @@ MODULE user_case
   USE wlt_trns_vars
   USE wlt_trns_util_mod
   USE io_3d_vars
+  USE debug_vars
   !
   ! case specific variables
   !
@@ -87,11 +88,12 @@ CONTAINS
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i
 
-    PRINT * ,''
-    PRINT *, '**********************Setting up PDE*****************'
-    PRINT * ,'CASE ISOTURB '
-    PRINT *, '*****************************************************'
-
+    IF (verb_level.GT.0) THEN
+       PRINT * ,''
+       PRINT *, '**********************Setting up PDE*****************'
+       PRINT * ,'CASE ISOTURB '
+       PRINT *, '*****************************************************'
+    END IF
    
 
     n_integrated = dim ! uvw
@@ -249,16 +251,18 @@ CONTAINS
 
     Umn = 0.0_pr !set up here if mean quantities anre not zero and used in scales or equation
 
-    PRINT *, 'n_integrated = ',n_integrated 
-    PRINT *, 'n_time_levels = ',n_time_levels
-    PRINT *, 'n_var_time_levels = ',n_var_time_levels 
-    PRINT *, 'n_var = ',n_var 
-    PRINT *, 'n_var_exact = ',n_var_exact 
-    PRINT *, '*******************Variable Names*******************'
-    DO i = 1,n_var
-       WRITE (*, u_variable_names_fmt) u_variable_names(i)
-    END DO
-    PRINT *, '****************************************************'
+    IF (verb_level.GT.0) THEN
+       PRINT *, 'n_integrated = ',n_integrated 
+       PRINT *, 'n_time_levels = ',n_time_levels
+       PRINT *, 'n_var_time_levels = ',n_var_time_levels 
+       PRINT *, 'n_var = ',n_var 
+       PRINT *, 'n_var_exact = ',n_var_exact 
+       PRINT *, '*******************Variable Names*******************'
+       DO i = 1,n_var
+          WRITE (*, u_variable_names_fmt) u_variable_names(i)
+       END DO
+       PRINT *, '****************************************************'
+    END IF
 
 	!uncomment to do cheapest initial adaption to the adapted grid
     !n_var_db =  3 !
@@ -1571,7 +1575,7 @@ PRINT *,'user_stats(), start = ', start
              CALL parallel_finalize; STOP
           END IF
 
-          IF (par_rank.EQ.0) THEN
+          IF (verb_level.GT.0.AND.par_rank.EQ.0) THEN
              WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
              WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
                   ie, scl(ie), scaleCoeff(ie)
@@ -1604,7 +1608,7 @@ PRINT *,'user_stats(), start = ', start
          ! temporally filter scl
          IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
          scl = scaleCoeff * scl
-         IF (par_rank.EQ.0) THEN
+         IF (verb_level.GT.0.AND.par_rank.EQ.0) THEN
             WRITE (6,'("Scaling on vector(1:dim) magnitude")')
             WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
                  ie, scl(ie), scaleCoeff(ie)

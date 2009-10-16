@@ -54,11 +54,17 @@ CONTAINS
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i
+    LOGICAL :: do_verb
 
-    PRINT * ,''
-    PRINT *, '**********************Setting up PDE*****************'
-    PRINT * ,'CASE: compressible Couette channel Flow '
-    PRINT *, '*****************************************************'
+    do_verb = .TRUE.
+    IF (PRESENT(VERB)) do_verb = VERB
+    
+    IF (do_verb) THEN
+       PRINT * ,''
+       PRINT *, '**********************Setting up PDE*****************'
+       PRINT * ,'CASE: compressible Couette channel Flow '
+       PRINT *, '*****************************************************'
+    END IF
 
     n_integrated = 2+dim 
     n_time_levels = 1  !--3 time levels
@@ -198,16 +204,18 @@ CONTAINS
     scaleCoeff = 1.0_pr
 
 
-    PRINT *, 'n_integrated = ',n_integrated 
-    PRINT *, 'n_time_levels = ',n_time_levels
-    PRINT *, 'n_var_time_levels = ',n_var_time_levels 
-    PRINT *, 'n_var = ',n_var 
-    PRINT *, 'n_var_exact = ',n_var_exact 
-    PRINT *, '*******************Variable Names*******************'
-    DO i = 1,n_var
-       WRITE (*, u_variable_names_fmt) u_variable_names(i)
-    END DO
-    PRINT *, '****************************************************'
+    IF (do_verb) THEN
+       PRINT *, 'n_integrated = ',n_integrated 
+       PRINT *, 'n_time_levels = ',n_time_levels
+       PRINT *, 'n_var_time_levels = ',n_var_time_levels 
+       PRINT *, 'n_var = ',n_var 
+       PRINT *, 'n_var_exact = ',n_var_exact 
+       PRINT *, '*******************Variable Names*******************'
+       DO i = 1,n_var
+          WRITE (*, u_variable_names_fmt) u_variable_names(i)
+       END DO
+       PRINT *, '****************************************************'
+    END IF
 
   END SUBROUTINE  user_setup_pde
 
@@ -262,10 +270,12 @@ CONTAINS
 !!$       u(:,4) = p(:)/(gamma-1.0_pr) + 0.5_pr*u(:,2)**2/u(:,1) + 0.5_pr*u(:,3)**2/u(:,1)
        u(:,n_var_energy) = p(:)/(gamma-1.0_pr) + 0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)
 
-       print*,'xmax ', maxval(x(:,1)), 'ymax ', maxval(x(:,2))
+       IF (verb_level.GT.0) THEN
+          print*,'xmax ', maxval(x(:,1)), 'ymax ', maxval(x(:,2))
+          
+          WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
+       END IF
        
-       WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
-
     END IF
 
   END SUBROUTINE user_initial_conditions
