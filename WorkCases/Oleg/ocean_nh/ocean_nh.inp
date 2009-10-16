@@ -1,6 +1,6 @@
                      
 #------------------------------------------------------------------#
-# General input file format                                        #
+# General input file format                                       #
 #                                                                  #
 # comments start with # till the end of the line                   #
 # string constant are quoted by "..." or '...'                     #
@@ -59,8 +59,8 @@ j_zn       = 5
 periodic 	 = 0,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform 	 = 0,0,0	#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
-tol1 			 = 1.00e-04 	#  tol1 used to set tolerence for non-solenoidal half-step
-tol2 			 = 1.00e-03	#  tol2 used to set tolerence for solenoidal half-step
+tol1 			 = 1.00e-05 	#  tol1 used to set tolerence for non-solenoidal half-step
+tol2 			 = 1.00e-04	#  tol2 used to set tolerence for solenoidal half-step
 tol3 			 = 1.00e-02     #  used to set tolerence for time step
 
 eps_init 	 = 1.00e-02	#  (1.5 they match first adapt) EPS used to adapt initial grid  

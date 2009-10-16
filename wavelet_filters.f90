@@ -507,11 +507,11 @@ CONTAINS
     !   3 - 3rd order in each direction
     !
     USE wlt_trns_vars    ! indx_DB
-    REAL(pr), INTENT(IN) :: u(1:nwlt, 1:n_var)              ! function, U
-    REAL(pr), INTENT(IN) :: du(1:n_var,1:nwlt,1:dim)        ! derivatives, dU
     INTEGER, INTENT (IN) :: nwlt, &                         !   nwlt, size of U and dU
          n_var, &                                           !   n_var, size of U and dU
          x_size                                             ! number of point to interpolate into
+    REAL(pr), INTENT(IN) :: u(1:nwlt, 1:n_var)              ! function, U
+    REAL(pr), INTENT(IN) :: du(1:n_var,1:nwlt,1:dim)        ! derivatives, dU
     REAL(pr), INTENT (IN) :: x(1:dim,1:x_size)              ! points to interpolate into
     INTEGER, INTENT (IN) :: interpolation_order             ! interpolation order: 0, 1, 3
     INTEGER, INTENT (IN) :: var_size                        ! number of variables to interpolate for

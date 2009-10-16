@@ -15,6 +15,7 @@
 #endif
 ! define whether to use C or Fortran style node pointer !
 !-------------------------------------------------------!
+#define DECLARE_NODE_POINTER INTEGER(pointer_pr)
 
 #ifdef TREE_NODE_POINTER_STYLE_C
 #define DECLARE_NODE_POINTER INTEGER(pointer_pr)

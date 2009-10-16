@@ -6,179 +6,20 @@
 --------------------Configuration: wlt_tree_c - Win32 Debug--------------------
 </h3>
 <h3>Command Lines</h3>
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP185.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP75.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER TREE_NODE_POINTER_STYLE_C" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\shared_modules.f90"
+/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\WorkCases\Oleg\shanon\shanon_elliptic_poisson.f90"
 ]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP186.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP76.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER TREE_NODE_POINTER_STYLE_C" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\debug_vars.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP187.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER TREE_NODE_POINTER_STYLE_C" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fft.interface.temperton.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fft.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP188.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER TREE_NODE_POINTER_STYLE_C" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_vars.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP189.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER TREE_NODE_POINTER_STYLE_C" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fft_util.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP18A.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER TREE_NODE_POINTER_STYLE_C" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\WorkCases\Oleg\ExternalFlow\rotary_blades.PARAMS.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree_vars.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\domain_zoltan_empty.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree_vars.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP18B.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER TREE_NODE_POINTER_STYLE_C" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP18C.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER TREE_NODE_POINTER_STYLE_C" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\parallel.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\additional_nodes.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\io_3d_vars.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP18D.tmp" with contents
-[
-/browser:"Debug/" /check:arg_temp_created /check:bounds /check:format /check:power /check:output_conversion /check:overflow /check:underflow /compile_only /dbglibs /debug:full /define:"_MSC_VER TREE_NODE_POINTER_STYLE_C" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wlt_3d_main_vars.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP18E.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER TREE_NODE_POINTER_STYLE_C" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\spectra.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_filters_vars.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_filters.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP18F.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER TREE_NODE_POINTER_STYLE_C" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\vector_util.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\util_3d.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\input_files_reader.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP190.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER TREE_NODE_POINTER_STYLE_C" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\sgs_incompressible.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\elliptic_solve_3d_vars.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP191.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER TREE_NODE_POINTER_STYLE_C" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\elliptic_solve_3d.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP192.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER TREE_NODE_POINTER_STYLE_C" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\WorkCases\Oleg\ExternalFlow\rotary_blades.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP193.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER TREE_NODE_POINTER_STYLE_C" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:nofileopt /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\zgetri.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\zgetrf.f"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP194.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER TREE_NODE_POINTER_STYLE_C" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\io_3d.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP195.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER TREE_NODE_POINTER_STYLE_C" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
+/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
 "C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\default_util.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP196.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER TREE_NODE_POINTER_STYLE_C" /fpp /iface:nomixed_str_len_arg /iface:default /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\read_netcdf.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP197.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER TREE_NODE_POINTER_STYLE_C" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
 "C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\time_int_cn.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\ch_resolution_fs.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\read_data_wray.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\read_init.f90"
 "C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\time_int_krylov_3d.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP198.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER TREE_NODE_POINTER_STYLE_C" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\hyperbolic.f90"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP199.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER TREE_NODE_POINTER_STYLE_C" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
 "C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wlt_3d_main.f90"
 ]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP19A.tmp" with contents
-[
-/nologo /MLd /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /FR"Debug/" /Fp"Debug/wlt_tree_c.pch" /YX /Fo"Debug/" /Fd"Debug/" /FD /GZ /c 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\C++\tree.cxx"
-]
-Creating command line "cl.exe @C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP19A.tmp" 
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP19B.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER TREE_NODE_POINTER_STYLE_C" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:nofileopt /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\r1mach.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\needblas.f"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP19C.tmp" with contents
-[
-/nologo /MLd /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /FR"Debug/" /Fp"Debug/wlt_tree_c.pch" /YX /Fo"Debug/" /Fd"Debug/" /FD /GZ /c 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\C++\interface.cxx"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\C++\io.cxx"
-]
-Creating command line "cl.exe @C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP19C.tmp" 
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP19D.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER TREE_NODE_POINTER_STYLE_C" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:nofileopt /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\gaussq.f"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP19E.tmp" with contents
-[
-/browser:"Debug/" /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER TREE_NODE_POINTER_STYLE_C" /fpp /f77rtl /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /real_size:64 /stand:none /traceback /warn:argument_checking /warn:nofileopt /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP19F.tmp" with contents
-[
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER TREE_NODE_POINTER_STYLE_C" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:nofileopt /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dtrsm.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dqage.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dqag.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgels.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgeev.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\derfc.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\derf.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\d1mach.f"
-]
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1A0.tmp" with contents
-[
-/nologo /MLd /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /FR"Debug/" /Fp"Debug/wlt_tree_c.pch" /YX /Fo"Debug/" /Fd"Debug/" /FD /GZ /c 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\C++\amr.cxx"
-]
-Creating command line "cl.exe @C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1A0.tmp" 
-Creating temporary file "C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1A1.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP77.tmp" with contents
 [
 netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x1dcd6500 /subsystem:console /incremental:no /pdb:"Debug/wlt_tree_c.pdb" /debug /machine:I386 /out:"Debug/wlt_tree_c.exe" /libpath:".." 
 .\Debug\additional_nodes.obj
@@ -218,9 +59,9 @@ netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.
 .\Debug\read_data_wray.obj
 .\Debug\read_init.obj
 .\Debug\read_netcdf.obj
-.\Debug\rotary_blades.obj
-.\Debug\rotary_blades.PARAMS.obj
 .\Debug\sgs_incompressible.obj
+.\Debug\shanon_elliptic_poisson.obj
+.\Debug\shanon_elliptic_poisson.PARAMS.obj
 .\Debug\shared_modules.obj
 .\Debug\spectra.obj
 .\Debug\time_int_cn.obj
@@ -239,238 +80,31 @@ netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.
 .\Debug\zgetrf.obj
 .\Debug\zgetri.obj
 ]
-Creating command line "link.exe @C:\DOCUME~1\OLEGVA~1\LOCALS~1\Temp\RSP1A1.tmp"
+Creating command line "link.exe @C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP77.tmp"
 <h3>Output Window</h3>
 Compiling Fortran...
-shared_modules.i90
-Compiling Fortran...
-autoCAD_geometry.i90
-debug_vars.i90
-Compiling Fortran...
-fft.interface.temperton.i90
-fft.i90
-Compiling Fortran...
-wavelet_3d_vars.i90
-Compiling Fortran...
-fft_util.i90
-Compiling Fortran...
-rotary_blades.PARAMS.i90
-db_tree_vars.i90
-domain_zoltan_empty.i90
-wavelet_3d_tree_vars.i90
-Compiling Fortran...
-wavelet_3d.i90
-Compiling Fortran...
-parallel.i90
-additional_nodes.i90
-io_3d_vars.i90
-Compiling Fortran...
-wlt_3d_main_vars.i90
+shanon_elliptic_poisson.i90
 Compiling Fortran...
 
 ------------------------------------------------------------------------
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90:
-   10: #define TREE_NODE_POINTER_STYLE_C
-                                        ^
-** warning  on line 10 in C:\Oleg_Vasilyev\Res: pernicious macro
-     redefinition.
+C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wlt_3d_main.f90:
+  506: #ifdef OLEG_CONV !OLEG: convergence test
+                        ^
+** warning  on line 506 in C:\Oleg_Vasilyev\Res: illegal token on pp
+     directive line.
 
-db_tree.i90
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(510) : Error: Syntax error, found '::' when expecting one of: ( : % . = =>
-    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
--------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(674) : Error: Syntax error, found '::' when expecting one of: ( : % . = =>
-    DECLARE_NODE_POINTER :: c_pointer
--------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(705) : Error: Syntax error, found '::' when expecting one of: ( : % . = =>
-    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
--------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(759) : Error: Syntax error, found '::' when expecting one of: ( : % . = =>
-    DECLARE_NODE_POINTER :: c_pointer
--------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(808) : Error: Syntax error, found '::' when expecting one of: ( : % . = =>
-    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
--------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(923) : Error: Syntax error, found '::' when expecting one of: ( : % . = =>
-    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
--------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(1059) : Error: Syntax error, found '::' when expecting one of: ( : % . = =>
-    DECLARE_NODE_POINTER :: c_pointer, c_pointer1, c_pointer2
--------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(1170) : Error: Syntax error, found '::' when expecting one of: ( : % . = =>
-    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
--------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(1280) : Error: Syntax error, found '::' when expecting one of: ( : % . = =>
-    DECLARE_NODE_POINTER :: c_pointer, c_pointer1, c_tmp
--------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(1413) : Error: Syntax error, found '::' when expecting one of: ( : % . = =>
-    DECLARE_NODE_POINTER :: c_pointer, c_pointer1, c_pointer_tmp
--------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(1790) : Error: Syntax error, found '::' when expecting one of: ( : % . = =>
-    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
--------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(1974) : Error: Syntax error, found '::' when expecting one of: ( : % . = =>
-    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
--------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(2033) : Error: Syntax error, found '::' when expecting one of: ( : % . = =>
-    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
--------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(2203) : Error: Syntax error, found '::' when expecting one of: ( : % . = =>
-    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
--------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(2489) : Error: Syntax error, found '::' when expecting one of: ( : % . = =>
-    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
--------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(2545) : Error: Syntax error, found '::' when expecting one of: ( : % . = =>
-    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
--------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(2604) : Error: Syntax error, found '::' when expecting one of: ( : % . = =>
-    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
--------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(2674) : Error: Syntax error, found '::' when expecting one of: ( : % . = =>
-    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
--------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(2892) : Error: Syntax error, found '::' when expecting one of: ( : % . = =>
-    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
--------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(2941) : Error: Syntax error, found '::' when expecting one of: ( : % . = =>
-    DECLARE_NODE_POINTER :: c_pointer
--------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(2966) : Error: Syntax error, found '::' when expecting one of: ( : % . = =>
-    DECLARE_NODE_POINTER :: c_pointer
--------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(2990) : Error: Syntax error, found '::' when expecting one of: ( : % . = =>
-    DECLARE_NODE_POINTER :: c_pointer, c_pointer1, c_pointer2
--------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(676) : Error: A specification statement cannot appear in the executable section.
-    INTEGER  :: ierr
-----^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(761) : Error: A specification statement cannot appear in the executable section.
-    INTEGER :: j_df, wlt_type, face_type, iloc
-----^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(762) : Error: A specification statement cannot appear in the executable section.
-    INTEGER  :: j, i_type
-----^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(2943) : Error: A specification statement cannot appear in the executable section.
-    INTEGER  :: ierr, i, cproc
-----^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(2962) : Error: This name does not have a type, and must have an explicit type.   [C_POINTER]
-  FUNCTION is_ok( c_pointer )
-------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(674) : Error: This name does not have a type, and must have an explicit type.   [DECLARE_NODE_POINTER]
-    DECLARE_NODE_POINTER :: c_pointer
-----^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(674) : Error: This name does not have a type, and must have an explicit type.   [C_POINTER]
-    DECLARE_NODE_POINTER :: c_pointer
-----------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90(680) : Error: This name does not have a type, and must have an explicit type.   [IERR]
-    CALL DB_add_node (ixyz_loc,j,ierr,c_pointer,idp(pos),loc_list)
----------------------------------^
-(2875) : Severe: Too many errors, exiting
-wavelet_3d_tree.i90
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(102) : Error: Error in opening the Library module file.   [DB_TREE]
-    USE db_tree
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(166) : Error: Error in opening the Library module file.   [DB_TREE]
-    USE db_tree          ! ..._DB
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(194) : Error: Error in opening the Library module file.   [DB_TREE]
-    USE db_tree          ! ..._DB
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(278) : Error: Error in opening the Library module file.   [DB_TREE]
-    USE db_tree          ! ..._DB
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(369) : Error: Error in opening the Library module file.   [DB_TREE]
-    USE db_tree
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(457) : Error: Error in opening the Library module file.   [DB_TREE]
-    USE db_tree
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(538) : Error: Error in opening the Library module file.   [DB_TREE]
-    USE db_tree
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(649) : Error: Error in opening the Library module file.   [DB_TREE]
-    USE db_tree          ! ..._DB
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(1215) : Error: Error in opening the Library module file.   [DB_TREE]
-    USE db_tree                 ! init_DB_tree_aux
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(1237) : Error: Error in opening the Library module file.   [DB_TREE]
-    USE db_tree                 ! ..._DB
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(1658) : Error: Error in opening the Library module file.   [DB_TREE]
-    USE db_tree
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(2066) : Error: Error in opening the Library module file.   [DB_TREE]
-    USE db_tree
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(2108) : Error: Error in opening the Library module file.   [DB_TREE]
-    USE db_tree
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(2121) : Error: Error in opening the Library module file.   [DB_TREE]
-    USE db_tree
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(2190) : Error: Error in opening the Library module file.   [DB_TREE]
-    USE db_tree
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(2661) : Error: Error in opening the Library module file.   [DB_TREE]
-    USE db_tree
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(2701) : Error: Error in opening the Library module file.   [DB_TREE]
-    USE db_tree
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(2756) : Error: Error in opening the Library module file.   [DB_TREE]
-    USE db_tree
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(2800) : Error: Error in opening the Library module file.   [DB_TREE]
-    USE db_tree
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(217) : Error: This name does not have a type, and must have an explicit type.   [LIST_SIG]
-                   CALL DB_get_initial_type_level_node (proc, wlt_type,j,face_type,ii,c_pointer,list_sig)
-------------------------------------------------------------------------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(220) : Error: This name does not have a type, and must have an explicit type.   [IS_OK]
-                      DO WHILE (is_ok(c_pointer))
---------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(220) : Error: A logical data type is required in this context.   [IS_OK]
-                      DO WHILE (is_ok(c_pointer))
---------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(245) : Error: A logical data type is required in this context.   [IS_OK]
-                      DO WHILE (is_ok(c_pointer))
---------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(247) : Error: This name does not have a type, and must have an explicit type.   [NVARI_NWLT]
-                         CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, iwlt )
-----------------------------------------------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(307) : Error: This name does not have a type, and must have an explicit type.   [POS_SIG]
-    CALL reconstr_check_DB (HIGH_ORDER, NORMAL, pos_sig, pos_adj)
-------------------------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(307) : Error: This name does not have a type, and must have an explicit type.   [POS_ADJ]
-    CALL reconstr_check_DB (HIGH_ORDER, NORMAL, pos_sig, pos_adj)
----------------------------------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(317) : Error: This name does not have a type, and must have an explicit type.   [LIST_SIG]
-             CALL DB_get_initial_type_level_node (par_rank,wlt_type,j,face_type,ii,c_pointer,list_sig)
----------------------------------------------------------------------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(320) : Error: This name does not have a type, and must have an explicit type.   [IS_OK]
-                DO WHILE (is_ok(c_pointer))
---------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(320) : Error: A logical data type is required in this context.   [IS_OK]
-                DO WHILE (is_ok(c_pointer))
---------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90(322) : Error: This name does not have a type, and must have an explicit type.   [NVARI_NWLT]
-                   CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, iwlt )
-----------------------------------------------------------------^
-(2584) : Severe: Too many errors, exiting
-spectra.i90
-wavelet_filters_vars.i90
-wavelet_filters.i90
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_filters.f90(11) : Error: Error in opening the Library module file.   [WLT_TRNS_MOD]
-  USE wlt_trns_mod
-------^
-Error executing df.exe.
+default_util.i90
+time_int_cn.i90
+time_int_krylov_3d.i90
+wlt_3d_main.i90
+Linking...
+LINK : warning LNK4075: ignoring /EDITANDCONTINUE due to /INCREMENTAL:NO specification
+Debug/wlt_tree_c.exe : warning LNK4084: total image size 680648704 exceeds max (268435456); image may not run
 
 
 
 <h3>Results</h3>
-wlt_tree_c.exe - 61 error(s), 1 warning(s)
+wlt_tree_c.exe - 0 error(s), 3 warning(s)
 </pre>
 </body>
 </html>

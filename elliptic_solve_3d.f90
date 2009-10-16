@@ -125,6 +125,14 @@ CONTAINS
        !PAUSE  'in Linsolve before gmres'
     END IF
 
+   res(:,1:ne_local,1)=  RESHAPE( Lulocal (jmax, u_local, nlocal, ne_local, HIGH_ORDER), (/nlocal, ne_local/) )
+   PRINT *, "res 0:", MINVAL(ABS(res(:,1:ne_local,1))), MAXVAL(ABS( res(:,1:ne_local,1)))
+   res(:,1:ne_local,1)=  RESHAPE( Lulocal_diag (jmax, nlocal, ne_local, HIGH_ORDER), (/nlocal, ne_local/) )
+   PRINT *, "res 1:", MINVAL(ABS( res(:,1:ne_local,1))), MAXVAL(ABS( res(:,1:ne_local,1)))
+   
+   
+!   PRINT *, "Lulocal 0:", MINVAL(ABS(Lulocal (jmax, u_local, nlocal, ne_local, HIGH_ORDER))), MAXVAL(ABS(Lulocal (jmax, u_local, nlocal, ne_local, HIGH_ORDER)))
+!   PRINT *, "Lulocal_diag:", MINVAL(ABS(Lulocal_diag (jmax, nlocal, ne_local, HIGH_ORDER))), MAXVAL(ABS(Lulocal_diag (jmax, nlocal, ne_local, HIGH_ORDER)))
     CALL gmres (jmax, kry_p, nlocal, ne_local, HIGH_ORDER, clip, u_local, f_local, Lulocal, Lulocal_diag)
 
     IF(diagnostics_elliptic) THEN
@@ -132,11 +140,13 @@ CONTAINS
 	                        'MIN/MAX(f)=', MINVAL(f_local), MAXVAL(f_local)
        !PAUSE  'in Linsolve after gmres'
     END IF
-    
+
+    PRINT *, "Lulocal 1:", MINVAL(ABS(Lulocal (j_lev, u_local, nlocal, ne_local, HIGH_ORDER))), MAXVAL(ABS(Lulocal (j_lev, u_local, nlocal, ne_local, HIGH_ORDER)))
+
     res(:,:,j_lev) = f_local - RESHAPE( Lulocal (j_lev, u_local, nlocal, ne_local, HIGH_ORDER), (/nlocal, ne_local/) ) 
 
-
-    
+    PRINT *, "res 2:", MINVAL(ABS( res(:,:,j_lev))), MAXVAL(ABS( res(:,:,j_lev)))
+   
     IF(diagnostics_elliptic) THEN
        nlocal_global = nlocal
        tmp1 = SUM(SUM(res(:,:,j_lev)**2,DIM=2))
@@ -148,6 +158,7 @@ CONTAINS
        CALL parallel_global_sum( REALMAXVAL=tmp2 )
        CALL parallel_global_sum( REAL=tmp3 )
 #endif
+       PRINT *, 'sumdA_global=',sumdA_global
        PRINT *, 'after exactsolver: ||res||=', SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), &
             tmp2, SQRT( tmp3/sumdA_global )
     END IF
@@ -195,9 +206,13 @@ CONTAINS
                 CALL Jacoby(v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), j, m, ne_local, 1, LOW_ORDER, clip, Lulocal, Lulocal_diag)
              END DO
           ELSE
+		     PRINT *, 'v:',v(1:m,1:ne_local,j)
+			 PRINT *, 'res:',res(1:m,1:ne_local,j)
              CALL Jacoby(v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), j, m, ne_local, len_iter, LOW_ORDER, clip, Lulocal, Lulocal_diag)
           END IF
           
+          PRINT *, 'v:',v(1:m,1:ne_local,j)
+		  PRINT *, 'Lulocal:', RESHAPE (Lulocal (j, v(1:m,1:ne_local,j), m, ne_local, LOW_ORDER), (/m, ne_local/) ) 
           res(1:m,1:ne_local,j-1) = res(1:m,1:ne_local,j) - RESHAPE (Lulocal (j, v(1:m,1:ne_local,j), m, ne_local, LOW_ORDER), (/m, ne_local/) ) 
           
           !PRINT *, 'res1:', MINVAL(ABS(res(1:m,1:ne_local,j-1))), MAXVAL(ABS(res(1:m,1:ne_local,j-1)))
@@ -220,8 +235,8 @@ CONTAINS
 !!$               'res=',res(1:nlocal,1:ne_local,j-1), 'ne_local/nlocal=', ne_local, nlocal
 !!$          PRINT *,'SIZE(res)=',SIZE(res)
           
-          CALL wlt_interpolate(res(1:nlocal,1:ne_local,j-1), ne_local,  1, ne_local, j, j-1, nlocal, LOW_ORDER, INTERNAL) !original 
-!!$        CALL wlt_interpolate(res(1:nlocal,1:ne_local,j-1), ne_local,  1, ne_local, j, j-1, nlocal, LOW_ORDER, NORMAL) 
+!!$          CALL wlt_interpolate(res(1:nlocal,1:ne_local,j-1), ne_local,  1, ne_local, j, j-1, nlocal, LOW_ORDER, INTERNAL) !original 
+        CALL wlt_interpolate(res(1:nlocal,1:ne_local,j-1), ne_local,  1, ne_local, j, j-1, nlocal, LOW_ORDER, NORMAL) 
           
           IF(diagnostics_elliptic) PRINT *, 'after wlt_interpolate() MIN/MAX(res(:,:,j-1))=', &
                MINVAL(res(1:nlocal,1:ne_local,j-1)), MAXVAL(res(1:nlocal,1:ne_local,j-1))
@@ -237,9 +252,9 @@ CONTAINS
 !!$     CALL BiCGSTAB (j, m, ne_local, len_bicgstab_coarse, low_order, clip, tol_gmres, v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), Lulocal, Lulocal_diag, SCL=scl_local)
 !!$     CALL Jacoby (v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), j, m, ne_local, len_iter, LOW_ORDER, clip, Lulocal, Lulocal_diag)
        
-       !PRINT *, j, kry_p_coarse, 'm/ne_local=',m, ne_local, LOW_ORDER, clip, v(1:m,1:ne_local,j), res(1:m,1:ne_local,j)
+       PRINT *, j, kry_p_coarse, 'm/ne_local=',m, ne_local, LOW_ORDER, clip, v(1:m,1:ne_local,j), res(1:m,1:ne_local,j)
 
-       CALL gmres (j, kry_p_coarse, m, ne_local, LOW_ORDER, clip, v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), Lulocal, Lulocal_diag)
+!       CALL gmres (j, kry_p_coarse, m, ne_local, LOW_ORDER, clip, v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), Lulocal, Lulocal_diag)
        
        IF(diagnostics_elliptic) THEN
           res(1:m,1:ne_local,j) = res(1:m,1:ne_local,j) - RESHAPE (Lulocal (j, v(1:m,1:ne_local,j), m, ne_local, LOW_ORDER), (/m, ne_local/) )
@@ -346,8 +361,10 @@ CONTAINS
                   tmp2, ' m=', m
           END IF
           
-       END DO
+PAUSE
 
+       END DO
+       !!!HERE
        
        IF(diagnostics_elliptic) THEN
           PRINT *, 'MIN/MAX(u)=',MINVAL(u_local), MAXVAL(u_local), &
@@ -403,7 +420,9 @@ CONTAINS
        
        DO ie = 1, ne_local
           tmp1 = SUM(res(:,ie,j_lev)**2*dA)
-          CALL parallel_global_sum( REAL=tmp1 )
+#ifdef MULTIPROC
+         CALL parallel_global_sum( REAL=tmp1 )
+#endif
           error(ie) = SQRT( tmp1/sumdA_global )     !--l2 error
 !!$        error(ie) = MAXVAL(ABS(res(:,ie,j_lev))) !L_infty error
        END DO
@@ -793,7 +812,7 @@ CONTAINS
        
        !PRINT *, j, kry_p_coarse, 'm/ne_local=',m, ne_local, LOW_ORDER, clip, v(1:m,1:ne_local,j), res(1:m,1:ne_local,j)
 
-       CALL gmres (j, kry_p_coarse, m, ne_local, LOW_ORDER, clip, v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), Lulocal, Lulocal_diag)
+       !CALL gmres (j, kry_p_coarse, m, ne_local, LOW_ORDER, clip, v(1:m,1:ne_local,j), res(1:m,1:ne_local,j), Lulocal, Lulocal_diag)
        
        IF(diagnostics_elliptic) THEN
           res(1:m,1:ne_local,j) = res(1:m,1:ne_local,j) - RESHAPE (Lulocal (j, v(1:m,1:ne_local,j), m, ne_local, LOW_ORDER), (/m, ne_local/) )
@@ -1181,17 +1200,51 @@ CONTAINS
 
   END SUBROUTINE correction_factor
 
-  PURE FUNCTION i_clip (j) 
+  PURE FUNCTION i_clip (jlev) 
+    USE wlt_trns_vars       ! indx_DB
     IMPLICIT NONE 
-    INTEGER, INTENT (IN):: j
+    INTEGER, INTENT (IN):: jlev
     INTEGER :: i_clip
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(dim) :: ixyz
+    INTEGER, DIMENSION(0:dim) :: i_p
+	INTEGER :: iloc_clip, i, j, j_df, wlt_type, k, ih1, ih2, ih3
 
     IF (MINVAL(prd) == 1) THEN  ! all directions periodic 
        i_clip = 1
     ELSE ! atleast one direction is non-periodic
-       i_clip = Nwlt_lev(j,0) + 1! + mxyz(2)/2
+       i_clip = Nwlt_lev(jlev,0) + 1! + mxyz(2)/2
     END IF
 
+!    i_p(0) = 1
+!    DO i=1,dim
+!       i_p(i) = i_p(i-1)*(1+nxyz(i))
+!    END DO
+!    iloc_clip = 0
+!    j = 1
+!    face_type = (3**dim-1)/2
+!    wlt_type = 0
+!    DO j_df = j, j_lev
+!       DO wlt_type = MIN(j-1,1),2**dim-1
+!          nloc = indx_DB(j_df,wlt_type,face_type,j)%length
+!          IF(nloc > 0 .AND. iloc_clip == 0) THEN
+!	         k=1 
+!	         DO WHILE (k <= nloc .AND. iloc_clip == 0) 
+!		        ixyz = INT(MOD(indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz-1,i_p(1:dim))/i_p(0:dim-1))
+!				ih1 = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+!				ih2 = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+!				ih3 = indx_DB(jlev,wlt_type,face_type,j)%shift
+!		        IF(ALL(ixyz(1:dim)==2**(j_lev-1)) ) THEN
+!                   iloc_clip = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i + indx_DB(jlev,wlt_type,face_type,j)%shift
+!			    END IF
+!			    k = k + 1 
+!		     END DO
+!          END IF
+!	   END DO
+!	END DO
+!	i_clip = iloc_clip 
+
+    i_clip = 1
 
   END FUNCTION i_clip
 
@@ -1610,11 +1663,11 @@ CONTAINS
           shift=(ie-1)*nlocal
           !clipping the solution for ie variable
           !Oleg: this feature seem to cause problem with convergence, since it changes the orthogolanilzation
-          !IF(clip(ie) == 1) THEN
-          !   u_clip = v(shift+iclip,j) 
-          !   CALL parallel_broadcast( REAL=u_clip )
-          !   v(shift+1:ie*nlocal,j)= v(shift+1:ie*nlocal,j)-u_clip
-          !END IF
+          IF(clip(ie) == 1) THEN
+             u_clip = v(shift+iclip,j) 
+             CALL parallel_broadcast( REAL=u_clip )
+             v(shift+1:ie*nlocal,j)= v(shift+1:ie*nlocal,j)-u_clip
+          END IF
        END DO
        !PRINT *, 'calling Lulocal_diag() 2 from gmres(), meth = ', meth
 
@@ -2272,7 +2325,7 @@ END SUBROUTINE WGMRES_OLD
     INTEGER, DIMENSION(ne_local), INTENT(IN) :: clip
     REAL (pr), DIMENSION (1:nlocal*ne_local), INTENT (INOUT) :: u_local
     REAL (pr), DIMENSION (1:nlocal*ne_local), INTENT (IN) :: f_local
-    REAL (pr), DIMENSION (1:nlocal*ne_local)              :: res
+    REAL (pr), DIMENSION (1:nlocal*ne_local)              :: res, h1, h2, h3
     INTEGER :: i,k,ie,shift, len_h
     INTEGER :: iclip
     REAL(pr) :: u_clip
@@ -2342,7 +2395,7 @@ END SUBROUTINE WGMRES_OLD
 
 
     DO k = 1,len
-
+       h1= Lulocal (jlev, u_local, nlocal, ne_local, meth)
 
        !PRINT *, 'calling Lulocal_diag() 2 from Jacoby(), meth = ', meth
        res = ( f_local - Lulocal (jlev, u_local, nlocal, ne_local, meth) ) / Lulocal_diag_tmp
