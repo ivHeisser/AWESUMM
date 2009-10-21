@@ -219,7 +219,7 @@ CONTAINS
     COMPLEX, DIMENSION(:,:), ALLOCATABLE :: res        ! FT result for the given K-vector
     INTEGER :: ie(1:MAXDIM)                            ! variable numbers
     REAL(pr) :: appb                                   ! actual percent of points per bin
-    INTEGER :: i, delta, r, np, ii, xyz(1:dim)
+    INTEGER :: delta, r, np, ii, xyz(1:dim)
     INTEGER, ALLOCATABLE :: knum(:), klim(:,:)         ! number of points in a bin, bin limits
     INTEGER :: anob                                    ! actual number of bins
     INTEGER :: i_pe(0:dim)                             ! local analog of I_P()
@@ -257,8 +257,8 @@ CONTAINS
     klim(anob,2) = N
 
     i_pe(0) = 1                                                  ! initialize coordinate transform
-    DO i=1,dim
-       i_pe(i) = i_pe(i-1)*(nxyz(i))                             ! xyz \in [0..N-1]
+    DO ii=1,dim
+       i_pe(ii) = i_pe(ii-1)*(nxyz(ii))                          ! xyz \in [0..N-1]
     END DO
 
     knum = 0                                    ! count number of points inside each shell
@@ -363,11 +363,11 @@ CONTAINS
     tmp2 = 0.0_pr
     DO ii=1,k_max_size
        mult = 1.0_pr
-       IF (fsq(k(1,i)).EQ.0) mult = 0.5_pr
+       IF (fsq(k(1,ii)).EQ.0) mult = 0.5_pr
        
-       e = mult * SUM( ABS(res(1:dim,i))**2 )
+       e = mult * SUM( ABS(res(1:dim,ii))**2 )
        tmp1 = tmp1 + e                          ! energy through the noncircular chunk
-       tmp2 = tmp2 + e * SUM( fsq(k(1:dim,i)) ) ! dissipation ...
+       tmp2 = tmp2 + e * SUM( fsq(k(1:dim,ii)) ) ! dissipation ...
     END DO
 
     mult = ( (nxyz(1)/2+1)*PRODUCT(nxyz(2:dim)) - SUM(knum(1:anob)) ) / (1.0_pr * k_max_size)
@@ -644,7 +644,7 @@ CONTAINS
     CHARACTER*(*), INTENT(IN) :: filename
     
     CALL read_solution_dim ( filename )
-    CALL read_solution ( scl, DO_RESTART_FALSE, filename, DO_READ_ALL_VARS_TRUE )
+    CALL read_solution ( scl, filename, DO_READ_ALL_VARS_TRUE )
     n_var = SIZE(u_variable_names(:))
 
     ! at this point we have:
@@ -858,7 +858,6 @@ CONTAINS
     INTEGER, DIMENSION (:,:,:,:), ALLOCATABLE :: lvxyz_odd,lvxyz_even
     INTEGER, DIMENSION (:,:,:,:,:), ALLOCATABLE :: nlvxyz_odd,nlvxyz_even
     INTEGER :: N, M, i_coef, wlt_fmly, trnsf_type, jd_local, j_in, j_out, j
-    INTEGER , DIMENSION(6)::  ibch
     LOGICAL, DIMENSION (:), ALLOCATABLE :: i_c
     INTEGER :: idim, JJ, IDIM_, ios, D, ix, ix_even, ix_odd, ix_l, ix_h, ixpm
     INTEGER :: NXUZ_(1:MAXDIM), MXUZ_(1:MAXDIM), DIM_, NWLT_
@@ -906,24 +905,22 @@ CONTAINS
 
     DO trnsf_type = 0,n_trnsf_type
        DO wlt_fmly = 0, n_wlt_fmly
-          ibch = 0
-          IF(trnsf_type == 1) ibch = ibc
           idim = 1
           DO j = 1, j_lev-1
              DO ix = 1, mxyz(idim)*2**(j-1)
                 ix_odd = (2*ix-1)*2**(j_lev-1-j)
-                ix_l   = -MIN(ix-ibch(2*idim-1),n_prdct(wlt_fmly))
+                ix_l   = -MIN(ix-trnsf_type,n_prdct(wlt_fmly))
                 ix_h   = ix_l+2*n_prdct(wlt_fmly)-1
-                ix_h   = MIN(ix_h,mxyz(idim)*2**(j-1)-ix-ibch(2*idim))
+                ix_h   = MIN(ix_h,mxyz(idim)*2**(j-1)-ix-trnsf_type)
                 ix_l   = ix_h-2*n_prdct(wlt_fmly)+1
-                ix_l = (1-prd(idim))*MAX(ix_l,-ix+ibch(2*idim-1)) + prd(idim)*(-n_prdct(wlt_fmly))
-                ix_h = (1-prd(idim))*MIN(ix_h,mxyz(idim)*2**(j-1)-ix-ibch(2*idim)) + prd(idim)*(n_prdct(wlt_fmly) - 1)
+                ix_l = (1-prd(idim))*MAX(ix_l,-ix+trnsf_type) + prd(idim)*(-n_prdct(wlt_fmly))
+                ix_h = (1-prd(idim))*MIN(ix_h,mxyz(idim)*2**(j-1)-ix-trnsf_type) + prd(idim)*(n_prdct(wlt_fmly) - 1)
                 DO ixpm = ix_l, ix_h
                    wgh_prdct(ixpm,ix_odd,j,wlt_fmly,trnsf_type,idim)= &
                         wgh (ixpm, ix_odd, ix_l, ix_h, 2**(j_lev-1-j), prd(idim), nxyz(idim), xx(0:nxyz(idim),idim))
                 END DO
              END DO
-             DO ix = ibch(2*idim-1), mxyz(idim)*2**(j-1)-prd(idim) - ibch(2*idim)
+             DO ix = trnsf_type, mxyz(idim)*2**(j-1)-prd(idim) - trnsf_type
                 ix_even = ix*2**(j_lev-j)
                 ix_l = - MIN (ix, n_updt(wlt_fmly))
                 ix_h = ix_l + 2*n_updt(wlt_fmly) - 1
