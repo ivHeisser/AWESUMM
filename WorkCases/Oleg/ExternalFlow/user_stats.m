@@ -34,7 +34,7 @@ data = importdata(FileNameTarget);
 dimension = size(data);
 lname{1} ='Drag';
 lname{2} ='Lift';
-ylims(:,1)=[0,1];
+ylims(:,1)=[0,2];
 ylims(:,2)=[-3,3];
 plots_per_type = 3;
 t = data(:,1);
@@ -62,7 +62,7 @@ for icase = plt_strt:plt_step:plots_per_type
        var_num = icase + (ifig-1)*plots_per_type;
        ln_type=mod(plotnum-1,Nlnstyles)+1;
        plot(t,y(:,var_num),lclr(ln_type,:),'LineWidth',lineThickness);
-       legend(lg(ifig,1:plotnum),'Location','EastOutside')
+       legend(lg(ifig,1:plotnum),'Location','EastOutside');
        set(gca,'Ylim',ylims(:,ifig));
     end
    status = 'old';

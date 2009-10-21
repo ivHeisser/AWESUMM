@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen   = 'hpe_simple_nobp_dt8_BIG.'
+file_gen   = 'hpe_simple_test.'
 
 dimension  = 2		 							#  dimensions
 t_begin		 = 0.00e+00    				#  tbeg
@@ -108,7 +108,7 @@ multigrid_correction = F        # multigrid_correction
 GMRES_correction  = F           # GMRES_correction
 
 
-kry_p = 200			#  kry_p
+kry_p = 10			#  kry_p
 kry_pertrb = 0			#  kry_perturb
 kry_p_coarse = 100           	#  kry_p_coarse
 len_bicgstab = 10             	#  len_bicgstab
@@ -122,13 +122,7 @@ W3 = 0.5000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary p
 W_min = 1.00000e-02	#  W_min correcton factor 
 W_max = 1.00000e-00 	#  W_max correction factor 
 
-R_obst =  0.5           	#  R_obst: radius of sphere
 
-obstacle_X = 0,0,0 		#  Xo(:)! Location of obstacle
-obstacle_U = 0,0,0		#  Uo(:)! Velocity of obstacle
-obstacle_move = 0,0,0		#  1- Obstacle allowed to move in that direction, else == 0
-
-diameter = 1.0		#  d diameter of cylinder as an obstacle
 k_star = 8.7400000e+00 	#  k_star
 m_star = 5.0000000e+00 	#  m_star
 b_star = 0.0000000e-03 	#  b_star

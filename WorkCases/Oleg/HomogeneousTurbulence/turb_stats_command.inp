@@ -1,5 +1,5 @@
 #   General input format
-file_name 		= 'CVS0.1_Nu0.14.updt0.jmx11.db_tree'  # base input file name
+file_name 		= 'CVS0.1_Nu0.14.updt0.jmx11.db_tree.'  # base input file name
 begin_station_num 	= 0
 end_station_num		= 79
 eps_post 		= 0.0

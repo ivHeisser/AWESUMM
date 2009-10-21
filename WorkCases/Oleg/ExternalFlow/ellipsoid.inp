@@ -100,15 +100,15 @@ diagnostics_elliptic =  F       #  diagnostics_elliptic: If T print full diagnos
 GMRESflag = T              	#  GMRESflag
 BiCGSTABflag = F              	#  BiCGSTABflag
 
-Jacoby_correction = T           # Jacoby_correction
-multigrid_correction = T        # multigrid_correction
+Jacoby_correction = F           # Jacoby_correction
+multigrid_correction = F        # multigrid_correction
 GMRES_correction  = F           # GMRES_correction 
-kry_p = 3			#  kry_p
-kry_perturb = 3			#  kry_perturb
-kry_p_coarse = 100           	#  kry_p_coarse
-len_bicgstab = 6             	#  len_bicgstab
+kry_p = 10			#  kry_p
+kry_perturb = 0			#  kry_perturb
+kry_p_coarse = 0           	#  kry_p_coarse
+len_bicgstab = 0             	#  len_bicgstab
 len_bicgstab_coarse = 100	#  len_bicgstab_coarse
-len_iter = 5            	#  len_iter
+len_iter = 0            	#  len_iter
 
 W0 = 1.0000000e+00 	#  W0 underrelaxation factor for inner V-cycle
 W1 = 1.0000000e+00 	#  W1 underrelaxation factor on the finest level

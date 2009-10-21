@@ -13,9 +13,9 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen   = 'pe.'
+file_gen   = 'pe_simple.'
 #***************************************************************************************
-IC_filename 		= 'results/cocean_nh.0002.res'
+IC_filename 		= 'results/cpe.0100.res'
 IC_restart 		= F    #  ICrestart
 IC_restart_station 	= 0    #  it_start, restart file number to use (NOT iteration!)
 IC_from_file 		= F    # Do a new run with IC from a restart file
@@ -60,7 +60,7 @@ periodic 	 = 0,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform 	 = 0,0,0	#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
 tol1 			 = 1.00e-04 	#  tol1 used to set tolerence for non-solenoidal half-step
-tol2 			 = 1.00e-03	#  tol2 used to set tolerence for solenoidal half-step
+tol2 			 = 1.00e-04	#  tol2 used to set tolerence for solenoidal half-step
 tol3 			 = 1.00e-02     #  used to set tolerence for time step
 
 eps_init 	 = 1.00e-02	#  (1.5 they match first adapt) EPS used to adapt initial grid  
@@ -100,6 +100,7 @@ diagnostics_elliptic =  F       #  diagnostics_elliptic: If T print full diagnos
 GMRESflag = T              	#  GMRESflag
 BiCGSTABflag = F              	#  BiCGSTABflag
 
+
 Jacoby_correction = T           # Jacoby_correction
 multigrid_correction = T        # multigrid_correction
 GMRES_correction  = F           # GMRES_correction 
@@ -108,7 +109,7 @@ kry_perturb = 3			#  kry_perturb
 kry_p_coarse = 100           	#  kry_p_coarse
 len_bicgstab = 6             	#  len_bicgstab
 len_bicgstab_coarse = 100	#  len_bicgstab_coarse
-len_iter = 5            	#  len_iter
+len_iter = 3            	#  len_iter
 
 W0 = 1.0000000e+00 	#  W0 underrelaxation factor for inner V-cycle
 W1 = 1.0000000e+00 	#  W1 underrelaxation factor on the finest level
@@ -214,7 +215,7 @@ Ceps_model = 0	      # 0 - fixed coefficient, 1 - dynamic Bardina-like scaling, 
 
 #-------------- Constant dissipation ---------
 
-do_const_diss = F   # Adjust eps for constant dissipation
+diagdo_const_diss = F   # Adjust eps for constant dissipation
 Psgs_diss_goal=0.35 # Percent SGS dissipation we want to model
 q_eps=1.0           # Temporal filtering factor for eps change (1=no filtering)
 eps_min=0.4         # Allowable lower range for eps to change
@@ -247,7 +248,7 @@ eta_sponge    = 0.1         # eta_sponge: characteristic dumping time of sponge 
 Re   = 1.0e+02       # Reynolds number
 Fr   = 1.0	     # Froude number
 t_force_adapt = 1.0  # time when grid sencitivy to wind forcing is back to normal
-Ftop = 1.0e-01       # magnitude of distributed force at the top layer
+Ftop = 1.0e-10       # magnitude of distributed force at the top layer
 Htop = 1.0e-01       # thickness of distributed force at the top layer
 Rfloor = 2.0         # radius of the ocean floor
 xyz_floor = 0,1.1,0  # coordinate of the center of the circle representing the ocena floor
@@ -256,4 +257,6 @@ xyz_floor = 0,1.1,0  # coordinate of the center of the circle representing the o
 pressure_BC_implicit = F        # if .TRUE. - decomposition P = p + eta/Fr^2 is used.  Otherwise solved for P
 W_eta                =-1.0e+00  # in the volume eta gets convected by W_eta velocity (must non-positive)
 eta_eta              = 1.0e-00  # eta_eta: parameter for vertical diffusion of eta
-hydrostatic_decomposition = T   # if T - solve for dynamic pressure Pd, P = Pd - z/Fr^2, achieved by imposing grad_P = (0,0,-1)/Fr^2
+#hydrostatic_decomposition = T   # if T - solve for dynamic pressure Pd, P = Pd - z/Fr^2, achieved by imposing grad_P = (0,0,-1)/Fr^2
+dynamic_pressure = T   # if T - solve for dynamic pressure Pd, P = Pd - z/Fr^2, achieved by imposing grad_P = (0,0,-1)/Fr^2
+divergence_correction = F         # if T - additional projection is perfromed to ensure that the velcity on interpolated mesh is div-free

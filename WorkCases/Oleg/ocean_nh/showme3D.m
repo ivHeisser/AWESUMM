@@ -1,6 +1,15 @@
 %function out = showme3D(fileName, figType, plotType, varName, time)
 
-function showme3D(varName,st_num)
+function showme3D(fileName,varName,st_num,fig_type)
+global RYB
+global Umn
+Umn=0;
+varName
+if ~isempty(strmatch(varName,'modWij','exact'))
+    RYB=logical(1);
+else
+    RYB=logical(0);
+end
 local_dir = pwd
 if isunix
     pl = '/'
@@ -10,7 +19,7 @@ end
 global POSTPROCESS_DIR
 %POSTPROCESS_DIR = '/home/vasilyev/wlt_3d_DBs_Jonathan/post_process'
 %POSTPROCESS_DIR = 'D:\Oleg_Vasilyev\Research\FORTRAN\wlt_3d_DBs\post_process'
-POSTPROCESS_DIR = [pwd pl '..' pl '..' pl 'post_process']
+POSTPROCESS_DIR = [pwd pl '..' pl '..' pl '..' pl 'post_process']
 
 path(path,POSTPROCESS_DIR)
 path(path,[POSTPROCESS_DIR pl 'sliceomatic'])
@@ -42,12 +51,12 @@ cd(local_dir)
 % function pl = c_wlt_3d(file,j_range,eps,bounds,fig_type,plot_type,obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0)
  
 c_wlt_3d( ...
- 'CVS0.1_Nu0.09.db_tree.' ... %file,
+ fileName ... %file,
 , [ 0 20] ...% j_range,
 , 0.0 ...% eps,
-, 0 ...% bounds,
-, 'solution' ...% fig_type,
-, 'contour' ...% plot_type,
+, [-2 5 -2 2] ...% bounds,
+, fig_type ...% fig_type,
+, 'surf' ...% plot_type,
 , 'none' ...% obstacle,
 , 0 ...% az,
 , 0 ...% el,
@@ -55,5 +64,7 @@ c_wlt_3d( ...
 , varName ...% plot_comp,
 , st_num ...% station_num,
 , 0 ...% fignum,
-, [0 0 0 2]...% x0,
-, [[0 1 1]' [0 1 -1]'] ) % n0 
+, [0 0 0 1000]...% x0,
+, [[0 1 0]' [1 0 0]'] ) % n0 
+set(gca,'View',[0 90])
+

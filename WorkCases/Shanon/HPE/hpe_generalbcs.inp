@@ -261,7 +261,7 @@ delta_pen        = 1.0e-05                              # delta for penalization
 eta_pen          = 1.0e-01				# porosity for penalization
 
 #bottom bathymetry
-obstacle         = T             	                # turns on and off bottom bathymetry
+obstacle         = F             	                # turns on and off bottom bathymetry
 kappa1           = 1.0                                  # kappa used in boundary conditions at bottom
 kappa2           = 1.0e+01                              # kappa used in boundary conditions at bottom
 kappa3           = 1.0e-00                              # kappa used in boundary conditions at bottom  !!!!Currently not using!!!!

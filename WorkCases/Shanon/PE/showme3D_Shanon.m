@@ -199,7 +199,7 @@ elseif type==2
   end
 elseif type==3
   %ind1=find(x(:, 1)==0.5);
-  plot(x(:, 1), u_var(end, :), 'k', 'Linewidth', 1)
+  plot(x(:, 1), u_var(1, :), 'k', 'Linewidth', 1)
   title([var, ', It= ', num2str(iter)], 'fontsize', 14, 'fontweight', 'b')
   xlabel('x', 'fontsize', 14, 'fontweight', 'b')
   ylabel(var, 'fontsize', 14, 'fontweight', 'b')
