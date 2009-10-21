@@ -18,10 +18,10 @@ CGNSLIBDIR = /usr/local/cgnslib/lib/
 CGNSINC = /usr/local/cgnslib/include/
 
 # MPI library
-MPIINC  =
-MPILIB  =
-MPIFLAGS=       -DMULTIPROC
-
+MPIINC  =	-I/usr/local/lam-7.1.4/include/
+MPILIB  =	-L/usr/local/lam-7.1.4/lib/ -llammpio -llamf77mpi -lmpi -llam -lutil -ldl
+MPIFLAGS=       -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
+# -pthread
 
 ############################
 FC	=	pgf90
