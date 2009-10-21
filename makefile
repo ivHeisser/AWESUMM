@@ -76,7 +76,7 @@ MULTIPROC = 0
 
 # Mixed DB (Fortran, fixed sizes, line extractions)
 ifeq ($(DB),db_mix)
-CC_OBJ =tree1.cc.o interface.cc.o amr.cc.o
+CC_OBJ =tree.cc.o interface.cc.o amr.cc.o
 DATA_STRUCT_SPECIFIC_WLT = db_mix.o wavelet_3d_mix.o $(CC_OBJ)
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_mix_vars.o wavelet_3d_mix_vars.o
 DBEXTRAFLAG = -DTREE_VERSION=1
@@ -97,7 +97,7 @@ theDB:
 else
 # Tree DB (C++ quad tree with fixed size nodes)
 ifeq ($(DB),db_tree1)
-CC_OBJ = tree1.cc.o interface.cc.o amr.cc.o
+CC_OBJ = tree.cc.o interface.cc.o amr.cc.o
 DATA_STRUCT_SPECIFIC_WLT = db_tree.o wavelet_3d_tree.o $(CC_OBJ)
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o wavelet_3d_tree_vars.o
 DBEXTRAFLAG = -DTREE_VERSION=1
@@ -198,14 +198,15 @@ SHARED_OBJ =    shared_modules.o wlt_3d_main_vars.o debug_vars.o
 # Zoltan library (domain decomposition)
 ifeq ($(SUPPORT_ZOLTAN),YES)
 ifeq ($(MULTIPROC),1)
-  DOMAIN_DECOMPOSITION += domain_decomposition.o domain_zoltan.o
-  CC_OBJ               += zoltan_partitioning.cc.o
+  DOMAIN_DECOMPOSITION += domain_geometric.o domain_zoltan.o
   CCFLAG += $(ZOLTANINC) $(MPIINC)
+  CC_ZOLTAN = zoltan_partitioning.cc.o
 endif
 else
-  DOMAIN_DECOMPOSITION += domain_decomposition.o domain_zoltan_empty.o
+  DOMAIN_DECOMPOSITION += domain_geometric.o domain_zoltan_empty.o
   ZOLTANLIB=
   ZOLTANINC=
+  CC_ZOLTAN=
 endif
 
 
@@ -222,9 +223,10 @@ OBJ     =       ${SHARED_OBJ} \
 		fft/fft_util.o $(LOCALMATH) autoCAD_geometry.o additional_nodes.o \
 		wavelet_3d.o coord_mapping.o \
 		$(DOMAIN_DECOMPOSITION) parallel.o \
-		$(DATA_STRUCT_SPECIFIC_WLT) \
-		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
+		$(DATA_STRUCT_SPECIFIC_WLT) $(CC_ZOLTAN) \
+		wavelet_filters.o vector_util.o  util_3d.o input_files_reader.o \
 		sgs_incompressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
+		variable_thresholding.o \
 		$(CASE).o \
 		io.cc.o io_3d.o \
 		default_util.o time_int_cn.o read_data_wray.o read_init.o \
@@ -243,8 +245,8 @@ ifneq (,$(findstring YES,$(SUPPORT_HDF)))
 READNETCDF	=	read_netcdf.o 
 NETCDFLINK	=	read_netcdf.o -I$(HDFINC) -L$(HDFLIBDIR) -lnetcdf -L$(LIBJPEG) -ljpeg -lz $(LIBS)
 else
-READNETCDF	=	read_netcdf_no_netcdf_lib.o
-NETCDFLINK	=	read_netcdf_no_netcdf_lib.o
+READNETCDF	=	read_netcdf_empty.o
+NETCDFLINK	=	read_netcdf_empty.o
 endif
 
 ifeq ($(LINK),$(FC))
@@ -374,7 +376,7 @@ tar:
 		./case_sphere.f90 ./case_vortex_timeint_cn.f90 ./case_isoturb_timeint_cn.f90 \
 		./case_isoturb_Lagrangian_Mdl.V2.f90 ./case_isoturb_Lagrangian_Mdl.f90  \
 		./case_isoturb_Lagrangian_Mdl.f90 \
-		./read_netcdf.f90 ./read_netcdf_no_netcdf_lib.f90 ./time_int_cn.f90 \
+		./read_netcdf.f90 ./read_netcdf_empty.f90 ./time_int_cn.f90 \
 		./read_init.f90    \
 		./user_case_stubs.f90 \
 		./dgels.f ./zgetri.f ./zgetrf.f ./dgeev.f \

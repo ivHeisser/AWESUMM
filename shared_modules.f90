@@ -58,8 +58,9 @@ MODULE pde
   REAL (pr) :: xmax, xmin, ymax, ymin, xlen, ylen
   LOGICAL   :: wlog
   LOGICAL   :: imask_obstacle ! TRUE - there is an obstacle defined
-  LOGICAL   :: read_geometry  ! TRUE - the geometry is defined by geometry file defined in 
   LOGICAL   :: stationary_obstacle ! TRUE - if obstacle does not move and does not deform in time
+  REAL (pr) :: Dpenal_factor
+  LOGICAL   :: read_geometry  ! TRUE - the geometry is defined by geometry file defined in 
   INTEGER   :: it
   REAL (pr) :: tol1, tol2
   REAL (pr) :: tol3 ! used to set tolerance for time step
@@ -117,13 +118,36 @@ MODULE pde
   INTEGER :: hypermodel ! 0=no hyperbolic module, 1=user hyperbolic module
   REAL (pr), DIMENSION (:,:) , ALLOCATABLE :: sgs_mdl_force
   REAL (pr) :: total_KE ! calculated in resolved_stats()
+
+
+
+  ! Spatial Adaptive Epsilon
+  LOGICAL                  :: do_Adp_Eps_Spatial         ! Perform  Spatial Adaptation  for  Epsilon
+  INTEGER                  :: n_var_Epsilon              ! Start Index of Epsilon (defined as an Additional Variable)  in u array 
+
+  REAL (pr), ALLOCATABLE   :: eps_in_SpatialSpace(:)     ! A Global Array for  eps_in_SpatialSpace(:)  [ NOTE :: This is in addition to  u(:,n_var_Epsilon) ]
+
+  LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_adapt_eps   ! Logical map into Variables in u(,) used in 
+                                                            ! wavelet adaptation
+                                                            ! using  spatial-variable-thresholding  to determine new adaptive grid
+
+  ! Spatial Adaptive Epsilon   Evolution
+  LOGICAL                  :: do_Adp_Eps_Spatial_Evol    ! Perform  Spatial Adaptation  for  Epsilon   Usinf An Evolution Equation
+  INTEGER                  :: n_var_EpsilonEvol          ! Start Index of Epsilon (defined as an Integrated Variable)  in u array 
+
+
+
 END MODULE pde
+
+
 MODULE penalization
   USE precision
   PUBLIC
-  REAL (pr) :: eta_chi !penalization parameter
+  REAL (pr) :: eta_chi                           !penalization parameter
   REAL (pr), DIMENSION (:), ALLOCATABLE :: penal !penalization function
 END MODULE penalization
+
+
 MODULE share_consts
   USE precision
   PUBLIC

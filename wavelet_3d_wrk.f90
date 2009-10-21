@@ -75,7 +75,8 @@ MODULE wlt_trns_mod
        release_memory_DB, c_diff_fast_db, get_indices_by_coordinate,&
        mdl_filt_EPSplus, &
        indx, &                   ! need this as public for convert_output (See if they break others..)
-       pre_init_DB               ! EMPTY
+       pre_init_DB, &              ! EMPTY
+       delta_from_mask
 
 CONTAINS
 
@@ -1690,9 +1691,9 @@ CONTAINS
 
     ! 
     !---------- include all points  j <= j_zone ------------------
-    DO lz = 0, nxyz_out(3) - prd(3), 2**(j_out-j_zone)
-       DO ly = 0, nxyz_out(2) - prd(2), 2**(j_out-j_zone)
-          DO lx = 0, nxyz_out(1) - prd(1), 2**(j_out-j_zone)
+    DO lz = 0, nxyz_out(3) - prd(3), MAX(1,2**(j_out-j_zone))
+       DO ly = 0, nxyz_out(2) - prd(2), MAX(1,2**(j_out-j_zone))
+          DO lx = 0, nxyz_out(1) - prd(1), MAX(1,2**(j_out-j_zone))
              IF( dim==3) THEN
                 check = &
                      (xyzzone(1,1)<=xx(lx,1).AND.xx(lx,1)<=xyzzone(2,1).AND.&
@@ -1766,11 +1767,9 @@ CONTAINS
     INTEGER ::  ix,ix_l,ix_h,ix_oe,ixpm
     INTEGER ::  iy,iy_oe
     INTEGER ::  iz, iz_oe
-    INTEGER , DIMENSION(6) ::  ibch
-!!$  INTEGER , DIMENSION(3,7) :: fmly
-    INTEGER :: ifmly, wlt_type
-
+    INTEGER :: ifmly, wlt_type, intrnl_shft
     INTEGER :: dum_vec(1:dim), i_p(0:dim), wlt_type_fmly(dim_tmp,0:2**dim-1)
+    INTEGER, DIMENSION(dim) :: face, intrnl_trnsf
 
     wlt_type_fmly = 0
     i_p(0) = 1
@@ -1806,9 +1805,6 @@ CONTAINS
 !!$       1,0,0/)& ! psi phi phi
 !!$       ,(/3,7/))
 
-    ibch = 0
-    IF(trnsf_type == 1) ibch = ibc
-
     DO j = j_out-1, 1, -1
        !new
        !loop though 2**dim-1 families of wlts 
@@ -1835,33 +1831,37 @@ CONTAINS
                 iy_oe = (iy + wlt_type_fmly(2,ifmly)*iy- wlt_type_fmly(2,ifmly))*2**(j_out-wlt_type_fmly(2,ifmly)-jxyz(2))
                 DO ix = wlt_type_fmly(1,ifmly), mxyz(1)*2**(jxyz(1)-1) - prd(1)*(1-wlt_type_fmly(1,ifmly))
                    ix_oe = (ix + wlt_type_fmly(1,ifmly)*ix- wlt_type_fmly(1,ifmly))*2**(j_out-wlt_type_fmly(1,ifmly)-jxyz(1))
-                   ixyz(1) = ix
-                   ixyz(2) = iy
-                   ixyz(3) = iz
+                   ixyz = (/ix,iy,iz/)
+                   ixyzp = (/ix_oe,iy_oe,iz_oe/)
+
                    IF (i_mask(ix_oe,iy_oe,iz_oe)) THEN
                       DO idim = 1,dim
                          IF( wlt_type_fmly(idim,ifmly) == 1 ) THEN !odd or psi
-                            ix_l   = -MIN(ixyz(idim)-ibch(2*idim-1),n_prdct(wlt_fmly)) !use ibch for lower bndry for this dim
+                            face = (-1 + 2*INT(ixyzp(1:dim)/nxyz_out(1:dim))+ MIN(1,MOD(ixyzp(1:dim),nxyz_out(1:dim)))) * (1 - prd(1:dim))
+                            intrnl_trnsf = ABS(face)
+                            intrnl_trnsf(idim) = 0 ! no internal transform along faces and edges
+                            intrnl_shft=(1-MAXVAL(intrnl_trnsf))*trnsf_type ! to use instead of ibc
+                            ix_l   = -MIN(ixyz(idim)-intrnl_shft,n_prdct(wlt_fmly)) !lower bndry for this dim 
                             ix_h   = ix_l+2*n_prdct(wlt_fmly)-1
-                            ix_h   = MIN(ix_h,mxyz(idim)*2**(jxyz(idim)-1)-ixyz(idim)-ibch(2*idim))!use ibch for upper bndry for this dim
+                            ix_h   = MIN(ix_h,mxyz(idim)*2**(jxyz(idim)-1)-ixyz(idim)-intrnl_shft)!upper bndry for this dim
                             ix_l   = ix_h-2*n_prdct(wlt_fmly)+1
                             ix_l = &
-                                 (1-prd(idim))*MAX(ix_l,-ixyz(idim)+ibch(2*idim-1)) + prd(idim)*(-n_prdct(wlt_fmly))
+                                 (1-prd(idim))*MAX(ix_l,-ixyz(idim)+intrnl_shft) + prd(idim)*(-n_prdct(wlt_fmly))
                             ix_h = &
                                  (1-prd(idim))*MIN(ix_h,mxyz(idim)*2**(jxyz(idim)-1)- &
-                                 ixyz(idim)-ibch(2*idim)) + prd(idim)*(n_prdct(wlt_fmly) - 1)
+                                 ixyz(idim)-intrnl_shft) + prd(idim)*(n_prdct(wlt_fmly) - 1)
+
                             IF  (ix_l+ix_h+1 < 0 .AND. ix_h >= 0 .AND. prd(idim) ==0 ) THEN      ! the right boundary
-                               ix_l = MAX(ix_l,-(ix_h+1)-n_assym_prdct(wlt_fmly,trnsf_type),-ixyz(idim)+ibch(2*idim-1))
+                               ix_l = MAX(ix_l,-(ix_h+1)-n_assym_prdct(wlt_fmly,trnsf_type),-ixyz(idim)+intrnl_shft)
                             ELSE IF  (ix_l+ix_h+1 < 0 .AND. ix_h == -1 .AND. prd(idim) ==0 ) THEN!right on the right bndry
-                               ix_l = MAX(ix_l,-1-n_assym_prdct_bnd(wlt_fmly,trnsf_type),-ixyz(idim)+ibch(2*idim-1))
+                               ix_l = MAX(ix_l,-1-n_assym_prdct_bnd(wlt_fmly,trnsf_type),-ixyz(idim)+intrnl_shft)
+
                             ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l < 0 .AND. prd(idim) ==0 ) THEN  !  the left boundary
-                               ix_h = MIN(ix_h,-ix_l-1+n_assym_prdct(wlt_fmly,trnsf_type),mxyz(idim)*2**(jxyz(idim)-1)-ixyz(idim)-ibch(2*idim))
+                               ix_h = MIN(ix_h,-ix_l-1+n_assym_prdct(wlt_fmly,trnsf_type),mxyz(idim)*2**(jxyz(idim)-1)-ixyz(idim)-intrnl_shft)
                             ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l == 0 .AND. prd(idim) ==0 ) THEN !right on the left bndry
-                               ix_h = MIN(ix_h,n_assym_prdct_bnd(wlt_fmly,trnsf_type),mxyz(idim)*2**(jxyz(idim)-1)-ixyz(idim)-ibch(2*idim))   
+                               ix_h = MIN(ix_h,n_assym_prdct_bnd(wlt_fmly,trnsf_type),mxyz(idim)*2**(jxyz(idim)-1)-ixyz(idim)-intrnl_shft)   
                             END IF
-                            ixyzp(1) = ix_oe
-                            ixyzp(2) = iy_oe
-                            ixyzp(3) = iz_oe
+                            ixyzp = (/ix_oe,iy_oe,iz_oe/)
                             DO ixpm = ix_l, ix_h
                                ixyzp(idim) = (ixyz(idim)+ixpm)*2**(j_out-jxyz(idim))
                                ixyzp(idim) = (1-prd(idim))*ixyzp(idim)+prd(idim)* &
@@ -1906,8 +1906,9 @@ CONTAINS
     INTEGER :: ix,ix_l,ix_h,ixpm,ix_even,ix_odd
     INTEGER :: iy,iy_l,iy_h
     INTEGER :: iz,iz_l,iz_h
-    INTEGER :: jxyz(3), jxyz_max, ixyz(3), ixyz2
-    INTEGER , DIMENSION(6)::  ibch
+    INTEGER :: jxyz_max, ixyz2
+    INTEGER, DIMENSION(3) :: jxyz, ixyz
+
     INTEGER :: idim
      !------------ arrays used for indx_DB --------------------
     INTEGER :: j_df, j_lv, wlt_type, face_type, ishift, ibndr
@@ -2363,38 +2364,29 @@ CONTAINS
        
        CALL set_xx (xx(0:MAXVAL(nxyz(1:dim)),1:dim),h(1:j_lev,1:dim),nxyz(1:dim),MAXVAL(nxyz(1:dim)),j_lev)
 
-
-       !PRINT *, 'UUUUUUUUUUUUUUUUUUUUUUUUUUu', j_lev
-       !???????????????????????? test teh setting to confirm the correspondence with the wrk_DB
        !
        !-------- setting weights for wavelet transform
        !
        DO trnsf_type = 0,n_trnsf_type
           DO wlt_fmly = 0, n_wlt_fmly
-             IF(trnsf_type == 1) THEN
-                ibch = ibc
-             ELSE
-                ibch = 0
-             END IF
-!!$             DO idim =1,dim         !@@@
              DO j = 1, j_lev-1
                 DO idim =1,dim
                    DO ix = 1, mxyz(idim)*2**(j-1)
                       ix_odd = (2*ix-1)*2**(j_lev-1-j)
-                      ix_l   = -MIN(ix-ibch(2*idim-1),n_prdct(wlt_fmly))
+                      ix_l   = -MIN(ix-trnsf_type,n_prdct(wlt_fmly))
                       ix_h   = ix_l+2*n_prdct(wlt_fmly)-1
-                      ix_h   = MIN(ix_h,mxyz(idim)*2**(j-1)-ix-ibch(2*idim))
+                      ix_h   = MIN(ix_h,mxyz(idim)*2**(j-1)-ix-trnsf_type)
                       ix_l   = ix_h-2*n_prdct(wlt_fmly)+1
-                      ix_l = (1-prd(idim))*MAX(ix_l,-ix+ibch(2*idim-1)) + prd(idim)*(-n_prdct(wlt_fmly))
-                      ix_h = (1-prd(idim))*MIN(ix_h,mxyz(idim)*2**(j-1)-ix-ibch(2*idim)) + prd(idim)*(n_prdct(wlt_fmly) - 1)
+                      ix_l = (1-prd(idim))*MAX(ix_l,-ix+trnsf_type) + prd(idim)*(-n_prdct(wlt_fmly))
+                      ix_h = (1-prd(idim))*MIN(ix_h,mxyz(idim)*2**(j-1)-ix-trnsf_type) + prd(idim)*(n_prdct(wlt_fmly) - 1)
                       IF  (ix_l+ix_h+1 < 0 .AND. ix_h >= 0 .AND. prd(idim) ==0 ) THEN        ! the right boundary
-                         ix_l = MAX(ix_l,-(ix_h+1)-n_assym_prdct(wlt_fmly,trnsf_type),-ix+ibch(2*idim-1))
+                         ix_l = MAX(ix_l,-(ix_h+1)-n_assym_prdct(wlt_fmly,trnsf_type),-ix+trnsf_type)
                       ELSE IF  (ix_l+ix_h+1 < 0 .AND. ix_h == -1 .AND. prd(idim) ==0 ) THEN  ! right on the right boundary
-                         ix_l = MAX(ix_l,-1-n_assym_prdct_bnd(wlt_fmly,trnsf_type),-ix+ibch(2*idim-1) )
+                         ix_l = MAX(ix_l,-1-n_assym_prdct_bnd(wlt_fmly,trnsf_type),-ix+trnsf_type )
                       ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l < 0 .AND. prd(idim) ==0 ) THEN    !  the left boundary
-                         ix_h = MIN(ix_h,-ix_l-1+n_assym_prdct(wlt_fmly,trnsf_type),mxyz(idim)*2**(j-1)-ix-ibch(2*idim) )
+                         ix_h = MIN(ix_h,-ix_l-1+n_assym_prdct(wlt_fmly,trnsf_type),mxyz(idim)*2**(j-1)-ix-trnsf_type )
                       ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l == 0 .AND. prd(idim) ==0 ) THEN   ! right on the left boundary
-                         ix_h = MIN(ix_h,n_assym_prdct_bnd(wlt_fmly,trnsf_type),mxyz(idim)*2**(j-1)-ix-ibch(2*idim))   
+                         ix_h = MIN(ix_h,n_assym_prdct_bnd(wlt_fmly,trnsf_type),mxyz(idim)*2**(j-1)-ix-trnsf_type)   
                       END IF
                       !PRINT *, '@', trnsf_type, wlt_fmly, idim, ix_odd*2**(j_mx-j_lev), ix_l, ix_h, &
                       !     wgh_prdct(ix_l:ix_h, ix_odd,j,wlt_fmly,trnsf_type,idim)
@@ -2404,7 +2396,7 @@ CONTAINS
                          !@@@@
                       END DO
                    END DO
-                   DO ix = ibch(2*idim-1), mxyz(idim)*2**(j-1)-prd(idim) - ibch(2*idim)
+                   DO ix = trnsf_type, mxyz(idim)*2**(j-1)-prd(idim) - trnsf_type
                       ix_even = ix*2**(j_lev-j)
                       ix_l = - MIN (ix, n_updt(wlt_fmly))
                       ix_h = ix_l + 2*n_updt(wlt_fmly) - 1
@@ -3063,10 +3055,10 @@ CONTAINS
     INTEGER :: ix,ix_even,ix_odd
     INTEGER :: iy,iy_even,iy_odd
     INTEGER :: iz,iz_even,iz_odd
-    INTEGER , DIMENSION(6) ::  ibch
+    INTEGER :: idim, intrnl_shft
+    INTEGER, DIMENSION(3) :: ixyz
+    INTEGER, DIMENSION(dim) :: face, intrnl_trnsf
 
-    ibch = 0
-    IF(trnsf_type == 1) ibch = ibc
     !
     !----  Setting the points for wavelet transform at different levels
     !
@@ -3086,7 +3078,8 @@ CONTAINS
 
        !
        !*********** transform in x-direction *********************
-       !        
+       !
+       idim = 1
        DO iz=0,mxyz(3)*2**(jd*(j_lev-1))-prd(3),2**(j_lev-j-1)
           DO iy=0,mxyz(2)*2**(j_lev-1)-prd(2),2**(j_lev-j-1)
              DO ix = 1, mxyz(1)*2**(j-1)
@@ -3095,7 +3088,12 @@ CONTAINS
                    lvxyz_odd(j,1)=lvxyz_odd(j,1)+1
                 END IF
              END DO
-             DO ix = ibch(1), mxyz(1)*2**(j-1)-prd(1) - ibch(2)
+             ixyz=(/0,iy,iz/)
+             face = (-1 + 2*INT(ixyz(1:dim)/nxyz(1:dim))+ MIN(1,MOD(ixyz(1:dim),nxyz(1:dim)))) * (1 - prd(1:dim))
+             intrnl_trnsf = ABS(face)
+             intrnl_trnsf(idim) = 0 ! no internal transform along faces and edges
+             intrnl_shft=(1-MAXVAL(intrnl_trnsf))*trnsf_type ! to use instead of ibc
+             DO ix = intrnl_shft, mxyz(1)*2**(j-1)-prd(1) - intrnl_shft
                 ix_even = ix*2**(j_lev-j)
                 IF (i_c(ix_even,iy,iz)) THEN
                    lvxyz_even(j,1)=lvxyz_even(j,1)+1
@@ -3107,7 +3105,8 @@ CONTAINS
 
        !
        !*********** transform in y-direction *********************
-       !        
+       !       
+       idim = 2 
        DO iz=0,mxyz(3)*2**(jd*(j_lev-1))-prd(3),2**(j_lev-j-1)
           DO ix=0,mxyz(1)*2**(j_lev-1)-prd(1),2**(j_lev-j-1)
              DO iy = 1, mxyz(2)*2**(j-1)
@@ -3116,7 +3115,12 @@ CONTAINS
                    lvxyz_odd(j,2)=lvxyz_odd(j,2)+1
                 END IF
              END DO
-             DO iy = ibch(3), mxyz(2)*2**(j-1)-prd(2) - ibch(4)
+             ixyz=(/ix,0,iz/)
+             face = (-1 + 2*INT(ixyz(1:dim)/nxyz(1:dim))+ MIN(1,MOD(ixyz(1:dim),nxyz(1:dim)))) * (1 - prd(1:dim))
+             intrnl_trnsf = ABS(face)
+             intrnl_trnsf(idim) = 0 ! no internal transform along faces and edges
+             intrnl_shft=(1-MAXVAL(intrnl_trnsf))*trnsf_type ! to use instead of ibc
+             DO iy = intrnl_shft, mxyz(2)*2**(j-1)-prd(2) - intrnl_shft
                 iy_even = iy*2**(j_lev-j)
                 IF (i_c(ix,iy_even,iz)) THEN
                    lvxyz_even(j,2)=lvxyz_even(j,2)+1
@@ -3129,6 +3133,7 @@ CONTAINS
        !*********** transform in z-direction *********************
        ! 
        IF ( dim == 3 ) THEN !3D
+          idim = 3
           DO iy=0,mxyz(2)*2**(j_lev-1)-prd(2),2**(j_lev-j-1)
              DO ix=0,mxyz(1)*2**(j_lev-1)-prd(1),2**(j_lev-j-1)
                 DO iz = 1, mxyz(3)*2**(j-1)
@@ -3137,7 +3142,13 @@ CONTAINS
                       lvxyz_odd(j,3)=lvxyz_odd(j,3)+1
                    END IF
                 END DO
-                DO iz = ibch(5), mxyz(3)*2**(j-1)-prd(3) - ibch(6)
+                ixyz=(/ix,iy,0/)
+                face = (-1 + 2*INT(ixyz(1:dim)/nxyz(1:dim))+ MIN(1,MOD(ixyz(1:dim),nxyz(1:dim)))) * (1 - prd(1:dim))
+                intrnl_trnsf = ABS(face)
+                intrnl_trnsf(idim) = 0 ! no internal transform along faces and edges
+                intrnl_shft=(1-MAXVAL(intrnl_trnsf))*trnsf_type ! to use instead of ibc
+
+                DO iz = intrnl_shft, mxyz(3)*2**(j-1)-prd(3) - intrnl_shft
                    iz_even = iz*2**(j_lev-j)
                    IF (i_c(ix,iy,iz_even)) THEN
                       lvxyz_even(j,3)=lvxyz_even(j,3)+1
@@ -3178,11 +3189,10 @@ CONTAINS
     INTEGER :: iy,iy_l,iy_h,iy_even,iy_odd
     INTEGER :: iz,iz_l,iz_h,iz_even,iz_odd
 
-    INTEGER , DIMENSION(6) ::  ibch
-    INTEGER :: idim
+    INTEGER, DIMENSION(3) :: ixyz
+    INTEGER, DIMENSION(dim) :: face, intrnl_trnsf
+    INTEGER :: idim, intrnl_shft
 
-    ibch = 0
-    IF(trnsf_type == 1) ibch = ibc
     !
     !----  Setting the points for wavelet transform at different levels
     !
@@ -3204,10 +3214,14 @@ CONTAINS
        !
        !*********** transform in x-direction *********************
        ! 
+       idim = 1
        DO iz=0,mxyz(3)*2**(jd*(j_lev-1))-prd(3),2**(j_lev-j-1)
-
-          idim = 1
           DO iy=0,mxyz(2)*2**(j_lev-1)-prd(2),2**(j_lev-j-1)
+             ixyz=(/0,iy,iz/)
+             face = (-1 + 2*INT(ixyz(1:dim)/nxyz(1:dim))+ MIN(1,MOD(ixyz(1:dim),nxyz(1:dim)))) * (1 - prd(1:dim))
+             intrnl_trnsf = ABS(face)
+             intrnl_trnsf(idim) = 0 ! no internal transform along faces and edges
+             intrnl_shft=(1-MAXVAL(intrnl_trnsf))*trnsf_type ! to use instead of ibc
              DO ix = 1, mxyz(1)*2**(j-1)
                 ! ix is consecutive from 1 to max pts on this level
                 ix_odd = (2*ix-1)*2**(j_lev-1-j) 
@@ -3215,20 +3229,20 @@ CONTAINS
                 IF (i_c(ix_odd,iy,iz)) THEN
                    lvxyz_odd(j,idim)=lvxyz_odd(j,idim)+1
                    i=lvxyz_odd(j,idim)
-                   ix_l   = -MIN(ix-ibch(1),n_prdct)
+                   ix_l   = -MIN(ix-intrnl_shft,n_prdct)
                    ix_h   = ix_l+2*n_prdct-1
-                   ix_h   = MIN(ix_h,mxyz(1)*2**(j-1)-ix-ibch(2))
+                   ix_h   = MIN(ix_h,mxyz(1)*2**(j-1)-ix-intrnl_shft)
                    ix_l   = ix_h-2*n_prdct+1
-                   ix_l = (1-prd(1))*MAX(ix_l,-ix+ibch(1)) + prd(1)*(-n_prdct)
-                   ix_h = (1-prd(1))*MIN(ix_h,mxyz(1)*2**(j-1)-ix-ibch(2)) + prd(1)*(n_prdct - 1)
+                   ix_l = (1-prd(1))*MAX(ix_l,-ix+intrnl_shft) + prd(1)*(-n_prdct)
+                   ix_h = (1-prd(1))*MIN(ix_h,mxyz(1)*2**(j-1)-ix-intrnl_shft) + prd(1)*(n_prdct - 1)
                    IF  (ix_l+ix_h+1 < 0 .AND. ix_h >= 0 .AND. prd(1) ==0 ) THEN      ! the right boundary
-                      ix_l = MAX(ix_l,-(ix_h+1)-n_assym_prdct,-ix+ibch(1))
+                      ix_l = MAX(ix_l,-(ix_h+1)-n_assym_prdct,-ix+intrnl_shft)
                    ELSE IF  (ix_l+ix_h+1 < 0 .AND. ix_h == -1 .AND. prd(1) ==0 ) THEN!right on the right bndry
-                      ix_l = MAX(ix_l,-1-n_assym_prdct_bnd,-ix+ibch(1))
+                      ix_l = MAX(ix_l,-1-n_assym_prdct_bnd,-ix+intrnl_shft)
                    ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l < 0 .AND. prd(1) ==0 ) THEN  !  the left boundary
-                      ix_h = MIN(ix_h,-ix_l-1+n_assym_prdct,mxyz(1)*2**(j-1)-ix-ibch(2) )
+                      ix_h = MIN(ix_h,-ix_l-1+n_assym_prdct,mxyz(1)*2**(j-1)-ix-intrnl_shft )
                    ELSE IF  (ix_l+ix_h+1 > 0 .AND. ix_l == 0 .AND. prd(1) ==0 ) THEN !right on the left bndry
-                      ix_h = MIN(ix_h,n_assym_prdct_bnd,mxyz(1)*2**(j-1)-ix-ibch(2))   
+                      ix_h = MIN(ix_h,n_assym_prdct_bnd,mxyz(1)*2**(j-1)-ix-intrnl_shft)   
                    END IF
                    nlvxyz_odd(1,idim,i)=ix
                    nlvxyz_odd(2,idim,i)=iy
@@ -3239,7 +3253,7 @@ CONTAINS
                    !write(*,'(''nlvxyz_odd '', 7(I8, 1X ) )') idim, nlvxyz_odd(:,idim,i)
                 END IF
              END DO
-             DO ix = ibch(1), mxyz(1)*2**(j-1)-prd(1) - ibch(2)
+             DO ix = intrnl_shft, mxyz(1)*2**(j-1)-prd(1) - intrnl_shft
                 ix_even = ix*2**(j_lev-j)
                 IF (i_c(ix_even,iy,iz)) THEN
                    lvxyz_even(j,idim)=lvxyz_even(j,idim)+1
@@ -3274,28 +3288,33 @@ CONTAINS
        !
        !*********** transform in y-direction *********************
        !     
+       idim = 2
        DO iz=0,mxyz(3)*2**(jd*(j_lev-1))-prd(3),2**(j_lev-j-1)
-          idim = 2
           DO ix=0,mxyz(1)*2**(j_lev-1)-prd(1),2**(j_lev-j-1)
+             ixyz=(/ix,0,iz/)
+             face = (-1 + 2*INT(ixyz(1:dim)/nxyz(1:dim))+ MIN(1,MOD(ixyz(1:dim),nxyz(1:dim)))) * (1 - prd(1:dim))
+             intrnl_trnsf = ABS(face)
+             intrnl_trnsf(idim) = 0 ! no internal transform along faces and edges
+             intrnl_shft=(1-MAXVAL(intrnl_trnsf))*trnsf_type ! to use instead of ibc
              DO iy = 1, mxyz(2)*2**(j-1)
                 iy_odd = (2*iy-1)*2**(j_lev-1-j)
                 IF (i_c(ix,iy_odd,iz)) THEN
                    lvxyz_odd(j,idim)=lvxyz_odd(j,idim)+1
                    i=lvxyz_odd(j,idim)
-                   iy_l   = -MIN(iy-ibch(3),n_prdct)
+                   iy_l   = -MIN(iy-intrnl_shft,n_prdct)
                    iy_h   = iy_l+2*n_prdct-1
-                   iy_h   = MIN(iy_h,mxyz(2)*2**(j-1)-iy-ibch(4))
+                   iy_h   = MIN(iy_h,mxyz(2)*2**(j-1)-iy-intrnl_shft)
                    iy_l   = iy_h-2*n_prdct+1
-                   iy_l = (1-prd(2))*MAX(iy_l,-iy+ibch(3)) + prd(2)*(-n_prdct)
-                   iy_h = (1-prd(2))*MIN(iy_h,mxyz(2)*2**(j-1)-iy-ibch(4)) + prd(2)*(n_prdct - 1)
+                   iy_l = (1-prd(2))*MAX(iy_l,-iy+intrnl_shft) + prd(2)*(-n_prdct)
+                   iy_h = (1-prd(2))*MIN(iy_h,mxyz(2)*2**(j-1)-iy-intrnl_shft) + prd(2)*(n_prdct - 1)
                    IF  (iy_l+iy_h+1 < 0 .AND. iy_h >= 0 .AND. prd(2) ==0 ) THEN      ! the right boundary
-                      iy_l = MAX(iy_l,-(iy_h+1)-n_assym_prdct,-iy+ibch(3))
+                      iy_l = MAX(iy_l,-(iy_h+1)-n_assym_prdct,-iy+intrnl_shft)
                    ELSE IF  (iy_l+iy_h+1 < 0 .AND. iy_h == -1 .AND. prd(2) ==0 ) THEN!right on the right bndry
-                      iy_l = MAX(iy_l,-1-n_assym_prdct_bnd,-iy+ibch(3) )
+                      iy_l = MAX(iy_l,-1-n_assym_prdct_bnd,-iy+intrnl_shft )
                    ELSE IF  (iy_l+iy_h+1 > 0 .AND. iy_l < 0 .AND. prd(2) ==0 ) THEN  !  the left boundary
-                      iy_h = MIN(iy_h,-iy_l-1+n_assym_prdct,mxyz(2)*2**(j-1)-iy-ibch(4) )
+                      iy_h = MIN(iy_h,-iy_l-1+n_assym_prdct,mxyz(2)*2**(j-1)-iy-intrnl_shft )
                    ELSE IF  (iy_l+iy_h+1 > 0 .AND. iy_l == 0 .AND. prd(2) ==0 ) THEN ! right on the left bndry
-                      iy_h = MIN(iy_h,n_assym_prdct_bnd,mxyz(2)*2**(j-1)-iy-ibch(4))   
+                      iy_h = MIN(iy_h,n_assym_prdct_bnd,mxyz(2)*2**(j-1)-iy-intrnl_shft)   
                    END IF
                    nlvxyz_odd(1,idim,i)=ix
                    nlvxyz_odd(2,idim,i)=iy
@@ -3306,7 +3325,7 @@ CONTAINS
                    !write(*,'(''nlvxyz_odd '', 7(I8, 1X ) )') idim, nlvxyz_odd(:,idim,i)
                 END IF
              END DO
-             DO iy = ibch(3), mxyz(2)*2**(j-1)-prd(2) - ibch(4)
+             DO iy = intrnl_shft, mxyz(2)*2**(j-1)-prd(2) - intrnl_shft
                 iy_even = iy*2**(j_lev-j)
                 IF (i_c(ix,iy_even,iz)) THEN
                    lvxyz_even(j,idim)=lvxyz_even(j,idim)+1
@@ -3342,30 +3361,35 @@ CONTAINS
        !
        !*********** transform in z-direction *********************
        !  
+       idim = 3
        IF( dim == 3 ) THEN 
           DO iy=0,mxyz(2)*2**(j_lev-1)-prd(2),2**(j_lev-j-1)
              DO ix=0,mxyz(1)*2**(j_lev-1)-prd(1),2**(j_lev-j-1)
-                idim = 3
+                ixyz=(/ix,iy,0/)
+                face = (-1 + 2*INT(ixyz(1:dim)/nxyz(1:dim))+ MIN(1,MOD(ixyz(1:dim),nxyz(1:dim)))) * (1 - prd(1:dim))
+                intrnl_trnsf = ABS(face)
+                intrnl_trnsf(idim) = 0 ! no internal transform along faces and edges
+                intrnl_shft=(1-MAXVAL(intrnl_trnsf))*trnsf_type ! to use instead of ibc
                 DO iz = 1, mxyz(3)*2**(j-1)
                    iz_odd = (2*iz-1)*2**(j_lev-1-j)
                    !PRINT *,' iz_odd = ',iz_odd 
                    IF (i_c(ix,iy,iz_odd)) THEN
                       lvxyz_odd(j,idim)=lvxyz_odd(j,idim)+1
                       i=lvxyz_odd(j,idim)
-                      iz_l   = -MIN(iz-ibch(5),n_prdct)
+                      iz_l   = -MIN(iz-intrnl_shft,n_prdct)
                       iz_h   = iz_l+2*n_prdct-1
-                      iz_h   = MIN(iz_h,mxyz(3)*2**(j-1)-iz-ibch(6))
+                      iz_h   = MIN(iz_h,mxyz(3)*2**(j-1)-iz-intrnl_shft)
                       iz_l   = iz_h-2*n_prdct+1
-                      iz_l = (1-prd(3))*MAX(iz_l,-iz+ibch(5)) + prd(3)*(-n_prdct)
-                      iz_h = (1-prd(3))*MIN(iz_h,mxyz(3)*2**(j-1)-iz-ibch(6)) + prd(3)*(n_prdct - 1)
+                      iz_l = (1-prd(3))*MAX(iz_l,-iz+intrnl_shft) + prd(3)*(-n_prdct)
+                      iz_h = (1-prd(3))*MIN(iz_h,mxyz(3)*2**(j-1)-iz-intrnl_shft) + prd(3)*(n_prdct - 1)
                       IF  (iz_l+iz_h+1 < 0 .AND. iz_h >= 0 .AND. prd(3) ==0 ) THEN      ! the right boundary
-                         iz_l = MAX(iz_l,-(iz_h+1)-n_assym_prdct,-iz+ibch(5))
+                         iz_l = MAX(iz_l,-(iz_h+1)-n_assym_prdct,-iz+intrnl_shft)
                       ELSE IF  (iz_l+iz_h+1 < 0 .AND. iz_h == -1 .AND. prd(3) ==0 ) THEN!right on the right bndry
-                         iz_l = MAX(iz_l,-1-n_assym_prdct_bnd,-iz+ibch(5) )
+                         iz_l = MAX(iz_l,-1-n_assym_prdct_bnd,-iz+intrnl_shft )
                       ELSE IF  (iz_l+iz_h+1 > 0 .AND. iz_l < 0 .AND. prd(3) ==0 ) THEN  !  the left boundary
-                         iz_h = MIN(iz_h,-iz_l-1+n_assym_prdct,mxyz(3)*2**(j-1)-iz-ibch(6) )
+                         iz_h = MIN(iz_h,-iz_l-1+n_assym_prdct,mxyz(3)*2**(j-1)-iz-intrnl_shft )
                       ELSE IF  (iz_l+iz_h+1 > 0 .AND. iz_l == 0 .AND. prd(3) ==0 ) THEN ! right on the left bndry
-                         iz_h = MIN(iz_h,n_assym_prdct_bnd,mxyz(3)*2**(j-1)-iz-ibch(6))   
+                         iz_h = MIN(iz_h,n_assym_prdct_bnd,mxyz(3)*2**(j-1)-iz-intrnl_shft)   
                       END IF
                       nlvxyz_odd(1,idim,i)=ix
                       nlvxyz_odd(2,idim,i)=iy
@@ -3376,7 +3400,7 @@ CONTAINS
                       !write(*,'(''nlvxyz_odd '', 7(I8, 1X ) )') idim, nlvxyz_odd(:,idim,i)
                    END IF
                 END DO
-                DO iz = ibch(5), mxyz(3)*2**(j-1)-prd(3) - ibch(6)
+                DO iz = intrnl_shft, mxyz(3)*2**(j-1)-prd(3) - intrnl_shft
                    iz_even = iz*2**(j_lev-j)
                    IF (i_c(ix,iy,iz_even)) THEN
                       lvxyz_even(j,idim)=lvxyz_even(j,idim)+1
@@ -3672,7 +3696,6 @@ CONTAINS
     INTEGER, INTENT(IN) :: nlocal, j_in, j_out, wlt_fmly, trnsf_type
     REAL (pr), DIMENSION (1:nlocal), INTENT (INOUT) :: u
     REAL (pr) :: c_predict, mean
-    INTEGER , DIMENSION(6)::  ibch
     INTEGER :: i,j,kk
     INTEGER :: ix,ix_even,ix_odd,ixp,ixpm,ix_l,ix_h
     INTEGER :: iy,iy_even,iy_odd,iyp,iypm,iy_l,iy_h
@@ -3683,9 +3706,6 @@ CONTAINS
 
 
     !  PRINT *,'BEG:',', MAXval=',MAXVAL(ABS(wrk))
-
-    ibch = 0
-    IF(trnsf_type == 1) ibch = ibc
 
     DO i=1,lv_intrnl(j_in)
        wrk(indx(i,1),indx(i,2),indx(i,3)) = u(i)
@@ -3778,15 +3798,15 @@ CONTAINS
     !DG  Why do you make mean zero?
     mean = 0.0_pr
     kk = 0
-    DO iy = ibch(3),nxyz(2)-prd(2)-ibch(4),2**(j_lev-jmin)
-       DO ix = ibch(1),nxyz(1)-prd(1)-ibch(2),2**(j_lev-jmin)
+    DO iy = trnsf_type,nxyz(2)-prd(2)-trnsf_type,2**(j_lev-jmin)
+       DO ix = trnsf_type,nxyz(1)-prd(1)-trnsf_type,2**(j_lev-jmin)
           kk = kk +1
           mean = mean + wrk(ix,iy,iz)
        END DO
     END DO
     mean = mean/REAL(kk,pr)
-    DO iy = ibch(3),nxyz(2)-prd(2)-ibch(4),2**(j_lev-jmin)
-       DO ix = ibch(1),nxyz(1)-prd(1)-ibch(2),2**(j_lev-jmin)
+    DO iy = trnsf_type,nxyz(2)-prd(2)-trnsf_type,2**(j_lev-jmin)
+       DO ix = trnsf_type,nxyz(1)-prd(1)-trnsf_type,2**(j_lev-jmin)
           wrk(ix,iy,iz) = wrk(ix,iy,iz) - mean
        END DO
     END DO
@@ -3902,7 +3922,6 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: nlocal, j_in, j_out, wlt_fmly, trnsf_type,ie, mn_var,mx_var
     REAL (pr), DIMENSION (1:nlocal,ie), INTENT (INOUT) :: u
-    INTEGER , DIMENSION(6)::  ibch
     INTEGER :: i,j
     INTEGER :: ibndr
     INTEGER :: ishift,jmin,jmax
@@ -3911,9 +3930,6 @@ CONTAINS
 !!$    PRINT *,'j_in/j_out=',j_in, j_out,'nlocal=',nlocal
 
     DO ii = mn_var,mx_var
-       ibch = 0
-       IF(trnsf_type == 1) ibch = ibc
-
        DO i=1,lv_intrnl(j_in)
           wrk(indx(i,1),indx(i,2),indx(i,3)) = u(i,ii)
        END DO
@@ -4444,7 +4460,7 @@ CONTAINS
     !***********************************************************
     
     
-    CALL timer_start(8)
+    CALL timer_start(3)
     
     
     IF ( BTEST(debug_level,2) ) THEN
@@ -4734,7 +4750,7 @@ CONTAINS
     nwlt_p_ghost = COUNT(i_d )         ! # total active wavelets plus ghost points
     
     
-    CALL timer_stop(8)
+    CALL timer_stop(3)
     
     
   END SUBROUTINE adapt_grid
@@ -5403,6 +5419,117 @@ CONTAINS
   ! empty subroutines
   SUBROUTINE pre_init_DB
   END SUBROUTINE pre_init_DB
+
+
+  SUBROUTINE delta_from_mask(delta_local,mask_local,nlocal)
+    !--Calculates weights for volume integration based on the Trapezoid
+    !--integration rule (second-order accurate).
+    USE precision
+    USE sizes
+    USE wlt_vars
+    USE util_vars
+    USE pde
+    IMPLICIT NONE
+
+    INTEGER, INTENT(IN) :: nlocal 
+    REAL (pr), DIMENSION(nlocal), INTENT(IN)::    mask_local
+    REAL (pr), DIMENSION(nlocal), INTENT(INOUT):: delta_local
+    INTEGER :: i, j, k, m, idim
+    REAL (pr), DIMENSION(j_lev) :: delta_lev
+    INTEGER, DIMENSION(3) :: ixyz, ixyz1
+    REAL (pr), DIMENSION(dim) :: lxyz
+    INTEGER :: i1(1), ii, j_df, wlt_type, face_type, dir_type, step, step_cube
+    INTEGER, DIMENSION(0:dim) :: i_p, i_p_cube
+    INTEGER, DIMENSION(3) :: i_l, i_h
+    INTEGER, DIMENSION(3,1) :: ZERO
+
+    i_c = .FALSE.
+    i_d = .FALSE.
+    ZERO = 0
+    ixyz = 1 ! set up the last dimensions if 2-D case
+    ixyz1 = 1 ! set up the last dimensions if 2-D case
+    DO j = 1, j_lev
+       delta_lev(j)   =  PRODUCT(h(j,1:dim))**(1.0_pr/REAL(dim,pr)) !seting delta for each level of esolution
+    END DO
+
+    delta_local =  PRODUCT(h(j_mn,1:dim))**(1.0_pr/REAL(dim,pr)) !seting delta to the coarsest level
+
+    i_p_cube(0) = 1
+    i_p(0) = 1
+    DO i=1,dim
+       i_p(i) = i_p(i-1)*(1+nxyz(i))
+    END DO
+    DO j = 1, j_lev
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_lev
+                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+                   ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
+                   i_c(ixyz(1),ixyz(2),ixyz(3)) = .TRUE.                                  ! ALL active grid points
+                   i_d(ixyz(1),ixyz(2),ixyz(3)) = (mask_local(i) == 1.0_pr)               ! ALL grid points on the mask
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
+ 
+    !----------------- Calculate local delta by level ----------------------
+    step_cube = 1
+    DO j = j_mn+1,j_lev
+       step = 2**(j_lev-j)
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_lev
+                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+                   ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
+                   IF( i_d(ixyz(1),ixyz(2),ixyz(3)) ) THEN
+                      i_l(:) = MAX(ixyz(:)-step,ZERO(:,1))
+                      i_h(:) = MIN(i_l(:)+2*step,nxyz(:)) 
+                      i_l(:) = MAX(i_h(:)-2*step,ZERO(:,1))
+                      i_l(:) = (1-prd(:))*i_l(:) + prd(:)*( ixyz - step )
+                      i_h(:) = (1-prd(:))*i_h(:) + prd(:)*( ixyz + step )
+                      !getting i based on location
+                      i_p_cube(1:dim) = (i_h-i_l)/step_cube + 1
+                      DO idim =1, dim
+                         i_p_cube(idim) = i_p_cube(idim-1)*i_p_cube(idim)
+                      END DO
+                      DO m = 1,i_p_cube(dim)
+                         ixyz1 = i_l + INT(MOD(m-1,i_p_cube(1:dim))/i_p_cube(0:dim-1))*step_cube
+                         ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim) + prd(1:dim)*MOD(ixyz1(:)+9*nxyz(1:dim),nxyz(1:dim))
+                         IF( i_c(ixyz1(1),ixyz1(2),ixyz1(3)) ) THEN
+                            CALL get_indices_by_coordinate(1,ixyz1(:),j_lev,i1(1),0)
+                            delta_local(i1(1)) = delta_lev(j)
+                         END IF
+                      END DO
+                   END IF
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
+
+    !========= cleaning i_c and i_d ==================
+    DO j = 1, j_lev
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_lev
+                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+                   ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
+                   i_c(ixyz(1),ixyz(2),ixyz(3)) = .FALSE.                                  ! ALL active grid points
+                   i_d(ixyz(1),ixyz(2),ixyz(3)) = .FALSE.               ! ALL grid points on the mask
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
+
+  END SUBROUTINE delta_from_mask
 
 
 END MODULE wlt_trns_mod

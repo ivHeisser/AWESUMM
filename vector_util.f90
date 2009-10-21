@@ -153,6 +153,7 @@ SUBROUTINE Sij( u, nlocal, s, smod, traceless)
   REAL(pr) :: tmp1, tmp2
   
 
+  nS = dim*(dim+1)/2
   ! dui/dxj
   CALL c_diff_fast (u, du, d2u, j_lev, nlocal ,meth, 10, dim, 1, dim)
 
@@ -164,7 +165,6 @@ SUBROUTINE Sij( u, nlocal, s, smod, traceless)
         s(:,dim+k) = 0.5_pr * ( du(i,:,j) + du(j,:,i) ) ! 0.5* (dui/dxj + dui/dxi)
      END DO
   END DO
-  nS = k
   !
   ! Subtract trace 
   ! only makes sense in dim=3 case

@@ -24,8 +24,8 @@ CONTAINS
     USE util_vars
     USE pde
     USE user_case
-    USE debug_vars ! timers
     USE parallel
+    USE debug_vars
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
     INTEGER, INTENT (IN) :: nwlt_loc, ieq
@@ -41,7 +41,6 @@ CONTAINS
     LOGICAL :: use_default = .TRUE.
 
 
-    CALL timer_start(6)
     
 
     !
@@ -61,10 +60,11 @@ CONTAINS
     CALL user_scales( flag, use_default, u_loc, nwlt_loc, ieq, l_n_var_adapt , l_n_var_adapt_index, &
          scl, scl_fltwt)
 
-
+    
     IF( use_default ) THEN
-       IF (par_rank.EQ.0) WRITE (*,'("Using default Scales() routine, Scale_Meth = ", i3 )' ) Scale_Meth 
-
+       IF (verb_level.GT.0.AND.par_rank.EQ.0) &
+            WRITE (*,'("Using default Scales() routine, Scale_Meth = ", i3 )' ) Scale_Meth 
+       
        floor = 1.e-12_pr
        scl   =1.0_pr
        DO ie=1,ieq
@@ -103,7 +103,7 @@ CONTAINS
              ! multiply scale coefficient read in from input file
              scl = scaleCoeff * scl
              
-             IF (par_rank.EQ.0) THEN
+             IF (verb_level.GT.0.AND.par_rank.EQ.0) THEN
                 WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )' ) &
                      ie, scl(ie), scaleCoeff(ie)
                 WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
@@ -113,16 +113,16 @@ CONTAINS
        scl_old = scl !save scl for this time step
        startup_init = .FALSE.
        !PRINT *,'TEST scl_old ', scl_old
-
+       
     ELSE
-       IF (par_rank.EQ.0) WRITE (*,'("Using user_Scales() routine, Scale_Meth = ", i3 )' ) Scale_Meth 
+       IF (verb_level.GT.0.AND.par_rank.EQ.0) &
+            WRITE (*,'("Using user_Scales() routine, Scale_Meth = ", i3 )' ) Scale_Meth 
        
     END IF ! IF( use_default ) 
     
     scl_global(1:n_var) = scl  !copies to global scl array (module PDE) that can be used from other subrouthines 
 
 
-    CALL timer_stop(6)
 
 
   END SUBROUTINE scales
@@ -170,8 +170,9 @@ CONTAINS
   ! 
   ! Check exact solution at this time step if there is an exact solution for this case
   !
-  SUBROUTINE Check_Exact_Soln(u_loc,  u_ex_loc,  t_local, scl, l_n_var_exact_soln )
+  SUBROUTINE Check_Exact_Soln(u_loc,  u_ex_loc,  t_local, scl, l_n_var_exact_soln, VERB )
     USE precision
+	USE penalization
     USE pde
     USE sizes
     USE user_case
@@ -188,6 +189,11 @@ CONTAINS
     LOGICAL , INTENT (IN) :: l_n_var_exact_soln(1:n_var)
     LOGICAL , SAVE :: start = .TRUE.
     INTEGER :: i_exact, ie, i
+    LOGICAL, INTENT(IN), OPTIONAL :: VERB        ! controls screen output
+    LOGICAL :: verb_                             !
+    
+    verb_ = .FALSE.                      ! all output at
+    IF (PRESENT(VERB)) verb_ = VERB      ! processor 0 only
     
     IF( n_var_exact > 0 ) THEN 
        
@@ -221,9 +227,13 @@ CONTAINS
           WRITE(14,'(E12.5,1x,I10,1x,3(E12.5,1x) )',ADVANCE='NO') t,it !HighPrec
           
           ! Print out the results of comparing to the exact solution
-          PRINT *,'== Compare Result to User Provided Exact Solution =='
-          PRINT *,'===================================================='
+          IF (verb_) THEN
+             PRINT *,'== Compare Result to User Provided Exact Solution =='
+             PRINT *,'===================================================='
+          END IF
        END IF
+       
+       
        
        
        
@@ -232,11 +242,18 @@ CONTAINS
           i_exact = i_exact + 1
           IF( l_n_var_exact_soln(ie)  ) THEN
              
-             Linferr = MAXVAL (ABS (u_loc(1:nwlt,n_var_index(ie)) - u_ex_loc(1:nwlt,i_exact)))
-             L2err = DOT_PRODUCT ( &
-                  u_loc(1:nwlt,n_var_index(ie))-u_ex_loc(1:nwlt,i_exact), &
-                  (u_loc(1:nwlt,n_var_index(ie))-u_ex_loc(1:nwlt,i_exact))*dA(1:nwlt) )
-             
+             IF(imask_obstacle) THEN
+                Linferr = MAXVAL (ABS ((1.0_pr-penal)*(u_loc(1:nwlt,n_var_index(ie)) - u_ex_loc(1:nwlt,i_exact))))
+                L2err = DOT_PRODUCT ( &
+                     (u_loc(1:nwlt,n_var_index(ie))-u_ex_loc(1:nwlt,i_exact))*(1.0_pr-penal), &
+                     (u_loc(1:nwlt,n_var_index(ie))-u_ex_loc(1:nwlt,i_exact))*dA(1:nwlt) )
+             ELSE
+                Linferr = MAXVAL (ABS (u_loc(1:nwlt,n_var_index(ie)) - u_ex_loc(1:nwlt,i_exact)))
+                L2err = DOT_PRODUCT ( &
+                     u_loc(1:nwlt,n_var_index(ie))-u_ex_loc(1:nwlt,i_exact), &
+                     (u_loc(1:nwlt,n_var_index(ie))-u_ex_loc(1:nwlt,i_exact))*dA(1:nwlt) )
+             END IF
+
 #ifdef MULTIPROC
              CALL parallel_global_sum (REALMAXVAL=Linferr)
              CALL parallel_global_sum (REAL=L2err)
@@ -245,60 +262,70 @@ CONTAINS
              
              
              IF (par_rank.EQ.0) THEN
-                WRITE (6, '("ie=",i2," L2 error   = ",'//Err_FMT//'," scl = ",'//Err_FMT//')') &
-                     n_var_index(ie), L2err , scl(ie)
-                WRITE (6, '(6x,"Linf error = ", '//Err_FMT//'/)') Linferr
-                
+                IF (verb_) THEN
+                   WRITE (*, '("ie=",i2," L2 error   = ",'//Err_FMT//'," scl = ",'//Err_FMT//')') &
+                        n_var_index(ie), L2err , scl(ie)
+                   WRITE (*, '(6x,"Linf error = ", '//Err_FMT//'/)') Linferr
+                END IF
                 WRITE(13,'(2(E12.5,1x) )',ADVANCE='NO') L2err , Linferr !write to log file
                 WRITE(14,'(2(E20.10,1x) )',ADVANCE='NO') L2err , Linferr !HighPrec
              END IF
           END IF
        END DO
-
-
-
-
+       
+       
+       
+       
        i_exact = 0
        DO ie = 1,n_var
           i_exact = i_exact + 1
           IF( l_n_var_exact_soln(ie)  ) THEN
              
              ! now find relative error
-             L2error_scale = SUM(u_ex_loc(:,n_var_index(ie))**2.0_pr*dA) !--L2 error 
-             Linferror_scale = MAXVAL( ABS(u_ex_loc(:,n_var_index(ie)))) !--Linf error
-             
-             relL2err = SUM( (u_loc(:,n_var_index(ie))-u_ex_loc(:,i_exact))**2.0_pr*dA )
-             relLinferr = MAXVAL( ABS( u_loc(:,n_var_index(ie))-u_ex_loc(:,i_exact)))
-
+             IF(imask_obstacle) THEN
+                L2error_scale = SUM((1-penal)*u_ex_loc(:,n_var_index(ie))**2.0_pr*dA) !--L2 error 
+                Linferror_scale = MAXVAL( (1-penal)*ABS(u_ex_loc(:,n_var_index(ie)))) !--Linf error
+                
+                relL2err = SUM( (1-penal)*(u_loc(:,n_var_index(ie))-u_ex_loc(:,i_exact))**2.0_pr*dA )
+                relLinferr = MAXVAL( (1-penal)*ABS( u_loc(:,n_var_index(ie))-u_ex_loc(:,i_exact)))
+             ELSE
+                L2error_scale = SUM(u_ex_loc(:,n_var_index(ie))**2.0_pr*dA) !--L2 error 
+                Linferror_scale = MAXVAL( ABS(u_ex_loc(:,n_var_index(ie)))) !--Linf error
+                
+                relL2err = SUM( (u_loc(:,n_var_index(ie))-u_ex_loc(:,i_exact))**2.0_pr*dA )
+                relLinferr = MAXVAL( ABS( u_loc(:,n_var_index(ie))-u_ex_loc(:,i_exact)))
+             END IF
 #ifdef MULTIPROC
              CALL parallel_global_sum (REAL=L2error_scale)
              CALL parallel_global_sum (REAL=relL2err)
              CALL parallel_global_sum (REALMAXVAL=Linferror_scale)
              CALL parallel_global_sum (REALMAXVAL=relLinferr)
 #endif
-
+             
              IF( L2error_scale == 0.0_pr ) L2error_scale = 1.0_pr
              IF( Linferror_scale == 0.0_pr ) Linferror_scale = 1.0_pr
-
+             
              relL2err = SQRT(relL2err/L2error_scale)
              relLinferr = relLinferr/Linferror_scale
-
-             IF (par_rank.EQ.0) THEN
+             
+             IF (verb_.AND.par_rank.EQ.0) THEN
                 WRITE (6, '("ie=",i2," Rel. L2  error   = ", '//Err_FMT//'," scl = ",'//Err_FMT//')') &
                      n_var_index(ie), relL2err, scl(ie)
                 
                 WRITE (6, '(6x,"Rel. Linf error  = ", '//Err_FMT//'/)') relLinferr
              END IF
-
-
+             
+             
           END IF
        END DO
        
        
        IF (par_rank.EQ.0) THEN
-          WRITE(13,'(" ")') !finish line
-          WRITE(14,'(" ")') !finish line !HighPrec
-          PRINT *,'===================================================='
+          IF (verb_) THEN
+             WRITE(13,'(" ")') !finish line
+             WRITE(14,'(" ")') !finish line !HighPrec
+             PRINT *,'===================================================='
+          END IF
           
           CLOSE (13) !close log file
           CLOSE (14) !close log file !HighPrec

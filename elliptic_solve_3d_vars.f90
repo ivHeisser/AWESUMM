@@ -2,7 +2,7 @@
 MODULE elliptic_vars
   USE precision
   PUBLIC
-  REAL (pr) :: w0, w1, w2, w3, w_min, w_max, alph  
+  REAL (pr) :: w0, w1, w2, w3, w_penal, w_min, w_max, alph  
   INTEGER :: kry_p, kry_perturb, len_bicgstab, len_iter
   INTEGER :: kry_p_coarse, len_bicgstab_coarse
   LOGICAL :: GMRESflag, BiCGSTABflag, IterMeth, diagnostics_elliptic

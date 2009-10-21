@@ -13,14 +13,14 @@ MODULE nmp_aux
 CONTAINS
   
   ! read command line parameters
-  SUBROUTINE read_file_type_nmp (input_base_name, output_base_name, out_proc_num, verb_level, &
-       do_append, dmeth )
+  SUBROUTINE read_file_type_nmp (input_base_name, output_base_name, out_proc_num, in_proc_num, &
+       verb_level, do_append, dmeth )
 #ifdef _MSC_VER
     USE DFLIB         ! getarg()
 #endif
     USE parallel      ! par_rank_str
     INTEGER, INTENT(INOUT) :: out_proc_num, &                    ! number of in/out files
-         verb_level, dmeth
+         verb_level, dmeth, in_proc_num
     CHARACTER(LEN=MAXLEN), INTENT(INOUT) :: input_base_name, output_base_name ! in/out file names
     LOGICAL, INTENT(INOUT) :: do_append
     INTEGER, PARAMETER :: MAX_NAMES = 2
@@ -32,6 +32,7 @@ CONTAINS
     verb_level = 0
     do_append = .TRUE.                ! read all relevant .res files and append the data
     dmeth = 0                         ! domain decomposition method
+    in_proc_num = 0
     ! default values -------
 
     i = 1
@@ -47,6 +48,11 @@ CONTAINS
                 i = i + 1
                 CALL getarg( i, tmp )
                 READ( UNIT=tmp, FMT=NUM_FMT, ERR=1 ) out_proc_num
+             END IF
+             IF ( tmp(j:j).EQ.'i' ) THEN
+                i = i + 1
+                CALL getarg( i, tmp )
+                READ( UNIT=tmp, FMT=NUM_FMT, ERR=1 ) in_proc_num
              END IF
              IF ( tmp(j:j).EQ.'d' ) THEN
                 i = i + 1
@@ -104,7 +110,7 @@ CONTAINS
     RETURN
 
     ! conversion errors
-1   WRITE (*,'("Error: strange number of output files")')
+1   WRITE (*,'("Error: strange number of files")')
     WRITE (*,'("Use --help for more information.")')
     CALL term
 2   WRITE (*,'("Error: strange domain decomposition method")')
@@ -131,7 +137,8 @@ CONTAINS
        WRITE (*,'("  -h --help -?        show this message")')
        WRITE (*,'("  -d METH             output domain decomposition method (default 0)")')
        WRITE (*,'("  -v VERB             read/save_solution verbosity level (default 0)")')
-       WRITE (*,'(" ")')
+       WRITE (*,'("  -i IC_processors    optional parameter - number of input files -")')
+       WRITE (*,'("                      might be required for old versions of .res files")')
        WRITE (*,'("Examples:")')
        WRITE (*,'("  n2m -o 3 results/case.000.res out.000")')
        WRITE (*,'("    produce files out.000.p0.res, out.000.p1.res, out.000.p2.res")')

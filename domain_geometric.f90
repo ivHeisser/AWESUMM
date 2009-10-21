@@ -10,7 +10,7 @@
 ! OUTPUT PARAMETERS:
 ! NP(1:dim) - tensorial geometric decomposition between the procesors
 !
-MODULE geometric_domain_decomposition
+MODULE domain_geometric
 
   IMPLICIT NONE
   PRIVATE
@@ -243,4 +243,4 @@ CONTAINS
   END SUBROUTINE prime_factors
 
 
-END MODULE geometric_domain_decomposition
+END MODULE domain_geometric

@@ -29,9 +29,8 @@ MODULE wlt_trns_mod
   ! defined when nxyz is calculated, Needed because some complier do not support intrinsics in declarations
   INTEGER :: maxval_nxyz
   LOGICAL :: i_c_init    ! tell significant_wlt() to redefine xx if necessary
-#ifdef MULTIPROC
-  INTEGER :: n_var_to_transfer ! maximum number of variables to transfer
-#endif
+  INTEGER :: n_var_to_transfer ! maximum number of variables to transfer in parallel mode
+
   ! in addition to debug_level, define ADAPT_GRIDDEBUG, INIT_DBDEBUG, or WEIGHTSDEBUG
 !!$#define ADAPT_GRIDDEBUG
 !!$#define INIT_DBDEBUG
@@ -61,7 +60,9 @@ MODULE wlt_trns_mod
        wlt_filt, &
        wlt_interpolate, &
        debug_print_u, &                     ! DEBUG print U values
-       set_filter_window_values
+       set_filter_window_values, &
+       delta_from_mask
+
 
 CONTAINS
 
@@ -130,7 +131,7 @@ CONTAINS
     
     
 #ifdef MULTIPROC
-    !var_mask = .FALSE. ! only n_var_trns entries are used in request_known_list()
+    !var_mask = .FALSE. ! only n_var_trns entries are used in request_known_list() anyway
     var_mask(1:n_var_trns) = .TRUE.
     ! request the required nodes from lists already created in init_DB or adapt_grid
     ! (provide the mask which variables are required)
@@ -138,22 +139,17 @@ CONTAINS
 !!$    CALL make_list_and_request (var_mask, ie, list_sig, j_mx)
 #endif
 
-
+    
+    ! make the transform inside the DB, using type-level list of DB,
+    ! then copy the transform result into U_TMP from the DB
     CALL wlt_trns_DB (u_tmp(:,1:n_var_trns), nwlt_out, 1, n_var_trns, j_lev_out, wlt_fmly, NORMAL, flag)
     DO i=1,n_var_trns
        u_out(:,i_var_trns(i)) = u_tmp(:,i)
     END DO
 
-
-#ifdef MULTIPROC
-    ! delete nodes marked as from other processors from link lists and db
-    ! (we might not need this cleaning here every time)
-    CALL DB_clean_other_proc_nodes 
-#endif
-
-
+    
   END SUBROUTINE c_wlt_trns_mask
-
+  
   !
   ! Top level call to do a forward or inverse wlt transform on
   ! components mn_var,mx_var of u_in and put the result in u_out
@@ -382,7 +378,9 @@ CONTAINS
     REAL (pr), DIMENSION (1:nlocal, ie), INTENT (IN) :: u
     REAL (pr), DIMENSION (ie, 1:nlocal,dim), INTENT (INOUT) :: du,d2u
     LOGICAL :: var_mask(ie)
-
+    
+    
+    
     IF( debug_c_diff_fast>=1) THEN
        PRINT *,'    c_diff_fast() enter ===' !debug
        DO i = 1,ie
@@ -399,10 +397,15 @@ CONTAINS
        PRINT *, 'in c_diff_fast before wlt_diff_DB'
        CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
     END IF
-
+    IF( debug_c_diff_fast>=3) THEN
+       DO i=1,nlocal
+          WRITE (*,'("iwlt=",I3,", u=",G20.12,", du=",2G20.12)') i,u(i,1), du(1,i,:)
+       END DO
+       PAUSE 'before wlt_diff_DB'
+    END IF
     
     CALL wlt_diff_DB (u, du, d2u, j_in, nlocal, 1, ie, meth, id)
-
+    
     
     IF( debug_c_diff_fast>=1) THEN
        DO i = 1,mx_var-mn_var+1
@@ -421,14 +424,18 @@ CONTAINS
        END IF
        PRINT *,'    c_diff_fast() exit ===' !debug
     END IF
-    
     IF( debug_c_diff_fast>=2) THEN
-       PRINT *, 'in c_diff_fast before wlt_diff_DB'
+       PRINT *, 'in c_diff_fast after wlt_diff_DB'
        CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
     END IF
-
-    IF( debug_c_diff_fast>=3) PAUSE
-
+    IF( debug_c_diff_fast>=3) THEN
+       DO i=1,nlocal
+          WRITE (*,'("iwlt=",I3,", u=",G20.12,", du=",2G20.12)') i,u(i,1), du(1,i,:)
+       END DO
+       PAUSE 'after wlt_diff_DB'
+    END IF
+    
+    
   END SUBROUTINE c_diff_fast
   
 
@@ -631,6 +638,9 @@ CONTAINS
   ! 
   ! arguments
   ! flag  - 0 = in startup code, 1 in main loop
+  !     0 implies multiple calls in adaptation to initial conditions
+  !     1 implies single call after init_DB for a simple (or IC) restart
+  !                 or single call during each timestep
   !***********************************************************
   SUBROUTINE adapt_grid( flag ,  leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, ij_adj, &
        adj_type, scl ,new_grid)
@@ -645,41 +655,51 @@ CONTAINS
     IMPLICIT NONE
 
     INTEGER , INTENT (IN)     :: j_mn, j_mx
-    LOGICAL , INTENT (INOUT) :: new_grid
+    LOGICAL , INTENT (INOUT) :: new_grid                   ! had to be computed for flag==0 only
     INTEGER , INTENT (INOUT ) :: j_lev_a , j_lev_old
     INTEGER , INTENT (IN)     :: flag  
     INTEGER , INTENT (INOUT ) , DIMENSION(3) :: nxyz_a
     INTEGER, DIMENSION(-1:1)  , INTENT (IN) :: ij_adj, adj_type
     REAL (pr) , INTENT (IN)   :: leps 
     REAL (pr) , INTENT (IN)   :: scl(1:n_var)
-    INTEGER :: wlt_fmly, trnsf_type
-    !  LOGICAL :: startup ! true is we are inthe startup part of the code.
-    LOGICAL :: mask(1:n_var) ! 
-    INTEGER :: i, ii, j, ie, k, nwlt_new
-    INTEGER :: wlt_type, face_type, id, id1, proc, ixyz(dim)
-    INTEGER, PARAMETER :: DU = 553
-    REAL(pr) :: tmp1, tmp2
-
+    
+    REAL(pr) :: tmp1, tmp2               ! for min/max value parallel synchronization
+    LOGICAL :: mask(1:n_var), &
+         domain_change                   ! T if domain is repartitioned or initialy partitioned
+    INTEGER :: i, ii, j, ie, k, &
+         nwlt_new, wlt_fmly, &
+         trnsf_type, wlt_type, &
+         face_type, id, id1, &
+         proc, ixyz(dim)
+    
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
 #elif defined TREE_NODE_POINTER_STYLE_F
     TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
 #endif
 
-!!$    INTEGER :: i1(3),ixyzq(3)
-!!$    IF (j_lev.EQ.6) THEN
-!!$       !CALL clean_DB(list_sig,.TRUE.,.TRUE.)
-!!$       CALL clean_id_DB(list_sig)
-!!$       u = 0.0_pr
-!!$       ixyzq(1:dim) = 31
-!!$       CALL get_indices_by_coordinate(1,ixyzq(1:dim),j_mx,i1(1), 0)
-!!$       u(i1(1),1)=1.0_pr
-!!$       CALL update_db_from_u(  u , nwlt ,n_var  , 1, n_var , 1 )
-!!$       PAUSE 'XXXX'
-!!$    END IF
+    INTEGER, PARAMETER :: &
+         DU = 553, &            ! DEBUG FILE, set 6 for screen output
+         PARTITION = 0,   &     !
+         REPARTITION = 1, &     ! Zoltan partitioning input parameter
+         REFINE = 2             !
+    
+!!$    INTEGER, SAVE :: called = 0
+!!$    called = called + 1
     
     
-    CALL timer_start(8)
+    !CALL DB_update_DB    
+    !#define ADAPT_GRIDDEBUG
+    !CALL count_DB (MAXLIST=list_gho, FILE=6)
+    
+    CALL timer_start(3)
+    IF ( BTEST(debug_level,1) ) PRINT *, 'adapt_grid:'
+    
+
+#ifdef MULTIPROC
+    ! delete nodes marked as from other processors from link lists and db
+    CALL DB_clean_other_proc_nodes
+#endif
     
     
     !***********************************************************
@@ -699,10 +719,15 @@ CONTAINS
 
     j_lev_old = j_lev
     nwlt_old = nwlt
-
+    
+    
+    
+    ! Set ID significant bit
+    ! passing through the type-level list of the DB
+    ! Set j_lev and the correspondent nxyz, xx, h
     CALL significant_wlt_DB (scl(1:n_var)*leps, n_var_adapt(1:n_var,flag), 1, n_var, j_lev_old, par_rank, par_rank)
-
-
+    
+    
     !CALL DB_PRINT_INFO
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
@@ -712,23 +737,18 @@ CONTAINS
        WRITE (DU,'("j_lev=",I3)') j_lev
        WRITE (DU,'("j_lev_a=",I3)') j_lev_a
        WRITE (DU,'("j_lev_old=",I3)') j_lev_old
+       WRITE (DU, *) 'scl(1:n_var), leps=',scl(1:n_var), leps
        WRITE (DU,'("=======================================================")')
        WRITE (DU,'(" ")')
     END IF
 #endif
     
+    
+    
     CALL adjacent_wlt_DB (ij_adj, adj_type, par_rank, par_rank)
     
-    ! --- WARNING ---
-    ! we might not need synchronization right here
-    ! it could be done after the reconstruction check only
-    ! --- WARNING ---
-#ifdef MULTIPROC
-    ! start from j_mn+1 since j_mn and lower levels has been added anyway
-    CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
-#endif
-
-
+    
+    
     !CALL DB_PRINT_INFO
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
@@ -743,10 +763,14 @@ CONTAINS
     END IF
 !!$    PAUSE 'in adapt_grid after adjacent_wlt_DB'
 #endif
-
+    
+    
+    
     CALL add_nodes_DB (j_lev)
-
-
+    
+    
+    
+    
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
@@ -758,8 +782,11 @@ CONTAINS
 #endif
 
     
+    
     IF(BNDzone) THEN
        CALL bnd_zone_DB (j_lev)
+       
+       
        
 #ifdef ADAPT_GRIDDEBUG
        IF( BTEST(debug_level,2) ) THEN
@@ -771,26 +798,80 @@ CONTAINS
        END IF
 #endif
     END IF
-
-    !***********************************************************
-    !* End grid adaptation criteria
-    !***********************************************************
-
-    !***********************************************************
-    !* Special Grid adaptation criteria within zone
-    !***********************************************************
-
     
+    
+    
+    ! Special Grid adaptation criteria within zone
     CALL zone_wlt_DB (j_lev,j_zn)
+    
     
     
     !CALL DB_PRINT_INFO
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
-       WRITE (DU,'("==================== after zone_wlt ===================")')
-       CALL count_DB (MAXLIST=list_gho, FILE=DU)
+       WRITE (DU,'("==================== after zone_wlt before rc =========")')
+       CALL count_DB (MAXLIST=list_gho, FILE=DU, VERB=.TRUE.)
        WRITE (DU,'("=======================================================")')
+       WRITE (DU,'(" ")')
+    END IF
+#endif
+    !***********************************************************
+    !* End grid adaptation criteria
+    !***********************************************************
+    
+    
+    
+#ifdef MULTIPROC
+    !***********************************************************
+    !* START Repartitioning the domain
+    !*  (in timestep only; while adapting to IC 
+    !*   the domain partitioning is unchanged)
+    !***********************************************************
+    IF (flag.NE.0) THEN
+       CALL timer_start(5)
+       !
+       ! First, synchronize sig/adj list: all current processor nodes marked as
+       ! from other processors will be added to other processors as adjacent (coord+ID)
+       ! start from j_mn+1 since j_mn and lower levels have been added anyway in adjacent_DB
+       ! (otherwise some such nodes could be lost after repartitioning and DB_clean_others)
+       CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
+       !
+       !
+       ! Second, repartition.
+       ! This is the second call of domain partitioning,
+       ! the first one is in init_DB_tree_aux before DB_declare_globals with FIRSTCALL=.TRUE.
+       ! (sig+adj nodes with their function values will be moved to the correct procesors
+       CALL parallel_domain_decompose (domain_change, VERB=(par_rank.EQ.0), METH=domain_meth)
+       
+       IF (domain_change) THEN
+          !
+          ! Delete nodes marked as from other processors from link lists and db
+          ! (to clean the trees passed to other processors)
+          CALL DB_clean_other_proc_nodes
+          
+          !  The cleaning above might unnecessary clean some of the adjacent nodes
+          !  laying close to the current processor domain. Therefore,
+          !  we may need to re-mark adjacent nodes from the other processors:
+          CALL adjacent_wlt_DB (ij_adj, adj_type, par_rank, par_rank)
+          CALL add_nodes_DB (j_lev)
+          IF(BNDzone) CALL bnd_zone_DB (j_lev)
+          CALL zone_wlt_DB (j_lev,j_zn)
+          !
+       END IF
+       CALL timer_stop(5)
+    END IF
+    !***********************************************************
+    !* END Repartitioning the domain
+    !***********************************************************
+#endif
+    
+    
+#ifdef ADAPT_GRIDDEBUG
+    IF( BTEST(debug_level,2) ) THEN
+       WRITE (DU,'(" ")')
+       WRITE (DU,'("==================== after zone_wlt, right before rc =========")')
+       CALL count_DB (MAXLIST=list_gho, FILE=DU)
        WRITE (DU,'(" ")')
     END IF
 #endif
@@ -798,19 +879,42 @@ CONTAINS
     
     
     !------------- Performing a reconstruction check  ----------
+    ! through all the domain, including the current processor boundary zone
     DO trnsf_type =0,n_trnsf_type
        DO wlt_fmly = 0, n_wlt_fmly
           CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)!, par_rank, par_rank)
        END DO
     END DO
-
-        
+    
+#ifdef ADAPT_GRIDDEBUG
+    IF( BTEST(debug_level,2) ) THEN
+       WRITE (DU,'(" ")')
+       WRITE (DU,'("==================== after zone_wlt, right after rc =========")')
+       CALL count_DB (MAXLIST=list_gho, FILE=DU)!, VERB=.TRUE.)
+       WRITE (DU,'("=============================================================")')
+       WRITE (DU,'(" ")')
+    END IF
+#endif
+ 
+    
+    
 #ifdef MULTIPROC
-    ! all current processor nodes marked as from other processors
-    ! will be added to other processors as adjacent
+    ! all current processor nodes (from list_sig) marked as from other processors
+    ! will be added to other processors as adjacent (coord+ID)
     ! start from j_mn+1 since j_mn and lower levels have been added anyway in adjacent_DB
     CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
 #endif
+    
+#ifdef ADAPT_GRIDDEBUG
+    IF( BTEST(debug_level,2) ) THEN
+       WRITE (DU,'(" ")')
+       WRITE (DU,'("==================== after make_list_and_inform === =========")')
+       CALL count_DB (MAXLIST=list_gho, FILE=DU)
+       WRITE (DU,'("=============================================================")')
+       WRITE (DU,'(" ")')
+    END IF
+#endif
+
     
     
     ! indices_tree() will be sweeping through sig list
@@ -818,12 +922,13 @@ CONTAINS
     ! (for all the processors)
     CALL DB_move_zero_sig_to_gho
     
-
+    
+    
     !CALL DB_PRINT_INFO
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
-       WRITE (DU,'("==================== after reconstruction_check =======")')
+       WRITE (DU,'("================= after rc before indices_tree ========")')
        CALL count_DB (MAXLIST=list_gho, FILE=DU)!, VERB=.TRUE.)
        WRITE (DU,'("j_lev=",I3)') j_lev
        WRITE (DU,'("j_lev_a=",I3)') j_lev_a
@@ -832,15 +937,19 @@ CONTAINS
        WRITE (DU,'(" ")')
     END IF
 #endif
+    
+    
+    
+    !    Set inverse mapping (ifunction at nvarI_nwlt) for points in sig list (sig+adj)
+    !    of the DB (internal then boundary, in the order of type-level cycle);
+    !    count nwlt, set Nwlt_lev, reallocate x(nwlt) and set its values (using inverse mapping)
+    !    test if the grid is new: set new_grid
+    !    set j_full
+    !    (lists are not changed in indices_tree)
+    CALL indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_lev, j_mn, j_mx, &
+         1, &                             ! it is not a restart (-1) or first initialization (0)
+         COMPUTE_new_grid = (flag.EQ.0) ) ! set new_grid only for flag == 0 (for adapt to IC loop)
 
-
-
-
-    ! Note must call indices again with last arg 1 to initialize deriviatives
-    ! for elliptic solver (analytic solution). This needs to be fixed to work
-    ! in both cases.
-
-    CALL indices_tree (nwlt_old, nwlt, new_grid, j_lev_old, j_lev, j_mn, j_mx, 1)
 
 
 #ifdef ADAPT_GRIDDEBUG
@@ -857,16 +966,21 @@ CONTAINS
        WRITE (DU,'(" ")')
     END IF
 #endif
-
+    
+    
     
     ! add ghosts (parallel version requires some preparation and cleaning)
-    CALL DB_move_zero_sig_to_gho    
-    !CALL DB_PRINT_INFO
 #ifdef MULTIPROC
     CALL add_ghost_DB_parallel_antea
+    IF( BTEST(debug_level,2) ) THEN
+       WRITE (DU,'(" ")')
+       WRITE (DU,'("==================== after add_ghost_DB_parallel_antea =======")')
+       CALL count_DB (MAXLIST=list_gho, FILE=DU)
+    END IF
 #endif
     CALL add_ghost_DB
-
+    
+    
 !!$#ifdef MULTIPROC
 !!$    ! --- WARNING ---
 !!$    ! it seems that we might not have to inform others about ghosts and
@@ -877,6 +991,8 @@ CONTAINS
 
 
 
+    ! rewrite/create indx_DB from the nodes of sig list of the DB
+    ! (take inverse mapping, etc, from the DB)
     CALL indices_DB
 
 
@@ -897,7 +1013,7 @@ CONTAINS
 
     !
     !------------- Performing a reconstruction check  ----------
-    !
+    ! through all the domain, including the current processor boundary zone
     DO trnsf_type =0,0
        DO wlt_fmly = 0, n_wlt_fmly
           CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_gho)!, par_rank, par_rank)
@@ -970,7 +1086,7 @@ CONTAINS
           CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)!, par_rank, par_rank)
        END DO
     END DO
-    ! make list and request the required nodes
+    ! make list and request the required nodes (marked as from other processors)
     ! (provide the mask which variables are required)
     CALL make_list_and_request (n_var_interpolate(1,flag), n_var, list_sig, j_mx)
 #endif
@@ -981,7 +1097,7 @@ CONTAINS
 #ifdef ADAPT_GRIDDEBUG
     WRITE (DU,*) 'before transform: j_lev=',j_lev,'mask',mask
     DO i=1,n_var
-       WRITE (DU,'("MAXVAL(ABS(u_in(:,",I2,")))=",E17.10)') i, MAXVAL(ABS(u(:,i)))
+       WRITE (DU,'("MAXVAL(ABS(u_in(:,",I2,")))=",E22.15)') i, MAXVAL(ABS(u(:,i)))
     END DO
 #else
     IF ( BTEST(debug_level,2) ) THEN
@@ -996,7 +1112,7 @@ CONTAINS
     END IF
 #endif
 
-
+    
     
     DO i = 1,n_var !modify later with flag write_DB ....
        IF( mask(i) ) THEN
@@ -1017,7 +1133,7 @@ CONTAINS
           tmp1 = MINVAL(u(:,i)); tmp2 = MAXVAL(u(:,i))
           CALL parallel_global_sum( REALMINVAL=tmp1 )
           CALL parallel_global_sum( REALMAXVAL=tmp2 )
-          IF (par_rank.EQ.0) WRITE (*,'("MINMAX(u_in(:,",I2,"))=",2E22.15)') i, tmp1, tmp2
+          IF (par_rank.EQ.0) WRITE (*,'("MINMAX(u_out(:,",I2,"))=",2E22.15)') i, tmp1, tmp2
        END DO
     END IF
 #endif
@@ -1032,11 +1148,11 @@ CONTAINS
     
     
     
-
-
+    
+    
     ! delete nodes with zero (or old) id from all link-lists (and from db if possible)       
     CALL DB_update_DB
-
+    
     ! sweep the given list and set function values to 0 and 0.0_pr  
     CALL clean_DB(list_gho,.TRUE.,.TRUE.)
     
@@ -1118,8 +1234,10 @@ CONTAINS
 #endif
     
     
-    CALL timer_stop(8)
+    CALL timer_stop(3)
     
+    IF ( BTEST(debug_level,1) ) PRINT *, 'leaving adapt_grid:'
+    !CALL count_DB (MAXLIST=list_gho, FILE=6); PAUSE
     
   END SUBROUTINE adapt_grid
 
@@ -1189,7 +1307,7 @@ CONTAINS
     IF (PRESENT(SECOND_CALL)) is_second_call = SECOND_CALL
     ! store .inp values and set current to .res
     IF (IC_from_restart_file) THEN
-       PRINT *,'is_second_call = ',is_second_call
+       IF( BTEST(debug_level,2) ) PRINT *,'is_second_call = ',is_second_call
        n_prdct_inp = n_prdct
        n_updt_inp = n_updt
        n_prdct = n_prdct_resfile
@@ -1239,6 +1357,7 @@ CONTAINS
     !    reallocate x(nwlt), xx, etc (if necessary), set new_grid
     CALL indices_tree (nwlt_old_local, nwlt_local, new_grid, j_lev_old, j_lev_a, jmn, j_mx_l, ireg)
 
+
     
     ! add ghosts (parallel version requires some preparation and cleaning)
     ! --- WARNING ---
@@ -1246,9 +1365,13 @@ CONTAINS
     ! the only reason of that is the conformity with serial version
     ! currently ghosts values will be requested in c_diff_fast
     CALL DB_move_zero_sig_to_gho
+
+
 #ifdef MULTIPROC
     CALL add_ghost_DB_parallel_antea
 #endif
+
+
     CALL add_ghost_DB
 !!$#ifdef MULTIPROC
 !!$    IF( BTEST(debug_level,0) ) CALL add_ghost_DB_parallel_postea ( CLEAN=.FALSE. )
@@ -1302,6 +1425,11 @@ CONTAINS
     END IF
 #endif
 #endif
+    DO trnsf_type =0,0
+       DO wlt_fmly = 0, n_wlt_fmly
+          CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_gho)!, par_rank, par_rank)
+       END DO
+    END DO
 
 
     !
@@ -1362,6 +1490,7 @@ CONTAINS
           CALL make_list_and_request (n_var_interpolate(1,flag), n_var, list_sig, j_mx)
 #endif
        END IF
+       
        
        
        IF (.NOT.is_second_call) THEN
@@ -1535,11 +1664,13 @@ CONTAINS
     ! without printing of output in count_DB
     CALL count_DB( OUTPUT=.FALSE. )
     IF( BTEST(debug_level,2) ) PRINT *, 'init_DB: finished'
+    !CALL count_DB (MAXLIST=list_gho, FILE=6)
     
   END SUBROUTINE init_DB
   
 
-  SUBROUTINE indices_tree (nwlt_old_l, nwlt_l, new_grid, j_lev_old, j_lev_a, j_mn_local, j_mx_local, ireg)
+  SUBROUTINE indices_tree (nwlt_old_l, nwlt_l, new_grid, j_lev_old, j_lev_a, j_mn_local, j_mx_local, ireg, &
+       COMPUTE_new_grid )
     USE precision
     USE sizes             ! nwlt
     USE wlt_vars          ! dim,n nxyz
@@ -1556,6 +1687,7 @@ CONTAINS
     INTEGER, INTENT (IN) :: j_mn_local, j_mx_local, ireg
     INTEGER, INTENT (INOUT) :: nwlt_l, nwlt_old_l, j_lev_old, j_lev_a
     LOGICAL, INTENT (INOUT) :: new_grid
+    LOGICAL, INTENT(IN), OPTIONAL :: COMPUTE_new_grid             ! do set output new_grid value
     LOGICAL :: lchk
     INTEGER :: i,ii,ih,j,k,l,meth,nD,wlt_fmly,trnsf_type
     INTEGER :: ix,ix_l,ix_h,ixpm,ix_even,ix_odd
@@ -1574,12 +1706,18 @@ CONTAINS
     !-----------   DB specific variables -------------------------------
     INTEGER :: id,ierr, count, i0, cproc
     REAL (pr), DIMENSION (1:n_var) :: tmp_u           ! temporal extract from u (to shut up compiler warning)
+    LOGICAL :: do_COMPUTE_new_grid                    ! do set output new_grid value
 
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
 #elif defined TREE_NODE_POINTER_STYLE_F
     TYPE(node), POINTER :: c_pointer, c_pointer1      ! (Fortran's native pointer)
 #endif
+
+
+    do_COMPUTE_new_grid = .TRUE.
+    IF (PRESENT(COMPUTE_new_grid)) do_COMPUTE_new_grid = COMPUTE_new_grid
+    
 
     !------------------------------------------------------------------    
     
@@ -1624,7 +1762,7 @@ CONTAINS
              END DO
           END DO
        END DO
-       PRINT *,'nxyz=',nxyz, 'nwlt=',nwlt_l, '#set_id=',count
+       IF( BTEST(debug_level,2) ) PRINT *,'nxyz=',nxyz, 'nwlt=',nwlt_l, '#set_id=',count
        
        ! reallocate U for the nodes of the current processor only
        ! (read_solution could read some extra nodes during domain re-decomposition)
@@ -1705,7 +1843,7 @@ CONTAINS
        !????????????????????????? HOW DOES THIS WORK IN OLD VERSION OF THE TREE
        !OLEG: possibley can rearrange this
        j_lev_old = j_lev
-       nwlt_old_l = nwlt_l
+       nwlt_old_l = nwlt_l  ! nwlt before that subroutine has been call
     END IF
     
     !
@@ -1875,67 +2013,82 @@ CONTAINS
           END DO
        END DO
     END DO
-
     
-    ! test if the grid is new
-    new_grid = .TRUE.                              ! default case of nwlt_old != nwlt
-    IF (nwlt_old_l == nwlt_l .AND. ireg /= 0) THEN     ! otherwise test pos_old bit for each node
-       new_grid=.FALSE.
-       LOOP_J: DO proc = par_rank, par_rank !0, par_size-1
-          DO j = 1, j_mx
-             DO wlt_type = MIN(j-1,1),2**dim - 1
-                DO face_type = 0, 3**dim - 1
-                   CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
-                   IF(ii > 0) THEN
-                      
-                      DO WHILE (is_ok(c_pointer))
+    
+    
+    IF (do_COMPUTE_new_grid) THEN
+       !
+       ! test if the grid is new
+       !
+       new_grid = .TRUE.                              ! default case of nwlt_old != nwlt
+       
+       IF (nwlt_old_l == nwlt_l .AND. ireg /= 0) THEN     ! otherwise test pos_old bit for each node
+!!$       IF (ireg /= 0) THEN
+          new_grid=.FALSE.
+          LOOP_J: DO proc = par_rank, par_rank !0, par_size-1
+             DO j = 1, j_mx
+                DO wlt_type = MIN(j-1,1),2**dim - 1
+                   DO face_type = 0, 3**dim - 1
+                      CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
+                      IF(ii > 0) THEN
+                         
+                         DO WHILE (is_ok(c_pointer))
 #ifdef TREE_NODE_POINTER_STYLE_C
-                         CALL DB_get_id_by_pointer (c_pointer,id)
-                         IF(.NOT.BTEST(id,pos_old)) THEN
-                            new_grid = .TRUE.
-                            EXIT LOOP_J
-                         END IF
-                         CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
-                         c_pointer = c_pointer1
+                            CALL DB_get_id_by_pointer (c_pointer,id)
+                            IF(.NOT.BTEST(id,pos_old)) THEN
+                               new_grid = .TRUE.
+                               EXIT LOOP_J
+                            END IF
+                            CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+                            c_pointer = c_pointer1
 #elif defined TREE_NODE_POINTER_STYLE_F
-                         CALL DB_get_id_by_pointer (c_pointer,id)
-                         IF(.NOT.BTEST(id,pos_old)) THEN
-                            new_grid = .TRUE.
-                            EXIT LOOP_J
-                         END IF
-                         CALL DB_get_next_type_level_node (c_pointer)
+                            CALL DB_get_id_by_pointer (c_pointer,id)
+                            IF(.NOT.BTEST(id,pos_old)) THEN
+                               new_grid = .TRUE.
+                               EXIT LOOP_J
+                            END IF
+                            CALL DB_get_next_type_level_node (c_pointer)
 #endif
-                      END DO
-                      
-                   END IF
+                         END DO
+                         
+                      END IF
+                   END DO
                 END DO
              END DO
-          END DO
-       END DO LOOP_J
+          END DO LOOP_J
+       END IF
+       !
+       ! synchronize status of the grid
+       CALL parallel_global_sum( LOGICALOR=new_grid )
     END IF
-
-
-    ! synchronize status of the grid
-#ifdef MULTIPROC
-    CALL parallel_global_sum (LOGICALOR=new_grid)
-#endif
-
-
+    
+    
+    ! set global number of wavelets to be used elsewhere
+    nwlt_global = nwlt_l
+    CALL parallel_global_sum( INTEGER=nwlt_global )
+    
+    
     IF(j_lev > j_mx) THEN
        WRITE(*,'("ERROR: j_lev>j_mx")')
        STOP
     END IF
-
+    
     j_full=j_mn_local                                                        ! set j_full (for derivative calculations)
     IF (ireg.NE.-1) THEN
        DO j = j_mn_local, j_lev
-          IF( Nwlt_lev(j,1) == PRODUCT(mxyz(1:dim)*2**(j-1)+1-prd(1:dim)) )  j_full = j
+          count = Nwlt_lev(j,1)
+          CALL parallel_global_sum( INTEGER=count )
+          IF ( count == PRODUCT(mxyz(1:dim)*2**(j-1)+1-prd(1:dim)) )  THEN
+             j_full = j
+          ELSE
+             EXIT
+          END IF
        END DO
     END IF
     !j_full = 1
     
     
-    WRITE (*,'("proc",I3,": ireg=",I2,", j_lev=",I3,", nwlt/old=",I8,"/",I8)') &
+    IF( BTEST(debug_level,2) ) WRITE (*,'("proc",I3,": ireg=",I2,", j_lev=",I3,", nwlt/old=",I8,"/",I8)') &
          par_rank,ireg, j_lev, nwlt_l, nwlt_old_l
     !PRINT *, 'proc=',par_rank,'Nwlt_lev=',Nwlt_lev
     !CALL check_active_nodes
@@ -2085,7 +2238,7 @@ CONTAINS
     INTEGER :: i1(1), ii, jj, j_df, wlt_type, face_type, dir_type, step, step2, iloc, nproc, &
          ierr, i_p(0:dim), i_p_cube(0:dim), &
          iveclocal(dim), dir(dim), ixyz1(dim), wlt(dim), i_l(dim), i_h(dim), &
-         ZERO(dim,1), num, proc, size_node, num_recv, nwlt_global
+         ZERO(dim,1), num, proc, size_node, num_recv, nwlt_tmp
 
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
@@ -2127,18 +2280,16 @@ CONTAINS
           WRITE(*,'(A)')  " "
        END IF
        
-       nwlt_global = nwlt
-#ifdef MULTIPROC
-       CALL parallel_global_sum (INTEGER=nwlt_global)
-#endif
+!!$       nwlt_global = nwlt
+!!$#ifdef MULTIPROC
+!!$       CALL parallel_global_sum (INTEGER=nwlt_global)
+!!$#endif
        dA = PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))/nwlt_global
        dA_level = 0.0_pr
        DO j = 1, j_lev
-          nwlt_global = Nwlt_lev(j,1)
-#ifdef MULTIPROC
-          CALL parallel_global_sum (INTEGER=nwlt_global)
-#endif
-          dA_level(1:Nwlt_lev(j,1),j) = PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))/nwlt_global
+          nwlt_tmp = Nwlt_lev(j,1)
+          CALL parallel_global_sum (INTEGER=nwlt_tmp)
+          dA_level(1:Nwlt_lev(j,1),j) = PRODUCT(xyzlimits(2,1:dim)- xyzlimits(1,1:dim))/nwlt_tmp
        END DO
 
        !==========================================================================================
@@ -2400,6 +2551,7 @@ CONTAINS
                nodebuffer_recv, valuebuffer_recv, num_recv)
           ! write the obtained values
 !!$       PRINT *, 'proc',par_rank,'num_recv=',num_recv
+!!$          ierr = 0
           DO i = 1, num_recv
              ixyz(1:dim) = INT(MOD(nodebuffer_recv(i)-1,i_p(1:dim))/i_p(0:dim-1))
              CALL DB_test_node ( ixyz, j_mx, c_pointer )
@@ -2408,14 +2560,21 @@ CONTAINS
 !!$             PRINT *, 'adding',ixyz
                 dA(ii) = dA(ii) + valuebuffer_recv(i)
              ELSE
-                PRINT *, 'proc=',par_rank,': node',ixyz, 'does not exist'
+                PRINT *, 'proc=',par_rank,': node',ixyz, 'does not exist', c_pointer
+                CALL DB_get_proc_by_coordinates (ixyz, j_mx, ierr)
+                PRINT *, 'get_proc_by_coordinates = ', ierr
+!!$                ierr = 1
                 CALL parallel_finalize; STOP 1
              END IF
           END DO
+!!$          IF (ierr.NE.0) THEN
+!!$             CALL parallel_finalize; STOP 1
+!!$          END IF
+
           ! clean the buffers
           IF (num_recv.NE.0) DEALLOCATE( nodebuffer_recv, valuebuffer_recv)
           DEALLOCATE( nodebuffer, valuebuffer)
-!!$       ! clean nodes marked as from other processors
+!!$       ! clean nodes marked as from other processors from link lists and db
 !!$       CALL DB_clean_other_proc_nodes
           
           ! nullify real entries on other processor nodes
@@ -2628,6 +2787,114 @@ CONTAINS
     
   END SUBROUTINE debug_print_u
   
+  SUBROUTINE delta_from_mask(delta_local,mask_local,nlocal)
+    !--Calculates weights for volume integration based on the Trapezoid
+    !--integration rule (second-order accurate).
+    USE precision
+    USE sizes
+    USE wlt_vars
+    USE util_vars
+    USE pde
+    USE db_tree 
+    IMPLICIT NONE
+
+    INTEGER, INTENT(IN) :: nlocal 
+    REAL (pr), DIMENSION(nlocal), INTENT(IN)::    mask_local
+    REAL (pr), DIMENSION(nlocal), INTENT(INOUT):: delta_local
+    INTEGER :: i, j, k, m, idim, id, id1
+    REAL (pr), DIMENSION(j_lev) :: delta_lev
+    INTEGER, DIMENSION(dim) :: ixyz, ixyz1
+    REAL (pr), DIMENSION(dim) :: lxyz
+    INTEGER :: i1(1), ii, j_df, wlt_type, face_type, dir_type, step, step_cube
+    INTEGER, DIMENSION(0:dim) :: i_p, i_p_cube
+    INTEGER, DIMENSION(dim) :: i_l, i_h
+    INTEGER, DIMENSION(dim,1) :: ZERO
+#ifdef TREE_NODE_POINTER_STYLE_C
+    INTEGER(pointer_pr) :: c_pointer      ! pointer to node of tree structure (integer in C/C++)
+#elif defined TREE_NODE_POINTER_STYLE_F
+    TYPE(node), POINTER :: c_pointer      ! (Fortran's native pointer)
+#endif
+
+    ZERO = 0
+    ixyz = 1 ! set up the last dimensions if 2-D case
+    ixyz1 = 1 ! set up the last dimensions if 2-D case
+    DO j = 1, j_lev
+       delta_lev(j)   =  PRODUCT(h(j,1:dim))**(1.0_pr/REAL(dim,pr)) !seting delta for each level of esolution
+    END DO
+
+    delta_local =  PRODUCT(h(j_mn,1:dim))**(1.0_pr/REAL(dim,pr)) !seting delta to the coarsest level
+
+    i_p_cube(0) = 1
+    i_p(0) = 1
+    DO i=1,dim
+       i_p(i) = i_p(i-1)*(1+nxyz(i))
+    END DO
+    DO j = 1, j_lev
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_lev
+                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   c_pointer = indx_DB(j_df,wlt_type,face_type,j)%p(k)%nptr
+                   i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                   CALL DB_get_id_by_pointer( c_pointer, id )
+                   IF(mask_local(i) == 1.0_pr) THEN               ! ALL grid points on the mask
+                      id1=IBSET(id,pos_msk)
+                   ELSE
+                      id1=IBCLR(id,pos_msk)
+                   END IF
+                   CALL DB_set_id_by_pointer (c_pointer,id1)
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
+ 
+    !----------------- Calculate local delta by level ----------------------
+    step_cube = 1
+    DO j = j_mn+1,j_lev
+       step = 2**(j_lev-j)
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_lev
+                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   c_pointer = indx_DB(j_df,wlt_type,face_type,j)%p(k)%nptr
+                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+                   ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
+                   CALL DB_get_id_by_pointer( c_pointer, id )
+                   IF(BTEST(id,pos_msk)) THEN
+                      i_l(:) = MAX(ixyz(:)-step,ZERO(:,1))
+                      i_h(:) = MIN(i_l(:)+2*step,nxyz(:)) 
+                      i_l(:) = MAX(i_h(:)-2*step,ZERO(:,1))
+                      i_l(:) = (1-prd(:))*i_l(:) + prd(:)*( ixyz - step )
+                      i_h(:) = (1-prd(:))*i_h(:) + prd(:)*( ixyz + step )
+                      !getting i based on location
+                      i_p_cube(1:dim) = (i_h-i_l)/step_cube + 1
+                      DO idim =1, dim
+                         i_p_cube(idim) = i_p_cube(idim-1)*i_p_cube(idim)
+                      END DO
+                      DO m = 1,i_p_cube(dim)
+                         ixyz1 = i_l + INT(MOD(m-1,i_p_cube(1:dim))/i_p_cube(0:dim-1))*step_cube
+                         ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim) + prd(1:dim)*MOD(ixyz1(:)+9*nxyz(1:dim),nxyz(1:dim))
+                         CALL DB_test_node ( ixyz1, j_lev, c_pointer )
+                         IF (is_ok(c_pointer)) THEN
+#ifdef TREE_NODE_POINTER_STYLE_C
+                               CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i ) ! indx for inverse mapping
+#elif defined TREE_NODE_POINTER_STYLE_F
+                               i = c_pointer%ival( nvarI_nwlt )                                     ! indx for inverse mapping
+#endif
+                               delta_local(i) = delta_lev(j)
+                         END IF
+                      END DO
+                   END IF
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
+
+  END SUBROUTINE delta_from_mask
+
+
 END MODULE wlt_trns_mod
 !**************************************************************************
 ! End wavelet transform subroutines

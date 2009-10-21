@@ -20,7 +20,7 @@ PROGRAM NMP
   USE io_3D_vars                ! DO_READ_ALL_VARS_TRUE
   USE wlt_vars                  ! dim, j_lev, j_mx
   USE nmp_aux
-  USE debug_vars                ! debug_level
+  USE debug_vars                ! debug_level, verb_level, ignore_warnings
   USE parallel                  ! MPI related subroutines
 
 #if ((TREE_VERSION == 2) || (TREE_VERSION == 3))
@@ -44,13 +44,16 @@ PROGRAM NMP
        output_base_name, tmp_name
   INTEGER :: out_proc_num,                                 & ! number of output files
        itmp,                                               & ! temporal variable
-       verb_level,                                         & ! 0,1,2 - read/save solution verbouse level
        d_meth,                                             & ! domain decomposition method
+       in_proc_num,                                        & ! user provided IC_processors
        mpi_par_size                                          ! actual par_size
   CHARACTER (LEN=par_LENSTR1) :: in_str, out_str, tmp_str    ! string representation
-  LOGICAL :: do_append                                       ! append .res files data
+  LOGICAL :: do_append, &                                    ! append .res files data
+       domain_change                                         ! parallel domain decompose() output parameter
 
   debug_level = 0 !15
+  verb_level = 1
+  ignore_warnings = .TRUE.
   
   CALL parallel_init
   mpi_par_size = par_size
@@ -59,9 +62,21 @@ PROGRAM NMP
   IF( iargc() < 1 ) THEN
      CALL usage_nmp
   ELSE
-     CALL read_file_type_nmp (input_file, output_base_name, out_proc_num, verb_level, do_append, d_meth)
+     CALL read_file_type_nmp (input_file, output_base_name, out_proc_num, in_proc_num, &
+        verb_level, do_append, d_meth)
   END IF
   
+
+  ! owerwrite IC_par_size by user provided value
+  IF (in_proc_num.GT.0) THEN
+     IF (par_rank.EQ.0) THEN
+        WRITE (*,'(" ")')
+        WRITE (*,'(" WARNING: I am assuming that input files were created,")')
+        WRITE (*,'("          according to user provided input, on ",I," processor(s)")') in_proc_num
+        WRITE (*,'(" ")')
+    END IF
+     IC_par_size = in_proc_num
+  END IF
   
 !!$  WRITE (*,'(A,I2,5A,3(I2,X),L)') &
 !!$       'par_rank=', par_rank, ', input_file=',TRIM(input_file), ', output_base_name=', TRIM(output_base_name), &
@@ -95,7 +110,7 @@ PROGRAM NMP
   IF (mpi_par_size.EQ.1) THEN
      par_size = out_proc_num
      j_tree_root = j_mn
-     CALL parallel_domain_decompose( VERB=(par_rank.EQ.0.AND.verb_level.GT.0), METH=d_meth )
+     CALL parallel_domain_decompose( domain_change, VERB=(par_rank.EQ.0.AND.verb_level.GT.1), METH=d_meth, FIRSTCALL=.TRUE. )
   END IF
 
 
@@ -215,7 +230,7 @@ PROGRAM NMP
      WRITE( tmp_str,'(I'//CHAR(ICHAR('0')+par_LENSTR1)//')') out_num
      out_str = '.p'//TRIM(ADJUSTL(tmp_str))
      tmp_name = TRIM(output_base_name)//TRIM(out_str)//'.res'
-     CALL save_solution (nwlt_tmp, n_var, scl, iwrite, VERB=verb_level, NAME=tmp_name, EXACT=.TRUE.)
+     CALL save_solution (nwlt_tmp, n_var, scl, iwrite, VERBLEVEL=verb_level, NAME=tmp_name, EXACT=.TRUE.)
      
      ! Multiprocessor n2m run assumes one OUTPUT file per processor,
      ! single processor will run through all the outputs

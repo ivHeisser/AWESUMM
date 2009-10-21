@@ -47,7 +47,8 @@ MODULE db_tree
   INTEGER, PARAMETER, PUBLIC ::   pos_sig  = 0,  & !   /* 0 0001 */
        pos_adj  = 1,  & !   /* 0 0010 */
        pos_gho  = 2,  & !   /* 0 0100 */
-       pos_old  = 3     !   /* 0 1000 */
+       pos_old  = 3,  & !   /* 0 1000 */
+       pos_msk  = 4     !   /* 1 0000 */
   INTEGER, PARAMETER, PUBLIC ::   list_sig = 1,  & !   significant + adjacent points
        list_gho = 2,  & !   ghost points only
        list_all = 3     !   significant + adjacent + ghost  points
@@ -123,10 +124,12 @@ CONTAINS
   SUBROUTINE init_DB_tree_aux( nvec )
     USE io_3D_vars              ! IC_from_file
     USE wlt_vars                ! j_tree_root
-    USE parallel                ! parallel_domain_decompose()
+    USE parallel                ! parallel domain decompose()
+    USE debug_vars
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: nvec
     INTEGER  :: i
+    LOGICAL :: domain_change    ! parallel domain decompose() output parameter
 
     NvecR_DB = nvec
     
@@ -160,24 +163,23 @@ CONTAINS
     ! (j_tree_root will be used in domain decomposition to find the number of trees,
     !   optional integer argument meth - method of decomposition,
     !   par_size, par_rank - set in parallel_init(), par_proc_tree - in domain decomposition)
-    CALL parallel_domain_decompose (VERB=(par_rank.EQ.0), METH=domain_meth)
+
+    !   This is the first call of domain partitioning,
+    !   the second one is in adapt_grid after synchronizing all the adjacent.
+    CALL parallel_domain_decompose (domain_change, VERB=(par_rank.EQ.0), METH=domain_meth, FIRSTCALL=.TRUE.)
     
     ! initialize the database, inform it about the decomposition
     CALL DB_declare_globals ( mxyz_DB, prd_DB, j_tree_root, j_mx, dim, NvecR_DB, NvecI_DB, &
          par_size, par_rank, par_proc_tree )
     !CALL parallel_finalize; STOP 'in init_DB_tree_aux: 175'
 
-    IF (par_rank.EQ.0) THEN
+    IF (par_rank.EQ.0.AND. BTEST(debug_level,1) ) THEN
        WRITE(*,'("database is initialized: j_mn =",I3," j_mx =",I3," dim =",I2," NvecR =",I2," NvecI =",I2)') &
             j_mn,j_mx,dim,NvecR_DB,NvecI_DB
        WRITE(*,'("mxyz =(",10(I4,$))') mxyz_DB ; WRITE(*,'(" )")')
        WRITE(*,'("Nxyz =(",10(I8,$))') nxyz_DB ; WRITE(*,'(" )")')
        WRITE(*,'("prd =(",10(I2,$))') prd_DB ; WRITE(*,'(" )")')
     END IF
-!!$    
-!!$    CALL setup_lh_bounds_DB
-!!$    ! set flag for the first call of significant_DB from adapt_grid
-!!$    first_call_of_sig_adapt = .TRUE.
     
   END SUBROUTINE init_DB_tree_aux
 
@@ -199,14 +201,14 @@ CONTAINS
     INTEGER:: do_reset
     INTEGER, PARAMETER :: INI = 15
     
-    ! 1111   - initial call
-    ! 0001   - reset lh_wlt
-    ! 0010   - lh_diff
-    ! 0100   - wgh_DB
-    ! 1000   - wgh_df_DB
+    ! 1111   - 15 - initial call
+    ! 0001   -  1 - reset lh_wlt
+    ! 0010   -  2 - lh_diff
+    ! 0100   -  4 - wgh_DB
+    ! 1000   -  8 - wgh_df_DB
     do_reset = INI
     IF (PRESENT(RESET)) do_reset = RESET
-    PRINT *, 'setup_lh_bounds_DB: n_prdct, n_updt=', n_prdct, n_updt
+    IF( BTEST(debug_level,4) ) PRINT *, 'setup_lh_bounds_DB: n_prdct, n_updt=', n_prdct, n_updt
     
     
     !----------------- setup grid --------------------
@@ -222,7 +224,7 @@ CONTAINS
     IF (.NOT.ALLOCATED(lh_wlt)) &
          ALLOCATE(lh_wlt(0:1,0:1,0:n_wlt_fmly,0:n_trnsf_type,1:j_mx,0:MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)),1:dim))
     IF( BTEST(do_reset,0) ) THEN
-       PRINT *, 'reset lh_wlt'
+       IF( BTEST(debug_level,4) ) PRINT *, 'reset lh_wlt'
        lh_wlt = 0
        
        DO wlt_fmly = 0, n_wlt_fmly
@@ -292,7 +294,7 @@ CONTAINS
     IF (.NOT.ALLOCATED(lh_diff) ) &
          ALLOCATE(lh_diff(0:n_df,1:2,0:1,1:j_mx,0:MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)),1:dim))
     IF ( BTEST(do_reset,1) ) THEN
-       PRINT *, 'reset lh_diff'
+       IF( BTEST(debug_level,4) ) PRINT *, 'reset lh_diff'
        lh_diff = 0
        ZERO = 0; ONE = 1
        DO meth = 0, n_df
@@ -342,6 +344,14 @@ CONTAINS
                    ELSEWHERE (ii_l+ii_h > 0 .AND. ii_l == 0 )                        ! right on the left boundary
                       ii_h = MAX(MIN(ii_h,nd_assym_bnd,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+ONE)    !comment if do not want reduce the order of derivative 
                    END WHERE
+				   IF(ANY(ii_l >= ii_h)) THEN
+				      PRINT *, 'ii_l >= ii_h'
+				   END IF
+				   WHERE ( ii_l >= ii_h )  ! recover unbiased case 
+                      ii_l = ii_l-forward_bias
+                      ii_h = ii_h+backward_bias
+				   END WHERE                                          
+
                    lh_diff(0:n_df,1,low_limit ,jj,i,idim) = ii_l(0:n_df)
                    lh_diff(0:n_df,1,high_limit,jj,i,idim) = ii_h(0:n_df)
                    !---------------------- 2-nd derivative in x-direction ---------------
@@ -369,7 +379,7 @@ CONTAINS
        END DO
     END IF
     
-    IF ( BTEST(debug_level,3) ) &
+    IF ( BTEST(debug_level,4) ) &
          PRINT *,'finish setting lh_bounds'
     
 
@@ -384,7 +394,7 @@ CONTAINS
        ALLOCATE( wgh_DB(-2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt)) : 2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt)), &
             0:MAXVAL(nxyz_DB), 2:j_mx, 0:wlt_fmly, 0:n_trnsf_type, 1:dim)) 
        
-       PRINT *, 'reset wgh_DB'
+       IF( BTEST(debug_level,4) ) PRINT *, 'reset wgh_DB'
        !no WT on level 1, internal/normal transform
        !PRINT *, -2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt)), &
        !	MAXVAL(nxyz_DB),j_mx, wlt_fmly, n_trnsf_type, dim
@@ -433,7 +443,7 @@ CONTAINS
     IF ( BTEST(do_reset,3) ) THEN
        IF (ALLOCATED(wgh_df_DB)) DEALLOCATE( wgh_df_DB )
        ALLOCATE(wgh_df_DB(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz_DB),j_mx,0:n_df,1:2,1:dim))
-       PRINT *, 'reset wgh_df_DB'
+       IF( BTEST(debug_level,4) ) PRINT *, 'reset wgh_df_DB'
        DO order = 1,2
           DO meth = 0, n_df
              DO j = 1, j_mx
@@ -512,9 +522,6 @@ CONTAINS
 !!$       i_p(i) = i_p(i-1)*(1+mxyz(i)*2**(j_lev-1))
        i_p(i) = i_p(i-1)*(1+nxyz(i))
     END DO
-!!$    PRINT *, 'nxyz_DB=',nxyz_DB,', nxyz=',nxyz
-!!$    PRINT *, ', j_lev=',j_lev,', i_p=', i_p
-!!$    PAUSE 'indices_DB'
 
     !
     !================== Set up list of pointes based on wlt_type, face_type, j, j_diff, 
@@ -540,7 +547,7 @@ CONTAINS
     indx_DB(:,:,:,:)%length = 0
     indx_DB(:,:,:,:)%shift = 1
     !
-    ! seting up the indx_DB list
+    ! setting up the indx_DB list
     !
     DO j = 1, j_lev
        DO wlt_type = MIN(j-1,1),2**dim-1
@@ -620,19 +627,6 @@ CONTAINS
                    indx_DB(j_df,wlt_type,face_type,j)%p(indx_DB(j_df,wlt_type,face_type,j)%length)%i = iaux(nvarI_nwlt)
                    indx_DB(j_df,wlt_type,face_type,j)%p(indx_DB(j_df,wlt_type,face_type,j)%length)%ixyz = &
                         1+SUM(ixyz(1:dim)*i_p(0:dim-1)) ! index on j_lev level
-
-!!$                   PRINT *, 'ixyz   =',ixyz
-!!$                   PRINT *, 'ixyz_DB=',ixyz_DB
-!!$                   PRINT *, 'i_p=',i_p
-!!$                   PRINT *, '%ixyz=', indx_DB(j_df,wlt_type,face_type,j)%p(indx_DB(j_df,wlt_type,face_type,j)%length)%ixyz
-!!$                   PAUSE
-!!$                   IF (c_pointer.EQ.813520440) THEN
-!!$                      PRINT *, '%i,%ixyz=', &
-!!$                           indx_DB(j_df,wlt_type,face_type,j)%p(indx_DB(j_df,wlt_type,face_type,j)%length)%i, &
-!!$                           indx_DB(j_df,wlt_type,face_type,j)%p(indx_DB(j_df,wlt_type,face_type,j)%length)%ixyz, &
-!!$                           'i_p=',i_p
-!!$                   END IF
-
                    CALL DB_get_next_type_level_node (par_rank, wlt_type, j, face_type, c_pointer, c_pointer1, list_sig)
                    c_pointer = c_pointer1
 #elif defined TREE_NODE_POINTER_STYLE_F
@@ -702,12 +696,8 @@ CONTAINS
     REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1), INTENT (IN) :: u
     LOGICAL, INTENT(IN), OPTIONAL :: ZERO                               ! if present, treat u as zero
     INTEGER, INTENT(IN), OPTIONAL :: JMIN                               ! start from that level
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
     
-#ifdef TREE_NODE_POINTER_STYLE_C
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
-#elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER :: c_pointer, c_pointer1      ! (Fortran's native pointer)
-#endif
     
     INTEGER :: j_df, wlt_type, face_type, iloc
     INTEGER  :: j, i_type, jminl
@@ -758,12 +748,7 @@ CONTAINS
     INTEGER, INTENT (IN) :: nlocal, ilow, ihigh, j_in
     REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1), INTENT (INOUT) :: u
     REAL (pr), DIMENSION (1:ihigh-ilow+1) :: tmp_u    ! temporal extract from u (to shut up compiler warning)
-
-#ifdef TREE_NODE_POINTER_STYLE_C
-    INTEGER(pointer_pr) :: c_pointer                  ! pointer to node of tree structure (integer in C/C++)
-#elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER :: c_pointer                  ! (Fortran's native pointer)
-#endif
+    DECLARE_NODE_POINTER :: c_pointer
 
     INTEGER :: j_df, wlt_type, face_type, iloc
     INTEGER  :: j, i_type
@@ -812,12 +797,7 @@ CONTAINS
     INTEGER, INTENT (IN) :: ilow, ihigh, j_lev_old
     REAL (pr), DIMENSION(1:ihigh-ilow+1), INTENT (IN) :: leps
     LOGICAL, DIMENSION(1:ihigh-ilow+1), INTENT (IN) :: var_adapt
-
-#ifdef TREE_NODE_POINTER_STYLE_C
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
-#elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
-#endif
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
 
     INTEGER :: j, inum, inum1, inum2,  ii
     INTEGER  :: id, proc
@@ -932,12 +912,7 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, DIMENSION (-1:1), INTENT(IN) :: ij_adj, adj_type
     INTEGER, INTENT(IN), OPTIONAL :: proc_l, proc_h   ! for processors [proc_l, proc_h]
-
-#ifdef TREE_NODE_POINTER_STYLE_C
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
-#elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
-#endif
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
     
     INTEGER :: inum,j,step,step_adj, proc_l_, proc_h_, cproc, &
          wlt_type, face_type, i, ii, jadj, ixyz(dim), idim,   &
@@ -1073,18 +1048,13 @@ CONTAINS
          ixyz(1:dim), ixyz1(1:dim), nxyz_out(1:dim), &
          i_p(0:dim), i_p_cube(0:dim), ierr, face_type, wlt_type, proc
     LOGICAL :: check, check1(1:dim)
-
-#ifdef TREE_NODE_POINTER_STYLE_C
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1, c_pointer2   ! pointer to node of tree structure (integer in C/C++)
-#elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER :: c_pointer, c_pointer1, c_pointer2        ! (Fortran's native pointer)
-#endif
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1, c_pointer2
     
     
     ! that feature is experimental, warn the user and terminate the program
     CALL experimental_feature_stop('bnd_zone, wlt_trns_mod, wavelet_3d_wrk.f90 ')
     
-
+    
     ZERO = 0
     n_BNDzone = 2*MAX(MAXVAL(n_prdct),n_diff)+1
     nxyz_out(1:dim) = mxyz(1:dim)*2**(j_out-1)
@@ -1189,12 +1159,7 @@ CONTAINS
     USE parallel            ! par_size
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: j_out,j_zone
-
-#ifdef TREE_NODE_POINTER_STYLE_C
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
-#elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
-#endif
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
 
     INTEGER :: wlt_type, face_type, proc, i_p(0:dim), &
          i, ii, j, idim, step, id, ixyz(1:dim), &
@@ -1262,7 +1227,7 @@ CONTAINS
     END DO
 
     !---------- include all points  j <= j_zone ------------------
-    step = 2**(j_mx - j_zone)
+    step = MAX(1,2**(j_mx - j_zone))
     i_p(0) = 1
     i_p(1:dim) = INT((nxyz_DB(:)-prd_DB(:))/step) + 1
     DO i =1, dim
@@ -1305,12 +1270,7 @@ CONTAINS
 !!$    LOGICAL, INTENT(IN), OPTIONAL :: TEST
     INTEGER, INTENT (IN) :: wlt_fmly, trnsf_type, pos_l, pos_h
     INTEGER, INTENT(IN), OPTIONAL :: proc_l, proc_h              ! for processors [proc_l, proc_h]
-    
-#ifdef TREE_NODE_POINTER_STYLE_C
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1, c_tmp      ! pointer to node of tree structure (integer in C/C++)
-#elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER :: c_pointer, c_pointer1, c_tmp           ! (Fortran's native pointer)
-#endif
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1, c_tmp
     
     INTEGER :: j, wlt_type, face_type, list, proc, &
          proc_l_, proc_h_, cproc, id_tmp, nproc, &
@@ -1444,12 +1404,7 @@ CONTAINS
     USE debug_vars
     USE parallel           ! par_size
     IMPLICIT NONE
-
-#ifdef TREE_NODE_POINTER_STYLE_C
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1, c_pointer_tmp   ! pointer to node of tree structure (integer in C/C++)
-#elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER :: c_pointer, c_pointer1, c_pointer_tmp        ! (Fortran's native pointer)
-#endif
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1, c_pointer_tmp
 
     INTEGER :: j, j_d, jj, step_jj, &
          wlt_type, face_type, &
@@ -1591,12 +1546,7 @@ CONTAINS
     USE debug_vars
     USE parallel           ! par_size
     IMPLICIT NONE
-
-#ifdef TREE_NODE_POINTER_STYLE_C
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1, c_pointer2   ! pointer to node of tree structure (integer in C/C++)
-#elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER :: c_pointer, c_pointer1, c_pointer2        ! (Fortran's native pointer)
-#endif
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1, c_pointer2
 
     INTEGER, PARAMETER :: list = list_sig, tmp_mask_size = 1
     LOGICAL, PARAMETER :: tmp_mask(tmp_mask_size) = .TRUE.
@@ -1709,11 +1659,7 @@ CONTAINS
     IMPLICIT NONE
     
     LOGICAL, INTENT(IN), OPTIONAL :: CLEAN ! clean other processor lists, TRUE by default
-#ifdef TREE_NODE_POINTER_STYLE_C
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1, c_pointer_tmp   ! pointer to node of tree structure (integer in C/C++)
-#elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER :: c_pointer, c_pointer1, c_pointer_tmp   ! (Fortran's native pointer)
-#endif
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1, c_pointer_tmp
     
     INTEGER, PARAMETER :: list = list_all ! new ghosts may present in any list
     INTEGER :: i, j, j_d, jj, step_jj, &
@@ -1825,6 +1771,7 @@ CONTAINS
     USE sizes
     USE db_tree_vars        ! pointer
     USE parallel            ! par_size
+    USE debug_vars
     IMPLICIT NONE
     LOGICAL, INTENT(IN), OPTIONAL :: OUTPUT                  ! if TRUE(default), print output
     INTEGER, INTENT(IN), OPTIONAL :: MAXLIST                 ! maximum list number to print
@@ -1834,12 +1781,7 @@ CONTAINS
     LOGICAL :: DO_OUTPUT, do_file
     INTEGER :: maxlist_, itmp
     REAL(pr) :: rtmp
-    
-#ifdef TREE_NODE_POINTER_STYLE_C
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
-#elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
-#endif
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
 
     INTEGER, PARAMETER :: ML=3
     INTEGER :: ii,j,inum,inum1,inum2, ixyz(dim), &
@@ -1901,6 +1843,7 @@ CONTAINS
                             CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
                             CALL DB_get_function_by_pointer (c_pointer,1,1,rtmp)
                             CALL DB_get_ifunction_by_pointer (c_pointer,1,1,itmp)
+
                             WRITE (UNIT=FILE, FMT='(A,'//CHAR(ICHAR('0')+dim)//'I4,A,4I1,A,E12.5)') &
                                  'ixyz=', ixyz, ', id= ', &
                                  IBITS(id,3,1),IBITS(id,2,1),IBITS(id,1,1),IBITS(id,0,1), &
@@ -2004,10 +1947,10 @@ CONTAINS
             ig_sig(2), ig_adj(2), ig_gho(2), ig_old(2), ig_new(2), ig_adjonly(2), ig_ghoonly(2)
        WRITE( UNIT=FILE, FMT='(" +-----------------------------------------------------")')   
     END IF
-    PRINT *, '#$ proc/this/others = ', par_rank, total_this, total_others
+    IF (debug_level.GT.0) PRINT *, '#$ proc/this/others = ', par_rank, total_this, total_others
     CALL parallel_global_sum (INTEGER=total_this)
     CALL parallel_global_sum (INTEGER=total_others)
-    PRINT *, '#$ all /this/others = ', total_this, total_others
+    IF (debug_level.GT.0) PRINT *, '#$ all /this/others = ', total_this, total_others
 #endif
     
   END SUBROUTINE count_DB
@@ -2022,12 +1965,7 @@ CONTAINS
     INTEGER, INTENT(IN) :: list
     LOGICAL, INTENT(IN) :: Rvec_clean,Ivec_clean
     INTEGER, INTENT(IN), OPTIONAL :: proc_l, proc_h ! for processors [proc_l, proc_h]
-
-#ifdef TREE_NODE_POINTER_STYLE_C
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
-#elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
-#endif
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
 
     INTEGER :: ii,j
     INTEGER :: wlt_type, face_type, proc, proc_l_, proc_h_
@@ -2086,12 +2024,7 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: list
     INTEGER, INTENT(IN), OPTIONAL :: proc_l, proc_h ! for processors [proc_l, proc_h]
-    
-#ifdef TREE_NODE_POINTER_STYLE_C
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
-#elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
-#endif
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
     
     INTEGER :: ii,j, &
          id, wlt_type, face_type, proc, &
@@ -2186,6 +2119,7 @@ CONTAINS
        END DO
     END IF
 
+    ! read data from the database
     CALL  read_DB (ulocal(1:nlocal,1:ihigh-ilow+1), nlocal, ilow, ihigh, j_in)
 
   END SUBROUTINE wlt_trns_DB
@@ -2199,12 +2133,7 @@ CONTAINS
     INTEGER, INTENT (IN) :: j, ilow, ihigh, wlt_fmly, trnsf_type, list, flag
     INTEGER, INTENT(IN), OPTIONAL :: proc_l, proc_h
     REAL (pr), DIMENSION (ihigh-ilow+1) :: c_predict, dc_predict
-
-#ifdef TREE_NODE_POINTER_STYLE_C
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
-#elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
-#endif
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
     
     INTEGER  :: ii, jj, ixpm, id, i_p_face(0:dim), face(dim)
     INTEGER  :: wlt_type, face_type, proc, proc_l_, proc_h_
@@ -2494,12 +2423,7 @@ CONTAINS
     INTEGER, INTENT(IN) :: ilow, ihigh
     INTEGER :: j, wlt_fmly, trnsf_type, list, flag
     REAL (pr), DIMENSION (ihigh-ilow+1) :: c_predict, dc_predict
-
-#ifdef TREE_NODE_POINTER_STYLE_C
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
-#elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
-#endif
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
 
     INTEGER  :: ii, jj, ixpm
     INTEGER  :: wlt_type, face_type, proc
@@ -2555,12 +2479,7 @@ CONTAINS
     REAL (pr), DIMENSION (ihigh-ilow+1) :: c_diff
     REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1) :: u_tmp
     LOGICAL :: var_mask(ihigh-ilow+1)
-    
-#ifdef TREE_NODE_POINTER_STYLE_C
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
-#elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
-#endif
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
     
     
 
@@ -2619,12 +2538,7 @@ CONTAINS
     INTEGER, INTENT (IN) :: jj, j_in, nlocal,  ilow, ihigh, meth, order
     REAL (pr), DIMENSION (1:ihigh-ilow+1,1:nlocal,1:dim), INTENT (INOUT) :: du
     REAL (pr), DIMENSION (ihigh-ilow+1) :: c_diff, dc_diff
-
-!!$#ifdef TREE_NODE_POINTER_STYLE_C
-!!$    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
-!!$#elif defined TREE_NODE_POINTER_STYLE_F
-!!$    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
-!!$#endif
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
 
     INTEGER  :: iloc, ii, ipm
     INTEGER  :: wlt_type, face_type, j, j_df, j_df_l, j_df_h
@@ -2708,12 +2622,7 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, j_in, meth, meth1, order
     REAL (pr), DIMENSION (1:nlocal,dim),   INTENT (INOUT) :: du
-
-!!$#ifdef TREE_NODE_POINTER_STYLE_C
-!!$    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
-!!$#elif defined TREE_NODE_POINTER_STYLE_F
-!!$    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
-!!$#endif
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
 
     INTEGER  :: i_p(0:dim), ixyz(dim), iD, &
          wlt_type, face_type, j, jj, j_df, j_df_l, j_df_h, &
@@ -2938,12 +2847,7 @@ CONTAINS
     USE parallel            ! par_size
     IMPLICIT NONE
     INTEGER :: j, wlt_type, face_type, ii, id, ixyz(dim), proc
-
-#ifdef TREE_NODE_POINTER_STYLE_C
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
-#elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER :: c_pointer, c_pointer1           ! (Fortran's native pointer)
-#endif
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
 
 
     PRINT *, 'Checking active nodes'
@@ -2992,12 +2896,7 @@ CONTAINS
     USE parallel            ! par_rank
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: j_out
-
-#ifdef TREE_NODE_POINTER_STYLE_C
-    INTEGER(pointer_pr) :: c_pointer                  ! pointer to node of tree structure (integer in C/C++)
-#elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER :: c_pointer                       ! (Fortran's native pointer)
-#endif
+    DECLARE_NODE_POINTER :: c_pointer
 
     INTEGER  :: ierr, i, cproc
 
@@ -3022,15 +2921,12 @@ CONTAINS
     USE db_tree_vars        ! pointer
     IMPLICIT NONE
     LOGICAL :: is_ok
+    DECLARE_NODE_POINTER :: c_pointer
     
 #ifdef TREE_NODE_POINTER_STYLE_C
-    INTEGER(pointer_pr), INTENT(IN) :: c_pointer       !pointer to node of tree structure (integer in C/C++)
     is_ok = (c_pointer /= 0)
-    
 #elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER, INTENT(IN) :: c_pointer       ! (Fortran's native pointer)
     is_ok = (ASSOCIATED(c_pointer))
-    
 #endif
 
   END FUNCTION is_ok
@@ -3045,14 +2941,11 @@ CONTAINS
   RECURSIVE SUBROUTINE make_lists_for_communications( do_ghosts, n_var_comm )
     USE parallel                       ! procbuffer, etc.
     USE wlt_vars                       ! j_mx
+    USE db_tree_vars                   ! pointer
     LOGICAL, INTENT(IN) :: do_ghosts   ! true - recursion is allowed (true for calls from adapt_grid, init_db)
     INTEGER, INTENT(IN) :: n_var_comm  ! maximum number of variables to transmit
     
-#ifdef TREE_NODE_POINTER_STYLE_C
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1, c_pointer2      ! pointer to node of tree structure (integer in C/C++)
-#elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER :: c_pointer, c_pointer1, c_pointer2      ! (Fortran's native pointer)
-#endif
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1, c_pointer2
     INTEGER :: proc, j, wlt_type, face_type, ii, &
          num, num_gs, ixyz(dim), i_p(0:dim),  &
          kk, size_node_to_recv, size_node_to_recv_gho, list, &
@@ -3238,7 +3131,7 @@ CONTAINS
        n_transfer_send = SUM( procbuffer_to_send(1:j_mx,0:par_size-1) )
        n_transfer_recv = SUM( procbuffer_to_recv(1:j_mx,0:par_size-1) )
        
-       DO i=1,SUM( procbuffer_to_send(1:j_mx,0:par_size-1) )
+       DO i=1,n_transfer_send
           ixyz(1:dim) = INT(MOD(nodebuffer_to_send(i)-1,i_p(1:dim))/i_p(0:dim-1))
           CALL DB_test_node( ixyz, j_mx, c_pointer )
           nodeptrbuffer_to_send(i) = c_pointer
@@ -3297,23 +3190,46 @@ CONTAINS
     n_transfer_send = 0
     n_transfer_recv = 0
 #endif
+
+
+  ! to visualize single processor boundary zone to be communicated
+  ! PRINT nodes to be transferred for the given processor
+!#define EBUG_SINGLE_PROC_ZONE
+#ifdef EBUG_SINGLE_PROC_ZONE
+    i_p(0) = 1
+    DO i=1,dim
+       i_p(i) = i_p(i-1)*(mxyz(i)*2**(j_mx-1) + 1)
+    END DO
+    n_transfer_send = SUM( procbuffer_to_send(1:j_mx,0:par_size-1) )
+    
+    OPEN (UNIT=123,FILE='nodes'//TRIM(par_rank_str)//'.dat',FORM='unformatted')
+    WRITE (123) i_p(0:dim), &                          ! <--> 1D written index
+         n_transfer_send                               ! n_transfer_send
+    WRITE (123) nodebuffer_to_recv(1:n_transfer_send)  ! 1D index of the nodes
+    
+!!$    DO i=1,n_transfer_send
+!!$       ixyz(1:dim) = INT(MOD(nodebuffer_to_recv(i)-1,i_p(1:dim))/i_p(0:dim-1))
+!!$       WRITE (123, *) ixyz, nodebuffer_to_recv(i)
+!!$    END DO
+    CLOSE (123)
+#endif
     
   END SUBROUTINE make_lists_for_communications
 
+
+
+#ifdef MULTIPROC
   !---------------------------------------------------------------------------------------------
   ! request given variables from other processors
   SUBROUTINE request_known_list ( var, var_size, list, maxlev )
     USE parallel                       ! procbuffer(1:par_size)
     USE wlt_vars                       ! j_mx
+    USE db_tree_vars                   ! pointer
     INTEGER, INTENT(IN) :: var_size, &                ! .LE.NvecR
          list, maxlev                                 ! use that list up to that level
     LOGICAL, INTENT(IN) :: var(1:var_size)            ! which variables to transfer,
     
-#ifdef TREE_NODE_POINTER_STYLE_C
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1, c_pointer2      ! pointer to node of tree structure (integer in C/C++)
-#elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER :: c_pointer, c_pointer1, c_pointer2      ! (Fortran's native pointer)
-#endif
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1, c_pointer2
     INTEGER :: proc, j, wlt_type, face_type, ii, num, &
          size_node, active_var, kk, &
          tpbr(0:par_size-1), startnum, id, anvar
@@ -3382,20 +3298,20 @@ CONTAINS
 
 
   !---------------------------------------------------------------------------------------------
-  ! make list of the nodes and send them to other processors
+  ! make list of the nodes in the boundary zone of the current processor
+  ! and send them (coord+ID) to other processors;
+  ! the other processors will add the nodes with the received ID's
+  !
   ! (this subroutine is empty for sequential code)
   SUBROUTINE make_list_and_inform (j_mn_start, list, pos)
     USE parallel                          ! procbuffer(1:par_size)
     USE wlt_vars                          ! j_mx
+    USE db_tree_vars                   ! pointer
     INTEGER, INTENT(IN) :: j_mn_start, &  ! count nodes starting with that level
          list,                         &  ! use nodes from that list
          pos                              ! ID of newly added nodes
 #ifdef MULTIPROC
-#ifdef TREE_NODE_POINTER_STYLE_C
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
-#elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER :: c_pointer, c_pointer1      ! (Fortran's native pointer)
-#endif
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
     INTEGER :: proc, j, wlt_type, face_type, ii, &
          i_p(0:dim), size_node, num, num_recv, &
          ixyz(dim), i
@@ -3483,17 +3399,14 @@ CONTAINS
   SUBROUTINE make_list_and_request( var, var_size, list, maxlev, IDMODE, ACT )
     USE parallel                       ! procbuffer(1:par_size)
     USE wlt_vars                       ! j_mx
+    USE db_tree_vars                   ! pointer
     INTEGER, INTENT(IN) :: var_size, &                ! n_var
          list, maxlev                                 ! use that list up to that level
     
     LOGICAL, INTENT(IN) :: var(1:var_size)            ! which variables to transfer
     LOGICAL, OPTIONAL, INTENT(IN) :: IDMODE, ACT      ! transfer IDs instead of real function values
 #ifdef MULTIPROC
-#ifdef TREE_NODE_POINTER_STYLE_C
-    INTEGER(pointer_pr) :: c_pointer, c_pointer1, c_pointer2      ! pointer to node of tree structure (integer in C/C++)
-#elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER :: c_pointer, c_pointer1, c_pointer2      ! (Fortran's native pointer)
-#endif
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1, c_pointer2
     INTEGER, ALLOCATABLE :: nodebuffer(:), &          ! store 1D node index
          ivaluebuffer(:)                              ! integer values to transfer
     REAL(pr), ALLOCATABLE :: valuebuffer(:)           ! values to transfer
@@ -3695,7 +3608,7 @@ CONTAINS
        t_max(i) = mxyz(i)*2**(j_tree_root-1) - prd(i)
        iveclocal(i) = i-1
     END DO
-!!$    PRINT *, 'i_pt=',i_pt,'iveclocal=',iveclocal
+    !!PRINT *, 'i_pt=',i_pt,'iveclocal=',iveclocal
     
     ! pass through the processor trees and mark ones to receive
     ALLOCATE( tmp(1:SIZE(par_proc_tree)) )
@@ -3714,7 +3627,7 @@ CONTAINS
           END DO
        END IF
     END DO
-!!$    PRINT *,'tmp=',tmp, 'SUM(tmp)=', SUM(tmp)
+    !!PRINT *,'tmp=',tmp, 'SUM(tmp)=', SUM(tmp)
     
     ! SUM (tmp) gives maximum possible number of trees to receive
     ALLOCATE( tree_to_recv(1:2*SUM(tmp)) )
@@ -3742,7 +3655,7 @@ CONTAINS
           END DO
        END IF
     END DO
-!!$    PRINT *,'tree_to_recv=',tree_to_recv,'tn=',tn
+    !!PRINT *,'tree_to_recv=',tree_to_recv,'tn=',tn
 
     ! --- WARNING ---
     ! we may want to sort tree_to_recv() directions
