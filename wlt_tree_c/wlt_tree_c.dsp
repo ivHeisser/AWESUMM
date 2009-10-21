@@ -70,8 +70,7 @@ LINK32=link.exe
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE F90 /check:bounds /compile_only /dbglibs /debug:full /nologo /traceback /warn:argument_checking /warn:nofileopt
-# ADD F90 /browser /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt
-# SUBTRACT F90 /check:arg_temp_created /check:noflawed_pentium /check:overflow /check:underflow /fpscomp:symbols /warn:unused
+# ADD F90 /browser /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /fpp:"/m"
 # ADD BASE CPP /nologo /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /GZ /c
 # ADD CPP /nologo /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /FR /YX /FD /GZ /c
 # ADD BASE RSC /l 0x409 /d "_DEBUG"
@@ -183,9 +182,9 @@ SOURCE=..\default_util.f90
 DEP_F90_DEFAU=\
 	".\Debug\field.mod"\
 	".\Debug\io_3D.mod"\
-	".\Debug\misc_vars.mod"\
 	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
+	".\Debug\penalization.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\share_consts.mod"\
 	".\Debug\sizes.mod"\
@@ -278,6 +277,13 @@ SOURCE=..\dgels.f
 # End Source File
 # Begin Source File
 
+SOURCE=..\domain_zoltan_empty.f90
+DEP_F90_DOMAI=\
+	".\Debug\precision.mod"\
+	
+# End Source File
+# Begin Source File
+
 SOURCE=..\dqag.f
 
 !IF  "$(CFG)" == "wlt_tree_c - Win32 Release"
@@ -326,11 +332,13 @@ DEP_F90_ELLIP=\
 	".\Debug\elliptic_vars.mod"\
 	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
+	".\Debug\penalization.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\share_consts.mod"\
 	".\Debug\sizes.mod"\
 	".\Debug\util_vars.mod"\
 	".\Debug\wlt_trns_mod.mod"\
+	".\Debug\wlt_trns_vars.mod"\
 	".\Debug\wlt_vars.mod"\
 	
 NODEP_F90_ELLIP=\
@@ -352,39 +360,6 @@ SOURCE=..\elliptic_solve_3d_vars.f90
 DEP_F90_ELLIPT=\
 	".\Debug\precision.mod"\
 	
-# End Source File
-# Begin Source File
-
-SOURCE=..\WorkCases\Oleg\ExternalFlow\external_flow.f90
-DEP_F90_EXTER=\
-	".\Debug\elliptic_mod.mod"\
-	".\Debug\elliptic_vars.mod"\
-	".\Debug\fft_module.mod"\
-	".\Debug\field.mod"\
-	".\Debug\input_file_reader.mod"\
-	".\Debug\io_3d_vars.mod"\
-	".\Debug\misc_vars.mod"\
-	".\Debug\parallel.mod"\
-	".\Debug\pde.mod"\
-	".\Debug\penalization.mod"\
-	".\Debug\precision.mod"\
-	".\Debug\SGS_incompressible.mod"\
-	".\Debug\share_consts.mod"\
-	".\Debug\share_kry.mod"\
-	".\Debug\sizes.mod"\
-	".\Debug\util_mod.mod"\
-	".\Debug\util_vars.mod"\
-	".\Debug\vector_util_mod.mod"\
-	".\Debug\wavelet_filters_mod.mod"\
-	".\Debug\wlt_trns_mod.mod"\
-	".\Debug\wlt_trns_util_mod.mod"\
-	".\Debug\wlt_trns_vars.mod"\
-	".\Debug\wlt_vars.mod"\
-	
-# End Source File
-# Begin Source File
-
-SOURCE=..\WorkCases\Oleg\ExternalFlow\external_flow.PARAMS.f90
 # End Source File
 # Begin Source File
 
@@ -525,7 +500,6 @@ DEP_F90_IO_3D=\
 	".\Debug\field.mod"\
 	".\Debug\input_file_reader.mod"\
 	".\Debug\io_3d_vars.mod"\
-	".\Debug\misc_vars.mod"\
 	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\penalization.mod"\
@@ -563,12 +537,15 @@ SOURCE=..\needblas.f
 SOURCE=..\parallel.f90
 DEP_F90_PARAL=\
 	".\Debug\db_tree_vars.mod"\
+	".\Debug\debug_vars.mod"\
+	".\Debug\domain_zoltan.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\user_case_db.mod"\
+	".\Debug\wlt_trns_util_mod.mod"\
 	".\Debug\wlt_vars.mod"\
 	
 NODEP_F90_PARAL=\
-	".\Debug\geometric_domain_decomposition.mod"\
+	".\Debug\domain_geometric.mod"\
 	".\Debug\mpif.h"\
 	
 # End Source File
@@ -611,6 +588,7 @@ DEP_F90_READ_I=\
 	".\Debug\ch_resolution.mod"\
 	".\Debug\debug_vars.mod"\
 	".\Debug\fft_module.mod"\
+	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\read_data_wry.mod"\
@@ -657,8 +635,38 @@ DEP_F90_SGS_I=\
 	".\Debug\vector_util_mod.mod"\
 	".\Debug\wavelet_filters_mod.mod"\
 	".\Debug\wavelet_filters_vars.mod"\
+	".\Debug\wlt_trns_mod.mod"\
 	".\Debug\wlt_trns_vars.mod"\
 	
+# End Source File
+# Begin Source File
+
+SOURCE=..\WorkCases\Oleg\shanon\shanon_elliptic_poisson.f90
+DEP_F90_SHANO=\
+	".\Debug\elliptic_mod.mod"\
+	".\Debug\elliptic_vars.mod"\
+	".\Debug\field.mod"\
+	".\Debug\input_file_reader.mod"\
+	".\Debug\io_3d_vars.mod"\
+	".\Debug\parallel.mod"\
+	".\Debug\pde.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\share_consts.mod"\
+	".\Debug\share_kry.mod"\
+	".\Debug\sizes.mod"\
+	".\Debug\util_mod.mod"\
+	".\Debug\util_vars.mod"\
+	".\Debug\vector_util_mod.mod"\
+	".\Debug\wavelet_filters_mod.mod"\
+	".\Debug\wlt_trns_mod.mod"\
+	".\Debug\wlt_trns_util_mod.mod"\
+	".\Debug\wlt_trns_vars.mod"\
+	".\Debug\wlt_vars.mod"\
+	
+# End Source File
+# Begin Source File
+
+SOURCE=..\WorkCases\Oleg\shanon\shanon_elliptic_poisson.PARAMS.f90
 # End Source File
 # Begin Source File
 
@@ -688,7 +696,6 @@ SOURCE=..\time_int_cn.f90
 DEP_F90_TIME_=\
 	".\Debug\debug_vars.mod"\
 	".\Debug\elliptic_mod.mod"\
-	".\Debug\misc_vars.mod"\
 	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\penalization.mod"\
@@ -746,7 +753,6 @@ SOURCE="..\C++\tree.cxx"
 SOURCE=..\util_3d.f90
 DEP_F90_UTIL_=\
 	".\Debug\debug_vars.mod"\
-	".\Debug\misc_vars.mod"\
 	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
@@ -886,9 +892,9 @@ DEP_F90_WLT_3=\
 	".\Debug\io_3d_vars.mod"\
 	".\Debug\kry_mod.mod"\
 	".\Debug\main_vars.mod"\
-	".\Debug\misc_vars.mod"\
 	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
+	".\Debug\penalization.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\read_init_mod.mod"\
 	".\Debug\read_netcdf_mod.mod"\
