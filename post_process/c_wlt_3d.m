@@ -24,12 +24,13 @@
 function pl = c_wlt_3d(file,j_range,eps,bounds,fig_type,plot_type, ...
 		       obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0, spm)
 global RYB
+global Umn
 
 % 'it looks like we do not need it to be global'
 % global mrkcl mrksz                                % marker color, marker size
 
 
-color_scheme = 0                                  % 0 standard, 1 - for vorticity
+color_scheme = 0;                                  % 0 standard, 1 - for vorticity
 
 
 % if mrkcl == []                                    % set marker color
@@ -39,8 +40,8 @@ color_scheme = 0                                  % 0 standard, 1 - for vorticit
 %   mrksz = 0.5
 % end
 
-mrkcl = 'k'
-mrksz = 1.0
+mrkcl = 'k';
+mrksz = 1.0;
 
 if nargin == 16      % s/p marker present
   spmarker = spm;
@@ -59,6 +60,7 @@ else
   j_min=0;
   j_max=20;
 end
+
 
 if ( (~strcmp(fig_type, 'coeff')) & (~strcmp(fig_type, 'grid' )) & (~strcmp(fig_type, 'solution')) )
   fprintf(1,'Unknown fig_type: %s \n',fig_type);  
@@ -94,14 +96,14 @@ else                                              % default behavior
 end
 
 
-fprintf(1,'range of levels to plot: %d to %d  \n', j_min , j_max );
-fprintf(1,' eps = %f          (plot only values > eps)(if<0  percent of wlt coeff. range)\n', eps );
-fprintf(1,'bounds = [ %f %f  %f %f %f %f ]\n', bounds );
-fprintf(1,'fig_type = %s          (''coeff'' or ''grid'' or ''solution'')\n',fig_type);
-fprintf(1,'plot_type = %s          (''surf'' or ''contour'' )\n',plot_type);
-fprintf(1,' component plot = %s\n',plot_component);
-fprintf(1,'station # = %d\n',station_num);
-fprintf(1,'figure : %d         (number to use for output)\n', fignum );
+fprintf(1,'  range of levels to plot: %d to %d  \n', j_min , j_max );
+fprintf(1,'  eps = %f          (plot only values > eps)(if<0  percent of wlt coeff. range)\n', eps );
+fprintf(1,'  bounds = [ %f %f  %f %f %f %f ]\n', bounds );
+fprintf(1,'  fig_type = %s          (''coeff'' or ''grid'' or ''solution'')\n',fig_type);
+fprintf(1,'  plot_type = %s          (''surf'' or ''contour'' )\n',plot_type);
+fprintf(1,'  component plot = %s\n',plot_component);
+fprintf(1,'  station # = %d\n',station_num);
+fprintf(1,'  figure : %d         (number to use for output)\n', fignum );
 
 
 
@@ -200,6 +202,7 @@ if( strcmp(fig_type , 'grid') )
       grid on
     else
       plot(xstm,ystm,'o','MarkerEdgeColor',mrkcl,'MarkerFaceColor',mrkcl,'Markersize',mrksz);
+      xmin,xmax,ymin,ymax
       set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
       set(gca,'PlotBoxAspectRatio',[(xmax-xmin),(ymax-ymin),1])
       %xlabel('x');
@@ -268,7 +271,9 @@ if( strcmp(fig_type , 'solution') )
       =  inter3d(file,eps,bounds,plot_component,[j_min,j_max],station_num,spmarker);
   
   if plot_component == 'U'
-      u = u + 1.0;
+      if ~isempty(Umn)
+         u = u + Umn;
+      end
   end
   
   fprintf('time = %12.8f\n', time);     % 6/7/07 addition
@@ -334,6 +339,13 @@ if( strcmp(fig_type , 'solution') )
       %  wmax = max(max(abs(u(:,:,zslice))))
       zmin
       zmax
+      % caxis will not accept equal arguments, therefore:
+      if zmin == zmax
+	zmax = zmax + zmax*1e-5;
+	if zmax == 0
+	  zmax = 1;
+	end
+      end
       caxis([zmin zmax]);
       %ax2 = axes('position',[l1+w1+0.02,b1+0.02,0.03,h1*0.92]);
       %set(ax2,'fontsize',16);

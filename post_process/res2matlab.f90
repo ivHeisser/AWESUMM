@@ -43,7 +43,7 @@ PROGRAM res2matlab
   READ (1,*) plot_component
   CLOSE(1)
   
-!!$  PRINT *, 'file_gen=',file_gen
+!!$  PRINT *, 'file_gen=',TRIM(file_gen)
 !!$  PRINT *, 'leps, bounds =', leps, bounds
 !!$  PRINT *, 'j_min_in, j_max_in', j_min_in, j_max_in
 !!$  PRINT *, 'begin_station_num, end_station_num', begin_station_num, end_station_num, do_par_read

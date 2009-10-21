@@ -145,7 +145,7 @@ PROGRAM wavelet_interpolation
      
      ! set j_out (the max level in the inverse transform) to j_lev 
      ! (the max level of the simulation)
-     j_out = j_lev! MIN(j_out,j_lev)
+     j_out = MIN( j_lev, j_max_in)
 
      nxyz_out = 0
      nxyz_out(1:dim)=mxyz(1:dim)*2**(j_out-1)

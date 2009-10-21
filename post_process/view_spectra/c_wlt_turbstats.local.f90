@@ -77,8 +77,8 @@ PROGRAM wavelet_interpolation
   PRINT *,'FILE_NUM_FMT',FILE_NUM_FMT
   PRINT *,'file_num_str',file_num_str,':::'
   WRITE(file_num_str,FILE_NUM_FMT) begin_station_num  
-  CALL read_solution_dim(  &
-    'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//'.'//file_num_str//'.res' )
+  IC_filename = TRIM( 'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//''//file_num_str//'.res' )
+  CALL read_solution_dim( IC_filename, EXACT=.TRUE., IGNOREINIT = .TRUE.  )
   !Oleg: possible error with '..'
   PRINT *,'after  read_solution_dim , dim = ', dim
   !
@@ -111,14 +111,15 @@ PROGRAM wavelet_interpolation
     !--------------------
 
      WRITE(file_num_str,FILE_NUM_FMT) station_num
+     IC_filename = TRIM( 'results/c'//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.res' )
      ! IC_restart is assumed to be known so it is not passed as a parameter into new
      ! endien independent format read_solution_aux...
      ! It is a parameter for read_solution for backward compatibility only.
      IC_restart = .FALSE.
-     CALL read_solution( scl, IC_restart, &
-          'results/c'//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//'.'//file_num_str//'.res',&
-	  DO_READ_ALL_VARS_FALSE )
-      !Oleg: possible error with '..'
+     CALL read_solution( scl, IC_filename, &
+	  DO_READ_ALL_VARS_FALSE, EXACT=.TRUE., IGNOREINIT = .TRUE. )
+
+
      ! set j_out (the max level in the inverse transform) to j_lev 
      ! (the max level of the simulation)
      j_out = j_lev! MIN(j_out,j_lev)
@@ -235,6 +236,9 @@ PRINT *,' MAXVAL(ABS(u_out(:,:,:,3))) = ', MAXVAL(ABS(u_out(:,:,:,3)))
           outputfile(1:INDEX(outputfile,' ')-1)//'turbstats', .TRUE.)
      DEALLOCATE (u, xx, u_out, xx_out)
      CALL  c_wlt_trns_interp_free() !
+
+     ! clean allocated in read_solution()
+     CALL read_solution_free (scl)
 
   END DO !loop through stations
 END PROGRAM wavelet_interpolation

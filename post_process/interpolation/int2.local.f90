@@ -31,7 +31,7 @@ PROGRAM int2
   USE io_3D                     ! read_solution_dim()
   USE io_3D_vars                ! DO_READ_ALL_VARS_TRUE
   USE wlt_vars                  ! dim, j_lev, j_mx, LOW/HIGH_ORDER
-  USE code_aux                  ! read_file_type(), aux__1(), aux_0(), aux_1(), aux_2()
+  USE code_aux                  ! read_file_type(), aux__1(), aux_0(), aux_1()
   USE user_array_format         ! read_input_array(), clean_input_array(),
   ! ...                           xarray(:,:), farray(:,:), which_var(:), XSIZE, VAR_SIZE
 
@@ -217,7 +217,7 @@ PROGRAM int2
   ! clear the memory after READ_SOLUTION
   ! ( last argument: store function values (0) or iwlt number (1) inside interpolation tree
   !   effects here as 0 - deallocate u, 1 - do not deallocate u )
-  CALL aux_2( scl, ADD_VAR_MARKER )
+  CALL read_solution_free( scl, KEEP_U=(ADD_VAR_MARKER.EQ.1), KEEP_NAMES=.TRUE. )
   
 
 
