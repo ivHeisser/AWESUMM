@@ -2,10 +2,10 @@
 \special{papersize=8.5in,11in}
 %\usepackage[pdftex]{graphicx}
 \usepackage{color}
-\usepackage{hyperref}
 %\usepackage[final,dvips]{graphics}
 \usepackage{graphicx}
 \usepackage{xtab}
+\usepackage[colorlinks=true]{hyperref}
 \input defs
 
 
@@ -35,6 +35,7 @@
 %\author{\\ by \\ \\ Oleg V.~Vasilyev}
 \date{\vspace{3.5in}\today}
 \maketitle \markboth{\small User Manual}{\small Modeling, Simulation, and Visualization Environment}
+\pdfbookmark[1]{User Manual:}{1}
 %************ Beginning of Abstract ****************************
 %\begin{abstract}
 %\end{abstract}
@@ -49,7 +50,9 @@
 %\newpage
 %\rule{0pt}{10pt}
 \newpage
+\pdfbookmark[1]{Contents}{2}
 \tableofcontents
+%\listoffigures
 \newpage
 
 \pagenumbering{arabic} \setcounter{page}{1}
@@ -61,14 +64,14 @@
 \input more_visual.tex
 \input case.tex
 \input user_case.tex
-\input nasa_specific_modules.tex
+%\input \underbrace{nasa}_specific_modules.tex
 \input developers.tex
 \input parallel.tex
 \input appendix.tex
 \input appendix_b.tex
 
 \newpage
-\bibliography{bibliography_Vasilyev,bibliography_wlt}
+\bibliography{bibliography_Vasilyev,bibliography_wlt,bibliography_comp}
 \bibliographystyle{ReportBibliography}
 \addcontentsline{toc}{section}{References}
 
