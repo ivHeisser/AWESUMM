@@ -35,6 +35,7 @@ MODULE user_case
   USE vector_util_mod
   USE field
   USE input_file_reader
+  USE debug_vars
 
   !
   ! case specific variables
@@ -66,11 +67,17 @@ CONTAINS
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i
+    LOGICAL :: do_verb
 
-    PRINT * ,''
-    PRINT *, '**********************Setting up PDE*****************'
-    PRINT * ,'CASE VORTEX ARRAY '
-    PRINT *, '*****************************************************'
+    do_verb = .TRUE.
+    IF (PRESENT(VERB)) do_verb = VERB
+    
+    IF (do_verb) THEN
+       PRINT * ,''
+       PRINT *, '**********************Setting up PDE*****************'
+       PRINT * ,'CASE VORTEX ARRAY '
+       PRINT *, '*****************************************************'
+    END IF
 
     n_integrated = dim +2 
     n_time_levels = 1  !--3 time levels
@@ -181,16 +188,18 @@ CONTAINS
     scaleCoeff = 1.0_pr
 
 
-    PRINT *, 'n_integrated = ',n_integrated 
-    PRINT *, 'n_time_levels = ',n_time_levels
-    PRINT *, 'n_var_time_levels = ',n_var_time_levels 
-    PRINT *, 'n_var = ',n_var 
-    PRINT *, 'n_var_exact = ',n_var_exact 
-    PRINT *, '*******************Variable Names*******************'
-    DO i = 1,n_var
-       WRITE (*, u_variable_names_fmt) u_variable_names(i)
-    END DO
-    PRINT *, '****************************************************'
+    IF (do_verb) THEN
+       PRINT *, 'n_integrated = ',n_integrated 
+       PRINT *, 'n_time_levels = ',n_time_levels
+       PRINT *, 'n_var_time_levels = ',n_var_time_levels 
+       PRINT *, 'n_var = ',n_var 
+       PRINT *, 'n_var_exact = ',n_var_exact 
+       PRINT *, '*******************Variable Names*******************'
+       DO i = 1,n_var
+          WRITE (*, u_variable_names_fmt) u_variable_names(i)
+       END DO
+       PRINT *, '****************************************************'
+    END IF
 
   END SUBROUTINE  user_setup_pde
 
@@ -245,7 +254,8 @@ CONTAINS
 ! Save pressure at initial condition
   u(:,5) = p(:)
 
-    WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
+  IF (verb_level.GT.0) &
+       WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
 
 
   END SUBROUTINE user_initial_conditions
