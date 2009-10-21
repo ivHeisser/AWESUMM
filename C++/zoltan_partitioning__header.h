@@ -38,26 +38,16 @@ extern int           N_Predict;
 extern int           N_Update;
 extern int           Problem_Dimension;
 extern double       *Vertices_Coordinates;
-//extern std::string   Partitioning_Method;
-//extern static        char          Partitioning_Method[20];
 extern int           Partitioning_Method;
 extern double        EdgeWeight_Global_SafetyFactor;
 extern int          *Global_Processor_Flag;
-
-
 extern int           verbosity;
-
-
 
 extern int myRank;
 extern int numProcs;
 
-
-
 static int argc;
 static char **argv;
-
-
 
 
 
