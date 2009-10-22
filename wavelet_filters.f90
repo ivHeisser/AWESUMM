@@ -43,12 +43,17 @@ MODULE wavelet_filters_mod
   INTEGER, PRIVATE, ALLOCATABLE :: info_len(:)                              ! CUMULATIVE LENGTH OF THAT TREE
 
   LOGICAL, PRIVATE, PARAMETER :: OPTIMIZE_NO = .FALSE., OPTIMIZE_YES = .TRUE.     ! flags
-  LOGICAL, PRIVATE, PARAMETER :: V1 = .FALSE., V2 = .FALSE., V3 = .FALSE.
-!!$  LOGICAL, PARAMETER :: V1 = .TRUE., V2 = .TRUE., V3 = .TRUE.
   
   ! --- define for additional interpolation related output ---
-#define INTERP_DEBUG
+!!$#define INTERP_DEBUG
   ! --- define for additional interpolation related output ---
+  
+  
+#ifdef INTERP_DEBUG
+  LOGICAL, PRIVATE, PARAMETER :: V1 = .FALSE., V2 = .FALSE., V3 = .FALSE.
+!!$  LOGICAL, PARAMETER :: V1 = .TRUE., V2 = .TRUE., V3 = .TRUE.
+#endif  
+  
   
   
   PRIVATE :: tree_set_iwlt,    & ! set tree()%arr()%iwlt
@@ -172,7 +177,9 @@ CONTAINS
             WRITE (*,'(I6,1X,4(3X,I8))') j, &
             info_lev(j)%tptr%arr_len, fil_len_loc(j)-fil_len_loc(j-1), fnz_len(j), lnwlt(j)
        ! count nonzero nodes of that level directly
+#ifdef INTERP_DEBUG
        IF (V3) WRITE (*, ADVANCE='NO', FMT='(A)') '(iwlt, ptr)='
+#endif
        tree_ => info_lev(j)%tptr
 !!$       DO i = 1, beg_index(j+1)-beg_index(j)                ! i - from level beginning
 !!$          local_index = i-1+beg_index(j)-tree_%prev_len     ! local_index - from tree beginning
@@ -182,9 +189,11 @@ CONTAINS
 
           IF (tree_%arr(local_index)%iwlt.GT.0) count_nonzero(j,1) = count_nonzero(j,1) + 1
           IF (tree_%arr(local_index)%ptr.GT.0) count_nonzero(j,2) = count_nonzero(j,2) + 1
+#ifdef INTERP_DEBUG
           IF (V3) &
                WRITE (*, ADVANCE='NO', FMT='("(",I4,1X,I4,")")' ) &
                tree_%arr(local_index)%iwlt, tree_%arr(local_index)%ptr
+#endif
        END DO
        WRITE (*, ADVANCE='YES', FMT='(" ")')
     END DO
@@ -337,8 +346,8 @@ CONTAINS
        PRINT *, ' j=',j
        PRINT *, ' bulge_fraction=', bulge_fraction
        PRINT *, ' total_arr_len = ', total_arr_len
-       IF (requested.LT.0) STOP 'interpolation error 334'
 #endif
+       IF (requested.LT.0) STOP 'interpolation error 350'
        
        
        IF (requested.LT.tree_%arr_len/4) THEN                 ! bias requested to 25% of previous tree
@@ -383,10 +392,14 @@ CONTAINS
     DO ii=i_pjm(1),i_pjm(dim)
        IF (tree%arr(ii)%iwlt.EQ.0) THEN
           ixyz(1:dim) = INT(MOD(ii-1,i_pjm(1:dim))/i_pjm(0:dim-1)) ! 3D coord on j_mn
+#ifdef INTERP_DEBUG
           IF (V2) PRINT *, 'expanding ii=',ii, ixyz
+#endif
           ixyz(1:dim) = (1-prd(1:dim))*ixyz(:) + prd(:)*MOD(ixyz(:)+bnd(:),bnd(:))
           i = 1+SUM(ixyz(1:dim)*i_pjm(0:dim-1))                    ! 1D coord on j_mn
+#ifdef INTERP_DEBUG
           IF (V2) PRINT *, '     into i =',i, ixyz
+#endif
           tree%arr(ii)%iwlt = tree%arr(i)%iwlt
           tree%arr(ii)%ptr = tree%arr(i)%ptr
        END IF
@@ -541,7 +554,7 @@ CONTAINS
          ubox(var_size,2**dim), &            ! box of u values
          dubox(var_size,2**dim,dim)          ! box of du values
     LOGICAL :: box_complete                  ! true if all box nodes exist
-
+    
 
     !===================================================
     ! test input
@@ -557,9 +570,11 @@ CONTAINS
     END IF
     IF (errnum.NE.0) STOP 'wavelet_filters.f90: interpolate()'
 
+#ifdef INTERP_DEBUG
     IF (V2) PRINT *, 'mxyz=',mxyz, 'nxyz=',nxyz
     IF (V2) PRINT *, 'prd=',prd
     IF (V2) PRINT *, 'j_mn=',j_mn,'j_lev=',j_lev
+#endif
     !===================================================
     ! set constants
     !===================================================
@@ -593,15 +608,21 @@ CONTAINS
     !===================================================
     
     ! initial tree allocation
-    ! ( Nwlt_lev(j_lev,1) is the number of internal and external points at level j_lev and below )
-    CALL tree_allocate( j_mn, j_lev, Nwlt_lev(j_lev,1) )
+    ! 1) Nwlt_lev(j_lev,1) is the number of internal and
+    !    external points at level j_lev and below
+    ! 2) lnwlt(:) should be nonperiodic since tree_set_ptr_iwlt()
+    !    places node in a nonperiodic indx_DB related ii at j_mn index
+    
+    CALL tree_allocate ( j_mn, j_lev, &
+         MAX( Nwlt_lev(j_lev,1), PRODUCT(mxyz(1:dim)*2**(j_mn-1)+ONE(1:dim)) ) )
+    
     
     ! build AMR tree from indx_DB
     ! allocate space for j_mn (regular nonperiodic grid)
-    ! (should be nonperiodic since tree_set_ptr_iwlt places node in a nonperiodic indx_DB related ii at j_mn index)
-    lnwlt(j_mn) = PRODUCT(mxyz(1:dim)*2**(j_mn-1)+ONE(1:dim)) !-prd(1:dim))
+    lnwlt(j_mn) = PRODUCT(mxyz(1:dim)*2**(j_mn-1)+ONE(1:dim))
     CALL tree_allocate_level( j_mn, lnwlt(j_mn), OPTIMIZE_NO ) ! allocate space for j_mn level
-    
+
+
     ! fill tree at j_mn level
     DO j = 1, j_mn
        DO ftc = 0, 3**dim - 1
@@ -615,10 +636,12 @@ CONTAINS
                    ii = 1+SUM(ixyz(1:dim)*i_pjm(0:dim-1))               ! 1D coord on j_mn
                    
                    CALL tree_set_ptr_iwlt( j_mn, ii, 0, indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%i )
-                   
+
+#ifdef INTERP_DEBUG
                    IF (V2) WRITE(*,'(A,'//CHAR(ICHAR('0')+dim)//'(I6,X),X,A,I6,X,A,I6,X,A,I6)') &
                         'ixyz=',ixyz,'ii=',ii,'indx_DB%ii=',indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%ixyz,&
                         'indx_DB%iwlt=',indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%i
+#endif
                 END DO
              END DO
           END DO
@@ -656,10 +679,12 @@ CONTAINS
                    ixyz_jl(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1)) ! 3D coord on j_lev
 
 
+#ifdef INTERP_DEBUG
                    IF (V2) WRITE(*,'("ixyz=",'//CHAR(ICHAR('0')+dim)//'(I6,X),"indx_DB%ii=",I6,", indx_DB%iwlt=",I6)' ) &
                         ixyz_jl, &
                         indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%ixyz, &
                         indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%i
+#endif
 
 
                    ixyz = ixyz_jl / 2**(j_lev-j_mn)                        ! 3D coord on j_mn
@@ -668,9 +693,11 @@ CONTAINS
                    ! through the already created tree starting from j_mn;
                    ! current level - j_search, current index - ii
                    j_search = j_mn
+#ifdef INTERP_DEBUG
                    IF (V1) WRITE (*,'(A,'//CHAR(ICHAR('0')+dim)//'(I3,X),A,'//CHAR(ICHAR('0')+dim)//'(I3,X),A,I4,A,I3)') &
                         'START SEARCH FOR',ixyz_jl, ',ixyz=',ixyz,&
                         ',from ii=',ii,' of wlt_type=',wlt_type
+#endif
                    DO WHILE( j_search.LT.j )
                       IF ( tree_get_ptr( j_search, ii ).NE.0 ) THEN
                          ! some parent of the node with some children
@@ -683,25 +710,35 @@ CONTAINS
                                  indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%i )
                             ! count that nonzero node added
                             fnz_len(j) = fnz_len(j) + 1
+#ifdef INTERP_DEBUG
                             IF (V1) PRINT *, '  added (1) to tree level/wlt_type',j_search+1,wlt_type,&
                                  'at',tree_get_ptr( j_search, ii )+wlt_type
+#endif
                             EXIT
                          ELSE
+#ifdef INTERP_DEBUG
                             IF (V1) PRINT *,'-------------------'
                             IF (V1) PRINT *,'j_search=', j_search
+#endif
                             ! this is some parent, so we should walk along the tree
                             ! to find the direct parent of the node;
                             ! compute child index of the node of level j_search+1:
                             ixyz_jl = ixyz_jl - ixyz*2**(j_lev-j_search) ! rel to root coord at j_lev
                             ixyz = ixyz_jl / 2**(j_lev-j_search-1)
+#ifdef INTERP_DEBUG
                             IF (V1) PRINT *,'new ixyz_jl=',ixyz_jl
                             IF (V1) PRINT *,'new ixyz   =',ixyz
+#endif
                             node_wlt_type = SUM(ixyz(1:dim)*powscale(1:dim))
+#ifdef INTERP_DEBUG
                             IF (V1) PRINT *, 'node_wlt_type =', node_wlt_type
+#endif
                             ! set the index of the next level node - possible parent
                             ii = tree_get_ptr( j_search, ii ) + node_wlt_type
+#ifdef INTERP_DEBUG
                             IF (V1) PRINT *,'new ii=',ii
                             !PAUSE '***'
+#endif
                             ! step to the next tree level
                             j_search = j_search + 1
                          END IF
@@ -711,7 +748,9 @@ CONTAINS
                             ! this is the direct parent of the node to be added
                             ! set pointer to its new children
                             CALL tree_set_ptr( j_search, ii, fil_len(j)+1 )
+#ifdef INTERP_DEBUG
                             IF (V1) WRITE (*,'("  adding at",I3,"(at",I3,")")') fil_len(j)+1, fil_len(j)+1+wlt_type
+#endif
                             ! propagate parent data as child[0]
                             CALL tree_set_iwlt( j_search+1, fil_len(j)+1, tree_get_iwlt( j_search, ii ) )
                             ! write that newly created child
@@ -720,9 +759,13 @@ CONTAINS
                             fil_len(j) = fil_len(j) + QUAD
                             ! count that newly created child addition
                             fnz_len(j) = fnz_len(j) + 1
+#ifdef INTERP_DEBUG
                             IF (V1) PRINT *, '  added (2) to tree level/wlt_type',j_search+1,wlt_type
+#endif
                          ELSE
+#ifdef INTERP_DEBUG
                             IF (V1) PRINT *, '  skipped non-AMR node'
+#endif
                          END IF
                          ! otherwise, if (j_search+1.NE.j), there is an attempt to add
                          ! a non-AMR node of some higher level without all its parents;
@@ -753,14 +796,19 @@ CONTAINS
     ! for a periodic case add nonperiodic nodes at j_mn
     IF (ANY(prd(1:dim).EQ.1)) CALL tree_add_nonperiodic_j_mn( i_pjm )
     
+    
+#ifdef INTERP_DEBUG
     IF (V3) THEN
        PRINT *, 'NO INTERPOLATION HAS BEEN PERFORMED'
        CALL tree_deallocate
        RETURN
     END IF
-
+#endif
+    
+#ifdef INTERP_DEBUG
     IF (V2) PAUSE 'START INTERPOLATION'
     IF (V2) PRINT *, 'i_pjm=',i_pjm
+#endif
 
     !===================================================
     ! interpolate
@@ -772,10 +820,14 @@ CONTAINS
        DO idim=1,dim
           i_index_jl(idim) = MAX(0,MIN(i_index_jl(idim),nxyz(idim)-1)) ! index at j_lev <--> nxyz
        END DO
+#ifdef INTERP_DEBUG
        IF (V2) PRINT *, 'x=',x(1:dim,point_number),'ix_jl=',i_index_jl(1:dim)    ! 1..nxyz
+#endif
        ! set box at j_mn level
        i_index = i_index_jl / 2**(j_lev-j_mn)          ! index at j_mn level;
+#ifdef INTERP_DEBUG
        IF (V2) PRINT *, 'i_index=',i_index
+#endif
        box(1) = 1+SUM(i_index(1:dim)*i_pjm(0:dim-1))   ! one dimensional box
        box(2) = box(1) + 1                             !  at j_mn level
        box_marker = 2                                  ! box(2**dim) filled until that point
@@ -792,8 +844,10 @@ CONTAINS
        box_coord = box      ! 1D coord at j_search
        box_j = j_mn         ! levels of the nodes
        i_pjj = i_pjm        ! to equalize treatment of level j_mn nodes
+#ifdef INTERP_DEBUG
        IF (V2) WRITE (*,'("initial box[",'//CHAR(ICHAR('0')+2**dim)//'I5"] at j=",'//CHAR(ICHAR('0')+2**dim)//'I2)') &
             box, box_j
+#endif
        !CYCLE
        DO WHILE( j_search.LT.j_lev )
           ! i_pjj <--> nxyz <--> j_search+1
@@ -802,10 +856,14 @@ CONTAINS
              i_pjj(i) = i_pjj(i-1)*(1+nxyz(i)/2**(j_lev-j_search-1))
              i_pj(i) = i_pj(i-1)*(1+nxyz(i)/2**(j_lev-j_search))
           END DO
+#ifdef INTERP_DEBUG
           IF (V2) PRINT *, 'i_pjj=',i_pjj
           IF (V2) PRINT *, 'i_pj =',i_pj
+#endif
           i_index = i_index_jl / 2**(j_lev-j_search-1)               ! index at j_search+1 level
-          IF (V2) PRINT *, 'i_index=',i_index                                !  of the lower box corner
+#ifdef INTERP_DEBUG
+          IF (V2) PRINT *, 'i_index=',i_index
+#endif                                                               !  of the lower box corner
           box_coord_tmp(1) = 1+SUM(i_index(1:dim)*i_pjj(0:dim-1))    ! one dimensional box
           box_coord_tmp(2) = box_coord_tmp(1) + 1                    !  at j_search+1 level
           box_marker = 2
@@ -827,17 +885,21 @@ CONTAINS
              ixyz = i_index / 2
              ii = 1+SUM(ixyz(1:dim)*i_pj(0:dim-1))
              chi = SUM(MOD(i_index(1:dim),2)*powscale(1:dim))
+#ifdef INTERP_DEBUG
              IF (V2) PRINT *, 'chi=',chi,'ii=',ii
              IF (V2) WRITE (*, '("box_coord_tmp ",I1," [",'//CHAR(ICHAR('0')+2**dim)//'(I6,X),"] is child ",I1," of root #",I2," [",'//CHAR(ICHAR('0')+2**dim)//'(I6,X),"]")') &
                   i, i_index, chi, ii, ixyz
+#endif
              ! for each root find its level and index in tree(:)%arr(:)
              ! box_coord(:) has 1D coordinates at j_search level,
              ! box(:) and box_j(:) have indices and levels in tree(:)%arr(:)
              k_loop: DO k=1,2**dim
                 IF (ii.EQ.box_coord(k)) THEN
+#ifdef INTERP_DEBUG
                    IF (V2) PRINT *, ' transfer to indices: FOUND box_coord(k)/box(k) =',box_coord(k),box(k)
                    IF (V2) PRINT *, ' tree(box_j(k))%arr( box(k) )%iwlt=',tree_get_iwlt( box_j(k), box(k) )
                    IF (V2) PRINT *, ' tree(box_j(k))%arr( box(k) )%ptr=',tree_get_ptr( box_j(k), box(k) )
+#endif
                    ! box(k) is the index in tree(box_j(k))%arr(:),
                    ! where box_j(k) <= j_search
                    ! so we can set box_tmp (box at level j_search+1) as index in tree(j_search+1)%arr(:)
@@ -869,19 +931,25 @@ CONTAINS
              ! process the next node of the box at j_search+1 level
           END DO i_loop
 
+#ifdef INTERP_DEBUG
           IF (V2) WRITE (*,'("box_coord_tmp[",'//CHAR(ICHAR('0')+2**dim)//'I5"] at j=",I2)') box_coord_tmp,j_search+1
           IF (V2) WRITE (*,'("      box_tmp[",'//CHAR(ICHAR('0')+2**dim)//'I5"] at j=",I2)') box_tmp,j_search+1
+#endif
 
           IF (box_complete) THEN
              j_search = j_search + 1
+#ifdef INTERP_DEBUG
              IF (V2) PRINT *, 'box_tmp is complete'
+#endif
              box_coord = box_coord_tmp        ! 1D coordinates at j_search+1 level
              box_j = box_j_tmp
              box = box_tmp                    ! indices in tree(box_j())%arr(:)
           ELSE
              ! incomplete box_tmp, box is the final box, terminate search
              !j_search = j_search + 1
+#ifdef INTERP_DEBUG
              IF (V2) PRINT *, 'box_tmp is not complete'
+#endif
              EXIT
           END IF
           ! continue to the next level
@@ -890,33 +958,43 @@ CONTAINS
        ! -------------------------    
 
 
+#ifdef INTERP_DEBUG
        IF (V2) WRITE (*,'("FINAL BOX (coord)  [",'//CHAR(ICHAR('0')+QUAD)//'I5"], j_search=",I2)') box_coord,j_search
        IF (V2) WRITE (*,'("FINAL BOX (indices)[",'//CHAR(ICHAR('0')+QUAD)//'I5"] at j=",'//CHAR(ICHAR('0')+2**dim)//'I2)')&
             box,box_j
+#endif
        ! convert box to iwlt indices
        DO i=1,2**dim
           box(i) = tree_get_iwlt( box_j(i), box(i) )
        END DO
+#ifdef INTERP_DEBUG
        IF (V2) WRITE (*,'("FINAL BOX (iwlt)   [",'//CHAR(ICHAR('0')+2**dim)//'I5"]")') box
+#endif
        ! set i_pjj <--> j_search
        DO i=1,dim
           i_pjj(i) = i_pjj(i-1)*(1+nxyz(i)/2**(j_lev-j_search))
        END DO
+#ifdef INTERP_DEBUG
        IF (V2) PRINT *, 'i_pjj=',i_pjj
+#endif
        ! set box size, box corner coordinates(at j_lev), and
        ! relative to box corner point coordinate \in \[0,1\]
        ixyz(1:dim) = (INT(MOD(box_coord(1)-1,i_pjj(1:dim))/i_pjj(0:dim-1)))*2**(j_lev-j_search)       ! (0,0,...)
        ixyz_jl(1:dim) = (INT(MOD(box_coord(QUAD)-1,i_pjj(1:dim))/i_pjj(0:dim-1)))*2**(j_lev-j_search) ! (1,1,...)
+#ifdef INTERP_DEBUG
        IF (V2) WRITE (*, '("corner coordinates:",'//CHAR(ICHAR('0')+QUAD)//'I4,X,'//CHAR(ICHAR('0')+QUAD)//'I4)') &
             ixyz, ixyz_jl
+#endif
        DO idim=1,dim
           rel_dx(idim) = xx(ixyz_jl(idim),idim) - xx(ixyz(idim),idim)
           rel_x(idim) = x(idim,point_number) - xx(ixyz(idim),idim)
           !PRINT *,'dim=',idim,'xx=',xx(i_index(idim),idim)
        END DO
        rel_x(1:dim) = rel_x(1:dim) / rel_dx(1:dim)
+#ifdef INTERP_DEBUG
        IF (V2) PRINT *,'rel_x=',rel_x
        IF (V2) PAUSE
+#endif
 
        ! write output
        IF (interpolation_order.EQ.0) THEN
