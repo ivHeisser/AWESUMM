@@ -148,6 +148,7 @@ CONTAINS
        CALL parallel_global_sum( REALMAXVAL=tmp2 )
        CALL parallel_global_sum( REAL=tmp3 )
 #endif
+       PRINT *, 'sumdA_global=',sumdA_global
        PRINT *, 'after exactsolver: ||res||=', SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), &
             tmp2, SQRT( tmp3/sumdA_global )
     END IF
@@ -1181,15 +1182,16 @@ CONTAINS
 
   END SUBROUTINE correction_factor
 
-  PURE FUNCTION i_clip (j) 
+  PURE FUNCTION i_clip (jlev) 
+    USE wlt_trns_vars       ! indx_DB
     IMPLICIT NONE 
-    INTEGER, INTENT (IN):: j
+    INTEGER, INTENT (IN):: jlev
     INTEGER :: i_clip
 
     IF (MINVAL(prd) == 1) THEN  ! all directions periodic 
        i_clip = 1
     ELSE ! atleast one direction is non-periodic
-       i_clip = Nwlt_lev(j,0) + 1! + mxyz(2)/2
+       i_clip = Nwlt_lev(jlev,0) + 1! + mxyz(2)/2
     END IF
 
 

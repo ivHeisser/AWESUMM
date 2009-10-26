@@ -19,6 +19,11 @@ MODULE SGS_incompressible
   INTEGER, PUBLIC :: n_var_Ilm       ! location of Ilm  in u array
   INTEGER, PUBLIC :: n_var_Imm       ! location of Imm  in u array
   INTEGER, PUBLIC :: n_var_K         ! location of Ksgs  in u array
+  
+  INTEGER, PUBLIC :: n_var_SGSD      ! Local SGS      Dissipation                ! Spatial Adaptive Epsilon
+  INTEGER, PUBLIC :: n_var_RD        ! Local Resolved Dissipation                ! Spatial Adaptive Epsilon
+  LOGICAL, PUBLIC :: saveSGSD                                                    ! Spatial Adaptive Epsilon
+
 
   INTEGER :: SGS_TimeIntegrationType, N_SGS_TimeIntegration
   REAL (pr) :: nu ! kinematic viscosity (1/Re) - need this in this module for clipping 
@@ -95,7 +100,10 @@ CONTAINS
     USE parallel
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: ireg
-
+    
+    INTEGER :: i
+    
+    
     IF (par_rank.EQ.0) THEN
        PRINT * ,''
        PRINT *, '************** Setting up SGS module ****************'
@@ -108,9 +116,34 @@ CONTAINS
           n_var_SGS = 2 ! two scalars Ilm, Imm
         ELSE IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
           n_var_SGS = 1 ! additional equation for Ksgs
-       ELSE
+        ELSE
           n_var_SGS = 0
-       END IF          
+        END IF    
+        
+        ! Spatial Adaptive Epsilon 
+!        IF( do_Adp_Eps_Spatial==.TRUE. ) THEN       
+           !IF(  sgsmodel == sgsmodel_GDM ) THEN
+              !n_var_SGS  = 2
+              !PRINT *, 'n_var_SGS ::::::::::::::::      ',  n_var_SGS
+
+
+!           IF   ( n_var_additional >= 1 ) THEN 
+!                                                n_var_additional   = n_var_additional + 2                  ! n_var_SGSD  &  n_var_RD  &  Others
+!           ELSE                                
+!                                                n_var_additional   = 2                                     ! Just    n_var_SGSD & n_var_RD
+!           END IF
+!        
+!           n_var          = n_var + 2                                            
+!           n_var_SGSD     = n_var_time_levels + n_var_additional - 1                                                            
+!           n_var_RD       = n_var_time_levels + n_var_additional                                                           
+
+
+              !n_var_SGSD = n_integrated + 1
+              !n_var_RD   = n_integrated + 2
+           !ENDIF
+!        ENDIF
+        
+              
     ELSE      
        IF(sgsmodel <= sgsmodel_GDM) mdl_form = 0 
        IF( sgsmodel == sgsmodel_LDM ) THEN
@@ -180,7 +213,59 @@ CONTAINS
           scaleCoeff(n_var_K)  = 0.1_pr
        END IF
  
+ 
+ 
+       ! Spatial Adaptive Epsilon
+       IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN
+       
+          !IF(  sgsmodel == sgsmodel_GDM ) THEN
+            !n_var_SGS  = 2
+             !n_var_SGSD = n_integrated + 1
+             !n_var_RD   = n_integrated + 2
+          !ENDIF
+       
+          n_var_SGSD = n_var - 2
+          n_var_RD   = n_var - 1    ! Becasue n_var_Epsilon  is the last n_var
+          
+          n_var_interpolate(n_var_SGSD,:) = .TRUE.
+          n_var_interpolate(n_var_RD,:)   = .TRUE.
+          
+          IF( saveSGSD ) THEN     
+             n_var_save(n_var_SGSD) = .TRUE.
+             n_var_save(n_var_RD)   = .TRUE.
+             WRITE (u_variable_names(n_var_SGSD), u_variable_names_fmt) 'SGSD  '
+             WRITE (u_variable_names(n_var_RD),   u_variable_names_fmt) 'RD  '
+          ENDIF
+
+          IF (par_rank.EQ.0) THEN
+             PRINT *, 'n_var_SGS  ::::::::::::::::      ',  n_var_SGS
+             PRINT *, 'n_var_SGSD ::::::::::::::::      ',  n_var_SGSD
+             PRINT *, 'n_var_RD   ::::::::::::::::      ',  n_var_RD
+          END IF
+
+       ENDIF
+ 
+       IF (par_rank.EQ.0) THEN
+          PRINT *, ' PRINT   from   SUBROUTINE SGS_setup'
+          PRINT *, 'n_integrated      = ',n_integrated 
+          PRINT *, 'n_time_levels     = ',n_time_levels
+          PRINT *, 'n_var_time_levels = ',n_var_time_levels 
+          PRINT *, 'n_var_additional  = ',n_var_additional   
+          PRINT *, 'n_var             = ',n_var 
+          PRINT *, 'n_var_exact       = ',n_var_exact 
+          PRINT *, '*******************Variable Names*******************'
+          DO i = 1,n_var
+             WRITE (*, u_variable_names_fmt) u_variable_names(i)
+          END DO
+          PRINT *, '****************************************************'
+       END IF
+
+
+ 
     END IF
+
+
+
     
   END SUBROUTINE SGS_setup
   !
@@ -315,6 +400,15 @@ CONTAINS
            ' max chang in (eps/eps_old)**2 -1.0 ')
 
    END IF
+   
+   
+   ! Spatial Adaptive Epsilon
+   !************** variables specific to Spatial Adaptive Epsilon           **************
+    IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN     
+      saveSGSD = .FALSE. !default
+      call input_logical ('saveSGSD', saveSGSD, 'default', '  saveSGSD, Adapt on sgs kinetic energy k')
+    ENDIF
+   
 
  END SUBROUTINE  SGS_read_input
 
@@ -731,6 +825,12 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal)     :: nu_t !turbulent eddy viscosity 
     LOGICAL,   SAVE :: init_flag = .TRUE. !true if we are initializing the model
     REAL(pr) :: tmp1, tmp2
+
+
+    ! Spatial Adaptive Epsilon
+     REAL (pr), DIMENSION (nlocal) :: Local_Resolved_Dissipation
+
+
     
     !debug
     IF( BTEST(debug_level,1) ) THEN
@@ -768,6 +868,17 @@ CONTAINS
 
     total_resolved_diss = SUM( dA*nu* nu_t**2 )
     CALL parallel_global_sum( REAL=total_resolved_diss )
+
+
+
+    ! Spatial Adaptive Epsilon
+    IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN     
+       !u(:,n_var_RD) = nu* nu_t**2    This is NOT Working  B/C  in this Subroutine,  u(:,:) is accessible up to  n_integrated, i.e.  u(nlocal,n_integrated)
+       Local_Resolved_Dissipation(:) = nu* nu_t**2
+       call Set_Local_RD( Local_Resolved_Dissipation, nlocal )
+    END IF
+
+
 
     IF (par_rank.EQ.0) PRINT *,'SGS model = ', sgsmodel
     
@@ -1048,6 +1159,8 @@ CONTAINS
   SUBROUTINE sgs_GDM_model( u_in, tau_ij, nu_t,  nlocal) 
     USE util_vars        ! dA
     USE parallel
+    USE field            ! Spatial Adaptive Epsilon       In order to have access to global u(:,n_var_SGSD)
+    
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: nlocal
     REAL (pr), DIMENSION (1:nlocal,dim), INTENT (IN) :: u_in
@@ -1188,6 +1301,13 @@ CONTAINS
     ! calculate total SGS diss
     total_sgs_diss = SUM( dA* smod2 ) 
     CALL parallel_global_sum( REAL=total_sgs_diss )
+
+
+    ! Spatial Adaptive Epsilon
+    IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN     
+        u(:,n_var_SGSD) = smod2(:)                ! we can access global u(:,:) here  B/C  we  USE field   in this Subroutine
+    ENDIF
+
 
 
     IF( do_const_diss .AND. model_rescale) THEN
@@ -2020,6 +2140,9 @@ CONTAINS
   SUBROUTINE sgs_Kbased_model(u_in,  tau_ij, nu_t,  nlocal, init_flag) 
     USE util_vars        ! dA
     USE parallel
+    USE field            ! Spatial Adaptive Epsilon       In order to have access to global u(:,n_var_SGSD)
+    
+    
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: nlocal
     LOGICAL, INTENT (IN) :: init_flag !true if we are initializing the model
@@ -2203,9 +2326,22 @@ CONTAINS
     PRINT *,'total negative SGS dissipation=', total_neg_sgs_diss
 
     PRINT *,'MINMAX tauij^*sij', MINVAL( smod(:) ), MAXVAL( smod(:)  )
+   
+    
     ! calculate total SGS diss
     total_sgs_diss = SUM( dA* smod ) 
     CALL parallel_global_sum( REAL=total_sgs_diss )
+
+
+
+
+    ! Spatial Adaptive Epsilon
+    IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN     
+        u(:,n_var_SGSD) = smod(:)                ! we can access global u(:,:) here  B/C  we  USE field   in this Subroutine
+    ENDIF
+
+
+
 
     IF( do_const_diss .AND. model_rescale) THEN
        CALL const_SGS_dissipation (rescale_tau_ij, eps_scale)
@@ -2568,5 +2704,35 @@ CONTAINS
   !****************************************************************************************
   !*                END of Kintetic Energy Based Models (DSM, LKM, LDKMB, LDKMG)          *
   !****************************************************************************************
+
+
+
+  ! Spatial Adaptive Epsilon
+  !
+  !****************************************************************************************
+  !*    Setting   Local_Resolved_Dissipation(:)                                           *
+  !*    To        u(:,n_var_RD)                                                           *
+  !*                                                                                      *
+  !*    This Subroutine is called from      "SUBROUTINE  sgs_force ( u, nlocal)"          *
+  !*    B/C  in  "SUBROUTINE  sgs_force",   u(:,n_var_RD) is NOT  accessible              *
+  !****************************************************************************************
+  SUBROUTINE  Set_Local_RD ( Local_RD_in, nlocal)
+    USE field            ! In order to have access to global u(:,n_var_RD)
+    USE parallel
+    IMPLICIT NONE
+
+    INTEGER,                       INTENT (IN) :: nlocal
+    REAL (pr), DIMENSION (nlocal), INTENT (IN) :: Local_RD_in
+
+
+    ! Spatial Adaptive Epsilon
+    IF( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN     
+         u(:,n_var_RD) = Local_RD_in(:)
+    ENDIF
+    
+   END SUBROUTINE Set_Local_RD
+
+
+
 
 END MODULE SGS_incompressible

@@ -15,6 +15,7 @@
 #endif
 ! define whether to use C or Fortran style node pointer !
 !-------------------------------------------------------!
+#define DECLARE_NODE_POINTER INTEGER(pointer_pr)
 
 #ifdef TREE_NODE_POINTER_STYLE_C
 #define DECLARE_NODE_POINTER INTEGER(pointer_pr)
@@ -124,11 +125,12 @@ CONTAINS
   SUBROUTINE init_DB_tree_aux( nvec )
     USE io_3D_vars              ! IC_from_file
     USE wlt_vars                ! j_tree_root
-    USE parallel                ! parallel_domain_decompose()
+    USE parallel                ! parallel domain decompose()
     USE debug_vars
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: nvec
     INTEGER  :: i
+    LOGICAL :: domain_change    ! parallel domain decompose() output parameter
 
     NvecR_DB = nvec
     
@@ -168,7 +170,7 @@ CONTAINS
 
     !   This is the first call of domain partitioning,
     !   the second one is in adapt_grid after synchronizing all the adjacent.
-    CALL parallel_domain_decompose (VERB=(par_rank.EQ.0), METH=domain_meth, FIRSTCALL=.TRUE.)
+    CALL parallel_domain_decompose (domain_change, VERB=(par_rank.EQ.0), METH=domain_meth, FIRSTCALL=.TRUE.)
     
     ! initialize the database, inform it about the decomposition
     CALL DB_declare_globals ( mxyz_DB, prd_DB, j_tree_root, j_mx, dim, NvecR_DB, NvecI_DB, &
@@ -346,14 +348,15 @@ CONTAINS
                    ELSEWHERE (ii_l+ii_h > 0 .AND. ii_l == 0 )                        ! right on the left boundary
                       ii_h = MAX(MIN(ii_h,nd_assym_bnd,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+ONE)    !comment if do not want reduce the order of derivative 
                    END WHERE
-				   IF(ANY(ii_l >= ii_h)) THEN
-				      PRINT *, 'ii_l >= ii_h'
-				   END IF
-				   WHERE ( ii_l >= ii_h )  ! recover unbiased case 
+                   
+                   IF(ANY(ii_l >= ii_h)) THEN
+                      PRINT *, 'ii_l >= ii_h'
+                   END IF
+                   WHERE ( ii_l >= ii_h )  ! recover unbiased case 
                       ii_l = ii_l-forward_bias
                       ii_h = ii_h+backward_bias
-				   END WHERE                                          
-
+                   END WHERE
+                   
                    lh_diff(0:n_df,1,low_limit ,jj,i,idim) = ii_l(0:n_df)
                    lh_diff(0:n_df,1,high_limit,jj,i,idim) = ii_h(0:n_df)
                    !---------------------- 2-nd derivative in x-direction ---------------
@@ -790,7 +793,10 @@ CONTAINS
   !============================================
 
 
-  SUBROUTINE significant_wlt_DB (leps, var_adapt, ilow, ihigh, j_lev_old, proc_l, proc_h)
+  SUBROUTINE significant_wlt_DB (scl_local, leps, var_adapt, ilow, ihigh, j_lev_old, &
+       Adp_Eps_Spatial, eps_size, &
+       eps_SpatialSpace, var_adapt_eps, &
+       proc_l, proc_h)
     USE precision
     USE wlt_vars
     USE db_tree_vars        ! pointer
@@ -801,16 +807,46 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT(IN), OPTIONAL :: proc_l, proc_h   ! for processors [proc_l, proc_h]
     INTEGER, INTENT (IN) :: ilow, ihigh, j_lev_old
-    REAL (pr), DIMENSION(1:ihigh-ilow+1), INTENT (IN) :: leps
+    REAL (pr), DIMENSION(1:ihigh-ilow+1), INTENT (IN) :: scl_local             ! Spatial Adaptive Epsilon
     LOGICAL, DIMENSION(1:ihigh-ilow+1), INTENT (IN) :: var_adapt
+    REAL (pr),                          INTENT (IN)             :: leps             ! Spatial Adaptive Epsilon
+    LOGICAL,                            INTENT (IN)             :: Adp_Eps_Spatial  ! Spatial Adaptive Epsilon
+    INTEGER,                            INTENT (IN)             :: eps_size         ! Size of  eps_SpatialSpace() array
+    REAL (pr), DIMENSION(1:eps_size),   INTENT (IN), OPTIONAL   :: eps_SpatialSpace ! Spatial Adaptive Epsilon
+    LOGICAL, DIMENSION(1:ihigh-ilow+1), INTENT (IN), OPTIONAL   :: var_adapt_eps    ! Spatial Adaptive Epsilon
+
     DECLARE_NODE_POINTER :: c_pointer, c_pointer1
 
     INTEGER :: j, inum, inum1, inum2,  ii
     INTEGER  :: id, proc
     INTEGER  :: wlt_type, face_type, lnxyz(1:dim), proc_l_, proc_h_
 
-    IF ( BTEST(debug_level,3) ) &
-         PRINT *,'start significant_DB: leps:',leps, 'j_mx_adj=',j_mx_adj
+
+    !REAL (pr) :: leps_adapt_eps
+    
+    REAL (pr), DIMENSION(1:ihigh-ilow+1)  :: scl_leps                          ! Spatial Adaptive Epsilon
+    REAL (pr), DIMENSION(1:ihigh-ilow+1)  :: scl_eps_adp                       ! Spatial Adaptive Epsilon
+    INTEGER :: eps_i                                                           ! Spatial Adaptive Epsilon
+    LOGICAL :: leps_Decision                                                   ! Spatial Adaptive Epsilon
+    !LOGICAL, DIMENSION(1:ihigh-ilow+1)   :: var_adapt_eps                     ! Spatial Adaptive Epsilon
+    !var_adapt_eps = .TRUE.
+    !  Since we do not use  MODULE PDE  here  we do not have access to  n_var_adapt_eps
+    !  So we need to add it as an argument to   SUBROUTINE significant_wlt_DB
+    !  IS this Ok ?
+    !  OR is there any way in Fortran to just have access to one variable of another MODULE
+
+    IF ( BTEST(debug_level,3) ) THEN
+       PRINT *,'start significant_DB: leps:',leps, 'j_mx_adj=',j_mx_adj
+       
+       IF( Adp_Eps_Spatial ) THEN
+          PRINT *, 'var_adapt_eps  (( significant_wlt_DB  ))   ::::    ',    var_adapt_eps   
+          PRINT *, 'leps           (( significant_wlt_DB  ))   ::::    ',    leps   
+       END IF
+    END IF
+    
+    scl_leps(1:ihigh-ilow+1) = scl_local(1:ihigh-ilow+1) * leps                ! Spatial Adaptive Epsilon
+
+
 
     proc_l_ = 0
     proc_h_ = par_size-1
@@ -834,7 +870,30 @@ CONTAINS
                       
                       CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, fvec(ilow:ihigh) )
                       CALL DB_get_id_by_pointer ( c_pointer, id )
-                      IF( ANY(ABS(fvec(ilow:ihigh)) >= leps .AND. var_adapt) ) THEN
+                      
+                      
+                      IF   ( Adp_Eps_Spatial ) THEN  
+                         IF   ( ANY(var_adapt_eps) ) THEN     ! ANY should be changed, I think we need a loop over each element of var_adapt_eps(..)
+                            
+                            CALL DB_get_ifunction_by_pointer (c_pointer, nvarI_nwlt, nvarI_nwlt, eps_i )
+                            !PRINT *, 'eps_SpatialSpace(eps_i)  (( significant_wlt_DB  ))   ::::    ',    eps_SpatialSpace(eps_i) 
+                            
+                            !leps_adapt_eps = eps_SpatialSpace(eps_i)
+                            !leps_adapt_eps = leps
+                            !scl_eps_adp(1:ihigh-ilow+1) = scl_local(1:ihigh-ilow+1) * leps_adapt_eps
+                            
+                            !eps_SpatialSpace(eps_i) = leps
+                            scl_eps_adp(1:ihigh-ilow+1) = scl_local(1:ihigh-ilow+1) * eps_SpatialSpace(eps_i)
+                            leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_eps_adp .AND. var_adapt)
+                            !leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_local(1:ihigh-ilow+1)*eps_SpatialSpace(eps_i) .AND. var_adapt)
+                         END IF
+                      ELSE             
+                         leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_leps .AND. var_adapt)
+                      END IF
+                      
+                      IF( leps_Decision ) THEN                                              ! Spatial Adaptive Epsilon
+                         
+                         
                          IF(BTEST(id,pos_old)) THEN
                             id=IBSET(idp(pos_sig),pos_old)
                          ELSE
@@ -1243,11 +1302,11 @@ CONTAINS
         CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
        ixyz = ixyz / 2**(j_mx-j_out)
        IF (proc.EQ.par_rank) THEN
-	      check=.TRUE.
+          check=.TRUE.
           DO idim = 1, dim
              check = check .AND. xyzzone(1,idim)<=xx(ixyz(idim),idim) .AND. xx(ixyz(idim),idim) <= xyzzone(2,idim)
           END DO
-		  IF(.NOT.check) THEN
+          IF(.NOT.check) THEN
              CALL set_id(ixyz,j_out,pos_adj,end_list)
              num2 = num2 + 1
           END IF
@@ -2164,14 +2223,14 @@ CONTAINS
     !    LOGICAL, INTENT (IN) :: update_db_from_u
     REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1), INTENT (INOUT) :: ulocal
     INTEGER  :: j
-    !!INTEGER :: step_in
-    INTEGER, DIMENSION(2*dim)::  ibch
+!!$    !!INTEGER :: step_in
+!!$    INTEGER, DIMENSION(2*dim)::  ibch
 
 !!$    IF (par_rank.EQ.0) PRINT *, 'lh_wlt=',lh_wlt; CALL parallel_finalize; STOP
 
-    ibch(1:2*dim) = 0
-    IF(trnsf_type == 1) ibch(1:2*dim) = ibc(1:2*dim)
-    !!step_in = 2**(j_mx - j_in)
+!!$    ibch(1:2*dim) = 0
+!!$    IF(trnsf_type == 1) ibch(1:2*dim) = ibc(1:2*dim)
+!!$    !!step_in = 2**(j_mx - j_in)
 
     !    IF( update_db_from_u ) CALL  write_DB (ulocal(1:nlocal,1:ihigh-ilow+1), nlocal, ilow, ihigh, j_in)
 
@@ -2185,6 +2244,7 @@ CONTAINS
        END DO
     END IF
 
+    ! read data from the database
     CALL  read_DB (ulocal(1:nlocal,1:ihigh-ilow+1), nlocal, ilow, ihigh, j_in)
 
   END SUBROUTINE wlt_trns_DB
@@ -2219,12 +2279,15 @@ CONTAINS
        proc_h_ = proc_h
     END IF
     
+
     ibch(1:2*dim) = 0
     IF(trnsf_type == 1) ibch(1:2*dim) = ibc(1:2*dim)
+
+
     step_lev = 2**(j_mx - j_lev)
     step  = 2**(j_mx-j)
     step2 = 2*step
-!!$    PRINT *, 'in wlt_trns_aux_DB: ibch=',ibch(1:2*dim)
+
 
     IF (flag > 0) THEN       ! forward transform
        DO idim = 1,dim ! transform along idim direction
@@ -2236,7 +2299,7 @@ CONTAINS
                    DO face_type = 0, 3**dim - 1
                       DO proc = proc_l_, proc_h_ !0, par_size-1
                          CALL DB_get_initial_type_level_node (proc, wlt_type, jj, face_type, ii, c_pointer, list)
-                         IF(ii > 0) THEN
+                         !IF(ii > 0) THEN
                             
                             DO WHILE (is_ok(c_pointer))
                                
@@ -2274,14 +2337,15 @@ CONTAINS
 #endif
                             END DO
                             
-                         END IF
-                      END DO
+                         !END IF
+                         END DO
                    END DO
                 END IF
              END DO
           END DO predict
 
 !#ifndef MULTIPROC
+          IF (ANY(n_updt(0:n_wlt_fmly).NE.0)) THEN
           !****** UPDATE STAGE ****** 
           update: DO jj = 1,j ! need to change to 1,j inneweer version
              DO wlt_type = MIN(jj-1,1),2**dim-1
@@ -2297,8 +2361,8 @@ CONTAINS
                            (face(idim).EQ.1.AND.ibch(2*idim).EQ.1) ) CYCLE      ! right ...
 
                       DO proc = proc_l_, proc_h_ !0, par_size-1
-                         CALL DB_get_initial_type_level_node (proc, wlt_type, jj, face_type, ii, c_pointer, list)   
-                         IF (ii > 0) THEN
+                         CALL DB_get_initial_type_level_node (proc, wlt_type, jj, face_type, ii, c_pointer, list)
+                         !IF (ii > 0) THEN
 
                             DO WHILE (is_ok(c_pointer))
 
@@ -2336,7 +2400,7 @@ CONTAINS
 !!$                               PRINT *, ' '
                             END DO
 
-                         END IF
+                         !END IF
                       END DO
 
                    END DO
@@ -2344,12 +2408,14 @@ CONTAINS
              END DO
           END DO update
 !#endif
+          END IF
 
        END DO
     ELSE IF (flag < 0) THEN  ! inverse transform
        DO idim = dim,1,-1 ! transform along idim direction
 
 !#ifndef MULTIPROC
+          IF (ANY(n_updt(0:n_wlt_fmly).NE.0)) THEN
           !****** UPDATE STAGE ****** 
           update_inv: DO jj = 1,j ! need to change to 1,j inneweer version
              DO wlt_type = MIN(jj-1,1),2**dim-1
@@ -2363,7 +2429,7 @@ CONTAINS
                       
                       DO proc = proc_l_, proc_h_ !0, par_size-1
                          CALL DB_get_initial_type_level_node (proc, wlt_type, jj, face_type, ii, c_pointer, list)   
-                         IF (ii > 0) THEN
+                         !IF (ii > 0) THEN
 
                             DO WHILE (is_ok(c_pointer))
 
@@ -2400,13 +2466,14 @@ CONTAINS
 #endif
                             END DO
 
-                         END IF
+                         !END IF
                       END DO
                    END DO
                 END IF
              END DO
           END DO update_inv
 !#endif
+          END IF
 
           !****** PREDICT STAGE ****** 
 !!$          IF (list.NE.list_sig) PRINT *, 'predict_inv, jj=',j,'idim=',idim,'-----------------------'
@@ -2417,42 +2484,30 @@ CONTAINS
                    DO face_type = 0, 3**dim - 1
                       DO proc = proc_l_, proc_h_ !0, par_size-1
                          CALL DB_get_initial_type_level_node (proc, wlt_type, jj, face_type, ii, c_pointer, list)
-                         IF(ii > 0) THEN
+                         !IF(ii > 0) THEN
                             
                             DO WHILE (is_ok(c_pointer))
                                
                                CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                                ixyz1_DB = ixyz_DB
                                CALL DB_get_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
-!!$                            IF (jj.EQ.4) CALL DB_set_id_by_pointer (c_pointer, 123)!@@@
-!!$                               IF (list.NE.list_sig) PRINT *, 'passing through ixyz_DB=',ixyz_DB, 'of', c_predict
                                
                                c_predict(:) = 2.0_pr*c_predict(:)
                                i_l(idim) = lh_wlt(low_limit, predict_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
                                i_h(idim) = lh_wlt(high_limit,predict_stage,wlt_fmly,trnsf_type,j,ixyz_DB(idim),idim)
-!!$                            PRINT *, '                i_l/i_h=',i_l(idim),i_h(idim)
+                               
                                DO ixpm = i_l(idim),i_h(idim)
                                   ixyz1_DB(idim) = ixpm * step2 + ixyz_DB(idim) + step
                                   ! next line is the slowest
                                   ixyz1_DB(idim) = (1-prd_DB(idim))*ixyz1_DB(idim) + prd_DB(idim)*MOD(ixyz1_DB(idim)+9*nxyz_DB(idim),nxyz_DB(idim))
-!!$                               IF (list.NE.list_sig) PRINT *, '       ixyz1_DB=',ixyz1_DB
-!!$                               
-!!$                               CALL DB_test_node (ixyz1_DB,j_mx,c_pointer1) !@@@
-!!$                               IF (jj.EQ.4 .AND. is_ok(c_pointer)) THEN
-!!$                                  CALL DB_get_id_by_pointer (c_pointer1,id)
-!!$                                  IF (id.EQ.123) THEN
-!!$                                     PRINT *, 'jj=',jj,'ixyz1_DB=',ixyz1_DB
-!!$                                     STOP 'id is 123'
-!!$                                  END IF
-!!$                               END IF !@@@
                                   
                                   CALL DB_get_function_by_jmax_coordinates(ixyz1_DB,ilow, ihigh, dc_predict) ! 0 if node not present
-!!$                                  IF (list.NE.list_sig) PRINT *, '        of value',dc_predict
+                                  
                                   c_predict(:) = c_predict(:) &
                                        + wgh_DB(ixpm,ixyz_DB(idim),j,wlt_fmly,trnsf_type,idim) * dc_predict(:) 
                                END DO
                                CALL DB_set_function_by_pointer( c_pointer, ilow, ihigh, c_predict )
-!!$                               IF (list.NE.list_sig) PRINT *, '         final value set ==', c_predict
+
 
 #ifdef TREE_NODE_POINTER_STYLE_C
                                CALL DB_get_next_type_level_node (proc, wlt_type, jj, face_type, c_pointer, c_pointer1, list)
@@ -2462,7 +2517,7 @@ CONTAINS
 #endif
                             END DO
                             
-                         END IF
+                         !END IF
                       END DO
                    END DO
                 END IF
@@ -2657,8 +2712,6 @@ CONTAINS
           END DO
        END DO
     END DO
-!!$    PRINT *,'after du: ', jj, MINVAL(ABS(du)), MAXVAL(ABS(du))
-!!$    PAUSE
 
   END SUBROUTINE wlt_diff_aux_DB
 
@@ -3256,7 +3309,6 @@ CONTAINS
 
 
 
-
 #ifdef MULTIPROC
   !---------------------------------------------------------------------------------------------
   ! request given variables from other processors
@@ -3337,7 +3389,10 @@ CONTAINS
 
 
   !---------------------------------------------------------------------------------------------
-  ! make list of the nodes and send them to other processors
+  ! make list of the nodes in the boundary zone of the current processor
+  ! and send them (coord+ID) to other processors;
+  ! the other processors will add the nodes with the received ID's
+  !
   ! (this subroutine is empty for sequential code)
   SUBROUTINE make_list_and_inform (j_mn_start, list, pos)
     USE parallel                          ! procbuffer(1:par_size)

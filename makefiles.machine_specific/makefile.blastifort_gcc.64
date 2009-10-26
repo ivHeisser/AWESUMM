@@ -50,7 +50,7 @@ LINKLIB =	-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 #F77FLAGS   =       -w95 -w90 -cm -tpp7 -O1 -Vaxlib -cpp
 #CCFLAG   =	-O3 -unroll3 -tpp7
 
-FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -nofixed  -cm -Vaxlib -O1 
+FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -nofixed  -cm -Vaxlib -O3 -DUSE_DEBUG_TIMERS
 F77FLAGS =	-fpp -w95 -w90  -cm -O3
 CCFLAG   =	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 

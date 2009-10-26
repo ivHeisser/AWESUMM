@@ -1,8 +1,7 @@
 MODULE util_mod
-  USE debug_vars
   USE wlt_vars
   USE wavelet_filters_vars
-  !USE wlt_trns_mod
+  USE wlt_trns_mod
   IMPLICIT NONE
 
 CONTAINS
@@ -113,7 +112,44 @@ CONTAINS
 
   SUBROUTINE alloc_variable_mappings
     USE pde
+    USE debug_vars
     IMPLICIT NONE
+
+
+    ! Spatial Adaptive Epsilon
+    IF (verb_level.GT.1) THEN
+       PRINT *, 'n_var               (( alloc_variable_mappings  )) ::::  ',    n_var 
+       PRINT *, 'n_var_additional    (( alloc_variable_mappings  )) ::::  ',    n_var_additional 
+       PRINT *, 'n_var_Epsilon       (( alloc_variable_mappings  )) ::::  ',    n_var_Epsilon 
+       !PRINT *, 'n_var_pressure     (( alloc_variable_mappings  )) ::::  ',    n_var_pressure 
+       PRINT *, 'do_Adp_Eps_Spatial  (( alloc_variable_mappings  )) ::::  ',    do_Adp_Eps_Spatial 
+    END IF
+    
+    ! Spatial Adaptive Epsilon
+    IF ( do_Adp_Eps_Spatial ) THEN 
+       IF   ( n_var_additional >= 1 ) THEN 
+                                            n_var_additional   = n_var_additional + 1                  ! Epsilon &  Others
+       ELSE                                
+                                            n_var_additional   = 1                                     ! Just Epsilon 
+       END IF
+        
+       n_var          = n_var + 1                                            
+       n_var_Epsilon  = n_var_time_levels + n_var_additional                                                            
+      !n_var_Epsilon  = n_var_time_levels + 1  !n_var_time_levels + n_var_additional                  !n_var_time_levels + 1
+       
+    END IF
+
+    IF (verb_level.GT.1) THEN
+       PRINT *, 'n_var               (( alloc_variable_mappings  )) ::::  ',    n_var 
+       PRINT *, 'n_var_additional    (( alloc_variable_mappings  )) ::::  ',    n_var_additional 
+       PRINT *, 'n_var_Epsilon       (( alloc_variable_mappings  )) ::::  ',    n_var_Epsilon 
+       !PRINT *, 'n_var_pressure     (( alloc_variable_mappings  )) ::::  ',    n_var_pressure 
+       PRINT *, 'do_Adp_Eps_Spatial  (( alloc_variable_mappings  )) ::::  ',    do_Adp_Eps_Spatial 
+    END IF
+
+
+
+
 
     ALLOCATE (n_var_adapt(1:n_var,0:1))
     ALLOCATE (n_var_interpolate(1:n_var,0:1))
@@ -131,6 +167,75 @@ CONTAINS
 
     ! make format for writing 
     WRITE(u_variable_names_fmt,  '( ''( A'', I3.3 , '')'' )') u_variable_name_len
+
+
+
+
+    ! Spatial Adaptive Epsilon
+    IF ( do_Adp_Eps_Spatial )  THEN
+
+    
+        ! Fill in variable-name for Epsilon 
+         WRITE (u_variable_names(n_var_Epsilon),   u_variable_names_fmt)  'Epsilon  '
+
+
+        !Adapt on  Additional Variable(n_var_epsilon)   
+        !                 at each time step
+        ! and also        at initial grid adaptation
+        !n_var_adapt(n_var_Epsilon,:)   = .TRUE. 
+        
+        
+        ! Allocate Logical map  for  spatial-variable-thresholding
+        ALLOCATE (n_var_adapt_eps(1:n_var,0:1))
+        !n_var_adapt_eps = .TRUE.
+
+
+        !Additional Variable(n_var_epsilon)   needs to be interpoleted to   new adapted grid 
+        !                 at each time step
+        ! and also        at initial grid adaptation
+        !n_var_interpolate(n_var_Epsilon,:)   = .TRUE. 
+        !! if  user set       n_var_interpolate = .FALSE.     in  SUBROUTINE  user_setup_pde    then  this will not work; so,
+        !! it is better to NOT set  n_var_interpolate(n_var_Epsilon,:)   = .TRUE.   here
+
+        
+
+    END IF
+
+
+
+   ! Spatial Adaptive Epsilon   Evolution
+    IF( do_Adp_Eps_Spatial_Evol ) THEN
+    
+        ! Fill in variable-name for Epsilon_Evolution 
+!!$         WRITE (u_variable_names(n_var_EpsilonEvol),   u_variable_names_fmt)  'EpsilonEvolution  '
+         WRITE (u_variable_names(n_var_EpsilonEvol),   u_variable_names_fmt)  'Evolution  '
+         IF (verb_level.GT.1) &
+              PRINT *, 'n_var_EpsilonEvol   (( alloc_variable_mappings  )) ::::  ',    n_var_EpsilonEvol 
+
+
+        !Adapt on  Additional Variable(n_var_EpsilonEvol)   
+        !                 at each time step
+        ! and also        at initial grid adaptation
+        !n_var_adapt(n_var_EpsilonEvol,:)   = .TRUE. 
+        
+        
+        ! Allocate Logical map  for  spatial-variable-thresholding
+        IF( .not. ALLOCATED(n_var_adapt_eps) ) & 
+        ALLOCATE (n_var_adapt_eps(1:n_var,0:1))
+        !n_var_adapt_eps = .TRUE.
+
+
+        !Additional Variable(n_var_EpsilonEvol)   needs to be interpoleted to   new adapted grid 
+        !                 at each time step
+        ! and also        at initial grid adaptation
+        !n_var_interpolate(n_var_EpsilonEvol,:)   = .TRUE. 
+        !! if  user set       n_var_interpolate = .FALSE.     in  SUBROUTINE  user_setup_pde    then  this will not work; so,
+        !! it is better to NOT set  n_var_interpolate(n_var_Epsilon,:)   = .TRUE.   here
+        
+
+    END IF
+
+
 
   END SUBROUTINE alloc_variable_mappings
 
@@ -194,7 +299,7 @@ CONTAINS
     USE parallel
     IMPLICIT NONE
     INTEGER :: j
-    REAL(pr) :: sum_dA_global, sum_dA_level_global
+    REAL(pr) :: sum_dA_tmp, sum_dA_level_tmp
     
 
 
@@ -206,22 +311,26 @@ CONTAINS
     
     CALL weights
     
-    sum_dA_global = SUM(dA)
-#ifdef MULTIPROC
-    CALL parallel_global_sum (REAL=sum_dA_global)
-#endif
-    IF (par_rank.EQ.0) PRINT *,'TEST sum dA = ', sum_dA_global
     
-    DO j =1, j_lev
-       sum_dA_level_global = SUM(dA_level(1:Nwlt_lev(j,1),j))
-       CALL parallel_global_sum (REAL=sum_dA_level_global)
-       IF (par_rank.EQ.0) WRITE(*,'(" TEST sum dA_(",I2,")=",E12.5)') j, sum_dA_level_global
-    END DO
-    IF (par_rank.EQ.0) THEN
-       PRINT *,'TEST area = ', PRODUCT(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))
-       PRINT *,'TEST sum dA/area = ', sum_dA_global/PRODUCT(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))
+    
+    ! debugging weight information
+    IF (verb_level.GT.1) THEN
+       
+       sum_dA_tmp = SUM(dA)
+       CALL parallel_global_sum (REAL=sum_dA_tmp)
+       IF (par_rank.EQ.0) PRINT *,'TEST sum dA = ', sum_dA_tmp
+       
+       DO j =1, j_lev
+          sum_dA_level_tmp = SUM(dA_level(1:Nwlt_lev(j,1),j))
+          CALL parallel_global_sum (REAL=sum_dA_level_tmp)
+          IF (par_rank.EQ.0) WRITE(*,'(" TEST sum dA_(",I2,")=",E12.5)') j, sum_dA_level_tmp
+       END DO
+       IF (par_rank.EQ.0) THEN
+          PRINT *,'TEST area = ', PRODUCT(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))
+          PRINT *,'TEST sum dA/area = ', sum_dA_tmp/PRODUCT(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))
+       END IF
+
     END IF
-    
 
 
     !TEST ONLY

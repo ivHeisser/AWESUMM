@@ -76,7 +76,7 @@ MULTIPROC = 0
 
 # Mixed DB (Fortran, fixed sizes, line extractions)
 ifeq ($(DB),db_mix)
-CC_OBJ =tree1.cc.o interface.cc.o amr.cc.o
+CC_OBJ =tree.cc.o interface.cc.o amr.cc.o
 DATA_STRUCT_SPECIFIC_WLT = db_mix.o wavelet_3d_mix.o $(CC_OBJ)
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_mix_vars.o wavelet_3d_mix_vars.o
 DBEXTRAFLAG = -DTREE_VERSION=1
@@ -97,7 +97,7 @@ theDB:
 else
 # Tree DB (C++ quad tree with fixed size nodes)
 ifeq ($(DB),db_tree1)
-CC_OBJ = tree1.cc.o interface.cc.o amr.cc.o
+CC_OBJ = tree.cc.o interface.cc.o amr.cc.o
 DATA_STRUCT_SPECIFIC_WLT = db_tree.o wavelet_3d_tree.o $(CC_OBJ)
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o wavelet_3d_tree_vars.o
 DBEXTRAFLAG = -DTREE_VERSION=1
@@ -226,6 +226,7 @@ OBJ     =       ${SHARED_OBJ} \
 		$(DATA_STRUCT_SPECIFIC_WLT) $(CC_ZOLTAN) \
 		wavelet_filters.o vector_util.o  util_3d.o input_files_reader.o \
 		sgs_incompressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
+		variable_thresholding.o \
 		$(CASE).o \
 		io.cc.o io_3d.o \
 		default_util.o time_int_cn.o read_data_wray.o read_init.o \
