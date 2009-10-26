@@ -1,4 +1,4 @@
-function showgrid(filebase,iter,xoffset,yshift,maxrat,clevs,jcs,watchit,saveit,spm)
+function showgrid(xoffset,yshift,maxrat,clevs,jcs,watchit,saveit,spm,usehighiter,filebase,iter)
 
 close all
 file=strcat(filebase,'.')
@@ -29,7 +29,6 @@ bounds=[0];
 az=0;
 el=90;
 slev=0.9;
-station_num=iter;
 x0=[0 0 0 2];
 n0=[[0 1 1]' [0 1 -1]'];
 
@@ -47,6 +46,26 @@ else
     j_max=20;
 end
 
+if usehighiter==1
+    foundit=0;
+    iter=-1;
+    while foundit==0
+        iter=iter+1;
+        if iter<10
+            checkfilename=['../results/c', file,'000',int2str(iter),'.res'];
+        elseif iter<100
+            checkfilename=['../results/c', file,'00',int2str(iter),'.res'];
+        elseif iter<1000
+            checkfilename=['../results/c', file,'0',int2str(iter),'.res'];
+        else
+            checkfilename=['../results/c', file,int2str(iter),'.res'];
+        end
+        if exist(checkfilename)==0 && spm=='s'
+            iter=iter-1;
+            foundit=1;
+        end       
+    end
+end
 if iter<10
     checkfilename=['../results/c', file,'000',int2str(iter),'.res'];
 elseif iter<100
@@ -58,9 +77,9 @@ else
 end
 if exist(checkfilename)==0 && spm=='s'
     display(['FILE DOES NOT EXIST... yet? :: ', checkfilename])
-    %cd('mfiles')
     stop
 end
+station_num=iter;
 
 plot_component='Density_rho';
 foundjmx=0;
@@ -183,6 +202,10 @@ mya=get(l,'children');
 set(mya(1:3:end),'Markersize',8); % This line changes the legend marker size 
 
 curstr=strcat('plots/',filebase,'_grid_',num2str(iter),'.fig');
+if saveit==1
+    saveas(gcf,curstr)
+end
+curstr=strcat('plots/',filebase,'_grid_',num2str(iter),'.eps');
 if saveit==1
     saveas(gcf,curstr)
 end

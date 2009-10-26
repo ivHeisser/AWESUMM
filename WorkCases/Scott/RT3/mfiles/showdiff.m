@@ -1,4 +1,4 @@
-function [minval,maxval] = showdiff(myplot_comp,filebase1,filebase2,iter,iter2,xoffset,yshift1,yshift2,maxrat,myAt,mydelp,Fr,T0,numlines,clo,chi,opfigs,saveit,spm)
+function [minval,maxval] = showdiff(xoffset,yshift1,yshift2,maxrat,myAt,mydelp,Fr,T0,numlines,clo,chi,opfigs,saveit,spm,myplot_comp,filebase1,filebase2,iter,iter2)
 
 close all
 close all hidden
@@ -220,6 +220,12 @@ elseif (strcmp(myplot_comp , 'KE'))
     [v2,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Y-Momentum',[j_min,j_max],station_num,spm);
     u_var=(u_var2./u_var).^2+(v2./u_var).^2;
+  elseif (strcmp(myplot_comp , 'cT'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
+    [u_var2,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
+    u_var=sqrt(u_var2./u_var);  
 else
     cd('mfiles')
     stop
@@ -382,6 +388,12 @@ elseif (strcmp(myplot_comp , 'KE'))
     [v2,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Y-Momentum',[j_min,j_max],station_num,spm);
     u_var=(u_var2./u_var).^2+(v2./u_var).^2;
+elseif (strcmp(myplot_comp , 'cT'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
+    [u_var2,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
+    u_var=sqrt(u_var2./u_var);
 else
     cd('mfiles')
     stop

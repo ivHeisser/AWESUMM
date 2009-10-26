@@ -1,4 +1,4 @@
-function showvel(filebase,iter,xoffset,yshift,maxrat,numlines,xpts,ypts,usej,jtouse,clo,chi,opfigs,saveit,spm)
+function showvel(xoffset,yshift,maxrat,numlines,xpts,ypts,usej,jtouse,clo,chi,opfigs,saveit,spm,usehighiter,filebase,iter)
 close all
 file=strcat(filebase,'.')
 %spm='s'
@@ -16,7 +16,6 @@ path(path,POSTPROCESS_DIR)
 path(path,[POSTPROCESS_DIR pl 'sliceomatic'])
 clear pl
 cd(local_dir)
-cd('..')
 
 %maxrat=10;
 
@@ -49,20 +48,42 @@ if usej==1
     j_max=jtouse
 end
 
+if usehighiter==1
+    foundit=0;
+    iter=-1;
+    while foundit==0
+        iter=iter+1;
+        if iter<10
+            checkfilename=['../results/c', file,'000',int2str(iter),'.res'];
+        elseif iter<100
+            checkfilename=['../results/c', file,'00',int2str(iter),'.res'];
+        elseif iter<1000
+            checkfilename=['../results/c', file,'0',int2str(iter),'.res'];
+        else
+            checkfilename=['../results/c', file,int2str(iter),'.res'];
+        end
+        if exist(checkfilename)==0 && spm=='s'
+            iter=iter-1;
+            foundit=1;
+        end       
+    end
+end
 if iter<10
-    checkfilename=['results/c', file,'000',int2str(iter),'.res'];
+    checkfilename=['../results/c', file,'000',int2str(iter),'.res'];
 elseif iter<100
-    checkfilename=['results/c', file,'00',int2str(iter),'.res'];
+    checkfilename=['../results/c', file,'00',int2str(iter),'.res'];
 elseif iter<1000
-     checkfilename=['results/c', file,'0',int2str(iter),'.res'];
+     checkfilename=['../results/c', file,'0',int2str(iter),'.res'];
 else
-    checkfilename=['results/c', file,int2str(iter),'.res'];
+    checkfilename=['../results/c', file,int2str(iter),'.res'];
 end
 if exist(checkfilename)==0 && spm=='s'
     display(['FILE DOES NOT EXIST... yet? :: ', checkfilename])
-    cd('mfiles')
     stop
 end
+station_num=iter;
+
+cd('..')
 
 [u,x,y,z,nx,ny,nz,dim,time] ...
     =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
@@ -92,8 +113,6 @@ end
 Ly=max(y)-min(y);
 yfrac=1.0-yshift/Ly;
 yind=min(   max(   round((length(y))*yfrac)     ,1)    ,length(y));
-u_var(1:length(y)-yind,:)=u_tmp(yind:end-1,:);
-u_var(length(y)-yind+1:end,:)=u_tmp(1:yind,:);
 
 u(1:length(y)-yind,:)=u_tmp(yind:end-1,:);
 u(length(y)-yind+1:end,:)=u_tmp(1:yind,:);

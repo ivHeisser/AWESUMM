@@ -49,15 +49,17 @@ PROGRAM res2vis
        ADD_DOMAIN, &                                    ! add domain as another integer
        DO_APPEND, &                                     ! read all relevant .res files and append the data
        PRESERVE_DECOMPOSITION                           ! preserve domain data even if read at single processor
-  
-  INTEGER :: itmp, &                                    ! temporal variable
-       i_level, i_domain                                ! integer position of level/domain
+
+  INTEGER :: RAND_DOMAIN_LIMIT, &                       ! max of random domain numbers (for better visualization)  
+       itmp, &                                          ! temporal variable
+       i_level, i_domain, &                             ! integer position of level/domain
+       verb_read                                        ! verbouse .res file reading
+
   REAL*8,ALLOCATABLE :: xx_c(:)                         ! array to pass to C subroutines
-  INTEGER :: verb_read                                  ! verbouse .res file reading
-  
   CHARACTER (LEN=u_variable_name_len) , DIMENSION(:), ALLOCATABLE :: u_variable_names_tmp
   
 
+  ignore_warnings = .TRUE.
   
   CALL parallel_init
   
@@ -73,7 +75,7 @@ PROGRAM res2vis
           SINGLE_FILE, input_file_name, output_file_name, par_name, &
           begin_station_num, end_station_num, step_station_num, &
           eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
-          ADD_DOMAIN, DO_APPEND, verb_read, debug_level, PRESERVE_DECOMPOSITION)
+          ADD_DOMAIN, DO_APPEND, verb_read, debug_level, PRESERVE_DECOMPOSITION, RAND_DOMAIN_LIMIT)
   END IF
 
 
@@ -230,7 +232,8 @@ PROGRAM res2vis
           EXPAND_DATA=ANY(prd(1:dim).EQ.1), &
           ADD_LEVEL=ADD_LEVEL, &
           ADD_DOMAIN=ADD_DOMAIN, &
-          P_D=PRESERVE_DECOMPOSITION )
+          P_D=PRESERVE_DECOMPOSITION, &
+          RDL=RAND_DOMAIN_LIMIT)
      
      
      ! clear the memory after READ SOLUTION

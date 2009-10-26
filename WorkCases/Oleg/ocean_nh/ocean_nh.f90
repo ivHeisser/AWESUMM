@@ -182,6 +182,7 @@ MODULE user_case
   REAL (pr) :: t_av, tau_av, t_decision, drag_max
   REAL (pr) :: x_sponge(0:1), del_sponge(0:1), eta_sponge
   LOGICAL :: sponge_active, pressure_BC_implicit, dynamic_pressure
+  LOGICAL :: divergence_correction
   REAL(pr), DIMENSION(:), ALLOCATABLE :: chi_sponge 
 CONTAINS
 
@@ -516,6 +517,11 @@ CONTAINS
     call input_logical ('dynamic_pressure',dynamic_pressure,'default', &
          '  if T - solve for dynamic pressure Pd, P = Pd - z/Fr^2, achieved by imposing grad_P = (0,0,-1)/Fr^2')
     
+    divergence_correction = .FALSE. 
+    call input_logical ('divergence_correction',divergence_correction,'default', &
+         '  if T, additional projection is perfromed to ensure that the velcity on interpolated mesh is div-free')
+
+
     IF(ALLOCATED(grav)) DEALLOCATE(grav)
     ALLOCATE(grav(dim))
     grav = 0.0_pr
@@ -611,6 +617,7 @@ CONTAINS
   !--******************************** 
   SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth)
     !--Defines boundary condition type
+    USE penalization_diag
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu
@@ -648,10 +655,18 @@ CONTAINS
                       ! ALL side faces, except W on top 
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !no penetration: Vnormal = 0
                    ELSE IF( ABS(face(ie)) == 0 .OR. (ie == dim .AND. face(dim) == 1 .AND. .NOT.ALL(face(1:dim-1) == 0)) )THEN
-                      Lu(shift+iloc(1:nloc)) = 0.0_pr
-                      DO ie1 = 1, dim !no stress: du/dn=0, n - normal
-                         Lu(shift+iloc(1:nloc)) =  Lu(shift+iloc(1:nloc)) + face(ie1)*du(ie,iloc(1:nloc),ie1)  
-                      END DO
+                      IF(imask_obstacle) THEN
+                         Lu(shift+iloc(1:nloc)) = penal(iloc(1:nloc))*u(shift+iloc(1:nloc))
+                         DO ie1 = 1, dim !no stress: du/dn=0, n - normal
+                            Lu(shift+iloc(1:nloc)) =  Lu(shift+iloc(1:nloc)) &
+                                                   + (1.0_pr-penal(iloc(1:nloc)))*face(ie1)*du(ie,iloc(1:nloc),ie1)  
+                         END DO
+                      ELSE
+                         Lu(shift+iloc(1:nloc)) = 0.0_pr
+                         DO ie1 = 1, dim !no stress: du/dn=0, n - normal
+                            Lu(shift+iloc(1:nloc)) =  Lu(shift+iloc(1:nloc)) + face(ie1)*du(ie,iloc(1:nloc),ie1)  
+                         END DO
+                      END IF
                    END IF
                 END IF
                 !--- BCs for eta
@@ -672,6 +687,7 @@ CONTAINS
 
   SUBROUTINE user_algebraic_BC_diag (Lu_diag, nlocal, ne_local, jlev, meth)
     !--Defines boundary condition type
+    USE penalization
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu_diag
@@ -706,10 +722,28 @@ CONTAINS
                    IF( ABS(face(ie)) == 1 .AND. .NOT.(ie == dim .AND. face(dim) == 1 ) ) THEN ! ALL side faces, except W on top 
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !no penetration: Vnormal = 0
                    ELSE IF( ABS(face(ie)) == 0 .OR. (ie == dim .AND. face(dim) == 1 .AND. .NOT.ALL(face(1:dim-1) == 0)) )THEN
-                      Lu_diag(shift+iloc(1:nloc)) = 0.0_pr
-                      DO ie1 = 1, dim !no stress: du/dn=0, n - normal
-                         Lu_diag(shift+iloc(1:nloc)) =  Lu_diag(shift+iloc(1:nloc)) + face(ie1)*du(iloc(1:nloc),ie1)  
-                      END DO
+                      IF(imask_obstacle) THEN
+                         Lu_diag(shift+iloc(1:nloc)) = penal(iloc(1:nloc))
+                         DO ie1 = 1, dim !no stress: du/dn=0, n - normal
+                            Lu_diag(shift+iloc(1:nloc)) =  Lu_diag(shift+iloc(1:nloc)) &
+                                 + (1.0_pr-penal(iloc(1:nloc)))*face(ie1)*du(iloc(1:nloc),ie1)  
+                         END DO
+                      ELSE
+                         Lu_diag(shift+iloc(1:nloc)) = 0.0_pr
+                         DO ie1 = 1, dim !no stress: du/dn=0, n - normal
+                            Lu_diag(shift+iloc(1:nloc)) =  Lu_diag(shift+iloc(1:nloc)) + face(ie1)*du(iloc(1:nloc),ie1)  
+                         END DO
+                      END IF
+!!$                      DO i=1,nloc
+!!$                         IF(ABS(Lu_diag(shift+iloc(i))) == 0.0_pr) THEN
+!!$                            PRINT *, 'LU_diag:',ie, face, i,Lu_diag(shift+iloc(i)) 
+!!$                            PRINT *, 'x=',x(iloc(i),1:dim)
+!!$                            DO ie1 = 1, dim !no stress: du/dn=0, n - normal
+!!$                               PRINT *, 'diff:', ie1, face(ie1), du(iloc(i),ie1)  
+!!$                            END DO
+!!$                            PAUSE
+!!$                         END IF
+!!$                      END DO
                    END IF
                 END IF
                 !--- BCs for eta
@@ -718,11 +752,14 @@ CONTAINS
                       Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)   !Neuman conditions
                    END IF
                 END IF
+!!$                PRINT *, 'LU_diag:',ie, face, MINVAL(ABS(Lu_diag(shift+iloc(1:nloc)))), MAXVAL(ABS(Lu_diag(shift+iloc(1:nloc)))) 
              END IF
           END IF
        END DO
     END DO
     
+
+
     !default diagonal terms of SGS BC, can be explicitely deifined below instead of calling default BCs
     IF(sgsmodel /=0 ) CALL SGS_algebraic_BC_diag (Lu_diag, nlocal, ne_local, jlev, meth)
 
@@ -1836,10 +1873,39 @@ CONTAINS
     USE parallel
     USE elliptic_vars
     IMPLICIT NONE
+    INTEGER, PARAMETER :: ne_local = 1
+    INTEGER :: meth_central, meth_backward, meth_forward 
     REAL (pr), DIMENSION(dim) :: Uav
     REAL (pr) :: tmp1
     INTEGER :: i, ie
+    REAL (pr), DIMENSION (nwlt,ne_local) :: dp
+    REAL (pr), DIMENSION (nwlt,ne_local) :: f
+    REAL (pr), DIMENSION(ne_local) :: scl_p
+    INTEGER, DIMENSION(ne_local) :: clip 
     
+    IF(divergence_correction) THEN
+       PRINT *, '**********************************************************************'
+       PRINT *, '*                       divergence correction                        *'
+       PRINT *, '**********************************************************************'
+       meth_central  = HIGH_ORDER + BIASING_NONE
+       meth_backward = HIGH_ORDER + BIASING_BACKWARD
+       meth_forward  = HIGH_ORDER + BIASING_FORWARD
+
+       !--Make u  divergence free
+       dp = 0.0_pr 
+       f = Laplace_rhs (u(:,1:dim+1), dp, 0.0_pr, nwlt, dim+1, HIGH_ORDER)
+       clip = MINVAL(prd(1:dim))
+       
+       scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
+       PRINT *, 'scl_p=',scl_p
+       !    CALL WLinsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, Laplace_Wdiag, SCL=scl_p) !new with scaling 
+       CALL Linsolve (dp, f , tol2, nwlt, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p) !new with scaling 
+       !    CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag)  !old without scaling
+       u(:,1:dim) = u(:,1:dim) - grad(dp, nwlt, j_lev, meth_forward)
+
+    END IF
+
+
     IF( zero_mean ) THEN
        DO ie = 1, dim
           tmp1 = SUM(u(:,ie)*dA)

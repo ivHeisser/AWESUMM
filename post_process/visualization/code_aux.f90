@@ -72,6 +72,7 @@ CONTAINS
     INTEGER, ALLOCATABLE :: par_proc_tree_nonprd(:)
     INTEGER :: nprd_num_of_trees, ONE(dim), i_p(0:dim), i_p_nprd(0:dim), &
          xyz_nprd(dim), i, i_nprd, xyz(dim), t_max_coord(dim)
+    LOGICAL :: domain_change   ! parallel domain decompose() output parameter
     
 
     IF ( SAVE_TREE ) RETURN
@@ -80,7 +81,11 @@ CONTAINS
     ! use it as it is for nonperiodic
     ! and remap for periodic grid
     IF (.NOT.TRANSFORM_TO_REAL) &
-         CALL parallel_domain_decompose(VERB=(par_rank.EQ.0), METH=-1) ! normally it is done in init_DB
+         CALL parallel_domain_decompose( & ! normally it is done in init_DB
+         domain_change, &
+         VERB=(par_rank.EQ.0), &
+         METH=-1, &
+         FIRSTCALL=.TRUE.)
     
     IF ( ALL(prd(1:dim).EQ.0).OR.par_size.EQ.1 ) THEN
        ! domain decomposition is performed for nonperiodic prd()
@@ -278,7 +283,7 @@ CONTAINS
   ! add all significant nodes and make the data non-periodic
   ! assumes that indx_DB has been initialized (through read_solution)
   SUBROUTINE aux_1 (n_var, prd_old, eps_max_level, db_j_max, var_add_mode, &
-       SAVE_TREE, EXPAND_DATA, ADD_LEVEL, ADD_DOMAIN, P_D)
+       SAVE_TREE, EXPAND_DATA, ADD_LEVEL, ADD_DOMAIN, P_D, RDL)
     USE wlt_vars                  ! dim, j_lev
     USE sizes                     ! nwlt
     USE field                     ! u
@@ -298,10 +303,13 @@ CONTAINS
     LOGICAL, INTENT(IN), OPTIONAL :: ADD_LEVEL,                     & ! add level as integer coordinate
          ADD_DOMAIN,                                                & ! add domain as integer coordinate
          P_D                                                          ! even if read at single processor
+    INTEGER, INTENT(IN), OPTIONAL :: RDL                              ! randomize domain number up to that limit
+    
     INTEGER :: j, wlt_type, face_type, j_df, kk, ii, iwlt, &
          i_p(0:dim), i_pm(0:dim), i, xyz(1:dim), ierror, &
          xyz_e(1:dim), j_max_to_consider, domain, proc, add_size, &
-         i_pj_tree(0:dim), num_trees(dim), xyz_tr(dim), SEED(2)
+         i_pj_tree(0:dim), num_trees(dim), xyz_tr(dim), SEED(2), &
+         do_rdl                                                       ! max random multiplier for domain numbers
     REAL*8 :: f_in(1:n_var)                                           ! single node function values
     INTEGER :: lev_stat(1:j_lev)                                      ! number of points at each level
     INTEGER, ALLOCATABLE :: dom_stat(:), &                            ! number of points at each domain
@@ -346,11 +354,14 @@ CONTAINS
     PRESERVE_DECOMPOSITION = .FALSE.
     IF (PRESENT(P_D)) PRESERVE_DECOMPOSITION = P_D
     
+    do_rdl = 0
+    IF (PRESENT(RDL)) do_rdl = RDL
+    
     
     IF (PRESERVE_DECOMPOSITION.AND.i_domain.GT.0) THEN
        ! j_tree_root set to j_mn for visualization tree and may differ from that in .res
        ! therefore it has to be computed here; mxyz and prd_old are the same
-       i = 1
+       i = 0
        DO WHILE (PRODUCT( mxyz*2**i + 1 - prd_old ).LT.SIZE(IC_par_proc_tree))
           i = i + 1
        END DO
@@ -363,21 +374,29 @@ CONTAINS
           PRESERVE_DECOMPOSITION = .FALSE.
           PRINT *, 'WARNING: Unable to preseve the original domain partritioning on a single'
           PRINT *, '         processor. Try running in parallel if partitioning is required.'
+          PRINT *, 'num_trees = ', num_trees
+          PRINT *, 'IC_par_proc_tree = ', IC_par_proc_tree
        END IF
     END IF
     
     
     IF (i_domain.GT.0) THEN
+       ! randomize domain numbers (for better visualization)
        ALLOCATE (dom_rnd_mult(0:MAXVAL(IC_par_proc_tree)), dom_loc(0:MAXVAL(IC_par_proc_tree)))
        SEED = 54321
        CALL RANDOM_SEED(PUT=SEED)
        dom_rnd_mult = 1
        DO i=0,MAXVAL(IC_par_proc_tree)
           CALL RANDOM_NUMBER (rnd)
-          dom_rnd_mult(i) = INT(rnd*100)
+          dom_rnd_mult(i) = INT(rnd*do_rdl)
           dom_loc(i) = i
        END DO
-!!$       ! manual adjustment for domains to look separately with standard paraview colormap
+       ! for default value of maximum random domain number, 0,
+       ! do not randomize domain numbers
+       IF (do_rdl.EQ.0) dom_rnd_mult = 1
+       !
+       ! manual adjustment for domains to look separately with standard paraview colormap
+       !
 !!$       dom_rnd_mult = 1
 !!$       CALL switch_ij (dom_loc, MAXVAL(IC_par_proc_tree), 4, 5)
 !!$       CALL switch_ij (dom_loc, MAXVAL(IC_par_proc_tree), 6, 7)
@@ -547,12 +566,10 @@ CONTAINS
     
 
     
-    ! ----------------------------------------------------------
-    ! define EBUG_DOMAIN_PRINT to visualize domain decomposition
-    ! on a single processor (by reading par_proc_tree from file)
-#ifdef EBUG_DOMAIN_PRINT
-    IF (i_domain.GT.0) DEALLOCATE (dom_rnd_mult, dom_loc)
-#endif
+    
+    IF (ALLOCATED(dom_rnd_mult)) DEALLOCATE (dom_rnd_mult)
+    IF (ALLOCATED(dom_loc)) DEALLOCATE (dom_loc)
+
     ! ----------------------------------------------------------
     ! define EBUG_SINGLE_PROC_ZONE
     ! to visualize single processor boundary zone to be communicated
@@ -772,6 +789,7 @@ CONTAINS
        WRITE (*,'("  -V  <verb_level>       level of verbosity while reading .res file (0-default, 1, 2)")')
        WRITE (*,'("  -D  <debug_level>      bitwise internal flag for the transform etc. (0-default)")')
        WRITE (*,'("  -P                     preserve original domains even if running on a single processor")')
+       WRITE (*,'("  -R  <max_rand>         randomize domain numbers up to that limit (positive integer)")')
        WRITE (*,'(" ")')
        WRITE (*,'("Examples:")')
        WRITE (*,'(" 1) Read single timestep single processor .res file on a single processor:")')
@@ -882,7 +900,8 @@ CONTAINS
        SINGLE_FILE, input_file_name, output_file_name, par_name, &
        begin_station_num, end_station_num, step_station_num, &
        eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
-       ADD_DOMAIN, DO_APPEND, io_verb_level, debug_level, PRESERVE_DECOMPOSITION)
+       ADD_DOMAIN, DO_APPEND, io_verb_level, debug_level, PRESERVE_DECOMPOSITION, &
+       rand_domain_limit)
     USE precision
 #ifdef _MSC_VER
     USE DFLIB         ! getarg()
@@ -893,7 +912,7 @@ CONTAINS
          ADD_DOMAIN, DO_APPEND, PRESERVE_DECOMPOSITION
     REAL(pr), INTENT (INOUT) :: eps_filter
     INTEGER, INTENT(INOUT) :: eps_num, begin_station_num, end_station_num, step_station_num, &
-         eps_max_level, io_verb_level, debug_level
+         eps_max_level, io_verb_level, debug_level, rand_domain_limit
     CHARACTER(LEN=MAXLEN), INTENT(INOUT) :: input_file_name, output_file_name, par_name
     INTEGER, PARAMETER :: MAX_NAMES = 3
     CHARACTER (LEN=MAXLEN) :: tmp, name(1:MAX_NAMES)
@@ -920,6 +939,7 @@ CONTAINS
     io_verb_level = 0                 ! verb level to be passed to read_solution()
     debug_level = 0                   ! debug_level to be passed to the transform etc.
     PRESERVE_DECOMPOSITION = .FALSE.  ! preserve domain data even if read at single processor
+    rand_domain_limit = 0             ! no maximum => no randomization of domain numbers
     ! default values -------
 
     i = 1
@@ -963,6 +983,11 @@ CONTAINS
                 i = i + 1
                 CALL getarg( i, tmp )
                 READ( UNIT=tmp, FMT=NUM_FMT, ERR=3 ) debug_level
+             END IF
+             IF ( tmp(j:j).EQ.'R' ) THEN
+                i = i + 1
+                CALL getarg( i, tmp )
+                READ( UNIT=tmp, FMT=NUM_FMT, ERR=3 ) rand_domain_limit
              END IF
           END DO
        ELSE ! ---- file name

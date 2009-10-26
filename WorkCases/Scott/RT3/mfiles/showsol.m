@@ -1,4 +1,4 @@
-function [minval,maxval] = showsol(myplot_comp,filebase,iter,xoffset,yshift,maxrat,myAt,mydelp,Fr,T0,numlines,clo,chi,opfigs,saveit,intitle,spm)
+function [minval,maxval,tempout] = showsol(xoffset,yshift,maxrat,myAt,mydelp,Fr,T0,numlines,clo,chi,opfigs,saveit,intitle,spm,usehighiter,myplot_comp,filebase,iter)
 
 close all
 close all hidden
@@ -25,7 +25,6 @@ path(path,POSTPROCESS_DIR)
 path(path,[POSTPROCESS_DIR pl 'sliceomatic'])
 clear pl
 cd(local_dir)
-cd('..')
 
 %maxrat=10;
         
@@ -36,7 +35,6 @@ bounds=[0];
 az=0;
 el=90;
 slev=0.9;
-station_num=iter;
 x0=[0 0 0 2];
 n0=[[0 1 1]' [0 1 -1]'];
 
@@ -54,21 +52,48 @@ else
     j_max=20;
 end
 
-if iter<10
-    checkfilename=['results/c', file,'000',int2str(iter),'.res'];
-elseif iter<100
-    checkfilename=['results/c', file,'00',int2str(iter),'.res'];
-elseif iter<1000
-     checkfilename=['results/c', file,'0',int2str(iter),'.res'];
-else
-    checkfilename=['results/c', file,int2str(iter),'.res'];
+if usehighiter==1
+    foundit=0;
+    iter=-1;
+    while foundit==0
+        iter=iter+1;
+        if iter<10
+            checkfilename=['../results/c', file,'000',int2str(iter),'.res'];
+        elseif iter<100
+            checkfilename=['../results/c', file,'00',int2str(iter),'.res'];
+        elseif iter<1000
+            checkfilename=['../results/c', file,'0',int2str(iter),'.res'];
+        else
+            checkfilename=['../results/c', file,int2str(iter),'.res'];
+        end
+        if exist(checkfilename)==0 && spm=='s'
+            iter=iter-1;
+            foundit=1;
+        end       
+    end
 end
-if exist(checkfilename)==0 && spm=='s'
-    display(['FILE DOES NOT EXIST... yet? :: ', checkfilename])
-    cd('mfiles')
+
+if iter==-1 && spm=='s'
+    display(['THERE ARE NO FILES WITH THIS FORM... yet? :: ', checkfilename])
     stop
 end
 
+if iter<10
+    checkfilename=['../results/c', file,'000',int2str(iter),'.res'];
+elseif iter<100
+    checkfilename=['../results/c', file,'00',int2str(iter),'.res'];
+elseif iter<1000
+     checkfilename=['../results/c', file,'0',int2str(iter),'.res'];
+else
+    checkfilename=['../results/c', file,int2str(iter),'.res'];
+end
+if exist(checkfilename)==0 && spm=='s'
+    display(['FILE DOES NOT EXIST... yet? :: ', checkfilename])
+    stop
+end
+station_num=iter
+
+    cd('..')
 if ( strcmp(myplot_comp , 'rho') )
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
@@ -90,6 +115,51 @@ elseif (strcmp(myplot_comp , 'rhoe'))
 elseif (strcmp(myplot_comp , 'rhoY'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],station_num,spm);
+elseif (strcmp(myplot_comp , 'rhou2'))
+    [u_var2,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'X-Momentum',[j_min,j_max],station_num,spm);
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
+    u_var = u_var.*u_var2;
+elseif (strcmp(myplot_comp , 'rhov2'))
+    [u_var2,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Y-Momentum',[j_min,j_max],station_num,spm);
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
+    u_var = u_var.*u_var2;
+elseif (strcmp(myplot_comp , 'rhow2'))
+    [u_var2,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Z-Momentum',[j_min,j_max],station_num,spm);
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
+    u_var = u_var.*u_var2;
+elseif (strcmp(myplot_comp , 'rhoY2'))
+    [u_var2,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],station_num,spm);
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
+    u_var = u_var.*u_var2;
+elseif ( strcmp(myplot_comp , 'mrho') )
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Mean_Density',[j_min,j_max],station_num,spm);
+    min(u_var(:))
+    max(u_var(:))
+    size(u_var)
+elseif (strcmp(myplot_comp , 'mrhou'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Mean_X-Mom',[j_min,j_max],station_num,spm);
+elseif (strcmp(myplot_comp , 'mrhov'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Mean_Y-Mom',[j_min,j_max],station_num,spm);
+elseif (strcmp(myplot_comp , 'mrhow'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Mean_Z-Mom',[j_min,j_max],station_num,spm);
+elseif (strcmp(myplot_comp , 'mrhoe'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Mean_E',[j_min,j_max],station_num,spm);
+elseif (strcmp(myplot_comp , 'mrhoY'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Mean_Scalar_1',[j_min,j_max],station_num,spm);
 elseif (strcmp(myplot_comp , 'MagVort'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'MagVort',[j_min,j_max],station_num,spm);
@@ -114,6 +184,9 @@ elseif (strcmp(myplot_comp , 'NormS'))
 elseif (strcmp(myplot_comp , 'P'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
+elseif (strcmp(myplot_comp , 'mP'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Mean_Press',[j_min,j_max],station_num,spm);
 elseif (strcmp(myplot_comp , 'T'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
@@ -121,6 +194,15 @@ elseif (strcmp(myplot_comp , 'T'))
         =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
     [u_var3,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],station_num,spm);
+    u_var=u_var./(u_var2/(1.0-myAt)-u_var3*(2.0*myAt/(1.0-myAt^2)));
+elseif (strcmp(myplot_comp , 'T2'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
+    [u_var2,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
+    [u_var3,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],station_num,spm);
+    u_var3=u_var3.*u_var2;
     u_var=u_var./(u_var2/(1.0-myAt)-u_var3*(2.0*myAt/(1.0-myAt^2)));
 elseif (strcmp(myplot_comp , 'dP'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
@@ -136,7 +218,7 @@ elseif (strcmp(myplot_comp , 'delrho'))
 
     stp1=1;
     stp2=1;
-    if len1>len2
+    if len1(1)>len2(1)
        stp1=round(len1(1)/len2(1));
     else
        stp2=round(len2(1)/len1(1));
@@ -154,7 +236,7 @@ elseif (strcmp(myplot_comp , 'delP'))
     len1=size(x1);
     stp1=1;
     stp2=1;
-    if len1>len2
+    if len1(1)>len2(1)
        stp1=round(len1(1)/len2(1));
     else
        stp2=round(len2(1)/len1(1));
@@ -171,9 +253,15 @@ elseif (strcmp(myplot_comp , 'dT'))
     [u_var3,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],station_num,spm);
     u_var=u_var./(u_var2/(1.0-myAt)-u_var3*(2.0*myAt/(1.0-myAt^2)))-T0;
+elseif (strcmp(myplot_comp , 'dlnPdx'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'dPdx',[j_min,j_max],station_num,spm);
 elseif (strcmp(myplot_comp , 'dPdx'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'dPdx',[j_min,j_max],station_num,spm);
+    [u_var2,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
+    u_var = u_var .* u_var2;
 elseif (strcmp(myplot_comp , 'buoy'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Buoy',[j_min,j_max],station_num,spm);
@@ -216,17 +304,59 @@ elseif (strcmp(myplot_comp , 'w'))
     [u_var2,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Z-Momentum',[j_min,j_max],station_num,spm);
     u_var=u_var2./u_var;
+elseif (strcmp(myplot_comp , 'u2'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'X-Momentum',[j_min,j_max],station_num,spm);
+elseif (strcmp(myplot_comp , 'v2'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Y-Momentum',[j_min,j_max],station_num,spm);
+elseif (strcmp(myplot_comp , 'w2'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Z-Momentum',[j_min,j_max],station_num,spm);
 elseif (strcmp(myplot_comp , 'e'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
     [u_var2,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'E_Total',[j_min,j_max],station_num,spm);
     u_var=u_var2./u_var;
+elseif (strcmp(myplot_comp , 'Y2'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],station_num,spm);
 elseif (strcmp(myplot_comp , 'Y'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
     [u_var2,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],station_num,spm);
+    u_var=u_var2./u_var;
+elseif (strcmp(myplot_comp , 'mu'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Mean_Density',[j_min,j_max],station_num,spm);
+    [u_var2,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Mean_X-Mom',[j_min,j_max],station_num,spm);
+    u_var=u_var2./u_var;
+elseif (strcmp(myplot_comp , 'mv'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Mean_Density',[j_min,j_max],station_num,spm);
+    [u_var2,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Mean_Y-Mom',[j_min,j_max],station_num,spm);
+    u_var=u_var2./u_var;
+elseif (strcmp(myplot_comp , 'mw'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Mean_Density',[j_min,j_max],station_num,spm);
+    [u_var2,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Mean_Z-Mom',[j_min,j_max],station_num,spm);
+    u_var=u_var2./u_var;
+elseif (strcmp(myplot_comp , 'me'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Mean_Density',[j_min,j_max],station_num,spm);
+    [u_var2,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Mean_E',[j_min,j_max],station_num,spm);
+    u_var=u_var2./u_var;
+elseif (strcmp(myplot_comp , 'mY'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Mean_Density',[j_min,j_max],station_num,spm);
+    [u_var2,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Mean_Scalar_1',[j_min,j_max],station_num,spm);
     u_var=u_var2./u_var;
 elseif (strcmp(myplot_comp , 'X'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
@@ -234,6 +364,10 @@ elseif (strcmp(myplot_comp , 'X'))
     [u_var2,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],station_num,spm);
     u_var=u_var2./u_var;
+    u_var=1.0./(1.0-(1.0+myAt)./(1.0-myAt)*(1.0-1.0./u_var));
+elseif (strcmp(myplot_comp , 'X2'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],station_num,spm);
     u_var=1.0./(1.0-(1.0+myAt)./(1.0-myAt)*(1.0-1.0./u_var));
 elseif (strcmp(myplot_comp , 'KE'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
@@ -243,6 +377,12 @@ elseif (strcmp(myplot_comp , 'KE'))
     [v2,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Y-Momentum',[j_min,j_max],station_num,spm);
     u_var=(u_var2./u_var).^2+(v2./u_var).^2;
+elseif (strcmp(myplot_comp , 'cT'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
+    [u_var2,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
+    u_var=sqrt(u_var2./u_var);
 else
     cd('mfiles')
     stop
@@ -257,29 +397,31 @@ u_var(1:length(y)-yind,:)=u_tmp(yind:end-1,:);
 u_var(length(y)-yind+1:end,:)=u_tmp(1:yind,:);
 
 if abs(numlines)>1
-    maxcol=0.8
-    numcolorints=ceil((abs(numlines)-1)/6)
-    rgbarray=zeros(numcolorints*6+1,3)
-    rgbarray(1,:)=[0 0 0]
+    maxcol=0.8;
+    numcolorints=ceil((abs(numlines)-1)/6);
+    rgbarray=zeros(numcolorints*6+1,3);
+    rgbarray(1,:)=[0 0 0];
     for i=1:numcolorints
-        curval=(numcolorints-i+1)/numcolorints*maxcol
-        rgbarray((i-1)*6+2,:)=[0 0 curval]
-        rgbarray((i-1)*6+3,:)=[0 curval 0]
-        rgbarray((i-1)*6+4,:)=[curval 0 0]
-        rgbarray((i-1)*6+5,:)=[0 curval curval]
-        rgbarray((i-1)*6+6,:)=[curval 0 curval]
-        rgbarray((i-1)*6+7,:)=[curval curval 0]
+        curval=(numcolorints-i+1)/numcolorints*maxcol;
+        rgbarray((i-1)*6+2,:)=[0 0 curval];
+        rgbarray((i-1)*6+3,:)=[0 curval 0];
+        rgbarray((i-1)*6+4,:)=[curval 0 0];
+        rgbarray((i-1)*6+5,:)=[0 curval curval];
+        rgbarray((i-1)*6+6,:)=[curval 0 curval];
+        rgbarray((i-1)*6+7,:)=[curval curval 0];
     end
-    szs=4:-2/abs(numlines):2
+    szs=4:-2/abs(numlines):2;
     
     if (opfigs==1)
         figure
     end
+  tempout(1,:)=x;
     for j=1:abs(numlines)
         yind=min(max(round((length(y)-1)/(abs(numlines)-1)*(j-1))+1,1),length(y));
-        centerline=y(yind)
+        centerline=y(yind);
         plot(x,u_var(yind,:,1),'Color',rgbarray(j,:),'LineWidth',szs(j))
-        tempstr=strcat('y=',num2str(centerline))
+  tempout(j+1,:)=u_var(yind,:,1);
+        tempstr=strcat('y=',num2str(centerline));
         forleg(1:length(tempstr),j)=tempstr;
         hold on
     end
@@ -306,9 +448,9 @@ if abs(numlines) > 1
     end
     for j=1:abs(numlines)
         xind=min(max(round((length(x)-1)*intfrac/(abs(numlines)-1)*(j-1))+1+round(xoffset/Lx*(length(x)-1)),1),length(x));
-        centerline=x(xind)
+        centerline=x(xind);
         plot(y,u_var(:,xind,1),'Color',rgbarray(j,:),'LineWidth',szs(j))
-        tempstr=strcat('x=',num2str(centerline))
+        tempstr=strcat('x=',num2str(centerline));
         forleg2(1:length(tempstr),j)=tempstr;
         hold on
     end
