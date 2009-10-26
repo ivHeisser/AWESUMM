@@ -18,6 +18,7 @@ MODULE user_case
   USE vector_util_mod
   USE field
   USE input_file_reader
+  USE debug_vars
 
   !
   ! case specific variables
@@ -52,11 +53,17 @@ CONTAINS
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i
+    LOGICAL :: do_verb
 
-    PRINT * ,''
-    PRINT *, '**********************Setting up PDE*****************'
-    PRINT * ,'CASE: compressible Couette channel Flow '
-    PRINT *, '*****************************************************'
+    do_verb = .TRUE.
+    IF (PRESENT(VERB)) do_verb = VERB
+    
+    IF (do_verb) THEN
+       PRINT * ,''
+       PRINT *, '**********************Setting up PDE*****************'
+       PRINT * ,'CASE: compressible Couette channel Flow '
+       PRINT *, '*****************************************************'
+    END IF
 
     n_integrated = dim + 1 
     n_time_levels = 1  !--3 time levels
@@ -161,16 +168,18 @@ CONTAINS
     scaleCoeff = 1.0_pr
 
 
-    PRINT *, 'n_integrated = ',n_integrated 
-    PRINT *, 'n_time_levels = ',n_time_levels
-    PRINT *, 'n_var_time_levels = ',n_var_time_levels 
-    PRINT *, 'n_var = ',n_var 
-    PRINT *, 'n_var_exact = ',n_var_exact 
-    PRINT *, '*******************Variable Names*******************'
-    DO i = 1,n_var
-       WRITE (*, u_variable_names_fmt) u_variable_names(i)
-    END DO
-    PRINT *, '****************************************************'
+    IF (do_verb) THEN
+       PRINT *, 'n_integrated = ',n_integrated 
+       PRINT *, 'n_time_levels = ',n_time_levels
+       PRINT *, 'n_var_time_levels = ',n_var_time_levels 
+       PRINT *, 'n_var = ',n_var 
+       PRINT *, 'n_var_exact = ',n_var_exact 
+       PRINT *, '*******************Variable Names*******************'
+       DO i = 1,n_var
+          WRITE (*, u_variable_names_fmt) u_variable_names(i)
+       END DO
+       PRINT *, '****************************************************'
+    END IF
 
   END SUBROUTINE  user_setup_pde
 
@@ -206,21 +215,22 @@ CONTAINS
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
     INTEGER :: i !TEST
-
-! 
-! User defined variables
-!
+    
+    ! 
+    ! User defined variables
+    !
     REAL (pr), DIMENSION (nlocal) :: p
-
-  u(:,n_var_eta) = 1.0_pr
-  u(:,n_var_Ux:n_var_Uy) = 1.0e-10_pr
-  u(:,n_var_Fx) = Af*cos(2.0_pr*pi*x(:,2)) ! dummy variable
-  
-  WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
-
+    
+    u(:,n_var_eta) = 1.0_pr
+    u(:,n_var_Ux:n_var_Uy) = 1.0e-10_pr
+    u(:,n_var_Fx) = Af*cos(2.0_pr*pi*x(:,2)) ! dummy variable
+    
+    IF (verb_level.GT.0) &
+         WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
+    
   END SUBROUTINE user_initial_conditions
-
-!--********************************  
+  
+  !--********************************  
   ! Arguments
   ! u         - field on adaptive grid
   ! nlocal      - number of active points
@@ -660,7 +670,7 @@ CONTAINS
     !       Already synchronized: sumdA_global
     IF( .NOT. use_default ) THEN
 
-       IF (par_rank.EQ.0) PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
+       IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
        !
        ! ALLOCATE scl_old if it was not done previously in user_scales
        !
@@ -704,7 +714,7 @@ CONTAINS
                 CALL parallel_finalize; STOP
              END IF
              
-             IF (par_rank.EQ.0) THEN
+             IF (verb_level.GT.0.AND.par_rank.EQ.0) THEN
                 WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
                 WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
                      ie, scl(ie), scaleCoeff(ie)
@@ -735,7 +745,7 @@ CONTAINS
              ! temporally filter scl
              IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
              scl = scaleCoeff * scl
-             IF (par_rank.EQ.0) THEN
+             IF (verb_level.GT.0.AND.par_rank.EQ.0) THEN
                 WRITE (6,'("Scaling on vector(1:dim) magnitude")')
                 WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
                      ie, scl(ie), scaleCoeff(ie)

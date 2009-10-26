@@ -19,6 +19,7 @@ MODULE user_case
   USE vector_util_mod
   USE field
   USE input_file_reader
+  USE debug_vars
   !
   ! case specific variables
   !
@@ -54,10 +55,12 @@ CONTAINS
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i
 
-    PRINT * ,''
-    PRINT *, '**********************Setting up PDE*****************'
-    PRINT * ,'CASE: incompressible Poiseulle - Couette flow channel flow '
-    PRINT *, '*****************************************************'
+    IF (verb_level.GT.0) THEN
+       PRINT * ,''
+       PRINT *, '**********************Setting up PDE*****************'
+       PRINT * ,'CASE: incompressible Poiseulle - Couette flow channel flow '
+       PRINT *, '*****************************************************'
+    END IF
 
     
     IF(passive_scalar) THEN
@@ -167,16 +170,18 @@ CONTAINS
 
     Umn = 0.0_pr !set up here if mean quantities are not zero and used in scales or equation
 
-    PRINT *, 'n_integrated = ',n_integrated 
-    PRINT *, 'n_time_levels = ',n_time_levels
-    PRINT *, 'n_var_time_levels = ',n_var_time_levels 
-    PRINT *, 'n_var = ',n_var 
-    PRINT *, 'n_var_exact = ',n_var_exact 
-    PRINT *, '*******************Variable Names*******************'
-    DO i = 1,n_var
-       WRITE (*, u_variable_names_fmt) u_variable_names(i)
-    END DO
-    PRINT *, '****************************************************'
+    IF (verb_level.GT.0) THEN
+       PRINT *, 'n_integrated = ',n_integrated 
+       PRINT *, 'n_time_levels = ',n_time_levels
+       PRINT *, 'n_var_time_levels = ',n_var_time_levels 
+       PRINT *, 'n_var = ',n_var 
+       PRINT *, 'n_var_exact = ',n_var_exact 
+       PRINT *, '*******************Variable Names*******************'
+       DO i = 1,n_var
+          WRITE (*, u_variable_names_fmt) u_variable_names(i)
+       END DO
+       PRINT *, '****************************************************'
+    END IF
 
   END SUBROUTINE  user_setup_pde
   !
@@ -275,10 +280,12 @@ CONTAINS
     !
     Umn = 0.0_pr
 
-    DO i=0,5
-      PRINT *,i,'initial conditions: div =', MAXVAL(ABS(div(u(:,1:dim),nlocal,j_lev,i)))
-    END DO
-    WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
+    IF (verb_level.GT.0) THEN
+       DO i=0,5
+          PRINT *,i,'initial conditions: div =', MAXVAL(ABS(div(u(:,1:dim),nlocal,j_lev,i)))
+       END DO
+       WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
+    END IF
 
 
 
@@ -472,7 +479,9 @@ CONTAINS
     f = Laplace_rhs (u(:,1:dim), nlocal, dim, meth)
 
     scl_p = dt*MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
-    PRINT *, 'scl_p=',scl_p
+
+    IF (verb_level.GT.0) &
+         PRINT *, 'scl_p=',scl_p
 
     CALL Linsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_p)  !
 
@@ -481,8 +490,10 @@ CONTAINS
     p = p + dp(:,1)/dt
 
     
-    PRINT *,'After projection: div=',MAXVAL(ABS(Laplace_rhs (u(:,1:dim), nlocal, dim, meth)))
-	PRINT *,' '
+    IF (verb_level.GT.0) THEN
+       PRINT *,'After projection: div=',MAXVAL(ABS(Laplace_rhs (u(:,1:dim), nlocal, dim, meth)))
+       PRINT *,' '
+    END IF
 
   END SUBROUTINE user_project
 
@@ -979,7 +990,7 @@ CONTAINS
              scl(ie) = SQRT ( scl(ie)/sumdA_global )
 
           ELSE
-             IF (par_rank.EQ.0) THEN
+             IF (verb_level.GT.0.AND.par_rank.EQ.0) THEN
                 PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
                 PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
                 PRINT *, 'Exiting ...'
@@ -1014,7 +1025,7 @@ CONTAINS
           ! temporally filter scl
           IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
           scl = scaleCoeff * scl
-          IF (par_rank.EQ.0) THEN
+          IF (verb_level.GT.0.AND.par_rank.EQ.0) THEN
              WRITE (6,'("Scaling on vector(1:dim) magnitude")')
              WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
                   ie, scl(ie), scaleCoeff(ie)

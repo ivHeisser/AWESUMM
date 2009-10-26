@@ -1239,10 +1239,12 @@ CONTAINS
 
     ! perform interpolation for different orders
     ! and write XMGR file ordered by the first coordinate
-    DO interpolation_order = 0,2
+    DO interpolation_order = 0,2 !0,2
        CALL CPU_TIME( t0(interpolation_order) )
        CALL interpolate( u, du, nwlt, n_var, &
-            x_size, points, interpolation_order, var_size, var, res )
+            x_size, points, interpolation_order, var_size, var, &
+            res, &                                    ! output interpolation result
+            VERB = .TRUE.)                            ! show interpolation tree statistics (default T)
        CALL CPU_TIME( t1(interpolation_order) )
        DO j=1, n_var
           DO i=1,x_size
