@@ -9781,7 +9781,7 @@ SUBROUTINE user_cal_cfl_cons (use_default, ulocal, cfl_out)
      maxMa = MIN(MAX( SQRT(SUM((myulocal(i,nvel(1):nvel(dim))/myulocal(i,nden))**2))/c(i) , maxMa),1.0_pr)
   END DO
   CALL parallel_global_sum(REALMAXVAL=maxMa)
-  PRINT *, 'max Ma = ', maxMa
+    IF (par_rank.EQ.0) PRINT *, 'max Ma = ', maxMa
 
 END SUBROUTINE user_cal_cfl_cons
 
