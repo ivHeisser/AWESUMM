@@ -170,7 +170,13 @@ CONTAINS
 
     !   This is the first call of domain partitioning,
     !   the second one is in adapt_grid after synchronizing all the adjacent.
-    CALL parallel_domain_decompose (domain_change, VERB=(par_rank.EQ.0), METH=domain_meth, FIRSTCALL=.TRUE.)
+    i = 0
+    IF (par_rank.EQ.0) i = verb_level
+    CALL parallel_domain_decompose ( &
+         domain_change,              &
+         VERBLEVEL=i,                &
+         METH=domain_meth,           &
+         FIRSTCALL=.TRUE.          )
     
     ! initialize the database, inform it about the decomposition
     CALL DB_declare_globals ( mxyz_DB, prd_DB, j_tree_root, j_mx, dim, NvecR_DB, NvecI_DB, &

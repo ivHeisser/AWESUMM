@@ -311,15 +311,15 @@ CONTAINS
     USE field              ! u 
     USE wlt_trns_mod       ! update_u_from_db_noidices()
     USE wlt_trns_vars      ! TYPE_DB
-    USE io_3D_vars         ! datafile_formatted, file_cwlt
+    USE io_3D_vars         ! datafile_formatted, file_wlt
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: nlocal, ieq
     REAL (pr), DIMENSION (1:n_var), INTENT (IN) :: scl
     INTEGER , INTENT (IN) :: it_local                           ! current iteration
-    CHARACTER(LEN=LEN(file_cwlt)), INTENT(IN), OPTIONAL :: NAME ! exact name to use (instead of generic one)
+    CHARACTER(LEN=LEN(file_wlt)), INTENT(IN), OPTIONAL :: NAME  ! exact name to use (instead of generic one)
     INTEGER, INTENT(IN), OPTIONAL :: VERBLEVEL                  ! verbose level 0,2 (instead of 1)
     LOGICAL, INTENT(IN), OPTIONAL :: EXACT                      ! write exact data without any assumptions
-    CHARACTER(LEN=LEN(file_cwlt)) name_tmp
+    CHARACTER(LEN=LEN(file_wlt)) name_tmp
     INTEGER :: i, save_vort, verb_level_local, name_len
     LOGICAL :: do_exact
 
@@ -376,7 +376,7 @@ CONTAINS
     USE field              ! u
     USE wlt_vars           ! dim, j_lev, j_mx
     USE wlt_trns_vars      ! TYPE_DB, indx_DB, xx
-    USE io_3D_vars         ! file_cwlt
+    USE io_3D_vars         ! file_wlt
     USE parallel           ! par_rank
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: nlocal, ieq, save_vort
@@ -384,9 +384,9 @@ CONTAINS
     INTEGER , INTENT (IN) :: it_local, &                          ! current iteration
          verb, &                                                  ! local verbose level (0,1,2)
          name_len                                                 ! length of name
-    CHARACTER(LEN=LEN(file_cwlt)), INTENT(IN) :: name             ! exact name to use
+    CHARACTER(LEN=LEN(file_wlt)), INTENT(IN) :: name              ! exact name to use
     LOGICAL, INTENT(IN) :: exact                                  ! write without any assumptions
-    CHARACTER (LEN=LEN(file_cwlt)) :: res_file_out                ! .res filename
+    CHARACTER (LEN=LEN(file_wlt)) :: res_file_out                 ! .res filename
     INTEGER (4) :: ierr_4                                         ! number of errors
     INTEGER (4) :: num_4                                          ! number of elements for RES_WRITE
     CHARACTER (LEN=VERSION_STRING_LENGTH) :: version_string       ! I/O version in .res file
@@ -400,8 +400,8 @@ CONTAINS
        ! output file name is provided exactly by variable name
        res_file_out = TRIM(name)
     ELSE
-       ! add "XXXX.res" to the generic filename file_cwlt (global)
-       CALL open_file_aux (file_cwlt, it_local, res_file_out)
+       ! add "XXXX.res" to the generic filename file_wlt (global)
+       CALL open_file_aux (file_wlt, it_local, res_file_out)
     END IF
     
     
@@ -2325,13 +2325,13 @@ CONTAINS
 
 
     !******** INFO FOR SAVING FILES ***********
-    IF ( LEN('results/c'//TRIM(file_gen)) + LEN(it_string) + LEN(par_rank_str) .GT. LEN(file_cwlt) ) THEN
+    IF ( LEN('results/'//TRIM(file_gen)) + LEN(it_string) + LEN(par_rank_str) .GT. LEN(file_wlt) ) THEN
        CALL error ( &
-            '   Filename '//'results/c'//TRIM(file_gen)//' ... might be too long', &
+            '   Filename '//'results/'//TRIM(file_gen)//' ... might be too long', &
             '   Try decreasing the length of file_gen in your input (.inp) file', &
             '   or increase parameter FLEN of io_3d_vars module and recompile.')
     ELSE
-       file_cwlt  = 'results/c'//TRIM(file_gen)
+       file_wlt  = 'results/'//TRIM(file_gen)
     END IF
 
 

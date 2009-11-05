@@ -860,8 +860,10 @@ CONTAINS
        ! This is the second call of domain partitioning,
        ! the first one is in init_DB_tree_aux before DB_declare_globals with FIRSTCALL=.TRUE.
        ! (sig+adj nodes with their function values will be moved to the correct procesors
+       i = 0
+       IF (par_rank.EQ.0) i=verb_level
        CALL parallel_domain_decompose (domain_change, &
-            VERB=(verb_level.GT.0.AND.par_rank.EQ.0), &
+            VERBLEVEL=i, &
             METH=domain_meth)
        
        IF (domain_change) THEN

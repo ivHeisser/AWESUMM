@@ -45,13 +45,14 @@ MODULE wavelet_filters_mod
   LOGICAL, PRIVATE, PARAMETER :: OPTIMIZE_NO = .FALSE., OPTIMIZE_YES = .TRUE.     ! flags
   
   ! --- define for additional interpolation related output ---
-!!$#define INTERP_DEBUG
+#define INTERP_DEBUG
   ! --- define for additional interpolation related output ---
   
   
 #ifdef INTERP_DEBUG
-  LOGICAL, PRIVATE, PARAMETER :: V1 = .FALSE., V2 = .FALSE., V3 = .FALSE.
+!!$  LOGICAL, PRIVATE, PARAMETER :: V1 = .TRUE., V2 = .FALSE., V3 = .FALSE.
 !!$  LOGICAL, PARAMETER :: V1 = .TRUE., V2 = .TRUE., V3 = .TRUE.
+  LOGICAL, PRIVATE, PARAMETER :: V1 = .FALSE., V2 = .FALSE., V3 = .FALSE.
 #endif  
   
   
@@ -170,11 +171,11 @@ CONTAINS
     fil_len_loc(j1-1) = 0
     fil_len_loc(j1:j2) = fil_len(j1:j2)
     WRITE (*,'(" ")')
-    WRITE (*,'(" TREE STATISTICS: ",I2,":",I2,A)') j1, j2, '--------------------------->'
+    WRITE (*,'(" TREE STATISTICS: ",I4,":",I4,A)') j1, j2, '--------------------------->'
     WRITE (*,'(" level: allocated:    filled:   nonzero:      nwlt:")')   ! statistics by level
     DO j=j1,j2
        IF ( lnwlt(j).GT.0 ) &
-            WRITE (*,'(I6,1X,4(3X,I8))') j, &
+            WRITE (*,'(I8,1X,4(3X,I8))') j, &
             info_lev(j)%tptr%arr_len, fil_len_loc(j)-fil_len_loc(j-1), fnz_len(j), lnwlt(j)
        ! count nonzero nodes of that level directly
 #ifdef INTERP_DEBUG
@@ -191,7 +192,7 @@ CONTAINS
           IF (tree_%arr(local_index)%ptr.GT.0) count_nonzero(j,2) = count_nonzero(j,2) + 1
 #ifdef INTERP_DEBUG
           IF (V3) &
-               WRITE (*, ADVANCE='NO', FMT='("(",I4,1X,I4,")")' ) &
+               WRITE (*, ADVANCE='NO', FMT='("(",I8,1X,I8,")")' ) &
                tree_%arr(local_index)%iwlt, tree_%arr(local_index)%ptr
 #endif
        END DO
@@ -204,17 +205,17 @@ CONTAINS
     j = 1          ! current tree number
     WRITE (*,'(" tree:    arr_len:  prev_len:")')                                    ! statistics by tree
     DO WHILE( ASSOCIATED(tree_) )
-       WRITE (*,'(I5,4X,I8,3X,I8)') j, tree_%arr_len, tree_%prev_len
+       WRITE (*,'(I8,4X,I8,3X,I8)') j, tree_%arr_len, tree_%prev_len
        tree_size = tree_size + tree_%arr_len
        j = j + 1
        tree_ => tree_%tptr
     END DO
     WRITE (*,'(" total:   ",I8,", total_arr_len=",I8)') tree_size, total_arr_len
-    WRITE (*,'(" tot/nwlt = ", I3," %,  tot/filled = ",I3," %")') &
+    WRITE (*,'(" tot/nwlt = ", I8," %,  tot/filled = ",I8," %")') &
          (total_arr_len*100)/Nwlt_lev(j2,1), (total_arr_len*100)/fil_len(j2)
-    WRITE (*,'(" beg_index=",'//CHAR(ICHAR('0')+j2-j1+2)//'(I6,X))') beg_index(j1:j2+1)
-    WRITE (*,'(" nonzero iwlt =",'//CHAR(ICHAR('0')+j2-j1+2)//'(I6,X))') count_nonzero(j1:j2,1)
-    WRITE (*,'(" nonzero ptr  =",'//CHAR(ICHAR('0')+j2-j1+2)//'(I6,X))') count_nonzero(j1:j2,2)
+    WRITE (*,'(" beg_index=",'//CHAR(ICHAR('0')+j2-j1+2)//'(I8,X))') beg_index(j1:j2+1)
+    WRITE (*,'(" nonzero iwlt =",'//CHAR(ICHAR('0')+j2-j1+2)//'(I8,X))') count_nonzero(j1:j2,1)
+    WRITE (*,'(" nonzero ptr  =",'//CHAR(ICHAR('0')+j2-j1+2)//'(I8,X))') count_nonzero(j1:j2,2)
     WRITE (*,'(" ")')
 
   END SUBROUTINE tree_stat
@@ -229,9 +230,14 @@ CONTAINS
     CALL tree_locate_node( tree_, index, level, ind )
     
     IF (tree_%arr(ind)%iwlt.NE.0) THEN               ! DEBUG
-       WRITE (*, '("level=",I2,", index,ind=",I4,1X,I4,", new_iwlt,old_iwlt=",I4,1X,I4)') &
+       PRINT *, ' '
+       PRINT *, 'ERROR: iwlt has been set already!'
+       WRITE (*, '("level=",I8,", index,ind=",I8,1X,I8,", new_iwlt,old_iwlt=",I8,1X,I8)') &
             level,index,ind,iwlt,tree_%arr(ind)%iwlt
-       STOP 'iwlt has been set already!'
+#ifdef INTERP_DEBUG
+       CALL tree_stat( j_mn, j_lev )
+#endif
+       STOP 1
     END IF
     
     tree_%arr( ind )%iwlt = iwlt
@@ -248,9 +254,14 @@ CONTAINS
     CALL tree_locate_node( tree_, index, level, ind )
     
     IF (tree_%arr(ind)%ptr.NE.0) THEN                ! DEBUG
-       WRITE (*, '("level=",I2,", index,ind=",I4,1X,I4,", new_ptr, old_ptr =",I4,1X,I4)') &
+       PRINT *, ' '
+       PRINT *, 'ERROR: ptr has been set already!'
+       WRITE (*, '("level=",I3,", index,ind=",I8,1X,I8,", new_ptr, old_ptr =",I8,1X,I8)') &
             level,index,ind,ptr,tree_%arr(ind)%ptr
-       STOP 'ptr has been set already!'
+#ifdef INTERP_DEBUG
+       CALL tree_stat( j_mn, j_lev )
+#endif
+       STOP 1
     END IF
     
     tree_%arr( ind )%ptr = ptr
@@ -638,7 +649,7 @@ CONTAINS
                    CALL tree_set_ptr_iwlt( j_mn, ii, 0, indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%i )
 
 #ifdef INTERP_DEBUG
-                   IF (V2) WRITE(*,'(A,'//CHAR(ICHAR('0')+dim)//'(I6,X),X,A,I6,X,A,I6,X,A,I6)') &
+                   IF (V2) WRITE(*,'(A,'//CHAR(ICHAR('0')+dim)//'(I8,X),X,A,I8,X,A,I8,X,A,I8)') &
                         'ixyz=',ixyz,'ii=',ii,'indx_DB%ii=',indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%ixyz,&
                         'indx_DB%iwlt=',indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%i
 #endif
@@ -680,7 +691,7 @@ CONTAINS
 
 
 #ifdef INTERP_DEBUG
-                   IF (V2) WRITE(*,'("ixyz=",'//CHAR(ICHAR('0')+dim)//'(I6,X),"indx_DB%ii=",I6,", indx_DB%iwlt=",I6)' ) &
+                   IF (V2) WRITE(*,'("ixyz=",'//CHAR(ICHAR('0')+dim)//'(I8,X),"indx_DB%ii=",I8,", indx_DB%iwlt=",I8)' ) &
                         ixyz_jl, &
                         indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%ixyz, &
                         indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%i
@@ -694,7 +705,7 @@ CONTAINS
                    ! current level - j_search, current index - ii
                    j_search = j_mn
 #ifdef INTERP_DEBUG
-                   IF (V1) WRITE (*,'(A,'//CHAR(ICHAR('0')+dim)//'(I3,X),A,'//CHAR(ICHAR('0')+dim)//'(I3,X),A,I4,A,I3)') &
+                   IF (V1) WRITE (*,'(A,'//CHAR(ICHAR('0')+dim)//'(I8,X),A,'//CHAR(ICHAR('0')+dim)//'(I8,X),A,I8,A,I8)') &
                         'START SEARCH FOR',ixyz_jl, ',ixyz=',ixyz,&
                         ',from ii=',ii,' of wlt_type=',wlt_type
 #endif
@@ -749,7 +760,7 @@ CONTAINS
                             ! set pointer to its new children
                             CALL tree_set_ptr( j_search, ii, fil_len(j)+1 )
 #ifdef INTERP_DEBUG
-                            IF (V1) WRITE (*,'("  adding at",I3,"(at",I3,")")') fil_len(j)+1, fil_len(j)+1+wlt_type
+                            IF (V1) WRITE (*,'("  adding at",I8,"(at",I8,")")') fil_len(j)+1, fil_len(j)+1+wlt_type
 #endif
                             ! propagate parent data as child[0]
                             CALL tree_set_iwlt( j_search+1, fil_len(j)+1, tree_get_iwlt( j_search, ii ) )
@@ -845,7 +856,7 @@ CONTAINS
        box_j = j_mn         ! levels of the nodes
        i_pjj = i_pjm        ! to equalize treatment of level j_mn nodes
 #ifdef INTERP_DEBUG
-       IF (V2) WRITE (*,'("initial box[",'//CHAR(ICHAR('0')+2**dim)//'I5"] at j=",'//CHAR(ICHAR('0')+2**dim)//'I2)') &
+       IF (V2) WRITE (*,'("initial box[",'//CHAR(ICHAR('0')+2**dim)//'I8"] at j=",'//CHAR(ICHAR('0')+2**dim)//'I4)') &
             box, box_j
 #endif
        !CYCLE
@@ -887,7 +898,7 @@ CONTAINS
              chi = SUM(MOD(i_index(1:dim),2)*powscale(1:dim))
 #ifdef INTERP_DEBUG
              IF (V2) PRINT *, 'chi=',chi,'ii=',ii
-             IF (V2) WRITE (*, '("box_coord_tmp ",I1," [",'//CHAR(ICHAR('0')+2**dim)//'(I6,X),"] is child ",I1," of root #",I2," [",'//CHAR(ICHAR('0')+2**dim)//'(I6,X),"]")') &
+             IF (V2) WRITE (*, '("box_coord_tmp ",I1," [",'//CHAR(ICHAR('0')+2**dim)//'(I8,X),"] is child ",I8," of root #",I8," [",'//CHAR(ICHAR('0')+2**dim)//'(I8,X),"]")') &
                   i, i_index, chi, ii, ixyz
 #endif
              ! for each root find its level and index in tree(:)%arr(:)
@@ -932,8 +943,8 @@ CONTAINS
           END DO i_loop
 
 #ifdef INTERP_DEBUG
-          IF (V2) WRITE (*,'("box_coord_tmp[",'//CHAR(ICHAR('0')+2**dim)//'I5"] at j=",I2)') box_coord_tmp,j_search+1
-          IF (V2) WRITE (*,'("      box_tmp[",'//CHAR(ICHAR('0')+2**dim)//'I5"] at j=",I2)') box_tmp,j_search+1
+          IF (V2) WRITE (*,'("box_coord_tmp[",'//CHAR(ICHAR('0')+2**dim)//'I8"] at j=",I4)') box_coord_tmp,j_search+1
+          IF (V2) WRITE (*,'("      box_tmp[",'//CHAR(ICHAR('0')+2**dim)//'I8"] at j=",I4)') box_tmp,j_search+1
 #endif
 
           IF (box_complete) THEN
@@ -959,8 +970,8 @@ CONTAINS
 
 
 #ifdef INTERP_DEBUG
-       IF (V2) WRITE (*,'("FINAL BOX (coord)  [",'//CHAR(ICHAR('0')+QUAD)//'I5"], j_search=",I2)') box_coord,j_search
-       IF (V2) WRITE (*,'("FINAL BOX (indices)[",'//CHAR(ICHAR('0')+QUAD)//'I5"] at j=",'//CHAR(ICHAR('0')+2**dim)//'I2)')&
+       IF (V2) WRITE (*,'("FINAL BOX (coord)  [",'//CHAR(ICHAR('0')+QUAD)//'I8"], j_search=",I4)') box_coord,j_search
+       IF (V2) WRITE (*,'("FINAL BOX (indices)[",'//CHAR(ICHAR('0')+QUAD)//'I8"] at j=",'//CHAR(ICHAR('0')+2**dim)//'I4)')&
             box,box_j
 #endif
        ! convert box to iwlt indices
@@ -968,7 +979,7 @@ CONTAINS
           box(i) = tree_get_iwlt( box_j(i), box(i) )
        END DO
 #ifdef INTERP_DEBUG
-       IF (V2) WRITE (*,'("FINAL BOX (iwlt)   [",'//CHAR(ICHAR('0')+2**dim)//'I5"]")') box
+       IF (V2) WRITE (*,'("FINAL BOX (iwlt)   [",'//CHAR(ICHAR('0')+2**dim)//'I8"]")') box
 #endif
        ! set i_pjj <--> j_search
        DO i=1,dim
@@ -982,7 +993,7 @@ CONTAINS
        ixyz(1:dim) = (INT(MOD(box_coord(1)-1,i_pjj(1:dim))/i_pjj(0:dim-1)))*2**(j_lev-j_search)       ! (0,0,...)
        ixyz_jl(1:dim) = (INT(MOD(box_coord(QUAD)-1,i_pjj(1:dim))/i_pjj(0:dim-1)))*2**(j_lev-j_search) ! (1,1,...)
 #ifdef INTERP_DEBUG
-       IF (V2) WRITE (*, '("corner coordinates:",'//CHAR(ICHAR('0')+QUAD)//'I4,X,'//CHAR(ICHAR('0')+QUAD)//'I4)') &
+       IF (V2) WRITE (*, '("corner coordinates:",'//CHAR(ICHAR('0')+QUAD)//'I8,X,'//CHAR(ICHAR('0')+QUAD)//'I8)') &
             ixyz, ixyz_jl
 #endif
        DO idim=1,dim

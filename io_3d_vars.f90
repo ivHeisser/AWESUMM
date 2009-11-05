@@ -35,7 +35,7 @@ MODULE io_3D_vars
   ! miscelaneous shared variables, like filenames
   PUBLIC
   CHARACTER (LEN=FLEN)  ::  file_gen, &  ! base of most of the output files, .inp parameter
-       file_cwlt, &                      ! base of .res filename as defined in io_3d.f90
+       file_wlt, &                       ! base of .res filename as defined in io_3d.f90
        file_name, &
        file_geom
 

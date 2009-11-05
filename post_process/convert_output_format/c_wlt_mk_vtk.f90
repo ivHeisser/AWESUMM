@@ -92,7 +92,7 @@ print *,'frm = ', frm ,' (frm ==1 => formated, frm == 2 => unformatted data)'
 !  PRINT *, file_gen,eps,ie,j_out,it
 !--------------------
 
-  file_cwlt  = 'results/c'//TRIM(file_gen)
+  file_cwlt  = 'results/'//TRIM(file_gen)
 
   CALL open_file (file_cwlt, form, it, 1, 1)
   IF(form) THEN !--------------- Formatted output 
