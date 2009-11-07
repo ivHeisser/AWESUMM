@@ -34,7 +34,7 @@ MODULE user_case
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: globalY
   REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: bndvals
   INTEGER :: n_var_pressure  ! start of pressure in u array
-  REAL (pr) :: Re, Pra, Sc, Fr, Ma, At, icerfdelta, ictanhdelta, threshforpts, dellen
+  REAL (pr) :: Re, Rebnd, Pra, Sc, Fr, Ma, At, icerfdelta, ictanhdelta, threshforpts, dellen
   INTEGER :: Nspec, methpdic, methpd, mykry, mylen, curspec
   INTEGER :: nden, neng, nprs, ndpx, nboy, nher, BCver, ICver, ptsacross, j_ptsacross, delpts
   INTEGER :: limitj_pts, minpts, Linsdu
@@ -7337,6 +7337,52 @@ CONTAINS
   END SUBROUTINE user_convectzone_BC_Drhs_diag 
 
 
+  SUBROUTINE user_bufferfunc (bigU, mynloc)
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: mynloc
+    REAL (pr), DIMENSION (mynloc,2), INTENT(INOUT) :: bigU
+
+    INTEGER :: ie, i, shift, stri, stpi
+    REAL (pr) :: topbnd, botbnd, buffsize    
+
+    buffsize=(xyzlimits(2,1)-xyzlimits(1,1))*buffDomFrac/2.0
+    botbnd=xyzlimits(1,1)+buffsize
+    topbnd=xyzlimits(2,1)-buffsize
+    
+    bigU(:,:)=0.0_pr
+    IF (polybuff) THEN
+       DO i=1,mynloc
+          IF (x(i,1)<botbnd) THEN
+             bigU(i,1)=((botbnd-x(i,1))/buffsize)**buffBeta
+          ELSE IF (x(i,1)>topbnd) THEN
+             bigU(i,2)=((x(i,1)-topbnd)/buffsize)**buffBeta
+          END IF
+       END DO
+    ELSE
+       DO i=1,mynloc
+          IF (x(i,1)<botbnd) THEN
+             bigU(i,1)=(1.0_pr + TANH(((botbnd-x(i,1))/buffsize - buffOff)*buffFac))/2.0_pr
+          ELSE IF (x(i,1)>topbnd) THEN
+             bigU(i,2)=(1.0_pr + TANH(((x(i,1)-topbnd)/buffsize - buffOff)*buffFac))/2.0_pr
+          END IF
+       END DO
+    END IF
+  END SUBROUTINE user_bufferfunc 
+
+  SUBROUTINE user_bufferRe (ReU, mynloc)
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: mynloc
+    REAL (pr), DIMENSION (mynloc), INTENT(INOUT) :: ReU
+
+    REAL (pr), DIMENSION (mynloc,2) :: bigU
+    INTEGER :: ie, i, shift, stri, stpi
+    REAL (pr) :: topbnd, botbnd, buffsize    
+
+    CALL user_bufferfunc(bigU, mynloc)
+    ReU(:) = bigU(:,1) + bigU(:,2)
+    ReU(:) = 1.0_pr/Re + (1.0_pr/Rebnd-1.0_pr/Re)*ReU(:)
+  END SUBROUTINE user_bufferRe 
+
   SUBROUTINE user_bufferzone_BC_rhs (myrhs_loc, myu_loc, myne_loc, mynloc, myjl, mymeth)
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: myne_loc, mynloc, myjl, mymeth
@@ -7950,9 +7996,12 @@ CONTAINS
     REAL (pr), DIMENSION (ng,dim+Nspec) :: v ! velocity components + temperature + Y
     REAL (pr) :: kk, mu, cp, R, bD, curY, usej
     REAL (pr), DIMENSION (ng) :: p
+    REAL (pr), DIMENSION (ng) :: ReU
 
     zeroFlux = 0
     IF (dozeroFlux .AND. (doBC+addingon)>0) zeroFlux = 1
+ 
+    CALL user_bufferRe (ReU, ng)
 
     int_rhs = 0.0_pr
     DO l = 1,Nspec-1
@@ -8036,14 +8085,18 @@ CONTAINS
              stpi=MIN(j-1,1)*dim + (1-MIN(j-1,1))*stpj
              usej=REAL(MAX(1-zeroFlux,MIN(j-1,1)),pr)
              DO i = 1, stpi
-                F(nstp,nvel(i),j) = F(nstp,nvel(i),j) - mu*( du(i,nstp,j)+du(j,nstp,i) )! rho*u_i*u_j - 2*mu*S_ij/Re  
+                !F(nstp,nvel(i),j) = F(nstp,nvel(i),j) - mu*( du(i,nstp,j)+du(j,nstp,i) )! rho*u_i*u_j - 2*mu*S_ij/Re  
+                F(nstp,nvel(i),j) = F(nstp,nvel(i),j) - ReU*( du(i,nstp,j)+du(j,nstp,i) )! rho*u_i*u_j - 2*mu*S_ij/Re  
              END DO
-             F(nstp,nvel(j),j) = F(nstp,nvel(j),j) + 2.0_pr/3.0_pr*mu*p(nstp) ! rho*u_i*u_j - tau_ij/Re  [ tau_ij = 2*mu*( S_ij - 2/3*S_kk*delta_ij ) ] 
+             !F(nstp,nvel(j),j) = F(nstp,nvel(j),j) + 2.0_pr/3.0_pr*mu*p(nstp) ! rho*u_i*u_j - tau_ij/Re  [ tau_ij = 2*mu*( S_ij - 2/3*S_kk*delta_ij ) ] 
+             F(nstp,nvel(j),j) = F(nstp,nvel(j),j) + 2.0_pr/3.0_pr*ReU*p(nstp) ! rho*u_i*u_j - tau_ij/Re  [ tau_ij = 2*mu*( S_ij - 2/3*S_kk*delta_ij ) ] 
              DO i = 1, stpi
-                F(nstp,neng,j) =  F(nstp,neng,j) - mu*( du(i,nstp,j)+du(j,nstp,i) )*v(nstp,i) ! (e+p)*u_j - u_i*2*mu*S_ij/Re 
+                !F(nstp,neng,j) =  F(nstp,neng,j) - mu*( du(i,nstp,j)+du(j,nstp,i) )*v(nstp,i) ! (e+p)*u_j - u_i*2*mu*S_ij/Re 
+                F(nstp,neng,j) =  F(nstp,neng,j) - ReU*( du(i,nstp,j)+du(j,nstp,i) )*v(nstp,i) ! (e+p)*u_j - u_i*2*mu*S_ij/Re 
              END DO
                              ! (e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
-             F(nstp,neng,j) =  F(nstp,neng,j) + 2.0_pr/3.0_pr*mu*p(nstp)*v(nstp,j) - kk*du(dim+1,nstp,j)*usej
+             !F(nstp,neng,j) =  F(nstp,neng,j) + 2.0_pr/3.0_pr*mu*p(nstp)*v(nstp,j) - kk*du(dim+1,nstp,j)*usej
+             F(nstp,neng,j) =  F(nstp,neng,j) + 2.0_pr/3.0_pr*ReU*p(nstp)*v(nstp,j) - kk*du(dim+1,nstp,j)*usej
                                                                                            ! mu(:)/Pra/(gamma-1.0_pr)*du(dim+1,:,j)
              DO l=1,Nspec-1
                 F(nstp,neng,j) =  F(nstp,neng,j) - u_integrated(nstp,nden)*cp_in(l)*v(nstp,dim+1)*bD*du(dim+1+l,nstp,j)*usej
@@ -8105,6 +8158,9 @@ CONTAINS
     REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: v, v_prev ! velocity components + temperature
     REAL (pr) :: mu, R, kk, cp, bD, mu_prev, R_prev, kk_prev, cp_prev, bD_prev,curY,curY_prev, usej
     REAL (pr), ALLOCATABLE, DIMENSION (:) :: p, p_prev
+    REAL (pr), DIMENSION (ng) :: ReU
+
+    CALL user_bufferRe (ReU, ng)
 
     ALLOCATE(du(MAX(ne,dim+Nspec),ng,dim),d2u(MAX(ne,dim+Nspec),ng,dim))
     ALLOCATE(F(ng,n_integrated,dim))
@@ -8210,14 +8266,18 @@ CONTAINS
              stpi=MIN(j-1,1)*dim + (1-MIN(j-1,1))*stpj
              usej=REAL(MAX(1-zeroFlux,MIN(j-1,1)),pr)
              DO i = 1, stpi
-                F(nstp,nvel(i),j) = F(nstp,nvel(i),j) - mu_prev*(du(i,nstp,j)+du(j,nstp,i))!mu_prev(:)*( du(i,:,j)+du(j,:,i) )! rho*u_i*u_j - 2*mu*S_ij/Re   
+                !F(nstp,nvel(i),j) = F(nstp,nvel(i),j) - mu_prev*(du(i,nstp,j)+du(j,nstp,i))!mu_prev(:)*( du(i,:,j)+du(j,:,i) )! rho*u_i*u_j - 2*mu*S_ij/Re   
+                F(nstp,nvel(i),j) = F(nstp,nvel(i),j) - ReU*(du(i,nstp,j)+du(j,nstp,i))!mu_prev(:)*( du(i,:,j)+du(j,:,i) )! rho*u_i*u_j - 2*mu*S_ij/Re   
              END DO
-             F(nstp,nvel(j),j) = F(nstp,nvel(j),j) + 2.0_pr/3.0_pr*(mu_prev*p(nstp)) ! rho*u_i*u_j - tau_ij/Re  [ tau_ij = 2*mu*( S_ij - 2/3*S_kk*delta_ij ) ] 
+             !F(nstp,nvel(j),j) = F(nstp,nvel(j),j) + 2.0_pr/3.0_pr*(mu_prev*p(nstp)) ! rho*u_i*u_j - tau_ij/Re  [ tau_ij = 2*mu*( S_ij - 2/3*S_kk*delta_ij ) ] 
+             F(nstp,nvel(j),j) = F(nstp,nvel(j),j) + 2.0_pr/3.0_pr*(ReU*p(nstp)) ! rho*u_i*u_j - tau_ij/Re  [ tau_ij = 2*mu*( S_ij - 2/3*S_kk*delta_ij ) ] 
              DO i = 1, stpi
-                F(nstp,neng,j) =  F(nstp,neng,j) - mu_prev*(du(i,nstp,j)+du(j,nstp,i))*v_prev(nstp,i)!  
+                !F(nstp,neng,j) =  F(nstp,neng,j) - mu_prev*(du(i,nstp,j)+du(j,nstp,i))*v_prev(nstp,i)!  
+                F(nstp,neng,j) =  F(nstp,neng,j) - ReU*(du(i,nstp,j)+du(j,nstp,i))*v_prev(nstp,i)!  
              END DO
                           ! (e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
-             F(nstp,neng,j) =  F(nstp,neng,j) + 2.0_pr/3.0_pr*mu_prev*p(nstp)*v_prev(nstp,j) - kk_prev*du(dim+1,nstp,j)*usej
+             !F(nstp,neng,j) =  F(nstp,neng,j) + 2.0_pr/3.0_pr*mu_prev*p(nstp)*v_prev(nstp,j) - kk_prev*du(dim+1,nstp,j)*usej
+             F(nstp,neng,j) =  F(nstp,neng,j) + 2.0_pr/3.0_pr*ReU*p(nstp)*v_prev(nstp,j) - kk_prev*du(dim+1,nstp,j)*usej
              DO l=1,Nspec-1 
                 F(nstp,neng,j) =  F(nstp,neng,j) - bD_prev*u_prev(nstp,nden)*du(dim+1+l,nstp,j)*cp_in(l)*v_prev(nstp,dim+1)*usej
              END DO
@@ -8256,10 +8316,12 @@ CONTAINS
              END DO
              F(nstp,nvel(j),j) = F(nstp,nvel(j),j) + 2.0_pr/3.0_pr*mu*p(nstp) ! rho*u_i*u_j - tau_ij/Re  [ tau_ij = 2*mu'*( S_ij - 2/3*S_kk*delta_ij ) ] 
              DO i = 1, stpi
-                F(nstp,neng,j) =  F(nstp,neng,j) - ( du(i,nstp,j)+du(j,nstp,i) )*(mu_prev*v(nstp,i)+mu*v_prev(nstp,i)) 
+                !F(nstp,neng,j) =  F(nstp,neng,j) - ( du(i,nstp,j)+du(j,nstp,i) )*(mu_prev*v(nstp,i)+mu*v_prev(nstp,i)) 
+                F(nstp,neng,j) =  F(nstp,neng,j) - ( du(i,nstp,j)+du(j,nstp,i) )*(ReU*v(nstp,i)+mu*v_prev(nstp,i)) 
              END DO
                           ! (e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
-             F(nstp,neng,j) =  F(nstp,neng,j) + 2.0_pr/3.0_pr*p(nstp)*(mu_prev*v(nstp,j)+mu*v_prev(nstp,j)) - kk*du(dim+1,nstp,j)*usej
+             !F(nstp,neng,j) =  F(nstp,neng,j) + 2.0_pr/3.0_pr*p(nstp)*(mu_prev*v(nstp,j)+mu*v_prev(nstp,j)) - kk*du(dim+1,nstp,j)*usej
+             F(nstp,neng,j) =  F(nstp,neng,j) + 2.0_pr/3.0_pr*p(nstp)*(ReU*v(nstp,j)+mu*v_prev(nstp,j)) - kk*du(dim+1,nstp,j)*usej
              DO l=1,Nspec-1
                 F(nstp,neng,j) =  F(nstp,neng,j) - cp_in(l)*du(dim+1+l,nstp,j)* &
                             (u_prev(nstp,nden)*v_prev(nstp,dim+1)*bD+u_prev(nstp,nden)*v(nstp,dim+1)*bD_prev+u_p(nstp,nden)*v_prev(nstp,dim+1)*bD_prev)*usej
@@ -8323,6 +8385,9 @@ CONTAINS
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
     REAL (pr), DIMENSION (ng, Nspec-1) :: v_prev
     REAL (pr) :: mu_prev, R_prev, kk_prev, cp_prev, bD_prev, curY_prev, usej
+    REAL (pr), DIMENSION (ng) :: ReU
+
+    CALL user_bufferRe (ReU, ng)
 
     zeroFlux = 0
     IF (dozeroFlux .AND. (doBC+addingon)>0) zeroFlux = 1
@@ -8444,7 +8509,8 @@ CONTAINS
                    DO ll=1,Nspec-1
                       mu_prev = mu_prev + v_prev(nstp,ll)*mu_in(ll) 
                    END DO
-                   int_diag(shift+nstp) = int_diag(shift+nstp) + mu_prev/u_prev(nstp,nden)*d2u_diag(nstp,j)   !C
+                   !int_diag(shift+nstp) = int_diag(shift+nstp) + mu_prev/u_prev(nstp,nden)*d2u_diag(nstp,j)   !C
+                   int_diag(shift+nstp) = int_diag(shift+nstp) + ReU/u_prev(nstp,nden)*d2u_diag(nstp,j)   !C
                 END DO
              END IF
              IF(i > nvel(1) .AND. i <= nvel(dim)) THEN
@@ -8454,7 +8520,8 @@ CONTAINS
                    DO ll=1,Nspec-1
                       mu_prev = mu_prev + v_prev(nstp,ll)*mu_in(ll) 
                    END DO
-                   int_diag(shift+nstp) = int_diag(shift+nstp) + mu_prev/u_prev(nstp,nden)*d2u_diag(nstp,j)*usej   !C
+                   !int_diag(shift+nstp) = int_diag(shift+nstp) + mu_prev/u_prev(nstp,nden)*d2u_diag(nstp,j)*usej   !C
+                   int_diag(shift+nstp) = int_diag(shift+nstp) + ReU/u_prev(nstp,nden)*d2u_diag(nstp,j)*usej   !C
                 END DO
              END IF
              IF(i == nvel(j) ) THEN
@@ -8464,7 +8531,8 @@ CONTAINS
                    DO ll=1,Nspec-1
                       mu_prev = mu_prev + v_prev(nstp,ll)*mu_in(ll) 
                    END DO
-                   int_diag(shift+nstp) = int_diag(shift+nstp) + mu_prev/3.0_pr/u_prev(nstp,nden)*d2u_diag(nstp,j)   !C*
+                   !int_diag(shift+nstp) = int_diag(shift+nstp) + mu_prev/3.0_pr/u_prev(nstp,nden)*d2u_diag(nstp,j)   !C*
+                   int_diag(shift+nstp) = int_diag(shift+nstp) + ReU/3.0_pr/u_prev(nstp,nden)*d2u_diag(nstp,j)   !C*
                 END DO
              END IF
              IF(i == neng ) THEN
@@ -8839,6 +8907,7 @@ CONTAINS
     LOGICAL :: checkit 
 
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
+    call input_real ('Rebnd',Rebnd,'stop',' Rebnd: Reynolds Number on boundaries')
     call input_real ('Pra',Pra,'stop',' Pra: Prandtl Number')
     call input_real ('Sc',Sc,'stop',' Sc: Schmidt Number')
     call input_real ('Fr',Fr,'stop',' Fr: Froude Number')

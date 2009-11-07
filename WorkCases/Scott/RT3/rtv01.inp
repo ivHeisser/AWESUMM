@@ -172,6 +172,7 @@ domain_split = 0,1,1  # flag to allow domain splitting in the given directions (
 
 ########## MY ADDITIONAL PARAMETERS ##########
 Re  = 1.0000000e+03        #  Re: Reynolds Number
+Rebnd = 1.00000e+00        #  Rebnd: Reynolds Number on boundaries
 Pra = 0.7000000e+00        #  Pra: Prandtl Number
 Sc  = 0.7000000e+00        #  Sc: Schmidt Number
 Fr  = 1.0000000e+00        #  Fr: Froude Number
