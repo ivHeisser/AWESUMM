@@ -14,9 +14,9 @@
 # #M S U B -N jobname
 # #M S U B -m option(s)
 
-#MSUB -N LANL24
-#MSUB -o /users/reckin/svn/scott/WorkCases/Scott/RT3/logs/LANL24p2.log
-#MSUB -e /users/reckin/svn/scott/WorkCases/Scott/RT3/logs/LANL24p2.err
+#MSUB -N LANL_coy1
+#MSUB -o /users/reckin/svn/scott/WorkCases/Scott/RT3/logs/LANL_coy1.log
+#MSUB -e /users/reckin/svn/scott/WorkCases/Scott/RT3/logs/LANL_coy1.err
 #  limit resource:  max 8 hours of runtime, 16 nodes at 2 procs per node
 #MSUB -l walltime=0:20:00
 #MSUB -l nodes=16:ppn=2

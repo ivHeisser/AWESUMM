@@ -8664,7 +8664,7 @@ CONTAINS
   !
   ! startup_flag - 0 when adapting to IC,then 1 inmain integration loop
   !
-  SUBROUTINE user_stats ( u ,j_mn, startup_flag)
+  SUBROUTINE user_stats_old ( u ,j_mn, startup_flag)
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
     INTEGER , INTENT (IN) :: j_mn 
@@ -8718,35 +8718,66 @@ CONTAINS
        CLOSE(55)
     END IF
 
-  END SUBROUTINE user_stats
+  END SUBROUTINE user_stats_old
 
-  SUBROUTINE user_stats_cons ( u ,j_mn, startup_flag)
+  SUBROUTINE user_stats ( u ,j_mn, startup_flag)
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
     INTEGER , INTENT (IN) :: j_mn 
     INTEGER , INTENT (IN) :: startup_flag
     INTEGER :: i, minzloc, mynwlt_global
-    REAL (pr) :: minzdiff, zdiff, Xval, layertop, layerbot, layerwidth
+    REAL (pr) :: minzdiff, zdiff, Xval, layertop, layerbot, layerwidth, Xtopg, Xbotg
+    REAL (pr), DIMENSION(nwlt) :: Xvals, zdiffs
+    REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+    REAL (pr), DIMENSION(1,nwlt,dim) :: du, d2u    
+    INTEGER, PARAMETER :: meth=1
 
-          minzdiff=-Lxyz(1)
-          DO i=1,nwlt
-             zdiff = x(i,1)
-             IF (zdiff > minzdiff) THEN 
-                Xval = u(i,nspc(1))/u(i,nden)/MW_in(1)/(  SUM(u(i,nspc(1):nspc(Nspec-1))/u(i,nden)/MW_in(1:Nspec-1)) +  (  1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1))/u(i,nden)))/MW_in(Nspec) )
-                IF (Xval<(1.0_pr-layerthresh)*(1.0_pr-peakchange)+layerthresh*peakchange) minzdiff=zdiff
-             END IF   
+          CALL get_all_local_h (h_arr)
+
+          Xtopg = (1.0_pr-layerthresh)*(1.0_pr-peakchange)+layerthresh*peakchange
+          Xbotg = layerthresh*(1.0_pr-peakchange)+(1.0_pr-layerthresh)*peakchange
+
+          !minzdiff=-Lxyz(1)
+          !DO i=1,nwlt
+          !   zdiff = x(i,1)
+          !   IF (zdiff > minzdiff) THEN 
+          !      Xval = u(i,nspc(1))/u(i,nden)/MW_in(1)/(  SUM(u(i,nspc(1):nspc(Nspec-1))/u(i,nden)/MW_in(1:Nspec-1)) +  (  1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1))/u(i,nden)))/MW_in(Nspec) )
+          !      IF (Xval<(1.0_pr-layerthresh)*(1.0_pr-peakchange)+layerthresh*peakchange) minzdiff=zdiff
+          !   END IF   
+          !END DO
+          !layertop = minzdiff
+          !CALL parallel_global_sum (REALMAXVAL=layertop)
+
+          !minzdiff=Lxyz(1)
+          !DO i=1,nwlt
+          !   zdiff = x(i,1)
+          !   IF (zdiff < minzdiff) THEN
+          !      Xval = u(i,nspc(1))/u(i,nden)/MW_in(1)/(  SUM(u(i,nspc(1):nspc(Nspec-1))/u(i,nden)/MW_in(1:Nspec-1)) +  (  1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1))/u(i,nden)))/MW_in(Nspec) ) 
+          !      IF (Xval>layerthresh*(1.0_pr-peakchange)+(1.0_pr-layerthresh)*(peakchange)) minzdiff=zdiff
+          !   END IF   
+          !END DO
+          !layerbot = minzdiff
+          !CALL parallel_global_sum (REALMINVAL=layerbot)
+
+          Xvals(:) = ( u(:,nden) - SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2) ) / MW_in(Nspec)
+          DO i=1,Nspec-1
+             Xvals(:) = Xvals(:) + u(:,nspc(i))/MW_in(i)
           END DO
-          layertop = minzdiff
+          Xvals(:) = u(:,nspc(1))/MW_in(1)/Xvals(:)
+          CALL c_diff_fast(Xvals(:), du(1,:,:), d2u(1,:,:), j_lev, nwlt, meth, 10, 1, 1, 1) 
+
+          zdiffs(:) = x(:,1) + (Xtopg - Xvals(:))/du(1,:,1)
+          DO i=1,nwlt
+             IF (ABS(zdiffs(i)-x(i,1))>h_arr(1,i)) zdiffs(i) = -Lxyz(1)
+          END DO
+          layertop = MAXVAL(zdiffs(:))
           CALL parallel_global_sum (REALMAXVAL=layertop)
-          minzdiff=Lxyz(1)
+
+          zdiffs(:) = x(:,1) + (Xbotg - Xvals(:))/du(1,:,1)
           DO i=1,nwlt
-             zdiff = x(i,1)
-             IF (zdiff < minzdiff) THEN
-                Xval = u(i,nspc(1))/u(i,nden)/MW_in(1)/(  SUM(u(i,nspc(1):nspc(Nspec-1))/u(i,nden)/MW_in(1:Nspec-1)) +  (  1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1))/u(i,nden)))/MW_in(Nspec) ) 
-                IF (Xval>layerthresh*(1.0_pr-peakchange)+(1.0_pr-layerthresh)*(peakchange)) minzdiff=zdiff
-             END IF   
+             IF (ABS(zdiffs(i)-x(i,1))>h_arr(1,i)) zdiffs(i) = Lxyz(1)
           END DO
-          layerbot = minzdiff
+          layerbot = MINVAL(zdiffs(:))
           CALL parallel_global_sum (REALMINVAL=layerbot)
 
           layerwidth=layertop-layerbot
@@ -8774,7 +8805,7 @@ CONTAINS
        CLOSE(55)
     END IF
 
-  END SUBROUTINE user_stats_cons
+  END SUBROUTINE user_stats
 
   SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift)
     !--Calculates drag and lift on obstacle using penalization formula
@@ -9725,7 +9756,8 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
      maxMa = MIN(MAX( SQRT(SUM( (ulocal(i,nvel(1):nvel(dim))/ulocal(i,nden))**2))/c(i) , maxMa),1.0_pr)
   END DO
   CALL parallel_global_sum(REALMAXVAL=maxMa)
-  PRINT *, 'max Ma = ', maxMa
+    IF (par_rank.EQ.0) PRINT *, 'max Ma = ', maxMa
+    IF (par_rank.EQ.0) PRINT *, 'CFL = ', cfl_out
 
 END SUBROUTINE user_cal_cfl
 
