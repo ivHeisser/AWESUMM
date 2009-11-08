@@ -65,8 +65,9 @@ CONTAINS
   ! PUBLIC
   ! initialize visualization tree (if required)
   SUBROUTINE aux_init_vis_db ( db_j_max, n_var, n_var_i, TRANSFORM_TO_REAL, SAVE_TREE )
-  USE wlt_vars                  ! dim, j_lev, j_mx
+    USE wlt_vars                ! dim, j_lev, j_mx
     USE parallel                ! par_size
+    USE debug_vars
     INTEGER, INTENT(IN) :: db_j_max, n_var, n_var_i
     LOGICAL, INTENT(IN) :: SAVE_TREE, TRANSFORM_TO_REAL
     INTEGER, ALLOCATABLE :: par_proc_tree_nonprd(:)
@@ -83,7 +84,7 @@ CONTAINS
     IF (.NOT.TRANSFORM_TO_REAL) &
          CALL parallel_domain_decompose( & ! normally it is done in init_DB
          domain_change, &
-         VERB=(par_rank.EQ.0), &
+         VERBLEVEL=verb_level, &
          METH=-1, &
          FIRSTCALL=.TRUE.)
     
