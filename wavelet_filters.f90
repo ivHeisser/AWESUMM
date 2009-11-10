@@ -1092,17 +1092,21 @@ CONTAINS
 
 
   SUBROUTINE wlt_filt_wmask(u,ie,mask)
+    USE parallel
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: ie
     REAL (pr), DIMENSION (1:nwlt,1:ie) , INTENT (INOUT) :: u
     REAL (PR), DIMENSION (1:nwlt)      ,INTENT (IN) :: mask
 
     INTEGER i
+    REAL (pr) :: temp
     
     IF (verb_level.GT.0) THEN
        PRINT *,'wlt_filt_wmask(), nwlt = ',  nwlt
        PRINT *,'wlt_filt_wmask(), ie = ',  ie
-       PRINT *,'wlt_filt_wmask(), sum(mask) = ',  sum(mask)
+       temp = sum(mask)
+       CALL parallel_global_sum( REAL=temp )
+       PRINT *,'wlt_filt_wmask(), sum(mask) = ',  temp
     END IF
 
     CALL c_wlt_trns (u, ie, 1, ie, HIGH_ORDER, WLT_TRNS_FWD)

@@ -41,10 +41,11 @@ const ID significant_id = 1;        /* 0000 0001 */
 const ID adjacent_id = 2;           /* 0000 0010 */
 const ID ghost_id = 4;              /* 0000 0100 */
 const ID old_id = 8;                /* 0000 1000 */
+const ID msk_id = 16;               /* 0001 0000 */
 
-const ID id_of_added_amr = 16;       // ID of additional AMR nodes
 const ID id_of_bisected_amr = 32;    // ID of an AMR node, whose cell has been bisected
 const ID intermediate_id = 64;       // ID of internal to tree structure node
+const ID id_of_added_amr = 128;      // ID of additional AMR nodes
 const bool front_of_added = false;   // will add all AMR nodes like that
 
 typedef double Value;           // precision of function values (REAL*8)

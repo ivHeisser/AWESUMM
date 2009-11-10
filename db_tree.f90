@@ -671,24 +671,21 @@ CONTAINS
     END DO
 
   END SUBROUTINE indices_DB
-
-
+  
+  
   SUBROUTINE set_id(ixyz_loc,j,pos,loc_list)
     USE wlt_vars
     USE db_tree_vars ! pointer
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: ixyz_loc(1:dim),j,pos,loc_list
     DECLARE_NODE_POINTER :: c_pointer
-
     INTEGER  :: ierr
-
-!!$    PRINT *, 'here 0'
-!!$    PRINT *, ixyz_loc,j,j_lev, j_mx, ierr,c_pointer,idp(pos),loc_list
+    
     CALL DB_add_node (ixyz_loc,j,ierr,c_pointer,idp(pos),loc_list)
-!!$    PRINT *, 'here 1'
-
+    
   END SUBROUTINE set_id
-
+  
+  
   SUBROUTINE update_DB
     USE debug_vars
     IMPLICIT NONE
@@ -802,7 +799,7 @@ CONTAINS
   SUBROUTINE significant_wlt_DB (scl_local, leps, var_adapt, ilow, ihigh, j_lev_old, &
        Adp_Eps_Spatial, eps_size, &
        eps_SpatialSpace, var_adapt_eps, &
-       proc_l, proc_h)
+       proc_l, proc_h, in_adapt_grid)
     USE precision
     USE wlt_vars
     USE db_tree_vars        ! pointer
@@ -820,6 +817,8 @@ CONTAINS
     INTEGER,                            INTENT (IN)             :: eps_size         ! Size of  eps_SpatialSpace() array
     REAL (pr), DIMENSION(1:eps_size),   INTENT (IN), OPTIONAL   :: eps_SpatialSpace ! Spatial Adaptive Epsilon
     LOGICAL, DIMENSION(1:ihigh-ilow+1), INTENT (IN), OPTIONAL   :: var_adapt_eps    ! Spatial Adaptive Epsilon
+    LOGICAL, OPTIONAL :: in_adapt_grid ! called from adapt_grid
+    LOGICAL :: do_in_adapt_grid
 
     DECLARE_NODE_POINTER :: c_pointer, c_pointer1
 
@@ -840,6 +839,9 @@ CONTAINS
     !  So we need to add it as an argument to   SUBROUTINE significant_wlt_DB
     !  IS this Ok ?
     !  OR is there any way in Fortran to just have access to one variable of another MODULE
+
+    do_in_adapt_grid = .TRUE.
+    IF (PRESENT(in_adapt_grid)) do_in_adapt_grid = in_adapt_grid
 
     IF ( BTEST(debug_level,3) ) THEN
        PRINT *,'start significant_DB: leps:',leps, 'j_mx_adj=',j_mx_adj
@@ -899,23 +901,32 @@ CONTAINS
                       
                       IF( leps_Decision ) THEN                                              ! Spatial Adaptive Epsilon
                          
+                         IF (do_in_adapt_grid) THEN
+                            IF(BTEST(id,pos_old)) THEN
+                               id=IBSET(idp(pos_sig),pos_old)
+                            ELSE
+                               id = idp(pos_sig)
+                            END IF
+                            inum = inum +1
+                            CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
+                            j_lev = MAX(j,j_lev)
+                         ELSE
+                            id = IBSET(id,pos_msk)
+                         END IF
                          
-                         IF(BTEST(id,pos_old)) THEN
-                            id=IBSET(idp(pos_sig),pos_old)
-                         ELSE
-                            id = idp(pos_sig)
-                         END IF
-                         inum = inum +1
-                         CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
-                         j_lev = MAX(j,j_lev)
                       ELSE
-                         IF(BTEST(id,pos_old)) THEN
-                            id=IBSET(0,pos_old)
-                         ELSE
-                            id = 0
+                         
+                         IF (do_in_adapt_grid) THEN
+                            IF(BTEST(id,pos_old)) THEN
+                               id=IBSET(0,pos_old)
+                            ELSE
+                               id = 0
+                            END IF
+                            inum1 = inum1 +1
                          END IF
-                         inum1 = inum1 +1
+                         
                       END IF
+                      
                       inum2 = inum2 +1
                       CALL DB_set_id_by_pointer ( c_pointer, id )
                       
@@ -932,8 +943,9 @@ CONTAINS
           END DO
        END DO
     END DO
-
-
+    
+    IF (.NOT.do_in_adapt_grid) RETURN
+    
 #ifdef MULTIPROC
     CALL parallel_global_sum (INTEGERMAXVAL=j_lev)
 #endif
@@ -973,8 +985,10 @@ CONTAINS
   ! j_out            -
   ! j_mn             -
   ! j_mx             -
+  !
+  ! in_adapt_grid = .FALSE. <--> add adjacent (as id_msk) to id_msk of sig_list
 
-  SUBROUTINE adjacent_wlt_DB (ij_adj, adj_type, proc_l, proc_h)
+  SUBROUTINE adjacent_wlt_DB (ij_adj, adj_type, proc_l, proc_h, in_adapt_grid)
     USE precision
     USE wlt_vars
     USE db_tree_vars        ! pointer
@@ -983,14 +997,20 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, DIMENSION (-1:1), INTENT(IN) :: ij_adj, adj_type
     INTEGER, INTENT(IN), OPTIONAL :: proc_l, proc_h   ! for processors [proc_l, proc_h]
+    LOGICAL, INTENT(IN), OPTIONAL :: in_adapt_grid
+    LOGICAL :: do_in_adapt_grid
     DECLARE_NODE_POINTER :: c_pointer, c_pointer1
     
     INTEGER :: inum,j,step,step_adj, proc_l_, proc_h_, cproc, &
          wlt_type, face_type, i, ii, jadj, ixyz(dim), idim,   &
-         id, proc, i_p(0:dim), size_node, num, num_recv
-!!$    INTEGER, ALLOCATABLE :: nodebuffer(:)             ! store 1D node index
-!!$    INTEGER, POINTER :: nodebuffer_recv(:)
+         id, proc, i_p(0:dim), size_node, num, num_recv, &
+         pos_try, &                                         ! set 'adjacent' to pos_try nodes
+         pos_set                                            ! set 'adjacent' as pos_set
+
+    do_in_adapt_grid = .TRUE.
+    IF (PRESENT(in_adapt_grid)) do_in_adapt_grid = in_adapt_grid
     
+
     IF ( BTEST(debug_level,3) ) &
          PRINT *, 'start adjacent_wlt_DB'
 
@@ -1004,6 +1024,14 @@ CONTAINS
     IF (PRESENT(proc_l)) proc_l_ = proc_l
     IF (PRESENT(proc_h)) proc_h_ = proc_h
 
+    
+    IF (do_in_adapt_grid) THEN
+       pos_try = pos_sig; pos_set = pos_adj
+    ELSE
+       pos_try = pos_msk; pos_set = pos_msk
+    END IF
+
+    
     inum = 0
     DO proc = proc_l_, proc_h_
        DO j = 1, j_mx_adj
@@ -1015,9 +1043,10 @@ CONTAINS
                 IF(ii > 0) THEN
 !!$                   PRINT *, 'type,level,facetype=',wlt_type, j, face_type,'ii=',ii
                    DO WHILE (is_ok(c_pointer))
-                      
                       CALL DB_get_id_by_pointer ( c_pointer, id )
-                      IF(BTEST(id,pos_sig)) THEN
+                      
+                      
+                      IF (BTEST(id,pos_try)) THEN
                          inum = inum + 1
                          CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
 !!$                         PRINT *, 'working pt ', ixyz_DB
@@ -1042,7 +1071,7 @@ CONTAINS
                                   DO i = i_l(idim),i_h(idim),step_adj
                                      ixyz1_DB(idim) = i
                                      ixyz1_DB(:) = (1-prd_DB(:))*ixyz1_DB + prd_DB(:)*MOD(ixyz1_DB(:)+9*nxyz_DB(:),nxyz_DB(:))
-                                     CALL set_id(ixyz1_DB,j_mx,pos_adj,beg_list)
+                                     CALL set_id (ixyz1_DB, j_mx, pos_set, beg_list)
 !!$                                     write (*,'( "add pt:", 3I4)') ixyz1_DB
                                   END DO
                                END DO
@@ -1054,12 +1083,13 @@ CONTAINS
                                DO i = 1,i_p(dim)
                                   ixyz1_DB = i_l + INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step_adj
                                   ixyz1_DB(:) = (1-prd_DB(:))*ixyz1_DB(:) + prd_DB(:)*MOD(ixyz1_DB(:)+9*nxyz_DB(:),nxyz_DB(:))
-                                  CALL set_id(ixyz1_DB,j_mx,pos_adj,beg_list)
+                                  CALL set_id (ixyz1_DB, j_mx, pos_set, beg_list)
 !!$                                  write (*,'( "add pt:", 3I4)') ixyz1_DB
                                END DO
                             END IF
                          END DO
                       END IF
+                      
                       
 #ifdef TREE_NODE_POINTER_STYLE_C
                       CALL DB_get_next_type_level_node (proc, wlt_type, j, face_type, c_pointer, c_pointer1, list_sig)
@@ -1074,6 +1104,10 @@ CONTAINS
           END DO
        END DO
     END DO
+
+    IF (.NOT.do_in_adapt_grid) RETURN
+
+
 
 !!$    IF(BNDzone) THEN !--- Adding boundary points, modify this subroutine later
 !!$!!!!!!  -------------- Need to add BNDzone capability  ?????????????????????????????
@@ -1092,9 +1126,9 @@ CONTAINS
        ixyz_DB = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step
        CALL DB_get_proc_by_coordinates (ixyz_DB, j_mx, cproc)
        IF (cproc.EQ.par_rank) &
-            CALL set_id(ixyz_DB,j_mx,pos_adj,beg_list)
+            CALL set_id (ixyz_DB, j_mx, pos_set, beg_list)
     END DO
-
+    
     
     IF ( BTEST(debug_level,3) ) &
          PRINT *, 'finish adjacent_wlt_DB'
@@ -1330,14 +1364,13 @@ CONTAINS
     
   END SUBROUTINE zone_wlt_DB
   
-  SUBROUTINE reconstr_check_DB (wlt_fmly, trnsf_type, pos_l, pos_h, proc_l, proc_h) !, TEST)
+  SUBROUTINE reconstr_check_DB (wlt_fmly, trnsf_type, pos_l, pos_h, proc_l, proc_h)
     USE precision
     USE wlt_vars
     USE db_tree_vars        ! pointer
     USE debug_vars
     USE parallel            ! par_size
     IMPLICIT NONE
-!!$    LOGICAL, INTENT(IN), OPTIONAL :: TEST
     INTEGER, INTENT (IN) :: wlt_fmly, trnsf_type, pos_l, pos_h
     INTEGER, INTENT(IN), OPTIONAL :: proc_l, proc_h              ! for processors [proc_l, proc_h]
     DECLARE_NODE_POINTER :: c_pointer, c_pointer1, c_tmp
@@ -1355,11 +1388,10 @@ CONTAINS
     IF ( BTEST(debug_level,3) ) &
          PRINT *, 'starting reconstruction_check_DB'
     
-    IF(pos_h <= pos_adj) THEN
-       list = list_sig
-    ELSE IF(pos_l == pos_gho .AND. pos_h == pos_gho) THEN
+    list = list_sig
+    IF (pos_l == pos_gho .AND. pos_h == pos_gho) THEN
        list = list_gho
-    ELSE IF(pos_l <= pos_adj .AND. pos_h == pos_gho) THEN
+    ELSE IF (pos_l <= pos_adj .AND. pos_h == pos_gho) THEN
        list = list_all
     END IF
     
@@ -1372,19 +1404,6 @@ CONTAINS
     IF (PRESENT(proc_l)) proc_l_ = proc_l
     IF (PRESENT(proc_h)) proc_h_ = proc_h
     
-
-!!$    IF (PRESENT(TEST)) THEN
-!!$       CALL DB_clean_other_proc_nodes
-!!$       PRINT *, 'list=',list, 'pos_h=',pos_h, 'par_rank=',par_rank
-!!$       ixyz1_DB(1)=64; ixyz1_DB(2)=64
-!!$       CALL DB_get_proc_by_coordinates (ixyz1_DB,j_mx, nproc)
-!!$       CALL DB_test_node (ixyz1_DB,j_mx,c_tmp)
-!!$       CALL DB_get_id_by_pointer (c_tmp, id_tmp)
-!!$       PRINT *, c_tmp, id_tmp,ixyz1_DB, nproc
-!!$       CALL count_DB
-!!$       STOP
-!!$    END IF
-
 
     DO j = j_mx,2,-1
        step  = 2**(j_mx-j)
@@ -1402,9 +1421,6 @@ CONTAINS
                       IF(IBITS(id,pos_l,pos_h-pos_l+1) /= 0 ) THEN  
                          CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
 
-
-!!$                         IF (PRESENT(TEST)) PRINT *, ' ixyz_DB=', ixyz_DB,'j=',j
-
                          ! Find previous (i_l) and next (i_h) point in each direction
                          !--------- first goes along the lines
                          DO idim = 1,dim
@@ -1416,15 +1432,8 @@ CONTAINS
                             DO i = i_l(idim),i_h(idim),step2
                                ixyz1_DB(idim) = i
                                ixyz1_DB(:) = (1-prd_DB(:))*ixyz1_DB(:) + prd_DB(:)*MOD(ixyz1_DB(:)+9*nxyz_DB(:),nxyz_DB(:))
-                               CALL set_id(ixyz1_DB,j_mx,pos_h,end_list)
-                               CALL DB_get_proc_by_coordinates (ixyz1_DB,j_mx, nproc)
-!!$                               IF (PRESENT(TEST).AND.par_rank.NE.nproc) THEN
-!!$                                  CALL DB_test_node (ixyz1_DB,j_mx,c_tmp)
-!!$                                  CALL DB_get_id_by_pointer (c_tmp, id_tmp)
-!!$                                  PRINT *, 'set ',id_tmp,ixyz1_DB, 'to',nproc
-!!$                               ELSE
-!!$                                  IF (PRESENT(TEST)) PRINT *, 'set locally',ixyz1_DB
-!!$                               END IF
+                               CALL set_id (ixyz1_DB, j_mx, pos_h, end_list)
+                               CALL DB_get_proc_by_coordinates (ixyz1_DB, j_mx, nproc)
                             END DO
                          END DO
                          !--------- then goes in the volume
@@ -1435,15 +1444,8 @@ CONTAINS
                          DO i = 1,i_p(dim)
                             ixyz1_DB = i_l + INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step2
                             ixyz1_DB(:) = (1-prd_DB(:))*ixyz1_DB(:) + prd_DB(:)*MOD(ixyz1_DB(:)+9*nxyz_DB(:),nxyz_DB(:))
-                            CALL set_id(ixyz1_DB,j_mx,pos_h,end_list)
-                            CALL DB_get_proc_by_coordinates (ixyz1_DB,j_mx, nproc)
-!!$                            IF (PRESENT(TEST).AND.par_rank.NE.nproc) THEN
-!!$                               CALL DB_test_node (ixyz1_DB,j_mx,c_tmp)
-!!$                               CALL DB_get_id_by_pointer (c_tmp, id_tmp)
-!!$                               PRINT *, 'set',id_tmp,ixyz1_DB,'to',nproc
-!!$                            ELSE
-!!$                               IF (PRESENT(TEST)) PRINT *, 'set locally',ixyz1_DB
-!!$                            END IF
+                            CALL set_id (ixyz1_DB, j_mx, pos_h, end_list)
+                            CALL DB_get_proc_by_coordinates (ixyz1_DB, j_mx, nproc)
                          END DO
                       END IF
                       
@@ -3393,20 +3395,20 @@ CONTAINS
   END SUBROUTINE request_known_list
 #endif
 
-
+  
   !---------------------------------------------------------------------------------------------
-  ! make list of the nodes in the boundary zone of the current processor
-  ! and send them (coord+ID) to other processors;
-  ! the other processors will add the nodes with the received ID's
+  ! Send nodes of level>='j_mn_start' of list='list' of the boundary zone
+  ! of the current processor to other processors.
+  ! The other processors will add the nodes with ID<-->'pos_set' via DB_add_...
   !
   ! (this subroutine is empty for sequential code)
-  SUBROUTINE make_list_and_inform (j_mn_start, list, pos)
+  SUBROUTINE make_list_and_inform (j_mn_start, list, pos_set)
     USE parallel                          ! procbuffer(1:par_size)
     USE wlt_vars                          ! j_mx
     USE db_tree_vars                   ! pointer
     INTEGER, INTENT(IN) :: j_mn_start, &  ! count nodes starting with that level
          list,                         &  ! use nodes from that list
-         pos                              ! ID of newly added nodes
+         pos_set                          ! ID of newly added nodes (via DB_add_...)
 #ifdef MULTIPROC
     DECLARE_NODE_POINTER :: c_pointer, c_pointer1
     INTEGER :: proc, j, wlt_type, face_type, ii, &
@@ -3481,7 +3483,7 @@ CONTAINS
     DO i = 1, num_recv
        ixyz(1:dim) = INT(MOD(nodebuffer_recv(i)-1,i_p(1:dim))/i_p(0:dim-1))
 !!$       PRINT *, 'make_list_and_inform: at', par_rank, ixyz(1:dim)
-       CALL set_id( ixyz, j_mx, pos, beg_list )
+       CALL set_id( ixyz, j_mx, pos_set, beg_list )
     END DO
     ! clean the buffers
     IF (num_recv.NE.0) DEALLOCATE( nodebuffer_recv )
@@ -3489,9 +3491,16 @@ CONTAINS
     
 #endif    
   END SUBROUTINE make_list_and_inform
-
+  
+  
   !---------------------------------------------------------------------------------------------
-  ! make list of the nodes and request given variables from other processors
+  ! Request nodes of the boundary zone of the current processor
+  ! up to level='maxlev' of the list='list' from the other processors.
+  !
+  ! IDMODE-not present:  request given variables, var(var_size), from other processors
+  ! IDMODE-    present:  request IDs. Nodes will get _exact_ IDs
+  !                      via DB_set_id_by_pointer, _NOT_ like in DB_add... or set_id
+  !
   ! (this subroutine is empty for sequential code)
   SUBROUTINE make_list_and_request( var, var_size, list, maxlev, IDMODE, ACT )
     USE parallel                       ! procbuffer(1:par_size)
