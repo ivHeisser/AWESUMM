@@ -7,8 +7,8 @@
 #BSUB -W 900
 #BSUB -q largeq
 # #BSUB -R os64
-#BSUB -o /usr/projects/cgturb/reckin/logs/LANL_coy_real9_1.log
-#BSUB -e /usr/projects/cgturb/reckin/logs/LANL_coy_real9_1.err
+#BSUB -o /usr/projects/cgturb/reckin/logs/LANL_coy_real15_1.log
+#BSUB -e /usr/projects/cgturb/reckin/logs/LANL_coy_real15_1.err
 
 # devq 2 2 8 720
 # largeq 2 2 512 900
