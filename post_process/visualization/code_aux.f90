@@ -362,11 +362,12 @@ CONTAINS
     IF (PRESERVE_DECOMPOSITION.AND.i_domain.GT.0) THEN
        ! j_tree_root set to j_mn for visualization tree and may differ from that in .res
        ! therefore it has to be computed here; mxyz and prd_old are the same
-       i = 0
-       DO WHILE (PRODUCT( mxyz*2**i + 1 - prd_old ).LT.SIZE(IC_par_proc_tree))
+       i = 1
+       DO WHILE (PRODUCT( mxyz(1:dim)*2**(i-1) + 1 - prd_old(1:dim) ) .LT. SIZE(IC_par_proc_tree))
           i = i + 1
        END DO
-       num_trees = mxyz*2**i + 1 - prd_old
+       ! j_tree_root <--> i
+       num_trees(1:dim) = mxyz(1:dim)*2**(i-1) + 1 - prd_old(1:dim)
        i_pj_tree(0) = 1
        DO i=1,dim
           i_pj_tree(i) = i_pj_tree(i-1)*num_trees(i)
@@ -376,7 +377,7 @@ CONTAINS
           PRINT *, 'WARNING: Unable to preseve the original domain partritioning on a single'
           PRINT *, '         processor. Try running in parallel if partitioning is required.'
           PRINT *, 'num_trees = ', num_trees
-          PRINT *, 'IC_par_proc_tree = ', IC_par_proc_tree
+          PRINT *, 'SIZE(IC_par_proc_tree) = ', SIZE(IC_par_proc_tree)
        END IF
     END IF
     
