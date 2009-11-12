@@ -550,9 +550,6 @@ CONTAINS
         CALL hydroP(pudu(:,1,bigi),nlocal,bigi)
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Setting up individual pressure^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-       PRINT *, 'AFTER hydroP MINMAX for var' 
-       PRINT *, '  ', MINVAL(pudu(:,1,bigi)), MAXVAL(pudu(:,1,bigi))
-
      !___________________________u and Du pert___________________________
         IF (AmpisInt) THEN
            Amp=Amp_in
@@ -589,10 +586,6 @@ CONTAINS
            pudu(:,2:3,bigi) = pudu(:,2:3,bigi)*Amp*nold
         END IF
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^u and Du pert^^^^^^^^^^^^^^^^^^^^^^^^^^^
-       PRINT *, 'AFTER hydroP MINMAX for var' 
-       PRINT *, '  ', MINVAL(pudu(:,2,bigi)), MAXVAL(pudu(:,2,bigi))
-       PRINT *, '  ', MINVAL(pudu(:,3,bigi)), MAXVAL(pudu(:,3,bigi))
-
      END DO
 
      !___________________________Setting up flat X and Y___________________________
@@ -616,11 +609,6 @@ CONTAINS
            globalY(:) = u(:,nspc(1))
         END IF
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Setting up X and Y^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-    DO i=1,n_var
-       PRINT *, 'AFTER XY MINMAX for var', i
-       PRINT *, '  ', MINVAL(u(:,i)), MAXVAL(u(:,i))
-    END DO
 
      !___________________________Getting full p and rho solutions___________________________
         CALL smoothpert (pudu(:,1,1),pudu(:,1,2),u(:,nprs),u(:,neng),nlocal,methdiff,IDdiff)  !p       
@@ -679,11 +667,6 @@ CONTAINS
         END IF
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Getting full p and rho solutions^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-    DO i=1,n_var
-       PRINT *, 'AFTER Prho MINMAX for var', i
-       PRINT *, '  ', MINVAL(u(:,i)), MAXVAL(u(:,i))
-    END DO
-
      !___________________________Getting full velocity solutions___________________________
         IF (upert) THEN
          DO bigi=2,dim
@@ -729,11 +712,6 @@ CONTAINS
      END IF
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Setting up perturbed X and Y^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-    DO i=1,n_var
-       PRINT *, 'B4 FINAL MINMAX for var', i
-       PRINT *, '  ', MINVAL(u(:,i)), MAXVAL(u(:,i))
-    END DO
-
      !___________________________Finalizing all variables___________________________
      DO i=1,nlocal
         mycp=(1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1))))*cp_in(Nspec) 
@@ -763,10 +741,6 @@ CONTAINS
        END DO
     END IF
 
-    DO i=1,n_var
-       PRINT *, 'INIT MINMAX for var', i
-       PRINT *, '  ', MINVAL(u(:,i)), MAXVAL(u(:,i))
-    END DO
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Finalilzing all variables^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
      !___________________________Calculating and saving mean state___________________________
@@ -1117,9 +1091,6 @@ CONTAINS
               curspec=speci
               CALL my_hydropress(hydP,nlocal) ! pressure
 
-       PRINT *, 'IN hydroP MINMAX for var' 
-       PRINT *, '  ', MINVAL(hydP(:)), MAXVAL(hydP(:))
-
               minzdiff=xyzlimits(2,1)-xyzlimits(1,1)
               minzloc=1
               DO i=1,nlocal
@@ -1148,10 +1119,6 @@ CONTAINS
               CALL parallel_global_sum (REALMINVAL=Ptop)
            END IF
         END IF
-
-       PRINT *, 'END hydroP MINMAX for var' 
-       PRINT *, '  ', MINVAL(hydP(:)), MAXVAL(hydP(:))
-
   END SUBROUTINE hydroP
 
   SUBROUTINE meanP (hydP,nlocal,ne_local)
