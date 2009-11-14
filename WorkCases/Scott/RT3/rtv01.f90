@@ -23,7 +23,7 @@ MODULE user_case
   ! case specific variables
   !
 
-  REAL (pr) :: peakchange, Amp_in, Dfac, alphcoef, mytol, maxMa, lammag
+  REAL (pr) :: peakchange, Amp_in, Dfac, alphcoef, mytol, maxMa, lammag, layertop, layerbot
   REAL (pr) :: Tconst, Pint, Ptop, newtontol, Amp, nold, gammR, Y_Xhalf
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: pureX, pureY, pureR, pureg, puregamma, YR
   REAL (pr) :: e0top, e0bot, rho0top, drho0top, rho0bot, drho0bot, rhoetopBC, rhoebotBC, rhoetop, rhoebot 
@@ -379,17 +379,21 @@ CONTAINS
     REAL (pr) :: pudu(nlocal,3,Nspec)
     REAL (pr) :: mycp, myR, mygamm, zdiff, mygr, tempuse, pshift, minzdiff
     REAL (pr) :: ntem, iterdiff, initdiff, mydel, curtau, fofn, deln, delnold, delfofn
-    REAL (pr) :: tempdel
+    REAL (pr) :: tempdel, Xtopg, Xbotg
     REAL (pr) :: diffdt, difft, curt, actdellen
     REAL (pr), DIMENSION (Nspec) :: myF, myG, myA
     REAL (pr), DIMENSION (2,Nspec) :: lamda
     REAL (pr), DIMENSION (dim) :: delxyz
     REAL (pr), DIMENSION (Nspec-1,nlocal,dim) :: du
     REAL (pr), DIMENSION (Nspec-1,nlocal,dim) :: d2u
+    REAL (pr), DIMENSION(nlocal) :: Xvals, zdiffs, zdiffsm
     INTEGER :: myiter, bigi
     INTEGER :: Nt, tstp, minzloc, j_del
     INTEGER, PARAMETER :: methdiff=1, IDdiff=01, meth=1
     REAL (pr) :: topbnd, botbnd, buffsize    
+    REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+
+          CALL get_all_local_h (h_arr)
 
      !___________________________USE THIS FOR LABELING___________________________
 
@@ -1035,6 +1039,44 @@ CONTAINS
 
   IF (par_rank.EQ.0) WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
   maxMa=0.0_pr
+
+          Xtopg = (1.0_pr-layerthresh)*(1.0_pr-peakchange)+layerthresh*peakchange
+          Xbotg = layerthresh*(1.0_pr-peakchange)+(1.0_pr-layerthresh)*peakchange
+
+          Xvals(:) = ( u(:,nden) - SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2) ) / MW_in(Nspec)
+          DO i=1,Nspec-1
+             Xvals(:) = Xvals(:) + u(:,nspc(i))/MW_in(i)
+          END DO
+          Xvals(:) = u(:,nspc(1))/MW_in(1)/Xvals(:)
+          CALL c_diff_fast(Xvals(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 11, 1, 1, 1) 
+
+          zdiffs(:) = x(:,1) + (Xtopg - Xvals(:))/du(1,:,1)
+          !zdiffs(:) =   ( -du(1,:,1) + SQRT( du(1,:,1)**2 + 2.0_pr*(Xtopg - Xvals(:))*d2u(1,:,1) )  ) / d2u(1,:,1)
+          !zdiffsm(:) =  ( -du(1,:,1) - SQRT( du(1,:,1)**2 + 2.0_pr*(Xtopg - Xvals(:))*d2u(1,:,1) )  ) / d2u(1,:,1)
+          DO i=1,nlocal
+          !   IF (ABS(zdiffsm(i)) < ABS(zdiffs(i))) THEN
+          !      zdiffs(i) = zdiffsm(i)+x(i,1)
+          !   ELSE
+          !      zdiffs(i) = zdiffs(i)+x(i,1)
+          !   END IF
+             IF (ABS(zdiffs(i)-x(i,1))>h_arr(1,i)) zdiffs(i) = -Lxyz(1)
+          END DO
+          layertop = MAXVAL(zdiffs(:))
+          CALL parallel_global_sum (REALMAXVAL=layertop)
+
+          zdiffs(:) = x(:,1) + (Xbotg - Xvals(:))/du(1,:,1)
+          !zdiffs(:) =   ( -du(1,:,1) + SQRT( du(1,:,1)**2 + 2.0_pr*(Xbotg - Xvals(:))*d2u(1,:,1) )  ) / d2u(1,:,1)
+          !zdiffsm(:) =  ( -du(1,:,1) - SQRT( du(1,:,1)**2 + 2.0_pr*(Xbotg - Xvals(:))*d2u(1,:,1) )  ) / d2u(1,:,1)
+          DO i=1,nwlt
+          !   IF (ABS(zdiffsm(i)) < ABS(zdiffs(i))) THEN
+          !      zdiffs(i) = zdiffsm(i)+x(i,1)
+          !   ELSE
+          !      zdiffs(i) = zdiffs(i)+x(i,1)
+          !   END IF
+             IF (ABS(zdiffs(i)-x(i,1))>h_arr(1,i)) zdiffs(i) = Lxyz(1)
+          END DO
+          layerbot = MINVAL(zdiffs(:))
+          CALL parallel_global_sum (REALMINVAL=layerbot)
 
   END SUBROUTINE user_initial_conditions
 
@@ -8731,7 +8773,7 @@ CONTAINS
     INTEGER , INTENT (IN) :: j_mn 
     INTEGER , INTENT (IN) :: startup_flag
     INTEGER :: i, minzloc, mynwlt_global
-    REAL (pr) :: minzdiff, zdiff, Xval, layertop, layerbot, layerwidth
+    REAL (pr) :: minzdiff, zdiff, Xval, layerwidth
 
           minzdiff=-Lxyz(1)
           DO i=1,nwlt
@@ -8787,8 +8829,8 @@ CONTAINS
     INTEGER , INTENT (IN) :: j_mn 
     INTEGER , INTENT (IN) :: startup_flag
     INTEGER :: i, minzloc, mynwlt_global
-    REAL (pr) :: minzdiff, zdiff, Xval, layertop, layerbot, layerwidth, Xtopg, Xbotg
-    REAL (pr), DIMENSION(nwlt) :: Xvals, zdiffs
+    REAL (pr) :: minzdiff, zdiff, Xval, layerwidth, Xtopg, Xbotg
+    REAL (pr), DIMENSION(nwlt) :: Xvals, zdiffs, zdiffsm
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr), DIMENSION(1,nwlt,dim) :: du, d2u    
     INTEGER, PARAMETER :: meth=1
@@ -8825,18 +8867,32 @@ CONTAINS
              Xvals(:) = Xvals(:) + u(:,nspc(i))/MW_in(i)
           END DO
           Xvals(:) = u(:,nspc(1))/MW_in(1)/Xvals(:)
-          CALL c_diff_fast(Xvals(:), du(1,:,:), d2u(1,:,:), j_lev, nwlt, meth, 10, 1, 1, 1) 
+          CALL c_diff_fast(Xvals(:), du(1,:,:), d2u(1,:,:), j_lev, nwlt, meth, 11, 1, 1, 1) 
 
           zdiffs(:) = x(:,1) + (Xtopg - Xvals(:))/du(1,:,1)
+          !zdiffs(:) =   ( -du(1,:,1) + SQRT( du(1,:,1)**2 + 2.0_pr*(Xtopg - Xvals(:))*d2u(1,:,1) )  ) / d2u(1,:,1)
+          !zdiffsm(:) =  ( -du(1,:,1) - SQRT( du(1,:,1)**2 + 2.0_pr*(Xtopg - Xvals(:))*d2u(1,:,1) )  ) / d2u(1,:,1)
           DO i=1,nwlt
-             IF (ABS(zdiffs(i)-x(i,1))>h_arr(1,i)) zdiffs(i) = -Lxyz(1)
+          !   IF (ABS(zdiffsm(i)) < ABS(zdiffs(i))) THEN
+          !      zdiffs(i) = zdiffsm(i)+x(i,1)
+          !   ELSE
+          !      zdiffs(i) = zdiffs(i)+x(i,1)
+          !   END IF
+             IF (MAX(ABS(zdiffs(i)-x(i,1)), ABS(zdiffs(i)-layertop) )>h_arr(1,i)) zdiffs(i) = -Lxyz(1)
           END DO
           layertop = MAXVAL(zdiffs(:))
           CALL parallel_global_sum (REALMAXVAL=layertop)
 
           zdiffs(:) = x(:,1) + (Xbotg - Xvals(:))/du(1,:,1)
+          !zdiffs(:) =   ( -du(1,:,1) + SQRT( du(1,:,1)**2 + 2.0_pr*(Xbotg - Xvals(:))*d2u(1,:,1) )  ) / d2u(1,:,1)
+          !zdiffsm(:) =  ( -du(1,:,1) - SQRT( du(1,:,1)**2 + 2.0_pr*(Xbotg - Xvals(:))*d2u(1,:,1) )  ) / d2u(1,:,1)
           DO i=1,nwlt
-             IF (ABS(zdiffs(i)-x(i,1))>h_arr(1,i)) zdiffs(i) = Lxyz(1)
+          !   IF (ABS(zdiffsm(i)) < ABS(zdiffs(i))) THEN
+          !      zdiffs(i) = zdiffsm(i)+x(i,1)
+          !   ELSE
+          !      zdiffs(i) = zdiffs(i)+x(i,1)
+          !   END IF
+             IF (MAX(ABS(zdiffs(i)-x(i,1)), ABS(zdiffs(i)-layerbot) )>h_arr(1,i)) zdiffs(i) = Lxyz(1)
           END DO
           layerbot = MINVAL(zdiffs(:))
           CALL parallel_global_sum (REALMINVAL=layerbot)
@@ -9527,7 +9583,7 @@ CONTAINS
     use_default = .FALSE. 
 
     IF( .NOT. use_default ) THEN
-       IF (par_rank.EQ.0) PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
+       !IF (par_rank.EQ.0) PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
        !
        ! ALLOCATE scl_old if it was not done previously in user_scales
        !
@@ -9589,11 +9645,11 @@ CONTAINS
                 stop
              END IF
              
-             IF (par_rank.EQ.0) THEN
-                WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
-                WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                     ie, scl(ie), scaleCoeff(ie)
-             END IF
+        !     IF (par_rank.EQ.0) THEN
+        !        WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
+        !        WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+        !             ie, scl(ie), scaleCoeff(ie)
+        !     END IF
           END IF
        END DO
        !
@@ -9622,12 +9678,12 @@ CONTAINS
              ! temporally filter scl
              IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
              scl = scaleCoeff * scl
-             IF (par_rank.EQ.0) THEN
-                WRITE (6,'("Scaling on vector(1:dim) magnitude")')
-                WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                     ie, scl(ie), scaleCoeff(ie)
-                WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
-             END IF
+       !      IF (par_rank.EQ.0) THEN
+       !         WRITE (6,'("Scaling on vector(1:dim) magnitude")')
+       !         WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+       !              ie, scl(ie), scaleCoeff(ie)
+       !         WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+       !      END IF
           END IF
        END DO
        
@@ -9826,12 +9882,14 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
 
   DO i = 1, nwlt
      ! IF u cons:  maxMa = MIN(MAX( SQRT(SUM( ulocal(i,nvel(1):nvel(dim))**2))/c(i) , maxMa),1.0_pr)
-     maxMa = MIN(MAX( SQRT(SUM( (ulocal(i,nvel(1):nvel(dim))/ulocal(i,nden))**2))/c(i) , maxMa),1.0_pr)
+     ! maxMa = MIN(MAX( SQRT(SUM( (ulocal(i,nvel(1):nvel(dim))/ulocal(i,nden))**2))/c(i) , maxMa),1.0_pr)
+     maxMa = MAX( SQRT(SUM( (ulocal(i,nvel(1):nvel(dim))/ulocal(i,nden))**2))/c(i) , maxMa)
   END DO
   CALL parallel_global_sum(REALMAXVAL=maxMa)
     IF (par_rank.EQ.0) PRINT *, 'max Ma = ', maxMa
     IF (par_rank.EQ.0) PRINT *, 'CFL = ', cfl_out
 
+     maxMa = MIN(maxMa,1.0_pr)
 END SUBROUTINE user_cal_cfl
 
 SUBROUTINE user_cal_cfl_cons (use_default, ulocal, cfl_out)
