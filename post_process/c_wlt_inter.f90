@@ -115,7 +115,10 @@ PROGRAM wavelet_interpolation
 
 
   ! set global parameters to be used directly in read_solution
+  !!!!!!!!!
+	!!!!!!!!!!IC_restart = .FALSE.
   IC_restart = .FALSE.
+	!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
   !
   !-- Loop through each data file 

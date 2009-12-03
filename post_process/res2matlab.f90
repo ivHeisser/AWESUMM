@@ -96,7 +96,9 @@ PROGRAM res2matlab
   
 
   ! set global parameters to be used directly in read_solution
+  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!  IC_restart = .FALSE.
   IC_restart = .FALSE.
+	!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
   !force just one station for now
   end_station_num =  begin_station_num

@@ -531,6 +531,7 @@ CONTAINS
     !   3 - 3rd order in each direction
     !
     USE wlt_trns_vars    ! indx_DB
+    USE parallel
     INTEGER, INTENT (IN) :: nwlt, &                         !   nwlt, size of U and dU
          n_var, &                                           !   n_var, size of U and dU
          x_size                                             ! number of point to interpolate into

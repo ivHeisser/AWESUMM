@@ -399,7 +399,7 @@ CONTAINS
     ! 
     ! Initialize scalars if we are starting from a file, but this is not a restart from a restart file.
     !
-    IF( sgsmodel == sgsmodel_LDM .AND. .NOT. IC_restart .AND. IC_from_file) THEN
+    IF ( sgsmodel == sgsmodel_LDM .AND. IC_restart_mode.EQ.3 ) THEN
        u_in(:,n_var_Ilm) = 0.0_pr
        u_in(:,n_var_Imm) = 0.0_pr
     ELSE IF( ( sgsmodel_DSM <= sgsmodel .AND. sgsmodel <= sgsmodel_LDKMG ) .AND. .NOT. IC_restart .AND. IC_from_file) THEN
@@ -558,6 +558,7 @@ CONTAINS
   SUBROUTINE SGS_stats ( u_in ,j_mn, startup_flag)
     USE util_vars        ! dA
     USE parallel
+    USE io_3D_vars
    !USE fft_module
    !USE spectra_module
     IMPLICIT NONE
@@ -575,7 +576,7 @@ CONTAINS
     
     ! only proc 0 writes the file
     IF (par_rank.EQ.0) THEN
-       filename = 'results/'//TRIM(file_gen)//'case_isoturb.log'
+       filename = TRIM(res_path)//TRIM(file_gen)//'case_isoturb.log'
        PRINT *,' SGS_stats, logging at proc #0 to : ', filename
     END IF
 

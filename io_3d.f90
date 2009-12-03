@@ -635,7 +635,7 @@ CONTAINS
     USE PRECISION   ! (pr)
     USE pde         ! u_variable_names
     USE sizes       ! nwlt
-    USE io_3D_vars  ! IC_restart
+    USE io_3D_vars  ! IC _restart _mode
     USE debug_vars  ! error
     USE parallel
 !!$    USE field              ! u ---DEBUG
@@ -685,7 +685,9 @@ CONTAINS
     IF (do_exact) THEN
        IF (ALLOCATED(u_variable_names)) DEALLOCATE (u_variable_names)  ! no assumptions
        read_all_vars = .TRUE.                                          ! reset flags
-       IC_restart = .FALSE.                                            ! ...
+       !! why do we do this !!!!!!!!!!!!!!!
+       !!  IC_restart = .FALSE.                                            ! ...
+       !! why do we do this !!!!!!!!!!!!!!!
     ELSE
        ! Check arguments make sense
        IF ( do_read_all_vars .AND. IC_restart ) &
@@ -851,6 +853,7 @@ CONTAINS
          n_var_rst_file, n_integrated_tmp,  &
          j, j_df, wlt_type, face_type, card_n_var_save,   &
          save_vort, idim, ie, ie2, u_slot, num_found, i, ii, &
+         iwrite_read, &
          nwlt_tmp, len_tmp, len_old                               ! current .res file nwlt
     !                                                             ! current u -> u_ex
     !                                                             ! current indx_DB -> indx_DB_tmp
@@ -1084,8 +1087,21 @@ CONTAINS
     CALL RES_READ( it_2, nwlt_tmp, 1_4 )             ! number of wavelets in that particular file
     nwlt = nwlt + nwlt_tmp
 
+    
     CALL RES_READ( it_2, it, 1_4 )
-    CALL RES_READ( it_2, iwrite, 1_4 )
+    
+    
+    CALL RES_READ( it_2, iwrite_read, 1_4 )
+    SELECT CASE (IC_restart_mode)
+    CASE (0)                          ! new run
+       iwrite = 0
+    CASE (1)                          ! hard restart
+       iwrite = iwrite_read + 1
+    CASE (2:3)                        ! soft restart and restart from IC
+       iwrite = IC_restart_station
+    END SELECT
+    
+    
     CALL RES_READ( it_2, n_var_rst_file, 1_4 )
     CALL RES_READ( it_2, n_integrated_tmp, 1_4 )
     CALL RES_READ( it_2, n_time_levels, 1_4 )
@@ -1126,7 +1142,7 @@ CONTAINS
        PRINT *,'nwlt =',nwlt_tmp, nwlt
        IF (verb.GE.2) THEN
           PRINT *,'it',it
-          PRINT *,'iwrite',iwrite
+          PRINT *,'iwrite (in .res file) = ', iwrite_read, ', iwrite = ', iwrite
           PRINT *,'n_var_rst_file',n_var_rst_file
           PRINT *,'n_integrated_tmp',n_integrated_tmp
           PRINT *,'n_time_levels',n_time_levels
@@ -1693,7 +1709,7 @@ CONTAINS
     !INTEGER   , INTENT (INOUT) :: IC_file_fmt
     INTEGER   , INTENT (INOUT), DIMENSION(-1:1) :: ij_adj, adj_type
     LOGICAL, INTENT(IN), OPTIONAL :: VERB
-    LOGICAL :: verb_
+    LOGICAL :: verb_, allow_dir_creation
     INTEGER :: alloc_stat
     
 100 FORMAT (D16.7,T26, A) !format to echo real data
@@ -1716,20 +1732,57 @@ CONTAINS
     ! (set output on processor 0 only if verb_>0)
     call start_reader ( TRIM(file_name), VERB=verb_ )
     
-    call input_string ('file_gen',file_gen,'stop', &
-         '  base file name')
+    
+    call input_string ('file_gen',file_gen,'stop', '  base file name')
+    
+    
+    ! set the directory to write results into,
+    ! remove spaces around and add '/'
+    res_path = 'results/'
+    call input_string ('results_dir',res_path,'default')
+    res_path = TRIM(ADJUSTL(res_path))
+    IF (res_path(LEN_TRIM(res_path):LEN_TRIM(res_path)) .NE. '/') res_path = TRIM(ADJUSTL(res_path))//'/'
+    
+    ! create the directory to write results into
+    ! (system dependent, use with caution)
+    !  we may need to use preprocessor here if Fortran's SYSTEM is not supported
+    allow_dir_creation = .FALSE.
+    call input_logical ('results_dir_create',allow_dir_creation,'default')
+    IF (allow_dir_creation) CALL SYSTEM('mkdir -p '//TRIM(res_path))
+    
     
     call input_integer ('dimension',dim,'stop', &
          '  dim (2,3), # of dimensions')
     
-    
+
+   !--------------------------- WARNING ------------------- 
+   ! for transition to IC_restart_mode
+    IC_restart_mode = -1 !not activated value
+    call input_integer ('IC_restart_mode',IC_restart_mode,'default', & !'stop', &
+         '  0-new run; 1-hard restart; 2-soft restart; 3-restart from IC')
+
     IC_restart = .FALSE.
-    call input_logical ('IC_restart',IC_restart,'default', &
-         '  T or F, restart a previous run. (multually exclusive with IC_from_file)')
-    
     IC_from_file = .FALSE.
-    call input_logical ('IC_from_file',IC_from_file,'default', &
-         '  T read from IC file, F use built in IC, IC_restart determines if we will restart from it.')
+    IF (IC_restart_mode.EQ.-1) THEN ! IC_restart_mode is not used in .inp file
+       call input_logical ('IC_restart',IC_restart,'default', &
+            '  T or F, restart a previous run. (multually exclusive with IC_from_file)')
+       call input_logical ('IC_from_file',IC_from_file,'default', &
+            '  T read from IC file, F use built in IC, IC_restart determines if we will restart from it.')
+    ELSE
+       IF (par_rank.EQ.0) THEN
+          PRINT *, ' '
+          PRINT *, 'Thank you for using IC_restart_mode instead of IC_restart/IC_restart_from_file'
+          PRINT *, ' '
+       END IF
+       SELECT CASE (IC_restart_mode)
+       CASE (1:2)                          ! hard/soft restart
+          IC_restart = .TRUE.
+       CASE (3)                            ! restart from IC
+          IC_from_file = .TRUE.
+       END SELECT
+    END IF
+
+   !--------------------------- WARNING -------------------    
     
     IC_file_fmt = 0
     IC_adapt_grid = .TRUE.
@@ -2323,24 +2376,24 @@ CONTAINS
        grid(3)=0
     END IF
 
-
+    
     !******** INFO FOR SAVING FILES ***********
-    IF ( LEN('results/'//TRIM(file_gen)) + LEN(it_string) + LEN(par_rank_str) .GT. LEN(file_wlt) ) THEN
+    IF ( LEN(TRIM(res_path)//TRIM(file_gen)) + LEN(it_string) + LEN(par_rank_str) .GT. LEN(file_wlt) ) THEN
        CALL error ( &
-            '   Filename '//'results/'//TRIM(file_gen)//' ... might be too long', &
+            '   Filename '//TRIM(res_path)//TRIM(file_gen)//' ... might be too long', &
             '   Try decreasing the length of file_gen in your input (.inp) file', &
             '   or increase parameter FLEN of io_3d_vars module and recompile.')
     ELSE
-       file_wlt  = 'results/'//TRIM(file_gen)
+       file_wlt  = TRIM(res_path)//TRIM(file_gen)
     END IF
 
 
     IF (LEN_TRIM(par_rank_str).GT.2) THEN
-       file_name_user_stats = 'results/'//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_user_stats'
-       file_name_log = 'results/'//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_log'
+       file_name_user_stats = TRIM(res_path)//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_user_stats'
+       file_name_log = TRIM(res_path)//TRIM(file_gen)//TRIM(par_rank_str(2:LEN_TRIM(par_rank_str)))//'_log'
     ELSE
-       file_name_user_stats = 'results/'//TRIM(file_gen)//'_user_stats'
-       file_name_log = 'results/'//TRIM(file_gen)//'_log'
+       file_name_user_stats = TRIM(res_path)//TRIM(file_gen)//'_user_stats'
+       file_name_log = TRIM(res_path)//TRIM(file_gen)//'_log'
     END IF
 
 
@@ -2351,8 +2404,6 @@ CONTAINS
     !check inputs
     CALL check_inputs(scl_fltwt, eps_run,j_mn, j_mx, VERB=verb_ )
     
-    ! initially set iwrite to 0, will be reset is needed below
-    iwrite = 0
 
   END SUBROUTINE read_input_finalize
   !--************************************************************************
@@ -3438,4 +3489,5 @@ CONTAINS
     
   END SUBROUTINE read_solution_free
   
+
 END MODULE io_3D

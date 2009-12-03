@@ -365,7 +365,7 @@ CONTAINS
 !!$    REAL (pr) :: total_resolved_diss_loc
 !!$	LOGICAL , SAVE :: start = .TRUE.
 !!$
-!!$    filename = 'results/'//TRIM(file_gen)//'resolved.stats'
+!!$    filename = TRIM(res_path)//TRIM(file_gen)//'resolved.stats'
 !!$    PRINT *,' resolved_stats, logging to :', filename
 !!$
 !!$    IF( ALLOCATED(dA) ) THEN
