@@ -30,8 +30,8 @@ time_integration_method = 2 	# 0- meth2, 1 -krylov, 2 - Crank Nicolson
 t_begin	   = 0.00e+00    	# tbeg
 t_end      = 5.00e+01     	# tend
 t_adapt    = 1.00e+04       	# when t > t_adapt use an adaptive time step if possible
-dt         = 1.00e-03	        # dt
-dtwrite    = 1.00e-03 		# dtwrite
+dt         = 1.00e-04	        # dt
+dtwrite    = 1.00e-04 		# dtwrite
 
 dtmax = 1.0000000e-01   #  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
@@ -104,7 +104,7 @@ BiCGSTABflag = F              	#  BiCGSTABflag
 Jacoby_correction = T           # Jacoby_correction
 multigrid_correction = T        # multigrid_correction
 GMRES_correction  = F           # GMRES_correction 
-kry_p = 0			#  kry_p
+kry_p = 5			#  kry_p
 kry_perturb = 3			#  kry_perturb
 kry_p_coarse = 100           	#  kry_p_coarse
 len_bicgstab = 6             	#  len_bicgstab
@@ -127,122 +127,18 @@ dtforce = 0.0           	#  dtforce ! time interval for calculating the lift for
 Pressure_force = 0,0,0		#  Pressure forcing term in x-dr
 
 Cf = 6.0                        #  Linear forcing coefficient
-#***************************************************************************************
-#  USER CASE INPUTS
-#***************************************************************************************
 
-SGS_model = 0             	#  SGS model: 0=none, 1- fixed parameter Smagorinski, 2- dynamic smagorinski model
-                                #             3 - global dynamic Smagorinsky (GDM), 4 - Lagrangian dynamic model (LDM)
-                                #             5 - dynamic structure model (DSM), 
-                                #             6 - localized kinetic energy based model (LKM)
-                                #             7 - localized dynamic kinetic energy based model (LKM)
-SGS_mdl_form = 2                #  some SGS models have different forms (currently only sgsmodel=4-7)
-SGS_TimeIntegrationType = 1     #  0 - explicit 1st order, 1 - semi-implicit 1st order, 2 - semi-implicit 2nd order
-
-#***************************************************************************************
-#  FILTER TYPES INPUTS
-#***************************************************************************************
-                                #  filter types: 0 - none, 1 - >eps, 2 - >2eps, 
-				#                3 - level <= j_lev-1, 4 - level <= j_lev-2
-				#                5 - 2eps + adjacent zone, 
-                                #                6 - local low-pass filter (lowpass_filt_type, lowpassfilt_support, tensorial_filt)
-				#                7 - u > eps_explicit filter  
-				#                8 - u > eps_explicit filter + adjecent zone 
-				#                9 - u > 2eps_explicit filter  
-				#               10 - u > 2eps_explicit filter + adjecent zone 
-mdl_filt_type_grid = 0          # dyn mdl grid filter, 0 - 6 
-mdl_filt_type_test = 6        	# dyn mdl test filter, 0 - 6
-lowpass_filt_type = 0        # 0 - volume averged, 1 - trapezoidal
-lowpass_filt_type_GRID = 0   # 0 - volume averged, 1 - trapezoidal
-lowpass_filt_type_TEST = 0   # 0 - volume averged, 1 - trapezoidal
-lowpassfilt_support = 2 #  support for lowpass filter used for other prposes, such as in Lagrangian pathtube averging 
-lowpassfilt_support_GRID = 0 #  support for lowpass filter if  mdl_filt_type_grid = 6 
-lowpassfilt_support_TEST = 0 #  support for lowpass filter if  mdl_filt_type_test = 6 
-
-tensorial_filt = F      # if .TRUE. uses tensorial filter for comparison with lines
-
-Mcoeff =  2.0          	# Mcoeff in GDM:  Mij = Mcoeff * |S>2eps| Sij>2eps - (|S|Sij )>2eps 
-	          	# Mcoeff in LDKM: \hat{\Delta} = Mcoeff * \Delta
-deltaMij = T            # deltaMij, Mij definition including delta^2 (GSM, LDM) or delta (LKM, LDKM)
-#***************************************************************************************
-
-Lijtraceless = T	# Lijtraceless ! make Lij traceless in dyn sgs model
-Mijtraceless = T	# Mijtraceless ! make Mij traceless in dyn sgs model
-ExplicitFilter = F	# ExplicitFilter ,apply grid filter as an explicit filter each time step
-ExplicitFilterNL = F	# ExplicitFilterNL !apply grid filter as an explicit filter to the non-linear term
-DynSmodGridFilt = F	# DynSmodGridFilt !if true |S| is based on grid filt in nu_t=Cdyn|S|
-DynSmodGridFiltS = F    # DynSmodGridFiltS !if true S is based on grid filt in tauij = -2 nu_t Sij
-DynMdlFiltLijLast = F	#  DynMdlFiltLijLast, if true Lij=(ugrid ugrid - u_test u_test )_test,  else  Lij=(ugrid ugrid)_test - u_test u_test
-
-lowpass_filt_type = 0   # 0 - volume averged, 1 - trapezoidal
-tensorial_filt = F      # if .TRUE. uses tensorial filter for comparison with lines
-
-adaptMagVort = F    # Adapt on the magnitude of vorticity
-adaptNormS   = F    # Adapt on the L2 of Sij
-adaptMagVel  = F    # Adapt on the magnitude of velocity
-
-saveMagVort = T    # Save the magnitude of vorticity
-saveNormS   = F    # Save the L2 of Sij
-
-#-------------- Smagorinsky-based model ------
-
-SGS_model_coef1 =  0.0  #   sgsmodel_coef1 ! first model coefficient for model set by sgsmodel (see above)
-
-clip_nu_nut = T              	# clip_nu_nut ! clip nu+ nu_t if true
-clip_Cs = F              	# clip_Cs ! clip Cs if true
-
-#-------------- LDM --------------------------
-
-LDMtheta = 1.5      # Langrangian model time coefficient
-CI = 5.0            # Langrangian model diffusion scale coefficient
-adaptIlm = F        # Adapt on the Ilm
-adaptImm = F        # Adapt on the Imm
-
-SpaceTimeAvg = F    # SpaceTimeAvg, Lagrangian spatial filter
-
-#-------------- k-based SGS model ------------
-
-adaptK   = F          # Adapt on the Ksgs
-#LijLowPassFilter = T  # explicit test lowpass filter- no longer needed
-C_eps_sgs = 1.0       # Coefficient for ksgs dissipation
-C_nu_art_k = 0.1      # artificial diffusion coefficient for ksgs evolution
-do_const_K = F        # Adjust eps for constant dissipation
-alpha_k = 0.10        # portion of the SGS kinetic energy 
-Ceps_model = 0	      # 0 - fixed coefficient, 1 - dynamic Bardina-like scaling, 2 - dynamic Germano like scaling
-
-#-------------- DSM --------------------------
-
-
-#-------------- Constant dissipation ---------
-
-diagdo_const_diss = F   # Adjust eps for constant dissipation
-Psgs_diss_goal=0.35 # Percent SGS dissipation we want to model
-q_eps=1.0           # Temporal filtering factor for eps change (1=no filtering)
-eps_min=0.4         # Allowable lower range for eps to change
-eps_max=0.8         # Allowable upper range for eps to change
-sgs_gain = 0.0      # rescale used for recalculating tau_ij
-Ilm_gain = 0.0      # rescale used for recalculating Ilm,Ilm forcing...
-
-#----------------- Parameters related to Obstacle 
-obstacle = F              	# imask !TRUE  - there is an obstacle defined
-eta_chi 	 = 1.00e-04					#  eta_chi
-
-#-------------- Parameters related to joint-flat plate settings:
-Nprms     = 3
-R_obst    = 0.5 #  in fractions of half width
-Rxyz_obst = 0.9  #  Rx (Ry=1/R_x) measured in fraction of half width
-Q_obst    = 45
-
-#-------------- Parameters related to user_stats:
-t_av =     2.5E-02   # t_av: time after whihc the averaging starts
-tau_av =   1.0E+00   # tau_av: exponential time average constant
-t_decision = 15.0E+00
-drag_max = 5.0 
 #-------------- Parameters related to sponge layer settings:
 sponge_active = F           # if .TRUE. adds sponge layer to dump velocity fluctuations
 x_sponge      = 26.0, 24.0  # x_sponge: (xmin,xmax) locations of sponge layer to dump velocity fluctuations
 del_sponge    = 0.3, 0.1    # del_sponge: widths of sponge layer at x_sponge(0:1) locations
 eta_sponge    = 0.1         # eta_sponge: characteristic dumping time of sponge layer
+
+
+#----------------- Parameters related to Obstacle 
+obstacle = F              	# imask !TRUE  - there is an obstacle defined
+eta_chi 	 = 1.00e-04					#  eta_chi
+
 
 #-------------- Parameters relted to Ocean Circualtion
 Re   = 1.0e+02       # Reynolds number

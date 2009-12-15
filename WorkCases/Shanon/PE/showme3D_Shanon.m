@@ -15,7 +15,7 @@ function showme3D_Shanon(file,j_min_forgrid, j_max_forgrid, colorforgrid, mrkszf
   colorabaropt = 1;     %if 1, colorbar is on
   j_max_vector = 3;      %j_max for velocity vector plot
 
-typeall=[1, 1, 1, 1, 1, 1];     %type:  1-contourf, 2-surf, 3-line plot
+typeall=[3, 3, 3, 3, 1, 1];     %type:  1-contourf, 2-surf, 3-line plot
  slice=80;           %slice for using line plot above
 %itotal=SUM(ivar1, ivar2, ivar3, ivar4, ivar5, ivar6);
 ivarall=[ivar1, ivar2, ivar3, ivar4, ivar5, ivar6];
