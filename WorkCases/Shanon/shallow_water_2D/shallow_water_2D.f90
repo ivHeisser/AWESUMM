@@ -19,8 +19,7 @@ MODULE user_case
   USE field
   USE input_file_reader
   USE additional_nodes
-  USE hyperbolic_solver
-
+ 
 
   !
   ! case specific variables
@@ -31,11 +30,8 @@ MODULE user_case
   INTEGER :: n_var_Fx   ! start of Fx in u array
   INTEGER :: n_var_pressure   ! start of pressure in u array
   INTEGER :: n_var_mask   ! Brinkman Penalization Mask
-  INTEGER :: n_var_visc   ! For Hyperbolic solver...not sure if needed
   REAL (pr) :: Re, Fr, Af, alpha, beta, x01_pen, x02_pen, delta_pen, delta_penF, eta_pen, porosity_pen, const1_pen, const2_pen
-  REAL (pr), ALLOCATABLE, DIMENSION(:) :: mask_local 
-  LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, esle Euler
-  LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
+   
 
 CONTAINS
 
@@ -74,16 +70,14 @@ CONTAINS
     n_var_exact = 0
 
 
-    IF(hypermodel==1) THEN
-       DO i=1,dim
-          n_var_mom(i) = 1+i;
-       END DO
-    END IF
+ 
 
     n_var_eta  = 1
+    
     n_var_Ux   = 2
     n_var_Uy   = 3
-    n_var_Fx  = 4 !n_var_time_levels + 1 !pressure - dummy variable in this case
+   
+    n_var_Fx  = 2+dim !n_var_time_levels + 1 !pressure - dummy variable in this case
     n_var_pressure = n_var_Fx
     n_var_mask = n_var_pressure +1
 
@@ -94,7 +88,9 @@ CONTAINS
     !  Must be done after setting number of different types of variables
     !  and before setting logical variable mapping arrays
     !
+   
     CALL alloc_variable_mappings
+   
 
     !
     ! Fill in variable names for default variables for integration meth 2
@@ -116,10 +112,8 @@ CONTAINS
        WRITE (u_variable_names(1), u_variable_names_fmt) 'eta  '
        WRITE (u_variable_names(2), u_variable_names_fmt) 'Ux  '
     END IF
-    IF(hypermodel == 1) WRITE (u_variable_names(dim+2), u_variable_names_fmt) 'visc '
     WRITE (u_variable_names(n_var_pressure), u_variable_names_fmt) 'Pressure  '
     WRITE (u_variable_names(n_var_mask), u_variable_names_fmt) 'Mask  '       
-
     !
     ! setup logical variable mapping arrays
     ! This defined which variables are used for adaptation, Which need to be interpololated to the new grid at 
@@ -132,14 +126,16 @@ CONTAINS
     ! setup which components we will base grid adaptation on.
     n_var_adapt = .FALSE. !intialize
     n_var_adapt(1:n_integrated,0)     = .TRUE. !--Initially adapted variables at first time level
+    !n_var_adapt(n_var_Uy,0) = .FALSE.
     
+
     IF(imask_obstacle) THEN
     n_var_adapt(n_var_mask,0) = .TRUE.
     n_var_adapt(n_var_mask,1) = .FALSE.              !
     ENDIF   
 
     n_var_adapt(1:n_integrated,1)     = .TRUE. !--After first time step adapt on 
-    
+    !n_var_adapt(n_var_Uy,1) = .FALSE.
  
     !n_var_adapt(1,0)     = .FALSE.
     !n_var_adapt(1,1)     = .FALSE.
@@ -178,13 +174,6 @@ CONTAINS
     n_var_save(n_var_mask) = .TRUE.
 
 
-   IF( hypermodel /= 0 ) THEN
-      IF(ALLOCATED(n_var_hyper)) DEALLOCATE(n_var_hyper)
-      ALLOCATE(n_var_hyper(1:n_var))
-      n_var_hyper = .FALSE.
-      n_var_hyper(n_var_mask) = .TRUE.
-      n_var_hyper(1:n_integrated) = .TRUE.
-   END IF
 
 
 
@@ -288,7 +277,7 @@ CONTAINS
 
     IF (IC_restart ) THEN !in the case of restart
 	   !if restarts - DO NOTHING
-       u(:,n_var_eta) = 1.0_pr
+       !u(:,n_var_eta) = 1.0_pr
        
     ELSE IF (IC_from_file) THEN  ! Initial conditions read from data file 
        !
@@ -304,7 +293,7 @@ CONTAINS
        u(:,n_var_eta) = 1.0_pr+0.001_pr*exp(-log(2.0_pr)*((x(:,1)-0.5_pr)**2)/0.004_pr)                !1D Gaussian
 !       u(:,n_var_eta) = 1.0_pr+0.001_pr*exp(-((x(:,1)-0.0_pr)**2+(x(:, 2)-0.5_pr)/0.001_pr)                !2D Gaussian
 !       u(:,n_var_eta) = 1.0_pr  !e-10_pr
-       u(:,n_var_Ux:n_var_Uy) = 1.0e-10_pr
+       u(:,n_var_Ux) = 0.0_pr
 !       u(:,n_var_Ux) = 0.001_pr*exp(-log(2.0_pr)*((x(:,1)-0.25_pr)**2)/0.004_pr)                !1D Gaussian
     END IF
   
@@ -333,54 +322,97 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u
 
     INTEGER :: ie, i, ii, shift
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du, d2u !uncomment if Neuman BC are used, need to call 
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
+   ! REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du, d2u !uncomment if Neuman BC are used, need to call 
+   ! INTEGER :: face_type, nloc
+   ! INTEGER, DIMENSION(0:dim) :: i_p_face
+   ! INTEGER, DIMENSION(dim) :: face
+   ! INTEGER, DIMENSION(nwlt) :: iloc
+    !  for 1 d
 
+
+
+    IF (prd(1)==0) THEN
+     DO ie = 2, dim+1
+       shift = nlocal*(ie-1)
+       DO i=1,nlocal
+          IF ( ABS(x(i,1)-xyzlimits(1,1)) .LT. 1.0e-10_pr )  THEN     !Left side
+              !PRINT*, 'HERE 1'
+              !PAUSE
+              Lu(shift+i) = u(shift+i)  !Dirichlet conditions (no slip)
+          ELSEIF (ABS(x(i,1)-xyzlimits(2,1)).LT.1.0e-10_pr)  THEN     !Right side
+              !PRINT*, 'HERE 2'
+              !PAUSE
+              Lu(shift+i) = u(shift+i)  !Dirichlet conditions (no slip)
+          ENDIF
+       ENDDO
+    ENDDO
+    ENDIF
+    
 
     !BC for both 2D and 3D cases
 
     !if Neuman BC are used, need to call 
-    CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
+!!$    CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
+!!$    
+!!$    DO ie = 2, ne_local
+!!$       shift = nlocal*(ie-1)
+!!$       !--Go through all Boundary points that are specified
+!!$       i_p_face(0) = 1
+!!$       DO i=1,dim
+!!$          i_p_face(i) = i_p_face(i-1)*3
+!!$       END DO
+!!$       DO face_type = 0, 3**dim - 1
+!!$          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+!!$          
+!!$          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+!!$             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+!!$PRINT *,'nloc', nloc,'jlev',jlev,'iloc', iloc, 'here1'
+!!$                   PAUSE
+!!$
+!!$             IF(nloc > 0 ) THEN 
+!!$PRINT *, face, 'here2'
+!!$                   PAUSE
+!!$
+!!$                IF( 1>0 ) THEN     ! left & right faces
+!!$                   PRINT *, face, 'here2'
+!!$                   PAUSE
+!!$                   IF(ie == n_var_Ux) THEN !Ux
+!!$                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions (no slip)
+!!$                   END IF
+!!$                END IF
+!!$
+!!$IF( ALL( ABS(face) == (/1,0/) )  ) THEN     ! left & right faces
+!!$                   PRINT *, face
+!!$                   PAUSE
+!!$                   IF(ie == n_var_Ux) THEN !Ux
+!!$                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions (no slip)
+!!$                   ELSE IF(ie == n_var_Uy) THEN !Uy
+!!$                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions (no slip)
+!!$                   END IF
+!!$                ELSE IF( ALL( ABS(face) == (/0,1/) )  ) THEN     ! bottom & top faces
+!!$                   IF(ie == n_var_Ux) THEN !Ux
+!!$                      !Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
+!!$                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+!!$                   ELSE IF(ie == n_var_Uy) THEN !Uy
+!!$                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+!!$                   END IF
+!!$                ELSE IF( ALL( ABS(face) == (/1,1/) )  ) THEN     ! corners
+!!$                   IF(ie == n_var_Ux) THEN !Ux
+!!$                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+!!$                   ELSE IF(ie == n_var_Uy) THEN !Uy
+!!$                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+!!$                   END IF
+!!$                END IF
+!!$
+!!$             END IF
+!!$          END IF
+!!$       END DO
+!!$    END DO
 
-    DO ie = 2, ne_local
-       shift = nlocal*(ie-1)
-       !--Go through all Boundary points that are specified
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                IF( ALL( ABS(face) == (/1,0/) )  ) THEN     ! left & right faces
-                   IF(ie == n_var_Ux) THEN !Ux
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions (no slip)
-                   ELSE IF(ie == n_var_Uy) THEN !Uy
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions (no slip)
-                   END IF
-                ELSE IF( ALL( ABS(face) == (/0,1/) )  ) THEN     ! bottom & top faces
-                   IF(ie == n_var_Ux) THEN !Ux
-                      !Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                   ELSE IF(ie == n_var_Uy) THEN !Uy
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                   END IF
-                ELSE IF( ALL( ABS(face) == (/1,1/) )  ) THEN     ! corners
-                   IF(ie == n_var_Ux) THEN !Ux
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                   ELSE IF(ie == n_var_Uy) THEN !Uy
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                   END IF
-                END IF
-             END IF
-          END IF
-       END DO
-    END DO
+!!$    PRINT*, 'bc'
+!!$    PRINT*, 'eta', MINVAL(u(1:nlocal)), MAXVAL(u(1:nlocal))
+!!$    PRINT*, 'Ux', MINVAL(u(1+nlocal:nlocal+nlocal)), MAXVAL(u(1+nlocal:nlocal+nlocal))
+!!$    PAUSE
 
   END SUBROUTINE user_algebraic_BC
 
@@ -397,47 +429,70 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
     
-    !BC for both 2D and 3D cases
-
-    !if Neuman BC are used, need to call 
-    CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 10)
-
-    DO ie = 2, ne_local
+    IF (prd(1)==0) THEN
+    DO ie = 2, dim+1
        shift = nlocal*(ie-1)
-       !--Go through all Boundary points that are specified
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                IF( ALL( ABS(face) == (/1,0/) )  ) THEN     ! left & right faces
-                   IF(ie == n_var_Ux) THEN !Ux
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
-                   ELSE IF(ie == n_var_Uy) THEN !Uy
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !Dirichlet conditions
-                   END IF
-                ELSE IF( ALL( ABS(face) == (/0,1/) )  ) THEN     ! bottom & top faces
-                   IF(ie == n_var_Ux) THEN !Ux
-                      !Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
-                   ELSE IF(ie == n_var_Uy) THEN !Uy
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
-                   END IF
-                ELSE IF( ALL( ABS(face) == (/1,1/) )  ) THEN     ! conners
-                   IF(ie == n_var_Ux) THEN !Ux
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
-                   ELSE IF(ie == n_var_Uy) THEN !Uy
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
-                   END IF
-                END IF
-             END IF
-          END IF
-       END DO
-    END DO
+       DO i=1,nlocal
+          IF (ABS(x(i,1)-xyzlimits(1,1)).LT.1.0e-10_pr)   THEN    !Left side
+              !PRINT*, 'HERE 3'
+              !PAUSE
+              Lu_diag(shift+i) = 1.0_pr  !Dirichlet conditions (no slip)
+          ELSEIF (ABS(x(i,1)-xyzlimits(2,1)).LT.1.0e-10_pr)  THEN     !Right side
+              !PRINT*, 'HERE 4'
+              !PAUSE
+              Lu_diag(shift+i) = 1.0_pr  !Dirichlet conditions (no slip)
+          ENDIF
+       ENDDO
+    ENDDO
+    ENDIF
+
+!!$    !BC for both 2D and 3D cases
+!!$
+!!$    !if Neuman BC are used, need to call 
+!!$    CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 10)
+!!$
+!!$    DO ie = 2, ne_local
+!!$       shift = nlocal*(ie-1)
+!!$       !--Go through all Boundary points that are specified
+!!$       i_p_face(0) = 1
+!!$       DO i=1,dim
+!!$          i_p_face(i) = i_p_face(i-1)*3
+!!$       END DO
+!!$       DO face_type = 0, 3**dim - 1
+!!$          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+!!$          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+!!$             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+!!$             IF(nloc > 0 ) THEN 
+!!$                IF( ALL( ABS(face) == (/1,0/) )  ) THEN     ! left & right faces
+!!$                   IF(ie == n_var_Ux) THEN !Ux
+!!$                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+!!$                   ELSE IF(ie == n_var_Uy) THEN !Uy
+!!$                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr !Dirichlet conditions
+!!$                   END IF
+!!$                ELSE IF( ALL( ABS(face) == (/0,1/) )  ) THEN     ! bottom & top faces
+!!$                   IF(ie == n_var_Ux) THEN !Ux
+!!$                      !Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
+!!$                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+!!$                   ELSE IF(ie == n_var_Uy) THEN !Uy
+!!$                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+!!$                   END IF
+!!$                ELSE IF( ALL( ABS(face) == (/1,1/) )  ) THEN     ! conners
+!!$                   IF(ie == n_var_Ux) THEN !Ux
+!!$                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+!!$                   ELSE IF(ie == n_var_Uy) THEN !Uy
+!!$                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+!!$                   END IF
+!!$                END IF
+!!$             END IF
+!!$          END IF
+!!$       END DO
+!!$    END DO
+!!$    PRINT*, 'bc_diag'
+!!$    PRINT*, 'eta', MINVAL(u(:,1)), MAXVAL(u(:,1))
+!!$    PRINT*, 'Ux', MINVAL(u(:,2)), MAXVAL(u(:,2))
+!!$    PAUSE
+
+
   END SUBROUTINE user_algebraic_BC_diag
 
 
@@ -454,43 +509,65 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
 
-    !BC for both 2D and 3D cases
-
-    DO ie = 2, ne_local
+    IF (prd(1)==0) THEN
+    DO ie = 2, dim+1
        shift = nlocal*(ie-1)
-       !--Go through all Boundary points that are specified
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                IF( ALL( ABS(face) == (/1,0/) )  ) THEN     ! left & ringt faces
-                   IF(ie == n_var_Ux) THEN !Ux
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr  !Dirichlet conditions
-                   ELSE IF(ie == n_var_Uy) THEN !Uy
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr  !Neuman conditions
-                   END IF
-                ELSE IF( ALL( ABS(face) == (/0,1/) )  ) THEN     ! bottom & top faces
-                   IF(ie == n_var_Ux) THEN !Ux
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr  !Neuman conditions
-                   ELSE IF(ie == n_var_Uy) THEN !Uy
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr  !Dirichlet conditions
-                   END IF
-                ELSE IF( ALL( ABS(face) == (/1,1/) )  ) THEN     ! conners
-                   IF(ie == n_var_Ux) THEN !Ux
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr  !Dirichlet conditions
-                   ELSE IF(ie == n_var_Uy) THEN !Uy
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr  !Dirichlet conditions
-                   END IF
-                END IF
-             END IF
-          END IF
-       END DO
-    END DO
+       DO i=1,nlocal
+          IF (ABS(x(i,1)-xyzlimits(1,1)).LT.1.0e-10_pr)   THEN    !Left side
+              !PRINT*, 'HERE 5'
+              !PAUSE
+              rhs(shift+i) = 0.0_pr  !Dirichlet conditions (no slip)
+          ELSEIF (ABS(x(i,1)-xyzlimits(2,1)).LT.1.0e-10_pr)  THEN     !Right side
+              !PRINT*, 'HERE 6'
+              !PAUSE
+              rhs(shift+i) = 0.0_pr  !Dirichlet conditions (no slip)
+              !PRINT*, x(shift+1,1), rhs(shift+i)
+              !PAUSE
+          ENDIF
+       ENDDO
+    ENDDO
+    ENDIF
+!!$    !BC for both 2D and 3D cases
+!!$
+!!$    DO ie = 2, ne_local
+!!$       shift = nlocal*(ie-1)
+!!$       !--Go through all Boundary points that are specified
+!!$       i_p_face(0) = 1
+!!$       DO i=1,dim
+!!$          i_p_face(i) = i_p_face(i-1)*3
+!!$       END DO
+!!$       DO face_type = 0, 3**dim - 1
+!!$          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+!!$          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+!!$             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+!!$             IF(nloc > 0 ) THEN 
+!!$                IF( ALL( ABS(face) == (/1,0/) )  ) THEN     ! left & ringt faces
+!!$                   IF(ie == n_var_Ux) THEN !Ux
+!!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr  !Dirichlet conditions
+!!$                   ELSE IF(ie == n_var_Uy) THEN !Uy
+!!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr  !Neuman conditions
+!!$                   END IF
+!!$                ELSE IF( ALL( ABS(face) == (/0,1/) )  ) THEN     ! bottom & top faces
+!!$                   IF(ie == n_var_Ux) THEN !Ux
+!!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr  !Neuman conditions
+!!$                   ELSE IF(ie == n_var_Uy) THEN !Uy
+!!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr  !Dirichlet conditions
+!!$                   END IF
+!!$                ELSE IF( ALL( ABS(face) == (/1,1/) )  ) THEN     ! conners
+!!$                   IF(ie == n_var_Ux) THEN !Ux
+!!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr  !Dirichlet conditions
+!!$                   ELSE IF(ie == n_var_Uy) THEN !Uy
+!!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr  !Dirichlet conditions
+!!$                   END IF
+!!$                END IF
+!!$             END IF
+!!$          END IF
+!!$       END DO
+!!$    END DO
+!!$    PRINT*, 'bc_rhs'
+!!$    PRINT*, 'eta', MINVAL(u(:,1)), MAXVAL(u(:,1))
+!!$    PRINT*, 'Ux', MINVAL(u(:,2)), MAXVAL(u(:,2))
+!!$    PAUSE
 
   END SUBROUTINE user_algebraic_BC_rhs
 
@@ -521,48 +598,45 @@ CONTAINS
     REAL (pr), DIMENSION (n) :: user_rhs
 
     INTEGER :: i, j, ie, k
-    INTEGER :: shift(n_integrated)
+    INTEGER :: shift(dim+1)
     INTEGER, PARAMETER :: meth=1
     REAL (pr), DIMENSION (3,ng,dim) :: du, d2u
     !
     ! User defined variables
     !
     REAL (pr), DIMENSION (ng,3,dim) :: F
-    REAL (pr), DIMENSION (ng) :: p, mu, penal_force
-
-  !set up for arbitrary dimensionality
     
-    IF(dim /= 2) THEN
-       PRINT *, 'ERROR: wrong dimension, the case is only set up for 2-D'
-       STOP
-    END IF
+
+
     DO i = 1, dim+1
        shift(i)=(i-1)*ng
     END DO
 
-    penal_force = 0.25_pr*(const1_pen*tanh((x(:,1)-x01_pen)/delta_penF)+const2_pen*tanh((x(:,1)-x02_pen)/delta_penF))**2.0_pr
     
     !--Form right hand side of Euler Equations
     !
+    
     DO j = 1, dim
        F(:,1,j) = u_integrated(:,1)! eta !redundunt definition for convinience
        F(:,2,j) = u_integrated(:,1)*u_integrated(:,j+1) ! eta*u_j
        F(:,3,j) = u_integrated(:,j+1) ! u_j
     END DO
+    
     user_rhs = 0.0_pr
     DO j = 1, dim
-       CALL c_diff_fast(F(:,:,j), du, d2u, j_lev, ng, meth, 11, dim+1, 1, dim+1) ! du(i,:,k)=dF_ij/dx_k
-       !user_rhs(shift(1)+1:shift(1)+ng) = user_rhs(shift(1)+1:shift(1)+ng) - du(2,:,j)  ! -dF_ij/dx_j
+       CALL c_diff_fast(F(:,:,j), du, d2u, j_lev, ng, meth, 11, 3, 1, 3) ! du(i,:,k)=dF_ij/dx_k
+       
        IF(imask_obstacle) THEN
-          user_rhs(shift(1)+1:shift(1)+ng) = user_rhs(shift(1)+1:shift(1)+ng) - du(2,:,j)*(1.0_pr+(1.0_pr/porosity_pen-1.0_pr)*penal)  ! -dF_ij/dx_j  !Brinkman
+          user_rhs(shift(1)+1:shift(1)+ng) = user_rhs(shift(1)+1:shift(1)+ng) - du(2,:,j)*(1.0_pr+(1.0_pr/porosity_pen-1.0_pr)*penal)  !Brinkman
        ELSE
           user_rhs(shift(1)+1:shift(1)+ng) = user_rhs(shift(1)+1:shift(1)+ng) - du(2,:,j)  ! -dF_ij/dx_j  !Brinkman
        ENDIF
        user_rhs(shift(j+1)+1:shift(j+1)+ng) = user_rhs(shift(j+1)+1:shift(j+1)+ng) - (1.0_pr/Fr**2)*du(1,:,j)   !d eta/d x_j'
        DO i=1,dim
           user_rhs(shift(j+1)+1:shift(j+1)+ng) = user_rhs(shift(j+1)+1:shift(j+1)+ng) &
-                                                - u_integrated(:,i+1)*du(3,:,i)  & !-u_i d u_j/d x_i
-                                                + d2u(3,:,i)/Re  ! 1/(Re Fr) d^2u_j/d x_i^2
+                                                - u_integrated(:,i+1)*du(3,:,i)   !-u_i d u_j/d x_i
+                                              !  + (1-penal)*d2u(3,:,i)/Re  ! 1/(Re Fr) d^2u_j/d x_i^2
+                                              !  + (1.0_pr/1.0_pr)*(penal_hyper)*d2u(3,:,i)  ! 1/(Re Fr) d^2u_j/d x_i^2
        END DO
     END DO
     !FORCING
@@ -570,34 +644,17 @@ CONTAINS
 
     IF(imask_obstacle) THEN
        user_rhs(shift(2)+1:shift(2)+ng) = user_rhs(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
-                                     - alpha*(1.0_pr+beta*x(:,2))*u_integrated(:,3)*(1.0_pr-penal_force) & ! -alpha*f*v
-                                     + Af*cos(2.0_pr*pi*x(:,2))*(1.0_pr-penal_force) &          ! + Fx
                                      -(penal/eta_pen)*u_integrated(:,2)             ! Penalization
-
-       user_rhs(shift(3)+1:shift(3)+ng) = user_rhs(shift(3)+1:shift(3)+ng) &           !RHS of dv/dt
-                                     + alpha*(1.0_pr+beta*x(:,2))*u_integrated(:,2)*(1.0_pr-penal_force) & ! +alpha*f*u
-                                     -(penal/eta_pen)*u_integrated(:,3)              ! Penalization
-    ELSE
-       user_rhs(shift(2)+1:shift(2)+ng) = user_rhs(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
-                                     - alpha*(1.0_pr+beta*x(:,2))*u_integrated(:,3)& ! -alpha*f*v
-                                     + Af*cos(2.0_pr*pi*x(:,2))                         ! + Fx
-
-       user_rhs(shift(3)+1:shift(3)+ng) = user_rhs(shift(3)+1:shift(3)+ng) &           !RHS of dv/dt
-                                     + alpha*(1.0_pr+beta*x(:,2))*u_integrated(:,2)   ! +alpha*f*
     ENDIF
 
 
     
     !---------------- Algebraic BC are set up in user_algebraic_BC and they autmatically overwrite evolution BC
 !!$
-
-  IF (hypermodel==1) THEN
-    CALL hyperbolic(u_integrated, ng, user_rhs)
-  END IF
-
-!PRINT *, 'MASKCHECK', n_var, n_var_mask, MAXVAL(u(:,n_var_mask)), MINVAL(u(:,n_var_mask))
-!PRINT *, 'MASKCHECK', n_var, n_var_mask, MAXVAL(penal), MINVAL(penal)
-!PAUSE
+!!$    PRINT*, 'rhs'
+!!$    PRINT*, 'eta', MINVAL(u_integrated(:,1)), MAXVAL(u_integrated(:,1))
+!!$    PRINT*, 'Ux', MINVAL(u_integrated(:,2)), MAXVAL(u_integrated(:,2))
+!!$    PAUSE
 
 
   END FUNCTION user_rhs
@@ -609,30 +666,27 @@ CONTAINS
     INTEGER, INTENT(IN) :: meth
 	!u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
     REAL (pr), DIMENSION (ng,ne) :: u_prime, u_prev
-    REAL (pr), DIMENSION (n) :: user_Drhs, user_Drhs_h
+    REAL (pr), DIMENSION (n) :: user_Drhs
 
     INTEGER :: i, j, ie
     INTEGER :: shift(n_integrated)
     !
     ! User defined variables
     !
-    REAL (pr), DIMENSION (ng) :: scalar
-    REAL (pr) :: delta = 1.0e-4_pr
     REAL (pr), DIMENSION (4,ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ng,4,dim) :: F
-    REAL (pr), DIMENSION (ng) :: penal_force
+   
+
 
     user_Drhs = 0.0_pr
-    penal_force = 0.25_pr*(const1_pen*tanh((x(:,1)-x01_pen)/delta_penF)+const2_pen*tanh((x(:,1)-x02_pen)/delta_penF))**2.0_pr
-
+      
     DO i = 1, dim+1
        shift(i)=(i-1)*ng
     END DO
-    scalar = 0.0_pr
-
-
+    
     !--Form D right hand side of Euler Equations
     !
+    !u_prev(:, 3) = 1.0e-10_pr   !!!!REMOVE
     DO j = 1, dim
        F(:,1,j) = u_prime(:,1)! eta' !redundunt definition for convinience
        F(:,2,j) = u_prime(:,1)*u_prev(:,j+1)+u_prev(:, 1)*u_prime(:, j+1) ! eta'*ub + etab*u'
@@ -641,7 +695,7 @@ CONTAINS
     END DO
     
     DO j = 1, dim
-       CALL c_diff_fast(F(:,1:4,j), du, d2u, j_lev, ng, meth, 11, dim+2, 1, dim+2) ! du(i,:,k)=dF_ij/dx_k
+       CALL c_diff_fast(F(:,:,j), du, d2u, j_lev, ng, meth, 11, 4, 1, 4) ! du(i,:,k)=dF_ij/dx_k
        
        IF(imask_obstacle) THEN
           user_Drhs(shift(1)+1:shift(1)+ng) = user_Drhs(shift(1)+1:shift(1)+ng) - du(2,:,j)*(1.0_pr+(1.0_pr/porosity_pen-1.0_pr)*penal)  ! -dF_ij/dx_j  !Brinkman
@@ -651,35 +705,25 @@ CONTAINS
        user_Drhs(shift(j+1)+1:shift(j+1)+ng) = user_Drhs(shift(j+1)+1:shift(j+1)+ng) - (1.0_pr/Fr**2)*du(1,:,j)   !d eta/d x_j'
        DO i=1,dim
           user_Drhs(shift(j+1)+1:shift(j+1)+ng) = user_Drhs(shift(j+1)+1:shift(j+1)+ng) &
-                                                  - u_prime(:,i+1)*du(4,:,i) - u_prev(:, i+1)*du(3,:, i) & !-u_i d u_j/d x_i
-                                                  + d2u(3,:,i)/Re  ! 1/(Re Fr) d^2u_j/d x_i^2
+                                                  - u_prime(:,i+1)*du(4,:,i) - u_prev(:, i+1)*du(3,:, i) !-u_i d u_j/d x_i
+                                              !    +(1-penal)*d2u(3,:,i)/Re  ! 1/(Re Fr) d^2u_j/d x_i^2
+                                              !    +(1.0_pr/1.0_pr)*(penal_hyper)*d2u(3,:,i)  ! 1/(Re Fr) d^2u_j/d x_i^2
        END DO
     END DO
     !FORCING
 
     IF(imask_obstacle) THEN
        user_Drhs(shift(2)+1:shift(2)+ng) = user_Drhs(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
-                                     - alpha*(1.0_pr+beta*x(:,2))*u_prime(:,3)*(1.0_pr-penal_force) & ! -alpha*f*v
-                                     -(penal/eta_pen)*u_prime(:,2)             ! Penalization
+                                          -(penal/eta_pen)*u_prime(:,2)             ! Penalization
 
-       user_Drhs(shift(3)+1:shift(3)+ng) = user_Drhs(shift(3)+1:shift(3)+ng) &           !RHS of dv/dt
-                                     + alpha*(1.0_pr+beta*x(:,2))*u_prime(:,2)*(1.0_pr-penal_force) & ! +alpha*f*u
-                                     -(penal/eta_pen)*u_prime(:,3)              ! Penalization
-    ELSE
-       user_Drhs(shift(2)+1:shift(2)+ng) = user_Drhs(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
-                                     - alpha*(1.0_pr+beta*x(:,2))*u_prime(:,3) ! -alpha*f*v
-              
-
-       user_Drhs(shift(3)+1:shift(3)+ng) = user_Drhs(shift(3)+1:shift(3)+ng) &           !RHS of dv/dt
-                                     + alpha*(1.0_pr+beta*x(:,2))*u_prime(:,2)   ! +alpha*f*u
     ENDIF
 
-  IF (hypermodel==1) THEN
-    CALL hyperbolic(u, ng, user_Drhs)
-  END IF
+!!$    PRINT*, 'Drhs'
+!!$    PRINT*, 'eta', MINVAL(u_prev(:,1)), MAXVAL(u_prev(:,1))
+!!$    PRINT*, 'Ux', MINVAL(u_prev(:,2)), MAXVAL(u_prev(:,2))
+!!$    PAUSE
 
-
-  END FUNCTION user_Drhs
+   END FUNCTION user_Drhs
 
 
   !
@@ -699,14 +743,13 @@ CONTAINS
 !
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
     REAL (pr), DIMENSION (ng,ne) :: u_prev
-    REAL (pr), DIMENSION (ng,dim+2) :: v_prev ! velocity components + temperature
-    REAL (pr), DIMENSION (ng) :: mu_prev, mu_T_prev, p 
-    INTEGER :: shift(n_integrated)
+    INTEGER :: shift(dim+1)
+
 
     DO i = 1, dim+1
        shift(i)=(i-1)*ng
     END DO
- 
+    
     ! Create u_prev from u_prev_timestep
     DO ie = 1, ne
        shift2=(ie-1)*ng
@@ -717,33 +760,33 @@ CONTAINS
     user_Drhs_diag = 0.0_pr
        
     CALL c_diff_fast(u_prev(:, 1:(dim+1)), du, d2u, j_lev, ng, meth, 10, dim+1, 1, dim+1) ! du(i,:,k)=dF_ij/dx_k
+    
     DO j = 1, dim
        IF(imask_obstacle) THEN    
           user_Drhs_diag(shift(1)+1:shift(1)+ng) = user_Drhs_diag(shift(1)+1:shift(1)+ng) - du_diag(:,j)*u_prev(:, j+1)*(1.0_pr+(1.0_pr/porosity_pen-1.0_pr)*penal)  ! -dF_ij/dx_j  !Brinkman
        ELSE
-          user_Drhs_diag(shift(1)+1:shift(1)+ng) = user_Drhs_diag(shift(1)+1:shift(1)+ng) - du_diag(:,j)*u_prev(:, j+1)  ! -dF_ij/dx_j  !Brinkman
+          user_Drhs_diag(shift(1)+1:shift(1)+ng) = user_Drhs_diag(shift(1)+1:shift(1)+ng) - du_diag(:,j)*u_prev(:, j+1)  !Brinkman
        ENDIF
-!, MINVAL(du(j+1,:,j)), MAXVAL(du(j+1,:,j))
        user_Drhs_diag(shift(j+1)+1:shift(j+1)+ng) = user_Drhs_diag(shift(j+1)+1:shift(j+1)+ng) - du(j+1,:,j)   !d u_prev/dxi'
        DO i=1,dim
           user_Drhs_diag(shift(j+1)+1:shift(j+1)+ng) = user_Drhs_diag(shift(j+1)+1:shift(j+1)+ng) &
-               - u_prev(:,i+1)*du_diag(:,i)  & !-u_i d u_j/d x_i
-               + d2u_diag(:,i)/Re  ! 1/(Re Fr) d^2u_j/d x_i^2
+               - u_prev(:,i+1)*du_diag(:,i)   !-u_i d u_j/d x_i
+            !   + (1-penal)*d2u_diag(:,i)/Re  ! 1/(Re Fr) d^2u_j/d x_i^2
+           !    +(1.0_pr/1.0_pr)*(penal_hyper)*d2u_diag(:,i)  ! 1/(Re Fr) d^2u_j/d x_i^2
        END DO
     END DO
     !FORCING
+    
     IF(imask_obstacle) THEN
        user_Drhs_diag(shift(2)+1:shift(2)+ng) = user_Drhs_diag(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
-                                     -(penal/eta_pen)                                           ! Penalization
-
-       user_Drhs_diag(shift(3)+1:shift(3)+ng) = user_Drhs_diag(shift(3)+1:shift(3)+ng) &           !RHS of dv/dt
-                                       -(penal/eta_pen)                                         ! Penalization
+                                              -(penal/eta_pen)                                           ! Penalization
     ENDIF
 
-  IF (hypermodel==1) THEN
-   CALL hyperbolic_diag(user_Drhs_diag, ng)
-  END IF
-
+ 
+!!$    PRINT*, 'Drhs_diag'
+!!$    PRINT*, 'eta', MINVAL(u_prev(:,1)), MAXVAL(u_prev(:,1))
+!!$    PRINT*, 'Ux', MINVAL(u_prev(:,2)), MAXVAL(u_prev(:,2))
+!!$    PAUSE
 
    END FUNCTION user_Drhs_diag
 
@@ -759,11 +802,6 @@ CONTAINS
     user_chi = (const1_pen*tanh((x(:,1)-x01_pen)/delta_pen)+1.0_pr)/2.0_pr
 !    user_chi = 0.25_pr*(const1_pen*tanh((x(:,1)-x01_pen)/delta_pen)+const2_pen*tanh((x(:,1)-x02_pen)/delta_pen))**2.0_pr
 
- !   WHERE ((x(:,1).GE.0.5) .OR. (x(:,1).LE.-0.5))
-!	user_chi = 1.0
-!    ELSEWHERE
-!	user_chi = 0.0
-!    END WHERE
 
 
   END FUNCTION user_chi
@@ -815,7 +853,6 @@ CONTAINS
   ! These additiona variables are calculated and left in real space.
   !
   SUBROUTINE user_additional_vars( t_local, flag )
-    USE hyperbolic_solver
     IMPLICIT NONE
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
@@ -832,7 +869,7 @@ CONTAINS
 !
 !PRINT *, 'Ok to here 111'
 !PAUSE
-    u(:,n_var_Fx) = Af*cos(2.0_pr*pi*x(:,2)) ! dummy variable
+    u(:,n_var_Fx) = 0.0_pr    !Af*cos(2.0_pr*pi*x(:,2)) ! dummy variable
     u(:,n_var_mask) = user_chi (nwlt, t_local )
     
    ! u(:,n_visc) = u(:, n_var_Mask)
@@ -1010,7 +1047,7 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   DO i = 1, nwlt
      IF(imask_obstacle) THEN
      !cfl(1:dim) = (ABS ( u(i,2:dim+1) ) + SQRT(u(:,n_var_eta))  )* dt/h_arr(1:dim,i) !gravity wave CFL
-      cfl(1:dim) = (1.0_pr-penal(i))*(ABS ( u(i,2:dim+1) ) + SQRT(1.0_pr/Fr**2)  )* dt/h_arr(1:dim,i) !gravity wave CFL
+      cfl(1:dim) = (ABS ( u(i,2:dim+1) ) + SQRT(1.0_pr/Fr**2)  )* dt/h_arr(1:dim,i) !gravity wave CFL
      !cfl(1:dim) = ABS ( u(i,2:dim+1) ) * dt/h_arr(1:dim,i) !convective CFL
      cfl_out = MAX (cfl_out, MAXVAL(cfl))
      ELSE
@@ -1090,24 +1127,9 @@ END FUNCTION user_sound_speed
 
 SUBROUTINE  user_pre_process  
   USE penalization
-  USE hyperbolic_solver
   IMPLICIT NONE
   INTEGER                    :: i
- 
-  !u(:,n_visc) = u(:, n_var_Mask)
-  !visc = u(:, n_var_Mask)
-    IF(hypermodel==1 .AND. SIZE(visc) == nwlt) THEN
-  
-       PRINT *, MINVAL(visc), MAXVAL(visc)
-       visc = MAX(visc, penal) 
-       u(:,n_visc) = visc
-       
-       DO i=1,dim
-          v_for(:,i)  = 2.0_pr*visc
-          v_back(:,i) = 2.0_pr*visc
-       END DO
-       
-    ENDIF
+
      
 END SUBROUTINE user_pre_process
 

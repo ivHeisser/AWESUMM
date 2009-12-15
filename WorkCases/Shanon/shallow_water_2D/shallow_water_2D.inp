@@ -12,10 +12,10 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'shallow_water_2d_testhyper.'
-dimension = 2		#  dim (2,3), # of dimensions
+file_gen = 'shallow_water_2d_1d_cases.'
+dimension = 1		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
-IC_restart_station  = 0            #  ICrestart_station, after restart the next station number to use
+IC_restart_station  = 200            #  ICrestart_station, after restart the next station number to use
 
 IC_from_file = F    # Do a new run with IC from a restart file
 IC_file_fmt = 0	    # IC data file format (0 - native restart file, 1-netcdf, 2-A.Wray in fourier space, 3-simple binary) next line is IC filename
@@ -23,10 +23,11 @@ IC_file_fmt = 0	    # IC data file format (0 - native restart file, 1-netcdf, 2-
 
 
 
-IC_filename = 'results/cshallow_water_2d_CASE11.0060.res'
+IC_filename = 'results/cshallow_water_2d_case1.0200.res'
 #IC_filename = 'results/cshallow_water_2d_CASE3.9999.res'
 
-
+verb_level=0
+debug_level=0
 
 Data_file_format = F    #  T = formatted, F = unformatted
 
@@ -42,14 +43,14 @@ eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt
 
 Scale_Meth = 3             	# Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.99           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
-j_mn_init = 2             	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 4             	#  starts adapting IC by having all the points on this level of resolution
+j_mn_init = 3             	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init = 3             	#  starts adapting IC by having all the points on this level of resolution
 j_IC = 20             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
-J_MN = 2             	#  J_MN
-J_MX =  4          	#  J_MX
+J_MN = 3             	#  J_MN
+J_MX = 12         	#  J_MX
 J_FILT = 20            	#  J_FILT
 
-M_vector = 40,2	#  Mx, etc
+M_vector = 10,1	#  Mx, etc
 periodic = 0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
@@ -70,13 +71,13 @@ time_integration_method = 1 # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 
 t_begin = 0.0000e+00   	#  tbeg  
 t_end = 1.00000e+02 	#  tend  
-dt = 2.0000000e-03 	    #  dt
+dt = 1.0000000e-05 	    #  dt
 dtmax = 1.0000000e+01 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite =2.0000000e-03 	#  dtwrite 1.0000000e-02 
+dtwrite =1.0000000e-03 	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0e+03      # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 0.75000000e+00 	#  cflmax
+cflmax = 0.5000000e+00 	#  cflmax
 cflmin = 0.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 
 Zero_Mean = F           #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
@@ -117,7 +118,7 @@ Pressure_force = 0,0,0		#  Pressure forcing term in x-dr
 
 SGS_model = 0             	#  SGS model, 0=none, 1- fixed parameter Smagorinski
 
-Re    = 1.0000000e+02    #  Re: Reynolds Number
+Re    = 5.0000000e+05    #  Re: Reynolds Number  !!!not used right now!!!
 Fr    = 1.0  #0.1111111e+00    #  Fr: Froude Number
 Af    = 0.00 #4.0000000e-03    #  Af: amplitude of double-gyre forcing
 alpha = 0.0 #0.0100000e-00    #  1/R0: Rossby Number
@@ -125,8 +126,8 @@ beta  = 0.0 #0.3000000e-00    #  beta: coefficient of vertical stratification of
 
 
 # Hyperbolic solver variables
-hypermodel = 1		# hypermodel: flag to turn on hyperbolic module
-eps_low = 1.00000e-05	# eps_low: lower bound error threshold
+hypermodel = 0		# hypermodel: flag to turn on hyperbolic module
+eps_low = 5.00000e-05	# eps_low: lower bound error threshold
 eps_high = 1.0000e-01	# eps_high: upper bound error threshold
 hyper_mode = 1  	# hyper_mode: 0 for non-conservative, 1 for conservative
 min_wall_type = 1,1,0	#  XMIN, YMIN, ZMIN - 1:reflecting wall, 0: evolutionary
@@ -135,10 +136,10 @@ max_wall_type = 1,1,0	#  XMAX, YMAX, ZMAX - 1:reflecting wall, 0: evolutionary
 # Brinkman Penalization Parameters
 obstacle = T              	# imask !TRUE  - there is an obstacle defined
 x01_pen=1.0
-x02_pen=1.0
+x02_pen=0.5
 delta_pen=1.0e-5
 delta_penF=1.0e-5
-eta_pen=1.0e-3
-porosity_pen=1.0e-1
+eta_pen=8.0e-3
+porosity_pen=8.0e-1
 const1_pen = 1.0
-const2_pen = 0.0 
+const2_pen = 1.0 
