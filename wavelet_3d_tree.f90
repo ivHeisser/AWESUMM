@@ -287,6 +287,8 @@ CONTAINS
     LOGICAL, DIMENSION(1:ne_local) :: var_array
 
     LOGICAL, DIMENSION(1:ne_local) :: var_array_adapt_eps            ! Spatial Adaptive Epsilon
+    INTEGER, PARAMETER :: tmp_mask_size = 1
+    LOGICAL, PARAMETER :: tmp_mask(tmp_mask_size) = .TRUE.
 
 
 #ifdef TREE_NODE_POINTER_STYLE_C
@@ -300,23 +302,35 @@ CONTAINS
     
     var_array = .TRUE.
     j_lev_tmp = j_lev
-	!OLEG: need to work with ALEXEI to allow setting IDs, but not modifying list
+    
+    ! set pos_msk bits (without modifying the lists)
     CALL significant_wlt_DB (scl(1:ne_local), leps, var_array, 1, ne_local, &
          j_lev_tmp, do_Adp_Eps_Spatial, nwlt, &
-         eps_in_SpatialSpace(1:nwlt), var_array_adapt_eps(1:ne_local))   ! Spatial Adaptive Epsilon
+         eps_in_SpatialSpace(1:nwlt), var_array_adapt_eps(1:ne_local), &
+         in_adapt_grid = .FALSE.)   ! Spatial Adaptive Epsilon
     
     IF (j_lev_tmp.NE.j_lev) THEN
        PRINT *, 'looks like some error: j_lev should not change here.'
+       CALL parallel_finalize
        STOP 'in mdl_filt_EPSplus'
     END IF
-
-    CALL adjacent_wlt_DB (ij_adj, adj_type)
-
-    CALL reconstr_check_DB (HIGH_ORDER, NORMAL, pos_sig, pos_adj)
+    
+    ! set 'adjacents' as pos_msk to already present pos_msk
+    CALL adjacent_wlt_DB (ij_adj, adj_type, in_adapt_grid = .FALSE.)
+    
+    ! again, add as pos_msk nodes required for the transform
+    CALL reconstr_check_DB (HIGH_ORDER, NORMAL, pos_msk, pos_msk)
+    
 #ifdef MULTIPROC
-    ! all current processor nodes marked as from other processors
-    ! will be added to other processors as adjacent (and moved to sig list)
-    CALL make_list_and_inform (1, list_sig, pos_adj)
+    ! all current processor nodes marked as from other processors in sig_list
+    ! will be added to other processors as pos_msk via DB_add_...
+    CALL make_list_and_inform (1, list_sig, pos_msk)
+    ! make list and request the required nodes (marked as from other processors)
+    ! (provide the mask which variables are required)
+    CALL make_list_and_request( tmp_mask, tmp_mask_size, list_sig, j_lev, IDMODE=.TRUE. )
+    ! ---- WARNING ----
+    ! more efficient solution is possible here: e.g, add maxlev and/or msk modes
+    !  ----WARNING ----
 #endif
 
     DO j = 1, j_lev
@@ -329,17 +343,16 @@ CONTAINS
 #ifdef TREE_NODE_POINTER_STYLE_C
                    CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, iwlt )
                    CALL DB_get_id_by_pointer( c_pointer, id )
-                   IF(BTEST(id,pos_sig).OR.BTEST(id,pos_adj)) &
-                        filt_mask(iwlt) = 1.0           
+                   IF(BTEST(id,pos_msk)) filt_mask(iwlt) = 1.0           
                    CALL DB_get_next_type_level_node (par_rank,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                    c_pointer = c_pointer1
 #elif defined TREE_NODE_POINTER_STYLE_F
                    iwlt = c_pointer%ival( nvarI_nwlt )
                    CALL DB_get_id_by_pointer( c_pointer, id )
-                   IF(BTEST(id,pos_sig).OR.BTEST(id,pos_adj)) &
-                        filt_mask(iwlt) = 1.0           
+                   IF(BTEST(id,pos_msk)) filt_mask(iwlt) = 1.0           
                    CALL DB_get_next_type_level_node (c_pointer)
 #endif
+
                 END DO
 
              END IF
@@ -860,8 +873,10 @@ CONTAINS
        ! This is the second call of domain partitioning,
        ! the first one is in init_DB_tree_aux before DB_declare_globals with FIRSTCALL=.TRUE.
        ! (sig+adj nodes with their function values will be moved to the correct procesors
+       i = 0
+       IF (par_rank.EQ.0) i=verb_level
        CALL parallel_domain_decompose (domain_change, &
-            VERB=(verb_level.GT.0.AND.par_rank.EQ.0), &
+            VERBLEVEL=i, &
             METH=domain_meth)
        
        IF (domain_change) THEN
@@ -2763,6 +2778,8 @@ CONTAINS
     INTEGER, INTENT(IN) :: minvar, maxvar, ixyz(dim), j_ixyz
     LOGICAL, INTENT(INOUT) :: mask_out
     REAL(pr), INTENT(INOUT) :: u_out(1:1+maxvar-minvar)
+    INTEGER :: id
+    
     
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer                  ! pointer to node of tree structure (integer in C/C++)
@@ -2774,8 +2791,11 @@ CONTAINS
     mask_out = .FALSE.
     u_out = 0.0_pr
     IF (is_ok(c_pointer)) THEN
-       mask_out = .TRUE.
-       CALL DB_get_function_by_pointer( c_pointer, minvar, maxvar, u_out )
+       CALL DB_get_id_by_pointer( c_pointer, id )
+       IF(BTEST(id,pos_sig)) THEN
+          mask_out = .TRUE.
+          CALL DB_get_function_by_pointer( c_pointer, minvar, maxvar, u_out )
+       END IF
     END IF
     
   END SUBROUTINE set_filter_window_values
@@ -2879,7 +2899,7 @@ CONTAINS
     ixyz = 1 ! set up the last dimensions if 2-D case
     ixyz1 = 1 ! set up the last dimensions if 2-D case
     DO j = 1, j_lev
-       delta_lev(j)   =  PRODUCT(h(j,1:dim))**(1.0_pr/REAL(dim,pr)) !seting delta for each level of esolution
+       delta_lev(j)   =  PRODUCT(h(j,1:dim))**(1.0_pr/REAL(dim,pr)) !seting delta for each level of resolution
     END DO
 
     delta_local =  PRODUCT(h(j_mn,1:dim))**(1.0_pr/REAL(dim,pr)) !seting delta to the coarsest level
@@ -2942,7 +2962,7 @@ CONTAINS
 #elif defined TREE_NODE_POINTER_STYLE_F
                                i = c_pointer%ival( nvarI_nwlt )                                     ! indx for inverse mapping
 #endif
-                               delta_local(i) = delta_lev(j)
+                               IF(i > 0) delta_local(i) = delta_lev(j)
                          END IF
                       END DO
                    END IF

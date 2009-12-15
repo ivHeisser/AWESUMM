@@ -1294,12 +1294,12 @@ CONTAINS
   ! Called from init_db_tree_aux as ...(VERB=(par_rank.EQ.0), METH=domain_meth, FIRSTCALL=.TRUE.),
   ! second time called from adapt_grid as ...(VERB=(par_rank.EQ.0), METH=domain_meth)
   !
-  SUBROUTINE parallel_domain_decompose( changes, VERB, METH, FIRSTCALL )
+  SUBROUTINE parallel_domain_decompose( changes, VERBLEVEL, METH, FIRSTCALL )
     USE wlt_vars                                   ! dim, j_lev, j_mx
     USE debug_vars
     USE domain_geometric                           ! geom_domain_decomp
     LOGICAL, INTENT(INOUT) :: changes              ! T if redecomposed or initial partition
-    LOGICAL, INTENT(IN), OPTIONAL :: VERB
+    INTEGER, INTENT(IN), OPTIONAL :: VERBLEVEL
     INTEGER, INTENT(IN), OPTIONAL :: METH
     LOGICAL, INTENT(IN), OPTIONAL :: FIRSTCALL     ! first call from init_db_tree_aux
     INTEGER :: number_of_trees, ONE(dim), &
@@ -1311,11 +1311,12 @@ CONTAINS
          ddec(dim), field, do_meth, ii,       &
          num_per_proc(0:par_size-1),          &      ! number of trees per processors
          wum_per_proc(0:par_size-1),          &      ! number of wavelets per processors
-         task                                        ! 0-partition, 1-repartition, 2-refine
+         task,                                &      ! 0-partition, 1-repartition, 2-refine
+         do_verb
     
     INTEGER, ALLOCATABLE :: par_proc_tree_old(:)     ! previous partitioning
     
-    LOGICAL :: do_verb, do_firstcall, &
+    LOGICAL :: do_firstcall, &
          OK_marker                                   ! if decomposition is OK
     
     INTEGER, PARAMETER :: &     ! Zoltan partitioning input parameter
@@ -1324,8 +1325,8 @@ CONTAINS
          REPARTITION = 1, &
          REFINE = 2
     
-    do_verb = .FALSE.
-    IF (PRESENT(VERB)) do_verb = VERB
+    do_verb = 1
+    IF (PRESENT(VERBLEVEL)) do_verb = VERBLEVEL
     do_meth = 0
     IF (PRESENT(METH)) do_meth = METH
     do_firstcall = .FALSE.
@@ -1337,7 +1338,7 @@ CONTAINS
     
     ! debugging the domain decomposition
 !!$    IF (domain_debug) THEN
-!!$       do_verb = .TRUE.
+!!$       do_verb = 1
 !!$       IF (par_rank.NE.0) THEN
 !!$          CALL parallel_finalize; STOP
 !!$       END IF
@@ -1357,7 +1358,7 @@ CONTAINS
     
     
     ! debugging the domain decomposition
-!!$    do_verb = .FALSE.
+!!$    do_verb = 0
 !!$    debug: DO par_size = 4,4 !2,1024
     
     
@@ -1369,7 +1370,7 @@ CONTAINS
     END IF
     
     
-    IF (do_verb) &
+    IF (do_verb.GT.0) &
          WRITE (*,'("# ",I5,A,I5,A, I3)') &
          number_of_trees, ' trees to distribute between ', &
          par_size, ' processors with method ', do_meth
@@ -1408,7 +1409,7 @@ CONTAINS
        CALL DB_set_nwlt_per_tree (Nwlt_per_Tree, number_of_trees, ierr)
        CALL parallel_global_sum( INTEGER=ierr )
        IF (ierr.NE.0) THEN
-          IF (do_verb) PRINT *, 'ERROR: internal DB_set_nwlt_per_tree error.'
+          PRINT *, 'ERROR: internal DB_set_nwlt_per_tree error.'
           CALL parallel_finalize; STOP
        END IF
        
@@ -1424,9 +1425,9 @@ CONTAINS
        CALL sync_arr_per_tree (Nwlt_per_Tree, par_proc_tree, number_of_trees)
        
        ! set task value based on the method and repartition tolerances
-       CALL parallel_domain_imbalanced (task, do_verb, number_of_trees)
+       CALL parallel_domain_imbalanced (task, (do_verb.GT.0), number_of_trees)
        
-       CALL pretty_print_array (Nwlt_per_Tree, number_of_trees, 'Nwlt_per_Tree: (sig+adj)', do_verb)
+       CALL pretty_print_array (Nwlt_per_Tree, number_of_trees, 'Nwlt_per_Tree: (sig+adj)', (do_verb.GT.1))
        
 !!$       PAUSE 'WARNING - task reset to DO_NOTHING at parallel:1350'
 !!$       task = DO_NOTHING
@@ -1452,15 +1453,15 @@ CONTAINS
     ! ---------------------------------------------------------------------------
     IF (do_meth.EQ.0) THEN
        ! pow(1/dim) based with Oleg's prime multipliers
-       CALL geom_domain_decomp ( par_size, mxyz(1:dim)*2**(j_tree_root-1), domain_split, dim, ddec, VERB=do_verb )
-       CALL parallel_domain_decompose_2( par_proc_tree, number_of_trees, do_verb, ddec )
+       CALL geom_domain_decomp ( par_size, mxyz(1:dim)*2**(j_tree_root-1), domain_split, dim, ddec, VERB=(do_verb.GT.1) )
+       CALL parallel_domain_decompose_2( par_proc_tree, number_of_trees, do_verb.GT.1, ddec )
 
     ELSE IF (do_meth.EQ.1) THEN
        ! pow(1/dim) based distribution
-       CALL parallel_domain_decompose_2( par_proc_tree, number_of_trees, do_verb )
+       CALL parallel_domain_decompose_2( par_proc_tree, number_of_trees, do_verb.GT.1 )
     ELSE IF (do_meth.EQ.2.OR.do_meth.EQ.3) THEN
        ! Zoltan library based decomposition
-       CALL parallel_domain_decompose_zoltan( par_proc_tree, number_of_trees, task, do_verb )
+       CALL parallel_domain_decompose_zoltan( par_proc_tree, number_of_trees, task, do_verb.GT.1 )
     ELSE IF (do_meth.EQ.10) THEN
        ! simple based on tree number only
        CALL parallel_domain_decompose_10( par_proc_tree, number_of_trees )
@@ -1477,7 +1478,7 @@ CONTAINS
     ELSE
        ! DEFAULT
        ! pow(1/dim) based distribution
-       CALL parallel_domain_decompose_2( par_proc_tree, number_of_trees, do_verb )
+       CALL parallel_domain_decompose_2( par_proc_tree, number_of_trees, do_verb.GT.1 )
     END IF
 !!$    ! ---------------------------------------------------------------------------
 !!$    ! DEBUG: set decomposition manually
@@ -1496,7 +1497,7 @@ CONTAINS
     
     
     ! print decomposition statistics (if do_verb)
-    CALL pretty_print_array (par_proc_tree, number_of_trees, 'par_proc_tree:', do_verb)
+    CALL pretty_print_array (par_proc_tree, number_of_trees, 'par_proc_tree:', do_verb.GT.0)
     
     
     ! test if decomposition is OK
@@ -1518,8 +1519,8 @@ CONTAINS
     
     ! test if every processor has some trees
     IF (.NOT.OK_marker) THEN
-       IF (do_verb) WRITE (*,'("#")')
-       IF (do_verb) WRITE (*,'("# Domain decomposition: trees (nwlt) per processor:")')
+       IF (do_verb.GT.0) WRITE (*,'("#")')
+       IF (do_verb.GT.0) WRITE (*,'("# Domain decomposition: trees (nwlt) per processor:")')
        zave = 0; zmin = num_per_proc(0); zmax = 0
        wave = 0; wmin = wum_per_proc(0); wmax = 0
        DO i=0,par_size-1
@@ -1546,15 +1547,15 @@ CONTAINS
     
     field = CEILING( LOG(REAL(zmax+1,pr))/LOG(10.0_pr) ) + 1
     wfield = CEILING( LOG(REAL(wmax+1,pr))/LOG(10.0_pr) )
-    IF (do_verb) WRITE (*,ADVANCE='NO',FMT='("#")')
+    IF (do_verb.GT.0) WRITE (*,ADVANCE='NO',FMT='("#")')
     DO i=0,par_size-1
-       IF (do_verb) WRITE (*,ADVANCE='NO',FMT='(I'//CHAR(ICHAR('0')+field)//',"(",I'//CHAR(ICHAR('0')+wfield)//',")")') &
+       IF (do_verb.GT.0) WRITE (*,ADVANCE='NO',FMT='(I'//CHAR(ICHAR('0')+field)//',"(",I'//CHAR(ICHAR('0')+wfield)//',")")') &
             num_per_proc(i), wum_per_proc(i)
     END DO
-    IF (do_verb) WRITE (*,'(" ")')
-    IF (do_verb) WRITE (*,'(A,3(I'//CHAR(ICHAR('0')+field)//',"(",I'//CHAR(ICHAR('0')+wfield)//',") "))') &
+    IF (do_verb.GT.0) WRITE (*,'(" ")')
+    IF (do_verb.GT.0) WRITE (*,'(A,3(I'//CHAR(ICHAR('0')+field)//',"(",I'//CHAR(ICHAR('0')+wfield)//',") "))') &
          '# average/min/max trees (nwlt) = ', zave/par_size, wave/par_size, zmin, wmin, zmax, wmax
-    IF (do_verb) WRITE (*,'("#")')
+    IF (do_verb.GT.0) WRITE (*,'("#")')
     
 !!$       WRITE (*,'("  OUTPUT ",I5,2E15.7)') par_size, zmin/REAL(zave/par_size,pr), zmax/REAL(zave/par_size,pr)
     
@@ -1573,20 +1574,20 @@ CONTAINS
           END IF
        END DO
        
-       IF (do_verb) WRITE (*,'("# Domain decomposition: fat trees per processor")')
-       IF (do_verb) WRITE (*,ADVANCE='NO',FMT='("#")')
+       IF (do_verb.GT.0) WRITE (*,'("# Domain decomposition: fat trees per processor")')
+       IF (do_verb.GT.0) WRITE (*,ADVANCE='NO',FMT='("#")')
        zave = 0; zmin = num_per_proc(0); zmax = 0
        DO i=0,par_size-1
-          IF (do_verb) WRITE (*,ADVANCE='NO',FMT='(I5)') &
+          IF (do_verb.GT.0) WRITE (*,ADVANCE='NO',FMT='(I5)') &
                num_per_proc(i)
           IF (num_per_proc(i).EQ.0) THEN
-             IF (do_verb) PRINT *,'some processor has been assigned zero fat trees'
+             IF (do_verb.GT.0) PRINT *,'some processor has been assigned zero fat trees'
           END IF
           zave = zave + num_per_proc(i)
           zmin = MIN(zmin,num_per_proc(i))
           zmax = MAX(zmax,num_per_proc(i))
        END DO
-       IF (do_verb) WRITE (*,'("  average/min/max = ",3I5)') zave/par_size, zmin, zmax
+       IF (do_verb.GT.0) WRITE (*,'("  average/min/max = ",3I5)') zave/par_size, zmin, zmax
     END IF
     
     
@@ -1598,7 +1599,7 @@ CONTAINS
     ! some highly imbalanced data will be called with PARTITION too,
     ! depending on the tolerances (check parallel_domain_imbalanced of parallel.f90)
     IF (.NOT.do_firstcall) THEN
-       CALL parallel_migrate (changes, par_proc_tree_old, par_proc_tree, number_of_trees, do_verb)
+       CALL parallel_migrate (changes, par_proc_tree_old, par_proc_tree, number_of_trees, do_verb.GT.0)
        IF (ALLOCATED(par_proc_tree_old)) DEALLOCATE (par_proc_tree_old)
     END IF
     
@@ -2481,11 +2482,11 @@ CONTAINS
     fntr(1:IC_par_size) = .TRUE.
   END SUBROUTINE parallel_set_files_to_read
   !--------------------------------------------------------
-  SUBROUTINE parallel_domain_decompose( changes, METH, VERB, TASK, FIRSTCALL )
+  SUBROUTINE parallel_domain_decompose( changes, VERBLEVEL, METH, FIRSTCALL )
     LOGICAL, INTENT(INOUT) :: changes
+    INTEGER, INTENT(IN), OPTIONAL :: VERBLEVEL
     INTEGER, INTENT(IN), OPTIONAL :: METH
-    LOGICAL, INTENT(IN), OPTIONAL :: VERB, FIRSTCALL
-    INTEGER, INTENT(IN), OPTIONAL :: TASK
+    LOGICAL, INTENT(IN), OPTIONAL :: FIRSTCALL
   END SUBROUTINE parallel_domain_decompose
 
 !--------------------------------------------------------

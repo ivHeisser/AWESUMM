@@ -205,9 +205,9 @@ curstr=strcat('plots/',filebase,'_grid_',num2str(iter),'.fig');
 if saveit==1
     saveas(gcf,curstr)
 end
-curstr=strcat('plots/',filebase,'_grid_',num2str(iter),'.eps');
-if saveit==1
-    saveas(gcf,curstr)
-end
+%curstr=strcat('plots/',filebase,'_grid_',num2str(iter),'.eps');
+%if saveit==1
+%    saveas(gcf,curstr)
+%end
 %close all
 

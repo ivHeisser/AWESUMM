@@ -1,7 +1,7 @@
 !
 ! variable thresholding
 !
-MODULE VT
+MODULE VT !variable_thresholding
 
 
 
@@ -25,7 +25,7 @@ MODULE VT
   USE input_file_reader
   USE SGS_incompressible
 
-  !USE user_case
+#define DEBUG_INTERPOL
   
   
   
@@ -71,12 +71,10 @@ MODULE VT
   
   REAL (pr), DIMENSION(3,3) :: Vertex__Triangle    
   
-
   REAL (pr)                 :: Forcing_Norm_Denom__av, Forcing_Norm_Denom__av_Evol
   INTEGER                   :: Number__av, Number__av_Evol
 
-
-  INTEGER            :: Allocate_Status
+  INTEGER                   :: Allocate_Status
 
 
 
@@ -417,31 +415,40 @@ CONTAINS
 
     INTEGER,                      INTENT (IN)      ::  n_var__AdpEpsSp
 
-    INTEGER                ::  i
-    INTEGER                ::  j
-    
     
     ! Spatial Adaptive Epsilon
     REAL (pr), DIMENSION (1, nwlt, dim)            ::  d__eps_in_SpatialSpace_old   ! 1st derivatives  of  epsilon  @ previous time_step
     REAL (pr), DIMENSION (1, nwlt, dim)            ::  d2__eps_in_SpatialSpace_old  ! 2nd derivatives  of  epsilon  @ previous time_step
-   
+
     REAL (pr), DIMENSION (dim, nwlt)               ::  x_interpolation              ! Interpolation Location ::  ( x-u*dt ; y-v*dt ; z-w*dt )
-   
+
     INTEGER,   DIMENSION (2)                       ::  var_array_interpolation
 
-   
+  
+    !REAL (pr), DIMENSION (1, nwlt, dim)            ::  d__n_var_AdpEpsSp   ! 1st derivatives  of  u(n_var__AdpEpsSp)
+    !REAL (pr), DIMENSION (1, nwlt, dim)            ::  d2__n_var_AdpEpsSp  ! 2nd derivatives  of  u(n_var__AdpEpsSp)
+    !REAL (pr), DIMENSION (nwlt)                    ::  du_AdpEpsSp         ! sqrt( d__n_var_AdpEpsSp(1,:,1)**2  +  d__n_var_AdpEpsSp(1,:,2)**2 )
+
+    INTEGER                ::  i
+    INTEGER                ::  j
 
 
-    REAL (pr), DIMENSION (1, nwlt, dim)            ::  d__n_var_AdpEpsSp   ! 1st derivatives  of  u(n_var__AdpEpsSp)
-    REAL (pr), DIMENSION (1, nwlt, dim)            ::  d2__n_var_AdpEpsSp  ! 2nd derivatives  of  u(n_var__AdpEpsSp)
-
-    REAL (pr), DIMENSION (nwlt)                    ::  du_AdpEpsSp
 
 
 
-    var_array_interpolation(1) = 1
 
 
+
+
+
+    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN
+
+       IF( .not. ALLOCATED(eps_in_SpatialSpace) )       ALLOCATE   (eps_in_SpatialSpace(1:nwlt), STAT=Allocate_Status)
+       IF(       ALLOCATED(eps_in_SpatialSpace) ) THEN
+                                                        DEALLOCATE (eps_in_SpatialSpace)
+                                                        ALLOCATE   (eps_in_SpatialSpace(1:nwlt), STAT=Allocate_Status)
+       ENDIF
+    ENDIF
 
 
 
@@ -453,14 +460,9 @@ CONTAINS
     IF( do_Adp_Eps_Spatial==.TRUE. ) THEN 
     
 
-       IF( .not. ALLOCATED(eps_in_SpatialSpace) )       ALLOCATE   (eps_in_SpatialSpace(1:nwlt), STAT=Allocate_Status)
-       IF(       ALLOCATED(eps_in_SpatialSpace) ) THEN
-                                                        DEALLOCATE (eps_in_SpatialSpace)
-                                                        ALLOCATE   (eps_in_SpatialSpace(1:nwlt), STAT=Allocate_Status)
-       ENDIF
-     
        eps_in_SpatialSpace(:)  =   u(:,n_var_Epsilon)
 
+       var_array_interpolation(1) = 1
 
 
 
@@ -487,8 +489,8 @@ CONTAINS
                           eps_in_SpatialSpace(i) = eps_max__AdpEpsSp
                           !PRINT *, 'n_var_Epsilon IC_Type = 1 Otside',    u(i,n_var_Epsilon) 
                        ENDIF
-                    END IF
-                 END DO
+                    ENDIF
+                 ENDDO
               ENDIF
           ENDIF  
           
@@ -510,7 +512,7 @@ CONTAINS
                         d2__eps_in_SpatialSpace_old(1,:,:), &
                         j_lev, nwlt, 1, 11, &                      !meth=1
                         1 , 1, 1)
-                        !nwlt , 1:dim, nwlt )
+                        !ne , 1:dim, ne )
                         
        !Examples of How to Call  c_diff_fast(...)
        !CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, 1, 10, ne, 1, ne)
@@ -542,12 +544,41 @@ CONTAINS
           !!!!!!!!   I M P L E M E N T    T H I S 
           !x_interpolation(i, j) = xyzlimits(1,:)+MOD(x(j, :)-xyzlimits(1,:)- dt*u(j, :), xyzlimits(2,:)-xyzlimits(1,:))
 
-       ENDDO
+       END DO
        !!! N O T E ::   (( In Parallel ))
-       !!!                               Check with Alexei ::  
-       !!!                                                    -dt*u  may point to the locations not on myRank.
-       !!!                                                    Make sure that interpolate(..) will handle it correctly
-       !!!                                                    Otherwise ....
+       !!!                                
+       !!!                                 Question ::   -dt*u(:, 1:dim)   may point to the locations not on myRank ?
+       !!!                                
+       !!!                                 Answer   ::   very unlikely !!
+       !!!
+       !!!                                               User(s) must make sure that   -dt*u(:, 1:dim)  is small enough
+       !!!                                               so that it lay within the  Boundary_Zone of  myRank
+       !!!
+       !!!                                               In general, 1) CFL has been checked by the "Highest Level of Resolution"  (i.e. smallest dx);
+       !!!                                                              consequently,  dt*u(:, 1:dim)  should be small enough.
+       !!!
+       !!!                                                           2) Each processes has its own  Boundary_Zone  and  J_tree nodes;
+       !!!                                                              therefore,  x - dt*u(:, 1:dim)  should lay within the  Boundary_Zone
+       !!!                                                                          provided that  dt*u(:, 1:dim)  is small enough.
+       !!! 
+       !!!                                               Otherwise ....  :(
+       !!!                                
+#ifdef DEBUG_INTERPOL
+       !IF (par_rank.EQ.0) THEN
+       PRINT *, ' ?????????????????? Before Interpolation ??????????????? '
+       PRINT *, ' Process  ::: ', par_rank
+       IF     (dim==2) THEN
+       WRITE (*,'( " MinVAL  x - dt*u(:, 1:dim) ", 2(es15.7), " " )') MINVAL(x_interpolation(1,:)), MINVAL(x_interpolation(2,:))
+       WRITE (*,'( " MAxVAL  x - dt*u(:, 1:dim) ", 2(es15.7), " " )') MAXVAL(x_interpolation(1,:)), MAXVAL(x_interpolation(2,:))
+       PRINT *, ' ??????????????????????????????????????????????????????? '
+       ELSEIF (dim==3) THEN
+       WRITE (*,'( " MinVAL  x - dt*u(:, 1:dim) ", 3(es15.7), " " )') MINVAL(x_interpolation(1,:)), MINVAL(x_interpolation(2,:)), MINVAL(x_interpolation(3,:))
+       WRITE (*,'( " MAxVAL  x - dt*u(:, 1:dim) ", 3(es15.7), " " )') MAXVAL(x_interpolation(1,:)), MAXVAL(x_interpolation(2,:)), MAXVAL(x_interpolation(3,:))
+       PRINT *, ' ??????????????????????????????????????????????????????? '
+       ENDIF
+       !ENDIF
+!#undef DEBUG_INTERPOL
+#endif
 
 
 
@@ -564,14 +595,14 @@ CONTAINS
 
        ! Interpolate Epsilon_Old   At the   Location (x –u*dt; y-v*dt; z-w*dt)
        ! interpolate ( u, du, nwlt, n_var, x_size, x, interpolation_order, var_size, var, res )   in   wavelet_filters.f90
-!       CALL interpolate ( eps_in_SpatialSpace, &                                   ! u(1:nwlt, 1:n_var)                        ! function
-!                          d__eps_in_SpatialSpace_old, &                            ! du(1:n_var,1:nwlt,1:dim)                  ! derivatives
-!                          nwlt, 1, nwlt, &                                         ! nwlt, n_var, x_size
-!                          x_interpolation, &                                       ! x(1:dim,1:x_size)                         ! points to interpolate into
-!                          1, &                                                     ! interpolation_order                       ! (order: 0, 1, 3) 
-!                          1, &                                                     ! var_size
-!                          var_array_interpolation, &                               ! var(1:var_size)                           ! variables to interpolate for
-!                          eps_in_SpatialSpace)                                     ! res(1:var_size,1:x_size)                  ! interpolation result
+       CALL interpolate ( eps_in_SpatialSpace, &                                   ! u(1:nwlt, 1:n_var)                        ! function
+                          d__eps_in_SpatialSpace_old, &                            ! du(1:n_var,1:nwlt,1:dim)                  ! derivatives
+                          nwlt, 1, nwlt, &                                         ! nwlt, n_var, x_size
+                          x_interpolation, &                                       ! x(1:dim,1:x_size)                         ! points to interpolate into
+                          1, &                                                     ! interpolation_order                       ! (order: 0, 1, 3) 
+                          1, &                                                     ! var_size
+                          var_array_interpolation, &                               ! var(1:var_size)                           ! variables to interpolate for
+                          eps_in_SpatialSpace)                                     ! res(1:var_size,1:x_size)                  ! interpolation result
 
 
 
@@ -619,7 +650,7 @@ CONTAINS
            !PRINT *, 'MAXVAL(du_AdpEpsSp(:))  ::::  ',    MAXVAL(du_AdpEpsSp(:)) 
 
            !u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * dt * Forcing_Factor__AdpEpsSp * ( abs(du_AdpEpsSp(:)/MAXVAL(du_AdpEpsSp(:))) - Psgs_diss_goal__AdpEpsSp ) 
-!u(:,6) = du_AdpEpsSp(:)
+           !u(:,6) = du_AdpEpsSp(:)
 
 
 
@@ -685,13 +716,12 @@ CONTAINS
       !PRINT *, ' ????? MINVAL u(i,n_var_Epsilon)  ::::  ',  MINVAL(u(:,n_var_Epsilon))
       !PRINT *, ' ??????????????????????????????????????????????????????? '
       !ENDIF
-
            
        eps_in_SpatialSpace(:)  =   u(:,n_var_Epsilon)
        
 
 
-       ENDIF   ! IF (iwrite <= 1) THEN     ! IF (t_local <= 0.01) THEN
+       END IF   ! IF (iwrite <= 1) THEN     ! IF (t_local <= 0.01) THEN
        
     END IF   ! IF( do_Adp_Eps_Spatial==.TRUE. ) THEN 
 
@@ -701,27 +731,17 @@ CONTAINS
 
 
 
-!    IF( do_Adp_Eps_Spatial_Evol==.TRUE. ) THEN 
-!    
-!
-!       IF( .not. ALLOCATED(eps_in_SpatialSpace) )       ALLOCATE   (eps_in_SpatialSpace(1:nwlt), STAT=Allocate_Status)
-!       IF(       ALLOCATED(eps_in_SpatialSpace) ) THEN
-!                                                        DEALLOCATE (eps_in_SpatialSpace)
-!                                                        ALLOCATE   (eps_in_SpatialSpace(1:nwlt), STAT=Allocate_Status)
-!       ENDIF
-!     
-!
-!
-!       ! Bounding Epsilon 
-!       Do i=1, nwlt
-!          !u(:,n_var_EpsilonEvol) = MAX( eps_min__AdpEpsSp,  MIN( eps_max__AdpEpsSp, u(:,n_var_EpsilonEvol) ) )
-!           u(i,n_var_EpsilonEvol) = MAX( eps_min__AdpEpsSp,  MIN( eps_max__AdpEpsSp, u(i,n_var_EpsilonEvol) ) )
-!       END DO
-!     
-!       
+    IF( do_Adp_Eps_Spatial_Evol==.TRUE. ) THEN 
+
+       ! Bounding Epsilon 
+       Do i=1, nwlt
+          !u(:,n_var_EpsilonEvol) = MAX( eps_min__AdpEpsSp,  MIN( eps_max__AdpEpsSp, u(:,n_var_EpsilonEvol) ) )
+           u(i,n_var_EpsilonEvol) = MAX( eps_min__AdpEpsSp,  MIN( eps_max__AdpEpsSp, u(i,n_var_EpsilonEvol) ) )
+       END DO
+       
 !       eps_in_SpatialSpace(:)  =   u(:,n_var_EpsilonEvol)
-!
-!    END IF   ! IF( do_Adp_Eps_Spatial==.TRUE. ) THEN 
+
+    END IF   ! IF( do_Adp_Eps_Spatial==.TRUE. ) THEN 
 
     
     

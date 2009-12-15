@@ -83,7 +83,7 @@ PROGRAM wavelet_transform
   INTEGER, DIMENSION(3) :: nxyz_a
   INTEGER   :: i, j, k,  ix, iy, idim ! dummy variables
   INTEGER   :: ie, ih, ixh, iyh, type
-  INTEGER   :: iii,meth2,iter_lev,iter_grid, iwrite_init
+  INTEGER   :: iii,meth2,iter_lev,iter_grid
   INTEGER   ::  n_l, n_h, iter, iter_max, inum, idenom
 
   LOGICAL :: new_grid
@@ -107,6 +107,9 @@ PROGRAM wavelet_transform
   INTEGER :: i1(1), ixyz(3) !test 
   
 
+#ifdef OLEG_CONV !OLEG: convergence test
+  INTEGER :: iwrite_init
+#endif
   
   CALL timer_start(1)
   
@@ -212,10 +215,12 @@ PROGRAM wavelet_transform
      CALL test_alloc( io_status, 'scaleCoeff in main', n_var )
      scaleCoeff = 1.0_pr
   END IF
-
+  
   iter = 0
-  IF (IC_restart) &                   ! for pure restart we don't
-       j_IC = j_mx                    ! want to change anything, so j_IC := j_mx
+  
+  ! for pure restart we don't want to change anything
+  IF (IC_restart_mode.EQ.1 .OR. IC_restart_mode.EQ.2) &
+       j_IC = j_mx
 
   j_mx_adj = MIN(j_IC,j_mx)
   
@@ -475,9 +480,9 @@ PROGRAM wavelet_transform
      !********* Write header for stats _log file*******************
      CALL write_log_header( j_mx, dim )
 
-
+     
      CALL open_single_file( 'user_stats', 'replace' )
-     !     OPEN  (13, FILE = 'results/'//TRIM(file_gen)//'_comp_rate', FORM='formatted', STATUS='replace') ; CLOSE (13)
+     !     OPEN  (13, FILE = TRIM(res_path)//TRIM(file_gen)//'_comp_rate', FORM='formatted', STATUS='replace') ; CLOSE (13)
 
 
 
@@ -501,19 +506,22 @@ PROGRAM wavelet_transform
 
      num1_tmp = 0     ! DEBUG number of adapt_grid calls
 
-     iwrite_init = iwrite
 
+     
 #ifdef OLEG_CONV !OLEG: convergence test
-  PRINT *, 'CONVERGENCE TEST: doing double loop for eta and eps'
-  EPS_LOOP: DO WHILE(eps >= eps_run) 
-  eta = eps**2
-!  eta = eta_max 
-!  ETA_LOOP: DO WHILE (eta >= eta_min) 
-     tol1 = MIN(1.0e-3_pr*eps, 1.0e-3_pr*SQRT(eta)) 
-     tol2 = MIN(1.0e-3_pr*eps, 1.0e-3_pr*SQRT(eta)) 
-     tol3 = MIN(1.0e-3_pr*eps, 1.0e-3_pr*SQRT(eta))
-	 iter = 1 
+     iwrite_init = iwrite
+     PRINT *, 'CONVERGENCE TEST: doing double loop for eta and eps'
+     EPS_LOOP: DO WHILE(eps >= eps_run) 
+        eta = eps**2
+        !  eta = eta_max 
+        !  ETA_LOOP: DO WHILE (eta >= eta_min) 
+        tol1 = MIN(1.0e-3_pr*eps, 1.0e-3_pr*SQRT(eta)) 
+        tol2 = MIN(1.0e-3_pr*eps, 1.0e-3_pr*SQRT(eta)) 
+        tol3 = MIN(1.0e-3_pr*eps, 1.0e-3_pr*SQRT(eta))
+        iter = 1 
 #endif
+
+
      new_grid = .TRUE. !tmp
      j_mx_adj = j_mx !tmp
 
@@ -805,20 +813,24 @@ PROGRAM wavelet_transform
         
         IF( BTEST(debug_level,0) ) PAUSE
      END DO
+     
+     
 #ifdef OLEG_CONV
      !OLEG: convergence test  
      CALL user_stats(u, j_mn, -1) ! final user defined staistics output
      iwrite = iwrite + 1
-!     eta = 0.01_pr*eta !tmp
-!  END DO ETA_LOOP
-  eps = 0.1_pr*eps !tmp
+     !     eta = 0.01_pr*eta !tmp
+     !  END DO ETA_LOOP
+     eps = 0.1_pr*eps !tmp
   END DO EPS_LOOP
   eps = 10.0_pr * eps
-!  eta = 100.0_pr * eta
+  !  eta = 100.0_pr * eta
   eta = eps**2
   iwrite_init = iwrite-1
 #endif
-
+  
+  
+  
      IF( BTEST(debug_level,0).AND.par_rank.EQ.0 ) &                    ! print statistics from MAIN
           PRINT *, 'DEBUG: number of adapt_grid call is ', num1_tmp    !
 !!$     PAUSE
@@ -892,22 +904,27 @@ PROGRAM wavelet_transform
   IF (par_rank.EQ.0) WRITE (6,'("Start Time Integration"/)')
   new_grid = .TRUE.
   
+  
   !*********** Initial Conditions ************
   IF(IC_restart) THEN
-     iwrite = IC_restart_station !write next file # as one plus the restart file #
      twrite = t 
      first_loop_after_restart = .TRUE.
   ELSE
+#ifdef OLEG_CONV
+     !OLEG: convergence test  
      iwrite = iwrite_init+1
+#endif
      it = 0 ; t = t_begin ; twrite = t_begin + dtwrite;
      first_loop_after_restart = .FALSE.
   END IF
+  
+  
   first_time_integration_iter = .TRUE.
   dt_original = dt
   ALLOCATE ( force(1:dim), STAT=io_status )
   CALL test_alloc( io_status, 'force in main', dim )
   force = 0.0_pr
-
+  
   
   ! total time till the end of time integration, CUMULATIVE
   CALL timer_start(1)
@@ -1195,7 +1212,7 @@ PROGRAM wavelet_transform
         !        IF (INT (t/dtwrite) > 0 .AND. ABS (t - INT (t/dtwrite)*dtwrite) < dt) THEN  
         IF (wlog) WRITE (6,*) "Saving data ..."
         twrite = twrite + dtwrite
-        iwrite = iwrite + 1 !uncommented DanG. 6/16/2003
+        iwrite = iwrite + 1
      END IF
 
      

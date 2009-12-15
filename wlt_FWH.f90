@@ -27,8 +27,8 @@ CONTAINS
     IF( additional_nodes_initialized  ) THEN
        DO ipatch = 1,n_additional_patches
           WRITE(string,'(I4.4)') ipatch
-          OPEN(UNIT=100+(2*ipatch-1), FILE = 'results/'//TRIM(file_gen)//'/patch'//string//'.dat', STATUS = 'UNKNOWN', form="FORMATTED")
-          OPEN(UNIT=100+2*ipatch    , FILE = 'results/'//TRIM(file_gen)//'/grid'//string//'.dat', STATUS = 'UNKNOWN', form="FORMATTED")
+          OPEN(UNIT=100+(2*ipatch-1), FILE = TRIM(res_path)//TRIM(file_gen)//'/patch'//string//'.dat', STATUS = 'UNKNOWN', form="FORMATTED")
+          OPEN(UNIT=100+2*ipatch    , FILE = TRIM(res_path)//TRIM(file_gen)//'/grid'//string//'.dat', STATUS = 'UNKNOWN', form="FORMATTED")
        END DO
 
        ZERO = 0

@@ -77,7 +77,7 @@ PROGRAM wavelet_interpolation
   PRINT *,'FILE_NUM_FMT',FILE_NUM_FMT
   PRINT *,'file_num_str',file_num_str,':::'
   WRITE(file_num_str,FILE_NUM_FMT) begin_station_num  
-  IC_filename = TRIM( 'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//''//file_num_str//'.res' )
+  IC_filename = TRIM( 'results/'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//''//file_num_str//'.res' )
   CALL read_solution_dim( IC_filename, EXACT=.TRUE., IGNOREINIT = .TRUE.  )
   !Oleg: possible error with '..'
   PRINT *,'after  read_solution_dim , dim = ', dim
@@ -111,7 +111,7 @@ PROGRAM wavelet_interpolation
     !--------------------
 
      WRITE(file_num_str,FILE_NUM_FMT) station_num
-     IC_filename = TRIM( 'results/c'//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.res' )
+     IC_filename = TRIM( 'results/'//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.res' )
      ! IC_restart is assumed to be known so it is not passed as a parameter into new
      ! endien independent format read_solution_aux...
      ! It is a parameter for read_solution for backward compatibility only.
