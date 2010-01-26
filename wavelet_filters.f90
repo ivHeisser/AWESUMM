@@ -1,3 +1,28 @@
+!-------------------------------------------------------!
+! define whether to use C or Fortran style node pointer !
+#ifdef TREE_NODE_POINTER_STYLE_C
+#undef TREE_NODE_POINTER_STYLE_C
+#endif
+#ifdef TREE_NODE_POINTER_STYLE_F
+#undef TREE_NODE_POINTER_STYLE_F
+#endif
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#define TREE_NODE_POINTER_STYLE_C
+#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#define TREE_NODE_POINTER_STYLE_F
+#else
+#error Please define correct TREE_VERSION
+#endif
+! define whether to use C or Fortran style node pointer !
+!-------------------------------------------------------!
+#define DECLARE_NODE_POINTER INTEGER(pointer_pr)
+
+#ifdef TREE_NODE_POINTER_STYLE_C
+#define DECLARE_NODE_POINTER INTEGER(pointer_pr)
+#elif defined TREE_NODE_POINTER_STYLE_F
+#define DECLARE_NODE_POINTER TYPE(node), POINTER
+#endif
+
 !
 ! wavelet filtering routines
 !
@@ -45,7 +70,7 @@ MODULE wavelet_filters_mod
   LOGICAL, PRIVATE, PARAMETER :: OPTIMIZE_NO = .FALSE., OPTIMIZE_YES = .TRUE.     ! flags
   
   ! --- define for additional interpolation related output ---
-#define INTERP_DEBUG
+!#define INTERP_DEBUG
   ! --- define for additional interpolation related output ---
   
   
@@ -113,7 +138,7 @@ CONTAINS
           ! so far, out of lnwlt nodes fnz_len occupied fil_len space
           ! thus we estimate the space required for the rest of the nodes:
           bulge_fraction = ( fil_len(cl)-fil_len(cl-1) )/REAL( fnz_len(cl) )
-          requested = AINT( (1+lnwlt(cl)-fnz_len(cl))*bulge_fraction) + 1
+          requested = MAX(1.0_pr, AINT( (1+lnwlt(cl)-fnz_len(cl))*bulge_fraction) )
           
 #ifdef INTERP_DEBUG
           PRINT *, '    tree_locate_node() for level ', cl
@@ -348,7 +373,7 @@ CONTAINS
        ! allocate extension
        old_total_arr_len = total_arr_len
 
-       requested = AINT(num*bulge_fraction) + 1 +beg_index(j)-total_arr_len
+       requested = MAX( 1.0_pr, AINT(num*bulge_fraction) + 1 +beg_index(j)-total_arr_len )
 
 #ifdef INTERP_DEBUG
        WRITE (*,'(" original requested:",I8)') requested   ! .GT. 0
@@ -517,13 +542,16 @@ CONTAINS
   
   !-------------------------------------------------------------------------------------------
   SUBROUTINE interpolate ( u, du, nwlt, n_var, &
-       x_size, x, interpolation_order, var_size, var, res, VERB )
+       x_size, x, interpolation_order, var_size, var, res, VERB, &
+       SYNC_U)
     ! Database independent interpolation into array of points x(1:dim,1:x_size),
     ! where dim is the dimension and x_size is the number of points.
     ! Order of interpolation is to be provided (0-nearliest, 1-linear, etc).
     ! Result is to be returned as res(1:nvar,1:x_size),
     ! where var_size is the number of variables to interpolate for, whose global
     ! numbers (1..n_var) are to be provided in the array variables(1:var_size).
+    !
+    ! NOTE, in parallel compilation (with MP defined) the database is db_tree!
     !
     ! Interpolation orders:
     !   0 - nearest leftmost box corner value
@@ -532,6 +560,10 @@ CONTAINS
     !
     USE wlt_trns_vars    ! indx_DB
     USE parallel
+#ifdef MULTIPROC
+    USE db_tree_vars     ! c_pointer
+    USE db_tree          ! is_ok()
+#endif
     INTEGER, INTENT (IN) :: nwlt, &                         !   nwlt, size of U and dU
          n_var, &                                           !   n_var, size of U and dU
          x_size                                             ! number of point to interpolate into
@@ -542,17 +574,24 @@ CONTAINS
     INTEGER, INTENT (IN) :: var_size                        ! number of variables to interpolate for
     INTEGER, INTENT (IN) :: var(1:var_size)                 ! variables to interpolate for
     REAL(pr), INTENT (OUT) :: res(1:var_size,1:x_size)      ! the result of interpolation
-    LOGICAL, INTENT(IN), OPTIONAL :: VERB                   ! print tree statistics
+    LOGICAL, INTENT(IN), OPTIONAL :: VERB,                & ! print tree statistics
+         SYNC_U                                             ! synchronize U from neighbouring processors
 
-    LOGICAL :: do_verb                                      ! print tree statistics
+    LOGICAL :: do_verb,                                   & ! print tree statistics
+         do_sync_u
+    LOGICAL, ALLOCATABLE :: var_mask(:)
     INTEGER :: box(2**dim), box_coord(2**dim), box_j(2**dim), &       ! bounding box
          box_tmp(2**dim), box_coord_tmp(2**dim), box_j_tmp(2**dim), & !
          point_number, &
          ONE(1:dim), &          ! constant
          i_index_jl(dim), &     ! index of low corner of the bounding box
          i_index(dim), &        !
-         i, j, k, j_df, &       ! counters
-         wlt_type, &
+         n_var_of_db, &         ! DB parameter VAL_NUM
+         nwlt_extra, &          ! number of iwlt nodes from other processors
+         i, j, k, j_df, iii, &  ! counters
+         iwlt_extra, &          ! iwlt index for a processor boundary zone nodes
+         var_size_du, &         ! variables to store du
+         wlt_type, proc, &      ! counters
          errnum, chi, &
          face_type(0:3**dim-1), &   ! array of face types
          ftc                        ! counter in face types(:)    
@@ -565,9 +604,16 @@ CONTAINS
     REAL(pr) :: rel_x(dim), rel_dx(dim), &
          ubox(var_size,2**dim), &            ! box of u values
          dubox(var_size,2**dim,dim)          ! box of du values
-    LOGICAL :: box_complete                  ! true if all box nodes exist
-    
+    LOGICAL :: box_complete, &               ! true if all box nodes exist
+         error                               ! if error has happened
+    REAL(pr), ALLOCATABLE :: u_extra(:,:)           ! function, U, of the boundary zone
+    REAL(pr), ALLOCATABLE :: du_extra(:,:,:)        ! derivatives, dU, of the boundary zone
+    REAL(pr) :: tmp_u_du (var_size*(1+dim))  ! tmp buffer for function values
 
+#ifdef MULTIPROC
+    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
+#endif
+    
     !===================================================
     ! test input
     !===================================================
@@ -592,6 +638,10 @@ CONTAINS
     !===================================================
     do_verb = .TRUE.
     IF (PRESENT(VERB)) do_verb = VERB
+#ifdef MULTIPROC
+    do_sync_u = .TRUE.
+    IF (PRESENT(SYNC_U)) do_sync_u = SYNC_U
+#endif
 
     QUAD = 2**dim
     ONE = 1
@@ -633,9 +683,58 @@ CONTAINS
     ! allocate space for j_mn (regular nonperiodic grid)
     lnwlt(j_mn) = PRODUCT(mxyz(1:dim)*2**(j_mn-1)+ONE(1:dim))
     CALL tree_allocate_level( j_mn, lnwlt(j_mn), OPTIMIZE_NO ) ! allocate space for j_mn level
-
-
-    ! fill tree at j_mn level
+    
+    
+    
+    
+#ifdef MULTIPROC
+    ! 1) test if it is enough storage in the DB to keep there the data required for the interpolation
+    CALL DB_GET_PARAMETER (n_var_of_DB)
+    error = .FALSE.
+    IF (interpolation_order.EQ.3) THEN
+       IF (var_size*(1+dim).GT.n_var_DB) error = .TRUE.
+    ELSE
+       IF (var_size.GT.n_var_DB) error = .TRUE.
+    END IF
+    IF (error) THEN
+       IF (par_rank.EQ.0) THEN
+          WRITE (*,'("Number of variables in the database has to be increased")')
+          WRITE (*,'("to store all the data required for the interpolation.")')
+          WRITE (*,'("Another option - change parallel interpolation algorithm.")')
+       END IF
+       CALL parallel_finalize; STOP
+    END IF
+    ! 2) write U and DU into the DB
+    ii = 1                            ! running index of DB variable to write into
+    ALLOCATE (var_mask(1:n_var_DB))   ! parallel synchronization mask
+    var_mask = .FALSE.
+    DO i=1,var_size
+       CALL write_DB ( u(1:nwlt, var(i)), nwlt, ii, ii, j_lev )
+       ii = ii + 1
+    END DO
+    var_size_du = 0
+    IF (interpolation_order.EQ.3) THEN
+       DO i=1,var_size
+          DO j=1,dim
+             CALL write_DB ( du(var(i), 1:nwlt, j), nwlt, ii, ii, j_lev )
+             ii = ii + 1
+          END DO
+       END DO
+       var_size_du = var_size*dim
+    END IF
+    var_mask(1:var_size+var_size_du) = .TRUE.
+    ! 3) synchronize U for all the required variables
+    CALL request_known_list (var_mask, n_var_DB, list_sig, j_lev)
+    ! 4) allocate U/DU for the boundary zone
+    nwlt_extra = SIZE(nodebuffer_to_recv)
+    ALLOCATE (u_extra(nwlt+1:nwlt+nwlt_extra,1:var_size))
+    IF (interpolation_order.EQ.3) THEN
+       ALLOCATE (du_extra(1:var_size,nwlt+1:nwlt+nwlt_extra,1:dim))
+    END IF
+#endif
+    
+    
+    ! fill tree at j_mn level (by sig/adj nodes of the current processor)
     DO j = 1, j_mn
        DO ftc = 0, 3**dim - 1
           DO wlt_type = MIN(j-1,1),2**dim-1
@@ -648,7 +747,7 @@ CONTAINS
                    ii = 1+SUM(ixyz(1:dim)*i_pjm(0:dim-1))               ! 1D coord on j_mn
                    
                    CALL tree_set_ptr_iwlt( j_mn, ii, 0, indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%i )
-
+                   
 #ifdef INTERP_DEBUG
                    IF (V2) WRITE(*,'(A,'//CHAR(ICHAR('0')+dim)//'(I8,X),X,A,I8,X,A,I8,X,A,I8)') &
                         'ixyz=',ixyz,'ii=',ii,'indx_DB%ii=',indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%ixyz,&
@@ -659,6 +758,50 @@ CONTAINS
           END DO
        END DO
     END DO
+#ifdef MULTIPROC
+    ! 4) fill tree at j_mn level (by sig/adj nodes of the boundary zone of the current processor)
+    !    write nwlt_extra values for j_mn
+    iwlt_extra = nwlt+1
+    DO proc = 0, par_size-1
+       IF (proc.NE.par_rank) THEN
+          DO j = 1, j_mn
+             DO wlt_type = MIN(j-1,1),2**dim - 1
+                DO ftc = 0, 3**dim - 1
+                   CALL DB_get_initial_type_level_node (proc,wlt_type,j,ftc,ii,c_pointer,list_sig)
+                   IF(ii > 0) THEN
+                      DO WHILE (is_ok(c_pointer))
+                         CALL DB_get_coordinates_by_pointer (c_pointer, ixyz)    ! 3D coord on j_mx
+                         ixyz = ixyz / 2**(j_mx-j_mn)                         ! 3D coord on j_mn
+                         ii = 1+SUM(ixyz(1:dim)*i_pjm(0:dim-1))               ! 1D coord on j_mn
+                         
+                         CALL tree_set_ptr_iwlt( j_mn, ii, 0, iwlt_extra )
+                         CALL DB_get_function_by_pointer( c_pointer, 1,var_size+var_size_du, tmp_u_du )
+                         u_extra (iwlt_extra,1:var_size) = tmp_u_du(1:var_size)
+                         IF (interpolation_order.EQ.3) THEN
+                            DO iii=1,dim
+                               du_extra (1:var_size,iwlt_extra,iii) = tmp_u_du(iii*var_size+1:iii*var_size+var_size)
+                            END DO
+                         END IF
+                         iwlt_extra = iwlt_extra + 1
+                         
+#ifdef TREE_NODE_POINTER_STYLE_C
+                         CALL DB_get_next_type_level_node (proc,wlt_type,j,ftc,c_pointer,c_pointer1,list_sig)
+                         c_pointer = c_pointer1  
+#elif defined TREE_NODE_POINTER_STYLE_F
+                         CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                      END DO
+                   END IF
+                END DO
+             END DO
+          END DO
+       END IF
+    END DO
+#endif
+    
+    
+    ! for a periodic case add nonperiodic nodes at j_mn
+    IF (ANY(prd(1:dim).EQ.1)) CALL tree_add_nonperiodic_j_mn( i_pjm )
     
     
 #ifdef INTERP_DEBUG
@@ -791,6 +934,138 @@ CONTAINS
              END DO
           END DO
        END DO
+       
+#ifdef MULTIPROC
+#ifdef INTERP_DEBUG
+       IF (V2) WRITE (*,'("PARALLEL SECTION STARTS:")')
+#endif
+       ! 4) fill tree at j level (by sig/adj nodes of the boundary zone of the current processor)
+       !    write nwlt_extra values for j
+       DO proc = 0, par_size-1
+          IF (proc.NE.par_rank) THEN
+             DO wlt_type = MIN(j-1,1),2**dim - 1
+                DO ftc = 0, 3**dim - 1
+                   CALL DB_get_initial_type_level_node (proc,wlt_type,j,ftc,ii,c_pointer,list_sig)
+                   IF(ii > 0) THEN
+                      DO WHILE (is_ok(c_pointer))
+                         CALL DB_get_coordinates_by_pointer (c_pointer, ixyz)    ! 3D coord on j_mx
+                         ixyz_jl = ixyz / 2**(j_mx-j_lev)                     ! 3D coord on j_lev
+                         ii = 1+SUM(ixyz(1:dim)*i_p(0:dim-1))                 ! 1D coord on j_lev
+                         ixyz = ixyz_jl / 2**(j_lev-j_mn)                        ! 3D coord on j_mn
+                         ii = 1+SUM(ixyz(1:dim)*i_pjm(0:dim-1))                  ! 1D coord on j_mn
+                         
+!------------------------
+                         
+                         ! search for the direct parent of the node of level j
+                         ! through the already created tree starting from j_mn;
+                         ! current level - j_search, current index - ii
+                         j_search = j_mn
+#ifdef INTERP_DEBUG
+                         IF (V1) WRITE (*,'(A,'//CHAR(ICHAR('0')+dim)//'(I8,X),A,'//CHAR(ICHAR('0')+dim)//'(I8,X),A,I8,A,I8)') &
+                              'START SEARCH FOR',ixyz_jl, ',ixyz=',ixyz,&
+                              ',from ii=',ii,' of wlt_type=',wlt_type
+#endif
+                         DO WHILE( j_search.LT.j )
+                            IF ( tree_get_ptr( j_search, ii ).NE.0 ) THEN
+                               ! some parent of the node with some children
+                               IF (j_search+1.EQ.j) THEN
+                                  ! this is the direct parent of the node to be added
+                                  ! write that newly created child
+                                  ! add nonzero node
+                                  CALL tree_set_iwlt( j_search+1, &
+                                       tree_get_ptr( j_search, ii )+wlt_type, &
+                                       iwlt_extra )
+                                  ! count that nonzero node added
+                                  fnz_len(j) = fnz_len(j) + 1
+#ifdef INTERP_DEBUG
+                                  IF (V1) PRINT *, '  added (1) to tree level/wlt_type',j_search+1,wlt_type,&
+                                       'at',tree_get_ptr( j_search, ii )+wlt_type
+#endif
+                                  EXIT
+                               ELSE
+#ifdef INTERP_DEBUG
+                                  IF (V1) PRINT *,'-------------------'
+                                  IF (V1) PRINT *,'j_search=', j_search
+#endif
+                                  ! this is some parent, so we should walk along the tree
+                                  ! to find the direct parent of the node;
+                                  ! compute child index of the node of level j_search+1:
+                                  ixyz_jl = ixyz_jl - ixyz*2**(j_lev-j_search) ! rel to root coord at j_lev
+                                  ixyz = ixyz_jl / 2**(j_lev-j_search-1)
+#ifdef INTERP_DEBUG
+                                  IF (V1) PRINT *,'new ixyz_jl=',ixyz_jl
+                                  IF (V1) PRINT *,'new ixyz   =',ixyz
+#endif
+                                  node_wlt_type = SUM(ixyz(1:dim)*powscale(1:dim))
+#ifdef INTERP_DEBUG
+                                  IF (V1) PRINT *, 'node_wlt_type =', node_wlt_type
+#endif
+                                  ! set the index of the next level node - possible parent
+                                  ii = tree_get_ptr( j_search, ii ) + node_wlt_type
+#ifdef INTERP_DEBUG
+                                  IF (V1) PRINT *,'new ii=',ii
+                                  !PAUSE '***'
+#endif
+                                  ! step to the next tree level
+                                  j_search = j_search + 1
+                               END IF
+                            ELSE
+                               ! some parent of the node without childen
+                               IF (j_search+1.EQ.j) THEN
+                                  ! this is the direct parent of the node to be added
+                                  ! set pointer to its new children
+                                  CALL tree_set_ptr( j_search, ii, fil_len(j)+1 )
+#ifdef INTERP_DEBUG
+                                  IF (V1) WRITE (*,'("  adding at",I8,"(at",I8,")")') fil_len(j)+1, fil_len(j)+1+wlt_type
+#endif
+                                  ! propagate parent data as child[0]
+                                  CALL tree_set_iwlt( j_search+1, fil_len(j)+1, tree_get_iwlt( j_search, ii ) )
+                                  ! write that newly created child
+                                  CALL tree_set_iwlt( j_search+1, fil_len(j)+1+wlt_type, iwlt_extra )
+                                  ! repoint running index to the next free space
+                                  fil_len(j) = fil_len(j) + QUAD
+                                  ! count that newly created child addition
+                                  fnz_len(j) = fnz_len(j) + 1
+#ifdef INTERP_DEBUG
+                                  IF (V1) PRINT *, '  added (2) to tree level/wlt_type',j_search+1,wlt_type
+#endif
+                               ELSE
+#ifdef INTERP_DEBUG
+                                  IF (V1) PRINT *, '  skipped non-AMR node'
+#endif
+                               END IF
+                               ! otherwise, if (j_search+1.NE.j), there is an attempt to add
+                               ! a non-AMR node of some higher level without all its parents;
+                               ! we are not considering such nodes for interpolation purposes
+                               EXIT
+                            END IF
+                         END DO
+                         
+                         CALL DB_get_function_by_pointer( c_pointer, 1,var_size+var_size_du, tmp_u_du )
+                         u_extra (iwlt_extra,1:var_size) = tmp_u_du(1:var_size)
+                         IF (interpolation_order.EQ.3) THEN
+                            DO iii=1,dim
+                               du_extra (1:var_size,iwlt_extra,iii) = tmp_u_du(iii*var_size+1:iii*var_size+var_size)
+                            END DO
+                         END IF
+                         
+                         iwlt_extra = iwlt_extra + 1
+                         
+#ifdef TREE_NODE_POINTER_STYLE_C
+                         CALL DB_get_next_type_level_node (proc,wlt_type,j,ftc,c_pointer,c_pointer1,list_sig)
+                         c_pointer = c_pointer1  
+#elif defined TREE_NODE_POINTER_STYLE_F
+                         CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                      END DO
+                   END IF
+                END DO
+             END DO
+          END IF
+       END DO
+#endif
+       !PRINT *, 'j=',j,'iwlt_extra=', iwlt_extra
+       
        ! set beg_index for the next level
        ! (fil_len is cumulative)
        beg_index(j+1) = beg_index(j) + fil_len(j) - fil_len(j-1)
@@ -805,9 +1080,9 @@ CONTAINS
     IF (do_verb) CALL tree_stat( j_mn, j_lev )
     
     
-    ! for a periodic case add nonperiodic nodes at j_mn
-    IF (ANY(prd(1:dim).EQ.1)) CALL tree_add_nonperiodic_j_mn( i_pjm )
-    
+    !DO ii=i_pjm(1),i_pjm(dim)
+    !   IF (tree%arr(ii)%iwlt.EQ.0)
+    !CALL parallel_finalize; STOP
     
 #ifdef INTERP_DEBUG
     IF (V3) THEN
@@ -975,7 +1250,7 @@ CONTAINS
        IF (V2) WRITE (*,'("FINAL BOX (indices)[",'//CHAR(ICHAR('0')+QUAD)//'I8"] at j=",'//CHAR(ICHAR('0')+2**dim)//'I4)')&
             box,box_j
 #endif
-       ! convert box to iwlt indices
+       ! convert box to iwlt indices (nwlt + nwlt_extra)
        DO i=1,2**dim
           box(i) = tree_get_iwlt( box_j(i), box(i) )
        END DO
@@ -1015,9 +1290,15 @@ CONTAINS
           ! 
           ! (nearest leftmost box corner)
           !-----------------------
-          DO i=1,var_size
-             res(i,point_number) = u( box(1), var(i) )
-          END DO
+          IF (box(1).LE.nwlt) THEN
+             DO i=1,var_size
+                res(i,point_number) = u( box(1), var(i) )
+             END DO
+          ELSE
+             DO i=1,var_size
+                res(i,point_number) = u_extra( box(1), var(i) )
+             END DO
+          END IF
 
        ELSE IF (interpolation_order.EQ.1) THEN
           !-----------------------
@@ -1028,7 +1309,12 @@ CONTAINS
           ! write box of u values
           DO i=1,2**dim
              DO ivar=1,var_size
-                ubox(ivar,i) = u( box(i), var(ivar) )
+                IF (box(i).LE.nwlt) THEN
+                   ubox(ivar,i) = u( box(i), var(ivar) )
+                ELSE
+                   !PRINT *, 'box(i)=',box(i), 'nwlt/nwlt_extra=',nwlt,nwlt_extra
+                   ubox(ivar,i) = u_extra( box(i), ivar )
+                END IF
              END DO
           END DO
           CALL interpolate_to_box_1( ubox, res(1,point_number), var_size, var, rel_x )
@@ -1037,8 +1323,13 @@ CONTAINS
           ! write box of u and du values (rescaled to \[0,1\])
           DO i=1,2**dim
              DO ivar=1,var_size
-                ubox(ivar,i) = u( box(i), var(ivar) )
-                dubox(ivar,i,1:dim) = du( var(ivar), box(i), 1:dim ) * rel_dx(1:dim)
+                IF (box(i).LE.nwlt) THEN
+                   ubox(ivar,i) = u( box(i), var(ivar) )
+                   dubox(ivar,i,1:dim) = du( var(ivar), box(i), 1:dim ) * rel_dx(1:dim)
+                ELSE
+                   ubox(ivar,i) = u_extra( box(i), ivar )
+                   dubox(ivar,i,1:dim) = du_extra( ivar, box(i), 1:dim ) * rel_dx(1:dim)
+                END IF
              END DO
           END DO
           !-----------------------
@@ -1054,6 +1345,11 @@ CONTAINS
     !===================================================
     ! delete tree
     !===================================================
+#ifdef MULTIPROC
+    IF (ALLOCATED(var_mask)) DEALLOCATE (var_mask)
+    IF (ALLOCATED(u_extra)) DEALLOCATE (u_extra)
+    IF (ALLOCATED(du_extra))DEALLOCATE (du_extra)
+#endif
     CALL tree_deallocate
     
   END SUBROUTINE interpolate
@@ -1469,3 +1765,19 @@ CONTAINS
   END SUBROUTINE wlt_lowpass_filt
 
 END MODULE wavelet_filters_mod
+
+
+
+!-------------------------------------------------------!
+! define whether to use C or Fortran style node pointer !
+#ifdef TREE_NODE_POINTER_STYLE_C
+#undef TREE_NODE_POINTER_STYLE_C
+#endif
+#ifdef TREE_NODE_POINTER_STYLE_F
+#undef TREE_NODE_POINTER_STYLE_F
+#endif
+#ifdef DECLARE_NODE_POINTER
+#undef DECLARE_NODE_POINTER
+#endif
+! define whether to use C or Fortran style node pointer !
+!-------------------------------------------------------!
