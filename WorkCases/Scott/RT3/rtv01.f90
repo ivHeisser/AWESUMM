@@ -1043,7 +1043,7 @@ CONTAINS
 
           Xtopg = (1.0_pr-layerthresh)*(1.0_pr-peakchange)+layerthresh*peakchange
           Xbotg = layerthresh*(1.0_pr-peakchange)+(1.0_pr-layerthresh)*peakchange
-          
+ 
           Xdelta = 0.1_pr
           
           Xvals(:) = ( u(:,nden) - SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2) ) / MW_in(Nspec)
@@ -1056,14 +1056,14 @@ CONTAINS
           zdiffs(:) =   du(1,:,1)**2 - 2.0_pr*Xvals(:)*d2u(1,:,1)
           DO i=1,nlocal
              IF (zdiffs(i) .ge. 0.0_pr)  THEN
-                zdiffsm(i) =  -du(1,i,1)-SQRT(zdiffs(i))/d2u(1,i,1)
-                zdiffs(i)  =  -du(1,i,1)+SQRT(zdiffs(i))/d2u(1,i,1)
+                zdiffsm(i) =  (-du(1,i,1)-SQRT(zdiffs(i)))/d2u(1,i,1)
+                zdiffs(i)  =  (-du(1,i,1)+SQRT(zdiffs(i)))/d2u(1,i,1)
                 IF (ABS(zdiffsm(i)) < ABS(zdiffs(i))) THEN
                    zdiffs(i) = zdiffsm(i)+x(i,1)
                 ELSE
                    zdiffs(i) = zdiffs(i)+x(i,1)
                 END IF
-                IF (MAX(ABS(zdiffs(i)-x(i,1)), ABS(zdiffs(i)-layertop) )>h_arr(1,i)) zdiffs(i) = -Lxyz(1)
+                IF (ABS(zdiffs(i)-x(i,1))>h_arr(1,i)) zdiffs(i) = -Lxyz(1)
              ELSE
                 zdiffs(i) = -Lxyz(1)
              END IF
@@ -1081,14 +1081,14 @@ CONTAINS
           zdiffs(:) =   du(1,:,1)**2 - 2.0_pr*Xvals(:)*d2u(1,:,1)
           DO i=1,nlocal
              IF (zdiffs(i) .ge. 0.0_pr)  THEN
-                zdiffsm(i) =  -du(1,i,1)-SQRT(zdiffs(i))/d2u(1,i,1)
-                zdiffs(i)  =  -du(1,i,1)+SQRT(zdiffs(i))/d2u(1,i,1)
+                zdiffsm(i) =  (-du(1,i,1)-SQRT(zdiffs(i)))/d2u(1,i,1)
+                zdiffs(i)  =  (-du(1,i,1)+SQRT(zdiffs(i)))/d2u(1,i,1)
                 IF (ABS(zdiffsm(i)) < ABS(zdiffs(i))) THEN
                    zdiffs(i) = zdiffsm(i)+x(i,1)
                 ELSE
                    zdiffs(i) = zdiffs(i)+x(i,1)
                 END IF
-                IF (MAX(ABS(zdiffs(i)-x(i,1)), ABS(zdiffs(i)-layertop) )>h_arr(1,i)) zdiffs(i) = Lxyz(1)
+                IF (ABS(zdiffs(i)-x(i,1))>h_arr(1,i)) zdiffs(i) = Lxyz(1)
              ELSE
                 zdiffs(i) = Lxyz(1)
              END IF
@@ -8873,8 +8873,8 @@ CONTAINS
           zdiffs(:) =   du(1,:,1)**2 - 2.0_pr*Xvals(:)*d2u(1,:,1)
           DO i=1,nwlt
              IF (zdiffs(i) .ge. 0.0_pr)  THEN
-                zdiffsm(i) =  -du(1,i,1)-SQRT(zdiffs(i))/d2u(1,i,1)
-                zdiffs(i)  =  -du(1,i,1)+SQRT(zdiffs(i))/d2u(1,i,1)
+                zdiffsm(i) =  (-du(1,i,1)-SQRT(zdiffs(i)))/d2u(1,i,1)
+                zdiffs(i)  =  (-du(1,i,1)+SQRT(zdiffs(i)))/d2u(1,i,1)
                 IF (ABS(zdiffsm(i)) < ABS(zdiffs(i))) THEN
                    zdiffs(i) = zdiffsm(i)+x(i,1)
                 ELSE
@@ -8898,14 +8898,14 @@ CONTAINS
           zdiffs(:) =   du(1,:,1)**2 - 2.0_pr*Xvals(:)*d2u(1,:,1)
           DO i=1,nwlt
              IF (zdiffs(i) .ge. 0.0_pr)  THEN
-                zdiffsm(i) =  -du(1,i,1)-SQRT(zdiffs(i))/d2u(1,i,1)
-                zdiffs(i)  =  -du(1,i,1)+SQRT(zdiffs(i))/d2u(1,i,1)
+                zdiffsm(i) =  (-du(1,i,1)-SQRT(zdiffs(i)))/d2u(1,i,1)
+                zdiffs(i)  =  (-du(1,i,1)+SQRT(zdiffs(i)))/d2u(1,i,1)
                 IF (ABS(zdiffsm(i)) < ABS(zdiffs(i))) THEN
                    zdiffs(i) = zdiffsm(i)+x(i,1)
                 ELSE
                    zdiffs(i) = zdiffs(i)+x(i,1)
                 END IF
-                IF (MAX(ABS(zdiffs(i)-x(i,1)), ABS(zdiffs(i)-layertop) )>h_arr(1,i)) zdiffs(i) = Lxyz(1)
+                IF (MAX(ABS(zdiffs(i)-x(i,1)), ABS(zdiffs(i)-layerbot) )>h_arr(1,i)) zdiffs(i) = Lxyz(1)
              ELSE
                 zdiffs(i) = Lxyz(1)
              END IF
