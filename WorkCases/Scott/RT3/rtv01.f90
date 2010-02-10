@@ -379,7 +379,7 @@ CONTAINS
     REAL (pr) :: pudu(nlocal,3,Nspec)
     REAL (pr) :: mycp, myR, mygamm, zdiff, mygr, tempuse, pshift, minzdiff
     REAL (pr) :: ntem, iterdiff, initdiff, mydel, curtau, fofn, deln, delnold, delfofn
-    REAL (pr) :: tempdel, Xtopg, Xbotg
+    REAL (pr) :: tempdel, Xtopg, Xbotg, Xdelta, layerwidth
     REAL (pr) :: diffdt, difft, curt, actdellen
     REAL (pr), DIMENSION (Nspec) :: myF, myG, myA
     REAL (pr), DIMENSION (2,Nspec) :: lamda
@@ -392,6 +392,7 @@ CONTAINS
     INTEGER, PARAMETER :: methdiff=1, IDdiff=01, meth=1
     REAL (pr) :: topbnd, botbnd, buffsize    
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+    INTEGER :: mynwlt_global
 
           CALL get_all_local_h (h_arr)
 
@@ -1042,42 +1043,62 @@ CONTAINS
 
           Xtopg = (1.0_pr-layerthresh)*(1.0_pr-peakchange)+layerthresh*peakchange
           Xbotg = layerthresh*(1.0_pr-peakchange)+(1.0_pr-layerthresh)*peakchange
+          
+          Xdelta = 0.1_pr
+          
+          Xvals(:) = ( u(:,nden) - SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2) ) / MW_in(Nspec)
+          DO i=1,Nspec-1
+             Xvals(:) = Xvals(:) + u(:,nspc(i))/MW_in(i)
+          END DO
+          Xvals(:) = u(:,nspc(1))/MW_in(1)/Xvals(:)
+          Xvals(:) = (Xvals(:)-Xtopg)/((Xvals(:)-Xtopg)**2 + Xdelta**2)
+          CALL c_diff_fast(Xvals(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 11, 1, 1, 1) 
+          zdiffs(:) =   du(1,:,1)**2 - 2.0_pr*Xvals(:)*d2u(1,:,1)
+          DO i=1,nlocal
+             IF (zdiffs(i) .ge. 0.0_pr)  THEN
+                zdiffsm(i) =  -du(1,i,1)-SQRT(zdiffs(i))/d2u(1,i,1)
+                zdiffs(i)  =  -du(1,i,1)+SQRT(zdiffs(i))/d2u(1,i,1)
+                IF (ABS(zdiffsm(i)) < ABS(zdiffs(i))) THEN
+                   zdiffs(i) = zdiffsm(i)+x(i,1)
+                ELSE
+                   zdiffs(i) = zdiffs(i)+x(i,1)
+                END IF
+                IF (MAX(ABS(zdiffs(i)-x(i,1)), ABS(zdiffs(i)-layertop) )>h_arr(1,i)) zdiffs(i) = -Lxyz(1)
+             ELSE
+                zdiffs(i) = -Lxyz(1)
+             END IF
+          END DO          
+          layertop = MAXVAL(zdiffs(:))
+          CALL parallel_global_sum (REALMAXVAL=layertop)
 
           Xvals(:) = ( u(:,nden) - SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2) ) / MW_in(Nspec)
           DO i=1,Nspec-1
              Xvals(:) = Xvals(:) + u(:,nspc(i))/MW_in(i)
           END DO
           Xvals(:) = u(:,nspc(1))/MW_in(1)/Xvals(:)
+          Xvals(:) = (Xvals(:)-Xbotg)/((Xvals(:)-Xbotg)**2 + Xdelta**2)
           CALL c_diff_fast(Xvals(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 11, 1, 1, 1) 
-
-          zdiffs(:) = x(:,1) + (Xtopg - Xvals(:))/du(1,:,1)
-          !zdiffs(:) =   ( -du(1,:,1) + SQRT( du(1,:,1)**2 + 2.0_pr*(Xtopg - Xvals(:))*d2u(1,:,1) )  ) / d2u(1,:,1)
-          !zdiffsm(:) =  ( -du(1,:,1) - SQRT( du(1,:,1)**2 + 2.0_pr*(Xtopg - Xvals(:))*d2u(1,:,1) )  ) / d2u(1,:,1)
+          zdiffs(:) =   du(1,:,1)**2 - 2.0_pr*Xvals(:)*d2u(1,:,1)
           DO i=1,nlocal
-          !   IF (ABS(zdiffsm(i)) < ABS(zdiffs(i))) THEN
-          !      zdiffs(i) = zdiffsm(i)+x(i,1)
-          !   ELSE
-          !      zdiffs(i) = zdiffs(i)+x(i,1)
-          !   END IF
-             IF (ABS(zdiffs(i)-x(i,1))>h_arr(1,i)) zdiffs(i) = -Lxyz(1)
-          END DO
-          layertop = MAXVAL(zdiffs(:))
-          CALL parallel_global_sum (REALMAXVAL=layertop)
-
-          zdiffs(:) = x(:,1) + (Xbotg - Xvals(:))/du(1,:,1)
-          !zdiffs(:) =   ( -du(1,:,1) + SQRT( du(1,:,1)**2 + 2.0_pr*(Xbotg - Xvals(:))*d2u(1,:,1) )  ) / d2u(1,:,1)
-          !zdiffsm(:) =  ( -du(1,:,1) - SQRT( du(1,:,1)**2 + 2.0_pr*(Xbotg - Xvals(:))*d2u(1,:,1) )  ) / d2u(1,:,1)
-          DO i=1,nwlt
-          !   IF (ABS(zdiffsm(i)) < ABS(zdiffs(i))) THEN
-          !      zdiffs(i) = zdiffsm(i)+x(i,1)
-          !   ELSE
-          !      zdiffs(i) = zdiffs(i)+x(i,1)
-          !   END IF
-             IF (ABS(zdiffs(i)-x(i,1))>h_arr(1,i)) zdiffs(i) = Lxyz(1)
-          END DO
+             IF (zdiffs(i) .ge. 0.0_pr)  THEN
+                zdiffsm(i) =  -du(1,i,1)-SQRT(zdiffs(i))/d2u(1,i,1)
+                zdiffs(i)  =  -du(1,i,1)+SQRT(zdiffs(i))/d2u(1,i,1)
+                IF (ABS(zdiffsm(i)) < ABS(zdiffs(i))) THEN
+                   zdiffs(i) = zdiffsm(i)+x(i,1)
+                ELSE
+                   zdiffs(i) = zdiffs(i)+x(i,1)
+                END IF
+                IF (MAX(ABS(zdiffs(i)-x(i,1)), ABS(zdiffs(i)-layertop) )>h_arr(1,i)) zdiffs(i) = Lxyz(1)
+             ELSE
+                zdiffs(i) = Lxyz(1)
+             END IF
+          END DO          
           layerbot = MINVAL(zdiffs(:))
           CALL parallel_global_sum (REALMINVAL=layerbot)
 
+          layerwidth=layertop-layerbot
+          mynwlt_global = nlocal
+          CALL parallel_global_sum (INTEGER=mynwlt_global)
   END SUBROUTINE user_initial_conditions
 
   SUBROUTINE hydroP (hydP,nlocal,speci)
@@ -8829,7 +8850,7 @@ CONTAINS
     INTEGER , INTENT (IN) :: j_mn 
     INTEGER , INTENT (IN) :: startup_flag
     INTEGER :: i, minzloc, mynwlt_global
-    REAL (pr) :: minzdiff, zdiff, Xval, layerwidth, Xtopg, Xbotg
+    REAL (pr) :: minzdiff, zdiff, Xval, layerwidth, Xtopg, Xbotg, Xdelta
     REAL (pr), DIMENSION(nwlt) :: Xvals, zdiffs, zdiffsm
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr), DIMENSION(1,nwlt,dim) :: du, d2u    
@@ -8839,61 +8860,56 @@ CONTAINS
 
           Xtopg = (1.0_pr-layerthresh)*(1.0_pr-peakchange)+layerthresh*peakchange
           Xbotg = layerthresh*(1.0_pr-peakchange)+(1.0_pr-layerthresh)*peakchange
-
-          !minzdiff=-Lxyz(1)
-          !DO i=1,nwlt
-          !   zdiff = x(i,1)
-          !   IF (zdiff > minzdiff) THEN 
-          !      Xval = u(i,nspc(1))/u(i,nden)/MW_in(1)/(  SUM(u(i,nspc(1):nspc(Nspec-1))/u(i,nden)/MW_in(1:Nspec-1)) +  (  1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1))/u(i,nden)))/MW_in(Nspec) )
-          !      IF (Xval<(1.0_pr-layerthresh)*(1.0_pr-peakchange)+layerthresh*peakchange) minzdiff=zdiff
-          !   END IF   
-          !END DO
-          !layertop = minzdiff
-          !CALL parallel_global_sum (REALMAXVAL=layertop)
-
-          !minzdiff=Lxyz(1)
-          !DO i=1,nwlt
-          !   zdiff = x(i,1)
-          !   IF (zdiff < minzdiff) THEN
-          !      Xval = u(i,nspc(1))/u(i,nden)/MW_in(1)/(  SUM(u(i,nspc(1):nspc(Nspec-1))/u(i,nden)/MW_in(1:Nspec-1)) +  (  1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1))/u(i,nden)))/MW_in(Nspec) ) 
-          !      IF (Xval>layerthresh*(1.0_pr-peakchange)+(1.0_pr-layerthresh)*(peakchange)) minzdiff=zdiff
-          !   END IF   
-          !END DO
-          !layerbot = minzdiff
-          !CALL parallel_global_sum (REALMINVAL=layerbot)
+          
+          Xdelta = 0.1_pr
+          
+          Xvals(:) = ( u(:,nden) - SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2) ) / MW_in(Nspec)
+          DO i=1,Nspec-1
+             Xvals(:) = Xvals(:) + u(:,nspc(i))/MW_in(i)
+          END DO
+          Xvals(:) = u(:,nspc(1))/MW_in(1)/Xvals(:)
+          Xvals(:) = (Xvals(:)-Xtopg)/((Xvals(:)-Xtopg)**2 + Xdelta**2)
+          CALL c_diff_fast(Xvals(:), du(1,:,:), d2u(1,:,:), j_lev, nwlt, meth, 11, 1, 1, 1) 
+          zdiffs(:) =   du(1,:,1)**2 - 2.0_pr*Xvals(:)*d2u(1,:,1)
+          DO i=1,nwlt
+             IF (zdiffs(i) .ge. 0.0_pr)  THEN
+                zdiffsm(i) =  -du(1,i,1)-SQRT(zdiffs(i))/d2u(1,i,1)
+                zdiffs(i)  =  -du(1,i,1)+SQRT(zdiffs(i))/d2u(1,i,1)
+                IF (ABS(zdiffsm(i)) < ABS(zdiffs(i))) THEN
+                   zdiffs(i) = zdiffsm(i)+x(i,1)
+                ELSE
+                   zdiffs(i) = zdiffs(i)+x(i,1)
+                END IF
+                IF (MAX(ABS(zdiffs(i)-x(i,1)), ABS(zdiffs(i)-layertop) )>h_arr(1,i)) zdiffs(i) = -Lxyz(1)
+             ELSE
+                zdiffs(i) = -Lxyz(1)
+             END IF
+          END DO          
+          layertop = MAXVAL(zdiffs(:))
+          CALL parallel_global_sum (REALMAXVAL=layertop)
 
           Xvals(:) = ( u(:,nden) - SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2) ) / MW_in(Nspec)
           DO i=1,Nspec-1
              Xvals(:) = Xvals(:) + u(:,nspc(i))/MW_in(i)
           END DO
           Xvals(:) = u(:,nspc(1))/MW_in(1)/Xvals(:)
+          Xvals(:) = (Xvals(:)-Xbotg)/((Xvals(:)-Xbotg)**2 + Xdelta**2)
           CALL c_diff_fast(Xvals(:), du(1,:,:), d2u(1,:,:), j_lev, nwlt, meth, 11, 1, 1, 1) 
-
-          zdiffs(:) = x(:,1) + (Xtopg - Xvals(:))/du(1,:,1)
-          !zdiffs(:) =   ( -du(1,:,1) + SQRT( du(1,:,1)**2 + 2.0_pr*(Xtopg - Xvals(:))*d2u(1,:,1) )  ) / d2u(1,:,1)
-          !zdiffsm(:) =  ( -du(1,:,1) - SQRT( du(1,:,1)**2 + 2.0_pr*(Xtopg - Xvals(:))*d2u(1,:,1) )  ) / d2u(1,:,1)
+          zdiffs(:) =   du(1,:,1)**2 - 2.0_pr*Xvals(:)*d2u(1,:,1)
           DO i=1,nwlt
-          !   IF (ABS(zdiffsm(i)) < ABS(zdiffs(i))) THEN
-          !      zdiffs(i) = zdiffsm(i)+x(i,1)
-          !   ELSE
-          !      zdiffs(i) = zdiffs(i)+x(i,1)
-          !   END IF
-             IF (MAX(ABS(zdiffs(i)-x(i,1)), ABS(zdiffs(i)-layertop) )>h_arr(1,i)) zdiffs(i) = -Lxyz(1)
-          END DO
-          layertop = MAXVAL(zdiffs(:))
-          CALL parallel_global_sum (REALMAXVAL=layertop)
-
-          zdiffs(:) = x(:,1) + (Xbotg - Xvals(:))/du(1,:,1)
-          !zdiffs(:) =   ( -du(1,:,1) + SQRT( du(1,:,1)**2 + 2.0_pr*(Xbotg - Xvals(:))*d2u(1,:,1) )  ) / d2u(1,:,1)
-          !zdiffsm(:) =  ( -du(1,:,1) - SQRT( du(1,:,1)**2 + 2.0_pr*(Xbotg - Xvals(:))*d2u(1,:,1) )  ) / d2u(1,:,1)
-          DO i=1,nwlt
-          !   IF (ABS(zdiffsm(i)) < ABS(zdiffs(i))) THEN
-          !      zdiffs(i) = zdiffsm(i)+x(i,1)
-          !   ELSE
-          !      zdiffs(i) = zdiffs(i)+x(i,1)
-          !   END IF
-             IF (MAX(ABS(zdiffs(i)-x(i,1)), ABS(zdiffs(i)-layerbot) )>h_arr(1,i)) zdiffs(i) = Lxyz(1)
-          END DO
+             IF (zdiffs(i) .ge. 0.0_pr)  THEN
+                zdiffsm(i) =  -du(1,i,1)-SQRT(zdiffs(i))/d2u(1,i,1)
+                zdiffs(i)  =  -du(1,i,1)+SQRT(zdiffs(i))/d2u(1,i,1)
+                IF (ABS(zdiffsm(i)) < ABS(zdiffs(i))) THEN
+                   zdiffs(i) = zdiffsm(i)+x(i,1)
+                ELSE
+                   zdiffs(i) = zdiffs(i)+x(i,1)
+                END IF
+                IF (MAX(ABS(zdiffs(i)-x(i,1)), ABS(zdiffs(i)-layertop) )>h_arr(1,i)) zdiffs(i) = Lxyz(1)
+             ELSE
+                zdiffs(i) = Lxyz(1)
+             END IF
+          END DO          
           layerbot = MINVAL(zdiffs(:))
           CALL parallel_global_sum (REALMINVAL=layerbot)
 
@@ -9123,7 +9139,7 @@ CONTAINS
 !    pBcoef=pBsig*(1.0_pr-Ma**2)
     pBcoef=pBsig
 
-    **************** Predefine maximum assymetry allowed ***********************************
+!    **************** Predefine maximum assymetry allowed ***********************************
     CALL set_max_assymetry   ! from wlt_vars module
     
     nd_assym_high        = 0!n_diff+1 !MAX(0,n_diff)!0 !1 !  Nd_assym_high                                     %
@@ -9134,7 +9150,7 @@ CONTAINS
     nd_assym_bnd_low     = 2 !2*n_diff +3 !1 !  Nd_assym_bnd_low                                  %
     nd2_assym_low        = 0 !2*n_diff +3 !0 !  Nd2_assym_low                                     %
     nd2_assym_bnd_low    = 2 !2*n_diff +3 !2 !  Nd2_assym_bnd_low                                 %
-    **********************************************************************************
+!    **********************************************************************************
     
     nd_assym =     (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
     nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/) 

@@ -100,8 +100,6 @@ while foundjmx==0
     end
 end
 
-clevs=min(clevs,jmx-max(min(jcs),1)+1)+1;
-
 maxcol=0.8
 numcolorints=ceil((clevs-1)/6)
 rgbarray=zeros(numcolorints*6+1,3)
@@ -115,6 +113,9 @@ for i=1:numcolorints
     rgbarray((i-1)*6+6,:)=[curval 0 curval]
     rgbarray((i-1)*6+7,:)=[curval curval 0]
 end
+
+clevs=min(clevs,jmx-max(min(jcs),1)+1)+1;
+
 maxsz=4;
 minsz=1;
 if maxsz==minsz
@@ -123,8 +124,23 @@ else
     szs=maxsz:(minsz-maxsz)/(clevs-1):minsz
 end
 
-myjcs=zeros(clevs+1,1)
-myjcs(1:length(jcs))=jcs
+myjcs=zeros(clevs+1,1);
+prv=0;
+for i=1:clevs+1
+    prcd=0;
+    j=1;
+    while prcd==0
+        if jcs(j)>prv
+            myjcs(i)=jcs(j);
+            rgbarray(i,:)=rgbarray(j,:);
+            prv=jcs(j);
+            prcd=1;
+        else
+            j=j+1;
+        end
+    end
+end
+%myjcs(1:length(jcs))=jcs;
 legiter=1;
 
 for curc=1:clevs
@@ -173,9 +189,12 @@ for curc=1:clevs
             yasp=min((ymax-ymin)/minlen,maxrat);
             xasp=min((xmax-xmin)/minlen,maxrat);
             zasp=min((zmax-zmin)/minlen,maxrat);
-            set(gca,'PlotBoxAspectRatio',[yasp,xasp,zasp])
+yasp
+xasp
+zasp
+    %        set(gca,'PlotBoxAspectRatio',[yasp,xasp,zasp])
             set(gca,'FontSize',16)
-            set(gca,'xlim',[ymin,ymax],'ylim',[xmin,xmax]);
+ %           set(gca,'xlim',[ymin,ymax],'ylim',[xmin,xmax]);
         end
         %tempstr=strcat('j=',num2str(j_min),' to j=',num2str(j_max))
         if j_max==j_min
@@ -190,7 +209,8 @@ for curc=1:clevs
         legend(forleg','Location','BestOutside')
         %set(mya(1),'Markersize',10); % This line changes the legend marker size 
         set(gca,'FontSize',16)
-        title(['Grid at time ', num2str(time,'%8.3f')],'FontSize',18)
+ %       title(['Grid at time ', num2str(time,'%8.3f')],'FontSize',18)
+        title('Grid','FontSize',18)
         if watchit
             pause
         end
