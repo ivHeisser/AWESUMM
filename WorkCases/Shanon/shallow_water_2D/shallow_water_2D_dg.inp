@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'shallow_water_2d_dg_bp.'
+file_gen = 'shallow_water_2d.'
 dimension = 2		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
 IC_restart_station  = 0            #  ICrestart_station, after restart the next station number to use
@@ -20,7 +20,7 @@ IC_restart_station  = 0            #  ICrestart_station, after restart the next 
 IC_from_file = F    # Do a new run with IC from a restart file
 IC_file_fmt = 0	    # IC data file format (0 - native restart file, 1-netcdf, 2-A.Wray in fourier space, 3-simple binary) next line is IC filename
 
-
+domain_split = 0, 1, 0  # how to split domain for parallel
 
 
 IC_filename = 'results/cshallow_water_2d_dg_nobp.5728.res'
@@ -30,8 +30,8 @@ verb_level=3
 
 Data_file_format = F    #  T = formatted, F = unformatted
 
-coord_min = -0.75,-0.5, 0.0	#  XMIN, YMIN, ZMIN, etc
-coord_max = 0.75, 0.5, 0.0	#  XMAX, YMAX, ZMAX, etc
+coord_min = -0.5,-0.5, 0.0	#  XMIN, YMIN, ZMIN, etc
+coord_max = 0.5, 0.5, 0.0	#  XMAX, YMAX, ZMAX, etc
 
 coord_zone_min = -5.65, -5e+00		# XMINzone, etc
 coord_zone_max = 5.65, 5e+00		# XMAXzone, etc
@@ -120,8 +120,8 @@ SGS_model = 0             	#  SGS model, 0=none, 1- fixed parameter Smagorinski
 Re    = 5.0000000e+02    #  Re: Reynolds Number  !!!not used right now!!!
 Fr    = 1.0  #0.1111111e+00    #  Fr: Froude Number
 Af    = 4.0000000e-03    #  Af: amplitude of double-gyre forcing
-alpha = 36.0000000e-00    #  1/R0: Rossby Number
-beta  = 0.3000000e-00    #  beta: coefficient of vertical stratification of rotaion
+alpha = 20.0000000e-00    #  1/R0: Rossby Number
+beta  = -0.3000000e-00    #  beta: coefficient of vertical stratification of rotaion
 
 
 # Hyperbolic solver variables
@@ -133,12 +133,17 @@ min_wall_type = 1,1,0	#  XMIN, YMIN, ZMIN - 1:reflecting wall, 0: evolutionary
 max_wall_type = 1,1,0	#  XMAX, YMAX, ZMAX - 1:reflecting wall, 0: evolutionary
 
 # Brinkman Penalization Parameters
-obstacle = T              	# imask !TRUE  - there is an obstacle defined
+obstacle = F              	# imask !TRUE  - there is an obstacle defined
 x01_pen=-0.5
 x02_pen=0.5
 delta_pen=1.0e-2
 delta_penF=1.0e-2
-eta_pen=1.0e-3
-porosity_pen=5.0e-2
+eta_pen=5.0e-3
+porosity_pen=5.0e-1
 const1_pen = 1.0
 const2_pen = 1.0 
+
+
+#  Parameters for arbitrary geometry
+alphcoef = 4.000000e-00        # alphcoef: alph=alphcoef/kmax
+Dfac = 1.00000e-01             # Dfac: fraction to apply to diffusion dt in IC

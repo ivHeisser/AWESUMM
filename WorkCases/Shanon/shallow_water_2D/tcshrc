@@ -1,0 +1,30 @@
+
+limit stacksize unlimited
+alias brc 'cd /users/reckin/svn/scott/'
+alias rt 'cd /users/reckin/svn/scott/WorkCases/Scott/RT3/'
+alias prt 'cd /usr/projects/cgturb/reckin/'
+alias srt 'cd /scratch1/reckin/'
+alias trt 'cd /scratch2/reckin/'
+alias tcomps 'make DB=db_tree CASE=WorkCases/Scott/RT3/turbv01 wlt_3d'
+alias rcomps 'make DB=db_tree CASE=WorkCases/Scott/RT3/rtv01 wlt_3d'
+alias tcompp 'make DB=db_tree CASE=WorkCases/Scott/RT3/turbv01 wlt_3d MP=1'
+alias rcompp 'make DB=db_tree CASE=WorkCases/Scott/RT3/rtv01 wlt_3d MP=1'
+
+ if ( $HOSTNAME == "cy-c1.lanl.gov" || $HOSTNAME == "cy-c2.lanl.gov" || $HOSTNAME == "cy-c3.lanl.gov" || $HOSTNAME == "cy-c4.lanl.gov" ) then
+    module load gcc/3.4.4
+    module load subversion/1.4.2
+    module load intel-f/9.1.033
+    module load openmpi-intel/1.2.4
+    setenv WLT_COMPILE_HOSTNAME COYOTE_OPENMPI_ifort_gcc.64
+ endif
+
+ if ( $HOSTNAME == "ffe2.lanl.gov" || $HOSTNAME == "ffe1.lanl.gov" ) then
+    module load intel-f/9.1.037
+    module load gcc/3.4.4
+    # module load mpich/1.2.7..15_intel
+    module load lampi/1.5.16
+    module load subversion/1.4.2
+    setenv WLT_COMPILE_HOSTNAME FLASH_LAM_ifort_gcc.64
+    # setenv WLT_COMPILE_HOSTNAME FLASH_MPICH_ifort_gcc.64
+ endif
+

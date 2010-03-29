@@ -54,7 +54,7 @@ station_num= iter;
 plot_type = 'surf';
 x0=[0 0 0 2];
 n0=[[0 1 1]' [0 1 -1]'];
-procnum='s';
+procnum='p';
 
 %Plot variable(s)
 %scrsz = get(0,'ScreenSize');
@@ -77,9 +77,9 @@ if itotal==1 || gridonly==1
         plotgrid
     end
 elseif itotal==2
-    subplot(2+igrid,1,  1)
+    subplot(1, 2+igrid,  1)
     plotvar(indices(1), typeall(indices(1)))
-    subplot(2+igrid,1,  2)
+    subplot(1, 2+igrid,  2)
     plotvar(indices(2), typeall(indices(2)))
     if igrid==1
       subplot(2+igrid,1, 3)
@@ -92,10 +92,16 @@ elseif itotal==2
 elseif itotal==3
     subplot(2, 2, 1)
     plotvar(indices(1), typeall(indices(1)))
+    axis equal
+    axis tight
     subplot(2, 2, 2)
     plotvar(indices(2), typeall(indices(2)))
+        axis equal
+    axis tight
     subplot(2, 2, 3)
     plotvar(indices(3), typeall(indices(3)))
+    axis equal
+    axis tight
     if igrid==1
       subplot(2, 2, 4)
       plotgrid
@@ -225,14 +231,16 @@ end
 function plotgrid
 
 [xstm,ystm,zstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time] ...
-     = res2matlab(file,eps,bounds,var1,j_min_forgrid,j_max_forgrid,station_num,1,x0,n0);
+     = res2matlab(file,eps,bounds,var1,j_min_forgrid,j_max_forgrid,station_num,1,x0,n0, procnum);
  
 plot(xstm,ystm,'o','MarkerEdgeColor',colorforgrid,'MarkerFaceColor',colorforgrid,'Markersize',mrkszforgrid);
+axis equal
 set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
  
 title('Adaptive Grid', 'fontsize', 14, 'fontweight', 'b')
 xlabel('x', 'fontsize', 14, 'fontweight', 'b')
 ylabel('y', 'fontsize', 14, 'fontweight', 'b')
+
 
 
 end

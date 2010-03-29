@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'shallow_water_2d_1d.'
+file_gen = 'cshallow_water_2d_1d_casex.'
 dimension = 1		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
 IC_restart_station  = 200            #  ICrestart_station, after restart the next station number to use
@@ -32,7 +32,7 @@ debug_level=0
 Data_file_format = F    #  T = formatted, F = unformatted
 
 coord_min = 0.0, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
-coord_max = 1.0, 0.5, 0.0	#  XMAX, YMAX, ZMAX, etc
+coord_max = 1.25, 0.5, 0.0	#  XMAX, YMAX, ZMAX, etc
 
 coord_zone_min = -5.65, -5e+00		# XMINzone, etc
 coord_zone_max = 5.65, 5e+00	
@@ -44,14 +44,14 @@ eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt
 
 Scale_Meth = 3             	# Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.99           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
-j_mn_init = 1             	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 1             	#  starts adapting IC by having all the points on this level of resolution
+j_mn_init = 3             	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init = 3             	#  starts adapting IC by having all the points on this level of resolution
 j_IC = 20             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
-J_MN = 1             	#  J_MN
-J_MX = 1           	#  J_MX
+J_MN = 3             	#  J_MN
+J_MX = 14           	#  J_MX
 J_FILT = 20            	#  J_FILT
 
-M_vector = 1000,1	#  Mx, etc
+M_vector = 10,1	#  Mx, etc
 periodic = 0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
@@ -72,7 +72,7 @@ time_integration_method = 1 # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 
 t_begin = 0.0000e+00   	#  tbeg  
 t_end = 1.00000e+02 	#  tend  
-dt = 1.0000000e-04 	    #  dt
+dt = 1.0000000e-06 	    #  dt
 dtmax = 1.0000000e+01 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite =1.0000000e-03 	#  dtwrite 1.0000000e-02 
@@ -135,12 +135,12 @@ min_wall_type = 1,1,0	#  XMIN, YMIN, ZMIN - 1:reflecting wall, 0: evolutionary
 max_wall_type = 1,1,0	#  XMAX, YMAX, ZMAX - 1:reflecting wall, 0: evolutionary
 
 # Brinkman Penalization Parameters
-obstacle = F              	# imask !TRUE  - there is an obstacle defined
+obstacle = T              	# imask !TRUE  - there is an obstacle defined
 x01_pen=1.0
 x02_pen=1.0
-delta_pen=1.0e-3
-delta_penF=1.0e-3
-eta_pen=1.0e-3
-porosity_pen=5.0e-2
+delta_pen=1.0e-5
+delta_penF=1.0e-5
+eta_pen=1.0e-4
+porosity_pen=1.0e-2
 const1_pen = 1.0
 const2_pen = 0.0 
