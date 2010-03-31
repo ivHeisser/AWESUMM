@@ -304,10 +304,16 @@ CONTAINS
     j_lev_tmp = j_lev
     
     ! set pos_msk bits (without modifying the lists)
-    CALL significant_wlt_DB (scl(1:ne_local), leps, var_array, 1, ne_local, &
-         j_lev_tmp, do_Adp_Eps_Spatial, nwlt, &
-         eps_in_SpatialSpace(1:nwlt), var_array_adapt_eps(1:ne_local), &
-         in_adapt_grid = .FALSE.)   ! Spatial Adaptive Epsilon
+    IF( do_Adp_Eps_Spatial==.TRUE. ) THEN
+       CALL significant_wlt_DB (scl(1:ne_local), leps, var_array, 1, ne_local, &
+            j_lev_tmp, do_Adp_Eps_Spatial, nwlt, &
+            eps_in_SpatialSpace(1:nwlt), var_array_adapt_eps(1:ne_local), &
+            in_adapt_grid = .FALSE.)   ! Spatial Adaptive Epsilon
+    ELSE
+       CALL significant_wlt_DB (scl(1:ne_local), leps, var_array, 1, ne_local, &
+            j_lev_tmp, do_Adp_Eps_Spatial, nwlt, &
+            in_adapt_grid = .FALSE.)
+    END IF
     
     IF (j_lev_tmp.NE.j_lev) THEN
        PRINT *, 'looks like some error: j_lev should not change here.'
