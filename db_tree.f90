@@ -913,7 +913,7 @@ CONTAINS
     inum1 = 0
     inum2 = 0
     !j_lev = MAX(1,j_mn-1) !OLEG: change
-    j_lev=1
+    IF (do_in_adapt_grid) j_lev=1
     DO proc = proc_l_, proc_h_
        DO j = 1, j_mx_adj
           DO wlt_type = MIN(j-1,1),2**dim - 1
