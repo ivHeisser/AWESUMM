@@ -13,7 +13,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen   = 'pe_simple.'
+file_gen   = 'pe_wav_bp.'
 #***************************************************************************************
 IC_filename 		= 'results/cpe.0100.res'
 IC_restart 		= F    #  ICrestart
@@ -30,8 +30,8 @@ time_integration_method = 2 	# 0- meth2, 1 -krylov, 2 - Crank Nicolson
 t_begin	   = 0.00e+00    	# tbeg
 t_end      = 5.00e+01     	# tend
 t_adapt    = 1.00e+04       	# when t > t_adapt use an adaptive time step if possible
-dt         = 1.00e-04	        # dt
-dtwrite    = 1.00e-04 		# dtwrite
+dt         = 1.00e-03	        # dt
+dtwrite    = 1.00e-03 		# dtwrite
 
 dtmax = 1.0000000e-01   #  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
@@ -40,33 +40,33 @@ dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing
 cflmax = 1.0000000e-00 	#  cflmax
 cflmin = 0.0000000e-00 	#  cflmin
 
-coord_min  = -1.0, -1.0,  0.0	#  XMIN, YMIN, ZMIN, etc
-coord_max  =  1.0,  0.0,  1.0 	#  XMAX, YMAX, ZMAX, etc
+coord_min  = -0.5, -1.25,  0.0	#  XMIN, YMIN, ZMIN, etc
+coord_max  =  0.5,  0.0,  0.0 	#  XMAX, YMAX, ZMAX, etc
 
 # ZONE parameters: outsied of the zone the mesh is uniform at level J_mn
 coord_zone_min =  -9.0e+00, -9.0e+00, -1.0e+02  # XMINzone, etc
-coord_zone_max =   9.0e+00,  9.0e+00,  1.0e+02  # XMAXzone, etc
+coord_zone_max =   9.0e+00,  -0.1e+00,  1.0e+02  # XMAXzone, etc
 
 
-M_vector 	 = 2,2,2	#  Mx, My, Mz 
-j_mn_init  = 3             	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 3                  #  force j_lev == j_lev_init when initializing
-J_MN 	   = 3         		#  J_MN
-J_MX 	   = 7        		#  J_MX
+M_vector 	 = 4, 4, 4	#  Mx, My, Mz 
+j_mn_init  = 2             	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init = 2                  #  force j_lev == j_lev_init when initializing
+J_MN 	   = 2         		#  J_MN
+J_MX 	   = 6        		#  J_MX
 j_IC       = 20           #  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_FILT     = 20          	        #  J_FILT
-j_zn       = 5
+j_zn       = 6
 periodic 	 = 0,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform 	 = 0,0,0	#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
 tol1 			 = 1.00e-04 	#  tol1 used to set tolerence for non-solenoidal half-step
-tol2 			 = 1.00e-04	#  tol2 used to set tolerence for solenoidal half-step
+tol2 			 = 1.00e-05	#  tol2 used to set tolerence for solenoidal half-step
 tol3 			 = 1.00e-02     #  used to set tolerence for time step
 
-eps_init 	 = 1.00e-02	#  (1.5 they match first adapt) EPS used to adapt initial grid  
-eps_run 	 = 1.00e-02  	#  EPS used in run  
+eps_init 	 = 1.00e-03	#  (1.5 they match first adapt) EPS used to adapt initial grid  
+eps_run 	 = 1.00e-03  	#  EPS used in run  
 eps_adapt_steps =  2    	# eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
-eps_expl = 1.00e-2         	# eps_expl - threshold sed for explicit filtering
+eps_expl = 1.00e-3         	# eps_expl - threshold sed for explicit filtering
 
 Scale_Meth = 3             	# (3) Scale_Meth !1- Linf, 2-L2(vector), 3-L2(physical)
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
@@ -104,16 +104,17 @@ BiCGSTABflag = F              	#  BiCGSTABflag
 Jacoby_correction = T           # Jacoby_correction
 multigrid_correction = T        # multigrid_correction
 GMRES_correction  = F           # GMRES_correction 
+
 kry_p = 5			#  kry_p
-kry_perturb = 3			#  kry_perturb
+kry_perturb = 2			#  kry_perturb
 kry_p_coarse = 100           	#  kry_p_coarse
 len_bicgstab = 6             	#  len_bicgstab
 len_bicgstab_coarse = 100	#  len_bicgstab_coarse
-len_iter = 3            	#  len_iter
+len_iter = 10            	#  len_iter
 
 W0 = 1.0000000e+00 	#  W0 underrelaxation factor for inner V-cycle
 W1 = 1.0000000e+00 	#  W1 underrelaxation factor on the finest level
-W2 = 0.6000000e+00 	#  W2 underrelaxation factor for weighted Jacoby (inner points)
+W2 = 0.6666667e+00 	#  W2 underrelaxation factor for weighted Jacoby (inner points)
 W3 = 1.0000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary points)
 W_min = 1.00000e-02	#  W_min correcton factor 
 W_max = 1.00000e-00 	#  W_max correction factor 
@@ -136,23 +137,23 @@ eta_sponge    = 0.1         # eta_sponge: characteristic dumping time of sponge 
 
 
 #----------------- Parameters related to Obstacle 
-obstacle = F              	# imask !TRUE  - there is an obstacle defined
+obstacle = T              	# imask !TRUE  - there is an obstacle defined
 eta_chi 	 = 1.00e-04					#  eta_chi
 
 
-#-------------- Parameters relted to Ocean Circualtion
+#-------------- Parameters relted to Ocean Circulation
 Re   = 1.0e+02       # Reynolds number
 Fr   = 1.0	     # Froude number
 t_force_adapt = 1.0  # time when grid sencitivy to wind forcing is back to normal
-Ftop = 1.0e-10       # magnitude of distributed force at the top layer
-Htop = 1.0e-01       # thickness of distributed force at the top layer
+Ftop = 1.0e-02       # magnitude of distributed force at the top layer
+Htop = 5.0e-01       # thickness of distributed force at the top layer
 Rfloor = 2.0         # radius of the ocean floor
 xyz_floor = 0,1.1,0  # coordinate of the center of the circle representing the ocena floor
 
 
 pressure_BC_implicit = F        # if .TRUE. - decomposition P = p + eta/Fr^2 is used.  Otherwise solved for P
-W_eta                =-1.0e+00  # in the volume eta gets convected by W_eta velocity (must non-positive)
-eta_eta              = 1.0e-00  # eta_eta: parameter for vertical diffusion of eta
+W_eta                =-1.0e-01  # in the volume eta gets convected by W_eta velocity (must non-positive)
+eta_eta              = 1.0e-04  # eta_eta: parameter for vertical diffusion of eta
 #hydrostatic_decomposition = T   # if T - solve for dynamic pressure Pd, P = Pd - z/Fr^2, achieved by imposing grad_P = (0,0,-1)/Fr^2
 dynamic_pressure = T   # if T - solve for dynamic pressure Pd, P = Pd - z/Fr^2, achieved by imposing grad_P = (0,0,-1)/Fr^2
 divergence_correction = F         # if T - additional projection is perfromed to ensure that the velcity on interpolated mesh is div-free

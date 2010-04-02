@@ -172,11 +172,12 @@ CONTAINS
   !
   SUBROUTINE Check_Exact_Soln(u_loc,  u_ex_loc,  t_local, scl, l_n_var_exact_soln, VERB )
     USE precision
-	USE penalization
+    USE penalization
     USE pde
     USE sizes
     USE user_case
     USE util_vars
+    USE io_3D_vars
     USE io_3D
     USE parallel
     IMPLICIT NONE
@@ -202,8 +203,8 @@ CONTAINS
        
        ! Log error results on zero processor only
        IF (par_rank.EQ.0) THEN
-          CALL open_file('results/'//TRIM(file_gen)//'err.exact.soln', it, 13, .TRUE., .TRUE.)
-          CALL open_file('results/'//TRIM(file_gen)//'err.exact.soln_HighPrec', it, 14, .TRUE., .TRUE.)
+          CALL open_file(TRIM(res_path)//TRIM(file_gen)//'err.exact.soln', it, 13, .TRUE., .TRUE.)
+          CALL open_file(TRIM(res_path)//TRIM(file_gen)//'err.exact.soln_HighPrec', it, 14, .TRUE., .TRUE.)
        END IF
        
        IF( start.AND.par_rank.EQ.0 ) THEN

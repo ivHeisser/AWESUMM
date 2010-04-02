@@ -56,11 +56,11 @@ PROGRAM res2matlab
 
   IF (do_par_read.EQ.0) THEN
      ! read .res file from a single processor
-     CALL read_solution_dim( 'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' ,& 
+     CALL read_solution_dim( 'results/'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' ,& 
           IGNOREINIT = .TRUE. )
   ELSE
      ! read multiple processor .res files
-     CALL read_solution_dim( 'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.p0.res', &
+     CALL read_solution_dim( 'results/'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.p0.res', &
           IGNOREINIT = .TRUE. )
   END IF
   
@@ -96,7 +96,9 @@ PROGRAM res2matlab
   
 
   ! set global parameters to be used directly in read_solution
+  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!  IC_restart = .FALSE.
   IC_restart = .FALSE.
+	!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
   !force just one station for now
   end_station_num =  begin_station_num
@@ -108,11 +110,11 @@ PROGRAM res2matlab
      IF (do_par_read.EQ.0) THEN
         ! read .res file from a single processor
         CALL read_solution( scl, &
-             'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' ,&
+             'results/'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' ,&
              DO_READ_ALL_VARS_FALSE, IGNOREINIT = .TRUE., APPEND=.FALSE. )
      ELSE
         ! read multiple processor .res files
-        IC_filename = 'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.p0.res'
+        IC_filename = 'results/'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.p0.res'
         CALL read_solution( scl, &
              IC_filename ,&
              DO_READ_ALL_VARS_FALSE, IGNOREINIT = .TRUE., APPEND=.TRUE. )

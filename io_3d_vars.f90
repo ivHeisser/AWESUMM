@@ -7,13 +7,22 @@ MODULE io_3D_vars
   LOGICAL, PARAMETER :: DO_READ_ALL_VARS_FALSE = .FALSE.
   LOGICAL, PARAMETER :: DO_READ_ALL_VARS_TRUE  = .TRUE.
   
+
+  INTEGER :: IC_restart_mode ! 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
+  !                                                                                                 |
+  ! Hard restart - restart a previous run (without changing any parameters)                         |
+  ! Soft restart - ... (epsilons, names, j_mx, j_tree_root, etc, could be changed)                  |
+  ! Restart from IC - some parameters can be changed and user initial conditions can be imposed     |
+  ! ------------------------------------------------------------------------------------------------
+
+  ! WARNING --------- temporal for compatibility -----------
+  LOGICAL :: IC_restart, IC_from_file
+  ! WARNING --------- temporal for compatibility -----------
+
+
   
-  LOGICAL   :: IC_restart             ! Restart a previous run (without changing any parameters)  
-  LOGICAL   :: IC_from_file           ! Take IC from file IC_filename. If ICrestart=.TRUE. we restart from it if
-  !                                   ! it is in restart format. Also, some parameters can be changed and user
-  !                                   ! initial conditions can be imposed)
   LOGICAL   :: IC_adapt_grid          ! If .FALSE., no grid addaptation is perfromed
-  !                                   ! actiivated only if IC_from_File = .T. and IC_file_fmt = 0
+  !                                   ! actiivated only in restart from IC and IC_file_fmt = 0
   
   INTEGER, PARAMETER, PRIVATE :: FLEN = 256    ! local length of file names
   
@@ -35,7 +44,8 @@ MODULE io_3D_vars
   ! miscelaneous shared variables, like filenames
   PUBLIC
   CHARACTER (LEN=FLEN)  ::  file_gen, &  ! base of most of the output files, .inp parameter
-       file_cwlt, &                      ! base of .res filename as defined in io_3d.f90
+       file_wlt, &                       ! base of .res filename as defined in io_3d.f90
+       res_path, &                       ! results path (default './results')
        file_name, &
        file_geom
 

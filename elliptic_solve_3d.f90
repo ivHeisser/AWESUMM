@@ -180,6 +180,7 @@ CONTAINS
     END IF
 
     DO WHILE ( ANY(error > tolh) .AND. k <= 50 )  !Oleg:  I do not like fixing # of iterations
+       IF (k<50) THEN
        IF (wlog) WRITE (6,'("----------------------- V-cycle Iteration ", i3, " (",i1,") -----------------------")') k, repeart_corrections 
        !-- Down V-cycle ----------------------------------------------------------------------------------------------------
        IF(diagnostics_elliptic) PRINT *,'Down V-cycle'
@@ -226,6 +227,8 @@ CONTAINS
           
           IF(diagnostics_elliptic) PRINT *, 'after wlt_interpolate() MIN/MAX(res(:,:,j-1))=', &
                MINVAL(res(1:nlocal,1:ne_local,j-1)), MAXVAL(res(1:nlocal,1:ne_local,j-1))
+          
+             
           
        END DO
        
@@ -560,11 +563,22 @@ CONTAINS
        END DO
        IF (wlog) WRITE (6,'("      After V-cycle", i4, ": relative L2 residue = ",20(es21.11,1x))') k,error/scl_local !was es11.4 format DG
        IF (wlog) WRITE (6,'("      After V-cycle", i4, ": absolute L2 residue = ",20(es21.11,1x))') k, error
+
+    ELSEIF (k==50) THEN
+       u_local=0.0_pr
+       PRINT *, 'max iterations reached'
+       PAUSE
+    ENDIF
+
        k = k+1
        IF( repeart_corrections > 4) THEN
           WRITE(*,'("WARNING: the iterations stopped converging, and started diverging")')
           k =k + 100
+          u_local=0.0_pr
+          PRINT *, 'repeat_corrections > 4'
+          PAUSE
        END IF
+    
 
 !       PAUSE 'in Linsolve'
     END DO

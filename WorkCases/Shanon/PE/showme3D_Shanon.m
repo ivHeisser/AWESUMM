@@ -1,4 +1,4 @@
-function showme3D_Shanon(file,j_min_forgrid, j_max_forgrid, colorforgrid, mrkszforgrid, ivar1, var1, ivar2, var2, ivar3, var3, ivar4, var4, ivar5, var5, ivar6, var6, igrid, iter)
+function showme3D_Shanon(file,j_min_forgrid, j_max_forgrid, colorforgrid, mrkszforgrid, ivar1, var1, ivar2, var2, ivar3, var3, ivar4, var4, ivar5, var5, ivar6, var6, igrid, iter, procnum)
 %close all
 %close all hidden
 
@@ -15,7 +15,7 @@ function showme3D_Shanon(file,j_min_forgrid, j_max_forgrid, colorforgrid, mrkszf
   colorabaropt = 1;     %if 1, colorbar is on
   j_max_vector = 3;      %j_max for velocity vector plot
 
-typeall=[3, 3, 3, 3, 1, 1];     %type:  1-contourf, 2-surf, 3-line plot
+typeall=[1, 1, 1, 1, 1, 1];     %type:  1-contourf, 2-surf, 3-line plot
  slice=80;           %slice for using line plot above
 %itotal=SUM(ivar1, ivar2, ivar3, ivar4, ivar5, ivar6);
 ivarall=[ivar1, ivar2, ivar3, ivar4, ivar5, ivar6];
@@ -54,7 +54,7 @@ station_num= iter;
 plot_type = 'surf';
 x0=[0 0 0 2];
 n0=[[0 1 1]' [0 1 -1]'];
-procnum='s';
+%procnum='p';
 
 %Plot variable(s)
 %scrsz = get(0,'ScreenSize');
@@ -92,10 +92,18 @@ elseif itotal==2
 elseif itotal==3
     subplot(2, 2, 1)
     plotvar(indices(1), typeall(indices(1)))
+    axis equal
+    axis tight
     subplot(2, 2, 2)
     plotvar(indices(2), typeall(indices(2)))
+    axis normal
+    axis equal
+    %axis tight
+    %axis image
     subplot(2, 2, 3)
     plotvar(indices(3), typeall(indices(3)))
+    axis equal
+    axis image
     if igrid==1
       subplot(2, 2, 4)
       plotgrid
@@ -107,12 +115,20 @@ elseif itotal==3
 elseif itotal==4
     subplot(2, 2, 1)
     plotvar(indices(1), typeall(indices(1)))
+    axis equal
+    axis tight
     subplot(2, 2, 2)
     plotvar(indices(2), typeall(indices(2)))
+    axis equal
+    axis tight
     subplot(2, 2, 3)
     plotvar(indices(3), typeall(indices(3)))
+    axis equal
+    axis tight
     subplot(2, 2, 4)
     plotvar(indices(4), typeall(indices(4)))
+    axis equal
+    axis tight
     if savefile==1
     name=['TempImages/', file, num2str(iter),'_', num2str(indices(1)),num2str(indices(2)),num2str(indices(3)),num2str(indices(4)), fileformat]
     saveas(gcf, name)
@@ -226,6 +242,7 @@ function plotgrid
      = res2matlab(file,eps,bounds,var1,j_min_forgrid,j_max_forgrid,station_num,1,x0,n0);
  
 plot(xstm,ystm,'o','MarkerEdgeColor',colorforgrid,'MarkerFaceColor',colorforgrid,'Markersize',mrkszforgrid);
+axis equal
 set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
  
 title('Adaptive Grid', 'fontsize', 14, 'fontweight', 'b')

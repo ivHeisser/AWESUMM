@@ -335,7 +335,7 @@ CONTAINS
 
     !TEST ONLY
     !write(it_string,'(I4.4)') it
-    !file_out=TRIM(file_cwlt)//it_string//'.dA'
+    !file_out=TRIM(file_wlt)//it_string//'.dA'
     !OPEN (111, FILE=file_out, STATUS='UNKNOWN',FORM='FORMATTED')
     !do j=1,nwlt
     !   WRITE(111,'(I5,1X,F30.20)') j,dA(j)
@@ -343,7 +343,7 @@ CONTAINS
     !CLOSE(111)
     !TEST ONLY
     !write(it_string,'(I4.4)') it
-    !file_out=TRIM(file_cwlt)//it_string//'.dA_low'
+    !file_out=TRIM(file_wlt)//it_string//'.dA_low'
     !OPEN (111, FILE=file_out, STATUS='UNKNOWN',FORM='FORMATTED')
     !do j=1,nwlt
     !   WRITE(111,'(I5,1X,F20.8)') j,dA(j)
@@ -365,7 +365,7 @@ CONTAINS
 !!$    REAL (pr) :: total_resolved_diss_loc
 !!$	LOGICAL , SAVE :: start = .TRUE.
 !!$
-!!$    filename = 'results/'//TRIM(file_gen)//'resolved.stats'
+!!$    filename = TRIM(res_path)//TRIM(file_gen)//'resolved.stats'
 !!$    PRINT *,' resolved_stats, logging to :', filename
 !!$
 !!$    IF( ALLOCATED(dA) ) THEN
