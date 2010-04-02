@@ -21,7 +21,12 @@ CGNSINC = /usr/local/cgnslib_2.3/include/
 MPIINC  =       -I/usr/local/include/
 MPILIB  =       -L/usr/local/lib/ -lmpichf90 -lmpich -lpthread -lrt -lmpichcxx
 #-llammpio -llamf77mpi -lmpi -llam -lutil -ldl
-MPIFLAGS=       -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
+MPIFLAGS=       -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE -DMPICH_IGNORE_CXX_SEEK
+
+# Zoltan library for domain partitioning
+SUPPORT_ZOLTAN=YES
+ZOLTANLIB= -L./lib/partitioning/Zoltan_v3.1/src/Obj_sporti/ -lzoltan
+ZOLTANINC= -I./lib/partitioning/Zoltan_v3.1/src/include/
 
 
 ############################
@@ -62,7 +67,7 @@ LINKLIB =	-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 
  FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -Vaxlib -O3 -DUSE_DEBUG_TIMERS 
  F77FLAGS =	-fpp -w95 -w90  -cm -O3
- CCFLAG   =	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
+ CCFLAG   =	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  -DMPICH_IGNORE_CXX_SEEK
 
 
 

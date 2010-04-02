@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'LANLcase15.'
+file_gen = 'domcases_1.'
 dimension = 2		#  dim (2,3), # of dimensions
 IC_restart = F     #  ICrestart
 IC_restart_station  = 0879            #  ICrestart_station, after restart the next station number to use
@@ -24,8 +24,8 @@ IC_filename = 'results/cLANLcase14.0879.p0.res'
 
 Data_file_format = F    #  T = formatted, F = unformatted
 
-coord_min = -3.0, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
-coord_max =  3.0, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
+coord_min = -1.0, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
+coord_max =  1.0, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
 
 coord_zone_min = -5e+05,-5e+05,-5e+05		# XMINzone, etc
 coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
@@ -42,11 +42,11 @@ j_mn_init = 2              	#  J_mn_init force J_mn == J_INIT while adapting to 
 j_lev_init = 3          	#  starts adapting IC by having all the points on this level of resolution
 j_IC = 20            	#  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 2         	#  J_MN
-J_MX = 6            	#  J_MX
+J_MX = 5            	#  J_MX
 J_FILT = 20            	#  J_FILT
 j_zn = 2                #  j_zone
 
-M_vector = 192,32,32	#  Mx, etc
+M_vector = 64,32,32	#  Mx, etc
 #M_vector = 80,8,8	#  Mx, etc  - For non-adaptive, unity aspect ratio
 periodic = 0,1,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
@@ -68,10 +68,10 @@ time_integration_method = 2  # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 
 t_begin = 0.0000e+00   	#  tbeg  
 t_end = 1.00000e+02 	#  tend  
-dt = 1.0000000e-03      #  dt
+dt = 1.0000000e-04      #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-02	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e-03	#  dtwrite 1.0000000e-02 
 t_adapt = 1.000000e+10  #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 5.0000000e-01 	#  cflmax
@@ -168,8 +168,17 @@ debug_force_wrk_wlt_order = F    # this ensures that tree and wrk are same, only
 debug_c_diff_fast = 0           # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
 
 domain_split = 0,1,1  # flag to allow domain splitting in the given directions (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
+domain_meth  = 3      # domain meth decomposition is based on . . .
+                      #       0 (default) geometric simultaneous
+                      #       1 geometric sequential (recursive pd N)
+                      #       2 Zoltan library, Geometric
+                      #       3 Zoltan library, Hypergraph
+                      #       10 tree number
+                      #       11 tree number as if the boundaries are excluded
+                      #       -1 read domain decomposition from the restart file
+                      #           (during restart or in postprocessing only)
 
-verb_level = 0 # to get minimal output, mainly to not print domain decomp... Nwlt per tree
+verb_level = 3 # to get minimal output, mainly to not print domain decomp... Nwlt per tree
 
 ########## MY ADDITIONAL PARAMETERS ##########
 Re  = 5.0000000e+03        #  Re: Reynolds Number

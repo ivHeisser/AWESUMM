@@ -696,6 +696,7 @@ PROGRAM wavelet_transform
 
         !--Save the solution at the most recent time step
         CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
+        iwrite = iwrite + 1
 
 
 

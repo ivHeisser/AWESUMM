@@ -1,7 +1,9 @@
 function [minval,maxval] = showsol(xoffset,yshift,maxrat,myAt,mydelp,Fr,T0,numlines,clo,chi,opfigs,saveit,intitle,spm,usehighiter,myplot_comp,filebase,iter)
 
+if opfigs
 close all
 close all hidden
+end
 
 Re=5000;
 Fr=1;
@@ -70,13 +72,13 @@ if usehighiter==1
     while foundit==0
         iter=iter+1;
         if iter<10
-            checkfilename=['../results/c', file,'000',int2str(iter),'.res'];
+            checkfilename=['../results/', file,'000',int2str(iter),'.res'];
         elseif iter<100
-            checkfilename=['../results/c', file,'00',int2str(iter),'.res'];
+            checkfilename=['../results/', file,'00',int2str(iter),'.res'];
         elseif iter<1000
-            checkfilename=['../results/c', file,'0',int2str(iter),'.res'];
+            checkfilename=['../results/', file,'0',int2str(iter),'.res'];
         else
-            checkfilename=['../results/c', file,int2str(iter),'.res'];
+            checkfilename=['../results/', file,int2str(iter),'.res'];
         end
         if exist(checkfilename)==0 && spm=='s'
             iter=iter-1;
@@ -91,13 +93,13 @@ if iter==-1 && spm=='s'
 end
 
 if iter<10
-    checkfilename=['../results/c', file,'000',int2str(iter),'.res'];
+    checkfilename=['../results/', file,'000',int2str(iter),'.res'];
 elseif iter<100
-    checkfilename=['../results/c', file,'00',int2str(iter),'.res'];
+    checkfilename=['../results/', file,'00',int2str(iter),'.res'];
 elseif iter<1000
-     checkfilename=['../results/c', file,'0',int2str(iter),'.res'];
+     checkfilename=['../results/', file,'0',int2str(iter),'.res'];
 else
-    checkfilename=['../results/c', file,int2str(iter),'.res'];
+    checkfilename=['../results/', file,int2str(iter),'.res'];
 end
 if exist(checkfilename)==0 && spm=='s'
     display(['FILE DOES NOT EXIST... yet? :: ', checkfilename])
@@ -1046,7 +1048,16 @@ yind=min(   max(   round((length(y))*yfrac)     ,1)    ,length(y));
 u_var(1:length(y)-yind,:)=u_tmp(yind:end-1,:);
 u_var(length(y)-yind+1:end,:)=u_tmp(1:yind,:);
 
-if abs(numlines)>1
+liney=0;
+if abs(numlines)>=1000 && abs(numlines)<1000000
+    liney=1;
+    numlines=numlines/1000;
+end
+if abs(numlines)>=1000000 && abs(numlines)<1000000000
+    liney=2;
+    numlines=numlines/1000000;
+end    
+    
     maxcol=0.8;
     numcolorints=ceil((abs(numlines)-1)/6);
     rgbarray=zeros(numcolorints*6+1,3);
@@ -1061,7 +1072,8 @@ if abs(numlines)>1
         rgbarray((i-1)*6+7,:)=[curval curval 0];
     end
     szs=4:-2/abs(numlines):2;
-    
+        
+if abs(numlines)>1 && (liney==0 || liney==1)
     if (opfigs==1)
         figure
     end
@@ -1093,7 +1105,7 @@ end
 Lx=max(x)-min(x);
 intfrac=1.0-2.0*xoffset/Lx;
 
-if abs(numlines) > 1
+if abs(numlines) > 1 && (liney==0 || liney==2)
     if (opfigs==1)
         figure
     end
@@ -1179,10 +1191,10 @@ if numlines>-1
     end
    % subplot(1,2,1)
     for zslice = 1:nz
-        set(cla,'nextplot','replace')
-        clf;
-        l1=0.1;b1=0.1;w1=0.75;h1=0.75;
-        ax1 = axes('position',[l1,b1,w1,h1]);
+%        set(cla,'nextplot','replace')
+%        clf;
+%        l1=0.1;b1=0.1;w1=0.75;h1=0.75;
+%        ax1 = axes('position',[l1,b1,w1,h1]);
         surface(y,x,u_var(:,:,zslice)');
 hold on
         surface(y+max(y(:)),x,u_var(:,:,zslice)');
@@ -1194,7 +1206,6 @@ hold off
         end
         caxis([zmin zmax]);
         set(gcf,'renderer','zbuffer');
-        set(gca,'xlim',[ymin,ymax],'ylim',[xmin,xmax],'zlim',[zmin,zmax]);
         minlen=min(min((xmax-xmin),(ymax-ymin)),(zmax-zmin));
         if dim==2
             minlen=min((xmax-xmin),(ymax-ymin));
@@ -1203,21 +1214,24 @@ hold off
         xasp=min((xmax-xmin)/minlen,maxrat);
         zasp=min((zmax-zmin)/minlen,maxrat);
         set(gca,'PlotBoxAspectRatio',[yasp,xasp,zasp])
-        set(gca,'FontSize',16)
-        colorbar('vert','FontSize',16);
+        set(gca,'xlim',[ymin,ymax],'ylim',[xmin,xmax],'zlim',[zmin,zmax]);
+  %      set(gca,'FontSize',16)
+  %      colorbar;
+  %      colorbar('location','southoutside')
+  %      colorbar('vert','FontSize',12);
         zlabel('solution')
         if( nz ~= 1 )
             title(['Solution, zSlice =' , num2str(zslice) ])
             fprintf('zSlice = %d (hit <CR> for next active Zslice )\n', zslice );
         else
-            title([intitle,' at time ', num2str(time,'%8.3f')],'FontSize',18)
+  %          title([intitle,' at time ', num2str(time,'%8.3f')],'FontSize',18)
         end
         set(gca,'clim',[zmin,zmax])
         if( nz ~= 1 )
             pause;
         end
     end
-    title([intitle,' at time ', num2str(time,'%8.3f')],'FontSize',18)
+ %   title([intitle,' at time ', num2str(time,'%8.3f')],'FontSize',18)
     
     hold off
     

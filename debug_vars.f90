@@ -145,7 +145,7 @@ CONTAINS
        RETURN
     END IF
     IF (timer_is_running(number_of_the_timer)) THEN
-       PRINT *, 'timer_start: ignored for already started timer'
+       IF (verb_level.GT.0) PRINT *, 'timer_start: ignored for already started timer'
        RETURN
     END IF
     CALL CPU_TIME( t )

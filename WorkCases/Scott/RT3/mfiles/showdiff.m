@@ -41,13 +41,13 @@ mrkcl = 'k'
 mrksz = 1.0
 
 if iter<10
-    checkfilename=['results/c', file,'000',int2str(iter),'.res'];
+    checkfilename=['results/', file,'000',int2str(iter),'.res'];
 elseif iter<100
-    checkfilename=['results/c', file,'00',int2str(iter),'.res'];
+    checkfilename=['results/', file,'00',int2str(iter),'.res'];
 elseif iter<1000
-     checkfilename=['results/c', file,'0',int2str(iter),'.res'];
+     checkfilename=['results/', file,'0',int2str(iter),'.res'];
 else
-    checkfilename=['results/c', file,int2str(iter),'.res'];
+    checkfilename=['results/', file,int2str(iter),'.res'];
 end
 if exist(checkfilename)==0 && spm=='s'
     display(['FILE DOES NOT EXIST... yet? :: ', checkfilename])
@@ -56,13 +56,13 @@ if exist(checkfilename)==0 && spm=='s'
 end
 
 if iter2<10
-    checkfilename=['results/c', file,'000',int2str(iter2),'.res'];
+    checkfilename=['results/', file,'000',int2str(iter2),'.res'];
 elseif iter2<100
-    checkfilename=['results/c', file,'00',int2str(iter2),'.res'];
+    checkfilename=['results/', file,'00',int2str(iter2),'.res'];
 elseif iter2<1000
-     checkfilename=['results/c', file,'0',int2str(iter2),'.res'];
+     checkfilename=['results/', file,'0',int2str(iter2),'.res'];
 else
-    checkfilename=['results/c', file,int2str(iter2),'.res'];
+    checkfilename=['results/', file,int2str(iter2),'.res'];
 end
 if exist(checkfilename)==0 && spm=='s'
     display(['FILE DOES NOT EXIST... yet? :: ', checkfilename])

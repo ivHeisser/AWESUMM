@@ -1,6 +1,6 @@
 function showgrid(xoffset,yshift,maxrat,clevs,jcs,watchit,saveit,spm,usehighiter,filebase,iter)
 
-close all
+%close all
 file=strcat(filebase,'.')
 %watchit='true';
 
@@ -52,13 +52,13 @@ if usehighiter==1
     while foundit==0
         iter=iter+1;
         if iter<10
-            checkfilename=['../results/c', file,'000',int2str(iter),'.res'];
+            checkfilename=['../results/', file,'000',int2str(iter),'.res'];
         elseif iter<100
-            checkfilename=['../results/c', file,'00',int2str(iter),'.res'];
+            checkfilename=['../results/', file,'00',int2str(iter),'.res'];
         elseif iter<1000
-            checkfilename=['../results/c', file,'0',int2str(iter),'.res'];
+            checkfilename=['../results/', file,'0',int2str(iter),'.res'];
         else
-            checkfilename=['../results/c', file,int2str(iter),'.res'];
+            checkfilename=['../results/', file,int2str(iter),'.res'];
         end
         if exist(checkfilename)==0 && spm=='s'
             iter=iter-1;
@@ -67,13 +67,13 @@ if usehighiter==1
     end
 end
 if iter<10
-    checkfilename=['../results/c', file,'000',int2str(iter),'.res'];
+    checkfilename=['../results/', file,'000',int2str(iter),'.res'];
 elseif iter<100
-    checkfilename=['../results/c', file,'00',int2str(iter),'.res'];
+    checkfilename=['../results/', file,'00',int2str(iter),'.res'];
 elseif iter<1000
-     checkfilename=['../results/c', file,'0',int2str(iter),'.res'];
+     checkfilename=['../results/', file,'0',int2str(iter),'.res'];
 else
-    checkfilename=['../results/c', file,int2str(iter),'.res'];
+    checkfilename=['../results/', file,int2str(iter),'.res'];
 end
 if exist(checkfilename)==0 && spm=='s'
     display(['FILE DOES NOT EXIST... yet? :: ', checkfilename])
@@ -192,15 +192,15 @@ for curc=1:clevs
 yasp
 xasp
 zasp
-    %        set(gca,'PlotBoxAspectRatio',[yasp,xasp,zasp])
+            set(gca,'PlotBoxAspectRatio',[yasp,xasp,zasp])
             set(gca,'FontSize',16)
- %           set(gca,'xlim',[ymin,ymax],'ylim',[xmin,xmax]);
+            set(gca,'xlim',[ymin,ymax],'ylim',[xmin,xmax]);
         end
         %tempstr=strcat('j=',num2str(j_min),' to j=',num2str(j_max))
         if j_max==j_min
-            tempstr=['level: ' num2str(j_max)]
+            tempstr=['level ' num2str(j_max)]
         else
-            tempstr=['levels: ' strcat(num2str(j_min),'-',num2str(j_max))]
+            tempstr=['levels ' strcat(num2str(j_min),'-',num2str(j_max))]
         end
         forleg(1:length(tempstr),legiter)=tempstr;
         legiter=legiter+1;
@@ -210,7 +210,7 @@ zasp
         %set(mya(1),'Markersize',10); % This line changes the legend marker size 
         set(gca,'FontSize',16)
  %       title(['Grid at time ', num2str(time,'%8.3f')],'FontSize',18)
-        title('Grid','FontSize',18)
+ %       title('Grid','FontSize',18)
         if watchit
             pause
         end
