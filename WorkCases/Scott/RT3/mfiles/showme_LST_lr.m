@@ -1,7 +1,9 @@
-[t1,dt1,w1,b1,s1,dw1,db1,ds1,a1] = showme_LST('LANL_MA11bgple' ,0.0,0.01,1,0.1,5000,10.6,1500,1,0.0,0);%
+%[t1,dt1,w1,b1,s1,dw1,db1,ds1,a1] = showme_LST('LANL_MA11bgple' ,0.0,0.01,1,0.1,5000,10.6,1500,1,0.0,0);%
 %[t1,dt1,w1,b1,s1,dw1,db1,ds1,a1] = showme_LST('Sc2' ,0.0,0.01,1,0.1,5000,1.6,1500,1,0.0,0);%
+[t1,dt1,w1,b1,s1,dw1,db1,ds1,a1] = showme_LST('jtd2A3' ,0.0,0.01,1,0.1,5000,10.6,1500,1,0.0,0);%
 
-t0=2.5;
+
+t0=4.0;
 tn=t0+0.5;
 % 
 % [t1,dt1,w1,b1,s1,dw1,db1,ds1,a1] = showme_LST('LANL_MA11s' ,0.0,0.01,1,0.1,5000,1.4,1000,1,0.0);
@@ -15,9 +17,10 @@ dtn=1.5;
 At=0.1;
 Re=5000;
 Fr=1.0;%sqrt(5.0);
-Sc=1.0;
-dthick=0.175;
+Sc=100.0;
+%dthick=0.175;
 %dthick=0.035;
+dthick=0.2;
 psi=1.0+0.833*2*pi*dthick
 dpeak=0.01;
 
@@ -30,7 +33,7 @@ inds=logical((t1 >= t0).*(t1 <= tn));
 
 n=sqrt(2*pi*At/psi)
 n=sqrt(2*pi*At/psi/Fr^2 + (2*pi)^4/Re^2) - 1/Re*(1+1/Sc)*(2*pi)^2
-n=n*0.55
+%n=n*0.55
 %n=n*0.75
 %n=sqrt(2*pi*At)
 %n=n/sqrt(2*pi)
@@ -133,9 +136,9 @@ hold on
 end
 hold off
 %set(gca,'ylim',ylims)
-set(gca,'ylim',[0 1.5])
+%set(gca,'ylim',[0 1.5])
 %set(gca,'YScale','log')
-set(gca,'xlim',[0 15])
+%set(gca,'xlim',[0 15])
 set(gca,'FontSize',16)
 title('Bubble Height Evolution')
 xlabel('time')
@@ -150,7 +153,7 @@ plot(dt1,db1,'LineWidth',2)
 hold on
 plot([0 dt1(end)],[vb(1) vb(1)],'k:','LineWidth',2)
 hold off
-set(gca,'xlim',[0 15])
+%set(gca,'xlim',[0 15])
 set(gca,'FontSize',16)
 title('Bubble Velocity Evolution')
 xlabel('time')
