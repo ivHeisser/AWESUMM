@@ -17,6 +17,11 @@ SUPPORT_CGNS=NO
 CGNSLIBDIR = /usr/local/cgnslib/lib/
 CGNSINC = /usr/local/cgnslib/include/
 
+# Zoltan library for domain partitioning
+SUPPORT_ZOLTAN=YES
+ZOLTANLIB= -L./lib/partitioning/Zoltan_v3.1/src/Obj_coyote/ -lzoltan
+ZOLTANINC= -I./lib/partitioning/Zoltan_v3.1/src/include/
+
 # MPI library (standard compilation)
 MPIINC  =       $(MPI_COMPILE_FLAGS)
 MPILIB  =       $(MPI_LD_FLAGS) 
@@ -51,9 +56,9 @@ LINKLIB =	-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 #F77FLAGS   =       -w95 -w90 -cm -tpp7 -O1 -Vaxlib -cpp
 #CCFLAG   =	-O3 -unroll3 -tpp7
 
-FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -Vaxlib -O1 -DUSE_DEBUG_TIMERS 
-F77FLAGS =	-fpp -w95 -w90  -cm -O3
-CCFLAG   =	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
+FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -Vaxlib -O0 -DUSE_DEBUG_TIMERS 
+F77FLAGS =	-fpp -w95 -w90  -cm -O0
+CCFLAG   =	-O0 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 
 #
 #unoptimized with debugging
