@@ -696,11 +696,6 @@ PROGRAM wavelet_transform
 
         !--Save the solution at the most recent time step
         CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
-        iwrite = iwrite + 1
-
-
-
-
 
 
         !************ Analyzing wavelet coefficients ***************
@@ -908,7 +903,7 @@ PROGRAM wavelet_transform
   
   !*********** Initial Conditions ************
   IF(IC_restart) THEN
-     twrite = t 
+     twrite = t + dtwrite 
      first_loop_after_restart = .TRUE.
   ELSE
 #ifdef OLEG_CONV
@@ -917,11 +912,12 @@ PROGRAM wavelet_transform
 #endif
      it = 0 ; t = t_begin ; twrite = t_begin + dtwrite;
      first_loop_after_restart = .FALSE.
+     iwrite = iwrite + 1
   END IF
   
   
   first_time_integration_iter = .TRUE.
-  dt_original = dt
+  IF (IC_restart_mode .ne. 1) dt_original = dt
   ALLOCATE ( force(1:dim), STAT=io_status )
   CALL test_alloc( io_status, 'force in main', dim )
   force = 0.0_pr

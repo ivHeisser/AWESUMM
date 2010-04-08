@@ -422,12 +422,8 @@ CONTAINS
         PRINT *,'puregamma:', puregamma
      END IF
 
-  IF (IC_restart ) THEN !in the case of restart
+  IF (IC_restart_mode > 0 ) THEN !in the case of restart
     !if restarts - DO NOTHING
-  ELSE IF (IC_from_file) THEN  ! Initial conditions read from data file 
-    !
-    ! Modify appropriate values
-    !
   ELSE
      hydrofull = .FALSE.
      IF (compdelta) THEN
@@ -9173,7 +9169,7 @@ CONTAINS
        END DO
        PRINT *, 'FINAL STAT BASE FILENAME:  ', TRIM(stat_filebase)
     END IF
-    IF (NOT(IC_restart)) THEN
+    IF (IC_restart_mode==0) THEN
        OPEN(unit=55,file=TRIM(stat_filebase)//"_LST.txt")
        WRITE(55,*) myndt
        CLOSE(55)

@@ -12,17 +12,55 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'domcases_1.'
+file_gen = 'test.'
 dimension = 2		#  dim (2,3), # of dimensions
-IC_restart = F     #  ICrestart
-IC_restart_station  = 0879            #  ICrestart_station, after restart the next station number to use
 
-IC_from_file = F    # Do a new run with IC from a restart file
-IC_file_fmt = 0	    # IC data file format (0 - native restart file, 1-netcdf, 2-A.Wray in fourier space, 3-simple binary) next line is IC filename
+###############################################################################################################################################################
+#  R e s t a r t     F i l e      I n f o r m a t i o n
+#
+IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
+                                             # Hard restart - restart a previous run (without changing any parameters)
+                                                             # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
+                                                                             # Restart from IC - some parameters can be changed and user initial conditions can be imposed
+#IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
+IC_restart_station  = 0879      # it_start, restart file number to use (NOT iteration!)
+#IC_from_file        = F         # Do a new run with IC from a restart file
+IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
+#IC_adapt_grid       = F         # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
+IC_filename = 'results/test.0010.res'
+#Data_file_format    = F         # T = formatted, F = unformatted
+###############################################################################################################################################################
 
-IC_filename = 'results/cLANLcase14.0879.p0.res'
+###############################################################################################################################################################
+#  P a r a l l e l     D o m a i n      D e c o m p o s i t i o n
+#
+domain_debug  = F
+domain_split  = 1, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
 
-Data_file_format = F    #  T = formatted, F = unformatted
+domain_meth  = 3      # domain meth decomposition is based on . . .
+                      #       0 (default) geometric simultaneous - based on prime number 
+                      #       1 geometric sequential (recursive pd N) based on N^(1/D) subdivision
+                      #       2 Zoltan library, Geometric
+                      #       3 Zoltan library, Hypergraph
+                      #       10 tree number
+                      #       11 tree number as if the boundaries are excluded
+                      #       -1 read domain decomposition from the restart file
+                      #           (during restart or in postprocessing only)
+IC_processors = 1
+#domain_imbalance_tol = 0,0,0
+###############################################################################################################################################################
+
+###############################################################################################################################################################
+#  D e b u g     F l a g s
+#
+debug_force_wrk_wlt_order = F    # this ensures that tree and wrk are same, only set T for debug purposes 
+debug_level               = 0      #  debug
+verb_level                = 0      # 0- nothing is printed except for errors, warnings, and .inp listing     1- output from I/O related subroutines is printed     DefaultValue=1
+debug_c_diff_fast         = 0      # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
+diagnostics_elliptic      = F      #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
+GMRESflag                 = T      #  GMRESflag
+BiCGSTABflag = F                   #  BiCGSTABflag
+###############################################################################################################################################################
 
 coord_min = -1.0, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
 coord_max =  1.0, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
@@ -46,7 +84,7 @@ J_MX = 5            	#  J_MX
 J_FILT = 20            	#  J_FILT
 j_zn = 2                #  j_zone
 
-M_vector = 64,32,32	#  Mx, etc
+M_vector = 16,8,8	#  Mx, etc
 #M_vector = 80,8,8	#  Mx, etc  - For non-adaptive, unity aspect ratio
 periodic = 0,1,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
@@ -68,7 +106,7 @@ time_integration_method = 2  # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 
 t_begin = 0.0000e+00   	#  tbeg  
 t_end = 1.00000e+02 	#  tend  
-dt = 1.0000000e-04      #  dt
+dt = 1.0000000e-03      #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-03	#  dtwrite 1.0000000e-02 
@@ -79,10 +117,6 @@ cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 
 Zero_Mean = F           #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
 eta = 1.0000000e-04 	#  eta
-
-diagnostics_elliptic =  F       #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
-GMRESflag = T              	#  GMRESflag
-BiCGSTABflag = F              	#  BiCGSTABflag
 
 Jacoby_correction = F           # Jacoby_correction
 multigrid_correction = F        # multigrid_correction
@@ -163,23 +197,6 @@ SGS_model = 0             	#  SGS model, 0=none, 1- fixed parameter Smagorinski
 mdl_filt_type_grid = 0                  # dyn mdl grid filter, 0 - 6
 ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filter each time step
 
-debug_level = 0     # not sure what values mean, but 0 displays minimum
-debug_force_wrk_wlt_order = F    # this ensures that tree and wrk are same, only set T for debug purposes 
-debug_c_diff_fast = 0           # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
-
-domain_split = 0,1,1  # flag to allow domain splitting in the given directions (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
-domain_meth  = 3      # domain meth decomposition is based on . . .
-                      #       0 (default) geometric simultaneous
-                      #       1 geometric sequential (recursive pd N)
-                      #       2 Zoltan library, Geometric
-                      #       3 Zoltan library, Hypergraph
-                      #       10 tree number
-                      #       11 tree number as if the boundaries are excluded
-                      #       -1 read domain decomposition from the restart file
-                      #           (during restart or in postprocessing only)
-
-verb_level = 3 # to get minimal output, mainly to not print domain decomp... Nwlt per tree
-
 ########## MY ADDITIONAL PARAMETERS ##########
 Re  = 5.0000000e+03        #  Re: Reynolds Number
 Rebnd = 1.00000e+01        #  Rebnd: Reynolds Number on boundaries
@@ -245,7 +262,7 @@ Amp_in = 1.00000e-02           # Amp_in: initial amplitude for sine wave
 adaptAt = T       # adaptAt: T to modify At to get effective At = input At due to peakchange
 AmpisInt = T      # AmpisInt: T Amp_in= Interface Amp, F Amp_in= Vel Amp
 
-icerfdelta = 2.0000e-02       # icerfdelta: delta to be used in IC inside DERF
+icerfdelta = 2.0000e-01       # icerfdelta: delta to be used in IC inside DERF
 ictanhdelta = 0.25000e-02      # ictanhdelta: delta to be used in IC inside TANH
 compdelta = F                  # compdelta: T to calculate delta to get ptsacross, F to use input delta
 ptsacross = 16                 # ptsacross: number of points across interface

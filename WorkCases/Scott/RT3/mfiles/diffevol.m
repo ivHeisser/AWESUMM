@@ -1,9 +1,9 @@
 function diffevol
 close all
 figure
-filebase='Sc2';
+filebase='jtd4A3';
 sti=0;
-fni=560;
+fni=40;
 spi=10;
 buffdist=10;%0.1;
 
@@ -40,7 +40,7 @@ cd(local_dir)
 
 eps=0.0;
 plot_type = 'surf';
-j_range=[0 20];
+j_range=[0 8];
 bounds=[0];
 az=0;
 el=90;
@@ -60,7 +60,7 @@ elseif size(j_range,2) == 2
     j_max=j_range(2);
 else
     j_min=0;
-    j_max=20;
+    j_max=8;%20;
 end
 
 maxcol=0.8;
