@@ -3,8 +3,8 @@ close all
 figure
 filebase='jtd4A3';
 sti=0;
-fni=40;
-spi=10;
+fni=500;
+spi=100;
 buffdist=10;%0.1;
 
 nts=floor((fni-sti)/spi);

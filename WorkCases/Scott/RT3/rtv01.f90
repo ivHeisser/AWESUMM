@@ -8643,7 +8643,6 @@ CONTAINS
     REAL (pr), DIMENSION (ng*ne) :: user_rhs
     INTEGER, PARAMETER :: meth=1
     !REAL (pr), DIMENSION (ng,dim+Nspec+2) :: myu_loc
-
     CALL internal_rhs(user_rhs,u_integrated,0,0)
     !CALL internal_rhs_evol(user_rhs,u_integrated)
 
@@ -8917,7 +8916,6 @@ CONTAINS
        END DO
        CLOSE(55)
     END IF
-!PRINT *, 'LST', layertop, layerbot, layerwidth
 
   END SUBROUTINE user_stats
 
