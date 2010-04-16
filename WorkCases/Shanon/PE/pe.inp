@@ -13,7 +13,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen   = 'pe_wav_bp.'
+file_gen   = 'pe.'
 #***************************************************************************************
 IC_filename 		= 'results/cpe.0100.res'
 IC_restart 		= F    #  ICrestart
@@ -24,7 +24,7 @@ Data_file_format 	= F    #  T = formatted, F = unformatted
 IC_adapt_grid 		= F    # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
 #***************************************************************************************
 
-dimension  	= 2		#  dimensions
+dimension  	= 3		#  dimensions
 
 time_integration_method = 2 	# 0- meth2, 1 -krylov, 2 - Crank Nicolson
 t_begin	   = 0.00e+00    	# tbeg
@@ -40,8 +40,8 @@ dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing
 cflmax = 1.0000000e-00 	#  cflmax
 cflmin = 0.0000000e-00 	#  cflmin
 
-coord_min  = -0.5, -1.25,  0.0	#  XMIN, YMIN, ZMIN, etc
-coord_max  =  0.5,  0.0,  0.0 	#  XMAX, YMAX, ZMAX, etc
+coord_min  = -0.5, -0.5,  -1.0	#  XMIN, YMIN, ZMIN, etc
+coord_max  =  0.5,  0.5,  0.0 	#  XMAX, YMAX, ZMAX, etc
 
 # ZONE parameters: outsied of the zone the mesh is uniform at level J_mn
 coord_zone_min =  -9.0e+00, -9.0e+00, -1.0e+02  # XMINzone, etc
@@ -52,11 +52,11 @@ M_vector 	 = 4, 4, 4	#  Mx, My, Mz
 j_mn_init  = 2             	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 2                  #  force j_lev == j_lev_init when initializing
 J_MN 	   = 2         		#  J_MN
-J_MX 	   = 6        		#  J_MX
-j_IC       = 20           #  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
+J_MX 	   = 5        		#  J_MX
+j_IC       = 5           #  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_FILT     = 20          	        #  J_FILT
-j_zn       = 6
-periodic 	 = 0,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
+j_zn       = 5
+periodic 	 = 0,0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform 	 = 0,0,0	#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
 tol1 			 = 1.00e-04 	#  tol1 used to set tolerence for non-solenoidal half-step
@@ -82,6 +82,25 @@ N_diff = 2             		#  N_diff
 
 IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
 ADJ_type = 1,1,1        #  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
+
+###############################################################################################################################################################
+#  P a r a l l e l     D o m a i n      D e c o m p o s i t i o n
+#
+domain_debug  = F
+domain_split  = 0, 1, 0      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
+
+domain_meth  = 3      # domain meth decomposition is based on . . .
+                      #       0 (default) geometric simultaneous - based on prime number 
+                      #       1 geometric sequential (recursive pd N) based on N^(1/D) subdivision
+                      #       2 Zoltan library, Geometric
+                      #       3 Zoltan library, Hypergraph
+                      #       10 tree number
+                      #       11 tree number as if the boundaries are excluded
+                      #       -1 read domain decomposition from the restart file
+                      #           (during restart or in postprocessing only)
+# IC_processors = 1
+# domain_imbalance_tol = 0,0,0
+###############################################################################################################################################################
 
 BNDzone = F	  	#  BNDzone
 BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
@@ -137,12 +156,12 @@ eta_sponge    = 0.1         # eta_sponge: characteristic dumping time of sponge 
 
 
 #----------------- Parameters related to Obstacle 
-obstacle = T              	# imask !TRUE  - there is an obstacle defined
+obstacle = F              	# imask !TRUE  - there is an obstacle defined
 eta_chi 	 = 1.00e-04					#  eta_chi
 
 
 #-------------- Parameters relted to Ocean Circulation
-Re   = 1.0e+02       # Reynolds number
+Re   = 5.0e+01       # Reynolds number
 Fr   = 1.0	     # Froude number
 t_force_adapt = 1.0  # time when grid sencitivy to wind forcing is back to normal
 Ftop = 1.0e-02       # magnitude of distributed force at the top layer
@@ -152,8 +171,8 @@ xyz_floor = 0,1.1,0  # coordinate of the center of the circle representing the o
 
 
 pressure_BC_implicit = F        # if .TRUE. - decomposition P = p + eta/Fr^2 is used.  Otherwise solved for P
-W_eta                =-1.0e-01  # in the volume eta gets convected by W_eta velocity (must non-positive)
-eta_eta              = 1.0e-04  # eta_eta: parameter for vertical diffusion of eta
+W_eta                =-1.0e-00  # in the volume eta gets convected by W_eta velocity (must non-positive)
+eta_eta              = 1.0e-00  # eta_eta: parameter for vertical diffusion of eta
 #hydrostatic_decomposition = T   # if T - solve for dynamic pressure Pd, P = Pd - z/Fr^2, achieved by imposing grad_P = (0,0,-1)/Fr^2
-dynamic_pressure = T   # if T - solve for dynamic pressure Pd, P = Pd - z/Fr^2, achieved by imposing grad_P = (0,0,-1)/Fr^2
+dynamic_pressure = F   # if T - solve for dynamic pressure Pd, P = Pd - z/Fr^2, achieved by imposing grad_P = (0,0,-1)/Fr^2
 divergence_correction = F         # if T - additional projection is perfromed to ensure that the velcity on interpolated mesh is div-free

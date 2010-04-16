@@ -54,7 +54,7 @@ station_num= iter;
 plot_type = 'surf';
 x0=[0 0 0 2];
 n0=[[0 1 1]' [0 1 -1]'];
-procnum='s';
+procnum='p';
 
 %Plot variable(s)
 %scrsz = get(0,'ScreenSize');

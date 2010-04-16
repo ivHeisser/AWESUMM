@@ -138,7 +138,7 @@ CONTAINS
 
     IF(imask_obstacle) THEN
     n_var_adapt(n_var_mask,0) = .TRUE.
-    n_var_adapt(n_var_mask,1) = .FALSE.              !
+    n_var_adapt(n_var_mask,1) = .TRUE.              !
     ENDIF   
 
     n_var_adapt(1:n_integrated,1)     = .TRUE. !--After first time step adapt on 
@@ -805,6 +805,7 @@ CONTAINS
 !!$    PRINT *, user_chi_temp(1:15)
 !!$    PAUSE
 
+IF ((.NOT. IC_from_file) .AND. (.NOT. IC_restart)) THEN
  IF(ALLOCATED(user_chi_temp)) DEALLOCATE(user_chi_temp)
 
     OPEN(92,file='northatlantic.dat',form='binary')
@@ -822,6 +823,9 @@ user_chi = user_chi_temp(   NINT((x(:,1)-xyzlimits(1,1))/(xyzlimits(2,1)-xyzlimi
     PRINT *, MINVAL(user_chi), MAXVAL(user_chi), Nsize, size(user_chi_temp)
 !PAUSE
     CALL smoothX(user_chi,nlocal,1,01)
+ELSE
+   user_chi=u(:,n_var_mask)
+ENDIF
 
   END FUNCTION user_chi
 

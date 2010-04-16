@@ -1354,7 +1354,7 @@ CONTAINS
                    Laplace_rhs(iloc(1:nloc),1) = 0.0_pr   !(nu*du(dim,iloc(1:nloc),dim)- p(iloc(1:nloc)))*dt 
                 ELSE 
                    !use full pressure P, P=p+eta/Fr^2
-                   Laplace_rhs(iloc(1:nloc),1) = 0.0_pr   !(u(iloc(1:nloc),dim+1)/Fr**2 +nu*du(dim,iloc(1:nloc),dim)- p(iloc(1:nloc)))*dt 
+                   Laplace_rhs(iloc(1:nloc),1) = (u(iloc(1:nloc),dim+1))/Fr**2 !+nu*du(dim,iloc(1:nloc),dim)- p(iloc(1:nloc)))*dt 
                 END IF
              ELSE IF( face(dim) == 1 .AND. .NOT.ALL(face(1:dim-1) == 0)  ) THEN ! Zmax edges (corners) 
                 Laplace_rhs(iloc(1:nloc),1) = 0.0_pr
@@ -1797,7 +1797,7 @@ CONTAINS
 
 !    user_chi  = 0.5_pr*(1.0_pr+SIGN(1.0_pr, (x(:,1)-xyz_floor(1))**2+(x(:,2)-xyz_floor(2))**2-Rfloor**2))
 
-    WHERE ((x(:,2).LE. -1.0))
+    WHERE ((x(:,dim).LE. -1.0))
 	user_chi = 1.0
     ELSEWHERE
 	user_chi = 0.0
