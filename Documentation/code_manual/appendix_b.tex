@@ -26,14 +26,23 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 \subsection{General purpose parameters:}\begin{description}
 %==========================================================================================================
 
-\item[dimension]	INTEGER; Spatial dimension of the problem, $dim$. Currently, db\_tree supports
-			dimension = 1, 2, or 3, and db\_wrk supports dimension = 2 or 3 for the main code.
-			Matlab visualization supports 2 or 3, and res2vis supports 1, 2, 3.
-			
 \item[file\_gen]	STRING; Base file name to be used for the output files. Prefix 'c' will be attached
 			to indicate the wavelet coefficients containing output files. In addition, an iteration
 			number and '.res' extension will be appended.
 
+\item[results\_dir]	STRING; DEFAULT='results/'; The name of the directory to write results into.
+			E.g., set \verb|results_dir = '/tmp/123'| to write .res, .log, and other files into
+			the directory \verb|/tmp/123|
+
+\item[results\_dir\_create]	LOGICAL; DEFAULT=F; Create the directory to write results into.
+			Fortran's SYSTEM() call is used here to execute 'mkdir -p results\_dir' command.
+			It may be system dependent and/or not supported by user's Fortran version.
+			Use with caution. Use with double caution in a parallel mode.
+
+\item[dimension]	INTEGER; Spatial dimension of the problem, $dim$. Currently, db\_tree supports
+			dimension = 1, 2, or 3, and db\_wrk supports dimension = 2 or 3 for the main code.
+			Matlab visualization supports 2 or 3, and res2vis supports 1, 2, 3.
+			
 \item[N\_predict]	INTEGER; Order of the predict stage of wavelet transform for wavelet transform family 1
 			(high order interpolation). Could be changed in restart.
 \item[N\_predict\_low\_order]	INTEGER; Predict order for wavelet transform family 0 (low order interpolation).
@@ -47,16 +56,25 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 %==========================================================================================================
 \end{description}\subsection{Restart related parameters:}\begin{description}
 %==========================================================================================================
-\item[IC\_restart]
-			LOGICAL; DEFAULT=F; Restart a previous run (maybe on a different number of processors).
-			A number of parameters could be changed for the restart: file\_gen, IC\_restart\_station,
-			N\_predict, N\_update, wavelet thresholds, \dots % WHAT ELSE ?
+\item[IC\_restart\_mode]	INTEGER; DEFAULT=0; Restart control parameter.
 
-\item[IC\_from\_file]
-			LOGICAL; DEFAULT=F; If true, take initial conditions from file IC\_filename
-			and restart from it if it is in restart format.
-			Also, some parameters may be changed and user initial conditions can be imposed.
-			% WHICH PARAMETERS COULD WE CHANGE ?
+				New run (0) - completely new run,
+				all input values are taken from .inp file, new .log files are created.
+
+				Hard restart (1) - continuation of recently stopped run. All .inp parameters
+				are ignored except for IC\_restart\_mode and IC\_filename. Logging and file
+				numbering will be continued.
+
+				Soft restart (1), IC\_filename has to be provided. Result file numbering will
+				start from IC\_restart\_station. Logging will be continued. 
+				A number of parameters could be changed for the restart: file\_gen, IC\_restart\_station,
+				N\_predict, N\_update, wavelet thresholds, number of processors, \dots % WHAT ELSE ?
+
+				Restart with initial conditions (3), IC\_filename has to be provided. Result
+				file numbering will start from IC\_restart\_station. New log files will be created.
+				Also, some parameters may be changed and user initial conditions can be imposed.
+				% WHICH PARAMETERS COULD WE CHANGE ?
+
 
 \item[IC\_filename] STRING; The name of the file to restart with. For a multiprocessor run,
 				user provides a name of any of the available restart files
@@ -87,7 +105,9 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 
 
 \item[IC\_restart\_station] INTEGER;
-				After restart, the next station number to use for writing result files.
+				After soft restart or restart from initial conditions
+				(IC\_restart\_mode = 2 or 3)
+				the next station number to use for writing result files.
 
 
 \item[Data\_file\_format] LOGICAL; DEFAULT=F; T-formatted data file, F- unformatted data file.

@@ -93,7 +93,7 @@ PROGRAM wavelet_interpolation
      PRINT *, 'Process station_num ',station_num
      !-----------------------------------------------------------
      WRITE(file_num_str,FILE_NUM_FMT) station_num
-     IC_filename = TRIM( 'results/c'//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.res' )
+     IC_filename = TRIM( 'results/'//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.res' )
      CALL read_solution( scl, IC_filename, &
           DO_READ_ALL_VARS_TRUE, EXACT=.TRUE., IGNOREINIT = .TRUE. )
 

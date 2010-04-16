@@ -144,7 +144,7 @@ PROGRAM convert_output_format
   !-- First open the first data file and find out if it is 3D or 2D
   WRITE(file_num_str,FILE_NUM_FMT) begin_station_num
   CALL read_solution_dim(  &
-    'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' )
+    'results/'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' )
   PRINT *,'after  read_solution_dim , dim = ', dim
   !
   ! -- setup u_variable_names array to tell read_solution which variables to read
@@ -173,7 +173,7 @@ PROGRAM convert_output_format
 	 !
      WRITE(file_num_str,FILE_NUM_FMT) station_num
      CALL read_solution( scl, DO_RESTART_FALSE, &
-      'results/c'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' ,& 
+      'results/'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' ,& 
 	  DO_READ_ALL_VARS_TRUE )
 
      ALLOCATE(n_var_index(1:n_var))
