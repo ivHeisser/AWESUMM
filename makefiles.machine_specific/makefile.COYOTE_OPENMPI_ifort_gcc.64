@@ -18,18 +18,21 @@ CGNSLIBDIR = /usr/local/cgnslib/lib/
 CGNSINC = /usr/local/cgnslib/include/
 
 # Zoltan library for domain partitioning
-SUPPORT_ZOLTAN=NO
-ZOLTANLIB= -L./lib/partitioning/Zoltan_v3.1/src/Obj_blast/ -lzoltan
+SUPPORT_ZOLTAN=YES
+ZOLTANLIB= -L./lib/partitioning/Zoltan_v3.1/src/Obj_coyote/ -lzoltan
 ZOLTANINC= -I./lib/partitioning/Zoltan_v3.1/src/include/
 
 # MPI library (standard compilation)
-MPIINC  =       $(MPI_COMPILE_FLAGS)
-MPILIB  =       $(MPI_LD_FLAGS) 
-MPIFLAGS=       -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
+MPIINC   = -I/opt/OpenMPI/openmpi-1.2.4-intel/ib/include  
+#  $(MPI_COMPILE_FLAGS) => -I/opt/OpenMPI/openmpi-1.2.4-intel/ib/include -pthread -I/opt/OpenMPI/openmpi-1.2.4-intel/ib/lib64
+MPILIB   = -L/opt/ofed/lib64 -L/opt/OpenMPI/openmpi-1.2.4-intel/ib/lib64 -lmpi_cxx -lmpi_f90 -lmpi_f77 -lmpi -lopen-rte -lopen-pal -libverbs -lrt -lbproc -ldl -lnsl -lutil
+#  $(MPI_LD_FLAGS)      => -pthread -I/opt/OpenMPI/openmpi-1.2.4-intel/ib/lib64 -L/opt/ofed/lib64 -L/opt/OpenMPI/openmpi-1.2.4-intel/ib/lib64 
+#                           -lmpi_f90 -lmpi_f77 -lmpi -lopen-rte -lopen-pal -libverbs -lrt -lbproc -ldl -lnsl -lutil
+MPIFLAGS = -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE -pthread
 
 
 ############################
-FC	=	ifort 
+FC	=	ifort
 FC77    =       $(FC)
 CC	=	c++
 LINK	=	$(FC)
