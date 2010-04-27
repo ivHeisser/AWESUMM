@@ -23,13 +23,16 @@ ZOLTANLIB= -L./lib/partitioning/Zoltan_v3.1/src/Obj_coyote/ -lzoltan
 ZOLTANINC= -I./lib/partitioning/Zoltan_v3.1/src/include/
 
 # MPI library (standard compilation)
-MPIINC  =       $(MPI_COMPILE_FLAGS)
-MPILIB  =       $(MPI_LD_FLAGS) 
-MPIFLAGS=       -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
+MPIINC   = -I/opt/OpenMPI/openmpi-1.2.4-intel/ib/include  
+#  $(MPI_COMPILE_FLAGS) => -I/opt/OpenMPI/openmpi-1.2.4-intel/ib/include -pthread -I/opt/OpenMPI/openmpi-1.2.4-intel/ib/lib64
+MPILIB   = -L/opt/ofed/lib64 -L/opt/OpenMPI/openmpi-1.2.4-intel/ib/lib64 -lmpi_cxx -lmpi_f90 -lmpi_f77 -lmpi -lopen-rte -lopen-pal -libverbs -lrt -lbproc -ldl -lnsl -lutil
+#  $(MPI_LD_FLAGS)      => -pthread -I/opt/OpenMPI/openmpi-1.2.4-intel/ib/lib64 -L/opt/ofed/lib64 -L/opt/OpenMPI/openmpi-1.2.4-intel/ib/lib64 
+#                           -lmpi_f90 -lmpi_f77 -lmpi -lopen-rte -lopen-pal -libverbs -lrt -lbproc -ldl -lnsl -lutil
+MPIFLAGS = -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE -pthread
 
 
 ############################
-FC	=	ifort 
+FC	=	ifort
 FC77    =       $(FC)
 CC	=	c++
 LINK	=	$(FC)
@@ -56,9 +59,9 @@ LINKLIB =	-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 #F77FLAGS   =       -w95 -w90 -cm -tpp7 -O1 -Vaxlib -cpp
 #CCFLAG   =	-O3 -unroll3 -tpp7
 
-FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -Vaxlib -O0 -DUSE_DEBUG_TIMERS 
-F77FLAGS =	-fpp -w95 -w90  -cm -O0
-CCFLAG   =	-O0 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
+FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -Vaxlib -O3 -DUSE_DEBUG_TIMERS 
+F77FLAGS =	-fpp -w95 -w90  -cm -O3
+CCFLAG   =	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 
 #
 #unoptimized with debugging
