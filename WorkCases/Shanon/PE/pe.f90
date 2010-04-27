@@ -593,8 +593,8 @@ CONTAINS
 
 
 
-       u(:,1:dim) = 0.0_pr   !1e-10_pr
-       u(:,n_var_eta) = 0.0_pr   !1.0_pr !e-10 
+       u(:,1:dim) = 1e-10_pr
+       u(:,n_var_eta) = 1e-10_pr  !0.0_pr   !1.0_pr !e-10 
     END IF
 
   END SUBROUTINE user_initial_conditions
@@ -627,6 +627,9 @@ CONTAINS
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
+
+    !PRINT *, 'bc', MINVAL(Lu), MAXVAL(Lu)
+    !PAUSE
 
     !BC for both 2D and 3D cases
 
@@ -670,10 +673,13 @@ CONTAINS
 
 
 !!$                 IF(ie <= dim) THEN 
-!!$                   !IF( ABS(face(ie)) == 1 .AND. .NOT.(ie == dim .AND. face(dim) == 1) )THEN 
-!!$                   IF( ABS(face(ie)) == 1) THEN 
-!!$                      ! ALL side faces, except W on top 
+!!$                   IF( ABS(face(ie)) == 1 .AND. .NOT.(ie == dim .AND. face(dim) == 1) )THEN ! all sides except W on top
+!!$                   !IF( ABS(face(ie)) == 1) THEN ! all sides 
 !!$                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !no penetration: Vnormal = 0
+!!$                   ELSE IF( ie == dim .AND. face(dim) == 1 ) THEN ! W on top
+!!$                      IF ( ABS(face(1))==1  .OR. ABS(face(dim-1))==1 ) THEN  !W on edges and corners
+!!$                          !Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !no penetration: Vnormal = 0
+!!$                      END IF
 !!$                   ELSE IF( ABS(face(ie)) == 0 .OR. (ie == dim .AND. face(dim) == 1 .AND. .NOT.ALL(face(1:dim-1) == 0)) )THEN
 !!$                      IF(imask_obstacle) THEN
 !!$                         Lu(shift+iloc(1:nloc)) = penal(iloc(1:nloc))*u(shift+iloc(1:nloc))
@@ -688,23 +694,24 @@ CONTAINS
 !!$                         END DO
 !!$                      END IF
 !!$                   END IF
-!!$                   END IF
+!!$                END IF
 
                 !--BCs for velocities
                 IF(ie <= dim) THEN 
                    IF ( ie==dim .AND. face(dim)==1 ) THEN   !w on top  NO bc for w on top for open conditions
                       !Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)  ! dw/dz=0 on top
                       !Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  ! w=0 on top
-                      IF ( face(1)==1  .OR. face(1)==-1  ) THEN
-                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  ! w=0 on top corners
+                      IF ( ABS(face(1))==1  .OR. ABS(face(dim-1))==1 ) THEN
+                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  ! w=0 on top corners and edges
                       END IF
-                   ELSE IF (ie==1 .AND. face(dim)==1)  THEN   !u on top
+                   ELSE IF ((ie==1 .OR. ie==2) .AND. face(dim)==1)  THEN   !u on top
                       Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),dim)  ! du/dz=0 on top
                       !Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  ! u=0 on top
                    ELSE
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  ! u=w=0 everywhere else
                    END IF
                 END IF
+
                 !--- BCs for eta
                 IF(ie == dim +1) THEN
                    IF(face(dim) == -1 ) THEN ! Zmin face (entire face ) 
@@ -716,9 +723,10 @@ CONTAINS
           END IF
        END DO
     END DO
-
+    !PRINT *, 'bc end', MINVAL(Lu), MAXVAL(Lu)
+    !PAUSE
     !default SGS BC, can be explicitely deifined below instead of calling default BCs
-    CALL SGS_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth) 
+    !CALL SGS_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth) 
 
   END SUBROUTINE user_algebraic_BC
 
@@ -736,6 +744,9 @@ CONTAINS
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
+
+    !PRINT *, 'bc_diag', MINVAL(Lu_diag), MAXVAL(Lu_diag)
+    !PAUSE
 
     !BC for both 2D and 3D cases
 
@@ -776,6 +787,10 @@ CONTAINS
 !!$                IF(ie <= dim) THEN
 !!$                   IF( ABS(face(ie)) == 1 .AND. .NOT.(ie == dim .AND. face(dim) == 1 ) ) THEN ! ALL side faces, except W on top 
 !!$                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !no penetration: Vnormal = 0
+!!$                   ELSE IF( ie == dim .AND. face(dim) == 1 ) THEN ! W on top
+!!$                      IF ( ABS(face(1))==1  .OR. ABS(face(dim-1))==1 ) THEN  !W on edges and corners
+!!$                          !Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !no penetration: Vnormal = 0
+!!$                      END IF
 !!$                   ELSE IF( ABS(face(ie)) == 0 .OR. (ie == dim .AND. face(dim) == 1 .AND. .NOT.ALL(face(1:dim-1) == 0)) )THEN
 !!$                      IF(imask_obstacle) THEN
 !!$                         Lu_diag(shift+iloc(1:nloc)) = penal(iloc(1:nloc))
@@ -789,43 +804,27 @@ CONTAINS
 !!$                            Lu_diag(shift+iloc(1:nloc)) =  Lu_diag(shift+iloc(1:nloc)) + face(ie1)*du(iloc(1:nloc),ie1)  
 !!$                         END DO
 !!$                      END IF
-
-
-!!$                      DO i=1,nloc
-!!$                         IF(ABS(Lu_diag(shift+iloc(i))) == 0.0_pr) THEN
-!!$                            PRINT *, 'LU_diag:',ie, face, i,Lu_diag(shift+iloc(i)) 
-!!$                            PRINT *, 'x=',x(iloc(i),1:dim)
-!!$                            DO ie1 = 1, dim !no stress: du/dn=0, n - normal
-!!$                               PRINT *, 'diff:', ie1, face(ie1), du(iloc(i),ie1)  
-!!$                            END DO
-!!$                            PAUSE
-!!$                         END IF
-!!$                      END DO
-!!$                   END IF
-!!$                   END IF
-!!$                !--- BCs for eta
-!!$                IF(ie == dim +1) THEN
-!!$                   IF( face(dim) == -1 ) THEN ! Zmin face (face internal points) 
-!!$                      !Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)   !Neuman conditions
-!!$                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       !Dirichlet conditions !no slip
 !!$                   END IF
 !!$                END IF
-                !!!PRINT *, 'LU_diag:',ie, face, MINVAL(ABS(Lu_diag(shift+iloc(1:nloc)))), MAXVAL(ABS(Lu_diag(shift+iloc(1:nloc)))) 
+
+
+
                 !--- BCs for velocities
                 IF(ie <= dim) THEN
                    IF ( ie==dim .AND. face(dim)==1 ) THEN    !w on top
                       !Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)   ! dw/dz=0 on top
-                      !Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                 ! w=0 on top
-                      IF ( face(1)==1 .OR. face(1)==-1 ) THEN
+                      !Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                 ! w=0 on top and edges
+                      IF ( ABS(face(1))==1  .OR. ABS(face(dim-1))==1 ) THEN
                          Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                 ! w=0 on top corners
                       END IF
-                   ELSE IF (ie==1 .AND. face(dim)==1)  THEN   !u on top
+                   ELSE IF ((ie==1 .OR. ie==2) .AND. face(dim)==1)  THEN   !u on top
                       Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),dim)   ! du/dz=0 on top
                       !Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                 ! u=0 on top
                    ELSE
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  ! u=w=0 everywhere else
                    END IF
                 END IF
+
                 !--- BCs for eta
                 IF(ie == dim +1) THEN
                    IF( face(dim) == -1 ) THEN ! Zmin face (face internal points) 
@@ -838,7 +837,8 @@ CONTAINS
        END DO
     END DO
     
-
+    !PRINT *, 'bc_diag end', MINVAL(Lu_diag), MAXVAL(Lu_diag)
+    !PAUSE
 
     !default diagonal terms of SGS BC, can be explicitely deifined below instead of calling default BCs
     IF(sgsmodel /=0 ) CALL SGS_algebraic_BC_diag (Lu_diag, nlocal, ne_local, jlev, meth)
@@ -857,6 +857,9 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
 
+    !PRINT *, 'bc_rhs', MINVAL(rhs), MAXVAL(rhs)
+    !PAUSE
+
     !BC for both 2D and 3D cases
 
     DO ie = 1, ne_local
@@ -871,21 +874,25 @@ CONTAINS
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                !--- BCs for velocity
+
+
+!!$                !--- BCs for velocity
 !!$                IF(ie <= dim) THEN
-!!$
-!!$
-!!$
-!!$                   IF( ABS(face(ie)) == 1 ) THEN ! ALL side faces, except W on top 
-!!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr  !no penetration: Vnormal = 0
-!!$                   ELSE IF( ABS(face(ie)) == 0 )THEN
-!!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr                      
-!!$                      IF( ie==1 .AND. face(1)==0 .AND. face(2)==1 ) THEN  !u=1 on top
-!!$                         rhs(shift+iloc(1:nloc)) = 1.0_pr
+!!$                   IF( ABS(face(ie)) == 1 .AND. .NOT.(ie == dim .AND. face(dim) == 1 ) ) THEN ! ALL side faces, except W on top 
+!!$                      rhs(shift+iloc(1:nloc)) = 0.0  !no penetration: Vnormal = 0
+!!$                   ELSE IF( ie == dim .AND. face(dim) == 1 ) THEN ! W on top
+!!$                      IF ( ABS(face(1))==1  .OR. ABS(face(dim-1))==1 ) THEN  !W on edges and corners
+!!$                          !rhs(shift+iloc(1:nloc)) = 0.0_pr  !no penetration: Vnormal = 0
 !!$                      END IF
+!!$                   ELSE IF( ABS(face(ie)) == 0 .OR. (ie == dim .AND. face(dim) == 1 .AND. .NOT.ALL(face(1:dim-1) == 0)) )THEN
+!!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr
+!!$                   ELSE 
+!!$                      !rhs(shift+iloc(1:nloc)) = 0.0_pr
 !!$                   END IF
 !!$                END IF
-!!$                IF(ie <= dim) THEN
+
+
+  
 !!$                   !IF( ABS(face(ie)) == 1 .AND. .NOT.(ie == dim .AND. face(dim) == 1 ) ) THEN ! ALL side faces, except W on top 
 !!$                   IF( ABS(face(ie)) == 1 ) THEN ! ALL side faces, except W on top 
 !!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr  !no penetration: Vnormal = 0
@@ -893,27 +900,24 @@ CONTAINS
 !!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr
 !!$                   END IF
 !!$                END IF
-!!$                !--- BCs for eta
-!!$                IF(ie == dim +1) THEN
-!!$                   IF(face(dim) == -1 ) THEN ! Zmin face (face internal points) 
-!!$                      rhs(shift+iloc(1:nloc)) = 0.0_pr   !Neuman conditions
-!!$                   END IF
-!!$                END IF
+
                 !--- BCs for velocities
                 IF(ie <= dim) THEN
                    IF ( ie==dim .AND. face(dim)==1 ) THEN    !w on top
                       !rhs(shift+iloc(1:nloc)) = 0.0_pr   ! dw/dz=0 on top
                       !rhs(shift+iloc(1:nloc)) = 0.0_pr   ! w=0 on top
-                      IF ( face(1)==1  .OR. face(1)==-1 ) THEN
-                         rhs(shift+iloc(1:nloc)) = 0.0_pr   ! w=0 on top cornerns
+                      IF ( ABS(face(1))==1  .OR. ABS(face(dim-1))==1 ) THEN
+                         rhs(shift+iloc(1:nloc)) = 0.0_pr   ! w=0 on top corners and edges
                       END IF
-                   ELSE IF (ie==1 .AND. face(dim)==1)  THEN   !u on top
+                   ELSE IF ((ie==1 .OR. ie==2) .AND. face(dim)==1)  THEN   !u on top
                       rhs(shift+iloc(1:nloc)) = 0.0_pr   ! du/dz=0 on top
                       !rhs(shift+iloc(1:nloc)) = 0.0_pr   ! u=0 on top
                    ELSE
                       rhs(shift+iloc(1:nloc)) = 0.0_pr   ! u=w=0 everywhere else
                    END IF
                 END IF
+
+
                 !--- BCs for eta
                 IF(ie == dim +1) THEN
                    IF(face(dim) == -1 ) THEN ! Zmin face (face internal points) 
@@ -927,7 +931,10 @@ CONTAINS
     END DO
 
     !default  SGS BC, can be explicitely deifined below instead of calling default BCs
+
     IF(sgsmodel /= 0) CALL SGS_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
+    !PRINT *, 'bc_rhs end', MINVAL(rhs), MAXVAL(rhs)
+    !PAUSE
 
   END SUBROUTINE user_algebraic_BC_rhs
 
@@ -1354,7 +1361,7 @@ CONTAINS
                    Laplace_rhs(iloc(1:nloc),1) = 0.0_pr   !(nu*du(dim,iloc(1:nloc),dim)- p(iloc(1:nloc)))*dt 
                 ELSE 
                    !use full pressure P, P=p+eta/Fr^2
-                   Laplace_rhs(iloc(1:nloc),1) = (u(iloc(1:nloc),dim+1))/Fr**2 !+nu*du(dim,iloc(1:nloc),dim)- p(iloc(1:nloc)))*dt 
+                   Laplace_rhs(iloc(1:nloc),1) = (u(iloc(1:nloc),dim+1))/Fr**2 !+nu*du(dim,iloc(1:nloc),dim)- p(iloc(1:nloc))*dt
                 END IF
              ELSE IF( face(dim) == 1 .AND. .NOT.ALL(face(1:dim-1) == 0)  ) THEN ! Zmax edges (corners) 
                 Laplace_rhs(iloc(1:nloc),1) = 0.0_pr
@@ -1412,8 +1419,9 @@ CONTAINS
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
-!    PRINT *, 'user_rhs beg'
- !   PAUSE
+
+    !PRINT *, 'user_rhs beg', MINVAL(user_rhs), MAXVAL(user_rhs)
+    !PAUSE
 
     meth_central  = meth + BIASING_NONE
     meth_backward = meth + BIASING_BACKWARD
@@ -1452,7 +1460,7 @@ CONTAINS
 	mask_wav = 0.0_pr
     END WHERE
 
-    w_av=SUM(mask_wav*u_integrated(:,dim)*dA)/SUM(mask_wav*dA)
+    !w_av=SUM(mask_wav*u_integrated(:,dim)*dA)/SUM(mask_wav*dA)
     !w_av=0.0_pr
     
 !!!!!For open/free surface
@@ -1460,7 +1468,7 @@ CONTAINS
     !--Horizontal convection of eta
     ie = dim + 1
     shift=(ie-1)*ng
-    user_rhs(shift+1:shift+ng) = u_integrated(:,dim) - w_av
+    user_rhs(shift+1:shift+ng) = u_integrated(:,dim) !- w_av
     DO ie1 = 1,dim-1
        user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - u_integrated(:,ie1)*du(ie,:,ie1) 
     END DO
@@ -1487,14 +1495,14 @@ CONTAINS
                    user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) &
                                                 -u_integrated(iloc(1:nloc),ie1)*du(ie,iloc(1:nloc),ie1) 
                 END DO
-             ELSE IF( face(dim) == 0 ) THEN  ! Zmax face (entire face) 
+             ELSE IF( face(dim) == 0 ) THEN  ! Sides
                 !--Vertical diffusion of eta on the side surface or edge (no vertical diffusion)
                 ie = dim + 1
                 shift=(ie-1)*ng
                 user_rhs(shift+iloc(1:nloc)) = -W_eta*duf(ie,iloc(1:nloc),dim)/eta_eta 
                 DO ie1 = 1,dim
                    user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) &
-                                                + (1.0_pr- ABS(face(ie1)))*d2u(ie,iloc(1:nloc),ie1)/eta_eta 
+                                                + (1.0_pr- ABS(face(ie1)))*d2u(ie,iloc(1:nloc),dim)/eta_eta 
                 END DO
              END IF
           END IF
@@ -1520,18 +1528,20 @@ CONTAINS
           user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - chi_sponge/eta_sponge*(u_integrated(:,ie))
        END DO
     END IF
+    !PRINT *, 'wind', par_rank, MINVAL(Ftop*exp(-((x(1:ng,dim)-xyzlimits(2,dim))/Htop)**2)*SIN(2.0_pr*pi*(x(1:ng,1)-0.5_pr*(xyzlimits(2,1)+xyzlimits(1,1)))/(xyzlimits(2,1)-xyzlimits(1,1)))), MAXVAL(Ftop*exp(-((x(1:ng,dim)-xyzlimits(2,dim))/Htop)**2)*SIN(2.0_pr*pi*(x(1:ng,1)-0.5_pr*(xyzlimits(2,1)+xyzlimits(1,1)))/(xyzlimits(2,1)-xyzlimits(1,1))))
+    !PAUSE
 
     !-- Wind Forcing
     DO ie = 1, 1 ! x-direction only
-       shift=(ie-1)*n
+       shift=(ie-1)*ng
        user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + Ftop*exp(-((x(1:ng,dim)-xyzlimits(2,dim))/Htop)**2)&
-                                 *SIN(2.0_pr*pi*(x(1:ng,1)-0.5_pr*(xyzlimits(2,1)+xyzlimits(1,1)))/(xyzlimits(2,1)-xyzlimits(1,1)))   !!!Original forcing,
+                                *SIN(2.0_pr*pi*(x(1:ng,1)-0.5_pr*(xyzlimits(2,1)+xyzlimits(1,1)))/(xyzlimits(2,1)-xyzlimits(1,1)))   !!!Original forcing,
        !user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - Ftop*((x(1:ng,dim)-xyzlimits(2,dim))/Htop)*exp(-((x(1:ng,dim)-xyzlimits(2,dim))/Htop)**2)&
        !                            *SIN(2.0_pr*pi*(x(1:ng,1)-0.5_pr*(xyzlimits(2,1)+xyzlimits(1,1)))/(xyzlimits(2,1)-xyzlimits(1,1)))
     END DO
 
- !   PRINT *, 'user_rhs end'
- !   PAUSE
+    !PRINT *, 'user_rhs end', MINVAL(user_rhs), MAXVAL(user_rhs)
+    !PAUSE
 
 
   END FUNCTION user_rhs
@@ -1542,7 +1552,7 @@ CONTAINS
 
   FUNCTION user_Drhs (u, u_prev, meth)
     USE penalization
-	USE elliptic_vars
+    USE elliptic_vars
     USE parallel
     IMPLICIT NONE
     INTEGER, INTENT(IN) ::  meth
@@ -1564,20 +1574,28 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
     
- !   PRINT *, 'user_Drhs beg'
- !   PAUSE
+    !PRINT *, 'user_Drhs beg',  MINVAL(user_Drhs), MAXVAL(user_Drhs)
+    !PAUSE
 
     meth_central  = meth + BIASING_NONE
     meth_backward = meth + BIASING_BACKWARD
     meth_forward  = meth + BIASING_FORWARD
-
+    !PRINT *, 'here0', MINVAL(u), MAXVAL(u)
+    !PAUSE
     ! find 1st and 2nd deriviative of u and
-    CALL c_diff_fast(u, duf(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth_central, 10, ne , 1, ne )
+    CALL c_diff_fast(u, duf(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth_central, 10, ne, 1, ne )
+    !PRINT *, 'here1', MINVAL(duf(1:ne,:,:)), MAXVAL(duf(1:ne,:,:))
+    !PAUSE
+
     CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 11, ne , 1, ne )
+    !PRINT *, 'here2', MINVAL(du(1:ne,:,:)), MAXVAL(du(1:ne,:,:)), MINVAL(d2u(1:ne,:,:)), MAXVAL(d2u(1:ne,:,:))
+    !PAUSE
     
     ! find only first deriviativ e  u_prev_timestep
     CALL c_diff_fast(u_prev, du(ne+1:2*ne,:,:), du_dummy(1:ne,:,:), j_lev, ng, meth, 10, ne , 1, ne )
-    
+    !PRINT *, 'here3', MINVAL(du(ne+1:2*ne,:,:)), MAXVAL(du(ne+1:2*ne,:,:))
+    !PAUSE
+
     !--Form right hand side of Navier--Stokes equations
     DO ie = 1, dim
        shift=(ie-1)*ng
@@ -1590,6 +1608,8 @@ CONTAINS
           user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + grav(ie)*du(dim+1,:,ie)
        END IF
     END DO
+    !PRINT *, 'here4',  MINVAL(user_Drhs), MAXVAL(user_Drhs)
+    !PAUSE
 
 !!For open/free surface
 
@@ -1601,6 +1621,9 @@ CONTAINS
        user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - u_prev(:,ie1)*du(ie,:,ie1) & 
                                                                  - u(:,ie1)*du(ne+ie,:,ie1) 
     END DO
+
+    !PRINT *, 'here5',  MINVAL(user_Drhs), MAXVAL(user_Drhs)
+    !PAUSE
 !!$    !--Vertical diffusion of eta
     ie = dim + 1
     shift=(ie-1)*ng
@@ -1632,13 +1655,14 @@ CONTAINS
                 user_Drhs(shift+iloc(1:nloc)) = -W_eta*duf(ie,iloc(1:nloc),dim)/eta_eta 
                 DO ie1 = 1,dim
                    user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) &
-                                                + (1.0_pr- ABS(face(ie1)))*d2u(ie,iloc(1:nloc),ie1)/eta_eta 
+                                                + (1.0_pr- ABS(face(ie1)))*d2u(ie,iloc(1:nloc),dim)/eta_eta 
                 END DO
              END IF
           END IF
        END IF
     END DO
-
+    !PRINT *, 'here6',  MINVAL(user_Drhs), MAXVAL(user_Drhs)
+    !PAUSE
 !!$!For closed lid
 !!$    ie = dim + 1
 !!$    shift=(ie-1)*ng
@@ -1658,8 +1682,9 @@ CONTAINS
        END DO
     END IF
 
- !   PRINT *, 'user_Drhs end'
- !   PAUSE
+    !PRINT *, 'user_Drhs end',  MINVAL(user_Drhs), MAXVAL(user_Drhs)
+    !PAUSE
+    
   END FUNCTION user_Drhs
 
 
@@ -1686,8 +1711,8 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
 
-!    PRINT *, 'user_Drhs_diag beg'
-!    PAUSE
+    !PRINT *, 'user_Drhs_diag beg',  MINVAL(user_Drhs_diag), MAXVAL(user_Drhs_diag)
+    !PAUSE
 
     meth_central  = meth + BIASING_NONE
     meth_backward = meth + BIASING_BACKWARD
@@ -1751,7 +1776,7 @@ CONTAINS
                 user_Drhs_diag(shift+iloc(1:nloc)) = -W_eta*du(iloc(1:nloc),dim)/eta_eta 
                 DO ie1 = 1,dim
                    user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) &
-                                                + (1.0_pr- ABS(face(ie1)))*d2u(iloc(1:nloc),ie1)/eta_eta 
+                                                + (1.0_pr- ABS(face(ie1)))*d2u(iloc(1:nloc),dim)/eta_eta 
                 END DO
              END IF
           END IF
@@ -1779,8 +1804,8 @@ CONTAINS
        END DO
     END IF
 
- !   PRINT *, 'user_Drhs_diag end'
- !   PAUSE
+    !PRINT *, 'user_Drhs_diag end',  MINVAL(user_Drhs_diag), MAXVAL(user_Drhs_diag)
+    !PAUSE
 
   END FUNCTION user_Drhs_diag
 
@@ -1950,8 +1975,8 @@ CONTAINS
        scaleCoeff(n_var_force) = 1.0_pr
     END IF
 
-    u(:,n_var_force) = Ftop*exp(-((x(1:ng,dim)-xyzlimits(2,dim))/Htop)**2)&  ! defines wind force
-                           *SIN(2.0_pr*pi*(x(1:ng,1)-0.5_pr*(xyzlimits(2,1)+xyzlimits(1,1)))/(xyzlimits(2,1)-xyzlimits(1,1)))
+    u(:,n_var_force) = 0.0_pr! Ftop*exp(-((x(1:ng,dim)-xyzlimits(2,dim))/Htop)**2)&  ! defines wind force
+                           !*SIN(2.0_pr*pi*(x(1:ng,1)-0.5_pr*(xyzlimits(2,1)+xyzlimits(1,1)))/(xyzlimits(2,1)-xyzlimits(1,1)))
     IF( n_var_mask /= 0 ) u(:,n_var_mask) = user_chi (nwlt, t_local) !--Defines mask for sphere (3d) or cylinder (2d)
     
 !!$    IF( flag == 1 .OR. adaptMagVort .OR. saveMagVort .OR. adaptNormS .OR. saveNormS) THEN ! only in main time int loop, not initial adaptation
@@ -2124,6 +2149,8 @@ CONTAINS
        startup_init = .FALSE.
        !PRINT *,'TEST scl_old ', scl_old
     END IF ! use default
+    
+    
     
   END SUBROUTINE user_scales
 
