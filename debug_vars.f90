@@ -120,11 +120,11 @@ CONTAINS
     
     CALL CPU_TIME( t )
     IF (number_of_the_timer.LT.1.OR.number_of_the_timer.GT.MAX_NUMBER_OF_TIMERS) THEN
-       PRINT *, 'timer_stop: ignoring illegal timer number'
+       IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *, 'timer_stop: ignoring illegal timer number'
        RETURN
     END IF
     IF (.NOT.timer_is_running(number_of_the_timer)) THEN
-       PRINT *, 'timer_stop: ignored for already stoped timer'
+       IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *, 'timer_stop: ignored for already stoped timer'
        RETURN
     END IF
     timer(2,number_of_the_timer) = timer(2,number_of_the_timer)  + (t - timer(1,number_of_the_timer))
@@ -141,11 +141,11 @@ CONTAINS
 #ifdef USE_DEBUG_TIMERS
     
     IF (number_of_the_timer.LT.1.OR.number_of_the_timer.GT.MAX_NUMBER_OF_TIMERS) THEN
-       PRINT *, 'timer_start: ignoring illegal timer number'
+       IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *, 'timer_start: ignoring illegal timer number'
        RETURN
     END IF
     IF (timer_is_running(number_of_the_timer)) THEN
-       PRINT *, 'timer_start: ignored for already started timer'
+       IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *, 'timer_start: ignored for already started timer'
        RETURN
     END IF
     CALL CPU_TIME( t )
@@ -162,7 +162,7 @@ CONTAINS
 #ifdef USE_DEBUG_TIMERS
     
     IF (number_of_the_timer.LT.1.OR.number_of_the_timer.GT.MAX_NUMBER_OF_TIMERS) THEN
-       PRINT *, 'timer_reset: ignoring illegal timer number'
+       IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *, 'timer_reset: ignoring illegal timer number'
        RETURN
     END IF
     timer(:,number_of_the_timer) = 0.0
