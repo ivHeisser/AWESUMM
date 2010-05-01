@@ -76,6 +76,7 @@ typedef double Value;           // precision of function values (REAL*8)
 // dynamicarray_MM        -  put nodes into huge array of a fixed size                     
 // childclustering_MM     -  cluster parent with its children     
 //#define EBUG_MM                     // DEBUG Memory management operations
+//#define VERB_MM                     // PRINT Memory management info
 
 
 

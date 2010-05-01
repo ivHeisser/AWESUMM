@@ -1624,9 +1624,11 @@ CONTAINS
 !!$    CALL make_list_and_request (var_mask, ie, list_sig, MIN(j_in,j_lev))
 #endif
 
+    !WRITE (*,'("1 MIN/MAXVAL(u_loc)=",2(E17.10,X))') MINVAL(u_local(:,mn_var:mx_var)), MAXVAL(u_local(:,mn_var:mx_var))
+
     ONE = 1
     ixyz = 0
-    ixyz1 = 0 ! to ensure that it works with i_c(:,:,:), whihc is always 3-D
+    ixyz1 = 0 ! to ensure that it works with i_c(:,:,:), which is always 3-D
 
     n_lowpassfilt = 2*filter_support+1
     lowpassfilt_shift = filter_support+1
@@ -1694,11 +1696,11 @@ CONTAINS
                          ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim) + prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
 #ifdef MULTIPROC
                          ! u from other processors are in the database, local processor u - in u(nwlt)
-                         CALL set_filter_window_values (mn_var, mx_var, ixyz1(:), j_lev, mask_loc(ii), u_tmp )
+                         CALL set_filter_window_values (mn_var, mx_var, ixyz1(1:dim), j_lev, mask_loc(ii), u_tmp(mn_var:mx_var) )
                          u_loc(ii,mn_var:mx_var) = u_tmp(mn_var:mx_var)
 #else
                          CALL get_indices_by_coordinate (1, ixyz1(:), j_lev, i1(1), 0)
-                         mask_loc(ii) = LOGICAL( i1(1) > 0 ) 
+                         mask_loc(ii) = LOGICAL( i1(1) > 0 )
                          u_loc(ii,mn_var:mx_var)    = u_local(MAX(ONE,i1(1)), mn_var:mx_var) ! if i1 = 0, assign u(1) value, but do not use it in sum
 #endif
                          wf_loc(ii)   = wf(kk)
@@ -1728,6 +1730,7 @@ CONTAINS
     u_local(:,mn_var:mx_var) = fuh(:,mn_var:mx_var)
 
     ixyz = 0
+    !WRITE (*,'("2 MIN/MAXVAL(u_loc)=",2(E17.10,X))') MINVAL(u_local(:,mn_var:mx_var)), MAXVAL(u_local(:,mn_var:mx_var))
 
   END SUBROUTINE local_lowpass_filt
 

@@ -3310,7 +3310,10 @@ void Tree::reshuffle (Node* root) {
 Memory_management::Memory_management (const int& dim, const int& f_num, const int& if_num,
 				      const int& a_tmp, const int& b_tmp) :
   DIM_NUM(dim), VAL_NUM(f_num), VAL_NUM_I(if_num) {
-  printf ("# MEMORY MANAGEMENT: childclustering_MM\n"); }
+#ifdef VERB_MM
+  printf ("# MEMORY MANAGEMENT: childclustering_MM\n");
+#endif
+}
 Memory_management::~Memory_management () {}
 inline Node* Memory_management::allocate_node () {}
 inline void Memory_management::deallocate_node (Node* n) {}
@@ -3320,7 +3323,10 @@ inline void Memory_management::deallocate_node (Node* n) {}
 Memory_management::Memory_management (const int& dim, const int& f_num, const int& if_num,
 				      const int& jtree, const int& jmax) :
   DIM_NUM(dim), QUAD(1<<dim), VAL_NUM(f_num), VAL_NUM_I(if_num),
-  IS_ODD((jmax - jtree + 1) & 1) { printf ("# MEMORY MANAGEMENT: childclustering_MM\n");
+  IS_ODD((jmax - jtree + 1) & 1) {
+#ifdef VERB_MM
+  printf ("# MEMORY MANAGEMENT: childclustering_MM\n");
+#endif
 #ifdef EBUG_MM
   printf ("$\tsizeof(Node) = %d\n",sizeof(Node));
   Node *n = new Node[5];
@@ -3477,7 +3483,9 @@ Memory_management::Memory_management (const int& dim, const int& f_num, const in
   DIM_NUM(dim), VAL_NUM(f_num), VAL_NUM_I(if_num), NODES_IN_CHUNK(20),
   running_edge_free(0), running_edge_filled(0)
 {
+#ifdef VERB_MM
   printf ("# MEMORY MANAGEMENT: dynamicarray_MM\n");
+#endif
   // set maximum number of nodes in the internal storage
   // initialize running edges
   
@@ -3543,7 +3551,9 @@ Memory_management::Memory_management (const int& dim, const int& f_num, const in
   DIM_NUM(dim), VAL_NUM(f_num), VAL_NUM_I(if_num), NODES_IN_CHUNK(20),
   running_edge_free(0), running_edge_filled(0)
 {
+#ifdef VERB_MM
   printf ("# MEMORY MANAGEMENT: dynamicarray_MM\n");
+#endif
   // set maximum number of nodes in the internal storage
   // initialize running edges
   
@@ -3621,7 +3631,10 @@ inline void Memory_management::deallocate_node (Node* n) {
 Memory_management::Memory_management (const int& dim, const int& f_num, const int& if_num,
 				      const int& a_tmp, const int& b_tmp) :
   DIM_NUM(dim), VAL_NUM(f_num), VAL_NUM_I(if_num) {
-  printf ("# MEMORY MANAGEMENT: system_MM\n"); }
+#ifdef VERB_MM
+  printf ("# MEMORY MANAGEMENT: system_MM\n");
+#endif
+}
 Memory_management::~Memory_management () {
 }
 inline Node* Memory_management::allocate_node () {
@@ -3647,7 +3660,10 @@ inline void Memory_management::deallocate_node (Node* n) {
 Memory_management::Memory_management (const int& dim, const int& f_num, const int& if_num,
 				      const int& j_tree, const int& j_max) :
   DIM_NUM(dim), QUAD(1<<dim), VAL_NUM(f_num), VAL_NUM_I(if_num) {
-  printf ("# MEMORY MANAGEMENT: system_MM\n"); }
+#ifdef VERB_MM
+  printf ("# MEMORY MANAGEMENT: system_MM\n");
+#endif
+}
 
 Memory_management::~Memory_management () {}
 

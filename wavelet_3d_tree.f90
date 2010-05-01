@@ -304,16 +304,10 @@ CONTAINS
     j_lev_tmp = j_lev
     
     ! set pos_msk bits (without modifying the lists)
-    IF( do_Adp_Eps_Spatial==.TRUE. ) THEN
-       CALL significant_wlt_DB (scl(1:ne_local), leps, var_array, 1, ne_local, &
-            j_lev_tmp, do_Adp_Eps_Spatial, nwlt, &
-            eps_in_SpatialSpace(1:nwlt), var_array_adapt_eps(1:ne_local), &
-            in_adapt_grid = .FALSE.)   ! Spatial Adaptive Epsilon
-    ELSE
-       CALL significant_wlt_DB (scl(1:ne_local), leps, var_array, 1, ne_local, &
-            j_lev_tmp, do_Adp_Eps_Spatial, nwlt, &
-            in_adapt_grid = .FALSE.)
-    END IF
+    CALL significant_wlt_DB (scl(1:ne_local), leps, var_array, 1, ne_local, &
+         j_lev_tmp, do_Adp_Eps_Spatial, nwlt, &
+         eps_in_SpatialSpace(1:nwlt), var_array_adapt_eps(1:ne_local), &
+         in_adapt_grid = .FALSE.)   ! Spatial Adaptive Epsilon
     
     IF (j_lev_tmp.NE.j_lev) THEN
        PRINT *, 'looks like some error: j_lev should not change here.'
@@ -405,7 +399,6 @@ CONTAINS
     REAL (pr), DIMENSION (1:nlocal, ie), INTENT (IN) :: u
     REAL (pr), DIMENSION (ie, 1:nlocal,dim), INTENT (INOUT) :: du,d2u
     LOGICAL :: var_mask(ie)
-    
     
     
     IF( debug_c_diff_fast>=1) THEN
@@ -2745,7 +2738,7 @@ CONTAINS
     INTEGER, DIMENSION(dim,nvec), INTENT(IN) :: ixyz_vec !ixyz coordinates for points needed
     INTEGER, DIMENSION(nvec), INTENT(INOUT) :: i_vec       !i_vec is the vector of indices in 
 
-    INTEGER :: i, ii, j, k, kk, j_df, wlt_type, face_type
+    INTEGER :: i, ii, j, k, kk, j_df, wlt_type, face_type, id
     INTEGER, DIMENSION(dim) :: ixyz
     INTEGER, DIMENSION(0:dim) :: i_p
 
@@ -2760,11 +2753,12 @@ CONTAINS
     IF(ireg == 0) THEN !extracting inverse index
        DO i = 1,nvec
           CALL DB_test_node(ixyz_vec(:,i),j_vec,c_pointer)
+          i_vec(i) = 0
           
           IF (is_ok(c_pointer)) THEN
-             CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i_vec(i) )
-          ELSE
-             i_vec(i) = 0
+             CALL DB_get_id_by_pointer( c_pointer, id )
+             !IF(BTEST(id,pos_sig)) &
+                  CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i_vec(i) )
           END IF
 
        END DO
@@ -2798,10 +2792,10 @@ CONTAINS
     u_out = 0.0_pr
     IF (is_ok(c_pointer)) THEN
        CALL DB_get_id_by_pointer( c_pointer, id )
-       IF(BTEST(id,pos_sig)) THEN
+       !IF(BTEST(id,pos_sig)) THEN
           mask_out = .TRUE.
           CALL DB_get_function_by_pointer( c_pointer, minvar, maxvar, u_out )
-       END IF
+       !END IF
     END IF
     
   END SUBROUTINE set_filter_window_values

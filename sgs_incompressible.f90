@@ -2517,23 +2517,27 @@ CONTAINS
        S = tau_ij
        Smod = nu_t
     ELSE
-	   ! grid filter u_in, save it in L(:,4:6)
+       ! grid filter u_in, save it in L(:,4:6)
        CALL mdl_filt_by_type(L(:,4:6),3,GRIDfilter)
+       
        ! find Sij & Wij (based on grid filtered u)
        CALL Sij( L(:,4:6),nlocal, S, Smod, .TRUE. )       ! now Smod is  ||S_gridfilt||
-     END IF
-     CALL Wij( L(:,4:6),nlocal, W, Wmod )       ! now Wmod is  ||W_gridfilt||
-
+    END IF
+    CALL Wij( L(:,4:6),nlocal, W, Wmod )       ! now Wmod is  ||W_gridfilt||
+    
     !================== Sbarhat_ij and ||Sbarhat|| ==========================
     ! 
     ! test filter u and save in L(:,1:3)
     ! 
     L(:,1:3) = u_in(:,1:3)  !Oleg: in older version we had L(:,4:6), 
-                            !this makes sence if test filteris viewed as convolution of both and 
-                            !not as one that contains the effect of both
-
+    !this makes sence if test filteris viewed as convolution of both and 
+    !not as one that contains the effect of both
+    !PAUSE 'before'
     CALL mdl_filt_by_type(L(:,1:3),3,TESTfilter)
-    
+
+    !WRITE (*,'("01 MIN/MAXVAL(L)=",2(E17.10,X))') MINVAL(L(:,1:3)), MAXVAL(L(:,1:3))
+    !debug_c_diff_fast = 3
+
     !
     ! find rate-of-strain and rate-of-rotation based on test-filtered u
     !

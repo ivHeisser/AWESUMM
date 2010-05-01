@@ -1828,7 +1828,7 @@ CONTAINS
     call input_real ('eps_expl',eps_expl,'default', &
          '  EPSexpl used in explicit wavelet threshold filteirng')
     
-    IF (IC_restart.OR.IC_from_file) THEN
+    IF (par_rank.EQ.0.AND.(IC_restart.OR.IC_from_file)) THEN
        WRITE(*,'("*************************************************************************")')
        WRITE(*,'("*                                                                       *")')
        WRITE(*,'("* !!! WARNING !!!                                                       *")')

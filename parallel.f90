@@ -1059,6 +1059,7 @@ CONTAINS
        sdispl(proc) = sdispl(proc-1) + procbuffer(proc-1)
        rdispl(proc) = rdispl(proc-1) + pbs(proc-1)
     END DO
+
     CALL MPI_ALLTOALLV( index_to_recv,       & ! 1D index of the nodes the current processor wants from others
          procbuffer,                         & ! number of such nodes ...
          sdispl, MPI_INTEGER,                & ! displacements ...
