@@ -1685,6 +1685,8 @@ CONTAINS
                       i_h = (1-prd(1:dim)) * MIN(nxyz(1:dim),i_h) + prd(1:dim) * i_h
                       i_l = ( i_l-ixyz(1:dim) ) / step
                       i_h = ( i_h-ixyz(1:dim) ) / step
+                      CALL parallel_finalize; STOP 'bug: wavelet_filters.f90 line 1688'
+
                       i_p(1:dim) = (i_h-i_l) + 1
                       DO ii =1, dim
                          i_p(ii) = i_p(ii-1)*i_p(ii)
