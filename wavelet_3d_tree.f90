@@ -2757,7 +2757,7 @@ CONTAINS
           
           IF (is_ok(c_pointer)) THEN
              CALL DB_get_id_by_pointer( c_pointer, id )
-             IF(BTEST(id,pos_sig)) &
+             IF(BTEST(id,pos_sig).OR.BTEST(id,pos_adj)) &
                   CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i_vec(i) )
           END IF
 
@@ -2791,7 +2791,7 @@ CONTAINS
     u_out = 0.0_pr
     IF (is_ok(c_pointer)) THEN
        CALL DB_get_id_by_pointer( c_pointer, id )
-       IF(BTEST(id,pos_sig)) THEN
+       IF(BTEST(id,pos_sig).OR.BTEST(id,pos_adj)) THEN
           mask_out = .TRUE.
           CALL DB_get_function_by_pointer( c_pointer, minvar, maxvar, u_out )
        END IF

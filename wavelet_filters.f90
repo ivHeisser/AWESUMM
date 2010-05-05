@@ -1601,7 +1601,8 @@ CONTAINS
     LOGICAL :: mask_loc((2*filter_support+1)**dim)
     INTEGER :: ONE, i1(1), j_df, wlt_type, face_type
     REAL(pr) :: umm(2)
-    
+
+
 #ifdef MULTIPROC
     REAL(pr) :: u_tmp(mn_var:mx_var)
     LOGICAL :: var_mask(ie)
@@ -1656,6 +1657,7 @@ CONTAINS
           i_p_f(ii) = i_p_f(ii-1)*i_p_f(ii)
        END DO
 
+
        wf = 1.0_pr
        DO ii = 1,i_p_f(dim)
           ixyz(1:dim) = -filter_support + INT(MOD(ii-1,i_p_f(1:dim))/i_p_f(0:dim-1)) 
@@ -1669,6 +1671,8 @@ CONTAINS
        DO i=1,dim
           i_p_xyz(i) = i_p_xyz(i-1)*(1+nxyz(i))
        END DO
+
+
        !low-pass filtering at j_filt_local level all the points at level of resolution j_filt_local and below
        DO j_df = MIN(j_in,j_lev),  MIN(j_in,j_full), -1 !@
           step = 2**(j_lev-j_df)
@@ -1685,7 +1689,6 @@ CONTAINS
                       i_h = (1-prd(1:dim)) * MIN(nxyz(1:dim),i_h) + prd(1:dim) * i_h
                       i_l = ( i_l-ixyz(1:dim) ) / step
                       i_h = ( i_h-ixyz(1:dim) ) / step
-                      CALL parallel_finalize; STOP 'bug: wavelet_filters.f90 line 1688'
 
                       i_p(1:dim) = (i_h-i_l) + 1
                       DO ii =1, dim
@@ -1705,11 +1708,12 @@ CONTAINS
                          mask_loc(ii) = LOGICAL( i1(1) > 0 )
                          u_loc(ii,mn_var:mx_var)    = u_local(MAX(ONE,i1(1)), mn_var:mx_var) ! if i1 = 0, assign u(1) value, but do not use it in sum
 #endif
+                         
                          wf_loc(ii)   = wf(kk)
                       END DO
                       DO ii = mn_var, mx_var
-                         fuh(i,ii) = SUM( u_loc(1:i_p(dim),ii) * wf_loc(1:i_p(dim)), DIM = 1, MASK = mask_loc(1:i_p(dim)) ) &
-                              / SUM( wf_loc(1:i_p(dim)), DIM = 1, MASK = mask_loc(1:i_p(dim)) )
+                         fuh(i,ii) = SUM( u_loc(1:i_p(dim),ii) * wf_loc(1:i_p(dim)), DIM = 1, MASK = mask_loc(1:i_p(dim)) ) / &
+                              SUM( wf_loc(1:i_p(dim)), DIM = 1, MASK = mask_loc(1:i_p(dim)) )
                       END DO
                    END DO
                 END DO
@@ -1732,7 +1736,6 @@ CONTAINS
     u_local(:,mn_var:mx_var) = fuh(:,mn_var:mx_var)
 
     ixyz = 0
-    !WRITE (*,'("2 MIN/MAXVAL(u_loc)=",2(E17.10,X))') MINVAL(u_local(:,mn_var:mx_var)), MAXVAL(u_local(:,mn_var:mx_var))
 
   END SUBROUTINE local_lowpass_filt
 
