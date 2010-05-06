@@ -13,7 +13,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen   = 'pe.'
+file_gen   = 'pe_3d.'
 #***************************************************************************************
 IC_filename 		= 'results/cpe.0100.res'
 IC_restart 		= F    #  ICrestart
@@ -40,8 +40,8 @@ dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing
 cflmax = 1.0000000e-00 	#  cflmax
 cflmin = 0.0000000e-00 	#  cflmin
 
-coord_min  = -0.5, -0.5,  -1.0	#  XMIN, YMIN, ZMIN, etc
-coord_max  =  0.5,  0.5,  0.0 	#  XMAX, YMAX, ZMAX, etc
+coord_min  =  0.0,  0.0,  -1.0	#  XMIN, YMIN, ZMIN, etc
+coord_max  =  1.0,  1.0,  0.0 	#  XMAX, YMAX, ZMAX, etc
 
 # ZONE parameters: outsied of the zone the mesh is uniform at level J_mn
 coord_zone_min =  -9.0e+00, -9.0e+00, -1.0e+02  # XMINzone, etc
@@ -52,10 +52,12 @@ M_vector 	 = 4, 4, 4	#  Mx, My, Mz
 j_mn_init  = 2             	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 2                  #  force j_lev == j_lev_init when initializing
 J_MN 	   = 2         		#  J_MN
-J_MX 	   = 4        		#  J_MX
+J_MX 	   = 5        		#  J_MX
 j_IC       = 4           #  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_FILT     = 20          	        #  J_FILT
 j_zn       = 4
+J_TREE_ROOT = 3                 # for domain splitting
+
 periodic 	 = 0,0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform 	 = 0,0,0	#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
@@ -119,6 +121,7 @@ diagnostics_elliptic =  F       #  diagnostics_elliptic: If T print full diagnos
 GMRESflag = T              	#  GMRESflag
 BiCGSTABflag = F              	#  BiCGSTABflag
 
+verb_level=0
 
 Jacoby_correction = T           # Jacoby_correction
 multigrid_correction = T        # multigrid_correction
@@ -141,7 +144,7 @@ W_max = 1.00000e-00 	#  W_max correction factor
 tol_gmres =  1.0e-4
 tol_gmres_stop_if_larger = F   # If true stop iterating in gmres solver if error of last iteration was smaller
 
-wlog = T              	#  wlog
+wlog = F              	#  wlog
 
 dtforce = 0.0           	#  dtforce ! time interval for calculating the lift force
 Pressure_force = 0,0,0		#  Pressure forcing term in x-dr
@@ -164,7 +167,7 @@ eta_chi 	 = 1.00e-04					#  eta_chi
 Re   = 3.0e+01       # Reynolds number
 Fr   = 1.0	     # Froude number
 t_force_adapt = 1.0  # time when grid sencitivy to wind forcing is back to normal
-Ftop = 1.0e-02       # magnitude of distributed force at the top layer
+Ftop = 1.0e-01       # magnitude of distributed force at the top layer
 Htop = 5.0e-01       # thickness of distributed force at the top layer
 Rfloor = 2.0         # radius of the ocean floor
 xyz_floor = 0,1.1,0  # coordinate of the center of the circle representing the ocena floor

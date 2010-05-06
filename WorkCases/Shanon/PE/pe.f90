@@ -963,7 +963,7 @@ CONTAINS
     clip=0
 
     scl_p = MAXVAL(scl_global(1:dim)) !scale of pressure increment based on dynamic pressure
-    PRINT *, 'scl_p=',scl_p
+    !PRINT *, 'scl_p=',scl_p
 !    CALL WLinsolve (dp, f , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, Laplace_Wdiag, SCL=scl_p) !new with scaling 
 !PRINT *, 'before linsolve'
 !PAUSE
@@ -1534,10 +1534,16 @@ CONTAINS
     !-- Wind Forcing
     DO ie = 1, 1 ! x-direction only
        shift=(ie-1)*ng
-       user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + Ftop*exp(-((x(1:ng,dim)-xyzlimits(2,dim))/Htop)**2)&
-                                *SIN(2.0_pr*pi*(x(1:ng,1)-0.5_pr*(xyzlimits(2,1)+xyzlimits(1,1)))/(xyzlimits(2,1)-xyzlimits(1,1)))   !!!Original forcing,
+       IF (dim==2) THEN
+          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + Ftop*exp(-((x(1:ng,dim)-xyzlimits(2,dim))/Htop)**2)  !&
+       ELSEIF (dim==3) THEN
+          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - Ftop*exp(-((x(1:ng,dim)-xyzlimits(2,dim))/Htop)**2)  &
+                                      *COS(pi*(x(1:ng,1)-0.5_pr*(xyzlimits(2,1)+xyzlimits(1,1)))/(xyzlimits(2,1)-xyzlimits(1,1)))   !!!Original forcing,
+       ENDIF
+            
+            
        !user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - Ftop*((x(1:ng,dim)-xyzlimits(2,dim))/Htop)*exp(-((x(1:ng,dim)-xyzlimits(2,dim))/Htop)**2)&
-       !                            *SIN(2.0_pr*pi*(x(1:ng,1)-0.5_pr*(xyzlimits(2,1)+xyzlimits(1,1)))/(xyzlimits(2,1)-xyzlimits(1,1)))
+       !                            *SIN(2.0_pr*pi*(x(1:ng,1)-0.5_pr*(xyzlimits(2,1)+xyzlimits(1,1)))/(xyzlimits(2,1)-xyzlimits(1,1))
     END DO
 
     !PRINT *, 'user_rhs end', MINVAL(user_rhs), MAXVAL(user_rhs)
@@ -2049,6 +2055,7 @@ CONTAINS
     INTEGER :: ie, ie_index, itmp
     REAL (pr) ,save, ALLOCATABLE, DIMENSION (:) :: scl_old
     LOGICAL  ,save :: startup_init = .TRUE.
+    
 
     !
     ! Ignore the output of this routine and use default scales routine
@@ -2063,7 +2070,7 @@ CONTAINS
     !
     IF( .NOT. use_default ) THEN
        
-       IF (par_rank.EQ.0) PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
+       !IF (par_rank.EQ.0) PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
        !
        ! ALLOCATE scl_old if it was not done previously in user_scales
        !
@@ -2098,17 +2105,17 @@ CONTAINS
                 
              ELSE
                 IF (par_rank.EQ.0) THEN
-                   PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
-                   PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
-                   PRINT *, 'Exiting ...'
+                   !PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
+                   !PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
+                   !PRINT *, 'Exiting ...'
                 END IF
                 CALL parallel_finalize; STOP
              END IF
              
              IF (par_rank.EQ.0) THEN
-                WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
-                WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                     ie, scl(ie), scaleCoeff(ie)
+                !WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
+                !WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+                !     ie, scl(ie), scaleCoeff(ie)
              END IF
              
           END IF
@@ -2137,10 +2144,10 @@ CONTAINS
              IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
              scl = scaleCoeff * scl
              IF (par_rank.EQ.0) THEN
-                WRITE (6,'("Scaling on vector(1:dim) magnitude")')
-                WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                     ie, scl(ie), scaleCoeff(ie)
-                WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+                !WRITE (6,'("Scaling on vector(1:dim) magnitude")')
+                !WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+                !     ie, scl(ie), scaleCoeff(ie)
+                !WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
              END IF
           END IF
        END DO
@@ -2149,7 +2156,6 @@ CONTAINS
        startup_init = .FALSE.
        !PRINT *,'TEST scl_old ', scl_old
     END IF ! use default
-    
     
     
   END SUBROUTINE user_scales
@@ -2165,6 +2171,7 @@ CONTAINS
     REAL (pr)                  :: floor
     REAL (pr), DIMENSION (dim) :: cfl
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+    INTEGER :: mynwlt_global
     
     use_default = .FALSE.
     
@@ -2178,6 +2185,18 @@ CONTAINS
        cfl_out = MAX (cfl_out, MAXVAL(cfl))
     END DO
     CALL parallel_global_sum( REALMAXVAL=cfl_out )
+
+
+    mynwlt_global = nwlt
+    CALL parallel_global_sum (INTEGER=mynwlt_global)
+    IF (par_rank.EQ.0) PRINT *, 'CFL    = ', cfl_out
+    IF (par_rank.EQ.0) PRINT *, 'it     = ', it,             '  t       = ', t
+    IF (par_rank.EQ.0) PRINT *, 'iwrite = ', iwrite,         '  dt      = ', dt
+    IF (par_rank.EQ.0) PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
+    IF (par_rank.EQ.0) PRINT *, 'j_lev  = ', j_lev,          '  twrite  = ', twrite
+    IF (par_rank.EQ.0) PRINT *, 'nwlt   = ', mynwlt_global,  '  cpu     = ', timer_val(2)
+    
+
     
   END SUBROUTINE user_cal_cfl
   
