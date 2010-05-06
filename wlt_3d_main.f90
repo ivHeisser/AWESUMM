@@ -974,12 +974,12 @@ PROGRAM wavelet_transform
      ! Setup up any model filter masks needed 
      !
      IF(  sgsmodel >= 1 .OR. ExplicitFilter .OR. ExplicitFilterNL ) THEN
-        IF (par_rank.EQ.0) PRINT *,'Finding mdl filter masks '
+        IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'Finding mdl filter masks '
         
         CALL make_mdl_filts( u(1:nwlt,n0:n0+n_integrated-1), n_integrated, scl, &
              mdl_filt_type_grid, mdl_filt_type_test ) 
         
-        IF (par_rank.EQ.0) THEN
+        IF (par_rank.EQ.0 .AND. verb_level.GT.0) THEN
            PRINT *,'In main() '
            PRINT *,'SUM(u_g_mdl_gridfilt_mask) ', SUM(u_g_mdl_gridfilt_mask)
            PRINT *,'SUM(u_g_mdl_testfilt_mask) ', SUM(u_g_mdl_testfilt_mask)
@@ -992,7 +992,7 @@ PROGRAM wavelet_transform
      ! Apply grid filter if an explicit filter is called for 
      !
      IF ( ExplicitFilter ) THEN
-        IF (par_rank.EQ.0) PRINT *,'Apply grid filter as an explicit filter'
+        IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'Apply grid filter as an explicit filter'
         
         CALL mdl_filt_by_type(u(1:nwlt,n0:n0+n_integrated-1),n_integrated,GRIDfilter)
         
@@ -1007,7 +1007,7 @@ PROGRAM wavelet_transform
      ! 
      IF(sgsmodel /= 0) THEN
         !-- SGS model step
-        IF (par_rank.EQ.0) PRINT *,'--------------- SGS model step ---------------------'
+        IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'--------------- SGS model step ---------------------'
         CALL sgs_model_setup( nwlt )
 
         IF(SGS_TimeIntegrationType /= 1 ) THEN
