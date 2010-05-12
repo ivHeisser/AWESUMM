@@ -183,6 +183,19 @@ elseif (strcmp(myplot_comp , 'rhodudx'))
     u_var(:,end-1) = (u_var(:,end)-u_var(:,end-2))/(x(3)-x(1));
     u_var(:,end) = (u_var(:,end)-u_var(:,end-1))/(x(2)-x(1));
     u_var=-u_var.*u_var3;
+elseif (strcmp(myplot_comp , 'drhodx'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
+    
+    u_var(:,3:end-2) = (u_var(:,1:end-4)/6 - 4/3*u_var(:,2:end-3) + 4/3*u_var(:,4:end-1) - u_var(:,5:end)/6)/2/(x(2)-x(1));
+    u_var(:,1) = u_var(:,3);
+    u_var(:,2) = u_var(:,3);
+    %u_var(:,2) = (u_var(:,3)-u_var(:,1))/(x(3)-x(1));
+    %u_var(:,1) = u_var(:,2); %u_var(:,1) = (u_var(:,2)-u_var(:,1))/(x(2)-x(1));
+    u_var(:,end-1) = u_var(:,end-2);
+    u_var(:,end)   = u_var(:,end-2);
+    %u_var(:,end-1) = (u_var(:,end)-u_var(:,end-2))/(x(3)-x(1));
+    %u_var(:,end) = u_var(:,end-1); %u_var(:,end) = (u_var(:,end)-u_var(:,end-1))/(x(2)-x(1));
 elseif (strcmp(myplot_comp , 'udrhodx'))
     [u_var3,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'X-Momentum',[j_min,j_max],station_num,spm);
@@ -1035,6 +1048,9 @@ elseif (strcmp(myplot_comp , 'cT'))
     [u_var2,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
     u_var=sqrt(u_var2./u_var);
+elseif (strcmp(myplot_comp , 'mask'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'ReMask',[j_min,j_max],station_num,spm);
 else
     cd('mfiles')
     stop
@@ -1229,6 +1245,9 @@ hold off
         set(gca,'clim',[zmin,zmax])
         if( nz ~= 1 )
             pause;
+        end
+        if (strcmp(myplot_comp , 'myvort'))
+            vor_pal
         end
     end
  %   title([intitle,' at time ', num2str(time,'%8.3f')],'FontSize',18)

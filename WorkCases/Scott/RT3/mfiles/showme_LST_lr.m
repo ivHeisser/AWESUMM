@@ -1,10 +1,17 @@
-%[t1,dt1,w1,b1,s1,dw1,db1,ds1,a1] = showme_LST('LANL_MA11bgple' ,0.0,0.01,1,0.1,5000,10.6,1500,1,0.0,0);%
+[t1,dt1,w1,b1,s1,dw1,db1,ds1,a1] = showme_LST('LANL_MA11bgple' ,0.0,0.01,1,0.1,5000,10.6,750,1,0.0,0);%
 %[t1,dt1,w1,b1,s1,dw1,db1,ds1,a1] = showme_LST('Sc2' ,0.0,0.01,1,0.1,5000,1.6,1500,1,0.0,0);%
-[t1,dt1,w1,b1,s1,dw1,db1,ds1,a1] = showme_LST('jtd4A2' ,0.0,0.01,1,0.1,5000,10.6,100,1,0.0,0);%
+%[t1,dt1,w1,b1,s1,dw1,db1,ds1,a1] = showme_LST('jtd4A2' ,0.0,0.01,1,0.1,5000,10.6,100,1,0.0,0);%
+dothree=1;
+holdup=0;
+%t1=t1-0.067;
+t1=t1-0.025;
 
-
-t0=1.0;
-tn=t0+0.1;
+t0=3.0;
+tn=t0+1.0;
+if dothree==1
+t0r=3.0;
+tnr=t0r+0.15;
+end
 % 
 % [t1,dt1,w1,b1,s1,dw1,db1,ds1,a1] = showme_LST('LANL_MA11s' ,0.0,0.01,1,0.1,5000,1.4,1000,1,0.0);
 % 
@@ -18,9 +25,9 @@ At=0.1;
 Re=5000;
 Fr=1.0;%sqrt(5.0);
 Sc=100.0;
-%dthick=0.175;
+dthick=0.175;
 %dthick=0.035;
-dthick=0.03;
+%dthick=0.03;
 psi=1.0+0.833*2*pi*dthick
 dpeak=0.01;
 
@@ -30,10 +37,14 @@ plotall=1;
 At=At/(1.0-2.0*dpeak);
 
 inds=logical((t1 >= t0).*(t1 <= tn));
+if dothree==1
+    indsr=logical((t1 >= t0r).*(t1 <= tnr));
+end
 
-n=sqrt(2*pi*At/psi)
-n=sqrt(2*pi*At/psi/Fr^2 + (2*pi)^4/Re^2) - 1/Re*(1+1/Sc)*(2*pi)^2
-%n=n*0.55
+%n=sqrt(2*pi*At/psi);
+n=sqrt(2*pi*At/psi/Fr^2 + (2*pi)^4/Re^2) - 1/Re*(1+1/Sc)*(2*pi)^2;
+nr=n;
+n=n*0.55;
 %n=n*0.75
 %n=sqrt(2*pi*At)
 %n=n/sqrt(2*pi)
@@ -93,6 +104,28 @@ du =b1(dinds).^2;
 % dAA=sum(du.*df)/sum(df.^2)
 end
 
+if dothree==1
+if diffAs==1
+    f1r=exp( nr*t1(indsr));
+    f2r=exp(-nr*t1(indsr));
+    ur =b1(indsr);
+    
+    a11r=sum(f1r.^2);
+    a12r=sum(f1r.*f2r);
+    a21r=a12r;
+    a22r=sum(f2r.^2);
+    b11r=sum(ur.*f1r);
+    b22r=sum(ur.*f2r);
+    
+    A2r=(a21r/a11r*b11r-b22r)/(a21r/a11r*a12r-a22r)
+    A1r=(b11r-a12r*A2r)/a11r
+else
+    f=exp(nr*t1(indsr))+exp(-nr*t1(indsr));
+    ur =b1(indsr);
+    AAr=sum(ur.*fr)/sum(fr.^2)
+end
+end
+
 vb=sqrt(2*At/(1+At)/6/pi);
 vs=sqrt(2*At/(1-At)/6/pi);
 
@@ -102,6 +135,24 @@ figure(1)
 plot(t1,b1,'LineWidth',2)
 hold on
 ylims=get(gca,'ylim');
+if dothree==1
+if diffAs==1
+    if plotall==1
+        plot(t1,A1r*exp(nr*t1)+A2r*exp(-nr*t1),'r-.','MarkerSize',8,'LineWidth',1)
+    else
+        plot(t1(indsr),A1r*exp(nr*t1(indsr))+A2r*exp(-nr*t1(indsr)),'r-.','MarkerSize',8,'LineWidth',1)
+    end
+%    plot(t1(inds),A1*exp(n*t1(inds))+A2*exp(-n*t1(inds)),'kx','MarkerSize',8,'LineWidth',2)
+else
+    if plotall==1
+        plot(t1,AAr*(exp(nr*t1)+exp(-nr*t1)),'r-.','MarkerSize',8,'LineWidth',1)
+    else
+        plot(t1(indsr),AAr*(exp(nr*t1(indsr))+exp(-nr*t1(indsr))),'r-.','MarkerSize',8,'LineWidth',1)
+    end
+%    plot(t1(inds),AA*(exp(n*t1(inds))+exp(-n*t1(inds))),'kx','MarkerSize',8,'LineWidth',2)
+end
+end
+if holdup==0
 if diffAs==1
     if plotall==1
         plot(t1,A1*exp(n*t1)+A2*exp(-n*t1),'k--','MarkerSize',8,'LineWidth',1)
@@ -116,6 +167,7 @@ else
         plot(t1(inds),AA*(exp(n*t1(inds))+exp(-n*t1(inds))),'k--','MarkerSize',8,'LineWidth',1)
     end
 %    plot(t1(inds),AA*(exp(n*t1(inds))+exp(-n*t1(inds))),'kx','MarkerSize',8,'LineWidth',2)
+end
 end
 if dtn>dt0
 hold on
@@ -136,14 +188,14 @@ hold on
 end
 hold off
 %set(gca,'ylim',ylims)
-%set(gca,'ylim',[0 1.5])
+set(gca,'ylim',[0 1.5])
 %set(gca,'YScale','log')
-%set(gca,'xlim',[0 15])
+set(gca,'xlim',[0 15])
 set(gca,'FontSize',16)
 title('Bubble Height Evolution')
 xlabel('time')
 ylabel('bubble height')
-lh=legend('DNS','linear growth');
+lh=legend('DNS','linear growth','long-time linear growth');
 %lh=legend('DNS data','$\sim e^{nt}$','$\sim \sqrt{Dt} $');
 %set(lh,'Interpreter','latex')
 set(lh,'Location','NorthWest')

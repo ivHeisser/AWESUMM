@@ -1132,6 +1132,7 @@ CONTAINS
           PRINT *, 'card_n_var_save=', card_n_var_save
           PRINT *, 'save_vort=', save_vort
        END IF
+       PRINT *,'filename is ', filename 
        PRINT *,'nxyz =',nxyz(1:dim)
        PRINT *,'mxyz =',mxyz_tmp(1:dim)
        PRINT *,'prd  =', prd(1:dim)
@@ -1221,7 +1222,7 @@ CONTAINS
     !
     ! Use dt from input file if we are doing a restart
     !
-    dt_original = dt  !Scot's addition
+    dt_original = dt
     IF( IC_restart.OR.do_exact.OR.do_ignoreinit ) THEN     ! pure restart or postprocessing
        dt = dt_tmp
     ELSE                                                   ! restart as IC
@@ -1240,7 +1241,6 @@ CONTAINS
           END IF
        END IF
     END IF
-
     
     
     ! ------------------------------------------------------

@@ -698,6 +698,10 @@ PROGRAM wavelet_transform
         CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
 
 
+
+
+
+
         !************ Analyzing wavelet coefficients ***************
         !*        Start grid adaptation criteria                   *
         !*    Coefficients below EPS threshold are set to zero     *
@@ -1195,7 +1199,7 @@ PROGRAM wavelet_transform
      !
      !check control file <run name>.forcewrite in working directory,
      !
-     IF (par_rank.EQ.0) PRINT *,'Checking for forcewrite file:',TRIM(file_gen)//'forcewrite' 
+     IF (verb_level>0 .AND. par_rank.EQ.0) PRINT *,'Checking for forcewrite file:',TRIM(file_gen)//'forcewrite' 
      INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
      IF( test_forcewrite.AND.par_rank.EQ.0 ) PRINT *,'Forcing write of data'
 

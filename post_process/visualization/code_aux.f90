@@ -648,16 +648,16 @@ CONTAINS
     
     ! statistics
     IF (i_level.GT.0) THEN
-       WRITE (*,'(A,I3,A,'//CHAR(ICHAR('0')+j_lev)//'I8)') &
-            ' number of nodes at levels 1:', j_lev, ' is', lev_stat(1:j_lev)
+!       WRITE (*,'(A,I3,A,'//CHAR(ICHAR('0')+j_lev)//'I8)') &
+!            ' number of nodes at levels 1:', j_lev, ' is', lev_stat(1:j_lev)
     END IF
     IF (i_domain.GT.0) THEN
        ii = par_size                                                     ! active length of dom_stat
        IF (PRESERVE_DECOMPOSITION) ii = IC_par_size                      ! ...
        kk = CEILING( LOG(REAL(MAXVAL(dom_stat)+1,pr))/LOG(10.0_pr) ) + 1 ! field
        
-       WRITE (*,'(A,I3,A,'//CHAR(ICHAR('0')+ii)//'I'//CHAR(ICHAR('0')+kk)//')') &
-            ' number of nodes at domain 0 -', ii-1, ' is:', dom_stat(0:ii-1)
+!       WRITE (*,'(A,I3,A,'//CHAR(ICHAR('0')+ii)//'I'//CHAR(ICHAR('0')+kk)//')') &
+!            ' number of nodes at domain 0 -', ii-1, ' is:', dom_stat(0:ii-1)
     END IF
     IF (add_size.GT.0) THEN
        WRITE (*,'(" number of boundary nodes:",I8)') add_size
