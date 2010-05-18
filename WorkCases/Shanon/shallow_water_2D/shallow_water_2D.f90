@@ -977,9 +977,9 @@ CONTAINS
              END IF
              
              IF (par_rank.EQ.0) THEN
-                WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
-                WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                     ie, scl(ie), scaleCoeff(ie)
+                !WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
+                !WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+                !     ie, scl(ie), scaleCoeff(ie)
              END IF
              
           END IF
@@ -1007,10 +1007,10 @@ CONTAINS
              ! temporally filter scl
              IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
              scl = scaleCoeff * scl
-             WRITE (6,'("Scaling on vector(1:dim) magnitude")')
-             WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                  ie, scl(ie), scaleCoeff(ie)
-             WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+             !WRITE (6,'("Scaling on vector(1:dim) magnitude")')
+             !WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+             !     ie, scl(ie), scaleCoeff(ie)
+             !WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
           END IF
        END DO
        

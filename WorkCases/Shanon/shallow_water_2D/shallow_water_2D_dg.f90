@@ -313,7 +313,7 @@ CONTAINS
 !       u(:,n_var_Ux) = 0.001_pr*exp(-log(2.0_pr)*((x(:,1)-0.25_pr)**2)/0.004_pr)                !1D Gaussian
     END IF
   
-  WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
+!  WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
 
   END SUBROUTINE user_initial_conditions
 
@@ -586,7 +586,7 @@ CONTAINS
     IF(imask_obstacle) THEN
        user_rhs(shift(2)+1:shift(2)+ng) = user_rhs(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
                                      - alpha*(1.0_pr+beta*x(:,2))*u_integrated(:,3)*(1.0_pr-penal_force) & ! -alpha*f*v
-                                     + Af*cos(2.0_pr*pi*x(:,2))*(1.0_pr-penal_force) &          ! + Fx
+                                     - Af*cos(pi*x(:,2))*(1.0_pr-penal_force) &          ! + Fx
                                      -(penal/eta_pen)*u_integrated(:,2)             ! Penalization
 
        user_rhs(shift(3)+1:shift(3)+ng) = user_rhs(shift(3)+1:shift(3)+ng) &           !RHS of dv/dt
@@ -595,7 +595,7 @@ CONTAINS
     ELSE
        user_rhs(shift(2)+1:shift(2)+ng) = user_rhs(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
                                      - alpha*(1.0_pr+beta*x(:,2))*u_integrated(:,3)& ! -alpha*f*v
-                                     + Af*cos(2.0_pr*pi*x(:,2))                         ! + Fx
+                                     - Af*cos(pi*x(:,2))                         ! + Fx
 
        user_rhs(shift(3)+1:shift(3)+ng) = user_rhs(shift(3)+1:shift(3)+ng) &           !RHS of dv/dt
                                      + alpha*(1.0_pr+beta*x(:,2))*u_integrated(:,2)   ! +alpha*f*
@@ -781,16 +781,15 @@ CONTAINS
 !    user_chi = (const1_pen*tanh((x(:,1)-x01_pen)/delta_pen)+1.0_pr)/2.0_pr
 !    user_chi = 0.25_pr*(const1_pen*tanh((x(:,1)-x01_pen)/delta_pen)+const2_pen*tanh((x(:,1)-x02_pen)/delta_pen))**2.0_pr
 
-!user_chi = -((1.0_pr+tanh((((x(:,1)-1.0_pr)**2.0_pr)+((x(:,2)-0.0_pr)**2.0_pr)/2.0_pr-0.5_pr**2.0_pr)/delta_pen))/2.0_pr-1.0_pr) &
-!         -((1.0_pr+tanh((((x(:,1)+1.25_pr)**2.0_pr)+((x(:,2)+0.70_pr)**2.0_pr)/2.0_pr-1.0_pr**2.0_pr)/delta_pen))/2.0_pr-1.0_pr)    !two circles
+user_chi = -((1.0_pr+tanh((((x(:,1)-1.0_pr)**2.0_pr)+((x(:,2)-0.0_pr)**2.0_pr)/2.0_pr-0.5_pr**2.0_pr)/delta_pen))/2.0_pr-1.0_pr) &
+         -((1.0_pr+tanh((((x(:,1)+1.25_pr)**2.0_pr)+((x(:,2)+0.70_pr)**2.0_pr)/2.0_pr-1.0_pr**2.0_pr)/delta_pen))/2.0_pr-1.0_pr)    !two circles
 
-    WHERE ((x(:,1).GE.0.5) .OR. (x(:,1).LE.-0.5))
-	user_chi = 1.0
-    ELSEWHERE
-	user_chi = 0.0
-    END WHERE
+!!$    WHERE ((x(:,1).GE.0.5) .OR. (x(:,1).LE.-0.5))
+!!$	user_chi = 1.0
+!!$    ELSEWHERE
+!!$	user_chi = 0.0
+!!$    END WHERE
 
-    CALL smoothX(user_chi,nlocal,1,01)
 
   END FUNCTION user_chi
 
@@ -921,7 +920,7 @@ CONTAINS
     !
     IF( .NOT. use_default ) THEN
 
-       IF (par_rank.EQ.0) PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
+       !IF (par_rank.EQ.0) PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
        !
        ! ALLOCATE scl_old if it was not done previously in user_scales
        !
@@ -958,17 +957,17 @@ CONTAINS
                 
              ELSE
                 IF (par_rank.EQ.0) THEN
-                   PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
-                   PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
-                   PRINT *, 'Exiting ...'
+                   !PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
+                   !PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
+                   !PRINT *, 'Exiting ...'
                 END IF
                 CALL parallel_finalize; STOP
              END IF
              
              IF (par_rank.EQ.0) THEN
-                WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
-                WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                     ie, scl(ie), scaleCoeff(ie)
+                !WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
+                !WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+                !     ie, scl(ie), scaleCoeff(ie)
              END IF
              
           END IF
@@ -996,10 +995,10 @@ CONTAINS
              ! temporally filter scl
              IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
              scl = scaleCoeff * scl
-             WRITE (6,'("Scaling on vector(1:dim) magnitude")')
-             WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                  ie, scl(ie), scaleCoeff(ie)
-             WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+             !WRITE (6,'("Scaling on vector(1:dim) magnitude")')
+             !WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+             !     ie, scl(ie), scaleCoeff(ie)
+             !WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
           END IF
        END DO
        
@@ -1025,7 +1024,8 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   REAL (pr)                  :: floor
   REAL (pr), DIMENSION (dim) :: cfl
   REAL (pr), DIMENSION(dim,nwlt) :: h_arr
-
+  INTEGER                    :: mynwlt_global
+ 
   use_default = .FALSE.
 
   floor = 1e-12_pr
@@ -1049,7 +1049,18 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   END DO
   CALL parallel_global_sum( REALMAXVAL=cfl_out )
   
-  PRINT *, 'CFL=',cfl_out
+  mynwlt_global = nwlt
+  CALL parallel_global_sum( INTEGER=mynwlt_global )
+  IF (par_rank.EQ.0) THEN
+     PRINT *, 'CFL=',cfl_out
+     PRINT *, 'it     = ', it,             '  t       = ', t
+     PRINT *, 'iwrite = ', iwrite,         '  dt      = ', dt
+     PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
+     PRINT *, 'j_lev  = ', j_lev,          '  twrite  = ', twrite
+     PRINT *, 'nwlt   = ', mynwlt_global,  '  cpu     = ', timer_val(2)
+
+  ENDIF
+
 
 END SUBROUTINE user_cal_cfl
 
@@ -1143,52 +1154,51 @@ SUBROUTINE  user_post_process
     
 END SUBROUTINE user_post_process
 
-SUBROUTINE smoothX (smoothu,nlocal,methdiff,IDdiff)
-    USE parallel
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nlocal
-    REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: smoothu
-    INTEGER, INTENT(IN) :: methdiff, IDdiff
-    REAL (pr) :: diffdt, difft, curt
-    REAL (pr), DIMENSION (dim) :: delxyz
-    REAL (pr), DIMENSION (nlocal,dim) :: du
-    REAL (pr), DIMENSION (nlocal,dim) :: d2u
-    INTEGER :: Nt, tstp
-    REAL (pr) :: zdiff
-    INTEGER :: i
-    LOGICAL :: diffalldir
-
-           diffalldir = .TRUE.
-           delxyz(:)=(xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_mx-1),pr)  !delxyz=L/N in every direction
-           diffdt=Dfac/2.0_pr/(SUM(1.0_pr/delxyz(:)**2))
-           difft=4.0_pr*alphcoef/(SUM(1.0_pr/delxyz(:)**2))
-           Nt=CEILING(difft/diffdt)
-           tstp=0
-           curt=0.0_pr
-           IF (par_rank.EQ.0) THEN
-              PRINT *, '*******BEFORE INITIALIZATION DIFFUSION*******'
-              IF (diffalldir) THEN
-                 PRINT *, 'DIFFUSING IN ALL DIRECTIONS'
-              ELSE
-                 PRINT *, 'DIFFUSING ONLY IN THE X-DIRECTION'
-              END IF
-              WRITE(*,'("diff dt=",E12.5,"  stop t=",E12.5,"  Nt=",I5)') diffdt, difft, Nt
-           END IF
-           DO WHILE(curt.lt.difft) 
-              curt=curt+diffdt
-              tstp=tstp+1  
-              CALL c_diff_fast(smoothu(:), du(:,:), d2u(:,:), j_lev, nlocal, methdiff, IDdiff, 1, 1,1)              
-              IF (diffalldir) THEN
-                 smoothu(:)=smoothu(:)+diffdt*SUM(d2u(:,:),DIM=2)
-              ELSE
-                 smoothu(:)=smoothu(:)+diffdt*d2u(:,1)
-              END IF
-           END DO
-           IF (par_rank.EQ.0) THEN
-              PRINT *, '********AFTER INITIALIZATION DIFFUSION*******'
-              WRITE(*,'("diff dt=",E12.5,"    stop t=",E12.5,"         Nt=",I5)') diffdt, difft, Nt
-              WRITE(*,'("diff dt=",E12.5,"  actual t=",E12.5,"  actual Nt=",I5)') diffdt, curt, tstp
-           END IF
-  END SUBROUTINE smoothX
+!!$SUBROUTINE smoothX (smoothu,nlocal,methdiff,IDdiff)
+!!$    IMPLICIT NONE
+!!$    INTEGER, INTENT (IN) :: nlocal
+!!$    REAL (pr), DIMENSION (nlocal,Nspec-1), INTENT(INOUT) :: smoothu
+!!$    INTEGER, INTENT(IN) :: methdiff, IDdiff
+!!$    REAL (pr) :: diffdt, difft, curt
+!!$    REAL (pr), DIMENSION (dim) :: delxyz
+!!$    REAL (pr), DIMENSION (Nspec-1,nlocal,dim) :: du
+!!$    REAL (pr), DIMENSION (Nspec-1,nlocal,dim) :: d2u
+!!$    INTEGER :: Nt, tstp
+!!$    REAL (pr) :: zdiff
+!!$    INTEGER :: i
+!!$
+!!$           delxyz(:)=(xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_mx-1),pr)  !delxyz=L/N in every direction
+!!$           diffdt=Dfac/2.0_pr/(SUM(1.0_pr/delxyz(:)**2))
+!!$           difft=4.0_pr*alphcoef/(SUM(1.0_pr/delxyz(:)**2))
+!!$           Nt=CEILING(difft/diffdt)
+!!$           tstp=0
+!!$           curt=0.0_pr
+!!$           IF (par_rank.EQ.0) THEN
+!!$              PRINT *, '*******BEFORE INITIALIZATION DIFFUSION*******'
+!!$              IF (diffalldir) THEN
+!!$                 PRINT *, 'DIFFUSING IN ALL DIRECTIONS'
+!!$              ELSE
+!!$                 PRINT *, 'DIFFUSING ONLY IN THE X-DIRECTION'
+!!$              END IF
+!!$              WRITE(*,'("diff dt=",E12.5,"  stop t=",E12.5,"  Nt=",I5)') diffdt, difft, Nt
+!!$           END IF
+!!$           DO WHILE(curt.lt.difft) 
+!!$              curt=curt+diffdt
+!!$              tstp=tstp+1  
+!!$              CALL c_diff_fast(smoothu(:,1:Nspec-1), du(1:Nspec-1,:,:), d2u(1:Nspec-1,:,:), j_lev, nlocal, methdiff, IDdiff, Nspec-1, 1,Nspec-1)
+!!$              DO i=1,Nspec-1
+!!$                 IF (diffalldir) THEN
+!!$                    smoothu(:,i)=smoothu(:,i)+diffdt*SUM(d2u(i,:,:),DIM=2)
+!!$                 ELSE
+!!$                    smoothu(:,i)=smoothu(:,i)+diffdt*d2u(i,:,1)
+!!$                 END IF
+!!$              END DO
+!!$           END DO
+!!$           IF (par_rank.EQ.0) THEN
+!!$              PRINT *, '********AFTER INITIALIZATION DIFFUSION*******'
+!!$              WRITE(*,'("diff dt=",E12.5,"    stop t=",E12.5,"         Nt=",I5)') diffdt, difft, Nt
+!!$              WRITE(*,'("diff dt=",E12.5,"  actual t=",E12.5,"  actual Nt=",I5)') diffdt, curt, tstp
+!!$           END IF
+!!$  END SUBROUTINE smoothX
 
 END MODULE user_case

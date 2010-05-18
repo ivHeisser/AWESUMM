@@ -313,7 +313,7 @@ CONTAINS
 !       u(:,n_var_Ux) = 0.001_pr*exp(-log(2.0_pr)*((x(:,1)-0.25_pr)**2)/0.004_pr)                !1D Gaussian
     END IF
   
-  WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
+!  WRITE( *,'( "in user_IC t_local, nwlt " , f30.20, 1x , i5.5 )' ) t_local , nlocal
 
   END SUBROUTINE user_initial_conditions
 
@@ -805,7 +805,7 @@ CONTAINS
 !!$    PRINT *, user_chi_temp(1:15)
 !!$    PAUSE
 
-IF ((.NOT. IC_from_file) .AND. (.NOT. IC_restart)) THEN
+IF ( (.NOT. IC_restart) .AND. (.NOT. IC_from_file) ) THEN
  IF(ALLOCATED(user_chi_temp)) DEALLOCATE(user_chi_temp)
 
     OPEN(92,file='northatlantic.dat',form='binary')
@@ -824,7 +824,7 @@ user_chi = user_chi_temp(   NINT((x(:,1)-xyzlimits(1,1))/(xyzlimits(2,1)-xyzlimi
 !PAUSE
     CALL smoothX(user_chi,nlocal,1,01)
 ELSE
-   user_chi=u(:,n_var_mask)
+   user_chi=u(:, n_var_mask)
 ENDIF
 
   END FUNCTION user_chi
@@ -956,7 +956,7 @@ ENDIF
     !
     IF( .NOT. use_default ) THEN
 
-       IF (par_rank.EQ.0) PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
+       !IF (par_rank.EQ.0) PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
        !
        ! ALLOCATE scl_old if it was not done previously in user_scales
        !
@@ -993,17 +993,17 @@ ENDIF
                 
              ELSE
                 IF (par_rank.EQ.0) THEN
-                   PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
-                   PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
-                   PRINT *, 'Exiting ...'
+                   !PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
+                   !PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
+                   !PRINT *, 'Exiting ...'
                 END IF
                 CALL parallel_finalize; STOP
              END IF
              
              IF (par_rank.EQ.0) THEN
-                WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
-                WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                     ie, scl(ie), scaleCoeff(ie)
+                !WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
+                !WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+                !     ie, scl(ie), scaleCoeff(ie)
              END IF
              
           END IF
@@ -1020,6 +1020,8 @@ ENDIF
           tmp = SQRT(SUM( scl(2:dim+1)**2 ) ) !now velocity vector length, rather than individual component
           scl(2:dim+1) = tmp
        END IF
+
+       
        !
        ! Print out new scl
        !
@@ -1031,17 +1033,19 @@ ENDIF
              ! temporally filter scl
              IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
              scl = scaleCoeff * scl
-             WRITE (6,'("Scaling on vector(1:dim) magnitude")')
-             WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                  ie, scl(ie), scaleCoeff(ie)
-             WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+             !WRITE (6,'("Scaling on vector(1:dim) magnitude")')
+             !WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+             !     ie, scl(ie), scaleCoeff(ie)
+             !WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
           END IF
        END DO
-       
+       scl(n_var_mask) = 1.0_pr
+
        scl_old = scl !save scl for this time step
        startup_init = .FALSE.
        !PRINT *,'TEST scl_old ', scl_old
     END IF 
+    
 
   END SUBROUTINE user_scales
 
@@ -1060,6 +1064,7 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   REAL (pr)                  :: floor
   REAL (pr), DIMENSION (dim) :: cfl
   REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+  INTEGER                    :: mynwlt_global
 
   use_default = .FALSE.
 
@@ -1084,7 +1089,17 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   END DO
   CALL parallel_global_sum( REALMAXVAL=cfl_out )
   
-  PRINT *, 'CFL=',cfl_out
+  mynwlt_global = nwlt
+  CALL parallel_global_sum( INTEGER=mynwlt_global )
+  IF (par_rank.EQ.0) THEN
+     PRINT *, 'CFL=',cfl_out
+     PRINT *, 'it     = ', it,             '  t       = ', t
+     PRINT *, 'iwrite = ', iwrite,         '  dt      = ', dt
+     PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
+     PRINT *, 'j_lev  = ', j_lev,          '  twrite  = ', twrite
+     PRINT *, 'nwlt   = ', mynwlt_global,  '  cpu     = ', timer_val(2)
+
+  ENDIF
 
 END SUBROUTINE user_cal_cfl
 
@@ -1263,8 +1278,8 @@ SUBROUTINE smoothX (smoothu,nlocal,methdiff,IDdiff)
 
            IF (par_rank.EQ.0) THEN
               PRINT *, '********AFTER INITIALIZATION DIFFUSION*******'
-              WRITE(*,'("diff dt=",E12.5,"    stop t=",E12.5,"         Nt=",I5)') diffdt, difft, Nt
-              WRITE(*,'("diff dt=",E12.5,"  actual t=",E12.5,"  actual Nt=",I5)') diffdt, curt, tstp
+              !WRITE(*,'("diff dt=",E12.5,"    stop t=",E12.5,"         Nt=",I5)') diffdt, difft, Nt
+              !WRITE(*,'("diff dt=",E12.5,"  actual t=",E12.5,"  actual Nt=",I5)') diffdt, curt, tstp
            END IF
   END SUBROUTINE smoothX
 
