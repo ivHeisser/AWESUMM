@@ -62,7 +62,7 @@ j_mn_init = 4             	#  J_mn_init force J_mn == J_INIT while adapting to I
 j_lev_init = 7             	#  starts adapting IC by having all the points on this level of resolution
 j_IC = 20             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_MN = 4             	#  J_MN
-J_MX = 12          	#  J_MX
+J_MX = 7          	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT = 6         #  for load balancing         
 
@@ -87,10 +87,10 @@ time_integration_method = 1 # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 
 t_begin = 0.0000e+00   	#  tbeg  
 t_end = 1.00000e+02 	#  tend  
-dt = 1.0000000e-04 	    #  dt
+dt = 1.0000000e-03 	    #  dt
 dtmax = 1.0000000e+01 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite =1.0000000e-02 	#  dtwrite 1.0000000e-02 
+dtwrite =1.0000000e-01 	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0e+03      # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 0.75000000e+00 	#  cflmax
