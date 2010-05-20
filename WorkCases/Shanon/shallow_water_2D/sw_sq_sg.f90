@@ -1016,12 +1016,12 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   DO i = 1, nwlt
      IF(imask_obstacle) THEN
      !cfl(1:dim) = (ABS ( u(i,2:dim+1) ) + SQRT(u(:,n_var_eta))  )* dt/h_arr(1:dim,i) !gravity wave CFL
-      cfl(1:dim) = (1.0_pr-penal(i))*(ABS ( u(i,2:dim+1) ) + SQRT(1.0_pr/Fr**2)  )* dt/h_arr(1:dim,i) !gravity wave CFL
+      cfl(1:dim) = (1.0_pr-penal(i))*(ABS ( u(i,2:dim+1) ) + SQRT(delta_i**4/Fr**2)  )* dt/h_arr(1:dim,i) !gravity wave CFL
      !cfl(1:dim) = ABS ( u(i,2:dim+1) ) * dt/h_arr(1:dim,i) !convective CFL
      cfl_out = MAX (cfl_out, MAXVAL(cfl))
      ELSE
      !cfl(1:dim) = (ABS ( u(i,2:dim+1) ) + SQRT(u(:,n_var_eta))  )* dt/h_arr(1:dim,i) !gravity wave CFL
-      cfl(1:dim) = (ABS ( u(i,2:dim+1) ) + SQRT(1.0_pr/Fr**2)  )* dt/h_arr(1:dim,i) !gravity wave CFL
+      cfl(1:dim) = (ABS ( u(i,2:dim+1) ) + SQRT(delta_i**4/Fr**2)  )* dt/h_arr(1:dim,i) !gravity wave CFL
      !cfl(1:dim) = ABS ( u(i,2:dim+1) ) * dt/h_arr(1:dim,i) !convective CFL
      cfl_out = MAX (cfl_out, MAXVAL(cfl))
      ENDIF
