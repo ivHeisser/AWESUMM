@@ -59,12 +59,13 @@ CONTAINS
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i
-
-    PRINT * ,''
-    PRINT *, '**********************Setting up PDE*****************'
-    PRINT * ,'CASE: Shallow Water Model '
-    PRINT *, '*****************************************************'
-
+    
+    IF (par_rank.EQ.0) THEN
+       PRINT * ,''
+       PRINT *, '**********************Setting up PDE*****************'
+       PRINT * ,'CASE: Shallow Water Model '
+       PRINT *, '*****************************************************'
+    ENDIF
     n_integrated = dim + 1 
     n_time_levels = 1  !--3 time levels
 
@@ -212,18 +213,18 @@ CONTAINS
     scaleCoeff = 1.0_pr
 
     Umn = 0.0_pr !set up here if mean quantities anre not zero and used in scales or equation
-
-    PRINT *, 'n_integrated = ',n_integrated 
-    PRINT *, 'n_time_levels = ',n_time_levels
-    PRINT *, 'n_var_time_levels = ',n_var_time_levels 
-    PRINT *, 'n_var = ',n_var 
-    PRINT *, 'n_var_exact = ',n_var_exact 
-    PRINT *, '*******************Variable Names*******************'
-    DO i = 1,n_var
-       WRITE (*, u_variable_names_fmt) u_variable_names(i)
-    END DO
-    PRINT *, '****************************************************'
-
+    IF (par_rank.EQ.0) THEN
+       PRINT *, 'n_integrated = ',n_integrated 
+       PRINT *, 'n_time_levels = ',n_time_levels
+       PRINT *, 'n_var_time_levels = ',n_var_time_levels 
+       PRINT *, 'n_var = ',n_var 
+       PRINT *, 'n_var_exact = ',n_var_exact 
+       PRINT *, '*******************Variable Names*******************'
+       DO i = 1,n_var
+          WRITE (*, u_variable_names_fmt) u_variable_names(i)
+       END DO
+       PRINT *, '****************************************************'
+    END IF
   END SUBROUTINE  user_setup_pde
 
 
@@ -997,12 +998,13 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   USE penalization
   IMPLICIT NONE
   LOGICAL , INTENT(INOUT) :: use_default
-  REAL (pr),                                INTENT (INOUT) :: cfl_out
+  REAL (pr),                                INTENT (INOUT) :: cfl_out 
+  REAL(pr)                   :: cfl_out_grav
   REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u
 
   INTEGER                    :: i
   REAL (pr)                  :: floor
-  REAL (pr), DIMENSION (dim) :: cfl
+  REAL (pr), DIMENSION (dim) :: cfl, cfl_grav
   REAL (pr), DIMENSION(dim,nwlt) :: h_arr
   INTEGER                    :: mynwlt_global
  
@@ -1010,29 +1012,34 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
 
   floor = 1e-12_pr
   cfl_out = floor
+  cfl_out_grav = floor
   
   CALL get_all_local_h (h_arr)
   
   DO i = 1, nwlt
      IF(imask_obstacle) THEN
      !cfl(1:dim) = (ABS ( u(i,2:dim+1) ) + SQRT(u(:,n_var_eta))  )* dt/h_arr(1:dim,i) !gravity wave CFL
-      cfl(1:dim) = (1.0_pr-penal(i))*(ABS ( u(i,2:dim+1) ) + SQRT(delta_i**4/Fr**2)  )* dt/h_arr(1:dim,i) !gravity wave CFL
-     !cfl(1:dim) = ABS ( u(i,2:dim+1) ) * dt/h_arr(1:dim,i) !convective CFL
-     cfl_out = MAX (cfl_out, MAXVAL(cfl))
-     ELSE
+      cfl_grav(1:dim) = (1.0_pr-penal(i))*(ABS ( u(i,2:dim+1) ) + SQRT(delta_i**4/Fr**2)  )* dt/h_arr(1:dim,i) !gravity wave CFL
+      cfl(1:dim) = ABS ( u(i,2:dim+1) ) * dt/h_arr(1:dim,i) !convective CFL
+      cfl_out = MAX (cfl_out, MAXVAL(cfl))
+      cfl_out_grav = MAX (cfl_out_grav, MAXVAL(cfl_grav))
+      ELSE
      !cfl(1:dim) = (ABS ( u(i,2:dim+1) ) + SQRT(u(:,n_var_eta))  )* dt/h_arr(1:dim,i) !gravity wave CFL
-      cfl(1:dim) = (ABS ( u(i,2:dim+1) ) + SQRT(delta_i**4/Fr**2)  )* dt/h_arr(1:dim,i) !gravity wave CFL
-     !cfl(1:dim) = ABS ( u(i,2:dim+1) ) * dt/h_arr(1:dim,i) !convective CFL
-     cfl_out = MAX (cfl_out, MAXVAL(cfl))
+      cfl_grav(1:dim) = (ABS ( u(i,2:dim+1) ) + SQRT(delta_i**4/Fr**2)  )* dt/h_arr(1:dim,i) !gravity wave CFL
+      cfl(1:dim) = ABS ( u(i,2:dim+1) ) * dt/h_arr(1:dim,i) !convective CFL
+      cfl_out = MAX (cfl_out, MAXVAL(cfl))
+      cfl_out_grav = MAX (cfl_out_grav, MAXVAL(cfl_grav))
      ENDIF
 
   END DO
   CALL parallel_global_sum( REALMAXVAL=cfl_out )
+  CALL parallel_global_sum( REALMAXVAL=cfl_out_grav )
   
   mynwlt_global = nwlt
   CALL parallel_global_sum( INTEGER=mynwlt_global )
   IF (par_rank.EQ.0) THEN
      PRINT *, 'CFL=',cfl_out
+     PRINT *, 'CFL_grav=',cfl_out_grav
      PRINT *, 'it     = ', it,             '  t       = ', t
      PRINT *, 'iwrite = ', iwrite,         '  dt      = ', dt
      PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
