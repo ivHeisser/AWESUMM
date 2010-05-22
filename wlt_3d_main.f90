@@ -897,6 +897,8 @@ PROGRAM wavelet_transform
   ! reuse all the timers for the main loop
   CALL timer_reset_all
 
+
+CALL save_solution(nwlt, n_var, scl, iwrite+100, VERBLEVEL=verb_level)
   
   !*************************************************************
   !  BEGIN TIME INTEGRATION LOOP

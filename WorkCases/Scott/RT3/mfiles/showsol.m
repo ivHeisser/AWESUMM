@@ -66,6 +66,8 @@ else
     j_max=20;
 end
 
+j_max=5;
+
 if usehighiter==1
     foundit=0;
     iter=-1;
@@ -1233,7 +1235,7 @@ hold off
         set(gca,'xlim',[ymin,ymax],'ylim',[xmin,xmax],'zlim',[zmin,zmax]);
   %      set(gca,'FontSize',16)
   %      colorbar;
-  %      colorbar('location','southoutside')
+        colorbar('location','southoutside')
   %      colorbar('vert','FontSize',12);
         zlabel('solution')
         if( nz ~= 1 )
@@ -1246,9 +1248,9 @@ hold off
         if( nz ~= 1 )
             pause;
         end
-        if (strcmp(myplot_comp , 'myvort'))
-            vor_pal
-        end
+%        if (strcmp(myplot_comp , 'myvort'))
+%            vor_pal
+%        end
     end
  %   title([intitle,' at time ', num2str(time,'%8.3f')],'FontSize',18)
     

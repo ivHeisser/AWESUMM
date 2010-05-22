@@ -6637,15 +6637,16 @@ CONTAINS
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: mynloc, myjl
     REAL (pr), DIMENSION (dim,mynloc,dim), INTENT(INOUT) :: flxfunc
+    REAL (pr), DIMENSION (mynloc) :: myflxfunc
     INTEGER :: i,j
+       CALL user_bndfunc(myflxfunc, mynloc, myjl)  !puts 1.0 on boundaries, 0.0 elsewhere 
        DO j=1,dim
           DO i=1,dim
              IF ((i.ne.j) .AND. (MIN(i,j).eq.1)) THEN
                 IF (globFlux==1) THEN
                    flxfunc(i,:,j) = 0.0_pr
                 ELSE
-                   CALL user_bndfunc(flxfunc(i,:,j), mynloc, myjl)  !puts 1.0 on boundaries, 0.0 elsewhere 
-                   flxfunc(i,:,j) = 1.0_pr - flxfunc(i,:,j)
+                   flxfunc(i,:,j) = 1.0_pr - myflxfunc(:)
                 END IF
              ELSE
                 flxfunc(i,:,j) = 1.0_pr
@@ -7389,11 +7390,10 @@ CONTAINS
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
     REAL (pr), DIMENSION (ng*ne) :: user_rhs
     INTEGER, PARAMETER :: meth=1
-
-    IF (LODIit .ne. 4) THEN
-       CALL internal_rhs(user_rhs,u_integrated,0,0)
-    ELSE
+    IF ((LODIit .eq. 4) .OR. (LODIit .eq. 2)) THEN
        CALL internal_rhs(user_rhs,u_integrated,0,1)
+    ELSE
+       CALL internal_rhs(user_rhs,u_integrated,0,0)
     END IF
 
     IF (LODIit==1) CALL user_evol_LODI_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, meth)
@@ -7409,11 +7409,10 @@ CONTAINS
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
-
-    IF (LODIit .ne. 4) THEN
-       CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0,0)
-    ELSE
+    IF ((LODIit .eq. 4) .OR. (LODIit .eq. 2)) THEN
        CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0,1)
+    ELSE
+       CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0,0)
     END IF
 
     IF (LODIit==1)  CALL user_evol_LODI_BC_Drhs (user_Drhs, u_p, u_prev, ne, ng, j_lev, meth)
@@ -7430,16 +7429,16 @@ CONTAINS
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs_diag
     REAL (pr), DIMENSION (ng,ne) :: u_prev
     INTEGER :: ie, shift
-
+integer i
     DO ie = 1, ne
        shift=(ie-1)*ng
        u_prev(1:ng,ie) = u_prev_timestep(shift+1:shift+ng)
     END DO
 
-    IF (LODIit .ne. 4) THEN
-       CALL internal_Drhs_diag(user_Drhs_diag,u_prev,meth,0,0)
-    ELSE
+    IF ((LODIit .eq. 4) .OR. (LODIit .eq. 2)) THEN
        CALL internal_Drhs_diag(user_Drhs_diag,u_prev,meth,0,1)
+    ELSE
+       CALL internal_Drhs_diag(user_Drhs_diag,u_prev,meth,0,0)
     END IF
 
     IF (LODIit==1) CALL user_evol_LODI_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, meth)
@@ -7804,7 +7803,7 @@ CONTAINS
 
     globFlux = 0
     dervFlux = 0
-    IF (LODIit==1) dervFlux=1
+    !IF (LODIit==1) dervFlux=1
 
     Ypert=.FALSE.
     perturbIC=.FALSE.
