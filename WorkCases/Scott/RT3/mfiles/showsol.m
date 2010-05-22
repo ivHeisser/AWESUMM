@@ -1053,6 +1053,9 @@ elseif (strcmp(myplot_comp , 'cT'))
 elseif (strcmp(myplot_comp , 'mask'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'ReMask',[j_min,j_max],station_num,spm);
+elseif (strcmp(myplot_comp , 'dom'))
+    [u_var,x,y,z,nx,ny,nz,dim,time] ...
+        =  inter3d(file,eps,bounds,'MyDomain',[j_min,j_max],station_num,spm);
 else
     cd('mfiles')
     stop

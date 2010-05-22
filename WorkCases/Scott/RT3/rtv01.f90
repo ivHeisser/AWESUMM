@@ -747,6 +747,8 @@ CONTAINS
        END DO
     END IF
 
+    IF (savepardom) u(:,ndom) = REAL(par_rank,pr)
+
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Finalilzing all variables^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
      !___________________________Calculating and saving mean state___________________________
