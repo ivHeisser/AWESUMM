@@ -37,13 +37,14 @@ MODULE user_case
   INTEGER :: n_var_pressure  ! start of pressure in u array
   REAL (pr) :: Re, Rebnd, Pra, Sc, Fr, Ma, At, icerfdelta, ictanhdelta, threshforpts, dellen
   INTEGER :: Nspec, methpdic, methpd, mykry, mylen, curspec
-  INTEGER :: nden, neng, nprs, ndpx, nboy, nher, nmsk, BCver, ICver, ptsacross, j_ptsacross, delpts
+  INTEGER :: nden, neng, nprs, ndpx, nboy, nher, nmsk, ndom, BCver, ICver, ptsacross, j_ptsacross, delpts
   INTEGER :: limitj_pts, minpts, Linsdu
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: ks
   INTEGER, ALLOCATABLE :: nvel(:), nspc(:), nmen(:) 
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
   INTEGER, PARAMETER :: myndt=7  ! number of data values to write every time step
+  LOGICAL, PARAMETER :: savepardom=.TRUE.  
   LOGICAL :: GRAV, doicdiff, pertdoicdiff, diffalldir, pertdiffalldir, stepic, pertstepic, pertuseX, pertuseY, useLins, shiftp
   LOGICAL :: adaptAt, AmpisInt, perturbIC, useerf, pertuseerf, hydropic, hydroln, compdelta
   LOGICAL :: usedellen, useminpts, evolBC, buffBC, cnvtBC
@@ -114,6 +115,8 @@ CONTAINS
        nnms = n_var_time_levels + n_var_additional
     END IF
 
+    IF (savepardom) n_var_additional = n_var_additional + 1
+
     n_var = n_var_time_levels + n_var_additional !--Total number of variables
 
     n_var_exact = 0
@@ -163,6 +166,8 @@ CONTAINS
     ELSE
        nmsk = nher 
     END IF
+
+    IF (savepardom) ndom = nmsk + 1
 
 !    nden = dim+Nspec+1
 !    DO i=1,dim 
@@ -233,6 +238,7 @@ CONTAINS
     IF( adaptNormS   .OR. saveNormS   )  WRITE (u_variable_names(nnms), u_variable_names_fmt) 'NormS  '
 
     IF(adaptbuffRe) WRITE (u_variable_names(nmsk), u_variable_names_fmt) 'ReMask  '
+    IF (savepardom)  WRITE (u_variable_names(ndom), u_variable_names_fmt) 'MyDomain  '
 
     !
     ! setup logical variable mapping arrays
@@ -324,6 +330,7 @@ CONTAINS
     IF( saveNormS   ) n_var_save(nnms)     = .TRUE.
 
     IF(adaptbuffRe) n_var_save(nmsk)  =.TRUE.
+    IF(savepardom)  n_var_save(ndom) = .TRUE.
     !
     !--Time level counters for NS integration
     !   Used for integration meth2
@@ -8167,6 +8174,8 @@ integer i
        IF (buffRe .AND. buffRewait) THEN
           IF ( (t>xyzlimits(1,1)/c0(2)*(1.0_pr+waitrat)) .AND. (t>xyzlimits(2,1)/c0(1)*(1.0_pr+waitrat)) ) dobuffRe = .TRUE.
        END IF
+
+       IF (savepardom) u(:,ndom) = REAL(par_rank,pr)
 
   END SUBROUTINE user_additional_vars
 
