@@ -544,11 +544,11 @@ CONTAINS
        shift(i)=(i-1)*ng
     END DO
 
-    !--Form right hand side of Euler Equations
+    !--Form right hand side of SWE
     !
     
     DO j = 1, dim
-       F(:,1,j) = u_integrated(:,1)! eta !redundunt definition for convinience
+       F(:,1,j) = u_integrated(:,1)! eta !redundunt definition for convenience
        F(:,2,j) = u_integrated(:,1)*u_integrated(:,j+1) ! eta*u_j
        F(:,3,j) = u_integrated(:,j+1) ! u_j
     END DO
@@ -1020,14 +1020,14 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   DO i = 1, nwlt
      IF(imask_obstacle) THEN
      !cfl(1:dim) = (ABS ( u(i,2:dim+1) ) + SQRT(u(:,n_var_eta))  )* dt/h_arr(1:dim,i) !gravity wave CFL
-      cfl_grav(1:dim) = (1.0_pr-penal(i))*(ABS ( u(i,2:dim+1) ) + SQRT(delta_i**4/Fr**2)  )* dt/h_arr(1:dim,i) !gravity wave CFL
-      cfl(1:dim) = ABS ( u(i,2:dim+1) ) * dt/h_arr(1:dim,i) !convective CFL
+      cfl_grav(1:dim) = (1.0_pr-penal(i))*(ABS ((delta_i**2)* u(i,2:dim+1) ) + SQRT(delta_i**4/Fr**2)  )* dt/h_arr(1:dim,i) !gravity wave CFL
+      cfl(1:dim) = ABS ( (delta_i**2)*u(i,2:dim+1) ) * dt/h_arr(1:dim,i) !convective CFL
       cfl_out = MAX (cfl_out, MAXVAL(cfl))
       cfl_out_grav = MAX (cfl_out_grav, MAXVAL(cfl_grav))
       ELSE
      !cfl(1:dim) = (ABS ( u(i,2:dim+1) ) + SQRT(u(:,n_var_eta))  )* dt/h_arr(1:dim,i) !gravity wave CFL
-      cfl_grav(1:dim) = (ABS ( u(i,2:dim+1) ) + SQRT(delta_i**4/Fr**2)  )* dt/h_arr(1:dim,i) !gravity wave CFL
-      cfl(1:dim) = ABS ( u(i,2:dim+1) ) * dt/h_arr(1:dim,i) !convective CFL
+      cfl_grav(1:dim) = (ABS ( (delta_i**2)*u(i,2:dim+1) ) + SQRT(delta_i**4/Fr**2)  )* dt/h_arr(1:dim,i) !gravity wave CFL
+      cfl(1:dim) = ABS ( (delta_i**2)*u(i,2:dim+1) ) * dt/h_arr(1:dim,i) !convective CFL
       cfl_out = MAX (cfl_out, MAXVAL(cfl))
       cfl_out_grav = MAX (cfl_out_grav, MAXVAL(cfl_grav))
      ENDIF
