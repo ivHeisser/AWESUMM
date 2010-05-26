@@ -1,4 +1,3 @@
-
 MODULE CMA_input
 
   USE precision
