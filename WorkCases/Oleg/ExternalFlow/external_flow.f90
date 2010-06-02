@@ -8,14 +8,67 @@ MODULE CMA_input
   REAL(pr), DIMENSION(:), ALLOCATABLE :: Q 
   CHARACTER (LEN=256), DIMENSION(:), ALLOCATABLE ::  input_name_array, output_name_array
   LOGICAL :: CMA_active=.FALSE., CMA_test=.FALSE.
-  
+  CHARACTER (LEN=1000):: fitnessFile
+  REAL(pr) :: fitness
+  INTEGER :: ID
 
-  PUBLIC :: N_Q, N_input_names, N_output_names, Q, input_name_array, output_name_array
+ 
+  PUBLIC :: N_Q, N_input_names, N_output_names, Q, ID, input_name_array, output_name_array
   PUBLIC :: read_CMA_input, CMA_active, CMA_test
+  PUBLIC :: fitness, fitnessFile
 
   CONTAINS
     
+
     SUBROUTINE read_CMA_input(iarg)
+      USE precision
+      USE input_file_reader
+#ifdef _MSC_VER
+      USE DFLIB
+#endif
+      IMPLICIT NONE
+
+	  INTEGER :: iarg
+#ifdef _MSC_VER
+      INTEGER(2) :: i
+#else
+      INTEGER(4) :: i
+#endif
+      INTEGER :: k
+      CHARACTER (LEN=1000):: inputline, workDir, jobName, IDstring
+      INTEGER :: legnth, numLines
+          
+
+      ! Get command line input
+      CALL getarg(1,inputline)
+      WRITE(*,*) TRIM(inputline)
+      
+      ! Open input file and parse it
+      OPEN(2,file=TRIM(inputline))
+        READ(2,'(A1000)') workDir
+        READ(2,'(A1000)') jobName
+        READ(2,*) numLines
+        N_Q = numLines
+        IF(ALLOCATED(Q)) DEALLOCATE(Q); IF(N_Q>0) ALLOCATE(Q(1:N_Q))
+        DO k = 1, N_Q-1
+           READ(2,*) Q(k)
+        END DO
+        READ(2,*) ID
+      CLOSE(2)
+
+      IF(ALLOCATED(input_name_array)) DEALLOCATE(input_name_array); ALLOCATE(input_name_array(1:1))
+      IF(ALLOCATED(output_name_array)) DEALLOCATE(output_name_array); ALLOCATE(output_name_array(1:1))
+      input_name_array(1:1) = "nonCMA.inp"
+
+
+  WRITE(IDstring,'(I6.6)') ID
+  fitnessFile = TRIM(workDir)//"fitness_"//trim(IDstring)
+  WRITE(*,*) TRIM(fitnessFile)
+
+   END SUBROUTINE read_CMA_input
+
+
+    SUBROUTINE read_CMA_input_oldformat(iarg)
       USE precision
       USE input_file_reader
 #ifdef _MSC_VER
@@ -125,7 +178,7 @@ MODULE CMA_input
          END IF
       END DO
       
-    END SUBROUTINE read_CMA_input
+    END SUBROUTINE read_CMA_input_oldformat
 
 END MODULE CMA_input
 
@@ -458,8 +511,8 @@ END SUBROUTINE user_read_command_line_input
   
      PRINT *, 'read from CMA line input: Qplate(DEG)=',Qplate
 
-     WRITE(id_string,'(I4.4)') INT(Q(N_Q))
-     file_gen = TRIM(output_name_array(1)) // '.id' // id_string // '.' 
+     WRITE(id_string,'(I4.4)') ID
+     file_gen = TRIM(file_gen) // 'id' // id_string // '.' 
      OPEN(UNIT=17,FILE='results/' // TRIM(file_gen) // 'geom', STATUS='UNKNOWN')
        WRITE(17,'("Q(deg): ",I2,1x,10(F10.5,1x))') Nplate,Qplate(1:Nplate)
      CLOSE(17)
@@ -806,9 +859,9 @@ END SUBROUTINE user_read_command_line_input
                 DO ie1 = 1, dim !no stress: du/dn=0, n - normal
                    Laplace(shift+iloc(1:nloc)) =  Laplace(shift+iloc(1:nloc)) + face(ie1)*du(ie,iloc(1:nloc),ie1)  
                 END DO
-                IF( face(1) == -1  ) THEN                               ! Xmin face (entire face) 
-                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                END IF
+!!$                IF( face(1) == -1  ) THEN                               ! Xmin face (entire face) 
+!!$                   Laplace(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+!!$                END IF
              END IF
           END IF
        END DO
@@ -862,9 +915,9 @@ END SUBROUTINE user_read_command_line_input
                 DO ie1 = 1, dim !no stress: du/dn=0, n - normal
                    Laplace_diag(shift+iloc(1:nloc)) =  Laplace_diag(shift+iloc(1:nloc)) + face(ie1)*du(iloc(1:nloc),ie1)  
                 END DO
-                IF( face(1) == -1  ) THEN                               ! Xmin face (entire face) 
-                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
-                END IF
+!!$                IF( face(1) == -1  ) THEN                               ! Xmin face (entire face) 
+!!$                   Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+!!$                END IF
              END IF
           END IF
        END DO
@@ -1326,6 +1379,12 @@ END SUBROUTINE user_read_command_line_input
     IF(t > t_decision .AND. ( drag_av > drag_max .OR. drag_av < 0.0_pr) ) THEN
        WRITE(*,'("MAX DRAG")')
        WRITE(*,'(E12.5)') MAX(drag_av,drag_max)
+       !----------- writing fitness file prior to stopping the program ----
+       fitness = MAX(drag_av,drag_max)
+       OPEN(2,file=fitnessFile,action="write",status="replace")
+       WRITE(2,'(E16.10)') fitness
+       CLOSE(2)
+ 
        STOP
     END IF
 
