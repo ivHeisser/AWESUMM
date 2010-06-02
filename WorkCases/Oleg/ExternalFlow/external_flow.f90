@@ -1371,20 +1371,24 @@ END SUBROUTINE user_read_command_line_input
        END IF
        WRITE(*,'("AVERAGED DRAG")')
        IF(drag_av < 0.0_pr) THEN
-          WRITE(*,'(E12.5)') drag_max
+          fitness = drag_max
        ELSE
-          WRITE(*,'(E12.5)') drag_av
+          fitness = drag_av
        END IF
+       WRITE(*,'(E12.5)') fitness
+       !----------- writing fitness file at the end of the run ----
+       OPEN(2,file=fitnessFile,action="write",status="replace")
+         WRITE(2,'(E16.10)') fitness
+       CLOSE(2)
     END IF
     IF(t > t_decision .AND. ( drag_av > drag_max .OR. drag_av < 0.0_pr) ) THEN
        WRITE(*,'("MAX DRAG")')
-       WRITE(*,'(E12.5)') MAX(drag_av,drag_max)
-       !----------- writing fitness file prior to stopping the program ----
        fitness = MAX(drag_av,drag_max)
+       WRITE(*,'(E12.5)') fitness
+       !----------- writing fitness file prior to stopping the program ----
        OPEN(2,file=fitnessFile,action="write",status="replace")
-       WRITE(2,'(E16.10)') fitness
+         WRITE(2,'(E16.10)') fitness
        CLOSE(2)
- 
        STOP
     END IF
 
