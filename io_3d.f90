@@ -1734,14 +1734,11 @@ CONTAINS
     
     
     call input_string ('file_gen',file_gen,'stop', '  base file name')
-    
-	PRINT *, 'INPUT, file_gen:', TRIM(file_gen)
-	PAUSE
-    
+        
     ! set the directory to write results into,
     ! remove spaces around and add '/'
 #ifdef USE_USER_CLI
-    res_path = ''
+    res_path = './'
 #else
     res_path = 'results/'
 #endif
