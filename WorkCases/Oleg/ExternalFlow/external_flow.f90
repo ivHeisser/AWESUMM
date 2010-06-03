@@ -513,7 +513,8 @@ END SUBROUTINE user_read_command_line_input
 
      WRITE(id_string,'(I4.4)') ID
      file_gen = TRIM(file_gen) // 'id' // id_string // '.' 
-     OPEN(UNIT=17,FILE='results/' // TRIM(file_gen) // 'geom', STATUS='UNKNOWN')
+!!$     OPEN(UNIT=17,FILE='results/' // TRIM(file_gen) // 'geom', STATUS='UNKNOWN')
+     OPEN(UNIT=17,FILE=TRIM(file_gen) // 'geom', STATUS='UNKNOWN')
        WRITE(17,'("Q(deg): ",I2,1x,10(F10.5,1x))') Nplate,Qplate(1:Nplate)
      CLOSE(17)
 
