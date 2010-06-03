@@ -411,9 +411,9 @@ CONTAINS
   END SUBROUTINE  user_setup_pde
 
   SUBROUTINE  user_read_command_line_input
- 	USE share_consts
+    USE share_consts
     USE CMA_input
-	IMPLICIT NONE
+    IMPLICIT NONE
     INTEGER:: i
 
     !***************************************************************
@@ -495,8 +495,8 @@ END SUBROUTINE user_read_command_line_input
 
   Qplate = 0.0_pr
   pi = 2.0_pr*ASIN(1.0_pr)
-  call input_real_vector ('Qplate',Qplate(2:Nplate),Nplate-1,'default', &
-         '  Reltative angle (DEG) of each plate segment ')
+  call input_real_vector ('Qplate',Qplate(1:Nplate-1),Nplate-1,'default', &
+         '  Absolute angle (DEG) of each plate segment ')
 
   PRINT *, 'read from file input: Qplate(DEG)=',Qplate(1:Nplate)
 
@@ -507,7 +507,7 @@ END SUBROUTINE user_read_command_line_input
      END IF
 
      Qplate = 0.0_pr
-     Qplate(2:Nplate) = Q(1:Nplate-1)
+     Qplate(1:Nplate-1) = Q(1:Nplate-1)
   
      PRINT *, 'read from CMA line input: Qplate(DEG)=',Qplate
 
@@ -1234,6 +1234,7 @@ END SUBROUTINE user_read_command_line_input
   END FUNCTION user_Drhs_diag
 
   FUNCTION user_chi (nlocal, t_local)
+    USE CMA_input
     IMPLICIT NONE
     INTEGER,          INTENT (IN) :: nlocal
     REAL (pr),        INTENT (IN) :: t_local
@@ -1247,14 +1248,25 @@ END SUBROUTINE user_read_command_line_input
 
     user_chi = 0.0_pr
     Xplate(:,0) = 0.0_pr
-    Qplate_cum(0) = 0.0_pr
-    DO i = 1, Nplate
-       Qplate_cum(i) = Qplate_cum(i-1) + Qplate(i)
+    DO i = 1, Nplate-1
+       Xplate(1,i) = Xplate(1,i-1) + Lplate(i)*COS(Qplate(i))
+       Xplate(2,i) = Xplate(2,i-1) + Lplate(i)*SIN(Qplate(i))
     END DO
-    DO i = 1, Nplate
-       Xplate(1,i) = Xplate(1,i-1) + Lplate(i)*COS(Qplate_cum(i))
-       Xplate(2,i) = Xplate(2,i-1) + Lplate(i)*SIN(Qplate_cum(i))
-    END DO
+    !Calculate the last angle if possible, otherwise stop calculation with very large fitness
+
+    IF(ABS(Xplate(2,Nplate-1)) <= Lplate(Nplate)) THEN 
+       Qplate(Nplate) = -ASIN(Xplate(2,Nplate-1)/Lplate(Nplate))
+       Xplate(1,Nplate) = Xplate(1,Nplate-1) + Lplate(Nplate)*COS(Qplate(Nplate))
+       Xplate(2,Nplate) = Xplate(2,Nplate-1) + Lplate(Nplate)*SIN(Qplate(Nplate))
+    ELSE
+       WRITE(*,'("Error: impossible to constrain the last coordinate")')
+       fitness = 1.0E05_pr*drag_max
+       !----------- writing fitness file prior to stopping the program ----
+       OPEN(2,file=fitnessFile,action="write",status="replace")
+         WRITE(2,'(E16.10)') fitness
+       CLOSE(2)
+       STOP
+    END IF
     !rotate, so the first and the last point are on the horizonatal line
     IF(MAXVAL(ABS(Xplate(:,Nplate))) > 0.0_pr) THEN 
        Qplate_rotate = ATAN2(Xplate(2,Nplate),Xplate(1,Nplate))
@@ -1265,11 +1277,11 @@ END SUBROUTINE user_read_command_line_input
        Qplate_cum = Qplate_cum - Qplate_rotate
     END IF
     !shift of Y coordinate
-    Xplate_shift = 0.0_pr
-    Xplate_shift(2) = 0.5_pr*(MINVAL(Xplate(2,:))+MAXVAL(Xplate(2,:)))
-    DO i = 0, Nplate
-       Xplate(2,i) = Xplate(2,i) - Xplate_shift(2)
-    END DO
+!!$    Xplate_shift = 0.0_pr
+!!$    Xplate_shift(2) = 0.5_pr*(MINVAL(Xplate(2,:))+MAXVAL(Xplate(2,:)))
+!!$    DO i = 0, Nplate
+!!$       Xplate(2,i) = Xplate(2,i) - Xplate_shift(2)
+!!$    END DO
 
     DO i = 0, Nplate
        user_chi  = user_chi +(1.0_pr+SIGN(1.0_pr, &
@@ -1278,8 +1290,8 @@ END SUBROUTINE user_read_command_line_input
     e_tau = 0.0_pr
     e_n = 0.0_pr
     DO i = 1, Nplate
-       e_tau(1,i) = COS(Qplate_cum(i)); e_tau(2,i) = SIN(Qplate_cum(i))
-       e_n(1,i) = COS(Qplate_cum(i)+0.5*pi); e_n(2,i) = SIN(Qplate_cum(i)+0.5_pr*pi)
+       e_tau(1,i) = COS(Qplate(i)); e_tau(2,i) = SIN(Qplate(i))
+       e_n(1,i) = COS(Qplate(i)+0.5*pi); e_n(2,i) = SIN(Qplate(i)+0.5_pr*pi)
     END DO
     DO i = 1, Nplate
        user_chi  = user_chi + &

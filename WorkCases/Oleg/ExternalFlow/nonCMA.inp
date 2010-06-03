@@ -40,8 +40,8 @@ dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing
 cflmax = 1.0000000e-00 	#  cflmax
 cflmin = 0.0000000e-00 	#  cflmin
 
-coord_min  = -4.0, -6.0, -2.0	#  XMIN, YMIN, ZMIN, etc
-coord_max  = 10.0,  6.0,  2.0 	#  XMAX, YMAX, ZMAX, etc
+coord_min  = -2.0, -6.0, -2.0	#  XMIN, YMIN, ZMIN, etc
+coord_max  = 12.0,  6.0,  2.0 	#  XMAX, YMAX, ZMAX, etc
 
 # ZONE parameters: outsied of the zone the mesh is uniform at level J_mn
 coord_zone_min =  -3.0e+00, -5.0e+00, -1.0e+02  # XMINzone, etc
@@ -227,12 +227,12 @@ obstacle = T              	# imask !TRUE  - there is an obstacle defined
 eta_chi 	 = 1.00e-03					#  eta_chi
 
 #-------------- Parameters related to joint-flat plate settings:
-Re      = 1.0e+02    	#  Reynolds number
+Re      = 1.0e+03    	#  Reynolds number
 Nprms   = 3
 Nplate  = 6
 Dplate  = 0.2
 #Lplate = 1.0, 1.0		#  length of each plate, DEFAUL is 1
-Qplate  = -15, -10, -10, -10, -15  #  relative angle of each plate in DEG         
+Qplate  = 15, 10, 5, -5, -10  #  relative angle of each plate in DEG         
 
 #-------------- Parameters related to user_stats:
 t_av       = 2.5E-02   # t_av: time after whihc the averaging starts

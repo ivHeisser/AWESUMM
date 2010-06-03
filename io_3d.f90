@@ -431,7 +431,7 @@ CONTAINS
     ! open .res file for writing
     ! check tree-c/io.h for details
     ierr_4 = 0
-    CALL RES_OPEN( 'w', TRIM(res_file_out), LEN(TRIM(res_file_out)), ierr_4 )
+    CALL res_open( 'w', TRIM(res_file_out), LEN(TRIM(res_file_out)), ierr_4 )
     IF (ierr_4.NE.0_4) THEN
        WRITE (*,'("Cannot open the file: ",A)') TRIM(res_file_out)
        CALL error
@@ -1735,10 +1735,16 @@ CONTAINS
     
     call input_string ('file_gen',file_gen,'stop', '  base file name')
     
+	PRINT *, 'INPUT, file_gen:', TRIM(file_gen)
+	PAUSE
     
     ! set the directory to write results into,
     ! remove spaces around and add '/'
+#ifdef USE_USER_CLI
+    res_path = ''
+#else
     res_path = 'results/'
+#endif
     call input_string ('results_dir',res_path,'default')
     res_path = TRIM(ADJUSTL(res_path))
     IF (res_path(LEN_TRIM(res_path):LEN_TRIM(res_path)) .NE. '/') res_path = TRIM(ADJUSTL(res_path))//'/'

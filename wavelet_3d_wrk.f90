@@ -290,7 +290,7 @@ CONTAINS
 
     DO i = 1,ie
        IF( mask(i) .OR. (use_second_mask .AND. mask2(i)) ) THEN
-          PRINT *, MAXVAL(ABS(u_in(:,n_var_index(i))))
+          !PRINT *, MAXVAL(ABS(u_in(:,n_var_index(i))))
           IF(old2new) THEN
              CALL c_wlt_trns_wrk(u_in(1:nwlt_in,n_var_index(i)), u_out(1:nwlt_out,n_var_index(i)),&
                   indx_old, indx, nwlt_in, nwlt_out,&
@@ -1109,7 +1109,6 @@ CONTAINS
     REAL (pr), INTENT (IN) :: leps
     REAL (pr):: eps_bnd
  
-    PRINT *,'Entering adjacent_wlt() j_in, j_out =', j_in, j_out
     eps_bnd = 0.1_pr*leps
     nxyz_out(1) = mxyz(1)*2**(j_out-1)
     nxyz_out(2) = mxyz(2)*2**(j_out-1)
@@ -2203,8 +2202,8 @@ CONTAINS
     ! picked up on level j are then ignored when they are hit on higher levels.
     ! Boundary points are skipped in this loop. They are done below.
     DO j =1,j_lev
-       WRITE (6,'("MK INDX j_lev = ", i3.3, "  j = ", i3.3, "   2**(j_lev-j) = ", i3.3 )') &
-            j_lev,j,2**(j_lev-j)
+       !WRITE (6,'("MK INDX j_lev = ", i3.3, "  j = ", i3.3, "   2**(j_lev-j) = ", i3.3 )') &
+       !     j_lev,j,2**(j_lev-j)
        lv_intrnl(j) = lv_intrnl(j-1)
        ix_l=(1-prd(1))*2**(j_lev-j); ix_h=mxyz(1)*2**(j_lev - 1) - 2**(j_lev-j)
        iy_l=(1-prd(2))*2**(j_lev-j); iy_h=mxyz(2)*2**(j_lev - 1) - 2**(j_lev-j)
