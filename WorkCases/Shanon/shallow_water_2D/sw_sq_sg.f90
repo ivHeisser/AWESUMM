@@ -32,7 +32,7 @@ MODULE user_case
   INTEGER :: n_var_pressure   ! start of pressure in u array
   INTEGER :: n_var_mask   ! Brinkman Penalization Mask
   INTEGER :: n_var_visc   ! For Hyperbolic solver...not sure if needed
-  REAL (pr) :: delta_i, delta_m, Fr, Pl, x01_pen, x02_pen, delta_pen, delta_penF, eta_pen, porosity_pen, const1_pen, const2_pen
+  REAL (pr) :: delta_i, delta_m, delta_s, Fr, Pl, x01_pen, x02_pen, delta_pen, delta_penF, eta_pen, porosity_pen, const1_pen, const2_pen
   REAL (pr), ALLOCATABLE, DIMENSION(:) :: mask_local 
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, esle Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
@@ -236,7 +236,8 @@ CONTAINS
   ! 
   SUBROUTINE user_read_input()
     IMPLICIT NONE
-    
+ 
+    call input_real ('delta_s',delta_s,'stop',' delta_s: bottom drag')   
     call input_real ('delta_i',delta_i,'stop',' delta_i: Charney boundary layer scale, inertial BL thickness')
     call input_real ('delta_m',delta_m,'stop',' delta_m: Munk boundary layer scale, frictional boundary layer thickness')
     call input_real ('Fr',Fr,'stop',' Fr: Froud number')
@@ -254,7 +255,6 @@ CONTAINS
 
 
   END SUBROUTINE user_read_input
-
   !
   ! Set the exact solution for comparison to the simulated solution
   !
@@ -582,11 +582,13 @@ CONTAINS
                                      -(penal/eta_pen)*u_integrated(:,3)              ! Penalization
     ELSE
        user_rhs(shift(2)+1:shift(2)+ng) = user_rhs(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
-                                     + ((1.0_pr/Pl)+x(:,2))*u_integrated(:,3)& ! +f*v, Coriolis
+                                     + ((1.0_pr/Pl)+x(:,2))*u_integrated(:,3) & ! +f*v, Coriolis
+                                     - delta_s*u_integrated(:,2)  &   !bottom drag
                                      - (1.0_pr/pi)*cos(pi*x(:,2))                         ! Wind forcing
 
        user_rhs(shift(3)+1:shift(3)+ng) = user_rhs(shift(3)+1:shift(3)+ng) &           !RHS of dv/dt
-                                     - ((1.0_pr/Pl)+x(:,2))*u_integrated(:,2)   ! -f*u, Coriolis 
+                                     - ((1.0_pr/Pl)+x(:,2))*u_integrated(:,2) &      ! -f*u, Coriolis
+                                     - delta_s*u_integrated(:,3)   ! bottom drag
     ENDIF
 
 
@@ -669,12 +671,14 @@ CONTAINS
                                      - ((1.0_pr/Pl)+x(:,2))*u_prime(:,2)*(1.0_pr-penal) & ! -f*u, Coriolis 
                                      -(penal/eta_pen)*u_prime(:,3)              ! Penalization
     ELSE
-       user_Drhs(shift(2)+1:shift(2)+ng) = user_Drhs(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
-                                     + ((1.0_pr/Pl)+x(:,2))*u_prime(:,3) ! +f*v, Coriolis 
+       user_Drhs(shift(2)+1:shift(2)+ng) = user_Drhs(shift(2)+1:shift(2)+ng) &            !RHS of du/dt
+                                     + ((1.0_pr/Pl)+x(:,2))*u_prime(:,3) & ! +f*v, Coriolis 
+                                     - delta_s*u_prime(:, 2)    !  bottom drag
               
 
        user_Drhs(shift(3)+1:shift(3)+ng) = user_Drhs(shift(3)+1:shift(3)+ng) &           !RHS of dv/dt
-                                     - ((1.0_pr/Pl)+x(:,2))*u_prime(:,2)   ! -f*u, Coriolis 
+                                     - ((1.0_pr/Pl)+x(:,2))*u_prime(:,2) &  ! -f*u, Coriolis
+                                     - delta_s*u_prime(:,3)    !bottom drag
     ENDIF
 
   IF (hypermodel==1) THEN
@@ -726,12 +730,13 @@ CONTAINS
        ELSE
           user_Drhs_diag(shift(1)+1:shift(1)+ng) = user_Drhs_diag(shift(1)+1:shift(1)+ng) - (delta_i**2)*du_diag(:,j)*u_prev(:, j+1)  ! eta convection
        ENDIF
-       user_Drhs_diag(shift(j+1)+1:shift(j+1)+ng) = user_Drhs_diag(shift(j+1)+1:shift(j+1)+ng) - (delta_i**2/Fr**2)*du(j+1,:,j)   ! hydrostatic pressure
        DO i=1,dim
           user_Drhs_diag(shift(j+1)+1:shift(j+1)+ng) = user_Drhs_diag(shift(j+1)+1:shift(j+1)+ng) &
                - (delta_i**2)*u_prev(:,i+1)*du_diag(:,i) &  ! convection
                + (delta_m**3)*d2u_diag(:,i)  ! viscosity
        END DO
+       user_Drhs_diag(shift(j+1)+1:shift(j+1)+ng) = user_Drhs_diag(shift(j+1)+1:shift(j+1)+ng) &
+            - (delta_i**2)*du(j+1,:,j)   ! convection
     END DO
     !FORCING
     
@@ -741,6 +746,13 @@ CONTAINS
 
        user_Drhs_diag(shift(3)+1:shift(3)+ng) = user_Drhs_diag(shift(3)+1:shift(3)+ng) &           !RHS of dv/dt
                                        -(penal/eta_pen)                                         ! Penalization
+    ELSE
+
+       user_Drhs_diag(shift(2)+1:shift(2)+ng) = user_Drhs_diag(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
+                                      -(delta_s)                                           ! Penalization
+
+       user_Drhs_diag(shift(3)+1:shift(3)+ng) = user_Drhs_diag(shift(3)+1:shift(3)+ng) &           !RHS of dv/dt
+                                       -(delta_s)                                         ! Penalization
     ENDIF
 
   IF (hypermodel==1) THEN
