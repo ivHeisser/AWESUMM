@@ -94,7 +94,7 @@ PROGRAM wavelet_transform
 
   !--Time integration variables
   REAL (pr) :: dl,dl1, cfl, cflmax, cflmin,  ddt, dtwrite
-  LOGICAL   :: dt_changed=.FALSE.
+  LOGICAL   :: dt_changed=.TRUE.
   REAL (pr) :: drag, lift
   REAL (pr), DIMENSION (:), ALLOCATABLE :: force
   REAL  (pr) :: tmp1, tmp2  ! parallel debug info
@@ -897,17 +897,21 @@ PROGRAM wavelet_transform
   ! reuse all the timers for the main loop
   CALL timer_reset_all
 
-  
+
   !*************************************************************
   !  BEGIN TIME INTEGRATION LOOP
   !*************************************************************
   IF (par_rank.EQ.0) WRITE (6,'("Start Time Integration"/)')
   new_grid = .TRUE.
   
-  
+  IF (IC_restart_mode .eq. 2) THEN 
+     CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
+     iwrite = iwrite + 1
+  END IF
+
   !*********** Initial Conditions ************
   IF(IC_restart) THEN
-     twrite = t 
+     twrite = t + dtwrite 
      first_loop_after_restart = .TRUE.
   ELSE
 #ifdef OLEG_CONV
@@ -916,11 +920,12 @@ PROGRAM wavelet_transform
 #endif
      it = 0 ; t = t_begin ; twrite = t_begin + dtwrite;
      first_loop_after_restart = .FALSE.
+     iwrite = iwrite + 1
   END IF
   
   
   first_time_integration_iter = .TRUE.
-  dt_original = dt
+  IF (IC_restart_mode .eq. 0) dt_original = dt
   ALLOCATE ( force(1:dim), STAT=io_status )
   CALL test_alloc( io_status, 'force in main', dim )
   force = 0.0_pr
@@ -1097,7 +1102,7 @@ PROGRAM wavelet_transform
      CALL timer_reset(8); CALL timer_start(8)
      CALL cal_cfl (u(:,1:n_integrated), cfl)
      IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'CFL = ', cfl
-     
+    
      IF (cfl>cflmax) THEN !--Limit time step
         IF (par_rank.EQ.0) PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , dt * cflmax/cfl
         
@@ -1198,7 +1203,7 @@ PROGRAM wavelet_transform
      !
      !check control file <run name>.forcewrite in working directory,
      !
-     IF (par_rank.EQ.0) PRINT *,'Checking for forcewrite file:',TRIM(file_gen)//'forcewrite' 
+     IF (verb_level>0 .AND. par_rank.EQ.0) PRINT *,'Checking for forcewrite file:',TRIM(file_gen)//'forcewrite' 
      INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
      IF( test_forcewrite.AND.par_rank.EQ.0 ) PRINT *,'Forcing write of data'
 
