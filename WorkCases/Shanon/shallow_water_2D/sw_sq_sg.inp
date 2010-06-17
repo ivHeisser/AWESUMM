@@ -14,13 +14,14 @@
 
 file_gen = 'sw_sq_sg_Re_0_5.'
 dimension = 2		#  dim (2,3), # of dimensions
-IC_restart = F      #  ICrestart
+# IC_restart = F      #  ICrestart
 IC_restart_station  = 0            #  ICrestart_station, after restart the next station number to use
+IC_restart_mode = 0
 
-IC_from_file = F    # Do a new run with IC from a restart file
+# IC_from_file = F    # Do a new run with IC from a restart file
 IC_file_fmt = 0	    # IC data file format (0 - native restart file, 1-netcdf, 2-A.Wray in fourier space, 3-simple binary) next line is IC filename
 
-IC_filename = 'results/shallow_water_2d.1601.p0.res'
+IC_filename = 'results/sw_sq_sg_Re_0_5.0001.res'
 #IC_filename = 'results/cshallow_water_2d_CASE3.9999.res'
 
 verb_level=0
@@ -33,7 +34,7 @@ verb_level=0
 domain_debug  = F
 domain_split  = 0, 1, 0      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
 
-domain_meth  = 3      # domain meth decomposition is based on . . .
+domain_meth  = 1      # domain meth decomposition is based on . . .
                       #       0 (default) geometric simultaneous - based on prime number 
                       #       1 geometric sequential (recursive pd N) based on N^(1/D) subdivision
                       #       2 Zoltan library, Geometric
@@ -58,13 +59,13 @@ eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt
 
 Scale_Meth = 3             	# Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.99           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
-j_mn_init = 4             	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 7             	#  starts adapting IC by having all the points on this level of resolution
-j_IC = 20             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
-J_MN = 4             	#  J_MN
-J_MX = 7          	#  J_MX
+j_mn_init = 3             	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init = 5             	#  starts adapting IC by having all the points on this level of resolution
+j_IC = 5             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
+J_MN = 3             	#  J_MN
+J_MX = 6          	#  J_MX
 J_FILT = 20            	#  J_FILT
-J_TREE_ROOT = 6         #  for load balancing         
+J_TREE_ROOT = 3         #  for load balancing         
 
 M_vector = 8,8	#  Mx, etc
 periodic = 0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
@@ -86,14 +87,14 @@ BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
 time_integration_method = 1 # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 0.0000e+00   	#  tbeg  
-t_end = 1.00000e+02 	#  tend  
+t_end = 1.00000e+04 	#  tend  
 dt = 1.0000000e-03 	    #  dt
 dtmax = 1.0000000e+01 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite =1.0000000e-01 	#  dtwrite 1.0000000e-02 
+dtwrite =1.0000000e-03 	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0e+03      # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 0.75000000e+00 	#  cflmax
+cflmax = 1.00000000e+00 	#  cflmax
 cflmin = 0.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 
 Zero_Mean = F           #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
@@ -143,8 +144,9 @@ SGS_model = 0             	#  SGS model, 0=none, 1- fixed parameter Smagorinski
 
 #New Case Parameters
 delta_i    =  0.02      # Charney boundary layer scale, inertial boundary layer thickness
-delta_m    =  0.0252    # Munk boundary layer scale, frictional boundary layer thickness   
-Fr         =  0.1       #  Fr: Froude Number, U/sqrt(gD)
+delta_m    =  0.0252      # Munk boundary layer scale, frictional boundary layer thickness  
+delta_s    =  0 
+Fr         =  0.001       #  Fr: Froude Number, U/sqrt(gD)
 Pl         =  0.4       # Planetary number, beta*L/f_0
 #NOTE:  Re=(delta_i/delta_m)^3,  Re = 0.5 (steady), 1 (weakly unstable), 3 (strongly unstable), 5 (inertial gyre filling the domain)
 
