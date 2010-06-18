@@ -179,7 +179,11 @@ CONTAINS
        !PAUSE  'in Linsolve before V-cycle'
     END IF
 
-    DO WHILE ( ANY(error > tolh) .AND. k <= 50 )  !Oleg:  I do not like fixing # of iterations
+#ifdef OLEG_CONV !OLEG: convergence test
+    DO WHILE ( ANY(error > tolh) .AND. k <= 500)  !Oleg:  I do not like fixing # of iterations
+#else
+    DO WHILE ( ANY(error > tolh) .AND. k <= 50)  !Oleg:  I do not like fixing # of iterations
+#endif
        IF (wlog) WRITE (6,'("----------------------- V-cycle Iteration ", i3, " (",i1,") -----------------------")') k, repeart_corrections 
        !-- Down V-cycle ----------------------------------------------------------------------------------------------------
        IF(diagnostics_elliptic) PRINT *,'Down V-cycle'
