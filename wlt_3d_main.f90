@@ -513,8 +513,8 @@ PROGRAM wavelet_transform
      PRINT *, 'CONVERGENCE TEST: doing double loop for eta and eps'
      EPS_LOOP: DO WHILE(eps >= eps_run) 
         eta = eps**2
-        !  eta = eta_max 
-        !  ETA_LOOP: DO WHILE (eta >= eta_min) 
+        eta = eta_max 
+        ETA_LOOP: DO WHILE (eta >= eta_min) 
         tol1 = MIN(1.0e-3_pr*eps, 1.0e-3_pr*SQRT(eta)) 
         tol2 = MIN(1.0e-3_pr*eps, 1.0e-3_pr*SQRT(eta)) 
         tol3 = MIN(1.0e-3_pr*eps, 1.0e-3_pr*SQRT(eta))
@@ -819,8 +819,8 @@ PROGRAM wavelet_transform
      !OLEG: convergence test  
      CALL user_stats(u, j_mn, -1) ! final user defined staistics output
      iwrite = iwrite + 1
-     !     eta = 0.01_pr*eta !tmp
-     !  END DO ETA_LOOP
+     eta = 0.01_pr*eta !tmp
+     END DO ETA_LOOP
      eps = 0.1_pr*eps !tmp
   END DO EPS_LOOP
   eps = 10.0_pr * eps

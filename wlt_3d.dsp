@@ -71,7 +71,7 @@ LINK32=link.exe
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE F90 /check:bounds /compile_only /debug:full /include:"Debug/" /nologo /traceback /warn:argument_checking /warn:nofileopt
-# ADD F90 /browser /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"USE_USER_CLI _OLEG_CONV  _MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nousage
+# ADD F90 /browser /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:"_USE_USER_CLI _OLEG_CONV  _MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nouncalled /warn:nousage
 # SUBTRACT F90 /assume:underscore /check:arg_temp_created /check:underflow /fpscomp:filesfromcmd /fpscomp:ldio_spacing /warn:declarations /warn:nouninitialized /warn:unused /winapp
 # ADD BASE CPP /nologo /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /GZ /c
 # ADD CPP /nologo /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /FR /YX /FD /GZ /c
@@ -102,6 +102,38 @@ DEP_F90_ADDIT=\
 	".\Debug\precision.mod"\
 	".\Debug\wlt_vars.mod"\
 	
+# End Source File
+# Begin Source File
+
+SOURCE=.\WorkCases\Oleg\HomogeneousTurbulence\case_isoturb_new.f90
+DEP_F90_CASE_=\
+	".\Debug\elliptic_mod.mod"\
+	".\Debug\elliptic_vars.mod"\
+	".\Debug\fft_module.mod"\
+	".\Debug\field.mod"\
+	".\Debug\input_file_reader.mod"\
+	".\Debug\io_3D_vars.mod"\
+	".\Debug\parallel.mod"\
+	".\Debug\pde.mod"\
+	".\Debug\precision.mod"\
+	".\Debug\SGS_incompressible.mod"\
+	".\Debug\share_consts.mod"\
+	".\Debug\share_kry.mod"\
+	".\Debug\sizes.mod"\
+	".\Debug\spectra_module.mod"\
+	".\Debug\util_mod.mod"\
+	".\Debug\util_vars.mod"\
+	".\Debug\vector_util_mod.mod"\
+	".\Debug\wavelet_filters_mod.mod"\
+	".\Debug\wlt_trns_mod.mod"\
+	".\Debug\wlt_trns_util_mod.mod"\
+	".\Debug\wlt_trns_vars.mod"\
+	".\Debug\wlt_vars.mod"\
+	
+# End Source File
+# Begin Source File
+
+SOURCE=.\WorkCases\Oleg\HomogeneousTurbulence\case_isoturb_new.PARAMS.f90
 # End Source File
 # Begin Source File
 
@@ -144,6 +176,7 @@ DEP_F90_DEFAU=\
 	".\Debug\debug_vars.mod"\
 	".\Debug\field.mod"\
 	".\Debug\io_3D.mod"\
+	".\Debug\io_3D_vars.mod"\
 	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\penalization.mod"\
@@ -306,14 +339,6 @@ SOURCE=.\elliptic_solve_3d_vars.f90
 DEP_F90_ELLIPT=\
 	".\Debug\precision.mod"\
 	
-# End Source File
-# Begin Source File
-
-SOURCE=.\WorkCases\Oleg\ExternalFlow\external_flow.f90
-# End Source File
-# Begin Source File
-
-SOURCE=.\WorkCases\Oleg\ExternalFlow\external_flow.PARAMS.f90
 # End Source File
 # Begin Source File
 
@@ -830,6 +855,7 @@ DEP_F90_WAVELET_F=\
 	
 NODEP_F90_WAVELET_F=\
 	".\Debug\db_tree.mod"\
+	".\Debug\db_tree_vars.mod"\
 	
 
 !IF  "$(CFG)" == "wlt_3d - Win32 Release"

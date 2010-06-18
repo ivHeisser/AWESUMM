@@ -534,7 +534,7 @@ CONTAINS
           !PAUSE  'in Linsolve after GMRES correction'
        END IF
 
-       !OLEG: I put this change to stabilize solutoin when f = 0 and initial guess is 0
+       !OLEG: I put this change to stabilize solutoin when f = 0 and  guess is 0
        DO ie = 1, ne_local  !L2-norm
           tmp1 = SUM(u_local(:,ie)**2*dA)
           CALL parallel_global_sum( REAL=tmp1 )
@@ -733,7 +733,11 @@ CONTAINS
        !PAUSE  'in Linsolve before V-cycle'
     END IF
 
+#ifdef OLEG_CONV !OLEG: convergence test
+    DO WHILE ( ANY(error > tolh) .AND. k <= 500)  !Oleg:  I do not like fixing # of iterations
+#else
     DO WHILE ( ANY(error > tolh) .AND. k <= 50)  !Oleg:  I do not like fixing # of iterations
+#endif
        IF (wlog) WRITE (6,'("----------------------- V-cycle Iteration ", i3, " (",i1,") -----------------------")') k, repeart_corrections 
        !-- Down V-cycle ----------------------------------------------------------------------------------------------------
        IF(diagnostics_elliptic) PRINT *,'Down V-cycle'
