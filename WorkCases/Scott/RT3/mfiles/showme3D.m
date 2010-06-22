@@ -59,7 +59,7 @@ c_wlt_3d( ...
  'test.' ... %file,
 , [0 20] ...% j_range,
 , 0.0 ...% eps,
-, [0]...% bounds,
+, [-3 3 0 1 0 100]...% bounds,
 , 'solution' ...% fig_type,
 , 'surf' ...% plot_type,
 , 'none' ...% obstacle,

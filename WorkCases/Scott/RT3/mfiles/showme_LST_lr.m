@@ -1,4 +1,4 @@
-[t1,dt1,w1,b1,s1,dw1,db1,ds1,a1] = showme_LST('LANL_MA11bgple' ,0.0,0.01,1,0.1,5000,10.6,750,1,0.0,0);%
+[t1,dt1,w1,b1,s1,dw1,db1,ds1,a1] = showme_LST('test_RT_P3_Ma10A10' ,0.0,0.01,1,0.1,5000,10.6,100,1,0.0,0);%
 %[t1,dt1,w1,b1,s1,dw1,db1,ds1,a1] = showme_LST('Sc2' ,0.0,0.01,1,0.1,5000,1.6,1500,1,0.0,0);%
 %[t1,dt1,w1,b1,s1,dw1,db1,ds1,a1] = showme_LST('jtd4A2' ,0.0,0.01,1,0.1,5000,10.6,100,1,0.0,0);%
 dothree=1;
@@ -24,7 +24,7 @@ dtn=1.5;
 At=0.1;
 Re=5000;
 Fr=1.0;%sqrt(5.0);
-Sc=100.0;
+Sc=1.0;
 dthick=0.175;
 %dthick=0.035;
 %dthick=0.03;
@@ -44,7 +44,7 @@ end
 %n=sqrt(2*pi*At/psi);
 n=sqrt(2*pi*At/psi/Fr^2 + (2*pi)^4/Re^2) - 1/Re*(1+1/Sc)*(2*pi)^2;
 nr=n;
-n=n*0.55;
+%n=n*0.55;
 %n=n*0.75
 %n=sqrt(2*pi*At)
 %n=n/sqrt(2*pi)

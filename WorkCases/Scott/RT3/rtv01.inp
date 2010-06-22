@@ -15,21 +15,21 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'test_BC_002.'
+file_gen = 'test_RT_P3_M10A80_2.'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
 #  D o m a i n      I n f o r m a t i o n
 #
 dimension = 2		#  dim (2,3), # of dimensions
-coord_min = -5.0, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
-coord_max =  5.0, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
+coord_min = -3.0, 0.0, 0.0	#  XMIN, YMIN, ZMIN, etc
+coord_max =  3.0, 1.0, 1.0	#  XMAX, YMAX, ZMAX, etc
 
 j_mn_init = 2              	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 3          	#  starts adapting IC by having all the points on this level of resolution
 #j_IC = 20               #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 2         	#  J_MN
-J_MX = 6            	#  J_MX
+J_MX = 5            	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT = 4         #  J_TREE_ROOT:  root level for trees for parallel
 
@@ -38,7 +38,7 @@ BNDzone = F	  	#  BNDzone
 #coord_zone_min = -5e+05,-5e+05,-5e+05		# XMINzone, etc
 #coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
 
-M_vector = 320,32,32 #80,8,8	#  Mx, etc
+M_vector = 48,8,8	#  Mx, etc
 periodic = 0,1,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
@@ -68,14 +68,14 @@ ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level
 ###############################################################################################################################################################
 #  T i m e    I n t e g r a t i o n     I n f o r m a t i o n
 #
-time_integration_method = 2  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
+time_integration_method = 1  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 0.0000e+00   	#  tbeg  
-t_end = 1.00000e+01 	#  tend  
+t_end = 1.00000e+02 	#  tend  
 dt = 1.0000000e-03      #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-03	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e-02	#  dtwrite 1.0000000e-02 
 t_adapt = 1.000000e+10  #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 5.0000000e-01 	#  cflmax
@@ -89,9 +89,9 @@ IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-r
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 0879      # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 0500      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = 'results/test.0006.res'
+IC_filename = 'results/test_RT_P3_Ma10A10.0920.res'
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
 #IC_from_file        = F         # Do a new run with IC from a restart file
 #IC_adapt_grid       = F         # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
@@ -189,8 +189,8 @@ Re  = 5.0000000e+03          #  Re: Reynolds Number
 Pra = 1.0000000e+00          #  Pra: Prandtl Number
 Sc  = 1.0000000e+00          #  Sc: Schmidt Number
 Fr  = 1.0000000e+00          #  Fr: Froude Number
-Ma  = 0.2000000e-00          #  Ma: Mach Number
-At  = 1.0000000e-01          #  At: Atwood Number
+Ma  = 1.0000000e-00          #  Ma: Mach Number
+At  = 8.0000000e-01          #  At: Atwood Number
 
 gamm = 1.400e+00, 1.400e+00  #  gamm: specific heat ratio for each pure fluid
 adaptAt = T                  # adaptAt: T to modify At to get effective At = input At due to peakchange
@@ -204,12 +204,12 @@ adaptbuffRe = F            # adaptbuffRe: T to adapt on buffer layer - sets obst
 maskscl     = 1.0          # maskscl: scale for mask, set < 0 for default
 buffRewait  = F            # buffRewait: T to wait until acoustic waves reach boundaries to do buffRe
 waitrat = 1.00000e-01      # waitrat: fraction to wait beyond acoustic speed travel time
-polybuff = F         # polybuff: T to use polynomials for buff zone BCs,  F to use tanh
+polybuffRe = F       # polybuffRe: T to use polynomials for buffRe,  F to use tanh
 buffBeta    = 1.0    # bufBeta: polynomial exponent for buff/convect BC
 buffOff     = 0.5    # buffOff: x-offset used in tanh for buff BC
 buffFac     = 10.0   # buffFac: multiplication factor in tanh for buff BC
-buffd   = -0.50, -0.30,  0.30,  0.30,  0.30     # buffd(1:5):  buffRe distances
-buffdf  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffdf(1:5): buffRe distance fractions
+buffRed  = -0.50, -0.30,  0.30,  0.30,  0.30     # buffRed(1:5): buffRe distances
+buffRef  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffRef(1:5): buffRe distance fractions
 ###########################################
 
 ########## BOUNDARY CONDITIONS ##########
@@ -218,26 +218,34 @@ BCver = 5      # BCver: 0=Dirichlet, 1=Simple, 2=0thOrder, 3=1stOrder, 4=1stOrde
                #        11=Dirichlet w/o density
 evolBC = T     # evolBC: T to use evolutionary BCs, F to use algebraic BCs
    ##IF TRUE: Evolutionary BCS##
-   LODIit = 2     # LODIit: 1 for LODI, 2 for LODIslip, 3 for LODIavg, 4 for LODIsimp
+   LODIit = 1     # LODIit: 1 for LODI, 2 for LODIslip, 3 for LODIavg, 4 for LODIsimp
    LODIset = F    # LODIset: T to set characteristics u+/-c only, F to check all characteristics
    dozeroFlux = T # dozeroFlux: T to set dtau_i1/dx_1 (i.ne.1)=dq_1/dx_1=dY/dx_1=0 for evolBC
+   globFlux = 1   # globFlux: 1 to do global fluxes, 0 to do local fluxes on boundaries only
+   dervFlux = 0   # dervFlux: 1 to do derivative fluxes, 0 to set fluxes to 0 on boundary only
    pertchar = T   # pertchar: t to do characteristics on perturbed p and rho
    usedP0 = T     # usedP0: T to use dP0 for X2 perthcar, F to use -rhoYg
-   PLpinf = 1     # PLpinf: Poinsot Lele P_inf Brinkman term with LODI, 1:2 for P, 3:4 for T, 5:6 for u, (odd const coef, even var coef) 0 for nothing
+   PLpinf = 3     # PLpinf: Poinsot Lele P_inf Brinkman term with LODI, 1:2 for P, 3:4 for T, 5:6 for u, (odd const coef, even var coef) 0 for nothing
       ##IF TRUE(.ne. 0): Pressure Difference Forcing Term## 
       pBsig = 2.500e-01  # pBsig: sigma used in coefficient for pressure Brinkman term, 0 is no reflection
-   cnvtBC = F     # cnvtBC: T to use convection zone BCs (Freund), F to use algebraic BCs
-      ##IF TRUE: Convection BC Zone##
-      pertcnvt = T     # pertcnvt: T to do convection zone with perturbed p and rho
-      polyconv = F     # polyconv: T to use polynomials for conv zone BCs,  F to use tanh
-      buffU0  = 10.0   # buffU0: scale for convect BC
-   buffBC = F     # buffBC: T to use buff zone damping BCs (Brinkman), F to use algebraic BCs
-      ##IF TRUE: Buffer BC Zone##
-      usewall = F      # usewall: T to use wall values for buff BC, F to use edge of buffer zone
-      modwallvals = T  # modwallvals: T to modify wall values inside buffer
-      lvlbuff = T      # lvlbuff: T to use local values in buff BC, F to use boundary points
-      pBrink = T       # pBrink: T to do Brinkman buffer only on pressure
-      buffSig = 10.0   # buffSig: scale for buff BC
+cnvtBC = F     # cnvtBC: T to use convection zone BCs (Freund), F to use algebraic BCs
+   ##IF TRUE: Convection BC Zone##
+   pertcnvt = T     # pertcnvt: T to do convection zone with perturbed p and rho
+   polyconv = F     # polyconv: T to use polynomials for conv zone BCs,  F to use tanh
+   buffU0  = 10.0   # buffU0: scale for convect BC above c0
+   buffcvd  = -0.50, -0.30,  0.30,  0.30,  0.30     # buffcvd(1:5): convect zone distances
+   buffcvf  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffcvf(1:5): convect zone distance fractions
+buffBC = F     # buffBC: T to use buff zone damping BCs (Brinkman), F to use algebraic BCs
+   ##IF TRUE: Buffer BC Zone##
+   usewall = F           # usewall: T to use wall values for buff BC, F to use edge of buffer zone
+   modwallvals = T       # modwallvals: T to modify wall values inside buffer
+   lvlbuff = T           # lvlbuff: T to use local values in buff BC, F to use boundary points
+   pBrink = T            # pBrink: T to do Brinkman buffer only on pressure
+   polybuff = F          # polybuff: T to use polynomials for buff zone BCs,  F to use tanh
+   buffSig = 2.500e-01   # buffSig: scale for buff BC
+   buffbfd  = -0.50, -0.30,  0.30,  0.30,  0.30     # buffbfd(1:5): buffer zone distances
+   buffbff  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffbff(1:5): bufferzone distance fractions
+   doassym = T           # doassym: T to modify assym parameters in user_code
 #########################################
 
 ########## COORDZONE ##########
@@ -251,6 +259,9 @@ ICver = 4         # ICver: version for IC -> 1:flat no pert
                   #                       -> 2:int no pert
                   #                       -> 3:flat vel pert
                   #                       -> 4:int p pert
+ICbasetype = 1    # ICbasetype: 1-rho is analytical, 2-P is analytical, 3-P from dpdx
+TICconst = T      # TICconst: T to ensure T=const in base state, F to satisfy other conditions
+addmixu = T       # addmixu: T to add velocity due to pre-IC mixing
 ks = 1.00000e-00, 1.00000e-00  # ks: y&z-direction perturbation wavenumber
 Amp_in = 1.00000e-02           # Amp_in: initial amplitude for sine wave
 AmpisInt = T      # AmpisInt: T Amp_in= Interface Amp, F Amp_in= Vel Amp
@@ -258,29 +269,26 @@ AmpisInt = T      # AmpisInt: T Amp_in= Interface Amp, F Amp_in= Vel Amp
 newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, for LST growth rate n
 
    ##Setting Deltas##
-   icerfdelta = 2.0000e-02       # icerfdelta: delta to be used in IC inside DERF
+   icerfdelta = 5.0000e-02        # icerfdelta: delta to be used in IC inside DERF
    ictanhdelta = 0.25000e-02      # ictanhdelta: delta to be used in IC inside TANH
    compdelta = F                  # compdelta: T to calculate delta to get ptsacross, F to use input delta
-   ptsacross = 16                 # ptsacross: number of points across interface
-   j_ptsacross = 2              # j_ptsacross: level used for computing delta
-   threshforpts = 1.00000e-02     # threshforpts: treshold to tell whether a point counts
-   limitj_pts = 0                 # limitj_pts: 0 to use input, 1 to use MIN(inp,j_mx-1), 2 to use MIN(inp,j_mx), 3 to use MIN(inp,j_lev_init), 4 to use MIN(inp,j_lev)
-   dellen = 1.0000000e-06         # dellen: delta length for IC mixing layer height
-   usedellen = F                  # usedellen: T to use dellen for ptsacross, F to use ptsacross
-   useminpts = F                  # useminpts: T to use minpts
-   minpts = 8                     # minpts: minimum number of points across interface at j_lev
+      ##if true (compute deltas) 
+      ptsacross = 16                 # ptsacross: number of points across interface
+      j_ptsacross = 2                # j_ptsacross: level used for computing delta
+      threshforpts = 1.00000e-02     # threshforpts: treshold to tell whether a point counts
+      limitj_pts = 0                 # limitj_pts: 0 to use input, 1 to use MIN(inp,j_mx-1), 2 to use MIN(inp,j_mx), 3 to use MIN(inp,j_lev_init), 4 to use MIN(inp,j_lev)
+      dellen = 1.0000000e-06         # dellen: delta length for IC mixing layer height
+      usedellen = F                  # usedellen: T to use dellen for ptsacross, F to use ptsacross
+      useminpts = F                  # useminpts: T to use minpts
+      minpts = 8                     # minpts: minimum number of points across interface at j_lev
    
    ##Hydrostatic Pressure Background##
    hydropic = T      # hydropic: T to use elliptic solver -my_hydropress- to solve dp/dz=-rho*g IC
-   hydroln = F       # hydroln: T solve for ln[p] in elliptic solver -my_hydropress-
-   shiftp = T        # shiftp: T to shift p
-   useLins = T       # useLins: T do use Linsolve, F to use gmres
-   Linsdu = 3        # Linsdu: 1 to do hyperbolic hyrdropresses, 2 FB/BB, 0 central, 3 FB in bot/BB in top
+   hydrosolver = 1   # hydrosolver: 1-Linsolve, 2-gmres, 3-BiCGSTAB, 4-Jacoby
    cuttop = T        # cuttop: to cut solution for hydropic-FB/BB for heavy fluid
    cutbot = T        # cutbot: to cut solution for hydropic-FB/BB for light fluid
    cuttopat = -1.0e-00 # cuttopat: location to cut solution for hydropic-FB/BB for heavy fluid
    cutbotat =  1.0e-00 # cutbotat: location to cut solution for hydropic-FB/BB for light fluid
-   hydropfullit = F  # hydropfullit: T to solve for P0 using full smoothed Y solution
       ##solver settings##
       methpdic = 2                     # methpdic: meth for taking IC pressure derivative, 0=central,1=back,2=forward 
       methpd = 0                       # methpd: meth for taking pressure derivative in time, 0=central,1=back,2=forward
@@ -301,6 +309,7 @@ newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, 
 
    ##Smoothing Perturbation - First to be True##
    pertuseX = T          # pertpuseX: T to use X distribution to smooth perturbation for IC
+      pertuseP0 = 3      # pertuseP0: 0 to use X, 1 to use P, 2 to use rho, 3 to use P analytical, 4 to use rho analytical
    pertuseY = F          # pertpuseY: T to use Y distribution to smooth perturbation for IC
    pertstepic = F        # pertstepic: T to use step interface for IC perturbation, F to smooth
    pertdoicdiff = F      # pertdoicdiff: T to diffuse IC perturbation, F to use ERF or TANH
@@ -311,9 +320,14 @@ newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, 
 ########################################
 
 ########## EXTRA VARIABLES ##########
-    domean = F      # domean: T do scales based on perturbation from hydrostatic, creates extra variables for interpolation
+    adapttmponly = T  # adapttmponly: T to adapt on temperature instead of density and pressure
+       tempscl = -1.0  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
+    adaptvelonly = T  # adaptvelonly: T to adapt on velocity instead of momentum
+    adaptspconly = T  # adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)
+       specscl = 1.0  # specscl: scale for species, set < 0 for default
+
     savebuoys = F   # savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)
-    hydroerr = F    # hydroerr: saves error in background hydrostatic dPdx + rho*g
+    savepardom = F  # savepardom: T to save parallel domain as additional var
 
     #!4extra - these 8 input definitions
     adaptMagVort = F  # adaptMagVort: Adapt on the magnitude of vorticity

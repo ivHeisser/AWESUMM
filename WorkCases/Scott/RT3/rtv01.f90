@@ -31,36 +31,36 @@ MODULE user_case
   REAL (pr), DIMENSION (2) :: rhoYg, drho0, dP0, c0, P0
   REAL (pr), ALLOCATABLE, DIMENSION (:) ::  mu_in, kk_in, cp_in, MW_in, gamm  
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: bD_in, gr_in
-  REAL (pr), ALLOCATABLE, DIMENSION (:) :: globalY
+  REAL (pr), ALLOCATABLE, DIMENSION (:) :: globalY, globalrho
   REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: bndvals
-  REAL (pr), DIMENSION (5) :: buffd, buffdf
+  REAL (pr), DIMENSION (5) :: buffRed, buffRef, buffcvd, buffcvf, buffbfd, buffbff
   INTEGER :: n_var_pressure  ! start of pressure in u array
   REAL (pr) :: Re, Rebnd, Pra, Sc, Fr, Ma, At, icerfdelta, ictanhdelta, threshforpts, dellen
   INTEGER :: Nspec, methpdic, methpd, mykry, mylen, curspec
-  INTEGER :: nden, neng, nprs, ndpx, nboy, nher, nmsk, ndom, BCver, ICver, ptsacross, j_ptsacross, delpts
-  INTEGER :: limitj_pts, minpts, Linsdu
+  INTEGER :: nden, neng, nprs, ndpx, nboy, nmsk, ndom, nton, BCver, ICver, ptsacross, j_ptsacross, delpts
+  INTEGER :: limitj_pts, minpts
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: ks
-  INTEGER, ALLOCATABLE :: nvel(:), nspc(:), nmen(:) 
+  INTEGER, ALLOCATABLE :: nvel(:), nspc(:), nvon(:), nson(:) 
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
   INTEGER, PARAMETER :: myndt=7  ! number of data values to write every time step
-  LOGICAL, PARAMETER :: savepardom=.TRUE.  
-  LOGICAL :: GRAV, doicdiff, pertdoicdiff, diffalldir, pertdiffalldir, stepic, pertstepic, pertuseX, pertuseY, useLins, shiftp
-  LOGICAL :: adaptAt, AmpisInt, perturbIC, useerf, pertuseerf, hydropic, hydroln, compdelta
+  LOGICAL :: GRAV, doicdiff, pertdoicdiff, diffalldir, pertdiffalldir, stepic, pertstepic, pertuseX, pertuseY, shiftp
+  LOGICAL :: adaptAt, AmpisInt, perturbIC, useerf, pertuseerf, hydropic, hydroln, compdelta, TICconst
   LOGICAL :: usedellen, useminpts, evolBC, buffBC, cnvtBC
-  LOGICAL :: polybuff, pertchar, usedP0, polyconv, usewall, lvlbuff, modwallvals, pertcnvt, dozeroFlux, pBrink
-  INTEGER :: globFlux, dervFlux, PLpinf
+  LOGICAL :: polybuffRe, polybuff, pertchar, usedP0, polyconv, usewall, lvlbuff, modwallvals, pertcnvt, dozeroFlux, pBrink
+  INTEGER :: globFlux, dervFlux, PLpinf, pertuseP0, ICbasetype
   REAL (pr) :: buffBeta, buffU0, buffSig, buffDomFrac, buffOff, buffFac, pBcoef, pBsig
-  LOGICAL :: hydroerr, savebuoys, Ypert, ppert, upert, rhopert
+  LOGICAL :: savebuoys, Ypert, ppert, upert, rhopert
   LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS  !4extra - this whole line
-  LOGICAL :: same_filename, erase_old, domean
+  LOGICAL :: same_filename, erase_old
   CHARACTER (LEN=64)  ::  stat_filebase
   INTEGER :: nmvt, ncvt(3), nmvl, nnms  !4extra - this whole line
   REAL (pr) :: layerthresh, Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
-  LOGICAL :: modczn, cuttop, cutbot, splitFBpress, stepsplit, hydrofull, hydropfullit
-  REAL (pr) :: cuttopat, cutbotat, waitrat, maskscl
-  INTEGER :: LODIit, locnvar
+  LOGICAL :: modczn, cuttop, cutbot, splitFBpress, stepsplit, hydrofull, savepardom
+  REAL (pr) :: cuttopat, cutbotat, waitrat, maskscl, tempscl, specscl
+  INTEGER :: LODIit, locnvar, hydrosolver, hydrotype
   LOGICAL :: dobuffRe, buffRe, adaptbuffRe, buffRewait, LODIset
+  LOGICAL :: adaptvelonly, adaptspconly, adapttmponly, addmixu, doassym
 
 CONTAINS
 
@@ -85,11 +85,13 @@ CONTAINS
     n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
 
     n_var_additional = 1
+    IF (adapttmponly) n_var_additional = n_var_additional + 1 ! +1  temperature
+    IF (adaptvelonly) n_var_additional = n_var_additional + dim ! +d  velocities
+    IF (adaptspconly) n_var_additional = n_var_additional + Nspec - 1 ! +N_s-1  mass fractions
     IF (adaptbuffRe) n_var_additional = n_var_additional + 1 ! +1  mask function
 
-    IF (domean) n_var_additional = n_var_additional + n_integrated + 1
     IF (savebuoys) n_var_additional = n_var_additional + 2
-    IF (hydroerr) n_var_additional = n_var_additional + 1
+    IF (savepardom) n_var_additional = n_var_additional + 1
 
     !4extra - need all these definitions
     IF( adaptMagVort .or. saveMagVort ) THEN
@@ -115,8 +117,6 @@ CONTAINS
        nnms = n_var_time_levels + n_var_additional
     END IF
 
-    IF (savepardom) n_var_additional = n_var_additional + 1
-
     n_var = n_var_time_levels + n_var_additional !--Total number of variables
 
     n_var_exact = 0
@@ -126,9 +126,10 @@ CONTAINS
 !***********Variable orders, ensure 1:dim+1+Nspec are density, velocity(dim), energy, species(Nspec-1)**************
     IF (ALLOCATED(nvel)) DEALLOCATE(nvel)
     IF (ALLOCATED(nspc)) DEALLOCATE(nspc)
-    IF (ALLOCATED(nmen)) DEALLOCATE(nmen)
+    IF (ALLOCATED(nvon)) DEALLOCATE(nvon)
+    IF (ALLOCATED(nson)) DEALLOCATE(nson)
 
-    ALLOCATE(nvel(dim),nspc(Nspec-1),nmen(dim+2+Nspec))
+    ALLOCATE(nvel(dim),nspc(Nspec-1),nvon(dim),nson(Nspec-1))
 
     nden = 1
     DO i=1,dim 
@@ -140,34 +141,41 @@ CONTAINS
     END DO
     nprs = dim+2+Nspec
 
-    nmen(:) = nprs
-    IF (domean) THEN
-       DO i = 1,nprs
-          nmen(i) = i + nprs
+    IF (adapttmponly) THEN
+       nton = nprs + 1
+    ELSE
+       nton = nprs
+    END IF
+    IF (adaptvelonly) THEN
+       DO i=1,dim
+          nvon(i) = nton + i
        END DO
-    END IF
-
-    IF (savebuoys) THEN
-       ndpx = nmen(nprs) + 1
-       nboy = nmen(nprs) + 2
     ELSE
-       ndpx = nmen(nprs)
-       nboy = nmen(nprs)
+       nvon(:) = nton
     END IF
-
-    IF (hydroerr) THEN
-       nher = nboy + 1
+    IF (adaptspconly) THEN
+       DO i=1,Nspec-1
+          nson(i) = nvon(dim) + i
+       END DO
     ELSE
-       nher = nboy
+       nson(:) = nvon(dim)
     END IF
 
     IF (adaptbuffRe) THEN
-       nmsk = nher + 1 
+       nmsk = nson(Nspec-1) + 1 
     ELSE
-       nmsk = nher 
+       nmsk = nson(Nspec-1) 
     END IF
 
-    IF (savepardom) ndom = nmsk + 1
+    IF (savebuoys) THEN
+       ndpx = nmsk + 1
+       nboy = nmsk + 2
+    ELSE
+       ndpx = nmsk
+       nboy = nmsk
+    END IF
+
+    IF (savepardom) ndom = nboy + 1
 
 !    nden = dim+Nspec+1
 !    DO i=1,dim 
@@ -179,9 +187,6 @@ CONTAINS
 !    END DO
 !    nprs = dim+2+Nspec
 !******************************************************************************************************************
-    IF (ALLOCATED(bndvals)) DEALLOCATE(bndvals)
-    ALLOCATE(bndvals(dim+Nspec+3,2))
-
     !
     !--Allocate logical arrays 
     !  Must be done after setting number of different types of variables
@@ -204,26 +209,26 @@ CONTAINS
        WRITE (u_variable_names(nspc(l)), u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
     END DO
     WRITE (u_variable_names(nprs), u_variable_names_fmt) 'Pressure  '
-    
-    IF (domean) THEN
-       WRITE (u_variable_names(nmen(nden)), u_variable_names_fmt) 'Mean_Density  '
-       WRITE (u_variable_names(nmen(nvel(1))), u_variable_names_fmt) 'Mean_X-Mom  '
-       WRITE (u_variable_names(nmen(nvel(2))), u_variable_names_fmt) 'Mean_Y-Mom  '
-       IF (dim.eq.3) WRITE (u_variable_names(nmen(nvel(3))), u_variable_names_fmt) 'Mean_Z-Mom  '
-       WRITE (u_variable_names(nmen(neng)), u_variable_names_fmt) 'Mean_E  '
+
+    IF (adapttmponly) WRITE (u_variable_names(nton), u_variable_names_fmt) 'Temperature  '
+    IF (adaptvelonly) THEN
+       WRITE (u_variable_names(nvon(1)), u_variable_names_fmt) 'X-Velocity  '
+       WRITE (u_variable_names(nvon(2)), u_variable_names_fmt) 'Y-Velocity  '
+       IF (dim.eq.3) WRITE (u_variable_names(nvon(3)), u_variable_names_fmt) 'Z-Velocity  '
+    END IF
+    IF (adaptspconly) THEN
        DO l=1,Nspec-1      
           WRITE (specnum,'(I8)') l          
-          WRITE (u_variable_names(nmen(nspc(l))), u_variable_names_fmt) TRIM('Mean_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
+          WRITE (u_variable_names(nson(l)), u_variable_names_fmt) TRIM('Mass_Frac_'//ADJUSTL(TRIM(specnum)))//'  '
        END DO
-       WRITE (u_variable_names(nmen(nprs)), u_variable_names_fmt) 'Mean_Press  '
     END IF
 
+    IF(adaptbuffRe) WRITE (u_variable_names(nmsk), u_variable_names_fmt) 'ReMask  ' 
     IF (savebuoys) THEN
        WRITE (u_variable_names(ndpx), u_variable_names_fmt) 'dPdx  '
        WRITE (u_variable_names(nboy), u_variable_names_fmt) 'Buoy  '
     END IF
-    
-    IF (hydroerr)  WRITE (u_variable_names(nher), u_variable_names_fmt) 'HydErr  '
+    IF (savepardom)  WRITE (u_variable_names(ndom), u_variable_names_fmt) 'MyDomain  '
     
     !4extra - need all these definitions
     IF( adaptMagVort .or. saveMagVort ) WRITE (u_variable_names(nmvt), u_variable_names_fmt) 'MagVort  '
@@ -237,9 +242,6 @@ CONTAINS
     IF( adaptMagVel  .OR. saveMagVel  )  WRITE (u_variable_names(nmvl), u_variable_names_fmt) 'MagVel  '
     IF( adaptNormS   .OR. saveNormS   )  WRITE (u_variable_names(nnms), u_variable_names_fmt) 'NormS  '
 
-    IF(adaptbuffRe) WRITE (u_variable_names(nmsk), u_variable_names_fmt) 'ReMask  '
-    IF (savepardom)  WRITE (u_variable_names(ndom), u_variable_names_fmt) 'MyDomain  '
-
     !
     ! setup logical variable mapping arrays
     ! This defined which variables are used for adaptation, Which need to be interpololated to the new grid at 
@@ -252,85 +254,70 @@ CONTAINS
     n_var_adapt(1:n_integrated+1,0)     = .TRUE. !--Initially adapted variables at first time level
     n_var_adapt(1:n_integrated+1,1)     = .TRUE. !--After first time step adapt on 
 
-    n_var_adapt(neng,0)                = .FALSE. !no adaptation on energy
-    n_var_adapt(neng,1)                = .FALSE. !no adaptation on energy
+    n_var_adapt(neng,:)                 = .FALSE. !no adaptation on energy
 
-    IF(adaptbuffRe) n_var_adapt(nmsk,0)  =.TRUE.
-    IF(adaptbuffRe) n_var_adapt(nmsk,1)  =.TRUE.
+    IF (adapttmponly) n_var_adapt(nden,:)                  = .FALSE.
+    IF (adapttmponly) n_var_adapt(nprs,:)                  = .FALSE.
+    IF (adapttmponly) n_var_adapt(nton,:)                  = .TRUE.
+    IF (adaptvelonly) n_var_adapt(nvel(1):nvel(dim),:)     = .FALSE.
+    IF (adaptvelonly) n_var_adapt(nvon(1):nvon(dim),:)     = .TRUE.
+    IF (adaptspconly) n_var_adapt(nspc(1):nspc(Nspec-1),:) = .FALSE.
+    IF (adaptspconly) n_var_adapt(nson(1):nson(Nspec-1),:) = .TRUE.
 
-    !n_var_adapt(nvel(1):nvel(dim),0)                = .FALSE. !no adaptation on velocity
-    !n_var_adapt(nvel(1):nvel(dim),1)                = .FALSE. !no adaptation on velocity
-
-    n_var_adapt(nden,0)                = .FALSE. !no adaptation on density
-    n_var_adapt(nden,1)                = .FALSE. !no adaptation on density
-
-    !n_var_adapt(nspc(1):nspc(Nspec-1),0)                = .FALSE. !no adaptation on scalar
-    !n_var_adapt(nspc(1):nspc(Nspec-1),1)                = .FALSE. !no adaptation on scalar
-
-    n_var_adapt(nprs,0)                = .FALSE. !no adaptation on pressure
-    n_var_adapt(nprs,1)                = .FALSE. !no adaptation on pressure
-
-    IF (domean) n_var_adapt(nmen(1):nmen(nprs),:) = n_var_adapt(1:nprs,:)
-
-    !IF (savebuoys) n_var_adapt(ndpx,:) = .TRUE.
-    !IF (savebuoys) n_var_adapt(nboy,:) = .TRUE.
+    IF (adaptbuffRe) n_var_adapt(nmsk,:)  = .TRUE.
+    IF (savebuoys) n_var_adapt(ndpx,:)    = .TRUE.
+    IF (savebuoys) n_var_adapt(nboy,:)    = .TRUE.
 
     !4extra - adapt
-    IF( adaptMagVort ) n_var_adapt(nmvt,1)     = .TRUE.
-    IF( adaptComVort ) n_var_adapt(ncvt(:),1)  = .TRUE.
-    IF( adaptMagVel  ) n_var_adapt(nmvl,1)     = .TRUE.
-    IF( adaptNormS   ) n_var_adapt(nnms,1)     = .TRUE.
+    IF( adaptMagVort ) n_var_adapt(nmvt,:)             = .TRUE.
+    IF( adaptComVort ) n_var_adapt(ncvt(1):ncvt(3),:)  = .TRUE.
+    IF( adaptMagVel  ) n_var_adapt(nmvl,:)             = .TRUE.
+    IF( adaptNormS   ) n_var_adapt(nnms,:)             = .TRUE.
 
 
     !--integrated variables at first time level
-
     !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
-    n_var_interpolate        = .FALSE. !intialize
-    n_var_interpolate(1:n_var_pressure,0) = .TRUE.  
-
     !Variables that need to be interpoleted to new adapted grid at each time step
-    n_var_interpolate(1:n_var_pressure,1) = .TRUE. 
+    n_var_interpolate        = .FALSE. !intialize
+    n_var_interpolate(1:n_var_pressure,:) = .TRUE.  
 
-    IF (domean) n_var_interpolate(nmen(:),:) = .TRUE.
+    IF (adapttmponly) n_var_interpolate(nton,:)                  = .TRUE.
+    IF (adaptvelonly) n_var_interpolate(nvon(1):nvon(dim),:)     = .TRUE.
+    IF (adaptspconly) n_var_interpolate(nson(1):nson(Nspec-1),:) = .TRUE.
 
-    IF (savebuoys) n_var_interpolate(ndpx,:) = .TRUE.
-    IF (savebuoys) n_var_interpolate(nboy,:) = .TRUE.
-
-    IF (hydroerr) n_var_interpolate(nher,:) = .TRUE.
+    IF (adaptbuffRe) n_var_interpolate(nmsk,:)  = .TRUE.
+    IF (savebuoys) n_var_interpolate(ndpx,:)    = .TRUE.
+    IF (savebuoys) n_var_interpolate(nboy,:)    = .TRUE.
 
     !4extra - need these
-    IF( saveMagVort ) n_var_interpolate(nmvt,:)     = .TRUE.
-    IF( saveComVort ) n_var_interpolate(ncvt(:),:)  = .TRUE.
-    IF( saveMagVel  ) n_var_interpolate(nmvl,:)     = .TRUE.
-    IF( saveNormS   ) n_var_interpolate(nnms,:)     = .TRUE.
+    IF( saveMagVort ) n_var_interpolate(nmvt,:)             = .TRUE.
+    IF( saveComVort ) n_var_interpolate(ncvt(1):ncvt(3),:)  = .TRUE.
+    IF( saveMagVel  ) n_var_interpolate(nmvl,:)             = .TRUE.
+    IF( saveNormS   ) n_var_interpolate(nnms,:)             = .TRUE.
 
     !
     ! setup which components we have an exact solution for
     !
     n_var_exact_soln = .FALSE. !intialize
-   ! n_var_exact_soln(1:dim+2,0:1) = .TRUE.
 
     !
     ! setup which variables we will save the solution
     !
     n_var_save = .FALSE. !intialize 
     n_var_save(1:n_var_pressure) = .TRUE. ! save all for restarting code
-
-    !IF (domean) n_var_save(nmen(1):nmen(nprs)) = .TRUE.
-
-    IF (savebuoys) n_var_save(ndpx) = .TRUE.
-    IF (savebuoys) n_var_save(nboy) = .TRUE.
-
-    IF (hydroerr) n_var_save(nher) = .TRUE.
+    IF (adapttmponly) n_var_save(nton) = .TRUE.
+    IF (adaptbuffRe) n_var_save(nmsk)  = .TRUE.
+    IF (savebuoys) n_var_save(ndpx)    = .TRUE.
+    IF (savebuoys) n_var_save(nboy)    = .TRUE.
+    IF (savepardom)  n_var_save(ndom)  = .TRUE.
 
     !4extra - need these
     IF( saveMagVort ) n_var_save(nmvt)     = .TRUE.
-    IF( saveComVort ) n_var_save(ncvt(:))  = .TRUE.
+    IF( saveComVort ) n_var_save(ncvt(1):ncvt(3))  = .TRUE.
     IF( saveMagVel  ) n_var_save(nmvl)     = .TRUE.
     IF( saveNormS   ) n_var_save(nnms)     = .TRUE.
+    n_var_req_restart = n_var_save
 
-    IF(adaptbuffRe) n_var_save(nmsk)  =.TRUE.
-    IF(savepardom)  n_var_save(ndom) = .TRUE.
     !
     !--Time level counters for NS integration
     !   Used for integration meth2
@@ -351,8 +338,6 @@ CONTAINS
     !
     ALLOCATE ( scaleCoeff(1:n_var) )
     scaleCoeff = 1.0_pr
-!!$    scaleCoeff(5) = 0.1_pr
-
 
     IF (par_rank.EQ.0) THEN
        PRINT *, 'n_integrated = ',n_integrated 
@@ -403,11 +388,11 @@ CONTAINS
    ! 
    ! User defined variables
    !
-    REAL (pr) :: pudu(nlocal,3,Nspec)
-    REAL (pr) :: mycp, myR, mygamm, zdiff, mygr, tempuse, pshift, minzdiff
+    REAL (pr) :: pudu(nlocal,4,Nspec)
+    REAL (pr) :: mybD, mycp, myR, mygamm, zdiff, mygr, tempuse, pshift, minzdiff
     REAL (pr) :: ntem, iterdiff, initdiff, mydel, curtau, fofn, deln, delnold, delfofn
     REAL (pr) :: tempdel, Xtopg, Xbotg, Xdelta, layerwidth
-    REAL (pr) :: diffdt, difft, curt, actdellen
+    REAL (pr) :: diffdt, difft, curt, actdellen, Poffset
     REAL (pr), DIMENSION (Nspec) :: myF, myG, myA
     REAL (pr), DIMENSION (2,Nspec) :: lamda
     REAL (pr), DIMENSION (dim) :: delxyz
@@ -421,7 +406,11 @@ CONTAINS
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     INTEGER :: mynwlt_global
 
-          CALL get_all_local_h (h_arr)
+     CALL get_all_local_h (h_arr)
+     IF (ALLOCATED(globalY)) DEALLOCATE(globalY)
+     ALLOCATE(globalY(1:nlocal))
+     IF (ALLOCATED(globalrho)) DEALLOCATE(globalrho)
+     ALLOCATE(globalrho(1:nlocal))
 
      !___________________________USE THIS FOR LABELING___________________________
 
@@ -452,7 +441,6 @@ CONTAINS
   IF (IC_restart_mode > 0 ) THEN !in the case of restart
     !if restarts - DO NOTHING
   ELSE
-     hydrofull = .FALSE.
      IF (compdelta) THEN
         j_del = j_ptsacross
         IF (limitj_pts == 4) j_del=MIN(j_ptsacross,j_lev)
@@ -478,6 +466,7 @@ CONTAINS
         ictanhdelta=tempdel
      END IF
 
+    IF (iter == 1) THEN
      !___________________________Finding n___________________________
      nold=10.0_pr
      iterdiff=10.0_pr
@@ -569,13 +558,34 @@ CONTAINS
         myiter=myiter+1
      END DO
      IF (par_rank.EQ.0) PRINT *,'LEAVING  MY NEWTON METHOD FOR n... ','n=',nold
-
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Finding n^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    END IF
 
      DO bigi=1,Nspec
      !___________________________Setting up individual pressure___________________________
-        pudu(:,1,bigi) = Pint*DEXP(-pureg(bigi)*x(:,1)/pureR(bigi)/Tconst)
-        CALL hydroP(pudu(:,1,bigi),nlocal,bigi)
+        u(:,nprs)=Pint*EXP(-x(:,1)*pureg(bigi)/pureR(bigi)/Tconst)  !P
+        u(:,nden)=u(:,nprs)/pureR(bigi)/Tconst !rho
+        hydrofull = .FALSE.
+        shiftP = .FALSE.
+        IF (ICbasetype == 3) THEN
+           hydrotype = 1
+           CALL hydroP(u(:,nprs),nlocal,bigi)
+           u(:,nden)=u(:,nprs)/pureR(bigi)/Tconst !rho
+        END IF
+        IF (NOT(TICconst)) THEN
+           IF (ICbasetype == 1) THEN
+              globalrho(:) = u(:,nden)
+              hydrotype = 2
+              CALL hydroP(u(:,nprs),nlocal,bigi)
+           ELSE IF (ICbasetype == 2) THEN
+              CALL c_diff_fast(u(:,nprs), du(1,:,:), d2u(1,:,:), j_lev, nlocal,meth, 10, 1, 1, 1)  !dP/dx
+              u(:,nden) = -du(1,:,1)/pureg(bigi)
+           ELSE
+              u(:,nden)=Pint/pureR(bigi)/Tconst*EXP(-x(:,1)*pureg(bigi)/pureR(bigi)/Tconst)  !rho
+           END IF
+        END IF 
+        pudu(:,1,bigi) = u(:,nprs)
+        pudu(:,2,bigi) = u(:,nden)
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Setting up individual pressure^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
      !___________________________u and Du pert___________________________
@@ -588,8 +598,8 @@ CONTAINS
         IF (perturbIC) THEN
            DO j=1,Nspec
               lamda(:,j)=pureg(j)/2.0_pr/Tconst/pureR(j)    
-              tempuse = 1.0_pr + ntem**2/lammag**2/puregamma(j)/Tconst/pureR(j) + &
-                        (puregamma(j)-1.0_pr)/puregamma(j)/pureR(j)/Tconst*(pureg(j)/ntem)**2 + &
+              tempuse = 1.0_pr + nold**2/lammag**2/puregamma(j)/Tconst/pureR(j) + &
+                        (puregamma(j)-1.0_pr)/puregamma(j)/pureR(j)/Tconst*(pureg(j)/nold)**2 + &
                         (pureg(j)/2.0_pr/lammag/Tconst/pureR(j))**2
               lamda(1,j)=lamda(1,j)+lammag*DSQRT(tempuse) 
               lamda(2,j)=lamda(2,j)-lammag*DSQRT(tempuse) 
@@ -603,20 +613,20 @@ CONTAINS
            END IF
 
            IF (BCver<0) THEN
-              pudu(:,2,bigi) = DEXP(lamda(MOD(bigi,2)+1,bigi)*x(:,1)) !u^_1
-              pudu(:,3,bigi) = lamda(MOD(bigi,2)+1,bigi)*DEXP(lamda(MOD(bigi,2)+1,bigi)*x(:,1)) !u^_1
+              pudu(:,3,bigi) = DEXP(lamda(MOD(bigi,2)+1,bigi)*x(:,1)) !u^_1
+              pudu(:,4,bigi) = lamda(MOD(bigi,2)+1,bigi)*DEXP(lamda(MOD(bigi,2)+1,bigi)*x(:,1)) !u^_1
            ELSE
-              pudu(:,2,bigi) = (DEXP(lamda(1,bigi)*(x(:,1) - xyzlimits(MOD(bigi,2)+1,1))) - &
+              pudu(:,3,bigi) = (DEXP(lamda(1,bigi)*(x(:,1) - xyzlimits(MOD(bigi,2)+1,1))) - &
                                 DEXP(lamda(2,bigi)*(x(:,1) - xyzlimits(MOD(bigi,2)+1,1))))/myF(bigi)  !u^_1
-              pudu(:,3,bigi) = (lamda(1,bigi)*DEXP(lamda(1,bigi)*(x(:,1) - xyzlimits(MOD(bigi,2)+1,1))) - &
+              pudu(:,4,bigi) = (lamda(1,bigi)*DEXP(lamda(1,bigi)*(x(:,1) - xyzlimits(MOD(bigi,2)+1,1))) - &
                                 lamda(2,bigi)*DEXP(lamda(2,bigi)*(x(:,1) - xyzlimits(MOD(bigi,2)+1,1))))/myF(bigi)  !u^_1
            END IF
-           pudu(:,2:3,bigi) = pudu(:,2:3,bigi)*Amp*nold
+           pudu(:,3:4,bigi) = pudu(:,3:4,bigi)*Amp*nold
         END IF
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^u and Du pert^^^^^^^^^^^^^^^^^^^^^^^^^^^
      END DO
 
-     !___________________________Setting up flat X and Y___________________________
+     !___________________________Setting up X and Y___________________________
         IF (ppert) THEN
            IF (AmpisInt) THEN
               Amp=Amp_in
@@ -631,64 +641,53 @@ CONTAINS
         u(:,neng)=(u(:,neng)-peakchange)/(1.0_pr-2.0_pr*peakchange)  
                    !undo-ing the peakchange, to be used for discountinuous field solutions.
         u(:,nspc(1))=MW_in(1)*u(:,nspc(1))/(MW_in(1)*u(:,nspc(1))+MW_in(2)*(1.0_pr-u(:,nspc(1))))   !Y from X 
-        IF (hydropfullit) THEN
-           IF (ALLOCATED(globalY)) DEALLOCATE(globalY)
-           ALLOCATE(globalY(1:nlocal))
-           globalY(:) = u(:,nspc(1))
-        END IF
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Setting up X and Y^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
      !___________________________Getting full p and rho solutions___________________________
-        CALL smoothpert (pudu(:,1,1),pudu(:,1,2),u(:,nprs),u(:,neng),nlocal,methdiff,IDdiff)  !p       
-        IF (hydropfullit) THEN
-           hydrofull = .TRUE.
-           CALL hydroP(u(:,nprs),nlocal,bigi)
-           hydrofull = .FALSE.
-        END IF
-        u(:,nden) = (1.0_pr-SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2))/MW_in(Nspec)  !R
-        DO i=1,Nspec-1
-           u(:,nden) = u(:,nden) + u(:,nspc(i))/MW_in(i)
+        DO j=1,Nspec
+           u(:,nvel(j)) = pudu(:,2,j)
         END DO
-        u(:,nden) = u(:,nprs)/u(:,nden)/Tconst !rho
-
+        IF (ppert) THEN
+           DO j=1,Nspec
+              CALL c_diff_fast(pudu(:,2,j), du(1,:,:), d2u(1,:,:), j_lev, nlocal,meth, 10, 1, 1, 1)  !drho0/dx
+              DO i=1,nlocal
+                 u(i,nvel(j)) = u(i,nvel(j)) + ( -pudu(i,2,j)/nold*( lammag**2/(lammag**2 + nold**2/c0(j)**2)*(pudu(i,3,j)*pureg(j)/c0(j)**2 - pudu(i,4,j) ) + pudu(i,4,j)) - pudu(i,3,j)*du(1,i,1)/nold ) * &
+                                PRODUCT(DCOS(x(i,2:dim)*lams(1:dim-1)))
+              END DO
+           END DO
+        END IF
+        CALL smoothpert (u(:,nvel(1)),u(:,nvel(2)),u(:,nden),u(:,nspc(1)),nlocal,methdiff,IDdiff,2)         
+           
+        DO j=1,Nspec
+           u(:,nvel(j)) = pudu(:,1,j)
+        END DO
         IF (ppert) THEN
            DO j=1,Nspec
               DO i=1,nlocal
-                 u(i,nvel(j)) = -pudu(i,1,j)/pureR(j)/Tconst * &
-                                ( lammag**2/nold/(lammag**2 + nold**2/c0(j)**2)*(pudu(i,2,j)*pureg(j)/c0(j)**2 - pudu(i,3,j)) + &
-                                  pudu(i,3,j)/nold - pudu(i,2,j)/nold*pureg(j)/pureR(j)/Tconst ) * &
+                 u(i,nvel(j)) = u(i,nvel(j)) + nold/(lammag**2 + nold**2/c0(j)**2)*pudu(i,2,j) * (pudu(i,3,j)*pureg(j)/c0(j)**2 - pudu(i,4,j)) * &
                                 PRODUCT(DCOS(x(i,2:dim)*lams(1:dim-1)))
               END DO
            END DO
-           CALL smoothpert (u(:,nvel(1)),u(:,nvel(2)),u(:,nprs),u(:,neng),nlocal,methdiff,IDdiff)         
-           u(:,nden) = u(:,nden) + u(:,nprs)           
-           DO j=1,Nspec
-              DO i=1,nlocal
-                 u(i,nvel(j)) = nold/(lammag**2 + nold**2/c0(j)**2)*pudu(i,1,j)/pureR(j)/Tconst * &
-                                (pudu(i,2,j)*pureg(j)/c0(j)**2 - pudu(i,3,j)) * &
-                                PRODUCT(DCOS(x(i,2:dim)*lams(1:dim-1)))
-              END DO
-           END DO
-           CALL smoothpert (pudu(:,1,1)+u(:,nvel(1)),pudu(:,1,2)+u(:,nvel(2)),u(:,nprs),u(:,neng),nlocal,methdiff,IDdiff)         
         END IF
+        CALL smoothpert (u(:,nvel(1)),u(:,nvel(2)),u(:,nprs),u(:,nspc(1)),nlocal,methdiff,IDdiff,1)         
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Getting full p and rho solutions^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
      !___________________________Getting full velocity solutions___________________________
         IF (upert) THEN
-         DO bigi=2,dim
+           DO bigi=2,dim
+             DO j=1,Nspec
+                DO i=1,nlocal
+                   d2u(1,i,j) = lams(bigi-1)/(lammag**2 + nold**2/c0(j)**2) * (pudu(i,3,j)*pureg(j)/c0(j)**2 - pudu(i,4,j)) *PRODUCT(DSIN(x(i,2:dim)*lams(1:dim-1)))
+                END DO
+             END DO
+             CALL smoothpert (d2u(1,:,1),d2u(1,:,2),u(:,nvel(bigi)),u(:,neng),nlocal,methdiff,IDdiff,0)         
+           END DO
            DO j=1,Nspec
               DO i=1,nlocal
-                 d2u(1,i,j) = lams(bigi-1)/(lammag**2 + nold**2/c0(j)**2) * (pudu(i,2,j)*pureg(j)/c0(j)**2 - pudu(i,3,j)) *PRODUCT(DSIN(x(i,2:dim)*lams(1:dim-1)))
+                 pudu(i,3,j) = pudu(i,3,j)*PRODUCT(DCOS(x(i,2:dim)*lams(1:dim-1)))
               END DO
            END DO
-           CALL smoothpert (d2u(1,:,1),d2u(1,:,2),u(:,nvel(bigi)),u(:,neng),nlocal,methdiff,IDdiff)         
-         END DO
-           DO j=1,Nspec
-              DO i=1,nlocal
-                 pudu(i,2,j) = pudu(i,2,j)*PRODUCT(DCOS(x(i,2:dim)*lams(1:dim-1)))
-              END DO
-           END DO
-           CALL smoothpert (pudu(:,2,1),pudu(:,2,2),u(:,nvel(1)),u(:,neng),nlocal,methdiff,IDdiff)         
+           CALL smoothpert (pudu(:,3,1),pudu(:,3,2),u(:,nvel(1)),u(:,neng),nlocal,methdiff,IDdiff,0)         
         ELSE
            u(:,nvel(1):nvel(dim)) = 0.0_pr
         END IF
@@ -719,6 +718,21 @@ CONTAINS
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Setting up perturbed X and Y^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
      !___________________________Finalizing all variables___________________________
+     IF (addmixu) THEN
+        u(:,neng)=(1.0_pr-SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2))/MW_in(Nspec)  !R
+        DO j=1,Nspec-1
+           u(:,neng)=u(:,neng)+u(:,nspc(j))/MW_in(j)
+        END DO
+        CALL c_diff_fast(LOG(u(:,neng)), du(1,:,:), d2u(1,:,:), j_lev, nlocal,meth, 10, 1, 1, 1)  !dlnR/dx
+        u(:,neng)=(1.0_pr-SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2))*bD_in(Nspec)  !D
+        DO j=1,Nspec-1
+           u(:,neng)=u(:,neng)+u(:,nspc(j))*bD_in(j)
+        END DO
+        DO j=1,dim
+           u(:,nvel(j)) = u(:,nvel(j)) + u(:,neng)*du(1,:,j)  !u_i=D*dlnR/dx_i
+        END DO
+     END IF
+
      DO i=1,nlocal
         mycp=(1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1))))*cp_in(Nspec) 
         myR =(1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1))))/MW_in(Nspec) 
@@ -735,25 +749,8 @@ CONTAINS
         u(:,nspc(j))=u(:,nspc(j))*u(:,nden)  !rho*Y_l
      END DO 
 
-    IF (hydroerr) THEN
-       CALL c_diff_fast(u(:,nprs), du(1,:,:), d2u(1,:,:), j_lev, nlocal, 2*methpd+1, 10, 1, 1, 1)  !dp/dx
-       DO i=1,nlocal
-           mygr=0.0_pr
-           DO j=1,Nspec-1
-              mygr=mygr+gr_in(j)*u(i,nspc(j))
-           END DO
-           mygr=mygr+gr_in(Nspec)*(u(i,nden)-SUM(u(i,nspc(1):nspc(Nspec-1)))) 
-          u(i,nher) = du(1,i,1) + mygr
-       END DO
-    END IF
-
-    IF (savepardom) u(:,ndom) = REAL(par_rank,pr)
-
+     IF (savepardom) u(:,ndom) = REAL(par_rank,pr)
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Finalilzing all variables^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-     !___________________________Calculating and saving mean state___________________________
-     IF (domean) CALL meanP (u(:,nmen(1):nmen(nprs)),nlocal,ne_local)
-     !^^^^^^^^^^^^^^^^^^^^^^^^^^^Calculating and saving mean state^^^^^^^^^^^^^^^^^^^^^^^^^^^
   END IF
 
      !___________________________Zero Order Quantities___________________________
@@ -1137,116 +1134,46 @@ CONTAINS
     REAL (pr) :: minzdiff, zdiff, pshift
 
         IF (hydropic) THEN
-           IF (hydroln) THEN
-              Ptop=MINVAL(hydP)
-              CALL parallel_global_sum (REALMINVAL=Ptop)
-              hydP=DLOG(hydP)
-              curspec=speci
-              CALL my_hydropressln(hydP,nlocal) ! ln(pressure)
-              minzdiff=xyzlimits(2,1)-xyzlimits(1,1)
-              minzloc=1
-              DO i=1,nlocal
-                 zdiff=x(i,1)
-                 IF (ABS(zdiff) < minzdiff) THEN 
-                    minzloc=i
-                    minzdiff=ABS(zdiff)
-                 END IF   
-              END DO
-              IF (shiftp) THEN
-                 pshift=DLOG(Pint)-hydP(minzloc)  
-                 IF (par_rank.EQ.0 .AND. verb_level>0) THEN
-                    PRINT *, 'SHIFTING LN[PRESSURE] AFTER LINSOLVE'
-                    PRINT *, 'rank', par_rank, 'MINZDIFF=', minzdiff, ' MINZLOC=', minzloc
-                    PRINT *, 'rank', par_rank, 'ln(p(minzloc))=', hydP(minzloc), ' lnpshift=', pshift
-                 END IF
-                 CALL valminzdiff(minzdiff,pshift)
-                 IF (par_rank.EQ.0 .AND. verb_level>0) THEN
-                    PRINT *, 'SHIFTING LN[PRESSURE] AFTER LINSOLVE'
-                    PRINT *, 'rank', par_rank, 'MINZDIFF=', minzdiff, ' MINZLOC=', minzloc
-                    PRINT *, 'rank', par_rank, 'ln(p(minzloc))=', hydP(minzloc), ' lnpshift=', pshift
-                    PRINT *, 'lnPtop=', Ptop
-                 END IF
-                 hydP=hydP+pshift
-                 IF (par_rank.EQ.0 .AND. verb_level>0) THEN
-                    PRINT *, 'AFTER SHIFTING LN[PRESSURE]'
-                    PRINT *, 'new ln(p(minzloc))', hydP(minzloc)
-                 END IF
-              END IF    
-              hydP=DEXP(hydP)
-              Ptop=MINVAL(hydP)
-              CALL parallel_global_sum (REALMINVAL=Ptop)
-           ELSE
-              Ptop=MINVAL(hydP)
-              CALL parallel_global_sum (REALMINVAL=Ptop)
-              curspec=speci
-              CALL my_hydropress(hydP,nlocal) ! pressure
-
-              minzdiff=xyzlimits(2,1)-xyzlimits(1,1)
-              minzloc=1
-              DO i=1,nlocal
-                 zdiff=x(i,1)
-                 IF (ABS(zdiff) < minzdiff) THEN 
-                    minzloc=i
-                    minzdiff=ABS(zdiff)
-                 END IF   
-              END DO
-              IF (shiftp) THEN
-                 pshift=hydP(minzloc)/Pint 
-                 CALL valminzdiff(minzdiff,pshift)
-                 IF (par_rank.EQ.0 .AND. verb_level>0) THEN
-                    PRINT *, 'SHIFTING PRESSURE AFTER LINSOLVE'
-                    PRINT *, 'MINZDIFF=', minzdiff, ' MINZLOC=', minzloc
-                    PRINT *, 'p(minzloc)=', hydP(minzloc), ' pshift=', pshift
-                    PRINT *, 'Ptop=', Ptop
-                 END IF        
-                 hydP=hydP/pshift
-                 IF (par_rank.EQ.0 .AND. verb_level>0) THEN
-                    PRINT *, 'AFTER SHIFTING PRESSURE'
-                    PRINT *, 'new p(minzloc)', hydP(minzloc)    
-                 END IF
-              END IF
-              Ptop=MINVAL(hydP) 
-              CALL parallel_global_sum (REALMINVAL=Ptop)
-           END IF
+           Ptop=MINVAL(hydP)
+           CALL parallel_global_sum (REALMINVAL=Ptop)
+           curspec=speci
+           CALL my_hydropress(hydP,nlocal) ! pressure
+           IF (shiftp) CALL shiftingP(hydP,nlocal)
+           Ptop=MINVAL(hydP) 
+           CALL parallel_global_sum (REALMINVAL=Ptop)
         END IF
   END SUBROUTINE hydroP
 
-  SUBROUTINE meanP (hydP,nlocal,ne_local)
-    !--Gives hydrostatic pressure with constant Temperature
+  SUBROUTINE shiftingP (hydP,nlocal)
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nlocal, ne_local
-    REAL (pr), DIMENSION (nlocal,ne_local), INTENT(INOUT) :: hydP
-    INTEGER :: i
-    REAL (pr), DIMENSION (nlocal,Nspec) :: baseP
-    INTEGER, PARAMETER :: methdiff=1, IDdiff=01, meth=1
-    DO i=1,Nspec
-       baseP(:,i) = Pint*DEXP(-pureg(i)*x(:,1)/pureR(i)/Tconst)
-       CALL hydroP(baseP(:,i),nlocal,i)
-    END DO
-    Amp = 0.0_pr
-    CALL smoothX (hydP(:,nspc(1):nspc(Nspec-1)),nlocal,methdiff,IDdiff)
-    hydP(:,nvel(1))=(hydP(:,nspc(1))-peakchange)/(1.0_pr-2.0_pr*peakchange)  !undo-ing the peakchange, to be used for discountinuous field solutions.
-    CALL smoothpert (baseP(:,1),baseP(:,2),hydP(:,nprs),hydP(:,nvel(1)),nlocal,methdiff,IDdiff)  !p       
-    hydP(:,nspc(1))=MW_in(1)*hydP(:,nspc(1))/(MW_in(1)*hydP(:,nspc(1))+MW_in(2)*(1.0_pr-hydP(:,nspc(1))))   !Y from X 
-    DO i=1,Nspec-1
-       baseP(:,i) = hydP(:,nspc(i))
-    END DO
-    baseP(:,Nspec) = 1.0_pr - SUM(baseP(:,1:Nspec-1),DIM=2)
-    hydP(:,nden) = hydP(:,nspc(1))/MW_in(1)
-    DO i=2,Nspec-1
-       hydP(:,nden) = hydP(:,nden) + hydP(:,nspc(i))/MW_in(i)
-    END DO
-    hydP(:,nden) = hydP(:,nden) + (1.0_pr-SUM(hydP(:,nspc(1):nspc(Nspec-1)),DIM=2))/MW_in(Nspec)  !R
-    hydP(:,nden) = hydP(:,nprs)/hydP(:,nden)/Tconst !rho
+    INTEGER, INTENT (IN) :: nlocal
+    REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: hydP
+    INTEGER :: i,  minzloc
+    REAL (pr) :: minzdiff, zdiff, pshift
 
-    hydP(:,nvel(1):nvel(dim)) = 0.0_pr
-    !hydP(:,nspc(1)) = hydP(:,nden)*hydP(:,nspc(1))
-    hydP(:,nspc(1):nspc(Nspec-1)) = 0.0_pr
-    hydP(:,neng)    = hydP(:,nden)*baseP(:,1)*cp_in(1)*Tconst - hydP(:,nprs)
-    DO i=2,Nspec
-       hydP(:,neng) = hydP(:,neng) + hydP(:,nden)*baseP(:,i)*cp_in(i)*Tconst
-    END DO
-  END SUBROUTINE meanP
+     minzdiff=xyzlimits(2,1)-xyzlimits(1,1)
+     minzloc=1
+     DO i=1,nlocal
+        zdiff=x(i,1)
+        IF (ABS(zdiff) < minzdiff) THEN 
+           minzloc=i
+           minzdiff=ABS(zdiff)
+        END IF   
+     END DO
+     pshift=hydP(minzloc)/Pint 
+     CALL valminzdiff(minzdiff,pshift)
+     IF (par_rank.EQ.0 .AND. verb_level>0) THEN
+        PRINT *, 'SHIFTING PRESSURE AFTER LINSOLVE'
+        PRINT *, 'MINZDIFF=', minzdiff, ' MINZLOC=', minzloc
+        PRINT *, 'p(minzloc)=', hydP(minzloc), ' pshift=', pshift
+        PRINT *, 'Ptop=', Ptop
+     END IF        
+     hydP=hydP/pshift
+     IF (par_rank.EQ.0 .AND. verb_level>0) THEN
+        PRINT *, 'AFTER SHIFTING PRESSURE'
+        PRINT *, 'new p(minzloc)', hydP(minzloc)    
+     END IF
+  END SUBROUTINE shiftingP
 
   SUBROUTINE valminzdiff (loczdiff,locval)
      IMPLICIT NONE
@@ -1415,10 +1342,11 @@ CONTAINS
         END IF
   END SUBROUTINE smoothX
 
-  SUBROUTINE smoothpert (u1,u2,smoothu,uX,nlocal,methdiff,IDdiff)
+  SUBROUTINE smoothpert (u1,u2,smoothu,uX,nlocal,methdiff,IDdiff,vartype)
     !--Gives hydrostatic pressure with constant Temperature
+    !---vartype: 1-pressure, 2-density, else-smooth based on species
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nlocal
+    INTEGER, INTENT (IN) :: nlocal,vartype
     REAL (pr), DIMENSION (nlocal), INTENT(IN) :: u1,u2,uX
     REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: smoothu
     INTEGER, INTENT(IN) :: methdiff, IDdiff
@@ -1429,7 +1357,39 @@ CONTAINS
     INTEGER :: Nt, tstp
     REAL (pr) :: zdiff
     INTEGER :: i
+    INTEGER, PARAMETER :: meth=1
 
+        IF (vartype==1) THEN
+           smoothu = uX(:)*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2)) + 1.0_pr/MW_in(2) !R
+           CALL c_diff_fast(LOG(smoothu(:)), du(1,:,:), d2u(1,:,:), j_lev, nlocal,meth, 10, 1, 1, 1)  !dlnR/dx
+           d2u(1,:,1) = smoothu
+           d2u(1,:,2) = uX(:)*(gr_in(1)-gr_in(2)) + gr_in(2) !g
+           DO i=1,nlocal
+              zdiff=(x(i,1) - Amp*PRODUCT(DCOS(x(i,2:dim)*lams(1:dim-1))))
+              IF (zdiff .gt. 1.0e-12_pr) THEN
+                 smoothu(i) = u1(i)*Pint*EXP(-d2u(1,i,2)/d2u(1,i,1)/Tconst*( zdiff-icerfdelta**2/2.0_pr*du(1,i,1) ))/(Pint*EXP(-pureg(1)/pureR(1)/Tconst*zdiff))
+              ELSEIF (zdiff .lt. -1.0e-12_pr) THEN
+                 smoothu(i) = u2(i)*Pint*EXP(-d2u(1,i,2)/d2u(1,i,1)/Tconst*( zdiff-icerfdelta**2/2.0_pr*du(1,i,1) ))/(Pint*EXP(-pureg(2)/pureR(2)/Tconst*zdiff))
+              ELSE
+                 smoothu(i) = 0.5_pr*(u1(i)+u2(i))*Pint*EXP(d2u(1,i,2)/d2u(1,i,1)/Tconst*icerfdelta**2/2.0_pr*du(1,i,1))/Pint
+              END IF
+           END DO
+        ELSE IF (vartype==2) THEN
+           smoothu = uX(:)*(1.0_pr/MW_in(1)-1.0_pr/MW_in(2)) + 1.0_pr/MW_in(2) !R
+           CALL c_diff_fast(LOG(smoothu(:)), du(1,:,:), d2u(1,:,:), j_lev, nlocal,meth, 10, 1, 1, 1)  !dlnR/dx
+           d2u(1,:,1) = smoothu
+           d2u(1,:,2) = uX(:)*(gr_in(1)-gr_in(2)) + gr_in(2) !g
+           DO i=1,nlocal
+              zdiff=(x(i,1) - Amp*PRODUCT(DCOS(x(i,2:dim)*lams(1:dim-1))))
+              IF (zdiff .gt. 1.0e-12_pr) THEN
+                 smoothu(i) = u1(i)*Pint*EXP(-d2u(1,i,2)/d2u(1,i,1)/Tconst*( zdiff-icerfdelta**2/2.0_pr*du(1,i,1) ))/d2u(1,i,1)/Tconst/(Pint*EXP(-pureg(1)/pureR(1)/Tconst*zdiff)/pureR(1)/Tconst)
+              ELSEIF (zdiff .lt. -1.0e-12_pr) THEN
+                 smoothu(i) = u2(i)*Pint*EXP(-d2u(1,i,2)/d2u(1,i,1)/Tconst*( zdiff-icerfdelta**2/2.0_pr*du(1,i,1) ))/d2u(1,i,1)/Tconst/(Pint*EXP(-pureg(2)/pureR(2)/Tconst*zdiff)/pureR(2)/Tconst)
+              ELSE
+                 smoothu(i) = 0.5_pr*(u1(i)*pureR(1)+u2(i)*pureR(2))*EXP(d2u(1,i,2)/d2u(1,i,1)/Tconst*icerfdelta**2/2.0_pr*du(1,i,1))/d2u(1,i,1)
+              END IF
+           END DO
+        ELSE
            IF (pertuseX) THEN
               smoothu(:) = uX(:)*(u1(:)-u2(:)) + u2(:)
            ELSE IF (pertuseY) THEN
@@ -1496,25 +1456,8 @@ CONTAINS
                  END IF
               END DO
            END IF
+        END IF
   END SUBROUTINE smoothpert
-
-  SUBROUTINE smoothp (u1,u2,smoothu,nlocal)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nlocal
-    REAL (pr), DIMENSION (nlocal), INTENT(IN) :: u1,u2
-    REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: smoothu
-    REAL (pr) :: zdiff
-    INTEGER :: i
-
-    DO i=1,nlocal
-       zdiff=x(i,1) 
-       IF (pertuseerf) THEN
-          smoothu(i) = ( (1.0_pr+ DERF(zdiff/ icerfdelta))*u1(i) + (1.0_pr- DERF(zdiff/ icerfdelta))*u2(i) )*0.5_pr
-       ELSE
-          smoothu(i) = ( (1.0_pr+DTANH(zdiff/ictanhdelta))*u1(i) + (1.0_pr-DTANH(zdiff/ictanhdelta))*u2(i) )*0.5_pr
-       END IF
-    END DO
-  END SUBROUTINE smoothp
 
   SUBROUTINE shiftindices(uwlt, f, jlev, nlocal, ne_local)
     IMPLICIT NONE
@@ -1558,506 +1501,31 @@ CONTAINS
     REAL (pr), DIMENSION (ne_local) :: scl_p
     INTEGER, DIMENSION(ne_local) :: clip
     INTEGER :: i, mymeth
-    IF (Linsdu == 1) THEN
-       f = myrhs_hydropress_du(nlocal,ne_local,j_lev)
-    ELSE IF (Linsdu == 2) THEN
-       f = myrhs_hydropress(nlocal,ne_local,j_lev)
-    ELSE IF (Linsdu == 3) THEN
-       IF (hydrofull) curspec = 0
-       f = myrhs_hydropress_FB(nlocal,ne_local,j_lev)
-    ELSE
-       f = myrhs_hydropress_d2u(nlocal,ne_local,j_lev)
-    END IF
+
+    IF (hydrofull .OR. (hydrotype .ne. 1)) curspec = 0
+    f = myrhs_hydropress_FB(nlocal,ne_local,j_lev)
     clip = 0
     mymeth = 1
     scl_p = Pint
 
-    IF (useLins) THEN
+    IF (hydrosolver == 1) THEN
        IF (par_rank.EQ.0) PRINT *, 'In my_hydropress, calling Linsolve.........'
-       IF (Linsdu == 1) THEN
-          CALL Linsolve (myp, f , mytol, nlocal, ne_local, clip, myLu_hydropress_du, myLu_diag_hydropress_du, SCL=scl_p) !with scaling
-       ELSE IF (Linsdu == 2) THEN
-          CALL Linsolve (myp, f , mytol, nlocal, ne_local, clip, myLu_hydropress, myLu_diag_hydropress, SCL=scl_p) !with scaling
-       ELSE IF (Linsdu == 3) THEN
-          CALL Linsolve (myp, f , mytol, nlocal, ne_local, clip, myLu_hydropress_FB, myLu_diag_hydropress_FB, SCL=scl_p) !with scaling
-       ELSE
-          CALL Linsolve (myp, f , mytol, nlocal, ne_local, clip, myLu_hydropress_d2u, myLu_diag_hydropress_d2u, SCL=scl_p) !with scaling
-       END IF
+       CALL Linsolve (myp, f , mytol, nlocal, ne_local, clip, myLu_hydropress_FB, myLu_diag_hydropress_FB, SCL=scl_p) !with scaling
        IF (par_rank.EQ.0) PRINT *, 'In my_hydropress, ................Linsolved'
-    ELSE
+    ELSEIF (hydrosolver == 2) THEN
        IF (par_rank.EQ.0) PRINT *, 'In my_hydropress, calling gmres.........'
-       CALL gmres (j_lev, mykry, nlocal, ne_local, mymeth, clip, myp, f, myLu_hydropress, myLu_diag_hydropress)
-!       CALL BiCGSTAB (j_lev, nlocal, ne_local, mylen, mymeth, clip, mytol, myp, f, myLu_hydropress, myLu_diag_hydropress) !without scaling
-!       CALL Jacoby (myp, f, j_lev, nlocal, ne_local,mylen, mymeth, clip, myLu_hydropress, myLu_diag_hydropress) !without scaling
+       CALL gmres (j_lev, mykry, nlocal, ne_local, mymeth, clip, myp, f, myLu_hydropress_FB, myLu_diag_hydropress_FB)
        IF (par_rank.EQ.0) PRINT *, 'In my_hydropress, ...............gmresed'
+    ELSEIF (hydrosolver == 3) THEN
+       IF (par_rank.EQ.0) PRINT *, 'In my_hydropress, calling BiCGSTAB.........'
+       CALL BiCGSTAB (j_lev, nlocal, ne_local, mylen, mymeth, clip, mytol, myp, f, myLu_hydropress_FB, myLu_diag_hydropress_FB, SCL=scl_p) !with scaling
+       IF (par_rank.EQ.0) PRINT *, 'In my_hydropress, ...............BiCGSTABed'
+    ELSEIF (hydrosolver == 4) THEN
+       IF (par_rank.EQ.0) PRINT *, 'In my_hydropress, calling Jacoby.........'
+       CALL Jacoby (myp, f, j_lev, nlocal, ne_local,mylen, mymeth, clip, myLu_hydropress_FB, myLu_diag_hydropress_FB)
+       IF (par_rank.EQ.0) PRINT *, 'In my_hydropress, ...............Jacboyed'
     END IF
   END SUBROUTINE my_hydropress
-
-  FUNCTION myLu_hydropress (jlev, myu, nlocal, ne_local, meth_in)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth_in
-    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: myu
-    REAL (pr), DIMENSION (nlocal*ne_local) :: myLu_hydropress
-
-    INTEGER :: i, ii, meth, methc, methf, methb, methuse1, methuse2, idim
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: d2u
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-    REAL (pr), DIMENSION (nlocal,1:Nspec-1) :: localY
-    REAL (pr) :: myg, myr
-
-    methc = meth_in
-    methf = meth_in + BIASING_FORWARD
-    methb = meth_in + BIASING_BACKWARD
-
-    IF (methpdic .eq. 1) THEN
-       methuse1 = methb
-       methuse2 = methf
-    ELSE IF (methpdic .eq. 2) THEN
-       methuse1 = methf
-       methuse2 = methb
-    ELSE
-       methuse1 = methc
-       methuse2 = methc
-    END IF 
-
-    IF (hydrofull) CALL shiftindices(globalY, localY, jlev, nlocal, ne_local)
-    CALL c_diff_fast (myu(1:nlocal), du(1,:,:), d2u(1,:,:), jlev, nlocal, methuse1, 10, 1, 1, 1)
-
-    IF (hydrofull) THEN
-       DO ii=1,nlocal
-          myr = (1.0_pr-SUM(localY(ii,:)))/MW_in(Nspec)  !R
-          myg = (1.0_pr-SUM(localY(ii,:)))*gr_in(Nspec)  !g in x-direction
-          DO i=1,Nspec-1
-             myr = myr + localY(ii,i)/MW_in(i)
-             myg = myg + gr_in(i)*localY(ii,i)
-          END DO
-          localY(ii,1) = du(1,ii,1) + myg/Tconst/myr*myu(ii)   !du/dx+g/R/T0/Fr^2 * u
-       END DO
-    ELSE
-       localY(1:nlocal,1) = du(1,1:nlocal,1) + pureg(curspec)/Tconst/pureR(curspec)*myu(1:nlocal)
-    END IF
-    CALL c_diff_fast (localY(1:nlocal,1), du(1,:,:), d2u(1,:,:), jlev, nlocal, methuse2, 10, 1, 1, 1) 
-
-    myLu_hydropress(1:nlocal) = du(1,:,1)  !dBB/dx [dFBu/dx + g/R/T0/Fr^2*u]
-
-    !--Boundary points
-    i_p_face(0) = 1
-    DO i=1,dim
-       i_p_face(i) = i_p_face(i-1)*3
-    END DO
-    DO face_type = 0, 3**dim - 1
-       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-       IF( ABS(face(1)) == 1 ) THEN 
-          CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-          IF(nloc > 0) THEN 
-             IF (face(1) == 1) THEN
-                myLu_hydropress(iloc(1:nloc)) = myu(iloc(1:nloc))  !Dirichlet conditions
-             ELSE IF (face(1) == -1) THEN
-                myLu_hydropress(iloc(1:nloc)) = localY(iloc(1:nloc),1)  !Neumann conditions
-             END IF
-          END IF
-       END IF
-    END DO
-  END FUNCTION myLu_hydropress
-
-  FUNCTION myLu_diag_hydropress (jlev,  nlocal, ne_local, meth_in)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth_in
-    REAL (pr), DIMENSION (nlocal*ne_local) :: myLu_diag_hydropress
-
-    INTEGER :: i, ii, methc, methf, methb, methuse1, methuse2
-    REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag, dub_diag
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-    REAL (pr), DIMENSION (nlocal,1:Nspec-1) :: localY
-    REAL (pr) :: myg, myr
-
-    methc = meth_in
-    methf = meth_in + BIASING_FORWARD
-    methb = meth_in + BIASING_BACKWARD
-
-    IF (methpdic .eq. 1) THEN
-       methuse1 = methb
-       methuse2 = methf
-    ELSE IF (methpdic .eq. 2) THEN
-       methuse1 = methf
-       methuse2 = methb
-    ELSE
-       methuse1 = methc
-       methuse2 = methc
-    END IF 
-
-    IF (hydrofull) CALL shiftindices(globalY, localY, jlev, nlocal, ne_local)
-    CALL c_diff_diag ( dub_diag, d2u_diag, jlev, nlocal, methuse2, methuse1, 10)
-    CALL c_diff_diag ( du_diag, d2u_diag, jlev, nlocal, methuse1, methuse2, -11)
-
-    IF (hydrofull) THEN
-       DO ii=1,nlocal
-          myr = (1.0_pr-SUM(localY(ii,:)))/MW_in(Nspec)  !R
-          myg = (1.0_pr-SUM(localY(ii,:)))*gr_in(Nspec)  !g in x-direction
-          DO i=1,Nspec-1
-             myr = myr + localY(ii,i)/MW_in(i)
-             myg = myg + gr_in(i)*localY(ii,i)
-          END DO
-          localY(ii,1) = myg/Tconst/myr   !du/dx+g/R/T0/Fr^2 * u
-       END DO
-    ELSE
-       localY(1:nlocal,1) = pureg(curspec)/Tconst/pureR(curspec)
-    END IF
-
-    myLu_diag_hydropress(1:nlocal) = d2u_diag(1:nlocal,1) + dub_diag(1:nlocal,1)*localY(1:nlocal,1)
-
-    !--Boundary points
-    i_p_face(0) = 1
-    DO i=1,dim
-       i_p_face(i) = i_p_face(i-1)*3
-    END DO
-    DO face_type = 0, 3**dim - 1
-       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-       IF( ABS(face(1)) == 1 ) THEN 
-          CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-          IF(nloc > 0) THEN
-             IF (face(1) == 1) THEN
-                myLu_diag_hydropress(iloc(1:nloc)) = 1.0_pr   !Dirichlet conditions
-             ELSE IF (face(1) == -1) THEN
-                myLu_diag_hydropress(iloc(1:nloc)) = du_diag(iloc(1:nloc),1) + localY(iloc(1:nloc),1) !Neumann conditions
-             END IF 
-          END IF
-       END IF
-    END DO
-  END FUNCTION myLu_diag_hydropress
-
-  FUNCTION myrhs_hydropress(nlocal, ne_local,jlev)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nlocal, ne_local, jlev
-    REAL (pr), DIMENSION (nlocal,ne_local) :: myrhs_hydropress
-    INTEGER :: i, ii, idim
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-
-    myrhs_hydropress(1:nlocal,1) = 0.0_pr
-
-    !--Boundary points
-    i_p_face(0) = 1
-    DO i=1,dim
-       i_p_face(i) = i_p_face(i-1)*3
-    END DO
-    DO face_type = 0, 3**dim - 1
-       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-       IF( ABS(face(1)) == 1 ) THEN ! goes only through boundary points
-          CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-          IF(nloc > 0 ) THEN
-             IF (face(1) == 1) THEN 
-                myrhs_hydropress(iloc(1:nloc),1) = Ptop  !Dirichlet conditions
-             END IF
-          END IF
-       END IF
-    END DO
-  END FUNCTION myrhs_hydropress
-
-  FUNCTION myLu_hydropress_d2u (jlev, myu, nlocal, ne_local, meth_in)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth_in
-    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: myu
-    REAL (pr), DIMENSION (nlocal*ne_local) :: myLu_hydropress_d2u
-
-    INTEGER :: i, ii, meth, methc, idim
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: d2u
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-    REAL (pr), DIMENSION (nlocal,1:Nspec-1) :: localY
-    REAL (pr) :: myg, myr
-
-    methc = meth_in
-
-    IF (hydrofull) CALL shiftindices(globalY, localY, jlev, nlocal, ne_local)
-    CALL c_diff_fast (myu(1:nlocal), du(1,:,:), d2u(1,:,:), jlev, nlocal, methc, 11, 1, 1, 1)
-
-    IF (hydrofull) THEN
-       DO ii=1,nlocal
-          myr = (1.0_pr-SUM(localY(ii,:)))/MW_in(Nspec)  !R
-          myg = (1.0_pr-SUM(localY(ii,:)))*gr_in(Nspec)  !g in x-direction
-          DO i=1,Nspec-1
-             myr = myr + localY(ii,i)/MW_in(i)
-             myg = myg + gr_in(i)*localY(ii,i)
-          END DO
-          localY(ii,1) = myg/Tconst/myr  
-       END DO
-    ELSE
-       localY(:,1) = pureg(curspec)/Tconst/pureR(curspec)  
-    END IF
-    myLu_hydropress_d2u(1:nlocal) = d2u(1,:,1) + du(1,:,1)*localY(:,1)  
-
-    !--Boundary points
-    i_p_face(0) = 1
-    DO i=1,dim
-       i_p_face(i) = i_p_face(i-1)*3
-    END DO
-    DO face_type = 0, 3**dim - 1
-       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-       IF( ABS(face(1)) == 1 ) THEN 
-          CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-          IF(nloc > 0) THEN 
-             IF (face(1) == 1) THEN
-                myLu_hydropress_d2u(iloc(1:nloc)) = myu(iloc(1:nloc))  !Dirichlet conditions
-             ELSE IF (face(1) == -1) THEN
-                myLu_hydropress_d2u(iloc(1:nloc)) = du(1,iloc(1:nloc),1) + myu(iloc(1:nloc))*localY(iloc(1:nloc),1)  !Neumann conditions
-             END IF
-          END IF
-       END IF
-    END DO
-  END FUNCTION myLu_hydropress_d2u
-
-  FUNCTION myLu_diag_hydropress_d2u (jlev,  nlocal, ne_local, meth_in)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth_in
-    REAL (pr), DIMENSION (nlocal*ne_local) :: myLu_diag_hydropress_d2u
-
-    INTEGER :: i, ii, methc
-    REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-    REAL (pr), DIMENSION (nlocal,1:Nspec-1) :: localY
-    REAL (pr) :: myg, myr
-
-    methc = meth_in
-
-    IF (hydrofull) CALL shiftindices(globalY, localY, jlev, nlocal, ne_local)
-
-    CALL c_diff_diag ( du_diag, d2u_diag, jlev, nlocal, methc, methc, 11)
-    IF (hydrofull) THEN
-       DO ii=1,nlocal
-          myr = (1.0_pr-SUM(localY(ii,:)))/MW_in(Nspec)  !R
-          myg = (1.0_pr-SUM(localY(ii,:)))*gr_in(Nspec)  !g in x-direction
-          DO i=1,Nspec-1
-             myr = myr + localY(ii,i)/MW_in(i)
-             myg = myg + gr_in(i)*localY(ii,i)
-          END DO
-          localY(ii,1) = myg/Tconst/myr  
-       END DO
-    ELSE
-       localY(:,1) = pureg(curspec)/Tconst/pureR(curspec)  
-    END IF
-    myLu_diag_hydropress_d2u(1:nlocal) = d2u_diag(1:nlocal,1) + du_diag(1:nlocal,1)*localY(1:nlocal,1)
-
-    !--Boundary points
-    i_p_face(0) = 1
-    DO i=1,dim
-       i_p_face(i) = i_p_face(i-1)*3
-    END DO
-    DO face_type = 0, 3**dim - 1
-       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-       IF( ABS(face(1)) == 1 ) THEN 
-          CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-          IF(nloc > 0) THEN
-             IF (face(1) == 1) THEN
-                myLu_diag_hydropress_d2u(iloc(1:nloc)) = 1.0_pr   !Dirichlet conditions
-             ELSE IF (face(1) == -1) THEN
-                myLu_diag_hydropress_d2u(iloc(1:nloc)) = du_diag(iloc(1:nloc),1) + localY(iloc(1:nloc),1)  !Neumann conditions
-             END IF 
-          END IF
-       END IF
-    END DO
-  END FUNCTION myLu_diag_hydropress_d2u
-
-  FUNCTION myrhs_hydropress_d2u(nlocal, ne_local,jlev)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nlocal, ne_local, jlev
-    REAL (pr), DIMENSION (nlocal,ne_local) :: myrhs_hydropress_d2u
-    INTEGER :: i, ii, idim
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-
-    myrhs_hydropress_d2u(1:nlocal,1) = 0.0_pr
-       
-    !--Boundary points
-    i_p_face(0) = 1
-    DO i=1,dim
-       i_p_face(i) = i_p_face(i-1)*3
-    END DO
-    DO face_type = 0, 3**dim - 1
-       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-       IF( ABS(face(1)) == 1 ) THEN ! goes only through boundary points
-          CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-          IF(nloc > 0 ) THEN
-             IF (face(1) == 1) THEN 
-                DO i=1,nloc
-                   myrhs_hydropress_d2u(iloc(i),1) = Ptop !Dirichlet conditions
-                END DO
-             END IF
-          END IF
-       END IF
-    END DO
-  END FUNCTION myrhs_hydropress_d2u
-
-  FUNCTION myLu_hydropress_du (jlev, myu, nlocal, ne_local, meth_in)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth_in
-    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: myu
-    REAL (pr), DIMENSION (nlocal*ne_local) :: myLu_hydropress_du
-
-    INTEGER :: i, ii, meth, methc, methf, methb, methuse, idim
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: d2u
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-    REAL (pr), DIMENSION (nlocal,1:Nspec-1) :: localY
-    REAL (pr) :: myg, myr
-
-    IF (hydrofull) CALL shiftindices(globalY, localY, jlev, nlocal, ne_local)
-    IF (hydrofull) THEN
-       DO ii=1,nlocal
-          myr = (1.0_pr-SUM(localY(ii,:)))/MW_in(Nspec)  !R
-          myg = (1.0_pr-SUM(localY(ii,:)))*gr_in(Nspec)  !g in x-direction
-          DO i=1,Nspec-1
-             myr = myr + localY(ii,i)/MW_in(i)
-             myg = myg + gr_in(i)*localY(ii,i)
-          END DO
-          localY(ii,1) = myg/Tconst/myr  
-       END DO
-    ELSE
-       localY(:,1) = pureg(curspec)/Tconst/pureR(curspec)  
-    END IF
-
-    methc = meth_in
-    methf = meth_in + BIASING_FORWARD
-    methb = meth_in + BIASING_BACKWARD
-
-    IF (methpdic .eq. 1) THEN
-       methuse = methb
-    ELSE IF (methpdic .eq. 2) THEN
-       methuse = methf
-    ELSE
-       methuse = methc
-    END IF
-
-    CALL c_diff_fast (myu, du, d2u, jlev, nlocal, methuse, 10, ne_local, 1, ne_local)
-
-       myLu_hydropress_du(1:nlocal) = du(1,1:nlocal,1) + localY(1:nlocal,1)*myu(1:nlocal) !du/dx+g/R/T0/Fr^2 * u
-
-       !--Boundary points
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( face(1) == 1 ) THEN
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0) THEN
-                myLu_hydropress_du(iloc(1:nloc)) = myu(iloc(1:nloc))  !Dirichlet conditions
-             END IF
-          END IF
-       END DO
-  END FUNCTION myLu_hydropress_du
-
-  FUNCTION myLu_diag_hydropress_du (jlev,  nlocal, ne_local, meth_in)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth_in
-    REAL (pr), DIMENSION (nlocal*ne_local) :: myLu_diag_hydropress_du
-
-    INTEGER :: i, ii, methc, methf, methb, methuse
-    REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-    REAL (pr), DIMENSION (nlocal,1:Nspec-1) :: localY
-    REAL (pr) :: myg, myr
-
-    IF (hydrofull) CALL shiftindices(globalY, localY, jlev, nlocal, ne_local)
-    IF (hydrofull) THEN
-       DO ii=1,nlocal
-          myr = (1.0_pr-SUM(localY(ii,:)))/MW_in(Nspec)  !R
-          myg = (1.0_pr-SUM(localY(ii,:)))*gr_in(Nspec)  !g in x-direction
-          DO i=1,Nspec-1
-             myr = myr + localY(ii,i)/MW_in(i)
-             myg = myg + gr_in(i)*localY(ii,i)
-          END DO
-          localY(ii,1) = myg/Tconst/myr  
-       END DO
-    ELSE
-       localY(:,1) = pureg(curspec)/Tconst/pureR(curspec)  
-    END IF
-
-    methc = meth_in
-    methf = meth_in + BIASING_FORWARD
-    methb = meth_in + BIASING_BACKWARD
-
-    IF (methpdic .eq. 1) THEN
-       methuse = methb
-    ELSE IF (methpdic .eq. 2) THEN
-       methuse = methf
-    ELSE
-       methuse = methc
-    END IF
-
-    CALL c_diff_diag ( du_diag, d2u_diag, jlev, nlocal, methuse, methuse, 10)
-    
-       myLu_diag_hydropress_du(1:nlocal) = du_diag(1:nlocal,1) + localY(1:nlocal,1)
-
-       !--Boundary points
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( face(1) == 1 ) THEN
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0) THEN
-                myLu_diag_hydropress_du(iloc(1:nloc)) = 1.0_pr   !Dirichlet conditions
-             END IF
-          END IF
-       END DO
-  END FUNCTION myLu_diag_hydropress_du
-
-  FUNCTION myrhs_hydropress_du(nlocal, ne_local,jlev)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nlocal, ne_local, jlev
-    REAL (pr), DIMENSION (nlocal,ne_local) :: myrhs_hydropress_du
-    INTEGER :: i, ii, idim
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-
-       myrhs_hydropress_du(1:nlocal,1) = 0.0_pr
-
-       !--Boundary points
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( face(1) == 1 ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN
-                DO i=1,nloc
-                   myrhs_hydropress_du(iloc(i),1) = Ptop  !Dirichlet conditions
-                END DO
-             END IF
-          END IF
-       END DO
-  END FUNCTION myrhs_hydropress_du
 
   FUNCTION myLu_hydropress_FB (jlev, myu, nlocal, ne_local, meth_in)
     IMPLICIT NONE
@@ -2071,42 +1539,42 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal,1:Nspec-1) :: localY
     REAL (pr) :: myg, myr
 
-    IF (hydrofull) CALL shiftindices(globalY, localY, jlev, nlocal, ne_local)
-    IF (hydrofull) THEN
-       DO ii=1,nlocal
-          myr = (1.0_pr-SUM(localY(ii,:)))/MW_in(Nspec)  !R
-          myg = (1.0_pr-SUM(localY(ii,:)))*gr_in(Nspec)  !g in x-direction
-          DO i=1,Nspec-1
-             myr = myr + localY(ii,i)/MW_in(i)
-             myg = myg + gr_in(i)*localY(ii,i)
+    IF (hydrotype == 1) THEN
+       IF (hydrofull) THEN
+          CALL shiftindices(globalY, localY, jlev, nlocal, ne_local)
+          DO ii=1,nlocal
+             myr = (1.0_pr-SUM(localY(ii,:)))/MW_in(Nspec)  !R
+             myg = (1.0_pr-SUM(localY(ii,:)))*gr_in(Nspec)  !g in x-direction
+             DO i=1,Nspec-1
+                myr = myr + localY(ii,i)/MW_in(i)
+                myg = myg + gr_in(i)*localY(ii,i)
+             END DO
+             localY(ii,1) = myg/Tconst/myr  
           END DO
-          localY(ii,1) = myg/Tconst/myr  
-       END DO
+       ELSE
+          localY(:,1) = pureg(curspec)/Tconst/pureR(curspec)  
+       END IF
     ELSE
-       localY(:,1) = pureg(curspec)/Tconst/pureR(curspec)  
+       localY(:,1) = 0.0_pr
     END IF
 
     methc = meth_in
     methf = meth_in + BIASING_FORWARD
     methb = meth_in + BIASING_BACKWARD
 
-    IF (methpdic .eq. 1) THEN
-       methuse = methb
-    ELSE IF (methpdic .eq. 2) THEN
-       methuse = methf
+    IF (methpdic == 0) THEN
+       CALL c_diff_fast (myu, du, d2u, jlev, nlocal, methc, 10, ne_local, 1, ne_local)
+       myLu_hydropress_FB(1:nlocal) = du(1,1:nlocal,1) + localY(1:nlocal,1)*myu(1:nlocal) 
     ELSE
-       methuse = methc
+       CALL c_diff_fast (myu, du, d2u, jlev, nlocal, methb, 10, ne_local, 1, ne_local)
+       myLu_hydropress_FB(1:nlocal) = du(1,1:nlocal,1) 
+       CALL c_diff_fast (myu, du, d2u, jlev, nlocal, methf, 10, ne_local, 1, ne_local)
+       d2u(1,:,1) = 0.0_pr
+       DO i=1,nlocal
+          IF (x(i,1) .gt. 0.0_pr) d2u(1,i,1) = 1.0_pr
+       END DO
+       myLu_hydropress_FB(1:nlocal) = myLu_hydropress_FB(1:nlocal)*d2u(1,1:nlocal,1) + du(1,1:nlocal,1)*(1.0_pr-d2u(1,1:nlocal,1)) + localY(1:nlocal,1)*myu(1:nlocal) 
     END IF
-    CALL c_diff_fast (myu, du, d2u, jlev, nlocal, methb, 10, ne_local, 1, ne_local)
-    myLu_hydropress_FB(1:nlocal) = du(1,1:nlocal,1) 
-    CALL c_diff_fast (myu, du, d2u, jlev, nlocal, methf, 10, ne_local, 1, ne_local)
-    !CALL smoothX(d2u(1,:,1),nlocal,1,01)
-    !d2u(1,:,1)=(d2u(1,:,1)-peakchange)/(1.0_pr-2.0_pr*peakchange)  
-    d2u(1,:,1) = 0.0_pr
-    DO i=1,nlocal
-       IF (x(i,1) .gt. 0.0_pr) d2u(1,i,1) = 1.0_pr
-    END DO
-    myLu_hydropress_FB(1:nlocal) = myLu_hydropress_FB(1:nlocal)*d2u(1,1:nlocal,1) + du(1,1:nlocal,1)*(1.0_pr-d2u(1,1:nlocal,1)) + localY(1:nlocal,1)*myu(1:nlocal) 
 
     DO i=1,nlocal
        IF (ABS(x(i,1)) .lt. 1.0e-12) myLu_hydropress_FB(i) = myu(i)
@@ -2125,43 +1593,42 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal,1:Nspec-1) :: localY
     REAL (pr) :: myg, myr
 
-    IF (hydrofull) CALL shiftindices(globalY, localY, jlev, nlocal, ne_local)
-    IF (hydrofull) THEN
-       DO ii=1,nlocal
-          myr = (1.0_pr-SUM(localY(ii,:)))/MW_in(Nspec)  !R
-          myg = (1.0_pr-SUM(localY(ii,:)))*gr_in(Nspec)  !g in x-direction
-          DO i=1,Nspec-1
-             myr = myr + localY(ii,i)/MW_in(i)
-             myg = myg + gr_in(i)*localY(ii,i)
+    IF (hydrotype == 1) THEN
+       IF (hydrofull) THEN
+          CALL shiftindices(globalY, localY, jlev, nlocal, ne_local)
+          DO ii=1,nlocal
+             myr = (1.0_pr-SUM(localY(ii,:)))/MW_in(Nspec)  !R
+             myg = (1.0_pr-SUM(localY(ii,:)))*gr_in(Nspec)  !g in x-direction
+             DO i=1,Nspec-1
+                myr = myr + localY(ii,i)/MW_in(i)
+                myg = myg + gr_in(i)*localY(ii,i)
+             END DO
+             localY(ii,1) = myg/Tconst/myr  
           END DO
-          localY(ii,1) = myg/Tconst/myr  
-       END DO
+       ELSE
+          localY(:,1) = pureg(curspec)/Tconst/pureR(curspec)  
+       END IF
     ELSE
-       localY(:,1) = pureg(curspec)/Tconst/pureR(curspec)  
+       localY(:,1) = 0.0_pr
     END IF
 
     methc = meth_in
     methf = meth_in + BIASING_FORWARD
     methb = meth_in + BIASING_BACKWARD
 
-    IF (methpdic .eq. 1) THEN
-       methuse = methb
-    ELSE IF (methpdic .eq. 2) THEN
-       methuse = methf
+    IF (methpdic == 0) THEN
+       CALL c_diff_diag ( du_diag, d2u_diag, jlev, nlocal, methc, methc, 10)
+       myLu_diag_hydropress_FB(1:nlocal) = du_diag(1:nlocal,1) + localY(1:nlocal,1) 
     ELSE
-       methuse = methc
+       CALL c_diff_diag ( du_diag, d2u_diag, jlev, nlocal, methb, methb, 10)
+       myLu_diag_hydropress_FB(1:nlocal) = du_diag(1:nlocal,1) 
+       CALL c_diff_diag ( du_diag, d2u_diag, jlev, nlocal, methf, methf, 10)
+       d2u_diag(:,1) = 0.0_pr
+       DO i=1,nlocal
+          IF (x(i,1) .gt. 0.0_pr) d2u_diag(i,1) = 1.0_pr
+       END DO
+       myLu_diag_hydropress_FB(1:nlocal) = myLu_diag_hydropress_FB(1:nlocal)*d2u_diag(1:nlocal,1) + du_diag(1:nlocal,1)*(1.0_pr-d2u_diag(1:nlocal,1)) + localY(1:nlocal,1) 
     END IF
-
-    CALL c_diff_diag ( du_diag, d2u_diag, jlev, nlocal, methb, methb, 10)
-    myLu_diag_hydropress_FB(1:nlocal) = du_diag(1:nlocal,1) 
-    CALL c_diff_diag ( du_diag, d2u_diag, jlev, nlocal, methf, methf, 10)
-    !CALL smoothX(d2u_diag(:,1),nlocal,1,01)
-    !d2u_diag(:,1)=(d2u_diag(:,1)-peakchange)/(1.0_pr-2.0_pr*peakchange)  
-    d2u_diag(:,1) = 0.0_pr
-    DO i=1,nlocal
-       IF (x(i,1) .gt. 0.0_pr) d2u_diag(i,1) = 1.0_pr
-    END DO
-    myLu_diag_hydropress_FB(1:nlocal) = myLu_diag_hydropress_FB(1:nlocal)*d2u_diag(1:nlocal,1) + du_diag(1:nlocal,1)*(1.0_pr-d2u_diag(1:nlocal,1)) + localY(1:nlocal,1) 
 
     DO i=1,nlocal
        IF (ABS(x(i,1)) .lt. 1.0e-12) myLu_diag_hydropress_FB(i) = 1.0_pr
@@ -2175,25 +1642,23 @@ CONTAINS
     INTEGER, INTENT (IN) :: nlocal, ne_local, jlev
     REAL (pr), DIMENSION (nlocal,ne_local) :: myrhs_hydropress_FB
     INTEGER :: i, ii, idim
+    REAL (pr), DIMENSION (nlocal) :: localrho
     REAL (pr), DIMENSION (nlocal,1:Nspec-1) :: localY
     REAL (pr) :: myg, myr
 
-    IF (hydrofull) CALL shiftindices(globalY, localY, jlev, nlocal, ne_local)
-    IF (hydrofull) THEN
+    IF (hydrotype == 1) THEN
+       myrhs_hydropress_FB(1:nlocal,1) = 0.0_pr
+    ELSE
+       call shiftindices(globalrho, localrho, jlev, nlocal, ne_local)
+       call shiftindices(globalY, localY, jlev, nlocal, ne_local)
        DO ii=1,nlocal
-          myr = (1.0_pr-SUM(localY(ii,:)))/MW_in(Nspec)  !R
           myg = (1.0_pr-SUM(localY(ii,:)))*gr_in(Nspec)  !g in x-direction
           DO i=1,Nspec-1
-             myr = myr + localY(ii,i)/MW_in(i)
              myg = myg + gr_in(i)*localY(ii,i)
           END DO
-          localY(ii,1) = myg/Tconst/myr  
+          myrhs_hydropress_FB(ii,1) = -myg*localrho(ii)
        END DO
-    ELSE
-       localY(:,1) = pureg(curspec)/Tconst/pureR(curspec)  
     END IF
-
-    myrhs_hydropress_FB(1:nlocal,1) = 0.0_pr
 
     DO i=1,nlocal
        IF (ABS(x(i,1)) .lt. 1.0e-12) myrhs_hydropress_FB(i,1) = Pint
@@ -2202,497 +1667,6 @@ CONTAINS
     END DO
   END FUNCTION myrhs_hydropress_FB
 
-  SUBROUTINE my_hydropressln (myp,nlocal)
-    !--Gives hydrostatic ln[pressure] with constant Temperature
-    IMPLICIT NONE
-    INTEGER, PARAMETER :: ne_local = 1
-    INTEGER, INTENT (IN) :: nlocal
-    REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: myp
-    REAL (pr), DIMENSION (nlocal,ne_local) :: f
-    INTEGER, DIMENSION(ne_local) :: clip
-    INTEGER :: i, mymeth
-
-    IF (Linsdu == 1) THEN
-       f = myrhs_hydropressln_du(nlocal,ne_local,j_lev)
-    ELSE IF (Linsdu == 2) THEN
-       f = myrhs_hydropressln(nlocal,ne_local,j_lev)
-    ELSE
-       f = myrhs_hydropressln_d2u(nlocal,ne_local,j_lev)
-    END IF
-    clip = 0
-    mymeth = HIGH_ORDER
-
-    IF (useLins) THEN
-       IF (par_rank.EQ.0) PRINT *, 'In my_hydropressln, calling Linsolve.........'
-       IF (Linsdu == 1) THEN
-          CALL Linsolve (myp, f , mytol, nlocal, ne_local, clip, myLu_hydropressln_du, myLu_diag_hydropressln_du) !without scaling
-       ELSE IF (Linsdu == 2) THEN
-          CALL Linsolve (myp, f , mytol, nlocal, ne_local, clip, myLu_hydropressln, myLu_diag_hydropressln) !without scaling
-       ELSE
-          CALL Linsolve (myp, f , mytol, nlocal, ne_local, clip, myLu_hydropressln_d2u, myLu_diag_hydropressln_d2u) !without scaling
-       END IF
-       IF (par_rank.EQ.0) PRINT *, 'In my_hydropressln, ......................... Linsolved'
-    ELSE
-       IF (par_rank.EQ.0) PRINT *, 'In my_hydropressln, calling gmres.........'
-       CALL gmres (j_lev, mykry, nlocal, ne_local, mymeth, clip, myp, f, myLu_hydropressln, myLu_diag_hydropressln)
-!       CALL BiCGSTAB (j_lev, nlocal, ne_local, mylen, mymeth, clip, mytol, myp, f, myLu_hydropressln, myLu_diag_hydropressln) !without scaling
-!       CALL Jacoby (myp, f, j_lev, nlocal, ne_local,mylen, mymeth, clip, myLu_hydropressln, myLu_diag_hydropressln) !without scaling
-       IF (par_rank.EQ.0) PRINT *, 'In my_hydropressln, ...................... gmresed'
-    END IF
-  END SUBROUTINE my_hydropressln
-
-  FUNCTION myLu_hydropressln (jlev, myu, nlocal, ne_local, meth_in)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth_in
-    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: myu
-    REAL (pr), DIMENSION (nlocal*ne_local) :: myLu_hydropressln
-
-    INTEGER :: i, ii, meth, methc, methf, methb, methuse1, methuse2, idim
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: d2u
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-
-    methc = meth_in
-    methf = meth_in + BIASING_FORWARD
-    methb = meth_in + BIASING_BACKWARD
-
-    IF (methpdic .eq. 1) THEN
-       methuse1 = methb
-       methuse2 = methf
-    ELSE IF (methpdic .eq. 2) THEN
-       methuse1 = methf
-       methuse2 = methb
-    ELSE
-       methuse1 = methc
-       methuse2 = methc
-    END IF 
-
-    CALL c_diff_fast (              myu(1:nlocal), du(1,:,:), d2u(1,:,:), jlev, nlocal, methuse1, 10, 1, 1, 1)
-    myLu_hydropressln(1:nlocal) = du(1,:,1)
-    CALL c_diff_fast (myLu_hydropressln(1:nlocal), du(1,:,:), d2u(1,:,:), jlev, nlocal, methuse2, 10, 1, 1, 1)
-    myLu_hydropressln(1:nlocal) = du(1,:,1)
-
-    !--Boundary points
-    CALL c_diff_fast (              myu(1:nlocal), du(1,:,:), d2u(1,:,:), jlev, nlocal, methuse1, 10, 1, 1, 1)
-    i_p_face(0) = 1
-    DO i=1,dim
-       i_p_face(i) = i_p_face(i-1)*3
-    END DO
-    DO face_type = 0, 3**dim - 1
-       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-       IF( ABS(face(1)) == 1 ) THEN 
-          CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-          IF(nloc > 0) THEN
-             IF (face(1) == 1) THEN 
-                myLu_hydropressln(iloc(1:nloc)) = myu(iloc(1:nloc))  !Dirichlet conditions
-             ELSE IF (face(1) == -1) THEN
-                myLu_hydropressln(iloc(1:nloc)) = du(1,iloc(1:nloc),1)  !Neumann conditions
-             END IF
-          END IF
-       END IF
-    END DO
-  END FUNCTION myLu_hydropressln
-
-  FUNCTION myLu_diag_hydropressln (jlev,  nlocal, ne_local, meth_in)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth_in
-    REAL (pr), DIMENSION (nlocal*ne_local) :: myLu_diag_hydropressln
-
-    INTEGER :: i, ii, methc, methf, methb, methuse1, methuse2
-    REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-
-    methc = meth_in
-    methf = meth_in + BIASING_FORWARD
-    methb = meth_in + BIASING_BACKWARD
-
-    IF (methpdic .eq. 1) THEN
-       methuse1 = methb
-       methuse2 = methf
-    ELSE IF (methpdic .eq. 2) THEN
-       methuse1 = methf
-       methuse2 = methb
-    ELSE
-       methuse1 = methc
-       methuse2 = methc
-    END IF 
-
-    CALL c_diff_diag ( du_diag, d2u_diag, jlev, nlocal, methuse1, methuse2, -11)
-    myLu_diag_hydropressln(1:nlocal) = d2u_diag(1:nlocal,1)
-
-    !--Boundary points
-    i_p_face(0) = 1
-    DO i=1,dim
-       i_p_face(i) = i_p_face(i-1)*3
-    END DO
-    DO face_type = 0, 3**dim - 1
-       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-       IF( ABS(face(1)) == 1 ) THEN 
-          CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-          IF(nloc > 0) THEN
-             IF (face(1) == 1) THEN
-                myLu_diag_hydropressln(iloc(1:nloc)) = 1.0_pr   !Dirichlet conditions
-             ELSE IF (face(1) == -1) THEN
-                myLu_diag_hydropressln(iloc(1:nloc)) = du_diag(iloc(1:nloc),1)   !Neumann conditions
-             END IF
-          END IF
-       END IF
-    END DO
-  END FUNCTION myLu_diag_hydropressln
-
-  FUNCTION myrhs_hydropressln(nlocal, ne_local,jlev)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nlocal, ne_local, jlev
-    REAL (pr), DIMENSION (nlocal,ne_local) :: myrhs_hydropressln
-    INTEGER :: i, ii, idim, methc, methf, methb, methuse1, methuse2
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: d2u
-    REAL (pr), DIMENSION (nlocal,1:Nspec-1) :: localY
-    REAL (pr) :: myg, myr
-
-    IF (hydrofull) CALL shiftindices(globalY, localY, jlev, nlocal, ne_local)
-    IF (hydrofull) THEN
-       DO ii=1,nlocal
-          myr = (1.0_pr-SUM(localY(ii,:)))/MW_in(Nspec)  !R
-          myg = (1.0_pr-SUM(localY(ii,:)))*gr_in(Nspec)  !g in x-direction
-          DO i=1,Nspec-1
-             myr = myr + localY(ii,i)/MW_in(i)
-             myg = myg + gr_in(i)*localY(ii,i)
-          END DO
-          localY(ii,1) = myg/Tconst/myr  
-       END DO
-    ELSE
-       localY(:,1) = pureg(curspec)/Tconst/pureR(curspec)  
-    END IF
-
-    methc = 1
-    methf = 1 + BIASING_FORWARD
-    methb = 1 + BIASING_BACKWARD
-
-    IF (methpdic .eq. 1) THEN
-       methuse1 = methb
-       methuse2 = methf
-    ELSE IF (methpdic .eq. 2) THEN
-       methuse1 = methf
-       methuse2 = methb
-    ELSE
-       methuse1 = methc
-       methuse2 = methc
-    END IF 
-
-    myrhs_hydropressln(1:nlocal,1) = -localY(1:nlocal,1)  !rhs = -g/(R T_0)
-    CALL c_diff_fast (myrhs_hydropressln(1:nlocal,1), du(1,:,:), d2u(1,:,:), jlev, nlocal, methuse2, 10, 1, 1, 1)
-    myrhs_hydropressln(1:nlocal,1) = du(1,:,1)
-   
-    !--Boundary points
-    du(1,1:nlocal,1) = -localY(1:nlocal,1)  !rhs = -g/(R T_0)
-    i_p_face(0) = 1
-    DO i=1,dim
-       i_p_face(i) = i_p_face(i-1)*3
-    END DO
-    DO face_type = 0, 3**dim - 1
-       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-       IF( ABS(face(1)) == 1 ) THEN ! goes only through boundary points
-          CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-          IF(nloc > 0 ) THEN 
-             IF (face(1) == 1) THEN
-                DO i=1,nloc
-                   myrhs_hydropressln(iloc(i),1) = DLOG(Ptop) !Dirichlet conditions
-                END DO
-             ELSE IF (face(1) == -1) THEN
-                myrhs_hydropressln(iloc(1:nloc),1) = du(1,iloc(1:nloc),1)
-             END IF
-          END IF
-       END IF
-    END DO
-  END FUNCTION myrhs_hydropressln
-
-  FUNCTION myLu_hydropressln_d2u (jlev, myu, nlocal, ne_local, meth_in)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth_in
-    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: myu
-    REAL (pr), DIMENSION (nlocal*ne_local) :: myLu_hydropressln_d2u
-
-    INTEGER :: i, ii, meth, methc, idim
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: d2u
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-
-    methc = meth_in
-
-    CALL c_diff_fast (myu(1:nlocal), du(1,:,:), d2u(1,:,:), jlev, nlocal, methc, 11, 1, 1, 1)
-    myLu_hydropressln_d2u(1:nlocal) = d2u(1,:,1)
-
-    !--Boundary points
-    i_p_face(0) = 1
-    DO i=1,dim
-       i_p_face(i) = i_p_face(i-1)*3
-    END DO
-    DO face_type = 0, 3**dim - 1
-       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-       IF( ABS(face(1)) == 1 ) THEN 
-          CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-          IF(nloc > 0) THEN
-             IF (face(1) == 1) THEN 
-                myLu_hydropressln_d2u(iloc(1:nloc)) = myu(iloc(1:nloc))  !Dirichlet conditions
-             ELSE IF (face(1) == -1) THEN
-                myLu_hydropressln_d2u(iloc(1:nloc)) = du(1,iloc(1:nloc),1)  !Neumann conditions
-             END IF
-          END IF
-       END IF
-    END DO
-  END FUNCTION myLu_hydropressln_d2u
-
-  FUNCTION myLu_diag_hydropressln_d2u (jlev,  nlocal, ne_local, meth_in)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth_in
-    REAL (pr), DIMENSION (nlocal*ne_local) :: myLu_diag_hydropressln_d2u
-
-    INTEGER :: i, ii, methc
-    REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-
-    methc = meth_in
-
-    CALL c_diff_diag ( du_diag, d2u_diag, jlev, nlocal, methc, methc, 11)
-    myLu_diag_hydropressln_d2u(1:nlocal) = d2u_diag(1:nlocal,1)
-
-    !--Boundary points
-    i_p_face(0) = 1
-    DO i=1,dim
-       i_p_face(i) = i_p_face(i-1)*3
-    END DO
-    DO face_type = 0, 3**dim - 1
-       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-       IF( ABS(face(1)) == 1 ) THEN 
-          CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-          IF(nloc > 0) THEN
-             IF (face(1) == 1) THEN
-                myLu_diag_hydropressln_d2u(iloc(1:nloc)) = 1.0_pr   !Dirichlet conditions
-             ELSE IF (face(1) == -1) THEN
-                myLu_diag_hydropressln_d2u(iloc(1:nloc)) = du_diag(iloc(1:nloc),1)   !Neumann conditions
-             END IF
-          END IF
-       END IF
-    END DO
-  END FUNCTION myLu_diag_hydropressln_d2u
-
-  FUNCTION myrhs_hydropressln_d2u(nlocal, ne_local,jlev)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nlocal, ne_local, jlev
-    REAL (pr), DIMENSION (nlocal,ne_local) :: myrhs_hydropressln_d2u
-    INTEGER :: i, ii, idim, methc
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: d2u
-    REAL (pr), DIMENSION (nlocal,1:Nspec-1) :: localY
-    REAL (pr) :: myg, myr
-
-    IF (hydrofull) CALL shiftindices(globalY, localY, jlev, nlocal, ne_local)
-    IF (hydrofull) THEN
-       DO ii=1,nlocal
-          myr = (1.0_pr-SUM(localY(ii,:)))/MW_in(Nspec)  !R
-          myg = (1.0_pr-SUM(localY(ii,:)))*gr_in(Nspec)  !g in x-direction
-          DO i=1,Nspec-1
-             myr = myr + localY(ii,i)/MW_in(i)
-             myg = myg + gr_in(i)*localY(ii,i)
-          END DO
-          localY(ii,1) = myg/Tconst/myr  
-       END DO
-    ELSE
-       localY(:,1) = pureg(curspec)/Tconst/pureR(curspec)  
-    END IF
-
-    methc = 1
-
-    myrhs_hydropressln_d2u(1:nlocal,1) = -localY(1:nlocal,1)  !rhs = -g/(R T_0)
-    CALL c_diff_fast (myrhs_hydropressln_d2u(1:nlocal,1), du(1,:,:), d2u(1,:,:), jlev, nlocal, methc, 10, 1, 1, 1)
-    myrhs_hydropressln_d2u(1:nlocal,1) = du(1,:,1)
-   
-    !--Boundary points
-    du(1,1:nlocal,1) = -localY(1:nlocal,1)  !rhs = -g/(R T_0)
-    i_p_face(0) = 1
-    DO i=1,dim
-       i_p_face(i) = i_p_face(i-1)*3
-    END DO
-    DO face_type = 0, 3**dim - 1
-       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-       IF( ABS(face(1)) == 1 ) THEN ! goes only through boundary points
-          CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-          IF(nloc > 0 ) THEN 
-             IF (face(1) == 1) THEN
-                DO i=1,nloc
-                   myrhs_hydropressln_d2u(iloc(i),1) = DLOG(Ptop)  !Dirichlet conditions
-                END DO
-             ELSE IF (face(1) == -1) THEN
-                myrhs_hydropressln_d2u(iloc(1:nloc),1) = du(1,iloc(1:nloc),1)
-             END IF
-          END IF
-       END IF
-    END DO
-  END FUNCTION myrhs_hydropressln_d2u
-
-  FUNCTION myLu_hydropressln_du (jlev, myu, nlocal, ne_local, meth_in)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth_in
-    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: myu
-    REAL (pr), DIMENSION (nlocal*ne_local) :: myLu_hydropressln_du
-
-    INTEGER :: i, ii, ie, meth, methc, methf, methb, methuse, idim, shift
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: d2u
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-
-    methc = meth_in
-    methf = meth_in + BIASING_FORWARD
-    methb = meth_in + BIASING_BACKWARD
-
-    IF (methpdic .eq. 1) THEN
-       methuse = methb
-    ELSE IF (methpdic .eq. 2) THEN
-       methuse = methf
-    ELSE
-       methuse = methc
-    END IF
-
-    CALL c_diff_fast (myu, du, d2u, jlev, nlocal, methuse, 10, ne_local, 1, ne_local)
-
-    DO ie = 1, ne_local
-       shift=(ie-1)*nlocal
-       myLu_hydropressln_du(shift+1:shift+nlocal) = du(ie,1:nlocal,1) !du/dx
-
-       !--Boundary points
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( face(1) == 1 ) THEN
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0) THEN                 
-                myLu_hydropressln_du(shift+iloc(1:nloc)) = myu(shift+iloc(1:nloc))  !Dirichlet conditions
-             END IF
-          END IF
-       END DO
-    END DO
-  END FUNCTION myLu_hydropressln_du
-
-  FUNCTION myLu_diag_hydropressln_du (jlev,  nlocal, ne_local, meth_in)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth_in
-    REAL (pr), DIMENSION (nlocal*ne_local) :: myLu_diag_hydropressln_du
-
-    INTEGER :: i, ii, ie, shift, methc, methf, methb, methuse
-    REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-
-    methc = meth_in
-    methf = meth_in + BIASING_FORWARD
-    methb = meth_in + BIASING_BACKWARD
-
-    IF (methpdic .eq. 1) THEN
-       methuse = methb
-    ELSE IF (methpdic .eq. 2) THEN
-       methuse = methf
-    ELSE
-       methuse = methc
-    END IF
-
-    CALL c_diff_diag ( du_diag, d2u_diag, jlev, nlocal, methuse, methuse, 10)
-
-    DO ie = 1, ne_local
-       shift=(ie-1)*nlocal
-       myLu_diag_hydropressln_du(shift+1:shift+nlocal) = du_diag(1:nlocal,1)
-       !--Boundary points
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( face(1) == 1 ) THEN
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0) THEN
-                myLu_diag_hydropressln_du(shift+iloc(1:nloc)) = 1.0_pr   !Dirichlet conditions
-             END IF
-          END IF
-       END DO
-    END DO
-  END FUNCTION myLu_diag_hydropressln_du
-
-  FUNCTION myrhs_hydropressln_du(nlocal, ne_local,jlev)
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nlocal, ne_local, jlev
-    REAL (pr), DIMENSION (nlocal,ne_local) :: myrhs_hydropressln_du
-    INTEGER :: i, ii, idim
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-    REAL (pr), DIMENSION (nlocal,1:Nspec-1) :: localY
-    REAL (pr) :: myg, myr
-
-    IF (hydrofull) CALL shiftindices(globalY, localY, jlev, nlocal, ne_local)
-    IF (hydrofull) THEN
-       DO ii=1,nlocal
-          myr = (1.0_pr-SUM(localY(ii,:)))/MW_in(Nspec)  !R
-          myg = (1.0_pr-SUM(localY(ii,:)))*gr_in(Nspec)  !g in x-direction
-          DO i=1,Nspec-1
-             myr = myr + localY(ii,i)/MW_in(i)
-             myg = myg + gr_in(i)*localY(ii,i)
-          END DO
-          localY(ii,1) = myg/Tconst/myr  
-       END DO
-    ELSE
-       localY(:,1) = pureg(curspec)/Tconst/pureR(curspec)  
-    END IF
-
-       myrhs_hydropressln_du(1:nlocal,1) = -localY(1:nlocal,1) !rhs = -g/(R T_0)
-
-       !--Boundary points
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( face(1) == 1 ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN
-                DO i=1,nloc
-                   myrhs_hydropressln_du(iloc(i),1) = DLOG(Ptop)  !Dirichlet conditions
-                END DO
-             END IF
-          END IF
-       END DO
-
-  END FUNCTION myrhs_hydropressln_du
 
 !--********************************  
   ! Arguments
@@ -2744,7 +1718,7 @@ CONTAINS
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 IF( face(1) == 1  ) THEN
-                 IF (BCver == -100) THEN
+                 IF (BCver == 100) THEN
                    IF(ie == nvel(1)) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
                    END IF
@@ -2901,7 +1875,7 @@ CONTAINS
                  ELSE
                  END IF
                 ELSE IF( face(1) == -1  ) THEN
-                 IF (BCver == -100) THEN
+                 IF (BCver == 100) THEN
                    IF(ie == nvel(1)) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
                    END IF
@@ -3104,7 +2078,7 @@ CONTAINS
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 IF( face(1) == 1  ) THEN 
-                 IF (BCver == -100) THEN
+                 IF (BCver == 100) THEN
                    IF(ie == nvel(1)) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    END IF
@@ -3253,7 +2227,7 @@ CONTAINS
                  ELSE
                  END IF
                 ELSE IF( face(1) == -1  ) THEN 
-                 IF (BCver == -100) THEN
+                 IF (BCver == 100) THEN
                    IF(ie == nvel(1)) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    END IF
@@ -3444,7 +2418,7 @@ CONTAINS
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 IF( face(1) == 1  ) THEN              
-                 IF (BCver == -100) THEN
+                 IF (BCver == 100) THEN
                    IF(ie == nvel(1)) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    END IF
@@ -3596,7 +2570,7 @@ CONTAINS
                  ELSE
                  END IF
                 ELSE IF( face(1) == -1  ) THEN              
-                 IF (BCver == -100) THEN
+                 IF (BCver == 100) THEN
                    IF(ie == nvel(1)) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    END IF
@@ -3771,7 +2745,8 @@ CONTAINS
     REAL (pr), DIMENSION (:,:),   ALLOCATABLE :: pres
     REAL (pr), DIMENSION (:,:,:), ALLOCATABLE :: du, d2u
     REAL (pr), DIMENSION (:,:),   ALLOCATABLE :: charX
-    INTEGER :: l
+    REAL (pr) :: faceval
+    INTEGER :: l, faceint
 
     IF (ALLOCATED(temprhs_loc)) DEALLOCATE(temprhs_loc)
     ALLOCATE(temprhs_loc(myne_loc*mynloc))
@@ -3798,7 +2773,7 @@ CONTAINS
     IF (ALLOCATED(pres)) DEALLOCATE(pres) 
     IF (ALLOCATED(du)) DEALLOCATE(du) 
     IF (ALLOCATED(d2u)) DEALLOCATE(d2u) 
-    ALLOCATE(pres(mynloc,2),du(2,mynloc,dim),d2u(2,mynloc,dim))
+    ALLOCATE(pres(mynloc,Nspec+1),du(2,mynloc,dim),d2u(2,mynloc,dim))
 
     d2u(1,:,1) = 1.0_pr-SUM(ulc(:,nspc(1):nspc(Nspec-1)),DIM=2)/ulc(:,nden) !Y_Nspec
     d2u(2,:,1) = d2u(1,:,1)*cp_in(Nspec)  !cp_Nspec
@@ -3812,7 +2787,16 @@ CONTAINS
     d2u(1,:,2) = SQRT(d2u(1,:,1)*pres(:,1)/ulc(:,nden))  !c=SQRT(gamma*P/rho)
     pres(:,2) = ulc(:,nvel(1))/ulc(:,nden) !2: u
 
-    CALL c_diff_fast(pres(:,2), du(2,:,:), d2u(2,:,:), myjl, mynloc, mymeth, 10, 1, 1, 1) 
+    IF ((methpd .ne. 0) .OR. splitFBpress) THEN 
+       DO l=1,Nspec-1
+          pres(:,2+l) = ulc(:,nspc(l))/ulc(:,nden)
+       END DO
+       du(1,:,1) = pres(:,1)
+       CALL dpdx (du(1,:,1),ng,pres(:,3:Nspec+1),2*methpd+mymeth,myjl,splitFBpress)
+       CALL c_diff_fast(pres(:,2), du(2,:,:), d2u(2,:,:), myjl, mynloc, mymeth, 10, 1, 1, 1)  
+    ELSE
+       CALL c_diff_fast(pres(:,1:2), du(1:2,:,:), d2u(1:2,:,:), myjl, mynloc, mymeth, 10, 2, 1, 2) 
+    END IF
 
     i_p_face(0) = 1
     DO i=1,dim
@@ -3827,7 +2811,10 @@ CONTAINS
                 IF (ALLOCATED(charX)) DEALLOCATE(charX)
                 ALLOCATE(charX(nloc,2))
 
-                charX(1:nloc,1) = ulc(iloc(1:nloc),nden)*du(2,iloc(1:nloc),1)
+                faceval=REAL(face(1),pr)
+                faceint=(3-face(1))/2
+
+                charX(1:nloc,1) = ulc(iloc(1:nloc),nden)*du(2,iloc(1:nloc),1)+faceval/d2u(1,iloc(1:nloc),2)*(du(1,iloc(1:nloc),1)-dP0(faceint))  
                 charX(1:nloc,2) = charX(1:nloc,1)*d2u(1,iloc(1:nloc),2)**2
 
                 myrhs_loc((nden-1)*mynloc+iloc(1:nloc)) = myrhs_loc((nden-1)*mynloc+iloc(1:nloc)) - charX(1:nloc,1)
@@ -3868,8 +2855,8 @@ CONTAINS
     REAL (pr), DIMENSION (:,:),   ALLOCATABLE :: pres !p0, p',u0, u'
     REAL (pr), DIMENSION (:,:,:), ALLOCATABLE :: du, d2u
     REAL (pr), DIMENSION (:,:),   ALLOCATABLE :: charX, charX_prev
-    
-    INTEGER :: l
+    REAL (pr) :: faceval
+    INTEGER :: l, faceint
 
     IF (ALLOCATED(tempDrhs_loc)) DEALLOCATE(tempDrhs_loc)
     ALLOCATE(tempDrhs_loc(myne_loc*mynloc))
@@ -3896,7 +2883,7 @@ CONTAINS
     IF (ALLOCATED(pres)) DEALLOCATE(pres) 
     IF (ALLOCATED(du)) DEALLOCATE(du) 
     IF (ALLOCATED(d2u)) DEALLOCATE(d2u) 
-    ALLOCATE(pres(mynloc,4), du(2,mynloc,dim),d2u(4,mynloc,dim))
+    ALLOCATE(pres(mynloc,Nspec+3), du(4,mynloc,dim),d2u(4,mynloc,dim))
 
     d2u(1,:,1) = 1.0_pr-SUM(ulc_prev(:,nspc(1):nspc(Nspec-1)),DIM=2)/ulc_prev(:,nden) !Y0_Nspec
     d2u(1,:,2) = (SUM(ulc_prev(:,nspc(1):nspc(Nspec-1)),DIM=2)*ulc(:,nden)/ulc_prev(:,nden) - SUM(ulc(:,nspc(1):nspc(Nspec-1)),DIM=2))/ulc_prev(:,nden) !Y'_Nspec 
@@ -3922,7 +2909,18 @@ CONTAINS
     pres(:,3) = ulc_prev(:,nvel(1))/ulc_prev(:,nden)  !3: u0
     pres(:,4) = (ulc(:,nvel(1)) - ulc_prev(:,nvel(1))*ulc(:,nden)/ulc_prev(:,nden) )/ulc_prev(:,nden) !4: u'
  
-    CALL c_diff_fast(pres(:,3:4), du(1:2,:,:), d2u(1:2,:,:), myjl, mynloc, mymeth, 10, 2, 1, 2) 
+    IF ((methpd .ne. 0) .OR. splitFBpress) THEN 
+       DO l=1,Nspec-1
+          pres(:,4+l) = ulc(:,nspc(l))/ulc(:,nden)
+       END DO
+       du(1,:,1) = pres(:,1)
+       CALL dpdx (du(1,:,1),ng,pres(:,5:Nspec+3),2*methpd+mymeth,myjl,splitFBpress)
+       du(2,:,1) = pres(:,2)
+       CALL dpdx (du(2,:,1),ng,pres(:,5:Nspec+3),2*methpd+mymeth,myjl,splitFBpress)
+       CALL c_diff_fast(pres(:,3:4), du(3:4,:,:), d2u(3:4,:,:), myjl, mynloc, mymeth, 10, 2, 1, 2)  
+    ELSE
+       CALL c_diff_fast(pres(:,1:4), du(1:4,:,:), d2u(1:4,:,:), myjl, mynloc, mymeth, 10, 4, 1, 4) 
+    END IF
 
     i_p_face(0) = 1
     DO i=1,dim
@@ -3938,10 +2936,14 @@ CONTAINS
                 IF (ALLOCATED(charX_prev)) DEALLOCATE(charX_prev)
                 ALLOCATE(charX(nloc,2),charX_prev(nloc,2))
 
-                charX_prev(1:nloc,1) = ulc_prev(iloc(1:nloc),nden)*du(1,iloc(1:nloc),1)
+                faceval=REAL(face(1),pr)
+                faceint=(3-face(1))/2
+
+                charX_prev(1:nloc,1) = ulc_prev(iloc(1:nloc),nden)*du(3,iloc(1:nloc),1)+faceval/d2u(1,iloc(1:nloc),2)*(du(1,iloc(1:nloc),1)-dP0(faceint))  
                 charX_prev(1:nloc,2) = charX_prev(1:nloc,1)*d2u(1,iloc(1:nloc),2)**2
 
-                charX(1:nloc,1) = ulc_prev(iloc(1:nloc),nden)*du(2,iloc(1:nloc),1) + ulc(iloc(1:nloc),nden)*du(1,iloc(1:nloc),1) 
+                charX(1:nloc,1) = ulc_prev(iloc(1:nloc),nden)*du(2,iloc(1:nloc),1) + ulc(iloc(1:nloc),nden)*du(1,iloc(1:nloc),1) + &
+                                  faceval/d2u(1,iloc(1:nloc),2)*du(2,iloc(1:nloc),1) - faceval*d2u(3,iloc(1:nloc),2)*(du(1,iloc(1:nloc),1)-dP0(faceint))/d2u(1,iloc(1:nloc),2)**2
                 charX(1:nloc,2) = charX(1:nloc,1)*d2u(1,iloc(1:nloc),2)**2 + charX_prev(1:nloc,1)*2.0_pr*d2u(1,iloc(1:nloc),2)*d2u(3,iloc(1:nloc),2)
 
                 Dmyrhs_loc((nden-1)*mynloc+iloc(1:nloc)) = Dmyrhs_loc((nden-1)*mynloc+iloc(1:nloc)) - charX(1:nloc,1)
@@ -6410,56 +5412,29 @@ CONTAINS
     INTEGER :: ie, i, shift
     REAL (pr), DIMENSION (myne_loc,mynloc,dim) :: du, d2u
     REAL (pr), DIMENSION (mynloc,2) :: bigU
-    REAL (pr) :: topbnd, botbnd, buffsize
     REAL (pr), DIMENSION (mynloc,myne_loc) :: myu_zer
           
     myu_zer(:,:) = 0.0_pr
+    d2u(1,:,1) = 1.0_pr
+    d2u(1,:,1)=(SIGN(d2u(1,:,1),x(:,1)) + 1.0_pr)/2.0_pr;
     IF (pertcnvt) THEN
-       DO i=1,mynloc
-          IF (x(i,1)<0.0_pr) THEN
-             myu_zer(i,nden)                  = bndvals(nden,1)                      *DEXP(-pureg(2)/pureR(2)/Tconst*(x(i,1)-bndvals(dim+Nspec+3,1)))
-             myu_zer(i,neng)                  = bndvals(nprs,1)/(puregamma(2)-1.0_pr)*DEXP(-pureg(2)/pureR(2)/Tconst*(x(i,1)-bndvals(dim+Nspec+3,1)))
-             myu_zer(i,nspc(1):nspc(Nspec-1)) = bndvals(nspc(1):nspc(Nspec-1),1)     *DEXP(-pureg(2)/pureR(2)/Tconst*(x(i,1)-bndvals(dim+Nspec+3,1)))
-         ELSE IF (x(i,1)>=0.0_pr) THEN
-             myu_zer(i,nden)                  = bndvals(nden,2)                      *DEXP(-pureg(1)/pureR(1)/Tconst*(x(i,1)-bndvals(dim+Nspec+3,2)))
-             myu_zer(i,neng)                  = bndvals(nprs,2)/(puregamma(1)-1.0_pr)*DEXP(-pureg(1)/pureR(1)/Tconst*(x(i,1)-bndvals(dim+Nspec+3,2)))
-             myu_zer(i,nspc(1):nspc(Nspec-1)) = bndvals(nspc(1):nspc(Nspec-1),2)     *DEXP(-pureg(1)/pureR(1)/Tconst*(x(i,1)-bndvals(dim+Nspec+3,2)))
-          END IF
+       myu_zer(:,nden)       = bndvals(nden,1)                      *EXP(-pureg(2)/pureR(2)/Tconst*(x(:,1)-bndvals(dim+Nspec+3,1))) * (1.0_pr-d2u(1,:,1)) + &
+                               bndvals(nden,2)                      *EXP(-pureg(1)/pureR(1)/Tconst*(x(:,1)-bndvals(dim+Nspec+3,2))) * d2u(1,:,1)
+       myu_zer(:,neng)       = bndvals(nprs,1)/(puregamma(2)-1.0_pr)*EXP(-pureg(2)/pureR(2)/Tconst*(x(:,1)-bndvals(dim+Nspec+3,1))) * (1.0_pr-d2u(1,:,1)) + &
+                               bndvals(nprs,2)/(puregamma(1)-1.0_pr)*EXP(-pureg(1)/pureR(1)/Tconst*(x(:,1)-bndvals(dim+Nspec+3,2))) * d2u(1,:,1)
+       DO i=1,Nspec-1
+          myu_zer(:,nspc(i)) = bndvals(nspc(i),1)                   *EXP(-pureg(2)/pureR(2)/Tconst*(x(:,1)-bndvals(dim+Nspec+3,1))) * (1.0_pr-d2u(1,:,1)) + &
+                               bndvals(nspc(i),2)                   *EXP(-pureg(1)/pureR(1)/Tconst*(x(:,1)-bndvals(dim+Nspec+3,2))) * d2u(1,:,1)
        END DO
     END IF
-
     myu_zer = ulc - myu_zer
-
     CALL c_diff_fast(myu_zer, du, d2u, myjl, mynloc, mymeth, 10, myne_loc, 1, myne_loc) 
-    
-    buffsize=(xyzlimits(2,1)-xyzlimits(1,1))*buffDomFrac/2.0
-    botbnd=xyzlimits(1,1)+buffsize
-    topbnd=xyzlimits(2,1)-buffsize
-    
-    bigU(:,:)=0.0_pr
-    IF (polyconv) THEN
-       DO i=1,mynloc
-          IF (x(i,1)<botbnd) THEN
-             bigU(i,1)=((botbnd-x(i,1))/buffsize)**buffBeta
-          ELSE IF (x(i,1)>topbnd) THEN
-             bigU(i,2)=((x(i,1)-topbnd)/buffsize)**buffBeta
-          END IF
-       END DO
-    ELSE
-       DO i=1,mynloc
-          IF (x(i,1)<botbnd) THEN
-             bigU(i,1)=(1.0_pr + TANH(((botbnd-x(i,1))/buffsize - buffOff)*buffFac))/2.0_pr
-          ELSE IF (x(i,1)>topbnd) THEN
-             bigU(i,2)=(1.0_pr + TANH(((x(i,1)-topbnd)/buffsize - buffOff)*buffFac))/2.0_pr
-          END IF
-       END DO
-    END IF
-
+   
+    CALL user_bufferfunc(bigU, mynloc, buffcvd, polyconv)
     DO ie=1,myne_loc
        shift = (ie-1)*mynloc   
        myrhs_loc(shift+1:shift+mynloc) = myrhs_loc(shift+1:shift+mynloc) - (bigU(:,2)*c0(1)-bigU(:,1)*c0(2))*buffU0*du(ie,:,1)
     END DO
-
   END SUBROUTINE user_convectzone_BC_rhs 
 
   SUBROUTINE user_convectzone_BC_Drhs (Dmyrhs_loc, ulc, ulc_prev, myne_loc, mynloc, myjl, mymeth)
@@ -6471,33 +5446,9 @@ CONTAINS
     INTEGER :: ie, i, shift
     REAL (pr), DIMENSION (myne_loc,mynloc,dim) :: du, d2u
     REAL (pr), DIMENSION (mynloc,2) :: bigU
-    REAL (pr) :: topbnd, botbnd, buffsize    
 
     CALL c_diff_fast(ulc, du, d2u, myjl, mynloc, mymeth, 10, myne_loc, 1, myne_loc) 
-    
-    buffsize=(xyzlimits(2,1)-xyzlimits(1,1))*buffDomFrac/2.0
-    botbnd=xyzlimits(1,1)+buffsize
-    topbnd=xyzlimits(2,1)-buffsize
-    
-    bigU(:,:)=0.0_pr
-    IF (polyconv) THEN
-       DO i=1,mynloc
-          IF (x(i,1)<botbnd) THEN
-             bigU(i,1)=((botbnd-x(i,1))/buffsize)**buffBeta
-          ELSE IF (x(i,1)>topbnd) THEN
-             bigU(i,2)=((x(i,1)-topbnd)/buffsize)**buffBeta
-          END IF
-       END DO
-    ELSE
-       DO i=1,mynloc
-          IF (x(i,1)<botbnd) THEN
-             bigU(i,1)=(1.0_pr + TANH(((botbnd-x(i,1))/buffsize - buffOff)*buffFac))/2.0_pr
-          ELSE IF (x(i,1)>topbnd) THEN
-             bigU(i,2)=(1.0_pr + TANH(((x(i,1)-topbnd)/buffsize - buffOff)*buffFac))/2.0_pr
-          END IF
-       END DO
-    END IF
-
+    CALL user_bufferfunc(bigU, mynloc, buffcvd, polyconv)
     DO ie=1,myne_loc
        shift = (ie-1)*mynloc   
        Dmyrhs_loc(shift+1:shift+mynloc) = Dmyrhs_loc(shift+1:shift+mynloc) - (bigU(:,2)*c0(1)-bigU(:,1)*c0(2))*buffU0*du(ie,:,1)
@@ -6513,45 +5464,21 @@ CONTAINS
     REAL (pr), DIMENSION (mynloc,dim) :: du_diag_local, d2u_diag_local
     INTEGER :: ie, i, shift
     REAL (pr), DIMENSION (mynloc,2) :: bigU
-    REAL (pr) :: topbnd, botbnd, buffsize    
 
     CALL c_diff_diag(du_diag_local, d2u_diag_local, j_lev, mynloc, mymeth, mymeth, 10)
-
-    buffsize=(xyzlimits(2,1)-xyzlimits(1,1))*buffDomFrac/2.0
-    botbnd=xyzlimits(1,1)+buffsize
-    topbnd=xyzlimits(2,1)-buffsize
-    
-    bigU(:,:)=0.0_pr
-    IF (polyconv) THEN
-       DO i=1,mynloc
-          IF (x(i,1)<botbnd) THEN
-             bigU(i,1)=((botbnd-x(i,1))/buffsize)**buffBeta
-          ELSE IF (x(i,1)>topbnd) THEN
-             bigU(i,2)=((x(i,1)-topbnd)/buffsize)**buffBeta
-          END IF
-       END DO
-    ELSE
-       DO i=1,mynloc
-          IF (x(i,1)<botbnd) THEN
-             bigU(i,1)=(1.0_pr + TANH(((botbnd-x(i,1))/buffsize - buffOff)*buffFac))/2.0_pr
-          ELSE IF (x(i,1)>topbnd) THEN
-             bigU(i,2)=(1.0_pr + TANH(((x(i,1)-topbnd)/buffsize - buffOff)*buffFac))/2.0_pr
-          END IF
-       END DO
-    END IF
-
+    CALL user_bufferfunc(bigU, mynloc, buffcvd, polyconv)
     DO ie=1,myne_loc
        shift = (ie-1)*mynloc   
        Drhs_diag_local(shift+1:shift+mynloc) = Drhs_diag_local(shift+1:shift+mynloc) - (bigU(:,2)*c0(1)-bigU(:,1)*c0(2))*buffU0*du_diag_local(:,1)
     END DO
-
   END SUBROUTINE user_convectzone_BC_Drhs_diag 
 
-
-  SUBROUTINE user_bufferfunc (bigU, mynloc)
+  SUBROUTINE user_bufferfunc (bigU, mynloc, buffd,locpoly)
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: mynloc
     REAL (pr), DIMENSION (mynloc,2), INTENT(INOUT) :: bigU
+    REAL (pr), DIMENSION (5), INTENT(IN) :: buffd
+    LOGICAL, INTENT(IN) :: locpoly
 
     REAL (pr), DIMENSION (mynloc,2) :: bigU2
     INTEGER :: ie, i, shift, stri, stpi
@@ -6564,7 +5491,7 @@ CONTAINS
     botbnd=xyzlimits(1,1)+buffd(1)
     topbnd=xyzlimits(2,1)-buffd(1)
     IF (buffsize>0.0_pr) THEN
-       IF (polybuff) THEN
+       IF (locpoly) THEN
           bigU(:,1)=((botbnd-MIN(botbnd,MAX(botbnd-buffd(2),x(:,1))))/buffsize)**buffBeta;
           bigU(:,2)=((MAX(topbnd,MIN(topbnd+buffd(2),x(:,1)))-topbnd)/buffsize)**buffBeta;
        ELSE
@@ -6590,7 +5517,7 @@ CONTAINS
     botbnd=xyzlimits(1,1)+(buffd(1)-buffd(2)-buffd(3));
     topbnd=xyzlimits(2,1)-(buffd(1)-buffd(2)-buffd(3));
     IF (buffsize>0.0_pr) THEN
-       IF (polybuff) THEN
+       IF (locpoly) THEN
            bigU2(:,1)=((buffd(4)-(botbnd-MIN(botbnd,MAX(botbnd-buffd(4),x(:,1)))))/buffsize)**buffBeta - 1.0_pr;
            bigU2(:,2)=((buffd(4)-(MAX(topbnd,MIN(topbnd+buffd(4),x(:,1)))-topbnd))/buffsize)**buffBeta - 1.0_pr;
        ELSE
@@ -6651,7 +5578,8 @@ CONTAINS
        CALL user_bndfunc(myflxfunc, mynloc, myjl)  !puts 1.0 on boundaries, 0.0 elsewhere 
        DO j=1,dim
           DO i=1,dim
-             IF ((i.ne.j) .AND. (MIN(i,j).eq.1)) THEN
+             !IF ((i.ne.j) .AND. (MIN(i,j).eq.1)) THEN
+             IF ((i.ne.j) .AND. (j.eq.1)) THEN
                 IF (globFlux==1) THEN
                    flxfunc(i,:,j) = 0.0_pr
                 ELSE
@@ -6682,7 +5610,7 @@ CONTAINS
     REAL (pr),        INTENT (IN) :: t_local
     REAL (pr), DIMENSION (nlocal) :: user_chi
     REAL (pr), DIMENSION (nlocal,2) :: bigU
-    CALL user_bufferfunc(bigU, nlocal)
+    CALL user_bufferfunc(bigU, nlocal, buffRed, polybuffRe)
     user_chi(:) = bigU(:,1) + bigU(:,2)
   END FUNCTION user_chi
 
@@ -6694,30 +5622,8 @@ CONTAINS
 
     INTEGER :: ie, i, shift, stri, stpi
     REAL (pr), DIMENSION (mynloc,2) :: bigU
-    REAL (pr) :: topbnd, botbnd, buffsize    
 
-    buffsize=(xyzlimits(2,1)-xyzlimits(1,1))*buffDomFrac/2.0
-    botbnd=xyzlimits(1,1)+buffsize
-    topbnd=xyzlimits(2,1)-buffsize
-    
-    bigU(:,:)=0.0_pr
-    IF (polybuff) THEN
-       DO i=1,mynloc
-          IF (x(i,1)<botbnd) THEN
-             bigU(i,1)=((botbnd-x(i,1))/buffsize)**buffBeta
-          ELSE IF (x(i,1)>topbnd) THEN
-             bigU(i,2)=((x(i,1)-topbnd)/buffsize)**buffBeta
-          END IF
-       END DO
-    ELSE
-       DO i=1,mynloc
-          IF (x(i,1)<botbnd) THEN
-             bigU(i,1)=(1.0_pr + TANH(((botbnd-x(i,1))/buffsize - buffOff)*buffFac))/2.0_pr
-          ELSE IF (x(i,1)>topbnd) THEN
-             bigU(i,2)=(1.0_pr + TANH(((x(i,1)-topbnd)/buffsize - buffOff)*buffFac))/2.0_pr
-          END IF
-       END DO
-    END IF
+    CALL user_bufferfunc(bigU, mynloc, buffbfd, polybuff)
 
     stri=1
     stpi=myne_loc
@@ -6751,7 +5657,6 @@ CONTAINS
           myrhs_loc(shift+1:shift+mynloc) = myrhs_loc(shift+1:shift+mynloc) - buffSig*((bigU(:,2)+bigU(:,1))*ulc(:,ie)-bigU(:,1)*bndvals(ie,1)-bigU(:,2)*bndvals(ie,2)) 
        END DO
     END IF
-
   END SUBROUTINE user_bufferzone_BC_rhs 
 
   SUBROUTINE user_bufferzone_BC_Drhs (Dmyrhs_loc, ulc, ulc_prev, myne_loc, mynloc, myjl, mymeth)
@@ -6762,30 +5667,8 @@ CONTAINS
 
     INTEGER :: ie, i, shift, stri, stpi
     REAL (pr), DIMENSION (mynloc,2) :: bigU
-    REAL (pr) :: topbnd, botbnd, buffsize    
 
-    buffsize=(xyzlimits(2,1)-xyzlimits(1,1))*buffDomFrac/2.0
-    botbnd=xyzlimits(1,1)+buffsize
-    topbnd=xyzlimits(2,1)-buffsize
-    
-    bigU(:,:)=0.0_pr
-    IF (polybuff) THEN
-       DO i=1,mynloc
-          IF (x(i,1)<botbnd) THEN
-             bigU(i,1)=((botbnd-x(i,1))/buffsize)**buffBeta
-          ELSE IF (x(i,1)>topbnd) THEN
-             bigU(i,2)=((x(i,1)-topbnd)/buffsize)**buffBeta
-          END IF
-       END DO
-    ELSE
-       DO i=1,mynloc
-          IF (x(i,1)<botbnd) THEN
-             bigU(i,1)=(1.0_pr + TANH(((botbnd-x(i,1))/buffsize - buffOff)*buffFac))/2.0_pr
-          ELSE IF (x(i,1)>topbnd) THEN
-             bigU(i,2)=(1.0_pr + TANH(((x(i,1)-topbnd)/buffsize - buffOff)*buffFac))/2.0_pr
-          END IF
-       END DO
-    END IF
+    CALL user_bufferfunc(bigU, mynloc, buffbfd, polybuff)
 
     stri=1
     stpi=myne_loc
@@ -6808,30 +5691,8 @@ CONTAINS
 
     INTEGER :: ie, i, shift, stri, stpi
     REAL (pr), DIMENSION (mynloc,2) :: bigU
-    REAL (pr) :: topbnd, botbnd, buffsize    
 
-    buffsize=(xyzlimits(2,1)-xyzlimits(1,1))*buffDomFrac/2.0
-    botbnd=xyzlimits(1,1)+buffsize
-    topbnd=xyzlimits(2,1)-buffsize
-    
-    bigU(:,:)=0.0_pr
-    IF (polybuff) THEN
-       DO i=1,mynloc
-          IF (x(i,1)<botbnd) THEN
-             bigU(i,1)=((botbnd-x(i,1))/buffsize)**buffBeta
-          ELSE IF (x(i,1)>topbnd) THEN
-             bigU(i,2)=((x(i,1)-topbnd)/buffsize)**buffBeta
-          END IF
-       END DO
-    ELSE
-       DO i=1,mynloc
-          IF (x(i,1)<botbnd) THEN
-             bigU(i,1)=(1.0_pr + TANH(((botbnd-x(i,1))/buffsize - buffOff)*buffFac))/2.0_pr
-          ELSE IF (x(i,1)>topbnd) THEN
-             bigU(i,2)=(1.0_pr + TANH(((x(i,1)-topbnd)/buffsize - buffOff)*buffFac))/2.0_pr
-          END IF
-       END DO
-    END IF
+    CALL user_bufferfunc(bigU, mynloc, buffbfd, polybuff)
 
     stri=1
     stpi=myne_loc
@@ -6844,7 +5705,6 @@ CONTAINS
        shift = (ie-1)*mynloc   
        Drhs_diag_local(shift+1:shift+mynloc) = Drhs_diag_local(shift+1:shift+mynloc) - buffSig*(bigU(:,2)+bigU(:,1))
     END DO
-
   END SUBROUTINE user_bufferzone_BC_Drhs_diag 
 
   SUBROUTINE internal_rhs (int_rhs,u_integrated,doBC,addingon)
@@ -6950,7 +5810,8 @@ CONTAINS
           DO i = 1, dim
              F(:,neng,j) =  F(:,neng,j) - props(:,1)*ReU(:)*( du(i,:,j)+du(j,:,i) )*v(:,i) * d2u(i,:,j)  !(e+p)*u_j - u_i*2*mu*S_ij/Re 
           END DO
-          F(:,neng,j) =  F(:,neng,j) + 2.0_pr/3.0_pr*props(:,1)*ReU(:)*p(:)*v(:,j) - ReU(:)*props(:,2)*du(dim+1,:,j) * d2u(2,:,j)  !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
+          F(:,neng,j) =  F(:,neng,j) + 2.0_pr/3.0_pr*props(:,1)*ReU(:)*p(:)*v(:,j) * d2u(j,:,j) - ReU(:)*props(:,2)*du(dim+1,:,j) * d2u(2,:,j)  
+                                                                                  !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
           DO l=1,Nspec-1
              F(:,neng,j) =  F(:,neng,j) - u_integrated(:,nden)*cp_in(l)*v(:,dim+1)*ReU(:)*props(:,3)*du(dim+1+l,:,j) * d2u(2,:,j)
           END DO
@@ -6968,7 +5829,6 @@ CONTAINS
          END DO
          int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - (1.0_pr-SUM(v(:,dim+2:dim+Nspec),DIM=2))*u_integrated(:,nvel(j))*gr_in(Nspec*j)
       END DO
-      IF (hydroerr .AND. (doBC .eq. 0))  int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) + u(:,nher)*u_integrated(:,nvel(1))/u_integrated(:,nden)
     END IF
     DO j = 1, dim
        CALL c_diff_fast(F(:,1:dim+1+Nspec,j), du(1:dim+1+Nspec,:,:), d2u(1:dim+1+Nspec,:,:), j_lev, ng, meth, 10, dim+1+Nspec, 1, dim+1+Nspec)  !du(i,:,k)=dF_ij/dx_k
@@ -6982,7 +5842,6 @@ CONTAINS
              int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - gr_in(l+Nspec*(j-1))*u_integrated(:,nspc(l))
           END DO
           int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - gr_in(Nspec*j)*(u_integrated(:,nden)-SUM(u_integrated(:,nspc(1):nspc(Nspec-1)),DIM=2))
-          IF (hydroerr .AND. j==1 .AND. (doBC .eq. 0))  int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) + u(:,nher)
        END IF
     END DO
     IF (NS .AND. zeroFlux==2) THEN
@@ -7145,7 +6004,7 @@ CONTAINS
           DO i = 1, dim
              F(:,neng,j) =  F(:,neng,j) - props_prev(:,1)*ReU(:)*( du(i,:,j)+du(j,:,i) )*v_prev(:,i) * d2u(i,:,j)  !(e+p)*u_j - u_i*2*mu*S_ij/Re
           END DO
-          F(:,neng,j) =  F(:,neng,j) + 2.0_pr/3.0_pr*props_prev(:,1)*ReU(:)*p(:)*v_prev(:,j) - ReU(:)*props_prev(:,2)*du(dim+1,:,j) * d2u(2,:,j)  
+          F(:,neng,j) =  F(:,neng,j) + 2.0_pr/3.0_pr*props_prev(:,1)*ReU(:)*p(:)*v_prev(:,j) * d2u(j,:,j) - ReU(:)*props_prev(:,2)*du(dim+1,:,j) * d2u(2,:,j)  
                                                                                              !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
           DO l=1,Nspec-1
              F(:,neng,j) =  F(:,neng,j) - u_prev(:,nden)*cp_in(l)*v_prev(:,dim+1)*ReU(:)*props_prev(:,3)*du(dim+1+l,:,j) * d2u(2,:,j)
@@ -7169,7 +6028,7 @@ CONTAINS
           DO i = 1, dim
              F(:,neng,j) =  F(:,neng,j) - ReU(:)*( du(i,:,j)+du(j,:,i) )*(v_prev(:,i)*props(:,1)+v(:,i)*props_prev(:,1)) * d2u(i,:,j)  !(e+p)*u_j - u_i*2*mu*S_ij/Re
           END DO
-          F(:,neng,j) =  F(:,neng,j) + 2.0_pr/3.0_pr*ReU(:)*p_prev(:)*(v_prev(:,j)*props(:,1)+v(:,j)*props_prev(:,1)) - ReU(:)*props(:,2)*du(dim+1,:,j) * d2u(2,:,j)  
+          F(:,neng,j) =  F(:,neng,j) + 2.0_pr/3.0_pr*ReU(:)*p_prev(:)*(v_prev(:,j)*props(:,1)+v(:,j)*props_prev(:,1)) * d2u(j,:,j) - ReU(:)*props(:,2)*du(dim+1,:,j) * d2u(2,:,j)  
                                                                                              !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
           DO l=1,Nspec-1
              F(:,neng,j) =  F(:,neng,j) - cp_in(l)*ReU(:)*du(dim+1+l,:,j) * &
@@ -7190,7 +6049,6 @@ CONTAINS
          END DO
          int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - ((1.0_pr-SUM(v_prev(:,dim+2:dim+Nspec),DIM=2))*u_p(:,nvel(j))-SUM(v(:,dim+2:dim+Nspec),DIM=2)*u_prev(:,nvel(j)) )*gr_in(Nspec*j)
       END DO
-      IF (hydroerr .AND. (doBC .eq. 0))  int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) + u(:,nher)*v(:,1)
     END IF
     DO j = 1, dim
        CALL c_diff_fast(F(:,1:dim+1+Nspec,j), du(1:dim+1+Nspec,:,:), d2u(1:dim+1+Nspec,:,:), j_lev, ng, meth, 10, dim+1+Nspec, 1, dim+1+Nspec)  !du(i,:,k)=dF_ij/dx_k
@@ -7399,7 +6257,7 @@ CONTAINS
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
     REAL (pr), DIMENSION (ng*ne) :: user_rhs
     INTEGER, PARAMETER :: meth=1
-    IF ((LODIit .eq. 4) .OR. (LODIit .eq. 2)) THEN
+    IF ((LODIit .eq. 4) .OR. ((LODIit .eq. 2) .AND. (globFlux .ne. 1))) THEN
        CALL internal_rhs(user_rhs,u_integrated,0,1)
     ELSE
        CALL internal_rhs(user_rhs,u_integrated,0,0)
@@ -7418,7 +6276,7 @@ CONTAINS
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
-    IF ((LODIit .eq. 4) .OR. (LODIit .eq. 2)) THEN
+    IF ((LODIit .eq. 4) .OR. ((LODIit .eq. 2) .AND. (globFlux .ne. 1))) THEN
        CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0,1)
     ELSE
        CALL internal_Drhs(user_Drhs,u_p,u_prev,meth,0,0)
@@ -7438,13 +6296,13 @@ CONTAINS
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs_diag
     REAL (pr), DIMENSION (ng,ne) :: u_prev
     INTEGER :: ie, shift
-integer i
+
     DO ie = 1, ne
        shift=(ie-1)*ng
        u_prev(1:ng,ie) = u_prev_timestep(shift+1:shift+ng)
     END DO
 
-    IF ((LODIit .eq. 4) .OR. (LODIit .eq. 2)) THEN
+    IF ((LODIit .eq. 4) .OR. ((LODIit .eq. 2) .AND. (globFlux .ne. 1))) THEN
        CALL internal_Drhs_diag(user_Drhs_diag,u_prev,meth,0,1)
     ELSE
        CALL internal_Drhs_diag(user_Drhs_diag,u_prev,meth,0,0)
@@ -7692,9 +6550,13 @@ integer i
     call input_integer ('j_ptsacross',j_ptsacross,'stop', '  j_ptsacross: level used for computing delta')
     call input_integer ('limitj_pts', limitj_pts,'stop',  '  limitj_pts: 0 to use input, 1 to use MIN(input, j_mx-1), 2 to use MIN(input, j_mx), 3 to use MIN(j_lev_init)')
     call input_integer ('minpts',minpts,'stop', '  minpts: minimum number of points across interface at j_lev')
-    call input_integer ('Linsdu',Linsdu,'stop', 'Linsdu: 1 for du, 2 for FB, 3 for Central')
     call input_integer ('LODIit',LODIit,'stop', 'LODIit: 1 for LODI, 2 for LODIslip, 3 for LODIavg, 4 for LODIsimp')
     call input_integer ('PLpinf',PLpinf,'stop', 'PLpinf: Poinsot Lele P_inf Brinkman term with LODI, 1:2 for P, 3:4 for T, 5:6 for u, (odd const coef, even var coef) 0 for nothing')
+    call input_integer ('hydrosolver',hydrosolver,'stop', 'hydrosolver: 1-Linsolve, 2-gmres, 3-BiCGSTAB, 4-Jacoby')
+    call input_integer ('pertuseP0',pertuseP0,'stop', 'pertuseP0: 0 to use X, 1 to use P, 2 to use rho')
+    call input_integer ('ICbasetype',ICbasetype,'stop', 'ICbasetype: 1-rho is analytical, 2-P is analytical, 3-P from dpdx')
+    call input_integer ('globFlux',globFlux,'stop', 'globFlux: 1 to do global fluxes, 0 to do local fluxes on boundaries only')
+    call input_integer ('dervFlux',dervFlux,'stop', 'dervFlux: 1 to do derivative fluxes, 0 to set fluxes to 0 on boundary only')
   
     ALLOCATE(gr_in(1:Nspec*dim))  
     ALLOCATE(bD_in(1:Nspec))
@@ -7732,9 +6594,15 @@ integer i
     call input_real ('cuttopat',cuttopat,'stop', 'cuttopat: location to cut solution for hydropic-FB/BB for heavy fluid')
     call input_real ('cutbotat',cutbotat,'stop', 'cutbotat: location to cut solution for hydropic-FB/BB for light fluid')
     call input_real ('waitrat',waitrat,'stop', 'waitrat: fraction to wait beyond acoustic speed travel time')
-    call input_real_vector ('buffd' ,buffd(1:5) ,5,'stop', 'buffd:  buffRe distances')
-    call input_real_vector ('buffdf',buffdf(1:5),5,'stop', 'buffdf: buffRe distance fractions')
+    call input_real_vector ('buffRed',buffRed(1:5),5,'stop', 'buffRed: buffRe distances')
+    call input_real_vector ('buffRef',buffRef(1:5),5,'stop', 'buffRef: buffRe distance fractions')
+    call input_real_vector ('buffcvd',buffcvd(1:5),5,'stop', 'buffcvd: convect zone distances')
+    call input_real_vector ('buffcvf',buffcvf(1:5),5,'stop', 'buffcvf: convect zone distance fractions')
+    call input_real_vector ('buffbfd',buffbfd(1:5),5,'stop', 'buffbfd: buffer zone distances')
+    call input_real_vector ('buffbff',buffbff(1:5),5,'stop', 'buffbff: buffer zone distance fractions')
     call input_real ('maskscl',maskscl,'stop', 'maskscl: scale for mask, set < 0 for default')
+    call input_real ('tempscl',tempscl,'stop', 'tempscl: scale for temperature, set < 0 for default')
+    call input_real ('specscl',specscl,'stop', 'specscl: scale for species, set < 0 for default')
 
     call input_logical ('GRAV',GRAV,'stop', 'GRAV: T to include body force terms, F to ingore them')
     call input_logical ('adaptAt',adaptAt,'stop', 'adaptAt: T to modify At to get effectivie At = input At due to peakchange')
@@ -7750,15 +6618,13 @@ integer i
     call input_logical ('pertuseX',pertuseX,'stop', 'pertuseX: T to use X distribution to smooth perturbation for IC')
     call input_logical ('pertuseY',pertuseY,'stop', 'pertuseY: T to use Y distribution to smooth perturbation for IC')
     call input_logical ('hydropic',hydropic,'stop', 'hydropic: T to use elliptic solver -my_hydropress- to solve dp/dz=-rho*g IC')
-    call input_logical ('hydroln',hydroln,'stop', 'hydroln: T solve for ln[p] in elliptic solver -my_hydropress-')
-    call input_logical ('useLins',useLins,'stop', 'useLins: T do use Linsolve, F to use gmres')
-    call input_logical ('shiftp',shiftp,'stop', 'shiftp: T to shift p')
     call input_logical ('compdelta',compdelta,'stop', 'compdelta: T to calculate delta to get ptsacross, F to use input delta')
     call input_logical ('usedellen',usedellen,'stop', 'usedellen: T to use dellen for ptsacross, F to use ptsacross')
     call input_logical ('useminpts',useminpts,'stop', 'useminpts: T to use minpts')
     call input_logical ('evolBC',evolBC,'stop', 'evolBC: T to use evol BCs, F to use algebraic BCs')
     call input_logical ('buffBC',buffBC,'stop', 'buffBC: T to use buff zone damping BCs (Brinkman), F to use algebraic BCs')
     call input_logical ('polybuff',polybuff,'stop', 'polybuff: T to use polynomials for buff zone BCs,  F to use tanh')
+    call input_logical ('polybuffRe',polybuffRe,'stop', 'polybuffRe: T to use polynomials for buffRe,  F to use tanh')
     call input_logical ('cnvtBC',cnvtBC,'stop', 'cnvtBC: T to use convection zone BCs (Freund), F to use algebraic BCs')
     call input_logical ('polyconv',polyconv,'stop', 'polyconv: T to use polynomials for conv zone BCs,  F to use tanh')
     call input_logical ('usewall',usewall,'stop', 'usewall: T to use wall values for buff BC,  F to use edge of buffer zone')
@@ -7770,19 +6636,23 @@ integer i
     call input_logical ('dozeroFlux',dozeroFlux,'stop', 'dozeroFlux: T to set dtau_i1/dx_1 (i.ne.1)=dq_1/dx_1=dY/dx_1=0 for evolBC')
     call input_logical ('pBrink',pBrink,'stop', 'pBrink: T to do Brinkman buffer only on pressure')
     call input_logical ('savebuoys',savebuoys,'stop', 'savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)')
-    call input_logical ('hydroerr',hydroerr,'stop', 'hydroerr: saves error in background hydrostatic dPdx + rho*g')
     call input_logical ('same_filename',same_filename,'stop', 'logical: T use filegen for stat_filebase')
     call input_logical ('erase_old',erase_old,'stop', 'logical: T write over existing stat_filebase')
-    call input_logical ('domean',domean,'stop', 'domean: T do scales based on perturbation from hydrostatic, creates extra variables for interpolation')
     call input_logical ('cuttop',cuttop,'stop', 'cuttop: to cut solution for hydropic-FB/BB for heavy fluid')
     call input_logical ('cutbot',cutbot,'stop', 'cutbot: to cut solution for hydropic-FB/BB for light fluid')
     call input_logical ('splitFBpress',splitFBpress,'stop', 'splitFBpress: to split derivs for pressure dp/dx FB/BB light/heavy')
     call input_logical ('stepsplit',stepsplit,'stop', 'stepsplit: T to do Heaviside split, F to use X')
-    call input_logical ('hydropfullit',hydropfullit,'stop', 'hydropfullit: T do solve for P0 using full smoothed Y solution')
     call input_logical ('buffRe',buffRe,'stop', 'buffRe: T to change Reynolds number near boundaries')
     call input_logical ('adaptbuffRe',adaptbuffRe,'stop', 'adaptbuffRe: T to adapt on buffer layer')
+    call input_logical ('adapttmponly',adapttmponly,'stop', 'adapttmponly: T to adapt on temperature instead of density and pressure')
+    call input_logical ('adaptvelonly',adaptvelonly,'stop', 'adaptvelonly: T to adapt on velocity instead of momentum')
+    call input_logical ('adaptspconly',adaptspconly,'stop', 'adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)')
     call input_logical ('buffRewait',buffRewait,'stop', 'buffRewait: T to wait until acoustic waves reach boundaries to do buffRe')
     call input_logical ('LODIset',LODIset,'stop', 'LODIset: T to set characteristics u+/-c only, F to check all characteristics')
+    call input_logical ('savepardom',savepardom,'stop', 'savepardom: T to save parallel domain as additional var')
+    call input_logical ('TICconst',TICconst,'stop', 'TICconst: T to ensure T=const in base state, F to satisfy other conditions')
+    call input_logical ('doassym',doassym,'stop', 'doassym: T to modify assym parameters in user_code')
+    call input_logical ('addmixu',addmixu,'stop', 'addmixu: T to add velocity due to pre-IC mixing')
 
     !4extra - these 8 input definitions - MUST ALSO ADD TO .inp 
     call input_logical ('adaptMagVort',adaptMagVort,'stop','adaptMagVort: Adapt on the magnitude of vorticity')
@@ -7796,7 +6666,7 @@ integer i
  
     call input_string ('stat_filebase',stat_filebase,'stop', 'base filename for statfiles')
 
-    IF (NOT(buffBC)) modwallvals=.FALSE.
+    IF (NOT(buffBC) .AND. NOT(cnvtBC)) modwallvals=.FALSE.
 
     IF (buffRe) imask_obstacle=.TRUE.
     IF (NOT(buffRe)) adaptbuffRe=.FALSE.
@@ -7805,14 +6675,11 @@ integer i
 
     IF (NOT(evolBC)) LODIit=0 
     IF (evolBC) BCver=-1    
-    IF (evolBC .AND. LODIit==2) BCver=-100
+    IF (evolBC .AND. LODIit==2) BCver=100
     IF (evolBC) cnvtBC=.FALSE.
     IF (cnvtBC) BCver=-1
     IF (buffBC) BCver=-1
-
-    globFlux = 0
-    dervFlux = 0
-    !IF (LODIit==1) dervFlux=1
+    IF (LODIit == 4) globFlux=0
 
     Ypert=.FALSE.
     perturbIC=.FALSE.
@@ -7853,30 +6720,32 @@ integer i
     Pint = 1.0/Ma**2
     pBcoef=pBsig
 
-!    **************** Predefine maximum assymetry allowed ***********************************
-    CALL set_max_assymetry   ! from wlt_vars module
+    IF (doassym) THEN
+       !**************** Predefine maximum assymetry allowed ***********************************
+       CALL set_max_assymetry   ! from wlt_vars module
     
-    nd_assym_high        = 0!n_diff+1 !MAX(0,n_diff)!0 !1 !  Nd_assym_high                                     %
-    nd_assym_bnd_high    = 2!n_diff+1 !MAX(1,n_diff)!1 !1 !  Nd_assym_bnd_high                                 %
-    nd2_assym_high       = 0!n_diff+2 !MAX(0,n_diff)   !1 !  Nd2_assym_high                                    %
-    nd2_assym_bnd_high   = 2!n_diff+2 !MAX(2,n_diff)   !1 !  Nd2_assym_bnd_high                                %
-    nd_assym_low         = 0 !2*n_diff +3 !0 !  Nd_assym_low                                      %
-    nd_assym_bnd_low     = 2 !2*n_diff +3 !1 !  Nd_assym_bnd_low                                  %
-    nd2_assym_low        = 0 !2*n_diff +3 !0 !  Nd2_assym_low                                     %
-    nd2_assym_bnd_low    = 2 !2*n_diff +3 !2 !  Nd2_assym_bnd_low                                 %
-!    **********************************************************************************
+       nd_assym_high        = 0 !n_diff+1 !MAX(0,n_diff)!0 !1 !  Nd_assym_high                                     %
+       nd_assym_bnd_high    = 1 !n_diff+1 !MAX(1,n_diff)!1 !1 !  Nd_assym_bnd_high                                 %
+       nd2_assym_high       = 0 !n_diff+2 !MAX(0,n_diff)   !1 !  Nd2_assym_high                                    %
+       nd2_assym_bnd_high   = 2 !n_diff+2 !MAX(2,n_diff)   !1 !  Nd2_assym_bnd_high                                %
+       nd_assym_low         = 0 !2*n_diff +3 !0 !  Nd_assym_low                                      %
+       nd_assym_bnd_low     = 1 !2*n_diff +3 !1 !  Nd_assym_bnd_low                                  %
+       nd2_assym_low        = 0 !2*n_diff +3 !0 !  Nd2_assym_low                                     %
+       nd2_assym_bnd_low    = 2 !2*n_diff +3 !2 !  Nd2_assym_bnd_low                                 %
+       !**********************************************************************************
     
-    nd_assym =     (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
-    nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/) 
-    nd2_assym =    (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
-    nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/) 
-    
-   !    DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
-   !       n_assym_prdct(:,i)     = 0!1*MAX(2*n_prdct,n_prdct)!0 !  N_assym_prdct for regualr wavelet transform       %
-   !       n_assym_prdct_bnd(:,i) = 1!1*MAX(2*n_prdct,n_prdct)!1 !  N_assym_prdct_bnd for regualr wavelet transform   %
-   !       n_assym_updt(:,i)      = 0!MAX(0*n_updt, n_updt)!0 !  N_assym_updt for regualr wavelet transform        %
-   !       n_assym_updt_bnd(:,i)  = 0!MAX(0*n_updt, n_updt)!1 !  N_assym_updt_bnd for regualr wavelet transform    %
-   !    END DO
+       nd_assym =     (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
+       nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/) 
+       nd2_assym =    (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
+       nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/) 
+
+       DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
+          n_assym_prdct(:,i)     = 0 !  N_assym_prdct for regualr wavelet transform       %
+          n_assym_prdct_bnd(:,i) = 2 !  N_assym_prdct_bnd for regualr wavelet transform   %
+          n_assym_updt(:,i)      = 0 !  N_assym_updt for regualr wavelet transform        %
+          n_assym_updt_bnd(:,i)  = 2 !  N_assym_updt_bnd for regualr wavelet transform    %
+       END DO
+    END IF    
 
     IF (same_filename) THEN
        stat_filebase='stats/'//file_gen(1:LEN_TRIM(file_gen)-1)
@@ -7926,27 +6795,73 @@ integer i
      lammag=DSQRT(SUM(lams(1:dim-1)**2))
 
     halfdomsize = (xyzlimits(2,1)-xyzlimits(1,1))/2.0_pr
-    IF (buffd(1)<0.0_pr) THEN
-       buffd(1)=halfdomsize*buffdf(1)
+    IF (buffRed(1)<0.0_pr) THEN
+       buffRed(1)=halfdomsize*buffRef(1)
     ELSE
-       buffdf(1)=buffd(1)/halfdomsize
+       buffRef(1)=buffRed(1)/halfdomsize
     END IF
-    IF (ANY(buffd(2:4)<0.0_pr)) THEN
-       buffdf(2)=MAX(0.0_pr,MIN(1.0_pr,buffdf(2)))
-       buffdf(3)=MAX(0.0_pr,MIN(1.0_pr-buffdf(2),buffdf(3)))
-       buffdf(4)=MAX(0.0_pr,MIN(1.0_pr-SUM(buffdf(2:3)),buffdf(4)))
-       buffdf(5)=MAX(0.0_pr,    1.0_pr-SUM(buffdf(2:4)))
-       buffd(2:5)=buffdf(2:5)*buffd(1)
+    IF (ANY(buffRed(2:4)<0.0_pr)) THEN
+       buffRef(2)=MAX(0.0_pr,MIN(1.0_pr,buffRef(2)))
+       buffRef(3)=MAX(0.0_pr,MIN(1.0_pr-buffRef(2),buffRef(3)))
+       buffRef(4)=MAX(0.0_pr,MIN(1.0_pr-SUM(buffRef(2:3)),buffRef(4)))
+       buffRef(5)=MAX(0.0_pr,    1.0_pr-SUM(buffRef(2:4)))
+       buffRed(2:5)=buffRef(2:5)*buffRed(1)
     ELSE
-       buffd(2)=MIN(buffd(2),buffd(1))
-       buffd(3)=MIN(buffd(3),buffd(1)-buffd(2))
-       buffd(4)=MIN(buffd(4),buffd(1)-SUM(buffd(2:3)))
-       buffd(5)=MAX(0.0_pr  ,buffd(1)-SUM(buffd(2:4)))
-       buffdf(2:5)=buffd(2:5)/buffd(1)
+       buffRed(2)=MIN(buffRed(2),buffRed(1))
+       buffRed(3)=MIN(buffRed(3),buffRed(1)-buffRed(2))
+       buffRed(4)=MIN(buffRed(4),buffRed(1)-SUM(buffRed(2:3)))
+       buffRed(5)=MAX(0.0_pr  ,buffRed(1)-SUM(buffRed(2:4)))
+       buffRef(2:5)=buffRed(2:5)/buffRed(1)
     END IF
-    IF (verb_level>0 .AND. par_rank==0) PRINT *,'FOR bufferfunc, buffd=', buffd
-    IF (verb_level>0 .AND. par_rank==0) PRINT *,'FOR bufferfunc, buffdf=', buffdf
+    IF (verb_level>0 .AND. par_rank==0) PRINT *,'FOR bufferfunc, buffRed=', buffRed
+    IF (verb_level>0 .AND. par_rank==0) PRINT *,'FOR bufferfunc, buffRef=', buffRef
 
+    IF (buffcvd(1)<0.0_pr) THEN
+       buffcvd(1)=halfdomsize*buffcvf(1)
+    ELSE
+       buffcvf(1)=buffcvd(1)/halfdomsize
+    END IF
+    IF (ANY(buffcvd(2:4)<0.0_pr)) THEN
+       buffcvf(2)=MAX(0.0_pr,MIN(1.0_pr,buffcvf(2)))
+       buffcvf(3)=MAX(0.0_pr,MIN(1.0_pr-buffcvf(2),buffcvf(3)))
+       buffcvf(4)=MAX(0.0_pr,MIN(1.0_pr-SUM(buffcvf(2:3)),buffcvf(4)))
+       buffcvf(5)=MAX(0.0_pr,    1.0_pr-SUM(buffcvf(2:4)))
+       buffcvd(2:5)=buffcvf(2:5)*buffcvd(1)
+    ELSE
+       buffcvd(2)=MIN(buffcvd(2),buffcvd(1))
+       buffcvd(3)=MIN(buffcvd(3),buffcvd(1)-buffcvd(2))
+       buffcvd(4)=MIN(buffcvd(4),buffcvd(1)-SUM(buffcvd(2:3)))
+       buffcvd(5)=MAX(0.0_pr  ,buffcvd(1)-SUM(buffcvd(2:4)))
+       buffcvf(2:5)=buffcvd(2:5)/buffcvd(1)
+    END IF
+    IF (verb_level>0 .AND. par_rank==0) PRINT *,'FOR bufferfunc, buffcvd=', buffcvd
+    IF (verb_level>0 .AND. par_rank==0) PRINT *,'FOR bufferfunc, buffcvf=', buffcvf
+
+    IF (buffbfd(1)<0.0_pr) THEN
+       buffbfd(1)=halfdomsize*buffbff(1)
+    ELSE
+       buffbff(1)=buffbfd(1)/halfdomsize
+    END IF
+    IF (ANY(buffbfd(2:4)<0.0_pr)) THEN
+       buffbff(2)=MAX(0.0_pr,MIN(1.0_pr,buffbff(2)))
+       buffbff(3)=MAX(0.0_pr,MIN(1.0_pr-buffbff(2),buffbff(3)))
+       buffbff(4)=MAX(0.0_pr,MIN(1.0_pr-SUM(buffbff(2:3)),buffbff(4)))
+       buffbff(5)=MAX(0.0_pr,    1.0_pr-SUM(buffbff(2:4)))
+       buffbfd(2:5)=buffbff(2:5)*buffbfd(1)
+    ELSE
+       buffbfd(2)=MIN(buffbfd(2),buffbfd(1))
+       buffbfd(3)=MIN(buffbfd(3),buffbfd(1)-buffbfd(2))
+       buffbfd(4)=MIN(buffbfd(4),buffbfd(1)-SUM(buffbfd(2:3)))
+       buffbfd(5)=MAX(0.0_pr  ,buffbfd(1)-SUM(buffbfd(2:4)))
+       buffbff(2:5)=buffbfd(2:5)/buffbfd(1)
+    END IF
+    IF (verb_level>0 .AND. par_rank==0) PRINT *,'FOR bufferfunc, buffbfd=', buffbfd
+    IF (verb_level>0 .AND. par_rank==0) PRINT *,'FOR bufferfunc, buffbff=', buffbff
+
+    buffDomFrac = MIN(buffcvf(1),buffbff(1))
+
+    IF (ALLOCATED(bndvals)) DEALLOCATE(bndvals)
+    ALLOCATE(bndvals(dim+Nspec+3,2))
   END SUBROUTINE user_read_input
 
   SUBROUTINE ptsdelta(localj,delta,isiterf,pts,curx)
@@ -8064,7 +6979,6 @@ integer i
     REAL (pr) :: cp, R, mygr, cmax, uval
     INTEGER :: l, i, j, myiter
     REAL (pr), DIMENSION(1,nwlt,dim) :: du, d2u    
-    REAL (pr), DIMENSION(nwlt,2) :: meanfields    
     REAL (pr) :: iterdiff, initdiff, curtau, fofn, deln, delnold, delfofn
     INTEGER, PARAMETER :: meth=1
 
@@ -8076,55 +6990,44 @@ integer i
        END IF 
     END IF
 
-    DO i=1,nwlt
-       cp = (1.0_pr - SUM(u(i,nspc(1):nspc(Nspec-1)))   /u(i,nden)   )*cp_in(Nspec)
-       R  = (1.0_pr - SUM(u(i,nspc(1):nspc(Nspec-1)))   /u(i,nden)   )/MW_in(Nspec)
-       DO l=1,Nspec-1
-          cp = cp+u(i,nspc(l))   /u(i,nden)   *cp_in(l) !specific heat
-          R  = R +u(i,nspc(l))   /u(i,nden)   /MW_in(l) !gas constant
-       END DO
-       u(i,nprs) = (u(i,neng)-0.5_pr*SUM(u(i,nvel(1):nvel(dim))**2)/u(i,nden))/(cp/R-1.0_pr)! pressure
+    d2u(1,:,2) = (1.0_pr - SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2)/u(:,nden))*cp_in(Nspec)
+    d2u(1,:,1) = (1.0_pr - SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2)/u(:,nden))/MW_in(Nspec)
+    DO l=1,Nspec-1
+        d2u(1,:,2) = d2u(1,:,2) + u(:,nspc(l))/u(:,nden)*cp_in(l) !cp
+        d2u(1,:,1) = d2u(1,:,1) + u(:,nspc(l))/u(:,nden)/MW_in(l) !R
     END DO
+    u(:,nprs) = (u(:,neng)-0.5_pr*SUM(u(:,nvel(1):nvel(dim))**2,DIM=2)/u(:,nden))/(d2u(1,:,2)/d2u(1,:,1)-1.0_pr)  ! p
+    IF (adapttmponly) u(:,nton) = u(:,nprs)/u(:,nden)/d2u(1,:,1)
+    IF (adaptvelonly) THEN
+       DO i=1,dim
+          u(:,nvon(i)) = u(:,nvel(i))/u(:,nden)
+       END DO
+    END IF
+    IF (adaptspconly) THEN
+       DO i=1,Nspec-1
+          u(:,nson(i)) = u(:,nspc(i))/u(:,nden)
+       END DO
+    END IF
     IF (savebuoys) THEN
-       IF (splitFBpress) THEN
-          CALL c_diff_fast(u(:,nprs), du(1,:,:), d2u(1,:,:), j_lev, nwlt, BIASING_BACKWARD+meth, 10, 1, 1, 1)  !dp/dx
-          u(:,nboy) = du(1,:,1)
-          CALL c_diff_fast(u(:,nprs), du(1,:,:), d2u(1,:,:), j_lev, nwlt, BIASING_FORWARD+meth, 10, 1, 1, 1)  !dp/dx
-          IF (stepsplit) THEN
-             d2u(1,:,2) = 1.0_pr
-             d2u(1,:,1) = (SIGN(d2u(1,:,2), u(:,nspc(1))      /u(:,nden)     - Y_Xhalf) + 1.0_pr)/2.0_pr
-          ELSE
-             d2u(1,:,1) = (1.0_pr - SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2)   /u(:,nden)   )/MW_in(Nspec)
-             DO i=1,Nspec-1
-                d2u(1,:,1) = d2u(1,:,1) + u(:,nspc(i))   /u(:,nden)   /MW_in(i)
-             END DO
-             d2u(1,:,1)=u(:,nspc(1))   /u(:,nden)   /MW_in(1)/d2u(1,:,1)  !X
-             d2u(1,:,1)=(d2u(1,:,1)-peakchange)/(1.0_pr-2.0_pr*peakchange)  !X undoing peak change
-          END IF
-          u(:,nboy) = d2u(1,:,1)*u(:,nboy) + (1.0_pr - d2u(1,:,1))*du(1,:,1)
-          u(:,ndpx) = u(:,nboy)/u(:,nprs)
-          DO i=1,nwlt
-             mygr=gr_in(Nspec)*(1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1)))   /u(i,nden)   ) 
-             DO j=1,Nspec-1
-                mygr=mygr+gr_in(j)*u(i,nspc(j))   /u(i,nden)   
-             END DO
-             u(i,nboy) =  u(i,nboy) + mygr*u(i,nden)
+       u(:,ndpx) = u(:,nprs)
+       DO i=1,Nspec-1
+          u(:,nspc(i)) = u(:,nspc(i))/u(:,nden)
+       END DO
+       CALL dpdx (u(:,ndpx),nwlt,u(:,nspc(1):nspc(Nspec-1)),2*methpd+meth,j_lev,splitFBpress)
+       DO i=1,Nspec-1
+          u(:,nspc(i)) = u(:,nspc(i))*u(:,nden)
+       END DO
+       u(:,ndpx) = u(:,ndpx)/u(:,nprs)
+       DO i=1,nwlt
+          mygr=gr_in(Nspec)*(1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1)))   /u(i,nden)   ) 
+          DO j=1,Nspec-1
+             mygr=mygr+gr_in(j)*u(i,nspc(j))   /u(i,nden)   
           END DO
-       ELSE
-          CALL c_diff_fast(u(:,nprs), du(1,:,:), d2u(1,:,:), j_lev, nwlt, 2*methpd+meth, 10, 1, 1, 1)  !dp/dx
-          u(:,ndpx) = du(1,:,1)/u(:,nprs)
-          DO i=1,nwlt
-             mygr=gr_in(Nspec)*(1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1)))   /u(i,nden)   ) 
-             DO j=1,Nspec-1
-                mygr=mygr+gr_in(j)*u(i,nspc(j))   /u(i,nden)   
-             END DO
-             u(i,nboy) = du(1,i,1) + mygr*u(i,nden)  !*u(i,nden)
-          END DO
-       END IF
+          u(i,nboy) =  u(i,ndpx)*u(i,nprs) + mygr*u(i,nden)
+       END DO
     END IF
     IF( adaptMagVort .OR. saveMagVort .OR. adaptComVort .OR. saveComVort .OR. adaptMagVel .OR. saveMagVel .OR. adaptNormS .OR. saveNormS) THEN
        DO i=1,dim
-          ! IF u cons:  du(1,:,i) = u(:,nvel(i))
           du(1,:,i) = u(:,nvel(i))/u(:,nden)
        END DO
        CALL bonusvars(du(1,:,:))  !4extra - call it
@@ -8329,6 +7232,21 @@ integer i
        END DO
        !
        ! take appropriate vector norm over scl(1:dim)
+       IF (adaptvelonly) THEN
+          IF( Scale_Meth == 1 ) THEN ! Use Linf scale
+             tmp = MAXVAL(scl(nvon(1):nvon(dim))) !this is statistically equivalent to velocity vector length
+             CALL parallel_global_sum(REALMAXVAL=tmp)
+             scl(nvon(1):nvon(dim)) = tmp
+          ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
+             tmp = SUM( scl(nvon(1):nvon(dim))**2 ) !now velocity vector length, rather than individual component
+             CALL parallel_global_sum(REAL=tmp)
+             scl(nvon(1):nvon(dim)) = DSQRT(tmp)
+          ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
+             tmp = SUM( scl(nvon(1):nvon(dim))**2 ) !now velocity vector length, rather than individual component
+             CALL parallel_global_sum(REAL=tmp)
+             scl(nvon(1):nvon(dim)) = DSQRT(tmp)
+          END IF
+       END IF
        IF( Scale_Meth == 1 ) THEN ! Use Linf scale
           tmp = MAXVAL(scl(nvel(1):nvel(dim))) !this is statistically equivalent to velocity vector length
           CALL parallel_global_sum(REALMAXVAL=tmp)
@@ -8345,9 +7263,10 @@ integer i
        !
        ! Print out new scl
        !
-       IF (adaptbuffRe .AND. maskscl>0.0_pr) THEN
-          scl(nmsk)=maskscl
-       END IF
+       IF (adaptbuffRe .AND. maskscl>0.0_pr) scl(nmsk)=maskscl
+       IF (adapttmponly .AND. tempscl>floor) scl(nton)=tempscl
+       IF (adapttmponly .AND. adaptvelonly .AND. ABS(tempscl)<floor) scl(nton)=scl(nvon(1))
+       IF (adaptspconly .AND. specscl>0.0_pr) scl(nson(1):nson(Nspec-1))=specscl
        DO ie=1,ne_local
           IF(l_n_var_adapt(ie)) THEN
              !this is done if one of the variable is exactly zero inorder not to adapt to the noise
@@ -8486,13 +7405,11 @@ END SUBROUTINE  user_sgs_force
     !DO i=1,dim
     !   u(:,nvel(i)) = u(:,nvel(i))*u(:,nden)
     !END DO
-    IF (domean) u(:,1:nprs) = u(:,1:nprs) + u(:,nmen(1):nmen(nprs)) 
   END SUBROUTINE user_pre_process
 
   SUBROUTINE  user_post_process
     IMPLICIT NONE
     INTEGER :: i
-    IF (domean) u(:,1:nprs) = u(:,1:nprs) - u(:,nmen(1):nmen(nprs))  
     !DO i=1,Nspec-1
     !   u(:,nspc(i)) = u(:,nspc(i))/u(:,nden)
     !END DO
