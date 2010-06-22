@@ -1240,7 +1240,7 @@ CONTAINS
           END IF
        END IF
     END IF
-    
+    dt = MIN(dt, dt_original)
     
     ! ------------------------------------------------------
     ! prepare for single file reading
