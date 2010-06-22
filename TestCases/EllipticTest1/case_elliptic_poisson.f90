@@ -1183,29 +1183,32 @@ CONTAINS
     ! This is an example of database independent interpolation subroutine usage;
     ! predefined number of points and stack allocation has been used for that example.
     ! Read also the info inside subroutine interpolate of module wavelet_filters_mod
+    USE parallel
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt, n_var), INTENT (IN) :: u
     REAL (pr), DIMENSION (n_var, nwlt, dim) :: du, d2u
-    INTEGER, PARAMETER :: x_size = 50000                  ! number of points to interpolate into
+    INTEGER, PARAMETER :: x_size = 5000                  ! number of points to interpolate into
     REAL(pr) :: points(dim,x_size)
     INTEGER :: var(1:n_var)                           ! interpolate for all variables
     REAL (pr) :: res(1:n_var,1:x_size)                ! result of the interpolation
     INTEGER :: i, j, interpolation_order, var_size
     LOGICAL, SAVE :: BEEN_HERE = .FALSE.              ! file initialization flag
     INTEGER, PARAMETER :: iunit = 91                  ! ...
-    CHARACTER*(*), PARAMETER :: filename = 'int.agr'  ! ...
     INTEGER, SAVE :: set_counter = 0
     REAL(pr), PARAMETER :: MARGIN = 0.3_pr            ! margin
     REAL (4)  :: t0(0:2), t1(0:2)
+    INTEGER :: cproc, ixyz(1:dim)
+
+    BEEN_HERE = .FALSE. ! force overwriting
 
     ! set output file for debugging
     IF (BEEN_HERE) THEN
        ! open file for appending
-       OPEN (UNIT=iunit, FILE=filename, FORM='formatted', STATUS='old', POSITION='append', ERR=1)
+       OPEN (UNIT=iunit, FILE='int'//TRIM(par_rank_str)//'.agr', FORM='formatted', STATUS='old', POSITION='append', ERR=1)
     ELSE
        ! create new file
        ! and write XMGR header
-       OPEN (UNIT=iunit, FILE=filename, FORM='formatted', STATUS='unknown', ERR=1)
+       OPEN (UNIT=iunit, FILE='int'//TRIM(par_rank_str)//'.agr', FORM='formatted', STATUS='unknown', ERR=1)
        WRITE (iunit,'("@g0 hidden false")')
        BEEN_HERE = .TRUE.
     END IF
@@ -1239,7 +1242,7 @@ CONTAINS
 
     ! perform interpolation for different orders
     ! and write XMGR file ordered by the first coordinate
-    DO interpolation_order = 0,2 !0,2
+    DO interpolation_order = 1,1 !0,2 !0,2
        CALL CPU_TIME( t0(interpolation_order) )
        CALL interpolate( u, du, nwlt, n_var, &
             x_size, points, interpolation_order, var_size, var, &
@@ -1248,7 +1251,10 @@ CONTAINS
        CALL CPU_TIME( t1(interpolation_order) )
        DO j=1, n_var
           DO i=1,x_size
-             WRITE (iunit,'(2(E12.5,1X))') points(1,i), res(j,i)
+             ixyz(1:dim) = INT( (points(1:dim,i)-xx(0,1:dim))/(xx(nxyz(j),j) - xx(0,j))*nxyz(1:dim) )
+             CALL DB_get_proc_by_coordinates (ixyz, j_lev, cproc)
+             IF (cproc.EQ.par_rank) &
+                  WRITE (iunit,'(2(E12.5,1X))') points(1,i), res(j,i)
           END DO
           WRITE (iunit,'("&")')
        END DO
@@ -1262,12 +1268,16 @@ CONTAINS
     DO interpolation_order = 0,2
        WRITE (*, '("CALL interpolate (USING CPU_TIME) = ", es12.5)') t1(interpolation_order) - t0(interpolation_order)
     END DO
-    PAUSE
+    !PAUSE
+    IF (set_counter.EQ.2) THEN
+       CALL parallel_finalize
+       STOP
+    END IF
     
     
     ! error handling
     RETURN
-1   PRINT *, 'ERROR while opening file:', filename
+1   PRINT *, 'ERROR while opening XMGR file'
     STOP 'in user_interpolate'
     
   END SUBROUTINE user_interpolate

@@ -41,7 +41,15 @@ MODULE db_tree
   INTEGER, DIMENSION(:,:), ALLOCATABLE :: wlt_type_DB
   INTEGER, ALLOCATABLE :: lh_diff(:,:,:,:,:,:), lh_wlt(:,:,:,:,:,:,:)
   REAL (pr), DIMENSION (:,:), ALLOCATABLE, PUBLIC :: xx_DB, h_DB
-  REAL(pr), ALLOCATABLE :: wgh_DB(:,:,:,:,:,:), wgh_df_DB(:,:,:,:,:,:)
+  REAL(pr), ALLOCATABLE :: wgh_df_DB(:,:,:,:,:,:)
+#ifdef COP_1
+  ! COP_1 - compilation optimization parameter 1 - define to call wgh_DB() as a function
+  !         and save memory for large J_MX .inp parameters
+  PRIVATE :: wgh_DB
+#else
+  !         default is undefined and wgh_DB() is an allocatable array
+  REAL(pr), ALLOCATABLE :: wgh_DB(:,:,:,:,:,:)
+#endif
 
   INTEGER, DIMENSION(0:14), PUBLIC :: idp
   INTEGER, PARAMETER, PUBLIC ::   pos_sig  = 0,  & !   /* 0 0001 */
@@ -111,6 +119,54 @@ MODULE db_tree
 !!!!!!!!!!!!!!!! also variable declared public need to be set proivite and nouse for them in main program.
   
 CONTAINS
+
+
+
+#ifdef COP_1
+  ! COP_1 - compilation optimization parameter 1 - define to call wgh_DB() as a function
+  !         and save memory for large J_MX .inp parameters
+  !         default is undefined and wgh_DB() is an allocatable array
+  FUNCTION wgh_DB (ipm, i, j, wlt_fmly, trnsf_type, idim)
+    INTEGER, INTENT(IN) :: &
+         ipm,              & ! -2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt)) : 2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt))
+         i,                & ! 0:MAXVAL(nxyz_DB)
+         j,                & ! 2:j_mx
+         wlt_fmly,         & ! 0:n_wlt_fmly
+         trnsf_type,       & ! 0:n_trnsf_type
+         idim                ! 1:dim
+    INTEGER :: step, step2
+    REAL(pr) :: wgh_DB
+    
+    step = 2**(j_mx-j)
+    step2 = 2*step
+    
+!!$                   !****** PREDICT STAGE ****** 
+!!$                   DO i = step,nxyz_DB(idim)-prd_DB(idim),step2
+!!$                      i_l(idim) = lh_wlt(low_limit, predict_stage,wlt_fmly,trnsf_type,j,i,idim)
+!!$                      i_h(idim) = lh_wlt(high_limit,predict_stage,wlt_fmly,trnsf_type,j,i,idim)
+
+!!$                      DO ipm = i_l(idim),i_h(idim)
+!!$                         !PRINT *, ipm, i, j, wlt_fmly,trnsf_type,idim
+!!$
+!!$                         wgh_DB(ipm,i,j,wlt_fmly,trnsf_type,idim) =  &
+!!$                              wgh (ipm, i, i_l(idim), i_h(idim), step, prd_DB(idim), nxyz_DB(idim), xx_DB(0:nxyz_DB(idim),idim))
+
+!!$                      END DO
+!!$                   END DO
+!!$                   !****** UPDATE STAGE ****** 
+!!$                   DO i = 0,nxyz_DB(idim)-prd_DB(idim),step2
+!!$                      i_l(idim) = lh_wlt(low_limit, update_stage,wlt_fmly,trnsf_type,j,i,idim)
+!!$                      i_h(idim) = lh_wlt(high_limit,update_stage,wlt_fmly,trnsf_type,j,i,idim)
+!!$                      DO ipm = i_l(idim),i_h(idim)
+                         wgh_DB(ipm,i,j,wlt_fmly,trnsf_type,idim) =  &
+                              wgh (ipm, i, i_l(idim), i_h(idim), step, prd_DB(idim), nxyz_DB(idim), xx_DB(0:nxyz_DB(idim),idim))
+!!$                      END DO
+!!$                   END DO
+
+  END FUNCTION wgh_DB
+#endif
+
+
 
   !===================================================================!
   !               INTERFACE LAYER PUBLIC SUBROUTINES                  !  
@@ -390,6 +446,11 @@ CONTAINS
 
     
     IF ( BTEST(do_reset,2) ) THEN
+#ifdef COP_1
+  ! COP_1 - compilation optimization parameter 1 - define to call wgh_DB() as a function
+  !         and save memory for large J_MX .inp parameters
+  !         default is undefined and wgh_DB() is an allocatable array
+#else
        IF (ALLOCATED(wgh_DB)) DEALLOCATE( wgh_DB )
        ALLOCATE( wgh_DB(-2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt)) : 2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt)), &
             0:MAXVAL(nxyz_DB), 2:j_mx, 0:wlt_fmly, 0:n_trnsf_type, 1:dim)) 
@@ -434,6 +495,7 @@ CONTAINS
              END DO
           END DO
        END DO
+#endif
     END IF
     
     

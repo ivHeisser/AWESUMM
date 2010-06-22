@@ -16,7 +16,8 @@
 ! define whether to use C or Fortran style node pointer !
 !-------------------------------------------------------!
 #define DECLARE_NODE_POINTER INTEGER(pointer_pr)
-
+
+
 #ifdef TREE_NODE_POINTER_STYLE_C
 #define DECLARE_NODE_POINTER INTEGER(pointer_pr)
 #elif defined TREE_NODE_POINTER_STYLE_F
@@ -3423,7 +3424,7 @@ CONTAINS
                          
 #ifdef TREE_NODE_POINTER_STYLE_C
                          CALL DB_get_next_type_level_node (proc,wlt_type,j,face_type,c_pointer,c_pointer1,list)
-                         c_pointer = c_pointer1  
+                         c_pointer = c_poi nter1  
 #elif defined TREE_NODE_POINTER_STYLE_F
                          CALL DB_get_next_type_level_node (c_pointer)
 #endif

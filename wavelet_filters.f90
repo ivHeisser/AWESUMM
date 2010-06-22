@@ -1601,7 +1601,8 @@ CONTAINS
     LOGICAL :: mask_loc((2*filter_support+1)**dim)
     INTEGER :: ONE, i1(1), j_df, wlt_type, face_type
     REAL(pr) :: umm(2)
-    
+
+
 #ifdef MULTIPROC
     REAL(pr) :: u_tmp(mn_var:mx_var)
     LOGICAL :: var_mask(ie)
@@ -1624,9 +1625,11 @@ CONTAINS
 !!$    CALL make_list_and_request (var_mask, ie, list_sig, MIN(j_in,j_lev))
 #endif
 
+    !WRITE (*,'("1 MIN/MAXVAL(u_loc)=",2(E17.10,X))') MINVAL(u_local(:,mn_var:mx_var)), MAXVAL(u_local(:,mn_var:mx_var))
+
     ONE = 1
     ixyz = 0
-    ixyz1 = 0 ! to ensure that it works with i_c(:,:,:), whihc is always 3-D
+    ixyz1 = 0 ! to ensure that it works with i_c(:,:,:), which is always 3-D
 
     n_lowpassfilt = 2*filter_support+1
     lowpassfilt_shift = filter_support+1
@@ -1654,6 +1657,7 @@ CONTAINS
           i_p_f(ii) = i_p_f(ii-1)*i_p_f(ii)
        END DO
 
+
        wf = 1.0_pr
        DO ii = 1,i_p_f(dim)
           ixyz(1:dim) = -filter_support + INT(MOD(ii-1,i_p_f(1:dim))/i_p_f(0:dim-1)) 
@@ -1667,6 +1671,8 @@ CONTAINS
        DO i=1,dim
           i_p_xyz(i) = i_p_xyz(i-1)*(1+nxyz(i))
        END DO
+
+
        !low-pass filtering at j_filt_local level all the points at level of resolution j_filt_local and below
        DO j_df = MIN(j_in,j_lev),  MIN(j_in,j_full), -1 !@
           step = 2**(j_lev-j_df)
@@ -1683,6 +1689,7 @@ CONTAINS
                       i_h = (1-prd(1:dim)) * MIN(nxyz(1:dim),i_h) + prd(1:dim) * i_h
                       i_l = ( i_l-ixyz(1:dim) ) / step
                       i_h = ( i_h-ixyz(1:dim) ) / step
+
                       i_p(1:dim) = (i_h-i_l) + 1
                       DO ii =1, dim
                          i_p(ii) = i_p(ii-1)*i_p(ii)
@@ -1694,18 +1701,19 @@ CONTAINS
                          ixyz1(1:dim) = (1-prd(1:dim))*ixyz1(1:dim) + prd(1:dim)*MOD(ixyz1(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
 #ifdef MULTIPROC
                          ! u from other processors are in the database, local processor u - in u(nwlt)
-                         CALL set_filter_window_values (mn_var, mx_var, ixyz1(:), j_lev, mask_loc(ii), u_tmp )
+                         CALL set_filter_window_values (mn_var, mx_var, ixyz1(1:dim), j_lev, mask_loc(ii), u_tmp(mn_var:mx_var) )
                          u_loc(ii,mn_var:mx_var) = u_tmp(mn_var:mx_var)
 #else
                          CALL get_indices_by_coordinate (1, ixyz1(:), j_lev, i1(1), 0)
-                         mask_loc(ii) = LOGICAL( i1(1) > 0 ) 
+                         mask_loc(ii) = LOGICAL( i1(1) > 0 )
                          u_loc(ii,mn_var:mx_var)    = u_local(MAX(ONE,i1(1)), mn_var:mx_var) ! if i1 = 0, assign u(1) value, but do not use it in sum
 #endif
+                         
                          wf_loc(ii)   = wf(kk)
                       END DO
                       DO ii = mn_var, mx_var
-                         fuh(i,ii) = SUM( u_loc(1:i_p(dim),ii) * wf_loc(1:i_p(dim)), DIM = 1, MASK = mask_loc(1:i_p(dim)) ) &
-                              / SUM( wf_loc(1:i_p(dim)), DIM = 1, MASK = mask_loc(1:i_p(dim)) )
+                         fuh(i,ii) = SUM( u_loc(1:i_p(dim),ii) * wf_loc(1:i_p(dim)), DIM = 1, MASK = mask_loc(1:i_p(dim)) ) / &
+                              SUM( wf_loc(1:i_p(dim)), DIM = 1, MASK = mask_loc(1:i_p(dim)) )
                       END DO
                    END DO
                 END DO
