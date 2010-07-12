@@ -348,7 +348,7 @@ CONTAINS
        END WHERE
     END IF
     
-  END FUNCTION z
+  END FUNCTION 
 
 
   SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
@@ -368,7 +368,7 @@ CONTAINS
 
     REAL(pr) :: r(nlocal), Q(nlocal)
 
-    clip = 1 !no clipping for Dirichlet BC
+    clip = 0 !no clipping for Dirichlet BC
     scl_u = 1.0_pr
     f(:,1) =  RESHAPE( Laplace_rhs (u(:,1), nlocal, 1, HIGH_ORDER), (/nlocal/) ) 
     IF(numerical_solution) THEN
@@ -463,6 +463,8 @@ CONTAINS
 
   FUNCTION Laplace (jlev, u, nlocal, ne_local, meth)
     USE penalization
+    USE util_vars
+    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
@@ -471,21 +473,39 @@ CONTAINS
     INTEGER :: i, ii, ie, shift, idim
     INTEGER :: meth_central, meth_backward, meth_forward 
     REAL (pr), DIMENSION (ne_local,nlocal,dim) :: dub, du, d2u
+    REAL (pr), DIMENSION(ne_local) :: Uav
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
+    REAL (pr) :: tmp1, tmp2
 
     meth_central  = meth + BIASING_NONE
     meth_backward = meth + BIASING_BACKWARD
     meth_forward  = meth + BIASING_FORWARD
+
+    IF( zero_mean ) THEN
+       DO ie = 1, ne_local
+          shift=(ie-1)*nlocal
+          tmp1 = SUM(u(shift+1:shift+Nwlt_lev(jlev,0))*dA_level(1:Nwlt_lev(jlev,0),jlev))
+          tmp2 = SUM(dA_level(1:Nwlt_lev(jlev,0),jlev))
+          CALL parallel_global_sum( REAL=tmp1 )
+          CALL parallel_global_sum( REAL=tmp2 )
+          Uav(ie) = tmp1/tmp2
+       END DO
+    ELSE
+       Uav =0.0_pr
+    END IF
+    DO ie = 1, ne_local
+       shift=(ie-1)*nlocal
+       u(shift+1:shift+Nwlt_lev(jlev,0)) = u(shift+1:shift+Nwlt_lev(jlev,0))-Uav(ie)
+    END DO
 
     CALL c_diff_fast (u, dub, d2u, jlev, nlocal, meth_backward, 10, ne_local, 1, ne_local)
     CALL c_diff_fast (u, du,  d2u, jlev, nlocal, meth_central,  11, ne_local, 1, ne_local)
 
     DO ie = 1, ne_local
        shift=(ie-1)*nlocal
-
        idim = dim
        Laplace(shift+1:shift+Nwlt_lev(jlev,0)) = dub( ie ,1:Nwlt_lev(jlev,0),idim) 
        DO idim = 1,dim-1
