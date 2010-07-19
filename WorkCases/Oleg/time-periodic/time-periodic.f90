@@ -29,7 +29,7 @@ MODULE user_case
   !
   ! local variables
   !
-  REAL(pr)  :: nu, alpha, beta, r0
+  REAL(pr)  :: nu, alpha, beta, r0, r1, omega
   REAL(pr)  :: eta, eta_min, eta_max
   REAL(pr)  :: theta_loc(1:3)   !oriantation of axis for ellipsoid 
   REAL(pr)  :: nu_loc(0:3)      ! scales for principal axis of ellipsiod
@@ -124,8 +124,8 @@ CONTAINS
     ! setup which components we will base grid adaptation on.
     ! Adapt on the 3 velocity components
     !
-    n_var_adapt(1:n_integrated,0) = .TRUE. !--Initially adapt on integrated variables at first time level
-    n_var_adapt(1:n_integrated,1) = .TRUE. !--After first time step adapt on 
+    n_var_adapt(1:n_var,0) = .TRUE. !--Initially adapt on integrated variables at first time level
+    n_var_adapt(1:n_var,1) = .TRUE. !--After first time step adapt on 
 
     !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
     n_var_interpolate(1:n_integrated,0) = .TRUE. 
@@ -136,9 +136,7 @@ CONTAINS
     !
     ! setup which components we have an exact solution for
     !
-    n_var_exact_soln(1,0:1) = .TRUE.
-
-
+    n_var_exact_soln(1,0:1) = .FALSE.
 
     !
     ! setup which variables we will save the solution
@@ -171,6 +169,9 @@ CONTAINS
     !
     ALLOCATE ( scaleCoeff(1:n_var), Umn(1:n_var) )
     scaleCoeff = 1.0_pr
+
+    Umn = 0.0_pr !set up here if mean quantities anre not zero and used in scales or equation
+    Umn(1) = 1.0_pr !--Uniform mean velocity in x-direction
 
     IF (do_verb) THEN
        PRINT *, 'n_integrated = ',n_integrated 
@@ -220,9 +221,18 @@ CONTAINS
          '  Kprd: parameter of how many times the funciton is repeated outside of the domain')
 
 
-    r0 = 1.e-2_pr
+    r0 = 1.e-1_pr
     call input_real ('r0', r0, 'default', &
+       ' r0 : radius of the obstacle')
+
+    r1 = 0.e-2_pr
+    call input_real ('r1', r1, 'default', &
+       ' r1 : radius of obstacle rotation')
+
+    omega = 0.0_pr
+    call input_real ('omega', omega, 'default', &
        ' r0 : cut of for r, such thar r<r0 is assumed to be zero')
+    IF(omega /= 0.0_pr) omega = 1.0_pr 
 
     nu = 1.e-0_pr
     call input_real ('nu', nu, 'default', &
@@ -383,8 +393,6 @@ CONTAINS
                +  beta*EXP(-0.5_pr*SUM(Xdel(:,1:dim)**2,DIM=2))
     END IF
 
-
-
   END SUBROUTINE user_initial_conditions
 
   !--********************************  
@@ -513,6 +521,12 @@ CONTAINS
                                                   - alpha*du( ie ,1:Nwlt_lev(jlev,0),idim) - nu*d2u(ie ,1:Nwlt_lev(jlev,0),idim)
        END DO
 
+       IF(imask_obstacle) THEN
+          Laplace(shift+1:shift+nlocal) = Laplace(shift+1:shift+nlocal) &
+                                        +  penal/eta*u(shift+1:shift+nlocal)
+       END IF
+
+
 !!$       !--Boundary points
 !!$       i_p_face(0) = 1
 !!$       DO i=1,dim
@@ -562,8 +576,14 @@ CONTAINS
        Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = dub(1:Nwlt_lev(jlev,0),idim) 
        DO idim = 1,dim-1
           Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) &
-                                                  - alpha*du( 1:Nwlt_lev(jlev,0),idim) - nu*d2u(1:Nwlt_lev(jlev,0),idim)
+                                                  - alpha*du( 1:Nwlt_lev(jlev,0),idim) - nu*d2u(1:Nwlt_lev(jlev,0),idim) 
        END DO
+
+       IF(imask_obstacle) THEN
+          Laplace_diag(shift+1:shift+nlocal) = Laplace_diag(shift+1:shift+nlocal) &
+                                             + penal/eta
+       END IF
+
 
 !!$       !--Boundary points
 !!$       i_p_face(0) = 1
@@ -608,14 +628,17 @@ CONTAINS
     meth_forward  = meth_in + BIASING_FORWARD
 
     ! set Laplace_rhs
-    DO idim =1, dim-1
-       Xdel(:,idim) = SIN(pi*(x(:,idim)-alpha*x(:,dim)-0.25_pr*(xyzlimits(2,idim)+xyzlimits(1,idim)))/(xyzlimits(2,idim)-xyzlimits(1,idim)))/delta
-    END DO
-    Xdel(:,dim) = SIN(pi*(x(:,dim)-0.25_pr*(xyzlimits(2,dim)+xyzlimits(1,dim)))/(xyzlimits(2,dim)-xyzlimits(1,dim)))/delta
-    Laplace_rhs(:,1)  =  (1.0_pr-beta)*nu/delta**2*(1.0_pr-SUM(Xdel(:,1:dim-1)**2,DIM=2))*EXP(-0.5_pr*SUM(Xdel(:,1:dim)**2,DIM=2)) &
-                      +  beta*EXP(-0.5_pr*SUM(Xdel(:,1:dim)**2,DIM=2))
- 
-
+!!$    DO idim =1, dim-1
+!!$       Xdel(:,idim) = SIN(pi*(x(:,idim)-alpha*x(:,dim)-0.25_pr*(xyzlimits(2,idim)+xyzlimits(1,idim)))/(xyzlimits(2,idim)-xyzlimits(1,idim)))/delta
+!!$    END DO
+!!$    Xdel(:,dim) = SIN(pi*(x(:,dim)-0.25_pr*(xyzlimits(2,dim)+xyzlimits(1,dim)))/(xyzlimits(2,dim)-xyzlimits(1,dim)))/delta
+!!$    Laplace_rhs(:,1)  =  (1.0_pr-beta)*nu/delta**2*(1.0_pr-SUM(Xdel(:,1:dim-1)**2,DIM=2))*EXP(-0.5_pr*SUM(Xdel(:,1:dim)**2,DIM=2)) &
+!!$                      +  beta*EXP(-0.5_pr*SUM(Xdel(:,1:dim)**2,DIM=2))
+!!$ 
+     Laplace_rhs(:,1)  = 0.0_pr
+     IF(imask_obstacle) THEN
+         Laplace_rhs(:,1)  =  Laplace_rhs(:,1)  -  penal/eta*Umn(1)
+     END IF
 
 !!$    !--Boundary points
 !!$    i_p_face(0) = 1
@@ -803,9 +826,24 @@ CONTAINS
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
     REAL (pr), DIMENSION (nlocal) :: user_chi
+    REAL (pr), DIMENSION (nlocal,dim) :: Xr, Xs
+    INTEGER :: idim
 
-    user_chi = 0.5_pr*(tanh(x(:,1)/(delta*SQRT(eta)))-tanh((x(:,1)-1.0_pr)/(delta*SQRT(eta)))) &
-             * 0.5_pr*(tanh(x(:,2)/(delta*SQRT(eta)))-tanh((x(:,2)-1.0_pr)/(delta*SQRT(eta)))) 
+    Xs = x
+    Xr = x
+    DO idim =1, dim-1
+       Xs(:,idim) = (x(:,idim)-0.5_pr*(xyzlimits(2,idim)+xyzlimits(1,idim)))
+    END DO
+    Xs(:,dim) = omega*2.0_pr*pi*(x(:,dim)-alpha*x(:,dim)-xyzlimits(1,dim))/(xyzlimits(2,dim)-xyzlimits(1,dim))
+    Xr(:,dim) = Xs(:,dim)
+    IF(dim == 3) THEN
+       Xs(:,1) = Xs(:,1) - r1*COS(Xs(:,dim))
+       Xs(:,2) = Xs(:,2) - r1*SIN(Xs(:,dim))
+       Xr(:,1) = Xs(:,1)*COS(Xs(:,dim))+Xs(:,2)*SIN(Xs(:,dim))
+       Xr(:,2) =-Xs(:,1)*SIN(Xs(:,dim))+Xs(:,2)*COS(Xs(:,dim))
+    END IF
+
+    user_chi = 0.5_pr*(1.0_pr-tanh((SQRT(SUM(Xr(:,1:dim-1)**2,DIM=2))-r0)/delta))
 
   END FUNCTION user_chi
 
@@ -902,7 +940,8 @@ CONTAINS
 
 
     IF(n_var_additional > 0) THEN
-       u(:,n_var) = RESHAPE( Laplace_rhs (u(:,1), nwlt, 1, HIGH_ORDER), (/nwlt/) ) 
+!!$       u(:,n_var) = RESHAPE( Laplace_rhs (u(:,1), nwlt, 1, HIGH_ORDER), (/nwlt/) ) 
+       u(:,n_var) = user_chi (nwlt, 0.0_pr)
     END IF
 
   END SUBROUTINE user_additional_vars
