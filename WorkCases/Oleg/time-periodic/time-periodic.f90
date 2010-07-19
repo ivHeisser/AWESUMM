@@ -834,7 +834,7 @@ CONTAINS
     DO idim =1, dim-1
        Xs(:,idim) = (x(:,idim)-0.5_pr*(xyzlimits(2,idim)+xyzlimits(1,idim)))
     END DO
-    Xs(:,dim) = omega*2.0_pr*pi*(x(:,dim)-alpha*x(:,dim)-xyzlimits(1,dim))/(xyzlimits(2,dim)-xyzlimits(1,dim))
+    Xs(:,dim) = omega*2.0_pr*pi*(x(:,dim)-xyzlimits(1,dim))/(xyzlimits(2,dim)-xyzlimits(1,dim))
     Xr(:,dim) = Xs(:,dim)
     IF(dim == 3) THEN
        Xs(:,1) = Xs(:,1) - r1*COS(Xs(:,dim))
