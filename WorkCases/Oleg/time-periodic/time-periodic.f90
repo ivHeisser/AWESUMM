@@ -659,6 +659,7 @@ CONTAINS
 
   FUNCTION user_rhs (u_integrated,p)
     USE penalization
+    USE parallel
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: p
@@ -668,10 +669,29 @@ CONTAINS
     INTEGER, PARAMETER :: meth=1
     INTEGER :: meth_central, meth_backward, meth_forward 
     REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
+    REAL (pr), DIMENSION(dim) :: Uav
+    REAL (pr) :: tmp1, tmp2
 
     meth_central  = meth + BIASING_NONE
     meth_backward = meth + BIASING_BACKWARD
     meth_forward  = meth + BIASING_FORWARD
+
+    IF( zero_mean ) THEN
+       DO ie = 1, ne
+          IF(imask_obstacle) THEN
+             tmp1 = SUM(u_integrated(:,ie)*(1.0_pr-penal)*dA)
+             tmp2 = SUM((1.0_pr-penal)*dA)
+          ELSE
+             tmp1 = SUM(u_integrated(:,ie)*dA)
+             tmp2 = SUM(dA)
+          END IF
+          CALL parallel_global_sum( REAL=tmp1 )
+          CALL parallel_global_sum( REAL=tmp2 )
+          Uav(ie) = tmp1/tmp2
+       END DO
+    ELSE
+       Uav =0.0_pr
+    END IF
 
     CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, meth_central, 11, ne, 1, ne)
 
@@ -683,7 +703,7 @@ CONTAINS
        END DO
 
        IF(imask_obstacle) THEN
-          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - penal/eta*(u_integrated(:,ie)+Umn(ie))
+          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - penal/eta*(u_integrated(:,ie)-Uav(ie)+Umn(ie))
        END IF
     END DO
 
@@ -696,6 +716,8 @@ CONTAINS
   ! find Jacobian of Right Hand Side of the problem
   FUNCTION user_Drhs (u, u_prev_timestep_loc, meth)
     USE penalization
+    USE share_kry
+    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     !u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
@@ -705,10 +727,34 @@ CONTAINS
     INTEGER :: ie, shift, idim
     INTEGER :: meth_central, meth_backward, meth_forward 
     REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
+    REAL (pr), DIMENSION(dim) :: Uav_prev, Uav
+    REAL (pr) :: tmp1, tmp2, tmp3
 
     meth_central  = meth + BIASING_NONE
     meth_backward = meth + BIASING_BACKWARD
     meth_forward  = meth + BIASING_FORWARD
+
+    IF( zero_mean ) THEN
+       DO ie = 1, ne
+          IF(imask_obstacle) THEN
+             tmp1 = SUM(u(:,ie)*(1.0_pr-penal)*dA)
+             tmp3 = SUM(u_prev_timestep_loc(:,ie)*(1.0_pr-penal)*dA)
+             tmp2 = SUM((1.0_pr-penal)*dA)
+          ELSE
+             tmp1 = SUM(u(:,ie)*dA)
+             tmp3 = SUM(u_prev_timestep_loc(:,ie)*dA)
+             tmp2 = SUM(dA)
+          END IF
+          CALL parallel_global_sum( REAL=tmp1 )
+          CALL parallel_global_sum( REAL=tmp2 )
+          CALL parallel_global_sum( REAL=tmp3 )
+          Uav(ie) = tmp1/tmp2
+          Uav_prev(ie) = tmp3/tmp2
+       END DO
+    ELSE
+       Uav =0.0_pr
+       Uav_prev = 0.0_pr
+    END IF
 
     CALL c_diff_fast(u, du, d2u, j_lev, ng, meth_central, 11, ne, 1, ne)
 
@@ -720,7 +766,7 @@ CONTAINS
        END DO
 
        IF(imask_obstacle) THEN
-          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - Dpenal_factor * penal/eta*u(:,ie)
+          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - Dpenal_factor * penal/eta*(u(:,ie)-Uav(ie))
        END IF
     END DO
 
@@ -732,6 +778,8 @@ CONTAINS
   !
   FUNCTION user_Drhs_diag (meth)
     USE penalization
+    USE util_vars
+    USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (n) :: user_Drhs_diag
@@ -741,10 +789,30 @@ CONTAINS
     REAL (pr), DIMENSION (ng,dim) :: du, d2u
 !!$    REAL (pr), DIMENSION (ne,ng,dim) :: du_prev_timestep
 !!$    REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
+    REAL (pr), DIMENSION(dim) :: Uav_prev
+    REAL (pr) :: tmp1, tmp2, tmp3
 
     meth_central  = meth + BIASING_NONE
     meth_backward = meth + BIASING_BACKWARD
     meth_forward  = meth + BIASING_FORWARD
+
+    IF( zero_mean ) THEN
+       DO ie = 1, ne
+          shift=(ie-1)*ng
+          IF(imask_obstacle) THEN
+             tmp3 = SUM(u_prev_timestep(shift+1:shift+ng)*(1.0_pr-penal)*dA)
+             tmp2 = SUM((1.0_pr-penal)*dA)
+          ELSE
+             tmp3 = SUM(u_prev_timestep(shift+1:shift+ng)*dA)
+             tmp2 = SUM(dA)
+          END IF
+          CALL parallel_global_sum( REAL=tmp2 )
+          CALL parallel_global_sum( REAL=tmp3 )
+          Uav_prev(ie) = tmp3/tmp2
+       END DO
+    ELSE
+       Uav_prev = 0.0_pr
+    END IF
 
 !!$    CALL c_diff_fast(u_prev_timestep, du_prev_timestep, du_dummy, j_lev, ng, meth_central, 10, ne, 1, ne)
 
@@ -1138,12 +1206,51 @@ CONTAINS
   END SUBROUTINE user_interpolate
   
   SUBROUTINE  user_pre_process
+    USE penalization
+    USE parallel
     IMPLICIT NONE
+    REAL (pr) :: tmp1, tmp2
+    INTEGER :: ie
+
+    IF( zero_mean ) THEN
+       DO ie = 1, ne
+          IF(imask_obstacle) THEN
+             tmp1 = SUM(u(:,ie)*(1.0_pr-penal)*dA)
+             tmp2 = SUM((1.0_pr-penal)*dA)
+          ELSE
+             tmp1 = SUM(u(:,ie)*dA)
+             tmp2 = SUM(dA)
+          END IF
+          CALL parallel_global_sum( REAL=tmp1 )
+          CALL parallel_global_sum( REAL=tmp2 )
+          u(:,ie) = u(:,ie) - tmp1/tmp2
+       END DO
+    END IF
+
      
   END SUBROUTINE user_pre_process
 
   SUBROUTINE  user_post_process
+    USE penalization
+    USE parallel
     IMPLICIT NONE
+    REAL (pr) :: tmp1, tmp2
+    INTEGER :: ie
+
+    IF( zero_mean ) THEN
+       DO ie = 1, ne
+          IF(imask_obstacle) THEN
+             tmp1 = SUM(u(:,ie)*(1.0_pr-penal)*dA)
+             tmp2 = SUM((1.0_pr-penal)*dA)
+          ELSE
+             tmp1 = SUM(u(:,ie)*dA)
+             tmp2 = SUM(dA)
+          END IF
+          CALL parallel_global_sum( REAL=tmp1 )
+          CALL parallel_global_sum( REAL=tmp2 )
+          u(:,ie) = u(:,ie) - tmp1/tmp2
+       END DO
+    END IF
     
   END SUBROUTINE user_post_process
 

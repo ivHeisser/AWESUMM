@@ -73,7 +73,7 @@ time_integration_method = 2 # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 
 t_begin = 0.0000    	#  tbeg  0.2500000e+00
 t_end =   5.0        	#  tend  0.2600000e+00
-dt = 2.5000000e-03 	    #  dt
+dt = 1.0000000e-03 	    #  dt
 dtmax = 1.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 5.0000000e-02 #  dtwrite 1.0000000e-02 
@@ -166,6 +166,6 @@ r0    = 0.1000000e-00 	#  r0
 r1    = 0.3000000e-00 	#  r0 
 omega = 1.0000000e-00 	#  r0 
 
-eta_min = 1.e-04            # min range of penalization parameter
-eta_max = 1.e-04           # max range 0f penalization parameter
+eta_min = 1.e-02            # min range of penalization parameter
+eta_max = 1.e-02           # max range 0f penalization parameter
 
