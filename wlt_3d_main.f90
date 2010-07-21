@@ -94,7 +94,7 @@ PROGRAM wavelet_transform
 
   !--Time integration variables
   REAL (pr) :: dl,dl1, cfl, cflmax, cflmin,  ddt, dtwrite
-  LOGICAL   :: dt_changed=.FALSE.
+  LOGICAL   :: dt_changed=.TRUE.
   REAL (pr) :: drag, lift
   REAL (pr), DIMENSION (:), ALLOCATABLE :: force
   REAL  (pr) :: tmp1, tmp2  ! parallel debug info
@@ -107,7 +107,8 @@ PROGRAM wavelet_transform
   INTEGER :: i1(1), ixyz(3) !test 
   
 
-#ifdef OLEG_CONV !OLEG: convergence test
+#ifdef OLEG_CONV
+  !OLEG: convergence test
   INTEGER :: iwrite_init
 #endif
   
@@ -136,8 +137,6 @@ PROGRAM wavelet_transform
 #else
   CALL read_command_line_input      !      this is normal usage
 #endif
-  
-  
   
   
   ! Read .inp input parameters file
@@ -508,7 +507,8 @@ PROGRAM wavelet_transform
 
 
      
-#ifdef OLEG_CONV !OLEG: convergence test
+#ifdef OLEG_CONV
+     !OLEG: convergence test
      iwrite_init = iwrite
      PRINT *, 'CONVERGENCE TEST: doing double loop for eta and eps'
      EPS_LOOP: DO WHILE(eps >= eps_run) 
@@ -525,7 +525,7 @@ PROGRAM wavelet_transform
      new_grid = .TRUE. !tmp
      j_mx_adj = j_mx !tmp
 
-     DO WHILE (new_grid .AND. iter <= j_lev+2 .AND. iter /= -1)
+     INITIAL_COONDITIONS_LOOP: DO WHILE (new_grid .AND. iter <= j_lev+2 .AND. iter /= -1)
 
         iter = iter+1
 
@@ -621,8 +621,6 @@ PROGRAM wavelet_transform
         CALL scales (0, u, nwlt, n_var, n_var_adapt(:,0), n_var_index(:), scl, scl_fltwt)
 
 
-
-
         !
         !************ Forward Wavelet Transform ****************
         ! we do fwd transform on interpolate and adapt variables
@@ -698,10 +696,6 @@ PROGRAM wavelet_transform
         CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
 
 
-
-
-
-
         !************ Analyzing wavelet coefficients ***************
         !*        Start grid adaptation criteria                   *
         !*    Coefficients below EPS threshold are set to zero     *
@@ -719,9 +713,6 @@ PROGRAM wavelet_transform
         CALL adapt_grid( 0  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
                 adj_type, scl ,new_grid)
         
-
-
-
         IF( BTEST(debug_level,0) ) THEN        ! print statistics from MAIN
            num1_tmp = num1_tmp + 1             ! number of adapt_grid calls
            IF (par_rank.EQ.0) THEN
@@ -812,7 +803,7 @@ PROGRAM wavelet_transform
         END IF
         
         IF( BTEST(debug_level,0) ) PAUSE
-     END DO
+     END DO INITIAL_COONDITIONS_LOOP
      
      
 #ifdef OLEG_CONV
@@ -904,10 +895,14 @@ PROGRAM wavelet_transform
   IF (par_rank.EQ.0) WRITE (6,'("Start Time Integration"/)')
   new_grid = .TRUE.
   
+  IF (IC_restart_mode .eq. 2) THEN 
+     CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
+     iwrite = iwrite + 1
+  END IF
   
   !*********** Initial Conditions ************
   IF(IC_restart) THEN
-     twrite = t 
+     twrite = t + dtwrite 
      first_loop_after_restart = .TRUE.
   ELSE
 #ifdef OLEG_CONV
@@ -916,11 +911,12 @@ PROGRAM wavelet_transform
 #endif
      it = 0 ; t = t_begin ; twrite = t_begin + dtwrite;
      first_loop_after_restart = .FALSE.
+     iwrite = iwrite + 1
   END IF
   
   
   first_time_integration_iter = .TRUE.
-  dt_original = dt
+  IF (IC_restart_mode .eq. 0) dt_original = dt
   ALLOCATE ( force(1:dim), STAT=io_status )
   CALL test_alloc( io_status, 'force in main', dim )
   force = 0.0_pr
@@ -1099,9 +1095,9 @@ PROGRAM wavelet_transform
      IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'CFL = ', cfl
      
      IF (cfl>cflmax) THEN !--Limit time step
-        IF (par_rank.EQ.0) PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , dt * cflmax/cfl
+        IF (par_rank.EQ.0) PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , MIN(dt * cflmax/cfl,dt_original)
         
-        dt = MIN(dtmax,dt * cflmax/cfl)
+        dt = MIN(dtmax,dt * cflmax/cfl,dt_original)
         !OLEG. I have commented this out because I want to dump every time step, without limiting dt by dt_write..
         ! we will come up with an input flag for this as soona s I can. D.G.
         !IF( dt >= dtwrite ) THEN
@@ -1198,7 +1194,7 @@ PROGRAM wavelet_transform
      !
      !check control file <run name>.forcewrite in working directory,
      !
-     IF (par_rank.EQ.0) PRINT *,'Checking for forcewrite file:',TRIM(file_gen)//'forcewrite' 
+     IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'Checking for forcewrite file:',TRIM(file_gen)//'forcewrite' 
      INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
      IF( test_forcewrite.AND.par_rank.EQ.0 ) PRINT *,'Forcing write of data'
 
