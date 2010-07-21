@@ -61,9 +61,9 @@ MODULE CMA_input
       input_name_array(1:1) = "nonCMA.inp"
 
 
-  WRITE(IDstring,'(I6.6)') ID
-  fitnessFile = TRIM(workDir)//"fitness_"//trim(IDstring)
-  WRITE(*,*) TRIM(fitnessFile)
+      WRITE(IDstring,'(I6.6)') ID
+      fitnessFile = TRIM(workDir)//"fitness_"//trim(IDstring)
+      WRITE(*,*) TRIM(fitnessFile)
 
    END SUBROUTINE read_CMA_input
 
