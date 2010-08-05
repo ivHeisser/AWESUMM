@@ -777,19 +777,6 @@ IF (hypermodel==1) THEN
    user_chi=u(:, n_var_mask)
 
   END FUNCTION user_chi
-
-  FUNCTION user_chi2 (nlocal, t_local )
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nlocal
-    REAL (pr), INTENT (IN) :: t_local
-    REAL (pr), DIMENSION (nlocal) :: user_chi2
-
-
-   user_chi2=u(:, n_var_bathy)
-
-  END FUNCTION user_chi2
-
-
   !
   ! Calculate any statitics
   !
@@ -855,6 +842,8 @@ IF (hypermodel==1) THEN
     IF (flag==0) THEN
 
       IF (IC_restart_mode==0) THEN
+        mask_temp = 0.0_pr
+        u(:, n_var_mask) = 0.0_pr
         !Mask that defines continental boundaries, N. Atlantic
         IF(ALLOCATED(mask_temp)) DEALLOCATE(mask_temp)
         OPEN(92,file='na_mask.dat',form='binary')
@@ -869,7 +858,10 @@ IF (hypermodel==1) THEN
         !PRINT *, MINVAL(user_chi), MAXVAL(user_chi), Nsize, size(user_chi_temp)
         !Smooth out data
         CALL smoothX(u(:,n_var_mask),nwlt,1,01)
-     
+        
+        PRINT *, 'max mask', maxval(u(:, n_var_mask)), 'min mask', minval(u(:, n_var_mask))
+        !PAUSE
+        mask_temp = 0.0_pr
         !Bathymetry that defines variable bottom, N. Atlantic
         IF(ALLOCATED(mask_temp)) DEALLOCATE(mask_temp)
         OPEN(92,file='na_bathymetry.dat',form='binary')
@@ -1220,6 +1212,10 @@ SUBROUTINE smoothX (smoothu,nlocal,methdiff,IDdiff)
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nlocal) :: iloc
 
+    REAL (pr) :: umax, umin
+
+           umax=MAXVAL(smoothu)
+           umin=MINVAL(smoothu)
 
            diffalldir = .TRUE.
            delxyz(:)=(xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_mx-1),pr)  !delxyz=L/N in every direction
@@ -1235,9 +1231,14 @@ SUBROUTINE smoothX (smoothu,nlocal,methdiff,IDdiff)
               ELSE
                  PRINT *, 'DIFFUSING ONLY IN THE X-DIRECTION'
               END IF
+
               WRITE(*,'("diff dt=",E12.5,"  stop t=",E12.5,"  Nt=",I5)') diffdt, difft, Nt
            END IF
            DO WHILE(curt.lt.difft) 
+              PRINT *, 'min of smooth', MINVAL(smoothu)
+              PRINT *, 'minloc of smooth', x(MINLOC(smoothu),1), x(MINLOC(smoothu),2)
+              PRINT *, 'max of smooth', MAXVAL(smoothu)
+              PRINT *, 'maxloc of smooth', x(MAXLOC(smoothu),1), x(MAXLOC(smoothu),2)
               curt=curt+diffdt
               tstp=tstp+1  
               CALL c_diff_fast(smoothu(:), du(:,:), d2u(:,:), j_lev, nlocal, methdiff, IDdiff, 1, 1,1)              
@@ -1273,7 +1274,8 @@ SUBROUTINE smoothX (smoothu,nlocal,methdiff,IDdiff)
              END IF
           END IF
        END DO
-
+           smoothu=MIN(umax,MAX(umin,smoothu))
+ 
            END DO
     !       DO i=1,nlocal
     !          smoothu(i)=MAX(smoothu(i),0.0_pr)
