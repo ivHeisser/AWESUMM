@@ -171,9 +171,6 @@ const2_pen = 1.0
 
 
 #  Parameters for arbitrary geometry
-alphcoef = 0.800000e-00        # alphcoef: alph=alphcoef/kmax
+alphcoef = 10.000000e-00        # alphcoef: alph=alphcoef/kmax
 Dfac = 5.00000e-01             # Dfac: fraction to apply to diffusion dt in IC
-
-#  Bathymetry parameters
-ibathy = T
 
