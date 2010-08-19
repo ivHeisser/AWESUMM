@@ -1,0 +1,44 @@
+######################################################################################
+#
+### typhon Dec alpha
+# 
+######################################################################################
+
+
+# Set compiler flags FFLAGS
+# 
+ENDIENNESS = ENDIENNESS_SMALL 
+#set the compiler name
+FC	=	f95
+FC77    =       f77
+#
+# -C  run time checks
+# -static
+OMPFLAGS = -omp
+## DEBUG_FLAGS = -g -ladebug -C -check bounds -check overflow  -check underflow 
+FFLAGS   =     $(OMPFLAGS)  $(DEBUG_FLAGS)   \
+	 -O2 -fast -arch host -tune host
+F77FLAGS   =   $(OMPFLAGS)  $(DEBUG_FLAGS)   \
+	 -O2 -fast -arch host -tune host
+
+# compiler flag to force real size  8 bytes
+RSIZE8 =  -r8 
+
+#tar flags
+FTAR =  cvf
+
+# set flag to YES if we support the netcdf library on this machine
+# if we do not set it to NO
+SUPPORT_HDF =  NO #( YES or NO)
+
+# Lapack library if there is one for this machine
+LIB_LAPACK = -lcxml
+
+HDFLIBDIR = /usr/local/hdf.4.1r5-linux/lib
+# Location of HDF library
+HDFINC    = 
+# Location of HDF includes
+
+# temporary compiler files that need to be cleaned
+CLEANFLS =  *.o *.mod  fft/*.o fft/*.mod 
+
