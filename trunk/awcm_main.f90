@@ -18,7 +18,7 @@
 !*                                                                     *
 !*  $Revision: 1.11 $  $Date: 2008/09/05 14:00:00                      *
 !***********************************************************************
-
+ 
 PROGRAM wavelet_transform
   USE precision
   USE main_vars
