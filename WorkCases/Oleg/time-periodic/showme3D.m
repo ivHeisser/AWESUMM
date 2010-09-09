@@ -56,7 +56,7 @@ c_wlt_3d( ...
 , 0.0 ...% eps,
 , [-2 5 -2 2] ...% bounds,
 , fig_type ...% fig_type,
-, 'contour' ...% plot_type,
+, 'surf' ...% plot_type,
 , 'none' ...% obstacle,
 , 0 ...% az,
 , 0 ...% el,

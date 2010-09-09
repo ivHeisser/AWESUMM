@@ -22,7 +22,10 @@ MODULE io_3D_vars
 
   
   LOGICAL   :: IC_adapt_grid          ! If .FALSE., no grid addaptation is perfromed
-  !                                   ! actiivated only in restart from IC and IC_file_fmt = 0
+                                      ! actiivated only in restart from IC and IC_file_fmt = 0
+  LOGICAL   :: IC_SINGLE_LOOP         ! If .TRUE., adapts grid on initial conditions once, 
+                                      ! the parameter is used if native file is used for initial conditions, but 
+                                      ! but either epsilon is differnet or J_IC .NE. j_lev_init 
   
   INTEGER, PARAMETER, PRIVATE :: FLEN = 256    ! local length of file names
   

@@ -222,7 +222,7 @@ MODULE user_case
   LOGICAL :: adaptMagVort, adaptNormS, adaptMagVel
   LOGICAL :: saveMagVort, saveNormS
 
-  REAL(pr) :: Re, R_obst
+  REAL(pr) :: Re, R_obst, eta, eta_min, eta_max
   INTEGER  :: Nplate
   REAL(pr) :: Dplate, chord
   REAL(pr), DIMENSION(:), ALLOCATABLE :: Lplate, Qplate, Qgoal, Qplate_cum

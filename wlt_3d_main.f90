@@ -94,7 +94,7 @@ PROGRAM wavelet_transform
 
   !--Time integration variables
   REAL (pr) :: dl,dl1, cfl, cflmax, cflmin,  ddt, dtwrite
-  LOGICAL   :: dt_changed=.FALSE.
+  LOGICAL   :: dt_changed=.TRUE.
   REAL (pr) :: drag, lift
   REAL (pr), DIMENSION (:), ALLOCATABLE :: force
   REAL  (pr) :: tmp1, tmp2  ! parallel debug info
@@ -600,7 +600,7 @@ PROGRAM wavelet_transform
            CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,0) .AND. n_var_interpolate(:,0)) )
         END IF
 
-        !a
+        !
         !============ Additional variables to base grid adaptation
         ! 
         !
@@ -801,8 +801,12 @@ PROGRAM wavelet_transform
            iter = 1
            j_mx_adj = j_mx
         END IF
+
         
         IF( BTEST(debug_level,0) ) PAUSE
+
+		IF(IC_SINGLE_LOOP) EXIT INITIAL_COONDITIONS_LOOP
+
      END DO INITIAL_COONDITIONS_LOOP
      
      
@@ -916,7 +920,7 @@ PROGRAM wavelet_transform
   
   
   first_time_integration_iter = .TRUE.
-  IF (IC_restart_mode .eq. 0) dt_original = dt
+  IF (IC_restart_mode < 1) dt_original = dt
   ALLOCATE ( force(1:dim), STAT=io_status )
   CALL test_alloc( io_status, 'force in main', dim )
   force = 0.0_pr
@@ -1093,10 +1097,8 @@ PROGRAM wavelet_transform
      CALL timer_reset(8); CALL timer_start(8)
      CALL cal_cfl (u(:,1:n_integrated), cfl)
      IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'CFL = ', cfl
-     
-    IF (cfl>cflmax) THEN !--Limit time step
+     IF (cfl>cflmax) THEN !--Limit time step
         IF (par_rank.EQ.0) PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , MIN(dt * cflmax/cfl,dt_original)
-        
         dt = MIN(dtmax,dt * cflmax/cfl,dt_original)
         !OLEG. I have commented this out because I want to dump every time step, without limiting dt by dt_write..
         ! we will come up with an input flag for this as soona s I can. D.G.

@@ -1790,6 +1790,7 @@ CONTAINS
     
     IC_file_fmt = 0
     IC_adapt_grid = .TRUE.
+	IC_SINGLE_LOOP = .FALSE.
     IC_filename = ''
     IC_restart_station = 0
     IF (IC_restart.OR.IC_from_file) THEN
@@ -1802,6 +1803,9 @@ CONTAINS
        call input_logical ('IC_adapt_grid',IC_adapt_grid,'default', &
             ' IC_adapt_grid: if .FALSE., no grid addaptation is perfromed, activated if IC_from_File = .T. and IC_file_fmt = 0')
        
+       call input_logical ('IC_SINGLE_LOOP',IC_SINGLE_LOOP,'default', &
+            ' IC_SINGLE_LOOP: if .TRUE., adapts grid on initial conditions once')
+
        call input_string ('IC_filename',IC_filename,'stop', 'name of the file to restart with')
        IC_filename = ADJUSTL(IC_filename)
        
@@ -2063,6 +2067,10 @@ CONTAINS
     wlog = .FALSE.
     call input_logical ('wlog',wlog,'default', &
          ' wlog: If T log wavelet stats')
+
+    set_to_zero_if_diverged = .FALSE.
+    call input_logical ('set_to_zero_if_diverged',set_to_zero_if_diverged,'default', &
+         'set_to_zero_if_diverged: T - set the solution of elliptic problem to zero if diverged, F - do not do anything')
 
     diagnostics_elliptic = .FALSE.  !default
     call input_logical ('diagnostics_elliptic',diagnostics_elliptic,'default', &

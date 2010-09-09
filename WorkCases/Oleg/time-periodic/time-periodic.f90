@@ -36,7 +36,7 @@ MODULE user_case
   REAL(pr)  :: x1_loc(1:3), x0_loc(1:3)
   REAL(pr)  :: delta
   INTEGER   :: Kprd(1:3)
-  LOGICAL   :: divgrad, numerical_solution, space_time
+  LOGICAL   :: divgrad, numerical_solution, space_time, adapt_on_mask
 
   ! debug flag to be read from .inp file to test database independent interpolation
   LOGICAL, PRIVATE :: test_interpolate
@@ -125,14 +125,19 @@ CONTAINS
     ! Adapt on the 3 velocity components
     !
     n_var_adapt = .FALSE.
-    n_var_adapt(1:n_var,0) = .TRUE. !--Initially adapt on integrated variables at first time level
-    n_var_adapt(1:n_integrated,1) = .TRUE. !--After first time step adapt on 
+    IF(adapt_on_mask) THEN
+       n_var_adapt(1:n_var,0) = .TRUE. !--Initially adapt on integrated variables at first time level
+       n_var_adapt(1:n_var,1) = .TRUE. !--After first time step adapt on
+    ELSE
+       n_var_adapt(1:n_integrated,0) = .TRUE. !--Initially adapt on integrated variables at first time level
+       n_var_adapt(1:n_integrated,1) = .TRUE. !--After first time step adapt on
+    END IF
 
     !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
     n_var_interpolate(1:n_integrated,0) = .TRUE. 
 
     !Variables that need to be interpoleted to new adapted grid at each time step
-    n_var_interpolate(1:n_var_pressure,1) = .TRUE. 
+    n_var_interpolate(1:n_var,1) = .TRUE. 
 
     !
     ! setup which components we have an exact solution for
@@ -245,6 +250,10 @@ CONTAINS
 
     call input_logical ('space_time', space_time, 'stop', &
        ' space_time : if .TRUE. solve space-time problem, esle solves evolution problem')
+
+    adapt_on_mask = .FALSE.
+    call input_logical ('adapt_on_mask', adapt_on_mask, 'default', &
+       ' adapt_on_mask : if .TRUE. adapts on penalty function, .FALSE. does not')
 
     eta_min = 1.0e-2_pr
     call input_real ('eta_min', eta_min, 'default', &
@@ -386,7 +395,9 @@ CONTAINS
     scl_u = 1.0_pr
     f(:,1) =  RESHAPE( Laplace_rhs (u(:,1), nlocal, 1, HIGH_ORDER), (/nlocal/) ) 
     IF(numerical_solution) THEN
+       CALL user_pre_process
        CALL Linsolve (u(:,1), f(:,1) , tol2, nlocal, 1, clip, Laplace, Laplace_diag, SCL=scl_u)  !
+       CALL user_post_process
     ELSE
        u(:,1)  =  0.0_pr
     END IF
@@ -490,22 +501,22 @@ CONTAINS
     meth_backward = meth + BIASING_BACKWARD
     meth_forward  = meth + BIASING_FORWARD
 
-    IF( zero_mean ) THEN
-       DO ie = 1, ne_local
-          shift=(ie-1)*nlocal
-          tmp1 = SUM(u(shift+1:shift+Nwlt_lev(jlev,0))*dA_level(1:Nwlt_lev(jlev,0),jlev))
-          tmp2 = SUM(dA_level(1:Nwlt_lev(jlev,0),jlev))
-          CALL parallel_global_sum( REAL=tmp1 )
-          CALL parallel_global_sum( REAL=tmp2 )
-          Uav(ie) = tmp1/tmp2
-       END DO
-    ELSE
-       Uav =0.0_pr
-    END IF
-    DO ie = 1, ne_local
-       shift=(ie-1)*nlocal
-       u(shift+1:shift+Nwlt_lev(jlev,0)) = u(shift+1:shift+Nwlt_lev(jlev,0))-Uav(ie)
-    END DO
+!!$    IF( zero_mean .AND. jlev == j_lev) THEN
+!!$       DO ie = 1, ne_local
+!!$          shift=(ie-1)*nlocal
+!!$          tmp1 = SUM(u(shift+1:shift+Nwlt_lev(jlev,0))*(1.0_pr-penal)*dA_level(1:Nwlt_lev(jlev,0),jlev))
+!!$          tmp2 = SUM(*(1.0_pr-penal)*dA_level(1:Nwlt_lev(jlev,0),jlev))
+!!$          CALL parallel_global_sum( REAL=tmp1 )
+!!$          CALL parallel_global_sum( REAL=tmp2 )
+!!$          Uav(ie) = tmp1/tmp2
+!!$       END DO
+!!$    ELSE
+!!$       Uav =0.0_pr
+!!$    END IF
+!!$    DO ie = 1, ne_local
+!!$       shift=(ie-1)*nlocal
+!!$       u(shift+1:shift+Nwlt_lev(jlev,0)) = u(shift+1:shift+Nwlt_lev(jlev,0))-Uav(ie)
+!!$    END DO
 
     CALL c_diff_fast (u, dub, d2u, jlev, nlocal, meth_backward, 10, ne_local, 1, ne_local)
     CALL c_diff_fast (u, du,  d2u, jlev, nlocal, meth_central,  11, ne_local, 1, ne_local)
@@ -516,12 +527,13 @@ CONTAINS
        Laplace(shift+1:shift+Nwlt_lev(jlev,0)) = dub( ie ,1:Nwlt_lev(jlev,0),idim) 
        DO idim = 1,dim-1
           Laplace(shift+1:shift+Nwlt_lev(jlev,0)) = Laplace(shift+1:shift+Nwlt_lev(jlev,0)) &
-                                                  - alpha*du( ie ,1:Nwlt_lev(jlev,0),idim) - nu*d2u(ie ,1:Nwlt_lev(jlev,0),idim)
+                                                  + alpha*du( ie ,1:Nwlt_lev(jlev,0),idim) - nu*d2u(ie ,1:Nwlt_lev(jlev,0),idim)
        END DO
 
+       Laplace(shift+1:shift+nlocal) = Laplace(shift+1:shift+nlocal) + u(shift+1:shift+nlocal) 
        IF(imask_obstacle) THEN
           Laplace(shift+1:shift+nlocal) = Laplace(shift+1:shift+nlocal) &
-                                        +  penal/eta*u(shift+1:shift+nlocal)
+                                        +  penal/eta*u(shift+1:shift+nlocal) - penal*u(shift+1:shift+nlocal)
        END IF
 
 
@@ -574,12 +586,13 @@ CONTAINS
        Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = dub(1:Nwlt_lev(jlev,0),idim) 
        DO idim = 1,dim-1
           Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) &
-                                                  - alpha*du( 1:Nwlt_lev(jlev,0),idim) - nu*d2u(1:Nwlt_lev(jlev,0),idim) 
+                                                  + alpha*du( 1:Nwlt_lev(jlev,0),idim) - nu*d2u(1:Nwlt_lev(jlev,0),idim) 
        END DO
 
+       Laplace_diag(shift+1:shift+nlocal) = Laplace_diag(shift+1:shift+nlocal) + 1.0_pr
        IF(imask_obstacle) THEN
           Laplace_diag(shift+1:shift+nlocal) = Laplace_diag(shift+1:shift+nlocal) &
-                                             + penal/eta
+                                             + penal/eta - penal
        END IF
 
 
@@ -702,8 +715,9 @@ CONTAINS
           user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - alpha*du(ie ,:,idim) + nu*d2u(ie ,:,idim)
        END DO
 
+       user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - (u_integrated(:,ie)-Uav(ie))
        IF(imask_obstacle) THEN
-          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - penal/eta*(u_integrated(:,ie)-Uav(ie)+Umn(ie))
+          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - penal/eta*(u_integrated(:,ie)-Uav(ie)+Umn(ie)) + penal*(u_integrated(:,ie)-Uav(ie))
        END IF
     END DO
 
@@ -765,8 +779,9 @@ CONTAINS
           user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - alpha*du(ie ,:,idim) + nu*d2u(ie ,:,idim)
        END DO
 
+       user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - (u(:,ie)-Uav(ie))
        IF(imask_obstacle) THEN
-          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - Dpenal_factor * penal/eta*(u(:,ie)-Uav(ie))
+          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - Dpenal_factor * penal/eta*(u(:,ie)-Uav(ie)) + Dpenal_factor * penal*(u(:,ie)-Uav(ie))
        END IF
     END DO
 
@@ -829,8 +844,9 @@ CONTAINS
           user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - alpha*du(:,idim) + nu*d2u(:,idim)
        END DO
 
+       user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - 1.0_pr
        IF(imask_obstacle) THEN
-          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - Dpenal_factor * penal/eta
+          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - Dpenal_factor * penal/eta + Dpenal_factor * penal
        END IF
     END DO
 
@@ -903,7 +919,7 @@ CONTAINS
        IF(startup_flag == 0 .AND. write_header) THEN
           OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='unknown', POSITION='rewind')
           WRITE(UNIT=UNIT_USER_STATS,ADVANCE='YES', &
-               FMT='("Np",1x,"Nu",1x,"Nd",2x,"iwrite",1x,"Jlv",7x,"Nxyz",7x,"Nwlt",2x,"eps",13x,"eta",13x,"||U-Ue||inf",5x,"||Ue||inf",7x,"||U-Ue||2",7x,"||Ue||2")' )
+               FMT='("Np",1x,"Nu",1x,"Nd",2x,"iwrite",1x,"Jlv",7x,"Nxyz",7x,"Nwlt",2x,"eps",13x,"eta",13x,"time",12x,"||U-Ue||inf",5x,"||Ue||inf",7x,"||U-Ue||2",7x,"||Ue||2")' )
           CLOSE (UNIT=UNIT_USER_STATS)
           write_header = .FALSE.
        ELSE IF(startup_flag == -1) THEN
@@ -919,9 +935,30 @@ CONTAINS
              scl_local(2) = SQRT ( SUM ( (u_ex(:,1)**2)*dA )/ sumdA_global  )
           END IF
           OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='old', POSITION='append')
-          WRITE(UNIT_USER_STATS,'(3(I2,1x),1x,I6,1x,I3,1x,I10,1x,I10,1x,6(E15.8,1x))') &
+          WRITE(UNIT_USER_STATS,'(3(I2,1x),1x,I6,1x,I3,1x,I10,1x,I10,1x,7(E15.8,1x))') &
                n_prdct(HIGH_ORDER), n_updt(HIGH_ORDER), n_diff, iwrite, j_lev, PRODUCT(Mxyz(1:dim)*2**(j_lev-1)+1-prd(1:dim)), nwlt, &
-               eps, eta, err_local(1), scl_local(1), err_local(2), scl_local(2)
+               eps, eta, t, err_local(1), scl_local(1), err_local(2), scl_local(2)
+          CLOSE (UNIT=UNIT_USER_STATS)
+      END IF
+    ELSE IF(n_var_exact == 0 .AND. par_rank == 0) THEN
+       IF(startup_flag == 0 .AND. write_header) THEN
+          OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='unknown', POSITION='rewind')
+          WRITE(UNIT=UNIT_USER_STATS,ADVANCE='YES', &
+               FMT='("Np",1x,"Nu",1x,"Nd",2x,"iwrite",1x,"Jlv",7x,"Nxyz",7x,"Nwlt",2x,"eps",13x,"eta",13x,"time",12x,"||U||inf",8x,"||U||2")' )
+          CLOSE (UNIT=UNIT_USER_STATS)
+          write_header = .FALSE.
+       ELSE
+          IF(imask_obstacle) THEN
+             scl_local(1) = MAXVAL (ABS ((1.0_pr-penal)*u(:,1)))
+             scl_local(2) = SQRT ( SUM ( (u(:,1)**2)*(1.0_pr-penal)*dA )/ sumdA_global  )
+          ELSE
+             scl_local(1) = MAXVAL (ABS (u(:,1)))
+             scl_local(2) = SQRT ( SUM ( (u(:,1)**2)*dA )/ sumdA_global  )
+          END IF
+          OPEN  (UNIT=UNIT_USER_STATS, FILE = file_name_user_stats, FORM='formatted', STATUS='old', POSITION='append')
+          WRITE(UNIT_USER_STATS,'(3(I2,1x),1x,I6,1x,I3,1x,I10,1x,I10,1x,5(E15.8,1x))') &
+               n_prdct(HIGH_ORDER), n_updt(HIGH_ORDER), n_diff, iwrite, j_lev, PRODUCT(Mxyz(1:dim)*2**(j_lev-1)+1-prd(1:dim)), nwlt, &
+               eps, eta, t, scl_local(1), scl_local(2)
           CLOSE (UNIT=UNIT_USER_STATS)
       END IF
 

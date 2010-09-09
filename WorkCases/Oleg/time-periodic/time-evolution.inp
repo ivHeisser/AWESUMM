@@ -46,7 +46,7 @@ j_mn_init = 2             	#  J_mn_init force J_mn == J_INIT while adapting to I
 j_lev_init = 2             	#  starts adapting IC by having all the points on this level of resolution
 j_IC = 20             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_MN = 2             	#  J_MN
-J_MX = 8             	#  J_MX
+J_MX = 7             	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT = 3         #  j_tree_root - OPTIONAL for db_tree, DEAFALT: j_tree_root=j_mn
 
@@ -82,7 +82,6 @@ t_adapt = 2.0e+4        # when t > t_adapt use an adaptive time step if possible
 # cfl = 1.0000000e-00 	#  cfl
 cflmax = 1.0000000e-00 	#  cflmax
 cflmin = 0.0000000e-00 	#  cflmin
-Zero_Mean = F           #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
 
 u0 = 0.0000000e+00 	#  u0
 eta = 1.0000000e-02 	#  eta, alpha
@@ -155,6 +154,8 @@ space_time = F              # T - space-time, F - time evolution
 numerical_solution = F      # T - solves for IC, F - uses analitycal solution
 obstacle = T                # imask !TRUE  - there is an obstacle defined
 stationary_obstacle = F     # indicates if obstacle is stationary or moving 
+Zero_Mean = F           #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
+adapt_on_mask = T       # T adapts on user_chi
 
 alpha = 1.0 	     	# alpha : convection velocity
 nu =  1.0e-01	    	#  nu 1.0000000e-03, viscosity
@@ -162,10 +163,10 @@ delta = 1.0e-12            # parameter cotroling the thicknes of the solution
 beta = 1.0              # forcing parameter
 
 nu1 =  1.0e-01	    	#  nu1 1.0000000e-03, viscosity
-r0    = 0.1000000e-00 	#  r0 
-r1    = 0.3000000e-00 	#  r0 
+r0    = 0.2000000e-00 	#  r0 
+r1    = 0.2000000e-00 	#  r0 
 omega = 1.0000000e-00 	#  r0 
 
-eta_min = 1.e-02            # min range of penalization parameter
-eta_max = 1.e-02           # max range 0f penalization parameter
+eta_min = 4.e-03            # min range of penalization parameter
+eta_max = 4.e-03           # max range 0f penalization parameter
 

@@ -6,527 +6,410 @@
 --------------------Configuration: wlt_tree_c - Win32 Debug--------------------
 </h3>
 <h3>Command Lines</h3>
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP119.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP26.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\shared_modules.f90"
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\shared_modules.f90"
 ]
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP11A.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP27.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\debug_vars.f90"
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\debug_vars.f90"
 ]
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP11B.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP28.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fft.interface.temperton.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fft.f90"
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\fft\fft.interface.temperton.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\fft\fft.f90"
 ]
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP11C.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP29.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_vars.f90"
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\wavelet_3d_vars.f90"
 ]
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP11D.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP2A.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fft_util.f90"
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\fft\fft_util.f90"
 ]
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP11E.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP2B.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\domain_zoltan_empty.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\WorkCases\Oleg\shanon\pe.PARAMS.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree_vars.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree_vars.f90"
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:nofileopt /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\zgetri.f"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\zgetrf.f"
 ]
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP11F.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP2C.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d.f90"
+/browser:"Debug/" /check:arg_temp_created /check:bounds /check:format /check:power /check:output_conversion /check:overflow /check:underflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\wlt_3d_main_vars.f90"
 ]
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP120.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP2D.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\parallel.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\additional_nodes.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\io_3d_vars.f90"
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\WorkCases\Oleg\time-periodic\time-periodic.PARAMS.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\db_tree_vars.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\wavelet_3d_tree_vars.f90"
 ]
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP121.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP2E.tmp" with contents
 [
-/browser:"Debug/" /check:arg_temp_created /check:bounds /check:format /check:power /check:output_conversion /check:overflow /check:underflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wlt_3d_main_vars.f90"
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\wavelet_3d.f90"
 ]
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP122.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP2F.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\db_tree.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\spectra.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_filters_vars.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wavelet_filters.f90"
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\additional_nodes.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\domain_zoltan_empty.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\parallel.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\io_3d_vars.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\db_tree.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\wavelet_3d_tree.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\elliptic_solve_3d_vars.f90"
 ]
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP123.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP30.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\vector_util.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\util_3d.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\input_files_reader.f90"
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\input_files_reader.f90"
 ]
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP124.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP31.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\sgs_incompressible.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\elliptic_solve_3d_vars.f90"
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\wavelet_filters_vars.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\io_3d.f90"
 ]
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP125.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP34.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\elliptic_solve_3d.f90"
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\elliptic_solve_3d.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\vector_util.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\util_3d.f90"
 ]
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP126.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP35.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\WorkCases\Oleg\shanon\pe.f90"
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\wavelet_filters.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\WorkCases\Oleg\time-periodic\time-periodic.f90"
 ]
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP127.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP36.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:nofileopt /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\zgetri.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\zgetrf.f"
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\default_util.f90"
 ]
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP128.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP37.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\io_3d.f90"
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\hyperbolic.f90"
 ]
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP129.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP38.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\default_util.f90"
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\fft\ch_resolution_fs.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\read_data_wray.f90"
 ]
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP12A.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP39.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:default /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\read_netcdf.f90"
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:default /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\read_netcdf.f90"
 ]
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP12B.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP3A.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\time_int_cn.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\ch_resolution_fs.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\read_data_wray.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\read_init.f90"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\time_int_krylov_3d.f90"
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\fft\spectra.f90"
 ]
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP12C.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP3B.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\hyperbolic.f90"
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\read_init.f90"
 ]
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP12D.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP3C.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wlt_3d_main.f90"
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\sgs_incompressible.f90"
 ]
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP12E.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP3D.tmp" with contents
 [
-/nologo /MDd /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /D "_AFXDLL" /FR"Debug/" /Fp"Debug/wlt_tree_c.pch" /YX /Fo"Debug/" /Fd"Debug/" /FD /GZ /c 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\C++\tree.cxx"
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\time_int_cn.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\time_int_krylov_3d.f90"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\wlt_3d_main.f90"
 ]
-Creating command line "cl.exe @C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP12E.tmp" 
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP12F.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP3E.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:nofileopt /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\r1mach.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\needblas.f"
+/nologo /MLd /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /FR"Debug/" /Fp"Debug/wlt_tree_c.pch" /YX /Fo"Debug/" /Fd"Debug/" /FD /GZ /c 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\C++\tree.cxx"
 ]
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP130.tmp" with contents
+Creating command line "cl.exe @C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP3E.tmp" 
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP3F.tmp" with contents
 [
-/nologo /MDd /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /D "_AFXDLL" /FR"Debug/" /Fp"Debug/wlt_tree_c.pch" /YX /Fo"Debug/" /Fd"Debug/" /FD /GZ /c 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\C++\interface.cxx"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\C++\io.cxx"
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:nofileopt /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\r1mach.f"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\needblas.f"
 ]
-Creating command line "cl.exe @C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP130.tmp" 
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP131.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP40.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:nofileopt /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\gaussq.f"
+/nologo /MLd /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /FR"Debug/" /Fp"Debug/wlt_tree_c.pch" /YX /Fo"Debug/" /Fd"Debug/" /FD /GZ /c 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\C++\interface.cxx"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\C++\io.cxx"
 ]
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP132.tmp" with contents
+Creating command line "cl.exe @C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP40.tmp" 
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP41.tmp" with contents
 [
-/browser:"Debug/" /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /f77rtl /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /real_size:64 /stand:none /traceback /warn:argument_checking /warn:nofileopt /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f"
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:nofileopt /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\gaussq.f"
 ]
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP133.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP42.tmp" with contents
 [
-/browser:"Debug/" /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:nofileopt /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dtrsm.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dqage.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dqag.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgels.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgeev.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\derfc.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\derf.f"
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\d1mach.f"
+/browser:"Debug/" /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /f77rtl /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /real_size:64 /stand:none /traceback /warn:argument_checking /warn:nofileopt /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\fft\fftpacktvms.f"
 ]
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP134.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP43.tmp" with contents
 [
-/nologo /MDd /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /D "_AFXDLL" /FR"Debug/" /Fp"Debug/wlt_tree_c.pch" /YX /Fo"Debug/" /Fd"Debug/" /FD /GZ /c 
-"C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\C++\amr.cxx"
+/browser:"Debug/" /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:0 /stand:none /traceback /warn:argument_checking /warn:nofileopt /warn:nouninitialized /warn:nousage /module:"Debug/" /object:"Debug/" /pdbfile:"Debug/DF60.PDB" /fpp:"/m" 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\dtrsm.f"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\dqage.f"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\dqag.f"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\dgels.f"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\dgeev.f"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\dgamma.f"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\derfc.f"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\derf.f"
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\d1mach.f"
 ]
-Creating command line "cl.exe @C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP134.tmp" 
-Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP135.tmp" with contents
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP44.tmp" with contents
 [
-netcdf.lib /nologo /stack:0x1dcd6500 /subsystem:console /incremental:no /pdb:"Debug/wlt_tree_c.pdb" /debug /machine:I386 /out:"Debug/wlt_tree_c.exe" /libpath:".." 
-.\Debug\additional_nodes.obj
-.\Debug\amr.obj
-.\Debug\autoCAD_geometry.obj
-.\Debug\ch_resolution_fs.obj
-.\Debug\d1mach.obj
-.\Debug\db_tree.obj
-.\Debug\db_tree_vars.obj
-.\Debug\debug_vars.obj
-.\Debug\default_util.obj
-.\Debug\derf.obj
-.\Debug\derfc.obj
-.\Debug\dgamma.obj
-.\Debug\dgeev.obj
-.\Debug\dgels.obj
-.\Debug\domain_zoltan_empty.obj
-.\Debug\dqag.obj
-.\Debug\dqage.obj
-.\Debug\dtrsm.obj
-.\Debug\elliptic_solve_3d.obj
-.\Debug\elliptic_solve_3d_vars.obj
-.\Debug\fft.obj
-.\Debug\fft.interface.temperton.obj
-.\Debug\fft_util.obj
-.\Debug\fftpacktvms.obj
-.\Debug\gaussq.obj
-.\Debug\hyperbolic.obj
-.\Debug\input_files_reader.obj
-.\Debug\interface.obj
-.\Debug\io.obj
-.\Debug\io_3d.obj
-.\Debug\io_3d_vars.obj
-.\Debug\needblas.obj
-.\Debug\parallel.obj
-.\Debug\r1mach.obj
-.\Debug\read_data_wray.obj
-.\Debug\read_init.obj
-.\Debug\read_netcdf.obj
-.\Debug\sgs_incompressible.obj
-.\Debug\shared_modules.obj
-.\Debug\spectra.obj
-.\Debug\time_int_cn.obj
-.\Debug\time_int_krylov_3d.obj
-.\Debug\tree.obj
-.\Debug\util_3d.obj
-.\Debug\vector_util.obj
-.\Debug\wavelet_3d.obj
-.\Debug\wavelet_3d_tree.obj
-.\Debug\wavelet_3d_tree_vars.obj
-.\Debug\wavelet_3d_vars.obj
-.\Debug\wavelet_filters.obj
-.\Debug\wavelet_filters_vars.obj
-.\Debug\wlt_3d_main.obj
-.\Debug\wlt_3d_main_vars.obj
-.\Debug\zgetrf.obj
-.\Debug\zgetri.obj
-.\Debug\pe.PARAMS.obj
-.\Debug\pe.obj
+/nologo /MLd /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /FR"Debug/" /Fp"Debug/wlt_tree_c.pch" /YX /Fo"Debug/" /Fd"Debug/" /FD /GZ /c 
+"\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\C++\amr.cxx"
 ]
-Creating command line "link.exe @C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP135.tmp"
+Creating command line "cl.exe @C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP44.tmp" 
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP45.tmp" with contents
+[
+netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x3b9aca00 /subsystem:console /incremental:yes /pdb:"Debug/wlt_tree_c.pdb" /debug /machine:I386 /out:"Debug/wlt_tree_c.exe" /libpath:".." 
+".\Debug\additional_nodes.obj"
+".\Debug\amr.obj"
+".\Debug\autoCAD_geometry.obj"
+".\Debug\ch_resolution_fs.obj"
+".\Debug\d1mach.obj"
+".\Debug\db_tree.obj"
+".\Debug\db_tree_vars.obj"
+".\Debug\debug_vars.obj"
+".\Debug\default_util.obj"
+".\Debug\derf.obj"
+".\Debug\derfc.obj"
+".\Debug\dgamma.obj"
+".\Debug\dgeev.obj"
+".\Debug\dgels.obj"
+".\Debug\domain_zoltan_empty.obj"
+".\Debug\dqag.obj"
+".\Debug\dqage.obj"
+".\Debug\dtrsm.obj"
+".\Debug\elliptic_solve_3d.obj"
+".\Debug\elliptic_solve_3d_vars.obj"
+".\Debug\fft.obj"
+".\Debug\fft.interface.temperton.obj"
+".\Debug\fft_util.obj"
+".\Debug\fftpacktvms.obj"
+".\Debug\gaussq.obj"
+".\Debug\hyperbolic.obj"
+".\Debug\input_files_reader.obj"
+".\Debug\interface.obj"
+".\Debug\io.obj"
+".\Debug\io_3d.obj"
+".\Debug\io_3d_vars.obj"
+".\Debug\needblas.obj"
+".\Debug\parallel.obj"
+".\Debug\r1mach.obj"
+".\Debug\read_data_wray.obj"
+".\Debug\read_init.obj"
+".\Debug\read_netcdf.obj"
+".\Debug\sgs_incompressible.obj"
+".\Debug\shared_modules.obj"
+".\Debug\spectra.obj"
+".\Debug\time-periodic.obj"
+".\Debug\time-periodic.PARAMS.obj"
+".\Debug\time_int_cn.obj"
+".\Debug\time_int_krylov_3d.obj"
+".\Debug\tree.obj"
+".\Debug\util_3d.obj"
+".\Debug\vector_util.obj"
+".\Debug\wavelet_3d.obj"
+".\Debug\wavelet_3d_tree.obj"
+".\Debug\wavelet_3d_tree_vars.obj"
+".\Debug\wavelet_3d_vars.obj"
+".\Debug\wavelet_filters.obj"
+".\Debug\wavelet_filters_vars.obj"
+".\Debug\wlt_3d_main.obj"
+".\Debug\wlt_3d_main_vars.obj"
+".\Debug\zgetrf.obj"
+".\Debug\zgetri.obj"
+]
+Creating command line "link.exe @C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP45.tmp"
 <h3>Output Window</h3>
 Compiling Fortran...
-shared_modules.i90
-Compiling Fortran...
 autoCAD_geometry.i90
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(7) : Error: Error in opening the Library module file.   [PRECISION]
+  USE precision
+------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(38) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), PRIVATE :: temp(datasize)                       ! temp file
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(39) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), PRIVATE :: thetax                               ! random rotation of x-y-z axes about x-axis for arbitrary ray intersection
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(40) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), PRIVATE :: psiy                                 ! random rotation of x-y-z axes about y-axis for arbitrary ray intersection
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(41) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), PRIVATE :: alphaz                               ! random rotation of x-y-z axes about z-axis for arbitrary ray intersection
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(58) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), PRIVATE :: rots,rotf                            ! starting radians and ending radians of rotation
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(60) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), PRIVATE :: wline(3)                             ! unit vector of axis of rotation
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(61) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), PRIVATE :: axisrot(2,3),Srot(3,3)               ! axis of rotation and rotation matrix
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(62) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), PRIVATE :: drot(3)                              ! unit vector of axis of rotation
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(63) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), PRIVATE :: trotmax(50),trotmin(50)              ! parametric value of rotation line at surface plane
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(64) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), PRIVATE :: tol22=1e-12_pr                       ! global tolerance
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(65) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), PRIVATE :: tolrndf = 3e-8_pr                    ! roundoff error for points coming in
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(66) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), PRIVATE :: rotmat(3,3)                          ! rotation matrix to rotate axes for arbitrary ray intersections
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(67) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), PRIVATE :: rotmatinv(3,3)                       ! rotation matrix inverse to rotate axes to initial orientations
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(68) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), DIMENSION(datasize2,max_isect_length), &         ! intersection points are stored to prevent the algorithm
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(72) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), DIMENSION(datasize2,max_isect_length), &
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(79) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), SAVE :: xmaxo(3,100), xmino(3,100)
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(84) : Error: A kind type parameter must be a compile-time constant.   [PR]
+  REAL(pr), DIMENSION(max_vector_length), PRIVATE :: axarr,ayarr,bxarr,byarr, &
+-------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(64) : Error: This name does not have a type, and must have an explicit type.   [PR]
+  REAL(pr), PRIVATE :: tol22=1e-12_pr                       ! global tolerance
+----------------------------------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(64) : Error: A kind-param must be a digit-string or a scalar-int-constant-name   [PR]
+  REAL(pr), PRIVATE :: tol22=1e-12_pr                       ! global tolerance
+----------------------------------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(65) : Error: A kind-param must be a digit-string or a scalar-int-constant-name   [PR]
+  REAL(pr), PRIVATE :: tolrndf = 3e-8_pr                    ! roundoff error for points coming in
+-------------------------------------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(107) : Error: Error in opening the Library module file.   [PRECISION]
+    USE precision
+--------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(128) : Error: A kind type parameter must be a compile-time constant.   [PR]
+    REAL(pr), DIMENSION(3,np) :: xp = 0.0
+---------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(134) : Error: A kind type parameter must be a compile-time constant.   [PR]
+    REAL(pr) :: tol,perturbation
+---------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(174) : Error: A kind type parameter must be a compile-time constant.   [PR]
+    REAL(pr) :: xpstore(3,np),xpstore2(3,np),pointstore(3,np)
+---------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(175) : Error: A kind type parameter must be a compile-time constant.   [PR]
+    REAL(pr) :: rotpoints(3,np)
+---------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(550) : Error: Error in opening the Library module file.   [PRECISION]
+    USE precision
+--------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(570) : Error: A kind type parameter must be a compile-time constant.   [PR]
+    REAL(pr), INTENT(INOUT), DIMENSION(3,np) :: xp
+---------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(575) : Error: A kind type parameter must be a compile-time constant.   [PR]
+    REAL(pr) :: tol, perturbation
+---------^
+\\.host\Shared Folders\My Desktop\work_wlt_3d_DBs\trunk\autoCAD_geometry.f90(616) : Error: A kind type parameter must be a compile-time constant.   [PR]
+    REAL(pr) :: xpstore(3,np),xpstore2(3,np),pointstore(3,np)
+---------^
+(8117) : Severe: Too many errors, exiting
 debug_vars.i90
-Compiling Fortran...
-fft.interface.temperton.i90
-fft.i90
-Compiling Fortran...
-wavelet_3d_vars.i90
-Compiling Fortran...
-fft_util.i90
-Compiling Fortran...
-domain_zoltan_empty.i90
-pe.PARAMS.i90
-db_tree_vars.i90
-wavelet_3d_tree_vars.i90
-Compiling Fortran...
-wavelet_3d.i90
-Compiling Fortran...
-parallel.i90
-additional_nodes.i90
-io_3d_vars.i90
-Compiling Fortran...
-wlt_3d_main_vars.i90
-Compiling Fortran...
-db_tree.i90
-wavelet_3d_tree.i90
-spectra.i90
-wavelet_filters_vars.i90
-wavelet_filters.i90
-Compiling Fortran...
-vector_util.i90
-util_3d.i90
-input_files_reader.i90
-Compiling Fortran...
-sgs_incompressible.i90
-elliptic_solve_3d_vars.i90
-Compiling Fortran...
-elliptic_solve_3d.i90
-Compiling Fortran...
-pe.i90
-Compiling Fortran...
-zgetri.i
-zgetrf.i
-Compiling Fortran...
-io_3d.i90
-Compiling Fortran...
-default_util.i90
-Compiling Fortran...
-read_netcdf.i90
-Compiling Fortran...
-time_int_cn.i90
-ch_resolution_fs.i90
-read_data_wray.i90
-read_init.i90
-time_int_krylov_3d.i90
-Compiling Fortran...
-hyperbolic.i90
-Compiling Fortran...
-
-------------------------------------------------------------------------
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\wlt_3d_main.f90:
-  506: #ifdef OLEG_CONV !OLEG: convergence test
-                        ^
-** warning  on line 506 in C:\Oleg_Vasilyev\Res: illegal token on pp
-     directive line.
-
-wlt_3d_main.i90
-Compiling...
-tree.cxx
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.h(415) : warning C4800: 'int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(223) : warning C4805: '|=' : unsafe mix of type 'bool' and type 'int' in operation
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(223) : warning C4805: '|' : unsafe mix of type 'bool' and type 'int' in operation
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(223) : warning C4800: 'int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(1114) : warning C4800: 'int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(1774) : warning C4554: '&' : check operator precedence for possible error; use parentheses to clarify precedence
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(1822) : warning C4800: 'int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(1823) : warning C4800: 'int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(1869) : warning C4800: 'int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(1913) : warning C4800: 'int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(1994) : warning C4800: 'int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(2399) : warning C4800: 'class Node *' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(2730) : warning C4800: 'int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.cxx(2751) : warning C4800: 'int' : forcing value to bool 'true' or 'false' (performance warning)
-Compiling Fortran...
-r1mach.i
-needblas.i
-Compiling...
-interface.cxx
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.h(415) : warning C4800: 'int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\program files\microsoft visual studio\vc98\include\vector(48) : warning C4786: '??0?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QAE@IABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@1@ABV?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@1@@Z' : identifier was truncated to '255' characters in the browser information
-        c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(131) : see reference to class template instantiation 'std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > >' being compiled
-c:\program files\microsoft visual studio\vc98\include\vector(61) : warning C4786: '??0?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QAE@PBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@1@0ABV?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@1@@Z' : identifier was truncated to '255' characters in the browser information
-        c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(131) : see reference to class template instantiation 'std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > >' being compiled
-c:\program files\microsoft visual studio\vc98\include\vector(103) : warning C4786: '?rbegin@?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QAE?AV?$reverse_iterator@PAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V12@AAV12@PAV12@H@2@XZ' : identifier was truncated to '255' characters in the browser information
-        c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(131) : see reference to class template instantiation 'std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > >' being compiled
-c:\program files\microsoft visual studio\vc98\include\vector(105) : warning C4786: '?rbegin@?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QBE?AV?$reverse_iterator@PBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V12@ABV12@PBV12@H@2@XZ' : identifier was truncated to '255' characters in the browser information
-        c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(131) : see reference to class template instantiation 'std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > >' being compiled
-c:\program files\microsoft visual studio\vc98\include\vector(107) : warning C4786: '?rend@?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QAE?AV?$reverse_iterator@PAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V12@AAV12@PAV12@H@2@XZ' : identifier was truncated to '255' characters in the browser information
-        c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(131) : see reference to class template instantiation 'std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > >' being compiled
-c:\program files\microsoft visual studio\vc98\include\vector(108) : warning C4786: '?rend@?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QBE?AV?$reverse_iterator@PBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V12@ABV12@PBV12@H@2@XZ' : identifier was truncated to '255' characters in the browser information
-        c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(131) : see reference to class template instantiation 'std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > >' being compiled
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(109) : warning C4800: 'const int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(112) : warning C4800: 'const int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\interface.cxx(927) : warning C4800: 'const int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\program files\microsoft visual studio\vc98\include\utility(21) : warning C4786: 'std::reverse_iterator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > const *,std::basic_string<char,std::char_traits<char>,std::allocator<char> >,std::basic_string<char,std::char_traits<char>,std::allocator<char> > const &,std::basic_string<char,std::char_traits<char>,std::allocator<char> > const *,int>' : identifier was truncated to '255' characters in the debug information
-c:\program files\microsoft visual studio\vc98\include\utility(21) : warning C4786: 'std::reverse_iterator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > *,std::basic_string<char,std::char_traits<char>,std::allocator<char> >,std::basic_string<char,std::char_traits<char>,std::allocator<char> > &,std::basic_string<char,std::char_traits<char>,std::allocator<char> > *,int>' : identifier was truncated to '255' characters in the debug information
-io.cxx
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(239) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(240) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(245) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(246) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(306) : warning C4800: 'int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(333) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(334) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(338) : warning C4244: 'argument' : conversion from '__int64' to 'long', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(342) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(344) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(350) : warning C4244: 'argument' : conversion from '__int64' to 'long', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(380) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(382) : warning C4244: 'argument' : conversion from '__int64' to 'unsigned int', possible loss of data
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\io.cxx(384) : warning C4244: 'argument' : conversion from '__int64' to 'long', possible loss of data
-Compiling Fortran...
-gaussq.i
-Compiling Fortran...
-fftpacktvms.i
-Compiling Fortran...
-dtrsm.i
-dqage.i
-dqag.i
-dgels.i
-dgeev.i
-dgamma.i
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(94) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-      if (x.eq.0.d0) call seteru (14hdgamma  x is 0, 14, 4, 2)
-----------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(96) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  31hdgamma  x is a negative integer, 31, 4, 2)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(98) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1 seteru ( 51hdgamma answ lt half precsn bcs x ~ negative integer,
-----------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(103) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  54hdgamma  x is so close to 0.0 that the result overflows,
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(120) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
- 50   if (x.gt.xmax) call seteru (32hdgamma  x so big gamma overflows,
-----------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(124) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-      if (x.lt.xmin) call seteru (35hdgamma  x so small gamma underflows
-----------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(132) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  61hdgamma  answer lt half precision, x too near negative integer
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(137) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  31hdgamma  x is a negative integer, 31, 4, 2)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(179) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  29halog    x is zero or negative, 29, 1, 2)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(210) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-      if (n.lt.1) call seteru (28hcsevl   number of terms le 0, 28, 2,2)
--------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(211) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-      if (n.gt.1000) call seteru (31hcsevl   number of terms gt 1000,
-----------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(214) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  25hcsevl   x outside (-1,+1), 25, 1, 1)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(256) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-      call seteru (27hd9gaml  unable to find xmin, 27, 1, 2)
--------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(269) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-      call seteru (27hd9gaml  unable to find xmax, 27, 2, 2)
--------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(315) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
- 10   if (x.lt.10.d0) call seteru (23hd9lgmc  x must be ge 10, 23, 1, 2)
------------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(324) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-      call seteru (34hd9lgmc  x so big d9lgmc underflows, 34, 2, 0)
--------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(353) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  31hd9pak   packed number overflows, 31, 1, 2)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(368) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
- 40   call seteru (32hd9pak   packed number underflows, 32, 1, 0)
--------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(413) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-      if (n.lt.1) call seteru (28hdcsevl  number of terms le 0, 28, 2,2)
--------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(414) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-      if (n.gt.1000) call seteru (31hdcsevl  number of terms gt 1000,
-----------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(417) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  25hdcsevl  x outside (-1,+1), 25, 1, 1)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(490) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  31hdexp    x so big dexp overflows, 31, 2, 2)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(509) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
- 20   call seteru (34hdexp    x so small dexp underflows, 34, 1, 0)
--------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(557) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
- 50   call seteru (68hdint    dabs(x) may be too big to be represented a
--------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(605) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  29hdlog    x is zero or negative, 29, 1, 2)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(672) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  42hdsin    no precision because abs(x) is big, 42, 2, 2)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(674) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  54hdsin    answer lt half precision because abs(x) is big,
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(722) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
- 20   if (x.lt.0.d0) call seteru (21hdsqrt   x is negative, 21, 1, 1)
-----------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(841) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  35hinitds  number of coefficients lt 1, 35, 2, 2)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(850) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
- 20   if (i.eq.nos) call seteru (28hinitds  eta may be too small, 28,
----------------------------------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(871) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
-     1  35hinits   number of coefficients lt 1, 35, 2, 2)
---------^
-C:\Oleg_Vasilyev\Research\FORTRAN\work_wlt_3d_DBs\trunk\dgamma.f(880) : Warning: In the call to SETERU, actual argument #1 does not match the type and kind of the corresponding dummy argument.
- 20   if (i.eq.nos) call seteru (28hinits   eta may be too small, 28,
----------------------------------^
-derfc.i
-derf.i
-d1mach.i
-Compiling...
-amr.cxx
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\tree.h(415) : warning C4800: 'int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\program files\microsoft visual studio\vc98\include\vector(48) : warning C4786: '??0?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QAE@IABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@1@ABV?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@1@@Z' : identifier was truncated to '255' characters in the browser information
-        c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(131) : see reference to class template instantiation 'std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > >' being compiled
-c:\program files\microsoft visual studio\vc98\include\vector(61) : warning C4786: '??0?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QAE@PBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@1@0ABV?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@1@@Z' : identifier was truncated to '255' characters in the browser information
-        c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(131) : see reference to class template instantiation 'std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > >' being compiled
-c:\program files\microsoft visual studio\vc98\include\vector(103) : warning C4786: '?rbegin@?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QAE?AV?$reverse_iterator@PAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V12@AAV12@PAV12@H@2@XZ' : identifier was truncated to '255' characters in the browser information
-        c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(131) : see reference to class template instantiation 'std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > >' being compiled
-c:\program files\microsoft visual studio\vc98\include\vector(105) : warning C4786: '?rbegin@?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QBE?AV?$reverse_iterator@PBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V12@ABV12@PBV12@H@2@XZ' : identifier was truncated to '255' characters in the browser information
-        c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(131) : see reference to class template instantiation 'std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > >' being compiled
-c:\program files\microsoft visual studio\vc98\include\vector(107) : warning C4786: '?rend@?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QAE?AV?$reverse_iterator@PAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V12@AAV12@PAV12@H@2@XZ' : identifier was truncated to '255' characters in the browser information
-        c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(131) : see reference to class template instantiation 'std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > >' being compiled
-c:\program files\microsoft visual studio\vc98\include\vector(108) : warning C4786: '?rend@?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QBE?AV?$reverse_iterator@PBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V12@ABV12@PBV12@H@2@XZ' : identifier was truncated to '255' characters in the browser information
-        c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(131) : see reference to class template instantiation 'std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > >' being compiled
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(109) : warning C4800: 'const int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.h(112) : warning C4800: 'const int' : forcing value to bool 'true' or 'false' (performance warning)
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.cxx(1562) : warning C4101: 'coord' : unreferenced local variable
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.cxx(1561) : warning C4101: 'tmp' : unreferenced local variable
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.cxx(1563) : warning C4101: 'delta' : unreferenced local variable
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.cxx(1680) : warning C4101: 'coord' : unreferenced local variable
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.cxx(1679) : warning C4101: 'tmp' : unreferenced local variable
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.cxx(1681) : warning C4101: 'delta' : unreferenced local variable
-c:\oleg_vasilyev\research\fortran\work_wlt_3d_dbs\trunk\c++\amr.cxx(1851) : warning C4101: 'tmp' : unreferenced local variable
-c:\program files\microsoft visual studio\vc98\include\vector(39) : warning C4786: 'std::reverse_iterator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > const *,std::basic_string<char,std::char_traits<char>,std::allocator<char> >,std::basic_string<char,std::char_traits<char>,std::allocator<char> > const &,std::basic_string<char,std::char_traits<char>,std::allocator<char> > const *,int>' : identifier was truncated to '255' characters in the debug information
-        c:\program files\microsoft visual studio\vc98\include\vector(39) : while compiling class-template member function '__thiscall std::vector<std::basic_string<char,std::char_traits<char>,std::allocator<char> >,std::allocator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > > >::std::vector<std::basic_string<char,std::char_traits<char>,std::allocator<char> >,std::allocator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > > >(const std::allocator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > > &)'
-c:\program files\microsoft visual studio\vc98\include\vector(39) : warning C4786: 'std::reverse_iterator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > *,std::basic_string<char,std::char_traits<char>,std::allocator<char> >,std::basic_string<char,std::char_traits<char>,std::allocator<char> > &,std::basic_string<char,std::char_traits<char>,std::allocator<char> > *,int>' : identifier was truncated to '255' characters in the debug information
-        c:\program files\microsoft visual studio\vc98\include\vector(39) : while compiling class-template member function '__thiscall std::vector<std::basic_string<char,std::char_traits<char>,std::allocator<char> >,std::allocator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > > >::std::vector<std::basic_string<char,std::char_traits<char>,std::allocator<char> >,std::allocator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > > >(const std::allocator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > > &)'
-c:\program files\microsoft visual studio\vc98\include\vector(39) : warning C4786: 'std::vector<std::basic_string<char,std::char_traits<char>,std::allocator<char> >,std::allocator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > > >::vector<std::basic_string<char,std::char_traits<char>,std::allocator<char> >,std::allocator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > > >' : identifier was truncated to '255' characters in the debug information
-c:\program files\microsoft visual studio\vc98\include\vector(60) : warning C4786: 'std::vector<std::basic_string<char,std::char_traits<char>,std::allocator<char> >,std::allocator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > > >::~vector<std::basic_string<char,std::char_traits<char>,std::allocator<char> >,std::allocator<std::basic_string<char,std::char_traits<char>,std::allocator<char> > > >' : identifier was truncated to '255' characters in the debug information
-Linking...
-LINK : warning LNK4075: ignoring /EDITANDCONTINUE due to /INCREMENTAL:NO specification
-MSVCRTD.lib(MSVCRTD.dll) : error LNK2005: _exit already defined in libcd.lib(crt0dat.obj)
-MSVCRTD.lib(MSVCRTD.dll) : error LNK2005: _fprintf already defined in libcd.lib(fprintf.obj)
-MSVCRTD.lib(MSVCRTD.dll) : error LNK2005: _free already defined in libcd.lib(dbgheap.obj)
-MSVCRTD.lib(MSVCRTD.dll) : error LNK2005: _fclose already defined in libcd.lib(fclose.obj)
-MSVCRTD.lib(MSVCRTD.dll) : error LNK2005: _malloc already defined in libcd.lib(dbgheap.obj)
-MSVCRTD.lib(MSVCRTD.dll) : error LNK2005: _calloc already defined in libcd.lib(dbgheap.obj)
-MSVCRTD.lib(MSVCRTD.dll) : error LNK2005: _fflush already defined in libcd.lib(fflush.obj)
-MSVCRTD.lib(MSVCRTD.dll) : error LNK2005: _fopen already defined in libcd.lib(fopen.obj)
-MSVCRTD.lib(MSVCRTD.dll) : error LNK2005: _sprintf already defined in libcd.lib(sprintf.obj)
-MSVCRTD.lib(MSVCRTD.dll) : error LNK2005: _strncpy already defined in libcd.lib(strncpy.obj)
-MSVCRTD.lib(MSVCRTD.dll) : error LNK2005: __snprintf already defined in libcd.lib(snprintf.obj)
-MSVCRTD.lib(MSVCRTD.dll) : error LNK2005: _atoi already defined in libcd.lib(atox.obj)
-MSVCRTD.lib(MSVCRTD.dll) : error LNK2005: _strncmp already defined in libcd.lib(strncmp.obj)
-LINK : warning LNK4098: defaultlib "MSVCRTD" conflicts with use of other libs; use /NODEFAULTLIB:library
-Debug/wlt_tree_c.exe : fatal error LNK1169: one or more multiply defined symbols found
-Error executing link.exe.
+Error executing df.exe.
+Creating temporary file "C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP69.tmp" with contents
+[
+/nologo /o"Debug/wlt_tree_c.bsc" 
+".\Debug\additional_nodes.sbr"
+".\Debug\amr.sbr"
+".\Debug\autoCAD_geometry.sbr"
+".\Debug\ch_resolution_fs.sbr"
+".\Debug\d1mach.sbr"
+".\Debug\db_tree.sbr"
+".\Debug\db_tree_vars.sbr"
+".\Debug\debug_vars.sbr"
+".\Debug\default_util.sbr"
+".\Debug\derf.sbr"
+".\Debug\derfc.sbr"
+".\Debug\dgamma.sbr"
+".\Debug\dgeev.sbr"
+".\Debug\dgels.sbr"
+".\Debug\domain_zoltan_empty.sbr"
+".\Debug\dqag.sbr"
+".\Debug\dqage.sbr"
+".\Debug\dtrsm.sbr"
+".\Debug\elliptic_solve_3d.sbr"
+".\Debug\elliptic_solve_3d_vars.sbr"
+".\Debug\fft.sbr"
+".\Debug\fft.interface.temperton.sbr"
+".\Debug\fft_util.sbr"
+".\Debug\fftpacktvms.sbr"
+".\Debug\gaussq.sbr"
+".\Debug\hyperbolic.sbr"
+".\Debug\input_files_reader.sbr"
+".\Debug\interface.sbr"
+".\Debug\io.sbr"
+".\Debug\io_3d.sbr"
+".\Debug\io_3d_vars.sbr"
+".\Debug\needblas.sbr"
+".\Debug\parallel.sbr"
+".\Debug\r1mach.sbr"
+".\Debug\read_data_wray.sbr"
+".\Debug\read_init.sbr"
+".\Debug\read_netcdf.sbr"
+".\Debug\sgs_incompressible.sbr"
+".\Debug\shared_modules.sbr"
+".\Debug\spectra.sbr"
+".\Debug\time-periodic.sbr"
+".\Debug\time-periodic.PARAMS.sbr"
+".\Debug\time_int_cn.sbr"
+".\Debug\time_int_krylov_3d.sbr"
+".\Debug\tree.sbr"
+".\Debug\util_3d.sbr"
+".\Debug\vector_util.sbr"
+".\Debug\wavelet_3d.sbr"
+".\Debug\wavelet_3d_tree.sbr"
+".\Debug\wavelet_3d_tree_vars.sbr"
+".\Debug\wavelet_3d_vars.sbr"
+".\Debug\wavelet_filters.sbr"
+".\Debug\wavelet_filters_vars.sbr"
+".\Debug\wlt_3d_main.sbr"
+".\Debug\wlt_3d_main_vars.sbr"
+".\Debug\zgetrf.sbr"
+".\Debug\zgetri.sbr"]
+Creating command line "bscmake.exe @C:\DOCUME~1\vasilyev\LOCALS~1\Temp\RSP69.tmp"
+Creating browse info file...
+BSCMAKE: error BK1506 : cannot open file '.\Debug\additional_nodes.sbr': No such file or directory
+Error executing bscmake.exe.
+<h3>Output Window</h3>
 
 
 
 <h3>Results</h3>
-wlt_tree_c.exe - 14 error(s), 95 warning(s)
+wlt_tree_c.exe - 33 error(s), 0 warning(s)
 </pre>
 </body>
 </html>
