@@ -185,7 +185,7 @@ CONTAINS
     !OLEG: convergence test
     kmax = 7
 #else
-    kmax = 50
+    kmax = 10
 #endif
     DO WHILE ( ANY(error > tolh) .AND. k <= kmax)  !Oleg:  I do not like fixing # of iterations
        IF (wlog) WRITE (6,'("----------------------- V-cycle Iteration ", i3, " (",i1,") -----------------------")') k, repeart_corrections 

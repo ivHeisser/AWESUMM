@@ -7,10 +7,10 @@ MODULE CMA_input
   INTEGER :: N_Q, N_input_names, N_output_names
   REAL(pr), DIMENSION(:), ALLOCATABLE :: Q 
   CHARACTER (LEN=256), DIMENSION(:), ALLOCATABLE ::  input_name_array, output_name_array
-  LOGICAL :: CMA_active=.FALSE., CMA_test=.FALSE.
+  LOGICAL :: CMA_active=.FALSE.
   
 
-  PUBLIC :: N_Q, N_input_names, N_output_names, Q, input_name_array, output_name_array
+  PUBLIC :: lenght, height, angle
   PUBLIC :: read_CMA_input, CMA_active, CMA_test
 
 !!$#define USE_USER_CLI
@@ -171,11 +171,7 @@ MODULE user_case
   LOGICAL :: adaptMagVort, adaptNormS, adaptMagVel
   LOGICAL :: saveMagVort, saveNormS
 
-  REAL(pr) :: Re, omega
-  INTEGER  :: Nprms, Nblade
-  REAL(pr) :: Rblade, Lblade, Dblade, Cblade, Ablade, Qblade
-  REAL(pr), DIMENSION(:), ALLOCATABLE :: Qblade_arr, alpha_arr, rot_alpha_arr
-  REAL(pr), DIMENSION(:,:), ALLOCATABLE :: Xblade_arr
+  REAL(pr) :: Re, length, height, angle
   REAL (pr) :: t_av, tau_av, t_decision, drag_max
   REAL (pr) :: x_sponge(0:1), del_sponge(0:1), eta_sponge
   LOGICAL :: sponge_active
@@ -414,31 +410,11 @@ END SUBROUTINE user_read_command_line_input
 
 !================= Joint-flat blade parameters =================
 
-  call input_integer ('Nprms',Nprms,'stop',' Nprms: number of problem parameters')
+  call input_real ('length',length,'stop',' lenght of the rectangular box')
 
-  call input_integer ('Nblade',Nblade,'stop', &
-       ' Nblade: number of blades')
+  call input_real ('height',height,'stop',' lenght of the rectangular box')
 
-  call input_real ('Rblade',Rblade,'stop', &
-       ' Thickness of the blade')
-
-  call input_real ('Lblade',Lblade,'stop', &
-       ' Lenght of the blade')
-
-  call input_real ('Dblade',Dblade,'stop', &
-       ' Thickness of the blade')
-
-  call input_real ('Cblade',Cblade,'stop', &
-       ' location of ')
-
-  call input_real ('Qblade',Qblade,'stop', &
-       ' Amplitude (Deg) of blade rotation')
-
-  call input_real ('Ablade',Ablade,'stop', &
-       ' Amplitude (Deg) of blade rotation')
-
-  ALLOCATE(alpha_arr(Nblade),Qblade_arr(Nblade), rot_alpha_arr(Nblade))
-  ALLOCATE(Xblade_arr(dim,Nblade))
+  call input_real ('angle',angle,'stop',' lenght of the rectangular box')
 
   t_av = 0.0_pr
   call input_real ('t_av',t_av,'default', ' t_av: time after which the averaging starts')
@@ -454,29 +430,7 @@ END SUBROUTINE user_read_command_line_input
   tau_av = 0.1_pr*(t_end-t_av)
   call input_real ('tau_av',tau_av,'default', ' tau_av: exponential time average constant')
 
- 
-  PRINT *, 'read from file input: Ablade=', Ablade,' Qblade=', Qblade
-
-  IF(CMA_active) THEN
-     IF(Nprms /= N_Q) THEN
-        PRINT *, 'ERROR: Nprms/=N_Q, Nprms=',Nprms, ' N_Q=',N_Q
-        STOP
-     END IF
-     Ablade = Q(1)
-     Qblade = Q(2)
-
-     PRINT *, 'read from CMA line input: Ablade=', Ablade, ' Qblade=', Qblade
-
-     WRITE(id_string,'(I4.4)') INT(Q(N_Q))
-     file_gen = TRIM(output_name_array(1)) // '.id' // id_string // '.' 
-     OPEN(UNIT=17,FILE='results/' // TRIM(file_gen) // 'geom', STATUS='UNKNOWN')
-       WRITE(17,'("Blade geometry (N,A,Q): ",I2,1x,10(F10.5,1x))') Nprms,Ablade,Qblade
-     CLOSE(17)
-
-  END IF
-
-  Qblade = Qblade/180.0_pr*pi
-  Ablade = Ablade/180.0_pr*pi
+  angle = angle/180.0_pr*pi
 
   sponge_active = .FALSE.
   call input_logical ('sponge_active',sponge_active,'default', &
