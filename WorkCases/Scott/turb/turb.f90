@@ -1,0 +1,3882 @@
+module parfft
+  USE precision
+  USE wlt_vars
+  USE wavelet_filters_mod
+  USE elliptic_mod
+  USE elliptic_vars
+  USE wlt_trns_mod
+  USE wlt_trns_vars
+  USE wlt_trns_util_mod
+  USE io_3d_vars
+  USE util_mod
+  USE util_vars
+  USE share_consts
+  USE pde
+  USE sizes
+  USE share_kry
+  USE vector_util_mod
+  USE field
+  USE input_file_reader
+  USE parallel
+    INTEGER, PRIVATE :: nn1,nn2,nn3
+    INTEGER, PRIVATE :: n1p, n2p, n3p, n1pp, n2d, n3d,  npts
+    INTEGER, PRIVATE :: n1h, n2h, n3h, n1hp, n2hp, n3hp
+    INTEGER, PRIVATE :: jumpx, jumpy, jumpz,  incx,  incy, incz
+    INTEGER, PRIVATE :: n2dp2, n3dp2, loty, lotz
+    !arrays used for ffts with the temperton routines
+    INTEGER , DIMENSION (:), allocatable :: ifaxx, ifaxy, ifaxz
+    REAL(pr)  , DIMENSION (:), allocatable :: trigsx, trigsy, trigsz
+    REAL(pr)  , DIMENSION (:), allocatable :: kw11, kw22, kw33
+    REAL(pr)  , DIMENSION (:), allocatable :: gkw11
+    REAL(pr)  , DIMENSION (:), allocatable :: kp11, kp22, kp33
+    REAL(pr)  , DIMENSION (:), allocatable :: gkp11
+    INTEGER start_rtoft, start_ftort
+    logical zero_oddball   ! module flag to zero oddball location
+    INTEGER, DIMENSION(3) :: Nglob
+    INTEGER, DIMENSION(3) :: allnlocs
+    INTEGER, DIMENSION(3,3) :: allnxyzs, allminds, allmaxds
+    INTEGER :: nloc, myverblev
+    INTEGER, DIMENSION(:), allocatable :: globalID, localID, IDx, IDy
+    REAL(pr) :: pi2, volconst, dfac1, dfac2, dfac3, dfacprod
+  contains
+  !-----------------------------
+  ! Initialize fft routines
+  ! --------------------------------
+  SUBROUTINE init_parfft(n1n,n2n,n3n,l1,l2,l3,nlocal,globID,do_zero_oddball,nf1,nf2,nf3)
+    IMPLICIT NONE
+    INTEGER n1n,n2n,n3n, nlocal
+    REAL(pr) :: l1, l2, l3
+    INTEGER nf1,nf2,nf3
+    logical do_zero_oddball
+    INTEGER, dimension(nlocal) :: globID
+    INTEGER :: i,j,k
+    INTEGER :: nextra, niter
+
+    IF (domain_meth.GT.1) THEN
+       PRINT *, par_rank, 'CANNOT DO FFT INIT WITH NON-RECTANGULAR DOMAIN DECOMP... '
+       PRINT *, par_rank, 'RESTART WITH DOMAIN_METH = 0 OR 1'
+       STOP 
+    END IF
+
+    pi2 = pi*2.0_pr
+    volconst=(REAL(dim,pr)+1.0_pr)/3.0_pr*pi
+
+    zero_oddball = do_zero_oddball ! set module flag to zero oddball location
+
+    nn1 = n1n
+    nn2 = n2n
+    nn3 = n3n
+    n1p=nn1+1
+    n2p=nn2+1
+    n3p=nn3+1
+    n1pp=nn1+2
+    n2d=nn2*2
+    n3d=nn3*2
+    npts=nn1*nn2*nn3
+    n1h=nn1/2
+    n2h=nn2/2
+    n3h=nn3/2 
+    n1hp=n1h+1
+    n2hp=n2h+1
+    n3hp=n3h+1 
+    n2dp2=n2d+2
+    n3dp2=n3d+2 
+    loty=nn2
+    lotz=nn3 
+    incx=1
+    incy=1
+    incz=1
+    jumpx=n1pp
+    jumpy=n2p
+    jumpz=n3p 
+
+    ! allocate table arrays
+    IF (par_rank.EQ.0 .AND. myverblev .GT. 0) write(*,*) par_rank, 'Allocating table array  = trigsx , length = ', 3*n1h+1
+    if( allocated(trigsx ) ) deallocate(trigsx)
+    allocate( trigsx(3*n1h+1) )
+
+    IF (par_rank.EQ.0 .AND. myverblev .GT. 0) write(*,*) par_rank, 'Allocating table array  = trigsy , length = ', n2d
+    if( allocated(trigsy ) ) deallocate(trigsy)
+    allocate( trigsy(n2d) )
+
+    IF (par_rank.EQ.0 .AND. myverblev .GT. 0) write(*,*) par_rank, 'Allocating table array  = trigsz , length = ', n3d
+    if( allocated(trigsz ) ) deallocate(trigsz)
+    allocate( trigsz(n3d) )
+
+    if( .not. allocated( ifaxx ) ) allocate( ifaxx(13) )
+    if( .not. allocated( ifaxy ) ) allocate( ifaxy(13) )
+    if( .not. allocated( ifaxz ) ) allocate( ifaxz(13) )
+ 
+     IF (par_rank.EQ.0 .AND. myverblev .GT. 0) write(*,*) par_rank, 'Initializing ffts'
+     !initialize arrays for fft
+     CALL fftfax(nn1,ifaxx,trigsx)
+     CALL cftfax(nn2,ifaxy,trigsy)
+     CALL cftfax(nn3,ifaxz,trigsz)
+     Nglob(1) = n1pp
+     Nglob(2) = n2p
+     Nglob(3) = n3p
+
+     nloc=nlocal
+     CALL myremap_init(nloc,globID,Nglob,allminds,allmaxds,allnlocs)
+     IF (myverblev .GT. 0) PRINT *, par_rank, 'nloc              ', nloc
+     IF (myverblev .GT. 0) PRINT *, par_rank, 'MININDS1 for proc ', allminds(:,1)
+     IF (myverblev .GT. 0) PRINT *, par_rank, 'MAXINDS1 for proc ', allmaxds(:,1)
+     IF (myverblev .GT. 0) PRINT *, par_rank, 'MININDS2 for proc ', allminds(:,2)
+     IF (myverblev .GT. 0) PRINT *, par_rank, 'MAXINDS2 for proc ', allmaxds(:,2)
+     IF (myverblev .GT. 0) PRINT *, par_rank, 'MININDS3 for proc ', allminds(:,3)
+     IF (myverblev .GT. 0) PRINT *, par_rank, 'MAXINDS3 for proc ', allmaxds(:,3)
+     IF (myverblev .GT. 0) PRINT *, par_rank, 'ALLNLOCS for proc ', allnlocs(:)
+
+     allnxyzs(:,:) = allmaxds(:,:) - allminds(:,:) + 1
+     IF (ALLOCATED(globalID)) DEALLOCATE(globalID)
+     IF (ALLOCATED(localID)) DEALLOCATE(localID)
+     IF (ALLOCATED(IDx)) DEALLOCATE(IDx)
+     IF (ALLOCATED(IDy)) DEALLOCATE(IDy)
+     ALLOCATE(globalID(allnlocs(1)),localID(allnlocs(1)),IDx(allnlocs(2)),IDy(allnlocs(3)))
+
+     nextra = allnlocs(1) - nloc
+     globalID(1:nloc) = globID(1:nloc)
+     
+     niter = 1
+     IF (allmaxds(1,1) + 1 == Nglob(1)) THEN
+        DO k=allminds(3,1),MIN(allmaxds(3,1),Nglob(3)-2)
+           DO j=allminds(2,1),MIN(allmaxds(2,1),Nglob(2)-2)
+              globalID(nloc+niter) = Nglob(1) - 2 + (n1n+2)*j + (n1n+2)*(n2n+1)*k
+              globalID(nloc+niter+1) = Nglob(1) - 1 + (n1n+2)*j + (n1n+2)*(n2n+1)*k
+              niter=niter+2
+           END DO
+        END DO
+     END IF
+     IF (allmaxds(2,1) + 1 == Nglob(2)) THEN
+        DO k=allminds(3,1),MIN(allmaxds(3,1),Nglob(3)-2)
+           DO i=allminds(1,1),allmaxds(1,1)
+              globalID(nloc+niter) = i + (n1n+2)*(Nglob(2) - 1) + (n1n+2)*(n2n+1)*k
+              niter=niter+1
+           END DO
+        END DO
+     END IF
+     IF (allmaxds(3,1) + 1 == Nglob(3)) THEN
+        DO j=allminds(2,1),allmaxds(2,1)
+           DO i=allminds(1,1),allmaxds(1,1)
+              globalID(nloc+niter) = i + (n1n+2)*j + (n1n+2)*(n2n+1)*(Nglob(3) - 1)
+              niter=niter+1
+           END DO
+        END DO
+     END IF
+     CALL myID_init(allnlocs(1),globalID,Nglob,localID)
+
+     nf1 = allnxyzs(1,2)
+     nf2 = allnxyzs(2,2)
+     nf3 = allnxyzs(3,2)
+
+     IF(ALLOCATED(kw11)) DEALLOCATE(kw11)
+     IF(ALLOCATED(kw22)) DEALLOCATE(kw22)
+     IF(ALLOCATED(kw33)) DEALLOCATE(kw33)
+     IF(ALLOCATED(kp11)) DEALLOCATE(kp11)
+     IF(ALLOCATED(kp22)) DEALLOCATE(kp22)
+     IF(ALLOCATED(kp33)) DEALLOCATE(kp33)
+     ALLOCATE(kw11(allnxyzs(1,2)),kw22(allnxyzs(2,2)),kw33(allnxyzs(3,2)))
+     ALLOCATE(kp11(allnxyzs(1,2)),kp22(allnxyzs(2,2)),kp33(allnxyzs(3,2)))
+     IF(ALLOCATED(gkw11)) DEALLOCATE(gkw11)
+     IF(ALLOCATED(gkp11)) DEALLOCATE(gkp11)
+     ALLOCATE(gkw11(Nglob(1)))
+     ALLOCATE(gkp11(Nglob(1)))
+ 
+     kw11(:)=0.0_pr
+     kw22(:)=0.0_pr
+     kw33(:)=0.0_pr
+
+!Setting up wave numbers, if domain is not 2*pi^3, then need the pi2/Lxyz terms
+  DO i=1,allnxyzs(1,2)/2
+     kw11(2*i-1)=REAL(i-1,pr) + REAL(allminds(1,2),pr)/2.0_pr !*pi2/Lxyz_init(1)
+     kw11(2*i)=kw11(2*i-1)
+  END DO
+  DO j=1,nn2/2
+     kw22(j)=REAL(j-1,pr)!*pi2/Lxyz_init(2)
+     kw22(j+nn2/2+1)=(REAL(j,pr)-REAL(nn2,pr)/2.0_pr)!*pi2/Lxyz_init(2)
+  END DO
+  kw22(nn2/2+1)=REAL(nn2,pr)/2.0_pr!*pi2/Lxyz_init(2)
+  IF (dim == 3) THEN
+     DO k=1,nn3/2
+        kw33(k)=REAL(k-1,pr)!*pi2/Lxyz_init(3)
+        kw33(k+nn3/2+1)=(REAL(k,pr)-REAL(nn3,pr)/2.0_pr)!*pi2/Lxyz_init(3)
+     END DO
+     kw33(nn3/2+1)=REAL(nn3,pr)/2.0_pr!*pi2/Lxyz_init(3)
+  END IF
+  dfac1=pi2/l1
+  dfac2=pi2/l2
+  dfac3=pi2/l3  
+  dfacprod = dfac1*dfac2*dfac3
+  kp11(:)=kw11(:)*dfac1
+  kp22(:)=kw22(:)*dfac2
+  kp33(:)=kw33(:)*dfac3 
+  gkw11(:)=0.0_pr
+  DO i=1,Nglob(1)/2
+     gkw11(2*i-1)=REAL(i-1,pr) !*pi2/Lxyz_init(1)
+     gkw11(2*i)=gkw11(2*i-1)
+  END DO
+  gkp11(:)=gkw11(:)*dfac1
+  END SUBROUTINE init_parfft
+
+  SUBROUTINE parf_invdudx(ersatz,dir)
+  IMPLICIT NONE
+  REAL(pr) :: ersatz(allnxyzs(1,2),allnxyzs(2,2),allnxyzs(3,2))
+  INTEGER :: dir
+  INTEGER :: kk, jj, ii
+  REAL(pr) :: const, kconst
+     DO kk=1,allnxyzs(3,2)
+        DO jj=1,allnxyzs(2,2)
+           DO ii=1,allnxyzs(1,2)/2
+              IF (dir==1) THEN
+                 kconst=kp11(2*ii-1)
+              ELSE IF (dir==2) THEN
+                 kconst=kp22(jj)
+              ELSE
+                 kconst=kp33(kk)
+              END IF
+              IF (kconst>1.0e-12_pr) THEN
+                 const = ersatz(2*ii,jj,kk)/kconst
+                 ersatz(2*ii,jj,kk) = ersatz(2*ii-1,jj,kk)/kconst
+                 ersatz(2*ii-1,jj,kk) = -const
+              ELSE
+                 ersatz(2*ii-1,jj,kk)=0.0_pr
+                 ersatz(2*ii  ,jj,kk)=0.0_pr
+              END IF
+           END DO
+        END DO 
+     END DO
+  END SUBROUTINE parf_invdudx
+
+  SUBROUTINE parf_dudx(ersatz,dir)
+  IMPLICIT NONE
+  REAL(pr) :: ersatz(allnxyzs(1,2),allnxyzs(2,2),allnxyzs(3,2))
+  INTEGER :: dir
+  INTEGER :: kk, jj, ii
+  REAL(pr) :: const, kconst
+     DO kk=1,allnxyzs(3,2)
+        DO jj=1,allnxyzs(2,2)
+           DO ii=1,allnxyzs(1,2)/2
+              IF (dir==1) THEN
+                 kconst=kp11(2*ii-1)
+              ELSE IF (dir==2) THEN
+                 kconst=kp22(jj)
+              ELSE
+                 kconst=kp33(kk)
+              END IF
+              const = ersatz(2*ii,jj,kk)*kconst
+              ersatz(2*ii,jj,kk) = ersatz(2*ii-1,jj,kk)*kconst
+              ersatz(2*ii-1,jj,kk) = -const
+           END DO
+        END DO 
+     END DO
+  END SUBROUTINE parf_dudx
+
+  SUBROUTINE parf_divg(ersatzx,ersatzy,ersatzz,ersatz)
+  IMPLICIT NONE
+  REAL(pr) :: ersatzx(allnxyzs(1,2),allnxyzs(2,2),allnxyzs(3,2))
+  REAL(pr) :: ersatzy(allnxyzs(1,2),allnxyzs(2,2),allnxyzs(3,2))
+  REAL(pr) :: ersatzz(allnxyzs(1,2),allnxyzs(2,2),allnxyzs(3,2))
+  REAL(pr) :: ersatz(allnxyzs(1,2),allnxyzs(2,2),allnxyzs(3,2))
+  INTEGER :: kk, jj, ii
+     DO kk=1,allnxyzs(3,2)
+        DO jj=1,allnxyzs(2,2)
+           DO ii=1,allnxyzs(1,2)/2
+              ersatz(2*ii-1,jj,kk) = -(ersatzx(2*ii  ,jj,kk)*kp11(2*ii-1) + ersatzy(2*ii  ,jj,kk)*kp22(jj) + ersatzz(2*ii  ,jj,kk)*kp33(kk))
+              ersatz(2*ii  ,jj,kk) =   ersatzx(2*ii-1,jj,kk)*kp11(2*ii-1) + ersatzy(2*ii-1,jj,kk)*kp22(jj) + ersatzz(2*ii-1,jj,kk)*kp33(kk)
+           END DO
+        END DO 
+     END DO
+  END SUBROUTINE parf_divg
+
+  SUBROUTINE parf_laplacian(ersatz)
+  IMPLICIT NONE
+  REAL(pr) :: ersatz(allnxyzs(1,2),allnxyzs(2,2),allnxyzs(3,2))
+  INTEGER :: kk, jj, ii
+  REAL(pr) :: kconst
+     DO kk=1,allnxyzs(3,2)
+        DO jj=1,allnxyzs(2,2)
+           DO ii=1,allnxyzs(1,2)/2
+              kconst=kp11(2*ii-1)**2+kp22(jj)**2+kp33(kk)**2
+              ersatz(2*ii-1,jj,kk)=-ersatz(2*ii-1,jj,kk)*kconst
+              ersatz(2*ii  ,jj,kk)=-ersatz(2*ii  ,jj,kk)*kconst
+           END DO
+        END DO 
+     END DO
+  END SUBROUTINE parf_laplacian
+
+  SUBROUTINE parf_invlaplacian(ersatz)
+  IMPLICIT NONE
+  REAL(pr) :: ersatz(allnxyzs(1,2),allnxyzs(2,2),allnxyzs(3,2))
+  INTEGER :: kk, jj, ii
+  REAL(pr) :: kconst
+     DO kk=1,allnxyzs(3,2)
+        DO jj=1,allnxyzs(2,2)
+           DO ii=1,allnxyzs(1,2)/2
+              kconst=kp11(2*ii-1)**2+kp22(jj)**2+kp33(kk)**2
+              IF (kconst>1.0e-12_pr) THEN
+                 ersatz(2*ii-1,jj,kk)=-ersatz(2*ii-1,jj,kk)/kconst
+                 ersatz(2*ii  ,jj,kk)=-ersatz(2*ii  ,jj,kk)/kconst
+              ELSE
+                 ersatz(2*ii-1,jj,kk)=0.0_pr
+                 ersatz(2*ii  ,jj,kk)=0.0_pr
+              END IF
+           END DO
+        END DO 
+     END DO
+  END SUBROUTINE parf_invlaplacian
+
+  SUBROUTINE parf_randomfill(ersatz,numarr,rndsd)
+  IMPLICIT NONE
+  INTEGER, INTENT(IN) :: numarr, rndsd
+  REAL(pr), INTENT(OUT) :: ersatz(allnxyzs(1,2),allnxyzs(2,2),allnxyzs(3,2),numarr)
+  INTEGER :: kk, jj, ii, mm, randsz
+  REAL(pr) :: const, const2
+  INTEGER :: endp, totpts, totparpts, curp, checkpts, checkparpts, bp, bpm
+  LOGICAL :: wetru
+  INTEGER, DIMENSION(:), ALLOCATABLE :: SEED
+
+  CALL RANDOM_SEED(SIZE=randsz)
+  IF (ALLOCATED(SEED)) DEALLOCATE(SEED)
+  ALLOCATE(SEED(randsz))
+  DO ii=1,randsz
+     SEED(ii) = rndsd + (ii-1)
+  END DO
+  CALL RANDOM_SEED(PUT=SEED)
+
+  endp=NINT(LOG(REAL(nn1,pr))/LOG(2.0_pr))
+  totpts=0
+  totparpts=0
+  DO curp=1,endp-1
+     checkpts=0
+     checkparpts=0
+     bp =2**curp
+     bpm=2**(curp-1)
+     IF (curp.eq.1) bpm=-2
+     DO kk=1,Nglob(3)
+        DO jj=1,Nglob(2)
+           DO ii=1,Nglob(1)
+              wetru=(NINT(ABS(gkw11(ii))).le.bp .AND. NINT(ABS(kw22(jj))).le.bp .AND. NINT(ABS(kw33(kk))).le.bp) .AND. &
+                    (bpm.lt.NINT(ABS(gkw11(ii))) .OR. bpm.lt.NINT(ABS(kw22(jj))) .OR. bpm.lt.NINT(ABS(kw33(kk))))
+              IF (wetru) THEN
+                 checkpts=checkpts+1                 
+                 DO mm=1,numarr
+                    CALL RANDOM_NUMBER(const)
+                    CALL RANDOM_NUMBER(const2)
+                    IF (ii>allminds(1,2) .AND. ii<allmaxds(1,2)+2 .AND. jj>allminds(2,2) .AND. jj<allmaxds(2,2)+2 .AND. kk>allminds(3,2) .AND. kk<allmaxds(3,2)+2) THEN
+                       ersatz(ii-allminds(1,2),jj-allminds(2,2),kk-allminds(3,2),mm)=SQRT(-2.0_pr*LOG(const))*SIN(2.0_pr*pi*const2)
+                       IF (mm==1) checkparpts = checkparpts + 1
+                    END IF
+                 END DO
+              END IF
+           END DO 
+        END DO
+     END DO
+     IF (myverblev .GT. 0) THEN
+        IF (curp.ne.1 .AND. curp.ne.endp-1) WRITE(*,'("Proc:", I7,"  IN SPECTRAL INITIALIZATION: p=",I5," checkpoints=",I12," points=",I12)') &
+                                                    par_rank, curp, checkpts, (2**(curp+1)+2)**dim - (2**(curp)+2)**dim
+        IF (curp.eq.1) WRITE(*,'("Proc:", I7,"  IN SPECTRAL INITIALIZATION: p=",I5," checkpoints=",I12," points=",I12)') & 
+                                                    par_rank, curp, checkpts, (2**(curp+1)+2)**dim
+        IF (curp.eq.endp-1) WRITE(*,'("Proc:", I7,"  IN SPECTRAL INITIALIZATION: p=",I5," checkpoints=",I12," points=",I12)') &
+                                                    par_rank, curp, checkpts,Nglob(1)*Nglob(2)*Nglob(3) - (2**(curp)+2)**dim
+        IF (curp.ne.1 .AND. curp.ne.endp-1) WRITE(*,'("Proc:", I7,"  IN SPECTRAL INITIALIZATION: p=",I5," init points=",I12," points=",I12)') &
+                                                    par_rank, curp, checkparpts, (2**(curp+1)+2)**dim - (2**(curp)+2)**dim
+        IF (curp.eq.1) WRITE(*,'("Proc:", I7,"  IN SPECTRAL INITIALIZATION: p=",I5," init points=",I12," points=",I12)') & 
+                                                    par_rank, curp, checkparpts, (2**(curp+1)+2)**dim
+        IF (curp.eq.endp-1) WRITE(*,'("Proc:", I7,"  IN SPECTRAL INITIALIZATION: p=",I5," init points=",I12," points=",I12)') &
+                                                    par_rank, curp, checkparpts,Nglob(1)*Nglob(2)*Nglob(3) - (2**(curp)+2)**dim
+        totpts=totpts+checkpts
+        totparpts=totparpts+checkparpts
+     END IF
+  END DO
+  IF (myverblev .GT. 0) THEN
+     CALL parallel_global_sum(INTEGER=totparpts)
+     WRITE(*,'("Proc:", I7,"  IN SPECTRAL INITIALIZATION: TOTAL POINTS CHECKED    :",I12," TOTAL POINTS=",I12)') &
+                                                    par_rank, totpts, Nglob(1)*Nglob(2)*Nglob(3)
+     WRITE(*,'("Proc:", I7,"  IN SPECTRAL INITIALIZATION: TOTAL POINTS INITIALIZED:",I12," TOTAL POINTS=",I12)') &
+                                                    par_rank, totparpts, Nglob(1)*Nglob(2)*Nglob(3)
+  END IF
+  END SUBROUTINE parf_randomfill
+
+  SUBROUTINE parf_velsplit(ersatzuu)
+  IMPLICIT NONE
+  REAL(pr) :: ersatzuu(allnxyzs(1,2),allnxyzs(2,2),allnxyzs(3,2),6)
+  INTEGER :: k, j, i
+  REAL(pr) :: const, kmagE2
+  !Spliting velocity into solenoidal(div(u)=0) and dilatational(curl(u)=0) parts
+  DO k=1,allnxyzs(3,2)
+     DO j=1,allnxyzs(2,2)
+        DO i=1,allnxyzs(1,2)/2
+           kmagE2=kp11(2*i-1)**2+kp22(j)**2+kp33(k)**2
+           IF (kmagE2<1.0e-10_pr) THEN
+              kmagE2=1.0_pr
+           END IF
+           const=(kp11(2*i-1)*ersatzuu(2*i-1,j,k,1)+kp22(j)*ersatzuu(2*i-1,j,k,2)+kp33(k)*ersatzuu(2*i-1,j,k,3))/kmagE2
+           ersatzuu(2*i-1,j,k,4)=const*kp11(2*i-1) !dilatational velocity
+           ersatzuu(2*i-1,j,k,5)=const*kp22(j)
+           ersatzuu(2*i-1,j,k,6)=const*kp33(k)
+           const=(kp11(2*i  )*ersatzuu(2*i  ,j,k,1)+kp22(j)*ersatzuu(2*i  ,j,k,2)+kp33(k)*ersatzuu(2*i  ,j,k,3))/kmagE2
+           ersatzuu(2*i  ,j,k,4)=const*kp11(2*i)
+           ersatzuu(2*i  ,j,k,5)=const*kp22(j)
+           ersatzuu(2*i  ,j,k,6)=const*kp33(k)
+           ersatzuu(2*i  ,j,k,1)=ersatzuu(2*i  ,j,k,1)-ersatzuu(2*i  ,j,k,4) !solenoidal velocity
+           ersatzuu(2*i  ,j,k,2)=ersatzuu(2*i  ,j,k,2)-ersatzuu(2*i  ,j,k,5)
+           ersatzuu(2*i  ,j,k,3)=ersatzuu(2*i  ,j,k,3)-ersatzuu(2*i  ,j,k,6)
+           ersatzuu(2*i-1,j,k,1)=ersatzuu(2*i-1,j,k,1)-ersatzuu(2*i-1,j,k,4)
+           ersatzuu(2*i-1,j,k,2)=ersatzuu(2*i-1,j,k,2)-ersatzuu(2*i-1,j,k,5)
+           ersatzuu(2*i-1,j,k,3)=ersatzuu(2*i-1,j,k,3)-ersatzuu(2*i-1,j,k,6)
+        END DO
+     END DO
+  END DO
+  END SUBROUTINE parf_velsplit
+
+  SUBROUTINE parf_checkKE(uu,myKE)
+  IMPLICIT NONE
+  REAL(pr) :: uu(nloc,3)
+  INTEGER :: k, j, i, ntot
+  REAL(pr) :: myKE
+  myKE = SUM(uu(:,:)**2)/2.0_pr
+  ntot = nloc
+  CALL parallel_global_sum(INTEGER=ntot)
+  CALL parallel_global_sum(REAL=myKE)
+  myKE = myKE/REAL(ntot,pr)
+  PRINT *, par_rank, 'CHECK KE: SUM(u_i u_i)/2 = ', myKE
+  END SUBROUTINE parf_checkKE
+
+  SUBROUTINE parf_checkdivg(ersatzuu)
+  IMPLICIT NONE
+  REAL(pr) :: ersatzuu(allnxyzs(1,2),allnxyzs(2,2),allnxyzs(3,2),6)
+  INTEGER :: k, j, i
+  REAL(pr) :: const, kmagE2
+  const=0.0_pr
+  !Ensure solenoidal velocity is divergence free
+  DO k=1,allnxyzs(3,2)
+     DO j=1,allnxyzs(2,2)
+        DO i=1,allnxyzs(1,2)/2
+           const=MAX(const,ABS(kp11(2*i-1)*ersatzuu(2*i-1,j,k,1)+kp22(j)*ersatzuu(2*i-1,j,k,2)+kp33(k)*ersatzuu(2*i-1,j,k,3)))
+           const=MAX(const,ABS(kp11(2*i  )*ersatzuu(2*i  ,j,k,1)+kp22(j)*ersatzuu(2*i  ,j,k,2)+kp33(k)*ersatzuu(2*i  ,j,k,3)))
+        END DO
+     END DO
+  END DO
+  PRINT *, par_rank, 'TEST SOL VEL: MAX(ABS(du^s_i/dx_i)) = ', const
+  const=0.0_pr
+  !Ensure solenoidal velocity is divergence free
+  DO k=1,allnxyzs(3,2)
+     DO j=1,allnxyzs(2,2)
+        DO i=1,allnxyzs(1,2)/2
+           const=MAX(const,ABS(kp11(2*i-1)*ersatzuu(2*i-1,j,k,4)+kp22(j)*ersatzuu(2*i-1,j,k,5)+kp33(k)*ersatzuu(2*i-1,j,k,6)))
+           const=MAX(const,ABS(kp11(2*i  )*ersatzuu(2*i  ,j,k,4)+kp22(j)*ersatzuu(2*i  ,j,k,5)+kp33(k)*ersatzuu(2*i  ,j,k,6)))
+        END DO
+     END DO
+  END DO
+  PRINT *, par_rank, 'ALSO DIL VEL: MAX(ABS(du^d_i/dx_i)) = ', const
+  END SUBROUTINE parf_checkdivg
+
+  SUBROUTINE parf_checkdivgfull(ersatzuu)
+  IMPLICIT NONE
+  REAL(pr) :: ersatzuu(allnxyzs(1,2),allnxyzs(2,2),allnxyzs(3,2),3)
+  INTEGER :: k, j, i
+  REAL(pr) :: const, kmagE2
+  const=0.0_pr
+  !Ensure solenoidal velocity is divergence free
+  DO k=1,allnxyzs(3,2)
+     DO j=1,allnxyzs(2,2)
+        DO i=1,allnxyzs(1,2)/2
+           const=MAX(const,ABS(kp11(2*i-1)*ersatzuu(2*i-1,j,k,1)+kp22(j)*ersatzuu(2*i-1,j,k,2)+kp33(k)*ersatzuu(2*i-1,j,k,3)))
+           const=MAX(const,ABS(kp11(2*i  )*ersatzuu(2*i  ,j,k,1)+kp22(j)*ersatzuu(2*i  ,j,k,2)+kp33(k)*ersatzuu(2*i  ,j,k,3)))
+        END DO
+     END DO
+  END DO
+  PRINT *, par_rank, 'TEST VEL: MAX(ABS(du^s_i/dx_i)) = ', const
+  END SUBROUTINE parf_checkdivgfull
+
+  SUBROUTINE parf_velnorm(uu,numarr,KEval)
+  IMPLICIT NONE
+  INTEGER :: numarr
+  REAL(pr) :: KEval
+  REAL(pr) :: uu(nloc,numarr)
+  INTEGER :: i, ntot
+  REAL(pr) :: totval
+  totval = SUM(uu(:,:)**2)
+  CALL parallel_global_sum(REAL=totval)
+  ntot = nloc
+  CALL parallel_global_sum(INTEGER=ntot)
+  totval = totval/REAL(ntot,pr) !Take average value
+  uu(:,:) = uu(:,:)*SQRT(KEval/totval)
+  END SUBROUTINE parf_velnorm
+
+  SUBROUTINE parf_Xfsmooth(ersatzuu,Nseq,alph)
+  IMPLICIT NONE
+  INTEGER :: Nseq
+  REAL(pr) :: ersatzuu(allnxyzs(1,2),allnxyzs(2,2),allnxyzs(3,2),Nseq)
+  REAL(pr) :: alph
+  INTEGER :: k, j, i, m
+  REAL(pr) :: kmagE2
+    DO k=1,allnxyzs(3,2)
+       DO j=1,allnxyzs(2,2)
+          DO i=1,allnxyzs(1,2)/2
+             DO m=1,Nseq
+                kmagE2=kp11(2*i-1)**2+kp22(j)**2+kp33(k)**2
+                ersatzuu(2*i-1,j,k,m)=EXP(-alph*kmagE2)*ersatzuu(2*i-1,j,k,m)
+                ersatzuu(2*i,j,k,m)  =EXP(-alph*kmagE2)*ersatzuu(2*i,j,k,m)
+             END DO
+          END DO
+       END DO
+    END DO
+  END SUBROUTINE parf_Xfsmooth
+
+  SUBROUTINE parf_Xspec(ersatzuu,Nseq,klo,khi)
+  IMPLICIT NONE
+  INTEGER :: Nseq
+  REAL(pr) :: ersatzuu(allnxyzs(1,2),allnxyzs(2,2),allnxyzs(3,2),Nseq)
+  REAL(pr) :: klo, khi
+  INTEGER :: k, j, i, m, knum, num, kmax
+  REAL(pr) :: rad, sumn(Nseq+1), Cvals(Nseq), espec
+  REAL(pr) :: kmag, const
+
+  !Imposing Spectrum on X
+  kmax=2*MAX(CEILING((REAL(nn1,pr)+1.0_pr)/2.0_pr),CEILING((REAL(nn2,pr))/2.0_pr),CEILING((REAL(nn3,pr))/2.0_pr))
+  DO knum = 1,kmax
+    rad=REAL(knum,pr)
+    num=0
+    sumn(:)=0.0_pr
+    DO k=1,allnxyzs(3,2)
+       DO j=1,allnxyzs(2,2)
+          DO i=1,allnxyzs(1,2)/2
+             kmag=SQRT(kw11(2*i-1)**2+kw22(j)**2+kw33(k)**2)
+             IF ((knum==1 .AND. kmag<=0.5_pr) .OR. (kmag>rad-0.5_pr .AND. kmag<=rad+0.5_pr)) THEN
+                num=num+1
+                DO m=1,Nseq
+                   sumn(m)=sumn(m)+ersatzuu(2*i-1,j,k,m)**2+ersatzuu(2*i,j,k,m)**2 !Find kinetic energy in wavenumber shell
+                END DO
+             END IF
+          END DO
+       END DO
+    END DO
+    sumn(Nseq+1)=REAL(num,pr) !number of wavenumbers in shell
+    DO m=1,Nseq+1
+       CALL parallel_global_sum(REAL=sumn(m))
+    END DO
+    DO m=1,Nseq
+       IF (sumn(m)<1.0e-10_pr) THEN
+          sumn(m)=1.0_pr
+       END IF
+    END DO
+    DO m=1,Nseq
+       Cvals(m)=2.0_pr*sumn(Nseq+1)/(volconst*dfacprod*((rad+0.5_pr)**dim-(rad-0.5_pr)**dim)*sumn(m)) !coefficient for specific shell
+    END DO 
+    IF (knum==1) THEN
+       DO m=1,Nseq
+          Cvals(m)=2.0_pr*sumn(Nseq+1)/(volconst*dfacprod*((1.5_pr)**dim)*sumn(m))
+       END DO
+    END IF
+    IF (rad>=klo .AND. rad<=khi) THEN
+       espec=1.0_pr
+    ELSE
+       espec=0.0_pr
+    END IF
+    DO k=1,allnxyzs(3,2)
+       DO j=1,allnxyzs(2,2)
+          DO i=1,allnxyzs(1,2)/2
+             DO m=1,Nseq
+                kmag=SQRT(kw11(2*i-1)**2+kw22(j)**2+kw33(k)**2)
+                IF ((knum==1 .AND. kmag<=0.5_pr) .OR. (kmag>rad-0.5_pr .AND. kmag<=rad+0.5_pr)) THEN
+                   ersatzuu(2*i-1,j,k,m)=ersatzuu(2*i-1,j,k,1)*SQRT(espec*Cvals(m))  !Normalize the shell values to obtain the imposed spectrum
+                   ersatzuu(2*i  ,j,k,m)=ersatzuu(2*i  ,j,k,1)*SQRT(espec*Cvals(m))
+                END IF
+             END DO
+          END DO
+       END DO
+    END DO
+  END DO
+  END SUBROUTINE parf_Xspec
+
+  SUBROUTINE parf_velspec(ersatzuu,kcut,kpeak,erat)
+  IMPLICIT NONE
+  REAL(pr) :: kcut, kpeak, erat
+  REAL(pr) :: ersatzuu(allnxyzs(1,2),allnxyzs(2,2),allnxyzs(3,2),6)
+  INTEGER :: k, j, i, m, knum, num, kmax
+  REAL(pr) :: rad, sumn(7), Cvals(6), espec
+  REAL(pr) :: kmag, const
+
+  !Imposing Spectrum on velocity
+  kmax=2*MAX(CEILING((REAL(nn1,pr)+1.0_pr)/2.0_pr),CEILING((REAL(nn2,pr))/2.0_pr),CEILING((REAL(nn3,pr))/2.0_pr))
+  DO knum = 1,kmax
+    rad=REAL(knum,pr)
+    num=0
+    sumn(:)=0.0_pr
+    DO k=1,allnxyzs(3,2)
+       DO j=1,allnxyzs(2,2)
+          DO i=1,allnxyzs(1,2)/2
+             kmag=SQRT(kw11(2*i-1)**2+kw22(j)**2+kw33(k)**2)
+             IF ((knum==1 .AND. kmag<=0.5_pr) .OR. (kmag>rad-0.5_pr .AND. kmag<=rad+0.5_pr)) THEN
+                num=num+1
+                DO m=1,6
+                   sumn(m)=sumn(m)+ersatzuu(2*i-1,j,k,m)**2+ersatzuu(2*i,j,k,m)**2 !Find kinetic energy in wavenumber shell
+                END DO
+             END IF
+          END DO
+       END DO
+    END DO
+    sumn(1:3)=sumn(1)+sumn(2)+sumn(3) !Total kinetic energy in shell
+    sumn(4:6)=sumn(4)+sumn(5)+sumn(6) 
+    sumn(7)=REAL(num,pr) !number of wavenumbers in shell
+    DO m=1,7
+       CALL parallel_global_sum(REAL=sumn(m))
+    END DO
+    DO m=1,6
+       IF (sumn(m)<1.0e-10_pr) THEN
+          sumn(m)=1.0_pr
+       END IF
+    END DO
+    DO m=1,6
+       Cvals(m)=2.0_pr*sumn(7)/(volconst*dfacprod*((rad+0.5_pr)**dim-(rad-0.5_pr)**dim)*sumn(m)) !coefficient for specific shell
+    END DO 
+    IF (knum==1) THEN
+       DO m=1,6
+          Cvals(m)=2.0_pr*sumn(7)/(volconst*dfacprod*((1.5_pr)**dim)*sumn(m))
+       END DO
+    END IF
+    IF (rad>kcut) THEN
+       Cvals(:)=0.0_pr
+    END IF
+    espec=rad**4/kpeak**5*EXP(-2.0_pr*(rad/kpeak)**2)/dfacprod**(1.0_pr/3.0_pr) !spectrum to be imposed
+
+    DO k=1,allnxyzs(3,2)
+       DO j=1,allnxyzs(2,2)
+          DO i=1,allnxyzs(1,2)/2
+             kmag=SQRT(kw11(2*i-1)**2+kw22(j)**2+kw33(k)**2)
+             IF ((knum==1 .AND. kmag<=0.5_pr) .OR. (kmag>rad-0.5_pr .AND. kmag<=rad+0.5_pr)) THEN
+                ersatzuu(2*i-1,j,k,1)=ersatzuu(2*i-1,j,k,1)*SQRT(espec*Cvals(1))  !Normalize the shell values to obtain the imposed spectrum
+                ersatzuu(2*i  ,j,k,1)=ersatzuu(2*i  ,j,k,1)*SQRT(espec*Cvals(1))
+                ersatzuu(2*i-1,j,k,2)=ersatzuu(2*i-1,j,k,2)*SQRT(espec*Cvals(2))
+                ersatzuu(2*i  ,j,k,2)=ersatzuu(2*i  ,j,k,2)*SQRT(espec*Cvals(2))
+                ersatzuu(2*i-1,j,k,3)=ersatzuu(2*i-1,j,k,3)*SQRT(espec*Cvals(3))
+                ersatzuu(2*i  ,j,k,3)=ersatzuu(2*i  ,j,k,3)*SQRT(espec*Cvals(3))
+                ersatzuu(2*i-1,j,k,4)=ersatzuu(2*i-1,j,k,4)*SQRT(erat*espec*Cvals(4))
+                ersatzuu(2*i  ,j,k,4)=ersatzuu(2*i  ,j,k,4)*SQRT(erat*espec*Cvals(4))
+                ersatzuu(2*i-1,j,k,5)=ersatzuu(2*i-1,j,k,5)*SQRT(erat*espec*Cvals(5))
+                ersatzuu(2*i  ,j,k,5)=ersatzuu(2*i  ,j,k,5)*SQRT(erat*espec*Cvals(5))
+                ersatzuu(2*i-1,j,k,6)=ersatzuu(2*i-1,j,k,6)*SQRT(erat*espec*Cvals(6))
+                ersatzuu(2*i  ,j,k,6)=ersatzuu(2*i  ,j,k,6)*SQRT(erat*espec*Cvals(6))
+             END IF
+          END DO
+       END DO
+    END DO
+  END DO
+  END SUBROUTINE parf_velspec
+
+  SUBROUTINE getkps(mykp1,mykp2,mykp3)
+  IMPLICIT NONE
+  REAL(pr) :: mykp1(allnxyzs(1,2)),mykp2(allnxyzs(2,2)),mykp3(allnxyzs(3,2))
+     mykp1(:)=kp11(:)
+     mykp2(:)=kp22(:)
+     mykp3(:)=kp33(:)
+  END SUBROUTINE getkps
+
+  SUBROUTINE getks(mykw1,mykw2,mykw3)
+  IMPLICIT NONE
+  REAL(pr) :: mykw1(allnxyzs(1,2)),mykw2(allnxyzs(2,2)),mykw3(allnxyzs(3,2))
+     mykw1(:)=kw11(:)
+     mykw2(:)=kw22(:)
+     mykw3(:)=kw33(:)
+  END SUBROUTINE getks
+
+  SUBROUTINE getIDs(nlocal,myx,myID,n1n,n2n,n3n)
+  IMPLICIT NONE
+  INTEGER :: nlocal, myID(nlocal), n1n,n2n,n3n
+  REAL(pr) :: myx(nlocal,3)
+     myID(:) = INT(myx(:,1)*REAL(n1n,pr)) + (n1n+2)*INT(myx(:,2)*REAL(n2n,pr)) + (n1n+2)*(n2n+1)*INT(myx(:,3)*REAL(n3n,pr))
+  END SUBROUTINE getIDs
+
+  SUBROUTINE getIDy(nlocal,myID,mind,maxd, n1n, n2n, n3n)
+  IMPLICIT NONE
+  INTEGER, INTENT(IN) :: nlocal, mind(3), maxd(3), n1n, n2n, n3n
+  INTEGER, INTENT(INOUT) :: myID(nlocal)
+  INTEGER :: i,j,k,keyind, xyzd(3)
+     xyzd(:) = maxd(:) - mind(:) + 1
+     DO i=mind(1),maxd(1)   
+        DO j=mind(2),maxd(2)   
+           DO k=mind(3),maxd(3)   
+              keyind = 1 + (i-mind(1)) + (j-mind(2))*xyzd(1) + (k-mind(3))*xyzd(1)*xyzd(2)
+              myID(keyind) = i + (n1n+2)*j + (n1n+2)*(n2n+1)*k
+           END DO
+        END DO
+     END DO
+  END SUBROUTINE getIDy
+
+  !real to fourier transform
+  SUBROUTINE parrtoft(uin,ersatzx)
+    IMPLICIT NONE
+    INTEGER itemp1,itemp2,jtemp1,jtemp2,ktemp1,ktemp2
+    INTEGER i,j,k , isign
+    REAL(pr) :: uin(nloc), ureal(allnlocs(1)), ux(allnlocs(2)), uy(allnlocs(3))
+    REAL(pr) :: ersatzx(allnxyzs(1,2),allnxyzs(2,2),allnxyzs(3,2))
+    REAL(pr) :: ersatzy(allnxyzs(1,3),allnxyzs(2,3),allnxyzs(3,3))
+    REAL(pr)  workx(lotz*n1p)
+    REAL(pr)  worky(lotz*n2dp2)
+    REAL(pr)  workz(loty*n3dp2)
+    REAL(pr)  ax(n1pp,lotz),ay(n2dp2,lotz),az(n3dp2,loty)
+    ! Set direction of the fft
+    isign=-1 
+    ureal(:) = 0.0_pr
+    ureal(1:nloc) = uin(1:nloc)
+
+    CALL myremap(ureal,allnlocs(1),globalID,Nglob,2,allminds(:,3),allmaxds(:,3),allnlocs(3),uy,IDy)
+    CALL unvectorize(uy,allnlocs(3),allnxyzs(:,3),ersatzy)
+
+    !	----------------------------------------------------
+    !	transform in x-direction
+    !       ~~~~~~~~~~~~~~~~~~~~~~~~
+    !	-  send an entire slice of constant y at a time
+    !	-  real to complex, but:
+    !	-  comes back in real array, with real and imaginary
+    !          parts alternating
+    !	----------------------------------------------------
+    do j=1,allnxyzs(2,3)
+       do k=1,nn3
+          do i=1,nn1
+             ax(i,k)=ersatzy(i,j,k)
+          ENDdo
+          ax(n1p,k)=0.0D0
+          ax(n1pp,k)=0.0D0
+       ENDdo
+
+       CALL fft991(ax,workx,trigsx,ifaxx,incx,jumpx,nn1,lotz,isign)
+
+       do k=1,nn3
+          do i=1,n1p
+             ersatzy(i,j,k)  = ax(i,k)
+          ENDdo
+          ersatzy(n1pp,j,k)=0.0D0 !imaginary part of n/2 wave # is zero 
+       ENDdo
+    ENDdo
+
+    CALL vectorize(ersatzy,allnxyzs(:,3),allnlocs(3),uy)
+    CALL myremap(uy,allnlocs(3),IDy,Nglob,1,allminds(:,2),allmaxds(:,2),allnlocs(2),ux,IDx)
+    CALL unvectorize(ux,allnlocs(2),allnxyzs(:,2),ersatzx)
+
+    !	-----------------------------------------------
+    !	transform in y-direction
+    !	~~~~~~~~~~~~~~~~~~~~~~~~
+    !	-  send an entire slice of constant x at a time
+    !	-  complex to complex
+    !	-----------------------------------------------
+    do i=1,allnxyzs(1,2)/2
+       itemp1=2*(i-1)+1
+       itemp2=itemp1+1
+       do k=1,nn3
+          do j=1,nn2
+             jtemp1=2*(j-1)+1
+             jtemp2=jtemp1+1
+             ay(jtemp1,k)=ersatzx(itemp1,j,k)
+             ay(jtemp2,k)=ersatzx(itemp2,j,k)
+          ENDdo
+       ENDdo
+       CALL cfft99(ay,worky,trigsy,ifaxy,incy,jumpy,nn2,lotz,isign)
+
+       do k=1,nn3
+          do j=1,nn2
+             jtemp1=2*(j-1)+1
+             jtemp2=jtemp1+1
+             ersatzx(itemp1,j,k)=ay(jtemp1,k)
+             ersatzx(itemp2,j,k)=ay(jtemp2,k)
+          ENDdo
+       ENDdo
+    ENDdo
+    !	-----------------------------------------------
+    !	transform in z-direction
+    !	~~~~~~~~~~~~~~~~~~~~~~~~
+    !	-  send an entire slice of constant x at a time
+    !	-  complex to complex
+    !	-----------------------------------------------
+    do i=1,allnxyzs(1,2)/2
+       itemp1=2*(i-1)+1
+       itemp2=itemp1+1
+       do j=1,nn2
+          do k=1,nn3
+             ktemp1=2*(k-1)+1
+             ktemp2=ktemp1+1
+             az(ktemp1,j)=ersatzx(itemp1,j,k)
+             az(ktemp2,j)=ersatzx(itemp2,j,k) 
+          ENDdo
+       ENDdo
+
+       CALL cfft99(az,workz,trigsz,ifaxz,incz,jumpz,nn3,loty,isign)
+
+       do j=1,nn2
+          do k=1,nn3
+             ktemp1=2*(k-1)+1
+             ktemp2=ktemp1+1
+             ersatzx(itemp1,j,k)=az(ktemp1,j)
+             ersatzx(itemp2,j,k)=az(ktemp2,j)
+          ENDdo
+       ENDdo
+    ENDdo
+    !	------------------------------
+    !	normalize fourier coefficients
+    !	------------------------------
+    do k=1,nn3
+       do j=1,nn2
+          do i=1,allnxyzs(1,2)
+             ersatzx(i,j,k)=ersatzx(i,j,k)/DBLE(nn2*nn3)
+          ENDdo
+       ENDdo
+    ENDdo
+
+        !setting oddball points to zero
+        if( zero_oddball ) then
+           IF (par_rank == 0) ersatzx(2,1,1) = 0.0D0 !imaginary part of zero'th wave #
+           ersatzx(:,n2hp,:) = 0.0D0 ! n/2 wave number
+           ersatzx(:,:,n3hp) = 0.0D0 ! n/2 wave number
+
+           !setting outlying points to zero
+           IF (allmaxds(1,2)+1 == n1pp) ersatzx(allnxyzs(1,2)-1,:,:) = 0.0D0 ! n/2 wave number in the x dir (real)
+           IF (allmaxds(1,2)+1 == n1pp) ersatzx(allnxyzs(1,2)  ,:,:) = 0.0D0 ! n/2 wave number in the x dir (imaginary)
+        ENDif
+    return
+  END SUBROUTINE parrtoft
+
+  !-------------------------
+  !fourier to REAL(pr) transform
+  !-------------------------
+    SUBROUTINE parftort(ersatzin,uout)
+          IMPLICIT NONE
+          INTEGER itemp1,itemp2,jtemp1,jtemp2,ktemp1,ktemp2
+          INTEGER i,j,k, isign
+          REAL(pr) :: uout(nloc), ureal(allnlocs(1)), ux(allnlocs(2)), uy(allnlocs(3))
+          REAL(pr) :: ersatzin(allnxyzs(1,2),allnxyzs(2,2),allnxyzs(3,2))
+          REAL(pr) :: ersatzx(allnxyzs(1,2),allnxyzs(2,2),allnxyzs(3,2))
+          REAL(pr) :: ersatzy(allnxyzs(1,3),allnxyzs(2,3),allnxyzs(3,3))
+          REAL(pr) ax(n1pp,lotz), workx(lotz*n1p)
+          REAL(pr) ay(n2dp2,lotz), worky(lotz*n2dp2)
+          REAL(pr) az(n3dp2,loty), workz(loty*n3dp2)
+          ! Set direction of the fft
+          isign=1 
+          ersatzx(:,:,:)=ersatzin(:,:,:)
+          if( zero_oddball ) then
+             IF (par_rank == 0) ersatzx(2,1,1) = 0.0D0 !imaginary part of zero'th wave #
+             ersatzx(:,n2hp,:) = 0.0D0 ! n/2 wave number
+             ersatzx(:,:,n3hp) = 0.0D0 ! n/2 wave number
+
+             !setting outlying points to zero
+             IF (allmaxds(1,2)+1 == n1pp) ersatzx(allnxyzs(1,2)-1,:,:) = 0.0D0 ! n/2 wave number in the x dir (real)
+             IF (allmaxds(1,2)+1 == n1pp) ersatzx(allnxyzs(1,2)  ,:,:) = 0.0D0 ! n/2 wave number in the x dir (imaginary)
+          ENDif
+          !	-----------------------------------------------
+          !	transform in z-direction
+          !	~~~~~~~~~~~~~~~~~~~~~~~~
+          !	-  send an entire slice of constant x at a time
+          !	-  complex to complex
+          !	-----------------------------------------------
+          do i=1,allnxyzs(1,2)/2
+             itemp1=2*(i-1)+1
+             itemp2=itemp1+1
+             do j=1,nn2
+                do k=1,nn3
+                   ktemp1=2*(k-1)+1
+                   ktemp2=ktemp1+1
+                   az(ktemp1,j)=ersatzx(itemp1,j,k)
+                   az(ktemp2,j)=ersatzx(itemp2,j,k)
+                ENDdo
+             ENDdo
+
+             CALL cfft99(az,workz,trigsz,ifaxz,incz,jumpz,nn3,loty,isign)           
+
+             do j=1,nn2
+                do k=1,nn3
+                   ktemp1=2*(k-1)+1
+                   ktemp2=ktemp1+1
+                   ersatzx(itemp1,j,k)=az(ktemp1,j)
+                   ersatzx(itemp2,j,k)=az(ktemp2,j)
+                ENDdo
+             ENDdo
+          ENDdo
+          !	-----------------------------------------------
+          !	transform in y-direction
+          !	~~~~~~~~~~~~~~~~~~~~~~~~
+          !	-  send an entire slice of constant x at a time
+          !	-  complex to complex
+          !	-----------------------------------------------
+          do i=1,allnxyzs(1,2)/2
+             itemp1=2*(i-1)+1
+             itemp2=itemp1+1
+             do k=1,nn3
+                do j=1,nn2
+                   jtemp1=2*(j-1)+1
+                   jtemp2=jtemp1+1
+                   ay(jtemp1,k)=ersatzx(itemp1,j,k)
+                   ay(jtemp2,k)=ersatzx(itemp2,j,k)
+                ENDdo
+             ENDdo
+
+             CALL cfft99(ay,worky,trigsy,ifaxy,incy,jumpy,nn2,lotz,isign)        
+
+             do k=1,nn3
+                do j=1,nn2
+                   jtemp1=2*(j-1)+1
+                   jtemp2=jtemp1+1
+                   ersatzx(itemp1,j,k)=ay(jtemp1,k)
+                   ersatzx(itemp2,j,k)=ay(jtemp2,k)
+                ENDdo
+             ENDdo
+          ENDdo
+
+    CALL vectorize(ersatzx,allnxyzs(:,2),allnlocs(2),ux)
+    CALL myremap(ux,allnlocs(2),IDx,Nglob,2,allminds(:,3),allmaxds(:,3),allnlocs(3),uy,IDy)
+    CALL unvectorize(uy,allnlocs(3),allnxyzs(:,3),ersatzy)
+
+          !	----------------------------------------------------
+          !	transform in x-direction
+          !       ~~~~~~~~~~~~~~~~~~~~~~~~
+          !	-  send an entire slice of constant y at a time
+          !	-  complex to real
+          !	----------------------------------------------------
+          do j=1,allnxyzs(2,3)
+             do k=1,nn3
+                do i=1,n1p
+                   ax(i,k)=ersatzy(i,j,k)
+                ENDdo
+                ax(n1pp,k)=0.0D0
+             ENDdo
+
+             CALL fft991(ax,workx,trigsx,ifaxx,incx,jumpx,nn1,lotz,isign)          
+
+             do k=1,nn3
+                do i=1,n1pp
+                   ersatzy(i,j,k)=ax(i,k)
+                ENDdo
+             ENDdo
+          ENDdo
+        ! Now we are in real space so we zero out the points outside the n1xn2xn3 grid
+        ! setting outlying points to zero
+        ersatzy(n1p,:,:) = 0.0D0 
+        ersatzy(n1pp,:,:) = 0.0D0
+        IF (allmaxds(2,3)+1 == n2p) ersatzy(:,allnxyzs(2,3),:) = 0.0D0
+        ersatzy(:,:,n3p) = 0.0D0
+
+    CALL vectorize(ersatzy,allnxyzs(:,3),allnlocs(3),uy)    
+    CALL myremap(uy,allnlocs(3),IDy,Nglob,0,allminds(:,1),allmaxds(:,1),allnlocs(1),ureal,globalID)
+
+    uout(1:nloc) = ureal(1:nloc)
+          return
+   END SUBROUTINE parftort
+
+   SUBROUTINE myshare(uneed,nneed,IDneed, ne_both, uhave,nhave,IDhave)
+    IMPLICIT NONE
+    INTEGER,  INTENT(IN) :: nneed, ne_both, nhave
+    REAL(pr), INTENT(INOUT), DIMENSION(nneed,ne_both) :: uneed
+    INTEGER,  INTENT(IN), DIMENSION(nneed) :: IDneed
+    REAL(pr), INTENT(IN), DIMENSION(nhave,ne_both) :: uhave
+    INTEGER,  INTENT(IN), DIMENSION(nhave) :: IDhave
+
+    INTEGER,  DIMENSION(par_size) :: num2recv, num2getback
+    INTEGER,  DIMENSION(nhave) :: myind
+    LOGICAL,  DIMENSION(nhave) :: mymask
+    INTEGER :: i, j, ii, jj, kk
+    INTEGER,  DIMENSION(:), ALLOCATABLE :: IDgive, indgive
+    REAL(pr), DIMENSION(:,:), ALLOCATABLE :: ugive
+#ifdef MULTIPROC 
+       INTEGER, DIMENSION( 1:MPI_STATUS_SIZE ) :: status_recv
+#endif
+    INTEGER :: num2giveback, indi, ierr, keyind
+
+   num2recv(par_rank+1) = nneed
+#ifdef MULTIPROC 
+   DO i=1,par_size
+      IF (i == (par_rank+1)) THEN
+         DO j=1,par_size
+            IF (i.ne.j) CALL MPI_SEND(nneed, 1, MPI_INTEGER, j-1, i, MPI_COMM_WORLD, ierr)
+         END DO
+      ELSE
+         CALL MPI_RECV(num2recv(i), 1, MPI_INTEGER, i-1, i, MPI_COMM_WORLD, status_recv, ierr)
+      END IF
+   END DO
+#endif
+
+   IF (ALLOCATED(IDgive)) DEALLOCATE(IDgive)
+   ALLOCATE(IDgive(MAXVAL(num2recv)))
+   IF (ALLOCATED(indgive)) DEALLOCATE(indgive)
+   ALLOCATE(indgive(MAXVAL(num2recv)))
+   IF (ALLOCATED(ugive)) DEALLOCATE(ugive)
+   ALLOCATE(ugive(MAXVAL(num2recv),ne_both))
+
+   num2getback(par_rank+1) = 0
+#ifdef MULTIPROC 
+   DO i=1,par_size
+      IF (i == (par_rank+1)) THEN
+         DO j=1,par_size
+            IF (i.ne.j) CALL MPI_SEND(IDneed, nneed, MPI_INTEGER, j-1, j, MPI_COMM_WORLD, ierr)
+         END DO
+         DO j=1,par_size
+            IF (i.ne.j) CALL MPI_RECV(num2getback(j), 1, MPI_INTEGER, j-1, j+par_size, MPI_COMM_WORLD, status_recv, ierr)
+         END DO
+         IF (myverblev>0) PRINT *, par_rank, 'GB', num2getback
+         DO j=1,par_size
+            IF ( (i.ne.j) .AND. (num2getback(j)>0) ) THEN
+               CALL MPI_RECV(indgive(1:num2getback(j)), num2getback(j), MPI_INTEGER, j-1, j+2*par_size, MPI_COMM_WORLD, status_recv, ierr)
+               DO jj=1,ne_both
+                  CALL MPI_RECV(ugive(1:num2getback(j),jj), num2getback(j), MPI_DOUBLE_PRECISION, j-1, j+(2+jj)*par_size, MPI_COMM_WORLD, status_recv, ierr)
+               END DO
+               DO ii=1,num2getback(j)
+                  uneed(indgive(ii),:) = ugive(ii,:)
+               END DO
+            END IF
+         END DO
+      ELSE
+         CALL MPI_RECV(IDgive(1:num2recv(i)), num2recv(i), MPI_INTEGER, i-1, par_rank+1, MPI_COMM_WORLD, status_recv, ierr)
+         num2giveback = 0
+         indi = 0
+         DO ii=1,nhave
+            myind(ii)=ii
+         END DO
+         DO ii=1,num2recv(i)
+            mymask=(IDgive(ii)==IDhave(:))
+            IF (COUNT(mymask)==1) THEN
+               num2giveback = num2giveback + 1
+               keyind = MAXVAL(myind,mymask)
+               DO jj=1,ne_both
+                  ugive(num2giveback,jj) = uhave(keyind,jj)
+               END DO
+               indgive(num2giveback) = ii
+            ELSEIF (COUNT(mymask)==0) THEN
+               indi=indi+1
+            ELSE
+               PRINT *, par_rank, 'ERROR WITH IDs!!!  NOW STOPPING...'
+               STOP
+            END IF
+         END DO
+         CALL MPI_SEND(num2giveback, 1, MPI_INTEGER, i-1, par_rank+1+par_size, MPI_COMM_WORLD, ierr)
+         IF (num2giveback > 0) THEN
+            CALL MPI_SEND(indgive(1:num2giveback), num2giveback, MPI_INTEGER, i-1, par_rank+1+2*par_size, MPI_COMM_WORLD, ierr)
+            DO jj=1,ne_both
+               CALL MPI_SEND(ugive(1:num2giveback,jj), num2giveback, MPI_DOUBLE_PRECISION, i-1, par_rank+1+(2+jj)*par_size, MPI_COMM_WORLD, ierr)
+            END DO
+         END IF
+      END IF
+   END DO
+#endif
+   END SUBROUTINE myshare
+
+   SUBROUTINE myremap(ulocal,nlocal,myID,Nglobal,dir,indminn,indmaxn,nfinal,unew,myIDn)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nlocal
+    REAL(pr), INTENT(IN), DIMENSION(nlocal) :: ulocal
+    INTEGER, INTENT(IN), DIMENSION(nlocal) :: myID
+    INTEGER, INTENT(IN), DIMENSION(dim) :: Nglobal
+    INTEGER, INTENT(IN) :: dir !direction of contanst
+    INTEGER, DIMENSION(dim), INTENT(INOUT) :: indminn, indmaxn
+    INTEGER, INTENT(IN) :: nfinal
+    REAL(pr), DIMENSION(nfinal), INTENT(INOUT) :: unew
+    INTEGER, DIMENSION(nfinal), INTENT(INOUT) :: myIDn
+
+    INTEGER :: nnew
+    INTEGER :: i, j, ii, jj, kk
+    INTEGER, DIMENSION(par_size+1) :: begplane, acc2send, acc2recv
+    INTEGER, DIMENSION(par_size) :: numplanes, num2send, num2recv
+    INTEGER :: N12, N123, N3, N3h, bonus
+    INTEGER, DIMENSION(nlocal,dim) :: myind, locind
+    INTEGER, DIMENSION(nlocal) :: newproc, locID
+    LOGICAL, DIMENSION(nlocal) :: sendit
+    REAL(pr), DIMENSION(nlocal) :: tempuse
+    REAL(pr), DIMENSION(MAX(nlocal,nfinal)) :: utemp
+    INTEGER, DIMENSION(MAX(nlocal,nfinal)) :: myIDtemp
+    INTEGER, DIMENSION(nfinal) :: locIDn
+    INTEGER, DIMENSION(nfinal,dim) :: myindn, locindn
+    INTEGER, DIMENSION(dim) :: indmin, indmax, locmax
+    INTEGER, DIMENSION(dim) :: locmaxn
+    INTEGER, DIMENSION(dim,par_size) :: allindmin, allindmax
+#ifdef MULTIPROC 
+       INTEGER, DIMENSION( 1:MPI_STATUS_SIZE ) :: status_recv
+#endif
+    INTEGER :: ierr, iter, curind
+
+   N123 = PRODUCT(Nglobal(:))
+   myind(:,dim) = myID(:)/(N123/Nglobal(3))
+   myind(:,dim-1) = myID(:) - N123/Nglobal(3)*(myind(:,dim))
+   IF (dim==3) THEN
+      myind(:,2) = myind(:,2)/Nglobal(1)
+      myind(:,1) = myID(:) - N123/Nglobal(3)*(myind(:,3)) - Nglobal(1)*(myind(:,2))
+   END IF
+   DO i=1,dim
+      indmin(i) = MINVAL(myind(:,i))
+      indmax(i) = MAXVAL(myind(:,i))
+      locmax(i) = indmax(i)-indmin(i)
+      locind(:,i) = myind(:,i) - indmin(i)
+   END DO
+   locID(:) = locind(:,1) + locind(:,2)*(locmax(1)+1)
+   IF (dim==3) locID(:) = locID(:) + locind(:,3)*(locmax(1)+1)*(locmax(2)+1)
+   IF (dir == 0) THEN
+      locmaxn(:) = indmaxn(:) - indminn(:)
+      allindmin(:,par_rank+1) = indminn(:)
+      allindmax(:,par_rank+1) = indmaxn(:)
+#ifdef MULTIPROC 
+      DO i=1,par_size
+         IF (i == (par_rank+1)) THEN
+            DO j=1,par_size
+               IF (i.ne.j) CALL MPI_SEND(indminn(:), dim, MPI_INTEGER, j-1, i, MPI_COMM_WORLD, ierr)
+            END DO
+         ELSE
+            CALL MPI_RECV(allindmin(:,i), dim, MPI_INTEGER, i-1, i, MPI_COMM_WORLD, status_recv, ierr)
+         END IF
+      END DO
+      DO i=1,par_size
+         IF (i == (par_rank+1)) THEN
+            DO j=1,par_size
+               IF (i.ne.j) CALL MPI_SEND(indmaxn(:), dim, MPI_INTEGER, j-1, par_size+i, MPI_COMM_WORLD, ierr)
+            END DO
+         ELSE
+            CALL MPI_RECV(allindmax(:,i), dim, MPI_INTEGER, i-1, par_size+i, MPI_COMM_WORLD, status_recv, ierr)
+         END IF
+      END DO
+#endif
+   ELSE
+      N3 = Nglobal(dir)
+      N12 = N123/N3
+      N3h = N3/2
+      IF (dir == 1) THEN
+         numplanes(:) = N3h/par_size
+         bonus = N3h - par_size*numplanes(1)
+         IF (bonus > 0) numplanes(1:bonus) = numplanes(1:bonus) + 1
+         numplanes(:) = numplanes(:)*2
+      ELSE
+         numplanes(:) = N3/par_size
+         bonus = N3 - par_size*numplanes(1)
+         IF (bonus > 0) numplanes(1:bonus) = numplanes(1:bonus) + 1
+      END IF
+
+      begplane(1) = 0
+      DO i=1,par_size
+         begplane(i+1) = begplane(i) + numplanes(i)
+      END DO
+      allindmin(dir,:) = begplane(1:par_size)
+      allindmax(dir,:) = begplane(2:par_size+1) - 1
+      DO i=1,dim
+         IF (i .ne. dir) THEN
+            allindmin(i,:) = 0
+            allindmax(i,:) = Nglobal(i) - 1
+         END IF
+      END DO
+      indminn(:) = allindmin(:,par_rank+1)
+      indmaxn(:) = allindmax(:,par_rank+1)
+      locmaxn(:) = indmaxn(:) - indminn(:)
+   END IF
+
+   newproc(:) = 0
+   DO i=1,par_size
+      tempuse(:) = 1.0_pr
+      IF (dim==3) newproc(:) = newproc(:) + (i-1) * &
+                          INT((SIGN(tempuse(:),(REAL(myind(:,1)-allindmin(1,i),pr)+0.5_pr) * (REAL(allindmax(1,i)-myind(:,1),pr)+0.5_pr))+1.0_pr)/2.0_pr) &
+                         *INT((SIGN(tempuse(:),(REAL(myind(:,2)-allindmin(2,i),pr)+0.5_pr) * (REAL(allindmax(2,i)-myind(:,2),pr)+0.5_pr))+1.0_pr)/2.0_pr) &
+                         *INT((SIGN(tempuse(:),(REAL(myind(:,3)-allindmin(3,i),pr)+0.5_pr) * (REAL(allindmax(3,i)-myind(:,3),pr)+0.5_pr))+1.0_pr)/2.0_pr)
+      IF (dim==2) newproc(:) = newproc(:) + (i-1) * &
+                          INT((SIGN(tempuse(:),(REAL(myind(:,1)-allindmin(1,i),pr)+0.5_pr) * (REAL(allindmax(1,i)-myind(:,1),pr)+0.5_pr))+1.0_pr)/2.0_pr) &
+                         *INT((SIGN(tempuse(:),(REAL(myind(:,2)-allindmin(2,i),pr)+0.5_pr) * (REAL(allindmax(2,i)-myind(:,2),pr)+0.5_pr))+1.0_pr)/2.0_pr) 
+   END DO
+   DO i=1,par_size
+      num2send(i) = COUNT(newproc(:) == (i-1))
+   END DO
+   num2recv(par_rank+1) = num2send(par_rank+1)
+#ifdef MULTIPROC 
+   DO i=1,par_size
+      IF (i == (par_rank+1)) THEN
+         DO j=1,par_size
+            IF (i.ne.j) CALL MPI_SEND(num2send(j), 1, MPI_INTEGER, j-1, i, MPI_COMM_WORLD, ierr)
+         END DO
+      ELSE
+         CALL MPI_RECV(num2recv(i), 1, MPI_INTEGER, i-1, i, MPI_COMM_WORLD, status_recv, ierr)
+      END IF
+   END DO
+#endif
+
+   acc2send(1) = 0
+   acc2recv(1) = 0
+   DO i=1,par_size
+      acc2send(i+1) = acc2send(i) + num2send(i)
+      acc2recv(i+1) = acc2recv(i) + num2recv(i)
+   END DO
+
+   nnew = PRODUCT(indmaxn(:) - indminn(:) + 1)
+   IF (nnew .ne. nfinal) PRINT *, '!!! BIG WARNING !!! nnew not equal to nfinal: ', nnew, nfinal
+
+   IF (myverblev>1) THEN
+      IF (dir>0) PRINT *, par_rank, 'NP', numplanes
+      PRINT *, par_rank, 'S', num2send
+      PRINT *, par_rank, 'R', num2recv
+      PRINT *, par_rank, 'AS', acc2send
+      PRINT *, par_rank, 'AR', acc2recv
+      PRINT *, par_rank, 'NB', SUM(num2send), nlocal
+      PRINT *, par_rank, 'NA', SUM(num2recv), nnew
+      PRINT *, par_rank, 'N12', N12
+   END IF   
+
+   DO i=1,par_size
+      IF (i == (par_rank+1)) THEN
+         DO j=1,par_size
+            IF(num2send(j)>0) THEN
+               sendit(:) = (newproc(:) == (j-1))
+               iter = 1 
+               DO jj=1,nlocal
+                  IF (sendit(jj)) THEN
+                     utemp(iter) = ulocal(jj)
+                     myIDtemp(iter) = myID(jj)
+                     iter = iter + 1
+                  END IF 
+               END DO
+               IF (i == j) THEN
+                  unew((acc2recv(j)+1):acc2recv(j+1)) = utemp(1:num2send(j))
+                  myIDn((acc2recv(j)+1):acc2recv(j+1)) = myIDtemp(1:num2send(j))
+               ELSE 
+#ifdef MULTIPROC 
+                  CALL MPI_SEND(utemp(1:num2send(j)), num2send(j), MPI_DOUBLE_PRECISION, j-1, i, MPI_COMM_WORLD, ierr)
+                  CALL MPI_SEND(myIDtemp(1:num2send(j)), num2send(j), MPI_INTEGER, j-1, i+par_size, MPI_COMM_WORLD, ierr)
+#endif
+               END IF
+            END IF
+         END DO
+      ELSE
+#ifdef MULTIPROC 
+         IF (num2recv(i)>0) CALL MPI_RECV(unew((acc2recv(i)+1):acc2recv(i+1)), num2recv(i), MPI_DOUBLE_PRECISION, i-1, i, MPI_COMM_WORLD, status_recv, ierr)
+         IF (num2recv(i)>0) CALL MPI_RECV(myIDn((acc2recv(i)+1):acc2recv(i+1)), num2recv(i), MPI_INTEGER, i-1, i+par_size, MPI_COMM_WORLD, status_recv, ierr)
+#endif
+      END IF
+   END DO
+
+   utemp(1:nnew) = unew(1:nnew)
+   myIDtemp(1:nnew) = myIDn(1:nnew)
+   myindn(:,dim) = myIDn(:)/(N123/Nglobal(3))
+   myindn(:,dim-1) = myIDn(:) - N123/Nglobal(3)*(myindn(:,dim))
+   IF (dim==3) THEN
+      myindn(:,2) = myindn(:,2)/Nglobal(1)
+      myindn(:,1) = myIDn(:) - N123/Nglobal(3)*(myindn(:,3)) - Nglobal(1)*(myindn(:,2))
+   END IF
+
+   DO i=1,dim
+      locindn(:,i) = myindn(:,i) - indminn(i)
+   END DO
+   locIDn(:) = locindn(:,1) + locindn(:,2)*(locmaxn(1)+1)
+   IF (dim==3) locIDn(:) = locIDn(:) + locindn(:,3)*(locmaxn(1)+1)*(locmaxn(2)+1)
+   IF (myverblev > 1 .AND. MINVAL(locIDn)<0) PRINT *, par_rank, 'IDb4', dir, locIDn
+
+   DO i=1,nnew
+      unew(locIDn(i)+1) = utemp(i) 
+      myIDn(locIDn(i)+1) = myIDtemp(i) 
+   END DO
+   IF (dir == 0 .AND. MAXVAL(localID)>0) THEN
+      utemp(1:nnew) = unew(1:nnew)
+      myIDtemp(1:nnew) = myIDn(1:nnew)
+      DO i=1,nnew
+         unew(i) = utemp(localID(i)+1) 
+         myIDn(i) = myIDtemp(localID(i)+1) 
+      END DO
+   END IF
+
+   myindn(:,dim) = myIDn(:)/(N123/Nglobal(3))
+   myindn(:,dim-1) = myIDn(:) - N123/Nglobal(3)*(myindn(:,dim))
+   IF (dim==3) THEN
+      myindn(:,2) = myindn(:,2)/Nglobal(1)
+      myindn(:,1) = myIDn(:) - N123/Nglobal(3)*(myindn(:,3)) - Nglobal(1)*(myindn(:,2))
+   END IF
+   DO i=1,dim
+      locindn(:,i) = myindn(:,i) - indminn(i)
+   END DO
+   locIDn(:) = locindn(:,1) + locindn(:,2)*(locmaxn(1)+1)
+   IF (dim==3) locIDn(:) = locIDn(:) + locindn(:,3)*(locmaxn(1)+1)*(locmaxn(2)+1)
+   END SUBROUTINE myremap
+
+   SUBROUTINE myID_init(nlocal,myID,Nglobal,locID)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nlocal
+    INTEGER, INTENT(IN), DIMENSION(nlocal) :: myID
+    INTEGER, INTENT(IN), DIMENSION(dim) :: Nglobal(dim)
+    INTEGER, INTENT(INOUT), DIMENSION(nlocal) :: locID
+
+    INTEGER, DIMENSION(dim) :: indminn, indmaxn
+    INTEGER :: i, j, ii, jj, kk, dir
+    INTEGER :: N12, N123, N3, N3h, bonus
+    INTEGER, DIMENSION(nlocal,dim) :: myind, locind
+    INTEGER, DIMENSION(dim) :: locmaxn
+
+   N123 = PRODUCT(Nglobal(:))
+   myind(:,dim) = myID(:)/(N123/Nglobal(3))
+   myind(:,dim-1) = myID(:) - N123/Nglobal(3)*(myind(:,dim))
+   IF (dim==3) THEN
+      myind(:,2) = myind(:,2)/Nglobal(1)
+      myind(:,1) = myID(:) - N123/Nglobal(3)*(myind(:,3)) - Nglobal(1)*(myind(:,2))
+   END IF
+
+   DO i=1,dim
+      indminn(i) = MINVAL(myind(:,i))
+      indmaxn(i) = MAXVAL(myind(:,i))
+      IF (i==1 .AND. indmaxn(i)+1==Nglobal(i)-2) indmaxn(i) = Nglobal(i)-1
+      IF (i>1  .AND. indmaxn(i)+1==Nglobal(i)-1) indmaxn(i) = Nglobal(i)-1
+      locmaxn(i) = indmaxn(i)-indminn(i)
+      locind(:,i) = myind(:,i) - indminn(i)
+   END DO
+   locID(:) = locind(:,1) + locind(:,2)*(locmaxn(1)+1)
+   IF (dim==3) locID(:) = locID(:) + locind(:,3)*(locmaxn(1)+1)*(locmaxn(2)+1)
+   END SUBROUTINE myID_init
+
+   SUBROUTINE myremap_init(nlocal,myID,Nglobal,indminn,indmaxn,nfinal)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nlocal
+    INTEGER, INTENT(IN), DIMENSION(nlocal) :: myID
+    INTEGER, INTENT(IN), DIMENSION(dim) :: Nglobal(dim)
+    INTEGER, INTENT(INOUT), DIMENSION(dim,3) :: indminn, indmaxn
+    INTEGER, INTENT(INOUT), DIMENSION(3) :: nfinal
+
+    INTEGER :: i, j, ii, jj, kk, dir
+    INTEGER, DIMENSION(par_size+1) :: begplane
+    INTEGER, DIMENSION(par_size) :: numplanes
+    INTEGER :: N12, N123, N3, N3h, bonus
+    INTEGER, DIMENSION(nlocal,dim) :: myind, locind
+    INTEGER, DIMENSION(dim) :: locmaxn
+    INTEGER, DIMENSION(dim,par_size) :: allindmin, allindmax
+
+   N123 = PRODUCT(Nglobal(:))
+   myind(:,dim) = myID(:)/(N123/Nglobal(3))
+   myind(:,dim-1) = myID(:) - N123/Nglobal(3)*(myind(:,dim))
+   IF (dim==3) THEN
+      myind(:,2) = myind(:,2)/Nglobal(1)
+      myind(:,1) = myID(:) - N123/Nglobal(3)*(myind(:,3)) - Nglobal(1)*(myind(:,2))
+   END IF
+
+   DO i=1,dim
+      indminn(i,1) = MINVAL(myind(:,i))
+      indmaxn(i,1) = MAXVAL(myind(:,i))
+      IF (i==1 .AND. indmaxn(i,1)+1==Nglobal(i)-2) indmaxn(i,1) = Nglobal(i)-1
+      IF (i>1  .AND. indmaxn(i,1)+1==Nglobal(i)-1) indmaxn(i,1) = Nglobal(i)-1
+      locmaxn(i) = indmaxn(i,1)-indminn(i,1)
+      locind(:,i) = myind(:,i) - indminn(i,1)
+   END DO
+
+   DO dir=1,2
+      N123 = PRODUCT(Nglobal(:))
+      N3 = Nglobal(dir)
+      N12 = N123/N3
+      N3h = N3/2
+      IF (dir == 1) THEN
+         numplanes(:) = N3h/par_size
+         bonus = N3h - par_size*numplanes(1)
+         IF (bonus > 0) numplanes(1:bonus) = numplanes(1:bonus) + 1
+         numplanes(:) = numplanes(:)*2
+      ELSE
+         numplanes(:) = N3/par_size
+         bonus = N3 - par_size*numplanes(1)
+         IF (bonus > 0) numplanes(1:bonus) = numplanes(1:bonus) + 1
+      END IF
+
+      begplane(1) = 0
+      DO i=1,par_size
+         begplane(i+1) = begplane(i) + numplanes(i)
+      END DO
+      allindmin(dir,:) = begplane(1:par_size)
+      allindmax(dir,:) = begplane(2:par_size+1) - 1
+      DO i=1,dim
+         IF (i .ne. dir) THEN
+            allindmin(i,:) = 0
+            allindmax(i,:) = Nglobal(i) - 1
+         END IF
+      END DO
+      indminn(:,dir+1) = allindmin(:,par_rank+1)
+      indmaxn(:,dir+1) = allindmax(:,par_rank+1)
+   END DO
+   DO i=1,3
+      nfinal(i) = PRODUCT(indmaxn(:,i)-indminn(:,i)+1)
+   END DO
+   END SUBROUTINE myremap_init
+
+   SUBROUTINE unvectorize(ulocal,nlocal,allns,ersatz)
+    IMPLICIT NONE
+    REAL(pr), DIMENSION(nlocal), INTENT(IN) :: ulocal
+    INTEGER, INTENT(IN) :: nlocal
+    INTEGER, INTENT(IN), DIMENSION(3) :: allns
+    REAL(pr), DIMENSION(allns(1),allns(2),allns(3)), INTENT(INOUT) :: ersatz
+    INTEGER :: i
+    ersatz(:,:,:) = 0.0_pr
+    DO i=0,nlocal-1
+       ersatz(MOD(i,allns(1))+1,MOD(i,allns(1)*allns(2))/allns(1)+1,i/(allns(1)*allns(2))+1) = ulocal(i+1) 
+    END DO
+   END SUBROUTINE unvectorize
+
+   SUBROUTINE vectorize(ersatz,allns,nlocal,ulocal)
+    IMPLICIT NONE
+    REAL(pr), DIMENSION(nlocal), INTENT(OUT) :: ulocal
+    INTEGER, INTENT(IN) :: nlocal
+    INTEGER, INTENT(IN), DIMENSION(3) :: allns
+    REAL(pr), DIMENSION(allns(1),allns(2),allns(3)), INTENT(IN) :: ersatz
+    INTEGER :: i
+    DO i=0,nlocal-1
+       ulocal(i+1) = ersatz(MOD(i,allns(1))+1,MOD(i,allns(1)*allns(2))/allns(1)+1,i/(allns(1)*allns(2))+1)
+    END DO
+   END SUBROUTINE vectorize
+
+END module parfft
+
+
+MODULE user_case
+
+  USE precision
+  USE wlt_vars
+  USE wavelet_filters_mod
+  USE elliptic_mod
+  USE elliptic_vars
+  USE wlt_trns_mod
+  USE wlt_trns_vars
+  USE wlt_trns_util_mod
+  USE io_3d_vars
+  USE util_mod
+  USE util_vars
+  USE share_consts
+  USE pde
+  USE sizes
+  USE share_kry
+  USE vector_util_mod
+  USE field
+  USE input_file_reader
+  USE parallel
+  USE parfft
+
+  !
+  ! case specific variables
+  !
+
+  REAL (pr) :: peakchange, alphcoef, maxMa
+  REAL (pr) :: Tint, Pint, gammR
+  REAL (pr), ALLOCATABLE, DIMENSION (:) ::  bD_in, gr_in, mu_in, kk_in, cp_in, MW_in, gamm, YR  
+  INTEGER :: n_var_pressure  ! start of pressure in u array
+  REAL (pr) :: At, Re, Pra, Sc, Fr, Ma
+  INTEGER :: Nspec, nden, neng, nprs, ndom, nton
+  INTEGER, ALLOCATABLE :: nvel(:), nspc(:), nvon(:), nson(:) 
+  LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
+  LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
+  LOGICAL, PARAMETER :: GRAV=.FALSE. 
+  LOGICAL :: adaptAt, savepardom
+  LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS  !4extra - this whole line
+  LOGICAL :: same_filename, erase_old
+  CHARACTER (LEN=64)  ::  stat_filebase, stat_filebasePDF
+  INTEGER :: nmvt, ncvt(3), nmvl, nnms  !4extra - this whole line
+  REAL (pr) :: tempscl, specscl
+  LOGICAL :: adaptvelonly, adaptspconly, adapttmponly
+  REAL(pr) :: kpk, klo, khi, Eratio
+  REAL(pr) :: KE, KErand, KEnew, MINeta, MAXeta, deletarat
+  REAL(pr) :: rhobar, Pbar, Tbar, u2avg, u0avg, dt_PDF, t_PDF, t_startup
+  INTEGER :: rndsd1, rndsd2, ReEtaIters, ReMeth, rhotype, u2type, myj_IC
+  LOGICAL :: oddball,ReEta 
+  LOGICAL :: checkdivg, mydebug, doPDF
+  LOGICAL :: mystart = .TRUE.
+  INTEGER :: itPDF, PDFinitit, Nbins
+
+CONTAINS
+
+   SUBROUTINE  user_setup_pde ( VERB ) 
+    IMPLICIT NONE
+    LOGICAL, OPTIONAL :: VERB         ! print debug info
+    INTEGER :: i, l   !4extra
+    CHARACTER(LEN=8) :: specnum  !4extra
+ 
+    IF (par_rank.EQ.0) THEN
+       PRINT * ,''
+       PRINT *, '**********************Setting up PDE*********************'
+       PRINT * ,'CASE: Compressible Homogeneous Isotropic Turbulent Mixing'
+       PRINT *, '*********************************************************'
+    END IF
+
+    n_integrated = dim + 1 + Nspec      
+    n_time_levels = 1  !--3 time levels
+
+    n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
+
+    n_var_additional = 1
+    IF (adapttmponly) n_var_additional = n_var_additional + 1 ! +1  temperature
+    IF (adaptvelonly) n_var_additional = n_var_additional + dim ! +d  velocities
+    IF (adaptspconly) n_var_additional = n_var_additional + Nspec - 1 ! +N_s-1  mass fractions
+
+    IF (savepardom) n_var_additional = n_var_additional + 1
+
+    !4extra - need all these definitions
+    IF( adaptMagVort .or. saveMagVort ) THEN
+       n_var_additional = n_var_additional + 1
+       nmvt = n_var_time_levels + n_var_additional
+    END IF
+    IF( (adaptComVort .or. saveComVort) .AND. dim==2 ) THEN
+       n_var_additional = n_var_additional + 1
+       ncvt(:) = n_var_time_levels + n_var_additional
+    END IF
+    IF( (adaptComVort .or. saveComVort) .AND. dim==3 ) THEN
+       DO i=1,3
+          n_var_additional = n_var_additional + 1
+          ncvt(i) = n_var_time_levels + n_var_additional
+       END DO
+    END IF
+    IF( adaptMagVel  .OR. saveMagVel  ) THEN
+       n_var_additional = n_var_additional + 1
+       nmvl = n_var_time_levels + n_var_additional
+    END IF
+    IF( adaptNormS   .OR. saveNormS   ) THEN
+       n_var_additional = n_var_additional + 1
+       nnms = n_var_time_levels + n_var_additional
+    END IF
+
+    n_var = n_var_time_levels + n_var_additional !--Total number of variables
+
+    n_var_exact = 0
+
+    n_var_pressure  = n_var_time_levels + 1 !pressure
+
+!***********Variable orders, ensure 1:dim+1+Nspec are density, velocity(dim), energy, species(Nspec-1)**************
+    IF (ALLOCATED(nvel)) DEALLOCATE(nvel)
+    IF (ALLOCATED(nspc)) DEALLOCATE(nspc)
+    IF (ALLOCATED(nvon)) DEALLOCATE(nvon)
+    IF (ALLOCATED(nson)) DEALLOCATE(nson)
+
+    ALLOCATE(nvel(dim),nspc(Nspec-1),nvon(dim),nson(Nspec-1))
+
+    nden = 1
+    DO i=1,dim 
+       nvel(i) = i+1
+    END DO
+    neng = dim+2
+    DO i=1,Nspec-1
+       nspc(i) = dim+2+i
+    END DO
+    nprs = dim+2+Nspec
+
+    IF (adapttmponly) THEN
+       nton = nprs + 1
+    ELSE
+       nton = nprs
+    END IF
+    IF (adaptvelonly) THEN
+       DO i=1,dim
+          nvon(i) = nton + i
+       END DO
+    ELSE
+       nvon(:) = nton
+    END IF
+    IF (adaptspconly) THEN
+       DO i=1,Nspec-1
+          nson(i) = nvon(dim) + i
+       END DO
+    ELSE
+       nson(:) = nvon(dim)
+    END IF
+
+    IF (savepardom) ndom = nson(Nspec-1) + 1
+
+!******************************************************************************************************************
+    !
+    !--Allocate logical arrays 
+    !  Must be done after setting number of different types of variables
+    !  and before setting logical variable mapping arrays
+    !
+    CALL alloc_variable_mappings
+    !
+    ! Fill in variable names for default variables for integration meth 2
+    ! These may be changed in the CALL to the user specified routine
+    !  user_setup_pde()
+    !
+    ! In integrated variables (3D)
+    WRITE (u_variable_names(nden), u_variable_names_fmt) 'Density_rho  '
+    WRITE (u_variable_names(nvel(1)), u_variable_names_fmt) 'X-Momentum  '
+    WRITE (u_variable_names(nvel(2)), u_variable_names_fmt) 'Y-Momentum  '
+    IF (dim.eq.3) WRITE (u_variable_names(nvel(3)), u_variable_names_fmt) 'Z-Momentum  '
+    WRITE (u_variable_names(neng), u_variable_names_fmt) 'E_Total  '
+    DO l=1,Nspec-1      
+       WRITE (specnum,'(I8)') l          
+       WRITE (u_variable_names(nspc(l)), u_variable_names_fmt) TRIM('Species_Scalar_'//TRIM(ADJUSTL(specnum)))//'  '
+    END DO
+    WRITE (u_variable_names(nprs), u_variable_names_fmt) 'Pressure  '
+
+    IF (adapttmponly) WRITE (u_variable_names(nton), u_variable_names_fmt) 'Temperature  '
+    IF (adaptvelonly) THEN
+       WRITE (u_variable_names(nvon(1)), u_variable_names_fmt) 'X-Velocity  '
+       WRITE (u_variable_names(nvon(2)), u_variable_names_fmt) 'Y-Velocity  '
+       IF (dim.eq.3) WRITE (u_variable_names(nvon(3)), u_variable_names_fmt) 'Z-Velocity  '
+    END IF
+    IF (adaptspconly) THEN
+       DO l=1,Nspec-1      
+          WRITE (specnum,'(I8)') l          
+          WRITE (u_variable_names(nson(l)), u_variable_names_fmt) TRIM('Mass_Frac_'//TRIM(ADJUSTL(specnum)))//'  '
+       END DO
+    END IF
+
+    IF (savepardom)  WRITE (u_variable_names(ndom), u_variable_names_fmt) 'MyDomain  '
+    
+    !4extra - need all these definitions
+    IF( adaptMagVort .or. saveMagVort ) WRITE (u_variable_names(nmvt), u_variable_names_fmt) 'MagVort  '
+    IF( (adaptComVort .or. saveComVort) .AND. dim==2 )  WRITE (u_variable_names(ncvt(1)), u_variable_names_fmt) 'ComVort  '
+    IF( (adaptComVort .or. saveComVort) .AND. dim==3 ) THEN
+       DO l=1,3
+          WRITE (specnum,'(I8)') l
+          WRITE (u_variable_names(ncvt(l)), u_variable_names_fmt) TRIM('ComVort_'//TRIM(ADJUSTL(specnum)))//'  '
+       END DO
+    END IF
+    IF( adaptMagVel  .OR. saveMagVel  )  WRITE (u_variable_names(nmvl), u_variable_names_fmt) 'MagVel  '
+    IF( adaptNormS   .OR. saveNormS   )  WRITE (u_variable_names(nnms), u_variable_names_fmt) 'NormS  '
+
+    !
+    ! setup logical variable mapping arrays
+    ! This defined which variables are used for adaptation, Which need to be interpololated to the new grid at 
+    ! each time step, which are saved, and for which we have an exect solutiuon we want to check at each time step
+    !
+    !
+    ! setup which components we will base grid adaptation on.
+    !
+    n_var_adapt = .FALSE. !intialize
+    n_var_adapt(1:n_integrated+1,0)     = .TRUE. !--Initially adapted variables at first time level
+    n_var_adapt(1:n_integrated+1,1)     = .TRUE. !--After first time step adapt on 
+
+    n_var_adapt(neng,:)                 = .FALSE. !no adaptation on energy
+
+    IF (adapttmponly) n_var_adapt(nden,:)                  = .FALSE.
+    IF (adapttmponly) n_var_adapt(nprs,:)                  = .FALSE.
+    IF (adapttmponly) n_var_adapt(nton,:)                  = .TRUE.
+    IF (adaptvelonly) n_var_adapt(nvel(1):nvel(dim),:)     = .FALSE.
+    IF (adaptvelonly) n_var_adapt(nvon(1):nvon(dim),:)     = .TRUE.
+    IF (adaptspconly) n_var_adapt(nspc(1):nspc(Nspec-1),:) = .FALSE.
+    IF (adaptspconly) n_var_adapt(nson(1):nson(Nspec-1),:) = .TRUE.
+
+    !4extra - adapt
+    IF( adaptMagVort ) n_var_adapt(nmvt,:)             = .TRUE.
+    IF( adaptComVort ) n_var_adapt(ncvt(1):ncvt(3),:)  = .TRUE.
+    IF( adaptMagVel  ) n_var_adapt(nmvl,:)             = .TRUE.
+    IF( adaptNormS   ) n_var_adapt(nnms,:)             = .TRUE.
+
+
+    !--integrated variables at first time level
+    !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
+    !Variables that need to be interpoleted to new adapted grid at each time step
+    n_var_interpolate        = .FALSE. !intialize
+    n_var_interpolate(1:n_var_pressure,:) = .TRUE.  
+
+    IF (adapttmponly) n_var_interpolate(nton,:)                  = .TRUE.
+    IF (adaptvelonly) n_var_interpolate(nvon(1):nvon(dim),:)     = .TRUE.
+    IF (adaptspconly) n_var_interpolate(nson(1):nson(Nspec-1),:) = .TRUE.
+
+    !4extra - need these
+    IF( saveMagVort ) n_var_interpolate(nmvt,:)             = .TRUE.
+    IF( saveComVort ) n_var_interpolate(ncvt(1):ncvt(3),:)  = .TRUE.
+    IF( saveMagVel  ) n_var_interpolate(nmvl,:)             = .TRUE.
+    IF( saveNormS   ) n_var_interpolate(nnms,:)             = .TRUE.
+
+    !
+    ! setup which components we have an exact solution for
+    !
+    n_var_exact_soln = .FALSE. !intialize
+
+    !
+    ! setup which variables we will save the solution
+    !
+    n_var_save = .FALSE. !intialize 
+    n_var_save(1:n_var_pressure) = .TRUE. ! save all for restarting code
+    IF (adapttmponly) n_var_save(nton) = .TRUE.
+    IF (savepardom)  n_var_save(ndom)  = .TRUE.
+
+    !4extra - need these
+    IF( saveMagVort ) n_var_save(nmvt)     = .TRUE.
+    IF( saveComVort ) n_var_save(ncvt(1):ncvt(3))  = .TRUE.
+    IF( saveMagVel  ) n_var_save(nmvl)     = .TRUE.
+    IF( saveNormS   ) n_var_save(nnms)     = .TRUE.
+    n_var_req_restart = n_var_save
+
+    !
+    !--Time level counters for NS integration
+    !   Used for integration meth2
+    ! n0 is current time step
+    ! n1 is t_n-1 time step
+    ! n2 is t_n-2 time step
+    !
+    n0 = 1; n1 = n0+dim; n2 = n1+dim
+
+    !
+    ! Set the maximum number of components for which we have an exact solution
+    !
+    n_var_exact = MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
+
+    !
+    ! Setup a scaleCoeff array if we want to tweak the scaling of a variable
+    ! ( if scaleCoeff < 1.0 then more points will be added to grid 
+    !
+    ALLOCATE ( scaleCoeff(1:n_var) )
+    scaleCoeff = 1.0_pr
+
+    IF (par_rank.EQ.0) THEN
+       PRINT *, 'n_integrated = ',n_integrated 
+       PRINT *, 'n_time_levels = ',n_time_levels
+       PRINT *, 'n_var_time_levels = ',n_var_time_levels 
+       PRINT *, 'n_var = ',n_var 
+       PRINT *, 'n_var_exact = ',n_var_exact 
+       PRINT *, '*******************Variable Names*******************'
+       DO i = 1,n_var
+          WRITE (*, u_variable_names_fmt) u_variable_names(i)
+       END DO
+       PRINT *, '****************************************************'
+    END IF
+  END SUBROUTINE  user_setup_pde
+
+
+  !
+  ! Set the exact solution for comparison to the simulated solution
+  !
+  ! u          - array to fill in the exact solution
+  ! nlocal       - number of active wavelets   
+  ! ne_local        - total number of equations
+  ! t          - time of current time step 
+  ! l_n_var_exact_soln_index - index into the elements of u for which we need to 
+  !                            find the exact solution
+  SUBROUTINE  user_exact_soln (u, nlocal,  t_local, l_n_var_exact_soln)  
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: nlocal
+    REAL (pr), INTENT (IN) ::  t_local
+    REAL (pr), DIMENSION (nlocal,n_var_exact), INTENT (INOUT) :: u
+    LOGICAL , INTENT (IN) :: l_n_var_exact_soln(n_var)
+    INTEGER :: i
+
+  END SUBROUTINE  user_exact_soln
+
+  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt,iter)
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nlocal, ne_local
+    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
+    REAL (pr)  :: scl(1:n_var),scl_fltwt
+    REAL (pr), INTENT (IN) :: t_local
+    INTEGER, INTENT (INOUT) :: iter
+
+    INTEGER, SAVE :: mynlocal
+    REAL (pr), DIMENSION (:,:), ALLOCATABLE :: myu
+    REAL (pr), DIMENSION (:,:), ALLOCATABLE :: ufill
+    REAL (pr), DIMENSION (:,:), ALLOCATABLE :: myx
+    REAL (pr), SAVE, DIMENSION(:,:), ALLOCATABLE :: uur
+    INTEGER :: i, ii, jj, kk, l, m, tsteps, jiter, bigiter, myindi, myindj, myindk, num, ntot, mynwlt_global
+    REAL (pr) :: cp, R,gamm0, useme
+    INTEGER, DIMENSION (3) :: Nxyz_init, Nxyz_f
+    INTEGER, DIMENSION (3) :: mylo, myhi
+    INTEGER, SAVE, DIMENSION (:), ALLOCATABLE :: myID
+    LOGICAL, DIMENSION (:), ALLOCATABLE :: mymask
+    INTEGER, DIMENSION (:), ALLOCATABLE :: myadaptID, myind
+    INTEGER, DIMENSION (:), ALLOCATABLE :: myneedID, myneedind
+    REAL (pr), DIMENSION (3) :: Lxyz_init, delxyz_init, delxyz
+    INTEGER :: myiter, bigi, nfin, jdiff, skip3D, skip1D, allindi, indi, shift, shiftin, keyind
+    REAL (pr) :: mykmax, velkmax, alph, wavenum, pi2, const, kconst
+    REAL (pr) :: Rbar
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:,:) :: uuf, mycheckersf
+    REAL (pr), ALLOCATABLE, DIMENSION(:) :: kw1, kw2, kw3
+    REAL (pr) :: maxspot, minspot, avgspot
+    REAL (pr), DIMENSION (12) :: tempp, tempp2
+
+   t_startup = t
+   mynwlt_global=nwlt 
+   CALL parallel_global_sum(INTEGER=mynwlt_global)
+    IF (par_rank.EQ.0) THEN
+       PRINT *, '**********************************************************'
+       PRINT *, 'IC iter= ', iter,             '  t       = ', t
+       PRINT *, 'iwrite = ', iwrite,         '  dt      = ', dt 
+       PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
+       PRINT *, 'j_lev  = ', j_lev,          '  twrite  = ', twrite
+       PRINT *, 'nwlt_g = ', mynwlt_global,  '  cpu     = ', timer_val(2)
+       PRINT *, 'nwlt   = ', nwlt,           '  eps     = ', eps
+       PRINT *, '**********************************************************'
+    END IF
+ IF (IC_restart_mode > 0 ) THEN !in the case of restart
+   !if restarts - DO NOTHING
+ ELSE
+  Nxyz_init(:)=mxyz(:)*2**(myj_IC-1)
+  Lxyz_init(:)=xyzlimits(2,:)-xyzlimits(1,:)
+  delxyz_init(:) = Lxyz_init(:)/REAL(Nxyz_init(:),pr) 
+
+  pi2=2.0_pr*pi
+
+  IF (nxyz(1)>Nxyz_init(1) .OR. nxyz(2)>Nxyz_init(2) .OR. nxyz(3)>Nxyz_init(3)) iter = -1
+  IF (iter == 1) THEN
+   jdiff = myj_IC - j_lev_init
+   skip1D=2**(jdiff)
+   skip3D=skip1D**3
+   mynlocal = nlocal*skip3D
+   ntot=mynlocal 
+   CALL parallel_global_sum(INTEGER=ntot)
+
+   IF (ALLOCATED(myID)) DEALLOCATE(myID)
+   ALLOCATE(myID(mynlocal))
+   IF (ALLOCATED(myx)) DEALLOCATE(myx)
+   ALLOCATE(myx(mynlocal, 3))
+   IF (ALLOCATED(myu)) DEALLOCATE(myu)
+   ALLOCATE(myu(mynlocal, ne_local))
+   IF (ALLOCATED(uur)) DEALLOCATE(uur)
+   ALLOCATE(uur(mynlocal, MAX(6,Nspec)))
+
+   myx(1:nlocal,:) = x(:,:)
+   shift=nlocal
+   DO jj=1,jdiff
+      delxyz(:) = delxyz_init(:)*(2.0_pr**(jdiff-jj))
+      indi=1
+      DO myindi=1,2      
+         DO myindj=1,2      
+            DO myindk=1,2
+               IF (myindi*myindj*myindk>1) THEN
+                  shiftin = shift*indi
+                  myx((shiftin+1):(shiftin+shift),1) = myx(1:shift,1) + delxyz(1)*REAL(myindi-1,pr)
+                  myx((shiftin+1):(shiftin+shift),2) = myx(1:shift,2) + delxyz(2)*REAL(myindj-1,pr) 
+                  myx((shiftin+1):(shiftin+shift),3) = myx(1:shift,3) + delxyz(3)*REAL(myindk-1,pr) 
+                  indi = indi+1
+               END IF
+            END DO
+         END DO
+      END DO
+      shift = shift*2**dim
+   END DO
+
+   gamm0=gammR  !SUM(gamm(1:Nspec))/REAL(Nspec,pr)
+   Pbar=Pint !KE/Ma**2/gamm0*rhobar
+   Tbar=Tint !Pbar/rhobar/(SUM(1.0_pr/MW_in(1:Nspec))/REAL(Nspec,pr))
+   CALL getIDs(mynlocal,myx,myID,Nxyz_init(1),Nxyz_init(2),Nxyz_init(3))
+   CALL init_parfft(Nxyz_init(1),Nxyz_init(2),Nxyz_init(3),Lxyz_init(1),Lxyz_init(2),Lxyz_init(3),mynlocal,myID,oddball,Nxyz_f(1),Nxyz_f(2),Nxyz_f(3))
+
+   IF (ALLOCATED(kw1)) DEALLOCATE(kw1)
+   IF (ALLOCATED(kw2)) DEALLOCATE(kw2)
+   IF (ALLOCATED(kw3)) DEALLOCATE(kw3)
+   ALLOCATE(kw1(Nxyz_f(1)))
+   ALLOCATE(kw2(Nxyz_f(2)))
+   ALLOCATE(kw3(Nxyz_f(3)))
+   CALL getkps(kw1,kw2,kw3)
+   IF (ALLOCATED(uuf)) DEALLOCATE(uuf)
+   ALLOCATE(uuf(Nxyz_f(1),Nxyz_f(2),Nxyz_f(3),MAX(Nspec,6)))
+
+   IF (mydebug) THEN
+      IF (ALLOCATED(mycheckersf)) DEALLOCATE(mycheckersf)
+      ALLOCATE(mycheckersf(Nxyz_f(1),Nxyz_f(2),Nxyz_f(3),6))
+   END IF
+
+   uur(:,:) = 0.0_pr
+   uuf(:,:,:,:) = 0.0_pr
+   CALL parrtoft(uur(:,1),uuf(:,:,:,1)) !to initialize all ID fields
+   CALL parftort(uuf(:,:,:,1),uur(:,1))
+
+   !INITIALIZING X WITH RANDOM FIELD
+   mykmax = (pi2/Lxyz_init(1)*REAL(Nxyz_init(1),pr)/2.0_pr)**2 + (pi2/Lxyz_init(2)*REAL(Nxyz_init(2),pr)/2.0_pr)**2 + (pi2/Lxyz_init(3)*REAL(Nxyz_init(3),pr)/2.0_pr)**2
+   alph = alphcoef/mykmax
+   !alph = alphcoef*4.0_pr/dim/(Nxyz_init(1))**2
+   CALL parf_randomfill(uuf(:,:,:,1:Nspec-1),Nspec-1,rndsd1)
+   CALL parf_Xspec(uuf(:,:,:,1:Nspec-1),Nspec-1,klo,khi)
+   DO i=1,Nspec-1
+      CALL parftort(uuf(:,:,:,i),uur(:,i))
+      DO ii=1,mynlocal
+         IF (uur(ii,i)>0.0_pr) THEN
+            uur(ii,i)=1.0_pr
+         ELSE
+            uur(ii,i)=0.0_pr
+         END IF
+      END DO
+      CALL parrtoft(uur(:,i),uuf(:,:,:,i))
+   END DO 
+   CALL parf_Xfsmooth(uuf(:,:,:,1:Nspec-1),Nspec-1,alph)
+   DO i=1,Nspec-1
+      CALL parftort(uuf(:,:,:,i),uur(:,i))
+   END DO
+   uur(:,1:Nspec-1)=uur(:,1:Nspec-1)*(1.0_pr-2.0_pr*peakchange)+peakchange
+   myu(:,nspc(1):nspc(Nspec-1)) = uur(:,1:Nspec-1)  !X
+   myu(:,neng) = 1.0_pr/(MW_in(2)-myu(:,nspc(1))*(MW_in(2)-MW_in(1))) !R from X
+   Rbar=SUM(1.0_pr/myu(:,neng)) 
+   CALL parallel_global_sum(REAL=Rbar)
+   Rbar=Rbar/REAL(ntot,pr)  !<1/R>
+   myu(:,nden)=rhobar/myu(:,neng)/Rbar   !FINAL PUT: rho^0
+   DO i=1,mynlocal
+      myu(i,neng) = SUM(myu(i,nspc(1):nspc(Nspec-1))*MW_in(1:Nspec-1))+(1.0_pr-SUM(myu(i,nspc(1):nspc(Nspec-1))))*MW_in(Nspec)
+   END DO
+   DO ii=1,Nspec-1
+      myu(:,nspc(ii)) = myu(:,nspc(ii))*MW_in(ii)/myu(:,neng)  !FINAL PUT: Y
+   END DO
+  END IF !iter==1
+ myiter=1
+ IF (ReEta .AND. iter.eq.1) myiter=ReEtaIters+1
+ DO bigi=1,myiter
+  IF (iter == 1) THEN 
+   DO bigiter=1,2
+    !INITIALIZING VECLOCITY WITH RANDOM FIELD
+    velkmax = Nxyz_init(1)/2.0_pr
+    IF (bigiter.EQ.1) THEN
+      uur(:,4)=LOG(myu(:,nden))
+      CALL parrtoft(uur(:,4),uuf(:,:,:,4))
+      DO ii=1,3
+         uuf(:,:,:,ii) = uuf(:,:,:,4)
+         CALL parf_dudx(uuf(:,:,:,ii),ii)  !d/dx_i(LOG(rho))
+         CALL parftort(uuf(:,:,:,ii),uur(:,ii+3)) 
+         DO i=1,mynlocal
+            uur(i,ii+3) = -uur(i,ii+3)*(SUM(myu(i,nspc(1):nspc(Nspec-1))*bD_in(1:Nspec-1))+(1.0_pr-SUM(myu(i,nspc(1):nspc(Nspec-1))))*bD_in(Nspec) ) !-D*d/dx_i(LOG(rho))
+         END DO
+         avgspot=SUM(uur(:,ii+3))
+         CALL parallel_global_sum(REAL=avgspot)
+         uur(:,ii+3) = uur(:,ii+3) - avgspot/REAL(ntot,pr) + u0avg
+      END DO
+      uur(:,1:3)=0.0_pr
+    ELSE
+      CALL parf_randomfill(uuf(:,:,:,1:6),6,rndsd2)
+ 
+      CALL parf_velsplit(uuf(:,:,:,1:6))
+      IF (checkdivg) CALL parf_checkdivg(uuf(:,:,:,1:6))
+      DO ii=1,6
+         CALL parftort(uuf(:,:,:,ii),uur(:,ii))
+      END DO
+      CALL parf_velnorm(uur(:,1:3),3,1.0_pr)
+      CALL parf_velnorm(uur(:,4:6),3,1.0_pr)
+      DO ii=1,6
+         CALL parrtoft(uur(:,ii),uuf(:,:,:,ii))
+      END DO
+      CALL parf_velspec(uuf(:,:,:,1:6),velkmax,kpk,Eratio)
+      IF (checkdivg) CALL parf_checkdivg(uuf(:,:,:,1:6))
+      IF (myverblev>0) PRINT *, par_rank, 'B4 SPEC - MAXABS SOLENOIDAL: ', MAXVAL(ABS(uuf(:,:,:,1:3)))
+      IF (myverblev>0) PRINT *, par_rank, 'B4 SPEC - MAXABS DILATATION: ', MAXVAL(ABS(uuf(:,:,:,4:6)))
+      DO ii=1,6
+         CALL parftort(uuf(:,:,:,ii),uur(:,ii))
+      END DO
+      IF (myverblev>0) PRINT *, par_rank, 'B4 SUM and RESCALE - MAXABS SOLENOIDAL: ', MAXVAL(ABS(uur(1:mynlocal,1:3)))
+      IF (myverblev>0) PRINT *, par_rank, 'B4 SUM and RESCALE - MAXABS DILATATION: ', MAXVAL(ABS(uur(1:mynlocal,4:6)))
+      uur(:,1:3) = uur(:,1:3) + uur(:,4:6)
+      CALL parf_velnorm(uur(:,1:3),3,KErand*2.0_pr)
+      uur(:,4:6) = myu(:,nvel(1):nvel(3))
+    END IF
+    IF (checkdivg) THEN
+      DO ii=1,6
+         CALL parrtoft(uur(:,ii),uuf(:,:,:,ii))
+      END DO
+      CALL parf_checkdivg(uuf(:,:,:,1:6))
+    END IF
+    IF (myverblev>0) PRINT *, par_rank, 'MAXABS RANDOM: ', MAXVAL(ABS(uur(:,1:3)))
+    IF (myverblev>0) PRINT *, par_rank, 'MAXABS MIXING: ', MAXVAL(ABS(uur(:,4:6)))
+    uur(:,1:3)=uur(:,1:3)+uur(:,4:6) !Add together solenoidal and dilatational parts
+    IF (checkdivg) CALL parf_checkKE(uur(:,1:3),KEnew) !actual <KE> will be greater than KE, but dilatatational part should be small
+    myu(:,nvel(1):nvel(3)) = uur(:,1:3) !FINAL PUT: u^0_i or u^01_i
+ 
+    !SOLVING FOR PRESSURE
+    DO ii=1,3
+      CALL parrtoft(myu(:,nvel(ii)),uuf(:,:,:,ii))
+    END DO
+    uuf(:,:,:,6)=0.0_pr
+    DO myindi=1,3
+     DO myindj=1,3 
+        uuf(:,:,:,4) = uuf(:,:,:,myindi)
+        uuf(:,:,:,5) = uuf(:,:,:,myindj)
+        CALL parf_dudx(uuf(:,:,:,4),myindj) !du_i/dx_j
+        CALL parf_dudx(uuf(:,:,:,5),myindi) !du_j/dx_i
+        uuf(:,:,:,4)=uuf(:,:,:,4)+uuf(:,:,:,5) !du_i/dx_j + du_j/dx_i
+        IF (myindi .EQ. myindj) THEN
+           CALL parf_divg(uuf(:,:,:,1),uuf(:,:,:,2),uuf(:,:,:,3),uuf(:,:,:,5))
+           uuf(:,:,:,4)=uuf(:,:,:,4)-2.0_pr/3.0_pr*uuf(:,:,:,5)  !du_j/dx_i + du_i/dx_j - 2/3*delta_(i,j)*du_k/du_k
+        END IF
+        CALL parftort(uuf(:,:,:,4),uur(:,4))
+        DO i=1,mynlocal
+           uur(i,4)=uur(i,4)*(SUM(myu(i,nspc(1):nspc(Nspec-1))*mu_in(1:Nspec-1))+(1.0_pr-SUM(myu(i,nspc(1):nspc(Nspec-1))))*mu_in(Nspec))  !tau_ij
+        END DO
+        CALL parrtoft(uur(:,4),uuf(:,:,:,4))
+        CALL parf_dudx(uuf(:,:,:,4),myindj) !dtau_ij/dx_j
+        CALL parftort(uuf(:,:,:,4),uur(:,4))
+        uur(:,4)=uur(:,4)/myu(:,nden) !1/rho*dtau_ij/dx_j
+ 
+        uuf(:,:,:,5)=uuf(:,:,:,myindi) !u_i
+        CALL parf_dudx(uuf(:,:,:,5),myindj) !du_i/dx_j
+        CALL parftort(uuf(:,:,:,5),uur(:,5))
+        uur(:,5)=uur(:,5)*myu(:,nvel(myindj)) !u_j*du_i/dx_j
+        uur(:,4)=-uur(:,4)+uur(:,5)   !  [u_j*du_i/dx_j] - [1/rho*dtau_ij/dx_j]
+ 
+        uur(:,5)=myu(:,nden)*myu(:,nvel(myindj))
+        CALL parrtoft(uur(:,5),uuf(:,:,:,5))
+        CALL parf_dudx(uuf(:,:,:,5),myindj) !drho*u_j/dx_j
+        CALL parftort(uuf(:,:,:,5),uur(:,5))
+        uur(:,5)=uur(:,5)/myu(:,nden) !1/rho*drho*u_j/dx_j
+        CALL parrtoft(uur(:,5),uuf(:,:,:,5))
+        CALL parf_dudx(uuf(:,:,:,5),myindi)  ! d/dx_i[ 1/rho * drho*u_j/dx_j ]
+        CALL parftort(uuf(:,:,:,5),uur(:,5))
+        DO i=1,mynlocal
+           uur(i,5)=uur(i,5)*(SUM(myu(i,nspc(1):nspc(Nspec-1))*bD_in(1:Nspec-1))+(1.0_pr-SUM(myu(i,nspc(1):nspc(Nspec-1))))*bD_in(Nspec) ) !D*d/dx_i[ 1/rho * drho*u_j/dx_j ]
+        END DO
+        uur(:,4)=uur(:,4)+uur(:,5)  ! [u_j*du_i/dx_j] - [1/rho*dtau_ij/dx_j] + D*d/dx_i[ 1/rho * drho*u_j/dx_j ] 
+  
+        CALL parrtoft(uur(:,4),uuf(:,:,:,4))
+        CALL parf_dudx(uuf(:,:,:,4),myindi)  ! d/dx_i( [u_j*du_i/dx_j] - [1/rho*dtau_ij/dx_j] + D*d/dx_i[1/rho*drho*u_j/dx_j] )
+        CALL parf_invlaplacian(uuf(:,:,:,4))
+        uuf(:,:,:,6)=uuf(:,:,:,6)+uuf(:,:,:,4)   !contribution to g^
+     END DO
+    END DO
+ 
+    !XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX 
+    IF (checkdivg) THEN
+      uuf(:,:,:,4)=uuf(:,:,:,6) !g^
+      CALL parf_laplacian(uuf(:,:,:,4))
+      CALL parftort(uuf(:,:,:,4),uur(:,4))
+      maxspot=MAXVAL(uur(:,4))
+      minspot=MINVAL(uur(:,4))
+      avgspot=SUM(uur(:,4))
+      CALL parallel_global_sum(REALMAXVAL=maxspot)
+      CALL parallel_global_sum(REALMINVAL=minspot)
+      CALL parallel_global_sum(REAL=avgspot)
+      IF (par_rank .EQ. 0) THEN
+         PRINT *, par_rank, 'LAPLACIAN OF g:   MAXMINAVG(d^2 g/dx_i dx_i) = '
+         PRINT *, par_rank,  maxspot
+         PRINT *, par_rank,  minspot
+         PRINT *, par_rank,  avgspot/REAL(ntot,pr)
+      END IF
+      IF (mydebug) THEN
+         mycheckersf(:,:,:,1)=uuf(:,:,:,4) !d^2(g)/dx_idx_i
+         mycheckersf(:,:,:,4)=uuf(:,:,:,6) !g
+         uuf(:,:,:,5)=0.0_pr
+         DO myindi=1,3
+            uuf(:,:,:,4)=uuf(:,:,:,6) !g
+            CALL parf_dudx(uuf(:,:,:,4),myindi)  ! dg/dx_i
+            CALL parftort(uuf(:,:,:,4),uur(:,4))
+            uur(:,4)=uur(:,4)*myu(:,nden) !rho*dg/dx_i
+            CALL parrtoft(uur(:,4),uuf(:,:,:,4))
+            CALL parf_dudx(uuf(:,:,:,4),myindi)  !d/dx_i(rho*dg/dx_i)
+            uuf(:,:,:,5) = uuf(:,:,:,5) + uuf(:,:,:,4)
+         END DO
+         mycheckersf(:,:,:,6)=uuf(:,:,:,5) !d/dx_i(rho*dg/dx_i)
+      END IF
+    END IF
+    !XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX 
+  
+    uuf(:,:,:,5)=0.0_pr
+    DO myindi=1,3
+      uuf(:,:,:,4)=uuf(:,:,:,6)  ! g^
+      CALL parf_dudx(uuf(:,:,:,4),myindi)  ! dg^/dx_i
+      CALL parftort(uuf(:,:,:,4),uur(:,4))
+      uur(:,4)=uur(:,4)*myu(:,nden) !rho*dg/dx_i
+      CALL parrtoft(uur(:,4),uuf(:,:,:,4))
+      CALL parf_dudx(uuf(:,:,:,4),myindi)  !d/dx_i(rho*dg/dx_i)
+      CALL parf_invlaplacian(uuf(:,:,:,4)) !G^
+      uuf(:,:,:,5) = uuf(:,:,:,5) + uuf(:,:,:,4)
+    END DO 
+ 
+    DO myindi=1,3
+      uuf(:,:,:,4)=uuf(:,:,:,5)  ! G^
+      CALL parf_dudx(uuf(:,:,:,4),myindi)  ! dG^/dx_i
+      CALL parftort(uuf(:,:,:,4),uur(:,4))
+      uur(:,4)=uur(:,4)/myu(:,nden) !1/rho*dG/dx_i
+      avgspot = SUM(uur(:,4))
+      CALL parallel_global_sum(REAL=avgspot)
+      tempp(9+myindi)= -avgspot/REAL(ntot,pr) !RHS_j=-<1/rho*dG/dx_j>
+      IF ((myverblev.GT.0) .AND. (par_rank .EQ. 0)) PRINT *, par_rank, 'j= ', myindi, 'RHS_j= ', tempp(9+myindi)
+    END DO 
+ 
+    CALL parrtoft(myu(:,nden),uuf(:,:,:,6))
+    DO myindi=1,3
+     DO myindj=1,myindi
+        uuf(:,:,:,4) = uuf(:,:,:,6) !rho^
+        CALL parf_dudx(uuf(:,:,:,4),myindi)  !drho/dx_i
+        CALL parf_invlaplacian(uuf(:,:,:,4)) !Q_i
+        CALL parf_dudx(uuf(:,:,:,4),myindj)  !dQ_i/dx_j
+        CALL parftort(uuf(:,:,:,4),uur(:,4))
+        uur(:,4)=uur(:,4)/myu(:,nden) !1/rho*dQ_i/dx_j
+        avgspot = SUM(uur(:,4))
+        CALL parallel_global_sum(REAL=avgspot)
+        tempp((myindi-1)*3+myindj) = avgspot/REAL(ntot,pr)  !Aij = <1/rho*dQ_i/dx_j> - delta_ij
+        IF ((myverblev.GT.0) .AND. (par_rank .EQ. 0)) PRINT *, par_rank, 'i=',myindi,'j=',myindj,'Aij=',tempp((myindi-1)*3+myindj)
+     END DO
+    END DO
+    tempp(2)=tempp(4) !B21=B12
+    tempp(3)=tempp(7) !B31=B13
+    tempp(6)=tempp(8) !B32=B23
+    tempp(1)=tempp(1)-1.0_pr !B11-1
+    tempp(5)=tempp(5)-1.0_pr !B22-1
+    tempp(9)=tempp(9)-1.0_pr !B33-1
+ 
+    tempp2=tempp
+
+    const=tempp(4)/tempp(1)
+    tempp(5:6)=const*tempp(2:3)-tempp(5:6)
+    tempp(11)=const*tempp(10)-tempp(11)
+    const=tempp(7)/tempp(1)
+    tempp(8:9)=const*tempp(2:3)-tempp(8:9)
+    tempp(12)=const*tempp(10)-tempp(12)
+    const=tempp(8)/tempp(5)
+    tempp(9)=const*tempp(6)-tempp(9)
+    tempp(12)=const*tempp(11)-tempp(12)
+    tempp(9)=tempp(12)/tempp(9)
+    tempp(8)=(tempp(11)-tempp(9)*tempp(6))/tempp(5)
+    tempp(7)=(tempp(10)-tempp(9)*tempp(3)-tempp(8)*tempp(2))/tempp(1)
+    tempp(1:3)=tempp(7:9)      !Mi
+    DO i=1,3
+      IF ((myverblev.GT.0) .AND. (par_rank .EQ. 0)) PRINT *, par_rank, 'i=', i, ' Mi =',tempp(i)
+    END DO
+    !XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+    IF (par_rank==0 .AND. mydebug) THEN
+      WRITE(*,'("Proc:", I7," DEBUG MATRIX: ",E12.5," ",E12.5," ",E12.5," ",E12.5)') par_rank, tempp2(1), tempp2(2), tempp2(3), tempp2(10)
+      WRITE(*,'("Proc:", I7," DEBUG MATRIX: ",E12.5," ",E12.5," ",E12.5," ",E12.5)') par_rank, tempp2(4), tempp2(5), tempp2(6), tempp2(11)
+      WRITE(*,'("Proc:", I7," DEBUG MATRIX: ",E12.5," ",E12.5," ",E12.5," ",E12.5)') par_rank, tempp2(7), tempp2(8), tempp2(9), tempp2(12)
+      PRINT *, par_rank, 'THESE SHOULD ALL BE ZERO'
+      PRINT *, par_rank, 'j=1',tempp2(1)*tempp(1)+tempp2(2)*tempp(2)+tempp2(3)*tempp(3)-tempp2(10)
+      PRINT *, par_rank, 'j=2',tempp2(4)*tempp(1)+tempp2(5)*tempp(2)+tempp2(6)*tempp(3)-tempp2(11)
+      PRINT *, par_rank, 'j=3',tempp2(7)*tempp(1)+tempp2(8)*tempp(2)+tempp2(9)*tempp(3)-tempp2(12)
+    END IF
+    !XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+ 
+    CALL parrtoft(myu(:,nden),uuf(:,:,:,4))
+    DO myindi=1,3
+      uuf(:,:,:,6) = uuf(:,:,:,4)
+      CALL parf_dudx(uuf(:,:,:,6),myindi)  !drho/dx_i
+      uuf(:,:,:,6) = uuf(:,:,:,6)*tempp(myindi)
+      CALL parf_invlaplacian(uuf(:,:,:,6)) !Q_i*M_i
+      uuf(:,:,:,5) = uuf(:,:,:,5) + uuf(:,:,:,6) !G^+Q^_i*M_i
+    END DO
+    CALL parftort(uuf(:,:,:,5),uur(:,5)) !p = G + Q_i*M_i
+    IF (myverblev.GT.0) PRINT *, par_rank, ' MAX[abs(G+Qi*Mi)] = MAX[p'']',  MAXVAL(ABS(uur(:,5)))
+    IF (myverblev.GT.0) PRINT *, par_rank, ' <p> = ', Pbar
+    IF (myverblev.GT.0) PRINT *, par_rank, ' MAX[abs(p/<p>)]',  MAXVAL(ABS(uur(:,5)/Pbar))
+    uur(:,5) = uur(:,5)+Pbar 
+    IF (bigiter .EQ. 1) myu(:,nprs) = uur(:,5)
+ 
+    IF (u2type .NE. 1) THEN
+      DO i=1,3
+         CALL parrtoft(myu(:,nvel(i)),uuf(:,:,:,i))
+      END DO
+      uuf(:,:,:,5) = 0.0_pr
+      DO myindi=1,3 
+         DO myindj=1,3 
+            DO myindk=1,3 
+               uur(:,4)=myu(:,nden)*myu(:,nvel(myindj))*myu(:,nvel(myindk))
+               CALL parrtoft(uur(:,4),uuf(:,:,:,4))
+               CALL parf_dudx(uuf(:,:,:,4),myindk)  !drho u_j u_k/dx_k
+               CALL parftort(uuf(:,:,:,4),uur(:,4)) !drho u_j u_k/dx_k
+               uuf(:,:,:,4)=uuf(:,:,:,myindi)
+               CALL parf_dudx(uuf(:,:,:,4),myindj)  !du_i/dx_j
+               CALL parftort(uuf(:,:,:,4),uur(:,6)) !du_i/dx_j
+               uur(:,4)=uur(:,4)*uur(:,6)
+               CALL parrtoft(uur(:,4),uuf(:,:,:,4)) !drho u_j u_k/dx_k * du_i/dx_j
+               CALL parf_dudx(uuf(:,:,:,4),myindi)  !d/dx_i[ drho u_j u_k/dx_k * du_i/dx_j ]
+               uuf(:,:,:,5) = uuf(:,:,:,5) + uuf(:,:,:,4)
+ 
+               uuf(:,:,:,4)=uuf(:,:,:,myindi)
+               CALL parf_dudx(uuf(:,:,:,4),myindk)  !du_i/dx_k
+               CALL parftort(uuf(:,:,:,4),uur(:,4)) !du_i/dx_k
+               uur(:,4)=uur(:,4)*myu(:,nvel(myindk))  !u_k*du_i/dx_k
+               CALL parrtoft(uur(:,4),uuf(:,:,:,4))
+               CALL parf_dudx(uuf(:,:,:,4),myindj)  !d/dx_j[ u_k*du_i/dx_k ]
+               CALL parftort(uuf(:,:,:,4),uur(:,4)) 
+               uur(:,4)=uur(:,4)*myu(:,nvel(myindj))*myu(:,nden)
+               CALL parrtoft(uur(:,4),uuf(:,:,:,4)) !rho*u_j*d/dx_j[ u_k*du_i/dx_k ]
+               CALL parf_dudx(uuf(:,:,:,4),myindi)  !d/dx_i[ rho*u_j*d/dx_j( u_k*du_i/dx_k ) ]
+               uuf(:,:,:,5) = uuf(:,:,:,5) + uuf(:,:,:,4)
+ 
+               uuf(:,:,:,4) = uuf(:,:,:,myindj)
+               uuf(:,:,:,6) = uuf(:,:,:,myindk)
+               CALL parf_dudx(uuf(:,:,:,4),myindk) !du_j/dx_k
+               CALL parf_dudx(uuf(:,:,:,6),myindj) !du_k/dx_j
+               uuf(:,:,:,4)=uuf(:,:,:,4)+uuf(:,:,:,6) !du_j/dx_k + du_k/dx_j
+               IF (myindj .EQ. myindk) THEN
+                  CALL parf_divg(uuf(:,:,:,1),uuf(:,:,:,2),uuf(:,:,:,3),uuf(:,:,:,6))
+                  uuf(:,:,:,4)=uuf(:,:,:,4)-2.0_pr/3.0_pr*uuf(:,:,:,6)  !du_j/dx_k + du_k/dx_j - 2/3*delta_(j,k)*du_l/du_l
+               END IF
+               CALL parftort(uuf(:,:,:,4),uur(:,4))
+               DO i=1,mynlocal
+                  uur(i,4)=uur(i,4)*(SUM(myu(i,nspc(1):nspc(Nspec-1))*mu_in(1:Nspec-1))+(1.0_pr-SUM(myu(i,nspc(1):nspc(Nspec-1))))*mu_in(Nspec))  !tau_jk
+               END DO
+               CALL parrtoft(uur(:,4),uuf(:,:,:,4))
+               CALL parf_dudx(uuf(:,:,:,4),myindk)  !dtau_jk/dx_k
+               CALL parftort(uuf(:,:,:,4),uur(:,4))
+               uuf(:,:,:,4)=uuf(:,:,:,myindi)
+               CALL parf_dudx(uuf(:,:,:,4),myindj)  !du_i/dx_j
+               CALL parftort(uuf(:,:,:,4),uur(:,6)) !du_i/dx_j
+               uur(:,4)=uur(:,4)*uur(:,6)
+               CALL parrtoft(uur(:,4),uuf(:,:,:,4)) !dtau_jk/dx_k * du_i/dx_j
+               CALL parf_dudx(uuf(:,:,:,4),myindi)  !d/dx_i[ dtau_jk/dx_k * du_i/dx_j ]
+               uuf(:,:,:,5) = uuf(:,:,:,5) - uuf(:,:,:,4)
+ 
+               uuf(:,:,:,4) = uuf(:,:,:,myindi)
+               uuf(:,:,:,6) = uuf(:,:,:,myindk)
+                  CALL parf_dudx(uuf(:,:,:,4),myindk)    !du_i/dx_k
+               CALL parf_dudx(uuf(:,:,:,6),myindi)    !du_k/dx_i
+               uuf(:,:,:,4)=uuf(:,:,:,4)+uuf(:,:,:,6) !du_i/dx_k + du_k/dx_i
+               IF (myindi .EQ. myindk) THEN
+                  CALL parf_divg(uuf(:,:,:,1),uuf(:,:,:,2),uuf(:,:,:,3),uuf(:,:,:,6))
+                  uuf(:,:,:,4)=uuf(:,:,:,4)-2.0_pr/3.0_pr*uuf(:,:,:,6)  !du_i/dx_k + du_k/dx_i - 2/3*delta_(i,k)*du_l/du_l
+               END IF
+               CALL parftort(uuf(:,:,:,4),uur(:,4))
+               DO i=1,mynlocal
+                  uur(i,4)=uur(i,4)*(SUM(myu(i,nspc(1):nspc(Nspec-1))*mu_in(1:Nspec-1))+(1.0_pr-SUM(myu(i,nspc(1):nspc(Nspec-1))))*mu_in(Nspec))  !tau_ik
+               END DO
+               CALL parrtoft(uur(:,4),uuf(:,:,:,4))
+               CALL parf_dudx(uuf(:,:,:,4),myindk)    !dtau_ik/dx_k
+               CALL parftort(uuf(:,:,:,4),uur(:,4))
+               uur(:,4)=uur(:,4)/myu(:,nden)            !1/rho*dtau_ik/dx_k
+               CALL parrtoft(uur(:,4),uuf(:,:,:,4))
+               CALL parf_dudx(uuf(:,:,:,4),myindj)  !d/dx_j[ 1/rho*dtau_ik/dx_k ]
+               CALL parftort(uuf(:,:,:,4),uur(:,4)) 
+               uur(:,4)=uur(:,4)*myu(:,nvel(myindj))*myu(:,nden)
+               CALL parrtoft(uur(:,4),uuf(:,:,:,4)) !rho*u_j*d/dx_j[ 1/rho*dtau_ik/dx_k ]
+               CALL parf_dudx(uuf(:,:,:,4),myindi)  !d/dx_i[ rho*u_j*d/dx_j( 1/rho*dtau_ik/dx_k ) ]
+               uuf(:,:,:,5) = uuf(:,:,:,5) + uuf(:,:,:,4)
+            END DO
+            uur(:,4)=uur(:,5) !p
+            CALL parrtoft(uur(:,4),uuf(:,:,:,4))
+            CALL parf_dudx(uuf(:,:,:,4),myindj)  !dp/dx_j
+            CALL parftort(uuf(:,:,:,4),uur(:,4)) !dp/dx_j
+            uuf(:,:,:,4)=uuf(:,:,:,myindi)
+            CALL parf_dudx(uuf(:,:,:,4),myindj)  !du_i/dx_j
+            CALL parftort(uuf(:,:,:,4),uur(:,6)) !du_i/dx_j
+            uur(:,4)=uur(:,4)*uur(:,6)
+            CALL parrtoft(uur(:,4),uuf(:,:,:,4)) !dp/dx_j * du_i/dx_j
+            CALL parf_dudx(uuf(:,:,:,4),myindi)  !d/dx_i[ dp/dx_j * du_i/dx_j ]
+            uuf(:,:,:,5) = uuf(:,:,:,5) + uuf(:,:,:,4)
+ 
+            uur(:,4)=uur(:,5) !p
+            CALL parrtoft(uur(:,4),uuf(:,:,:,4))
+            CALL parf_dudx(uuf(:,:,:,4),myindi)  !dp/dx_i
+            CALL parftort(uuf(:,:,:,4),uur(:,4)) !dp/dx_i
+            uur(:,4)=uur(:,4)/myu(:,nden)          !1/rho*dp/dx_i
+            CALL parrtoft(uur(:,4),uuf(:,:,:,4))
+            CALL parf_dudx(uuf(:,:,:,4),myindj)  !d/dx_j[ 1/rho*dp/dx_i ]
+            CALL parftort(uuf(:,:,:,4),uur(:,4)) 
+            uur(:,4)=uur(:,4)*myu(:,nvel(myindj))*myu(:,nden)
+            CALL parrtoft(uur(:,4),uuf(:,:,:,4)) !rho*u_j*d/dx_j[ 1/rho*dp/dx_i ]
+            CALL parf_dudx(uuf(:,:,:,4),myindi)  !d/dx_i[ rho*u_j*d/dx_j( 1/rho*dp/dx_i ) ]
+            uuf(:,:,:,5) = uuf(:,:,:,5) + uuf(:,:,:,4)
+         END DO
+      END DO
+      CALL parf_invlaplacian(uuf(:,:,:,5)) !dp/dt
+      CALL parftort(uuf(:,:,:,5),uur(:,4)) !dp/dt
+      IF (bigiter==1) myu(:,neng) = uur(:,4) !dp^0/dt
+    END IF
+   END DO
+   IF (rhotype==1) THEN
+     uur(:,6) = myu(:,nden)*(uur(:,5)/myu(:,nprs))**(1.0_pr/gammR)  !rho=rho^0 * (P/P^0) ** (1/gamma)
+   ELSE
+     uur(:,6) = myu(:,nden)* (1.0_pr + (uur(:,5)/myu(:,nprs)-1.0_pr)/gammR)  !rho=rho^0 * (1+(P/P^0-1)/gamma)
+   END IF
+   uur(:,6) = uur(:,6)-myu(:,nden) !rho1
+ 
+   IF (u2type == 1) THEN
+     uur(:,1:3) = 0.0_pr !drho'/dt=0
+   ELSE !NEED TO FIND drho'/dt term
+     uuf(:,:,:,1) = 0.0_pr
+     DO myindi=1,3
+        uur(:,3)=myu(:,nden)*myu(:,nvel(myindi)) !rho*u_i
+        CALL parrtoft(uur(:,3),uuf(:,:,:,3)) 
+        CALL parf_dudx(uuf(:,:,:,3),myindi)  !drho*u_i/dx_i
+        uuf(:,:,:,1) = uuf(:,:,:,1) + uuf(:,:,:,3)
+     END DO
+     CALL parftort(uuf(:,:,:,1),uur(:,3)) !drho*u_i/dx_i
+     DO i=1,mynlocal
+        uur(i,1) = SUM(myu(i,nspc(1):nspc(Nspec-1))*cp_in(1:Nspec-1))+(1.0_pr-SUM(myu(i,nspc(1):nspc(Nspec-1))))*cp_in(Nspec) !cp
+        uur(i,2) = SUM(myu(i,nspc(1):nspc(Nspec-1))/MW_in(1:Nspec-1))+(1.0_pr-SUM(myu(i,nspc(1):nspc(Nspec-1))))/MW_in(Nspec) !R
+     END DO
+     uur(:,1) = uur(:,1)/(uur(:,1)-uur(:,2)) !gamma=cp/(cp-R)
+     uur(:,3) = myu(:,nden)/uur(:,1)/myu(:,nprs)*(uur(:,4) - uur(:,5)/myu(:,nprs)*myu(:,neng) - (uur(:,5)-myu(:,nprs))/myu(:,nden)*uur(:,3))
+                  !drho'/dt = 1/c0^2*[dp/dt - p/p^0*dp^0/dt - (p-p^0)/rho^0*drho^0*u^01_i/dx_i]
+     CALL parrtoft(uur(:,3),uuf(:,:,:,3)) 
+     DO myindi=1,3
+        uuf(:,:,:,1) = uuf(:,:,:,3)
+        CALL parf_invdudx(uuf(:,:,:,1),myindi)
+        CALL parftort(uuf(:,:,:,1),uur(:,myindi)) 
+        uur(:,myindi) = uur(:,myindi)/myu(:,nden)  !1/rho^0* F^-1[i/k_j*F(drho'/dt)] 
+     END DO
+   END IF
+   const=SUM(1.0_pr/myu(:,nden))
+   CALL parallel_global_sum(REAL=const)
+   DO i=1,3
+     IF (myverblev.GT.0) WRITE(*,'("Proc:", I7," drhodt vs. conv: dir=",I1," ",E12.5," ",E12.5)') par_rank, i, MAXVAL(ABS(uur(:,i))),MAXVAL(ABS( uur(:,6)*myu(:,nvel(i))/myu(:,nden)))
+     uur(:,i) = uur(:,i) - uur(:,6)*myu(:,nvel(i))/myu(:,nden)
+     avgspot=SUM(uur(:,i))
+     CALL parallel_global_sum(REAL=avgspot)
+     uur(:,i) = uur(:,i) + (u2avg - avgspot)/const/myu(:,nden)
+   END DO 
+   IF (myverblev.GT.0) PRINT *, par_rank, 'MAXABS u2 VELOCITY: ', MAXVAL(ABS(uur(:,1:3)))
+   uur(:,6) = uur(:,6)+myu(:,nden) !rho
+
+   !myu(:,nden) = rho^0
+   !myu(:,nvel(1):nvel(3)) = u^01 (was u^0)
+   !myu(:,neng) = dp^0/dt 
+   !myu(:,nspc(1):nspc(Nspec-1)) = Y_l
+   !myu(:,nprs) = p^0
+   !uur(:,1:3) = u^2
+   !uur(:,4) = dp/dt
+   !uur(:,5) = p
+   !uur(:,6) = rho
+
+      myu(:,nprs) = uur(:,5)
+      myu(:,neng) = uur(:,6)
+ 
+   !XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+   IF (checkdivg) THEN
+      DO i=1,3
+         CALL parrtoft(myu(:,nvel(i)),uuf(:,:,:,3+i))
+      END DO
+      CALL parf_checkdivgfull(uuf(:,:,:,4:6))
+      PRINT *, par_rank, 'MAXABS VELOCITY: ', MAXVAL(ABS(myu(:,nvel(1):nvel(3))))
+  
+      uuf(:,:,:,5)=0.0_pr
+      CALL parrtoft(uur(:,5),uuf(:,:,:,6))
+      DO myindi=1,3
+         uuf(:,:,:,4)=uuf(:,:,:,6) !P
+         CALL parf_dudx(uuf(:,:,:,4),myindi)  !dP/dx_i
+         CALL parftort(uuf(:,:,:,4),uur(:,4))
+         uur(:,4)=uur(:,4)/myu(:,nden)  ! 1/rho*dP/dx_i
+         CALL parrtoft(uur(:,4),uuf(:,:,:,4))
+         CALL parf_dudx(uuf(:,:,:,4),myindi)  !d/dx_i[1/rho*dP/dx_i]
+         uuf(:,:,:,5)=uuf(:,:,:,5) + uuf(:,:,:,4)  
+      END DO
+      CALL parftort(uuf(:,:,:,5),uur(:,5))
+      maxspot=MAXVAL(uur(:,5))
+      minspot=MINVAL(uur(:,5))
+      avgspot=SUM(uur(:,5))
+      CALL parallel_global_sum(REALMAXVAL=maxspot)
+      CALL parallel_global_sum(REALMINVAL=minspot)
+      CALL parallel_global_sum(REAL=avgspot)
+      IF (par_rank == 0) THEN
+         PRINT *, par_rank, 'EQC1', ' CHECKING WITH EQUATION:  MAXMINAVG(d/dx_i[1/rho * dp/dx_i]) = '
+         PRINT *, par_rank, 'EQC1', maxspot
+         PRINT *, par_rank, 'EQC1', minspot
+         PRINT *, par_rank, 'EQC1', avgspot/REAL(ntot,pr)
+      END IF
+      IF (mydebug) mycheckersf(:,:,:,2)=uuf(:,:,:,5)
+ 
+      uuf(:,:,:,4)=uuf(:,:,:,6) !P
+      CALL parf_laplacian(uuf(:,:,:,4))
+      CALL parftort(uuf(:,:,:,4),uur(:,4))
+      maxspot=MAXVAL(uur(:,4))
+      minspot=MINVAL(uur(:,4))
+      avgspot=SUM(uur(:,4))
+      CALL parallel_global_sum(REALMAXVAL=maxspot)
+      CALL parallel_global_sum(REALMINVAL=minspot)
+      CALL parallel_global_sum(REAL=avgspot)
+      IF (par_rank == 0) THEN
+         PRINT *, par_rank, 'EQC2', ' LAPLACIAN OF PRESSURE:   MAXMINAVG(d^2 p/dx_i dx_i) = '
+         PRINT *, par_rank, 'EQC2', maxspot
+         PRINT *, par_rank, 'EQC2', minspot
+         PRINT *, par_rank, 'EQC2', avgspot/REAL(ntot,pr)
+      END IF
+
+      IF (mydebug) THEN
+         mycheckersf(:,:,:,3)=uuf(:,:,:,4)
+         !mycheckersf(:,:,:,3)=d^2 p/dx_i dx_i
+         !mycheckersf(:,:,:,2)=d/dx_i[1/rho * dp/dx_i]
+         !mycheckersf(:,:,:,6)=d/dx_i [rho * dg/dx_i]
+         !mycheckersf(:,:,:,1)=d^2 g/dx_i dx_i
+         !mycheckersf(:,:,:,4)=g
+         !uuf(:,:,:,6)        =p
+
+         DO myindi=1,3
+            uuf(:,:,:,4)=mycheckersf(:,:,:,4) !g
+            uuf(:,:,:,5)=uuf(:,:,:,6) !p
+            CALL parf_dudx(uuf(:,:,:,4),myindi)  !dg/dx_i
+            CALL parf_dudx(uuf(:,:,:,5),myindi)  !dp/dx_i
+            CALL parftort(uuf(:,:,:,4),uur(:,4))
+            CALL parftort(uuf(:,:,:,5),uur(:,5))
+            uur(:,5)=ABS(uur(:,5)/myu(:,nden)-uur(:,4)-tempp(myindi))
+            maxspot=MAXVAL(uur(:,5))
+            minspot=MINVAL(uur(:,5))
+            avgspot=SUM(uur(:,5)**2)
+            CALL parallel_global_sum(REALMAXVAL=maxspot)
+            CALL parallel_global_sum(REALMINVAL=minspot)
+            CALL parallel_global_sum(REAL=avgspot)
+            IF (par_rank == 0) THEN
+               PRINT *, par_rank, 'EQC3', ' MMR (1/rho*dp/dx_i)-(dg/dx_i+M_i) for i=',myindi
+               PRINT *, par_rank, 'EQC3', maxspot
+               PRINT *, par_rank, 'EQC3', minspot
+               PRINT *, par_rank, 'EQC3', SQRT(avgspot)/REAL(ntot,pr)
+            END IF
+         END DO
+     
+         mycheckersf(:,:,:,5)=mycheckersf(:,:,:,1)-mycheckersf(:,:,:,3)
+         CALL parftort(mycheckersf(:,:,:,5),uur(:,5))
+         uur(:,5)=ABS(uur(:,5))
+         maxspot=MAXVAL(uur(:,5))
+         minspot=MINVAL(uur(:,5))
+         avgspot=SUM(uur(:,5)**2)
+         CALL parallel_global_sum(REALMAXVAL=maxspot)
+         CALL parallel_global_sum(REALMINVAL=minspot)
+         CALL parallel_global_sum(REAL=avgspot)
+         IF (par_rank == 0) THEN
+            PRINT *, par_rank, 'EQC4', ' MMR (d^2 g/dx_i dx_i) - (d^2 p/dx_i dx_i)= '
+            PRINT *, par_rank, 'EQC4', maxspot
+            PRINT *, par_rank, 'EQC4', minspot
+            PRINT *, par_rank, 'EQC4', SQRT(avgspot)/REAL(ntot,pr)
+         END IF
+
+         CALL parftort(mycheckersf(:,:,:,1),uur(:,4))
+         CALL parftort(mycheckersf(:,:,:,3),uur(:,5))
+         uur(:,5)=ABS(myu(:,nden)*uur(:,4)-uur(:,5))
+         maxspot=MAXVAL(uur(:,5))
+         minspot=MINVAL(uur(:,5))
+         avgspot=SUM(uur(:,5)**2)
+         CALL parallel_global_sum(REALMAXVAL=maxspot)
+         CALL parallel_global_sum(REALMINVAL=minspot)
+         CALL parallel_global_sum(REAL=avgspot)
+         IF (par_rank == 0) THEN
+            PRINT *, par_rank, 'EQC5', ' MMR (rho*d^2 g/dx_i dx_i) - (d^2 p/dx_i dx_i)= '
+            PRINT *, par_rank, 'EQC5', maxspot
+            PRINT *, par_rank, 'EQC5', minspot
+            PRINT *, par_rank, 'EQC5', SQRT(avgspot)/REAL(ntot,pr)
+         END IF
+ 
+         mycheckersf(:,:,:,5)=mycheckersf(:,:,:,2)-mycheckersf(:,:,:,1)
+         CALL parftort(mycheckersf(:,:,:,5),uur(:,5))
+         uur(:,5)=ABS(uur(:,5))
+         maxspot=MAXVAL(uur(:,5))
+         minspot=MINVAL(uur(:,5))
+         avgspot=SUM(uur(:,5)**2)
+         CALL parallel_global_sum(REALMAXVAL=maxspot)
+         CALL parallel_global_sum(REALMINVAL=minspot)
+         CALL parallel_global_sum(REAL=avgspot)
+         IF (par_rank == 0) THEN
+            PRINT *, par_rank, 'EQC6', ' MMR (d^2 g/dx_i dx_i) - (d/dx_i[1/rho * dp/dx_i])= '
+            PRINT *, par_rank, 'EQC6', maxspot
+            PRINT *, par_rank, 'EQC6', minspot
+            PRINT *, par_rank, 'EQC6', SQRT(avgspot)/REAL(ntot,pr)
+         END IF
+
+         uur(:,5)=0.0_pr
+         DO myindi=1,3
+            CALL parrtoft(myu(:,nden),uuf(:,:,:,4))
+            CALL parf_dudx(uuf(:,:,:,4),myindi)  !drho/dx_i
+            CALL parftort(uuf(:,:,:,4),uur(:,4))
+            uur(:,5) = uur(:,5) + uur(:,4)*tempp(myindi)  ! M_i * drho/dx_i
+         END DO
+         CALL parrtoft(uur(:,5),uuf(:,:,:,5))     
+         mycheckersf(:,:,:,5) = mycheckersf(:,:,:,3) - mycheckersf(:,:,:,6) - uuf(:,:,:,5)
+         CALL parftort(mycheckersf(:,:,:,5),uur(:,5))
+         uur(:,5)=ABS(uur(:,5))
+         maxspot=MAXVAL(uur(:,5))
+         minspot=MINVAL(uur(:,5))
+         avgspot=SUM(uur(:,5)**2)
+         CALL parallel_global_sum(REALMAXVAL=maxspot)
+         CALL parallel_global_sum(REALMINVAL=minspot)
+         CALL parallel_global_sum(REAL=avgspot)
+         IF (par_rank == 0) THEN
+            PRINT *, par_rank, 'EQC7', ' MMR (d^2 p/dx_i dx_i)-(d/dx_i[rho*dg/dx_i]+M_i*drho/dx_i)= '
+            PRINT *, par_rank, 'EQC7', maxspot
+            PRINT *, par_rank, 'EQC7', minspot
+            PRINT *, par_rank, 'EQC7', SQRT(avgspot)/REAL(ntot,pr)
+         END IF
+
+         uur(:,5)=0.0_pr
+         DO myindi=1,3
+            CALL parrtoft(myu(:,nden),uuf(:,:,:,4))
+            CALL parf_dudx(uuf(:,:,:,4),myindi)  !drho/dx_i
+            mycheckersf(:,:,:,5)=uuf(:,:,:,4)
+            uuf(:,:,:,4)=mycheckersf(:,:,:,4) !g
+            CALL parf_dudx(uuf(:,:,:,4),myindi)  !dg/dx_i
+            CALL parftort(uuf(:,:,:,4),uur(:,4))
+            maxspot=MAXVAL(uur(:,4))
+            minspot=MINVAL(uur(:,4))
+            avgspot=SUM(uur(:,4)**2)
+            CALL parallel_global_sum(REALMAXVAL=maxspot)
+            CALL parallel_global_sum(REALMINVAL=minspot)
+            CALL parallel_global_sum(REAL=avgspot)
+            IF (par_rank == 0) THEN
+               PRINT *, par_rank, 'EQC8', ' MAXDIFF,MINDIFF,RMSDIFF (dg/dx_i) for i=',myindi
+               PRINT *, par_rank, 'EQC8', maxspot
+               PRINT *, par_rank, 'EQC8', minspot
+               PRINT *, par_rank, 'EQC8', SQRT(avgspot)/REAL(ntot,pr)
+            END IF
+            CALL parftort(mycheckersf(:,:,:,5),uur(:,6))
+            uur(:,5)=uur(:,5) + uur(:,6)*(uur(:,4)+tempp(myindi))  ! M_i * drho/dx_i
+         END DO
+     
+         uur(:,5) = ABS(uur(:,5))
+         maxspot=MAXVAL(uur(:,5))
+         minspot=MINVAL(uur(:,5))
+         avgspot=SUM(uur(:,5)**2)
+         CALL parallel_global_sum(REALMAXVAL=maxspot)
+         CALL parallel_global_sum(REALMINVAL=minspot)
+         CALL parallel_global_sum(REAL=avgspot)
+         IF (par_rank == 0) THEN
+            PRINT *, par_rank, 'EQC9', ' MAXDIFF,MINDIFF,RMSDIFF (drho/dx_i dg/dx_i)+(drho/dx_i M_i)= '
+            PRINT *, par_rank, 'EQC9', maxspot
+            PRINT *, par_rank, 'EQC9', minspot
+            PRINT *, par_rank, 'EQC9', SQRT(avgspot)/REAL(ntot,pr)
+         END IF
+         CALL parrtoft(uur(:,5),mycheckersf(:,:,:,5))
+
+         uur(:,5)=0.0_pr
+         DO myindi=1,3
+            CALL parrtoft(myu(:,nden),uuf(:,:,:,4))
+            CALL parf_dudx(uuf(:,:,:,4),myindi)  !drho/dx_i
+            CALL parftort(uuf(:,:,:,4),uur(:,4))
+            maxspot=MAXVAL(uur(:,4))
+            minspot=MINVAL(uur(:,4))
+            avgspot=SUM(uur(:,4)**2)
+            CALL parallel_global_sum(REALMAXVAL=maxspot)
+            CALL parallel_global_sum(REALMINVAL=minspot)
+            CALL parallel_global_sum(REAL=avgspot)
+            IF (par_rank == 0) THEN
+               PRINT *, par_rank, 'EQC10', ' MAXDIFF,MINDIFF,RMSDIFF (drho/dx_i) for i=',myindi
+               PRINT *, par_rank, 'EQC10', maxspot
+               PRINT *, par_rank, 'EQC10', minspot
+               PRINT *, par_rank, 'EQC10', SQRT(avgspot)/REAL(ntot,pr)
+            END IF
+ 
+            uur(:,6)=uur(:,4)
+            uuf(:,:,:,4)=uuf(:,:,:,6) !p
+            CALL parf_dudx(uuf(:,:,:,4),myindi)  !dp/dx_i
+            CALL parftort(uuf(:,:,:,4),uur(:,4))
+            maxspot=MAXVAL(uur(:,4))
+            minspot=MINVAL(uur(:,4))
+            avgspot=SUM(uur(:,4)**2)
+            CALL parallel_global_sum(REALMAXVAL=maxspot)
+            CALL parallel_global_sum(REALMINVAL=minspot)
+            CALL parallel_global_sum(REAL=avgspot)
+            IF (par_rank == 0) THEN
+               PRINT *, par_rank, 'EQC11', ' MAXDIFF,MINDIFF,RMSDIFF (dp/dx_i) for i=',myindi
+               PRINT *, par_rank, 'EQC11', maxspot
+               PRINT *, par_rank, 'EQC11', minspot
+               PRINT *, par_rank, 'EQC11', SQRT(avgspot)/REAL(ntot,pr)
+            END IF
+            uur(:,5) = uur(:,5) + uur(:,6)*uur(:,4)/myu(:,nden)
+         END DO
+
+         uur(:,5) = ABS(uur(:,5))
+         maxspot=MAXVAL(uur(:,5))
+         minspot=MINVAL(uur(:,5))
+         avgspot=SUM(uur(:,5)**2)
+         CALL parallel_global_sum(REALMAXVAL=maxspot)
+         CALL parallel_global_sum(REALMINVAL=minspot)
+         CALL parallel_global_sum(REAL=avgspot)
+         IF (par_rank == 0) THEN
+            PRINT *, par_rank, 'EQC12', ' MAXDIFF,MINDIFF,RMSDIFF (1/rho*drho/dx_i dp/dx_i)= '
+            PRINT *, par_rank, 'EQC12', maxspot
+            PRINT *, par_rank, 'EQC12', minspot
+            PRINT *, par_rank, 'EQC12', SQRT(avgspot)/REAL(ntot,pr)
+         END IF
+         CALL parrtoft(uur(:,5),uuf(:,:,:,6))
+
+         CALL parftort(mycheckersf(:,:,:,1),uur(:,4))
+         CALL parftort(mycheckersf(:,:,:,3),uur(:,6))
+         uur(:,5) = ABS(uur(:,5)+myu(:,nden)*uur(:,4)-uur(:,6))
+         maxspot=MAXVAL(uur(:,5))
+         minspot=MINVAL(uur(:,5))
+         avgspot=SUM(uur(:,5)**2)
+         CALL parallel_global_sum(REALMAXVAL=maxspot)
+         CALL parallel_global_sum(REALMINVAL=minspot)
+         CALL parallel_global_sum(REAL=avgspot)
+         IF (par_rank == 0) THEN
+            PRINT *, par_rank, 'EQC13', ' MMR (rho*d^2g-d^2p+1/rho*drho/dx_i*dp/dx_i)= '
+            PRINT *, par_rank, 'EQC13', maxspot
+            PRINT *, par_rank, 'EQC13', minspot
+            PRINT *, par_rank, 'EQC13', SQRT(avgspot)/REAL(ntot,pr)
+         END IF
+
+         CALL parftort(mycheckersf(:,:,:,5),uur(:,5))
+         uur(:,5) = ABS(uur(:,5)+myu(:,nden)*uur(:,4)-uur(:,6))
+         maxspot=MAXVAL(uur(:,5))
+         minspot=MINVAL(uur(:,5))
+         avgspot=SUM(uur(:,5)**2)
+         CALL parallel_global_sum(REALMAXVAL=maxspot)
+         CALL parallel_global_sum(REALMINVAL=minspot)
+         CALL parallel_global_sum(REAL=avgspot)
+         IF (par_rank == 0) THEN
+            PRINT *, par_rank, 'EQC14', ' MMR (rho*d^2g-d^2p+dg/dx_i*drho/dx_i+M_i*drho/dx_i)= '
+            PRINT *, par_rank, 'EQC14', maxspot
+            PRINT *, par_rank, 'EQC14', minspot
+            PRINT *, par_rank, 'EQC14', SQRT(avgspot)/REAL(ntot,pr)
+         END IF
+
+         uuf(:,:,:,6) = uuf(:,:,:,6) - mycheckersf(:,:,:,5)
+         CALL parftort(mycheckersf(:,:,:,5),uur(:,5))
+         uur(:,5) = ABS(uur(:,5))
+         maxspot=MAXVAL(uur(:,5))
+         minspot=MINVAL(uur(:,5))
+         avgspot=SUM(uur(:,5)**2)
+         CALL parallel_global_sum(REALMAXVAL=maxspot)
+         CALL parallel_global_sum(REALMINVAL=minspot)
+         CALL parallel_global_sum(REAL=avgspot)
+         IF (par_rank == 0) THEN
+            PRINT *, par_rank, 'EQC15', ' MMR (dg*drho+M*drho-1/rho*drho*dp)= '
+            PRINT *, par_rank, 'EQC15', maxspot
+            PRINT *, par_rank, 'EQC15', minspot
+            PRINT *, par_rank, 'EQC15', SQRT(avgspot)/REAL(ntot,pr)
+         END IF
+
+         CALL parftort(mycheckersf(:,:,:,1),uur(:,6))
+         uur(:,6) = uur(:,6)*myu(:,nden) !rho*d^2g/dx_idx_i
+         DO myindi=1,3
+            CALL parrtoft(myu(:,nden),uuf(:,:,:,4))
+            CALL parf_dudx(uuf(:,:,:,4),myindi)  !drho/dx_i
+            CALL parftort(uuf(:,:,:,4),uur(:,4))
+            uuf(:,:,:,4)=mycheckersf(:,:,:,4) !g
+            CALL parf_dudx(uuf(:,:,:,4),myindi)  !dg/dx_i
+            CALL parftort(uuf(:,:,:,4),uur(:,5))
+            uur(:,6)=uur(:,6) + uur(:,4)*uur(:,5)  ! dg/dx_i*drho/dx_i + rho*d^2g/dx_idx_i
+            uur(:,4)=uur(:,5)*myu(:,nden) !rho*dg/dx_i
+            CALL parrtoft(uur(:,4),uuf(:,:,:,4))
+            CALL parf_dudx(uuf(:,:,:,4),myindi)  !d/dx_i [rho * dg/dx_i]
+            CALL parftort(uuf(:,:,:,4),uur(:,4))
+            uur(:,6)=uur(:,6) - uur(:,4)  ! dg/dx_i*drho/dx_i + rho*d^2g/dx_idx_i - d/dx_i [rho * dg/dx_i]
+         END DO
+         uur(:,5) = ABS(uur(:,6))
+         maxspot=MAXVAL(uur(:,5))
+         minspot=MINVAL(uur(:,5))
+         avgspot=SUM(uur(:,5)**2)
+         CALL parallel_global_sum(REALMAXVAL=maxspot)
+         CALL parallel_global_sum(REALMINVAL=minspot)
+         CALL parallel_global_sum(REAL=avgspot)
+         IF (par_rank == 0) THEN
+            PRINT *, par_rank, 'EQC16', ' MMR (dg*drho+rho*d^2g-d/dx_i[rho*dg/dx_i])= '
+            PRINT *, par_rank, 'EQC16', maxspot
+            PRINT *, par_rank, 'EQC16', minspot
+            PRINT *, par_rank, 'EQC16', SQRT(avgspot)/REAL(ntot,pr)
+         END IF
+      END IF
+   END IF
+   !XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+
+   uur(:,1:3) = myu(:,nvel(1):nvel(3)) + uur(:,1:3) !u_i
+   uur(:,4) = myu(:,nspc(1)) !Y_1
+   uur(:,5)   = myu(:,nprs) !p
+   uur(:,6)   = myu(:,neng) !rho 
+  END IF  !iter=1
+  IF ( (iter.GT.0) .OR. (j_lev.LE.myj_IC) ) THEN
+   IF ( (iter==1) .AND. (mynlocal==nlocal) ) THEN
+      IF (myverblev>0) PRINT *, par_rank, 'ALL FILLED DIRECTLY for iter=', iter
+      u(:,nden) = uur(:,6) 
+      u(:,nvel(1):nvel(3)) = uur(:,1:3)
+      u(:,nspc(1)) = uur(:,4)
+      u(:,nprs) = uur(:,5)
+   ELSE
+      IF (ALLOCATED(myadaptID)) DEALLOCATE(myadaptID)
+      ALLOCATE(myadaptID(nlocal))
+      IF (ALLOCATED(myneedind)) DEALLOCATE(myneedind)
+      ALLOCATE(myneedind(nlocal))
+      IF (ALLOCATED(mymask)) DEALLOCATE(mymask)
+      ALLOCATE(mymask(mynlocal))
+      IF (ALLOCATED(myind)) DEALLOCATE(myind)
+      ALLOCATE(myind(mynlocal))
+      CALL getIDs(nlocal,x,myadaptID,Nxyz_init(1),Nxyz_init(2),Nxyz_init(3))
+      
+      indi=0
+      DO i=1,mynlocal
+         myind(i)=i
+      END DO
+      DO i=1,nlocal
+         mymask(:) = (myadaptID(i)==myID(:))
+         IF (COUNT(mymask)==1) THEN
+            keyind=MAXVAL(myind,mymask)
+            u(i,nden) = uur(keyind,6)
+            u(i,nprs) = uur(keyind,5)
+            u(i,nspc(1)) = uur(keyind,4)
+            DO ii=1,3
+               u(i,nvel(ii)) = uur(keyind,ii)
+            END DO
+         ELSEIF (COUNT(mymask)==0) THEN
+            indi=indi+1
+            myneedind(indi) = i
+         ELSE
+            PRINT *, par_rank, 'ERROR WITH IDs!!!  NOW STOPPING...'
+            STOP
+         END IF
+      END DO
+      IF (myverblev>0) PRINT *, par_rank, 'STILL NEED: ', indi
+      allindi=indi
+      CALL parallel_global_sum(INTEGER=allindi)
+      IF (allindi>0) THEN
+         IF (myverblev>0) PRINT *, par_rank, indi, 'NEED HELP FILLING for iter=', iter
+         IF (ALLOCATED(myneedID)) DEALLOCATE(myneedID)
+         ALLOCATE(myneedID(indi))
+         IF (ALLOCATED(ufill)) DEALLOCATE(ufill)
+         ALLOCATE(ufill(indi,6))
+         DO i=1,indi
+            myneedID(i) = myadaptID(myneedind(i))
+         END DO
+         CALL myshare(ufill(:,1:6),indi,myneedID, 6, uur(:,1:6),mynlocal,myID)
+         DO i=1,indi
+            u(myneedind(i),nden) = ufill(i,6)
+            u(myneedind(i),nprs) = ufill(i,5)
+            u(myneedind(i),nspc(1)) = ufill(i,4)
+            DO ii=1,3
+               u(myneedind(i),nvel(ii)) = ufill(i,ii)
+            END DO
+         END DO
+      ELSE
+         IF (myverblev>0) PRINT *, par_rank, 'NO HELP FILLING for iter=', iter 
+      END IF
+   END IF
+   DO i=1,dim
+      u(:,nvel(i))=u(:,nvel(i))*u(:,nden)
+   END DO
+   DO i=1,Nspec-1
+      u(:,nspc(i))=u(:,nspc(i))*u(:,nden)
+   END DO
+   DO i=1,nlocal
+      u(i,neng) = u(i,nprs)*( (SUM(u(i,nspc(1):nspc(Nspec-1))*cp_in(1:Nspec-1))+(1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1))))*cp_in(Nspec)) / &
+                              (SUM(u(i,nspc(1):nspc(Nspec-1))/MW_in(1:Nspec-1))+(1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1))))/MW_in(Nspec))-1.0_pr ) + &
+                  0.5_pr*SUM(u(i,nvel(1):nvel(dim))**2)/u(i,nden)
+   END DO
+  ELSE
+   IF (myverblev>0) PRINT *, par_rank, 'NONE FILLED (ONLY INTERPOLATED) for iter=', iter
+  END IF
+
+  IF (bigi.lt.myiter .AND. iter.eq.1) mystart=.TRUE.
+  IF (mystart) CALL user_stats(u,j_mn,1)
+ END DO !bigi=1,myiter
+
+  IF (iter == -1 .AND. ALLOCATED(uur)) DEALLOCATE(uur)
+  IF (iter == -1 .AND. ALLOCATED(myID)) DEALLOCATE(myID)
+
+  IF (myverblev>0 .AND. par_rank==0) PRINT *, par_rank, 'iter= ', iter
+  IF (myverblev>0) PRINT *, par_rank, 'nlocal= ', nlocal
+ END IF
+  MAXeta=0.0_pr
+  MINeta=1.0e12_pr
+  END SUBROUTINE user_initial_conditions
+
+  SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth)
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
+    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu
+    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u
+  END SUBROUTINE user_algebraic_BC
+
+  SUBROUTINE user_algebraic_BC_diag (Lu_diag, nlocal, ne_local, jlev, meth)
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
+    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu_diag
+  END SUBROUTINE user_algebraic_BC_diag
+
+  SUBROUTINE user_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: ne_local, nlocal, jlev
+    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: rhs
+  END SUBROUTINE user_algebraic_BC_rhs
+
+  FUNCTION user_chi (nlocal, t_local)
+    IMPLICIT NONE
+    INTEGER,          INTENT (IN) :: nlocal
+    REAL (pr),        INTENT (IN) :: t_local
+    REAL (pr), DIMENSION (nlocal) :: user_chi
+    user_chi(:) = 0.0_pr
+  END FUNCTION user_chi
+
+  FUNCTION user_rhs (u_integrated,scalar)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated  
+    REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
+    REAL (pr), DIMENSION (ng*ne) :: user_rhs
+    INTEGER, PARAMETER :: meth=1
+
+    INTEGER :: i, j, l, ie, shift
+    REAL (pr), DIMENSION (MAX(ne,dim+Nspec),ng,dim) :: du, d2u
+    REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
+    REAL (pr), DIMENSION (ng,dim+Nspec) :: v ! velocity components + temperature + Y
+    REAL (pr), DIMENSION (ng) :: p
+    REAL (pr), DIMENSION (ng,3) :: props
+
+    user_rhs = 0.0_pr
+    DO l = 1,Nspec-1
+       v(:,dim+1+l) = u_integrated(:,nspc(l))/u_integrated(:,nden)
+    END DO
+    p(:) = (1.0_pr-SUM(v(:,dim+2:dim+Nspec),DIM=2))  !Y_Nspec
+    props(:,1) = p(:)*cp_in(Nspec) !cp_Nspec
+    props(:,2) = p(:)/MW_in(Nspec) !R_Nspec
+    DO l=1,Nspec-1
+       props(:,1) = props(:,1) + v(:,dim+1+l)*cp_in(l) !cp
+       props(:,2) = props(:,2) + v(:,dim+1+l)/MW_in(l) !R
+    END DO
+    p(:) = (u_integrated(:,neng)-0.5_pr*SUM(u_integrated(:,nvel(1):nvel(dim))**2,DIM=2)/u_integrated(:,nden))/(props(:,1)/props(:,2)-1.0_pr)  !pressure
+    v(:,dim+1) = p(:)/props(:,2)/u_integrated(:,nden)  !Temperature
+    DO i = 1, dim
+       v(:,i) = u_integrated(:,nvel(i)) / u_integrated(:,nden) ! u_i
+    END DO
+    !
+    !--Form right hand side of Euler Equations
+    !
+    F(:,:,:) = 0.0_pr
+    DO j = 1, dim
+       F(:,nden,j) = F(:,nden,j) + u_integrated(:,nvel(j)) ! rho*u_j
+       DO i = 1, dim
+          F(:,nvel(i),j) = F(:,nvel(i),j) + u_integrated(:,nvel(i))*v(:,j) ! rho*u_i*u_j
+       END DO
+       F(:,nvel(j),j) = F(:,nvel(j),j) + p(:) ! rho*u_i^2+p
+       F(:,neng,j) = F(:,neng,j) + ( u_integrated(:,neng) + p(:) )*v(:,j) ! (rho*e+p)*u_j
+       DO l=1,Nspec-1
+          F(:,nspc(l),j) = F(:,nspc(l),j) + v(:,dim+1+l)*u_integrated(:,nvel(j)) ! rho*Y*u_j
+       END DO  
+    END DO
+    !
+    !-- Form right hand side of Navier-Stokes Equations
+    !
+    IF(NS) THEN 
+       CALL c_diff_fast(v, du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
+       p(:)=(1.0_pr-SUM(v(:,dim+2:dim+Nspec),DIM=2))
+       props(:,1)=p(:)*mu_in(Nspec)  !mu_Nspec
+       props(:,2)=p(:)*kk_in(Nspec)  !kk_Nspec
+       props(:,3)=p(:)*bD_in(Nspec)  !bD_Nspec
+       DO l=1,Nspec-1
+          props(:,1)=props(:,1)+v(:,dim+1+l)*mu_in(l)  !mu
+          props(:,2)=props(:,2)+v(:,dim+1+l)*kk_in(l)  !kk
+          props(:,3)=props(:,3)+v(:,dim+1+l)*bD_in(l)  !bD
+       END DO
+       p(:) = du(1,:,1) !reuse of a variable
+       DO i = 2, dim
+          p(:) = p(:) + du(i,:,i) !du_i/dx_i
+       END DO
+       DO j = 1, dim
+          DO i = 1, dim
+             F(:,nvel(i),j) = F(:,nvel(i),j) - props(:,1)*( du(i,:,j)+du(j,:,i) )  !rho*u_i*u_j - 2*mu*S_ij/Re  
+          END DO
+          F(:,nvel(j),j) = F(:,nvel(j),j) + 2.0_pr/3.0_pr*props(:,1)*p(:)  !rho*u_i*u_j - tau_ij/Re  [ tau_ij = 2*mu*( S_ij - 2/3*S_kk*delta_ij ) ] 
+          DO i = 1, dim
+             F(:,neng,j) =  F(:,neng,j) - props(:,1)*( du(i,:,j)+du(j,:,i) )*v(:,i)  !(e+p)*u_j - u_i*2*mu*S_ij/Re 
+          END DO
+          F(:,neng,j) =  F(:,neng,j) + 2.0_pr/3.0_pr*props(:,1)*p(:)*v(:,j) - props(:,2)*du(dim+1,:,j)  
+                                                                                  !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
+          DO l=1,Nspec-1
+             F(:,neng,j) =  F(:,neng,j) - u_integrated(:,nden)*cp_in(l)*v(:,dim+1)*props(:,3)*du(dim+1+l,:,j)
+          END DO
+          F(:,neng,j) =  F(:,neng,j) +  u_integrated(:,nden)*cp_in(Nspec)*v(:,dim+1)*props(:,3)*SUM(du(dim+2:dim+Nspec,:,j),DIM=1)
+          DO l=1,Nspec-1
+             F(:,nspc(l),j) =  F(:,nspc(l),j) - u_integrated(:,nden)*props(:,3)*du(dim+1+l,:,j)
+          END DO
+       END DO
+    END IF
+    IF (GRAV) THEN    
+      shift = (neng-1)*ng   
+      DO j=1,dim
+         DO l=1,Nspec-1
+            user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng)-v(:,dim+1+l)*u_integrated(:,nvel(j))*gr_in(l+Nspec*(j-1))
+         END DO
+         user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - (1.0_pr-SUM(v(:,dim+2:dim+Nspec),DIM=2))*u_integrated(:,nvel(j))*gr_in(Nspec*j)
+      END DO
+    END IF
+    DO j = 1, dim
+       CALL c_diff_fast(F(:,1:dim+1+Nspec,j), du(1:dim+1+Nspec,:,:), d2u(1:dim+1+Nspec,:,:), j_lev, ng, meth, 10, dim+1+Nspec, 1, dim+1+Nspec)  !du(i,:,k)=dF_ij/dx_k
+       DO i = 1, dim+1+Nspec
+          shift=(i-1)*ng
+          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - du(i,:,j)  ! -dF_ij/dx_j
+       END DO
+       IF (GRAV) THEN      
+          shift = (nvel(j)-1)*ng
+          DO l=1,Nspec-1
+             user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - gr_in(l+Nspec*(j-1))*u_integrated(:,nspc(l))
+          END DO
+          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - gr_in(Nspec*j)*(u_integrated(:,nden)-SUM(u_integrated(:,nspc(1):nspc(Nspec-1)),DIM=2))
+       END IF
+    END DO
+  END FUNCTION user_rhs
+
+  FUNCTION user_Drhs (u_p, u_prev, meth)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: meth
+    REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
+    REAL (pr), DIMENSION (ng*ne) :: user_Drhs
+
+    INTEGER :: i, j, l, ie, shift
+    REAL (pr), DIMENSION (MAX(ne,dim+Nspec),ng,dim) :: du, d2u
+    REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
+    REAL (pr), DIMENSION (ng,dim+Nspec) :: v, v_prev ! velocity components + temperature
+    REAL (pr), DIMENSION (ng) :: p, p_prev
+    REAL (pr), DIMENSION (ng,3) :: props, props_prev
+
+    user_Drhs = 0.0_pr
+    DO l=1,Nspec-1
+       v_prev(:,dim+1+l) = u_prev(:,nspc(l))/u_prev(:,nden)
+       v(:,dim+1+l) = u_p(:,nspc(l))/u_prev(:,nden) - u_prev(:,nspc(l))*u_p(:,nden)/u_prev(:,nden)**2
+    END DO
+    p_prev(:) = (1.0_pr-SUM(v_prev(:,dim+2:dim+Nspec),DIM=2))  !Y0_Nspec
+    p(:)      =        -SUM(v(:,dim+2:dim+Nspec),DIM=2)  !Y'_Nspec
+    props_prev(:,1) = p_prev(:)*cp_in(Nspec) !cp0_Nspec
+    props_prev(:,2) = p_prev(:)/MW_in(Nspec) !R0_Nspec
+    props(:,1)      = p(:)*cp_in(Nspec) !cp'_Nspec
+    props(:,2)      = p(:)/MW_in(Nspec) !R'_Nspec
+    DO l=1,Nspec-1
+       props_prev(:,1) = props_prev(:,1) + v_prev(:,dim+1+l)*cp_in(l) !cp0
+       props_prev(:,2) = props_prev(:,2) + v_prev(:,dim+1+l)/MW_in(l) !R0
+       props(:,1)      = props(:,1)      + v(:,dim+1+l)*cp_in(l) !cp'
+       props(:,2)      = props(:,2)      + v(:,dim+1+l)/MW_in(l) !R'
+    END DO
+    p_prev(:) = (u_prev(:,neng)-0.5_pr*SUM(u_prev(:,nvel(1):nvel(dim))**2,DIM=2)/u_prev(:,nden))/(props_prev(:,1)/props_prev(:,2)-1.0_pr)  !pressure
+    p(:) = (u_prev(:,neng)-0.5_pr*SUM(u_prev(:,nvel(1):nvel(dim))**2,DIM=2)/u_prev(:,nden)) * (props_prev(:,1)*props(:,2)-props(:,1)*props_prev(:,2)) / (props_prev(:,1)-props_prev(:,2))**2 + &
+           (u_p(:,neng)+0.5_pr*SUM(u_prev(:,nvel(1):nvel(dim))**2,DIM=2)/u_prev(:,nden)**2*u_p(:,nden)-SUM(u_prev(:,nvel(1):nvel(dim))*u_p(:,nvel(1):nvel(dim)),DIM=2)/u_prev(:,nden)) /  &
+             (props_prev(:,1)/props_prev(:,2)-1.0_pr) 
+    v_prev(:,dim+1) = p_prev(:)/props_prev(:,2)/u_prev(:,nden)  !Temperature
+    v(:,dim+1) = (p(:)-p_prev(:)*(props(:,2)/props_prev(:,2)+u_p(:,nden)/u_prev(:,nden)))/props_prev(:,2)/u_prev(:,nden)  !Temperature
+    DO i = 1, dim
+       v_prev(:,i) = u_prev(:,nvel(i)) / u_prev(:,nden) ! u_i
+       v(:,i)      = u_p(:,nvel(i))/u_prev(:,nden) - u_prev(:,nvel(i))*u_p(:,nden)/u_prev(:,nden)**2  !u_i
+    END DO
+    !
+    !--Form right hand side of Euler Equations
+    !
+    F(:,:,:) = 0.0_pr
+    DO j = 1, dim
+       F(:,nden,j) = F(:,nden,j) + u_p(:,nvel(j)) ! rho*u_j
+       DO i = 1, dim ! (rho*u_i*u_j)'
+          F(:,nvel(i),j) = F(:,nvel(i),j) + u_prev(:,nvel(i))*v(:,j) + u_p(:,nvel(i))*v_prev(:,j)
+       END DO
+       F(:,nvel(j),j) = F(:,nvel(j),j) + p(:) ! (rho*u_i^2)'+p'
+       F(:,neng,j) = F(:,neng,j) + (u_p(:,neng) + p(:))*v_prev(:,j) + (u_prev(:,neng) + p_prev(:))*v(:,j)  ! ((e+p)*u_j)'
+       DO l=1,Nspec-1
+          F(:,nspc(l),j) = F(:,nspc(l),j) + v(:,dim+1+l)*u_prev(:,nvel(j))+v_prev(:,dim+1+l)*u_p(:,nvel(j))
+       END DO
+    END DO
+    !
+    !-- Form right hand side of Navier-Stokes Equations
+    !
+    IF(NS) THEN 
+       CALL c_diff_fast(v, du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1, dim+Nspec) ! du'_i/dx_j & dT'/dx_j
+       p_prev(:) = (1.0_pr-SUM(v_prev(:,dim+2:dim+Nspec),DIM=2))  !Y0_Nspec
+       p(:)      =        -SUM(v(:,dim+2:dim+Nspec),DIM=2)  !Y'_Nspec
+       props_prev(:,1) = p_prev(:)*mu_in(Nspec)  !mu0_Nspec
+       props_prev(:,2) = p_prev(:)*kk_in(Nspec)  !kk0_Nspec
+       props_prev(:,3) = p_prev(:)*bD_in(Nspec)  !bD0_Nspec
+       props(:,1)      = p(:)*mu_in(Nspec)  !mu'_Nspec
+       props(:,2)      = p(:)*kk_in(Nspec)  !kk'_Nspec
+       props(:,3)      = p(:)*bD_in(Nspec)  !bD'_Nspec
+       DO l=1,Nspec-1
+          props_prev(:,1) = props_prev(:,1) + v_prev(:,dim+1+l)*mu_in(l)  !mu0
+          props_prev(:,2) = props_prev(:,2) + v_prev(:,dim+1+l)*kk_in(l)  !kk0
+          props_prev(:,3) = props_prev(:,3) + v_prev(:,dim+1+l)*bD_in(l)  !bD0
+          props(:,1)      = props(:,1)      + v(:,dim+1+l)*mu_in(l)  !mu'
+          props(:,2)      = props(:,2)      + v(:,dim+1+l)*kk_in(l)  !kk'
+          props(:,3)      = props(:,3)      + v(:,dim+1+l)*bD_in(l)  !bD'
+       END DO
+       p(:) = du(1,:,1) !reuse of a variable
+       DO i = 2, dim
+          p(:) = p(:) + du(i,:,i) !du'_i/dx_i
+       END DO
+       DO j = 1, dim
+          DO i = 1, dim
+             F(:,nvel(i),j) = F(:,nvel(i),j) - props_prev(:,1)*( du(i,:,j)+du(j,:,i) )  !rho*u_i*u_j - 2*mu*S_ij/Re
+          END DO
+          F(:,nvel(j),j) = F(:,nvel(j),j) + 2.0_pr/3.0_pr*props_prev(:,1)*p(:)  !rho*u_i*u_j - tau_ij/Re  [ tau_ij = 2*mu*( S_ij - 2/3*S_kk*delta_ij ) ]
+          DO i = 1, dim
+             F(:,neng,j) =  F(:,neng,j) - props_prev(:,1)*( du(i,:,j)+du(j,:,i) )*v_prev(:,i)  !(e+p)*u_j - u_i*2*mu*S_ij/Re
+          END DO
+          F(:,neng,j) =  F(:,neng,j) + 2.0_pr/3.0_pr*props_prev(:,1)*p(:)*v_prev(:,j) - props_prev(:,2)*du(dim+1,:,j) 
+                                                                                             !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
+          DO l=1,Nspec-1
+             F(:,neng,j) =  F(:,neng,j) - u_prev(:,nden)*cp_in(l)*v_prev(:,dim+1)*props_prev(:,3)*du(dim+1+l,:,j)
+          END DO
+          F(:,neng,j) =  F(:,neng,j) +  u_prev(:,nden)*cp_in(Nspec)*v_prev(:,dim+1)*props_prev(:,3)*SUM(du(dim+2:dim+Nspec,:,j),DIM=1)
+          DO l=1,Nspec-1
+             F(:,nspc(l),j) =  F(:,nspc(l),j) - u_prev(:,nden)*props_prev(:,3)*du(dim+1+l,:,j)
+          END DO
+       END DO
+
+       CALL c_diff_fast(v_prev, du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1, dim+Nspec) ! du_i/dx_j & dT/dx_j
+       p_prev(:) = du(1,:,1) !reuse of a variable
+       DO i = 2, dim
+          p_prev(:) = p_prev(:) + du(i,:,i) !du0_i/dx_i
+       END DO
+       DO j = 1, dim
+          DO i = 1, dim
+             F(:,nvel(i),j) = F(:,nvel(i),j) - props(:,1)*( du(i,:,j)+du(j,:,i) )  !rho*u_i*u_j - 2*mu*S_ij/Re
+          END DO
+          F(:,nvel(j),j) = F(:,nvel(j),j) + 2.0_pr/3.0_pr*props(:,1)*p_prev(:) !rho*u_i*u_j - tau_ij/Re  [ tau_ij = 2*mu*( S_ij - 2/3*S_kk*delta_ij ) ]
+          DO i = 1, dim
+             F(:,neng,j) =  F(:,neng,j) - ( du(i,:,j)+du(j,:,i) )*(v_prev(:,i)*props(:,1)+v(:,i)*props_prev(:,1))  !(e+p)*u_j - u_i*2*mu*S_ij/Re
+          END DO
+          F(:,neng,j) =  F(:,neng,j) + 2.0_pr/3.0_pr*p_prev(:)*(v_prev(:,j)*props(:,1)+v(:,j)*props_prev(:,1)) - props(:,2)*du(dim+1,:,j) 
+                                                                                             !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
+          DO l=1,Nspec-1
+             F(:,neng,j) =  F(:,neng,j) - cp_in(l)*du(dim+1+l,:,j) * &
+                             ( u_p(:,nden)*v_prev(:,dim+1)*props_prev(:,3) + u_prev(:,nden)*(v(:,dim+1)*props_prev(:,3) + v_prev(:,dim+1)*props(:,3)) )
+          END DO
+          F(:,neng,j) =  F(:,neng,j) +  cp_in(Nspec)*SUM(du(dim+2:dim+Nspec,:,j),DIM=1) * &
+                             ( u_p(:,nden)*v_prev(:,dim+1)*props_prev(:,3) + u_prev(:,nden)*(v(:,dim+1)*props_prev(:,3) + v_prev(:,dim+1)*props(:,3)) )
+          DO l=1,Nspec-1
+             F(:,nspc(l),j) =  F(:,nspc(l),j) - (u_p(:,nden)*props_prev(:,3)+u_prev(:,nden)*props(:,3))*du(dim+1+l,:,j)
+          END DO
+       END DO
+    END IF
+    IF (GRAV) THEN
+      shift = (neng-1)*ng
+      DO j=1,dim
+         DO l=1,Nspec-1
+            user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng)-(v_prev(:,dim+1+l)*u_p(:,nvel(j))+v(:,dim+1+l)*u_prev(:,nvel(j)))*gr_in(l+Nspec*(j-1))
+         END DO
+         user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - ((1.0_pr-SUM(v_prev(:,dim+2:dim+Nspec),DIM=2))*u_p(:,nvel(j))-SUM(v(:,dim+2:dim+Nspec),DIM=2)*u_prev(:,nvel(j)) )*gr_in(Nspec*j)
+      END DO
+    END IF
+    DO j = 1, dim
+       CALL c_diff_fast(F(:,1:dim+1+Nspec,j), du(1:dim+1+Nspec,:,:), d2u(1:dim+1+Nspec,:,:), j_lev, ng, meth, 10, dim+1+Nspec, 1, dim+1+Nspec)  !du(i,:,k)=dF_ij/dx_k
+       DO i = 1, dim+1+Nspec
+          shift=(i-1)*ng
+          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - du(i,:,j)  ! -dF_ij/dx_j
+       END DO
+       IF (GRAV) THEN      
+          shift = (nvel(j)-1)*ng
+          DO l=1,Nspec-1        
+             user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - gr_in(l+Nspec*(j-1))*u_p(:,nspc(l))
+          END DO
+          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - gr_in(Nspec*j)*(u_p(:,nden)-SUM(u_p(:,nspc(1):nspc(Nspec-1)),DIM=2))
+       END IF
+    END DO
+  END FUNCTION user_Drhs
+
+  FUNCTION user_Drhs_diag (meth)
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: meth
+    REAL (pr), DIMENSION (ng*ne) :: user_Drhs_diag
+    REAL (pr), DIMENSION (ng,ne) :: u_prev
+
+    INTEGER :: i, j, l, ll, ie, shift
+    REAL (pr), DIMENSION (ng,dim) :: du_diag, d2u_diag
+    REAL (pr), DIMENSION (Nspec,ng,dim) :: du, d2u
+    REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
+    REAL (pr), DIMENSION (ng, Nspec) :: v_prev
+    REAL (pr), DIMENSION (ng,6) :: props_prev
+
+    DO ie = 1, ne
+       shift=(ie-1)*ng
+       u_prev(1:ng,ie) = u_prev_timestep(shift+1:shift+ng)
+    END DO
+
+    user_Drhs_diag = 0.0_pr
+    DO l=1,Nspec-1
+       v_prev(:,l) = u_prev(:,nspc(l))/u_prev(:,nden)  ! Y0
+    END DO
+    v_prev(:,Nspec) = 1.0_pr-SUM(v_prev(:,1:Nspec-1),DIM=2)  !Y0_Nspec
+    props_prev(:,:)=0.0_pr
+    DO l=1,Nspec
+       props_prev(:,1) = props_prev(:,1) + v_prev(:,l)*cp_in(l)  !cp0
+       props_prev(:,2) = props_prev(:,2) + v_prev(:,l)/MW_in(l)  !R0
+       props_prev(:,4) = props_prev(:,1) + v_prev(:,l)*mu_in(l)  !mu0
+       props_prev(:,5) = props_prev(:,2) + v_prev(:,l)*kk_in(l)  !kk0
+       props_prev(:,6) = props_prev(:,3) + v_prev(:,l)*bD_in(l)  !bD0
+    END DO
+    props_prev(:,3) = props_prev(:,1)/(props_prev(:,1)-props_prev(:,2)) !gamma0 = cp0/(cp0-R0)
+    CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth, meth, -11)
+    !
+    !--Form right hand side of Euler Equations
+    !
+    F(:,:,:) = 0.0_pr
+    DO j = 1, dim
+       DO i = 1, dim ! (rho*u_i*u_j)'
+          F(:,nvel(i),j) = F(:,nvel(i),j) + u_prev(:,nvel(j))/u_prev(:,nden)
+       END DO
+       F(:,nvel(j),j) = F(:,nvel(j),j) + u_prev(:,nvel(j))/u_prev(:,nden)*(2.0_pr-props_prev(:,3))
+       F(:,neng,j) = F(:,neng,j) + props_prev(:,3)*u_prev(:,nvel(j))/u_prev(:,nden)
+       DO l=1,Nspec-1
+          F(:,nspc(l),j) = F(:,nspc(l),j) + u_prev(:,nvel(j))/u_prev(:,nden)
+       END DO
+    END DO
+    !
+    !-- Form right hand side of Navier-Stokes Equations
+    !
+    IF(NS .AND. NSdiag) THEN
+       CALL c_diff_fast(v_prev, du(1:Nspec,:,:), d2u(1:Nspec,:,:), j_lev, ng, meth, 10, Nspec, 1, Nspec) ! dY_l/dx_j
+       DO j = 1, dim
+          DO l=1,Nspec
+             F(:,neng,j) =  F(:,neng,j) - props_prev(:,6)*du(l,:,j)*cp_in(l)/(props_prev(:,1)-props_prev(:,2))
+          END DO 
+       END DO
+       DO j = 1, dim
+          DO i = 1, dim
+             shift=(nvel(i)-1)*ng
+             user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) + props_prev(:,4)/u_prev(:,nden)*d2u_diag(:,j)
+          END DO
+          shift=(nvel(j)-1)*ng
+          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) + props_prev(:,4)/u_prev(:,nden)*d2u_diag(:,j)/3.0_pr
+          shift=(neng-1)*ng
+          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) + props_prev(:,5)/u_prev(:,nden)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,j)
+          DO l = 1, Nspec-1
+             shift=(nspc(l)-1)*ng
+             user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) + (props_prev(:,6)*d2u_diag(:,j)+bD_in(l)*du(l,:,j)) 
+          END DO
+       END DO
+    END IF
+    DO j = 1, dim
+       DO i = 1, dim+1+Nspec
+          shift=(i-1)*ng
+          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - F(:,i,j)*du_diag(:,j)
+       END DO
+    END DO
+  END FUNCTION user_Drhs_diag
+
+  SUBROUTINE user_project (u, p, nlocal, meth)
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: meth, nlocal
+    REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
+    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: u
+  END SUBROUTINE user_project
+
+  FUNCTION Laplace (jlev, u, nlocal, ne_local, meth)
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
+    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
+    REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace
+    Laplace=0.0_pr
+  END FUNCTION Laplace
+
+  FUNCTION Laplace_diag (jlev,  nlocal, ne_local, meth)
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
+    REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace_diag
+    Laplace_diag=0.0_pr
+  END FUNCTION Laplace_diag
+
+  FUNCTION Laplace_rhs(u, nlocal, ne_local, meth)
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nlocal, ne_local, meth
+    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: u
+    REAL (pr), DIMENSION (nlocal) :: Laplace_rhs
+    Laplace_rhs = 0.0_pr 
+  END FUNCTION Laplace_rhs
+
+  !
+  ! Calculate any statitics
+  !
+  ! startup_flag - 0 when adapting to IC,then 1 inmain integration loop
+  !
+
+  SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift)
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: n
+    REAL (pr), INTENT (IN) :: t_local
+    REAL (pr), DIMENSION (dim), INTENT (INOUT) :: force
+    REAL (pr), INTENT (OUT) :: drag, lift
+    REAL (pr), DIMENSION (n,dim) :: u
+    drag = 0.0_PR
+    lift = 0.0_PR
+  END SUBROUTINE user_cal_force
+ 
+  SUBROUTINE user_stats ( u ,j_mn, startup_flag)
+   USE vector_util_mod
+   IMPLICIT NONE
+   REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
+   INTEGER , INTENT (IN) :: j_mn
+   INTEGER , INTENT (IN) :: startup_flag
+   INTEGER outputfileUNIT, idim
+   REAL (pr) :: area !area of domain to normalize dA
+   REAL (pr) :: ttke
+   INTEGER count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask
+   REAL (pr), DIMENSION (1:nwlt,6) :: S_ij
+   REAL (pr), DIMENSION (1:nwlt) :: Smod, nu
+   REAL (pr) :: resolved_diss_av, Rek, KE_av, Cf0, nuave
+   REAL (pr) :: lambda, uprime, duprime, Ret, t_eddy_turnover, eta, u_eta, t_eta
+   REAL (pr), DIMENSION (nwlt,2) :: utst
+   REAL (pr), DIMENSION (nwlt,dim) :: uact
+   INTEGER :: i,j, k, indx
+   REAL (pr) :: A, B
+   REAL (pr) :: delxyz, Rerat, avespot, maxspot, minspot, delspot
+   REAL(pr), DIMENSION(Nbins,4) :: bins, binvals
+   CHARACTER(LEN=8) :: procnum, numstrng, PDFtype
+   CHARACTER(LEN=64)::stat_filebase_temp
+   REAL (pr), DIMENSION (4,nwlt,dim) :: du, d2u
+   INTEGER, PARAMETER :: meth=1
+
+   IF (mystart .OR. ReMeth.gt.0) THEN 
+      IF (abs(ReMeth).eq.1) THEN
+         delxyz=maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr))  !delxyz=max(L/N)  in every direction
+         IF (par_rank==0 .AND. myverblev>0) PRINT *, ' deltaxyz based on j_lev=', j_lev
+      ELSEIF (abs(ReMeth).eq.2) THEN
+         delxyz=maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(myj_IC-1),pr))  !delxyz=max(L/N)  in every direction
+         IF (par_rank==0 .AND. myverblev>0) PRINT *, ' deltaxyz based on myj_IC=', myj_IC
+      ELSEIF (abs(ReMeth).eq.3) THEN
+         delxyz=maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(myj_IC),pr))  !delxyz=max(L/N)  in every direction
+         IF (par_rank==0 .AND. myverblev>0) PRINT *, ' deltaxyz based on myj_IC+1=', myj_IC+1
+      ELSEIF (abs(ReMeth).eq.4) THEN
+         delxyz=maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_mx-1),pr))  !delxyz=max(L/N)  in every direction
+         IF (par_rank==0 .AND. myverblev>0) PRINT *, ' deltaxyz based on j_max=', j_mx 
+      END IF
+   ELSE
+      delxyz=maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr))  !delxyz=max(L/N)  in every direction
+      IF (par_rank==0 .AND. myverblev>0) PRINT *, ' deltaxyz based on j_lev=', j_lev
+   END IF
+
+   nu(:)=0.0_pr
+   DO i=1,Nspec-1
+      nu(:)=nu(:)+u(:,nspc(i))/u(:,nden)**2*mu_in(i) !nu=mu/rho  , kinematic viscosity
+   END DO
+   nu(:)=nu(:)+mu_in(Nspec)/u(:,nden)*(1.0_pr-SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2)/u(:,nden)) !mu/rho
+   nuave = SUM(dA(:)*nu(:))   
+   CALL parallel_global_sum(REAL=nuave)
+   nuave = nuave/sumdA_global !average kinematic viscosity
+
+   DO i = 1,dim
+      uact(:,i) = u(:,nvel(i))/u(:,nden)  !getting just velocities
+   END DO
+
+   Smod(:) = SUM(uact(:,:)**2,DIM=2)  !Smod=u_i u_i
+   uprime =SUM(dA*Smod)
+   CALL parallel_global_sum(REAL=uprime)
+   KE_av = uprime
+   uprime = SQRT(uprime/sumdA_global/3.0_pr) !u'=RMS(|u|)
+   KE_av = 0.5_pr*KE_av/sumdA_global  !KE_av=<u_i u_i>/2
+
+   CALL Sij( uact(:,:) ,nwlt, S_ij(:,:), Smod, .TRUE. )   !S_ij=1/2*(du_i/dx_j+du_j/du_i)-<du_l/dx_l>*delta_ij   
+                                                                     !last term to make it traceless for variable-density flow (Pope, p.23)
+                                                                     !Smod=SQRT(2*S_ij*S_ij)
+   resolved_diss_av = SUM(dA*nu*Smod**2)
+   CALL parallel_global_sum(REAL=resolved_diss_av)
+   resolved_diss_av = resolved_diss_av/sumdA_global   !Average dissipation = <2 nu S_ij S_ij>
+
+   eta = (nuave**3/resolved_diss_av)**0.25_pr
+   u_eta = (resolved_diss_av*nuave)**0.25_pr
+   t_eta = (nuave/resolved_diss_av)**0.5_pr
+   Rek = u_eta*eta/nuave !should =1
+   MAXeta=MAX(MAXeta,eta)
+   CALL parallel_global_sum(REALMAXVAL=MAXeta)
+   MINeta=MIN(MINeta,eta)
+   CALL parallel_global_sum(REALMINVAL=MINeta)
+
+   Smod = SUM(S_ij(:,1:dim)**2,DIM=2)  !S_ii^2
+   duprime = SUM(dA*Smod)
+   CALL parallel_global_sum(REAL=duprime)
+   duprime =SQRT(duprime/sumdA_global/3.0_pr) !RMS(S_ii)
+
+   lambda = uprime/duprime  !RMS(|u|)/RMS(S_ii)
+   Ret = uprime * lambda / nuave   !Taylor-scale Reynolds number
+   t_eddy_turnover = uprime**2/resolved_diss_av !large eddy turnover time
+   Cf0= 0.5*resolved_diss_av/KE_av
+
+   IF (par_rank==0) THEN
+      WRITE(*,'(" ")')
+      WRITE(*,'("************************ Turbulence Statistics on the Fly **************************")')
+      WRITE(*,'("*  Re_taylor=",E12.5,"          lambda=",E12.5,"    uprime=",E12.5,5x," *")') &
+                    Ret,lambda,uprime
+      WRITE(*,'("*     Re_eta=",E12.5,"             eta=",E12.5,"     u_eta=",E12.5,5x," *")') &
+                    Rek,eta,u_eta
+      WRITE(*,'("*         Re=",E12.5,"           delta=",E12.5," delta/eta=",E12.5,5x," *")') &
+                    Re,delxyz,delxyz/eta
+      WRITE(*,'("*      t_eta=",E12.5," t_eddy_turnover=",E12.5,"         t=",E12.5,5x," *")') &
+                    t_eta,t_eddy_turnover,t
+      WRITE(*,'("*     <DISS>=",E12.5,"            <KE>=",E12.5,"      <Cf>=",E12.5,5x," *")') &
+                    resolved_diss_av, KE_av, Cf0
+      WRITE(*,'("*       <nu>=",E12.5,"         eta_max=",E12.5,"   eta_min=",E12.5,5x," *")') &
+                    nuave, MAXeta, MINeta
+      WRITE(*,'("************************************************************************************")')
+      WRITE(*,'(" ")')
+   END IF
+
+   IF (par_rank==0) THEN
+      WRITE (procnum,'(I8)') par_rank          
+      OPEN(unit=55,file=TRIM(stat_filebase)//"_KE_av.p"//TRIM(ADJUSTL(procnum))//".txt",position="append")
+      WRITE(55,*) KE_av
+      CLOSE(55)
+      OPEN(unit=65,file=TRIM(stat_filebase)//"_diss.p"//TRIM(ADJUSTL(procnum))//".txt",position="append")
+      WRITE(65,*) resolved_diss_av
+      CLOSE(65)
+      OPEN(unit=75,file=TRIM(stat_filebase)//"_time.p"//TRIM(ADJUSTL(procnum))//".txt",position="append")
+      WRITE(75,*) t
+      CLOSE(75)
+   END IF
+
+   IF (ReEta.AND.mystart) THEN
+      IF (par_rank==0 .AND. myverblev>0) THEN
+         PRINT *, '......................................................................'
+         PRINT *, 'Setting Reynolds number based on delta xyz: OLD Re=', Re
+      END IF
+      Rerat=SQRT(nuave**3/resolved_diss_av)*deletarat**2/delxyz**2
+      Re=Rerat*Re
+      IF (par_rank==0 .AND. myverblev>0) THEN
+         PRINT *, '                                            NEW Re=', Re
+         PRINT *, '......................................................................'
+      END IF
+      mystart=.FALSE.
+      mu_in(:) = mu_in(:)/Rerat
+      kk_in(:) = kk_in(:)/Rerat
+      bD_in(:) = bD_in(:)/Rerat
+   END IF
+
+   IF (doPDF) THEN
+      IF (ABS(t-t_startup)<1.0e-12_pr) THEN
+         t_PDF = t
+         itPDF = itPDF - 1
+      END IF
+      IF (t.GE.t_PDF) THEN
+         IF (PDFinitit==-10) THEN
+            IF (dt_PDF>0) THEN
+               itPDF = INT(t/dt_PDF) 
+            ELSE
+               itPDF = it    
+            END IF
+         END IF   
+         IF (par_rank==0) THEN
+            WRITE (procnum,'(I8)') par_rank          
+            WRITE (numstrng,'(I8)') itPDF
+         END IF
+         S_ij(:,1) = u(:,nden) !rho
+         S_ij(:,2) = u(:,nspc(1)) !rhoY
+         S_ij(:,3) = u(:,nspc(1))/u(:,nden) !Y
+         S_ij(:,4) = 0.0_pr
+         DO i=1,nwlt
+            S_ij(i,4) = S_ij(i,4) + SUM(u(i,nspc(1):nspc(Nspec-1))/MW_in(1:Nspec-1)) + (u(i,nden)-SUM(u(i,nspc(1):nspc(Nspec-1))))/MW_in(Nspec)
+         END DO
+         S_ij(:,4) = u(:,nspc(1))/MW_in(1)/S_ij(:,4) !X
+         CALL c_diff_fast(S_ij(:,1:4), du(1:4,:,:), d2u(1:4,:,:), j_lev, nwlt, meth, 10, 4, 1,4) 
+         DO i=1,4
+            bins(:,:) = 0.0_pr
+            DO k=1,4
+               IF (k==1) THEN
+                  avespot = SUM(dA(:)*S_ij(:,i))   
+                  maxspot=MAXVAL(S_ij(:,i))
+                  minspot=MINVAL(S_ij(:,i))
+               ELSE
+                  avespot = SUM(dA(:)*du(i,:,k-1))   
+                  maxspot=MAXVAL(du(i,:,k-1))
+                  minspot=MINVAL(du(i,:,k-1))
+               END IF
+               CALL parallel_global_sum(REAL=avespot)
+               CALL parallel_global_sum(REALMAXVAL=maxspot)
+               CALL parallel_global_sum(REALMINVAL=minspot)
+               avespot = avespot/sumdA_global !average 
+               delspot = (maxspot-minspot)/REAL(Nbins,pr)
+               DO j=1,Nbins
+                  binvals(j,k) = minspot + delspot*(REAL(j,pr)-0.5_pr)
+               END DO
+               DO j=1,nwlt
+                  IF (k==1) THEN
+                     indx = MIN(Nbins,MAX(0,CEILING((S_ij(j,i)-minspot)/delspot)))
+                  ELSE
+                     indx = MIN(Nbins,MAX(0,CEILING((du(i,j,k-1)-minspot)/delspot)))
+                  END IF
+                  bins(indx,k) = bins(indx,k) + dA(j)
+               END DO
+               DO j=1,Nbins
+                  CALL parallel_global_sum(REAL=bins(j,k))
+               END DO
+               bins(:,k) = bins(:,k)/delspot/sumdA_global
+               IF (myverblev>0 .AND. par_rank==0) THEN
+                  PRINT *, par_rank, 'PDFave', i, k, avespot
+                  PRINT *, par_rank, 'PDFmax', i, k, maxspot
+                  PRINT *, par_rank, 'PDFmin', i, k, minspot
+               END IF
+            END DO 
+            IF (par_rank==0) THEN
+               WRITE (PDFtype,'(I8)') i
+               stat_filebase_temp=TRIM(stat_filebasePDF)//"_PDF"//TRIM(ADJUSTL(PDFtype))//"_"//TRIM(ADJUSTL(numstrng))//".p"//TRIM(ADJUSTL(procnum))//".txt"
+               IF (myverblev>0) WRITE(*,'("Proc:", I7," PDF writing to ",A)') par_rank, stat_filebase_temp
+               OPEN(unit=85,file=TRIM(stat_filebase_temp))
+               WRITE(85,*) binvals
+               WRITE(85,*) bins
+               CLOSE(85)
+            END IF
+         END DO
+         t_PDF = t_PDF + dt_PDF
+         itPDF = itPDF + 1
+      END IF
+   END IF
+ END SUBROUTINE user_stats 
+
+  !
+  ! Read input from "case_name"_pde.inp file
+  ! case_name is in string file_name read from command line
+  ! in read_command_line_input()
+  ! 
+
+  SUBROUTINE user_read_input()
+    IMPLICIT NONE
+    LOGICAL :: checkit
+    INTEGER :: myiter
+    CHARACTER(LEN=8):: numstrng
+    CHARACTER(LEN=8) :: procnum  
+    CHARACTER(LEN=64)::stat_filebase_temp
+
+    CALL input_real ('Re',Re,'stop',' Re: Reynolds Number')
+    CALL input_real ('Pra',Pra,'stop',' Pr: Prandtl Number')
+    CALL input_real ('Sc',Sc,'stop',' Sc: Schmidt Number')
+    CALL input_real ('Fr',Fr,'stop',' Fr: Froude Number')
+    CALL input_INTEGER ('Nspec',Nspec,'stop','  Nspec: Number of species')
+
+    ALLOCATE(gr_in(1:Nspec*dim))  
+    ALLOCATE(bD_in(1:Nspec))
+    ALLOCATE(mu_in(1:Nspec))
+    ALLOCATE(kk_in(1:Nspec))
+    ALLOCATE(cp_in(1:Nspec))
+    ALLOCATE(MW_in(1:Nspec))
+    ALLOCATE(gamm(1:Nspec))
+    ALLOCATE(YR(1:Nspec))
+
+    CALL input_real ('Ma',Ma,'stop',' Ma: Mach Number')
+    CALL input_real ('At',At,'stop',' At: Atwood Number')
+    CALL input_real_vector ('gamm',gamm(1:Nspec),Nspec,'stop',' gamm: cp/(cp-R)')
+    CALL input_real ('rhobar',rhobar,'stop',' rhobar: mean density')
+    CALL input_real ('KErand',KErand,'stop',' KErand: Kinetic Energy from random velocity')
+    CALL input_real ('peakchange',peakchange,'stop',' peakchange: how far offset to put peaks')
+    CALL input_real ('alphcoef',alphcoef,'stop', 'alphcoef: alph=alphcoef/kmax')
+    CALL input_real ('deletarat',deletarat,'stop', 'deletarat: eta/deltaxyz for setting Re')
+    CALL input_real ('kpk',kpk,'stop', 'kpk: peak wavenumber of velocity spectrum')
+    CALL input_real ('klo',klo,'stop', 'klo:  low wavenumber for top hat double-delta PDF spectrum')
+    CALL input_real ('khi',khi,'stop', 'khi: high wavenumber for top hat double-delta PDF spectrum')
+    CALL input_real ('Eratio',Eratio,'stop', 'Eratio: ratio of solenoidal velocity to dilatational velocity')
+    CALL input_real ('u2avg',u2avg,'stop', 'u2avg: average value for u2 velocity')
+    CALL input_real ('u0avg',u0avg,'stop', 'u0avg: average value for u0 velocity')
+    CALL input_real ('dt_PDF',dt_PDF,'stop', 'dt_PDF: save PDFs at every dt_PDF, set <0 for every timestep')
+
+    CALL input_integer ('rndsd1',rndsd1,'stop','rndsd1: random seed 1')
+    CALL input_integer ('rndsd2',rndsd2,'stop','rndsd2: random seed 2')
+    CALL input_integer ('ReEtaIters',ReEtaIters,'stop','ReEtaIters: number of iterations to set Re')
+    CALL input_integer ('ReMeth',ReMeth,'stop','ReEtaIters: base level for delta xyz - 1=j_lev,2=myj_IC,3=myj_IC+1,4=j_max')
+    CALL input_integer ('rhotype',rhotype,'stop','rhotype: adiabatic formula for rho 1=true,2=approx')
+    CALL input_integer ('u2type',u2type,'stop','u2type: u2 addition type 1=simple,2=with drho/dt term')
+    CALL input_integer ('myverblev',myverblev,'stop','myverblev: my verb level 0=print nothing,1=print some things,2=print all things')
+    CALL input_integer ('myj_IC',myj_IC,'stop','myj_IC: >0=level of full grid IC, -1=J_MX, -2=J_MX-1, -3=j_lev_init')
+    CALL input_integer ('PDFinitit',PDFinitit,'stop','PDFinitit: iter to start PDF writes, <0 to find next, =-10 if use t to set itPDF')
+    CALL input_integer ('Nbins',Nbins,'stop','Nbins: number of bins for PDFs')
+
+    CALL input_string ('stat_filebase',stat_filebase,'stop', 'base filename for statfiles')
+
+    CALL input_logical ('same_filename',same_filename,'stop', 'logical: T use filegen for stat_filebase')
+    CALL input_logical ('erase_old',erase_old,'stop', 'logical: T write over existing stat_filebase')
+    CALL input_logical ('oddball',oddball,'stop', 'oddball: T to set oddball points in fft to zero, F leave oddball points alone')
+    CALL input_logical ('ReEta',ReEta,'stop', 'ReEta: T to use Re such that eta/deltaxyz<1, F to use input Re')
+    CALL input_logical ('checkdivg',checkdivg,'stop', 'checkdivg: T to check divergences in IC')
+    CALL input_logical ('mydebug',mydebug,'stop', 'mydebug: T to take debugging steps')
+    CALL input_logical ('doPDF',doPDF,'stop', 'doPDF: T to save PDFs')
+
+    CALL input_real ('tempscl',tempscl,'stop', 'tempscl: scale for temperature, set < 0 for default')
+    CALL input_real ('specscl',specscl,'stop', 'specscl: scale for species, set < 0 for default')
+    CALL input_logical ('adaptAt',adaptAt,'stop', 'adaptAt: T to modify At to get effectivie At = input At due to peakchange')
+
+    CALL input_logical ('adapttmponly',adapttmponly,'stop', 'adapttmponly: T to adapt on temperature instead of density and pressure')
+    CALL input_logical ('adaptvelonly',adaptvelonly,'stop', 'adaptvelonly: T to adapt on velocity instead of momentum')
+    CALL input_logical ('adaptspconly',adaptspconly,'stop', 'adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)')
+    CALL input_logical ('savepardom',savepardom,'stop', 'savepardom: T to save parallel domain as additional var')
+
+    !4extra - these 8 input definitions - MUST ALSO ADD TO .inp 
+    CALL input_logical ('adaptMagVort',adaptMagVort,'stop','adaptMagVort: Adapt on the magnitude of vorticity')
+    CALL input_logical ('adaptComVort',adaptComVort,'stop','adaptComVort: Adapt on the components of vorticity')
+    CALL input_logical ('adaptMagVel',adaptMagVel,'stop','adaptMagVel: Adapt on the magnitude of velocity')
+    CALL input_logical ('adaptNormS',adaptNormS,'stop', 'adaptNormS: Adapt on the L2 of Sij')
+    CALL input_logical ('saveMagVort',saveMagVort,'stop', 'saveMagVort: if T adds and saves magnitude of vorticity')
+    CALL input_logical ('saveComVort',saveComVort,'stop', 'saveComVort: if T adds and saves components of vorticity')
+    CALL input_logical ('saveMagVel',saveMagVel,'stop','saveMagVel: if T adds and saves magnitude of velocity')
+    CALL input_logical ('saveNormS',saveNormS,'stop', 'saveNormS: if T adds and saves magnitude of strain rate')
+
+    IF (myj_IC == -1) THEN
+       myj_IC=j_mx
+    ELSE IF (myj_IC == -2) THEN
+       myj_IC=j_mx-1
+    ELSE IF (myj_IC == -3) THEN
+       myj_IC=j_lev_init
+    END IF
+
+    IF (mydebug) checkdivg=.TRUE.
+
+    IF (same_filename) THEN
+       stat_filebase='stats/'//file_gen(1:LEN_TRIM(file_gen)-1)
+    END IF
+    stat_filebasePDF=stat_filebase
+
+    IF (par_rank==0) THEN
+     WRITE (procnum,'(I8)') par_rank          
+     IF (erase_old) THEN
+       INQUIRE(FILE=TRIM(stat_filebase)//"_KE_av.p"//TRIM(ADJUSTL(procnum))//".txt",EXIST=checkit)
+       IF (checkit) THEN
+          PRINT *, 'REPLACING OLD STAT FILES:', TRIM(stat_filebase)
+          OPEN(unit=55,file=TRIM(stat_filebase)//"_KE_av.p"//TRIM(ADJUSTL(procnum))//".txt")
+          WRITE(55,*) 0.0_pr
+          CLOSE(55)
+          OPEN(unit=65,file=TRIM(stat_filebase)//"_diss.p"//TRIM(ADJUSTL(procnum))//".txt")
+          WRITE(65,*) 0.0_pr
+          CLOSE(65)
+          OPEN(unit=75,file=TRIM(stat_filebase)//"_time.p"//TRIM(ADJUSTL(procnum))//".txt")
+          WRITE(75,*) 0.0_pr
+          CLOSE(75)
+       END IF
+     ELSE
+       checkit=.TRUE.
+       myiter=0
+       stat_filebase_temp=stat_filebase
+       DO WHILE (checkit)
+          INQUIRE(FILE=TRIM(stat_filebase)//"_KE_av.p"//TRIM(ADJUSTL(procnum))//".txt",EXIST=checkit)
+          IF (checkit) THEN
+             myiter=myiter+1
+             PRINT *, 'FILE ALREADY EXISTS:  ',TRIM(stat_filebase)//"_KE_av.p"//TRIM(ADJUSTL(procnum))//".txt" 
+             WRITE (numstrng,'(I8)') myiter
+             stat_filebase=TRIM(stat_filebase_temp)//"_"//TRIM(ADJUSTL(numstrng))
+             PRINT *, 'USING:  ',TRIM(stat_filebase)//"_KE_av.p"//TRIM(ADJUSTL(procnum))//".txt"
+          END IF
+       END DO
+
+       checkit=.TRUE.
+       DO WHILE (checkit)
+          INQUIRE(FILE=TRIM(stat_filebase)//"_diss.p"//TRIM(ADJUSTL(procnum))//".txt",EXIST=checkit)
+          IF (checkit) THEN
+             myiter=myiter+1
+             PRINT *, 'FILE ALREADY EXISTS:  ',TRIM(stat_filebase)//"_diss.p"//TRIM(ADJUSTL(procnum))//".txt" 
+             WRITE (numstrng,'(I8)') myiter
+             stat_filebase=TRIM(stat_filebase_temp)//"_"//TRIM(ADJUSTL(numstrng))
+             PRINT *, 'USING:  ',TRIM(stat_filebase)//"_diss.p"//TRIM(ADJUSTL(procnum))//".txt"
+          END IF
+       END DO
+
+       checkit=.TRUE.
+       DO WHILE (checkit)
+          INQUIRE(FILE=TRIM(stat_filebase)//"_time.p"//TRIM(ADJUSTL(procnum))//".txt",EXIST=checkit)
+          IF (checkit) THEN
+             myiter=myiter+1
+             PRINT *, 'FILE ALREADY EXISTS:  ',TRIM(stat_filebase)//"_time.p"//TRIM(ADJUSTL(procnum))//".txt" 
+             WRITE (numstrng,'(I8)') myiter
+             stat_filebase=TRIM(stat_filebase_temp)//"_"//TRIM(ADJUSTL(numstrng))
+             PRINT *, 'USING:  ',TRIM(stat_filebase)//"_time.p"//TRIM(ADJUSTL(procnum))//".txt"
+          END IF
+       END DO
+
+       PRINT *, 'FINAL STAT BASE FILENAME:  ', TRIM(stat_filebase)
+     END IF
+    
+     IF (PDFinitit>0) THEN 
+       itPDF = PDFinitit
+     ELSEIF (PDFinitit==-10) THEN
+       itPDF  = -10
+     ELSE
+       checkit=.TRUE.
+       myiter=0
+       WRITE (numstrng,'(I8)') myiter
+       DO WHILE (checkit)
+          stat_filebase_temp = TRIM(stat_filebasePDF)//"_PDF1_"//TRIM(ADJUSTL(numstrng))//".p"//TRIM(ADJUSTL(procnum))//".txt"
+          INQUIRE(FILE=stat_filebase_temp,EXIST=checkit)
+          IF (checkit) THEN
+             myiter=myiter+1
+             PRINT *, 'FILE ALREADY EXISTS:  ', stat_filebase_temp 
+             WRITE (numstrng,'(I8)') myiter
+          END IF
+       END DO
+       PRINT *, 'USING:  ',stat_filebase_temp
+       itPDF = myiter
+     END IF
+     itPDF = itPDF + 1
+    END IF
+
+    IF (adaptAt) THEN
+       IF (par_rank.EQ.0) PRINT *, 'Effective (Input) Atwood number: ', At
+       At=At*(1.0_pr/(1.0_pr-2.0_pr*peakchange))
+       IF (par_rank.EQ.0) PRINT *, 'Applied Atwood number: ', At
+    ELSE
+       IF (par_rank.EQ.0) PRINT *, 'Applied (Input) Atwood number: ', At
+       IF (par_rank.EQ.0) PRINT *, 'Effective Atwood number: ', At*(1.0_pr-2.0_pr*peakchange)
+    END IF
+
+    gr_in(:) = 0.0_pr  !g's by species, then dimension
+    IF (GRAV) gr_in(1:Nspec) = 1.0_pr
+    gr_in(:) = gr_in(:)/Fr**2
+
+    MW_in(1) = 1.0_pr+At
+    MW_in(2) = 1.0_pr-At
+    YR(1:Nspec) = MW_in(1:Nspec) / SUM(MW_in(:))
+    cp_in(:) = 1.0_pr/MW_in(:)*gamm(:)/(gamm(:)-1.0_pr)
+    gammR = SUM(cp_in(:)*YR(:))/( SUM(cp_in(:)*YR(:))-SUM(YR(:)/MW_in(:)) )
+    mu_in(:) = 1.0_pr/Re
+    kk_in(:) = 1.0_pr/Re/Pra*gammR/(gammR-1.0_pr)
+    bD_in(:) = 1.0_pr/Re/Sc
+
+    Tint = 1.0/Ma**2
+    Pint = 1.0/Ma**2
+
+  END SUBROUTINE user_read_input
+
+  !
+  ! calculate any additional variables
+  ! 
+  ! arg 
+  ! flag  - 0 CALLedwhile adapting to IC, 1 - CALLed in main time integration loop
+  !
+  ! These additiona variables are calculated and left in real space.
+  !
+  SUBROUTINE user_additional_vars( t_local, flag )
+    IMPLICIT NONE
+    REAL (pr), INTENT (IN) ::  t_local
+    INTEGER , INTENT(IN) :: flag ! 0- CALLed during adaption to IC, 1 CALLed during main integration loop
+    REAL (pr) :: cp, R, mygr, cmax, uval
+    INTEGER :: l, i, j, myiter
+    REAL (pr), DIMENSION(1,nwlt,dim) :: du, d2u    
+    REAL (pr) :: iterdiff, initdiff, curtau, fofn, deln, delnold, delfofn
+    INTEGER, PARAMETER :: meth=1
+
+    d2u(1,:,2) = (1.0_pr - SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2)/u(:,nden))*cp_in(Nspec)
+    d2u(1,:,1) = (1.0_pr - SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2)/u(:,nden))/MW_in(Nspec)
+    DO l=1,Nspec-1
+        d2u(1,:,2) = d2u(1,:,2) + u(:,nspc(l))/u(:,nden)*cp_in(l) !cp
+        d2u(1,:,1) = d2u(1,:,1) + u(:,nspc(l))/u(:,nden)/MW_in(l) !R
+    END DO
+    u(:,nprs) = (u(:,neng)-0.5_pr*SUM(u(:,nvel(1):nvel(dim))**2,DIM=2)/u(:,nden))/(d2u(1,:,2)/d2u(1,:,1)-1.0_pr)  ! p
+    IF (adapttmponly) u(:,nton) = u(:,nprs)/u(:,nden)/d2u(1,:,1)
+    IF (adaptvelonly) THEN
+       DO i=1,dim
+          u(:,nvon(i)) = u(:,nvel(i))/u(:,nden)
+       END DO
+    END IF
+    IF (adaptspconly) THEN
+       DO i=1,Nspec-1
+          u(:,nson(i)) = u(:,nspc(i))/u(:,nden)
+       END DO
+    END IF
+    IF( adaptMagVort .OR. saveMagVort .OR. adaptComVort .OR. saveComVort .OR. adaptMagVel .OR. saveMagVel .OR. adaptNormS .OR. saveNormS) THEN
+       DO i=1,dim
+          du(1,:,i) = u(:,nvel(i))/u(:,nden)
+       END DO
+       CALL bonusvars(du(1,:,:))  !4extra - CALL it
+    END IF
+    IF (savepardom) u(:,ndom) = REAL(par_rank,pr)
+  END SUBROUTINE user_additional_vars
+
+  SUBROUTINE bonusvars(velvec)   !4extra - this whole SUBROUTINE
+    IMPLICIT NONE
+    REAL (pr), INTENT(IN) :: velvec(nwlt,dim) !velocity
+    REAL (pr) :: tmp(nwlt,2*dim) !tmp for vorticity
+    INTEGER :: i
+
+    IF( adaptMagVort .OR. saveMagVort .OR. adaptComVort .OR. saveComVort .OR. adaptMagVel .OR. saveMagVel .OR. adaptNormS .OR. saveNormS) THEN
+       tmp = 0.0_pr
+       ! Calculate the magnitude vorticity
+       IF( adaptMagVort .OR. saveMagVort .OR. adaptComVort .OR.  saveComVort ) THEN
+          CALL cal_vort (velvec, tmp(:,1:3-MOD(dim,3)), nwlt)
+          IF ( adaptMagVort .OR. saveMagVort )  u(:,nmvt) = DSQRT(tmp(:,1)**2.0_pr + tmp(:,2)**2.0_pr + tmp(:,3)**2.0_pr )
+          IF ( adaptComVort .OR. saveComVort )  THEN
+             DO i=1,3
+                u(:,ncvt(4-i)) = tmp(:,4-i)
+             END DO
+          END IF
+       END IF
+       ! Calculate the magnitude of Sij (sqrt(SijSij) )
+       ! s(:,1) = s_11
+       ! s(:,2) = s_22
+       ! s(:,3) = s_33
+       ! s(:,4) = s_12
+       ! s(:,5) = s_13
+       ! s(:,6) = s_23
+       tmp = 0.0_pr
+       IF( adaptNormS .OR. saveNormS) THEN
+          CALL Sij( velvec ,nwlt, tmp(:,1:2*dim), u(:,nnms), .TRUE. )
+       END IF
+       ! Calculate the magnitude of velocity
+       IF( adaptMagVel .OR. saveMagVel) THEN
+          u(:,nmvl) = 0.5_pr*(SUM(velvec(:,:)**2.0_pr,DIM=2))
+       END IF
+    END IF
+  END SUBROUTINE bonusvars
+
+  !
+  ! calculate any additional scalar variables
+  ! 
+  ! arg 
+  ! flag  - 0 CALLedwhile adapting to IC, 1 - CALLed in main time integration loop
+  !
+  SUBROUTINE user_scalar_vars( flag )
+    IMPLICIT NONE
+    INTEGER , INTENT(IN) :: flag ! 0- CALLed during adaption to IC, 1 CALLed during main integration loop
+
+  END SUBROUTINE user_scalar_vars
+
+  !
+  !************ Calculating Scales ***************************
+  !
+  ! Note the order of the components in the scl array
+  ! correspond to u_tn, v_tn, w_tn, u_tn-1, v_tn-1, w_tn-1, u_tn-2, v_tn-2, w_tn-2
+  ! 
+  SUBROUTINE user_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, scl, scl_fltwt)
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
+    LOGICAL , INTENT(INOUT) :: use_default
+    INTEGER, INTENT (IN) :: nlocal, ne_local
+    REAL (pr), DIMENSION (1:nlocal,1:ne_local), INTENT (IN) :: u_loc
+    LOGICAL , INTENT (IN) :: l_n_var_adapt(ne_local)
+    INTEGER , INTENT (IN) :: l_n_var_adapt_index(1:ne_local)
+    REAL (pr), DIMENSION (1:ne_local), INTENT (INOUT) :: scl
+    REAL (pr), DIMENSION (1:ne_local) :: mean
+    REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
+    REAL (pr) :: floor, tmp,tmpmax,tmpmin,tmpsum
+    INTEGER :: i, ie, ie_index, tmpint
+    REAL (pr) ,save, ALLOCATABLE, DIMENSION (:) :: scl_old
+    LOGICAL  ,save :: startup_init = .TRUE.
+
+    !
+    ! Ignore the output of this routine and use default scales routine
+    !
+    use_default = .FALSE. 
+
+    IF( .NOT. use_default ) THEN
+       !IF (par_rank.EQ.0) PRINT *,'Use user_scales() <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'
+       !
+       ! ALLOCATE scl_old if it was not done previously in user_scales
+       !
+       IF( startup_init .AND. .NOT. ALLOCATED(scl_old) ) THEN
+          ALLOCATE( scl_old(1:ne_local) )
+          scl_old = 0.0_pr
+       END IF
+
+       floor = 1.0e-12_pr
+       scl   =1.0_pr
+       !
+       ! Calculate scl per component
+       !
+       mean = 0.0_pr
+       IF(.TRUE.) THEN
+          DO ie=1,ne_local
+             IF(l_n_var_adapt(ie)) THEN
+                ie_index = l_n_var_adapt_index(ie)
+                IF( Scale_Meth == 1 ) THEN ! Use Linf scale
+                   tmpmax=MAXVAL ( u_loc(1:nlocal,ie_index) )
+                   tmpmin=MINVAL ( u_loc(1:nlocal,ie_index) )
+                   CALL parallel_global_sum(REALMAXVAL=tmpmax)
+                   CALL parallel_global_sum(REALMINVAL=tmpmin)
+                   mean(ie)= 0.5_pr*(tmpmax-tmpmin)
+                ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
+                   tmpsum=SUM( u_loc(1:nlocal,ie_index) )
+                   tmpint=nlocal
+                   CALL parallel_global_sum(REAL=tmpsum)
+                   CALL parallel_global_sum(INTEGER=tmpint)
+                   mean(ie)= tmpsum/REAL(tmpint,pr)
+                ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
+                   tmpsum=SUM( u_loc(1:nlocal,ie_index)*dA )
+                   CALL parallel_global_sum(REAL=tmpsum)
+                   mean(ie)= tmpsum/ sumdA_global 
+                END IF
+             END IF
+          END DO
+       END IF
+       DO ie=1,ne_local
+          IF(l_n_var_adapt(ie)) THEN
+             ie_index = l_n_var_adapt_index(ie)
+             IF( Scale_Meth == 1 ) THEN ! Use Linf scale
+                scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie_index) - mean(ie) ) )
+                CALL parallel_global_sum( REALMAXVAL=scl(ie) )
+             ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
+                scl(ie)= SUM( (u_loc(1:nlocal,ie_index)-mean(ie))**2 )
+                tmpint=nlocal
+                CALL parallel_global_sum( REAL=scl(ie) )
+                CALL parallel_global_sum(INTEGER=tmpint)
+                scl(ie)=DSQRT(scl(ie)/REAL(tmpint,pr))
+             ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
+                scl(ie)= SUM( (u_loc(1:nlocal,ie_index)-mean(ie))**2*dA )
+                CALL parallel_global_sum(REAL=scl(ie))
+                scl(ie)=DSQRT(scl(ie)/sumdA_global)
+             ELSE
+                PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
+                PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
+                PRINT *, 'Exiting ...'
+                stop
+             END IF
+             
+        !     IF (par_rank.EQ.0) THEN
+        !        WRITE (6,'("Scaling before taking vector(1:dim) magnitude")')
+        !        WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+        !             ie, scl(ie), scaleCoeff(ie)
+        !     END IF
+          END IF
+       END DO
+       !
+       ! take appropriate vector norm over scl(1:dim)
+       IF (adaptvelonly) THEN
+          IF( Scale_Meth == 1 ) THEN ! Use Linf scale
+             tmp = MAXVAL(scl(nvon(1):nvon(dim))) !this is statistiCALLy equivalent to velocity vector length
+             CALL parallel_global_sum(REALMAXVAL=tmp)
+             scl(nvon(1):nvon(dim)) = tmp
+          ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
+             tmp = SUM( scl(nvon(1):nvon(dim))**2 ) !now velocity vector length, rather than individual component
+             CALL parallel_global_sum(REAL=tmp)
+             scl(nvon(1):nvon(dim)) = DSQRT(tmp)
+          ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
+             tmp = SUM( scl(nvon(1):nvon(dim))**2 ) !now velocity vector length, rather than individual component
+             CALL parallel_global_sum(REAL=tmp)
+             scl(nvon(1):nvon(dim)) = DSQRT(tmp)
+          END IF
+       END IF
+       IF( Scale_Meth == 1 ) THEN ! Use Linf scale
+          tmp = MAXVAL(scl(nvel(1):nvel(dim))) !this is statistiCALLy equivalent to velocity vector length
+          CALL parallel_global_sum(REALMAXVAL=tmp)
+          scl(nvel(1):nvel(dim)) = tmp
+       ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
+          tmp = SUM( scl(nvel(1):nvel(dim))**2 ) !now velocity vector length, rather than individual component
+          CALL parallel_global_sum(REAL=tmp)
+          scl(nvel(1):nvel(dim)) = DSQRT(tmp)
+       ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
+          tmp = SUM( scl(nvel(1):nvel(dim))**2 ) !now velocity vector length, rather than individual component
+          CALL parallel_global_sum(REAL=tmp)
+          scl(nvel(1):nvel(dim)) = DSQRT(tmp)
+       END IF
+       !
+       ! Print out new scl
+       !
+       IF (adapttmponly .AND. tempscl>floor) scl(nton)=tempscl
+       IF (adapttmponly .AND. adaptvelonly .AND. ABS(tempscl)<floor) scl(nton)=scl(nvon(1))
+       IF (adaptspconly .AND. specscl>0.0_pr) scl(nson(1):nson(Nspec-1))=specscl
+       DO ie=1,ne_local
+          IF(l_n_var_adapt(ie)) THEN
+             !this is done if one of the variable is exactly zero inorder not to adapt to the noise
+             IF(scl(ie) .le. floor) scl(ie)=1.0_pr 
+             tmp = scl(ie)
+             ! temporally filter scl
+             IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
+             scl = scaleCoeff * scl
+             IF (par_rank.EQ.0 .AND. myverblev .GT. 0) THEN
+                WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+                     ie, scl(ie), scaleCoeff(ie)
+                WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+             END IF
+          END IF
+       END DO
+       
+       scl_old = scl !save scl for this time step
+       startup_init = .FALSE.
+    END IF
+
+  END SUBROUTINE user_scales
+
+SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
+  USE precision
+  USE sizes
+  USE pde
+  IMPLICIT NONE
+  LOGICAL , INTENT(INOUT) :: use_default
+  REAL (pr),                                INTENT (INOUT) :: cfl_out
+  REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: ulocal
+  INTEGER                    :: i
+  REAL (pr)                  :: flor
+  REAL (pr), DIMENSION(nwlt,dim) :: cfl
+  REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+  REAL (pr), DIMENSION(nwlt) :: gam, sos
+  INTEGER :: l, mynwlt_global
+
+  use_default = .FALSE.
+
+  flor = 1e-12_pr
+  cfl_out = flor
+
+  CALL get_all_local_h (h_arr)
+  
+  gam(:) = (1.0_pr-SUM(ulocal(:,nspc(1):nspc(Nspec-1)),DIM=2)/ulocal(:,nden))*cp_in(Nspec) !cp_Nspec
+  sos(:) = (1.0_pr-SUM(ulocal(:,nspc(1):nspc(Nspec-1)),DIM=2)/ulocal(:,nden))/MW_in(Nspec) !R_Nspec
+  DO l=1,Nspec-1
+     gam(:) = gam(:) + ulocal(:,nspc(l))/ulocal(:,nden)*cp_in(l) !cp
+     sos(:) = sos(:) + ulocal(:,nspc(l))/ulocal(:,nden)/MW_in(l) !R
+  END DO
+  gam(:) = gam(:)/(gam(:)-sos(:))
+  sos(:) = SQRT(gam(:)*(gam(:)-1.0_pr)*(ulocal(:,neng)-0.5_pr*SUM(ulocal(:,nvel(1):nvel(dim))**2,DIM=2)/ulocal(:,nden))/ulocal(:,nden))! spd of snd = sqrt(gamma p/rho)
+
+  DO i=1,dim
+     cfl(:,i) = ( ABS(ulocal(:,nvel(i))/ulocal(:,nden))+sos(:) ) * dt/h_arr(i,:)
+  END DO
+  cfl_out = MAX (cfl_out, MAXVAL(cfl(:,:)))
+  CALL parallel_global_sum(REALMAXVAL=cfl_out)
+
+  maxMa = MAXVAL(SQRT(SUM(ulocal(:,nvel(1):nvel(dim))**2,DIM=2)/ulocal(i,nden)**2)/sos(:))
+  CALL parallel_global_sum(REALMAXVAL=maxMa)
+  mynwlt_global = nwlt
+  CALL parallel_global_sum (INTEGER=mynwlt_global)
+    IF (par_rank.EQ.0) THEN
+       PRINT *, '**********************************************************'
+       PRINT *, 'max Ma = ', maxMa
+       PRINT *, 'CFL    = ', cfl_out
+       PRINT *, 'it     = ', it,             '  t       = ', t
+       PRINT *, 'iwrite = ', iwrite,         '  dt      = ', dt 
+       PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
+       PRINT *, 'j_lev  = ', j_lev,          '  twrite  = ', twrite
+       PRINT *, 'nwlt_g = ', mynwlt_global,  '  cpu     = ', timer_val(2)
+       PRINT *, 'nwlt   = ', nwlt,           '  eps     = ', eps
+       PRINT *, '**********************************************************'
+    END IF
+    maxMa = MIN(maxMa,1.0_pr)
+END SUBROUTINE user_cal_cfl
+
+SUBROUTINE user_init_sgs_model( )
+  IMPLICIT NONE
+END SUBROUTINE user_init_sgs_model
+SUBROUTINE  user_sgs_force (u_loc, nlocal)
+  IMPLICIT NONE
+  INTEGER,                         INTENT (IN) :: nlocal
+  REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_loc
+END SUBROUTINE  user_sgs_force
+FUNCTION user_sound_speed (u, neq, nwlt)
+  IMPLICIT NONE
+  INTEGER, INTENT(IN) :: nwlt, neq
+  REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
+  REAL (pr), DIMENSION (nwlt) :: user_sound_speed
+  user_sound_speed(:) = 0.0_pr
+END FUNCTION user_sound_speed
+SUBROUTINE  user_pre_process
+  IMPLICIT NONE
+END SUBROUTINE user_pre_process
+SUBROUTINE  user_post_process
+  IMPLICIT NONE
+END SUBROUTINE user_post_process
+
+END MODULE user_case
