@@ -3814,7 +3814,7 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
   REAL (pr), DIMENSION(nwlt,dim) :: cfl
   REAL (pr), DIMENSION(dim,nwlt) :: h_arr
   REAL (pr), DIMENSION(nwlt) :: gam, sos
-  INTEGER :: l, mynwlt_global
+  INTEGER :: l, mynwlt_global, fullnwlt
 
   use_default = .FALSE.
 
@@ -3841,6 +3841,7 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
   maxMa = MAXVAL(SQRT(SUM(ulocal(:,nvel(1):nvel(dim))**2,DIM=2)/ulocal(i,nden)**2)/sos(:))
   CALL parallel_global_sum(REALMAXVAL=maxMa)
   mynwlt_global = nwlt
+  fullnwlt = PRODUCT(mxyz(:)*2**(j_lev-1))
   CALL parallel_global_sum (INTEGER=mynwlt_global)
     IF (par_rank.EQ.0) THEN
        PRINT *, '**********************************************************'
@@ -3851,6 +3852,7 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
        PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
        PRINT *, 'j_lev  = ', j_lev,          '  twrite  = ', twrite
        PRINT *, 'nwlt_g = ', mynwlt_global,  '  cpu     = ', timer_val(2)
+       PRINT *, 'n_all  = ', fullnwlt,       '  n%      = ', REAL(mynwlt_global,pr)/REAL(fullnwlt,pr)
        PRINT *, 'nwlt   = ', nwlt,           '  eps     = ', eps
        PRINT *, '**********************************************************'
     END IF
