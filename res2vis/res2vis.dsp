@@ -71,18 +71,19 @@ LINK32=link.exe
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE F90 /check:bounds /compile_only /dbglibs /debug:full /nologo /traceback /warn:argument_checking /warn:nofileopt
-# ADD F90 /check:bounds /compile_only /dbglibs /debug:none /define:TREE_VERSION=0 /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /optimize:3 /stand:f95 /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /warn:unused
-# SUBTRACT F90 /assume:underscore
+# ADD F90 /browser /check:bounds /check:format /check:noflawed_pentium /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:general /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /traceback /warn:argument_checking /warn:noalignments /warn:nofileopt /warn:nousage /fpp:"/m"
+# SUBTRACT F90 /warn:declarations /warn:unused
 # ADD BASE CPP /nologo /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /GZ /c
-# ADD CPP /nologo /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /D "CGNS_LIB" /FR /YX /FD /GZ /c
+# ADD CPP /nologo /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /D "_AFXDLL" /D "CGNS_LIB" /FR /YX /FD /GZ /c
 # ADD BASE RSC /l 0x409 /d "_DEBUG"
-# ADD RSC /l 0x409 /d "_DEBUG"
+# ADD RSC /l 0x409 /d "_DEBUG" /d "_AFXDLL"
 BSC32=bscmake.exe
 # ADD BASE BSC32 /nologo
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /subsystem:console /debug /machine:I386 /pdbtype:sept
-# ADD LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x3b9aca00 /subsystem:console /debug /machine:I386 /pdbtype:sept
+# ADD LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x1dcd6500 /subsystem:console /debug /machine:I386
+# SUBTRACT LINK32 /incremental:no /pdbtype:<none>
 
 !ENDIF 
 
@@ -96,7 +97,7 @@ LINK32=link.exe
 # Begin Source File
 
 SOURCE=..\additional_nodes.f90
-DEP_F90_ADDIT=\
+NODEP_F90_ADDIT=\
 	".\Debug\debug_vars.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\wlt_vars.mod"\
@@ -108,15 +109,9 @@ SOURCE="..\C++\amr.cxx"
 # End Source File
 # Begin Source File
 
-SOURCE=..\autoCAD_geometry.f90
-DEP_F90_AUTOC=\
-	".\Debug\precision.mod"\
-	
-# End Source File
-# Begin Source File
-
 SOURCE=..\post_process\visualization\code1.f90
-DEP_F90_CODE1=\
+NODEP_F90_CODE1=\
+	".\Debug\code_aux.mod"\
 	".\Debug\debug_vars.mod"\
 	".\Debug\field.mod"\
 	".\Debug\io_3D.mod"\
@@ -126,21 +121,19 @@ DEP_F90_CODE1=\
 	".\Debug\precision.mod"\
 	".\Debug\share_consts.mod"\
 	".\Debug\sizes.mod"\
+	".\Debug\tree_database_f.mod"\
 	".\Debug\wlt_trns_mod.mod"\
 	".\Debug\wlt_trns_vars.mod"\
 	".\Debug\wlt_vars.mod"\
-	
-NODEP_F90_CODE1=\
-	".\Debug\code_aux.mod"\
-	".\Debug\tree_database_f.mod"\
 	
 # End Source File
 # Begin Source File
 
 SOURCE=..\post_process\visualization\code_aux.f90
-DEP_F90_CODE_=\
+NODEP_F90_CODE_=\
 	".\Debug\db_tree.mod"\
 	".\Debug\db_tree_vars.mod"\
+	".\Debug\debug_vars.mod"\
 	".\Debug\field.mod"\
 	".\Debug\io_3D.mod"\
 	".\Debug\parallel.mod"\
@@ -148,13 +141,11 @@ DEP_F90_CODE_=\
 	".\Debug\precision.mod"\
 	".\Debug\share_consts.mod"\
 	".\Debug\sizes.mod"\
+	".\Debug\tree_database_f.mod"\
 	".\Debug\wlt_trns_mod.mod"\
 	".\Debug\wlt_trns_util_mod.mod"\
 	".\Debug\wlt_trns_vars.mod"\
 	".\Debug\wlt_vars.mod"\
-	
-NODEP_F90_CODE_=\
-	".\Debug\tree_database_f.mod"\
 	
 # End Source File
 # Begin Source File
@@ -164,29 +155,26 @@ SOURCE=..\coord_mapping.f90
 # Begin Source File
 
 SOURCE=..\db_tree.f90
-DEP_F90_DB_TR=\
+NODEP_F90_DB_TR=\
 	".\Debug\additional_nodes.mod"\
 	".\Debug\db_tree_vars.mod"\
 	".\Debug\debug_vars.mod"\
 	".\Debug\io_3D_vars.mod"\
 	".\Debug\parallel.mod"\
-	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\share_consts.mod"\
 	".\Debug\sizes.mod"\
+	".\Debug\tree_database_f.mod"\
 	".\Debug\util_vars.mod"\
 	".\Debug\wlt_trns_util_mod.mod"\
 	".\Debug\wlt_trns_vars.mod"\
 	".\Debug\wlt_vars.mod"\
 	
-NODEP_F90_DB_TR=\
-	".\Debug\tree_database_f.mod"\
-	
 # End Source File
 # Begin Source File
 
 SOURCE=..\db_tree_vars.f90
-DEP_F90_DB_TRE=\
+NODEP_F90_DB_TRE=\
 	".\Debug\precision.mod"\
 	".\Debug\user_case_db.mod"\
 	
@@ -197,15 +185,26 @@ SOURCE=..\debug_vars.f90
 # End Source File
 # Begin Source File
 
+SOURCE="\My Desktop\work_wlt_3d_DBs\trunk\domain_geometric.f90"
+# End Source File
+# Begin Source File
+
+SOURCE="\My Desktop\work_wlt_3d_DBs\trunk\domain_zoltan_empty.f90"
+NODEP_F90_DOMAI=\
+	".\Debug\precision.mod"\
+	
+# End Source File
+# Begin Source File
+
 SOURCE=..\elliptic_solve_3d_vars.f90
-DEP_F90_ELLIP=\
+NODEP_F90_ELLIP=\
 	".\Debug\precision.mod"\
 	
 # End Source File
 # Begin Source File
 
 SOURCE=..\input_files_reader.f90
-DEP_F90_INPUT=\
+NODEP_F90_INPUT=\
 	".\Debug\debug_vars.mod"\
 	".\Debug\precision.mod"\
 	
@@ -221,14 +220,13 @@ SOURCE="..\C++\io.cxx"
 # Begin Source File
 
 SOURCE=..\io_3d.f90
-DEP_F90_IO_3D=\
+NODEP_F90_IO_3D=\
 	".\Debug\additional_nodes.mod"\
 	".\Debug\debug_vars.mod"\
 	".\Debug\elliptic_vars.mod"\
 	".\Debug\field.mod"\
 	".\Debug\input_file_reader.mod"\
 	".\Debug\io_3D_vars.mod"\
-	".\Debug\misc_vars.mod"\
 	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\penalization.mod"\
@@ -250,15 +248,16 @@ SOURCE=..\io_3d_vars.f90
 # Begin Source File
 
 SOURCE=..\parallel.f90
-DEP_F90_PARAL=\
+NODEP_F90_PARAL=\
 	".\Debug\db_tree_vars.mod"\
-	".\Debug\pde.mod"\
+	".\Debug\debug_vars.mod"\
+	".\Debug\domain_geometric.mod"\
+	".\Debug\domain_zoltan.mod"\
+	".\Debug\mpif.h"\
 	".\Debug\precision.mod"\
 	".\Debug\user_case_db.mod"\
+	".\Debug\wlt_trns_util_mod.mod"\
 	".\Debug\wlt_vars.mod"\
-	
-NODEP_F90_PARAL=\
-	".\Debug\mpif.h"\
 	
 # End Source File
 # Begin Source File
@@ -280,9 +279,8 @@ SOURCE=..\user_case_stubs.PARAMS.f90
 # Begin Source File
 
 SOURCE=..\util_3d.f90
-DEP_F90_UTIL_=\
+NODEP_F90_UTIL_=\
 	".\Debug\debug_vars.mod"\
-	".\Debug\misc_vars.mod"\
 	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
@@ -296,8 +294,9 @@ DEP_F90_UTIL_=\
 # Begin Source File
 
 SOURCE=..\vector_util.f90
-DEP_F90_VECTO=\
+NODEP_F90_VECTO=\
 	".\Debug\debug_vars.mod"\
+	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\share_consts.mod"\
@@ -309,7 +308,7 @@ DEP_F90_VECTO=\
 # Begin Source File
 
 SOURCE=..\wavelet_3d.f90
-DEP_F90_WAVEL=\
+NODEP_F90_WAVEL=\
 	".\Debug\precision.mod"\
 	".\Debug\sizes.mod"\
 	".\Debug\wlt_trns_vars.mod"\
@@ -319,7 +318,7 @@ DEP_F90_WAVEL=\
 # Begin Source File
 
 SOURCE=..\wavelet_3d_tree.f90
-DEP_F90_WAVELE=\
+NODEP_F90_WAVELE=\
 	".\Debug\additional_nodes.mod"\
 	".\Debug\db_tree.mod"\
 	".\Debug\debug_vars.mod"\
@@ -331,20 +330,18 @@ DEP_F90_WAVELE=\
 	".\Debug\precision.mod"\
 	".\Debug\share_consts.mod"\
 	".\Debug\sizes.mod"\
+	".\Debug\tree_database_f.mod"\
 	".\Debug\user_case_db.mod"\
 	".\Debug\util_vars.mod"\
 	".\Debug\wlt_trns_util_mod.mod"\
 	".\Debug\wlt_trns_vars.mod"\
 	".\Debug\wlt_vars.mod"\
 	
-NODEP_F90_WAVELE=\
-	".\Debug\tree_database_f.mod"\
-	
 # End Source File
 # Begin Source File
 
 SOURCE=..\wavelet_3d_tree_vars.f90
-DEP_F90_WAVELET=\
+NODEP_F90_WAVELET=\
 	".\Debug\db_tree_vars.mod"\
 	".\Debug\wlt_vars.mod"\
 	
@@ -352,15 +349,18 @@ DEP_F90_WAVELET=\
 # Begin Source File
 
 SOURCE=..\wavelet_3d_vars.f90
-DEP_F90_WAVELET_=\
+NODEP_F90_WAVELET_=\
 	".\Debug\precision.mod"\
 	
 # End Source File
 # Begin Source File
 
 SOURCE=..\wavelet_filters.f90
-DEP_F90_WAVELET_F=\
+NODEP_F90_WAVELET_F=\
+	".\Debug\db_tree.mod"\
+	".\Debug\db_tree_vars.mod"\
 	".\Debug\debug_vars.mod"\
+	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\precision.mod"\
 	".\Debug\sizes.mod"\
@@ -374,14 +374,14 @@ DEP_F90_WAVELET_F=\
 # Begin Source File
 
 SOURCE=..\wavelet_filters_vars.f90
-DEP_F90_WAVELET_FI=\
+NODEP_F90_WAVELET_FI=\
 	".\Debug\precision.mod"\
 	
 # End Source File
 # Begin Source File
 
 SOURCE=..\wlt_3d_main_vars.f90
-DEP_F90_WLT_3=\
+NODEP_F90_WLT_3=\
 	".\Debug\precision.mod"\
 	
 # End Source File
@@ -389,6 +389,10 @@ DEP_F90_WLT_3=\
 # Begin Group "Header Files"
 
 # PROP Default_Filter "h;hpp;hxx;hm;inl;fi;fd"
+# Begin Source File
+
+SOURCE="\My Desktop\work_wlt_3d_DBs\trunk\C++\amr.h"
+# End Source File
 # Begin Source File
 
 SOURCE="..\C++\cgnslib.h"
@@ -404,6 +408,14 @@ SOURCE="..\C++\io.h"
 # Begin Source File
 
 SOURCE="..\C++\lowercase.h"
+# End Source File
+# Begin Source File
+
+SOURCE="\My Desktop\work_wlt_3d_DBs\trunk\C++\tll_tree.h"
+# End Source File
+# Begin Source File
+
+SOURCE="\My Desktop\work_wlt_3d_DBs\trunk\C++\tree.h"
 # End Source File
 # End Group
 # Begin Group "Resource Files"

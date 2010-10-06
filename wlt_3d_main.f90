@@ -107,7 +107,8 @@ PROGRAM wavelet_transform
   INTEGER :: i1(1), ixyz(3) !test 
   
 
-#ifdef OLEG_CONV !OLEG: convergence test
+#ifdef OLEG_CONV
+  !OLEG: convergence test
   INTEGER :: iwrite_init
 #endif
   
@@ -136,8 +137,6 @@ PROGRAM wavelet_transform
 #else
   CALL read_command_line_input      !      this is normal usage
 #endif
-  
-  
   
   
   ! Read .inp input parameters file
@@ -508,7 +507,8 @@ PROGRAM wavelet_transform
 
 
      
-#ifdef OLEG_CONV !OLEG: convergence test
+#ifdef OLEG_CONV
+     !OLEG: convergence test
      iwrite_init = iwrite
      PRINT *, 'CONVERGENCE TEST: doing double loop for eta and eps'
      EPS_LOOP: DO WHILE(eps >= eps_run) 
@@ -525,7 +525,7 @@ PROGRAM wavelet_transform
      new_grid = .TRUE. !tmp
      j_mx_adj = j_mx !tmp
 
-     DO WHILE (new_grid .AND. iter <= j_lev+2 .AND. iter /= -1)
+     INITIAL_COONDITIONS_LOOP: DO WHILE (new_grid .AND. iter <= j_lev+2 .AND. iter /= -1)
 
         iter = iter+1
 
@@ -600,7 +600,7 @@ PROGRAM wavelet_transform
            CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,0) .AND. n_var_interpolate(:,0)) )
         END IF
 
-        !a
+        !
         !============ Additional variables to base grid adaptation
         ! 
         !
@@ -619,8 +619,6 @@ PROGRAM wavelet_transform
         CALL user_scalar_vars( 0 ) !update any user defined scalar variables
         
         CALL scales (0, u, nwlt, n_var, n_var_adapt(:,0), n_var_index(:), scl, scl_fltwt)
-
-
 
 
         !
@@ -698,10 +696,6 @@ PROGRAM wavelet_transform
         CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
 
 
-
-
-
-
         !************ Analyzing wavelet coefficients ***************
         !*        Start grid adaptation criteria                   *
         !*    Coefficients below EPS threshold are set to zero     *
@@ -719,9 +713,6 @@ PROGRAM wavelet_transform
         CALL adapt_grid( 0  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
                 adj_type, scl ,new_grid)
         
-
-
-
         IF( BTEST(debug_level,0) ) THEN        ! print statistics from MAIN
            num1_tmp = num1_tmp + 1             ! number of adapt_grid calls
            IF (par_rank.EQ.0) THEN
@@ -810,9 +801,13 @@ PROGRAM wavelet_transform
            iter = 1
            j_mx_adj = j_mx
         END IF
+
         
         IF( BTEST(debug_level,0) ) PAUSE
-     END DO
+
+		IF(IC_SINGLE_LOOP) EXIT INITIAL_COONDITIONS_LOOP
+
+     END DO INITIAL_COONDITIONS_LOOP
      
      
 #ifdef OLEG_CONV
@@ -897,7 +892,7 @@ PROGRAM wavelet_transform
   ! reuse all the timers for the main loop
   CALL timer_reset_all
 
-
+  
   !*************************************************************
   !  BEGIN TIME INTEGRATION LOOP
   !*************************************************************
@@ -908,7 +903,7 @@ PROGRAM wavelet_transform
      CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
      iwrite = iwrite + 1
   END IF
-
+  
   !*********** Initial Conditions ************
   IF(IC_restart) THEN
      twrite = t + dtwrite 
@@ -925,7 +920,7 @@ PROGRAM wavelet_transform
   
   
   first_time_integration_iter = .TRUE.
-  IF (IC_restart_mode .eq. 0) dt_original = dt
+  IF (IC_restart_mode < 1) dt_original = dt
   ALLOCATE ( force(1:dim), STAT=io_status )
   CALL test_alloc( io_status, 'force in main', dim )
   force = 0.0_pr
@@ -1102,10 +1097,8 @@ PROGRAM wavelet_transform
      CALL timer_reset(8); CALL timer_start(8)
      CALL cal_cfl (u(:,1:n_integrated), cfl)
      IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'CFL = ', cfl
-    
      IF (cfl>cflmax) THEN !--Limit time step
         IF (par_rank.EQ.0) PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , MIN(dt * cflmax/cfl,dt_original)
-        
         dt = MIN(dtmax,dt * cflmax/cfl,dt_original)
         !OLEG. I have commented this out because I want to dump every time step, without limiting dt by dt_write..
         ! we will come up with an input flag for this as soona s I can. D.G.

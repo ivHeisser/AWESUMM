@@ -291,6 +291,7 @@ CONTAINS
     USE wlt_trns_vars             ! indx_DB
     USE db_tree_vars              ! node pointers
     USE parallel                  ! par_size, IC_par_proc_tree, IC_par_size
+    USE debug_vars
 #ifdef MULTIPROC
     USE db_tree                   ! request_boundary_nodes()
 #endif
@@ -310,7 +311,7 @@ CONTAINS
          i_p(0:dim), i_pm(0:dim), i, xyz(1:dim), ierror, &
          xyz_e(1:dim), j_max_to_consider, domain, proc, add_size, &
          i_pj_tree(0:dim), num_trees(dim), xyz_tr(dim), SEED(2), &
-         do_rdl                                                       ! max random multiplier for domain numbers
+         do_rdl, mxv                                                  ! max random multiplier for domain numbers
     REAL*8 :: f_in(1:n_var)                                           ! single node function values
     INTEGER :: lev_stat(1:j_lev)                                      ! number of points at each level
     INTEGER, ALLOCATABLE :: dom_stat(:), &                            ! number of points at each domain
@@ -359,50 +360,60 @@ CONTAINS
     IF (PRESENT(RDL)) do_rdl = RDL
     
     
-    IF (PRESERVE_DECOMPOSITION.AND.i_domain.GT.0) THEN
-       ! j_tree_root set to j_mn for visualization tree and may differ from that in .res
-       ! therefore it has to be computed here; mxyz and prd_old are the same
-       i = 1
-       DO WHILE (PRODUCT( mxyz(1:dim)*2**(i-1) + 1 - prd_old(1:dim) ) .LT. SIZE(IC_par_proc_tree))
-          i = i + 1
-       END DO
-       ! j_tree_root <--> i
-       num_trees(1:dim) = mxyz(1:dim)*2**(i-1) + 1 - prd_old(1:dim)
-       i_pj_tree(0) = 1
-       DO i=1,dim
-          i_pj_tree(i) = i_pj_tree(i-1)*num_trees(i)
-       END DO
-       IF (PRODUCT(num_trees).NE.SIZE(IC_par_proc_tree)) THEN
-          PRESERVE_DECOMPOSITION = .FALSE.
-          PRINT *, 'WARNING: Unable to preseve the original domain partritioning on a single'
-          PRINT *, '         processor. Try running in parallel if partitioning is required.'
-          PRINT *, 'num_trees = ', num_trees
-          PRINT *, 'SIZE(IC_par_proc_tree) = ', SIZE(IC_par_proc_tree)
-       END IF
-    END IF
-    
-    
     IF (i_domain.GT.0) THEN
+       IF (PRESERVE_DECOMPOSITION) THEN
+          IF (debug_level.GT.0) PRINT *, 'SIZE(IC_par_proc_tree)=', SIZE(IC_par_proc_tree)
+          IF (debug_level.GT.1) PRINT *, 'IC_par_proc_tree=', IC_par_proc_tree
+          ! j_tree_root set to j_mn for visualization tree and may differ from that in .res
+          ! therefore it has to be computed here; mxyz and prd_old are the same
+          i = 1
+          DO WHILE (PRODUCT( mxyz(1:dim)*2**(i-1) + 1 - prd_old(1:dim) ) .LT. SIZE(IC_par_proc_tree))
+             i = i + 1
+          END DO
+          ! j_tree_root <--> i
+          num_trees(1:dim) = mxyz(1:dim)*2**(i-1) + 1 - prd_old(1:dim)
+          i_pj_tree(0) = 1
+          DO i=1,dim
+             i_pj_tree(i) = i_pj_tree(i-1)*num_trees(i)
+          END DO
+          IF (PRODUCT(num_trees).NE.SIZE(IC_par_proc_tree)) THEN
+             PRESERVE_DECOMPOSITION = .FALSE.
+             PRINT *, 'WARNING: Unable to preseve the original domain partritioning on a single'
+             PRINT *, '         processor. Try running in parallel if partitioning is required.'
+             PRINT *, 'num_trees = ', num_trees
+             PRINT *, 'SIZE(IC_par_proc_tree) = ', SIZE(IC_par_proc_tree)
+          END IF
+       END IF
+       
+       
        ! randomize domain numbers (for better visualization)
-       ALLOCATE (dom_rnd_mult(0:MAXVAL(IC_par_proc_tree)), dom_loc(0:MAXVAL(IC_par_proc_tree)))
-       SEED = 54321
-       CALL RANDOM_SEED(PUT=SEED)
-       dom_rnd_mult = 1
-       DO i=0,MAXVAL(IC_par_proc_tree)
-          CALL RANDOM_NUMBER (rnd)
-          dom_rnd_mult(i) = INT(rnd*do_rdl)
-          dom_loc(i) = i
-       END DO
+       mxv = MAXVAL(IC_par_proc_tree)
+       IF (debug_level.GT.0) PRINT *, 'MAXVAL(IC_par_proc_tree)=', mxv
+       ALLOCATE ( dom_rnd_mult(0:mxv), dom_loc(0:mxv) )
        ! for default value of maximum random domain number, 0,
        ! do not randomize domain numbers
-       IF (do_rdl.EQ.0) dom_rnd_mult = 1
+       IF (do_rdl.EQ.0) THEN
+          dom_rnd_mult = 1
+       ELSE
+          SEED = 54321
+          CALL RANDOM_SEED(PUT=SEED)
+          DO i=0,mxv
+             CALL RANDOM_NUMBER (rnd)
+             dom_rnd_mult(i) = INT(rnd*do_rdl)
+          END DO
+       END IF
+       DO i=0,mxv
+          dom_loc(i) = i
+       END DO
+       
+       
        !
        ! manual adjustment for domains to look separately with standard paraview colormap
        !
 !!$       dom_rnd_mult = 1
-!!$       CALL switch_ij (dom_loc, MAXVAL(IC_par_proc_tree), 4, 5)
-!!$       CALL switch_ij (dom_loc, MAXVAL(IC_par_proc_tree), 6, 7)
-!!$       CALL switch_ij (dom_loc, MAXVAL(IC_par_proc_tree), 0, 1)
+!!$       CALL switch_ij (dom_loc, mxv, 4, 5)
+!!$       CALL switch_ij (dom_loc, mxv, 6, 7)
+!!$       CALL switch_ij (dom_loc, mxv, 0, 1)
     END IF
 
 
@@ -648,16 +659,16 @@ CONTAINS
     
     ! statistics
     IF (i_level.GT.0) THEN
-!       WRITE (*,'(A,I3,A,'//CHAR(ICHAR('0')+j_lev)//'I8)') &
-!            ' number of nodes at levels 1:', j_lev, ' is', lev_stat(1:j_lev)
+       WRITE (*,'(A,I3,A,'//CHAR(ICHAR('0')+j_lev)//'I8)') &
+            ' number of nodes at levels 1:', j_lev, ' is', lev_stat(1:j_lev)
     END IF
     IF (i_domain.GT.0) THEN
        ii = par_size                                                     ! active length of dom_stat
        IF (PRESERVE_DECOMPOSITION) ii = IC_par_size                      ! ...
        kk = CEILING( LOG(REAL(MAXVAL(dom_stat)+1,pr))/LOG(10.0_pr) ) + 1 ! field
        
-!       WRITE (*,'(A,I3,A,'//CHAR(ICHAR('0')+ii)//'I'//CHAR(ICHAR('0')+kk)//')') &
-!            ' number of nodes at domain 0 -', ii-1, ' is:', dom_stat(0:ii-1)
+       WRITE (*,'(A,I3,A,'//CHAR(ICHAR('0')+ii)//'I'//CHAR(ICHAR('0')+kk)//')') &
+            ' number of nodes at domain 0 -', ii-1, ' is:', dom_stat(0:ii-1)
     END IF
     IF (add_size.GT.0) THEN
        WRITE (*,'(" number of boundary nodes:",I8)') add_size

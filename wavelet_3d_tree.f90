@@ -691,6 +691,7 @@ CONTAINS
          trnsf_type, wlt_type, &
          face_type, id, id1, &
          proc, ixyz(dim)
+    LOGICAL, PARAMETER :: tmp_void(1) = .TRUE.
     
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
@@ -1055,11 +1056,14 @@ CONTAINS
     END DO
 
     
-!!$#ifdef MULTIPROC
+#ifdef MULTIPROC
+    ! request IDs of ghosts in the boundary zone of the current processor
+    ! from the processor of their origin
+    CALL make_list_and_request( tmp_void, 1, list_gho, j_lev+1, IDMODE=.TRUE., IGNORENONEXISTENT=.TRUE. ) ! SEPT 2010
 !!$    ! synchronize ghosts (they may be added to all the lists)
 !!$    ! so, search list_all and add required nodes as ghosts
 !!$    IF( BTEST(debug_level,0) ) CALL make_list_and_inform (1, list_all, pos_gho)
-!!$#endif
+#endif
     
 
 #ifdef ADAPT_GRIDDEBUG
@@ -1405,7 +1409,7 @@ CONTAINS
     CALL add_ghost_DB_parallel_antea
 #endif
 
-
+    
     CALL add_ghost_DB
 !!$#ifdef MULTIPROC
 !!$    IF( BTEST(debug_level,0) ) CALL add_ghost_DB_parallel_postea ( CLEAN=.FALSE. )

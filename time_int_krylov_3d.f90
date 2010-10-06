@@ -142,9 +142,11 @@ SUBROUTINE kry_time_step (u, p,  nwlt_in, ddt, t_local)
         ireturn = .TRUE.
         m = m+1
      END IF
-	! PRINT *, '***********************************************'
-	! PRINT *, '*            t_local =',t_local
-	! PRINT *, '***********************************************'
+     IF (par_rank.EQ.0) THEN
+        PRINT *, '***********************************************'
+        PRINT *, '*            t_local =',t_local
+        PRINT *, '***********************************************'
+     END IF
   END DO
 
   !--Projection step

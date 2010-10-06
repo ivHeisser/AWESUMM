@@ -1761,7 +1761,8 @@ CONTAINS
 !!$    IF (is_ok(c_pointer1)) CALL db1(c_pointer1)
 
     ! get IDs of the nodes added as old from other processors (to complete j_d calculations)
-    CALL make_list_and_request( tmp_mask, tmp_mask_size, list_gho, j_lev, IDMODE=.TRUE. )
+    ! CALL make_list_and_request( tmp_mask, tmp_mask_size, list_gho, j_lev, IDMODE=.TRUE. ) SEPT 2010
+    CALL make_list_and_request( tmp_mask, tmp_mask_size, list_gho, j_lev+1, IDMODE=.TRUE. )
 
 !!$    PRINT *, par_rank,'$$3'
 !!$    ixyz1_DB(1)=0;ixyz1_DB(2)=15
@@ -3551,7 +3552,7 @@ CONTAINS
   !                      via DB_set_id_by_pointer, _NOT_ like in DB_add... or set_id
   !
   ! (this subroutine is empty for sequential code)
-  SUBROUTINE make_list_and_request( var, var_size, list, maxlev, IDMODE, ACT )
+  SUBROUTINE make_list_and_request( var, var_size, list, maxlev, IDMODE, ACT, IGNORENONEXISTENT )
     USE parallel                       ! procbuffer(1:par_size)
     USE wlt_vars                       ! j_mx
     USE db_tree_vars                   ! pointer
@@ -3559,7 +3560,8 @@ CONTAINS
          list, maxlev                                 ! use that list up to that level
     
     LOGICAL, INTENT(IN) :: var(1:var_size)            ! which variables to transfer
-    LOGICAL, OPTIONAL, INTENT(IN) :: IDMODE, ACT      ! transfer IDs instead of real function values
+    LOGICAL, OPTIONAL, INTENT(IN) :: IDMODE, ACT, &   ! transfer IDs instead of real function values
+         IGNORENONEXISTENT                            ! don't delete nonexistent on other pr nodes from the curr pr
 #ifdef MULTIPROC
     DECLARE_NODE_POINTER :: c_pointer, c_pointer1, c_pointer2
     INTEGER, ALLOCATABLE :: nodebuffer(:), &          ! store 1D node index
@@ -3570,7 +3572,7 @@ CONTAINS
          size_node, active_var, kk, &
          mode                                         ! transfer: 0-real, 1-ID
     INTEGER, PARAMETER :: ID_of_nonpresent_node = -1  ! mark non-present nodes with that ID in parallel_comm
-
+    LOGICAL :: IGNORE_NEN                             ! don't delete nonexistent on other pr nodes from the curr pr
 
     IF (PRESENT(ACT)) THEN
        !DEALLOCATE( nodebuffer, valuebuffer, ivaluebuffer )
@@ -3579,6 +3581,9 @@ CONTAINS
 
     mode = 0
     IF (PRESENT(IDMODE)) mode = 1
+
+    IGNORE_NEN = .FALSE.
+    IF (PRESENT(IGNORENONEXISTENT)) IGNORE_NEN = IGNORENONEXISTENT
     
     ! set numbers of nodes to request from other processors
     procbuffer(0:par_size-1) = 0
@@ -3654,7 +3659,7 @@ CONTAINS
           END DO
        END IF
     END DO
-
+    
 
     
 !!$    PRINT *, '@@  var_size=',var_size
@@ -3704,13 +3709,13 @@ CONTAINS
                             CALL DB_get_next_type_level_node (c_pointer)
 #endif
                             ! add nodes which were present and
-                            ! exclude non-present nodes with marked ID
+                            ! exclude non-present nodes with marked ID (if required by IGNORE_NEN flag)
                             IF (ivaluebuffer(num).NE.ID_of_nonpresent_node) THEN
                                CALL DB_set_id_by_pointer( c_pointer2, ivaluebuffer(num) )
                             ELSE
-                               CALL DB_remove_from_list_by_pointer( c_pointer2 )
+                               IF (.NOT.IGNORE_NEN) CALL DB_remove_from_list_by_pointer( c_pointer2 )
                             END IF
-                            CALL DB_get_coordinates_by_pointer ( c_pointer2, ixyz )
+!!$                            CALL DB_get_coordinates_by_pointer ( c_pointer2, ixyz )
 !!$                            IF (par_rank.EQ.0) PRINT *,'@@@',ivaluebuffer(num),'ixyz=',ixyz
                          END IF
                          

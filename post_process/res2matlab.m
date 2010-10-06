@@ -108,24 +108,23 @@ end
 % mode_int==1 <-> 'grid'   zstm := zstm inside res2matlab.f90
 
 %if dim == 3 & exist('x0') & exist('n0') % find the grid points between planes
-%if exist('x0') & exist('n0') % find the grid points between planes
-%  nplanes=size(n0,2);
-%  for i =1:nplanes
-%    n0(:,i)=n0(:,i)./norm(n0(:,i),2);
-%  end
-%  igrd=zeros(size(xstm));
-%  for i = 1:nplanes
-%    [ii]=find ( abs((xstm-x0(1)).*n0(1,i)+(ystm-x0(2)).*n0(2,i)+(zstm-x0(3)).*n0(3,i)) <= x0(4));
-%    igrd(ii)=1;
-%  end
-%  [ii]=find( igrd == 1); 
-%  xstm=xstm(ii);
-%  ystm=ystm(ii);
-%  zstm=zstm(ii);
-%  stm_indx=stm_indx(ii);
-%  istm=length(xstm);
-%end
+if exist('x0') & exist('n0') % find the grid points between planes
+  nplanes=size(n0,2);
+  for i =1:nplanes
+    n0(:,i)=n0(:,i)./norm(n0(:,i),2);
+  end
+  igrd=zeros(size(xstm));
+  for i = 1:nplanes
+    [ii]=find ( abs((xstm-x0(1)).*n0(1,i)+(ystm-x0(2)).*n0(2,i)+(zstm-x0(3)).*n0(3,i)) <= x0(4));
+    igrd(ii)=1;
+  end
+  [ii]=find( igrd == 1); 
+  xstm=xstm(ii);
+  ystm=ystm(ii);
+  zstm=zstm(ii);
+  stm_indx=stm_indx(ii);
   istm=length(xstm);
+end
 if  istm  == 0 
   fprintf(1,'Zero wlt Coefficients > eps, Raise the value of eps. exiting...\n')
   return

@@ -63,25 +63,25 @@ LINK32=link.exe
 # PROP BASE Output_Dir "Debug"
 # PROP BASE Intermediate_Dir "Debug"
 # PROP BASE Target_Dir ""
-# PROP Use_MFC 2
+# PROP Use_MFC 0
 # PROP Use_Debug_Libraries 1
 # PROP Output_Dir "Debug"
 # PROP Intermediate_Dir "Debug"
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE F90 /check:bounds /compile_only /dbglibs /debug:full /nologo /traceback /warn:argument_checking /warn:nofileopt
-# ADD F90 /browser /check:bounds /check:format /check:output_conversion /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /iface:nomixed_str_len_arg /iface:cref /include:"Debug/" /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /fpp:"/m"
+# ADD F90 /browser /check:bounds /check:format /check:noflawed_pentium /check:power /check:output_conversion /check:overflow /compile_only /dbglibs /debug:full /define:TREE_VERSION=0 /define:DECLARE_NODE_POINTER=INTEGER(pointer_pr) /define:"_MSC_VER" /fpp /fpscomp:ioformat /iface:nomixed_str_len_arg /iface:cref /nodefine /nologo /traceback /warn:argument_checking /warn:declarations /warn:nofileopt /fpp:"/m"
 # ADD BASE CPP /nologo /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /YX /FD /GZ /c
-# ADD CPP /nologo /MDd /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /D "_AFXDLL" /FR /YX /FD /GZ /c
+# ADD CPP /nologo /W3 /Gm /Gi /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_CONSOLE" /D "_MBCS" /FR /YX /FD /GZ /c
 # ADD BASE RSC /l 0x409 /d "_DEBUG"
-# ADD RSC /l 0x409 /d "_DEBUG" /d "_AFXDLL"
+# ADD RSC /l 0x409 /d "_DEBUG"
 BSC32=bscmake.exe
 # ADD BASE BSC32 /nologo
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /subsystem:console /debug /machine:I386 /pdbtype:sept
-# ADD LINK32 netcdf.lib /nologo /stack:0x1dcd6500 /subsystem:console /incremental:no /debug /machine:I386 /libpath:".."
-# SUBTRACT LINK32 /pdb:none
+# ADD LINK32 netcdf.lib kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /stack:0x3b9aca00 /subsystem:console /debug /machine:I386 /libpath:".."
+# SUBTRACT LINK32 /pdb:none /incremental:no
 
 !ENDIF 
 
@@ -181,6 +181,7 @@ NODEP_F90_DEFAU=\
 	".\Debug\debug_vars.mod"\
 	".\Debug\field.mod"\
 	".\Debug\io_3D.mod"\
+	".\Debug\io_3d_vars.mod"\
 	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
 	".\Debug\penalization.mod"\
@@ -546,38 +547,6 @@ NODEP_F90_PARAL=\
 # End Source File
 # Begin Source File
 
-SOURCE=..\WorkCases\Oleg\shanon\pe.f90
-DEP_F90_PE_F9=\
-	".\Debug\elliptic_mod.mod"\
-	".\Debug\elliptic_vars.mod"\
-	".\Debug\fft_module.mod"\
-	".\Debug\field.mod"\
-	".\Debug\input_file_reader.mod"\
-	".\Debug\io_3d_vars.mod"\
-	".\Debug\parallel.mod"\
-	".\Debug\pde.mod"\
-	".\Debug\penalization.mod"\
-	".\Debug\precision.mod"\
-	".\Debug\SGS_incompressible.mod"\
-	".\Debug\share_consts.mod"\
-	".\Debug\share_kry.mod"\
-	".\Debug\sizes.mod"\
-	".\Debug\util_mod.mod"\
-	".\Debug\util_vars.mod"\
-	".\Debug\vector_util_mod.mod"\
-	".\Debug\wavelet_filters_mod.mod"\
-	".\Debug\wlt_trns_mod.mod"\
-	".\Debug\wlt_trns_util_mod.mod"\
-	".\Debug\wlt_trns_vars.mod"\
-	".\Debug\wlt_vars.mod"\
-	
-# End Source File
-# Begin Source File
-
-SOURCE=..\WorkCases\Oleg\shanon\pe.PARAMS.f90
-# End Source File
-# Begin Source File
-
 SOURCE=..\r1mach.f
 
 !IF  "$(CFG)" == "wlt_tree_c - Win32 Release"
@@ -641,7 +610,7 @@ NODEP_F90_READ_I=\
 
 SOURCE=..\read_netcdf.f90
 DEP_F90_READ_N=\
-	"..\netcdf.inc"\
+	"\My Desktop\work_wlt_3d_DBs\trunk\netcdf.inc"\
 	
 # ADD F90 /iface:default
 # End Source File
@@ -688,6 +657,14 @@ NODEP_F90_SPECT=\
 	".\Debug\fft_module.mod"\
 	".\Debug\wlt_vars.mod"\
 	
+# End Source File
+# Begin Source File
+
+SOURCE="\My Desktop\work_wlt_3d_DBs\trunk\WorkCases\Oleg\time-periodic\time-periodic.f90"
+# End Source File
+# Begin Source File
+
+SOURCE="\My Desktop\work_wlt_3d_DBs\trunk\WorkCases\Oleg\time-periodic\time-periodic.PARAMS.f90"
 # End Source File
 # Begin Source File
 
@@ -856,6 +833,7 @@ NODEP_F90_WAVELET_=\
 SOURCE=..\wavelet_filters.f90
 NODEP_F90_WAVELET_F=\
 	".\Debug\db_tree.mod"\
+	".\Debug\db_tree_vars.mod"\
 	".\Debug\debug_vars.mod"\
 	".\Debug\parallel.mod"\
 	".\Debug\pde.mod"\
