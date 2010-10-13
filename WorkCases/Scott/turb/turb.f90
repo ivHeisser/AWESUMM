@@ -2122,7 +2122,7 @@ CONTAINS
     uur(:,5) = uur(:,5)+Pbar 
     IF (bigiter .EQ. 1) myu(:,nprs) = uur(:,5)
  
-    IF (u2type .NE. 1) THEN
+    IF (u2type .GT. 1) THEN
       DO i=1,3
          CALL parrtoft(myu(:,nvel(i)),uuf(:,:,:,i))
       END DO
@@ -2241,7 +2241,7 @@ CONTAINS
    END IF
    uur(:,6) = uur(:,6)-myu(:,nden) !rho1
  
-   IF (u2type == 1) THEN
+   IF (u2type .LE. 1) THEN
      uur(:,1:3) = 0.0_pr !drho'/dt=0
    ELSE !NEED TO FIND drho'/dt term
      uuf(:,:,:,1) = 0.0_pr
@@ -2267,15 +2267,17 @@ CONTAINS
         uur(:,myindi) = uur(:,myindi)/myu(:,nden)  !1/rho^0* F^-1[i/k_j*F(drho'/dt)] 
      END DO
    END IF
-   const=SUM(1.0_pr/myu(:,nden))
-   CALL parallel_global_sum(REAL=const)
-   DO i=1,3
-     IF (myverblev.GT.0) WRITE(*,'("Proc:", I7," drhodt vs. conv: dir=",I1," ",E12.5," ",E12.5)') par_rank, i, MAXVAL(ABS(uur(:,i))),MAXVAL(ABS( uur(:,6)*myu(:,nvel(i))/myu(:,nden)))
-     uur(:,i) = uur(:,i) - uur(:,6)*myu(:,nvel(i))/myu(:,nden)
-     avgspot=SUM(uur(:,i))
-     CALL parallel_global_sum(REAL=avgspot)
-     uur(:,i) = uur(:,i) + (u2avg - avgspot)/const/myu(:,nden)
-   END DO 
+   IF (u2type .GT. 0) THEN
+      const=SUM(1.0_pr/myu(:,nden))
+      CALL parallel_global_sum(REAL=const)
+      DO i=1,3
+        IF (myverblev.GT.0) WRITE(*,'("Proc:", I7," drhodt vs. conv: dir=",I1," ",E12.5," ",E12.5)') par_rank, i, MAXVAL(ABS(uur(:,i))),MAXVAL(ABS( uur(:,6)*myu(:,nvel(i))/myu(:,nden)))
+        uur(:,i) = uur(:,i) - uur(:,6)*myu(:,nvel(i))/myu(:,nden)
+        avgspot=SUM(uur(:,i))
+        CALL parallel_global_sum(REAL=avgspot)
+        uur(:,i) = uur(:,i) + (u2avg - avgspot)/const/myu(:,nden)
+      END DO 
+   END IF
    IF (myverblev.GT.0) PRINT *, par_rank, 'MAXABS u2 VELOCITY: ', MAXVAL(ABS(uur(:,1:3)))
    uur(:,6) = uur(:,6)+myu(:,nden) !rho
 
@@ -3395,7 +3397,7 @@ CONTAINS
     CALL input_integer ('ReEtaIters',ReEtaIters,'stop','ReEtaIters: number of iterations to set Re')
     CALL input_integer ('ReMeth',ReMeth,'stop','ReEtaIters: base level for delta xyz - 1=j_lev,2=myj_IC,3=myj_IC+1,4=j_max')
     CALL input_integer ('rhotype',rhotype,'stop','rhotype: adiabatic formula for rho 1=true,2=approx')
-    CALL input_integer ('u2type',u2type,'stop','u2type: u2 addition type 1=simple,2=with drho/dt term')
+    CALL input_integer ('u2type',u2type,'stop','u2type: u2 addition type 0=nothing,1=simple,2=with drho/dt term')
     CALL input_integer ('myverblev',myverblev,'stop','myverblev: my verb level 0=print nothing,1=print some things,2=print all things')
     CALL input_integer ('myj_IC',myj_IC,'stop','myj_IC: >0=level of full grid IC, -1=J_MX, -2=J_MX-1, -3=j_lev_init')
     CALL input_integer ('PDFinitit',PDFinitit,'stop','PDFinitit: iter to start PDF writes, <0 to find next, =-10 if use t to set itPDF')

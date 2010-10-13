@@ -1405,7 +1405,7 @@ if numlines>-1
     xmax=max(x)-xoffset;
     ymin=min(y);
     ymax=max(y);
-    ymax=2*ymax-ymin
+    %ymax=2*ymax-ymin
     xbeg=max(fix(xoffset/(max(x)-min(x))*length(x)),1);
     xend=length(x)-fix(xoffset/(max(x)-min(x))*length(x));
     
@@ -1431,15 +1431,17 @@ if numlines>-1
         figure
     end
    % subplot(1,2,1)
-    for zslice = 1:nz
-%        set(cla,'nextplot','replace')
+
+    for myzslice = 1:nz*nz
+        zslice=mod(myzslice-1,nz-1)+1;
+        set(cla,'nextplot','replace')
 %        clf;
 %        l1=0.1;b1=0.1;w1=0.75;h1=0.75;
 %        ax1 = axes('position',[l1,b1,w1,h1]);
         surface(y,x,u_var(:,:,zslice)');
-hold on
-        surface(y+max(y(:)),x,u_var(:,:,zslice)');
-hold off
+%hold on
+%        surface(y+max(y(:)),x,u_var(:,:,zslice)');
+%hold off
         shading interp;
         view(az,el);
         if zmin==zmax
@@ -1458,7 +1460,7 @@ hold off
         set(gca,'xlim',[ymin,ymax],'ylim',[xmin,xmax],'zlim',[zmin,zmax]);
   %      set(gca,'FontSize',16)
   %      colorbar;
-        colorbar('location','southoutside')
+        colorbar
   %      colorbar('vert','FontSize',12);
         zlabel('solution')
         if( nz ~= 1 )
@@ -1469,7 +1471,7 @@ hold off
         end
         set(gca,'clim',[zmin,zmax])
         if( nz ~= 1 )
-            pause;
+            pause(0.01);
         end
 %        if (strcmp(myplot_comp , 'myvort'))
 %            vor_pal

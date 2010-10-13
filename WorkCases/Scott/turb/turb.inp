@@ -222,7 +222,7 @@ checkdivg = F   # checkdivg: T to check divergences in IC
 mydebug = F     # mydebug: T to do debugging steps
 
 rhotype = 1     # rhotype: adiabatic formula for rho 1=true,2=approx
-u2type = 1      # u2type: u2 addition type 1=simple,2=with drho/dt term
+u2type = 1      # u2type: u2 addition type 0=nothing,1=simple,2=with drho/dt term
 u2avg = 0.00000e-00     # u2avg: average value for u2 velocity
 u0avg = 0.00000e-00     # u0avg: average value for u0 velocity
 ########################################
