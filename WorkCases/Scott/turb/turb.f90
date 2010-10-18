@@ -1,4 +1,4 @@
-module parfft
+MODULE myparallel
   USE precision
   USE wlt_vars
   USE wavelet_filters_mod
@@ -18,6 +18,73 @@ module parfft
   USE field
   USE input_file_reader
   USE parallel
+
+#ifdef MULTIPROC
+    INTEGER, DIMENSION( 1:MPI_STATUS_SIZE ) :: status_recv
+    INTEGER :: ierr
+  CONTAINS
+    SUBROUTINE mympi_intsend(buf,num,toproc,toID)
+       INTEGER, INTENT(IN) :: num, toproc, toID
+       INTEGER, INTENT(IN) :: buf(num)
+       CALL MPI_SEND(buf, num, MPI_INTEGER, toproc, toID, MPI_COMM_WORLD, ierr)
+    END SUBROUTINE mympi_intsend
+    SUBROUTINE mympi_dblsend(buf,num,toproc,toID)
+       INTEGER, INTENT(IN) :: num, toproc, toID
+       REAL(pr), INTENT(IN) :: buf(num)
+       CALL MPI_SEND(buf, num, MPI_DOUBLE_PRECISION, toproc, toID, MPI_COMM_WORLD, ierr)
+    END SUBROUTINE mympi_dblsend
+    SUBROUTINE mympi_intrecv(buf,num,fmproc,fmID)
+       INTEGER, INTENT(IN) :: num, fmproc, fmID
+       INTEGER, INTENT(OUT) :: buf(num)
+       CALL MPI_RECV(buf, num, MPI_INTEGER, fmproc, fmID, MPI_COMM_WORLD, status_recv, ierr)
+    END SUBROUTINE mympi_intrecv
+    SUBROUTINE mympi_dblrecv(buf,num,fmproc,fmID)
+       INTEGER, INTENT(IN) :: num, fmproc, fmID
+       REAL(pr), INTENT(OUT) :: buf(num)
+       CALL MPI_RECV(buf, num, MPI_DOUBLE_PRECISION, fmproc, fmID, MPI_COMM_WORLD, status_recv, ierr)
+    END SUBROUTINE mympi_dblrecv
+#else
+  CONTAINS
+    SUBROUTINE mympi_intsend(buf,num,toproc,toID)
+       INTEGER :: num, toproc, toID
+       INTEGER :: buf(num)
+    END SUBROUTINE mympi_intsend
+    SUBROUTINE mympi_dblsend(buf,num,toproc,toID)
+       INTEGER :: num, toproc, toID
+       REAL(pr) :: buf(num)
+    END SUBROUTINE mympi_dblsend
+    SUBROUTINE mympi_intrecv(buf,num,fmproc,fmID)
+       INTEGER :: num, fmproc, fmID
+       INTEGER :: buf(num)
+    END SUBROUTINE mympi_intrecv
+    SUBROUTINE mympi_dblrecv(buf,num,fmproc,fmID)
+       INTEGER :: num, fmproc, fmID
+       REAL(pr) :: buf(num)
+    END SUBROUTINE mympi_dblrecv
+#endif
+END MODULE myparallel
+
+MODULE parfft
+  USE precision
+  USE wlt_vars
+  USE wavelet_filters_mod
+  USE elliptic_mod
+  USE elliptic_vars
+  USE wlt_trns_mod
+  USE wlt_trns_vars
+  USE wlt_trns_util_mod
+  USE io_3d_vars
+  USE util_mod
+  USE util_vars
+  USE share_consts
+  USE pde
+  USE sizes
+  USE share_kry
+  USE vector_util_mod
+  USE field
+  USE input_file_reader
+  USE parallel
+  USE myparallel
     INTEGER, PRIVATE :: nn1,nn2,nn3
     INTEGER, PRIVATE :: n1p, n2p, n3p, n1pp, n2d, n3d,  npts
     INTEGER, PRIVATE :: n1h, n2h, n3h, n1hp, n2hp, n3hp
@@ -38,7 +105,7 @@ module parfft
     INTEGER :: nloc, myverblev
     INTEGER, DIMENSION(:), allocatable :: globalID, localID, IDx, IDy
     REAL(pr) :: pi2, volconst, dfac1, dfac2, dfac3, dfacprod
-  contains
+  CONTAINS
   !-----------------------------
   ! Initialize fft routines
   ! --------------------------------
@@ -90,22 +157,22 @@ module parfft
     jumpy=n2p
     jumpz=n3p 
 
-    ! allocate table arrays
+    ! ALLOCATE table arrays
     IF (par_rank.EQ.0 .AND. myverblev .GT. 0) write(*,*) par_rank, 'Allocating table array  = trigsx , length = ', 3*n1h+1
-    if( allocated(trigsx ) ) deallocate(trigsx)
-    allocate( trigsx(3*n1h+1) )
+    IF( ALLOCATED(trigsx ) ) DEALLOCATE(trigsx)
+    ALLOCATE( trigsx(3*n1h+1) )
 
     IF (par_rank.EQ.0 .AND. myverblev .GT. 0) write(*,*) par_rank, 'Allocating table array  = trigsy , length = ', n2d
-    if( allocated(trigsy ) ) deallocate(trigsy)
-    allocate( trigsy(n2d) )
+    IF( ALLOCATED(trigsy ) ) DEALLOCATE(trigsy)
+    ALLOCATE( trigsy(n2d) )
 
     IF (par_rank.EQ.0 .AND. myverblev .GT. 0) write(*,*) par_rank, 'Allocating table array  = trigsz , length = ', n3d
-    if( allocated(trigsz ) ) deallocate(trigsz)
-    allocate( trigsz(n3d) )
+    IF( ALLOCATED(trigsz ) ) DEALLOCATE(trigsz)
+    ALLOCATE( trigsz(n3d) )
 
-    if( .not. allocated( ifaxx ) ) allocate( ifaxx(13) )
-    if( .not. allocated( ifaxy ) ) allocate( ifaxy(13) )
-    if( .not. allocated( ifaxz ) ) allocate( ifaxz(13) )
+    IF( .NOT. ALLOCATED( ifaxx ) ) ALLOCATE( ifaxx(13) )
+    IF( .NOT. ALLOCATED( ifaxy ) ) ALLOCATE( ifaxy(13) )
+    IF( .NOT. ALLOCATED( ifaxz ) ) ALLOCATE( ifaxz(13) )
  
      IF (par_rank.EQ.0 .AND. myverblev .GT. 0) write(*,*) par_rank, 'Initializing ffts'
      !initialize arrays for fft
@@ -132,36 +199,40 @@ module parfft
      IF (ALLOCATED(localID)) DEALLOCATE(localID)
      IF (ALLOCATED(IDx)) DEALLOCATE(IDx)
      IF (ALLOCATED(IDy)) DEALLOCATE(IDy)
-     ALLOCATE(globalID(allnlocs(1)),localID(allnlocs(1)),IDx(allnlocs(2)),IDy(allnlocs(3)))
+     ALLOCATE(globalID(allnlocs(1)),localID(allnlocs(1)))
+     ALLOCATE(IDx(allnlocs(2)))
+     ALLOCATE(IDy(allnlocs(3)))
 
      nextra = allnlocs(1) - nloc
      globalID(1:nloc) = globID(1:nloc)
      
-     niter = 1
-     IF (allmaxds(1,1) + 1 == Nglob(1)) THEN
-        DO k=allminds(3,1),MIN(allmaxds(3,1),Nglob(3)-2)
-           DO j=allminds(2,1),MIN(allmaxds(2,1),Nglob(2)-2)
-              globalID(nloc+niter) = Nglob(1) - 2 + (n1n+2)*j + (n1n+2)*(n2n+1)*k
-              globalID(nloc+niter+1) = Nglob(1) - 1 + (n1n+2)*j + (n1n+2)*(n2n+1)*k
-              niter=niter+2
+     IF (nextra .GT. 0) THEN
+        niter = 1
+        IF (allmaxds(1,1) + 1 == Nglob(1)) THEN
+           DO k=allminds(3,1),MIN(allmaxds(3,1),Nglob(3)-2)
+              DO j=allminds(2,1),MIN(allmaxds(2,1),Nglob(2)-2)
+                 globalID(nloc+niter) = Nglob(1) - 2 + (n1n+2)*j + (n1n+2)*(n2n+1)*k
+                 globalID(nloc+niter+1) = Nglob(1) - 1 + (n1n+2)*j + (n1n+2)*(n2n+1)*k
+                 niter=niter+2
+              END DO
            END DO
-        END DO
-     END IF
-     IF (allmaxds(2,1) + 1 == Nglob(2)) THEN
-        DO k=allminds(3,1),MIN(allmaxds(3,1),Nglob(3)-2)
-           DO i=allminds(1,1),allmaxds(1,1)
-              globalID(nloc+niter) = i + (n1n+2)*(Nglob(2) - 1) + (n1n+2)*(n2n+1)*k
-              niter=niter+1
+        END IF
+        IF (allmaxds(2,1) + 1 == Nglob(2)) THEN
+           DO k=allminds(3,1),MIN(allmaxds(3,1),Nglob(3)-2)
+              DO i=allminds(1,1),allmaxds(1,1)
+                 globalID(nloc+niter) = i + (n1n+2)*(Nglob(2) - 1) + (n1n+2)*(n2n+1)*k
+                 niter=niter+1
+              END DO
            END DO
-        END DO
-     END IF
-     IF (allmaxds(3,1) + 1 == Nglob(3)) THEN
-        DO j=allminds(2,1),allmaxds(2,1)
-           DO i=allminds(1,1),allmaxds(1,1)
-              globalID(nloc+niter) = i + (n1n+2)*j + (n1n+2)*(n2n+1)*(Nglob(3) - 1)
-              niter=niter+1
+        END IF
+        IF (allmaxds(3,1) + 1 == Nglob(3)) THEN
+           DO j=allminds(2,1),allmaxds(2,1)
+              DO i=allminds(1,1),allmaxds(1,1)
+                 globalID(nloc+niter) = i + (n1n+2)*j + (n1n+2)*(n2n+1)*(Nglob(3) - 1)
+                 niter=niter+1
+              END DO
            END DO
-        END DO
+        END IF
      END IF
      CALL myID_init(allnlocs(1),globalID,Nglob,localID)
 
@@ -186,36 +257,36 @@ module parfft
      kw22(:)=0.0_pr
      kw33(:)=0.0_pr
 
-!Setting up wave numbers, if domain is not 2*pi^3, then need the pi2/Lxyz terms
-  DO i=1,allnxyzs(1,2)/2
-     kw11(2*i-1)=REAL(i-1,pr) + REAL(allminds(1,2),pr)/2.0_pr !*pi2/Lxyz_init(1)
-     kw11(2*i)=kw11(2*i-1)
-  END DO
-  DO j=1,nn2/2
-     kw22(j)=REAL(j-1,pr)!*pi2/Lxyz_init(2)
-     kw22(j+nn2/2+1)=(REAL(j,pr)-REAL(nn2,pr)/2.0_pr)!*pi2/Lxyz_init(2)
-  END DO
-  kw22(nn2/2+1)=REAL(nn2,pr)/2.0_pr!*pi2/Lxyz_init(2)
-  IF (dim == 3) THEN
-     DO k=1,nn3/2
-        kw33(k)=REAL(k-1,pr)!*pi2/Lxyz_init(3)
-        kw33(k+nn3/2+1)=(REAL(k,pr)-REAL(nn3,pr)/2.0_pr)!*pi2/Lxyz_init(3)
+     !Setting up wave numbers, if domain is not 2*pi^3, then need the pi2/Lxyz terms
+     DO i=1,allnxyzs(1,2)/2
+        kw11(2*i-1)=REAL(i-1,pr) + REAL(allminds(1,2),pr)/2.0_pr !*pi2/Lxyz_init(1)
+        kw11(2*i)=kw11(2*i-1)
      END DO
-     kw33(nn3/2+1)=REAL(nn3,pr)/2.0_pr!*pi2/Lxyz_init(3)
-  END IF
-  dfac1=pi2/l1
-  dfac2=pi2/l2
-  dfac3=pi2/l3  
-  dfacprod = dfac1*dfac2*dfac3
-  kp11(:)=kw11(:)*dfac1
-  kp22(:)=kw22(:)*dfac2
-  kp33(:)=kw33(:)*dfac3 
-  gkw11(:)=0.0_pr
-  DO i=1,Nglob(1)/2
-     gkw11(2*i-1)=REAL(i-1,pr) !*pi2/Lxyz_init(1)
-     gkw11(2*i)=gkw11(2*i-1)
-  END DO
-  gkp11(:)=gkw11(:)*dfac1
+     DO j=1,nn2/2
+        kw22(j)=REAL(j-1,pr)!*pi2/Lxyz_init(2)
+        kw22(j+nn2/2+1)=(REAL(j,pr)-REAL(nn2,pr)/2.0_pr)!*pi2/Lxyz_init(2)
+     END DO
+     kw22(nn2/2+1)=REAL(nn2,pr)/2.0_pr!*pi2/Lxyz_init(2)
+     IF (dim == 3) THEN
+        DO k=1,nn3/2
+           kw33(k)=REAL(k-1,pr)!*pi2/Lxyz_init(3)
+           kw33(k+nn3/2+1)=(REAL(k,pr)-REAL(nn3,pr)/2.0_pr)!*pi2/Lxyz_init(3)
+        END DO
+        kw33(nn3/2+1)=REAL(nn3,pr)/2.0_pr!*pi2/Lxyz_init(3)
+     END IF
+     dfac1=pi2/l1
+     dfac2=pi2/l2
+     dfac3=pi2/l3  
+     dfacprod = dfac1*dfac2*dfac3
+     kp11(:)=kw11(:)*dfac1
+     kp22(:)=kw22(:)*dfac2
+     kp33(:)=kw33(:)*dfac3 
+     gkw11(:)=0.0_pr
+     DO i=1,Nglob(1)/2
+        gkw11(2*i-1)=REAL(i-1,pr) !*pi2/Lxyz_init(1)
+        gkw11(2*i)=gkw11(2*i-1)
+     END DO
+     gkp11(:)=gkw11(:)*dfac1
   END SUBROUTINE init_parfft
 
   SUBROUTINE parf_invdudx(ersatz,dir)
@@ -720,7 +791,6 @@ module parfft
     isign=-1 
     ureal(:) = 0.0_pr
     ureal(1:nloc) = uin(1:nloc)
-
     CALL myremap(ureal,allnlocs(1),globalID,Nglob,2,allminds(:,3),allmaxds(:,3),allnlocs(3),uy,IDy)
     CALL unvectorize(uy,allnlocs(3),allnxyzs(:,3),ersatzy)
 
@@ -732,24 +802,24 @@ module parfft
     !	-  comes back in real array, with real and imaginary
     !          parts alternating
     !	----------------------------------------------------
-    do j=1,allnxyzs(2,3)
-       do k=1,nn3
-          do i=1,nn1
+    DO j=1,allnxyzs(2,3)
+       DO k=1,nn3
+          DO i=1,nn1
              ax(i,k)=ersatzy(i,j,k)
-          ENDdo
+          ENDDO
           ax(n1p,k)=0.0D0
           ax(n1pp,k)=0.0D0
-       ENDdo
+       ENDDO
 
        CALL fft991(ax,workx,trigsx,ifaxx,incx,jumpx,nn1,lotz,isign)
 
-       do k=1,nn3
-          do i=1,n1p
+       DO k=1,nn3
+          DO i=1,n1p
              ersatzy(i,j,k)  = ax(i,k)
-          ENDdo
+          ENDDO
           ersatzy(n1pp,j,k)=0.0D0 !imaginary part of n/2 wave # is zero 
-       ENDdo
-    ENDdo
+       ENDDO
+    ENDDO
 
     CALL vectorize(ersatzy,allnxyzs(:,3),allnlocs(3),uy)
     CALL myremap(uy,allnlocs(3),IDy,Nglob,1,allminds(:,2),allmaxds(:,2),allnlocs(2),ux,IDx)
@@ -761,70 +831,70 @@ module parfft
     !	-  send an entire slice of constant x at a time
     !	-  complex to complex
     !	-----------------------------------------------
-    do i=1,allnxyzs(1,2)/2
+    DO i=1,allnxyzs(1,2)/2
        itemp1=2*(i-1)+1
        itemp2=itemp1+1
-       do k=1,nn3
-          do j=1,nn2
+       DO k=1,nn3
+          DO j=1,nn2
              jtemp1=2*(j-1)+1
              jtemp2=jtemp1+1
              ay(jtemp1,k)=ersatzx(itemp1,j,k)
              ay(jtemp2,k)=ersatzx(itemp2,j,k)
-          ENDdo
-       ENDdo
+          ENDDO
+       ENDDO
        CALL cfft99(ay,worky,trigsy,ifaxy,incy,jumpy,nn2,lotz,isign)
 
-       do k=1,nn3
-          do j=1,nn2
+       DO k=1,nn3
+          DO j=1,nn2
              jtemp1=2*(j-1)+1
              jtemp2=jtemp1+1
              ersatzx(itemp1,j,k)=ay(jtemp1,k)
              ersatzx(itemp2,j,k)=ay(jtemp2,k)
-          ENDdo
-       ENDdo
-    ENDdo
+          ENDDO
+       ENDDO
+    ENDDO
     !	-----------------------------------------------
     !	transform in z-direction
     !	~~~~~~~~~~~~~~~~~~~~~~~~
     !	-  send an entire slice of constant x at a time
     !	-  complex to complex
     !	-----------------------------------------------
-    do i=1,allnxyzs(1,2)/2
+    DO i=1,allnxyzs(1,2)/2
        itemp1=2*(i-1)+1
        itemp2=itemp1+1
-       do j=1,nn2
-          do k=1,nn3
+       DO j=1,nn2
+          DO k=1,nn3
              ktemp1=2*(k-1)+1
              ktemp2=ktemp1+1
              az(ktemp1,j)=ersatzx(itemp1,j,k)
              az(ktemp2,j)=ersatzx(itemp2,j,k) 
-          ENDdo
-       ENDdo
+          ENDDO
+       ENDDO
 
        CALL cfft99(az,workz,trigsz,ifaxz,incz,jumpz,nn3,loty,isign)
 
-       do j=1,nn2
-          do k=1,nn3
+       DO j=1,nn2
+          DO k=1,nn3
              ktemp1=2*(k-1)+1
              ktemp2=ktemp1+1
              ersatzx(itemp1,j,k)=az(ktemp1,j)
              ersatzx(itemp2,j,k)=az(ktemp2,j)
-          ENDdo
-       ENDdo
-    ENDdo
+          ENDDO
+       ENDDO
+    ENDDO
     !	------------------------------
     !	normalize fourier coefficients
     !	------------------------------
-    do k=1,nn3
-       do j=1,nn2
-          do i=1,allnxyzs(1,2)
+    DO k=1,nn3
+       DO j=1,nn2
+          DO i=1,allnxyzs(1,2)
              ersatzx(i,j,k)=ersatzx(i,j,k)/DBLE(nn2*nn3)
-          ENDdo
-       ENDdo
-    ENDdo
+          ENDDO
+       ENDDO
+    ENDDO
 
         !setting oddball points to zero
-        if( zero_oddball ) then
+        IF( zero_oddball .AND. allnlocs(2).GT.0) then
            IF (par_rank == 0) ersatzx(2,1,1) = 0.0D0 !imaginary part of zero'th wave #
            ersatzx(:,n2hp,:) = 0.0D0 ! n/2 wave number
            ersatzx(:,:,n3hp) = 0.0D0 ! n/2 wave number
@@ -832,8 +902,8 @@ module parfft
            !setting outlying points to zero
            IF (allmaxds(1,2)+1 == n1pp) ersatzx(allnxyzs(1,2)-1,:,:) = 0.0D0 ! n/2 wave number in the x dir (real)
            IF (allmaxds(1,2)+1 == n1pp) ersatzx(allnxyzs(1,2)  ,:,:) = 0.0D0 ! n/2 wave number in the x dir (imaginary)
-        ENDif
-    return
+        ENDIF
+    RETURN
   END SUBROUTINE parrtoft
 
   !-------------------------
@@ -853,7 +923,7 @@ module parfft
           ! Set direction of the fft
           isign=1 
           ersatzx(:,:,:)=ersatzin(:,:,:)
-          if( zero_oddball ) then
+          IF( zero_oddball .AND. allnlocs(2).GT.0) then
              IF (par_rank == 0) ersatzx(2,1,1) = 0.0D0 !imaginary part of zero'th wave #
              ersatzx(:,n2hp,:) = 0.0D0 ! n/2 wave number
              ersatzx(:,:,n3hp) = 0.0D0 ! n/2 wave number
@@ -861,65 +931,65 @@ module parfft
              !setting outlying points to zero
              IF (allmaxds(1,2)+1 == n1pp) ersatzx(allnxyzs(1,2)-1,:,:) = 0.0D0 ! n/2 wave number in the x dir (real)
              IF (allmaxds(1,2)+1 == n1pp) ersatzx(allnxyzs(1,2)  ,:,:) = 0.0D0 ! n/2 wave number in the x dir (imaginary)
-          ENDif
+          ENDIF
           !	-----------------------------------------------
           !	transform in z-direction
           !	~~~~~~~~~~~~~~~~~~~~~~~~
           !	-  send an entire slice of constant x at a time
           !	-  complex to complex
           !	-----------------------------------------------
-          do i=1,allnxyzs(1,2)/2
+          DO i=1,allnxyzs(1,2)/2
              itemp1=2*(i-1)+1
              itemp2=itemp1+1
-             do j=1,nn2
-                do k=1,nn3
+             DO j=1,nn2
+                DO k=1,nn3
                    ktemp1=2*(k-1)+1
                    ktemp2=ktemp1+1
                    az(ktemp1,j)=ersatzx(itemp1,j,k)
                    az(ktemp2,j)=ersatzx(itemp2,j,k)
-                ENDdo
-             ENDdo
+                ENDDO
+             ENDDO
 
              CALL cfft99(az,workz,trigsz,ifaxz,incz,jumpz,nn3,loty,isign)           
 
-             do j=1,nn2
-                do k=1,nn3
+             DO j=1,nn2
+                DO k=1,nn3
                    ktemp1=2*(k-1)+1
                    ktemp2=ktemp1+1
                    ersatzx(itemp1,j,k)=az(ktemp1,j)
                    ersatzx(itemp2,j,k)=az(ktemp2,j)
-                ENDdo
-             ENDdo
-          ENDdo
+                ENDDO
+             ENDDO
+          ENDDO
           !	-----------------------------------------------
           !	transform in y-direction
           !	~~~~~~~~~~~~~~~~~~~~~~~~
           !	-  send an entire slice of constant x at a time
           !	-  complex to complex
           !	-----------------------------------------------
-          do i=1,allnxyzs(1,2)/2
+          DO i=1,allnxyzs(1,2)/2
              itemp1=2*(i-1)+1
              itemp2=itemp1+1
-             do k=1,nn3
-                do j=1,nn2
+             DO k=1,nn3
+                DO j=1,nn2
                    jtemp1=2*(j-1)+1
                    jtemp2=jtemp1+1
                    ay(jtemp1,k)=ersatzx(itemp1,j,k)
                    ay(jtemp2,k)=ersatzx(itemp2,j,k)
-                ENDdo
-             ENDdo
+                ENDDO
+             ENDDO
 
              CALL cfft99(ay,worky,trigsy,ifaxy,incy,jumpy,nn2,lotz,isign)        
 
-             do k=1,nn3
-                do j=1,nn2
+             DO k=1,nn3
+                DO j=1,nn2
                    jtemp1=2*(j-1)+1
                    jtemp2=jtemp1+1
                    ersatzx(itemp1,j,k)=ay(jtemp1,k)
                    ersatzx(itemp2,j,k)=ay(jtemp2,k)
-                ENDdo
-             ENDdo
-          ENDdo
+                ENDDO
+             ENDDO
+          ENDDO
 
     CALL vectorize(ersatzx,allnxyzs(:,2),allnlocs(2),ux)
     CALL myremap(ux,allnlocs(2),IDx,Nglob,2,allminds(:,3),allmaxds(:,3),allnlocs(3),uy,IDy)
@@ -931,22 +1001,22 @@ module parfft
           !	-  send an entire slice of constant y at a time
           !	-  complex to real
           !	----------------------------------------------------
-          do j=1,allnxyzs(2,3)
-             do k=1,nn3
-                do i=1,n1p
+          DO j=1,allnxyzs(2,3)
+             DO k=1,nn3
+                DO i=1,n1p
                    ax(i,k)=ersatzy(i,j,k)
-                ENDdo
+                ENDDO
                 ax(n1pp,k)=0.0D0
-             ENDdo
+             ENDDO
 
              CALL fft991(ax,workx,trigsx,ifaxx,incx,jumpx,nn1,lotz,isign)          
 
-             do k=1,nn3
-                do i=1,n1pp
+             DO k=1,nn3
+                DO i=1,n1pp
                    ersatzy(i,j,k)=ax(i,k)
-                ENDdo
-             ENDdo
-          ENDdo
+                ENDDO
+             ENDDO
+          ENDDO
         ! Now we are in real space so we zero out the points outside the n1xn2xn3 grid
         ! setting outlying points to zero
         ersatzy(n1p,:,:) = 0.0D0 
@@ -958,7 +1028,7 @@ module parfft
     CALL myremap(uy,allnlocs(3),IDy,Nglob,0,allminds(:,1),allmaxds(:,1),allnlocs(1),ureal,globalID)
 
     uout(1:nloc) = ureal(1:nloc)
-          return
+          RETURN
    END SUBROUTINE parftort
 
    SUBROUTINE myshare(uneed,nneed,IDneed, ne_both, uhave,nhave,IDhave)
@@ -969,29 +1039,27 @@ module parfft
     REAL(pr), INTENT(IN), DIMENSION(nhave,ne_both) :: uhave
     INTEGER,  INTENT(IN), DIMENSION(nhave) :: IDhave
 
+    INTEGER :: mpibuf(1)
     INTEGER,  DIMENSION(par_size) :: num2recv, num2getback
     INTEGER,  DIMENSION(nhave) :: myind
     LOGICAL,  DIMENSION(nhave) :: mymask
     INTEGER :: i, j, ii, jj, kk
     INTEGER,  DIMENSION(:), ALLOCATABLE :: IDgive, indgive
     REAL(pr), DIMENSION(:,:), ALLOCATABLE :: ugive
-#ifdef MULTIPROC 
-       INTEGER, DIMENSION( 1:MPI_STATUS_SIZE ) :: status_recv
-#endif
-    INTEGER :: num2giveback, indi, ierr, keyind
+    REAL(pr), DIMENSION(:), ALLOCATABLE :: ugiveone
+    INTEGER :: num2giveback, indi, keyind
 
    num2recv(par_rank+1) = nneed
-#ifdef MULTIPROC 
+   mpibuf(1) = nneed
    DO i=1,par_size
       IF (i == (par_rank+1)) THEN
          DO j=1,par_size
-            IF (i.ne.j) CALL MPI_SEND(nneed, 1, MPI_INTEGER, j-1, i, MPI_COMM_WORLD, ierr)
+            IF (i.ne.j) CALL mympi_intsend(mpibuf, 1, j-1, i)
          END DO
       ELSE
-         CALL MPI_RECV(num2recv(i), 1, MPI_INTEGER, i-1, i, MPI_COMM_WORLD, status_recv, ierr)
+         CALL mympi_intrecv(num2recv(i), 1, i-1, i)
       END IF
    END DO
-#endif
 
    IF (ALLOCATED(IDgive)) DEALLOCATE(IDgive)
    ALLOCATE(IDgive(MAXVAL(num2recv)))
@@ -999,23 +1067,25 @@ module parfft
    ALLOCATE(indgive(MAXVAL(num2recv)))
    IF (ALLOCATED(ugive)) DEALLOCATE(ugive)
    ALLOCATE(ugive(MAXVAL(num2recv),ne_both))
+   IF (ALLOCATED(ugiveone)) DEALLOCATE(ugiveone)
+   ALLOCATE(ugiveone(MAXVAL(num2recv)))
 
    num2getback(par_rank+1) = 0
-#ifdef MULTIPROC 
    DO i=1,par_size
       IF (i == (par_rank+1)) THEN
          DO j=1,par_size
-            IF (i.ne.j) CALL MPI_SEND(IDneed, nneed, MPI_INTEGER, j-1, j, MPI_COMM_WORLD, ierr)
+            IF (i.ne.j) CALL mympi_intsend(IDneed, nneed, j-1, j)
          END DO
          DO j=1,par_size
-            IF (i.ne.j) CALL MPI_RECV(num2getback(j), 1, MPI_INTEGER, j-1, j+par_size, MPI_COMM_WORLD, status_recv, ierr)
+            IF (i.ne.j) CALL mympi_intrecv(num2getback(j), 1, j-1, j+par_size)
          END DO
          IF (myverblev>0) PRINT *, par_rank, 'GB', num2getback
          DO j=1,par_size
             IF ( (i.ne.j) .AND. (num2getback(j)>0) ) THEN
-               CALL MPI_RECV(indgive(1:num2getback(j)), num2getback(j), MPI_INTEGER, j-1, j+2*par_size, MPI_COMM_WORLD, status_recv, ierr)
+               CALL mympi_intrecv(indgive(1:num2getback(j)), num2getback(j), j-1, j+2*par_size)
                DO jj=1,ne_both
-                  CALL MPI_RECV(ugive(1:num2getback(j),jj), num2getback(j), MPI_DOUBLE_PRECISION, j-1, j+(2+jj)*par_size, MPI_COMM_WORLD, status_recv, ierr)
+                  CALL mympi_dblrecv(ugiveone(1:num2getback(j)), num2getback(j), j-1, j+(2+jj)*par_size)
+                  ugive(1:num2getback(j),jj) = ugiveone(1:num2getback(j))
                END DO
                DO ii=1,num2getback(j)
                   uneed(indgive(ii),:) = ugive(ii,:)
@@ -1023,7 +1093,7 @@ module parfft
             END IF
          END DO
       ELSE
-         CALL MPI_RECV(IDgive(1:num2recv(i)), num2recv(i), MPI_INTEGER, i-1, par_rank+1, MPI_COMM_WORLD, status_recv, ierr)
+         CALL mympi_intrecv(IDgive(1:num2recv(i)), num2recv(i), i-1, par_rank+1)
          num2giveback = 0
          indi = 0
          DO ii=1,nhave
@@ -1045,16 +1115,17 @@ module parfft
                STOP
             END IF
          END DO
-         CALL MPI_SEND(num2giveback, 1, MPI_INTEGER, i-1, par_rank+1+par_size, MPI_COMM_WORLD, ierr)
+         mpibuf(1)=num2giveback
+         CALL mympi_intsend(mpibuf, 1, i-1, par_rank+1+par_size)
          IF (num2giveback > 0) THEN
-            CALL MPI_SEND(indgive(1:num2giveback), num2giveback, MPI_INTEGER, i-1, par_rank+1+2*par_size, MPI_COMM_WORLD, ierr)
+            CALL mympi_intsend(indgive(1:num2giveback), num2giveback, i-1, par_rank+1+2*par_size)
             DO jj=1,ne_both
-               CALL MPI_SEND(ugive(1:num2giveback,jj), num2giveback, MPI_DOUBLE_PRECISION, i-1, par_rank+1+(2+jj)*par_size, MPI_COMM_WORLD, ierr)
+               ugiveone(1:num2giveback) = ugive(1:num2giveback,jj)
+               CALL mympi_dblsend(ugiveone(1:num2giveback), num2giveback, i-1, par_rank+1+(2+jj)*par_size)
             END DO
          END IF
       END IF
    END DO
-#endif
    END SUBROUTINE myshare
 
    SUBROUTINE myremap(ulocal,nlocal,myID,Nglobal,dir,indminn,indmaxn,nfinal,unew,myIDn)
@@ -1073,7 +1144,7 @@ module parfft
     INTEGER :: i, j, ii, jj, kk
     INTEGER, DIMENSION(par_size+1) :: begplane, acc2send, acc2recv
     INTEGER, DIMENSION(par_size) :: numplanes, num2send, num2recv
-    INTEGER :: N12, N123, N3, N3h, bonus
+    INTEGER :: myN123, myN3, myN3h, bonus
     INTEGER, DIMENSION(nlocal,dim) :: myind, locind
     INTEGER, DIMENSION(nlocal) :: newproc, locID
     LOGICAL, DIMENSION(nlocal) :: sendit
@@ -1085,17 +1156,14 @@ module parfft
     INTEGER, DIMENSION(dim) :: indmin, indmax, locmax
     INTEGER, DIMENSION(dim) :: locmaxn
     INTEGER, DIMENSION(dim,par_size) :: allindmin, allindmax
-#ifdef MULTIPROC 
-       INTEGER, DIMENSION( 1:MPI_STATUS_SIZE ) :: status_recv
-#endif
-    INTEGER :: ierr, iter, curind
+    INTEGER :: iter, curind
 
-   N123 = PRODUCT(Nglobal(:))
-   myind(:,dim) = myID(:)/(N123/Nglobal(3))
-   myind(:,dim-1) = myID(:) - N123/Nglobal(3)*(myind(:,dim))
+   myN123 = PRODUCT(Nglobal(:))
+   myind(:,dim) = myID(:)/(myN123/Nglobal(3))
+   myind(:,dim-1) = myID(:) - myN123/Nglobal(3)*(myind(:,dim))
    IF (dim==3) THEN
       myind(:,2) = myind(:,2)/Nglobal(1)
-      myind(:,1) = myID(:) - N123/Nglobal(3)*(myind(:,3)) - Nglobal(1)*(myind(:,2))
+      myind(:,1) = myID(:) - myN123/Nglobal(3)*(myind(:,3)) - Nglobal(1)*(myind(:,2))
    END IF
    DO i=1,dim
       indmin(i) = MINVAL(myind(:,i))
@@ -1109,38 +1177,35 @@ module parfft
       locmaxn(:) = indmaxn(:) - indminn(:)
       allindmin(:,par_rank+1) = indminn(:)
       allindmax(:,par_rank+1) = indmaxn(:)
-#ifdef MULTIPROC 
       DO i=1,par_size
          IF (i == (par_rank+1)) THEN
             DO j=1,par_size
-               IF (i.ne.j) CALL MPI_SEND(indminn(:), dim, MPI_INTEGER, j-1, i, MPI_COMM_WORLD, ierr)
+               IF (i.ne.j) CALL mympi_intsend(indminn(:), dim, j-1, i)
             END DO
          ELSE
-            CALL MPI_RECV(allindmin(:,i), dim, MPI_INTEGER, i-1, i, MPI_COMM_WORLD, status_recv, ierr)
+            CALL mympi_intrecv(allindmin(:,i), dim, i-1, i)
          END IF
       END DO
       DO i=1,par_size
          IF (i == (par_rank+1)) THEN
             DO j=1,par_size
-               IF (i.ne.j) CALL MPI_SEND(indmaxn(:), dim, MPI_INTEGER, j-1, par_size+i, MPI_COMM_WORLD, ierr)
+               IF (i.ne.j) CALL mympi_intsend(indmaxn(:), dim, j-1, par_size+i)
             END DO
          ELSE
-            CALL MPI_RECV(allindmax(:,i), dim, MPI_INTEGER, i-1, par_size+i, MPI_COMM_WORLD, status_recv, ierr)
+            CALL mympi_intrecv(allindmax(:,i), dim, i-1, par_size+i)
          END IF
       END DO
-#endif
    ELSE
-      N3 = Nglobal(dir)
-      N12 = N123/N3
-      N3h = N3/2
+      myN3 = Nglobal(dir)
       IF (dir == 1) THEN
-         numplanes(:) = N3h/par_size
-         bonus = N3h - par_size*numplanes(1)
+         myN3h = myN3/2
+         numplanes(:) = myN3h/par_size
+         bonus = myN3h - par_size*numplanes(1)
          IF (bonus > 0) numplanes(1:bonus) = numplanes(1:bonus) + 1
          numplanes(:) = numplanes(:)*2
       ELSE
-         numplanes(:) = N3/par_size
-         bonus = N3 - par_size*numplanes(1)
+         numplanes(:) = myN3/par_size
+         bonus = myN3 - par_size*numplanes(1)
          IF (bonus > 0) numplanes(1:bonus) = numplanes(1:bonus) + 1
       END IF
 
@@ -1176,17 +1241,15 @@ module parfft
       num2send(i) = COUNT(newproc(:) == (i-1))
    END DO
    num2recv(par_rank+1) = num2send(par_rank+1)
-#ifdef MULTIPROC 
    DO i=1,par_size
       IF (i == (par_rank+1)) THEN
          DO j=1,par_size
-            IF (i.ne.j) CALL MPI_SEND(num2send(j), 1, MPI_INTEGER, j-1, i, MPI_COMM_WORLD, ierr)
+            IF (i.ne.j) CALL mympi_intsend(num2send(j), 1, j-1, i)
          END DO
       ELSE
-         CALL MPI_RECV(num2recv(i), 1, MPI_INTEGER, i-1, i, MPI_COMM_WORLD, status_recv, ierr)
+         CALL mympi_intrecv(num2recv(i), 1, i-1, i)
       END IF
    END DO
-#endif
 
    acc2send(1) = 0
    acc2recv(1) = 0
@@ -1206,7 +1269,6 @@ module parfft
       PRINT *, par_rank, 'AR', acc2recv
       PRINT *, par_rank, 'NB', SUM(num2send), nlocal
       PRINT *, par_rank, 'NA', SUM(num2recv), nnew
-      PRINT *, par_rank, 'N12', N12
    END IF   
 
    DO i=1,par_size
@@ -1226,28 +1288,24 @@ module parfft
                   unew((acc2recv(j)+1):acc2recv(j+1)) = utemp(1:num2send(j))
                   myIDn((acc2recv(j)+1):acc2recv(j+1)) = myIDtemp(1:num2send(j))
                ELSE 
-#ifdef MULTIPROC 
-                  CALL MPI_SEND(utemp(1:num2send(j)), num2send(j), MPI_DOUBLE_PRECISION, j-1, i, MPI_COMM_WORLD, ierr)
-                  CALL MPI_SEND(myIDtemp(1:num2send(j)), num2send(j), MPI_INTEGER, j-1, i+par_size, MPI_COMM_WORLD, ierr)
-#endif
+                  CALL mympi_dblsend(utemp(1:num2send(j)), num2send(j), j-1, i)
+                  CALL mympi_intsend(myIDtemp(1:num2send(j)), num2send(j), j-1, i+par_size)
                END IF
             END IF
          END DO
       ELSE
-#ifdef MULTIPROC 
-         IF (num2recv(i)>0) CALL MPI_RECV(unew((acc2recv(i)+1):acc2recv(i+1)), num2recv(i), MPI_DOUBLE_PRECISION, i-1, i, MPI_COMM_WORLD, status_recv, ierr)
-         IF (num2recv(i)>0) CALL MPI_RECV(myIDn((acc2recv(i)+1):acc2recv(i+1)), num2recv(i), MPI_INTEGER, i-1, i+par_size, MPI_COMM_WORLD, status_recv, ierr)
-#endif
+         IF (num2recv(i)>0) CALL mympi_dblrecv(unew((acc2recv(i)+1):acc2recv(i+1)), num2recv(i), i-1, i)
+         IF (num2recv(i)>0) CALL mympi_intrecv(myIDn((acc2recv(i)+1):acc2recv(i+1)), num2recv(i), i-1, i+par_size)
       END IF
    END DO
 
    utemp(1:nnew) = unew(1:nnew)
    myIDtemp(1:nnew) = myIDn(1:nnew)
-   myindn(:,dim) = myIDn(:)/(N123/Nglobal(3))
-   myindn(:,dim-1) = myIDn(:) - N123/Nglobal(3)*(myindn(:,dim))
+   myindn(:,dim) = myIDn(:)/(myN123/Nglobal(3))
+   myindn(:,dim-1) = myIDn(:) - myN123/Nglobal(3)*(myindn(:,dim))
    IF (dim==3) THEN
       myindn(:,2) = myindn(:,2)/Nglobal(1)
-      myindn(:,1) = myIDn(:) - N123/Nglobal(3)*(myindn(:,3)) - Nglobal(1)*(myindn(:,2))
+      myindn(:,1) = myIDn(:) - myN123/Nglobal(3)*(myindn(:,3)) - Nglobal(1)*(myindn(:,2))
    END IF
 
    DO i=1,dim
@@ -1270,11 +1328,11 @@ module parfft
       END DO
    END IF
 
-   myindn(:,dim) = myIDn(:)/(N123/Nglobal(3))
-   myindn(:,dim-1) = myIDn(:) - N123/Nglobal(3)*(myindn(:,dim))
+   myindn(:,dim) = myIDn(:)/(myN123/Nglobal(3))
+   myindn(:,dim-1) = myIDn(:) - myN123/Nglobal(3)*(myindn(:,dim))
    IF (dim==3) THEN
       myindn(:,2) = myindn(:,2)/Nglobal(1)
-      myindn(:,1) = myIDn(:) - N123/Nglobal(3)*(myindn(:,3)) - Nglobal(1)*(myindn(:,2))
+      myindn(:,1) = myIDn(:) - myN123/Nglobal(3)*(myindn(:,3)) - Nglobal(1)*(myindn(:,2))
    END IF
    DO i=1,dim
       locindn(:,i) = myindn(:,i) - indminn(i)
@@ -1292,16 +1350,16 @@ module parfft
 
     INTEGER, DIMENSION(dim) :: indminn, indmaxn
     INTEGER :: i, j, ii, jj, kk, dir
-    INTEGER :: N12, N123, N3, N3h, bonus
+    INTEGER :: myN123, myN3, myN3h, bonus
     INTEGER, DIMENSION(nlocal,dim) :: myind, locind
     INTEGER, DIMENSION(dim) :: locmaxn
 
-   N123 = PRODUCT(Nglobal(:))
-   myind(:,dim) = myID(:)/(N123/Nglobal(3))
-   myind(:,dim-1) = myID(:) - N123/Nglobal(3)*(myind(:,dim))
+   myN123 = PRODUCT(Nglobal(:))
+   myind(:,dim) = myID(:)/(myN123/Nglobal(3))
+   myind(:,dim-1) = myID(:) - myN123/Nglobal(3)*(myind(:,dim))
    IF (dim==3) THEN
       myind(:,2) = myind(:,2)/Nglobal(1)
-      myind(:,1) = myID(:) - N123/Nglobal(3)*(myind(:,3)) - Nglobal(1)*(myind(:,2))
+      myind(:,1) = myID(:) - myN123/Nglobal(3)*(myind(:,3)) - Nglobal(1)*(myind(:,2))
    END IF
 
    DO i=1,dim
@@ -1327,17 +1385,17 @@ module parfft
     INTEGER :: i, j, ii, jj, kk, dir
     INTEGER, DIMENSION(par_size+1) :: begplane
     INTEGER, DIMENSION(par_size) :: numplanes
-    INTEGER :: N12, N123, N3, N3h, bonus
+    INTEGER :: myN123, myN3, myN3h, bonus
     INTEGER, DIMENSION(nlocal,dim) :: myind, locind
     INTEGER, DIMENSION(dim) :: locmaxn
     INTEGER, DIMENSION(dim,par_size) :: allindmin, allindmax
 
-   N123 = PRODUCT(Nglobal(:))
-   myind(:,dim) = myID(:)/(N123/Nglobal(3))
-   myind(:,dim-1) = myID(:) - N123/Nglobal(3)*(myind(:,dim))
+   myN123 = PRODUCT(Nglobal(:))
+   myind(:,dim) = myID(:)/(myN123/Nglobal(3))
+   myind(:,dim-1) = myID(:) - myN123/Nglobal(3)*(myind(:,dim))
    IF (dim==3) THEN
       myind(:,2) = myind(:,2)/Nglobal(1)
-      myind(:,1) = myID(:) - N123/Nglobal(3)*(myind(:,3)) - Nglobal(1)*(myind(:,2))
+      myind(:,1) = myID(:) - myN123/Nglobal(3)*(myind(:,3)) - Nglobal(1)*(myind(:,2))
    END IF
 
    DO i=1,dim
@@ -1348,23 +1406,20 @@ module parfft
       locmaxn(i) = indmaxn(i,1)-indminn(i,1)
       locind(:,i) = myind(:,i) - indminn(i,1)
    END DO
-
    DO dir=1,2
-      N123 = PRODUCT(Nglobal(:))
-      N3 = Nglobal(dir)
-      N12 = N123/N3
-      N3h = N3/2
+      myN123 = PRODUCT(Nglobal(:))
+      myN3 = Nglobal(dir)
       IF (dir == 1) THEN
-         numplanes(:) = N3h/par_size
-         bonus = N3h - par_size*numplanes(1)
+         myN3h = myN3/2
+         numplanes(:) = myN3h/par_size
+         bonus = myN3h - par_size*numplanes(1)
          IF (bonus > 0) numplanes(1:bonus) = numplanes(1:bonus) + 1
          numplanes(:) = numplanes(:)*2
       ELSE
-         numplanes(:) = N3/par_size
-         bonus = N3 - par_size*numplanes(1)
+         numplanes(:) = myN3/par_size
+         bonus = myN3 - par_size*numplanes(1)
          IF (bonus > 0) numplanes(1:bonus) = numplanes(1:bonus) + 1
       END IF
-
       begplane(1) = 0
       DO i=1,par_size
          begplane(i+1) = begplane(i) + numplanes(i)
@@ -1380,6 +1435,7 @@ module parfft
       indminn(:,dir+1) = allindmin(:,par_rank+1)
       indmaxn(:,dir+1) = allindmax(:,par_rank+1)
    END DO
+
    DO i=1,3
       nfinal(i) = PRODUCT(indmaxn(:,i)-indminn(:,i)+1)
    END DO
@@ -1410,7 +1466,7 @@ module parfft
     END DO
    END SUBROUTINE vectorize
 
-END module parfft
+END MODULE parfft
 
 
 MODULE user_case
@@ -1747,7 +1803,7 @@ CONTAINS
     REAL (pr), DIMENSION (:,:), ALLOCATABLE :: ufill
     REAL (pr), DIMENSION (:,:), ALLOCATABLE :: myx
     REAL (pr), SAVE, DIMENSION(:,:), ALLOCATABLE :: uur
-    INTEGER :: i, ii, jj, kk, l, m, tsteps, jiter, bigiter, myindi, myindj, myindk, num, ntot, mynwlt_global
+    INTEGER :: i, ii, jj, kk, l, m, tsteps, jiter, bigiter, myindi, myindj, myindk, num, ntot, mynwlt_global, fullnwlt
     REAL (pr) :: cp, R,gamm0, useme
     INTEGER, DIMENSION (3) :: Nxyz_init, Nxyz_f
     INTEGER, DIMENSION (3) :: mylo, myhi
@@ -1765,6 +1821,7 @@ CONTAINS
     REAL (pr), DIMENSION (12) :: tempp, tempp2
 
    t_startup = t
+   fullnwlt = PRODUCT(mxyz(:)*2**(j_lev-1))
    mynwlt_global=nwlt 
    CALL parallel_global_sum(INTEGER=mynwlt_global)
     IF (par_rank.EQ.0) THEN
@@ -1774,6 +1831,7 @@ CONTAINS
        PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
        PRINT *, 'j_lev  = ', j_lev,          '  twrite  = ', twrite
        PRINT *, 'nwlt_g = ', mynwlt_global,  '  cpu     = ', timer_val(2)
+       PRINT *, 'n_all  = ', fullnwlt,       '  n%      = ', REAL(mynwlt_global,pr)/REAL(fullnwlt,pr)
        PRINT *, 'nwlt   = ', nwlt,           '  eps     = ', eps
        PRINT *, '**********************************************************'
     END IF
@@ -1785,7 +1843,6 @@ CONTAINS
   delxyz_init(:) = Lxyz_init(:)/REAL(Nxyz_init(:),pr) 
 
   pi2=2.0_pr*pi
-
   IF (nxyz(1)>Nxyz_init(1) .OR. nxyz(2)>Nxyz_init(2) .OR. nxyz(3)>Nxyz_init(3)) iter = -1
   IF (iter == 1) THEN
    jdiff = myj_IC - j_lev_init
@@ -3239,7 +3296,7 @@ CONTAINS
 
    IF (par_rank==0) THEN
       WRITE (procnum,'(I8)') par_rank          
-      OPEN(unit=55,file=TRIM(stat_filebase)//"_KE_av.p"//TRIM(ADJUSTL(procnum))//".txt",position="append")
+      OPEN(unit=55,file=TRIM(stat_filebase)//"_KEav.p"//TRIM(ADJUSTL(procnum))//".txt",position="append")
       WRITE(55,*) KE_av
       CLOSE(55)
       OPEN(unit=65,file=TRIM(stat_filebase)//"_diss.p"//TRIM(ADJUSTL(procnum))//".txt",position="append")
@@ -3450,10 +3507,10 @@ CONTAINS
     IF (par_rank==0) THEN
      WRITE (procnum,'(I8)') par_rank          
      IF (erase_old) THEN
-       INQUIRE(FILE=TRIM(stat_filebase)//"_KE_av.p"//TRIM(ADJUSTL(procnum))//".txt",EXIST=checkit)
+       INQUIRE(FILE=TRIM(stat_filebase)//"_KEav.p"//TRIM(ADJUSTL(procnum))//".txt",EXIST=checkit)
        IF (checkit) THEN
           PRINT *, 'REPLACING OLD STAT FILES:', TRIM(stat_filebase)
-          OPEN(unit=55,file=TRIM(stat_filebase)//"_KE_av.p"//TRIM(ADJUSTL(procnum))//".txt")
+          OPEN(unit=55,file=TRIM(stat_filebase)//"_KEav.p"//TRIM(ADJUSTL(procnum))//".txt")
           WRITE(55,*) 0.0_pr
           CLOSE(55)
           OPEN(unit=65,file=TRIM(stat_filebase)//"_diss.p"//TRIM(ADJUSTL(procnum))//".txt")
@@ -3468,13 +3525,13 @@ CONTAINS
        myiter=0
        stat_filebase_temp=stat_filebase
        DO WHILE (checkit)
-          INQUIRE(FILE=TRIM(stat_filebase)//"_KE_av.p"//TRIM(ADJUSTL(procnum))//".txt",EXIST=checkit)
+          INQUIRE(FILE=TRIM(stat_filebase)//"_KEav.p"//TRIM(ADJUSTL(procnum))//".txt",EXIST=checkit)
           IF (checkit) THEN
              myiter=myiter+1
-             PRINT *, 'FILE ALREADY EXISTS:  ',TRIM(stat_filebase)//"_KE_av.p"//TRIM(ADJUSTL(procnum))//".txt" 
+             PRINT *, 'FILE ALREADY EXISTS:  ',TRIM(stat_filebase)//"_KEav.p"//TRIM(ADJUSTL(procnum))//".txt" 
              WRITE (numstrng,'(I8)') myiter
              stat_filebase=TRIM(stat_filebase_temp)//"_"//TRIM(ADJUSTL(numstrng))
-             PRINT *, 'USING:  ',TRIM(stat_filebase)//"_KE_av.p"//TRIM(ADJUSTL(procnum))//".txt"
+             PRINT *, 'USING:  ',TRIM(stat_filebase)//"_KEav.p"//TRIM(ADJUSTL(procnum))//".txt"
           END IF
        END DO
 
@@ -3787,7 +3844,7 @@ CONTAINS
              IF(scl(ie) .le. floor) scl(ie)=1.0_pr 
              tmp = scl(ie)
              ! temporally filter scl
-             IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
+             IF(.NOT. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
              scl = scaleCoeff * scl
              IF (par_rank.EQ.0 .AND. myverblev .GT. 0) THEN
                 WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &

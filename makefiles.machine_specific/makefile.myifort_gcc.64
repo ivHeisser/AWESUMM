@@ -36,6 +36,25 @@ CC	=	c++
 LINK	=	$(FC)
 LINKLIB =	-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 
+ FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -Vaxlib -O0 -DUSE_DEBUG_TIMERS #-g -check all
+ F77FLAGS =	-fpp -w95 -w90  -cm -O0 #-g -check all
+ CCFLAG   =	-O0 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -DMPICH_IGNORE_CXX_SEEK
+
+# FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -Vaxlib -O3 -DUSE_DEBUG_TIMERS 
+# F77FLAGS =	-fpp -w95 -w90  -cm -O3
+# CCFLAG   =	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  -DMPICH_IGNORE_CXX_SEEK
+
+# FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -Vaxlib -O2 -DUSE_DEBUG_TIMERS 
+# F77FLAGS =	-fpp -w95 -w90  -cm -O2
+# CCFLAG   =	-O2 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  -DMPICH_IGNORE_CXX_SEEK
+
+# FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -Vaxlib -O1 -DUSE_DEBUG_TIMERS 
+# F77FLAGS =	-fpp -w95 -w90  -cm -O1
+# CCFLAG   =	-O1 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  -DMPICH_IGNORE_CXX_SEEK
+
+
+
+
 #
 # Flags for if8 compiler
 # need -Vaxlib to use getarg() to use command line args
@@ -56,27 +75,6 @@ LINKLIB =	-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 #FFLAGS   =         -w95  -extend_source  -cm -tpp7  -O1   -Vaxlib  -cpp 
 #F77FLAGS   =       -w95 -w90 -cm -tpp7 -O1 -Vaxlib -cpp
 #CCFLAG   =	-O3 -unroll3 -tpp7
-
-
-
-
-
- FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -Vaxlib -O0 -DUSE_DEBUG_TIMERS #-g -check all
- F77FLAGS =	-fpp -w95 -w90  -cm -O0 #-g -check all
- CCFLAG   =	-O0 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -DMPICH_IGNORE_CXX_SEEK
-
-
-# FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -Vaxlib -O3 -DUSE_DEBUG_TIMERS 
-# F77FLAGS =	-fpp -w95 -w90  -cm -O3
-# CCFLAG   =	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  -DMPICH_IGNORE_CXX_SEEK
-
-
-
-
-
-
-
-
 
 # my run-time checks
 #FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -extend_source  -cm -Vaxlib -O1 -g -cpp -check noarg_temp_created
