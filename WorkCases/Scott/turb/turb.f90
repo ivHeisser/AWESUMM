@@ -3351,8 +3351,8 @@ CONTAINS
          S_ij(:,4) = u(:,nspc(1))/MW_in(1)/S_ij(:,4) !X
          CALL c_diff_fast(S_ij(:,1:4), du(1:4,:,:), d2u(1:4,:,:), j_lev, nwlt, meth, 10, 4, 1,4) 
          DO i=1,4
-            bins(:,:) = 0.0_pr
             DO k=1,4
+               bins(:,:) = 0.0_pr
                IF (k==1) THEN
                   avespot = SUM(dA(:)*S_ij(:,i))   
                   maxspot=MAXVAL(S_ij(:,i))
