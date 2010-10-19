@@ -2752,8 +2752,8 @@ CONTAINS
       u(:,nspc(i))=u(:,nspc(i))*u(:,nden)
    END DO
    DO i=1,nlocal
-      u(i,neng) = u(i,nprs)*( (SUM(u(i,nspc(1):nspc(Nspec-1))*cp_in(1:Nspec-1))+(1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1))))*cp_in(Nspec)) / &
-                              (SUM(u(i,nspc(1):nspc(Nspec-1))/MW_in(1:Nspec-1))+(1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1))))/MW_in(Nspec))-1.0_pr ) + &
+      u(i,neng) = u(i,nprs)*( (SUM(u(i,nspc(1):nspc(Nspec-1))*cp_in(1:Nspec-1))+(u(i,nden)-SUM(u(i,nspc(1):nspc(Nspec-1))))*cp_in(Nspec)) / &
+                              (SUM(u(i,nspc(1):nspc(Nspec-1))/MW_in(1:Nspec-1))+(u(i,nden)-SUM(u(i,nspc(1):nspc(Nspec-1))))/MW_in(Nspec))-1.0_pr ) + &
                   0.5_pr*SUM(u(i,nvel(1):nvel(dim))**2)/u(i,nden)
    END DO
   ELSE
