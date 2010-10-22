@@ -7326,7 +7326,7 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
   cfl_out = MAX (cfl_out, MAXVAL(cfl(:,:)))
   CALL parallel_global_sum(REALMAXVAL=cfl_out)
 
-  maxMa = MAXVAL(SQRT(SUM(ulocal(:,nvel(1):nvel(dim))**2,DIM=2)/ulocal(i,nden)**2)/sos(:))
+  maxMa = MAXVAL(SQRT(SUM(ulocal(:,nvel(1):nvel(dim))**2,DIM=2)/ulocal(:,nden)**2)/sos(:))
   CALL parallel_global_sum(REALMAXVAL=maxMa)
   mynwlt_global = nwlt
   CALL parallel_global_sum (INTEGER=mynwlt_global)

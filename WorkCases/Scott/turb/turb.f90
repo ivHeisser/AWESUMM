@@ -1826,8 +1826,8 @@ CONTAINS
    mynwlt_global=nwlt 
    CALL parallel_global_sum(INTEGER=mynwlt_global)
     IF (par_rank.EQ.0) THEN
-       PRINT *, '**********************************************************'
-       PRINT *, 'IC iter= ', iter,             '  t       = ', t
+       PRINT *, '*****************BEGIN************************************'
+       PRINT *, 'IC iter= ', iter,           '  t       = ', t
        PRINT *, 'iwrite = ', iwrite,         '  dt      = ', dt 
        PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
        PRINT *, 'j_lev  = ', j_lev,          '  twrite  = ', twrite
@@ -2491,6 +2491,21 @@ CONTAINS
 
   IF (myverblev>0 .AND. par_rank==0) PRINT *, par_rank, 'iter= ', iter
   IF (myverblev>0) PRINT *, par_rank, 'nlocal= ', nlocal
+
+  maxMa = MAXVAL(SQRT(SUM(u(:,nvel(1):nvel(dim))**2,DIM=2)/u(:,nden)/u(:,nprs)))
+  CALL parallel_global_sum(REALMAXVAL=maxMa)
+    IF (par_rank.EQ.0) THEN
+       PRINT *, '*****************AFTER************************************'
+       PRINT *, 'max Ma = ', maxMa
+       PRINT *, 'IC iter= ', iter,           '  t       = ', t
+       PRINT *, 'iwrite = ', iwrite,         '  dt      = ', dt 
+       PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
+       PRINT *, 'j_lev  = ', j_lev,          '  twrite  = ', twrite
+       PRINT *, 'nwlt_g = ', mynwlt_global,  '  cpu     = ', timer_val(2)
+       PRINT *, 'n_all  = ', fullnwlt,       '  n%      = ', REAL(mynwlt_global,pr)/REAL(fullnwlt,pr)
+       PRINT *, 'nwlt   = ', nwlt,           '  eps     = ', eps
+       PRINT *, '**********************************************************'
+    END IF
  END IF
   MAXeta=0.0_pr
   MINeta=1.0e12_pr
@@ -3924,7 +3939,7 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
   cfl_out = MAX (cfl_out, MAXVAL(cfl(:,:)))
   CALL parallel_global_sum(REALMAXVAL=cfl_out)
 
-  maxMa = MAXVAL(SQRT(SUM(ulocal(:,nvel(1):nvel(dim))**2,DIM=2)/ulocal(i,nden)**2)/sos(:))
+  maxMa = MAXVAL(SQRT(SUM(ulocal(:,nvel(1):nvel(dim))**2,DIM=2)/ulocal(:,nden)**2)/sos(:)*SQRT(gam(:)))
   CALL parallel_global_sum(REALMAXVAL=maxMa)
   mynwlt_global = nwlt
   fullnwlt = PRODUCT(mxyz(:)*2**(j_lev-1))
