@@ -104,7 +104,7 @@ MODULE parfft
     INTEGER, DIMENSION(3,3) :: allnxyzs, allminds, allmaxds
     INTEGER :: nloc, myverblev
     INTEGER, DIMENSION(:), allocatable :: globalID, localID, IDx, IDy
-    REAL(pr) :: pi2, volconst, dfac1, dfac2, dfac3, dfacprod
+    REAL(pr) :: pi2, volconst, dfac1, dfac2, dfac3, dfacprod, dfac
   CONTAINS
   !-----------------------------
   ! Initialize fft routines
@@ -277,6 +277,7 @@ MODULE parfft
      dfac1=pi2/l1
      dfac2=pi2/l2
      dfac3=pi2/l3  
+     dfac=dfac1
      dfacprod = dfac1*dfac2*dfac3
      kp11(:)=kw11(:)*dfac1
      kp22(:)=kw22(:)*dfac2
@@ -307,8 +308,8 @@ MODULE parfft
               END IF
               IF (kconst>1.0e-12_pr) THEN
                  const = ersatz(2*ii,jj,kk)/kconst
-                 ersatz(2*ii,jj,kk) = ersatz(2*ii-1,jj,kk)/kconst
-                 ersatz(2*ii-1,jj,kk) = -const
+                 ersatz(2*ii,jj,kk) = -ersatz(2*ii-1,jj,kk)/kconst
+                 ersatz(2*ii-1,jj,kk) = const
               ELSE
                  ersatz(2*ii-1,jj,kk)=0.0_pr
                  ersatz(2*ii  ,jj,kk)=0.0_pr
@@ -710,7 +711,7 @@ MODULE parfft
     IF (rad>kcut) THEN
        Cvals(:)=0.0_pr
     END IF
-    espec=rad**4/kpeak**5*EXP(-2.0_pr*(rad/kpeak)**2)/dfacprod**(1.0_pr/3.0_pr) !spectrum to be imposed
+    espec=rad**4/kpeak**5*EXP(-2.0_pr*(rad/kpeak)**2)/dfac !spectrum to be imposed
 
     DO k=1,allnxyzs(3,2)
        DO j=1,allnxyzs(2,2)
@@ -1815,7 +1816,7 @@ CONTAINS
     INTEGER :: myiter, bigi, nfin, jdiff, skip3D, skip1D, allindi, indi, shift, shiftin, keyind
     REAL (pr) :: mykmax, velkmax, alph, wavenum, pi2, const, kconst
     REAL (pr) :: Rbar
-    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:,:) :: uuf, mycheckersf
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:,:) :: uuf
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: kw1, kw2, kw3
     REAL (pr) :: maxspot, minspot, avgspot
     REAL (pr), DIMENSION (12) :: tempp, tempp2
@@ -1897,11 +1898,6 @@ CONTAINS
    CALL getkps(kw1,kw2,kw3)
    IF (ALLOCATED(uuf)) DEALLOCATE(uuf)
    ALLOCATE(uuf(Nxyz_f(1),Nxyz_f(2),Nxyz_f(3),MAX(Nspec,6)))
-
-   IF (mydebug) THEN
-      IF (ALLOCATED(mycheckersf)) DEALLOCATE(mycheckersf)
-      ALLOCATE(mycheckersf(Nxyz_f(1),Nxyz_f(2),Nxyz_f(3),6))
-   END IF
 
    uur(:,:) = 0.0_pr
    uuf(:,:,:,:) = 0.0_pr
@@ -2032,7 +2028,7 @@ CONTAINS
         CALL parf_dudx(uuf(:,:,:,5),myindj) !du_i/dx_j
         CALL parftort(uuf(:,:,:,5),uur(:,5))
         uur(:,5)=uur(:,5)*myu(:,nvel(myindj)) !u_j*du_i/dx_j
-        uur(:,4)=-uur(:,4)+uur(:,5)   !  [u_j*du_i/dx_j] - [1/rho*dtau_ij/dx_j]
+        uur(:,4)=uur(:,4)-uur(:,5)   !  -[u_j*du_i/dx_j] + [1/rho*dtau_ij/dx_j]
  
         uur(:,5)=myu(:,nden)*myu(:,nvel(myindj))
         CALL parrtoft(uur(:,5),uuf(:,:,:,5))
@@ -2045,7 +2041,7 @@ CONTAINS
         DO i=1,mynlocal
            uur(i,5)=uur(i,5)*(SUM(myu(i,nspc(1):nspc(Nspec-1))*bD_in(1:Nspec-1))+(1.0_pr-SUM(myu(i,nspc(1):nspc(Nspec-1))))*bD_in(Nspec) ) !D*d/dx_i[ 1/rho * drho*u_j/dx_j ]
         END DO
-        uur(:,4)=uur(:,4)+uur(:,5)  ! [u_j*du_i/dx_j] - [1/rho*dtau_ij/dx_j] + D*d/dx_i[ 1/rho * drho*u_j/dx_j ] 
+        uur(:,4)=uur(:,4)-uur(:,5)  ! -[u_j*du_i/dx_j] + [1/rho*dtau_ij/dx_j] - D*d/dx_i[ 1/rho * drho*u_j/dx_j ] 
   
         CALL parrtoft(uur(:,4),uuf(:,:,:,4))
         CALL parf_dudx(uuf(:,:,:,4),myindi)  ! d/dx_i( [u_j*du_i/dx_j] - [1/rho*dtau_ij/dx_j] + D*d/dx_i[1/rho*drho*u_j/dx_j] )
@@ -2071,21 +2067,7 @@ CONTAINS
          PRINT *, par_rank,  minspot
          PRINT *, par_rank,  avgspot/REAL(ntot,pr)
       END IF
-      IF (mydebug) THEN
-         mycheckersf(:,:,:,1)=uuf(:,:,:,4) !d^2(g)/dx_idx_i
-         mycheckersf(:,:,:,4)=uuf(:,:,:,6) !g
-         uuf(:,:,:,5)=0.0_pr
-         DO myindi=1,3
-            uuf(:,:,:,4)=uuf(:,:,:,6) !g
-            CALL parf_dudx(uuf(:,:,:,4),myindi)  ! dg/dx_i
-            CALL parftort(uuf(:,:,:,4),uur(:,4))
-            uur(:,4)=uur(:,4)*myu(:,nden) !rho*dg/dx_i
-            CALL parrtoft(uur(:,4),uuf(:,:,:,4))
-            CALL parf_dudx(uuf(:,:,:,4),myindi)  !d/dx_i(rho*dg/dx_i)
-            uuf(:,:,:,5) = uuf(:,:,:,5) + uuf(:,:,:,4)
-         END DO
-         mycheckersf(:,:,:,6)=uuf(:,:,:,5) !d/dx_i(rho*dg/dx_i)
-      END IF
+      IF (mydebug) CALL mycheck(uuf(:,:,:,1:6),myu(:,nden),Nxyz_f,mynlocal,1,tempp)
     END IF
     !XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX 
   
@@ -2153,7 +2135,7 @@ CONTAINS
       IF ((myverblev.GT.0) .AND. (par_rank .EQ. 0)) PRINT *, par_rank, 'i=', i, ' Mi =',tempp(i)
     END DO
     !XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
-    IF (par_rank==0 .AND. mydebug) THEN
+    IF (par_rank==0 .AND. myverblev.GT.0) THEN
       WRITE(*,'("Proc:", I7," DEBUG MATRIX: ",E12.5," ",E12.5," ",E12.5," ",E12.5)') par_rank, tempp2(1), tempp2(2), tempp2(3), tempp2(10)
       WRITE(*,'("Proc:", I7," DEBUG MATRIX: ",E12.5," ",E12.5," ",E12.5," ",E12.5)') par_rank, tempp2(4), tempp2(5), tempp2(6), tempp2(11)
       WRITE(*,'("Proc:", I7," DEBUG MATRIX: ",E12.5," ",E12.5," ",E12.5," ",E12.5)') par_rank, tempp2(7), tempp2(8), tempp2(9), tempp2(12)
@@ -2237,7 +2219,7 @@ CONTAINS
  
                uuf(:,:,:,4) = uuf(:,:,:,myindi)
                uuf(:,:,:,6) = uuf(:,:,:,myindk)
-                  CALL parf_dudx(uuf(:,:,:,4),myindk)    !du_i/dx_k
+               CALL parf_dudx(uuf(:,:,:,4),myindk)    !du_i/dx_k
                CALL parf_dudx(uuf(:,:,:,6),myindi)    !du_k/dx_i
                uuf(:,:,:,4)=uuf(:,:,:,4)+uuf(:,:,:,6) !du_i/dx_k + du_k/dx_i
                IF (myindi .EQ. myindk) THEN
@@ -2258,7 +2240,7 @@ CONTAINS
                uur(:,4)=uur(:,4)*myu(:,nvel(myindj))*myu(:,nden)
                CALL parrtoft(uur(:,4),uuf(:,:,:,4)) !rho*u_j*d/dx_j[ 1/rho*dtau_ik/dx_k ]
                CALL parf_dudx(uuf(:,:,:,4),myindi)  !d/dx_i[ rho*u_j*d/dx_j( 1/rho*dtau_ik/dx_k ) ]
-               uuf(:,:,:,5) = uuf(:,:,:,5) + uuf(:,:,:,4)
+               uuf(:,:,:,5) = uuf(:,:,:,5) - uuf(:,:,:,4)
             END DO
             uur(:,4)=uur(:,5) !p
             CALL parrtoft(uur(:,4),uuf(:,:,:,4))
@@ -2298,9 +2280,17 @@ CONTAINS
    END IF
    uur(:,6) = uur(:,6)-myu(:,nden) !rho1
  
-   IF (u2type .LE. 1) THEN
-     uur(:,1:3) = 0.0_pr !drho'/dt=0
-   ELSE !NEED TO FIND drho'/dt term
+   IF (u2type .EQ. 1) THEN
+     const=SUM(1.0_pr/myu(:,nden))
+     CALL parallel_global_sum(REAL=const)
+     const=const/REAL(ntot,pr)
+     DO i=1,3
+        avgspot=SUM(myu(:,nvel(i))*uur(:,6)/myu(:,nden)) !<rho^1*u^01_j/rho^0>
+        CALL parallel_global_sum(REAL=avgspot)
+        avgspot=avgspot/REAL(ntot,pr)
+        uur(:,i) = ((u2avg+avgspot)/const-uur(:,6)*myu(:,nvel(i)))/myu(:,nden) !u^2_j
+     END DO 
+   ELSEIF (u2type .EQ. 2) THEN
      uuf(:,:,:,1) = 0.0_pr
      DO myindi=1,3
         uur(:,3)=myu(:,nden)*myu(:,nvel(myindi)) !rho*u_i
@@ -2314,26 +2304,29 @@ CONTAINS
         uur(i,2) = SUM(myu(i,nspc(1):nspc(Nspec-1))/MW_in(1:Nspec-1))+(1.0_pr-SUM(myu(i,nspc(1):nspc(Nspec-1))))/MW_in(Nspec) !R
      END DO
      uur(:,1) = uur(:,1)/(uur(:,1)-uur(:,2)) !gamma=cp/(cp-R)
-     uur(:,3) = myu(:,nden)/uur(:,1)/myu(:,nprs)*(uur(:,4) - uur(:,5)/myu(:,nprs)*myu(:,neng) - (uur(:,5)-myu(:,nprs))/myu(:,nden)*uur(:,3))
-                  !drho'/dt = 1/c0^2*[dp/dt - p/p^0*dp^0/dt - (p-p^0)/rho^0*drho^0*u^01_i/dx_i]
+     uur(:,3) = -myu(:,nden)/uur(:,1)/myu(:,nprs)*(uur(:,4) - uur(:,5)/myu(:,nprs)*myu(:,neng) - (uur(:,5)-myu(:,nprs))/myu(:,nden)*uur(:,3))
+                  !-drho'/dt = -1/c0^2*[dp/dt - p/p^0*dp^0/dt - (p-p^0)/rho^0*drho^0*u^01_i/dx_i]
      CALL parrtoft(uur(:,3),uuf(:,:,:,3)) 
-     DO myindi=1,3
-        uuf(:,:,:,1) = uuf(:,:,:,3)
-        CALL parf_invdudx(uuf(:,:,:,1),myindi)
-        CALL parftort(uuf(:,:,:,1),uur(:,myindi)) 
-        uur(:,myindi) = uur(:,myindi)/myu(:,nden)  !1/rho^0* F^-1[i/k_j*F(drho'/dt)] 
-     END DO
-   END IF
-   IF (u2type .GT. 0) THEN
-      const=SUM(1.0_pr/myu(:,nden))
-      CALL parallel_global_sum(REAL=const)
-      DO i=1,3
-        IF (myverblev.GT.0) WRITE(*,'("Proc:", I7," drhodt vs. conv: dir=",I1," ",E12.5," ",E12.5)') par_rank, i, MAXVAL(ABS(uur(:,i))),MAXVAL(ABS( uur(:,6)*myu(:,nvel(i))/myu(:,nden)))
-        uur(:,i) = uur(:,i) - uur(:,6)*myu(:,nvel(i))/myu(:,nden)
-        avgspot=SUM(uur(:,i))
+     CALL parf_invlaplacian(uuf(:,:,:,3)) !g
+     const=SUM(1.0_pr/myu(:,nden))
+     CALL parallel_global_sum(REAL=const)
+     const=const/REAL(ntot,pr)
+     DO myindj=1,3
+        uuf(:,:,:,1) = uuf(:,:,:,3) !g
+        CALL parf_dudx(uuf(:,:,:,1),myindj)  !dg/dx_j
+        CALL parftort(uuf(:,:,:,1),uur(:,myindj)) 
+        avgspot=SUM(uur(:,myindj)/myu(:,nden))
         CALL parallel_global_sum(REAL=avgspot)
-        uur(:,i) = uur(:,i) + (u2avg - avgspot)/const/myu(:,nden)
-      END DO 
+        avgspot=avgspot/REAL(ntot,pr)
+        uur(:,myindj) = uur(:,myindj) - avgspot/const !dg/dx_j - <1/rho^0*dg_dx_j>/<1/rho^0> ...
+        avgspot=SUM(myu(:,nvel(myindj))*uur(:,6)/myu(:,nden)) !<rho^1*u^01_j/rho^0>
+        CALL parallel_global_sum(REAL=avgspot)
+        avgspot=avgspot/REAL(ntot,pr)
+        uur(:,myindj) = uur(:,myindj) - (myu(:,nvel(myindj))*uur(:,6) - avgspot/const) !... - (rho^1*u^01_j - <rho^1*u^01_j/rho^0>/<1/rho^0>)
+        uur(:,myindj) = (uur(:,myindj) + u2avg/const)/myu(:,nden) !u^2_j
+     END DO
+   ELSE
+     uur(:,1:3) = 0.0_pr !u^2_j=0
    END IF
    IF (myverblev.GT.0) PRINT *, par_rank, 'MAXABS u2 VELOCITY: ', MAXVAL(ABS(uur(:,1:3)))
    uur(:,6) = uur(:,6)+myu(:,nden) !rho
@@ -2383,7 +2376,6 @@ CONTAINS
          PRINT *, par_rank, 'EQC1', minspot
          PRINT *, par_rank, 'EQC1', avgspot/REAL(ntot,pr)
       END IF
-      IF (mydebug) mycheckersf(:,:,:,2)=uuf(:,:,:,5)
  
       uuf(:,:,:,4)=uuf(:,:,:,6) !P
       CALL parf_laplacian(uuf(:,:,:,4))
@@ -2401,277 +2393,7 @@ CONTAINS
          PRINT *, par_rank, 'EQC2', avgspot/REAL(ntot,pr)
       END IF
 
-      IF (mydebug) THEN
-         mycheckersf(:,:,:,3)=uuf(:,:,:,4)
-         !mycheckersf(:,:,:,3)=d^2 p/dx_i dx_i
-         !mycheckersf(:,:,:,2)=d/dx_i[1/rho * dp/dx_i]
-         !mycheckersf(:,:,:,6)=d/dx_i [rho * dg/dx_i]
-         !mycheckersf(:,:,:,1)=d^2 g/dx_i dx_i
-         !mycheckersf(:,:,:,4)=g
-         !uuf(:,:,:,6)        =p
-
-         DO myindi=1,3
-            uuf(:,:,:,4)=mycheckersf(:,:,:,4) !g
-            uuf(:,:,:,5)=uuf(:,:,:,6) !p
-            CALL parf_dudx(uuf(:,:,:,4),myindi)  !dg/dx_i
-            CALL parf_dudx(uuf(:,:,:,5),myindi)  !dp/dx_i
-            CALL parftort(uuf(:,:,:,4),uur(:,4))
-            CALL parftort(uuf(:,:,:,5),uur(:,5))
-            uur(:,5)=ABS(uur(:,5)/myu(:,nden)-uur(:,4)-tempp(myindi))
-            maxspot=MAXVAL(uur(:,5))
-            minspot=MINVAL(uur(:,5))
-            avgspot=SUM(uur(:,5)**2)
-            CALL parallel_global_sum(REALMAXVAL=maxspot)
-            CALL parallel_global_sum(REALMINVAL=minspot)
-            CALL parallel_global_sum(REAL=avgspot)
-            IF (par_rank == 0) THEN
-               PRINT *, par_rank, 'EQC3', ' MMR (1/rho*dp/dx_i)-(dg/dx_i+M_i) for i=',myindi
-               PRINT *, par_rank, 'EQC3', maxspot
-               PRINT *, par_rank, 'EQC3', minspot
-               PRINT *, par_rank, 'EQC3', SQRT(avgspot)/REAL(ntot,pr)
-            END IF
-         END DO
-     
-         mycheckersf(:,:,:,5)=mycheckersf(:,:,:,1)-mycheckersf(:,:,:,3)
-         CALL parftort(mycheckersf(:,:,:,5),uur(:,5))
-         uur(:,5)=ABS(uur(:,5))
-         maxspot=MAXVAL(uur(:,5))
-         minspot=MINVAL(uur(:,5))
-         avgspot=SUM(uur(:,5)**2)
-         CALL parallel_global_sum(REALMAXVAL=maxspot)
-         CALL parallel_global_sum(REALMINVAL=minspot)
-         CALL parallel_global_sum(REAL=avgspot)
-         IF (par_rank == 0) THEN
-            PRINT *, par_rank, 'EQC4', ' MMR (d^2 g/dx_i dx_i) - (d^2 p/dx_i dx_i)= '
-            PRINT *, par_rank, 'EQC4', maxspot
-            PRINT *, par_rank, 'EQC4', minspot
-            PRINT *, par_rank, 'EQC4', SQRT(avgspot)/REAL(ntot,pr)
-         END IF
-
-         CALL parftort(mycheckersf(:,:,:,1),uur(:,4))
-         CALL parftort(mycheckersf(:,:,:,3),uur(:,5))
-         uur(:,5)=ABS(myu(:,nden)*uur(:,4)-uur(:,5))
-         maxspot=MAXVAL(uur(:,5))
-         minspot=MINVAL(uur(:,5))
-         avgspot=SUM(uur(:,5)**2)
-         CALL parallel_global_sum(REALMAXVAL=maxspot)
-         CALL parallel_global_sum(REALMINVAL=minspot)
-         CALL parallel_global_sum(REAL=avgspot)
-         IF (par_rank == 0) THEN
-            PRINT *, par_rank, 'EQC5', ' MMR (rho*d^2 g/dx_i dx_i) - (d^2 p/dx_i dx_i)= '
-            PRINT *, par_rank, 'EQC5', maxspot
-            PRINT *, par_rank, 'EQC5', minspot
-            PRINT *, par_rank, 'EQC5', SQRT(avgspot)/REAL(ntot,pr)
-         END IF
- 
-         mycheckersf(:,:,:,5)=mycheckersf(:,:,:,2)-mycheckersf(:,:,:,1)
-         CALL parftort(mycheckersf(:,:,:,5),uur(:,5))
-         uur(:,5)=ABS(uur(:,5))
-         maxspot=MAXVAL(uur(:,5))
-         minspot=MINVAL(uur(:,5))
-         avgspot=SUM(uur(:,5)**2)
-         CALL parallel_global_sum(REALMAXVAL=maxspot)
-         CALL parallel_global_sum(REALMINVAL=minspot)
-         CALL parallel_global_sum(REAL=avgspot)
-         IF (par_rank == 0) THEN
-            PRINT *, par_rank, 'EQC6', ' MMR (d^2 g/dx_i dx_i) - (d/dx_i[1/rho * dp/dx_i])= '
-            PRINT *, par_rank, 'EQC6', maxspot
-            PRINT *, par_rank, 'EQC6', minspot
-            PRINT *, par_rank, 'EQC6', SQRT(avgspot)/REAL(ntot,pr)
-         END IF
-
-         uur(:,5)=0.0_pr
-         DO myindi=1,3
-            CALL parrtoft(myu(:,nden),uuf(:,:,:,4))
-            CALL parf_dudx(uuf(:,:,:,4),myindi)  !drho/dx_i
-            CALL parftort(uuf(:,:,:,4),uur(:,4))
-            uur(:,5) = uur(:,5) + uur(:,4)*tempp(myindi)  ! M_i * drho/dx_i
-         END DO
-         CALL parrtoft(uur(:,5),uuf(:,:,:,5))     
-         mycheckersf(:,:,:,5) = mycheckersf(:,:,:,3) - mycheckersf(:,:,:,6) - uuf(:,:,:,5)
-         CALL parftort(mycheckersf(:,:,:,5),uur(:,5))
-         uur(:,5)=ABS(uur(:,5))
-         maxspot=MAXVAL(uur(:,5))
-         minspot=MINVAL(uur(:,5))
-         avgspot=SUM(uur(:,5)**2)
-         CALL parallel_global_sum(REALMAXVAL=maxspot)
-         CALL parallel_global_sum(REALMINVAL=minspot)
-         CALL parallel_global_sum(REAL=avgspot)
-         IF (par_rank == 0) THEN
-            PRINT *, par_rank, 'EQC7', ' MMR (d^2 p/dx_i dx_i)-(d/dx_i[rho*dg/dx_i]+M_i*drho/dx_i)= '
-            PRINT *, par_rank, 'EQC7', maxspot
-            PRINT *, par_rank, 'EQC7', minspot
-            PRINT *, par_rank, 'EQC7', SQRT(avgspot)/REAL(ntot,pr)
-         END IF
-
-         uur(:,5)=0.0_pr
-         DO myindi=1,3
-            CALL parrtoft(myu(:,nden),uuf(:,:,:,4))
-            CALL parf_dudx(uuf(:,:,:,4),myindi)  !drho/dx_i
-            mycheckersf(:,:,:,5)=uuf(:,:,:,4)
-            uuf(:,:,:,4)=mycheckersf(:,:,:,4) !g
-            CALL parf_dudx(uuf(:,:,:,4),myindi)  !dg/dx_i
-            CALL parftort(uuf(:,:,:,4),uur(:,4))
-            maxspot=MAXVAL(uur(:,4))
-            minspot=MINVAL(uur(:,4))
-            avgspot=SUM(uur(:,4)**2)
-            CALL parallel_global_sum(REALMAXVAL=maxspot)
-            CALL parallel_global_sum(REALMINVAL=minspot)
-            CALL parallel_global_sum(REAL=avgspot)
-            IF (par_rank == 0) THEN
-               PRINT *, par_rank, 'EQC8', ' MAXDIFF,MINDIFF,RMSDIFF (dg/dx_i) for i=',myindi
-               PRINT *, par_rank, 'EQC8', maxspot
-               PRINT *, par_rank, 'EQC8', minspot
-               PRINT *, par_rank, 'EQC8', SQRT(avgspot)/REAL(ntot,pr)
-            END IF
-            CALL parftort(mycheckersf(:,:,:,5),uur(:,6))
-            uur(:,5)=uur(:,5) + uur(:,6)*(uur(:,4)+tempp(myindi))  ! M_i * drho/dx_i
-         END DO
-     
-         uur(:,5) = ABS(uur(:,5))
-         maxspot=MAXVAL(uur(:,5))
-         minspot=MINVAL(uur(:,5))
-         avgspot=SUM(uur(:,5)**2)
-         CALL parallel_global_sum(REALMAXVAL=maxspot)
-         CALL parallel_global_sum(REALMINVAL=minspot)
-         CALL parallel_global_sum(REAL=avgspot)
-         IF (par_rank == 0) THEN
-            PRINT *, par_rank, 'EQC9', ' MAXDIFF,MINDIFF,RMSDIFF (drho/dx_i dg/dx_i)+(drho/dx_i M_i)= '
-            PRINT *, par_rank, 'EQC9', maxspot
-            PRINT *, par_rank, 'EQC9', minspot
-            PRINT *, par_rank, 'EQC9', SQRT(avgspot)/REAL(ntot,pr)
-         END IF
-         CALL parrtoft(uur(:,5),mycheckersf(:,:,:,5))
-
-         uur(:,5)=0.0_pr
-         DO myindi=1,3
-            CALL parrtoft(myu(:,nden),uuf(:,:,:,4))
-            CALL parf_dudx(uuf(:,:,:,4),myindi)  !drho/dx_i
-            CALL parftort(uuf(:,:,:,4),uur(:,4))
-            maxspot=MAXVAL(uur(:,4))
-            minspot=MINVAL(uur(:,4))
-            avgspot=SUM(uur(:,4)**2)
-            CALL parallel_global_sum(REALMAXVAL=maxspot)
-            CALL parallel_global_sum(REALMINVAL=minspot)
-            CALL parallel_global_sum(REAL=avgspot)
-            IF (par_rank == 0) THEN
-               PRINT *, par_rank, 'EQC10', ' MAXDIFF,MINDIFF,RMSDIFF (drho/dx_i) for i=',myindi
-               PRINT *, par_rank, 'EQC10', maxspot
-               PRINT *, par_rank, 'EQC10', minspot
-               PRINT *, par_rank, 'EQC10', SQRT(avgspot)/REAL(ntot,pr)
-            END IF
- 
-            uur(:,6)=uur(:,4)
-            uuf(:,:,:,4)=uuf(:,:,:,6) !p
-            CALL parf_dudx(uuf(:,:,:,4),myindi)  !dp/dx_i
-            CALL parftort(uuf(:,:,:,4),uur(:,4))
-            maxspot=MAXVAL(uur(:,4))
-            minspot=MINVAL(uur(:,4))
-            avgspot=SUM(uur(:,4)**2)
-            CALL parallel_global_sum(REALMAXVAL=maxspot)
-            CALL parallel_global_sum(REALMINVAL=minspot)
-            CALL parallel_global_sum(REAL=avgspot)
-            IF (par_rank == 0) THEN
-               PRINT *, par_rank, 'EQC11', ' MAXDIFF,MINDIFF,RMSDIFF (dp/dx_i) for i=',myindi
-               PRINT *, par_rank, 'EQC11', maxspot
-               PRINT *, par_rank, 'EQC11', minspot
-               PRINT *, par_rank, 'EQC11', SQRT(avgspot)/REAL(ntot,pr)
-            END IF
-            uur(:,5) = uur(:,5) + uur(:,6)*uur(:,4)/myu(:,nden)
-         END DO
-
-         uur(:,5) = ABS(uur(:,5))
-         maxspot=MAXVAL(uur(:,5))
-         minspot=MINVAL(uur(:,5))
-         avgspot=SUM(uur(:,5)**2)
-         CALL parallel_global_sum(REALMAXVAL=maxspot)
-         CALL parallel_global_sum(REALMINVAL=minspot)
-         CALL parallel_global_sum(REAL=avgspot)
-         IF (par_rank == 0) THEN
-            PRINT *, par_rank, 'EQC12', ' MAXDIFF,MINDIFF,RMSDIFF (1/rho*drho/dx_i dp/dx_i)= '
-            PRINT *, par_rank, 'EQC12', maxspot
-            PRINT *, par_rank, 'EQC12', minspot
-            PRINT *, par_rank, 'EQC12', SQRT(avgspot)/REAL(ntot,pr)
-         END IF
-         CALL parrtoft(uur(:,5),uuf(:,:,:,6))
-
-         CALL parftort(mycheckersf(:,:,:,1),uur(:,4))
-         CALL parftort(mycheckersf(:,:,:,3),uur(:,6))
-         uur(:,5) = ABS(uur(:,5)+myu(:,nden)*uur(:,4)-uur(:,6))
-         maxspot=MAXVAL(uur(:,5))
-         minspot=MINVAL(uur(:,5))
-         avgspot=SUM(uur(:,5)**2)
-         CALL parallel_global_sum(REALMAXVAL=maxspot)
-         CALL parallel_global_sum(REALMINVAL=minspot)
-         CALL parallel_global_sum(REAL=avgspot)
-         IF (par_rank == 0) THEN
-            PRINT *, par_rank, 'EQC13', ' MMR (rho*d^2g-d^2p+1/rho*drho/dx_i*dp/dx_i)= '
-            PRINT *, par_rank, 'EQC13', maxspot
-            PRINT *, par_rank, 'EQC13', minspot
-            PRINT *, par_rank, 'EQC13', SQRT(avgspot)/REAL(ntot,pr)
-         END IF
-
-         CALL parftort(mycheckersf(:,:,:,5),uur(:,5))
-         uur(:,5) = ABS(uur(:,5)+myu(:,nden)*uur(:,4)-uur(:,6))
-         maxspot=MAXVAL(uur(:,5))
-         minspot=MINVAL(uur(:,5))
-         avgspot=SUM(uur(:,5)**2)
-         CALL parallel_global_sum(REALMAXVAL=maxspot)
-         CALL parallel_global_sum(REALMINVAL=minspot)
-         CALL parallel_global_sum(REAL=avgspot)
-         IF (par_rank == 0) THEN
-            PRINT *, par_rank, 'EQC14', ' MMR (rho*d^2g-d^2p+dg/dx_i*drho/dx_i+M_i*drho/dx_i)= '
-            PRINT *, par_rank, 'EQC14', maxspot
-            PRINT *, par_rank, 'EQC14', minspot
-            PRINT *, par_rank, 'EQC14', SQRT(avgspot)/REAL(ntot,pr)
-         END IF
-
-         uuf(:,:,:,6) = uuf(:,:,:,6) - mycheckersf(:,:,:,5)
-         CALL parftort(mycheckersf(:,:,:,5),uur(:,5))
-         uur(:,5) = ABS(uur(:,5))
-         maxspot=MAXVAL(uur(:,5))
-         minspot=MINVAL(uur(:,5))
-         avgspot=SUM(uur(:,5)**2)
-         CALL parallel_global_sum(REALMAXVAL=maxspot)
-         CALL parallel_global_sum(REALMINVAL=minspot)
-         CALL parallel_global_sum(REAL=avgspot)
-         IF (par_rank == 0) THEN
-            PRINT *, par_rank, 'EQC15', ' MMR (dg*drho+M*drho-1/rho*drho*dp)= '
-            PRINT *, par_rank, 'EQC15', maxspot
-            PRINT *, par_rank, 'EQC15', minspot
-            PRINT *, par_rank, 'EQC15', SQRT(avgspot)/REAL(ntot,pr)
-         END IF
-
-         CALL parftort(mycheckersf(:,:,:,1),uur(:,6))
-         uur(:,6) = uur(:,6)*myu(:,nden) !rho*d^2g/dx_idx_i
-         DO myindi=1,3
-            CALL parrtoft(myu(:,nden),uuf(:,:,:,4))
-            CALL parf_dudx(uuf(:,:,:,4),myindi)  !drho/dx_i
-            CALL parftort(uuf(:,:,:,4),uur(:,4))
-            uuf(:,:,:,4)=mycheckersf(:,:,:,4) !g
-            CALL parf_dudx(uuf(:,:,:,4),myindi)  !dg/dx_i
-            CALL parftort(uuf(:,:,:,4),uur(:,5))
-            uur(:,6)=uur(:,6) + uur(:,4)*uur(:,5)  ! dg/dx_i*drho/dx_i + rho*d^2g/dx_idx_i
-            uur(:,4)=uur(:,5)*myu(:,nden) !rho*dg/dx_i
-            CALL parrtoft(uur(:,4),uuf(:,:,:,4))
-            CALL parf_dudx(uuf(:,:,:,4),myindi)  !d/dx_i [rho * dg/dx_i]
-            CALL parftort(uuf(:,:,:,4),uur(:,4))
-            uur(:,6)=uur(:,6) - uur(:,4)  ! dg/dx_i*drho/dx_i + rho*d^2g/dx_idx_i - d/dx_i [rho * dg/dx_i]
-         END DO
-         uur(:,5) = ABS(uur(:,6))
-         maxspot=MAXVAL(uur(:,5))
-         minspot=MINVAL(uur(:,5))
-         avgspot=SUM(uur(:,5)**2)
-         CALL parallel_global_sum(REALMAXVAL=maxspot)
-         CALL parallel_global_sum(REALMINVAL=minspot)
-         CALL parallel_global_sum(REAL=avgspot)
-         IF (par_rank == 0) THEN
-            PRINT *, par_rank, 'EQC16', ' MMR (dg*drho+rho*d^2g-d/dx_i[rho*dg/dx_i])= '
-            PRINT *, par_rank, 'EQC16', maxspot
-            PRINT *, par_rank, 'EQC16', minspot
-            PRINT *, par_rank, 'EQC16', SQRT(avgspot)/REAL(ntot,pr)
-         END IF
-      END IF
+      IF (mydebug) CALL mycheck(uuf(:,:,:,1:6),myu(:,nden),Nxyz_f,mynlocal,2,tempp)
    END IF
    !XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 
@@ -2745,16 +2467,16 @@ CONTAINS
          IF (myverblev>0) PRINT *, par_rank, 'NO HELP FILLING for iter=', iter 
       END IF
    END IF
+   DO i=1,nlocal
+      u(i,neng) = u(i,nprs)*( (SUM(u(i,nspc(1):nspc(Nspec-1))*cp_in(1:Nspec-1))+(1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1))))*cp_in(Nspec)) / &
+                              (SUM(u(i,nspc(1):nspc(Nspec-1))/MW_in(1:Nspec-1))+(1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1))))/MW_in(Nspec))-1.0_pr ) + &
+                  0.5_pr*SUM(u(i,nvel(1):nvel(dim))**2)*u(i,nden)
+   END DO
    DO i=1,dim
       u(:,nvel(i))=u(:,nvel(i))*u(:,nden)
    END DO
    DO i=1,Nspec-1
       u(:,nspc(i))=u(:,nspc(i))*u(:,nden)
-   END DO
-   DO i=1,nlocal
-      u(i,neng) = u(i,nprs)*( (SUM(u(i,nspc(1):nspc(Nspec-1))*cp_in(1:Nspec-1))+(u(i,nden)-SUM(u(i,nspc(1):nspc(Nspec-1))))*cp_in(Nspec)) / &
-                              (SUM(u(i,nspc(1):nspc(Nspec-1))/MW_in(1:Nspec-1))+(u(i,nden)-SUM(u(i,nspc(1):nspc(Nspec-1))))/MW_in(Nspec))-1.0_pr ) + &
-                  0.5_pr*SUM(u(i,nvel(1):nvel(dim))**2)/u(i,nden)
    END DO
   ELSE
    IF (myverblev>0) PRINT *, par_rank, 'NONE FILLED (ONLY INTERPOLATED) for iter=', iter
@@ -2773,6 +2495,311 @@ CONTAINS
   MAXeta=0.0_pr
   MINeta=1.0e12_pr
   END SUBROUTINE user_initial_conditions
+
+  SUBROUTINE mycheck(uuin,uden,Ncheck,ncheckloc,checkflag,tempp)
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: Ncheck(3), checkflag, ncheckloc
+    REAL (pr), INTENT(IN) :: uuin(Ncheck(1),Ncheck(2),Ncheck(3),6)
+    REAL (pr), INTENT(IN) :: uden(ncheckloc)
+    REAL (pr), DIMENSION (12), INTENT(IN) :: tempp
+    REAL (pr), SAVE, ALLOCATABLE, DIMENSION(:,:,:,:) :: mycheckersf
+    REAL (pr) :: uuf(Ncheck(1),Ncheck(2),Ncheck(3),6)
+    REAL (pr) :: uur(ncheckloc,6)
+    REAL (pr) :: maxspot, minspot, avgspot
+    INTEGER :: myindi, ntot
+
+      IF (NOT(ALLOCATED(mycheckersf))) ALLOCATE(mycheckersf(Ncheck(1),Ncheck(2),Ncheck(3),6))
+
+      ntot=ncheckloc 
+      CALL parallel_global_sum(INTEGER=ntot)
+      uuf(:,:,:,:) = uuin(:,:,:,:)
+      IF (checkflag==1) THEN
+         mycheckersf(:,:,:,1)=uuf(:,:,:,4) !d^2(g)/dx_idx_i
+         mycheckersf(:,:,:,4)=uuf(:,:,:,6) !g
+         uuf(:,:,:,5)=0.0_pr
+         DO myindi=1,3
+            uuf(:,:,:,4)=uuf(:,:,:,6) !g
+            CALL parf_dudx(uuf(:,:,:,4),myindi)  ! dg/dx_i
+            CALL parftort(uuf(:,:,:,4),uur(:,4))
+            uur(:,4)=uur(:,4)*uden(:) !rho*dg/dx_i
+            CALL parrtoft(uur(:,4),uuf(:,:,:,4))
+            CALL parf_dudx(uuf(:,:,:,4),myindi)  !d/dx_i(rho*dg/dx_i)
+            uuf(:,:,:,5) = uuf(:,:,:,5) + uuf(:,:,:,4)
+         END DO
+         mycheckersf(:,:,:,6)=uuf(:,:,:,5) !d/dx_i(rho*dg/dx_i)
+      ELSE
+         mycheckersf(:,:,:,2)=uuf(:,:,:,5)
+         mycheckersf(:,:,:,3)=uuf(:,:,:,4)
+         !mycheckersf(:,:,:,3)=d^2 p/dx_i dx_i
+         !mycheckersf(:,:,:,2)=d/dx_i[1/rho * dp/dx_i]
+         !mycheckersf(:,:,:,6)=d/dx_i [rho * dg/dx_i]
+         !mycheckersf(:,:,:,1)=d^2 g/dx_i dx_i
+         !mycheckersf(:,:,:,4)=g
+         !uuf(:,:,:,6)        =p
+
+         DO myindi=1,3
+            uuf(:,:,:,4)=mycheckersf(:,:,:,4) !g
+            uuf(:,:,:,5)=uuf(:,:,:,6) !p
+            CALL parf_dudx(uuf(:,:,:,4),myindi)  !dg/dx_i
+            CALL parf_dudx(uuf(:,:,:,5),myindi)  !dp/dx_i
+            CALL parftort(uuf(:,:,:,4),uur(:,4))
+            CALL parftort(uuf(:,:,:,5),uur(:,5))
+            uur(:,5)=ABS(uur(:,5)/uden(:)-uur(:,4)-tempp(myindi))
+            maxspot=MAXVAL(uur(:,5))
+            minspot=MINVAL(uur(:,5))
+            avgspot=SUM(uur(:,5)**2)
+            CALL parallel_global_sum(REALMAXVAL=maxspot)
+            CALL parallel_global_sum(REALMINVAL=minspot)
+            CALL parallel_global_sum(REAL=avgspot)
+            IF (par_rank == 0) THEN
+               PRINT *, par_rank, 'EQC3', ' MMR (1/rho*dp/dx_i)-(dg/dx_i+M_i) for i=',myindi
+               PRINT *, par_rank, 'EQC3', maxspot
+               PRINT *, par_rank, 'EQC3', minspot
+               PRINT *, par_rank, 'EQC3', SQRT(avgspot)/REAL(ntot,pr)
+            END IF
+         END DO
+     
+         mycheckersf(:,:,:,5)=mycheckersf(:,:,:,1)-mycheckersf(:,:,:,3)
+         CALL parftort(mycheckersf(:,:,:,5),uur(:,5))
+         uur(:,5)=ABS(uur(:,5))
+         maxspot=MAXVAL(uur(:,5))
+         minspot=MINVAL(uur(:,5))
+         avgspot=SUM(uur(:,5)**2)
+         CALL parallel_global_sum(REALMAXVAL=maxspot)
+         CALL parallel_global_sum(REALMINVAL=minspot)
+         CALL parallel_global_sum(REAL=avgspot)
+         IF (par_rank == 0) THEN
+            PRINT *, par_rank, 'EQC4', ' MMR (d^2 g/dx_i dx_i) - (d^2 p/dx_i dx_i)= '
+            PRINT *, par_rank, 'EQC4', maxspot
+            PRINT *, par_rank, 'EQC4', minspot
+            PRINT *, par_rank, 'EQC4', SQRT(avgspot)/REAL(ntot,pr)
+         END IF
+
+         CALL parftort(mycheckersf(:,:,:,1),uur(:,4))
+         CALL parftort(mycheckersf(:,:,:,3),uur(:,5))
+         uur(:,5)=ABS(uden(:)*uur(:,4)-uur(:,5))
+         maxspot=MAXVAL(uur(:,5))
+         minspot=MINVAL(uur(:,5))
+         avgspot=SUM(uur(:,5)**2)
+         CALL parallel_global_sum(REALMAXVAL=maxspot)
+         CALL parallel_global_sum(REALMINVAL=minspot)
+         CALL parallel_global_sum(REAL=avgspot)
+         IF (par_rank == 0) THEN
+            PRINT *, par_rank, 'EQC5', ' MMR (rho*d^2 g/dx_i dx_i) - (d^2 p/dx_i dx_i)= '
+            PRINT *, par_rank, 'EQC5', maxspot
+            PRINT *, par_rank, 'EQC5', minspot
+            PRINT *, par_rank, 'EQC5', SQRT(avgspot)/REAL(ntot,pr)
+         END IF
+ 
+         mycheckersf(:,:,:,5)=mycheckersf(:,:,:,2)-mycheckersf(:,:,:,1)
+         CALL parftort(mycheckersf(:,:,:,5),uur(:,5))
+         uur(:,5)=ABS(uur(:,5))
+         maxspot=MAXVAL(uur(:,5))
+         minspot=MINVAL(uur(:,5))
+         avgspot=SUM(uur(:,5)**2)
+         CALL parallel_global_sum(REALMAXVAL=maxspot)
+         CALL parallel_global_sum(REALMINVAL=minspot)
+         CALL parallel_global_sum(REAL=avgspot)
+         IF (par_rank == 0) THEN
+            PRINT *, par_rank, 'EQC6', ' MMR (d^2 g/dx_i dx_i) - (d/dx_i[1/rho * dp/dx_i])= '
+            PRINT *, par_rank, 'EQC6', maxspot
+            PRINT *, par_rank, 'EQC6', minspot
+            PRINT *, par_rank, 'EQC6', SQRT(avgspot)/REAL(ntot,pr)
+         END IF
+
+         uur(:,5)=0.0_pr
+         DO myindi=1,3
+            CALL parrtoft(uden(:),uuf(:,:,:,4))
+            CALL parf_dudx(uuf(:,:,:,4),myindi)  !drho/dx_i
+            CALL parftort(uuf(:,:,:,4),uur(:,4))
+            uur(:,5) = uur(:,5) + uur(:,4)*tempp(myindi)  ! M_i * drho/dx_i
+         END DO
+         CALL parrtoft(uur(:,5),uuf(:,:,:,5))     
+         mycheckersf(:,:,:,5) = mycheckersf(:,:,:,3) - mycheckersf(:,:,:,6) - uuf(:,:,:,5)
+         CALL parftort(mycheckersf(:,:,:,5),uur(:,5))
+         uur(:,5)=ABS(uur(:,5))
+         maxspot=MAXVAL(uur(:,5))
+         minspot=MINVAL(uur(:,5))
+         avgspot=SUM(uur(:,5)**2)
+         CALL parallel_global_sum(REALMAXVAL=maxspot)
+         CALL parallel_global_sum(REALMINVAL=minspot)
+         CALL parallel_global_sum(REAL=avgspot)
+         IF (par_rank == 0) THEN
+            PRINT *, par_rank, 'EQC7', ' MMR (d^2 p/dx_i dx_i)-(d/dx_i[rho*dg/dx_i]+M_i*drho/dx_i)= '
+            PRINT *, par_rank, 'EQC7', maxspot
+            PRINT *, par_rank, 'EQC7', minspot
+            PRINT *, par_rank, 'EQC7', SQRT(avgspot)/REAL(ntot,pr)
+         END IF
+
+         uur(:,5)=0.0_pr
+         DO myindi=1,3
+            CALL parrtoft(uden(:),uuf(:,:,:,4))
+            CALL parf_dudx(uuf(:,:,:,4),myindi)  !drho/dx_i
+            mycheckersf(:,:,:,5)=uuf(:,:,:,4)
+            uuf(:,:,:,4)=mycheckersf(:,:,:,4) !g
+            CALL parf_dudx(uuf(:,:,:,4),myindi)  !dg/dx_i
+            CALL parftort(uuf(:,:,:,4),uur(:,4))
+            maxspot=MAXVAL(uur(:,4))
+            minspot=MINVAL(uur(:,4))
+            avgspot=SUM(uur(:,4)**2)
+            CALL parallel_global_sum(REALMAXVAL=maxspot)
+            CALL parallel_global_sum(REALMINVAL=minspot)
+            CALL parallel_global_sum(REAL=avgspot)
+            IF (par_rank == 0) THEN
+               PRINT *, par_rank, 'EQC8', ' MAXDIFF,MINDIFF,RMSDIFF (dg/dx_i) for i=',myindi
+               PRINT *, par_rank, 'EQC8', maxspot
+               PRINT *, par_rank, 'EQC8', minspot
+               PRINT *, par_rank, 'EQC8', SQRT(avgspot)/REAL(ntot,pr)
+            END IF
+            CALL parftort(mycheckersf(:,:,:,5),uur(:,6))
+            uur(:,5)=uur(:,5) + uur(:,6)*(uur(:,4)+tempp(myindi))  ! M_i * drho/dx_i
+         END DO
+     
+         uur(:,5) = ABS(uur(:,5))
+         maxspot=MAXVAL(uur(:,5))
+         minspot=MINVAL(uur(:,5))
+         avgspot=SUM(uur(:,5)**2)
+         CALL parallel_global_sum(REALMAXVAL=maxspot)
+         CALL parallel_global_sum(REALMINVAL=minspot)
+         CALL parallel_global_sum(REAL=avgspot)
+         IF (par_rank == 0) THEN
+            PRINT *, par_rank, 'EQC9', ' MAXDIFF,MINDIFF,RMSDIFF (drho/dx_i dg/dx_i)+(drho/dx_i M_i)= '
+            PRINT *, par_rank, 'EQC9', maxspot
+            PRINT *, par_rank, 'EQC9', minspot
+            PRINT *, par_rank, 'EQC9', SQRT(avgspot)/REAL(ntot,pr)
+         END IF
+         CALL parrtoft(uur(:,5),mycheckersf(:,:,:,5))
+
+         uur(:,5)=0.0_pr
+         DO myindi=1,3
+            CALL parrtoft(uden(:),uuf(:,:,:,4))
+            CALL parf_dudx(uuf(:,:,:,4),myindi)  !drho/dx_i
+            CALL parftort(uuf(:,:,:,4),uur(:,4))
+            maxspot=MAXVAL(uur(:,4))
+            minspot=MINVAL(uur(:,4))
+            avgspot=SUM(uur(:,4)**2)
+            CALL parallel_global_sum(REALMAXVAL=maxspot)
+            CALL parallel_global_sum(REALMINVAL=minspot)
+            CALL parallel_global_sum(REAL=avgspot)
+            IF (par_rank == 0) THEN
+               PRINT *, par_rank, 'EQC10', ' MAXDIFF,MINDIFF,RMSDIFF (drho/dx_i) for i=',myindi
+               PRINT *, par_rank, 'EQC10', maxspot
+               PRINT *, par_rank, 'EQC10', minspot
+               PRINT *, par_rank, 'EQC10', SQRT(avgspot)/REAL(ntot,pr)
+            END IF
+ 
+            uur(:,6)=uur(:,4)
+            uuf(:,:,:,4)=uuf(:,:,:,6) !p
+            CALL parf_dudx(uuf(:,:,:,4),myindi)  !dp/dx_i
+            CALL parftort(uuf(:,:,:,4),uur(:,4))
+            maxspot=MAXVAL(uur(:,4))
+            minspot=MINVAL(uur(:,4))
+            avgspot=SUM(uur(:,4)**2)
+            CALL parallel_global_sum(REALMAXVAL=maxspot)
+            CALL parallel_global_sum(REALMINVAL=minspot)
+            CALL parallel_global_sum(REAL=avgspot)
+            IF (par_rank == 0) THEN
+               PRINT *, par_rank, 'EQC11', ' MAXDIFF,MINDIFF,RMSDIFF (dp/dx_i) for i=',myindi
+               PRINT *, par_rank, 'EQC11', maxspot
+               PRINT *, par_rank, 'EQC11', minspot
+               PRINT *, par_rank, 'EQC11', SQRT(avgspot)/REAL(ntot,pr)
+            END IF
+            uur(:,5) = uur(:,5) + uur(:,6)*uur(:,4)/uden(:)
+         END DO
+
+         uur(:,5) = ABS(uur(:,5))
+         maxspot=MAXVAL(uur(:,5))
+         minspot=MINVAL(uur(:,5))
+         avgspot=SUM(uur(:,5)**2)
+         CALL parallel_global_sum(REALMAXVAL=maxspot)
+         CALL parallel_global_sum(REALMINVAL=minspot)
+         CALL parallel_global_sum(REAL=avgspot)
+         IF (par_rank == 0) THEN
+            PRINT *, par_rank, 'EQC12', ' MAXDIFF,MINDIFF,RMSDIFF (1/rho*drho/dx_i dp/dx_i)= '
+            PRINT *, par_rank, 'EQC12', maxspot
+            PRINT *, par_rank, 'EQC12', minspot
+            PRINT *, par_rank, 'EQC12', SQRT(avgspot)/REAL(ntot,pr)
+         END IF
+         CALL parrtoft(uur(:,5),uuf(:,:,:,6))
+
+         CALL parftort(mycheckersf(:,:,:,1),uur(:,4))
+         CALL parftort(mycheckersf(:,:,:,3),uur(:,6))
+         uur(:,5) = ABS(uur(:,5)+uden(:)*uur(:,4)-uur(:,6))
+         maxspot=MAXVAL(uur(:,5))
+         minspot=MINVAL(uur(:,5))
+         avgspot=SUM(uur(:,5)**2)
+         CALL parallel_global_sum(REALMAXVAL=maxspot)
+         CALL parallel_global_sum(REALMINVAL=minspot)
+         CALL parallel_global_sum(REAL=avgspot)
+         IF (par_rank == 0) THEN
+            PRINT *, par_rank, 'EQC13', ' MMR (rho*d^2g-d^2p+1/rho*drho/dx_i*dp/dx_i)= '
+            PRINT *, par_rank, 'EQC13', maxspot
+            PRINT *, par_rank, 'EQC13', minspot
+            PRINT *, par_rank, 'EQC13', SQRT(avgspot)/REAL(ntot,pr)
+         END IF
+
+         CALL parftort(mycheckersf(:,:,:,5),uur(:,5))
+         uur(:,5) = ABS(uur(:,5)+uden(:)*uur(:,4)-uur(:,6))
+         maxspot=MAXVAL(uur(:,5))
+         minspot=MINVAL(uur(:,5))
+         avgspot=SUM(uur(:,5)**2)
+         CALL parallel_global_sum(REALMAXVAL=maxspot)
+         CALL parallel_global_sum(REALMINVAL=minspot)
+         CALL parallel_global_sum(REAL=avgspot)
+         IF (par_rank == 0) THEN
+            PRINT *, par_rank, 'EQC14', ' MMR (rho*d^2g-d^2p+dg/dx_i*drho/dx_i+M_i*drho/dx_i)= '
+            PRINT *, par_rank, 'EQC14', maxspot
+            PRINT *, par_rank, 'EQC14', minspot
+            PRINT *, par_rank, 'EQC14', SQRT(avgspot)/REAL(ntot,pr)
+         END IF
+
+         uuf(:,:,:,6) = uuf(:,:,:,6) - mycheckersf(:,:,:,5)
+         CALL parftort(mycheckersf(:,:,:,5),uur(:,5))
+         uur(:,5) = ABS(uur(:,5))
+         maxspot=MAXVAL(uur(:,5))
+         minspot=MINVAL(uur(:,5))
+         avgspot=SUM(uur(:,5)**2)
+         CALL parallel_global_sum(REALMAXVAL=maxspot)
+         CALL parallel_global_sum(REALMINVAL=minspot)
+         CALL parallel_global_sum(REAL=avgspot)
+         IF (par_rank == 0) THEN
+            PRINT *, par_rank, 'EQC15', ' MMR (dg*drho+M*drho-1/rho*drho*dp)= '
+            PRINT *, par_rank, 'EQC15', maxspot
+            PRINT *, par_rank, 'EQC15', minspot
+            PRINT *, par_rank, 'EQC15', SQRT(avgspot)/REAL(ntot,pr)
+         END IF
+
+         CALL parftort(mycheckersf(:,:,:,1),uur(:,6))
+         uur(:,6) = uur(:,6)*uden(:) !rho*d^2g/dx_idx_i
+         DO myindi=1,3
+            CALL parrtoft(uden(:),uuf(:,:,:,4))
+            CALL parf_dudx(uuf(:,:,:,4),myindi)  !drho/dx_i
+            CALL parftort(uuf(:,:,:,4),uur(:,4))
+            uuf(:,:,:,4)=mycheckersf(:,:,:,4) !g
+            CALL parf_dudx(uuf(:,:,:,4),myindi)  !dg/dx_i
+            CALL parftort(uuf(:,:,:,4),uur(:,5))
+            uur(:,6)=uur(:,6) + uur(:,4)*uur(:,5)  ! dg/dx_i*drho/dx_i + rho*d^2g/dx_idx_i
+            uur(:,4)=uur(:,5)*uden(:) !rho*dg/dx_i
+            CALL parrtoft(uur(:,4),uuf(:,:,:,4))
+            CALL parf_dudx(uuf(:,:,:,4),myindi)  !d/dx_i [rho * dg/dx_i]
+            CALL parftort(uuf(:,:,:,4),uur(:,4))
+            uur(:,6)=uur(:,6) - uur(:,4)  ! dg/dx_i*drho/dx_i + rho*d^2g/dx_idx_i - d/dx_i [rho * dg/dx_i]
+         END DO
+         uur(:,5) = ABS(uur(:,6))
+         maxspot=MAXVAL(uur(:,5))
+         minspot=MINVAL(uur(:,5))
+         avgspot=SUM(uur(:,5)**2)
+         CALL parallel_global_sum(REALMAXVAL=maxspot)
+         CALL parallel_global_sum(REALMINVAL=minspot)
+         CALL parallel_global_sum(REAL=avgspot)
+         IF (par_rank == 0) THEN
+            PRINT *, par_rank, 'EQC16', ' MMR (dg*drho+rho*d^2g-d/dx_i[rho*dg/dx_i])= '
+            PRINT *, par_rank, 'EQC16', maxspot
+            PRINT *, par_rank, 'EQC16', minspot
+            PRINT *, par_rank, 'EQC16', SQRT(avgspot)/REAL(ntot,pr)
+         END IF
+      END IF
+  END SUBROUTINE mycheck
 
   SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth)
     IMPLICIT NONE
