@@ -440,6 +440,7 @@ CONTAINS
 
   IF (IC_restart_mode > 0 ) THEN !in the case of restart
     !if restarts - DO NOTHING
+    IF (savepardom) u(:,ndom) = REAL(par_rank,pr)
   ELSE
      IF (compdelta) THEN
         j_del = j_ptsacross
