@@ -938,6 +938,15 @@ CONTAINS
     ! will be added to other processors as adjacent (coord+ID)
     ! start from j_mn+1 since j_mn and lower levels have been added anyway in adjacent_DB
     CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
+!Oleg: begin changes after talking with Alexei 11/02/2010
+    !------------- Performing a reconstruction check  ----------
+    ! through all the domain, including the current processor boundary zone
+    DO trnsf_type =0,n_trnsf_type
+       DO wlt_fmly = 0, n_wlt_fmly
+          CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)!, par_rank, par_rank)
+       END DO
+    END DO
+!Oleg: end changes changes after talking with Alexei 11/02/2010
 #endif
     
 #ifdef ADAPT_GRIDDEBUG
