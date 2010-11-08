@@ -1,4 +1,4 @@
-function showsol(numlines,clo,chi,opfigs,saveit,intitle,spm,usehighiter,sidebyside,oth_comp,filebase2,iter2,myplot_comp,filebase,iter)
+function showsol(clo,chi,opfigs,saveit,intitle,spm,usehighiter,sidebyside,oth_comp,filebase2,iter2,myplot_comp,filebase,iter)
 
 if opfigs
 close all
@@ -18,6 +18,10 @@ gamma1=1.4;
 gamma2=1.4;
 Ma=1.0;
 T0=1/Ma^2;
+
+docont=1;
+
+np=16;
 
 myAt=myAt/(1.0-2.0*mydelp);
 file=strcat(filebase,'.')
@@ -119,37 +123,6 @@ for sit=1:numsits
 if ( strcmp(myplot_comp , 'rho') )
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
-    min(u_var(:))
-    max(u_var(:))
-    size(u_var)
-    size(u_var(:,1))
-    size(u_var(1,:))
-    size(x)
-    size(y)
-elseif (strcmp(myplot_comp , 'myvort'))
-    [u_var,x,y,z,nx,ny,nz,dim,time] ...
-        =  inter3d(file,eps,bounds,'X-Momentum',[j_min,j_max],station_num,spm);
-    [u_var2,x,y,z,nx,ny,nz,dim,time] ...
-        =  inter3d(file,eps,bounds,'Y-Momentum',[j_min,j_max],station_num,spm);
-    [u_var3,x,y,z,nx,ny,nz,dim,time] ...
-        =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
-    u_var =u_var ./u_var3;
-    u_var2=u_var2./u_var3;
-    
-    u_var3(:,3:end-2) = (u_var2(:,1:end-4)/6 - 4/3*u_var2(:,2:end-3) + 4/3*u_var2(:,4:end-1) - u_var2(:,5:end)/6)/2/(x(2)-x(1));
-    u_var3(:,1) = (u_var2(:,2)-u_var2(:,1))/(x(2)-x(1));
-    u_var3(:,2) = (u_var2(:,3)-u_var2(:,1))/(x(3)-x(1));
-    u_var3(:,end-1) = (u_var2(:,end)-u_var2(:,end-2))/(x(3)-x(1));
-    u_var3(:,end) = (u_var2(:,end)-u_var2(:,end-1))/(x(2)-x(1));
-    u_var2=u_var3;
-
-    u_var3(3:end-2,:) = (u_var(1:end-4,:)/6 - 4/3*u_var(2:end-3,:) + 4/3*u_var(4:end-1,:) - u_var(5:end,:)/6)/2/(y(2)-y(1));
-    u_var3(1,:) = (u_var(end-2,:)/6 - 4/3*u_var(end-1,:) + 4/3*u_var(2,:) - u_var(3,:)/6)/2/(y(2)-y(1));
-    u_var3(2,:) = (u_var(end-1,:)/6 - 4/3*u_var(1,:) + 4/3*u_var(3,:) - u_var(4,:)/6)/2/(y(2)-y(1));
-    u_var3(end-1,:) = (u_var(end-3,:)/6 - 4/3*u_var(end-2,:) + 4/3*u_var(end,:) - u_var(2,:)/6)/2/(y(2)-y(1));
-    u_var3(end,:) = (u_var(end-2,:)/6 - 4/3*u_var(end-1,:) + 4/3*u_var(2,:) - u_var(3,:)/6)/2/(y(2)-y(1));
-
-    u_var = u_var2 - u_var3;
 elseif (strcmp(myplot_comp , 'rhou'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'X-Momentum',[j_min,j_max],station_num,spm);
@@ -237,117 +210,6 @@ elseif (strcmp(myplot_comp , 'dP'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
      u_var=u_var-T0;
-elseif (strcmp(myplot_comp , 'delrho'))
-    [u_var2,x,y,z,nx,ny,nz,dim,time] ...
-        =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],0,spm);
-    len2=size(x);
-    [u_var,x1,y1,z1,nx,ny,nz,dim,time] ...
-        =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
-    len1=size(x1);
-
-    stp1=1;
-    stp2=1;
-    if len1(1)>len2(1)
-       stp1=round(len1(1)/len2(1));
-    else
-       stp2=round(len2(1)/len1(1));
-       x=x1;
-       y=y1;
-       z=z1;
-    end
-    u_var=u_var(1:stp1:end,1:stp1:end)-u_var2(1:stp2:end,1:stp2:end);
-elseif (strcmp(myplot_comp , 'delP'))
-    [u_var2,x,y,z,nx,ny,nz,dim,time] ...
-        =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],0,spm);
-    len2=size(x);
-        [u_var,x1,y1,z1,nx,ny,nz,dim,time] ...
-        =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
-    len1=size(x1);
-    stp1=1;
-    stp2=1;
-    if len1(1)>len2(1)
-       stp1=round(len1(1)/len2(1));
-    else
-       stp2=round(len2(1)/len1(1));
-       x=x1;
-       y=y1;
-       z=z1;
-    end
-    u_var=u_var(1:stp1:end,1:stp1:end)-u_var2(1:stp2:end,1:stp2:end);
-elseif (strcmp(myplot_comp , 'delu'))
-    [u_var,x,y,z,nx,ny,nz,dim,time] ...
-        =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],0,spm);
-    [u_var2,x,y,z,nx,ny,nz,dim,time] ...
-        =  inter3d(file,eps,bounds,'X-Momentum',[j_min,j_max],0,spm);
-    u_var2=u_var2./u_var;
-    len2=size(x);
-    [u_var,x1,y1,z1,nx,ny,nz,dim,time] ...
-        =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
-    [u_var3,x1,y1,z1,nx,ny,nz,dim,time] ...
-        =  inter3d(file,eps,bounds,'X-Momentum',[j_min,j_max],station_num,spm);
-    u_var=u_var3./u_var;
-    len1=size(x1);
-    stp1=1;
-    stp2=1;
-    if len1(1)>len2(1)
-       stp1=round(len1(1)/len2(1));
-    else
-       stp2=round(len2(1)/len1(1));
-       x=x1;
-       y=y1;
-       z=z1;
-    end
-    u_var=u_var(1:stp1:end,1:stp1:end)-u_var2(1:stp2:end,1:stp2:end);
-elseif (strcmp(myplot_comp , 'delR'))
-    [u_var,x,y,z,nx,ny,nz,dim,time] ...
-        =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],0,spm);
-    [u_var2,x,y,z,nx,ny,nz,dim,time] ...
-        =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],0,spm);
-    u_var2=u_var2./u_var;
-    u_var2=(1+myAt-2*myAt*u_var2)/(1-myAt^2);
-    len2=size(x);
-    [u_var,x1,y1,z1,nx,ny,nz,dim,time] ...
-        =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
-    [u_var3,x1,y1,z1,nx,ny,nz,dim,time] ...
-        =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],station_num,spm);
-    u_var=u_var3./u_var;
-    u_var=(1+myAt-2*myAt*u_var)/(1-myAt^2);
-    len1=size(x1);
-    stp1=1;
-    stp2=1;
-    if len1(1)>len2(1)
-       stp1=round(len1(1)/len2(1));
-    else
-       stp2=round(len2(1)/len1(1));
-       x=x1;
-       y=y1;
-       z=z1;
-    end
-    u_var=u_var(1:stp1:end,1:stp1:end)-u_var2(1:stp2:end,1:stp2:end);
-elseif (strcmp(myplot_comp , 'delY'))
-    [u_var,x,y,z,nx,ny,nz,dim,time] ...
-        =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],0,spm);
-    [u_var2,x,y,z,nx,ny,nz,dim,time] ...
-        =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],0,spm);
-    u_var2=u_var2./u_var;
-    len2=size(x);
-    [u_var,x1,y1,z1,nx,ny,nz,dim,time] ...
-        =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
-    [u_var3,x1,y1,z1,nx,ny,nz,dim,time] ...
-        =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],station_num,spm);
-    u_var=u_var3./u_var;
-    len1=size(x1);
-    stp1=1;
-    stp2=1;
-    if len1(1)>len2(1)
-       stp1=round(len1(1)/len2(1));
-    else
-       stp2=round(len2(1)/len1(1));
-       x=x1;
-       y=y1;
-       z=z1;
-    end
-    u_var=u_var(1:stp1:end,1:stp1:end)-u_var2(1:stp2:end,1:stp2:end);
 elseif (strcmp(myplot_comp , 'R'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
@@ -394,7 +256,6 @@ elseif (strcmp(myplot_comp , 'Mach_glob'))
     [u_var3,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'X-Momentum',[j_min,j_max],station_num,spm);
     u_var=u_var3./u_var * 1.2 * sqrt(0.5/1.4);
-
 elseif (strcmp(myplot_comp , 'dT'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
@@ -418,21 +279,6 @@ elseif (strcmp(myplot_comp , 'buoy'))
 elseif (strcmp(myplot_comp , 'bdcod'))
     [du_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'dPdx',[j_min,j_max],station_num,spm);
-    [u_var,x,y,z,nx,ny,nz,dim,time] ...
-        =  inter3d(file,eps,bounds,'Density',[j_min,j_max],station_num,spm);
-    u_var=-(du_var+u_var/Fr^2);
-    Fr^2
-    pause
-elseif (strcmp(myplot_comp , 'bdmat'))
-    [u_var,x,y,z,nx,ny,nz,dim,time] ...
-        =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
-    du_var=u_var;
-    if dim==2
-        du_var(:,2:end)  =(u_var(:,2:end)  -u_var(:,1:end-1)  )/(x(2)-x(1));
-    else
-        du_var(:,2:end,:)=(u_var(:,2:end,:)-u_var(:,1:end-1,:))/(x(2)-x(1));        
-    end
-    du_var(1,:,:)=du_var(2,:,:);
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Density',[j_min,j_max],station_num,spm);
     u_var=-(du_var+u_var/Fr^2);
@@ -521,6 +367,9 @@ elseif (strcmp(myplot_comp , 'mask'))
 elseif (strcmp(myplot_comp , 'dom'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'MyDomain',[j_min,j_max],station_num,spm);
+    maxval=max(u_var(:));
+    minval=min(u_var(:));
+    u_var=floor((u_var-minval)/((maxval-minval)/np));
 else
     cd('mfiles')
     stop
@@ -571,89 +420,6 @@ maxval=max(u_var(:))
 minval=min(u_var(:))
 aveval=sum(u_var(:))/length(u_var(:))
 
-liney=0;
-if abs(numlines)>=1000 && abs(numlines)<1000000
-    liney=1;
-    numlines=numlines/1000;
-end
-if abs(numlines)>=1000000 && abs(numlines)<1000000000
-    liney=2;
-    numlines=numlines/1000000;
-end    
-    
-    maxcol=0.8;
-    numcolorints=ceil((abs(numlines)-1)/6);
-    rgbarray=zeros(numcolorints*6+1,3);
-    rgbarray(1,:)=[0 0 0];
-    for i=1:numcolorints
-        curval=(numcolorints-i+1)/numcolorints*maxcol;
-        rgbarray((i-1)*6+2,:)=[0 0 curval];
-        rgbarray((i-1)*6+3,:)=[0 curval 0];
-        rgbarray((i-1)*6+4,:)=[curval 0 0];
-        rgbarray((i-1)*6+5,:)=[0 curval curval];
-        rgbarray((i-1)*6+6,:)=[curval 0 curval];
-        rgbarray((i-1)*6+7,:)=[curval curval 0];
-    end
-    szs=4:-2/abs(numlines):2;
-        
-if abs(numlines)>1 && (liney==0 || liney==1)
-    if (opfigs==1)
-        figure
-    end
-    tempout(1,:)=x;
-    for j=1:abs(numlines)
-        yind=min(max(round((length(y)-1)/(abs(numlines)-1)*(j-1))+1,1),length(y));
-        centerline=y(yind);
-        plot(x,u_var(yind,:,1),'Color',rgbarray(j,:),'LineWidth',szs(j))
-        tempout(j+1,:)=u_var(yind,:,1);
-        tempstr=strcat('y=',num2str(centerline));
-        forleg(1:length(tempstr),j)=tempstr;
-        hold on
-    end
-    set(gca,'xlim',[min(x(:)) max(x(:))])
-    if clo<chi
-        set(gca,'ylim',[clo chi])
-    end
-    title([intitle,' profile at time ', num2str(time,'%8.3f')],'FontSize',18)
-    legend(forleg','Location','BestOutside')
-    set(gca,'FontSize',16)
-    hold off
-    curstr=strcat('plots/',filebase,'_ylines_',myplot_comp,'_',num2str(iter),'.fig');
-    if saveit==1
-        saveas(gcf,curstr)
-    end
-end
-
-Lx=max(x)-min(x);
-intfrac=1.0-2.0*xoffset/Lx;
-
-if abs(numlines) > 1 && (liney==0 || liney==2)
-    if (opfigs==1)
-        figure
-    end
-    for j=1:abs(numlines)
-        xind=min(max(round((length(x)-1)*intfrac/(abs(numlines)-1)*(j-1))+1+round(xoffset/Lx*(length(x)-1)),1),length(x));
-        centerline=x(xind);
-        plot(y,u_var(:,xind,1),'Color',rgbarray(j,:),'LineWidth',szs(j))
-        tempstr=strcat('x=',num2str(centerline));
-        forleg2(1:length(tempstr),j)=tempstr;
-        hold on
-    end
-    set(gca,'xlim',[min(y(:)) max(y(:))])
-    if clo<chi
-        set(gca,'ylim',[clo chi])
-    end
-    title([intitle,' profile at time ',num2str(time,'%8.3f')],'FontSize',18)
-    legend(forleg2','Location','BestOutside')
-    set(gca,'FontSize',16)
-    hold off
-    curstr=strcat('plots/',filebase,'_xlines_',myplot_comp,'_',num2str(iter),'.fig');
-    if saveit==1
-        saveas(gcf,curstr)
-    end
-end
-
-if numlines>-1
     fprintf('time = %12.8f\n', time);     % 6/7/07 addition
     
     if ( dim == 2 )&((strcmp(plot_type,'isosurface'))|(strcmp(plot_type,'slice')))
@@ -710,10 +476,14 @@ if numlines>-1
         zslice=mod(myzslice-1,nz-1)+1;
         set(cla,'nextplot','replace')
         if sidebyside==1 
-            subplot(1,2,2)
+            subplot(1,2,1)
         end
-        surface(y,x,u_var(:,:,zslice)');
-        shading interp;
+        if docont==1
+            mycontourf(y,x,u_var(:,:,zslice)',20);
+        else
+            surface(y,x,u_var(:,:,zslice)');
+            shading interp;
+        end
         view(az,el);
         if zmin==zmax
             zmin=zmax-1;
@@ -730,9 +500,13 @@ if numlines>-1
         set(gca,'clim',[zmin,zmax])
 
         if sidebyside==1 
-            subplot(1,2,1)
-            surface(y_1,x_1,u_var_1(:,:,zslice)');
-            shading interp;
+            subplot(1,2,2)
+            if docont==1
+                mycontourf(y_1,x_1,u_var_1(:,:,zslice)',20);
+            else
+                surface(y_1,x_1,u_var_1(:,:,zslice)');
+                shading interp;
+            end
             view(az,el);
             if zmin_1==zmax_1
                 zmin_1=zmax_1-1
@@ -767,4 +541,4 @@ if numlines>-1
         close all
         close all hidden
     end
-end
+

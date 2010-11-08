@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'test_turb3.'
+file_gen = 'test_turb4.'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -85,13 +85,13 @@ cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 #  R e s t a r t     F i l e      I n f o r m a t i o n
 #
-IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
+IC_restart_mode     = 3         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 0000      # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 0010      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = 'results/test_turb1.0100.p0.res'
+IC_filename = 'results/test_turb2.0001.p0.res'
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
 #IC_from_file        = F         # Do a new run with IC from a restart file
 #IC_adapt_grid       = F         # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
@@ -234,7 +234,7 @@ u0avg = 0.00000e-00     # u0avg: average value for u0 velocity
     adaptspconly = F  # adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)
        specscl = 1.0  # specscl: scale for species, set < 0 for default
 
-    savepardom = F  # savepardom: T to save parallel domain as additional var
+    savepardom = T  # savepardom: T to save parallel domain as additional var
 
     #!4extra - these 8 input definitions
     adaptMagVort = F  # adaptMagVort: Adapt on the magnitude of vorticity
