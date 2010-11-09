@@ -1691,6 +1691,7 @@ CONTAINS
         PRINT *, 'nwlt_g = ', mynwlt_global,  '  cpu     = ', timer_val(2)
         PRINT *, 'n_all  = ', fullnwlt,       '  n%      = ', REAL(mynwlt_global,pr)/REAL(fullnwlt,pr)
         PRINT *, 'nwlt   = ', nwlt,           '  eps     = ', eps
+        PRINT *, 'p_rank = ', par_rank,       '  p_size  = ', par_size
         PRINT *, '**********************************************************'
       END IF
       IF (IC_restart_mode > 0 ) THEN !in the case of restart
@@ -2265,6 +2266,7 @@ CONTAINS
           PRINT *, 'nwlt_g = ', mynwlt_global,  '  cpu     = ', timer_val(2)
           PRINT *, 'n_all  = ', fullnwlt,       '  n%      = ', REAL(mynwlt_global,pr)/REAL(fullnwlt,pr)
           PRINT *, 'nwlt   = ', nwlt,           '  eps     = ', eps
+          PRINT *, 'p_rank = ', par_rank,       '  p_size  = ', par_size
           PRINT *, '**********************************************************'
        END IF
       END IF
@@ -3714,6 +3716,7 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
        PRINT *, 'nwlt_g = ', mynwlt_global,  '  cpu     = ', timer_val(2)
        PRINT *, 'n_all  = ', fullnwlt,       '  n%      = ', REAL(mynwlt_global,pr)/REAL(fullnwlt,pr)
        PRINT *, 'nwlt   = ', nwlt,           '  eps     = ', eps
+       PRINT *, 'p_rank = ', par_rank,       '  p_size  = ', par_size
        PRINT *, '**********************************************************'
     END IF
     maxMa = MIN(maxMa,1.0_pr)
