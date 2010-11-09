@@ -3152,10 +3152,10 @@ CONTAINS
             S_ij(i,4) = S_ij(i,4) + SUM(u(i,nspc(1):nspc(Nspec-1))/MW_in(1:Nspec-1)) + (u(i,nden)-SUM(u(i,nspc(1):nspc(Nspec-1))))/MW_in(Nspec)
          END DO
          S_ij(:,4) = u(:,nspc(1))/MW_in(1)/S_ij(:,4) !X
-         CALL c_diff_fast(S_ij(:,1:4), du(1:4,:,:), d2u(1:4,:,:), j_lev, nwlt, meth, 10, 4, 1,4) 
-         DO i=1,4
-            DO k=1,4
-               bins(:,:) = 0.0_pr
+         CALL c_diff_fast(S_ij(:,1:4), du(1:4,:,:), d2u(1:4,:,:), j_lev, nwlt, meth, 10, 4, 1, 4) 
+         DO i=1,4  !rho, rhoY, Y, X
+            bins(:,:) = 0.0_pr
+            DO k=1,4  !var, d/dx, d/dy. d/dz
                IF (k==1) THEN
                   avespot = SUM(dA(:)*S_ij(:,i))   
                   maxspot=MAXVAL(S_ij(:,i))
@@ -3190,7 +3190,7 @@ CONTAINS
                   PRINT *, par_rank, 'PDFmax', i, k, maxspot
                   PRINT *, par_rank, 'PDFmin', i, k, minspot
                END IF
-            END DO 
+            END DO
             IF (par_rank==0) THEN
                WRITE (PDFtype,'(I8)') i
                stat_filebase_temp=TRIM(stat_filebasePDF)//"_PDF"//TRIM(ADJUSTL(PDFtype))//"_"//TRIM(ADJUSTL(numstrng))//".p"//TRIM(ADJUSTL(procnum))//".txt"

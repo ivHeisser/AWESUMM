@@ -27,13 +27,14 @@ for i=1:4
    sumbins=0;
    for k=1:myNbins
       curnum = sum(binvals(:,i)>=(mybinvals(k,i)-delspot/2.0) & binvals(:,i)<(mybinvals(k,i)+delspot/2.0));
-      mybins(k,i) = sum(bins(binvals(:,i)>=(mybinvals(k,i)-delspot/2.0) & binvals(:,i)<(mybinvals(k,i)+delspot/2.0)))/curnum*olddelspot/delspot;
+      mybins(k,i) = sum(bins(binvals(:,i)>=(mybinvals(k,i)-delspot/2.0) & binvals(:,i)<(mybinvals(k,i)+delspot/2.0),i))/curnum*olddelspot/delspot;
       sumbins = sumbins + curnum;
    end
    if sumbins~=Nbins
        display(strcat('incorrect number of bins: ', num2str(sumbins), ' for i=',num2str(i)))
    end
 end
+mydata(myNbins*4+1:myNbins*5) - mydata(myNbins*5+1:myNbins*6)
 for i=1:4
    figure(i)
    plot(mybinvals(:,i),mybins(:,i))
