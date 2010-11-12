@@ -34,7 +34,6 @@ for i=1:4
        display(strcat('incorrect number of bins: ', num2str(sumbins), ' for i=',num2str(i)))
    end
 end
-mydata(myNbins*4+1:myNbins*5) - mydata(myNbins*5+1:myNbins*6)
 for i=1:4
    figure(i)
    plot(mybinvals(:,i),mybins(:,i))

@@ -544,9 +544,9 @@ MODULE parfft
        DO j=1,nxyzs(2,1)
           DO i=1,nxyzs(1,1)/2
              DO m=1,Nseq
-                kmagE2=kp11(2*i-1)**2+kp22(j)**2+kp33(k)**2
-                ersatzuu(2*i-1,j,k,m)=EXP(-alph*kmagE2)*ersatzuu(2*i-1,j,k,m)
-                ersatzuu(2*i,j,k,m)  =EXP(-alph*kmagE2)*ersatzuu(2*i,j,k,m)
+                kmagE2=(kp11(2*i-1)**2+kp22(j)**2+kp33(k)**2)*alph
+                ersatzuu(2*i-1,j,k,m)=EXP(-kmagE2)*ersatzuu(2*i-1,j,k,m)
+                ersatzuu(2*i,j,k,m)  =EXP(-kmagE2)*ersatzuu(2*i,j,k,m)
              END DO
           END DO
        END DO
@@ -563,7 +563,7 @@ MODULE parfft
   REAL(pr) :: kmag, const
 
   !Imposing Spectrum on X
-  kmax=2*MAX(CEILING((REAL(nn1,pr)+1.0_pr)/2.0_pr),CEILING((REAL(nn2,pr))/2.0_pr),CEILING((REAL(nn3,pr))/2.0_pr))
+  kmax=SQRT(REAL(nn1,pr)**2 + REAL(nn2,pr)**2 + REAL(nn3,pr)**2)/2.0_pr
   DO knum = 1,kmax
     rad=REAL(knum,pr)
     num=0
@@ -628,7 +628,7 @@ MODULE parfft
   REAL(pr) :: kmag, const
 
   !Imposing Spectrum on velocity
-  kmax=2*MAX(CEILING((REAL(nn1,pr)+1.0_pr)/2.0_pr),CEILING((REAL(nn2,pr))/2.0_pr),CEILING((REAL(nn3,pr))/2.0_pr))
+  kmax=SQRT(REAL(nn1,pr)**2 + REAL(nn2,pr)**2 + REAL(nn3,pr)**2)/2.0_pr
   DO knum = 1,kmax
     rad=REAL(knum,pr)
     num=0
@@ -1361,7 +1361,7 @@ MODULE user_case
   ! case specific variables
   !
 
-  REAL (pr) :: peakchange, alphcoef, maxMa
+  REAL (pr) :: peakchange, deltakmax, maxMa
   REAL (pr) :: Tint, Pint, gammR
   REAL (pr), ALLOCATABLE, DIMENSION (:) ::  bD_in, gr_in, mu_in, kk_in, cp_in, MW_in, gamm, YR  
   INTEGER :: n_var_pressure  ! start of pressure in u array
@@ -1379,7 +1379,7 @@ MODULE user_case
   REAL (pr) :: tempscl, specscl
   LOGICAL :: adaptvelonly, adaptspconly, adapttmponly
   REAL(pr) :: kpk, klo, khi, Eratio
-  REAL(pr) :: KE, KErand, KEnew, MINeta, MAXeta, deletarat
+  REAL(pr) :: KE, KErand, KEnew, MINeta, MAXeta, etadel
   REAL(pr) :: rhobar, Pbar, Tbar, u2avg, u0avg, dt_PDF, t_PDF, t_startup
   INTEGER :: rndsd1, rndsd2, ReEtaIters, ReMeth, rhotype, u2type, myj_IC
   LOGICAL :: oddball,ReEta 
@@ -1672,7 +1672,7 @@ CONTAINS
     INTEGER, DIMENSION (3) :: Nxyz_init, nxyz_f, nxyz_r
     REAL (pr), DIMENSION (3) :: Lxyz_init
     INTEGER :: myiter, bigi
-    REAL (pr) :: mykmax, velkmax, alph, pi2, const, Rbar, maxspot, minspot, avgspot
+    REAL (pr) :: delxyz, velkmax, alph, pi2, const, Rbar, maxspot, minspot, avgspot
     REAL (pr), DIMENSION (12) :: tempp, tempp2
 
      Pbar=Pint !KE/Ma**2/gamm0*rhobar
@@ -1695,11 +1695,12 @@ CONTAINS
         PRINT *, '**********************************************************'
       END IF
       IF (IC_restart_mode > 0 ) THEN !in the case of restart
-         !if restarts - DO NOTHING
-         IF (savepardom) u(:,ndom) = REAL(par_rank,pr)
+       !if restarts - DO NOTHING
+       IF (savepardom) u(:,ndom) = REAL(par_rank,pr)
       ELSE
        Nxyz_init(:)=mxyz(:)*2**(myj_IC-1)
        Lxyz_init(:)=xyzlimits(2,:)-xyzlimits(1,:)
+       delxyz = MAXVAL(Lxyz_init(:)/REAL(Nxyz_init(:),pr))
        ntot = PRODUCT(Nxyz_init)
        pi2=2.0_pr*pi
        IF (nxyz(1)>Nxyz_init(1) .OR. nxyz(2)>Nxyz_init(2) .OR. nxyz(3)>Nxyz_init(3)) iter = -1
@@ -1712,8 +1713,7 @@ CONTAINS
         IF (ALLOCATED(myu)) DEALLOCATE(myu)
         ALLOCATE(myu(nxyz_r(1),nxyz_r(2),nxyz_r(3),ne_local))
         !INITIALIZING X WITH RANDOM FIELD
-        mykmax = (pi2/Lxyz_init(1)*REAL(Nxyz_init(1),pr)/2.0_pr)**2 + (pi2/Lxyz_init(2)*REAL(Nxyz_init(2),pr)/2.0_pr)**2 + (pi2/Lxyz_init(3)*REAL(Nxyz_init(3),pr)/2.0_pr)**2
-        alph = alphcoef/mykmax
+        alph = deltadel**2/4.0_pr/pi*delxyz**2
         CALL parf_randomfill(uuf(:,:,:,1:Nspec-1),Nspec-1,rndsd1)
         CALL parf_Xspec(uuf(:,:,:,1:Nspec-1),Nspec-1,klo,khi)
         DO i=1,Nspec-1
@@ -3014,21 +3014,21 @@ CONTAINS
    INTEGER, PARAMETER :: meth=1
 
    IF (mystart .OR. ReMeth.gt.0) THEN 
-      IF (abs(ReMeth).eq.1) THEN
-         delxyz=maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr))  !delxyz=max(L/N)  in every direction
+      IF (ABS(ReMeth).eq.1) THEN
+         delxyz=MAXVAL((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr))  !delxyz=max(L/N)  in every direction
          IF (par_rank==0 .AND. myverblev>0) PRINT *, ' deltaxyz based on j_lev=', j_lev
-      ELSEIF (abs(ReMeth).eq.2) THEN
-         delxyz=maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(myj_IC-1),pr))  !delxyz=max(L/N)  in every direction
+      ELSEIF (ABS(ReMeth).eq.2) THEN
+         delxyz=MAXVAL((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(myj_IC-1),pr))  !delxyz=max(L/N)  in every direction
          IF (par_rank==0 .AND. myverblev>0) PRINT *, ' deltaxyz based on myj_IC=', myj_IC
-      ELSEIF (abs(ReMeth).eq.3) THEN
-         delxyz=maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(myj_IC),pr))  !delxyz=max(L/N)  in every direction
+      ELSEIF (ABS(ReMeth).eq.3) THEN
+         delxyz=MAXVAL((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(myj_IC),pr))  !delxyz=max(L/N)  in every direction
          IF (par_rank==0 .AND. myverblev>0) PRINT *, ' deltaxyz based on myj_IC+1=', myj_IC+1
-      ELSEIF (abs(ReMeth).eq.4) THEN
-         delxyz=maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_mx-1),pr))  !delxyz=max(L/N)  in every direction
+      ELSEIF (ABS(ReMeth).eq.4) THEN
+         delxyz=MAXVAL((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_mx-1),pr))  !delxyz=max(L/N)  in every direction
          IF (par_rank==0 .AND. myverblev>0) PRINT *, ' deltaxyz based on j_max=', j_mx 
       END IF
    ELSE
-      delxyz=maxval((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr))  !delxyz=max(L/N)  in every direction
+      delxyz=MAXVAL((xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_lev-1),pr))  !delxyz=max(L/N)  in every direction
       IF (par_rank==0 .AND. myverblev>0) PRINT *, ' deltaxyz based on j_lev=', j_lev
    END IF
 
@@ -3115,7 +3115,7 @@ CONTAINS
          PRINT *, '......................................................................'
          PRINT *, 'Setting Reynolds number based on delta xyz: OLD Re=', Re
       END IF
-      Rerat=SQRT(nuave**3/resolved_diss_av)*deletarat**2/delxyz**2
+      Rerat=SQRT(nuave**3/resolved_diss_av)/etadel**2*delxyz**2
       Re=Rerat*Re
       IF (par_rank==0 .AND. myverblev>0) THEN
          PRINT *, '                                            NEW Re=', Re
@@ -3242,8 +3242,8 @@ CONTAINS
     CALL input_real ('rhobar',rhobar,'stop',' rhobar: mean density')
     CALL input_real ('KErand',KErand,'stop',' KErand: Kinetic Energy from random velocity')
     CALL input_real ('peakchange',peakchange,'stop',' peakchange: how far offset to put peaks')
-    CALL input_real ('alphcoef',alphcoef,'stop', 'alphcoef: alph=alphcoef/kmax')
-    CALL input_real ('deletarat',deletarat,'stop', 'deletarat: eta/deltaxyz for setting Re')
+    CALL input_real ('deltadel',deltadel,'stop', 'deltadel: alph=deltadel**2/(4pi)*deltaxyz**2)')
+    CALL input_real ('etadel',etadel,'stop', 'etadel: eta*kmax for setting Re')
     CALL input_real ('kpk',kpk,'stop', 'kpk: peak wavenumber of velocity spectrum')
     CALL input_real ('klo',klo,'stop', 'klo:  low wavenumber for top hat double-delta PDF spectrum')
     CALL input_real ('khi',khi,'stop', 'khi: high wavenumber for top hat double-delta PDF spectrum')
@@ -3255,7 +3255,7 @@ CONTAINS
     CALL input_integer ('rndsd1',rndsd1,'stop','rndsd1: random seed 1')
     CALL input_integer ('rndsd2',rndsd2,'stop','rndsd2: random seed 2')
     CALL input_integer ('ReEtaIters',ReEtaIters,'stop','ReEtaIters: number of iterations to set Re')
-    CALL input_integer ('ReMeth',ReMeth,'stop','ReEtaIters: base level for delta xyz - 1=j_lev,2=myj_IC,3=myj_IC+1,4=j_max')
+    CALL input_integer ('ReMeth',ReMeth,'stop','ReMeth: base level for delta xyz - 1=j_lev,2=myj_IC,3=myj_IC+1,4=j_max')
     CALL input_integer ('rhotype',rhotype,'stop','rhotype: adiabatic formula for rho 1=true,2=approx')
     CALL input_integer ('u2type',u2type,'stop','u2type: u2 addition type 0=nothing,1=simple,2=with drho/dt term')
     CALL input_integer ('myverblev',myverblev,'stop','myverblev: my verb level 0=print nothing,1=print some things,2=print all things')

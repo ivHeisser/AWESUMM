@@ -198,10 +198,10 @@ peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta 
 #####################################
 
 ########## INITIAL CONDITIONS ##########
-rhobar = 1.0000000e+00        # rhobar: mean density
-KErand = 0.5000000e-00        # KErand: Kinetic Energy from random velocity
-alphcoef = 10.0000000e00      # alphcoef:  alph for Gaussian Filter = alphcoef/(kmax)^2
-deletarat = 0.500000e+00      # deletarat: deltaxyz/eta used for setting Re
+rhobar   = 1.0000000e+00      # rhobar: mean density
+KErand   = 0.5000000e-00      # KErand: Kinetic Energy from random velocity
+deltadel = 2.0000000e+00      # deltadel: alph=deltadel**2/(4pi)*deltaxyz**2
+etadel   = 0.8000000e+00      # etadel: eta/deltaxyz used for setting Re
 
 myj_IC = -2  # myj_IC: >0=level of full grid IC, -1=J_MX, -2=J_MX-1, -3=j_lev_init
 
