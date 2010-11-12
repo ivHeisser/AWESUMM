@@ -406,7 +406,7 @@ CONTAINS
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     INTEGER :: mynwlt_global, fullnwlt
 
-     fullnwlt = PRODUCT(mxyz(:)*2**(j_lev-1))
+     fullnwlt = PRODUCT(mxyz(1:dim)*2**(j_lev-1) + 1 - prd(:))
      mynwlt_global=nwlt 
      CALL parallel_global_sum(INTEGER=mynwlt_global)
      IF (par_rank.EQ.0) THEN
@@ -1323,7 +1323,7 @@ CONTAINS
                  smoothu(i,:)=0.5_pr
               END IF
            END DO
-           delxyz(:)=(xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_mx-1),pr)  !delxyz=L/N in every direction
+           delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mx-1),pr)  !delxyz=L/N in every direction
            diffdt=Dfac/2.0_pr/(SUM(1.0_pr/delxyz(:)**2))
            difft=4.0_pr*alphcoef/(SUM(1.0_pr/delxyz(:)**2)) 
            Nt=CEILING(difft/diffdt)
@@ -1444,7 +1444,7 @@ CONTAINS
                     smoothu(i) = 0.5_pr*(u1(i)+u2(i))
                  END IF
               END DO
-              delxyz(:)=(xyzlimits(2,:)-xyzlimits(1,:))/REAL(mxyz(:)*2**(j_mx-1),pr)  !delxyz=L/N in every direction
+              delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mx-1),pr)  !delxyz=L/N in every direction
               diffdt=Dfac/2.0_pr/(SUM(1.0_pr/delxyz(:)**2))
               difft=4.0_pr*alphcoef/(SUM(1.0_pr/delxyz(:)**2)) 
               Nt=CEILING(difft/diffdt)
@@ -7357,7 +7357,7 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
   maxMa = MAXVAL(SQRT(SUM(ulocal(:,nvel(1):nvel(dim))**2,DIM=2)/ulocal(:,nden)**2)/sos(:)*SQRT(gam(:)))
   CALL parallel_global_sum(REALMAXVAL=maxMa)
   mynwlt_global = nwlt
-  fullnwlt = PRODUCT(mxyz(:)*2**(j_lev-1))
+  fullnwlt = PRODUCT(mxyz(1:dim)*2**(j_lev-1) + 1 - prd(:))
   CALL parallel_global_sum (INTEGER=mynwlt_global)
     IF (par_rank.EQ.0) THEN
        PRINT *, '**********************************************************'
