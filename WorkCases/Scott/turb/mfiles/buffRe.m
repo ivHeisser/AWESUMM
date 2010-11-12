@@ -9,20 +9,20 @@ d(2:4)=0.25;
 df(1)=0.5;
 df(2:4)=0.25;
 
-d(1)=0.5;
-d(2)=-0.3;
-d(3)=0.3;
-d(4)=0.3;
+d(1)=0.3;
+d(2)=0.1;
+d(3)=0.05;
+d(4)=0.1;
 
-df(1)=0.25;
-df(2)=0.3;
-df(3)=0.2;
-df(4)=0.3;
+df(1)=0.5;
+df(2)=0.4;
+df(3)=0.1;
+df(4)=0.4;
 
 buffBeta    = 1;   % bufBeta: polynomial exponent for buff/convect BC
 buffOff     = 0.50;   % buffOff: x-offset used in tanh for buff BC
 buffFac     = 10.0;   % buffFac: multiplication factor in tanh for buff BC
-polybuff = 1;
+polybuff = 0;
 
 if d(1)<0
     d(1)=L*df(1);
