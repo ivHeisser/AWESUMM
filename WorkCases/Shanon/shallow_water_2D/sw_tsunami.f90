@@ -216,7 +216,7 @@ CONTAINS
 	!
     ALLOCATE ( scaleCoeff(1:n_var), Umn(1:n_var) )
     scaleCoeff = 1.0_pr
-    scaleCoeff(n_var_mask) = 2.0_pr
+    scaleCoeff(n_var_mask) = 1.5_pr
 
     Umn = 0.0_pr !set up here if mean quantities anre not zero and used in scales or equation
 
