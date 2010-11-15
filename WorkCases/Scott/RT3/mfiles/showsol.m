@@ -1,9 +1,16 @@
-function [minval,maxval] = showsol(xoffset,yshift,maxrat,myAt,mydelp,Fr,T0,numlines,clo,chi,opfigs,saveit,intitle,spm,usehighiter,dogrid,myplot_comp,filebase,iter,filebase2,iter2)
-
+function showsol(clo,chi,opfigs,saveit,intitle,spm,usehighiter,dogrid,sidebyside,oth_comp,filebase2,iter2,myplot_comp,filebase,iter)
+         %showsol(clo,chi,opfigs,saveit,intitle,spm,usehighiter,      sidebyside,oth_comp,filebase2,iter2,myplot_comp,filebase,iter)
 if opfigs
 close all
 close all hidden
 end
+
+xoffset=0;
+yshift=0;
+maxrat=10;
+myAt=0.1;
+mydelp=0.01;
+numlines=5;
 
 Re=5000;
 Fr=1;
@@ -13,6 +20,8 @@ gamma1=1.4;
 gamma2=1.4;
 Ma=1.0;
 T0=1/Ma^2;
+
+docont=1;
 
 myAt=myAt/(1.0-2.0*mydelp);
 file=strcat(filebase,'.')
@@ -113,7 +122,10 @@ station_num=iter
 
 numsits=1;
 if iter2>-1
-    numsits=2
+    numsits=2;
+end
+if iter2<0
+    sidebyside=0;
 end
 
 for sit=1:numsits
@@ -1269,25 +1281,39 @@ if numsits==2 && sit==1
     file=strcat(filebase2,'.')
     cd(local_dir)
     station_num=iter2;
+    if sidebyside==1
+        myplot_comp=oth_comp;
+    end
 end
 
 if numsits==2 && sit==2
-    len_2=size(x);
-    stp1=1;
-    stp2=1;
-    if len_1>len_2
-        stp1=round(len_1(1)/len_2(1));
-    else
-        stp2=round(len_2(1)/len_1(1));
-        x=x_1;
-        y=y_1;
-        z=z_1;
+    if sidebyside==0
+        len_2=size(x);
+        stp1=1;
+        stp2=1;
+        if len_1>len_2
+            stp1=round(len_1(1)/len_2(1));
+        else
+            stp2=round(len_2(1)/len_1(1));
+            x=x_1;
+            y=y_1;
+            z=z_1;
+        end
+        u_var=u_var_1(1:stp1:end,1:stp1:end)-u_var(1:stp2:end,1:stp2:end);
     end
-    
-    u_var=u_var_1(1:stp1:end,1:stp1:end)-u_var(1:stp2:end,1:stp2:end);
 end
 
 end
+
+if numsits==2
+    maxval1=max(u_var_1(:))
+    minval1=min(u_var_1(:))
+    aveval1=sum(u_var_1(:))/length(u_var_1(:))
+end 
+
+maxval=max(u_var(:))
+minval=min(u_var(:))
+aveval=sum(u_var(:))/length(u_var(:))
 
 liney=0;
 if abs(numlines)>=1000 && abs(numlines)<1000000
@@ -1405,9 +1431,7 @@ if numlines>-1
     xmax=max(x)-xoffset;
     ymin=min(y);
     ymax=max(y);
-    ymax=2*ymax-ymin
-    xbeg=max(fix(xoffset/(max(x)-min(x))*length(x)),1);
-    xend=length(x)-fix(xoffset/(max(x)-min(x))*length(x));
+    ymax=2*ymax-ymin;
     
     if( nz ~= 1 ) % if nz ~=1 we assume dim == 3
         zmin=min(min(min(u_var)));
@@ -1420,12 +1444,33 @@ if numlines>-1
         zmin = zmin -1;
         zmax= zmax +1;
     end
-    zmin=min(min(min(u_var(:,xbeg:xend,:))));
-    zmax=max(max(max(u_var(:,xbeg:xend,:))));
+    zmin=min(min(min(u_var)));
+    zmax=max(max(max(u_var)));
     if clo<chi
         zmin=clo;
         zmax=chi;
     end
+     
+    if sidebyside==1   
+            
+        xmin_1=min(x_1)+xoffset;
+        xmax_1=max(x_1)-xoffset;
+        ymin_1=min(y_1);
+        ymax_1=max(y_1);
+        ymax_1=2*ymax_1-ymin_1;
+        
+        if( nz ~= 1 ) % if nz ~=1 we assume dim == 3
+            zmin_1=min(min(min(u_var_1)));
+            zmax_1=max(max(max(u_var_1)));
+        else
+            zmin_1=min(min(u_var_1));
+            zmax_1=max(max(u_var_1));
+        end
+        if clo<chi
+            zmin_1=clo;
+            zmax_1=chi;
+        end
+    end   
     
     if (opfigs==1)
         figure
@@ -1436,11 +1481,21 @@ if numlines>-1
 %        clf;
 %        l1=0.1;b1=0.1;w1=0.75;h1=0.75;
 %        ax1 = axes('position',[l1,b1,w1,h1]);
-        surface(y,x,u_var(:,:,zslice)');
-hold on
-        surface(y+max(y(:)),x,u_var(:,:,zslice)');
-hold off
-        shading interp;
+        if sidebyside==1 
+            subplot(1,2,1)
+        end
+        if docont==1
+            mycontourf(y,x,u_var(:,:,zslice)',20);
+            hold on
+            mycontourf(y+max(y(:)),x,u_var(:,:,zslice)',20);
+            hold off
+        else
+            surface(y,x,u_var(:,:,zslice)');
+            hold on
+            surface(y+max(y(:)),x,u_var(:,:,zslice)');
+            hold off
+            shading interp;
+        end
         view(az,el);
         if zmin==zmax
             zmin=zmax-1
@@ -1468,6 +1523,51 @@ hold off
   %          title([intitle,' at time ', num2str(time,'%8.3f')],'FontSize',18)
         end
         set(gca,'clim',[zmin,zmax])
+        
+        if sidebyside==1 
+            subplot(1,2,2)
+            if docont==1
+                mycontourf(y_1,x_1,u_var_1(:,:,zslice)',20);
+                hold on
+                mycontourf(y_1+max(y_1(:)),x_1,u_var_1(:,:,zslice)',20);
+                hold off
+            else
+                surface(y_1,x_1,u_var_1(:,:,zslice)');
+                hold on
+                surface(y_1+max(y_1(:)),x_1,u_var_1(:,:,zslice)');
+                hold off
+                shading interp;
+            end
+            view(az,el);
+            if zmin_1==zmax_1
+                zmin_1=zmax_1-1
+            end
+            caxis([zmin_1 zmax_1]);
+            set(gcf,'renderer','zbuffer');
+            minlen_1=min(min((xmax_1-xmin_1),(ymax_1-ymin_1)),(zmax_1-zmin_1));
+            if dim==2
+                minlen_1=min((xmax_1-xmin_1),(ymax_1-ymin_1));
+            end
+            yasp_1=min((ymax_1-ymin_1)/minlen_1,maxrat);
+            xasp_1=min((xmax_1-xmin_1)/minlen_1,maxrat);
+            zasp_1=min((zmax_1-zmin_1)/minlen_1,maxrat);
+            set(gca,'PlotBoxAspectRatio',[yasp_1,xasp_1,zasp_1])
+            set(gca,'xlim',[ymin_1,ymax_1],'ylim',[xmin_1,xmax_1],'zlim',[zmin_1,zmax_1]);
+    %      set(gca,'FontSize',16)
+    %      colorbar;
+            colorbar('location','southoutside')
+    %      colorbar('vert','FontSize',12);
+            zlabel('solution')
+            if( nz ~= 1 )
+                title(['Solution, zSlice =' , num2str(zslice) ])
+                fprintf('zSlice = %d (hit <CR> for next active Zslice )\n', zslice );
+            else
+    %          title([intitle,' at time ', num2str(time,'%8.3f')],'FontSize',18)
+            end
+            set(gca,'clim',[zmin_1,zmax_1])
+        end
+        
+        
         if( nz ~= 1 )
             pause;
         end

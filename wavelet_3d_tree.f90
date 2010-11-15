@@ -938,6 +938,15 @@ CONTAINS
     ! will be added to other processors as adjacent (coord+ID)
     ! start from j_mn+1 since j_mn and lower levels have been added anyway in adjacent_DB
     CALL make_list_and_inform (j_mn+1, list_sig, pos_adj)
+!Oleg: begin changes after talking with Alexei 11/02/2010
+    !------------- Performing a reconstruction check  ----------
+    ! through all the domain, including the current processor boundary zone
+    DO trnsf_type =0,n_trnsf_type
+       DO wlt_fmly = 0, n_wlt_fmly
+          CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)!, par_rank, par_rank)
+       END DO
+    END DO
+!Oleg: end changes changes after talking with Alexei 11/02/2010
 #endif
     
 #ifdef ADAPT_GRIDDEBUG
@@ -1006,14 +1015,14 @@ CONTAINS
     
     ! add ghosts (parallel version requires some preparation and cleaning)
 #ifdef MULTIPROC
-    CALL add_ghost_DB_parallel_antea
+    CALL add_ghost_DB_parallel_antea (par_rank, par_rank)
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
        WRITE (DU,'("==================== after add_ghost_DB_parallel_antea =======")')
        CALL count_DB (MAXLIST=list_gho, FILE=DU)
     END IF
 #endif
-    CALL add_ghost_DB
+    CALL add_ghost_DB (par_rank, par_rank)
     
     
 !!$#ifdef MULTIPROC
@@ -1057,8 +1066,19 @@ CONTAINS
 
     
 #ifdef MULTIPROC
+    ! Nov 2010, apply similar to adj treatment for the gho -------------------------------
+    ! all current processor nodes (from list_gho) marked as from other processors
+    ! will be added to other processors as gho (coord+ID)
+    CALL make_list_and_inform (1, list_all, pos_gho)
+    DO trnsf_type =0,n_trnsf_type
+       DO wlt_fmly = 0, n_wlt_fmly
+          CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_gho)
+       END DO
+    END DO
+    ! ------------------------------------------------------------------------------------
+
     ! request IDs of ghosts in the boundary zone of the current processor
-    ! from the processor of their origin
+    ! from the processor of their origin in order to catch thouse gho which may fall on a sig
     CALL make_list_and_request( tmp_void, 1, list_gho, j_lev+1, IDMODE=.TRUE., IGNORENONEXISTENT=.TRUE. ) ! SEPT 2010
 !!$    ! synchronize ghosts (they may be added to all the lists)
 !!$    ! so, search list_all and add required nodes as ghosts
@@ -1406,11 +1426,11 @@ CONTAINS
 
 
 #ifdef MULTIPROC
-    CALL add_ghost_DB_parallel_antea
+    CALL add_ghost_DB_parallel_antea (par_rank, par_rank)
 #endif
 
     
-    CALL add_ghost_DB
+    CALL add_ghost_DB (par_rank, par_rank)
 !!$#ifdef MULTIPROC
 !!$    IF( BTEST(debug_level,0) ) CALL add_ghost_DB_parallel_postea ( CLEAN=.FALSE. )
 !!$#endif
