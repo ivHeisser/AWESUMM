@@ -59,8 +59,8 @@ MODULE user_case
   LOGICAL :: modczn, cuttop, cutbot, splitFBpress, stepsplit, hydrofull, savepardom
   REAL (pr) :: cuttopat, cutbotat, waitrat, maskscl, tempscl, specscl
   INTEGER :: LODIit, locnvar, hydrosolver, hydrotype
-  LOGICAL :: dobuffRe, buffRe, adaptbuffRe, buffRewait, LODIset
-  LOGICAL :: adaptvelonly, adaptspconly, adapttmponly, addmixu, doassym
+  LOGICAL :: dobuffRe, buffRe, adaptbuffRe, buffRewait, LODIset, adaptden, adaptvel, adapteng, adaptspc, adaptprs 
+  LOGICAL :: adaptvelonly, adaptspconly, adapttmp, addmixu, doassym
 
 CONTAINS
 
@@ -86,7 +86,7 @@ CONTAINS
     n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
 
     n_var_additional = 1
-    IF (adapttmponly) n_var_additional = n_var_additional + 1 ! +1  temperature
+    IF (adapttmp) n_var_additional = n_var_additional + 1 ! +1  temperature
     IF (adaptvelonly) n_var_additional = n_var_additional + dim ! +d  velocities
     IF (adaptspconly) n_var_additional = n_var_additional + Nspec - 1 ! +N_s-1  mass fractions
     IF (adaptbuffRe) n_var_additional = n_var_additional + 1 ! +1  mask function
@@ -142,7 +142,7 @@ CONTAINS
     END DO
     nprs = dim+2+Nspec
 
-    IF (adapttmponly) THEN
+    IF (adapttmp) THEN
        nton = nprs + 1
     ELSE
        nton = nprs
@@ -211,7 +211,7 @@ CONTAINS
     END DO
     WRITE (u_variable_names(nprs), u_variable_names_fmt) 'Pressure  '
 
-    IF (adapttmponly) WRITE (u_variable_names(nton), u_variable_names_fmt) 'Temperature  '
+    IF (adapttmp) WRITE (u_variable_names(nton), u_variable_names_fmt) 'Temperature  '
     IF (adaptvelonly) THEN
        WRITE (u_variable_names(nvon(1)), u_variable_names_fmt) 'X-Velocity  '
        WRITE (u_variable_names(nvon(2)), u_variable_names_fmt) 'Y-Velocity  '
@@ -252,14 +252,13 @@ CONTAINS
     ! setup which components we will base grid adaptation on.
     !
     n_var_adapt = .FALSE. !intialize
-    n_var_adapt(1:n_integrated+1,0)     = .TRUE. !--Initially adapted variables at first time level
-    n_var_adapt(1:n_integrated+1,1)     = .TRUE. !--After first time step adapt on 
+    IF (adaptden) n_var_adapt(nden,:)                  = .TRUE.
+    IF (adaptvel) n_var_adapt(nvel(1):nvel(dim),:)     = .TRUE.
+    IF (adapteng) n_var_adapt(neng,:)                  = .TRUE.
+    IF (adaptspc) n_var_adapt(nspc(1):nspc(Nspec-1),:) = .TRUE.
+    IF (adaptprs) n_var_adapt(nprs,:)                  = .TRUE.
 
-    n_var_adapt(neng,:)                 = .FALSE. !no adaptation on energy
-
-    IF (adapttmponly) n_var_adapt(nden,:)                  = .FALSE.
-    IF (adapttmponly) n_var_adapt(nprs,:)                  = .FALSE.
-    IF (adapttmponly) n_var_adapt(nton,:)                  = .TRUE.
+    IF (adapttmp) n_var_adapt(nton,:)                  = .TRUE.
     IF (adaptvelonly) n_var_adapt(nvel(1):nvel(dim),:)     = .FALSE.
     IF (adaptvelonly) n_var_adapt(nvon(1):nvon(dim),:)     = .TRUE.
     IF (adaptspconly) n_var_adapt(nspc(1):nspc(Nspec-1),:) = .FALSE.
@@ -282,7 +281,7 @@ CONTAINS
     n_var_interpolate        = .FALSE. !intialize
     n_var_interpolate(1:n_var_pressure,:) = .TRUE.  
 
-    IF (adapttmponly) n_var_interpolate(nton,:)                  = .TRUE.
+    IF (adapttmp) n_var_interpolate(nton,:)                  = .TRUE.
     IF (adaptvelonly) n_var_interpolate(nvon(1):nvon(dim),:)     = .TRUE.
     IF (adaptspconly) n_var_interpolate(nson(1):nson(Nspec-1),:) = .TRUE.
 
@@ -306,7 +305,7 @@ CONTAINS
     !
     n_var_save = .FALSE. !intialize 
     n_var_save(1:n_var_pressure) = .TRUE. ! save all for restarting code
-    IF (adapttmponly) n_var_save(nton) = .TRUE.
+    IF (adapttmp) n_var_save(nton) = .TRUE.
     IF (adaptbuffRe) n_var_save(nmsk)  = .TRUE.
     IF (savebuoys) n_var_save(ndpx)    = .TRUE.
     IF (savebuoys) n_var_save(nboy)    = .TRUE.
@@ -6669,9 +6668,14 @@ CONTAINS
     call input_logical ('stepsplit',stepsplit,'stop', 'stepsplit: T to do Heaviside split, F to use X')
     call input_logical ('buffRe',buffRe,'stop', 'buffRe: T to change Reynolds number near boundaries')
     call input_logical ('adaptbuffRe',adaptbuffRe,'stop', 'adaptbuffRe: T to adapt on buffer layer')
-    call input_logical ('adapttmponly',adapttmponly,'stop', 'adapttmponly: T to adapt on temperature instead of density and pressure')
+    call input_logical ('adapttmp',adapttmp,'stop', 'adapttmp: T to adapt on temperature instead of density and pressure')
     call input_logical ('adaptvelonly',adaptvelonly,'stop', 'adaptvelonly: T to adapt on velocity instead of momentum')
     call input_logical ('adaptspconly',adaptspconly,'stop', 'adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)')
+    call input_logical ('adaptden',adaptden,'stop', 'adapt on density')
+    call input_logical ('adaptvel',adaptvel,'stop', 'adapt on momentum')
+    call input_logical ('adapteng',adapteng,'stop', 'adapt on energy')
+    call input_logical ('adaptspc',adaptspc,'stop', 'adapt on species')
+    call input_logical ('adaptprs',adaptprs,'stop', 'adapt on pressure')
     call input_logical ('buffRewait',buffRewait,'stop', 'buffRewait: T to wait until acoustic waves reach boundaries to do buffRe')
     call input_logical ('LODIset',LODIset,'stop', 'LODIset: T to set characteristics u+/-c only, F to check all characteristics')
     call input_logical ('savepardom',savepardom,'stop', 'savepardom: T to save parallel domain as additional var')
@@ -6995,7 +6999,7 @@ CONTAINS
         d2u(1,:,1) = d2u(1,:,1) + u(:,nspc(l))/u(:,nden)/MW_in(l) !R
     END DO
     u(:,nprs) = (u(:,neng)-0.5_pr*SUM(u(:,nvel(1):nvel(dim))**2,DIM=2)/u(:,nden))/(d2u(1,:,2)/d2u(1,:,1)-1.0_pr)  ! p
-    IF (adapttmponly) u(:,nton) = u(:,nprs)/u(:,nden)/d2u(1,:,1)
+    IF (adapttmp) u(:,nton) = u(:,nprs)/u(:,nden)/d2u(1,:,1)
     IF (adaptvelonly) THEN
        DO i=1,dim
           u(:,nvon(i)) = u(:,nvel(i))/u(:,nden)
@@ -7262,8 +7266,8 @@ CONTAINS
        ! Print out new scl
        !
        IF (adaptbuffRe .AND. maskscl>0.0_pr) scl(nmsk)=maskscl
-       IF (adapttmponly .AND. tempscl>floor) scl(nton)=tempscl
-       IF (adapttmponly .AND. adaptvelonly .AND. ABS(tempscl)<floor) scl(nton)=scl(nvon(1))
+       IF (adapttmp .AND. tempscl>floor) scl(nton)=tempscl
+       IF (adapttmp .AND. adaptvelonly .AND. ABS(tempscl)<floor) scl(nton)=scl(nvon(1))
        IF (adaptspconly .AND. specscl>0.0_pr) scl(nson(1):nson(Nspec-1))=specscl
        DO ie=1,ne_local
           IF(l_n_var_adapt(ie)) THEN

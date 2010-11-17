@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'test_8.'
+file_gen = 'test_9.'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -272,7 +272,7 @@ AmpisInt = T      # AmpisInt: T Amp_in= Interface Amp, F Amp_in= Vel Amp
 newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, for LST growth rate n
 
    ##Setting Deltas##
-   icerfdelta = 5.0000e-01        # icerfdelta: delta to be used in IC inside DERF
+   icerfdelta = 2.0000e-01        # icerfdelta: delta to be used in IC inside DERF
    ictanhdelta = 0.25000e-02      # ictanhdelta: delta to be used in IC inside TANH
    compdelta = F                  # compdelta: T to calculate delta to get ptsacross, F to use input delta
       ##if true (compute deltas) 
@@ -323,7 +323,13 @@ newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, 
 ########################################
 
 ########## EXTRA VARIABLES ##########
-    adapttmponly = T  # adapttmponly: T to adapt on temperature instead of density and pressure
+    adaptden = F  # adapt on density
+    adaptvel = F  # adapt on momentum
+    adapteng = F  # adapt on energy
+    adaptspc = F  # adapt on species equations
+    adaptprs = F  # adapt on pressure
+
+    adapttmp = F  # adapttmponly: T to adapt on temperature
        tempscl = -1.0  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
     adaptvelonly = T  # adaptvelonly: T to adapt on velocity instead of momentum
     adaptspconly = T  # adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)
