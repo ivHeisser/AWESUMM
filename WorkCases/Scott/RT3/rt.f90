@@ -432,11 +432,17 @@ CONTAINS
     INTEGER, PARAMETER :: methdiff=1, IDdiff=01, meth=1
     REAL (pr) :: topbnd, botbnd, buffsize    
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
-    INTEGER :: mynwlt_global, fullnwlt
+    INTEGER :: mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
 
      fullnwlt = PRODUCT(mxyz(1:dim)*2**(j_lev-1) + 1 - prd(:))
      mynwlt_global=nwlt 
      CALL parallel_global_sum(INTEGER=mynwlt_global)
+     avgnwlt = mynwlt_global/par_size 
+     maxnwlt = nwlt
+     minnwlt = -nwlt
+     CALL parallel_global_sum(INTEGERMAXVAL=maxnwlt)
+     CALL parallel_global_sum(INTEGERMAXVAL=minnwlt)
+     minnwlt=-minnwlt
      IF (par_rank.EQ.0) THEN
         PRINT *, '*****************BEGIN************************************'
         PRINT *, 'IC iter= ', iter,           '  t       = ', t
@@ -446,9 +452,10 @@ CONTAINS
         PRINT *, 'nwlt_g = ', mynwlt_global,  '  cpu     = ', timer_val(2)
         PRINT *, 'n_all  = ', fullnwlt,       '  n%      = ', REAL(mynwlt_global,pr)/REAL(fullnwlt,pr)
         PRINT *, 'nwlt   = ', nwlt,           '  eps     = ', eps
-        PRINT *, 'p_rank = ', par_rank,       '  p_size  = ', par_size
+        PRINT *, 'nwlt_mx= ', maxnwlt,        '  nwlt_av = ', avgnwlt
+        PRINT *, 'nwlt_mn= ', minnwlt,        '  p_size  = ', par_size
         PRINT *, '**********************************************************'
-      END IF
+     END IF
 
      CALL get_all_local_h (h_arr)
      IF (ALLOCATED(globalY)) DEALLOCATE(globalY)
@@ -523,9 +530,7 @@ CONTAINS
         DO bigi=1,2
            ntem=nold
            IF (bigi.eq.1) ntem=ntem+mydel 
-
-           !************n=f(n) starts here for given ntem resulting fofn****************
- 
+           !************f(n)=0 starts here for given ntem resulting fofn****************
            DO j=1,Nspec
               lamda(:,j)=pureg(j)/2.0_pr/Tconst/pureR(j)    
               tempuse = 1.0_pr + ntem**2/lammag**2/puregamma(j)/Tconst/pureR(j) + &
@@ -535,54 +540,18 @@ CONTAINS
               lamda(2,j)=lamda(2,j)-lammag*SQRT(tempuse) 
            END DO
       
-           myG(1)=lamda(1,1)*EXP(-lamda(1,1)*xyzlimits(2,1))-lamda(2,1)*EXP(-lamda(2,1)*xyzlimits(2,1))
-           myF(1)=           EXP(-lamda(1,1)*xyzlimits(2,1))-           EXP(-lamda(2,1)*xyzlimits(2,1))
-           myG(2)=lamda(1,2)*EXP(-lamda(1,2)*xyzlimits(1,1))-lamda(2,2)*EXP(-lamda(2,2)*xyzlimits(1,1))
-           myF(2)=           EXP(-lamda(1,2)*xyzlimits(1,1))-           EXP(-lamda(2,2)*xyzlimits(1,1))
-           myA(1)=ntem**2/pureR(1)/Tconst+lammag**2*puregamma(1)
-           myA(2)=ntem**2/pureR(2)/Tconst+lammag**2*puregamma(2)
+           myA(:) = pureR(:)*(lammag**2+ntem**2/c0(:)**2)
+           myG(1) = lamda(1,1)/(1.0_pr-EXP(xyzlimits(2,1)*(lamda(1,1)-lamda(2,1)))) + lamda(2,1)/(1.0_pr-EXP(xyzlimits(2,1)*(lamda(2,1)-lamda(1,1)))) !Du_1
+           myG(2) = lamda(1,2)/(1.0_pr-EXP(xyzlimits(1,1)*(lamda(1,2)-lamda(2,2)))) + lamda(2,2)/(1.0_pr-EXP(xyzlimits(1,1)*(lamda(2,2)-lamda(1,2)))) !Du_2
+           myF(:) = lammag**2/pureg(:)/ntem**2           
 
            IF (BCver<0) THEN
-              myF(:) = 1.0_pr
-              myG(1)   = lamda(2,1)
-              myG(2)   = lamda(1,2)
+              myG(1) = lamda(2,1)
+              myG(2) = lamda(1,2)
            END IF
 
-           fofn=lammag**2*myF(1)*myF(2)*(pureg(1)*puregamma(1)*myA(2)/pureR(1) - pureg(2)*puregamma(2)*myA(1)/pureR(2)) / &
-                (puregamma(2)/pureR(2)*myG(2)*myA(1)*myF(1)-puregamma(1)/pureR(1)*myG(1)*myA(2)*myF(2)) - ntem**2
-           !fofn =  Pint/pureR(1)/Tconst*pureg(1)*Ma**2/Fr**2/c0(1)**2/(lammag**2+Ma**2*ntem**2/c0(1)**2) - &
-           !        Pint/pureR(2)/Tconst*pureg(2)*Ma**2/Fr**2/c0(2)**2/(lammag**2+Ma**2*ntem**2/c0(2)**2) - &
-           !        Pint/pureR(1)/Tconst *    myG(1)/myF(1)    /       (lammag**2+Ma**2*ntem**2/c0(1)**2) + &
-           !        Pint/pureR(2)/Tconst *    myG(2)/myF(2)   /        (lammag**2+Ma**2*ntem**2/c0(2)**2) - &
-           !        Pint/pureR(1)/Tconst*pureg(1)/Fr**2/ntem**2 + Pint/pureR(2)/Tconst*pureg(2)/Fr**2/ntem**2 
-           !fofn =  pureg(1)/pureR(1)*Ma**2/Fr**2/c0(1)**2/(lammag**2+Ma**2*ntem**2/c0(1)**2) - &
-           !        pureg(2)/pureR(2)*Ma**2/Fr**2/c0(2)**2/(lammag**2+Ma**2*ntem**2/c0(2)**2) - &
-           !        myG(1)/myF(1)/pureR(1)   /        (lammag**2+Ma**2*ntem**2/c0(1)**2) + &
-           !        myG(2)/myF(2)/pureR(2)   /        (lammag**2+Ma**2*ntem**2/c0(2)**2) - &
-           !        pureg(1)/pureR(1)/Fr**2/ntem**2 + pureg(2)/pureR(2)/Fr**2/ntem**2 
-
-           !IF (AmpisInt) THEN
-           !   Amp=-Amp_in
-           !ELSE
-           !   Amp=-Amp_in/ntem
-           !END IF
-           !IF (BCver > 0) THEN            
-           !   myA(1)=Amp*ntem*(EXP(lamda(1,1)*(Amp-xyzlimits(2,1)))-EXP(lamda(2,1)*(Amp-xyzlimits(2,1))))/myF(1)
-           !   myA(2)=Amp*ntem*(EXP(lamda(1,2)*(Amp-xyzlimits(1,1)))-EXP(lamda(2,2)*(Amp-xyzlimits(1,1))))/myF(2)
-           !   myG(1)=Amp*ntem*(lamda(1,1)*EXP(lamda(1,1)*(Amp-xyzlimits(2,1)))-lamda(2,1)*EXP(lamda(2,1)*(Amp-xyzlimits(2,1))))/myF(1)
-           !   myG(2)=Amp*ntem*(lamda(1,2)*EXP(lamda(1,2)*(Amp-xyzlimits(1,1)))-lamda(2,2)*EXP(lamda(2,2)*(Amp-xyzlimits(1,1))))/myF(2)
-           !ELSE
-           !   myA(1)=Amp*ntem*EXP(lamda(2,1)*Amp)
-           !   myA(2)=Amp*ntem*EXP(lamda(1,2)*Amp)
-           !   myG(1)=Amp*ntem*lamda(2,1)*EXP(lamda(2,1)*Amp)
-           !   myG(2)=Amp*ntem*lamda(1,2)*EXP(lamda(1,2)*Amp)
-           !END IF
-           !fofn = Pint*EXP(-pureg(1)/Fr**2*Amp/pureR(1)/Tconst)*(1.0_pr + ntem/(lammag**2+ntem**2/c0(1)**2)/pureR(1)/Tconst*(pureg(1)/Fr**2/c0(1)**2*myA(1) - myG(1))) - &
-           !       Pint*EXP(-pureg(2)/Fr**2*Amp/pureR(2)/Tconst)*(1.0_pr + ntem/(lammag**2+ntem**2/c0(2)**2)/pureR(2)/Tconst*(pureg(2)/Fr**2/c0(2)**2*myA(2) - myG(2)))
-
-
-           !************n=f(n)  ends  here for given ntem resulting fofn**************** 
-
+           fofn = ( myG(1) + myF(1) )/myA(1) - ( myG(2) + myF(2) )/myA(2)  
+           !************f(n)=0  ends  here for given ntem resulting fofn**************** 
            IF (bigi.eq.1) delfofn=fofn
         END DO
         deln=-fofn*mydel/(fofn-delfofn)  
@@ -1176,7 +1145,8 @@ CONTAINS
              PRINT *, 'nwlt_g = ', mynwlt_global,  '  cpu     = ', timer_val(2)
              PRINT *, 'n_all  = ', fullnwlt,       '  n%      = ', REAL(mynwlt_global,pr)/REAL(fullnwlt,pr)
              PRINT *, 'nwlt   = ', nwlt,           '  eps     = ', eps
-             PRINT *, 'p_rank = ', par_rank,       '  p_size  = ', par_size
+             PRINT *, 'nwlt_mx= ', maxnwlt,        '  nwlt_av = ', avgnwlt
+             PRINT *, 'nwlt_mn= ', minnwlt,        '  p_size  = ', par_size
              PRINT *, '**********************************************************'
           END IF
   END SUBROUTINE user_initial_conditions
@@ -7330,7 +7300,7 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
   REAL (pr), DIMENSION(nwlt,dim) :: cfl
   REAL (pr), DIMENSION(dim,nwlt) :: h_arr
   REAL (pr), DIMENSION(nwlt) :: gam, sos
-  INTEGER :: l, mynwlt_global, fullnwlt
+  INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
 
   use_default = .FALSE.
 
@@ -7359,6 +7329,12 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
   mynwlt_global = nwlt
   fullnwlt = PRODUCT(mxyz(1:dim)*2**(j_lev-1) + 1 - prd(:))
   CALL parallel_global_sum (INTEGER=mynwlt_global)
+  avgnwlt = mynwlt_global/par_size 
+  maxnwlt = nwlt
+  minnwlt = -nwlt
+  CALL parallel_global_sum(INTEGERMAXVAL=maxnwlt)
+  CALL parallel_global_sum(INTEGERMAXVAL=minnwlt)
+  minnwlt=-minnwlt
     IF (par_rank.EQ.0) THEN
        PRINT *, '**********************************************************'
        PRINT *, 'max Ma = ', maxMa
@@ -7370,7 +7346,8 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
        PRINT *, 'nwlt_g = ', mynwlt_global,  '  cpu     = ', timer_val(2)
        PRINT *, 'n_all  = ', fullnwlt,       '  n%      = ', REAL(mynwlt_global,pr)/REAL(fullnwlt,pr)
        PRINT *, 'nwlt   = ', nwlt,           '  eps     = ', eps
-       PRINT *, 'p_rank = ', par_rank,       '  p_size  = ', par_size
+       PRINT *, 'nwlt_mx= ', maxnwlt,        '  nwlt_av = ', avgnwlt
+       PRINT *, 'nwlt_mn= ', minnwlt,        '  p_size  = ', par_size
        PRINT *, '**********************************************************'
     END IF
     maxMa = MIN(maxMa,1.0_pr)

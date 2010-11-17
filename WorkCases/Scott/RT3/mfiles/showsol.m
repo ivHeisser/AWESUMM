@@ -10,7 +10,7 @@ yshift=0;
 maxrat=10;
 myAt=0.1;
 mydelp=0.01;
-numlines=5;
+numlines=-5;
 
 Re=5000;
 Fr=1;
@@ -18,10 +18,14 @@ Sc=1;
 Pra=1;
 gamma1=1.4;
 gamma2=1.4;
-Ma=1.0;
+Ma=0.2;
 T0=1/Ma^2;
 
-docont=1;
+docont=0;
+
+if filebase2==0
+    filebase2=filebase;
+end
 
 myAt=myAt/(1.0-2.0*mydelp);
 file=strcat(filebase,'.')
@@ -1068,13 +1072,14 @@ elseif (strcmp(myplot_comp , 'bdmat'))
     du_var=u_var;
     if dim==2
         du_var(:,2:end)  =(u_var(:,2:end)  -u_var(:,1:end-1)  )/(x(2)-x(1));
+        du_var(:,1) = du_var(:,2);
     else
-        du_var(:,2:end,:)=(u_var(:,2:end,:)-u_var(:,1:end-1,:))/(x(2)-x(1));        
+        du_var(:,2:end,:)=(u_var(:,2:end,:)-u_var(:,1:end-1,:))/(x(2)-x(1));
+        du_var(:,1,:) = du_var(:,2,:);
     end
-    du_var(1,:,:)=du_var(2,:,:);
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
-        =  inter3d(file,eps,bounds,'Density',[j_min,j_max],station_num,spm);
-    u_var=-(du_var+u_var/Fr^2);
+        =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
+    u_var=-(du_var+u_var);
 elseif (strcmp(myplot_comp , 'u'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
@@ -1344,13 +1349,13 @@ if abs(numlines)>1 && (liney==0 || liney==1)
     if (opfigs==1)
         figure
     end
-  % subplot(1,2,2)
-  tempout(1,:)=x;
+  if sidebyside==1
+      subplot(2,1,1)
+  end
     for j=1:abs(numlines)
         yind=min(max(round((length(y)-1)/(abs(numlines)-1)*(j-1))+1,1),length(y));
         centerline=y(yind);
         plot(x,u_var(yind,:,1),'Color',rgbarray(j,:),'LineWidth',szs(j))
-  tempout(j+1,:)=u_var(yind,:,1);
         tempstr=strcat('y=',num2str(centerline));
         forleg(1:length(tempstr),j)=tempstr;
         hold on
@@ -1367,6 +1372,30 @@ if abs(numlines)>1 && (liney==0 || liney==1)
     if saveit==1
         saveas(gcf,curstr)
     end
+    
+    if sidebyside==1
+        subplot(2,1,2)
+        for j=1:abs(numlines)
+            yind=min(max(round((length(y_1)-1)/(abs(numlines)-1)*(j-1))+1,1),length(y_1));
+            centerline=y_1(yind);
+            plot(x_1,u_var_1(yind,:,1),'Color',rgbarray(j,:),'LineWidth',szs(j))
+            tempstr=strcat('y=',num2str(centerline));
+            forleg(1:length(tempstr),j)=tempstr;
+            hold on
+        end
+        set(gca,'xlim',[min(x_1(:))+xoffset max(x_1(:))-xoffset])
+        if clo<chi
+            set(gca,'ylim',[clo chi])
+        end
+        title([intitle,' profile at time ', num2str(time,'%8.3f')],'FontSize',18)
+        legend(forleg','Location','BestOutside')
+        set(gca,'FontSize',16)
+        hold off
+        curstr=strcat('plots/',filebase,'_ylines_',myplot_comp,'_',num2str(iter),'.fig');
+        if saveit==1
+            saveas(gcf,curstr)
+        end
+    end
 end
 
 Lx=max(x)-min(x);
@@ -1375,6 +1404,9 @@ intfrac=1.0-2.0*xoffset/Lx;
 if abs(numlines) > 1 && (liney==0 || liney==2)
     if (opfigs==1)
         figure
+    end
+    if sidebyside==1
+        subplot(2,1,1)
     end
     for j=1:abs(numlines)
         xind=min(max(round((length(x)-1)*intfrac/(abs(numlines)-1)*(j-1))+1+round(xoffset/Lx*(length(x)-1)),1),length(x));
@@ -1396,6 +1428,34 @@ if abs(numlines) > 1 && (liney==0 || liney==2)
     if saveit==1
         saveas(gcf,curstr)
     end
+end
+
+if sidebyside==1
+subplot(2,1,2)
+Lx_1=max(x_1)-min(x_1);
+intfrac_1=1.0-2.0*xoffset/Lx_1;
+if abs(numlines) > 1 && (liney==0 || liney==2)
+    for j=1:abs(numlines)
+        xind=min(max(round((length(x_1)-1)*intfrac_1/(abs(numlines)-1)*(j-1))+1+round(xoffset/Lx_1*(length(x_1)-1)),1),length(x_1));
+        centerline=x(xind);
+        plot(y_1,u_var_1(:,xind,1),'Color',rgbarray(j,:),'LineWidth',szs(j))
+        tempstr=strcat('x=',num2str(centerline));
+        forleg2(1:length(tempstr),j)=tempstr;
+        hold on
+    end
+    set(gca,'xlim',[min(y_1(:)) max(y_1(:))])
+    if clo<chi
+        set(gca,'ylim',[clo chi])
+    end
+    title([intitle,' profile at time ',num2str(time,'%8.3f')],'FontSize',18)
+    legend(forleg2','Location','BestOutside')
+    set(gca,'FontSize',16)
+    hold off
+    curstr=strcat('plots/',filebase,'_xlines_',myplot_comp,'_',num2str(iter),'.fig');
+    if saveit==1
+        saveas(gcf,curstr)
+    end
+end
 end
 
 if numlines>-1
@@ -1609,5 +1669,12 @@ if (dogrid==1)
     if (opfigs==1)
         figure
     end
+    if sidebyside==1
+        subplot(1,2,1)
+    end
     showgrid(xoffset,yshift,maxrat,20,0:15,0,saveit,spm,usehighiter,filebase,iter)
+    if sidebyside==1
+        subplot(1,2,2)
+        showgrid(xoffset,yshift,maxrat,20,0:15,0,saveit,spm,usehighiter,filebase2,iter2)        
+    end
 end

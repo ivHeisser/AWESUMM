@@ -694,6 +694,81 @@ MODULE parfft
   END DO
   END SUBROUTINE parf_velspec
 
+  SUBROUTINE parf_getvelspec(ersatzuu,kcut,kpeak,erat)
+  IMPLICIT NONE
+  REAL(pr), INTENT(IN) :: kcut, kpeak, erat
+  REAL(pr), INTENT(INOUT) :: ersatzuu(nxyzs(1,1),nxyzs(2,1),nxyzs(3,1),6)
+  INTEGER :: k, j, i, m, knum, num, kmax
+  REAL(pr) :: rad, sumn(7), Cvals(6), espec
+  REAL(pr) :: kmag, const
+
+  !Imposing Spectrum on velocity
+  kmax=SQRT(REAL(nn1,pr)**2 + REAL(nn2,pr)**2 + REAL(nn3,pr)**2)/2.0_pr
+  DO knum = 1,kmax
+    rad=REAL(knum,pr)
+    num=0
+    sumn(:)=0.0_pr
+    DO k=1,nxyzs(3,1)
+       DO j=1,nxyzs(2,1)
+          DO i=1,nxyzs(1,1)/2
+             kmag=SQRT(kw11(2*i-1)**2+kw22(j)**2+kw33(k)**2)
+             IF ((knum==1 .AND. kmag<=0.5_pr) .OR. (kmag>rad-0.5_pr .AND. kmag<=rad+0.5_pr)) THEN
+                num=num+1
+                DO m=1,6
+                   sumn(m)=sumn(m)+ersatzuu(2*i-1,j,k,m)**2+ersatzuu(2*i,j,k,m)**2 !Find kinetic energy in wavenumber shell
+                END DO
+             END IF
+          END DO
+       END DO
+    END DO
+    sumn(1:3)=sumn(1)+sumn(2)+sumn(3) !Total kinetic energy in shell
+    sumn(4:6)=sumn(4)+sumn(5)+sumn(6) 
+    sumn(7)=REAL(num,pr) !number of wavenumbers in shell
+    DO m=1,7
+       CALL parallel_global_sum(REAL=sumn(m))
+    END DO
+    DO m=1,6
+       IF (sumn(m)<1.0e-10_pr) THEN
+          sumn(m)=1.0_pr
+       END IF
+    END DO
+    DO m=1,6
+       Cvals(m)=2.0_pr*sumn(7)/(volconst*dfacprod*((rad+0.5_pr)**dim-(rad-0.5_pr)**dim)*sumn(m)) !coefficient for specific shell
+    END DO 
+    IF (knum==1) THEN
+       DO m=1,6
+          Cvals(m)=2.0_pr*sumn(7)/(volconst*dfacprod*((1.5_pr)**dim)*sumn(m))
+       END DO
+    END IF
+    IF (rad>kcut) THEN
+       Cvals(:)=0.0_pr
+    END IF
+    espec=rad**4/kpeak**5*EXP(-2.0_pr*(rad/kpeak)**2)/dfac !spectrum to be imposed
+
+    DO k=1,nxyzs(3,1)
+       DO j=1,nxyzs(2,1)
+          DO i=1,nxyzs(1,1)/2
+             kmag=SQRT(kw11(2*i-1)**2+kw22(j)**2+kw33(k)**2)
+             IF ((knum==1 .AND. kmag<=0.5_pr) .OR. (kmag>rad-0.5_pr .AND. kmag<=rad+0.5_pr)) THEN
+                ersatzuu(2*i-1,j,k,1)=ersatzuu(2*i-1,j,k,1)*SQRT(espec*Cvals(1))  !Normalize the shell values to obtain the imposed spectrum
+                ersatzuu(2*i  ,j,k,1)=ersatzuu(2*i  ,j,k,1)*SQRT(espec*Cvals(1))
+                ersatzuu(2*i-1,j,k,2)=ersatzuu(2*i-1,j,k,2)*SQRT(espec*Cvals(2))
+                ersatzuu(2*i  ,j,k,2)=ersatzuu(2*i  ,j,k,2)*SQRT(espec*Cvals(2))
+                ersatzuu(2*i-1,j,k,3)=ersatzuu(2*i-1,j,k,3)*SQRT(espec*Cvals(3))
+                ersatzuu(2*i  ,j,k,3)=ersatzuu(2*i  ,j,k,3)*SQRT(espec*Cvals(3))
+                ersatzuu(2*i-1,j,k,4)=ersatzuu(2*i-1,j,k,4)*SQRT(erat*espec*Cvals(4))
+                ersatzuu(2*i  ,j,k,4)=ersatzuu(2*i  ,j,k,4)*SQRT(erat*espec*Cvals(4))
+                ersatzuu(2*i-1,j,k,5)=ersatzuu(2*i-1,j,k,5)*SQRT(erat*espec*Cvals(5))
+                ersatzuu(2*i  ,j,k,5)=ersatzuu(2*i  ,j,k,5)*SQRT(erat*espec*Cvals(5))
+                ersatzuu(2*i-1,j,k,6)=ersatzuu(2*i-1,j,k,6)*SQRT(erat*espec*Cvals(6))
+                ersatzuu(2*i  ,j,k,6)=ersatzuu(2*i  ,j,k,6)*SQRT(erat*espec*Cvals(6))
+             END IF
+          END DO
+       END DO
+    END DO
+  END DO
+  END SUBROUTINE parf_getvelspec
+
   SUBROUTINE getkps(mykp1,mykp2,mykp3)
   IMPLICIT NONE
   REAL(pr) :: mykp1(nxyzs(1,1)),mykp2(nxyzs(2,1)),mykp3(nxyzs(3,1))
@@ -1668,7 +1743,7 @@ CONTAINS
     INTEGER :: i, ii, jj, kk, l, m
     INTEGER :: ntot
     INTEGER, DIMENSION(nlocal) :: myID
-    INTEGER :: bigiter, myindi, myindj, myindk, mynwlt_global, fullnwlt
+    INTEGER :: bigiter, myindi, myindj, myindk, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
     INTEGER, DIMENSION (3) :: Nxyz_init, nxyz_f, nxyz_r
     REAL (pr), DIMENSION (3) :: Lxyz_init
     INTEGER :: myiter, bigi
@@ -1682,6 +1757,12 @@ CONTAINS
      fullnwlt = PRODUCT(mxyz(:)*2**(j_lev-1))
      mynwlt_global=nwlt 
      CALL parallel_global_sum(INTEGER=mynwlt_global)
+     avgnwlt = mynwlt_global/par_size 
+     maxnwlt = nwlt
+     minnwlt = -nwlt
+     CALL parallel_global_sum(INTEGERMAXVAL=maxnwlt)
+     CALL parallel_global_sum(INTEGERMAXVAL=minnwlt)
+     minnwlt=-minnwlt
      IF (par_rank.EQ.0) THEN
         PRINT *, '*****************BEGIN************************************'
         PRINT *, 'IC iter= ', iter,           '  t       = ', t
@@ -1691,7 +1772,8 @@ CONTAINS
         PRINT *, 'nwlt_g = ', mynwlt_global,  '  cpu     = ', timer_val(2)
         PRINT *, 'n_all  = ', fullnwlt,       '  n%      = ', REAL(mynwlt_global,pr)/REAL(fullnwlt,pr)
         PRINT *, 'nwlt   = ', nwlt,           '  eps     = ', eps
-        PRINT *, 'p_rank = ', par_rank,       '  p_size  = ', par_size
+        PRINT *, 'nwlt_mx= ', maxnwlt,        '  nwlt_av = ', avgnwlt
+        PRINT *, 'nwlt_mn= ', minnwlt,        '  p_size  = ', par_size
         PRINT *, '**********************************************************'
       END IF
       IF (IC_restart_mode > 0 ) THEN !in the case of restart
@@ -2266,7 +2348,8 @@ CONTAINS
           PRINT *, 'nwlt_g = ', mynwlt_global,  '  cpu     = ', timer_val(2)
           PRINT *, 'n_all  = ', fullnwlt,       '  n%      = ', REAL(mynwlt_global,pr)/REAL(fullnwlt,pr)
           PRINT *, 'nwlt   = ', nwlt,           '  eps     = ', eps
-          PRINT *, 'p_rank = ', par_rank,       '  p_size  = ', par_size
+          PRINT *, 'nwlt_mx= ', maxnwlt,        '  nwlt_av = ', avgnwlt
+          PRINT *, 'nwlt_mn= ', minnwlt,        '  p_size  = ', par_size
           PRINT *, '**********************************************************'
        END IF
       END IF
@@ -3676,7 +3759,7 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
   REAL (pr), DIMENSION(nwlt,dim) :: cfl
   REAL (pr), DIMENSION(dim,nwlt) :: h_arr
   REAL (pr), DIMENSION(nwlt) :: gam, sos
-  INTEGER :: l, mynwlt_global, fullnwlt
+  INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
 
   use_default = .FALSE.
 
@@ -3705,6 +3788,12 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
   mynwlt_global = nwlt
   fullnwlt = PRODUCT(mxyz(:)*2**(j_lev-1))
   CALL parallel_global_sum (INTEGER=mynwlt_global)
+  avgnwlt = mynwlt_global/par_size 
+  maxnwlt = nwlt
+  minnwlt = -nwlt
+  CALL parallel_global_sum(INTEGERMAXVAL=maxnwlt)
+  CALL parallel_global_sum(INTEGERMAXVAL=minnwlt)
+  minnwlt=-minnwlt
     IF (par_rank.EQ.0) THEN
        PRINT *, '**********************************************************'
        PRINT *, 'max Ma = ', maxMa
@@ -3716,7 +3805,8 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
        PRINT *, 'nwlt_g = ', mynwlt_global,  '  cpu     = ', timer_val(2)
        PRINT *, 'n_all  = ', fullnwlt,       '  n%      = ', REAL(mynwlt_global,pr)/REAL(fullnwlt,pr)
        PRINT *, 'nwlt   = ', nwlt,           '  eps     = ', eps
-       PRINT *, 'p_rank = ', par_rank,       '  p_size  = ', par_size
+       PRINT *, 'nwlt_mx= ', maxnwlt,        '  nwlt_av = ', avgnwlt
+       PRINT *, 'nwlt_mn= ', minnwlt,        '  p_size  = ', par_size
        PRINT *, '**********************************************************'
     END IF
     maxMa = MIN(maxMa,1.0_pr)
