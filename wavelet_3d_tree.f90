@@ -1066,16 +1066,19 @@ CONTAINS
 
     
 #ifdef MULTIPROC
-    ! Nov 2010, apply similar to adj treatment for the gho -------------------------------
-    ! all current processor nodes (from list_gho) marked as from other processors
-    ! will be added to other processors as gho (coord+ID)
-    CALL make_list_and_inform (1, list_all, pos_gho)
-    DO trnsf_type =0,n_trnsf_type
-       DO wlt_fmly = 0, n_wlt_fmly
-          CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_gho)
-       END DO
-    END DO
-    ! ------------------------------------------------------------------------------------
+!!$    ! we do not need these extra ghosts for derivatives and they will not affect the transform
+!!$    ! in the already added ghosts, so we do not need that extra synchronization
+!!$    ! Nov 2010, apply similar to adj treatment for the gho -------------------------------
+!!$    ! all current processor nodes (from list_gho) marked as from other processors
+!!$    ! will be added to other processors as gho (coord+ID)
+!!$    CALL make_list_and_inform (1, list_all, pos_gho)
+!!$    DO trnsf_type =0,n_trnsf_type
+!!$       DO wlt_fmly = 0, n_wlt_fmly
+!!$          CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_gho)
+!!$       END DO
+!!$    END DO
+!!$    ! ------------------------------------------------------------------------------------
+
 
     ! request IDs of ghosts in the boundary zone of the current processor
     ! from the processor of their origin in order to catch thouse gho which may fall on a sig
