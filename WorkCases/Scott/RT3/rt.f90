@@ -45,10 +45,10 @@ MODULE user_case
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
   INTEGER, PARAMETER :: myndt=7  ! number of data values to write every time step
   LOGICAL :: GRAV, doicdiff, pertdoicdiff, diffalldir, pertdiffalldir, stepic, pertstepic, pertuseX, pertuseY, shiftp
-  LOGICAL :: adaptAt, AmpisInt, perturbIC, useerf, pertuseerf, hydropic, hydroln, compdelta, TICconst
+  LOGICAL :: adaptAt, AmpisInt, perturbIC, useerf, pertuseerf, hydroln, compdelta, TICconst
   LOGICAL :: usedellen, useminpts, evolBC, buffBC, cnvtBC
   LOGICAL :: polybuffRe, polybuff, pertchar, usedP0, polyconv, usewall, lvlbuff, modwallvals, pertcnvt, dozeroFlux, pBrink
-  INTEGER :: globFlux, dervFlux, PLpinf, pertuseP0, ICbasetype
+  INTEGER :: globFlux, dervFlux, PLpinf, ICbasetype, hydropic 
   REAL (pr) :: buffBeta, buffU0, buffSig, buffDomFrac, buffOff, buffFac, pBcoef, pBsig
   LOGICAL :: savebuoys, Ypert, ppert, upert, rhopert
   LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS  !4extra - this whole line
@@ -60,7 +60,7 @@ MODULE user_case
   REAL (pr) :: cuttopat, cutbotat, waitrat, maskscl, tempscl, specscl
   INTEGER :: LODIit, locnvar, hydrosolver, hydrotype
   LOGICAL :: dobuffRe, buffRe, adaptbuffRe, buffRewait, LODIset, adaptden, adaptvel, adapteng, adaptspc, adaptprs 
-  LOGICAL :: adaptvelonly, adaptspconly, adapttmp, addmixu, doassym
+  LOGICAL :: adaptvelonly, adaptspconly, adapttmp, addmixu, doassym, smoothT, smoothP, getrho
 
 CONTAINS
 
@@ -265,8 +265,8 @@ CONTAINS
     IF (adaptspconly) n_var_adapt(nson(1):nson(Nspec-1),:) = .TRUE.
 
     IF (adaptbuffRe) n_var_adapt(nmsk,:)  = .TRUE.
-    IF (savebuoys) n_var_adapt(ndpx,:)    = .TRUE.
-    IF (savebuoys) n_var_adapt(nboy,:)    = .TRUE.
+    !IF (savebuoys) n_var_adapt(ndpx,:)    = .TRUE.
+    !IF (savebuoys) n_var_adapt(nboy,:)    = .TRUE.
 
     !4extra - adapt
     IF( adaptMagVort ) n_var_adapt(nmvt,:)             = .TRUE.
@@ -582,14 +582,14 @@ CONTAINS
         shiftP = .FALSE.
         IF (ICbasetype == 3) THEN
            hydrotype = 1
-           CALL hydroP(u(:,nprs),nlocal,bigi)
+           CALL hydroP(u(:,nprs),u(:,nden),u(:,nspc(1)),nlocal,bigi)
            u(:,nden)=u(:,nprs)/pureR(bigi)/Tconst !rho
         END IF
         IF (NOT(TICconst)) THEN
            IF (ICbasetype == 1) THEN
               globalrho(:) = u(:,nden)
               hydrotype = 2
-              CALL hydroP(u(:,nprs),nlocal,bigi)
+              CALL hydroP(u(:,nprs),u(:,nden),u(:,nspc(1)),nlocal,bigi)
            ELSE IF (ICbasetype == 2) THEN
               CALL c_diff_fast(u(:,nprs), du(1,:,:), d2u(1,:,:), j_lev, nlocal,meth, 10, 1, 1, 1)  !dP/dx
               u(:,nden) = -du(1,:,1)/pureg(bigi)
@@ -664,8 +664,8 @@ CONTAINS
            DO j=1,Nspec
               CALL c_diff_fast(pudu(:,2,j), du(1,:,:), d2u(1,:,:), j_lev, nlocal,meth, 10, 1, 1, 1)  !drho0/dx
               DO i=1,nlocal
-                 u(i,nvel(j)) = u(i,nvel(j)) + ( -pudu(i,2,j)/nold*( lammag**2/(lammag**2 + nold**2/c0(j)**2)*(pudu(i,3,j)*pureg(j)/c0(j)**2 - pudu(i,4,j) ) + pudu(i,4,j)) - pudu(i,3,j)*du(1,i,1)/nold ) * &
-                                PRODUCT(COS(x(i,2:dim)*lams(1:dim-1)))
+                 u(i,nvel(j)) = u(i,nvel(j)) + ( -pudu(i,2,j)/nold*( lammag**2/(lammag**2 + nold**2/c0(j)**2)*(pudu(i,3,j)*pureg(j)/c0(j)**2 - pudu(i,4,j) ) + pudu(i,4,j)) &
+                                                 - pudu(i,3,j)*du(1,i,1)/nold ) * PRODUCT(COS(x(i,2:dim)*lams(1:dim-1)))
               END DO
            END DO
         END IF
@@ -682,7 +682,23 @@ CONTAINS
               END DO
            END DO
         END IF
-        CALL smoothpert (u(:,nvel(1)),u(:,nvel(2)),u(:,nprs),u(:,nspc(1)),nlocal,methdiff,IDdiff,1)         
+        CALL smoothpert (u(:,nvel(1)),u(:,nvel(2)),u(:,nprs),u(:,nspc(1)),nlocal,methdiff,IDdiff,1)        
+
+        IF (smoothP) CALL diffsmooth (u(:,nprs),nlocal,1,methdiff,IDdiff,pertdiffalldir,Dfac,alphcoef) !smooth P
+
+        IF (smoothT) THEN
+           d2u(1,:,1) = (1.0_pr-SUM(u(:,nspc(1):nspc(Nspec-1)),DIM=2))/MW_in(Nspec) 
+           DO i=1,Nspec-1
+              d2u(1,:,1) = d2u(1,:,1) + u(:,nspc(i))/MW_in(i) !R
+           END DO
+           d2u(1,:,2) = u(:,nprs)/u(:,nden)/d2u(1,:,1) !T
+           CALL diffsmooth (d2u(1,:,2),nlocal,1,methdiff,IDdiff,pertdiffalldir,Dfac,alphcoef) !smooth T
+           IF (getrho) THEN
+              u(:,nden) = u(:,nprs)/d2u(1,:,1)/d2u(1,:,2)  !rho
+           ELSE
+              u(:,nprs) = u(:,nden)*d2u(1,:,1)*d2u(1,:,2)  !P
+           END IF
+        END IF
      !^^^^^^^^^^^^^^^^^^^^^^^^^^^Getting full p and rho solutions^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
      !___________________________Getting full velocity solutions___________________________
@@ -1150,24 +1166,91 @@ CONTAINS
           END IF
   END SUBROUTINE user_initial_conditions
 
-  SUBROUTINE hydroP (hydP,nlocal,speci)
+  SUBROUTINE hydroP (hydP,hydrho,hydY,nlocal,speci)
     !--Gives hydrostatic pressure with constant Temperature
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, speci
     REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: hydP
+    REAL (pr), DIMENSION (nlocal), INTENT(IN) :: hydrho, hydY
     INTEGER :: i,  minzloc
     REAL (pr) :: minzdiff, zdiff, pshift
-
-        IF (hydropic) THEN
-           Ptop=MINVAL(hydP)
-           CALL parallel_global_sum (REALMINVAL=Ptop)
-           curspec=speci
-           CALL my_hydropress(hydP,nlocal) ! pressure
-           IF (shiftp) CALL shiftingP(hydP,nlocal)
-           Ptop=MINVAL(hydP) 
-           CALL parallel_global_sum (REALMINVAL=Ptop)
-        END IF
+       IF (hydropic .EQ. 1) THEN
+          Ptop=MINVAL(hydP)
+          CALL parallel_global_sum (REALMINVAL=Ptop)
+          curspec=speci
+          CALL my_hydropress(hydP,nlocal) ! pressure
+          IF (shiftp) CALL shiftingP(hydP,nlocal)
+          Ptop=MINVAL(hydP) 
+          CALL parallel_global_sum (REALMINVAL=Ptop)
+       ELSE IF (hydropic .EQ. 2) THEN
+          Ptop=MINVAL(hydP)
+          CALL parallel_global_sum (REALMINVAL=Ptop)
+          curspec=speci
+          CALL hyperP (hydP,hydrho,hydY,nlocal)
+          IF (shiftp) CALL shiftingP(hydP,nlocal)
+          Ptop=MINVAL(hydP) 
+          CALL parallel_global_sum (REALMINVAL=Ptop)
+       END IF
   END SUBROUTINE hydroP
+
+  SUBROUTINE hyperP (hypP,hyprho,hypY,nlocal)
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nlocal
+    REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: hypP
+    REAL (pr), DIMENSION (nlocal), INTENT(IN) :: hyprho, hypY
+    REAL (pr), DIMENSION (nlocal,dim) :: du, d2u !, du_c, du_f, du_b, d2u
+    INTEGER :: i, meth, methc, methf, methb, myiter
+    REAL(pr) :: hyperr, hyptol, initerr, deltau, delx, taufac
+ 
+    hyptol = 1.0e-8_pr
+    hyperr = 1.0_pr
+    myiter = 0
+    meth = 1
+    taufac = 0.1_pr
+    methc = meth
+    methf = meth + BIASING_FORWARD
+    methb = meth + BIASING_BACKWARD
+    delx=(xyzlimits(2,1)-xyzlimits(1,1))/REAL(mxyz(1)*2**(j_mx-1),pr) 
+    deltau = delx*taufac
+    DO WHILE (hyperr .GT. hyptol)
+       CALL c_diff_fast (hypP, du, d2u, j_lev, nlocal, methf, 10, 1, 1, 1)
+       !CALL c_diff_fast (hypP, du_f, d2u, j_lev, nlocal, methf, 10, 1, 1, 1)
+       !CALL c_diff_fast (hypP, du_b, d2u, j_lev, nlocal, methb, 10, 1, 1, 1)
+       !du_c(:,2) = 0.0_pr
+       !du_f(:,2) = 0.0_pr
+       !du_b(:,2) = 0.0_pr
+       !DO i=1,nlocal
+       !   IF (x(i,1).GT.1.0_pr) THEN 
+       !      du_b(i,2) = 1.0_pr
+       !   ELSE IF (x(i,1).LT.-1.0_pr) THEN 
+       !      du_f(i,2) = 1.0_pr
+       !   ELSE
+       !      du_c(i,2) = 1.0_pr
+       !   END IF
+       !END DO
+       !du(:,1) = du_c(:,1)*du_c(:,2) + du_f(:,1)*du_f(:,2) + du_b(:,1)*du_b(:,2) 
+       IF (hydrotype == 1) THEN
+          IF (hydrofull) THEN
+             d2u(:,1) = hypY(:)*(gr_in(1)-gr_in(2)) + gr_in(2)  !g
+             d2u(:,2) = hypY(:)*(1.0/MW_in(1)-1.0_pr/MW_in(2)) + 1.0_pr/MW_in(2)  !R
+             du(:,1) = du(:,1) + hypP*d2u(:,1)/Tconst/d2u(:,2)
+          ELSE
+             du(:,1) = du(:,1) + hypP*pureg(curspec)/Tconst/pureR(curspec)
+          END IF
+       ELSE
+          d2u(:,1) = hypY(:)*(gr_in(1)-gr_in(2)) + gr_in(2)  !g
+          du(:,1) = du(:,1) + hyprho(:)*d2u(:,1) !dp/dx + rho*g
+       END IF
+       DO i=1,nlocal
+           IF (ABS(x(i,1)-xyzlimits(2,1)) .lt. 1.0e-12) du(i,1) = 0.0_pr 
+       END DO
+       hypP = hypP + deltau*du(:,1)  
+       myiter = myiter + 1
+       hyperr = MAXVAL(ABS(du(:,1)))
+       CALL parallel_global_sum (REALMAXVAL=hyperr)
+       PRINT *, 'In hyperP: myiter=', myiter, 'error=', hyperr
+    END DO
+  END SUBROUTINE hyperP
 
   SUBROUTINE shiftingP (hydP,nlocal)
     IMPLICIT NONE
@@ -1297,8 +1380,7 @@ CONTAINS
     INTEGER :: Nt, tstp
     REAL (pr) :: zdiff
     INTEGER :: i
-
-        IF (stepic) THEN
+        IF (stepic .OR. doicdiff) THEN
            DO i=1,nlocal
               zdiff=(x(i,1) - Amp*PRODUCT(COS(x(i,2:dim)*lams(1:dim-1)))) 
               IF (zdiff .gt. 1.0e-12_pr) THEN
@@ -1309,49 +1391,7 @@ CONTAINS
                  smoothu(i,:)=0.5_pr
               END IF
            END DO
-        ELSE IF (doicdiff) THEN
-           DO i=1,nlocal
-              zdiff=(x(i,1) - Amp*PRODUCT(COS(x(i,2:dim)*lams(1:dim-1)))) 
-              IF (zdiff .gt. 1.0e-12_pr) THEN
-                 smoothu(i,:)=1.0_pr-peakchange
-              ELSEIF (zdiff .lt. -1.0e-12_pr) THEN
-                 smoothu(i,:)=peakchange
-              ELSE
-                 smoothu(i,:)=0.5_pr
-              END IF
-           END DO
-           delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mx-1),pr)  !delxyz=L/N in every direction
-           diffdt=Dfac/2.0_pr/(SUM(1.0_pr/delxyz(:)**2))
-           difft=4.0_pr*alphcoef/(SUM(1.0_pr/delxyz(:)**2)) 
-           Nt=CEILING(difft/diffdt)
-           tstp=0
-           curt=0.0_pr
-           IF (par_rank.EQ.0 .AND. verb_level>0) THEN
-              PRINT *, '*******BEFORE INITIALIZATION DIFFUSION*******'
-              IF (diffalldir) THEN
-                 PRINT *, 'DIFFUSING IN ALL DIRECTIONS'
-              ELSE
-                 PRINT *, 'DIFFUSING ONLY IN THE X-DIRECTION'
-              END IF
-              WRITE(*,'("diff dt=",E12.5,"  stop t=",E12.5,"  Nt=",I5)') diffdt, difft, Nt
-           END IF
-           DO WHILE(curt.lt.difft)  
-              curt=curt+diffdt
-              tstp=tstp+1   
-              CALL c_diff_fast(smoothu(:,1:Nspec-1), du(1:Nspec-1,:,:), d2u(1:Nspec-1,:,:), j_lev, nlocal, methdiff, IDdiff, Nspec-1, 1,Nspec-1)
-              DO i=1,Nspec-1
-                 IF (diffalldir) THEN
-                    smoothu(:,i)=smoothu(:,i)+diffdt*SUM(d2u(i,:,:),DIM=2)
-                 ELSE
-                    smoothu(:,i)=smoothu(:,i)+diffdt*d2u(i,:,1)
-                 END IF
-              END DO
-           END DO
-           IF (par_rank.EQ.0 .AND. verb_level>0) THEN
-              PRINT *, '********AFTER INITIALIZATION DIFFUSION*******'
-              WRITE(*,'("diff dt=",E12.5,"    stop t=",E12.5,"         Nt=",I5)') diffdt, difft, Nt
-              WRITE(*,'("diff dt=",E12.5,"  actual t=",E12.5,"  actual Nt=",I5)') diffdt, curt, tstp
-           END IF
+           IF (doicdiff) CALL diffsmooth (smoothu(:,1:Nspec-1),nlocal,Nspec-1,methdiff,IDdiff,diffalldir,Dfac,alphcoef) 
         ELSE
            IF (useerf) THEN
               DO i=1,nlocal
@@ -1368,7 +1408,6 @@ CONTAINS
   END SUBROUTINE smoothX
 
   SUBROUTINE smoothpert (u1,u2,smoothu,uX,nlocal,methdiff,IDdiff,vartype)
-    !--Gives hydrostatic pressure with constant Temperature
     !---vartype: 1-pressure, 2-density, else-smooth based on species
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal,vartype
@@ -1393,10 +1432,11 @@ CONTAINS
               zdiff=(x(i,1) - Amp*PRODUCT(COS(x(i,2:dim)*lams(1:dim-1))))
               IF (zdiff .gt. 1.0e-12_pr) THEN
                  smoothu(i) = u1(i)*Pint*EXP(-d2u(1,i,2)/d2u(1,i,1)/Tconst*( zdiff-icerfdelta**2/2.0_pr*du(1,i,1) ))/(Pint*EXP(-pureg(1)/pureR(1)/Tconst*zdiff))
-              ELSEIF (zdiff .lt. -1.0e-12_pr) THEN
-                 smoothu(i) = u2(i)*Pint*EXP(-d2u(1,i,2)/d2u(1,i,1)/Tconst*( zdiff-icerfdelta**2/2.0_pr*du(1,i,1) ))/(Pint*EXP(-pureg(2)/pureR(2)/Tconst*zdiff))
+              !ELSEIF (zdiff .lt. -1.0e-12_pr) THEN
               ELSE
-                 smoothu(i) = 0.5_pr*(u1(i)+u2(i))*Pint*EXP(d2u(1,i,2)/d2u(1,i,1)/Tconst*icerfdelta**2/2.0_pr*du(1,i,1))/Pint
+                 smoothu(i) = u2(i)*Pint*EXP(-d2u(1,i,2)/d2u(1,i,1)/Tconst*( zdiff-icerfdelta**2/2.0_pr*du(1,i,1) ))/(Pint*EXP(-pureg(2)/pureR(2)/Tconst*zdiff))
+              !ELSE
+              !   smoothu(i) = 0.5_pr*(u1(i)+u2(i))*Pint*EXP(d2u(1,i,2)/d2u(1,i,1)/Tconst*icerfdelta**2/2.0_pr*du(1,i,1))/Pint
               END IF
            END DO
         ELSE IF (vartype==2) THEN
@@ -1408,10 +1448,11 @@ CONTAINS
               zdiff=(x(i,1) - Amp*PRODUCT(COS(x(i,2:dim)*lams(1:dim-1))))
               IF (zdiff .gt. 1.0e-12_pr) THEN
                  smoothu(i) = u1(i)*Pint*EXP(-d2u(1,i,2)/d2u(1,i,1)/Tconst*( zdiff-icerfdelta**2/2.0_pr*du(1,i,1) ))/d2u(1,i,1)/Tconst/(Pint*EXP(-pureg(1)/pureR(1)/Tconst*zdiff)/pureR(1)/Tconst)
-              ELSEIF (zdiff .lt. -1.0e-12_pr) THEN
-                 smoothu(i) = u2(i)*Pint*EXP(-d2u(1,i,2)/d2u(1,i,1)/Tconst*( zdiff-icerfdelta**2/2.0_pr*du(1,i,1) ))/d2u(1,i,1)/Tconst/(Pint*EXP(-pureg(2)/pureR(2)/Tconst*zdiff)/pureR(2)/Tconst)
+              !ELSEIF (zdiff .lt. -1.0e-12_pr) THEN
               ELSE
-                 smoothu(i) = 0.5_pr*(u1(i)*pureR(1)+u2(i)*pureR(2))*EXP(d2u(1,i,2)/d2u(1,i,1)/Tconst*icerfdelta**2/2.0_pr*du(1,i,1))/d2u(1,i,1)
+                 smoothu(i) = u2(i)*Pint*EXP(-d2u(1,i,2)/d2u(1,i,1)/Tconst*( zdiff-icerfdelta**2/2.0_pr*du(1,i,1) ))/d2u(1,i,1)/Tconst/(Pint*EXP(-pureg(2)/pureR(2)/Tconst*zdiff)/pureR(2)/Tconst)
+              !ELSE
+              !   smoothu(i) = 0.5_pr*(u1(i)*pureR(1)+u2(i)*pureR(2))*EXP(d2u(1,i,2)/d2u(1,i,1)/Tconst*icerfdelta**2/2.0_pr*du(1,i,1))/d2u(1,i,1)
               END IF
            END DO
         ELSE
@@ -1419,7 +1460,7 @@ CONTAINS
               smoothu(:) = uX(:)*(u1(:)-u2(:)) + u2(:)
            ELSE IF (pertuseY) THEN
               smoothu(:) = uX(:)*MW_in(1)/(uX(:)*(MW_in(1)-MW_in(2))+MW_in(2))*(u1(:)-u2(:)) + u2(:)
-           ELSE IF (pertstepic) THEN
+           ELSE IF (pertstepic .OR. pertdoicdiff) THEN
               DO i=1,nlocal
                  zdiff=(x(i,1) - Amp*PRODUCT(COS(x(i,2:dim)*lams(1:dim-1))))
                  IF (zdiff .gt. 1.0e-12_pr) THEN
@@ -1430,47 +1471,7 @@ CONTAINS
                     smoothu(i) = 0.5_pr*(u1(i)+u2(i))
                  END IF
               END DO
-           ELSE IF (pertdoicdiff) THEN
-              DO i=1,nlocal
-                 zdiff=(x(i,1) - Amp*PRODUCT(COS(x(i,2:dim)*lams(1:dim-1))))
-                 IF (zdiff .gt. 1.0e-12_pr) THEN
-                    smoothu(i) = u1(i)
-                 ELSEIF (zdiff .lt. -1.0e-12_pr) THEN
-                    smoothu(i) = u2(i)
-                 ELSE
-                    smoothu(i) = 0.5_pr*(u1(i)+u2(i))
-                 END IF
-              END DO
-              delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mx-1),pr)  !delxyz=L/N in every direction
-              diffdt=Dfac/2.0_pr/(SUM(1.0_pr/delxyz(:)**2))
-              difft=4.0_pr*alphcoef/(SUM(1.0_pr/delxyz(:)**2)) 
-              Nt=CEILING(difft/diffdt)
-              tstp=0
-              curt=0.0_pr
-              IF (par_rank.EQ.0 .AND. verb_level>0) THEN
-                 PRINT *, '*******BEFORE INITIALIZATION DIFFUSION FOR PERTURBATION*******'
-                 IF (pertdiffalldir) THEN
-                    PRINT *, 'DIFFUSING IN ALL DIRECTIONS'
-                 ELSE
-                    PRINT *, 'DIFFUSING ONLY IN THE X-DIRECTION'
-                 END IF
-                 WRITE(*,'("diff dt=",E12.5,"  stop t=",E12.5,"  Nt=",I5)') diffdt, difft, Nt
-              END IF
-              DO WHILE(curt.lt.difft)  
-                 curt=curt+diffdt
-                 tstp=tstp+1   
-                 CALL c_diff_fast(smoothu(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, methdiff, IDdiff, 1, 1, 1)
-                 IF (pertdiffalldir) THEN
-                    smoothu(:)=smoothu(:)+diffdt*SUM(d2u(1,:,:),DIM=2)
-                 ELSE
-                    smoothu(:)=smoothu(:)+diffdt*d2u(1,:,1)
-                 END IF
-              END DO
-              IF (par_rank.EQ.0 .AND. verb_level>0) THEN
-                 PRINT *, '********AFTER INITIALIZATION DIFFUSION FOR PERTURBATION*******'
-                 WRITE(*,'("diff dt=",E12.5,"    stop t=",E12.5,"         Nt=",I5)') diffdt, difft, Nt
-                 WRITE(*,'("diff dt=",E12.5,"  actual t=",E12.5,"  actual Nt=",I5)') diffdt, curt, tstp
-              END IF
+              IF (pertdoicdiff) CALL diffsmooth (smoothu,nlocal,1,methdiff,IDdiff,pertdiffalldir,Dfac,alphcoef) 
            ELSE 
               DO i=1,nlocal
                  zdiff=(x(i,1) - Amp*PRODUCT(COS(x(i,2:dim)*lams(1:dim-1)))) 
@@ -1483,6 +1484,54 @@ CONTAINS
            END IF
         END IF
   END SUBROUTINE smoothpert
+
+  SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffall,Dfac_loc,alph_loc)
+    !---vartype: 1-pressure, 2-density, else-smooth based on species
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nlocal, ne_local
+    REAL (pr), DIMENSION (nlocal,ne_local), INTENT(INOUT) :: smoothu
+    INTEGER, INTENT(IN) :: methdiff, IDdiff 
+    LOGICAL, INTENT(IN) :: diffall
+    REAL(pr), INTENT(IN) :: Dfac_loc, alph_loc
+    REAL (pr) :: diffdt, difft, curt
+    REAL (pr), DIMENSION (dim) :: delxyz
+    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du
+    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: d2u
+    INTEGER :: Nt, tstp, i
+    INTEGER, PARAMETER :: meth=1
+       delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mx-1),pr)  !delxyz=L/N in every direction
+       diffdt=Dfac_loc/2.0_pr/(SUM(1.0_pr/delxyz(:)**2))
+       difft=4.0_pr*alph_loc/(SUM(1.0_pr/delxyz(:)**2)) 
+       Nt=CEILING(difft/diffdt)
+       tstp=0
+       curt=0.0_pr
+       IF (par_rank.EQ.0 .AND. verb_level>0) THEN
+          PRINT *, '*******BEFORE INITIALIZATION DIFFUSION FOR PERTURBATION*******'
+          IF (diffall) THEN
+             PRINT *, 'DIFFUSING IN ALL DIRECTIONS'
+          ELSE
+             PRINT *, 'DIFFUSING ONLY IN THE X-DIRECTION'
+          END IF
+          WRITE(*,'("diff dt=",E12.5,"  stop t=",E12.5,"  Nt=",I5)') diffdt, difft, Nt
+       END IF
+       DO WHILE(curt.lt.difft)  
+          curt=curt+diffdt
+          tstp=tstp+1   
+          CALL c_diff_fast(smoothu(:,1:ne_local), du(1:ne_local,:,:), d2u(1:ne_local,:,:), j_lev, nlocal, methdiff, IDdiff, ne_local, 1, ne_local)
+          DO i=1,ne_local
+             IF (diffall) THEN
+                smoothu(:,i)=smoothu(:,i)+diffdt*SUM(d2u(i,:,:),DIM=2)
+             ELSE
+                smoothu(:,i)=smoothu(:,i)+diffdt*d2u(i,:,1)
+             END IF
+          END DO
+       END DO
+       IF (par_rank.EQ.0 .AND. verb_level>0) THEN
+          PRINT *, '********AFTER INITIALIZATION DIFFUSION FOR PERTURBATION*******'
+          WRITE(*,'("diff dt=",E12.5,"    stop t=",E12.5,"         Nt=",I5)') diffdt, difft, Nt
+          WRITE(*,'("diff dt=",E12.5,"  actual t=",E12.5,"  actual Nt=",I5)') diffdt, curt, tstp
+       END IF
+  END SUBROUTINE diffsmooth
 
   SUBROUTINE shiftindices(uwlt, f, jlev, nlocal, ne_local)
     IMPLICIT NONE
@@ -1674,8 +1723,8 @@ CONTAINS
     IF (hydrotype == 1) THEN
        myrhs_hydropress_FB(1:nlocal,1) = 0.0_pr
     ELSE
-       call shiftindices(globalrho, localrho, jlev, nlocal, ne_local)
-       call shiftindices(globalY, localY, jlev, nlocal, ne_local)
+       CALL shiftindices(globalrho, localrho, jlev, nlocal, ne_local)
+       CALL shiftindices(globalY, localY, jlev, nlocal, ne_local)
        DO ii=1,nlocal
           myg = (1.0_pr-SUM(localY(ii,:)))*gr_in(Nspec)  !g in x-direction
           DO i=1,Nspec-1
@@ -6577,10 +6626,10 @@ CONTAINS
     call input_integer ('LODIit',LODIit,'stop', 'LODIit: 1 for LODI, 2 for LODIslip, 3 for LODIavg, 4 for LODIsimp')
     call input_integer ('PLpinf',PLpinf,'stop', 'PLpinf: Poinsot Lele P_inf Brinkman term with LODI, 1:2 for P, 3:4 for T, 5:6 for u, (odd const coef, even var coef) 0 for nothing')
     call input_integer ('hydrosolver',hydrosolver,'stop', 'hydrosolver: 1-Linsolve, 2-gmres, 3-BiCGSTAB, 4-Jacoby')
-    call input_integer ('pertuseP0',pertuseP0,'stop', 'pertuseP0: 0 to use X, 1 to use P, 2 to use rho')
     call input_integer ('ICbasetype',ICbasetype,'stop', 'ICbasetype: 1-rho is analytical, 2-P is analytical, 3-P from dpdx')
     call input_integer ('globFlux',globFlux,'stop', 'globFlux: 1 to do global fluxes, 0 to do local fluxes on boundaries only')
     call input_integer ('dervFlux',dervFlux,'stop', 'dervFlux: 1 to do derivative fluxes, 0 to set fluxes to 0 on boundary only')
+    call input_integer ('hydropic',hydropic,'stop', 'hydropic: 1 to use elliptic solver -my_hydropress- to solve dp/dz=-rho*g IC, 2 to use hypersolver')
   
     ALLOCATE(gr_in(1:Nspec*dim))  
     ALLOCATE(bD_in(1:Nspec))
@@ -6641,7 +6690,6 @@ CONTAINS
     call input_logical ('pertstepic',pertstepic,'stop', 'pertstepic: T to use step interface for IC perturbation, F to smooth')
     call input_logical ('pertuseX',pertuseX,'stop', 'pertuseX: T to use X distribution to smooth perturbation for IC')
     call input_logical ('pertuseY',pertuseY,'stop', 'pertuseY: T to use Y distribution to smooth perturbation for IC')
-    call input_logical ('hydropic',hydropic,'stop', 'hydropic: T to use elliptic solver -my_hydropress- to solve dp/dz=-rho*g IC')
     call input_logical ('compdelta',compdelta,'stop', 'compdelta: T to calculate delta to get ptsacross, F to use input delta')
     call input_logical ('usedellen',usedellen,'stop', 'usedellen: T to use dellen for ptsacross, F to use ptsacross')
     call input_logical ('useminpts',useminpts,'stop', 'useminpts: T to use minpts')
@@ -6682,6 +6730,9 @@ CONTAINS
     call input_logical ('TICconst',TICconst,'stop', 'TICconst: T to ensure T=const in base state, F to satisfy other conditions')
     call input_logical ('doassym',doassym,'stop', 'doassym: T to modify assym parameters in user_code')
     call input_logical ('addmixu',addmixu,'stop', 'addmixu: T to add velocity due to pre-IC mixing')
+    call input_logical ('smoothT',smoothT,'stop', 'smoothT: T to smooth temperature after pert added')
+    call input_logical ('getrho',getrho,'stop', 'getrho: T to calc rho after smoothT, F to calc pressure')
+    call input_logical ('smoothP',smoothP,'stop', 'smoothP: T to smooth pressure after pert added')
 
     !4extra - these 8 input definitions - MUST ALSO ADD TO .inp 
     call input_logical ('adaptMagVort',adaptMagVort,'stop','adaptMagVort: Adapt on the magnitude of vorticity')
@@ -7019,14 +7070,14 @@ CONTAINS
        DO i=1,Nspec-1
           u(:,nspc(i)) = u(:,nspc(i))*u(:,nden)
        END DO
-       u(:,ndpx) = u(:,ndpx)/u(:,nprs)
        DO i=1,nwlt
           mygr=gr_in(Nspec)*(1.0_pr-SUM(u(i,nspc(1):nspc(Nspec-1)))   /u(i,nden)   ) 
           DO j=1,Nspec-1
              mygr=mygr+gr_in(j)*u(i,nspc(j))   /u(i,nden)   
           END DO
-          u(i,nboy) =  u(i,ndpx)*u(i,nprs) + mygr*u(i,nden)
+          u(i,nboy) =  u(i,ndpx) + mygr*u(i,nden)
        END DO
+       IF (par_rank.EQ.0 .AND. verb_level>0) PRINT *, 'MAXABS of dp/dx+rho*g:', MAXVAL(ABS(u(:,nboy)))
     END IF
     IF( adaptMagVort .OR. saveMagVort .OR. adaptComVort .OR. saveComVort .OR. adaptMagVel .OR. saveMagVel .OR. adaptNormS .OR. saveNormS) THEN
        DO i=1,dim

@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'test_9.'
+file_gen = 'newtest_26.'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -78,7 +78,7 @@ t_end = 1.00000e+02 	#  tend
 dt = 1.0000000e-03      #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-02	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e-03	#  dtwrite 1.0000000e-02 
 t_adapt = 1.000000e+10  #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 8.0000000e-01 	#  cflmax
@@ -211,7 +211,7 @@ polybuffRe = F       # polybuffRe: T to use polynomials for buffRe,  F to use ta
 buffBeta    = 1.0    # bufBeta: polynomial exponent for buff/convect BC
 buffOff     = 0.5    # buffOff: x-offset used in tanh for buff BC
 buffFac     = 10.0   # buffFac: multiplication factor in tanh for buff BC
-buffRed  =  0.30,  0.10,  0.05,  0.10,  0.05     # buffRed(1:5): buffRe distances
+buffRed  =  0.25,  0.20,  0.05,  0.10,  0.05     # buffRed(1:5): buffRe distances
 buffRef  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffRef(1:5): buffRe distance fractions
 ###########################################
 
@@ -220,9 +220,9 @@ doassym = F    # doassym: T to modify assym parameters in user_code
 BCver = 5      # BCver: 0=Dirichlet, 1=Simple, 2=0thOrder, 3=1stOrder, 4=1stOrderRHSrho, 5=PrevTimeStep,
                #        6=PrevTimeStepRHSrho, 7=1stOrderNotrho, 8=PrevNotrho, 9=AllPrev, 10=PurePrev
                #        11=Dirichlet w/o density
-evolBC = F     # evolBC: T to use evolutionary BCs, F to use algebraic BCs
+evolBC = T     # evolBC: T to use evolutionary BCs, F to use algebraic BCs
    ##IF TRUE: Evolutionary BCS##
-   LODIit = 1     # LODIit: 1 for LODI, 2 for LODIslip, 3 for LODIavg, 4 for LODIsimp
+   LODIit = 2     # LODIit: 1 for LODI, 2 for LODIslip, 3 for LODIavg, 4 for LODIsimp
    LODIset = F    # LODIset: T to set characteristics u+/-c only, F to check all characteristics
    dozeroFlux = T # dozeroFlux: T to set dtau_i1/dx_1 (i.ne.1)=dq_1/dx_1=dY/dx_1=0 for evolBC
    globFlux = 1   # globFlux: 1 to do global fluxes, 0 to do local fluxes on boundaries only
@@ -286,14 +286,14 @@ newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, 
       minpts = 8                     # minpts: minimum number of points across interface at j_lev
    
    ##Hydrostatic Pressure Background##
-   hydropic = T      # hydropic: T to use elliptic solver -my_hydropress- to solve dp/dz=-rho*g IC
+   hydropic = 2      # hydropic: 1 to use elliptic solver -my_hydropress- to solve dp/dz=-rho*g IC, 2 to use hypersolver
    hydrosolver = 1   # hydrosolver: 1-Linsolve, 2-gmres, 3-BiCGSTAB, 4-Jacoby
    cuttop = T        # cuttop: to cut solution for hydropic-FB/BB for heavy fluid
    cutbot = T        # cutbot: to cut solution for hydropic-FB/BB for light fluid
    cuttopat = -1.0e-00 # cuttopat: location to cut solution for hydropic-FB/BB for heavy fluid
    cutbotat =  1.0e-00 # cutbotat: location to cut solution for hydropic-FB/BB for light fluid
       ##solver settings##
-      methpdic = 2                     # methpdic: meth for taking IC pressure derivative, 0=central,1=back,2=forward 
+      methpdic = 2                     # methpdic: meth for taking IC pressure derivative, 0=central,1=back/forward 
       methpd = 0                       # methpd: meth for taking pressure derivative in time, 0=central,1=back,2=forward
       splitFBpress = F                 # splitFBpress: to split derivs for pressure dp/dx FB/BB light/heavy
       stepsplit = F                    # stepsplit: T to do Heaviside split, F to use X
@@ -306,13 +306,12 @@ newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, 
    doicdiff = F      # doicdiff: T to diffuse IC, F to use ERF or TANH
       ##if true (use diffusion) 
       diffalldir = F    # diffalldir: T to diffuse IC in all directions, F to do just in x
-      alphcoef = 4.000000e-00        # alphcoef: alph=alphcoef/kmax - amount of smoothing
+      alphcoef = 2.000000e-00        # alphcoef: alph=alphcoef/kmax - amount of smoothing
       Dfac = 1.00000e-01             # Dfac: fraction to apply to diffusion dt in IC - stability vs. speed
    useerf = T        # useerf: T to use ERF to smooth IC, F to use TANH
 
    ##Smoothing Perturbation - First to be True##
    pertuseX = T          # pertpuseX: T to use X distribution to smooth perturbation for IC
-      pertuseP0 = 3      # pertuseP0: 0 to use X, 1 to use P, 2 to use rho, 3 to use P analytical, 4 to use rho analytical
    pertuseY = F          # pertpuseY: T to use Y distribution to smooth perturbation for IC
    pertstepic = F        # pertstepic: T to use step interface for IC perturbation, F to smooth
    pertdoicdiff = F      # pertdoicdiff: T to diffuse IC perturbation, F to use ERF or TANH
@@ -320,6 +319,9 @@ newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, 
       pertdiffalldir = F    # pertdiffalldir: T to diffuse IC perturbation in all directions, F to do just in x
    pertuseerf = T        # pertuseerf: T to use ERF to smooth IC perturbation, F to use TANH
 
+   smoothT   = T  # smoothT: T to smooth temperature after pert added
+      getrho = F  # getrho: T to calc rho after smoothT, F to calc pressure')
+   smoothP   = F  # smoothP: T to smooth pressure after pert added
 ########################################
 
 ########## EXTRA VARIABLES ##########
@@ -329,13 +331,13 @@ newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, 
     adaptspc = F  # adapt on species equations
     adaptprs = F  # adapt on pressure
 
-    adapttmp = F  # adapttmponly: T to adapt on temperature
+    adapttmp = T  # adapttmponly: T to adapt on temperature
        tempscl = -1.0  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
     adaptvelonly = T  # adaptvelonly: T to adapt on velocity instead of momentum
     adaptspconly = T  # adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)
        specscl = 1.0  # specscl: scale for species, set < 0 for default
 
-    savebuoys = F   # savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)
+    savebuoys = T   # savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)
     savepardom = F  # savepardom: T to save parallel domain as additional var
 
     #!4extra - these 8 input definitions

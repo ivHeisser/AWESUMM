@@ -1,4 +1,4 @@
-function showgrid(xoffset,yshift,maxrat,clevs,jcs,watchit,saveit,spm,usehighiter,filebase,iter)
+function showgrid(doleg,xoffset,yshift,maxrat,clevs,jcs,watchit,saveit,spm,usehighiter,filebase,iter)
 
 %close all
 file=strcat(filebase,'.')
@@ -206,7 +206,9 @@ zasp
         legiter=legiter+1;
         hold on
         view(az,el);
-        legend(forleg','Location','BestOutside')
+        %if (doleg==1) 
+            legend(forleg','Location','BestOutside')
+        %end
         %set(mya(1),'Markersize',10); % This line changes the legend marker size 
         set(gca,'FontSize',16)
  %       title(['Grid at time ', num2str(time,'%8.3f')],'FontSize',18)
@@ -217,9 +219,11 @@ zasp
     end
 end
 hold off
-l=findobj(gcf,'tag','legend') ;
-mya=get(l,'children');
-set(mya(1:3:end),'Markersize',8); % This line changes the legend marker size 
+if (doleg==1) 
+    l=findobj(gcf,'tag','legend') ;
+    mya=get(l,'children');
+    set(mya(1:3:end),'Markersize',8); % This line changes the legend marker size 
+end
 
 curstr=strcat('plots/',filebase,'_grid_',num2str(iter),'.fig');
 if saveit==1

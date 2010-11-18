@@ -10,7 +10,7 @@ yshift=0;
 maxrat=10;
 myAt=0.1;
 mydelp=0.01;
-numlines=-5;
+numlines=5;
 
 Re=5000;
 Fr=1;
@@ -259,15 +259,19 @@ elseif (strcmp(myplot_comp , 'ududx'))
     u_var(:,end-1) = (u_var(:,end)-u_var(:,end-2))/(x(3)-x(1));
     u_var(:,end) = (u_var(:,end)-u_var(:,end-1))/(x(2)-x(1));
     u_var=-u_var.*u_var3;
-elseif (strcmp(myplot_comp , 'mydpdx'))
+elseif (strcmp(myplot_comp , 'mydPdx'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
 
     u_var(:,3:end-2) = (u_var(:,1:end-4)/6 - 4/3*u_var(:,2:end-3) + 4/3*u_var(:,4:end-1) - u_var(:,5:end)/6)/2/(x(2)-x(1));
-    u_var(:,1) = (u_var(:,2)-u_var(:,1))/(x(2)-x(1));
-    u_var(:,2) = (u_var(:,3)-u_var(:,1))/(x(3)-x(1));
-    u_var(:,end-1) = (u_var(:,end)-u_var(:,end-2))/(x(3)-x(1));
-    u_var(:,end) = (u_var(:,end)-u_var(:,end-1))/(x(2)-x(1));
+    u_var(:,1) = u_var(:,3);
+    u_var(:,2) = u_var(:,3);
+    u_var(:,end-1) = u_var(:,end-2);
+    u_var(:,end) = u_var(:,end-2);
+    %u_var(:,1) = (u_var(:,2)-u_var(:,1))/(x(2)-x(1));
+    %u_var(:,2) = (u_var(:,3)-u_var(:,1))/(x(3)-x(1));
+    %u_var(:,end-1) = (u_var(:,end)-u_var(:,end-2))/(x(3)-x(1));
+    %u_var(:,end) = (u_var(:,end)-u_var(:,end-1))/(x(2)-x(1));
 elseif (strcmp(myplot_comp , 'dpdx/rho'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
@@ -299,11 +303,15 @@ elseif (strcmp(myplot_comp , 'dpdx+rhog'))
         =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
     
     u_var(:,3:end-2) = (u_var(:,1:end-4)/6 - 4/3*u_var(:,2:end-3) + 4/3*u_var(:,4:end-1) - u_var(:,5:end)/6)/2/(x(2)-x(1));
-    u_var(:,1) = (u_var(:,2)-u_var(:,1))/(x(2)-x(1));
-    u_var(:,2) = (u_var(:,3)-u_var(:,1))/(x(3)-x(1));
-    u_var(:,end-1) = (u_var(:,end)-u_var(:,end-2))/(x(3)-x(1));
-    u_var(:,end) = (u_var(:,end)-u_var(:,end-1))/(x(2)-x(1));
-    u_var=-u_var-u_var3;
+    %u_var(:,1) = (u_var(:,3)-u_var(:,1))/(x(3)-x(1));
+    %u_var(:,2) = (u_var(:,3)-u_var(:,1))/(x(3)-x(1));
+    %u_var(:,end-1) = (u_var(:,end)-u_var(:,end-2))/(x(3)-x(1));
+    %u_var(:,end) = (u_var(:,end)-u_var(:,end-2))/(x(3)-x(1));
+    u_var=u_var+u_var3;
+    u_var(:,1) = u_var(:,3);
+    u_var(:,2) = u_var(:,3);
+    u_var(:,end) = u_var(:,end-2);
+    u_var(:,end-1) = u_var(:,end-2);
 elseif (strcmp(myplot_comp , 'd2udx2'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'X-Momentum',[j_min,j_max],station_num,spm);
@@ -863,7 +871,7 @@ elseif (strcmp(myplot_comp , 'P'))
 elseif (strcmp(myplot_comp , 'mP'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Mean_Press',[j_min,j_max],station_num,spm);
-elseif (strcmp(myplot_comp , 'T'))
+elseif (strcmp(myplot_comp , 'temp'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
     [u_var2,x,y,z,nx,ny,nz,dim,time] ...
@@ -871,7 +879,7 @@ elseif (strcmp(myplot_comp , 'T'))
     [u_var3,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Species_Scalar_1',[j_min,j_max],station_num,spm);
     u_var=u_var./(u_var2/(1.0-myAt)-u_var3*(2.0*myAt/(1.0-myAt^2)));
-elseif (strcmp(myplot_comp , 'temp'))
+elseif (strcmp(myplot_comp , 'T'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Temperature',[j_min,j_max],station_num,spm);
 elseif (strcmp(myplot_comp , 'T2'))
@@ -1052,9 +1060,9 @@ elseif (strcmp(myplot_comp , 'dlnPdxout'))
 elseif (strcmp(myplot_comp , 'dPdx'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'dPdx',[j_min,j_max],station_num,spm);
-    [u_var2,x,y,z,nx,ny,nz,dim,time] ...
-        =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
-    u_var = u_var .* u_var2;
+    %[u_var2,x,y,z,nx,ny,nz,dim,time] ...
+    %    =  inter3d(file,eps,bounds,'Pressure',[j_min,j_max],station_num,spm);
+    %u_var = u_var .* u_var2;
 elseif (strcmp(myplot_comp , 'buoy'))
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'Buoy',[j_min,j_max],station_num,spm);
@@ -1062,7 +1070,7 @@ elseif (strcmp(myplot_comp , 'bdcod'))
     [du_var,x,y,z,nx,ny,nz,dim,time] ...
         =  inter3d(file,eps,bounds,'dPdx',[j_min,j_max],station_num,spm);
     [u_var,x,y,z,nx,ny,nz,dim,time] ...
-        =  inter3d(file,eps,bounds,'Density',[j_min,j_max],station_num,spm);
+        =  inter3d(file,eps,bounds,'Density_rho',[j_min,j_max],station_num,spm);
     u_var=-(du_var+u_var/Fr^2);
     Fr^2
     pause
@@ -1359,6 +1367,10 @@ if abs(numlines)>1 && (liney==0 || liney==1)
         tempstr=strcat('y=',num2str(centerline));
         forleg(1:length(tempstr),j)=tempstr;
         hold on
+            if(j==7)
+                format long
+                myu = u_var(yind,390:400,1)
+            end
     end
     set(gca,'xlim',[min(x(:))+xoffset max(x(:))-xoffset])
     if clo<chi
@@ -1382,6 +1394,10 @@ if abs(numlines)>1 && (liney==0 || liney==1)
             tempstr=strcat('y=',num2str(centerline));
             forleg(1:length(tempstr),j)=tempstr;
             hold on
+            if(j==7)
+                format long
+                myu_1 = u_var_1(yind,390:400,1)
+            end
         end
         set(gca,'xlim',[min(x_1(:))+xoffset max(x_1(:))-xoffset])
         if clo<chi
@@ -1397,6 +1413,8 @@ if abs(numlines)>1 && (liney==0 || liney==1)
         end
     end
 end
+
+%myu-myu_1
 
 Lx=max(x)-min(x);
 intfrac=1.0-2.0*xoffset/Lx;
@@ -1437,7 +1455,7 @@ intfrac_1=1.0-2.0*xoffset/Lx_1;
 if abs(numlines) > 1 && (liney==0 || liney==2)
     for j=1:abs(numlines)
         xind=min(max(round((length(x_1)-1)*intfrac_1/(abs(numlines)-1)*(j-1))+1+round(xoffset/Lx_1*(length(x_1)-1)),1),length(x_1));
-        centerline=x(xind);
+        centerline=x_1(xind);
         plot(y_1,u_var_1(:,xind,1),'Color',rgbarray(j,:),'LineWidth',szs(j))
         tempstr=strcat('x=',num2str(centerline));
         forleg2(1:length(tempstr),j)=tempstr;
@@ -1670,11 +1688,11 @@ if (dogrid==1)
         figure
     end
     if sidebyside==1
-        subplot(1,2,1)
-    end
-    showgrid(xoffset,yshift,maxrat,20,0:15,0,saveit,spm,usehighiter,filebase,iter)
-    if sidebyside==1
         subplot(1,2,2)
-        showgrid(xoffset,yshift,maxrat,20,0:15,0,saveit,spm,usehighiter,filebase2,iter2)        
+    end
+    showgrid(1,xoffset,yshift,maxrat,20,0:15,0,saveit,spm,usehighiter,filebase,iter)
+    if sidebyside==1
+        subplot(1,2,1)
+        showgrid(0,xoffset,yshift,maxrat,20,0:15,0,saveit,spm,usehighiter,filebase2,iter2)        
     end
 end
