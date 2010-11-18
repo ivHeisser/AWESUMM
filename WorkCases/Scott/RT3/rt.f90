@@ -50,7 +50,7 @@ MODULE user_case
   LOGICAL :: polybuffRe, polybuff, pertchar, usedP0, polyconv, usewall, lvlbuff, modwallvals, pertcnvt, dozeroFlux, pBrink
   INTEGER :: globFlux, dervFlux, PLpinf, ICbasetype, hydropic 
   REAL (pr) :: buffBeta, buffU0, buffSig, buffDomFrac, buffOff, buffFac, pBcoef, pBsig
-  LOGICAL :: savebuoys, Ypert, ppert, upert, rhopert
+  LOGICAL :: adaptbuoy, savebuoys, Ypert, ppert, upert, rhopert
   LOGICAL :: adaptMagVort, saveMagVort, adaptComVort, saveComVort, adaptMagVel, saveMagVel, adaptNormS, saveNormS  !4extra - this whole line
   LOGICAL :: same_filename, erase_old
   CHARACTER (LEN=64)  ::  stat_filebase
@@ -266,7 +266,7 @@ CONTAINS
 
     IF (adaptbuffRe) n_var_adapt(nmsk,:)  = .TRUE.
     !IF (savebuoys) n_var_adapt(ndpx,:)    = .TRUE.
-    !IF (savebuoys) n_var_adapt(nboy,:)    = .TRUE.
+    IF (adaptbuoy) n_var_adapt(nboy,:)    = .TRUE.
 
     !4extra - adapt
     IF( adaptMagVort ) n_var_adapt(nmvt,:)             = .TRUE.
@@ -6708,6 +6708,7 @@ CONTAINS
     call input_logical ('dozeroFlux',dozeroFlux,'stop', 'dozeroFlux: T to set dtau_i1/dx_1 (i.ne.1)=dq_1/dx_1=dY/dx_1=0 for evolBC')
     call input_logical ('pBrink',pBrink,'stop', 'pBrink: T to do Brinkman buffer only on pressure')
     call input_logical ('savebuoys',savebuoys,'stop', 'savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)')
+    call input_logical ('adaptbuoy',adaptbuoy,'stop', 'adaptbuoy: T to adapt on buoy term')
     call input_logical ('same_filename',same_filename,'stop', 'logical: T use filegen for stat_filebase')
     call input_logical ('erase_old',erase_old,'stop', 'logical: T write over existing stat_filebase')
     call input_logical ('cuttop',cuttop,'stop', 'cuttop: to cut solution for hydropic-FB/BB for heavy fluid')

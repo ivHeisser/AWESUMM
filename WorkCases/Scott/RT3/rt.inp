@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'newtest_26.'
+file_gen = 'newtest_27.'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -211,7 +211,7 @@ polybuffRe = F       # polybuffRe: T to use polynomials for buffRe,  F to use ta
 buffBeta    = 1.0    # bufBeta: polynomial exponent for buff/convect BC
 buffOff     = 0.5    # buffOff: x-offset used in tanh for buff BC
 buffFac     = 10.0   # buffFac: multiplication factor in tanh for buff BC
-buffRed  =  0.25,  0.20,  0.05,  0.10,  0.05     # buffRed(1:5): buffRe distances
+buffRed  =  0.50,  0.25,  0.25,  0.10,  0.05     # buffRed(1:5): buffRe distances
 buffRef  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffRef(1:5): buffRe distance fractions
 ###########################################
 
@@ -320,7 +320,7 @@ newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, 
    pertuseerf = T        # pertuseerf: T to use ERF to smooth IC perturbation, F to use TANH
 
    smoothT   = T  # smoothT: T to smooth temperature after pert added
-      getrho = F  # getrho: T to calc rho after smoothT, F to calc pressure')
+      getrho = T  # getrho: T to calc rho after smoothT, F to calc pressure')
    smoothP   = F  # smoothP: T to smooth pressure after pert added
 ########################################
 
@@ -337,7 +337,8 @@ newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, 
     adaptspconly = T  # adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)
        specscl = 1.0  # specscl: scale for species, set < 0 for default
 
-    savebuoys = T   # savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)
+    savebuoys  = T  # savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)
+     adaptbuoy = T  # adaptbuoy: T to adapt on buoy term
     savepardom = F  # savepardom: T to save parallel domain as additional var
 
     #!4extra - these 8 input definitions
