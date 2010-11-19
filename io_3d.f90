@@ -1221,7 +1221,8 @@ CONTAINS
     !
     ! Use dt from input file if we are doing a restart
     !
-    dt_original = dt
+    !dt_original = dt
+
     IF( IC_restart.OR.do_exact.OR.do_ignoreinit ) THEN     ! pure restart or postprocessing
        dt = dt_tmp
     ELSE                                                   ! restart as IC
@@ -1981,6 +1982,7 @@ CONTAINS
 
     call input_real ('dt',dt,'stop', &
          ' dt')
+    dt_original = dt
 
     call input_real ('dtmax',dtmax,'stop', &
          ' dtmax')

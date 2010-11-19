@@ -1454,7 +1454,7 @@ MODULE user_case
   REAL (pr) :: tempscl, specscl
   LOGICAL :: adaptvelonly, adaptspconly, adapttmp
   REAL(pr) :: kpk, klo, khi, Eratio
-  REAL(pr) :: KE, KErand, KEnew, MINeta, MAXeta, etadel
+  REAL(pr) :: KE, KErand, KEnew, MINeta, MAXeta, etadel, deltadel
   REAL(pr) :: rhobar, Pbar, Tbar, u2avg, u0avg, dt_PDF, t_PDF, t_startup
   INTEGER :: rndsd1, rndsd2, ReEtaIters, ReMeth, rhotype, u2type, myj_IC
   LOGICAL :: oddball,ReEta 
