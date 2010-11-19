@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'newtest_27.'
+file_gen = 'newtest_41.'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -75,26 +75,26 @@ time_integration_method = 1  # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 
 t_begin = 0.0000e+00   	#  tbeg  
 t_end = 1.00000e+02 	#  tend  
-dt = 1.0000000e-03      #  dt
+dt = 1.5000000e-01      #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-03	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e-02	#  dtwrite 1.0000000e-02 
 t_adapt = 1.000000e+10  #0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 8.0000000e-01 	#  cflmax
+cflmax = 1.0000000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
 #  R e s t a r t     F i l e      I n f o r m a t i o n
 #
-IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
+IC_restart_mode     = 1         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
 IC_restart_station  = 0500      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = 'results/test.0000.p0.res'
+IC_filename = 'results/newtest_41.0096.res'
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
 #IC_from_file        = F         # Do a new run with IC from a restart file
 #IC_adapt_grid       = F         # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
@@ -155,9 +155,9 @@ W3 = 1.0000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary p
 W_min = 1.00000e-02	#  W_min correcton factor 
 W_max = 1.00000e-00 	#  W_max correction factor 
 
-tol1 = 1.00e-03 	#  tol1 used to set tolerence for non-solenoidal half-step
+tol1 = 1.00e-06 	#  tol1 used to set tolerence for non-solenoidal half-step
 tol2 = 1.00e-06 	#  tol2 used to set tolerence for solenoidal half-step
-tol3 = 1.00e-01         #  used to set tolerence for time step
+tol3 = 1.00e-03         #  used to set tolerence for time step
 tol_gmres = 1.0e-08     #  used to set tolerence for gmres iterative solver
 tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error of last iteration was smaller
 ###############################################################################################################################################################
@@ -185,6 +185,7 @@ ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filte
 ########## CASE SETUP ##########
 Nspec = 2      # Nsp: number of species
 GRAV = T       # GRAV: T to include body force terms, F to ingore them
+convcfl = F    # convcfl: T to use convective cfl, F to use acoustic cfl
 ################################
 
 ########## NONDIMENSIONALS ##########
@@ -211,16 +212,16 @@ polybuffRe = F       # polybuffRe: T to use polynomials for buffRe,  F to use ta
 buffBeta    = 1.0    # bufBeta: polynomial exponent for buff/convect BC
 buffOff     = 0.5    # buffOff: x-offset used in tanh for buff BC
 buffFac     = 10.0   # buffFac: multiplication factor in tanh for buff BC
-buffRed  =  0.50,  0.25,  0.25,  0.10,  0.05     # buffRed(1:5): buffRe distances
+buffRed  =  1.00,  0.50,  0.50,  0.10,  0.05     # buffRed(1:5): buffRe distances
 buffRef  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffRef(1:5): buffRe distance fractions
 ###########################################
 
 ########## BOUNDARY CONDITIONS ##########
 doassym = F    # doassym: T to modify assym parameters in user_code
-BCver = 5      # BCver: 0=Dirichlet, 1=Simple, 2=0thOrder, 3=1stOrder, 4=1stOrderRHSrho, 5=PrevTimeStep,
+BCver = 11     # BCver: 0=Dirichlet, 1=Simple, 2=0thOrder, 3=1stOrder, 4=1stOrderRHSrho, 5=PrevTimeStep,
                #        6=PrevTimeStepRHSrho, 7=1stOrderNotrho, 8=PrevNotrho, 9=AllPrev, 10=PurePrev
                #        11=Dirichlet w/o density
-evolBC = T     # evolBC: T to use evolutionary BCs, F to use algebraic BCs
+evolBC = F     # evolBC: T to use evolutionary BCs, F to use algebraic BCs
    ##IF TRUE: Evolutionary BCS##
    LODIit = 2     # LODIit: 1 for LODI, 2 for LODIslip, 3 for LODIavg, 4 for LODIsimp
    LODIset = F    # LODIset: T to set characteristics u+/-c only, F to check all characteristics
@@ -338,7 +339,7 @@ newtontol = 1.000000e-12       # newtontol: tolerance used in my Newton solver, 
        specscl = 1.0  # specscl: scale for species, set < 0 for default
 
     savebuoys  = T  # savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)
-     adaptbuoy = T  # adaptbuoy: T to adapt on buoy term
+     adaptbuoy = F  # adaptbuoy: T to adapt on buoy term
     savepardom = F  # savepardom: T to save parallel domain as additional var
 
     #!4extra - these 8 input definitions

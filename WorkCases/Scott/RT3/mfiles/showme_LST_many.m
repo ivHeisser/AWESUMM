@@ -1,12 +1,12 @@
 [t1,w1,b1,s1,dw1,db1,ds1,a1] = showme_LST('LANL_MA11b' ,0.0,0.01,1,0.1,5000,5.0,2000,0.0); 
-%[t2,w2,b2,s2,dw2,db2,ds2,a2] = showme_LST('LANL_MA12b' ,0.0,0.01,1,0.5,5000,2.2,500,0.0) ;
-%[t3,w3,b3,s3,dw3,db3,ds3,a3] = showme_LST('LANL_MA13b' ,0.0,0.01,1,0.8,5000,2.2,500 ,0.0) ;
-%[t4,w4,b4,s4,dw4,db4,ds4,a4] = showme_LST('LANL_MA21b' ,0.0,0.01,1,0.1,5000,2.2,2000,0.0) ;
-%[t5,w5,b5,s5,dw5,db5,ds5,a5] = showme_LST('LANL_MA22b' ,0.0,0.01,1,0.5,5000,2.2,500,0.0); 
-%[t6,w6,b6,s6,dw6,db6,ds6,a6] = showme_LST('LANL_MA23b' ,0.0,0.01,1,0.8,5000,2.2,500 ,0.0) ;
-%[t7,w7,b7,s7,dw7,db7,ds7,a7] = showme_LST('LANL_MA31b' ,0.0,0.01,1,0.1,5000,2.2,2000,0.0) ;
-%[t8,w8,b8,s8,dw8,db8,ds8,a8] = showme_LST('LANL_MA32b' ,0.0,0.01,1,0.5,5000,2.2,500,0.0) ;
-%[t9,w9,b9,s9,dw9,db9,ds9,a9] = showme_LST('LANL_MA33b4',0.0,0.01,1,0.8,5000,2.2,500 ,0.0); 
+[t2,w2,b2,s2,dw2,db2,ds2,a2] = showme_LST('LANL_MA12b' ,0.0,0.01,1,0.5,5000,2.2,500,0.0) ;
+[t3,w3,b3,s3,dw3,db3,ds3,a3] = showme_LST('LANL_MA13b' ,0.0,0.01,1,0.8,5000,2.2,500 ,0.0) ;
+[t4,w4,b4,s4,dw4,db4,ds4,a4] = showme_LST('LANL_MA21b' ,0.0,0.01,1,0.1,5000,2.2,2000,0.0) ;
+[t5,w5,b5,s5,dw5,db5,ds5,a5] = showme_LST('LANL_MA22b' ,0.0,0.01,1,0.5,5000,2.2,500,0.0); 
+[t6,w6,b6,s6,dw6,db6,ds6,a6] = showme_LST('LANL_MA23b' ,0.0,0.01,1,0.8,5000,2.2,500 ,0.0) ;
+[t7,w7,b7,s7,dw7,db7,ds7,a7] = showme_LST('LANL_MA31b' ,0.0,0.01,1,0.1,5000,2.2,2000,0.0) ;
+[t8,w8,b8,s8,dw8,db8,ds8,a8] = showme_LST('LANL_MA32b' ,0.0,0.01,1,0.5,5000,2.2,500,0.0) ;
+[t9,w9,b9,s9,dw9,db9,ds9,a9] = showme_LST('LANL_MA33b4',0.0,0.01,1,0.8,5000,2.2,500 ,0.0); 
 
 At=[0.1 0.5 0.8];
 Ma=[0.2 0.8 1.2];

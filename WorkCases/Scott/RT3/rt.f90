@@ -60,7 +60,7 @@ MODULE user_case
   REAL (pr) :: cuttopat, cutbotat, waitrat, maskscl, tempscl, specscl
   INTEGER :: LODIit, locnvar, hydrosolver, hydrotype
   LOGICAL :: dobuffRe, buffRe, adaptbuffRe, buffRewait, LODIset, adaptden, adaptvel, adapteng, adaptspc, adaptprs 
-  LOGICAL :: adaptvelonly, adaptspconly, adapttmp, addmixu, doassym, smoothT, smoothP, getrho
+  LOGICAL :: adaptvelonly, adaptspconly, adapttmp, addmixu, doassym, smoothT, smoothP, getrho, convcfl
 
 CONTAINS
 
@@ -6734,6 +6734,7 @@ CONTAINS
     call input_logical ('smoothT',smoothT,'stop', 'smoothT: T to smooth temperature after pert added')
     call input_logical ('getrho',getrho,'stop', 'getrho: T to calc rho after smoothT, F to calc pressure')
     call input_logical ('smoothP',smoothP,'stop', 'smoothP: T to smooth pressure after pert added')
+    call input_logical ('convcfl',convcfl,'stop', 'convcfl: T to use convective cfl, F to use acoustic cfl')
 
     !4extra - these 8 input definitions - MUST ALSO ADD TO .inp 
     call input_logical ('adaptMagVort',adaptMagVort,'stop','adaptMagVort: Adapt on the magnitude of vorticity')
@@ -7374,14 +7375,16 @@ SUBROUTINE user_cal_cfl (use_default, ulocal, cfl_out)
   gam(:) = gam(:)/(gam(:)-sos(:))
   sos(:) = SQRT(gam(:)*(gam(:)-1.0_pr)*(ulocal(:,neng)-0.5_pr*SUM(ulocal(:,nvel(1):nvel(dim))**2,DIM=2)/ulocal(:,nden))/ulocal(:,nden))! spd of snd = sqrt(gamma p/rho)
 
+  maxMa = MAXVAL(SQRT(SUM(ulocal(:,nvel(1):nvel(dim))**2,DIM=2)/ulocal(:,nden)**2)/sos(:)*SQRT(gam(:)))
+  CALL parallel_global_sum(REALMAXVAL=maxMa)
+
+  IF (convcfl) sos(:) = 0.0_pr
   DO i=1,dim
      cfl(:,i) = ( ABS(ulocal(:,nvel(i))/ulocal(:,nden))+sos(:) ) * dt/h_arr(i,:)
   END DO
   cfl_out = MAX (cfl_out, MAXVAL(cfl(:,:)))
   CALL parallel_global_sum(REALMAXVAL=cfl_out)
 
-  maxMa = MAXVAL(SQRT(SUM(ulocal(:,nvel(1):nvel(dim))**2,DIM=2)/ulocal(:,nden)**2)/sos(:)*SQRT(gam(:)))
-  CALL parallel_global_sum(REALMAXVAL=maxMa)
   mynwlt_global = nwlt
   fullnwlt = PRODUCT(mxyz(1:dim)*2**(j_lev-1) + 1 - prd(:))
   CALL parallel_global_sum (INTEGER=mynwlt_global)

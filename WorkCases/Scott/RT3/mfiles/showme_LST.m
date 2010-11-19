@@ -1,7 +1,7 @@
 function [outt, outdt, outw, outb, outs, outdw, outdb, outds, outa] = showme_LST(myfilegen,toff,Amp0,stp,At,Re,xthresh,avgnum,avgnumd,insm,plotem)
 %myfilegen is filegen from .inp
 %ndt is number of data items per time step
-%close all
+close all
 
 %avgnum=100;
 %xthresh=2.2;
@@ -196,11 +196,11 @@ for i=4:6
         end
     end
 %    figure(i-1)
-    hold on
+%    hold on
     %plot(mydata(inds),mydata(inds(1)+i)+Ampuse/2.0*(exp(myns(:).*(mydata(inds)-toff))+exp(-myns(:).*(mydata(inds)-toff))),'k')
     %plot(mydata(inds),Ampuse/2.0*(exp(myn*(mydata(inds)-toff))+exp(-myn*(mydata(inds)-toff))) + mydata(inds(1)+i) - Ampuse,'k')
 %    plot(mydata(inds),2.0*sqrt(pi/Re/Sc*(mydata(inds) + myt0)) + Ampuse/2.0*(exp(myn*mydata(inds))+exp(-myn*mydata(inds))) ,'k')
-    hold off
+%    hold off
 end
 %figure(ndt-1)
 %plot(mydata(inds),mydata(inds+3)./mydata(inds+2),'b')
@@ -226,19 +226,19 @@ outs=smooths;
 
 outa=smd0 + 2.0*sqrt(pi*(smootht+smt0d)/Re/Sc) + Ampuse/2.0*(exp(myn*smootht)+exp(-myn*smootht)); 
 if plotem==1
-figure
+figure(1)
 semilogy(smootht,smoothw,'g','LineWidth',2)
 hold on
 semilogy(smootht,smoothb,'b','LineWidth',2)
 semilogy(smootht,smooths,'r','LineWidth',2)
 hold off
-figure
+figure(2)
 plot(smootht,smoothw,'g','LineWidth',2)
 hold on
 plot(smootht,smoothb,'b','LineWidth',2)
 plot(smootht,smooths,'r','LineWidth',2)
 hold off
-figure
+figure(3)
 plot(smoothdt, smoothdw,'g','LineWidth',2)
 hold on
 plot(smoothdt, smoothdb,'b','LineWidth',2)
