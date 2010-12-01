@@ -1113,7 +1113,7 @@ SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
   CALL parallel_global_sum( REALMAXVAL=cfl_out )
   mynwlt_global = nwlt
   CALL parallel_global_sum( INTEGER=mynwlt_global )
-  PRINT *, 'CFL=',cfl_out
+
     IF (par_rank.EQ.0) THEN
      PRINT *, 'CFL=',cfl_out
      PRINT *, 'it     = ', it,             '  t       = ', t

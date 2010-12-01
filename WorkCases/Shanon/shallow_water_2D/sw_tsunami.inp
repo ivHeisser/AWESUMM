@@ -23,7 +23,7 @@ IC_file_fmt = 0	    # IC data file format (0 - native restart file, 1-netcdf, 2-
 
 
 
-IC_filename = 'results/sw_tsunami.0000.res'
+IC_filename = 'results/sw_tsunami.4900.res'
 #IC_filename = 'results/cshallow_water_2d_CASE3.9999.res'
 
 verb_level=0
@@ -67,14 +67,14 @@ BNDzone = F	  	#  BNDzone
 BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
 
 
-time_integration_method = 1 # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
+time_integration_method = 2 # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 
 t_begin = 0.0000e+00   	#  tbeg  
 t_end = 1.00000e+02 	#  tend  
 dt = 1.0000000e-05 	    #  dt
 dtmax = 1.0000000e+01 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite =1.0000000e-05 	#  dtwrite 1.0000000e-02 
+dtwrite =1.0000000e-04 	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0e+03      # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 1.0000000e+00 	#  cflmax

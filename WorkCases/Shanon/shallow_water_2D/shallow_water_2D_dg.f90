@@ -32,7 +32,7 @@ MODULE user_case
   INTEGER :: n_var_pressure   ! start of pressure in u array
   INTEGER :: n_var_mask   ! Brinkman Penalization Mask
   INTEGER :: n_var_visc   ! For Hyperbolic solver...not sure if needed
-  REAL (pr) :: Re, Fr, Af, alpha, beta, x01_pen, x02_pen, delta_pen, delta_penF, eta_pen, porosity_pen, const1_pen, const2_pen
+  REAL (pr) :: delta_i, delta_m, Fr, Pl, x01_pen, x02_pen, delta_pen, delta_penF, eta_pen, porosity_pen, const1_pen, const2_pen
   REAL (pr), ALLOCATABLE, DIMENSION(:) :: mask_local 
   LOGICAL, PARAMETER :: NS=.TRUE. ! if NS=.TRUE. - Navier-Stoke, esle Euler
   LOGICAL, PARAMETER :: NSdiag=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
@@ -234,12 +234,11 @@ CONTAINS
   ! 
   SUBROUTINE user_read_input()
     IMPLICIT NONE
-
-    call input_real ('Re',Re,'stop',' Re: Reynolds Number')
-    call input_real ('Fr',Fr,'stop',' Fr: Froude Number')
-    call input_real ('Af',Af,'stop',' Af: amplitude of double-gyre forcing')
-    call input_real ('alpha',alpha,'stop',' alpha: length ratio')
-    call input_real ('beta',beta,'stop',' beta: coefficient of vertical stratification of rotaion')
+    
+    call input_real ('delta_i',delta_i,'stop',' delta_i: Charney boundary layer scale, inertial BL thickness')
+    call input_real ('delta_m',delta_m,'stop',' delta_m: Munk boundary layer scale, frictional boundary layer thickness')
+    call input_real ('Fr',Fr,'stop',' Fr: Froud number')
+    call input_real ('Pl',Pl,'stop',' Pl: Planetary number')    
     call input_real ('x01_pen',x01_pen,'stop',' x01: location of penalization')
     call input_real ('x02_pen',x02_pen,'stop',' x02: location of penalization')
     call input_real ('delta_pen',delta_pen,'stop',' delta_pen: width of jump')
@@ -533,15 +532,7 @@ CONTAINS
     ! User defined variables
     !
     REAL (pr), DIMENSION (ng,3,dim) :: F
-    REAL (pr), DIMENSION (ng) :: p, mu, penal_force, penal_hyper
-
-  !set up for arbitrary dimensionality
-    penal_hyper=(const1_pen*tanh((x(:,1)-0.99_pr)/delta_pen)+1.0_pr)/2.0_pr
-    
-
-    !PRINT *, 'Min eta', MINVAL(u_integrated(:,1)), 'Max eta', MAXVAL(u_integrated(:,1))
-    !PRINT *, 'Min Ux', MINVAL(u_integrated(:,2)), 'Max Ux', MAXVAL(u_integrated(:,2))
-    !PRINT *, 'Min Uy', MINVAL(u_integrated(:,3)), 'Max Uy', MAXVAL(u_integrated(:,3))
+    REAL (pr), DIMENSION (ng) :: p, mu
 
     IF(dim /= 2) THEN
        PRINT *, 'ERROR: wrong dimension, the case is only set up for 2-D'
@@ -551,8 +542,6 @@ CONTAINS
        shift(i)=(i-1)*ng
     END DO
 
-    penal_force = 0.25_pr*(const1_pen*tanh((x(:,1)-x01_pen)/delta_penF)+const2_pen*tanh((x(:,1)-x02_pen)/delta_penF))**2.0_pr
-    
     !--Form right hand side of Euler Equations
     !
     
@@ -561,44 +550,41 @@ CONTAINS
        F(:,2,j) = u_integrated(:,1)*u_integrated(:,j+1) ! eta*u_j
        F(:,3,j) = u_integrated(:,j+1) ! u_j
     END DO
-    !F(:,2,2) = 1.0e-10_pr     !!!!REMOVE
-    !F(:,3,2) = 1.0e-10_pr     !!!!REMOVE
+  
     user_rhs = 0.0_pr
     DO j = 1, dim
-       CALL c_diff_fast(F(:,:,j), du, d2u, j_lev, ng, meth, 11, 3, 1, 3) ! du(i,:,k)=dF_ij/dx_k
-       !user_rhs(shift(1)+1:shift(1)+ng) = user_rhs(shift(1)+1:shift(1)+ng) - du(2,:,j)  ! -dF_ij/dx_j
+       CALL c_diff_fast(F(:,:,j), du, d2u, j_lev, ng, meth, 11, 3, 1, 3) 
+       
        IF(imask_obstacle) THEN
-          user_rhs(shift(1)+1:shift(1)+ng) = user_rhs(shift(1)+1:shift(1)+ng) - du(2,:,j)*(1.0_pr+(1.0_pr/porosity_pen-1.0_pr)*penal)  ! -dF_ij/dx_j  !Brinkman
+          user_rhs(shift(1)+1:shift(1)+ng) = user_rhs(shift(1)+1:shift(1)+ng) - (delta_i**2)*du(2,:,j)*(1.0_pr+(1.0_pr/porosity_pen-1.0_pr)*penal)  ! eta convection with Brinkman
        ELSE
-          user_rhs(shift(1)+1:shift(1)+ng) = user_rhs(shift(1)+1:shift(1)+ng) - du(2,:,j)  ! -dF_ij/dx_j  !Brinkman
+          user_rhs(shift(1)+1:shift(1)+ng) = user_rhs(shift(1)+1:shift(1)+ng) - (delta_i**2)*du(2,:,j)  ! eta convection
        ENDIF
-       user_rhs(shift(j+1)+1:shift(j+1)+ng) = user_rhs(shift(j+1)+1:shift(j+1)+ng) - (1.0_pr/Fr**2)*du(1,:,j)   !d eta/d x_j'
+       user_rhs(shift(j+1)+1:shift(j+1)+ng) = user_rhs(shift(j+1)+1:shift(j+1)+ng) - (delta_i**2/Fr**2)*du(1,:,j)   ! hydrostatic pressure
        DO i=1,dim
             user_rhs(shift(j+1)+1:shift(j+1)+ng) = user_rhs(shift(j+1)+1:shift(j+1)+ng) &                                                
-                                                 - u_integrated(:,i+1)*du(3,:,i) &  !-u_i d u_j/d x_i
-                                                 + d2u(3,:,i)/Re  ! 1/(Re Fr) d^2u_j/d x_i^2
-                                              !  + (1.0_pr/1.0_pr)*(penal_hyper)*d2u(3,:,i)  ! 1/(Re Fr) d^2u_j/d x_i^2
-         END DO
+                                                 - (delta_i**2)*u_integrated(:,i+1)*du(3,:,i) &  ! convection 
+                                                 + (delta_m**3)*d2u(3,:,i)  ! viscosity
+       END DO
     END DO
+
     !FORCING
-
-
     IF(imask_obstacle) THEN
-       user_rhs(shift(2)+1:shift(2)+ng) = user_rhs(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
-                                     - alpha*(1.0_pr+beta*x(:,2))*u_integrated(:,3)*(1.0_pr-penal_force) & ! -alpha*f*v
-                                     - Af*cos(pi*x(:,2))*(1.0_pr-penal_force) &          ! + Fx
+       user_rhs(shift(2)+1:shift(2)+ng) = user_rhs(shift(2)+1:shift(2)+ng) &          
+                                     + ((1.0_pr/Pl)+x(:,2))*u_integrated(:,3)*(1.0_pr-penal) & ! +f*v, Coriolis
+                                     - (1.0_pr/pi)*cos(pi*x(:,2))*(1.0_pr-penal) &          ! wind forcing
                                      -(penal/eta_pen)*u_integrated(:,2)             ! Penalization
 
        user_rhs(shift(3)+1:shift(3)+ng) = user_rhs(shift(3)+1:shift(3)+ng) &           !RHS of dv/dt
-                                     + alpha*(1.0_pr+beta*x(:,2))*u_integrated(:,2)*(1.0_pr-penal_force) & ! +alpha*f*u
+                                     - ((1.0_pr/Pl)+x(:,2))*u_integrated(:,2)*(1.0_pr-penal) & ! -f*u, Coriolis
                                      -(penal/eta_pen)*u_integrated(:,3)              ! Penalization
     ELSE
        user_rhs(shift(2)+1:shift(2)+ng) = user_rhs(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
-                                     - alpha*(1.0_pr+beta*x(:,2))*u_integrated(:,3)& ! -alpha*f*v
-                                     - Af*cos(pi*x(:,2))                         ! + Fx
+                                     + ((1.0_pr/Pl)+x(:,2))*u_integrated(:,3)& ! +f*v, Coriolis
+                                     - (1.0_pr/pi)*cos(pi*x(:,2))                         ! Wind forcing
 
        user_rhs(shift(3)+1:shift(3)+ng) = user_rhs(shift(3)+1:shift(3)+ng) &           !RHS of dv/dt
-                                     + alpha*(1.0_pr+beta*x(:,2))*u_integrated(:,2)   ! +alpha*f*
+                                     - ((1.0_pr/Pl)+x(:,2))*u_integrated(:,2)   ! -f*u, Coriolis 
     ENDIF
 
 
@@ -635,12 +621,10 @@ CONTAINS
     REAL (pr) :: delta = 1.0e-4_pr
     REAL (pr), DIMENSION (4,ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ng,4,dim) :: F
-    REAL (pr), DIMENSION (ng) :: penal_force, penal_hyper
+   
 
     user_Drhs = 0.0_pr
-    penal_force = 0.25_pr*(const1_pen*tanh((x(:,1)-x01_pen)/delta_penF)+const2_pen*tanh((x(:,1)-x02_pen)/delta_penF))**2.0_pr
-    penal_hyper=(const1_pen*tanh((x(:,1)-0.99_pr)/delta_pen)+1.0_pr)/2.0_pr
-
+    
     DO i = 1, dim+1
        shift(i)=(i-1)*ng
     END DO
@@ -649,7 +633,7 @@ CONTAINS
 
     !--Form D right hand side of Euler Equations
     !
-    !u_prev(:, 3) = 1.0e-10_pr   !!!!REMOVE
+    
     DO j = 1, dim
        F(:,1,j) = u_prime(:,1)! eta' !redundunt definition for convinience
        F(:,2,j) = u_prime(:,1)*u_prev(:,j+1)+u_prev(:, 1)*u_prime(:, j+1) ! eta'*ub + etab*u'
@@ -661,35 +645,34 @@ CONTAINS
        CALL c_diff_fast(F(:,:,j), du, d2u, j_lev, ng, meth, 11, 4, 1, 4) ! du(i,:,k)=dF_ij/dx_k
        
        IF(imask_obstacle) THEN
-          user_Drhs(shift(1)+1:shift(1)+ng) = user_Drhs(shift(1)+1:shift(1)+ng) - du(2,:,j)*(1.0_pr+(1.0_pr/porosity_pen-1.0_pr)*penal)  ! -dF_ij/dx_j  !Brinkman
+          user_Drhs(shift(1)+1:shift(1)+ng) = user_Drhs(shift(1)+1:shift(1)+ng) - (delta_i**2)*du(2,:,j)*(1.0_pr+(1.0_pr/porosity_pen-1.0_pr)*penal)  ! eta convection with Brinkman
        ELSE
-          user_Drhs(shift(1)+1:shift(1)+ng) = user_Drhs(shift(1)+1:shift(1)+ng) - du(2,:,j)  ! -dF_ij/dx_j  !Brinkman
+          user_Drhs(shift(1)+1:shift(1)+ng) = user_Drhs(shift(1)+1:shift(1)+ng) - (delta_i**2)*du(2,:,j)  ! eta convection
        ENDIF
-       user_Drhs(shift(j+1)+1:shift(j+1)+ng) = user_Drhs(shift(j+1)+1:shift(j+1)+ng) - (1.0_pr/Fr**2)*du(1,:,j)   !d eta/d x_j'
+       user_Drhs(shift(j+1)+1:shift(j+1)+ng) = user_Drhs(shift(j+1)+1:shift(j+1)+ng) - (delta_i**2/Fr**2)*du(1,:,j)   ! hydrostatic pressure
        DO i=1,dim
           user_Drhs(shift(j+1)+1:shift(j+1)+ng) = user_Drhs(shift(j+1)+1:shift(j+1)+ng) &
-                                                  - u_prime(:,i+1)*du(4,:,i) - u_prev(:, i+1)*du(3,:, i) & !-u_i d u_j/d x_i
-                                                  + d2u(3,:,i)/Re  ! 1/(Re Fr) d^2u_j/d x_i^2
-                                              !    +(1.0_pr/1.0_pr)*(penal_hyper)*d2u(3,:,i)  ! 1/(Re Fr) d^2u_j/d x_i^2
+                                                  - (delta_i**2)*u_prime(:,i+1)*du(4,:,i) - (delta_i**2)*u_prev(:, i+1)*du(3,:, i) & ! convection
+                                                  + (delta_m**3)*d2u(3,:,i)  ! viscosity 
        END DO
     END DO
     !FORCING
 
     IF(imask_obstacle) THEN
        user_Drhs(shift(2)+1:shift(2)+ng) = user_Drhs(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
-                                     - alpha*(1.0_pr+beta*x(:,2))*u_prime(:,3)*(1.0_pr-penal_force) & ! -alpha*f*v
+                                     + ((1.0_pr/Pl)+x(:,2))*u_prime(:,3)*(1.0_pr-penal) & ! +f*v, Coriolis
                                      -(penal/eta_pen)*u_prime(:,2)             ! Penalization
 
        user_Drhs(shift(3)+1:shift(3)+ng) = user_Drhs(shift(3)+1:shift(3)+ng) &           !RHS of dv/dt
-                                     + alpha*(1.0_pr+beta*x(:,2))*u_prime(:,2)*(1.0_pr-penal_force) & ! +alpha*f*u
+                                     - ((1.0_pr/Pl)+x(:,2))*u_prime(:,2)*(1.0_pr-penal) & ! -f*u, Coriolis 
                                      -(penal/eta_pen)*u_prime(:,3)              ! Penalization
     ELSE
        user_Drhs(shift(2)+1:shift(2)+ng) = user_Drhs(shift(2)+1:shift(2)+ng) &           !RHS of du/dt
-                                     - alpha*(1.0_pr+beta*x(:,2))*u_prime(:,3) ! -alpha*f*v
+                                     + ((1.0_pr/Pl)+x(:,2))*u_prime(:,3) ! +f*v, Coriolis 
               
 
        user_Drhs(shift(3)+1:shift(3)+ng) = user_Drhs(shift(3)+1:shift(3)+ng) &           !RHS of dv/dt
-                                     + alpha*(1.0_pr+beta*x(:,2))*u_prime(:,2)   ! +alpha*f*u
+                                     - ((1.0_pr/Pl)+x(:,2))*u_prime(:,2)   ! -f*u, Coriolis 
     ENDIF
 
   IF (hypermodel==1) THEN
@@ -720,12 +703,11 @@ CONTAINS
     REAL (pr), DIMENSION (ng,dim+2) :: v_prev ! velocity components + temperature
     REAL (pr), DIMENSION (ng) :: mu_prev, mu_T_prev, p 
     INTEGER :: shift(n_integrated)
-    REAL (pr), DIMENSION (ng) :: penal_hyper
-
+    
     DO i = 1, dim+1
        shift(i)=(i-1)*ng
     END DO
-    penal_hyper=(const1_pen*tanh((x(:,1)-0.99_pr)/delta_pen)+1.0_pr)/2.0_pr
+    
     ! Create u_prev from u_prev_timestep
     DO ie = 1, ne
        shift2=(ie-1)*ng
@@ -738,17 +720,15 @@ CONTAINS
     CALL c_diff_fast(u_prev(:, 1:(dim+1)), du, d2u, j_lev, ng, meth, 10, dim+1, 1, dim+1) ! du(i,:,k)=dF_ij/dx_k
     DO j = 1, dim
        IF(imask_obstacle) THEN    
-          user_Drhs_diag(shift(1)+1:shift(1)+ng) = user_Drhs_diag(shift(1)+1:shift(1)+ng) - du_diag(:,j)*u_prev(:, j+1)*(1.0_pr+(1.0_pr/porosity_pen-1.0_pr)*penal)  ! -dF_ij/dx_j  !Brinkman
+          user_Drhs_diag(shift(1)+1:shift(1)+ng) = user_Drhs_diag(shift(1)+1:shift(1)+ng) - (delta_i**2)*du_diag(:,j)*u_prev(:, j+1)*(1.0_pr+(1.0_pr/porosity_pen-1.0_pr)*penal)  ! eta convection, Brinkman
        ELSE
-          user_Drhs_diag(shift(1)+1:shift(1)+ng) = user_Drhs_diag(shift(1)+1:shift(1)+ng) - du_diag(:,j)*u_prev(:, j+1)  ! -dF_ij/dx_j  !Brinkman
+          user_Drhs_diag(shift(1)+1:shift(1)+ng) = user_Drhs_diag(shift(1)+1:shift(1)+ng) - (delta_i**2)*du_diag(:,j)*u_prev(:, j+1)  ! eta convection
        ENDIF
-!, MINVAL(du(j+1,:,j)), MAXVAL(du(j+1,:,j))
-       user_Drhs_diag(shift(j+1)+1:shift(j+1)+ng) = user_Drhs_diag(shift(j+1)+1:shift(j+1)+ng) - du(j+1,:,j)   !d u_prev/dxi'
+       user_Drhs_diag(shift(j+1)+1:shift(j+1)+ng) = user_Drhs_diag(shift(j+1)+1:shift(j+1)+ng) - (delta_i**2/Fr**2)*du(j+1,:,j)   ! hydrostatic pressure
        DO i=1,dim
           user_Drhs_diag(shift(j+1)+1:shift(j+1)+ng) = user_Drhs_diag(shift(j+1)+1:shift(j+1)+ng) &
-               - u_prev(:,i+1)*du_diag(:,i) &  !-u_i d u_j/d x_i
-               + d2u_diag(:,i)/Re  ! 1/(Re Fr) d^2u_j/d x_i^2
-           !    +(1.0_pr/1.0_pr)*(penal_hyper)*d2u_diag(:,i)  ! 1/(Re Fr) d^2u_j/d x_i^2
+               - (delta_i**2)*u_prev(:,i+1)*du_diag(:,i) &  ! convection
+               + (delta_m**3)*d2u_diag(:,i)  ! viscosity
        END DO
     END DO
     !FORCING
@@ -857,7 +837,7 @@ user_chi = -((1.0_pr+tanh((((x(:,1)-1.0_pr)**2.0_pr)+((x(:,2)-0.0_pr)**2.0_pr)/2
 !
 !PRINT *, 'Ok to here 111'
 !PAUSE
-    u(:,n_var_Fx) = Af*cos(2.0_pr*pi*x(:,2)) ! dummy variable
+    u(:,n_var_Fx) =(1.0_pr/pi)*cos(pi*x(:,2)) ! dummy variable
     u(:,n_var_mask) = user_chi (nwlt, t_local )
     
    ! u(:,n_visc) = u(:, n_var_Mask)

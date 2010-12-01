@@ -12,12 +12,12 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'shallow_water_2d.'
+file_gen = 'sw_sq_sg_Re_0_5.'
 dimension = 2		#  dim (2,3), # of dimensions
 IC_restart = F      #  ICrestart
 IC_restart_station  = 0            #  ICrestart_station, after restart the next station number to use
 
-IC_from_file = T    # Do a new run with IC from a restart file
+IC_from_file = F    # Do a new run with IC from a restart file
 IC_file_fmt = 0	    # IC data file format (0 - native restart file, 1-netcdf, 2-A.Wray in fourier space, 3-simple binary) next line is IC filename
 
 IC_filename = 'results/shallow_water_2d.1601.p0.res'
@@ -90,7 +90,7 @@ t_end = 1.00000e+02 	#  tend
 dt = 1.0000000e-04 	    #  dt
 dtmax = 1.0000000e+01 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite =1.0000000e-03 	#  dtwrite 1.0000000e-02 
+dtwrite =1.0000000e-02 	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0e+03      # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 0.75000000e+00 	#  cflmax
@@ -134,12 +134,19 @@ Pressure_force = 0,0,0		#  Pressure forcing term in x-dr
 
 SGS_model = 0             	#  SGS model, 0=none, 1- fixed parameter Smagorinski
 
-Re    = 5.0000000e+01    #  Re: Reynolds Number  !!!not used right now!!!
-Fr    = 1.0  #0.1111111e+00    #  Fr: Froude Number
-Af    = 2.6000000e-00    #  Af: amplitude of double-gyre forcing
-alpha = 1.0000000e-00    #  1/R0: Rossby Number
-beta  = -2.000000e+01    #  beta: coefficient of vertical stratification of rotaion
+#Old Parameters
+#Re    = 5.0000000e+01    #  Re: Reynolds Number  !!!not used right now!!!
+#Fr    = 1.0  #0.1111111e+00    #  Fr: Froude Number
+#Af    = 2.6000000e-00    #  Af: amplitude of double-gyre forcing
+#alpha = 1.0000000e-00    #  1/R0: Rossby Number
+#beta  = -2.000000e+01    #  beta: coefficient of vertical stratification of rotaion
 
+#New Case Parameters
+delta_i    =  0.02      # Charney boundary layer scale, inertial boundary layer thickness
+delta_m    =  0.0252    # Munk boundary layer scale, frictional boundary layer thickness   
+Fr         =  0.1       #  Fr: Froude Number, U/sqrt(gD)
+Pl         =  0.4       # Planetary number, beta*L/f_0
+#NOTE:  Re=(delta_i/delta_m)^3,  Re = 0.5 (steady), 1 (weakly unstable), 3 (strongly unstable), 5 (inertial gyre filling the domain)
 
 # Hyperbolic solver variables
 hypermodel = 0		# hypermodel: flag to turn on hyperbolic module
