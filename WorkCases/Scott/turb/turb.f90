@@ -1741,6 +1741,7 @@ CONTAINS
     REAL (pr), ALLOCATABLE, DIMENSION(:,:,:,:) :: uuf, myu
     INTEGER :: i, ii, jj, kk, l, m
     INTEGER :: ntot
+    LOGICAL :: aboveinit
     INTEGER, DIMENSION(nlocal) :: myID
     INTEGER :: bigiter, myindi, myindj, myindk, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
     INTEGER, DIMENSION (3) :: Nxyz_init, nxyz_f, nxyz_r
@@ -1784,8 +1785,8 @@ CONTAINS
        delxyz = MAXVAL(Lxyz_init(:)/REAL(Nxyz_init(:),pr))
        ntot = PRODUCT(Nxyz_init)
        pi2=2.0_pr*pi
-       IF (nxyz(1)>Nxyz_init(1) .OR. nxyz(2)>Nxyz_init(2) .OR. nxyz(3)>Nxyz_init(3)) iter = -1
-       IF (iter == 1) THEN
+       aboveinit =  (nxyz(1)>Nxyz_init(1) .OR. nxyz(2)>Nxyz_init(2) .OR. nxyz(3)>Nxyz_init(3))
+       IF (iter == 1 .AND. NOT(aboveinit)) THEN
         CALL init_parfft(Nxyz_init,Lxyz_init,oddball,nxyz_r,nxyz_f)
         IF (ALLOCATED(uur)) DEALLOCATE(uur)
         ALLOCATE(uur(nxyz_r(1),nxyz_r(2),nxyz_r(3),MAX(Nspec,6)))
